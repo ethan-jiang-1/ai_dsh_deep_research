@@ -1,23 +1,45 @@
 // change-scope-route.test.mjs — 验证 pre-commit 改动面路由器覆盖安全不变量、gates 台账一致性与分域窄跑。
-import test from 'node:test';
-import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { test } from 'vitest'
+import assert from 'node:assert/strict'
+import { existsSync, readFileSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import {
   ALWAYS_VERIFY_GATES,
   HEAVY_TYPECHECKER_TESTS,
   routePreCommitScope,
-} from '../../../checks/lib/harness/change-scope-route.mjs';
+} from '../../../checks/lib/harness/change-scope-route.mjs'
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
+
+interface ScopePlan {
+  mode: string
+  stagedCount: number
+  verifyGates: string[]
+  testPatterns: string[]
+}
+
+const planOf = (staged: string[], opts?: { existingFiles?: Set<string> }): ScopePlan => {
+  const raw = routePreCommitScope(staged, opts)
+  const rawPatterns: ReadonlyArray<unknown> = raw.testPatterns
+  const testPatterns = rawPatterns.map((item) => {
+    if (typeof item !== 'string') assert.fail(`expected string testPattern, got ${typeof item}`)
+    return item
+  })
+  return {
+    mode: raw.mode,
+    stagedCount: raw.stagedCount,
+    verifyGates: raw.verifyGates,
+    testPatterns,
+  }
+}
 
 test('change-scope-route: 路由器声明的所有 verify 门禁均真实登记于 gates 台账且测试文件存在', () => {
-  const ledgerText = readFileSync(join(ROOT, 'docs', 'reference', 'gates-ledger.generated.md'), 'utf8');
+  const ledgerText = readFileSync(join(ROOT, 'docs', 'reference', 'gates-ledger.generated.md'), 'utf8')
   const gateSet = new Set(
-    [...ledgerText.matchAll(/^\|\s*`([^`]+)`\s*\|/gm)].map((m) => m[1]),
-  );
-  assert.ok(gateSet.size >= 50, 'gates-ledger.generated.md 解析到的门禁数过少');
+    [...ledgerText.matchAll(/^\|\s*`([^`]+)`\s*\|/gm)].map(m => m[1]),
+  )
+  assert.ok(gateSet.size >= 50, 'gates-ledger.generated.md 解析到的门禁数过少')
   const scenarios = [
     ['docs/policy.md'],
     ['notes/rejected/architecture/2026-09-30-workflow-adoption.md'],
@@ -30,85 +52,85 @@ test('change-scope-route: 路由器声明的所有 verify 门禁均真实登记�
     ['checks/lib/repo/backlog-liveness.mjs'],
     ['checks/lib/repo/staged-change-pairing.mjs'],
     ['package.json'],
-  ];
+  ]
   for (const staged of scenarios) {
-    const plan = routePreCommitScope(staged);
+    const plan = planOf(staged)
     for (const g of plan.verifyGates) {
-      assert.ok(gateSet.has(g), `${staged.join(',')} 路由到未登记门禁 ${g}`);
+      assert.ok(gateSet.has(g), `${staged.join(',')} 路由到未登记门禁 ${g}`)
     }
     for (const pat of plan.testPatterns) {
       if (!pat.includes('*')) {
-        assert.ok(existsSync(join(ROOT, pat)), `${staged.join(',')} 路由到不存在测试路径 ${pat}`);
+        assert.ok(existsSync(join(ROOT, pat)), `${staged.join(',')} 路由到不存在测试路径 ${pat}`)
       }
     }
   }
-});
+})
 
 test('change-scope-route: 任何改动面均保留必跑安全门，纯文档改动仅触发文档域与文档测试', () => {
-  const plan = routePreCommitScope(['docs/policy.md', 'docs/guides/dev-loop.md']);
-  assert.equal(plan.mode, 'docs-only');
+  const plan = planOf(['docs/policy.md', 'docs/guides/dev-loop.md'])
+  assert.equal(plan.mode, 'docs-only')
   for (const gate of ALWAYS_VERIFY_GATES) {
-    assert.ok(plan.verifyGates.includes(gate), `缺少核心安全门：${gate}`);
+    assert.ok(plan.verifyGates.includes(gate), `缺少核心安全门：${gate}`)
   }
-  assert.ok(plan.verifyGates.includes('md-links'));
-  assert.ok(!plan.verifyGates.includes('client-tokens'), '纯文档改动不应拉起 client CSS tokens');
-  assert.ok(plan.testPatterns.includes('tests/checks/repo/docs-consistency.test.mjs'));
-  assert.ok(!plan.testPatterns.some((p) => HEAVY_TYPECHECKER_TESTS.has(p)), '本地 pre-commit 不应直接拉起重型 TS Compiler');
-});
+  assert.ok(plan.verifyGates.includes('md-links'))
+  assert.ok(!plan.verifyGates.includes('client-tokens'), '纯文档改动不应拉起 client CSS tokens')
+  assert.ok(plan.testPatterns.includes('tests/checks/repo/docs-consistency.test.ts'))
+  assert.ok(!plan.testPatterns.some(p => HEAVY_TYPECHECKER_TESTS.has(p)), '本地 pre-commit 不应直接拉起重型 TS Compiler')
+})
 
 test('change-scope-route: checks/tools 改动带回门禁与脚本守卫，跳过重型全仓 AST 扫描', () => {
-  const plan = routePreCommitScope(['checks/verify/gates/f-repo.mjs', 'tests/checks/repo/scripts-typecheck.test.mjs']);
-  assert.equal(plan.mode, 'scoped');
-  assert.ok(plan.verifyGates.includes('gate-ledger-sync'));
-  assert.ok(plan.verifyGates.includes('pack-lint'));
-  assert.ok(plan.testPatterns.includes('tests/checks/harness/verify-gates.test.mjs'));
-  assert.ok(!plan.testPatterns.includes('tests/checks/repo/scripts-typecheck.test.mjs'));
-});
+  const plan = planOf(['checks/verify/gates/f-repo.mjs', 'tests/checks/repo/scripts-typecheck.test.ts'])
+  assert.equal(plan.mode, 'scoped')
+  assert.ok(plan.verifyGates.includes('gate-ledger-sync'))
+  assert.ok(plan.verifyGates.includes('pack-lint'))
+  assert.ok(plan.testPatterns.includes('tests/checks/harness/verify-gates.test.ts'))
+  assert.ok(!plan.testPatterns.includes('tests/checks/repo/scripts-typecheck.test.ts'))
+})
 
 test('change-scope-route: 空暂存区或未知路径回退仍保有完整 BASE_SANITY_TESTS，且 write-boundary 与 fixtures 精准路由', () => {
   for (const input of [[], ['unknown-unrouted-asset.bin']]) {
-    const plan = routePreCommitScope(input);
-    assert.ok(plan.testPatterns.includes('tests/checks/repo/wide-suppress.test.mjs'));
-    assert.ok(plan.testPatterns.includes('tests/checks/test-infra/run-silent-core.test.mjs'));
-    assert.ok(plan.testPatterns.includes('tests/checks/harness/change-scope-route.test.mjs'));
-    assert.ok(plan.verifyGates.includes('no-wide-suppress'));
-    assert.ok(plan.verifyGates.includes('secrets-untracked'));
+    const plan = planOf(input)
+    assert.ok(plan.testPatterns.includes('tests/checks/repo/wide-suppress.test.ts'))
+    assert.ok(plan.testPatterns.includes('tests/checks/test-infra/run-silent-core.test.ts'))
+    assert.ok(plan.testPatterns.includes('tests/checks/harness/change-scope-route.test.ts'))
+    assert.ok(plan.verifyGates.includes('no-wide-suppress'))
+    assert.ok(plan.verifyGates.includes('secrets-untracked'))
   }
-  const emptyPlan = routePreCommitScope([]);
-  assert.equal(emptyPlan.mode, 'empty');
+  const emptyPlan = planOf([])
+  assert.equal(emptyPlan.mode, 'empty')
 
-  const hookPlan = routePreCommitScope(['tools/hooks/write-boundary-check.mjs']);
-  assert.ok(hookPlan.testPatterns.includes('tests/checks/harness/write-boundary.test.mjs'));
+  const hookPlan = planOf(['tools/hooks/write-boundary-check.mjs'])
+  assert.ok(hookPlan.testPatterns.includes('tests/checks/harness/write-boundary.test.ts'))
 
-  const ledgerPlan = routePreCommitScope(['tests/fixtures/escape-ledger/ledger.json']);
-  assert.ok(ledgerPlan.testPatterns.includes('tests/checks/repo/escape-ledger.test.mjs'));
+  const ledgerPlan = planOf(['tests/fixtures/escape-ledger/ledger.json'])
+  assert.ok(ledgerPlan.testPatterns.includes('tests/checks/repo/escape-ledger.test.ts'))
 
-  const evalPlan = routePreCommitScope(['tests/fixtures/agent-eval/cases.json']);
-  assert.ok(evalPlan.testPatterns.includes('tests/run/probes/agent-eval.spec.mjs'));
-});
+  const evalPlan = planOf(['tests/fixtures/agent-eval/cases.json'])
+  assert.ok(evalPlan.testPatterns.includes('tests/run/probes/agent-eval.spec.ts'))
+})
 
 test('change-scope-route: tests/vendor/** 不进 spec 车道（平面不同：它跑根 tsconfig，由 test:vendor 拥有）', () => {
-  const plan = routePreCommitScope(['tests/vendor/loader-composition.vendor.spec.ts']);
+  const plan = planOf(['tests/vendor/loader-composition.vendor.spec.ts'])
   assert.equal(
-    plan.testPatterns.some((p) => p.startsWith('tests/vendor/')),
+    plan.testPatterns.some(p => p.startsWith('tests/vendor/')),
     false,
     'vendor 源面件被排进 spec 车道——该车道用 pack client tsconfig，会把 Cordis/Loader 解析成另一份而必红',
-  );
+  )
   // 对照：同批的普通 spec 仍照常入选（排除面不能顺手把别的测试也吞掉）
-  const mixed = routePreCommitScope(['tests/run/harness/replay-request.spec.mjs', 'tests/vendor/export-shape.vendor.spec.ts']);
-  assert.ok(mixed.testPatterns.includes('tests/run/harness/replay-request.spec.mjs'), '普通 spec 被误排除');
-});
+  const mixed = planOf(['tests/run/harness/replay-request.spec.ts', 'tests/vendor/export-shape.vendor.spec.ts'])
+  assert.ok(mixed.testPatterns.includes('tests/run/harness/replay-request.spec.ts'), '普通 spec 被误排除')
+})
 
 test('EXP-003 change-scope-route: notes/** 带齐 note-owner 与 note-seal；pack scripts/** 路由 tests/pack/scripts/*.spec.mjs', () => {
-  const notePlan = routePreCommitScope(['notes/implemented/process/2026-11-30-foo.md', 'notes/archived/manifest.json']);
-  assert.ok(notePlan.verifyGates.includes('note-owner'), 'notes/** 改动须触发 note-owner');
-  assert.ok(notePlan.verifyGates.includes('note-seal'), 'notes/** 改动须触发 note-seal');
-  const scriptPlan = routePreCommitScope(['packages/deep-research-pack/scripts/doctor.mjs']);
+  const notePlan = planOf(['notes/implemented/process/2026-11-30-foo.md', 'notes/archived/manifest.json'])
+  assert.ok(notePlan.verifyGates.includes('note-owner'), 'notes/** 改动须触发 note-owner')
+  assert.ok(notePlan.verifyGates.includes('note-seal'), 'notes/** 改动须触发 note-seal')
+  const scriptPlan = planOf(['packages/deep-research-pack/scripts/doctor.mjs'])
   assert.ok(
-    scriptPlan.testPatterns.some((p) => p.startsWith('tests/pack/scripts/*.spec.')),
+    scriptPlan.testPatterns.some(p => p.startsWith('tests/pack/scripts/*.spec.')),
     'pack scripts/** 须路由 tests/pack/scripts/*.spec.*',
-  );
-});
+  )
+})
 
 test('change-scope-route: 改 packages/deep-research-pack/src/** 在 pre-commit 自动带 semantic-guardrails，其他面不误拉', () => {
   for (const srcFile of [
@@ -116,8 +138,8 @@ test('change-scope-route: 改 packages/deep-research-pack/src/** 在 pre-commit 
     'packages/deep-research-pack/src/client/index.ts',
     'packages/deep-research-pack/src/guards/index.ts',
   ]) {
-    const plan = routePreCommitScope([srcFile]);
-    assert.ok(plan.testPatterns.includes('tests/checks/repo/semantic-guardrails.test.mjs'), `${srcFile} 必须路由 semantic-guardrails`);
+    const plan = planOf([srcFile])
+    assert.ok(plan.testPatterns.includes('tests/checks/repo/semantic-guardrails.test.ts'), `${srcFile} 必须路由 semantic-guardrails`)
   }
   for (const nonSrcFile of [
     'packages/deep-research-pack/presets/lead.patch.yml',
@@ -126,69 +148,69 @@ test('change-scope-route: 改 packages/deep-research-pack/src/** 在 pre-commit 
     'checks/verify/gates/c-notes.mjs',
     'tools/env.sh',
   ]) {
-    const plan = routePreCommitScope([nonSrcFile]);
-    assert.equal(plan.testPatterns.includes('tests/checks/repo/semantic-guardrails.test.mjs'), false, `${nonSrcFile} 不应拉起 semantic-guardrails`);
+    const plan = planOf([nonSrcFile])
+    assert.equal(plan.testPatterns.includes('tests/checks/repo/semantic-guardrails.test.ts'), false, `${nonSrcFile} 不应拉起 semantic-guardrails`)
   }
-});
+})
 
 test('change-scope-route: 单改 .rgignore 或 docs/testing.md 路由 docs-consistency 且不再路由已退役的 decisions-now/doc-drefs', () => {
   for (const file of ['.rgignore', 'docs/testing.md']) {
-    const plan = routePreCommitScope([file]);
+    const plan = planOf([file])
     assert.ok(
-      plan.testPatterns.includes('tests/checks/repo/docs-consistency.test.mjs'),
+      plan.testPatterns.includes('tests/checks/repo/docs-consistency.test.ts'),
       `${file} 改动必须路由 docs-consistency`,
-    );
-    assert.equal(plan.testPatterns.includes('tests/checks/repo/decisions-now.test.mjs'), false);
-    assert.equal(plan.verifyGates.includes('doc-drefs'), false);
+    )
+    assert.equal(plan.testPatterns.includes('tests/checks/repo/decisions-now.test.mjs'), false)
+    assert.equal(plan.verifyGates.includes('doc-drefs'), false)
   }
-});
+})
 
 test('change-scope-route: SKILL.md 路由 skill-golden；c-notes / note-owner / backlog-liveness / staged-change-pairing 路由各自门禁与单测', () => {
   for (const skillFile of [
     '.agents/skills/archiving-a-note/SKILL.md',
     'packages/deep-research-pack/presets/lead/skills/research-brief/SKILL.md',
   ]) {
-    const p = routePreCommitScope([skillFile]);
-    assert.ok(p.testPatterns.includes('tests/checks/shared/skill-golden.test.mjs'), `${skillFile} 必须路由 skill-golden`);
+    const p = planOf([skillFile])
+    assert.ok(p.testPatterns.includes('tests/checks/shared/skill-golden.test.ts'), `${skillFile} 必须路由 skill-golden`)
   }
 
   for (const noteCode of ['checks/lib/repo/note-owner.mjs', 'checks/verify/gates/c-notes.mjs']) {
-    const p = routePreCommitScope([noteCode]);
-    assert.ok(p.verifyGates.includes('note-owner'), `${noteCode} 必须路由 note-owner 门禁`);
-    assert.ok(p.testPatterns.includes('tests/checks/repo/note-owner.test.mjs'), `${noteCode} 必须路由 note-owner.test.mjs`);
-    assert.ok(p.testPatterns.includes('tests/checks/shared/note-scan.test.mjs'), `${noteCode} 必须路由 shared/note-scan.test.mjs`);
+    const p = planOf([noteCode])
+    assert.ok(p.verifyGates.includes('note-owner'), `${noteCode} 必须路由 note-owner 门禁`)
+    assert.ok(p.testPatterns.includes('tests/checks/repo/note-owner.test.ts'), `${noteCode} 必须路由 note-owner.test.mjs`)
+    assert.ok(p.testPatterns.includes('tests/checks/shared/note-scan.test.ts'), `${noteCode} 必须路由 shared/note-scan.test.mjs`)
   }
 
   for (const backlogCode of ['checks/lib/repo/backlog-liveness.mjs', 'checks/lib/repo/staged-change-pairing.mjs']) {
-    const p = routePreCommitScope([backlogCode]);
-    assert.ok(p.verifyGates.includes('backlog-liveness'), `${backlogCode} 必须路由 backlog-liveness 门禁`);
-    assert.ok(p.testPatterns.includes('tests/checks/repo/backlog-liveness.test.mjs'), `${backlogCode} 必须路由 backlog-liveness.test.mjs`);
-    assert.ok(p.testPatterns.includes('tests/checks/repo/staged-change-pairing.test.mjs'), `${backlogCode} 必须路由 staged-change-pairing.test.mjs`);
+    const p = planOf([backlogCode])
+    assert.ok(p.verifyGates.includes('backlog-liveness'), `${backlogCode} 必须路由 backlog-liveness 门禁`)
+    assert.ok(p.testPatterns.includes('tests/checks/repo/backlog-liveness.test.ts'), `${backlogCode} 必须路由 backlog-liveness.test.mjs`)
+    assert.ok(p.testPatterns.includes('tests/checks/repo/staged-change-pairing.test.ts'), `${backlogCode} 必须路由 staged-change-pairing.test.mjs`)
   }
-});
+})
 
 test('change-scope-route: ALWAYS_VERIFY_GATES 常驻包含 vendor-pin 与 vendor-clean；改 vendor/dsh 或 .gitmodules 路由全套 vendor 对齐门', () => {
-  assert.ok(ALWAYS_VERIFY_GATES.includes('vendor-pin'), 'ALWAYS_VERIFY_GATES 必须常驻 vendor-pin');
-  assert.ok(ALWAYS_VERIFY_GATES.includes('vendor-clean'), 'ALWAYS_VERIFY_GATES 必须常驻 vendor-clean');
+  assert.ok(ALWAYS_VERIFY_GATES.includes('vendor-pin'), 'ALWAYS_VERIFY_GATES 必须常驻 vendor-pin')
+  assert.ok(ALWAYS_VERIFY_GATES.includes('vendor-clean'), 'ALWAYS_VERIFY_GATES 必须常驻 vendor-clean')
 
   for (const target of ['vendor/dsh', '.gitmodules']) {
-    const plan = routePreCommitScope([target]);
+    const plan = planOf([target])
     for (const gate of ['vendor-pin', 'vendor-clean', 'pin-agreement', 'align-ledger', 'discipline-na-trigger', 'discipline-state-vocab', 'pack-bundle-compat', 'gate-ledger-sync']) {
-      assert.ok(plan.verifyGates.includes(gate), `${target} 改动必须路由 ${gate}`);
+      assert.ok(plan.verifyGates.includes(gate), `${target} 改动必须路由 ${gate}`)
     }
   }
-});
+})
 
 test('change-scope-route: 改 src/client/** 必须路由嵌套子目录 tests/cockpit/client/**/*.spec.{mjs,ts,tsx} 与 pack-deps 门禁', () => {
-  const plan = routePreCommitScope(['packages/deep-research-pack/src/client/research-final/BriefView.tsx']);
-  assert.ok(plan.verifyGates.includes('pack-deps'), 'pack 改动必须路由 pack-deps 门禁');
+  const plan = planOf(['packages/deep-research-pack/src/client/research-final/BriefView.tsx'])
+  assert.ok(plan.verifyGates.includes('pack-deps'), 'pack 改动必须路由 pack-deps 门禁')
   assert.ok(
     plan.testPatterns.includes('tests/cockpit/client/**/*.spec.{mjs,ts,tsx}'),
     `client 改动必须路由嵌套子目录 glob，当前=${JSON.stringify(plan.testPatterns)}`,
-  );
-  assert.equal(plan.testPatterns.includes('tests/cockpit/client/*.spec.mjs'), false, '禁止单星 glob 漏跑子目录测试');
-  assert.equal(plan.testPatterns.includes('tests/cockpit/client/*.spec.{mjs,ts,tsx}'), false, '禁止单星 glob 漏跑子目录测试');
-});
+  )
+  assert.equal(plan.testPatterns.includes('tests/cockpit/client/*.spec.mjs'), false, '禁止单星 glob 漏跑子目录测试')
+  assert.equal(plan.testPatterns.includes('tests/cockpit/client/*.spec.{mjs,ts,tsx}'), false, '禁止单星 glob 漏跑子目录测试')
+})
 
 test('change-scope-route: 过渡期 existingFiles 含 .ts/.tsx 时自动解析到 TS 测试且保留排除逻辑', () => {
   const existing = new Set([
@@ -200,26 +222,26 @@ test('change-scope-route: 过渡期 existingFiles 含 .ts/.tsx 时自动解析�
     'tests/vendor/export-shape.vendor.spec.ts',
     'tests/checks/repo/test-placement.test.ts',
     'tests/checks/repo/no-unknown-casts.test.ts',
-  ]);
-  const docPlan = routePreCommitScope(['docs/policy.md'], { existingFiles: existing });
-  assert.ok(docPlan.testPatterns.includes('tests/checks/repo/docs-consistency.test.ts'));
-  const mixed = routePreCommitScope(['tests/pack/doctor.spec.ts', 'tests/vendor/export-shape.vendor.spec.ts'], { existingFiles: existing });
-  assert.ok(mixed.testPatterns.includes('tests/pack/doctor.spec.ts'));
-  assert.equal(mixed.testPatterns.some((p) => p.startsWith('tests/vendor/')), false);
-});
+  ])
+  const docPlan = planOf(['docs/policy.md'], { existingFiles: existing })
+  assert.ok(docPlan.testPatterns.includes('tests/checks/repo/docs-consistency.test.ts'))
+  const mixed = planOf(['tests/pack/doctor.spec.ts', 'tests/vendor/export-shape.vendor.spec.ts'], { existingFiles: existing })
+  assert.ok(mixed.testPatterns.includes('tests/pack/doctor.spec.ts'))
+  assert.equal(mixed.testPatterns.some(p => p.startsWith('tests/vendor/')), false)
+})
 
 test('change-scope-route: 改非 TS 脚本/停血清单路由 language-discipline；改 tests/** 或基线路由 no-unknown-casts 与 pack-lint；改 src/** 路由 export-jsdoc', () => {
   for (const file of ['checks/language-legacy-scripts.json', 'tools/env.sh', 'tests/foo/new-script.mjs']) {
-    const plan = routePreCommitScope([file]);
-    assert.ok(plan.testPatterns.includes('tests/checks/repo/language-discipline.test.mjs'), `${file} 必须路由 language-discipline`);
+    const plan = planOf([file])
+    assert.ok(plan.testPatterns.includes('tests/checks/repo/language-discipline.test.ts'), `${file} 必须路由 language-discipline`)
   }
   for (const file of ['tests/pack/dsh-host-bench-helpers.ts', 'checks/no-unknown-casts-baseline.json']) {
-    const plan = routePreCommitScope([file]);
-    assert.ok(plan.testPatterns.includes('tests/checks/repo/no-unknown-casts.test.mjs'), `${file} 必须路由 no-unknown-casts`);
-    assert.ok(plan.verifyGates.includes('pack-lint'), `${file} 必须路由 pack-lint`);
+    const plan = planOf([file])
+    assert.ok(plan.testPatterns.includes('tests/checks/repo/no-unknown-casts.test.ts'), `${file} 必须路由 no-unknown-casts`)
+    assert.ok(plan.verifyGates.includes('pack-lint'), `${file} 必须路由 pack-lint`)
   }
-  const testOnly = routePreCommitScope(['tests/pack/doctor.spec.mjs']);
-  assert.ok(testOnly.verifyGates.includes('pack-lint'), 'tests/** 改动必须路由 pack-lint');
-  const srcPlan = routePreCommitScope(['packages/deep-research-pack/src/index.ts']);
-  assert.ok(srcPlan.testPatterns.includes('tests/checks/repo/export-jsdoc.test.mjs'), 'pack src/** 改动必须路由 export-jsdoc');
-});
+  const testOnly = planOf(['tests/pack/doctor.spec.mjs'])
+  assert.ok(testOnly.verifyGates.includes('pack-lint'), 'tests/** 改动必须路由 pack-lint')
+  const srcPlan = planOf(['packages/deep-research-pack/src/index.ts'])
+  assert.ok(srcPlan.testPatterns.includes('tests/checks/repo/export-jsdoc.test.ts'), 'pack src/** 改动必须路由 export-jsdoc')
+})

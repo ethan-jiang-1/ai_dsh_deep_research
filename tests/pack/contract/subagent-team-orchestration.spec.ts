@@ -28,7 +28,6 @@ import { ToolCallId } from '../../../vendor/dsh/packages/llm/llm/src/index.ts'
 import AgentPresets from '../../../vendor/dsh/packages/preset/agent-preset-registry/src/index.ts'
 import * as JsonlSessionPersistence from '../../../vendor/dsh/packages/session/session-persistence-jsonl/src/index.ts'
 import SubagentRuntime, {
-  type SubagentCatalogEntry,
   type SubagentResult,
   type SubagentStartRequest,
 } from '../../../vendor/dsh/packages/subagent/subagent/src/index.ts'
@@ -42,7 +41,7 @@ import { apply as guardsApply, inject as guardsInject } from '../../../packages/
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const ALL_PRESETS = presetRoles(ROOT)
-const TEAMMATE_PRESETS = researchRoles(ROOT).filter((role) => role !== 'lead')
+const TEAMMATE_PRESETS = researchRoles(ROOT).filter(role => role !== 'lead')
 
 function createDeferred<T>() {
   let resolve: (value: T) => void = () => {}
@@ -70,7 +69,7 @@ async function createTeamFixture(opts: {
   await mountScriptedProvider(ctx, {
     name: 'mock',
     capabilities: { agentPreset: true, outputSchema: true, depthLimit: true, ...opts.capabilities },
-    onStart: opts.onStart,
+    ...(opts.onStart === undefined ? {} : { onStart: opts.onStart }),
   })
   await ctx.plugin(toolSubagent, {
     provider: 'mock',
@@ -85,7 +84,12 @@ test('① Lead → 研究队友允许列表预设路由 + allowlist 外预设负
   const { ctx } = await createTeamFixture({
     allowedAgentPresets: TEAMMATE_PRESETS,
     maxDepth: 2,
-    onStart: (req) => { starts.push({ agentPreset: req.agentPreset, prompt: req.prompt }) },
+    onStart: (req) => {
+      starts.push({
+        ...(req.agentPreset === undefined ? {} : { agentPreset: req.agentPreset }),
+        prompt: req.prompt,
+      })
+    },
   })
   try {
     const { agent: lead } = await ctx.agents.create({
@@ -103,7 +107,7 @@ test('① Lead → 研究队友允许列表预设路由 + allowlist 外预设负
       })
       assert.equal(res.isError, false, `allowed preset ${preset} 必须成功启动`)
     }
-    assert.deepEqual(starts.map((s) => s.agentPreset), TEAMMATE_PRESETS)
+    assert.deepEqual(starts.map(s => s.agentPreset), TEAMMATE_PRESETS)
 
     // 负控：allowedAgentPresets 之外的 method-editor 必须被拒绝且不触达 provider.onStart
     const countBefore = starts.length
@@ -151,8 +155,8 @@ test('② maxDepth=1 深度上限：真实 SubagentSpawn 下 depth=1 注入深�
     })
     const assembly = await ctx.systemPrompt.assemble(assembleContextFor(depth1Child))
     const depthParts = assembly.contexts
-      .filter((part) => String(part.name).endsWith(':depth') && part.text !== '')
-      .map((part) => part.text)
+      .filter(part => part.name.endsWith(':depth') && part.text !== '')
+      .map(part => part.text)
     assert.deepEqual(depthParts, [
       'Delegation depth for `subagent`: current 1, maximum 1, remaining levels 0. Do not call `subagent` at this depth; carry out the work directly.',
     ])
@@ -181,8 +185,8 @@ test('③ mode=external + 流中 AbortController 启动取消 & 已接纳运行 
 
   let disposedCount = 0
   let mode: 'startup-abort' | 'accepted-dispose' = 'startup-abort'
-  const startupEntered = createDeferred<void>()
-  const startupAborted = createDeferred<void>()
+  const startupEntered = createDeferred<undefined>()
+  const startupAborted = createDeferred<undefined>()
 
   ctx.subagents.registerProvider({
     name: 'external-wave',
@@ -241,8 +245,8 @@ test('③ mode=external + 流中 AbortController 启动取消 & 已接纳运行 
     acceptedAc.abort(new Error('caller detached'))
     assert.equal(disposedCount, 0, '已接纳外部激活必须脱离 caller signal，不得被 caller abort 误杀')
 
-    const catalog = ctx.sessionProjections.snapshot(parent.session, ['subagentCatalog']).values.subagentCatalog as readonly SubagentCatalogEntry[] | undefined
-    assert.ok(Array.isArray(catalog) && catalog.some((r) => r.id === activation.childId && r.mode === 'external'))
+    const catalog = ctx.sessionProjections.snapshot(parent.session, ['subagentCatalog']).values.subagentCatalog
+    assert.ok(Array.isArray(catalog) && catalog.some(r => r.id === activation.childId && r.mode === 'external'))
 
     await activation.dispose()
     const outcome = await activation.result
@@ -287,7 +291,7 @@ test('④ deep-research-guards 对 subagent 与 Lead 组队工具差异执行（
       description: 'test write fixture',
       parameters: { file_path: { type: 'string', required: true }, content: { type: 'string', required: true } },
       async execute(args) {
-        return [{ type: 'text', text: `wrote ${String(args.file_path)}` }]
+        return [{ type: 'text', text: `wrote ${args.file_path}` }]
       },
     }))
 
@@ -404,13 +408,21 @@ test('⑤ redactSessionSnapshotIds 跨父/子会话日志保持引用相等性�
   assert.doesNotMatch(rParent + rChild, new RegExp(childUuid))
   assert.doesNotMatch(rParent, new RegExp(msgUuid))
 
-  const pEvents = rParent.split('\n').filter(Boolean).map((l) => JSON.parse(l))
-  const cEvents = rChild.split('\n').filter(Boolean).map((l) => JSON.parse(l))
-  assert.equal(pEvents[0].id, '{{session:1}}')
-  assert.equal(cEvents[0].id, '{{session:2}}')
-  assert.equal(pEvents[2].data.childId, cEvents[0].id, '父日志 subagent/catalog.childId 必须与子日志 header.id 脱敏后全等')
-  assert.equal(cEvents[0].parentSession, pEvents[0].id, '子日志 parentSession 必须与父日志 header.id 脱敏后全等')
-  assert.equal(pEvents[1].data.id, '{{message:1}}')
+  interface RedactedSessionEvent {
+    readonly id?: string
+    readonly parentSession?: string
+    readonly data?: {
+      readonly id?: string
+      readonly childId?: string
+    }
+  }
+  const pEvents = rParent.split('\n').filter(Boolean).map(l => JSON.parse(l) as RedactedSessionEvent)
+  const cEvents = rChild.split('\n').filter(Boolean).map(l => JSON.parse(l) as RedactedSessionEvent)
+  assert.equal(pEvents[0]?.id, '{{session:1}}')
+  assert.equal(cEvents[0]?.id, '{{session:2}}')
+  assert.equal(pEvents[2]?.data?.childId, cEvents[0]?.id, '父日志 subagent/catalog.childId 必须与子日志 header.id 脱敏后全等')
+  assert.equal(cEvents[0]?.parentSession, pEvents[0]?.id, '子日志 parentSession 必须与父日志 header.id 脱敏后全等')
+  assert.equal(pEvents[1]?.data?.id, '{{message:1}}')
 
   // 幂等性验证
   assert.deepEqual(redactSessionSnapshotIds(redacted), redacted, '重复脱敏已含 {{kind:N}} 令牌必须完全幂等')

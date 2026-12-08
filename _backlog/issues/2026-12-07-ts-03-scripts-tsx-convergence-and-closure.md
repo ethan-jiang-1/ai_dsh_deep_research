@@ -14,12 +14,12 @@ opened: 2026-12-07
 
 本卡源自已定性调研 [typescript-alignment-with-vendor-dsh](../research/typescript-alignment-with-vendor-dsh/README.md)（[主报告](../research/typescript-alignment-with-vendor-dsh/2026-12-07-deep-research-language-and-gap-audit.md) · [重构蓝图](../research/typescript-alignment-with-vendor-dsh/2026-12-07-client-topology-and-refactor-blueprint.md) · [原始取证附卷](../research/typescript-alignment-with-vendor-dsh/2026-12-07-oxlint-jscpd-and-coupling-inventory.md)），负责将本仓体量最大（`245` 份 `.mjs`）的维护脚本层全面对齐 `vendor/dsh/scripts/`（94.8% TS），预计 **5–7 人日**：
 
-- **硬前置依赖**：必须等待 **卡 1（1/3）** [2026-12-07-ts-01-oxlint-domain-graph-and-stop-bleeding](../_archived/settled_issues/2026-12-07-ts-01-oxlint-domain-graph-and-stop-bleeding.md)（已结归档：`cab42db1`）与 **卡 2（2/3）** [2026-12-07-ts-02-tests-vitest-convergence](2026-12-07-ts-02-tests-vitest-convergence.md)（进行中：Slice 1/2 已提交，`Batch 2A` 62/363 份完成清零待提交，接下来推进 `Batch 2B` 108 份）全部已结归档，方才解锁本卡实施。
+- **硬前置依赖**：必须等待 **卡 1（1/3）** [2026-12-07-ts-01-oxlint-domain-graph-and-stop-bleeding](../_archived/settled_issues/2026-12-07-ts-01-oxlint-domain-graph-and-stop-bleeding.md)（已结归档：`cab42db1`）与 **卡 2（2/3）** [2026-12-07-ts-02-tests-vitest-convergence](2026-12-07-ts-02-tests-vitest-convergence.md)（`tests/` 全量迁 `.ts` + Vitest 与 10/10 Oxlint 分片已完成，正在执行 Slice 4b–5 最终验证与配对归档）全部已结归档，方才解锁本卡实施。
 
 ### 核心问题（4 类维护脚本层债务与耦合）
 
 1. **仓内维护脚本规模大、覆盖盲区多，未对齐 `vendor/dsh/scripts/`**：`checks/`（195 `.mjs`）、`tools/`（28 `.mjs`）、`probes/`（22 `.mjs`）合计 **`245` 份 `.mjs`**（`45,944L`）仍留在临时例外 #2 下，其中 `172` 份仅受宽松 `checkJs`（`noImplicitAny: false`）保护，另有 **`73` 份**（包括全部 `29` 份 `checks/smoke` 与 `22` 份 `probes`）完全处于 `tsconfig.scripts.json` 盲区。
-2. **脚本层克隆与 `550L` 行数悬崖病理**：`jscpd` 实测 `checks+tools+probes` 存在 **`39` 处 JS 克隆**（`361L, 0.78%`）；同时 [script-file-size.test.mjs](../../tests/checks/repo/script-file-size.test.mjs) 的 `550L` 红线已逼出 `3` 个精确顶格 `550L` 脚本及 `16` 个 `480–550L` 贴线脚本。
+2. **脚本层克隆与 `550L` 行数悬崖病理**：`jscpd` 实测 `checks+tools+probes` 存在 **`39` 处 JS 克隆**（`361L, 0.78%`）；同时 [script-file-size.test.ts](../../tests/checks/repo/script-file-size.test.ts) 的 `550L` 红线已逼出 `3` 个精确顶格 `550L` 脚本及 `16` 个 `480–550L` 贴线脚本。
 3. **6 处仓规/驱动硬编码 `.mjs` 后缀与调用面耦合**：
    - `d-vendor.mjs` `repo-conventions` 扫描 `checks/` 一二级 `.mjs` 与 `tools/**/*.sh` 中的 `checks/**/*.mjs` 字面量；
    - `f-repo.mjs` `port-exclusive` 只扫 `.mjs`/`.sh`；`f-repo.mjs` `dev-parity` 写死 `start-channel.mjs`；
@@ -38,12 +38,15 @@ opened: 2026-12-07
 
 ## 当前情况
 
-### 实施进度（截至 2026-12-08）
+### 实施进度（截至 2026-12-08 14:07 CST）
 
-- **本卡状态**：**尚未开工**（硬前置等待卡 2 `ts-02` 归档解锁；零代码改动）；
-- **前置进度**：卡 1（`ts-01`）已结归档（`cab42db1`）；卡 2（`ts-02`）已提交 Slice 1（`0b88d664`）与 Slice 2（`ce19ca57`），**Batch 2A（62/363 份）已完成 0 诊断收尾待验提交**，接下来推进 Batch 2B/2C/2D（剩余 300 份待迁测试）及 Slice 4/5 才解锁本卡；
-- **当前存量**（`checks/language-legacy-scripts.json`）：尚存 **`250` 份** `.mjs`（尚未开始迁移）；
-- **在 `ts-02` 实操中提前识别、留待本卡收口的依赖边界**：`checks/smoke/{fetch-fallback.e2e,stream-fault.e2e,client-load-resilience.support}.mjs` 3 份文件直接导入 `vendor/dsh/**/*.ts`，无法在无 `vendor/dsh` source paths 的 `NodeNext` `tsconfig.scripts.json` 下做 keyless 解析；计划在 `ts-02` Slice 4 升入 `checks/smoke/` 时先明确排除这 3 件（由 `scripts-typecheck` 的 `TS2304/TS2552` 托底），待本卡将 `tsconfig.scripts.json` 升级继承 `vendor/dsh/tsconfig.base.json` 并迁移 `checks/smoke/` 为 `.ts` 时一并闭环。
+- [x] **前置卡 1（`ts-01`）**：已结归档（`cab42db1`）
+- [x] **前置卡 2（`ts-02`）Wave 1–3A 主体**：已完成（Vitest 4 + 361 测试全迁 `.ts` + 严格双面 `tsc` 0 错 + `lint:type-aware` `565` 文件 `0/0` + 4 处后缀门禁收紧 + `2,677` 用例 & `verify` 63/63 全绿，即将提交 Wave 3A）
+- [x] **提前摸底**：`probes/` 与非排除 `checks/smoke/` 已纳入 `tsconfig.scripts.json`（`0` 诊断）
+- [ ] **前置卡 2（`ts-02`）Wave 3B 最终冒烟、独立自审与配对归档**：马上并行执行（归档后立即解锁本卡）
+- [ ] **本卡主体**：Phase 3A（`checks/` 195 份）→ Phase 3B（`tools/` 28 + `probes/` 22 份）→ 清零 39 处克隆 & 退役 `550L` → 核销临时例外 #2 & 输出 Tier B 覆盖率审计报告
+- **当前存量**（`checks/language-legacy-scripts.json`）：尚存 **`248` 份** `.mjs`（已随 `ts-02` 退役 `checkjs-ratchet.mjs` / `checkjs-baseline.mjs` 先减 2 份）；
+- **在 `ts-02` 实操中提前识别、留待本卡收口的依赖边界**：`checks/smoke/{fetch-fallback.e2e,stream-fault.e2e,client-load-resilience.support}.mjs` 3 份文件直接导入 `vendor/dsh/**/*.ts`，无法在无 `vendor/dsh` source paths 的 `NodeNext` `tsconfig.scripts.json` 下做 keyless 解析；已先在 `tsconfig.scripts.json` 明确排除这 3 件（由 `scripts-typecheck` 托底），待本卡将 `tsconfig.scripts.json` 升级继承 `vendor/dsh/tsconfig.base.json` 并迁移 `checks/smoke/` 为 `.ts` 时一并闭环。
 
 ### 基线盘点
 

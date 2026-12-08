@@ -6,7 +6,7 @@
 // 的 `stat.isFile()` 换成 `ent.isFile()` → symlink 文件被算进 files，例红。
 // 负例留证 2026-11-14：BUG-162 / BUG-176——把 inspectSmokeDir 改回 `readdirSync(dir)` 只看名字或
 //   把 `stat.isFile()` 换成 `ent.isFile()` → 子目录/symlink 例红；还原 → 绿。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'

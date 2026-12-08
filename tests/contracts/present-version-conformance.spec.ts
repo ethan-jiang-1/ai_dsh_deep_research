@@ -11,7 +11,7 @@ import assert from 'node:assert/strict'
 import { latestPresentedFinalVersion } from '../../packages/deep-research-pack/src/lib/run/final-target.ts'
 import { runVersionFaceOf } from '../../packages/deep-research-pack/src/lib/run/run-version.ts'
 
-const presented = (path, time) => ({ type: 'deliverables/presented', time, data: { files: [{ path }] } })
+const presented = (path: string, time: number) => ({ type: 'deliverables/presented', time, data: { files: [{ path }] } })
 
 test('不变①：交付版本只认 present 事件路径（vN），正文提及 v9 不算', () => {
   const events = [

@@ -230,6 +230,6 @@ if (allOk && !phase3NotRun && !KEEP) {
   rmSync(WORKSPACE, { recursive: true, force: true });
 }
 // verdict 契约：前置缺席 = 2（未跑，优先于全绿）；断言红 = 1；全绿 = 0。
-// 形状由 tests/checks/shared/smoke-contract.test.mjs 钉住（真实字面 = 下一行）。
+// 形状由 tests/checks/shared/smoke-contract.test.ts 钉住（真实字面 = 下一行）。
 if (allOk && phase3NotRun) process.exit(2);
 process.exit(allOk ? 0 : 1);

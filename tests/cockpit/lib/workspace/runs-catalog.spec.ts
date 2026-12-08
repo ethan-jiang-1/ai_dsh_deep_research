@@ -1,5 +1,5 @@
 // runs-catalog.spec.mjs — Research Hub 工作区 run 三位置扫描 + 内置 8 透镜目录测试。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { readdirSync } from 'node:fs'
 import { join, dirname } from 'node:path'
@@ -11,21 +11,27 @@ import {
   preferredFinalPathOf,
   scanRunsCatalog,
 } from '../../../../packages/deep-research-pack/src/lib/workspace/runs-catalog.ts'
+import type { Entry, Outcome, Page, RunSource } from '../../../../packages/deep-research-pack/src/lib/run/run-context.ts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..')
 
-function makeMemoryRunSource(tree, errors = {}) {
-  const nodeAt = (rel) => {
+type MemoryTreeNode = string | { readonly [key: string]: MemoryTreeNode }
+
+function makeMemoryRunSource(
+  tree: Readonly<Record<string, MemoryTreeNode>>,
+  errors: Readonly<Record<string, 'unreadable'>> = {},
+): RunSource {
+  const nodeAt = (rel: string): MemoryTreeNode | undefined => {
     const norm = rel === '.' || rel === '' ? [] : rel.split('/').filter(Boolean)
-    let cur = tree
+    let cur: MemoryTreeNode | undefined = tree
     for (const seg of norm) {
-      if (cur === null || typeof cur !== 'object' || !(seg in cur)) return undefined
+      if (cur === undefined || typeof cur !== 'object') return undefined
       cur = cur[seg]
     }
     return cur
   }
   return {
-    async list(dir) {
+    async list(dir: string): Promise<Outcome<readonly Entry[]>> {
       const key = dir === '' ? '.' : dir
       if (errors[key] === 'unreadable') return { ok: false, reason: 'unreadable', detail: `fail:${key}` }
       const target = nodeAt(dir)
@@ -36,11 +42,14 @@ function makeMemoryRunSource(tree, errors = {}) {
         ok: true,
         value: Object.entries(target).map(([name, val]) => ({
           name,
-          type: typeof val === 'string' ? 'file' : 'directory',
+          type: typeof val === 'string' ? ('file' as const) : ('directory' as const),
         })),
       }
     },
-    async read(path, opts = { offset: 1, limit: 500 }) {
+    async read(
+      path: string,
+      opts: { readonly offset: number; readonly limit: number; readonly signal?: AbortSignal } = { offset: 1, limit: 500 },
+    ): Promise<Outcome<Page>> {
       if (errors[path] === 'unreadable') return { ok: false, reason: 'unreadable', detail: `fail:${path}` }
       const val = nodeAt(path)
       if (typeof val !== 'string') return { ok: false, reason: 'missing', detail: `missing:${path}` }
@@ -56,7 +65,7 @@ function makeMemoryRunSource(tree, errors = {}) {
         },
       }
     },
-    async version() {
+    async version(): Promise<Outcome<string>> {
       return { ok: false, reason: 'missing' }
     },
   }
@@ -64,10 +73,10 @@ function makeMemoryRunSource(tree, errors = {}) {
 
 test('BUILT_IN_LENSES 与 content/lenses/*.md 一一对应（8 个）', () => {
   const onDisk = readdirSync(join(ROOT, 'packages/deep-research-pack/content/lenses'))
-    .filter((f) => f.endsWith('.md'))
-    .map((f) => f.replace(/\.md$/, ''))
+    .filter(f => f.endsWith('.md'))
+    .map(f => f.replace(/\.md$/, ''))
     .sort()
-  const exported = BUILT_IN_LENSES.map((l) => l.id).sort()
+  const exported = BUILT_IN_LENSES.map(l => l.id).sort()
   assert.deepEqual(exported, onDisk)
   for (const lens of BUILT_IN_LENSES) {
     assert.ok(lens.pairsWith.length > 0)
@@ -115,7 +124,7 @@ test('scanRunsCatalog：扫描三位置、提取 question 标题、证据计数�
   assert.deepEqual(result.dirErrors, [])
   assert.equal(result.runs.length, 3)
 
-  const active = result.runs.find((r) => r.slug === 'active')
+  const active = result.runs.find(r => r.slug === 'active')
   assert.equal(active?.location, 'active')
   assert.equal(active?.status, 'delivered')
   assert.equal(active?.title, '评估 PostgreSQL vs DuckDB 在本地 OLAP 中的延迟。')
@@ -125,11 +134,11 @@ test('scanRunsCatalog：扫描三位置、提取 question 标题、证据计数�
   assert.equal(active?.reviewVerdict, 'pass')
   assert.equal(active?.hasFinalMd, true)
 
-  const done = result.runs.find((r) => r.slug === 'done')
+  const done = result.runs.find(r => r.slug === 'done')
   assert.equal(done?.location, 'archive')
   assert.equal(done?.status, 'archived')
 
-  const old = result.runs.find((r) => r.slug === 'old')
+  const old = result.runs.find(r => r.slug === 'old')
   assert.equal(old?.location, 'abandoned')
   assert.equal(old?.status, 'abandoned')
 })
@@ -149,12 +158,16 @@ test('scanRunsCatalog：可选桶缺失不报错；目录或关键读失败诚�
   )
 
   const result = await scanRunsCatalog(source)
+  const [dirError] = result.dirErrors
   assert.equal(result.dirErrors.length, 1)
-  assert.equal(result.dirErrors[0].location, 'archive')
+  assert.ok(dirError)
+  assert.equal(dirError.location, 'archive')
+  const [brokenRun] = result.runs
   assert.equal(result.runs.length, 1)
-  assert.equal(result.runs[0].status, 'unreadable')
-  assert.equal(result.runs[0].evidenceCount, null)
-  assert.match(result.runs[0].error ?? '', /fail:drt_broken\/evidence/)
+  assert.ok(brokenRun)
+  assert.equal(brokenRun.status, 'unreadable')
+  assert.equal(brokenRun.evidenceCount, null)
+  assert.match(brokenRun.error ?? '', /fail:drt_broken\/evidence/)
 })
 
 test('filterRunsCatalog 与 filterLenses：按关键词与位置过滤', async () => {
@@ -167,7 +180,7 @@ test('filterRunsCatalog 与 filterLenses：按关键词与位置过滤', async (
   assert.equal(filterRunsCatalog(runs, '', 'archive').length, 1)
   assert.equal(filterLenses(BUILT_IN_LENSES, 'adversarial').length, 2) // adversarial + quant pairsWith
   assert.equal(filterLenses(BUILT_IN_LENSES, 'regulatory').length, 1)
-  assert.equal(filterLenses(BUILT_IN_LENSES, '监管', (l) => (l.id === 'regulatory' ? '监管与合规' : '')).length, 1)
+  assert.equal(filterLenses(BUILT_IN_LENSES, '监管', l => (l.id === 'regulatory' ? '监管与合规' : '')).length, 1)
 })
 
 // 负例留证 2026-11-27：BUG-459——RunsView 过去无视 in-disk final 目录，一律硬编码 `${rootPath}/final.md`。
@@ -201,7 +214,8 @@ test('BUG-459 preferredFinalPathOf：优先选择可读读者版/审计版再回
   )
 })
 
-// 负例留证 2026-12-04：BUG-540——deriveStatus 先判 delivered/verdict 后判 location === 'archive'，导致归档包误标为 delivered/reviewed_pass；红配方：把 archive 判定放回 verdict 之后 → BUG-540 用例红。
+// 负例留证 2026-12-04：BUG-540——deriveStatus 先判 delivered/verdict 后判 location === 'archive'，
+// 导致归档包误标为 delivered/reviewed_pass；红配方：把 archive 判定放回 verdict 之后 → BUG-540 用例红。
 test('BUG-540 scanRunsCatalog：archive/ 目录下已交付或审查通过的档案必须保持 status === archived', async () => {
   const source = makeMemoryRunSource({
     drt_live: {
@@ -239,9 +253,9 @@ test('BUG-540 scanRunsCatalog：archive/ 目录下已交付或审查通过的档
     },
   })
   const { runs } = await scanRunsCatalog(source)
-  const doneArch = runs.find((r) => r.slug === 'done_arch')
-  const reviewArch = runs.find((r) => r.slug === 'review_arch')
-  const liveRun = runs.find((r) => r.slug === 'live')
+  const doneArch = runs.find(r => r.slug === 'done_arch')
+  const reviewArch = runs.find(r => r.slug === 'review_arch')
+  const liveRun = runs.find(r => r.slug === 'live')
   assert.equal(doneArch?.location, 'archive')
   assert.equal(doneArch?.status, 'archived', 'BUG-540：archive/ 下含 final/review 的 run 必须归类为 archived，不得被覆写为 delivered/reviewed_pass')
   assert.equal(reviewArch?.status, 'archived', 'BUG-540：archive/ 下审查 Fail 的 run 也必须保持 archived')
@@ -279,7 +293,7 @@ test('BUG-573 scanRunsCatalog：损坏、FAIL 或错 slug 的 delivered.json 不
   })
   const { runs } = await scanRunsCatalog(source)
   for (const slug of ['corrupt', 'failgate', 'wrongslug']) {
-    const row = runs.find((r) => r.slug === slug)
+    const row = runs.find(r => r.slug === slug)
     assert.ok(row, `缺少 ${slug}`)
     assert.equal(row.delivered, false, `BUG-573：${slug} 不合法回执不得标记 delivered=true`)
     assert.notEqual(row.status, 'delivered', `BUG-573：${slug} 状态不得伪报 delivered`)

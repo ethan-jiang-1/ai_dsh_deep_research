@@ -1,4 +1,4 @@
-import test from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -14,6 +14,7 @@ import {
   parseResearchRefToken,
 } from '../../../../packages/deep-research-pack/src/lib/events/research-references.ts'
 import { runDefaultsCommand } from '../../../../packages/deep-research-pack/src/defaults/command.ts'
+import type { DefaultsValue } from '../../../../packages/deep-research-pack/src/lib/workspace/research-defaults.ts'
 import { translateZh } from '../../../../packages/deep-research-pack/src/lib/shared/i18n.ts'
 
 test('parseResearchRefToken：识别证据卡与计划节点，拒绝路径穿越与 _failed.md', () => {
@@ -86,21 +87,21 @@ test('BUG-577 research-references：同时支持 W 与 N 系列计划节点 ID',
 test('BUG-470 defaultsCommandLineForOption：全部 15 个 optionId 直连真 Host runDefaultsCommand 均成功落盘且携带 revision', () => {
   const dir = mkdtempSync(join(tmpdir(), 'dr-bug470-'))
   try {
-    const allOptions = [
-      ['depth:quick', (d) => d.effort === 'quick'],
-      ['depth:standard', (d) => d.effort === 'standard'],
-      ['depth:deep', (d) => d.effort === 'deep'],
-      ['depth:auto', (d) => d.effort === undefined],
-      ['output:full_report', (d) => d.output?.shape === 'full_report'],
-      ['output:one_page_memo', (d) => d.output?.shape === 'one_page_memo'],
-      ['output:comparison_table', (d) => d.output?.shape === 'comparison_table'],
-      ['output:landscape_map', (d) => d.output?.shape === 'landscape_map'],
-      ['output:timeline', (d) => d.output?.shape === 'timeline'],
-      ['output:quick_answer', (d) => d.output?.shape === 'quick_answer'],
-      ['output:auto', (d) => d.output === undefined],
-      ['source:primary', (d) => d.source?.authority === 'primary'],
-      ['source:secondary', (d) => d.source?.authority === 'secondary'],
-      ['source:any', (d) => d.source?.authority === 'any'],
+    const allOptions: readonly [string, ((d: DefaultsValue) => boolean) | null][] = [
+      ['depth:quick', d => d.effort === 'quick'],
+      ['depth:standard', d => d.effort === 'standard'],
+      ['depth:deep', d => d.effort === 'deep'],
+      ['depth:auto', d => d.effort === undefined],
+      ['output:full_report', d => d.output?.shape === 'full_report'],
+      ['output:one_page_memo', d => d.output?.shape === 'one_page_memo'],
+      ['output:comparison_table', d => d.output?.shape === 'comparison_table'],
+      ['output:landscape_map', d => d.output?.shape === 'landscape_map'],
+      ['output:timeline', d => d.output?.shape === 'timeline'],
+      ['output:quick_answer', d => d.output?.shape === 'quick_answer'],
+      ['output:auto', d => d.output === undefined],
+      ['source:primary', d => d.source?.authority === 'primary'],
+      ['source:secondary', d => d.source?.authority === 'secondary'],
+      ['source:any', d => d.source?.authority === 'any'],
       ['reset:clear', null],
     ]
     let rev = 0
@@ -111,7 +112,7 @@ test('BUG-470 defaultsCommandLineForOption：全部 15 个 optionId 直连真 Ho
       const res = runDefaultsCommand({ cwd: dir, rawInput })
       assert.equal(res.kind, 'success', `${optId} 执行失败：${res.text}`)
       if (verify !== null) {
-        const disk = JSON.parse(readFileSync(join(dir, 'research-defaults.json'), 'utf8'))
+        const disk = JSON.parse(readFileSync(join(dir, 'research-defaults.json'), 'utf8')) as DefaultsValue
         assert.ok(verify(disk), `${optId} 落盘值不符：${JSON.stringify(disk)}`)
         rev = disk.revision
       }
@@ -119,6 +120,7 @@ test('BUG-470 defaultsCommandLineForOption：全部 15 个 optionId 直连真 Ho
     // 负控：过期 revision 必须被 Host 拒写（证明 expectedRevision 已真正送达 CAS），且客户端解释器不吞错
     runDefaultsCommand({ cwd: dir, rawInput: 'set {"patch":{"effort":"quick"}}' })
     const staleLine = defaultsCommandLineForOption('depth:deep', 0)
+    assert.ok(staleLine !== null)
     const staleRes = runDefaultsCommand({ cwd: dir, rawInput: staleLine.replace(/^\/research-defaults\s+/, '') })
     assert.equal(staleRes.kind, 'error')
     assert.match(staleRes.text, /stale/)
@@ -152,7 +154,7 @@ test('BUG-559 defaultsCommandLineForOption：source:auto 映射到 unset source 
     assert.equal(line, '/research-defaults unset source revision=1')
     const res = runDefaultsCommand({ cwd: dir, rawInput: line.replace(/^\/research-defaults\s+/, '') })
     assert.equal(res.kind, 'success', res.text)
-    const disk = JSON.parse(readFileSync(join(dir, 'research-defaults.json'), 'utf8'))
+    const disk = JSON.parse(readFileSync(join(dir, 'research-defaults.json'), 'utf8')) as { readonly source?: unknown }
     assert.equal(disk.source, undefined, 'source:auto 必须清掉 source 约束')
   } finally {
     rmSync(dir, { recursive: true, force: true })
@@ -173,8 +175,9 @@ test('BUG-630 research-references：完整保留 archive/ / _abandoned/ runDir �
   const archived = parseResearchRefToken('@archive/drt_topic/evidence/ev-01.md')
   assert.equal(archived?.runDir, 'archive/drt_topic')
   const abandoned = parseResearchRefToken('@_abandoned/drt_topic/evidence/ev-1.2.md')
-  assert.equal(abandoned?.runDir, '_abandoned/drt_topic')
-  assert.equal(abandoned?.cardName, 'ev-1.2.md')
+  assert.ok(abandoned !== null && abandoned.kind === 'evidence')
+  assert.equal(abandoned.runDir, '_abandoned/drt_topic')
+  assert.equal(abandoned.cardName, 'ev-1.2.md')
 
   const hit = findNextResearchRef('See @drt_topic/evidence/ev-1.2.md for details', 0)
   assert.ok(hit, 'BUG-630：必须匹配正文中的 ev-1.2.md')
@@ -183,7 +186,7 @@ test('BUG-630 research-references：完整保留 archive/ / _abandoned/ runDir �
   assert.equal(hit.target.runDir, 'drt_topic')
 
   const withPeriod = findNextResearchRef('见 @_abandoned/drt_topic/evidence/ev-1.2.md。', 0)
-  assert.ok(withPeriod)
+  assert.ok(withPeriod && withPeriod.target.kind === 'evidence')
   assert.equal(withPeriod.target.runDir, '_abandoned/drt_topic')
   assert.equal(withPeriod.target.cardName, 'ev-1.2.md')
 })
@@ -191,7 +194,7 @@ test('BUG-630 research-references：完整保留 archive/ / _abandoned/ runDir �
 // 负例留证 2026-12-05：BUG-628——defaultsCommandLineForOption 对 output:* / source:* 只发单字段 patch，
 // 触发 mergeDefaults 整块替换清空 output.audience 与 source.families / source.recency。
 test('BUG-628 defaultsCommandLineForOption：传入现值时保留同组 output/source 兄弟字段', () => {
-  const current = {
+  const current: DefaultsValue = {
     schema: 1,
     revision: 3,
     effort: 'deep',
@@ -211,17 +214,20 @@ test('BUG-628 defaultsCommandLineForOption：传入现值时保留同组 output/
     assert.equal(setup.kind, 'success', setup.text)
 
     const outLine = defaultsCommandLineForOption('output:one_page_memo', 1, current)
-    assert.ok(outLine?.includes('"audience":"executives"'), 'BUG-628：切换 output.shape 时必须保留 audience')
+    assert.ok(outLine !== null && outLine.includes('"audience":"executives"'), 'BUG-628：切换 output.shape 时必须保留 audience')
     const r1 = runDefaultsCommand({ cwd: dir, rawInput: outLine.replace(/^\/research-defaults\s+/, '') })
     assert.equal(r1.kind, 'success', r1.text)
 
     const srcLine = defaultsCommandLineForOption('source:secondary', 2, current)
-    assert.ok(srcLine?.includes('"families":["official","regulatory"]'), 'BUG-628：切换 source.authority 时必须保留 families')
-    assert.ok(srcLine?.includes('"recency":"12m"'), 'BUG-628：切换 source.authority 时必须保留 recency')
+    assert.ok(srcLine !== null && srcLine.includes('"families":["official","regulatory"]'), 'BUG-628：切换 source.authority 时必须保留 families')
+    assert.ok(srcLine.includes('"recency":"12m"'), 'BUG-628：切换 source.authority 时必须保留 recency')
     const r2 = runDefaultsCommand({ cwd: dir, rawInput: srcLine.replace(/^\/research-defaults\s+/, '') })
     assert.equal(r2.kind, 'success', r2.text)
 
-    const disk = JSON.parse(readFileSync(join(dir, 'research-defaults.json'), 'utf8'))
+    const disk = JSON.parse(readFileSync(join(dir, 'research-defaults.json'), 'utf8')) as {
+      readonly output: { readonly shape?: string; readonly audience?: string }
+      readonly source: { readonly authority?: string; readonly families?: readonly string[]; readonly recency?: string }
+    }
     assert.equal(disk.output.shape, 'one_page_memo')
     assert.equal(disk.output.audience, 'executives')
     assert.equal(disk.source.authority, 'secondary')

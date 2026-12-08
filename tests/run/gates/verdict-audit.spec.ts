@@ -10,7 +10,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
-import test from 'node:test'
+import { test } from 'vitest'
 import { fileURLToPath } from 'node:url'
 import {
   auditClaimVerdicts,
@@ -33,26 +33,122 @@ const C1 = { id: 'C1', text: CLAIM_TEXT, critical: true, urls: ['https://a.examp
 const C2 = { id: 'C2', text: 'Y 的份额是 40%', critical: false }
 const ITEM = { claim_id: 'C1', verdict: 'supported', quote: '0.28 美元', reason: '原文一致', rechecked_urls: ['https://a.example/x'], source_tier_ok: true }
 
-const rawOf = (items) => JSON.stringify(items)
-const withBatch = (item, batch = 0) => ({ ...item, batch })
-const claimsTextOf = (claims = [C1, C2], finalRef = 1) => JSON.stringify({ version: 2, finalRef, claims })
-const verdictsTextOf = ({ round = 1, raw = rawOf([ITEM]), verdicts = [withBatch(ITEM)], session = 's1', preset = 'critic', depth = 1 } = {}) => JSON.stringify({
+const rawOf = (items: ReadonlyArray<Record<string, unknown>>): string => JSON.stringify(items)
+const withBatch = (item: Record<string, unknown>, batch = 0): Record<string, unknown> => ({ ...item, batch })
+const claimsTextOf = (claims: ReadonlyArray<Record<string, unknown>> = [C1, C2], finalRef = 1): string =>
+  JSON.stringify({ version: 2, finalRef, claims })
+
+interface VerdictsTextOptions {
+  round?: number
+  raw?: string
+  verdicts?: ReadonlyArray<Record<string, unknown>> | undefined
+  session?: string
+  preset?: string
+  depth?: number
+}
+
+const verdictsTextOf = ({ round = 1, raw = rawOf([ITEM]), verdicts = [withBatch(ITEM)], session = 's1', preset = 'critic', depth = 1 }: VerdictsTextOptions = {}): string => JSON.stringify({
   version: 1,
   round,
   batches: [{ session, preset, depth, raw }],
   verdicts,
 })
 
+type AuditInput = NonNullable<Parameters<typeof auditClaimVerdicts>[0]>
+type SessionFact = NonNullable<AuditInput['sessions']>[string]
+
+interface AuditProblem {
+  code: string
+  detail: string
+}
+
+interface AuditStats {
+  applicable: boolean
+  claims: number
+  critical: number
+  rounds: number
+  verdicts: number
+  covered: number
+  unverified: number
+  unsupported: number
+  claimsSha256: string | null
+  verdictsSha256: Array<{ round: number; sha256: string }>
+}
+
+interface AuditResult {
+  problems: AuditProblem[]
+  warnings: AuditProblem[]
+  stats: AuditStats
+}
+
+interface ParsedVerdictsResult {
+  value: {
+    round: number
+    batches: Array<{ session: string; preset: string; depth: number; raw: string }>
+    verdicts: Array<{
+      claim_id: string
+      batch: number
+      verdict: string
+      quote: string
+      reason: string
+      rechecked_urls: string[]
+      source_tier_ok: boolean | undefined
+    }>
+  } | null
+  problems: AuditProblem[]
+}
+
+interface ClaimFixture {
+  id: string
+  text: string
+  critical?: boolean
+  topics?: string[]
+  evidence?: string[]
+  urls?: string[]
+}
+
+interface ClaimsDocFixture {
+  version: number
+  finalRef: number
+  claims: ClaimFixture[]
+  critical_exemption?: string
+}
+
+const runAudit = auditClaimVerdicts as (input: AuditInput) => AuditResult
+const parseVerdictsTyped = parseVerdicts as (text: string) => ParsedVerdictsResult
+
+interface FixtureOverrides {
+  raw?: string
+  round?: number
+  session?: string
+  preset?: string
+  depth?: number
+  claims?: ReadonlyArray<Record<string, unknown>>
+  claimsText?: string | null
+  rounds?: Array<{ round: number; text: string }>
+  verdicts?: ReadonlyArray<Record<string, unknown>>
+  finalVersion?: number | null
+  finalText?: string | null
+  reviewText?: string | null
+  readinessPass?: boolean | null
+  required?: boolean
+  sessions?: Record<string, SessionFact>
+  assistantTexts?: string[]
+  toolNames?: string[]
+}
+
 /**
- * @param {Record<string, any>} [overrides] 覆盖项：raw/verdicts/assistantTexts/rounds/required 等。
+ * @param overrides 覆盖项：raw/verdicts/assistantTexts/rounds/required 等。
  */
-function fixture(overrides = {}) {
+function fixture(overrides: FixtureOverrides = {}): AuditInput {
   const raw = overrides.raw ?? rawOf([ITEM])
   const round = overrides.round ?? 1
   const session = overrides.session ?? 's1'
   const preset = overrides.preset ?? 'critic'
   const depth = overrides.depth ?? 1
-  const claimsText = 'claimsText' in overrides ? overrides.claimsText : claimsTextOf(overrides.claims)
+  const claimsText = 'claimsText' in overrides && overrides.claimsText !== undefined
+    ? overrides.claimsText
+    : claimsTextOf(overrides.claims)
   const rounds = overrides.rounds ?? [{
     round,
     text: verdictsTextOf({ round, raw, verdicts: overrides.verdicts, session, preset, depth }),
@@ -61,10 +157,12 @@ function fixture(overrides = {}) {
     required: overrides.required ?? true,
     claimsText,
     rounds,
-    finalVersion: 'finalVersion' in overrides ? overrides.finalVersion : 1,
-    finalText: 'finalText' in overrides ? overrides.finalText : FINAL,
-    reviewText: 'reviewText' in overrides ? overrides.reviewText : `## readiness: PASS\n\n当前裁决 = verdicts-r${round}.json\n`,
-    readinessPass: 'readinessPass' in overrides ? overrides.readinessPass : null,
+    finalVersion: 'finalVersion' in overrides && overrides.finalVersion !== undefined ? overrides.finalVersion : 1,
+    finalText: 'finalText' in overrides && overrides.finalText !== undefined ? overrides.finalText : FINAL,
+    reviewText: 'reviewText' in overrides && overrides.reviewText !== undefined
+      ? overrides.reviewText
+      : `## readiness: PASS\n\n当前裁决 = verdicts-r${round}.json\n`,
+    readinessPass: 'readinessPass' in overrides && overrides.readinessPass !== undefined ? overrides.readinessPass : null,
     sessions: overrides.sessions ?? {
       [session]: {
         preset,
@@ -77,11 +175,11 @@ function fixture(overrides = {}) {
   }
 }
 
-const codes = (result) => result.problems.map((p) => p.code)
-const warnCodes = (result) => result.warnings.map((w) => w.code)
+const codes = (result: AuditResult): string[] => result.problems.map(p => p.code)
+const warnCodes = (result: AuditResult): string[] => result.warnings.map(w => w.code)
 
 test('绿基线：claim 表在 final 里、critical 有结论性裁决、child 原文逐字一致、验证者没写盘', () => {
-  const result = auditClaimVerdicts(fixture())
+  const result = runAudit(fixture())
   assert.deepEqual(result.problems, [], JSON.stringify(result.problems))
   assert.equal(result.stats.claims, 2)
   assert.equal(result.stats.critical, 1)
@@ -90,7 +188,7 @@ test('绿基线：claim 表在 final 里、critical 有结论性裁决、child �
 })
 
 test('旧 bundle / quick_factual：缺工件不判红，只打 legacy-not-applicable', () => {
-  const result = auditClaimVerdicts({ required: false, claimsText: null, rounds: [] })
+  const result = runAudit({ required: false, claimsText: null, rounds: [] })
   assert.deepEqual(result.problems, [])
   assert.ok(warnCodes(result).includes('legacy-not-applicable'))
   assert.equal(result.stats.applicable, false)
@@ -183,7 +281,7 @@ test('BUG-501：声明 invalid（readinessPass=false）但终局判定行可读 
     readinessPass: false,
     reviewText: '## readiness（终局）: PASS\n',
   }))
-  const warns = result.warnings.map((w) => w.code)
+  const warns = result.warnings.map(w => w.code)
   assert.ok(!warns.includes('readiness-unparsed'), '终局行可读时不得指错方向')
 })
 
@@ -192,7 +290,7 @@ test('BUG-501 负控：终局判定行确实读不出（散文里提 PASS 但不
     readinessPass: null,
     reviewText: '## 结论\n\n正文提了一句 readiness: PASS（历史轮引用），但没有行首终局判定行。\n',
   }))
-  assert.ok(result.warnings.map((w) => w.code).includes('readiness-unparsed'))
+  assert.ok(result.warnings.map(w => w.code).includes('readiness-unparsed'))
 })
 
 test('BUG-493：child 原文 / raw / 投影三向漂移（raw 改写 + 投影再缩写）→ not-verbatim + raw-reparse 双红', () => {
@@ -299,11 +397,11 @@ test('BUG-157 交付期会话日志不可读 → session-missing 红（不假装
 
 test('claim 表没有 critical → no-critical 红；带 critical_exemption 才降为警告（BUG-275）', () => {
   const noCritical = [{ ...C1, critical: false }, C2]
-  const result = auditClaimVerdicts(fixture({ claims: noCritical }))
+  const result = runAudit(fixture({ claims: noCritical }))
   assert.ok(codes(result).includes('no-critical'))
-  const exempt = JSON.parse(claimsTextOf(noCritical))
+  const exempt = JSON.parse(claimsTextOf(noCritical)) as ClaimsDocFixture
   exempt.critical_exemption = '本 run 全部为事实性核对，无 critical 结论'
-  const waived = auditClaimVerdicts(fixture({ claimsText: JSON.stringify(exempt) }))
+  const waived = runAudit(fixture({ claimsText: JSON.stringify(exempt) }))
   assert.ok(!codes(waived).includes('no-critical'))
   assert.ok(warnCodes(waived).includes('no-critical'))
 })
@@ -315,23 +413,40 @@ test('final 不可读 → final-missing 警告，不做原文核对', () => {
 })
 
 test('claims 形状错误：未知字段 / 重复 id / 非对象顶层 → claims-invalid', () => {
-  assert.ok(parseClaims(JSON.stringify({ version: 2, finalRef: 1, claims: [{ ...C1, extra: 1 }] })).problems.some((p) => p.code === 'claims-invalid'))
-  assert.ok(parseClaims(claimsTextOf([C1, { ...C2, id: 'C1' }])).problems.some((p) => p.code === 'claims-invalid'))
-  assert.ok(parseClaims('[]').problems.some((p) => p.code === 'claims-invalid'))
-  assert.ok(parseClaims('{').problems.some((p) => p.code === 'claims-invalid'))
+  assert.ok(parseClaims(JSON.stringify({ version: 2, finalRef: 1, claims: [{ ...C1, extra: 1 }] })).problems.some(p => p.code === 'claims-invalid'))
+  assert.ok(parseClaims(claimsTextOf([C1, { ...C2, id: 'C1' }])).problems.some(p => p.code === 'claims-invalid'))
+  assert.ok(parseClaims('[]').problems.some(p => p.code === 'claims-invalid'))
+  assert.ok(parseClaims('{').problems.some(p => p.code === 'claims-invalid'))
   // BUG-350 的现场形态：rich ledger 字段必须红（裁决只住 verdicts-rN.json）。
-  assert.ok(parseClaims(claimsTextOf([{ ...C1, must_answer: 'RQ1' }])).problems.some((p) => p.code === 'claims-invalid'))
-  assert.ok(parseClaims(claimsTextOf([{ ...C1, verdict: 'supported' }])).problems.some((p) => p.code === 'claims-invalid'))
-  assert.ok(parseClaims(claimsTextOf([{ ...C1, verdict_file: 'review/verdicts-r1.json' }])).problems.some((p) => p.code === 'claims-invalid'))
+  assert.ok(parseClaims(claimsTextOf([{ ...C1, must_answer: 'RQ1' }])).problems.some(p => p.code === 'claims-invalid'))
+  assert.ok(parseClaims(claimsTextOf([{ ...C1, verdict: 'supported' }])).problems.some(p => p.code === 'claims-invalid'))
+  assert.ok(parseClaims(claimsTextOf([{ ...C1, verdict_file: 'review/verdicts-r1.json' }])).problems.some(p => p.code === 'claims-invalid'))
   // critical 必填；v1 不兼容。
-  assert.ok(parseClaims(claimsTextOf([{ id: 'C9', text: CLAIM_TEXT }])).problems.some((p) => p.code === 'claims-invalid'))
-  assert.ok(parseClaims(JSON.stringify({ version: 1, finalRef: 1, claims: [C1] })).problems.some((p) => p.code === 'claims-invalid'))
+  assert.ok(parseClaims(claimsTextOf([{ id: 'C9', text: CLAIM_TEXT }])).problems.some(p => p.code === 'claims-invalid'))
+  assert.ok(parseClaims(JSON.stringify({ version: 1, finalRef: 1, claims: [C1] })).problems.some(p => p.code === 'claims-invalid'))
 })
 
 test('verdicts 形状错误：未知字段 / 空 batches / raw 非字符串 → verdicts-invalid', () => {
-  assert.ok(parseVerdicts(JSON.stringify({ version: 1, round: 1, batches: [{ session: 's', preset: 'critic', depth: 1, raw: 'x', extra: 1 }], verdicts: [] })).problems.some((p) => p.code === 'verdicts-invalid'))
-  assert.ok(parseVerdicts(JSON.stringify({ version: 1, round: 1, batches: [], verdicts: [] })).problems.some((p) => p.code === 'verdicts-invalid'))
-  assert.ok(parseVerdicts(JSON.stringify({ version: 1, round: 1, batches: [{ session: 's', preset: 'critic', depth: 1, raw: 1 }], verdicts: [] })).problems.some((p) => p.code === 'verdicts-invalid'))
+  assert.ok(
+    parseVerdictsTyped(JSON.stringify({
+      version: 1,
+      round: 1,
+      batches: [{ session: 's', preset: 'critic', depth: 1, raw: 'x', extra: 1 }],
+      verdicts: [],
+    })).problems.some(p => p.code === 'verdicts-invalid'),
+  )
+  assert.ok(
+    parseVerdictsTyped(JSON.stringify({ version: 1, round: 1, batches: [], verdicts: [] }))
+      .problems.some(p => p.code === 'verdicts-invalid'),
+  )
+  assert.ok(
+    parseVerdictsTyped(JSON.stringify({
+      version: 1,
+      round: 1,
+      batches: [{ session: 's', preset: 'critic', depth: 1, raw: 1 }],
+      verdicts: [],
+    })).problems.some(p => p.code === 'verdicts-invalid'),
+  )
 })
 
 test('归一化口径：去 [来源:] 与空白；逐字只去尾空白', () => {
@@ -343,13 +458,21 @@ test('归一化口径：去 [来源:] 与空白；逐字只去尾空白', () => 
 test('写者契约：templates/run/claims.json 与 verdicts.json 必须能被 core 原样解析', () => {
   const claims = parseClaims(readFileSync(join(TEMPLATES, 'claims.json'), 'utf8'))
   assert.deepEqual(claims.problems, [], JSON.stringify(claims.problems))
+  assert.ok(claims.value !== null)
   assert.ok(claims.value.claims.length > 0)
   const verdicts = parseVerdicts(readFileSync(join(TEMPLATES, 'verdicts.json'), 'utf8'))
   assert.deepEqual(verdicts.problems, [], JSON.stringify(verdicts.problems))
+  assert.ok(verdicts.value !== null)
+  const firstBatch = verdicts.value.batches[0]
+  assert.ok(firstBatch !== undefined && 'raw' in firstBatch && typeof firstBatch.raw === 'string')
   // raw 里的条目键 = verdicts 行的键（模板不能示范一个 core 不认的形状）
-  const rawItems = JSON.parse(verdicts.value.batches[0].raw)
+  const rawItems: unknown = JSON.parse(firstBatch.raw)
+  assert.ok(Array.isArray(rawItems))
+  const rawFirst: unknown = rawItems[0]
+  assert.ok(rawFirst !== null && rawFirst !== undefined && typeof rawFirst === 'object')
   const fileItem = verdicts.value.verdicts[0]
-  assert.deepEqual(Object.keys(rawItems[0]).sort(), Object.keys(fileItem).filter((k) => k !== 'batch').sort())
+  assert.ok(fileItem !== undefined)
+  assert.deepEqual(Object.keys(rawFirst).sort(), Object.keys(fileItem).filter(k => k !== 'batch').sort())
 })
 
 test('契约日常量在场（epoch 豁免的唯一依据）', () => {
@@ -375,11 +498,13 @@ test('BUG-159 claims evidence/topics：不存在/绝对路径/不存在 topic �
 // 负例留证 2026-11-18：BUG-270 / BUG-274 / BUG-275 / BUG-286——非 http(s)/重复 URL、冲突裁决、zero-critical 无豁免各自红。
 // ── BUG-270 / 274 / 275：URL / 冲突 / zero-critical（2026-11-18）──────────────
 test('URL 字段只认 http(s)、去重（BUG-270）', () => {
-  const bad = JSON.parse(claimsTextOf([C1]))
-  bad.claims[0].urls = ['javascript:alert(1)', 'not-a-url', 'https://example.com/a', 'https://example.com/a']
-  const result = auditClaimVerdicts(fixture({ claimsText: JSON.stringify(bad) }))
+  const bad = JSON.parse(claimsTextOf([C1])) as ClaimsDocFixture
+  const firstClaim = bad.claims[0]
+  assert.ok(firstClaim !== undefined)
+  firstClaim.urls = ['javascript:alert(1)', 'not-a-url', 'https://example.com/a', 'https://example.com/a']
+  const result = runAudit(fixture({ claimsText: JSON.stringify(bad) }))
   assert.ok(codes(result).includes('claims-invalid'))
-  assert.ok(result.problems.some((p) => /非 http\(s\)|重复/.test(p.detail)))
+  assert.ok(result.problems.some(p => /非 http\(s\)|重复/.test(p.detail)))
 })
 
 test('同 claim 不同裁决 → verdict-conflict 红；同值重复只警告（BUG-274）', () => {
@@ -392,11 +517,11 @@ test('同 claim 不同裁决 → verdict-conflict 红；同值重复只警告（
 })
 
 test('BUG-286：critical_exemption 太短/不提 critical → claims-invalid；合规理由绿', () => {
-  const base = JSON.parse(claimsTextOf([C1]))
+  const base = JSON.parse(claimsTextOf([C1])) as ClaimsDocFixture
   base.critical_exemption = 'x'
-  assert.ok(codes(auditClaimVerdicts(fixture({ claimsText: JSON.stringify(base) }))).includes('claims-invalid'))
+  assert.ok(codes(runAudit(fixture({ claimsText: JSON.stringify(base) }))).includes('claims-invalid'))
   base.critical_exemption = '本 run 全部为事实性核对，没有需要 claim 级裁决的关键结论（理由见 review）'
-  assert.ok(!codes(auditClaimVerdicts(fixture({ claimsText: JSON.stringify(base) }))).includes('claims-invalid'))
+  assert.ok(!codes(runAudit(fixture({ claimsText: JSON.stringify(base) }))).includes('claims-invalid'))
 })
 
 // 负例留证 2026-11-28：BUG-463——verdicts.json 模板仅示单批、verdict-audit-core 对 r1/r2 不相交
@@ -404,9 +529,10 @@ test('BUG-286：critical_exemption 太短/不提 critical → claims-invalid；�
 test('BUG-463：verdicts.json 模板示范单轮多批 batches[]，且 r1/r2 拆批时 audit 明确提示轮次与批号歧义', () => {
   const tpl = parseVerdicts(readFileSync(join(TEMPLATES, 'verdicts.json'), 'utf8'))
   assert.deepEqual(tpl.problems, [], JSON.stringify(tpl.problems))
+  assert.ok(tpl.value !== null)
   assert.equal(tpl.value.round, 1)
   assert.ok(tpl.value.batches.length >= 2, '模板必须示范同一轮多批合写进 batches[]')
-  assert.ok(new Set(tpl.value.verdicts.map((v) => v.batch)).size >= 2, '模板 verdicts 必须示范 batch 0 与 batch 1')
+  assert.ok(new Set(tpl.value.verdicts.map(v => ('batch' in v ? v.batch : undefined))).size >= 2, '模板 verdicts 必须示范 batch 0 与 batch 1')
 
   const c2Crit = { ...C2, critical: true }
   const item2 = { claim_id: 'C2', verdict: 'supported', quote: 'Y 的份额是 40%', reason: '原文一致', rechecked_urls: [], source_tier_ok: true }
@@ -424,7 +550,7 @@ test('BUG-463：verdicts.json 模板示范单轮多批 batches[]，且 r1/r2 拆
       s2: { preset: 'critic', depth: 1, parentSession: 'lead', assistantTexts: [r2Raw], toolNames: ['web_fetch'] },
     },
   }))
-  const gap = split.problems.find((p) => p.code === 'coverage-gap' && p.detail.includes('C1'))
+  const gap = split.problems.find(p => p.code === 'coverage-gap' && p.detail.includes('C1'))
   assert.ok(gap !== undefined, 'r1/r2 拆批仍须报 coverage-gap（不放松审计合同）')
   assert.match(gap.detail, /同轮多批|batches\[\]/, 'coverage-gap 应点名疑似把同轮多批拆成 verdicts-r<N>.json')
 })

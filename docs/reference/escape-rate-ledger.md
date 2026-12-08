@@ -1,6 +1,6 @@
 # 月度缺陷逃逸率台账（带分母指标）
 
-> 权威 JSON 数据源：[tests/fixtures/escape-ledger/ledger.json](../../tests/fixtures/escape-ledger/ledger.json)，校验回归：[escape-ledger.test.mjs](../../tests/checks/repo/escape-ledger.test.mjs)。本页随 JSON 同步更新，禁止无分母汇报绝对 BUG 数。
+> 权威 JSON 数据源：[tests/fixtures/escape-ledger/ledger.json](../../tests/fixtures/escape-ledger/ledger.json)，校验回归：[escape-ledger.test.ts](../../tests/checks/repo/escape-ledger.test.ts)。本页随 JSON 同步更新，禁止无分母汇报绝对 BUG 数。
 
 - **分母口径**：`commits`（对应月度仓内 git 提交总量）
 - **分子口径**：`_backlog/bugs/` + `_backlog/_archived/fixed_bugs/` 按建卡月份统计的有效缺陷卡数

@@ -9,22 +9,21 @@
 |---|---|---|
 | `pnpm verify` | keyless（首次先 `source tools/env.sh` 激活 hooks） | 运行全量 L0 结构门禁（`node checks/verify/verify.mjs`；支持 `--only=<gate>`） |
 | `pnpm test` | keyless（默认回归） | 聚合跑 `pnpm test:spec && pnpm test:checks`（pre-commit 与 CI keyless 必跑） |
-| `pnpm test:spec` | keyless（进程内） | 跑 `tests/{run,cockpit,pack,contracts}/**/*.spec.mjs` 行为与契约 spec |
-| `pnpm test:checks` | keyless（进程内） | 跑 `tests/checks/*/*.test.mjs` 门禁自身与仓库守卫测试 |
+| `pnpm test:spec` | keyless（进程内） | 通过 Vitest `--project spec` 跑 `tests/{run,cockpit,pack,contracts}/**/*.spec.{ts,tsx}` 行为与契约 spec |
+| `pnpm test:checks` | keyless（进程内） | 通过 Vitest `--project checks` 跑 `tests/checks/*/*.test.ts` 门禁自身与仓库守卫测试 |
 | `pnpm test:silent` | keyless（进程内） | 跑静默背压测试包装（`tools/test/run-silent.mjs`：绿灯单行汇总、失败倾倒完整日志并写盘、强判 `executed_tests > 0` 且 `skipped == 0`） |
-| `pnpm test:vendor` | keyless（fresh clone 可跑） | 跑 `tests/vendor/*.vendor.spec.mjs` vendor 源码组合层与导出契约 |
-| `pnpm test:coverage` | keyless（观察面） | 以 `test:spec` 同一 TSX 配置运行 `--experimental-test-coverage` 覆盖率采样 |
+| `pnpm test:vendor` | keyless（fresh clone 可跑） | 通过 Vitest `--project vendor` 跑 `tests/vendor/*.vendor.spec.ts` vendor 源码组合层与导出契约 |
+| `pnpm test:coverage` | keyless（观察面） | 以 `vitest run --project spec --coverage`（`@vitest/coverage-v8`）运行覆盖率采样 |
 | `pnpm test:coverage:src` | keyless（观察面） | 按 `packages/deep-research-pack/src/**` 聚合 per-file 语句/分支覆盖率，定位 0% 退化分支与死代码（不设硬阈值） |
 | `pnpm test:e2e` | 慢车道（真进程，经 `checks/test/run-lane.mjs e2e`） | 按 `checks/smoke/registry.json` 跑 `*.e2e.mjs`（默认 `ci ∪ nightly`；`--all` 含 dev-only） |
 | `pnpm test:entry` | 慢车道（真浏览器/profile/tarball） | 按 `checks/smoke/registry.json` 跑 `*.entry.mjs`（支持 `--only <substr>`、`--list`） |
 | `pnpm build` | 需 vendor 构建产物 | 构建 `packages/deep-research-pack` 双半产物（`tsc -b . && tsdown` → `lib/`） |
 | `pnpm lint` | keyless | 运行 `.oxlintrc.staged.json`（无类型快速档）扫描 pack `src/`，并对 `checks/`、`tools/`、`tests/` 严禁无用禁用指令 |
 | `pnpm lint:staged` | keyless | `pnpm lint` 显式别名，供 `pre-commit` 与 CI `keyless` job 调用（`pre-commit` 同口径由 `pack-lint` 执行） |
-| `pnpm lint:type-aware` | 需 vendor 构建产物 | 运行 `.oxlintrc.json`（`typeAware: true` + `reportUnusedDisableDirectives: error` + sonarjs + `@stylistic/max-len: 140`）扫描 `packages/deep-research-pack/src` |
+| `pnpm lint:type-aware` | 需 vendor 构建产物 | 运行 `.oxlintrc.json`（`typeAware: true` + `reportUnusedDisableDirectives: error` + sonarjs + `@stylistic/max-len: 140`）扫描 `packages/deep-research-pack/src` 与 `tests` |
 | `pnpm dup` | keyless | 运行 `jscpd --config .jscpd.json` 检测 `packages/deep-research-pack/src` 代码克隆 |
-| `pnpm typecheck` | pack 半需 vendor 构建产物 | 运行 `tsc -b packages/deep-research-pack` + `tsc -p tsconfig.scripts.json`（含脚本 `checkJs`） |
-| `pnpm typecheck:noemit` | pack 半需 vendor 构建产物（纯只读） | 纯 `--noEmit` 校验 pack host/client 双半与脚本 `checkJs`（不写 `lib/types` 或 `.tsbuildinfo`） |
-| `pnpm typecheck:tests` | keyless（只读报告） | 测试件 `checkJs` 棘轮（`tools/test/checkjs-baseline.mjs`：报总量 vs 基线、回归与新文件；`--lower` 只降不升） |
+| `pnpm typecheck` | pack 半需 vendor 构建产物 | 运行 `tsc -b packages/deep-research-pack` + `tsc -p tsconfig.scripts.json` + `tsc -p tsconfig.tests.json` + `tsc -p tsconfig.tests.client.json` |
+| `pnpm typecheck:noemit` | pack 半需 vendor 构建产物（纯只读） | 纯 `--noEmit` 校验 pack 双半、脚本与测试双面（不写 `lib/types` 或 `.tsbuildinfo`） |
 | `pnpm release:check` | keyless（只读） | 发布/移交锚检查（`node checks/release/release-check.mjs`；支持 `--handoff` / `--receiver`） |
 | `pnpm dsh` | 需 vendor 构建产物 | 直接从钉版 `vendor/dsh` 源码运行机制基线 CLI（等价 `tools/env.sh` 的 `dsh` 函数） |
 | `pnpm demo` | keyless（需 `pnpm build` + vendor 产物） | 零 API Key 启动隔离示范工作台（`tools/channel/demo-showcase.mjs`；支持 `--check` / `--no-open` / `--port`） |

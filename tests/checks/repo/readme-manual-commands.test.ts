@@ -6,20 +6,20 @@
 // 防空：README 少于 3 条 = 测试空转（最短路径至少要有建 profile / 装包 / 启动三条）。
 // `$DSH_VER` 同守：README 删掉赋值行时 `@$DSH_VER` 会装成空版本，不能仍绿。
 // 反证：首跑红 = README 0 条命令（防空）；漂移反证 = 改一条命令见红，改回绿。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
-const read = (rel) => readFileSync(join(ROOT, rel), 'utf8')
+const read = (rel: string): string => readFileSync(join(ROOT, rel), 'utf8')
 
 // 只收以 `dsh ` 开头的命令行；行尾 `#` 注释剥掉（命令本身不含 #）；保留引号与占位符原样。
-const dshCommands = (text) => text.split('\n')
-  .map((line) => line.trim())
-  .filter((line) => /^dsh\s/.test(line))
-  .map((line) => line.replace(/\s+#.*$/, ''))
+const dshCommands = (text: string): string[] => text.split('\n')
+  .map(line => line.trim())
+  .filter(line => /^dsh\s/.test(line))
+  .map(line => line.replace(/\s+#.*$/, ''))
 
 test('README 的最短路径命令与 _dist/安装手册.md 同源', () => {
   const readmeText = read('README.md')
@@ -31,7 +31,7 @@ test('README 的最短路径命令与 _dist/安装手册.md 同源', () => {
   for (const command of readme) {
     assert.ok(manual.has(command), `README 的命令不在 _dist/安装手册.md：${command}\n—— 两处必须逐字一致；改一条就同 diff 改另一条（源 = tools/release/product-manual.md，记得重导出）`)
   }
-  if (readme.some((command) => command.includes('$DSH_VER'))) {
+  if (readme.some(command => command.includes('$DSH_VER'))) {
     assert.ok(readmeText.includes('DSH_VER="$(dsh --version)"'), 'README 的团队能力版本赋值行缺席——`@$DSH_VER` 会装成空版本')
     assert.ok(manualText.includes('DSH_VER="$(dsh --version)"'), '安装手册的团队能力版本赋值行缺席——同一空版本陷阱')
   }

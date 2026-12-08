@@ -209,14 +209,14 @@ DSH 最接近的替代物是**全仓语法守卫**：`vendor/dsh/scripts/verify-
 
 | 文件 | 行/例数 | 主形状 | 副形状 | 缺的那一维 |
 |---|---|---|---|---|
-| `tests/run/gates/review-readiness.spec.mjs` | 233 / 21 | 例子集合 | 边界表、同源对账 | **生成矩阵**（唯一没有的，见 B.1） |
-| `tests/cockpit/lib/method-library/library-fold.spec.mjs` | 507 / 41 | 例子集合（夹具电池） | 边界表、单点 round-trip | **语法变体笛卡尔 + fold⇄write 同源**（见 B.2） |
-| `tests/run/gates/node-gate-witness.spec.mjs` | 433 / 29 | 状态交错 | 消费者清单、假绿 oracle | **时刻×绑定的组合矩阵**（见 B.3） |
+| `tests/run/gates/review-readiness.spec.ts` | 233 / 21 | 例子集合 | 边界表、同源对账 | **生成矩阵**（唯一没有的，见 B.1） |
+| `tests/cockpit/lib/method-library/library-fold.spec.ts` | 507 / 41 | 例子集合（夹具电池） | 边界表、单点 round-trip | **语法变体笛卡尔 + fold⇄write 同源**（见 B.2） |
+| `tests/run/gates/node-gate-witness.spec.ts` | 433 / 29 | 状态交错 | 消费者清单、假绿 oracle | **时刻×绑定的组合矩阵**（见 B.3） |
 | `tests/contracts/verdict-conformance.spec.ts` | 89 / 5 | **不变量 + 笛卡尔矩阵** | 边界表 | **编码变体**（BOM/CRLF/U+3000 不在矩阵里，见 B.4） |
 | `tests/contracts/present-version-conformance.spec.ts` | 49 / 4 | 不变量 | 同源对账 | **输入空间**（present 条数×路径形态×事件序，见 B.5） |
-| `tests/run/harness/replay-request.spec.mjs` | 360 / 22 | 同源对账 | 假绿 oracle、消费者清单 | **归一化边界的对偶矩阵**（见 B.6） |
+| `tests/run/harness/replay-request.spec.ts` | 360 / 22 | 同源对账 | 假绿 oracle、消费者清单 | **归一化边界的对偶矩阵**（见 B.6） |
 | `tests/pack/contract/method-library-io.spec.ts` | 102 / 7 | 路径/形态矩阵 | 状态交错 | **空格/unicode/超长 + 读写同源显式对账**（见 B.7） |
-| `tests/run/harness/run-lock.spec.mjs` | 63 / 4 | 状态交错 | 边界表 | **跨进程真并发 + pid 复用长龄**（见 B.8） |
+| `tests/run/harness/run-lock.spec.ts` | 63 / 4 | 状态交错 | 边界表 | **跨进程真并发 + pid 复用长龄**（见 B.8） |
 
 ### B.1 `review-readiness.spec.mjs` —— 例子集合 + 跨实现对账，缺矩阵
 
@@ -745,7 +745,7 @@ test('负控：带未识别后缀的标题 → upsert 抛错，而不是新建',
 
 **成本**：`2×2×5×2 = 40` 个标题 × 一次 upsert + 一次 fold，纯字符串操作，估算 < 50ms。
 放在 `tests/cockpit/`（`tests/AGENTS.md` 的域映射：pack `src/lib` → `cockpit/`），
-或独立成 `tests/cockpit/lib/method-library/library-heading-consistency.spec.mjs`——**不要**叫 `*-conformance.spec.mjs`
+或独立成 `tests/cockpit/lib/method-library/library-heading-consistency.spec.ts`——**不要**叫 `*-conformance.spec.mjs`
 除非你愿意同时交出 `负例留证` 块（`f-repo.mjs:159-164` 会强制）。
 
 **为什么这条能一次咬住 8 个变体，而 41 例的 `library-fold.spec.mjs` 没有**：
@@ -806,7 +806,7 @@ test('负控：带未识别后缀的标题 → upsert 抛错，而不是新建',
 | 情形 | 为什么不需要 | 本仓实例 |
 |---|---|---|
 | 纯算术 / 纯折算 | 输入空间连续，代数性质（交换/结合/单位元）比矩阵强 | `src/lib/*-fold.mjs` 的计数类 |
-| **封闭枚举 + 写入方唯一** | 等价类只有一个，矩阵是剧场 | locale key 集合（`tests/cockpit/client/locales/client-locale.spec.mjs`）、协议常量 `TOOL_TIMEOUT` |
+| **封闭枚举 + 写入方唯一** | 等价类只有一个，矩阵是剧场 | locale key 集合（`tests/cockpit/client/locales/client-locale.spec.ts`）、协议常量 `TOOL_TIMEOUT` |
 | **否决式不变量**（X 不能影响 Y） | ∀ 已在命题里，举例即证 | `present-version-conformance.spec.mjs:19`（正文提及任何版本都不算） |
 | 路径来源是受控常量 | 无攻击面 | 仓内 `join(ROOT, …)` 的拼装 |
 | 单次调用契约 | 没有输入变体，只有调用方契约 | `export-shape`（应改成 `unwrapExports` 往返，不是矩阵） |

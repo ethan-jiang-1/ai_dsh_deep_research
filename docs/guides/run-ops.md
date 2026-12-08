@@ -108,7 +108,7 @@
 `node tools/channel/run-e2e.mjs`。它按隔离实例派生 home/state/workspace/端口
 （`runtime/instances/<instance>/`，可与其他实例并发），串起
 「起/复用通道 → 建会话或 `--attach` → 盯场 → HITL 代答 → 收口跑 run 门」，
-判据住 `checks/lib/channel/run-e2e.mjs`（纯函数，`tests/run/channel/run-e2e.spec.mjs` 直测）。
+判据住 `checks/lib/channel/run-e2e.mjs`（纯函数，`tests/run/channel/run-e2e.spec.ts` 直测）。
 
 ```sh
 node tools/channel/run-e2e.mjs --prompt "研究：<问题>" [--instance agent] [--max-minutes 40]
@@ -421,9 +421,9 @@ flowchart TD
 | 页签不出现 / keyed 槽空白 | 同上 + `client-keys` 门禁 | `keys.ts` 字面量与 [client-ui §2](../contracts/client-ui.md) 登记 |
 | 状态页显示“未绑定” | [client-load.entry](../../checks/smoke/client-load.entry.mjs) 绑定断言；run 通道用 `run-driver probe --require-data` | [bundle-sessions](../../probes/analyze/bundle-sessions.mjs) 反查会话 id + 状态摘要 |
 | run 卡住 / HITL 不弹 | [watch-run](../../probes/analyze/watch-run.mjs) + [bundle-sessions](../../probes/analyze/bundle-sessions.mjs) | 挂起谓词与日志回退检测；语义 = 本页 §3 |
-| 方法库保存失败 | [method-library 单测](../../tests/cockpit/lib/method-library/method-library-operation-state.spec.mjs) + [method-library-tool.e2e](../../checks/smoke/method-library-tool.e2e.mjs) | 回执三态；`useOperationQueue` |
-| 交付门红 | [node-gate-delivery 测试](../../tests/run/gates/node-gate-delivery.spec.mjs) + [node-gate](../../checks/run-gates/node-gate.mjs) | 门 A/C 判据与 `present` 见证 |
-| 证据链红 | [evidence-audit 测试](../../tests/run/gates/evidence-audit.spec.mjs) + [evidence-audit](../../checks/run-gates/evidence-audit.mjs) | `source_url` / 摘录 / 引用链 |
+| 方法库保存失败 | [method-library 单测](../../tests/cockpit/lib/method-library/method-library-operation-state.spec.ts) + [method-library-tool.e2e](../../checks/smoke/method-library-tool.e2e.mjs) | 回执三态；`useOperationQueue` |
+| 交付门红 | [node-gate-delivery 测试](../../tests/run/gates/node-gate-delivery.spec.ts) + [node-gate](../../checks/run-gates/node-gate.mjs) | 门 A/C 判据与 `present` 见证 |
+| 证据链红 | [evidence-audit 测试](../../tests/run/gates/evidence-audit.spec.ts) + [evidence-audit](../../checks/run-gates/evidence-audit.mjs) | `source_url` / 摘录 / 引用链 |
 | 安装 / 首启坏 | CI [lifecycle.entry](../../checks/smoke/lifecycle.entry.mjs)；本地 [product-boot.entry](../../checks/smoke/product-boot.entry.mjs) / [release.entry](../../checks/smoke/release.entry.mjs) | market/tarball 形状；首屏工作区 |
 | 模型不按纪律/角色回话 | [discipline-probe](../../probes/behavior/discipline-probe.mjs)（真模型档） | 对应纪律合同/persona；先看头注「何时跑」 |
 | Lead 不知道偏好库/条目 | [method-library-probe](../../probes/behavior/method-library-probe.mjs)（真模型档） | 偏好库播种/手册指路；BUG-042 |

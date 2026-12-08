@@ -1,11 +1,11 @@
-// tests/run/channel/channel-cache.spec.mjs — 启动加速缓存的 keyless 契约
+// tests/run/channel/channel-cache.spec.ts — 启动加速缓存的 keyless 契约
 // （checks/lib/channel/channel-cache.mjs；2026-11-05 实测：漂移门 5.1s + 探针 12s 是热启动的主要开销）。
 //
 // 负例留证 2026-11-21：BUG-327——把共享构造器的 mcp 丢掉 → 「MCP on/off 不得同键」红；还原 → 绿。
 // 立的规矩：缓存只省重复计算，不改变判据——键必须含身份（web pid + pack 指纹），
 // 只复用 GREEN，TTL 外/键不符/时间戳坏一律 miss。反证：把 probeCacheHit 的 GREEN 过滤或
 // key 比较删掉 → 本文件红。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -24,7 +24,7 @@ import {
   writeShippedCache,
 } from '../../../checks/lib/channel/channel-cache.mjs'
 
-const entry = (rel, size, mtimeMs) => ({ rel, size, mtimeMs })
+const entry = (rel: string, size: number, mtimeMs: number) => ({ rel, size, mtimeMs })
 
 test('packFingerprint：与遍历顺序无关，随 rel/size/mtime 变化', () => {
   const a = [entry('a.js', 10, 1000), entry('b/c.md', 20, 2000)]
@@ -44,7 +44,7 @@ test('collectPackEntries：收集嵌套文件、跳过 node_modules 与 .git', (
   writeFileSync(join(root, 'node_modules', 'ignored.js'), 'x')
   mkdirSync(join(root, '.git'))
   writeFileSync(join(root, '.git', 'ignored'), 'x')
-  const rels = collectPackEntries(root).map((e) => e.rel).sort()
+  const rels = collectPackEntries(root).map(e => e.rel).sort()
   assert.deepEqual(rels, ['package.json', 'presets/lead.yml'])
 })
 
@@ -123,11 +123,15 @@ test('import 闭包哈希：跟随相对 import/动态 import，内容变则变�
     'tools/channel/d.mjs': 'export const d = 1\n',
     'tools/shared/c.mjs': 'export const z = 1\n',
   }
-  const hashOf = (f) => importClosureHash({
+  const hashOf = (f: Record<string, string>) => importClosureHash({
     root: '/r',
     entry: 'tools/channel/run-driver.mjs',
-    read: (rel) => { if (!(rel in f)) throw new Error('missing'); return f[rel] },
-    exists: (rel) => rel in f,
+    read: (rel: string): string => {
+      const txt = f[rel]
+      if (txt === undefined) throw new Error('missing')
+      return txt
+    },
+    exists: (rel: string): boolean => rel in f,
   })
   const base = hashOf(files)
   assert.equal(base, hashOf({ ...files }), '同内容稳定')
@@ -171,7 +175,7 @@ test('BUG-319：writeJsonAtomic 写入可读 JSON，且不留下临时文件', (
     const file = join(dir, 'cache.json')
     writeJsonAtomic(file, { key: 'k', n: 1 })
     assert.deepEqual(JSON.parse(readFileSync(file, 'utf8')), { key: 'k', n: 1 })
-    assert.deepEqual(readdirSync(dir).filter((n) => n.endsWith('.tmp')), [])
+    assert.deepEqual(readdirSync(dir).filter(n => n.endsWith('.tmp')), [])
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 
@@ -181,8 +185,8 @@ test('BUG-318：collectPackEntries 收录 symlink 并哈希目标内容', () => 
     writeFileSync(join(dir, 'target.md'), 'content\n')
     symlinkSync('target.md', join(dir, 'link.md'))
     const entries = collectPackEntries(dir)
-    const link = entries.find((e) => e.rel === 'link.md')
-    assert.ok(link, 'symlink 必须入条目')
+    const link = entries.find(e => e.rel === 'link.md')
+    assert.ok(link !== undefined && typeof link.sha256 === 'string', 'symlink 必须入条目')
     assert.equal(link.link, 'target.md')
     assert.match(link.sha256, /^[0-9a-f]{64}$/)
   } finally { rmSync(dir, { recursive: true, force: true }) }

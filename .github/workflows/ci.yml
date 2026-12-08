@@ -13,7 +13,7 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
-# 快慢分层：push 门禁 = keyless（verify + lint + test + test:vendor）与 typecheck（pack 双半 + scripts）；
+# 快慢分层：push 门禁 = keyless（verify + lint + test + test:vendor）与 typecheck（pack 双半 + scripts + tests 双面 + lint:type-aware）；
 # client-load（真浏览器）、snapshot-replay（回放 A/B）、安装/发布冒烟等重档在 nightly.yml 每日/按需跑。
 jobs:
   keyless:
@@ -57,7 +57,7 @@ jobs:
       - name: Lint (oxlint)
         run: source tools/env.sh && pnpm lint
 
-      # tsconfig.scripts.json 全量 checkJs 已由 pnpm test（tests/checks/repo/scripts-typecheck.test.mjs）执行，
+      # tsconfig.scripts.json 全量 checkJs 已由 pnpm test（tests/checks/repo/scripts-typecheck.test.ts）执行，
       # 不在此重复起一遍 tsc 进程（省 ~10s 重复编译）。
       - name: Test (keyless regression)
         run: source tools/env.sh && pnpm test
@@ -65,12 +65,8 @@ jobs:
       - name: Test vendor contracts (keyless)
         run: source tools/env.sh && pnpm test:vendor
 
-      # 覆盖率是观察面、不设阈值；但命令本身必须真能跑（2026-11-04 实证：
-      # test:coverage 缺 TSX_TSCONFIG_PATH，4 个 views 测试红而 pnpm test 绿）。
-      # 契约侧由 layering ④b 钉共享前缀，这一步提供真实执行证据。
-
   typecheck:
-    name: typecheck (pack + scripts)
+    name: typecheck (pack + scripts + tests + lint:type-aware)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -115,10 +111,10 @@ jobs:
         if: steps.vendor-cache.outputs.cache-hit != 'true'
         run: bash tools/build/vendor-build.sh
 
-      - name: Typecheck (pack dual halves + scripts)
+      - name: Typecheck (pack dual halves + scripts + tests Host/Client)
         run: pnpm typecheck
 
-      - name: Lint (type-aware oxlint)
+      - name: Lint (type-aware oxlint on src + tests)
         run: pnpm lint:type-aware
 
       - name: Duplication check (jscpd)

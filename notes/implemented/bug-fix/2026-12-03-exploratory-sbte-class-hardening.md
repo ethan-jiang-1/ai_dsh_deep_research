@@ -53,7 +53,7 @@ Status: implemented
 - **仅针对 74 个报障位置做局部 `if` 补丁而不抽共享合同**：同一批模式横跨 `checks/lib/`、`tools/` 与 `packages/deep-research-pack/src/`，局部补丁会在下一次增删 CLI flag、卡片字段或门禁壳时继续产生「一个入口改对、另一条路径失真」的分叉。
 - **放宽现有门禁而非修正 preset 与跨面分歧（如允许 `version=1` readiness 或容忍空 `final.md` 仅 WARN）**：会把验证 oracle 退化成橡皮图章，违背 [docs/testing.md](../../../docs/testing.md) 的 fail-closed 与唯一结构正本契约。
 - **在 `_backlog/bugs/` 为 74 项逐条新建单卡并写 74 份重复 `fix-evidence`**：违反 [_backlog/README](../../../_backlog/README.md)（「当场修掉的不建单张 bug 卡」）与 [bug-to-fix](../../../_backlog/methods/bug-to-fix.md) §2 的批归档准则，在仓库内制造低信噪比模板噪声；改为一张已结总卡索引全量映射 + 本篇批 Note 沉淀跨面规则。
-- **对 `host-health`、`release.entry` 与 `cdp-driver` 仅做人工代码走查而不补测试**：虽部分底层操作系统边界属于 `SMOKE_ONLY` 豁免范围，仍尽可能通过依赖注入、`test-surface` 对账与 [port-reclaim.spec.mjs](../../../tests/run/harness/port-reclaim.spec.mjs) / [boot-timer.test.mjs](../../../tests/checks/shared/boot-timer.test.mjs) / [host-health.spec.mjs](../../../tests/run/harness/host-health.spec.mjs) 将回归钉在 L0 毫秒级单元测试面。
+- **对 `host-health`、`release.entry` 与 `cdp-driver` 仅做人工代码走查而不补测试**：虽部分底层操作系统边界属于 `SMOKE_ONLY` 豁免范围，仍尽可能通过依赖注入、`test-surface` 对账与 [port-reclaim.spec.mjs](../../../tests/run/harness/port-reclaim.spec.ts) / [boot-timer.test.mjs](../../../tests/checks/shared/boot-timer.test.ts) / [host-health.spec.mjs](../../../tests/run/harness/host-health.spec.ts) 将回归钉在 L0 毫秒级单元测试面。
 
 ## Verification
 
@@ -75,10 +75,10 @@ Status: implemented
 
 - 总卡与 74 项映射表：[exploratory-sbte-hardening-program](../../../_backlog/_archived/settled_issues/2026-12-03-exploratory-sbte-hardening-program.md)
 - 前置关联 Note：[gate-cli-parsing-and-session-local-state](./2026-11-24-gate-cli-parsing-and-session-local-state.md) · [encoding-equivalence-and-gate-prerequisites](../../archived/bug-fix/2026-11-24-encoding-equivalence-and-gate-prerequisites.md) · [guard-contract-hardening](./2026-11-16-guard-contract-hardening.md) · [verification-oracle-hardening](../testing/2026-11-14-verification-oracle-hardening.md)
-- 现行 Owner 与核心守卫：[docs/testing.md](../../../docs/testing.md) · [gate-cli-args.spec.mjs](../../../tests/run/gates/gate-cli-args.spec.mjs) · [guards-effect.spec.mjs](../../../tests/pack/guards/guards-effect.spec.ts) · [review-contract.spec.mjs](../../../tests/run/gates/review-contract.spec.mjs) · [evidence-matrix.spec.mjs](../../../tests/cockpit/lib/run/evidence-matrix.spec.mjs) · [session-stream-store.spec.mjs](../../../tests/cockpit/client/session-stream-store.spec.mjs) · [run-lock.spec.mjs](../../../tests/run/harness/run-lock.spec.mjs)
+- 现行 Owner 与核心守卫：[docs/testing.md](../../../docs/testing.md) · [gate-cli-args.spec.mjs](../../../tests/run/gates/gate-cli-args.spec.ts) · [guards-effect.spec.mjs](../../../tests/pack/guards/guards-effect.spec.ts) · [review-contract.spec.mjs](../../../tests/run/gates/review-contract.spec.ts) · [evidence-matrix.spec.mjs](../../../tests/cockpit/lib/run/evidence-matrix.spec.ts) · [session-stream-store.spec.mjs](../../../tests/cockpit/client/session-stream-store.spec.ts) · [run-lock.spec.mjs](../../../tests/run/harness/run-lock.spec.ts)
 
 ## Consequences
 
 - **代价：CLI 选项解析与编码/路径标准化对坏输入不再静默宽容**——空白 `--workspace=`、坏 JSONL 尾行、缺失 lens 列及未清理符号链接会直接阻断并报错；所得是消灭了「输入畸形却产出绿灯结论」的高隐蔽假绿类。
 - **代价：修改 `critic.patch.yml` 触发了 `research-face/critic` 快照重录与 `_dist` 重新导出**；所得是模型可见指令与 [review-readiness.ts](../../../packages/deep-research-pack/src/lib/review/review-readiness.ts) 及驾驶舱终局判据对齐在单一 `version: 2` schema。
-- **残余边界**：`cold-start.entry`、`release.entry` 与 `port-reclaim` 的部分重型 OS 进程交互路径仍受 `SMOKE_ONLY` 分层边界约束，由集成烟测与 [port-reclaim.spec.mjs](../../../tests/run/harness/port-reclaim.spec.mjs) 中的静态边界契约共同兜底。
+- **残余边界**：`cold-start.entry`、`release.entry` 与 `port-reclaim` 的部分重型 OS 进程交互路径仍受 `SMOKE_ONLY` 分层边界约束，由集成烟测与 [port-reclaim.spec.mjs](../../../tests/run/harness/port-reclaim.spec.ts) 中的静态边界契约共同兜底。

@@ -38,22 +38,47 @@
 //   - BUG-382：把空 leads.md 判 done → S24 leads 步非 unknown 必红。
 //   - BUG-383：把标题-only question.md 判 done → S25 question 步非 unknown 必红。
 //   - BUG-384：把空 plan.md 放行不告警 → S26 缺失「计划为空/计划版本未知」必红。
-import { afterEach, test } from 'node:test'
+import { afterEach, test } from 'vitest'
 import assert from 'node:assert/strict'
-import { createElement } from 'react'
+import { createElement, type ComponentProps } from 'react'
 import { Context } from '../../../vendor/dsh/vendor/cordis/src/index.ts'
 import { LocaleRuntime } from '../../../vendor/dsh/packages/client/locale/src/client/index.ts'
-import { ResearchStatusTab } from '../../../packages/deep-research-pack/src/client/research-status/ResearchStatusTab.tsx'
+import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
+import type { SidebarRightTabActions, SidebarRightTabInfo } from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
+import type { SessionListState, SessionSnapshot } from '@deepseek-ai/dsh-api-session-controller/client'
+import type {
+  SessionStatusSnapshot,
+  UseSession,
+  UseSessions,
+  UseSessionStatus,
+} from '@deepseek-ai/dsh-client-ui-session/client'
+import { SessionId } from '@deepseek-ai/dsh-session/types'
+import {
+  ResearchStatusTab,
+  type FollowTarget,
+  type JournalFrame,
+} from '../../../packages/deep-research-pack/src/client/research-status/ResearchStatusTab.tsx'
 import { ResearchGraphTab } from '../../../packages/deep-research-pack/src/client/research-graph/ResearchGraphTab.tsx'
 import { en, zh } from '../../../packages/deep-research-pack/src/client/locales.ts'
+import type { RunSource } from '../../../packages/deep-research-pack/src/lib/run/run-context.ts'
 import { toolCall } from '../../fixtures/events.ts'
 import {
   flushUi,
   loadRtl,
   makeMaliciousRunSource,
-} from '../client-dom-helpers.mjs'
+  type LeafFault,
+  type TreeDir,
+} from '../client-dom-helpers.ts'
+
+function stubAs<T>(partial: Partial<T>): T {
+  return partial as T
+}
 
 const { ResearchFinalTab } = await import('../../../packages/deep-research-pack/src/client/research-final/ResearchFinalTab.tsx')
+
+type StatusProps = ComponentProps<typeof ResearchStatusTab>
+type FinalProps = ComponentProps<typeof ResearchFinalTab>
+type GraphProps = ComponentProps<typeof ResearchGraphTab>
 
 const { render, fireEvent, cleanup, screen, act } = await loadRtl()
 
@@ -96,7 +121,25 @@ const VALID_DELIVERED = JSON.stringify({
   present: { path: 'drt_demo/final/v1.md', version: 1, callId: 'call-present-1' },
 })
 
-function baseBundle() {
+interface DemoBundleDir extends TreeDir {
+  'question.md'?: string
+  'leads.md'?: string
+  'findings.md'?: string
+  evidence: Record<string, string | undefined>
+  'review.md'?: string
+  review: Record<string, string | undefined>
+  'plan.md'?: string
+  plan: Record<string, string | undefined>
+  'final.md'?: string
+  final: Record<string, string | undefined>
+  'delivered.json'?: string
+}
+
+interface DemoBundle extends TreeDir {
+  drt_demo: DemoBundleDir
+}
+
+function baseBundle(): DemoBundle {
   return {
     drt_demo: {
       'question.md': '# 研究主题\n\n截至 2026 年联合国安理会五个常任理事国是哪五个国家？\n\n## 研究方法（本次实际采用）\n- 采用: 快速事实核查\n- 来源: 内置\n',
@@ -123,13 +166,15 @@ function baseBundle() {
   }
 }
 
-function followEvents(events) {
-  return (_target, signal) => ({
-    async *[Symbol.asyncIterator]() {
-      yield { kind: 'history', events }
-      await new Promise((resolve) => signal.addEventListener('abort', resolve, { once: true }))
-    },
-  })
+function followEvents(
+  events: readonly unknown[],
+): (_target: FollowTarget, signal: AbortSignal) => AsyncGenerator<JournalFrame> {
+  return async function* (_target, signal) {
+    yield { kind: 'history', events }
+    await new Promise<void>((resolve) => {
+      signal.addEventListener('abort', () => { resolve() }, { once: true })
+    })
+  }
 }
 
 const WRITE_ONLY_EVENTS = [
@@ -153,39 +198,70 @@ const PRESENTED_V1_EVENTS = [
   },
 ]
 
-function makeStatusProps(run, { events = PRESENTED_V1_EVENTS, t = tZh, sessionId = 's-truth' } = {}) {
-  return {
-    sessionId,
+const emptySession = stubAs<SessionSnapshot>({})
+const emptySessions = stubAs<SessionListState>({ ids: [], byId: {}, phase: 'ready', projectionsBySession: {} })
+const emptySessionStatuses: SessionStatusSnapshot = new Map()
+const stubUseSession: UseSession = selector => selector(emptySession)
+const stubUseSessions: UseSessions = selector => selector(emptySessions)
+const stubUseSessionStatus: UseSessionStatus = selector => selector(emptySessionStatuses)
+
+function makeTabInfo(address: string): SidebarRightTabInfo {
+  return stubAs<SidebarRightTabInfo>({
+    tab: stubAs<SidebarRightTabInfo['tab']>({
+      navigation: stubAs<SidebarRightTabInfo['tab']['navigation']>({ address }),
+      visible: true,
+      actions: stubAs<SidebarRightTabActions>({ openTab: () => {} }),
+    }),
+  })
+}
+
+function makeStatusProps(
+  run: ReturnType<typeof makeMaliciousRunSource>,
+  {
+    events = PRESENTED_V1_EVENTS,
+    t = tZh,
+    sessionId = 's-truth',
+  }: {
+    readonly events?: readonly unknown[]
+    readonly t?: TranslateNS<'deepResearchPack'>
+    readonly sessionId?: string
+  } = {},
+): StatusProps {
+  return stubAs<StatusProps>({
+    sessionId: SessionId(sessionId),
     t,
-    useSession: () => undefined,
-    useSessions: () => undefined,
-    useSessionStatus: () => undefined,
+    useTabInfo: () => makeTabInfo(`dsh-resource://file/session/${sessionId}/status`),
+    useSession: stubUseSession,
+    useSessions: stubUseSessions,
+    useSessionStatus: stubUseSessionStatus,
     openFinal: () => {},
-    openOwner: () => {},
     revealStatusTab: () => {},
     follow: followEvents(events),
     runSource: () => run.source,
-    visible: true,
-  }
+  })
 }
 
-function makeFinalProps(run, { address = 'dsh-resource://file/session/s-truth/drt_demo/final/v1.md', t = tZh, sessionId = 's-truth' } = {}) {
-  return {
-    sessionId,
+function makeFinalProps(
+  run: ReturnType<typeof makeMaliciousRunSource>,
+  {
+    address = 'dsh-resource://file/session/s-truth/drt_demo/final/v1.md',
+    t = tZh,
+    sessionId = 's-truth',
+  }: {
+    readonly address?: string
+    readonly t?: TranslateNS<'deepResearchPack'>
+    readonly sessionId?: string
+  } = {},
+): FinalProps {
+  return stubAs<FinalProps>({
+    sessionId: SessionId(sessionId),
     t,
-    useTabInfo: () => ({
-      tab: {
-        navigation: { address },
-        visible: true,
-        actions: { openTab: () => {} },
-      },
-    }),
-    useSession: () => undefined,
-    useSessions: () => undefined,
-    useSessionStatus: () => undefined,
+    useTabInfo: () => makeTabInfo(address),
+    useSession: stubUseSession,
+    useSessions: stubUseSessions,
+    useSessionStatus: stubUseSessionStatus,
     runSource: () => run.source,
-    visible: true,
-  }
+  })
 }
 
 // ── 组 A：观察面事实真实性（原 cockpit-truth.entry.mjs S1–S5，BUG-356..360） ──
@@ -236,7 +312,9 @@ test('S2/S3/S4/S5（BUG-357 / BUG-358 / BUG-359 / BUG-360）：已交付×审查
   assert.match(s3.container.textContent ?? '', /研究状态读取失败/)
   assert.doesNotMatch(s3.container.textContent ?? '', /研究推进中/)
   s3Run.update({ dirFaults: {} })
-  fireEvent.click(screen.getAllByRole('button', { name: zh.retry })[0])
+  const retryBtn = screen.getAllByRole('button', { name: zh.retry })[0]
+  assert.ok(retryBtn !== undefined)
+  fireEvent.click(retryBtn)
   await flushUi(act)
   assert.doesNotMatch(s3.container.textContent ?? '', /研究状态读取失败/)
   cleanup()
@@ -377,18 +455,18 @@ test('S15/S16/S17/S18/S19/S20/S22（BUG-369 / BUG-370 / BUG-371 / BUG-372 / BUG-
   const s17Tree = baseBundle()
   let readerStatVer = 'ver-1'
   const s17Run = makeMaliciousRunSource({ tree: s17Tree })
-  const origVersion = s17Run.source.version
-  const wrappedSource = {
-    ...s17Run.source,
-    version: async (p, opts) => (p.endsWith('readable-v1.md') ? { ok: true, value: readerStatVer } : origVersion(p, opts)),
+  const baseSource = s17Run.source
+  const wrappedSource: RunSource = {
+    ...baseSource,
+    version: async (p, opts) => (p.endsWith('readable-v1.md') ? { ok: true, value: readerStatVer } : baseSource.version(p, opts)),
   }
   const origSetInterval = globalThis.setInterval
-  const intervals = []
-  globalThis.setInterval = (fn, ms) => {
-    const id = origSetInterval(fn, ms)
+  const intervals: Array<() => void> = []
+  const fakeSetInterval = (fn: () => void, ms?: number): ReturnType<typeof origSetInterval> => {
     intervals.push(fn)
-    return id
+    return origSetInterval(fn, ms)
   }
+  Object.defineProperty(globalThis, 'setInterval', { configurable: true, writable: true, value: fakeSetInterval })
   try {
     const s17 = render(createElement(ResearchFinalTab, { ...makeFinalProps(s17Run, { sessionId: 's-s17' }), runSource: () => wrappedSource }))
     await flushUi(act)
@@ -397,7 +475,7 @@ test('S15/S16/S17/S18/S19/S20/S22（BUG-369 / BUG-370 / BUG-371 / BUG-372 / BUG-
     await flushUi(act)
     assert.match(s17.container.textContent ?? '', /更新|重新读取|新版/)
   } finally {
-    globalThis.setInterval = origSetInterval
+    Object.defineProperty(globalThis, 'setInterval', { configurable: true, writable: true, value: origSetInterval })
   }
   cleanup()
 
@@ -420,18 +498,18 @@ test('S15/S16/S17/S18/S19/S20/S22（BUG-369 / BUG-370 / BUG-371 / BUG-372 / BUG-
 
   // S20（BUG-372）：ResearchConfigTab 已于 V5.5 退役；同源验证 ResearchStatusTab 读取 question.md 失败 → 显性读取失败，不冒充缺失
   const s20Run = makeMaliciousRunSource({ tree: baseBundle(), fileFaults: { 'drt_demo/question.md': 'unreadable' } })
-  const s20 = render(createElement(ResearchStatusTab, {
-    sessionId: 's-s20',
+  const s20 = render(createElement(ResearchStatusTab, stubAs<StatusProps>({
+    sessionId: SessionId('s-s20'),
     t: tZh,
+    useTabInfo: () => makeTabInfo('dsh-resource://file/session/s-s20/status'),
     runSource: () => s20Run.source,
     follow: followEvents(WRITE_ONLY_EVENTS),
     revealStatusTab: () => {},
     openFinal: () => {},
-    useSession: () => undefined,
-    useSessions: () => undefined,
-    useSessionStatus: () => undefined,
-    visible: true,
-  }))
+    useSession: stubUseSession,
+    useSessions: stubUseSessions,
+    useSessionStatus: stubUseSessionStatus,
+  })))
   await flushUi(act)
   assert.match(s20.container.textContent ?? '', /读取失败/)
   assert.doesNotMatch(s20.container.textContent ?? '', /question\.md 不在|已被移走/)
@@ -440,16 +518,16 @@ test('S15/S16/S17/S18/S19/S20/S22（BUG-369 / BUG-370 / BUG-371 / BUG-372 / BUG-
   // S22（BUG-370）：空 plan/v1.md 快照 → 显性为空提示，不画空图面板
   const s22Tree = baseBundle()
   s22Tree.drt_demo.plan['v1.md'] = '   \n'
-  const s22 = render(createElement(ResearchGraphTab, {
-    sessionId: 's-s22',
+  const s22 = render(createElement(ResearchGraphTab, stubAs<GraphProps>({
+    sessionId: SessionId('s-s22'),
     t: tZh,
+    useTabInfo: () => makeTabInfo('dsh-resource://file/session/s-s22/graph'),
     runSource: () => makeMaliciousRunSource({ tree: s22Tree }).source,
     follow: followEvents(WRITE_ONLY_EVENTS),
-    useSession: () => undefined,
-    useSessions: () => undefined,
-    useSessionStatus: () => undefined,
-    visible: true,
-  }))
+    useSession: stubUseSession,
+    useSessions: stubUseSessions,
+    useSessionStatus: stubUseSessionStatus,
+  })))
   await flushUi(act)
   const historyBtn = screen.queryByRole('button', { name: /历史|v1|快照/ })
   if (historyBtn) {
@@ -523,7 +601,11 @@ test('S23..S29（BUG-377 / BUG-378 / BUG-379 / BUG-381 / BUG-382 / BUG-383 / BUG
 // ── 组 E：本次端到端探索新挖出的交叉盲区（交付态坏回执互斥 + 损坏 research-defaults.json 显性告警） ──
 
 test('交付态坏回执交叉矩阵：journal 含 present 且 delivered.json 损坏/不可读/悬空时，evidenceBar 禁止同时出现「无法确认交付」与「已交付」', async () => {
-  const cases = [
+  const cases: ReadonlyArray<{
+    readonly name: string
+    readonly tree: TreeDir
+    readonly fileFaults: Record<string, LeafFault>
+  }> = [
     { name: 'invalid-json', tree: (() => { const t = baseBundle(); t.drt_demo['delivered.json'] = '{"version":1,"present":'; return t })(), fileFaults: {} },
     { name: 'unreadable', tree: baseBundle(), fileFaults: { 'drt_demo/delivered.json': 'unreadable' } },
     {

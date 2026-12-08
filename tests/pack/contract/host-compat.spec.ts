@@ -9,8 +9,14 @@ import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { evaluatePluginCompatibility } from '../../../vendor/dsh/packages/boot/app-boot/src/plugin-compatibility.ts'
 
+interface PackManifest {
+  readonly name: string
+  readonly version: string
+  readonly engines?: { readonly dsh?: string }
+}
+
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
-const pkg = JSON.parse(readFileSync(join(ROOT, 'packages', 'deep-research-pack', 'package.json'), 'utf8'))
+const pkg = JSON.parse(readFileSync(join(ROOT, 'packages', 'deep-research-pack', 'package.json'), 'utf8')) as PackManifest
 
 test('宿主兼容：engines.dsh 范围内的 0.2.2-rc.5 至 0.2.2 放行', () => {
   for (const version of ['0.2.2-rc.5', '0.2.2-rc.6', '0.2.2']) {

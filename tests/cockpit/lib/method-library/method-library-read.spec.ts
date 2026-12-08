@@ -1,5 +1,5 @@
 // Method Library workspace reads are complete only when the final page reaches EOF.
-import test from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { joinMethodLibraryPages } from '../../../../packages/deep-research-pack/src/lib/method-library/method-library-read.ts'
 import { methodLibraryEntryHash } from '../../../../packages/deep-research-pack/src/lib/method-library/method-library-hash.ts'
@@ -24,7 +24,7 @@ test('source version selection uses the highest numeric immutable final', () => 
 })
 
 test('completed run source requires a readable question, final version, and accepted receipt', () => {
-  const base = {
+  const base: Parameters<typeof isCompletedMethodSourceRun>[0] = {
     hasFinalVersion: true,
     hasDeliverableContent: true,
     runHeader: { kind: 'ok', text: 'phase: accepted', eof: true },
@@ -50,20 +50,20 @@ test('entry hashes match the standard SHA-256 digest and change with content', a
 // 负例留证 2026-11-12：BUG-084——run 模板写 `- phase: accepted`，旧正则只认行首裸 `phase:`。
 // 还原法 = 恢复 /^phase:\s*accepted\s*$/m 且不切头部。
 test('BUG-084 完成判据：模板 `- phase:` 与裸 phase 都认，正文假 phase 不认', () => {
-  const base = {
+  const base: Omit<Parameters<typeof isCompletedMethodSourceRun>[0], 'runHeader'> = {
     hasFinalVersion: true, hasDeliverableContent: true, hasDeliveredRecord: true, hasLegacyAcceptance: false,
     question: { kind: 'ok', text: '# Q\n' },
   }
-  assert.equal(isCompletedMethodSourceRun({ ...base, runHeader: { kind: 'ok', text: '- phase: accepted\n' } }), true)
-  assert.equal(isCompletedMethodSourceRun({ ...base, runHeader: { kind: 'ok', text: 'phase: accepted\n' } }), true)
-  assert.equal(isCompletedMethodSourceRun({ ...base, runHeader: { kind: 'ok', text: '- phase: review\n' } }), false)
-  assert.equal(isCompletedMethodSourceRun({ ...base, runHeader: { kind: 'ok', text: '- phase: review\n\n## 备注\n\nphase: accepted\n' } }), false)
+  assert.equal(isCompletedMethodSourceRun({ ...base, runHeader: { kind: 'ok', text: '- phase: accepted\n', eof: true } }), true)
+  assert.equal(isCompletedMethodSourceRun({ ...base, runHeader: { kind: 'ok', text: 'phase: accepted\n', eof: true } }), true)
+  assert.equal(isCompletedMethodSourceRun({ ...base, runHeader: { kind: 'ok', text: '- phase: review\n', eof: true } }), false)
+  assert.equal(isCompletedMethodSourceRun({ ...base, runHeader: { kind: 'ok', text: '- phase: review\n\n## 备注\n\nphase: accepted\n', eof: true } }), false)
 })
 
 // 负例留证 2026-11-13：BUG-121——phase 行尾 # 注释被当值的一部分。还原法 = 恢复 \s*$。
 test('BUG-121 phase 行接受行尾注释，review 注释仍 false', () => {
-  const base = { hasFinalVersion: true, hasDeliverableContent: true, hasDeliveredRecord: true, hasLegacyAcceptance: false, question: { kind: 'ok', text: '# Q\n' } }
-  assert.equal(isCompletedMethodSourceRun({ ...base, runHeader: { kind: 'ok', text: '- phase: accepted   # done\n' } }), true)
-  assert.equal(isCompletedMethodSourceRun({ ...base, runHeader: { kind: 'ok', text: '- phase: accepted # briefing | research | accepted\n' } }), true)
-  assert.equal(isCompletedMethodSourceRun({ ...base, runHeader: { kind: 'ok', text: '- phase: review # x\n' } }), false)
+  const base: Omit<Parameters<typeof isCompletedMethodSourceRun>[0], 'runHeader'> = { hasFinalVersion: true, hasDeliverableContent: true, hasDeliveredRecord: true, hasLegacyAcceptance: false, question: { kind: 'ok', text: '# Q\n' } }
+  assert.equal(isCompletedMethodSourceRun({ ...base, runHeader: { kind: 'ok', text: '- phase: accepted   # done\n', eof: true } }), true)
+  assert.equal(isCompletedMethodSourceRun({ ...base, runHeader: { kind: 'ok', text: '- phase: accepted # briefing | research | accepted\n', eof: true } }), true)
+  assert.equal(isCompletedMethodSourceRun({ ...base, runHeader: { kind: 'ok', text: '- phase: review # x\n', eof: true } }), false)
 })

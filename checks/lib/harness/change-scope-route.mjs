@@ -96,7 +96,6 @@ const REPO_TOOL_GATES = [
 
 /** 重型全仓 checkJs 守卫（checks/lib|verify + tools/channel 全图），留给全量 pnpm test 与 Push CI。 */
 export const HEAVY_TYPECHECKER_TESTS = new Set([
-  'tests/checks/repo/scripts-typecheck.test.mjs',
   'tests/checks/repo/scripts-typecheck.test.ts',
 ]);
 
@@ -237,7 +236,6 @@ export function routePreCommitScope(stagedFiles, opts = {}) {
     }
     if (
       (/\.(?:[cm]?js|sh)$/i.test(f) && !f.startsWith('vendor/') && !f.startsWith('packages/deep-research-pack/lib/'))
-      || f === 'checks/language-legacy-tests.json'
       || f === 'checks/language-legacy-scripts.json'
     ) {
       hasScriptOrLegacy = true;

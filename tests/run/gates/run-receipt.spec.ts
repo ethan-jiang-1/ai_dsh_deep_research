@@ -1,7 +1,7 @@
 // run-receipt 回归 — 交付回执（delivered/manifest/acceptance）的纯生成、present 选择与哈希校验。
 // 回执是 ops 生成物：必须无绝对路径（否则自己踩 D28 卫生门）、manifest 不自我引用、接受旧 bundle
 // 只写 acceptance 不补新契约文件。
-import test from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -12,7 +12,23 @@ import {
 } from '../../../checks/lib/shared/run-receipt.mjs'
 import { hygieneOf } from '../../../checks/lib/gates/schema-scan-core.mjs'
 
-const marked = (body) => `<!-- manual-walkthrough:start -->\n${body}\n<!-- manual-walkthrough:end -->`
+interface ParsedReceipt {
+  present: {
+    path: string | null
+    unportable?: boolean
+  }
+}
+
+interface ManifestFileEntry {
+  path: string
+  role: string
+  sha256: string | null
+}
+
+const getHygieneOf = hygieneOf as (bundleDir: string) => string[]
+const mergeManualEvidence = withManualEvidence as (generated: string, existing: string) => string
+
+const marked = (body: string) => `<!-- manual-walkthrough:start -->\n${body}\n<!-- manual-walkthrough:end -->`
 
 const makeRoot = () => {
   const base = realpathSync(tmpdir())
@@ -23,7 +39,7 @@ const makeRoot = () => {
   } }
 }
 
-const writeBundle = (root, { legacy = false } = {}) => {
+const writeBundle = (root: string, { legacy = false }: { legacy?: boolean } = {}) => {
   const b = join(root, 'drt_x')
   mkdirSync(join(b, 'final'), { recursive: true })
   mkdirSync(join(b, 'evidence'), { recursive: true })
@@ -44,6 +60,7 @@ test('pickPresented：取最新版本化 present，不被先出现的旧版本�
     { path: 'drt_x/final/v2.md', version: 2, callId: 'p3', time: 300 },
   ]
   const p = pickPresented(events)
+  assert.ok(p !== null)
   assert.equal(p.path, 'drt_x/final/v2.md')
   assert.equal(p.version, 2)
   assert.equal(p.callId, 'p3')
@@ -77,14 +94,14 @@ test('receiptProblems：哈希匹配 → 无问题；篡改 final/audit → 各�
     assert.deepEqual(receiptProblems(b).problems, [])
 
     writeFileSync(join(b, 'final', 'v2.md'), '# v2 改了\n')
-    assert.ok(receiptProblems(b).problems.some((p) => /final|哈希/.test(p)))
+    assert.ok(receiptProblems(b).problems.some(p => /final|哈希/.test(p)))
 
     writeFileSync(join(b, 'final', 'v2.md'), '# v2\n')
     writeFileSync(join(b, 'audit.md'), '# Audit — drt_x\n\nCRITICAL 1 / MAJOR 0\n')
-    assert.ok(receiptProblems(b).problems.some((p) => /audit|哈希/.test(p)))
+    assert.ok(receiptProblems(b).problems.some(p => /audit|哈希/.test(p)))
 
     writeFileSync(join(b, 'delivered.json'), '{not json')
-    assert.ok(receiptProblems(b).problems.some((p) => /不可解析|JSON/.test(p)))
+    assert.ok(receiptProblems(b).problems.some(p => /不可解析|JSON/.test(p)))
   } finally { cleanup() }
 })
 
@@ -107,18 +124,19 @@ test('buildDelivered/buildManifest/renderAcceptance：回执无绝对路径，ma
     }))
 
     assert.equal(delivered.final.version, 2)
+    assert.ok(delivered.present !== null)
     assert.equal(delivered.present.path, 'drt_x/final/v2.md', '回执记最新版本化 present，不记 v1')
     assert.equal(delivered.sessions, '$DSH_HOME/sessions')
     assert.equal(manifest.contract, '2026-10-23')
     assert.equal(manifest.readOrder[0], 'run.md')
-    assert.equal(manifest.files.some((f) => f.path === 'manifest.json'), false)
-    assert.equal(manifest.files.some((f) => f.path === 'acceptance.md'), false, 'acceptance 在 manifest 之后生成，不自我列入')
-    assert.ok(manifest.files.some((f) => f.path === 'delivered.json' && f.role === 'delivery-receipt'))
+    assert.equal(manifest.files.some(f => f.path === 'manifest.json'), false)
+    assert.equal(manifest.files.some(f => f.path === 'acceptance.md'), false, 'acceptance 在 manifest 之后生成，不自我列入')
+    assert.ok(manifest.files.some(f => f.path === 'delivered.json' && f.role === 'delivery-receipt'))
 
     // 回执四件 + bundle 内容必须过 D28 卫生（生成物不得自带绝对路径）
-    assert.deepEqual(hygieneOf(b).filter((c) => c.includes('绝对路径')), [])
+    assert.deepEqual(getHygieneOf(b).filter(c => c.includes('绝对路径')), [])
     const raw = ['delivered.json', 'manifest.json', 'acceptance.md']
-      .map((f) => readFileSync(join(b, f), 'utf8')).join('\n')
+      .map(f => readFileSync(join(b, f), 'utf8')).join('\n')
     assert.equal(raw.includes(dir), false, '回执不得写入临时根绝对路径')
   } finally { cleanup() }
 })
@@ -134,6 +152,7 @@ test('buildDelivered：present 是绝对路径（vendor 真实语义）→ 归�
         { path: join(b, 'final', 'v2.md'), version: 2, callId: 'p3', time: 3 },
       ],
     })
+    assert.ok(delivered.present !== null)
     assert.equal(delivered.present.path, 'drt_x/final/v2.md', '绝对 present 必须归一化为工作区相对标签')
     assert.equal(delivered.present.unportable, undefined, 'bundle 内 present 不得标 unportable')
     assert.equal(JSON.stringify(delivered).includes(b), false, '回执不得自带临时根绝对路径')
@@ -148,6 +167,7 @@ test('buildDelivered：present 在 bundle 外 → path null + unportable（交�
       slug: 'drt_x', bundleDir: b, corpusRoot: '$DSH_HOME/sessions', acceptedAt: '2026-10-23T10:00:00.000Z',
       presented: [{ path: join(dir, 'elsewhere', 'report.md'), version: 1, callId: 'p1', time: 1 }],
     })
+    assert.ok(delivered.present !== null)
     assert.equal(delivered.present.path, null, 'bundle 外路径不得进回执')
     assert.equal(delivered.present.unportable, true, '必须显式标 unportable，交给调用方拒收')
   } finally { cleanup() }
@@ -164,7 +184,7 @@ test('repairReceiptPaths：旧回执的 bundle 内绝对 present → 相对标�
     writeFileSync(join(b, 'node-gate.md'), '# Gate\n\n/Users/alice/...\n')
     const r = repairReceiptPaths(b)
     assert.equal(r.ok, true)
-    const receipt = JSON.parse(readFileSync(join(b, 'delivered.json'), 'utf8'))
+    const receipt = JSON.parse(readFileSync(join(b, 'delivered.json'), 'utf8')) as ParsedReceipt
     assert.equal(receipt.present.path, 'drt_x/final/v2.md')
     assert.equal(existsSync(join(b, 'acceptance.md')), false)
     assert.equal(existsSync(join(b, 'node-gate.md')), false)
@@ -184,7 +204,7 @@ test('repairReceiptPaths：bundle 外绝对 present → path null + unportable�
     }, null, 2) + '\n')
     const r = repairReceiptPaths(b)
     assert.equal(r.ok, true)
-    const receipt = JSON.parse(readFileSync(join(b, 'delivered.json'), 'utf8'))
+    const receipt = JSON.parse(readFileSync(join(b, 'delivered.json'), 'utf8')) as ParsedReceipt
     assert.equal(receipt.present.path, null)
     assert.equal(receipt.present.unportable, true)
   } finally { cleanup() }
@@ -199,6 +219,7 @@ test('repairReceiptPaths：坏 delivered.json 不删任何文件（fail-loud、�
     writeFileSync(join(b, 'node-gate.md'), '# Gate\n')
     const r = repairReceiptPaths(b)
     assert.equal(r.ok, false)
+    assert.ok(r.reason !== undefined)
     assert.match(r.reason, /JSON|解析/)
     assert.equal(readFileSync(join(b, 'delivered.json'), 'utf8'), '{broken')
     assert.equal(existsSync(join(b, 'acceptance.md')), true, '坏回执时不得顺手删可再生产物')
@@ -215,7 +236,7 @@ test('buildManifest：extra 在落盘前登记 delivered.json（先文本哈希�
       slug: 'drt_x', bundleDir: b, contract: '2026-10-23', generatedAt: '2026-10-23T10:00:00.000Z',
       extra: [{ path: 'delivered.json', role: 'delivery-receipt', sha256: sha256Text(deliveredText) }],
     })
-    const entry = manifest.files.find((f) => f.path === 'delivered.json')
+    const entry = manifest.files.find(f => f.path === 'delivered.json')
     assert.equal(entry?.role, 'delivery-receipt')
     assert.equal(entry?.sha256, sha256Text(deliveredText))
   } finally { cleanup() }
@@ -275,11 +296,11 @@ test('reader 绑定：manifest 记 reader-final 角色，delivered 记 readable 
     })
     writeFileSync(join(b, 'delivered.json'), JSON.stringify(delivered, null, 2))
     const manifest = buildManifest({ slug: 'drt_x', bundleDir: b, contract: '2026-10-23', generatedAt: stamp })
-    assert.ok(manifest.files.some((f) => f.path === 'final/readable-v2.md' && f.role === 'reader-final'))
+    assert.ok(manifest.files.some(f => f.path === 'final/readable-v2.md' && f.role === 'reader-final'))
     assert.deepEqual(receiptProblems(b).problems, [])
 
     writeFileSync(join(b, 'final', 'readable-v2.md'), '# Reader changed\n')
-    assert.ok(receiptProblems(b).problems.some((p) => /readable-v2\.md.*哈希|读者版被改/.test(p)))
+    assert.ok(receiptProblems(b).problems.some(p => /readable-v2\.md.*哈希|读者版被改/.test(p)))
   } finally { cleanup() }
 })
 
@@ -315,18 +336,18 @@ test('BUG-062 repairReceiptPaths：含人工走查节时只保留该节，不删
     assert.match(kept, /③ HITL 之间无 ask/)
     assert.match(kept, /④ 中断后恢复/)
     assert.equal(kept.includes('/Users/alice/secret'), false, '旧机械回执的本机路径仍被清掉')
-    assert.ok(r.actions.some((a) => a.includes('保留人工走查')), r.actions.join('；'))
+    assert.ok(r.actions.some(a => a.includes('保留人工走查')), r.actions.join('；'))
   } finally { cleanup() }
 })
 
 test('BUG-062 withManualEvidence：重跑验收把旧人工节拼回新回执；无人工节时原样', () => {
   const generated = '# Acceptance\n\n## 检查\n\n- PASS\n'
   const existing = '# Acceptance\n\n## 人工走查\n\n- ③ 已走查\n'
-  const merged = withManualEvidence(generated, existing)
+  const merged = mergeManualEvidence(generated, existing)
   assert.ok(merged.includes('## 检查'))
   assert.ok(merged.includes('## 人工走查'))
   assert.ok(merged.includes('③ 已走查'))
-  assert.equal(withManualEvidence(generated, '# Acceptance\n'), generated)
+  assert.equal(mergeManualEvidence(generated, '# Acceptance\n'), generated)
   assert.equal(manualEvidenceOf(existing), marked('## 人工走查\n\n- ③ 已走查'))
   assert.equal(manualEvidenceOf('# Acceptance\n\n## 人工走查\n'), null, '空节不算证据')
 })
@@ -342,10 +363,10 @@ test('BUG-078 repairReceiptPaths：相对 `..` present → null + unportable，�
     }, null, 2) + '\n')
     const r = repairReceiptPaths(b)
     assert.equal(r.ok, true)
-    const receipt = JSON.parse(readFileSync(join(b, 'delivered.json'), 'utf8'))
+    const receipt = JSON.parse(readFileSync(join(b, 'delivered.json'), 'utf8')) as ParsedReceipt
     assert.equal(receipt.present.path, null)
     assert.equal(receipt.present.unportable, true)
-    assert.ok(r.actions.some((a) => a.includes('present')), r.actions.join('；'))
+    assert.ok(r.actions.some(a => a.includes('present')), r.actions.join('；'))
   } finally { cleanup() }
 })
 
@@ -356,8 +377,8 @@ test('BUG-145 人工走查内含二级标题：完整保留到 EOF（或已知�
   assert.equal(manualEvidenceOf(inside), marked('## 人工走查\n\n## 检查记录\n\n已核。'))
   const tail = '## 人工走查\n\n### 检查\n\n- 项1\n\n## 附注\n\n其它。'
   assert.equal(manualEvidenceOf(tail), marked('## 人工走查\n\n### 检查\n\n- 项1\n\n## 附注\n\n其它。'))
-  assert.match(withManualEvidence('# Acceptance\n\nmech\n', inside), /## 检查记录\n\n已核。/)
-  assert.match(withManualEvidence('# Acceptance\n\nmech\n', tail), /## 附注\n\n其它。/)
+  assert.match(mergeManualEvidence('# Acceptance\n\nmech\n', inside), /## 检查记录\n\n已核。/)
+  assert.match(mergeManualEvidence('# Acceptance\n\nmech\n', tail), /## 附注\n\n其它。/)
 })
 
 // 负例留证 2026-11-13：BUG-154——manifest 角色表漏协议件、review//waves/ 证据不入清单。
@@ -376,7 +397,8 @@ test('BUG-154 manifest：protocol 角色 + review/waves/protocol 目录带 sha25
     mkdirSync(join(b, 'protocol'), { recursive: true })
     writeFileSync(join(b, 'protocol', 'v1.json'), '{}\n')
     const manifest = buildManifest({ slug: 'x', bundleDir: b, contract: '2026-11-13', generatedAt: '2026-11-13T00:00:00+08:00' })
-    const roleOf = (path) => manifest.files.find((f) => f.path === path)?.role
+    const files = manifest.files as ManifestFileEntry[]
+    const roleOf = (path: string): string | undefined => files.find(f => f.path === path)?.role
     assert.equal(roleOf('protocol.json'), 'protocol')
     assert.equal(roleOf('protocol-audit.md'), 'protocol-audit')
     assert.equal(roleOf('review/claims.json'), 'review-claims')
@@ -398,7 +420,7 @@ test('人工走查：标记界定边界；不成对/变体标题不猜', () => {
   assert.equal(manualEvidenceOf('## 检查\n\n- ③ 已走查\n'), null, '变体标题不识别（fail-closed）')
   assert.equal(manualEvidenceOf('> 人工走查写在 `<!-- manual-walkthrough:start -->` 之间\n'), null, '正文提及标记不算（必须独立成行）')
   // 新回执已有标记块时替换，不追加第二份
-  const merged = withManualEvidence(`# Acceptance\n\n${marked('## 人工走查\n\n- 旧')}\n`, `# Acceptance\n\n${marked('## 人工走查\n\n- 新')}\n`)
+  const merged = mergeManualEvidence(`# Acceptance\n\n${marked('## 人工走查\n\n- 旧')}\n`, `# Acceptance\n\n${marked('## 人工走查\n\n- 新')}\n`)
   assert.equal(merged.match(/manual-walkthrough:start/g)?.length, 1)
   assert.match(merged, /- 新/)
   assert.doesNotMatch(merged, /- 旧/)

@@ -4,7 +4,7 @@
 // 覆盖边界：任意畸形文本不 throw、合法字段往返无 problems、非法枚举 fail-loud 出 problem、未知键保留 warnings。
 //
 // 红证：在 research-defaults 放行未知 effort 枚举而不写 problem → 属性红。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import fc from 'fast-check'
 import { parseDefaults } from '../../../../packages/deep-research-pack/src/lib/workspace/research-defaults.ts'
@@ -36,7 +36,7 @@ test('PBT: parseDefaults 合法组合零 problem，非法枚举必报 problem，
 
   fc.assert(
     fc.property(validConfigArb, (cfg) => {
-      const clean = JSON.parse(JSON.stringify(cfg))
+      const clean = JSON.parse(JSON.stringify(cfg)) as typeof cfg
       const res = parseDefaults(JSON.stringify(clean))
       assert.deepEqual(res.problems, [])
       assert.equal(res.value.revision, cfg.revision)
@@ -47,12 +47,12 @@ test('PBT: parseDefaults 合法组合零 problem，非法枚举必报 problem，
 
   fc.assert(
     fc.property(
-      fc.stringMatching(/^[a-z]{3,10}$/).filter((s) => !['quick', 'standard', 'deep'].includes(s)),
+      fc.stringMatching(/^[a-z]{3,10}$/).filter(s => !['quick', 'standard', 'deep'].includes(s)),
       fc.stringMatching(/^extra_[a-z]{2,8}$/),
       (badEffort, unknownKey) => {
         const res = parseDefaults(JSON.stringify({ schema: 1, effort: badEffort, [unknownKey]: true }))
-        assert.ok(res.problems.some((p) => p.field === 'effort'), `非法 effort=${badEffort} 必须报错`)
-        assert.ok(res.warnings.some((w) => w.field === unknownKey && w.code === 'unknown'), `未知键 ${unknownKey} 必须显性进 warnings`)
+        assert.ok(res.problems.some(p => p.field === 'effort'), `非法 effort=${badEffort} 必须报错`)
+        assert.ok(res.warnings.some(w => w.field === unknownKey && w.code === 'unknown'), `未知键 ${unknownKey} 必须显性进 warnings`)
       },
     ),
     { numRuns: 100 },

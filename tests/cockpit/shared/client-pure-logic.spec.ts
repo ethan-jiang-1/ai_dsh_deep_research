@@ -9,53 +9,83 @@
 //
 // 边界：不测 React 组件/hook 的渲染与生命周期（归 `client-load` 与后续 hook harness）；
 // `defaults/labels` 的表与 `research-defaults` 的枚举数组对账，防「新枚举值没标签」。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { createLeadPrompt } from '../../../packages/deep-research-pack/src/client/contract/lead-prompt.ts'
+import { SessionId } from '@deepseek-ai/dsh-session/types'
+import { createLeadPrompt, type LeadPromptRemote } from '../../../packages/deep-research-pack/src/client/contract/lead-prompt.ts'
 import { shortLabel, severityIcon } from '../../../packages/deep-research-pack/src/client/research-graph/format.ts'
 import { coachContextOf, coachStartAction, manualEditPrompt } from '../../../packages/deep-research-pack/src/client/method-library/coach-prompts.ts'
 import { saveOperationInstruction, removeOperationInstruction, setDefaultOperationInstruction, clearDefaultOperationInstruction } from '../../../packages/deep-research-pack/src/client/method-library/operation-prompts.ts'
 import { DEPTH_LABEL, SHAPE_LABEL, FAMILY_LABEL, AUTHORITY_LABEL, RECENCY_LABEL } from '../../../packages/deep-research-pack/src/client/defaults/labels.ts'
 import { EFFORT_BANDS, OUTPUT_SHAPES, SOURCE_FAMILIES, AUTHORITIES, RECENCIES } from '../../../packages/deep-research-pack/src/lib/workspace/research-defaults.ts'
+import type { LibraryEntry } from '../../../packages/deep-research-pack/src/lib/method-library/library-fold.ts'
+import type { RunSourceCandidate } from '../../../packages/deep-research-pack/src/client/method-library/views.tsx'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+const S1 = SessionId('s1')
+const S2 = SessionId('s2')
 
-function leadHarness(responses) {
-  const calls = []
-  const remote = {
+function stubAs<T>(partial: Partial<T>): T {
+  return partial as T
+}
+
+interface PromptCall {
+  readonly requestId: string
+  readonly sessionId: SessionId
+  readonly content: readonly { readonly type: 'text'; readonly text: string }[]
+  readonly mode: string
+}
+
+function isPromptCall(value: unknown): value is PromptCall {
+  return typeof value === 'object'
+    && value !== null
+    && 'mode' in value
+    && 'sessionId' in value
+    && 'requestId' in value
+    && 'content' in value
+}
+
+type PromptResponse = { readonly ok: boolean; readonly error?: unknown } | Error
+
+function leadHarness(responses: PromptResponse[]) {
+  const calls: PromptCall[] = []
+  const remote: LeadPromptRemote = {
     async prompt(input) {
+      assert.ok(isPromptCall(input))
       calls.push(input)
       const next = responses.shift()
       if (next instanceof Error) throw next
-      return next
+      return next ?? { ok: false, error: 'missing mock response' }
     },
   }
-  return { calls, ...createLeadPrompt(remote, (key) => `t:${key}`) }
+  return { calls, ...createLeadPrompt(remote, key => `t:${key}`) }
 }
 
 test('lead-prompt：steer 成功 → 只发一次 steer，回执 leadSent', async () => {
   const { calls, sendInstruction } = leadHarness([{ ok: true }])
-  const result = await sendInstruction('s1', 'hello')
+  const result = await sendInstruction(S1, 'hello')
   assert.deepEqual(result, { ok: true, detail: 't:leadSent' })
   assert.equal(calls.length, 1)
-  assert.equal(calls[0].mode, 'steer')
-  assert.equal(calls[0].sessionId, 's1')
-  assert.deepEqual(calls[0].content, [{ type: 'text', text: 'hello' }])
-  assert.match(calls[0].requestId, UUID)
+  const [call0] = calls
+  assert.ok(call0 !== undefined)
+  assert.equal(call0.mode, 'steer')
+  assert.equal(call0.sessionId, S1)
+  assert.deepEqual(call0.content, [{ type: 'text', text: 'hello' }])
+  assert.match(call0.requestId, UUID)
 })
 
 test('lead-prompt：steer 失败 → 降级 queue；两次失败 → ok:false 带 error', async () => {
   const { calls, sendInstruction } = leadHarness([{ ok: false, error: 'busy' }, { ok: true }])
-  assert.deepEqual(await sendInstruction('s1', 'hello'), { ok: true, detail: 't:leadSent' })
-  assert.deepEqual(calls.map((c) => c.mode), ['steer', 'queue'])
+  assert.deepEqual(await sendInstruction(S1, 'hello'), { ok: true, detail: 't:leadSent' })
+  assert.deepEqual(calls.map(c => c.mode), ['steer', 'queue'])
 
   const failed = leadHarness([{ ok: false, error: 'one' }, { ok: false, error: 'two' }])
-  assert.deepEqual(await failed.sendInstruction('s2', 'x'), { ok: false, detail: 'two' })
+  assert.deepEqual(await failed.sendInstruction(S2, 'x'), { ok: false, detail: 'two' })
 })
 
 test('lead-prompt：remote 抛错 → ok:false，不伪装成功', async () => {
   const { sendInstruction } = leadHarness([new Error('boom')])
-  assert.deepEqual(await sendInstruction('s1', 'hello'), { ok: false, detail: 'Error: boom' })
+  assert.deepEqual(await sendInstruction(S1, 'hello'), { ok: false, detail: 'Error: boom' })
 })
 
 test('research-graph/format：短标签折叠空白、按 max 截断并加省略号；severity 图标三态', () => {
@@ -79,14 +109,16 @@ test('coach-prompts：上下文带库/草稿/内置/研究来源；来源类型�
 
   const full = coachContextOf({
     text: '## 方法A\n- 找来源: a',
-    draft: { name: '方法A', sections },
+    draft: { name: '方法A', sections, provenance: null, legacyText: null },
     draftRevision: 3,
-    selectedBuiltinSource: { name: '内置A', sections },
+    selectedBuiltinSource: { name: '内置A', sections, provenance: null, isDefault: false, legacyText: null },
     selectedRunSource: {
       name: 'RunA',
       finalPath: 'final.md',
       question: { kind: 'ok', eof: true, text: 'Q' },
       deliverable: { kind: 'ok', eof: false, text: 'D' },
+      eligible: true,
+      status: 'delivered',
     },
   })
   assert.match(full, /当前草稿（版本 3）/)
@@ -96,10 +128,10 @@ test('coach-prompts：上下文带库/草稿/内置/研究来源；来源类型�
   assert.match(full, /交付物预览（eof=false）：\nD/)
 
   assert.match(coachStartAction(null, null), /从零开始/)
-  assert.match(coachStartAction(null, { name: '内置A' }), /内置参考“内置A”/)
-  assert.match(coachStartAction({ name: 'RunA' }, null), /已完成研究“RunA”/)
+  assert.match(coachStartAction(null, stubAs<LibraryEntry>({ name: '内置A' })), /内置参考“内置A”/)
+  assert.match(coachStartAction(stubAs<RunSourceCandidate>({ name: 'RunA' }), null), /已完成研究“RunA”/)
 
-  const manual = manualEditPrompt({ name: '方法A', sections }, new Set(['name', 'source']))
+  const manual = manualEditPrompt({ name: '方法A', sections, provenance: null, legacyText: null }, new Set(['name', 'source']))
   assert.match(manual, /【用户手改，以下值以用户为准，不要覆盖】/)
   assert.match(manual, /名称：方法A/)
   assert.match(manual, /找来源：a/)
@@ -126,16 +158,18 @@ test('operation-prompts：写库指令逐字含动作/工具/operation 契约；
   assert.match(clearDefaultOperationInstruction(), /不传 name/)
 })
 
+function assertEnumLabelCoverage<K extends string>(
+  table: Readonly<Record<K, string>>,
+  values: readonly K[],
+): void {
+  assert.deepEqual(Object.keys(table).sort(), [...values].sort())
+  for (const value of values) assert.equal(typeof table[value], 'string')
+}
+
 test('defaults/labels：五张标签表与 enum 数组一一覆盖，无缺无多', () => {
-  const cases = [
-    [DEPTH_LABEL, EFFORT_BANDS],
-    [SHAPE_LABEL, OUTPUT_SHAPES],
-    [FAMILY_LABEL, SOURCE_FAMILIES],
-    [AUTHORITY_LABEL, AUTHORITIES],
-    [RECENCY_LABEL, RECENCIES],
-  ]
-  for (const [table, values] of cases) {
-    assert.deepEqual(Object.keys(table).sort(), [...values].sort())
-    for (const value of values) assert.equal(typeof table[value], 'string')
-  }
+  assertEnumLabelCoverage(DEPTH_LABEL, EFFORT_BANDS)
+  assertEnumLabelCoverage(SHAPE_LABEL, OUTPUT_SHAPES)
+  assertEnumLabelCoverage(FAMILY_LABEL, SOURCE_FAMILIES)
+  assertEnumLabelCoverage(AUTHORITY_LABEL, AUTHORITIES)
+  assertEnumLabelCoverage(RECENCY_LABEL, RECENCIES)
 })

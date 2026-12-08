@@ -1,5 +1,5 @@
 // uuid.spec.mjs — 验证纯 HTTP 局域网下 safe RFC 9562 v4 UUID 生成器不依赖 `crypto.randomUUID()`。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { mintUuid } from '../../../../packages/deep-research-pack/src/lib/shared/uuid.ts'
 
@@ -31,7 +31,8 @@ test('mintUuid：在无 crypto.randomUUID 的纯 HTTP 非安全上下文仍正�
     if (origDesc !== undefined) {
       Object.defineProperty(cryptoObj, 'randomUUID', origDesc)
     } else {
-      delete /** @type {any} */ (cryptoObj).randomUUID
+      const mutableCrypto: Partial<Pick<Crypto, 'randomUUID'>> = cryptoObj
+      delete mutableCrypto.randomUUID
     }
   }
 })

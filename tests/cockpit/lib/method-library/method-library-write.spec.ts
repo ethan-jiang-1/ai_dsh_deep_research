@@ -1,10 +1,16 @@
 // 方法库 upsert 回归（keyless）：保存闭环的写盘纯函数——同名覆盖、库头/其它条目保留、默认唯一。
-import test from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { foldLibrary } from '../../../../packages/deep-research-pack/src/lib/method-library/library-fold.ts'
+import { foldLibrary, type LibraryEntry, type LibrarySections } from '../../../../packages/deep-research-pack/src/lib/method-library/library-fold.ts'
 import { upsertMethodEntry } from '../../../../packages/deep-research-pack/src/lib/method-library/method-library-write.ts'
 
-const entry = (name, overrides = {}) => ({
+interface EntryOverrides {
+  readonly provenance?: string | null
+  readonly sections?: Partial<LibrarySections>
+  readonly legacyText?: string | null
+}
+
+const entry = (name: string, overrides: EntryOverrides = {}): LibraryEntry => ({
   name,
   provenance: '2026-10-28，对话',
   isDefault: false,
@@ -27,7 +33,7 @@ test('空库 → 新建：标题 + 四行 + provenance', () => {
 })
 
 test('同名 → 更新整段，其它条目与库头不动', () => {
-  const existing = `# 方法库\n\n## 旧条目\n- 找来源: 旧\n- 怎么核实: 旧\n- 报告怎么写: 旧\n- 不承诺: 旧\n\n## 机房选型\n- 找来源: 旧来源\n- 怎么核实: 旧核实\n- 报告怎么写: 旧报告\n- 不承诺: 旧不承诺\n`
+  const existing = '# 方法库\n\n## 旧条目\n- 找来源: 旧\n- 怎么核实: 旧\n- 报告怎么写: 旧\n- 不承诺: 旧\n\n## 机房选型\n- 找来源: 旧来源\n- 怎么核实: 旧核实\n- 报告怎么写: 旧报告\n- 不承诺: 旧不承诺\n'
   const result = upsertMethodEntry(existing, entry('机房选型'))
   assert.equal(result.action, 'updated')
   assert.match(result.text, /^# 方法库/)
@@ -112,7 +118,7 @@ test('remove：重复名称拒绝选择首条', async () => {
 
 test('remove：同名整段删除，库头与其它条目保留', async () => {
   const { removeMethodEntry } = await import('../../../../packages/deep-research-pack/src/lib/method-library/method-library-write.ts')
-  const library = `# 方法库\n\n## 旧条目\n- 找来源: a\n- 怎么核实: b\n- 报告怎么写: c\n- 不承诺: d\n\n## 要删的\n- 找来源: 1\n- 怎么核实: 2\n- 报告怎么写: 3\n- 不承诺: 4\n`
+  const library = '# 方法库\n\n## 旧条目\n- 找来源: a\n- 怎么核实: b\n- 报告怎么写: c\n- 不承诺: d\n\n## 要删的\n- 找来源: 1\n- 怎么核实: 2\n- 报告怎么写: 3\n- 不承诺: 4\n'
   const result = removeMethodEntry(library, '要删的')
   assert.equal(result.removed, true)
   assert.match(result.text, /^# 方法库/)
@@ -145,7 +151,7 @@ test('BUG-597 upsertMethodEntry：来源含〔默认偏好〕子串的普通条�
     '- 找来源: a1', '- 怎么核实: a2', '- 报告怎么写: a3', '- 不承诺: a4',
   ].join('\n')
   const res = upsertMethodEntry(lib, entry('方法A', { provenance: '参考〔默认偏好〕调整' }), { defaultAction: 'preserve' })
-  const defaults = foldLibrary(res.text).filter((item) => item.isDefault).map((item) => item.name)
+  const defaults = foldLibrary(res.text).filter(item => item.isDefault).map(item => item.name)
   assert.deepEqual(defaults, ['方法B'], `provenance 含〔默认偏好〕不得污染默认标记: ${JSON.stringify(defaults)}`)
 })
 
@@ -161,11 +167,11 @@ test('BUG-619 setDefault/clearDefault：旧默认标题含非规范尾段时仍�
     '- 找来源: a1', '- 怎么核实: a2', '- 报告怎么写: a3', '- 不承诺: a4',
   ].join('\n')
   const setRes = setDefaultMethodEntry(lib, '方法A')
-  const setDefaults = foldLibrary(setRes.text).filter((item) => item.isDefault).map((item) => item.name)
+  const setDefaults = foldLibrary(setRes.text).filter(item => item.isDefault).map(item => item.name)
   assert.deepEqual(setDefaults, ['方法A'], `切默认后全库只能有方法A一个默认: ${setRes.text}`)
   assert.match(setRes.text, /## 方法B〔备注〕/, '非默认其它括注应原样保留')
 
   const cleared = clearDefaultMethodEntry(lib)
   assert.equal(cleared.changed, true)
-  assert.deepEqual(foldLibrary(cleared.text).filter((item) => item.isDefault), [], '清除默认必须一并清掉非规范标题上的默认标记')
+  assert.deepEqual(foldLibrary(cleared.text).filter(item => item.isDefault), [], '清除默认必须一并清掉非规范标题上的默认标记')
 })

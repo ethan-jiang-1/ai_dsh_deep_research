@@ -7,7 +7,7 @@
 //   ② 记账行只在「会话日志出现本条 user/message」之后落（送达是对账事实，不是 RPC 返回）。
 //
 // 分层：本模块持决策与时序，IO 可注入（rpc / sleep / now / date），CLI 只做参数搬运；keyless
-// 契约测试 = tests/run/channel/resume-kickoff.spec.mjs（假 rpc + 真临时日志 + 真 bundle 文件）。
+// 契约测试 = tests/run/channel/resume-kickoff.spec.ts（假 rpc + 真临时日志 + 真 bundle 文件）。
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'

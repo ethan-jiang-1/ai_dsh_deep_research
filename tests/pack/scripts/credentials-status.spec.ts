@@ -23,12 +23,14 @@ function fixture() {
   return { root, dshHome, workspace }
 }
 
-const base = (fx, overrides = {}) => ({
-  env: {},
-  dshHome: fx.dshHome,
-  workspace: fx.workspace,
-  cwd: fx.root,
-  ...overrides,
+const base = (
+  fx: { root: string; dshHome: string; workspace: string },
+  overrides: { env?: Record<string, string | undefined>; dshHome?: string; workspace?: string | null; cwd?: string } = {},
+) => ({
+  env: overrides.env ?? {},
+  dshHome: overrides.dshHome ?? fx.dshHome,
+  workspace: overrides.workspace === undefined ? fx.workspace : overrides.workspace,
+  cwd: overrides.cwd ?? fx.root,
 })
 
 test('credentialStatus：启动环境里的非空 key 即配置', () => {
@@ -116,7 +118,7 @@ test('doctor.mjs：--install-only 显式门控 credentialStatus，默认无凭�
   const sf = ts.createSourceFile(doctorPath, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS)
   let gatedCalls = 0
   let totalCalls = 0
-  const walk = (node, insideInstallOnlyNegation) => {
+  const walk = (node: ts.Node, insideInstallOnlyNegation: boolean) => {
     if (ts.isIfStatement(node)
       && ts.isPrefixUnaryExpression(node.expression)
       && node.expression.operator === ts.SyntaxKind.ExclamationToken
@@ -130,7 +132,7 @@ test('doctor.mjs：--install-only 显式门控 credentialStatus，默认无凭�
       totalCalls += 1
       if (insideInstallOnlyNegation) gatedCalls += 1
     }
-    ts.forEachChild(node, (child) => walk(child, insideInstallOnlyNegation))
+    ts.forEachChild(node, (child) =>{  walk(child, insideInstallOnlyNegation) })
   }
   walk(sf, false)
   assert.ok(source.includes("argv.includes('--install-only')"), 'doctor.mjs 必须解析 --install-only')

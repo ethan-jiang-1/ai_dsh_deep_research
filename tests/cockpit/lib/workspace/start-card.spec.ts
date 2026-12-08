@@ -1,6 +1,6 @@
 // start-card — 意图优先首屏起步卡纯判据（D38 演进）：有用户消息即收起，空白新会话（含已有 drt_* 工作区）展示。
 // 反证：删掉 userMessage 短路 / 破坏 countWorkspaceRuns 前缀判定 → 本文件红。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -34,7 +34,7 @@ test('DSH 原生会话态：同一会话首条发送/运行中/已有活跃目�
     blank: true,
     promptAttempted: false,
     running: false,
-    openState: 'open',
+    openState: 'open' as const,
     pendingSubmissionCount: 0,
     hasActiveConversationTarget: false,
     isSubagent: false,

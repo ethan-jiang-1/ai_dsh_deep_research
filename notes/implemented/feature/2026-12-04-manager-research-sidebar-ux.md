@@ -40,7 +40,7 @@ Status: implemented
 
 ## Verification
 
-- **组合面、纯分区与侧栏组件回归**：`tests/vendor/bundle-composition.vendor.spec.ts`（`SURFACE_HIDDEN` 含 `ui-sidebar` 零跳过校验）、`tests/cockpit/lib/workspace/sidebar-partition.spec.mjs`（全状态与坏输入变异矩阵）、`tests/cockpit/client/research-sidebar.spec.mjs`（薄壳双语、三段分区、报告直达、一键深挖、归档撤销/恢复、快捷键与工作区回落）、`tests/cockpit/client/start-card.spec.mjs`、`tests/cockpit/client/research-session-row.spec.mjs` 与双语/token/key 守卫均纳入常规 `pnpm verify` + `pnpm test` 绿线。
+- **组合面、纯分区与侧栏组件回归**：`tests/vendor/bundle-composition.vendor.spec.ts`（`SURFACE_HIDDEN` 含 `ui-sidebar` 零跳过校验）、`tests/cockpit/lib/workspace/sidebar-partition.spec.ts`（全状态与坏输入变异矩阵）、`tests/cockpit/client/research-sidebar.spec.ts`（薄壳双语、三段分区、报告直达、一键深挖、归档撤销/恢复、快捷键与工作区回落）、`tests/cockpit/client/start-card.spec.ts`、`tests/cockpit/client/research-session-row.spec.ts` 与双语/token/key 守卫均纳入常规 `pnpm verify` + `pnpm test` 绿线。
 - **真浏览器与多轮缺陷硬化**：`checks/smoke/client-load.entry.mjs` 验证研究薄壳「新研究」主钮与三段式参谋台真挂载；上线后的实机走查与探索验证覆盖了 `BUG-515..679` 多轮跨面板与宿主 Parity 缺陷批修复。
 - **本次收口验证**：2026-12-05 Owner 授权收口时复跑全量 `pnpm verify`（64/64 全绿）与 `pnpm test`（`test:spec` + `test:checks` 全绿，0 fail）。
 
@@ -56,4 +56,4 @@ Status: implemented
 - 归档实施卡与调研：[2026-12-04-manager-research-sidebar-ux](../../../_backlog/_archived/settled_issues/2026-12-04-manager-research-sidebar-ux.md) · [sidebar-research-ux 调研](../../../_backlog/_archived/research/sidebar-research-ux/README.md)
 - 延后触发登记：[triggers.md](../../../_backlog/triggers.md)
 - 关联决策与后续 Parity 硬化：[hero-headline-harness-branding](./2026-12-03-hero-headline-harness-branding.md) · [BUG-515..531 侧栏接缝批](../bug-fix/2026-12-04-sidebar-cockpit-bug-batch.md) · [BUG-640..656 快捷键与离场守卫批](../bug-fix/2026-12-05-cockpit-shortcuts-fs-refs-17-bug-batch.md)
-- 核心实现与守卫：[ResearchSidebarShell.tsx](../../../packages/deep-research-pack/src/client/sidebar/ResearchSidebarShell.tsx) · [ResearchSidebarBrowser.tsx](../../../packages/deep-research-pack/src/client/sidebar/ResearchSidebarBrowser.tsx) · [sidebar-partition.ts](../../../packages/deep-research-pack/src/lib/workspace/sidebar-partition.ts) · [research-sidebar.spec.mjs](../../../tests/cockpit/client/research-sidebar.spec.mjs) · [sidebar-partition.spec.mjs](../../../tests/cockpit/lib/workspace/sidebar-partition.spec.mjs)
+- 核心实现与守卫：[ResearchSidebarShell.tsx](../../../packages/deep-research-pack/src/client/sidebar/ResearchSidebarShell.tsx) · [ResearchSidebarBrowser.tsx](../../../packages/deep-research-pack/src/client/sidebar/ResearchSidebarBrowser.tsx) · [sidebar-partition.ts](../../../packages/deep-research-pack/src/lib/workspace/sidebar-partition.ts) · [research-sidebar.spec.mjs](../../../tests/cockpit/client/research-sidebar.spec.ts) · [sidebar-partition.spec.mjs](../../../tests/cockpit/lib/workspace/sidebar-partition.spec.ts)

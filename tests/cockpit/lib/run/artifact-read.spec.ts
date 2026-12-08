@@ -1,18 +1,22 @@
 // artifact-read 回归 — 观察面工件五态与唯一读取器（keyless 纯函数 + 假 view）。
 // 反证口径：0 字节 question/review/final、坏 JSON 回执、truncated 都不得落 ok/absent；
 // 未登记工件不得猜策略（invalid），否则新读取点又会静默折平（BUG-361…368 的类）。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import {
   ARTIFACT_POLICY, artifactBodyIssueOf, artifactPolicyOf, artifactReadIssueOf, artifactStateOf, assertNever, readArtifact, readStateOf,
+  type ArtifactPolicy, type ArtifactView, type JsonDecoder,
 } from '../../../../packages/deep-research-pack/src/lib/run/artifact-read.ts'
-import { openRun, readPolicyOf } from '../../../../packages/deep-research-pack/src/lib/run/run-context.ts'
+import { openRun, readPolicyOf, type RunSource } from '../../../../packages/deep-research-pack/src/lib/run/run-context.ts'
 import { readProtocolContract } from '../../../../packages/deep-research-pack/src/lib/run/protocol-fold.ts'
+import { asRecord } from '../../../../packages/deep-research-pack/src/lib/shared/text-fold.ts'
 
-const POLICY = { nonEmpty: true, json: false }
-const OUT = (text, extra = {}) => ({ ok: true, value: { text, ...extra } })
-const MISSING = { ok: false, reason: 'missing' }
-const UNREADABLE = { ok: false, reason: 'unreadable' }
+type TextOutcome = Awaited<ReturnType<ArtifactView['read']>>
+
+const POLICY: ArtifactPolicy = { nonEmpty: true, json: false }
+const OUT = (text: string, extra: { readonly truncated?: boolean } = {}): TextOutcome => ({ ok: true, value: { text, ...extra } })
+const MISSING: TextOutcome = { ok: false, reason: 'missing' }
+const UNREADABLE: TextOutcome = { ok: false, reason: 'unreadable' }
 
 test('readStateOf：null/missing = absent；ok = ok；unreadable 原样', () => {
   assert.equal(readStateOf(null), 'absent')
@@ -50,9 +54,17 @@ test('artifactPolicyOf：固定表 + final 动态名；未知 = null', () => {
 })
 
 test('readArtifact：question 空/读失败；回执 JSON 强制 decoder 且 schema 不符 fail-closed；未登记不读', async () => {
-  const calls = []
-  const view = (outcome) => ({ read: async (name) => { calls.push(name); return outcome } })
-  const receiptDecoder = (raw) => (raw && raw.version === 1 ? { ok: true, value: raw } : { ok: false, detail: 'bad' })
+  const calls: string[] = []
+  const view = (outcome: TextOutcome): ArtifactView => ({
+    read: async (name: string) => {
+      calls.push(name)
+      return outcome
+    },
+  })
+  const receiptDecoder: JsonDecoder<Record<string, unknown>> = (raw) => {
+    const rec = asRecord(raw)
+    return rec !== null && rec.version === 1 ? { ok: true, value: rec } : { ok: false, detail: 'bad' }
+  }
   assert.deepEqual(await readArtifact(view(OUT('Q')), 'question.md'), { state: 'ok', text: 'Q' })
   assert.deepEqual(await readArtifact(view(OUT('')), 'question.md'), { state: 'empty', text: null })
   assert.deepEqual(await readArtifact(view(UNREADABLE), 'question.md'), { state: 'unreadable', text: null })
@@ -71,7 +83,9 @@ test('readArtifact：question 空/读失败；回执 JSON 强制 decoder 且 sch
     { state: 'invalid', text: null, value: null },
   )
   assert.deepEqual(
-    await readArtifact(view(OUT('{"version":1}')), 'review/readiness.json', { decoder: (raw) => ({ ok: true, value: raw }) }),
+    await readArtifact(view(OUT('{"version":1}')), 'review/readiness.json', {
+      decoder: (raw: unknown): { readonly ok: true; readonly value: unknown } => ({ ok: true, value: raw }),
+    }),
     { state: 'ok', text: '{"version":1}', value: { version: 1 } },
   )
   // 运行期防绕过：未传 decoder 读 JSON 工件强制 fail-closed 为 invalid
@@ -88,13 +102,13 @@ test('readArtifact：question 空/读失败；回执 JSON 强制 decoder 且 sch
 // 新增任何裸 view.read 会让本清单多出一项 → 红。
 test('G21 cockpit canonical 读取点清单：裸 view.read 已清零（0 处逃逸）', async () => {
   const { readFileSync, readdirSync } = await import('node:fs')
-  const { join } = await import('node:path')
+  const path = await import('node:path')
   const { fileURLToPath } = await import('node:url')
   const root = fileURLToPath(new URL('../../../../packages/deep-research-pack/src/client/', import.meta.url))
-  const counts = {}
-  const walk = (dir) => {
+  const counts: Record<string, number> = {}
+  const walk = (dir: string): void => {
     for (const ent of readdirSync(dir, { withFileTypes: true })) {
-      const p = join(dir, ent.name)
+      const p = path.join(dir, ent.name)
       if (ent.isDirectory()) { walk(p); continue }
       if (!/\.(ts|tsx)$/.test(ent.name)) continue
       const hits = (readFileSync(p, 'utf8').match(/\bview\.read\(/g) ?? []).length
@@ -119,7 +133,14 @@ test('artifactReadIssueOf / artifactBodyIssueOf / assertNever：闭集五态穷�
   assert.equal(artifactBodyIssueOf('unreadable', false), 'unreadable')
   assert.equal(artifactBodyIssueOf('invalid', false), 'unreadable')
 
-  assert.throws(() => assertNever(/** @type {never} */ ('bogus')), /Unexpected union member: bogus/)
+  const bogus: string = 'bogus'
+  function assumeNever(value: string): asserts value is never {
+    void value
+  }
+  assert.throws(() => {
+    assumeNever(bogus)
+    assertNever(bogus)
+  }, /Unexpected union member: bogus/)
 })
 
 // 负例留证 2026-11-27：BUG-436——run-context EOF_NAME 漏掉 protocol.json / topics.md / review/claims.json /
@@ -151,9 +172,9 @@ test('BUG-436 readPolicyOf：全部 canonical 工件（含 protocol.json / topic
   const tplText = readFileSync(tplPath, 'utf8')
   const tplLines = tplText.split('\n')
   assert.ok(tplLines.length > 40, `protocol.json 模板应超过 40 行（实际 ${tplLines.length}）`)
-  const cappedSource = {
-    list: async (dir) => (dir === 'drt_demo' ? { ok: true, value: [{ name: 'protocol.json', type: 'file' }] } : { ok: false, reason: 'missing' }),
-    read: async (_path, { offset, limit }) => {
+  const cappedSource: RunSource = {
+    list: async (dir: string) => (dir === 'drt_demo' ? { ok: true, value: [{ name: 'protocol.json', type: 'file' }] } : { ok: false, reason: 'missing' }),
+    read: async (_path: string, { offset, limit }) => {
       const slice = tplLines.slice(offset - 1, offset - 1 + limit)
       const eof = offset - 1 + slice.length >= tplLines.length
       return { ok: true, value: { text: slice.join('\n'), lines: slice.length, eof } }
@@ -162,6 +183,7 @@ test('BUG-436 readPolicyOf：全部 canonical 工件（含 protocol.json / topic
   }
   const opened = await openRun(cappedSource, 'drt_demo')
   assert.equal(opened.ok, true)
+  assert.ok(opened.ok)
   const res = await readProtocolContract(opened.value)
   assert.equal(res.state, 'ok', '超过 40 行的真实 protocol.json 不得因截断误判为 unreadable')
   assert.equal(res.value?.status, 'draft')
@@ -182,7 +204,13 @@ test('BUG-605 readArtifact & parseBriefDocument：JSON.parse 前剥除 UTF-8 BOM
     'review/verdicts-r1.json': bom + JSON.stringify({ version: 1, round: 1, verdicts: [{ claim_id: 'C1', verdict: 'unsupported', quote: 'q', reason: 'r', rechecked_urls: [], source_tier_ok: false }] }),
     'final/brief-v1.json': bom + JSON.stringify({ schemaVersion: 1, title: 'T', subtitle: 'S', thesis: { headline: 'H', verdict: 'V', stance: 'split' }, kpis: [], tensions: [], comparisons: [], decisions: [], boundaries: { verifiedCount: 1, blindspots: [] } }),
   }
-  const view = { read: async (name) => ({ ok: true, value: { text: files[name] } }) }
+  const fileTable: Readonly<Record<string, string>> = files
+  const view: ArtifactView = {
+    read: async (name: string) => {
+      const text = fileTable[name]
+      return text !== undefined ? { ok: true, value: { text } } : { ok: false, reason: 'missing' }
+    },
+  }
 
   const rReadiness = await readArtifact(view, 'review/readiness.json', { decoder: (_r, t) => parseReadinessDeclaration(t) })
   assert.equal(rReadiness.state, 'ok')

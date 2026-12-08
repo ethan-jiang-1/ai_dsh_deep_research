@@ -19,29 +19,29 @@
 //   进注释会被自己的正则命中（守卫红是对的，命中的是文档不是代码）。描述违规用散文。
 // 负例留证 2026-10-09：BUG-010——回归测试经本地模块传递引入子进程调用而不触发顶层文本扫描；
 //   红配方 = 在被 tests 引入的 checks/lib 模块里放一个子进程调用 → inspectKeylessGraph 闭包红。
-import { test } from 'node:test';
-import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
-import { join, dirname, relative, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { inspectKeylessGraph, parseKeylessImports } from '../../../checks/lib/test-infra/keyless-imports.mjs';
+import { test } from 'vitest'
+import assert from 'node:assert/strict'
+import { readFileSync, readdirSync } from 'node:fs'
+import { join, dirname, relative, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { inspectKeylessGraph, parseKeylessImports } from '../../../checks/lib/test-infra/keyless-imports.mjs'
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
-const TESTS = join(ROOT, 'tests');
-const SELF = fileURLToPath(import.meta.url);
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
+const TESTS = join(ROOT, 'tests')
+const SELF = fileURLToPath(import.meta.url)
 // 2026-10-20 用户指令：tests/ 按域分子目录（run/cockpit/pack/contracts），发现面 = 递归 glob；
 // fixtures/ 与 _tmp/ 不在发现面内。
-const walkTests = (dir, rel = '') => {
-  const out = [];
+const walkTests = (dir: string, rel = ''): string[] => {
+  const out: string[] = []
   for (const ent of readdirSync(dir, { withFileTypes: true })) {
-    if (ent.name === 'fixtures' || ent.name === '_tmp' || ent.name === 'node_modules') continue;
-    const r = rel === '' ? ent.name : `${rel}/${ent.name}`;
-    if (ent.isDirectory()) out.push(...walkTests(join(dir, ent.name), r));
-    else if (/\.spec\.(?:mjs|ts|tsx)$/.test(ent.name) || (r.startsWith('checks/') && /\.test\.(?:mjs|ts)$/.test(ent.name))) out.push(r);
+    if (ent.name === 'fixtures' || ent.name === '_tmp' || ent.name === 'node_modules') continue
+    const r = rel === '' ? ent.name : `${rel}/${ent.name}`
+    if (ent.isDirectory()) out.push(...walkTests(join(dir, ent.name), r))
+    else if (/\.spec\.(?:mjs|ts|tsx)$/.test(ent.name) || (r.startsWith('checks/') && /\.test\.(?:mjs|ts)$/.test(ent.name))) out.push(r)
   }
-  return out;
-};
-const files = walkTests(TESTS);
+  return out
+}
+const files = walkTests(TESTS)
 
 // 提及级豁免（合法文本消费者，逐件带理由；②解析级与③闭包图**不豁免**——豁免的只是
 // "文本里出现密钥名"，执行面零豁免：真去读密钥环境变量/文件照样红）。
@@ -54,87 +54,96 @@ const MENTION_EXEMPT = {
   'test-surface.test': '覆盖边界登记——SMOKE_ONLY 的键就是 lib 模块名（playwright/zstd-read 等），判据必须写出这些名字；本文件不 import 它们',
   'browser-cache.spec': '缓存目录名含 ms-playwright（平台缺省路径就是判据）；纯路径函数，不启动浏览器、不 spawn',
   'run-e2e.spec': '凭据来源契约——候选序判据本身含密钥文件名（.credentials.yaml）；纯路径函数，不读真实凭据、不 spawn',
-};
+}
 
 test('① 回归层禁物：任意提及级（子进程 import / 浏览器 / 密钥名）', () => {
   const forbidden = [
     { pattern: /from ['"]node:child_process['"]/, why: '起进程 = 真服务/真浏览器 → 独立 smoke 档' },
     { pattern: /\bplaywright\b/i, why: '真浏览器 → client-load.entry 档' },
     { pattern: /DEEPSEEK_API_KEY|credentials\.yaml/, why: '回归必须 keyless' },
-  ];
-  const offenders = [];
+  ]
+  const offenders = []
   for (const f of files) {
-    if (resolve(join(TESTS, f)) === SELF) continue; // 本文件必然点名禁物
-    const stem = (f.split('/').at(-1) ?? '').replace(/\.(?:mjs|ts|tsx)$/, '');
-    if (Object.hasOwn(MENTION_EXEMPT, stem)) continue; // 合法文本消费者（见上表）；执行面归②③
-    const src = readFileSync(join(TESTS, f), 'utf8');
+    if (resolve(join(TESTS, f)) === SELF) continue // 本文件必然点名禁物
+    const stem = (f.split('/').at(-1) ?? '').replace(/\.(?:mjs|ts|tsx)$/, '')
+    if (Object.hasOwn(MENTION_EXEMPT, stem)) continue // 合法文本消费者（见上表）；执行面归②③
+    const src = readFileSync(join(TESTS, f), 'utf8')
     for (const { pattern, why } of forbidden) {
-      if (pattern.test(src)) offenders.push(`${f} → ${why}`);
+      if (pattern.test(src)) offenders.push(`${f} → ${why}`)
     }
   }
-  assert.deepEqual(offenders, [], '回归层要秒级 keyless：真入口的检查写 checks/ 的 smoke/probe（子进程归 smoke 道），密钥名文本契约走 MENTION_EXEMPT 登记');
-});
+  assert.deepEqual(offenders, [], '回归层要秒级 keyless：真入口的检查写 checks/ 的 smoke/probe（子进程归 smoke 道），密钥名文本契约走 MENTION_EXEMPT 登记')
+})
 
 test('② 回归层禁物：解析级调用表达式（spawn/exec/fetch——夹具字符串不咬）', () => {
-  const offenders = [];
+  const offenders = []
   for (const f of files) {
-    if (resolve(join(TESTS, f)) === SELF) continue;
-    const parsed = parseKeylessImports(readFileSync(join(TESTS, f), 'utf8'), f);
-    for (const err of parsed.syntaxErrors) offenders.push(`${f}: 语法不可解析——fail-loud（${err}）`);
-    for (const name of parsed.forbiddenCalls) offenders.push(`${f} → 运行时调用 ${name}`);
+    if (resolve(join(TESTS, f)) === SELF) continue
+    const parsed = parseKeylessImports(readFileSync(join(TESTS, f), 'utf8'), f)
+    for (const err of parsed.syntaxErrors) offenders.push(`${f}: 语法不可解析——fail-loud（${err}）`)
+    for (const name of parsed.forbiddenCalls) offenders.push(`${f} → 运行时调用 ${name}`)
   }
-  assert.deepEqual(offenders, [], 'spawn/exec/fetch 族只认解析后的调用位置——字符串夹具与注释不算执行');
-});
+  assert.deepEqual(offenders, [], 'spawn/exec/fetch 族只认解析后的调用位置——字符串夹具与注释不算执行')
+})
 
 test('③ import 图：tests 禁 import 驱动面 + 本地闭包零禁物（传递引入可见，BUG-010）', () => {
   // 双道：regex 驱动面禁令（报因明确——smoke/probe/dist/verify/probes 设计上就要起进程/浏览器/
   // 真模型相邻）+ 闭包图（本质守卫：跟随本地字面量 import 含再导出与动态字面量，禁物
   // 零容忍——run-gates/analyze 的纯件靠它持续背书，混住驱动目录不再是豁免口）。
-  const importers = [];
+  const importers = []
   for (const f of files) {
-    if (resolve(join(TESTS, f)) === SELF) continue;
-    const src = readFileSync(join(TESTS, f), 'utf8');
+    if (resolve(join(TESTS, f)) === SELF) continue
+    const src = readFileSync(join(TESTS, f), 'utf8')
     if (/(?:from|import)\s*\(?['"](?:[^'"]*checks\/(?:smoke|probe|dist|verify)\/|(?:\.\.\/)+probes\/)/.test(src))
-      importers.push(`${f} → checks/(smoke|probe|dist|verify) 或 probes/ 是驱动面——tests 的本地 import 走 checks/lib/（run-gates/analyze 纯件由闭包图背书）`);
+      importers.push(`${f} → checks/(smoke|probe|dist|verify) 或 probes/ 是驱动面——tests 的本地 import 走 checks/lib/（run-gates/analyze 纯件由闭包图背书）`)
   }
-  assert.deepEqual(importers, [], '驱动面不得被 tests/ import（import 进来会把 spawn/fetch 整条带进回归层）');
+  assert.deepEqual(importers, [], '驱动面不得被 tests/ import（import 进来会把 spawn/fetch 整条带进回归层）')
 
   // 闭包图：从全部 test 文件出发跟随本地 import，违禁模块/运行时调用零容忍
   // （真实活暴露面实录：verify-gates 曾 import gates.e2e、node-gate/evidence-audit
   //  顶层 spawnSync——判据核心已迁 lib，本图守"不再回来"）。
-  const entries = files.map((f) => join(TESTS, f));
-  const report = inspectKeylessGraph(entries, { libRoot: ROOT });
-  const offenders = report.violations.map(({ file, reason, chain }) =>
-    `${relative(ROOT, file)} → ${reason} [${chain.map((p) => relative(ROOT, p)).join(' → ')}]`);
-  assert.deepEqual(offenders, [], 'tests 的本地 import 闭包必须零禁物（child_process/http/net 内置 + spawn/exec/fetch 运行时调用——传递引入也算）');
-});
+  const entries = files.map(f => join(TESTS, f))
+  const report = inspectKeylessGraph(entries, { libRoot: ROOT })
+  const offenders = report.violations.map(({ file, reason, chain }: { file: string; reason: string; chain: string[] }) =>
+    `${relative(ROOT, file)} → ${reason} [${chain.map((p: string) => relative(ROOT, p)).join(' → ')}]`)
+  assert.deepEqual(offenders, [], 'tests 的本地 import 闭包必须零禁物（child_process/http/net 内置 + spawn/exec/fetch 运行时调用——传递引入也算）')
+})
+
+function readPackageScripts(): {
+  readonly test?: unknown
+  readonly 'test:spec'?: unknown
+  readonly 'test:checks'?: unknown
+  readonly 'test:coverage'?: unknown
+} {
+  const pkg: unknown = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'))
+  if (typeof pkg !== 'object' || pkg === null || !('scripts' in pkg)) return {}
+  const scripts = pkg.scripts
+  if (typeof scripts !== 'object' || scripts === null) return {}
+  return {
+    test: 'test' in scripts ? scripts.test : undefined,
+    'test:spec': 'test:spec' in scripts ? scripts['test:spec'] : undefined,
+    'test:checks': 'test:checks' in scripts ? scripts['test:checks'] : undefined,
+    'test:coverage': 'test:coverage' in scripts ? scripts['test:coverage'] : undefined,
+  }
+}
 
 test('④ test 命令钉：spec/checks 两条发现面 + aggregate 形状，改宽/改坏即红', () => {
-  const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
-  const prefix = 'TSX_TSCONFIG_PATH="$(pwd -P)/tsconfig.tsx.json" node --import tsx/esm';
-  const spec = `vitest run --project spec && ${prefix} --import ./tests/cockpit/css-module-helpers.mjs --test --test-reporter=spec 'tests/run/**/*.spec.mjs' 'tests/cockpit/**/*.spec.mjs'`;
-  const checks = `${prefix} --test --test-reporter=spec 'tests/checks/*/*.test.mjs'`;
-  assert.equal(pkg.scripts?.test, 'pnpm test:spec && pnpm test:checks', 'pnpm test 必须聚合 spec + checks——慢车道不进默认回归');
-  assert.equal(pkg.scripts?.['test:spec'], spec, 'pnpm test:spec 的发现面被改动——`.spec.{ts,tsx}` 走 vitest，`run/cockpit` 过渡期留 node:test；vendor 走 test:vendor；checks 走 test:checks');
-  assert.equal(pkg.scripts?.['test:checks'], checks, 'pnpm test:checks 的发现面被改动——只收 tests/checks/*/*.test.mjs');
-});
+  const scripts = readPackageScripts()
+  assert.equal(scripts.test, 'pnpm test:spec && pnpm test:checks', 'pnpm test 必须聚合 spec + checks——慢车道不进默认回归')
+  assert.equal(scripts['test:spec'], 'vitest run --project spec', 'pnpm test:spec 必须走 Vitest spec 项目')
+  assert.equal(scripts['test:checks'], 'vitest run --project checks', 'pnpm test:checks 必须走 Vitest checks 项目')
+})
 
-test('④b test:coverage 与 test:spec 共享同一 TSX 配置（只改一条即红）', () => {
-  const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
-  const testCmd = pkg.scripts?.['test:spec'];
-  const coverageCmd = pkg.scripts?.['test:coverage'];
-  assert.equal(typeof testCmd, 'string', 'test:spec 命令缺席');
-  assert.equal(typeof coverageCmd, 'string', 'test:coverage 命令缺席');
-  const nodePart = testCmd.slice(testCmd.indexOf('TSX_TSCONFIG_PATH='));
-  const prefix = nodePart.slice(0, nodePart.indexOf(' --test'));
-  assert.ok(prefix.includes('TSX_TSCONFIG_PATH='), 'test 命令前缀必须声明 TSX_TSCONFIG_PATH');
-  assert.ok(coverageCmd.startsWith(prefix),
-    'test:coverage 必须与 test 共享同一 TSX_TSCONFIG_PATH 前缀——否则 pnpm test:coverage 会在 JSX 测试上红，而 pnpm test 绿');
-  assert.ok(coverageCmd.includes('--experimental-test-coverage'), 'test:coverage 必须实际开启 Node 覆盖率');
-});
+test('④b test:coverage 与 Vitest V8 覆盖面一致（只改一条即红）', () => {
+  const scripts = readPackageScripts()
+  const coverageCmd = scripts['test:coverage']
+  assert.equal(coverageCmd, 'vitest run --project spec --coverage', 'test:coverage 必须走 Vitest spec + --coverage')
+  const vitestCfg = readFileSync(join(ROOT, 'vitest.config.ts'), 'utf8')
+  assert.ok(vitestCfg.includes("provider: 'v8'"), 'vitest.config.ts 必须配置 provider: v8')
+})
 
 test('⑤ 纪律有家：tests/AGENTS 的分层句在场（散文会被忘，这里变成断言）', () => {
-  const ag = readFileSync(join(ROOT, 'tests', 'AGENTS.md'), 'utf8');
-  assert.ok(ag.includes('真模型/浏览器/网络/子进程检查走独立 smoke'), 'tests/AGENTS 缺分层句——纪律的家丢了');
-  assert.ok(ag.includes('默认回归无凭据可跑'), 'tests/AGENTS 缺 keyless 句');
-});
+  const ag = readFileSync(join(ROOT, 'tests', 'AGENTS.md'), 'utf8')
+  assert.ok(ag.includes('真模型/浏览器/网络/子进程检查走独立 smoke'), 'tests/AGENTS 缺分层句——纪律的家丢了')
+  assert.ok(ag.includes('默认回归无凭据可跑'), 'tests/AGENTS 缺 keyless 句')
+})

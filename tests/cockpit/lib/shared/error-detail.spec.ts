@@ -2,7 +2,7 @@
 //
 // 负例留证 2026-11-24：BUG-410——StartCard 曾用 `(error as Error).message`，字符串/结构化对象/
 // 数字拒绝值都渲染「失败：undefined」。红配方：把该调用改回 `(error as Error).message`。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'

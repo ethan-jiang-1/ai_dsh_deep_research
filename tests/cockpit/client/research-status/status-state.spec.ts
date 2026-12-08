@@ -1,6 +1,6 @@
 // status-state.spec.mjs — reduceStatusFeed 与 collectStatusNotices 无浏览器单测。
 // 红证：把 reset-session 漏复位 reads/face，或把 evidence unreadable 从 collectStatusNotices 拿掉 → 下方断言立即转红。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import {
   ABSENT_READS,
@@ -13,7 +13,7 @@ import {
 } from '../../../../packages/deep-research-pack/src/client/research-status/status-state.ts'
 
 test('reduceStatusFeed：journal-frame 保持同 trustKey 的对象引用稳定性，防止重复触发扫描', () => {
-  const trustA = { kind: 'bound', slug: 's1', boundBy: 'write' }
+  const trustA = { kind: 'bound', slug: 's1', boundBy: 'write' } as const
   const s1 = reduceStatusFeed(INITIAL_STATUS_FEED_STATE, {
     kind: 'journal-frame',
     events: [{ type: 'x' }],
@@ -24,18 +24,18 @@ test('reduceStatusFeed：journal-frame 保持同 trustKey 的对象引用稳定�
   assert.equal(s1.journalSeen, true)
   assert.equal(s1.trust, trustA)
 
-  const trustA2 = { kind: 'bound', slug: 's1', boundBy: 'write' }
+  const trustA2 = { kind: 'bound', slug: 's1', boundBy: 'write' } as const
   const s2 = reduceStatusFeed(s1, {
     kind: 'journal-frame',
     events: [{ type: 'x' }, { type: 'y' }],
     rows: [],
-    hitl: { pending: true, since: 10 },
+    hitl: { pending: true, since: '10' },
     trust: trustA2,
   })
   assert.equal(s2.trust, trustA, '同 trustKey 不应替换 trust 引用导致重复 scan')
   assert.equal(s2.hitl.pending, true)
 
-  const trustB = { kind: 'bound', slug: 's1', boundBy: 'read' }
+  const trustB = { kind: 'bound', slug: 's1', boundBy: 'read' } as const
   const s3 = reduceStatusFeed(s2, {
     kind: 'journal-frame',
     events: s2.journalEvents,
@@ -53,7 +53,8 @@ test('reduceStatusFeed：reset-session 同步清空 journal 与 policy state；s
     reads: { ...ABSENT_READS, bundle: 'ok', question: 'ok' },
     face: {
       questionLine: 'Q', questionIssue: null, hasQuestion: true, leadsIssue: null, findingsIssue: null,
-      evidenceIssue: null, steps: [], evidenceCount: 1, delivered: false, versions: 1, reviewFail: null,
+      evidenceIssue: null, evidenceUnreadable: 0, finalBodyIssue: null, steps: [], evidenceCount: 1,
+      delivered: false, versions: 1, reviewFail: null,
       planText: null, planSnapshotNames: [], questionText: 'Q', finalFileNames: [], hasFinal: false,
     },
     receiptDelivery: null,
@@ -76,6 +77,7 @@ test('reduceStatusFeed：reset-session 同步清空 journal 与 policy state；s
   assert.equal(retryFailed.retrying, false)
   assert.equal(retryFailed.retryFeedback, 'failed')
 
+  assert.ok(populated.face !== null)
   const retrySucceeded = reduceStatusFeed(retrying, {
     kind: 'scan-succeeded',
     reads: { ...ABSENT_READS, bundle: 'ok', question: 'ok', receipt: 'invalid' },
@@ -115,14 +117,14 @@ test('collectStatusNotices：七路工件异常与 unreadable 单条合并收敛
   const notices = collectStatusNotices({
     face: {
       questionLine: null, questionIssue: 'body-empty', hasQuestion: false,
-      leadsIssue: 'unreadable', findingsIssue: 'empty', evidenceIssue: 'failed-only',
+      leadsIssue: 'unreadable', findingsIssue: 'empty', evidenceIssue: 'failed-only', evidenceUnreadable: 0, finalBodyIssue: null,
       steps: [], evidenceCount: 0, delivered: false, versions: 0, reviewFail: null,
       planText: null, planSnapshotNames: [], questionText: null, finalFileNames: [], hasFinal: false,
     },
     reads: { ...ABSENT_READS, bundle: 'ok', question: 'ok', review: 'unreadable', plan: 'empty', final: 'unreadable', evidence: 'unreadable' },
     reviewVerdict: 'conflict',
   })
-  assert.deepEqual(notices.map((n) => [n.id, n.key]), [
+  assert.deepEqual(notices.map(n => [n.id, n.key]), [
     ['question', 'statusQuestionBodyEmpty'],
     ['leads', 'statusLeadsReadFailed'],
     ['findings', 'statusFindingsEmpty'],
@@ -144,7 +146,8 @@ test('BUG-581 & BUG-590 status-state：unsettled-trust 清空 reviewVerdict/erro
     reads: { ...ABSENT_READS, bundle: 'ok', question: 'ok', review: 'ok' },
     face: {
       questionLine: 'Q', questionIssue: null, hasQuestion: true, leadsIssue: null, findingsIssue: null,
-      evidenceIssue: null, steps: [], evidenceCount: 1, delivered: false, versions: 1, reviewFail: true,
+      evidenceIssue: null, evidenceUnreadable: 0, finalBodyIssue: null, steps: [], evidenceCount: 1,
+      delivered: false, versions: 1, reviewFail: true,
       planText: null, planSnapshotNames: [], questionText: 'Q', finalFileNames: [], hasFinal: false,
     },
     receiptDelivery: null,
@@ -162,11 +165,12 @@ test('BUG-581 & BUG-590 status-state：unsettled-trust 清空 reviewVerdict/erro
   const notices = collectStatusNotices({
     face: {
       questionLine: 'Q', questionIssue: null, hasQuestion: true, leadsIssue: null, findingsIssue: null,
-      evidenceIssue: null, steps: [], evidenceCount: 1, delivered: false, versions: 1, reviewFail: null,
+      evidenceIssue: null, evidenceUnreadable: 0, finalBodyIssue: null, steps: [], evidenceCount: 1,
+      delivered: false, versions: 1, reviewFail: null,
       planText: '# Plan\nnot a valid plan table', planSnapshotNames: [], questionText: 'Q', finalFileNames: [], hasFinal: false,
     },
     reads: { ...ABSENT_READS, bundle: 'ok', question: 'ok', plan: 'ok' },
     reviewVerdict: 'absent',
   })
-  assert.ok(notices.some((n) => n.id === 'plan' && n.key === 'statusPlanInvalid'), 'BUG-590：statusNotices 必须收录 statusPlanInvalid')
+  assert.ok(notices.some(n => n.id === 'plan' && n.key === 'statusPlanInvalid'), 'BUG-590：statusNotices 必须收录 statusPlanInvalid')
 })

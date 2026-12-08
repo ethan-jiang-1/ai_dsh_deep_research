@@ -18,7 +18,7 @@ test('BUG-111 symlink 目标：读/写都拒绝，外部文件不变', () => {
     symlinkSync(join(outside, 'secret.md'), join(dir, 'method-library.md'))
     assert.throws(() => safeMethodLibraryPath(dir), /symlink|普通文件/)
     assert.throws(() => readLibraryFile(dir), /symlink|普通文件/)
-    assert.throws(() => writeLibraryFileAtomic(dir, '# hacked\n'), /symlink|普通文件/)
+    assert.throws(() =>{  writeLibraryFileAtomic(dir, '# hacked\n') }, /symlink|普通文件/)
     assert.equal(readFileSync(join(outside, 'secret.md'), 'utf8'), 'OUTSIDE ORIGINAL\n')
   } finally { rmSync(dir, { recursive: true, force: true }); rmSync(outside, { recursive: true, force: true }) }
 })
@@ -28,9 +28,9 @@ test('BUG-098 原子写：正常写入无残留 temp；目标为目录时拒绝'
   try {
     writeLibraryFileAtomic(dir, '# 库\n')
     assert.equal(readFileSync(join(dir, 'method-library.md'), 'utf8'), '# 库\n')
-    assert.throws(() => accessSync(join(dir, '.method-library.md.tmp-x')))
+    assert.throws(() =>{  accessSync(join(dir, '.method-library.md.tmp-x')) })
     mkdirSync(join(dir, 'as-dir', 'method-library.md'), { recursive: true })
-    assert.throws(() => writeLibraryFileAtomic(join(dir, 'as-dir'), 'x'), /普通文件/)
+    assert.throws(() =>{  writeLibraryFileAtomic(join(dir, 'as-dir'), 'x') }, /普通文件/)
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 
@@ -42,8 +42,8 @@ test('BUG-097 锁：活锁冲突不写；陈旧锁可接管；串行 mutate 不�
     utimesSync(join(dir, '.method-library.lock'), new Date(Date.now() - 60_000), new Date(Date.now() - 60_000))
     assert.equal(withMethodLibraryLock(dir, () => 1), 1, '陈旧锁应接管')
     // 串行 mutate：后写者看到前写者的文本
-    mutateMethodLibrary(dir, (text) => ({ text: `${text}## A\n`, value: null }))
-    const second = mutateMethodLibrary(dir, (text) => ({ text: `${text}## B\n`, value: text }))
+    mutateMethodLibrary(dir, text => ({ text: `${text}## A\n`, value: null }))
+    const second = mutateMethodLibrary(dir, text => ({ text: `${text}## B\n`, value: text }))
     assert.match(second.before, /## A/)
     assert.match(readLibraryFile(dir), /## A[\s\S]*## B/)
   } finally { rmSync(dir, { recursive: true, force: true }) }
@@ -95,7 +95,10 @@ test('BUG-130 活 pid 长龄锁：错误含锁文件路径与删除处置，死 
   try {
     writeFileSync(lock, JSON.stringify({ pid: process.pid, token: 'live', at: new Date(Date.now() - 3600_000).toISOString() }))
     utimesSync(lock, new Date(Date.now() - 3600_000), new Date(Date.now() - 3600_000))
-    assert.throws(() => withMethodLibraryLock(dir, () => 1), (error) => error instanceof Error && /锁文件/.test(error.message) && /删除/.test(error.message) && /疑似陈旧/.test(error.message))
+    assert.throws(
+      () => withMethodLibraryLock(dir, () => 1),
+      error => error instanceof Error && /锁文件/.test(error.message) && /删除/.test(error.message) && /疑似陈旧/.test(error.message),
+    )
     writeFileSync(lock, JSON.stringify({ pid: 999999, token: 'dead', at: new Date().toISOString() }))
     assert.equal(withMethodLibraryLock(dir, () => 1), 1)
   } finally { rmSync(dir, { recursive: true, force: true }) }
@@ -133,7 +136,10 @@ test('BUG-617 withWorkspaceFileLock：pid<=0 不得误判存活，且死锁抢�
         writeFileSync(lock, JSON.stringify({ pid: process.pid, token: 'winner-live-token', at: new Date().toISOString() }))
       },
     }), /正在进行/)
-    const current = JSON.parse(readFileSync(lock, 'utf8'))
+    interface LockTokenPayload {
+      readonly token?: string
+    }
+    const current = JSON.parse(readFileSync(lock, 'utf8')) as LockTokenPayload
     assert.equal(current.token, 'winner-live-token', '并发抢占者不得删除已属于另一活进程的锁')
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })

@@ -3,7 +3,7 @@
  * 与运行态纯折算面完全对齐：Host 投影双态（delivered + hitl_pending）、5 张证据卡 8 字段、
  * claims × verdicts 风险统计、读者版/审计版终稿目录与引用链及下一版优先项。
  */
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'
@@ -24,12 +24,20 @@ const WS = join(FIXTURE, 'workspace', 'research-workspace')
 const DELIVERED_BUNDLE = join(WS, 'drt_dsh-plugin-ecosystem-2026')
 const ARCHIVE_BUNDLE = join(WS, 'archive', 'drt_agentic-eval-benchmarks')
 
-function parseSessionLog(rel) {
+interface SessionLogHeader {
+  readonly id?: string
+  readonly cwd?: string
+  readonly createdAt?: unknown
+}
+
+function parseSessionLog(rel: string): { readonly header: SessionLogHeader; readonly events: readonly unknown[] } {
   const raw = readFileSync(join(FIXTURE, 'sessions', rel, 'session.v4.jsonl'), 'utf8')
     .replaceAll('__WORKSPACE__', '/showcase/research-workspace')
     .replaceAll('__REPO_ROOT__', '/repo')
-  const lines = raw.trim().split('\n').map((line) => JSON.parse(line))
-  return { header: lines[0], events: lines.slice(1) }
+  const lines = raw.trim().split('\n').map((line): SessionLogHeader => JSON.parse(line) as SessionLogHeader)
+  const header = lines[0]
+  assert.ok(header !== undefined)
+  return { header, events: lines.slice(1) }
 }
 
 test('showcase-home 会话日志：Host researchRun 投影分别产出 delivered 与 hitl_pending 双态', () => {
@@ -56,7 +64,7 @@ test('showcase-home 证据卡、协议与核查清单：protocol 合法、3 主�
   assert.equal(topics.length, 3, 'topics.md 应解析出 3 个 topic')
 
   const evDir = join(DELIVERED_BUNDLE, 'evidence')
-  const files = readdirSync(evDir).filter((f) => f.endsWith('.md')).sort()
+  const files = readdirSync(evDir).filter(f => f.endsWith('.md')).sort()
   assert.equal(files.length, 5)
   for (const name of files) {
     const raw = readFileSync(join(evDir, name), 'utf8')

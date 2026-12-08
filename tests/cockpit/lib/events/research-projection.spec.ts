@@ -1,8 +1,9 @@
 // research-projection.spec.mjs — Host sessionProjections 纯增量折算与 Hub 会话归属反查单测。
 // 覆盖：空流 / 非研究事件引用保持(Object.is) / 立项预检抑制 / HITL1&2 挂起与应答 / timed pending /
 // 交付迁移 / 畸形与截断容错 / 重放幂等 / Hub 同 slug + cwd 归属解析与孤立归档负例。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
+import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import {
   RESEARCH_RUN_PROJECTION_KEY,
   applyResearchRunEvent,
@@ -12,6 +13,8 @@ import {
   resolveRunSessionMatch,
   resolveSessionDotState,
   selectSessionResearchProjection,
+  type ResearchRunProjection,
+  type ResearchSessionsSnapshotLike,
 } from '../../../../packages/deep-research-pack/src/lib/events/research-projection.ts'
 
 test('空流与非研究事件：严格保持 idle 且无关事件返回原状态引用(Object.is)', () => {
@@ -157,30 +160,37 @@ test('畸形/截断事件与重放幂等性', () => {
 })
 
 test('selectSessionResearchProjection：优先活投影，冷启动回退 byId.projectionValues', () => {
-  const liveProj = { schemaVersion: 1, slug: 'live_run', phase: 'delivered', hitlKind: null, deliveredPath: 'drt_live_run/final/v1.md', updatedAt: 200 }
-  const coldProj = { schemaVersion: 1, slug: 'cold_run', phase: 'running', hitlKind: null, deliveredPath: null, updatedAt: 100 }
-  const sessions = {
-    ids: ['s1', 's2', 's3'],
+  const s1 = 's1' as SessionId
+  const s2 = 's2' as SessionId
+  const s3 = 's3' as SessionId
+  const liveProj: ResearchRunProjection = { schemaVersion: 1, slug: 'live_run', phase: 'delivered', hitlKind: null, deliveredPath: 'drt_live_run/final/v1.md', updatedAt: 200 }
+  const coldProj: ResearchRunProjection = { schemaVersion: 1, slug: 'cold_run', phase: 'running', hitlKind: null, deliveredPath: null, updatedAt: 100 }
+  const sessions: ResearchSessionsSnapshotLike = {
+    ids: [s1, s2, s3],
     byId: {
-      s1: { id: 's1', cwd: '/ws/a', projectionValues: { researchRun: coldProj } },
-      s2: { id: 's2', cwd: '/ws/a', projectionValues: { researchRun: coldProj } },
-      s3: { id: 's3', cwd: '/ws/a' },
+      s1: { id: s1, cwd: '/ws/a', projectionValues: { researchRun: coldProj } },
+      s2: { id: s2, cwd: '/ws/a', projectionValues: { researchRun: coldProj } },
+      s3: { id: s3, cwd: '/ws/a' },
     },
     projectionsBySession: {
       s1: { values: { researchRun: liveProj } },
     },
   }
-  assert.equal(selectSessionResearchProjection(sessions, 's1'), liveProj)
-  assert.equal(selectSessionResearchProjection(sessions, 's2'), coldProj)
-  assert.equal(selectSessionResearchProjection(sessions, 's3'), null)
+  assert.equal(selectSessionResearchProjection(sessions, s1), liveProj)
+  assert.equal(selectSessionResearchProjection(sessions, s2), coldProj)
+  assert.equal(selectSessionResearchProjection(sessions, s3), null)
 })
 
 test('resolveRunSessionMatch：精准反查所属会话、跳过 subagent、跨工作区隔离、孤立归档不串台', () => {
-  const sessions = {
-    ids: ['s-active-a', 's-owner-b', 's-subagent', 's-other-ws'],
+  const sActiveA = 's-active-a' as SessionId
+  const sOwnerB = 's-owner-b' as SessionId
+  const sSubagent = 's-subagent' as SessionId
+  const sOtherWs = 's-other-ws' as SessionId
+  const sessions: ResearchSessionsSnapshotLike = {
+    ids: [sActiveA, sOwnerB, sSubagent, sOtherWs],
     byId: {
       's-active-a': {
-        id: 's-active-a',
+        id: sActiveA,
         cwd: '/ws/research',
         updatedAt: 500,
         projectionValues: {
@@ -188,7 +198,7 @@ test('resolveRunSessionMatch：精准反查所属会话、跳过 subagent、跨�
         },
       },
       's-owner-b': {
-        id: 's-owner-b',
+        id: sOwnerB,
         cwd: '/ws/research',
         updatedAt: 400,
         projectionValues: {
@@ -196,7 +206,7 @@ test('resolveRunSessionMatch：精准反查所属会话、跳过 subagent、跨�
         },
       },
       's-subagent': {
-        id: 's-subagent',
+        id: sSubagent,
         origin: 'subagent',
         cwd: '/ws/research',
         updatedAt: 999,
@@ -205,7 +215,7 @@ test('resolveRunSessionMatch：精准反查所属会话、跳过 subagent、跨�
         },
       },
       's-other-ws': {
-        id: 's-other-ws',
+        id: sOtherWs,
         cwd: '/ws/elsewhere',
         updatedAt: 999,
         projectionValues: {
@@ -220,10 +230,11 @@ test('resolveRunSessionMatch：精准反查所属会话、跳过 subagent、跨�
   const matchB = resolveRunSessionMatch({
     slug: 'drt_topic-b',
     workspaceCwd: '/ws/research',
-    activeSessionId: 's-active-a',
+    activeSessionId: sActiveA,
     sessions,
   })
   assert.equal(matchB.kind, 'owned')
+  if (matchB.kind !== 'owned') return
   assert.equal(matchB.sessionId, 's-owner-b')
   assert.equal(matchB.isActive, false)
 
@@ -231,7 +242,7 @@ test('resolveRunSessionMatch：精准反查所属会话、跳过 subagent、跨�
   const matchOtherWs = resolveRunSessionMatch({
     slug: 'topic-orphan',
     workspaceCwd: '/ws/research',
-    activeSessionId: 's-active-a',
+    activeSessionId: sActiveA,
     sessions,
   })
   assert.equal(matchOtherWs.kind, 'orphan')
@@ -240,7 +251,7 @@ test('resolveRunSessionMatch：精准反查所属会话、跳过 subagent、跨�
   const matchMissing = resolveRunSessionMatch({
     slug: 'untracked-archive',
     workspaceCwd: '/ws/research',
-    activeSessionId: 's-active-a',
+    activeSessionId: sActiveA,
     sessions,
   })
   assert.equal(matchMissing.kind, 'orphan')
@@ -288,11 +299,12 @@ test('BUG-482 同会话写切到新 slug drt_run2 时清空旧 drt_run1 的 deli
 // 避免 Hub RunsView 反查出已归档会话并点击引发 clearArchivedCurrent 死空屏；
 // BUG-527——resolveSessionDotState 必须以 running 真值区分 ongoing 与 idle。
 test('BUG-516 & BUG-527：resolveRunSessionMatch 排除 archivedIds，resolveSessionDotState 按 running 真值折算', () => {
-  const sessions = {
-    ids: ['s-arch'],
+  const sArch = 's-arch' as SessionId
+  const sessions: ResearchSessionsSnapshotLike = {
+    ids: [sArch],
     byId: {
       's-arch': {
-        id: 's-arch',
+        id: sArch,
         cwd: '/ws/research',
         updatedAt: 500,
         projectionValues: {

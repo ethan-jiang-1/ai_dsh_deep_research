@@ -8,7 +8,7 @@
 // 边界：`.tsx` 组件按后缀整体归浏览器装配（`client-load.entry`），理由写在 `TSX_SMOKE_ONLY`；
 // 本契约只扫 `.ts`。hook / entry / style / type-only 按键登记，不让「排除」变成静默。
 // 反证：临时新增 `src/client/__probe-untested.ts` → 本文件红并点名；删除 → 绿。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync, existsSync } from 'node:fs'
 import { join, relative, dirname } from 'node:path'
@@ -19,12 +19,9 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const CLIENT = join(ROOT, 'packages', 'deep-research-pack', 'src', 'client')
 
 /** 只能由真浏览器/真装配覆盖的 `.ts`（逐件理由；新增件不登记 = 红）。 */
-const CLIENT_SMOKE_ONLY = {
+const CLIENT_SMOKE_ONLY: Record<string, string> = {
   'contract/css-modules.d': 'type-only：CSS Modules 模块声明，无运行时行为',
-  'contract/hub-types': 'type-only：Hub 页签与离页守卫共享类型声明，无运行时行为',
   'research-graph/styles': 'CSS 字符串与 DOM 注入，没有纯函数行为',
-  'research-graph/types': 'type-only：只有类型声明，没有运行时行为',
-  'contract/status-types': 'type-only：只有类型声明，没有运行时行为',
   'locales/en': '字典内部件：经 locales.ts 间接覆盖，键集由 client-locale 契约对账',
   'locales/en-fold': '字典折算内部件：经 locales.ts 间接覆盖，键集由 client-locale 契约对账',
   'locales/zh-fold': '字典折算内部件：经 locales.ts 间接覆盖，键集由 client-locale 契约对账',
@@ -34,8 +31,8 @@ const CLIENT_SMOKE_ONLY = {
 
 const TSX_SMOKE_ONLY = '所有 .tsx 组件归真浏览器装配面（client-load.entry）；组件逻辑抽到 src/lib 或 src/client 纯件后由本契约接管'
 
-function walk(dir, suffix) {
-  const out = []
+function walk(dir: string, suffix: string): string[] {
+  const out: string[] = []
   for (const ent of readdirSync(dir, { withFileTypes: true })) {
     const p = join(dir, ent.name)
     if (ent.isDirectory()) out.push(...walk(p, suffix))
@@ -44,23 +41,23 @@ function walk(dir, suffix) {
   return out
 }
 
-function testFiles() {
-  const out = []
-  const walkTests = (dir) => {
+function testFiles(): string[] {
+  const out: string[] = []
+  const walkTests = (dir: string): void => {
     for (const ent of readdirSync(dir, { withFileTypes: true })) {
       const p = join(dir, ent.name)
       if (ent.isDirectory()) {
         if (['fixtures', '_tmp', 'node_modules'].includes(ent.name)) continue
         walkTests(p)
-      } else if (ent.name.endsWith('.spec.mjs')) out.push(p)
+      } else if (/\.spec\.(?:ts|tsx)$/.test(ent.name)) out.push(p)
     }
   }
   walkTests(join(ROOT, 'tests'))
   return out
 }
 
-function coveredByTests() {
-  const covered = new Set()
+function coveredByTests(): Set<string> {
+  const covered = new Set<string>()
   for (const file of testFiles()) {
     const { imports } = parseKeylessImports(readFileSync(file, 'utf8'), file)
     for (const { specifier } of imports) {
@@ -75,7 +72,7 @@ function coveredByTests() {
 }
 
 test('client 直测面：每个 .ts 有直测，或 CLIENT_SMOKE_ONLY 有理由', () => {
-  const modules = walk(CLIENT, '.ts').map((file) => relative(CLIENT, file).split('\\').join('/').replace(/\.ts$/, ''))
+  const modules = walk(CLIENT, '.ts').map(file => relative(CLIENT, file).split('\\').join('/').replace(/\.ts$/, ''))
   const tsx = walk(CLIENT, '.tsx')
   const covered = coveredByTests()
   assert.ok(modules.length >= 30, `防空语料：src/client 的 .ts 模块过少（${modules.length}）`)
@@ -83,7 +80,7 @@ test('client 直测面：每个 .ts 有直测，或 CLIENT_SMOKE_ONLY 有理由'
   assert.ok(tsx.length > 0, '防空语料：src/client 下 0 个 .tsx（组件面消失？）')
   assert.ok(TSX_SMOKE_ONLY.length >= 10, '.tsx 的 smoke-only 理由太短')
 
-  const uncovered = modules.filter((name) => !covered.has(name)).sort()
+  const uncovered = modules.filter(name => !covered.has(name)).sort()
   const registered = Object.keys(CLIENT_SMOKE_ONLY).sort()
   assert.deepEqual(uncovered, registered,
     `client 无直测件与 CLIENT_SMOKE_ONLY 不一致——未登记：${uncovered.join(', ') || '（无）'}；`

@@ -7,7 +7,7 @@
 // 负例留证 2026-11-14：BUG-161——旧实现用窄字符集缩进正则抓 job id 且只认行内 `[a, b]` needs，
 //   遇到下划线/大写/行尾注释或块序列 needs 即漏检；现统一走 `yaml@2` `parseWorkflow` AST。
 //   红配方：删掉聚合 job 的一个 need 或注入未纳入 needs 的 `zz_probe_job` → 本文件红；还原 → 绿。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 import { join, dirname } from 'node:path'
@@ -18,9 +18,9 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const TEXT = readFileSync(join(ROOT, '.github', 'workflows', 'ci.yml'), 'utf8')
 const WORKFLOW = parseWorkflow(TEXT)
 const NIGHTLY_TEXT = readFileSync(join(ROOT, '.github', 'workflows', 'nightly.yml'), 'utf8')
-const NIGHTLY_JOB_BY_ID = new Map(parseWorkflow(NIGHTLY_TEXT).jobs.map((job) => [job.id, job]))
-const JOB_BY_ID = new Map(WORKFLOW.jobs.map((job) => [job.id, job]))
-const JOB_IDS = WORKFLOW.jobs.map((job) => job.id)
+const NIGHTLY_JOB_BY_ID = new Map(parseWorkflow(NIGHTLY_TEXT).jobs.map(job => [job.id, job]))
+const JOB_BY_ID = new Map(WORKFLOW.jobs.map(job => [job.id, job]))
+const JOB_IDS = WORKFLOW.jobs.map(job => job.id)
 
 test('CI 作业清单：yaml AST 解析 job id（含下划线/大写/注释）与块序列 needs（BUG-161）', () => {
   const synthetic = `on: push
@@ -35,19 +35,19 @@ jobs:
       - zz_Probe_Job
 `
   const parsed = parseWorkflow(synthetic)
-  assert.deepEqual(parsed.jobs.map((job) => job.id), ['keyless', 'zz_Probe_Job', 'all-checks-passed'])
-  const agg = parsed.jobs.find((job) => job.id === 'all-checks-passed')
+  assert.deepEqual(parsed.jobs.map(job => job.id), ['keyless', 'zz_Probe_Job', 'all-checks-passed'])
+  const agg = parsed.jobs.find(job => job.id === 'all-checks-passed')
   assert.deepEqual(agg?.needs, ['keyless', 'zz_Probe_Job'])
 })
 
 test('CI 聚合：all-checks-passed 覆盖全部其它 job，且 skipped 判红', () => {
   assert.ok(JOB_BY_ID.has('all-checks-passed'), '缺书签式聚合 job all-checks-passed')
-  const others = JOB_IDS.filter((name) => name !== 'all-checks-passed').sort()
+  const others = JOB_IDS.filter(name => name !== 'all-checks-passed').sort()
   const aggregate = JOB_BY_ID.get('all-checks-passed')
   assert.ok(aggregate !== undefined, '缺 all-checks-passed 作业')
   const needs = [...aggregate.needs].sort()
   assert.deepEqual(needs, others, `聚合 needs 与 job 清单不一致：needs=${needs.join(', ')}；jobs=${others.join(', ')}`)
-  const checkTexts = [aggregate.if ?? '', ...aggregate.steps.map((step) => `${step.if ?? ''}\n${step.run ?? ''}`)].join('\n')
+  const checkTexts = [aggregate.if ?? '', ...aggregate.steps.map(step => `${step.if ?? ''}\n${step.run ?? ''}`)].join('\n')
   assert.match(checkTexts, /contains\(needs\.\*\.result,\s*'skipped'\)/, '聚合失败条件必须含 skipped——job 级 if 跳过的 check 会显示 success')
   assert.match(checkTexts, /contains\(needs\.\*\.result,\s*'failure'\)/, '聚合失败条件必须含 failure')
   assert.match(checkTexts, /contains\(needs\.\*\.result,\s*'cancelled'\)/, '聚合失败条件必须含 cancelled')
@@ -62,7 +62,7 @@ test('重冒烟：在 ci.yml 或 nightly.yml 里按正确参数执行（snapshot
     const jobId = file === 'snapshot-replay.entry.mjs' ? 'snapshot-replay' : 'client-load'
     const job = jobs.get(jobId)
     assert.ok(job, `执行 ${file} 但没有 ${jobId} job`)
-    const runs = job.steps.map((step) => step.run ?? '').join('\n')
+    const runs = job.steps.map(step => step.run ?? '').join('\n')
     assert.ok(runs.includes(file), `${jobId} job 没跑 ${file}`)
     if (file === 'snapshot-replay.entry.mjs') {
       assert.match(runs, /--read-only/, 'snapshot 在 CI 时必须只读')
@@ -71,17 +71,24 @@ test('重冒烟：在 ci.yml 或 nightly.yml 里按正确参数执行（snapshot
   }
 })
 
-// 负例留证 2026-12-07：BUG-686——5 份工作流（8 job）升级前仍钉 node-version: 22，本测试先红报 `ci.yml 存在过时 node-version: 22（< engines.node 主版本 24）`；红配方：任一工作流改回 node-version: 22 → 本用例红。
+// 负例留证 2026-12-07：BUG-686——5 份工作流（8 job）升级前仍钉 node-version: 22，本测试先红报
+// `ci.yml 存在过时 node-version: 22（< engines.node 主版本 24）`；红配方：任一工作流改回 node-version: 22 → 本用例红。
 test('BUG-686：全部 CI 工作流 setup-node 的 node-version 必须满足根 package.json engines.node 主版本下限', () => {
-  const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'))
-  const minMajor = Number(/>=(\d+)/.exec(String(pkg.engines?.node ?? ''))?.[1] ?? '0')
+  interface RootPackageManifest {
+    readonly engines?: {
+      readonly node?: string
+    }
+  }
+  const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as RootPackageManifest
+  const nodeRange = pkg.engines?.node ?? ''
+  const minMajor = Number(/>=(\d+)/.exec(nodeRange)?.[1] ?? '0')
   assert.ok(minMajor >= 24, `根 package.json engines.node 必须声明 >=24.x，实际：${pkg.engines?.node}`)
   const workflowsDir = join(ROOT, '.github', 'workflows')
-  const files = readdirSync(workflowsDir).filter((f) => f.endsWith('.yml')).sort()
+  const files = readdirSync(workflowsDir).filter(f => f.endsWith('.yml')).sort()
   assert.ok(files.length >= 5, `工作流文件数过少：${files.length}`)
   for (const file of files) {
     const content = readFileSync(join(workflowsDir, file), 'utf8')
-    const versions = [...content.matchAll(/node-version:\s*['"]?(\d+)/g)].map((m) => Number(m[1]))
+    const versions = [...content.matchAll(/node-version:\s*['"]?(\d+)/g)].map(m => Number(m[1]))
     assert.ok(versions.length > 0, `${file} 缺少 node-version 声明`)
     for (const v of versions) {
       assert.ok(v >= minMajor, `${file} 存在过时 node-version: ${v}（< engines.node 主版本 ${minMajor}）`)

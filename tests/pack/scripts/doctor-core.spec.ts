@@ -14,9 +14,17 @@ import {
 } from '../../../packages/deep-research-pack/src/doctor/doctor-core.ts'
 import { checkNodeEngine, packManifest } from '../../../packages/deep-research-pack/src/doctor/profile-read.ts'
 
+function parseJsonObject(raw: string): Record<string, unknown> {
+  const parsed: unknown = JSON.parse(raw)
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+    throw new Error('Expected JSON object')
+  }
+  return parsed as Record<string, unknown>
+}
+
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
 const PACK = join(ROOT, 'packages', 'deep-research-pack')
-const pkg = JSON.parse(readFileSync(join(PACK, 'package.json'), 'utf8'))
+const pkg = parseJsonObject(readFileSync(join(PACK, 'package.json'), 'utf8'))
 const patchText = readFileSync(join(PACK, 'cordis.patch.yml'), 'utf8')
 
 test('requiredInstalledFilesOf & missingInstalledFiles：对照真实 package.json 派生并捕获缺件', () => {
@@ -27,7 +35,7 @@ test('requiredInstalledFilesOf & missingInstalledFiles：对照真实 package.js
   assert.ok(req.includes('icon.svg'))
 
   const fakeRoot = mkdtempSync(join(tmpdir(), 'doctor-core-'))
-  onTestFinished(() => rmSync(fakeRoot, { recursive: true, force: true }))
+  onTestFinished(() =>{  rmSync(fakeRoot, { recursive: true, force: true }) })
   for (const rel of req) {
     mkdirSync(dirname(join(fakeRoot, rel)), { recursive: true })
     writeFileSync(join(fakeRoot, rel), 'ok\n')
@@ -42,13 +50,15 @@ test('expectedPackRowsOf & evaluateDumpConfig：全绿、缺行、patch 错、�
   const rows = expectedPackRowsOf(patchText)
   assert.ok(rows.length >= 4, `应解析出真实本包行（实际 ${rows.length}）`)
 
-  const goodOut = rows.map((r) => `  name: '${r}'`).join('\n')
+  const goodOut = rows.map(r => `  name: '${r}'`).join('\n')
   assert.equal(evaluateDumpConfig({ status: 0, stdout: goodOut, expectedRows: rows }).level, 'ok')
 
-  const missingOne = rows.slice(1).map((r) => `  name: ${r}`).join('\n')
+  const firstRow = rows[0]
+  assert.ok(firstRow !== undefined)
+  const missingOne = rows.slice(1).map(r => `  name: ${r}`).join('\n')
   const missRes = evaluateDumpConfig({ status: 0, stdout: missingOne, expectedRows: rows })
   assert.equal(missRes.level, 'fail')
-  assert.match(missRes.detail, new RegExp(rows[0]))
+  assert.match(missRes.detail, new RegExp(firstRow))
 
   const patchErr = evaluateDumpConfig({ status: 0, stdout: goodOut, stderr: 'patch: entry "foo" not found', expectedRows: rows })
   assert.equal(patchErr.level, 'fail')
@@ -67,7 +77,8 @@ test('evaluateSettingsJson：schema 2 正常、缺 workspace、旧 schema 与坏
   assert.match(evaluateSettingsJson('{bad json', 's.json').warning ?? '', /不可读\/坏 JSON/)
 })
 
-// 负例留证 2026-12-07：BUG-686——doctor 升级前不校验 engines.node；负控 `checkNodeEngine({ nodeVersion: '22.21.0' })` 与 `'24.8.0'` 返回 `ok: false`；红配方：放宽 checkNodeEngine 主/次版本比较 → 本用例红。
+// 负例留证 2026-12-07：BUG-686——doctor 升级前不校验 engines.node；负控 `checkNodeEngine({ nodeVersion: '22.21.0' })`
+// 与 `'24.8.0'` 返回 `ok: false`；红配方：放宽 checkNodeEngine 主/次版本比较 → 本用例红。
 test('BUG-686 checkNodeEngine：校验当前 Node 版本满足 engines.node（拒绝 22.x 与 24.8，放行 >=24.9.0）', () => {
   const manifest = packManifest(PACK)
   assert.equal(manifest.enginesNode, '>=24.9.0')

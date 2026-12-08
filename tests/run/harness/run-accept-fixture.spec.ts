@@ -2,7 +2,7 @@
 //
 // 负例留证 2026-11-13：run-accept.e2e ⑦——夹具只写 review.md 不写 review/readiness.json →
 // readinessOfSources 判 source:'missing'、run-accept 预检红；补声明件 → declaration/PASS。
-import test from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { claimReviewFixture } from '../../../checks/lib/harness/run-accept-fixture.mjs'
 import { readinessOfSources } from '../../../packages/deep-research-pack/src/lib/review/review-readiness.ts'

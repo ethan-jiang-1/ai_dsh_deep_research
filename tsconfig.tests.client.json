@@ -3,8 +3,8 @@
   "compilerOptions": {
     "rootDir": ".",
     "jsx": "react-jsx",
-    "composite": false,
-    "incremental": false,
+    "incremental": true,
+    "tsBuildInfoFile": "./runtime/tmp/tsbuildinfo/tests-client.tsbuildinfo",
     "allowJs": true,
     "checkJs": false,
     "allowImportingTsExtensions": true,

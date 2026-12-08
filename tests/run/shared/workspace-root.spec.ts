@@ -1,6 +1,6 @@
 // workspace-root — dev 工作区根解析 + vendor 同形 projectKey + 会话组解析。
 // 反证：删掉分隔符合并 / 删掉非 ASCII 转义 / 删掉 legacy 回退 → 本文件红。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'

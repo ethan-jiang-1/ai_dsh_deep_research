@@ -6,14 +6,31 @@
 //
 // 红证：把 setPatch 的 expectedRevision 去掉、unset 不送 revision、或 refresh 不按 session
 // 分桶 → 本文件红。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { createDefaultsStore } from '../../../../packages/deep-research-pack/src/client/defaults/store.ts'
+import { SessionId } from '@deepseek-ai/dsh-session/types'
+import {
+  createDefaultsStore,
+  type CommandRemoteResult,
+  type DefaultsExecute,
+  type DefaultsStoreDeps,
+} from '../../../../packages/deep-research-pack/src/client/defaults/store.ts'
+import type { MethodLibraryReadResult } from '../../../../packages/deep-research-pack/src/lib/method-library/method-library-read.ts'
 
 const DEFAULTS = 'research-defaults.json'
+const S1 = SessionId('s1')
+const S2 = SessionId('s2')
 
-function harness(initial = {}) {
-  const state = {
+interface HarnessState {
+  files: Record<string, string | null | undefined>
+  entries: Record<string, readonly { readonly type: string; readonly name: string }[] | null | undefined>
+  libraries: Record<string, MethodLibraryReadResult | undefined>
+  commands: Array<{ readonly sid: SessionId; readonly line: string }>
+  execute: DefaultsExecute | null
+}
+
+function harness(initial: Partial<HarnessState> = {}) {
+  const state: HarnessState = {
     files: {},
     entries: {},
     libraries: {},
@@ -21,11 +38,14 @@ function harness(initial = {}) {
     execute: null,
     ...initial,
   }
-  const deps = {
-    readText: async (sid) => state.files[sid] ?? null,
-    listDir: async (sid) => state.entries[sid] === undefined ? [] : state.entries[sid],
-    readLibrary: async (sid) => state.libraries[sid] ?? { kind: 'absent' },
-    execute: async (sid, line) => {
+  const deps: DefaultsStoreDeps = {
+    readText: async (sid: SessionId) => state.files[sid] ?? null,
+    listDir: async (sid: SessionId) => {
+      const entry = state.entries[sid]
+      return entry === undefined ? [] : entry
+    },
+    readLibrary: async (sid: SessionId) => state.libraries[sid] ?? { kind: 'absent' },
+    execute: async (sid: SessionId, line: string): Promise<CommandRemoteResult> => {
       state.commands.push({ sid, line })
       if (state.execute !== null) return state.execute(sid, line)
       return { ok: true, value: { result: { kind: 'success', text: 'ok revision=1' } } }
@@ -35,12 +55,12 @@ function harness(initial = {}) {
   return { store, state }
 }
 
-const flush = async () => { await new Promise((resolve) => setTimeout(resolve, 0)) }
+const flush = async () => { await new Promise(resolve => setTimeout(resolve, 0)) }
 
 test('无文件 = auto：refresh 零 command；快照 ready / 空值 / 方法缺席', async () => {
   const { store, state } = harness()
-  await store.refresh('s1')
-  const snapshot = store.getSnapshot('s1')
+  await store.refresh(S1)
+  const snapshot = store.getSnapshot(S1)
   assert.equal(snapshot.phase, 'ready')
   assert.equal(snapshot.value.effort, undefined)
   assert.equal(snapshot.problems.length, 0)
@@ -66,10 +86,10 @@ test('文件在场：值/revision/方法默认/冲突进快照；两 session 不
       s2: { kind: 'ok', text: conflict },
     },
   })
-  await store.refresh('s1')
-  await store.refresh('s2')
-  const one = store.getSnapshot('s1')
-  const two = store.getSnapshot('s2')
+  await store.refresh(S1)
+  await store.refresh(S2)
+  const one = store.getSnapshot(S1)
+  const two = store.getSnapshot(S2)
   assert.equal(one.value.effort, 'deep')
   assert.equal(one.value.output?.audience, '决策层')
   assert.equal(one.revision, 3)
@@ -84,20 +104,22 @@ test('文件在场：值/revision/方法默认/冲突进快照；两 session 不
 
 test('setPatch：带 expectedRevision 的 set；成功后 refresh 读回新值', async () => {
   const { store, state } = harness()
-  await store.refresh('s1')
+  await store.refresh(S1)
   state.execute = async () => {
     state.files.s1 = JSON.stringify({ schema: 1, revision: 1, effort: 'deep' })
     state.entries.s1 = [{ type: 'file', name: DEFAULTS }]
     return { ok: true, value: { result: { kind: 'success', text: 'ok revision=1 effort=deep' } } }
   }
-  await store.setPatch('s1', { effort: 'deep' })
+  await store.setPatch(S1, { effort: 'deep' })
   assert.equal(state.commands.length, 1)
-  const line = state.commands[0].line
+  const [cmd0] = state.commands
+  assert.ok(cmd0 !== undefined)
+  const line = cmd0.line
   assert.match(line, /^\/research-defaults set /)
-  const payload = JSON.parse(line.slice('/research-defaults set '.length))
+  const payload: unknown = JSON.parse(line.slice('/research-defaults set '.length))
   assert.deepEqual(payload, { expectedRevision: 0, patch: { effort: 'deep' } })
   await flush()
-  const snapshot = store.getSnapshot('s1')
+  const snapshot = store.getSnapshot(S1)
   assert.equal(snapshot.value.effort, 'deep')
   assert.equal(snapshot.revision, 1)
   assert.equal(snapshot.outcome?.kind, 'ok')
@@ -109,13 +131,13 @@ test('stale：错误码保留 + refresh 读当前 revision；不重试、不覆�
     files: { s1: JSON.stringify({ schema: 1, revision: 1, effort: 'deep' }) },
     entries: { s1: [{ type: 'file', name: DEFAULTS }] },
   })
-  await store.refresh('s1')
+  await store.refresh(S1)
   state.execute = async () => {
     state.files.s1 = JSON.stringify({ schema: 1, revision: 5, effort: 'deep' })
     return { ok: true, value: { result: { kind: 'error', text: 'error stale revision=5' } } }
   }
-  await store.setPatch('s1', { effort: 'standard' })
-  const snapshot = store.getSnapshot('s1')
+  await store.setPatch(S1, { effort: 'standard' })
+  const snapshot = store.getSnapshot(S1)
   assert.equal(snapshot.outcome?.kind, 'error')
   assert.equal(snapshot.outcome?.code, 'stale')
   assert.equal(snapshot.outcome?.revision, 5)
@@ -129,16 +151,18 @@ test('unset / clear：送 revision；错误 command 只置回执，不抛', asyn
     files: { s1: JSON.stringify({ schema: 1, revision: 2, effort: 'deep' }) },
     entries: { s1: [{ type: 'file', name: DEFAULTS }] },
   })
-  await store.refresh('s1')
+  await store.refresh(S1)
   state.execute = async () => ({ ok: true, value: { result: { kind: 'success', text: 'ok revision=3' } } })
-  await store.unset('s1', ['effort'])
-  await store.clear('s1')
-  assert.equal(state.commands[0].line, '/research-defaults unset effort revision=2')
-  assert.equal(state.commands[1].line, '/research-defaults clear revision=2')
+  await store.unset(S1, ['effort'])
+  await store.clear(S1)
+  const [cmd0, cmd1] = state.commands
+  assert.ok(cmd0 !== undefined && cmd1 !== undefined)
+  assert.equal(cmd0.line, '/research-defaults unset effort revision=2')
+  assert.equal(cmd1.line, '/research-defaults clear revision=2')
 
   state.execute = async () => ({ ok: false, error: { code: 'gateway/down' } })
-  await store.clear('s1')
-  const snapshot = store.getSnapshot('s1')
+  await store.clear(S1)
+  const snapshot = store.getSnapshot(S1)
   assert.equal(snapshot.outcome?.kind, 'error')
   assert.equal(snapshot.outcome?.code, 'io')
   assert.equal(snapshot.pending, false)
@@ -146,17 +170,18 @@ test('unset / clear：送 revision；错误 command 只置回执，不抛', asyn
 
 test('invalid patch：本地拒绝，不发 command；invalid 文件进 problems、按钮 invalid', async () => {
   const { store, state } = harness()
-  await store.refresh('s1')
-  await store.setPatch('s1', { effort: 'bogus' })
+  await store.refresh(S1)
+  const invalidPatch: object = { effort: 'bogus' }
+  await store.setPatch(S1, invalidPatch)
   assert.equal(state.commands.length, 0)
-  assert.equal(store.getSnapshot('s1').outcome?.code, 'invalid')
+  assert.equal(store.getSnapshot(S1).outcome?.code, 'invalid')
 
   const bad = harness({
     files: { s1: '{"schema":1,"effort":"bogus"}' },
     entries: { s1: [{ type: 'file', name: DEFAULTS }] },
   })
-  await bad.store.refresh('s1')
-  const snapshot = bad.store.getSnapshot('s1')
+  await bad.store.refresh(S1)
+  const snapshot = bad.store.getSnapshot(S1)
   assert.ok(snapshot.problems.length > 0)
   assert.equal(snapshot.phase, 'ready')
 })
@@ -166,10 +191,10 @@ test('文件在但读不回 → phase unreadable；不把故障当空态', async
     files: {},
     entries: { s1: [{ type: 'file', name: DEFAULTS }] },
   })
-  await store.refresh('s1')
-  const snapshot = store.getSnapshot('s1')
+  await store.refresh(S1)
+  const snapshot = store.getSnapshot(S1)
   assert.equal(snapshot.phase, 'unreadable')
-  assert.ok(snapshot.problems.some((item) => item.code === 'io'))
+  assert.ok(snapshot.problems.some(item => item.code === 'io'))
 })
 
 test('loading 期间 set/unset/clear 不发 command（防首帧误写）', async () => {
@@ -177,10 +202,10 @@ test('loading 期间 set/unset/clear 不发 command（防首帧误写）', async
     files: { s1: JSON.stringify({ schema: 1, revision: 1, effort: 'deep' }) },
     entries: { s1: [{ type: 'file', name: DEFAULTS }] },
   })
-  assert.equal(store.getSnapshot('s1').phase, 'loading')
-  await store.setPatch('s1', { effort: 'standard' })
-  await store.unset('s1', ['effort'])
-  await store.clear('s1')
+  assert.equal(store.getSnapshot(S1).phase, 'loading')
+  await store.setPatch(S1, { effort: 'standard' })
+  await store.unset(S1, ['effort'])
+  await store.clear(S1)
   assert.equal(state.commands.length, 0)
 })
 
@@ -188,24 +213,24 @@ test('loading 期间 set/unset/clear 不发 command（防首帧误写）', async
 // 还原法：exists/unreadable 不区分 channelDown；runWrite 恢复 `if (pending) return`。
 test('BUG-092 工作区不可达（listDir + readText 双 null）→ unreadable，不是 auto', async () => {
   const { store } = harness({ files: { s1: null }, entries: { s1: null } })
-  await store.refresh('s1')
-  const snapshot = store.getSnapshot('s1')
+  await store.refresh(S1)
+  const snapshot = store.getSnapshot(S1)
   assert.equal(snapshot.phase, 'unreadable')
-  assert.ok(snapshot.problems.some((item) => item.code === 'io'))
+  assert.ok(snapshot.problems.some(item => item.code === 'io'))
 })
 
 test('BUG-107 pending 期间的第二次写排队执行，不丢改动', async () => {
   const { store, state } = harness()
-  await store.refresh('s1')
-  let release
-  const gate = new Promise((resolve) => { release = resolve })
+  await store.refresh(S1)
+  let release!: () => void
+  const gate = new Promise<void>((resolve) => { release = resolve })
   state.execute = async () => {
     await gate
     return { ok: true, value: { result: { kind: 'success', text: 'ok revision=1' } } }
   }
-  const first = store.setPatch('s1', { effort: 'deep' })
+  const first = store.setPatch(S1, { effort: 'deep' })
   await flush()
-  const second = store.setPatch('s1', { output: { audience: '决策层' } })
+  const second = store.setPatch(S1, { output: { audience: '决策层' } })
   await flush()
   assert.equal(state.commands.length, 1, '第二次写应排队而非并发')
   release()
@@ -215,17 +240,16 @@ test('BUG-107 pending 期间的第二次写排队执行，不丢改动', async (
 })
 
 test('并发 refresh 合并在飞读请求（防多组件同帧挂载互掐 abort 引发 ERR_ABORTED）；写后刷新仍强制读新值', async () => {
-  const sid = /** @type {any} */ ('s1')
+  const sid = S1
   let readCalls = 0
   let abortedCount = 0
-  /** @type {Array<() => void>} */
-  const resolvers = []
+  const resolvers: Array<() => void> = []
   let fileContent = JSON.stringify({ schema: 1, revision: 1, effort: 'deep' })
   const store = createDefaultsStore({
-    readText: (_sid, _path, signal) => new Promise((resolve) => {
+    readText: (_sid: SessionId, _path: string, signal: AbortSignal) => new Promise((resolve) => {
       readCalls += 1
       signal.addEventListener('abort', () => { abortedCount += 1 }, { once: true })
-      resolvers.push(() => resolve(fileContent))
+      resolvers.push(() =>{  resolve(fileContent) })
     }),
     listDir: async () => [{ type: 'file', name: DEFAULTS }],
     readLibrary: async () => ({ kind: 'absent' }),

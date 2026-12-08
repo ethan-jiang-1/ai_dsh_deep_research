@@ -26,15 +26,37 @@ import { planIndex } from '../../packages/deep-research-pack/src/lib/plan/plan-i
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const PACK = join(ROOT, 'packages', 'deep-research-pack')
-const readSkill = (role, skill) => readFileSync(join(PACK, 'presets', role, 'skills', skill, 'SKILL.md'), 'utf8')
-const readTemplate = (name) => readFileSync(join(PACK, 'content', 'templates', 'run', name), 'utf8')
-
-function codeBlocksOf(markdown) {
-  const ast = fromMarkdown(markdown)
-  return ast.children.filter((node) => node.type === 'code')
+interface MdastCodeBlock {
+  type: 'code'
+  lang?: string | null
+  value: string
 }
 
-export function validateEvidenceSkillSnippet(snippet) {
+interface MdastRoot {
+  children: Array<{ type: string; lang?: string | null; value?: string }>
+}
+
+type ParseMarkdownFn = (markdown: string) => MdastRoot
+const parseMarkdown = fromMarkdown as ParseMarkdownFn
+const isUnknownArray = (value: unknown): value is readonly unknown[] => Array.isArray(value)
+
+interface ProtocolTemplate {
+  method: { id: string; [key: string]: unknown }
+  created: string
+  output: { audience: string; shape: string; [key: string]: unknown }
+  source_scope: { authority: string; families: string[]; [key: string]: unknown }
+  [key: string]: unknown
+}
+
+const readSkill = (role: string, skill: string) => readFileSync(join(PACK, 'presets', role, 'skills', skill, 'SKILL.md'), 'utf8')
+const readTemplate = (name: string) => readFileSync(join(PACK, 'content', 'templates', 'run', name), 'utf8')
+
+function codeBlocksOf(markdown: string): MdastCodeBlock[] {
+  const ast = parseMarkdown(markdown)
+  return ast.children.filter((node): node is MdastCodeBlock => node.type === 'code' && typeof node.value === 'string')
+}
+
+export function validateEvidenceSkillSnippet(snippet: string): string[] {
   const { fm } = splitFrontmatter(snippet)
   if (fm === null) return ['evidence skill fenced 样例缺少合法 YAML frontmatter']
   const keys = Object.keys(fm).sort()
@@ -47,7 +69,7 @@ export function validateEvidenceSkillSnippet(snippet) {
 
 test('双向契约 ①：critic/adversarial-review readiness JSON 样例 ↔ parseReadinessDeclaration', () => {
   const blocks = codeBlocksOf(readSkill('critic', 'adversarial-review'))
-  const jsonBlock = blocks.find((b) => b.lang === 'json')
+  const jsonBlock = blocks.find(b => b.lang === 'json')
   assert.ok(jsonBlock, 'adversarial-review 必须含 readiness.json fenced json 样例')
   const parsed = parseReadinessDeclaration(jsonBlock.value)
   assert.equal(parsed.ok, true, `adversarial-review JSON 样例不过 parseReadinessDeclaration：${parsed.ok ? '' : parsed.detail}`)
@@ -56,13 +78,15 @@ test('双向契约 ①：critic/adversarial-review readiness JSON 样例 ↔ par
 
 test('双向契约 ②：critic/claim-verdict + claims/verdicts 模板 ↔ parseClaims / parseVerdicts', () => {
   const blocks = codeBlocksOf(readSkill('critic', 'claim-verdict'))
-  const jsonBlock = blocks.find((b) => b.lang === 'json')
+  const jsonBlock = blocks.find(b => b.lang === 'json')
   assert.ok(jsonBlock, 'claim-verdict 必须含 verdicts 数组 json 样例')
-  const items = JSON.parse(jsonBlock.value)
-  assert.ok(Array.isArray(items) && items.length >= 1)
+  const items: unknown = JSON.parse(jsonBlock.value)
+  assert.ok(isUnknownArray(items) && items.length >= 1)
   const expectedKeys = ['claim_id', 'verdict', 'quote', 'reason', 'rechecked_urls', 'source_tier_ok'].sort()
   for (const item of items) {
+    assert.ok(item !== null && typeof item === 'object' && !isUnknownArray(item))
     assert.deepEqual(Object.keys(item).sort(), expectedKeys, 'claim-verdict 样例字段与 verdicts schema 不一致')
+    assert.ok('verdict' in item && typeof item.verdict === 'string')
     assert.ok(VERDICT_VALUES.includes(item.verdict), `claim-verdict verdict=${item.verdict} 越出闭集`)
   }
 
@@ -74,8 +98,9 @@ test('双向契约 ②：critic/claim-verdict + claims/verdicts 模板 ↔ parse
 
 test('双向契约 ③：evidence skill 样例 & evidence-entry 模板 ↔ EVIDENCE_FIELDS 全双向一致', () => {
   const blocks = codeBlocksOf(readSkill('analyst', 'evidence-extraction'))
-  assert.ok(blocks.length >= 1, 'evidence-extraction 必须含证据卡 fenced 样例')
-  assert.deepEqual(validateEvidenceSkillSnippet(blocks[0].value), [])
+  const firstBlock = blocks[0]
+  assert.ok(firstBlock !== undefined, 'evidence-extraction 必须含证据卡 fenced 样例')
+  assert.deepEqual(validateEvidenceSkillSnippet(firstBlock.value), [])
 
   const tpl = splitFrontmatter(readTemplate('evidence-entry.md'))
   assert.ok(tpl.fm !== null, 'evidence-entry.md 模板缺少 YAML frontmatter')
@@ -84,9 +109,10 @@ test('双向契约 ③：evidence skill 样例 & evidence-entry 模板 ↔ EVIDE
 
 test('双向契约 ④：scout/lead-mapping 样例 & leads.md 模板四字段双向一致', () => {
   const blocks = codeBlocksOf(readSkill('scout', 'lead-mapping'))
-  assert.ok(blocks.length >= 1)
-  const extractLeadKeys = (text) => [...text.matchAll(/^-\s*([^:\n：]+?)\s*[:：]/gm)].map((m) => m[1].trim())
-  const skillKeys = extractLeadKeys(blocks[0].value)
+  const firstBlock = blocks[0]
+  assert.ok(firstBlock !== undefined)
+  const extractLeadKeys = (text: string) => [...text.matchAll(/^-\s*([^:\n：]+?)\s*[:：]/gm)].map(m => (m[1] ?? '').trim())
+  const skillKeys = extractLeadKeys(firstBlock.value)
   const tplKeys = extractLeadKeys(readTemplate('leads.md'))
   assert.deepEqual([...new Set(skillKeys)].sort(), [...new Set(tplKeys)].sort(), 'lead-mapping skill 与 leads.md 模板字段集必须一致')
   for (const required of ['状态', '支持来源', '检索器', '关键线索', '建议 owner']) {
@@ -96,33 +122,38 @@ test('双向契约 ④：scout/lead-mapping 样例 & leads.md 模板四字段双
 
 test('双向契约 ⑤：analyst/wave-execution JSON 样例 ↔ wave schema 与 LENS_IDS', () => {
   const blocks = codeBlocksOf(readSkill('analyst', 'wave-execution'))
-  const jsonBlock = blocks.find((b) => b.lang === 'json')
+  const jsonBlock = blocks.find(b => b.lang === 'json')
   assert.ok(jsonBlock, 'wave-execution 必须含 json 样例')
-  const parsed = JSON.parse(jsonBlock.value)
-  assert.equal(typeof parsed.wave, 'string')
-  assert.equal(typeof parsed.bundle_dir, 'string')
-  assert.ok(Array.isArray(parsed.cells) && parsed.cells.length >= 1)
+  const parsed: unknown = JSON.parse(jsonBlock.value)
+  assert.ok(parsed !== null && typeof parsed === 'object' && !isUnknownArray(parsed))
+  assert.ok('wave' in parsed && typeof parsed.wave === 'string')
+  assert.ok('bundle_dir' in parsed && typeof parsed.bundle_dir === 'string')
+  assert.ok('cells' in parsed && isUnknownArray(parsed.cells) && parsed.cells.length >= 1)
   const requiredCellKeys = ['id', 'topic', 'question', 'lens', 'lens_path', 'output_path', 'lens_digest', 'budget', 'boundaries']
   for (const cell of parsed.cells) {
+    assert.ok(cell !== null && typeof cell === 'object' && !isUnknownArray(cell))
     for (const k of requiredCellKeys) assert.ok(Object.hasOwn(cell, k), `wave-execution cell 缺 ${k}`)
+    assert.ok('lens' in cell && typeof cell.lens === 'string')
     assert.ok(LENS_IDS.includes(cell.lens), `wave-execution cell.lens=${cell.lens} 不在 LENS_IDS`)
   }
 })
 
 test('双向契约 ⑥：method-editor/method-interview 样例 ↔ foldLibrary 四分区', () => {
   const blocks = codeBlocksOf(readSkill('method-editor', 'method-interview'))
-  const block = blocks.find((b) => b.lang === 'method-draft') ?? blocks[0]
+  const block = blocks.find(b => b.lang === 'method-draft') ?? blocks[0]
   assert.ok(block, 'method-interview 必须含 method-draft 样例')
   const entries = foldLibrary(block.value)
   assert.equal(entries.length, 1, 'method-interview 样例应可被 foldLibrary 折成 1 条目')
-  assert.ok(entries[0].sections.source !== null)
-  assert.ok(entries[0].sections.verify !== null)
-  assert.ok(entries[0].sections.report !== null)
-  assert.ok(entries[0].sections.limit !== null)
+  const firstEntry = entries[0]
+  assert.ok(firstEntry !== undefined)
+  assert.ok(firstEntry.sections.source !== null)
+  assert.ok(firstEntry.sections.verify !== null)
+  assert.ok(firstEntry.sections.report !== null)
+  assert.ok(firstEntry.sections.limit !== null)
 })
 
 test('双向契约 ⑦：protocol.json / plan.md 模板 ↔ validateProtocol / planIndex + planGate', () => {
-  const rawProto = JSON.parse(readTemplate('protocol.json'))
+  const rawProto = JSON.parse(readTemplate('protocol.json')) as ProtocolTemplate
   rawProto.method.id = '方案比较'
   rawProto.created = '2026-11-23T00:00:00Z'
   rawProto.output.audience = '决策层'
@@ -153,9 +184,9 @@ test('双向契约 ⑦：protocol.json / plan.md 模板 ↔ validateProtocol / p
 
   // 模板 findings/topics 闭集交叉校验
   const topics = readTemplate('topics.md')
-  assert.ok(SCOPE_ROLES.some((r) => topics.includes(r)))
+  assert.ok(SCOPE_ROLES.some(r => topics.includes(r)))
   const findings = readTemplate('findings.md')
-  assert.ok(GAP_STATES.some((g) => findings.includes(g)))
+  assert.ok(GAP_STATES.some(g => findings.includes(g)))
 })
 
 test('双向扫描负控：样例漏字段 / 坏版本 / 模板缺键均必判红', () => {

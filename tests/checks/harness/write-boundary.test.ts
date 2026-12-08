@@ -2,7 +2,7 @@
 //
 // 反证：未实现 checks/lib/harness/write-boundary.mjs 前运行本文件必红（ERR_MODULE_NOT_FOUND）；
 // 若放开 dirty vendor/dsh、notes/archived 历史改写、凭据文件或 .claude/CLAUDE.md 入库 → 本文件红。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { evaluateStagedWriteBoundary, parseNameStatusOutput } from '../../../checks/lib/harness/write-boundary.mjs'
 

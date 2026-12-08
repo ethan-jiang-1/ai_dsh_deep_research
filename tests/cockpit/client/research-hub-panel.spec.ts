@@ -1,39 +1,97 @@
 // research-hub-panel.spec.mjs — ResearchHubPanel / RunsView / LensesView 全局 main 面板回归。
-import { afterEach, test } from 'node:test'
+import { afterEach, test } from 'vitest'
 import assert from 'node:assert/strict'
 import { createElement } from 'react'
+import { brandString } from '@deepseek-ai/dsh-brand'
+import { SessionId } from '@deepseek-ai/dsh-session/types'
+import type { SessionListState, SessionSummary } from '@deepseek-ai/dsh-api-session-controller/client'
+import type { WorkspaceId, WorkspaceSnapshot } from '@deepseek-ai/dsh-api-workspace-controller/client'
+import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import { en, zh } from '../../../packages/deep-research-pack/src/client/locales.ts'
-import { flushUi, loadRtl, makeMaliciousRunSource, makeTranslator } from '../client-dom-helpers.mjs'
+import type { DefaultsSnapshot, DefaultsStore } from '../../../packages/deep-research-pack/src/client/contract/defaults-contract.ts'
+import type { HubTab, HubTabRequest } from '../../../packages/deep-research-pack/src/client/contract/hub-types.ts'
+import type { RunSource } from '../../../packages/deep-research-pack/src/lib/run/run-context.ts'
+import type { ResearchHubPanelProps } from '../../../packages/deep-research-pack/src/client/research-hub/ResearchHubPanel.tsx'
+import type { MethodLibraryInjected } from '../../../packages/deep-research-pack/src/client/method-library/MethodLibraryView.tsx'
+import { flushUi, loadRtl, makeMaliciousRunSource, makeTranslator } from '../client-dom-helpers.ts'
 
 const { ResearchHubIcon, ResearchHubPanel } = await import('../../../packages/deep-research-pack/src/client/research-hub/ResearchHubPanel.tsx')
 const { DefaultsPanel } = await import('../../../packages/deep-research-pack/src/client/defaults/DefaultsPanel.tsx')
 const { MethodLibraryView } = await import('../../../packages/deep-research-pack/src/client/method-library/MethodLibraryView.tsx')
 
 const { render, fireEvent, cleanup, act } = await loadRtl()
-const tZh = makeTranslator(zh)
-const tEn = makeTranslator(en)
 
-const EMPTY_SESSIONS = (selector) => selector({
-  ids: [],
-  byId: {},
-  phase: 'ready',
-  projectionsBySession: {},
+function stubAs<T>(partial: Partial<T>): T {
+  return partial as T
+}
+
+function wrapTranslator(table: Record<string, string>): (key: string, params?: Record<string, unknown>) => string {
+  const base = makeTranslator(table)
+  return (key: string, params?: Record<string, unknown>): string => {
+    if (params === undefined) return base(key)
+    const narrowed: Record<string, string | number> = {}
+    for (const [k, v] of Object.entries(params)) {
+      narrowed[k] = typeof v === 'string' || typeof v === 'number' ? v : String(v)
+    }
+    return base(key, narrowed)
+  }
+}
+
+const tZh = wrapTranslator(zh)
+const tEn = wrapTranslator(en)
+
+function makeSessionsHook(state: Partial<SessionListState>): ResearchHubPanelProps['useSessions'] {
+  const full: SessionListState = { ids: [], byId: {}, phase: 'ready', projectionsBySession: {}, ...state }
+  return selector => selector(full)
+}
+
+const EMPTY_SESSIONS = makeSessionsHook({})
+
+const ONE_SESSION = makeSessionsHook({
+  ids: [SessionId('s-hub')],
+  byId: {
+    [SessionId('s-hub')]: stubAs<SessionSummary>({
+      id: SessionId('s-hub'),
+      displayTitle: 'Main',
+      running: false,
+      retainedBy: {},
+      blank: false,
+      updatedAt: 1,
+    }),
+  },
 })
 
-const ONE_SESSION = (selector) => selector({
-  ids: ['s-hub'],
-  byId: { 's-hub': { id: 's-hub', displayTitle: 'Main', running: false, retainedBy: { total: 1 }, blank: false, updatedAt: 1 } },
-  phase: 'ready',
-  projectionsBySession: {},
-})
-
-const STUB_METHOD_LIBRARY = {
+const STUB_METHOD_LIBRARY: MethodLibraryInjected = {
   readLibrary: async () => ({ kind: 'absent' }),
   ensureCoach: async () => { throw new Error('unused') },
   sendCoach: async () => ({ ok: false }),
   watchCoach: async () => {},
   listDir: async () => [],
-  readPreview: async () => ({ kind: 'absent', path: '' }),
+  readPreview: async () => ({ kind: 'absent' }),
+}
+
+function makeReadyDefaultsStore(): DefaultsStore {
+  const readySnap: DefaultsSnapshot = {
+    phase: 'ready',
+    value: { schema: 1, revision: 0, source: {} },
+    problems: [],
+    warnings: [],
+    methodDefault: null,
+    methodConflict: false,
+    methodRead: 'absent',
+    revision: 0,
+    pending: false,
+    outcome: null,
+  }
+  return {
+    subscribe: () => () => {},
+    getSnapshot: () => readySnap,
+    refresh: async () => {},
+    setPatch: async () => {},
+    unset: async () => {},
+    clear: async () => {},
+    dispose: () => {},
+  }
 }
 
 afterEach(() => {
@@ -41,19 +99,19 @@ afterEach(() => {
 })
 
 test('ResearchHubIcon 与 ResearchHubPanel：无会话空态、有会话扫描与打开终稿', async () => {
-  const icon = render(createElement(ResearchHubIcon, { size: 16, active: true }))
+  const icon = render(createElement(ResearchHubIcon, stubAs<PropsRuntime<'sidebar.panellist'>>({ size: 16, active: true })))
   assert.ok(icon.container.querySelector('svg'))
   cleanup()
 
   const emptyRun = makeMaliciousRunSource({ tree: {} })
-  const noSessionPanel = render(createElement(ResearchHubPanel, {
+  const noSessionPanel = render(createElement(ResearchHubPanel, stubAs<ResearchHubPanelProps>({
     t: tZh,
     useSessions: EMPTY_SESSIONS,
     runSource: () => emptyRun.source,
     openFinal: () => {},
     backToChat: () => {},
     startResearch: () => {},
-  }))
+  })))
   assert.match(noSessionPanel.container.textContent ?? '', /尚未绑定或打开/)
   cleanup()
 
@@ -68,17 +126,17 @@ test('ResearchHubIcon 与 ResearchHubPanel：无会话空态、有会话扫描�
     },
     dirFaults: { archive: 'unreadable' },
   })
-  const openedFinals = []
+  const openedFinals: Array<{ sid: SessionId; path: string }> = []
   let backCount = 0
 
-  const panel = render(createElement(ResearchHubPanel, {
+  const panel = render(createElement(ResearchHubPanel, stubAs<ResearchHubPanelProps>({
     t: tZh,
     useSessions: ONE_SESSION,
     runSource: () => run.source,
     openFinal: (sid, path) => { openedFinals.push({ sid, path }) },
     backToChat: () => { backCount += 1 },
     startResearch: () => {},
-  }))
+  })))
 
   await flushUi(act)
   assert.ok(panel.getByTestId('deep-research-hub'))
@@ -92,31 +150,10 @@ test('ResearchHubIcon 与 ResearchHubPanel：无会话空态、有会话扫描�
 })
 
 test('ResearchHubPanel：研究透镜中英文切换、过滤与起草预填', async () => {
-  const started = []
+  const started: string[] = []
   const run = makeMaliciousRunSource({ tree: {} })
-
-  const readySnap = {
-    phase: 'ready',
-    value: { source: {} },
-    problems: [],
-    warnings: [],
-    methodDefault: null,
-    methodConflict: false,
-    methodRead: 'absent',
-    revision: 0,
-    pending: false,
-    outcome: null,
-  }
-  const defaultsStore = {
-    subscribe: () => () => {},
-    getSnapshot: () => readySnap,
-    refresh: async () => {},
-    setPatch: async () => {},
-    unset: async () => {},
-    clear: async () => {},
-    dispose: () => {},
-  }
-  const zhPanel = render(createElement(ResearchHubPanel, {
+  const defaultsStore = makeReadyDefaultsStore()
+  const zhPanel = render(createElement(ResearchHubPanel, stubAs<ResearchHubPanelProps>({
     t: tZh,
     useSessions: ONE_SESSION,
     runSource: () => run.source,
@@ -127,7 +164,7 @@ test('ResearchHubPanel：研究透镜中英文切换、过滤与起草预填', a
     openFinal: () => {},
     backToChat: () => {},
     startResearch: (prompt) => { started.push(prompt ?? '') },
-  }))
+  })))
   await flushUi(act)
 
   fireEvent.click(zhPanel.getByRole('tab', { name: zh.hubTabMethods }))
@@ -141,17 +178,17 @@ test('ResearchHubPanel：研究透镜中英文切换、过滤与起草预填', a
   assert.equal(zhDrawer.querySelectorAll('article').length, 1)
   fireEvent.click(zhPanel.getByText(zh.hubLensApply))
   assert.equal(started.length, 1)
-  assert.match(started[0], /监管与合规/)
+  assert.match(started[0]!, /监管与合规/)
   cleanup()
 
-  const enPanel = render(createElement(ResearchHubPanel, {
+  const enPanel = render(createElement(ResearchHubPanel, stubAs<ResearchHubPanelProps>({
     t: tEn,
     useSessions: ONE_SESSION,
     runSource: () => run.source,
     openFinal: () => {},
     backToChat: () => {},
     startResearch: (prompt) => { started.push(prompt ?? '') },
-  }))
+  })))
   await flushUi(act)
   fireEvent.click(enPanel.getByRole('tab', { name: en.hubTabMethods }))
   fireEvent.click(enPanel.getByTestId('hub-lenses-drawer-summary'))
@@ -172,14 +209,14 @@ test('BUG-446 ResearchHubPanel：RunsView 与 LensesView 搜索 Input 必须挂�
   assert.match(cssText, /\.searchInput\s*\{[^}]*width:\s*100%/, 'hub.module.css 须定义 width: 100% 的 .searchInput')
 
   const run = makeMaliciousRunSource({ tree: {} })
-  const panel = render(createElement(ResearchHubPanel, {
+  const panel = render(createElement(ResearchHubPanel, stubAs<ResearchHubPanelProps>({
     t: tZh,
     useSessions: ONE_SESSION,
     runSource: () => run.source,
     openFinal: () => {},
     backToChat: () => {},
     startResearch: () => {},
-  }))
+  })))
   await flushUi(act)
   const runsInputWrap = panel.getByPlaceholderText(zh.hubSearchRuns).parentElement
   assert.ok(runsInputWrap !== null && /\bsearchInput\b/.test(runsInputWrap.className), `RunsView 搜索框缺少 searchInput 类：${runsInputWrap?.className}`)
@@ -211,35 +248,14 @@ test('BUG-451 apply.ts startResearch：通过 buildStartResearchOptions 传递 p
 // 负例留证 2026-11-27：BUG-452——ResearchHubPanel Lenses 页内点击 DefaultsPanel 的「方法库 ›」必须切到 methods 页签。
 test('BUG-452 ResearchHubPanel：Lenses 内点击「方法库 ›」按钮切换到方法库页签，且支持 requestedTab 初始化', async () => {
   const run = makeMaliciousRunSource({ tree: {} })
-  const readySnap = {
-    phase: 'ready',
-    value: { source: {} },
-    problems: [],
-    warnings: [],
-    methodDefault: null,
-    methodConflict: false,
-    methodRead: 'absent',
-    revision: 0,
-    pending: false,
-    outcome: null,
-  }
-  const defaultsStore = {
-    subscribe: () => () => {},
-    getSnapshot: () => readySnap,
-    refresh: async () => {},
-    setPatch: async () => {},
-    unset: async () => {},
-    clear: async () => {},
-    dispose: () => {},
-  }
-  /** @type {import('../../../packages/deep-research-pack/src/client/research-hub/ResearchHubPanel.tsx').HubTab | null} */
-  let pendingReq = 'lenses'
-  const requestedTab = {
+  const defaultsStore = makeReadyDefaultsStore()
+  let pendingReq: HubTab | null = 'lenses'
+  const requestedTab: HubTabRequest = {
     get: () => pendingReq,
     clear: () => { pendingReq = null },
     subscribe: () => () => {},
   }
-  const panel = render(createElement(ResearchHubPanel, /** @type {any} */ ({
+  const panel = render(createElement(ResearchHubPanel, stubAs<ResearchHubPanelProps>({
     t: tZh,
     useSessions: ONE_SESSION,
     runSource: () => run.source,
@@ -291,15 +307,15 @@ test('BUG-459 ResearchHubPanel：点击归档「打开终稿」先回对话再�
       },
     },
   })
-  const trace = []
-  const panel = render(createElement(ResearchHubPanel, {
+  const trace: Array<{ readonly event: string; readonly sid?: SessionId; readonly path?: string }> = []
+  const panel = render(createElement(ResearchHubPanel, stubAs<ResearchHubPanelProps>({
     t: tZh,
     useSessions: ONE_SESSION,
     runSource: () => run.source,
     openFinal: (sid, path) => { trace.push({ event: 'openFinal', sid, path }) },
     backToChat: () => { trace.push({ event: 'backToChat' }) },
     startResearch: () => {},
-  }))
+  })))
   await flushUi(act)
 
   fireEvent.click(panel.getByText(zh.hubOpenArchiveFinal))
@@ -324,14 +340,14 @@ test('BUG-461 RunsView：剪贴板被拒或缺失时不得假绿显示「已复�
       configurable: true,
       value: { writeText: async () => { throw new Error('NotAllowedError') } },
     })
-    const panel = render(createElement(ResearchHubPanel, {
+    const panel = render(createElement(ResearchHubPanel, stubAs<ResearchHubPanelProps>({
       t: tZh,
       useSessions: ONE_SESSION,
       runSource: () => run.source,
       openFinal: () => {},
       backToChat: () => {},
       startResearch: () => {},
-    }))
+    })))
     await flushUi(act)
 
     const copyBtn = panel.getByText(zh.hubCopyPath)
@@ -355,7 +371,7 @@ test('BUG-461 RunsView：剪贴板被拒或缺失时不得假绿显示「已复�
     assert.equal(copyBtn.getAttribute('data-copy-state'), 'copied')
   } finally {
     if (origClipboard !== undefined) Object.defineProperty(navigator, 'clipboard', origClipboard)
-    else delete navigator.clipboard
+    else Reflect.deleteProperty(navigator, 'clipboard')
   }
 })
 
@@ -364,26 +380,26 @@ test('BUG-461 RunsView：剪贴板被拒或缺失时不得假绿显示「已复�
 // 红配方：去掉 ResearchHubPanel 的 registerLeaveGuard 检查与拦截。
 test('BUG-480 ResearchHubPanel：方法库有未保存草稿时切页签/返回对话须经确认，保存中时拦截并提示 hubMethodSavingBlocked', async () => {
   const LIB = '## Alpha（2026-11-28，用户）\n- 找来源: a\n- 怎么核实: b\n- 报告怎么写: c\n- 不承诺: d\n'
-  let holdSave = null
+  const saveHolder: { resolve: ((res: { readonly ok: boolean; readonly detail?: string }) => void) | null } = { resolve: null }
   let backCount = 0
   const run = makeMaliciousRunSource({ tree: {} })
-  const methodLibrary = {
-    readLibrary: async () => ({ kind: 'ok', text: LIB, path: 'method-library.md' }),
-    ensureCoach: async () => ({ id: 'coach-hub-480', reference: { ready: Promise.resolve(), release: () => {} } }),
-    sendCoach: async () => await new Promise((resolve) => { holdSave = resolve }),
+  const methodLibrary: MethodLibraryInjected = {
+    readLibrary: async () => ({ kind: 'ok', text: LIB }),
+    ensureCoach: async () => ({ id: SessionId('coach-hub-480'), reference: { ready: Promise.resolve(), release: () => {} } }),
+    sendCoach: async () => await new Promise((resolve) => { saveHolder.resolve = resolve }),
     watchCoach: async (_id, signal, _onEvent, onReady) => {
       onReady()
-      await new Promise((resolve) => signal.addEventListener('abort', resolve, { once: true }))
+      await new Promise<void>((resolve) => { signal.addEventListener('abort', () => { resolve() }, { once: true }) })
     },
     listDir: async () => [],
-    readPreview: async () => ({ kind: 'absent', path: '' }),
+    readPreview: async () => ({ kind: 'absent' }),
   }
   const origConfirm = window.confirm
-  const confirmCalls = []
+  const confirmCalls: Array<string | undefined> = []
   let confirmAnswer = false
   window.confirm = (msg) => { confirmCalls.push(msg); return confirmAnswer }
   try {
-    const panel = render(createElement(ResearchHubPanel, {
+    const panel = render(createElement(ResearchHubPanel, stubAs<ResearchHubPanelProps>({
       t: tZh,
       useSessions: ONE_SESSION,
       runSource: () => run.source,
@@ -394,19 +410,19 @@ test('BUG-480 ResearchHubPanel：方法库有未保存草稿时切页签/返回�
       openFinal: () => {},
       backToChat: () => { backCount += 1 },
       startResearch: () => {},
-    }))
+    })))
     await flushUi(act)
 
     // 切到方法库 -> 新建 -> 从零开始 -> 检查表单 -> 填名称产生未保存草稿
     fireEvent.click(panel.getByRole('tab', { name: zh.hubTabMethods }))
     await flushUi(act)
-    fireEvent.click(panel.container.querySelector('[data-method-new]'))
+    fireEvent.click(panel.container.querySelector('[data-method-new]')!)
     await flushUi(act)
     fireEvent.click(panel.getByRole('button', { name: zh.startFromScratch }))
     await flushUi(act)
     fireEvent.click(panel.getByRole('tab', { name: zh.formCheck }))
     await flushUi(act)
-    fireEvent.change(panel.container.querySelector('[data-field="name"] input'), { target: { value: 'UnsavedDraft' } })
+    fireEvent.change(panel.container.querySelector('[data-field="name"] input')!, { target: { value: 'UnsavedDraft' } })
     await flushUi(act)
 
     // 用户取消确认 -> 留在本页签，不触发 backToChat
@@ -428,7 +444,7 @@ test('BUG-480 ResearchHubPanel：方法库有未保存草稿时切页签/返回�
     // 回到方法库，触发一个在途写盘（setDefault），期间切页签与返回对话均被硬拦截并提示 hubMethodSavingBlocked
     fireEvent.click(panel.getByRole('tab', { name: zh.hubTabMethods }))
     await flushUi(act)
-    const setDefaultBtn = [...panel.container.querySelectorAll('button')].find((b) => b.textContent === zh.setDefault)
+    const setDefaultBtn = [...panel.container.querySelectorAll('button')].find(b => b.textContent === zh.setDefault)
     assert.ok(setDefaultBtn !== undefined)
     fireEvent.click(setDefaultBtn)
     await flushUi(act)
@@ -439,7 +455,7 @@ test('BUG-480 ResearchHubPanel：方法库有未保存草稿时切页签/返回�
 
     fireEvent.click(panel.getByText(zh.hubBackToChat))
     assert.equal(backCount, 0, '写盘进行中点击返回对话必须被阻断')
-    holdSave?.({ ok: false, detail: 'cleanup' })
+    saveHolder.resolve?.({ ok: false, detail: 'cleanup' })
   } finally {
     window.confirm = origConfirm
   }
@@ -457,30 +473,50 @@ test('BUG-516 & BUG-524 ResearchHubPanel：排除已归档会话归属，且向�
       },
     },
   })
-  const sessionsArch = (selector) => selector({
-    ids: ['s-arch', 's-live'],
+  const sessionsArch = makeSessionsHook({
+    ids: [SessionId('s-arch'), SessionId('s-live')],
     byId: {
-      's-arch': {
-        id: 's-arch',
+      [SessionId('s-arch')]: stubAs<SessionSummary>({
+        id: SessionId('s-arch'),
+        displayTitle: 'Archived',
         cwd: '/ws/a',
+        running: false,
+        retainedBy: {},
         blank: false,
         updatedAt: 200,
         projectionValues: {
           researchRun: { schemaVersion: 1, slug: 'arch', phase: 'delivered', hitlKind: null, deliveredPath: 'drt_arch/final.md', updatedAt: 200 },
         },
-      },
-      's-live': { id: 's-live', cwd: '/ws/a', blank: false, updatedAt: 100 },
+      }),
+      [SessionId('s-live')]: stubAs<SessionSummary>({
+        id: SessionId('s-live'),
+        displayTitle: 'Live',
+        cwd: '/ws/a',
+        running: false,
+        retainedBy: {},
+        blank: false,
+        updatedAt: 100,
+      }),
     },
-    phase: 'ready',
-    projectionsBySession: {},
   })
-  const workspacesArch = (selector) => selector({
-    items: [{ workspaceId: 'ws-a', title: 'a', path: '/ws/a', sessionIds: ['s-arch', 's-live'] }],
-    archivedSessionIds: ['s-arch'],
+  const workspacesSnapshot: WorkspaceSnapshot = {
+    items: [{
+      workspaceId: brandString<WorkspaceId>('ws-a'),
+      title: 'a',
+      path: '/ws/a',
+      sessionIds: [SessionId('s-arch'), SessionId('s-live')],
+      createdAt: '',
+      updatedAt: '',
+    }],
+    archivedSessionIds: [SessionId('s-arch')],
     pinnedSessionIds: [],
-  })
-  let registeredGuard = null
-  const panel = render(createElement(ResearchHubPanel, {
+    state: 'idle',
+    phase: 'ready',
+    error: null,
+  }
+  const workspacesArch: ResearchHubPanelProps['useWorkspaces'] = selector => selector(workspacesSnapshot)
+  const guardHolder: { current: (() => boolean) | null } = { current: null }
+  const panel = render(createElement(ResearchHubPanel, stubAs<ResearchHubPanelProps>({
     t: tZh,
     useSessions: sessionsArch,
     useWorkspaces: workspacesArch,
@@ -490,41 +526,43 @@ test('BUG-516 & BUG-524 ResearchHubPanel：排除已归档会话归属，且向�
       MethodLibraryView,
       { sessionId, t: slotT, ...STUB_METHOD_LIBRARY, registerLeaveGuard },
     ),
-    registerLeaveGuard: (fn) => { registeredGuard = fn },
+    registerLeaveGuard: (fn) => { guardHolder.current = fn },
     openFinal: () => {},
     backToChat: () => {},
     startResearch: () => {},
-  }))
+  })))
   await flushUi(act)
 
   // BUG-516：drt_arch 所属 s-arch 已归档，Hub 必须视其为只读归档而非可进入研究会话
-  const buttons = [...panel.container.querySelectorAll('button')].map((b) => b.textContent)
+  const buttons = [...panel.container.querySelectorAll('button')].map(b => b.textContent)
   assert.ok(buttons.includes(zh.hubOpenArchiveFinal), '已归档会话的档案只能作为只读归档打开，不得误跳已归档会话')
   assert.equal(buttons.includes(zh.hubOpenFinal), false, '不得把已归档会话当作可直开会话')
 
-  // BUG-524：切到方法库并构造未保存草稿后，外部查询 registeredGuard() 必须返回 false（拒绝静默离页）
+  // BUG-524：切到方法库并构造未保存草稿后，外部查询 guardHolder.current() 必须返回 false（拒绝静默离页）
   const origConfirm = window.confirm
   window.confirm = () => false
   try {
     fireEvent.click(panel.getByRole('tab', { name: zh.hubTabMethods }))
     await flushUi(act)
-    fireEvent.click(panel.container.querySelector('[data-method-new]'))
+    fireEvent.click(panel.container.querySelector('[data-method-new]')!)
     await flushUi(act)
     fireEvent.click(panel.getByRole('button', { name: zh.startFromScratch }))
     await flushUi(act)
     fireEvent.click(panel.getByRole('tab', { name: zh.formCheck }))
     await flushUi(act)
-    fireEvent.change(panel.container.querySelector('[data-field="name"] input'), { target: { value: 'UnsavedCrossNav' } })
+    fireEvent.change(panel.container.querySelector('[data-field="name"] input')!, { target: { value: 'UnsavedCrossNav' } })
     await flushUi(act)
 
-    assert.equal(typeof registeredGuard, 'function', 'Hub 挂载后必须向外部导航层注册离页守卫')
-    assert.equal(registeredGuard(), false, '外部侧栏导航询问离页守卫时，取消确认必须返回 false 拦截跳转')
+    assert.equal(typeof guardHolder.current, 'function', 'Hub 挂载后必须向外部导航层注册离页守卫')
+    if (guardHolder.current === null) assert.fail('registeredGuard must be assigned')
+    assert.equal(guardHolder.current(), false, '外部侧栏导航询问离页守卫时，取消确认必须返回 false 拦截跳转')
   } finally {
     window.confirm = origConfirm
   }
 })
 
-// 负例留证 2026-12-04：BUG-523——hub.module.css `.tabsControl` 若写死窄定宽或允许 flex/标签折行，在中文「研究透镜 · 方法库」与英文「Research Runs · Research Lenses · Method Library」下会截断或换两行。
+// 负例留证 2026-12-04：BUG-523——hub.module.css `.tabsControl` 若写死窄定宽或允许 flex/标签折行，
+// 在中文「研究透镜 · 方法库」与英文「Research Runs · Research Lenses · Method Library」下会截断或换两行。
 // 红配方：把 hub.module.css `.tabsControl` 改回 `width: 240px;` 并移除 `white-space: nowrap` → 本例红。
 test('BUG-523 ResearchHubPanel：tabsControl CSS 不定窄定宽且禁止页签文本折行截断', async () => {
   const { readFileSync } = await import('node:fs')
@@ -535,30 +573,49 @@ test('BUG-523 ResearchHubPanel：tabsControl CSS 不定窄定宽且禁止页签�
   )
   const blockMatch = hubCss.match(/\.tabsControl\s*\{([^}]*)\}/)
   assert.ok(blockMatch, 'hub.module.css 必须定义 .tabsControl 规则')
-  const block = blockMatch[1]
+  const block = blockMatch[1]!
   assert.match(block, /width:\s*fit-content\b/, '.tabsControl 必须随三段页签自然伸展 (width: fit-content)')
   assert.match(block, /white-space:\s*nowrap\b/, '.tabsControl 必须禁止中英文页签折行 (white-space: nowrap)')
   assert.match(block, /max-width:\s*100%/, '.tabsControl 必须受容器 max-width: 100% 约束')
 })
 
-// 负例留证 2026-12-04：BUG-539——ResearchHubPanel 在 readStoredSessionId 为空/失效时直接取 sessions.ids[0]，忽略 retainedBy.mainView > 0 主会话；红配方：删掉 mainView 优先循环 → BUG-539 用例红。
+// 负例留证 2026-12-04：BUG-539——ResearchHubPanel 在 readStoredSessionId 为空/失效时直接取 sessions.ids[0]，
+// 忽略 retainedBy.mainView > 0 主会话；红配方：删掉 mainView 优先循环 → BUG-539 用例红。
 test('BUG-539 ResearchHubPanel：优先选取 retainedBy.mainView > 0 的当前主会话而非 stale 列表首项', async () => {
-  const seenSessions = []
-  const runSource = (sessionId) => {
+  const seenSessions: SessionId[] = []
+  const runSource = (sessionId: SessionId): RunSource => {
     seenSessions.push(sessionId)
-    return { listDir: async () => [], readText: async () => null }
+    return {
+      list: async () => ({ ok: false, reason: 'missing' }),
+      read: async () => ({ ok: false, reason: 'missing' }),
+      version: async () => ({ ok: false, reason: 'missing' }),
+    }
   }
-  const sessionsWithMain = (selector) => selector({
-    ids: ['s-idle-first', 's-active-main'],
+  const sessionsWithMain = makeSessionsHook({
+    ids: [SessionId('s-idle-first'), SessionId('s-active-main')],
     byId: {
-      's-idle-first': { id: 's-idle-first', displayTitle: 'Other Workspace Chat', cwd: '/ws/other', blank: false, updatedAt: 10 },
-      's-active-main': { id: 's-active-main', displayTitle: 'Current Main Session', cwd: '/ws/main', retainedBy: { mainView: 1 }, blank: false, updatedAt: 5 },
+      [SessionId('s-idle-first')]: stubAs<SessionSummary>({
+        id: SessionId('s-idle-first'),
+        displayTitle: 'Other Workspace Chat',
+        cwd: '/ws/other',
+        running: false,
+        retainedBy: {},
+        blank: false,
+        updatedAt: 10,
+      }),
+      [SessionId('s-active-main')]: stubAs<SessionSummary>({
+        id: SessionId('s-active-main'),
+        displayTitle: 'Current Main Session',
+        cwd: '/ws/main',
+        running: false,
+        retainedBy: { mainView: 1 },
+        blank: false,
+        updatedAt: 5,
+      }),
     },
-    phase: 'ready',
-    projectionsBySession: {},
   })
 
-  render(createElement(ResearchHubPanel, {
+  render(createElement(ResearchHubPanel, stubAs<ResearchHubPanelProps>({
     useSessions: sessionsWithMain,
     runSource,
     openSession: () => {},
@@ -568,7 +625,7 @@ test('BUG-539 ResearchHubPanel：优先选取 retainedBy.mainView > 0 的当前�
     startResearch: () => {},
     readStoredSessionId: () => 's-missing',
     t: tZh,
-  }))
+  })))
   await flushUi(act)
 
   assert.equal(seenSessions[0], 's-active-main', 'BUG-539：必须优先扫描 retainedBy.mainView > 0 的当前主会话，而非列表首项 s-idle-first')
@@ -577,35 +634,49 @@ test('BUG-539 ResearchHubPanel：优先选取 retainedBy.mainView > 0 的当前�
 // 负例留证 2026-12-04：BUG-575 & BUG-594——ResearchHubPanel 无视侧栏 selectedWorkspacePath，总扫描原 retained 主会话；
 // 且 hub.module.css .tabsControl 硬编码 min-width: 360px 在 375px 窄视口撑破 335px 内容区。
 test('BUG-575 & BUG-594 ResearchHubPanel：响应侧栏 selectedWorkspacePath 切换扫描工作区，且 tabsControl 不设 360px 硬最小宽', async () => {
-  const seenSessions = []
+  const seenSessions: SessionId[] = []
   const runA = makeMaliciousRunSource({
     tree: { drt_ws_a: { 'question.md': '# Q\nWorkspace A 课题\n' } },
   })
   const runB = makeMaliciousRunSource({
     tree: { drt_ws_b: { 'question.md': '# Q\nWorkspace B 课题\n' } },
   })
-  const runSource = (sessionId) => {
+  const runSource = (sessionId: SessionId): RunSource => {
     seenSessions.push(sessionId)
     return sessionId === 's-b' ? runB.source : runA.source
   }
-  const sessionsMultiWs = (selector) => selector({
-    ids: ['s-a', 's-b'],
+  const sessionsMultiWs = makeSessionsHook({
+    ids: [SessionId('s-a'), SessionId('s-b')],
     byId: {
-      's-a': { id: 's-a', displayTitle: 'Main A', cwd: '/ws/a', retainedBy: { mainView: 1 }, blank: false, updatedAt: 20 },
-      's-b': { id: 's-b', displayTitle: 'Chat B', cwd: '/ws/b', blank: false, updatedAt: 10 },
+      [SessionId('s-a')]: stubAs<SessionSummary>({
+        id: SessionId('s-a'),
+        displayTitle: 'Main A',
+        cwd: '/ws/a',
+        running: false,
+        retainedBy: { mainView: 1 },
+        blank: false,
+        updatedAt: 20,
+      }),
+      [SessionId('s-b')]: stubAs<SessionSummary>({
+        id: SessionId('s-b'),
+        displayTitle: 'Chat B',
+        cwd: '/ws/b',
+        running: false,
+        retainedBy: {},
+        blank: false,
+        updatedAt: 10,
+      }),
     },
-    phase: 'ready',
-    projectionsBySession: {},
   })
 
   let currentWsPath = '/ws/a'
-  const wsListeners = new Set()
+  const wsListeners = new Set<() => void>()
   const selectedWorkspacePath = {
     getSnapshot: () => currentWsPath,
-    subscribe: (fn) => { wsListeners.add(fn); return () => { wsListeners.delete(fn) } },
+    subscribe: (fn: () => void) => { wsListeners.add(fn); return () => { wsListeners.delete(fn) } },
   }
 
-  const panel = render(createElement(ResearchHubPanel, {
+  const panel = render(createElement(ResearchHubPanel, stubAs<ResearchHubPanelProps>({
     useSessions: sessionsMultiWs,
     runSource,
     selectedWorkspacePath,
@@ -615,7 +686,7 @@ test('BUG-575 & BUG-594 ResearchHubPanel：响应侧栏 selectedWorkspacePath �
     backToChat: () => {},
     startResearch: () => {},
     t: tZh,
-  }))
+  })))
   await flushUi(act)
   assert.ok(panel.container.textContent?.includes('Workspace A 课题'))
 
@@ -637,7 +708,7 @@ test('BUG-575 & BUG-594 ResearchHubPanel：响应侧栏 selectedWorkspacePath �
   )
   const blockMatch = hubCss.match(/\.tabsControl\s*\{([^}]*)\}/)
   assert.ok(blockMatch)
-  assert.doesNotMatch(blockMatch[1], /min-width:\s*360px/, 'BUG-594：.tabsControl 不得硬编码 min-width: 360px 导致 375px 窄屏溢出')
+  assert.doesNotMatch(blockMatch[1]!, /min-width:\s*360px/, 'BUG-594：.tabsControl 不得硬编码 min-width: 360px 导致 375px 窄屏溢出')
 })
 
 // 负例留证 2026-12-07：BUG-691——hub.module.css .header 缺失 --dsh-frame-top-clearance 导致 macOS 撞红绿灯，
@@ -649,7 +720,7 @@ test('BUG-691 hub.module.css：.header 必须消费 --dsh-frame-top-clearance �
     fileURLToPath(new URL('../../../packages/deep-research-pack/src/client/research-hub/hub.module.css', import.meta.url)),
     'utf8',
   )
-  const headerBlocks = [...hubCss.matchAll(/\.header\s*\{([^}]*)\}/g)].map((m) => m[1])
+  const headerBlocks = [...hubCss.matchAll(/\.header\s*\{([^}]*)\}/g)].map(m => m[1]!)
   assert.ok(headerBlocks.length >= 2, 'hub.module.css 应包含桌面与 @media (max-width: 768px) 两处 .header 规则')
   for (const body of headerBlocks) {
     assert.match(body, /--dsh-frame-top-clearance/, 'BUG-691：.header 必须通过 --dsh-frame-top-clearance 避让 macOS/桌面顶栏')

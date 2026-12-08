@@ -3,7 +3,7 @@
 // 批 Note = notes/implemented/bug-fix/2026-11-23-observation-substance.md（2026-11-23 收口；en singular/nav）。
 //
 // 本入口专守 en（boot-level locale overlay）真浏览器几何面：
-//   S29 en 单数 evidence（及原 S1–S28 事实矩阵）已下沉至 tests/cockpit/client/cockpit-truth-matrix.spec.mjs；
+//   S29 en 单数 evidence（及原 S1–S28 事实矩阵）已下沉至 tests/cockpit/client/cockpit-truth-matrix.spec.ts；
 //   S30 en 主 tab 真实 CSS 宽度/截断（scrollWidth ≤ clientWidth）仍由本真浏览器入口把守。
 //
 // 契约：exit 0 = 全部通过且零 pageerror；1 = 断言红；2 = 前置缺席（未 build / 无浏览器 / 无端口）。

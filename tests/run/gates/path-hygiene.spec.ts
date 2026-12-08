@@ -1,6 +1,6 @@
 // path-hygiene 纯函数回归 — run bundle 移交前的本机 home 路径检测。
 // 反证：删 `/home/` 分支或把行号/上下文判断改坏 → 本文件红。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { findHomePaths, portableBundlePath, scanHomePaths } from '../../../checks/lib/shared/path-hygiene.mjs'
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
@@ -9,6 +9,12 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const BUNDLE = join('/ws', 'research-workspace', 'drt_x')
+
+interface HomePathFinding {
+  readonly path: string
+  readonly line: number
+  readonly text: string
+}
 
 test('findHomePaths：Unix / macOS / Windows home 前缀都命中，并给行号', () => {
   const text = [
@@ -19,7 +25,8 @@ test('findHomePaths：Unix / macOS / Windows home 前缀都命中，并给行号
     'URL https://example.com/Users/not-a-path 不命中',
   ].join('\n')
   const findings = findHomePaths(text)
-  assert.deepEqual(findings.map((f) => f.line), [2, 3, 4])
+  assert.deepEqual(findings.map(f => f.line), [2, 3, 4])
+  assert.ok(findings[0] !== undefined && findings[2] !== undefined)
   assert.ok(findings[0].text.includes('/Users/alice'))
   assert.ok(findings[2].text.includes(String.raw`C:\Users\carol`))
 })
@@ -29,10 +36,12 @@ test('scanHomePaths：逐文件带路径汇总；相对路径与普通 URL 零 f
     { path: 'final/v1.md', text: '[来源: evidence/a.md]\n' },
     { path: 'provenance/x.json', text: '{"path":"/Users/dan/raw.html"}' },
     { path: 'final/readable-v1.md', text: '见 https://example.com/home/page 与 ./relative' },
-  ])
+  ]) as HomePathFinding[]
   assert.equal(findings.length, 1)
-  assert.equal(findings[0].path, 'provenance/x.json')
-  assert.equal(findings[0].line, 1)
+  const hit0 = findings[0]
+  assert.ok(hit0 !== undefined)
+  assert.equal(hit0.path, 'provenance/x.json')
+  assert.equal(hit0.line, 1)
 })
 
 test('交付门覆盖面：run/question/plan/findings/review/journal/evidence 都在扫描入口', () => {
@@ -99,12 +108,14 @@ test('BUG-483 scanHomePaths：豁免 evidence/*.md `## 原文摘录` 外部引�
 
   // 负控1：evidence/*.md 的 ## 解读 节（agent 自写）出现 /Users/... 必须仍红
   const badAnalysis = quoteTraceback.replace('正常解读无宿主路径。', '本地副本见 /Users/alice/tmp/debug.txt')
-  const analysisHits = scanHomePaths([{ path: 'evidence/t4-cann.md', text: badAnalysis }])
+  const analysisHits = scanHomePaths([{ path: 'evidence/t4-cann.md', text: badAnalysis }]) as HomePathFinding[]
   assert.equal(analysisHits.length, 1)
-  assert.equal(analysisHits[0].line, 10)
+  const analysisHit0 = analysisHits[0]
+  assert.ok(analysisHit0 !== undefined)
+  assert.equal(analysisHit0.line, 10)
 
   // 负控2：final.md 的 blockquote 出现 /home/... 必须仍红（只豁免 evidence/*.md 的原文摘录）
-  const finalHits = scanHomePaths([{ path: 'final.md', text: '## 原文摘录\n> /home/alice/secret\n' }])
+  const finalHits = scanHomePaths([{ path: 'final.md', text: '## 原文摘录\n> /home/alice/secret\n' }]) as HomePathFinding[]
   assert.equal(finalHits.length, 1)
 })
 

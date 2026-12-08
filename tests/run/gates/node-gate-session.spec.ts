@@ -1,6 +1,6 @@
 // node-gate-session —— 会话面门：门①（HITL1 签名/绑定/断代）与门R（标题重复退化）。
 // 路径/断代助手 = node-gate-helpers.mjs。
-import test from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { gateBundle } from '../../../checks/lib/gates/node-gate-core.mjs'
 import { headingGate } from '../../../checks/lib/gates/node-gate-run-gates.mjs'
@@ -9,7 +9,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { toolCall } from '../../fixtures/events.ts'
-import { bundle, sessions } from './node-gate-helpers.mjs'
+import { bundle, sessions } from './node-gate-helpers.ts'
 
 
 
@@ -117,28 +117,29 @@ test('门R隔离：门R红不连坐其他门（其余门在本夹具全 N/A—�
 // 负例留证 2026-11-13：BUG-039——门③ 不认代理代答 provenance 行（记账白落）。
 // 红配方：删掉 isHitl2Mention 的「代理模拟|hitl-answer」分支 → 下方代理行断言红。
 test('isHitl2Mention：记录行只判在场；决策归门③ 的事件链（BUG-039）', () => {
-  assert.equal(isHitl2Mention('- 2026-10-18 HITL2 定稿（用户原话: "可以"）'), true);
-  assert.equal(isHitl2Mention('- 2026-10-18｜**HITL 交互 = 操作侧代理模拟（hitl-answer 驱动，pick=recommended）**：Q1「交付审阅」→「按现稿定稿（Recommended）」'), true);
-  assert.equal(isHitl2Mention('- 2026-10-18 计划确认卡：「交付审阅」按推荐开跑'), false, '没有代理标记的普通提及不是记录行');
-  assert.equal(isHitl2Mention('- 2026-10-18 用户要求修订表述'), false);
-});
+  assert.equal(isHitl2Mention('- 2026-10-18 HITL2 定稿（用户原话: "可以"）'), true)
+  assert.equal(isHitl2Mention('- 2026-10-18｜**HITL 交互 = 操作侧代理模拟（hitl-answer 驱动，pick=recommended）**：Q1「交付审阅」→「按现稿定稿（Recommended）」'), true)
+  assert.equal(isHitl2Mention('- 2026-10-18 计划确认卡：「交付审阅」按推荐开跑'), false, '没有代理标记的普通提及不是记录行')
+  assert.equal(isHitl2Mention('- 2026-10-18 用户要求修订表述'), false)
+})
 
 // ── BUG-432：门① 的 HITL1 签名必须与 askKindOf 同源（英文/结构化 id 不得误杀）──────────
-const writeSessionLog = (root, events) => {
+const writeSessionLog = (root: string, events: readonly Record<string, unknown>[]) => {
   const logDir = join(root, 'sessions', 'grp', 'session-1')
   mkdirSync(logDir, { recursive: true })
-  writeFileSync(join(logDir, 'session.v4.jsonl'), events.map((e) => JSON.stringify(e)).join('\n') + '\n')
+  writeFileSync(join(logDir, 'session.v4.jsonl'), events.map(e => JSON.stringify(e)).join('\n') + '\n')
 }
 
 // 负例留证 2026-11-24：门① 只认 `JSON.stringify(args).includes('研究类型')`（BUG-432）；
 // 英文题面（Research type）或结构化 id 的合规 HITL1 卡判 RED——同文件门③ 早有英文兜底。
 // 红配方：把 hitlAskGate 的签名判据改回 `/研究类型/.test(args)` → 本例如期红。
 test('BUG-432：英文题面 / 结构化 id 的 HITL1 卡同样满足门①（判型与 askKindOf 同源）', () => {
-  for (const [label, askArgs] of [
+  const cases: readonly (readonly [string, Record<string, unknown>])[] = [
     ['zh 历史形态', { questions: [{ id: 'q1_type', header: '研究类型', question: '按哪类？', options: [{ label: 'A' }] }] }],
     ['en 题面', { questions: [{ header: 'Research type', question: 'Which type?', options: [{ label: 'A' }] }] }],
     ['结构化 id', { questions: [{ id: 'research_type', header: 'Type', options: [{ label: 'A' }] }] }],
-  ]) {
+  ]
+  for (const [label, askArgs] of cases) {
     const root = mkdtempSync(join(tmpdir(), 'hitl1-sig-'))
     try {
       const bundleDir = join(root, 'ws', 'drt_demo')
@@ -177,8 +178,8 @@ test('BUG-433：只声明读者版的 present 同样构成见证（终稿族词�
       writeFileSync(join(logDir, 'session.v4.jsonl'), [
         { type: 'session', version: 4, id: 'session-1', createdAt: 1, cwd: '/tmp', isSeeded: false, delegationDepth: 0, agentPreset: 'lead' },
         toolCall({ callId: 'c-w', name: 'write', arguments: { file_path: 'drt_demo/question.md', content: '# Q' } }),
-        { type: 'deliverables/presented', seq: 2, time: 1795224000000, data: { turn: 1, callId: 'c2', files: paths.map((path) => ({ path, description: 'd' })) } },
-      ].map((e) => JSON.stringify(e)).join('\n') + '\n')
+        { type: 'deliverables/presented', seq: 2, time: 1795224000000, data: { turn: 1, callId: 'c2', files: paths.map(path => ({ path, description: 'd' })) } },
+      ].map(e => JSON.stringify(e)).join('\n') + '\n')
       const witness = presentedInLogs(join(root, 'sessions'), 'demo')
       assert.ok((witness.events?.length ?? 0) > 0, `${paths.join(',')} 必须构成见证（status=${witness.status}：${witness.detail}）`)
     } finally {

@@ -1,6 +1,6 @@
 // run-inventory 纯函数回归 — 只读保留期视图（数量/大小/最老日期），不做删除。
 // 反证 2026-10-27：把 totals.bytes 改成只加第一项 / 把 oldest 取成最新 → 本文件红。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { formatAge, formatBytes, summarizeRuns } from '../../../checks/lib/analyze/run-inventory-core.mjs'
 
@@ -17,10 +17,12 @@ test('summarizeRuns：逐 run 计数/字节/最老，合计与最老跨 run 取�
     ],
   })
   assert.deepEqual(summary.totals, { runs: 3, files: 3, bytes: 350 })
-  assert.deepEqual(summary.runs.map((r) => r.slug), ['a', 'b', 'c'], '按最老排序（旧的在前）')
-  assert.equal(summary.runs[0].oldestMtimeMs, NOW - 10 * day)
-  assert.equal(summary.runs[0].ageDays, 10)
-  assert.equal(summary.runs[2].files, 0)
+  assert.deepEqual(summary.runs.map(r => r.slug), ['a', 'b', 'c'], '按最老排序（旧的在前）')
+  const [firstRun, , thirdRun] = summary.runs
+  assert.ok(firstRun !== undefined && thirdRun !== undefined)
+  assert.equal(firstRun.oldestMtimeMs, NOW - 10 * day)
+  assert.equal(firstRun.ageDays, 10)
+  assert.equal(thirdRun.files, 0)
 })
 
 test('formatBytes：B/KiB/MiB 边界与小数', () => {

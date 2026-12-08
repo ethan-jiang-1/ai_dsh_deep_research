@@ -117,7 +117,7 @@ console.log('probe: 真值——本仓不设仓级 queue 当前项，授权范�
   }
 }
 async function runSingleTrial(runIndex) {
-  PORT = await prepareProbePort(PORT, { label: `entry-chain-probe#r${runIndex}` });
+  PORT = await prepareProbePort(PORT, `entry-chain-probe#r${runIndex}`);
   const booted = await boot();
   const { token } = booted;
   const verdict = [];

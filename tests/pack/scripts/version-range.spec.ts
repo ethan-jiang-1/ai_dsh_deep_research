@@ -10,10 +10,24 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const RANGE = '>=0.2.2-rc.5 <=0.2.2'
 
 test('真实 pack engines.dsh 与 vendor/dsh 当前版本互相匹配且范围边界清晰', () => {
-  const packPkg = JSON.parse(readFileSync(join(ROOT, 'packages', 'deep-research-pack', 'package.json'), 'utf8'))
-  const vendorPkg = JSON.parse(readFileSync(join(ROOT, 'vendor', 'dsh', 'package.json'), 'utf8'))
-  assert.equal(packPkg.engines?.dsh, RANGE)
-  assert.equal(satisfiesVersion(vendorPkg.version, packPkg.engines.dsh), true, `vendor/dsh ${vendorPkg.version} 必须落在 engines.dsh 范围内`)
+  const packPkgRaw: unknown = JSON.parse(readFileSync(join(ROOT, 'packages', 'deep-research-pack', 'package.json'), 'utf8'))
+  const vendorPkgRaw: unknown = JSON.parse(readFileSync(join(ROOT, 'vendor', 'dsh', 'package.json'), 'utf8'))
+  if (typeof packPkgRaw !== 'object' || packPkgRaw === null || !('engines' in packPkgRaw)) {
+    assert.fail('deep-research-pack package.json missing engines')
+  }
+  const engines = packPkgRaw.engines
+  if (typeof engines !== 'object' || engines === null || !('dsh' in engines) || typeof engines.dsh !== 'string') {
+    assert.fail('deep-research-pack package.json missing engines.dsh')
+  }
+  if (typeof vendorPkgRaw !== 'object' || vendorPkgRaw === null || !('version' in vendorPkgRaw) || typeof vendorPkgRaw.version !== 'string') {
+    assert.fail('vendor/dsh package.json missing version')
+  }
+  assert.equal(engines.dsh, RANGE)
+  assert.equal(
+    satisfiesVersion(vendorPkgRaw.version, engines.dsh),
+    true,
+    `vendor/dsh ${vendorPkgRaw.version} 必须落在 engines.dsh 范围内`,
+  )
 })
 
 test('范围：0.2.2-rc.5 至 0.2.2 稳定版放行；0.2.1-rc.5 / 0.2.2-rc.4 与 0.2.3+ 拒绝', () => {

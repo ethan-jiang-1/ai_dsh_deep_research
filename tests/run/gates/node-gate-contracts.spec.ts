@@ -1,5 +1,5 @@
 // node-gate-contracts 回归 — D28 契约纪元：run.md 的 contract 优先于 mtime；旧场才回退交付日。
-import test from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -60,11 +60,12 @@ test('BUG-430：findings / topics / plan 对契约前交付的 bundle 给 PRE-CO
     writeFileSync(join(dir, 'findings.md'), '# Findings\n\n- F1 | 一行式旧形态\n')
     writeFileSync(join(dir, 'topics.md'), '# Topics\n\n## T1: 旧形态\n\n短题面\n')
     writeFileSync(join(dir, 'plan.md'), '# Plan\n\n> 图版本：v1\n\n## 剩余工作\n\n- 无\n')
-    for (const [label, gate] of [
+    const gateCases: Array<[string, () => { status: string; detail: string }]> = [
       ['findings', () => findingsGate(dir)],
       ['topics', () => topicsGate(dir)],
       ['plan', () => planGate(dir)],
-    ]) {
+    ]
+    for (const [label, gate] of gateCases) {
       const result = gate()
       assert.equal(result.status, 'PRE-CONTRACT', `${label} 对契约前 bundle 应 PRE-CONTRACT（实际 ${result.status}：${result.detail}）`)
       assert.match(result.detail, /契约前/)

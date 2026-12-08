@@ -4,18 +4,46 @@
 // 负例留证 2026-11-24：BUG-418——ensure 失败置 error 后，effect 重跑成功只 setCoach，
 // 不 setError(null)，面板同时显示「就绪」与「暂不可用：Error: …」。
 // 红配方：删掉成功分支的 `setError(null)`，或把 errorDetailOf 换回 `String(cause)`。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { createElement } from 'react'
-import { loadRtl, makeTranslator } from '../../client-dom-helpers.mjs'
+import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
+import type { SessionId } from '@deepseek-ai/dsh-session/types'
+import { loadRtl, makeTranslator } from '../../client-dom-helpers.ts'
 import { zh } from '../../../../packages/deep-research-pack/src/client/locales.ts'
-import { coachChat, MethodCoachPanel, MethodCoachPortal } from '../../../../packages/deep-research-pack/src/client/method-library/coach.tsx'
+import {
+  coachChat,
+  MethodCoachPanel,
+  type MethodCoachPanelProps,
+  MethodCoachPortal,
+  type MethodCoachPortalProps,
+} from '../../../../packages/deep-research-pack/src/client/method-library/coach.tsx'
 import { installMethodCoachPortalStyles } from '../../../../packages/deep-research-pack/src/client/contract/styles.ts'
 
-const t = makeTranslator(zh)
+function stubAs<T>(partial: Partial<T>): T {
+  return partial as T
+}
 
-const baseProps = (overrides = {}) => ({
-  sessionId: 's1',
+const sid = (id: string): SessionId => id as SessionId
+
+const translateOf = (table: Record<string, string>): TranslateNS<'deepResearchPack'> => {
+  const base = makeTranslator(table)
+  return (key, params) => {
+    if (!params) return base(key)
+    const narrowed: Record<string, string | number> = {}
+    for (const [k, v] of Object.entries(params)) {
+      narrowed[k] = typeof v === 'string' || typeof v === 'number' ? v : String(v)
+    }
+    return base(key, narrowed)
+  }
+}
+
+const t = translateOf(zh)
+
+type CoachEnsureOverrides = Partial<MethodCoachPanelProps> & Pick<MethodCoachPanelProps, 'ensure'>
+
+const baseProps = (overrides: CoachEnsureOverrides): MethodCoachPanelProps => ({
+  sessionId: sid('s1'),
   draftKey: 'd1',
   visible: true,
   title: '方法编辑',
@@ -36,14 +64,14 @@ test('BUG-418 建会话失败后重试成功：错误条清空（不再同时说
   const { container, rerender } = rtl.render(createElement(MethodCoachPanel, baseProps({ ensure: failing })))
   try {
     await rtl.waitFor(() => {
-      if (!(container.textContent ?? '').includes(zh.coachUnavailable.split('{')[0])) throw new Error('wait')
+      if (!(container.textContent ?? '').includes(zh.coachUnavailable.split('{')[0] ?? '')) throw new Error('wait')
     })
     assert.match(container.textContent ?? '', /暂不可用|不可用/)
 
     // 重试：新的 ensure 身份触发 effect 重跑，这次成功。
-    rerender(createElement(MethodCoachPanel, baseProps({ ensure: async () => ({ id: 'coach-1', reference: reference() }) })))
+    rerender(createElement(MethodCoachPanel, baseProps({ ensure: async () => ({ id: sid('coach-1'), reference: reference() }) })))
     await rtl.waitFor(() => {
-      if ((container.textContent ?? '').includes(zh.coachUnavailable.split('{')[0])) throw new Error('error still there')
+      if ((container.textContent ?? '').includes(zh.coachUnavailable.split('{')[0] ?? '')) throw new Error('error still there')
     })
     assert.doesNotMatch(container.textContent ?? '', /暂不可用/, '成功后不得残留旧错误条')
     assert.match(container.textContent ?? '', /摘要会保留当前选择/, '面板保持可用态（建会话成功）')
@@ -75,7 +103,7 @@ test('BUG-480 startInterview 返回 { ok: false, uncertain: true } 或 reject �
   const rtl = await loadRtl()
   let attempt = 0
   const { container } = rtl.render(createElement(MethodCoachPanel, baseProps({
-    ensure: async () => ({ id: 'coach-retry', reference: reference() }),
+    ensure: async () => ({ id: sid('coach-retry'), reference: reference() }),
     onStartInterview: async () => {
       attempt += 1
       if (attempt === 1) return { ok: false, detail: 'transient timeout', uncertain: true }
@@ -87,7 +115,11 @@ test('BUG-480 startInterview 返回 { ok: false, uncertain: true } 或 reject �
     await rtl.waitFor(() => {
       if (container.querySelector('[data-method-coach-start]') === null) throw new Error('wait btn')
     })
-    const startBtn = () => container.querySelector('[data-method-coach-start]')
+    const startBtn = (): HTMLButtonElement => {
+      const el = container.querySelector('[data-method-coach-start]')
+      assert.ok(el instanceof HTMLButtonElement)
+      return el
+    }
 
     rtl.fireEvent.click(startBtn())
     await rtl.waitFor(() => {
@@ -121,7 +153,7 @@ test('BUG-480 startInterview 返回 { ok: false, uncertain: true } 或 reject �
 test('BUG-481 MethodCoachPanel：Portal 异步插入 [data-conversation-scroll] 后自动挂滚底并跟随新内容', async () => {
   const rtl = await loadRtl()
   const { container } = rtl.render(createElement(MethodCoachPanel, baseProps({
-    ensure: async () => ({ id: 'coach-scroll', reference: reference() }),
+    ensure: async () => ({ id: sid('coach-scroll'), reference: reference() }),
   })))
   try {
     await rtl.waitFor(() => {
@@ -163,12 +195,13 @@ test('BUG-481 MethodCoachPanel：Portal 异步插入 [data-conversation-scroll] 
 // 红配方：把 `{coach !== null && error === null && <span>{readyLabel}</span>}` 改回无条件渲染，或删 effect 开头重置。
 test('BUG-558 MethodCoachPanel：loading/error 时不显示 readyLabel，切换 draftKey 立即清零旧状态', async () => {
   const rtl = await loadRtl()
-  let resolveD2
+  type EnsureResult = Awaited<ReturnType<MethodCoachPanelProps['ensure']>>
+  let resolveD2: ((value: EnsureResult) => void) | undefined
   const { container, rerender } = rtl.render(createElement(MethodCoachPanel, baseProps({
     draftKey: 'd1',
     ensure: async (_sid, dk) => {
-      if (dk === 'd1') return { id: 'coach-d1', reference: reference() }
-      return await new Promise((resolve) => { resolveD2 = resolve })
+      if (dk === 'd1') return { id: sid('coach-d1'), reference: reference() }
+      return await new Promise<EnsureResult>((resolve) => { resolveD2 = resolve })
     },
     onStartInterview: async () => ({ ok: true }),
   })))
@@ -179,15 +212,17 @@ test('BUG-558 MethodCoachPanel：loading/error 时不显示 readyLabel，切换 
       if (container.querySelector('[data-method-coach-start]') === null) throw new Error('wait d1 btn')
     })
     assert.ok((container.textContent ?? '').includes(zh.interviewReady), '就绪后应显示 readyLabel')
-    rtl.fireEvent.click(container.querySelector('[data-method-coach-start]'))
+    const btn1 = container.querySelector('[data-method-coach-start]')
+    assert.ok(btn1 instanceof HTMLButtonElement)
+    rtl.fireEvent.click(btn1)
     await rtl.waitFor(() => {
-      if (container.querySelector('[data-method-coach-start]').textContent !== zh.interviewStarted) throw new Error('wait d1 started')
+      if (container.querySelector('[data-method-coach-start]')?.textContent !== zh.interviewStarted) throw new Error('wait d1 started')
     })
 
     // 切换到新草稿 d2（ensure 处于 pending）：旧 coach / started / readyLabel 必须立即清零
     rerender(createElement(MethodCoachPanel, baseProps({
       draftKey: 'd2',
-      ensure: (_sid, _dk) => new Promise((resolve) => { resolveD2 = resolve }),
+      ensure: (_sid, _dk) => new Promise<EnsureResult>((resolve) => { resolveD2 = resolve }),
       onStartInterview: async () => ({ ok: true }),
     })))
     await rtl.waitFor(() => {
@@ -196,11 +231,12 @@ test('BUG-558 MethodCoachPanel：loading/error 时不显示 readyLabel，切换 
     assert.equal((container.textContent ?? '').includes(zh.interviewReady), false, 'BUG-558：loading 期间不得渲染「访谈已就绪」')
 
     // resolve d2 后：started 必须重置为未开始，按钮可点击
-    resolveD2({ id: 'coach-d2', reference: reference() })
+    resolveD2?.({ id: sid('coach-d2'), reference: reference() })
     await rtl.waitFor(() => {
       if (container.querySelector('[data-method-coach-start]') === null) throw new Error('wait d2 btn')
     })
     const btn2 = container.querySelector('[data-method-coach-start]')
+    assert.ok(btn2 instanceof HTMLButtonElement)
     assert.equal(btn2.textContent, zh.startInterview, 'BUG-558：切草稿后 started 必须清零')
     assert.equal(btn2.disabled, false)
 
@@ -218,7 +254,8 @@ test('BUG-558 MethodCoachPanel：loading/error 时不显示 readyLabel，切换 
   }
 })
 
-// 负例留证 2026-12-07：BUG-725——MethodCoachPortal 缺 data-window-drag-exclude 且样式未隐藏 DSH 0.2.2 data-process-activity="context"；红配方：去掉属性或样式规则 → BUG-725 用例红。
+// 负例留证 2026-12-07：BUG-725——MethodCoachPortal 缺 data-window-drag-exclude 且样式未隐藏 DSH 0.2.2
+// data-process-activity="context"；红配方：去掉属性或样式规则 → BUG-725 用例红。
 test('BUG-725 MethodCoachPortal & styles：声明 data-window-drag-exclude 并隐藏 data-process-activity="context"', async () => {
   const rtl = await loadRtl()
   const host = document.createElement('div')
@@ -230,9 +267,9 @@ test('BUG-725 MethodCoachPortal & styles：声明 data-window-drag-exclude 并�
     assert.match(styleEl.textContent ?? '', /\[data-process-activity="context"\]/, 'BUG-725：method-coach-portal 样式必须隐藏 0.2.2 data-process-activity="context" 行')
 
     await rtl.act(async () => {
-      coachChat.open(/** @type {any} */ ('s-coach-1'), { release: () => {} }, host)
-      rtl.render(createElement(MethodCoachPortal, /** @type {any} */ ({
-        SessionProvider: (/** @type {{ children?: any }} */ { children }) => createElement('div', { 'data-testid': 'coach-session-wrap' }, children),
+      coachChat.open(sid('s-coach-1'), { release: () => {} }, host)
+      rtl.render(createElement(MethodCoachPortal, stubAs<MethodCoachPortalProps>({
+        SessionProvider: ({ children }) => createElement('div', { 'data-testid': 'coach-session-wrap' }, children),
         renderSlot: () => createElement('div', { 'data-testid': 'coach-chat-stub' }),
       })))
     })

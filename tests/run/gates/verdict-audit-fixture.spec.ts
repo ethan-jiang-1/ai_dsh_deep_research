@@ -12,7 +12,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
-import test from 'node:test'
+import { test } from 'vitest'
 import { fileURLToPath } from 'node:url'
 import {
   auditClaimVerdicts,
@@ -29,20 +29,28 @@ const FIXTURE = join(ROOT, 'tests', 'fixtures', 'verdict-audit', 'pilot-a')
 const SESSIONS = join(FIXTURE, 'sessions')
 const BUNDLE = join(FIXTURE, 'bundle')
 const SESSION_ID = '394f8a00-78f9-42bf-8911-58e9c786c8fd'
-const read = (rel) => readFileSync(join(BUNDLE, rel), 'utf8')
-const logTextOf = () => {
+const read = (rel: string): string => readFileSync(join(BUNDLE, rel), 'utf8')
+const logTextOf = (): { dir: string; logPath: string; text: string } => {
   const dir = findSessionDir(SESSIONS, SESSION_ID)
-  assert.notEqual(dir, null, `fixture session 不在场：${SESSION_ID}`)
+  assert.ok(dir !== null, `fixture session 不在场：${SESSION_ID}`)
   const logPath = resolveSessionLog(dir)
-  assert.notEqual(logPath, null, 'fixture session 没有 canonical 日志')
+  assert.ok(logPath !== null, 'fixture session 没有 canonical 日志')
   return { dir, logPath, text: readFileSync(logPath, 'utf8') }
 }
 const claimsText = read('review/claims.json')
 const verdictsText = read('review/verdicts-r1.json')
 const finalText = read('final/v1.md')
 const reviewText = read('review.md')
-const parseLog = (text) => parseSessionFacts(text)
-const auditWith = (facts, overrides = {}) => auditClaimVerdicts({
+type AuditInput = NonNullable<Parameters<typeof auditClaimVerdicts>[0]>
+type SessionFact = NonNullable<AuditInput['sessions']>[string]
+type AuditResult = ReturnType<typeof auditClaimVerdicts>
+interface AuditStats {
+  readonly applicable: boolean
+  readonly claims: number
+  readonly covered: number
+}
+const parseLog = (text: string): SessionFact => parseSessionFacts(text)
+const auditWith = (facts: SessionFact, overrides: Partial<AuditInput> = {}): AuditResult => auditClaimVerdicts({
   required: true,
   claimsText,
   rounds: [{ round: 1, text: verdictsText }],
@@ -52,7 +60,7 @@ const auditWith = (facts, overrides = {}) => auditClaimVerdicts({
   sessions: { [SESSION_ID]: facts },
   ...overrides,
 })
-const codesOf = (result) => result.problems.map((p) => p.code)
+const codesOf = (result: AuditResult): string[] => result.problems.map(p => p.code)
 
 test('真实 child 日志：目录发现 + canonical 日志 + header 事实（preset/depth/parent）', () => {
   const { dir, logPath, text } = logTextOf()
@@ -65,7 +73,7 @@ test('真实 child 日志：目录发现 + canonical 日志 + header 事实（pr
   assert.ok(facts.assistantTexts.length >= 1)
   assert.ok(facts.toolNames.includes('web_fetch'))
   assert.ok(facts.toolNames.includes('web_search'))
-  assert.ok(!facts.toolNames.some((name) => /^(write|edit|bash)$/.test(name)), '验证者不得有写盘调用')
+  assert.ok(!facts.toolNames.some(name => /^(write|edit|bash)$/.test(name)), '验证者不得有写盘调用')
   assert.equal(/Users\/bowhead/.test(text), false, '夹具不得留录制机绝对路径')
 })
 
@@ -75,21 +83,27 @@ test('真实夹具全链：claims 原句在 final、raw 与 child 末条正文�
   assert.deepEqual(verdicts.problems, [], JSON.stringify(verdicts.problems))
   const claims = parseClaims(claimsText)
   assert.deepEqual(claims.problems, [], JSON.stringify(claims.problems))
+  assert.ok(claims.value !== null)
   for (const claim of claims.value.claims) {
+    assert.ok('id' in claim && typeof claim.id === 'string' && 'text' in claim && typeof claim.text === 'string')
     assert.ok(stripCitations(finalText).includes(stripCitations(claim.text)), `${claim.id} 必须是 final 原句`)
   }
+  assert.ok(verdicts.value !== null)
+  const firstBatch = verdicts.value.batches[0]
+  assert.ok(firstBatch !== undefined && 'raw' in firstBatch && typeof firstBatch.raw === 'string')
   assert.equal(
     normalizeVerbatim(facts.assistantTexts.at(-1)),
-    normalizeVerbatim(verdicts.value.batches[0].raw),
+    normalizeVerbatim(firstBatch.raw),
     'raw 必须是 child 末条正文原文',
   )
   const result = auditWith(facts)
   assert.deepEqual(result.problems, [], JSON.stringify(result.problems))
-  assert.equal(result.stats.applicable, true)
-  assert.equal(result.stats.claims, 2)
-  assert.equal(result.stats.covered, 2)
-  assert.ok(!result.warnings.some((w) => w.code === 'readiness-unparsed'), 'review.md 的括号终局块必须被读出')
-  assert.ok(!result.warnings.some((w) => w.code === 'session-missing'), '真实日志必须在场并被读到')
+  const stats = result.stats as AuditStats
+  assert.equal(stats.applicable, true)
+  assert.equal(stats.claims, 2)
+  assert.equal(stats.covered, 2)
+  assert.ok(!result.warnings.some(w => w.code === 'readiness-unparsed'), 'review.md 的括号终局块必须被读出')
+  assert.ok(!result.warnings.some(w => w.code === 'session-missing'), '真实日志必须在场并被读到')
 })
 
 test('派生红：header preset 被改成 scout → session-preset（验证者不是做的人）', () => {
@@ -105,13 +119,27 @@ test('派生红：child 追加一次 write 调用 → verifier-wrote（只读纪
   assert.ok(codesOf(result).includes('verifier-wrote'), JSON.stringify(codesOf(result)))
 })
 
+interface FixtureContentBlock {
+  type?: string
+  text?: string
+}
+
+interface FixtureEvent {
+  type?: string
+  data?: {
+    message?: {
+      content?: FixtureContentBlock[]
+    }
+  }
+}
+
 test('派生红：child 末条正文被改一字 → not-verbatim（裁决必须原文落盘）', () => {
-  const lines = logTextOf().text.trim().split('\n').map((line) => JSON.parse(line))
-  const last = [...lines].reverse().find((event) => event.type === 'assistant/message')
-  assert.ok(last, '夹具必须有 assistant/message')
-  const block = last.data.message.content.find((item) => item.type === 'text')
-  assert.ok(block, '末条 assistant 正文必须有 text 块')
+  const lines = logTextOf().text.trim().split('\n').map((line): FixtureEvent => JSON.parse(line) as FixtureEvent)
+  const last = [...lines].reverse().find(event => event.type === 'assistant/message')
+  assert.ok(last !== undefined, '夹具必须有 assistant/message')
+  const block = last.data?.message?.content?.find(item => item.type === 'text')
+  assert.ok(block !== undefined && typeof block.text === 'string', '末条 assistant 正文必须有 text 块')
   block.text = block.text.replace('"verdict":"supported"', '"verdict":"partially_supported"')
-  const result = auditWith(parseLog(lines.map((event) => JSON.stringify(event)).join('\n')))
+  const result = auditWith(parseLog(lines.map(event => JSON.stringify(event)).join('\n')))
   assert.ok(codesOf(result).includes('not-verbatim'), JSON.stringify(codesOf(result)))
 })

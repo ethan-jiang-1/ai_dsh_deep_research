@@ -6,19 +6,23 @@
 //   本文件零手写假适配器：直接把生产 `createFollow(mock.remote)` 与 `browserRunSource(mock.remote.workspaceFiles, sid)`
 //   挂在 DSH 原生 `RemoteMock`（`openStream` + `mock.streams.push/drained/fail` + `mock.assertNoUnmatched()`）
 //   与 DSH 生产 `LocaleRuntime` 上，在 <200ms 进程内端到端驱动真实 wire 帧 → React 页签 DOM。
-import { afterEach, test } from 'node:test'
+import { afterEach, onTestFinished, test, vi } from 'vitest'
 import assert from 'node:assert/strict'
 import { createElement } from 'react'
+import { SessionId } from '@deepseek-ai/dsh-session/types'
+import type { SessionListState, SessionSnapshot } from '@deepseek-ai/dsh-api-session-controller/client'
+import type { SessionStatusSnapshot } from '@deepseek-ai/dsh-client-ui-session/client'
+import type { SnapshotSelectorHook } from '@deepseek-ai/dsh-client-store'
 import { Context } from '../../../vendor/dsh/vendor/cordis/src/index.ts'
 import { LocaleRuntime } from '../../../vendor/dsh/packages/client/locale/src/client/index.ts'
 import { RemoteMock, ok as remoteOk, openStream } from '../../../vendor/dsh/packages/test-support/remote-mock/src/index.ts'
-import { ResearchStatusTab } from '../../../packages/deep-research-pack/src/client/research-status/ResearchStatusTab.tsx'
-import { ResearchGraphTab } from '../../../packages/deep-research-pack/src/client/research-graph/ResearchGraphTab.tsx'
+import { ResearchStatusTab, type ResearchStatusTabProps } from '../../../packages/deep-research-pack/src/client/research-status/ResearchStatusTab.tsx'
+import { ResearchGraphTab, type ResearchGraphTabProps } from '../../../packages/deep-research-pack/src/client/research-graph/ResearchGraphTab.tsx'
 import { browserRunSource } from '../../../packages/deep-research-pack/src/client/contract/run-source-browser.ts'
 import { createFollow } from '../../../packages/deep-research-pack/src/client/contract/session-follow.ts'
 import { en, zh } from '../../../packages/deep-research-pack/src/client/locales.ts'
 import { toolCall } from '../../fixtures/events.ts'
-import { flushUi, loadRtl } from '../client-dom-helpers.mjs'
+import { flushUi, loadRtl } from '../client-dom-helpers.ts'
 
 const { render, fireEvent, cleanup, act } = await loadRtl()
 
@@ -32,11 +36,27 @@ function makeDshTranslator(lang = 'zh') {
 
 const { t: tZh } = makeDshTranslator('zh')
 
+function stubAs<T>(partial: Partial<T>): T {
+  return partial as T
+}
+
+function selectorHookOf<T>(value: T): SnapshotSelectorHook<T> {
+  return <S>(sel: (s: T) => S): S => sel(value)
+}
+
+const emptySession = stubAs<SessionSnapshot>({})
+const emptySessions: SessionListState = { ids: [], byId: {}, phase: 'ready', projectionsBySession: {} }
+const emptyStatuses: SessionStatusSnapshot = new Map()
+const stubTabInfo = (): ReturnType<ResearchStatusTabProps['useTabInfo']> =>
+  stubAs<ReturnType<ResearchStatusTabProps['useTabInfo']>>({
+    tab: stubAs<ReturnType<ResearchStatusTabProps['useTabInfo']>['tab']>({ visible: true }),
+  })
+
 afterEach(() => {
   cleanup()
 })
 
-const BUNDLE_FILES = {
+const BUNDLE_FILES: Readonly<Record<string, string>> = {
   'drt_demo/question.md': '# 研究主题\n\n活流验证主题正文。\n',
   'drt_demo/leads.md': '# 线索\n\n- 线索一\n',
   'drt_demo/findings.md': '# 综合\n\n已交叉核实。\n',
@@ -55,7 +75,12 @@ const BUNDLE_FILES = {
   }),
 }
 
-const BUNDLE_DIRS = {
+interface MockDirEntry {
+  readonly name: string
+  readonly type: 'file' | 'directory'
+}
+
+const BUNDLE_DIRS: Readonly<Record<string, readonly MockDirEntry[]>> = {
   '': [{ name: 'drt_demo', type: 'directory' }],
   'drt_demo': [
     { name: 'question.md', type: 'file' },
@@ -73,37 +98,37 @@ const BUNDLE_DIRS = {
   'drt_demo/final': [{ name: 'v1.md', type: 'file' }],
 }
 
-const notFound = (detail) => ({ ok: false, error: { code: 'workspace-file/not-found', message: detail } })
-const snapshotFrame = (events) => ({ type: 'snapshot', records: events.map((event) => ({ event })) })
-const liveEventFrame = (event) => ({ type: 'event', event })
+const notFound = (detail: string) => ({ ok: false, error: { code: 'workspace-file/not-found', message: detail } })
+const snapshotFrame = (events: readonly unknown[]) => ({ type: 'snapshot', records: events.map(event => ({ event })) })
+const liveEventFrame = (event: unknown) => ({ type: 'event', event })
 
 /**
  * 直接把生产 `browserRunSource` 与 `createFollow` 挂在 DSH `RemoteMock` 真实 wire 协议上（零手写假适配器）。
  */
-function wireRemoteBundle(mock, { withReceipt = true } = {}) {
-  mock.unary('workspaceFiles/list', (_sid, rel) => {
-    const raw = String(rel ?? '').replace(/^\/+|\/+$/g, '')
+function wireRemoteBundle(mock: RemoteMock, { withReceipt = true }: { readonly withReceipt?: boolean } = {}) {
+  mock.unary('workspaceFiles/list', (_sid: unknown, rel: unknown) => {
+    const raw = (typeof rel === 'string' ? rel : '').replace(/^\/+|\/+$/g, '')
     const key = raw === '.' ? '' : raw
     const items = BUNDLE_DIRS[key]
     if (items === undefined) return notFound(`missing dir ${key}`)
-    const filtered = withReceipt ? items : items.filter((e) => e.name !== 'delivered.json')
+    const filtered = withReceipt ? items : items.filter(e => e.name !== 'delivered.json')
     return remoteOk({ entries: filtered })
   })
-  mock.unary('workspaceFiles/read', (_sid, rel) => {
-    const key = String(rel ?? '').replace(/^\/+/, '')
+  mock.unary('workspaceFiles/read', (_sid: unknown, rel: unknown) => {
+    const key = (typeof rel === 'string' ? rel : '').replace(/^\/+/, '')
     if (!withReceipt && key === 'drt_demo/delivered.json') return notFound(`missing file ${key}`)
     const text = BUNDLE_FILES[key]
     if (text === undefined) return notFound(`missing file ${key}`)
     return remoteOk({ text, lines: text.split('\n').length, eof: true, version: `${key}:v1` })
   })
-  mock.unary('workspaceFiles/stat', (_sid, rel) => {
-    const key = String(rel ?? '').replace(/^\/+/, '')
+  mock.unary('workspaceFiles/stat', (_sid: unknown, rel: unknown) => {
+    const key = (typeof rel === 'string' ? rel : '').replace(/^\/+/, '')
     if (!withReceipt && key === 'drt_demo/delivered.json') return notFound(`missing file ${key}`)
     if (BUNDLE_FILES[key] === undefined) return notFound(`missing file ${key}`)
     return remoteOk({ version: `${key}:v1` })
   })
 
-  const runSource = (sid) => browserRunSource(mock.remote.workspaceFiles, sid)
+  const runSource = (sid: SessionId) => browserRunSource(mock.remote.workspaceFiles, sid)
   const follow = createFollow(mock.remote)
   return { runSource, follow }
 }
@@ -120,25 +145,24 @@ test('W4 RemoteMock 活流推帧：deliverables/presented 推送即时点亮已�
   ]))
   const { runSource, follow } = wireRemoteBundle(mock, { withReceipt: false })
 
-  const { container } = render(createElement(ResearchStatusTab, {
-    sessionId: 's-live',
+  const { container } = render(createElement(ResearchStatusTab, stubAs<ResearchStatusTabProps>({
+    sessionId: SessionId('s-live'),
     t: tZh,
-    useSession: () => undefined,
-    useSessions: () => undefined,
-    useSessionStatus: () => undefined,
+    useTabInfo: stubTabInfo,
+    useSession: selectorHookOf(emptySession),
+    useSessions: selectorHookOf(emptySessions),
+    useSessionStatus: selectorHookOf(emptyStatuses),
     openFinal: () => {},
-    openOwner: () => {},
     revealStatusTab: () => {},
     follow,
     runSource,
-    visible: true,
-  }))
+  })))
 
   await mock.streams.opened('session/follow', 1)
   await flushUi(act)
 
   // 初始尚未收到 deliverables/presented：验证人性化活动行在场且零原始内部事件名泄漏
-  const activityToggle = [...container.querySelectorAll('button, [role="button"]')].find((b) => /研究活动流/.test(b.textContent ?? ''))
+  const activityToggle = [...container.querySelectorAll('button, [role="button"]')].find(b => /研究活动流/.test(b.textContent ?? ''))
   if (activityToggle !== undefined && container.querySelectorAll('[data-activity-row]').length === 0) {
     fireEvent.click(activityToggle)
     await flushUi(act)
@@ -177,19 +201,18 @@ test('W4 RemoteMock 活流故障与恢复：上游流死亡即时显示恢复指
   ]))
   const { runSource, follow } = wireRemoteBundle(mock, { withReceipt: false })
 
-  const { container } = render(createElement(ResearchStatusTab, {
-    sessionId: 's-stream-err',
+  const { container } = render(createElement(ResearchStatusTab, stubAs<ResearchStatusTabProps>({
+    sessionId: SessionId('s-stream-err'),
     t: tZh,
-    useSession: () => undefined,
-    useSessions: () => undefined,
-    useSessionStatus: () => undefined,
+    useTabInfo: stubTabInfo,
+    useSession: selectorHookOf(emptySession),
+    useSessions: selectorHookOf(emptySessions),
+    useSessionStatus: selectorHookOf(emptyStatuses),
     openFinal: () => {},
-    openOwner: () => {},
     revealStatusTab: () => {},
     follow,
     runSource,
-    visible: true,
-  }))
+  })))
 
   await mock.streams.opened('session/follow', 1)
   await flushUi(act)
@@ -219,8 +242,9 @@ test('W4 RemoteMock 活流故障与恢复：上游流死亡即时显示恢复指
   mock.assertNoUnmatched()
 })
 
-test('W4 RemoteMock 活流断连：session/follow fail 时 ResearchGraphTab 显性告警且有界重连（3 次即停）', async (t) => {
-  t.mock.timers.enable({ apis: ['setTimeout'] })
+test('W4 RemoteMock 活流断连：session/follow fail 时 ResearchGraphTab 显性告警且有界重连（3 次即停）', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  onTestFinished(() => { vi.useRealTimers() })
   const mock = RemoteMock.create()
   let opens = 0
   mock.stream('session/follow', (_args, handle) => {
@@ -229,15 +253,16 @@ test('W4 RemoteMock 活流断连：session/follow fail 时 ResearchGraphTab 显�
   })
   const { runSource, follow } = wireRemoteBundle(mock, { withReceipt: false })
 
-  const { container } = render(createElement(ResearchGraphTab, {
-    sessionId: 's-graph-drop',
+  const { container } = render(createElement(ResearchGraphTab, stubAs<ResearchGraphTabProps>({
+    sessionId: SessionId('s-graph-drop'),
     t: tZh,
-    useSession: () => undefined,
-    useSessions: () => undefined,
-    useSessionStatus: () => undefined,
+    useTabInfo: stubTabInfo,
+    useSession: selectorHookOf(emptySession),
+    useSessions: selectorHookOf(emptySessions),
+    useSessionStatus: selectorHookOf(emptyStatuses),
     runSource,
     follow,
-  }))
+  })))
 
   const flushMicrotasks = () => act(async () => {
     for (let i = 0; i < 6; i += 1) await Promise.resolve()
@@ -254,7 +279,7 @@ test('W4 RemoteMock 活流断连：session/follow fail 时 ResearchGraphTab 显�
   // 推进有界重连（2s × 5 次 tick）：最多重试 3 次（总计 4 次 open），不无限打网关
   for (let i = 0; i < 5; i += 1) {
     await act(async () => {
-      t.mock.timers.tick(2_000)
+      vi.advanceTimersByTime(2_000)
       for (let j = 0; j < 6; j += 1) await Promise.resolve()
     })
   }

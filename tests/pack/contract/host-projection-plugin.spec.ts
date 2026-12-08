@@ -10,7 +10,8 @@ import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { Context } from '../../../vendor/dsh/vendor/cordis/src/index.ts'
 import type { Agent } from '../../../vendor/dsh/packages/core/agent/src/index.ts'
-import { SessionId, SessionLogOffset, SessionSeq } from '../../../vendor/dsh/packages/core/session/src/index.ts'
+import { Session, SESSION_FORMAT_VERSION, SessionId, SessionLogOffset, SessionSeq } from '../../../vendor/dsh/packages/core/session/src/index.ts'
+import type {} from '../../../vendor/dsh/packages/team/agent-team/src/types.ts'
 import { ToolCallId } from '../../../vendor/dsh/packages/llm/llm/src/index.ts'
 import type {} from '../../../vendor/dsh/packages/deliverables/tool-present/src/types.ts'
 import { SessionProjectionRegistry } from '../../../vendor/dsh/packages/session/session-projection/src/index.ts'
@@ -49,6 +50,12 @@ function makeFakeSession(events: unknown[]) {
   }
 }
 
+interface ProjectionHandleStub {
+  stateOf: () => ResearchRunProjectionState
+  readerFor: () => () => ResearchRunProjectionState
+  dispose: () => Promise<void>
+}
+
 type CapturedResearchDef = ProjectionDefinition<'researchRun', ResearchRunProjectionState> & {
   stateVersion: number
   wire: {
@@ -83,13 +90,14 @@ test('host-projection ②：在真实 DSH SessionProjectionRegistry 上注册、
     registry.register = ((def: CapturedResearchDef) => {
       captured.push(def)
       return origRegister(def)
-    }) as typeof registry.register
+    })
 
     const hostFiber = ctx.plugin({ inject: [...inject], apply })
     await hostFiber.await()
     await Promise.resolve()
     assert.equal(captured.length, 1, 'host.apply 必须向真实 sessionProjections 注册 researchRun 单元')
     const def = captured[0]
+    assert.ok(def !== undefined)
     assert.equal(def.key, RESEARCH_RUN_PROJECTION_KEY)
     assert.equal(def.stateVersion, 1)
 
@@ -155,7 +163,11 @@ test('host-projection ③：stateSchema 与 viewSchema 严格 fail-closed（未�
     ctx.provide('sessionProjections', stubAs<SessionProjectionRegistry>({
       register: async (d: CapturedResearchDef) => {
         capturedDef = d
-        return { stateOf: () => stubAs<ResearchRunProjectionState>({}), readerFor: () => () => stubAs<ResearchRunProjectionState>({}), dispose: async () => {} }
+        return {
+          stateOf: () => stubAs<ResearchRunProjectionState>({}),
+          readerFor: () => () => stubAs<ResearchRunProjectionState>({}),
+          dispose: async () => {},
+        }
       },
     }))
     const fiber = ctx.plugin({ inject: [...inject], apply })
@@ -223,12 +235,12 @@ test('host-projection ③：stateSchema 与 viewSchema 严格 fail-closed（未�
 test('host-projection ④：异步 sessionProjections.register 晚于 fiber.dispose 解析时自动撤回，无 HMR 泄漏', async () => {
   const ctx = new Context()
   try {
-    let resolveRegister: ((handle: { stateOf: () => ResearchRunProjectionState; readerFor: () => () => ResearchRunProjectionState; dispose: () => Promise<void> }) => void) | undefined
+    let resolveRegister: ((handle: ProjectionHandleStub) => void) | undefined
     let handleDisposed = 0
     ctx.provide('sessionProjections', stubAs<SessionProjectionRegistry>({
-      register: (() => new Promise<{ stateOf: () => ResearchRunProjectionState; readerFor: () => () => ResearchRunProjectionState; dispose: () => Promise<void> }>((resolve) => {
+      register: (() => new Promise<ProjectionHandleStub>((resolve) => {
         resolveRegister = resolve
-      })) as SessionProjectionRegistry['register'],
+      })),
     }))
     const fiber = ctx.plugin({ inject: [...inject], apply })
     await fiber.await()
@@ -244,7 +256,7 @@ test('host-projection ④：异步 sessionProjections.register 晚于 fiber.disp
         handleDisposed += 1
       },
     })
-    await new Promise((r) => setTimeout(r, 10))
+    await new Promise(r => setTimeout(r, 10))
     assert.equal(handleDisposed, 1, 'fiber 先于 register 解析而卸载时，迟到句柄必须被自动 dispose')
   } finally {
     await ctx.fiber.dispose()
@@ -256,28 +268,44 @@ test('host-projection ⑤：仅 Lead 根会话自动启用 Agent Teams（method-
   try {
     const calls: Array<{ id: string; enabled: boolean }> = []
     const presetBySession = new Map<string, string | undefined>()
-    ctx.provide('agentTeams', stubAs<Context['agentTeams']>({
+    interface AgentTeamsStub {
+      isEnabled: () => boolean
+      setEnabled: (agent: Agent, enabled: boolean) => Promise<void>
+    }
+    ctx.provide('agentTeams', stubAs<AgentTeamsStub>({
       isEnabled: () => false,
       setEnabled: async (agent: Agent, enabled: boolean) => {
         calls.push({ id: agent.id, enabled })
       },
     }))
     ctx.provide('agentPresets', stubAs<Context['agentPresets']>({
-      presetForSession: (session: { id: string; header?: { agentPreset?: string } }) => presetBySession.get(session.id) ?? session.header?.agentPreset ?? null,
+      presetForSession: (session: { id: string; header?: { agentPreset?: string } }) =>
+        presetBySession.get(session.id) ?? session.header?.agentPreset ?? null,
     }))
 
     const fiber = ctx.plugin({ inject: [...inject], apply })
     await fiber.await()
 
-    const makeAgent = (id: string, { preset, origin, events = [] }: { preset?: string; origin?: 'subagent'; events?: readonly unknown[] }): Agent => {
+    const makeAgent = (id: string, { preset, origin, seed }: {
+      preset?: string
+      origin?: 'subagent'
+      seed?: (session: Session) => void
+    }): Agent => {
       if (preset !== undefined) presetBySession.set(id, preset)
+      const session = Session.create(SessionId(id), [], {
+        version: SESSION_FORMAT_VERSION,
+        id: SessionId(id),
+        createdAt: 0,
+        cwd: '/tmp/ws',
+        isSeeded: false,
+        delegationDepth: 0,
+        ...(preset === undefined ? {} : { agentPreset: preset }),
+        ...(origin === undefined ? {} : { origin }),
+      })
+      seed?.(session)
       return stubAs<Agent>({
         id: SessionId(id),
-        session: stubAs<Agent['session']>({
-          id: SessionId(id),
-          header: stubAs<Agent['session']['header']>({ id: SessionId(id), agentPreset: preset, ...(origin === undefined ? {} : { origin }) }),
-          snapshotEvents: () => events as ReturnType<Agent['session']['snapshotEvents']>,
-        }),
+        session,
       })
     }
 
@@ -290,10 +318,13 @@ test('host-projection ⑤：仅 Lead 根会话自动启用 Agent Teams（method-
     // 4) subagent（即使 preset=lead）→ 绝不开启
     await ctx.serial('agent/created', { agent: makeAgent('s-sub-1', { preset: 'lead', origin: 'subagent' }), source: 'startup' })
     // 5) 历史 0.2.1 Lead 恢复（无 team/mode 事件）→ 自动开启
-    await ctx.serial('agent/created', { agent: makeAgent('s-lead-legacy', { preset: 'lead', events: [{ type: 'turn/start', seq: 0 }] }), source: 'resume' })
+    await ctx.serial('agent/created', {
+      agent: makeAgent('s-lead-legacy', { preset: 'lead', seed: s => s.append('turn/start', { turn: 1 }) }),
+      source: 'resume',
+    })
     // 6) 显式关过 team/mode: false 的 Lead 恢复 → 尊重关闭，不翻回 true
     await ctx.serial('agent/created', {
-      agent: makeAgent('s-lead-off', { preset: 'lead', events: [{ type: 'team/mode', seq: 0, data: { enabled: false } }] }),
+      agent: makeAgent('s-lead-off', { preset: 'lead', seed: s => s.append('team/mode', { enabled: false }) }),
       source: 'resume',
     })
 

@@ -11,86 +11,96 @@
 // （= 伪造成正在写）→ 第 2 例必须红（实测 not ok，其余 6 例仍绿）；还原 → 7/7 绿。
 // 实现前本文件首跑红（checks/lib/channel/rebuild-guard.mjs 缺席），实现后转绿。
 // 守卫对象 = BUG-009（重启不终局化挂起的 ask），故"开回合但长时间静默"不算在飞。
-import { test } from 'node:test';
-import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { inFlightBlockersOf, rebuildDecision } from '../../../checks/lib/channel/rebuild-guard.mjs';
+import { test } from 'vitest'
+import assert from 'node:assert/strict'
+import { mkdtempSync, mkdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { inFlightBlockersOf, rebuildDecision } from '../../../checks/lib/channel/rebuild-guard.mjs'
 
-const GROUP = '--Users-example-ai_dsh_deep_research-research-workspace--';
+const GROUP = '--Users-example-ai_dsh_deep_research-research-workspace--'
+
+interface MockSessionSpec {
+  events: object[]
+  ageMs: number
+  raw?: string
+}
 
 /**
  * @param {Record<string, { events: object[], ageMs: number, raw?: string }>} sessions
  *   sessionId → 日志形状与 mtime 年龄。
  */
-function fixture(sessions) {
-  const root = mkdtempSync(join(tmpdir(), 'rebuild-guard-'));
-  const group = join(root, GROUP);
-  mkdirSync(group, { recursive: true });
-  const now = Date.now();
+function fixture(sessions: Record<string, MockSessionSpec>) {
+  const root = mkdtempSync(join(tmpdir(), 'rebuild-guard-'))
+  const group = join(root, GROUP)
+  mkdirSync(group, { recursive: true })
+  const now = Date.now()
   for (const [id, spec] of Object.entries(sessions)) {
-    const dir = join(group, id);
-    mkdirSync(dir, { recursive: true });
-    const log = join(dir, 'session.v4.jsonl');
-    const text = spec.raw ?? spec.events.map((event) => JSON.stringify(event)).join('\n') + '\n';
-    writeFileSync(log, text);
-    const at = (now - spec.ageMs) / 1000;
-    utimesSync(log, at, at);
+    const dir = join(group, id)
+    mkdirSync(dir, { recursive: true })
+    const log = join(dir, 'session.v4.jsonl')
+    const text = spec.raw ?? spec.events.map(event => JSON.stringify(event)).join('\n') + '\n'
+    writeFileSync(log, text)
+    const at = (now - spec.ageMs) / 1000
+    utimesSync(log, at, at)
   }
-  return { root, now };
+  return { root, now }
 }
 
 test('在写回合（mtime 近 + turn/start 未配 end）→ 挡', () => {
-  const { root, now } = fixture({ s1: { events: [{ type: 'turn/start' }], ageMs: 5_000 } });
+  const { root, now } = fixture({ s1: { events: [{ type: 'turn/start' }], ageMs: 5_000 } })
   try {
-    const blockers = inFlightBlockersOf({ sessionsRoot: root, now });
-    assert.equal(blockers.length, 1);
-    assert.equal(blockers[0].sessionId, 's1');
-    assert.equal(blockers[0].reason, 'active-turn');
-  } finally { rmSync(root, { recursive: true, force: true }); }
-});
+    const blockers = inFlightBlockersOf({ sessionsRoot: root, now })
+    assert.equal(blockers.length, 1)
+    const blocker = blockers[0]
+    assert.ok(blocker !== undefined)
+    assert.equal(blocker.sessionId, 's1')
+    assert.equal(blocker.reason, 'active-turn')
+  } finally { rmSync(root, { recursive: true, force: true }) }
+})
 
 test('停着的开回合（HITL 挂着，mtime 老）→ 不挡（重启不终局化挂起 ask，BUG-009）', () => {
-  const { root, now } = fixture({ s2: { events: [{ type: 'turn/start' }, { type: 'tool/call' }], ageMs: 3 * 3600_000 } });
+  const { root, now } = fixture({ s2: { events: [{ type: 'turn/start' }, { type: 'tool/call' }], ageMs: 3 * 3600_000 } })
   try {
-    assert.deepEqual(inFlightBlockersOf({ sessionsRoot: root, now }), []);
-  } finally { rmSync(root, { recursive: true, force: true }); }
-});
+    assert.deepEqual(inFlightBlockersOf({ sessionsRoot: root, now }), [])
+  } finally { rmSync(root, { recursive: true, force: true }) }
+})
 
 test('已收口回合（turn/end 在场）→ 永不挡，无论多新', () => {
-  const { root, now } = fixture({ s3: { events: [{ type: 'turn/start' }, { type: 'turn/end' }], ageMs: 1_000 } });
+  const { root, now } = fixture({ s3: { events: [{ type: 'turn/start' }, { type: 'turn/end' }], ageMs: 1_000 } })
   try {
-    assert.deepEqual(inFlightBlockersOf({ sessionsRoot: root, now }), []);
-  } finally { rmSync(root, { recursive: true, force: true }); }
-});
+    assert.deepEqual(inFlightBlockersOf({ sessionsRoot: root, now }), [])
+  } finally { rmSync(root, { recursive: true, force: true }) }
+})
 
 test('刚写过但读不出的日志 → 保守挡（不把读失败折成"没有回合"）', () => {
-  const { root, now } = fixture({ s4: { events: [], ageMs: 2_000, raw: '{"type":"turn/start"}\n{not json\n' } });
+  const { root, now } = fixture({ s4: { events: [], ageMs: 2_000, raw: '{"type":"turn/start"}\n{not json\n' } })
   try {
-    const blockers = inFlightBlockersOf({ sessionsRoot: root, now });
-    assert.equal(blockers.length, 1);
-    assert.equal(blockers[0].reason, 'unreadable');
-  } finally { rmSync(root, { recursive: true, force: true }); }
-});
+    const blockers = inFlightBlockersOf({ sessionsRoot: root, now })
+    assert.equal(blockers.length, 1)
+    const blocker = blockers[0]
+    assert.ok(blocker !== undefined)
+    assert.equal(blocker.reason, 'unreadable')
+  } finally { rmSync(root, { recursive: true, force: true }) }
+})
 
 test('读不出但已经很久没写 → 不挡（旧坏尾巴不是在飞证据）', () => {
-  const { root, now } = fixture({ s5: { events: [], ageMs: 3 * 3600_000, raw: '{not json\n' } });
+  const { root, now } = fixture({ s5: { events: [], ageMs: 3 * 3600_000, raw: '{not json\n' } })
   try {
-    assert.deepEqual(inFlightBlockersOf({ sessionsRoot: root, now }), []);
-  } finally { rmSync(root, { recursive: true, force: true }); }
-});
+    assert.deepEqual(inFlightBlockersOf({ sessionsRoot: root, now }), [])
+  } finally { rmSync(root, { recursive: true, force: true }) }
+})
 
 test('sessions 根缺席 → 空清单（未开过会话的 home 是合法形态）', () => {
-  assert.deepEqual(inFlightBlockersOf({ sessionsRoot: '/nonexistent/rebuild-guard-fixture', now: Date.now() }), []);
-});
+  assert.deepEqual(inFlightBlockersOf({ sessionsRoot: '/nonexistent/rebuild-guard-fixture', now: Date.now() }), [])
+})
 
 test('判决：无阻碍放行 / 有阻碍拒绝 / --rebuild 显式放行且仍点名', () => {
-  assert.deepEqual(rebuildDecision([]), { allowed: true, reason: 'idle' });
-  const blocked = rebuildDecision([{ sessionId: 's1', group: GROUP, mtimeMs: 1, reason: 'active-turn' }]);
-  assert.equal(blocked.allowed, false);
-  assert.equal(blocked.reason, 'in-flight');
-  const forced = rebuildDecision([{ sessionId: 's1', group: GROUP, mtimeMs: 1, reason: 'active-turn' }], { force: true });
-  assert.equal(forced.allowed, true);
-  assert.equal(forced.reason, 'forced');
-});
+  assert.deepEqual(rebuildDecision([]), { allowed: true, reason: 'idle' })
+  const blocked = rebuildDecision([{ sessionId: 's1', group: GROUP, mtimeMs: 1, reason: 'active-turn' }])
+  assert.equal(blocked.allowed, false)
+  assert.equal(blocked.reason, 'in-flight')
+  const forced = rebuildDecision([{ sessionId: 's1', group: GROUP, mtimeMs: 1, reason: 'active-turn' }], { force: true })
+  assert.equal(forced.allowed, true)
+  assert.equal(forced.reason, 'forced')
+})

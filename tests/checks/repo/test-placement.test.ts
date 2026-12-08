@@ -7,7 +7,7 @@
 // 旧平铺样例 / 未知 owner / 二级目录 / 错后缀逐条红；`tests/checks/gates/` 也红（gates 回归属 tests/run）。
 // 负例留证 2026-11-17：BUG-216——旧串 `\.(?:mjs|cjs)$` 让 `.ts/.tsx/.js` 助手零规则落位；
 // 红配方 = 把 `.ts` 从 SUPPORT_EXT 删掉（`.ts` 助手用例红），或删未知扩展名兜底（`.py` 用例红）。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import {
   CHECK_OWNERS, CLIENT_SUBS, COCKPIT_LIB_DOMAINS, PACK_SURFACES, RUN_OWNERS,
@@ -15,17 +15,17 @@ import {
 } from '../../../checks/lib/repo/test-placement.mjs'
 
 const good = [
-  'tests/run/gates/plan-card.spec.mjs',
-  'tests/run/shared/frontmatter.spec.mjs',
-  'tests/cockpit/lib/run/present-version.spec.mjs',
-  'tests/cockpit/client/research-tabs.spec.mjs',
-  'tests/cockpit/client/method-library/method-library-views.spec.mjs',
-  'tests/cockpit/shared/i18n.spec.mjs',
+  'tests/run/gates/plan-card.spec.ts',
+  'tests/run/shared/frontmatter.spec.ts',
+  'tests/cockpit/lib/run/present-version.spec.ts',
+  'tests/cockpit/client/research-tabs.spec.ts',
+  'tests/cockpit/client/method-library/method-library-views.spec.ts',
+  'tests/cockpit/shared/i18n.spec.ts',
   'tests/pack/contract/export-shape.spec.ts',
   'tests/pack/scripts/presets.spec.ts',
   'tests/contracts/verdict-conformance.spec.ts',
-  'tests/checks/shared/test-lanes.test.mjs',
-  'tests/checks/repo/doc-counts.test.mjs',
+  'tests/checks/shared/test-lanes.test.ts',
+  'tests/checks/repo/doc-counts.test.ts',
   'tests/vendor/bundle-composition.vendor.spec.ts',
   'tests/run/gates/plan-card.spec.ts',
   'tests/cockpit/client/research-final/brief-view.spec.tsx',
@@ -40,40 +40,44 @@ test('合法落点全集零问题（BUG-191 负控）', () => {
   assert.ok(good.length >= 10, '防空语料：合法样本过少')
   assert.deepEqual(placementIssues(good), [])
   assert.equal(isTestFile('tests/pack/preset-helpers.ts'), false)
-  assert.equal(isTestFile('checks/lib/test-infra/x.spec.mjs'), false)
+  assert.equal(isTestFile('checks/lib/test-infra/x.spec.ts'), false)
+  assert.equal(isTestFile('tests/run/gates/legacy.spec.mjs'), false)
+  assert.equal(isTestFile('tests/checks/repo/legacy.test.mjs'), false)
 })
 
-test('未知子树/深度/平铺根逐条点名（BUG-191）', () => {
-  const cases = [
-    ['tests/cockpit/misc/zz-place-probe.spec.mjs', /未知落点.*misc/],
-    ['tests/pack/misc/zz-place-probe.spec.mjs', /未知落点.*misc/],
-    ['tests/cockpit/lib/zz-place-probe.spec.mjs', /必须再有 domain/],
-    ['tests/cockpit/client/misc/zz-place-probe.spec.mjs', /未知 client 子目录 misc/],
-    ['tests/cockpit/shared/nested/zz-place-probe.spec.mjs', /只收平铺 spec/],
-    ['tests/run/misc/zz-place-probe.spec.mjs', /未知 owner misc/],
-    ['tests/checks/nested/zz-place-probe.test.mjs', /未知 owner nested/],
-    ['tests/checks/gates/zz-place-probe.test.mjs', /未知 owner gates——.*tests\/run/],
-    ['tests/checks/zz-place-probe.test.mjs', /必须再有 owner 目录/],
-    ['tests/checks/repo/deep/zz-place-probe.test.mjs', /未知深度/],
-    ['tests/checks/repo/zz-place-probe.spec.mjs', /只收 \*\.test\./],
+test('未知子树/深度/平铺根与旧 .mjs 后缀逐条点名（BUG-191 / ts-02）', () => {
+  const cases: ReadonlyArray<[string, RegExp]> = [
+    ['tests/cockpit/misc/zz-place-probe.spec.ts', /未知落点.*misc/],
+    ['tests/pack/misc/zz-place-probe.spec.ts', /未知落点.*misc/],
+    ['tests/cockpit/lib/zz-place-probe.spec.ts', /必须再有 domain/],
+    ['tests/cockpit/client/misc/zz-place-probe.spec.ts', /未知 client 子目录 misc/],
+    ['tests/cockpit/shared/nested/zz-place-probe.spec.ts', /只收平铺 spec/],
+    ['tests/run/misc/zz-place-probe.spec.ts', /未知 owner misc/],
+    ['tests/checks/nested/zz-place-probe.test.ts', /未知 owner nested/],
+    ['tests/checks/gates/zz-place-probe.test.ts', /未知 owner gates——.*tests\/run/],
+    ['tests/checks/zz-place-probe.test.ts', /必须再有 owner 目录/],
+    ['tests/checks/repo/deep/zz-place-probe.test.ts', /未知深度/],
     ['tests/checks/repo/zz-place-probe.spec.ts', /只收 \*\.test\./],
-    ['tests/contracts/nested/zz-place-probe.spec.mjs', /只收平铺 \*\.spec\./],
     ['tests/contracts/nested/zz-place-probe.spec.ts', /只收平铺 \*\.spec\./],
-    ['tests/vendor/nested/zz-place-probe.vendor.spec.mjs', /只收平铺 \*\.vendor\.spec\./],
     ['tests/vendor/nested/zz-place-probe.vendor.spec.ts', /只收平铺 \*\.vendor\.spec\./],
     ['tests/cockpit/client/misc/zz-place-probe.spec.tsx', /未知 client 子目录 misc/],
-    ['tests/pack/contract/nested/zz-place-probe.spec.mjs', /只收平铺 spec/],
-    ['tests/run/analyze/deep/zz.spec.mjs', /未知深度/],
-    ['tests/run/gates/a/b/c/x.spec.mjs', /未知深度/],
-    ['tests/cockpit/lib/run/deep/x.spec.mjs', /未知深度/],
-    ['tests/cockpit/client/defaults/deep/x.spec.mjs', /未知深度/],
-    ['tests/zz-place-probe.spec.mjs', /tests\/ 根不得平铺测试/],
-    ['tests/misc/zz-place-probe.spec.mjs', /未知测试域 misc/],
+    ['tests/pack/contract/nested/zz-place-probe.spec.ts', /只收平铺 spec/],
+    ['tests/run/analyze/deep/zz.spec.ts', /未知深度/],
+    ['tests/run/gates/a/b/c/x.spec.ts', /未知深度/],
+    ['tests/cockpit/lib/run/deep/x.spec.ts', /未知深度/],
+    ['tests/cockpit/client/defaults/deep/x.spec.ts', /未知深度/],
+    ['tests/zz-place-probe.spec.ts', /tests\/ 根不得平铺测试/],
+    ['tests/misc/zz-place-probe.spec.ts', /未知测试域 misc/],
+    ['tests/run/gates/legacy.spec.mjs', /未知扩展名不得静默落位/],
+    ['tests/checks/repo/legacy.test.mjs', /未知扩展名不得静默落位/],
+    ['tests/vendor/legacy.vendor.spec.mjs', /未知扩展名不得静默落位/],
   ]
   for (const [path, pattern] of cases) {
     const issues = placementIssues([path])
     assert.equal(issues.length, 1, `${path} 应恰好命中一条落点规则，实得：${issues.join(' | ')}`)
-    assert.match(issues[0], pattern, `${path} 的报因不可判：${issues[0]}`)
+    const firstIssue = issues[0]
+    assert.ok(firstIssue !== undefined)
+    assert.match(firstIssue, pattern, `${path} 的报因不可判：${firstIssue}`)
   }
 })
 
@@ -85,27 +89,23 @@ test('已知闭集本身可判且非空（防空语料）', () => {
   assert.ok(PACK_SURFACES.length >= 6)
 })
 
-// 非测试模块进闭集（2026-11-17 审计）：tests/ 下的读取缝/助手此前不在任何 glob、也不在落点判据里，
-// 后缀与落点可任意漂移；规则 = tests/<domain>/…-helpers.<ext>。扩展名闭集 = mjs/cjs/ts/tsx/js，
-// 未知扩展名兜底红（BUG-216：只认 .mjs/.cjs 时 .ts/.tsx/.js 助手零规则落位）。
-test('非测试模块：落点与 -helpers.<ext> 后缀（审计 2026-11-17 / BUG-216）', () => {
-  const cases = [
-    ['tests/pack/zz-support.mjs', /-helpers\.<ext> 结尾/],
-    ['tests/run/gates/zz-support.cjs', /-helpers\.<ext> 结尾/],
+// 非测试模块进闭集（ts-02 收口）：扩展名闭集收敛为 ts/tsx，未知扩展名及旧 `.mjs`/`.cjs`/`.js` 均兜底红（BUG-216）。
+test('非测试模块：落点与 -helpers.<ext> 后缀（审计 2026-11-17 / BUG-216 / ts-02）', () => {
+  const cases: ReadonlyArray<[string, RegExp]> = [
     ['tests/pack/zz-support.ts', /-helpers\.<ext> 结尾/],
     ['tests/pack/zz-support.tsx', /-helpers\.<ext> 结尾/],
-    ['tests/pack/zz-support.js', /-helpers\.<ext> 结尾/],
-    ['tests/zz-support-helpers.mjs', /根不得平铺非测试模块/],
+    ['tests/zz-support-helpers.ts', /根不得平铺非测试模块/],
+    ['tests/pack/zz-support-helpers.mjs', /未知扩展名不得静默落位/],
+    ['tests/run/gates/zz-support-helpers.cjs', /未知扩展名不得静默落位/],
+    ['tests/pack/zz-support-helpers.js', /未知扩展名不得静默落位/],
     ['tests/pack/zz-probe.py', /未知扩展名不得静默落位/],
     ['tests/pack/sub/zz-probe.rs', /未知扩展名不得静默落位/],
   ]
   for (const [path, pattern] of cases) assert.match(placementIssues([path])[0] ?? '', pattern, `${path} 未按预期报红`)
   for (const path of [
-    'tests/pack/zz-support-helpers.mjs',
     'tests/pack/zz-support-helpers.ts',
     'tests/pack/zz-support-helpers.tsx',
-    'tests/pack/zz-support-helpers.js',
-    'tests/run/gates/zz-support-helpers.mjs',
+    'tests/run/gates/zz-support-helpers.ts',
     'tests/AGENTS.md',
     'tests/INDEX.generated.md',
   ]) assert.deepEqual(placementIssues([path]), [], `${path} 应合法`)
@@ -114,7 +114,9 @@ test('非测试模块：落点与 -helpers.<ext> 后缀（审计 2026-11-17 / BU
 })
 
 test('EXP-009 未知域下的 -helpers 支撑模块也必须报未知测试域', () => {
-  const issues = placementIssues(['tests/unknown-domain/foo-helpers.mjs'])
+  const issues = placementIssues(['tests/unknown-domain/foo-helpers.ts'])
   assert.equal(issues.length, 1, '未知域下的支撑模块不得静默放行')
-  assert.match(issues[0], /未知测试域/)
+  const firstIssue = issues[0]
+  assert.ok(firstIssue !== undefined)
+  assert.match(firstIssue, /未知测试域/)
 })

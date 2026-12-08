@@ -14,7 +14,7 @@
 // 把 `matchingHeadingLines` 的 `wellFormed` 过滤去掉 → 后缀组红；还原 → 绿。
 // 矩阵刻意不叫 `*-conformance.spec.mjs`（文件名会触发 guard-red-record 的留证义务）；BUG 号只
 // 出现在本块，不写进测试标题——标题是命题，不是场景描述。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { foldLibrary, parseMethodHeading } from '../../../../packages/deep-research-pack/src/lib/method-library/library-fold.ts'
 import { upsertMethodEntry } from '../../../../packages/deep-research-pack/src/lib/method-library/method-library-write.ts'
@@ -25,7 +25,7 @@ const GAP = ['', ' ', '\t', '\u3000', '  '] // 124/128：无空白、半角、�
 const SUFFIX = ['', ' [草稿]'] // 138：未识别后缀
 
 const BODY = '\n- 找来源: a\n- 怎么核实: b\n- 报告怎么写: c\n- 不承诺: d\n'
-const HEADINGS = []
+const HEADINGS: Array<{ text: string; malformed: boolean }> = []
 for (const bracket of BRACKET) {
   for (const order of ORDER) {
     for (const gap of GAP) {
@@ -45,29 +45,31 @@ test('同源：每个标题变体在 fold 与 upsert 里都是同一个条目', 
     const lib = `${text}${BODY}`
     const folded = foldLibrary(lib)
     assert.equal(folded.length, 1, `fold 应只认一个条目：${JSON.stringify(text)}`)
-    assert.equal(folded[0].name, '方法', `fold 名称错：${JSON.stringify(text)}`)
-    assert.equal(folded[0].provenance, '来源', `fold provenance 错：${JSON.stringify(text)}`)
-    assert.equal(folded[0].isDefault, true, `fold 默认标记错：${JSON.stringify(text)}`)
-    assert.equal(folded[0].sections.source, 'a', `fold 分区错：${JSON.stringify(text)}`)
+    const first = folded[0]!
+    assert.equal(first.name, '方法', `fold 名称错：${JSON.stringify(text)}`)
+    assert.equal(first.provenance, '来源', `fold provenance 错：${JSON.stringify(text)}`)
+    assert.equal(first.isDefault, true, `fold 默认标记错：${JSON.stringify(text)}`)
+    assert.equal(first.sections.source, 'a', `fold 分区错：${JSON.stringify(text)}`)
 
     if (malformed) {
       assert.equal(parseMethodHeading(text)?.wellFormed, false, `未识别后缀应标灰：${JSON.stringify(text)}`)
       assert.throws(
-        () => upsertMethodEntry(lib, folded[0]),
+        () => upsertMethodEntry(lib, first),
         /不可识别/,
         `未识别后缀必须 fail-loud，不得新建幽灵条目：${JSON.stringify(text)}`,
       )
       continue
     }
 
-    const { text: next, action } = upsertMethodEntry(lib, folded[0])
+    const { text: next, action } = upsertMethodEntry(lib, first)
     assert.equal(action, 'updated', `同一标题再写一次被判为新条目：${JSON.stringify(text)}`)
     const after = foldLibrary(next)
     assert.equal(after.length, 1, `upsert 复制了条目：${JSON.stringify(text)}`)
-    assert.equal(after[0].name, '方法', `upsert 后名称漂移：${JSON.stringify(text)}`)
-    assert.equal(after[0].provenance, '来源', `upsert 后 provenance 漂移：${JSON.stringify(text)}`)
-    assert.equal(after[0].isDefault, true, `upsert 后默认标记漂移：${JSON.stringify(text)}`)
-    assert.equal(after[0].sections.report, 'c', `upsert 后分区漂移：${JSON.stringify(text)}`)
+    const afterFirst = after[0]!
+    assert.equal(afterFirst.name, '方法', `upsert 后名称漂移：${JSON.stringify(text)}`)
+    assert.equal(afterFirst.provenance, '来源', `upsert 后 provenance 漂移：${JSON.stringify(text)}`)
+    assert.equal(afterFirst.isDefault, true, `upsert 后默认标记漂移：${JSON.stringify(text)}`)
+    assert.equal(afterFirst.sections.report, 'c', `upsert 后分区漂移：${JSON.stringify(text)}`)
   }
 })
 
@@ -77,7 +79,7 @@ test('负控：未识别后缀不会被 fold 当作可改写行', () => {
   const folded = foldLibrary(lib)
   assert.equal(folded.length, 1)
   assert.equal(parseMethodHeading(head)?.wellFormed, false)
-  assert.throws(() => upsertMethodEntry(lib, folded[0]), /不可识别/)
+  assert.throws(() => upsertMethodEntry(lib, folded[0]!), /不可识别/)
 })
 
 // 负例留证 2026-11-14：BUG-167——旧实现下 ZWSP/软连字符等 \p{Cf} 留在 name 里，
@@ -88,7 +90,7 @@ test('身份归一：Unicode 格式字符不制造同名幽灵条目（BUG-167�
   const entry = { name: '方法', provenance: null, isDefault: false, sections, legacyText: null }
   for (const ch of ['\u200B', '\u00AD', '\u2060', '\u200E', '\u180E']) {
     const lib = `## 方法${ch}（来源）${BODY}`
-    assert.equal(foldLibrary(lib)[0].name, '方法', `fold 名称应剥掉 ${JSON.stringify(ch)}`)
+    assert.equal(foldLibrary(lib)[0]?.name, '方法', `fold 名称应剥掉 ${JSON.stringify(ch)}`)
     const { text, action } = upsertMethodEntry(lib, entry)
     assert.equal(action, 'updated', `${JSON.stringify(ch)} 不应造新条目`)
     assert.equal(foldLibrary(text).length, 1, `${JSON.stringify(ch)} upsert 后条目数`)
@@ -116,7 +118,7 @@ test('段身份：重复/未知段必须不可改写，写路径 fail-loud 不�
     assert.equal(parseMethodHeading(head)?.wellFormed, false, `应判不可改写：${head}`)
     const lib = `${head}${BODY}`
     assert.throws(() => upsertMethodEntry(lib, entry), /不可识别|规范化|重名/, `${head} 不得静默重写`)
-    assert.equal(foldLibrary(lib)[0].name, '方法', `${head} 的名称仍可读（只拒绝改写）`)
+    assert.equal(foldLibrary(lib)[0]?.name, '方法', `${head} 的名称仍可读（只拒绝改写）`)
   }
   // 正例：首个 provenance + 唯一默认标记仍可改写，不丢段。
   const good = `## 方法（来源1）〔默认偏好〕${BODY}`

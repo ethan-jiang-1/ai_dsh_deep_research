@@ -42,10 +42,32 @@ import { resolveSessionQuery, sessionMetaOf, formatReplaySummary } from '../../c
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const argv = process.argv.slice(2);
-const opt = (name, fallback = undefined) => {
+/**
+ * @overload
+ * @param {string} name
+ * @returns {string | undefined}
+ */
+/**
+ * @overload
+ * @param {string} name
+ * @param {string} fallback
+ * @returns {string}
+ */
+/**
+ * @overload
+ * @param {string} name
+ * @param {null} fallback
+ * @returns {string | null}
+ */
+/**
+ * @param {string} name
+ * @param {string | null} [fallback]
+ * @returns {string | null | undefined}
+ */
+function opt(name, fallback = undefined) {
   const i = argv.indexOf(`--${name}`);
   return i >= 0 && argv[i + 1] !== undefined && !argv[i + 1].startsWith('--') ? argv[i + 1] : fallback;
-};
+}
 const flag = (name) => argv.includes(`--${name}`);
 const VALUE_FLAGS = new Set(['--group', '--port', '--url', '--out', '--wait-ms']);
 const positional = argv.filter((a, i) => !a.startsWith('--') && !VALUE_FLAGS.has(argv[i - 1]));
@@ -55,6 +77,11 @@ const HOME = process.env.DSH_HOME ? resolve(process.env.DSH_HOME) : null;
 const WAIT_MS = Number(opt('wait-ms', '2500'));
 const AS_JSON = flag('json');
 
+/**
+ * @param {number} code
+ * @param {string} msg
+ * @returns {never}
+ */
 const fail = (code, msg) => {
   console.error(`session-replay: ${msg}`);
   process.exit(code);
@@ -168,7 +195,7 @@ try {
     for (let i = 0; i < 12; i++) {
       const done = await page.evaluate(() => {
         if (document.querySelector('[data-sidebar-right-open]') !== null) return true;
-        const b = document.querySelector('[aria-label="Open right sidebar"]');
+        const b = /** @type {HTMLElement | null} */ (document.querySelector('[aria-label="Open right sidebar"]'));
         if (b === null) return false;
         b.click();
         return false;

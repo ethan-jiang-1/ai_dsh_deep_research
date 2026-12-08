@@ -8,7 +8,7 @@
 // not-in-needs 例红；把 heredoc 跳过删掉 → heredoc 例红。
 // 负例留证 2026-11-14：BUG-172 / BUG-177——删掉 step `if: false` / `continue-on-error` 过滤或
 //   不剥离 `${{ }}` 外壳 → skipped/continued 例假绿或 `${{ always() }}` 例假红；还原 → 绿。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -59,7 +59,7 @@ test('parseWorkflow：jobs 键含下划线/大写，needs 与 on: 键集合可�
   const workflow = parseWorkflow(SYNTHETIC)
   assert.deepEqual(jobIds(workflow), ['keyless', 'deploy', 'orphan', 'all-checks-passed'])
   assert.deepEqual(eventKeys(workflow), ['workflow_dispatch', 'pull_request_target'])
-  const aggregate = workflow.jobs.find((job) => job.id === 'all-checks-passed')
+  const aggregate = workflow.jobs.find(job => job.id === 'all-checks-passed')
   assert.ok(aggregate !== undefined)
   assert.deepEqual(aggregate.needs, ['keyless', 'deploy'])
   assert.deepEqual(eventKeys(parseWorkflow('on: [push, workflow_dispatch]\n')), ['push', 'workflow_dispatch'])
@@ -67,7 +67,10 @@ test('parseWorkflow：jobs 键含下划线/大写，needs 与 on: 键集合可�
 })
 
 test('executedSmokeFiles：只计 needs 内、无跳过条件、run 里真实 node 执行的文件（BUG-172）', () => {
-  assert.deepEqual([...executedSmokeFiles(SYNTHETIC)].sort(), ['real.e2e.mjs', 'second.e2e.mjs'])
+  assert.deepEqual(
+    [...executedSmokeFiles(SYNTHETIC)].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)),
+    ['real.e2e.mjs', 'second.e2e.mjs'],
+  )
   assert.deepEqual([...executedSmokeFiles('jobs:\n  keyless:\n    steps:\n      - run: node checks/smoke/x.e2e.mjs\n')], [],
     '无 all-checks-passed = 没有 CI 证据（fail-closed）')
   assert.deepEqual([...executedSmokeFiles('nonsense')], [], '解析不出 jobs = 空集，不猜')
@@ -84,9 +87,18 @@ test('真实工作流：ci ∪ nightly 覆盖必需 smoke；重冒烟必须在�
   assert.ok(!executed.has('l4-lite.e2e.mjs'), '真模型档不在 keyless CI 执行面')
   // 2026-11-16 频率分层：慢证据进 nightly（每日 + 手动），push 门禁只留 keyless；
   // 但两条重冒烟必须在某个 CI 工作流里执行，且 registry 标 ci——不许无声消失。
-  const registry = JSON.parse(readFileSync(join(ROOT, 'checks', 'smoke', 'registry.json'), 'utf8'))
-  for (const file of ['client-load.entry.mjs', 'snapshot-replay.entry.mjs']) {
-    assert.equal(registry[file]?.tier, 'nightly', `${file} 在 nightly 执行面时必须 registry 标 nightly（push 面与夜间面可区分）`)
+  const registryRaw: unknown = JSON.parse(readFileSync(join(ROOT, 'checks', 'smoke', 'registry.json'), 'utf8'))
+  if (typeof registryRaw !== 'object' || registryRaw === null || Array.isArray(registryRaw)) {
+    assert.fail('checks/smoke/registry.json must be an object')
+  }
+  const clientLoadEntry = 'client-load.entry.mjs' in registryRaw ? registryRaw['client-load.entry.mjs'] : undefined
+  const snapshotReplayEntry = 'snapshot-replay.entry.mjs' in registryRaw ? registryRaw['snapshot-replay.entry.mjs'] : undefined
+  for (const [file, entry] of [
+    ['client-load.entry.mjs', clientLoadEntry],
+    ['snapshot-replay.entry.mjs', snapshotReplayEntry],
+  ] as const) {
+    const tier = typeof entry === 'object' && entry !== null && 'tier' in entry ? entry.tier : undefined
+    assert.equal(tier, 'nightly', `${file} 在 nightly 执行面时必须 registry 标 nightly（push 面与夜间面可区分）`)
   }
 })
 test('表达式归一：${{ }} 外壳不改变 always/true/false 语义（step / continue-on-error / job，BUG-177）', () => {
@@ -100,7 +112,7 @@ test('表达式归一：${{ }} 外壳不改变 always/true/false 语义（step /
   for (const coe of ['true', '${{ true }}']) assert.deepEqual([...executedSmokeFiles(wf('', coe))], [], `coe ${coe}`)
   for (const coe of ['false', '${{ false }}']) assert.deepEqual([...executedSmokeFiles(wf('', coe))], ['foo.e2e.mjs'], `coe ${coe}`)
 
-  const job = (cond) => `jobs:\n  smoke:\n    if: ${cond}\n    steps:\n      - run: node checks/smoke/foo.e2e.mjs\n  all-checks-passed:\n    needs: [smoke]\n`
+  const job = (cond: string): string => `jobs:\n  smoke:\n    if: ${cond}\n    steps:\n      - run: node checks/smoke/foo.e2e.mjs\n  all-checks-passed:\n    needs: [smoke]\n`
   for (const cond of ['always()', '${{ always() }}', 'true']) assert.deepEqual([...executedSmokeFiles(job(cond))], ['foo.e2e.mjs'], `job if ${cond}`)
   for (const cond of ['false', '${{ false }}', 'failure()']) assert.deepEqual([...executedSmokeFiles(job(cond))], [], `job if ${cond}`)
 })
@@ -135,7 +147,7 @@ test('表达式外层：引号 / YAML 行尾注释 / ${{ }} 组合都要归一�
 })
 
 test('shell 短路 / 多位数退出码 / 取反 / 多行 pipefail 失败后不计执行（BUG-187）', () => {
-  const wf = (run) => `on:\n  workflow_dispatch:\njobs:\n  smoke:\n    steps:\n      - name: s\n        run: ${run}\n  all-checks-passed:\n    needs: [smoke]\n`
+  const wf = (run: string): string => `on:\n  workflow_dispatch:\njobs:\n  smoke:\n    steps:\n      - name: s\n        run: ${run}\n  all-checks-passed:\n    needs: [smoke]\n`
   for (const run of [
     'false && node checks/smoke/foo.e2e.mjs',
     'exit 10 && node checks/smoke/foo.e2e.mjs',
@@ -154,7 +166,7 @@ test('shell 短路 / 多位数退出码 / 取反 / 多行 pipefail 失败后不�
 })
 
 test('YAML 畸形或重复键 fail-closed（不静默取一个 job 凑绿）', () => {
-  const dup = `on: push\njobs:\n  smoke:\n    steps:\n      - run: node checks/smoke/foo.e2e.mjs\n  smoke:\n    if: false\n    steps:\n      - run: echo noop\n  all-checks-passed:\n    needs: [smoke]\n`
+  const dup = 'on: push\njobs:\n  smoke:\n    steps:\n      - run: node checks/smoke/foo.e2e.mjs\n  smoke:\n    if: false\n    steps:\n      - run: echo noop\n  all-checks-passed:\n    needs: [smoke]\n'
   assert.deepEqual([...executedSmokeFiles(dup)], [])
 })
 
@@ -164,7 +176,9 @@ test('写入侧规范 run: 门：真实 ci.yml 与 model-smoke.yml 零违规，�
     assert.deepEqual(ciWorkflowRunProblems(content, file), [], `${file} 必须满足规范 smoke run: 形状`)
   }
   const clientUiText = readFileSync(join(ROOT, '.github', 'workflows', 'client-ui.yml'), 'utf8')
-  const clientUiKeys = eventKeys(parseWorkflow(clientUiText))
+  const clientUiWorkflow = parseWorkflow(clientUiText)
+  assert.deepEqual(eventKeys(clientUiWorkflow), clientUiWorkflow.events)
+  const clientUiKeys = clientUiWorkflow.events
   assert.ok(clientUiKeys.includes('push') && clientUiKeys.includes('pull_request') && clientUiKeys.includes('workflow_dispatch'),
     `client-ui.yml 必须由 push/pull_request/workflow_dispatch 触发：${clientUiKeys.join(', ')}`)
   assert.ok(!clientUiKeys.includes('pull_request_target'), 'client-ui.yml 禁止 pull_request_target')
@@ -198,20 +212,22 @@ test('on: flow mapping / key 前空格（BUG-190）', () => {
 // 负例留证 2026-12-07：共享同一 actions/cache key 的工作流若 path 集合不同（实测 ci.yml 漏 vendor/*/lib，
 // nightly/client-ui 漏 apps/*/lib 且共用 vendor-v2-<sha>），先跑的工作流会污染缓存键导致后跑工作流缺件。
 // 红配方：删掉任一工作流里的 vendor/dsh/vendor/*/lib 或 vendor/dsh/apps/*/lib → 本用例红。
-function extractVendorCaches(ymlText) {
-  const caches = []
+function extractVendorCaches(ymlText: string): Array<{ key: string; paths: string[] }> {
+  const caches: Array<{ key: string; paths: string[] }> = []
   const lines = ymlText.split('\n')
   for (let i = 0; i < lines.length; i++) {
-    if (!/uses:\s*actions\/cache@/.test(lines[i])) continue
-    const indent = lines[i].match(/^(\s*)/)[1].length
-    let key = null
-    const paths = []
+    const startLine = lines[i]
+    if (startLine === undefined || !/uses:\s*actions\/cache@/.test(startLine)) continue
+    const indent = (startLine.match(/^(\s*)/)?.[1] ?? '').length
+    let key: string | null = null
+    const paths: string[] = []
     let inPath = false
     let pathIndent = -1
     for (let j = i + 1; j < lines.length; j++) {
       const line = lines[j]
+      if (line === undefined) break
       if (line.trim() === '' || line.trim().startsWith('#')) continue
-      const curIndent = line.match(/^(\s*)/)[1].length
+      const curIndent = (line.match(/^(\s*)/)?.[1] ?? '').length
       if (curIndent <= indent && /^\s*-\s/.test(line)) break
       if (curIndent < indent) break
       if (/^\s*path:\s*\|/.test(line)) {
@@ -227,9 +243,9 @@ function extractVendorCaches(ymlText) {
         inPath = false
       }
       const keyMatch = /^\s*key:\s*(.+?)\s*$/.exec(line)
-      if (keyMatch !== null) key = keyMatch[1]
+      if (keyMatch !== null && keyMatch[1] !== undefined) key = keyMatch[1]
     }
-    if (key !== null && paths.some((p) => p.startsWith('vendor/dsh/'))) {
+    if (key !== null && paths.some(p => p.startsWith('vendor/dsh/'))) {
       caches.push({ key, paths: [...paths].sort() })
     }
   }
@@ -238,8 +254,8 @@ function extractVendorCaches(ymlText) {
 
 test('CI vendor 缓存键路径一致性：共享同一 vendor cache key 的工作流必须缓存完全一致的产物集合', () => {
   const workflowsDir = join(ROOT, '.github', 'workflows')
-  const files = readdirSync(workflowsDir).filter((f) => f.endsWith('.yml')).sort()
-  const byKey = new Map()
+  const files = readdirSync(workflowsDir).filter(f => f.endsWith('.yml')).sort()
+  const byKey = new Map<string, Array<{ file: string; paths: string[] }>>()
   let totalVendorCaches = 0
   for (const file of files) {
     const text = readFileSync(join(workflowsDir, file), 'utf8')
@@ -254,12 +270,14 @@ test('CI vendor 缓存键路径一致性：共享同一 vendor cache key 的工�
   }
   assert.ok(totalVendorCaches >= 4, `防空语料：只扫描到 ${totalVendorCaches} 处 vendor 缓存块（预期 >= 4）`)
   for (const [key, entries] of byKey) {
-    const baseline = JSON.stringify(entries[0].paths)
+    const first = entries[0]
+    assert.ok(first !== undefined)
+    const baseline = JSON.stringify(first.paths)
     for (const item of entries.slice(1)) {
       assert.equal(
         JSON.stringify(item.paths),
         baseline,
-        `共享缓存键 ${key} 的路径集漂移：${entries[0].file} vs ${item.file}`,
+        `共享缓存键 ${key} 的路径集漂移：${first.file} vs ${item.file}`,
       )
     }
   }

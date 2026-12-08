@@ -1,7 +1,7 @@
 // run-lock — 原子建锁与陈旧接管（BUG-073）。
 // 负例留证 2026-11-12：BUG-073——修复前 mkdir 后补写 owner.json，创建窗口内并发者会接管并
 // 被创建者覆盖属主。还原法 = acquireRunLock 改回「mkdirSync(lockDir) + writeFileSync(owner.json)」。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -9,17 +9,21 @@ import { tmpdir } from 'node:os'
 import { acquireRunLock, lockOwnerPid, releaseRunLock } from '../../../checks/lib/harness/run-lock.mjs'
 
 const makeRoot = () => mkdtempSync(join(tmpdir(), 'run-lock-'))
-const ownerFile = (lock) => JSON.parse(readFileSync(join(lock, 'owner.json'), 'utf8'))
+const ownerFile = (lock: string): { readonly pid: unknown } => {
+  const parsed: unknown = JSON.parse(readFileSync(join(lock, 'owner.json'), 'utf8'))
+  assert.ok(typeof parsed === 'object' && parsed !== null && 'pid' in parsed)
+  return parsed
+}
 
 test('BUG-073 建锁原子：锁出现时 owner.json 已在，二次拿锁被拒', () => {
   const root = makeRoot()
   const lock = join(root, 'a.lock')
-  const busy = []
+  const busy: Array<number | null> = []
   try {
-    assert.equal(acquireRunLock({ lockDir: lock, onBusy: (pid) => busy.push(pid) }), true)
+    assert.equal(acquireRunLock({ lockDir: lock, onBusy: pid => busy.push(pid) }), true)
     assert.equal(existsSync(join(lock, 'owner.json')), true, '锁目录出现时必须自带 owner.json')
     assert.equal(ownerFile(lock).pid, process.pid)
-    assert.equal(acquireRunLock({ lockDir: lock, onBusy: (pid) => busy.push(pid) }), false)
+    assert.equal(acquireRunLock({ lockDir: lock, onBusy: pid => busy.push(pid) }), false)
     assert.deepEqual(busy, [process.pid], '第二实例应看到存活属主')
     assert.equal(ownerFile(lock).pid, process.pid, '第二次尝试不得覆盖属主')
     assert.equal(releaseRunLock(lock), true)
@@ -83,8 +87,8 @@ test('存活外部属主：拿锁被拒、onBusy 给 pid、owner 文件不被覆
     mkdirSync(lock)
     const body = JSON.stringify({ pid: process.ppid, at: new Date().toISOString() })
     writeFileSync(join(lock, 'owner.json'), body)
-    const busy = []
-    assert.equal(acquireRunLock({ lockDir: lock, onBusy: (pid) => busy.push(pid) }), false)
+    const busy: Array<number | null> = []
+    assert.equal(acquireRunLock({ lockDir: lock, onBusy: pid => busy.push(pid) }), false)
     assert.deepEqual(busy, [process.ppid], '外部存活属主必须原样报给 onBusy')
     assert.equal(readFileSync(join(lock, 'owner.json'), 'utf8'), body, '失败路径不得改写别人的 owner')
   } finally { rmSync(root, { recursive: true, force: true }) }
@@ -116,8 +120,8 @@ test('EXP-055 acquireRunLock：存活 .takeover 互斥锁阻断二次陈旧接�
     mkdirSync(lock)
     mkdirSync(takeover)
     writeFileSync(join(takeover, 'owner.json'), JSON.stringify({ pid: process.ppid, at: new Date().toISOString() }))
-    const busy = []
-    assert.equal(acquireRunLock({ lockDir: lock, onBusy: (pid) => busy.push(pid) }), false, '另一进程持有 .takeover 时禁止删 lockDir 重命名')
+    const busy: Array<number | null> = []
+    assert.equal(acquireRunLock({ lockDir: lock, onBusy: pid => busy.push(pid) }), false, '另一进程持有 .takeover 时禁止删 lockDir 重命名')
     assert.equal(existsSync(lock), true)
     assert.equal(busy.length, 1)
   } finally { rmSync(root, { recursive: true, force: true }) }

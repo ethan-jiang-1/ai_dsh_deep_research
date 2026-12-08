@@ -100,7 +100,7 @@
 | L2 冷启动 | 独立环境/bootstrap 改动 | `source tools/env.sh && node checks/smoke/cold-start.entry.mjs`（独立 home/profile/端口/state；MCP 关闭；DSH 0.2.2 内置原生 Agent Teams） |
 | L2 发布面/显示面 | 清单字段、locale/icon、市场索引、安装文档取向 | `node checks/smoke/lifecycle.entry.mjs`（market.json 过 DSH 校验器 → 装 tarball → 本包行 dump → 真启动 → `readPluginMeta` 四行显示面 → remove 回落；缺 `_dist` 产物 exit 2） |
 | L2 首启 | startup/client 恢复/首屏/StartCard 改动 | `node checks/smoke/product-boot.entry.mjs`（纯 `dsh --profile deep-research` + 真 Web + 浏览器；工作区会话、首屏、目录按钮；无模型；缺前置 exit 2） |
-| L3 领域 | 方法论/preset 内容改动 | 映射表审查（contracts/methodology-mapping.md 对账）+ `node --import tsx/esm --test tests/checks/analyze/evaluation-contract.test.mjs` |
+| L3 领域 | 方法论/preset 内容改动 | 映射表审查（contracts/methodology-mapping.md 对账）+ `node --import tsx/esm --test tests/checks/analyze/evaluation-contract.test.ts` |
 | L4 交付 | 里程碑级 | `source tools/env.sh && node checks/smoke/l4-lite.e2e.mjs`（真模型档：需 `DEEPSEEK_API_KEY`，未 source 自拒）/ 完整 run（授权范围） |
 
 **source 口径**：fresh clone 首次跑 L0 前先 `source tools/env.sh`（激活 pre-commit；此后幂等）。表中标 source 的命令必须 source；`lifecycle.entry` / `product-boot.entry` 自行设定 home、不依赖 source；`checks/run-gates/` 的 `evidence-audit` / `run-accept` 与 `probes/analyze/` 的 `plan-card-stats` / `provider-error-stats` 需要 source（见命令块注记）。
@@ -117,11 +117,11 @@
 |---|---|---|---|---|---|
 | 改 preset 结构（角色/工具行/roster 接线；新增 skill 文件按下行） | pack 源 `presets/` | **`render-overlay` 先于 L1**（L1 挂的是 overlay，不是 pack 源） | L0 + L1 | 行为/发布集变才写 Note | 全部 preset 真挂载绿 + 文档同步 |
 | 改 persona / skill / 手册文本（模型可见） | pack 源（`presets/`、`workers/`、`content/`） | `render-overlay` 先于 L1 → L1 → snapshot-replay B 层（CI `snapshot-replay` job 自动跑；本地 `--layers a,b` 定向；细则 = 表后脚注①）→ 重启 run 通道（web 缓存 boot 时文本） | L0 + L1 + L4-lite | 同上 | 真模型档证据 + L1 绿 + CI B 绿 |
-| **改驾驶舱**（观察面 client 面——`src/client/` 套件，[构成正本](../contracts/client-ui.md)） | `src/client/` + tsconfig include + `dsh.client.inject` + keyed 字面量进 `keys.ts` + 唯一门面与高危接缝约束（禁 `t` 进异步 `useEffect` deps、`onClick` 禁误接 Event、跨宿主 CSS 进 `COCKPIT_HOST_OVERRIDE_SELECTORS`）+ **可见文案 zh/en 键**（步骤 = [changing-ui-copy](../../.agents/skills/changing-ui-copy/SKILL.md)） | `pnpm test`（含 `browser-plugin.spec.mjs`、`cockpit-truth-matrix.spec.mjs`、`ui-perturbation-contract.spec.mjs`、`host-capability-matrix.spec.mjs` 与 `semantic-guardrails.test.mjs`）→ `pnpm build` → `client-load.entry`（通用物理几何、活 DOM 选择器命中率与 `@media print`；PR 触及由 `.github/workflows/client-ui.yml` 门禁；改挂起再跑 `client-hitl.entry`；改英文主 tab CSS 宽度再跑 `cockpit-locale.entry`） | L0 + client-load.entry（CSS 截断加跑 cockpit-locale.entry） | 同上 | 快速装配/扰动/矩阵与真浏览器物理几何全绿 |
+| **改驾驶舱**（观察面 client 面——`src/client/` 套件，[构成正本](../contracts/client-ui.md)） | `src/client/` + tsconfig include + `dsh.client.inject` + keyed 字面量进 `keys.ts` + 唯一门面与高危接缝约束（禁 `t` 进异步 `useEffect` deps、`onClick` 禁误接 Event、跨宿主 CSS 进 `COCKPIT_HOST_OVERRIDE_SELECTORS`）+ **可见文案 zh/en 键**（步骤 = [changing-ui-copy](../../.agents/skills/changing-ui-copy/SKILL.md)） | `pnpm test`（含 `browser-plugin.spec.ts`、`cockpit-truth-matrix.spec.ts`、`ui-perturbation-contract.spec.ts`、`host-capability-matrix.spec.ts` 与 `semantic-guardrails.test.ts`）→ `pnpm build` → `client-load.entry`（通用物理几何、活 DOM 选择器命中率与 `@media print`；PR 触及由 `.github/workflows/client-ui.yml` 门禁；改挂起再跑 `client-hitl.entry`；改英文主 tab CSS 宽度再跑 `cockpit-locale.entry`） | L0 + client-load.entry（CSS 截断加跑 cockpit-locale.entry） | 同上 | 快速装配/扰动/矩阵与真浏览器物理几何全绿 |
 | 改 `src/lib/` 纯函数 / 类型面（pack 两半的编译面） | 对应 `src/lib` / `src/client` 类型位 | `pnpm typecheck` → `pnpm test`（typecheck 前置 = vendor 构建产物在场） | L0 + typecheck | 同上 | typecheck + 对应测试绿 |
 | **新增/修改机器判据**（门禁/审计/交付决定从散文里判值） | 设计卡 `## 判据形状` + 判据测试（不变量+矩阵） | 先写变异矩阵（红）→ 实现 → L0 | L0 + 判据测试 | 判据形状 + 反证 | 歧义会红 + 矩阵绿 |
 | 加 / 改机械门禁（步骤 = [writing-a-gate](../../.agents/skills/writing-a-gate/SKILL.md)） | `context.mjs` gates 数组 + 该域 `verify/gates/<域>.mjs` + `pnpm docs:gen` 刷新 `gates-ledger.generated.md`（案例表有增删再动 `gates-cases.mjs`） | **注入回归红 → 还原 → 绿** → `gates.e2e --gate=<改的门禁>` | L0 + `gates.e2e --gate=<改的门禁>`（日常只跑该门禁的案例；全量 = 发布档，见下） | 带反证记录 | 红证实跑 + `gate-ledger-sync` 绿 + `--gate` 绿 |
-| 改 run 通道工具 / 审计门（run-driver / boot-run / watch-run / hitl-answer / run-dashboard / evidence-audit / node-gate / schema-scan / snapshot-replay） | 对应 `checks/` / `tools/` / `probes/` 脚本 | 启动 owner、公开入口或锁变更另跑 `node checks/smoke/channel-start.e2e.mjs`（dev-only 真进程；影响触发，不进默认回归或 nightly） | L0 + 对应 `tests/<domain>/*.spec.mjs` 契约测试必跑（用例即其反证记录） | 判据变更才写 Note | 对应契约测试及适用进程 smoke 绿 |
+| 改 run 通道工具 / 审计门（run-driver / boot-run / watch-run / hitl-answer / run-dashboard / evidence-audit / node-gate / schema-scan / snapshot-replay） | 对应 `checks/` / `tools/` / `probes/` 脚本 | 启动 owner、公开入口或锁变更另跑 `node checks/smoke/channel-start.e2e.mjs`（dev-only 真进程；影响触发，不进默认回归或 nightly） | L0 + 对应 `tests/<domain>/*.spec.ts` 契约测试必跑（用例即其反证记录） | 判据变更才写 Note | 对应契约测试及适用进程 smoke 绿 |
 | 改 checks/lib 支撑模块 / dev 基建本体（`lib/*.mjs`、env.sh、render-overlay） | 支撑模块 + 其**全部消费方**（消费面 grep：roles.mjs 的角色枚举消费方、render-overlay → `overlay-fresh`、run-state → watch-run/hitl-answer/run-dashboard） | 消费方门禁在同 diff 复跑 | L0 + lib 对应契约测试 | 判据变更才写 Note | 消费方门禁与契约测试绿 |
 | 查/加探针（真实边界单点证据） | `probes/` 头注 + `probes/INDEX.generated.md` | `node probes/_index.mjs --write` → 跑探针本体 | L0 + 目标探针（真模型档需凭据） | 头注/索引变更才写 | 索引门绿 + 探针红→绿 |
 | 改研究工作区手册 / 模板（结构性调整：模板增删 / 路径与格式修正；**手册正文文本 = 模型可见，走上行〔改 persona / skill / 手册文本〕**） | `packages/deep-research-pack/content/` | 无生成器 | L0 + `content-shape` | — | `content-shape` 绿 |
@@ -172,8 +172,8 @@ bash tools/build/bootstrap.sh                  # 同上，缺件时执行 submod
 bash tools/build/vendor-build.sh              # vendor 树构建（换 pin 后必做：--clean 清陈旧产物；tsc host/client + typert 产物 + client bundle + host 半补建 + 前端壳重建——0.1.7 起启动依赖构建产物）
 pnpm verify                           # L0 结构门禁（keyless，收尾必跑）
 pnpm test                             # L0 keyless 聚合 = test:spec + test:checks（layering ④ 钉形状）
-pnpm test:spec                        # 进程内 spec（tests/{run,cockpit,pack,contracts}/**/*.spec.mjs）
-pnpm test:checks                      # 门禁自身（tests/checks/*/*.test.mjs）
+pnpm test:spec                        # 进程内 spec（tests/{run,cockpit,pack,contracts}/**/*.spec.{ts,tsx}）
+pnpm test:checks                      # 门禁自身（tests/checks/*/*.test.ts）
 pnpm test:e2e                         # 真进程车道（registry lane=e2e，默认 tier=ci；--all 带 dev-only）
 pnpm test:entry                       # 真浏览器/profile/tarball 车道（lane=entry）
 pnpm test:vendor                      # vendor 源码契约（组合层 + 设置 schema；根 tsconfig 的源映射，无需 vendor 构建）
@@ -185,7 +185,7 @@ node checks/smoke/preset.e2e.mjs         # L1 预检（keyless）；DSH_SMOKE_RE
 cd packages/deep-research-pack && pnpm build   # pack 双半构建（tsc -b . + tsdown → lib/index.js + lib/client.js——观察面 client 面，D18）
 node --import tsx/esm checks/smoke/client-load.entry.mjs    # 观察面 client 面真浏览器加载（keyless：boot web + headless chromium——插件零失败 + 页签与渐进面硬断言；渐进面断言 = 磁盘侧绑定会话的真值对账；失败留 png/html/console/meta 现场；无窗口内交付目标 = exit 2 SKIP；主机不健康 = exit 2 NOT-RUN（预检；失败时连接死亡同判，判据 = lib/host-health））
 node --import tsx/esm checks/smoke/client-load.entry.mjs --seed tests/fixtures/client-load-home --port 3109   # 干净机器/CI：用种子夹具自建 home（会话 + 已交付 bundle；不依赖 dev home/凭据），CI job `client-load` 跑的就是这条
-node --import tsx/esm checks/smoke/cockpit-locale.entry.mjs   # 观察面英文真实 CSS 宽度截断验证（S30 主 tab 完整可读，scrollWidth ≤ clientWidth）；en locale overlay，dev-only；先 build；exit 1（原 S1–S29 已下沉进 pnpm test 的 cockpit-truth-matrix.spec.mjs）
+node --import tsx/esm checks/smoke/cockpit-locale.entry.mjs   # 观察面英文真实 CSS 宽度截断验证（S30 主 tab 完整可读，scrollWidth ≤ clientWidth）；en locale overlay，dev-only；先 build；exit 1（原 S1–S29 已下沉进 pnpm test 的 cockpit-truth-matrix.spec.ts）
 node probes/browser/cdp-probe.mjs '<gui-url>' --open-session '<标题>' --open-status --expect-face '<文本>' [--expect-no-leak '<文本>'] [--ask '<消息>'] [--screenshot <path>]   # 交互探针（裸 CDP，借鉴 ai_dsh_loop_advisor）：Playwright actionability 被 DSH UI 挡死时的交互驱动工具——JS 派发点击/输入，JSON 判决；--ask = 完整交互环（输入→发送→等回复）。老会话可能要先在 GUI 里让它进侧栏近列表
 node checks/smoke/release.entry.mjs        # L2 真实安装形状：pack→干净 profile→plugin add→安装域冒烟；无模型调用，安装模式跳过模型就绪检查
 node checks/smoke/cold-start.entry.mjs     # L2 冷启动：独立 DSH_DEV_HOME/profile/端口/state；MCP 关闭；到浏览器面 GREEN
@@ -265,7 +265,7 @@ fresh clone 一次性准备（submodule / `pnpm install` / `source tools/env.sh`
 
 ## 5. 密钥
 
-- 独立真模型档 = `tests/checks/shared/smoke-contract.test.mjs` 的 REAL_MODEL 闭集（成员以测试为准；`tools/record/record-role-fixture.mjs` 是单独录制工具，完整 run 属 L4）；手动 CI 通道 = `.github/workflows/model-smoke.yml`（`workflow_dispatch`；缺 secret 由脚本 preflight exit 2 硬失败；不进 PR）。
+- 独立真模型档 = `tests/checks/shared/smoke-contract.test.ts` 的 REAL_MODEL 闭集（成员以测试为准；`tools/record/record-role-fixture.mjs` 是单独录制工具，完整 run 属 L4）；手动 CI 通道 = `.github/workflows/model-smoke.yml`（`workflow_dispatch`；缺 secret 由脚本 preflight exit 2 硬失败；不进 PR）。
   调用凭据可在开发 home 配置（根 [AGENTS §硬红线](../../AGENTS.md)）。CDP `--ask` 按当前会话档位；
   永不提交密钥；
 - L1 真挂载无模型调用、无凭据可跑；L2 安装验收无模型调用并使用 `--install-only`，默认 doctor 仍检查凭据在场；

@@ -29,6 +29,8 @@ import type {
   ClientSessionsSeam,
   ClientUiWorkspaceSeam,
 } from '../../packages/deep-research-pack/src/client/contract/dsh-seam.ts'
+
+export type { ClientSessionRowSeam }
 import type { WorkspacesLike } from '../../packages/deep-research-pack/src/client/contract/workspace-boot.ts'
 import {
   RESEARCH_SHELL_LEADING_SLOT,
@@ -138,7 +140,12 @@ export interface DshClientBenchOptions {
   readonly sessions?: SessionsListState
   /** 初始 workspaces 状态；传入即提供 `ctx.workspaces`。 */
   readonly workspaces?: {
-    readonly items: readonly { readonly workspaceId?: string; readonly title?: string; readonly path: string; readonly sessionIds?: readonly string[] }[]
+    readonly items: ReadonlyArray<{
+      readonly workspaceId?: string
+      readonly title?: string
+      readonly path: string
+      readonly sessionIds?: readonly string[]
+    }>
     readonly archivedSessionIds?: readonly string[]
     readonly pinnedSessionIds?: readonly string[]
     readonly phase?: 'ready' | 'pending'
@@ -199,7 +206,7 @@ function createRealLayoutStoreInstance(viewportWidth: number) {
 export async function createDshClientBench(options: DshClientBenchOptions = {}): Promise<DshClientBench> {
   const ctx = new Context()
   const rawCtx = ctx as unknown as RawBenchContext
-  const cordisCtx = ctx as unknown as ConstructorParameters<typeof LocaleRuntime>[0]
+  const cordisCtx = ctx
   const disposers: Array<() => void> = []
 
   const locale = new LocaleRuntime(cordisCtx)
@@ -236,14 +243,14 @@ export async function createDshClientBench(options: DshClientBenchOptions = {}):
   const layoutInstance = createRealLayoutStoreInstance(options.viewportWidth ?? 1280)
   const panelInfo: HostObservable<PanelInfo> = {
     getSnapshot: () => layoutInstance.getSnapshot().panelInfo,
-    subscribe: (listener) => layoutInstance.subscribe(listener),
+    subscribe: listener => layoutInstance.subscribe(listener),
   }
   const layout = new LayoutController(
     layoutInstance.actions,
-    (id) => slots.entries('main').some((entry) => entry.options.key === id),
+    id => slots.entries('main').some(entry => entry.options.key === id),
     panelInfo,
   )
-  disposers.push(() => layout.dispose())
+  disposers.push(() =>{  layout.dispose() })
   rawCtx.provide('layout', layout)
   const dPanelHook = rawSlots.provideRoot({ hooks: { panelInfo: layout.panelInfo } })
   disposers.push(dPanelHook)

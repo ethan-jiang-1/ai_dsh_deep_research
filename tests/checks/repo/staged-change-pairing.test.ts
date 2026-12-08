@@ -2,7 +2,7 @@
 // 反证：删掉任一分支（归档卡↔Note / expected↔lastRewrite / 修复卡↔代码），下方对应用例变绿。
 // 负例留证 2026-11-14：BUG-189——旧实现用目录前缀 startsWith 对账改动路径，`checks/lib/` 会命中
 //   任意同目录暂存文件；现只收精确文件路径（退回目录前缀 → 目录例变绿）。
-import test from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { parseStagedChanges, stagedChangePairingProblems } from '../../../checks/lib/repo/staged-change-pairing.mjs'
 
@@ -10,18 +10,26 @@ const CARD = '_backlog/_archived/settled_issues/2026-11-13-x.md'
 const NOTE = 'notes/implemented/2026-11-13-x.md'
 const cardText = `---\nstatus: 已结\nopened: 2026-11-13\n---\n\n# X\n> 状态：已结 ｜ 可关闭：是\n> 去向：implemented — [Note](../../../${NOTE})\n`
 
-const harness = (files) => {
+const harness = (files: Map<string, string>) => {
   // 修复卡的 guard 默认住 tests/checks/fix.test.mjs（含对应 BUG-900/BUG-901 守卫声明）。
-  const map = new Map([['tests/checks/fix.test.mjs', "test('probe BUG-900 BUG-901', () => {})\n"], ...files])
-  return { read: (rel) => (map.has(rel) ? map.get(rel) : null), exists: (rel) => map.has(rel) }
+  const map = new Map<string, string>([['tests/checks/fix.test.mjs', "test('probe BUG-900 BUG-901', () => {})\n"], ...files])
+  return { read: (rel: string): string | null => map.get(rel) ?? null, exists: (rel: string): boolean => map.has(rel) }
 }
 
-const changes = (rows) => rows.map(([status, ...paths]) => ({ status, paths }))
+const changes = (rows: Array<[string, ...string[]]>) => rows.map(([status, ...paths]) => ({ status, paths }))
+
+const firstOf = (items: string[]): string => {
+  const first = items[0]
+  assert.ok(first !== undefined)
+  return first
+}
 
 test('解析 name-status：M / A / R（两段路径）', () => {
   const parsed = parseStagedChanges('M\ta.md\nA\tb.md\nR100\told.md\tnew.md\nD\tc.md\n')
-  assert.deepEqual(parsed.map((entry) => entry.status), ['M', 'A', 'R100', 'D'])
-  assert.deepEqual(parsed[2].paths, ['old.md', 'new.md'])
+  assert.deepEqual(parsed.map(entry => entry.status), ['M', 'A', 'R100', 'D'])
+  const renamed = parsed[2]
+  assert.ok(renamed !== undefined)
+  assert.deepEqual(renamed.paths, ['old.md', 'new.md'])
 })
 
 test('归档卡 + 去向 Note 同暂存集 → 绿；只有卡 → 红', () => {
@@ -30,7 +38,7 @@ test('归档卡 + 去向 Note 同暂存集 → 绿；只有卡 → 红', () => {
   assert.deepEqual(green, [])
   const red = stagedChangePairingProblems({ staged: changes([['R100', 'old/x.md', CARD]]), ...harness(files) })
   assert.equal(red.length, 1)
-  assert.match(red[0], /同变更/)
+  assert.match(firstOf(red), /同变更/)
 })
 
 test('归档卡的去向是 inline code 也认；指向 notes/ 以外的目标不判', () => {
@@ -55,7 +63,7 @@ test('去向行链接后附带反引号注释或链接文本含反引号时仍�
     ...harness(new Map([[CARD, trailingCodeCard]])),
   })
   assert.equal(red1.length, 1, '链接后的反引号 `docs/` 不得遮蔽前面真正的 Note 链接')
-  assert.match(red1[0], /notes\/rejected\/architecture\/2026-12-04-foo\.md/)
+  assert.match(firstOf(red1), /notes\/rejected\/architecture\/2026-12-04-foo\.md/)
 
   const green1 = stagedChangePairingProblems({
     staged: changes([['A', CARD], ['A', rejNote]]),
@@ -69,7 +77,7 @@ test('去向行链接后附带反引号注释或链接文本含反引号时仍�
     ...harness(new Map([[CARD, codeInLinkTextCard]])),
   })
   assert.equal(red2.length, 1, '链接文本内的反引号不得遮蔽该链接的目标路径')
-  assert.match(red2[0], /notes\/rejected\/architecture\/2026-12-04-foo\.md/)
+  assert.match(firstOf(red2), /notes\/rejected\/architecture\/2026-12-04-foo\.md/)
 
   const codeFirstCard = `---\nstatus: 已结\nopened: 2026-12-04\n---\n\n# Foo\n> 状态：已结 ｜ 可关闭：是\n> 去向：implemented — \`${NOTE}\`（关联 [合同](../../../docs/policy.md)）\n`
   const red3 = stagedChangePairingProblems({
@@ -77,7 +85,7 @@ test('去向行链接后附带反引号注释或链接文本含反引号时仍�
     ...harness(new Map([[CARD, codeFirstCard]])),
   })
   assert.equal(red3.length, 1, '行内代码目标在前、说明链接在后时仍锁住行内代码目标')
-  assert.match(red3[0], /notes\/implemented\/2026-11-13-x\.md/)
+  assert.match(firstOf(red3), /notes\/implemented\/2026-11-13-x\.md/)
 
   // 前置非路径反引号（如 `rejected` / `foo`）不得遮蔽后续 Note 链接
   const leadingCodeCard = `---\nstatus: 已结\nopened: 2026-12-04\n---\n\n# Foo\n> 状态：已结 ｜ 可关闭：是\n> 去向：\`rejected\` — 否决 \`foo\`，见 [否决 Note](../../../${rejNote})\n`
@@ -86,7 +94,7 @@ test('去向行链接后附带反引号注释或链接文本含反引号时仍�
     ...harness(new Map([[CARD, leadingCodeCard]])),
   })
   assert.equal(red4.length, 1, '前置反引号说明词不得遮蔽真正的 Note 链接')
-  assert.match(red4[0], /notes\/rejected\/architecture\/2026-12-04-foo\.md/)
+  assert.match(firstOf(red4), /notes\/rejected\/architecture\/2026-12-04-foo\.md/)
 
   // 链接带 #fragment 时须剥离锚点：已暂存 → 绿，未暂存 → 红
   const fragmentCard = `---\nstatus: 已结\nopened: 2026-12-04\n---\n\n# Foo\n> 状态：已结 ｜ 可关闭：是\n> 去向：implemented — [Note](../../../${NOTE}#decision)\n`
@@ -114,7 +122,7 @@ test('去向行链接后附带反引号注释或链接文本含反引号时仍�
     ...harness(new Map([[CARD, companionCard], [NOTE, '# Note\n']])),
   })
   assert.equal(redCompanion.length, 1, '伴生 rejected Note 未暂存时必须判红')
-  assert.match(redCompanion[0], /notes\/rejected\/architecture\/2026-12-04-foo\.md/)
+  assert.match(firstOf(redCompanion), /notes\/rejected\/architecture\/2026-12-04-foo\.md/)
   assert.deepEqual(
     stagedChangePairingProblems({
       staged: changes([['A', CARD], ['A', NOTE], ['A', rejNote]]),
@@ -125,7 +133,7 @@ test('去向行链接后附带反引号注释或链接文本含反引号时仍�
 
   // 三审防回归（A）：none / deferred 引用既有 Note 或 notes/README.md 不假红；但同行的伴生 rejected Note 仍必配对
   const existingNote = 'notes/implemented/process/2026-11-10-existing.md'
-  const noneReadmeCard = `---\nstatus: 已结\nopened: 2026-12-04\n---\n\n# N\n> 状态：已结 ｜ 可关闭：是\n> 去向：none — 规则住在 [notes/README](../../../notes/README.md#何时写一篇)\n`
+  const noneReadmeCard = '---\nstatus: 已结\nopened: 2026-12-04\n---\n\n# N\n> 状态：已结 ｜ 可关闭：是\n> 去向：none — 规则住在 [notes/README](../../../notes/README.md#何时写一篇)\n'
   assert.deepEqual(
     stagedChangePairingProblems({
       staged: changes([['A', CARD]]),
@@ -206,17 +214,17 @@ test('ui.expected 变更：snapshot 未暂存 → 红；why 空 → 红；载体
   const expected = 'snapshots/replay/face/ui.expected.md'
   const snapshot = 'snapshots/replay/face/snapshot.json'
   const missing = stagedChangePairingProblems({ staged: changes([['M', expected]]), ...harness(new Map()) })
-  assert.match(missing[0], /snapshot\.json/)
+  assert.match(firstOf(missing), /snapshot\.json/)
   const empty = stagedChangePairingProblems({
     staged: changes([['M', expected], ['M', snapshot]]),
     ...harness(new Map([[snapshot, '{"lastRewrite":{"why":""}}']])),
   })
-  assert.match(empty[0], /lastRewrite\.why/)
+  assert.match(firstOf(empty), /lastRewrite\.why/)
   const ghost = stagedChangePairingProblems({
     staged: changes([['M', expected], ['M', snapshot]]),
     ...harness(new Map([[snapshot, '{"lastRewrite":{"why":"issues/missing.md"}}']])),
   })
-  assert.match(ghost[0], /不存在/)
+  assert.match(firstOf(ghost), /不存在/)
   const ok = stagedChangePairingProblems({
     staged: changes([['M', expected], ['M', snapshot]]),
     ...harness(new Map([[snapshot, '{"lastRewrite":{"why":"notes/implemented/x.md"}}'], ['notes/implemented/x.md', '# N\n']])),
@@ -234,13 +242,13 @@ test('新建场景（A）的 expected 不按重录判', () => {
 test('workspace.expected 变更：snapshot 未暂存 → 红（含 D）；why 空 → 红；A 首份 → 绿；齐全 → 绿', () => {
   const marker = 'snapshots/replay/face/scout/workspace.expected/.empty'
   const snapshot = 'snapshots/replay/face/snapshot.json'
-  assert.match(stagedChangePairingProblems({ staged: changes([['M', marker]]), ...harness(new Map()) })[0], /snapshot\.json/)
-  assert.match(stagedChangePairingProblems({ staged: changes([['D', 'snapshots/replay/face/scout/workspace.expected/drt_x/final.md']]), ...harness(new Map()) })[0], /snapshot\.json/)
+  assert.match(firstOf(stagedChangePairingProblems({ staged: changes([['M', marker]]), ...harness(new Map()) })), /snapshot\.json/)
+  assert.match(firstOf(stagedChangePairingProblems({ staged: changes([['D', 'snapshots/replay/face/scout/workspace.expected/drt_x/final.md']]), ...harness(new Map()) })), /snapshot\.json/)
   const empty = stagedChangePairingProblems({
     staged: changes([['M', marker], ['M', snapshot]]),
     ...harness(new Map([[snapshot, '{"lastRewrite":{"why":""}}']])),
   })
-  assert.match(empty[0], /独立 oracle/)
+  assert.match(firstOf(empty), /独立 oracle/)
   assert.deepEqual(stagedChangePairingProblems({ staged: changes([['A', marker]]), ...harness(new Map()) }), [])
   const ok = stagedChangePairingProblems({
     staged: changes([['M', marker], ['M', snapshot]]),
@@ -256,7 +264,7 @@ test('workspace.expected 变更：snapshot 未暂存 → 红（含 D）；why �
       ...harness(new Map([[snapshot, '{"lastRewrite":{"why":"notes/implemented/x.md"}}'], ['notes/implemented/x.md', '# N\n']])),
     })
     assert.equal(subMiss.length, 1)
-    assert.match(subMiss[0], /snapshots\/replay\/face\/snapshot\.json/)
+    assert.match(firstOf(subMiss), /snapshots\/replay\/face\/snapshot\.json/)
     assert.deepEqual(stagedChangePairingProblems({
       staged: changes([['M', subSidecar], ['M', snapshot]]),
       ...harness(new Map([[snapshot, '{"lastRewrite":{"why":"notes/implemented/x.md"}}'], ['notes/implemented/x.md', '# N\n']])),
@@ -289,11 +297,11 @@ opened: ${opened}
 
 \`\`\`json fix-evidence
 ${JSON.stringify({
-    changes: paths,
-    red: { command: redCommand, exit: redExit, output: 'not ok 1 - old implementation' },
-    green: { command: redCommand, exit: greenExit },
-    guard,
-  }, null, 2)}
+  changes: paths,
+  red: { command: redCommand, exit: redExit, output: 'not ok 1 - old implementation' },
+  green: { command: redCommand, exit: greenExit },
+  guard,
+}, null, 2)}
 \`\`\`
 
 散文只作人读副本，不参与判定。
@@ -309,7 +317,7 @@ opened: 2026-11-14
 
 ## 修复落地（2026-11-14）
 
-- **改动**：${paths.map((path) => `\`${path}\``).join('、')}
+- **改动**：${paths.map(path => `\`${path}\``).join('、')}
 - **红证**：\`node --test tests/fix.test.mjs\`
   \`\`\`
   not ok 1 - old
@@ -320,7 +328,7 @@ opened: 2026-11-14
   \`\`\`
 `
 
-const fixStaged = (extra = []) => changes([
+const fixStaged = (extra: Array<[string, ...string[]]> = []) => changes([
   ['R100', '_backlog/bugs/BUG-900-fix.md', FIX_CARD],
   ...extra,
 ])
@@ -334,17 +342,17 @@ test('假修事故：只翻已修 + 移动卡，repo 无其它变更 → 红', (
   const files = new Map([[FIX_CARD, fixCardText()]])
   const red = stagedChangePairingProblems({ staged: fixStaged(), ...harness(files) })
   assert.equal(red.length, 1)
-  assert.match(red[0], /同一暂存集|假修/)
+  assert.match(firstOf(red), /同一暂存集|假修/)
 })
 
 test('修复卡缺 ## 修复落地 → 红；声明的文件未暂存 → 红', () => {
   const noEvidence = new Map([[FIX_CARD, fixCardText().replace(/## 修复落地[\s\S]*$/, '')]])
   const missing = stagedChangePairingProblems({ staged: fixStaged([['M', 'checks/lib/fix.mjs']]), ...harness(noEvidence) })
-  assert.match(missing[0], /不是可复核的修复/)
+  assert.match(firstOf(missing), /不是可复核的修复/)
 
   const files = new Map([[FIX_CARD, fixCardText(['checks/lib/other.mjs'])], ['checks/lib/fix.mjs', 'x\n']])
   const wrong = stagedChangePairingProblems({ staged: fixStaged([['M', 'checks/lib/fix.mjs']]), ...harness(files) })
-  assert.match(wrong[0], /同一暂存集/)
+  assert.match(firstOf(wrong), /同一暂存集/)
 })
 
 test('修复卡声明的精确文件 / 文档变更 → 同暂存集绿（修复不限于代码）', () => {
@@ -369,7 +377,7 @@ test('活跃 修复落地 卡也拦：只改卡/无代码 → 红；带证据 + 
     staged: changes([['M', active]]),
     ...harness(files),
   })
-  assert.match(onlyCard[0], /同一暂存集/)
+  assert.match(firstOf(onlyCard), /同一暂存集/)
   const green = stagedChangePairingProblems({
     staged: changes([['M', active], ['M', 'checks/lib/fix.mjs'], ['M', 'tests/fix.test.mjs']]),
     ...harness(files),
@@ -381,7 +389,7 @@ test('红证不可重放且改动无测试/门禁资产 → 红', () => {
   const card = fixCardText(['checks/lib/fix.mjs'], { redCommand: 'node -e "throw 1"' })
   const files = new Map([[FIX_CARD, card], ['checks/lib/fix.mjs', 'x\n']])
   const red = stagedChangePairingProblems({ staged: fixStaged([['M', 'checks/lib/fix.mjs']]), ...harness(files) })
-  assert.match(red[0], /不可重放|测试\/门禁资产/)
+  assert.match(firstOf(red), /不可重放|测试\/门禁资产/)
 })
 
 test('改动目录前缀不能命中任意同目录 staged 文件（BUG-189）', () => {
@@ -391,7 +399,7 @@ test('改动目录前缀不能命中任意同目录 staged 文件（BUG-189）',
     staged: fixStaged([['M', 'checks/lib/unrelated.mjs']]),
     ...harness(files),
   })
-  assert.match(red[0], /不是可复核|文件路径|目录/)
+  assert.match(firstOf(red), /不是可复核|文件路径|目录/)
   const exact = fixCardText(['checks/lib/fix.mjs'])
   const files2 = new Map([[FIX_CARD, exact], ['checks/lib/fix.mjs', 'x\n']])
   assert.deepEqual(stagedChangePairingProblems({
@@ -404,7 +412,7 @@ test('修复卡 guard 路径不存在 → 红；挂靠未暂存且不含本 BUG 
   const card = fixCardText(['checks/lib/fix.mjs'], { guard: { path: 'tests/checks/missing.test.mjs' } })
   const files = new Map([[FIX_CARD, card], ['checks/lib/fix.mjs', 'x\n']])
   const red = stagedChangePairingProblems({ staged: fixStaged([['M', 'checks/lib/fix.mjs']]), ...harness(files) })
-  assert.match(red[0], /guard 路径不存在/)
+  assert.match(firstOf(red), /guard 路径不存在/)
 
   const fakeGuardCard = fixCardText(['checks/lib/fix.mjs'], { guard: { path: 'tests/checks/unrelated.test.mjs' } })
   const files2 = new Map([
@@ -429,7 +437,7 @@ test('二段归档：HEAD 已为 修复落地 且实证文件在盘 → R100 单
   const ok = stagedChangePairingProblems({
     staged: renameOnly,
     ...harness(files),
-    readHead: (rel) => (rel === active ? landedHead : null),
+    readHead: rel => (rel === active ? landedHead : null),
   })
   assert.deepEqual(ok, [])
 
@@ -437,15 +445,15 @@ test('二段归档：HEAD 已为 修复落地 且实证文件在盘 → R100 单
   const rejectPending = stagedChangePairingProblems({
     staged: renameOnly,
     ...harness(files),
-    readHead: (rel) => (rel === active ? pendingHead : null),
+    readHead: rel => (rel === active ? pendingHead : null),
   })
-  assert.match(rejectPending[0], /同一暂存集/)
+  assert.match(firstOf(rejectPending), /同一暂存集/)
 
   const missingCodeFiles = new Map([[archived, archivedText]])
   const rejectMissingFile = stagedChangePairingProblems({
     staged: renameOnly,
     ...harness(missingCodeFiles),
-    readHead: (rel) => (rel === active ? landedHead : null),
+    readHead: rel => (rel === active ? landedHead : null),
   })
-  assert.match(rejectMissingFile[0], /同一暂存集/)
+  assert.match(firstOf(rejectMissingFile), /同一暂存集/)
 })

@@ -12,23 +12,75 @@
 //   ④ 中英三形态文案（Continue / 我知道了 / Got it）都认。
 // 负例留证 2026-10-27：BUG-063——把 labels 收窄成只认英文 'Continue' → 第 ④ 双语文案例红；把 present 判定去掉 →
 // 第 ① 例红（页面上的 Continue 被误点）。还原 → 绿。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
+import vm from 'node:vm'
 import { PREVIEW_NOTICE_CONTINUE, PREVIEW_NOTICE_HEADING, PREVIEW_NOTICE_PROBE_JS } from '../../../checks/lib/shared/web-ui-nav.mjs'
 
+interface FakeClick {
+  label: string
+  type: string
+}
+
+interface FakeRect {
+  width: number
+  height: number
+}
+
+interface FakeButton {
+  tagName: string
+  children: unknown[]
+  textContent: string
+  offsetParent: Record<string, never>
+  getBoundingClientRect: () => FakeRect
+  dispatchEvent: (ev: { type?: string }) => boolean
+}
+
+interface FakeLeaf {
+  tagName: string
+  children: unknown[]
+  textContent: string
+  getBoundingClientRect: () => FakeRect
+}
+
+interface FakeDom {
+  clicks: FakeClick[]
+  document: {
+    querySelectorAll: (selector: string) => Array<FakeButton | FakeLeaf>
+  }
+}
+
+interface ProbeResult {
+  present: boolean
+  clicked: boolean
+}
+
+class FakeMouseEvent {
+  type: string
+  bubbles: boolean | undefined
+  constructor(type: string, init?: { bubbles?: boolean }) {
+    this.type = type
+    this.bubbles = init?.bubbles
+  }
+}
+
 /** 极简假 DOM：只实现探针用到的 querySelectorAll / children / textContent / dispatchEvent。 */
-function fakeDocument({ heading = null, buttons = [], hidden = false } = {}) {
-  const clicks = []
-  const rect = hidden ? { width: 0, height: 0 } : { width: 120, height: 24 }
-  const mkButton = (label) => ({
+function fakeDocument({ heading = null, buttons = [], hidden = false }: {
+  heading?: string | null
+  buttons?: string[]
+  hidden?: boolean
+} = {}): FakeDom {
+  const clicks: FakeClick[] = []
+  const rect: FakeRect = hidden ? { width: 0, height: 0 } : { width: 120, height: 24 }
+  const mkButton = (label: string): FakeButton => ({
     tagName: 'BUTTON',
     children: [],
     textContent: label,
     offsetParent: {},
     getBoundingClientRect: () => rect,
-    dispatchEvent: (ev) => { clicks.push({ label, type: ev?.type ?? 'unknown' }); return true },
+    dispatchEvent: (ev: { type?: string }) => { clicks.push({ label, type: ev?.type ?? 'unknown' }); return true },
   })
-  const leaves = heading === null ? [] : [{
+  const leaves: FakeLeaf[] = heading === null ? [] : [{
     tagName: 'H2', children: [], textContent: heading,
     getBoundingClientRect: () => rect,
   }]
@@ -36,7 +88,7 @@ function fakeDocument({ heading = null, buttons = [], hidden = false } = {}) {
   return {
     clicks,
     document: {
-      querySelectorAll: (selector) => {
+      querySelectorAll: (selector: string) => {
         if (selector === 'button') return els
         // 探针的叶子候选取并集：返回标题叶 + 按钮（按钮另有 button 查询，这里多给不误伤）
         return selector.includes('button') ? els : leaves
@@ -46,12 +98,17 @@ function fakeDocument({ heading = null, buttons = [], hidden = false } = {}) {
 }
 
 /** 在假 DOM 上执行探针源码（源码是 IIFE 表达式；MouseEvent 用最小桩）。 */
-function runProbe(dom) {
-  const MouseEvent = class { constructor(type, init) { this.type = type; this.bubbles = init?.bubbles } }
+function runProbe(dom: FakeDom): ProbeResult {
   const getComputedStyle = () => ({ display: 'block', visibility: 'visible' })
-  // 探针源码是 IIFE 字符串，刻意经 new Function 在假 DOM 上求值（规则未开，不留无用禁用指令）
-  const fn = new Function('document', 'MouseEvent', 'getComputedStyle', `return ${PREVIEW_NOTICE_PROBE_JS}`)
-  return fn(dom.document, MouseEvent, getComputedStyle)
+  // 探针源码是 IIFE 字符串，刻意经 vm.runInThisContext 在假 DOM 上求值
+  const fn = vm.runInThisContext(
+    `(function(document, MouseEvent, getComputedStyle) { return ${PREVIEW_NOTICE_PROBE_JS} })`,
+  ) as (
+    doc: FakeDom['document'],
+    mouseEvent: typeof FakeMouseEvent,
+    getStyle: typeof getComputedStyle,
+  ) => ProbeResult
+  return fn(dom.document, FakeMouseEvent, getComputedStyle)
 }
 
 test('遮罩判据：无遮罩时不点页面上的 Continue（HITL 卡片同名字的防误点）', () => {
@@ -69,8 +126,10 @@ test('遮罩判据：标题在场 + Continue → 点它一次并报告 clicked',
   const out = runProbe(dom)
   assert.deepEqual(out, { present: true, clicked: true })
   assert.equal(dom.clicks.length, 1, '只点一次')
-  assert.equal(dom.clicks[0].label, 'Continue', '点的是关闭键，不是相邻按钮')
-  assert.equal(dom.clicks[0].type, 'click')
+  const click0 = dom.clicks[0]
+  assert.ok(click0 !== undefined)
+  assert.equal(click0.label, 'Continue', '点的是关闭键，不是相邻按钮')
+  assert.equal(click0.type, 'click')
 })
 
 test('遮罩判据：中英四形态文案都认（Continue / 继续 / 我知道了 / Got it，BUG-063）', () => {

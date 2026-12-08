@@ -7,7 +7,7 @@
 //   ① 文本：随包文本（README / presets / content / scripts / workers / 构建产物）零 dev 引用；
 //      README 用户段（折叠区外）零开发命令。
 //   ② 集合：tarball 顶层 = 允许集；`lib/types/**/*.d.ts` = `exports.*.types`；`files` 是显式允许集。
-// 负控 = tests/checks/repo/shipped-surface.test.mjs 的纯函数矩阵 + 逐卡红证回放；本件证真实产物。
+// 负控 = tests/checks/repo/shipped-surface.test.ts 的纯函数矩阵 + 逐卡红证回放；本件证真实产物。
 // 用法：node checks/smoke/pack.e2e.mjs
 import { createRequire } from 'node:module'
 import { spawnSync } from 'node:child_process'
@@ -178,7 +178,7 @@ try {
     const files = readdirSync(out).filter((n) => n.endsWith('.tgz'))
     return files.length === 1 ? join(out, files[0]) : null
   })
-  if (tgzs.every((p) => p !== null && existsSync(p))) {
+  if (tgzs.every(/** @param {string | null} p @returns {p is string} */ (p) => p !== null && existsSync(p))) {
     const hashes = tgzs.map((p) => createHash('sha256').update(readFileSync(p)).digest('hex'))
     check(hashes[0] === hashes[1], 'npm pack 两次同 sha（可复现）', `${hashes[0].slice(0, 12)} vs ${hashes[1].slice(0, 12)}`)
   }

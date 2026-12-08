@@ -3,7 +3,7 @@
 // 负例留证 2026-11-21：BUG-348——stalled 只看 quietMs（去掉最后一回合错误）→ 「静默但无错误」例红；
 // 删掉 capabilityNote 式的横幅接线 → stalledBannerLine 例红。还原 → 绿。
 // 反证：把 stalled 改成只看 quietMs → 「长回合无错误」例红；只看 lastTurnError → 「错误后仍有活动」例红。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -19,10 +19,10 @@ import {
   canonicalToolResult,
   canonicalTurnEnd,
   canonicalTurnStart,
-} from '../../../pack/dsh-host-bench-helpers.ts'
+} from '../../../fixtures/events.ts'
 
 const T = 1_800_000_000_000
-const event = (type, time, data = {}) => ({ type, time, data })
+const event = (type: string, time: number, data: Record<string, unknown> = {}) => ({ type, time, data })
 
 test('无事件：不告警，未知保持 null', () => {
   const health = runHealthOf([], { now: T })
@@ -68,7 +68,7 @@ test('错误在阈值内 → 不告警', () => {
 })
 
 test('BUG-348 / BUG-353 / BUG-354：停摆横幅四轴门（stalled × bound × delivered × hitl）', () => {
-  const t = (key, params = {}) => `${key}:${params.minutes ?? ''}:${params.error ?? ''}`
+  const t: Parameters<typeof stalledBannerOf>[1] = (key, params = {}) => `${key}:${params.minutes ?? ''}:${params.error ?? ''}`
   const stalled = { stalled: true, quietMs: 3_600_000, lastTurnError: 'TIMEOUT', lastActivityAt: null }
   assert.equal(stalledBannerOf({ health: stalled, bound: true, delivered: false }, t), 'runStalledBanner:60:TIMEOUT')
   // 353：已交付 → 不再给「恢复」指引
@@ -221,7 +221,8 @@ test('BUG-574 runHealthOf：识别 data.isError === true 的 tool/result 错误�
 })
 
 // 负例留证 2026-12-05：BUG-599 + DSH 0.2.2 V4 迁移——health.ts 必须同时识别：
-//   1. 原生 V4 `role: 'tool'` 的 `message.isError === true` + 扁平 `message.content[].text`（`canonicalToolResult` 经 `sessionFormatCatalog.encodeCurrentEvent` 实时检验）
+//   1. 原生 V4 `role: 'tool'` 的 `message.isError === true` + 扁平 `message.content[].text`
+//      （`canonicalToolResult` 经 `sessionFormatCatalog.encodeCurrentEvent` 实时检验）
 //   2. 历史 V1/V3 嵌套 `tool-result` 块内 `isError` / `content[].text` 及 `data.error.code`。
 // 红配方：去掉 `message?.isError === true` 或嵌套 `tool-result` 读取 → 本例 lastTurnError=null 红。
 test('BUG-599 / V4 runHealthOf：识别原生 V4 role=tool 与历史嵌套 tool-result 块的 isError/content[].text 及 data.error.code', () => {

@@ -17,7 +17,7 @@
 | [`record/`](record/README.md) | act | fixture/oracle/资产账录制，overlay 与测试索引生成 |
 | [`release/`](release/README.md) | act | tarball/手册/市场索引导出、源码移交包 |
 | [`clean/`](clean/README.md) | act | 运行区保留期清理（默认 dry-run） |
-| `test/` | 非面（管道件） | 静默测试背压包装（`run-silent`）、`pre-commit` 暂存改动面路由（`pre-commit-scope`）与测试件 `checkJs` 棘轮基线维护（`checkjs-baseline`） |
+| `test/` | 非面（管道件） | 静默测试背压包装（`run-silent`）与 `pre-commit` 暂存改动面路由（`pre-commit-scope`） |
 | [`hooks/`](hooks/README.md) | judge（例外） | pre-commit 红灯拦 commit |
 | 根级 | 非面 | `env.sh` 配置入口（sourced） |
 
@@ -30,7 +30,7 @@
 | channel/boot-run.sh | 公开前台 wrapper：自 source env.sh 后 `exec node start-channel.mjs`，由 supervisor 统一持锁、准备与服务回收 |
 | channel/start-channel.mjs | 两个公开启动入口共用的 supervisor：canonical home/state 双锁覆盖准备与完整服务生命；持锁后运行 body，自检 → 组合检查/补装 → 漂移门 → web + 仪表盘；停止时确认整个子进程组静默后才释放锁。无 stale/PID/TTL 自动接管，异常残留按 [Run 指南](../docs/guides/run-ops.md#01-特殊形态与排障按需读首跑不需要) 离线恢复；`--drift-only` 免启动锁、可并发，但会写原子发布清单缓存；`--sync-mirror` 同样免锁并发，只原子替换漂移的 client/非运行时文件（host 漂移拒绝），是服务持锁期间唯一允许的镜像写 |
 | channel/boot-run-body.sh | 私有实现库（非独立执行入口，直接执行 exit 2）；由 supervisor source 后调用；runtime 默认 vendor 构建产物 `lib/bin.js`，`DSH_RUN_RUNTIME=source` 退回 tsx 源码 |
-| channel/run-e2e.mjs | **无人值守跑完一次 run（agent 驱动编排）**：隔离实例派生 home/state/workspace/端口 → run-driver 起/复用通道 → kickoff 或 `--attach` → watch-run 分轮盯场 → HITL 代答（交付卡默认停下，`--auto-hitl2` 才先跑 run 门再答）→ 收口跑 node-gate / evidence-audit / silent-zone-audit → `summary.json`；exit 0 收口且门绿 / 1 未收口或需人 / 2 未跑。判据 = `checks/lib/channel/run-e2e.mjs`（`tests/run/channel/run-e2e.spec.mjs`）|
+| channel/run-e2e.mjs | **无人值守跑完一次 run（agent 驱动编排）**：隔离实例派生 home/state/workspace/端口 → run-driver 起/复用通道 → kickoff 或 `--attach` → watch-run 分轮盯场 → HITL 代答（交付卡默认停下，`--auto-hitl2` 才先跑 run 门再答）→ 收口跑 node-gate / evidence-audit / silent-zone-audit → `summary.json`；exit 0 收口且门绿 / 1 未收口或需人 / 2 未跑。判据 = `checks/lib/channel/run-e2e.mjs`（`tests/run/channel/run-e2e.spec.ts`）|
 | channel/run-kickoff.mjs | run 会话驱动：建 lead 会话 + 发 kickoff（GUI 的 RPC 替代入口） |
 | channel/hitl-answer.mjs | HITL 代答（代理模拟；answerer 在浏览器客户端，先盘侧谓词自拒） |
 | channel/check-session-locks.mjs | 启动前隔离 `DSH_HOME/sessions/**/session.lock` 活持锁预检（fail-loud 报出 PID/端口/sessionId 与人手停止命令，绝不盲杀或触碰 `~/.dsh`；由 `boot-run-body.sh` 启动前调用） |
@@ -91,7 +91,6 @@
 |---|---|
 | test/run-silent.mjs | 测试输出背压包装（`pnpm test:silent`）：全绿单行汇总、失败全量倾倒并写 `runtime/smoke-workspace/run-silent.last.log`；解析 `executed_tests > 0` 与 `skipped == 0`，拦 0 用例空跑与过滤零命中 |
 | test/pre-commit-scope.mjs | 消费 `checks/lib/harness/change-scope-route.mjs` 解析暂存区路径并展开对应测试文件清单，供 `hooks/pre-commit` 把日常 commit 控制在 `<15s` 量级 |
-| test/checkjs-baseline.mjs | 测试件 `checkJs` 棘轮基线维护（`pnpm typecheck:tests`）：报告总量 vs 基线、回归与新文件；`--lower` 只在总量下降时重写 `checks/checkjs-baseline.json`（`--client` 维护 `checks/checkjs-client-baseline.json`），拒绝上调 |
 | test/src-coverage.mjs | `packages/deep-research-pack/src/**` per-file V8 覆盖率诊断雷达（`pnpm test:coverage:src`）：按分支覆盖率升序输出低覆盖文件，纯诊断不立盲目硬红线 |
 
 ## 根级配置（非面）

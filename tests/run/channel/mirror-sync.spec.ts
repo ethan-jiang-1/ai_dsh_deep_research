@@ -1,4 +1,4 @@
-// tests/run/channel/mirror-sync.spec.mjs —— checks/lib/channel/mirror-sync.mjs 的漂移分类契约。
+// tests/run/channel/mirror-sync.spec.ts —— checks/lib/channel/mirror-sync.mjs 的漂移分类契约。
 //
 // BUG-435：漂移门报错文本曾承诺"逐文件 cp 同步"却无实现；修法 A 把同步落成 --sync-mirror，
 // 分类判据（client 产物 / 非运行时文档 / host 运行时）下沉本模块钉住。
@@ -9,7 +9,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { test } from 'node:test'
+import { test } from 'vitest'
 import { classifyDrift, clientArtifactRel } from '../../../checks/lib/channel/mirror-sync.mjs'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')

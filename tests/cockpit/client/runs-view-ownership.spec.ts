@@ -1,17 +1,31 @@
 // runs-view-ownership.spec.mjs — ResearchHubPanel 会话归属联动端到端回归：进会话、切所属会话开终稿与孤立归档不串台。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { createElement } from 'react'
-import { loadRtl, makeTranslator } from '../client-dom-helpers.mjs'
+import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
+import type { SessionListState, SessionSummary } from '@deepseek-ai/dsh-api-session-controller/client'
+import { SessionId } from '@deepseek-ai/dsh-session/types'
+import { loadRtl } from '../client-dom-helpers.ts'
+import { interpolate } from '../../../packages/deep-research-pack/src/lib/shared/i18n.ts'
+import type { RunSource } from '../../../packages/deep-research-pack/src/lib/run/run-context.ts'
+import type { Follow } from '../../../packages/deep-research-pack/src/client/contract/session-follow.ts'
 import { zh } from '../../../packages/deep-research-pack/src/client/locales.ts'
-import { ResearchHubPanel } from '../../../packages/deep-research-pack/src/client/research-hub/ResearchHubPanel.tsx'
+import { ResearchHubPanel, type ResearchHubPanelProps } from '../../../packages/deep-research-pack/src/client/research-hub/ResearchHubPanel.tsx'
+import type { ResearchHeaderPillProps } from '../../../packages/deep-research-pack/src/client/research-status/ResearchHeaderPill.tsx'
 
-const t = makeTranslator(zh)
+function stubAs<T>(partial: Partial<T>): T {
+  return partial as T
+}
 
-function makeRunSource(tree) {
-  const walk = (path) => {
+const zhDict: Readonly<Record<string, string>> = zh
+const t: TranslateNS<'deepResearchPack'> = (key, params) => interpolate(String(zhDict[key]), params)
+
+type RunTree = string | { readonly [name: string]: RunTree }
+
+function makeRunSource(tree: RunTree): RunSource {
+  const walk = (path: string): RunTree | undefined => {
     const parts = path === '.' || path === '' ? [] : path.replace(/^\/+|\/+$/g, '').split('/')
-    let node = tree
+    let node: RunTree | undefined = tree
     for (const part of parts) {
       if (typeof node !== 'object' || node === null || !(part in node)) return undefined
       node = node[part]
@@ -20,57 +34,61 @@ function makeRunSource(tree) {
   }
   return {
     root: '/ws/research',
-    async list(path) {
+    async list(path: string) {
       const node = walk(path)
-      if (node === undefined || typeof node === 'string') return { ok: false, reason: 'missing' }
+      if (node === undefined || typeof node === 'string') return { ok: false as const, reason: 'missing' as const }
       return {
-        ok: true,
-        value: Object.entries(node).map(([name, val]) => ({ name, type: typeof val === 'string' ? 'file' : 'directory' })),
+        ok: true as const,
+        value: Object.entries(node).map(([name, val]) => ({
+          name,
+          type: typeof val === 'string' ? ('file' as const) : ('directory' as const),
+        })),
       }
     },
-    async read(path) {
+    async read(path: string) {
       const node = walk(path)
-      if (typeof node !== 'string') return { ok: false, reason: 'missing' }
-      return { ok: true, value: { text: node, lines: node.split('\n').length, eof: true } }
+      if (typeof node !== 'string') return { ok: false as const, reason: 'missing' as const }
+      return { ok: true as const, value: { text: node, lines: node.split('\n').length, eof: true } }
     },
-    async version() { return { ok: false, reason: 'missing' } },
+    async version() { return { ok: false as const, reason: 'missing' as const } },
   }
 }
 
 test('ResearchHubPanel：进行中归属 Run 切会话开状态；已交付归属 Run 先切所属会话再开终稿；孤立归档标只读且不伪造会话归属', async () => {
   const rtl = await loadRtl()
-  const trace = []
-  const sessionsState = {
-    ids: ['s-current', 's-active-owner', 's-hitl-owner', 's-done-owner'],
-    byId: {
-      's-current': { id: 's-current', cwd: '/ws/research', updatedAt: 500 },
-      's-active-owner': {
-        id: 's-active-owner',
-        cwd: '/ws/research',
-        updatedAt: 400,
-        projectionValues: {
-          researchRun: { schemaVersion: 1, slug: 'active-topic', phase: 'running', hitlKind: null, deliveredPath: null, updatedAt: 400 },
-        },
+  const trace: unknown[][] = []
+  const byId: Record<string, SessionSummary> = {
+    's-current': stubAs<SessionSummary>({ id: SessionId('s-current'), cwd: '/ws/research', updatedAt: 500 }),
+    's-active-owner': stubAs<SessionSummary>({
+      id: SessionId('s-active-owner'),
+      cwd: '/ws/research',
+      updatedAt: 400,
+      projectionValues: {
+        researchRun: { schemaVersion: 1, slug: 'active-topic', phase: 'running', hitlKind: null, deliveredPath: null, updatedAt: 400 },
       },
-      's-hitl-owner': {
-        id: 's-hitl-owner',
-        cwd: '/ws/research',
-        updatedAt: 350,
-        projectionValues: {
-          researchRun: { schemaVersion: 1, slug: 'hitl-topic', phase: 'hitl_pending', hitlKind: 'hitl1', deliveredPath: null, updatedAt: 350 },
-        },
+    }),
+    's-hitl-owner': stubAs<SessionSummary>({
+      id: SessionId('s-hitl-owner'),
+      cwd: '/ws/research',
+      updatedAt: 350,
+      projectionValues: {
+        researchRun: { schemaVersion: 1, slug: 'hitl-topic', phase: 'hitl_pending', hitlKind: 'hitl1', deliveredPath: null, updatedAt: 350 },
       },
-      's-done-owner': {
-        id: 's-done-owner',
-        cwd: '/ws/research',
-        updatedAt: 300,
-        projectionValues: {
-          researchRun: { schemaVersion: 1, slug: 'done-topic', phase: 'delivered', hitlKind: null, deliveredPath: 'drt_done-topic/final/readable-v1.md', updatedAt: 300 },
-        },
+    }),
+    's-done-owner': stubAs<SessionSummary>({
+      id: SessionId('s-done-owner'),
+      cwd: '/ws/research',
+      updatedAt: 300,
+      projectionValues: {
+        researchRun: { schemaVersion: 1, slug: 'done-topic', phase: 'delivered', hitlKind: null, deliveredPath: 'drt_done-topic/final/readable-v1.md', updatedAt: 300 },
       },
-    },
-    projectionsBySession: {},
+    }),
   }
+  const sessionsState = stubAs<SessionListState>({
+    ids: [SessionId('s-current'), SessionId('s-active-owner'), SessionId('s-hitl-owner'), SessionId('s-done-owner')],
+    byId,
+    projectionsBySession: {},
+  })
   const source = makeRunSource({
     'drt_active-topic': {
       'question.md': '# Q\n正在推进的课题\n',
@@ -92,9 +110,9 @@ test('ResearchHubPanel：进行中归属 Run 切会话开状态；已交付归�
   })
 
   try {
-    const { container } = rtl.render(createElement(ResearchHubPanel, {
+    const { container } = rtl.render(createElement(ResearchHubPanel, stubAs<ResearchHubPanelProps>({
       t,
-      useSessions: (selector) => selector(sessionsState),
+      useSessions: selector => selector(sessionsState),
       runSource: () => source,
       openSession: (sid) => { trace.push(['openSession', sid]) },
       openStatus: () => { trace.push(['openStatus']) },
@@ -102,7 +120,7 @@ test('ResearchHubPanel：进行中归属 Run 切会话开状态；已交付归�
       backToChat: () => { trace.push(['backToChat']) },
       startResearch: () => {},
       readStoredSessionId: () => 's-current',
-    }))
+    })))
 
     await rtl.waitFor(() => {
       if (container.querySelector('[data-hub-run-slug="active-topic"]') === null) throw new Error('wait runs')
@@ -110,7 +128,9 @@ test('ResearchHubPanel：进行中归属 Run 切会话开状态；已交付归�
 
     const activeCard = container.querySelector('[data-hub-run-slug="active-topic"]')
     assert.equal(activeCard?.getAttribute('data-hub-run-ownership'), 'owned')
-    rtl.fireEvent.click(activeCard.querySelector('[data-testid="hub-enter-session"]'))
+    const activeEnterBtn = activeCard?.querySelector('[data-testid="hub-enter-session"]') ?? null
+    assert.ok(activeEnterBtn !== null)
+    rtl.fireEvent.click(activeEnterBtn)
     assert.deepEqual(trace.splice(0), [
       ['openSession', 's-active-owner'],
       ['backToChat'],
@@ -123,8 +143,10 @@ test('ResearchHubPanel：进行中归属 Run 切会话开状态；已交付归�
 
     const doneCard = container.querySelector('[data-hub-run-slug="done-topic"]')
     assert.equal(doneCard?.getAttribute('data-hub-run-ownership'), 'owned')
-    assert.equal(doneCard.querySelector('[data-testid="hub-open-final"]')?.textContent, '打开终稿')
-    rtl.fireEvent.click(doneCard.querySelector('[data-testid="hub-open-final"]'))
+    const doneFinalBtn = doneCard?.querySelector('[data-testid="hub-open-final"]') ?? null
+    assert.equal(doneFinalBtn?.textContent, '打开终稿')
+    assert.ok(doneFinalBtn !== null)
+    rtl.fireEvent.click(doneFinalBtn)
     assert.deepEqual(trace.splice(0), [
       ['openSession', 's-done-owner'],
       ['backToChat'],
@@ -134,8 +156,10 @@ test('ResearchHubPanel：进行中归属 Run 切会话开状态；已交付归�
     const orphanCard = container.querySelector('[data-hub-run-slug="orphan-topic"]')
     assert.equal(orphanCard?.getAttribute('data-hub-run-ownership'), 'orphan')
     assert.ok(orphanCard?.querySelector('[data-testid="hub-orphan-badge"]'), '无本地归属会话的磁盘归档必须显性标为只读归档')
-    assert.equal(orphanCard.querySelector('[data-testid="hub-open-final"]')?.textContent, '只读打开终稿')
-    rtl.fireEvent.click(orphanCard.querySelector('[data-testid="hub-open-final"]'))
+    const orphanFinalBtn = orphanCard?.querySelector('[data-testid="hub-open-final"]') ?? null
+    assert.equal(orphanFinalBtn?.textContent, '只读打开终稿')
+    assert.ok(orphanFinalBtn !== null)
+    rtl.fireEvent.click(orphanFinalBtn)
     assert.deepEqual(trace.splice(0), [
       ['backToChat'],
       ['openFinal', 's-current', 'archive/drt_orphan-topic/final/v1.md'],
@@ -151,21 +175,22 @@ test('ResearchHubPanel：进行中归属 Run 切会话开状态；已交付归�
 // 红配方：恢复 `isActiveRun && matchedProj?.phase === 'hitl_pending'` 或恢复 ResearchHeaderPill 硬编码 `${dir}/final.md`。
 test('BUG-482 RunsView HITL2 不被 reviewed_pass 门禁锁死；ResearchHeaderPill 优先读 delivered.json 真路径', async () => {
   const rtl = await loadRtl()
-  const trace = []
-  const sessionsState = {
-    ids: ['s-hitl2'],
-    byId: {
-      's-hitl2': {
-        id: 's-hitl2',
-        cwd: '/ws/research',
-        updatedAt: 500,
-        projectionValues: {
-          researchRun: { schemaVersion: 1, slug: 'hitl2-topic', phase: 'hitl_pending', hitlKind: 'hitl2', deliveredPath: null, updatedAt: 500 },
-        },
+  const trace: unknown[][] = []
+  const byId: Record<string, SessionSummary> = {
+    's-hitl2': stubAs<SessionSummary>({
+      id: SessionId('s-hitl2'),
+      cwd: '/ws/research',
+      updatedAt: 500,
+      projectionValues: {
+        researchRun: { schemaVersion: 1, slug: 'hitl2-topic', phase: 'hitl_pending', hitlKind: 'hitl2', deliveredPath: null, updatedAt: 500 },
       },
-    },
-    projectionsBySession: {},
+    }),
   }
+  const sessionsState = stubAs<SessionListState>({
+    ids: [SessionId('s-hitl2')],
+    byId,
+    projectionsBySession: {},
+  })
   const source = makeRunSource({
     'drt_hitl2-topic': {
       'question.md': '# Q\n等待终稿审阅的课题\n',
@@ -185,9 +210,9 @@ test('BUG-482 RunsView HITL2 不被 reviewed_pass 门禁锁死；ResearchHeaderP
   })
 
   try {
-    const { container } = rtl.render(createElement(ResearchHubPanel, {
+    const { container } = rtl.render(createElement(ResearchHubPanel, stubAs<ResearchHubPanelProps>({
       t,
-      useSessions: (selector) => selector(sessionsState),
+      useSessions: selector => selector(sessionsState),
       runSource: () => source,
       openSession: (sid) => { trace.push(['openSession', sid]) },
       openStatus: (sid) => { trace.push(['openStatus', sid]) },
@@ -195,7 +220,7 @@ test('BUG-482 RunsView HITL2 不被 reviewed_pass 门禁锁死；ResearchHeaderP
       backToChat: () => { trace.push(['backToChat']) },
       startResearch: () => {},
       readStoredSessionId: () => 's-hitl2',
-    }))
+    })))
 
     await rtl.waitFor(() => {
       if (container.querySelector('[data-hub-run-slug="hitl2-topic"]') === null) throw new Error('wait hitl2 card')
@@ -204,7 +229,7 @@ test('BUG-482 RunsView HITL2 不被 reviewed_pass 门禁锁死；ResearchHeaderP
     const hitl2Card = container.querySelector('[data-hub-run-slug="hitl2-topic"]')
     assert.match(hitl2Card?.textContent ?? '', /待你审阅/, 'reviewed_pass + hitl2 必须渲染「待你审阅」徽章')
     assert.doesNotMatch(hitl2Card?.textContent ?? '', /审查通过/, 'HITL2 挂起时不得错显「审查通过」')
-    const enterBtn = hitl2Card?.querySelector('[data-testid="hub-enter-session"]')
+    const enterBtn = hitl2Card?.querySelector('[data-testid="hub-enter-session"]') ?? null
     assert.ok(enterBtn !== null, 'HITL2 挂起时必须升格「进入研究会话」为主按钮')
     rtl.fireEvent.click(enterBtn)
     assert.deepEqual(trace.splice(0), [
@@ -230,29 +255,31 @@ test('BUG-482 RunsView HITL2 不被 reviewed_pass 门禁锁死；ResearchHeaderP
       final: { 'v2.md': '# V2', 'readable-v2.md': '# R2' },
     },
   })
-  const opened = []
-  const follow = async function* () {
+  const opened: Array<[SessionId, string]> = []
+  const follow: Follow = async function* () {
     yield {
-      kind: 'history',
+      kind: 'history' as const,
       events: [
         { type: 'tool/call', data: { name: 'write', arguments: JSON.stringify({ file_path: 'drt_pill-run/question.md' }) } },
       ],
     }
   }
   try {
-    const { container } = rtl.render(createElement(ResearchHeaderPill, {
-      sessionId: 's-pill',
+    const { container } = rtl.render(createElement(ResearchHeaderPill, stubAs<ResearchHeaderPillProps>({
+      sessionId: SessionId('s-pill'),
       follow,
       openStatus: () => {},
       openFinal: (sid, p) => { opened.push([sid, p]) },
       runSource: () => pillSource,
       t,
-    }))
+    })))
     await rtl.waitFor(() => {
       const btn = container.querySelector('[data-testid="research-header-pill"]')
       if (btn === null || !(btn.textContent ?? '').includes(zh.pillDelivered)) throw new Error('wait delivered pill')
     }, { timeout: 5000 })
-    rtl.fireEvent.click(container.querySelector('[data-testid="research-header-pill"]'))
+    const pillBtn = container.querySelector('[data-testid="research-header-pill"]')
+    assert.ok(pillBtn !== null)
+    rtl.fireEvent.click(pillBtn)
     assert.deepEqual(opened, [['s-pill', 'drt_pill-run/final/readable-v2.md']], 'HeaderPill 盘侧回执必须读 delivered.json 真实路径而非硬编码 final.md')
   } finally {
     rtl.cleanup()
@@ -266,24 +293,24 @@ test('BUG-582 ResearchHeaderPill：损坏或 gate=FAIL 的 delivered.json 不得
   for (const [label, receiptBody] of [
     ['corrupt-json', '{broken'],
     ['fail-gate', JSON.stringify({ version: 1, slug: 'drt_bad-pill', acceptedAt: '2026-12-04T00:00:00Z', gate: { status: 'FAIL' }, present: { path: 'drt_bad-pill/final/v1.md', version: 1 } })],
-  ]) {
+  ] as const) {
     const badSource = makeRunSource({ 'drt_bad-pill': { 'delivered.json': receiptBody, 'final.md': '# draft' } })
-    const badFollow = async function* () {
+    const badFollow: Follow = async function* () {
       yield {
-        kind: 'history',
+        kind: 'history' as const,
         events: [{ type: 'tool/call', data: { name: 'write', arguments: JSON.stringify({ file_path: 'drt_bad-pill/question.md' }) } }],
       }
     }
     try {
-      const { container } = rtl.render(createElement(ResearchHeaderPill, {
-        sessionId: `s-bad-${label}`,
+      const { container } = rtl.render(createElement(ResearchHeaderPill, stubAs<ResearchHeaderPillProps>({
+        sessionId: SessionId(`s-bad-${label}`),
         follow: badFollow,
         openStatus: () => {},
         openFinal: () => {},
         runSource: () => badSource,
         t,
-      }))
-      await new Promise((r) => setTimeout(r, 40))
+      })))
+      await new Promise(r => setTimeout(r, 40))
       const text = container.querySelector('[data-testid="research-header-pill"]')?.textContent ?? ''
       assert.doesNotMatch(text, new RegExp(zh.pillDelivered), `BUG-582：${label} 回执不得伪报「${zh.pillDelivered}」`)
     } finally {
@@ -296,15 +323,16 @@ test('BUG-582 ResearchHeaderPill：损坏或 gate=FAIL 的 delivered.json 不得
 // 点击无本地会话归属（orphan, ownerSessionId=null）的 archive 终稿时漏调 openSession('s-a')，导致把 s-b 误切到 s-a 的终稿。
 test('BUG-615 ResearchHubPanel：跨工作区 orphan 终稿当 mainView 停留他会话时先切 openSession(targetSessionId)', async () => {
   const rtl = await loadRtl()
-  const trace = []
-  const sessionsState = {
-    ids: ['s-b', 's-a'],
-    byId: {
-      's-b': { id: 's-b', cwd: '/ws/b', retainedBy: { mainView: 1 } },
-      's-a': { id: 's-a', cwd: '/ws/a', retainedBy: { mainView: 0 } },
-    },
-    projectionsBySession: {},
+  const trace: unknown[][] = []
+  const byId: Record<string, SessionSummary> = {
+    's-b': stubAs<SessionSummary>({ id: SessionId('s-b'), cwd: '/ws/b', retainedBy: { mainView: 1 } }),
+    's-a': stubAs<SessionSummary>({ id: SessionId('s-a'), cwd: '/ws/a', retainedBy: { mainView: 0 } }),
   }
+  const sessionsState = stubAs<SessionListState>({
+    ids: [SessionId('s-b'), SessionId('s-a')],
+    byId,
+    projectionsBySession: {},
+  })
   const sourceA = makeRunSource({
     archive: {
       'drt_orphan-a': {
@@ -325,9 +353,9 @@ test('BUG-615 ResearchHubPanel：跨工作区 orphan 终稿当 mainView 停留�
     subscribe: () => () => {},
   }
   try {
-    const { container } = rtl.render(createElement(ResearchHubPanel, {
+    const { container } = rtl.render(createElement(ResearchHubPanel, stubAs<ResearchHubPanelProps>({
       t,
-      useSessions: (sel) => sel(sessionsState),
+      useSessions: sel => sel(sessionsState),
       runSource: (sid) => {
         if (sid !== 's-a') throw new Error(`unexpected runSource sid=${sid}`)
         return sourceA
@@ -338,12 +366,14 @@ test('BUG-615 ResearchHubPanel：跨工作区 orphan 终稿当 mainView 停留�
       backToChat: () => { trace.push(['backToChat']) },
       startResearch: () => {},
       selectedWorkspacePath,
-    }))
+    })))
     await rtl.waitFor(() => {
       if (container.querySelector('[data-hub-run-slug="orphan-a"]') === null) throw new Error('wait orphan-a')
     })
     const card = container.querySelector('[data-hub-run-slug="orphan-a"]')
-    rtl.fireEvent.click(card.querySelector('[data-testid="hub-open-final"]'))
+    const orphanOpenBtn = card?.querySelector('[data-testid="hub-open-final"]') ?? null
+    assert.ok(orphanOpenBtn !== null)
+    rtl.fireEvent.click(orphanOpenBtn)
     assert.deepEqual(trace, [
       ['openSession', 's-a'],
       ['backToChat'],

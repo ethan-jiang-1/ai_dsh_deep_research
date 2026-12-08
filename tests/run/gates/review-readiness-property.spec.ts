@@ -5,7 +5,7 @@
 // readiness.json 重复键/版本错 fail-closed，以及声明与散文冲突永不放行。
 //
 // 红证：在 terminalVerdictLine 取消同行互斥 null 或 parseReadinessDeclaration 取消重复键拒绝 → 红。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import fc from 'fast-check'
 import {

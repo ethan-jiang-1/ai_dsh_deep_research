@@ -17,6 +17,14 @@
     "checks/lib/**/*.mjs",
     "checks/run-gates/**/*.mjs",
     "checks/verify/**/*.mjs",
+    "checks/smoke/**/*.mjs",
+    "probes/**/*.mjs",
     "tools/channel/**/*.mjs"
+  ],
+  // ts-03 迁为 TS 后撤除：这 3 份 smoke 直接导入 vendor/dsh TS 源码，NodeNext 下由 tsx/bundler 解析
+  "exclude": [
+    "checks/smoke/fetch-fallback.e2e.mjs",
+    "checks/smoke/stream-fault.e2e.mjs",
+    "checks/smoke/client-load-resilience.support.mjs"
   ]
 }

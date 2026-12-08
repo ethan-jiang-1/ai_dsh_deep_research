@@ -1,11 +1,23 @@
 // provenance 回归 — local-file 哈希/孤儿/绝对路径；离线审计在无语料时以 provenance 为准。
-import test from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { provenanceOf, sha256OfFile } from '../../../checks/lib/gates/provenance.mjs'
 import { auditBundle } from '../../../checks/lib/gates/evidence-audit-core.mjs'
+
+interface ProvenanceFinding {
+  level: string
+  file: string
+  kind: string
+  detail: string
+}
+
+const checkProvenance = provenanceOf as (bundleDir: string) => {
+  records: Map<string, Record<string, unknown>>
+  findings: ProvenanceFinding[]
+}
 
 const makeRoot = () => {
   const base = realpathSync(tmpdir())
@@ -15,7 +27,7 @@ const makeRoot = () => {
     rmSync(dir, { recursive: true, force: true })
   } }
 }
-const writeEvidence = (bundle, id) => {
+const writeEvidence = (bundle: string, id: string): void => {
   mkdirSync(join(bundle, 'evidence'), { recursive: true })
   writeFileSync(join(bundle, 'evidence', `${id}.md`), `---
 source_url: file:///tmp/local-source.txt
@@ -35,7 +47,7 @@ publisher: local
 测试用。
 `)
 }
-const writeProv = (bundle, id, rec) => {
+const writeProv = (bundle: string, id: string, rec: Record<string, unknown>): void => {
   mkdirSync(join(bundle, 'provenance'), { recursive: true })
   writeFileSync(join(bundle, 'provenance', `${id}.json`), JSON.stringify(rec, null, 2) + '\n')
 }
@@ -51,9 +63,9 @@ test('provenanceOf：local-file 哈希匹配 → 无 findings；篡改 → CRITI
     writeEvidence(b, 'x')
     const good = { kind: 'local-file', path: 'data/source.txt', sha256: sha256OfFile(join(b, 'data/source.txt')), retrieved_at: '2026-10-23', channel: 'file', slice: 'source' }
     writeProv(b, 'x', good)
-    assert.deepEqual(provenanceOf(b).findings, [])
+    assert.deepEqual(checkProvenance(b).findings, [])
     writeProv(b, 'x', { ...good, sha256: '0'.repeat(64) })
-    assert.ok(provenanceOf(b).findings.some((f) => f.level === 'CRITICAL' && f.kind.includes('哈希')))
+    assert.ok(checkProvenance(b).findings.some(f => f.level === 'CRITICAL' && f.kind.includes('哈希')))
   } finally { cleanup() }
 })
 
@@ -66,10 +78,10 @@ test('provenanceOf：孤儿 / 绝对路径 / 非法 kind 各报 MAJOR', () => {
     writeProv(b, 'orphan', { kind: 'web', url: 'https://example.com', retrieved_at: '2026-10-23', channel: 'web' })
     writeProv(b, 'abs', { kind: 'local-file', path: '/tmp/x', sha256: 'x', retrieved_at: '2026-10-23', channel: 'file' })
     writeProv(b, 'bad', { kind: 'nope', retrieved_at: '2026-10-23', channel: 'x' })
-    const kinds = provenanceOf(b).findings.map((f) => f.kind)
-    assert.ok(kinds.some((k) => k.includes('孤儿')))
-    assert.ok(kinds.some((k) => k.includes('绝对路径')))
-    assert.ok(kinds.some((k) => k.includes('非法 kind')))
+    const kinds = checkProvenance(b).findings.map(f => f.kind)
+    assert.ok(kinds.some(k => k.includes('孤儿')))
+    assert.ok(kinds.some(k => k.includes('绝对路径')))
+    assert.ok(kinds.some(k => k.includes('非法 kind')))
   } finally { cleanup() }
 })
 
@@ -86,7 +98,7 @@ test('离线审计：valid local-file provenance + 空语料 → 无 CRITICAL，
     mkdirSync(join(dir, 'sessions'))
     const { findings, criticalCount } = auditBundle(b, join(dir, 'sessions'))
     assert.equal(criticalCount, 0)
-    assert.equal(findings.some((f) => f.kind.includes('伪造')), false)
-    assert.ok(findings.some((f) => f.kind === '语料缺席，provenance 离线' && f.level === 'INFO'))
+    assert.equal(findings.some(f => f.kind.includes('伪造')), false)
+    assert.ok(findings.some(f => f.kind === '语料缺席，provenance 离线' && f.level === 'INFO'))
   } finally { cleanup() }
 })

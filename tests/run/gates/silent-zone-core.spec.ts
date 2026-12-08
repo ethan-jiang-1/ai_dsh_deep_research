@@ -11,7 +11,7 @@
 //   ④ 豁免基准退回全回合任意 user 消息（不锚区内、不排 [guard: 机器注入）→ 2 例红
 //     （豁免基准①②——BUG-491 会话实抓的两例假绿形态）；
 //   还原 → 17/17 绿。
-import test from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -24,28 +24,76 @@ const HERE = dirname(fileURLToPath(import.meta.url))
 const SESSIONS = join(HERE, '..', '..', 'fixtures', 'silent-zone', 'sessions')
 const readLog = emptyOnUnreadableLogReader
 
+interface SilentZoneViolation {
+  seq: number | null
+  turn: unknown
+  time: number | null
+  chars: number
+  excerpt: string
+  kind: 'interactive' | 'narration'
+}
+
+interface SilentZoneSessionResult {
+  sessionId: string
+  status: string
+  violations: SilentZoneViolation[]
+  detail: string
+  readable?: boolean
+}
+
+interface SilentZoneAuditResult {
+  status: 'PASS' | 'RED' | 'MAJOR' | 'N/A' | 'PRE-CONTRACT' | 'UNATTESTED'
+  detail: string
+  sessions: SilentZoneSessionResult[]
+}
+
+const auditZone = auditSilentZone as (
+  sessionsRoot: string,
+  slug: string,
+  opts?: {
+    readLog?: typeof readLog
+    contract?: string | null
+    readLogOf?: (sessionsRoot: string, sessionId: string, scannedLogPath?: string) => string | null
+  },
+) => SilentZoneAuditResult
+
+const firstOf = <T>(items: readonly T[]): T => {
+  const head = items[0]
+  assert.ok(head !== undefined)
+  return head
+}
+
 // —— 构造助手（变异矩阵用；wire shape 同冻结夹具）——
 const T = Date.parse('2026-12-02T10:00:00+08:00')
 let seq = 0
-const ev = (type, data) => ({ type, seq: ++seq, time: T + seq * 1000, data })
-const headerOf = (id, createdAt) => ({ type: 'session', version: 4, id, createdAt, cwd: '/__WORKSPACE__', delegationDepth: 0, agentPreset: 'lead' })
-const writeCall = (slug) => ev('tool/call', { name: 'write', arguments: JSON.stringify({ file_path: `drt_${slug}/question.md`, content: '# Q' }) })
-const askOf = (questions) => ev('tool/call', { name: 'ask_user_question', arguments: JSON.stringify({ questions }) })
+const ev = (type: string, data: Record<string, unknown>) => ({ type, seq: ++seq, time: T + seq * 1000, data })
+const headerOf = (id: string, createdAt: number | undefined) => ({ type: 'session', version: 4, id, createdAt, cwd: '/__WORKSPACE__', delegationDepth: 0, agentPreset: 'lead' })
+const writeCall = (slug: string) => ev('tool/call', { name: 'write', arguments: JSON.stringify({ file_path: `drt_${slug}/question.md`, content: '# Q' }) })
+const askOf = (questions: Array<Record<string, unknown>>) => ev('tool/call', { name: 'ask_user_question', arguments: JSON.stringify({ questions }) })
 const hitl1 = () => askOf([{ id: 'research_type', header: '研究类型', question: '这次按哪类研究做？', options: [{ label: '多候选对比（Recommended）' }] }])
 const planCard = () => askOf([{ id: 'plan_confirm', header: '计划确认', question: '要点', options: [{ label: '按计划开跑(Recommended)' }, { label: '修订计划' }, { label: '放弃' }] }])
-const turnStart = (turn) => ev('turn/start', { turn })
-const assistantText = (turn, text) => ev('assistant/message', { turn, step: 1, message: { role: 'assistant', content: [{ type: 'text', text }] } })
-const userMsg = (kind) => ev('user/message', { content: [{ type: 'text', text: 'x' }], source: { kind }, role: 'user', id: 'm1' })
+const turnStart = (turn: number) => ev('turn/start', { turn })
+const assistantText = (turn: number, text: string) => ev('assistant/message', { turn, step: 1, message: { role: 'assistant', content: [{ type: 'text', text }] } })
+const userMsg = (kind: string) => ev('user/message', { content: [{ type: 'text', text: 'x' }], source: { kind }, role: 'user', id: 'm1' })
+
+type LogLine = Record<string, unknown> | (() => Record<string, unknown>)
 
 /** 临时会话根 + 单会话写入；返回 sessionsRoot（组目录 g/ 下，findSessionDir 可定位）。 */
-function tmpSessions(lines, { createdAt = T, sessionId = 'sess-x' } = {}) {
+function tmpSessions(lines: LogLine[], { createdAt = T, sessionId = 'sess-x' }: { createdAt?: number | undefined; sessionId?: string } = {}) {
   const root = mkdtempSync(join(realpathSync(tmpdir()), 'silent-zone-spec-'))
   const dir = join(root, 'g', sessionId)
   mkdirSync(dir, { recursive: true })
   seq = 0
-  const body = [headerOf(sessionId, createdAt), ...lines.map((l) => (typeof l === 'function' ? l() : l))]
-  writeFileSync(join(dir, 'session.v4.jsonl'), body.map((l) => JSON.stringify(l)).join('\n') + '\n')
-  return { root, dispose: () => { if (dirname(root) === realpathSync(tmpdir()) && rmSync(root, { recursive: true, force: true }) === undefined) return } }
+  const body = [headerOf(sessionId, createdAt), ...lines.map((l: LogLine) => (typeof l === 'function' ? l() : l))]
+  writeFileSync(join(dir, 'session.v4.jsonl'), body.map(l => JSON.stringify(l)).join('\n') + '\n')
+  return {
+    root,
+    dispose: () => {
+      if (dirname(root) === realpathSync(tmpdir())) {
+        rmSync(root, { recursive: true, force: true })
+      }
+    },
+  }
 }
 
 const REAL_B1 = '正在等三路 analyst 的证据卡回仓（T1/T2/T3 并行 + 前提校验）；回来后我直接进综合，不再打断你。'
@@ -55,14 +103,16 @@ const REAL_B3 = 'T1 已 13 张卡、T2 18 张、T3 12 张；等最后两路收�
 // ── 冻结语料：卡上报告例（红例 = 真实会话线形）──
 
 test('BUG-491 红例（冻结语料）：计划确认卡后两回合各一条播报（真实文本）→ MAJOR 2 条（叙述类；交付前仍须为零）', () => {
-  const r = auditSilentZone(SESSIONS, 'case-red', { readLog })
+  const r = auditZone(SESSIONS, 'case-red', { readLog })
   assert.equal(r.status, 'MAJOR')
   assert.equal(r.sessions.length, 1)
-  const v = r.sessions[0].violations
+  const v = firstOf(r.sessions).violations
   assert.equal(v.length, 2, '两条静默区可见文本（逐字取自 BUG-491 真实会话）')
-  assert.equal(v[0].excerpt, REAL_B1.slice(0, 80))
-  assert.equal(v[1].excerpt, REAL_B2.slice(0, 80))
-  assert.equal(v[0].kind, 'narration', '状态叙述归 narration（MAJOR；交付前仍须为零）')
+  const [v0, v1] = v
+  assert.ok(v0 !== undefined && v1 !== undefined)
+  assert.equal(v0.excerpt, REAL_B1.slice(0, 80))
+  assert.equal(v1.excerpt, REAL_B2.slice(0, 80))
+  assert.equal(v0.kind, 'narration', '状态叙述归 narration（MAJOR；交付前仍须为零）')
   assert.match(r.detail, /静默区可见文本 2 条（interactive 0 \/ narration 2；合同要求 0）/)
 })
 
@@ -73,17 +123,17 @@ test('BUG-508 拆分：interactive（问句/要许可）→ RED；narration → 
     turnStart(1), () => writeCall('case-interactive'), () => hitl1(), () => assistantText(1, '要不要我现在暂停，等你许可？'),
   ])
   try {
-    const r = auditSilentZone(root, 'case-interactive', { readLog })
+    const r = auditZone(root, 'case-interactive', { readLog })
     assert.equal(r.status, 'RED', 'interactive 继续阻断')
-    assert.equal(r.sessions[0].violations[0].kind, 'interactive')
+    assert.equal(firstOf(firstOf(r.sessions).violations).kind, 'interactive')
     assert.match(r.detail, /interactive 1/)
   } finally { dispose() }
 })
 
 test('BUG-491 绿例（冻结语料）：同样回合结构、末条消息仅 reasoning + 工具调用 → PASS（空白 text 块不计）', () => {
-  const r = auditSilentZone(SESSIONS, 'case-silent', { readLog })
+  const r = auditZone(SESSIONS, 'case-silent', { readLog })
   assert.equal(r.status, 'PASS')
-  assert.equal(r.sessions[0].violations.length, 0)
+  assert.equal(firstOf(r.sessions).violations.length, 0)
 })
 
 // 负例留证 2026-12-01：BUG-511——真模型按「对话零可见文本」收尾时会发只含 U+200B 的 text 块
@@ -108,8 +158,9 @@ test('BUG-511：零宽 + 真实文本 → 仍计违约（只剥不可见字符�
   try {
     const r = silentZoneOfLog(readFileSync(join(zw.root, 'g', 'sess-x', 'session.v4.jsonl'), 'utf8'))
     assert.equal(r.violations.length, 1)
-    assert.equal(r.violations[0].excerpt, '我继续等三路取证', '摘录必须从真实文本起，不带零宽')
-    assert.equal(r.violations[0].chars, 8)
+    const v0 = firstOf(r.violations)
+    assert.equal(v0.excerpt, '我继续等三路取证', '摘录必须从真实文本起，不带零宽')
+    assert.equal(v0.chars, 8)
   } finally { zw.dispose() }
 })
 
@@ -122,9 +173,9 @@ test('BUG-511：ZWJ emoji（👨‍👩‍👧）不是零宽占位 → 仍计�
 })
 
 test('BUG-491 豁免例（冻结语料）：真人消息（source.kind=user）回合内的直接回答不计 → PASS', () => {
-  const r = auditSilentZone(SESSIONS, 'case-user', { readLog })
+  const r = auditZone(SESSIONS, 'case-user', { readLog })
   assert.equal(r.status, 'PASS')
-  assert.equal(r.sessions[0].violations.length, 0, '直接回答是手册允许的可见文本（两点之外）')
+  assert.equal(firstOf(r.sessions).violations.length, 0, '直接回答是手册允许的可见文本（两点之外）')
 })
 
 test('BUG-491 豁免边界（变异矩阵）：答完同回合后，下一回合（subagent-settled 唤醒）再播报 → 计违约 MAJOR（叙述类）', () => {
@@ -134,10 +185,11 @@ test('BUG-491 豁免边界（变异矩阵）：答完同回合后，下一回合
     turnStart(3), () => userMsg('subagent-settled'), () => assistantText(3, REAL_B3), () => ev('turn/end', { turn: 3, reason: { kind: 'completed' } }),
   ])
   try {
-    const r = auditSilentZone(root, 'case-m', { readLog })
+    const r = auditZone(root, 'case-m', { readLog })
     assert.equal(r.status, 'MAJOR', '豁免只覆盖真人消息所在回合；后续唤醒回合的播报照判')
-    assert.equal(r.sessions[0].violations.length, 1)
-    assert.equal(r.sessions[0].violations[0].excerpt, REAL_B3.slice(0, 80))
+    const s0 = firstOf(r.sessions)
+    assert.equal(s0.violations.length, 1)
+    assert.equal(firstOf(s0.violations).excerpt, REAL_B3.slice(0, 80))
   } finally { dispose() }
 })
 
@@ -148,17 +200,17 @@ test('BUG-491 豁免反证（变异矩阵）：subagent-settled / agent-message 
       () => userMsg(kind), () => assistantText(1, REAL_B1),
     ])
     try {
-      const r = auditSilentZone(root, 'case-m', { readLog })
+      const r = auditZone(root, 'case-m', { readLog })
       assert.equal(r.status, 'MAJOR', `source.kind=${kind} 的消息不构成「用户主动发消息」`)
-      assert.equal(r.sessions[0].violations.length, 1)
+      assert.equal(firstOf(r.sessions).violations.length, 1)
     } finally { dispose() }
   }
 })
 
 test('BUG-491 边界（冻结语料）：HITL1 问答期文本与 HITL2 ask 之后的交付叙述都在区外 → PASS', () => {
-  const r = auditSilentZone(SESSIONS, 'case-hitl2', { readLog })
+  const r = auditZone(SESSIONS, 'case-hitl2', { readLog })
   assert.equal(r.status, 'PASS')
-  assert.equal(r.sessions[0].violations.length, 0, '静默区 = 计划确认卡之后、首条 HITL2 ask 之前')
+  assert.equal(firstOf(r.sessions).violations.length, 0, '静默区 = 计划确认卡之后、首条 HITL2 ask 之前')
 })
 
 test('BUG-491 边界（变异矩阵）：quick_factual 无计划确认卡 → 三问卡即静默区起点，其后播报照判 MAJOR', () => {
@@ -166,22 +218,22 @@ test('BUG-491 边界（变异矩阵）：quick_factual 无计划确认卡 → �
     turnStart(1), () => writeCall('case-qf'), () => hitl1(), () => assistantText(1, '已立项并开工：quick_factual 免发计划确认卡，直接进入取证。'),
   ])
   try {
-    const r = auditSilentZone(root, 'case-qf', { readLog })
+    const r = auditZone(root, 'case-qf', { readLog })
     assert.equal(r.status, 'MAJOR', 'quick_factual 的静默区起点 = HITL1 三问卡（计划卡豁免不免静默）')
   } finally { dispose() }
 })
 
 test('BUG-491 断代（冻结语料，真实 createdAt）：契约日前的播报会话 → PRE-CONTRACT 如实报告不计红', () => {
-  const r = auditSilentZone(SESSIONS, 'case-pre', { readLog })
+  const r = auditZone(SESSIONS, 'case-pre', { readLog })
   assert.equal(r.status, 'PRE-CONTRACT')
-  assert.equal(r.sessions[0].status, 'PRE-CONTRACT')
+  assert.equal(firstOf(r.sessions).status, 'PRE-CONTRACT')
   assert.match(r.detail, /历史不追改/)
 })
 
 test('BUG-491 断代反转（--require 语义）：contract:null 全判 → 同一会话 MAJOR（红证复现通道）', () => {
-  const r = auditSilentZone(SESSIONS, 'case-pre', { readLog, contract: null })
+  const r = auditZone(SESSIONS, 'case-pre', { readLog, contract: null })
   assert.equal(r.status, 'MAJOR')
-  assert.equal(r.sessions[0].violations[0].excerpt, REAL_B3.slice(0, 80), '不断代时契约日前会话照判')
+  assert.equal(firstOf(firstOf(r.sessions).violations).excerpt, REAL_B3.slice(0, 80), '不断代时契约日前会话照判')
 })
 
 test('BUG-491 断代收紧（变异矩阵）：createdAt 缺席/非法 = 无断代证据，直接判（可定而不定 = 逃逸口）', () => {
@@ -189,36 +241,38 @@ test('BUG-491 断代收紧（变异矩阵）：createdAt 缺席/非法 = 无断�
     turnStart(1), () => writeCall('case-nodate'), () => hitl1(), () => planCard(), () => assistantText(1, REAL_B1),
   ], { createdAt: undefined })
   try {
-    const r = auditSilentZone(root, 'case-nodate', { readLog })
+    const r = auditZone(root, 'case-nodate', { readLog })
     assert.equal(r.status, 'MAJOR', '头部 createdAt 缺席不得借断代逃检')
   } finally { dispose() }
 })
 
 test('BUG-491 豁免基准①（冻结语料，实抓形态）：kickoff 问题在区外、同回合横跨区起点——不豁免区内播报 → MAJOR', () => {
-  const r = auditSilentZone(SESSIONS, 'case-kickoff', { readLog })
+  const r = auditZone(SESSIONS, 'case-kickoff', { readLog })
   assert.equal(r.status, 'MAJOR', '区外真人消息（由 HITL 卡作答）不构成「直接回答」豁免')
-  assert.equal(r.sessions[0].violations.length, 1)
-  assert.equal(r.sessions[0].violations[0].excerpt, REAL_B1.slice(0, 80))
+  const s0 = firstOf(r.sessions)
+  assert.equal(s0.violations.length, 1)
+  assert.equal(firstOf(s0.violations).excerpt, REAL_B1.slice(0, 80))
 })
 
 test('BUG-491 豁免基准②（冻结语料，实抓形态）：[guard:*] 机器护栏注入（source.kind 也是 user）不作豁免 → MAJOR', () => {
-  const r = auditSilentZone(SESSIONS, 'case-guard', { readLog })
+  const r = auditZone(SESSIONS, 'case-guard', { readLog })
   assert.equal(r.status, 'MAJOR', 'pack src/guards 注册格式是机器消息，不是用户发言')
-  assert.equal(r.sessions[0].violations.length, 1)
-  assert.match(r.sessions[0].violations[0].excerpt, /主体已完成并通过两轮 claim 复核/)
+  const s0 = firstOf(r.sessions)
+  assert.equal(s0.violations.length, 1)
+  assert.match(firstOf(s0.violations).excerpt, /主体已完成并通过两轮 claim 复核/)
 })
 
 test('BUG-491 无对象（冻结语料）：绑定会话零 HITL1/计划卡锚点 → N/A（锚点缺席归 node-gate 门①，不越界双判）', () => {
-  const r = auditSilentZone(SESSIONS, 'case-noanchor', { readLog })
+  const r = auditZone(SESSIONS, 'case-noanchor', { readLog })
   assert.equal(r.status, 'N/A')
   assert.match(r.detail, /门①/)
 })
 
 test('BUG-491 空语料：会话根缺席 / 语料在场但无绑定会话 → UNATTESTED（无证据 ≠ 通过）', () => {
-  const absent = auditSilentZone(join(tmpdir(), 'silent-zone-absent-root'), 'case-red', { readLog })
+  const absent = auditZone(join(tmpdir(), 'silent-zone-absent-root'), 'case-red', { readLog })
   assert.equal(absent.status, 'UNATTESTED')
   assert.match(absent.detail, /会话语料缺席/)
-  const noBound = auditSilentZone(SESSIONS, 'case-not-bound-anywhere', { readLog })
+  const noBound = auditZone(SESSIONS, 'case-not-bound-anywhere', { readLog })
   assert.equal(noBound.status, 'UNATTESTED')
   assert.match(noBound.detail, /无绑定本 bundle 的 lead 会话/)
 })
@@ -226,7 +280,7 @@ test('BUG-491 空语料：会话根缺席 / 语料在场但无绑定会话 → U
 test('BUG-491 多会话聚合（变异矩阵）：绑定会话一脏一净 → MAJOR（叙述类）；全断代 → PRE-CONTRACT', () => {
   const root = mkdtempSync(join(realpathSync(tmpdir()), 'silent-zone-spec-'))
   try {
-    const writeSess = (id, createdAt, slug, withBroadcast) => {
+    const writeSess = (id: string, createdAt: number, slug: string, withBroadcast: boolean) => {
       const dir = join(root, 'g', id)
       mkdirSync(dir, { recursive: true })
       seq = 0
@@ -234,13 +288,13 @@ test('BUG-491 多会话聚合（变异矩阵）：绑定会话一脏一净 → M
         headerOf(id, createdAt), turnStart(1), writeCall(slug), hitl1(), planCard(),
         ...(withBroadcast ? [assistantText(1, REAL_B1)] : [ev('assistant/message', { turn: 1, step: 2, message: { role: 'assistant', content: [{ type: 'reasoning', text: '静默' }] } })]),
       ]
-      writeFileSync(join(dir, 'session.v4.jsonl'), lines.map((l) => JSON.stringify(l)).join('\n') + '\n')
+      writeFileSync(join(dir, 'session.v4.jsonl'), lines.map(l => JSON.stringify(l)).join('\n') + '\n')
     }
     writeSess('sess-clean', T, 'case-agg', false)
     writeSess('sess-dirty', T, 'case-agg', true)
-    assert.equal(auditSilentZone(root, 'case-agg', { readLog }).status, 'MAJOR', '判据内会话带播报 → 整 run 红')
+    assert.equal(auditZone(root, 'case-agg', { readLog }).status, 'MAJOR', '判据内会话带播报 → 整 run 红')
     writeSess('sess-pre-1', 1796050610185, 'case-aggpre', true)
-    assert.equal(auditSilentZone(root, 'case-aggpre', { readLog }).status, 'PRE-CONTRACT', '全部绑定会话在契约日前 → 如实报告')
+    assert.equal(auditZone(root, 'case-aggpre', { readLog }).status, 'PRE-CONTRACT', '全部绑定会话在契约日前 → 如实报告')
   } finally { rmSync(root, { recursive: true, force: true }) }
 })
 
@@ -270,13 +324,14 @@ test('EXP-015 auditSilentZone：未显式传入 readLog 时仍用默认 .jsonl r
     mkdirSync(dir, { recursive: true })
     seq = 0
     const lines = [headerOf('sess-clean-default', T), turnStart(1), writeCall('case-def'), hitl1(), planCard()]
-    writeFileSync(join(dir, 'session.v4.jsonl'), lines.map((l) => JSON.stringify(l)).join('\n') + '\n')
+    writeFileSync(join(dir, 'session.v4.jsonl'), lines.map(l => JSON.stringify(l)).join('\n') + '\n')
     const r = auditSilentZone(root, 'case-def')
     assert.equal(r.status, 'PASS', `缺省 readLog 不应退化成不可读 UNATTESTED: ${r.detail}`)
   } finally { rmSync(root, { recursive: true, force: true }) }
 })
 
-// 负例留证 2026-12-07：BUG-681——修复前 `defaultReadLogOf` 仅走两层 `findSessionDir`，本用例对单层 `<sessionsRoot>/<sessionId>` 先红报 `UNATTESTED !== PASS`；红配方：移除 `scannedLogPath` 回落 → 本用例红。
+// 负例留证 2026-12-07：BUG-681——修复前 `defaultReadLogOf` 仅走两层 `findSessionDir`，
+// 本用例对单层 `<sessionsRoot>/<sessionId>` 先红报 `UNATTESTED !== PASS`；红配方：移除 `scannedLogPath` 回落 → 本用例红。
 test('BUG-681 auditSilentZone：单层 --sessions/<sessionId> 目录可正常判 PASS/MAJOR，真不可读仍 fail-closed 判 UNATTESTED', () => {
   const root = mkdtempSync(join(tmpdir(), 'sz-single-level-'))
   try {
@@ -285,9 +340,9 @@ test('BUG-681 auditSilentZone：单层 --sessions/<sessionId> 目录可正常判
     seq = 0
     writeFileSync(
       join(cleanDir, 'session.v4.jsonl'),
-      [headerOf('sess-flat-clean', T), turnStart(1), writeCall('flat-ok'), hitl1(), planCard()].map((l) => JSON.stringify(l)).join('\n') + '\n',
+      [headerOf('sess-flat-clean', T), turnStart(1), writeCall('flat-ok'), hitl1(), planCard()].map(l => JSON.stringify(l)).join('\n') + '\n',
     )
-    const okRes = auditSilentZone(root, 'flat-ok')
+    const okRes = auditZone(root, 'flat-ok')
     assert.equal(okRes.status, 'PASS', `单层会话目录不应误判 UNATTESTED: ${okRes.detail}`)
 
     const dirtyDir = join(root, 'sess-flat-dirty')
@@ -295,13 +350,13 @@ test('BUG-681 auditSilentZone：单层 --sessions/<sessionId> 目录可正常判
     seq = 0
     writeFileSync(
       join(dirtyDir, 'session.v4.jsonl'),
-      [headerOf('sess-flat-dirty', T), turnStart(1), writeCall('flat-red'), hitl1(), planCard(), assistantText(1, REAL_B1)].map((l) => JSON.stringify(l)).join('\n') + '\n',
+      [headerOf('sess-flat-dirty', T), turnStart(1), writeCall('flat-red'), hitl1(), planCard(), assistantText(1, REAL_B1)].map(l => JSON.stringify(l)).join('\n') + '\n',
     )
-    const redRes = auditSilentZone(root, 'flat-red')
+    const redRes = auditZone(root, 'flat-red')
     assert.equal(redRes.status, 'MAJOR', `单层目录存在静默区播报必须判 MAJOR: ${redRes.detail}`)
 
     // 负控：读取回调显式返回空时仍 fail-closed 判 UNATTESTED
-    const unreadRes = auditSilentZone(root, 'flat-ok', { readLogOf: () => '' })
+    const unreadRes = auditZone(root, 'flat-ok', { readLogOf: () => '' })
     assert.equal(unreadRes.status, 'UNATTESTED', '不可读日志必须继续 fail-closed 判 UNATTESTED')
   } finally { rmSync(root, { recursive: true, force: true }) }
 })

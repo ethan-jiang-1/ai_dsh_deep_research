@@ -7,7 +7,7 @@
 // 负例留证 2026-11-24：BUG-416——run-kickoff 的 closing provenance 用
 // `new Date().toISOString().slice(0, 10)`，与同批 hitl-answer 的 `localDateStr()` 差一天。
 // 红配方：把 run-kickoff 改回 UTC 切片 → 本文件红。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import { dirname, join, relative } from 'node:path'
@@ -18,7 +18,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const ALLOWED = new Set(['checks/lib/shared/local-date.mjs'])
 const UTC_SLICE = /toISOString\(\)\.slice\(0,\s*10\)/g
 
-function walk(dir, out = []) {
+function walk(dir: string, out: string[] = []): string[] {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const path = join(dir, entry.name)
     if (entry.isDirectory()) walk(path, out)
@@ -53,8 +53,9 @@ test('BUG-416 接线：run-kickoff 的 closing provenance 走 localDateStr（202
 
 test('BUG-416 判据：固定时刻下本地日 ≠ UTC 日（守卫的反证基础）', async () => {
   const { localDateStr } = await import('../../../checks/lib/shared/local-date.mjs')
+  const formatLocalDate = localDateStr as (at?: Date, timeZone?: string) => string
   // 2026-11-24T00:30+08:00 = 2026-11-23T16:30Z：UTC 切片给 11-23，本地日应为 11-24。
   const at = new Date('2026-11-23T16:30:00Z')
-  assert.equal(localDateStr(at, 'Asia/Shanghai'), '2026-11-24')
+  assert.equal(formatLocalDate(at, 'Asia/Shanghai'), '2026-11-24')
   assert.equal(at.toISOString().slice(0, 10), '2026-11-23', 'UTC 切片在这里确实是前一天')
 })

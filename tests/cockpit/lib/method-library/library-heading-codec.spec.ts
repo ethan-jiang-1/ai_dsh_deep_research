@@ -6,12 +6,17 @@
 //
 // 负例留证 2026-11-13：BUG-128——全角空格/U+3000 让 upsert 判 created（编辑一次多一条同名）。
 // 红配方：把 parseMethodHeading 的段间空白退回 `[ \t]` → 下方 U+3000 例的 fold 与写路径分叉。
-import test from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { foldLibrary, parseMethodHeading } from '../../../../packages/deep-research-pack/src/lib/method-library/library-fold.ts'
+import {
+  foldLibrary,
+  parseMethodHeading,
+  type LibraryEntry,
+  type ParsedMethodHeading,
+} from '../../../../packages/deep-research-pack/src/lib/method-library/library-fold.ts'
 import { clearDefaultMethodEntry, removeMethodEntry, setDefaultMethodEntry, upsertMethodEntry } from '../../../../packages/deep-research-pack/src/lib/method-library/method-library-write.ts'
 
-const entry = (name) => ({
+const entry = (name: string): LibraryEntry => ({
   name,
   sections: { source: '找 A', verify: '核 B', report: '写 C', limit: '不承诺 D' },
   provenance: '2026-11-13，用户',
@@ -19,7 +24,7 @@ const entry = (name) => ({
   legacyText: null,
 })
 
-const variants = [
+const variants: ReadonlyArray<readonly [string, ParsedMethodHeading]> = [
   ['## 方法（来源）', { name: '方法', provenance: '来源', isDefault: false, wellFormed: true }],
   ['## 方法(来源)', { name: '方法', provenance: '来源', isDefault: false, wellFormed: true }],
   ['## 方法　（来源）', { name: '方法', provenance: '来源', isDefault: false, wellFormed: true }],
@@ -47,7 +52,7 @@ test('不变②：wellFormed 的 heading 编辑是更新而非新建（全部变
     const library = `# 方法库\n\n${line}\n\n- 找来源: 旧\n- 怎么核实: 旧\n- 报告怎么写: 旧\n- 不承诺: 旧\n`
     const r = upsertMethodEntry(library, entry(want.name))
     assert.equal(r.action, 'updated', `${line} → ${r.action}`)
-    assert.equal(foldLibrary(r.text).filter((e) => e.name === want.name).length, 1, line)
+    assert.equal(foldLibrary(r.text).filter(e => e.name === want.name).length, 1, line)
   }
 })
 
@@ -61,7 +66,7 @@ test('不变③：非法尾缀两侧同判——编辑拒写，删除可按名�
 })
 
 test('不变④：默认标记只认段——provenance 内的同形文字不被清/不被计数', () => {
-  const library = `# 方法库\n\n## 方法（来源〔默认偏好〕）\n\n- 找来源: A\n- 怎么核实: B\n- 报告怎么写: C\n- 不承诺: D\n\n## 另一条〔默认偏好〕\n\n- 找来源: A\n- 怎么核实: B\n- 报告怎么写: C\n- 不承诺: D\n`
+  const library = '# 方法库\n\n## 方法（来源〔默认偏好〕）\n\n- 找来源: A\n- 怎么核实: B\n- 报告怎么写: C\n- 不承诺: D\n\n## 另一条〔默认偏好〕\n\n- 找来源: A\n- 怎么核实: B\n- 报告怎么写: C\n- 不承诺: D\n'
   const cleared = clearDefaultMethodEntry(library)
   assert.equal(cleared.changed, true)
   assert.match(cleared.text, /方法（来源〔默认偏好〕）/, 'provenance 内的同形文字必须原样保留')
@@ -69,7 +74,7 @@ test('不变④：默认标记只认段——provenance 内的同形文字不被
 })
 
 test('不变⑤：setDefault 只改目标段并保留 provenance 内同形文字', () => {
-  const library = `# 方法库\n\n## 方法（来源〔默认偏好〕）\n\n- 找来源: A\n- 怎么核实: B\n- 报告怎么写: C\n- 不承诺: D\n`
+  const library = '# 方法库\n\n## 方法（来源〔默认偏好〕）\n\n- 找来源: A\n- 怎么核实: B\n- 报告怎么写: C\n- 不承诺: D\n'
   const r = setDefaultMethodEntry(library, '方法')
   assert.match(r.text, /## 方法（来源〔默认偏好〕）〔默认偏好〕/)
   const folded = foldLibrary(r.text)[0]

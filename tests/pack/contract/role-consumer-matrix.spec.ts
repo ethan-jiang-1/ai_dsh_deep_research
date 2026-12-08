@@ -16,18 +16,28 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const PACK = join(ROOT, 'packages', 'deep-research-pack')
 const SCENE = join(ROOT, 'snapshots', 'replay', 'research-face', 'snapshot.json')
 const roles = presetRoles(ROOT)
-const roleFace = JSON.parse(readFileSync(SCENE, 'utf8')).roleFace
+const sceneRaw: unknown = JSON.parse(readFileSync(SCENE, 'utf8'))
+const rawRoleFace: unknown = typeof sceneRaw === 'object' && sceneRaw !== null && 'roleFace' in sceneRaw
+  ? sceneRaw.roleFace
+  : undefined
 
 test('角色消费者矩阵：patch 行 / skills / snapshot roleFace / 盘上 roster 四面对齐', () => {
   assert.ok(roles.length >= 5, `防空语料：presetRoles 只有 ${roles.length}`)
-  assert.ok(Array.isArray(roleFace), 'snapshot.json 缺 roleFace')
+  assert.ok(Array.isArray(rawRoleFace), 'snapshot.json 缺 roleFace')
+  const roleFace = rawRoleFace.filter((item): item is string => typeof item === 'string')
+  const nonStrings = rawRoleFace.filter((item): item is unknown => typeof item !== 'string')
+  assert.equal(nonStrings.length, 0, 'snapshot.json roleFace 必须全为字符串')
   for (const role of roles) {
     const patch = readFileSync(join(PACK, 'presets', `${role}.patch.yml`), 'utf8')
     assert.match(patch, new RegExp(`id:\\s*preset-${role}\\b`), `${role}: patch 缺 id: preset-${role}`)
     const skillsDir = join(PACK, 'presets', role, 'skills')
     assert.ok(existsSync(skillsDir), `${role}: 缺 skills/ 目录`)
-    assert.ok(readdirSync(skillsDir, { withFileTypes: true }).some((e) => e.isDirectory()), `${role}: skills/ 为空`)
+    assert.ok(readdirSync(skillsDir, { withFileTypes: true }).some(e => e.isDirectory()), `${role}: skills/ 为空`)
     assert.ok(roleFace.includes(role), `${role}: snapshot roleFace 未覆盖（回放证据缺失）`)
   }
-  assert.deepEqual([...roleFace].sort(), [...roles].sort(), 'roleFace 与盘上 presetRoles 必须精确相等——漏登记/幽灵角色都不许')
+  assert.deepEqual(
+    [...roleFace].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)),
+    [...roles].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)),
+    'roleFace 与盘上 presetRoles 必须精确相等——漏登记/幽灵角色都不许',
+  )
 })

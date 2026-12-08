@@ -89,7 +89,7 @@ function main() {
   if (resolvedTests.size === 0) {
     const fallback = existingSet.has('tests/checks/harness/change-scope-route.test.ts')
       ? 'tests/checks/harness/change-scope-route.test.ts'
-      : 'tests/checks/harness/change-scope-route.test.mjs';
+      : 'tests/checks/harness/change-scope-route.test.ts';
     resolvedTests.add(fallback);
   }
 

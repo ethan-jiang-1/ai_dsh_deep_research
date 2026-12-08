@@ -9,15 +9,15 @@ import { CORE_TEMPLATES, templateFiles } from '../template-files-helpers.ts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const PACK = join(ROOT, 'packages', 'deep-research-pack')
-const read = (rel) => readFileSync(join(PACK, rel), 'utf8')
+const read = (rel: string) => readFileSync(join(PACK, rel), 'utf8')
 
 
 test('手册随包，且只含 research_pack_root 一个插值变量', () => {
   const manual = read('content/manual.md')
   assert.ok(manual.trim().length > 0, 'content/manual.md 为空')
-  const vars = [...manual.matchAll(/{{([^}]+)}}/g)].map((m) => m[1])
+  const vars = [...manual.matchAll(/{{([^}]+)}}/g)].map(m => m[1])
   assert.deepEqual([...new Set(vars)], ['research_pack_root'],
-    `手册出现未注册插值：${vars.filter((v) => v !== 'research_pack_root').join(', ')}`)
+    `手册出现未注册插值：${vars.filter(v => v !== 'research_pack_root').join(', ')}`)
   assert.match(manual, /runtime context 注入/, '手册未写明注入渠道')
   assert.match(manual, /项目指令优先/, '手册缺项目指令优先句')
 })
@@ -28,9 +28,9 @@ test('run 模板随包（schema 集 = 盘上集，双向对账）', () => {
 })
 
 test('包清单发布 content/**，不再发布 workspace/**', () => {
-  const pkg = JSON.parse(read('package.json'))
+  const pkg = JSON.parse(read('package.json')) as { readonly files: readonly string[] }
   assert.ok(pkg.files.includes('content/**'), 'files 缺 content/**')
-  assert.equal(pkg.files.some((f) => f.startsWith('workspace/')), false, 'files 仍含 workspace/**')
+  assert.equal(pkg.files.some(f => f.startsWith('workspace/')), false, 'files 仍含 workspace/**')
   assert.equal(existsSync(join(PACK, 'workspace')), false, 'workspace/ 种子目录仍在')
 })
 

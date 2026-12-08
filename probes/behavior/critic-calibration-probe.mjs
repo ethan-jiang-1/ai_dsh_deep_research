@@ -58,8 +58,9 @@ if (!['deepseek', 'pi-ai'].includes(JUDGE_PROVIDER)) {
   process.exit(2);
 }
 
-const home = process.env.DSH_HOME ? resolve(process.env.DSH_HOME) : null;
-if (!home) { console.error('critic-calibration-probe: 需要 DSH_HOME（先 source tools/env.sh）'); process.exit(2); }
+const rawHome = process.env.DSH_HOME ? resolve(process.env.DSH_HOME) : null;
+if (!rawHome) { console.error('critic-calibration-probe: 需要 DSH_HOME（先 source tools/env.sh）'); process.exit(2); }
+const home = rawHome;
 requireDevHome('critic-calibration-probe', { home, root: ROOT });
 requireCredentials('critic-calibration-probe', { home });
 
@@ -194,7 +195,7 @@ function formatCalibrationReport(summary, baselineComparison) {
 async function runSingleTrial(runIndex) {
   rmSync(WS, { recursive: true, force: true });
   mkdirSync(WS, { recursive: true });
-  PORT = await prepareProbePort(PORT, { label: `critic-calibration-probe#r${runIndex}` });
+  PORT = await prepareProbePort(PORT, `critic-calibration-probe#r${runIndex}`);
   const patchPath = buildBootPatchPath();
   let booted = null;
   const collected = [];
@@ -229,6 +230,7 @@ async function runSingleTrial(runIndex) {
       });
       const deadline = Date.now() + TURN_TIMEOUT_MS;
       let log = '';
+      /** @type {{ ended: boolean, errMsg: string | null, errCode: string }} */
       let turnEnd = { ended: false, errMsg: null, errCode: '' };
       while (Date.now() < deadline) {
         await sleep(POLL_MS);

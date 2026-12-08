@@ -1,5 +1,5 @@
 // eval-stats.spec.mjs — Agent 评测无偏统计、单实例条件 NFR、Mb 附带损伤与探针零泄题回归。
-import { test } from 'node:test'
+import { afterAll, test } from 'vitest'
 import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -29,8 +29,8 @@ import {
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const TRIPLET = { model_snapshot_id: 'deepseek-test', pack_git_sha: 'abc123def456', eval_set_sha: 'feedbeef01234567' }
 
-const tmpDirs = []
-test.after(() => {
+const tmpDirs: string[] = []
+afterAll(() => {
   for (const d of tmpDirs) rmSync(d, { recursive: true, force: true })
 })
 
@@ -63,11 +63,11 @@ test('eval-stats ②：坏输入 fail-closed（n < k / 布尔冒充 / 缺三元�
   assert.throws(() => unbiasedPassPowerK(2, 1, 3), RangeError)
   assert.throws(() => unbiasedPassAtK(3, 4, 2), RangeError)
   assert.throws(() => unbiasedPassAtK(0, 0, 1), RangeError)
-  assert.throws(() => unbiasedPassAtK(/** @type {any} */ (true), 1, 1), TypeError)
+  assert.throws(() => Reflect.apply(unbiasedPassAtK, undefined, [true, 1, 1]), TypeError)
   assert.throws(() => unbiasedPassAtK(1.5, 1, 1), TypeError)
   assert.throws(() => validateVersionTriplet({ model_snapshot_id: 'm', pack_git_sha: ' ', eval_set_sha: 'x' }), TypeError)
   assert.throws(() => evaluateTrialOutcomes({ results: [], triplet: TRIPLET }), RangeError)
-  assert.throws(() => evaluateTrialOutcomes({ results: [/** @type {any} */ ('pass')], triplet: TRIPLET }), TypeError)
+  assert.throws(() => Reflect.apply(evaluateTrialOutcomes, undefined, [{ results: ['pass'], triplet: TRIPLET }]), TypeError)
 })
 
 test('eval-stats ③：条件 NFR 严格锁死分母 M_old（单实例 M_old=1 翻转 = 1.0；case_id 失配与零分母 fail-closed）', () => {
@@ -91,7 +91,7 @@ test('eval-stats ③：条件 NFR 严格锁死分母 M_old（单实例 M_old=1 �
   // case_id 失配 / 重复 / 非布尔 -> throw
   assert.throws(() => computeConditionalNfr([{ case_id: 'a', pass: true }], [{ case_id: 'b', pass: true }]), /失配/)
   assert.throws(() => computeConditionalNfr([{ case_id: 'a', pass: true }, { case_id: 'a', pass: false }], [{ case_id: 'a', pass: true }]), /重复/)
-  assert.throws(() => computeConditionalNfr([{ case_id: 'a', pass: /** @type {any} */ (1) }], [{ case_id: 'a', pass: true }]), TypeError)
+  assert.throws(() => Reflect.apply(computeConditionalNfr, undefined, [[{ case_id: 'a', pass: 1 }], [{ case_id: 'a', pass: true }]]), TypeError)
 })
 
 test('collateral-check：Mb=0 附带损伤自检、真实临时目录对比与 dsh-workspace-changes 日志解析', () => {

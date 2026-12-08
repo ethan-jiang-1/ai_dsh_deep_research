@@ -1,5 +1,5 @@
 // first-attempt.spec.mjs — 穿透 Retry-Masking 的首次尝试指标与 dsh-session-stats 口径回归。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { summarizeFirstAttempt } from '../../../checks/lib/analyze/first-attempt.mjs'
 import { analyzeTrajectory, formatTrajectoryReport } from '../../../checks/lib/analyze/run-trajectory-core.mjs'

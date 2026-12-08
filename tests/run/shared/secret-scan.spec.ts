@@ -1,7 +1,7 @@
 // secret-scan 纯函数回归 — 交付物里的高置信凭据形态（不拿泛化 token= 误伤安全题材）。
 // 负例留证 2026-10-27：删掉 PATTERNS 里的 private-key / aws-access-key 分支 → 对应正例红；
 //   把报告结构改成回显命中原文 → 「不回显秘密」测红。
-import { test } from 'node:test'
+import { onTestFinished, test } from 'vitest'
 import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -21,14 +21,16 @@ test('findSecrets：sk-/ghp_/AKIA/PRIVATE KEY/Bearer 命中，prose 与短串不
     '短串 sk-short / AIza-short / xoxo 不算',
   ].join('\n')
   const found = findSecrets(text)
-  assert.deepEqual(found.map((f) => f.kind).sort(), ['aws-access-key', 'bearer-token', 'github-token', 'google-api-key', 'private-key', 'provider-key', 'slack-token'].sort())
-  assert.deepEqual(found.map((f) => f.line), [2, 3, 4, 5, 6, 7, 8])
+  assert.deepEqual(found.map(f => f.kind).sort(), ['aws-access-key', 'bearer-token', 'github-token', 'google-api-key', 'private-key', 'provider-key', 'slack-token'].sort())
+  assert.deepEqual(found.map(f => f.line), [2, 3, 4, 5, 6, 7, 8])
 })
 
 test('findSecrets：报告只有 kind/line，不回显命中原文', () => {
   const found = findSecrets('x ' + 'sk-' + 'abcdefghijklmnopqrstuvwx123456' + ' y')
   assert.equal(found.length, 1)
-  assert.deepEqual(Object.keys(found[0]).sort(), ['kind', 'line'])
+  const firstSecret = found[0]
+  assert.ok(firstSecret !== undefined)
+  assert.deepEqual(Object.keys(firstSecret).sort(), ['kind', 'line'])
   assert.equal(JSON.stringify(found).includes('abcdefghijklmnopqrstuvwx'), false)
 })
 
@@ -38,13 +40,15 @@ test('scanSecrets：逐文件汇总，干净文件零 finding', () => {
     { path: 'audit.md', text: 'AKIA' + 'IOSFODNN7EXAMPLE\n' },
   ])
   assert.equal(found.length, 1)
-  assert.equal(found[0].path, 'audit.md')
-  assert.equal(found[0].kind, 'aws-access-key')
+  const first = found[0]
+  assert.ok(first !== undefined)
+  assert.equal(first.path, 'audit.md')
+  assert.equal(first.kind, 'aws-access-key')
 })
 
-test('evaluateSecretScan（下沉自 secret-scan.e2e）：默认只扫交付物、--all 扫证据不回显、--allow-legacy 豁免、缺目录 exit 2', (t) => {
+test('evaluateSecretScan（下沉自 secret-scan.e2e）：默认只扫交付物、--all 扫证据不回显、--allow-legacy 豁免、缺目录 exit 2', () => {
   const dir = mkdtempSync(join(tmpdir(), 'secret-scan-scope-'))
-  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  onTestFinished(() =>{  rmSync(dir, { recursive: true, force: true }) })
   const bundle = join(dir, 'drt_x')
   mkdirSync(join(bundle, 'final'), { recursive: true })
   mkdirSync(join(bundle, 'evidence'), { recursive: true })

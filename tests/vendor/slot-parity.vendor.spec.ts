@@ -33,25 +33,25 @@ const NON_CATALOG_SLOT_ALLOWLIST = new Set([
   'RESEARCH_SIDEBAR_PANEL_ICON_SLOT',
 ])
 
-/**
- * @typedef {{ kind: string, scope: string }} DeclaredChildSlot
- */
+interface DeclaredChildSlot {
+  kind: string
+  scope: string
+}
 
 /**
  * 使用 TypeScript AST 从 `research-sidebar-wiring.ts` 提取 `sidebar` 与 `sidebar.panel.icon` 声明的子槽位表
  * （不经 JSX/CSS 导入运行，兼容 `test:vendor` 纯 Node + `tsconfig.json` 环境）。
- * @param {string} sourceText
- * @param {Record<string, unknown>} keyExports
- * @returns {{
- *   sidebarChildren: Record<string, DeclaredChildSlot>,
- *   sidebarFactoryChildren: Record<string, DeclaredChildSlot>,
- * }}
  */
-export function extractSidebarChildrenFromAst(sourceText, keyExports) {
+export function extractSidebarChildrenFromAst(
+  sourceText: string,
+  keyExports: Record<string, unknown>,
+): {
+  sidebarChildren: Record<string, DeclaredChildSlot>
+  sidebarFactoryChildren: Record<string, DeclaredChildSlot>
+} {
   const sf = ts.createSourceFile(WIRING_PATH, sourceText, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS)
 
-  /** @param {ts.Expression} expr */
-  const resolveStringExpr = (expr) => {
+  const resolveStringExpr = (expr: ts.Expression): string => {
     if (ts.isStringLiteralLike(expr) || ts.isNoSubstitutionTemplateLiteral(expr)) {
       return expr.text
     }
@@ -65,17 +65,14 @@ export function extractSidebarChildrenFromAst(sourceText, keyExports) {
     throw new Error(`slot-parity: unsupported expression in wiring AST: ${expr.getText(sf)}`)
   }
 
-  /** @param {ts.PropertyName} propName */
-  const resolvePropName = (propName) => {
+  const resolvePropName = (propName: ts.PropertyName): string => {
     if (ts.isIdentifier(propName) || ts.isStringLiteralLike(propName)) return propName.text
     if (ts.isComputedPropertyName(propName)) return resolveStringExpr(propName.expression)
     throw new Error(`slot-parity: unsupported property name: ${propName.getText(sf)}`)
   }
 
-  /** @param {ts.ObjectLiteralExpression} obj */
-  const readChildrenMap = (obj) => {
-    /** @type {Record<string, DeclaredChildSlot>} */
-    const out = {}
+  const readChildrenMap = (obj: ts.ObjectLiteralExpression): Record<string, DeclaredChildSlot> => {
+    const out: Record<string, DeclaredChildSlot> = {}
     for (const prop of obj.properties) {
       if (!ts.isPropertyAssignment(prop) || !ts.isObjectLiteralExpression(prop.initializer)) continue
       const key = resolvePropName(prop.name)
@@ -91,13 +88,10 @@ export function extractSidebarChildrenFromAst(sourceText, keyExports) {
     return out
   }
 
-  /** @type {Record<string, DeclaredChildSlot> | undefined} */
-  let sidebarChildren
-  /** @type {Record<string, DeclaredChildSlot> | undefined} */
-  let sidebarFactoryChildren
+  let sidebarChildren: Record<string, DeclaredChildSlot> | undefined
+  let sidebarFactoryChildren: Record<string, DeclaredChildSlot> | undefined
 
-  /** @param {ts.Node} node */
-  const visit = (node) => {
+  const visit = (node: ts.Node): void => {
     if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
       const method = node.expression.name.text
       const firstArg = node.arguments[0]
@@ -138,22 +132,19 @@ export function extractSidebarChildrenFromAst(sourceText, keyExports) {
 
 /**
  * 纯核对账函数：校对包内 slot 常量清单与 `ui-sidebar` 被取代子槽位列表。
- * @param {{
- *   catalog: ReadonlyArray<{ key: string, kind: string, scope: string, declaredBy: string }>,
- *   packKeys: Record<string, unknown>,
- *   sidebarChildren: Record<string, DeclaredChildSlot>,
- *   sidebarFactoryChildren: Record<string, DeclaredChildSlot>,
- * }} input
- * @returns {{
- *   missingCatalogKeys: Array<{ exportName: string, slotKey: string }>,
- *   factoryMissingFromCatalog: string[],
- *   childMismatches: string[],
- * }}
  */
-export function auditSlotParity({ catalog, packKeys, sidebarChildren, sidebarFactoryChildren }) {
-  const catalogByKey = new Map(catalog.map((entry) => [entry.key, entry]))
+export function auditSlotParity({ catalog, packKeys, sidebarChildren, sidebarFactoryChildren }: {
+  catalog: ReadonlyArray<{ key: string; kind: string; scope: string; declaredBy: string }>
+  packKeys: Record<string, unknown>
+  sidebarChildren: Record<string, DeclaredChildSlot>
+  sidebarFactoryChildren: Record<string, DeclaredChildSlot>
+}): {
+  missingCatalogKeys: Array<{ exportName: string; slotKey: string }>
+  factoryMissingFromCatalog: string[]
+  childMismatches: string[]
+} {
+  const catalogByKey = new Map(catalog.map(entry => [entry.key, entry]))
 
-  /** @type {Array<{ exportName: string, slotKey: string }>} */
   const missingCatalogKeys: Array<{ exportName: string; slotKey: string }> = []
   for (const [exportName, value] of Object.entries(packKeys)) {
     if (typeof value !== 'string') continue
@@ -169,12 +160,12 @@ export function auditSlotParity({ catalog, packKeys, sidebarChildren, sidebarFac
 
   const factoryMissingFromCatalog: string[] = []
   const factorySlot = packKeys.RESEARCH_SIDEBAR_PANEL_ICON_SLOT
-  if (typeof factorySlot !== 'string' || !catalog.some((entry) => entry.declaredBy.includes(`factory '${factorySlot}'`))) {
+  if (typeof factorySlot !== 'string' || !catalog.some(entry => entry.declaredBy.includes(`factory '${factorySlot}'`))) {
     factoryMissingFromCatalog.push(String(factorySlot))
   }
 
   const childMismatches: string[] = []
-  const upstreamSidebarChildren = catalog.filter((entry) => entry.declaredBy.includes('(client-ui-sidebar)'))
+  const upstreamSidebarChildren = catalog.filter(entry => entry.declaredBy.includes('(client-ui-sidebar)'))
   if (upstreamSidebarChildren.length === 0) {
     childMismatches.push('CLIENT_SLOT_API returned zero (client-ui-sidebar) declarations')
   }
@@ -230,8 +221,9 @@ test('slot-parity ③（负控）：虚构槽位名、缺子槽或篡改 kind �
   })
   assert.deepEqual(resGhost.missingCatalogKeys, [{ exportName: 'BOGUS_GHOST_SLOT', slotKey: 'sidebar.ghost.slot' }])
 
-  const missingBadge = { ...extractedWiring.sidebarChildren }
-  delete missingBadge[clientKeys.RESEARCH_SIDEBAR_TOGGLE_BADGE_SLOT]
+  const missingBadge = Object.fromEntries(
+    Object.entries(extractedWiring.sidebarChildren).filter(([key]) => key !== clientKeys.RESEARCH_SIDEBAR_TOGGLE_BADGE_SLOT),
+  )
   const resMissing = auditSlotParity({
     catalog: CLIENT_SLOT_API,
     packKeys: clientKeys,
@@ -239,7 +231,7 @@ test('slot-parity ③（负控）：虚构槽位名、缺子槽或篡改 kind �
     sidebarFactoryChildren: extractedWiring.sidebarFactoryChildren,
   })
   assert.ok(
-    resMissing.childMismatches.some((msg) => msg.includes(clientKeys.RESEARCH_SIDEBAR_TOGGLE_BADGE_SLOT) && msg.includes('missing child slot')),
+    resMissing.childMismatches.some(msg => msg.includes(clientKeys.RESEARCH_SIDEBAR_TOGGLE_BADGE_SLOT) && msg.includes('missing child slot')),
     `删除子槽位后必须检出缺失：${resMissing.childMismatches.join('; ')}`,
   )
 
@@ -254,7 +246,7 @@ test('slot-parity ③（负控）：虚构槽位名、缺子槽或篡改 kind �
     sidebarFactoryChildren: extractedWiring.sidebarFactoryChildren,
   })
   assert.ok(
-    resMutated.childMismatches.some((msg) => msg.includes(clientKeys.RESEARCH_BRAND_MARK_SLOT) && msg.includes('mismatch')),
+    resMutated.childMismatches.some(msg => msg.includes(clientKeys.RESEARCH_BRAND_MARK_SLOT) && msg.includes('mismatch')),
     `篡改子槽位 kind 后必须检出不匹配：${resMutated.childMismatches.join('; ')}`,
   )
 })

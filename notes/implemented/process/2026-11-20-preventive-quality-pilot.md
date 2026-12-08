@@ -28,7 +28,7 @@ Status: implemented
 ## Verification
 
 - 旧低层实现红：`live-owner.red.out` 的旧 TTL 性质测试 exit 1（活 owner 超龄仍被接管）；`release-world.red.out` 的旧 release 世界状态测试 exit 1（删除后来 owner 的锁目录）。旧 release 的历史观察只作为真实文件系统状态判断，不以返回值代替。
-- 新低层性质：`start-lock.green.out`，`tests/checks/channel/start-lock.test.mjs`，5 项通过、fail 0。覆盖互斥与正常释放、活 owner 超龄不失权、重复旧 release 不伤新 owner、缺失/损坏/死亡 owner 拒绝在线接管、owner 写入失败和未知目录内容不被递归清理。
+- 新低层性质：`start-lock.green.out`，`tests/checks/channel/start-lock.test.ts`，5 项通过、fail 0。覆盖互斥与正常释放、活 owner 超龄不失权、重复旧 release 不伤新 owner、缺失/损坏/死亡 owner 拒绝在线接管、owner 写入失败和未知目录内容不被递归清理。
 - 旧集成对照：`focused-integration.out` 来自变更前调用面，profile-guard 与 run-driver 契约各有静态形状断言失配（共 3 项 fail）；这是 wrapper 重构后的旧静态测试不匹配，不是产品行为红证，也不代表本次实现后的测试结果。
 - 真入口变异负控：早期 `bypass-wrapper.out` 与 `DJhmFY` 在 `--mutate=bypass-wrapper` 下 exit 1；另 `CNezLA` 在 `--mutate=drop-home-lock` 下 exit 1（同 home/不同 state 未拒绝，实际 23、期望 2）。wrapper 负控，预期是由断言发现错误拒绝码（实际 1，预期 busy=2）；这是有效的负控红，证明变异被目标断言抓住。修正后的正向 runner `runtime/smoke-workspace/channel-start-e2e-h6jRC5/result.json` exit 0，12 项通过：direct→driver、drift/reuse、前台 TERM、driver→direct handoff、共享 home、独立资源、后台停止诊断、启动失败、driver TERM 取消、body 提前退出/继承 pipe 收束、caller-relative paths、handoff ACK 后 driver TERM（driver exit 143）。该 fixture adapter 证据不证明 DSH/GUI/model 行为。最终版负控尝试 `bypass-wrapper.final.out` 因 `ps` 观察被沙箱 EPERM 阻断，0 checks、exit 2（NOT-RUN）；旧 exit 1 红证仍有效，不把未运行写成通过。
 - A4：封存案例哈希与两份输出、逐项判读见[评测结果](../../../_backlog/_archived/research/preventive-quality/2026-11-20-admission-results.md)。A 按原封存 expected 失败；B 的静态等价/免专项资产判据符合对照，但标签泄露。受测者未获准读准入 guide/skill，实验不证明规则有效，也不证明规则无效；未补样本、未改 expected。
@@ -58,4 +58,4 @@ Status: implemented
 
 ## Related
 
-- Owner: [start-lock.test.mjs](../../../tests/checks/channel/start-lock.test.mjs) — Keyless guard for start-lock ownership and stale release.
+- Owner: [start-lock.test.mjs](../../../tests/checks/channel/start-lock.test.ts) — Keyless guard for start-lock ownership and stale release.

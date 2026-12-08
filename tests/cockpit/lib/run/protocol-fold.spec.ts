@@ -1,5 +1,5 @@
 // protocol-fold 回归 — protocol.json 解码与五态读取（ok/absent/unreadable/empty/invalid）。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { decodeProtocol, readProtocolContract } from '../../../../packages/deep-research-pack/src/lib/run/protocol-fold.ts'
 

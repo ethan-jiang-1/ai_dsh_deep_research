@@ -14,7 +14,7 @@
 //   `pull_request_target` 漏网）且另写一份 onKeysOf 把 `workflow_dispatch: {}` 判成空事件。
 //   红配方（可复现）：把本文件的 eventKeys 换成手写「读 on: 下第一个 key」→ 空映射例红；
 //   把 on: 校验改回黑名单 → 注入 `pull_request_target` 后本文件仍绿（假绿，即 BUG-163 原形）。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'
@@ -28,9 +28,11 @@ const CI_TEXT = readFileSync(join(ROOT, '.github', 'workflows', 'ci.yml'), 'utf8
 /** 允许的触发面（D62）：手动 + master push + master PR。其余一律白名单外。 */
 const ALLOWED_EVENTS = ['workflow_dispatch', 'push', 'pull_request']
 
+const getEventKeys = eventKeys as (workflow: ReturnType<typeof parseWorkflow>) => string[]
+
 test('model-smoke：on: 只含 workflow_dispatch / push / pull_request（D62 白名单，其余事件一律禁止；BUG-163）', () => {
-  const keys = eventKeys(parseWorkflow(TEXT))
-  const outside = keys.filter((key) => !ALLOWED_EVENTS.includes(key))
+  const keys = getEventKeys(parseWorkflow(TEXT))
+  const outside = keys.filter((key: string) => !ALLOWED_EVENTS.includes(key))
   assert.deepEqual(outside, [],
     `model-smoke 的 on: 出现白名单外事件：${outside.join(', ')}——`
     + 'pull_request_target（写权限 + 不可信代码）、workflow_run、release、schedule 一律不许')
@@ -42,9 +44,9 @@ test('on: 键集合解析：额外事件（含 pull_request_target）与空映�
   workflow_dispatch:
   pull_request_target:
 `
-  assert.deepEqual(eventKeys(parseWorkflow(synthetic)), ['workflow_dispatch', 'pull_request_target'])
-  assert.deepEqual(eventKeys(parseWorkflow('on:\n  workflow_dispatch: {}\n')), ['workflow_dispatch'])
-  assert.deepEqual(eventKeys(parseWorkflow('on:\n  workflow_dispatch: { inputs: { target: { type: string } } }\n')), ['workflow_dispatch'])
+  assert.deepEqual(getEventKeys(parseWorkflow(synthetic)), ['workflow_dispatch', 'pull_request_target'])
+  assert.deepEqual(getEventKeys(parseWorkflow('on:\n  workflow_dispatch: {}\n')), ['workflow_dispatch'])
+  assert.deepEqual(getEventKeys(parseWorkflow('on:\n  workflow_dispatch: { inputs: { target: { type: string } } }\n')), ['workflow_dispatch'])
 })
 
 test('model-smoke：分支限定在 master，且 fork PR 在 job 级条件跳过（skip 可见，不是绿）', () => {
@@ -64,7 +66,7 @@ test('model-smoke：缺 secret = preflight 硬失败（不许 silent skip / 全�
 
 test('model-smoke 不进 required：ci.yml 的聚合 job 不得 needs 它（挡住合并的只能是 keyless）', () => {
   const needsLine = /^ {4}needs: (.+)$/m.exec(CI_TEXT)
-  assert.ok(needsLine !== null, 'ci.yml 的 all-checks-passed 缺 needs 行')
+  assert.ok(needsLine !== null && needsLine[1] !== undefined, 'ci.yml 的 all-checks-passed 缺 needs 行')
   assert.doesNotMatch(needsLine[1], /model-smoke|l4-lite/,
     `ci.yml 聚合 needs 了真模型档：${needsLine[1]}——真模型档慢且花钱，不许挡合并（D62）`)
 })

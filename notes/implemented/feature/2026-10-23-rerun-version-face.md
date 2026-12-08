@@ -101,4 +101,4 @@ HITL2 待审 = hitl-fold 的 anchor-2 pending）；终稿页签默认读者版�
 - 终稿页签现行默认读者版（[reader-final](./2026-10-23-reader-final.md)），标签集 = 「读者版 vN / 审计版 vN / 当前工作稿 / 审查未过」；`present` 可点名 `final/vN` 与 `readable*`。
 - 首提 2026-10-23 ｜ 设计卡 [_backlog/issues/2026-10-23-rerun-versioned-graph.md](../../../_backlog/_archived/settled_issues/2026-10-23-rerun-versioned-graph.md)（§7 决议）
   ｜ 合同 [client-ui §2](../../../docs/contracts/client-ui.md) · [guides/61 §5](../../../docs/guides/run-ops.md)
-  ｜ 折算 [run-version](../../../packages/deep-research-pack/src/lib/run/run-version.ts) ｜ 测试 [run-version.spec.mjs](../../../tests/cockpit/lib/run/run-version.spec.mjs)
+  ｜ 折算 [run-version](../../../packages/deep-research-pack/src/lib/run/run-version.ts) ｜ 测试 [run-version.spec.mjs](../../../tests/cockpit/lib/run/run-version.spec.ts)

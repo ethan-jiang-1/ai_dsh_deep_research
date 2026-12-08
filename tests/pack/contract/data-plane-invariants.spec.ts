@@ -32,8 +32,10 @@ test('pack 代码不引入 home 账本/自定义会话事件；浏览器只允�
     if (text.includes('localStorage.')) {
       assert.ok(file.endsWith('/client/apply.ts'), `${file.replace(ROOT + '/', '')} 直接调用 localStorage——只允许 client/apply.ts 读产品提示键`)
       for (const m of text.matchAll(/localStorage\.(?:get|set|remove)Item\(\s*([A-Za-z_][A-Za-z0-9_]*)/g)) {
-        assert.ok(['PRODUCT_WORKSPACE_KEY', 'CURRENT_SESSION_KEY'].includes(m[1]),
-          `localStorage 键 ${m[1]} 未登记——产品只允许 PRODUCT_WORKSPACE_KEY / CURRENT_SESSION_KEY 两个提示键`)
+        const keyName = m[1]
+        assert.ok(keyName !== undefined)
+        assert.ok(['PRODUCT_WORKSPACE_KEY', 'CURRENT_SESSION_KEY'].includes(keyName),
+          `localStorage 键 ${keyName} 未登记——产品只允许 PRODUCT_WORKSPACE_KEY / CURRENT_SESSION_KEY 两个提示键`)
       }
     }
   }
@@ -46,18 +48,26 @@ test('bundle patch 不声明 storage domain（状态只走工作区文件/DSH �
 
 test('README 数据卡形状：91 十字段、profile/设置/方法库保留、凭据只在 DSH、run.md 派生', () => {
   const lines = readFileSync(join(PACK, 'README.md'), 'utf8').split('\n')
-  const start = lines.findIndex((line) => line.startsWith('| Fact |'))
+  const start = lines.findIndex(line => line.startsWith('| Fact |'))
   assert.ok(start >= 0, 'README 缺 Data 数据卡表头')
-  const header = lines[start].split('|').slice(1, -1).map((cell) => cell.trim())
+  const startLine = lines[start]
+  assert.ok(startLine !== undefined)
+  const header = startLine.split('|').slice(1, -1).map(cell => cell.trim())
   assert.deepEqual(header, ['Fact', 'Owner', 'Authority', 'Source', 'Mechanism/path', 'Scope/key', 'Readers', 'Writers', 'Rebuildability', 'Retention/deletion'])
   let rows = 0
   for (let i = start + 2; i < lines.length; i++) {
     const line = lines[i]
+    assert.ok(line !== undefined)
     if (!line.startsWith('|')) break
-    const cells = line.split('|').slice(1, -1).map((cell) => cell.trim())
+    const cells = line.split('|').slice(1, -1).map(cell => cell.trim())
     assert.equal(cells.length, 10, `数据卡行不是 10 列：${line.slice(0, 80)}`)
     rows += 1
     const [fact, owner, authority, source, mechanism, scope, readers, writers, rebuild, retention] = cells
+    assert.ok(
+      fact !== undefined && owner !== undefined && authority !== undefined && source !== undefined
+      && mechanism !== undefined && scope !== undefined && readers !== undefined && writers !== undefined
+      && rebuild !== undefined && retention !== undefined,
+    )
     for (const [name, value] of Object.entries({ owner, authority, source, mechanism, scope, readers, writers, rebuild, retention })) {
       assert.ok(value.length > 0, `${fact} 缺 ${name}`)
     }
@@ -67,7 +77,7 @@ test('README 数据卡形状：91 十字段、profile/设置/方法库保留、�
     if (fact === 'Run state header') assert.match(rebuild, /Derived/, 'run.md 必须标派生')
   }
   assert.ok(rows >= 10, `数据卡行数过少（${rows}）——表被截断？`)
-  assert.ok(lines.some((line) => line.startsWith('| Project research defaults |')), '数据卡缺项目研究默认行')
+  assert.ok(lines.some(line => line.startsWith('| Project research defaults |')), '数据卡缺项目研究默认行')
 })
 
 test('回执三态：手册两处副本都写明 install-only 降级（不可履行不得写成已履行）', () => {

@@ -16,7 +16,7 @@
 | `runtime/instances/` | **独立多实例沙箱**（`<name>/{home,state,workspace,runs}`，全套自包含，与 `harness-home/` 隔离） | `tools/channel/run-e2e.mjs` | 整实例按子树最新 mtime 过期清理；存在活锁或活 PID 时跳过 |
 | `runtime/scenes/` | **人工/回放五件套场景包**（每包目录仅含 `page.png` / `page.html` / `body.txt` / `console.txt` / `meta.json`；token 脱敏；读取判据 = `checks/lib/analyze/scene-pack.mjs`） | `probes/analyze/scene-capture.mjs`、`probes/analyze/session-replay.mjs` | 不自动 GC，人工分拣清理；有长期回归价值者迁入 `snapshots/` |
 
-除上述四桶外，仅允许用于临时实验的已登记前缀目录（`tmp-*`、`probe-*`、`explore-*`、`spike-*`、`field-sim*`、`research-tmp`、`ab-prompts`、`gate-out`、`audit`、`repair-backup`）；任何脚本（`checks/`、`tools/`、`probes/`）不得在代码里发明未登记的 `runtime/<name>` 路径，由 [runtime-layout.test.mjs](../../tests/checks/shared/runtime-layout.test.mjs) AST 守卫与 `checks/lib/channel/runtime-clean-core.mjs` 统一把守。
+除上述四桶外，仅允许用于临时实验的已登记前缀目录（`tmp-*`、`probe-*`、`explore-*`、`spike-*`、`field-sim*`、`research-tmp`、`ab-prompts`、`gate-out`、`audit`、`repair-backup`）；任何脚本（`checks/`、`tools/`、`probes/`）不得在代码里发明未登记的 `runtime/<name>` 路径，由 [runtime-layout.test.ts](../../tests/checks/shared/runtime-layout.test.ts) AST 守卫与 `checks/lib/channel/runtime-clean-core.mjs` 统一把守。
 
 ## 3. 四条写入与隔离纪律
 

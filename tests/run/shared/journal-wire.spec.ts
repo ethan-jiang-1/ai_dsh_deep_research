@@ -1,7 +1,7 @@
 // journal-wire 回归 — journal wire 入参/正文解析共享核（R4 升级为 structured + fixtures/events + PBT）。
 // 反证（2026-10-13 实录）：把 normalizeQueries 的空白剔除条件去掉 → 「空白项剔除」用例红；
 // 把 argsObjectOf 的截断 catch 改为抛出 → 「截断 JSON」用例红；还原 → 全绿。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import fc from 'fast-check'
 import { toolCall, toolResult } from '../../fixtures/events.ts'

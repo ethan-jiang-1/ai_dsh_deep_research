@@ -1,5 +1,5 @@
 // artifact-content 回归 — G25/G26 内容谓词与 BOM/CRLF 归一 PBT（R4 升级为 canonical）。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import fc from 'fast-check'
 import { linesOf } from '../../../../packages/deep-research-pack/src/lib/shared/text-fold.ts'

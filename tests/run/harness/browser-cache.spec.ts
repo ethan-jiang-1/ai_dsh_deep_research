@@ -1,6 +1,6 @@
 // browser-cache — 浏览器缓存目录判据（2026-11-03 CI 实测：Linux 上只认 macOS 路径，
 // chromium 回退失效 → client-load 在 CI 红在 launch）。纯函数，不启动浏览器。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { browserCacheDirs, sortVersionsDesc } from '../../../checks/lib/harness/browser-cache.mjs'
 

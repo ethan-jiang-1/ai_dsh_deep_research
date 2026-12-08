@@ -197,7 +197,7 @@
         "packages/deep-research-pack/README.md",
         "tests/pack/contract/readme-bilingual.spec.ts"
       ],
-      "reason": "本包双语 README 按 bundle 模板组织并由 readme-bilingual.spec.mjs 把守"
+      "reason": "本包双语 README 按 bundle 模板组织并由 readme-bilingual.spec.ts 把守"
     },
     {
       "source": ".agents/skills/dsh-doc-writing/templates/package-group.md",
@@ -455,7 +455,7 @@
     },
     {
       "source": ".oxlintrc.json",
-      "owns": "全仓双速 Oxlint 规则正本（typeAware + sonarjs + stylistic/max-len + react-hooks，以及测试目录豁免项）。",
+      "owns": "全仓双速 Oxlint 规则正本（typeAware + sonarjs + stylistic/max-len + react-hooks 覆盖 src 与 tests，及 5 条测试放宽）。",
       "verdict": "adapted",
       "landing": [
         ".oxlintrc.json",
@@ -975,7 +975,7 @@
       "verdict": "adapted",
       "landing": [
         "packages/deep-research-pack/src/lib/events/stream-failure.ts",
-        "tests/run/shared/stream-failure.spec.mjs"
+        "tests/run/shared/stream-failure.spec.ts"
       ]
     },
     {
@@ -1151,7 +1151,7 @@
       "verdict": "adopted",
       "landing": [
         "checks/lib/repo/client-domain-graph.mjs",
-        "tests/checks/repo/client-domain-graph.test.mjs"
+        "tests/checks/repo/client-domain-graph.test.ts"
       ]
     },
     {
@@ -1161,7 +1161,7 @@
       "landing": [
         "checks/lib/repo/export-jsdoc.mjs",
         "checks/lib/repo/export-jsdoc-scan.mjs",
-        "tests/checks/repo/export-jsdoc.test.mjs"
+        "tests/checks/repo/export-jsdoc.test.ts"
       ]
     },
     {
@@ -1171,7 +1171,7 @@
       "landing": [
         "checks/lib/repo/no-unknown-casts.mjs",
         "checks/no-unknown-casts-baseline.json",
-        "tests/checks/repo/no-unknown-casts.test.mjs"
+        "tests/checks/repo/no-unknown-casts.test.ts"
       ]
     },
     {

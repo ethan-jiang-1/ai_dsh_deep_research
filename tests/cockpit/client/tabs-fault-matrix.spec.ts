@@ -10,11 +10,20 @@
 //   ④ ResearchGuideTab 空态三步节律与一键打开；ResearchGraphTab 故障提示、版本 diff 与节点展开。
 //
 // 红证：删任一页签的故障提示、让缺失/冲突工件呈现为「已交付」、或删 retry 点击重扫 → 本文件对应测试红。
-import { afterEach, test } from 'node:test'
+import { afterEach, onTestFinished, test, vi } from 'vitest'
 import assert from 'node:assert/strict'
 import { createElement } from 'react'
-import { ResearchStatusTab } from '../../../packages/deep-research-pack/src/client/research-status/ResearchStatusTab.tsx'
-import { ResearchGraphTab } from '../../../packages/deep-research-pack/src/client/research-graph/ResearchGraphTab.tsx'
+import { brandString } from '@deepseek-ai/dsh-brand'
+import { SessionId } from '@deepseek-ai/dsh-session/types'
+import type { SessionListState, SessionSnapshot } from '@deepseek-ai/dsh-api-session-controller/client'
+import type { SessionStatus, SessionStatusSnapshot } from '@deepseek-ai/dsh-client-ui-session/client'
+import type { TeamProjection, TeamTaskView } from '@deepseek-ai/dsh-agent-team/client'
+import type { SnapshotSelectorHook } from '@deepseek-ai/dsh-client-store'
+import type { PaneId, SidebarRightTabInfo, TabId } from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
+import { ResearchStatusTab, type JournalFrame, type ResearchStatusTabProps } from '../../../packages/deep-research-pack/src/client/research-status/ResearchStatusTab.tsx'
+import { ResearchGraphTab, type ResearchGraphTabProps } from '../../../packages/deep-research-pack/src/client/research-graph/ResearchGraphTab.tsx'
+import type { ResearchFinalTabProps } from '../../../packages/deep-research-pack/src/client/research-final/ResearchFinalTab.tsx'
+import type { ResearchGuideTabProps } from '../../../packages/deep-research-pack/src/client/research-status/ResearchGuideTab.tsx'
 import { zh } from '../../../packages/deep-research-pack/src/client/locales.ts'
 import { toolCall } from '../../fixtures/events.ts'
 import {
@@ -24,14 +33,57 @@ import {
   loadRtl,
   makeMaliciousRunSource,
   makeTranslator,
-} from '../client-dom-helpers.mjs'
+  type FaultKind,
+  type TreeDir,
+} from '../client-dom-helpers.ts'
 
 // 在 client-dom-helpers 安装好 .css ESM loader 后再加载依赖 ui-primitives (.css) 的页签
 const { ResearchFinalTab } = await import('../../../packages/deep-research-pack/src/client/research-final/ResearchFinalTab.tsx')
 const { ResearchGuideTab } = await import('../../../packages/deep-research-pack/src/client/research-status/ResearchGuideTab.tsx')
 
 const { render, fireEvent, cleanup, screen, act } = await loadRtl()
-const tZh = makeTranslator(zh)
+
+function stubAs<T>(partial: Partial<T>): T {
+  return partial as T
+}
+
+function selectorHookOf<T>(value: T): SnapshotSelectorHook<T> {
+  return <S>(sel: (s: T) => S): S => sel(value)
+}
+
+function wrapTranslator(table: Record<string, string>): ResearchStatusTabProps['t'] {
+  const base = makeTranslator(table)
+  return (key: string, params?: Record<string, unknown>): string => {
+    if (params === undefined) return base(key)
+    const narrowed: Record<string, string | number> = {}
+    for (const [k, v] of Object.entries(params)) {
+      narrowed[k] = typeof v === 'string' || typeof v === 'number' ? v : String(v)
+    }
+    return base(key, narrowed)
+  }
+}
+
+const tZh = wrapTranslator(zh)
+const emptySession = stubAs<SessionSnapshot>({})
+const emptySessions: SessionListState = { ids: [], byId: {}, phase: 'ready', projectionsBySession: {} }
+const emptyStatuses: SessionStatusSnapshot = new Map()
+
+function makeTabInfo(address: string): SidebarRightTabInfo {
+  return stubAs<SidebarRightTabInfo>({
+    sidebar: { expanded: true, fullscreen: false },
+    panel: stubAs<SidebarRightTabInfo['panel']>({ isFloating: false }),
+    tab: stubAs<SidebarRightTabInfo['tab']>({
+      visible: true,
+      navigation: { address, params: undefined, revision: 0 },
+      actions: {
+        bindCommands: () => () => {},
+        openResource: () => {},
+        openTab: () => {},
+        close: () => {},
+      },
+    }),
+  })
+}
 
 afterEach(() => {
   cleanup()
@@ -82,7 +134,7 @@ const FULL_VALID_BUNDLE = {
   },
 }
 
-const ARTIFACT_CASES = [
+const ARTIFACT_CASES: ReadonlyArray<{ readonly artifact: string; readonly faults: readonly FaultKind[] }> = [
   { artifact: 'bundle', faults: ['missing', 'unreadable'] },
   { artifact: 'question.md', faults: ['missing', 'unreadable', 'truncated', 'empty', 'headings-only'] },
   { artifact: 'leads.md', faults: ['missing', 'unreadable', 'truncated', 'empty', 'headings-only'] },
@@ -95,18 +147,16 @@ const ARTIFACT_CASES = [
   { artifact: 'delivered.json', faults: ['missing', 'unreadable', 'empty', 'invalid-json'] },
 ]
 
-function followWithWrite(slug = 'demo') {
-  return (_target, signal) => ({
-    async *[Symbol.asyncIterator]() {
-      yield { kind: 'history', events: [toolCall({ name: 'write_file', arguments: { path: `drt_${slug}/question.md` } })] }
-      await new Promise((resolve) => signal.addEventListener('abort', resolve, { once: true }))
-    },
-  })
+function followWithWrite(slug = 'demo'): ResearchStatusTabProps['follow'] {
+  return async function* (_target, signal): AsyncGenerator<JournalFrame> {
+    yield { kind: 'history', events: [toolCall({ name: 'write_file', arguments: { path: `drt_${slug}/question.md` } })] }
+    await new Promise<void>((resolve) => { signal.addEventListener('abort', () =>{  resolve() }, { once: true }) })
+  }
 }
 
 test('ResearchStatusTab 恶意 RunSource 故障矩阵：全 7 类畸形/缺失不得伪造交付或确认态，且重试钮可重扫', async () => {
   // 校验矩阵确实覆盖 issue 要求的 7 类 FaultKind
-  const covered = new Set(ARTIFACT_CASES.flatMap((c) => c.faults))
+  const covered = new Set(ARTIFACT_CASES.flatMap(c => c.faults))
   assert.deepEqual([...covered].sort(), [...FAULT_KINDS].sort())
 
   for (const { artifact, faults } of ARTIFACT_CASES) {
@@ -114,19 +164,18 @@ test('ResearchStatusTab 恶意 RunSource 故障矩阵：全 7 类畸形/缺失�
       cleanup()
       const patched = applyArtifactFault({ slug: 'demo', artifact, fault, baseBundle: FULL_VALID_BUNDLE })
       const run = makeMaliciousRunSource(patched)
-      const props = {
-        sessionId: 's-matrix',
+      const props = stubAs<ResearchStatusTabProps>({
+        sessionId: SessionId('s-matrix'),
         t: tZh,
-        useSession: () => undefined,
-        useSessions: () => undefined,
-        useSessionStatus: () => undefined,
+        useTabInfo: () => makeTabInfo('sidebar://research-status'),
+        useSession: selectorHookOf(emptySession),
+        useSessions: selectorHookOf(emptySessions),
+        useSessionStatus: selectorHookOf(emptyStatuses),
         openFinal: () => {},
-        openOwner: () => {},
         revealStatusTab: () => {},
         follow: followWithWrite('demo'),
         runSource: () => run.source,
-        visible: true,
-      }
+      })
       const { container } = render(createElement(ResearchStatusTab, props))
       await flushUi(act)
 
@@ -158,7 +207,7 @@ test('ResearchStatusTab 恶意 RunSource 故障矩阵：全 7 类畸形/缺失�
 
       // 只要页签给出“重试”钮，点击它必须真正再次调用 runSource
       const retryButtons = container.querySelectorAll('button')
-      const retryBtn = [...retryButtons].find((btn) => btn.textContent === zh.retry)
+      const retryBtn = [...retryButtons].find(btn => btn.textContent === zh.retry)
       if (retryBtn) {
         const before = run.calls.length
         fireEvent.click(retryBtn)
@@ -171,22 +220,15 @@ test('ResearchStatusTab 恶意 RunSource 故障矩阵：全 7 类畸形/缺失�
 
 test('ResearchFinalTab（CSS 模块）：读者/审计切换、降级通知条、review 冲突与 stale 重读条', async () => {
   const run = makeMaliciousRunSource({ tree: structuredClone(FULL_VALID_BUNDLE) })
-  const props = {
-    sessionId: 's-final',
+  const props = stubAs<ResearchFinalTabProps>({
+    sessionId: SessionId('s-final'),
     t: tZh,
-    useTabInfo: () => ({
-      tab: {
-        navigation: { address: 'dsh-resource://file/session/s-final/drt_demo/final.md' },
-        visible: true,
-        actions: { openTab: () => {} },
-      },
-    }),
-    useSession: () => undefined,
-    useSessions: () => undefined,
-    useSessionStatus: () => undefined,
+    useTabInfo: () => makeTabInfo('dsh-resource://file/session/s-final/drt_demo/final.md'),
+    useSession: selectorHookOf(emptySession),
+    useSessions: selectorHookOf(emptySessions),
+    useSessionStatus: selectorHookOf(emptyStatuses),
     runSource: () => run.source,
-    visible: true,
-  }
+  })
 
   const { container, rerender } = render(createElement(ResearchFinalTab, props))
   await flushUi(act)
@@ -211,14 +253,14 @@ test('ResearchFinalTab（CSS 模块）：读者/审计切换、降级通知条�
       },
     },
   })
-  rerender(createElement(ResearchFinalTab, { ...props, sessionId: 's-final-2' }))
+  rerender(createElement(ResearchFinalTab, { ...props, sessionId: SessionId('s-final-2') }))
   await flushUi(act)
   assert.match(container.textContent ?? '', /读者版为空——已显示审计版/)
   assert.match(container.textContent ?? '', /审查结论冲突/)
 
   // 整包缺失时渲染 finalUnreadable + 点击重试恢复
   run.update({ dirFaults: { drt_demo: 'missing', 'archive/drt_demo': 'missing', '_abandoned/drt_demo': 'missing' } })
-  rerender(createElement(ResearchFinalTab, { ...props, sessionId: 's-final-3' }))
+  rerender(createElement(ResearchFinalTab, { ...props, sessionId: SessionId('s-final-3') }))
   await flushUi(act)
   assert.match(container.textContent ?? '', /读不到终稿文件/)
   const retryBtn = screen.getByRole('button', { name: zh.retry })
@@ -229,15 +271,14 @@ test('ResearchFinalTab（CSS 模块）：读者/审计切换、降级通知条�
 })
 
 test('ResearchGuideTab（V5.5 替代指南针）：渲染三步研究节奏并把主入口/底层文件回退路由到 openTab replaceTab', async () => {
-  /** @type {{ kind: string; opts: unknown }[]} */
-  const opened = []
-  const { container } = render(createElement(ResearchGuideTab, /** @type {any} */ ({
+  const opened: Array<{ readonly kind: string; readonly opts: unknown }> = []
+  const { container } = render(createElement(ResearchGuideTab, stubAs<ResearchGuideTabProps>({
     t: tZh,
-    useTabInfo: () => ({
+    useTabInfo: () => stubAs<ReturnType<ResearchGuideTabProps['useTabInfo']>>({
       sidebar: { expanded: true, fullscreen: false },
-      panel: { id: 'p1' },
-      tab: {
-        id: 't-guide',
+      panel: stubAs<ReturnType<ResearchGuideTabProps['useTabInfo']>['panel']>({ id: brandString<PaneId>('p1') }),
+      tab: stubAs<ReturnType<ResearchGuideTabProps['useTabInfo']>['tab']>({
+        id: brandString<TabId>('t-guide'),
         kind: 'guide',
         contentId: 'guide',
         title: 'Guide',
@@ -247,10 +288,10 @@ test('ResearchGuideTab（V5.5 替代指南针）：渲染三步研究节奏并�
         actions: {
           bindCommands: () => () => {},
           openResource: () => {},
-          openTab: (/** @type {string} */ kind, /** @type {unknown} */ opts) => { opened.push({ kind, opts }) },
+          openTab: (kind: string, opts?: unknown) => { opened.push({ kind, opts }) },
           close: () => {},
         },
-      },
+      }),
     }),
   })))
   assert.ok(container.querySelector('[data-testid="deep-research-guide"]') !== null)
@@ -268,27 +309,41 @@ test('ResearchGuideTab（V5.5 替代指南针）：渲染三步研究节奏并�
 
 test('ResearchGraphTab：followError 如实报警、版本轨看差异与节点展开', async () => {
   const run = makeMaliciousRunSource({ tree: structuredClone(FULL_VALID_BUNDLE) })
-  const props = {
-    sessionId: 's-graph',
-    t: tZh,
-    useSession: () => undefined,
-    useSessions: () => ({
-      projectionsBySession: {
-        's-graph': {
-          values: {
-            agentTeam: {
-              members: [{ id: 'm1', name: 'Scout-1', role: 'teammate', phase: 'active' }],
-              tasks: [{ id: 'W1', subject: 'W1 侦察', status: 'in_progress', ownerName: 'Scout-1', blockedBy: [] }],
-            },
-          },
+  const graphSessions = stubAs<SessionListState>({
+    ids: [SessionId('s-graph')],
+    byId: {},
+    phase: 'ready',
+    projectionsBySession: {
+      [SessionId('s-graph')]: {
+        state: 'ready',
+        error: null,
+        values: {
+          agentTeam: stubAs<TeamProjection>({
+            enabled: true,
+            tasks: [
+              stubAs<TeamTaskView>({
+                id: brandString<TeamTaskView['id']>('W1'),
+                subject: 'W1 侦察',
+                status: 'in_progress',
+                ownerName: 'Scout-1',
+                blockedBy: [],
+              }),
+            ],
+          }),
         },
       },
-    }),
-    useSessionStatus: () => new Map([['m1', { running: true }]]),
+    },
+  })
+  const props = stubAs<ResearchGraphTabProps>({
+    sessionId: SessionId('s-graph'),
+    t: tZh,
+    useTabInfo: () => makeTabInfo('sidebar://research-graph'),
+    useSession: selectorHookOf(emptySession),
+    useSessions: selectorHookOf(graphSessions),
+    useSessionStatus: selectorHookOf<SessionStatusSnapshot>(new Map([[SessionId('m1'), stubAs<SessionStatus>({ running: true })]])),
     follow: followWithWrite('demo'),
     runSource: () => run.source,
-    visible: true,
-  }
+  })
 
   const { container } = render(createElement(ResearchGraphTab, props))
   await flushUi(act)
@@ -304,7 +359,7 @@ test('ResearchGraphTab：followError 如实报警、版本轨看差异与节点�
 // 负例留证 2026-11-23：BUG-385 / BUG-395——真实 >100 行工件（含 >80 行 question.md 与 >40 行 leads/findings/evidence/readable-v1）
 // 与含 LaTeX 公式（$...$）报告在 StatusTab 与 FinalTab 均应正常读取并渲染；去掉 EOF_NAME 扩展或删掉 DOMParser 绑定即红。
 test('BUG-385 BUG-395 真实规模 >100 行研究束与含 TeX 公式报告在状态/终稿页签正常读取与渲染', async () => {
-  const pad = (head, n) => `${head}\n${Array.from({ length: n }, (_, i) => `- 明细行 ${String(i + 1)}`).join('\n')}\n`
+  const pad = (head: string, n: number): string => `${head}\n${Array.from({ length: n }, (_, i) => `- 明细行 ${String(i + 1)}`).join('\n')}\n`
   const realLengthBundle = {
     drt_real: {
       'question.md': pad('# 研究主题\n\n分析真实长度研究束与公式渲染', 110),
@@ -329,19 +384,18 @@ test('BUG-385 BUG-395 真实规模 >100 行研究束与含 TeX 公式报告在�
     },
   }
   const run = makeMaliciousRunSource({ tree: realLengthBundle })
-  const statusRender = render(createElement(ResearchStatusTab, {
-    sessionId: 's-real-len',
+  const statusRender = render(createElement(ResearchStatusTab, stubAs<ResearchStatusTabProps>({
+    sessionId: SessionId('s-real-len'),
     t: tZh,
-    useSession: () => undefined,
-    useSessions: () => undefined,
-    useSessionStatus: () => undefined,
+    useTabInfo: () => makeTabInfo('sidebar://research-status'),
+    useSession: selectorHookOf(emptySession),
+    useSessions: selectorHookOf(emptySessions),
+    useSessionStatus: selectorHookOf(emptyStatuses),
     openFinal: () => {},
-    openOwner: () => {},
     revealStatusTab: () => {},
     follow: followWithWrite('real'),
     runSource: () => run.source,
-    visible: true,
-  }))
+  })))
   await flushUi(act)
   const statusText = statusRender.container.textContent ?? ''
   assert.doesNotMatch(statusText, /读取失败/)
@@ -349,22 +403,15 @@ test('BUG-385 BUG-395 真实规模 >100 行研究束与含 TeX 公式报告在�
   assert.match(statusText, /1\s*份/)
 
   cleanup()
-  const finalRender = render(createElement(ResearchFinalTab, {
-    sessionId: 's-real-len',
+  const finalRender = render(createElement(ResearchFinalTab, stubAs<ResearchFinalTabProps>({
+    sessionId: SessionId('s-real-len'),
     t: tZh,
-    useTabInfo: () => ({
-      tab: {
-        navigation: { address: 'dsh-resource://file/session/s-real-len/drt_real/final.md' },
-        visible: true,
-        actions: { openTab: () => {} },
-      },
-    }),
-    useSession: () => undefined,
-    useSessions: () => undefined,
-    useSessionStatus: () => undefined,
+    useTabInfo: () => makeTabInfo('dsh-resource://file/session/s-real-len/drt_real/final.md'),
+    useSession: selectorHookOf(emptySession),
+    useSessions: selectorHookOf(emptySessions),
+    useSessionStatus: selectorHookOf(emptyStatuses),
     runSource: () => run.source,
-    visible: true,
-  }))
+  })))
   await flushUi(act)
   const finalText = finalRender.container.textContent ?? ''
   assert.doesNotMatch(finalText, /读者版读取失败/)
@@ -379,37 +426,35 @@ test('BUG-386 终稿：final/ 目录不可读 → 显式失败 + 重试，不得
     tree: { drt_demo: { 'final.md': '# 工作稿\n\n完整审计正文（工作稿）\n', final: { 'v1.md': '# v1\n\nv1\n' } } },
     dirFaults: { 'drt_demo/final': 'unreadable' },
   })
-  const props = {
-    sessionId: 's-386',
+  const props = stubAs<ResearchFinalTabProps>({
+    sessionId: SessionId('s-386'),
     t: tZh,
-    useTabInfo: () => ({ tab: { navigation: { address: 'dsh-resource://file/session/s-386/drt_demo/final.md' }, visible: true, actions: { openTab: () => {} } } }),
-    useSession: () => undefined,
-    useSessions: () => undefined,
-    useSessionStatus: () => undefined,
+    useTabInfo: () => makeTabInfo('dsh-resource://file/session/s-386/drt_demo/final.md'),
+    useSession: selectorHookOf(emptySession),
+    useSessions: selectorHookOf(emptySessions),
+    useSessionStatus: selectorHookOf(emptyStatuses),
     runSource: () => run.source,
-    visible: true,
-  }
+  })
   const { container } = render(createElement(ResearchFinalTab, props))
   await flushUi(act)
   const text = container.textContent ?? ''
   assert.doesNotMatch(text, /完整审计正文（工作稿）/, '目录不可读时不得静默展示工作稿')
   assert.match(text, /终稿目录|final\//, '必须显式提示终稿目录读取失败')
-  assert.ok([...container.querySelectorAll('button')].some((b) => b.textContent === zh.retry), '必须给重试入口')
+  assert.ok([...container.querySelectorAll('button')].some(b => b.textContent === zh.retry), '必须给重试入口')
 })
 
 // 负控：final/ 缺席（合法旧形态）仍回落 final.md 工作稿。
 test('BUG-386 负控：final/ 目录缺席 → 照常回落工作稿', async () => {
   const run = makeMaliciousRunSource({ tree: { drt_demo: { 'final.md': '# 工作稿\n\n只有工作稿正文\n' } } })
-  const { container } = render(createElement(ResearchFinalTab, {
-    sessionId: 's-386b',
+  const { container } = render(createElement(ResearchFinalTab, stubAs<ResearchFinalTabProps>({
+    sessionId: SessionId('s-386b'),
     t: tZh,
-    useTabInfo: () => ({ tab: { navigation: { address: 'dsh-resource://file/session/s-386b/drt_demo/final.md' }, visible: true, actions: { openTab: () => {} } } }),
-    useSession: () => undefined,
-    useSessions: () => undefined,
-    useSessionStatus: () => undefined,
+    useTabInfo: () => makeTabInfo('dsh-resource://file/session/s-386b/drt_demo/final.md'),
+    useSession: selectorHookOf(emptySession),
+    useSessions: selectorHookOf(emptySessions),
+    useSessionStatus: selectorHookOf(emptyStatuses),
     runSource: () => run.source,
-    visible: true,
-  }))
+  })))
   await flushUi(act)
   assert.match(container.textContent ?? '', /只有工作稿正文/)
 })
@@ -420,16 +465,15 @@ test('BUG-387 终稿：重读失败原子清旧正文与降级条，切回带重
   const run = makeMaliciousRunSource({
     tree: { drt_demo: { 'final.md': '# Draft\n\nBody\n', final: { 'v1.md': '# Audit\n\n旧审计正文\n', 'readable-v1.md': '' } } },
   })
-  const { container } = render(createElement(ResearchFinalTab, {
-    sessionId: 's-387',
+  const { container } = render(createElement(ResearchFinalTab, stubAs<ResearchFinalTabProps>({
+    sessionId: SessionId('s-387'),
     t: tZh,
-    useTabInfo: () => ({ tab: { navigation: { address: 'dsh-resource://file/session/s-387/drt_demo/final/v1.md' }, visible: true, actions: { openTab: () => {} } } }),
-    useSession: () => undefined,
-    useSessions: () => undefined,
-    useSessionStatus: () => undefined,
+    useTabInfo: () => makeTabInfo('dsh-resource://file/session/s-387/drt_demo/final/v1.md'),
+    useSession: selectorHookOf(emptySession),
+    useSessions: selectorHookOf(emptySessions),
+    useSessionStatus: selectorHookOf(emptyStatuses),
     runSource: () => run.source,
-    visible: true,
-  }))
+  })))
   await flushUi(act)
   assert.match(container.textContent ?? '', /旧审计正文/, '前置：首读成功')
   run.update({ fileFaults: { 'drt_demo/final/v1.md': 'unreadable' } })
@@ -446,19 +490,18 @@ test('BUG-388 状态：部分证据卡不可读时计数照给 + 显性告警（
     tree: { drt_demo: { 'question.md': '# Q\n\nBody\n', evidence: { 'e1.md': '# E1\nbody\n', 'e2.md': '# E2\nbody\n' } } },
     fileFaults: { 'drt_demo/evidence/e2.md': 'unreadable' },
   })
-  const { container } = render(createElement(ResearchStatusTab, {
-    sessionId: 's-388',
+  const { container } = render(createElement(ResearchStatusTab, stubAs<ResearchStatusTabProps>({
+    sessionId: SessionId('s-388'),
     t: tZh,
-    useSession: () => undefined,
-    useSessions: () => undefined,
-    useSessionStatus: () => undefined,
+    useTabInfo: () => makeTabInfo('sidebar://research-status'),
+    useSession: selectorHookOf(emptySession),
+    useSessions: selectorHookOf(emptySessions),
+    useSessionStatus: selectorHookOf(emptyStatuses),
     openFinal: () => {},
-    openOwner: () => {},
     revealStatusTab: () => {},
     follow: followWithWrite('demo'),
     runSource: () => run.source,
-    visible: true,
-  }))
+  })))
   await flushUi(act)
   const text = container.textContent ?? ''
   assert.match(text, /证据 1 份/, '可读卡的计数照给')
@@ -472,23 +515,22 @@ test('BUG-389 状态：工作稿 final.md 不可读 → 显性告警 + 重试入
     tree: { drt_demo: { 'question.md': '# Q\n\nBody\n', 'final.md': '# Final\n\nBody\n' } },
     fileFaults: { 'drt_demo/final.md': 'unreadable' },
   })
-  const { container } = render(createElement(ResearchStatusTab, {
-    sessionId: 's-389',
+  const { container } = render(createElement(ResearchStatusTab, stubAs<ResearchStatusTabProps>({
+    sessionId: SessionId('s-389'),
     t: tZh,
-    useSession: () => undefined,
-    useSessions: () => undefined,
-    useSessionStatus: () => undefined,
+    useTabInfo: () => makeTabInfo('sidebar://research-status'),
+    useSession: selectorHookOf(emptySession),
+    useSessions: selectorHookOf(emptySessions),
+    useSessionStatus: selectorHookOf(emptyStatuses),
     openFinal: () => {},
-    openOwner: () => {},
     revealStatusTab: () => {},
     follow: followWithWrite('demo'),
     runSource: () => run.source,
-    visible: true,
-  }))
+  })))
   await flushUi(act)
   const text = container.textContent ?? ''
   assert.match(text, /final\.md 读取失败/, '工作稿读失败必须显性')
-  assert.ok([...container.querySelectorAll('button')].some((b) => b.textContent === zh.retry), '必须给重试入口')
+  assert.ok([...container.querySelectorAll('button')].some(b => b.textContent === zh.retry), '必须给重试入口')
 })
 
 // 负例留证 2026-11-23：BUG-390——`list('plan')` 的 unreadable/抛错被折成空快照数组，
@@ -503,16 +545,16 @@ test('BUG-390 图谱：plan/ 快照目录不可读 → 显性提示，不伪装�
     },
     dirFaults: { 'drt_demo/plan': 'unreadable' },
   })
-  const { container } = render(createElement(ResearchGraphTab, {
-    sessionId: 's-390',
+  const { container } = render(createElement(ResearchGraphTab, stubAs<ResearchGraphTabProps>({
+    sessionId: SessionId('s-390'),
     t: tZh,
-    useSession: () => undefined,
-    useSessions: () => undefined,
-    useSessionStatus: () => undefined,
+    useTabInfo: () => makeTabInfo('sidebar://research-graph'),
+    useSession: selectorHookOf(emptySession),
+    useSessions: selectorHookOf(emptySessions),
+    useSessionStatus: selectorHookOf(emptyStatuses),
     follow: followWithWrite('demo'),
     runSource: () => run.source,
-    visible: true,
-  }))
+  })))
   await flushUi(act)
   const text = container.textContent ?? ''
   assert.doesNotMatch(text, /无旧图快照/, '读失败不得显示成「没有快照」')
@@ -531,31 +573,31 @@ test('BUG-391 图谱：旧图快照 unreadable → 差异卡报错并可重试�
     },
     fileFaults: { 'drt_demo/plan/v2.md': 'unreadable' },
   })
-  const { container } = render(createElement(ResearchGraphTab, {
-    sessionId: 's-391',
+  const { container } = render(createElement(ResearchGraphTab, stubAs<ResearchGraphTabProps>({
+    sessionId: SessionId('s-391'),
     t: tZh,
-    useSession: () => undefined,
-    useSessions: () => undefined,
-    useSessionStatus: () => undefined,
+    useTabInfo: () => makeTabInfo('sidebar://research-graph'),
+    useSession: selectorHookOf(emptySession),
+    useSessions: selectorHookOf(emptySessions),
+    useSessionStatus: selectorHookOf(emptyStatuses),
     follow: followWithWrite('demo'),
     runSource: () => run.source,
-    visible: true,
-  }))
+  })))
   await flushUi(act)
   fireEvent.click(screen.getByRole('button', { name: zh.graphShowDiff }))
   await flushUi(act)
   const text = container.textContent ?? ''
   assert.doesNotMatch(text, /旧图快照读取中/, '不得永久显示读取中')
   assert.match(text, /读取失败/, '要如实说明快照读取失败')
-  assert.ok([...container.querySelectorAll('button')].some((b) => b.textContent === zh.graphRetryRead), '必须给重试入口')
+  assert.ok([...container.querySelectorAll('button')].some(b => b.textContent === zh.graphRetryRead), '必须给重试入口')
 })
 
 // 负例留证 2026-11-24：BUG-404——`load()` 里写死 `view: 'reader'` 计算 watcher 基线：切到审计版
 // 后重读一次，watcher 就永久改盯阅读版（审计版不再提示更新）。红配方：把 load 里传的
 // `view: viewRef.current` 改回 `'reader'`。
-test('BUG-404 终稿：审计版重读后 watcher 仍盯审计版（不被硬编码 reader 抢回）', async (t) => {
-  t.mock.timers.enable({ apis: ['setInterval'], now: Date.parse('2026-11-24T00:00:00Z') })
-  t.after(() => t.mock.timers.reset())
+test('BUG-404 终稿：审计版重读后 watcher 仍盯审计版（不被硬编码 reader 抢回）', async () => {
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'], now: Date.parse('2026-11-24T00:00:00Z') })
+  onTestFinished(() => { vi.useRealTimers() })
   const versions = {
     'drt_rft/final/v1.md': 'audit-1',
     'drt_rft/final/readable-v1.md': 'reader-1',
@@ -570,39 +612,40 @@ test('BUG-404 终稿：审计版重读后 watcher 仍盯审计版（不被硬编
     },
     versions,
   })
-  const { container } = render(createElement(ResearchFinalTab, {
-    sessionId: 's-404',
+  const { container } = render(createElement(ResearchFinalTab, stubAs<ResearchFinalTabProps>({
+    sessionId: SessionId('s-404'),
     t: tZh,
-    useTabInfo: () => ({ tab: { navigation: { address: 'dsh-resource://file/session/s-404/drt_rft/final.md' }, visible: true, actions: { openTab: () => {} } } }),
-    useSession: () => undefined,
-    useSessions: () => undefined,
-    useSessionStatus: () => undefined,
+    useTabInfo: () => makeTabInfo('dsh-resource://file/session/s-404/drt_rft/final.md'),
+    useSession: selectorHookOf(emptySession),
+    useSessions: selectorHookOf(emptySessions),
+    useSessionStatus: selectorHookOf(emptyStatuses),
     runSource: () => run.source,
-    visible: true,
-  }))
+  })))
   await flushUi(act)
   // 前置：有读者版时默认看读者版（通用地址回退到最高版读者版）。
   assert.match(container.textContent ?? '', /读者版正文 r1/)
   // 切到审计版（合一单工具栏 SegmentedControl role="tab"）。
-  fireEvent.click([...container.querySelectorAll('[role="tab"]')].find((b) => (b.textContent ?? '').includes(zh.finalTabAudit)))
+  const auditTab = [...container.querySelectorAll('[role="tab"]')].find(b => (b.textContent ?? '').includes(zh.finalTabAudit))
+  assert.ok(auditTab !== undefined, '必须存在审计版切换页签')
+  fireEvent.click(auditTab)
   await flushUi(act)
   assert.match(container.textContent ?? '', /审计正文 v-a1/)
   assert.doesNotMatch(container.textContent ?? '', /读者版正文 r1/)
 
   // 审计版文件更新 → 一次 watcher 轮询后应出现「重新读取」。
   run.update({ versions: { ...versions, 'drt_rft/final/v1.md': 'audit-2' } })
-  await act(async () => { t.mock.timers.tick(30_000) })
+  await act(async () => { vi.advanceTimersByTime(30_000) })
   await flushUi(act)
-  const reloadButton = [...container.querySelectorAll('button')].find((b) => b.textContent === zh.finalReload)
+  const reloadButton = [...container.querySelectorAll('button')].find(b => b.textContent === zh.finalReload)
   assert.ok(reloadButton !== undefined, '审计版更新后必须提示重新读取（watcher 还在盯审计版）')
 
   // 重读：watcher 基线必须重设为审计版，而不是被硬编码的 reader 抢回。
   run.calls.length = 0
   fireEvent.click(reloadButton)
   await flushUi(act)
-  const versionPaths = run.calls.filter((call) => call[0] === 'version').map((call) => call[1])
-  assert.ok(versionPaths.some((path) => path.endsWith('final/v1.md')), `重读必须重设审计版 watcher 基线，实际：${versionPaths.join(', ')}`)
-  assert.equal(versionPaths.some((path) => path.includes('readable')), false, `watcher 基线不得被 reader 抢回，实际：${versionPaths.join(', ')}`)
+  const versionPaths = run.calls.filter(call => call[0] === 'version').map(call => call[1])
+  assert.ok(versionPaths.some(path => path.endsWith('final/v1.md')), `重读必须重设审计版 watcher 基线，实际：${versionPaths.join(', ')}`)
+  assert.equal(versionPaths.some(path => path.includes('readable')), false, `watcher 基线不得被 reader 抢回，实际：${versionPaths.join(', ')}`)
 })
 
 // 负例留证 2026-11-24：BUG-408——question.md 读失败/空横幅的「重试」错调库文件 reload()。
@@ -612,18 +655,18 @@ test('BUG-408 配置：question.md 读失败横幅的重试真正重读 question
     tree: { drt_cfg: { 'question.md': '# 恢复后的研究课题\n\n## 研究方法（本次实际采用）\n- 采用：事实核查\n' } },
     fileFaults: { 'drt_cfg/question.md': 'unreadable' },
   })
-  const props = {
-    sessionId: 's-408',
+  const props = stubAs<ResearchStatusTabProps>({
+    sessionId: SessionId('s-408'),
     t: tZh,
+    useTabInfo: () => makeTabInfo('sidebar://research-status'),
     runSource: () => run.source,
     follow: followWithWrite('cfg'),
     revealStatusTab: () => {},
     openFinal: () => {},
-    useSession: () => undefined,
-    useSessions: () => undefined,
-    useSessionStatus: () => undefined,
-    visible: true,
-  }
+    useSession: selectorHookOf(emptySession),
+    useSessions: selectorHookOf(emptySessions),
+    useSessionStatus: selectorHookOf(emptyStatuses),
+  })
   const { container } = render(createElement(ResearchStatusTab, props))
   await flushUi(act)
   assert.match(container.textContent ?? '', /读取失败/, '前置：question.md 读失败横幅在路上')
@@ -631,11 +674,13 @@ test('BUG-408 配置：question.md 读失败横幅的重试真正重读 question
   // 文件恢复：点横幅里的重试（ResearchConfigTab 已于 V5.5 退役，同一不变量由 ResearchStatusTab 守卫）
   run.update({ fileFaults: {} })
   run.calls.length = 0
-  const retryButtons = [...container.querySelectorAll('button')].filter((b) => b.textContent === zh.retry)
+  const retryButtons = [...container.querySelectorAll('button')].filter(b => b.textContent === zh.retry)
   assert.ok(retryButtons.length > 0, '横幅必须给重试按钮')
-  fireEvent.click(retryButtons[0])
+  const firstRetry = retryButtons[0]
+  assert.ok(firstRetry !== undefined)
+  fireEvent.click(firstRetry)
   await flushUi(act)
-  assert.ok(run.calls.some((c) => c[0] === 'read' && c[1] === 'drt_cfg/question.md'), `重试必须重读 question.md，实际读：${JSON.stringify(run.calls.map((c) => c[1]))}`)
+  assert.ok(run.calls.some(c => c[0] === 'read' && c[1] === 'drt_cfg/question.md'), `重试必须重读 question.md，实际读：${JSON.stringify(run.calls.map(c => c[1]))}`)
   assert.match(container.textContent ?? '', /事实核查/, '重读成功后应显示恢复后的研究问题')
   assert.doesNotMatch(container.textContent ?? '', /读取失败/)
 })
@@ -645,7 +690,7 @@ test('BUG-408 配置：question.md 读失败横幅的重试真正重读 question
 // 「receiptArt.state === 'ok' → delivery = deliveryFromReceipt(...)」。
 test('BUG-424 状态：回执声明的终稿版本不在场 → 不宣布已交付 + 显性告警', async () => {
   const READINESS = JSON.stringify({ version: 2, readiness: 'PASS', conditional: false, counts: { critical: 0, major: 0, minor: 0, unverified: 0, rechecked_urls: 0 } })
-  const treeWith = (version) => ({
+  const treeWith = (version: number): TreeDir => ({
     drt_alpha: {
       'question.md': '# Topic\n\nbody\n',
       'leads.md': '# Leads\n\n- lead\n',
@@ -665,21 +710,20 @@ test('BUG-424 状态：回执声明的终稿版本不在场 → 不宣布已交�
       }),
     },
   })
-  const renderStatus = (version) => {
+  const renderStatus = (version: number) => {
     const run = makeMaliciousRunSource({ tree: treeWith(version) })
-    return render(createElement(ResearchStatusTab, {
-      sessionId: `s-424-${version}`,
+    return render(createElement(ResearchStatusTab, stubAs<ResearchStatusTabProps>({
+      sessionId: SessionId(`s-424-${version}`),
       t: tZh,
-      useSession: () => undefined,
-      useSessions: () => undefined,
-      useSessionStatus: () => undefined,
+      useTabInfo: () => makeTabInfo('sidebar://research-status'),
+      useSession: selectorHookOf(emptySession),
+      useSessions: selectorHookOf(emptySessions),
+      useSessionStatus: selectorHookOf(emptyStatuses),
       openFinal: () => {},
-      openOwner: () => {},
       revealStatusTab: () => {},
       follow: followWithWrite('alpha'),
       runSource: () => run.source,
-      visible: true,
-    }))
+    })))
   }
   // 正控：版本在场 → 宣布已交付
   const ok = renderStatus(1)
@@ -711,22 +755,22 @@ test('BUG-622 ResearchGraphTab / GraphVersionRail：仅有同版本或超前快�
     '| W1.1 | — | active | broad-scan | q1 | scout | — | leads.md | ok | 1 | L1 | task-1 |',
   ].join('\n')
   const run = makeMaliciousRunSource({ tree: { drt_g: { 'plan.md': planV1, plan: { 'v1.md': planV1 } } } })
-  const { container } = render(createElement(ResearchGraphTab, {
-    sessionId: 's-622',
+  const { container } = render(createElement(ResearchGraphTab, stubAs<ResearchGraphTabProps>({
+    sessionId: SessionId('s-622'),
     t: tZh,
-    useSession: () => undefined,
-    useSessions: (sel) => sel({ projectionsBySession: {} }),
-    useSessionStatus: (sel) => sel(new Map()),
+    useTabInfo: () => makeTabInfo('sidebar://research-graph'),
+    useSession: selectorHookOf(emptySession),
+    useSessions: selectorHookOf(emptySessions),
+    useSessionStatus: selectorHookOf(emptyStatuses),
     openOwner: () => {},
-    follow: async function* (_sid, signal) {
+    follow: async function* (_sid, signal): AsyncGenerator<JournalFrame> {
       yield { kind: 'history', events: [{ type: 'tool/call', seq: 1, time: 1, data: { name: 'write', callId: 'w1', arguments: { file_path: 'drt_g/plan.md' } } }] }
-      await new Promise((resolve) => signal.addEventListener('abort', resolve, { once: true }))
+      await new Promise<void>((resolve) => { signal.addEventListener('abort', () =>{  resolve() }, { once: true }) })
     },
     runSource: () => run.source,
-    visible: true,
-  }))
+  })))
   await flushUi(act)
-  const buttons = [...container.querySelectorAll('button')].map((b) => b.textContent ?? '')
-  assert.equal(buttons.some((b) => b.includes('vnull')), false, `不得渲染「vnull」按钮: ${JSON.stringify(buttons)}`)
+  const buttons = [...container.querySelectorAll('button')].map(b => b.textContent ?? '')
+  assert.equal(buttons.some(b => b.includes('vnull')), false, `不得渲染「vnull」按钮: ${JSON.stringify(buttons)}`)
   assert.equal(buttons.includes(zh.graphShowDiff), false, 'latestSnapshot=null 时不得渲染空转「看差异」按钮')
 })

@@ -50,9 +50,16 @@ function collectChannelClosure(seeds) {
   return [...seen].sort()
 }
 const required = collectChannelClosure(CHANNEL_SEEDS)
+/**
+ * @typedef {{ child: import('node:child_process').ChildProcessByStdio<null, import('node:stream').Readable, import('node:stream').Readable>, output: string, result: { code: number | null, signal: NodeJS.Signals | null } | null, outputFile: string, error?: Error, closed?: Promise<{ code: number | null, signal: NodeJS.Signals | null }> }} LaunchRecord
+ * @typedef {{ name: string, area: string, home: string, state: string, fixture: string, env: NodeJS.ProcessEnv, cwd?: string, direct: LaunchRecord | null, driver: LaunchRecord | null }} ChannelInstance
+ */
 let archive
+/** @type {Set<LaunchRecord>} */
 const children = new Set()
+/** @type {ChannelInstance[]} */
 const instances = []
+/** @type {Array<{ name: string, detail: string }>} */
 const outcomes = []
 let launchSequence = 0
 const report = (name, detail) => { outcomes.push({ name, detail }); console.log(`PASS ${name}: ${detail}`) }
@@ -84,17 +91,25 @@ async function until(label, predicate, timeoutMs = 12_000) {
 }
 async function port() {
   const socket = createServer()
-  await new Promise((yes, no) => {
-    socket.once('error', error => { if (['EACCES', 'EPERM'].includes(error.code)) error.prerequisite = true; no(error) })
+  await new Promise(/** @param {(value?: void) => void} yes */ (yes, no) => {
+    socket.once('error', (error) => {
+      /** @type {Error & { code?: string, prerequisite?: boolean }} */
+      const err = error
+      if (typeof err.code === 'string' && ['EACCES', 'EPERM'].includes(err.code)) err.prerequisite = true
+      no(err)
+    })
     socket.listen(0, '127.0.0.1', yes)
   })
-  const value = socket.address().port
-  await new Promise((yes, no) => socket.close(error => error ? no(error) : yes()))
+  const address = socket.address()
+  if (address === null || typeof address === 'string') throw new Error('expected TCP address from server socket')
+  const value = address.port
+  await new Promise(/** @param {(value?: void) => void} yes */ (yes, no) => socket.close(error => error ? no(error) : yes()))
   return value
 }
 function launch(command, args, env, cwd = archive) {
   const child = spawn(command, args, { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] })
   const outputFile = join(archive, 'process-output', `${++launchSequence}.log`)
+  /** @type {LaunchRecord} */
   const record = { child, output: '', result: null, outputFile }
   children.add(record)
   child.stdout.setEncoding('utf8')
@@ -112,9 +127,11 @@ function launch(command, args, env, cwd = archive) {
   })
   return record
 }
+/** @param {LaunchRecord} record @param {string} label @param {number} [timeoutMs] */
 async function exited(record, label, timeoutMs = 15_000) {
   await until(`${label} close`, () => record.result !== null, timeoutMs)
   if (record.error) throw record.error
+  if (record.result === null) throw new Error(`${label} missing close result`)
   return record.result.code
 }
 function owners(inst) {
@@ -133,15 +150,16 @@ function assertOwned(inst) {
   assert(live(current[0].pid), 'owner supervisor is live')
   return current[0].pid
 }
+/** @param {string} name @param {{ home?: string, state?: string, ready?: boolean, fail?: boolean }} [opts] @returns {Promise<ChannelInstance>} */
 async function instance(name, { home, state, ready: allowReady = true, fail = false } = {}) {
   const area = join(archive, 'cases', name)
-  home ??= join(area, 'home')
-  state ??= join(area, 'state')
+  const resolvedHome = home ?? join(area, 'home')
+  const resolvedState = state ?? join(area, 'state')
   const workspace = join(area, 'workspace')
   const fixture = join(area, 'fixture')
-  for (const dir of [home, state, workspace, fixture]) mkdirSync(dir, { recursive: true })
+  for (const dir of [resolvedHome, resolvedState, workspace, fixture]) mkdirSync(dir, { recursive: true })
   const source = join(archive, 'packages/deep-research-pack')
-  const profile = join(home, 'profiles/deep-research')
+  const profile = join(resolvedHome, 'profiles/deep-research')
   const mirror = join(profile, 'node_modules/dsh-deep-research-pack')
   for (const rel of ['package.json', 'presets/fixture.patch.yml', 'payload.txt', 'lib/client.js', 'lib/types/fixture.d.ts', 'README.md']) {
     put(join(mirror, rel), readFileSync(join(source, rel)))
@@ -159,12 +177,13 @@ async function instance(name, { home, state, ready: allowReady = true, fail = fa
   delete env.NODE_OPTIONS
   Object.assign(env, {
     PATH: `${join(archive, 'bin')}:${process.env.PATH}`,
-    DSH_DEV_HOME: home, DSH_RUN_STATE_DIR: state, DSH_RUN_WORKSPACE: workspace,
+    DSH_DEV_HOME: resolvedHome, DSH_RUN_STATE_DIR: resolvedState, DSH_RUN_WORKSPACE: workspace,
     DSH_RUN_PORT: String(await port()), DSH_RUN_RUNTIME: 'built', MCP_PLAYWRIGHT: '0',
     CHANNEL_FIXTURE_DIR: fixture, CHANNEL_FIXTURE_REGISTRY: join(archive, 'listeners'),
     CHANNEL_FIXTURE_FAIL: fail ? '1' : '0',
   })
-  const value = { name, area, home, state, fixture, env, direct: null, driver: null }
+  /** @type {ChannelInstance} */
+  const value = { name, area, home: resolvedHome, state: resolvedState, fixture, env, direct: null, driver: null }
   instances.push(value)
   return value
 }
@@ -177,6 +196,7 @@ async function entered(value) {
 async function ready(value) {
   await until(`${value.name} current banner`, () => /dsh web: http/.test(text(join(value.state, 'web.log'))))
 }
+/** @param {ChannelInstance} value @param {number} pid @param {LaunchRecord | null} [handle] */
 async function release(value, pid, handle = null) {
   if (live(pid)) process.kill(pid, 'SIGTERM')
   await until(`${value.name} child received TERM`, () => existsSync(join(value.fixture, 'terminating')))
@@ -204,7 +224,7 @@ async function scenarios() {
   await entered(first)
   await until('body tee has opened its current log', () => existsSync(join(first.state, 'web.log')))
   const ownerPid = assertOwned(first)
-  assert.equal(ownerPid, owner.child.pid, 'foreground wrapper execs the supervisor')
+  assert.equal(ownerPid, owner.child.pid ?? -1, 'foreground wrapper execs the supervisor')
   const sentinel = `keep-existing-logs-${randomUUID()}\n`
   put(join(first.state, 'web.log'), sentinel)
   put(join(first.state, 'run-driver-boot.log'), sentinel)
@@ -487,15 +507,23 @@ async function cleanup() {
   if (errors.length) throw new Error(`cleanup did not reach quiescence without rescue: ${errors.join('; ')}`)
 }
 
+/** @param {string} message @returns {Error & { prerequisite?: boolean }} */
+function prerequisiteError(message) {
+  /** @type {Error & { prerequisite?: boolean }} */
+  const error = new Error(message)
+  error.prerequisite = true
+  return error
+}
+
 let exit = 0
 try {
   if (unknown.length || (mutation !== null && !allowed.has(mutation))) throw new Error('usage: channel-start.e2e.mjs [--mutate=drop-home-lock|bypass-wrapper]')
-  if (process.platform === 'win32') { const error = new Error('requires POSIX bash/process groups/ps'); error.prerequisite = true; throw error }
+  if (process.platform === 'win32') throw prerequisiteError('requires POSIX bash/process groups/ps')
   const preflight = spawnSync('bash', ['-c', 'for name in tee diff sed grep head tr cat dirname; do command -v "$name" >/dev/null || exit 2; done'], { encoding: 'utf8', timeout: 3000 })
-  if (preflight.error || preflight.status !== 0) { const error = new Error(`unavailable shell prerequisite: ${preflight.error?.message ?? preflight.stderr ?? `exit ${preflight.status}`}`); error.prerequisite = true; throw error }
+  if (preflight.error || preflight.status !== 0) throw prerequisiteError(`unavailable shell prerequisite: ${preflight.error?.message ?? preflight.stderr ?? `exit ${preflight.status}`}`)
   // No process-group observation prerequisite: existence is probed with kill (BUG-346), so a
   // sandbox that denies ps must not turn this runner into NOT-RUN.
-  for (const rel of required) if (!existsSync(join(ROOT, rel))) { const error = new Error(`missing prerequisite ${rel}`); error.prerequisite = true; throw error }
+  for (const rel of required) if (!existsSync(join(ROOT, rel))) throw prerequisiteError(`missing prerequisite ${rel}`)
   fixtureRoot()
   console.log(`channel-start fixture: ${archive}${mutation ? ` (mutation=${mutation})` : ''}`)
   await scenarios()

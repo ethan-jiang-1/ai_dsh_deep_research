@@ -1,8 +1,8 @@
 // gates-cases.mjs — 门禁自测的注入案例表（纯 fs 注入手法 + CASES/CONTROLS 数据）。
-// 从 checks/smoke/gates.e2e.mjs 拆出（2026-10-09 layering 二代：tests/checks/harness/verify-gates.test.mjs
+// 从 checks/smoke/gates.e2e.mjs 拆出（2026-10-09 layering 二代：tests/checks/harness/verify-gates.test.ts
 // 静态对账消费本表——驱动面（smoke 道，起子进程）不得被 tests import，案例表因此住 lib；
 // 每 mutate 只做纯 fs 操作，git add 由驱动壳在 mutate 后统一执行，本模块零子进程）。
-// 消费方：checks/smoke/gates.e2e.mjs（真执行体）+ tests/checks/harness/verify-gates.test.mjs（静态对账）。
+// 消费方：checks/smoke/gates.e2e.mjs（真执行体）+ tests/checks/harness/verify-gates.test.ts（静态对账）。
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 
@@ -347,7 +347,7 @@ const linkUntrackedTarget = () => (dir) => {
   appendFileSync(join(dir, 'README.md'), '\n[孤儿探针](runtime/smoke-workspace/orphan-probe.md)\n');
 };
 
-/** 承重门禁抽样（增删同 diff：本表 + tests/checks/harness/verify-gates.test.mjs 无需改——它动态对账本表）。
+/** 承重门禁抽样（增删同 diff：本表 + tests/checks/harness/verify-gates.test.ts 无需改——它动态对账本表）。
  *  id = 案例唯一标识（同一门禁可有多个注入形态，id 防重复条目）；gate = 期望点名的门禁；
  *  mutate(dir) = 在 fixture 内注入该门禁负责拦的回归（纯 fs——git add 由驱动壳统一执行）。
  *  expect（可选）= 断言红**必须含此子串**；用于"该门禁在副本基线本就非 PASS"的场景——
@@ -847,11 +847,11 @@ export const CASES = [
   } },
   // guard-red-record（tests 面反证义务机械化）：标题声明无留证 / 悬空编号双形态。
   { id: 'guard-red-record-no-record', gate: 'guard-red-record', mutate: (dir) => {
-    const p = join(dir, 'tests', 'run', 'local-date.spec.mjs');
+    const p = join(dir, 'tests', 'run', 'shared', 'local-date.spec.ts');
     appendFileSync(p, "\ntest('探针：声称守卫 BUG-004 但本文件无留证', () => {});\n");
   } },
   { id: 'guard-red-record-dangling', gate: 'guard-red-record', mutate: (dir) => {
-    const p = join(dir, 'tests', 'run', 'local-date.spec.mjs');
+    const p = join(dir, 'tests', 'run', 'shared', 'local-date.spec.ts');
     appendFileSync(p, "\ntest('探针：悬空编号 BUG-999', () => {});\n");
   } },
   // S2d：状态行规范形（全角冒号/裸值/无装饰）；archived 冻结件 grandfather。
@@ -861,12 +861,12 @@ export const CASES = [
     lines[2] = '**Status:** implemented';
     writeFileSync(p, lines.join('\n'));
   } },
-  // D52 / D55：判据测试（*conformance.test.mjs 与 *conformance.spec.mjs）即使标题不带 BUG 号，也必须给红配方。
+  // D52 / D55：判据测试（*conformance.test.ts 与 *conformance.spec.ts）即使标题不带 BUG 号，也必须给红配方。
   { id: 'guard-red-record-conformance-no-block', gate: 'guard-red-record', mutate: (dir) => {
-    writeFileSync(join(dir, 'tests', 'checks', 'repo', 'probe-conformance.test.mjs'), "import test from 'node:test';\n\ntest('probe', () => {});\n");
+    writeFileSync(join(dir, 'tests', 'checks', 'repo', 'probe-conformance.test.ts'), "import { test } from 'vitest'\n\ntest('probe', () => {})\n");
   } },
   { id: 'guard-red-record-conformance-spec-no-block', gate: 'guard-red-record', mutate: (dir) => {
-    writeFileSync(join(dir, 'tests', 'contracts', 'probe-conformance.spec.mjs'), "import test from 'node:test';\n\ntest('probe', () => {});\n");
+    writeFileSync(join(dir, 'tests', 'contracts', 'probe-conformance.spec.ts'), "import { test } from 'vitest'\n\ntest('probe', () => {})\n");
   } },
   // D55：已归档修复卡若携带结构化 json fix-evidence，其 guard.path 在归档后被删必须由 backlog-liveness 判红。
   { id: 'backlog-archived-bug-deleted-guard', gate: 'backlog-liveness', mutate: (dir) => {
@@ -1012,16 +1012,16 @@ export const CASES = [
   // 门禁必须点名「未知落点」，而不是靠 asset-ledger 的账盘漂移。
   { id: 'test-placement-unknown-subtree', gate: 'test-placement', mutate: (dir) => {
       mkdirSync(join(dir, 'tests', 'cockpit', 'misc'), { recursive: true });
-      writeFileSync(join(dir, 'tests', 'cockpit', 'misc', 'zz-place-probe.spec.mjs'),
-        "import { test } from 'node:test'\nimport assert from 'node:assert/strict'\ntest('p', () => { assert.equal(1, 1) })\n");
+      writeFileSync(join(dir, 'tests', 'cockpit', 'misc', 'zz-place-probe.spec.ts'),
+        "import { test } from 'vitest'\nimport assert from 'node:assert/strict'\ntest('p', () => { assert.equal(1, 1) })\n");
     } },
 
   // test-placement（BUG-200）：已知 owner 之下再套目录 = 未知深度；镜像 1:1（tests/run/<owner>/<file>）
   // 必须被强制——否则归属轴在深层目录里腐烂，而四个位置门禁都只判首段。
   { id: 'test-placement-unknown-depth', gate: 'test-placement', mutate: (dir) => {
       mkdirSync(join(dir, 'tests', 'run', 'analyze', 'deep'), { recursive: true });
-      writeFileSync(join(dir, 'tests', 'run', 'analyze', 'deep', 'zz-deep.spec.mjs'),
-        "import { test } from 'node:test'\nimport assert from 'node:assert/strict'\ntest('p', () => { assert.equal(1, 1) })\n");
+      writeFileSync(join(dir, 'tests', 'run', 'analyze', 'deep', 'zz-deep.spec.ts'),
+        "import { test } from 'vitest'\nimport assert from 'node:assert/strict'\ntest('p', () => { assert.equal(1, 1) })\n");
     } },
 
   // test-placement（BUG-207）：tests/ 下的 symlink 目录在 Dirent 二分里不可见，node --test 也不跟随；
@@ -1297,7 +1297,7 @@ export const CONTROLS = [
     writeFileSync(join(dir, '_backlog', 'bugs', 'BUG-991-probe.md'),
       '---\nstatus: 排查中\nseverity: P2\nopened: 2099-01-01\n---\n\n# Probe\n> 严重级别：P2（次要）｜发现：2099-01-01｜状态：排查中\n');
     appendFileSync(join(dir, '_backlog', 'bugs', 'README.md'), '\n[BUG-991-probe](BUG-991-probe.md)\n');
-    appendFileSync(join(dir, 'tests', 'run', 'local-date.spec.mjs'),
+    appendFileSync(join(dir, 'tests', 'run', 'shared', 'local-date.spec.ts'),
       "\n// 负例留证 2099-01-01：BUG-991——探针负例正本 = 本行（改判据 → 红；还原 → 绿）。\ntest('探针：活跃卡声明 BUG-991', () => {});\n");
   } },
   { id: 'client-keys-ignore-node-modules-and-directory-symlink', gate: 'client-keys', mutate: addIgnoredClientPaths() },

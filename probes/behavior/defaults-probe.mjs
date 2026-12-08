@@ -42,8 +42,9 @@ const BOOT_TIMEOUT_MS = 180_000;
 const TURN_TIMEOUT_MS = 180_000;
 const POLL_MS = 2_000;
 
-const home = process.env.DSH_HOME ? resolve(process.env.DSH_HOME) : null;
-if (!home) { console.error('defaults-probe: 需要 DSH_HOME（先 source tools/env.sh）'); process.exit(2); }
+const rawHome = process.env.DSH_HOME ? resolve(process.env.DSH_HOME) : null;
+if (!rawHome) { console.error('defaults-probe: 需要 DSH_HOME（先 source tools/env.sh）'); process.exit(2); }
+const home = rawHome;
 requireDevHome('defaults-probe', { home, root: ROOT });
 requireCredentials('defaults-probe', { home });
 if (!existsSync(join(ROOT, 'vendor', 'dsh', 'apps', 'cli', 'src', 'bin.ts'))) {
@@ -125,7 +126,7 @@ async function runSingleTrial(runIndex) {
   const pass = (m) => console.log(`  [run ${runIndex}] PASS ${m}`);
   const fail = (m) => { failures.push(m); console.log(`  [run ${runIndex}] FAIL ${m}`); };
   const { seededWs, autoWs } = seedDefaultsWorkspaces();
-  port = await prepareProbePort(port, { label: `defaults-probe#r${runIndex}` });
+  port = await prepareProbePort(port, `defaults-probe#r${runIndex}`);
   let booted;
   try {
     booted = await bootWeb({

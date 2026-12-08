@@ -4,7 +4,7 @@
 // 自己的两条放行、要查搬家簿。住在 lib 里门禁只留「trackedFiles + 调用 + 防空语料」，
 // 与 `note-tree.mjs` / `backlog-liveness.mjs` 同形（纯函数，违规以字符串数组返回，由门禁判红）。
 // 规则正本 = notes/implemented/process/2026-11-30-notes-present-tense-path-contract.md；
-// 边界形态的测试 = tests/checks/shared/doc-surface-shapes.test.mjs（presentTenseLines）。
+// 边界形态的测试 = tests/checks/shared/doc-surface-shapes.test.ts（presentTenseLines）。
 //
 // 判据：notes/implemented 的 Problem / Decision / bespoke 决策节 / Consequences / 残余风险是
 // **现在时主张**，每条内联路径必须在「盘面 ∪ 搬家簿终点」解析。两条原理性放行，各有 owner：

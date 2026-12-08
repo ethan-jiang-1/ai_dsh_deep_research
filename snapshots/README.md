@@ -28,7 +28,7 @@
   工具表仍是"全部 `request/header` 逐字全等 + 顺序保留"，工具退役/新增照旧随重录基线更新。
 - **同代机械面**：fixture 与侧车必须互为对方的规范派生（`pinLog(fixture 还原后)` 逐字节等于盘上 fixture，
   侧车逐字节等于其序列化结果），且不许有孤儿侧车——手改行、compact JSON、陈旧侧车、漏声明全部红
-  （[replay-pins.spec](../tests/run/harness/replay-pins.spec.mjs)）。
+  （[replay-pins.spec](../tests/run/harness/replay-pins.spec.ts)）。
 - **边界（必须一起读）**：侧车**内容**本身（删一个工具、改一段描述）该守卫抓不到——fixture 里只剩令牌，
   没有第二份原文可比。那一层由 B 层对着真 replay 的实得请求做逐字全等、以及"工具描述改动 → 侧车 diff
   可审"的人审纪律承担。pin 把"改了什么"变得可读，**不**把"谁改的"变得可信。
@@ -48,7 +48,7 @@ fixed points … Fix fixtures, not normalizers」；实现 = [replay-project](..
   唯一位置端口槽——实录 method-editor 录于 3106、其余录于 3105，迁移器按每份 fixture 自己的录制事实取端口）；
 - `time-context` 正文 → `time-context:turn=N;step=M`（墙钟物理上不可复现，只比结构；整体替换、幂等）。
 
-守卫 = [replay-project.spec](../tests/run/harness/replay-project.spec.mjs)：入库 fixture 必须满足 `project(x) === x`
+守卫 = [replay-project.spec](../tests/run/harness/replay-project.spec.ts)：入库 fixture 必须满足 `project(x) === x`
 （迁移前对 5 份全红、迁移后全绿；塞回一个 `seq` 即红）。**此前 B 层的 5 条句式正则因此退役**——它们存在的
 原因正是 fixture 里带着易变值；句式一变正则就静默失配。现在句式与其余正文逐字全等：改前缀 / 删行 / 改策略模式照样红
 （两侧令牌相同、句式不同即不等），而录制/回放异机、异端口、temp home 都归到同一令牌。
@@ -57,7 +57,7 @@ fixed points … Fix fixtures, not normalizers」；实现 = [replay-project](..
 
 **C 渲染金标准是场景级，不是每角色一份**：`renderExpected` 只在场景的 lead case 声明、由场景复用；渲染面与角色无绑定，逐角色 C 是重复证据（BUG-291/294 的边界）。
 
-**skill 正文（on-demand 加载的 SKILL.md）不在 B 的比对面**：B 比的是 skill-catalog（名称/描述/路径）。正文金标准 = 随包 presets + `.agents/skills`（[tests/fixtures/skill-golden/manifest.json](../tests/fixtures/skill-golden/manifest.json)（每份 SKILL.md 的 sha256；消费 = [skill-golden.test.mjs](../tests/checks/shared/skill-golden.test.mjs)，重录 = `node tools/record/record-skill-golden.mjs`）。改正文必须显式重录并把 diff 带进评审。
+**skill 正文（on-demand 加载的 SKILL.md）不在 B 的比对面**：B 比的是 skill-catalog（名称/描述/路径）。正文金标准 = 随包 presets + `.agents/skills`（[tests/fixtures/skill-golden/manifest.json](../tests/fixtures/skill-golden/manifest.json)（每份 SKILL.md 的 sha256；消费 = [skill-golden.test.mjs](../tests/checks/shared/skill-golden.test.ts)，重录 = `node tools/record/record-skill-golden.mjs`）。改正文必须显式重录并把 diff 带进评审。
 
 固定模型流的回放证明四层：**A 回放通路**（零真模型、哨兵落进 assistant 文本、`turn/end completed`）、**A·spine 回环脊柱**（事件类型序 + `tool/call` name+callId + `turn/end` reason 与录制逐位一致——掉了调用、`step/end` 缺席、换 reason、多一次注入都红；vendor「录制会话既是输入也是输出」的结构半边，剔除回放 patch 刻意静音的 title LLM 三类簿记）、**B 组装请求**（persona / header 全序列 / 四处注入逐字）、**A·world 终态世界树**（声明 `workspaceFinal` 的 case）。它**不**向模型发请求，因此**不**证明真实模型会遵守新写的 persona 或 skill，也推不出未录制行为；工具结果正文不逐字比（A 层离线，`web_fetch` 实得 ≠ 录制）。真实模型行为由独立真模型档证据承担（[密钥与档位](../AGENTS.md)）。
 

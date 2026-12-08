@@ -9,7 +9,7 @@
 // （`resolve()` 后与 raw argv 不等）相对值被当成 bundleArg，真 bundle 被忽略——门 R 明明 RED 却
 // 以 exit 0 假绿；`--sessions` 缺值时 `resolve(undefined)` 抛 TypeError。
 // 红配方：把两壳改回 `argv.find(...)` 解析，或删掉缺值 exit 2。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url'
 import { cliArgsOf, hasCliFlag, readCliFlag } from '../../../checks/lib/shared/cli-entry.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
-const shellOf = (name) => readFileSync(join(ROOT, 'checks', 'run-gates', name), 'utf8')
+const shellOf = (name: string): string => readFileSync(join(ROOT, 'checks', 'run-gates', name), 'utf8')
 
 test('BUG-406 cliArgsOf：--sessions 的值不吃 positional（相对/绝对都一样）', () => {
   for (const value of ['tmp/sess', '/abs/sess', 'sessions']) {

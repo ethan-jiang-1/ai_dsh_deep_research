@@ -12,7 +12,7 @@
 // 负例留证 2026-11-11：BUG-047——修复前同一条扫描命中 9 处（MethodLibraryView.tsx:408/426 各 2 个
 // 属性 + views.tsx:217/289/306/312/334），浏览器把声明整条丢弃（隔离实验 computed = 透明/none）；
 // 修复后 0 处。把样式改回"变量后拼 alpha"任一处，本文件立即转红。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { createElement } from 'react'
 import { readdirSync, readFileSync, statSync } from 'node:fs'
@@ -27,8 +27,8 @@ const CLIENT_ROOT = fileURLToPath(new URL('../../../../packages/deep-research-pa
 const VAR_ALPHA = /var\(--[A-Za-z0-9-]+\)[0-9a-fA-F]{2}(?![0-9A-Za-z%-])/g
 
 test('pack client 源码里不得出现 var(--…) 后拼十六进制 alpha（BUG-047）', () => {
-  const hits = []
-  const walk = (dir) => {
+  const hits: string[] = []
+  const walk = (dir: string): void => {
     for (const name of readdirSync(dir)) {
       const path = join(dir, name)
       if (statSync(path).isDirectory()) { walk(path); continue }
@@ -53,8 +53,8 @@ test('选中行视觉：color-mix 半透明 + 左侧 accent bar；未选中不�
 })
 
 test('条目行：选中态用 aria-current="true" 表达（视觉锚点），选中名加粗', () => {
-  const render = (selected) => renderToStaticMarkup(createElement(LibraryRow, {
-    name: '领域地图', summary: '摸清谁在做什么', selected, t: (key) => key, onSelect() {},
+  const render = (selected: boolean): string => renderToStaticMarkup(createElement(LibraryRow, {
+    name: '领域地图', summary: '摸清谁在做什么', selected, t: key => key, onSelect() {},
   }))
   const selected = render(true)
   assert.match(selected, /data-method-library-row/)

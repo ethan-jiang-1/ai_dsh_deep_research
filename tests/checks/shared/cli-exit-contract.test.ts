@@ -5,7 +5,7 @@
 // 负例留证 2026-11-17：BUG-218——旧 run-lane 只按 FAIL 数退出，全 SKIP 也是 0；红配方 = verdictOf
 // 改回 `fail > 0 ? 1 : 0`（全 SKIP 用例红）。BUG-217——旧无匹配消息不含 --all；红配方 = 删模板里的
 // `--all` 提示（消息用例红）。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { EXIT, verdictOf } from '../../../checks/lib/shared/cli-exit.mjs'
 import { noMatchMessage } from '../../../checks/lib/repo/smoke-lane.mjs'

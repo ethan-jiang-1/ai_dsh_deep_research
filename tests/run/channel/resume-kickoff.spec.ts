@@ -6,7 +6,7 @@
 // 边界：本 spec 走 `checks/lib/channel/resume-kickoff.mjs`（CLI 的决策与写盘时序正本）——
 // 假 rpc + 真临时会话日志 + 真 bundle 文件，进程内覆盖「拒绝注入」与「先对账后记账」两件事；
 // CLI 只做参数搬运，故不在真通道/真浏览器上重复这三层（L4 真模型档证据另记在卡上）。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -16,10 +16,12 @@ import { resumeKickoff } from '../../../checks/lib/channel/resume-kickoff.mjs'
 const GROUP = '--workspace-research-workspace--'
 const SESSION_ID = 'session-test-505'
 
-/**
- * @param {{ask?: Record<string, unknown>|null, events?: Record<string, unknown>[]}} [o]
- */
-function fixture({ ask = null, events = [] } = {}) {
+interface FixtureOptions {
+  ask?: Record<string, unknown> | null
+  events?: Record<string, unknown>[]
+}
+
+function fixture({ ask = null, events = [] }: FixtureOptions = {}) {
   const root = mkdtempSync(join(tmpdir(), 'resume-kickoff-505-'))
   const home = join(root, 'home')
   const workspace = join(root, 'workspace')
@@ -32,34 +34,38 @@ function fixture({ ask = null, events = [] } = {}) {
   const logPath = join(sessionDir, 'session.v4.jsonl')
   const all = [...events]
   if (ask !== null) all.push(ask)
-  writeFileSync(logPath, all.map((e) => JSON.stringify(e)).join('\n') + '\n')
+  writeFileSync(logPath, all.map(e => JSON.stringify(e)).join('\n') + '\n')
   return { root, home, workspace, bundle, logPath, sessionDir }
 }
 
-/**
- * @param {{timeout?: number, wait?: number, questions?: Record<string, unknown>[]}} [o]
- */
-function askEvent({ timeout, wait, questions = [{ id: 'hitl2_delivery', header: '交付审阅', question: '定稿还是补研究？', options: [{ label: '定稿（按现稿交付）(Recommended)' }] }] } = {}) {
-  /** @type {Record<string, unknown>} */
-  const args = { questions }
+interface AskEventOptions {
+  timeout?: number
+  wait?: number
+  questions?: Record<string, unknown>[]
+}
+
+function askEvent({
+  timeout,
+  wait,
+  questions = [{ id: 'hitl2_delivery', header: '交付审阅', question: '定稿还是补研究？', options: [{ label: '定稿（按现稿交付）(Recommended)' }] }],
+}: AskEventOptions = {}): Record<string, unknown> {
+  const args: Record<string, unknown> = { questions }
   if (timeout !== undefined) args.timeout = timeout
   if (wait !== undefined) args.wait = wait
   return { type: 'tool/call', seq: 1, time: 1_796_000_000_000, data: { turn: 1, step: 1, name: 'ask_user_question', arguments: JSON.stringify(args) } }
 }
 
-/** @returns {Record<string, unknown>} */
-function bindingEvent() {
+function bindingEvent(): Record<string, unknown> {
   return { type: 'tool/call', seq: 2, time: 1_796_000_001_000, data: { turn: 1, step: 2, name: 'write', arguments: JSON.stringify({ path: 'drt_test-505/final.md', content: 'x' }) } }
 }
 
-/**
- * @param {{onPrompt?: ((payload: unknown) => void)|null}} [o]
- */
-function fakeRpc({ onPrompt = null } = {}) {
-  /** @type {{endpoint: string, payload: unknown}[]} */
-  const calls = []
-  /** @type {(endpoint: string, payload: unknown) => Promise<Record<string, never>>} */
-  const rpc = async (endpoint, payload) => {
+interface FakeRpcOptions {
+  onPrompt?: ((payload: unknown) => void) | null
+}
+
+function fakeRpc({ onPrompt = null }: FakeRpcOptions = {}) {
+  const calls: Array<{ endpoint: string; payload: unknown }> = []
+  const rpc = async (endpoint: string, payload: unknown): Promise<Record<string, never>> => {
     calls.push({ endpoint, payload })
     if (endpoint === 'session/prompt' && onPrompt !== null) onPrompt(payload)
     return {}
@@ -67,12 +73,12 @@ function fakeRpc({ onPrompt = null } = {}) {
   return { rpc, calls }
 }
 
-function appendDelivered(logPath, text) {
+function appendDelivered(logPath: string, text: string): void {
   const line = { type: 'user/message', seq: 9, time: Date.now(), data: { content: [{ type: 'text', text }] } }
   writeFileSync(logPath, readFileSync(logPath, 'utf8') + JSON.stringify(line) + '\n')
 }
 
-function rowCount(bundle) {
+function rowCount(bundle: string): number {
   return readFileSync(join(bundle, 'question.md'), 'utf8').split('run-kickoff 自由文本关闭挂起').length - 1
 }
 
@@ -88,7 +94,7 @@ test('BUG-505：活等待（timeout:-1）拒绝注入，exit 2 且 §Decisions �
     assert.equal(result.code, 2, '活等待注入必须以「前置形态不允许」退出（2），不是送达失败（1）')
     assert.equal(calls.length, 0, '活等待形态不得发送 session/prompt——发了也永不被消费')
     assert.equal(readFileSync(join(fx.bundle, 'question.md'), 'utf8'), before, '活等待形态不得写 §Decisions（零改动）')
-    assert.ok(result.notices.some((n) => n.includes('真浏览器')), '拒绝时必须给可执行处方（真浏览器作答）')
+    assert.ok(result.notices.some(n => n.includes('真浏览器')), '拒绝时必须给可执行处方（真浏览器作答）')
   } finally {
     rmSync(fx.root, { recursive: true, force: true })
   }
@@ -114,7 +120,7 @@ test('BUG-505：timed 形态送达后记账（拍板行落 §Decisions 与 journ
   const fx = fixture({ ask: askEvent({ timeout: 600 }), events: [bindingEvent()] })
   try {
     const prompt = '按计划开跑'
-    const { rpc, calls } = fakeRpc({ onPrompt: () => appendDelivered(fx.logPath, prompt) })
+    const { rpc, calls } = fakeRpc({ onPrompt: () =>{  appendDelivered(fx.logPath, prompt) } })
     const result = await resumeKickoff({
       sessionId: SESSION_ID, prompt, home: fx.home, workspaceRoot: fx.workspace, rpc,
       attempts: 2, intervalMs: 0, sleep: async () => {},
@@ -150,7 +156,7 @@ test('BUG-505 负控：无挂起问询的会话注入送达 → exit 0，不写�
   const fx = fixture({ events: [bindingEvent()] })
   try {
     const prompt = '继续'
-    const { rpc } = fakeRpc({ onPrompt: () => appendDelivered(fx.logPath, prompt) })
+    const { rpc } = fakeRpc({ onPrompt: () =>{  appendDelivered(fx.logPath, prompt) } })
     const result = await resumeKickoff({
       sessionId: SESSION_ID, prompt, home: fx.home, workspaceRoot: fx.workspace, rpc,
       attempts: 2, intervalMs: 0, sleep: async () => {},

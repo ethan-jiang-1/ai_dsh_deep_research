@@ -71,6 +71,9 @@ function writeProfile(profile, { withPack = true } = {}) {
   }))
 }
 
+/**
+ * @param {{ home: string, anchor: string, ws: string, extra?: string[], path?: string | null }} opts
+ */
 function runDoctor({ home, anchor, ws, extra = [], path = null }) {
   return spawnSync(process.execPath, [DOCTOR, '--profile', 'deep-research', '--home', home,
     '--install-anchor', join(anchor, 'package.json'), '--workspace', ws, '--install-only', ...extra],

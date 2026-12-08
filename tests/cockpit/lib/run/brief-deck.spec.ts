@@ -1,12 +1,12 @@
 // brief-deck.spec.mjs — 视觉简报 JSON契约（brief-schema）+ 独立 HTML Deck 渲染器（deck-html）+ briefTargetOf 守卫。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import {
   briefVersionOf,
   collectBriefEvidenceRefs,
   parseBriefDocument,
 } from '../../../../packages/deep-research-pack/src/lib/run/brief-schema.ts'
-import { DEFAULT_DECK_LABELS, renderDeckHtml } from '../../../../packages/deep-research-pack/src/lib/run/deck-html.ts'
+import { DEFAULT_DECK_LABELS, renderDeckHtml, type DeckHtmlLabels } from '../../../../packages/deep-research-pack/src/lib/run/deck-html.ts'
 import { briefTargetOf, finalReadPlan } from '../../../../packages/deep-research-pack/src/lib/run/final-target.ts'
 
 const SAMPLE = {
@@ -181,7 +181,7 @@ test('BUG-535 & BUG-538 & BUG-541 deck-html：表格列对齐无参columns补the
   const parsed = parseBriefDocument(JSON.stringify(richBrief))
   assert.equal(parsed.ok, true)
   if (!parsed.ok) return
-  const zhLabels = {
+  const zhLabels: DeckHtmlLabels = {
     ...DEFAULT_DECK_LABELS,
     lang: 'zh-CN',
     entityCol: '主体',

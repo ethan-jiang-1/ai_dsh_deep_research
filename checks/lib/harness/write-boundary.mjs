@@ -1,6 +1,6 @@
 // write-boundary.mjs — Git pre-commit 写边界裁决纯核（无 .claude/ 依赖）。
 //
-// 消费方：tools/hooks/write-boundary-check.mjs（pre-commit 调用）+ tests/checks/harness/write-boundary.test.mjs。
+// 消费方：tools/hooks/write-boundary-check.mjs（pre-commit 调用）+ tests/checks/harness/write-boundary.test.ts。
 // 守卫范围：vendor/dsh 只读铁律、notes/archived 历史冻结、凭据/密钥防入库、禁建 .claude/ 与 CLAUDE.md。
 
 const SECRET_PATTERNS = [

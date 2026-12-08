@@ -42,8 +42,8 @@ Status: implemented
 
 ## Consequences
 
-- 新增两个永久守卫（同边界、keyless、`--test-name-pattern` 单卡可重放）：`tests/cockpit/client/research-bugs-640-656.spec.mjs`（16 卡）与 `tests/cockpit/client/research-final/prefill.spec.mjs`（640）。每卡 `json fix-evidence` 记逐卡红证（先按卡回退被修文件实跑 exit=1，再还原 exit=0）。
-- 同批同步的账与生成物：`tests/fixtures/guard-ledger/ledger.json`（17 条）、`tests/fixtures/asset-ledger/ledger.json`、`tests/INDEX.generated.md`、`docs/reference/{cockpit-registry,package-catalog}.generated.md`、`_dist/`（安装手册 + tgz 重建）、`tests/checks/test-infra/client-surface.test.mjs`（两个新装配件的 smoke 理由）、`browser-plugin.spec.mjs`（样式补丁计数 5）。
+- 新增两个永久守卫（同边界、keyless、`--test-name-pattern` 单卡可重放）：`tests/cockpit/client/research-bugs-640-656.spec.ts`（16 卡）与 `tests/cockpit/client/research-final/prefill.spec.ts`（640）。每卡 `json fix-evidence` 记逐卡红证（先按卡回退被修文件实跑 exit=1，再还原 exit=0）。
+- 同批同步的账与生成物：`tests/fixtures/guard-ledger/ledger.json`（17 条）、`tests/fixtures/asset-ledger/ledger.json`、`tests/INDEX.generated.md`、`docs/reference/{cockpit-registry,package-catalog}.generated.md`、`_dist/`（安装手册 + tgz 重建）、`tests/checks/test-infra/client-surface.test.ts`（两个新装配件的 smoke 理由）、`browser-plugin.spec.mjs`（样式补丁计数 5）。
 - 两处既有断言按行为变更同步：`research-sidebar.spec.mjs`（空白会话 rename/archive 由「不消费」改为「必须消费」）、`final-studio-r2.spec.mjs`（重复点击预填由「必须 setDraft」放宽为「不得再次拼接」）。
 - **明写的证据缺口**：641/642/645 只以源码契约守卫收口，**未重跑真 Chromium 几何复测**；646 只在 JSDOM + 服务替身边界验证，未在 Electron 实机跑；655 不强制退全屏，全屏读稿期问卡仍可能被遮住（留给后续 UX 决定）。
 - **646 残余**：桌面端 `session.search` / `session.rename` / `workspace.add` / `session.archive` 仍归 `ui-workspace` 命令所有（公开面无接管点）。触发条件 = 上游暴露命令替换/注销面，或 `ui-workspace` 拆出可禁用的 shortcuts 行；届时按同批守卫复测。

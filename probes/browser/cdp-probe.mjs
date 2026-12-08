@@ -90,6 +90,11 @@ if (guiUrl === undefined || !/^https?:\/\//.test(guiUrl) || !guiUrl.includes('to
   process.exit(2);
 }
 
+/**
+ * @typedef {{ sessionId: string | null, root: string, status: string, scanned: number, seq: number | null, domSessionId: string | null, logPath?: string }} CdpReconcile
+ * @typedef {{ booted: boolean, frameMounted: boolean, overlayPresent: boolean, overlayCleared: boolean | null, sessionOpened: boolean, statusPaneOpen: boolean, statusPaneText: string, dataFaceMarker: string, expectFaceHeld: boolean | null, expectNoLeakHeld: boolean | null, asked: boolean, answered: boolean | null, consoleProblems: string[], exceptions: string[], error?: string, failed?: string, askQuestion?: string, typed?: unknown, sent?: string, sentBy?: string | null, sendProbe?: { composerY: number | null, picked: string | null, reason: string, candidateLabels: string[], stopLabelsNear: string[], ariaLabelsNearComposer: string[] }, reconcile?: CdpReconcile, landed?: boolean, transcriptTail?: string, screenshot?: string, screenshotError?: string, html?: string, htmlError?: string }} CdpVerdict
+ */
+/** @type {CdpVerdict} */
 const verdict = {
   booted: false,
   frameMounted: false,
@@ -382,6 +387,7 @@ try {
           return el === null ? null : el.getAttribute('data-conversation-session');
         })()`);
         const sessionId = sessionOverride ?? sessionIdFromDom ?? null;
+        /** @type {CdpReconcile} */
         const reconcile = { sessionId, root: sessionsRoot, status: 'skipped', scanned: 0, seq: null, domSessionId: sessionIdFromDom ?? null };
         // 显式 --session 与页面前台会话不一致 = 注入进的是**另一个会话**，而对账盯的是它——
         // 两者不同源时必须显式报错（实测教训：同 workspace 里存在同名/同题会话时，按标题点开会话
@@ -466,6 +472,7 @@ try {
   if (verdict.failed === undefined && ask !== undefined && verdict.answered !== true) {
     // fail-loud：区分「没发出去」「发出去了没落盘」「落了盘但没等到回复」——旧版一律报最后一种，
     // 把真因盖掉，是 BUG-021 症状"静默失效"的直接来源。
+    /** @type {Partial<CdpReconcile>} */
     const rc = verdict.reconcile ?? {};
     if (verdict.sent !== 'sent') {
       // stop-only 是**危险态**（该位置只有"停止生成"）：探针按设计拒点——盲点会掐断在飞 turn。
@@ -518,5 +525,5 @@ try {
 
 console.log(JSON.stringify(verdict, null, 2));
 let exitCode = 0;
-if (verdict.booted === false || verdict.error !== undefined || verdict.failed !== undefined) exitCode = 1;
+if (!verdict.booted || verdict.error !== undefined || verdict.failed !== undefined) exitCode = 1;
 process.exit(exitCode);

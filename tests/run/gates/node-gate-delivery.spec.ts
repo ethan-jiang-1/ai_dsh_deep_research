@@ -1,6 +1,6 @@
 // node-gate-delivery —— 交付相关门：门②/③/④、门A、终局 readiness、D28/读者版边界。
 // 反证记录随用例（先红后绿）；路径/审计摘要助手 = node-gate-helpers.mjs。
-import test from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { basename, dirname, join } from 'node:path'
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
@@ -9,10 +9,10 @@ import { gateBundle } from '../../../checks/lib/gates/node-gate-core.mjs'
 import { deliveryGate } from '../../../checks/lib/gates/node-gate-delivery-gate.mjs'
 import { decisionsLines } from '../../../checks/lib/shared/node-gate-contracts.mjs'
 import { hitl2RowGate } from '../../../checks/lib/shared/node-gate-session-gates.mjs'
-import { bundle, sessions, newContractSession, PRE_CONTRACT_DATES, structuredAudit, withCompleteBundle } from './node-gate-helpers.mjs'
+import { bundle, sessions, newContractSession, PRE_CONTRACT_DATES, structuredAudit, withCompleteBundle } from './node-gate-helpers.ts'
 
-const V = (name, date) => gateBundle(bundle(name), undefined, { versionDate: date }).gates.version
-const A = (name, date) => gateBundle(bundle(name), undefined, { auditDate: date }).gates.delivery
+const V = (name: string, date: string) => gateBundle(bundle(name), undefined, { versionDate: date }).gates.version
+const A = (name: string, date: string) => gateBundle(bundle(name), undefined, { auditDate: date }).gates.delivery
 
 
 test('门③反证：final/ 在场而 §Decisions 无 HITL2 拍板行 → RED（G8 形态）', () => {
@@ -65,7 +65,7 @@ test('decisionsLines：只取 §Decisions 节，遇下一个 ## 停', () => {
   const text = '# Q\n\n## Decisions（append-only，最新在上）\n\n- HITL2 定稿\n- HITL1 定稿\n\n## 背景与动机\n\n- 不该被算进来\n'
   const lines = decisionsLines(text)
   assert.equal(lines.length, 2)
-  assert.ok(lines.every((l) => l.includes('HITL')))
+  assert.ok(lines.every(l => l.includes('HITL')))
 })
 
 // ── 门 L（leads 交接门，v2；RFC 2026-09-28-wave0-leads-polish）────────────────
@@ -322,10 +322,10 @@ test('门A 豁免反证：非 quick_factual 而记账在场、review.md 缺席 �
 //   红配方（039）：删掉 isHitl2Mention 的「代理模拟」分支 → 本文件代理行例红；
 //     删掉门A 的 escalationNoted/escalationAdjudicated 判据 → escalation 例红。
 test('门A升级路径：readiness FAIL + 未决项升级记账 + HITL2 拍板行 → 不判"越过审查前置"（BUG-039）', () => {
-  const g = A('fixture-escalation-adjudicated', '2026-10-08');
-  assert.notEqual(g.status, 'RED', '按既定处置（未决项升级到用户裁决）走的交付不该被判越过前置');
-  assert.doesNotMatch(String(g.detail), /越过审查前置/);
-});
+  const g = A('fixture-escalation-adjudicated', '2026-10-08')
+  assert.notEqual(g.status, 'RED', '按既定处置（未决项升级到用户裁决）走的交付不该被判越过前置')
+  assert.doesNotMatch(g.detail, /越过审查前置/)
+})
 
 // ── 门④ × D28：新 run 的 final/vN 是**不可变交付副本**，跨版本登记不再写进 v1（写进去 = 交付后
 // 改交付物）。跨版本事实住 question.md §Decisions；v1 索引判据只对旧 epoch 保留。──

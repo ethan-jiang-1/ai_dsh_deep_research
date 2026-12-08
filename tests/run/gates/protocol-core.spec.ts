@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
-import test from 'node:test'
+import { test } from 'vitest'
 import { fileURLToPath } from 'node:url'
 import {
   BAND_TABLE,
@@ -27,10 +27,80 @@ import { cardTextOf, checkEvidenceThreshold, evaluateBundle, projectionOf, requi
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
 const TEMPLATE = join(ROOT, 'packages', 'deep-research-pack', 'content', 'templates', 'run', 'protocol.json')
 
-const clone = (value) => JSON.parse(JSON.stringify(value))
+const clone = <T>(value: T): T => structuredClone(value)
 
-function baseProtocol(overrides = {}) {
-  const protocol = {
+interface ProtocolAdjustmentObj {
+  what: string
+  owner?: string
+  role?: string
+  lens?: string
+}
+
+interface ProtocolDeviation {
+  dimension: string
+  from: string | number
+  to: string | number
+  why: string
+  authority: string
+}
+
+interface ProtocolFinding {
+  code: string
+  level: string
+  message: string
+}
+
+interface ProtocolDoc {
+  schema: number
+  version: number
+  status: string
+  created: string
+  approved_at: string | null
+  approval_basis: string | null
+  method: {
+    id: string
+    kind: string
+    library_name: string | null
+    library_fields_sha256: string | null
+    fields: { source: string; verify: string; report: string; limit: string }
+    adjustments: Array<string | ProtocolAdjustmentObj>
+  }
+  source_scope: {
+    families: string[]
+    domains: string[]
+    exclude_domains: string[]
+    recency: string | null
+    language: string[]
+    authority: string
+  }
+  effort: {
+    band: string
+    band_v: number
+    nodes_max: number
+    cells_max: number
+    waves_max: number
+    allowed_depths: string[]
+  }
+  output: {
+    shape: string
+    sections: string[]
+    length: { min: number; max: number; unit: string } | null
+    format: string
+    audience: string
+  }
+  gates: {
+    hitl1: string
+    hitl2: string
+    evidence_threshold: string
+    critic: string
+    claim_verification: string
+  }
+  deviations: Array<string | ProtocolDeviation>
+  extra?: boolean
+}
+
+function baseProtocol(overrides: Partial<ProtocolDoc> = {}): ProtocolDoc {
+  const protocol: ProtocolDoc = {
     schema: PROTOCOL_SCHEMA,
     version: 1,
     status: 'approved',
@@ -91,7 +161,20 @@ const QUESTION_HEAD = `# Question — fixture
 - 明确不承诺: 不替用户决定偏好
 `
 
-function questionOf(protocol, { methodLine = '- 方法: 方案比较（主）；四字段见 §研究方法', bandLine = '- 投入: 标准（≤12 节点 / ≤8 cells / L1–L2）', decisions = true, protocolSection = null } = {}) {
+function questionOf(
+  protocol: ProtocolDoc,
+  {
+    methodLine = '- 方法: 方案比较（主）；四字段见 §研究方法',
+    bandLine = '- 投入: 标准（≤12 节点 / ≤8 cells / L1–L2）',
+    decisions = true,
+    protocolSection = null,
+  }: {
+    methodLine?: string
+    bandLine?: string
+    decisions?: boolean
+    protocolSection?: string | null
+  } = {},
+) {
   const lines = [
     QUESTION_HEAD,
     protocolSection ?? `## Protocol（本次研究设计，v${protocol.version}）`,
@@ -131,7 +214,7 @@ function planOf(count = 6, { version = 1, depth = 'L1' } = {}) {
   ].join('\n')
 }
 
-function topicsOf(cellCount) {
+function topicsOf(cellCount: number) {
   const cells = Array.from({ length: cellCount }, (_, index) => `lens${index}`)
   return [
     '# Topics — fixture',
@@ -145,9 +228,28 @@ function topicsOf(cellCount) {
   ].join('\n')
 }
 
-const noRed = (findings) => findings.filter((item) => item.level === 'red')
-const codes = (findings) => findings.map((item) => item.code)
-const has = (findings, code) => findings.some((item) => item.code === code && item.level === 'red')
+const noRed = (findings: ProtocolFinding[]) => findings.filter(item => item.level === 'red')
+const codes = (findings: ProtocolFinding[]) => findings.map(item => item.code)
+const has = (findings: ProtocolFinding[], code: string) => findings.some(item => item.code === code && item.level === 'red')
+
+function asFindings(raw: unknown): ProtocolFinding[] {
+  if (!Array.isArray(raw)) assert.fail('findings must be an array')
+  const out: ProtocolFinding[] = []
+  for (const item of raw) {
+    const entry: unknown = item
+    if (
+      typeof entry !== 'object'
+      || entry === null
+      || !('code' in entry) || typeof entry.code !== 'string'
+      || !('level' in entry) || typeof entry.level !== 'string'
+      || !('message' in entry) || typeof entry.message !== 'string'
+    ) {
+      assert.fail(`unexpected finding entry: ${JSON.stringify(entry)}`)
+    }
+    out.push({ code: entry.code, level: entry.level, message: entry.message })
+  }
+  return out
+}
 
 test('绿基线：valid protocol + 投影 + plan 头 + Decisions + audit 行 → 无红', () => {
   const protocol = baseProtocol()
@@ -177,7 +279,7 @@ test('schema：未知顶层字段 / 缺 output → 红', () => {
   const unknown = baseProtocol()
   unknown.extra = true
   assert.ok(has(validateProtocol(unknown), 'protocol-schema'))
-  const missing = baseProtocol()
+  const missing: Omit<ProtocolDoc, 'output'> & { output?: ProtocolDoc['output'] } = baseProtocol()
   delete missing.output
   assert.ok(has(validateProtocol(missing), 'protocol-schema'))
 })
@@ -205,7 +307,7 @@ test('effort-band：band_v 漂移 → 红；声明 cap 高于 band → warning�
   cap.effort.nodes_max = 28
   const findings = validateProtocol(cap)
   assert.equal(has(findings, 'effort-band'), false, JSON.stringify(findings))
-  assert.ok(findings.some((item) => item.code === 'effort-band' && item.level === 'warning'))
+  assert.ok(findings.some(item => item.code === 'effort-band' && item.level === 'warning'))
 })
 
 test('pilot 修订：effort 数字是上限（≤band）、depth 是子集；as-of-capture / adjustments 对象 / critic light 合法', () => {
@@ -220,7 +322,7 @@ test('pilot 修订：effort 数字是上限（≤band）、depth 是子集；as-
   assert.equal(has(findings, 'source-scope'), false, JSON.stringify(findings))
   const over = baseProtocol()
   over.effort.nodes_max = 13
-  assert.ok(validateProtocol(over).some((item) => item.code === 'effort-band' && item.level === 'warning'))
+  assert.ok(validateProtocol(over).some(item => item.code === 'effort-band' && item.level === 'warning'))
   assert.ok(has(evaluateBundle({ protocol: over, questionText: questionOf(over), planText: planOf(13), topicsText: topicsOf(6), auditText: '', hasSnapshot: false }), 'effort-contract'))
   const unknownDepth = baseProtocol()
   unknownDepth.effort.allowed_depths = ['L1', 'L9']
@@ -242,8 +344,8 @@ test('pilot 2 修订：landscape_map / 日期区间 / 学术 family / waves warn
   assert.equal(has(findings, 'unknown-ref'), false, JSON.stringify(findings))
   assert.equal(has(findings, 'source-scope'), false, JSON.stringify(findings))
   assert.equal(has(findings, 'effort-band'), false, JSON.stringify(findings))
-  assert.ok(findings.some((item) => item.code === 'source-family-unknown' && item.level === 'warning'))
-  assert.ok(findings.some((item) => item.code === 'effort-band' && item.level === 'warning'))
+  assert.ok(findings.some(item => item.code === 'source-family-unknown' && item.level === 'warning'))
+  assert.ok(findings.some(item => item.code === 'effort-band' && item.level === 'warning'))
 })
 
 test('effort-contract：顶层节点超限 / cells 超限 / depth 越带 → 红', () => {
@@ -329,7 +431,7 @@ test('strategy：缺派生行 → warning；在场但与派生值不一致 → �
   const protocol = baseProtocol()
   const base = { protocol, questionText: questionOf(protocol), topicsText: topicsOf(6), auditText: '', hasSnapshot: false }
   const missing = evaluateBundle({ ...base, planText: planOf(6) })
-  assert.ok(missing.some((item) => item.code === 'strategy-missing'), '旧 plan 缺策略行应只 warning')
+  assert.ok(missing.some(item => item.code === 'strategy-missing'), '旧 plan 缺策略行应只 warning')
   const okLine = planOf(6).replace('> protocol: v1', '> protocol: v1\n> - 策略: 通道=spawn；worker=research-worker；预算=12/8')
   assert.deepEqual(noRed(evaluateBundle({ ...base, planText: okLine })), [])
   const roleLine = planOf(6).replace('> protocol: v1', '> protocol: v1\n> - 策略: 通道=spawn；worker=analyst；预算=12/8')
@@ -364,7 +466,10 @@ test('BUG-048 深度投影：生成器写法 / 端点写法 / 单深度 / 非连
   quick.approval_basis = 'auto'
   quick.output = { shape: 'quick_answer', sections: ['answer', 'basis', 'limits'], length: { min: 300, max: 600, unit: 'words' }, format: 'md', audience: '采购' }
   const quickBase = { protocol: quick, planText: planOf(2, { depth: 'L0' }), topicsText: topicsOf(2), auditText: '', hasSnapshot: false }
-  const singleGreen = evaluateBundle({ ...quickBase, questionText: questionOf(quick, { protocolSection: projectionOf(quick), decisions: false }) })
+  const singleGreen = evaluateBundle({
+    ...quickBase,
+    questionText: questionOf(quick, { protocolSection: projectionOf(quick), decisions: false }),
+  })
   assert.equal(has(singleGreen, 'projection-number'), false, `单深度 L0 生成器投影应绿：${JSON.stringify(singleGreen)}`)
   const singleRed = evaluateBundle({ ...quickBase, questionText: questionOf(quick, { bandLine: '- 投入: 快答（≤4 节点 / ≤2 cells / L1）', decisions: false }) })
   assert.ok(has(singleRed, 'projection-number'), '单深度 L0 写成 L1 必须红（旧实现整段跳过）')
@@ -383,21 +488,21 @@ test('BUG-048 深度投影：生成器写法 / 端点写法 / 单深度 / 非连
 test('BUG-049 §Protocol 的 来源/投入/输出 行缺席 → 至少 warn（不得静默通过）', () => {
   const protocol = baseProtocol()
   const base = { protocol, planText: planOf(6), topicsText: topicsOf(6), auditText: '', hasSnapshot: false }
-  const projectionMissing = (findings) => findings.filter((item) => [
+  const projectionMissing = (findings: ProtocolFinding[]) => findings.filter(item => [
     'projection-source-missing', 'projection-effort-missing', 'projection-output-missing',
   ].includes(item.code))
   const full = evaluateBundle({ ...base, questionText: questionOf(protocol) })
   assert.deepEqual(projectionMissing(full), [], `完整投影不应报缺席：${JSON.stringify(full)}`)
   const lines = questionOf(protocol).split('\n')
-  const omit = (label) => lines.filter((line) => !new RegExp(`^-\\s*${label}\\s*[:：]`).test(line)).join('\n')
-  const cases = [
+  const omit = (label: string) => lines.filter(line => !new RegExp(`^-\\s*${label}\\s*[:：]`).test(line)).join('\n')
+  const cases: Array<[string, string]> = [
     ['来源', 'projection-source-missing'],
     ['投入', 'projection-effort-missing'],
     ['输出', 'projection-output-missing'],
   ]
   for (const [label, code] of cases) {
     const findings = evaluateBundle({ ...base, questionText: omit(label) })
-    assert.ok(findings.some((item) => item.code === code && item.level === 'warning'), `${label} 行缺席必须 warn：${JSON.stringify(findings)}`)
+    assert.ok(findings.some(item => item.code === code && item.level === 'warning'), `${label} 行缺席必须 warn：${JSON.stringify(findings)}`)
   }
 })
 
@@ -407,9 +512,9 @@ test('BUG-049 §Protocol 的 来源/投入/输出 行缺席 → 至少 warn（�
 test('BUG-050 策略行：通道缺席 warn；声明 workflow 但无 Wave 拓扑 red', () => {
   const protocol = baseProtocol()
   const base = { protocol, questionText: questionOf(protocol), topicsText: topicsOf(6), auditText: '', hasSnapshot: false }
-  const withLine = (line) => planOf(6).replace('> protocol: v1', `> protocol: v1\n> - 策略: ${line}`)
+  const withLine = (line: string) => planOf(6).replace('> protocol: v1', `> protocol: v1\n> - 策略: ${line}`)
   const noChannel = evaluateBundle({ ...base, planText: withLine('worker=research-worker；预算=12/8') })
-  assert.ok(noChannel.some((item) => item.code === 'strategy-channel-missing' && item.level === 'warning'),
+  assert.ok(noChannel.some(item => item.code === 'strategy-channel-missing' && item.level === 'warning'),
     `通道缺席必须 warn（与 worker/预算缺席对称）：${JSON.stringify(noChannel)}`)
   for (const worker of ['research-worker', 'research-wave']) {
     const findings = evaluateBundle({ ...base, planText: withLine(`通道=workflow；worker=${worker}；预算=12/8`) })
@@ -449,7 +554,7 @@ test('BUG-053 plan 头：正文提及不能冒充头部 protocol 版本行 / 策
     '头部缺 protocol 版本行、正文提及 → 必须 red（旧实现绿）')
   const bodyStrategy = `${planOf(6)}\n\n## 备注\n\n- 策略: 通道=spawn；worker=research-worker；预算=12/8\n`
   const bodyFindings = evaluateBundle({ ...base, planText: bodyStrategy })
-  assert.ok(bodyFindings.some((item) => item.code === 'strategy-missing'),
+  assert.ok(bodyFindings.some(item => item.code === 'strategy-missing'),
     `正文策略行不能冒充头部（至少 warn）：${JSON.stringify(bodyFindings)}`)
   const bareHeader = planOf(6).replace('> protocol: v1', 'protocol: v1')
   assert.deepEqual(noRed(evaluateBundle({ ...base, planText: bareHeader })), [], '头部无 > 前缀的旧写法仍兼容')
@@ -469,7 +574,7 @@ test('BUG-054 cells：lens 行变体计数一致；读不出 → red（不得计
     auditText: '',
     hasSnapshot: false,
   }
-  const topics = (line) => ['# Topics — fixture', '', '## T1: 主问题', '', line].join('\n')
+  const topics = (line: string) => ['# Topics — fixture', '', '## T1: 主问题', '', line].join('\n')
   for (const [label, line] of [
     ['模板写法', '- lenses: [a, b, c, d]'],
     ['星号清单', '* lenses: [a, b, c, d]'],
@@ -477,7 +582,7 @@ test('BUG-054 cells：lens 行变体计数一致；读不出 → red（不得计
     ['缩进清单', '  - lenses: [a, b, c, d]'],
     ['大写字段', '- Lenses: [a, b, c, d]'],
     ['无括号逗号', '- lenses: a, b, c, d'],
-  ]) {
+  ] as const) {
     const findings = evaluateBundle({ ...base, topicsText: topics(line) })
     assert.ok(has(findings, 'effort-contract'), `${label} 的 4 lens 超过 quick cap 2 必须红：${JSON.stringify(findings)}`)
   }
@@ -585,8 +690,22 @@ test('卡文：三场真实题面 ≤200 字（含脚本层授权时不删授权
 
 test('模板：protocol.json 可解析；占位符只报 schema 红、不抛', () => {
   const text = readFileSync(TEMPLATE, 'utf8')
-  let parsed
+  let parsed: unknown
   assert.doesNotThrow(() => { parsed = JSON.parse(text) })
+  if (
+    typeof parsed !== 'object'
+    || parsed === null
+    || !('schema' in parsed)
+    || !('method' in parsed)
+    || typeof parsed.method !== 'object'
+    || parsed.method === null
+    || !('fields' in parsed.method)
+    || typeof parsed.method.fields !== 'object'
+    || parsed.method.fields === null
+    || !('source' in parsed.method.fields)
+  ) {
+    assert.fail('protocol.json template missing expected structure')
+  }
   assert.equal(parsed.schema, PROTOCOL_SCHEMA)
   const findings = validateProtocol(parsed)
   assert.ok(findings.length > 0, '模板占位符应至少报一条 schema 红（提醒填写）')
@@ -613,8 +732,9 @@ test('辅助解析：methodAdoptedOf / decisionsProtocolVersionOf / countCellsOf
 })
 
 test('legacy / no-protocol：旧 bundle warning 退出，新 bundle 红', () => {
-  const legacy = evaluateBundle({ protocol: null, legacy: true })
-  assert.deepEqual(legacy.map((item) => item.code), ['legacy-not-applicable'])
+  const legacy = asFindings(evaluateBundle({ protocol: null, legacy: true }))
+  assert.deepEqual(legacy.map(item => item.code), ['legacy-not-applicable'])
+  assert.ok(legacy[0] !== undefined)
   assert.equal(legacy[0].level, 'warning')
   assert.ok(has(evaluateBundle({ protocol: null }), 'no-protocol'))
 })
@@ -633,7 +753,7 @@ test('BUG-153 协议快照内容：空对象/错版 RED，合法 v1 快照 PASS'
   const wrong = baseProtocol({ version: 99 })
   assert.ok(has(evaluateBundle({ ...base, snapshot: wrong }), 'protocol-snapshot'))
   const good = evaluateBundle({ ...base, snapshot: baseProtocol() })
-  assert.equal(has(good, 'protocol-snapshot'), false, JSON.stringify(good.filter((f) => f.level === 'red')))
+  assert.equal(has(good, 'protocol-snapshot'), false, JSON.stringify(good.filter(f => f.level === 'red')))
 })
 
 // 负例留证 2026-11-14：BUG-171——v3 只查 v2，protocol/v1.json={} 仍 PASS。红配方：把
@@ -654,7 +774,7 @@ test('BUG-171 协议版本链：v3 逐份校验 v1/v2；v1={} / 缺 v1 → 红',
     { version: 1, present: true, value: baseProtocol() },
     { version: 2, present: true, value: baseProtocol({ version: 2 }) },
   ] })
-  assert.equal(has(good, 'protocol-snapshot'), false, JSON.stringify(good.filter((f) => f.level === 'red')))
+  assert.equal(has(good, 'protocol-snapshot'), false, JSON.stringify(good.filter(f => f.level === 'red')))
 })
 
 // 负例留证 2026-11-18：BUG-255——删映射检查或把 final 映射节删掉 → 用例红；还原 → 绿。
@@ -665,11 +785,13 @@ test('final 覆盖 protocol.output.sections 的映射节；缺节红（BUG-255�
   const good = '# Final\n\n## 决策摘要\n\n## 备选与取舍\n\n## 关键依据\n\n## 目前不能判断\n'
   assert.deepEqual(checkFinalSections(protocol, good), [])
   const bad = good.replace('## 决策摘要\n', '')
-  const red = checkFinalSections(protocol, bad)
+  const red = asFindings(checkFinalSections(protocol, bad))
   assert.equal(red.length, 1)
+  assert.ok(red[0] !== undefined)
   assert.match(red[0].message, /decision/)
-  const custom = checkFinalSections({ output: { sections: ['foo'] } }, '# Final\n\n## 决策摘要\n')
+  const custom = asFindings(checkFinalSections({ output: { sections: ['foo'] } }, '# Final\n\n## 决策摘要\n'))
   assert.equal(custom.length, 1)
+  assert.ok(custom[0] !== undefined)
   assert.match(custom[0].message, /foo/)
   assert.deepEqual(checkFinalSections(protocol, ''), [], 'final 缺席不在此判（交付门管）')
 })
@@ -757,10 +879,10 @@ test('BUG-312：threshold 只查 critical claims 的证据；非关键低质不�
   const protocol = baseProtocol({ gates: { ...baseProtocol().gates, evidence_threshold: 'A' } })
   const evidences = [{ file: 'evidence/critical.md', quality: 'C' }, { file: 'evidence/background.md', quality: 'C' }]
   const scoped = evaluateBundle({ protocol, questionText: questionOf(protocol), planText: planOf(6), topicsText: topicsOf(6), auditText: '', hasSnapshot: false, evidences, criticalEvidence: ['evidence/critical.md'] })
-  assert.equal(scoped.filter((f) => f.code === 'evidence-threshold').length, 1)
+  assert.equal(scoped.filter(f => f.code === 'evidence-threshold').length, 1)
   const all = evaluateBundle({ protocol, questionText: questionOf(protocol), planText: planOf(6), topicsText: topicsOf(6), auditText: '', hasSnapshot: false, evidences, criticalEvidence: null })
-  assert.equal(all.filter((f) => f.code === 'evidence-threshold').length, 0, '未知 critical 范围不得逐卡比')
-  assert.equal(all.filter((f) => f.code === 'evidence-threshold-unscoped').length, 1)
+  assert.equal(all.filter(f => f.code === 'evidence-threshold').length, 0, '未知 critical 范围不得逐卡比')
+  assert.equal(all.filter(f => f.code === 'evidence-threshold-unscoped').length, 1)
 })
 
 test('BUG-313：长度只计散文，代码/URL/表格不计', async () => {
@@ -776,10 +898,17 @@ test('BUG-329：critical 范围未知 → 只给 notice，不逐卡比 quality',
   const protocol = { gates: { evidence_threshold: 'A' } }
   const unknown = checkEvidenceThreshold(protocol, [{ file: 'background.md', quality: 'C' }], 'deep', null)
   assert.equal(unknown.length, 1)
+  assert.ok(unknown[0] !== undefined)
   assert.equal(unknown[0].code, 'evidence-threshold-unscoped')
   assert.equal(unknown[0].level, 'warning')
-  const scoped = checkEvidenceThreshold(protocol, [{ file: 'background.md', quality: 'C' }, { file: 'crit.md', quality: 'C' }], 'deep', ['crit.md'])
+  const scoped = asFindings(checkEvidenceThreshold(
+    protocol,
+    [{ file: 'background.md', quality: 'C' }, { file: 'crit.md', quality: 'C' }],
+    'deep',
+    ['crit.md'],
+  ))
   assert.equal(scoped.length, 1)
+  assert.ok(scoped[0] !== undefined)
   assert.match(scoped[0].message, /crit\.md/)
   assert.deepEqual(checkEvidenceThreshold(protocol, [{ file: 'background.md', quality: 'C' }], 'deep', []), [])
 })
@@ -809,6 +938,7 @@ test('BUG-403 方法库条目解析：精确名称匹配（前缀同名不抢）
   const protocol = baseProtocol({ method: { ...baseProtocol().method, library_name: '方案', fields, library_fields_sha256: 'a'.repeat(64) } })
 
   const found = methodLibraryEntryOf({ protocol, libraryText, found: true })
+  assert.ok(found !== null && found !== undefined)
   assert.equal(found.name, '方案')
   assert.deepEqual(found.fields, fields)
 
@@ -856,8 +986,8 @@ test('BUG-484：checkFinalSections 支持编号/括注与语义别名对齐，�
 
   // 负控：确实缺失章节仍必须 RED
   const missingFinal = '# 报告\n\n## 1. 判决（首屏）\n'
-  const missingRes = checkFinalSections(protocol, missingFinal)
-  assert.ok(missingRes.some((f) => f.code === 'final-sections' && f.message.includes('产品线与变化')))
+  const missingRes = asFindings(checkFinalSections(protocol, missingFinal))
+  assert.ok(missingRes.some(f => f.code === 'final-sections' && f.message.includes('产品线与变化')))
 
   // deviations 显式记录接受 C 级例外 → 降为 warning；未记 deviations → 仍 RED
   const protoWithDev = baseProtocol({
@@ -865,8 +995,8 @@ test('BUG-484：checkFinalSections 支持编号/括注与语义别名对齐，�
     deviations: ['接受 evidence/t3-d.md（quality=C）作为 C9 唯一源，已标单源待破'],
   })
   const waived = checkEvidenceThreshold(protoWithDev, [{ file: 'evidence/t3-d.md', quality: 'C' }], 'other', ['evidence/t3-d.md'])
-  assert.equal(waived.some((f) => f.level === 'red'), false, 'deviations 已记例外不应硬红')
-  assert.ok(waived.some((f) => f.level === 'warning' && f.code === 'evidence-threshold'))
+  assert.equal(waived.some(f => f.level === 'red'), false, 'deviations 已记例外不应硬红')
+  assert.ok(waived.some(f => f.level === 'warning' && f.code === 'evidence-threshold'))
 
   const unwaived = checkEvidenceThreshold(
     baseProtocol({ gates: { ...baseProtocol().gates, evidence_threshold: 'B' }, deviations: [] }),
@@ -874,7 +1004,7 @@ test('BUG-484：checkFinalSections 支持编号/括注与语义别名对齐，�
     'other',
     ['evidence/t3-d.md'],
   )
-  assert.ok(unwaived.some((f) => f.level === 'red' && f.code === 'evidence-threshold'), '未记 deviations 仍必须 RED')
+  assert.ok(unwaived.some(f => f.level === 'red' && f.code === 'evidence-threshold'), '未记 deviations 仍必须 RED')
 })
 
 // 负例留证 2026-11-28：BUG-489——中文 full_report 的 protocol.output.sections 使用自定义英文 slug 时，
@@ -912,8 +1042,8 @@ test('BUG-489：中文 full_report 自定义英文 slug 在剩余中文 H2 数�
     '## 8. 覆盖与不可判',
   ].join('\n\n')
   const findings = checkFinalSections(protocol, fullCnFinal)
-  assert.equal(findings.filter((f) => f.level === 'red').length, 0, '自定义英文 slug 配齐中文 H2 不应硬红')
-  const warns = findings.filter((f) => f.level === 'warning' && f.code === 'final-sections-unmapped')
+  assert.equal(findings.filter(f => f.level === 'red').length, 0, '自定义英文 slug 配齐中文 H2 不应硬红')
+  const warns = findings.filter(f => f.level === 'warning' && f.code === 'final-sections-unmapped')
   assert.equal(warns.length, 6, '6 个自定义英文 slug 应显式降级为 final-sections-unmapped warning 交由 critic 核验')
 
   // 2) 负控 1：真正漏写节（剩余中文 H2 数不足以覆盖自定义英文 slug 数）→ 必须 RED
@@ -924,22 +1054,22 @@ test('BUG-489：中文 full_report 自定义英文 slug 在剩余中文 H2 数�
     '## 8. 覆盖与不可判',
   ].join('\n\n')
   const truncatedRes = checkFinalSections(protocol, truncatedFinal)
-  assert.ok(truncatedRes.some((f) => f.level === 'red' && f.code === 'final-sections'), '漏节时必须维持 RED')
+  assert.ok(truncatedRes.some(f => f.level === 'red' && f.code === 'final-sections'), '漏节时必须维持 RED')
 
   // 3) 负控 2：纯英文报告缺自定义英文 slug → 必须 RED
   const enProto = baseProtocol({ output: { ...baseProtocol().output, sections: ['summary', 'landscape'] } })
   const enFinal = '# Report\n\n## Summary\n\n## Appendix\n'
-  const enRes = checkFinalSections(enProto, enFinal)
-  assert.ok(enRes.some((f) => f.level === 'red' && f.code === 'final-sections' && f.message.includes('landscape')), '英文报告缺英文 slug 必须 RED')
+  const enRes = asFindings(checkFinalSections(enProto, enFinal))
+  assert.ok(enRes.some(f => f.level === 'red' && f.code === 'final-sections' && f.message.includes('landscape')), '英文报告缺英文 slug 必须 RED')
 
   // 4) 负控 3：中文报告写的是中文自定义节名但正文缺失，或缺失内置标准键 decision → 必须 RED
   const cnCustomProto = baseProtocol({ output: { ...baseProtocol().output, sections: ['decision', '商业模式', 'coverage'] } })
   const missingCnCustom = '# 报告\n\n## 1. 判决\n\n## 2. 别的话题\n\n## 3. 覆盖与不可判\n'
-  const cnCustomRes = checkFinalSections(cnCustomProto, missingCnCustom)
-  assert.ok(cnCustomRes.some((f) => f.level === 'red' && f.code === 'final-sections' && f.message.includes('商业模式')), '中文自定义节缺失必须 RED')
+  const cnCustomRes = asFindings(checkFinalSections(cnCustomProto, missingCnCustom))
+  assert.ok(cnCustomRes.some(f => f.level === 'red' && f.code === 'final-sections' && f.message.includes('商业模式')), '中文自定义节缺失必须 RED')
 
-  const missingBuiltin = checkFinalSections(protocol, fullCnFinal.replace('## 1. 判决（首屏）', '## 1. 引言'))
-  assert.ok(missingBuiltin.some((f) => f.level === 'red' && f.code === 'final-sections' && f.message.includes('decision')), '内置标准键缺失必须 RED')
+  const missingBuiltin = asFindings(checkFinalSections(protocol, fullCnFinal.replace('## 1. 判决（首屏）', '## 1. 引言')))
+  assert.ok(missingBuiltin.some(f => f.level === 'red' && f.code === 'final-sections' && f.message.includes('decision')), '内置标准键缺失必须 RED')
 })
 
 test('EXP-049 protocol-audit BOM：UTF-8 BOM 开头的 protocol.json 与 claims.json 正常解析不失败', async () => {
@@ -953,9 +1083,17 @@ test('EXP-049 protocol-audit BOM：UTF-8 BOM 开头的 protocol.json 与 claims.
     writeFileSync(join(dir, 'protocol.json'), `\uFEFF${JSON.stringify(baseProtocol())}`)
     const parsed = readProtocol(dir)
     assert.equal(parsed.error, undefined)
-    assert.equal(parsed.protocol?.version, 1)
-    const claimsBom = parseJsonNoBom(`\uFEFF{"version":2,"finalRef":1,"claims":[{"id":"C1","text":"x","critical":true,"evidence":["evidence/e1.md"]}]}`)
-    assert.equal(claimsBom.claims.length, 1)
+    const proto: unknown = parsed.protocol
+    if (typeof proto !== 'object' || proto === null || !('version' in proto)) {
+      assert.fail('readProtocol should return protocol object')
+    }
+    assert.equal(proto.version, 1)
+    const claimsBom: unknown = parseJsonNoBom('\uFEFF{"version":2,"finalRef":1,"claims":[{"id":"C1","text":"x","critical":true,"evidence":["evidence/e1.md"]}]}')
+    if (typeof claimsBom !== 'object' || claimsBom === null || !('claims' in claimsBom) || !Array.isArray(claimsBom.claims)) {
+      assert.fail('parseJsonNoBom should return claims array')
+    }
+    const claims = claimsBom.claims.filter((_item): _item is unknown => true)
+    assert.equal(claims.length, 1)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

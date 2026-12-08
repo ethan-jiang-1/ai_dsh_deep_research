@@ -71,7 +71,7 @@ Status: implemented
 - **非法 / 互斥**：同一 `reason` 两份不同工具表、多条内容不同的 system-prompt、半令牌化日志、非数组工具表
   → `pinEvents`/`restoreEvents` 直接 throw；侧车声明了却没有令牌消费 → throw（"少比一块还能绿"的入口）。
 - **反证**：fixture 手改一行 / 侧车换 compact JSON / persona 侧车缺尾换行 / 声明里删一个 pin → 各自红
-  （[replay-pins.spec](../../../tests/run/harness/replay-pins.spec.mjs) 头注有逐条配方）；live B 层改侧车一个字 →
+  （[replay-pins.spec](../../../tests/run/harness/replay-pins.spec.ts) 头注有逐条配方）；live B 层改侧车一个字 →
   `A` 仍 PASS、`B·headers` FAIL。
 - **旧形态退场**：内联工具表不再是入库形态（无声明即被"fixture 与侧车互为规范派生"咬住）；没有"回退成内联"的
   合法路径——`case.pins` 在任何 case 上消失都会让该用例红。
@@ -80,13 +80,13 @@ Status: implemented
 ## Verification
 
 1. `pnpm verify` 全绿（含 `md-links` / `backlog-liveness` / `staged-change-pairing`）。
-2. `pnpm test` 全绿：spec 车道 1848 / checks 车道 312（新增 [replay-pins.spec](../../../tests/run/harness/replay-pins.spec.mjs) 6 例 + 场景声明 pin 形状 1 例）。
+2. `pnpm test` 全绿：spec 车道 1848 / checks 车道 312（新增 [replay-pins.spec](../../../tests/run/harness/replay-pins.spec.ts) 6 例 + 场景声明 pin 形状 1 例）。
 3. 测试件 `checkJs` 棘轮：673（基线 673，**未升**）；新件零诊断。
 4. 语料面：令牌化后的 5 份 fixture 仍被真 `parseSessionLog` 读通（[session-fixture-corpus](../../../tests/contracts/session-fixture-corpus.spec.ts) 绿）——
    pin 只改存储形状，不改投影件世代。
 5. **真回放 A/B**（`source tools/env.sh && node checks/smoke/snapshot-replay.entry.mjs --read-only --layers a,b`）：
    5 场景全 PASS，含 `B·headers`（还原后的 29 条工具表 vs 实得装配逐字全等）与 `B·settlements`（1/1；scout 5/5）。
-6. 形态反证 4 条（实跑，先红后绿；配方逐条写在 [replay-pins.spec](../../../tests/run/harness/replay-pins.spec.mjs) 头注）：
+6. 形态反证 4 条（实跑，先红后绿；配方逐条写在 [replay-pins.spec](../../../tests/run/harness/replay-pins.spec.ts) 头注）：
    fixture 手改一行 / 侧车换 compact JSON / persona 侧车去掉尾换行 / 声明里删掉一个 pin。
 7. **live B 层红证**：把 lead 的 `tool-schemas.expected.json` 里一个工具描述改一个字 →
    `A 回放通路` 仍 PASS、`B·headers` FAIL（点名首个差异 @484）→ 还原后复绿。证明"还原后逐字比"没有变松。

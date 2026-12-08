@@ -79,4 +79,4 @@ Status: implemented
 - **代价 = 未证明的余量被显式留在账上**：W2-3 只落了 role 窄矩阵、W2-6/7 的全族假绿 oracle 与变异证明未做、
   W0-6 的 hook/DOM 行为面未覆盖，`test:e2e`/`test:entry` 全量未跑；换来的是这些缺口写在「未证明」里，
   不被 spec 全绿冒充成已证明。
-- **原决策台账预算代价（已随台账退役消除）**：最初登记时原台账曾触 32 KB 硬顶；后经 [retire-decisions-ledger](../process/2026-12-04-retire-decisions-ledger.md) 彻底退役决策台账、改由 [testing.md](../../../docs/testing.md) 与 [policy.md](../../../docs/policy.md) 原地直链本 Note，制度词在场改由 [docs-consistency](../../../tests/checks/repo/docs-consistency.test.mjs) 守护。
+- **原决策台账预算代价（已随台账退役消除）**：最初登记时原台账曾触 32 KB 硬顶；后经 [retire-decisions-ledger](../process/2026-12-04-retire-decisions-ledger.md) 彻底退役决策台账、改由 [testing.md](../../../docs/testing.md) 与 [policy.md](../../../docs/policy.md) 原地直链本 Note，制度词在场改由 [docs-consistency](../../../tests/checks/repo/docs-consistency.test.ts) 守护。

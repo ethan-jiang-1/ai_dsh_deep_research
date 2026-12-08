@@ -1,4 +1,4 @@
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import {
   contrastRatio,
@@ -46,10 +46,11 @@ test('evaluateInteractiveReachability：拦截压扁输入框、零高度控件�
 
 // 负例留证 2026-12-05：将 selectors 映射计数设为 0（模拟上游 DOM 多包一层致旧选择器失效），evaluateSelectorHits 必报「0 命中」（BUG-657）。
 test('evaluateSelectorHits：任意宿主覆盖选择器在实机 DOM 为 0 命中即红（BUG-657）', () => {
-  const selectors = ['html[data-dsh-deep-research] :has(> * > [data-slot="conversation.hero.options"])']
+  const selectors = ['html[data-dsh-deep-research] :has(> * > [data-slot="conversation.hero.options"])'] as const
   assert.deepEqual(evaluateSelectorHits(selectors, { [selectors[0]]: 1 }), [])
   const zero = evaluateSelectorHits(selectors, { [selectors[0]]: 0 })
   assert.equal(zero.length, 1)
+  assert.ok(zero[0] !== undefined)
   assert.match(zero[0], /0 命中/)
 })
 
@@ -64,6 +65,7 @@ test('evaluatePopoverInViewport：拦截在滚动视口外展开的 TOC / 菜单
     { width: 1280, height: 720 },
   )
   assert.equal(offTop.length, 1)
+  assert.ok(offTop[0] !== undefined)
   assert.match(offTop[0], /视口外/)
 })
 
@@ -81,6 +83,7 @@ test('evaluateContrastIssues：拦截深色导出白底浅字与浅色黑底暗�
     { label: 'print-body', color: 'rgb(241, 245, 249)', backgroundColor: 'rgb(255, 255, 255)' },
   ])
   assert.equal(whiteOnWhite.length, 1)
+  assert.ok(whiteOnWhite[0] !== undefined)
   assert.match(whiteOnWhite[0], /对比度不足/)
 })
 
@@ -116,6 +119,7 @@ test('parseRgbColor 与 evaluateContrastIssues：支持 color(srgb ...) 且对�
     { label: 'pale-color-mix', color: 'color(srgb 0.95 0.95 0.95)', backgroundColor: 'rgb(255, 255, 255)' },
   ])
   assert.equal(paleMix.length, 1)
+  assert.ok(paleMix[0] !== undefined)
   assert.match(paleMix[0], /对比度不足/)
 
   // 负控 ②：未知颜色空间或损坏颜色字符串必须显性报错（禁止 continue 假绿）
@@ -124,7 +128,7 @@ test('parseRgbColor 与 evaluateContrastIssues：支持 color(srgb ...) 且对�
     { label: 'broken', color: 'bogus', backgroundColor: 'rgb(255, 255, 255)' },
   ])
   assert.equal(unparseable.length, 2)
-  assert.ok(unparseable.every((m) => m.includes('颜色无法解析')))
+  assert.ok(unparseable.every(m => m.includes('颜色无法解析')))
 
   // 负控 ③：活 DOM 背景合成遇到不可解析背景层必须 fail-loud，可解析半透明层正常叠算
   const liveOk = evaluateLiveDomContrastSamples([
@@ -137,5 +141,6 @@ test('parseRgbColor 与 evaluateContrastIssues：支持 color(srgb ...) 且对�
     { label: 'tag-bad-bg', color: 'rgb(15, 23, 42)', bgLayers: ['oklch(0.7 0.1 120)'], bodyBg: 'rgb(255, 255, 255)' },
   ])
   assert.equal(liveBadLayer.issues.length, 1)
+  assert.ok(liveBadLayer.issues[0] !== undefined)
   assert.match(liveBadLayer.issues[0], /背景层无法解析/)
 })

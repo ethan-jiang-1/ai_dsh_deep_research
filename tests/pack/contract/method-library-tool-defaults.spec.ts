@@ -55,14 +55,13 @@ async function toolDefs() {
     register: (async () => stubAs<Awaited<ReturnType<Context['sessionProjections']['register']>>>({
       stateOf: () => state,
       dispose: async () => {},
-    })) as Context['sessionProjections']['register'],
-    stateOf: (() => state) as Context['sessionProjections']['stateOf'],
+    })),
   })
   const tools = stubAs<Context['tools']>({
     register: ((def: ToolDefinition) => {
-      defs.set(def.name, def as FakeToolDef)
+      defs.set(def.name, def)
       return () => {}
-    }) as Context['tools']['register'],
+    }),
   })
   ctx.provide('sessionProjections', projections)
   ctx.provide('tools', tools)
@@ -87,7 +86,7 @@ let state: { methodEditor: boolean; activeTurn: number; pending: null; claims: F
   pending: null,
   claims: [],
 }
-function claimFor({ operationId, action, name, payloadHash = undefined, callId }: {
+function claimFor({ operationId, action, name, payloadHash, callId }: {
   operationId: string
   action: string
   name?: string
@@ -127,7 +126,7 @@ test('BUG-396 set_default：核对与回执都用请求名，写盘后不误抛�
       fakeExec(dir, 'call-1'),
     )
     assert.deepEqual(value, { operationId: 'op-1', action: 'set', name: '事实核查', changed: true, defaults: ['事实核查'] })
-    assert.deepEqual(foldLibrary(readFileSync(join(dir, 'method-library.md'), 'utf8')).filter((e) => e.isDefault).map((e) => e.name), ['事实核查'])
+    assert.deepEqual(foldLibrary(readFileSync(join(dir, 'method-library.md'), 'utf8')).filter(e => e.isDefault).map(e => e.name), ['事实核查'])
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
@@ -184,22 +183,26 @@ test('原生运行留痕：method-library 工具成功记 info、拒写记 warn'
       register: (async () => stubAs<Awaited<ReturnType<Context['sessionProjections']['register']>>>({
         stateOf: () => state,
         dispose: async () => {},
-      })) as Context['sessionProjections']['register'],
-      stateOf: (() => state) as Context['sessionProjections']['stateOf'],
+      })),
     }))
     ctx.provide('tools', stubAs<Context['tools']>({
       register: ((def: ToolDefinition) => {
-        defs.set(def.name, def as FakeToolDef)
+        defs.set(def.name, def)
         return () => {}
-      }) as Context['tools']['register'],
+      }),
     }))
     await apply(ctx)
     const setDefault = defs.get('method_library_set_default')!
     claimFor({ operationId: 'op-log-1', action: 'set-default', name: '方案比较', callId: 'call-log-1' })
     await setDefault.execute({ action: 'set', operationId: 'op-log-1', name: '方案比较' }, fakeExec(dir, 'call-log-1'))
     assert.equal(logs.length, 1)
-    assert.equal(logs[0].level, 'info')
-    assert.match(logs[0].m, /^\[deep-research:method-library\] event=tool_ok tool=method_library_set_default op=op-log-1 action=set name=方案比较/)
+    const okLog = logs[0]
+    assert.ok(okLog !== undefined)
+    assert.equal(okLog.level, 'info')
+    assert.match(
+      okLog.m,
+      /^\[deep-research:method-library\] event=tool_ok tool=method_library_set_default op=op-log-1 action=set name=方案比较/,
+    )
 
     logs.length = 0
     await assert.rejects(
@@ -207,8 +210,10 @@ test('原生运行留痕：method-library 工具成功记 info、拒写记 warn'
       /匹配到当前 UI 操作/,
     )
     assert.equal(logs.length, 1)
-    assert.equal(logs[0].level, 'warn')
-    assert.match(logs[0].m, /^\[deep-research:method-library\] event=tool_error tool=method_library_set_default op=op-log-2 reason=/)
+    const errLog = logs[0]
+    assert.ok(errLog !== undefined)
+    assert.equal(errLog.level, 'warn')
+    assert.match(errLog.m, /^\[deep-research:method-library\] event=tool_error tool=method_library_set_default op=op-log-2 reason=/)
   } finally {
     await ctx.fiber.dispose()
     rmSync(dir, { recursive: true, force: true })

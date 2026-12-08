@@ -11,11 +11,19 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+interface LibFaces {
+  host: string[]
+  shared: string[]
+  client: string[]
+}
+
+const byCodePoint = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0)
+
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const PACK = join(ROOT, 'packages', 'deep-research-pack')
 const LIB = join(PACK, 'src', 'lib')
-const faces = JSON.parse(readFileSync(join(LIB, 'faces.json'), 'utf8'))
-const base = (rel) => rel.split('/').pop()
+const faces = JSON.parse(readFileSync(join(LIB, 'faces.json'), 'utf8')) as LibFaces
+const base = (rel: string): string => rel.split('/').pop() ?? rel
 const files = (() => {
   const out: string[] = []
   const walk = (dir: string) => {
@@ -29,30 +37,33 @@ const files = (() => {
   return out.sort()
 })()
 const all = [...faces.host, ...faces.shared, ...faces.client]
-const relOfBase = new Map(files.map((f) => [base(f), f]))
+const relOfBase = new Map(files.map(f => [base(f), f]))
 
 test('faces.json：三面互斥且覆盖 src/lib 全部 .ts（递归）', () => {
   assert.equal(new Set(all).size, all.length, '同一文件不得出现在两个面')
-  assert.deepEqual([...all].sort(), files.map(base).sort(), 'host+shared+client 必须等于盘上 src/lib/**/*.ts 的 basename 集')
+  assert.deepEqual([...all].sort(byCodePoint), files.map(base).sort(byCodePoint), 'host+shared+client 必须等于盘上 src/lib/**/*.ts 的 basename 集')
   for (const name of all) assert.ok(relOfBase.has(name), `faces.json 点名了盘上不存在的文件：${name}`)
 })
 
 test('tsconfig.host include 的 src/lib 项 = host + shared 的相对路径（不多不少）', () => {
   const text = readFileSync(join(PACK, 'tsconfig.host.json'), 'utf8').replace(/^\s*\/\/.*$/gm, '')
-  const included = JSON.parse(text).include
-    .filter((p) => p.startsWith('src/lib/'))
-    .map((p) => p.slice('src/lib/'.length))
-    .sort()
-  const expected = files.filter((f) => faces.host.includes(base(f)) || faces.shared.includes(base(f))).sort()
+  const tsconfig = JSON.parse(text) as { include: string[] }
+  const included = tsconfig.include
+    .filter(p => p.startsWith('src/lib/'))
+    .map(p => p.slice('src/lib/'.length))
+    .sort(byCodePoint)
+  const expected = files.filter(f => faces.host.includes(base(f)) || faces.shared.includes(base(f))).sort(byCodePoint)
   assert.deepEqual(included, expected, 'host include 漂移 = host 面不可发现')
 })
 
 test('import 方向：host 不引 client、client 不引 host、shared 只依赖 shared', () => {
-  const faceOf = new Map(files.map((f) => [base(f), faces.host.includes(base(f)) ? 'host' : faces.shared.includes(base(f)) ? 'shared' : 'client']))
+  const faceOf = new Map(files.map(f => [base(f), faces.host.includes(base(f)) ? 'host' : faces.shared.includes(base(f)) ? 'shared' : 'client']))
   for (const file of files) {
     const text = readFileSync(join(LIB, file), 'utf8')
     for (const match of text.matchAll(/\bfrom\s+['"](\.[^'"]+)['"]/g)) {
-      let target = resolve(dirname(join(LIB, file)), match[1])
+      const importPath = match[1]
+      assert.ok(importPath !== undefined)
+      let target = resolve(dirname(join(LIB, file)), importPath)
       if (!target.endsWith('.ts')) target += '.ts'
       const rel = relative(LIB, target).split(sep).join('/')
       if (rel.startsWith('..') || !faceOf.has(base(rel))) continue

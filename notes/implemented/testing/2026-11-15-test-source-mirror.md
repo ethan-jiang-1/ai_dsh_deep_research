@@ -18,7 +18,7 @@ Status: implemented
 4. **冻结层不改写**：`checks/test-path-redirects.json` 登记旧→新；`md-links` 对缺失目标查簿
    （条目失真 / 目标悬空 / 未跟踪 = 红）。
 5. **索引**：`tests/INDEX.generated.md`（生成器 `tools/record/render-test-index.mjs`，对账
-   `tests/checks/test-infra/test-index.test.mjs`）；镜像契约 `tests/checks/shared/test-owner-mirror.test.mjs`
+   `tests/checks/test-infra/test-index.test.ts`）；镜像契约 `tests/checks/shared/test-owner-mirror.test.ts`
    （根层平铺 / 错位 / 空 owner 目录 = 红）。
 6. **门禁归属判据**：spec 的 `scripts/lib` 依赖 owner ∈ {spec 目录, `shared`}；无依赖或只依赖
    `shared` 的跨切 spec 可住任一 owner（索引记录实际依赖面）。
@@ -59,7 +59,7 @@ Status: implemented
 > [tests/checks owner 镜像](./2026-11-18-tests-checks-owner-mirror.md) 取代（改为 `tests/checks/<owner>/`）；
 > 本页其余决定仍有效。
 
-- Owner: [test-owner-mirror.test.mjs](../../../tests/checks/shared/test-owner-mirror.test.mjs) — Enforces the owner-axis mirror and no flat specs.
+- Owner: [test-owner-mirror.test.mjs](../../../tests/checks/shared/test-owner-mirror.test.ts) — Enforces the owner-axis mirror and no flat specs.
 
 ## Consequences
 

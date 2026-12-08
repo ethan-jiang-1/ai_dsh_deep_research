@@ -87,7 +87,7 @@ Status: implemented
 - **`cliArgsOf` 已由后续批扩至支持 `--flag=value` 形态**（见
   [2026-12-03 SBTM 探索加固 Note](./2026-12-03-exploratory-sbte-class-hardening.md)）：`cliArgsOf`
   现同判 `--flag value` 与 `--flag=value` 且对空值与错置参数 fail-loud（由
-  [gate-cli-args.spec.mjs](../../../tests/run/gates/gate-cli-args.spec.mjs) 钉住）；壳内仍禁止手写第三份过滤。
+  [gate-cli-args.spec.mjs](../../../tests/run/gates/gate-cli-args.spec.ts) 钉住）；壳内仍禁止手写第三份过滤。
 - **工具卡的容错字段提取只取字符串字段**：数组/对象字段（如 `queries`）仍走 `parseArgsObject`；
   若将来有卡片需要在流式期展示数组首项，需另加带类型的提取器。
 
@@ -98,7 +98,7 @@ Status: implemented
 > 本 Note 记决定理由、输掉的方案、实际验证与未证边界。
 > 前置批 = [2026-11-23 读失败与异步收尾](../../archived/bug-fix/2026-11-23-observation-read-failure-and-async-closeout.md)。
 
-- Owner: [gate-cli-args.spec.mjs](../../../tests/run/gates/gate-cli-args.spec.mjs) — Constrains gate shells to cliArgsOf positional/value-flag separation.
+- Owner: [gate-cli-args.spec.mjs](../../../tests/run/gates/gate-cli-args.spec.ts) — Constrains gate shells to cliArgsOf positional/value-flag separation.
 
 ## Consequences
 

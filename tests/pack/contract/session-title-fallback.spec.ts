@@ -68,9 +68,15 @@ test('BUG-514 deriveFallbackSessionTitle：按 user → inbox → assistant → 
 
 test('BUG-514 shouldRenameColdUntitled：只认 top-level 非 blank 且无 title 会话，不碰 blank 空壳与 subagent', () => {
   const topHeader = { id: 's-top', createdAt: 100, cwd: '/repo/research-workspace' }
-  assert.equal(shouldRenameColdUntitled(topHeader, { asOfSeq: 5, values: { sessionListMetadata: { blank: false, lastPromptAt: 200 } } }), true)
+  assert.equal(
+    shouldRenameColdUntitled(topHeader, { asOfSeq: 5, values: { sessionListMetadata: { blank: false, lastPromptAt: 200 } } }),
+    true,
+  )
   assert.equal(shouldRenameColdUntitled(topHeader, { asOfSeq: 5, values: { title: '已有标题', sessionListMetadata: { blank: false, lastPromptAt: 200 } } }), false)
-  assert.equal(shouldRenameColdUntitled(topHeader, { asOfSeq: 3, values: { sessionListMetadata: { blank: true, lastPromptAt: null } } }), false)
+  assert.equal(
+    shouldRenameColdUntitled(topHeader, { asOfSeq: 3, values: { sessionListMetadata: { blank: true, lastPromptAt: null } } }),
+    false,
+  )
   assert.equal(shouldRenameColdUntitled({ ...topHeader, parentSession: 'p-1' }, { asOfSeq: 5, values: { sessionListMetadata: { blank: false } } }), false)
   assert.equal(shouldRenameColdUntitled({ ...topHeader, origin: 'subagent' }, { asOfSeq: 5, values: { sessionListMetadata: { blank: false } } }), false)
 
@@ -111,7 +117,8 @@ test('BUG-514 shouldRenameColdUntitled：只认 top-level 非 blank 且无 title
   })
 })
 
-// 负例留证 2026-12-04：BUG-554——deriveFallbackSessionTitle 未剥离 <system_notice> 与 Markdown `# ` 且未把「新研究/未命名研究」纳入占位集合；红配方：移除 INLINE_SYSTEM_TAG_RE/MARKDOWN_HEADING_RE 或缩回 UNUSABLE_SESSION_TITLES → BUG-554 用例红。
+// 负例留证 2026-12-04：BUG-554——deriveFallbackSessionTitle 未剥离 <system_notice> 与 Markdown `# ` 且未把「新研究/未命名研究」纳入占位集合；
+// 红配方：移除 INLINE_SYSTEM_TAG_RE/MARKDOWN_HEADING_RE 或缩回 UNUSABLE_SESSION_TITLES → BUG-554 用例红。
 test('BUG-554 deriveFallbackSessionTitle & shouldRenameColdUntitled：剥离 system_notice / Markdown # 并识别通用占位标题', () => {
   const header = { id: 's-554', createdAt: 1796263000000, cwd: '/tmp/ws', agentPreset: 'lead' }
 
@@ -190,7 +197,9 @@ test('0.2.2 send_message 署名「Agent <name> sent a message:」不得被误采
   assert.equal(title, '评估 2026 年 HBM4 良率格局')
 })
 
-// 负例留证 2026-12-07：BUG-682——修复前未按 `source.kind` 过滤也未拦截 `Time sampled while preparing `，本用例先红报 `'Time sampled while preparing turn 1, st…' !== 'lead · research'`；红配方：移除 `isNonUserMessageSource` 或 `Time sampled while preparing ` 前缀规则 → 本用例红。
+// 负例留证 2026-12-07：BUG-682——修复前未按 `source.kind` 过滤也未拦截 `Time sampled while preparing `，本用例先红报
+// `'Time sampled while preparing turn 1, st…' !== 'lead · research'`；红配方：移除 `isNonUserMessageSource` 或
+// `Time sampled while preparing ` 前缀规则 → 本用例红。
 test('BUG-682：0.2.2 time-context 与多块 agent-message / subagent-settled 绝不泄漏为会话标题，普通多块人类消息仍正常采纳', () => {
   const header = { id: 's-682', createdAt: 1000, cwd: '/ws/research', agentPreset: 'lead' }
   const fallbackOnly = deriveFallbackSessionTitle(header, [

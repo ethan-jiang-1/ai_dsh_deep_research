@@ -1,7 +1,7 @@
 // 负例留证 2026-11-12：BUG-066——修复前 profile 版本面无人校验，banner 超时归因成主机慢。
 // 还原法 = profileLayerIssues 跳过版本比较。
 // profile-health — dev profile 版本面预检（BUG-066）。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
@@ -10,13 +10,11 @@ import { profileLayerIssues } from '../../../checks/lib/shared/profile-health.mj
 
 const LEGACY_LAYER = '@deepseek-ai/dsh-experimental-agent-team-profile'
 
-/** @param {{ pack?: boolean, legacy?: string | undefined }} [opts] */
-function homeWith({ pack = true, legacy = undefined } = {}) {
+function homeWith({ pack = true, legacy }: { pack?: boolean; legacy?: string | undefined } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'profile-health-'))
   const profile = join(dir, 'profiles', 'deep-research')
   mkdirSync(profile, { recursive: true })
-  /** @type {Record<string, string>} */
-  const dependencies = {}
+  const dependencies: Record<string, string> = {}
   const bundles = ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app']
   if (pack) {
     dependencies['dsh-deep-research-pack'] = 'file:fixture.tgz'
@@ -38,6 +36,7 @@ test('BUG-066：0.2.2 单包就绪 → 无问题；残留旧实验层/缺包 →
   try {
     const issues = profileLayerIssues({ profileDir: stale.profile, runtimeVersion: '0.2.2-rc.5' })
     assert.equal(issues.length, 1)
+    assert.ok(issues[0] !== undefined)
     assert.match(issues[0], /已退役/)
     assert.match(issues[0], /tools\/channel\/boot-run\.sh/)
   } finally { rmSync(stale.dir, { recursive: true, force: true }) }
@@ -46,16 +45,23 @@ test('BUG-066：0.2.2 单包就绪 → 无问题；残留旧实验层/缺包 →
   try {
     const issues = profileLayerIssues({ profileDir: noPack.profile, runtimeVersion: '0.2.2-rc.5' })
     assert.equal(issues.length, 1)
+    assert.ok(issues[0] !== undefined)
     assert.match(issues[0], /profile 缺 dsh-deep-research-pack/)
   } finally { rmSync(noPack.dir, { recursive: true, force: true }) }
 
   const missing = join(tmpdir(), 'profile-health-missing-xyz')
-  assert.match(profileLayerIssues({ profileDir: missing, runtimeVersion: '0.2.2-rc.5' })[0], /profile 不在场/)
+  const missingIssue = profileLayerIssues({ profileDir: missing, runtimeVersion: '0.2.2-rc.5' })[0]
+  assert.ok(missingIssue !== undefined)
+  assert.match(missingIssue, /profile 不在场/)
 })
 
 test('BUG-066：读不到 runtime 版本 → 拒绝猜（fail-loud）', () => {
   const item = homeWith({ pack: true })
-  try { assert.match(profileLayerIssues({ profileDir: item.profile, runtimeVersion: '' })[0], /拒绝用猜的版本门/) } finally { rmSync(item.dir, { recursive: true, force: true }) }
+  try {
+    const issue = profileLayerIssues({ profileDir: item.profile, runtimeVersion: '' })[0]
+    assert.ok(issue !== undefined)
+    assert.match(issue, /拒绝用猜的版本门/)
+  } finally { rmSync(item.dir, { recursive: true, force: true }) }
 })
 
 
@@ -66,6 +72,7 @@ test('BUG-070 research 档失配：提示已弃用并指向 deep-research，不�
   try {
     const issues = profileLayerIssues({ profileDir: item.profile, runtimeVersion: '0.2.2-rc.5', profileName: 'research' })
     assert.equal(issues.length, 1)
+    assert.ok(issues[0] !== undefined)
     assert.match(issues[0], /research 档已弃用/)
     assert.match(issues[0], /deep-research/)
     assert.doesNotMatch(issues[0], /先跑 tools\/channel\/boot-run\.sh 重建/, '不得给死路指令')
@@ -92,6 +99,7 @@ test('BUG-080 packDir 镜像新鲜度对账：manual.md 或 preset 漂移即阻�
 
     const staleIssues = profileLayerIssues({ profileDir: item.profile, runtimeVersion: '0.2.2-rc.5', packDir })
     assert.equal(staleIssues.length, 1)
+    assert.ok(staleIssues[0] !== undefined)
     assert.match(staleIssues[0], /content\/manual\.md/)
     assert.match(staleIssues[0], /--prepare-profile/)
 

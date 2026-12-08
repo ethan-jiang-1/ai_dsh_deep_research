@@ -108,7 +108,7 @@ probes/
 - `何时跑` 越具体越好：改了什么、什么时候必须重跑。
 - `不证明` 不是免责声明，是防止别人把绿读大；没有它，探针会变成新的假绿来源。
 - `档位` 申报凭据与调用模式：真模型档必须登记在
-  [smoke-contract](../../tests/checks/shared/smoke-contract.test.mjs) 的 `REAL_MODEL` 闭集。
+  [smoke-contract](../../tests/checks/shared/smoke-contract.test.ts) 的 `REAL_MODEL` 闭集。
 - `analyze/` 的取证件用同一协议，`判据` 写「不适用（show：不判 PASS/FAIL）」，`不证明` 写清它只投影
   日志里已有的事实。
 - 端口：每个脚本独占固定端口（`checks/AGENTS §端口与临时路径自持有`），由 `port-exclusive`
@@ -148,7 +148,7 @@ probes/
    [collateral-check.mjs](../../checks/lib/probes/collateral-check.mjs) 校验目标外工作区文件未遭意外修改或删损（结合 `dsh-workspace-changes` 日志对账，要求 `Mb = 0` 且通过正/负自检）；
    [first-attempt.mjs](../../checks/lib/analyze/first-attempt.mjs) 在轨迹投影中把「首次一次成型」与「guard 拦截后重写 / URL 重试才绿」拆列，防止重修掩盖真实一次通过率。
 5. **行为样本基线**：开放式/主轴编码沉淀的脱敏多类失效题集与 `dsh-llm-replay` 回归录屏维护于
-   [agent-eval 语料](../../tests/fixtures/agent-eval/cases.json)（与 `rerun-triage-probe` 一样严禁题干泄漏判定细则或加分关键词；题库结构由 `agent-eval.spec.mjs` 校验）。
+   [agent-eval 语料](../../tests/fixtures/agent-eval/cases.json)（与 `rerun-triage-probe` 一样严禁题干泄漏判定细则或加分关键词；题库结构由 `agent-eval.spec.ts` 校验）。
 
 ## 6. 生命周期
 

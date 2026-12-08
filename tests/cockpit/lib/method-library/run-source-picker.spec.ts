@@ -2,16 +2,36 @@
 // run source picker：清单读失败 ≠ 无 final；回执/版本只认 file（BUG-099/109/100 消费面）。
 // 负例留证 2026-11-12：BUG-099——`finalFiles ?? []` 把 null 当空；BUG-109——delivered.json 只查 name。
 // 还原法 = 删除 null 分支 / 回执判定去掉 type==='file'。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createElement } from 'react'
-import { loadRtl, makeTranslator } from '../../client-dom-helpers.mjs'
+import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
+import type { SessionId } from '@deepseek-ai/dsh-session/types'
+import { loadRtl, makeTranslator } from '../../client-dom-helpers.ts'
 import { zh } from '../../../../packages/deep-research-pack/src/client/locales.ts'
 import { useRunSourcePicker } from '../../../../packages/deep-research-pack/src/client/method-library/useRunSourcePicker.ts'
 import { latestFinalVersion } from '../../../../packages/deep-research-pack/src/lib/method-library/method-library-source.ts'
+
+type PickerState = ReturnType<typeof useRunSourcePicker>
+type DirEntryList = readonly { type: string; name: string }[]
+
+const translateOf = (table: Record<string, string>): TranslateNS<'deepResearchPack'> => {
+  const base = makeTranslator(table)
+  return (key, params) => {
+    if (!params) return base(key)
+    const narrowed: Record<string, string | number> = {}
+    for (const [k, v] of Object.entries(params)) {
+      narrowed[k] = typeof v === 'string' || typeof v === 'number' ? v : String(v)
+    }
+    return base(key, narrowed)
+  }
+}
+
+const tZh = translateOf(zh)
+const sid = (id: string): SessionId => id as SessionId
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..')
 
@@ -32,37 +52,41 @@ test('BUG-099/109 接线：清单 null 走读取失败；回执/验收只认普�
 // 红配方：resetRunPicker 只 abort 不置 null（或删掉 catch 里的代际守卫）→ 本例红。
 test('BUG-398 reset 后在途读取结算不得回写状态：loadRunNames 与 selectRunSource 都保持复位态', async () => {
   const rtl = await loadRtl()
-  let picker = null
-  const resolvers = []
+  let picker: PickerState | null = null
+  const getPicker = (): PickerState => {
+    assert.ok(picker !== null)
+    return picker
+  }
+  const resolvers: Array<(files: DirEntryList | null) => void> = []
   function Harness() {
     picker = useRunSourcePicker({
-      sessionId: 's1',
-      t: makeTranslator(zh),
-      listDir: () => new Promise((resolve) => resolvers.push(resolve)),
+      sessionId: sid('s1'),
+      t: tZh,
+      listDir: () => new Promise<DirEntryList | null>((resolve) => { resolvers.push(resolve) }),
       readPreview: async () => ({ kind: 'absent' }),
-      readLibrary: async () => ({ kind: 'absent', path: '' }),
+      readLibrary: async () => ({ kind: 'absent' }),
     })
     return null
   }
   rtl.render(createElement(Harness))
   try {
-    rtl.act(() => { picker.loadRunNames() })
-    rtl.act(() => { picker.reset() })
+    rtl.act(() => { getPicker().loadRunNames() })
+    rtl.act(() => { getPicker().reset() })
     await rtl.act(async () => {
       for (const resolve of resolvers.splice(0)) resolve([])
-      await new Promise((resolve) => setTimeout(resolve, 20))
+      await new Promise(resolve => setTimeout(resolve, 20))
     })
-    assert.equal(picker.runState, 'idle', 'reset 后在途列表读取不得覆写为 cancelled')
-    assert.deepEqual(picker.runNames, [])
+    assert.equal(getPicker().runState, 'idle', 'reset 后在途列表读取不得覆写为 cancelled')
+    assert.deepEqual(getPicker().runNames, [])
 
-    rtl.act(() => { picker.selectRunSource('drt_a') })
-    rtl.act(() => { picker.reset() })
+    rtl.act(() => { getPicker().selectRunSource('drt_a') })
+    rtl.act(() => { getPicker().reset() })
     await rtl.act(async () => {
       for (const resolve of resolvers.splice(0)) resolve([])
-      await new Promise((resolve) => setTimeout(resolve, 20))
+      await new Promise(resolve => setTimeout(resolve, 20))
     })
-    assert.equal(picker.selectedRunSource, null, 'reset 后在途预览读取不得回写 cancelled 候选')
-    assert.equal(picker.selectedRunLoading, false)
+    assert.equal(getPicker().selectedRunSource, null, 'reset 后在途预览读取不得回写 cancelled 候选')
+    assert.equal(getPicker().selectedRunLoading, false)
   } finally {
     rtl.cleanup()
   }
@@ -71,35 +95,39 @@ test('BUG-398 reset 后在途读取结算不得回写状态：loadRunNames 与 s
 // 负例留证 2026-11-23：BUG-398——reject 分支同样不得越代回写；正常路径仍须落 ready（负控）。
 test('BUG-398 负控：未 reset 时列表读取正常落 ready；reject 只落 error 一次', async () => {
   const rtl = await loadRtl()
-  let picker = null
+  let picker: PickerState | null = null
+  const getPicker = (): PickerState => {
+    assert.ok(picker !== null)
+    return picker
+  }
   let calls = 0
-  let rejectSecond = null
+  let rejectSecond: ((reason?: unknown) => void) | null = null
   function Harness() {
     picker = useRunSourcePicker({
-      sessionId: 's1',
-      t: makeTranslator(zh),
+      sessionId: sid('s1'),
+      t: tZh,
       // 第一次立即空列表（落 ready）；第二次挂起，由用例显式 reject（落 error）。
       listDir: () => {
         calls += 1
         if (calls <= 2) return Promise.resolve([])
-        return new Promise((_resolve, reject) => { rejectSecond = reject })
+        return new Promise<DirEntryList | null>((_resolve, reject) => { rejectSecond = reject })
       },
       readPreview: async () => ({ kind: 'absent' }),
-      readLibrary: async () => ({ kind: 'absent', path: '' }),
+      readLibrary: async () => ({ kind: 'absent' }),
     })
     return null
   }
   rtl.render(createElement(Harness))
   try {
-    rtl.act(() => { picker.loadRunNames() })
-    await rtl.act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)) })
-    assert.equal(picker.runState, 'ready')
-    rtl.act(() => { picker.loadRunNames() })
+    rtl.act(() => { getPicker().loadRunNames() })
+    await rtl.act(async () => { await new Promise(resolve => setTimeout(resolve, 20)) })
+    assert.equal(getPicker().runState, 'ready')
+    rtl.act(() => { getPicker().loadRunNames() })
     await rtl.act(async () => {
       rejectSecond?.(new Error('boom'))
-      await new Promise((resolve) => setTimeout(resolve, 20))
+      await new Promise(resolve => setTimeout(resolve, 20))
     })
-    assert.equal(picker.runState, 'error')
+    assert.equal(getPicker().runState, 'error')
   } finally {
     rtl.cleanup()
   }

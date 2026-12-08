@@ -73,7 +73,7 @@ test('method-library ②：fiber.dispose() 撤回全部 4 条贡献，服务 bui
 
     await fiber.dispose()
 
-    const leakedTools = TOOL_NAMES.filter((toolName) => ctx.tools.get(toolName) !== undefined)
+    const leakedTools = TOOL_NAMES.filter(toolName => ctx.tools.get(toolName) !== undefined)
     assert.deepEqual(leakedTools, [],
       `dispose 后这些工具仍留在真 ToolRuntime 里（HMR 残留，热重载会二次注册冲突）：${leakedTools.join(', ')}`)
     assert.equal(isProjectionActive(registry, PROJECTION_KEY), false,
@@ -98,7 +98,7 @@ test('method-library ③：dispose 后重挂洁净恢复（贡献不是靠 catch
       assert.equal(ctx.tools.get(toolName)?.name, toolName, `重挂后 ${toolName} 未洁净恢复`)
     }
     await remount.dispose()
-    const afterRemount = TOOL_NAMES.filter((toolName) => ctx.tools.get(toolName) !== undefined)
+    const afterRemount = TOOL_NAMES.filter(toolName => ctx.tools.get(toolName) !== undefined)
     assert.deepEqual(afterRemount, [], `二次 dispose 后仍有残留：${afterRemount.join(', ')}`)
   } finally {
     await ctx.fiber.dispose()

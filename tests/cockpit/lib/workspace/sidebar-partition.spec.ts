@@ -6,13 +6,15 @@
 //   - hitl_pending / running / intake / idle-with-slug → active（hitl_pending 严格置顶）
 //   - idle-without-slug / null projection → other（绝不伪装正式研究）
 //   - subagent 与 archived 过滤、单/多工作区 cwd 过滤、非法 updatedAt 容错、7 天旧对话识别与自动展开谓词。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
+import type { ResearchRunProjection } from '../../../../packages/deep-research-pack/src/lib/events/research-projection.ts'
 import {
   classifySidebarSession,
   formatRelativeTime,
   partitionSidebarSessions,
   shouldAutoExpandOtherDrawer,
+  type SidebarSessionItem,
 } from '../../../../packages/deep-research-pack/src/lib/workspace/sidebar-partition.ts'
 
 const DAY = 24 * 60 * 60 * 1000
@@ -20,7 +22,7 @@ const HOUR = 60 * 60 * 1000
 const MIN = 60 * 1000
 const NOW = 1_800_000_000_000
 
-const proj = (overrides = {}) => ({
+const proj = (overrides: Partial<ResearchRunProjection> = {}): ResearchRunProjection => ({
   schemaVersion: 1,
   slug: null,
   phase: 'idle',
@@ -98,7 +100,7 @@ test('classifySidebarSession：严格区分 draft / active / delivered / other�
 })
 
 test('partitionSidebarSessions：attention-first 排序、subagent/archived 过滤、坏 updatedAt 容错与 7 天旧对话识别', () => {
-  const items = [
+  const items: SidebarSessionItem[] = [
     { id: 'draft-1', title: '', blank: true, updatedAt: NOW, cwd: '/ws/a', projection: null },
     { id: 'sub-1', title: 'Scout', blank: false, updatedAt: NOW, cwd: '/ws/a', origin: 'subagent', projection: proj({ phase: 'running', slug: 'x' }) },
     { id: 'arch-1', title: '已归档', blank: false, updatedAt: NOW, cwd: '/ws/a', projection: proj({ phase: 'delivered', slug: 'arch' }) },
@@ -122,19 +124,19 @@ test('partitionSidebarSessions：attention-first 排序、subagent/archived 过�
     staleDays: 7,
   })
 
-  assert.deepEqual(result.drafts.map((x) => x.id), ['draft-1'])
+  assert.deepEqual(result.drafts.map(x => x.id), ['draft-1'])
   assert.deepEqual(
-    result.active.map((x) => x.id),
+    result.active.map(x => x.id),
     ['hitl-older', 'run-newer', 'intake-1'],
     'hitl_pending 必须严格排在 running 和 intake 之前',
   )
   assert.deepEqual(
-    result.delivered.map((x) => x.id),
+    result.delivered.map(x => x.id),
     ['deliv-pinned', 'deliv-new', 'deliv-old'],
     'delivered 区置顶优先，其次按 updatedAt 倒序',
   )
   assert.deepEqual(
-    result.other.map((x) => x.id),
+    result.other.map(x => x.id),
     ['other-fresh', 'other-stale', 'other-nan'],
     '坏时间戳（NaN）折算为 0 排在末尾而不破坏排序',
   )
@@ -146,23 +148,23 @@ test('partitionSidebarSessions：attention-first 排序、subagent/archived 过�
 })
 
 test('partitionSidebarSessions：搜索词按标题或 slug 匹配并隐藏空白草稿', () => {
-  const items = [
+  const items: SidebarSessionItem[] = [
     { id: 'draft-1', title: '', blank: true, updatedAt: NOW, projection: null },
     { id: 'r1', title: '国产算力芯片尽调', blank: false, updatedAt: NOW, projection: proj({ phase: 'delivered', slug: 'ai-chip-supply' }) },
     { id: 'o1', title: '显卡游戏对比', blank: false, updatedAt: NOW, projection: null },
   ]
   const bySlug = partitionSidebarSessions(items, { query: 'chip-supply', nowMs: NOW })
   assert.equal(bySlug.drafts.length, 0)
-  assert.deepEqual(bySlug.delivered.map((x) => x.id), ['r1'])
+  assert.deepEqual(bySlug.delivered.map(x => x.id), ['r1'])
   assert.equal(bySlug.other.length, 0)
 
   const byTitle = partitionSidebarSessions(items, { query: '显卡', nowMs: NOW })
   assert.equal(byTitle.delivered.length, 0)
-  assert.deepEqual(byTitle.other.map((x) => x.id), ['o1'])
+  assert.deepEqual(byTitle.other.map(x => x.id), ['o1'])
 })
 
 test('partitionSidebarSessions：隐藏内部方法编辑（method-coach-* / method-editor）会话，但保留已迁入正式研究的报告', () => {
-  const items = [
+  const items: SidebarSessionItem[] = [
     { id: 'method-coach-1', title: '方法编辑', blank: false, updatedAt: NOW - 10 * DAY, projection: null },
     { id: 'method-coach-2', title: 'Method Editor', blank: false, updatedAt: NOW - 1 * HOUR, agentPreset: 'method-editor', projection: proj({ phase: 'idle', slug: null }) },
     { id: 'method-coach-legacy-lead', title: '方法编辑', blank: false, updatedAt: NOW - 22 * DAY, agentPreset: 'lead', projection: null },
@@ -178,8 +180,8 @@ test('partitionSidebarSessions：隐藏内部方法编辑（method-coach-* / met
     { id: 'normal-chat', title: '普通闲聊', blank: false, updatedAt: NOW - 1 * DAY, projection: null },
   ]
   const res = partitionSidebarSessions(items, { nowMs: NOW })
-  assert.deepEqual(res.delivered.map((x) => x.id), ['method-coach-migrated'], '已迁入正式研究的 method-coach 会话必须保留在研究报告区')
-  assert.deepEqual(res.other.map((x) => x.id), ['normal-chat'], '纯内部方法编辑会话不得漏进其他对话区')
+  assert.deepEqual(res.delivered.map(x => x.id), ['method-coach-migrated'], '已迁入正式研究的 method-coach 会话必须保留在研究报告区')
+  assert.deepEqual(res.other.map(x => x.id), ['normal-chat'], '纯内部方法编辑会话不得漏进其他对话区')
   assert.deepEqual(res.staleOtherIds, [], '纯内部方法编辑会话不得混入待整理旧对话清单')
 })
 
@@ -201,7 +203,7 @@ test('shouldAutoExpandOtherDrawer 与 formatRelativeTime', () => {
 // 负例留证 2026-12-04：BUG-520——staleOtherIds 未排除已置顶（pinned / pinnedIds）旧对话；
 // BUG-515——partitionSidebarSessions 需同步导出过滤工作区与搜索词后的 archived 列表供恢复入口消费。
 test('BUG-520 & BUG-515 partitionSidebarSessions：pinned 旧对话绝不进入 staleOtherIds，且产出 archived 可恢复列表', () => {
-  const items = [
+  const items: SidebarSessionItem[] = [
     { id: 'o-stale-pin-prop', title: '置顶旧闲聊(属性)', blank: false, pinned: true, updatedAt: NOW - 10 * DAY, cwd: '/ws/a', projection: null },
     { id: 'o-stale-pin-set', title: '置顶旧闲聊(集合)', blank: false, updatedAt: NOW - 12 * DAY, cwd: '/ws/a', projection: null },
     { id: 'o-stale-free', title: '未置顶旧闲聊', blank: false, updatedAt: NOW - 8 * DAY, cwd: '/ws/a', projection: null },
@@ -218,7 +220,7 @@ test('BUG-520 & BUG-515 partitionSidebarSessions：pinned 旧对话绝不进入 
     staleDays: 7,
   })
   assert.deepEqual(res.staleOtherIds, ['o-stale-free'], '已置顶（无论 item.pinned 还是 pinnedIds）绝不可进入 staleOtherIds')
-  assert.deepEqual(res.archived.map((x) => x.id), ['arch-ws-a'], 'archived 列表应保留同工作区非空白非子代理已归档会话')
+  assert.deepEqual(res.archived.map(x => x.id), ['arch-ws-a'], 'archived 列表应保留同工作区非空白非子代理已归档会话')
 
   const searched = partitionSidebarSessions(items, {
     workspaceCwd: '/ws/a',
@@ -226,5 +228,5 @@ test('BUG-520 & BUG-515 partitionSidebarSessions：pinned 旧对话绝不进入 
     query: 'arch-a',
     nowMs: NOW,
   })
-  assert.deepEqual(searched.archived.map((x) => x.id), ['arch-ws-a'], 'archived 列表同步响应搜索词')
+  assert.deepEqual(searched.archived.map(x => x.id), ['arch-ws-a'], 'archived 列表同步响应搜索词')
 })

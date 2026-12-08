@@ -3,7 +3,7 @@
 // 负例留证 2026-11-19：BUG-311——A/B 分档与盘上 quality 不符红。
 // 负例留证 2026-11-18：BUG-254 / BUG-257 / BUG-288——删覆盖表 → 红；表里引用不存在/不匹配的 evidence → 红；— 格无 gap/n-a → 红；
 // review 有 C1 且 readiness PASS → 红；加 `resolved-critical: C1` → 绿。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -32,7 +32,7 @@ test('BUG-494：内联「n/a：理由」格是合法无卡形态 → 不判无�
   try {
     writeFileSync(join(dir, 'review.md'), '# Review\n\n## 覆盖表（topic × lens）\n\n| topic | official | academic |\n|---|---|---|\n| T1 | n/a：T1 lenses=[official]，已覆盖 | n/a：本 run 未选 academic |\n\n## readiness\n\nPASS\n')
     const issues = coverageIssues(dir)
-    assert.deepEqual(issues.filter((i) => i.includes('无法核')), [], JSON.stringify(issues))
+    assert.deepEqual(issues.filter(i => i.includes('无法核')), [], JSON.stringify(issues))
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 
@@ -40,17 +40,17 @@ test('缺表 / 假引用 / lens 不匹配 / 空—格无解释 → 红（BUG-254
   const dir = fixture()
   try {
     writeFileSync(join(dir, 'review.md'), '# Review\n\n## readiness\n\nPASS\n')
-    assert.ok(coverageIssues(dir).some((i) => i.includes('缺 topic × lens 覆盖表')))
+    assert.ok(coverageIssues(dir).some(i => i.includes('缺 topic × lens 覆盖表')))
 
     writeFileSync(join(dir, 'review.md'), '# Review\n\n## 覆盖表（topic × lens）\n\n| topic | official | academic |\n|---|---|---|\n| T1 | evidence/missing.md | —（gap: x） |\n')
-    assert.ok(coverageIssues(dir).some((i) => i.includes('不存在')))
+    assert.ok(coverageIssues(dir).some(i => i.includes('不存在')))
 
     writeFileSync(join(dir, 'review.md'), '# Review\n\n## 覆盖表（topic × lens）\n\n| topic | official | academic |\n|---|---|---|\n| T1 | evidence/ev-a.md | — |\n')
-    assert.ok(coverageIssues(dir).some((i) => i.includes('没有 gap/n-a')))
+    assert.ok(coverageIssues(dir).some(i => i.includes('没有 gap/n-a')))
 
     writeFileSync(join(dir, 'evidence/ev-a.md'), '---\nsource_url: https://example.com/a\nretrieved_at: 2026-11-18\nquality: A\nfound_by: scout\nsupports: T1\nlens: academic\nsource_tier: primary\npublisher: example.com\n---\n')
     writeFileSync(join(dir, 'review.md'), '# Review\n\n## 覆盖表（topic × lens）\n\n| topic | official | academic |\n|---|---|---|\n| T1 | evidence/ev-a.md | —（gap: x） |\n')
-    assert.ok(coverageIssues(dir).some((i) => i.includes('与该列')))
+    assert.ok(coverageIssues(dir).some(i => i.includes('与该列')))
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 
@@ -60,6 +60,7 @@ test('readiness PASS 且有未解释 C1 → 红；resolved-critical 或 readines
     writeFileSync(join(dir, 'review.md'), '# Review\n\n## 2. CRITICAL\n\n- **C1（x）** — 说明\n\n## readiness\n\nPASS\n')
     const red = severityIssues(dir, { readinessPass: true })
     assert.equal(red.length, 1)
+    assert.ok(red[0] !== undefined)
     assert.match(red[0], /C1/)
     assert.deepEqual(severityIssues(dir, { readinessPass: false }), [], 'readiness 非 PASS 时不交叉（本来就未交付）')
     writeFileSync(join(dir, 'review.md'), '# Review\n\n## 2. CRITICAL\n\n- **C1（x）** — 说明\n\nresolved-critical: C1\n\n## readiness\n\nPASS\n')
@@ -71,9 +72,9 @@ test('BUG-288：格内声明卡数与盘上 evidence 数不一致 → 红；无�
   const dir = fixture()
   try {
     writeFileSync(join(dir, 'review.md'), '# Review\n\n## 覆盖表（topic × lens）\n\n| topic | official | academic |\n|---|---|---|\n| T1 | 2 卡（A2/B0） evidence/ev-a.md | —（gap: x） |\n')
-    assert.ok(coverageIssues(dir).some((i) => i.includes('声明 2 卡') && i.includes('实际 1 卡')))
+    assert.ok(coverageIssues(dir).some(i => i.includes('声明 2 卡') && i.includes('实际 1 卡')))
     writeFileSync(join(dir, 'review.md'), '# Review\n\n## 覆盖表（topic × lens）\n\n| topic | official | academic |\n|---|---|---|\n| T1 | 有卡 | —（gap: x） |\n')
-    assert.ok(coverageIssues(dir).some((i) => i.includes('既无「N 卡」计数也无 evidence 引用')))
+    assert.ok(coverageIssues(dir).some(i => i.includes('既无「N 卡」计数也无 evidence 引用')))
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 
@@ -81,7 +82,7 @@ test('BUG-311：格内 A/B 分档与盘上 quality 不符 → 红', () => {
   const dir = fixture()
   try {
     writeFileSync(join(dir, 'review.md'), '# Review\n\n## 覆盖表（topic × lens）\n\n| topic | official | academic |\n|---|---|---|\n| T1 | 1 卡（A0/B1） evidence/ev-a.md | —（gap: x） |\n')
-    assert.ok(coverageIssues(dir).some((i) => i.includes('声明 A0/B1') && i.includes('实际 A1/B0')))
+    assert.ok(coverageIssues(dir).some(i => i.includes('声明 A0/B1') && i.includes('实际 A1/B0')))
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 
@@ -164,6 +165,7 @@ test('BUG-464：覆盖表首列带标题 + 多轮终局块作用域 + MAJOR 下 
     ].join('\n'))
     const red = severityIssues(dir, { readinessPass: true })
     assert.equal(red.length, 1, '第 2 轮未解释 C1 不得被历史轮 resolved-critical: all 放行')
+    assert.ok(red[0] !== undefined)
     assert.match(red[0], /C1/)
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
@@ -225,7 +227,7 @@ test('BUG-487：跨 topic 对账卡表下注脚显式说明「跨行/不落格�
       '| T1 | 1 卡（A1/B0） evidence/ev-a.md |',
       '| T2 | 1 卡（A1/B0） evidence/ev-b.md |',
     ].join('\n'))
-    assert.ok(coverageIssues(dir).some((i) => i.includes('声明 1 卡') && i.includes('实际 2 卡')), '静默漏掉跨行卡无脚注必须仍判 RED')
+    assert.ok(coverageIssues(dir).some(i => i.includes('声明 1 卡') && i.includes('实际 2 卡')), '静默漏掉跨行卡无脚注必须仍判 RED')
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 
@@ -240,7 +242,7 @@ test('EXP-041/045/073 coverageIssues：漏必需 lens 列必红，HTML 注释/�
       '|---|---|',
       '| T1 | 1 卡（A1/B0） evidence/ev-a.md |',
     ].join('\n'))
-    assert.ok(coverageIssues(dir).some((i) => i.includes('academic')), '漏画必需 lens 列必须判 RED')
+    assert.ok(coverageIssues(dir).some(i => i.includes('academic')), '漏画必需 lens 列必须判 RED')
 
     // EXP-045 + EXP-073: 注释/围栏里的假覆盖表不得干扰，真表支持装饰列头 `**official**`、`\|` 与内联 `gap：缺乏公开数据`
     writeFileSync(join(dir, 'review.md'), [
@@ -278,7 +280,7 @@ test('BUG-639 coverageIssues：仅当前单元格本身的 gap/n-a 说明有效�
       '| T1 (gap analysis) | 1 卡（A1/B0） evidence/ev-a.md | — |',
     ].join('\n'))
     assert.ok(
-      coverageIssues(dir).some((i) => i.includes('没有 gap/n-a')),
+      coverageIssues(dir).some(i => i.includes('没有 gap/n-a')),
       '第 0 列议题标题含 gap 不得豁免 academic 的 — 空格',
     )
 
@@ -292,7 +294,7 @@ test('BUG-639 coverageIssues：仅当前单元格本身的 gap/n-a 说明有效�
       '| T1 | gap: no docs |  |',
     ].join('\n'))
     assert.ok(
-      coverageIssues(dir).some((i) => i.includes('没有 gap/n-a')),
+      coverageIssues(dir).some(i => i.includes('没有 gap/n-a')),
       '邻列 official 写 gap: no docs 不得豁免 academic 的空白格',
     )
   } finally { rmSync(dir, { recursive: true, force: true }) }

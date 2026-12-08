@@ -2,7 +2,7 @@
 // 切会话清空旧 journal 投影（BUG-087）。
 // 负例留证 2026-11-12：BUG-094——修复前 deriveAnchors 收 final.md 在场即判 HITL2 passed；
 // BUG-087——修复前 useStatusFeed 切会话不重置 journalEvents/rows/journalSeen。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -13,24 +13,25 @@ import {
   collectStatusNotices,
   INITIAL_STATUS_FEED_STATE,
   reduceStatusFeed,
+  type StatusFeedState,
 } from '../../../../packages/deep-research-pack/src/client/research-status/status-state.ts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..')
 
 test('BUG-094 HITL2 锚点：final.md 在场但 present 缺席 → 不是 passed', () => {
   const anchors = deriveAnchors([], { question: true, delivered: false })
-  assert.equal(anchors.find((a) => a.key === 'anchor-2')?.state, 'upcoming')
+  assert.equal(anchors.find(a => a.key === 'anchor-2')?.state, 'upcoming')
   const presented = deriveAnchors([], { question: true, delivered: true })
-  assert.equal(presented.find((a) => a.key === 'anchor-2')?.state, 'passed')
+  assert.equal(presented.find(a => a.key === 'anchor-2')?.state, 'passed')
 })
 
 test('BUG-087 接线：切会话清空 journalEvents/rows/journalSeen', () => {
-  const dirty = {
+  const dirty: StatusFeedState = {
     ...INITIAL_STATUS_FEED_STATE,
     journalEvents: [{ type: 'e' }],
-    rows: [{ id: '1', icon: 'x', text: 'x' }],
+    rows: [{ icon: 'x', text: 'x', time: undefined }],
     journalSeen: true,
-    hitl: { pending: true, since: 1 },
+    hitl: { pending: true, since: '1' },
   }
   const reset = reduceStatusFeed(dirty, { kind: 'reset-session' })
   assert.deepEqual(reset.journalEvents, [])
@@ -46,13 +47,13 @@ test('BUG-087 接线：切会话清空 journalEvents/rows/journalSeen', () => {
 // 负例留证 2026-11-13：BUG-117——切会话只清 journal，旧 trust/face 继续驱动扫描；
 // BUG-118——leads/findings 仍用 names.has。还原法 = 删 policy reset / 改回 names.has。
 test('BUG-117/118 切会话清 trust/face/unbound；leads/findings 读入工件而非 hasFile', () => {
-  const dirty = {
+  const dirty: StatusFeedState = {
     ...INITIAL_STATUS_FEED_STATE,
     trust: { kind: 'bound', slug: 'old', boundBy: 'write' },
     face: null,
     unbound: true,
     kickoffHold: true,
-    memberSummaries: { a: { sessionId: 'a', label: 'A', role: 'scout', rows: [], activeCount: 1, errorCount: 0 } },
+    memberSummaries: { a: { rows: [], searchCount: 1, fetchCount: 0, errorCount: 0 } },
   }
   const reset = reduceStatusFeed(dirty, { kind: 'reset-session' })
   assert.deepEqual(reset.trust, { kind: 'unbound' })
@@ -112,8 +113,8 @@ test('BUG-358/359/360/361…368 视图：失败/未定/空 keys 与数据驱动 
     reads: { ...ABSENT_READS, bundle: 'ok', question: 'unreadable', review: 'unreadable', evidence: 'unreadable', plan: 'unreadable', final: 'unreadable' },
     reviewVerdict: 'unconfirmed',
   })
-  assert.ok(notices.some((n) => n.key === 'statusReviewReadFailed'))
-  assert.ok(notices.some((n) => n.key === 'statusPlanReadFailed'))
+  assert.ok(notices.some(n => n.key === 'statusReviewReadFailed'))
+  assert.ok(notices.some(n => n.key === 'statusPlanReadFailed'))
 
   const tabSource = readFileSync(join(ROOT, 'packages/deep-research-pack/src/client/research-status/ResearchStatusTab.tsx'), 'utf8')
   const bannersSource = readFileSync(join(ROOT, 'packages/deep-research-pack/src/client/research-status/StatusRecoveryBanners.tsx'), 'utf8')

@@ -72,11 +72,11 @@ Status: implemented
 | L0 结构 | `pnpm verify` | 全绿 |
 | keyless 回归 | `pnpm test` | spec 1365 / checks 213，0 fail / 0 skip |
 | 门禁自测 | `node scripts/smoke/gates.e2e.mjs` | 全量注入案例全绿（新增 depth / symlink / doc-prose 三例；对照组零注入 PASS） |
-| BUG-199/206 | `node --import tsx/esm --test tests/run/harness/replay-network-offline.spec.mjs` | 删 promises Resolver patch → `Missing expected rejection` 红；恢复 → 3/3 绿；武装态实测 `promises.Resolver → blocked ENOTFOUND` |
+| BUG-199/206 | `node --import tsx/esm --test tests/run/harness/replay-network-offline.spec.ts` | 删 promises Resolver patch → `Missing expected rejection` 红；恢复 → 3/3 绿；武装态实测 `promises.Resolver → blocked ENOTFOUND` |
 | BUG-200 | `node --import tsx/esm --test tests/checks/pack-mirror.test.mjs` | `tests/run/ops/deep/zz-deep.spec.mjs` → 未知深度红；门禁/owner-mirror 同红；删除 → 绿 |
 | BUG-201 | `node --import tsx/esm --test tests/checks/guard-ledger.test.mjs` | 删 BUG-191 入账 → `缺账：BUG-191` 红；合成 BUG-199 标题 → 反向判据红；恢复 → 4/4 绿 |
 | BUG-202 | `node --import tsx/esm --test tests/checks/asset-ledger.test.mjs` | claim 注入 `scripts/lib/__gone__.mjs` → 红点名；恢复 → 绿 |
-| BUG-203 | `node --import tsx/esm --test tests/run/harness/gates-cli.spec.mjs` | 旧解析 → 形状用例红；恢复 → 6/6 绿；`--case=` / `--case` / `--jobs=` / `--jobs` / `--frobnicate` / 位置参数均 exit 2；裸 `--case … --jobs 2` 案例绿 |
+| BUG-203 | `node --import tsx/esm --test tests/run/harness/gates-cli.spec.ts` | 旧解析 → 形状用例红；恢复 → 6/6 绿；`--case=` / `--case` / `--jobs=` / `--jobs` / `--frobnicate` / 位置参数均 exit 2；裸 `--case … --jobs 2` 案例绿 |
 | BUG-204 | `node scripts/verify/verify.mjs --only=doc-paths` | 散文注入 `scripts/lib/__gone__.mjs` → 红点名；还原 → PASS；`gates.e2e --case=doc-paths-prose-dangling` 绿 |
 | BUG-205 | `node --import tsx/esm --test tests/checks/test-owner-mirror.test.mjs` | run/shared 单 owner 探针 → 红点名；cockpit/lib/shared 探针 → pack-mirror 红；归位后绿 |
 | BUG-207 | `node --import tsx/esm --test tests/checks/pack-mirror.test.mjs` + `pnpm verify --only=test-placement` | symlink 目录 → 盘上枚举与 mode 120000 双红；还原 → 绿；`gates.e2e --case=test-placement-symlink-dir` 绿 |

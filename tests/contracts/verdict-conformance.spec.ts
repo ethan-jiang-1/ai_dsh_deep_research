@@ -14,9 +14,16 @@ import { terminalReadiness } from '../../packages/deep-research-pack/src/lib/rev
 import { readinessOf } from '../../checks/lib/shared/node-gate-contracts.mjs'
 import { fromMarkdown } from '../../checks/lib/test-infra/workspace-parsers.mjs'
 
-const mdastInlineText = (line) => {
-  const tree = fromMarkdown(line)
-  const visit = (node) => {
+interface MdastTextNode {
+  value?: string
+  children?: MdastTextNode[]
+}
+
+const parseMarkdown = fromMarkdown as (src: string) => MdastTextNode
+
+const mdastInlineText = (line: string) => {
+  const tree = parseMarkdown(line)
+  const visit = (node: MdastTextNode): string => {
     if (typeof node.value === 'string') return node.value
     if (Array.isArray(node.children)) return node.children.map(visit).join('')
     return ''

@@ -1,16 +1,16 @@
 // node-gate-leads —— 门L（leads.md 方向/分级/覆盖/断代）与 BUG-038 分级判据。
 // 路径/断代助手 = node-gate-helpers.mjs。
-import test from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { gateBundle } from '../../../checks/lib/gates/node-gate-core.mjs'
 import { leadsGate } from '../../../checks/lib/gates/node-gate-run-gates.mjs'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { bundle } from './node-gate-helpers.mjs'
+import { bundle } from './node-gate-helpers.ts'
 
-const L = (name, date) => gateBundle(bundle(name), undefined, { leadsDate: date }).gates.leads
-const L3 = (name, date) => gateBundle(bundle(name), undefined, { leadsDate: date }).gates.leads
+const L = (name: string, date: string) => gateBundle(bundle(name), undefined, { leadsDate: date }).gates.leads
+const L3 = (name: string, date: string) => gateBundle(bundle(name), undefined, { leadsDate: date }).gates.leads
 
 
 test('门L 健康：字段齐 + 覆盖齐（2 挖深盖 T1/T2，1 排除带原因，T3 synthesis 免检）→ PASS', () => {
@@ -123,11 +123,11 @@ test('门L v3 真违约钉：过程底稿组织（无任何字段行）→ RED�
 // 负例留证 2026-10-18：BUG-038 把门L 的分级判据改回 `/[(（]\s*[ABCD]\b/`（不剥加粗强调）→
 //   本文件「加粗/逗号分隔的分级算已分级」例红；还原 → 绿。
 test('门L分级判据：加粗/逗号分隔的分级算已分级；真无分级仍判红（BUG-038）', () => {
-  const r = leadsGate(bundle('fixture-leads-bold-grade'), '2026-10-09');
-  const flat = JSON.stringify(r);
-  assert.doesNotMatch(flat, /A1[^"]*无 A–D 分级|A1｜加粗分级[^"]*无 A–D 分级/, '加粗分级不得被判"未分级"');
-  assert.match(flat, /A2｜真无分级[\s\S]{0,80}无 A–D 分级/, '真无分级的条目必须仍判红（红灯形态保住）');
-});
+  const r = leadsGate(bundle('fixture-leads-bold-grade'), '2026-10-09')
+  const flat = JSON.stringify(r)
+  assert.doesNotMatch(flat, /A1[^"]*无 A–D 分级|A1｜加粗分级[^"]*无 A–D 分级/, '加粗分级不得被判"未分级"')
+  assert.match(flat, /A2｜真无分级[\s\S]{0,80}无 A–D 分级/, '真无分级的条目必须仍判红（红灯形态保住）')
+})
 
 // 负例留证 2026-11-24：BUG-421——覆盖判据的前提是 topic 声明 `scope_role`；删掉这一行后
 // requiredCount 变成 0，门从 RED 退化成 PASS（「覆盖 0/0」），等于一个字段就能关掉覆盖门。

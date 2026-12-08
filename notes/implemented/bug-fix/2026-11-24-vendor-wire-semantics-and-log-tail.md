@@ -60,9 +60,9 @@ Status: implemented
 
 ## Verification
 
-- **红→绿**（逐卡 `json fix-evidence`）：431 住 `tests/run/shared/tool-card.spec.mjs` + 工具卡渲染
-  用例；432/433 住 `tests/run/gates/node-gate-session.spec.mjs`；434 住
-  `tests/run/shared/run-state.spec.mjs`（读取器三态 + `runStateOf` 消费方）。每卡以「临时还原缺陷
+- **红→绿**（逐卡 `json fix-evidence`）：431 住 `tests/run/shared/tool-card.spec.ts` + 工具卡渲染
+  用例；432/433 住 `tests/run/gates/node-gate-session.spec.ts`；434 住
+  `tests/run/shared/run-state.spec.ts`（读取器三态 + `runStateOf` 消费方）。每卡以「临时还原缺陷
   → 定向测试 exit 1」采集红证，还原后同命令 exit 0。
 - **语义变更随同 diff 改断言**：`run-state.spec` 旧的「坏尾帧 → readable:false」改为
   「前缀可读 + truncatedTail:true」（这是本批要改的契约本身）；`run-dashboard.spec` 的 BUG-012

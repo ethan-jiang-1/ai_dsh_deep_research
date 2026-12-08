@@ -5,8 +5,8 @@
     "cost": "slow",
     "uniqueClaim": "真模型交互探针 --ask：空闲 Send / 在飞 Queue 双路径 + journal 落盘对账",
     "oracle": [
-      "tests/run/channel/inject-reconcile.spec.mjs",
-      "tests/run/probes/probe-send-target.spec.mjs"
+      "tests/run/channel/inject-reconcile.spec.ts",
+      "tests/run/probes/probe-send-target.spec.ts"
     ],
     "sunset": "当 client-hitl 的 HITL 代答覆盖发送/排队两路径时退役",
     "lane": "entry"
@@ -28,8 +28,8 @@
     "cost": "medium",
     "uniqueClaim": "两个公开run启动入口共享唯一所有者；竞争、失败与取消完成后外部子进程静默且锁状态正确",
     "oracle": [
-      "tests/checks/channel/start-lock.test.mjs",
-      "tests/run/channel/run-driver-contract.spec.mjs"
+      "tests/checks/channel/start-lock.test.ts",
+      "tests/run/channel/run-driver-contract.spec.ts"
     ],
     "sunset": "移除run-driver或direct boot公开启动入口后与剩余入口契约合并",
     "lane": "e2e"
@@ -39,7 +39,7 @@
     "cost": "fast",
     "uniqueClaim": "CLI 退出码三态在真入口可区分：usage/前置缺席 = 2、真失败 = 1、全 SKIP = 2",
     "oracle": [
-      "tests/checks/shared/cli-exit-contract.test.mjs"
+      "tests/checks/shared/cli-exit-contract.test.ts"
     ],
     "sunset": "当入口退出码可完全由纯函数矩阵覆盖（入口壳不再手写 exit）时退役",
     "lane": "e2e"
@@ -50,8 +50,8 @@
     "cost": "slow",
     "uniqueClaim": "真模型 HITL 活标题/挂起自动展开/代答盘侧落盘",
     "oracle": [
-      "tests/run/channel/hitl-provenance.spec.mjs",
-      "tests/run/channel/ask-drive.spec.mjs"
+      "tests/run/channel/hitl-provenance.spec.ts",
+      "tests/run/channel/ask-drive.spec.ts"
     ],
     "sunset": "当 client-load 能造活挂起且 hitl-provenance 覆盖 UI 面时退役",
     "lane": "entry"
@@ -62,7 +62,7 @@
     "cost": "medium",
     "uniqueClaim": "client-load 磁盘参考选择支援件：绑定会话/参考选择",
     "oracle": [
-      "tests/run/harness/client-load-select.spec.mjs"
+      "tests/run/harness/client-load-select.spec.ts"
     ],
     "sunset": "并入 client-load 主模块后退役",
     "lane": "support"
@@ -84,7 +84,7 @@
     "cost": "medium",
     "uniqueClaim": "Chromium DOM 物理几何与宿主样式活 DOM 命中率审计封装",
     "oracle": [
-      "tests/run/harness/viewport-geometry.spec.mjs"
+      "tests/run/harness/viewport-geometry.spec.ts"
     ],
     "sunset": "Chromium 通用审计下沉 DSH 宿主测试套件后退役",
     "lane": "support"
@@ -95,7 +95,7 @@
     "cost": "medium",
     "uniqueClaim": "Chromium 窗口拖拽区防吞控件神谕与 WebSocket 断连保草稿封装",
     "oracle": [
-      "tests/run/harness/browser-tripwire.spec.mjs"
+      "tests/run/harness/browser-tripwire.spec.ts"
     ],
     "sunset": "DSH 提供独立 Web 拖拽区与断连测试驱动后退役",
     "lane": "support"
@@ -105,11 +105,11 @@
     "cost": "slow",
     "uniqueClaim": "驾驶舱真浏览器薄装配冒烟：lib/client.js 实载、角色选择器、Host 投影标、真 CSS 轨道/滚动口/480px 窄屏几何、/research-defaults 写盘往返与零 pageerror",
     "oracle": [
-      "tests/cockpit/client/browser-plugin.spec.mjs",
-      "tests/cockpit/client/cockpit-truth-matrix.spec.mjs",
-      "tests/cockpit/client/remote-stream-cockpit.spec.mjs",
-      "tests/run/harness/client-load-select.spec.mjs",
-      "tests/run/harness/host-health.spec.mjs"
+      "tests/cockpit/client/browser-plugin.spec.ts",
+      "tests/cockpit/client/cockpit-truth-matrix.spec.ts",
+      "tests/cockpit/client/remote-stream-cockpit.spec.ts",
+      "tests/run/harness/client-load-select.spec.ts",
+      "tests/run/harness/host-health.spec.ts"
     ],
     "sunset": "当 DSH 提供真浏览器组件几何测试层并覆盖 lib/client.js 装配时退役",
     "lane": "entry",
@@ -125,9 +125,9 @@
     "cost": "medium",
     "uniqueClaim": "观察面英文真实浏览器几何断言：主 tab 完整可读（scrollWidth ≤ clientWidth，jsdom 无法度量）+ 零 pageerror",
     "oracle": [
-      "tests/cockpit/shared/i18n.spec.mjs",
-      "tests/cockpit/client/locales/client-locale.spec.mjs",
-      "tests/cockpit/client/cockpit-truth-matrix.spec.mjs"
+      "tests/cockpit/shared/i18n.spec.ts",
+      "tests/cockpit/client/locales/client-locale.spec.ts",
+      "tests/cockpit/client/cockpit-truth-matrix.spec.ts"
     ],
     "sunset": "当 client-load 吸收 en 装配面，或引入轻量真浏览器组件几何断言时退役",
     "lane": "entry"
@@ -138,7 +138,7 @@
     "cost": "slow",
     "uniqueClaim": "干净室（仓外 home + 钉版 dsh + _dist tarball）安装 + web 启动 + token 换 cookie + 解析不落仓根",
     "oracle": [
-      "tests/checks/harness/clean-room-policy.test.mjs"
+      "tests/checks/harness/clean-room-policy.test.ts"
     ],
     "sunset": "与 release/install 合并后退役",
     "lane": "entry",
@@ -172,7 +172,7 @@
     "cost": "slow",
     "uniqueClaim": "注入回归经真实 verify 入口点名报红 + 零注入对照组",
     "oracle": [
-      "tests/checks/harness/verify-gates.test.mjs"
+      "tests/checks/harness/verify-gates.test.ts"
     ],
     "sunset": "门禁案例并入单测或 verify 自检时退役",
     "lane": "e2e"
@@ -205,7 +205,7 @@
     "cost": "medium",
     "uniqueClaim": "钉版 dsh（∈ engines.dsh）上装 tarball：market/显示面 + readPluginMeta + T5 包目录零写入/假 token 零泄漏 + remove 回落且保留工作区用户文件",
     "oracle": [
-      "tests/checks/harness/clean-room-policy.test.mjs",
+      "tests/checks/harness/clean-room-policy.test.ts",
       "tests/pack/contract/data-plane-invariants.spec.ts"
     ],
     "sunset": "当发布面退役或与 release.entry 合并时",
@@ -218,7 +218,7 @@
     "uniqueClaim": "真 Loader + Method Editor + Host Tool + mock LLM：claim/摘要/默认/删除写读",
     "oracle": [
       "tests/pack/contract/method-library-io.spec.ts",
-      "tests/cockpit/lib/method-library/method-library-write.spec.mjs"
+      "tests/cockpit/lib/method-library/method-library-write.spec.ts"
     ],
     "sunset": "当 host tool 组装可由 preset.e2e 覆盖时退役",
     "lane": "e2e"
@@ -262,8 +262,8 @@
     "cost": "slow",
     "uniqueClaim": "首启 blank Lead Session/cwd/StartCard/目录按钮",
     "oracle": [
-      "tests/cockpit/client/workspace-boot.spec.mjs",
-      "tests/cockpit/lib/workspace/start-card.spec.mjs"
+      "tests/cockpit/client/workspace-boot.spec.ts",
+      "tests/cockpit/lib/workspace/start-card.spec.ts"
     ],
     "sunset": "当 client-load 首启相位覆盖时退役",
     "lane": "entry"
@@ -274,7 +274,7 @@
     "cost": "slow",
     "uniqueClaim": "干净室（仓外 home + 钉版 dsh）安装 _dist tarball → doctor 自检 → 安装域 preset.e2e 全角色挂载 → 端口释放",
     "oracle": [
-      "tests/checks/harness/clean-room-policy.test.mjs"
+      "tests/checks/harness/clean-room-policy.test.ts"
     ],
     "sunset": "与 cold-start.entry / lifecycle.entry 合并为统一干净室 L2 入口后退役",
     "lane": "entry"
@@ -285,8 +285,8 @@
     "cost": "medium",
     "uniqueClaim": "run-accept 全链：归一/幂等/外部 present/秘密/repair/schema/claim",
     "oracle": [
-      "tests/run/harness/run-accept-fixture.spec.mjs",
-      "tests/run/gates/run-receipt.spec.mjs"
+      "tests/run/harness/run-accept-fixture.spec.ts",
+      "tests/run/gates/run-receipt.spec.ts"
     ],
     "sunset": "当 run-accept 核心有完整直测时退役",
     "lane": "e2e"
@@ -296,9 +296,9 @@
     "cost": "slow",
     "uniqueClaim": "A 回放通路 / B 组装请求 diff / C lead 渲染金标准",
     "oracle": [
-      "tests/run/harness/replay-request.spec.mjs",
-      "tests/run/harness/replay-scene.spec.mjs",
-      "tests/run/harness/replay-fixtures.spec.mjs"
+      "tests/run/harness/replay-request.spec.ts",
+      "tests/run/harness/replay-scene.spec.ts",
+      "tests/run/harness/replay-fixtures.spec.ts"
     ],
     "sunset": "当 A/B 进 CI 且 C 降里程碑时退役",
     "lane": "entry",
@@ -310,8 +310,8 @@
     "cost": "fast",
     "uniqueClaim": "真实 DSH llm-mock-server × LlmDeepSeek × llm-retry × AgentLoop：malformed_event/malformed_json/rate_limit/server_error 重试与 partial_disconnect/stream_eof/context_overflow/max_tokens 8 类契约与 streamFailureOf / provider-errors 双向对账",
     "oracle": [
-      "tests/run/shared/stream-failure.spec.mjs",
-      "tests/run/analyze/provider-errors.spec.mjs"
+      "tests/run/shared/stream-failure.spec.ts",
+      "tests/run/analyze/provider-errors.spec.ts"
     ],
     "sunset": "当 DSH 上游提供零 socket 协议流故障回放器并被 tests/ 直接消费时下沉退役",
     "lane": "e2e"

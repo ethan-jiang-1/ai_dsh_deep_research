@@ -1,43 +1,45 @@
 // frontmatter 拆分契约——`checks/lib/shared/frontmatter.mjs` 对照外部 yaml 解析器与 PBT 差分（R4 升级为 external）。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import yaml from 'yaml'
 import fc from 'fast-check'
 import { splitFrontmatter } from '../../../checks/lib/shared/frontmatter.mjs'
 
+const splitFm = splitFrontmatter as (text: string) => { fm: Record<string, string> | null; body: string }
+
 test('基本形态：首个 --- 块拆成扁平映射，body 保留其后全文', () => {
-  const { fm, body } = splitFrontmatter('---\nslug: drt_demo\nstatus: 交付\n---\n\n# 标题\n正文\n')
+  const { fm, body } = splitFm('---\nslug: drt_demo\nstatus: 交付\n---\n\n# 标题\n正文\n')
   assert.deepEqual(fm, { slug: 'drt_demo', status: '交付' })
   assert.equal(body, '\n# 标题\n正文\n', 'body = 收尾 --- 之后的全部内容（含其后的空行）')
 })
 
 test('无 frontmatter：fm=null 且 body 原样返回', () => {
   const text = '# 只有正文\n---\n不是头部的分隔线\n'
-  const { fm, body } = splitFrontmatter(text)
+  const { fm, body } = splitFm(text)
   assert.equal(fm, null, '首行不是 --- 就不算 frontmatter（不许中途截取）')
   assert.equal(body, text, '未拆分时 body 必须逐字等于输入')
 })
 
 test('重复键后者覆盖（键值表不是多值容器）', () => {
-  const { fm } = splitFrontmatter('---\nk: first\nk: second\n---\nx\n')
+  const { fm } = splitFm('---\nk: first\nk: second\n---\nx\n')
   assert.deepEqual(fm, { k: 'second' })
 })
 
 test('只认单行标量：列表项/缩进子行/注释行被忽略，但"裸键"按空串值收下', () => {
-  const { fm } = splitFrontmatter('---\nvalid: v\n- 列表项\nnested:\n  child: c\n  \n# 注释\n---\nbody\n')
+  const { fm } = splitFm('---\nvalid: v\n- 列表项\nnested:\n  child: c\n  \n# 注释\n---\nbody\n')
   assert.deepEqual(fm, { valid: 'v', nested: '' })
 })
 
 test('CRLF / 只有开界 / 空头块边界保持兼容', () => {
-  const { fm: crlfFm, body: crlfBody } = splitFrontmatter('---\r\nslug: drt_win\r\n---\r\nbody\r\n')
+  const { fm: crlfFm, body: crlfBody } = splitFm('---\r\nslug: drt_win\r\n---\r\nbody\r\n')
   assert.deepEqual(crlfFm, { slug: 'drt_win' })
   assert.equal(crlfBody, 'body\r\n')
 
   const openOnly = '---\nslug: drt_x\n没有收尾分隔线\n'
-  assert.deepEqual(splitFrontmatter(openOnly), { fm: null, body: openOnly })
+  assert.deepEqual(splitFm(openOnly), { fm: null, body: openOnly })
 
   const emptyBlock = '---\n---\nbody\n'
-  assert.deepEqual(splitFrontmatter(emptyBlock), { fm: null, body: emptyBlock })
+  assert.deepEqual(splitFm(emptyBlock), { fm: null, body: emptyBlock })
 })
 
 test('PBT + yaml 外部解析器差分：单行标量键/值集合在 splitFrontmatter 与 yaml.parse 间同值', () => {
@@ -52,8 +54,8 @@ test('PBT + yaml 外部解析器差分：单行标量键/值集合在 splitFront
       (pairs, nl, bodyText) => {
         const block = pairs.map(([k, v]) => `${k}: ${v}`).join(nl)
         const doc = `---${nl}${block}${nl}---${nl}${bodyText}`
-        const { fm, body } = splitFrontmatter(doc)
-        const ref = yaml.parse(block.replaceAll('\r\n', '\n'))
+        const { fm, body } = splitFm(doc)
+        const ref = yaml.parse(block.replaceAll('\r\n', '\n')) as Record<string, string>
         assert.deepEqual(fm, ref)
         assert.equal(body, bodyText)
       },

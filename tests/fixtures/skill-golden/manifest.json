@@ -7,7 +7,7 @@
     },
     {
       "path": ".agents/skills/adding-a-test-asset/SKILL.md",
-      "sha256": "a6175195478a42513536522ffcc781981bd3e90ef0914271259a8377d3416316"
+      "sha256": "917d3579e06a45433d197c4cf71f54602824c32c85135174261a7d1842291eeb"
     },
     {
       "path": ".agents/skills/archiving-a-note/SKILL.md",
@@ -23,7 +23,7 @@
     },
     {
       "path": ".agents/skills/changing-ui-copy/SKILL.md",
-      "sha256": "3e4540d32ecc72866783e5ddd0b043701f699bb210c347a9a7c37e5bd384039e"
+      "sha256": "77b6a82270e964d3d76f1a3b059bad5370f674149ffb391b860db0968cc9c9bf"
     },
     {
       "path": ".agents/skills/exploratory-verification/SKILL.md",
@@ -43,11 +43,11 @@
     },
     {
       "path": ".agents/skills/using-a-probe/SKILL.md",
-      "sha256": "0098831d44b3e2666c52596aa2127c5a46ab3e9580340f2ff53acc323f83c882"
+      "sha256": "8833e73476d5dd87ffcd50ad4306f41f801b6587f54d67668553fbe335dac947"
     },
     {
       "path": ".agents/skills/writing-a-gate/SKILL.md",
-      "sha256": "d9aeb9924ecccb57b10bdaebef2d20e809ce0457e22465033cfa6c3a2b7bd440"
+      "sha256": "7247d20e25c2db8cddfbd2f8cca790a297bf123254483b145451c9d7f447098a"
     },
     {
       "path": "packages/deep-research-pack/presets/analyst/skills/evidence-extraction/SKILL.md",

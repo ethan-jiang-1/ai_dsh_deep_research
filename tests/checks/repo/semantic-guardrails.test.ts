@@ -1,16 +1,53 @@
 // 负例留证 2026-11-23：TypeScript TypeChecker 领域语义守卫（RunView.read/hasFile 边界、闭集联合穷举、静默 catch、未 abort 的 AbortController）。
-// 红证配方：修复前实跑捕获 useStatusFeed.ts:337/347/354 与 useConfigFeed.ts:163 的 RunView.hasFile、useStatusFeed.ts:293/300 与 ResearchStatusTab.tsx:120 的闭集遗漏、
+// 红证配方：修复前实跑捕获 useStatusFeed.ts:337/347/354 与 useConfigFeed.ts:163 的 RunView.hasFile、
+// useStatusFeed.ts:293/300 与 ResearchStatusTab.tsx:120 的闭集遗漏、
 // 未标注静默 catch、useStatusFeed.ts:211 & useOperationQueue.ts:417 & ResearchFinalTab.tsx 的未 abort AbortController；并由虚拟程序变异测试常驻自证。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 
+interface PackPackageJson {
+  peerDependenciesMeta?: Record<string, { optional?: boolean }>
+}
+
+interface TypeEscapeBaseline {
+  totalNonSeam?: number
+  seamCaps?: Record<string, number>
+  files?: Record<string, number>
+}
+
+interface ClosedUnionMatch {
+  name: string
+  expected: Set<string>
+}
+
+interface ScanIssues {
+  runViewBoundary: string[]
+  exhaustiveness: string[]
+  silentCatch: string[]
+  unabortedController: string[]
+  homedirDshLeak: string[]
+  unsafeInjectCast: string[]
+  typeEscapeCast: string[]
+  rawJsonRead: string[]
+  caseSensitiveMdExt: string[]
+  uiChokePointBypass: string[]
+  localeInIoEffect: string[]
+  unsafeOnClickArg: string[]
+  inlineStreamProp: string[]
+  pluginEntryExtraExport: string[]
+  topLevelAwait: string[]
+  clientAbsoluteApiPath: string[]
+  optionalPeerTopLevelImport: string[]
+  rawOpenSessionIdBypass: string[]
+}
+
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const PACK = join(ROOT, 'packages', 'deep-research-pack')
-const PACK_PKG = JSON.parse(readFileSync(join(PACK, 'package.json'), 'utf8'))
+const PACK_PKG: PackPackageJson = JSON.parse(readFileSync(join(PACK, 'package.json'), 'utf8')) as PackPackageJson
 const OPTIONAL_PEERS = new Set(
   Object.entries(PACK_PKG.peerDependenciesMeta ?? {})
     .filter(([, meta]) => Boolean(meta?.optional))
@@ -21,10 +58,12 @@ const RUNTIME_OPTIONAL_PEER_ALLOWLIST = [
   { prefix: 'src/method-library-tool.ts', pkgs: new Set(['@deepseek-ai/dsh-tools']) },
   { prefix: 'src/fetch-fallback/', pkgs: new Set(['@deepseek-ai/dsh-web', '@deepseek-ai/dsh-web-deepseek-api', '@deepseek-ai/dsh-web-fetch-http', '@deepseek-ai/schemastery']) },
 ]
-const TYPE_ESCAPE_BASELINE = JSON.parse(readFileSync(join(ROOT, 'checks', 'type-escape-baseline.json'), 'utf8'))
+const TYPE_ESCAPE_BASELINE: TypeEscapeBaseline = JSON.parse(
+  readFileSync(join(ROOT, 'checks', 'type-escape-baseline.json'), 'utf8'),
+) as TypeEscapeBaseline
 const CANONICAL_RUNVIEW_READER = 'src/lib/run/artifact-read.ts'
 // G21 已清零：useGraphFeed.ts 已迁至 readArtifact，RunView.read/hasFile 逃逸预算归零。
-const LEGACY_RUNVIEW_CALLS = new Map()
+const LEGACY_RUNVIEW_CALLS = new Map<string, number>()
 const PLUGIN_ENTRY_FILES = new Set([
   'src/index.ts',
   'src/client/index.ts',
@@ -37,7 +76,7 @@ const PLUGIN_ENTRY_FILES = new Set([
 ])
 const PLUGIN_LOADER_VALUE_EXPORTS = new Set(['name', 'inject', 'Config', 'apply'])
 // ts-01 入口导出 0 债务归零（2026-12-07）：content/index.ts 与 startup/index.ts 已下沉辅助函数，8 入口保持 0 多余值导出。
-const LEGACY_PLUGIN_ENTRY_EXPORTS = new Map()
+const LEGACY_PLUGIN_ENTRY_EXPORTS = new Map<string, Set<string>>()
 
 const CLOSED_UNION_LITERALS = {
   ArtifactState: new Set(['ok', 'absent', 'unreadable', 'empty', 'invalid']),
@@ -55,9 +94,9 @@ const CLOSED_TAGGED_KINDS = {
   GraphFeedAction: new Set(['follow-start', 'bind-slug', 'follow-error', 'follow-retry', 'plan-unbound', 'plan-loading', 'plan-truncated', 'plan-missing', 'plan-error', 'plan-ready', 'plan-retry', 'set-graph-view', 'set-show-snapshot', 'snapshot-idle', 'snapshot-missing', 'snapshot-loading', 'snapshot-failed', 'snapshot-ready']),
 }
 
-function unionLiteralSet(type) {
+function unionLiteralSet(type: ts.Type | undefined): Set<string> | null {
   if (!type || !type.isUnion()) return null
-  const set = new Set()
+  const set = new Set<string>()
   for (const part of type.types) {
     if (!part.isStringLiteral()) return null
     set.add(part.value)
@@ -65,20 +104,21 @@ function unionLiteralSet(type) {
   return set
 }
 
-function matchClosedUnion(checker, type) {
+function matchClosedUnion(checker: ts.TypeChecker, type: ts.Type | undefined): ClosedUnionMatch | null {
   const literals = unionLiteralSet(type)
   if (literals !== null) {
     for (const [name, expected] of Object.entries(CLOSED_UNION_LITERALS)) {
-      if (literals.size === expected.size && [...expected].every((v) => literals.has(v))) {
+      if (literals.size === expected.size && [...expected].every(v => literals.has(v))) {
         return { name, expected }
       }
     }
   }
   if (type && type.isUnion()) {
-    const kinds = new Set()
+    const kinds = new Set<string>()
     let allHaveLiteralKind = true
     for (const part of type.types) {
-      const kindType = checker.getTypeOfPropertyOfType(part, 'kind')
+      const kindSym = checker.getPropertyOfType(part, 'kind')
+      const kindType = kindSym ? checker.getTypeOfSymbol(kindSym) : undefined
       if (!kindType || !kindType.isStringLiteral()) {
         allHaveLiteralKind = false
         break
@@ -87,7 +127,7 @@ function matchClosedUnion(checker, type) {
     }
     if (allHaveLiteralKind) {
       for (const [name, expected] of Object.entries(CLOSED_TAGGED_KINDS)) {
-        if (kinds.size === expected.size && [...expected].every((v) => kinds.has(v))) {
+        if (kinds.size === expected.size && [...expected].every(v => kinds.has(v))) {
           return { name, expected }
         }
       }
@@ -96,7 +136,7 @@ function matchClosedUnion(checker, type) {
   return null
 }
 
-function isRunViewType(type) {
+function isRunViewType(type: ts.Type | undefined): boolean {
   if (!type) return false
   if (type.symbol?.name === 'RunView' || type.aliasSymbol?.name === 'RunView') return true
   const hasFile = type.getProperty('hasFile')
@@ -104,25 +144,25 @@ function isRunViewType(type) {
   const slug = type.getProperty('slug')
   const bucket = type.getProperty('bucket')
   if (hasFile && read && slug && bucket) return true
-  if (type.isUnion()) return type.types.some((t) => isRunViewType(t))
+  if (type.isUnion()) return type.types.some((t: ts.Type) => isRunViewType(t))
   return false
 }
 
-function hasSilentWaiver(sourceFile, node) {
+function hasSilentWaiver(sourceFile: ts.SourceFile, node: ts.Node): boolean {
   const fullText = sourceFile.getFullText()
   const lead = ts.getLeadingCommentRanges(fullText, node.getFullStart()) ?? []
-  const body = node.block ? node.block.getText(sourceFile) : node.getText(sourceFile)
-  const leadText = lead.map((r) => fullText.slice(r.pos, r.end)).join('\n')
+  const body = ts.isCatchClause(node) ? node.block.getText(sourceFile) : node.getText(sourceFile)
+  const leadText = lead.map(r => fullText.slice(r.pos, r.end)).join('\n')
   return /@silent-catch:\s*\S/.test(leadText) || /@silent-catch:\s*\S/.test(body)
 }
 
-function isConsoleOnlyStatement(stmt, sf) {
+function isConsoleOnlyStatement(stmt: ts.Statement, sf: ts.SourceFile): boolean {
   if (!ts.isExpressionStatement(stmt)) return false
   const text = stmt.expression.getText(sf).trim()
   return /^console\.(?:log|warn|error|info|debug)\(/.test(text)
 }
 
-function isTrivialSilentReturnOrJump(stmt, sf) {
+function isTrivialSilentReturnOrJump(stmt: ts.Statement, sf: ts.SourceFile): boolean {
   if (ts.isContinueStatement(stmt) || ts.isBreakStatement(stmt)) return true
   if (ts.isReturnStatement(stmt)) {
     if (!stmt.expression) return true
@@ -131,17 +171,18 @@ function isTrivialSilentReturnOrJump(stmt, sf) {
   return false
 }
 
-function isSilentCatchStatements(stmts, sf) {
+function isSilentCatchStatements(stmts: ts.NodeArray<ts.Statement>, sf: ts.SourceFile): boolean {
   if (stmts.length === 0) return true
-  if (stmts.every((s) => isConsoleOnlyStatement(s, sf))) return true
-  if (stmts.length >= 1 && isTrivialSilentReturnOrJump(stmts[stmts.length - 1], sf)) {
-    return stmts.slice(0, -1).every((s) => isConsoleOnlyStatement(s, sf))
+  if (stmts.every(s => isConsoleOnlyStatement(s, sf))) return true
+  const lastStmt = stmts[stmts.length - 1]
+  if (lastStmt !== undefined && isTrivialSilentReturnOrJump(lastStmt, sf)) {
+    return stmts.slice(0, -1).every(s => isConsoleOnlyStatement(s, sf))
   }
   return false
 }
 
-function isTopLevelConst(node) {
-  let cur = node.parent
+function isTopLevelConst(node: ts.Node): boolean {
+  let cur: ts.Node | undefined = node.parent
   while (cur && !ts.isSourceFile(cur)) {
     if (ts.isFunctionLike(cur) || ts.isMethodDeclaration(cur) || ts.isBlock(cur)) return false
     cur = cur.parent
@@ -149,12 +190,12 @@ function isTopLevelConst(node) {
   return true
 }
 
-function scopeTextOfAbortController(decl, sf) {
-  let cur = decl.parent
+function scopeTextOfAbortController(decl: ts.Node, sf: ts.SourceFile): string {
+  let cur: ts.Node | undefined = decl.parent
   while (cur && !ts.isFunctionLike(cur) && !ts.isSourceFile(cur)) cur = cur.parent
   // Hook/component body or helper (e.g. delivery-watch's watch -> stop) may hold abort in its enclosing function.
   if (cur && ts.isFunctionLike(cur)) {
-    let outer = cur.parent
+    let outer: ts.Node | undefined = cur.parent
     while (outer && !ts.isFunctionLike(outer) && !ts.isSourceFile(outer)) outer = outer.parent
     if (outer && ts.isFunctionLike(outer)) return outer.getText(sf)
     return cur.getText(sf)
@@ -162,12 +203,12 @@ function scopeTextOfAbortController(decl, sf) {
   return sf.getText()
 }
 
-function isTypeOnlyExportSymbol(symbol, checker) {
-  const seen = new Set()
-  let cur = symbol
+function isTypeOnlyExportSymbol(symbol: ts.Symbol, checker: ts.TypeChecker): boolean {
+  const seen = new Set<ts.Symbol>()
+  let cur: ts.Symbol | undefined = symbol
   while (cur && !seen.has(cur)) {
     seen.add(cur)
-    if (cur.declarations?.some((d) => ts.isTypeOnlyImportOrExportDeclaration(d))) return true
+    if (cur.declarations?.some(d => ts.isTypeOnlyImportOrExportDeclaration(d))) return true
     if ((cur.flags & ts.SymbolFlags.Alias) === 0) break
     cur = checker.getImmediateAliasedSymbol(cur)
   }
@@ -175,61 +216,61 @@ function isTypeOnlyExportSymbol(symbol, checker) {
   return (target.flags & ts.SymbolFlags.Value) === 0
 }
 
-function startsFunctionScope(node) {
+function startsFunctionScope(node: ts.Node): node is ts.FunctionLikeDeclaration | ts.ClassStaticBlockDeclaration {
   return ts.isFunctionDeclaration(node) || ts.isFunctionExpression(node) || ts.isArrowFunction(node)
     || ts.isMethodDeclaration(node) || ts.isConstructorDeclaration(node)
     || ts.isGetAccessorDeclaration(node) || ts.isSetAccessorDeclaration(node)
     || ts.isClassStaticBlockDeclaration(node)
 }
 
-function atModuleScope(node) {
-  let child = node
-  for (let parent = node.parent; parent && !ts.isSourceFile(parent); child = parent, parent = parent.parent) {
+const AWAIT_USING_FLAG: number = ts.NodeFlags.AwaitUsing
+const IO_EFFECT_CALL_RE = new RegExp(
+  `\\b(?:${[
+    'follow', 'watchCoach', 'ensureCoach', 'subscribe', 'fetch', 'readArtifact', 'listDir',
+    'readFile', 'readLibrary', 'AbortController', 'setInterval', 'setTimeout',
+    'openSession', 'sendInstruction', 'sendCoach',
+  ].join('|')})\\b`,
+)
+
+function atModuleScope(node: ts.Node): boolean {
+  let child: ts.Node = node
+  for (
+    let parent: ts.Node | undefined = node.parent;
+    parent !== undefined && !ts.isSourceFile(parent);
+    child = parent, parent = parent.parent
+  ) {
     if (startsFunctionScope(parent)) {
       if (ts.isClassStaticBlockDeclaration(parent)) return false
-      if (child === parent.body || parent.parameters.some((p) => p === child)) return false
+      if (child === parent.body || parent.parameters.some(p => p === child)) return false
     }
   }
   return true
 }
 
-export function scanPrograms(programs, packRoot = PACK) {
-  const seenFiles = new Set()
-  const issues = {
+export function scanPrograms(programs: readonly ts.Program[], packRoot = PACK): { fileCount: number; issues: ScanIssues } {
+  const seenFiles = new Set<string>()
+  const issues: ScanIssues = {
     runViewBoundary: [],
     exhaustiveness: [],
     silentCatch: [],
     unabortedController: [],
     homedirDshLeak: [],
-    /** @type {string[]} */
     unsafeInjectCast: [],
-    /** @type {string[]} */
     typeEscapeCast: [],
-    /** @type {string[]} */
     rawJsonRead: [],
-    /** @type {string[]} */
     caseSensitiveMdExt: [],
-    /** @type {string[]} */
     uiChokePointBypass: [],
-    /** @type {string[]} */
     localeInIoEffect: [],
-    /** @type {string[]} */
     unsafeOnClickArg: [],
-    /** @type {string[]} */
     inlineStreamProp: [],
-    /** @type {string[]} */
     pluginEntryExtraExport: [],
-    /** @type {string[]} */
     topLevelAwait: [],
-    /** @type {string[]} */
     clientAbsoluteApiPath: [],
-    /** @type {string[]} */
     optionalPeerTopLevelImport: [],
-    /** @type {string[]} */
     rawOpenSessionIdBypass: [],
   }
-  const legacyCounts = new Map()
-  const typeEscapeCounts = new Map()
+  const legacyCounts = new Map<string, number>()
+  const typeEscapeCounts = new Map<string, number>()
   const rawOpenTabFinalCount = { count: 0 }
 
   for (const program of programs) {
@@ -245,8 +286,8 @@ export function scanPrograms(programs, packRoot = PACK) {
 
       let hasHomedirCall = false
       let hasDshPathLiteral = false
-      const rawReadVars = new Set()
-      const visit = (node) => {
+      const rawReadVars = new Set<string>()
+      const visit = (node: ts.Node): void => {
         // 1. RunView.read / RunView.hasFile boundary
         if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
           const method = node.expression.name.text
@@ -271,7 +312,7 @@ export function scanPrograms(programs, packRoot = PACK) {
             const lc = sf.getLineAndCharacterOfPosition(node.getStart(sf))
             const isTagged = match.name in CLOSED_TAGGED_KINDS
             if (!isTagged) {
-              const cases = new Set()
+              const cases = new Set<string>()
               let hasDefault = false
               let defaultAssertsNever = false
               for (const clause of node.caseBlock.clauses) {
@@ -283,11 +324,12 @@ export function scanPrograms(programs, packRoot = PACK) {
                   if (/assertNever\(/.test(defaultText)) {
                     // Check if TS narrowed the switch expression at default to never.
                     let callsAssertNever = false
-                    const checkCall = (n) => {
-                      if (ts.isCallExpression(n) && n.arguments.length >= 1) {
+                    const checkCall = (n: ts.Node): void => {
+                      if (ts.isCallExpression(n)) {
+                        const firstArg = n.arguments[0]
                         const fnName = n.expression.getText(sf)
-                        if (fnName === 'assertNever') {
-                          const argType = checker.getTypeAtLocation(n.arguments[0])
+                        if (firstArg !== undefined && fnName === 'assertNever') {
+                          const argType = checker.getTypeAtLocation(firstArg)
                           if ((argType.flags & ts.TypeFlags.Never) !== 0) callsAssertNever = true
                         }
                       }
@@ -298,7 +340,7 @@ export function scanPrograms(programs, packRoot = PACK) {
                   }
                 }
               }
-              const missing = [...match.expected].filter((v) => !cases.has(v))
+              const missing = [...match.expected].filter(v => !cases.has(v))
               if (missing.length > 0 && !(hasDefault && defaultAssertsNever)) {
                 issues.exhaustiveness.push(`${rel}:${lc.line + 1} switch(${match.name}) 未穷举分支 [${missing.join(', ')}]，且缺 assertNever(x) never 守卫`)
               }
@@ -308,10 +350,10 @@ export function scanPrograms(programs, packRoot = PACK) {
 
         // 2b. Single-variable ternary chains on closed string unions
         if (ts.isConditionalExpression(node) && !ts.isConditionalExpression(node.parent)) {
-          let cur = node
-          let targetSym = null
-          let match = null
-          const seen = new Set()
+          let cur: ts.Expression = node
+          let targetSym: ts.Symbol | null = null
+          let match: ClosedUnionMatch | null = null
+          const seen = new Set<string>()
           let chain = 0
           while (ts.isConditionalExpression(cur)) {
             const cond = cur.condition
@@ -335,7 +377,7 @@ export function scanPrograms(programs, packRoot = PACK) {
             break
           }
           if (chain >= 2 && match !== null) {
-            const missing = [...match.expected].filter((v) => !seen.has(v))
+            const missing = [...match.expected].filter(v => !seen.has(v))
             // Allowing a 1-tail fallback (e.g. checking 4 of 5) is okay only when <=1 remainder,
             // whereas collapsing >=2 states (like 'absent' + 'invalid' -> null) hides distinct states.
             if (missing.length >= 2) {
@@ -355,22 +397,22 @@ export function scanPrograms(programs, packRoot = PACK) {
         }
         if (ts.isCallExpression(node)
           && ts.isPropertyAccessExpression(node.expression)
-          && node.expression.name.text === 'catch'
-          && node.arguments.length >= 1
-          && ts.isFunctionLike(node.arguments[0])) {
+          && node.expression.name.text === 'catch') {
           const cb = node.arguments[0]
-          const body = cb.body
-          let emptyOrConsole = false
-          if (ts.isBlock(body)) {
-            emptyOrConsole = isSilentCatchStatements(body.statements, sf)
-          } else {
-            const exprText = body.getText(sf).trim()
-            emptyOrConsole = exprText === 'undefined'
-              || /^console\.(?:log|warn|error|info|debug)\(/.test(exprText)
-          }
-          if (emptyOrConsole && !hasSilentWaiver(sf, cb) && !hasSilentWaiver(sf, node)) {
-            const lc = sf.getLineAndCharacterOfPosition(node.getStart(sf))
-            issues.silentCatch.push(`${rel}:${lc.line + 1} 静默/仅 console/裸回退 undefined 的 .catch() 缺少 /* @silent-catch: <理由> */ 显式豁免或状态错误传递`)
+          if (cb !== undefined && (ts.isArrowFunction(cb) || ts.isFunctionExpression(cb))) {
+            const body = cb.body
+            let emptyOrConsole = false
+            if (ts.isBlock(body)) {
+              emptyOrConsole = isSilentCatchStatements(body.statements, sf)
+            } else {
+              const exprText = body.getText(sf).trim()
+              emptyOrConsole = exprText === 'undefined'
+                || /^console\.(?:log|warn|error|info|debug)\(/.test(exprText)
+            }
+            if (emptyOrConsole && !hasSilentWaiver(sf, cb) && !hasSilentWaiver(sf, node)) {
+              const lc = sf.getLineAndCharacterOfPosition(node.getStart(sf))
+              issues.silentCatch.push(`${rel}:${lc.line + 1} 静默/仅 console/裸回退 undefined 的 .catch() 缺少 /* @silent-catch: <理由> */ 显式豁免或状态错误传递`)
+            }
           }
         }
 
@@ -412,9 +454,9 @@ export function scanPrograms(programs, packRoot = PACK) {
           && ts.isPropertyAccessExpression(node.expression)
           && node.expression.name.text === 'inject'
           && node.arguments.length >= 1) {
-          let inner = node.arguments[0]
-          while (ts.isParenthesizedExpression(inner)) inner = inner.expression
-          if (ts.isAsExpression(inner) || ts.isTypeAssertionExpression(inner)) {
+          let inner: ts.Expression | undefined = node.arguments[0]
+          while (inner !== undefined && ts.isParenthesizedExpression(inner)) inner = inner.expression
+          if (inner !== undefined && (ts.isAsExpression(inner) || ts.isTypeAssertionExpression(inner))) {
             const typeText = inner.type.getText(sf).trim()
             if (typeText === 'never' || typeText === 'any') {
               const lc = sf.getLineAndCharacterOfPosition(node.getStart(sf))
@@ -435,7 +477,8 @@ export function scanPrograms(programs, packRoot = PACK) {
           }
         }
 
-        // 8. Forbid raw JSON.parse(readFileSync(...)) / JSON.parse(await readFile(...)) and 2-line raw = readFileSync(...) -> JSON.parse(raw) without BOM strip
+        // 8. Forbid raw JSON.parse(readFileSync(...)) / JSON.parse(await readFile(...)) and
+        // 2-line raw = readFileSync(...) -> JSON.parse(raw) without BOM strip
         if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer) {
           const initText = node.initializer.getText(sf)
           if (/\breadFile(?:Sync)?\s*\(/.test(initText) && !/stripBom|readUtf8NoBom|replace\([^)]*\\uFEFF/i.test(initText)) {
@@ -452,15 +495,17 @@ export function scanPrograms(programs, packRoot = PACK) {
           && ts.isPropertyAccessExpression(node.expression)
           && ts.isIdentifier(node.expression.expression)
           && node.expression.expression.text === 'JSON'
-          && node.expression.name.text === 'parse'
-          && node.arguments.length >= 1) {
+          && node.expression.name.text === 'parse') {
           const arg = node.arguments[0]
-          const argText = arg.getText(sf)
-          const isInlineRawRead = /\breadFile(?:Sync)?\s*\(/.test(argText) && !/stripBom|readUtf8NoBom|replace\([^)]*\\uFEFF/i.test(argText)
-          const isTrackedRawVar = ts.isIdentifier(arg) && rawReadVars.has(arg.text)
-          if (isInlineRawRead || isTrackedRawVar) {
-            const lc = sf.getLineAndCharacterOfPosition(node.getStart(sf))
-            issues.rawJsonRead.push(`${rel}:${lc.line + 1} 禁止裸 JSON.parse(readFile[Sync](...)) 绕过 UTF-8 BOM 剥离——先经 stripBom()`)
+          if (arg !== undefined) {
+            const argText = arg.getText(sf)
+            const isInlineRawRead = /\breadFile(?:Sync)?\s*\(/.test(argText)
+              && !/stripBom|readUtf8NoBom|replace\([^)]*\\uFEFF/i.test(argText)
+            const isTrackedRawVar = ts.isIdentifier(arg) && rawReadVars.has(arg.text)
+            if (isInlineRawRead || isTrackedRawVar) {
+              const lc = sf.getLineAndCharacterOfPosition(node.getStart(sf))
+              issues.rawJsonRead.push(`${rel}:${lc.line + 1} 禁止裸 JSON.parse(readFile[Sync](...)) 绕过 UTF-8 BOM 剥离——先经 stripBom()`)
+            }
           }
         }
 
@@ -468,13 +513,14 @@ export function scanPrograms(programs, packRoot = PACK) {
         if (ts.isCallExpression(node)
           && ts.isPropertyAccessExpression(node.expression)
           && node.expression.name.text === 'endsWith'
-          && node.arguments.length === 1
-          && ts.isStringLiteral(node.arguments[0])
-          && node.arguments[0].text === '.md') {
-          const recvText = node.expression.expression.getText(sf)
-          if (!/toLowerCase\(\)\s*$/.test(recvText)) {
-            const lc = sf.getLineAndCharacterOfPosition(node.getStart(sf))
-            issues.caseSensitiveMdExt.push(`${rel}:${lc.line + 1} 禁止大小写敏感 .endsWith('.md')——改用 hasMdExtension() 或 .toLowerCase().endsWith('.md')`)
+          && node.arguments.length === 1) {
+          const arg0 = node.arguments[0]
+          if (arg0 !== undefined && ts.isStringLiteral(arg0) && arg0.text === '.md') {
+            const recvText = node.expression.expression.getText(sf)
+            if (!/toLowerCase\(\)\s*$/.test(recvText)) {
+              const lc = sf.getLineAndCharacterOfPosition(node.getStart(sf))
+              issues.caseSensitiveMdExt.push(`${rel}:${lc.line + 1} 禁止大小写敏感 .endsWith('.md')——改用 hasMdExtension() 或 .toLowerCase().endsWith('.md')`)
+            }
           }
         }
 
@@ -526,13 +572,14 @@ export function scanPrograms(programs, packRoot = PACK) {
 
         // 17. openFinal / openEvidence 禁直接以 props.sessionId 作目标会话首参（BUG-726）
         if (rel.startsWith('src/client/')
-          && ts.isCallExpression(node)
-          && node.arguments.length >= 1) {
+          && ts.isCallExpression(node)) {
+          const firstArg = node.arguments[0]
           const calleeName = ts.isIdentifier(node.expression)
             ? node.expression.text
             : (ts.isPropertyAccessExpression(node.expression) ? node.expression.name.text : undefined)
           if ((calleeName === 'openFinal' || calleeName === 'openEvidence')
-            && node.arguments[0].getText(sf).trim() === 'props.sessionId') {
+            && firstArg !== undefined
+            && firstArg.getText(sf).trim() === 'props.sessionId') {
             const lc = sf.getLineAndCharacterOfPosition(node.getStart(sf))
             issues.rawOpenSessionIdBypass.push(`${rel}:${lc.line + 1} ${calleeName}(props.sessionId, ...) 必须经 observedSessionId / address sessionId 解算（BUG-726）`)
           }
@@ -542,15 +589,17 @@ export function scanPrograms(programs, packRoot = PACK) {
         if (rel.startsWith('src/client/')
           && ts.isCallExpression(node)
           && ts.isIdentifier(node.expression)
-          && node.expression.text === 'useEffect'
-          && node.arguments.length >= 2
-          && ts.isArrayLiteralExpression(node.arguments[1])) {
-          const hasTDep = node.arguments[1].elements.some((el) => ts.isIdentifier(el) && el.text === 't')
-          if (hasTDep) {
-            const bodyText = node.arguments[0].getText(sf)
-            if (/\b(?:follow|watchCoach|ensureCoach|subscribe|fetch|readArtifact|listDir|readFile|readLibrary|AbortController|setInterval|setTimeout|openSession|sendInstruction|sendCoach)\b/.test(bodyText)) {
-              const lc = sf.getLineAndCharacterOfPosition(node.getStart(sf))
-              issues.localeInIoEffect.push(`${rel}:${lc.line + 1} 禁止把 locale \`t\` 放进含流/I/O/定时器副作用的 useEffect 依赖（BUG-658）——改用 ref 持稳`)
+          && node.expression.text === 'useEffect') {
+          const arg0 = node.arguments[0]
+          const arg1 = node.arguments[1]
+          if (arg0 !== undefined && arg1 !== undefined && ts.isArrayLiteralExpression(arg1)) {
+            const hasTDep = arg1.elements.some(el => ts.isIdentifier(el) && el.text === 't')
+            if (hasTDep) {
+              const bodyText = arg0.getText(sf)
+              if (IO_EFFECT_CALL_RE.test(bodyText)) {
+                const lc = sf.getLineAndCharacterOfPosition(node.getStart(sf))
+                issues.localeInIoEffect.push(`${rel}:${lc.line + 1} 禁止把 locale \`t\` 放进含流/I/O/定时器副作用的 useEffect 依赖（BUG-658）——改用 ref 持稳`)
+              }
             }
           }
         }
@@ -568,8 +617,9 @@ export function scanPrograms(programs, packRoot = PACK) {
           const fnType = checker.getTypeAtLocation(expr)
           const sigs = fnType.getCallSignatures()
           if (sigs.length > 0 && sigs.every((sig) => {
-            if (sig.parameters.length === 0) return false
-            const p0Type = checker.typeToString(checker.getTypeOfSymbolAtLocation(sig.parameters[0], expr))
+            const p0 = sig.parameters[0]
+            if (p0 === undefined) return false
+            const p0Type = checker.typeToString(checker.getTypeOfSymbolAtLocation(p0, expr))
             return !/MouseEvent|SyntheticEvent|Event|unknown|any|never/.test(p0Type)
           })) {
             const lc = sf.getLineAndCharacterOfPosition(node.getStart(sf))
@@ -598,7 +648,11 @@ export function scanPrograms(programs, packRoot = PACK) {
         } else if (ts.isForOfStatement(node) && node.awaitModifier !== undefined && atModuleScope(node)) {
           const lc = sf.getLineAndCharacterOfPosition(node.getStart(sf))
           issues.topLevelAwait.push(`${rel}:${lc.line + 1} 禁止模块顶层 for await 循环`)
-        } else if (ts.isVariableDeclarationList(node) && (node.flags & ts.NodeFlags.AwaitUsing) === ts.NodeFlags.AwaitUsing && atModuleScope(node)) {
+        } else if (
+          ts.isVariableDeclarationList(node)
+          && (node.flags & ts.NodeFlags.AwaitUsing) === AWAIT_USING_FLAG
+          && atModuleScope(node)
+        ) {
           const lc = sf.getLineAndCharacterOfPosition(node.getStart(sf))
           issues.topLevelAwait.push(`${rel}:${lc.line + 1} 禁止模块顶层 await using 声明`)
         }
@@ -610,19 +664,19 @@ export function scanPrograms(programs, packRoot = PACK) {
       for (const stmt of sf.statements) {
         if (!ts.isImportDeclaration(stmt) || !ts.isStringLiteral(stmt.moduleSpecifier)) continue
         const spec = stmt.moduleSpecifier.text
-        const pkgName = spec.startsWith('@') ? spec.split('/').slice(0, 2).join('/') : spec.split('/')[0]
+        const pkgName = spec.startsWith('@') ? spec.split('/').slice(0, 2).join('/') : (spec.split('/')[0] ?? spec)
         if (!OPTIONAL_PEERS.has(pkgName)) continue
         const clause = stmt.importClause
         const hasRuntimeBinding = clause === undefined
-          || (!clause.isTypeOnly && (
+          || (clause.phaseModifier !== ts.SyntaxKind.TypeKeyword && (
             Boolean(clause.name)
             || (clause.namedBindings !== undefined && (
               ts.isNamespaceImport(clause.namedBindings)
-              || clause.namedBindings.elements.some((el) => !el.isTypeOnly)
+              || clause.namedBindings.elements.some(el => !el.isTypeOnly)
             ))
           ))
         if (!hasRuntimeBinding) continue
-        const allowed = RUNTIME_OPTIONAL_PEER_ALLOWLIST.some((rule) => (
+        const allowed = RUNTIME_OPTIONAL_PEER_ALLOWLIST.some(rule => (
           (rule.prefix.endsWith('/') ? rel.startsWith(rule.prefix) : rel === rule.prefix) && rule.pkgs.has(pkgName)
         ))
         if (!allowed) {
@@ -634,7 +688,7 @@ export function scanPrograms(programs, packRoot = PACK) {
       if (PLUGIN_ENTRY_FILES.has(rel)) {
         const modSym = checker.getSymbolAtLocation(sf)
         const legacyAllowed = LEGACY_PLUGIN_ENTRY_EXPORTS.get(rel)
-        const seenLegacy = new Set()
+        const seenLegacy = new Set<string>()
         if (modSym !== undefined) {
           for (const expSym of checker.getExportsOfModule(modSym)) {
             if (isTypeOnlyExportSymbol(expSym, checker)) continue
@@ -676,9 +730,9 @@ export function scanPrograms(programs, packRoot = PACK) {
   const seamCaps = TYPE_ESCAPE_BASELINE.seamCaps ?? {}
   const fileCaps = TYPE_ESCAPE_BASELINE.files ?? {}
   for (const [rel, count] of typeEscapeCounts) {
-    const cap = Object.hasOwn(seamCaps, rel)
+    const cap = (Object.hasOwn(seamCaps, rel)
       ? seamCaps[rel]
-      : (Object.hasOwn(fileCaps, rel) ? fileCaps[rel] : 0)
+      : (Object.hasOwn(fileCaps, rel) ? fileCaps[rel] : 0)) ?? 0
     if (count > cap) {
       issues.typeEscapeCast.push(`${rel}: 类型逃逸强转（as any / as unknown as / as {...}）计数 ${count} > 基线上限 ${cap}——迁回真实 vendor/dsh 类型、asRecord() 或唯一 dsh-seam.ts`)
     }
@@ -689,12 +743,12 @@ export function scanPrograms(programs, packRoot = PACK) {
 
 function loadPackPrograms() {
   const parsedClient = ts.parseJsonConfigFileContent(
-    ts.readConfigFile(join(PACK, 'tsconfig.client.json'), ts.sys.readFile).config,
+    ts.readConfigFile(join(PACK, 'tsconfig.client.json'), filePath => ts.sys.readFile(filePath)).config,
     ts.sys,
     PACK,
   )
   const parsedHost = ts.parseJsonConfigFileContent(
-    ts.readConfigFile(join(PACK, 'tsconfig.host.json'), ts.sys.readFile).config,
+    ts.readConfigFile(join(PACK, 'tsconfig.host.json'), filePath => ts.sys.readFile(filePath)).config,
     ts.sys,
     PACK,
   )
@@ -704,9 +758,9 @@ function loadPackPrograms() {
   ]
 }
 
-function scanVirtualSource(relPath, code, { prelude = true } = {}) {
+function scanVirtualSource(relPath: string, code: string, { prelude = true }: { prelude?: boolean } = {}) {
   const fileName = `virtual/${relPath}`
-  const opts = {
+  const opts: ts.CompilerOptions = {
     target: ts.ScriptTarget.ES2022,
     module: ts.ModuleKind.NodeNext,
     moduleResolution: ts.ModuleResolutionKind.NodeNext,
@@ -723,23 +777,28 @@ function scanVirtualSource(relPath, code, { prelude = true } = {}) {
       'declare namespace JSX { interface IntrinsicElements { button: { onClick?: unknown } } }',
     ] : []),
   ].join('\n') : ''
-  const sources = new Map([
+  const sources = new Map<string, string>([
     [fileName, stubPrelude ? `${stubPrelude}\n${code}` : code],
   ])
-  const host = {
+  const host: ts.CompilerHost = {
     ...baseHost,
-    fileExists: (f) => sources.has(f) || baseHost.fileExists(f),
-    readFile: (f) => sources.get(f) ?? baseHost.readFile(f),
-    getSourceFile: (f, lv, onErr, create) => sources.has(f)
+    fileExists: (f: string) => sources.has(f) || baseHost.fileExists(f),
+    readFile: (f: string) => sources.get(f) ?? baseHost.readFile(f),
+    getSourceFile: (
+      f: string,
+      lv: Parameters<typeof baseHost.getSourceFile>[1],
+      onErr?: Parameters<typeof baseHost.getSourceFile>[2],
+      create?: Parameters<typeof baseHost.getSourceFile>[3],
+    ) => (sources.has(f)
       ? ts.createSourceFile(f, sources.get(f) ?? '', lv)
-      : baseHost.getSourceFile(f, lv, onErr, create),
+      : baseHost.getSourceFile(f, lv, onErr, create)),
   }
   const program = ts.createProgram([fileName], opts, host)
   return scanPrograms([program], 'virtual')
 }
 
-test('semantic-guardrails：packages/deep-research-pack/src 领域语义门禁全绿', () => {
-  const baselineFilesSum = Object.values(TYPE_ESCAPE_BASELINE.files ?? {}).reduce((sum, n) => sum + Number(n), 0)
+test('semantic-guardrails：packages/deep-research-pack/src 领域语义门禁全绿', { timeout: 120_000 }, () => {
+  const baselineFilesSum = Object.values(TYPE_ESCAPE_BASELINE.files ?? {}).reduce((sum, n) => sum + n, 0)
   assert.equal(TYPE_ESCAPE_BASELINE.totalNonSeam, baselineFilesSum, `checks/type-escape-baseline.json totalNonSeam (${TYPE_ESCAPE_BASELINE.totalNonSeam}) 必须等于 files 之和 (${baselineFilesSum})`)
   const result = scanPrograms(loadPackPrograms())
   assert.ok(result.fileCount >= 90, `防空语料：只扫描到 ${result.fileCount} 个源文件（预期 >= 90）`)
@@ -768,24 +827,25 @@ test('semantic-guardrails：packages/deep-research-pack/src 领域语义门禁�
 
 test('semantic-guardrails：checks/lib/gates 零大小写敏感 .endsWith(".md") 与全仓文件锁双正本契约', () => {
   const gatesDir = join(ROOT, 'checks', 'lib', 'gates')
-  const gateFiles = readdirSync(gatesDir).filter((f) => f.endsWith('.mjs'))
+  const gateFiles = readdirSync(gatesDir).filter(f => f.endsWith('.mjs'))
   assert.ok(gateFiles.length >= 10, `防空语料：gates 核过少（${gateFiles.length}）`)
-  const badMd = []
+  const badMd: string[] = []
   for (const f of gateFiles) {
     const abs = join(gatesDir, f)
     const text = readFileSync(abs, 'utf8')
     const sf = ts.createSourceFile(abs, text, ts.ScriptTarget.Latest, true)
-    const walk = (n) => {
+    const walk = (n: ts.Node): void => {
       if (ts.isCallExpression(n)
         && ts.isPropertyAccessExpression(n.expression)
         && n.expression.name.text === 'endsWith'
-        && n.arguments.length === 1
-        && ts.isStringLiteral(n.arguments[0])
-        && n.arguments[0].text === '.md') {
-        const recv = n.expression.expression.getText(sf)
-        if (!/toLowerCase\(\)\s*$/.test(recv)) {
-          const lc = sf.getLineAndCharacterOfPosition(n.getStart(sf))
-          badMd.push(`checks/lib/gates/${f}:${lc.line + 1}`)
+        && n.arguments.length === 1) {
+        const arg0 = n.arguments[0]
+        if (arg0 !== undefined && ts.isStringLiteral(arg0) && arg0.text === '.md') {
+          const recv = n.expression.expression.getText(sf)
+          if (!/toLowerCase\(\)\s*$/.test(recv)) {
+            const lc = sf.getLineAndCharacterOfPosition(n.getStart(sf))
+            badMd.push(`checks/lib/gates/${f}:${lc.line + 1}`)
+          }
         }
       }
       ts.forEachChild(n, walk)
@@ -803,7 +863,7 @@ test('semantic-guardrails：checks/lib/gates 零大小写敏感 .endsWith(".md")
   assert.ok(/pid\s*<=\s*0|pid\s*>\s*0/.test(methodLock), 'method-library-io.ts 必须拒绝 pid <= 0 假活（BUG-617）')
 })
 
-test('semantic-guardrails 反证：四类变异注入必须各自转红（虚拟 TypeChecker 程序，不依赖正则）', () => {
+test('semantic-guardrails 反证：四类变异注入必须各自转红（虚拟 TypeChecker 程序，不依赖正则）', { timeout: 120_000 }, () => {
   // 1. 变量改名绕过正则的 RunView.hasFile / RunView.read
   const v1 = scanVirtualSource('src/client/mutated.ts', 'function f(renamed: RunView) { return renamed.hasFile("final.md") }')
   assert.equal(v1.issues.runViewBoundary.length, 1, '改名 RunView.hasFile 必须被 TypeChecker 捕获')
@@ -945,9 +1005,9 @@ test('semantic-guardrails 反证：四类变异注入必须各自转红（虚拟
   assert.equal(v18ok.issues.optionalPeerTopLevelImport.length, 0, '纯 import type optional peer 不得误伤')
 })
 
-test('semantic-guardrails 负例：readArtifact/deriveSteps/deriveBusinessBrief 非法组合编译期即红', () => {
+test('semantic-guardrails 负例：readArtifact/deriveSteps/deriveBusinessBrief 非法组合编译期即红', { timeout: 120_000 }, () => {
   const parsedClient = ts.parseJsonConfigFileContent(
-    ts.readConfigFile(join(PACK, 'tsconfig.client.json'), ts.sys.readFile).config,
+    ts.readConfigFile(join(PACK, 'tsconfig.client.json'), filePath => ts.sys.readFile(filePath)).config,
     ts.sys,
     PACK,
   )
@@ -974,33 +1034,38 @@ test('semantic-guardrails 负例：readArtifact/deriveSteps/deriveBusinessBrief 
       name: 'deriveSteps invalid StepSignal literal',
       code: [
         "import { deriveSteps } from '../lib/run/run-fold.js'",
-        "export function bad() {",
-        "  return deriveSteps({",
+        'export function bad() {',
+        '  return deriveSteps({',
         "    brief: 'bad', hitl1Pending: false, hasPlan: 'present',",
-        "    planNodeTotal: 0, planNodesDone: 0, findingsCount: 0,",
+        '    planNodeTotal: 0, planNodesDone: 0, findingsCount: 0,',
         "    evidenceRead: 'unknown', evidenceCount: 0, reviewState: 'absent', deliveredState: 'absent',",
-        "  })",
-        "}",
+        '  })',
+        '}',
       ].join('\n'),
     },
     {
       name: 'deriveBusinessBrief bound variant missing question',
       code: [
         "import { deriveBusinessBrief } from '../lib/run/brief-fold.js'",
-        "export function bad() {",
+        'export function bad() {',
         "  return deriveBusinessBrief({ kind: 'bound', brief: null, hitl: { kind: 'idle' } })",
-        "}",
+        '}',
       ].join('\n'),
     },
   ]
 
   const baseHost = ts.createCompilerHost(opts)
   for (const c of cases) {
-    const host = {
+    const host: ts.CompilerHost = {
       ...baseHost,
-      fileExists: (f) => f === virtualFile || baseHost.fileExists(f),
-      readFile: (f) => (f === virtualFile ? c.code : baseHost.readFile(f)),
-      getSourceFile: (f, lv, onErr, create) =>
+      fileExists: (f: string) => f === virtualFile || baseHost.fileExists(f),
+      readFile: (f: string) => (f === virtualFile ? c.code : baseHost.readFile(f)),
+      getSourceFile: (
+        f: string,
+        lv: Parameters<typeof baseHost.getSourceFile>[1],
+        onErr?: Parameters<typeof baseHost.getSourceFile>[2],
+        create?: Parameters<typeof baseHost.getSourceFile>[3],
+      ) =>
         f === virtualFile ? ts.createSourceFile(f, c.code, lv) : baseHost.getSourceFile(f, lv, onErr, create),
     }
     const program = ts.createProgram([...parsedClient.fileNames, virtualFile], opts, host)

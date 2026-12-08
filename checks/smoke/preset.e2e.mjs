@@ -116,7 +116,9 @@ const expectedSkills = (id) => id === 'lead'
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // RPC 正本 = lib/web-harness.makeRpc（原值逐字参数化：前缀 `smoke-`、AbortSignal 预算 15s、
 // 失败文案与 200 字符截断）
-const rpc = makeRpc({
+/** @type {(opts: { prefix: string, timeoutMs?: number | null, errorOf: (endpoint: string, body: { result?: { error?: { message?: string } } }) => string }) => ReturnType<typeof makeRpc>} */
+const createRpc = /** @type {(opts: { prefix: string, timeoutMs?: number | null, errorOf: (endpoint: string, body: { result?: { error?: { message?: string } } }) => string }) => ReturnType<typeof makeRpc>} */ (makeRpc);
+const rpc = createRpc({
   prefix: 'smoke-',
   timeoutMs: REQUEST_TIMEOUT_MS,
   errorOf: (endpoint, body) => `${endpoint} 失败: ${body?.result?.error?.message ?? JSON.stringify(body).slice(0, 200)}`,
@@ -269,10 +271,12 @@ try {
     if (typeof schema?.$schema !== 'string' || typeof xCordis !== 'object' || !Array.isArray(xCordis?.entries)) {
       throw new Error('--dump-config-schema 缺少 $schema 或 x-cordis.entries 元数据');
     }
-    /** @type {Map<string, any>} */
-    const entryByPath = new Map(xCordis.entries.map((/** @type {any} */ e) => [e?.path, e]));
-    /** @type {Map<string, any>} */
-    const entryById = new Map(xCordis.entries.map((/** @type {any} */ e) => [e?.id, e]));
+    /** @typedef {{ id?: string, path?: string, name?: string, status?: string }} CordisSchemaEntry */
+    /** @typedef {{ level?: string, path?: string, message?: string }} CordisSchemaDiagnostic */
+    /** @type {Map<string, CordisSchemaEntry>} */
+    const entryByPath = new Map(xCordis.entries.map((/** @type {CordisSchemaEntry} */ e) => [e?.path ?? '', e]));
+    /** @type {Map<string, CordisSchemaEntry>} */
+    const entryById = new Map(xCordis.entries.map((/** @type {CordisSchemaEntry} */ e) => [e?.id ?? '', e]));
     const expectedIds = [
       'research-fetch-fallback',
       'tool-present',
@@ -292,9 +296,10 @@ try {
     }
     // DSH 0.2.2-rc.5 对所有 @deepseek-ai/dsh-agent-preset（含 web-app 自带 preset-standard 等）固定报
     // `unrecognized Loader tree carrier`，导致 complete=false / exit=1；其余诊断与本包条目必须严格为零。
+    /** @type {CordisSchemaDiagnostic[]} */
     const diags = Array.isArray(xCordis.diagnostics) ? xCordis.diagnostics : [];
-    const badDiags = diags.filter((/** @type {any} */ d) => {
-      const target = entryByPath.get(d?.path);
+    const badDiags = diags.filter((d) => {
+      const target = d?.path !== undefined ? entryByPath.get(d.path) : undefined;
       if (typeof target?.name === 'string' && target.name.startsWith('dsh-deep-research-pack')) return true;
       if (d?.level !== 'error') return false;
       const isKnownPresetTreeQuirk = target?.name === '@deepseek-ai/dsh-agent-preset'
@@ -303,7 +308,7 @@ try {
       return !isKnownPresetTreeQuirk;
     });
     if (badDiags.length > 0) {
-      throw new Error(`schema 存在本包或非预期错误诊断：${badDiags.map((/** @type {any} */ d) => `${d.level}:${d.path ?? ''}:${entryByPath.get(d?.path)?.id ?? '?'}:${d.message}`).join('; ')}`);
+      throw new Error(`schema 存在本包或非预期错误诊断：${badDiags.map((d) => `${d.level}:${d.path ?? ''}:${(d?.path !== undefined ? entryByPath.get(d.path)?.id : undefined) ?? '?'}:${d.message}`).join('; ')}`);
     }
     if (xCordis.complete === true && res.status !== 0) {
       throw new Error(`complete=true 但 exit=${res.status}: ${String(res.stderr ?? '').slice(-300)}`);

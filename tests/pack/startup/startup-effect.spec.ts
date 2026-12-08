@@ -24,7 +24,7 @@ const makeCtx = () => {
   ctx.provide('workspaceRegistry', stubAs<Context['workspaceRegistry']>({
     create: async (path: string) => {
       registryPaths.push(path)
-      await new Promise((resolve) => setTimeout(resolve, 15))
+      await new Promise(resolve => setTimeout(resolve, 15))
       return stubAs<Awaited<ReturnType<Context['workspaceRegistry']['create']>>>({ path })
     },
   }))
@@ -50,7 +50,7 @@ test('apply 走 ctx.effect；dispose 后不再建会话（登记已发生，会�
     apply(ctx)
     assert.equal(effectSpy.mock.calls.length, 1, 'apply 必须只注册一个 effect')
     await ctx.fiber.dispose() // 模拟 HMR/dispose：abort 在途动作
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    await new Promise(resolve => setTimeout(resolve, 50))
     assert.equal(registryPaths.length, 1, '工作区登记可以已发生（它先于取消点）')
     assert.deepEqual(sessionCreates, [], '取消后不得再建会话——重复 apply 不能多开')
   } finally {

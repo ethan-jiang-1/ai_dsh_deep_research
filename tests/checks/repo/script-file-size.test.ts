@@ -2,14 +2,14 @@
 //
 // 目的不是追求小文件，而是让“新 god script”必须显式登记；例外是已登记的债务，不是豁免先例。
 // 反证：新增一个 >500 行的 checks/ 文件不登记 → 红；把已登记债务缩到 ≤500 行 → 也红（提醒删例外）。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { dirname, join, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
-const ROOTS = ['checks', 'tools', 'probes'].map((r) => join(ROOT, r))
+const ROOTS = ['checks', 'tools', 'probes'].map(r => join(ROOT, r))
 const CAP = 550
 const EXCEPTIONS = {
   'checks/lib/harness/gates-cases.mjs': '门禁注入案例表（数据表，不是控制流）',
@@ -17,7 +17,7 @@ const EXCEPTIONS = {
   'checks/smoke/snapshot-replay.entry.mjs': '回放冒烟唯一执行入口：A/B/C 三层 + pin 还原前置 + 场景世界树终态比对。拆成 A/C 壳会让"场景声明→三层判据→退出码"的 verdict 契约分裂（拆出去的部分仍要共享 run lock/端口/录制品路径）；超限债务登记于此，拆分候选 = 把 C 渲染层外移成 support 件',
 }
 
-const walk = (dir) => readdirSync(dir).flatMap((name) => {
+const walk = (dir: string): string[] => readdirSync(dir).flatMap((name) => {
   const path = join(dir, name)
   return statSync(path).isDirectory() ? walk(path) : (name.endsWith('.mjs') ? [path] : [])
 })

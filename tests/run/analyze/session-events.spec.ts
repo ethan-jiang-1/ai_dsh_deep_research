@@ -3,7 +3,7 @@
 // teammate 标题反证（2026-10-21 卫生轮 维度6 件⑤，红先行）：readableTitle 未实现时本节
 // import 即红；还原后绿。背景：teammate 会话标题 = harness 兜底截断的 system-reminder
 // 原文（`<system-reminder> You are teammate "crit` 式），前缀噪声盖掉 teammate 名。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import {
   eventSummary, eventClock, formatEventLine, filterEvents, tailEvents, textOfContent, readableTitle, stuckOf,
@@ -35,10 +35,19 @@ test('filterEvents：type 子串 + grep 大小写不敏感；空筛选原样', (
     { type: 'assistant/message', data: { message: { content: [{ type: 'text', text: 'Report READY' }] } } },
     { type: 'turn/end', data: { reason: { kind: 'error' } } },
   ]
+  const eventTypes = (opts?: { type?: string; grep?: string }): string[] => {
+    const filtered: ReadonlyArray<unknown> = filterEvents(events, opts)
+    return filtered.map((e) => {
+      if (typeof e !== 'object' || e === null || !('type' in e) || typeof e.type !== 'string') {
+        assert.fail('expected filtered event to have string type')
+      }
+      return e.type
+    })
+  }
   assert.equal(filterEvents(events).length, 3)
-  assert.deepEqual(filterEvents(events, { type: 'tool' }).map((e) => e.type), ['tool/call'])
-  assert.deepEqual(filterEvents(events, { grep: 'ready' }).map((e) => e.type), ['assistant/message'])
-  assert.deepEqual(filterEvents(events, { type: 'turn', grep: 'error' }).map((e) => e.type), ['turn/end'])
+  assert.deepEqual(eventTypes({ type: 'tool' }), ['tool/call'])
+  assert.deepEqual(eventTypes({ grep: 'ready' }), ['assistant/message'])
+  assert.deepEqual(eventTypes({ type: 'turn', grep: 'error' }), ['turn/end'])
 })
 
 test('tailEvents：N 条尾部、负数/非数原样；不修改入参', () => {
@@ -74,26 +83,26 @@ test('stuckOf：开回合 + 静默超阈 → stuck；无开回合/未超阈/空�
   const events = [
     { type: 'turn/start', time: t0, data: { turn: 3 } },
     { type: 'tool/call', time: t0 + 1_000, data: { name: 'web_search' } },
-  ];
-  assert.equal(stuckOf(events, t0 + 5 * 60_000, 20 * 60_000).stuck, false, '未超阈 = active');
-  const stuck = stuckOf(events, t0 + 30 * 60_000, 20 * 60_000);
-  assert.equal(stuck.stuck, true);
-  assert.equal(stuck.openTurn, 3);
-  assert.equal(stuck.reason, 'open-turn-idle');
+  ]
+  assert.equal(stuckOf(events, t0 + 5 * 60_000, 20 * 60_000).stuck, false, '未超阈 = active')
+  const stuck = stuckOf(events, t0 + 30 * 60_000, 20 * 60_000)
+  assert.equal(stuck.stuck, true)
+  assert.equal(stuck.openTurn, 3)
+  assert.equal(stuck.reason, 'open-turn-idle')
 
-  const closed = [...events, { type: 'turn/end', time: t0 + 2_000, data: { turn: 3 } }];
-  assert.equal(stuckOf(closed, t0 + 60 * 60_000, 20 * 60_000).stuck, false, '回合已闭合不报');
-  assert.equal(stuckOf([], Date.now(), 1).reason, 'no-events');
-});
+  const closed = [...events, { type: 'turn/end', time: t0 + 2_000, data: { turn: 3 } }]
+  assert.equal(stuckOf(closed, t0 + 60 * 60_000, 20 * 60_000).stuck, false, '回合已闭合不报')
+  assert.equal(stuckOf([], Date.now(), 1).reason, 'no-events')
+})
 
 test('stuckOf：缺失 time 的事件不参与，末事件用最后一条合法时间', () => {
-  const t0 = 2_000_000;
+  const t0 = 2_000_000
   const events = [
     { type: 'turn/start', time: t0, data: { turn: 1 } },
     { type: 'assistant/message', data: { message: { content: [] } } },
     { type: 'tool/call', time: t0 + 1_000, data: { name: 'x' } },
-  ];
-  const verdict = stuckOf(events, t0 + 21 * 60_000, 20 * 60_000);
-  assert.equal(verdict.stuck, true);
-  assert.equal(verdict.lastType, 'tool/call');
-});
+  ]
+  const verdict = stuckOf(events, t0 + 21 * 60_000, 20 * 60_000)
+  assert.equal(verdict.stuck, true)
+  assert.equal(verdict.lastType, 'tool/call')
+})

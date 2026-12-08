@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const PRESETS = join(ROOT, 'packages', 'deep-research-pack', 'presets')
-const read = (rel) => readFileSync(join(ROOT, rel), 'utf8')
+const read = (rel: string) => readFileSync(join(ROOT, rel), 'utf8')
 
 /** 盘上全部角色 skill（`presets/<role>/skills/<name>/SKILL.md`），返回 [{name, role, dir}]。 */
 function skillsOnDisk() {
@@ -35,9 +35,9 @@ function skillsOnDisk() {
 test('L3-1：六个生命周期环节在映射表里各有落点行', () => {
   const text = read('docs/contracts/methodology-mapping.md')
   const stages = ['立项对齐', '广度侦察', '深度挖掘', '综合写作', '质量把关', '审阅交付']
-  const rows = text.split('\n').filter((l) => l.startsWith('|'))
+  const rows = text.split('\n').filter(l => l.startsWith('|'))
   assert.ok(rows.length >= 10, `映射表行数异常少（${rows.length}）——防空语料`)
-  const missing = stages.filter((stage) => !rows.some((row) => row.includes(stage)))
+  const missing = stages.filter(stage => !rows.some(row => row.includes(stage)))
   assert.deepEqual(missing, [], `映射表缺生命周期环节的落点行：${missing.join('、')}`)
 })
 
@@ -45,8 +45,8 @@ test('L3-1：盘上每个角色 skill 都在映射表登记了落点（新 skill
   const text = read('docs/contracts/methodology-mapping.md')
   const skills = skillsOnDisk()
   assert.ok(skills.length >= 8, `防空语料：盘上 skill 过少（${skills.length}）`)
-  const missing = skills.filter((s) => !text.includes(`\`${s.name}\``) && !text.includes(s.name))
-    .map((s) => `${s.role}/${s.name}`)
+  const missing = skills.filter(s => !text.includes(`\`${s.name}\``) && !text.includes(s.name))
+    .map(s => `${s.role}/${s.name}`)
   assert.deepEqual(missing, [],
     `以下 skill 在 L3 映射表里没有落点（判据 1 要求每个环节的载体可追溯）：${missing.join('、')}`
     + '——若它是新机制，补一行"codex 环节 / 本插件载体 / 状态"；若它属既有环节，把名字写进该行的载体列')

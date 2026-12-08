@@ -1,11 +1,11 @@
 # asset-ledger/ · 测试资产组合账
 
 > 组宪章：`ledger.json` 由 [tools/record/record-asset-ledger.mjs](../../../tools/record/record-asset-ledger.mjs) 生成，
-> 消费 = [asset-ledger.test.mjs](../../checks/test-infra/asset-ledger.test.mjs) 与 [guard-ledger.test.mjs](../../checks/test-infra/guard-ledger.test.mjs)（双向对账，漂移或矛盾 = 红）。
+> 消费 = [asset-ledger.test.ts](../../checks/test-infra/asset-ledger.test.ts) 与 [guard-ledger.test.ts](../../checks/test-infra/guard-ledger.test.ts)（双向对账，漂移或矛盾 = 红）。
 
 ## 口径
 
-每个 `tests/**/*.spec.mjs` + `tests/checks/*/*.test.mjs` 一条：
+每个 `tests/**/*.spec.{ts,tsx}` + `tests/checks/*/*.test.ts` 一条：
 `path / domain / lane / class / cost / uniqueClaim / oracleType / sunset`。
 
 - `class`：`check-gate`（`tests/checks/`）、`vendor-compat`（`tests/vendor/`）、`contract`（`tests/contracts/`）、`unit-pure`（其余进程内单测）。

@@ -23,7 +23,7 @@ Status: implemented
    `sections.source`（信息源策略句），而专门写给用户的那句短话只进模型面、面板从不显示；
    面板是**用户面**，显示的就该是为用户写的那句，四分区详情仍在详情弹窗（不丢信息）。
    三处同钉防漂移：客户端 `BUILTIN_PREFERENCES[].summary` ↔ skill 表第 2 列 ↔ 测试期望
-   （[tests/cockpit/library-fold.spec.mjs](../../../tests/cockpit/lib/method-library/library-fold.spec.mjs)，任一侧改字即红）；
+   （[tests/cockpit/library-fold.spec.mjs](../../../tests/cockpit/lib/method-library/library-fold.spec.ts)，任一侧改字即红）；
 5. **库格式升级到四字段**（`- 找来源:` / `- 怎么核实:` / `- 报告怎么写:` / `- 不承诺:`）——
    旧格式（`调查要求`/`适用说明`）只读兼容进 `legacyText`，Lead 编辑该条时顺手迁移，
    不做批量迁移脚本；

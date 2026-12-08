@@ -24,24 +24,24 @@
 // 负例留证 2026-10-21：把 toolCall 产出的 type 改错值（'tool/call' → 'tool/callx'）→
 // 消费测试（hitl-fold / hitl-provenance / bundle-bind 等）当场红——工厂输出被消费方真读
 // 真判，不是构造完就绿；还原 → 全绿（tests/AGENTS「改夹具应预期变红」的同族证据）。
-import { writeFileSync } from 'node:fs';
-import { zstdCompressSync } from 'node:zlib';
-import { sessionFormatCatalog } from '../../vendor/dsh/packages/session/session-format-catalog/src/index.ts';
-import type { SessionFormatEvent, SessionFormatJsonValue } from '../../vendor/dsh/packages/session/session-format/src/index.ts';
+import { writeFileSync } from 'node:fs'
+import { zstdCompressSync } from 'node:zlib'
+import { sessionFormatCatalog } from '../../vendor/dsh/packages/session/session-format-catalog/src/index.ts'
+import type { SessionFormatEvent, SessionFormatJsonValue } from '../../vendor/dsh/packages/session/session-format/src/index.ts'
 
-export { sessionFormatCatalog };
+export { sessionFormatCatalog }
 
 export type CanonicalEventEnvelope = {
-  readonly type: string;
-  readonly seq: number;
-  readonly time: number;
-  readonly data: { readonly [key: string]: SessionFormatJsonValue };
-};
+  readonly type: string
+  readonly seq: number
+  readonly time: number
+  readonly data: { readonly [key: string]: SessionFormatJsonValue }
+}
 
 /** 使用真实 `vendor/dsh` 当前版本（V4）`sessionFormatCatalog.encodeCurrentEvent` 校验事件符合官方线协议（不合法即抛 `SessionFormatError`）。 */
 export function assertCanonicalEvent<T extends SessionFormatEvent>(event: T): T {
-  sessionFormatCatalog.encodeCurrentEvent(event);
-  return event;
+  sessionFormatCatalog.encodeCurrentEvent(event)
+  return event
 }
 
 /** 构造并通过官方线协议校验的 `turn/start` 事件。 */
@@ -51,28 +51,28 @@ export function canonicalTurnStart(opts: { readonly seq?: number; readonly time:
     seq: opts.seq ?? 1,
     time: opts.time,
     data: { turn: opts.turn ?? 1 },
-  });
+  })
 }
 
 /** 构造并通过官方线协议校验的 `turn/end` 事件。 */
 export function canonicalTurnEnd(opts: {
-  readonly seq?: number;
-  readonly time: number;
-  readonly turn?: number;
+  readonly seq?: number
+  readonly time: number
+  readonly turn?: number
   readonly reason:
     | { readonly kind: 'completed' | 'blocked' | 'max-tokens' | 'interrupted' }
-    | { readonly kind: 'error'; readonly error: { readonly message: string; readonly code: string; readonly status?: number } };
+    | { readonly kind: 'error'; readonly error: { readonly message: string; readonly code: string; readonly status?: number } }
 }): CanonicalEventEnvelope {
   const reason: { readonly [key: string]: SessionFormatJsonValue } = opts.reason.kind === 'error'
     ? {
-        kind: 'error',
-        error: {
-          message: opts.reason.error.message,
-          code: opts.reason.error.code,
-          ...(opts.reason.error.status !== undefined ? { status: opts.reason.error.status } : {}),
-        },
-      }
-    : { kind: opts.reason.kind };
+      kind: 'error',
+      error: {
+        message: opts.reason.error.message,
+        code: opts.reason.error.code,
+        ...(opts.reason.error.status !== undefined ? { status: opts.reason.error.status } : {}),
+      },
+    }
+    : { kind: opts.reason.kind }
   return assertCanonicalEvent({
     type: 'turn/end',
     seq: opts.seq ?? 2,
@@ -81,38 +81,48 @@ export function canonicalTurnEnd(opts: {
       turn: opts.turn ?? 1,
       reason,
     },
-  });
+  })
 }
 
 /** 构造并通过官方线协议校验的 `step/start` 事件。 */
-export function canonicalStepStart(opts: { readonly seq?: number; readonly time: number; readonly turn?: number; readonly step?: number }): CanonicalEventEnvelope {
+export function canonicalStepStart(opts: {
+  readonly seq?: number
+  readonly time: number
+  readonly turn?: number
+  readonly step?: number
+}): CanonicalEventEnvelope {
   return assertCanonicalEvent({
     type: 'step/start',
     seq: opts.seq ?? 1,
     time: opts.time,
     data: { turn: opts.turn ?? 1, step: opts.step ?? 1 },
-  });
+  })
 }
 
 /** 构造并通过官方线协议校验的 `step/end` 事件。 */
-export function canonicalStepEnd(opts: { readonly seq?: number; readonly time: number; readonly turn?: number; readonly step?: number }): CanonicalEventEnvelope {
+export function canonicalStepEnd(opts: {
+  readonly seq?: number
+  readonly time: number
+  readonly turn?: number
+  readonly step?: number
+}): CanonicalEventEnvelope {
   return assertCanonicalEvent({
     type: 'step/end',
     seq: opts.seq ?? 2,
     time: opts.time,
     data: { turn: opts.turn ?? 1, step: opts.step ?? 1 },
-  });
+  })
 }
 
 /** 构造并通过官方线协议校验的 `tool/call` 事件。 */
 export function canonicalToolCall(opts: {
-  readonly seq?: number;
-  readonly time: number;
-  readonly turn?: number;
-  readonly step?: number;
-  readonly callId: string;
-  readonly name: string;
-  readonly argumentsJson?: string;
+  readonly seq?: number
+  readonly time: number
+  readonly turn?: number
+  readonly step?: number
+  readonly callId: string
+  readonly name: string
+  readonly argumentsJson?: string
 }): CanonicalEventEnvelope {
   return assertCanonicalEvent({
     type: 'tool/call',
@@ -125,27 +135,27 @@ export function canonicalToolCall(opts: {
       name: opts.name,
       arguments: opts.argumentsJson ?? '{}',
     },
-  });
+  })
 }
 
 /**
  * 构造并通过官方 V4 线协议校验的 `tool/result` 事件（DSH 0.2.2 一等 `role: 'tool'` 消息，扁平 `content`、`toolCallId`、`message.isError`）。
  */
 export function canonicalToolResult(opts: {
-  readonly seq?: number;
-  readonly time: number;
-  readonly turn?: number;
-  readonly step?: number;
-  readonly messageId?: string;
-  readonly callId: string;
-  readonly text?: string;
-  readonly contentBlocks?: readonly { readonly [key: string]: SessionFormatJsonValue }[];
-  readonly isError?: boolean;
-  readonly error?: { readonly name: string; readonly code: string };
+  readonly seq?: number
+  readonly time: number
+  readonly turn?: number
+  readonly step?: number
+  readonly messageId?: string
+  readonly callId: string
+  readonly text?: string
+  readonly contentBlocks?: readonly { readonly [key: string]: SessionFormatJsonValue }[]
+  readonly isError?: boolean
+  readonly error?: { readonly name: string; readonly code: string }
 }): CanonicalEventEnvelope {
   const innerContent: SessionFormatJsonValue[] = opts.contentBlocks !== undefined
     ? [...opts.contentBlocks]
-    : (opts.text !== undefined ? [{ type: 'text', text: opts.text }] : []);
+    : (opts.text !== undefined ? [{ type: 'text', text: opts.text }] : [])
   const message: { [key: string]: SessionFormatJsonValue } = {
     id: opts.messageId ?? `m-${opts.callId}`,
     role: 'tool',
@@ -153,34 +163,34 @@ export function canonicalToolResult(opts: {
     content: innerContent,
     source: { kind: 'tool', callId: opts.callId },
     ...(opts.isError !== undefined ? { isError: opts.isError } : {}),
-  };
+  }
   const data: { [key: string]: SessionFormatJsonValue } = {
     turn: opts.turn ?? 1,
     step: opts.step ?? 1,
     message,
     ...(opts.error !== undefined ? { error: { name: opts.error.name, code: opts.error.code } } : {}),
-  };
+  }
   return assertCanonicalEvent({
     type: 'tool/result',
     seq: opts.seq ?? 3,
     time: opts.time,
     data,
-  });
+  })
 }
 
 /** 构造并通过官方线协议校验的 `llm/retry` 事件。 */
 export function canonicalLlmRetry(opts: {
-  readonly seq?: number;
-  readonly time: number;
-  readonly turn?: number;
-  readonly step?: number;
-  readonly retryId?: string;
-  readonly provider?: string;
-  readonly retry?: number;
-  readonly maxRetries?: number;
-  readonly delayMs?: number;
-  readonly message: string;
-  readonly code: string;
+  readonly seq?: number
+  readonly time: number
+  readonly turn?: number
+  readonly step?: number
+  readonly retryId?: string
+  readonly provider?: string
+  readonly retry?: number
+  readonly maxRetries?: number
+  readonly delayMs?: number
+  readonly message: string
+  readonly code: string
 }): CanonicalEventEnvelope {
   return assertCanonicalEvent({
     type: 'llm/retry',
@@ -198,54 +208,54 @@ export function canonicalLlmRetry(opts: {
       delayMs: opts.delayMs ?? 1000,
       failure: { message: opts.message, code: opts.code },
     },
-  });
+  })
 }
 
 export interface ToolCallOptions {
-  name?: string;
-  callId?: string;
-  arguments?: unknown;
-  time?: number | string;
+  name?: string
+  callId?: string
+  arguments?: unknown
+  time?: number | string
 }
 
 export interface ToolResultOptions {
-  callId?: string;
-  text?: string;
-  isError?: boolean;
-  error?: unknown;
-  time?: number | string;
+  callId?: string
+  text?: string
+  isError?: boolean
+  error?: unknown
+  time?: number | string
 }
 
 /** tool/call 事件（wire 正本见文件头注）。arguments 传对象 → JSON 字符串；传字符串原样
  *  （坏 JSON 负例形态，如 '{"path":"drt_probe/que'）；缺席则不带 arguments 键。
  *  callId / time 同理按需在场。 */
 export function toolCall({ name, callId, arguments: args, time }: ToolCallOptions = {}) {
-  const data: { callId?: string; name?: string; arguments?: string } = {};
-  if (callId !== undefined) data.callId = callId;
-  if (name !== undefined) data.name = name;
-  if (args !== undefined) data.arguments = typeof args === 'string' ? args : JSON.stringify(args);
-  return { type: 'tool/call' as const, ...(time !== undefined ? { time } : {}), data };
+  const data: { callId?: string; name?: string; arguments?: string } = {}
+  if (callId !== undefined) data.callId = callId
+  if (name !== undefined) data.name = name
+  if (args !== undefined) data.arguments = typeof args === 'string' ? args : JSON.stringify(args)
+  return { type: 'tool/call' as const, ...(time !== undefined ? { time } : {}), data }
 }
 
 /** tool/result 事件（v4 形态；v3 代形态留在调用方——见文件头注）。text 即 content[0].text
  *  原文（要嵌 JSON 载荷的调用方自己 JSON.stringify 后传入）；isError / error / time 按需。 */
 export function toolResult({ callId, text, isError, error, time }: ToolResultOptions = {}) {
   const message: {
-    role: 'tool';
-    toolCallId?: string;
-    isError?: boolean;
-    content: Array<{ type: 'text'; text: string | undefined }>;
-  } = { role: 'tool', ...(callId !== undefined ? { toolCallId: callId } : {}), content: [{ type: 'text', text }] };
-  if (isError) message.isError = true;
-  const data: { message: typeof message; error?: unknown } = { message };
-  if (error !== undefined) data.error = error;
-  return { type: 'tool/result' as const, ...(time !== undefined ? { time } : {}), data };
+    role: 'tool'
+    toolCallId?: string
+    isError?: boolean
+    content: Array<{ type: 'text'; text: string | undefined }>
+  } = { role: 'tool', ...(callId !== undefined ? { toolCallId: callId } : {}), content: [{ type: 'text', text }] }
+  if (isError) message.isError = true
+  const data: { message: typeof message; error?: unknown } = { message }
+  if (error !== undefined) data.error = error
+  return { type: 'tool/result' as const, ...(time !== undefined ? { time } : {}), data }
 }
 
 /** 单个 zstd 帧：payload = JSONL 文本（string，调用方自理行尾 '\n'）或整段 Buffer（夹具
  *  字节流原样成帧）。特参压缩（checksum 旗标等）直接用 node:zlib——那是测试主语。 */
 export function zstdFrame(payload: string | Buffer): Buffer {
-  return zstdCompressSync(typeof payload === 'string' ? Buffer.from(payload) : payload);
+  return zstdCompressSync(typeof payload === 'string' ? Buffer.from(payload) : payload)
 }
 
 /** zstd 多帧日志文件（vendor 会话日志的 append 形态：一次写入 = 一帧，逐帧拼接）。
@@ -254,9 +264,9 @@ export function zstdFrame(payload: string | Buffer): Buffer {
  *  （原始字节帧——调用方自造的截断帧/坏尾帧原样入列）。返回 filePath 便于链式取用。 */
 export function writeZstdLog(filePath: string, frames: Array<string | Buffer | ReadonlyArray<unknown>>): string {
   writeFileSync(filePath, Buffer.concat(frames.map((fr) => {
-    if (Buffer.isBuffer(fr)) return fr;
-    if (typeof fr === 'string') return zstdFrame(fr);
-    return zstdFrame(`${fr.map((line) => (typeof line === 'string' ? line : JSON.stringify(line))).join('\n')}\n`);
-  })));
-  return filePath;
+    if (Buffer.isBuffer(fr)) return fr
+    if (typeof fr === 'string') return zstdFrame(fr)
+    return zstdFrame(`${fr.map(line => (typeof line === 'string' ? line : JSON.stringify(line))).join('\n')}\n`)
+  })))
+  return filePath
 }

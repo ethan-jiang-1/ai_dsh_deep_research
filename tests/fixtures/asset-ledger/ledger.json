@@ -3,7 +3,7 @@
   "note": "组合账：lane/class/cost/uniqueClaim/oracleType/sunset；oracleType 由 AST 推导（禁手写 OVERRIDES）；self-referential = 下一轮迁移面；覆盖由 tests/checks/test-infra/asset-ledger.test 重算对账。",
   "assets": [
     {
-      "path": "tests/checks/analyze/evaluation-contract.test.mjs",
+      "path": "tests/checks/analyze/evaluation-contract.test.ts",
       "domain": "checks",
       "lane": "checks",
       "class": "check-gate",
@@ -13,7 +13,7 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
-      "path": "tests/checks/channel/profile-guard.test.mjs",
+      "path": "tests/checks/channel/profile-guard.test.ts",
       "domain": "checks",
       "lane": "checks",
       "class": "check-gate",
@@ -23,7 +23,7 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
-      "path": "tests/checks/channel/rebuild-guard.test.mjs",
+      "path": "tests/checks/channel/rebuild-guard.test.ts",
       "domain": "checks",
       "lane": "checks",
       "class": "check-gate",
@@ -33,7 +33,7 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
-      "path": "tests/checks/channel/start-lock.test.mjs",
+      "path": "tests/checks/channel/start-lock.test.ts",
       "domain": "checks",
       "lane": "checks",
       "class": "check-gate",
@@ -43,7 +43,7 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
-      "path": "tests/checks/harness/change-scope-route.test.mjs",
+      "path": "tests/checks/harness/change-scope-route.test.ts",
       "domain": "checks",
       "lane": "checks",
       "class": "check-gate",
@@ -53,7 +53,7 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
-      "path": "tests/checks/harness/clean-room-policy.test.mjs",
+      "path": "tests/checks/harness/clean-room-policy.test.ts",
       "domain": "checks",
       "lane": "checks",
       "class": "check-gate",
@@ -63,7 +63,7 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
-      "path": "tests/checks/harness/probe-port-policy.test.mjs",
+      "path": "tests/checks/harness/probe-port-policy.test.ts",
       "domain": "checks",
       "lane": "checks",
       "class": "check-gate",
@@ -73,7 +73,7 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
-      "path": "tests/checks/harness/role-picker.test.mjs",
+      "path": "tests/checks/harness/role-picker.test.ts",
       "domain": "checks",
       "lane": "checks",
       "class": "check-gate",
@@ -83,7 +83,7 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
-      "path": "tests/checks/harness/snapshot-readonly.test.mjs",
+      "path": "tests/checks/harness/snapshot-readonly.test.ts",
       "domain": "checks",
       "lane": "checks",
       "class": "check-gate",
@@ -93,7 +93,7 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
-      "path": "tests/checks/harness/verify-gates.test.mjs",
+      "path": "tests/checks/harness/verify-gates.test.ts",
       "domain": "checks",
       "lane": "checks",
       "class": "check-gate",
@@ -103,7 +103,7 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
-      "path": "tests/checks/harness/write-boundary.test.mjs",
+      "path": "tests/checks/harness/write-boundary.test.ts",
       "domain": "checks",
       "lane": "checks",
       "class": "check-gate",
@@ -113,7 +113,7 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
-      "path": "tests/checks/repo/backlog-liveness.test.mjs",
+      "path": "tests/checks/repo/backlog-liveness.test.ts",
       "domain": "checks",
       "lane": "checks",
       "class": "check-gate",
@@ -123,7 +123,7 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
-      "path": "tests/checks/repo/cjk-source.test.mjs",
+      "path": "tests/checks/repo/cjk-source.test.ts",
       "domain": "checks",
       "lane": "checks",
       "class": "check-gate",
@@ -133,7 +133,7 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
-      "path": "tests/checks/repo/client-domain-graph.test.mjs",
+      "path": "tests/checks/repo/client-domain-graph.test.ts",
       "domain": "checks",
       "lane": "checks",
       "class": "check-gate",
@@ -143,7 +143,7 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
-      "path": "tests/checks/repo/client-effect-return.test.mjs",
+      "path": "tests/checks/repo/client-effect-return.test.ts",
       "domain": "checks",
       "lane": "checks",
       "class": "check-gate",
@@ -153,7 +153,7 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
-      "path": "tests/checks/repo/client-load-same-source.test.mjs",
+      "path": "tests/checks/repo/client-load-same-source.test.ts",
       "domain": "checks",
       "lane": "checks",
       "class": "check-gate",
@@ -163,7 +163,7 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
-      "path": "tests/checks/repo/doc-counts.test.mjs",
+      "path": "tests/checks/repo/doc-counts.test.ts",
       "domain": "checks",
       "lane": "checks",
       "class": "check-gate",
@@ -173,7 +173,7 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
-      "path": "tests/checks/repo/doc-prose-paths.test.mjs",
+      "path": "tests/checks/repo/doc-prose-paths.test.ts",
       "domain": "checks",
       "lane": "checks",
       "class": "check-gate",
@@ -183,7 +183,7 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
-      "path": "tests/checks/repo/docs-consistency.test.mjs",
+      "path": "tests/checks/repo/docs-consistency.test.ts",
       "domain": "checks",
       "lane": "checks",
       "class": "check-gate",
@@ -193,7 +193,7 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
-      "path": "tests/checks/repo/docs-reference.test.mjs",
+      "path": "tests/checks/repo/docs-reference.test.ts",
       "domain": "checks",
       "lane": "checks",
       "class": "check-gate",
@@ -203,7 +203,7 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
-      "path": "tests/checks/repo/escape-ledger.test.mjs",
+      "path": "tests/checks/repo/escape-ledger.test.ts",
       "domain": "checks",
       "lane": "checks",
       "class": "check-gate",
@@ -213,7 +213,7 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
-      "path": "tests/checks/repo/export-jsdoc.test.mjs",
+      "path": "tests/checks/repo/export-jsdoc.test.ts",
       "domain": "checks",
       "lane": "checks",
       "class": "check-gate",
@@ -223,7 +223,7 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
-      "path": "tests/checks/repo/fix-evidence.test.mjs",
+      "path": "tests/checks/repo/fix-evidence.test.ts",
       "domain": "checks",
       "lane": "checks",
       "class": "check-gate",
@@ -233,7 +233,7 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
-      "path": "tests/checks/repo/generated-artifacts.test.mjs",
+      "path": "tests/checks/repo/generated-artifacts.test.ts",
       "domain": "checks",
       "lane": "checks",
       "class": "check-gate",
@@ -243,7 +243,7 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
-      "path": "tests/checks/repo/hitl-answer-custom-order.test.mjs",
+      "path": "tests/checks/repo/hitl-answer-custom-order.test.ts",
       "domain": "checks",
       "lane": "checks",
       "class": "check-gate",
@@ -253,7 +253,7 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
-      "path": "tests/checks/repo/install-copies.test.mjs",
+      "path": "tests/checks/repo/install-copies.test.ts",
       "domain": "checks",
       "lane": "checks",
       "class": "check-gate",
@@ -263,7 +263,7 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
-      "path": "tests/checks/repo/isolation-preload.test.mjs",
+      "path": "tests/checks/repo/isolation-preload.test.ts",
       "domain": "checks",
       "lane": "checks",
       "class": "check-gate",
@@ -273,7 +273,7 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
-      "path": "tests/checks/repo/language-discipline.test.mjs",
+      "path": "tests/checks/repo/language-discipline.test.ts",
       "domain": "checks",
       "lane": "checks",
       "class": "check-gate",
@@ -283,7 +283,7 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
-      "path": "tests/checks/repo/navigability-contract.test.mjs",
+      "path": "tests/checks/repo/navigability-contract.test.ts",
       "domain": "checks",
       "lane": "checks",
       "class": "check-gate",
@@ -293,7 +293,7 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
-      "path": "tests/checks/repo/no-unknown-casts.test.mjs",
+      "path": "tests/checks/repo/no-unknown-casts.test.ts",
       "domain": "checks",
       "lane": "checks",
       "class": "check-gate",
@@ -303,7 +303,7 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
-      "path": "tests/checks/repo/no-unused-code.test.mjs",
+      "path": "tests/checks/repo/no-unused-code.test.ts",
       "domain": "checks",
       "lane": "checks",
       "class": "check-gate",
@@ -313,7 +313,7 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
-      "path": "tests/checks/repo/note-owner.test.mjs",
+      "path": "tests/checks/repo/note-owner.test.ts",
       "domain": "checks",
       "lane": "checks",
       "class": "check-gate",
@@ -323,7 +323,7 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
-      "path": "tests/checks/repo/note-paths.test.mjs",
+      "path": "tests/checks/repo/note-paths.test.ts",
       "domain": "checks",
       "lane": "checks",
       "class": "check-gate",
@@ -333,7 +333,7 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
-      "path": "tests/checks/repo/note-tree.test.mjs",
+      "path": "tests/checks/repo/note-tree.test.ts",
       "domain": "checks",
       "lane": "checks",
       "class": "check-gate",
@@ -343,7 +343,7 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
-      "path": "tests/checks/repo/pack-deps.test.mjs",
+      "path": "tests/checks/repo/pack-deps.test.ts",
       "domain": "checks",
       "lane": "checks",
       "class": "check-gate",
@@ -353,7 +353,7 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
-      "path": "tests/checks/repo/publish-manifest.test.mjs",
+      "path": "tests/checks/repo/publish-manifest.test.ts",
       "domain": "checks",
       "lane": "checks",
       "class": "check-gate",
@@ -363,7 +363,7 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
-      "path": "tests/checks/repo/readme-manual-commands.test.mjs",
+      "path": "tests/checks/repo/readme-manual-commands.test.ts",
       "domain": "checks",
       "lane": "checks",
       "class": "check-gate",
@@ -373,7 +373,7 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
-      "path": "tests/checks/repo/redirect-ledger.test.mjs",
+      "path": "tests/checks/repo/redirect-ledger.test.ts",
       "domain": "checks",
       "lane": "checks",
       "class": "check-gate",
@@ -383,17 +383,17 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
-      "path": "tests/checks/repo/release-anchor.test.mjs",
+      "path": "tests/checks/repo/release-anchor.test.ts",
       "domain": "checks",
       "lane": "checks",
       "class": "check-gate",
       "cost": "fast-inproc",
       "uniqueClaim": "release-anchor — 发布/移交锚的变异矩阵。",
-      "oracleType": "self-referential",
+      "oracleType": "structured",
       "sunset": "随门禁/台账合同退役"
     },
     {
-      "path": "tests/checks/repo/script-file-size.test.mjs",
+      "path": "tests/checks/repo/script-file-size.test.ts",
       "domain": "checks",
       "lane": "checks",
       "class": "check-gate",
@@ -403,7 +403,7 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
-      "path": "tests/checks/repo/scripts-typecheck.test.mjs",
+      "path": "tests/checks/repo/scripts-typecheck.test.ts",
       "domain": "checks",
       "lane": "checks",
       "class": "check-gate",
@@ -413,17 +413,17 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
-      "path": "tests/checks/repo/semantic-guardrails.test.mjs",
+      "path": "tests/checks/repo/semantic-guardrails.test.ts",
       "domain": "checks",
       "lane": "checks",
       "class": "check-gate",
       "cost": "fast-inproc",
-      "uniqueClaim": "红证配方：修复前实跑捕获 useStatusFeed.ts:337/347/354 与 useConfigFeed.ts:163 的 RunView.hasFile、useStatusFeed.ts:293/300 与 ResearchStatusTab.tsx:120 的闭集遗漏、",
+      "uniqueClaim": "红证配方：修复前实跑捕获 useStatusFeed.ts:337/347/354 与 useConfigFeed.ts:163 的 RunView.hasFile、",
       "oracleType": "external",
       "sunset": "随门禁/台账合同退役"
     },
     {
-      "path": "tests/checks/repo/shipped-surface.test.mjs",
+      "path": "tests/checks/repo/shipped-surface.test.ts",
       "domain": "checks",
       "lane": "checks",
       "class": "check-gate",
@@ -433,7 +433,7 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
-      "path": "tests/checks/repo/smoke-child-paths.test.mjs",
+      "path": "tests/checks/repo/smoke-child-paths.test.ts",
       "domain": "checks",
       "lane": "checks",
       "class": "check-gate",
@@ -443,7 +443,7 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
-      "path": "tests/checks/repo/smoke-lane.test.mjs",
+      "path": "tests/checks/repo/smoke-lane.test.ts",
       "domain": "checks",
       "lane": "checks",
       "class": "check-gate",
@@ -453,7 +453,7 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
-      "path": "tests/checks/repo/staged-change-pairing.test.mjs",
+      "path": "tests/checks/repo/staged-change-pairing.test.ts",
       "domain": "checks",
       "lane": "checks",
       "class": "check-gate",
@@ -463,7 +463,7 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
-      "path": "tests/checks/repo/test-placement.test.mjs",
+      "path": "tests/checks/repo/test-placement.test.ts",
       "domain": "checks",
       "lane": "checks",
       "class": "check-gate",
@@ -473,7 +473,7 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
-      "path": "tests/checks/repo/wide-suppress.test.mjs",
+      "path": "tests/checks/repo/wide-suppress.test.ts",
       "domain": "checks",
       "lane": "checks",
       "class": "check-gate",
@@ -483,7 +483,7 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
-      "path": "tests/checks/shared/artifact-freshness.test.mjs",
+      "path": "tests/checks/shared/artifact-freshness.test.ts",
       "domain": "checks",
       "lane": "checks",
       "class": "check-gate",
@@ -493,7 +493,7 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
-      "path": "tests/checks/shared/boot-timer.test.mjs",
+      "path": "tests/checks/shared/boot-timer.test.ts",
       "domain": "checks",
       "lane": "checks",
       "class": "check-gate",
@@ -503,7 +503,7 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
-      "path": "tests/checks/shared/cli-entry.test.mjs",
+      "path": "tests/checks/shared/cli-entry.test.ts",
       "domain": "checks",
       "lane": "checks",
       "class": "check-gate",
@@ -513,7 +513,7 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
-      "path": "tests/checks/shared/cli-exit-contract.test.mjs",
+      "path": "tests/checks/shared/cli-exit-contract.test.ts",
       "domain": "checks",
       "lane": "checks",
       "class": "check-gate",
@@ -523,7 +523,7 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
-      "path": "tests/checks/shared/doc-surface-shapes.test.mjs",
+      "path": "tests/checks/shared/doc-surface-shapes.test.ts",
       "domain": "checks",
       "lane": "checks",
       "class": "check-gate",
@@ -533,7 +533,7 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
-      "path": "tests/checks/shared/local-date-usage.test.mjs",
+      "path": "tests/checks/shared/local-date-usage.test.ts",
       "domain": "checks",
       "lane": "checks",
       "class": "check-gate",
@@ -543,7 +543,7 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
-      "path": "tests/checks/shared/note-scan.test.mjs",
+      "path": "tests/checks/shared/note-scan.test.ts",
       "domain": "checks",
       "lane": "checks",
       "class": "check-gate",
@@ -553,7 +553,7 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
-      "path": "tests/checks/shared/pack-mirror.test.mjs",
+      "path": "tests/checks/shared/pack-mirror.test.ts",
       "domain": "checks",
       "lane": "checks",
       "class": "check-gate",
@@ -563,7 +563,7 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
-      "path": "tests/checks/shared/runtime-layout.test.mjs",
+      "path": "tests/checks/shared/runtime-layout.test.ts",
       "domain": "checks",
       "lane": "checks",
       "class": "check-gate",
@@ -573,7 +573,7 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
-      "path": "tests/checks/shared/skill-golden.test.mjs",
+      "path": "tests/checks/shared/skill-golden.test.ts",
       "domain": "checks",
       "lane": "checks",
       "class": "check-gate",
@@ -583,7 +583,7 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
-      "path": "tests/checks/shared/smoke-contract.test.mjs",
+      "path": "tests/checks/shared/smoke-contract.test.ts",
       "domain": "checks",
       "lane": "checks",
       "class": "check-gate",
@@ -593,7 +593,7 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
-      "path": "tests/checks/shared/test-lanes.test.mjs",
+      "path": "tests/checks/shared/test-lanes.test.ts",
       "domain": "checks",
       "lane": "checks",
       "class": "check-gate",
@@ -603,7 +603,7 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
-      "path": "tests/checks/shared/test-owner-mirror.test.mjs",
+      "path": "tests/checks/shared/test-owner-mirror.test.ts",
       "domain": "checks",
       "lane": "checks",
       "class": "check-gate",
@@ -613,7 +613,7 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
-      "path": "tests/checks/shared/web-ui-nav-bilingual.test.mjs",
+      "path": "tests/checks/shared/web-ui-nav-bilingual.test.ts",
       "domain": "checks",
       "lane": "checks",
       "class": "check-gate",
@@ -623,7 +623,7 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
-      "path": "tests/checks/test-infra/asset-ledger.test.mjs",
+      "path": "tests/checks/test-infra/asset-ledger.test.ts",
       "domain": "checks",
       "lane": "checks",
       "class": "check-gate",
@@ -633,7 +633,7 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
-      "path": "tests/checks/test-infra/ci-jobs.test.mjs",
+      "path": "tests/checks/test-infra/ci-jobs.test.ts",
       "domain": "checks",
       "lane": "checks",
       "class": "check-gate",
@@ -643,7 +643,7 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
-      "path": "tests/checks/test-infra/ci-workflow-oracle.test.mjs",
+      "path": "tests/checks/test-infra/ci-workflow-oracle.test.ts",
       "domain": "checks",
       "lane": "checks",
       "class": "check-gate",
@@ -653,7 +653,7 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
-      "path": "tests/checks/test-infra/ci-workflow.test.mjs",
+      "path": "tests/checks/test-infra/ci-workflow.test.ts",
       "domain": "checks",
       "lane": "checks",
       "class": "check-gate",
@@ -663,7 +663,7 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
-      "path": "tests/checks/test-infra/client-surface.test.mjs",
+      "path": "tests/checks/test-infra/client-surface.test.ts",
       "domain": "checks",
       "lane": "checks",
       "class": "check-gate",
@@ -673,7 +673,7 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
-      "path": "tests/checks/test-infra/guard-ledger.test.mjs",
+      "path": "tests/checks/test-infra/guard-ledger.test.ts",
       "domain": "checks",
       "lane": "checks",
       "class": "check-gate",
@@ -683,7 +683,7 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
-      "path": "tests/checks/test-infra/layering.test.mjs",
+      "path": "tests/checks/test-infra/layering.test.ts",
       "domain": "checks",
       "lane": "checks",
       "class": "check-gate",
@@ -693,7 +693,7 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
-      "path": "tests/checks/test-infra/model-workflow.test.mjs",
+      "path": "tests/checks/test-infra/model-workflow.test.ts",
       "domain": "checks",
       "lane": "checks",
       "class": "check-gate",
@@ -703,7 +703,7 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
-      "path": "tests/checks/test-infra/run-silent-core.test.mjs",
+      "path": "tests/checks/test-infra/run-silent-core.test.ts",
       "domain": "checks",
       "lane": "checks",
       "class": "check-gate",
@@ -713,7 +713,7 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
-      "path": "tests/checks/test-infra/smoke-assets.test.mjs",
+      "path": "tests/checks/test-infra/smoke-assets.test.ts",
       "domain": "checks",
       "lane": "checks",
       "class": "check-gate",
@@ -723,7 +723,7 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
-      "path": "tests/checks/test-infra/smoke-cost-budget.test.mjs",
+      "path": "tests/checks/test-infra/smoke-cost-budget.test.ts",
       "domain": "checks",
       "lane": "checks",
       "class": "check-gate",
@@ -733,7 +733,7 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
-      "path": "tests/checks/test-infra/smoke-imports.test.mjs",
+      "path": "tests/checks/test-infra/smoke-imports.test.ts",
       "domain": "checks",
       "lane": "checks",
       "class": "check-gate",
@@ -743,7 +743,7 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
-      "path": "tests/checks/test-infra/smoke-oracle-surface.test.mjs",
+      "path": "tests/checks/test-infra/smoke-oracle-surface.test.ts",
       "domain": "checks",
       "lane": "checks",
       "class": "check-gate",
@@ -753,7 +753,7 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
-      "path": "tests/checks/test-infra/smoke-registry.test.mjs",
+      "path": "tests/checks/test-infra/smoke-registry.test.ts",
       "domain": "checks",
       "lane": "checks",
       "class": "check-gate",
@@ -763,7 +763,7 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
-      "path": "tests/checks/test-infra/test-index.test.mjs",
+      "path": "tests/checks/test-infra/test-index.test.ts",
       "domain": "checks",
       "lane": "checks",
       "class": "check-gate",
@@ -773,7 +773,7 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
-      "path": "tests/checks/test-infra/test-surface.test.mjs",
+      "path": "tests/checks/test-infra/test-surface.test.ts",
       "domain": "checks",
       "lane": "checks",
       "class": "check-gate",
@@ -783,17 +783,7 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
-      "path": "tests/checks/test-infra/tests-typecheck.test.mjs",
-      "domain": "checks",
-      "lane": "checks",
-      "class": "check-gate",
-      "cost": "fast-inproc",
-      "uniqueClaim": "tests-typecheck — 测试代码自身的类型面（`tsconfig.tests.json` + 棘轮），DSH「测试代码自身也过静态门」的本仓落点。",
-      "oracleType": "canonical",
-      "sunset": "随门禁/台账合同退役"
-    },
-    {
-      "path": "tests/checks/test-infra/workspace-parsers.test.mjs",
+      "path": "tests/checks/test-infra/workspace-parsers.test.ts",
       "domain": "checks",
       "lane": "checks",
       "class": "check-gate",
@@ -803,7 +793,7 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
-      "path": "tests/cockpit/client/assembled-client-boot.spec.mjs",
+      "path": "tests/cockpit/client/assembled-client-boot.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -813,7 +803,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/client/browser-plugin.spec.mjs",
+      "path": "tests/cockpit/client/browser-plugin.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -823,7 +813,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/client/builtin-display.spec.mjs",
+      "path": "tests/cockpit/client/builtin-display.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -833,7 +823,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/client/coach-sessions.spec.mjs",
+      "path": "tests/cockpit/client/coach-sessions.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -843,7 +833,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/client/cockpit-truth-matrix.spec.mjs",
+      "path": "tests/cockpit/client/cockpit-truth-matrix.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -853,7 +843,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/client/cross-panel-state-machine.spec.mjs",
+      "path": "tests/cockpit/client/cross-panel-state-machine.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -863,7 +853,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/client/defaults/defaults-panel-confirm.spec.mjs",
+      "path": "tests/cockpit/client/defaults/defaults-panel-confirm.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -873,7 +863,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/client/defaults/defaults-store.spec.mjs",
+      "path": "tests/cockpit/client/defaults/defaults-store.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -883,7 +873,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/client/delivery-watch.spec.mjs",
+      "path": "tests/cockpit/client/delivery-watch.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -893,7 +883,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/client/design-system-contracts.spec.mjs",
+      "path": "tests/cockpit/client/design-system-contracts.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -903,7 +893,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/client/final-evidence.spec.mjs",
+      "path": "tests/cockpit/client/final-evidence.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -913,7 +903,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/client/final-studio-r2.spec.mjs",
+      "path": "tests/cockpit/client/final-studio-r2.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -923,7 +913,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/client/final-tab-patterns.spec.mjs",
+      "path": "tests/cockpit/client/final-tab-patterns.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -933,7 +923,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/client/host-capability-matrix.spec.mjs",
+      "path": "tests/cockpit/client/host-capability-matrix.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -943,7 +933,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/client/locales/client-locale.spec.mjs",
+      "path": "tests/cockpit/client/locales/client-locale.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -953,7 +943,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/client/method-library/coach-panel.spec.mjs",
+      "path": "tests/cockpit/client/method-library/coach-panel.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -963,7 +953,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/client/method-library/locales.spec.mjs",
+      "path": "tests/cockpit/client/method-library/locales.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -973,7 +963,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/client/method-library/method-library-hooks.spec.mjs",
+      "path": "tests/cockpit/client/method-library/method-library-hooks.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -983,7 +973,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/client/method-library/method-library-model.spec.mjs",
+      "path": "tests/cockpit/client/method-library/method-library-model.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -993,7 +983,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/client/method-library/method-library-queue.spec.mjs",
+      "path": "tests/cockpit/client/method-library/method-library-queue.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -1003,7 +993,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/client/method-library/method-library-selection.spec.mjs",
+      "path": "tests/cockpit/client/method-library/method-library-selection.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -1013,7 +1003,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/client/method-library/method-library-state-machine.spec.mjs",
+      "path": "tests/cockpit/client/method-library/method-library-state-machine.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -1023,7 +1013,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/client/method-library/method-library-tool-card.spec.mjs",
+      "path": "tests/cockpit/client/method-library/method-library-tool-card.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -1033,7 +1023,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/client/method-library/method-library-views.spec.mjs",
+      "path": "tests/cockpit/client/method-library/method-library-views.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -1043,7 +1033,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/client/preset-surface.spec.mjs",
+      "path": "tests/cockpit/client/preset-surface.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -1053,7 +1043,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/client/product-startup.spec.mjs",
+      "path": "tests/cockpit/client/product-startup.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -1063,7 +1053,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/client/remote-stream-cockpit.spec.mjs",
+      "path": "tests/cockpit/client/remote-stream-cockpit.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -1073,7 +1063,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/client/research-bugs-640-656.spec.mjs",
+      "path": "tests/cockpit/client/research-bugs-640-656.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -1083,7 +1073,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/client/research-commands-shortcuts.spec.mjs",
+      "path": "tests/cockpit/client/research-commands-shortcuts.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -1093,7 +1083,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/client/research-final/brief-view.spec.mjs",
+      "path": "tests/cockpit/client/research-final/brief-view.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -1103,7 +1093,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/client/research-final/final-loading-state-machine.spec.mjs",
+      "path": "tests/cockpit/client/research-final/final-loading-state-machine.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -1113,7 +1103,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/client/research-final/final-studio-sub.spec.mjs",
+      "path": "tests/cockpit/client/research-final/final-studio-sub.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -1123,7 +1113,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/client/research-final/prefill.spec.mjs",
+      "path": "tests/cockpit/client/research-final/prefill.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -1133,7 +1123,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/client/research-graph/dag-map.spec.mjs",
+      "path": "tests/cockpit/client/research-graph/dag-map.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -1143,7 +1133,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/client/research-graph/graph-feed-behavior.spec.mjs",
+      "path": "tests/cockpit/client/research-graph/graph-feed-behavior.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -1153,7 +1143,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/client/research-graph/graph-notices.spec.mjs",
+      "path": "tests/cockpit/client/research-graph/graph-notices.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -1163,7 +1153,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/client/research-graph/graph-state.spec.mjs",
+      "path": "tests/cockpit/client/research-graph/graph-state.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -1173,7 +1163,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/client/research-graph/state-note.spec.mjs",
+      "path": "tests/cockpit/client/research-graph/state-note.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -1183,7 +1173,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/client/research-hub-panel.spec.mjs",
+      "path": "tests/cockpit/client/research-hub-panel.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -1193,7 +1183,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/client/research-session-row.spec.mjs",
+      "path": "tests/cockpit/client/research-session-row.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -1203,7 +1193,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/client/research-sidebar.spec.mjs",
+      "path": "tests/cockpit/client/research-sidebar.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -1213,7 +1203,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/client/research-status/protocol-radar.spec.mjs",
+      "path": "tests/cockpit/client/research-status/protocol-radar.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -1223,7 +1213,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/client/research-status/radar-interactive.spec.mjs",
+      "path": "tests/cockpit/client/research-status/radar-interactive.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -1233,7 +1223,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/client/research-status/status-feed-behavior.spec.mjs",
+      "path": "tests/cockpit/client/research-status/status-feed-behavior.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -1243,7 +1233,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/client/research-status/status-state.spec.mjs",
+      "path": "tests/cockpit/client/research-status/status-state.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -1253,7 +1243,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/client/research-tabs.spec.mjs",
+      "path": "tests/cockpit/client/research-tabs.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -1263,7 +1253,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/client/research-turn.spec.mjs",
+      "path": "tests/cockpit/client/research-turn.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -1273,7 +1263,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/client/run-source-browser.spec.mjs",
+      "path": "tests/cockpit/client/run-source-browser.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -1283,7 +1273,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/client/runs-view-ownership.spec.mjs",
+      "path": "tests/cockpit/client/runs-view-ownership.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -1293,7 +1283,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/client/session-follow.spec.mjs",
+      "path": "tests/cockpit/client/session-follow.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -1303,7 +1293,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/client/session-stream-store.spec.mjs",
+      "path": "tests/cockpit/client/session-stream-store.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -1313,7 +1303,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/client/start-card.spec.mjs",
+      "path": "tests/cockpit/client/start-card.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -1323,7 +1313,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/client/tabs-fault-matrix.spec.mjs",
+      "path": "tests/cockpit/client/tabs-fault-matrix.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -1333,7 +1323,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/client/workspace-boot.spec.mjs",
+      "path": "tests/cockpit/client/workspace-boot.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -1343,7 +1333,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/client/workspace-files.spec.mjs",
+      "path": "tests/cockpit/client/workspace-files.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -1353,7 +1343,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/lib/events/research-projection.spec.mjs",
+      "path": "tests/cockpit/lib/events/research-projection.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -1363,7 +1353,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/lib/events/research-references.spec.mjs",
+      "path": "tests/cockpit/lib/events/research-references.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -1373,7 +1363,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/lib/events/status-feed.spec.mjs",
+      "path": "tests/cockpit/lib/events/status-feed.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -1383,7 +1373,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/lib/events/team-members.spec.mjs",
+      "path": "tests/cockpit/lib/events/team-members.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -1393,7 +1383,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/lib/method-library/library-fold.spec.mjs",
+      "path": "tests/cockpit/lib/method-library/library-fold.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -1403,7 +1393,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/lib/method-library/library-heading-codec.spec.mjs",
+      "path": "tests/cockpit/lib/method-library/library-heading-codec.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -1413,7 +1403,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/lib/method-library/library-heading-consistency.spec.mjs",
+      "path": "tests/cockpit/lib/method-library/library-heading-consistency.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -1423,7 +1413,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/lib/method-library/method-draft.spec.mjs",
+      "path": "tests/cockpit/lib/method-library/method-draft.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -1433,7 +1423,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/lib/method-library/method-library-commands.spec.mjs",
+      "path": "tests/cockpit/lib/method-library/method-library-commands.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -1443,7 +1433,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/lib/method-library/method-library-events.spec.mjs",
+      "path": "tests/cockpit/lib/method-library/method-library-events.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -1453,7 +1443,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/lib/method-library/method-library-operation-state.spec.mjs",
+      "path": "tests/cockpit/lib/method-library/method-library-operation-state.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -1463,7 +1453,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/lib/method-library/method-library-read.spec.mjs",
+      "path": "tests/cockpit/lib/method-library/method-library-read.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -1473,7 +1463,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/lib/method-library/method-library-write.spec.mjs",
+      "path": "tests/cockpit/lib/method-library/method-library-write.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -1483,7 +1473,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/lib/method-library/method-of-question.spec.mjs",
+      "path": "tests/cockpit/lib/method-library/method-of-question.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -1493,7 +1483,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/lib/method-library/run-source-picker.spec.mjs",
+      "path": "tests/cockpit/lib/method-library/run-source-picker.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -1503,47 +1493,47 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/lib/plan/graph-model.spec.mjs",
+      "path": "tests/cockpit/lib/plan/graph-model.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "tests/cockpit/lib/plan/graph-model.spec.mjs —— 研究图谱 plan↔Team 映射的 keyless 契约（BUG-043）。",
+      "uniqueClaim": "tests/cockpit/lib/plan/graph-model.spec.ts —— 研究图谱 plan↔Team 映射的 keyless 契约（BUG-043）。",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/lib/plan/plan-diff.spec.mjs",
+      "path": "tests/cockpit/lib/plan/plan-diff.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "tests/cockpit/lib/plan/plan-diff.spec.mjs —— 图谱版本轨的结构 diff 契约。",
+      "uniqueClaim": "tests/cockpit/lib/plan/plan-diff.spec.ts —— 图谱版本轨的结构 diff 契约。",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/lib/plan/plan-graph.spec.mjs",
+      "path": "tests/cockpit/lib/plan/plan-graph.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "tests/cockpit/lib/plan/plan-graph.spec.mjs —— 「研究图谱」Team 任务图纯折算的 keyless 契约（W2 / F3）。",
+      "uniqueClaim": "tests/cockpit/lib/plan/plan-graph.spec.ts —— 「研究图谱」Team 任务图纯折算的 keyless 契约（W2 / F3）。",
       "oracleType": "self-referential",
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/lib/plan/plan-index.spec.mjs",
+      "path": "tests/cockpit/lib/plan/plan-index.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "tests/cockpit/lib/plan/plan-index.spec.mjs —— `plan.md` 节点表的解析/查询/稳定性提示（keyless 契约）。",
+      "uniqueClaim": "tests/cockpit/lib/plan/plan-index.spec.ts —— `plan.md` 节点表的解析/查询/稳定性提示（keyless 契约）。",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/lib/plan/plan-mdast.spec.mjs",
+      "path": "tests/cockpit/lib/plan/plan-mdast.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -1553,7 +1543,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/lib/run/artifact-content.spec.mjs",
+      "path": "tests/cockpit/lib/run/artifact-content.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -1563,7 +1553,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/lib/run/artifact-read.spec.mjs",
+      "path": "tests/cockpit/lib/run/artifact-read.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -1573,7 +1563,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/lib/run/brief-deck.spec.mjs",
+      "path": "tests/cockpit/lib/run/brief-deck.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -1583,7 +1573,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/lib/run/brief-fold.spec.mjs",
+      "path": "tests/cockpit/lib/run/brief-fold.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -1593,7 +1583,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/lib/run/citation-linkify.spec.mjs",
+      "path": "tests/cockpit/lib/run/citation-linkify.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -1603,7 +1593,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/lib/run/claims-verdicts.spec.mjs",
+      "path": "tests/cockpit/lib/run/claims-verdicts.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -1613,7 +1603,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/lib/run/evidence-card.spec.mjs",
+      "path": "tests/cockpit/lib/run/evidence-card.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -1623,7 +1613,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/lib/run/evidence-matrix.spec.mjs",
+      "path": "tests/cockpit/lib/run/evidence-matrix.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -1633,7 +1623,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/lib/run/evidence-preview.spec.mjs",
+      "path": "tests/cockpit/lib/run/evidence-preview.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -1643,7 +1633,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/lib/run/health.spec.mjs",
+      "path": "tests/cockpit/lib/run/health.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -1653,7 +1643,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/lib/run/protocol-fold.spec.mjs",
+      "path": "tests/cockpit/lib/run/protocol-fold.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -1663,7 +1653,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/lib/run/receipt-fold.spec.mjs",
+      "path": "tests/cockpit/lib/run/receipt-fold.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -1673,7 +1663,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/lib/run/rerun-triage.spec.mjs",
+      "path": "tests/cockpit/lib/run/rerun-triage.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -1683,7 +1673,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/lib/run/run-property.spec.mjs",
+      "path": "tests/cockpit/lib/run/run-property.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -1693,17 +1683,17 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/lib/run/run-version.spec.mjs",
+      "path": "tests/cockpit/lib/run/run-version.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "tests/cockpit/lib/run/run-version.spec.mjs —— rerun 版本面的 keyless 契约。",
+      "uniqueClaim": "tests/cockpit/lib/run/run-version.spec.ts —— rerun 版本面的 keyless 契约。",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/lib/run/showcase-fixture.spec.mjs",
+      "path": "tests/cockpit/lib/run/showcase-fixture.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -1713,7 +1703,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/lib/shared/error-detail.spec.mjs",
+      "path": "tests/cockpit/lib/shared/error-detail.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -1723,7 +1713,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/lib/shared/markdown-mask-diff.spec.mjs",
+      "path": "tests/cockpit/lib/shared/markdown-mask-diff.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -1733,7 +1723,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/lib/shared/method-presets.spec.mjs",
+      "path": "tests/cockpit/lib/shared/method-presets.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -1743,7 +1733,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/lib/shared/text-fold.spec.mjs",
+      "path": "tests/cockpit/lib/shared/text-fold.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -1753,7 +1743,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/lib/shared/uuid.spec.mjs",
+      "path": "tests/cockpit/lib/shared/uuid.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -1763,7 +1753,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/lib/workspace/research-defaults-property.spec.mjs",
+      "path": "tests/cockpit/lib/workspace/research-defaults-property.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -1773,7 +1763,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/lib/workspace/runs-catalog.spec.mjs",
+      "path": "tests/cockpit/lib/workspace/runs-catalog.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -1783,7 +1773,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/lib/workspace/sidebar-partition.spec.mjs",
+      "path": "tests/cockpit/lib/workspace/sidebar-partition.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -1793,7 +1783,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/lib/workspace/start-card.spec.mjs",
+      "path": "tests/cockpit/lib/workspace/start-card.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -1803,7 +1793,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/lib/workspace/workspace-title.spec.mjs",
+      "path": "tests/cockpit/lib/workspace/workspace-title.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -1813,7 +1803,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/shared/client-pure-logic.spec.mjs",
+      "path": "tests/cockpit/shared/client-pure-logic.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -1823,7 +1813,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/shared/defaults-ui.spec.mjs",
+      "path": "tests/cockpit/shared/defaults-ui.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -1833,7 +1823,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/shared/i18n.spec.mjs",
+      "path": "tests/cockpit/shared/i18n.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -1843,7 +1833,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/shared/research-bugs-657-679.spec.mjs",
+      "path": "tests/cockpit/shared/research-bugs-657-679.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -1853,7 +1843,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/shared/ui-perturbation-contract.spec.mjs",
+      "path": "tests/cockpit/shared/ui-perturbation-contract.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -1863,7 +1853,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/shared/v55-studio-contracts.spec.mjs",
+      "path": "tests/cockpit/shared/v55-studio-contracts.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
@@ -1989,7 +1979,7 @@
       "class": "unit-pure",
       "cost": "fast-inproc",
       "uniqueClaim": "content-disclosure — manual T0 与 generic 按需细则的披露缝（keyless）。",
-      "oracleType": "external",
+      "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
     {
@@ -2393,7 +2383,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/analyze/bundle-sessions.spec.mjs",
+      "path": "tests/run/analyze/bundle-sessions.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -2403,7 +2393,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/analyze/first-attempt.spec.mjs",
+      "path": "tests/run/analyze/first-attempt.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -2413,7 +2403,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/analyze/live-incident-core.spec.mjs",
+      "path": "tests/run/analyze/live-incident-core.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -2423,17 +2413,17 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/analyze/provider-errors.spec.mjs",
+      "path": "tests/run/analyze/provider-errors.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "tests/run/analyze/provider-errors.spec.mjs —— 上游流错误抽取的 keyless 契约（唯一语义源）。",
+      "uniqueClaim": "tests/run/analyze/provider-errors.spec.ts —— 上游流错误抽取的 keyless 契约（唯一语义源）。",
       "oracleType": "structured",
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/analyze/run-dashboard.spec.mjs",
+      "path": "tests/run/analyze/run-dashboard.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -2443,7 +2433,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/analyze/run-inventory.spec.mjs",
+      "path": "tests/run/analyze/run-inventory.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -2453,7 +2443,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/analyze/run-trajectory.spec.mjs",
+      "path": "tests/run/analyze/run-trajectory.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -2463,7 +2453,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/analyze/scene-pack.spec.mjs",
+      "path": "tests/run/analyze/scene-pack.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -2473,7 +2463,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/analyze/session-events.spec.mjs",
+      "path": "tests/run/analyze/session-events.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -2483,7 +2473,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/analyze/session-replay.spec.mjs",
+      "path": "tests/run/analyze/session-replay.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -2493,7 +2483,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/analyze/stream-diagnostics.spec.mjs",
+      "path": "tests/run/analyze/stream-diagnostics.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -2503,7 +2493,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/analyze/unconsumed-evidence.spec.mjs",
+      "path": "tests/run/analyze/unconsumed-evidence.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -2513,7 +2503,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/channel/ask-drive.spec.mjs",
+      "path": "tests/run/channel/ask-drive.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -2523,17 +2513,17 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/channel/channel-cache.spec.mjs",
+      "path": "tests/run/channel/channel-cache.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "tests/run/channel/channel-cache.spec.mjs — 启动加速缓存的 keyless 契约",
+      "uniqueClaim": "tests/run/channel/channel-cache.spec.ts — 启动加速缓存的 keyless 契约",
       "oracleType": "structured",
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/channel/dev-blackbox.spec.mjs",
+      "path": "tests/run/channel/dev-blackbox.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -2543,7 +2533,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/channel/dev-tab-diag-client.spec.mjs",
+      "path": "tests/run/channel/dev-tab-diag-client.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -2553,7 +2543,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/channel/dev-tab-diag-plugin.spec.mjs",
+      "path": "tests/run/channel/dev-tab-diag-plugin.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -2563,7 +2553,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/channel/env-credentials.spec.mjs",
+      "path": "tests/run/channel/env-credentials.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -2573,7 +2563,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/channel/hitl-fold.spec.mjs",
+      "path": "tests/run/channel/hitl-fold.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -2583,7 +2573,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/channel/hitl-provenance.spec.mjs",
+      "path": "tests/run/channel/hitl-provenance.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -2593,7 +2583,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/channel/hitl-signature-contract.spec.mjs",
+      "path": "tests/run/channel/hitl-signature-contract.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -2603,37 +2593,37 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/channel/hitl1-intake-samples.spec.mjs",
+      "path": "tests/run/channel/hitl1-intake-samples.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "tests/run/channel/hitl1-intake-samples.spec.mjs —— HITL1 四类输入样例集的**形状契约**（keyless）。",
+      "uniqueClaim": "tests/run/channel/hitl1-intake-samples.spec.ts —— HITL1 四类输入样例集的**形状契约**（keyless）。",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/channel/inject-reconcile.spec.mjs",
+      "path": "tests/run/channel/inject-reconcile.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "tests/run/channel/inject-reconcile.spec.mjs —— 注入消息「落盘对账」判据的 keyless 契约测试。",
+      "uniqueClaim": "tests/run/channel/inject-reconcile.spec.ts —— 注入消息「落盘对账」判据的 keyless 契约测试。",
       "oracleType": "structured",
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/channel/mirror-sync.spec.mjs",
+      "path": "tests/run/channel/mirror-sync.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "tests/run/channel/mirror-sync.spec.mjs —— checks/lib/channel/mirror-sync.mjs 的漂移分类契约。",
+      "uniqueClaim": "tests/run/channel/mirror-sync.spec.ts —— checks/lib/channel/mirror-sync.mjs 的漂移分类契约。",
       "oracleType": "structured",
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/channel/profile-health.spec.mjs",
+      "path": "tests/run/channel/profile-health.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -2643,7 +2633,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/channel/resume-kickoff.spec.mjs",
+      "path": "tests/run/channel/resume-kickoff.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -2653,7 +2643,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/channel/run-driver-contract.spec.mjs",
+      "path": "tests/run/channel/run-driver-contract.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -2663,7 +2653,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/channel/run-e2e.spec.mjs",
+      "path": "tests/run/channel/run-e2e.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -2673,7 +2663,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/channel/runtime-clean.spec.mjs",
+      "path": "tests/run/channel/runtime-clean.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -2683,7 +2673,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/channel/session-lock-scan.spec.mjs",
+      "path": "tests/run/channel/session-lock-scan.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -2693,7 +2683,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/channel/startup-hint.spec.mjs",
+      "path": "tests/run/channel/startup-hint.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -2703,7 +2693,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/gates/acceptance-check.spec.mjs",
+      "path": "tests/run/gates/acceptance-check.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -2713,7 +2703,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/gates/binding-trust.spec.mjs",
+      "path": "tests/run/gates/binding-trust.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -2723,7 +2713,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/gates/bundle-bind.spec.mjs",
+      "path": "tests/run/gates/bundle-bind.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -2733,7 +2723,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/gates/bundle-date-sanity.spec.mjs",
+      "path": "tests/run/gates/bundle-date-sanity.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -2743,7 +2733,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/gates/bundle-scale-cross-check.spec.mjs",
+      "path": "tests/run/gates/bundle-scale-cross-check.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -2753,7 +2743,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/gates/evidence-audit.spec.mjs",
+      "path": "tests/run/gates/evidence-audit.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -2763,7 +2753,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/gates/final-target.spec.mjs",
+      "path": "tests/run/gates/final-target.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -2773,7 +2763,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/gates/final-version.spec.mjs",
+      "path": "tests/run/gates/final-version.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -2783,7 +2773,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/gates/findings-contract.spec.mjs",
+      "path": "tests/run/gates/findings-contract.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -2793,7 +2783,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/gates/gate-cli-args.spec.mjs",
+      "path": "tests/run/gates/gate-cli-args.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -2803,7 +2793,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/gates/node-gate-contracts.spec.mjs",
+      "path": "tests/run/gates/node-gate-contracts.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -2813,7 +2803,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/gates/node-gate-delivery.spec.mjs",
+      "path": "tests/run/gates/node-gate-delivery.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -2823,7 +2813,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/gates/node-gate-leads.spec.mjs",
+      "path": "tests/run/gates/node-gate-leads.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -2833,7 +2823,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/gates/node-gate-reader.spec.mjs",
+      "path": "tests/run/gates/node-gate-reader.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -2843,7 +2833,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/gates/node-gate-session.spec.mjs",
+      "path": "tests/run/gates/node-gate-session.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -2853,7 +2843,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/gates/node-gate-witness.spec.mjs",
+      "path": "tests/run/gates/node-gate-witness.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -2863,7 +2853,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/gates/path-hygiene.spec.mjs",
+      "path": "tests/run/gates/path-hygiene.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -2873,17 +2863,17 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/gates/plan-card.spec.mjs",
+      "path": "tests/run/gates/plan-card.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "tests/run/gates/plan-card.spec.mjs —— HITL1 计划确认卡识别与字数口径的 keyless 契约（唯一语义源）。",
+      "uniqueClaim": "tests/run/gates/plan-card.spec.ts —— HITL1 计划确认卡识别与字数口径的 keyless 契约（唯一语义源）。",
       "oracleType": "structured",
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/gates/plan-gate.spec.mjs",
+      "path": "tests/run/gates/plan-gate.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -2893,7 +2883,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/gates/protocol-core.spec.mjs",
+      "path": "tests/run/gates/protocol-core.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -2903,7 +2893,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/gates/provenance.spec.mjs",
+      "path": "tests/run/gates/provenance.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -2913,7 +2903,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/gates/readiness-declaration.spec.mjs",
+      "path": "tests/run/gates/readiness-declaration.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -2923,7 +2913,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/gates/review-contract.spec.mjs",
+      "path": "tests/run/gates/review-contract.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -2933,7 +2923,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/gates/review-readiness-property.spec.mjs",
+      "path": "tests/run/gates/review-readiness-property.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -2943,7 +2933,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/gates/review-readiness.spec.mjs",
+      "path": "tests/run/gates/review-readiness.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -2953,7 +2943,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/gates/run-context-node.spec.mjs",
+      "path": "tests/run/gates/run-context-node.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -2963,7 +2953,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/gates/run-context.spec.mjs",
+      "path": "tests/run/gates/run-context.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -2973,7 +2963,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/gates/run-receipt.spec.mjs",
+      "path": "tests/run/gates/run-receipt.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -2983,7 +2973,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/gates/schema-scan.spec.mjs",
+      "path": "tests/run/gates/schema-scan.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -2993,7 +2983,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/gates/silent-zone-core.spec.mjs",
+      "path": "tests/run/gates/silent-zone-core.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -3003,7 +2993,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/gates/strategy-core.spec.mjs",
+      "path": "tests/run/gates/strategy-core.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -3013,7 +3003,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/gates/text-encoding-equivalence.spec.mjs",
+      "path": "tests/run/gates/text-encoding-equivalence.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -3023,7 +3013,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/gates/topics-contract.spec.mjs",
+      "path": "tests/run/gates/topics-contract.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -3033,7 +3023,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/gates/topics-parsing.spec.mjs",
+      "path": "tests/run/gates/topics-parsing.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -3043,7 +3033,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/gates/verdict-audit-fixture.spec.mjs",
+      "path": "tests/run/gates/verdict-audit-fixture.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -3053,7 +3043,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/gates/verdict-audit.spec.mjs",
+      "path": "tests/run/gates/verdict-audit.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -3063,7 +3053,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/harness/browser-cache.spec.mjs",
+      "path": "tests/run/harness/browser-cache.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -3073,7 +3063,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/harness/browser-tripwire.spec.mjs",
+      "path": "tests/run/harness/browser-tripwire.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -3083,7 +3073,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/harness/client-load-select.spec.mjs",
+      "path": "tests/run/harness/client-load-select.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -3093,7 +3083,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/harness/crash-recovery-replay.spec.mjs",
+      "path": "tests/run/harness/crash-recovery-replay.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -3103,7 +3093,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/harness/exploratory-overlay.spec.mjs",
+      "path": "tests/run/harness/exploratory-overlay.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -3113,7 +3103,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/harness/gates-cli.spec.mjs",
+      "path": "tests/run/harness/gates-cli.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -3123,7 +3113,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/harness/host-health.spec.mjs",
+      "path": "tests/run/harness/host-health.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -3133,7 +3123,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/harness/port-reclaim.spec.mjs",
+      "path": "tests/run/harness/port-reclaim.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -3143,17 +3133,17 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/harness/replay-fixtures.spec.mjs",
+      "path": "tests/run/harness/replay-fixtures.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "tests/run/harness/replay-fixtures.spec.mjs — 入库 fixture 的 MCP 组契约（BUG-019 回归守卫）",
+      "uniqueClaim": "tests/run/harness/replay-fixtures.spec.ts — 入库 fixture 的 MCP 组契约（BUG-019 回归守卫）",
       "oracleType": "external",
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/harness/replay-network-offline.spec.mjs",
+      "path": "tests/run/harness/replay-network-offline.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -3163,7 +3153,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/harness/replay-pins.spec.mjs",
+      "path": "tests/run/harness/replay-pins.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -3173,7 +3163,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/harness/replay-project.spec.mjs",
+      "path": "tests/run/harness/replay-project.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -3183,7 +3173,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/harness/replay-request.spec.mjs",
+      "path": "tests/run/harness/replay-request.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -3193,7 +3183,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/harness/replay-scene.spec.mjs",
+      "path": "tests/run/harness/replay-scene.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -3203,7 +3193,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/harness/replay-workspace.spec.mjs",
+      "path": "tests/run/harness/replay-workspace.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -3213,7 +3203,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/harness/run-accept-fixture.spec.mjs",
+      "path": "tests/run/harness/run-accept-fixture.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -3223,7 +3213,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/harness/run-lock.spec.mjs",
+      "path": "tests/run/harness/run-lock.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -3233,7 +3223,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/harness/vendor-artifacts.spec.mjs",
+      "path": "tests/run/harness/vendor-artifacts.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -3243,7 +3233,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/harness/viewport-geometry.spec.mjs",
+      "path": "tests/run/harness/viewport-geometry.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -3253,7 +3243,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/probes/agent-eval.spec.mjs",
+      "path": "tests/run/probes/agent-eval.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -3263,7 +3253,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/probes/entry-chain-probe.spec.mjs",
+      "path": "tests/run/probes/entry-chain-probe.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -3273,7 +3263,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/probes/eval-stats.spec.mjs",
+      "path": "tests/run/probes/eval-stats.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -3283,7 +3273,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/probes/judge-calibration.spec.mjs",
+      "path": "tests/run/probes/judge-calibration.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -3293,7 +3283,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/probes/llm-stream-tee-core.spec.mjs",
+      "path": "tests/run/probes/llm-stream-tee-core.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -3303,37 +3293,37 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/probes/probe-index.spec.mjs",
+      "path": "tests/run/probes/probe-index.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "tests/run/probes/probe-index.spec.mjs — 探针索引纯函数（checks/lib/shared/probe-index.mjs）的 keyless 契约。",
+      "uniqueClaim": "tests/run/probes/probe-index.spec.ts — 探针索引纯函数（checks/lib/shared/probe-index.mjs）的 keyless 契约。",
       "oracleType": "structured",
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/probes/probe-send-target.spec.mjs",
+      "path": "tests/run/probes/probe-send-target.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "tests/run/probes/probe-send-target.spec.mjs —— cdp-probe 提交按钮判定的 keyless 契约（BUG-021 正修）。",
+      "uniqueClaim": "tests/run/probes/probe-send-target.spec.ts —— cdp-probe 提交按钮判定的 keyless 契约（BUG-021 正修）。",
       "oracleType": "self-referential",
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/probes/probe-status-tab.spec.mjs",
+      "path": "tests/run/probes/probe-status-tab.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "tests/run/probes/probe-status-tab.spec.mjs —— cdp-probe 页签选择/打开判据的 keyless 契约",
+      "uniqueClaim": "tests/run/probes/probe-status-tab.spec.ts —— cdp-probe 页签选择/打开判据的 keyless 契约",
       "oracleType": "self-referential",
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/probes/web-ui-nav.spec.mjs",
+      "path": "tests/run/probes/web-ui-nav.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -3343,7 +3333,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/shared/activity-fold.spec.mjs",
+      "path": "tests/run/shared/activity-fold.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -3353,7 +3343,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/shared/frontmatter.spec.mjs",
+      "path": "tests/run/shared/frontmatter.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -3363,7 +3353,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/shared/journal-wire.spec.mjs",
+      "path": "tests/run/shared/journal-wire.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -3373,7 +3363,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/shared/local-date.spec.mjs",
+      "path": "tests/run/shared/local-date.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -3383,17 +3373,17 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/shared/member-activity-fold.spec.mjs",
+      "path": "tests/run/shared/member-activity-fold.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "tests/run/shared/member-activity-fold.spec.mjs — 队员动作折算的注入式契约测试（member-activity-stream 卡验收 #1）。",
+      "uniqueClaim": "tests/run/shared/member-activity-fold.spec.ts — 队员动作折算的注入式契约测试（member-activity-stream 卡验收 #1）。",
       "oracleType": "structured",
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/shared/port.spec.mjs",
+      "path": "tests/run/shared/port.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -3403,7 +3393,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/shared/run-accept.spec.mjs",
+      "path": "tests/run/shared/run-accept.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -3413,7 +3403,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/shared/run-fold.spec.mjs",
+      "path": "tests/run/shared/run-fold.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -3423,7 +3413,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/shared/run-state.spec.mjs",
+      "path": "tests/run/shared/run-state.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -3433,7 +3423,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/shared/sandbox-capability.spec.mjs",
+      "path": "tests/run/shared/sandbox-capability.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -3443,7 +3433,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/shared/secret-scan.spec.mjs",
+      "path": "tests/run/shared/secret-scan.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -3453,7 +3443,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/shared/session-log.spec.mjs",
+      "path": "tests/run/shared/session-log.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -3463,7 +3453,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/shared/stream-failure.spec.mjs",
+      "path": "tests/run/shared/stream-failure.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -3473,7 +3463,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/shared/tool-card.spec.mjs",
+      "path": "tests/run/shared/tool-card.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -3483,7 +3473,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/shared/turn-shape.spec.mjs",
+      "path": "tests/run/shared/turn-shape.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",
@@ -3493,7 +3483,7 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/run/shared/workspace-root.spec.mjs",
+      "path": "tests/run/shared/workspace-root.spec.ts",
       "domain": "run",
       "lane": "spec",
       "class": "unit-pure",

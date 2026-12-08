@@ -4,20 +4,60 @@
 // `args.entry` 里正则取标题 → 名称恒为空 → 回执退化成字面量「方法条目」。
 //
 // 负例留证 2026-11-23：BUG-400——把卡片对 remove 的名称来源改回 `args.entry` → 本文件红。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MethodLibraryToolCard } from '../../../../packages/deep-research-pack/src/client/method-library/MethodLibraryToolCard.tsx'
 import { zh } from '../../../../packages/deep-research-pack/src/client/locales.ts'
-import { makeTranslator } from '../../client-dom-helpers.mjs'
+import { makeTranslator } from '../../client-dom-helpers.ts'
 
-const t = makeTranslator(zh)
-const render = (toolName, argsRaw, settled) => renderToStaticMarkup(createElement(MethodLibraryToolCard, {
-  toolName,
-  t,
-  block: settled ? { kind: 'ok', call: { argsRaw } } : { argsRaw },
-}))
+type ToolCardProps = Parameters<typeof MethodLibraryToolCard>[0]
+type TranslateFn = ToolCardProps['t']
+type ResultCardProps = Extract<ToolCardProps, { phase: 'result' }>
+type StartCardProps = Extract<ToolCardProps, { phase: 'start' }>
+type ResultBlock = ResultCardProps['block']
+type ResultCall = NonNullable<ResultBlock['call']>
+type StartBlock = StartCardProps['block']
+
+function stubAs<T>(partial: Partial<T>): T {
+  return partial as T
+}
+
+const translateOf = (table: Record<string, string>): TranslateFn => {
+  const base = makeTranslator(table)
+  return (key, params) => {
+    if (!params) return base(key)
+    const narrowed: Record<string, string | number> = {}
+    for (const [k, v] of Object.entries(params)) {
+      narrowed[k] = typeof v === 'string' || typeof v === 'number' ? v : String(v)
+    }
+    return base(key, narrowed)
+  }
+}
+
+const t = translateOf(zh)
+const render = (toolName: string, argsRaw: string, settled: boolean): string => renderToStaticMarkup(
+  createElement(
+    MethodLibraryToolCard,
+    settled
+      ? stubAs<ResultCardProps>({
+        toolName,
+        t,
+        phase: 'result',
+        block: stubAs<ResultBlock>({
+          kind: 'tool-result',
+          call: stubAs<ResultCall>({ name: toolName, argsRaw }),
+        }),
+      })
+      : stubAs<StartCardProps>({
+        toolName,
+        t,
+        phase: 'start',
+        block: stubAs<StartBlock>({ argsRaw }),
+      }),
+  ),
+)
 
 test('BUG-400 删除卡：名称取自 args.name（不依赖 entry 正文）', () => {
   const markup = render('method_library_remove', JSON.stringify({ name: '方案比较' }), true)
@@ -65,12 +105,24 @@ test('BUG-411 负控：完整入参运行态 / 结算态文案不变', () => {
 // 它表达的是「结果未知」，动作可能已生效——必须给中性文案，不能写成失败。
 // 红配方：把 stopped 分支删回 failure 文案（toolSaveFailed 等）。
 test('BUG-431 工具卡：stopped 显示「结果未知」而不是失败', () => {
-  const stoppedBlock = { kind: 'tool-result', isError: true, error: { code: 'TOOL_OUTCOME_UNKNOWN' }, call: { argsRaw: JSON.stringify({ name: '方案比较' }) } }
-  const markup = renderToStaticMarkup(createElement(MethodLibraryToolCard, {
-    toolName: 'method_library_remove',
-    t,
-    block: stoppedBlock,
-  }))
+  const stoppedBlock = stubAs<ResultBlock>({
+    kind: 'tool-result',
+    isError: true,
+    error: { name: 'Error', code: 'TOOL_OUTCOME_UNKNOWN' },
+    call: stubAs<ResultCall>({
+      name: 'method_library_remove',
+      argsRaw: JSON.stringify({ name: '方案比较' }),
+    }),
+  })
+  const markup = renderToStaticMarkup(createElement(
+    MethodLibraryToolCard,
+    stubAs<ResultCardProps>({
+      toolName: 'method_library_remove',
+      t,
+      phase: 'result',
+      block: stoppedBlock,
+    }),
+  ))
   assert.match(markup, /结果未知/, 'stopped 必须是中性「结果未知」')
   assert.doesNotMatch(markup, /失败/, '不得把「未知」写成「失败」')
 })

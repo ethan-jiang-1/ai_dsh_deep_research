@@ -13,7 +13,7 @@
 //   · method-library-write：Host 工具回执/校验消息（模型面；Client 只读）；
 //   · hitl-fold：ask_user_question 的签名匹配串（数据谓词）。
 // 反证：给任一组件加一句中文字面量（不标 ignore）→ 本文件红；加回 → 绿。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync, existsSync } from 'node:fs'
 import { dirname, join, relative } from 'node:path'
@@ -44,7 +44,7 @@ const ALLOWED = new Map([
   ['startup/settings.ts', 'Host 工作区校验的失败消息（CLI/日志面）'],
 ])
 
-function walk(dir) {
+function walk(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const full = join(dir, entry.name)
     if (entry.isDirectory()) return entry.name === 'locales' ? [] : walk(full)
@@ -52,11 +52,11 @@ function walk(dir) {
   })
 }
 
-function insideConsoleCall(node) {
-  for (let parent = node.parent; parent !== undefined; parent = parent.parent) {
+function insideConsoleCall(node: ts.Node): boolean {
+  for (let parent: ts.Node | undefined = node.parent; parent !== undefined; parent = parent.parent) {
     if (!ts.isCallExpression(parent)) continue
     let hasConsole = false
-    const scan = (n) => {
+    const scan = (n: ts.Node): void => {
       if (ts.isPropertyAccessExpression(n) && ts.isIdentifier(n.expression) && n.expression.text === 'console') hasConsole = true
       ts.forEachChild(n, scan)
     }
@@ -67,15 +67,19 @@ function insideConsoleCall(node) {
 }
 
 /** 扫描一段源码；返回 `{line, text}` 命中（line 从 1 起）。 */
-function cjkLiteralsOf(fileName, text) {
+function cjkLiteralsOf(fileName: string, text: string): Array<{ line: number; text: string }> {
   const source = ts.createSourceFile(fileName, text, ts.ScriptTarget.Latest, true, fileName.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS)
   const lines = text.split(/\r?\n/)
-  const hits = []
-  const visit = (node) => {
-    let value = null
-    if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) value = node.text
-    else if (ts.isJsxText(node)) value = node.text
-    else if (ts.isTemplateHead(node) || ts.isTemplateMiddle(node) || ts.isTemplateTail(node)) value = node.text
+  const hits: Array<{ line: number; text: string }> = []
+  const visit = (node: ts.Node): void => {
+    const value = ts.isStringLiteral(node)
+      || ts.isNoSubstitutionTemplateLiteral(node)
+      || ts.isJsxText(node)
+      || ts.isTemplateHead(node)
+      || ts.isTemplateMiddle(node)
+      || ts.isTemplateTail(node)
+      ? node.text
+      : null
     if (value !== null && CJK.test(value) && !insideConsoleCall(node)) {
       const { line } = source.getLineAndCharacterOfPosition(node.getStart(source))
       if (!(lines[line] ?? '').includes('i18n-ignore')) hits.push({ line: line + 1, text: value.trim() })
@@ -115,9 +119,9 @@ test('client/lib 源码：除已登记的模型面/数据面/格式面外，不�
 // `{b.name}`/`PATTERN_METHOD_RULES...join`、LegacyManagementPane 改回 `DEMO_ENTRY.name` —— 本
 // 测试逐条点名；把 coach-prompts 接上 builtin-display（模型面被翻译）→ 「模型面」断言红。
 test('BUG-069 内置内容的显示位必须经 builtin-display（定向源面守卫，不扫全仓）', () => {
-  const read = (rel) => readFileSync(join(SRC, rel), 'utf8')
+  const read = (rel: string): string => readFileSync(join(SRC, rel), 'utf8')
   /** 取两个标记之间的源码，把断言钉在目标组件体内（同名 `entry.name` 在用户条目视图里合法）。 */
-  const sectionOf = (text, startMarker, endMarker) => {
+  const sectionOf = (text: string, startMarker: string, endMarker: string): string => {
     const start = text.indexOf(startMarker)
     assert.notEqual(start, -1, `源码缺标记 ${startMarker}`)
     const end = text.indexOf(endMarker, start)
@@ -161,6 +165,6 @@ test('BUG-069 内置内容的显示位必须经 builtin-display（定向源面�
 })
 
 test('允许清单：每件都存在（防清单腐烂）', () => {
-  const missing = [...ALLOWED.keys()].filter((rel) => !existsSync(join(SRC, rel)))
+  const missing = [...ALLOWED.keys()].filter(rel => !existsSync(join(SRC, rel)))
   assert.deepEqual(missing, [], `允许清单条目已不存在：${missing.join(', ')}`)
 })

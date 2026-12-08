@@ -3,21 +3,24 @@
 // 归属：本 spec 只依赖 src/client/research-graph/GraphNotices，住同名 sub（pack-mirror）。
 // 覆盖边界：中英诊断文案与英文零 CJK；hook 文件轮询/浏览器装配归 client-load 真机档。
 // 反证：删 planIssueTableInvalid 文案或把 t 绕过 → 本文件红。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { createElement } from 'react'
+import { createElement, type ComponentProps } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
+import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
 import { GraphNotices } from '../../../../packages/deep-research-pack/src/client/research-graph/GraphNotices.tsx'
 import { NodeCard } from '../../../../packages/deep-research-pack/src/client/research-graph/NodeCard.tsx'
 import { en, zh } from '../../../../packages/deep-research-pack/src/client/locales.ts'
-import { loadRtl } from '../../client-dom-helpers.mjs'
+import { interpolate as i18nInterpolate } from '../../../../packages/deep-research-pack/src/lib/shared/i18n.ts'
+import { loadRtl } from '../../client-dom-helpers.ts'
 
-const interpolate = (table) => (key, params = {}) => String(table[key]).replace(/\{([A-Za-z0-9_]+)\}/g, (all, name) => (name in params ? String(params[name]) : all))
-const tZh = interpolate(zh)
-const tEn = interpolate(en)
+const makeUiTranslator = (table: Readonly<Record<string, string>>): TranslateNS<'deepResearchPack'> =>
+  (key, params) => i18nInterpolate(String(table[key]), params)
+const tZh = makeUiTranslator(zh)
+const tEn = makeUiTranslator(en)
 
 test('坏表诊断：中英静态渲染且英文零 CJK', () => {
-  const props = (t) => ({
+  const props = (t: TranslateNS<'deepResearchPack'>): ComponentProps<typeof GraphNotices> => ({
     planIssues: [{ kind: 'table-invalid', nodeId: '*', message: t('planIssueTableInvalid', { detail: 'row-arity@3' }) }],
     attention: [],
     onFocusTask: () => {},
@@ -33,7 +36,7 @@ test('坏表诊断：中英静态渲染且英文零 CJK', () => {
 
 test('R4 NodeCard 展开态渲染「插入 @ 引用」按钮并触发回调（不自动提交）', async () => {
   const rtl = await loadRtl()
-  const inserted = []
+  const inserted: string[] = []
   try {
     const { container } = rtl.render(createElement(NodeCard, {
       node: {
@@ -54,8 +57,8 @@ test('R4 NodeCard 展开态渲染「插入 @ 引用」按钮并触发回调（�
       children: [],
       childStateOf: () => ({ text: 'plan-only', icon: '○', color: 'var(--dsw-alias-label-secondary)' }),
       leadSessionId: 'lead-1',
-      useSessions: (selector) => selector({ byId: {}, projectionsBySession: {} }),
-      useSessionStatus: (selector) => selector(new Map()),
+      useSessions: selector => selector({ phase: 'ready', ids: [], byId: {}, projectionsBySession: {} }),
+      useSessionStatus: selector => selector(new Map()),
       boundSlug: 'demo',
       t: tZh,
     }))

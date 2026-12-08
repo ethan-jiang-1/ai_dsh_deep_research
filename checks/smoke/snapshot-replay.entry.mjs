@@ -295,6 +295,7 @@ for (const { face, scene } of SCENES) {
     // 不扫同组其他会话目录：四角色共用同一 session 组，跨目录扫描会把上一场景的日志当成本场景的
     // （实测假红：某场景比到了前一场景的 persona 与 skill catalog）。
     const group = WS === null ? researchWorkspaceGroup(SESSIONS) : projectKey(CWD);
+    if (group === undefined) throw new Error(`未找到 research-workspace 会话组（${SESSIONS}）`);
     const ownLog = join(SESSIONS, group, sessionId, 'session.v4.jsonl.zstd');
     const readLog = (log) => {
       try { return execSync(`zstd -dc "${log}" 2>/dev/null`, { maxBuffer: 64 * 1024 * 1024 }).toString('utf8') }

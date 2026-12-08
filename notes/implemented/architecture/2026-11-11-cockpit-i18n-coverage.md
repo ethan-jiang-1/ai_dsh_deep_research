@@ -12,7 +12,7 @@ Status: implemented
 
 产文案的折层函数（`run-fold` / `brief-fold` / `activity-fold` / `member-activity` / `run-version` / `graph-model` / `plan-diff` / `plan-index` / `plan-graph` / `state-note` / `config-model` / `rerun-triage` / `tool-card` / `receipt-fold`）接受可选 `PackTranslate`（`src/lib/i18n.ts`），**UI 组件必须传 `props.t`**；非 UI 消费面（run-dashboard、冒烟、keyless 测试）缺省走 `translateZh`，保持中文优先（延续 2026-11-03 用户拍板口径）。模型面指令（方法编辑首问上下文/动作/手改回传、写库工具指令）搬进 `coach-prompts.ts` / `operation-prompts.ts`，与 UI 面分离；内置打法名、摘要、四字段内容、领域示范与判型映射是产品数据，不是 chrome，保持原文。
 
-守卫面四层：① `tests/cockpit/client/method-library/locales.spec.mjs` 钉 zh/en 键集、逐键占位符、en 值零 CJK，并静态渲染方法库视图 + 研究状态/研究图谱空态断言英文零 CJK；② `tests/cockpit/shared/i18n.spec.mjs` 对每个产文案的折层函数在 `en` 下断言零 CJK；③ `tests/checks/repo/cjk-source.test.mjs` 用 TS AST 扫 `src/client` + `src/lib` 的中文字面量（注释不算、`console.*` 参数不算），模型面/数据面/格式面按文件登记理由，孤立数据键用同行 `i18n-ignore:` 标注；④ 既有 `tests/cockpit/client/locales/client-locale.spec.mjs` 继续钉 index.ts 的 chrome 不走字面量。
+守卫面四层：① `tests/cockpit/client/method-library/locales.spec.ts` 钉 zh/en 键集、逐键占位符、en 值零 CJK，并静态渲染方法库视图 + 研究状态/研究图谱空态断言英文零 CJK；② `tests/cockpit/shared/i18n.spec.ts` 对每个产文案的折层函数在 `en` 下断言零 CJK；③ `tests/checks/repo/cjk-source.test.ts` 用 TS AST 扫 `src/client` + `src/lib` 的中文字面量（注释不算、`console.*` 参数不算），模型面/数据面/格式面按文件登记理由，孤立数据键用同行 `i18n-ignore:` 标注；④ 既有 `tests/cockpit/client/locales/client-locale.spec.ts` 继续钉 index.ts 的 chrome 不走字面量。
 
 ## Alternatives considered
 

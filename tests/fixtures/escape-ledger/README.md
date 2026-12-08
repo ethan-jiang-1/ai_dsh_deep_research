@@ -1,6 +1,6 @@
 # tests/fixtures/escape-ledger/
 
-- **Owner test**: [`tests/checks/repo/escape-ledger.test.mjs`](../../checks/repo/escape-ledger.test.mjs)
+- **Owner test**: [`tests/checks/repo/escape-ledger.test.ts`](../../checks/repo/escape-ledger.test.ts)
 - **Core validator / renderer**: [`checks/lib/repo/escape-ledger.mjs`](../../../checks/lib/repo/escape-ledger.mjs)
 - **Human-readable projection**: [`docs/reference/escape-rate-ledger.md`](../../../docs/reference/escape-rate-ledger.md)
 

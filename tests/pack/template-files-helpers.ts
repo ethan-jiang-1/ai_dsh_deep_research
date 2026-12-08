@@ -5,11 +5,11 @@
 //   - `CORE_TEMPLATES` = run bundle 的模板契约（新增 = 有意改 schema，不是自动长出来）；
 //   - `templateFiles()` = 盘上事实（两边对账，新增/删除都红）。
 // 这不是“覆盖清单”：它只拥有 run 模板这一组 schema 实例；其他内容资产由各自的盘上枚举守卫。
-import { readFileSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
-import { PACK } from './preset-helpers.ts';
+import { readFileSync, readdirSync } from 'node:fs'
+import { join } from 'node:path'
+import { PACK } from './preset-helpers.ts'
 
-export const TEMPLATES_DIR = join(PACK, 'content', 'templates', 'run');
+export const TEMPLATES_DIR = join(PACK, 'content', 'templates', 'run')
 
 /** run bundle 模板 schema 集：8 个 md 骨架 + 4 个 JSON 写者契约（protocol/claims/verdicts/delivered）。 */
 export const CORE_TEMPLATES = [
@@ -25,16 +25,16 @@ export const CORE_TEMPLATES = [
   'run.md',
   'topics.md',
   'verdicts.json',
-];
+]
 
 /** 盘上模板文件（字典序；只收 md/json，目录不混入）。 */
 export function templateFiles() {
   return readdirSync(TEMPLATES_DIR)
-    .filter((name) => /\.(md|json)$/.test(name))
-    .sort();
+    .filter(name => /\.(md|json)$/.test(name))
+    .sort()
 }
 
 /** 读一个模板的正文。 */
-export function templateText(name) {
-  return readFileSync(join(TEMPLATES_DIR, name), 'utf8');
+export function templateText(name: string): string {
+  return readFileSync(join(TEMPLATES_DIR, name), 'utf8')
 }

@@ -89,4 +89,4 @@ with-key 工作流是静态契约，真实 GitHub 绿灯需外部运行。
   调度与并发边界进了这套自测的维护面；换来的是同一批 108 案例仍全跑，重档自测不再按分钟级等。
 - **代价 = 普查口径是抽样，不是逐行全文**：159 普查 = 60 全文 + 99 关键节，分类计数按普查页口径，
   不能外推成逐行证据；换来的是失败类有可追溯底账，79 张探索 BUG 的五节复盘能冻结在 `notes/archived/`。
-- **原台账预算代价（已随台账退役消除）**：最初登记时原台账曾触 32 KB 硬顶；后经 [retire-decisions-ledger](../process/2026-12-04-retire-decisions-ledger.md) 彻底退役决策台账、改由 [testing.md](../../../docs/testing.md) 与 [policy.md](../../../docs/policy.md) 原地直链本组 Note，制度词在场改由 [docs-consistency](../../../tests/checks/repo/docs-consistency.test.mjs) 守护。
+- **原台账预算代价（已随台账退役消除）**：最初登记时原台账曾触 32 KB 硬顶；后经 [retire-decisions-ledger](../process/2026-12-04-retire-decisions-ledger.md) 彻底退役决策台账、改由 [testing.md](../../../docs/testing.md) 与 [policy.md](../../../docs/policy.md) 原地直链本组 Note，制度词在场改由 [docs-consistency](../../../tests/checks/repo/docs-consistency.test.ts) 守护。

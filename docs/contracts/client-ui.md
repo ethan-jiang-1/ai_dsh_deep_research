@@ -142,7 +142,7 @@
 - **折算进 `src/lib` 纯函数 + keyless 单测；组件薄渲染**（全量 `src/lib/` 列表见 [cockpit-registry.generated.md](../reference/cockpit-registry.generated.md)）。
 - **keyed 字面量单一正本** `contract/keys.ts`（`client-keys` 门禁把守）；全部注册包裹 `scoped.effect`（`client-effect-wrap` 把守）；样式颜色严守 `--dsw-alias-*` 令牌（`client-tokens` 把守）。
 - **界面文案 day-one 双语**：任何用户可见文本必须同时有 zh/en——chrome 住 `src/client/locales/{zh,en}.ts`，折层住 `{zh,en}-fold.ts`，驾驶舱扩展住 `{zh,en}-cockpit.ts` 与 `{zh,en}-v55.ts`；canonical 内容不动，UI 经 `builtin-display.ts` 投影取词；模型面 prompt 不翻译。
-  守卫 = `tests/cockpit/client/builtin-display.spec.mjs`、`tests/cockpit/client/locales/client-locale.spec.mjs`、`tests/cockpit/client/method-library/locales.spec.mjs`、`tests/cockpit/shared/i18n.spec.mjs`、`tests/checks/repo/cjk-source.test.mjs`；步骤 = [changing-ui-copy](../../.agents/skills/changing-ui-copy/SKILL.md)。
+  守卫 = `tests/cockpit/client/builtin-display.spec.ts`、`tests/cockpit/client/locales/client-locale.spec.ts`、`tests/cockpit/client/method-library/locales.spec.ts`、`tests/cockpit/shared/i18n.spec.ts`、`tests/checks/repo/cjk-source.test.ts`；步骤 = [changing-ui-copy](../../.agents/skills/changing-ui-copy/SKILL.md)。
 - **默认语言 = 中文（[default-locale-zh Note](../../notes/implemented/feature/2026-11-12-default-locale-zh.md)）**：bundle patch 钉 `locale.preference: zh`，用户可在 profile patch 切 English。
 - **页签自带滚动口**：vendor `.tabBody` 为定高 `overflow: hidden`，页签根必须 `flex: 1; minHeight: 0` + 内容区 `overflowY: auto`。
 - **会话绑定与发现单源**：三位置发现（根 / `archive/` / `_abandoned/`，[data-model.md](./data-model.md)）唯一实现 = `src/lib/run/run-context.ts`（`run-context-single-source` 把守）；写强读弱 + `binding-trust.ts` 抑制立项预检错绑。
@@ -162,10 +162,10 @@
 
 | 上游规则 | 本仓落点与具体禁止 | 机检防线 |
 |---|---|---|
-| One value states one fact | `ArtifactState` / `StepSignal` / `BriefInputs` 等判别联合；禁止用 `null`/`undefined` 混指未查询/缺席/读失败/非法 | `semantic-guardrails.test.mjs` + `tsc` |
-| Honor public contracts on BOTH sides | `readArtifact` 为唯一 `RunView.read` 入口且 JSON 强制传 `{ decoder }`；Skill/模板样例与门禁 parser 双向对账 | `semantic-guardrails.test.mjs` + `skill-parser-contract.spec.mjs` |
-| Identity, initial state & disposal | 异步状态收进纯 Reducer + 原子 `reset-session`；`AbortController` 必 `.abort()` 回收；`catch` 禁静默吞错（例外标 `@silent-catch:`） | `semantic-guardrails.test.mjs` + Reducer/Feed 行为测试 |
-| Narrow injection face / Timing correctness / Choke points | 页签组件通过 `*Injected` 窄接口注入；面板/会话/目录动作走 `rightbar-nav` / `hubNav` / `directory-browse` 唯一门面；异步 I/O `useEffect` 禁把 `t` 放进 deps；JSX `follow`/`runSource` 禁传内联箭头/函数表达式防重渲染流撕裂；`onClick` 禁直传非 `Event` 参数；宿主覆盖 CSS 选择器经 `COCKPIT_HOST_OVERRIDE_SELECTORS` 同源导出 | `client-keys` / `semantic-guardrails.test.mjs` / `client-load.entry` |
+| One value states one fact | `ArtifactState` / `StepSignal` / `BriefInputs` 等判别联合；禁止用 `null`/`undefined` 混指未查询/缺席/读失败/非法 | `semantic-guardrails.test.ts` + `tsc` |
+| Honor public contracts on BOTH sides | `readArtifact` 为唯一 `RunView.read` 入口且 JSON 强制传 `{ decoder }`；Skill/模板样例与门禁 parser 双向对账 | `semantic-guardrails.test.ts` + `skill-parser-contract.spec.ts` |
+| Identity, initial state & disposal | 异步状态收进纯 Reducer + 原子 `reset-session`；`AbortController` 必 `.abort()` 回收；`catch` 禁静默吞错（例外标 `@silent-catch:`） | `semantic-guardrails.test.ts` + Reducer/Feed 行为测试 |
+| Narrow injection face / Timing correctness / Choke points | 页签组件通过 `*Injected` 窄接口注入；面板/会话/目录动作走 `rightbar-nav` / `hubNav` / `directory-browse` 唯一门面；异步 I/O `useEffect` 禁把 `t` 放进 deps；JSX `follow`/`runSource` 禁传内联箭头/函数表达式防重渲染流撕裂；`onClick` 禁直传非 `Event` 参数；宿主覆盖 CSS 选择器经 `COCKPIT_HOST_OVERRIDE_SELECTORS` 同源导出 | `client-keys` / `semantic-guardrails.test.ts` / `client-load.entry` |
 | Native UI primitives upgrade boundary | 驾驶舱刻意复用 `@deepseek-ai/dsh-client-ui-primitives` 与 `@deepseek-ai/dsh-client-ui-slots` 以保持原生外观与 `--dsw-*` token 一致；因上游 `dsh-doc/practices.md` 提示原语导出可随小版本调整，全部运行时具名导入必须受真实 vendor TypeChecker 值导出契约守卫（换 pin 即秒级捕获移除/改签） | `tests/vendor/client-primitives.vendor.spec.ts` + `pack-deps` + `client-load.entry` |
 
 ### 5.2 高危接缝登记表（Seam Hazard Register）
@@ -175,8 +175,8 @@
 | 接缝文件 | 耦合宿主边界 | 高危风险与强制配对守卫 |
 |---|---|---|
 | `src/client/contract/styles.ts` | DSH `ui-conversation` DOM 包裹层级与 `:has()` 覆盖补丁（含 V5.5 决策 C1 `CONTEXT_METER_HIDE_RULES` 隐藏输入框下方 `ContextMeter` 百分比圆环） | 上游 DOM 改层导致选择器静默 0 命中或窄屏失效（`BUG-642/657`）→ 由 `COCKPIT_HOST_OVERRIDE_SELECTORS`（含 `'context-meter'`）+ `client-load.entry` 活 DOM 命中率（种子会话强制 `matched >= 1 && visible === 0`）与 `390px/350px` 物理几何实检把关 |
-| `src/client/contract/session-start-ownership.ts` | 运行时包裹 `uiWorkspace.startSession` 所有权分发 | 同参重入 / HMR 双重包裹栈溢出（`BUG-664`）→ 由 `host-capability-matrix.spec.mjs` 强制配对重入与 `startSessionUnwrapped` 原始句柄隔离测试 |
-| `src/client/sidebar/research-sidebar-wiring.ts` | `shortcuts.observeFixedInput` 跨运行态全局键盘拦截 | Web/Desktop × macOS/Windows Dead 键、空白态与 Panel 脏阻止漏消费（`BUG-643/646/647`）→ 由 `host-capability-matrix.spec.mjs` 多平台状态矩阵把关 |
+| `src/client/contract/session-start-ownership.ts` | 运行时包裹 `uiWorkspace.startSession` 所有权分发 | 同参重入 / HMR 双重包裹栈溢出（`BUG-664`）→ 由 `host-capability-matrix.spec.ts` 强制配对重入与 `startSessionUnwrapped` 原始句柄隔离测试 |
+| `src/client/sidebar/research-sidebar-wiring.ts` | `shortcuts.observeFixedInput` 跨运行态全局键盘拦截 | Web/Desktop × macOS/Windows Dead 键、空白态与 Panel 脏阻止漏消费（`BUG-643/646/647`）→ 由 `host-capability-matrix.spec.ts` 多平台状态矩阵把关 |
 
 ## 6. 已知限制与延后工作
 

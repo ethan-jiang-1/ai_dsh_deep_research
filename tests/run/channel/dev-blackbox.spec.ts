@@ -1,5 +1,5 @@
 // dev-blackbox.spec.mjs — dev 黑匣子脱敏、有界环形缓冲、轮转落盘与耐损回读单测（keyless）。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { appendFileSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -66,8 +66,11 @@ test('createBlackboxStore 环形上限、按体积轮转与 readBlackboxTail 容
     const snap = store.snapshot()
     assert.equal(snap.totalRecorded, 12)
     assert.equal(snap.buffered, 3, '内存环形缓冲上限=3')
-    assert.match(snap.events[0].message, /^alert-10/)
-    assert.match(snap.events[2].message, /^alert-12/)
+    const ev0 = snap.events[0]
+    const ev2 = snap.events[2]
+    assert.ok(ev0 !== undefined && ev2 !== undefined)
+    assert.match(ev0.message, /^alert-10/)
+    assert.match(ev2.message, /^alert-12/)
     assert.ok(snap.rotations >= 1, '超过字节上限必须触发轮转')
     assert.equal(existsSync(`${logPath}.1`), true, '轮转备份文件应存在')
 

@@ -14,8 +14,8 @@ import { fileURLToPath } from 'node:url'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const PACK = join(ROOT, 'packages', 'deep-research-pack')
-const read = (rel) => readFileSync(join(ROOT, rel), 'utf8')
-const pkg = JSON.parse(readFileSync(join(PACK, 'package.json'), 'utf8'))
+const read = (rel: string) => readFileSync(join(ROOT, rel), 'utf8')
+const rawPkg: unknown = JSON.parse(readFileSync(join(PACK, 'package.json'), 'utf8'))
 
 test('I1 安装形态：custom profile + DSH 原生安装，无 launcher/scaffold bin', () => {
   const manual = read('tools/release/product-manual.md')
@@ -23,7 +23,11 @@ test('I1 安装形态：custom profile + DSH 原生安装，无 launcher/scaffol
   assert.match(manual, /dsh plugin --profile deep-research add/, '手册缺 DSH 原生安装')
   assert.match(manual, /dsh --profile deep-research/, '手册缺原生启动')
   assert.match(read('README.md'), /_dist\/安装手册\.md/, '根 README 没有把安装步骤指向手册')
-  assert.deepEqual(Object.keys(pkg.bin ?? {}), ['dsh-deep-research-doctor'], 'bin 只允许只读 doctor')
+  const binObj = typeof rawPkg === 'object' && rawPkg !== null && 'bin' in rawPkg
+    && typeof rawPkg.bin === 'object' && rawPkg.bin !== null
+    ? rawPkg.bin
+    : {}
+  assert.deepEqual(Object.keys(binObj), ['dsh-deep-research-doctor'], 'bin 只允许只读 doctor')
   assert.equal(existsSync(join(PACK, 'scripts', 'launch.mjs')), false, 'launcher 必须已删除')
   assert.equal(existsSync(join(PACK, 'scripts', 'scaffold.mjs')), false, 'scaffold 必须已删除')
   const patch = read('packages/deep-research-pack/cordis.patch.yml')

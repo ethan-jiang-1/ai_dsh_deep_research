@@ -48,7 +48,7 @@ interactive 继续阻断，narration 记「交付前必须为零」的 MAJOR。
 
 ## Verification
 
-- `node --import tsx/esm --test tests/run/gates/silent-zone-core.spec.mjs` → 22/22（含零宽三例、
+- `node --import tsx/esm --test tests/run/gates/silent-zone-core.spec.ts` → 22/22（含零宽三例、
   interactive RED、narration MAJOR）。
 - 真跑复判：agent-d 由 RED（8 条 U+200B）→ PASS（0 可见 + 11 零宽）；agent-e → MAJOR（narration 1，
   exit 1）；agent-c → PASS 0；agent-b（修复前）→ RED 5（对照）。

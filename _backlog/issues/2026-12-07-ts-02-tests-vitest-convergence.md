@@ -22,7 +22,7 @@ opened: 2026-12-07
 ### 核心问题（4 类测试树历史债务）
 
 1. **测试树长期停留在 `node:test` + `.mjs` 与 `2,116` 条历史 `checkJs` 债务中**：`tests/` 共 `354 .mjs`（`69,090L` / `353` 套件 / `~2,651` 用例），依靠 `tsconfig.tests.json`（`551` 条诊断）与 `tsconfig.tests-client.json`（`1,565` 条诊断）双棘轮勉强维持；且测试文件当前被 `.oxlintrc.json` 的类型感知规则排除在外。
-2. **JSX / CSS Modules 测试靠脆弱的人工钩子维持且污染覆盖率**：[css-module-helpers.mjs](../../tests/cockpit/css-module-helpers.mjs) 用 `node:module register()` 拦截 `.module.css`；`tsx/esm` + `node --experimental-test-coverage` 会向 `.tsx` LCOV 注入 `__name`/`__export` 等合成函数，无法像 `vendor/dsh` 那样用 `@vitest/coverage-v8` 精确度量客户端覆盖率。
+2. **JSX / CSS Modules 测试靠脆弱的人工钩子维持且污染覆盖率**：[vitest.config.ts](../../vitest.config.ts) 已取代原 `css-module-helpers.mjs`（原 `node:module register()` 拦截 `.module.css`）；`tsx/esm` + `node --experimental-test-coverage` 会向 `.tsx` LCOV 注入 `__name`/`__export` 等合成函数，无法像 `vendor/dsh` 那样用 `@vitest/coverage-v8` 精确度量客户端覆盖率。
 3. **测试工具复用与运行环境被双跑器撕裂**：因避让 Vitest，上游 `vendor/dsh/packages/test-support/client-runtime`、`session-snapshot` 等标准入口无法直接导入，只能绕行零 Vitest 子模块。
 4. **测试代码本体迁移阻力其实极小，但治理骨架深度绑定 `.spec.mjs`/`.test.mjs`**：全树 `353/353` 套件 100% 使用标准 `node:assert/strict`（`0` `t.test`、`17` `t.after`、`9` `t.mock`、`10` `mock.*`），无需重写断言；真正需要小心手术升级的是 `layering`、`test-lanes`、`test-placement`、`test-owner-mirror`、`asset-ledger`、`guard-ledger`、`pre-commit-scope` 等 **12 处测试治理基建**。
 
@@ -35,24 +35,19 @@ opened: 2026-12-07
 
 ## 当前情况
 
-### 实施进度（截至 2026-12-08 · 分支 `feat/upgrade-dsh-0.2.2`）
+### 实施进度（截至 2026-12-08 14:07 CST · 分支 `feat/upgrade-dsh-0.2.2`）
 
-- **Slice 1 · Vitest 4 基建与根 `vitest.config.ts`**：**已提交（`0b88d664`）**——对齐 `vendor/dsh` `pool: 'forks'` / `--no-webstorage` / 单实例 React alias，建立 `spec` / `checks` / `vendor` 三套 Vitest project；
-- **Slice 2 · 12 处测试治理骨架升级**：**已提交（`ce19ca57`）**——`layering`、`test-lanes`、`test-placement`、`test-owner-mirror`、`asset-ledger`、`guard-ledger`、`pre-commit-scope` 等已支持 `.mjs`/`.ts`/`.tsx` 过渡双认（提交前 `65/65` gates、`2297+371+16` 用例实测通过）；
-- **Slice 3 · Batch 2A（低耦合先行 `62/363` 份：`tests/vendor` 6 + `tests/contracts` 9 + `tests/pack` 46 + `tests/fixtures/events.ts` 1）**：**本批收尾完成（62/363 已迁 `.ts` + Vitest 4）**——
-  - 全批 `node:assert/strict` 原样保留、零 `any`/零新 `as unknown`、`checks/language-legacy-tests.json` 已由 `363` 降至 `301`、`checks/test-path-redirects.json` 与活引用已同步；
-  - `checks/checkjs-baseline.json` 已实测 `--lower` 从 `545` 降至 `454`（全量已迁移 `.ts` 测试 **0 条诊断**），`asset-ledger`（356 资产）与 `tests/INDEX.generated.md` 已刷新；
-  - 通过 Batch 2A 全链验证后即落提交，随即启动 **Batch 2B**；
-- **Slice 3 · Batch 2B（`tests/cockpit/` `108` 份 + 拔除 `css-module-helpers.mjs` + 清零 `1,565` 条 client 诊断）**：**下一步立即启动**（已静态扫描确认零 JSX 语法，可全数直迁 `.ts`）；
-- **Slice 3 · Batch 2C（`tests/run/` `112` 份迁 `.ts` + `test:spec` 切纯 Vitest）**：**未开始**；
-- **Slice 3 · Batch 2D（`tests/checks/` `80` 份迁 `.test.ts` + `test:checks` 切纯 Vitest）**：**未开始**；
-- **Slice 4（`probes/` + `checks/smoke/` 升入 `tsconfig.scripts.json`、严格 `tsconfig.tests.json`、删 7 份旧棘轮/CSS Hook 遗产、tests 接入 type-aware Oxlint + `@vitest/coverage-v8`）**：**未开始**；
-- **Slice 5（核销临时例外 #1、全量回归与冒烟地板、独立只读自审、交付 Note + 取代 3 篇旧 Note + 归档）**：**未开始**。
+- [x] **Slice 1（`0b88d664`）**：Vitest 4 + 根 `vitest.config.ts`（`pool: 'forks'` / `--no-webstorage` / 单实例 React alias / `spec`+`checks`+`vendor` projects）
+- [x] **Slice 2（`ce19ca57`）**：12 处测试治理骨架升级为 `.mjs`/`.ts`/`.tsx` 过渡双认
+- [x] **Slice 3（`2fa52778` + `49ad8d6d`）**：全仓 `361` 份历史 `.mjs` 测试迁为严格 `.ts` + Vitest 4（`2,677` 用例通过 / 0 失败 / 0 跳过）；正式退役 `css-module-helpers.mjs`、`tsconfig.tests-client.json`、两份 `checkjs-*baseline.json`、`checkjs-ratchet.mjs`、`language-legacy-tests.json`（临时例外 #1 已核销）
+- [x] **Slice 4a（工作区，10/10 Oxlint 分片完成）**：根 solution `tsconfig.json` + 严格双面 `tsconfig.tests.{json,client.json}`（`0` 诊断）+ `.oxlintrc.json` 对 `tests/` 启用 type-aware 并完成 10 路并行清零
+- [x] **Slice 4b（即将提交 Wave 3A）**：全仓 `pnpm lint:type-aware`（`565` 文件 `204` 规则 `0/0`）+ `no-unknown-casts --prune`（`11 → 7`）+ 4 处测试后缀门禁全面收紧至 `.spec.{ts,tsx}`/`.test.ts` + CI/docs/ledger 同步 + 全量地板通过（`verify` 63/63、`docs:check`、`test:spec` 2297/`test:checks` 364/`test:vendor` 16 = **2,677 用例**）
+- [ ] **Slice 5（并行冲刺中）**：AC1–AC5 全量冒烟（`gates.e2e` / `dup` / `test:coverage:src` / `pack` / `doctor` / `preset` / `client-load`）+ 1 轮独立只读交付自审 + 交付 Note（`Supersedes`）与 D52 配对归档（随后立即解锁 `ts-03`）
 
 ### 存量盘点与工作区基线
 
-- **临时例外 #1 存量**（`checks/language-legacy-tests.json`）：开卡时 `363` 份，Batch 2A 工作区已消减 `62` 份，剩余 **`301` 份**（`tests/cockpit` `109` 含待删 `css-module-helpers.mjs`、`tests/run` `112`、`tests/checks` `80`）；
-- **原基线背景**：`tests/` `354 .mjs`（`69,090L` / `353` 套件 / `~2,651` 用例）、`tsconfig.tests.json`（`551 → 545 → 454` 条，全部已迁移 `.ts` 为 0 诊断）与 `tsconfig.tests-client.json`（`1,565` 条基线，随 Batch 2B 清零）；
+- **临时例外 #1 存量**（`checks/language-legacy-tests.json`）：**已清零并在工作区退役**（开卡 `363` → Batch 2A `301` → 当前 `0`，`tests/**` 现禁留任何 `.mjs`）；
+- **原基线背景**：`tests/` 原 `354 .mjs`（`69,090L` / `353` 套件 / `~2,651` 用例）、`tsconfig.tests.json`（`551 → 545 → 454 → 已退役`）与 `tsconfig.tests-client.json`（`1,565 → 已退役`），合并收敛为双面零诊断严格 `tsconfig.tests.json` + `tsconfig.tests.client.json`；
 - **历史迁移锚点**：仅 `2` 份测试启动 `node:child_process`（在非 `layering` 违禁边界下受 `MENTION_EXEMPT` 管理），`42` 份使用 `jsdom`、`2` 份使用 `@testing-library/react`。
 
 ## 未决问题
@@ -83,8 +78,8 @@ opened: 2026-12-07
 
 在动第一份业务测试文件之前，先一次性升级全部测试治理与路由代码（使每批迁移过程中 `pnpm verify` 与 `pnpm test` 始终处于全绿受控态）：
 
-1. **车道与位置守卫**：[tests/checks/shared/test-lanes.test.mjs](../../tests/checks/shared/test-lanes.test.mjs)、[tests/checks/repo/test-placement.test.mjs](../../tests/checks/repo/test-placement.test.mjs)、[checks/lib/repo/test-placement.mjs](../../checks/lib/repo/test-placement.mjs) 与 [tests/checks/shared/test-owner-mirror.test.mjs](../../tests/checks/shared/test-owner-mirror.test.mjs) 兼容 `.spec.ts`/`.spec.tsx`/`.test.ts`/`.vendor.spec.ts` 与过渡期存量 `.mjs`；严守「非 `checks/` 禁 `*.test.*`、禁 `*.e2e.*`/`*.entry.*`、`0` `.skip`/`.only`/`.todo`」。
-2. **Layering 无密钥闭环守卫**：[tests/checks/test-infra/layering.test.mjs](../../tests/checks/test-infra/layering.test.mjs) 与 [checks/lib/test-infra/keyless-imports.mjs](../../checks/lib/test-infra/keyless-imports.mjs) 识别新后缀，第 ④ / ④b 条命令钉平滑升级为同时/过渡校验 `vitest` 运行命令（严禁降级 `layering` ①②③）。
+1. **车道与位置守卫**：[tests/checks/shared/test-lanes.test.ts](../../tests/checks/shared/test-lanes.test.ts)、[tests/checks/repo/test-placement.test.ts](../../tests/checks/repo/test-placement.test.ts)、[checks/lib/repo/test-placement.mjs](../../checks/lib/repo/test-placement.mjs) 与 [tests/checks/shared/test-owner-mirror.test.ts](../../tests/checks/shared/test-owner-mirror.test.ts) 兼容 `.spec.ts`/`.spec.tsx`/`.test.ts`/`.vendor.spec.ts` 与过渡期存量 `.mjs`；严守「非 `checks/` 禁 `*.test.*`、禁 `*.e2e.*`/`*.entry.*`、`0` `.skip`/`.only`/`.todo`」。
+2. **Layering 无密钥闭环守卫**：[tests/checks/test-infra/layering.test.ts](../../tests/checks/test-infra/layering.test.ts) 与 [checks/lib/test-infra/keyless-imports.mjs](../../checks/lib/test-infra/keyless-imports.mjs) 识别新后缀，第 ④ / ④b 条命令钉平滑升级为同时/过渡校验 `vitest` 运行命令（严禁降级 `layering` ①②③）。
 3. **两本测试账本与生成器**：[checks/lib/test-infra/asset-ledger.mjs](../../checks/lib/test-infra/asset-ledger.mjs)、`checks/lib/test-infra/test-index.mjs`、`tools/record/record-asset-ledger.mjs`、`tools/record/render-test-index.mjs` 与 `tests/checks/test-infra/guard-ledger.test.mjs` 升级识别 `.ts`/`.tsx` AST 与 Vitest `it`/`test`/`describe` 用例标题，保持 `oracleType` 推导语义完全等价。
 4. **Pre-commit 路由、静默包装与覆盖率**：[checks/lib/harness/change-scope-route.mjs](../../checks/lib/harness/change-scope-route.mjs)、`tools/test/pre-commit-scope.mjs`、`tools/test/run-silent.mjs`、[tools/test/src-coverage.mjs](../../tools/test/src-coverage.mjs) 支持将 `.spec.ts`/`.spec.tsx`/`.test.ts` 路由到 Vitest（`pnpm exec vitest run <paths>`），保留 `< 15s` 本地 `pre-commit` 预算。
 5. **路径重定向账本联动规则**：在 `checks/test-path-redirects.json` 确保每批 `.spec.mjs → .spec.ts/.tsx` 改名都有唯一可追踪跳转，保证 `tests/fixtures/guard-ledger/ledger.json` 与已归档 bug 的 `guard.path` 100% 不失链。
@@ -143,11 +138,11 @@ opened: 2026-12-07
 
 ## 验收标准
 
-- [ ] **AC1（Vitest 4 底座与单实例 React）**：根 `vitest.config.ts` 按 `vendor/dsh` 配置 `pool: 'forks'`、`--no-webstorage` 与单实例 React `resolve.alias`，`pnpm test` 与 `pnpm test:vendor` 统一经 Vitest 4 运行且用例数只增不减（>= 原 2,651 用例，0 skip）。
-- [ ] **AC2（全测试树 `.ts`/`.tsx` + 核销临时例外 #1）**：`tests/` 内 354 份原 `.mjs` 全部迁为 `.ts`/`.tsx`（保留 `node:assert/strict`），`language-discipline` 正式核销「存量 `.mjs` 测试」临时例外并在 `tests/` 放入任何 `.mjs` 必红。
-- [ ] **AC3（拔除 CSS hook 与清零 2,116 `checkJs` 债务）**：`css-module-helpers.mjs`、`tsconfig.tests-client.json` 与两份 `checkjs-*baseline.json` 彻底退役；`tsc -p tsconfig.tests.json --noEmit` 0 诊断；`tests/` 全量通过 `oxlint`（`typeAware: true` + 5 条测试放宽）与 `no-unknown-casts`（只减不增）。
-- [ ] **AC4（治理骨架与覆盖率无损衔接）**：`layering`、`test-lanes`、`test-placement`、`test-owner-mirror`、`asset-ledger`、`guard-ledger`、`pre-commit-scope`、`tests/INDEX.generated.md` 全绿且 `checks/test-path-redirects.json` 保全部归档缺陷 `guard.path` 100% 存活；`src-coverage.mjs` 切换至 `@vitest/coverage-v8`，LCOV 不含 `__name`/`__export` 合成噪声。
-- [ ] **AC5（全链回归地板 & `vendor/dsh` 零改动）**：`pnpm build && pnpm typecheck && pnpm lint && pnpm lint:type-aware && pnpm dup && pnpm verify && pnpm test && pnpm test:vendor && pnpm docs:check && node checks/smoke/pack.e2e.mjs` 全绿，`git -C vendor/dsh status --short` 为空。
+- [x] **AC1（Vitest 4 底座与单实例 React）**：根 `vitest.config.ts` 按 `vendor/dsh` 配置 `pool: 'forks'`、`--no-webstorage` 与单实例 React `resolve.alias`，`pnpm test` 与 `pnpm test:vendor` 统一经 Vitest 4 运行且用例数只增不减（`49ad8d6d` 实跑 `2,677` 用例 >= 原 2,651，0 skip）。
+- [x] **AC2（全测试树 `.ts`/`.tsx` + 核销临时例外 #1）**：`tests/` 内原 `.mjs` 全部迁为 `.ts`/`.tsx`（保留 `node:assert/strict`），`checks/language-legacy-tests.json` 已退役且 `tests/**` 0 `.mjs`（Slice 4b 同步收紧后缀门禁并做负控红证）。
+- [x] **AC3（拔除 CSS hook 与清零 2,116 `checkJs` 债务）**：`css-module-helpers.mjs`、`tsconfig.tests-client.json` 与两份 `checkjs-*baseline.json` 彻底退役；`tsc` 严格双面（Host/Client）零诊断；`tests/` 全量通过 `oxlint`（`typeAware: true` + 5 条测试放宽，`565` 文件 / `204` 规则 `0/0`）与 `no-unknown-casts`（已 `--prune` 自 `11` 降至 `7`）。
+- [x] **AC4（治理骨架与覆盖率无损衔接）**：`layering`、`test-lanes`、`test-placement`、`test-owner-mirror`、`asset-ledger`、`guard-ledger`、`pre-commit-scope`、`tests/INDEX.generated.md` 全绿且 `checks/test-path-redirects.json` 保全部归档缺陷 `guard.path` 100% 存活；`src-coverage.mjs` 切换至 `@vitest/coverage-v8`（Wave 3B 复验 `test:coverage:src` 覆盖率表与 LCOV 洁净）。
+- [ ] **AC5（全链回归地板 & `vendor/dsh` 零改动）**：（待 Wave 3B 全链回归与 AC5 冒烟 + 交付自审）`pnpm build && pnpm typecheck && pnpm lint && pnpm lint:type-aware && pnpm dup && pnpm verify && pnpm test && pnpm test:vendor && pnpm docs:check && node checks/smoke/pack.e2e.mjs` 全绿，`git -C vendor/dsh status --short` 为空。
 
 ## 关闭条件
 

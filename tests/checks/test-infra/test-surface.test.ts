@@ -17,7 +17,7 @@
 // pack 分支负例：临时新增 `src/lib/__probe-untested.ts` → 红并点名该件；删除 → 绿。
 // 负例留证 2026-11-16：BUG-196——临时新增无测试 `checks/lib/shared/zz-probe.cjs` → 红并点名，
 // 删除 → 绿；`.cjs` 家族的两个既有件各自有归宿（policy 直测 / preload 登记 SMOKE_ONLY）。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync, existsSync } from 'node:fs'
 import { join, dirname, relative } from 'node:path'
@@ -30,7 +30,7 @@ const LIB = join(ROOT, 'checks', 'lib')
 const PACK_LIB = join(ROOT, 'packages', 'deep-research-pack', 'src', 'lib')
 
 /** 只能由 smoke/probe 或 vm 沙箱行为测试覆盖的模块（keyless 回归禁真实浏览器/子进程/端口，见 layering 五件套）。 */
-const SMOKE_ONLY = {
+const SMOKE_ONLY: Record<string, string> = {
   'harness/port-reclaim': '端口收割：需要真监听端口与系统进程，回归禁；身份纯判据 port-reclaim-policy 有直测',
   'harness/session-lock-probe': 'session.lock 与 TCP 监听扫描器：调用 lsof 子进程，回归禁；纯解析与冲突判据 session-lock-scan 有直测',
   'harness/playwright': 'chromium 定位与启动（纯件 browser-cache 有直测；launch 本身真浏览器档）',
@@ -39,18 +39,24 @@ const SMOKE_ONLY = {
   'shared/web-harness': '真 web 启动与 RPC 握手：只在 smoke 档跑，回归禁 spawn/网络',
   'shared/zstd-read': 'zstd CLI 解压：keyless 回归禁 spawn，{ok:false} 分支无直测（消费方测试注入 readLog，不触达解压本身）；失败面证据 = 一次性实测 + 消费方的降级处理',
   'harness/exploratory-session': '真浏览器探索会话壳：启动 DSH web 子进程与真 Chromium，keyless 回归禁；overlay 组装与 finally 清理生命周期由 harness/exploratory-overlay 直测',
-  'harness/replay-network-offline': '回放离线闸 preload：静态 import 会武装真实进程，故不直引；node:vm 加载并注入假 dns/net 的行为测试见 tests/run/harness/replay-network-offline.spec.mjs（四种 DNS 形态直测），子进程集成 = snapshot-replay.entry',
+  'harness/replay-network-offline': '回放离线闸 preload：静态 import 会武装真实进程，故不直引；node:vm 加载并注入假 dns/net 的行为测试见 tests/run/harness/replay-network-offline.spec.ts（四种 DNS 形态直测），子进程集成 = snapshot-replay.entry',
 }
 
 /** lib 模块全集只在 test-index 的 libModulesOf 一处定义（收 .mjs + .cjs）；本测试复用它，
  *  避免「覆盖合同」与「索引」对同一棵树给出两个集合（BUG-196 的根因半边）。 */
-function libModules() {
-  return libModulesOf(ROOT).map(({ module }) => module)
+function isModuleEntry(item: unknown): item is { readonly module: string } {
+  return typeof item === 'object' && item !== null && 'module' in item && typeof item.module === 'string'
 }
 
-function testFiles() {
-  const out = []
-  const walk = (dir) => {
+function libModules(): string[] {
+  const raw: unknown = libModulesOf(ROOT)
+  if (!Array.isArray(raw)) throw new Error('expected libModulesOf array')
+  return raw.filter(isModuleEntry).map(entry => entry.module)
+}
+
+function testFiles(): string[] {
+  const out: string[] = []
+  const walk = (dir: string): void => {
     for (const ent of readdirSync(dir, { withFileTypes: true })) {
       const p = join(dir, ent.name)
       if (ent.isDirectory()) {
@@ -69,8 +75,8 @@ function testFiles() {
  * 现在用 layering 同款 TS 解析器（`parseKeylessImports`）取 import/re-export/动态 import 的
  * 字面量，再用 `localImportPath` 解析到绝对路径；注释与字符串夹具不再计数。
  */
-function coveredByTests(files) {
-  const covered = new Set()
+function coveredByTests(files: string[]): Set<string> {
+  const covered = new Set<string>()
   for (const file of files) {
     const { imports } = parseKeylessImports(readFileSync(file, 'utf8'), file)
     for (const { specifier } of imports) {
@@ -90,9 +96,9 @@ test('覆盖边界：每个 checks/lib 模块有直测，或登记为 SMOKE_ONLY
   assert.ok(modules.length >= 40, `防空语料：checks/lib 模块过少（${modules.length}）`)
   assert.ok(files.length >= 50, `防空语料：测试文件过少（${files.length}）`)
   const covered = coveredByTests(files)
-  const uncovered = modules.filter((name) => !covered.has(name))
-  const registered = Object.keys(SMOKE_ONLY).sort()
-  assert.deepEqual(uncovered.sort(), registered,
+  const uncovered = modules.filter(name => !covered.has(name))
+  const registered = Object.keys(SMOKE_ONLY).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
+  assert.deepEqual([...uncovered].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)), registered,
     `覆盖缺口与 SMOKE_ONLY 不一致——未覆盖：${uncovered.join(', ') || '（无）'}；登记：${registered.join(', ')}`
     + '；新 lib 模块要么补直测，要么在 SMOKE_ONLY 登记理由（keyless 回归禁浏览器/子进程时）')
   // 登记项必须仍在盘上（退役模块不删登记 = 红；.mjs/.cjs 两种扩展名都算）
@@ -105,8 +111,8 @@ test('覆盖边界：每个 checks/lib 模块有直测，或登记为 SMOKE_ONLY
 })
 
 /** pack 纯件（src/lib/*.ts）被测试直接 import 的集合——同一解析器，路径比 checks/lib 深一层。 */
-function coveredPackLib(files) {
-  const covered = new Set()
+function coveredPackLib(files: string[]): Set<string> {
+  const covered = new Set<string>()
   for (const file of files) {
     const { imports } = parseKeylessImports(readFileSync(file, 'utf8'), file)
     for (const { specifier } of imports) {
@@ -122,8 +128,8 @@ function coveredPackLib(files) {
 
 test('覆盖边界：pack src/lib 每个纯件都被至少一个测试直接 import（新增件不写测试 = 红）', () => {
   const files = testFiles()
-  const modules = []
-  const collectPackLib = (dir) => {
+  const modules: string[] = []
+  const collectPackLib = (dir: string): void => {
     for (const ent of readdirSync(dir, { withFileTypes: true })) {
       const p = join(dir, ent.name)
       if (ent.isDirectory()) collectPackLib(p)
@@ -133,7 +139,7 @@ test('覆盖边界：pack src/lib 每个纯件都被至少一个测试直接 imp
   collectPackLib(PACK_LIB)
   assert.ok(modules.length >= 20, `防空语料：pack src/lib 模块过少（${modules.length}）`)
   const covered = coveredPackLib(files)
-  const uncovered = modules.filter((name) => !covered.has(name)).sort()
+  const uncovered = modules.filter(name => !covered.has(name)).sort()
   assert.deepEqual(uncovered, [],
     `pack src/lib 未覆盖：${uncovered.join(', ') || '（无）'}——新纯件要在 tests/cockpit 补直测`
     + '（域映射 = tests/AGENTS；浏览器专属模块若确实只能 smoke，需先在本测试登记理由）')

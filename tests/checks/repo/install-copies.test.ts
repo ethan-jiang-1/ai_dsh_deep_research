@@ -4,15 +4,18 @@
 // checks BOTH command sequence (profile bootstrap -> pack -> team layer) and version/tarball freshness.
 //
 // Red recipe: move profile bootstrap after plugin add, use @latest, or inject stale version/tarball -> red.
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
-const pack = JSON.parse(readFileSync(join(ROOT, 'packages', 'deep-research-pack', 'package.json'), 'utf8'))
-const version = pack.version
+const rawPack: unknown = JSON.parse(readFileSync(join(ROOT, 'packages', 'deep-research-pack', 'package.json'), 'utf8'))
+if (typeof rawPack !== 'object' || rawPack === null || !('version' in rawPack) || typeof rawPack.version !== 'string') {
+  throw new Error('packages/deep-research-pack/package.json missing string version')
+}
+const version: string = rawPack.version
 
 const installDocs = [
   'README.md',

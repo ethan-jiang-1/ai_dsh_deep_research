@@ -161,7 +161,7 @@ const runTrial = async (runIndex) => {
   let sessionId = null;
   let childId = null;
   try {
-    PORT = await prepareProbePort(PORT, { label: `wave-execution-probe#r${runIndex}` });
+    PORT = await prepareProbePort(PORT, `wave-execution-probe#r${runIndex}`);
     console.log(`wave-execution-probe: 真模型档（run=${runIndex} role=${ROLE}；单 cell；port=${PORT}）`);
     booted = await bootWeb({
       bin, cwd: ROOT, profile: 'web', patchPath: OVERLAY, port: PORT,

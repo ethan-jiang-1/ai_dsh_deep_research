@@ -139,7 +139,6 @@
     "checks/lib/shared/workspace-root.mjs",
     "checks/lib/shared/zstd-read.mjs",
     "checks/lib/test-infra/asset-ledger.mjs",
-    "checks/lib/test-infra/checkjs-ratchet.mjs",
     "checks/lib/test-infra/ci-workflow.mjs",
     "checks/lib/test-infra/keyless-imports.mjs",
     "checks/lib/test-infra/method-presets.mjs",
@@ -247,7 +246,6 @@
     "tools/release/export-dist.mjs",
     "tools/release/export-handoff.mjs",
     "tools/release/market.mjs",
-    "tools/test/checkjs-baseline.mjs",
     "tools/test/pre-commit-scope.mjs",
     "tools/test/run-silent.mjs",
     "tools/test/src-coverage.mjs"

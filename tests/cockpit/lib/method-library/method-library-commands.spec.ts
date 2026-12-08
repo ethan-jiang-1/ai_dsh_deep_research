@@ -1,16 +1,22 @@
 // Method-library command authorization fold: UI owner prompt -> one matching tool call.
-import test from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
+import { SessionSeq, type SessionEvent } from '@deepseek-ai/dsh-session/types'
+import { MessageId, ToolCallId } from '@deepseek-ai/dsh-llm/brand'
+import type { UserMessage } from '@deepseek-ai/dsh-llm/types'
 import {
   applyMethodLibraryOperationEvent,
   initialMethodLibraryOperationState,
 } from '../../../../packages/deep-research-pack/src/lib/method-library/method-library-commands.ts'
-import { methodLibraryCommandText } from '../../../../packages/deep-research-pack/src/lib/method-library/method-library-operation.ts'
+import {
+  methodLibraryCommandText,
+  type MethodLibraryOperationCommand,
+} from '../../../../packages/deep-research-pack/src/lib/method-library/method-library-operation.ts'
 
 const entryText = '## 机房选型\n- 找来源: a\n- 怎么核实: b\n- 报告怎么写: c\n- 不承诺: d'
 const payloadHash = createHash('sha256').update(entryText, 'utf8').digest('hex')
-const command = {
+const command: MethodLibraryOperationCommand = {
   operationId: 'op-method-library-1',
   action: 'save-and-set-default',
   name: '机房选型',
@@ -20,25 +26,32 @@ const requestId = 'request-1'
 
 function operationTurn() {
   const methodEditor = { ...initialMethodLibraryOperationState, methodEditor: true }
-  return applyMethodLibraryOperationEvent(methodEditor, { type: 'turn/start', seq: 0, time: 0, data: { turn: 1 } })
+  return applyMethodLibraryOperationEvent(methodEditor, { type: 'turn/start', seq: SessionSeq(0), time: 0, data: { turn: 1 } })
 }
-const userEvent = (source, text) => ({
+const userEvent = (source: object, text: string): SessionEvent<'user/message'> => ({
   type: 'user/message',
-  seq: 1,
+  seq: SessionSeq(1),
   time: 1,
-  data: { id: 'message-1', role: 'user', source, content: [{ type: 'text', text }] },
+  data: { id: MessageId('message-1'), role: 'user', source: source as UserMessage['source'], content: [{ type: 'text', text }] },
   surfaceOp: 'append',
 })
-const toolCallEvent = (callId, args) => ({
-  type: 'tool/call', seq: 2, time: 2,
-  data: { turn: 1, step: 1, callId, name: 'method_library_upsert', arguments: JSON.stringify(args) },
+const toolCallEvent = (callId: string, args: Record<string, unknown>): SessionEvent<'tool/call'> => ({
+  type: 'tool/call', seq: SessionSeq(2), time: 2,
+  data: { turn: 1, step: 1, callId: ToolCallId(callId), name: 'method_library_upsert', arguments: JSON.stringify(args) },
 })
-const toolResultEvent = (callId) => ({
-  type: 'tool/result', seq: 3, time: 3,
+const toolResultEvent = (callId: string): SessionEvent<'tool/result'> => ({
+  type: 'tool/result', seq: SessionSeq(3), time: 3,
   data: {
     turn: 1,
     step: 1,
-    message: { id: 'tool-result-1', role: 'tool', source: { kind: 'tool', callId }, toolCallId: callId, content: [], isError: false },
+    message: {
+      id: MessageId('tool-result-1'),
+      role: 'tool',
+      source: { kind: 'tool', callId: ToolCallId(callId) },
+      toolCallId: ToolCallId(callId),
+      content: [],
+      isError: false,
+    },
   },
   surfaceOp: 'append',
 })
@@ -128,10 +141,11 @@ test('a matching tool call from another turn cannot claim a command', () => {
     { kind: 'user', rpcId: requestId },
     methodLibraryCommandText(command),
   ))
-  const inTurn = applyMethodLibraryOperationEvent(start, { type: 'turn/start', seq: 2, time: 2, data: { turn: 7 } })
+  const inTurn = applyMethodLibraryOperationEvent(start, { type: 'turn/start', seq: SessionSeq(2), time: 2, data: { turn: 7 } })
+  const wrongTurnCall = toolCallEvent('wrong-turn', { operationId: command.operationId, defaultAction: 'set', entry: 'x' })
   const wrongTurn = applyMethodLibraryOperationEvent(inTurn, {
-    ...toolCallEvent('wrong-turn', { operationId: command.operationId, defaultAction: 'set', entry: 'x' }),
-    data: { ...toolCallEvent('wrong-turn', { operationId: command.operationId, defaultAction: 'set', entry: 'x' }).data, turn: 8 },
+    ...wrongTurnCall,
+    data: { ...wrongTurnCall.data, turn: 8 },
   })
   assert.equal(wrongTurn.pending, null)
   assert.deepEqual(wrongTurn.claims, [])

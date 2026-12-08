@@ -15,11 +15,13 @@
     "packages/deep-research-pack/lib/**",
     "**/node_modules/**",
     "vendor/**",
-    "tests/fixtures/vendor-artifacts/**"
+    "tests/fixtures/vendor-artifacts/**",
+    "tests/fixtures/method-library-tool/**",
+    "tests/fixtures/model-experience/**"
   ],
   "overrides": [
     {
-      "files": ["packages/deep-research-pack/src/**/*.{ts,tsx}"],
+      "files": ["packages/deep-research-pack/src/**/*.{ts,tsx}", "tests/**/*.{ts,tsx}"],
       "plugins": ["react", "typescript", "unicorn", "oxc"],
       "jsPlugins": ["eslint-plugin-sonarjs", "@stylistic/eslint-plugin"],
       "rules": {
@@ -189,10 +191,29 @@
       }
     },
     {
-      "files": ["tests/**/*.mjs"],
+      "files": ["tests/**/*.{ts,tsx}"],
       "rules": {
         "react/globals": "off",
-        "require-yield": "off"
+        "react/immutability": "off",
+        "require-yield": "off",
+        "typescript/no-deprecated": [
+          "error",
+          {
+            "allow": [
+              {
+                "from": "file",
+                "name": ["snapshotEvents", "eventAt", "ownEvents"],
+                "path": "vendor/dsh/packages/core/session/src/index.ts"
+              }
+            ]
+          }
+        ],
+        "typescript/no-invalid-void-type": "error",
+        "typescript/no-non-null-assertion": "off",
+        "typescript/no-unnecessary-condition": "off",
+        "typescript/only-throw-error": "off",
+        "typescript/require-await": "off",
+        "typescript/restrict-template-expressions": "off"
       }
     },
     {

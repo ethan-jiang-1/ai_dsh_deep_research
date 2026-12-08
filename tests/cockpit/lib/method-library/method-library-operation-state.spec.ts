@@ -1,5 +1,5 @@
 // Method Library operation snapshots describe desired effects independently of the Markdown writer.
-import test from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import {
   expectedMethodLibrarySnapshot,

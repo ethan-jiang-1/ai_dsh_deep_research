@@ -51,7 +51,7 @@ const VALID_EVIDENCE = [
 
 function seedValidBundle(cwd: string, slug = 'drt_demo', {
   quickFactual = false,
-  readinessStatus = 'PASS' as string | null,
+  readinessStatus = 'PASS',
   hitl2 = true,
   withReader = true,
   reviewText,
@@ -104,13 +104,23 @@ function seedValidBundle(cwd: string, slug = 'drt_demo', {
   return bundle
 }
 
-async function createRuntimeHarness(cwd) {
+async function createRuntimeHarness(cwd: string) {
   const ctx = new Context()
   await ctx.plugin(SystemPrompt, {})
   await ctx.plugin(ToolRuntime)
   await ctx.plugin(NativeToolExecutor as Parameters<typeof ctx.plugin>[0])
 
-  const counts = { write: 0, edit: 0, apply_patch: 0, present: 0, ask_user_question: 0, create_goal: 0, team_task_update: 0, wait_agent: 0, send_message: 0 }
+  const counts = {
+    write: 0,
+    edit: 0,
+    apply_patch: 0,
+    present: 0,
+    ask_user_question: 0,
+    create_goal: 0,
+    team_task_update: 0,
+    wait_agent: 0,
+    send_message: 0,
+  }
   ctx.tools.register(defineTool({
     name: 'write',
     description: 'write file',
@@ -168,7 +178,7 @@ async function createRuntimeHarness(cwd) {
     },
     output: {
       schema: { type: 'string' },
-      render: (_args, value) => [{ type: 'text', text: String(value) }],
+      render: (_args, value) => [{ type: 'text', text: value }],
     },
     async execute() {
       counts.apply_patch += 1
@@ -195,7 +205,7 @@ async function createRuntimeHarness(cwd) {
     },
     output: {
       schema: { type: 'string' },
-      render: (_args, value) => [{ type: 'text', text: String(value) }],
+      render: (_args, value) => [{ type: 'text', text: value }],
     },
     async execute() {
       counts.present += 1
@@ -203,14 +213,14 @@ async function createRuntimeHarness(cwd) {
     },
   }))
 
-  for (const teamTool of ['ask_user_question', 'create_goal', 'team_task_update', 'wait_agent', 'send_message']) {
+  for (const teamTool of ['ask_user_question', 'create_goal', 'team_task_update', 'wait_agent', 'send_message'] as const) {
     ctx.tools.register(defineTool({
       name: teamTool,
       description: teamTool,
       parameters: {},
       output: {
         schema: { type: 'string' },
-        render: (_args, value) => [{ type: 'text', text: String(value) }],
+        render: (_args, value) => [{ type: 'text', text: value }],
       },
       async execute() {
         counts[teamTool] += 1
@@ -219,19 +229,19 @@ async function createRuntimeHarness(cwd) {
     }))
   }
 
-  const presetMap = new WeakMap()
-  const sessionPresetMap = new WeakMap()
-  const rootMap = new WeakMap()
-  const nameMap = new WeakMap()
+  const presetMap = new WeakMap<Context, string>()
+  const sessionPresetMap = new WeakMap<Session, string>()
+  const rootMap = new WeakMap<object, object>()
+  const nameMap = new WeakMap<object, { self: string; parent: string | undefined }>()
 
   ctx.provide('workingDirectory', { get: () => cwd })
   ctx.provide('agentPresets', {
-    composedPreset: (agentCtx) => presetMap.get(agentCtx),
-    presetForSession: (session) => sessionPresetMap.get(session) ?? null,
+    composedPreset: (agentCtx: Context) => presetMap.get(agentCtx),
+    presetForSession: (session: Session) => sessionPresetMap.get(session) ?? null,
   })
   ctx.provide('subagents', {
-    rootOf: (agent) => rootMap.get(agent) ?? agent,
-    namesOf: (agent) => nameMap.get(agent) ?? { self: 'lead', parent: undefined },
+    rootOf: (agent: object) => rootMap.get(agent) ?? agent,
+    namesOf: (agent: object) => nameMap.get(agent) ?? { self: 'lead', parent: undefined },
   })
 
   const fiber = ctx.plugin({ name: guardsPluginName, inject: [...inject], apply })
@@ -242,7 +252,7 @@ async function createRuntimeHarness(cwd) {
     teamMemberName,
     parentAgent,
     loadedSkill,
-  }: { preset?: string; teamMemberName?: string; parentAgent?: unknown; loadedSkill?: string } = {}) {
+  }: { preset?: string; teamMemberName?: string; parentAgent?: object; loadedSkill?: string } = {}): Agent {
     const isChild = parentAgent !== undefined || teamMemberName !== undefined
     const session = Session.create(SessionId(id), [], {
       version: SESSION_FORMAT_VERSION,
@@ -271,7 +281,7 @@ async function createRuntimeHarness(cwd) {
       presetMap.set(agentCtx, preset)
       sessionPresetMap.set(session, preset)
     }
-    const agent = { id: SessionId(id), ctx: agentCtx, session }
+    const agent = stubAs<Agent>({ id: SessionId(id), ctx: agentCtx, session })
     if (isChild) {
       rootMap.set(agent, parentAgent ?? { id: SessionId('root-lead') })
       nameMap.set(agent, { self: teamMemberName ?? id, parent: 'lead' })
@@ -282,7 +292,7 @@ async function createRuntimeHarness(cwd) {
     return agent
   }
 
-  async function runTool(toolName, args, agent) {
+  async function runTool(toolName: string, args: Record<string, unknown>, agent?: Agent) {
     const callId = ToolCallId(`call-${toolName}-${Math.random().toString(36).slice(2)}`)
     const batch = await ctx.tools.execute({
       signal: new AbortController().signal,
@@ -294,8 +304,10 @@ async function createRuntimeHarness(cwd) {
       }],
       ...(agent === undefined ? {} : { agent }),
     })
+    const firstResult = batch.results[0]
+    assert.ok(firstResult !== undefined)
     return {
-      ...batch.results[0].result,
+      ...firstResult.result,
       ...(batch.additionalContexts.length > 0 ? { additionalContexts: batch.additionalContexts } : {}),
     }
   }
@@ -360,7 +372,8 @@ test('guards ①：Critic / claim-verdict 单调守卫阻断写 final 与 eviden
   }
 })
 
-// 负例留证 2026-12-04：BUG-569——isCriticRestrictedTarget 用不完整黑名单，放行 Critic 写 question.md/protocol.json/delivered.json/plan.md/findings.md/leads.md/topics.md/review/claims.json。
+// 负例留证 2026-12-04：BUG-569——isCriticRestrictedTarget 用不完整黑名单，放行 Critic 写
+// question.md/protocol.json/delivered.json/plan.md/findings.md/leads.md/topics.md/review/claims.json。
 test('BUG-569 guards ①b：Critic / claim-verdict bundle 白名单守卫拦截所有非 review.md / readiness.json 工件', async () => {
   const cwd = makeWorkspace()
   const { ctx, counts, makeAgent, runTool } = await createRuntimeHarness(cwd)
@@ -772,7 +785,7 @@ test('BUG-632 guards：post-execute 纠偏注入不得伪装 source.kind="user" 
       assert.notEqual(msg.source.kind, 'user', 'guards 纠偏消息不得冒充 source.kind="user"')
       session.append('user/message', msg, { surfaceOp: 'append' })
     }
-    await new Promise((r) => setTimeout(r, 25))
+    await new Promise(r => setTimeout(r, 25))
     assert.equal(ctx.sessionTitle.get(session)?.title, undefined, '纠偏消息不得触发 fallback 标题生成')
     assert.equal(ctx.sessionProjections.snapshot(session, ['sessionListMetadata']).values.sessionListMetadata?.lastPromptAt, null, '纠偏消息不得污染 lastPromptAt')
   } finally {
@@ -799,7 +812,7 @@ test('guards ⑤（inspector 可选遥测）：仅当 ctx.inspector 在场时发
   const events: Array<{ topic: string; payload: Record<string, unknown> }> = []
   try {
     h2.ctx.provide('inspector', {
-      publish(topic, payload) {
+      publish(topic: string, payload: Record<string, unknown>) {
         events.push({ topic, payload })
       },
     })
@@ -808,12 +821,14 @@ test('guards ⑤（inspector 可选遥测）：仅当 ctx.inspector 在场时发
     assert.equal(blocked.isError, true)
     assert.equal(h2.counts.write, 0)
     assert.equal(events.length, 1)
-    assert.equal(events[0].topic, 'deep-research:guard')
-    assert.equal(events[0].payload.rule, 'critic-readonly')
-    assert.equal(events[0].payload.tool, 'write')
-    assert.equal(events[0].payload.preset, 'critic')
-    assert.equal(events[0].payload.isSubagent, false)
-    assert.match(String(events[0].payload.reason), /\[guard:critic-readonly\]/)
+    const firstEvent = events[0]
+    assert.ok(firstEvent !== undefined)
+    assert.equal(firstEvent.topic, 'deep-research:guard')
+    assert.equal(firstEvent.payload.rule, 'critic-readonly')
+    assert.equal(firstEvent.payload.tool, 'write')
+    assert.equal(firstEvent.payload.preset, 'critic')
+    assert.equal(firstEvent.payload.isSubagent, false)
+    assert.match(String(firstEvent.payload.reason), /\[guard:critic-readonly\]/)
   } finally {
     await h2.ctx.fiber.dispose()
   }

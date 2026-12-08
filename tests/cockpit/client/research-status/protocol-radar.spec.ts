@@ -1,17 +1,20 @@
 // protocol-radar.spec.mjs — 状态契约卡（ProtocolCard）与证据质量雷达（QualityRadar）静态渲染回归。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import '../../css-module-helpers.mjs'
+import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
 import { ProtocolCard } from '../../../../packages/deep-research-pack/src/client/research-status/ProtocolCard.tsx'
 import { QualityRadar } from '../../../../packages/deep-research-pack/src/client/research-status/QualityRadar.tsx'
 import { TrackRail } from '../../../../packages/deep-research-pack/src/client/research-status/TrackRail.tsx'
 import { deriveSteps } from '../../../../packages/deep-research-pack/src/lib/run/run-fold.ts'
 import { en, zh } from '../../../../packages/deep-research-pack/src/client/locales.ts'
+import { interpolate } from '../../../../packages/deep-research-pack/src/lib/shared/i18n.ts'
 
-const tZh = (key, params = {}) => String(zh[key]).replace(/\{([A-Za-z0-9_]+)\}/g, (all, name) => (name in params ? String(params[name]) : all))
-const tEn = (key, params = {}) => String(en[key]).replace(/\{([A-Za-z0-9_]+)\}/g, (all, name) => (name in params ? String(params[name]) : all))
+const makeTranslator = (table: Readonly<Record<string, string>>): TranslateNS<'deepResearchPack'> =>
+  (key, params) => interpolate(String(table[key]), params)
+const tZh = makeTranslator(zh)
+const tEn = makeTranslator(en)
 
 test('研究状态契约卡与质量雷达：展示 protocol 契约与 Topic×Lens 矩阵，坏契约显性降级', () => {
   const invalidProtocol = renderToStaticMarkup(createElement(ProtocolCard, {
@@ -100,8 +103,8 @@ test('BUG-443 TrackRail：unknown 步骤暴露 data-step-key/data-step-state="un
 // 负例留证 2026-11-27：BUG-444——ProtocolCard 将 empty/unreadable/invalid 全折叠为同一读错文案。
 // 红配方：把 ProtocolCard 的 empty/unreadable/invalid 分支合回 statusProtocolUnreadable → 本例红。
 test('BUG-444 ProtocolCard：empty / unreadable / invalid 三态渲染各自独立标签与提示', () => {
-  const stripHtml = (html) => html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()
-  const renderState = (state, t) => stripHtml(renderToStaticMarkup(createElement(ProtocolCard, {
+  const stripHtml = (html: string): string => html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()
+  const renderState = (state: 'empty' | 'unreadable' | 'invalid', t: TranslateNS<'deepResearchPack'>): string => stripHtml(renderToStaticMarkup(createElement(ProtocolCard, {
     protocol: { state, contract: null },
     hitlPending: true,
     onRetry: () => {},
@@ -120,7 +123,7 @@ test('BUG-444 ProtocolCard：empty / unreadable / invalid 三态渲染各自独�
 // 负例留证 2026-11-27：BUG-449——英文模式下 QualityRadar 仅有 1 个独立域名时固定打印 `1 domains`。
 // 红配方：把 QualityRadar 改回直读 statusRadarPublishers → 下方 `1 domain` 断言红。
 test('BUG-449 QualityRadar：英文模式 1 个独立域名使用单数 "1 domain"，0/2 使用复数', () => {
-  const renderCount = (uniquePublishers, t) => renderToStaticMarkup(createElement(QualityRadar, {
+  const renderCount = (uniquePublishers: number, t: TranslateNS<'deepResearchPack'>): string => renderToStaticMarkup(createElement(QualityRadar, {
     matrix: {
       state: 'ok',
       topicsState: 'ok',
@@ -156,13 +159,13 @@ test('BUG-457 TrackRail：loopOn 时不在图例区渲染左偏 ▲ 箭头，改
       { key: 'a2', label: '交付审阅', state: 'passed', questions: 0 },
     ],
     steps: [
-      { key: 'scope', label: '立项', state: 'done', note: null },
-      { key: 'team', label: '组队', state: 'done', note: null },
-      { key: 'scout', label: '侦察', state: 'done', note: null },
-      { key: 'evidence', label: '挖掘', state: 'done', note: null },
-      { key: 'synth', label: '综合', state: 'done', note: null },
-      { key: 'review', label: '审查', state: 'done', note: null },
-      { key: 'deliver', label: '交付', state: 'done', note: null },
+      { key: 'question', label: '立项', state: 'done' },
+      { key: 'team', label: '组队', state: 'done' },
+      { key: 'leads', label: '侦察', state: 'done' },
+      { key: 'evidence', label: '挖掘', state: 'done' },
+      { key: 'findings', label: '综合', state: 'done' },
+      { key: 'review', label: '审查', state: 'done' },
+      { key: 'final', label: '交付', state: 'done' },
     ],
     faceVersions: 2,
     hitlPending: false,
@@ -174,7 +177,8 @@ test('BUG-457 TrackRail：loopOn 时不在图例区渲染左偏 ▲ 箭头，改
 })
 
 // 负例留证 2026-12-04：BUG-549——TrackRail 将 anchors.slice(2) 拼到 steps.slice(6)「交付」之后；红配方：把 anchors.slice(2) 放回数组末尾 → BUG-549 用例红。
-// 负例留证 2026-12-04：BUG-550——ProtocolCard 仅在 effort.band !== null 时渲染且忽略 output/deviations；红配方：移除 protocolOutputSummary/deviations 或 nodesMax 独立条件 → BUG-550 用例红。
+// 负例留证 2026-12-04：BUG-550——ProtocolCard 仅在 effort.band !== null 时渲染且忽略 output/deviations；
+// 红配方：移除 protocolOutputSummary/deviations 或 nodesMax 独立条件 → BUG-550 用例红。
 test('BUG-549 & BUG-550 TrackRail / ProtocolCard：中段扩展锚点不落在交付后；effort.nodesMax/output/deviations 全量渲染', () => {
 
   const railHtml = renderToStaticMarkup(createElement(TrackRail, {
@@ -184,20 +188,20 @@ test('BUG-549 & BUG-550 TrackRail / ProtocolCard：中段扩展锚点不落在�
       { key: 'a3', label: '中段纠偏', state: 'pending', questions: 1 },
     ],
     steps: [
-      { key: 'scope', label: '立项', state: 'done', note: null },
-      { key: 'team', label: '组队', state: 'done', note: null },
-      { key: 'scout', label: '侦察', state: 'done', note: null },
-      { key: 'evidence', label: '挖掘', state: 'current', note: null },
-      { key: 'synth', label: '综合', state: 'upcoming', note: null },
-      { key: 'review', label: '审查', state: 'upcoming', note: null },
-      { key: 'deliver', label: '交付', state: 'upcoming', note: null },
+      { key: 'question', label: '立项', state: 'done' },
+      { key: 'team', label: '组队', state: 'done' },
+      { key: 'leads', label: '侦察', state: 'done' },
+      { key: 'evidence', label: '挖掘', state: 'current' },
+      { key: 'findings', label: '综合', state: 'pending' },
+      { key: 'review', label: '审查', state: 'pending' },
+      { key: 'final', label: '交付', state: 'pending' },
     ],
     faceVersions: 1,
     hitlPending: true,
     t: tZh,
   }))
   const extraPos = railHtml.indexOf('中段纠偏')
-  const deliverPos = railHtml.indexOf('data-step-key="deliver"')
+  const deliverPos = railHtml.indexOf('data-step-key="final"')
   assert.ok(extraPos !== -1 && deliverPos !== -1)
   assert.ok(extraPos < deliverPos, `BUG-549：扩展锚点(pos=${extraPos})必须排在「交付」(pos=${deliverPos})之前`)
 
@@ -264,7 +268,7 @@ test('BUG-694 ProtocolCard：英文语言下内置方法名通过 displayNameOf 
   const expectedEnName = displayNameOf('领域地图', tEn)
   assert.doesNotMatch(expectedEnName, /[\u4e00-\u9fa5]/, '基线：领域地图在英文下应有英文显示名')
   const html = renderToStaticMarkup(createElement(ProtocolCard, {
-    protocol: /** @type {any} */ ({
+    protocol: {
       state: 'ok',
       contract: {
         schema: 1,
@@ -272,14 +276,14 @@ test('BUG-694 ProtocolCard：英文语言下内置方法名通过 displayNameOf 
         status: 'approved',
         created: null,
         approvedAt: null,
-        method: { id: 'custom', libraryName: '领域地图' },
+        method: { id: 'custom', kind: 'custom', libraryName: '领域地图', adjustments: [] },
         effort: null,
         sourceScope: null,
         output: null,
         gates: null,
         deviations: [],
       },
-    }),
+    },
     hitlPending: false,
     onRetry: () => {},
     t: tEn,

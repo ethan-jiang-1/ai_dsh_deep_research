@@ -45,8 +45,10 @@ test('缺席即自动：null / 空串 / {} 都不含值，且 parse 不写 auto 
 })
 
 test('serialize(empty) 只写 metadata，不物化任何轴', () => {
-  const parsed = JSON.parse(serializeDefaults(emptyDefaults()))
+  const parsed: unknown = JSON.parse(serializeDefaults(emptyDefaults()))
+  assert.ok(typeof parsed === 'object' && parsed !== null)
   assert.deepEqual(Object.keys(parsed).sort(), ['revision', 'schema'])
+  assert.ok('schema' in parsed && 'revision' in parsed)
   assert.equal(parsed.schema, 1)
   assert.equal(parsed.revision, 0)
 })
@@ -90,7 +92,7 @@ test('非法值不静默：effort/shape/family/authority/recency/audience 进 pr
     output: { shape: 'novel', audience: 'x'.repeat(201) },
     source: { families: ['official', 'nope', 'official'], authority: 'bogus', recency: 'forever' },
   }))
-  const codes = parsed.problems.map((p) => `${p.field}:${p.code}`)
+  const codes = parsed.problems.map(p => `${p.field}:${p.code}`)
   assert.ok(codes.includes('effort:invalid'))
   assert.ok(codes.includes('output.shape:invalid'))
   assert.ok(codes.includes('output.audience:invalid'))
@@ -112,7 +114,7 @@ test('禁止字段：method / gates / lens / referenceRoot / language 进 proble
     referenceRoot: '/tmp/kb',
     language: 'zh',
   }))
-  const codes = parsed.problems.map((p) => `${p.field}:${p.code}`)
+  const codes = parsed.problems.map(p => `${p.field}:${p.code}`)
   for (const field of ['method', 'gates', 'lens', 'referenceRoot', 'language']) {
     assert.ok(codes.includes(`${field}:not-allowed`), `缺 ${field}:not-allowed（实际 ${codes.join(',')}）`)
   }
@@ -121,10 +123,10 @@ test('禁止字段：method / gates / lens / referenceRoot / language 进 proble
 test('未知键只 warning；schema 不符 → problem 且不使用其值', () => {
   const unknown = parseDefaults(JSON.stringify({ schema: 1, effort: 'deep', future: true }))
   assert.equal(unknown.problems.length, 0)
-  assert.ok(unknown.warnings.some((w) => w.field === 'future'))
+  assert.ok(unknown.warnings.some(w => w.field === 'future'))
 
   const future = parseDefaults(JSON.stringify({ schema: 2, effort: 'deep' }))
-  assert.ok(future.problems.some((p) => p.code === 'schema'))
+  assert.ok(future.problems.some(p => p.code === 'schema'))
   assert.equal(future.value.effort, undefined)
   assert.equal(hasAnyValue(future.value), false)
 })
@@ -212,7 +214,7 @@ test('命令结果 code-like：ok/stale/error 可解析；不把 prose 当状态
 })
 
 test('枚举单源：面板六种 = protocol 七种减去 literature_review；families/authorities 对齐', () => {
-  assert.deepEqual([...OUTPUT_SHAPES], [...PROTOCOL_OUTPUT_SHAPES].filter((s) => s !== 'literature_review'))
+  assert.deepEqual([...OUTPUT_SHAPES], [...PROTOCOL_OUTPUT_SHAPES].filter(s => s !== 'literature_review'))
   assert.deepEqual([...SOURCE_FAMILIES], [...PROTOCOL_SOURCE_FAMILIES])
   assert.deepEqual([...AUTHORITIES], [...PROTOCOL_AUTHORITIES])
   assert.deepEqual([...EFFORT_BANDS], ['quick', 'standard', 'deep'])
@@ -223,9 +225,9 @@ test('枚举单源：面板六种 = protocol 七种减去 literature_review；fa
 // 还原法 = normalizeOutput/normalizeSource 的 warnings 传临时 []。
 test('BUG-133 sanitizePatch：output/source 未知子键进 problems，不静默丢', () => {
   const output = sanitizePatch({ output: { shape: 'full_report', audiance: 'CFO' } })
-  assert.ok(output.problems.some((item) => item.field === 'output.audiance' && item.code === 'unknown'))
+  assert.ok(output.problems.some(item => item.field === 'output.audiance' && item.code === 'unknown'))
   const source = sanitizePatch({ source: { familes: ['official'] } })
-  assert.ok(source.problems.some((item) => item.field === 'source.familes' && item.code === 'unknown'))
+  assert.ok(source.problems.some(item => item.field === 'source.familes' && item.code === 'unknown'))
   assert.deepEqual(sanitizePatch({ output: { shape: 'full_report', audience: 'CFO' } }).problems, [])
 })
 
@@ -241,11 +243,11 @@ test('BUG-139 parseDefaults 容忍 UTF-8 BOM，坏 JSON 仍报 parse', () => {
 // 负例留证 2026-11-23：BUG-376（P0 复核为假阳性）——mixed 未知键仍必须保留合法 effort。
 // 红配方：把 unknown 键分支改成整份 emptyDefaults → 本组红。
 test('BUG-376 mixed 未知键：合法 effort 生效，未知键只进 warnings', () => {
-  const r = parseDefaults(JSON.stringify({ schema: 1, effort: 'deep', unknown: 'x' }));
-  assert.equal(r.value.effort, 'deep');
-  assert.deepEqual(r.problems, []);
-  assert.ok(r.warnings.some((w) => w.field === 'unknown' && w.code === 'unknown'));
-});
+  const r = parseDefaults(JSON.stringify({ schema: 1, effort: 'deep', unknown: 'x' }))
+  assert.equal(r.value.effort, 'deep')
+  assert.deepEqual(r.problems, [])
+  assert.ok(r.warnings.some(w => w.field === 'unknown' && w.code === 'unknown'))
+})
 
 // 负例留证 2026-12-04：BUG-568——缺省可选 schema 与空/坏 updatedAt 写入 warnings 导致所有写操作被未知键门禁误杀。
 // 红配方：把 warnings.push(problem('schema', 'default', ...)) / warnings.push(problem('updatedAt', 'invalid', ...)) 加回 → 本例红。

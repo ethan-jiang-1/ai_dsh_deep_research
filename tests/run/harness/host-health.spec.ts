@@ -1,7 +1,13 @@
 // host-health — 真浏览器冒烟的主机健康判据（client-load 的 NOT-RUN 归因）。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { availableMemoryMBFromMeminfo, availableMemoryMBFromVmStat, classifyHostHealth, HOST_HEALTH_THRESHOLDS, isHostUnhealthyVerdict, shouldSkipClientLoadStartup } from '../../../checks/lib/harness/host-health.mjs'
+
+type ClassifyHostHealthFn = (
+  metrics: { freeMB?: number | null; load1?: number | null; cpuCount?: number },
+  thresholds?: { minFreeMB?: number; maxLoadPerCpu?: number },
+) => ReturnType<typeof classifyHostHealth>
+const classifyHealth = classifyHostHealth as ClassifyHostHealthFn
 
 test('健康主机：free 与 load/cpu 都在阈值内', () => {
   const h = classifyHostHealth({ freeMB: 2048, load1: 2, cpuCount: 8 })
@@ -37,7 +43,7 @@ test('缺失/非法指标：判不健康，不从缺省猜健康', () => {
 })
 
 test('阈值可覆盖（站点/测试注入）', () => {
-  const h = classifyHostHealth({ freeMB: 700, load1: 1, cpuCount: 8 }, { minFreeMB: 1024 })
+  const h = classifyHealth({ freeMB: 700, load1: 1, cpuCount: 8 }, { minFreeMB: 1024 })
   assert.equal(h.unhealthy, true)
   assert.equal(HOST_HEALTH_THRESHOLDS.minFreeMB, 512)
 })
@@ -93,18 +99,18 @@ test('BUG-060 可用内存：Linux 用 MemAvailable，缺失时回退 MemFree+Bu
 test('BUG-060 端到端：vm_stat 的可用量喂 classifyHostHealth → 健康（不再被 free pages 误判）', () => {
   const vmStat = 'Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free: 5000.\nPages inactive: 430601.\nPages speculative: 1201.\nPages purgeable: 0.'
   const freeMB = availableMemoryMBFromVmStat(vmStat)
-  const health = classifyHostHealth({ freeMB, load1: 0.88 * 10, cpuCount: 10 })
+  const health = classifyHealth({ freeMB, load1: 0.88 * 10, cpuCount: 10 })
   assert.equal(health.unhealthy, false, JSON.stringify(health))
   assert.equal(health.freeMB, freeMB)
 })
 
 test('EXP-059 classifyHostHealth：null / 空字符串指标按 unknown 判不健康，不因 Number(null)=0 假健康', () => {
-  const h = classifyHostHealth({ freeMB: /** @type {any} */ (null), load1: /** @type {any} */ (null), cpuCount: 8 })
+  const h = classifyHealth({ freeMB: null, load1: null, cpuCount: 8 })
   assert.equal(h.freeMB, null)
   assert.equal(h.loadPerCpu, null)
   assert.equal(h.unhealthy, true)
-  assert.ok(h.reasons.some((r) => /free unknown/.test(r)), JSON.stringify(h.reasons))
-  assert.ok(h.reasons.some((r) => /load\/cpu unknown/.test(r)), JSON.stringify(h.reasons))
+  assert.ok(h.reasons.some(r => /free unknown/.test(r)), JSON.stringify(h.reasons))
+  assert.ok(h.reasons.some(r => /load\/cpu unknown/.test(r)), JSON.stringify(h.reasons))
 })
 
 test('shouldSkipClientLoadStartup：高负载但内存充足不早退，低内存或内存未知才在启动前短路', () => {
@@ -115,6 +121,6 @@ test('shouldSkipClientLoadStartup：高负载但内存充足不早退，低内�
   const lowMem = classifyHostHealth({ freeMB: 256, load1: 1, cpuCount: 10 })
   assert.equal(shouldSkipClientLoadStartup(lowMem), true, '内存不足应启动前短路')
 
-  const unknownMem = classifyHostHealth({ freeMB: /** @type {any} */ (null), load1: 1, cpuCount: 10 })
+  const unknownMem = classifyHealth({ freeMB: null, load1: 1, cpuCount: 10 })
   assert.equal(shouldSkipClientLoadStartup(unknownMem), true, '内存未知应 fail-closed 启动前短路')
 })

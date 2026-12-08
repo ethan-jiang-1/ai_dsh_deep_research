@@ -5,16 +5,44 @@
 // 新增 required 入口必须先有替代/退役；新增 slow 资产必须先退役一个，或按 D54 改预算并同 diff 说明。
 // 这不是运行时间门禁（时间随机器漂移），是资产数量的硬上限，防「再加一个 E2E 就好了」。
 // 反证：往 registry 加一个 required/slow 假条目 → 红；删除 → 绿。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { smokeFiles, smokeSurfaceIssues } from '../../../checks/lib/test-infra/smoke-assets.mjs'
 
+interface SmokeCostEntry {
+  tier: string
+  cost: string
+  sunset?: unknown
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function readSmokeRegistry(path: string): Record<string, SmokeCostEntry> {
+  const raw: unknown = JSON.parse(readFileSync(path, 'utf8'))
+  if (!isRecord(raw)) {
+    throw new Error('registry.json must be an object')
+  }
+  const out: Record<string, SmokeCostEntry> = {}
+  for (const [key, val] of Object.entries(raw)) {
+    if (!isRecord(val)) {
+      throw new Error(`invalid registry entry: ${key}`)
+    }
+    const tier = typeof val.tier === 'string' ? val.tier : ''
+    const cost = typeof val.cost === 'string' ? val.cost : ''
+    const sunset = val.sunset
+    out[key] = { tier, cost, sunset }
+  }
+  return out
+}
+
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const SMOKE = join(ROOT, 'checks', 'smoke')
-const registry = JSON.parse(readFileSync(join(SMOKE, 'registry.json'), 'utf8'))
+const registry: Record<string, SmokeCostEntry> = readSmokeRegistry(join(SMOKE, 'registry.json'))
 const entries = Object.entries(registry)
 const required = entries.filter(([, e]) => e.tier === 'ci')
 const requiredSlow = required.filter(([, e]) => e.cost === 'slow')

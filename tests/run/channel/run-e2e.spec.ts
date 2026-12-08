@@ -10,7 +10,7 @@
 // 才在第一轮模型调用炸 `no API key`（agent-c 实测两轮 TIMEOUT / 10 分钟）。
 // 红配方：删掉 credentialSourceOf 的仓内兜底或 CLI 的预置分支 → 候选序/无来源用例红；
 // 另：把 ensureChannel 的「验监听」去掉 → 死通道复用（实测 ECONNREFUSED）。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { basePortOf, credentialSourceOf, exitCodeOf, instancePaths, parseWatchState, planAfterWatch, shouldProvisionCredentials, INSTANCE_RE } from '../../../checks/lib/channel/run-e2e.mjs'
 
@@ -64,7 +64,7 @@ test('parseWatchState：取最后一条 STATE（多轮拼接以最新为准）�
 
 test('credentialSourceOf：DSH_DEV_HOME → DSH_HOME → 仓内 dev home 的候选序，缺席 = null（BUG-510）', () => {
   const files = new Set(['/c/creds.yaml', '/r/runtime/harness-home/.credentials.yaml'])
-  const exists = (p) => files.has(p)
+  const exists = (p: string): boolean => files.has(p)
   assert.equal(credentialSourceOf({ env: { DSH_DEV_HOME: '/a' }, root: '/r', exists }), '/r/runtime/harness-home/.credentials.yaml', 'DSH_DEV_HOME 无凭据时落到仓内 dev home')
   files.add('/c/.credentials.yaml')
   assert.equal(credentialSourceOf({ env: { DSH_HOME: '/c' }, root: '/none', exists }), null, 'ambient DSH_HOME（日用 ~/.dsh）绝不作为来源')

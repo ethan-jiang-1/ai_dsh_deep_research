@@ -2,7 +2,7 @@
 //
 // 负例留证 2026-11-18：BUG-252 / BUG-253 / BUG-256——把 gap 改成 maybe → 红；删 lens_gaps → 红；lens_gaps 写 [] → 红；
 // 把 scope_role 写成 Primary → 门 L 红；各自还原 → 绿。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -12,7 +12,12 @@ import { findingsGate } from '../../../checks/lib/gates/node-gate-run-gates.mjs'
 import { leadsGate } from '../../../checks/lib/gates/node-gate-run-gates.mjs'
 
 const makeBundle = () => mkdtempSync(join(tmpdir(), 'findings-contract-'))
-const write = (dir, rel, text) => { writeFileSync(join(dir, rel), text) }
+const write = (dir: string, rel: string, text: string) => { writeFileSync(join(dir, rel), text) }
+const issuesOf = (dir: string): string[] => {
+  const res = findingsContractIssues(dir)
+  assert.ok(res !== null)
+  return res
+}
 
 function fixture() {
   const dir = makeBundle()
@@ -27,8 +32,9 @@ test('合法 findings：gap 四态 + lens_gaps 差集一致（BUG-252 / BUG-256�
   const dir = fixture()
   try {
     assert.deepEqual(findingsContractIssues(dir), [])
-    assert.deepEqual(parseFindingsOf('# F\n## F1: x\n- gap: supported\n').map((f) => f.gap), ['supported'])
-    assert.equal(parseTopicsOf('## T1: x\n- scope_role: primary\n- lenses: [a]\n').get('T1').lenses[0], 'a')
+    assert.deepEqual(parseFindingsOf('# F\n## F1: x\n- gap: supported\n').map(f => f.gap), ['supported'])
+    const topics = parseTopicsOf('## T1: x\n- scope_role: primary\n- lenses: [a]\n') as ReadonlyMap<string, { readonly lenses: readonly string[] }>
+    assert.equal(topics.get('T1')?.lenses[0], 'a')
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 
@@ -36,16 +42,16 @@ test('gap: maybe / 缺 lens_gaps / lens_gaps: [] / 假 gap id 都红', () => {
   const dir = fixture()
   try {
     write(dir, 'findings.md', '# Findings\n\n## F1: x\n\n- 支撑证据: evidence/ev-a.md\n- lenses: [official]\n- lens_gaps: [academic]\n- gap: maybe\n')
-    assert.ok(findingsContractIssues(dir).some((i) => i.includes('gap「maybe」')))
+    assert.ok(issuesOf(dir).some(i => i.includes('gap「maybe」')))
 
     write(dir, 'findings.md', '# Findings\n\n## F1: x\n\n- 支撑证据: evidence/ev-a.md\n- lenses: [official]\n- gap: supported\n')
-    assert.ok(findingsContractIssues(dir).some((i) => i.includes('缺 lens_gaps')))
+    assert.ok(issuesOf(dir).some(i => i.includes('缺 lens_gaps')))
 
     write(dir, 'findings.md', '# Findings\n\n## F1: x\n\n- 支撑证据: evidence/ev-a.md\n- lenses: [official]\n- lens_gaps: []\n- gap: supported\n')
-    assert.ok(findingsContractIssues(dir).some((i) => i.includes('空列表')))
+    assert.ok(issuesOf(dir).some(i => i.includes('空列表')))
 
     write(dir, 'findings.md', '# Findings\n\n## F1: x\n\n- 支撑证据: evidence/ev-a.md\n- lenses: [official]\n- lens_gaps: [bogus]\n- gap: supported\n')
-    assert.ok(findingsContractIssues(dir).some((i) => i.includes('不在 topics.lenses')))
+    assert.ok(issuesOf(dir).some(i => i.includes('不在 topics.lenses')))
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 
@@ -53,7 +59,7 @@ test('lens_gaps 与 topics − evidence 差集不一致 → 红（256 的差集�
   const dir = fixture()
   try {
     write(dir, 'findings.md', '# Findings\n\n## F1: x\n\n- 支撑证据: evidence/ev-a.md\n- lenses: [official]\n- lens_gaps: 无\n- gap: supported\n')
-    assert.ok(findingsContractIssues(dir).some((i) => i.includes('差集不一致') && i.includes('academic')))
+    assert.ok(issuesOf(dir).some(i => i.includes('差集不一致') && i.includes('academic')))
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 
@@ -74,13 +80,20 @@ test('scope_role 非法/大小写错 → 门 L 红；合法四值放行（BUG-25
 
 // 负例留证 2026-11-18：BUG-260 / BUG-261 / BUG-262 / BUG-263——无 lens+missing evidence、F2 缺 lens_gaps、[] 误伤、重复 F1 各自红。
 // ── 260–266 / 277 / 279：块级 / ID / 图 / 外键（2026-11-18）────────────────────
-function writeTopic(dir, id, role = 'primary', lenses = ['official'], must = ['q1', 'q2'], deps = []) {
-  const lines = [`## ${id}: x`, '', '- must_answer:', ...must.map((q) => `  - ${q}`), `- scope_role: ${role}`]
+interface FindingBlockInput {
+  id: string
+  evidence?: string
+  lenses?: string[]
+  lensGaps?: string
+  gap?: string
+}
+function writeTopic(_dir: string, id: string, role = 'primary', lenses = ['official'], must = ['q1', 'q2'], deps: string[] = []) {
+  const lines = [`## ${id}: x`, '', '- must_answer:', ...must.map(q => `  - ${q}`), `- scope_role: ${role}`]
   if (deps.length > 0) lines.push(`- depends_on: ${deps.join(', ')}`)
   lines.push(`- lenses: [${lenses.join(', ')}]`, '')
   return lines.join('\n')
 }
-function writeFindings(dir, blocks) {
+function writeFindings(dir: string, blocks: FindingBlockInput[]) {
   const text = ['# Findings', '']
   for (const b of blocks) {
     text.push(`## ${b.id}: x`, '', `- 支撑证据: ${b.evidence ?? 'evidence/ev-a.md'}`)
@@ -98,7 +111,7 @@ test('BUG-260：无 lens 时支撑证据不存在也红（存在性不再被 len
     write(dir, 'topics.md', `# Topics\n\n${writeTopic(dir, 'T1', 'primary', [])}`)
     write(dir, 'evidence/ev-a.md', '---\nsource_url: https://example.com/a\nretrieved_at: 2026-11-18\nquality: A\nfound_by: scout\nsupports: T1\nlens: official\nsource_tier: primary\npublisher: example.com\n---\n')
     writeFindings(dir, [{ id: 'F1', evidence: 'evidence/missing.md' }])
-    assert.ok(findingsContractIssues(dir).some((i) => i.includes('支撑证据 evidence/missing.md 不存在')))
+    assert.ok(issuesOf(dir).some(i => i.includes('支撑证据 evidence/missing.md 不存在')))
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 
@@ -109,17 +122,19 @@ test('BUG-261 / BUG-262：lens_gaps 按块——缺行只报该块；[] 不误�
       { id: 'F1', evidence: 'evidence/ev-a.md', lenses: ['official'], lensGaps: '无' },
       { id: 'F2', evidence: 'evidence/ev-a.md', lenses: ['official'] },
     ])
-    let issues = findingsContractIssues(dir)
-    assert.ok(issues.some((i) => i.includes('F2 有 lenses 但缺 lens_gaps')), 'F2 缺行必须报')
-    assert.ok(!issues.some((i) => i.includes('F1 有 lenses 但缺 lens_gaps')), 'F1 有行不得被报')
+    let issues = issuesOf(dir)
+    assert.ok(issues.some(i => i.includes('F2 有 lenses 但缺 lens_gaps')), 'F2 缺行必须报')
+    assert.ok(!issues.some(i => i.includes('F1 有 lenses 但缺 lens_gaps')), 'F1 有行不得被报')
 
     writeFindings(dir, [
       { id: 'F1', evidence: 'evidence/ev-a.md', lenses: ['official'], lensGaps: '[]' },
       { id: 'F2', evidence: 'evidence/ev-a.md', lenses: ['official'], lensGaps: '无' },
     ])
-    issues = findingsContractIssues(dir)
-    assert.equal(issues.filter((i) => i.includes('空列表')).length, 1, '只有 F1 的 [] 该报')
-    assert.match(issues.find((i) => i.includes('空列表')), /F1/)
+    issues = issuesOf(dir)
+    assert.equal(issues.filter(i => i.includes('空列表')).length, 1, '只有 F1 的 [] 该报')
+    const emptyListIssue = issues.find(i => i.includes('空列表'))
+    assert.ok(emptyListIssue !== undefined)
+    assert.match(emptyListIssue, /F1/)
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 
@@ -130,7 +145,7 @@ test('BUG-263：重复 F# 红（引用主键唯一）', () => {
       { id: 'F1', evidence: 'evidence/ev-a.md', lenses: ['official'], lensGaps: '无' },
       { id: 'F1', evidence: 'evidence/ev-a.md', lenses: ['official'], lensGaps: '无' },
     ])
-    assert.ok(findingsContractIssues(dir).some((i) => i.includes('重复 F#')))
+    assert.ok(issuesOf(dir).some(i => i.includes('重复 F#')))
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 
@@ -140,9 +155,9 @@ test('BUG-341：一行式 F# 与无冒号标题 → 报错点名正确形态', (
   const dir = fixture()
   try {
     write(dir, 'findings.md', '# Findings\n\n- F1｜版本号：19。支撑：evidence/ev-a.md。lenses: official｜gap: supported\n')
-    assert.ok(findingsContractIssues(dir).some((i) => i.includes('一行式')))
+    assert.ok(issuesOf(dir).some(i => i.includes('一行式')))
     write(dir, 'findings.md', '# Findings\n\n## F1 版本号：19\n\n- 支撑证据: evidence/ev-a.md\n- gap: supported\n')
-    assert.ok(findingsContractIssues(dir).some((i) => i.includes('缺冒号')))
+    assert.ok(issuesOf(dir).some(i => i.includes('缺冒号')))
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 
@@ -158,7 +173,7 @@ test('BUG-422：gap: supported 但没有任何支撑证据 → RED（无证据�
     const gate = findingsGate(dir)
     assert.equal(gate.status, 'RED', `无证据的 supported 必须红（实际 ${gate.status}：${gate.detail}）`)
     assert.match(gate.detail, /支撑证据/)
-    assert.ok(findingsContractIssues(dir)?.some((issue) => /支撑证据/.test(issue)), '契约核也要报同一条')
+    assert.ok(findingsContractIssues(dir)?.some(issue => /支撑证据/.test(issue)), '契约核也要报同一条')
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

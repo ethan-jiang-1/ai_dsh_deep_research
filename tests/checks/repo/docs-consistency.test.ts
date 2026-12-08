@@ -1,20 +1,25 @@
 // docs-consistency 回归 — 跨文档/盘上的少数高价值事实一致性（keyless 纯 fs）。
 // 2026-10-20 审计 P1-1/P1-2 的机械面：不再让"同一事实两个家"只靠人眼。
 // 只钉可以稳定判真假的几条；语义质量仍归交付自审。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { join, dirname, resolve, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
-const read = (rel) => readFileSync(join(ROOT, rel), 'utf8')
+const read = (rel: string): string => readFileSync(join(ROOT, rel), 'utf8')
 
 test('归档路径三处一致：archive/drt_<slug>/（2026-10-20 审计 P1-2 反证）', () => {
   const handbook = read('packages/deep-research-pack/content/manual.md')
   const design = read('docs/contracts/data-model.md')
   const guide = read('docs/guides/run-ops.md')
-  for (const [rel, text] of [['packages/deep-research-pack/content/manual.md', handbook], ['docs/contracts/data-model.md', design], ['docs/guides/run-ops.md', guide]]) {
+  const targets: ReadonlyArray<[string, string]> = [
+    ['packages/deep-research-pack/content/manual.md', handbook],
+    ['docs/contracts/data-model.md', design],
+    ['docs/guides/run-ops.md', guide],
+  ]
+  for (const [rel, text] of targets) {
     assert.ok(text.includes('archive/drt_<slug>/'), `${rel} 未写 archive/drt_<slug>/——归档目录名以盘上为准`)
   }
   assert.ok(!/archive\/<slug>/.test(guide), 'guides/run-ops.md 仍出现 archive/<slug>（盘上是 drt_<slug>）')
@@ -22,7 +27,7 @@ test('归档路径三处一致：archive/drt_<slug>/（2026-10-20 审计 P1-2 �
 
 test('开发技能清单覆盖盘上目录（2026-10-20 审计 P1-1 反证）', () => {
   const skills = readdirSync(join(ROOT, '.agents', 'skills'))
-    .filter((name) => statSync(join(ROOT, '.agents', 'skills', name)).isDirectory())
+    .filter(name => statSync(join(ROOT, '.agents', 'skills', name)).isDirectory())
   assert.ok(skills.length > 0, '防空语料：.agents/skills 零目录')
   const guide = read('docs/guides/dev-loop.md')
   for (const name of skills) assert.ok(guide.includes(name), `guides/dev-loop.md 未路由技能 ${name}——盘上有而文档不可发现`)
@@ -54,10 +59,10 @@ test('根 AGENTS 布局表覆盖工作区根实体与 pack 种子（2026-10-21 �
   }
   // pack 内容：content/ 是随包只读的研究手册与模板（D40；不再有 workspace/ 种子）
   const contentRoot = join(ROOT, 'packages', 'deep-research-pack', 'content')
-  const entries = readdirSync(contentRoot).filter((n) => !n.startsWith('.'))
+  const entries = readdirSync(contentRoot).filter(n => !n.startsWith('.'))
   assert.ok(entries.includes('manual.md'), 'content/ 缺研究手册 manual.md')
   assert.ok(entries.includes('templates'), 'content/ 缺 run 模板目录')
-  const packLine = layout.split('\n').find((l) => l.includes('packages/deep-research-pack/'))
+  const packLine = layout.split('\n').find(l => l.includes('packages/deep-research-pack/'))
   assert.ok(packLine, '布局表缺 packages/deep-research-pack/ 行')
   for (const word of ['content/', '研究手册', '模板']) {
     assert.ok(packLine.includes(word), `布局行未点名「${word}」（content/ 是随包只读内容）`)
@@ -79,22 +84,27 @@ test('根 AGENTS 布局表覆盖工作区根实体与 pack 种子（2026-10-21 �
 test('构成索引：contracts/client-ui.md §2 索引行点名的主文件名在盘上存在', () => {
   const text = read('docs/contracts/client-ui.md')
   const lines = text.split('\n')
-  const hdr = lines.findIndex((l) => l.trim().startsWith('| 件 | 文件 | 一句话 | 详情 |'))
+  const hdr = lines.findIndex(l => l.trim().startsWith('| 件 | 文件 | 一句话 | 详情 |'))
   assert.ok(hdr >= 0, 'contracts/client-ui.md §2 缺构成索引表头')
-  const rows = []
-  for (let i = hdr + 2; i < lines.length && lines[i].startsWith('|'); i += 1) rows.push(lines[i])
+  const rows: string[] = []
+  for (let i = hdr + 2; i < lines.length; i += 1) {
+    const line = lines[i]
+    if (line === undefined || !line.startsWith('|')) break
+    rows.push(line)
+  }
   assert.ok(rows.length >= 10, `构成索引行数异常少（${rows.length}）——防空语料`)
   const dirs = ['packages/deep-research-pack/src/client', 'packages/deep-research-pack/src/lib', 'packages/deep-research-pack/src']
-  const existsUnder = (name) => dirs.some((d) => existsSync(join(ROOT, d, name)))
+  const existsUnder = (name: string): boolean => dirs.some(d => existsSync(join(ROOT, d, name)))
     || existsSync(join(ROOT, 'packages/deep-research-pack', name))
     // 递归：子目录里的同名文件也算（research-graph/NodeCard.tsx 这类只写 basename）
-    || dirs.some((d) => readdirSync(join(ROOT, d), { recursive: true })
-      .some((f) => typeof f === 'string' && f.split('/').pop() === name))
-  const missing = []
+    || dirs.some(d => readdirSync(join(ROOT, d), { recursive: true })
+      .some(f => typeof f === 'string' && f.split('/').pop() === name))
+  const missing: string[] = []
   for (const row of rows) {
     const cell = (row.split('|')[2] ?? '').trim()
-    const names = [...cell.matchAll(/[A-Za-z][\w.-]*\.(?:tsx|ts|js)\b/g)].map((m) => m[0])
-    for (const name of new Set(names)) if (!existsUnder(name)) missing.push(`${row.split('|')[1].trim()} → ${name}`)
+    const names = [...cell.matchAll(/[A-Za-z][\w.-]*\.(?:tsx|ts|js)\b/g)].map(m => m[0])
+    const itemName = (row.split('|')[1] ?? '').trim()
+    for (const name of new Set(names)) if (!existsUnder(name)) missing.push(`${itemName} → ${name}`)
   }
   assert.deepEqual(missing, [], `构成索引点名了盘上不存在的文件（改名/删除后没更新索引）：${missing.join('、')}`)
 })
@@ -106,11 +116,11 @@ test('文档地图：docs/ 下每个 tracked .md 都被 docs/README.md 文档地
   assert.ok(start >= 0 && end > start, 'docs/README.md 缺「## 文档地图」/「## 决策记录与延伸」边界——本断言的判据源消失')
   const map = index.slice(start, end)
   const docs = readdirSync(join(ROOT, 'docs'), { recursive: true })
-    .filter((f) => typeof f === 'string' && f.endsWith('.md'))
-    .map((f) => f.replaceAll('\\', '/'))
-    .filter((f) => f !== 'README.md')
+    .filter((f): f is string => typeof f === 'string' && f.endsWith('.md'))
+    .map(f => f.replaceAll('\\', '/'))
+    .filter(f => f !== 'README.md')
   assert.ok(docs.length >= 15, `防空语料：docs/ 下 .md 过少（${docs.length}）`)
-  const missing = docs.filter((rel) => !map.includes(rel)).sort()
+  const missing = docs.filter(rel => !map.includes(rel)).sort()
   assert.deepEqual(missing, [],
     `文档地图漏登记：${missing.join('、')}——新文档要在 00-index §文档地图 有一行（按需加载的入口）；`
     + '只放在目录里 = fresh agent 找不到')
@@ -130,7 +140,7 @@ test('入口链导航合同：开跑前置含 vendor 构建/工作区注册；�
   assert.ok(pre.includes('端口空闲'), '开跑前置漏端口（3083 被占时 boot 只会 fail-loud，不会自己换口）')
   assert.ok(pre.includes('guides/dev-loop.md §2'), '开跑前置的 source 清单应指向 guides/dev-loop.md §2（命令/前置唯一 owner）')
   const guide = read('docs/guides/dev-loop.md')
-  const row = guide.split('\n').find((l) => l.includes('| 纯文档 / 卫生 |'))
+  const row = guide.split('\n').find(l => l.includes('| 纯文档 / 卫生 |'))
   assert.ok(row !== undefined, 'guides/dev-loop.md 缺「纯文档 / 卫生」行')
   assert.ok(row.includes('entry-chain-probe'), '纯文档行漏 AGENTS/入口链改动时的探针条件（§4 有、路由表没有 = 两套说法）')
   assert.ok(guide.includes('根/子树 AGENTS 或入口链'), '§4 的探针触发词与路由表不一致（docs/AGENTS vs AGENTS/入口链）')
@@ -178,11 +188,11 @@ test('通道重启不终局化挂起 ask：61 与运行技能同判（BUG-009）
 // ③ docs/reference/discipline-matrix.md:190/198（表后缺空行被吞入上一表 + 二列表混入第三列被静默截断）。
 test('GFM 表格完整性：docs/ 下所有表格必须带分隔行、列数一致且表后空行收口', () => {
   const docs = readdirSync(join(ROOT, 'docs'), { recursive: true })
-    .filter((f) => typeof f === 'string' && f.endsWith('.md'))
-    .map((f) => `docs/${f.replaceAll('\\', '/')}`)
+    .filter((f): f is string => typeof f === 'string' && f.endsWith('.md'))
+    .map(f => `docs/${f.replaceAll('\\', '/')}`)
   assert.ok(docs.length >= 15, `防空语料：docs/ 下 .md 过少（${docs.length}）`)
   const delimRe = /^\|(?:\s*:?-+:\s*\||\s*:?-+\s*\|)+$/
-  const countCols = (row) => {
+  const countCols = (row: string): number => {
     let s = row.trim()
     if (s.startsWith('|')) s = s.slice(1)
     if (s.endsWith('|') && !s.endsWith('\\|')) s = s.slice(0, -1)
@@ -192,39 +202,47 @@ test('GFM 表格完整性：docs/ 下所有表格必须带分隔行、列数一�
     }
     return cols
   }
-  const problems = []
+  const problems: string[] = []
   let tablesChecked = 0
   for (const rel of docs) {
-    const cleaned = read(rel).replace(/<!--[\s\S]*?-->/g, (m) => '\n'.repeat((m.match(/\n/g) ?? []).length))
+    const cleaned = read(rel).replace(/<!--[\s\S]*?-->/g, m => '\n'.repeat((m.match(/\n/g) ?? []).length))
     const lines = cleaned.split('\n')
-    let inFence = null
+    let inFence: string | null = null
     for (let i = 0; i < lines.length; i += 1) {
-      const t = lines[i].trim()
+      const line = lines[i]
+      if (line === undefined) continue
+      const t = line.trim()
       const fm = /^(`{3,}|~{3,})/.exec(t)
-      if (fm) {
-        if (!inFence) inFence = fm[1][0]
-        else if (t.startsWith(inFence.repeat(3)) && new RegExp(`^${inFence}+\\s*$`).test(t)) inFence = null
+      if (fm !== null && fm[1] !== undefined) {
+        const ch = fm[1][0]
+        if (!inFence && ch !== undefined) inFence = ch
+        else if (inFence !== null && t.startsWith(inFence.repeat(3)) && new RegExp(`^${inFence}+\\s*$`).test(t)) inFence = null
         continue
       }
       if (inFence) continue
       if (t.startsWith('|') && t.endsWith('|')) {
-        const block = []
+        const block: Array<{ lineNo: number; text: string }> = []
         while (i < lines.length) {
-          const rt = lines[i].trim()
+          const curLine = lines[i]
+          if (curLine === undefined) break
+          const rt = curLine.trim()
           if (rt.startsWith('|') && rt.endsWith('|')) { block.push({ lineNo: i + 1, text: rt }); i += 1 }
           else break
         }
-        if (block.length < 2 || !delimRe.test(block[1].text)) {
-          problems.push(`${rel}:${block[0].lineNo} 孤立表格行（缺表头分隔行，可能是表内混入空行或正文）`)
+        const row0 = block[0]
+        const row1 = block[1]
+        if (row0 === undefined || row1 === undefined || !delimRe.test(row1.text)) {
+          problems.push(`${rel}:${row0?.lineNo ?? i + 1} 孤立表格行（缺表头分隔行，可能是表内混入空行或正文）`)
         } else {
           tablesChecked += 1
-          const expectedCols = countCols(block[1].text)
+          const expectedCols = countCols(row1.text)
           for (const r of block) {
             const c = countCols(r.text)
             if (c !== expectedCols) problems.push(`${rel}:${r.lineNo} 列数不一致（实得 ${c} 列，表头 ${expectedCols} 列）`)
           }
-          if (i < lines.length) {
-            const nextTrim = lines[i].trim()
+          const nextLine = lines[i]
+          if (nextLine !== undefined) {
+            const nextTrim = nextLine.trim()
             if (nextTrim !== '' && !/^(#{1,6}\s|>|[-*+]\s|\d+\.\s|<a\s|`{3,}|~{3,})/.test(nextTrim)) {
               problems.push(`${rel}:${i + 1} 表格紧接非空正文（缺空行会被 GFM 吞入上一张表）`)
             }
@@ -254,22 +272,27 @@ const ALLOWED_DOCS_BACKLOG_TARGETS = new Set([
  * @param {Array<{ rel: string, text: string }>} entries
  * @returns {string[]}
  */
-export function checkDocsBacklogLinks(entries) {
-  const violations = []
+export function checkDocsBacklogLinks(entries: Array<{ rel: string; text: string }>): string[] {
+  const violations: string[] = []
   for (const { rel, text } of entries) {
     const lines = text.split('\n')
-    let inFence = null
+    let inFence: string | null = null
     for (let i = 0; i < lines.length; i += 1) {
-      const t = lines[i].trim()
+      const line = lines[i]
+      if (line === undefined) continue
+      const t = line.trim()
       const fm = /^(`{3,}|~{3,})/.exec(t)
-      if (fm) {
-        if (!inFence) inFence = fm[1][0]
-        else if (t.startsWith(inFence.repeat(3)) && new RegExp(`^${inFence}+\\s*$`).test(t)) inFence = null
+      if (fm !== null && fm[1] !== undefined) {
+        const ch = fm[1][0]
+        if (!inFence && ch !== undefined) inFence = ch
+        else if (inFence !== null && t.startsWith(inFence.repeat(3)) && new RegExp(`^${inFence}+\\s*$`).test(t)) inFence = null
         continue
       }
       if (inFence) continue
-      for (const m of lines[i].matchAll(/\[[^\]]*\]\(([^)\s]+)\)/g)) {
-        const raw = m[1].split('#')[0]
+      for (const m of line.matchAll(/\[[^\]]*\]\(([^)\s]+)\)/g)) {
+        const href = m[1]
+        if (href === undefined) continue
+        const raw = href.split('#')[0]
         if (!raw || /^[a-z]+:\/\//i.test(raw) || raw.startsWith('mailto:')) continue
         const resolved = relative(ROOT, resolve(dirname(join(ROOT, rel)), raw)).replaceAll('\\', '/')
         if (!resolved.startsWith('_backlog/')) continue
@@ -284,10 +307,10 @@ export function checkDocsBacklogLinks(entries) {
 
 test('单向依赖守卫：docs/ 禁止链接 _backlog/_archived/ 与 _backlog/methods/<具体方法>', () => {
   const docs = readdirSync(join(ROOT, 'docs'), { recursive: true })
-    .filter((f) => typeof f === 'string' && f.endsWith('.md'))
-    .map((f) => `docs/${f.replaceAll('\\', '/')}`)
+    .filter((f): f is string => typeof f === 'string' && f.endsWith('.md'))
+    .map(f => `docs/${f.replaceAll('\\', '/')}`)
   assert.ok(docs.length >= 15, `防空语料：docs/ 下 .md 过少（${docs.length}）`)
-  const entries = docs.map((rel) => ({ rel, text: read(rel) }))
+  const entries = docs.map(rel => ({ rel, text: read(rel) }))
   assert.deepEqual(checkDocsBacklogLinks(entries), [],
     'docs/ 应只依赖 notes/ 与源码，禁止反向链接 _backlog/_archived/ 或具体方法文件（仅限 triggers.md 与池入口）')
 })
@@ -325,9 +348,11 @@ test('单向依赖守卫变异矩阵：白名单放行、越界与围栏内外�
   ]
   const hits = checkDocsBacklogLinks(badEntries)
   assert.equal(hits.length, 5)
-  assert.match(hits[0], /_backlog\/_archived\/fixed_bugs\/BUG-001\.md/)
-  assert.match(hits[3], /_backlog\/methods\/judgment-design\.md/)
-  assert.match(hits[4], /_backlog\/methods\/class-level-guards\.md/)
+  const [h0, , , h3, h4] = hits
+  assert.ok(h0 !== undefined && h3 !== undefined && h4 !== undefined)
+  assert.match(h0, /_backlog\/_archived\/fixed_bugs\/BUG-001\.md/)
+  assert.match(h3, /_backlog\/methods\/judgment-design\.md/)
+  assert.match(h4, /_backlog\/methods\/class-level-guards\.md/)
 })
 
 /**
@@ -336,8 +361,14 @@ test('单向依赖守卫变异矩阵：白名单放行、越界与围栏内外�
  * @param {{ rgignore: string | null, agents: string, docsReadme: string, backlogAgents: string, notesAgents: string }} surfaces
  * @returns {string[]}
  */
-function checkAdrLookupSurfaces({ rgignore, agents, docsReadme, backlogAgents, notesAgents }) {
-  const problems = []
+function checkAdrLookupSurfaces({ rgignore, agents, docsReadme, backlogAgents, notesAgents }: {
+  rgignore: string | null
+  agents: string
+  docsReadme: string
+  backlogAgents: string
+  notesAgents: string
+}): string[] {
+  const problems: string[] = []
   if (rgignore === null || !/^\/notes\/archived\/\s*$/m.test(rgignore)) {
     problems.push('.rgignore 缺席或未排除 /notes/archived/')
   } else {
@@ -349,8 +380,8 @@ function checkAdrLookupSurfaces({ rgignore, agents, docsReadme, backlogAgents, n
     }
   }
 
-  const searchLine = agents.split('\n').find((l) => l.includes('搜索限定'))
-  const includeClause = searchLine ? searchLine.slice(searchLine.indexOf('搜索限定')).split('不扫')[0] : ''
+  const searchLine = agents.split('\n').find(l => l.includes('搜索限定'))
+  const includeClause = searchLine ? (searchLine.slice(searchLine.indexOf('搜索限定')).split('不扫')[0] ?? '') : ''
   if (!includeClause.includes('notes/')) {
     problems.push('AGENTS.md 搜索限定（不扫之前）未纳入活跃 notes/')
   }
@@ -392,7 +423,7 @@ function checkAdrLookupSurfaces({ rgignore, agents, docsReadme, backlogAgents, n
     : ''
   // 剥去标题行后逐条检查 bullet 正文，防止标题自带「复活」+ 首段带 `rejected/` 掩盖删除否决核销条款。
   const supBodyLines = supSection.split('\n').slice(1)
-  const hasRejBullet = supBodyLines.some((l) => /^\s*-\s+/.test(l) && l.includes('rejected/') && /(?:复活|重启)/.test(l))
+  const hasRejBullet = supBodyLines.some(l => /^\s*-\s+/.test(l) && l.includes('rejected/') && /(?:复活|重启)/.test(l))
   if (!hasRejBullet) {
     problems.push('notes/AGENTS.md §每新增一篇 Note 取代检查缺 rejected/ 复活核销条款')
   }
@@ -420,7 +451,7 @@ test('全仓 ADR 二步找法与 .rgignore 守卫：归档排除 + 四处常驻�
 
 test('测试制度词住在权威合同 docs/testing.md 里（四车道与三环四账五关）', () => {
   const lanes = read('docs/testing.md')
-  for (const token of ['*.spec.mjs', '*.e2e.mjs', '*.entry.mjs', 'tests/checks/<owner>/*.test.mjs']) {
+  for (const token of ['*.spec.{ts,tsx}', '*.e2e.mjs', '*.entry.mjs', 'tests/checks/<owner>/*.test.ts']) {
     assert.ok(lanes.includes(token), `testing.md 缺车道 ${token}`)
   }
   for (const token of ['三环', '四账', '五关', '失败类', '最低可见层']) {
@@ -486,7 +517,13 @@ test('全仓 ADR 二步找法守卫变异矩阵：五处表面破坏与 decision
  * @param {{ agents: string, packAgents: string, contributing: string, skill: string, policy: string }} surfaces
  * @returns {string[]}
  */
-function checkVendorReadOnlyCharter({ agents, packAgents, contributing, skill, policy }) {
+function checkVendorReadOnlyCharter({ agents, packAgents, contributing, skill, policy }: {
+  agents: string
+  packAgents: string
+  contributing: string
+  skill: string
+  policy: string
+}): string[] {
   const problems = []
   const hardIdx = agents.indexOf('## 硬红线')
   const hardSection = hardIdx >= 0 ? agents.slice(hardIdx) : ''

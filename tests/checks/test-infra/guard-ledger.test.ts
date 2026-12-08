@@ -1,16 +1,46 @@
 // 负例留证 2026-11-14：D55 守卫台账全量收口——覆盖 D-1（24）+ D-2（17）+ 批 A–D（31）共 72 张卡，
 // 并与 asset-ledger 的 AST 推导 oracleType 及守卫文件内的 test('...BUG-nnn...') 标题做双向对账。
 // 红配方：删任一条入账卡、篡改 oracleType 使其偏离 asset-ledger、或删守卫测试标题中的 BUG-nnn → 本文件红。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { assetLedgerOf, listTestFiles } from '../../../checks/lib/test-infra/asset-ledger.mjs'
 
+interface GuardLedgerBug {
+  id: string
+  mechanism?: string
+  guard: string | null
+  oracleType: string
+  status: string
+  redRecipe?: string
+  reason?: string
+  trigger?: string
+}
+
+interface GuardLedger {
+  version?: number
+  scope?: string
+  bugs: GuardLedgerBug[]
+}
+
+interface GuardAsset {
+  path: string
+  oracleType: string
+}
+
+function parseGuardLedger(raw: string): GuardLedger {
+  const parsed: unknown = JSON.parse(raw)
+  if (typeof parsed !== 'object' || parsed === null || !('bugs' in parsed) || !Array.isArray(parsed.bugs)) {
+    throw new Error('guard-ledger/ledger.json must be an object with bugs array')
+  }
+  return parsed as GuardLedger
+}
+
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
-const LEDGER = JSON.parse(readFileSync(join(ROOT, 'tests/fixtures/guard-ledger/ledger.json'), 'utf8'))
-const ASSET_BY_PATH = new Map(assetLedgerOf(ROOT, listTestFiles(ROOT)).map((a) => [a.path, a]))
+const LEDGER: GuardLedger = parseGuardLedger(readFileSync(join(ROOT, 'tests/fixtures/guard-ledger/ledger.json'), 'utf8'))
+const ASSET_BY_PATH = new Map<string, GuardAsset>(assetLedgerOf(ROOT, listTestFiles(ROOT)).map(a => [a.path, a]))
 const ORACLE_TYPES = new Set(['structured', 'external', 'canonical', 'self-referential', 'smoke-only', 'none'])
 const STATUSES = new Set(['closed', 'partial', 'provisional', 'deferred'])
 
@@ -20,19 +50,25 @@ const BATCH_AC = Array.from({ length: 24 }, (_, idx) => String(160 + idx))
 const BATCH_D = Array.from({ length: 7 }, (_, idx) => String(184 + idx))
 const BATCH_E = Array.from({ length: 8 }, (_, idx) => String(191 + idx))
 const BATCH_F = Array.from({ length: 10 }, (_, idx) => String(199 + idx))
-const SCOPED_IDS = [...D1, ...D2, ...BATCH_AC, ...BATCH_D, ...BATCH_E, ...BATCH_F].map((n) => `BUG-${n}`)
+const SCOPED_IDS = [...D1, ...D2, ...BATCH_AC, ...BATCH_D, ...BATCH_E, ...BATCH_F].map(n => `BUG-${n}`)
 
-function claimedBugIdsInTestSource(text) {
-  const claimed = new Set()
+function claimedBugIdsInTestSource(text: string): Set<string> {
+  const claimed = new Set<string>()
   for (const m of text.matchAll(/^\s*(?:await\s+)?(?:t\.)?(?:test|it)\(\s*(['"`])((?:\\.|(?!\1)[^\n])*)\1/gm)) {
-    for (const idMatch of m[2].matchAll(/BUG-\d{3}/g)) claimed.add(idMatch[0])
+    const body = m[2]
+    if (body === undefined) continue
+    for (const idMatch of body.matchAll(/BUG-\d{3}/g)) claimed.add(idMatch[0])
   }
   return claimed
 }
 
 /** 反向判据：测试标题声称的 BUG-nnn（≥191）必须在台账里——账 → 守卫之外的第二方向。 */
-function unledgeredClaimedBugs({ files, readText, ledgerIds }) {
-  const missing = new Set()
+function unledgeredClaimedBugs({ files, readText, ledgerIds }: {
+  files: string[]
+  readText: (rel: string) => string
+  ledgerIds: Set<string>
+}): string[] {
+  const missing = new Set<string>()
   for (const file of files) {
     for (const id of claimedBugIdsInTestSource(readText(file))) {
       if (Number(id.slice(4)) >= 191 && !ledgerIds.has(id)) missing.add(id)
@@ -41,14 +77,22 @@ function unledgeredClaimedBugs({ files, readText, ledgerIds }) {
   return [...missing].sort()
 }
 
-function validateGuardLedger(ledger, { assetByPath, readText, fileExists, requiredIds }) {
-  const problems = []
+function validateGuardLedger(
+  ledger: { bugs?: GuardLedgerBug[] },
+  { assetByPath, readText, fileExists, requiredIds }: {
+    assetByPath: Map<string, GuardAsset>
+    readText: (rel: string) => string
+    fileExists: (rel: string) => boolean
+    requiredIds: string[]
+  },
+): string[] {
+  const problems: string[] = []
   const bugs = Array.isArray(ledger?.bugs) ? ledger.bugs : []
-  const byId = new Map()
+  const byId = new Map<string, GuardLedgerBug>()
   for (const bug of bugs) {
     if (byId.has(bug.id)) problems.push(`${bug.id}: 重复条目`)
     byId.set(bug.id, bug)
-    if (!/^BUG-\d{3}$/.test(String(bug.id))) problems.push(`${bug.id}: id 形状非法`)
+    if (!/^BUG-\d{3}$/.test(bug.id)) problems.push(`${bug.id}: id 形状非法`)
     if (typeof bug.mechanism !== 'string' || bug.mechanism.trim() === '') problems.push(`${bug.id}: mechanism 为空`)
     if (!ORACLE_TYPES.has(bug.oracleType)) problems.push(`${bug.id}: oracleType 非法 (${bug.oracleType})`)
     if (!STATUSES.has(bug.status)) problems.push(`${bug.id}: status 非法 (${bug.status})`)
@@ -100,21 +144,24 @@ test('guard ledger 全量对账：90 张卡齐全、反向无未入账守卫、o
   assert.equal(LEDGER.version, 1, 'ledger version 必须是 1')
   assert.ok(typeof LEDGER.scope === 'string' && LEDGER.scope !== '', 'scope 必须写清覆盖范围')
   assert.equal(SCOPED_IDS.length, 90, '目标闭集应为 90 张卡（D-1/D-2/A–F）')
-  const sourceCache = new Map()
-  const readText = (rel) => {
-    if (!sourceCache.has(rel)) sourceCache.set(rel, readFileSync(join(ROOT, rel), 'utf8'))
-    return sourceCache.get(rel)
+  const sourceCache = new Map<string, string>()
+  const readText = (rel: string): string => {
+    const cached = sourceCache.get(rel)
+    if (cached !== undefined) return cached
+    const text = readFileSync(join(ROOT, rel), 'utf8')
+    sourceCache.set(rel, text)
+    return text
   }
   const problems = validateGuardLedger(LEDGER, {
     assetByPath: ASSET_BY_PATH,
     readText,
-    fileExists: (rel) => existsSync(join(ROOT, rel)),
+    fileExists: (rel: string) => existsSync(join(ROOT, rel)),
     requiredIds: SCOPED_IDS,
   })
   assert.deepEqual(problems, [], `guard-ledger 对账失败：\n${problems.join('\n')}`)
-  const files = listTestFiles(ROOT)
+  const files = listTestFiles(ROOT).filter((f: unknown): f is string => typeof f === 'string')
   assert.ok(files.length >= 100, `防空语料：测试文件过少（${files.length}）——反向判据扫描面失效`)
-  const missing = unledgeredClaimedBugs({ files, readText, ledgerIds: new Set(LEDGER.bugs.map((bug) => bug.id)) })
+  const missing = unledgeredClaimedBugs({ files, readText, ledgerIds: new Set(LEDGER.bugs.map(bug => bug.id)) })
   assert.deepEqual(missing, [], `守卫标题声称但台账未入账的 BUG-nnn（≥191）：${missing.join(', ')}——新批守卫必须同 diff 入账`)
 })
 
@@ -145,7 +192,7 @@ test('负控：漏卡、与 asset-ledger 的 oracleType 矛盾、守卫标题未
     fileExists: () => true,
     requiredIds: ['BUG-001', 'BUG-002'],
   })
-  assert.ok(missingCard.some((p) => p.includes('缺账：BUG-002')))
+  assert.ok(missingCard.some(p => p.includes('缺账：BUG-002')))
 
   const mismatchedOracle = validateGuardLedger({ bugs: [{ ...baseBug, oracleType: 'external' }] }, {
     assetByPath,
@@ -153,7 +200,7 @@ test('负控：漏卡、与 asset-ledger 的 oracleType 矛盾、守卫标题未
     fileExists: () => true,
     requiredIds: ['BUG-001'],
   })
-  assert.ok(mismatchedOracle.some((p) => p.includes('oracleType 失配')))
+  assert.ok(mismatchedOracle.some(p => p.includes('oracleType 失配')))
 
   const unboundTitle = validateGuardLedger({ bugs: [baseBug] }, {
     assetByPath,
@@ -161,17 +208,24 @@ test('负控：漏卡、与 asset-ledger 的 oracleType 矛盾、守卫标题未
     fileExists: () => true,
     requiredIds: ['BUG-001'],
   })
-  assert.ok(unboundTitle.some((p) => p.includes('test() 标题未声称 BUG-001')))
+  assert.ok(unboundTitle.some(p => p.includes('test() 标题未声称 BUG-001')))
 })
 
 test('台账可度量：按 oracleType / status 汇总可见且外部与规范形守卫在位', () => {
   const bugs = LEDGER.bugs
-  const count = (key) => bugs.reduce((acc, bug) => ((acc[bug[key]] = (acc[bug[key]] || 0) + 1), acc), {})
+  const count = (key: 'oracleType' | 'status'): Record<string, number> => bugs.reduce<Record<string, number>>(
+    (acc, bug) => {
+      const val = bug[key]
+      acc[val] = (acc[val] ?? 0) + 1
+      return acc
+    },
+    {},
+  )
   const types = count('oracleType')
   const statuses = count('status')
   assert.ok(bugs.length >= 90, `防空语料：台账条目过少（${bugs.length}）——新增批次未入账或账被截断`)
   assert.ok((types.external || 0) >= 20, `external 守卫过少：${JSON.stringify(types)}`)
   assert.ok((types.canonical || 0) >= 20, `canonical 守卫过少：${JSON.stringify(types)}`)
   assert.ok((statuses.closed ?? 0) >= 90, `闭环卡过少：${JSON.stringify(statuses)}`)
-  assert.equal(statuses.closed + (statuses.provisional ?? 0), bugs.length, `范围内卡应全部入账且状态可解释：${JSON.stringify(statuses)}`)
+  assert.equal((statuses.closed ?? 0) + (statuses.provisional ?? 0), bugs.length, `范围内卡应全部入账且状态可解释：${JSON.stringify(statuses)}`)
 })

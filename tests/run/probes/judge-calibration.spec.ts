@@ -1,5 +1,5 @@
 // judge-calibration.spec.mjs — Critic 生产评委校准核（TPR/TNR/leniency/Youden J + ΔJ/ΔTPR/ΔTNR 防抵消门禁 + dsh-llm-pi-ai 路由配置）回归。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -17,12 +17,21 @@ import {
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const CORPUS_PATH = join(ROOT, 'tests', 'fixtures', 'critic-calibration', 'cases.json')
 
+interface CorpusCase {
+  case_id: string
+  source_bundle?: string
+  expected_verdict: unknown
+  expected_reject: boolean
+  claim_text: string
+  fetched_source_text: string
+}
+
 test('critic-calibration ①：24 条真实埋雷校准集契约与正负平衡检查', () => {
-  const corpus = JSON.parse(readFileSync(CORPUS_PATH, 'utf8'))
+  const corpus = JSON.parse(readFileSync(CORPUS_PATH, 'utf8')) as { cases?: CorpusCase[] }
   const cases = corpus.cases ?? []
   assert.ok(cases.length >= 20 && cases.length <= 30, `校准集须 20–30 条，实得 ${cases.length}`)
-  const pos = cases.filter((c) => c.expected_reject === true)
-  const neg = cases.filter((c) => c.expected_reject === false)
+  const pos = cases.filter(c =>  c.expected_reject)
+  const neg = cases.filter(c => ! c.expected_reject)
   assert.ok(pos.length >= 10 && neg.length >= 8, `正负例均须充足：pos=${pos.length}, neg=${neg.length}`)
 
   const ids = new Set()
@@ -53,6 +62,7 @@ test('critic-calibration ②：混淆矩阵与 Agresti-Coull 95% CI 精确对齐
   assert.ok(Math.abs(m.tpr - 0.9) < 1e-9)
   assert.ok(Math.abs(m.tnr - 0.8) < 1e-9)
   assert.ok(Math.abs(m.youdenJ - 0.7) < 1e-9)
+  assert.ok(m.leniency !== null)
   assert.ok(Math.abs(m.leniency - (2 / 3)) < 1e-6)
   const ci = agrestiCoullCi95(10, 9)
   assert.ok(ci.low > 0.5 && ci.low < 0.9 && ci.high > 0.9 && ci.high <= 1)
@@ -76,12 +86,13 @@ test('critic-calibration ③：防抵消门禁（ΔJ=0 且 ΔTPR=-0.15 / ΔTNR=+
   const drift = evaluateCalibrationDrift(baseline, cancelledDrift, DEFAULT_CALIBRATION_THRESHOLDS)
   assert.equal(drift.pass, false)
   assert.equal(drift.action, 'REJECT_FALLBACK_HUMAN_OR_CODE')
+  assert.ok(drift.deltaJ !== null, '证明 ΔJ 恰好抵消为 0')
   assert.ok(Math.abs(drift.deltaJ) < 1e-9, '证明 ΔJ 恰好抵消为 0')
   assert.ok(drift.reasons.includes('DELTA_TPR_DRIFT_EXCEEDED'))
   assert.ok(drift.reasons.includes('DELTA_TNR_DRIFT_EXCEEDED'))
 
   // 自检：全 supported 常量判官 / 全 reject 常量判官 / 正反理想分离 / 反抵消陷阱必须全命中预期红/绿
-  const corpus = JSON.parse(readFileSync(CORPUS_PATH, 'utf8')).cases
+  const corpus = (JSON.parse(readFileSync(CORPUS_PATH, 'utf8')) as { cases: CorpusCase[] }).cases
   const selfCheck = runJudgeCalibrationSelfChecks(corpus)
   assert.equal(selfCheck.pass, true, `自检失败：${JSON.stringify(selfCheck)}`)
 })

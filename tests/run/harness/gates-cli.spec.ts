@@ -5,7 +5,7 @@
 // worker 导致结果 undefined，`boundedMap` 的 limit 用例红。还原 → 绿。
 // 负例留证 2026-11-16：BUG-203——把 `--case=` / `--case`（缺值）/ 裸 `--jobs 8` 放回旧解析
 //（空值 filter(Boolean) 丢成全量、裸形态被忽略）→ 本 spec 的 flag 形状用例红；还原 → 绿。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { boundedMap, parseE2eArgs, parseJobsArg } from '../../../checks/lib/harness/gates-cli.mjs'
 
@@ -21,7 +21,7 @@ test('parseJobsArg 对 NaN/Infinity/小数/0/负数/非数字 fail-loud 并点�
   for (const raw of ['abc', '0', '-1', '1.5', '1e999', '', ' 4', '+4', '0x10']) {
     assert.throws(
       () => parseJobsArg([`--jobs=${raw}`], 4),
-      (error) => error instanceof Error && error.message.includes(JSON.stringify(raw)),
+      error => error instanceof Error && error.message.includes(JSON.stringify(raw)),
       `--jobs=${JSON.stringify(raw)} 必须被拒绝并点名原值`,
     )
   }
@@ -54,7 +54,7 @@ test('parseE2eArgs：--case/--gate/--jobs 两种形状同判，空值/缺值/未
     ['positional'],
   ]
   for (const argv of invalid) {
-    assert.throws(() => parseE2eArgs(argv, 4), (error) => error instanceof Error && error.message.length > 0,
+    assert.throws(() => parseE2eArgs(argv, 4), error => error instanceof Error && error.message.length > 0,
       `${JSON.stringify(argv)} 必须 fail-loud`)
   }
   assert.throws(() => parseE2eArgs(['--frobnicate'], 4), /未知参数 --frobnicate/)
@@ -64,10 +64,10 @@ test('parseE2eArgs：--case/--gate/--jobs 两种形状同判，空值/缺值/未
 test('boundedMap 保持顺序且有界并发（BUG-195 负控）', async () => {
   let active = 0
   let peak = 0
-  const out = await boundedMap([1, 2, 3, 4, 5], 2, async (value) => {
+  const out = await boundedMap([1, 2, 3, 4, 5], 2, async (value: number) => {
     active += 1
     peak = Math.max(peak, active)
-    await new Promise((resolve) => setTimeout(resolve, 5))
+    await new Promise(resolve => setTimeout(resolve, 5))
     active -= 1
     return value * 10
   })
@@ -78,7 +78,7 @@ test('boundedMap 保持顺序且有界并发（BUG-195 负控）', async () => {
 test('boundedMap 对非法 limit 在起 worker 前抛错（BUG-195）', async () => {
   for (const limit of [Number.NaN, Number.POSITIVE_INFINITY, 0, -1, 1.5, '2']) {
     await assert.rejects(
-      () => boundedMap([1], limit, async (value) => value),
+      () => boundedMap([1], limit, async (value: number) => value),
       /并发上限必须是正整数/,
       `limit=${String(limit)} 必须 fail-loud`,
     )
@@ -86,5 +86,5 @@ test('boundedMap 对非法 limit 在起 worker 前抛错（BUG-195）', async ()
 })
 
 test('boundedMap 空输入返回空结果（防空转）', async () => {
-  assert.deepEqual(await boundedMap([], 3, async (value) => value), [])
+  assert.deepEqual(await boundedMap([], 3, async (value: unknown) => value), [])
 })

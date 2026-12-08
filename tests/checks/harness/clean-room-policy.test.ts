@@ -6,7 +6,7 @@
 // 把 dsh 换成 0.3.0（版本用例红）、把解析结果指到仓内（泄漏用例红）；还原 → 绿。
 // 负例留证 2026-11-18：BUG-240 / BUG-241——把 moduleLeakOf 的解析基改回 home 根（profile 用例红）、
 // 把探测集换回 3 个硬编码名（新增 peer 用例红）；还原 → 绿。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -17,6 +17,24 @@ import {
 } from '../../../checks/lib/harness/clean-room-policy.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
+
+interface ModuleLeakArgs {
+  home: string
+  profile: string
+  root: string
+  names: string[]
+}
+
+const isUnknownArray = (value: unknown): value is readonly unknown[] => Array.isArray(value)
+
+const moduleLeakLines = (args: ModuleLeakArgs): string[] => {
+  const leaks: unknown = moduleLeakOf(args)
+  if (!isUnknownArray(leaks)) assert.fail(`expected string array from moduleLeakOf, got ${typeof leaks}`)
+  return leaks.map((item) => {
+    if (typeof item !== 'string') assert.fail(`expected string leak entry, got ${typeof item}`)
+    return item
+  })
+}
 
 test('干净室纯判据：仓外 home / 版本合同 / 解析祖先（BUG-233 / BUG-234 / BUG-235）', () => {
   assert.equal(isOutsideRepo('/repo', '/tmp/dsh-home'), true)
@@ -33,9 +51,9 @@ test('dsh --version 解析：多行取最后 semver，缺失返回 null（BUG-23
 
 test('版本合同：∈ engines.dsh 绿；合同外/缺合同/缺版本都红（BUG-235）', () => {
   assert.deepEqual(engineVersionIssues('0.2.1-rc.5', '>=0.2.1-rc.2 <=0.2.1-rc.5'), [])
-  assert.ok(engineVersionIssues('0.3.0', '>=0.2.1-rc.2 <=0.2.1-rc.5').some((p) => p.includes('∉ engines.dsh')))
-  assert.ok(engineVersionIssues('0.2.1-rc.5', '').some((p) => p.includes('engines.dsh 缺席')))
-  assert.ok(engineVersionIssues(null, '>=0.2.1-rc.2 <=0.2.1-rc.5').some((p) => p.includes('不可用')))
+  assert.ok(engineVersionIssues('0.3.0', '>=0.2.1-rc.2 <=0.2.1-rc.5').some(p => p.includes('∉ engines.dsh')))
+  assert.ok(engineVersionIssues('0.2.1-rc.5', '').some(p => p.includes('engines.dsh 缺席')))
+  assert.ok(engineVersionIssues(null, '>=0.2.1-rc.2 <=0.2.1-rc.5').some(p => p.includes('不可用')))
 })
 
 test('解析祖先：落仓根 = 泄漏；仓外/未解析 = 干净（BUG-233）', () => {
@@ -53,10 +71,11 @@ test('解析基 = profile/installed：profile 内仓内 symlink 必红，home �
     mkdirSync(join(profileDir, 'node_modules'), { recursive: true })
     // profile 内的仓内 symlink：旧实现从 home 根解析看不到它（子目录），新实现必须命中。
     symlinkSync(join(root, 'node_modules', 'react'), join(profileDir, 'node_modules', 'react'))
-    assert.equal(moduleLeakOf({ home, profile, root, names: ['react'] }).length, 1,
+    assert.equal(moduleLeakLines({ home, profile, root, names: ['react'] }).length, 1,
       'profile 内的仓内 symlink 必须被报出（解析基 = home/profiles/<profile>）')
     // profile 不存在 = 未装完，红
-    assert.ok(moduleLeakOf({ home, profile: 'missing', root, names: ['react'] })[0].includes('profile 目录不存在'))
+    const missingLeak = moduleLeakLines({ home, profile: 'missing', root, names: ['react'] })[0]
+    assert.ok(missingLeak !== undefined && missingLeak.includes('profile 目录不存在'))
   } finally {
     rmSync(home, { recursive: true, force: true })
   }
@@ -75,9 +94,9 @@ test('探测集从 peerDependencies 全量派生：新增 peer 自动进入判�
     mkdirSync(profileDir, { recursive: true })
     // 目标用仓内真实存在的包：泄漏判据是路径，不是包的真实身份。
     symlinkSync(join(root, 'node_modules', 'react'), join(profileDir, 'dsh-client-ui-session'))
-    assert.deepEqual(moduleLeakOf({ home, profile: 'p', root, names: ['react', 'react-dom'] }), [],
+    assert.deepEqual(moduleLeakLines({ home, profile: 'p', root, names: ['react', 'react-dom'] }), [],
       '抽样名单漏掉新增 peer（旧实现的空转形态）')
-    assert.equal(moduleLeakOf({ home, profile: 'p', root, names: peerNamesOf(pkg) }).length, 1,
+    assert.equal(moduleLeakLines({ home, profile: 'p', root, names: peerNamesOf(pkg) }).length, 1,
       '全量 peer 名单必须命中 profile 里的仓内 symlink')
   } finally {
     rmSync(home, { recursive: true, force: true })

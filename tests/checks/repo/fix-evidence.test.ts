@@ -4,11 +4,32 @@
 // 反证：删掉 red.exit 非零检查 → 对应用例绿；删掉 isFileLike → 目录/glob 例绿；删掉重复块检查 → 双块例绿。
 // 负例留证 2026-11-14：BUG-186——旧实现靠散文“通过/失败/exit 1”子串判红绿，否定句与裸日志易假绿；
 //   现以结构化 `json fix-evidence` 整数 `exit` 为唯一 oracle（删 red.exit 非零检查 → 下方例变绿）。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { fixChangePathsOf, fixEvidenceProblems } from '../../../checks/lib/repo/fix-evidence.mjs'
 
-const card = (body, opened = '2026-11-15') => `---\nstatus: 已修\nseverity: P2\nopened: ${opened}\n---\n\n# BUG-900：probe\n\n${body}`
+interface FixEvidenceStep {
+  command: string
+  exit: number | string
+  output?: string
+  foo?: number
+}
+
+interface FixEvidenceGuard {
+  path?: string
+  notMechanizable?: string
+  trigger?: string
+}
+
+interface FixEvidenceInput {
+  changes: string[]
+  red: FixEvidenceStep
+  green: FixEvidenceStep
+  guard?: FixEvidenceGuard
+  extra?: number
+}
+
+const card = (body: string, opened = '2026-11-15'): string => `---\nstatus: 已修\nseverity: P2\nopened: ${opened}\n---\n\n# BUG-900：probe\n\n${body}`
 
 const LEGACY = card(`## 修复落地
 
@@ -17,13 +38,13 @@ const LEGACY = card(`## 修复落地
 - **绿证**：\`pnpm test\` 未通过（否定句）
 `, '2026-11-14')
 
-const good = {
+const good: FixEvidenceInput = {
   changes: ['checks/lib/fix.mjs', 'tests/checks/fix.test.mjs'],
   red: { command: 'node --test tests/checks/fix.test.mjs', exit: 1, output: 'not ok 1 - old' },
   green: { command: 'node --test tests/checks/fix.test.mjs', exit: 0 },
   guard: { path: 'tests/checks/fix.test.mjs' },
 }
-const structured = (value = good, opened = '2026-11-15') => card(`## 修复落地
+const structured = (value: FixEvidenceInput = good, opened = '2026-11-15'): string => card(`## 修复落地
 
 \`\`\`json fix-evidence
 ${JSON.stringify(value, null, 2)}
@@ -75,9 +96,9 @@ test('未知字段 / 空命令 / 非法 JSON / 双块 → 红', () => {
 })
 
 test('红证不可重放且 changes 无测试资产 → 红；有测试资产 → 绿', () => {
-  const oneOff = { changes: ['checks/lib/fix.mjs'], red: { command: 'node -e "throw 1"', exit: 1 }, green: { command: 'node -e ""', exit: 0 }, guard: good.guard }
+  const oneOff: FixEvidenceInput = { changes: ['checks/lib/fix.mjs'], red: { command: 'node -e "throw 1"', exit: 1 }, green: { command: 'node -e ""', exit: 0 }, ...(good.guard !== undefined ? { guard: good.guard } : {}) }
   assert.match(fixEvidenceProblems(structured(oneOff)).join('；'), /不可重放|测试\/门禁资产/)
-  const withAsset = { ...oneOff, changes: ['checks/lib/fix.mjs', 'tests/checks/fix.test.mjs'] }
+  const withAsset: FixEvidenceInput = { ...oneOff, changes: ['checks/lib/fix.mjs', 'tests/checks/fix.test.mjs'] }
   assert.deepEqual(fixEvidenceProblems(structured(withAsset)), [])
 })
 
@@ -94,7 +115,7 @@ test('负例留证：exit 是 oracle——output 里写“通过/失败”不改
 })
 
 test('每个修复必须沉淀 guard：path 或 notMechanizable+trigger', () => {
-  const withoutGuard = { ...good }
+  const withoutGuard: FixEvidenceInput = { ...good }
   delete withoutGuard.guard
   assert.match(fixEvidenceProblems(structured(withoutGuard)).join('；'), /guard/)
   assert.match(fixEvidenceProblems(structured({ ...good, guard: { path: 'src/x.mjs' } })).join('；'), /tests\/|scripts\/smoke/)

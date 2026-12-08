@@ -6,7 +6,6 @@ import { mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, wr
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import type { Context } from '../../../vendor/dsh/vendor/cordis/src/index.ts'
-import type {} from '../../../vendor/dsh/packages/workspace/workspace/src/index.ts'
 import { runStartup } from '../../../packages/deep-research-pack/src/startup/boot.ts'
 import { readSettings, writeSettings } from '../../../packages/deep-research-pack/src/startup/settings.ts'
 
@@ -15,18 +14,29 @@ function stubAs<T>(partial: Partial<T>): T {
 }
 
 const temp = () => mkdtempSync(join(tmpdir(), 'dr-startup-'))
-const cleanup = (dir: string) => rmSync(dir, { recursive: true, force: true })
+const cleanup = (dir: string) =>{  rmSync(dir, { recursive: true, force: true }) }
+
+function readSavedSettings(home: string): { readonly workspace: unknown; readonly sessionId: unknown } {
+  const raw: unknown = JSON.parse(readFileSync(join(home, 'deep-research', 'settings.json'), 'utf8'))
+  assert.ok(typeof raw === 'object' && raw !== null)
+  return {
+    workspace: 'workspace' in raw ? raw.workspace : undefined,
+    sessionId: 'sessionId' in raw ? raw.sessionId : undefined,
+  }
+}
 
 function fakeContext({ withRegistry = true, withSessions = false } = {}) {
   const calls: Array<{ path: string; title?: string }> = []
   const sessions: unknown[] = []
   const logs: Array<[string, string]> = []
   let workspaceRegistry: Context['workspaceRegistry'] | undefined
-  let sessionController: { create: (input: { cwd?: string; sessionId?: string; agentPreset?: string }) => Promise<{ sessionId: string }> } | undefined
+  let sessionController:
+    | { create: (input: { cwd?: string; sessionId?: string; agentPreset?: string }) => Promise<{ sessionId: string }> }
+    | undefined
   if (withRegistry) {
     workspaceRegistry = stubAs<Context['workspaceRegistry']>({
-      create: async (path, title) => {
-        calls.push({ path, title })
+      create: async (path: string, title?: string) => {
+        calls.push(title === undefined ? { path } : { path, title })
         return stubAs<Awaited<ReturnType<Context['workspaceRegistry']['create']>>>({ path })
       },
     })
@@ -39,12 +49,13 @@ function fakeContext({ withRegistry = true, withSessions = false } = {}) {
       },
     }
   }
-  const ctx = stubAs<Context>({
+  const raw: Partial<Context> = {
     logger: stubAs<Context['logger']>({ info: (line: string) => { logs.push(['info', line]) }, warn: (line: string) => { logs.push(['warn', line]) } }),
     // Cordis 的可选服务读取面（启动行用 ctx.get 而不是属性访问——属性会触发 inject 守卫）。
     get: ((name: string) => (name === 'workspaceRegistry' ? workspaceRegistry : name === 'sessionController' ? sessionController : undefined)) as Context['get'],
-    ...(workspaceRegistry === undefined ? {} : { workspaceRegistry }),
-  })
+  }
+  if (workspaceRegistry !== undefined) raw.workspaceRegistry = workspaceRegistry
+  const ctx = stubAs<Context>(raw)
   return { ctx, calls, sessions, logs }
 }
 
@@ -52,14 +63,14 @@ const withEnv = async <T>(vars: Record<string, string | undefined>, fn: () => Pr
   const saved: Record<string, string | undefined> = {}
   for (const [key, value] of Object.entries(vars)) {
     saved[key] = Object.hasOwn(process.env, key) ? process.env[key] : undefined
-    if (value === undefined) delete process.env[key]
+    if (value === undefined) Reflect.deleteProperty(process.env, key)
     else process.env[key] = value
   }
   try {
     return await fn()
   } finally {
     for (const [key, value] of Object.entries(saved)) {
-      if (value === undefined) delete process.env[key]
+      if (value === undefined) Reflect.deleteProperty(process.env, key)
       else process.env[key] = value
     }
   }
@@ -86,8 +97,10 @@ test('env 在场：登记绝对路径 + 产品标题', async () => {
     const { ctx, calls } = fakeContext()
     await withEnv(workspaceEnv(dir, home), () => runStartup(ctx, new AbortController().signal))
     assert.equal(calls.length, 1)
-    assert.equal(calls[0].path, dir)
-    assert.equal(calls[0].title, `Deep Research — ${basename(dir)}`)
+    const firstCall = calls[0]
+    assert.ok(firstCall !== undefined)
+    assert.equal(firstCall.path, dir)
+    assert.equal(firstCall.title, `Deep Research — ${basename(dir)}`)
   } finally { cleanup(home); cleanup(dir) }
 })
 
@@ -121,7 +134,7 @@ test('sessionController 在场：建 Lead 会话；env 来源也记录 last-used
     const { ctx, sessions } = fakeContext({ withSessions: true })
     await withEnv(workspaceEnv(dir, home), () => runStartup(ctx, new AbortController().signal))
     assert.deepEqual(sessions, [{ cwd: dir, agentPreset: 'lead' }])
-    const saved = JSON.parse(readFileSync(join(home, 'deep-research', 'settings.json'), 'utf8'))
+    const saved = readSavedSettings(home)
     assert.equal(saved.workspace, dir)
     assert.equal(saved.sessionId, 'session-test')
   } finally { cleanup(home); cleanup(dir) }
@@ -138,7 +151,7 @@ test('设置文件来源：建会话并回写 sessionId', async () => {
     await withEnv({ DSH_HOME: home, DEEP_RESEARCH_WORKSPACE: undefined }, () => runStartup(ctx, new AbortController().signal))
     assert.equal(calls.length, 1)
     assert.deepEqual(sessions, [{ cwd: dir, agentPreset: 'lead' }])
-    const saved = JSON.parse(readFileSync(join(home, 'deep-research', 'settings.json'), 'utf8'))
+    const saved = readSavedSettings(home)
     assert.equal(saved.sessionId, 'session-test')
   } finally { cleanup(home); cleanup(dir) }
 })
@@ -157,7 +170,7 @@ test('settings 权限与并发原子写：settings.json 与 .corrupt 均为 0600
     if (process.platform !== 'win32') {
       assert.equal(statSync(settingsFile).mode & 0o777, 0o600, 'settings.json 必须限制为 0600 权限')
     }
-    assert.deepEqual(readdirSync(settingsDir).filter((f) => f.endsWith('.tmp')), [], '原子写后不得残留 .tmp 文件')
+    assert.deepEqual(readdirSync(settingsDir).filter(f => f.endsWith('.tmp')), [], '原子写后不得残留 .tmp 文件')
 
     writeFileSync(settingsFile, '{bad-json', { mode: 0o644 })
     const res = readSettings(env)
@@ -187,7 +200,7 @@ test('优先级：env 压过设置文件；无会话时不写设置（三入口�
   const { ctx, calls } = fakeContext()
   try {
     await withEnv({ DSH_HOME: home, DEEP_RESEARCH_WORKSPACE: fromEnv }, () => runStartup(ctx, new AbortController().signal))
-    assert.deepEqual(calls.map((call) => call.path), [fromEnv], 'env 在场时必须用 env 的工作区')
+    assert.deepEqual(calls.map(call => call.path), [fromEnv], 'env 在场时必须用 env 的工作区')
     assert.equal(readFileSync(settingsFile, 'utf8'), saved, '无会话时 env 来源不写设置')
   } finally {
     cleanup(home)
@@ -273,7 +286,7 @@ test('BUG-635 runStartup：workspaceRegistry.create 返回规范路径后，复�
     await withEnv(workspaceEnv(linkDir, home), () => runStartup(ctx, new AbortController().signal))
     assert.deepEqual(sessions, [{ cwd: realDir, agentPreset: 'lead', sessionId: 'saved-canonical-session' }],
       'sessions.create 必须用 registry.create 返回的规范路径 realDir 并命中 saved-canonical-session')
-    const saved = JSON.parse(readFileSync(join(home, 'deep-research', 'settings.json'), 'utf8'))
+    const saved = readSavedSettings(home)
     assert.equal(saved.workspace, realDir, 'settings.json 须记录规范路径 realDir')
   } finally {
     cleanup(home)

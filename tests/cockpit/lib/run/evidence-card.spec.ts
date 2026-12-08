@@ -2,7 +2,7 @@
 // 负例留证 2026-11-27：BUG-447——parseEvidenceCard 保留正文里的 `## Question List` 小节，
 // 导致 ResearchEvidenceTab 在正文与 .questionsBox 渲染两份重复的勾选列表。
 // 红配方：移除 parseEvidenceCard 对 Question List 原节的剥离 → bodyMarkdown 仍含 Question List 红。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import yaml from 'yaml'
 import {
@@ -34,16 +34,30 @@ test('parseEvidenceCard + safeExternalUrl：外部 yaml 对齐 metadata + 协议
     'publisher: example.com',
   ].join('\n')
   const card = parseEvidenceCard('e1.md', `---\n${fmText}\n---\n\n# 官方声明\n\n## 原文摘录\n> 2026 年发布。\n\n## Question List（本 topic）\n- [x] 发布时间？\n- [ ] 定价细节？\n`)
-  const ref = yaml.parse(fmText)
+  const refRaw: unknown = yaml.parse(fmText)
+  if (
+    typeof refRaw !== 'object'
+    || refRaw === null
+    || !('source_url' in refRaw)
+    || !('retrieved_at' in refRaw)
+    || !('quality' in refRaw)
+    || !('found_by' in refRaw)
+    || !('supports' in refRaw)
+    || !('lens' in refRaw)
+    || !('source_tier' in refRaw)
+    || !('publisher' in refRaw)
+  ) {
+    assert.fail('yaml.parse(fmText) missing expected frontmatter fields')
+  }
   assert.equal(card.title, '官方声明')
-  assert.equal(card.meta?.sourceUrl, ref.source_url)
-  assert.equal(card.meta?.retrievedAt, ref.retrieved_at)
-  assert.equal(card.meta?.quality, ref.quality)
-  assert.equal(card.meta?.foundBy, ref.found_by)
-  assert.deepEqual(card.meta?.supports, [ref.supports])
-  assert.equal(card.meta?.lens, ref.lens)
-  assert.equal(card.meta?.sourceTier, ref.source_tier)
-  assert.equal(card.meta?.publisher, ref.publisher)
+  assert.equal(card.meta?.sourceUrl, refRaw.source_url)
+  assert.equal(card.meta?.retrievedAt, refRaw.retrieved_at)
+  assert.equal(card.meta?.quality, refRaw.quality)
+  assert.equal(card.meta?.foundBy, refRaw.found_by)
+  assert.deepEqual(card.meta?.supports, [refRaw.supports])
+  assert.equal(card.meta?.lens, refRaw.lens)
+  assert.equal(card.meta?.sourceTier, refRaw.source_tier)
+  assert.equal(card.meta?.publisher, refRaw.publisher)
   assert.deepEqual(card.questions, [
     { checked: true, text: '发布时间？' },
     { checked: false, text: '定价细节？' },

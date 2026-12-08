@@ -1,13 +1,13 @@
 // unconsumed-evidence 回归 — B1 差集投影（evidence/ 未进 findings.md 的差集，critic 出题的
 // 操作侧对账基座）；夹具 = tests/fixtures/review-aids。
-import test from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { unconsumedEvidence } from '../../../checks/lib/analyze/unconsumed-evidence.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
-const bundle = (name) => join(HERE, '..', '..', 'fixtures', 'review-aids', name)
+const bundle = (name: string) => join(HERE, '..', '..', 'fixtures', 'review-aids', name)
 
 // B1（critic 差集出题）机械基座的单元反证：模块缺席时本文件导入即红（先红后绿实录，
 // 2026-10-06）；形态覆盖 = 差集 / 全引用边界 / findings 缺席 / 空集如实报告。

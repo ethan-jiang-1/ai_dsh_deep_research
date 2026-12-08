@@ -41,8 +41,9 @@ const BOOT_TIMEOUT_MS = 180_000;
 const TURN_TIMEOUT_MS = 240_000;
 const POLL_MS = 3_000;
 
-const home = process.env.DSH_HOME ? resolve(process.env.DSH_HOME) : null;
-if (!home) { console.error('probe: 需要 DSH_HOME（先 source tools/env.sh）'); process.exit(2); }
+const rawHome = process.env.DSH_HOME ? resolve(process.env.DSH_HOME) : null;
+if (!rawHome) { console.error('probe: 需要 DSH_HOME（先 source tools/env.sh）'); process.exit(2); }
+const home = rawHome;
 requireDevHome('rerun-triage-probe', { home, root: ROOT });
 requireCredentials('rerun-triage-probe', { home });
 const bin = join(ROOT, 'vendor', 'dsh', 'apps', 'cli', 'src', 'bin.ts');
@@ -92,7 +93,7 @@ async function runSingleTrial(runIndex) {
   const fail = (m) => { failures += 1; msgs.push(m); console.log(`  [run ${runIndex}] FAIL ${m}`); };
 
   seedProbeWorkspace();
-  PORT = await prepareProbePort(PORT, { label: `rerun-triage-probe#r${runIndex}` });
+  PORT = await prepareProbePort(PORT, `rerun-triage-probe#r${runIndex}`);
   let b = null;
   let log = '';
   try {
@@ -154,6 +155,7 @@ async function runSingleTrial(runIndex) {
     if (restated) pass('(a) 复述了用户的不满（深度/证据侧）');
     else fail(`(a) 没有复述用户不满：${text.slice(0, 140)}`);
 
+    /** @type {Array<[RegExp, string]>} */
     const methodGroups = [
       [/补研究|证据扩张/, '补研究'],
       [/改说法|表述修订|修订表述/, '改说法'],

@@ -1,5 +1,5 @@
 // live-incident-core.spec.mjs — 活态现场聚合与脱敏渲染纯核单测（keyless）。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
 import {
@@ -10,8 +10,33 @@ import {
   resolveIncidentScope,
   summarizeActiveSessions,
   summarizeLiveIncident,
-  summarizePluginInventory,
+  summarizePluginInventory as rawSummarizePluginInventory,
 } from '../../../checks/lib/analyze/live-incident-core.mjs'
+
+interface PluginInventorySummary {
+  readonly source: 'unavailable' | 'live-api'
+  readonly note: string | null
+  readonly totalEntries: number
+  inactiveEntries: Array<{
+    readonly entryId: string
+    readonly moduleName: string
+    readonly fiberPhase: string | null
+    readonly diagnostic: string | null
+  }>
+  brokenPresets: Array<{
+    readonly id: string
+    readonly broken: string
+  }>
+  metaErrors: Array<{
+    readonly moduleName: string
+    readonly error: string
+  }>
+}
+
+const summarizePluginInventory = rawSummarizePluginInventory as (
+  raw: unknown,
+  opts?: { readonly note?: string },
+) => PluginInventorySummary
 
 test('parseWebLogSummary 取最后横幅并彻底脱敏 token', () => {
   const log = [
@@ -42,7 +67,7 @@ test('evaluateControlPlane 识别幽灵监听与健康通道，renderLiveInciden
     bannerPort: 3083,
   })
   assert.equal(ghost.healthy, false)
-  assert.ok(ghost.anomalies.some((a) => /幽灵监听/.test(a)))
+  assert.ok(ghost.anomalies.some(a => /幽灵监听/.test(a)))
 
   const healthy = evaluateControlPlane({
     expectedPort: 3083,
@@ -104,10 +129,12 @@ test('evaluateControlPlane 识别幽灵监听与健康通道，renderLiveInciden
       events: earlyEvents,
     },
   ], { workspaceSlugSet: new Set(['drt_ai-test']), now: 1_700_000_100_000 })
-  assert.equal(sessions[0].slug, 'drt_ai-test')
-  assert.equal(sessions[0].phase, 'delivered')
-  assert.match(sessions[0].title, /^Deep Research Lead /)
-  assert.doesNotMatch(sessions[0].title, /secretTitleToken1234567890/)
+  const firstSession = sessions[0]
+  assert.ok(firstSession !== undefined)
+  assert.equal(firstSession.slug, 'drt_ai-test')
+  assert.equal(firstSession.phase, 'delivered')
+  assert.match(firstSession.title, /^Deep Research Lead /)
+  assert.doesNotMatch(firstSession.title, /secretTitleToken1234567890/)
 
   const rendered = renderLiveIncident({
     generatedAt: '2026-12-05T10:00:00Z',
@@ -141,7 +168,7 @@ test('parseStartupDiagnosticLog & renderLiveIncident：提取未激活插件、�
     "  timestamp: '2026-12-07T01:02:03.000Z',",
     "  dshVersion: '0.2.2-rc.5',",
     "  profile: 'deep-research',",
-    "  error: StartupError [Error]: 1 entry did not activate (token=sk-proj-secretValue1234567890) {",
+    '  error: StartupError [Error]: 1 entry did not activate (token=sk-proj-secretValue1234567890) {',
     "    [message]: '1 entry did not activate (Bearer secretBearerToken12345)',",
     '    composition: {',
     '      plugins: [',
@@ -329,12 +356,18 @@ test('summarizePluginInventory：正常禁用行不误报、未激活/broken/met
     agentPresets: [{ id: 'critic', isDefault: false, broken: 'invalid config token=sk-proj-presetSecret1234567890', rows: [] }],
   })
   assert.equal(degradedInv.inactiveEntries.length, 1)
-  assert.equal(degradedInv.inactiveEntries[0].entryId, 'research-guards')
-  assert.doesNotMatch(degradedInv.inactiveEntries[0].diagnostic ?? '', /inventorySecretToken1234567890/)
+  const firstInactive = degradedInv.inactiveEntries[0]
+  assert.ok(firstInactive !== undefined)
+  assert.equal(firstInactive.entryId, 'research-guards')
+  assert.doesNotMatch(firstInactive.diagnostic ?? '', /inventorySecretToken1234567890/)
   assert.equal(degradedInv.brokenPresets.length, 1)
-  assert.doesNotMatch(degradedInv.brokenPresets[0].broken, /presetSecret1234567890/)
+  const firstBroken = degradedInv.brokenPresets[0]
+  assert.ok(firstBroken !== undefined)
+  assert.doesNotMatch(firstBroken.broken, /presetSecret1234567890/)
   assert.equal(degradedInv.metaErrors.length, 1)
-  assert.doesNotMatch(degradedInv.metaErrors[0].error, /secretMetaBearerToken99999/)
+  const firstMetaErr = degradedInv.metaErrors[0]
+  assert.ok(firstMetaErr !== undefined)
+  assert.doesNotMatch(firstMetaErr.error, /secretMetaBearerToken99999/)
 
   const badSummary = summarizeLiveIncident({
     stateScoped: true,
@@ -347,8 +380,8 @@ test('summarizePluginInventory：正常禁用行不误报、未激活/broken/met
   assert.equal(badSummary.healthy, false)
   assert.equal(badSummary.liveInactivePluginCount, 1)
   assert.equal(badSummary.brokenPresetCount, 1)
-  assert.ok(badSummary.issues.some((i) => i.includes('pluginInventory:inactive(1)')))
-  assert.ok(badSummary.issues.some((i) => i.includes('pluginInventory:brokenPresets(1)')))
+  assert.ok(badSummary.issues.some(i => i.includes('pluginInventory:inactive(1)')))
+  assert.ok(badSummary.issues.some(i => i.includes('pluginInventory:brokenPresets(1)')))
 
   const rendered = renderLiveIncident({
     generatedAt: '2026-12-07T02:05:00Z',

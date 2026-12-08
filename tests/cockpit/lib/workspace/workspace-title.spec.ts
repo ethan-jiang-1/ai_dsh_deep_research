@@ -1,5 +1,5 @@
 // workspace-title — 产品工作区标题的单一正本（2026-11-03 审计 D2：两半各写一份字面）。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { PRODUCT_TITLE_PREFIX, workspaceTitleFor } from '../../../../packages/deep-research-pack/src/lib/workspace/workspace-title.ts'
 

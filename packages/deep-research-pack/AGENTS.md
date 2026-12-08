@@ -22,8 +22,8 @@ launcher/scaffold，没有自定义安装器**。包级当前合同在 [README.m
 - **界面文案 day-one 双语**：任何用户可见文本（页签/按钮/空态/提示、数据面折层、内置打法/领域示范等）必须同时有 zh/en；
   chrome/折层走 `src/client/locales/`，canonical 内容（skill/库格式/模型 prompt）不动、UI 经显示投影取词，模型面不翻译。
   改前加载 [changing-ui-copy](../../.agents/skills/changing-ui-copy/SKILL.md)；
-  守卫 = `tests/cockpit/client/locales/client-locale.spec.mjs`、`tests/cockpit/client/method-library/locales.spec.mjs`、
-  `tests/cockpit/shared/i18n.spec.mjs`、`tests/checks/repo/cjk-source.test.mjs`；
+  守卫 = `tests/cockpit/client/locales/client-locale.spec.ts`、`tests/cockpit/client/method-library/locales.spec.ts`、
+  `tests/cockpit/shared/i18n.spec.ts`、`tests/checks/repo/cjk-source.test.ts`；
   合同 = [contracts/client-ui.md §4](../../docs/contracts/client-ui.md)。
 - 新增/修改角色走 [`.agents/skills/adding-a-research-role`](../../.agents/skills/adding-a-research-role/SKILL.md)；
 - 行引用的 `@deepseek-ai/*` 必须同时出现在 `peerDependencies`（`row-deps` 门禁）；

@@ -11,7 +11,7 @@
 // 负例留证 2026-11-14：BUG-173——旧 predicate 只认 PropertyAccessExpression，
 // `scoped['effect'](() => { void 0 })` 整条旁路。红配方：把 isEffectCall 的 ElementAccess
 // 分支删掉 → 合成源里的方括号红例被漏掉（missing 为空）→ 本文件红；还原 → 绿。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'
@@ -22,7 +22,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const FILE = join(ROOT, 'packages', 'deep-research-pack', 'src', 'client', 'apply.ts')
 
 /** API 面：点号 `scoped.effect` 与字面量方括号 `scoped['effect']` 是同一个调用（BUG-173）。 */
-function isEffectCall(node) {
+function isEffectCall(node: ts.Node): node is ts.CallExpression {
   if (!ts.isCallExpression(node)) return false
   const callee = node.expression
   if (ts.isPropertyAccessExpression(callee)) return callee.name.text === 'effect'
@@ -35,17 +35,17 @@ function isEffectCall(node) {
   return false
 }
 
-function missingDisposers(sourceFile) {
-  const missing = []
+function missingDisposers(sourceFile: ts.SourceFile): { effects: number; missing: string[] } {
+  const missing: string[] = []
   let effects = 0
-  const visit = (node) => {
+  const visit = (node: ts.Node): void => {
     if (isEffectCall(node)) {
       effects += 1
       const callback = node.arguments[0]
       const line = sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile)).line + 1
       if (callback === undefined || (!ts.isArrowFunction(callback) && !ts.isFunctionExpression(callback))) {
         missing.push(`line ${line}: effect 缺回调`)
-      } else if (ts.isBlock(callback.body) && !callback.body.statements.some((statement) => ts.isReturnStatement(statement))) {
+      } else if (ts.isBlock(callback.body) && !callback.body.statements.some(statement => ts.isReturnStatement(statement))) {
         missing.push(`line ${line}: effect 回调没有 return disposer`)
       }
     }
@@ -55,7 +55,8 @@ function missingDisposers(sourceFile) {
   return { effects, missing }
 }
 
-const parse = (name, text) => ts.createSourceFile(name, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
+const parse = (name: string, text: string): ts.SourceFile =>
+  ts.createSourceFile(name, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
 
 test('client 注册：每个 effect 回调都返回 disposer（点号 + 字面量方括号）', () => {
   const source = parse(FILE, readFileSync(FILE, 'utf8'))
@@ -75,5 +76,7 @@ test('client 注册：方括号 effect 与点号同判（形状矩阵，BUG-173�
   const { effects, missing } = missingDisposers(source)
   assert.equal(effects, 3, '只計 effect（方括号双引号/单引号 + 点号）；other 不算')
   assert.equal(missing.length, 1, '方括号无返回回调必须红')
-  assert.match(missing[0], /line 2: effect 回调没有 return disposer/)
+  const firstMissing = missing[0]
+  assert.ok(firstMissing !== undefined)
+  assert.match(firstMissing, /line 2: effect 回调没有 return disposer/)
 })

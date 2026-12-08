@@ -74,7 +74,7 @@ Problem、Decision、bespoke 决策节、Consequences、残余风险——这些
 - 先红后绿：`node checks/smoke/gates.e2e.mjs --gate=doc-paths` → 11 个注入案例全部被点名报红，
   含新增两条（`doc-paths-note-present-tense`、`doc-paths-note-retired-unregistered`）；还原后全绿。
   施工中抓到自指教训：注入句含「退役」会被负知识放行——案例注释已记，避免再犯。
-- 边界形态：`tests/checks/shared/doc-surface-shapes.test.mjs` 新增 `presentTenseLines` 测试——
+- 边界形态：`tests/checks/shared/doc-surface-shapes.test.ts` 新增 `presentTenseLines` 测试——
   五个闭集节 + 带日期节 + 记录节逐条排除，围栏内伪装标题不翻转历史态，围栏后正文继续在读。
 - 语料清账：173 条现在时段引用逐条判——90 条经簿解析（不改）、约 60 条改准、其余按裸目录 /
   运行区 / 负知识 / 无扩展名放行；搬家簿补登 `data.entry` 两条；历史节零改动。

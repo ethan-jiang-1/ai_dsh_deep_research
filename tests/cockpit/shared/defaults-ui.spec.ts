@@ -3,21 +3,30 @@
 // 保障面（issue A8）：按钮四态文案、面板标题/方法行/深度/输出/读者/来源/清除/自动说明；
 // 交互写盘由 client-load.entry 真浏览器覆盖，本文件只钉渲染与字典 key。
 // 反证：把按钮 auto 分支改回「设置」、或删掉面板的「自动 = 字段省略」说明 → 红。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { installClientDom } from '../client-dom-helpers.mjs'
-import { DefaultsButton } from '../../../packages/deep-research-pack/src/client/defaults/DefaultsButton.tsx'
+import { SessionId } from '@deepseek-ai/dsh-session/types'
+import { installClientDom } from '../client-dom-helpers.ts'
+import { DefaultsButton, type DefaultsButtonProps } from '../../../packages/deep-research-pack/src/client/defaults/DefaultsButton.tsx'
 
 installClientDom()
 import { DefaultsPanel } from '../../../packages/deep-research-pack/src/client/defaults/DefaultsPanel.tsx'
+import type { DefaultsSnapshot, DefaultsStore } from '../../../packages/deep-research-pack/src/client/defaults/store.ts'
 import { emptyDefaults, parseDefaults } from '../../../packages/deep-research-pack/src/lib/workspace/research-defaults.ts'
 import { zh } from '../../../packages/deep-research-pack/src/client/locales/zh.ts'
 
-const t = (key, params = {}) => String(zh[key]).replace(/\{([A-Za-z0-9_]+)\}/g, (all, name) => (name in params ? String(params[name]) : all))
+const S1 = SessionId('s1')
+const zhTable: Readonly<Record<string, string>> = zh
+const t = (key: string, params: Record<string, unknown> = {}): string =>
+  String(zhTable[key]).replace(/\{([A-Za-z0-9_]+)\}/g, (all, name: string) => (name in params ? String(params[name]) : all))
 
-const snapshot = (overrides = {}) => ({
+function stubAs<T>(partial: Partial<T>): T {
+  return partial as T
+}
+
+const snapshot = (overrides: Partial<DefaultsSnapshot> = {}): DefaultsSnapshot => ({
   phase: 'ready',
   value: emptyDefaults(),
   problems: [],
@@ -31,7 +40,7 @@ const snapshot = (overrides = {}) => ({
   ...overrides,
 })
 
-const storeOf = (value) => ({
+const storeOf = (value: DefaultsSnapshot): DefaultsStore => ({
   subscribe: () => () => {},
   getSnapshot: () => value,
   refresh: async () => {},
@@ -41,9 +50,9 @@ const storeOf = (value) => ({
   dispose: () => {},
 })
 
-const button = (value) => renderToStaticMarkup(createElement(DefaultsButton, {
-  sessionId: 's1', store: storeOf(value), openConfig: () => {}, t,
-}))
+const button = (value: DefaultsSnapshot) => renderToStaticMarkup(createElement(DefaultsButton, stubAs<DefaultsButtonProps>({
+  sessionId: S1, store: storeOf(value), openConfig: () => {}, t,
+})))
 
 test('按钮四态：纯自动静默隐身 / 方法 X / 已设 N 项 / 需检查', () => {
   assert.equal(button(snapshot()), '', 'V5.5 零困惑原则：纯默认自动态不在输入框旁挂噪音胶囊')
@@ -57,7 +66,7 @@ test('按钮四态：纯自动静默隐身 / 方法 X / 已设 N 项 / 需检查
 
 test('面板渲染：自动态、方法/深度/输出/读者/来源/清除/自动说明都在', () => {
   const html = renderToStaticMarkup(createElement(DefaultsPanel, {
-    sessionId: 's1', store: storeOf(snapshot()), t,
+    sessionId: S1, store: storeOf(snapshot()), t,
   }))
   for (const marker of ['项目默认', '方法', '自动（按题型推荐）', 'defaults-depth', 'defaults-output-shape', 'defaults-audience', 'defaults-source-official', 'defaults-authority', 'defaults-recency', '清除本项目默认', '自动 = 字段省略']) {
     assert.ok(html.includes(marker), `面板缺 ${marker}`)
@@ -72,7 +81,7 @@ test('面板渲染：显式值进入控件（depth/shape/audience/families）', 
     source: { families: ['official'], authority: 'primary', recency: '12m' },
   }))
   const html = renderToStaticMarkup(createElement(DefaultsPanel, {
-    sessionId: 's1', store: storeOf(snapshot({ value: parsed.value, revision: 2 })), t,
+    sessionId: S1, store: storeOf(snapshot({ value: parsed.value, revision: 2 })), t,
   }))
   assert.match(html, /value="deep"/)
   assert.match(html, /value="full_report"/)

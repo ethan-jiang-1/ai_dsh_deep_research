@@ -4,7 +4,7 @@
 // 负例留证 2026-10-27：BUG-044——把 run-accept 的 scanHomePaths 写前校验与 postHygiene 复检删掉，
 // 本文件「回执文本写盘前校验 + 落盘后复检」测红；修前把 buildDelivered 的 portableBundlePath
 // 换回 present.path 原样透传，run-receipt.test 的绝对 present 两例红。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'

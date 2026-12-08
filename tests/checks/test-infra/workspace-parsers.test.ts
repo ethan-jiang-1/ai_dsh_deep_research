@@ -1,7 +1,7 @@
 // workspace-parsers 契约——外部解析器必须锁定在本仓 node_modules/.pnpm 内，严禁穿透宿主机父目录。
 //
 // 反证：把 resolveLockedParserPath 的 startsWith(PNPM_STORE) 校验删掉 → `../../package.json` 越界例不抛错即红。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -19,7 +19,13 @@ test('workspace-parsers：yaml@2 与 mdast-util-from-markdown@2 均锚定在本�
   )
   assert.ok(yamlPath.startsWith(pnpmPrefix), `yaml 路径必须在本仓 .pnpm 内：${yamlPath}`)
   assert.ok(mdastPath.startsWith(pnpmPrefix), `mdast 路径必须在本仓 .pnpm 内：${mdastPath}`)
-  assert.equal(typeof yaml.parseDocument, 'function')
+  const yamlModule: unknown = yaml
+  assert.ok(
+    typeof yamlModule === 'object'
+    && yamlModule !== null
+    && 'parseDocument' in yamlModule
+    && typeof yamlModule.parseDocument === 'function',
+  )
   assert.equal(typeof fromMarkdown, 'function')
 })
 

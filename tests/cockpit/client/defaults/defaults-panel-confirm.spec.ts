@@ -5,23 +5,57 @@
 //
 // 负例留证 2026-11-23：BUG-399——删掉 `useEffect(() => setConfirmClear(false), [sessionId])`
 // → 本文件红。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createElement } from 'react'
-import { loadRtl, makeTranslator } from '../../client-dom-helpers.mjs'
+import { SessionId } from '@deepseek-ai/dsh-session/types'
+import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
+import { loadRtl, makeTranslator } from '../../client-dom-helpers.ts'
 import { zh } from '../../../../packages/deep-research-pack/src/client/locales.ts'
 import { createDefaultsStore } from '../../../../packages/deep-research-pack/src/client/defaults/store.ts'
 import { DefaultsPanel } from '../../../../packages/deep-research-pack/src/client/defaults/DefaultsPanel.tsx'
+import type { DefaultsButtonProps } from '../../../../packages/deep-research-pack/src/client/defaults/DefaultsButton.tsx'
+
+function stubAs<T>(partial: Partial<T>): T {
+  return partial as T
+}
+
+function makePackTranslator(table: Readonly<Record<string, string>>): TranslateNS<'deepResearchPack'> {
+  const raw = makeTranslator({ ...table })
+  return (key, params) => {
+    if (params === undefined) return raw(key)
+    const mapped: Record<string, string | number> = {}
+    for (const [k, v] of Object.entries(params)) {
+      if (typeof v === 'string' || typeof v === 'number') mapped[k] = v
+      else if (typeof v === 'boolean' || typeof v === 'bigint') mapped[k] = String(v)
+      else if (v !== undefined) mapped[k] = JSON.stringify(v) ?? ''
+    }
+    return raw(key, mapped)
+  }
+}
+
+interface SentCommand {
+  readonly sid: SessionId
+  readonly line: string
+}
+
+function readSentAt(list: readonly SentCommand[], index: number): SentCommand {
+  const item = list[index]
+  assert.ok(item !== undefined)
+  return item
+}
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..')
-const t = makeTranslator(zh)
+const S1 = SessionId('s1')
+const S2 = SessionId('s2')
+const t = makePackTranslator(zh)
 
-function makeStore(sent) {
+function makeStore(sent: SentCommand[]) {
   return createDefaultsStore({
-    readText: async (sid) => JSON.stringify({ schema: 1, revision: 1, effort: sid === 's1' ? 'quick' : 'deep' }),
+    readText: async sid => JSON.stringify({ schema: 1, revision: 1, effort: sid === S1 ? 'quick' : 'deep' }),
     readLibrary: async () => ({ kind: 'absent', path: 'method-library.md' }),
     listDir: async () => [],
     execute: async (sid, line) => {
@@ -33,20 +67,23 @@ function makeStore(sent) {
 
 test('BUG-399 切会话复位二次确认：s2 首次点击仍只是上膛，不得直接 clear', async () => {
   const rtl = await loadRtl()
-  const sent = []
+  const sent: SentCommand[] = []
   const store = makeStore(sent)
-  const { container, rerender } = rtl.render(createElement(DefaultsPanel, { sessionId: 's1', store, t }))
+  const { container, rerender } = rtl.render(createElement(DefaultsPanel, { sessionId: S1, store, t }))
   try {
     await rtl.waitFor(() => {
-      if (container.querySelector('[data-testid=defaults-depth]')?.value !== 'quick') throw new Error('wait s1')
+      const depthBtn = container.querySelector('[data-testid=defaults-depth]')
+      if (!(depthBtn instanceof HTMLButtonElement) || depthBtn.value !== 'quick') throw new Error('wait s1')
     })
     const clearBtn = container.querySelector('[data-testid=defaults-clear]')
+    assert.ok(clearBtn instanceof HTMLButtonElement)
     rtl.fireEvent.click(clearBtn)
     assert.equal(clearBtn.textContent, t('defaultsClearConfirm'), '第一次点击后应进入确认态（前置）')
 
-    rerender(createElement(DefaultsPanel, { sessionId: 's2', store, t }))
+    rerender(createElement(DefaultsPanel, { sessionId: S2, store, t }))
     await rtl.waitFor(() => {
-      if (container.querySelector('[data-testid=defaults-depth]')?.value !== 'deep') throw new Error('wait s2')
+      const depthBtn = container.querySelector('[data-testid=defaults-depth]')
+      if (!(depthBtn instanceof HTMLButtonElement) || depthBtn.value !== 'deep') throw new Error('wait s2')
     })
     assert.equal(clearBtn.textContent, t('defaultsClear'), '切会话后确认态必须复位')
     assert.deepEqual(sent, [], '复位前不得发出任何 clear 指令')
@@ -57,8 +94,9 @@ test('BUG-399 切会话复位二次确认：s2 首次点击仍只是上膛，不
     rtl.fireEvent.click(clearBtn)
     await rtl.waitFor(() => { if (sent.length === 0) throw new Error('wait clear') })
     assert.equal(sent.length, 1, '第二次点击才真正 clear')
-    assert.equal(sent[0].sid, 's2')
-    assert.match(sent[0].line, /clear/)
+    const firstSent = readSentAt(sent, 0)
+    assert.equal(firstSent.sid, S2)
+    assert.match(firstSent.line, /clear/)
   } finally {
     rtl.cleanup()
   }
@@ -66,25 +104,28 @@ test('BUG-399 切会话复位二次确认：s2 首次点击仍只是上膛，不
 
 test('SelectMenu：点击深度控件打开 DSH Menu 并在选中项后触发 setPatch', async () => {
   const rtl = await loadRtl()
-  const sent = []
+  const sent: SentCommand[] = []
   const store = makeStore(sent)
-  const { container } = rtl.render(createElement(DefaultsPanel, { sessionId: 's1', store, t }))
+  const { container } = rtl.render(createElement(DefaultsPanel, { sessionId: S1, store, t }))
   try {
     await rtl.waitFor(() => {
-      if (container.querySelector('[data-testid=defaults-depth]')?.value !== 'quick') throw new Error('wait s1')
+      const depth = container.querySelector('[data-testid=defaults-depth]')
+      if (!(depth instanceof HTMLButtonElement) || depth.value !== 'quick') throw new Error('wait s1')
     })
     const depthBtn = container.querySelector('[data-testid=defaults-depth]')
+    assert.ok(depthBtn instanceof HTMLButtonElement)
     rtl.fireEvent.click(depthBtn)
     const deepItem = await rtl.waitFor(() => {
       const items = [...document.querySelectorAll('[role="menuitem"]')]
-      const match = items.find((el) => el.textContent?.includes(t('defaultsDepthDeep')))
+      const match = items.find(el => el.textContent?.includes(t('defaultsDepthDeep')))
       if (!match) throw new Error('wait menuitem')
       return match
     })
     rtl.fireEvent.click(deepItem)
     await rtl.waitFor(() => { if (sent.length === 0) throw new Error('wait patch') })
     assert.equal(sent.length, 1)
-    assert.match(sent[0].line, /effort=deep|deep/)
+    const firstSent = readSentAt(sent, 0)
+    assert.match(firstSent.line, /effort=deep|deep/)
   } finally {
     rtl.cleanup()
   }
@@ -95,11 +136,11 @@ test('SelectMenu：点击深度控件打开 DSH Menu 并在选中项后触发 se
 test('BUG-442 SelectMenu：button 控件同时暴露 data-value 与 value 属性', async () => {
   const rtl = await loadRtl()
   const store = makeStore([])
-  const { container } = rtl.render(createElement(DefaultsPanel, { sessionId: 's2', store, t }))
+  const { container } = rtl.render(createElement(DefaultsPanel, { sessionId: S2, store, t }))
   try {
     const depthBtn = await rtl.waitFor(() => {
       const btn = container.querySelector('[data-testid=defaults-depth]')
-      if (btn?.getAttribute('value') !== 'deep') throw new Error('wait deep')
+      if (btn === null || btn.getAttribute('value') !== 'deep') throw new Error('wait deep')
       return btn
     })
     assert.equal(depthBtn.getAttribute('data-value'), 'deep')
@@ -116,7 +157,7 @@ test('BUG-452 DefaultsPanel：「方法库 ›」在注入回调时渲染为可�
   const store = makeStore([])
   let clicked = 0
   const withAction = rtl.render(createElement(DefaultsPanel, {
-    sessionId: 's1',
+    sessionId: S1,
     store,
     t,
     onOpenMethodLibrary: () => { clicked += 1 },
@@ -130,7 +171,7 @@ test('BUG-452 DefaultsPanel：「方法库 ›」在注入回调时渲染为可�
     rtl.cleanup()
   }
 
-  const withoutAction = rtl.render(createElement(DefaultsPanel, { sessionId: 's1', store, t }))
+  const withoutAction = rtl.render(createElement(DefaultsPanel, { sessionId: S1, store, t }))
   try {
     assert.equal(withoutAction.container.querySelector('[data-testid="defaults-method-library-link"]'), null)
     assert.equal(withoutAction.container.textContent?.includes(t('defaultsMethodLibraryLink')), false, '无跳转回调时不得渲染假链接文案')
@@ -144,7 +185,7 @@ test('BUG-452 DefaultsPanel：「方法库 ›」在注入回调时渲染为可�
 // 而非外层 Menu wrapper，且 defaults.module.css 缺 flex-wrap 与 @container (max-width: 720px)。
 test('BUG-476 DefaultsPanel：受众未修改 blur 零写盘；跨会话清空未保存草稿', async () => {
   const rtl = await loadRtl()
-  const sent = []
+  const sent: SentCommand[] = []
   const store = createDefaultsStore({
     readText: async () => JSON.stringify({ schema: 1, revision: 1, effort: 'quick' }),
     readLibrary: async () => ({ kind: 'absent', path: 'method-library.md' }),
@@ -154,21 +195,23 @@ test('BUG-476 DefaultsPanel：受众未修改 blur 零写盘；跨会话清空�
       return { ok: true, value: { result: { kind: 'success', text: 'ok revision=2' } } }
     },
   })
-  const { container, rerender } = rtl.render(createElement(DefaultsPanel, { sessionId: 's1', store, t }))
+  const { container, rerender } = rtl.render(createElement(DefaultsPanel, { sessionId: S1, store, t }))
   try {
     await rtl.waitFor(() => {
-      if (container.querySelector('[data-testid=defaults-depth]')?.value !== 'quick') throw new Error('wait s1')
+      const depthBtn = container.querySelector('[data-testid=defaults-depth]')
+      if (!(depthBtn instanceof HTMLButtonElement) || depthBtn.value !== 'quick') throw new Error('wait s1')
     })
     const input = container.querySelector('[data-testid=defaults-audience]')
+    assert.ok(input instanceof HTMLInputElement)
     rtl.fireEvent.focus(input)
     rtl.fireEvent.blur(input)
-    await rtl.act(async () => { await new Promise((resolve) => setTimeout(resolve, 10)) })
+    await rtl.act(async () => { await new Promise(resolve => setTimeout(resolve, 10)) })
     assert.deepEqual(sent, [], '未修改受众时 blur 绝不得发出写盘命令')
 
     // 会话 s1 键入未保存草稿，直接切换到 s2（同样无 audience）→ 草稿必须清空
     rtl.fireEvent.change(input, { target: { value: '决策层草稿' } })
     assert.equal(input.value, '决策层草稿')
-    rerender(createElement(DefaultsPanel, { sessionId: 's2', store, t }))
+    rerender(createElement(DefaultsPanel, { sessionId: S2, store, t }))
     await rtl.waitFor(() => {
       if (input.value !== '') throw new Error('wait draft clear')
     })
@@ -182,9 +225,11 @@ test('BUG-476 DefaultsPanel：受众未修改 blur 零写盘；跨会话清空�
 
 test('BUG-476 DefaultsPanel：信源「自动」仅清 families 保留 authority/recency，三者皆空才 unset source', async () => {
   const rtl = await loadRtl()
-  const sent = []
+  const S_KEEP = SessionId('s-keep')
+  const S_EMPTY = SessionId('s-empty')
+  const sent: SentCommand[] = []
   const store = createDefaultsStore({
-    readText: async (sid) => sid === 's-keep'
+    readText: async sid => sid === S_KEEP
       ? JSON.stringify({ schema: 1, revision: 1, source: { families: ['official'], authority: 'primary', recency: '12m' } })
       : JSON.stringify({ schema: 1, revision: 1, source: { families: ['official'] } }),
     readLibrary: async () => ({ kind: 'absent', path: 'method-library.md' }),
@@ -194,25 +239,34 @@ test('BUG-476 DefaultsPanel：信源「自动」仅清 families 保留 authority
       return { ok: true, value: { result: { kind: 'success', text: 'ok revision=2' } } }
     },
   })
-  const { container, rerender } = rtl.render(createElement(DefaultsPanel, { sessionId: 's-keep', store, t }))
+  const { container, rerender } = rtl.render(createElement(DefaultsPanel, { sessionId: S_KEEP, store, t }))
   try {
     await rtl.waitFor(() => {
-      if (container.querySelector('[data-testid=defaults-authority]')?.value !== 'primary') throw new Error('wait keep')
+      const authBtn = container.querySelector('[data-testid=defaults-authority]')
+      if (!(authBtn instanceof HTMLButtonElement) || authBtn.value !== 'primary') throw new Error('wait keep')
     })
-    rtl.fireEvent.click(container.querySelector('[data-testid=defaults-source-auto]'))
+    const autoBtnKeep = container.querySelector('[data-testid=defaults-source-auto]')
+    assert.ok(autoBtnKeep instanceof HTMLButtonElement)
+    rtl.fireEvent.click(autoBtnKeep)
     await rtl.waitFor(() => { if (sent.length === 0) throw new Error('wait patch') })
-    assert.match(sent[0].line, /set /, 'authority/recency 在场时不得 unset 整条 source')
-    assert.match(sent[0].line, /"authority":"primary"/, '必须保留 authority')
-    assert.match(sent[0].line, /"recency":"12m"/, '必须保留 recency')
-    assert.doesNotMatch(sent[0].line, /"families"/, '必须仅移除 families')
+    const firstSent = readSentAt(sent, 0)
+    assert.match(firstSent.line, /set /, 'authority/recency 在场时不得 unset 整条 source')
+    assert.match(firstSent.line, /"authority":"primary"/, '必须保留 authority')
+    assert.match(firstSent.line, /"recency":"12m"/, '必须保留 recency')
+    assert.doesNotMatch(firstSent.line, /"families"/, '必须仅移除 families')
 
-    rerender(createElement(DefaultsPanel, { sessionId: 's-empty', store, t }))
+    rerender(createElement(DefaultsPanel, { sessionId: S_EMPTY, store, t }))
     await rtl.waitFor(() => {
-      if (container.querySelector('[data-testid=defaults-authority]')?.value !== 'auto') throw new Error('wait empty')
+      const authBtn = container.querySelector('[data-testid=defaults-authority]')
+      if (!(authBtn instanceof HTMLButtonElement) || authBtn.value !== 'auto') throw new Error('wait empty')
     })
-    rtl.fireEvent.click(container.querySelector('[data-testid=defaults-source-auto]'))
+    const autoBtnEmpty = container.querySelector('[data-testid=defaults-source-auto]')
+    assert.ok(autoBtnEmpty instanceof HTMLButtonElement)
+    rtl.fireEvent.click(autoBtnEmpty)
     await rtl.waitFor(() => { if (sent.length < 2) throw new Error('wait unset') })
-    assert.match(sent[1].line, /unset source/, '仅 families 在场且 authority/recency 均为空时才 unset source')
+    const secondSent = sent[1]
+    assert.ok(secondSent !== undefined)
+    assert.match(secondSent.line, /unset source/, '仅 families 在场且 authority/recency 均为空时才 unset source')
   } finally {
     rtl.cleanup()
   }
@@ -221,7 +275,7 @@ test('BUG-476 DefaultsPanel：信源「自动」仅清 families 保留 authority
 test('BUG-476 / BUG-482 SelectMenu 与 defaults.module.css：布局类挂外层 Menu wrapper，subRow 允许 wrap，compactGrid 走 @container', async () => {
   const rtl = await loadRtl()
   const store = makeStore([])
-  const { container } = rtl.render(createElement(DefaultsPanel, { sessionId: 's1', store, t }))
+  const { container } = rtl.render(createElement(DefaultsPanel, { sessionId: S1, store, t }))
   try {
     const recencyBtn = container.querySelector('[data-testid=defaults-recency]')
     assert.ok(recencyBtn, '缺少 defaults-recency 按钮')
@@ -250,7 +304,7 @@ test('DefaultsPanel 损坏 research-defaults.json 真实性：非法 JSON 必须
     readLibrary: async () => ({ kind: 'absent', path: 'method-library.md' }),
     execute: async () => ({ ok: true, value: { result: { kind: 'success', text: '{}' } } }),
   })
-  const { container } = rtl.render(createElement(DefaultsPanel, { sessionId: 's-bad-defaults', store, t }))
+  const { container } = rtl.render(createElement(DefaultsPanel, { sessionId: SessionId('s-bad-defaults'), store, t }))
   try {
     await rtl.waitFor(() => {
       if (!/JSON|解析|损坏|格式|问题|错误|无效/i.test(container.textContent ?? '')) throw new Error('wait bad json notice')
@@ -265,13 +319,13 @@ test('DefaultsPanel 损坏 research-defaults.json 真实性：非法 JSON 必须
 // 负例留证 2026-12-04：BUG-519（类修）——DefaultsPanel 的 audience 输入框在中文 IME 组合态按 Enter 不得 blur/提交。
 test('BUG-519（类修）DefaultsPanel：受众输入框在 IME 组合态按 Enter 不得失焦提交未上屏草稿', async () => {
   const rtl = await loadRtl()
-  const sent = []
+  const sent: SentCommand[] = []
   const store = makeStore(sent)
-  const { container } = rtl.render(createElement(DefaultsPanel, { sessionId: 's1', store, t }))
+  const { container } = rtl.render(createElement(DefaultsPanel, { sessionId: S1, store, t }))
   try {
     const input = await rtl.waitFor(() => {
       const el = container.querySelector('[data-testid=defaults-audience]')
-      if (!el) throw new Error('wait audience')
+      if (!(el instanceof HTMLInputElement)) throw new Error('wait audience')
       return el
     })
     let blurred = 0
@@ -296,9 +350,10 @@ test('BUG-519（类修）DefaultsPanel：受众输入框在 IME 组合态按 Ent
 test('BUG-583 / BUG-588 DefaultsPanel：未知键存在时禁用 3 轴控件但保留清除可恢复，unknown-keys 回执本地化', async () => {
   const rtl = await loadRtl()
   const { en } = await import('../../../../packages/deep-research-pack/src/client/locales.ts')
-  const tEn = makeTranslator(en)
-  const sent = []
-  let fileContent = JSON.stringify({ schema: 1, revision: 1, effort: 'deep', bogusField: 'x' })
+  const S_UNK = SessionId('s-unk')
+  const tEn = makePackTranslator(en)
+  const sent: string[] = []
+  let fileContent: string | null = JSON.stringify({ schema: 1, revision: 1, effort: 'deep', bogusField: 'x' })
   const store = createDefaultsStore({
     readText: async () => fileContent,
     listDir: async () => [{ type: 'file', name: 'research-defaults.json' }],
@@ -312,7 +367,7 @@ test('BUG-583 / BUG-588 DefaultsPanel：未知键存在时禁用 3 轴控件但�
       return { ok: true, value: { result: { kind: 'error', text: 'error unknown-keys bogusField=unknown' } } }
     },
   })
-  const { container } = rtl.render(createElement(DefaultsPanel, { sessionId: 's-unk', store, t: tEn }))
+  const { container } = rtl.render(createElement(DefaultsPanel, { sessionId: S_UNK, store, t: tEn }))
   try {
     await rtl.waitFor(() => {
       if (!container.querySelector('[data-testid="defaults-warnings"]')) throw new Error('wait unknown banner')
@@ -327,13 +382,15 @@ test('BUG-583 / BUG-588 DefaultsPanel：未知键存在时禁用 3 轴控件但�
       'defaults-recency',
     ]) {
       const el = container.querySelector(`[data-testid="${tid}"]`)
-      assert.equal(el?.disabled, true, `BUG-588：存在未知键时 ${tid} 必须禁用避免死循环报错`)
+      assert.ok(el instanceof HTMLButtonElement || el instanceof HTMLInputElement)
+      assert.equal(el.disabled, true, `BUG-588：存在未知键时 ${tid} 必须禁用避免死循环报错`)
     }
     const clearBtn = container.querySelector('[data-testid="defaults-clear"]')
-    assert.equal(clearBtn?.disabled, false, 'BUG-588：清除按钮必须保持可用以便一键恢复')
+    assert.ok(clearBtn instanceof HTMLButtonElement)
+    assert.equal(clearBtn.disabled, false, 'BUG-588：清除按钮必须保持可用以便一键恢复')
 
     // 若发生 unknown-keys 写回执（例如并发引入），receipt 不得漏出硬编码中文或原始 code
-    await rtl.act(async () => { await store.setPatch('s-unk', { effort: 'quick' }) })
+    await rtl.act(async () => { await store.setPatch(S_UNK, { effort: 'quick' }) })
     const receipt = container.querySelector('[data-testid="defaults-receipt"]')
     assert.ok(receipt, '应显示 unknown-keys 回执')
     assert.doesNotMatch(receipt.textContent ?? '', /[\u4e00-\u9fa5]/, 'BUG-583：英文模式下 unknown-keys 回执不得泄漏中文')
@@ -350,7 +407,8 @@ test('BUG-694 DefaultsButton & DefaultsPanel：英文界面本地化内置默认
   const { en } = await import('../../../../packages/deep-research-pack/src/client/locales.ts')
   const { DefaultsButton } = await import('../../../../packages/deep-research-pack/src/client/defaults/DefaultsButton.tsx')
   const { displayNameOf } = await import('../../../../packages/deep-research-pack/src/client/contract/builtin-display.ts')
-  const tEn = makeTranslator(en)
+  const S_EN_DEF = SessionId('s-en-def')
+  const tEn = makePackTranslator(en)
   const expectedEnName = displayNameOf('领域地图', tEn)
   assert.doesNotMatch(expectedEnName, /[\u4e00-\u9fa5]/, '基线：领域地图在英文下应有英文显示名')
 
@@ -365,7 +423,7 @@ test('BUG-694 DefaultsButton & DefaultsPanel：英文界面本地化内置默认
     execute: async () => ({ ok: true, value: { result: { kind: 'success', text: 'ok revision=1' } } }),
   })
   try {
-    const panelView = rtl.render(createElement(DefaultsPanel, /** @type {any} */ ({ sessionId: 's-en-def', store, t: tEn })))
+    const panelView = rtl.render(createElement(DefaultsPanel, { sessionId: S_EN_DEF, store, t: tEn }))
     await rtl.waitFor(() => {
       const text = panelView.container.querySelector('[data-testid="defaults-method"]')?.textContent ?? ''
       if (!text.includes('library default')) throw new Error('wait method default')
@@ -374,8 +432,8 @@ test('BUG-694 DefaultsButton & DefaultsPanel：英文界面本地化内置默认
     assert.ok(methodText.includes(expectedEnName), `BUG-694：英文 DefaultsPanel 应展示本地化名 ${expectedEnName}，实际=${methodText}`)
     assert.doesNotMatch(methodText, /领域地图/, 'BUG-694：英文 DefaultsPanel 不得泄漏原始中文内置名')
 
-    const btnView = rtl.render(createElement(DefaultsButton, /** @type {any} */ ({
-      sessionId: 's-en-def',
+    const btnView = rtl.render(createElement(DefaultsButton, stubAs<DefaultsButtonProps>({
+      sessionId: S_EN_DEF,
       store,
       openConfig: () => {},
       t: tEn,
@@ -391,7 +449,8 @@ test('BUG-694 DefaultsButton & DefaultsPanel：英文界面本地化内置默认
   }
 })
 
-// 负例留证 2026-12-07：BUG-695——375px 移动端 DefaultsPanel 网格轨道缺 minmax(0,1fr) 与 flex-wrap 导致卡片撑宽至 594px 裁切；红配方：去掉 minmax(0,1fr) 或 flex-wrap → BUG-695 用例红。
+// 负例留证 2026-12-07：BUG-695——375px 移动端 DefaultsPanel 网格轨道缺 minmax(0,1fr) 与 flex-wrap 导致卡片撑宽至 594px 裁切；
+// 红配方：去掉 minmax(0,1fr) 或 flex-wrap → BUG-695 用例红。
 test('BUG-695 defaults.module.css & hub.module.css：窄容器/移动端全链 minmax(0,1fr) 与换行守卫防横向裁切', () => {
   const defCss = readFileSync(join(ROOT, 'packages/deep-research-pack/src/client/defaults/defaults.module.css'), 'utf8')
   const hubCss = readFileSync(join(ROOT, 'packages/deep-research-pack/src/client/research-hub/hub.module.css'), 'utf8')
@@ -406,18 +465,20 @@ test('BUG-695 defaults.module.css & hub.module.css：窄容器/移动端全链 m
   assert.match(defCss, /\.controlAuthority\s*\{[^}]*flex:\s*0\s+1\s+128px/, 'BUG-695：.controlAuthority 必须允许窄屏收缩')
 })
 
-// 负例留证 2026-12-07：BUG-709——research-defaults.json 仅含未知字段锁死 DefaultsPanel 全部控件时，DefaultsButton 漏判 unknown-keys 而静默返回 null；红配方：从 DefaultsButton invalid 判定去掉 unknownKeysPresent → BUG-709 用例红。
+// 负例留证 2026-12-07：BUG-709——research-defaults.json 仅含未知字段锁死 DefaultsPanel 全部控件时，DefaultsButton 漏判
+// unknown-keys 而静默返回 null；红配方：从 DefaultsButton invalid 判定去掉 unknownKeysPresent → BUG-709 用例红。
 test('BUG-709 DefaultsButton：research-defaults.json 含未知字段锁死写入时必须显性渲染异常胶囊并在提示中说明字段', async () => {
   const rtl = await loadRtl()
   const { DefaultsButton } = await import('../../../../packages/deep-research-pack/src/client/defaults/DefaultsButton.tsx')
+  const S_UNK = SessionId('s-unk')
   const store = createDefaultsStore({
     readText: async () => JSON.stringify({ unknownFutureField: true }),
     readLibrary: async () => ({ kind: 'absent', path: 'method-library.md' }),
     listDir: async () => [{ type: 'file', name: 'research-defaults.json' }],
     execute: async () => ({ ok: true, value: { result: { kind: 'success', text: '{}' } } }),
   })
-  const view = rtl.render(createElement(DefaultsButton, /** @type {any} */ ({
-    sessionId: 's-unk',
+  const view = rtl.render(createElement(DefaultsButton, stubAs<DefaultsButtonProps>({
+    sessionId: S_UNK,
     store,
     openConfig: () => {},
     t,

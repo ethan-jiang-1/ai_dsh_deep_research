@@ -9,6 +9,8 @@
     "packages/deep-research-pack/lib/**",
     "**/node_modules/**",
     "vendor/**",
-    "tests/fixtures/vendor-artifacts/**"
+    "tests/fixtures/vendor-artifacts/**",
+    "tests/fixtures/method-library-tool/**",
+    "tests/fixtures/model-experience/**"
   ]
 }

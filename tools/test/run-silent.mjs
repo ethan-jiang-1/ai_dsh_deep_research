@@ -3,7 +3,7 @@
 // 消费 checks/lib/test-infra/run-silent-core.mjs；支持默认全量（test:spec + test:checks）与按文件列表窄跑。
 
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { evaluateSilentRun } from '../../checks/lib/test-infra/run-silent-core.mjs';
@@ -41,19 +41,6 @@ function parseArgs(argv) {
   return { label, namePattern, logFile, onlyMode, files };
 }
 
-function runNodeTest({ files, withCssHelpers, namePattern }) {
-  const args = ['--import', 'tsx/esm'];
-  if (withCssHelpers) args.push('--import', './tests/cockpit/css-module-helpers.mjs');
-  args.push('--test', '--test-reporter=tap');
-  if (namePattern) args.push('--test-name-pattern', namePattern);
-  args.push(...files);
-  const env = {
-    ...process.env,
-    TSX_TSCONFIG_PATH: join(ROOT, 'tsconfig.tsx.json'),
-  };
-  return spawnSync(process.execPath, args, { cwd: ROOT, env, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
-}
-
 function runVitest({ files, project, namePattern }) {
   const args = ['exec', 'vitest', 'run'];
   if (project) args.push('--project', project);
@@ -88,39 +75,17 @@ function main() {
       console.error('run-silent: 未传入测试文件路径');
       process.exit(2);
     }
-    const mjsFiles = args.files.filter((f) => f.endsWith('.mjs'));
-    const tsFiles = args.files.filter((f) => /\.(?:ts|tsx)$/.test(f));
-    if (mjsFiles.length > 0) {
-      const needCss = mjsFiles.some((f) => f.includes('cockpit') || f.includes('.spec.mjs'));
-      const r = runNodeTest({ files: mjsFiles, withCssHelpers: needCss, namePattern: args.namePattern });
-      chunks.push(r.stdout ?? '', r.stderr ?? '');
-      if ((r.status ?? 1) !== 0) finalExit = r.status ?? 1;
-    }
-    if (tsFiles.length > 0 && finalExit === 0) {
-      const r = runVitest({ files: tsFiles, project: undefined, namePattern: args.namePattern });
-      chunks.push(r.stdout ?? '', r.stderr ?? '');
-      if ((r.status ?? 1) !== 0) finalExit = r.status ?? 1;
-    }
+    const r = runVitest({ files: args.files, project: undefined, namePattern: args.namePattern });
+    chunks.push(r.stdout ?? '', r.stderr ?? '');
+    if ((r.status ?? 1) !== 0) finalExit = r.status ?? 1;
   } else {
-    const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
     const steps = args.onlyMode === 'spec' ? ['test:spec'] : args.onlyMode === 'checks' ? ['test:checks'] : ['test:spec', 'test:checks'];
     for (const step of steps) {
-      const scriptText = String(pkg.scripts?.[step] ?? '');
       if (args.namePattern) {
-        if (scriptText.includes('vitest')) {
-          const project = step === 'test:spec' ? 'spec' : 'checks';
-          const r = runVitest({ files: [], project, namePattern: args.namePattern });
-          chunks.push(r.stdout ?? '', r.stderr ?? '');
-          if ((r.status ?? 1) !== 0) { finalExit = r.status ?? 1; break; }
-        }
-        if (scriptText.includes('--test')) {
-          const globs = step === 'test:spec'
-            ? ['tests/run/**/*.spec.mjs', 'tests/cockpit/**/*.spec.mjs', 'tests/pack/**/*.spec.mjs', 'tests/contracts/**/*.spec.mjs']
-            : ['tests/checks/*/*.test.mjs'];
-          const r = runNodeTest({ files: globs, withCssHelpers: step === 'test:spec', namePattern: args.namePattern });
-          chunks.push(r.stdout ?? '', r.stderr ?? '');
-          if ((r.status ?? 1) !== 0) { finalExit = r.status ?? 1; break; }
-        }
+        const project = step === 'test:spec' ? 'spec' : 'checks';
+        const r = runVitest({ files: [], project, namePattern: args.namePattern });
+        chunks.push(r.stdout ?? '', r.stderr ?? '');
+        if ((r.status ?? 1) !== 0) { finalExit = r.status ?? 1; break; }
       } else {
         const r = runPnpmStep(step);
         chunks.push(r.stdout ?? '', r.stderr ?? '');

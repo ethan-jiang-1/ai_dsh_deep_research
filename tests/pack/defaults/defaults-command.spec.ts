@@ -19,11 +19,11 @@ function workspace() {
   return dir
 }
 
-function run(cwd, rawInput) {
+function run(cwd: string | undefined, rawInput: string) {
   return runDefaultsCommand({ cwd, rawInput, now: () => new Date('2026-11-12T19:30:00.000Z') })
 }
 
-function written(cwd) {
+function written(cwd: string) {
   return parseDefaults(readFileSync(join(cwd, DEFAULTS_FILE), 'utf8'))
 }
 
@@ -198,7 +198,7 @@ test('BUG-132 expectedRevision 串行 CAS：同 revision 第二次 stale', () =>
   const second = runDefaultsCommand({ cwd: root, rawInput: 'set {"expectedRevision":3,"patch":{"effort":"standard"}}' })
   assert.equal(second.kind, 'error')
   assert.match(second.text, /stale/)
-  assert.equal(JSON.parse(readFileSync(join(root, DEFAULTS_FILE), 'utf8')).effort, 'deep')
+  assert.equal((JSON.parse(readFileSync(join(root, DEFAULTS_FILE), 'utf8')) as { effort?: string }).effort, 'deep')
 })
 
 test('BUG-133 set 未知子键：返回 invalid 且不写文件', () => {

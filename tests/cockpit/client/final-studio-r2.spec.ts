@@ -1,15 +1,84 @@
 // final-studio-r2.spec.mjs — R2 学术全屏三栏精读台、Claim 风险过滤与富语义工具卡组件回归。
-import { afterEach, test } from 'node:test'
+import { afterEach, onTestFinished, test, vi } from 'vitest'
 import assert from 'node:assert/strict'
 import { createElement } from 'react'
+import { SessionId } from '@deepseek-ai/dsh-session/types'
+import type { SessionListState, SessionProjectionSnapshot, SessionSummary } from '@deepseek-ai/dsh-api-session-controller/client'
+import type { ToolResultNode } from '@deepseek-ai/dsh-client-ui-chat/client'
+import type { InputActions } from '@deepseek-ai/dsh-client-ui-conversation/client'
+import type { SidebarRightTabActions, SidebarRightTabInfo, UseSidebarRightTabInfo } from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
+import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
 import { zh } from '../../../packages/deep-research-pack/src/client/locales.ts'
-import { flushUi, loadRtl, makeMaliciousRunSource, makeTranslator } from '../client-dom-helpers.mjs'
+import type { ResearchFinalTabProps } from '../../../packages/deep-research-pack/src/client/research-final/ResearchFinalTab.tsx'
+import type { RunSource } from '../../../packages/deep-research-pack/src/lib/run/run-context.ts'
+import { flushUi, loadRtl, makeMaliciousRunSource, makeTranslator } from '../client-dom-helpers.ts'
 
 const { ResearchFinalTab } = await import('../../../packages/deep-research-pack/src/client/research-final/ResearchFinalTab.tsx')
 const { ResearchToolCard } = await import('../../../packages/deep-research-pack/src/client/research-status/ResearchToolCard.tsx')
 
+type ResearchToolCardProps = Parameters<typeof ResearchToolCard>[0]
+type ToolUseSessions = NonNullable<ResearchToolCardProps['useSessions']>
+type CatalogState = Parameters<Parameters<ToolUseSessions>[0]>[0]
+type CombinedSessionState = SessionListState & CatalogState
+type SubagentCatalogEntry = NonNullable<SessionProjectionSnapshot['values']['subagentCatalog']>[number]
+
+function stubAs<T>(partial: Partial<T>): T {
+  return partial as T
+}
+
+function makePackTranslator(table: Readonly<Record<string, string>>): TranslateNS<'deepResearchPack'> {
+  const raw = makeTranslator({ ...table })
+  return (key, params) => {
+    if (params === undefined) return raw(key)
+    const mapped: Record<string, string | number> = {}
+    for (const [k, v] of Object.entries(params)) {
+      if (typeof v === 'string' || typeof v === 'number') mapped[k] = v
+      else if (typeof v === 'boolean') mapped[k] = String(v)
+      else if (v !== undefined) mapped[k] = JSON.stringify(v)
+    }
+    return raw(key, mapped)
+  }
+}
+
+function makeTabInfo(opts: {
+  readonly address: string
+  readonly fullscreen?: boolean
+  readonly visible?: boolean
+  readonly actions?: Partial<SidebarRightTabActions>
+}): UseSidebarRightTabInfo {
+  const actions: SidebarRightTabActions = {
+    openTab: opts.actions?.openTab ?? (() => {}),
+    openResource: opts.actions?.openResource ?? (() => {}),
+    bindCommands: opts.actions?.bindCommands ?? (() => () => {}),
+    close: opts.actions?.close ?? (() => {}),
+  }
+  const tab = stubAs<SidebarRightTabInfo['tab']>({
+    navigation: { address: opts.address, params: undefined, revision: 1 },
+    visible: opts.visible ?? true,
+    actions,
+  })
+  const info: SidebarRightTabInfo = {
+    sidebar: { expanded: true, fullscreen: opts.fullscreen ?? false },
+    panel: stubAs<SidebarRightTabInfo['panel']>({ isFloating: false }),
+    tab,
+  }
+  return () => info
+}
+
+function makeToolSessions(
+  byId: Record<string, SessionSummary>,
+  projectionsBySession: Record<string, SessionProjectionSnapshot>,
+): ToolUseSessions {
+  const state = stubAs<CombinedSessionState>({
+    ids: [],
+    byId: stubAs<SessionListState['byId']>(byId),
+    projectionsBySession: stubAs<CombinedSessionState['projectionsBySession']>(projectionsBySession),
+  })
+  return <T>(selector: (s: CombinedSessionState) => T): T => selector(state)
+}
+
 const { render, fireEvent, cleanup, act } = await loadRtl()
-const tZh = makeTranslator(zh)
+const tZh = makePackTranslator(zh)
 
 afterEach(() => {
   cleanup()
@@ -53,21 +122,16 @@ const STUDIO_BUNDLE = {
 test('ResearchFinalTab：全屏态自动展开三栏精读布局（Sticky TOC + 正文 + 右侧常驻核查/证据对照栏）并支持 Claim 风险筛选', async () => {
   const run = makeMaliciousRunSource({ tree: structuredClone(STUDIO_BUNDLE) })
   let toggledFullscreen = 0
-  const { container } = render(createElement(ResearchFinalTab, {
-    sessionId: 's-studio',
+  const { container } = render(createElement(ResearchFinalTab, stubAs<ResearchFinalTabProps>({
+    sessionId: SessionId('s-studio'),
     t: tZh,
     toggleFullscreen: () => { toggledFullscreen += 1 },
-    useTabInfo: () => ({
-      sidebar: { fullscreen: true },
-      tab: {
-        navigation: { address: 'dsh-resource://file/session/s-studio/drt_studio/final/v1.md' },
-        visible: true,
-        actions: { openTab: () => {}, openResource: () => {} },
-      },
+    useTabInfo: makeTabInfo({
+      address: 'dsh-resource://file/session/s-studio/drt_studio/final/v1.md',
+      fullscreen: true,
     }),
     runSource: () => run.source,
-    visible: true,
-  }))
+  })))
   await flushUi(act)
 
   assert.equal(container.querySelector('[data-final-layout="studio"]') !== null, true, 'fullscreen=true 应进入三栏精读布局')
@@ -104,21 +168,21 @@ test('ResearchFinalTab：全屏态自动展开三栏精读布局（Sticky TOC + 
 })
 
 test('ResearchToolCard：web_search / spawn_teammate 渲染结构化富语义展开体并支持跳转队员会话', async () => {
-  const { container } = render(createElement(ResearchToolCard, {
+  const { container } = render(createElement(ResearchToolCard, stubAs<ResearchToolCardProps>({
     toolName: 'web_search',
-    sessionId: 's1',
+    sessionId: SessionId('s1'),
     t: tZh,
-    block: {
+    block: stubAs<ToolResultNode>({
       kind: 'tool-result',
       isError: false,
-      call: { argsRaw: JSON.stringify({ queries: ['DeepSeek Harness'] }) },
+      call: { name: 'web_search', argsRaw: JSON.stringify({ queries: ['DeepSeek Harness'] }) },
       meta: {
         answer: 'Plugin-first harness.',
         sources: [{ url: 'https://deepseek.com/docs', title: 'DeepSeek Docs', snippet: 'Architecture overview' }],
         truncated: false,
       },
-    },
-  }))
+    }),
+  })))
   const rowBtn = container.querySelector('[role="button"], button')
   assert.ok(rowBtn !== null)
   fireEvent.click(rowBtn)
@@ -129,30 +193,32 @@ test('ResearchToolCard：web_search / spawn_teammate 渲染结构化富语义展
 
   cleanup()
 
-  const jumped = []
-  const { container: teamContainer } = render(createElement(ResearchToolCard, {
+  const jumped: Array<readonly [SessionId, SessionId]> = []
+  const leadId = SessionId('lead-1')
+  const memberId = SessionId('member-scout-1')
+  const { container: teamContainer } = render(createElement(ResearchToolCard, stubAs<ResearchToolCardProps>({
     toolName: 'subagent',
-    sessionId: 'lead-1',
+    sessionId: leadId,
     t: tZh,
-    openMember: (leadId, memberId) => { jumped.push([leadId, memberId]) },
-    useSessions: (selector) => selector({
-      byId: { 'member-scout-1': { running: true } },
-      projectionsBySession: {
-        'lead-1': {
+    openMember: (lead, member) => { jumped.push([lead, member]) },
+    useSessions: makeToolSessions(
+      { [memberId]: stubAs<SessionSummary>({ running: true }) },
+      {
+        [leadId]: stubAs<SessionProjectionSnapshot>({
           values: {
             subagentCatalog: [
-              { id: 'member-scout-1', createdAt: 1000, mode: 'continuable', name: 'scout-1', label: '负责 W1.2 公开财报侦察' },
+              { id: memberId, createdAt: 1000, mode: 'continuable', name: 'scout-1', label: '负责 W1.2 公开财报侦察' },
             ],
           },
-        },
+        }),
       },
-    }),
-    block: {
+    ),
+    block: stubAs<ToolResultNode>({
       kind: 'tool-result',
       isError: false,
-      call: { argsRaw: JSON.stringify({ name: 'scout-1', agent_preset: 'scout', description: '负责 W1.2 公开财报侦察' }) },
-    },
-  }))
+      call: { name: 'subagent', argsRaw: JSON.stringify({ name: 'scout-1', agent_preset: 'scout', description: '负责 W1.2 公开财报侦察' }) },
+    }),
+  })))
   const teamBtn = teamContainer.querySelector('[role="button"], button')
   assert.ok(teamBtn !== null)
   fireEvent.click(teamBtn)
@@ -162,7 +228,7 @@ test('ResearchToolCard：web_search / spawn_teammate 渲染结构化富语义展
   const jumpBtn = teamContainer.querySelector('[data-testid="tool-card-open-member"]')
   assert.ok(jumpBtn !== null, '队员存在时应显示跳转子会话按钮')
   fireEvent.click(jumpBtn)
-  assert.deepEqual(jumped, [['lead-1', 'member-scout-1']])
+  assert.deepEqual(jumped, [[leadId, memberId]])
 
   const { toolResultBodyOf } = await import('../../../packages/deep-research-pack/src/lib/events/tool-card.ts')
   const noMetaFetch = toolResultBodyOf(
@@ -188,38 +254,35 @@ test('R4 终稿三栏宽表折行规则与窄侧栏工具栏收敛', async () =>
 // 负例留证 2026-11-28：BUG-472——ResearchFinalTab 切换 fullscreen 会卸载旧 bodyRef DOM 并挂新节点，
 // 但 CitationHoverLayer 依赖 ref 对象身份不变导致监听留在旧 DOM 失效；窄全屏（<960px）点击引用写进 display:none 栏。
 // 红配方：把 containerEl 改回 containerRef 或 studioActive 改回裸 isFullscreen → 本例红。
-test('BUG-472 ResearchFinalTab：切换全屏后悬停溯源仍生效，且窄全屏(<960px)点引用走分屏并保留目录开关', async (t) => {
+test('BUG-472 ResearchFinalTab：切换全屏后悬停溯源仍生效，且窄全屏(<960px)点引用走分屏并保留目录开关', async () => {
   const run = makeMaliciousRunSource({ tree: structuredClone(STUDIO_BUNDLE) })
-  const openedResources = []
-  const makeProps = (fullscreen) => ({
-    sessionId: 's-fs',
+  const openedResources: Array<Parameters<SidebarRightTabActions['openResource']>> = []
+  const makeProps = (fullscreen: boolean): ResearchFinalTabProps => stubAs<ResearchFinalTabProps>({
+    sessionId: SessionId('s-fs'),
     t: tZh,
     toggleFullscreen: () => {},
-    useTabInfo: () => ({
-      sidebar: { fullscreen },
-      tab: {
-        navigation: { address: 'dsh-resource://file/session/s-fs/drt_studio/final/v1.md' },
-        visible: true,
-        actions: {
-          openTab: () => {},
-          openResource: (addr, opts) => { openedResources.push([addr, opts]) },
-        },
+    useTabInfo: makeTabInfo({
+      address: 'dsh-resource://file/session/s-fs/drt_studio/final/v1.md',
+      fullscreen,
+      actions: {
+        openTab: () => {},
+        openResource: (addr, opts) => { openedResources.push([addr, opts]) },
       },
     }),
     runSource: () => run.source,
-    visible: true,
   })
 
   const { container, rerender } = render(createElement(ResearchFinalTab, makeProps(false)))
   await flushUi(act)
 
-  const tickHover = async (el) => {
-    t.mock.timers.enable({ apis: ['setTimeout'] })
+  onTestFinished(() => { vi.useRealTimers() })
+  const tickHover = async (el: Element) => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     try {
       fireEvent.pointerOver(el, { bubbles: true })
-      await act(async () => { t.mock.timers.tick(200); await Promise.resolve() })
+      await act(async () => { vi.advanceTimersByTime(200); await Promise.resolve() })
     } finally {
-      t.mock.timers.reset()
+      vi.useRealTimers()
     }
     await flushUi(act)
   }
@@ -263,8 +326,8 @@ test('BUG-472 ResearchFinalTab：切换全屏后悬停溯源仍生效，且窄�
 // 且全屏态 prefillDraft 不退出全屏、切文档不重置 prefilledCopy（BUG-479）。
 // 红配方：去掉 inspectTokenRef 校验或去掉 prefillDraft 全屏退出 → 本例红。
 test('BUG-473 / BUG-479 ResearchFinalTab：证据对照慢返回不覆盖快返回，全屏预填退出全屏并防重复拼接', async () => {
-  let resolveA
-  const slowA = new Promise((r) => { resolveA = r })
+  let resolveA!: () => void
+  const slowA = new Promise<void>((r) => { resolveA = r })
   const baseRun = makeMaliciousRunSource({
     tree: {
       drt_race: {
@@ -277,7 +340,7 @@ test('BUG-473 / BUG-479 ResearchFinalTab：证据对照慢返回不覆盖快返�
       },
     },
   })
-  const racingSource = {
+  const racingSource: RunSource = {
     ...baseRun.source,
     read: async (path, opts) => {
       if (path.endsWith('evidence/a.md')) {
@@ -287,28 +350,23 @@ test('BUG-473 / BUG-479 ResearchFinalTab：证据对照慢返回不覆盖快返�
     },
   }
   let toggledFs = 0
-  const drafted = []
-  const inputActions = {
-    captureInsertion: () => ({ start: 0, end: 0, revision: 1 }),
+  const drafted: string[] = []
+  const inputActions = stubAs<InputActions>({
+    captureInsertion: () => ({ start: 0, end: 0, draftRev: 1 }),
     insertText: (txt) => { drafted.push(`ins:${txt}`); return true },
     setDraft: (txt) => { drafted.push(`set:${txt}`) },
-  }
-  const { container } = render(createElement(ResearchFinalTab, {
-    sessionId: 's-race',
+  })
+  const { container } = render(createElement(ResearchFinalTab, stubAs<ResearchFinalTabProps>({
+    sessionId: SessionId('s-race'),
     t: tZh,
     toggleFullscreen: () => { toggledFs += 1 },
     inputActions,
-    useTabInfo: () => ({
-      sidebar: { fullscreen: true },
-      tab: {
-        navigation: { address: 'dsh-resource://file/session/s-race/drt_race/final/v1.md' },
-        visible: true,
-        actions: { openTab: () => {}, openResource: () => {} },
-      },
+    useTabInfo: makeTabInfo({
+      address: 'dsh-resource://file/session/s-race/drt_race/final/v1.md',
+      fullscreen: true,
     }),
     runSource: () => racingSource,
-    visible: true,
-  }))
+  })))
   await flushUi(act)
 
   // 先点慢证据 A，再立刻点快证据 B
@@ -328,7 +386,7 @@ test('BUG-473 / BUG-479 ResearchFinalTab：证据对照慢返回不覆盖快返�
   assert.doesNotMatch(inspectorText, /慢证据 A/)
 
   // 全屏态点击「填入草稿」必须退出全屏；再次点击应 setDraft 替换而非拼接
-  const prefillBtn = [...container.querySelectorAll('button')].find((b) => (b.textContent ?? '').includes(zh.finalTriagePrefill))
+  const prefillBtn = [...container.querySelectorAll('button')].find(b => (b.textContent ?? '').includes(zh.finalTriagePrefill))
   assert.ok(prefillBtn !== undefined, '应渲染填入草稿按钮')
   fireEvent.click(prefillBtn)
   assert.equal(toggledFs, 1, '全屏态预填草稿必须调用 toggleFullscreen 退出全屏')
@@ -345,9 +403,9 @@ test('BUG-473 / BUG-479 ResearchFinalTab：证据对照慢返回不覆盖快返�
 // 红配方：去掉 [load] cleanup 的 manualControllerRef.abort/loadEpochRef、去掉 sessionEpochRef 或去掉 atBottom 判据 → 本例红。
 test('BUG-473 ResearchFinalTab / useEvidencePreview / FinalToc：手动重试跨报告不覆盖、跨会话不污染缓存、滚到底部高亮末节', async () => {
   // Part 1: 手动 reload 报告 A 晚于报告 B 返回，不得覆盖报告 B 正文
-  let releaseReloadA
-  let notifyEnteredReloadA
-  const enteredReloadA = new Promise((r) => { notifyEnteredReloadA = r })
+  let releaseReloadA: (() => void) | undefined
+  let notifyEnteredReloadA!: () => void
+  const enteredReloadA = new Promise<void>((r) => { notifyEnteredReloadA = r })
   let readACount = 0
   const tree = {
     drt_a: {
@@ -360,14 +418,14 @@ test('BUG-473 ResearchFinalTab / useEvidencePreview / FinalToc：手动重试跨
     },
   }
   const baseRun = makeMaliciousRunSource({ tree })
-  const slowSource = {
+  const slowSource: RunSource = {
     ...baseRun.source,
     read: async (path, opts) => {
       if (path.includes('drt_a/final/v1.md')) {
         readACount += 1
         if (readACount >= 2) {
           // 刻意忽略 AbortSignal，验证 loadEpochRef 也能兜底阻断旧请求落盘
-          const pending = new Promise((r) => { releaseReloadA = r })
+          const pending = new Promise<void>((r) => { releaseReloadA = r })
           notifyEnteredReloadA()
           await pending
         }
@@ -375,32 +433,28 @@ test('BUG-473 ResearchFinalTab / useEvidencePreview / FinalToc：手动重试跨
       return baseRun.source.read(path, opts)
     },
   }
-  let boundRefresh = null
-  const makeProps = (slug) => ({
-    sessionId: 's-reload',
+  let boundRefresh: (() => void) | undefined
+  const makeProps = (slug: string): ResearchFinalTabProps => stubAs<ResearchFinalTabProps>({
+    sessionId: SessionId('s-reload'),
     t: tZh,
-    useTabInfo: () => ({
-      tab: {
-        navigation: { address: `dsh-resource://file/session/s-reload/${slug}/final/v1.md` },
-        visible: true,
-        actions: {
-          openTab: () => {},
-          openResource: () => {},
-          bindCommands: (cmds) => { boundRefresh = cmds.refresh; return () => {} },
-        },
+    useTabInfo: makeTabInfo({
+      address: `dsh-resource://file/session/s-reload/${slug}/final/v1.md`,
+      actions: {
+        bindCommands: (cmds) => { boundRefresh = cmds.refresh; return () => {} },
       },
     }),
     runSource: () => slowSource,
-    visible: true,
   })
 
   const { container, rerender } = render(createElement(ResearchFinalTab, makeProps('drt_a')))
   await flushUi(act)
   assert.match(container.textContent ?? '', /报告 A 正文/)
   assert.equal(typeof boundRefresh, 'function')
+  assert.ok(boundRefresh !== undefined)
+  const triggerRefresh = boundRefresh
 
   // 触发手动刷新报告 A 并等待其进入读盘挂起态，随后立即切换到报告 B
-  act(() => { boundRefresh() })
+  act(() => { triggerRefresh() })
   await act(async () => { await enteredReloadA })
   rerender(createElement(ResearchFinalTab, makeProps('drt_b')))
   await flushUi(act)
@@ -408,6 +462,7 @@ test('BUG-473 ResearchFinalTab / useEvidencePreview / FinalToc：手动重试跨
 
   // 放行报告 A 的滞后手动刷新，绝不得覆盖报告 B
   assert.equal(typeof releaseReloadA, 'function', '手动刷新报告 A 应曾进入挂起态')
+  assert.ok(releaseReloadA !== undefined)
   releaseReloadA()
   await flushUi(act)
   assert.match(container.textContent ?? '', /报告 B 正文/, '滞后手动刷新 A 不得覆盖当前报告 B')
@@ -433,13 +488,14 @@ test('BUG-604 ResearchFinalTab：brief-v1 与 readable-v1 有效但正本 v1.md 
   const run = makeMaliciousRunSource({
     tree: { drt_demo: { final: { 'readable-v1.md': '# Reader\n\nValid reader content\n', 'brief-v1.json': JSON.stringify(brief) } } },
   })
-  const { container } = render(createElement(ResearchFinalTab, {
-    sessionId: 's-604',
+  const { container } = render(createElement(ResearchFinalTab, stubAs<ResearchFinalTabProps>({
+    sessionId: SessionId('s-604'),
     t: tZh,
-    useTabInfo: () => ({ tab: { navigation: { address: 'dsh-resource://file/session/s-604/drt_demo/final/readable-v1.md' }, visible: true, actions: { openTab: () => {}, openResource: () => {}, bindCommands: () => () => {} } } }),
+    useTabInfo: makeTabInfo({
+      address: 'dsh-resource://file/session/s-604/drt_demo/final/readable-v1.md',
+    }),
     runSource: () => run.source,
-    visible: true,
-  }))
+  })))
   await flushUi(act)
   await flushUi(act)
   assert.ok(container.querySelector('[data-testid="final-brief-view"]') !== null, '应正常渲染简报视图')
@@ -452,26 +508,29 @@ test('BUG-604 ResearchFinalTab：brief-v1 与 readable-v1 有效但正本 v1.md 
 // 切页 abort 后再次切回被误判“已是最新”，永久滞留 STALE_V1_READER 且无更新横幅。
 // 红配方：在 load(controller.signal) 调用前保留 versionRef.current = token → hasFresh=false 红。
 test('BUG-607 ResearchFinalTab：切回触发新版加载期间被切走 abort，再切回必须成功拉取最新 v2 内容', async () => {
-  let releaseSlowRead = null
+  let releaseSlowRead: (() => void) | undefined
   let gateSlowRead = false
   const base = makeMaliciousRunSource({
     tree: { drt_demo: { final: { 'v1.md': '# Report\n\nSTALE_V1_BODY\n', 'readable-v1.md': '# Reader\n\nSTALE_V1_READER\n' } } },
     versions: { 'drt_demo/final/v1.md': 'ver-1', 'drt_demo/final/readable-v1.md': 'rver-1' },
   })
-  const source = {
+  const source: RunSource = {
     ...base.source,
     read: async (path, opts) => {
       if (gateSlowRead && path.endsWith('final/v1.md')) {
-        await new Promise((r) => { releaseSlowRead = r })
+        await new Promise<void>((r) => { releaseSlowRead = r })
       }
       return base.source.read(path, opts)
     },
   }
   let visible = true
-  const makeProps = () => ({
-    sessionId: 's-607',
+  const makeProps = (): ResearchFinalTabProps => stubAs<ResearchFinalTabProps>({
+    sessionId: SessionId('s-607'),
     t: tZh,
-    useTabInfo: () => ({ tab: { navigation: { address: 'dsh-resource://file/session/s-607/drt_demo/final.md' }, visible, actions: { openTab: () => {}, openResource: () => {}, bindCommands: () => () => {} } } }),
+    useTabInfo: makeTabInfo({
+      address: 'dsh-resource://file/session/s-607/drt_demo/final.md',
+      visible,
+    }),
     runSource: () => source,
   })
   const view = render(createElement(ResearchFinalTab, makeProps()))
@@ -520,18 +579,23 @@ test('BUG-626 ResearchFinalTab & useEvidencePreview：终稿刷新重载后必�
       },
     },
   })
-  let boundRefresh = null
-  const { container } = render(createElement(ResearchFinalTab, {
-    sessionId: 's-626',
+  let boundRefresh: (() => void) | undefined
+  const { container } = render(createElement(ResearchFinalTab, stubAs<ResearchFinalTabProps>({
+    sessionId: SessionId('s-626'),
     t: tZh,
-    useTabInfo: () => ({
-      sidebar: { fullscreen: true },
-      tab: { navigation: { address: 'dsh-resource://file/session/s-626/drt_demo/final/v1.md' }, visible: true, actions: { openTab: () => {}, openResource: () => {}, bindCommands: (cmds) => { boundRefresh = cmds.refresh; return () => {} } } },
+    useTabInfo: makeTabInfo({
+      address: 'dsh-resource://file/session/s-626/drt_demo/final/v1.md',
+      fullscreen: true,
+      actions: {
+        bindCommands: (cmds) => { boundRefresh = cmds.refresh; return () => {} },
+      },
     }),
     runSource: () => run.source,
-  }))
+  })))
   await flushUi(act)
-  fireEvent.click(container.querySelector('button[title*="evidence/e1.md"]'))
+  const evBtn1 = container.querySelector('button[title*="evidence/e1.md"]')
+  assert.ok(evBtn1 instanceof HTMLButtonElement)
+  fireEvent.click(evBtn1)
   await flushUi(act)
   assert.match(container.querySelector('[data-testid="final-studio-inspector"]')?.textContent ?? '', /OLD-EVIDENCE-BODY/)
 
@@ -543,9 +607,13 @@ test('BUG-626 ResearchFinalTab & useEvidencePreview：终稿刷新重载后必�
       },
     },
   })
-  act(() => { boundRefresh() })
+  assert.ok(boundRefresh !== undefined)
+  const triggerRefresh = boundRefresh
+  act(() => { triggerRefresh() })
   await flushUi(act)
-  fireEvent.click(container.querySelector('button[title*="evidence/e1.md"]'))
+  const evBtn2 = container.querySelector('button[title*="evidence/e1.md"]')
+  assert.ok(evBtn2 instanceof HTMLButtonElement)
+  fireEvent.click(evBtn2)
   await flushUi(act)
   const after = container.querySelector('[data-testid="final-studio-inspector"]')?.textContent ?? ''
   assert.match(after, /NEW-EVIDENCE-BODY/, `刷新终稿后证据速览必须更新为 NEW-EVIDENCE-BODY: ${after}`)
@@ -553,7 +621,8 @@ test('BUG-626 ResearchFinalTab & useEvidencePreview：终稿刷新重载后必�
   cleanup()
 })
 
-// 负例留证 2026-12-07：BUG-697——全屏 Studio 模式下右侧对照栏已展示核查清单，但顶部背书条仍渲染空转的「查看待核项 →」且主工具栏重复出现第二个「核查清单」导致点击坍塌三栏；红配方：去掉 studioTab !== 'claims' 守卫或恢复 showClaimsTab 无条件渲染 → BUG-697 用例红。
+// 负例留证 2026-12-07：BUG-697——全屏 Studio 模式下右侧对照栏已展示核查清单，但顶部背书条仍渲染空转的「查看待核项 →」
+// 且主工具栏重复出现第二个「核查清单」导致点击坍塌三栏；红配方：去掉 studioTab !== 'claims' 守卫或恢复 showClaimsTab 无条件渲染 → BUG-697 用例红。
 test('BUG-697 ResearchFinalTab Studio Mode：主工具栏不重复核查清单，背书条仅在对照栏非 claims 态显示跳转且点击生效', async () => {
   const run = makeMaliciousRunSource({
     tree: {
@@ -586,29 +655,24 @@ test('BUG-697 ResearchFinalTab Studio Mode：主工具栏不重复核查清单�
       },
     },
   })
-  const makeProps = (fullscreen) => /** @type {any} */ ({
-    sessionId: 's-697',
+  const makeProps = (fullscreen: boolean): ResearchFinalTabProps => stubAs<ResearchFinalTabProps>({
+    sessionId: SessionId('s-697'),
     t: tZh,
     toggleFullscreen: () => {},
-    useTabInfo: () => ({
-      sidebar: { fullscreen },
-      tab: {
-        navigation: { address: 'dsh-resource://file/session/s-697/drt_studio_risk/final/v1.md' },
-        visible: true,
-        actions: { openTab: () => {}, openResource: () => {} },
-      },
+    useTabInfo: makeTabInfo({
+      address: 'dsh-resource://file/session/s-697/drt_studio_risk/final/v1.md',
+      fullscreen,
     }),
     runSource: () => run.source,
-    visible: true,
   })
   const { container, rerender } = render(createElement(ResearchFinalTab, makeProps(true)))
   await flushUi(act)
 
   // 1. Studio 模式下默认 studioTab === 'claims'：右侧对照栏已有核查清单，主工具栏不得重复出现「核查清单」
   const toolbarTabs = [...container.querySelectorAll('[data-testid="final-toolbar"] [role="tab"]')]
-    .map((el) => el.textContent?.trim() ?? '')
+    .map(el => el.textContent?.trim() ?? '')
   assert.equal(
-    toolbarTabs.some((txt) => /核查清单|Claims/.test(txt)),
+    toolbarTabs.some(txt => /核查清单|Claims/.test(txt)),
     false,
     `BUG-697：全屏 Studio 模式下主工具栏不得重复渲染核查清单，实际=${JSON.stringify(toolbarTabs)}`,
   )
@@ -620,7 +684,7 @@ test('BUG-697 ResearchFinalTab Studio Mode：主工具栏不重复核查清单�
   )
   // 3. 切右侧对照栏到「证据速览」后，背书条重新出现「查看待核项 →」，点击后切回 claims
   const evidenceInspectorTab = [...container.querySelectorAll('[data-testid="final-studio-inspector"] [role="tab"]')]
-    .find((el) => /证据速览|Evidence/.test(el.textContent ?? ''))
+    .find(el => /证据速览|Evidence/.test(el.textContent ?? ''))
   assert.ok(evidenceInspectorTab, '右侧对照栏应有证据速览页签')
   fireEvent.click(evidenceInspectorTab)
   await flushUi(act)
@@ -638,7 +702,7 @@ test('BUG-697 ResearchFinalTab Studio Mode：主工具栏不重复核查清单�
   rerender(createElement(ResearchFinalTab, makeProps(false)))
   await flushUi(act)
   const sidebarClaimsTab = [...container.querySelectorAll('[data-testid="final-toolbar"] [role="tab"]')]
-    .find((el) => /核查清单|Claims/.test(el.textContent ?? ''))
+    .find(el => /核查清单|Claims/.test(el.textContent ?? ''))
   assert.ok(sidebarClaimsTab, '侧栏模式下主工具栏必须保留核查清单页签')
   fireEvent.click(sidebarClaimsTab)
   await flushUi(act)
@@ -651,7 +715,8 @@ test('BUG-697 ResearchFinalTab Studio Mode：主工具栏不重复核查清单�
   cleanup()
 })
 
-// 负例留证 2026-12-07：BUG-711——外部子代理（mode: 'external'）在 ResearchToolCard / StatusActivitySection / ResearchGraphTab 仍渲染失效的本地子会话跳转按钮；红配方：去掉 canOpenMemberSession 过滤 → BUG-711 用例红。
+// 负例留证 2026-12-07：BUG-711——外部子代理（mode: 'external'）在 ResearchToolCard / StatusActivitySection / ResearchGraphTab 仍渲染失效的本地子会话跳转按钮；
+// 红配方：去掉 canOpenMemberSession 过滤 → BUG-711 用例红。
 test('BUG-711 ResearchToolCard / team-members：外部子代理（mode="external"）不得渲染本地子会话跳转按钮', async () => {
   const teamMod = await import('../../../packages/deep-research-pack/src/lib/events/team-members.ts')
 
@@ -661,23 +726,34 @@ test('BUG-711 ResearchToolCard / team-members：外部子代理（mode="external
   assert.equal(teamMod.canOpenMemberSession({}), true, '未声明 mode 的传统本地队员保持可打开')
 
   try {
-    const makeToolProps = (/** @type {string} */ name, /** @type {string} */ mode, /** @type {string} */ id) => ({
-      sessionId: 'lead-1',
-      toolName: 'spawn_teammate',
-      block: {
-        kind: 'tool-result',
-        call: { id: `tc-${id}`, name: 'spawn_teammate', argsRaw: JSON.stringify({ name, prompt: 'check' }) },
-        result: { kind: 'success', text: 'spawned' },
-      },
-      useSessions: (/** @type {(s: any) => any} */ sel) => sel({
-        projectionsBySession: {
-          'lead-1': { values: { subagentCatalog: [{ id, name, mode }] } },
-        },
-      }),
-      openMember: () => {},
-      t: tZh,
-    })
-    const extToolView = render(createElement(ResearchToolCard, /** @type {any} */ (makeToolProps('external-scout', 'external', 'ext-1'))))
+    const leadId = SessionId('lead-1')
+    const makeToolProps = (name: string, mode: 'external' | 'continuable', id: string): ResearchToolCardProps => {
+      const entry: SubagentCatalogEntry = mode === 'external'
+        ? stubAs<Extract<SubagentCatalogEntry, { mode: 'external' }>>({ id: SessionId(id), name, mode })
+        : stubAs<Extract<SubagentCatalogEntry, { mode: 'continuable' }>>({ id: SessionId(id), name, mode })
+      return stubAs<ResearchToolCardProps>({
+        sessionId: leadId,
+        toolName: 'spawn_teammate',
+        block: stubAs<ToolResultNode>({
+          kind: 'tool-result',
+          callId: `tc-${id}`,
+          call: { name: 'spawn_teammate', argsRaw: JSON.stringify({ name, prompt: 'check' }) },
+          isError: false,
+          content: [{ type: 'text', text: 'spawned' }],
+        }),
+        useSessions: makeToolSessions(
+          {},
+          {
+            [leadId]: stubAs<SessionProjectionSnapshot>({
+              values: { subagentCatalog: [entry] },
+            }),
+          },
+        ),
+        openMember: () => {},
+        t: tZh,
+      })
+    }
+    const extToolView = render(createElement(ResearchToolCard, makeToolProps('external-scout', 'external', 'ext-1')))
     const extToggle = extToolView.container.querySelector('[role="button"], button')
     if (extToggle) fireEvent.click(extToggle)
     assert.ok(extToolView.container.querySelector('[data-testid="tool-card-delegation"]'), 'delegation 卡片应展开')
@@ -688,7 +764,7 @@ test('BUG-711 ResearchToolCard / team-members：外部子代理（mode="external
     )
     cleanup()
 
-    const locToolView = render(createElement(ResearchToolCard, /** @type {any} */ (makeToolProps('local-scout', 'continuable', 'loc-1'))))
+    const locToolView = render(createElement(ResearchToolCard, makeToolProps('local-scout', 'continuable', 'loc-1')))
     const locToggle = locToolView.container.querySelector('[role="button"], button')
     if (locToggle) fireEvent.click(locToggle)
     assert.ok(locToolView.container.querySelector('[data-testid="tool-card-delegation"]'), 'delegation 卡片应展开')

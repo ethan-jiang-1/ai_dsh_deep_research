@@ -13,7 +13,7 @@ function mountContentHarness() {
   const events: string[] = []
   ctx.provide('logger', { warn: () => {}, info: () => {} })
   ctx.provide('systemPrompt', {
-    variable(name, fn) {
+    variable(name: string, fn: () => string) {
       vars.set(name, fn)
       events.push(`add:var:${name}`)
       return () => {
@@ -21,8 +21,8 @@ function mountContentHarness() {
         events.push(`dispose:var:${name}`)
       }
     },
-    context(input) {
-      contexts.set(input.name, input.text as ManualContextValue)
+    context(input: { name: string; order?: number; interpolate?: boolean; text: ManualContextValue }) {
+      contexts.set(input.name, input.text)
       events.push(`add:ctx:${input.name}`)
       return () => {
         contexts.delete(input.name)

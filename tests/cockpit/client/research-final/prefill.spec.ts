@@ -3,7 +3,7 @@
 // 负例留证 2026-12-05：BUG-640——把 `prefillActionOf` 的手改分支改回「`prefilledCopy !== null → setDraft`」
 // （旧实现）→ 本例「用户草稿被整框清空」断言如实红；BUG-656——让 BriefView 重新自持 slideMode/slideIndex
 // → 全屏切换后模式与页码归零，本例红。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url'
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..')
 const CLIENT = join(ROOT, 'packages', 'deep-research-pack', 'src', 'client')
 
-function readClient(name) {
+function readClient(name: string): string {
   return readFileSync(join(CLIENT, name), 'utf8')
 }
 
@@ -42,23 +42,24 @@ test('BUG-640 填入草稿：只在「空框或整框恰等于上次预填」时
   assert.match(readClient('contract/prefill.ts'), /prefillActionOf\(/, '执行器必须消费决策函数')
 })
 
-// 负例留证 2026-12-07：BUG-699——useDraftPrefill 向已有草稿追加时无换行直接粘连正文，且在 insertText 返回 false 时仍提前退出全屏；红配方：删掉 appendPayloadOf 换行或把 toggleFullscreen 放回 insertText 之前 → BUG-699 用例红。
+// 负例留证 2026-12-07：BUG-699——useDraftPrefill 向已有草稿追加时无换行直接粘连正文，且在 insertText 返回 false 时仍提前退出全屏；
+// 红配方：删掉 appendPayloadOf 换行或把 toggleFullscreen 放回 insertText 之前 → BUG-699 用例红。
 test('BUG-699 useDraftPrefill：向非空非换行结尾草稿追加时前置换行，且仅在写入成功后才退出全屏', async () => {
-  const prefillMod = /** @type {any} */ (await import('../../../../packages/deep-research-pack/src/client/contract/prefill.ts'))
+  const prefillMod = await import('../../../../packages/deep-research-pack/src/client/contract/prefill.ts')
   assert.equal(typeof prefillMod.appendPayloadOf, 'function', 'BUG-699：必须导出 appendPayloadOf 纯函数处理换行分隔')
   assert.equal(prefillMod.appendPayloadOf('我先问一个问题：', '补查主张 A'), '\n补查主张 A', 'BUG-699：已有草稿末尾无换行时必须前置 \\n')
   assert.equal(prefillMod.appendPayloadOf('我先问一个问题：\n', '补查主张 A'), '补查主张 A', '已有草稿以换行结尾时不重复加 \\n')
   assert.equal(prefillMod.appendPayloadOf('', '补查主张 A'), '补查主张 A', '空草稿不前置 \\n')
   assert.equal(prefillMod.appendPayloadOf(null, '补查主张 A'), '补查主张 A', '未知草稿不前置 \\n')
 
-  const { createElement } = /** @type {any} */ (await import('react'))
-  const { loadRtl } = /** @type {any} */ (await import('../../client-dom-helpers.mjs'))
+  const { createElement } = await import('react')
+  const { loadRtl } = await import('../../client-dom-helpers.ts')
   const rtl = await loadRtl()
-  const inserted = []
+  const inserted: string[] = []
   let fsToggles = 0
   let allowInsert = false
-  let triggerPrefill = null
-  function Harness({ draft }) {
+  const prefillHolder: { fn: ((copyText: string) => void) | null } = { fn: null }
+  function Harness({ draft }: { readonly draft: string }) {
     const { prefillDraft } = prefillMod.useDraftPrefill({
       inputActions: {
         captureInsertion: () => ({ start: draft.length, end: draft.length, revision: 1 }),
@@ -69,23 +70,25 @@ test('BUG-699 useDraftPrefill：向非空非换行结尾草稿追加时前置换
         },
         setDraft: () => {},
       },
-      useInput: (sel) => sel({ draft }),
+      useInput: sel => sel({ draft }),
       isFullscreen: true,
       toggleFullscreen: () => { fsToggles += 1 },
     })
-    triggerPrefill = prefillDraft
+    prefillHolder.fn = prefillDraft
     return createElement('div')
   }
   try {
     rtl.render(createElement(Harness, { draft: '已有问题' }))
     // 1. insertText 失败时绝不得退出全屏
-    rtl.act(() => { triggerPrefill('追问内容') })
+    assert.ok(prefillHolder.fn !== null)
+    const callPrefill = prefillHolder.fn
+    rtl.act(() => { callPrefill('追问内容') })
     assert.equal(fsToggles, 0, 'BUG-699：insertText 失败时不得提前退出全屏')
     assert.deepEqual(inserted, [])
 
     // 2. insertText 成功时前置 \n 并退出全屏
     allowInsert = true
-    rtl.act(() => { triggerPrefill('追问内容') })
+    rtl.act(() => { callPrefill('追问内容') })
     assert.deepEqual(inserted, ['\n追问内容'], 'BUG-699：向已有非空草稿追加时必须前置 \\n 分隔')
     assert.equal(fsToggles, 1, 'BUG-699：写入成功后才退出全屏')
   } finally {
@@ -95,7 +98,7 @@ test('BUG-699 useDraftPrefill：向非空非换行结尾草稿追加时前置换
 
 // 负例留证 2026-12-07：BUG-712——状态自救、推理图与证据卡向非空草稿插入文本时无前导分隔符直接粘连正文；红配方：删掉 inlineMentionPayloadOf 或在三处组件回退裸 insertText → BUG-712 用例红。
 test('BUG-712 prefill / ResearchStatusTab / ResearchGraphTab / ResearchEvidenceTab：非空草稿插入 @ 引用与自救询问必须加前导分隔符', async () => {
-  const prefillMod = /** @type {any} */ (await import('../../../../packages/deep-research-pack/src/client/contract/prefill.ts'))
+  const prefillMod = await import('../../../../packages/deep-research-pack/src/client/contract/prefill.ts')
   assert.equal(typeof prefillMod.inlineMentionPayloadOf, 'function', 'BUG-712：prefill 必须导出 inlineMentionPayloadOf 处理行内 @ 引用边界')
   assert.equal(prefillMod.inlineMentionPayloadOf('', '@drt_demo/W1'), '@drt_demo/W1 ', '空草稿直接插入带尾空格引用')
   assert.equal(prefillMod.inlineMentionPayloadOf(null, '@drt_demo/W1'), '@drt_demo/W1 ', '未知草稿直接插入带尾空格引用')

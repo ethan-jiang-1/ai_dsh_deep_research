@@ -100,7 +100,7 @@ for (const r of reports) {
   console.log(`## ${r.title}（${r.id.slice(0, 18)}…）`);
   console.log(`- 模型尝试 ${r.attempts.length} 次，失败 ${r.fails} 次；终态 = ${r.endState}`);
   console.log(`- provider=${r.provider ?? '未知'} ｜ 重试策略=${r.policyKey === null ? '未知' : r.policyKey}`);
-  console.log(`- 失败窗口：${r.firstFail === null ? '无' : `${new Date(r.firstFail.time).toISOString().slice(11, 19)} → ${new Date(r.lastFail.time).toISOString().slice(11, 19)}（${r.spanMin} 分钟，密度 ${r.ratePerMin ?? '—'}/分）`}`);
+  console.log(`- 失败窗口：${r.firstFail === null || r.lastFail === null ? '无' : `${new Date(r.firstFail.time).toISOString().slice(11, 19)} → ${new Date(r.lastFail.time).toISOString().slice(11, 19)}（${r.spanMin} 分钟，密度 ${r.ratePerMin ?? '—'}/分）`}`);
   console.log(`- 尝试间隔（秒，末 8 个）：${r.gaps.join(', ') || '—'}`);
   for (const attempt of r.attempts) {
     const time = attempt.time === null ? '时间未知' : new Date(attempt.time).toISOString().slice(11, 19);

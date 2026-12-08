@@ -2,7 +2,7 @@
 //
 // 覆盖 5 类深研域非确定性 Smells 的正向触发与负向控制、missing-child 显性标记、
 // 以及原生 web.log 时间窗切片。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import {
   analyzeTrajectory,
@@ -48,7 +48,9 @@ function cleanRunSessions() {
 
 test('干净多角色 run：零 Smells，准确聚合拓扑、缓存率与引用发现', () => {
   const sessions = cleanRunSessions()
-  assert.deepEqual(discoverReferencedSessionIds(sessions[0].events, ROOT_ID), [CHILD_ID])
+  const rootSession = sessions[0]
+  assert.ok(rootSession !== undefined)
+  assert.deepEqual(discoverReferencedSessionIds(rootSession.events, ROOT_ID), [CHILD_ID])
   const report = analyzeTrajectory({
     rootSessionId: ROOT_ID,
     sessions,
@@ -105,12 +107,12 @@ test('正向触发全部 5 类深研域 Smells + missing-child 显性标记', ()
     webLog: { status: 'absent' },
   })
 
-  const codes = new Set(report.smells.map((s) => s.code))
-  for (const expected of ['missing-skill', 'fetch-anomaly', 'orchestration-drift', 'write-conflict', 'count-mismatch', 'missing-child']) {
+  const codes = new Set(report.smells.map(s => s.code))
+  for (const expected of ['missing-skill', 'fetch-anomaly', 'orchestration-drift', 'write-conflict', 'count-mismatch', 'missing-child'] as const) {
     assert.ok(codes.has(expected), `应检出 ${expected}，实际=${[...codes].join(',')}`)
   }
-  assert.ok(report.smells.some((s) => s.code === 'fetch-anomaly' && s.severity === 'error' && /10100ms/.test(s.detail)))
-  assert.ok(report.smells.some((s) => s.code === 'fetch-anomaly' && /U\+FFFD/.test(s.detail)))
+  assert.ok(report.smells.some(s => s.code === 'fetch-anomaly' && s.severity === 'error' && /10100ms/.test(s.detail)))
+  assert.ok(report.smells.some(s => s.code === 'fetch-anomaly' && /U\+FFFD/.test(s.detail)))
   assert.equal(report.webLog.status, 'absent')
   assert.match(formatTrajectoryReport(report), /web-log: absent/)
 })
@@ -126,6 +128,7 @@ test('web.log 切片仅保留 [deep-research:*] 且遵守时间窗过滤', () =>
   const endMs = Date.parse('2026-11-28T16:30:00Z')
   const kept = sliceDeepResearchWebLog(sample, { startMs, endMs })
   assert.equal(kept.length, 2)
+  assert.ok(kept[0] !== undefined && kept[1] !== undefined)
   assert.match(kept[0], /a\.test\/in/)
   assert.match(kept[1], /event=command_ok/)
 })
@@ -148,8 +151,8 @@ test('BUG-500：Wave 并行派发 3 个 analyst（非 claim 批次）→ 不报 
       },
     ],
   })
-  const drifts = report.smells.filter((x) => x.code === 'orchestration-drift')
-  assert.deepEqual(drifts.map((x) => x.detail), [], 'Wave 并行取证是设计，不属串行逐批判据')
+  const drifts = report.smells.filter(x => x.code === 'orchestration-drift')
+  assert.deepEqual(drifts.map(x => x.detail), [], 'Wave 并行取证是设计，不属串行逐批判据')
 })
 
 // 负例留证 2026-12-01：BUG-499——claim 复核批次同 step 并发（真实 run step30 实抓）必须仍报
@@ -169,7 +172,7 @@ test('BUG-499：claim 复核批次同 step 并发 → 仍报 orchestration-drift
       },
     ],
   })
-  assert.ok(report.smells.some((x) => x.code === 'orchestration-drift' && /claim 复核批次/.test(x.detail)))
+  assert.ok(report.smells.some(x => x.code === 'orchestration-drift' && /claim 复核批次/.test(x.detail)))
 })
 
 test('discoverExplicitChildSessionIds 仅认原生 subagent/catalog 与 team/member，不误吸网页随机 UUID', () => {
@@ -213,6 +216,7 @@ test('实跑盲区回归：read SKILL.md 回退、跨 turn 同 step subagent 不
       },
     ],
   })
+  assert.ok(report.sessions[1] !== undefined)
   assert.deepEqual(report.sessions[1].loadedSkills, ['lead-mapping'])
   assert.equal(report.smells.length, 0, `不应误报 Smells，实际=${JSON.stringify(report.smells)}`)
 })
@@ -232,35 +236,37 @@ test('EXP-051 run-trajectory：并行 analyst Wave 派发描述含 "claim" 不�
       },
     ],
   })
-  assert.equal(report.smells.some((x) => x.code === 'orchestration-drift'), false, 'analyst Wave 并行取证描述含 claim 不得误判为 claim 复核批次')
+  assert.equal(report.smells.some(x => x.code === 'orchestration-drift'), false, 'analyst Wave 并行取证描述含 claim 不得误判为 claim 复核批次')
 })
 
 test('DSH 0.2.2 formatSessionMarkdown：纯函数把会话事件渲染为带标题与可读引用的复盘 Markdown', async () => {
   const { formatSessionMarkdown } = await import('../../../vendor/dsh/packages/session-query/session-log-export/src/markdown.ts')
-  const md = formatSessionMarkdown(/** @type {any} */ ([
-    { type: 'session/title', seq: 0, time: 1000, data: { title: 'Deep Research 复盘样张' } },
-    { type: 'turn/start', seq: 1, time: 1001, data: { turn: 1 } },
+  const { SessionSeq } = await import('@deepseek-ai/dsh-session/types')
+  const { MessageId } = await import('@deepseek-ai/dsh-llm/brand')
+  const md = formatSessionMarkdown([
+    { type: 'session/title', seq: SessionSeq(0), time: 1000, data: { title: 'Deep Research 复盘样张', messageSeqs: [], source: { kind: 'fallback' } } },
+    { type: 'turn/start', seq: SessionSeq(1), time: 1001, data: { turn: 1 } },
     {
       type: 'user/message',
-      seq: 2,
+      seq: SessionSeq(2),
       time: 1002,
-      data: { role: 'user', id: 'u1', source: { kind: 'user' }, content: [{ type: 'text', text: '调研 DSH 0.2.2 能力' }] },
+      data: { role: 'user', id: MessageId('u1'), source: { kind: 'user' }, content: [{ type: 'text', text: '调研 DSH 0.2.2 能力' }] },
       surfaceOp: 'append',
     },
     {
       type: 'assistant/message',
-      seq: 3,
+      seq: SessionSeq(3),
       time: 1003,
       data: {
         turn: 1,
         step: 1,
         stream: [],
-        message: { role: 'assistant', id: 'a1', source: { kind: 'model' }, content: [{ type: 'text', text: '已整理完成五件套方案。' }] },
+        message: { role: 'assistant', id: MessageId('a1'), source: { kind: 'model', provider: 'deepseek-official', model: 'deepseek-chat' }, content: [{ type: 'text', text: '已整理完成五件套方案。' }] },
       },
       surfaceOp: 'append',
     },
-    { type: 'turn/end', seq: 4, time: 1004, data: { turn: 1, reason: { kind: 'completed' } } },
-  ]), '/tmp/demo/session.v4.jsonl')
+    { type: 'turn/end', seq: SessionSeq(4), time: 1004, data: { turn: 1, reason: { kind: 'completed' } } },
+  ], '/tmp/demo/session.v4.jsonl')
   assert.match(md, /# Deep Research 复盘样张/)
   assert.match(md, /> 调研 DSH 0\.2\.2 能力/)
   assert.match(md, /已整理完成五件套方案。/)

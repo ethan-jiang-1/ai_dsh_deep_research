@@ -36,6 +36,10 @@ const PROFILE = 'cold-start'
 const pkg = JSON.parse(readFileSync(join(PACK, 'package.json'), 'utf8'))
 const tarball = process.env.PACK_TARBALL ?? join(ROOT, '_dist', `dsh-deep-research-pack-${pkg.version}.tgz`)
 
+/**
+ * @param {string} reason
+ * @returns {never}
+ */
 const notRun = (reason) => { console.error(`cold-start.entry: NOT-RUN — ${reason}`); process.exit(2) }
 const fail = (reason) => { throw new Error(reason) }
 

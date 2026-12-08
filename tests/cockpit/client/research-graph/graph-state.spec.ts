@@ -1,8 +1,8 @@
 // graph-state.spec.mjs — reduceGraphFeed 无浏览器单测。
 // 红证：把 plan-error 误改回 missing 或 plan-unbound 漏清 snapshotState → 下方断言立即转红。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { INITIAL_GRAPH_FEED_STATE, reduceGraphFeed } from '../../../../packages/deep-research-pack/src/client/research-graph/graph-state.ts'
+import { INITIAL_GRAPH_FEED_STATE, reduceGraphFeed, type GraphFeedAction } from '../../../../packages/deep-research-pack/src/client/research-graph/graph-state.ts'
 
 test('reduceGraphFeed：绑定重试 / plan 失败与未绑定复位 / 快照五态转移完备', () => {
   let state = reduceGraphFeed(INITIAL_GRAPH_FEED_STATE, { kind: 'bind-slug', slug: 'alpha' })
@@ -22,7 +22,7 @@ test('reduceGraphFeed：绑定重试 / plan 失败与未绑定复位 / 快照五
   assert.equal(state.plan, null)
 
   state = reduceGraphFeed(state, { kind: 'set-graph-view', value: 'diff' })
-  state = reduceGraphFeed(state, { kind: 'set-show-snapshot', value: (prev) => !prev })
+  state = reduceGraphFeed(state, { kind: 'set-show-snapshot', value: prev => !prev })
   assert.equal(state.graphView, 'diff')
   assert.equal(state.showSnapshotPlan, true)
 
@@ -52,11 +52,12 @@ test('BUG-478：plan 异常分支自动复位 diff/旧图视图，reset-session 
   base = reduceGraphFeed(base, { kind: 'snapshot-loading' })
   assert.equal(base.followAttempt, 3)
 
-  for (const action of [
+  const actions: readonly GraphFeedAction[] = [
     { kind: 'plan-missing' },
     { kind: 'plan-truncated', loadedAt: 456 },
     { kind: 'plan-error' },
-  ]) {
+  ]
+  for (const action of actions) {
     const next = reduceGraphFeed(base, action)
     assert.equal(next.graphView, 'current', `${action.kind} 必须退回 current 视图防 vnull 死锁`)
     assert.equal(next.showSnapshotPlan, false, `${action.kind} 必须关闭旧图快照面板`)

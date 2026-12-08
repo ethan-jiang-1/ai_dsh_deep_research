@@ -2,8 +2,8 @@
 //
 // 契约正本 = docs/contracts/code-discipline.md：
 // - 永久闭集例外（Class A/B）必须逐个登记在 PERMANENT_EXCEPTIONS 且真实在位（scripts/doctor.mjs ≤ 10 行）；
-// - 存量 .mjs（tests/ 与 checks/tools/probes/）分别冻结在只减不增清单 checks/language-legacy-{tests,scripts}.json；
-// - 任何未登记的 .mjs/.js/.cjs/.sh 立即判红；已迁出为 .ts 或删除却仍滞留清单的过期条目同样判红。
+// - checks/language-legacy-tests.json 已随 ts-02 退役禁驻；存量 .mjs 脚本冻结在只减不增清单 checks/language-legacy-scripts.json；
+// - tests/** 下严禁任何 .mjs/.js/.cjs/.sh；未登记脚本或过期条目同样判红。
 import { existsSync, lstatSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
 
@@ -23,7 +23,7 @@ export const PERMANENT_EXCEPTIONS = new Set([
   'tools/env.sh',
 ]);
 
-export const LEGACY_TESTS_PATH = 'checks/language-legacy-tests.json';
+export const RETIRED_LEGACY_TESTS_PATH = 'checks/language-legacy-tests.json';
 export const LEGACY_SCRIPTS_PATH = 'checks/language-legacy-scripts.json';
 export const DOCTOR_FORWARDER_PATH = 'packages/deep-research-pack/scripts/doctor.mjs';
 export const DOCTOR_FORWARDER_MAX_LINES = 10;
@@ -127,7 +127,9 @@ function readLegacyManifest(scanRoot, relPath, domainRe, label, violations) {
 export function collectLanguageDisciplineViolations(scanRoot) {
   /** @type {string[]} */
   const violations = [];
-  const legacyTests = readLegacyManifest(scanRoot, LEGACY_TESTS_PATH, /^tests\/.+\.mjs$/, 'tests/**/*.mjs', violations);
+  if (existsSync(resolve(scanRoot, RETIRED_LEGACY_TESTS_PATH))) {
+    violations.push(`${RETIRED_LEGACY_TESTS_PATH} 已随 tests/ 全量迁至严格 TS 退役，禁止复活`);
+  }
   const legacyScripts = readLegacyManifest(
     scanRoot,
     LEGACY_SCRIPTS_PATH,
@@ -144,7 +146,7 @@ export function collectLanguageDisciplineViolations(scanRoot) {
   const foundSet = new Set(files);
   for (const rel of files) {
     if (PERMANENT_EXCEPTIONS.has(rel)) continue;
-    if (legacyTests.has(rel) || legacyScripts.has(rel)) continue;
+    if (legacyScripts.has(rel)) continue;
     violations.push(
       `发现未登记的新增非 TS 脚本：${rel}——仓内禁止新增 .mjs/.js/.cjs/.sh，请用 TypeScript 实现（例外政策见 docs/contracts/code-discipline.md）`,
     );
@@ -153,13 +155,6 @@ export function collectLanguageDisciplineViolations(scanRoot) {
   for (const rel of PERMANENT_EXCEPTIONS) {
     if (!foundSet.has(rel)) {
       violations.push(`永久闭集例外条目在盘上缺失（若已退役须显式更新合同与守卫）：${rel}`);
-    }
-  }
-  for (const rel of legacyTests) {
-    const abs = resolve(scanRoot, rel);
-    const stat = lstatSync(abs, { throwIfNoEntry: false });
-    if (!foundSet.has(rel) || !stat?.isFile()) {
-      violations.push(`过渡清单 ${LEGACY_TESTS_PATH} 包含已迁移或不存在的条目（只减不增，须同变更清理）：${rel}`);
     }
   }
   for (const rel of legacyScripts) {

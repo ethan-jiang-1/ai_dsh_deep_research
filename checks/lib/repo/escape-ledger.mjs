@@ -1,6 +1,6 @@
 // escape-ledger.mjs — 带分母的月度逃逸率台账校验与渲染纯核（R4）。
 //
-// 消费方：tests/checks/repo/escape-ledger.test.mjs。
+// 消费方：tests/checks/repo/escape-ledger.test.ts。
 // 规则：绝不单看缺陷绝对数（无分母无法判退化/改善）；每期月度窗口必须显式给出有效分母（commits / merged runs）、
 // 分子（按 P0/P1/P2 严重级与失效归因拆解）、并与盘上 _backlog 缺陷卡实名样本对齐。
 import { readdirSync as fsReaddirSync } from 'node:fs'
@@ -120,7 +120,7 @@ export function renderEscapeLedgerMarkdown(ledger) {
   const lines = [
     '# 月度缺陷逃逸率台账（带分母指标）',
     '',
-    '> 权威 JSON 数据源：[tests/fixtures/escape-ledger/ledger.json](../../tests/fixtures/escape-ledger/ledger.json)，校验回归：[escape-ledger.test.mjs](../../tests/checks/repo/escape-ledger.test.mjs)。本页随 JSON 同步更新，禁止无分母汇报绝对 BUG 数。',
+    '> 权威 JSON 数据源：[tests/fixtures/escape-ledger/ledger.json](../../tests/fixtures/escape-ledger/ledger.json)，校验回归：[escape-ledger.test.ts](../../tests/checks/repo/escape-ledger.test.ts)。本页随 JSON 同步更新，禁止无分母汇报绝对 BUG 数。',
     '',
     `- **分母口径**：\`${s.denominatorKind}\`（对应月度仓内 git 提交总量）`,
     `- **分子口径**：\`_backlog/bugs/\` + \`_backlog/_archived/fixed_bugs/\` 按建卡月份统计的有效缺陷卡数`,

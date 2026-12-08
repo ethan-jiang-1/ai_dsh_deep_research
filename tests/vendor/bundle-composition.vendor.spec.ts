@@ -36,8 +36,12 @@ const PACK = join(ROOT, 'packages', 'deep-research-pack')
 
 // 解析器取**加载器自己的** js-yaml（vendor 树内那份）：方言必须与 `dsh --dump-config` 同源，
 // 不能用仓里另一份 YAML 实现——方言漂移会让本测试证明的东西悄悄变样。
+interface YamlLoader {
+  load(input: string, opts?: { readonly schema?: unknown }): unknown
+}
+
 const includeRequire = createRequire(join(ROOT, 'vendor', 'dsh', 'vendor', 'include', 'package.json'))
-const yaml = includeRequire('js-yaml')
+const yaml = includeRequire('js-yaml') as YamlLoader
 
 /** 出厂面契约：DSH 出厂面里，研究产品明确不提供的入口（每一条都必须在组合树里"在场且 disabled"）。 */
 const SURFACE_HIDDEN = [
@@ -107,28 +111,38 @@ const SURFACE_REQUIRED = [
   'office-kit',
 ]
 
-function loadPatchList(rel) {
+type PatchList = NonNullable<Parameters<typeof applyEntryPatches>[1]>
+
+function loadPatchList(rel: string): PatchList {
   const doc = yaml.load(readFileSync(join(ROOT, rel), 'utf8'), { schema: entryListSchema })
   assert.ok(Array.isArray(doc), `${rel}: 顶层不是 patch 列表（Loader 方言要求列表）`)
-  return doc
+  return doc as PatchList
 }
 
 /** 按 profile 的层序组合 entry 树；返回组合结果与被跳过的 patch。 */
-type ComposedEntry = Partial<EntryOptions> & {
-  id?: string
-  disabled?: boolean
-  config?: Record<string, unknown>
+interface ComposedEntry {
+  readonly id?: string
+  readonly disabled?: boolean | null
+  readonly config?: Readonly<Record<string, unknown>>
+}
+
+interface PackPackageJson {
+  readonly dsh?: {
+    readonly bundle?: { readonly patch?: string | readonly string[] }
+    readonly plugins?: string | readonly string[]
+  }
 }
 
 function composeLayers(): { tree: EntryOptions[]; skipped: string[] } {
-  const pkg = JSON.parse(readFileSync(join(PACK, 'package.json'), 'utf8'))
+  const pkg = JSON.parse(readFileSync(join(PACK, 'package.json'), 'utf8')) as PackPackageJson
   const packPatches = pkg.dsh?.bundle?.patch ?? pkg.dsh?.plugins
   assert.ok(packPatches !== undefined, 'pack 的 dsh.bundle.patch 未声明')
+  const patchList = typeof packPatches === 'string' ? [packPatches] : packPatches
 
   const layers = [
     ['vendor/dsh/packages/bundle/base/cordis.patch.yml'],
     ['vendor/dsh/packages/bundle/web-app/cordis.patch.yml'],
-    (Array.isArray(packPatches) ? packPatches : [packPatches]).map((rel: string) => `packages/deep-research-pack/${rel.replace(/^\.\//, '')}`),
+    patchList.map(rel => `packages/deep-research-pack/${rel.replace(/^\.\//, '')}`),
   ]
 
   const skipped: string[] = []
@@ -153,19 +167,20 @@ test('① 零跳过：bundle 的每一条 - id: override 都命中了组合树�
 // 负例留证 2026-12-07：BUG-690——0.2.2 web-app 新增 ui-brand-official 注入 PixelWhale 覆盖 Orca 空白首页；
 // 红配方：删掉 cordis.patch.yml 的 `- id: ui-brand-official / disabled: true` → ② 红。
 test('② 出厂面契约（含 BUG-690）：该藏的出厂入口 disabled，该留的出厂面仍在且未 disabled', () => {
-  const { tree } = composeLayers() as { tree: ComposedEntry[] }
-  const row = (id: string) => tree.find((entry) => entry.id === id)
+  const { tree } = composeLayers()
+  const composed = tree as ComposedEntry[]
+  const row = (id: string) => composed.find(entry => entry.id === id)
 
-  const notHidden = SURFACE_HIDDEN.filter((id) => row(id)?.disabled !== true)
+  const notHidden = SURFACE_HIDDEN.filter(id => row(id)?.disabled !== true)
   assert.deepEqual(
     notHidden, [],
     `这些出厂入口没有被真关闭（行缺席或 disabled !== true）：${notHidden.join(', ')}——`
     + '产品面收窄失效；CSS 隐藏或改名不算关闭，Loader 的 disabled 才是第一类语义。',
   )
 
-  const missing = SURFACE_REQUIRED.filter((id) => row(id) === undefined)
+  const missing = SURFACE_REQUIRED.filter(id => row(id) === undefined)
   assert.deepEqual(missing, [], `这些出厂面在组合树里缺席：${missing.join(', ')}——上游删行或层序变了`)
-  const wronglyOff = SURFACE_REQUIRED.filter((id) => row(id)?.disabled === true)
+  const wronglyOff = SURFACE_REQUIRED.filter(id => row(id)?.disabled === true)
   assert.deepEqual(wronglyOff, [], `这些出厂面被关掉了：${wronglyOff.join(', ')}——收窄收过头，研究界面被掏空`)
 
   // V5.5 静默自主研究降噪：ui-chat 默认以 compact 密度启动，避免 5–20 分钟刷出工具瀑布；
@@ -200,12 +215,17 @@ test('③ 异源评委路由（@deepseek-ai/dsh-llm-pi-ai）：叠加后零跳�
     apiKeyEnv: 'OPENROUTER_API_KEY',
   })
   const parsedOverlay = yaml.load(overlayYml, { schema: entryListSchema })
+  assert.ok(Array.isArray(parsedOverlay))
   const skipped: string[] = []
-  const composed = applyEntryPatches(tree, parsedOverlay, (msg, ...rest) => { skipped.push([msg, ...rest].join(' ')) }) as ComposedEntry[]
+  const composed = applyEntryPatches(
+    tree,
+    parsedOverlay as PatchList,
+    (msg: string, ...rest: unknown[]) => { skipped.push([msg, ...rest].join(' ')) },
+  ) as ComposedEntry[]
   assert.deepEqual(skipped, [], `pi-ai judge overlay 不得有任何落空 patch：${skipped.join('; ')}`)
 
-  const piAiRow = composed.find((e) => e.id === 'llm-pi-ai')
-  const defaultModelRow = composed.find((e) => e.id === 'agent-default-model')
+  const piAiRow = composed.find(e => e.id === 'llm-pi-ai')
+  const defaultModelRow = composed.find(e => e.id === 'agent-default-model')
   assert.equal(defaultModelRow?.config?.provider, 'openrouter')
   assert.equal(defaultModelRow?.config?.model, 'anthropic/claude-sonnet-4.5')
 
@@ -213,7 +233,7 @@ test('③ 异源评委路由（@deepseek-ai/dsh-llm-pi-ai）：叠加后零跳�
   const openrouter = resolved.get('openrouter')
   assert.ok(openrouter, 'openrouter provider 必须通过 dsh-llm-pi-ai resolveProfiles strict 校验')
   assert.equal(openrouter.apiKeyEnv, 'OPENROUTER_API_KEY')
-  assert.ok(openrouter.piProvider?.getModels()?.some((m) => m.id === 'anthropic/claude-sonnet-4.5'))
+  assert.ok(openrouter.piProvider?.getModels()?.some(m => m.id === 'anthropic/claude-sonnet-4.5'))
 
   // 负控：未注册在 catalog 且缺 api/baseURL 的自造 route 必须 fail-closed 报错
   const badOverlay = yaml.load(buildPiAiJudgeOverlay({
@@ -221,8 +241,9 @@ test('③ 异源评委路由（@deepseek-ai/dsh-llm-pi-ai）：叠加后零跳�
     model: 'missing-model',
     apiKeyEnv: 'OPENROUTER_API_KEY',
   }), { schema: entryListSchema })
-  const badTree = applyEntryPatches(tree, badOverlay, () => {}) as ComposedEntry[]
-  const badRow = badTree.find((e) => e.id === 'llm-pi-ai')
+  assert.ok(Array.isArray(badOverlay))
+  const badTree = applyEntryPatches(tree, badOverlay as PatchList, () => {}) as ComposedEntry[]
+  const badRow = badTree.find(e => e.id === 'llm-pi-ai')
   assert.throws(() => resolveProfiles(badRow?.config?.providers as Parameters<typeof resolveProfiles>[0], 'strict'), /api|baseURL|catalog|protocol/i)
 })
 
@@ -264,7 +285,7 @@ test('④ 上游补偿退出契约（vendor 升级复核）：三处运行时补
 function unwrapPatchRows(doc: unknown[]): unknown[] {
   return doc.flatMap((e) => {
     const rec = e as Record<string, unknown> | null | undefined
-    return Array.isArray(rec?.insert) ? rec.insert : [e]
+    return Array.isArray(rec?.insert) ? (rec.insert as unknown[]) : [e]
   })
 }
 
@@ -275,7 +296,7 @@ function findPlaneIsolationLeaks(
 ) {
   const rootIds = new Set(
     unwrapPatchRows(rootDoc)
-      .map((e) => (e as Record<string, unknown> | null | undefined)?.id)
+      .map(e => (e as Record<string, unknown> | null | undefined)?.id)
       .filter((id): id is string => typeof id === 'string'),
   )
   let inspectedCount = 0
@@ -291,7 +312,8 @@ function findPlaneIsolationLeaks(
         const rowId = (row as { id: string }).id
         inspectedCount += 1
         if (rootIds.has(rowId)) {
-          const hit = `${rel}::${String(entry?.id ?? '?')} -> ${rowId}`
+          const entryId = typeof entry?.id === 'string' ? entry.id : '?'
+          const hit = `${rel}::${entryId} -> ${rowId}`
           if (documentedBridges.has(rowId)) bridgeHits.push(hit)
           else leaks.push(hit)
         }
@@ -307,15 +329,17 @@ function findPlaneIsolationLeaks(
 test('⑤ !!js 表达式可编译 + Host 根包与 Preset 内部 row.id 平面隔离（仅允许 bridge tool-present）', () => {
   const yamlFiles = [
     'cordis.patch.yml',
-    ...readdirSync(join(PACK, 'presets')).filter((f) => f.endsWith('.patch.yml')).map((f) => `presets/${f}`),
-    ...readdirSync(join(PACK, 'workers')).filter((f) => f.endsWith('.patch.yml')).map((f) => `workers/${f}`),
+    ...readdirSync(join(PACK, 'presets')).filter(f => f.endsWith('.patch.yml')).map(f => `presets/${f}`),
+    ...readdirSync(join(PACK, 'workers')).filter(f => f.endsWith('.patch.yml')).map(f => `workers/${f}`),
   ]
 
   let compiledCount = 0
   for (const rel of yamlFiles) {
     const raw = readFileSync(join(PACK, rel), 'utf8')
     for (const match of raw.matchAll(/!!\s*js\s+([^\n]+)/g)) {
-      const expr = match[1].trim()
+      const captured = match[1]
+      assert.ok(captured !== undefined)
+      const expr = captured.trim()
       assert.doesNotThrow(() => new Script(`(${expr})`), `${rel} !!js 表达式语法非法：${expr}`)
       compiledCount += 1
     }
@@ -324,8 +348,8 @@ test('⑤ !!js 表达式可编译 + Host 根包与 Preset 内部 row.id 平面�
 
   const rootDoc = loadPatchList('packages/deep-research-pack/cordis.patch.yml')
   const presetDocs = yamlFiles
-    .filter((f) => f !== 'cordis.patch.yml')
-    .map((rel) => ({ rel, doc: loadPatchList(`packages/deep-research-pack/${rel}`) }))
+    .filter(f => f !== 'cordis.patch.yml')
+    .map(rel => ({ rel, doc: loadPatchList(`packages/deep-research-pack/${rel}`) }))
   const documentedBridges = new Set(['tool-present'])
   const { rootIds, inspectedCount, bridgeHits, leaks } = findPlaneIsolationLeaks(rootDoc, presetDocs, documentedBridges)
 

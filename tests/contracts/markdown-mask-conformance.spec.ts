@@ -15,12 +15,24 @@ import { maskReadinessLines } from '../../packages/deep-research-pack/src/lib/re
  *   - 块级 code（fenced / indented）与块级 HTML 注释（父节点非行内段落/标题）：整行遮罩为 ''；
  *   - 行内 HTML 注释（段落 / 标题内的 `<!-- ... -->`）：按 UTF-16 [start.offset, end.offset) 剥除，保留换行与其余文本。
  */
+interface MdastWalkNode {
+  type: string
+  value?: string
+  position?: {
+    start: { line: number; offset: number }
+    end: { line: number; offset: number }
+  }
+  children?: MdastWalkNode[]
+}
+
+const parseMarkdown = fromMarkdown as (src: string) => MdastWalkNode
+
 function mdastMaskedLines(markdown: string): string[] {
   const src = markdown.replace(/\r\n?/g, '\n')
-  const tree = fromMarkdown(src)
+  const tree = parseMarkdown(src)
   const blockMaskedLines = new Set<number>()
   const inlineCommentRanges: Array<[number, number]> = []
-  const walk = (node: { type: string; value?: string; position?: { start: { line: number; offset: number }; end: { line: number; offset: number } }; children?: Array<any> }, parentType: string | null) => {
+  const walk = (node: MdastWalkNode, parentType: string | null) => {
     if (node.type === 'code' && node.position) {
       for (let line = node.position.start.line; line <= node.position.end.line; line += 1) {
         blockMaskedLines.add(line)
@@ -46,7 +58,7 @@ function mdastMaskedLines(markdown: string): string[] {
   }
   let stripped = ''
   for (let i = 0; i < src.length; i += 1) {
-    if (keep[i]) stripped += src[i]
+    if (keep[i]) stripped += src.charAt(i)
   }
   const lines = stripped.split('\n')
   for (const line of blockMaskedLines) {
@@ -55,7 +67,7 @@ function mdastMaskedLines(markdown: string): string[] {
   return lines
 }
 
-const CORPUS = [
+const CORPUS: ReadonlyArray<readonly [string, string]> = [
   ['plain', 'a\nb'],
   ['top fence (BUG-169 / BUG-175)', 'a\n```md\nx\n```\nb'],
   ['tilde fence', 'a\n~~~\nx\n~~~\nb'],

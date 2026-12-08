@@ -91,7 +91,7 @@ const runSingleTrial = async (runIndex) => {
   if (existsSync(join(WS, 'method-library.md'))) fail('空工作区不应有 method-library.md');
   else pass('空工作区：method-library.md 不存在（D40 不播种，模型应如实说 0 条）');
 
-  PORT = await prepareProbePort(PORT, { label: `method-library-probe#r${runIndex}` });
+  PORT = await prepareProbePort(PORT, `method-library-probe#r${runIndex}`);
   let b = null;
   let text = '';
   try {

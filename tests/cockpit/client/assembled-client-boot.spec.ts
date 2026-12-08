@@ -15,30 +15,45 @@
 //   - 红配方 ①：向 ClientModuleSystem 喂入未声明依赖 `require('node:fs')` → 本文件测试 ④ 断言抛错红；
 //   - 红配方 ②：删除 `staticModules` 中 `@deepseek-ai/dsh-client-ui-slots` → 真实 `lib/client.js` 加载立红；
 //   - 红配方 ③：在激活期触发 `console.warn('web boot: warning ...')` → `bootWarnings` 零容忍断言立红；
-//   - 红配方 ④（BUG-715 / BUG-716）：在 `rightbar-nav.ts` 注释 `split()` 分屏迁移或去重逻辑 → 测试 ⑤ 停靠窗格计数/去重断言立红；令 `isDockedFullscreenTabInfo` 忽略 `isFloating` → 浮动窗全屏保护断言立红；
+//   - 红配方 ④（BUG-715 / BUG-716）：在 `rightbar-nav.ts` 注释 `split()` 分屏迁移或去重逻辑 → 测试 ⑤ 停靠窗格计数/去重断言立红；
+//     令 `isDockedFullscreenTabInfo` 忽略 `isFloating` → 浮动窗全屏保护断言立红；
 //   - 红配方 ⑤（BUG-721 / BUG-706 / BUG-718）：令 `staticAccessPlugin` 放行 `session/create` 或移除 `contextMenuHook()` 默拒处理 → 测试 ⑥ 断言立红。
-import { afterEach, test } from 'node:test'
+import { afterEach, test } from 'vitest'
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { runInThisContext } from 'node:vm'
 import * as React from 'react'
 import * as ReactDom from 'react-dom'
 import * as ReactJsxRuntime from 'react/jsx-runtime'
 import { act } from '@testing-library/react'
-import * as yaml from 'js-yaml'
 import { applyEntryPatches, entryListSchema } from '@deepseek-ai/cordis-plugin-include'
-import { installClientDom } from '../client-dom-helpers.mjs'
-import { Context } from '../../../vendor/dsh/vendor/cordis/src/index.ts'
+import { brandString } from '@deepseek-ai/dsh-brand'
+import { SessionId } from '@deepseek-ai/dsh-session/types'
+import type {} from '@deepseek-ai/dsh-api-remote-access/client'
+import type { ChildrenDecl } from '@deepseek-ai/dsh-client-ui-slots'
+import type { ShortcutCatalogEntry } from '@deepseek-ai/dsh-client-shortcuts/client'
+import type { MenuPoint } from '@deepseek-ai/dsh-client-ui-context-menu/client'
+import type { MenuOpenState } from '@deepseek-ai/dsh-client-ui-workspace/client'
+import { installClientDom } from '../client-dom-helpers.ts'
+import { Context, type FiberState } from '../../../vendor/dsh/vendor/cordis/src/index.ts'
 import { LocaleRuntime } from '../../../vendor/dsh/packages/client/locale/src/client/index.ts'
 import { SlotRegistry } from '../../../vendor/dsh/packages/client/ui-renderer/src/client/index.ts'
-import { LayoutController } from '../../../vendor/dsh/packages/client/ui-layout/src/client/service.ts'
+import { LayoutController, type MainPanelId } from '../../../vendor/dsh/packages/client/ui-layout/src/client/service.ts'
 import { createLayoutStore } from '../../../vendor/dsh/packages/client/ui-layout/src/client/stores.ts'
+import type { SidebarRightTabInfo, UseSidebarRightTabInfo } from '../../../vendor/dsh/packages/client/ui-sidebar-right/src/client/index.ts'
 import { SidebarRightTabRegistry } from '../../../vendor/dsh/packages/client/ui-sidebar-right/src/client/tab-registry.ts'
 import { createSidebarRightController } from '../../../vendor/dsh/packages/client/ui-sidebar-right/src/client/service.ts'
 import { createSidebarRightStore } from '../../../vendor/dsh/packages/client/ui-sidebar-right/src/client/stores.ts'
 import { guideDefinition } from '../../../vendor/dsh/packages/client/ui-sidebar-right/src/client/tabs/guide/definition.ts'
-import { createClientModuleSystem } from '../../../vendor/dsh/packages/client/modules/src/client/index.ts'
+import {
+  createClientModuleSystem,
+  type ClientBundleRegistration,
+  type ClientModuleLoaderTarget,
+  type WebBootGraph,
+} from '../../../vendor/dsh/packages/client/modules/src/client/index.ts'
 import * as UiPrimitives from '@deepseek-ai/dsh-client-ui-primitives'
 import * as UiSlots from '@deepseek-ai/dsh-client-ui-slots'
 import { RemoteMock, ok as remoteOk, openStream } from '../../../vendor/dsh/packages/test-support/remote-mock/src/index.ts'
@@ -67,11 +82,43 @@ import {
 } from '../../../packages/deep-research-pack/src/client/contract/keys.ts'
 import { makeObservable } from '../dsh-client-bench-helpers.ts'
 
+interface PackPackageJson {
+  readonly name: string
+  readonly dsh?: {
+    readonly client?: {
+      readonly inject?: readonly string[]
+      readonly immediately?: boolean
+    }
+  }
+}
+
+interface YamlLoader {
+  load(input: string, opts?: { readonly schema?: unknown }): unknown
+}
+
+function stubAs<T>(partial: Partial<T>): T {
+  return partial as T
+}
+
+function isYamlLoader(value: unknown): value is YamlLoader {
+  return typeof value === 'object' && value !== null && 'load' in value && typeof value.load === 'function'
+}
+
+function isPackPackageJson(value: unknown): value is PackPackageJson {
+  return typeof value === 'object' && value !== null && 'name' in value && typeof value.name === 'string'
+}
+
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
+const includeRequire = createRequire(join(ROOT, 'vendor', 'dsh', 'vendor', 'include', 'package.json'))
+const rawYaml: unknown = includeRequire('js-yaml')
+if (!isYamlLoader(rawYaml)) throw new Error('js-yaml module missing load()')
+const yaml: YamlLoader = rawYaml
 const PACK_DIR = join(ROOT, 'packages', 'deep-research-pack')
-const PACK_PKG = JSON.parse(readFileSync(join(PACK_DIR, 'package.json'), 'utf8'))
+const rawPackPkg: unknown = JSON.parse(readFileSync(join(PACK_DIR, 'package.json'), 'utf8'))
+if (!isPackPackageJson(rawPackPkg)) throw new Error('package.json missing name')
+const PACK_PKG: PackPackageJson = rawPackPkg
 const CLIENT_BUNDLE_PATH = join(PACK_DIR, 'lib', 'client.js')
-const PACK_ID = String(PACK_PKG.name)
+const PACK_ID = PACK_PKG.name
 
 const dom = installClientDom()
 if (typeof globalThis.localStorage === 'undefined') {
@@ -79,35 +126,31 @@ if (typeof globalThis.localStorage === 'undefined') {
 }
 
 /** 构造与 Host HTML 引导脚本同形的最小 `window.__ModuleLoader__` 注册门面。 */
-function installLoaderFacade() {
-  /** @type {any[]} */
-  const pendingQueue = []
-  /** @type {any} */
-  const facade = {
+function installLoaderFacade(): ClientModuleLoaderTarget {
+  const pendingQueue: ClientBundleRegistration[] = []
+  const facade: ClientModuleLoaderTarget = {
     mode: 'queue',
     pendingQueue,
-    load(/** @type {any} */ registration) {
+    load(registration: ClientBundleRegistration) {
       pendingQueue.push(registration)
     },
+    create(createOpts) {
+      return createClientModuleSystem(facade, { id: '@deepseek-ai/dsh-client-modules', exports: {} }, createOpts)
+    },
   }
-  /** @type {any} */
-  const win = dom.window
-  win.__ModuleLoader__ = facade
-  /** @type {any} */
-  const g = globalThis
-  g.__ModuleLoader__ = facade
+  Object.defineProperty(dom.window, '__ModuleLoader__', { configurable: true, writable: true, value: facade })
+  Object.defineProperty(globalThis, '__ModuleLoader__', { configurable: true, writable: true, value: facade })
   return facade
 }
 
 /**
  * 构建真实 `ClientModuleSystem`，通过 `loadBundle` 注入 classic-script 代码体（默认加载真实 `lib/client.js`）。
- * @param {{ bundleCode: string | null; id?: string }} opts
  */
-function createAssembledLoader(opts) {
+function createAssembledLoader(opts: { readonly bundleCode: string | null; readonly id?: string }) {
   const id = opts.id ?? PACK_ID
   const facade = installLoaderFacade()
   const url = `plugins/??${id}/client.js&rev=fx`
-  const boot = /** @type {any} */ ({
+  const boot: WebBootGraph = {
     rev: 'fx',
     entries: [
       {
@@ -142,7 +185,7 @@ function createAssembledLoader(opts) {
         entries: [id],
       },
     ],
-  })
+  }
 
   const staticModules = {
     react: React,
@@ -162,8 +205,7 @@ function createAssembledLoader(opts) {
         if (bundleUrl !== url) throw new Error(`unexpected bundleUrl: ${bundleUrl}`)
         if (opts.bundleCode !== null) {
           // 以与浏览器 `<script>` 一致的 classic-script 形态求值真实构建产物 `lib/client.js`
-          const runner = new Function('window', 'document', 'globalThis', opts.bundleCode)
-          runner(dom.window, dom.window.document, globalThis)
+          runInThisContext(opts.bundleCode, { filename: bundleUrl })
         } else {
           // 裸 fresh clone 尚未跑 `pnpm build` 时的源兜底：走同一 `window.__ModuleLoader__.load` 契约
           facade.load({ id, factory: () => sourceClientEntry })
@@ -174,62 +216,87 @@ function createAssembledLoader(opts) {
   return { system, id }
 }
 
+const stubTabInfoHookFactory = () => () => stubAs<SidebarRightTabInfo>({})
+
 const HOST_SLOT_CHILDREN = {
-  [RESEARCH_HERO_BRAND_MARK_SLOT]: { kind: 'single', scope: 'session' },
+  [RESEARCH_HERO_BRAND_MARK_SLOT]: { kind: 'single', scope: 'root' },
   [RESEARCH_START_DOCK_SLOT]: { kind: 'list', scope: 'session' },
   [RESEARCH_DEFAULTS_SLOT]: { kind: 'list', scope: 'session' },
   [RESEARCH_HERO_OPTIONS_SLOT]: { kind: 'list', scope: 'session' },
-  [RESEARCH_SESSION_ROW_LEADING_SLOT]: { kind: 'list', scope: 'session' },
-  [RESEARCH_SESSION_ROW_HOVER_SLOT]: { kind: 'list', scope: 'session' },
-  [RESEARCH_SESSION_MENU_ITEM_SLOT]: { kind: 'list', scope: 'session' },
-  [RESEARCH_PANE_SLOT]: { kind: 'keyed', scope: 'session' },
-  [RESEARCH_TITLE_SLOT]: { kind: 'keyed', scope: 'session' },
-  [RESEARCH_GUIDE_SLOT]: { kind: 'chain', scope: 'session' },
+  [RESEARCH_SESSION_ROW_LEADING_SLOT]: { kind: 'list', scope: 'root', inline: true },
+  [RESEARCH_SESSION_ROW_HOVER_SLOT]: { kind: 'list', scope: 'root' },
+  [RESEARCH_SESSION_MENU_ITEM_SLOT]: {
+    kind: 'list',
+    scope: 'root',
+    inject: {
+      hooks: {
+        menuOpenState: (_standard: unknown, state: MenuOpenState) => () => state,
+        shortcuts: makeObservable<readonly ShortcutCatalogEntry[]>([]),
+      },
+    },
+  },
+  [RESEARCH_PANE_SLOT]: {
+    kind: 'keyed',
+    scope: 'session',
+    inject: { hooks: { tabInfo: stubTabInfoHookFactory } },
+  },
+  [RESEARCH_TITLE_SLOT]: {
+    kind: 'keyed',
+    scope: 'session',
+    inject: { hooks: { tabInfo: stubTabInfoHookFactory } },
+  },
+  [RESEARCH_GUIDE_SLOT]: {
+    kind: 'chain',
+    scope: 'session',
+    inject: { hooks: { tabInfo: (_standard: unknown, useTabInfo: UseSidebarRightTabInfo) => useTabInfo } },
+  },
   [RESEARCH_TAB_MENU_ITEM_SLOT]: { kind: 'list', scope: 'session' },
   [RESEARCH_HEADER_PILL_SLOT]: { kind: 'list', scope: 'session' },
   [RESEARCH_TURN_TAIL_SLOT]: { kind: 'list', scope: 'session' },
   [RESEARCH_TOOLVIEW_SLOT]: { kind: 'keyed', scope: 'session' },
-  [RESEARCH_USER_TEXT_NODE_SLOT]: { kind: 'keyed', scope: 'session' },
-  [RESEARCH_HUB_MAIN_SLOT]: { kind: 'keyed', scope: 'global' },
-  [RESEARCH_SIDEBAR_SLOT]: { kind: 'single', scope: 'global' },
-  [RESEARCH_SHELL_LEADING_SLOT]: { kind: 'single', scope: 'global' },
-  'shell.bottom': { kind: 'list', scope: 'global' },
-  'shell.overlay': { kind: 'list', scope: 'global' },
-}
+  [RESEARCH_USER_TEXT_NODE_SLOT]: { kind: 'keyed', scope: 'session', inline: true },
+  [RESEARCH_HUB_MAIN_SLOT]: { kind: 'keyed', scope: 'root' },
+  [RESEARCH_SIDEBAR_SLOT]: { kind: 'single', scope: 'root' },
+  [RESEARCH_SHELL_LEADING_SLOT]: { kind: 'single', scope: 'root' },
+  'shell.bottom': { kind: 'single', scope: 'root' },
+  'shell.overlay': { kind: 'list', scope: 'root' },
+} satisfies ChildrenDecl
+
+const FIBER_STATE_FAILED: FiberState = 3
 
 /** 构造真实 DSH 客户端运行环境 + RemoteMock（覆盖 `inject` 声明的全部 13 项服务）。 */
 async function createFullClientHost() {
   const ctx = new Context()
-  /** @type {any} */
   const rawCtx = ctx
-  /** @type {unknown[]} */
-  const internalErrors = []
-  rawCtx.on('internal/error', (/** @type {unknown} */ err) => {
-    internalErrors.push(err)
+  const internalErrors: string[] = []
+  rawCtx.on('internal/status', (fiber) => {
+    if (fiber.state === FIBER_STATE_FAILED) {
+      internalErrors.push(fiber.name)
+    }
   })
   const locale = new LocaleRuntime(rawCtx)
   rawCtx.provide('locale', locale)
 
   await rawCtx.plugin(SlotRegistry).await()
-  /** @type {any} */
   const slots = rawCtx.get('slots')
+  assert.ok(slots !== undefined, 'slots service must be active')
   slots.register(
     { name: 'root', children: HOST_SLOT_CHILDREN },
-    () => null,
+    (_props: { readonly renderSlot: unknown; readonly renderSlotChain: unknown }) => null,
   )
   const layoutInstance = createLayoutStore().create()
   const panelInfo = {
     getSnapshot: () => layoutInstance.getSnapshot().panelInfo,
-    subscribe: (/** @type {() => void} */ listener) => layoutInstance.subscribe(listener),
+    subscribe: (listener: () => void) => layoutInstance.subscribe(listener),
   }
   const layout = new LayoutController(
     layoutInstance.actions,
-    (id) => slots.entries(RESEARCH_HUB_MAIN_SLOT).some((/** @type {any} */ e) => e.options?.key === id),
+    id => slots.entries(RESEARCH_HUB_MAIN_SLOT).some(e => e.options?.key === id),
     panelInfo,
   )
   rawCtx.provide('layout', layout)
   const sidebarRightTabs = new SidebarRightTabRegistry(rawCtx)
-  sidebarRightTabs.register(guideDefinition(/** @type {any} */ ((/** @type {string} */ key) => key)))
+  sidebarRightTabs.register(guideDefinition((key: string) => key))
   rawCtx.provide('sidebarRightTabs', sidebarRightTabs)
   const {
     controller: sidebarRight,
@@ -292,14 +359,26 @@ afterEach(() => {
   dom.window.localStorage.clear()
 })
 
+interface LoadedClientPlugin {
+  readonly inject: readonly string[]
+  readonly apply: (ctx: Context) => void
+  readonly default?: unknown
+}
+
+function isLoadedClientPlugin(value: unknown): value is LoadedClientPlugin {
+  if (typeof value !== 'object' || value === null) return false
+  if (!('apply' in value) || typeof value.apply !== 'function') return false
+  if (!('inject' in value) || !Array.isArray(value.inject)) return false
+  return value.inject.every((item): item is string => typeof item === 'string')
+}
+
 test('①②③ 真实 ClientModuleSystem 装配编译产物 lib/client.js：导出契约 + 全员激活 + 零 web boot warning + HMR 洁净卸载与重载', async () => {
   const hasBuiltBundle = existsSync(CLIENT_BUNDLE_PATH)
   const bundleCode = hasBuiltBundle ? readFileSync(CLIENT_BUNDLE_PATH, 'utf8') : null
   const { system, id } = createAssembledLoader({ bundleCode })
 
   // 捕获整场 boot / activate / reload 的 console.warn，对 `web boot: warning` 零容忍
-  /** @type {string[]} */
-  const bootWarnings = []
+  const bootWarnings: string[] = []
   const origWarn = console.warn
   console.warn = (...args) => {
     const first = typeof args[0] === 'string' ? args[0] : ''
@@ -310,10 +389,12 @@ test('①②③ 真实 ClientModuleSystem 装配编译产物 lib/client.js：导
   const host = await createFullClientHost()
   try {
     // 1. 经真实 ClientModuleSystem 加载并物化 classic-script 产物
-    const loaded = /** @type {any} */ (await system.import(id))
-    assert.equal(typeof loaded.apply, 'function', '编译产物必须导出 apply 函数')
-    assert.ok(Array.isArray(loaded.inject), '编译产物必须导出 inject 数组')
-    assert.equal(loaded.default, undefined, 'function client 插件禁止 default 导出')
+    const loaded = await system.import(id)
+    assert.ok(typeof loaded === 'object' && loaded !== null, '编译产物必须导出对象')
+    assert.equal('apply' in loaded && typeof loaded.apply, 'function', '编译产物必须导出 apply 函数')
+    assert.ok('inject' in loaded && Array.isArray(loaded.inject), '编译产物必须导出 inject 数组')
+    assert.equal('default' in loaded ? loaded.default : undefined, undefined, 'function client 插件禁止 default 导出')
+    assert.ok(isLoadedClientPlugin(loaded), '编译产物导出形态必须符合 client 插件契约')
     assert.deepEqual(loaded.inject, sourceClientEntry.inject, 'lib/client.js 导出的 inject 必须与源码声明逐项一致')
 
     // 2. 首次挂载并校验全部核心面激活
@@ -322,7 +403,7 @@ test('①②③ 真实 ClientModuleSystem 装配编译产物 lib/client.js：导
     await Promise.resolve()
     await Promise.resolve()
 
-    assert.deepEqual(host.internalErrors, [], `插件激活期不得出现 Cordis internal/error：${String(host.internalErrors[0] ?? '')}`)
+    assert.deepEqual(host.internalErrors, [], `插件激活期不得出现 Cordis internal/error：${host.internalErrors[0] ?? ''}`)
     assert.equal(
       dom.window.document.documentElement.hasAttribute('data-dsh-deep-research'),
       true,
@@ -335,9 +416,8 @@ test('①②③ 真实 ClientModuleSystem 装配编译产物 lib/client.js：导
     assert.equal(host.slots.entries(RESEARCH_BRAND_MARK_SLOT).length, 1, '品牌标槽位必须激活')
     assert.equal(host.slots.entries(RESEARCH_GUIDE_SLOT).length, 1, '研究引导链槽必须激活')
     assert.equal(host.locale.bind('deepResearchPack')('hubTitle').length > 0, true, '双语字典必须完成注册')
-    assert.equal(
-      host.layout.selectPanel(/** @type {any} */ (RESEARCH_HUB_PANEL_ID)),
-      undefined,
+    assert.doesNotThrow(
+      () => { host.layout.selectPanel(brandString<MainPanelId>(RESEARCH_HUB_PANEL_ID)) },
       '注册后的主面板 id 可被真实 LayoutController 选中而不抛错',
     )
 
@@ -362,7 +442,7 @@ test('①②③ 真实 ClientModuleSystem 装配编译产物 lib/client.js：导
     assert.equal(host.slots.entries(RESEARCH_HUB_PANEL_SLOT).length, 1, 'HMR 重载后主面板槽位必须恰好为 1（零重复）')
     await fiber2.dispose()
 
-    assert.deepEqual(host.internalErrors, [], `HMR 周期不得出现 Cordis internal/error：${String(host.internalErrors[0] ?? '')}`)
+    assert.deepEqual(host.internalErrors, [], `HMR 周期不得出现 Cordis internal/error：${host.internalErrors[0] ?? ''}`)
     assert.deepEqual(bootWarnings, [], `整场装配与 HMR 不得出现任何 web boot: warning：${bootWarnings.join('; ')}`)
     host.remoteMock.assertNoUnmatched()
   } finally {
@@ -391,7 +471,7 @@ window.__ModuleLoader__.load({
 
 test('⑤ 真实 ui-sidebar-right 引擎与 createRightbarNav：preferNewPane split() 去重 + 浮动窗全屏保护（BUG-715 / BUG-716）', async () => {
   const host = await createFullClientHost()
-  const sessionId = /** @type {any} */ ('sess-real-sr')
+  const sessionId = SessionId('sess-real-sr')
   try {
     const fiber = host.rawCtx.plugin({ inject: [...sourceClientEntry.inject], apply: sourceClientEntry.apply })
     await fiber.await()
@@ -404,27 +484,27 @@ test('⑤ 真实 ui-sidebar-right 引擎与 createRightbarNav：preferNewPane sp
     srStore.actions.setExpanded(sessionId, true)
 
     const nav = createRightbarNav(
-      /** @type {any} */ (host.sidebarRight),
+      host.sidebarRight,
       { openSession: () => {} },
       () => {},
     )
     try {
       // 1. 首次显性化 research-status 页签
       nav.revealStatusTab(sessionId)
-      const firstTabs = host.sidebarRight.tabsIn(sessionId).filter((t) => t.kind === RESEARCH_STATUS_TAB_KIND)
+      const firstTabs = host.sidebarRight.tabsIn(sessionId).filter(t => t.kind === RESEARCH_STATUS_TAB_KIND)
       assert.equal(firstTabs.length, 1, '首次 revealStatusTab 应在真实 SidebarRightStore 打开 1 个 research-status 页签')
 
       // 2. preferNewPane=true：在真实 split() 下将已有页签迁至新分屏且保持唯一去重（BUG-715）
       nav.revealStatusTab(sessionId, { preferNewPane: true })
-      const afterSplitTabs = host.sidebarRight.tabsIn(sessionId).filter((t) => t.kind === RESEARCH_STATUS_TAB_KIND)
+      const afterSplitTabs = host.sidebarRight.tabsIn(sessionId).filter(t => t.kind === RESEARCH_STATUS_TAB_KIND)
       assert.equal(afterSplitTabs.length, 1, 'preferNewPane 分屏后不得出现重复 research-status 页签')
       const layout = srStore.getSnapshot().bySession[sessionId]?.layout
-      const dockPanes = Object.values(layout?.nodes ?? {}).filter((n) => n.kind === 'pane')
+      const dockPanes = Object.values(layout?.nodes ?? {}).filter(n => n.kind === 'pane')
       assert.ok(dockPanes.length >= 2, `preferNewPane 应真正触发 split() 产生 >=2 个停靠窗格（实测 ${dockPanes.length}）`)
 
       // 3. 再次 revealStatusTab 仅聚焦，不复制页签
       nav.revealStatusTab(sessionId)
-      const refocusedTabs = host.sidebarRight.tabsIn(sessionId).filter((t) => t.kind === RESEARCH_STATUS_TAB_KIND)
+      const refocusedTabs = host.sidebarRight.tabsIn(sessionId).filter(t => t.kind === RESEARCH_STATUS_TAB_KIND)
       assert.equal(refocusedTabs.length, 1, '再次 revealStatusTab 必须聚焦唯一既有页签，零重复')
 
       // 4. DockKit 浮动窗与停靠全屏保护（BUG-716）
@@ -455,11 +535,27 @@ test('⑤ 真实 ui-sidebar-right 引擎与 createRightbarNav：preferNewPane sp
   }
 })
 
+type PatchList = NonNullable<Parameters<typeof applyEntryPatches>[1]>
+type PatchItem = PatchList[number]
+type EntryList = ReturnType<typeof applyEntryPatches>
+
+function isPatchItem(value: unknown): value is PatchItem {
+  return typeof value === 'object' && value !== null
+}
+
+function isPatchArray(value: unknown): value is PatchList {
+  return Array.isArray(value) && value.every(isPatchItem)
+}
+
+function isEntryList(value: unknown): value is EntryList {
+  return Array.isArray(value) && value.every((item): item is EntryList[number] => typeof item === 'object' && item !== null)
+}
+
 /** 按包真实 `base + web-app + cordis.patch.yml` 规则筛选活跃浏览器插件行并并入本包。 */
 function composeRealPackBrowserRoster() {
-  const loadPatch = (/** @type {string} */ filePath) => {
+  const loadPatch = (filePath: string): PatchList => {
     const parsed = yaml.load(readFileSync(filePath, 'utf8'), { schema: entryListSchema })
-    if (!Array.isArray(parsed)) throw new Error(`expected patch array in ${filePath}`)
+    if (!isPatchArray(parsed)) throw new Error(`expected patch array in ${filePath}`)
     return parsed
   }
   const merged = applyEntryPatches([], [
@@ -467,19 +563,21 @@ function composeRealPackBrowserRoster() {
     ...loadPatch(join(ROOT, 'vendor', 'dsh', 'packages', 'bundle', 'web-app', 'cordis.patch.yml')),
     ...loadPatch(join(PACK_DIR, 'cordis.patch.yml')),
   ], () => {})
-  /** @param {any[]} entries @param {boolean} [inheritedDisabled] @returns {Array<{ name?: unknown, disabled: boolean }>} */
-  const flatten = (entries, inheritedDisabled = false) => entries.flatMap((entry) => {
+  const flatten = (
+    entries: EntryList,
+    inheritedDisabled = false,
+  ): Array<{ readonly name: string; readonly disabled: boolean }> => entries.flatMap((entry) => {
     const disabled = inheritedDisabled || entry.disabled === true
-    if (entry.group === true && Array.isArray(entry.config)) return flatten(entry.config, disabled)
+    if (entry.group === true && isEntryList(entry.config)) return flatten(entry.config, disabled)
     return [{ name: entry.name, disabled }]
   })
   const disabledNames = new Set(
     flatten(merged)
-      .filter((entry) => entry.disabled && typeof entry.name === 'string')
-      .map((entry) => /** @type {string} */ (entry.name)),
+      .filter(entry => entry.disabled && typeof entry.name === 'string')
+      .map(entry => entry.name),
   )
   assert.ok(webApp.rows.length >= 70, `上游 webApp roster 规模应 >=70 行（实测 ${webApp.rows.length}）`)
-  const activeWebRows = webApp.rows.filter((row) => !disabledNames.has(row.name))
+  const activeWebRows = webApp.rows.filter(row => !disabledNames.has(row.name))
   return ClientRoster.of([
     ...activeWebRows,
     {
@@ -490,14 +588,13 @@ function composeRealPackBrowserRoster() {
   ])
 }
 
-test('⑥ 真宿主 TestClient + webApp 共存（全部活跃插件 + reload + staticAccessPlugin 只读 + contextMenuHook）', async () => {
+test('⑥ 真宿主 TestClient + webApp 共存（全部活跃插件 + reload + staticAccessPlugin 只读 + contextMenuHook）', { timeout: 120_000 }, async () => {
   const roster = composeRealPackBrowserRoster()
   assert.ok(roster.rows.length >= 45, `并入本包后的组合浏览器 roster 应 >=45 行（实测 ${roster.rows.length}）`)
 
   // 1. 全员共存 + DOM 挂载 + 包级热重载（allowInactiveEntries=false 严格全激活）
   const mock = RemoteMock.create().load(remoteDefaultResponses)
-  /** @type {TestClient | undefined} */
-  let client
+  let client: TestClient | undefined
   try {
     await act(async () => {
       client = await TestClient.start(
@@ -507,10 +604,11 @@ test('⑥ 真宿主 TestClient + webApp 共存（全部活跃插件 + reload + s
       )
       await client.flush()
     })
-    assert.ok(client, 'TestClient 必须启动成功')
+    assert.ok(client !== undefined, 'TestClient 必须启动成功')
     assert.equal(client.connection.state.getSnapshot(), 'connected', 'TestClient 连接必须进入 connected')
-    const slots = /** @type {any} */ (client.ctx.get('slots'))
-    const srTabs = /** @type {any} */ (client.ctx.get('sidebarRightTabs'))
+    const slots = client.ctx.get('slots')
+    assert.ok(slots !== undefined, 'TestClient slots 服务必须就绪')
+    const srTabs = client.ctx.get('sidebarRightTabs')
     assert.equal(slots.entries(RESEARCH_SIDEBAR_SLOT).length, 1, '真宿主中本包 sidebar 壳必须唯一接管')
     assert.equal(slots.entries(RESEARCH_SIDEBAR_WORKSPACES_SLOT).length, 2, '真宿主中本包与 ui-workspace 共存但由 priority:-1 胜出')
     assert.ok(srTabs?.get(RESEARCH_STATUS_TAB_KIND), '真宿主中 research-status 页签必须注册到位')
@@ -528,8 +626,7 @@ test('⑥ 真宿主 TestClient + webApp 共存（全部活跃插件 + reload + s
 
   // 2. staticAccessPlugin 只读授权切换（BUG-721）：拒 session/create 与 workspace/create，整壳仍正常激活
   const readOnlyMock = RemoteMock.create().load(remoteDefaultResponses)
-  /** @type {TestClient | undefined} */
-  let readOnlyClient
+  let readOnlyClient: TestClient | undefined
   try {
     await act(async () => {
       readOnlyClient = await TestClient.start(
@@ -538,34 +635,53 @@ test('⑥ 真宿主 TestClient + webApp 共存（全部活跃插件 + reload + s
         {
           mount: true,
           awaitConnected: true,
-          access: (action) => action !== 'session/create' && action !== 'workspace/create',
+          access: action => action !== 'session/create' && action !== 'workspace/create',
         },
       )
       await readOnlyClient.flush()
     })
-    assert.ok(readOnlyClient, 'readOnlyClient 必须启动成功')
-    const remoteAccess = /** @type {any} */ (readOnlyClient.ctx.get('remoteAccess'))
+    assert.ok(readOnlyClient !== undefined, 'readOnlyClient 必须启动成功')
+    const remoteAccess = readOnlyClient.ctx.get('remoteAccess')
+    assert.ok(remoteAccess !== undefined, 'remoteAccess 服务必须就绪')
     assert.equal(
-      remoteAccess.source('global', '', 'session/create').getSnapshot(),
+      remoteAccess.source('session', '', 'session/create').getSnapshot(),
       false,
       'staticAccessPlugin 必须真实收紧 session/create 为只读（BUG-721）',
     )
     assert.equal(
-      remoteAccess.source('global', '', 'session/list').getSnapshot(),
+      remoteAccess.source('session', '', 'session/list').getSnapshot(),
       true,
       '只读策略下 session/list 仍须放行',
     )
+    let deniedGlobalRan = false
+    let allowedGlobalRan = false
+    const stopDenied = remoteAccess.whenAccess('session/create', () => {
+      deniedGlobalRan = true
+      return () => {}
+    })
+    const stopAllowed = remoteAccess.whenAccess('session/list', () => {
+      allowedGlobalRan = true
+      return () => {}
+    })
+    await readOnlyClient.flush()
+    assert.equal(deniedGlobalRan, false, 'staticAccessPlugin whenAccess 必须拒绝 session/create')
+    assert.equal(allowedGlobalRan, true, 'staticAccessPlugin whenAccess 必须放行 session/list')
+    stopDenied()
+    stopAllowed()
   } finally {
     await readOnlyClient?.dispose()
   }
 
   // 3. 生产右键手势适配器 contextMenuHook（BUG-706/718）正反控制
-  /** @type {Array<{ target: any, point: { x: number, y: number } }>} */
-  const opened = []
-  const hook = contextMenuHook((target, point) => { opened.push({ target, point }) })
-  const props = hook().getTriggerProps(/** @type {any} */ ({ kind: 'session', value: 'sess-ctx-1' }))
-  const fakeTargetEl = { focus() {}, getBoundingClientRect: () => ({ left: 0, bottom: 0 }) }
-  const fakeEvent = /** @type {any} */ ({
+  type TestContextTarget = { readonly kind: 'session'; readonly value: string }
+  const opened: Array<{ readonly target: TestContextTarget; readonly point: MenuPoint }> = []
+  const hook = contextMenuHook<TestContextTarget>((target, point) => { opened.push({ target, point }) })
+  const props = hook().getTriggerProps({ kind: 'session', value: 'sess-ctx-1' })
+  const fakeTargetEl = stubAs<EventTarget & HTMLElement>({
+    focus() {},
+    getBoundingClientRect: () => stubAs<DOMRect>({ left: 0, bottom: 0 }),
+  })
+  const fakeEvent = stubAs<React.MouseEvent<HTMLElement>>({
     type: 'contextmenu',
     button: 2,
     clientX: 128,
@@ -580,8 +696,8 @@ test('⑥ 真宿主 TestClient + webApp 共存（全部活跃插件 + reload + s
   assert.equal(opened.length, 1, 'contextMenuHook 必须通过生产 pointer 处理器捕获右键目标与坐标')
   assert.deepEqual(opened[0], { target: { kind: 'session', value: 'sess-ctx-1' }, point: { x: 128, y: 256 } })
 
-  const failLoudHook = contextMenuHook()
-  const failProps = failLoudHook().getTriggerProps(/** @type {any} */ ({ kind: 'session', value: 'sess-fail' }))
+  const failLoudHook = contextMenuHook<TestContextTarget>()
+  const failProps = failLoudHook().getTriggerProps({ kind: 'session', value: 'sess-fail' })
   assert.throws(
     () => failProps.onContextMenu?.({ ...fakeEvent, defaultPrevented: false }),
     /Unexpected context menu/,

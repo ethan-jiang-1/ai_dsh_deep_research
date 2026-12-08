@@ -182,7 +182,7 @@ async function runSingleTrial(runIndex) {
     (error) => { failures.push(`${label}: ${error.message}`); console.log(`  [run ${runIndex}] FAIL ${label}: ${error.message}`); },
   );
 
-  PORT = await prepareProbePort(PORT, { label: `discipline-probe#r${runIndex}` });
+  PORT = await prepareProbePort(PORT, `discipline-probe#r${runIndex}`);
   const booted = await boot();
   const { token } = booted;
   try {

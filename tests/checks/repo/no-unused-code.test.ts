@@ -15,7 +15,7 @@
 // - 导出声明不在此列（公共面可能被未来消费者使用，是否死导出归 review）；
 // - 有副作用的未使用初始化（如 `const x = sideEffect()`）会先被点名，清理时必须人工确认，
 //   不能盲删——本测试证明“没被引用”，不证明“删了无行为变化”。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import { dirname, join, relative } from 'node:path'
@@ -32,7 +32,7 @@ const SCOPES = [
 ]
 const SKIP_DIRS = new Set(['node_modules', '.git', 'fixtures', '_tmp'])
 
-function sourceFiles(dir, out = []) {
+function sourceFiles(dir: string, out: string[] = []): string[] {
   for (const ent of readdirSync(dir, { withFileTypes: true })) {
     if (ent.name.startsWith('.')) continue
     const path = join(dir, ent.name)
@@ -45,15 +45,15 @@ function sourceFiles(dir, out = []) {
   return out
 }
 
-function kindOf(file) {
+function kindOf(file: string): ts.ScriptKind {
   return file.endsWith('.tsx') ? ts.ScriptKind.TSX : file.endsWith('.ts') ? ts.ScriptKind.TS : ts.ScriptKind.JS
 }
 
 /** @returns {{imports: string[], declarations: string[]}} names with zero references */
-function unusedIn(file, text) {
+function unusedIn(file: string, text: string): { imports: string[]; declarations: string[] } {
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, kindOf(file))
-  const importNames = new Set()
-  const localDeclarations = new Set()
+  const importNames = new Set<string>()
+  const localDeclarations = new Set<string>()
   for (const statement of source.statements) {
     if (ts.isImportDeclaration(statement) && statement.importClause) {
       const clause = statement.importClause
@@ -63,7 +63,8 @@ function unusedIn(file, text) {
         else for (const element of clause.namedBindings.elements) importNames.add(element.name.text)
       }
     }
-    const exported = statement.modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword) === true
+    const exported = ts.canHaveModifiers(statement)
+      && (ts.getModifiers(statement)?.some(m => m.kind === ts.SyntaxKind.ExportKeyword) === true)
     if (exported) continue
     if (ts.isFunctionDeclaration(statement) && statement.name) localDeclarations.add(statement.name.text)
     if ((ts.isClassDeclaration(statement) || ts.isInterfaceDeclaration(statement)
@@ -76,22 +77,22 @@ function unusedIn(file, text) {
       }
     }
   }
-  const counts = new Map()
-  const visit = (node) => {
+  const counts = new Map<string, number>()
+  const visit = (node: ts.Node): void => {
     if (ts.isImportDeclaration(node)) return
     if (ts.isIdentifier(node)) counts.set(node.text, (counts.get(node.text) ?? 0) + 1)
     ts.forEachChild(node, visit)
   }
   visit(source)
-  const imports = [...importNames].filter((name) => (counts.get(name) ?? 0) === 0).sort()
+  const imports = [...importNames].filter(name => (counts.get(name) ?? 0) === 0).sort()
   const declarations = [...localDeclarations]
-    .filter((name) => (counts.get(name) ?? 0) <= 1)
+    .filter(name => (counts.get(name) ?? 0) <= 1)
     .sort()
   return { imports, declarations }
 }
 
 test('减法契约：未使用 import / 未导出顶层声明的引用数为零', () => {
-  const files = SCOPES.flatMap((scope) => sourceFiles(scope))
+  const files = SCOPES.flatMap(scope => sourceFiles(scope))
   assert.ok(files.length >= 80, `防空语料：只扫到 ${files.length} 个源文件（范围收窄了？）`)
   const problems = []
   for (const file of files) {

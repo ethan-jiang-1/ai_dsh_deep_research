@@ -1,8 +1,8 @@
 // method-draft 解析回归（keyless）：方法编辑输出契约 → 页面回填的唯一入口。
 // 判据：只取最后一个完整围栏；标题/四标签/来源/默认标记都按 library-fold 折；坏块不猜。
-import test from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { coachPatchAppliesToDraft, mergeCoachDraft, parseMethodDraft } from '../../../../packages/deep-research-pack/src/lib/method-library/method-draft.ts'
+import { coachPatchAppliesToDraft, mergeCoachDraft, parseMethodDraft, type DraftField } from '../../../../packages/deep-research-pack/src/lib/method-library/method-draft.ts'
 
 const ENTRY = `## 机房选型尽调（2026-10-28，对话）
 - 找来源: 官方定价页与公告优先，厂商自述标“自述”
@@ -32,7 +32,7 @@ test('无围栏 / 未闭合围栏 → null（不猜半截内容）', () => {
 })
 
 test('〔默认偏好〕与空字段按库格式折出', () => {
-  const entry = parseMethodDraft(`\`\`\`method-draft\n## 事实核查（2026-10-28，对话）〔默认偏好〕\n- 找来源: 官方源\n- 怎么核实: （待定）\n- 报告怎么写: （待定）\n- 不承诺: 不承诺覆盖非公开信息\n\`\`\``)
+  const entry = parseMethodDraft('```method-draft\n## 事实核查（2026-10-28，对话）〔默认偏好〕\n- 找来源: 官方源\n- 怎么核实: （待定）\n- 报告怎么写: （待定）\n- 不承诺: 不承诺覆盖非公开信息\n```')
   assert.equal(entry?.isDefault, true)
   assert.equal(entry?.sections.verify, null)
   assert.equal(entry?.sections.source, '官方源')
@@ -49,10 +49,11 @@ test('merge：手改字段永远以用户为准，其余取 coach 新值', () =>
   const state = {
     name: '用户改过的名字',
     sections: { source: '用户手改的来源', verify: null, report: null, limit: null },
-    manual: new Set(['name', 'source']),
+    manual: new Set<DraftField>(['name', 'source']),
     base,
   }
   const next = parseMethodDraft(`\`\`\`method-draft\n${ENTRY.replace('官方定价页与公告优先，厂商自述标“自述”', '官方定价页、公告、更新日志优先').replace('机房选型尽调', '机房选型尽调 v2')}\n\`\`\``)
+  assert.ok(next !== null)
   const merged = mergeCoachDraft(state, next)
   assert.equal(merged.name, '用户改过的名字')
   assert.equal(merged.sections.source, '用户手改的来源')
@@ -64,12 +65,14 @@ test('merge：手改字段永远以用户为准，其余取 coach 新值', () =>
 test('merge：activeField = 相对上一轮 coach 草稿刚变化的第一格', () => {
   const base = parseMethodDraft(`\`\`\`method-draft\n${ENTRY}\n\`\`\``)
   const next = parseMethodDraft(`\`\`\`method-draft\n${ENTRY.replace('不做价格预测；不给厂商排名', '不做价格预测；不给厂商排名；不覆盖非公开信息')}\n\`\`\``)
+  assert.ok(next !== null)
   const merged = mergeCoachDraft({ name: '', sections: { source: null, verify: null, report: null, limit: null }, manual: new Set(), base }, next)
   assert.equal(merged.activeField, 'limit')
 })
 
 test('merge：base 为 null 时 activeField = 第一格非空字段（首轮定位）', () => {
   const next = parseMethodDraft(`\`\`\`method-draft\n${ENTRY}\n\`\`\``)
+  assert.ok(next !== null)
   const merged = mergeCoachDraft({ name: '', sections: { source: null, verify: null, report: null, limit: null }, manual: new Set(), base: null }, next)
   assert.equal(merged.activeField, 'source')
 })
@@ -87,6 +90,7 @@ test('coach patch applies only to its turn base or the last accepted patch revis
 // 红配方：去掉 lockName 分支 → merged.name 被改写为 '机房选型尽调 v2'。
 test('BUG-598 merge：lockName=true 时忽略 coach 草稿新名称并保持原名', () => {
   const next = parseMethodDraft(`\`\`\`method-draft\n${ENTRY.replace('机房选型尽调', '机房选型尽调 v2')}\n\`\`\``)
+  assert.ok(next !== null)
   const merged = mergeCoachDraft({
     name: '机房选型尽调',
     lockName: true,

@@ -27,7 +27,7 @@ D40 把资产（手册/NODES/判型库/run 模板）收进 pack `content/` 后�
   从历史找回，不追溯改写）。
 - **机械断言住 verify 门禁**：`secrets-untracked` 加宽「tracked 清单零 `research-workspace/` 项」
   （失败对象 + 规则 + 修正入口；红证 = 注入案例 `secrets-untracked-workspace-leak`）。
-  初稿曾把断言写进 tests/checks/repo/docs-consistency.test.mjs（git ls-files），被 layering
+  初稿曾把断言写进 tests/checks/repo/docs-consistency.test.ts（git ls-files），被 layering
   守卫拦下（tests/ 层禁 spawnSync/child_process，BUG-010）——git 态断言归 judge 面，
   keyless 纯 fs 面只保布局枚举。
 - **同变更同步**：边界正本 [git-boundary.md](../../../docs/contracts/git-boundary.md)

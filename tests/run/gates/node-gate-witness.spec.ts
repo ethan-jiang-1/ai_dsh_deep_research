@@ -8,7 +8,7 @@
 // 夹具形状的来源：真实语料（2026-10-23 清点 1831 条日志）——presented 147 条、user-question-reply
 // 20 条；reply 正文是 `{answers:[{id,selected:[…]}]}`（不是顶层 selected），外层是
 // `agent/inbox/spliced → inserted[].source.kind`。此处保留真实形状，防实现只认自造简形。
-import test from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -18,7 +18,7 @@ import { hitl2RowGate, isHitl2Mention, presentGate } from '../../../checks/lib/s
 import { deriveAnchors } from '../../../packages/deep-research-pack/src/lib/events/hitl-fold.ts'
 import { closingProvenanceRow } from '../../../checks/lib/shared/hitl-provenance.mjs'
 
-const makeRoot = (tag) => {
+const makeRoot = (tag: string) => {
   const base = realpathSync(tmpdir())
   const dir = mkdtempSync(join(base, `dsh-${tag}-`))
   return { base, dir, cleanup: () => {
@@ -27,7 +27,7 @@ const makeRoot = (tag) => {
   } }
 }
 
-const writeBundle = (root, slug = 'x') => {
+const writeBundle = (root: string, slug = 'x') => {
   const b = join(root, `drt_${slug}`)
   mkdirSync(join(b, 'final'), { recursive: true })
   writeFileSync(join(b, 'run.md'), '# Run\n\n- contract: 2026-10-23\n- phase: delivery\n- next: present\n')
@@ -40,11 +40,11 @@ const writeBundle = (root, slug = 'x') => {
 
 // 事件时间：契约日 2026-10-23 之后，保证 epoch 判据不误伤正常夹具。
 const T = Date.parse('2026-10-23T10:00:00+08:00')
-const at = (obj, time = T) => JSON.stringify({ ...obj, time })
+const at = (obj: Record<string, unknown>, time = T) => JSON.stringify({ ...obj, time })
 const head = (preset = 'lead', depth = 0) => at({ type: 'session', version: 4, id: 's', cwd: '/x', delegationDepth: depth, agentPreset: preset })
 // 绑定信号：本 run 的 lead 写过 drt_<slug>/（bundle-bind 写强信号；真实 run 必有）
 const bind = (slug = 'x') => at({ type: 'tool/call', data: { turn: 1, callId: 'w1', name: 'write', arguments: JSON.stringify({ file_path: `drt_${slug}/question.md`, content: '# Q' }) } })
-const ask = (slug = 'x') => at({ type: 'tool/call', data: { turn: 1, callId: 'ask1', name: 'ask_user_question', arguments: JSON.stringify({ questions: [{ id: 'hitl2_delivery', header: '交付审阅（HITL2）', question: `按现稿定稿？drt_${slug}` }] }) } })
+const ask = (slug: string | number = 'x') => at({ type: 'tool/call', data: { turn: 1, callId: 'ask1', name: 'ask_user_question', arguments: JSON.stringify({ questions: [{ id: 'hitl2_delivery', header: '交付审阅（HITL2）', question: `按现稿定稿？drt_${slug}` }] }) } })
 const reply = (label = '按现稿定稿（Recommended）', time = T + 60_000) => at({
   type: 'agent/inbox/spliced',
   data: { inserted: [{
@@ -59,17 +59,45 @@ const askResult = (label = '定稿（按现稿交付）(Recommended)', time = T 
   data: { turn: 1, step: 1, message: { role: 'tool', source: { kind: 'tool', callId: 'ask1' }, toolCallId: 'ask1', content: [{ type: 'text', text: JSON.stringify({ answers: [{ id: 'hitl2_delivery', selected: [label] }] }) }], isError: false, id: 'r1' } },
 }, time)
 
-const writeSession = (root, lines, name = 'session.v4.jsonl') => {
+const writeSession = (root: string, lines: string[], name = 'session.v4.jsonl') => {
   const dir = join(root, 'sessions', 'sess')
   mkdirSync(dir, { recursive: true })
   writeFileSync(join(dir, name), [head(), ...lines].join('\n') + '\n')
   return join(root, 'sessions')
 }
-const writeSessionAt = (root, lines, { preset = 'lead', depth = 0, name = 'session.v4.jsonl' } = {}) => {
+const writeSessionAt = (root: string, lines: string[], { preset = 'lead', depth = 0, name = 'session.v4.jsonl' }: { preset?: string; depth?: number; name?: string } = {}) => {
   const dir = join(root, 'sessions', `${name}-dir`)
   mkdirSync(dir, { recursive: true })
   writeFileSync(join(dir, name), [head(preset, depth), ...lines].join('\n') + '\n')
   return join(root, 'sessions')
+}
+
+interface WitnessPresentedEvent {
+  readonly version: number | null
+  readonly callId: unknown
+}
+
+interface WitnessReplyEvent {
+  readonly label: string
+  readonly proxy: boolean
+}
+
+function firstPresentedEvent(raw: unknown): WitnessPresentedEvent {
+  assert.ok(Array.isArray(raw) && raw.length > 0)
+  const first: unknown = raw[0]
+  assert.ok(typeof first === 'object' && first !== null)
+  const version = 'version' in first && (typeof first.version === 'number' || first.version === null) ? first.version : null
+  const callId = 'callId' in first ? first.callId : undefined
+  return { version, callId }
+}
+
+function firstReplyEvent(raw: unknown): WitnessReplyEvent {
+  assert.ok(Array.isArray(raw) && raw.length > 0)
+  const first: unknown = raw[0]
+  assert.ok(typeof first === 'object' && first !== null)
+  assert.ok('label' in first && typeof first.label === 'string')
+  assert.ok('proxy' in first && typeof first.proxy === 'boolean')
+  return { label: first.label, proxy: first.proxy }
 }
 
 test('presentedInLogs 只认 lead 日志的 deliverables/presented，路径精确到 drt_<slug>/final/vN', () => {
@@ -78,8 +106,9 @@ test('presentedInLogs 只认 lead 日志的 deliverables/presented，路径精�
     const sessions = writeSession(dir, [bind(), present()])
     const r = presentedInLogs(sessions, 'x')
     assert.equal(r.status, 'FOUND')
-    assert.equal(r.events[0].version, 1)
-    assert.equal(r.events[0].callId, 'p1')
+    const first = firstPresentedEvent(r.events)
+    assert.equal(first.version, 1)
+    assert.equal(first.callId, 'p1')
   } finally { cleanup() }
 })
 
@@ -143,6 +172,7 @@ test('presentGate：present 早于 HITL2 答复 → RED（事件链顺序不成�
     const sessions = writeSession(dir, [bind(), ask(), present('drt_x/final/v1.md', T + 10_000), reply('按现稿定稿（Recommended）', T + 60_000)])
     const r = presentGate(b, sessions, [])
     assert.equal(r.status, 'RED')
+    assert.ok(r.detail !== undefined)
     assert.match(r.detail, /HITL2|顺序|早于/)
   } finally { cleanup() }
 })
@@ -155,6 +185,7 @@ test('presentGate：present 早于契约纪元（旧 epoch 同名 run）→ RED�
     const sessions = writeSession(dir, [at({ type: 'tool/call', data: { name: 'write', arguments: JSON.stringify({ file_path: 'drt_x/question.md' }) } }, old), present('drt_x/final/v1.md', old)])
     const r = presentGate(b, sessions, [])
     assert.equal(r.status, 'RED')
+    assert.ok(r.detail !== undefined)
     assert.match(r.detail, /契约纪元|epoch|旧/)
   } finally { cleanup() }
 })
@@ -168,6 +199,7 @@ test('presentGate：整数契约（schema+created，无 contract）同样以下�
     const sessions = writeSession(dir, [at({ type: 'tool/call', data: { name: 'write', arguments: JSON.stringify({ file_path: 'drt_x/question.md' }) } }, old), present('drt_x/final/v1.md', old)])
     const r = presentGate(b, sessions, [])
     assert.equal(r.status, 'RED')
+    assert.ok(r.detail !== undefined)
     assert.match(r.detail, /契约纪元|epoch|旧/)
   } finally { cleanup() }
 })
@@ -180,6 +212,7 @@ test('presentGate：run.md 契约纪元非法 → RED（不无下界采信见证
     const sessions = writeSession(dir, [at({ type: 'tool/call', data: { name: 'write', arguments: JSON.stringify({ file_path: 'drt_x/question.md' }) } })])
     const r = presentGate(b, sessions, [])
     assert.equal(r.status, 'RED')
+    assert.ok(r.detail !== undefined)
     assert.match(r.detail, /契约纪元/)
   } finally { cleanup() }
 })
@@ -206,10 +239,11 @@ test('hitl2ReplyInLogs：callId 绑定 ask + reply，标签含定稿才算；代
     const sessions = writeSession(dir, [bind(), ask(), reply()])
     const r = hitl2ReplyInLogs(sessions, 'x')
     assert.equal(r.status, 'FOUND')
-    assert.match(r.replies[0].label, /定稿/)
-    assert.equal(r.replies[0].proxy, false)
+    const first = firstReplyEvent(r.replies)
+    assert.match(first.label, /定稿/)
+    assert.equal(first.proxy, false)
     const proxy = writeSession(dir, [bind(), ask(), reply('按现稿定稿（代理模拟）')])
-    assert.equal(hitl2ReplyInLogs(proxy, 'x').replies[0].proxy, true)
+    assert.equal(firstReplyEvent(hitl2ReplyInLogs(proxy, 'x').replies).proxy, true)
   } finally { cleanup() }
 })
 
@@ -275,6 +309,7 @@ test('presentGate：present 是 bundle 内绝对路径（vendor 真实语义）�
     const sessions = writeSession(dir, [bind(), present(join(b, 'final', 'v1.md'))])
     const r = presentGate(b, sessions, [])
     assert.equal(r.status, 'PASS')
+    assert.ok(r.detail !== undefined)
     assert.ok(r.detail.includes('drt_x/final/v1.md'), `detail 未归一化：${r.detail}`)
     assert.equal(r.detail.includes(dir), false, 'detail 不得回显本机绝对路径')
   } finally { cleanup() }
@@ -287,6 +322,7 @@ test('presentGate：present 指向 bundle 外 → RED（不可移交），且 de
     const sessions = writeSession(dir, [bind(), present(join(dir, 'elsewhere', 'drt_x', 'final', 'v1.md'))])
     const r = presentGate(b, sessions, [])
     assert.equal(r.status, 'RED')
+    assert.ok(r.detail !== undefined)
     assert.match(r.detail, /bundle 外/)
     assert.equal(r.detail.includes(dir), false, 'detail 不得回显本机绝对路径')
   } finally { cleanup() }
@@ -388,7 +424,7 @@ test('BUG-146 英文 HITL2 卡：门③认 id/英文选项，UI 判 pending', ()
     const r = hitl2RowGate(b, sessions)
     assert.equal(r.gate.status, 'PASS', JSON.stringify(r.gate))
     const anchors = deriveAnchors([JSON.parse(askEn)], { question: true, delivered: false })
-    assert.equal(anchors.find((a) => a.key === 'anchor-2')?.state, 'pending')
+    assert.equal(anchors.find(a => a.key === 'anchor-2')?.state, 'pending')
   } finally { cleanup() }
 })
 
@@ -425,6 +461,7 @@ test('BUG-156 版本配对：v2 在场而只 present v1 → RED（门②）', ()
     const sessions = writeSession(dir, [bind(), ask(), reply('按现稿定稿（Recommended）', T + 60_000), present('drt_x/final/v1.md', T + 120_000)])
     const r = presentGate(b, sessions, [])
     assert.equal(r.status, 'RED', JSON.stringify(r))
+    assert.ok(r.detail !== undefined)
     assert.match(r.detail, /最新版本|配对/)
 
     const v2 = writeSessionAt(dir, [bind(), ask(), reply(), present('drt_x/final/v2.md')], { name: 'session-v2.jsonl' })
@@ -460,6 +497,7 @@ test('presentGate：旧场 present 指向本 bundle 的 final/vN → PASS', () =
     })])
     const r = presentGate(b, sessions, [])
     assert.equal(r.status, 'PASS', r.detail)
+    assert.ok(r.detail !== undefined)
     assert.match(r.detail, /指向本 bundle/)
   } finally { cleanup() }
 })

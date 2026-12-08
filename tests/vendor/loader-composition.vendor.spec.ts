@@ -116,7 +116,7 @@ test('loader-composition ②：`disabled: true` 真的阻断挂载（出厂面�
   const { ctx } = await boot(['- id: method-library-tool', "  name: 'dsh-deep-research-pack/method-library-tool'", '  disabled: true'])
   onTestFinished(async () => { await ctx.fiber.dispose() })
 
-  const mounted = TOOL_NAMES.filter((toolName) => ctx.tools.get(toolName) !== undefined)
+  const mounted = TOOL_NAMES.filter(toolName => ctx.tools.get(toolName) !== undefined)
   assert.deepEqual(mounted, [],
     `被 disabled 的行仍挂载了贡献：${mounted.join(', ')}——`
     + 'bundle-composition 只证 patch 落到树上，本用例证「落上去的 disabled 真的阻断挂载」；两条都绿才算收窄有效')
@@ -132,12 +132,12 @@ test('loader-composition ③：条目 fiber 生命周期——dispose 该条目�
   onTestFinished(async () => { await ctx.fiber.dispose() })
 
   for (const toolName of TOOL_NAMES) assert.ok(ctx.tools.get(toolName), `前置：${toolName} 应已挂载`)
-  const target = entries().find((entry) => entry.options?.id === 'method-library-tool')
+  const target = entries().find(entry => entry.options?.id === 'method-library-tool')
   assert.ok(target?.fiber !== undefined, '未找到 cordis.yml 里声明的 method-library-tool 条目 fiber')
 
   await target.fiber.dispose()
 
-  const leaked = TOOL_NAMES.filter((toolName) => ctx.tools.get(toolName) !== undefined)
+  const leaked = TOOL_NAMES.filter(toolName => ctx.tools.get(toolName) !== undefined)
   assert.deepEqual(leaked, [], `dispose 条目 fiber 后仍有工具残留：${leaked.join(', ')}`)
   assert.equal(isProjectionActive(ctx.get('sessionProjections')!, PROJECTION_KEY), false,
     'dispose 条目 fiber 后投影仍处于活跃注册（refs > 0）')

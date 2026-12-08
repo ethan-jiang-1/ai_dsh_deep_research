@@ -98,7 +98,7 @@ class RecordingLlmAdapter extends LlmAdapter {
     this.requests = []
   }
 
-  resolveModel(provider: string, model: string) {
+  override resolveModel(provider: string, model: string) {
     return Promise.resolve({ provider, id: model, name: model })
   }
 
@@ -168,7 +168,7 @@ test('① dsh-tool-testkit + deep-research-guards：单调 guard 硬拦 Critic �
       },
       async execute(args) {
         writeExecuted += 1
-        return [{ type: 'text', text: `wrote ${String(args.file_path)}` }]
+        return [{ type: 'text', text: `wrote ${args.file_path}` }]
       },
     }))
     ctx.tools.register(defineContentToolFixture({
@@ -340,11 +340,11 @@ test('③ 真实 AgentLoop + real content/defaults/guards/methodTool：KV-Cache 
     withRogueTurn2: boolean,
   ) {
     const ctx = new Context()
-    const plugins: Record<'content' | 'defaults' | 'guards' | 'methodTool', Parameters<Context['plugin']>[0]> = {
-      content: { inject: [...contentInject], apply: contentApply },
-      defaults: { inject: [...defaultsInject], apply: defaultsApply },
-      guards: { inject: [...guardsInject], apply: guardsApply },
-      methodTool: { inject: [...methodToolInject], apply: methodToolApply },
+    const mountPlugin: Record<'content' | 'defaults' | 'guards' | 'methodTool', () => Promise<void>> = {
+      content: async () => { await ctx.plugin({ inject: [...contentInject], apply: contentApply }).await() },
+      defaults: async () => { await ctx.plugin({ inject: [...defaultsInject], apply: defaultsApply }).await() },
+      guards: async () => { await ctx.plugin({ inject: [...guardsInject], apply: guardsApply }).await() },
+      methodTool: async () => { await ctx.plugin({ inject: [...methodToolInject], apply: methodToolApply }).await() },
     }
     try {
       await mountAgentLoopTestDependencies(ctx, {
@@ -353,7 +353,7 @@ test('③ 真实 AgentLoop + real content/defaults/guards/methodTool：KV-Cache 
       })
       const harness = await mountAgentLoopTestHarness(ctx)
       for (const key of order) {
-        await ctx.plugin(plugins[key]).await()
+        await mountPlugin[key]()
       }
       const adapter = new RecordingLlmAdapter(script)
       ctx.llm.registerAdapter(['mock'], adapter)
@@ -362,7 +362,7 @@ test('③ 真实 AgentLoop + real content/defaults/guards/methodTool：KV-Cache 
         description: 'Return a deterministic fact for prefix stability testing.',
         parameters: { key: { type: 'string', required: true } },
         async execute(args) {
-          return [{ type: 'text', text: `fact:${String(args.key)}=42` }]
+          return [{ type: 'text', text: `fact:${args.key}=42` }]
         },
       }))
 
@@ -418,7 +418,7 @@ test('③ 真实 AgentLoop + real content/defaults/guards/methodTool：KV-Cache 
     const [req0, req1, req2] = forward.requests
     assert.ok(req0 && req1 && req2)
     assert.equal(Object.isFrozen(req0) && Object.isFrozen(req0.messages), true, 'RecordingLlmAdapter 捕获请求必须已深冻结')
-    const runtimeContextMsg = (req0.messages as Array<{ source?: { kind?: string } }>).find((m) => m?.source?.kind === 'runtime-context')
+    const runtimeContextMsg = (req0.messages as Array<{ source?: { kind?: string } }>).find(m => m?.source?.kind === 'runtime-context')
     assert.ok(runtimeContextMsg !== undefined, 'Step 0 必须物化 runtime-context 消息（承载 research:manual + research:defaults）')
     const prefixText = JSON.stringify(req0.messages.slice(0, 3))
     assert.match(prefixText, /Stable research persona prefix/)
@@ -429,7 +429,7 @@ test('③ 真实 AgentLoop + real content/defaults/guards/methodTool：KV-Cache 
     expectPrefixExtension(req1, req2)
 
     assert.ok(forward.rogueThrows > 0, '恶意观察者确实被触发并抛出异常')
-    const starts = forward.events.filter((e) => e.type === 'turn/start')
+    const starts = forward.events.filter(e => e.type === 'turn/start')
     const ends = forward.events.filter((e): e is Extract<(typeof forward.events)[number], { type: 'turn/end' }> => e.type === 'turn/end')
     assert.equal(starts.length, 2, '两回合应有 2 条 turn/start')
     assert.equal(ends.length, 2, '异常隔离生效：两回合必须全部收口 2 条 turn/end')
@@ -454,8 +454,8 @@ test('③ 真实 AgentLoop + real content/defaults/guards/methodTool：KV-Cache 
     )
     const revReq0 = reversed.requests[0]
     assert.ok(revReq0)
-    const stripMessageIds = (/** @type {unknown[]} */ msgs) => msgs.map((m) => {
-      const { id: _id, ...rest } = /** @type {Record<string, unknown>} */ (m)
+    const stripMessageIds = (msgs: readonly unknown[]) => msgs.map((m) => {
+      const { id: _id, ...rest } = m as Record<string, unknown>
       return rest
     })
     assert.deepEqual(
@@ -518,7 +518,7 @@ test('⑤ fetchWithFallback 两腿编排契约：禁用/本地失败回退/禁�
     fallbackOnStatus: [403, 502],
     apiKeyEnv: 'MOCK_FETCH_FALLBACK_KEY',
   }
-  const makeError = (msg: string, code: string, cause: unknown = undefined, statusCode: number | undefined = undefined) => {
+  const makeError = (msg: string, code: string, cause?: unknown, statusCode?: number  ) => {
     const err = new Error(msg) as Error & { code?: string; statusCode?: number; cause?: unknown }
     err.code = code
     if (statusCode !== undefined) err.statusCode = statusCode
@@ -553,11 +553,11 @@ test('⑤ fetchWithFallback 两腿编排契约：禁用/本地失败回退/禁�
     deadline: withDeadline,
     makeError,
     now: () => clock,
-    log: { info: (m) => logs.push(`info:${m}`), warn: (m) => logs.push(`warn:${m}`) },
+    log: { info: m => logs.push(`info:${m}`), warn: m => logs.push(`warn:${m}`) },
   }, settings, request)
   assert.match(rescued.body.content, /rescued body/)
   assert.match(rescued.body.content, /DeepSeek Fetch API/)
-  assert.ok(logs.some((line) => line.includes('event=fallback_ok') && line.includes('url=https://example.com/private/doc') && !line.includes('token=secret')))
+  assert.ok(logs.some(line => line.includes('event=fallback_ok') && line.includes('url=https://example.com/private/doc') && !line.includes('token=secret')))
 
   // 3. NEVER_FALLBACK_ERROR_CODES (WEB_SSRF_BLOCKED) -> 不走 api，直接原错上抛
   await assert.rejects(() => fetchWithFallback({
@@ -566,8 +566,8 @@ test('⑤ fetchWithFallback 两腿编排契约：禁用/本地失败回退/禁�
     deadline: withDeadline,
     makeError,
     now: () => 100,
-    log: { info: (m) => logs.push(m), warn: (m) => logs.push(m) },
-  }, settings, request), (err) => (err as { code?: unknown }).code === 'WEB_SSRF_BLOCKED')
+    log: { info: m => logs.push(m), warn: m => logs.push(m) },
+  }, settings, request), err => (err as { code?: unknown }).code === 'WEB_SSRF_BLOCKED')
 
   // 4. budget exhausted -> 不走 api
   let tBudget = 0
@@ -577,7 +577,7 @@ test('⑤ fetchWithFallback 两腿编排契约：禁用/本地失败回退/禁�
     deadline: withDeadline,
     makeError,
     now: () => tBudget,
-  }, settings, request), (err) => (err as { code?: unknown }).code === 'WEB_FETCH_TIMEOUT')
+  }, settings, request), err => (err as { code?: unknown }).code === 'WEB_FETCH_TIMEOUT')
 
   // 5. API key unavailable (api returns undefined)
   await assert.rejects(() => fetchWithFallback({
@@ -608,5 +608,5 @@ test('⑤ fetchWithFallback 两腿编排契约：禁用/本地失败回退/禁�
     deadline: withDeadline,
     makeError,
     now: () => 50,
-  }, settings, request, ac.signal), (err) => (err as { code?: unknown }).code === 'WEB_ABORTED')
+  }, settings, request, ac.signal), err => (err as { code?: unknown }).code === 'WEB_ABORTED')
 })

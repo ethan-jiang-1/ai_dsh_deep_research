@@ -39,7 +39,7 @@ Status: implemented
 **前置适配（实跑发现）**：无参实跑四支行为探针时，ambient `DSH_HOME=~/.dsh` 让它们 boot 平台
 home 后以 exit 1 崩——违反「未 source 自拒 exit 2」。加 `isDevHome` / `requireDevHome`
 （`env.mjs`）：只认 `runtime/harness-home` 或 `DSH_DEV_HOME` 隔离实例；ambient 平台 home → exit 2
-自拒，不 boot。直测 = `tests/run/channel/env-credentials.spec.mjs`。
+自拒，不 boot。直测 = `tests/run/channel/env-credentials.spec.ts`。
 
 ## Alternatives considered
 

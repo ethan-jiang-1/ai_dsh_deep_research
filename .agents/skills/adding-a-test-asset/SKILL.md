@@ -34,12 +34,12 @@ description: Use when adding a spec, check, smoke, probe, snapshot scenario, or 
 ## 二、五台阶：按"改的是什么"选台阶
 
 台阶**不是新的测试层**：1–3 落在 `pnpm test` 进程内，4 落在真 Loader / 真产物冒烟，5 落在快照车道。
-一个 `*.spec.mjs` 可以同时覆盖前三阶。
+一个 `*.spec.ts` / `*.spec.tsx` 可以同时覆盖前三阶。
 
 | 台阶 | 抓什么失败 | 本仓载体 | 反例（做了但不算） |
 |---|---|---|---|
 | ① 导出形态 | `export default` 混入让 Loader 丢掉整个命名空间 | [export-shape.vendor.spec](../../../tests/vendor/export-shape.vendor.spec.ts) · [pack 静态守卫](../../../tests/pack/contract/export-shape.spec.ts) | 只测 `apply` 的行为 |
-| ② 行为 / 谓词 | 逻辑、边界、错误路径、事件顺序 | `tests/<domain>/*.spec.mjs`；挂**真**依赖服务，只 stand-in 最外层（模型 adapter / 网络 / 时钟） | mock 掉全部依赖，只证明"桥能过字节" |
+| ② 行为 / 谓词 | 逻辑、边界、错误路径、事件顺序 | `tests/<domain>/*.spec.ts`；挂**真**依赖服务，只 stand-in 最外层（模型 adapter / 网络 / 时钟） | mock 掉全部依赖，只证明"桥能过字节" |
 | ③ 注册生命周期 | dispose 后贡献残留、服务 built-in 被误删 | [method-library-tool-hmr](../../../tests/pack/contract/method-library-tool-hmr.spec.ts) · [host-projection-plugin](../../../tests/pack/contract/host-projection-plugin.spec.ts) · [guards-effect](../../../tests/pack/guards/guards-effect.spec.ts) | 只测 register，不测 dispose |
 | ④ 真实组合 | 真 Loader / 真 YAML / 真产物下不工作 | 进程内：[loader-composition.vendor.spec](../../../tests/vendor/loader-composition.vendor.spec.ts) · 组合树：[bundle-composition.vendor.spec](../../../tests/vendor/bundle-composition.vendor.spec.ts) · 发布产物：`checks/smoke/*.entry.mjs` | 手搭 `ctx.plugin(...)` 当作组装证据 |
 | ⑤ 组装转录 | 模型可见 schema / prompt / 工具结果漂移 | [snapshots/replay/](../../../snapshots/README.md) + `snapshot-replay.entry` | 用单测断言字符串常量；refresh 不看 diff |
@@ -66,7 +66,7 @@ description: Use when adding a spec, check, smoke, probe, snapshot scenario, or 
 - 机械可判 → 注入回归，看到红，还原，把**原始输出**写进文件头的「负例留证」块（`guard-red-record` 会查这个块）。
 - 守卫具体事故（标题带 `BUG-nnn`）→ 同 diff 在 [guard-ledger](../../../tests/fixtures/guard-ledger/ledger.json) 入账
   （`guard-ledger.test` 双向对账）。
-- 新文件必过 `checkJs` 棘轮：新测试件**必须零类型诊断**（[tests-typecheck](../../../tests/checks/test-infra/tests-typecheck.test.mjs)）。
+- 严格 TS 收口：新测试件**必须零类型诊断**（[tsconfig.tests.json](../../../tsconfig.tests.json) / [tsconfig.tests.client.json](../../../tsconfig.tests.client.json)）。
 
 ## 五、分布自检与评审追问
 

@@ -4,25 +4,80 @@
 // 覆盖边界：行数恒等、AST 顶层 code 块正文行 100% 遮罩为空串、AST 顶层 ATX 标题行不被误伤。
 //
 // 红证：在 markdown-mask.ts 注释掉 fenced code 或 indented code 的 masked 返回 → 对应差分断言红并打印最小反例文档。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import fc from 'fast-check'
 import { fromMarkdown } from '../../../../checks/lib/test-infra/workspace-parsers.mjs'
 import { maskMarkdownLines } from '../../../../packages/deep-research-pack/src/lib/shared/markdown-mask.ts'
 
+interface MdastPositionPoint {
+  readonly line?: number
+}
+
+interface MdastNode {
+  readonly type: string
+  readonly position?: {
+    readonly start?: MdastPositionPoint
+    readonly end?: MdastPositionPoint
+  }
+}
+
+interface MdastRoot {
+  readonly children: readonly MdastNode[]
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function isUnknownArray(value: unknown): value is readonly unknown[] {
+  return Array.isArray(value)
+}
+
+function isMdastParser(fn: unknown): fn is (input: string) => unknown {
+  return typeof fn === 'function'
+}
+
+function parseLinePoint(raw: unknown): MdastPositionPoint | undefined {
+  if (!isRecord(raw)) return undefined
+  return typeof raw.line === 'number' ? { line: raw.line } : {}
+}
+
+function parseMdastNode(raw: unknown): MdastNode {
+  if (!isRecord(raw) || typeof raw.type !== 'string') throw new Error('invalid mdast node')
+  if (!isRecord(raw.position)) return { type: raw.type }
+  const start = parseLinePoint(raw.position.start)
+  const end = parseLinePoint(raw.position.end)
+  return {
+    type: raw.type,
+    position: {
+      ...(start === undefined ? {} : { start }),
+      ...(end === undefined ? {} : { end }),
+    },
+  }
+}
+
+function parseMarkdownAst(doc: string): MdastRoot {
+  const parser: unknown = fromMarkdown
+  if (!isMdastParser(parser)) throw new Error('fromMarkdown parser unavailable')
+  const astRaw = parser(doc)
+  if (!isRecord(astRaw) || !isUnknownArray(astRaw.children)) throw new Error('invalid mdast root')
+  return { children: astRaw.children.map(parseMdastNode) }
+}
+
 test('PBT + mdast 差分: 行数守恒 · 顶层 code 块全遮罩 · 顶层标题行零误伤', () => {
   const safeWord = fc.stringMatching(/^[a-zA-Z0-9]{2,10}$/)
   const blockArb = fc.oneof(
-    safeWord.map((w) => `# Title ${w}`),
-    safeWord.map((w) => `## Review ${w}\nreadiness: PASS`),
-    safeWord.map((w) => `Paragraph with \`<!-- ${w} -->\` and escaped \\<!-- ${w} -->`),
-    safeWord.map((w) => `Paragraph with inline <!-- drop ${w} --> kept-${w}`),
-    safeWord.map((w) => `<!--\nreadiness: FAIL ${w}\n-->`),
-    safeWord.map((w) => `\`\`\`md\n# Fake ${w}\nreadiness: FAIL\n\`\`\``),
-    safeWord.map((w) => `~~~\n<!-- ${w} -->\nreadiness: FAIL\n~~~`),
-    safeWord.map((w) => `    indented ${w}\n    readiness: FAIL`),
-    safeWord.map((w) => `> \`\`\`\n> fenced inside quote ${w}`),
-    safeWord.map((w) => `- \`\`\`\n  unclosed fence in list ${w}`),
+    safeWord.map(w => `# Title ${w}`),
+    safeWord.map(w => `## Review ${w}\nreadiness: PASS`),
+    safeWord.map(w => `Paragraph with \`<!-- ${w} -->\` and escaped \\<!-- ${w} -->`),
+    safeWord.map(w => `Paragraph with inline <!-- drop ${w} --> kept-${w}`),
+    safeWord.map(w => `<!--\nreadiness: FAIL ${w}\n-->`),
+    safeWord.map(w => `\`\`\`md\n# Fake ${w}\nreadiness: FAIL\n\`\`\``),
+    safeWord.map(w => `~~~\n<!-- ${w} -->\nreadiness: FAIL\n~~~`),
+    safeWord.map(w => `    indented ${w}\n    readiness: FAIL`),
+    safeWord.map(w => `> \`\`\`\n> fenced inside quote ${w}`),
+    safeWord.map(w => `- \`\`\`\n  unclosed fence in list ${w}`),
   )
 
   fc.assert(
@@ -32,7 +87,7 @@ test('PBT + mdast 差分: 行数守恒 · 顶层 code 块全遮罩 · 顶层标�
       const masked = maskMarkdownLines(doc)
       assert.equal(masked.length, rawLines.length, '遮罩必须保持原始行数不变')
 
-      const ast = fromMarkdown(doc)
+      const ast = parseMarkdownAst(doc)
       for (const node of ast.children) {
         const startLine = node.position?.start?.line
         const endLine = node.position?.end?.line

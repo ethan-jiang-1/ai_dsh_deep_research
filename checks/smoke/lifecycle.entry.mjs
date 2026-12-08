@@ -85,7 +85,8 @@ const parsed = (() => {
 if (parsed !== undefined) {
   check('① parseMarketIndex 通过', true)
   check('① staged 索引无安装条目', parsed.plugins.length === 0, `plugins=${parsed.plugins.length}；npm 未发布时不得列 source=npm 条目`)
-  check('① staged 文案在场', /staged/i.test(String(parsed.description?.en ?? '')), String(parsed.description?.en ?? ''))
+  const descEn = typeof parsed.description === 'object' && parsed.description !== null ? String(parsed.description.en ?? '') : ''
+  check('① staged 文案在场', /staged/i.test(descEn), descEn)
 }
 
 // ② tarball 形状：locale/icon 在，sourcemap 不在（内容判据由 export-dist 与 pack-manifest 前置保证）。

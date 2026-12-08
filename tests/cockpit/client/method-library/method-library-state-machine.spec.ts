@@ -6,25 +6,37 @@
 //   3. edit 模式下名称只读锁定，coach 草稿合并（mergeCoachDraft）与 save 均绝不覆写既有 currentName；
 //   4. tool-result 权威回读在途时，交错 turn-end / refresh 合并等待，绝不中止或丢失 verified 结算（BUG-595）；
 //   5. sendCoach 断流/抛错/拒收后释放队列并保留编辑态 coach 句柄可重试（BUG-397 / BUG-596）。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { createElement, useRef } from 'react'
+import { createElement, useRef, type MutableRefObject } from 'react'
 import fc from 'fast-check'
-import { loadRtl, makeTranslator } from '../../client-dom-helpers.mjs'
+import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
+import { SessionId } from '@deepseek-ai/dsh-session/types'
+import { loadRtl, makeTranslator } from '../../client-dom-helpers.ts'
 import { zh } from '../../../../packages/deep-research-pack/src/client/locales.ts'
 import { useOperationQueue, useOperationQueueState } from '../../../../packages/deep-research-pack/src/client/method-library/useOperationQueue.ts'
 import { useDraftState } from '../../../../packages/deep-research-pack/src/client/method-library/useDraftState.ts'
-import { mergeCoachDraft } from '../../../../packages/deep-research-pack/src/lib/method-library/method-draft.ts'
+import { mergeCoachDraft, type DraftField } from '../../../../packages/deep-research-pack/src/lib/method-library/method-draft.ts'
 import { foldLibrary } from '../../../../packages/deep-research-pack/src/lib/method-library/library-fold.ts'
 import { methodLibrarySettlement } from '../../../../packages/deep-research-pack/src/lib/method-library/method-library-operation-state.ts'
+import type { MethodLibraryReadResult } from '../../../../packages/deep-research-pack/src/lib/method-library/method-library-read.ts'
+import type { LoadState, Segment } from '../../../../packages/deep-research-pack/src/client/method-library/model.ts'
 
-/** @typedef {import('../../../../vendor/dsh/packages/core/session/src/types.ts').SessionId} SessionId */
-/** @typedef {import('../../../../packages/deep-research-pack/src/lib/method-library/library-fold.ts').LibraryEntry} LibraryEntry */
-/** @typedef {import('../../../../packages/deep-research-pack/src/lib/method-library/method-library-read.ts').MethodLibraryReadResult} MethodLibraryReadResult */
-/** @typedef {import('../../../../packages/deep-research-pack/src/client/method-library/model.ts').Segment} Segment */
-/** @typedef {import('../../../../packages/deep-research-pack/src/client/method-library/model.ts').LoadState} LoadState */
+const sid = SessionId
 
-const tZh = makeTranslator(zh)
+const translateOf = (table: Record<string, string>): TranslateNS<'deepResearchPack'> => {
+  const base = makeTranslator(table)
+  return (key, params) => {
+    if (!params) return base(key)
+    const narrowed: Record<string, string | number> = {}
+    for (const [k, v] of Object.entries(params)) {
+      narrowed[k] = typeof v === 'string' || typeof v === 'number' ? v : String(v)
+    }
+    return base(key, narrowed)
+  }
+}
+
+const tZh = translateOf(zh)
 const BASE_LIBRARY = [
   '## 行业尽调',
   '- 找来源：财报与招股书',
@@ -50,9 +62,9 @@ test('M3 ① MethodLibrary 状态机：fast-check 随机交错 edit/save/cancel/
         report: fc.option(fc.string({ minLength: 1, maxLength: 16 }), { nil: null }),
         limit: fc.option(fc.string({ minLength: 1, maxLength: 16 }), { nil: null }),
       }),
-      fc.subarray(/** @type {const} */ (['source', 'verify', 'report', 'limit', 'name'])),
+      fc.subarray<DraftField>(['source', 'verify', 'report', 'limit', 'name']),
       (originalName, coachProposedName, coachSections, manualFields) => {
-        const manual = new Set(manualFields)
+        const manual = new Set<DraftField>(manualFields)
         const merged = mergeCoachDraft(
           {
             name: originalName,
@@ -71,10 +83,10 @@ test('M3 ① MethodLibrary 状态机：fast-check 随机交错 edit/save/cancel/
         )
         assert.equal(merged.name, originalName, 'edit 模式 lockName=true 时 coach 绝不得覆写方法名')
         assert.equal(merged.coachFields.has('name'), false, 'edit 锁名态 coachFields 不得标记 name')
-        for (const field of ['source', 'verify', 'report', 'limit']) {
-          const key = /** @type {'source' | 'verify' | 'report' | 'limit'} */ (field)
+        const oldSections = { source: '旧来源', verify: '旧核实', report: '旧报告', limit: '旧边界' } as const
+        for (const key of ['source', 'verify', 'report', 'limit'] as const) {
           if (manual.has(key)) {
-            assert.equal(merged.sections[key], { source: '旧来源', verify: '旧核实', report: '旧报告', limit: '旧边界' }[key], '手改字段必须永远以用户为准')
+            assert.equal(merged.sections[key], oldSections[key], '手改字段必须永远以用户为准')
           }
         }
       },
@@ -84,7 +96,7 @@ test('M3 ① MethodLibrary 状态机：fast-check 随机交错 edit/save/cancel/
 
   fc.assert(
     fc.property(
-      fc.constantFrom(/** @type {const} */ ('tool-success'), 'tool-error', 'turn-end', 'refresh'),
+      fc.constantFrom<'tool-success' | 'tool-error' | 'turn-end' | 'refresh'>('tool-success', 'tool-error', 'turn-end', 'refresh'),
       fc.boolean(),
       fc.boolean(),
       fc.boolean(),
@@ -106,9 +118,12 @@ test('M3 ① MethodLibrary 状态机：fast-check 随机交错 edit/save/cancel/
   const origConfirm = globalThis.window?.confirm
   if (typeof globalThis.window !== 'undefined') globalThis.window.confirm = () => true
 
-  /** @typedef {'beginEdit' | 'beginNew' | 'editSource' | 'saveOk' | 'saveReject' | 'saveThrow' | 'saveUncertain' | 'settleVerified' | 'settleTurnEndFirst' | 'cancel' | 'switchBuiltin' | 'refresh'} StepKind */
-  const stepArb = fc.constantFrom(
-    /** @type {StepKind} */ ('beginEdit'),
+  type StepKind =
+    | 'beginEdit' | 'beginNew' | 'editSource'
+    | 'saveOk' | 'saveReject' | 'saveThrow' | 'saveUncertain'
+    | 'settleVerified' | 'settleTurnEndFirst' | 'cancel' | 'switchBuiltin' | 'refresh'
+  const stepArb = fc.constantFrom<StepKind>(
+    'beginEdit',
     'beginNew',
     'editSource',
     'saveOk',
@@ -122,26 +137,35 @@ test('M3 ① MethodLibrary 状态机：fast-check 随机交错 edit/save/cancel/
     'refresh',
   )
 
+  interface StateMachineApi {
+    readonly queueState: ReturnType<typeof useOperationQueueState>
+    readonly draftApi: ReturnType<typeof useDraftState>
+    readonly queueApi: ReturnType<typeof useOperationQueue>
+    readonly coachIdRef: MutableRefObject<SessionId | null>
+    readonly coachReadyRef: MutableRefObject<boolean>
+  }
+
   try {
     await fc.assert(
       fc.asyncProperty(fc.array(stepArb, { minLength: 5, maxLength: 14 }), async (steps) => {
         let diskText = BASE_LIBRARY
-        /** @type {'ok' | 'reject' | 'throw' | 'uncertain'} */
-        let nextSendMode = 'ok'
-        /** @type {number} */
+        let nextSendMode: 'ok' | 'reject' | 'throw' | 'uncertain' = 'ok'
         let readDelayToggle = 0
-        /** @type {any} */
-        let api = null
+        const apiRef: { current: StateMachineApi | null } = { current: null }
+        const getApi = (): StateMachineApi => {
+          assert.ok(apiRef.current !== null)
+          return apiRef.current
+        }
 
         function Harness() {
           const queueState = useOperationQueueState()
-          const coachIdRef = useRef(/** @type {SessionId | null} */ (/** @type {unknown} */ ('coach-1')))
+          const coachIdRef = useRef<SessionId | null>(sid('coach-1'))
           const coachReadyRef = useRef(true)
           const coachRetryRef = useRef(false)
-          const activeTurnRef = useRef(/** @type {number | null} */ (null))
-          const segmentRef = useRef(/** @type {Segment} */ ('mine'))
-          const selectedNameRef = useRef(/** @type {string | null} */ ('行业尽调'))
-          const loadStateRef = useRef(/** @type {LoadState} */ ('ok'))
+          const activeTurnRef = useRef<number | null>(null)
+          const segmentRef = useRef<Segment>('mine')
+          const selectedNameRef = useRef<string | null>('行业尽调')
+          const loadStateRef = useRef<LoadState>('ok')
 
           const draftApi = useDraftState({
             t: tZh,
@@ -170,7 +194,7 @@ test('M3 ① MethodLibrary 状态机：fast-check 随机交错 edit/save/cancel/
           })
 
           const queueApi = useOperationQueue({
-            sessionId: /** @type {SessionId} */ (/** @type {unknown} */ ('s-1')),
+            sessionId: sid('s-1'),
             t: tZh,
             sendCoach: async () => {
               if (nextSendMode === 'throw') throw new Error('stream dropped')
@@ -178,11 +202,11 @@ test('M3 ① MethodLibrary 状态机：fast-check 随机交错 edit/save/cancel/
               if (nextSendMode === 'uncertain') return { ok: false, uncertain: true, detail: 'timeout' }
               return { ok: true }
             },
-            readLibrary: async (_sid, _path, signal) => {
+            readLibrary: async (_sid, _path, signal): Promise<MethodLibraryReadResult> => {
               readDelayToggle += 1
               if (readDelayToggle % 2 === 0) await Promise.resolve()
               if (signal.aborted) throw new Error('aborted')
-              return /** @type {MethodLibraryReadResult} */ ({ kind: 'ok', text: diskText })
+              return { kind: 'ok', text: diskText }
             },
             text: diskText,
             loadState: loadStateRef.current,
@@ -217,65 +241,64 @@ test('M3 ① MethodLibrary 状态机：fast-check 随机交错 edit/save/cancel/
             setPendingDelete: queueState.setPendingDelete,
           })
 
-          api = { queueState, draftApi, queueApi, coachIdRef, coachReadyRef }
+          apiRef.current = { queueState, draftApi, queueApi, coachIdRef, coachReadyRef }
           return null
         }
 
         const view = rtl.render(createElement(Harness))
         try {
-          for (let i = 0; i < steps.length; i += 1) {
-            const step = steps[i]
-            const pendingBefore = api.queueState.pendingOperationRef.current
+          for (const [i, step] of steps.entries()) {
+            const pendingBefore = getApi().queueState.pendingOperationRef.current
 
             if (step === 'beginEdit') {
               await rtl.act(async () => {
-                api.draftApi.beginEdit(baseEntry)
-                api.coachIdRef.current = 'coach-1'
-                api.coachReadyRef.current = true
+                getApi().draftApi.beginEdit(baseEntry)
+                getApi().coachIdRef.current = sid('coach-1')
+                getApi().coachReadyRef.current = true
               })
               if (pendingBefore !== null) {
-                assert.equal(api.queueState.pendingOperationRef.current, pendingBefore, '在途写操作期间 beginEdit 不得破坏 pendingOperation')
+                assert.equal(getApi().queueState.pendingOperationRef.current, pendingBefore, '在途写操作期间 beginEdit 不得破坏 pendingOperation')
               }
             } else if (step === 'beginNew') {
               await rtl.act(async () => {
-                api.draftApi.beginNew()
-                if (api.queueState.pendingOperationRef.current === null) {
-                  api.draftApi.startBlank()
-                  api.draftApi.onNameChange(`新方法${i}`)
-                  api.draftApi.updateSection('source', '官方财报')
-                  api.draftApi.updateSection('verify', '双向复核')
-                  api.draftApi.updateSection('report', '要点先行')
-                  api.draftApi.updateSection('limit', '不预测股价')
-                  api.coachIdRef.current = 'coach-1'
-                  api.coachReadyRef.current = true
+                getApi().draftApi.beginNew()
+                if (getApi().queueState.pendingOperationRef.current === null) {
+                  getApi().draftApi.startBlank()
+                  getApi().draftApi.onNameChange(`新方法${i}`)
+                  getApi().draftApi.updateSection('source', '官方财报')
+                  getApi().draftApi.updateSection('verify', '双向复核')
+                  getApi().draftApi.updateSection('report', '要点先行')
+                  getApi().draftApi.updateSection('limit', '不预测股价')
+                  getApi().coachIdRef.current = sid('coach-1')
+                  getApi().coachReadyRef.current = true
                 }
               })
             } else if (step === 'editSource') {
               await rtl.act(async () => {
-                api.draftApi.updateSection('source', `修订信源-${i}`)
+                getApi().draftApi.updateSection('source', `修订信源-${i}`)
               })
             } else if (step === 'saveOk' || step === 'saveReject' || step === 'saveThrow' || step === 'saveUncertain') {
               nextSendMode = step === 'saveOk' ? 'ok' : step === 'saveReject' ? 'reject' : step === 'saveThrow' ? 'throw' : 'uncertain'
               await rtl.act(async () => {
-                await api.queueApi.save(false)
+                await getApi().queueApi.save(false)
               })
               if (nextSendMode === 'throw' || nextSendMode === 'reject') {
                 if (pendingBefore === null) {
-                  assert.equal(api.queueState.pendingOperationRef.current, null, 'sendCoach 抛错或拒绝后不得残留 pendingOperation')
-                  assert.equal(api.queueState.sending, false, 'sendCoach 抛错或拒绝后 sending 不得卡死为 true（BUG-397）')
+                  assert.equal(getApi().queueState.pendingOperationRef.current, null, 'sendCoach 抛错或拒绝后不得残留 pendingOperation')
+                  assert.equal(getApi().queueState.sending, false, 'sendCoach 抛错或拒绝后 sending 不得卡死为 true（BUG-397）')
                 }
               }
-              if (nextSendMode === 'uncertain' && pendingBefore === null && api.queueState.pendingOperationRef.current !== null) {
-                assert.equal(api.queueState.sending, false, 'uncertain 后必须释放 sending 允许用户刷新确认')
-                assert.equal(api.queueState.operationUnknownRef.current, true)
+              if (nextSendMode === 'uncertain' && pendingBefore === null && getApi().queueState.pendingOperationRef.current !== null) {
+                assert.equal(getApi().queueState.sending, false, 'uncertain 后必须释放 sending 允许用户刷新确认')
+                assert.equal(getApi().queueState.operationUnknownRef.current, true)
               }
             } else if (step === 'settleVerified') {
-              const op = api.queueState.pendingOperationRef.current
+              const op = getApi().queueState.pendingOperationRef.current
               if (op !== null) {
                 // 让盘面达到预期并按 tool-result 权威结算
                 diskText = BASE_LIBRARY
-                if (op.expected.entries.length > 0) {
-                  diskText = op.expected.entries.map((/** @type {any} */ e) => [
+                if (op.expected.length > 0) {
+                  diskText = op.expected.map(e => [
                     `## ${e.name}`,
                     `- 找来源：${e.sections.source ?? '财报'}`,
                     `- 怎么核实：${e.sections.verify ?? '核验'}`,
@@ -285,60 +308,63 @@ test('M3 ① MethodLibrary 状态机：fast-check 随机交错 edit/save/cancel/
                   ].join('\n')).join('\n')
                 }
                 await rtl.act(async () => {
-                  const p1 = api.queueApi.settleOperation(op, {
+                  const p1 = getApi().queueApi.settleOperation(op, {
                     kind: 'tool-result',
                     failed: false,
                     result: { operationId: op.operationId, action: op.action, name: op.name, payloadHash: op.payloadHash },
                   })
                   // 同时并发交错一个 turn-end（BUG-595：不得中止 tool-result 权威回读）
-                  const p2 = api.queueApi.settleOperation(op, { kind: 'turn-end' })
+                  const p2 = getApi().queueApi.settleOperation(op, { kind: 'turn-end' })
                   await Promise.all([p1, p2])
                 })
-                assert.equal(api.queueState.pendingOperationRef.current, null, '权威 tool-result 结算后必须清空 pendingOperation')
-                assert.equal(api.queueState.sending, false, '结算完成后 sending 必须归 false')
-                assert.equal(api.queueState.operationUnknownRef.current, false, '验证通过后 operationUnknown 必须复位')
+                assert.equal(getApi().queueState.pendingOperationRef.current, null, '权威 tool-result 结算后必须清空 pendingOperation')
+                assert.equal(getApi().queueState.sending, false, '结算完成后 sending 必须归 false')
+                assert.equal(getApi().queueState.operationUnknownRef.current, false, '验证通过后 operationUnknown 必须复位')
               }
             } else if (step === 'settleTurnEndFirst') {
-              const op = api.queueState.pendingOperationRef.current
+              const op = getApi().queueState.pendingOperationRef.current
               if (op !== null) {
                 await rtl.act(async () => {
-                  await api.queueApi.settleOperation(op, { kind: 'turn-end' })
+                  await getApi().queueApi.settleOperation(op, { kind: 'turn-end' })
                 })
-                assert.equal(api.queueState.sending, false, 'turn-end 结算后 sending 必须释放（不得永久卡死）')
+                assert.equal(getApi().queueState.sending, false, 'turn-end 结算后 sending 必须释放（不得永久卡死）')
               }
             } else if (step === 'cancel') {
               await rtl.act(async () => {
-                api.draftApi.cancel()
+                getApi().draftApi.cancel()
               })
               if (pendingBefore !== null) {
-                assert.equal(api.queueState.pendingOperationRef.current, pendingBefore, '在途 pendingOperation 期间 cancel 必须被锁拦截')
+                assert.equal(getApi().queueState.pendingOperationRef.current, pendingBefore, '在途 pendingOperation 期间 cancel 必须被锁拦截')
               }
             } else if (step === 'switchBuiltin') {
               await rtl.act(async () => {
-                api.draftApi.switchSegment('builtin')
+                getApi().draftApi.switchSegment('builtin')
               })
               if (pendingBefore !== null) {
-                assert.equal(api.queueState.pendingOperationRef.current, pendingBefore, '在途 pendingOperation 期间切页签必须被锁拦截')
+                assert.equal(getApi().queueState.pendingOperationRef.current, pendingBefore, '在途 pendingOperation 期间切页签必须被锁拦截')
               }
             } else if (step === 'refresh') {
               await rtl.act(async () => {
-                api.queueApi.refresh()
+                getApi().queueApi.refresh()
                 await Promise.resolve()
                 await Promise.resolve()
               })
             }
 
             // 全局不变式：若无 pendingOperation 且无 queuedOperation，sending 绝不得卡死为 true
-            if (api.queueState.pendingOperationRef.current === null && api.queueState.queuedOperationRef.current === null) {
-              assert.equal(api.queueState.sending, false, `步骤 ${step} 结束无在途操作时 sending 绝不得为 true`)
+            if (getApi().queueState.pendingOperationRef.current === null && getApi().queueState.queuedOperationRef.current === null) {
+              assert.equal(getApi().queueState.sending, false, `步骤 ${step} 结束无在途操作时 sending 绝不得为 true`)
             }
           }
         } finally {
-          if (api?.queueState?.pendingOperationRef?.current !== null && api?.queueState?.pendingOperationRef?.current !== undefined) {
-            clearTimeout(api.queueState.pendingOperationRef.current.timeout)
-          }
-          if (api?.queueState?.queuedOperationTimeoutRef?.current !== null && api?.queueState?.queuedOperationTimeoutRef?.current !== undefined) {
-            clearTimeout(api.queueState.queuedOperationTimeoutRef.current)
+          const finalApi = apiRef.current
+          if (finalApi !== null) {
+            if (finalApi.queueState.pendingOperationRef.current !== null) {
+              clearTimeout(finalApi.queueState.pendingOperationRef.current.timeout)
+            }
+            if (finalApi.queueState.queuedOperationTimeoutRef.current !== null) {
+              clearTimeout(finalApi.queueState.queuedOperationTimeoutRef.current)
+            }
           }
           view.unmount()
         }
@@ -348,7 +374,10 @@ test('M3 ① MethodLibrary 状态机：fast-check 随机交错 edit/save/cancel/
   } finally {
     if (typeof globalThis.window !== 'undefined') {
       if (origConfirm !== undefined) globalThis.window.confirm = origConfirm
-      else delete /** @type {any} */ (globalThis.window).confirm
+      else {
+        const mutableWindow: Partial<Pick<Window, 'confirm'>> = globalThis.window
+        delete mutableWindow.confirm
+      }
     }
     rtl.cleanup()
   }

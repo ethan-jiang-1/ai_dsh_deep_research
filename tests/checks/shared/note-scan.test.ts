@@ -5,36 +5,48 @@
 //
 // 负例留证 2026-11-14：BUG-165 / BUG-175——若不剥离围栏，围栏内 `> 状态：` 与 `## 围栏里的假证据` 会夺权；
 //   红配方 = 删掉 statusLines/h2Titles 的 maskFencedCode 前置 → 围栏引用例与 mdast 对账例红。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { h2Titles, maskFencedCode, statusLines } from '../../../checks/lib/repo/note-scan.mjs'
 import { fromMarkdown } from '../../../checks/lib/test-infra/workspace-parsers.mjs'
 
-const visible = (masked) => masked.filter((line) => line !== '')
+interface MdastNode {
+  type: string
+  depth?: number
+  value?: string
+  position: { start: { line: number } }
+  children?: MdastNode[]
+}
+interface MdastRoot {
+  children: MdastNode[]
+}
 
-const flattenMdastText = (node) => {
+const parseMd = fromMarkdown as (text: string) => MdastRoot
+const visible = (masked: string[]): string[] => masked.filter(line => line !== '')
+
+const flattenMdastText = (node: MdastNode): string => {
   if (typeof node.value === 'string') return node.value
   if (Array.isArray(node.children)) return node.children.map(flattenMdastText).join('')
   return ''
 }
 
-const mdastH2Titles = (text) => {
-  const tree = fromMarkdown(text)
+const mdastH2Titles = (text: string): Array<{ line: number; title: string }> => {
+  const tree = parseMd(text)
   return tree.children
-    .filter((node) => node.type === 'heading' && node.depth === 2)
-    .map((node) => ({ line: node.position.start.line, title: flattenMdastText(node).trim() }))
+    .filter(node => node.type === 'heading' && node.depth === 2)
+    .map(node => ({ line: node.position.start.line, title: flattenMdastText(node).trim() }))
 }
 
-const mdastStatusLines = (text) => {
-  const tree = fromMarkdown(text)
-  const out = []
+const mdastStatusLines = (text: string): Array<{ line: number; value: string }> => {
+  const tree = parseMd(text)
+  const out: Array<{ line: number; value: string }> = []
   for (const node of tree.children) {
     if (node.type !== 'blockquote') continue
     for (const child of node.children ?? []) {
       if (child.type !== 'paragraph') continue
       const flat = flattenMdastText(child).trim()
       const match = /^状态[：:]\s*(.+)$/.exec(flat)
-      if (match) out.push({ line: child.position.start.line, value: match[1].trim() })
+      if (match !== null && match[1] !== undefined) out.push({ line: child.position.start.line, value: match[1].trim() })
     }
   }
   return out
@@ -114,8 +126,8 @@ test('块模型：blockquote/list fence、HTML 注释、indented code 都不算�
     '## 真证据',
   ].join('\n')
   const masked = maskFencedCode(text)
-  assert.deepEqual(masked.filter((line) => line !== ''), ['## 真证据'])
-  assert.deepEqual(h2Titles(text).map((item) => item.title), ['真证据'])
+  assert.deepEqual(masked.filter(line => line !== ''), ['## 真证据'])
+  assert.deepEqual(h2Titles(text).map(item => item.title), ['真证据'])
 })
 
 test('行锚：0–3 空格的状态行/heading 算；4 空格是 indented code 不算', () => {
@@ -134,9 +146,9 @@ test('行锚：0–3 空格的状态行/heading 算；4 空格是 indented code 
 // 红配方 = 删 statusValueOf 的 decorated 分支 → 装饰矩阵红。
 test('块顺序：围栏里的 <!-- 不开注释，后面的真实 h2 仍可见（BUG-185）', () => {
   const text = ['```html', '<!--', '```', '', '## 实际跑过的验证'].join('\n')
-  assert.deepEqual(h2Titles(text).map((item) => item.title), ['实际跑过的验证'])
+  assert.deepEqual(h2Titles(text).map(item => item.title), ['实际跑过的验证'])
   const closed = ['```html', '<!-- x -->', '```', '', '## 验证'].join('\n')
-  assert.deepEqual(h2Titles(closed).map((item) => item.title), ['验证'])
+  assert.deepEqual(h2Titles(closed).map(item => item.title), ['验证'])
 })
 
 test('状态标签装饰：**状态** / __状态__ / 反引号 / 整体加粗都认且与 mdast AST 全等（BUG-188）', () => {

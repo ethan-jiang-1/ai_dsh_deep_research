@@ -2,7 +2,7 @@
 //
 // 负例留证 2026-11-18：BUG-267 / BUG-268——环/悬空 dep/重复 id/owner ghost/kind whatever/lifecycle dead/缺剩余工作
 // → 各自用例红；合法模板 → 绿。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -10,14 +10,15 @@ import { join } from 'node:path'
 import { planGate } from '../../../checks/lib/gates/plan-gate.mjs'
 
 const HEAD = '| id | parent | lifecycle | kind | question | owner_role | deps | output | acceptance | budget | depth | task_id |\n|---|---|---|---|---|---|---|---|---|---|---|---|\n'
-const remainingOf = (rows) => {
-  const id = rows.length > 0 ? (rows[0].split('|')[1] ?? '').trim() : '—'
+const remainingOf = (rows: readonly string[]): string => {
+  const first = rows[0]
+  const id = first !== undefined ? (first.split('|')[1] ?? '').trim() : '—'
   const state = id === '' || id === '—' ? '完成' : '待派发'
   return `## 剩余工作\n\n| task_id | state |\n|---|---|\n| ${id || '—'} | ${state} |\n`
 }
-const plan = (rows, extra = '') => `# Plan\n\n> 图版本：v1\n\n## 节点表\n\n${HEAD}${rows.join('\n')}\n\n${remainingOf(rows)}${extra}`
-const row = (id, deps, { owner = 'scout', kind = 'broad-scan', lifecycle = 'active' } = {}) => `| ${id} | — | ${lifecycle} | ${kind} | q | ${owner} | ${deps} | out | ok | 1 | L1 | — |`
-function dirOf(text) { const d = mkdtempSync(join(tmpdir(), 'plan-gate-')); writeFileSync(join(d, 'plan.md'), text); return d }
+const plan = (rows: readonly string[], extra = ''): string => `# Plan\n\n> 图版本：v1\n\n## 节点表\n\n${HEAD}${rows.join('\n')}\n\n${remainingOf(rows)}${extra}`
+const row = (id: string, deps: string, { owner = 'scout', kind = 'broad-scan', lifecycle = 'active' }: { owner?: string; kind?: string; lifecycle?: string } = {}): string => `| ${id} | — | ${lifecycle} | ${kind} | q | ${owner} | ${deps} | out | ok | 1 | L1 | — |`
+function dirOf(text: string): string { const d = mkdtempSync(join(tmpdir(), 'plan-gate-')); writeFileSync(join(d, 'plan.md'), text); return d }
 
 // 负例留证 2026-12-01：BUG-495——模板列名改 `| node | state |` 后，旧判据只认 task_id 表头即红。
 // 红配方：表头闭集回退到只认 task_id → 本例红（历史 task_id 表头仍兼容，见下方既有用例）。
@@ -41,7 +42,7 @@ test('合法 plan：图无环/字段闭集/剩余工作在场 → PASS', () => {
 
 // 负例留证 2026-11-20：统一节点表解释前，装饰 ID/表头被 raw 第二读误判缺 budget/task_id；本用例实红。
 test('节点表的装饰等价形式不改变 active 字段裁决', () => {
-  for (const decorate of [(value) => `**${value}**`, (value) => `\`${value}\``]) {
+  for (const decorate of [(value: string): string => `**${value}**`, (value: string): string => `\`${value}\``]) {
     const text = plan([row('W1.1', '—')])
       .replace('| id |', `| ${decorate('id')} |`)
       .replace('| task_id |', `| ${decorate('TASK-ID')} |`)
@@ -65,7 +66,7 @@ test('active budget/task_id：空白红，显式占位合法（task_id 占位为
 })
 
 test('缺 budget/task_id 列 → RED（缺列与空值分开）', () => {
-  const build = (header, rowLine) => `# Plan\n\n> 图版本：v1\n\n## 节点表\n\n${header}\n|---\n${rowLine}\n\n## 剩余工作\n\n| task_id | state |\n|---|---|\n| W1.1 | 待派发 |\n`
+  const build = (header: string, rowLine: string): string => `# Plan\n\n> 图版本：v1\n\n## 节点表\n\n${header}\n|---\n${rowLine}\n\n## 剩余工作\n\n| task_id | state |\n|---|---|\n| W1.1 | 待派发 |\n`
   const noBudget = dirOf(build(
     '| id | parent | lifecycle | kind | question | owner_role | deps | output | acceptance | depth | task_id |',
     '| W1.1 | — | active | broad-scan | q | scout | — | out | ok | L1 | — |',
@@ -97,7 +98,7 @@ test('owner/kind/lifecycle 非法、缺剩余工作、图版本缺快照 → RED
     [plan([row('W1.1', '—', { lifecycle: 'dead' })]), 'lifecycle'],
     [plan([row('W1.1', '—')]).replace(/## 剩余工作[\s\S]*$/, ''), '剩余工作'],
     [plan([row('W1.1', '—')]).replace('图版本：v1', '图版本：v2'), 'plan/v1.md'],
-  ]) {
+  ] as const) {
     const d = dirOf(text)
     try {
       const r = planGate(d)
@@ -107,7 +108,8 @@ test('owner/kind/lifecycle 非法、缺剩余工作、图版本缺快照 → RED
   }
 })
 
-// 负例留证 2026-11-19：BUG-300 / BUG-301 / BUG-302 / BUG-303 / BUG-304 / BUG-305 / BUG-306——owner/kind/task_id 缺、- 无 与 active、Wave 空层、plan-only 越界、同文快照各自红。
+// 负例留证 2026-11-19：BUG-300 / BUG-301 / BUG-302 / BUG-303 / BUG-304 / BUG-305 / BUG-306——
+// owner/kind/task_id 缺、- 无 与 active、Wave 空层、plan-only 越界、同文快照各自红。
 // 负例留证 2026-11-18：BUG-280 / BUG-281 / BUG-282 / BUG-283 / BUG-284 / BUG-285——畸形表/缺版本/缺列/Wave task_id/剩余工作内容/空快照各自红。
 // ── 280–285：plan-gate 加固 ───────────────────────────────────────────────────
 test('BUG-280：plan.md 在场但节点表畸形/为空 → RED', () => {
@@ -164,7 +166,7 @@ test('BUG-304 / BUG-305 / BUG-306：Wave 层无节点、快照与当前相同、
     // 快照与当前正文不同（版本不同）→ 不触发 305；这里只验证不误红
     assert.ok(!planGate(d2).detail.includes('完全相同'))
   } finally { rmSync(d2, { recursive: true, force: true }) }
-  const d3 = dirOf(plan([row('W1.1', '—', { kind: 'deep-dive' })]) + '')
+  const d3 = dirOf(plan([row('W1.1', '—', { kind: 'deep-dive' })]))
   try {
     writeFileSync(join(d3, 'plan.md'), plan([row('W1.1', '—')]).replace('| W1.1 | — | active | broad-scan | q | scout | — | out | ok | 1 | L1 | — |', '| W1.1 | — | active | broad-scan | q | scout | — | out | ok | 1 | L1 | plan-only |'))
     assert.match(planGate(d3).detail, /无 Wave 执行层却写 plan-only/)
@@ -176,7 +178,7 @@ test('BUG-300 / BUG-301 / BUG-302：active 缺 owner_role/kind/task_id → RED',
     [plan([row('W1.1', '—')]).replace('| q | scout |', '| q |  |'), 'owner_role'],
     [plan([row('W1.1', '—')]).replace('| active | broad-scan |', '| active |  |'), 'kind'],
     [plan([row('W1.1', '—')]).replace('| 1 | L1 | — |', '| 1 | L1 |  |'), 'task_id'],
-  ]) {
+  ] as const) {
     const d = dirOf(text)
     try { assert.match(planGate(d).detail, new RegExp(needle)) } finally { rmSync(d, { recursive: true, force: true }) }
   }
@@ -197,7 +199,7 @@ test('BUG-328：同事实异措辞快照 → RED；事实有差异 → PASS', ()
   const current = plan([row('W1.1', '—')]).replace('图版本：v1', '图版本：v2')
   const sameFacts = current.replace('# Plan', '# Plan（旧版措辞不同）').replace('> 图版本：v2', '> 图版本：v1')
   const older = sameFacts.replace('| out | ok |', '| out | 旧验收 |')
-  for (const [snapshot, needle] of [[sameFacts, /无差异/], [older, null]]) {
+  for (const [snapshot, needle] of [[sameFacts, /无差异/], [older, null]] as const) {
     const d = dirOf(current)
     try {
       mkdirSync(join(d, 'plan'), { recursive: true })
@@ -245,7 +247,7 @@ test('BUG-405：只改 budget 的快照差异 → PASS（预算维度必须真�
 // 红配方：从必填列判据里删掉 deps/parent（缺列不再红）。
 test('BUG-423：缺 deps 列 / 缺 parent 列 → RED（缺列不得等价于「全空」）', () => {
   const row12 = '| W1.1 | — | active | broad-scan | q | scout | — | out | ok | 1 | L1 | — |'
-  const build = (header, rowLine) => `# Plan\n\n> 图版本：v1\n\n## 节点表\n\n${header}\n|---|---|---|---|---|---|---|---|---|---|---|\n${rowLine}\n\n## 剩余工作\n\n| task_id | state |\n|---|---|\n| W1.1 | 待派发 |\n`
+  const build = (header: string, rowLine: string): string => `# Plan\n\n> 图版本：v1\n\n## 节点表\n\n${header}\n|---|---|---|---|---|---|---|---|---|---|---|\n${rowLine}\n\n## 剩余工作\n\n| task_id | state |\n|---|---|\n| W1.1 | 待派发 |\n`
   const noDeps = dirOf(build(
     '| id | parent | lifecycle | kind | question | owner_role | output | acceptance | budget | depth | task_id |',
     row12.replace('| — | out |', '| out |'),

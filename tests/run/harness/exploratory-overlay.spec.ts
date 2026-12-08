@@ -1,5 +1,5 @@
 // exploratory-overlay.spec.mjs — 探索 overlay 组装器与资源清理生命周期状态机单测（keyless）。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
@@ -14,16 +14,62 @@ import {
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
 
+interface OverlayEntry {
+  readonly id?: string
+  readonly name?: string
+  readonly disabled?: boolean
+  readonly config?: Readonly<Record<string, unknown>>
+  readonly insert?: readonly OverlayEntry[]
+}
+
+interface YamlParser {
+  parse(text: string, opts?: { readonly logLevel?: 'error' | 'warn' | 'debug' | 'silent' }): unknown
+}
+
+function isYamlParser(value: unknown): value is YamlParser {
+  return typeof value === 'object' && value !== null && 'parse' in value && typeof value.parse === 'function'
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function isUnknownArray(value: unknown): value is readonly unknown[] {
+  return Array.isArray(value)
+}
+
+function toOverlayEntry(raw: unknown): OverlayEntry {
+  if (!isRecord(raw)) return {}
+  let insert: OverlayEntry[] | undefined
+  if (isUnknownArray(raw.insert)) {
+    insert = raw.insert.map(toOverlayEntry)
+  }
+  return {
+    ...(typeof raw.id === 'string' ? { id: raw.id } : {}),
+    ...(typeof raw.name === 'string' ? { name: raw.name } : {}),
+    ...(typeof raw.disabled === 'boolean' ? { disabled: raw.disabled } : {}),
+    ...(isRecord(raw.config) ? { config: raw.config } : {}),
+    ...(insert === undefined ? {} : { insert }),
+  }
+}
+
+function parseOverlayArray(text: string, opts?: { readonly logLevel?: 'error' }, message?: string): OverlayEntry[] {
+  const parserCandidate: unknown = yaml
+  if (!isYamlParser(parserCandidate)) throw new Error('yaml parser unavailable')
+  const parsed: unknown = opts === undefined ? parserCandidate.parse(text) : parserCandidate.parse(text, opts)
+  assert.ok(isUnknownArray(parsed), message ?? 'YAML 解析结果必须是数组')
+  return parsed.map(toOverlayEntry)
+}
+
 test('INSPECTOR_OVERLAY_PACKAGES 与 tools/channel/boot-run-body.sh 双向同源对账（零漂移）', () => {
   const bootBody = readFileSync(join(ROOT, 'tools/channel/boot-run-body.sh'), 'utf8')
   const match = bootBody.match(/# BEGIN dev-inspector-block([\s\S]*?)# END dev-inspector-block/)
-  assert.ok(match !== null, 'boot-run-body.sh 必须包含 dev-inspector-block')
-  const parsed = yaml.parse(match[1])
-  assert.ok(Array.isArray(parsed), 'dev-inspector-block 必须是有效 YAML 数组')
-  const bootNames = parsed.map((entry) => entry?.name)
-  const bootIds = parsed.map((entry) => entry?.id)
+  assert.ok(match !== null && match[1] !== undefined, 'boot-run-body.sh 必须包含 dev-inspector-block')
+  const parsed = parseOverlayArray(match[1], undefined, 'dev-inspector-block 必须是有效 YAML 数组')
+  const bootNames = parsed.map(entry => entry.name)
+  const bootIds = parsed.map(entry => entry.id)
   assert.deepEqual([...INSPECTOR_OVERLAY_PACKAGES], bootNames)
-  assert.deepEqual(INSPECTOR_OVERLAY_ENTRIES.map((e) => e.id), bootIds)
+  assert.deepEqual(INSPECTOR_OVERLAY_ENTRIES.map(e => e.id), bootIds)
   const afterBlock = bootBody.slice(bootBody.indexOf('# END dev-inspector-block'))
   assert.match(afterBlock, /\n- id: session-log-download\n  disabled: false\n/, 'DSH_DEV_INSPECTOR 模式必须同步重开 session-log-download')
 })
@@ -37,11 +83,10 @@ test('buildExploratoryOverlay：基于真实 research.overlay.yml 精确剥离 l
 
   // allowMutableLocale=true 仅剥离顶层 - id: locale 块，保留邻近配置
   const mutable = buildExploratoryOverlay(raw, { allowMutableLocale: true })
-  const mutableDocs = yaml.parse(mutable, { logLevel: 'error' })
-  assert.ok(Array.isArray(mutableDocs))
-  assert.equal(mutableDocs.some((item) => item?.id === 'locale'), false, '顶层 - id: locale 必须被剥离')
-  assert.equal(mutableDocs.some((item) => item?.id === 'ui-chat'), true, '前邻 ui-chat 不得受损')
-  assert.equal(mutableDocs.some((item) => item?.id === 'agent-preset-registry'), true, '后邻 agent-preset-registry 不得受损')
+  const mutableDocs = parseOverlayArray(mutable, { logLevel: 'error' })
+  assert.equal(mutableDocs.some(item => item.id === 'locale'), false, '顶层 - id: locale 必须被剥离')
+  assert.equal(mutableDocs.some(item => item.id === 'ui-chat'), true, '前邻 ui-chat 不得受损')
+  assert.equal(mutableDocs.some(item => item.id === 'agent-preset-registry'), true, '后邻 agent-preset-registry 不得受损')
 
   // allowMutableLocale 负控：输入不含 - id: locale 必须 fail-loud
   assert.throws(
@@ -51,26 +96,25 @@ test('buildExploratoryOverlay：基于真实 research.overlay.yml 精确剥离 l
 
   // inspector=true + allowMutableLocale=true 组合产出合法 YAML 且含三合一观测栈
   const combined = buildExploratoryOverlay(raw, { allowMutableLocale: true, inspector: true })
-  const combinedDocs = yaml.parse(combined, { logLevel: 'error' })
-  assert.ok(Array.isArray(combinedDocs))
-  assert.equal(combinedDocs.some((item) => item?.id === 'locale'), false)
-  const insertedEntries = combinedDocs.flatMap((item) => (Array.isArray(item?.insert) ? item.insert : []))
+  const combinedDocs = parseOverlayArray(combined, { logLevel: 'error' })
+  assert.equal(combinedDocs.some(item => item.id === 'locale'), false)
+  const insertedEntries = combinedDocs.flatMap(item => item.insert ?? [])
   for (const pkg of INSPECTOR_OVERLAY_PACKAGES) {
     assert.ok(
-      insertedEntries.some((entry) => entry?.name === pkg),
+      insertedEntries.some(entry => entry.name === pkg),
       `组合 overlay 必须包含 ${pkg}`,
     )
   }
-  const inspectorEntry = insertedEntries.find((entry) => entry?.id === 'experimental-inspector')
+  const inspectorEntry = insertedEntries.find(entry => entry.id === 'experimental-inspector')
   assert.equal(inspectorEntry?.disabled, false)
   assert.equal(inspectorEntry?.config?.captureFetch, true)
   assert.equal(
-    combinedDocs.some((item) => item?.id === 'session-log-download' && item?.disabled === false),
+    combinedDocs.some(item => item.id === 'session-log-download' && item.disabled === false),
     true,
     'inspector=true 必须重开 session-log-download 以支持 /api/session.export',
   )
   assert.equal(
-    mutableDocs.some((item) => item?.id === 'session-log-download' && item?.disabled === false),
+    mutableDocs.some(item => item.id === 'session-log-download' && item.disabled === false),
     false,
     '未启 inspector 时不得提前放开 session-log-download',
   )
@@ -79,8 +123,7 @@ test('buildExploratoryOverlay：基于真实 research.overlay.yml 精确剥离 l
 test('runExploratoryLifecycle：正常路径与四类异常路径下 100% 按序清理资源且不吞主错误', async () => {
   // 1) 正常路径
   {
-    /** @type {string[]} */
-    const trace = []
+    const trace: string[] = []
     const result = await runExploratoryLifecycle(
       {
         pickPort: async () => { trace.push('pickPort'); return 41001 },
@@ -101,8 +144,7 @@ test('runExploratoryLifecycle：正常路径与四类异常路径下 100% 按序
 
   // 2) 回调 fn 抛错 + closeBrowser 同时抛错：仍执行 stopServer 与 reclaimPort，并保留 fn 主错误
   {
-    /** @type {string[]} */
-    const trace = []
+    const trace: string[] = []
     await assert.rejects(
       () => runExploratoryLifecycle(
         {
@@ -122,8 +164,7 @@ test('runExploratoryLifecycle：正常路径与四类异常路径下 100% 按序
 
   // 3) launchBrowser 抛错：跳过 closeBrowser，必执行 stopServer + reclaimPort
   {
-    /** @type {string[]} */
-    const trace = []
+    const trace: string[] = []
     await assert.rejects(
       () => runExploratoryLifecycle(
         {
@@ -143,8 +184,7 @@ test('runExploratoryLifecycle：正常路径与四类异常路径下 100% 按序
 
   // 4) bootServer 抛错：跳过 closeBrowser / stopServer，必执行 reclaimPort
   {
-    /** @type {string[]} */
-    const trace = []
+    const trace: string[] = []
     await assert.rejects(
       () => runExploratoryLifecycle(
         {

@@ -25,7 +25,7 @@ Status: implemented
 - **lint**：`pack-lint` 的门禁目标与 `pnpm lint` 加 `tests/`。修掉的 50 条里有 **7 处 `no-unsafe-finally`**——`finally` 里 `throw` 会吞掉 `try` 块的真实失败，在测试 teardown 里就是**吞断言失败**。修法是让守卫只决定「删不删」，不在 `finally` 里抛。
 - 两条规则在 `tests/` 下刻意关闭并在 `.oxlintrc.json` 写明理由：`react/globals`（探针组件把渲染值写进外层 `let` 捕获）与 `require-yield`（永不 `yield`、只等 abort 或直接 throw 的 async generator 是合法测试替身）。
 - **类型面**：`pnpm test` 的 267 个 `.mjs` 测试件此前不在任何类型面里。一次纳入带出 680 条历史诊断（checkJs 在纯 JS 上把 DOM 查询、夹具对象与 branded id 全推成宽类型），逐条改要么弱化断言、要么拖一整轮 → 用**棘轮**承接：逐文件基线、新文件零诊断、总量与逐文件都只降不升、`--lower` 拒绝上调。
-  - 基线 = [checks/checkjs-baseline.json](../../../checks/checkjs-baseline.json)；判据 = [checkjs-ratchet.mjs](../../../checks/lib/test-infra/checkjs-ratchet.mjs)；消费 = [tests-typecheck](../../../tests/checks/test-infra/tests-typecheck.test.mjs)；降基线 = `node tools/test/checkjs-baseline.mjs --lower`。
+  - 基线 = `checks/checkjs-baseline.json`；判据 = `checks/lib/test-infra/checkjs-ratchet.mjs`；消费 = `tests/checks/test-infra/tests-typecheck.test.mjs`；降基线 = `node tools/test/checkjs-baseline.mjs --lower`。
   - **sunset**：基线归零后删本件，把 `tsconfig.tests.json` 并进 `tsconfig.scripts.json` 的零诊断门。
   - **未入面**：`tests/cockpit`（.tsx / CSS / 双 Context 面在 Node 面上有 1153 条平面错配噪声）。它需要 client 面下的独立程序，属另一轮。
 
@@ -35,7 +35,7 @@ Status: implemented
 `ctx.sessionProjections` / `ctx.loader`）的测试件在本面**永远**缺 augmentation——那不是作者欠的债。
 `tests/vendor/**` 同理：它跑在根 tsconfig（vendor 源面），不是本面。
 
-[PLANE_EXEMPT](../../../checks/lib/test-infra/checkjs-ratchet.mjs) 逐条登记这五件并写理由；**允许豁免 ≠ 免检**：
+`PLANE_EXEMPT`（原 `checks/lib/test-infra/checkjs-ratchet.mjs`）逐条登记这五件并写理由；**允许豁免 ≠ 免检**：
 登记件必须真实存在，且**确实仍有诊断**（清偿后必须删登记，否则红）。这条反空转断言当场抓到了一个过期登记
 （`bundle-composition.vendor.spec` 已零诊断 → 已删）。
 
@@ -79,7 +79,7 @@ DSH 的 corpus 契约是「每份 committed `session*.jsonl` 过一遍真 catalo
 ## Verification
 
 - **lint / 类型面**：`pnpm lint` → `Found 0 warnings and 0 errors`（677 文件）；`pnpm typecheck:tests` → `诊断 673（基线 673；未升）` exit 0（首轮落基线时 680，收尾降到 673）。
-  - 反证（`pack-lint` 现含 `tests/`）：向 `tests/run/analyze/stream-diagnostics.spec.mjs` 注入 shadowed `path` → `FAIL pack-lint`；还原 → `PASS`。
+  - 反证（`pack-lint` 现含 `tests/`）：向 `tests/run/analyze/stream-diagnostics.spec.ts` 注入 shadowed `path` → `FAIL pack-lint`；还原 → `PASS`。
   - 反证（棘轮「新文件零诊断」）：新建带类型错的 `tests/run/zz-checkjs-probe.spec.mjs` → `新文件 tests/run/zz-checkjs-probe.spec.mjs: 3 条（新文件须零诊断）` 红；删除 → 5/5 绿。
 - **corpus 守卫**：三例负控实跑——删投影件第 3 行 → `parseSessionLog 拒收 —— released v2 row 1 has seq gap (expected 1, got 2)`；header `version` 改 99 → `stored Session uses newer format v99; this build writes v4`；新增未登记 `.jsonl`（`git add -N`）→ `这些 tracked .jsonl 既不在语料根、也未登记为种子/事件件`。还原后 5/5 绿。
 - **回放结算计数（真跑）**：`node checks/smoke/snapshot-replay.entry.mjs --layers a,b` → `ALL PASS（5 场景）`，其中 `B·settlements` 逐场景实测 **scout 5/5**、其余 4 角色各 **1/1** 次模型结算全部消费。
@@ -91,7 +91,7 @@ DSH 的 corpus 契约是「每份 committed `session*.jsonl` 过一遍真 catalo
 
 ## Consequences
 
-- **HEAD 既有一红，不在本轮范围**：`tests/run/harness/replay-fixtures.spec.mjs:157` 报 `method-editor: runtime-context 与当前 content/manual.md 漂移`。已核对该 fixture 最后一次重录（`87c16fe8`，2026-11-30）**晚于**手册最后修改（`1487583e`，2026-11-21），所以不是"手册更新后未重录"，指向重录当时的 profile 形态。需要一次真模型档重录做对照实验才能定性 → 立 [BUG-490](../../../_backlog/_archived/fixed_bugs/BUG-490-method-editor-fixture-missing-manual-runtime-context.md)（`排查中`），**未动守卫、未动 fixture**（改断言迁就数据不是修法）。
+- **HEAD 既有一红，不在本轮范围**：`tests/run/harness/replay-fixtures.spec.ts:157` 报 `method-editor: runtime-context 与当前 content/manual.md 漂移`。已核对该 fixture 最后一次重录（`87c16fe8`，2026-11-30）**晚于**手册最后修改（`1487583e`，2026-11-21），所以不是"手册更新后未重录"，指向重录当时的 profile 形态。需要一次真模型档重录做对照实验才能定性 → 立 [BUG-490](../../../_backlog/_archived/fixed_bugs/BUG-490-method-editor-fixture-missing-manual-runtime-context.md)（`排查中`），**未动守卫、未动 fixture**（改断言迁就数据不是修法）。
 - **`model-smoke` 启用后的运行前提**：仓库必须配 `DEEPSEEK_API_KEY` secret，否则 master push 会因 preflight 硬失败判红——这是设计内的「未跑 ≠ 通过」；配好之前，真模型证据仍由本地/里程碑档提供。fork PR 在 job 级条件跳过（显示 skipped，不是绿）。
 - **覆盖率重估（R4.3，已实测但不足以立门）**：`pnpm test:coverage` 实跑 → `all files 76.15% 语句 / 83.19% 分支 / 74.59% 函数`（1841 项 / 1840 绿 / 1 红 = 下方既有项）。**但这组数不能当门**：它统计的是整条 spec 车道的 import 图（含 `checks/lib`、`tests`、`tools`），没有 `packages/deep-research-pack/src/**` 的 per-file 汇总——`node --test` 的内建 reporter 只在 `all files` 一级聚合。要立 DSH 那种 per-file 门，缺的是**按 `src/**` 收窄的 per-file 报告**（换 reporter 或自写聚合），不是缺一个百分比。这是重估的确切前置，写在这里以免下次又从头量。
 - **团队 keyless 回放（R4.1）与快照 sidecar（R4.2）**：本轮未落地。团队回放需要先实测 `spawn_teammate` 产生的会话在 `dsh-llm-replay` 下按什么键绑定（`childFiles` 还是多实例）——`llm-replay/README` 写明「按 first-call 序绑定、假定顺序委派」，并发 fan-out 下会非确定，必须先验证再决定录什么；sidecar 要动录制器（`tools/record/record-role-fixture.mjs`）并重录，属一次独立的基线变更。

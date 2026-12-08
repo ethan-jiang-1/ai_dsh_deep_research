@@ -35,8 +35,8 @@ Status: implemented
 1. **`note-owner` 对称覆盖 `notes/rejected/`（[checks/lib/repo/note-owner.mjs](../../../checks/lib/repo/note-owner.mjs) + [checks/verify/gates/c-notes.mjs](../../../checks/verify/gates/c-notes.mjs)）**
    - 权威事实：`walkNoteTree` 返回的活跃 `implemented` / `rejected` 集合 + `git ls-files` 活 `docs/` 围栏/行内代码外相对 Markdown 链接。
    - 坏输入：活跃 `notes/rejected/` 在活 `docs/` 中入链数为 0（仅自身出链、仅 Note 间互链或仅 `_backlog/` 链均不计）→ 门禁判红；反向删件由 `md-links` 判红。
-   - 反证：[tests/checks/repo/note-owner.test.mjs](../../../tests/checks/repo/note-owner.test.mjs) 四态单测 + [checks/lib/harness/gates-cases.mjs](../../../checks/lib/harness/gates-cases.mjs) `note-owner-rejected-orphan` 注入负控。
-2. **全仓 ADR 找法与 `.rgignore` 守卫（[tests/checks/repo/docs-consistency.test.mjs](../../../tests/checks/repo/docs-consistency.test.mjs)）**
+   - 反证：[tests/checks/repo/note-owner.test.ts](../../../tests/checks/repo/note-owner.test.ts) 四态单测 + [checks/lib/harness/gates-cases.mjs](../../../checks/lib/harness/gates-cases.mjs) `note-owner-rejected-orphan` 注入负控。
+2. **全仓 ADR 找法与 `.rgignore` 守卫（[tests/checks/repo/docs-consistency.test.ts](../../../tests/checks/repo/docs-consistency.test.ts)）**
    - 权威事实：[.rgignore](../../../.rgignore)、[AGENTS.md](../../../AGENTS.md)、[docs/README.md](../../../docs/README.md)、[_backlog/AGENTS.md](../../../_backlog/AGENTS.md)、[notes/AGENTS.md](../../AGENTS.md)。
    - 坏输入：缺 `.rgignore` 或未排除 `/notes/archived/`、根 `AGENTS.md` 搜索面漏 `notes/`、任一入口漏 ADR 或 `notes/rejected/` 指针 → 判红（原 `decisions-now` 判据已随台账一并退役，见 [retire-decisions-ledger](./2026-12-04-retire-decisions-ledger.md)）。
 
@@ -72,5 +72,5 @@ Status: implemented
 
 - 后续演进与部分取代：[彻底退役决策台账、回归 DSH 原生二层 SSOT Note](./2026-12-04-retire-decisions-ledger.md)（旧 D56 台账纯路由化 Note 已归档冻结）
 - 承载契约：[docs/AGENTS.md](../../../docs/AGENTS.md) · [notes/AGENTS.md](../../AGENTS.md) · [notes/README.md](../../README.md) · [_backlog/triggers.md](../../../_backlog/triggers.md) · [_backlog/methods/issue-to-note.md](../../../_backlog/methods/issue-to-note.md)
-- 门禁与测试：[checks/lib/repo/note-owner.mjs](../../../checks/lib/repo/note-owner.mjs) · [tests/checks/repo/note-owner.test.mjs](../../../tests/checks/repo/note-owner.test.mjs) · [tests/checks/repo/docs-consistency.test.mjs](../../../tests/checks/repo/docs-consistency.test.mjs)
+- 门禁与测试：[checks/lib/repo/note-owner.mjs](../../../checks/lib/repo/note-owner.mjs) · [tests/checks/repo/note-owner.test.ts](../../../tests/checks/repo/note-owner.test.ts) · [tests/checks/repo/docs-consistency.test.ts](../../../tests/checks/repo/docs-consistency.test.ts)
 - 已结问题卡与调研：[2026-12-04-adr-lineage-dsh-native-ssot.md](../../../_backlog/_archived/settled_issues/2026-12-04-adr-lineage-dsh-native-ssot.md) · [adr-lineage-and-disclosure](../../../_backlog/_archived/research/adr-lineage-and-disclosure/README.md)

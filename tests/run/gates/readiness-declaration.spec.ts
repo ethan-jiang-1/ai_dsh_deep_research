@@ -7,7 +7,7 @@
 // 负例留证 2026-11-13：BUG-150——「用有限词表/启发式在散文里猜判定」的类。
 // 红配方：把 readinessOfBundle 的声明读取删掉、退回 readinessOf(review.md) → 「散文 PASS + 声明 FAIL」
 // 与「review/ 在场但声明缺席」两例都不会红。
-import test from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -19,10 +19,10 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 import { readinessOfBundle } from '../../../checks/lib/shared/node-gate-contracts.mjs'
 import { parseReadinessDeclaration, readinessOfSources } from '../../../packages/deep-research-pack/src/lib/review/review-readiness.ts'
 import { deliveryGate } from '../../../checks/lib/gates/node-gate-delivery-gate.mjs'
-import { withCompleteBundle } from './node-gate-helpers.mjs'
+import { withCompleteBundle } from './node-gate-helpers.ts'
 
 /** @param {string} reviewText @param {string|object|undefined} [declaration] 声明件文本或对象；undefined = 缺席。 */
-const makeBundle = (reviewText, declaration = undefined) => {
+const makeBundle = (reviewText: string, declaration?: string | Record<string, unknown>  ) => {
   const base = realpathSync(tmpdir())
   const dir = mkdtempSync(join(base, 'dsh-readiness-'))
   writeFileSync(join(dir, 'review.md'), reviewText)
@@ -62,6 +62,7 @@ test('声明 PASS + 散文 FAIL → 不一致，fail-closed', () => {
     const r = readinessOfBundle(dir)
     assert.equal(r.pass, false)
     assert.equal(r.source, 'mismatch')
+    assert.ok(r.detail !== undefined)
     assert.match(r.detail, /不一致/)
   } finally { cleanup() }
 })
@@ -199,7 +200,7 @@ test('BUG-394 负例：\\uXXXX 转义键构造的重复键同样 fail-closed（�
   const sub = parseReadinessDeclaration(escapedSub)
   assert.equal(sub.ok, false)
   assert.match(sub.detail, /重复键/)
-});
+})
 
 // 负例留证 2026-11-23：BUG-394 负控——放宽解码后不得开始误伤：字符串值里的 `"version":` 字样、
 // 转义但唯一的非键名字符串都不算重复键。
@@ -212,7 +213,7 @@ test('BUG-394 负控：字符串值内的键名字样与唯一的转义字符串
   const unique = parseReadinessDeclaration(escapedUnique)
   assert.equal(unique.ok, true, unique.ok ? '' : unique.detail)
   assert.equal(unique.value.readiness, 'PASS')
-});
+})
 
 test('EXP-071 critic.patch.yml：处方 schema 须对齐 version=2 与 counts（不教模型写已废的 version=1）', () => {
   const yml = readFileSync(join(ROOT, 'packages', 'deep-research-pack', 'presets', 'critic.patch.yml'), 'utf8')

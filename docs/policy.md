@@ -27,8 +27,8 @@
 
 | 纪律 | 落点与依据 | 机械把守 |
 |---|---|---|
-| 测试文件名 = 证据车道 | [tests/AGENTS](../tests/AGENTS.md) / [checks/AGENTS](../checks/AGENTS.md) / [checks/README](../checks/README.md) · [命名车道 Note](../notes/implemented/testing/2026-11-13-test-naming-lanes.md) | [test-lanes](../tests/checks/shared/test-lanes.test.mjs) / [smoke-registry](../tests/checks/test-infra/smoke-registry.test.mjs) / [smoke-oracle-surface](../tests/checks/test-infra/smoke-oracle-surface.test.mjs) / `layering` ④ |
-| 三环四账五关 | [testing.md](./testing.md) · [三环四账五关 Note](../notes/implemented/testing/2026-11-13-test-strategy-operating-model.md) | [test-lanes](../tests/checks/shared/test-lanes.test.mjs) / [smoke-registry](../tests/checks/test-infra/smoke-registry.test.mjs) / [smoke-oracle-surface](../tests/checks/test-infra/smoke-oracle-surface.test.mjs) / [ci-jobs](../tests/checks/test-infra/ci-jobs.test.mjs) / [docs-consistency](../tests/checks/repo/docs-consistency.test.mjs) |
+| 测试文件名 = 证据车道 | [tests/AGENTS](../tests/AGENTS.md) / [checks/AGENTS](../checks/AGENTS.md) / [checks/README](../checks/README.md) · [命名车道 Note](../notes/implemented/testing/2026-11-13-test-naming-lanes.md) | [test-lanes](../tests/checks/shared/test-lanes.test.ts) / [smoke-registry](../tests/checks/test-infra/smoke-registry.test.ts) / [smoke-oracle-surface](../tests/checks/test-infra/smoke-oracle-surface.test.ts) / `layering` ④ |
+| 三环四账五关 | [testing.md](./testing.md) · [三环四账五关 Note](../notes/implemented/testing/2026-11-13-test-strategy-operating-model.md) | [test-lanes](../tests/checks/shared/test-lanes.test.ts) / [smoke-registry](../tests/checks/test-infra/smoke-registry.test.ts) / [smoke-oracle-surface](../tests/checks/test-infra/smoke-oracle-surface.test.ts) / [ci-jobs](../tests/checks/test-infra/ci-jobs.test.ts) / [docs-consistency](../tests/checks/repo/docs-consistency.test.ts) |
 
 ---
 

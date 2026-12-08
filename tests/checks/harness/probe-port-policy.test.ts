@@ -2,7 +2,7 @@
 // 不存在的 booted.stop() 留孤儿进程；修法 = resolveProbePort（预收割失败 → 临时空闲端口）+
 // reapBootedWeb（进程组 -pid SIGKILL + child.kill + reclaimPort），全部起宿主的 behavior 探针统一接入。
 // 红配方：任一探针漏接 prepareProbePort / cleanupBootedProbe 或调 .stop() → 本例红。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -30,7 +30,7 @@ test('resolveProbePort 与 reapBootedWeb 行为契约（BUG-136 纯核真跑）'
   assert.equal(allocated, 0)
 
   // 2) 首选端口被外部进程占住（reclaim 返回非空原因）：回落临时空闲端口并触发通知
-  const fallbacks = []
+  const fallbacks: Array<{ from: number; to: number; why: string }> = []
   const nextPort = await resolveProbePort(3122, {
     reclaim: async () => '端口 3122 被非本仓进程 999（python3）占用',
     allocateFreePort: async () => 45123,
@@ -38,16 +38,18 @@ test('resolveProbePort 与 reapBootedWeb 行为契约（BUG-136 纯核真跑）'
   })
   assert.equal(nextPort, 45123)
   assert.equal(fallbacks.length, 1)
-  assert.equal(fallbacks[0].from, 3122)
-  assert.equal(fallbacks[0].to, 45123)
+  const firstFallback = fallbacks[0]
+  assert.ok(firstFallback !== undefined)
+  assert.equal(firstFallback.from, 3122)
+  assert.equal(firstFallback.to, 45123)
 
   // 3) reapBootedWeb：整组 -pid SIGKILL（容忍 ESRCH）+ child.kill + 端口复收割
-  const actions = []
+  const actions: string[] = []
   await reapBootedWeb(
     {
       child: {
         pid: 4321,
-        kill: (sig) => actions.push(`child:${sig}`),
+        kill: (sig: NodeJS.Signals | number) => actions.push(`child:${String(sig)}`),
       },
     },
     45123,
@@ -57,7 +59,7 @@ test('resolveProbePort 与 reapBootedWeb 行为契约（BUG-136 纯核真跑）'
         const err = new Error('ESRCH')
         throw err
       },
-      reclaim: async (port) => {
+      reclaim: async (port: number) => {
         actions.push(`reclaim:${port}`)
         return null
       },
@@ -67,7 +69,7 @@ test('resolveProbePort 与 reapBootedWeb 行为契约（BUG-136 纯核真跑）'
 })
 
 test('全部起宿主的 behavior 探针均接入 prepareProbePort + finally cleanupBootedProbe（BUG-136 全量门）', () => {
-  const files = readdirSync(BEHAVIOR_DIR).filter((name) => name.endsWith('.mjs')).sort()
+  const files = readdirSync(BEHAVIOR_DIR).filter(name => name.endsWith('.mjs')).sort()
   assert.ok(files.length >= 6, '防空语料：behavior 探针少于 6 件')
   const problems = []
   let bootWebCallers = 0
@@ -80,9 +82,9 @@ test('全部起宿主的 behavior 探针均接入 prepareProbePort + finally cle
     let callsCleanupInFinally = false
     let callsPhantomStop = false
 
-    const hasCallInSubtree = (root, fnName) => {
+    const hasCallInSubtree = (root: ts.Node, fnName: string): boolean => {
       let hit = false
-      const walk = (n) => {
+      const walk = (n: ts.Node): void => {
         if (ts.isCallExpression(n) && ts.isIdentifier(n.expression) && n.expression.text === fnName) hit = true
         ts.forEachChild(n, walk)
       }
@@ -90,7 +92,7 @@ test('全部起宿主的 behavior 探针均接入 prepareProbePort + finally cle
       return hit
     }
 
-    const visit = (node) => {
+    const visit = (node: ts.Node): void => {
       if (ts.isCallExpression(node)) {
         if (ts.isIdentifier(node.expression) && node.expression.text === 'bootWeb') callsBootWeb = true
         if (ts.isIdentifier(node.expression) && node.expression.text === 'prepareProbePort') callsPrepare = true

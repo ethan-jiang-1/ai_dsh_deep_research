@@ -1,7 +1,7 @@
 // 负例留证 2026-12-01：`hitl-answer --custom` 在预选推荐项命中 pick 时直接走 Submit——custom 文本
 // 从未填卡，答复批里只有「定稿」label；一次误触就把预选项当成用户决定（BUG-504 实例修现场实录）。
 // 红配方：把 custom 填写移回 click-option 分支 / 删提交前闸 → 本文件红。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'

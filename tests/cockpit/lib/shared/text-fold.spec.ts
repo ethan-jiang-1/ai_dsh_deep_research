@@ -1,13 +1,20 @@
 // text-fold 回归 — pack 折算文本与 BOM/换行契约对照 mdast-util-from-markdown 与 PBT（R4 升级为 external）。
 // 负例留证 2026-10-21：把 truncateWithEllipsis 改为原样返回 → 「截断」用例红；
 // 把 flattenMarkdownInline 的 `**` 剥除去掉 → 「行内强调」用例红；还原 → 全绿。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import fc from 'fast-check'
 import { fromMarkdown } from '../../../../checks/lib/test-infra/workspace-parsers.mjs'
 import { flattenMarkdownInline, linesOf, stripBom, truncateWithEllipsis } from '../../../../packages/deep-research-pack/src/lib/shared/text-fold.ts'
 
-function mdastPlainText(node) {
+interface MdastNodeLike {
+  readonly value?: unknown
+  readonly children?: readonly MdastNodeLike[]
+}
+
+const parseMarkdown = fromMarkdown as (doc: string) => MdastNodeLike
+
+function mdastPlainText(node: MdastNodeLike | null | undefined): string {
   if (typeof node?.value === 'string') return node.value
   if (Array.isArray(node?.children)) return node.children.map(mdastPlainText).join('')
   return ''
@@ -35,7 +42,7 @@ test('PBT + mdast 外部语法树差分：行内 strong/inlineCode 提取与 BOM
   fc.assert(
     fc.property(tokenArb, tokenArb, (a, b) => {
       const md = `**${a}** \`${b}\``
-      const tree = fromMarkdown(md)
+      const tree = parseMarkdown(md)
       const astText = mdastPlainText(tree).replace(/\s+/g, ' ').trim()
       assert.equal(flattenMarkdownInline(md), astText)
     }),

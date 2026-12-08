@@ -1,7 +1,7 @@
 // port-reclaim 身份判定：只收割本仓 DSH web（BUG-104 / BUG-113）。
 // 负例留证 2026-11-12：BUG-104 / BUG-113——修复前对任意 listener 或按仓库路径子串放行，会误杀仓内无关进程；
 // 还原法 = isOwnListener 恒 true 或退回路径子串匹配 → 下方仓内无关 tail/server 例红。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -53,13 +53,13 @@ test('BUG-338：bootOnFreePort 有界重选；显式端口不重试；非占用�
     pick,
     attempts: 3,
     boot: async (port) => { if (port === 4101) throw new Error('listen EADDRINUSE: address already in use'); return `ok:${port}` },
-    onRetry: (info) => retries.push(info),
+    onRetry: info => retries.push(info),
   })
   assert.deepEqual(result, { port: 4102, value: 'ok:4102' })
   assert.equal(retries.length, 1)
   // 显式端口：不调用 pick，也不重试
   let picks = 0
-  const explicit = await bootOnFreePort({ explicitPort: 4200, pick: async () => { picks += 1; return 1 }, boot: async (port) => `ok:${port}` })
+  const explicit = await bootOnFreePort({ explicitPort: 4200, pick: async () => { picks += 1; return 1 }, boot: async port => `ok:${port}` })
   assert.deepEqual(explicit, { port: 4200, value: 'ok:4200' })
   assert.equal(picks, 0)
   // 非占用错误立即抛

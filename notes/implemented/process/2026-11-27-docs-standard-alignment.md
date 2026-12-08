@@ -19,7 +19,7 @@ Status: implemented
    - 解压全仓 live 文档（`AGENTS.md`、`README.md`、`*/AGENTS.md`、`docs/**/*.md`）中 >350 字的单行压缩正文墙至 0 条；
    - 升级 `doc-paths` 门禁支持 `{a,b}` 花括号路径展开（[`checks/lib/repo/doc-surface.mjs`](../../../checks/lib/repo/doc-surface.mjs)），并在 `doc-surface-shapes.test.mjs` 与 `gates-cases.mjs` 三向对账；修复 6 处既有路径/语法漂移。
 3. **拆瘦 60 KB 巨石文档为 3 份确定性自动生成参考物**：
-   - 新增纯渲染核 [`checks/lib/repo/docs-reference.mjs`](../../../checks/lib/repo/docs-reference.mjs) + CLI 入口 [`tools/record/render-docs-reference.mjs`](../../../tools/record/render-docs-reference.mjs)（`pnpm docs:gen` / `pnpm docs:check`）+ 回归测试 [`tests/checks/repo/docs-reference.test.mjs`](../../../tests/checks/repo/docs-reference.test.mjs)；
+   - 新增纯渲染核 [`checks/lib/repo/docs-reference.mjs`](../../../checks/lib/repo/docs-reference.mjs) + CLI 入口 [`tools/record/render-docs-reference.mjs`](../../../tools/record/render-docs-reference.mjs)（`pnpm docs:gen` / `pnpm docs:check`）+ 回归测试 [`tests/checks/repo/docs-reference.test.ts`](../../../tests/checks/repo/docs-reference.test.ts)；
    - 新增 L0 门禁 `docs-reference-fresh`（守护 3 份 `.generated.md` 新鲜度），并将 `cockpit-doc-registry` 与 `gate-ledger-sync` 对齐至生成索引；
    - `docs/contracts/client-ui.md` 由 60.1 KB 瘦身至 17.9 KB，`docs/testing.md` 由 59.5 KB 瘦身至 18.8 KB；将里程碑编号统一为 `MS1–MS3+` 以消除与研究方法 `M1–M3` 的术语歧义。
 4. **重构根 [`AGENTS.md`](../../../AGENTS.md) 首屏 1 跳直链与配套门禁加固**：

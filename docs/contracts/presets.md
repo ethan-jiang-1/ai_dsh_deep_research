@@ -75,7 +75,7 @@
 - **manual 撞顶**：`content/manual.md` 超预算，或剩余空间装不下一条新规则 → 先下放一节到
   `generic/`，再谈扩顶；一次下放一节，带 L1/snapshot 证据。
 - **第二个角色复用同一 skill**：建 `_shared`，放宽 presets-wiring 的根断言。
-- **`presets.spec.mjs` 膨胀**：>500 行，或出现第二个**独立合同模型**（不是多一个主题），才按模型拆；
+- **`presets.spec.ts` 膨胀**：>500 行，或出现第二个**独立合同模型**（不是多一个主题），才按模型拆；
   不按 structure/delegation/hitl 这类主题切片。
 - **content 顶层出现新的寿命**（不是新文件）：更新本页 + 加消费边 + 加守卫；不直接往根目录扔文件。
 - **新增研究类型 / 题型**：闭集词表变更，同 diff 改模板枚举、组队矩阵、research-brief、测试。
@@ -86,7 +86,7 @@
 
 - 不造 product-type / delivery-mode / company 层：本仓只有一套方法论，没有多公司/多产品轴。
 - 不造 `content/manifest.json` 或全量清单：清单会腐；盘上枚举 + 消费边才是正本。
-- 不预建 `_shared/`、不预拆 `tests/pack/`、不预拆 `presets.spec.mjs`：等 trigger。
+- 不预建 `_shared/`、不预拆 `tests/pack/`、不预拆 `presets.spec.ts`：等 trigger。
 - 不把能按需读的程序塞进 persona；**例外 = 必须每轮在场的硬门**（HITL 两点、交付顺序、veto），
   因为 skill 加载不保证。
 - 不在没有 L1/snapshot 证据时改模型可见内容；不在 keyless 层假装行为已被证明。
@@ -104,8 +104,8 @@
 既不提供免审批的 `danger-full-access` 预设，也不暴露 `read-only` 预设（防 `/permission read-only` 穿透被禁用的 `ui-permission` 下拉瘫痪 `drt_<slug>/` 写盘；Critic 只读围栏由 Host 守卫承担）。模型侧的 `sandbox_permissions` 升级请求由
 `src/guards/` 的 `ctx.tools.guard` 单调阻断（`[guard:no-sandbox-escalation]`）——研究角色的
 全部产物都住在 run 工作区，升级没有合法用途。判据 =
-[permission-surface.spec.mjs](../../tests/pack/contract/permission-surface.spec.ts) +
-[guards-effect.spec.mjs](../../tests/pack/guards/guards-effect.spec.ts)（⑥）；
+[permission-surface.spec.ts](../../tests/pack/contract/permission-surface.spec.ts) +
+[guards-effect.spec.ts](../../tests/pack/guards/guards-effect.spec.ts)（⑥）；
 决策依据 = [permission-surface-and-sandbox-escalation Note](../../notes/implemented/bug-fix/2026-12-01-permission-surface-and-sandbox-escalation.md)。
 
 ## 9. 指针

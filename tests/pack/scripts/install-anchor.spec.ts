@@ -16,16 +16,16 @@ import {
 
 function fixture() {
   const root = mkdtempSync(join(tmpdir(), 'dsh-install-anchor-'))
-  onTestFinished(() => rmSync(root, { recursive: true, force: true }))
+  onTestFinished(() =>{  rmSync(root, { recursive: true, force: true }) })
   return root
 }
 
-function writeManifest(dir, manifest) {
+function writeManifest(dir: string, manifest: Record<string, unknown>) {
   mkdirSync(dir, { recursive: true })
   writeFileSync(join(dir, 'package.json'), `${JSON.stringify(manifest, null, 2)}\n`)
 }
 
-function fakeAnchor(root, version = '0.2.1-rc.3') {
+function fakeAnchor(root: string, version = '0.2.1-rc.3') {
   const app = join(root, 'node_modules', '@deepseek-ai', 'dsh')
   writeManifest(app, { name: '@deepseek-ai/dsh', version, bin: { dsh: 'lib/bin.js' } })
   mkdirSync(join(app, 'lib'), { recursive: true })

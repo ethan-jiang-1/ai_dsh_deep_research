@@ -1,5 +1,5 @@
 // citation-linkify 回归 — 内存中转写 [来源: evidence/xx.md] 为可点链接且跳过代码块与行内代码。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { linkifyEvidenceCitations } from '../../../../packages/deep-research-pack/src/lib/run/citation-linkify.ts'
 

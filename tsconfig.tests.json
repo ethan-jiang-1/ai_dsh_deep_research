@@ -1,45 +1,994 @@
 {
-  // 测试代码自身的类型面（过渡期继承 vendor/dsh/tsconfig.base.client.json 源映射以对齐 @deepseek-ai/* 与 JSX，
-  // 暂保留与 tsconfig.scripts.json 一致的 checkJs/strictNullChecks 宽松项直到未迁 .mjs 全部清空）：
-  // 判据 = checks/lib/test-infra/checkjs-ratchet.mjs，基线 = checks/checkjs-baseline.json，
-  // 消费 = tests/checks/test-infra/tests-typecheck.test.mjs（pnpm test 车道），降基线 = node tools/test/checkjs-baseline.mjs --lower。
-  // include 根与 INCLUDE_ROOTS 同步（tests-typecheck 对账）；Batch 2B 清完后合并为一个严格 tests 面。
-  "extends": "./vendor/dsh/tsconfig.base.client.json",
+  "extends": "./vendor/dsh/tsconfig.base.json",
   "compilerOptions": {
     "rootDir": ".",
-    "jsx": "react-jsx",
-    "composite": false,
-    "incremental": false,
+    "lib": [
+      "ES2024",
+      "DOM"
+    ],
+    "incremental": true,
+    "tsBuildInfoFile": "./runtime/tmp/tsbuildinfo/tests-host.tsbuildinfo",
     "allowJs": true,
-    "checkJs": true,
-    "strict": false,
-    "strictNullChecks": true,
-    "noImplicitAny": false,
-    "useUnknownInCatchVariables": false,
-    "noUncheckedIndexedAccess": false,
-    "exactOptionalPropertyTypes": false,
-    "noUnusedLocals": false,
-    "noUnusedParameters": false,
-    "noImplicitOverride": false,
-    "noFallthroughCasesInSwitch": false,
+    "checkJs": false,
     "allowImportingTsExtensions": true,
+    "rewriteRelativeImportExtensions": false,
     "skipLibCheck": true,
     "noEmit": true,
-    "types": ["node"]
+    "types": [
+      "node"
+    ],
+    "disableSourceOfProjectReferenceRedirect": true
   },
   "include": [
-    "tests/run/**/*.mjs",
+    "tests/run/**/*.ts",
     "tests/pack/**/*.ts",
-    "tests/checks/**/*.mjs",
+    "tests/checks/**/*.ts",
     "tests/contracts/**/*.ts",
     "tests/vendor/**/*.ts",
-    "tests/fixtures/**/*.ts",
-    "checks/smoke/**/*.mjs",
-    "probes/**/*.mjs"
+    "tests/fixtures/**/*.ts"
   ],
   "exclude": [
     "tests/fixtures/vendor-artifacts/**",
     "tests/fixtures/method-library-tool/**",
     "tests/fixtures/model-experience/**"
+  ],
+  "references": [
+    {
+      "path": "./packages/deep-research-pack/tsconfig.host.json"
+    },
+    {
+      "path": "./vendor/dsh/vendor/cordis"
+    },
+    {
+      "path": "./vendor/dsh/vendor/cosmokit"
+    },
+    {
+      "path": "./vendor/dsh/vendor/group"
+    },
+    {
+      "path": "./vendor/dsh/vendor/hmr"
+    },
+    {
+      "path": "./vendor/dsh/vendor/include"
+    },
+    {
+      "path": "./vendor/dsh/vendor/loader"
+    },
+    {
+      "path": "./vendor/dsh/vendor/logger-console"
+    },
+    {
+      "path": "./vendor/dsh/vendor/schemastery"
+    },
+    {
+      "path": "./vendor/dsh/vendor/timer"
+    },
+    {
+      "path": "./vendor/dsh/packages/experimental/action-cards"
+    },
+    {
+      "path": "./vendor/dsh/packages/experimental/creation-recommendations"
+    },
+    {
+      "path": "./vendor/dsh/packages/experimental/plugin-recommendations"
+    },
+    {
+      "path": "./vendor/dsh/packages/experimental/personalized-recommendations"
+    },
+    {
+      "path": "./vendor/dsh/packages/experimental/client-ui-cot-translation/tsconfig.host.json"
+    },
+    {
+      "path": "./vendor/dsh/packages/experimental/cot-translation-bundle"
+    },
+    {
+      "path": "./vendor/dsh/packages/experimental/session-search"
+    },
+    {
+      "path": "./vendor/dsh/packages/experimental/ralph-bundle"
+    },
+    {
+      "path": "./vendor/dsh/packages/experimental/terminal-bundle"
+    },
+    {
+      "path": "./vendor/dsh/packages/experimental/badge-skill-bundle"
+    },
+    {
+      "path": "./vendor/dsh/packages/experimental/session-titles-bundle"
+    },
+    {
+      "path": "./vendor/dsh/packages/experimental/translator"
+    },
+    {
+      "path": "./vendor/dsh/packages/client/product-analytics/tsconfig.host.json"
+    },
+    {
+      "path": "./vendor/dsh/packages/telemetry/otel"
+    },
+    {
+      "path": "./vendor/dsh/packages/experimental/speech-to-text"
+    },
+    {
+      "path": "./vendor/dsh/packages/experimental/speech-to-text-sensevoice"
+    },
+    {
+      "path": "./vendor/dsh/packages/experimental/api-speech-to-text"
+    },
+    {
+      "path": "./vendor/dsh/packages/experimental/voice-input-bundle"
+    },
+    {
+      "path": "./vendor/dsh/packages/experimental/plugin-market-bundle"
+    },
+    {
+      "path": "./vendor/dsh/packages/client/locale/tsconfig.host.json"
+    },
+    {
+      "path": "./vendor/dsh/packages/client/ui-theme/tsconfig.host.json"
+    },
+    {
+      "path": "./vendor/dsh/packages/client/ui-chat/tsconfig.host.json"
+    },
+    {
+      "path": "./vendor/dsh/packages/client/ui-conversation/tsconfig.host.json"
+    },
+    {
+      "path": "./vendor/dsh/packages/client/ui-settings/tsconfig.host.json"
+    },
+    {
+      "path": "./vendor/dsh/packages/client/ui-settings-general/tsconfig.host.json"
+    },
+    {
+      "path": "./vendor/dsh/packages/host/product-telemetry-otel"
+    },
+    {
+      "path": "./vendor/dsh/packages/boot/config-editor"
+    },
+    {
+      "path": "./vendor/dsh/packages/client/connection/tsconfig.host.json"
+    },
+    {
+      "path": "./vendor/dsh/packages/skill/skill-office"
+    },
+    {
+      "path": "./vendor/dsh/packages/skill/tool-workspace-dependencies"
+    },
+    {
+      "path": "./vendor/dsh/packages/browser-use/browser-use"
+    },
+    {
+      "path": "./vendor/dsh/packages/experimental/browser-use-runtime"
+    },
+    {
+      "path": "./vendor/dsh/packages/experimental/browser-use-playwright-mcp"
+    },
+    {
+      "path": "./vendor/dsh/packages/experimental/browser-use-chrome-devtools-mcp"
+    },
+    {
+      "path": "./vendor/dsh/packages/experimental/browser-use-stagehand-native"
+    },
+    {
+      "path": "./vendor/dsh/packages/api/terminal-controller/tsconfig.host.json"
+    },
+    {
+      "path": "./vendor/dsh/packages/computer-use/computer-use"
+    },
+    {
+      "path": "./vendor/dsh/packages/experimental/computer-use-cua-driver-mcp"
+    },
+    {
+      "path": "./vendor/dsh/packages/experimental/computer-use-cua-driver-native"
+    },
+    {
+      "path": "./vendor/dsh/packages/experimental/cua/tsconfig.host.json"
+    },
+    {
+      "path": "./vendor/dsh/packages/experimental/cua-bundle"
+    },
+    {
+      "path": "./vendor/dsh/packages/experimental/cua-macos"
+    },
+    {
+      "path": "./vendor/dsh/packages/client/ui-sidebar-documentpreview/tsconfig.host.json"
+    },
+    {
+      "path": "./vendor/dsh/packages/client/ui-sidebar-browser/tsconfig.host.json"
+    },
+    {
+      "path": "./vendor/dsh/packages/document/office-kit"
+    },
+    {
+      "path": "./vendor/dsh/packages/document/tool-office"
+    },
+    {
+      "path": "./vendor/dsh/packages/credentials/deepseek-account"
+    },
+    {
+      "path": "./vendor/dsh/packages/client/ui-deliverables/tsconfig.host.json"
+    },
+    {
+      "path": "./vendor/dsh/packages/boot/hmr"
+    },
+    {
+      "path": "./vendor/dsh/packages/util/brand"
+    },
+    {
+      "path": "./vendor/dsh/packages/util/error"
+    },
+    {
+      "path": "./vendor/dsh/packages/util/package-manifest"
+    },
+    {
+      "path": "./vendor/dsh/packages/util/plugin-detail"
+    },
+    {
+      "path": "./vendor/dsh/packages/util/plugin-market-index"
+    },
+    {
+      "path": "./vendor/dsh/packages/util/http-proxy"
+    },
+    {
+      "path": "./vendor/dsh/packages/util/launch-environment"
+    },
+    {
+      "path": "./vendor/dsh/packages/util/lazy-require"
+    },
+    {
+      "path": "./vendor/dsh/packages/util/native-command"
+    },
+    {
+      "path": "./vendor/dsh/packages/util/ripgrep"
+    },
+    {
+      "path": "./vendor/dsh/packages/util/home-paths"
+    },
+    {
+      "path": "./vendor/dsh/packages/client/ui-plugin-manager/tsconfig.host.json"
+    },
+    {
+      "path": "./vendor/dsh/packages/client/ui-trajectory/tsconfig.host.json"
+    },
+    {
+      "path": "./vendor/dsh/packages/util/time"
+    },
+    {
+      "path": "./vendor/dsh/packages/util/timeout"
+    },
+    {
+      "path": "./vendor/dsh/packages/util/crypto"
+    },
+    {
+      "path": "./vendor/dsh/packages/util/deque"
+    },
+    {
+      "path": "./vendor/dsh/packages/util/chunked-list"
+    },
+    {
+      "path": "./vendor/dsh/packages/util/values"
+    },
+    {
+      "path": "./vendor/dsh/packages/util/workspace-path"
+    },
+    {
+      "path": "./vendor/dsh/packages/util/file-drag"
+    },
+    {
+      "path": "./vendor/dsh/packages/util/code-language"
+    },
+    {
+      "path": "./vendor/dsh/packages/util/output-retention"
+    },
+    {
+      "path": "./vendor/dsh/packages/util/atomic-write"
+    },
+    {
+      "path": "./vendor/dsh/packages/attachment/attachment"
+    },
+    {
+      "path": "./vendor/dsh/packages/attachment/attachment-local"
+    },
+    {
+      "path": "./vendor/dsh/packages/client/file-upload/tsconfig.host.json"
+    },
+    {
+      "path": "./vendor/dsh/packages/llm/llm"
+    },
+    {
+      "path": "./vendor/dsh/packages/llm/deepseek-llm-api-extensions"
+    },
+    {
+      "path": "./vendor/dsh/packages/llm/token-meter"
+    },
+    {
+      "path": "./vendor/dsh/packages/core/session"
+    },
+    {
+      "path": "./vendor/dsh/packages/core/scope"
+    },
+    {
+      "path": "./vendor/dsh/packages/typert/protocol"
+    },
+    {
+      "path": "./vendor/dsh/packages/typert/registry"
+    },
+    {
+      "path": "./vendor/dsh/packages/api/gateway/tsconfig.host.json"
+    },
+    {
+      "path": "./vendor/dsh/packages/api/remotes/tsconfig.host.json"
+    },
+    {
+      "path": "./vendor/dsh/packages/api/job-controller/tsconfig.host.json"
+    },
+    {
+      "path": "./vendor/dsh/packages/api/session-controller/tsconfig.host.json"
+    },
+    {
+      "path": "./vendor/dsh/packages/api/workspace-files/tsconfig.host.json"
+    },
+    {
+      "path": "./vendor/dsh/packages/api/settings-controller"
+    },
+    {
+      "path": "./vendor/dsh/packages/api/remote-access/tsconfig.host.json"
+    },
+    {
+      "path": "./vendor/dsh/packages/api/workspace-controller/tsconfig.host.json"
+    },
+    {
+      "path": "./vendor/dsh/packages/typert/loader"
+    },
+    {
+      "path": "./vendor/dsh/packages/session/session-persistence"
+    },
+    {
+      "path": "./vendor/dsh/packages/session/session-format"
+    },
+    {
+      "path": "./vendor/dsh/packages/session/session-format-v0-to-v1"
+    },
+    {
+      "path": "./vendor/dsh/packages/session/session-format-v1-to-v2"
+    },
+    {
+      "path": "./vendor/dsh/packages/session/session-format-v2-to-v3"
+    },
+    {
+      "path": "./vendor/dsh/packages/session/session-format-v3-to-v4"
+    },
+    {
+      "path": "./vendor/dsh/packages/session/session-format-catalog"
+    },
+    {
+      "path": "./vendor/dsh/packages/session/session-checkpoint-policy"
+    },
+    {
+      "path": "./vendor/dsh/packages/session/session-log-deepseek"
+    },
+    {
+      "path": "./vendor/dsh/packages/session/session-persistence-jsonl"
+    },
+    {
+      "path": "./vendor/dsh/packages/session/session-projection"
+    },
+    {
+      "path": "./vendor/dsh/packages/session/session-projection-cache"
+    },
+    {
+      "path": "./vendor/dsh/packages/session/session-stats"
+    },
+    {
+      "path": "./vendor/dsh/packages/session-query/session-query"
+    },
+    {
+      "path": "./vendor/dsh/packages/session-query/session-query-sqlite"
+    },
+    {
+      "path": "./vendor/dsh/packages/experimental/deepseek-chat-import/tsconfig.host.json"
+    },
+    {
+      "path": "./vendor/dsh/packages/session-query/session-log-export/tsconfig.host.json"
+    },
+    {
+      "path": "./vendor/dsh/packages/settings/settings"
+    },
+    {
+      "path": "./vendor/dsh/packages/credentials/credentials"
+    },
+    {
+      "path": "./vendor/dsh/packages/credentials/credentials-local"
+    },
+    {
+      "path": "./vendor/dsh/packages/credentials/authorization"
+    },
+    {
+      "path": "./vendor/dsh/packages/experimental/tool-session-query"
+    },
+    {
+      "path": "./vendor/dsh/packages/storage/storage"
+    },
+    {
+      "path": "./vendor/dsh/packages/storage/storage-json"
+    },
+    {
+      "path": "./vendor/dsh/packages/storage/storage-sqlite"
+    },
+    {
+      "path": "./vendor/dsh/packages/storage/storage-domain"
+    },
+    {
+      "path": "./vendor/dsh/packages/feedback/message-feedback"
+    },
+    {
+      "path": "./vendor/dsh/packages/workspace/workspace"
+    },
+    {
+      "path": "./vendor/dsh/packages/session/session-title"
+    },
+    {
+      "path": "./vendor/dsh/packages/session/working-directory"
+    },
+    {
+      "path": "./vendor/dsh/packages/experimental/worktree"
+    },
+    {
+      "path": "./vendor/dsh/packages/experimental/tool-worktree"
+    },
+    {
+      "path": "./vendor/dsh/packages/experimental/forge"
+    },
+    {
+      "path": "./vendor/dsh/packages/experimental/forge-github"
+    },
+    {
+      "path": "./vendor/dsh/packages/experimental/forge-session"
+    },
+    {
+      "path": "./vendor/dsh/packages/experimental/forge-bundle"
+    },
+    {
+      "path": "./vendor/dsh/packages/experimental/client-ui-forge/tsconfig.host.json"
+    },
+    {
+      "path": "./vendor/dsh/packages/session/tool-working-directory"
+    },
+    {
+      "path": "./vendor/dsh/packages/session/session-title-llm"
+    },
+    {
+      "path": "./vendor/dsh/packages/session/session-title-first-prompt-llm"
+    },
+    {
+      "path": "./vendor/dsh/packages/experimental/session-title-all-prompts-llm"
+    },
+    {
+      "path": "./vendor/dsh/packages/session/session-turn-outline"
+    },
+    {
+      "path": "./vendor/dsh/packages/session/session-telemetry"
+    },
+    {
+      "path": "./vendor/dsh/packages/identity/anonymous-user-id"
+    },
+    {
+      "path": "./vendor/dsh/packages/session/session-telemetry-otel"
+    },
+    {
+      "path": "./vendor/dsh/packages/core/system-prompt"
+    },
+    {
+      "path": "./vendor/dsh/packages/core/agent"
+    },
+    {
+      "path": "./vendor/dsh/packages/core/agent-default-model"
+    },
+    {
+      "path": "./vendor/dsh/packages/interaction/commands"
+    },
+    {
+      "path": "./vendor/dsh/packages/goal/goal"
+    },
+    {
+      "path": "./vendor/dsh/packages/goal/tool-goal"
+    },
+    {
+      "path": "./vendor/dsh/packages/goal/goal-round-driver"
+    },
+    {
+      "path": "./vendor/dsh/packages/goal/command-goal"
+    },
+    {
+      "path": "./vendor/dsh/packages/feedback/command-feedback"
+    },
+    {
+      "path": "./vendor/dsh/packages/schedule/schedule"
+    },
+    {
+      "path": "./vendor/dsh/packages/schedule/tool-schedule"
+    },
+    {
+      "path": "./vendor/dsh/packages/context/time-context"
+    },
+    {
+      "path": "./vendor/dsh/packages/context/file-reference"
+    },
+    {
+      "path": "./vendor/dsh/packages/context/file-reference-local"
+    },
+    {
+      "path": "./vendor/dsh/packages/context/tmux-context"
+    },
+    {
+      "path": "./vendor/dsh/packages/context/session-reference"
+    },
+    {
+      "path": "./vendor/dsh/packages/context/harness-dev-context"
+    },
+    {
+      "path": "./vendor/dsh/packages/interaction/user-questions"
+    },
+    {
+      "path": "./vendor/dsh/packages/interaction/user-approval"
+    },
+    {
+      "path": "./vendor/dsh/packages/interaction/permission-presets"
+    },
+    {
+      "path": "./vendor/dsh/packages/experimental/auto-review"
+    },
+    {
+      "path": "./vendor/dsh/packages/experimental/claude-code-mods"
+    },
+    {
+      "path": "./vendor/dsh/packages/core/tools"
+    },
+    {
+      "path": "./vendor/dsh/packages/core/tool-executor-native"
+    },
+    {
+      "path": "./vendor/dsh/packages/core/tool-executor-ptc"
+    },
+    {
+      "path": "./vendor/dsh/packages/core/agent-tool-presentation"
+    },
+    {
+      "path": "./vendor/dsh/packages/skill/skill"
+    },
+    {
+      "path": "./vendor/dsh/packages/experimental/skill-badge"
+    },
+    {
+      "path": "./vendor/dsh/packages/skill/skill-filesystem"
+    },
+    {
+      "path": "./vendor/dsh/packages/skill/tool-skill"
+    },
+    {
+      "path": "./vendor/dsh/packages/interaction/tool-ask-user"
+    },
+    {
+      "path": "./vendor/dsh/packages/context/agent-instructions"
+    },
+    {
+      "path": "./vendor/dsh/packages/core/agent-loop"
+    },
+    {
+      "path": "./vendor/dsh/packages/llm/llm-retry"
+    },
+    {
+      "path": "./vendor/dsh/packages/subprocess/subprocess"
+    },
+    {
+      "path": "./vendor/dsh/packages/subprocess/subprocess-local"
+    },
+    {
+      "path": "./vendor/dsh/packages/ssh/ssh"
+    },
+    {
+      "path": "./vendor/dsh/packages/ssh/ssh-helper-runtime"
+    },
+    {
+      "path": "./vendor/dsh/packages/ssh/fs-ssh"
+    },
+    {
+      "path": "./vendor/dsh/packages/ssh/subprocess-ssh"
+    },
+    {
+      "path": "./vendor/dsh/packages/ssh/sandbox-ssh"
+    },
+    {
+      "path": "./vendor/dsh/packages/subprocess/win32-process"
+    },
+    {
+      "path": "./vendor/dsh/packages/shell/shell"
+    },
+    {
+      "path": "./vendor/dsh/packages/terminal/terminal"
+    },
+    {
+      "path": "./vendor/dsh/packages/terminal/terminal-bash"
+    },
+    {
+      "path": "./vendor/dsh/packages/shell/tool-bash-persistent"
+    },
+    {
+      "path": "./vendor/dsh/packages/shell/tool-pwsh-persistent"
+    },
+    {
+      "path": "./vendor/dsh/packages/experimental/tool-terminal"
+    },
+    {
+      "path": "./vendor/dsh/packages/experimental/terminal-panel"
+    },
+    {
+      "path": "./vendor/dsh/packages/ptc-runtime/ptc-runtime"
+    },
+    {
+      "path": "./vendor/dsh/packages/experimental/ptc-runtime-python"
+    },
+    {
+      "path": "./vendor/dsh/packages/ptc-runtime/ptc-runtime-node"
+    },
+    {
+      "path": "./vendor/dsh/packages/llm/llm-deepseek"
+    },
+    {
+      "path": "./vendor/dsh/packages/llm/llm-deepseek-api-key"
+    },
+    {
+      "path": "./vendor/dsh/packages/llm/llm-deepseek-account"
+    },
+    {
+      "path": "./vendor/dsh/packages/llm/llm-pi-ai"
+    },
+    {
+      "path": "./vendor/dsh/packages/shell/bash-local"
+    },
+    {
+      "path": "./vendor/dsh/packages/shell/shell-env"
+    },
+    {
+      "path": "./vendor/dsh/packages/shell/pwsh-local"
+    },
+    {
+      "path": "./vendor/dsh/packages/shell/pwsh-sandbox"
+    },
+    {
+      "path": "./vendor/dsh/packages/shell/tool-pwsh"
+    },
+    {
+      "path": "./vendor/dsh/native/system/packages/entry"
+    },
+    {
+      "path": "./vendor/dsh/packages/sandbox/sandbox"
+    },
+    {
+      "path": "./vendor/dsh/packages/sandbox/sandbox-local"
+    },
+    {
+      "path": "./vendor/dsh/packages/sandbox/sandbox-policy"
+    },
+    {
+      "path": "./vendor/dsh/packages/sandbox/sandbox-windows-acl"
+    },
+    {
+      "path": "./vendor/dsh/packages/shell/bash-sandbox"
+    },
+    {
+      "path": "./vendor/dsh/packages/shell/tool-bash"
+    },
+    {
+      "path": "./vendor/dsh/packages/deliverables/deliverable-file-references"
+    },
+    {
+      "path": "./vendor/dsh/packages/deliverables/tool-present"
+    },
+    {
+      "path": "./vendor/dsh/packages/deliverables/workspace-changes"
+    },
+    {
+      "path": "./vendor/dsh/packages/fs/fs"
+    },
+    {
+      "path": "./vendor/dsh/packages/fs/fs-local"
+    },
+    {
+      "path": "./vendor/dsh/packages/fs/fs-patch"
+    },
+    {
+      "path": "./vendor/dsh/packages/fs/fs-observation-policy"
+    },
+    {
+      "path": "./vendor/dsh/packages/fs/fs-sandbox"
+    },
+    {
+      "path": "./vendor/dsh/packages/fs/tool-fs"
+    },
+    {
+      "path": "./vendor/dsh/packages/fs/tool-fs-search"
+    },
+    {
+      "path": "./vendor/dsh/packages/fs/tool-str-replace-editor"
+    },
+    {
+      "path": "./vendor/dsh/packages/compaction/compaction"
+    },
+    {
+      "path": "./vendor/dsh/packages/compaction/compaction-basic"
+    },
+    {
+      "path": "./vendor/dsh/packages/compaction/command-compact"
+    },
+    {
+      "path": "./vendor/dsh/packages/compaction/compaction-tool-result-pruner"
+    },
+    {
+      "path": "./vendor/dsh/packages/compaction/compaction-image-offload"
+    },
+    {
+      "path": "./vendor/dsh/packages/web/web"
+    },
+    {
+      "path": "./vendor/dsh/packages/web/web-search-deepseek"
+    },
+    {
+      "path": "./vendor/dsh/packages/web/web-deepseek-api"
+    },
+    {
+      "path": "./vendor/dsh/packages/web/web-fetch-http"
+    },
+    {
+      "path": "./vendor/dsh/packages/web/tool-web"
+    },
+    {
+      "path": "./vendor/dsh/packages/spill/spill"
+    },
+    {
+      "path": "./vendor/dsh/packages/spill/spill-local"
+    },
+    {
+      "path": "./vendor/dsh/packages/spill/spill-policy"
+    },
+    {
+      "path": "./vendor/dsh/packages/guard/timeout-policy"
+    },
+    {
+      "path": "./vendor/dsh/packages/test-support/agent-loop-testkit"
+    },
+    {
+      "path": "./vendor/dsh/packages/test-support/tool-testkit"
+    },
+    {
+      "path": "./vendor/dsh/packages/acp/acp"
+    },
+    {
+      "path": "./vendor/dsh/packages/bundle/acp-app"
+    },
+    {
+      "path": "./vendor/dsh/packages/bundle/base"
+    },
+    {
+      "path": "./vendor/dsh/packages/bundle/headless"
+    },
+    {
+      "path": "./vendor/dsh/packages/bundle/sdk-app"
+    },
+    {
+      "path": "./vendor/dsh/packages/bundle/sdk-minimal"
+    },
+    {
+      "path": "./vendor/dsh/packages/bundle/web-app"
+    },
+    {
+      "path": "./vendor/dsh/packages/util/official-bundles"
+    },
+    {
+      "path": "./vendor/dsh/packages/boot/app-boot"
+    },
+    {
+      "path": "./vendor/dsh/packages/boot/cmdline"
+    },
+    {
+      "path": "./vendor/dsh/packages/sdk/server"
+    },
+    {
+      "path": "./vendor/dsh/packages/test-support/llm-replay"
+    },
+    {
+      "path": "./vendor/dsh/packages/typert/generator"
+    },
+    {
+      "path": "./vendor/dsh/packages/test-support/session-snapshot"
+    },
+    {
+      "path": "./vendor/dsh/packages/test-support/loader-smoke"
+    },
+    {
+      "path": "./vendor/dsh/packages/test-support/llm-mock-server"
+    },
+    {
+      "path": "./vendor/dsh/packages/experimental/webworker-packer"
+    },
+    {
+      "path": "./vendor/dsh/packages/experimental/inspector/tsconfig.host.json"
+    },
+    {
+      "path": "./vendor/dsh/packages/subagent/subagent"
+    },
+    {
+      "path": "./vendor/dsh/packages/subagent/tool-subagent"
+    },
+    {
+      "path": "./vendor/dsh/packages/subagent/tool-subagent-control"
+    },
+    {
+      "path": "./vendor/dsh/packages/subagent/subagent-spawn-in-process"
+    },
+    {
+      "path": "./vendor/dsh/packages/subagent/subagent-fork-in-process"
+    },
+    {
+      "path": "./vendor/dsh/packages/subagent/subagent-acp"
+    },
+    {
+      "path": "./vendor/dsh/packages/subagent/subagent-claude-code"
+    },
+    {
+      "path": "./vendor/dsh/packages/subagent/subagent-codex"
+    },
+    {
+      "path": "./vendor/dsh/packages/experimental/subagent-oar"
+    },
+    {
+      "path": "./vendor/dsh/packages/experimental/tool-subagent-oar"
+    },
+    {
+      "path": "./vendor/dsh/packages/subagent/subagent-dsh-sdk"
+    },
+    {
+      "path": "./vendor/dsh/packages/jobs/jobs"
+    },
+    {
+      "path": "./vendor/dsh/packages/jobs/jobs-local"
+    },
+    {
+      "path": "./vendor/dsh/packages/jobs/tool-jobs"
+    },
+    {
+      "path": "./vendor/dsh/packages/team/agent-team"
+    },
+    {
+      "path": "./vendor/dsh/packages/experimental/inspector-profile"
+    },
+    {
+      "path": "./vendor/dsh/packages/experimental/liveshare-protocol/tsconfig.host.json"
+    },
+    {
+      "path": "./vendor/dsh/packages/team/tool-agent-team"
+    },
+    {
+      "path": "./vendor/dsh/packages/experimental/liveshare/tsconfig.host.json"
+    },
+    {
+      "path": "./vendor/dsh/packages/workflow/workflow"
+    },
+    {
+      "path": "./vendor/dsh/packages/workflow/workflow-ptc"
+    },
+    {
+      "path": "./vendor/dsh/packages/workflow/tool-workflow"
+    },
+    {
+      "path": "./vendor/dsh/packages/experimental/tool-ralph"
+    },
+    {
+      "path": "./vendor/dsh/packages/experimental/webhook"
+    },
+    {
+      "path": "./vendor/dsh/packages/experimental/webhook-github"
+    },
+    {
+      "path": "./vendor/dsh/packages/todo/tool-todo"
+    },
+    {
+      "path": "./vendor/dsh/packages/plan/plan-mode"
+    },
+    {
+      "path": "./vendor/dsh/packages/preset/agent-preset-registry"
+    },
+    {
+      "path": "./vendor/dsh/packages/preset/agent-preset"
+    },
+    {
+      "path": "./vendor/dsh/packages/preset/persona"
+    },
+    {
+      "path": "./vendor/dsh/packages/guard/repeat-tool-reminder"
+    },
+    {
+      "path": "./vendor/dsh/packages/extensions/cordis-host-runner"
+    },
+    {
+      "path": "./vendor/dsh/packages/extensions/tool-cordis"
+    },
+    {
+      "path": "./vendor/dsh/packages/experimental/hook-protocol"
+    },
+    {
+      "path": "./vendor/dsh/packages/experimental/hooks-claude-code"
+    },
+    {
+      "path": "./vendor/dsh/packages/experimental/hooks-codex"
+    },
+    {
+      "path": "./vendor/dsh/packages/mcp/mcp-client"
+    },
+    {
+      "path": "./vendor/dsh/packages/mcp/mcp-manager"
+    },
+    {
+      "path": "./vendor/dsh/packages/mcp/mcp-resources"
+    },
+    {
+      "path": "./vendor/dsh/packages/host/directory-picker"
+    },
+    {
+      "path": "./vendor/dsh/packages/host/directory-picker-auto"
+    },
+    {
+      "path": "./vendor/dsh/packages/host/directory-picker-browse"
+    },
+    {
+      "path": "./vendor/dsh/packages/host/directory-picker-native"
+    },
+    {
+      "path": "./vendor/dsh/packages/host/frontend-static"
+    },
+    {
+      "path": "./vendor/dsh/packages/host/open-in-app"
+    },
+    {
+      "path": "./vendor/dsh/packages/host/plugin-inventory"
+    },
+    {
+      "path": "./vendor/dsh/packages/boot/plugin-manager"
+    },
+    {
+      "path": "./vendor/dsh/packages/boot/plugin-market"
+    },
+    {
+      "path": "./vendor/dsh/packages/llm/plugin-package-inventory-deepseek"
+    },
+    {
+      "path": "./vendor/dsh/packages/host/webserver"
+    },
+    {
+      "path": "./vendor/dsh/packages/sdk/client"
+    },
+    {
+      "path": "./vendor/dsh/packages/sdk/protocol"
+    },
+    {
+      "path": "./vendor/dsh/packages/lsp/lsp"
+    },
+    {
+      "path": "./vendor/dsh/packages/lsp/lsp-stdio"
+    },
+    {
+      "path": "./vendor/dsh/packages/lsp/tool-lsp"
+    },
+    {
+      "path": "./vendor/dsh/apps/cli"
+    },
+    {
+      "path": "./vendor/dsh/apps/plugin-market-generator"
+    },
+    {
+      "path": "./vendor/dsh/apps/desktop-host"
+    },
+    {
+      "path": "./vendor/dsh/apps/desktop/tsconfig.host.json"
+    }
   ]
 }

@@ -1,5 +1,5 @@
 // evidence-matrix 回归 — topics.md × evidence/*.md 解析、矩阵统计与五态降级。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { foldEvidenceMatrix, parseEvidenceMeta, parseTopicsLenses } from '../../../../packages/deep-research-pack/src/lib/run/evidence-matrix.ts'
 

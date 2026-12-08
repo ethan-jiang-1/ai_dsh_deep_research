@@ -3,7 +3,7 @@
 // 红配方：删 clearTimeout 或 off 摘监听 → activeResources / listenerCount 断言真跑红；
 // 让 web-harness 绕开 waitForWebBanner → AST 委托守卫红。
 import { EventEmitter } from 'node:events'
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -14,18 +14,37 @@ import { parseKeylessImports } from '../../../checks/lib/test-infra/keyless-impo
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 
-function makeMockChild() {
-  const child = new EventEmitter()
-  child.stdout = new EventEmitter()
-  child.stderr = new EventEmitter()
-  // 契约（2026-11-16）：waitForWebBanner 先 setEncoding('utf8')，避免多字节 chunk 边界被撕成
-  // U+FFFD；假流提供同名 no-op 即可（行为判据仍看 timer 清理与监听摘除）。
-  child.stdout.setEncoding = () => {}
-  child.stderr.setEncoding = () => {}
-  return child
+type MockStream = EventEmitter & { setEncoding: (encoding: BufferEncoding) => unknown }
+type MockChild = EventEmitter & { stdout: MockStream; stderr: MockStream }
+
+interface KeylessImportEntry {
+  specifier: string
+  kind: string
 }
 
-const activeTimeoutCount = () => process.getActiveResourcesInfo().filter((item) => item === 'Timeout').length
+const parseImports = parseKeylessImports as (
+  text: string,
+  fileName?: string,
+) => {
+  imports: KeylessImportEntry[]
+  forbiddenCalls: string[]
+  unresolvedImports: string[]
+  syntaxErrors: string[]
+}
+
+function makeStream(): MockStream {
+  const stream = new EventEmitter()
+  return Object.assign(stream, { setEncoding: (_encoding: BufferEncoding): void => {} })
+}
+
+function makeMockChild(): MockChild {
+  const child = new EventEmitter()
+  // 契约（2026-11-16）：waitForWebBanner 先 setEncoding('utf8')，避免多字节 chunk 边界被撕成
+  // U+FFFD；假流提供同名 no-op 即可（行为判据仍看 timer 清理与监听摘除）。
+  return Object.assign(child, { stdout: makeStream(), stderr: makeStream() })
+}
+
+const activeTimeoutCount = () => process.getActiveResourcesInfo().filter(item => item === 'Timeout').length
 
 test('waitForWebBanner 三条结算路径均清零 timer 句柄与流监听（BUG-095 行为真跑）', async () => {
   // 1) 横幅到达成功路径：60s 超时定在远期，resolve 后不得残留悬挂 Timeout
@@ -74,14 +93,14 @@ test('waitForWebBanner 三条结算路径均清零 timer 句柄与流监听（BU
 
 test('web-harness.bootWeb 委托 waitForWebBanner 而非内联分叉副本（BUG-095 同源守卫）', () => {
   const src = readFileSync(join(ROOT, 'checks/lib/shared/web-harness.mjs'), 'utf8')
-  const parsed = parseKeylessImports(src, 'web-harness.mjs')
+  const parsed = parseImports(src, 'web-harness.mjs')
   assert.ok(
-    parsed.imports.some((item) => item.specifier === './web-banner.mjs'),
+    parsed.imports.some(item => item.specifier === './web-banner.mjs'),
     'web-harness.mjs 必须引入 ./web-banner.mjs',
   )
   const sf = ts.createSourceFile('web-harness.mjs', src, ts.ScriptTarget.Latest, true)
   let callsWait = false
-  const visit = (node) => {
+  const visit = (node: ts.Node): void => {
     if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === 'waitForWebBanner') {
       callsWait = true
     }
@@ -94,7 +113,7 @@ test('web-harness.bootWeb 委托 waitForWebBanner 而非内联分叉副本（BUG
 test('EXP-056/057 waitForWebBanner + bootWeb：子进程 error 事件洁净拒绝且 bootWeb 失败时回收子进程', async () => {
   const child = makeMockChild()
   const before = activeTimeoutCount()
-  const pending = waitForWebBanner(/** @type {any} */ (child), { port: 3199, profile: 'deep-research', timeoutMs: 60_000, tailChars: 400 })
+  const pending = waitForWebBanner(child, { port: 3199, profile: 'deep-research', timeoutMs: 60_000, tailChars: 400 })
   child.emit('error', new Error('spawn ENOENT'))
   await assert.rejects(pending, /spawn ENOENT/)
   assert.equal(activeTimeoutCount(), before, 'error 路径必须清零 timer')

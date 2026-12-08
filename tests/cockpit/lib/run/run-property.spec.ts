@@ -8,7 +8,7 @@
 //   ④ hasBodyText / questionBodyLineOf：BOM 与 CRLF 蜕变等价性 + 仅标题输入永不算有正文。
 //
 // 红证：在 deriveSteps 删掉 unknown 优先判断，或在 hasBodyText 去掉 BOM 剥离 → 对应属性即红并给出最小反例。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import fc from 'fast-check'
 import { deriveSteps } from '../../../../packages/deep-research-pack/src/lib/run/run-fold.ts'
@@ -16,8 +16,8 @@ import { deriveBusinessBrief } from '../../../../packages/deep-research-pack/src
 import { finalViewOf, sessionFileOf } from '../../../../packages/deep-research-pack/src/lib/run/final-target.ts'
 import { hasBodyText, questionBodyLineOf } from '../../../../packages/deep-research-pack/src/lib/run/artifact-content.ts'
 
-const STEP_KEYS = ['question', 'team', 'leads', 'evidence', 'findings', 'review', 'final']
-const ARTIFACT_STATES = ['ok', 'absent', 'unreadable', 'empty', 'invalid']
+const STEP_KEYS = ['question', 'team', 'leads', 'evidence', 'findings', 'review', 'final'] as const
+const ARTIFACT_STATES = ['ok', 'absent', 'unreadable', 'empty', 'invalid'] as const
 const STEP_SIGNAL_ARB = fc.constantFrom('unknown', 'absent', 'present')
 
 test('PBT: deriveSteps 七步定序、最多一个 current、unknown 严格不回填（无论后续步是否在场）', () => {
@@ -34,7 +34,7 @@ test('PBT: deriveSteps 七步定序、最多一个 current、unknown 严格不�
       }),
       (inputs) => {
         const steps = deriveSteps(inputs)
-        assert.deepEqual(steps.map((s) => s.key), STEP_KEYS)
+        assert.deepEqual(steps.map(s => s.key), STEP_KEYS)
         for (const step of steps) {
           const isUnknown = inputs[step.key] === 'unknown'
           if (isUnknown) {
@@ -47,11 +47,12 @@ test('PBT: deriveSteps 七步定序、最多一个 current、unknown 严格不�
         assert.ok(currentIndices.length <= 1, '至多只有一个 current 步')
         if (currentIndices.length === 1) {
           const cur = currentIndices[0]
-          for (let i = 0; i < steps.length; i += 1) {
-            if (inputs[steps[i].key] === 'unknown') continue
-            if (i < cur) assert.equal(steps[i].state, 'done')
-            else if (i === cur) assert.equal(steps[i].state, 'current')
-            else assert.equal(steps[i].state, 'pending')
+          if (cur === undefined) return
+          for (const [i, step] of steps.entries()) {
+            if (inputs[step.key] === 'unknown') continue
+            if (i < cur) assert.equal(step.state, 'done')
+            else if (i === cur) assert.equal(step.state, 'current')
+            else assert.equal(step.state, 'pending')
           }
         }
       },
@@ -70,7 +71,7 @@ test('PBT: deriveBusinessBrief 判别联合永不 throw、无反证目标不伪�
     fc.record({ kind: fc.constant('idle') }),
     fc.record({ kind: fc.constant('pending'), target: fc.constantFrom('hitl1', 'hitl2', 'unknown'), questions: fc.integer({ min: -2, max: 10 }) }),
   )
-  const reviewArb = fc.constantFrom('absent', 'pass', 'fail', 'unconfirmed', 'conflict').map((kind) => ({ kind }))
+  const reviewArb = fc.constantFrom('absent', 'pass', 'fail', 'unconfirmed', 'conflict').map(kind => ({ kind }))
   const inputsArb = fc.oneof(
     fc.record({ kind: fc.constant('unbound'), hitl: hitlArb, question: questionArb }),
     fc.record({ kind: fc.constant('kickoff-hold'), hitl: hitlArb, question: questionArb }),

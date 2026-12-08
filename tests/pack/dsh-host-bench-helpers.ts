@@ -17,171 +17,34 @@ import SessionProjectionRegistry from '../../vendor/dsh/packages/session/session
 import SessionTitleService, { SessionTitleProviderId } from '../../vendor/dsh/packages/session/session-title/src/index.ts'
 import type SessionTitleServiceType from '../../vendor/dsh/packages/session/session-title/src/index.ts'
 import { createUserMessage } from '../../vendor/dsh/packages/llm/llm/src/index.ts'
-import { sessionFormatCatalog } from '../../vendor/dsh/packages/session/session-format-catalog/src/index.ts'
-import type { SessionFormatEvent, SessionFormatJsonValue } from '../../vendor/dsh/packages/session/session-format/src/index.ts'
 import { apply as packApply, inject as packInject } from '../../packages/deep-research-pack/src/index.ts'
+import {
+  assertCanonicalEvent,
+  canonicalLlmRetry,
+  canonicalStepEnd,
+  canonicalStepStart,
+  canonicalToolCall,
+  canonicalToolResult,
+  canonicalTurnEnd,
+  canonicalTurnStart,
+  sessionFormatCatalog,
+  type CanonicalEventEnvelope,
+} from '../fixtures/events.ts'
 
-export { SessionId, SessionTitleProviderId, createUserMessage, sessionFormatCatalog }
-
-export interface CanonicalEventEnvelope {
-  readonly type: string
-  readonly seq: number
-  readonly time: number
-  readonly data: Record<string, SessionFormatJsonValue>
-}
-
-/** 使用真实 `vendor/dsh` 当前版本（V4）`sessionFormatCatalog.encodeCurrentEvent` 校验事件符合官方线协议（不合法即抛 `SessionFormatError`）。 */
-export function assertCanonicalEvent<T extends CanonicalEventEnvelope>(event: T): T {
-  sessionFormatCatalog.encodeCurrentEvent(event as unknown as SessionFormatEvent)
-  return event
-}
-
-/** 构造并通过官方线协议校验的 `turn/start` 事件。 */
-export function canonicalTurnStart(opts: { readonly seq?: number; readonly time: number; readonly turn?: number }): CanonicalEventEnvelope {
-  return assertCanonicalEvent({
-    type: 'turn/start',
-    seq: opts.seq ?? 1,
-    time: opts.time,
-    data: { turn: opts.turn ?? 1 },
-  })
-}
-
-/** 构造并通过官方线协议校验的 `turn/end` 事件。 */
-export function canonicalTurnEnd(opts: {
-  readonly seq?: number
-  readonly time: number
-  readonly turn?: number
-  readonly reason:
-    | { readonly kind: 'completed' | 'blocked' | 'max-tokens' | 'interrupted' }
-    | { readonly kind: 'error'; readonly error: { readonly message: string; readonly code: string; readonly status?: number } }
-}): CanonicalEventEnvelope {
-  return assertCanonicalEvent({
-    type: 'turn/end',
-    seq: opts.seq ?? 2,
-    time: opts.time,
-    data: {
-      turn: opts.turn ?? 1,
-      reason: opts.reason as unknown as Record<string, SessionFormatJsonValue>,
-    },
-  })
-}
-
-/** 构造并通过官方线协议校验的 `step/start` 事件。 */
-export function canonicalStepStart(opts: { readonly seq?: number; readonly time: number; readonly turn?: number; readonly step?: number }): CanonicalEventEnvelope {
-  return assertCanonicalEvent({
-    type: 'step/start',
-    seq: opts.seq ?? 1,
-    time: opts.time,
-    data: { turn: opts.turn ?? 1, step: opts.step ?? 1 },
-  })
-}
-
-/** 构造并通过官方线协议校验的 `step/end` 事件。 */
-export function canonicalStepEnd(opts: { readonly seq?: number; readonly time: number; readonly turn?: number; readonly step?: number }): CanonicalEventEnvelope {
-  return assertCanonicalEvent({
-    type: 'step/end',
-    seq: opts.seq ?? 2,
-    time: opts.time,
-    data: { turn: opts.turn ?? 1, step: opts.step ?? 1 },
-  })
-}
-
-/** 构造并通过官方线协议校验的 `tool/call` 事件。 */
-export function canonicalToolCall(opts: {
-  readonly seq?: number
-  readonly time: number
-  readonly turn?: number
-  readonly step?: number
-  readonly callId: string
-  readonly name: string
-  readonly argumentsJson?: string
-}): CanonicalEventEnvelope {
-  return assertCanonicalEvent({
-    type: 'tool/call',
-    seq: opts.seq ?? 2,
-    time: opts.time,
-    data: {
-      turn: opts.turn ?? 1,
-      step: opts.step ?? 1,
-      callId: opts.callId,
-      name: opts.name,
-      arguments: opts.argumentsJson ?? '{}',
-    },
-  })
-}
-
-/**
- * 构造并通过官方 V4 线协议校验的 `tool/result` 事件（DSH 0.2.2 一等 `role: 'tool'` 消息，扁平 `content`、`toolCallId`、`message.isError`）。
- * 任何手写退役 V1/V3 包装块（`{ type: 'tool-result' }`）或错位 `error` 元数据都会被 `sessionFormatCatalog.encodeCurrentEvent` 当场拒绝。
- */
-export function canonicalToolResult(opts: {
-  readonly seq?: number
-  readonly time: number
-  readonly turn?: number
-  readonly step?: number
-  readonly messageId?: string
-  readonly callId: string
-  readonly text?: string
-  readonly contentBlocks?: readonly Record<string, SessionFormatJsonValue>[]
-  readonly isError?: boolean
-  readonly error?: { readonly name: string; readonly code: string }
-}): CanonicalEventEnvelope {
-  const innerContent: SessionFormatJsonValue[] = opts.contentBlocks !== undefined
-    ? [...opts.contentBlocks]
-    : (opts.text !== undefined ? [{ type: 'text', text: opts.text }] : [])
-  const message: Record<string, SessionFormatJsonValue> = {
-    id: opts.messageId ?? `m-${opts.callId}`,
-    role: 'tool',
-    toolCallId: opts.callId,
-    content: innerContent,
-    source: { kind: 'tool', callId: opts.callId },
-    ...(opts.isError !== undefined ? { isError: opts.isError } : {}),
-  }
-  const data: Record<string, SessionFormatJsonValue> = {
-    turn: opts.turn ?? 1,
-    step: opts.step ?? 1,
-    message,
-    ...(opts.error !== undefined ? { error: { name: opts.error.name, code: opts.error.code } } : {}),
-  }
-  return assertCanonicalEvent({
-    type: 'tool/result',
-    seq: opts.seq ?? 3,
-    time: opts.time,
-    data,
-  })
-}
-
-/** 构造并通过官方线协议校验的 `llm/retry` 事件。 */
-export function canonicalLlmRetry(opts: {
-  readonly seq?: number
-  readonly time: number
-  readonly turn?: number
-  readonly step?: number
-  readonly retryId?: string
-  readonly provider?: string
-  readonly retry?: number
-  readonly maxRetries?: number
-  readonly delayMs?: number
-  readonly message: string
-  readonly code: string
-}): CanonicalEventEnvelope {
-  return assertCanonicalEvent({
-    type: 'llm/retry',
-    seq: opts.seq ?? 2,
-    time: opts.time,
-    data: {
-      retryId: opts.retryId ?? 'r1',
-      turn: opts.turn ?? 1,
-      step: opts.step ?? 1,
-      provider: opts.provider ?? 'deepseek-official',
-      mode: 'normal',
-      policyKey: 'default',
-      retry: opts.retry ?? 1,
-      maxRetries: opts.maxRetries ?? 3,
-      delayMs: opts.delayMs ?? 1000,
-      failure: { message: opts.message, code: opts.code },
-    },
-  })
+export {
+  SessionId,
+  SessionTitleProviderId,
+  assertCanonicalEvent,
+  canonicalLlmRetry,
+  canonicalStepEnd,
+  canonicalStepStart,
+  canonicalToolCall,
+  canonicalToolResult,
+  canonicalTurnEnd,
+  canonicalTurnStart,
+  createUserMessage,
+  sessionFormatCatalog,
+  type CanonicalEventEnvelope,
 }
 
 /** 构造并通过官方线协议校验的 `user/message` 事件。 */
@@ -287,7 +150,7 @@ export async function createDshHostBench(options: DshHostBenchOptions = {}): Pro
       generate({ messages, signal }) {
         return new Promise((resolve, reject) => {
           const entry = {
-            resolve: (title: string) => resolve({ title, messageSeqs: messages.map((m) => m.seq) }),
+            resolve: (title: string) =>{  resolve({ title, messageSeqs: messages.map(m => m.seq) }) },
             reject,
           }
           pending.push(entry)
@@ -299,7 +162,7 @@ export async function createDshHostBench(options: DshHostBenchOptions = {}): Pro
           }, { once: true })
         })
       },
-    } as Parameters<SessionTitleServiceType['register']>[0])
+    })
     const wrappedDispose = async () => {
       while (pending.length > 0) {
         pending.shift()?.reject(new Error('disposed'))
@@ -340,14 +203,14 @@ export async function createDshHostBench(options: DshHostBenchOptions = {}): Pro
     sessionTitle: rawCtx.sessionTitle,
     warns,
     infos,
-    getTitle: (session: Session) => rawCtx.sessionTitle.get(session as unknown as Parameters<SessionTitleServiceType['get']>[0]),
-    refreshTitle: (session: Session) => rawCtx.sessionTitle.refresh(session as unknown as Parameters<SessionTitleServiceType['refresh']>[0]),
-    renameTitle: (session: Session, title: string) => rawCtx.sessionTitle.rename(session as unknown as Parameters<SessionTitleServiceType['rename']>[0], title),
+    getTitle: (session: Session) => rawCtx.sessionTitle.get(session),
+    refreshTitle: (session: Session) => rawCtx.sessionTitle.refresh(session),
+    renameTitle: (session: Session, title: string) => rawCtx.sessionTitle.rename(session, title),
     appendCustomEvent: (session: Session, type: string, data: Record<string, unknown>) => {
       ;(session as unknown as { append(t: string, d: unknown): void }).append(type, data)
     },
     registerControlledLlmTitleProvider,
-    flush: (ms = 25) => new Promise((resolve) => setTimeout(resolve, ms)),
+    flush: (ms = 25) => new Promise(resolve => setTimeout(resolve, ms)),
     async dispose(): Promise<void> {
       for (const disposeProvider of providerDisposers.splice(0)) {
         try { await disposeProvider() } catch { /* ignore */ }

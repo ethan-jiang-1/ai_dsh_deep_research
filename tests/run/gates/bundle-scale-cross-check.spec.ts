@@ -7,7 +7,7 @@
 //   220+ 行多轮大 bundle 下任一核心工件读取截断或跨轮裁决丢批立即报红。
 // 负例留证 2026-12-07：BUG-491——在 post-contract Lead 会话的 HITL1 计划确认卡与 HITL2 ask 之间注入一条可见 assistant 播报时，
 //   `auditSilentZone` 必须立即由 PASS 转红（RED/MAJOR）；契约日前会话按 PRE-CONTRACT 报告、不断代无锚点按 N/A 处理。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -201,10 +201,8 @@ test('① 多轮规模化大 bundle 双面交叉校验（BUG-385 / BUG-436 / BUG
       { id: 'e5', topic: 'T3', lens: 'official', tier: 'primary', quality: 'A', url: 'https://example.com/e5' },
       { id: 'e6', topic: 'T3', lens: 'adversarial', tier: 'primary', quality: 'B', url: 'https://example.com/e6' },
     ]
-    /** @type {Array<{ file: string; quality: string }>} */
-    const protocolEvidences = []
-    /** @type {Array<{ name: string; state: 'ok'; text: string }>} */
-    const matrixCards = []
+    const protocolEvidences: Array<{ file: string; quality: string }> = []
+    const matrixCards: Array<{ name: string; state: 'ok'; text: string }> = []
     for (const c of cardsSpec) {
       const cardText = [
         '---',
@@ -274,21 +272,21 @@ test('① 多轮规模化大 bundle 双面交叉校验（BUG-385 / BUG-436 / BUG
       '',
       '建议采用基于宿主作用域隔离与 V4 日志持久化的混合架构方案，全面满足工程热重载与崩溃自愈要求。',
       '',
-      ...claims.slice(0, 3).map((c) => `- ${c.text} [来源: ${c.evidence[0]}]`),
+      ...claims.slice(0, 3).map(c => `- ${c.text} [来源: ${c.evidence[0]}]`),
       '',
       '## 备选与取舍',
       '',
-      ...claims.slice(3, 6).map((c) => `- ${c.text} [来源: ${c.evidence[0]}]`),
+      ...claims.slice(3, 6).map(c => `- ${c.text} [来源: ${c.evidence[0]}]`),
       '',
-      ...claims.slice(8, 10).map((c) => `- ${c.text} [来源: ${c.evidence[0]}]`),
+      ...claims.slice(8, 10).map(c => `- ${c.text} [来源: ${c.evidence[0]}]`),
       '',
       '## 关键依据',
       '',
-      ...claims.slice(6, 8).map((c) => `- ${c.text} [来源: ${c.evidence[0]}]`),
+      ...claims.slice(6, 8).map(c => `- ${c.text} [来源: ${c.evidence[0]}]`),
       '',
       '## 目前不能判断',
       '',
-      ...claims.slice(10, 12).map((c) => `- ${c.text} [来源: ${c.evidence[0]}]`),
+      ...claims.slice(10, 12).map(c => `- ${c.text} [来源: ${c.evidence[0]}]`),
     ]
     const finalText = finalLines.join('\n')
     writeFileSync(join(bundleDir, 'final', 'v1.md'), `${finalText}\n\n<!-- draft v1 -->\n`, 'utf8')
@@ -333,7 +331,7 @@ test('① 多轮规模化大 bundle 双面交叉校验（BUG-385 / BUG-436 / BUG
       version: 1,
       round: 1,
       batches: [{ session: 'critic-r1', preset: 'critic', depth: 1, raw: r1RawStr }],
-      verdicts: r1RawArr.map((v) => ({ ...v, batch: 0 })),
+      verdicts: r1RawArr.map(v => ({ ...v, batch: 0 })),
     }, null, 2)
     writeFileSync(join(bundleDir, 'review', 'verdicts-r1.json'), r1DocText, 'utf8')
 
@@ -350,7 +348,7 @@ test('① 多轮规模化大 bundle 双面交叉校验（BUG-385 / BUG-436 / BUG
       version: 1,
       round: 2,
       batches: [{ session: 'critic-r2', preset: 'critic', depth: 1, raw: r2RawStr }],
-      verdicts: r2RawArr.map((v) => ({ ...v, batch: 0 })),
+      verdicts: r2RawArr.map(v => ({ ...v, batch: 0 })),
     }, null, 2)
     writeFileSync(join(bundleDir, 'review', 'verdicts-r2.json'), r2DocText, 'utf8')
 
@@ -432,7 +430,7 @@ test('① 多轮规模化大 bundle 双面交叉校验（BUG-385 / BUG-436 / BUG
       .reduce((sum, txt) => sum + txt.split('\n').length, 0)
     assert.ok(totalArtifactLines >= 220, `规模化多轮 bundle 总行数必须 ≥220（实际 ${totalArtifactLines}）`)
 
-    const readLog = (/** @type {string} */ p) => readFileSync(p, 'utf8')
+    const readLog = (p: string): string => readFileSync(p, 'utf8')
     const gated = gateBundle(bundleDir, sessionsRoot, { readLog })
     assert.equal(gated.red, false, `gateBundle 不得报 RED：${JSON.stringify(gated.gates)}`)
     assert.equal(gated.unattested, false, `gateBundle 不得报 UNATTESTED：${JSON.stringify(gated.gates)}`)
@@ -446,16 +444,16 @@ test('① 多轮规模化大 bundle 双面交叉校验（BUG-385 / BUG-436 / BUG
       auditText,
       finalText,
       evidences: protocolEvidences,
-      criticalEvidence: claims.filter((c) => c.critical).flatMap((c) => c.evidence),
+      criticalEvidence: claims.filter(c => c.critical).flatMap(c => c.evidence),
     })
-    const protoReds = protoReport.filter((item) => item.level === 'red')
+    const protoReds = protoReport.filter(item => item.level === 'red')
     assert.deepEqual(protoReds, [], `evaluateBundle 不得有 red：${JSON.stringify(protoReds)}`)
 
     const bundleFiles = [
       'question.md', 'topics.md', 'plan.md', 'leads.md', 'findings.md', 'review.md', 'audit.md', 'final.md',
       'final/v1.md', 'final/v2.md', 'final/readable-v2.md',
       'review/claims.json', 'review/verdicts-r1.json', 'review/verdicts-r2.json',
-      ...protocolEvidences.map((e) => e.file),
+      ...protocolEvidences.map(e => e.file),
     ]
     const childSessions = {
       'critic-r1': { preset: 'critic', depth: 1, parentSession: 'lead-scale-1', assistantTexts: [r1RawStr], toolNames: ['read', 'web_fetch'] },
@@ -474,8 +472,12 @@ test('① 多轮规模化大 bundle 双面交叉校验（BUG-385 / BUG-436 / BUG
       readinessPass: true,
     })
     assert.deepEqual(verdictRes.problems, [], `auditClaimVerdicts 不得报错：${JSON.stringify(verdictRes.problems)}`)
-    assert.equal(verdictRes.stats.claims, 12)
-    assert.equal(verdictRes.stats.rounds, 2)
+    const verdictStats: unknown = verdictRes.stats
+    if (typeof verdictStats !== 'object' || verdictStats === null || !('claims' in verdictStats) || !('rounds' in verdictStats)) {
+      assert.fail('auditClaimVerdicts 必须返回含 claims/rounds 的 stats 对象')
+    }
+    assert.equal(verdictStats.claims, 12)
+    assert.equal(verdictStats.rounds, 2)
 
     const acc = acceptanceCheck(bundleDir, [
       { type: 'file_exists', path: 'final/v2.md' },
@@ -511,16 +513,16 @@ test('① 多轮规模化大 bundle 双面交叉校验（BUG-385 / BUG-436 / BUG
       question: 'present', team: 'present', leads: 'present',
       evidence: 6, findings: 'present', review: 'present', final: 'present',
     }, undefined, { delivered: true })
-    assert.equal(steps.every((s) => s.state === 'done'), true)
+    assert.equal(steps.every(s => s.state === 'done'), true)
 
     // 负控突变（BUG-385 / BUG-436 / BUG-437 / BUG-463）：从 verdicts-r2 剔除 1 条 critical claim 裁决
-    const droppedR2Arr = r2RawArr.filter((item) => item.claim_id !== 'C1')
+    const droppedR2Arr = r2RawArr.filter(item => item.claim_id !== 'C1')
     const droppedR2Raw = JSON.stringify(droppedR2Arr)
     const droppedR2Text = JSON.stringify({
       version: 1,
       round: 2,
       batches: [{ session: 'critic-r2', preset: 'critic', depth: 1, raw: droppedR2Raw }],
-      verdicts: droppedR2Arr.map((v) => ({ ...v, batch: 0 })),
+      verdicts: droppedR2Arr.map(v => ({ ...v, batch: 0 })),
     }, null, 2)
     const mutatedAudit = auditClaimVerdicts({
       required: true,
@@ -537,7 +539,7 @@ test('① 多轮规模化大 bundle 双面交叉校验（BUG-385 / BUG-436 / BUG
       topicsText,
       readinessPass: true,
     })
-    assert.ok(mutatedAudit.problems.some((p) => p.code === 'coverage-gap'), '缺失 critical 裁决时门禁核心必须报 coverage-gap')
+    assert.ok(mutatedAudit.problems.some(p => p.code === 'coverage-gap'), '缺失 critical 裁决时门禁核心必须报 coverage-gap')
     const mutatedDecVerdicts = decodeVerdicts(JSON.parse(droppedR2Text))
     assert.equal(mutatedDecVerdicts.ok, true)
     if (dClaims.ok && mutatedDecVerdicts.ok) {
@@ -557,7 +559,7 @@ test('② 静默区跨态与断代校验（BUG-491）：契约前 PRE-CONTRACT /
   const wsRoot = join(root, 'workspace')
   const slug = 'silent-cross'
   const sessionsRoot = join(root, 'sessions')
-  const readLog = (/** @type {string} */ p) => readFileSync(p, 'utf8')
+  const readLog = (p: string): string => readFileSync(p, 'utf8')
 
   try {
     mkdirSync(join(wsRoot, `drt_${slug}`), { recursive: true })

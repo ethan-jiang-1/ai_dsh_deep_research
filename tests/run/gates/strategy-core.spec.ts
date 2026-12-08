@@ -1,7 +1,7 @@
 // strategy-core.spec.mjs — Strategy 投影（K/O/G/B）的纯派生回归。
 // 反证：把通道/角色/重写判据放宽或删掉任一断言 → 本例红；不依赖真 run / 模型 / 浏览器。
 
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -10,10 +10,70 @@ import { researchRoles } from '../../../checks/lib/shared/roles.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const ROLES = researchRoles(ROOT)
-const LEAD = ROLES.find((role) => role === 'lead')
-const NON_LEAD = ROLES.filter((role) => role !== LEAD)
+const firstRole = ROLES[0]
+assert.ok(firstRole !== undefined)
+const ROLE_0: string = firstRole
+const LEAD = ROLES.find(role => role === 'lead')
+assert.ok(LEAD !== undefined)
+const NON_LEAD = ROLES.filter(role => role !== LEAD)
+const [NL0, NL1, NL2] = NON_LEAD
+assert.ok(NL0 !== undefined && NL1 !== undefined && NL2 !== undefined)
 
-function protocolOf(overrides = {}) {
+interface ProtocolFixture {
+  schema: number
+  version: number
+  status: string
+  method: {
+    id: string
+    kind: string
+    fields: Record<string, string>
+    adjustments: unknown[]
+  }
+  source_scope: { families: string[]; recency: string; language: string[]; authority: string }
+  effort: { band: string; nodes_max: number; cells_max: number; waves_max: number; allowed_depths: string[] }
+  output: { shape: string; sections: string[]; format: string; audience: string }
+  gates: { hitl1: string; hitl2: string; evidence_threshold: string; critic: string; claim_verification: string }
+  deviations: unknown[]
+}
+
+interface PlanOptions {
+  count?: number
+  version?: number
+  team?: boolean
+  wave?: boolean
+  roles?: readonly string[]
+}
+
+interface StrategyView {
+  schema: number
+  knowledge: {
+    method: string | null
+    methodKind: string | null
+    source: unknown
+    output: string | null
+    lenses: string[]
+  }
+  orchestration: {
+    channel: 'team' | 'spawn' | 'workflow'
+    workers: { oneShot: string; wave: string | null }
+    roles: string[]
+    topology: { nodes: number; cells: number; waves: number; depths: string[] }
+    replan: 'back-edge' | 'fixed'
+  }
+  gates: Record<string, unknown>
+  budget: {
+    nodesMax: number | null
+    cellsMax: number | null
+    wavesMax: number | null
+    allowedDepths: string[]
+  }
+}
+
+function assertStrategy(value: object | null): asserts value is StrategyView {
+  assert.ok(value !== null && 'orchestration' in value && 'knowledge' in value && 'budget' in value && 'gates' in value)
+}
+
+function protocolOf(overrides: Partial<ProtocolFixture> = {}): ProtocolFixture {
   return {
     schema: 1,
     version: 1,
@@ -33,16 +93,16 @@ function protocolOf(overrides = {}) {
   }
 }
 
-function planOf({ count = 3, version = 1, team = false, wave = false, roles = [ROLES[0]] } = {}) {
-  const rows = []
+function planOf({ count = 3, version = 1, team = false, wave = false, roles = [ROLE_0] }: PlanOptions = {}): string {
+  const rows: string[] = []
   for (let i = 1; i <= count; i += 1) {
-    const role = roles[(i - 1) % roles.length]
+    const role = roles[(i - 1) % roles.length] ?? ROLE_0
     rows.push(`| W${i}.1 | — | active | deep-dive | q${i} | ${role} | — | evidence/t${i}.md | ok | 2 轮 | L2 | |`)
   }
   return [
     '# Plan — fixture',
     '',
-    `> protocol: v1`,
+    '> protocol: v1',
     ...(version > 1 ? [`> 图版本：v${version}`] : []),
     ...(team ? ['> Team task 是当前会话的执行镜像。'] : ['- 通道: **不组队**']),
     '',
@@ -55,24 +115,25 @@ function planOf({ count = 3, version = 1, team = false, wave = false, roles = [R
   ].join('\n')
 }
 
-function topicsOf(lenses) {
+function topicsOf(lenses: readonly string[]): string {
   return ['# Topics — fixture', '', '- lenses: [' + lenses.join(', ') + ']'].join('\n')
 }
 
 test('strategyOf：protocol 缺席 → null', () => {
-  assert.equal(strategyOf(null), null)
+  assert.equal(Reflect.apply(strategyOf, undefined, [null]), null)
   assert.equal(strategyOf({}), null)
 })
 
 test('strategyOf：quick 不组队 → spawn；K/O/G/B 从协议与 plan 派生', () => {
   const protocol = protocolOf()
   const strategy = strategyOf({ protocol, planText: planOf({ count: 3 }), topicsText: topicsOf(['official']) })
+  assertStrategy(strategy)
   assert.equal(strategy.orchestration.channel, 'spawn')
   assert.equal(strategy.orchestration.workers.oneShot, 'research-worker')
   assert.equal(strategy.orchestration.workers.wave, null)
   assert.equal(strategy.orchestration.topology.nodes, 3)
   assert.equal(strategy.orchestration.topology.cells, 1)
-  assert.deepEqual(strategy.orchestration.roles, [ROLES[0]])
+  assert.deepEqual(strategy.orchestration.roles, [ROLE_0])
   assert.equal(strategy.orchestration.replan, 'fixed')
   assert.equal(strategy.knowledge.method, '事实核查')
   assert.equal(strategy.knowledge.output, 'quick_answer')
@@ -83,10 +144,11 @@ test('strategyOf：quick 不组队 → spawn；K/O/G/B 从协议与 plan 派生'
 
 test('strategyOf：Team plan → team；角色去重且排除 lead', () => {
   const protocol = protocolOf({ effort: { band: 'deep', nodes_max: 12, cells_max: 12, waves_max: 8, allowed_depths: ['L1', 'L2', 'L3'] } })
-  const plan = planOf({ count: 6, team: true, roles: [NON_LEAD[0], NON_LEAD[1], NON_LEAD[2], LEAD, NON_LEAD[1]] })
+  const plan = planOf({ count: 6, team: true, roles: [NL0, NL1, NL2, LEAD, NL1] })
   const strategy = strategyOf({ protocol, planText: plan, topicsText: topicsOf(['academic', 'adversarial']) })
+  assertStrategy(strategy)
   assert.equal(strategy.orchestration.channel, 'team')
-  assert.deepEqual(strategy.orchestration.roles.sort(), [NON_LEAD[0], NON_LEAD[1], NON_LEAD[2]].sort())
+  assert.deepEqual(strategy.orchestration.roles.sort(), [NL0, NL1, NL2].sort())
   assert.deepEqual(strategy.knowledge.lenses, ['academic', 'adversarial'])
 })
 
@@ -94,14 +156,17 @@ test('strategyOf：显式策略行的 spawn 覆盖 Team 样板句（真实 pilot
   const protocol = protocolOf()
   const plan = planOf({ count: 3, team: true }).replace('> protocol: v1', '> protocol: v1\n> - 策略: 通道=spawn')
   const strategy = strategyOf({ protocol, planText: plan, topicsText: topicsOf(['official']) })
+  assertStrategy(strategy)
   assert.equal(strategy.orchestration.channel, 'spawn', 'Team task 样板句不能把显式 spawn 判成 team')
 })
 
 test('strategyOf：图版本 v2 → back-edge；Wave 执行 → workflow / research-wave', () => {
   const protocol = protocolOf()
   const back = strategyOf({ protocol, planText: planOf({ count: 3, version: 2 }), topicsText: topicsOf(['official']) })
+  assertStrategy(back)
   assert.equal(back.orchestration.replan, 'back-edge')
   const wave = strategyOf({ protocol, planText: planOf({ count: 3, wave: true }), topicsText: topicsOf(['official']) })
+  assertStrategy(wave)
   assert.equal(wave.orchestration.channel, 'workflow')
   assert.equal(wave.orchestration.workers.wave, 'research-wave')
 })
@@ -114,6 +179,7 @@ test('BUG-054 变体 lens 行：knowledge.lenses 与 cells 用同一解析助手
     planText: planOf({ count: 3 }),
     topicsText: ['# Topics — fixture', '', '* lenses: [official, web]'].join('\n'),
   })
+  assertStrategy(strategy)
   assert.deepEqual(strategy.knowledge.lenses, ['official', 'web'])
   assert.equal(strategy.orchestration.topology.cells, 2)
 })
@@ -124,5 +190,6 @@ test('EXP-053 strategyOf：大小写混合策略声明（通道=Team）正确归
     planText: planOf({ count: 3 }).replace('> protocol: v1', '> protocol: v1\n> - 策略: 通道=Team'),
     topicsText: topicsOf(['official']),
   })
+  assertStrategy(strategy)
   assert.equal(strategy.orchestration.channel, 'team')
 })

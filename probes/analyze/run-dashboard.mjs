@@ -46,7 +46,7 @@ function main() {
   }
   const generate = () => {
     const scenes = listScenes();
-    const dir = latest ? (scenes[0]?.dir ?? null) : runDir;
+    const dir = latest ? (scenes[0]?.dir ?? null) : (runDir ?? null);
     // 桶标注（判据正本 = core isArchivedScene/isParkedScene）：全归档/停放态下 --latest 会把
     // 最新桶场当「当前 run」报——stdout 行加标记，防只看一行误读（D28）。
     const sceneMeta = dir !== null ? scenes.find((s) => resolve(s.dir) === resolve(dir)) : undefined;

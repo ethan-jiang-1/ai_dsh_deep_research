@@ -1,17 +1,40 @@
 // final-evidence.spec.mjs — 终稿三视图（核查清单/分屏打开证据卡/prefill）与 ResearchEvidenceTab 组件行为回归。
-import { afterEach, test } from 'node:test'
+import { afterEach, test } from 'vitest'
 import assert from 'node:assert/strict'
-import { createElement } from 'react'
+import { createElement, type ComponentProps } from 'react'
+import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
+import type { SidebarRightTabActions, SidebarRightTabInfo } from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
+import type { InputActions } from '@deepseek-ai/dsh-client-ui-conversation/client'
+import { SessionId } from '@deepseek-ai/dsh-session/types'
 import { en, zh } from '../../../packages/deep-research-pack/src/client/locales.ts'
-import { flushUi, loadRtl, makeMaliciousRunSource, makeTranslator } from '../client-dom-helpers.mjs'
+import { interpolate } from '../../../packages/deep-research-pack/src/lib/shared/i18n.ts'
+import { flushUi, loadRtl, makeMaliciousRunSource, type TreeDir } from '../client-dom-helpers.ts'
+
+function stubAs<T>(partial: Partial<T>): T {
+  return partial as T
+}
 
 const { ResearchFinalTab } = await import('../../../packages/deep-research-pack/src/client/research-final/ResearchFinalTab.tsx')
 const { ResearchEvidenceTab } = await import('../../../packages/deep-research-pack/src/client/research-evidence/ResearchEvidenceTab.tsx')
 const { extractNextVersionPriorities } = await import('../../../packages/deep-research-pack/src/lib/run/rerun-triage.ts')
 
+type FinalProps = ComponentProps<typeof ResearchFinalTab>
+type EvidenceProps = ComponentProps<typeof ResearchEvidenceTab>
+
 const { render, fireEvent, cleanup, act } = await loadRtl()
-const tZh = makeTranslator(zh)
-const tEn = makeTranslator(en)
+const makeUiTranslator = (table: Readonly<Record<string, string>>): TranslateNS<'deepResearchPack'> =>
+  (key, params) => interpolate(String(table[key]), params)
+const tZh = makeUiTranslator(zh)
+const tEn = makeUiTranslator(en)
+
+const makeTabInfo = (address: string, actions: Partial<SidebarRightTabActions> = {}): SidebarRightTabInfo =>
+  stubAs<SidebarRightTabInfo>({
+    tab: stubAs<SidebarRightTabInfo['tab']>({
+      navigation: stubAs<SidebarRightTabInfo['tab']['navigation']>({ address }),
+      visible: true,
+      actions: stubAs<SidebarRightTabActions>({ openTab: () => {}, ...actions }),
+    }),
+  })
 
 afterEach(() => {
   cleanup()
@@ -64,35 +87,27 @@ publisher: example.org
 
 test('ResearchFinalTab：切换核查清单视图、点击证据卡触发 preferNewPane 分屏打开，且 prefill 不自动提交', async () => {
   const run = makeMaliciousRunSource({ tree: structuredClone(BUNDLE) })
-  const openedResources = []
-  const drafted = []
-  let boundRefresh = null
-  const { container } = render(createElement(ResearchFinalTab, {
-    sessionId: 's1',
+  const openedResources: Array<{ addr: string; opts: Parameters<SidebarRightTabActions['openResource']>[1] }> = []
+  const drafted: string[] = []
+  let boundRefresh: (() => void) | null = null
+  const { container } = render(createElement(ResearchFinalTab, stubAs<FinalProps>({
+    sessionId: SessionId('s1'),
     t: tZh,
-    useTabInfo: () => ({
-      tab: {
-        navigation: { address: 'dsh-resource://file/session/s1/drt_demo/final.md' },
-        visible: true,
-        actions: {
-          openTab: () => {},
-          openResource: (addr, opts) => { openedResources.push({ addr, opts }) },
-          bindCommands: (cmds) => { boundRefresh = cmds.refresh; return () => {} },
-        },
-      },
+    useTabInfo: () => makeTabInfo('dsh-resource://file/session/s1/drt_demo/final.md', {
+      openResource: (addr, opts) => { openedResources.push({ addr, opts }) },
+      bindCommands: (cmds) => { boundRefresh = cmds.refresh ?? null; return () => {} },
     }),
-    inputActions: {
-      captureInsertion: () => ({ start: 0, end: 0, revision: 1 }),
+    inputActions: stubAs<InputActions>({
+      captureInsertion: () => stubAs<ReturnType<InputActions['captureInsertion']>>({ start: 0, end: 0 }),
       insertText: (txt) => { drafted.push(txt); return true },
       setDraft: (txt) => { drafted.push(txt) },
-    },
+    }),
     runSource: () => run.source,
-    visible: true,
-  }))
+  })))
   await flushUi(act)
   assert.ok(typeof boundRefresh === 'function', '应绑定 refresh 命令')
 
-  const claimsTab = [...container.querySelectorAll('[role="tab"]')].find((el) => el.textContent?.includes('核查清单'))
+  const claimsTab = [...container.querySelectorAll('[role="tab"]')].find(el => el.textContent?.includes('核查清单'))
   assert.ok(claimsTab !== undefined, '应存在核查清单分段')
   fireEvent.click(claimsTab)
   await flushUi(act)
@@ -107,7 +122,7 @@ test('ResearchFinalTab：切换核查清单视图、点击证据卡触发 prefer
   assert.equal(openedResources[0]?.addr, 'dsh-resource://file/session/s1/drt_demo/evidence/e1.md')
   assert.equal(openedResources[0]?.opts?.preferNewPane, true)
 
-  const triageBtn = [...(container.querySelector('details')?.querySelectorAll('button') ?? [])].find((b) => b.textContent === zh.finalTriagePrefill)
+  const triageBtn = [...(container.querySelector('details')?.querySelectorAll('button') ?? [])].find(b => b.textContent === zh.finalTriagePrefill)
   assert.ok(triageBtn !== undefined, '三种改法应含填入草稿按钮')
   fireEvent.click(triageBtn)
   assert.equal(drafted.length, 1)
@@ -146,19 +161,12 @@ test('extractNextVersionPriorities：提取中英优先项与「若要加深」�
 
 test('ResearchEvidenceTab：渲染 8 字段标签、外链与 Question List 勾选进度', async () => {
   const run = makeMaliciousRunSource({ tree: structuredClone(BUNDLE) })
-  const { container } = render(createElement(ResearchEvidenceTab, {
-    sessionId: 's1',
+  const { container } = render(createElement(ResearchEvidenceTab, stubAs<EvidenceProps>({
+    sessionId: SessionId('s1'),
     t: tZh,
-    useTabInfo: () => ({
-      tab: {
-        navigation: { address: 'dsh-resource://file/session/s1/drt_demo/evidence/e1.md' },
-        visible: true,
-        actions: { openTab: () => {} },
-      },
-    }),
+    useTabInfo: () => makeTabInfo('dsh-resource://file/session/s1/drt_demo/evidence/e1.md'),
     runSource: () => run.source,
-    visible: true,
-  }))
+  })))
   await flushUi(act)
   const text = container.textContent ?? ''
   assert.match(text, /官方测试报告/)
@@ -172,33 +180,35 @@ test('ResearchEvidenceTab：渲染 8 字段标签、外链与 Question List 勾�
 // 负例留证 2026-11-27：BUG-437——ClaimsAuditView 统计标签漏渲染 insufficient（对应 unverifiable），且只读根路径忽略 review/。
 // 红配方：删掉 ClaimsAuditView 的 summary.counts.insufficient Tag 或去掉 review/claims.json 读取 → 本例红。
 test('BUG-437 ResearchFinalTab 核查清单：读取 review/claims + review/verdicts 且统计角标包含 insufficient（证据不足/unverifiable）', async () => {
-  const tree = structuredClone(BUNDLE)
-  delete tree.drt_demo['claims.json']
-  delete tree.drt_demo['verdicts.json']
-  tree.drt_demo.review['claims.json'] = JSON.stringify({
-    version: 2, finalRef: 1,
-    claims: [{ id: 'C1', text: '关键断言', critical: true, topics: ['T1'], evidence: [], urls: [] }],
-  })
-  tree.drt_demo.review['verdicts-r1.json'] = JSON.stringify({
-    version: 1, round: 1,
-    verdicts: [{ claim_id: 'C1', verdict: 'unverifiable', quote: '', reason: '无一手出处', rechecked_urls: [], source_tier_ok: null }],
-  })
-  const run = makeMaliciousRunSource({ tree })
-  const { container } = render(createElement(ResearchFinalTab, {
-    sessionId: 's1',
-    t: tZh,
-    useTabInfo: () => ({
-      tab: {
-        navigation: { address: 'dsh-resource://file/session/s1/drt_demo/final.md' },
-        visible: true,
-        actions: { openTab: () => {} },
+  const base = structuredClone(BUNDLE)
+  const tree: TreeDir = {
+    drt_demo: {
+      'final.md': base.drt_demo['final.md'],
+      final: { ...base.drt_demo.final },
+      'review.md': base.drt_demo['review.md'],
+      review: {
+        ...base.drt_demo.review,
+        'claims.json': JSON.stringify({
+          version: 2, finalRef: 1,
+          claims: [{ id: 'C1', text: '关键断言', critical: true, topics: ['T1'], evidence: [], urls: [] }],
+        }),
+        'verdicts-r1.json': JSON.stringify({
+          version: 1, round: 1,
+          verdicts: [{ claim_id: 'C1', verdict: 'unverifiable', quote: '', reason: '无一手出处', rechecked_urls: [], source_tier_ok: null }],
+        }),
       },
-    }),
+      evidence: { ...base.drt_demo.evidence },
+    },
+  }
+  const run = makeMaliciousRunSource({ tree })
+  const { container } = render(createElement(ResearchFinalTab, stubAs<FinalProps>({
+    sessionId: SessionId('s1'),
+    t: tZh,
+    useTabInfo: () => makeTabInfo('dsh-resource://file/session/s1/drt_demo/final.md'),
     runSource: () => run.source,
-    visible: true,
-  }))
+  })))
   await flushUi(act)
-  const auditTab = [...container.querySelectorAll('[role="tab"]')].find((el) => el.textContent?.includes('核查清单'))
+  const auditTab = [...container.querySelectorAll('[role="tab"]')].find(el => el.textContent?.includes('核查清单'))
   assert.ok(auditTab !== undefined)
   fireEvent.click(auditTab)
   await flushUi(act)
@@ -210,21 +220,17 @@ test('BUG-437 ResearchFinalTab 核查清单：读取 review/claims + review/verd
 // 负例留证 2026-11-27：BUG-444——ResearchEvidenceTab 把 absent / unreadable / invalid 全折叠为同一读错文案。
 // 红配方：把 ResearchEvidenceTab 非 empty 失败分支合回 evidenceUnreadable → absent 与 invalid 文案碰撞红。
 test('BUG-444 ResearchEvidenceTab：absent / empty / unreadable / invalid 四态呈现各自独立文案与属性', async () => {
-  const renderState = async (tree, fileFaults = {}) => {
+  const renderState = async (
+    tree: TreeDir,
+    fileFaults: NonNullable<Parameters<typeof makeMaliciousRunSource>[0]>['fileFaults'] = {},
+  ) => {
     const run = makeMaliciousRunSource({ tree, fileFaults })
-    const { container } = render(createElement(ResearchEvidenceTab, {
-      sessionId: 's1',
+    const { container } = render(createElement(ResearchEvidenceTab, stubAs<EvidenceProps>({
+      sessionId: SessionId('s1'),
       t: tZh,
-      useTabInfo: () => ({
-        tab: {
-          navigation: { address: 'dsh-resource://file/session/s1/drt_demo/evidence/e1.md' },
-          visible: true,
-          actions: { openTab: () => {} },
-        },
-      }),
+      useTabInfo: () => makeTabInfo('dsh-resource://file/session/s1/drt_demo/evidence/e1.md'),
       runSource: () => run.source,
-      visible: true,
-    }))
+    })))
     await flushUi(act)
     const state = container.querySelector('[data-evidence-state]')?.getAttribute('data-evidence-state') ?? null
     const text = (container.textContent ?? '').trim()
@@ -246,21 +252,14 @@ test('BUG-444 ResearchEvidenceTab：absent / empty / unreadable / invalid 四态
 // 红配方：把 FinalToc 改回 <div> 或删掉 scrollIntoView 调用 → 本例红。
 test('BUG-445 FinalToc：章节目录渲染为可点击 button，点击可触发对应正文章节 scrollIntoView', async () => {
   const run = makeMaliciousRunSource({ tree: structuredClone(BUNDLE) })
-  const { container } = render(createElement(ResearchFinalTab, {
-    sessionId: 's1',
+  const { container } = render(createElement(ResearchFinalTab, stubAs<FinalProps>({
+    sessionId: SessionId('s1'),
     t: tZh,
-    useTabInfo: () => ({
-      tab: {
-        navigation: { address: 'dsh-resource://file/session/s1/drt_demo/final.md' },
-        visible: true,
-        actions: { openTab: () => {} },
-      },
-    }),
+    useTabInfo: () => makeTabInfo('dsh-resource://file/session/s1/drt_demo/final.md'),
     runSource: () => run.source,
-    visible: true,
-  }))
+  })))
   await flushUi(act)
-  const auditTab = [...container.querySelectorAll('[role="tab"]')].find((el) => el.textContent?.includes('审计版'))
+  const auditTab = [...container.querySelectorAll('[role="tab"]')].find(el => el.textContent?.includes('审计版'))
   assert.ok(auditTab !== undefined)
   fireEvent.click(auditTab)
   await flushUi(act)
@@ -270,11 +269,11 @@ test('BUG-445 FinalToc：章节目录渲染为可点击 button，点击可触发
   const firstBtn = tocDetails.querySelector('button[type="button"]')
   assert.ok(firstBtn !== null, '目录项必须是可点击 <button type="button">，不能是纯 <div>')
 
-  const h2 = [...container.querySelectorAll('h1, h2, h3')].find((el) => el.textContent?.includes('下一版优先项'))
+  const h2 = [...container.querySelectorAll('h1, h2, h3')].find(el => el.textContent?.includes('下一版优先项'))
   assert.ok(h2 !== undefined)
   let scrolled = 0
   h2.scrollIntoView = () => { scrolled += 1 }
-  const targetBtn = [...tocDetails.querySelectorAll('button')].find((b) => b.textContent?.includes('下一版优先项'))
+  const targetBtn = [...tocDetails.querySelectorAll('button')].find(b => b.textContent?.includes('下一版优先项'))
   assert.ok(targetBtn !== undefined)
   fireEvent.click(targetBtn)
   assert.equal(scrolled, 1, '点击目录项必须滚动定位到对应章节标题')
@@ -284,15 +283,12 @@ test('BUG-445 FinalToc：章节目录渲染为可点击 button，点击可触发
 // 红配方：恢复硬编码 Quality 与未裁剪的 bodyMarkdown → 中文模式出现 Quality A 且问项出现 2 次红。
 test('BUG-447 ResearchEvidenceTab：Question List 去重单份渲染，且中英文元信息标签本地化', async () => {
   const runZh = makeMaliciousRunSource({ tree: structuredClone(BUNDLE) })
-  const zhView = render(createElement(ResearchEvidenceTab, {
-    sessionId: 's1',
+  const zhView = render(createElement(ResearchEvidenceTab, stubAs<EvidenceProps>({
+    sessionId: SessionId('s1'),
     t: tZh,
-    useTabInfo: () => ({
-      tab: { navigation: { address: 'dsh-resource://file/session/s1/drt_demo/evidence/e1.md' }, visible: true, actions: { openTab: () => {} } },
-    }),
+    useTabInfo: () => makeTabInfo('dsh-resource://file/session/s1/drt_demo/evidence/e1.md'),
     runSource: () => runZh.source,
-    visible: true,
-  }))
+  })))
   await flushUi(act)
   const zhText = zhView.container.textContent ?? ''
   assert.match(zhText, /质量 A/)
@@ -303,15 +299,12 @@ test('BUG-447 ResearchEvidenceTab：Question List 去重单份渲染，且中英
   cleanup()
 
   const runEn = makeMaliciousRunSource({ tree: structuredClone(BUNDLE) })
-  const enView = render(createElement(ResearchEvidenceTab, {
-    sessionId: 's1',
+  const enView = render(createElement(ResearchEvidenceTab, stubAs<EvidenceProps>({
+    sessionId: SessionId('s1'),
     t: tEn,
-    useTabInfo: () => ({
-      tab: { navigation: { address: 'dsh-resource://file/session/s1/drt_demo/evidence/e1.md' }, visible: true, actions: { openTab: () => {} } },
-    }),
+    useTabInfo: () => makeTabInfo('dsh-resource://file/session/s1/drt_demo/evidence/e1.md'),
     runSource: () => runEn.source,
-    visible: true,
-  }))
+  })))
   await flushUi(act)
   const enText = enView.container.textContent ?? ''
   assert.match(enText, /Quality A/)
@@ -351,21 +344,14 @@ test('BUG-453 FinalToc：剥离标题内 Markdown 链接与引用 URL 并可点�
     '',
   ].join('\n')
   const run = makeMaliciousRunSource({ tree: treeWithLinkHeadings })
-  const { container } = render(createElement(ResearchFinalTab, {
-    sessionId: 's1',
+  const { container } = render(createElement(ResearchFinalTab, stubAs<FinalProps>({
+    sessionId: SessionId('s1'),
     t: tZh,
-    useTabInfo: () => ({
-      tab: {
-        navigation: { address: 'dsh-resource://file/session/s1/drt_demo/final.md' },
-        visible: true,
-        actions: { openTab: () => {} },
-      },
-    }),
+    useTabInfo: () => makeTabInfo('dsh-resource://file/session/s1/drt_demo/final.md'),
     runSource: () => run.source,
-    visible: true,
-  }))
+  })))
   await flushUi(act)
-  const auditTab = [...container.querySelectorAll('[role="tab"]')].find((el) => el.textContent?.includes('审计版'))
+  const auditTab = [...container.querySelectorAll('[role="tab"]')].find(el => el.textContent?.includes('审计版'))
   assert.ok(auditTab !== undefined)
   fireEvent.click(auditTab)
   await flushUi(act)
@@ -373,15 +359,15 @@ test('BUG-453 FinalToc：剥离标题内 Markdown 链接与引用 URL 并可点�
   const tocDetails = container.querySelector('details')
   assert.ok(tocDetails !== null)
   const buttons = [...tocDetails.querySelectorAll('button[type="button"]')]
-  const tocText = buttons.map((b) => b.textContent ?? '').join('\n')
+  const tocText = buttons.map(b => b.textContent ?? '').join('\n')
   assert.doesNotMatch(tocText, /https:\/\/|example\.com|\(evidence\/e1\.md\)/, `TOC 目录不得裸露原始 URL：${tocText}`)
-  const refBtn = buttons.find((b) => b.textContent?.includes('参考文档标题'))
-  const citeBtn = buttons.find((b) => b.textContent?.includes('核心结论'))
+  const refBtn = buttons.find(b => b.textContent?.includes('参考文档标题'))
+  const citeBtn = buttons.find(b => b.textContent?.includes('核心结论'))
   assert.ok(refBtn !== undefined && citeBtn !== undefined, `目录项缺失：${tocText}`)
 
   const h2s = [...container.querySelectorAll('h2')]
-  const hRef = h2s.find((el) => el.textContent?.includes('参考文档标题'))
-  const hCite = h2s.find((el) => el.textContent?.includes('核心结论'))
+  const hRef = h2s.find(el => el.textContent?.includes('参考文档标题'))
+  const hCite = h2s.find(el => el.textContent?.includes('核心结论'))
   assert.ok(hRef !== undefined && hCite !== undefined)
   let scrolledRef = 0
   let scrolledCite = 0
@@ -409,34 +395,29 @@ test('BUG-458 FinalToc：完整剥离 URL 内含成对嵌套括号的 Markdown �
     '',
   ].join('\n')
   const run = makeMaliciousRunSource({ tree })
-  const { container } = render(createElement(ResearchFinalTab, {
-    sessionId: 's1',
+  const { container } = render(createElement(ResearchFinalTab, stubAs<FinalProps>({
+    sessionId: SessionId('s1'),
     t: tZh,
-    useTabInfo: () => ({
-      tab: {
-        navigation: { address: 'dsh-resource://file/session/s1/drt_demo/final.md' },
-        visible: true,
-        actions: { openTab: () => {} },
-      },
-    }),
+    useTabInfo: () => makeTabInfo('dsh-resource://file/session/s1/drt_demo/final.md'),
     runSource: () => run.source,
-    visible: true,
-  }))
+  })))
   await flushUi(act)
-  const auditTab = [...container.querySelectorAll('[role="tab"]')].find((el) => el.textContent?.includes('审计版'))
+  const auditTab = [...container.querySelectorAll('[role="tab"]')].find(el => el.textContent?.includes('审计版'))
   assert.ok(auditTab !== undefined)
   fireEvent.click(auditTab)
   await flushUi(act)
 
   const buttons = [...(container.querySelector('details')?.querySelectorAll('button[type="button"]') ?? [])]
-  const labels = buttons.map((b) => (b.textContent ?? '').trim())
+  const labels = buttons.map(b => (b.textContent ?? '').trim())
   assert.deepEqual(labels, ['审计终稿', '参考 United Nations 说明', '深度 API (v2) 概览'])
 
-  const h2 = [...container.querySelectorAll('h2')].find((el) => el.textContent?.includes('United Nations'))
+  const h2 = [...container.querySelectorAll('h2')].find(el => el.textContent?.includes('United Nations'))
   assert.ok(h2 !== undefined)
   let scrolled = 0
   h2.scrollIntoView = () => { scrolled += 1 }
-  fireEvent.click(buttons[1])
+  const targetBtn = buttons[1]
+  assert.ok(targetBtn !== undefined)
+  fireEvent.click(targetBtn)
   assert.equal(scrolled, 1)
 })
 
@@ -455,19 +436,12 @@ test('BUG-460 ResearchFinalTab：启用 container query 与 segmentedControl 类
   assert.match(cssText, /\.segmentedControl\s*>\s*button\[role='tab'\][^}]*min-width:\s*0/, '窄栏分段 tab 须允许收缩并省略溢出')
 
   const run = makeMaliciousRunSource({ tree: structuredClone(BUNDLE) })
-  const { container } = render(createElement(ResearchFinalTab, {
-    sessionId: 's1',
+  const { container } = render(createElement(ResearchFinalTab, stubAs<FinalProps>({
+    sessionId: SessionId('s1'),
     t: tZh,
-    useTabInfo: () => ({
-      tab: {
-        navigation: { address: 'dsh-resource://file/session/s1/drt_demo/final.md' },
-        visible: true,
-        actions: { openTab: () => {} },
-      },
-    }),
+    useTabInfo: () => makeTabInfo('dsh-resource://file/session/s1/drt_demo/final.md'),
     runSource: () => run.source,
-    visible: true,
-  }))
+  })))
   await flushUi(act)
   const tablist = container.querySelector('[role="tablist"]')
   assert.ok(tablist !== null && /\bsegmentedControl\b/.test(tablist.className), `SegmentedControl 须挂 segmentedControl 类：${tablist?.className}`)
@@ -500,21 +474,14 @@ test('BUG-482 ResearchFinalTab / ClaimsAuditView：长证据路径单行省略�
     claims: [{ id: 'C1', text: '长证据路径主张', critical: true, topics: ['T1'], evidence: [longRef], urls: [] }],
   })
   const run = makeMaliciousRunSource({ tree })
-  const { container } = render(createElement(ResearchFinalTab, {
-    sessionId: 's1',
+  const { container } = render(createElement(ResearchFinalTab, stubAs<FinalProps>({
+    sessionId: SessionId('s1'),
     t: tZh,
-    useTabInfo: () => ({
-      tab: {
-        navigation: { address: 'dsh-resource://file/session/s1/drt_demo/final.md' },
-        visible: true,
-        actions: { openTab: () => {}, openResource: () => {} },
-      },
-    }),
+    useTabInfo: () => makeTabInfo('dsh-resource://file/session/s1/drt_demo/final.md', { openResource: () => {} }),
     runSource: () => run.source,
-    visible: true,
-  }))
+  })))
   await flushUi(act)
-  const claimsTab = [...container.querySelectorAll('[role="tab"]')].find((el) => el.textContent?.includes('核查清单'))
+  const claimsTab = [...container.querySelectorAll('[role="tab"]')].find(el => el.textContent?.includes('核查清单'))
   assert.ok(claimsTab !== undefined)
   fireEvent.click(claimsTab)
   await flushUi(act)
@@ -549,13 +516,12 @@ test('BUG-606 ResearchEvidenceTab & CitationHoverLayer：大小写混合扩展�
       },
     },
   })
-  const { container } = render(createElement(ResearchEvidenceTab, {
-    sessionId: 's1',
+  const { container } = render(createElement(ResearchEvidenceTab, stubAs<EvidenceProps>({
+    sessionId: SessionId('s1'),
     t: tZh,
-    useTabInfo: () => ({ tab: { navigation: { address: 'dsh-resource://file/session/s1/drt_demo/evidence/SEC-10K.MD' }, visible: true, actions: { openTab: () => {} } } }),
+    useTabInfo: () => makeTabInfo('dsh-resource://file/session/s1/drt_demo/evidence/SEC-10K.MD'),
     runSource: () => run.source,
-    visible: true,
-  }))
+  })))
   await flushUi(act)
   assert.equal(container.querySelector('[data-evidence-state]')?.getAttribute('data-evidence-state'), 'ok', `大写 .MD 证据卡应正常打开: ${container.textContent}`)
 })

@@ -25,15 +25,15 @@ Status: implemented
 2. **编译器语义墙与受审 DSH 防腐缝层（M1）**：
    - 建立唯一受审防腐缝 [src/client/contract/dsh-seam.ts](../../../packages/deep-research-pack/src/client/contract/dsh-seam.ts) 与 [src/host/dsh-seam.ts](../../../packages/deep-research-pack/src/host/dsh-seam.ts)，并在 [src/lib/shared/text-fold.ts](../../../packages/deep-research-pack/src/lib/shared/text-fold.ts) 提供共享 `asRecord` / `hasMdExtension` 守卫。
    - 首批收口 `final-target.ts`、`health.ts`、`tool-card.ts`、`research-turn.ts`、`StartCard.tsx`、`research-sidebar-wiring.ts`、`client/index.ts`、`src/index.ts` 等返修热点，将 `src/` 非缝层 AST 类型逃逸从 **125 处降至 66 处（-47.2%）**，并以 [type-escape-baseline.json](../../../checks/type-escape-baseline.json) 锁死只降不升（新文件与增量 0 容忍；两份 seam 分别有界封顶 `6 / 7`）。
-   - 在 [semantic-guardrails.test.mjs](../../../tests/checks/repo/semantic-guardrails.test.mjs) 新增四条真实 `ts.TypeChecker` 语义规则与虚拟程序负控：类型逃逸棘轮、禁绕过 BOM-safe 读 JSON、禁裸 `.endsWith('.md')`（覆盖 `src/` 与 `checks/lib/gates/`）、跨进程文件锁双正本契约；规则上线当场捕获并修复 5 处真实兄弟缺陷（`src/method-library-io.ts` 缺 `stripBom` 及 `checks/lib/gates/` 4 处大小写敏感 `.endsWith('.md')`）。
+   - 在 [semantic-guardrails.test.mjs](../../../tests/checks/repo/semantic-guardrails.test.ts) 新增四条真实 `ts.TypeChecker` 语义规则与虚拟程序负控：类型逃逸棘轮、禁绕过 BOM-safe 读 JSON、禁裸 `.endsWith('.md')`（覆盖 `src/` 与 `checks/lib/gates/`）、跨进程文件锁双正本契约；规则上线当场捕获并修复 5 处真实兄弟缺陷（`src/method-library-io.ts` 缺 `stripBom` 及 `checks/lib/gates/` 4 处大小写敏感 `.endsWith('.md')`）。
 
 3. **成功之坑：真 DSH 运行时夹具与客户端测试类型棘轮（M2）**：
    - 沉淀两套严格类型化、零 `layering` 违规的真运行时夹具：[dsh-client-bench-helpers.ts](../../../tests/cockpit/dsh-client-bench-helpers.ts)（一步装配真实 `Context` / `LocaleRuntime` / `SlotRegistry` / `LayoutController` + `createLayoutStore` / `SidebarRightTabRegistry`）与 [dsh-host-bench-helpers.ts](../../../tests/pack/dsh-host-bench-helpers.ts)（一步装配真实 `SessionStore` / `SessionProjectionRegistry` / `SessionTitleService` + 经 `vendor/dsh/packages/session/session-format-v0-to-v1` `assertReleasedPayloadSemantics` 实时校验的规范 wire 事件构造器），两件均登记进 `asset-ledger` `CANONICAL_LIBS`。
-   - 新增 [tsconfig.tests-client.json](../../../tsconfig.tests-client.json) 与客户端 checkJs 棘轮 [checkjs-client-baseline.json](../../../checks/checkjs-client-baseline.json)（复用 [checkjs-ratchet.mjs](../../../checks/lib/test-infra/checkjs-ratchet.mjs) 与 [tests-typecheck.test.mjs](../../../tests/checks/test-infra/tests-typecheck.test.mjs)，新文件 0 诊断），清偿 D62 留待另轮的 `tests/cockpit` 类型面欠账。
-   - 将最高发假绿的三套代表测试（[research-sidebar.spec.mjs](../../../tests/cockpit/client/research-sidebar.spec.mjs)、[health.spec.mjs](../../../tests/cockpit/lib/run/health.spec.mjs)、[host-session-titles.spec.mjs](../../../tests/pack/contract/host-session-titles.spec.ts)）迁至新夹具，删除 `dsh-seam.ts` 中的历史 `LegacyLayoutPanelFallback` 与 175 行重复手工 Stub 样板。
+   - 新增 `tsconfig.tests-client.json` 与客户端 checkJs 棘轮 `checks/checkjs-client-baseline.json`（复用 `checks/lib/test-infra/checkjs-ratchet.mjs` 与 `tests/checks/test-infra/tests-typecheck.test.mjs`，新文件 0 诊断），清偿 D62 留待另轮的 `tests/cockpit` 类型面欠账。
+   - 将最高发假绿的三套代表测试（[research-sidebar.spec.mjs](../../../tests/cockpit/client/research-sidebar.spec.ts)、[health.spec.mjs](../../../tests/cockpit/lib/run/health.spec.ts)、[host-session-titles.spec.mjs](../../../tests/pack/contract/host-session-titles.spec.ts)）迁至新夹具，删除 `dsh-seam.ts` 中的历史 `LegacyLayoutPanelFallback` 与 175 行重复手工 Stub 样板。
 
 4. **有状态属性测试、跨面板共享态单一所有者与薄浏览器闭环（M3）**：
-   - 复用既有 `fast-check` 在 `pnpm test` 毫秒~秒级车道新增 4 套核心有状态交错属性测试：[method-library-state-machine.spec.mjs](../../../tests/cockpit/client/method-library/method-library-state-machine.spec.mjs)、[final-loading-state-machine.spec.mjs](../../../tests/cockpit/client/research-final/final-loading-state-machine.spec.mjs)、[cross-panel-state-machine.spec.mjs](../../../tests/cockpit/client/cross-panel-state-machine.spec.mjs)、[host-title-state-machine.spec.mjs](../../../tests/pack/contract/host-title-state-machine.spec.ts)。
+   - 复用既有 `fast-check` 在 `pnpm test` 毫秒~秒级车道新增 4 套核心有状态交错属性测试：[method-library-state-machine.spec.mjs](../../../tests/cockpit/client/method-library/method-library-state-machine.spec.ts)、[final-loading-state-machine.spec.mjs](../../../tests/cockpit/client/research-final/final-loading-state-machine.spec.ts)、[cross-panel-state-machine.spec.mjs](../../../tests/cockpit/client/cross-panel-state-machine.spec.ts)、[host-title-state-machine.spec.mjs](../../../tests/pack/contract/host-title-state-machine.spec.ts)。
    - 建立 [cross-panel-state.ts](../../../packages/deep-research-pack/src/client/contract/cross-panel-state.ts) 统一收口 `selectedWorkspacePath` 归一与收敛、`archivedSessionIds` 集合派生与 `deliveredPath` 判定，消除 `ResearchHubPanel` / `ResearchSidebarBrowser` / `StartCard` / `ResearchHeaderPill` 的分散副本。
    - 实跑核验 `fetch-fallback.e2e.mjs`（3/3 PASS）与 `stream-fault.e2e.mjs`（4/4 PASS）均健康在线；审阅 `smoke-cost-budget` 既有 `dev-only` 边界，保留 `product-boot` / `cockpit-locale` / `channel-start` 入口护栏不删弱，并在 [client-load.entry.mjs](../../../checks/smoke/client-load.entry.mjs) 无条件校验 Hub「返回对话」退出闭环，`smoke-cost-budget` 保持只降不升。
 
@@ -53,10 +53,10 @@ Status: implemented
 | 历史回归 | 临时注入变异 | L0 拦截命令 | 红证 | 还原绿证 |
 |---|---|---|---|---|
 | `BUG-608` | 删 `packages/deep-research-pack/package.json` 的 `@deepseek-ai/dsh-client-ui-slots` | `node checks/verify/verify.mjs --only=pack-deps` | exit 1（`FAIL pack-deps` 点名缺失 peerDependency） | exit 0 |
-| `BUG-613` | `src/client/contract/dsh-seam.ts` 改读不存在的 `layout.activePanelId` | `node --import tsx/esm ... --test tests/cockpit/client/research-sidebar.spec.mjs` | exit 1（真实 `LayoutController` 下 `BUG-532/533/613` 失败） | exit 0 |
-| `BUG-599` | `src/lib/run/health.ts` 去掉嵌套 `blockIsError` 判定 | `node --import tsx/esm --test tests/cockpit/lib/run/health.spec.mjs` | exit 1（`assertReleasedPayloadSemantics` 规范事件用例失败） | exit 0 |
+| `BUG-613` | `src/client/contract/dsh-seam.ts` 改读不存在的 `layout.activePanelId` | `node --import tsx/esm ... --test tests/cockpit/client/research-sidebar.spec.ts` | exit 1（真实 `LayoutController` 下 `BUG-532/533/613` 失败） | exit 0 |
+| `BUG-599` | `src/lib/run/health.ts` 去掉嵌套 `blockIsError` 判定 | `node --import tsx/esm --test tests/cockpit/lib/run/health.spec.ts` | exit 1（`assertReleasedPayloadSemantics` 规范事件用例失败） | exit 0 |
 | `BUG-631` | `src/index.ts` 把 `turn/end` 回调改回同步执行 | `node --import tsx/esm --test tests/pack/contract/host-session-titles.spec.ts` | exit 1（真实 `SessionStore` 重入异常失败） | exit 0 |
-| `BUG-606` | `src/lib/run/evidence-card.ts` 注入裸 `.endsWith('.md')` | `node --test tests/checks/repo/semantic-guardrails.test.mjs` | exit 1（`caseSensitiveMdExt` 报错） | exit 0 |
+| `BUG-606` | `src/lib/run/evidence-card.ts` 注入裸 `.endsWith('.md')` | `node --test tests/checks/repo/semantic-guardrails.test.ts` | exit 1（`caseSensitiveMdExt` 报错） | exit 0 |
 
 ### 四条反虚荣北极星指标实测前后对比
 
@@ -65,7 +65,7 @@ Status: implemented
 | `src/` 非缝层 AST 类型逃逸数 | 125 处（正则口径 170 处） | **66 处（-47.2%）** + 两处受审 seam 有界封顶（6 / 7） | [type-escape-baseline.json](../../../checks/type-escape-baseline.json)（新文件/增量 0 容忍） |
 | 真 `vendor/dsh` 原语测试占比 | client `6/50`（12.0%）；`asset-ledger` 虚高 `canonical=193` | client **`9/53`（17.0%）**、pack `10/41`（24.4%）；校准后 `canonical 164 → 168` | [asset-ledger/ledger.json](../../../tests/fixtures/asset-ledger/ledger.json) + 两套真运行时夹具 |
 | `src/**` per-file 覆盖率雷达与有状态属性覆盖 | 无 per-file 雷达；0 套高危状态机交错属性测试 | `pnpm test:coverage:src` 覆盖 **167 文件**（同时列出磁盘未导入文件；均线 97.28% / 分支 87.45%，点名 2 处 `<50%` 文件）；**4 套** `fast-check` 状态机套件全进 `pnpm test`（~5.5s 零 flake） | [src-coverage.mjs](../../../tools/test/src-coverage.mjs) + 4 份 `*-state-machine.spec.mjs` |
-| 验证体量效率比与慢资产预算 | `smoke-cost-budget` 11 slow；`client-load` 常态 `NOT-RUN` | TS-only 口径 `LOC(tests+checks)/LOC(src) = 91,365 / 34,770 = 2.63`（对比基线 `40,288` 含 CSS/JSON/YAML）；冻结文档 L0 门禁；`smoke-cost-budget` 守住 `required=1≤3 / nightly=12≤13 / slow=11≤11`；`client-load.entry --seed` 在 `load/cpu>4` 本机实跑 **PASS**，且收紧 `isHostUnhealthyVerdict` 防止高 CPU 内存充足时静默吞红 | [smoke-cost-budget.test.mjs](../../../tests/checks/test-infra/smoke-cost-budget.test.mjs) + [host-health.mjs](../../../checks/lib/harness/host-health.mjs) |
+| 验证体量效率比与慢资产预算 | `smoke-cost-budget` 11 slow；`client-load` 常态 `NOT-RUN` | TS-only 口径 `LOC(tests+checks)/LOC(src) = 91,365 / 34,770 = 2.63`（对比基线 `40,288` 含 CSS/JSON/YAML）；冻结文档 L0 门禁；`smoke-cost-budget` 守住 `required=1≤3 / nightly=12≤13 / slow=11≤11`；`client-load.entry --seed` 在 `load/cpu>4` 本机实跑 **PASS**，且收紧 `isHostUnhealthyVerdict` 防止高 CPU 内存充足时静默吞红 | [smoke-cost-budget.test.mjs](../../../tests/checks/test-infra/smoke-cost-budget.test.ts) + [host-health.mjs](../../../checks/lib/harness/host-health.mjs) |
 
 ### 独立上下文交付对抗评审与同批闭环修补
 

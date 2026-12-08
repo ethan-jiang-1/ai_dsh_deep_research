@@ -23,22 +23,22 @@
     },
     {
       "from": "checks/smoke/cockpit-truth.entry.mjs",
-      "to": "tests/cockpit/client/cockpit-truth-matrix.spec.mjs",
+      "to": "tests/cockpit/client/cockpit-truth-matrix.spec.ts",
       "reason": "2026-11-29 E2E 瘦身下沉：S1–S5 迁入毫秒级 DSH LocaleRuntime + React 故障矩阵（commit 必跑）"
     },
     {
       "from": "checks/smoke/cockpit-artifact-truth.entry.mjs",
-      "to": "tests/cockpit/client/cockpit-truth-matrix.spec.mjs",
+      "to": "tests/cockpit/client/cockpit-truth-matrix.spec.ts",
       "reason": "2026-11-29 E2E 瘦身下沉：S6–S14 迁入毫秒级 DSH LocaleRuntime + React 故障矩阵（commit 必跑）"
     },
     {
       "from": "checks/smoke/cockpit-truth-residuals.entry.mjs",
-      "to": "tests/cockpit/client/cockpit-truth-matrix.spec.mjs",
+      "to": "tests/cockpit/client/cockpit-truth-matrix.spec.ts",
       "reason": "2026-11-29 E2E 瘦身下沉：S15–S22 迁入毫秒级 DSH LocaleRuntime + React 故障矩阵（commit 必跑）"
     },
     {
       "from": "checks/smoke/cockpit-truth-substance.entry.mjs",
-      "to": "tests/cockpit/client/cockpit-truth-matrix.spec.mjs",
+      "to": "tests/cockpit/client/cockpit-truth-matrix.spec.ts",
       "reason": "2026-11-29 E2E 瘦身下沉：S23–S28 迁入毫秒级 DSH LocaleRuntime + React 故障矩阵（commit 必跑）"
     },
     {
@@ -533,12 +533,12 @@
     },
     {
       "from": "tests/cockpit/brief-fold.spec.mjs",
-      "to": "tests/cockpit/lib/run/brief-fold.spec.mjs",
+      "to": "tests/cockpit/lib/run/brief-fold.spec.ts",
       "reason": "2026-11-15 test-source-mirror cockpit 源根切分"
     },
     {
       "from": "tests/cockpit/client-pure-logic.spec.mjs",
-      "to": "tests/cockpit/shared/client-pure-logic.spec.mjs",
+      "to": "tests/cockpit/shared/client-pure-logic.spec.ts",
       "reason": "2026-11-15 test-source-mirror cockpit 源根切分"
     },
     {
@@ -548,77 +548,77 @@
     },
     {
       "from": "tests/cockpit/defaults-store.spec.mjs",
-      "to": "tests/cockpit/client/defaults/defaults-store.spec.mjs",
+      "to": "tests/cockpit/client/defaults/defaults-store.spec.ts",
       "reason": "2026-11-15 test-source-mirror cockpit 源根切分"
     },
     {
       "from": "tests/cockpit/defaults-ui.spec.mjs",
-      "to": "tests/cockpit/shared/defaults-ui.spec.mjs",
+      "to": "tests/cockpit/shared/defaults-ui.spec.ts",
       "reason": "2026-11-15 test-source-mirror cockpit 源根切分"
     },
     {
       "from": "tests/cockpit/graph-model.spec.mjs",
-      "to": "tests/cockpit/lib/plan/graph-model.spec.mjs",
+      "to": "tests/cockpit/lib/plan/graph-model.spec.ts",
       "reason": "2026-11-15 test-source-mirror cockpit 源根切分"
     },
     {
       "from": "tests/cockpit/i18n.spec.mjs",
-      "to": "tests/cockpit/shared/i18n.spec.mjs",
+      "to": "tests/cockpit/shared/i18n.spec.ts",
       "reason": "2026-11-15 test-source-mirror cockpit 源根切分"
     },
     {
       "from": "tests/cockpit/lib/library-fold.spec.mjs",
-      "to": "tests/cockpit/lib/method-library/library-fold.spec.mjs",
+      "to": "tests/cockpit/lib/method-library/library-fold.spec.ts",
       "reason": "2026-11-15 pack 测试 domain 镜像"
     },
     {
       "from": "tests/cockpit/library-fold.spec.mjs",
-      "to": "tests/cockpit/lib/method-library/library-fold.spec.mjs",
+      "to": "tests/cockpit/lib/method-library/library-fold.spec.ts",
       "reason": "2026-11-15 test-source-mirror cockpit 源根切分"
     },
     {
       "from": "tests/cockpit/library-heading-codec.spec.mjs",
-      "to": "tests/cockpit/lib/method-library/library-heading-codec.spec.mjs",
+      "to": "tests/cockpit/lib/method-library/library-heading-codec.spec.ts",
       "reason": "2026-11-15 test-source-mirror cockpit 源根切分"
     },
     {
       "from": "tests/cockpit/library-heading-consistency.spec.mjs",
-      "to": "tests/cockpit/lib/method-library/library-heading-consistency.spec.mjs",
+      "to": "tests/cockpit/lib/method-library/library-heading-consistency.spec.ts",
       "reason": "2026-11-15 test-source-mirror cockpit 源根切分"
     },
     {
       "from": "tests/cockpit/locales.spec.mjs",
-      "to": "tests/cockpit/client/method-library/locales.spec.mjs",
+      "to": "tests/cockpit/client/method-library/locales.spec.ts",
       "reason": "2026-11-15 test-source-mirror cockpit 源根切分"
     },
     {
       "from": "tests/cockpit/method-library-read.spec.mjs",
-      "to": "tests/cockpit/lib/method-library/method-library-read.spec.mjs",
+      "to": "tests/cockpit/lib/method-library/method-library-read.spec.ts",
       "reason": "2026-11-15 test-source-mirror cockpit 源根切分"
     },
     {
       "from": "tests/cockpit/method-library-selection.spec.mjs",
-      "to": "tests/cockpit/client/method-library/method-library-selection.spec.mjs",
+      "to": "tests/cockpit/client/method-library/method-library-selection.spec.ts",
       "reason": "2026-11-15 test-source-mirror cockpit 源根切分"
     },
     {
       "from": "tests/cockpit/method-library-views.spec.mjs",
-      "to": "tests/cockpit/client/method-library/method-library-views.spec.mjs",
+      "to": "tests/cockpit/client/method-library/method-library-views.spec.ts",
       "reason": "2026-11-15 test-source-mirror cockpit 源根切分"
     },
     {
       "from": "tests/cockpit/method-presets.spec.mjs",
-      "to": "tests/cockpit/lib/shared/method-presets.spec.mjs",
+      "to": "tests/cockpit/lib/shared/method-presets.spec.ts",
       "reason": "2026-11-15 test-source-mirror cockpit 源根切分"
     },
     {
       "from": "tests/cockpit/plan-graph.spec.mjs",
-      "to": "tests/cockpit/lib/plan/plan-graph.spec.mjs",
+      "to": "tests/cockpit/lib/plan/plan-graph.spec.ts",
       "reason": "2026-11-15 test-source-mirror cockpit 源根切分"
     },
     {
       "from": "tests/cockpit/plan-index.spec.mjs",
-      "to": "tests/cockpit/lib/plan/plan-index.spec.mjs",
+      "to": "tests/cockpit/lib/plan/plan-index.spec.ts",
       "reason": "2026-11-15 test-source-mirror cockpit 源根切分"
     },
     {
@@ -628,32 +628,32 @@
     },
     {
       "from": "tests/cockpit/run-source-browser.spec.mjs",
-      "to": "tests/cockpit/client/run-source-browser.spec.mjs",
+      "to": "tests/cockpit/client/run-source-browser.spec.ts",
       "reason": "2026-11-15 test-source-mirror cockpit 源根切分"
     },
     {
       "from": "tests/cockpit/run-source-picker.spec.mjs",
-      "to": "tests/cockpit/lib/method-library/run-source-picker.spec.mjs",
+      "to": "tests/cockpit/lib/method-library/run-source-picker.spec.ts",
       "reason": "2026-11-15 test-source-mirror cockpit 源根切分"
     },
     {
       "from": "tests/cockpit/run-version.spec.mjs",
-      "to": "tests/cockpit/lib/run/run-version.spec.mjs",
+      "to": "tests/cockpit/lib/run/run-version.spec.ts",
       "reason": "2026-11-15 test-source-mirror cockpit 源根切分"
     },
     {
       "from": "tests/cockpit/status-feed.spec.mjs",
-      "to": "tests/cockpit/lib/events/status-feed.spec.mjs",
+      "to": "tests/cockpit/lib/events/status-feed.spec.ts",
       "reason": "2026-11-15 test-source-mirror cockpit 源根切分"
     },
     {
       "from": "tests/cockpit/workspace-files.spec.mjs",
-      "to": "tests/cockpit/client/workspace-files.spec.mjs",
+      "to": "tests/cockpit/client/workspace-files.spec.ts",
       "reason": "2026-11-15 test-source-mirror cockpit 源根切分"
     },
     {
       "from": "tests/pack/client-locale.spec.mjs",
-      "to": "tests/cockpit/client/locales/client-locale.spec.mjs",
+      "to": "tests/cockpit/client/locales/client-locale.spec.ts",
       "reason": "2026-11-15 pack 测试 surface/contract 分层"
     },
     {
@@ -743,72 +743,72 @@
     },
     {
       "from": "tests/run/ask-drive.spec.mjs",
-      "to": "tests/run/channel/ask-drive.spec.mjs",
+      "to": "tests/run/channel/ask-drive.spec.ts",
       "reason": "2026-11-15 test-source-mirror 测试镜像"
     },
     {
       "from": "tests/run/binding-trust.spec.mjs",
-      "to": "tests/run/gates/binding-trust.spec.mjs",
+      "to": "tests/run/gates/binding-trust.spec.ts",
       "reason": "2026-11-15 test-source-mirror 测试镜像"
     },
     {
       "from": "tests/run/bundle-bind.spec.mjs",
-      "to": "tests/run/gates/bundle-bind.spec.mjs",
+      "to": "tests/run/gates/bundle-bind.spec.ts",
       "reason": "2026-11-15 test-source-mirror 测试镜像"
     },
     {
       "from": "tests/run/client-load-select.spec.mjs",
-      "to": "tests/run/harness/client-load-select.spec.mjs",
+      "to": "tests/run/harness/client-load-select.spec.ts",
       "reason": "2026-11-15 test-source-mirror 测试镜像"
     },
     {
       "from": "tests/run/entry-chain-probe.spec.mjs",
-      "to": "tests/run/probes/entry-chain-probe.spec.mjs",
+      "to": "tests/run/probes/entry-chain-probe.spec.ts",
       "reason": "2026-11-15 test-source-mirror 测试镜像"
     },
     {
       "from": "tests/run/env-credentials.spec.mjs",
-      "to": "tests/run/channel/env-credentials.spec.mjs",
+      "to": "tests/run/channel/env-credentials.spec.ts",
       "reason": "2026-11-15 test-source-mirror 测试镜像"
     },
     {
       "from": "tests/run/evidence-audit.spec.mjs",
-      "to": "tests/run/gates/evidence-audit.spec.mjs",
+      "to": "tests/run/gates/evidence-audit.spec.ts",
       "reason": "2026-11-15 test-source-mirror 测试镜像"
     },
     {
       "from": "tests/run/final-target.spec.mjs",
-      "to": "tests/run/gates/final-target.spec.mjs",
+      "to": "tests/run/gates/final-target.spec.ts",
       "reason": "2026-11-15 test-source-mirror 测试镜像"
     },
     {
       "from": "tests/run/hitl-fold.spec.mjs",
-      "to": "tests/run/channel/hitl-fold.spec.mjs",
+      "to": "tests/run/channel/hitl-fold.spec.ts",
       "reason": "2026-11-15 test-source-mirror 测试镜像"
     },
     {
       "from": "tests/run/host-health.spec.mjs",
-      "to": "tests/run/harness/host-health.spec.mjs",
+      "to": "tests/run/harness/host-health.spec.ts",
       "reason": "2026-11-15 test-source-mirror 测试镜像"
     },
     {
       "from": "tests/run/node-gate-witness.spec.mjs",
-      "to": "tests/run/gates/node-gate-witness.spec.mjs",
+      "to": "tests/run/gates/node-gate-witness.spec.ts",
       "reason": "2026-11-15 test-source-mirror 测试镜像"
     },
     {
       "from": "tests/run/plan-card.spec.mjs",
-      "to": "tests/run/gates/plan-card.spec.mjs",
+      "to": "tests/run/gates/plan-card.spec.ts",
       "reason": "2026-11-15 test-source-mirror 测试镜像"
     },
     {
       "from": "tests/run/port-reclaim.spec.mjs",
-      "to": "tests/run/harness/port-reclaim.spec.mjs",
+      "to": "tests/run/harness/port-reclaim.spec.ts",
       "reason": "2026-11-15 test-source-mirror 测试镜像"
     },
     {
       "from": "tests/run/protocol-core.spec.mjs",
-      "to": "tests/run/gates/protocol-core.spec.mjs",
+      "to": "tests/run/gates/protocol-core.spec.ts",
       "reason": "2026-11-15 test-source-mirror 测试镜像"
     },
     {
@@ -818,47 +818,47 @@
     },
     {
       "from": "tests/run/readiness-declaration.spec.mjs",
-      "to": "tests/run/gates/readiness-declaration.spec.mjs",
+      "to": "tests/run/gates/readiness-declaration.spec.ts",
       "reason": "2026-11-15 test-source-mirror 测试镜像"
     },
     {
       "from": "tests/run/replay-fixtures.spec.mjs",
-      "to": "tests/run/harness/replay-fixtures.spec.mjs",
+      "to": "tests/run/harness/replay-fixtures.spec.ts",
       "reason": "2026-11-15 test-source-mirror 测试镜像"
     },
     {
       "from": "tests/run/replay-network-offline.spec.mjs",
-      "to": "tests/run/harness/replay-network-offline.spec.mjs",
+      "to": "tests/run/harness/replay-network-offline.spec.ts",
       "reason": "2026-11-15 test-source-mirror 测试镜像"
     },
     {
       "from": "tests/run/replay-request.spec.mjs",
-      "to": "tests/run/harness/replay-request.spec.mjs",
+      "to": "tests/run/harness/replay-request.spec.ts",
       "reason": "2026-11-15 test-source-mirror 测试镜像"
     },
     {
       "from": "tests/run/replay-scene.spec.mjs",
-      "to": "tests/run/harness/replay-scene.spec.mjs",
+      "to": "tests/run/harness/replay-scene.spec.ts",
       "reason": "2026-11-15 test-source-mirror 测试镜像"
     },
     {
       "from": "tests/run/review-readiness.spec.mjs",
-      "to": "tests/run/gates/review-readiness.spec.mjs",
+      "to": "tests/run/gates/review-readiness.spec.ts",
       "reason": "2026-11-15 test-source-mirror 测试镜像"
     },
     {
       "from": "tests/run/run-accept-fixture.spec.mjs",
-      "to": "tests/run/harness/run-accept-fixture.spec.mjs",
+      "to": "tests/run/harness/run-accept-fixture.spec.ts",
       "reason": "2026-11-15 test-source-mirror 测试镜像"
     },
     {
       "from": "tests/run/run-context-node.spec.mjs",
-      "to": "tests/run/gates/run-context-node.spec.mjs",
+      "to": "tests/run/gates/run-context-node.spec.ts",
       "reason": "2026-11-15 test-source-mirror 测试镜像"
     },
     {
       "from": "tests/run/run-context.spec.mjs",
-      "to": "tests/run/gates/run-context.spec.mjs",
+      "to": "tests/run/gates/run-context.spec.ts",
       "reason": "2026-11-15 test-source-mirror 测试镜像"
     },
     {
@@ -868,17 +868,17 @@
     },
     {
       "from": "tests/run/run-driver-contract.spec.mjs",
-      "to": "tests/run/channel/run-driver-contract.spec.mjs",
+      "to": "tests/run/channel/run-driver-contract.spec.ts",
       "reason": "2026-11-15 test-source-mirror 测试镜像"
     },
     {
       "from": "tests/run/run-lock.spec.mjs",
-      "to": "tests/run/harness/run-lock.spec.mjs",
+      "to": "tests/run/harness/run-lock.spec.ts",
       "reason": "2026-11-15 test-source-mirror 测试镜像"
     },
     {
       "from": "tests/run/run-receipt.spec.mjs",
-      "to": "tests/run/gates/run-receipt.spec.mjs",
+      "to": "tests/run/gates/run-receipt.spec.ts",
       "reason": "2026-11-15 test-source-mirror 测试镜像"
     },
     {
@@ -893,7 +893,7 @@
     },
     {
       "from": "tests/run/schema-scan.spec.mjs",
-      "to": "tests/run/gates/schema-scan.spec.mjs",
+      "to": "tests/run/gates/schema-scan.spec.ts",
       "reason": "2026-11-15 test-source-mirror 测试镜像"
     },
     {
@@ -903,7 +903,7 @@
     },
     {
       "from": "tests/run/strategy-core.spec.mjs",
-      "to": "tests/run/gates/strategy-core.spec.mjs",
+      "to": "tests/run/gates/strategy-core.spec.ts",
       "reason": "2026-11-16 BUG-205 shared 归位（经 shared 的最终落点）"
     },
     {
@@ -913,22 +913,22 @@
     },
     {
       "from": "tests/run/vendor-artifacts.spec.mjs",
-      "to": "tests/run/harness/vendor-artifacts.spec.mjs",
+      "to": "tests/run/harness/vendor-artifacts.spec.ts",
       "reason": "2026-11-15 test-source-mirror 测试镜像"
     },
     {
       "from": "tests/run/verdict-audit-fixture.spec.mjs",
-      "to": "tests/run/gates/verdict-audit-fixture.spec.mjs",
+      "to": "tests/run/gates/verdict-audit-fixture.spec.ts",
       "reason": "2026-11-16 BUG-205 shared 归位（经 shared 的最终落点）"
     },
     {
       "from": "tests/run/verdict-audit.spec.mjs",
-      "to": "tests/run/gates/verdict-audit.spec.mjs",
+      "to": "tests/run/gates/verdict-audit.spec.ts",
       "reason": "2026-11-15 test-source-mirror 测试镜像"
     },
     {
       "from": "tests/run/web-ui-nav.spec.mjs",
-      "to": "tests/run/probes/web-ui-nav.spec.mjs",
+      "to": "tests/run/probes/web-ui-nav.spec.ts",
       "reason": "2026-11-15 test-source-mirror 测试镜像"
     },
     {
@@ -1448,37 +1448,37 @@
     },
     {
       "from": "tests/run/ops/runtime-clean.spec.mjs",
-      "to": "tests/run/channel/runtime-clean.spec.mjs",
+      "to": "tests/run/channel/runtime-clean.spec.ts",
       "reason": "2026-11-17 维护层对齐：tests/run/ops 按 owner 归位"
     },
     {
       "from": "tests/run/ops/provider-errors.spec.mjs",
-      "to": "tests/run/analyze/provider-errors.spec.mjs",
+      "to": "tests/run/analyze/provider-errors.spec.ts",
       "reason": "2026-11-17 维护层对齐：tests/run/ops 按 owner 归位"
     },
     {
       "from": "tests/run/ops/run-dashboard.spec.mjs",
-      "to": "tests/run/analyze/run-dashboard.spec.mjs",
+      "to": "tests/run/analyze/run-dashboard.spec.ts",
       "reason": "2026-11-17 维护层对齐：tests/run/ops 按 owner 归位"
     },
     {
       "from": "tests/run/ops/session-replay.spec.mjs",
-      "to": "tests/run/analyze/session-replay.spec.mjs",
+      "to": "tests/run/analyze/session-replay.spec.ts",
       "reason": "2026-11-17 维护层对齐：tests/run/ops 按 owner 归位"
     },
     {
       "from": "tests/run/ops/member-activity-fold.spec.mjs",
-      "to": "tests/run/shared/member-activity-fold.spec.mjs",
+      "to": "tests/run/shared/member-activity-fold.spec.ts",
       "reason": "2026-11-17 维护层对齐：tests/run/ops 按 owner 归位"
     },
     {
       "from": "tests/run/ops/run-state.spec.mjs",
-      "to": "tests/run/shared/run-state.spec.mjs",
+      "to": "tests/run/shared/run-state.spec.ts",
       "reason": "2026-11-17 维护层对齐：tests/run/ops 按 owner 归位"
     },
     {
       "from": "tests/run/ops/stream-failure.spec.mjs",
-      "to": "tests/run/shared/stream-failure.spec.mjs",
+      "to": "tests/run/shared/stream-failure.spec.ts",
       "reason": "2026-11-17 维护层对齐：tests/run/ops 按 owner 归位"
     },
     {
@@ -1493,67 +1493,67 @@
     },
     {
       "from": "tests/checks/artifact-freshness.test.mjs",
-      "to": "tests/checks/shared/artifact-freshness.test.mjs",
+      "to": "tests/checks/shared/artifact-freshness.test.ts",
       "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
     },
     {
       "from": "tests/checks/asset-ledger.test.mjs",
-      "to": "tests/checks/test-infra/asset-ledger.test.mjs",
+      "to": "tests/checks/test-infra/asset-ledger.test.ts",
       "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
     },
     {
       "from": "tests/checks/backlog-liveness.test.mjs",
-      "to": "tests/checks/repo/backlog-liveness.test.mjs",
+      "to": "tests/checks/repo/backlog-liveness.test.ts",
       "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
     },
     {
       "from": "tests/checks/boot-timer.test.mjs",
-      "to": "tests/checks/shared/boot-timer.test.mjs",
+      "to": "tests/checks/shared/boot-timer.test.ts",
       "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
     },
     {
       "from": "tests/checks/ci-jobs.test.mjs",
-      "to": "tests/checks/test-infra/ci-jobs.test.mjs",
+      "to": "tests/checks/test-infra/ci-jobs.test.ts",
       "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
     },
     {
       "from": "tests/checks/ci-workflow-oracle.test.mjs",
-      "to": "tests/checks/test-infra/ci-workflow-oracle.test.mjs",
+      "to": "tests/checks/test-infra/ci-workflow-oracle.test.ts",
       "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
     },
     {
       "from": "tests/checks/ci-workflow.test.mjs",
-      "to": "tests/checks/test-infra/ci-workflow.test.mjs",
+      "to": "tests/checks/test-infra/ci-workflow.test.ts",
       "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
     },
     {
       "from": "tests/checks/cjk-source.test.mjs",
-      "to": "tests/checks/repo/cjk-source.test.mjs",
+      "to": "tests/checks/repo/cjk-source.test.ts",
       "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
     },
     {
       "from": "tests/checks/clean-room-policy.test.mjs",
-      "to": "tests/checks/harness/clean-room-policy.test.mjs",
+      "to": "tests/checks/harness/clean-room-policy.test.ts",
       "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
     },
     {
       "from": "tests/checks/cli-entry.test.mjs",
-      "to": "tests/checks/shared/cli-entry.test.mjs",
+      "to": "tests/checks/shared/cli-entry.test.ts",
       "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
     },
     {
       "from": "tests/checks/cli-exit-contract.test.mjs",
-      "to": "tests/checks/shared/cli-exit-contract.test.mjs",
+      "to": "tests/checks/shared/cli-exit-contract.test.ts",
       "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
     },
     {
       "from": "tests/checks/client-effect-return.test.mjs",
-      "to": "tests/checks/repo/client-effect-return.test.mjs",
+      "to": "tests/checks/repo/client-effect-return.test.ts",
       "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
     },
     {
       "from": "tests/checks/client-surface.test.mjs",
-      "to": "tests/checks/test-infra/client-surface.test.mjs",
+      "to": "tests/checks/test-infra/client-surface.test.ts",
       "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
     },
     {
@@ -1563,97 +1563,97 @@
     },
     {
       "from": "tests/checks/doc-counts.test.mjs",
-      "to": "tests/checks/repo/doc-counts.test.mjs",
+      "to": "tests/checks/repo/doc-counts.test.ts",
       "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
     },
     {
       "from": "tests/checks/doc-prose-paths.test.mjs",
-      "to": "tests/checks/repo/doc-prose-paths.test.mjs",
+      "to": "tests/checks/repo/doc-prose-paths.test.ts",
       "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
     },
     {
       "from": "tests/checks/doc-surface-shapes.test.mjs",
-      "to": "tests/checks/shared/doc-surface-shapes.test.mjs",
+      "to": "tests/checks/shared/doc-surface-shapes.test.ts",
       "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
     },
     {
       "from": "tests/checks/docs-consistency.test.mjs",
-      "to": "tests/checks/repo/docs-consistency.test.mjs",
+      "to": "tests/checks/repo/docs-consistency.test.ts",
       "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
     },
     {
       "from": "tests/checks/fix-evidence.test.mjs",
-      "to": "tests/checks/repo/fix-evidence.test.mjs",
+      "to": "tests/checks/repo/fix-evidence.test.ts",
       "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
     },
     {
       "from": "tests/checks/guard-ledger.test.mjs",
-      "to": "tests/checks/test-infra/guard-ledger.test.mjs",
+      "to": "tests/checks/test-infra/guard-ledger.test.ts",
       "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
     },
     {
       "from": "tests/checks/isolation-preload.test.mjs",
-      "to": "tests/checks/repo/isolation-preload.test.mjs",
+      "to": "tests/checks/repo/isolation-preload.test.ts",
       "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
     },
     {
       "from": "tests/checks/layering.test.mjs",
-      "to": "tests/checks/test-infra/layering.test.mjs",
+      "to": "tests/checks/test-infra/layering.test.ts",
       "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
     },
     {
       "from": "tests/checks/model-workflow.test.mjs",
-      "to": "tests/checks/test-infra/model-workflow.test.mjs",
+      "to": "tests/checks/test-infra/model-workflow.test.ts",
       "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
     },
     {
       "from": "tests/checks/navigability-contract.test.mjs",
-      "to": "tests/checks/repo/navigability-contract.test.mjs",
+      "to": "tests/checks/repo/navigability-contract.test.ts",
       "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
     },
     {
       "from": "tests/checks/no-unused-code.test.mjs",
-      "to": "tests/checks/repo/no-unused-code.test.mjs",
+      "to": "tests/checks/repo/no-unused-code.test.ts",
       "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
     },
     {
       "from": "tests/checks/note-scan.test.mjs",
-      "to": "tests/checks/shared/note-scan.test.mjs",
+      "to": "tests/checks/shared/note-scan.test.ts",
       "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
     },
     {
       "from": "tests/checks/pack-deps.test.mjs",
-      "to": "tests/checks/repo/pack-deps.test.mjs",
+      "to": "tests/checks/repo/pack-deps.test.ts",
       "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
     },
     {
       "from": "tests/checks/pack-mirror.test.mjs",
-      "to": "tests/checks/shared/pack-mirror.test.mjs",
+      "to": "tests/checks/shared/pack-mirror.test.ts",
       "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
     },
     {
       "from": "tests/checks/probe-port-policy.test.mjs",
-      "to": "tests/checks/harness/probe-port-policy.test.mjs",
+      "to": "tests/checks/harness/probe-port-policy.test.ts",
       "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
     },
     {
       "from": "tests/checks/profile-guard.test.mjs",
-      "to": "tests/checks/channel/profile-guard.test.mjs",
+      "to": "tests/checks/channel/profile-guard.test.ts",
       "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
     },
     {
       "from": "tests/checks/publish-manifest.test.mjs",
-      "to": "tests/checks/repo/publish-manifest.test.mjs",
+      "to": "tests/checks/repo/publish-manifest.test.ts",
       "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
     },
     {
       "from": "tests/checks/readme-manual-commands.test.mjs",
-      "to": "tests/checks/repo/readme-manual-commands.test.mjs",
+      "to": "tests/checks/repo/readme-manual-commands.test.ts",
       "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
     },
     {
       "from": "tests/checks/release-anchor.test.mjs",
-      "to": "tests/checks/repo/release-anchor.test.mjs",
+      "to": "tests/checks/repo/release-anchor.test.ts",
       "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
     },
     {
@@ -1663,27 +1663,27 @@
     },
     {
       "from": "tests/checks/shipped-surface.test.mjs",
-      "to": "tests/checks/repo/shipped-surface.test.mjs",
+      "to": "tests/checks/repo/shipped-surface.test.ts",
       "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
     },
     {
       "from": "tests/checks/smoke-assets.test.mjs",
-      "to": "tests/checks/test-infra/smoke-assets.test.mjs",
+      "to": "tests/checks/test-infra/smoke-assets.test.ts",
       "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
     },
     {
       "from": "tests/checks/smoke-child-paths.test.mjs",
-      "to": "tests/checks/repo/smoke-child-paths.test.mjs",
+      "to": "tests/checks/repo/smoke-child-paths.test.ts",
       "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
     },
     {
       "from": "tests/checks/smoke-contract.test.mjs",
-      "to": "tests/checks/shared/smoke-contract.test.mjs",
+      "to": "tests/checks/shared/smoke-contract.test.ts",
       "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
     },
     {
       "from": "tests/checks/smoke-cost-budget.test.mjs",
-      "to": "tests/checks/test-infra/smoke-cost-budget.test.mjs",
+      "to": "tests/checks/test-infra/smoke-cost-budget.test.ts",
       "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
     },
     {
@@ -1693,67 +1693,67 @@
     },
     {
       "from": "tests/checks/smoke-imports.test.mjs",
-      "to": "tests/checks/test-infra/smoke-imports.test.mjs",
+      "to": "tests/checks/test-infra/smoke-imports.test.ts",
       "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
     },
     {
       "from": "tests/checks/smoke-lane.test.mjs",
-      "to": "tests/checks/repo/smoke-lane.test.mjs",
+      "to": "tests/checks/repo/smoke-lane.test.ts",
       "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
     },
     {
       "from": "tests/checks/smoke-oracle-surface.test.mjs",
-      "to": "tests/checks/test-infra/smoke-oracle-surface.test.mjs",
+      "to": "tests/checks/test-infra/smoke-oracle-surface.test.ts",
       "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
     },
     {
       "from": "tests/checks/smoke-registry.test.mjs",
-      "to": "tests/checks/test-infra/smoke-registry.test.mjs",
+      "to": "tests/checks/test-infra/smoke-registry.test.ts",
       "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
     },
     {
       "from": "tests/checks/snapshot-readonly.test.mjs",
-      "to": "tests/checks/harness/snapshot-readonly.test.mjs",
+      "to": "tests/checks/harness/snapshot-readonly.test.ts",
       "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
     },
     {
       "from": "tests/checks/staged-change-pairing.test.mjs",
-      "to": "tests/checks/repo/staged-change-pairing.test.mjs",
+      "to": "tests/checks/repo/staged-change-pairing.test.ts",
       "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
     },
     {
       "from": "tests/checks/test-index.test.mjs",
-      "to": "tests/checks/test-infra/test-index.test.mjs",
+      "to": "tests/checks/test-infra/test-index.test.ts",
       "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
     },
     {
       "from": "tests/checks/test-lanes.test.mjs",
-      "to": "tests/checks/shared/test-lanes.test.mjs",
+      "to": "tests/checks/shared/test-lanes.test.ts",
       "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
     },
     {
       "from": "tests/checks/test-owner-mirror.test.mjs",
-      "to": "tests/checks/shared/test-owner-mirror.test.mjs",
+      "to": "tests/checks/shared/test-owner-mirror.test.ts",
       "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
     },
     {
       "from": "tests/checks/test-placement.test.mjs",
-      "to": "tests/checks/repo/test-placement.test.mjs",
+      "to": "tests/checks/repo/test-placement.test.ts",
       "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
     },
     {
       "from": "tests/checks/test-surface.test.mjs",
-      "to": "tests/checks/test-infra/test-surface.test.mjs",
+      "to": "tests/checks/test-infra/test-surface.test.ts",
       "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
     },
     {
       "from": "tests/checks/verify-gates.test.mjs",
-      "to": "tests/checks/harness/verify-gates.test.mjs",
+      "to": "tests/checks/harness/verify-gates.test.ts",
       "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
     },
     {
       "from": "tests/checks/web-ui-nav-bilingual.test.mjs",
-      "to": "tests/checks/shared/web-ui-nav-bilingual.test.mjs",
+      "to": "tests/checks/shared/web-ui-nav-bilingual.test.ts",
       "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
     },
     {
@@ -1993,12 +1993,12 @@
     },
     {
       "from": "tests/checks/repo/smoke-identifiers.test.mjs",
-      "to": "tests/checks/repo/scripts-typecheck.test.mjs",
+      "to": "tests/checks/repo/scripts-typecheck.test.ts",
       "reason": "2026-11-29 R4 减法合并：复用同一 TS Compiler 解析 closures，将 BUG-051 smoke 未声明标识符守卫并入 scripts-typecheck.test.mjs"
     },
     {
       "from": "tests/checks/repo/release-copies.test.mjs",
-      "to": "tests/checks/repo/install-copies.test.mjs",
+      "to": "tests/checks/repo/install-copies.test.ts",
       "reason": "2026-11-29 R4 减法合并：消除对相同 5 份安装文档的双重读盘，合并发布版本口径校验进 install-copies.test.mjs"
     },
     {
@@ -2148,22 +2148,22 @@
     },
     {
       "from": "tests/cockpit/client/research-config-source.spec.mjs",
-      "to": "tests/cockpit/shared/v55-studio-contracts.spec.mjs",
+      "to": "tests/cockpit/shared/v55-studio-contracts.spec.ts",
       "reason": "2026-12-06 V5.5 ResearchConfigTab 退役，退役不变量与 Hub 替代守卫迁入 shared/v55-studio-contracts.spec.mjs"
     },
     {
       "from": "tests/cockpit/client/research-config/config-feed-behavior.spec.mjs",
-      "to": "tests/cockpit/shared/v55-studio-contracts.spec.mjs",
+      "to": "tests/cockpit/shared/v55-studio-contracts.spec.ts",
       "reason": "2026-12-06 V5.5 ResearchConfigTab/useConfigFeed 退役，退役不变量与等价守卫迁入 shared/v55-studio-contracts.spec.mjs"
     },
     {
       "from": "tests/cockpit/client/research-config/config-feed-poll.spec.mjs",
-      "to": "tests/cockpit/shared/v55-studio-contracts.spec.mjs",
+      "to": "tests/cockpit/shared/v55-studio-contracts.spec.ts",
       "reason": "2026-12-06 V5.5 useConfigFeed 退役，退役不变量与等价守卫迁入 shared/v55-studio-contracts.spec.mjs"
     },
     {
       "from": "tests/cockpit/client/research-config/config-feed-session.spec.mjs",
-      "to": "tests/cockpit/shared/v55-studio-contracts.spec.mjs",
+      "to": "tests/cockpit/shared/v55-studio-contracts.spec.ts",
       "reason": "2026-12-06 V5.5 useConfigFeed 退役，退役不变量与等价守卫迁入 shared/v55-studio-contracts.spec.mjs"
     },
     {
@@ -2508,7 +2508,7 @@
     },
     {
       "from": "tests/checks/repo/client-file-size.test.mjs",
-      "to": "tests/checks/repo/client-domain-graph.test.mjs",
+      "to": "tests/checks/repo/client-domain-graph.test.ts",
       "reason": "2026-12-07 ts-01 Commit 3B：client-domain-graph + max-len:140 + jscpd 替代 500L 行数悬崖"
     },
     {
@@ -2860,6 +2860,1234 @@
       "from": "tests/vendor/slot-parity.vendor.spec.mjs",
       "to": "tests/vendor/slot-parity.vendor.spec.ts",
       "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
+    },
+    {
+      "from": "tests/checks/analyze/evaluation-contract.test.mjs",
+      "to": "tests/checks/analyze/evaluation-contract.test.ts"
+    },
+    {
+      "from": "tests/checks/channel/profile-guard.test.mjs",
+      "to": "tests/checks/channel/profile-guard.test.ts"
+    },
+    {
+      "from": "tests/checks/channel/rebuild-guard.test.mjs",
+      "to": "tests/checks/channel/rebuild-guard.test.ts"
+    },
+    {
+      "from": "tests/checks/channel/start-lock.test.mjs",
+      "to": "tests/checks/channel/start-lock.test.ts"
+    },
+    {
+      "from": "tests/checks/harness/change-scope-route.test.mjs",
+      "to": "tests/checks/harness/change-scope-route.test.ts"
+    },
+    {
+      "from": "tests/checks/harness/clean-room-policy.test.mjs",
+      "to": "tests/checks/harness/clean-room-policy.test.ts"
+    },
+    {
+      "from": "tests/checks/harness/probe-port-policy.test.mjs",
+      "to": "tests/checks/harness/probe-port-policy.test.ts"
+    },
+    {
+      "from": "tests/checks/harness/role-picker.test.mjs",
+      "to": "tests/checks/harness/role-picker.test.ts"
+    },
+    {
+      "from": "tests/checks/harness/snapshot-readonly.test.mjs",
+      "to": "tests/checks/harness/snapshot-readonly.test.ts"
+    },
+    {
+      "from": "tests/checks/harness/verify-gates.test.mjs",
+      "to": "tests/checks/harness/verify-gates.test.ts"
+    },
+    {
+      "from": "tests/checks/harness/write-boundary.test.mjs",
+      "to": "tests/checks/harness/write-boundary.test.ts"
+    },
+    {
+      "from": "tests/checks/repo/backlog-liveness.test.mjs",
+      "to": "tests/checks/repo/backlog-liveness.test.ts"
+    },
+    {
+      "from": "tests/checks/repo/cjk-source.test.mjs",
+      "to": "tests/checks/repo/cjk-source.test.ts"
+    },
+    {
+      "from": "tests/checks/repo/client-domain-graph.test.mjs",
+      "to": "tests/checks/repo/client-domain-graph.test.ts"
+    },
+    {
+      "from": "tests/checks/repo/client-effect-return.test.mjs",
+      "to": "tests/checks/repo/client-effect-return.test.ts"
+    },
+    {
+      "from": "tests/checks/repo/client-load-same-source.test.mjs",
+      "to": "tests/checks/repo/client-load-same-source.test.ts"
+    },
+    {
+      "from": "tests/checks/repo/doc-counts.test.mjs",
+      "to": "tests/checks/repo/doc-counts.test.ts"
+    },
+    {
+      "from": "tests/checks/repo/doc-prose-paths.test.mjs",
+      "to": "tests/checks/repo/doc-prose-paths.test.ts"
+    },
+    {
+      "from": "tests/checks/repo/docs-consistency.test.mjs",
+      "to": "tests/checks/repo/docs-consistency.test.ts"
+    },
+    {
+      "from": "tests/checks/repo/docs-reference.test.mjs",
+      "to": "tests/checks/repo/docs-reference.test.ts"
+    },
+    {
+      "from": "tests/checks/repo/escape-ledger.test.mjs",
+      "to": "tests/checks/repo/escape-ledger.test.ts"
+    },
+    {
+      "from": "tests/checks/repo/export-jsdoc.test.mjs",
+      "to": "tests/checks/repo/export-jsdoc.test.ts"
+    },
+    {
+      "from": "tests/checks/repo/fix-evidence.test.mjs",
+      "to": "tests/checks/repo/fix-evidence.test.ts"
+    },
+    {
+      "from": "tests/checks/repo/generated-artifacts.test.mjs",
+      "to": "tests/checks/repo/generated-artifacts.test.ts"
+    },
+    {
+      "from": "tests/checks/repo/hitl-answer-custom-order.test.mjs",
+      "to": "tests/checks/repo/hitl-answer-custom-order.test.ts"
+    },
+    {
+      "from": "tests/checks/repo/install-copies.test.mjs",
+      "to": "tests/checks/repo/install-copies.test.ts"
+    },
+    {
+      "from": "tests/checks/repo/isolation-preload.test.mjs",
+      "to": "tests/checks/repo/isolation-preload.test.ts"
+    },
+    {
+      "from": "tests/checks/repo/language-discipline.test.mjs",
+      "to": "tests/checks/repo/language-discipline.test.ts"
+    },
+    {
+      "from": "tests/checks/repo/navigability-contract.test.mjs",
+      "to": "tests/checks/repo/navigability-contract.test.ts"
+    },
+    {
+      "from": "tests/checks/repo/no-unknown-casts.test.mjs",
+      "to": "tests/checks/repo/no-unknown-casts.test.ts"
+    },
+    {
+      "from": "tests/checks/repo/no-unused-code.test.mjs",
+      "to": "tests/checks/repo/no-unused-code.test.ts"
+    },
+    {
+      "from": "tests/checks/repo/note-owner.test.mjs",
+      "to": "tests/checks/repo/note-owner.test.ts"
+    },
+    {
+      "from": "tests/checks/repo/note-paths.test.mjs",
+      "to": "tests/checks/repo/note-paths.test.ts"
+    },
+    {
+      "from": "tests/checks/repo/note-tree.test.mjs",
+      "to": "tests/checks/repo/note-tree.test.ts"
+    },
+    {
+      "from": "tests/checks/repo/pack-deps.test.mjs",
+      "to": "tests/checks/repo/pack-deps.test.ts"
+    },
+    {
+      "from": "tests/checks/repo/publish-manifest.test.mjs",
+      "to": "tests/checks/repo/publish-manifest.test.ts"
+    },
+    {
+      "from": "tests/checks/repo/readme-manual-commands.test.mjs",
+      "to": "tests/checks/repo/readme-manual-commands.test.ts"
+    },
+    {
+      "from": "tests/checks/repo/redirect-ledger.test.mjs",
+      "to": "tests/checks/repo/redirect-ledger.test.ts"
+    },
+    {
+      "from": "tests/checks/repo/release-anchor.test.mjs",
+      "to": "tests/checks/repo/release-anchor.test.ts"
+    },
+    {
+      "from": "tests/checks/repo/script-file-size.test.mjs",
+      "to": "tests/checks/repo/script-file-size.test.ts"
+    },
+    {
+      "from": "tests/checks/repo/scripts-typecheck.test.mjs",
+      "to": "tests/checks/repo/scripts-typecheck.test.ts"
+    },
+    {
+      "from": "tests/checks/repo/semantic-guardrails.test.mjs",
+      "to": "tests/checks/repo/semantic-guardrails.test.ts"
+    },
+    {
+      "from": "tests/checks/repo/shipped-surface.test.mjs",
+      "to": "tests/checks/repo/shipped-surface.test.ts"
+    },
+    {
+      "from": "tests/checks/repo/smoke-child-paths.test.mjs",
+      "to": "tests/checks/repo/smoke-child-paths.test.ts"
+    },
+    {
+      "from": "tests/checks/repo/smoke-lane.test.mjs",
+      "to": "tests/checks/repo/smoke-lane.test.ts"
+    },
+    {
+      "from": "tests/checks/repo/staged-change-pairing.test.mjs",
+      "to": "tests/checks/repo/staged-change-pairing.test.ts"
+    },
+    {
+      "from": "tests/checks/repo/test-placement.test.mjs",
+      "to": "tests/checks/repo/test-placement.test.ts"
+    },
+    {
+      "from": "tests/checks/repo/wide-suppress.test.mjs",
+      "to": "tests/checks/repo/wide-suppress.test.ts"
+    },
+    {
+      "from": "tests/checks/shared/artifact-freshness.test.mjs",
+      "to": "tests/checks/shared/artifact-freshness.test.ts"
+    },
+    {
+      "from": "tests/checks/shared/boot-timer.test.mjs",
+      "to": "tests/checks/shared/boot-timer.test.ts"
+    },
+    {
+      "from": "tests/checks/shared/cli-entry.test.mjs",
+      "to": "tests/checks/shared/cli-entry.test.ts"
+    },
+    {
+      "from": "tests/checks/shared/cli-exit-contract.test.mjs",
+      "to": "tests/checks/shared/cli-exit-contract.test.ts"
+    },
+    {
+      "from": "tests/checks/shared/doc-surface-shapes.test.mjs",
+      "to": "tests/checks/shared/doc-surface-shapes.test.ts"
+    },
+    {
+      "from": "tests/checks/shared/local-date-usage.test.mjs",
+      "to": "tests/checks/shared/local-date-usage.test.ts"
+    },
+    {
+      "from": "tests/checks/shared/note-scan.test.mjs",
+      "to": "tests/checks/shared/note-scan.test.ts"
+    },
+    {
+      "from": "tests/checks/shared/pack-mirror.test.mjs",
+      "to": "tests/checks/shared/pack-mirror.test.ts"
+    },
+    {
+      "from": "tests/checks/shared/runtime-layout.test.mjs",
+      "to": "tests/checks/shared/runtime-layout.test.ts"
+    },
+    {
+      "from": "tests/checks/shared/skill-golden.test.mjs",
+      "to": "tests/checks/shared/skill-golden.test.ts"
+    },
+    {
+      "from": "tests/checks/shared/smoke-contract.test.mjs",
+      "to": "tests/checks/shared/smoke-contract.test.ts"
+    },
+    {
+      "from": "tests/checks/shared/test-lanes.test.mjs",
+      "to": "tests/checks/shared/test-lanes.test.ts"
+    },
+    {
+      "from": "tests/checks/shared/test-owner-mirror.test.mjs",
+      "to": "tests/checks/shared/test-owner-mirror.test.ts"
+    },
+    {
+      "from": "tests/checks/shared/web-ui-nav-bilingual.test.mjs",
+      "to": "tests/checks/shared/web-ui-nav-bilingual.test.ts"
+    },
+    {
+      "from": "tests/checks/test-infra/asset-ledger.test.mjs",
+      "to": "tests/checks/test-infra/asset-ledger.test.ts"
+    },
+    {
+      "from": "tests/checks/test-infra/ci-jobs.test.mjs",
+      "to": "tests/checks/test-infra/ci-jobs.test.ts"
+    },
+    {
+      "from": "tests/checks/test-infra/ci-workflow-oracle.test.mjs",
+      "to": "tests/checks/test-infra/ci-workflow-oracle.test.ts"
+    },
+    {
+      "from": "tests/checks/test-infra/ci-workflow.test.mjs",
+      "to": "tests/checks/test-infra/ci-workflow.test.ts"
+    },
+    {
+      "from": "tests/checks/test-infra/client-surface.test.mjs",
+      "to": "tests/checks/test-infra/client-surface.test.ts"
+    },
+    {
+      "from": "tests/checks/test-infra/guard-ledger.test.mjs",
+      "to": "tests/checks/test-infra/guard-ledger.test.ts"
+    },
+    {
+      "from": "tests/checks/test-infra/layering.test.mjs",
+      "to": "tests/checks/test-infra/layering.test.ts"
+    },
+    {
+      "from": "tests/checks/test-infra/model-workflow.test.mjs",
+      "to": "tests/checks/test-infra/model-workflow.test.ts"
+    },
+    {
+      "from": "tests/checks/test-infra/run-silent-core.test.mjs",
+      "to": "tests/checks/test-infra/run-silent-core.test.ts"
+    },
+    {
+      "from": "tests/checks/test-infra/smoke-assets.test.mjs",
+      "to": "tests/checks/test-infra/smoke-assets.test.ts"
+    },
+    {
+      "from": "tests/checks/test-infra/smoke-cost-budget.test.mjs",
+      "to": "tests/checks/test-infra/smoke-cost-budget.test.ts"
+    },
+    {
+      "from": "tests/checks/test-infra/smoke-imports.test.mjs",
+      "to": "tests/checks/test-infra/smoke-imports.test.ts"
+    },
+    {
+      "from": "tests/checks/test-infra/smoke-oracle-surface.test.mjs",
+      "to": "tests/checks/test-infra/smoke-oracle-surface.test.ts"
+    },
+    {
+      "from": "tests/checks/test-infra/smoke-registry.test.mjs",
+      "to": "tests/checks/test-infra/smoke-registry.test.ts"
+    },
+    {
+      "from": "tests/checks/test-infra/test-index.test.mjs",
+      "to": "tests/checks/test-infra/test-index.test.ts"
+    },
+    {
+      "from": "tests/checks/test-infra/test-surface.test.mjs",
+      "to": "tests/checks/test-infra/test-surface.test.ts"
+    },
+    {
+      "from": "tests/checks/test-infra/workspace-parsers.test.mjs",
+      "to": "tests/checks/test-infra/workspace-parsers.test.ts"
+    },
+    {
+      "from": "tests/cockpit/client-dom-helpers.mjs",
+      "to": "tests/cockpit/client-dom-helpers.ts"
+    },
+    {
+      "from": "tests/cockpit/client/assembled-client-boot.spec.mjs",
+      "to": "tests/cockpit/client/assembled-client-boot.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/client/browser-plugin.spec.mjs",
+      "to": "tests/cockpit/client/browser-plugin.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/client/builtin-display.spec.mjs",
+      "to": "tests/cockpit/client/builtin-display.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/client/coach-sessions.spec.mjs",
+      "to": "tests/cockpit/client/coach-sessions.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/client/cockpit-truth-matrix.spec.mjs",
+      "to": "tests/cockpit/client/cockpit-truth-matrix.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/client/cross-panel-state-machine.spec.mjs",
+      "to": "tests/cockpit/client/cross-panel-state-machine.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/client/defaults/defaults-panel-confirm.spec.mjs",
+      "to": "tests/cockpit/client/defaults/defaults-panel-confirm.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/client/defaults/defaults-store.spec.mjs",
+      "to": "tests/cockpit/client/defaults/defaults-store.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/client/delivery-watch.spec.mjs",
+      "to": "tests/cockpit/client/delivery-watch.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/client/design-system-contracts.spec.mjs",
+      "to": "tests/cockpit/client/design-system-contracts.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/client/final-evidence.spec.mjs",
+      "to": "tests/cockpit/client/final-evidence.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/client/final-studio-r2.spec.mjs",
+      "to": "tests/cockpit/client/final-studio-r2.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/client/final-tab-patterns.spec.mjs",
+      "to": "tests/cockpit/client/final-tab-patterns.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/client/host-capability-matrix.spec.mjs",
+      "to": "tests/cockpit/client/host-capability-matrix.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/client/locales/client-locale.spec.mjs",
+      "to": "tests/cockpit/client/locales/client-locale.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/client/method-library/coach-panel.spec.mjs",
+      "to": "tests/cockpit/client/method-library/coach-panel.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/client/method-library/locales.spec.mjs",
+      "to": "tests/cockpit/client/method-library/locales.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/client/method-library/method-library-hooks.spec.mjs",
+      "to": "tests/cockpit/client/method-library/method-library-hooks.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/client/method-library/method-library-model.spec.mjs",
+      "to": "tests/cockpit/client/method-library/method-library-model.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/client/method-library/method-library-queue.spec.mjs",
+      "to": "tests/cockpit/client/method-library/method-library-queue.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/client/method-library/method-library-selection.spec.mjs",
+      "to": "tests/cockpit/client/method-library/method-library-selection.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/client/method-library/method-library-state-machine.spec.mjs",
+      "to": "tests/cockpit/client/method-library/method-library-state-machine.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/client/method-library/method-library-tool-card.spec.mjs",
+      "to": "tests/cockpit/client/method-library/method-library-tool-card.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/client/method-library/method-library-views.spec.mjs",
+      "to": "tests/cockpit/client/method-library/method-library-views.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/client/preset-surface.spec.mjs",
+      "to": "tests/cockpit/client/preset-surface.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/client/product-startup.spec.mjs",
+      "to": "tests/cockpit/client/product-startup.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/client/remote-stream-cockpit.spec.mjs",
+      "to": "tests/cockpit/client/remote-stream-cockpit.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/client/research-bugs-640-656.spec.mjs",
+      "to": "tests/cockpit/client/research-bugs-640-656.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/client/research-commands-shortcuts.spec.mjs",
+      "to": "tests/cockpit/client/research-commands-shortcuts.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/client/research-final/brief-view.spec.mjs",
+      "to": "tests/cockpit/client/research-final/brief-view.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/client/research-final/final-loading-state-machine.spec.mjs",
+      "to": "tests/cockpit/client/research-final/final-loading-state-machine.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/client/research-final/final-studio-sub.spec.mjs",
+      "to": "tests/cockpit/client/research-final/final-studio-sub.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/client/research-final/prefill.spec.mjs",
+      "to": "tests/cockpit/client/research-final/prefill.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/client/research-graph/dag-map.spec.mjs",
+      "to": "tests/cockpit/client/research-graph/dag-map.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/client/research-graph/graph-feed-behavior.spec.mjs",
+      "to": "tests/cockpit/client/research-graph/graph-feed-behavior.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/client/research-graph/graph-notices.spec.mjs",
+      "to": "tests/cockpit/client/research-graph/graph-notices.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/client/research-graph/graph-state.spec.mjs",
+      "to": "tests/cockpit/client/research-graph/graph-state.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/client/research-graph/state-note.spec.mjs",
+      "to": "tests/cockpit/client/research-graph/state-note.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/client/research-hub-panel.spec.mjs",
+      "to": "tests/cockpit/client/research-hub-panel.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/client/research-session-row.spec.mjs",
+      "to": "tests/cockpit/client/research-session-row.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/client/research-sidebar.spec.mjs",
+      "to": "tests/cockpit/client/research-sidebar.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/client/research-status/protocol-radar.spec.mjs",
+      "to": "tests/cockpit/client/research-status/protocol-radar.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/client/research-status/radar-interactive.spec.mjs",
+      "to": "tests/cockpit/client/research-status/radar-interactive.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/client/research-status/status-feed-behavior.spec.mjs",
+      "to": "tests/cockpit/client/research-status/status-feed-behavior.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/client/research-status/status-state.spec.mjs",
+      "to": "tests/cockpit/client/research-status/status-state.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/client/research-tabs.spec.mjs",
+      "to": "tests/cockpit/client/research-tabs.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/client/research-turn.spec.mjs",
+      "to": "tests/cockpit/client/research-turn.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/client/run-source-browser.spec.mjs",
+      "to": "tests/cockpit/client/run-source-browser.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/client/runs-view-ownership.spec.mjs",
+      "to": "tests/cockpit/client/runs-view-ownership.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/client/session-follow.spec.mjs",
+      "to": "tests/cockpit/client/session-follow.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/client/session-stream-store.spec.mjs",
+      "to": "tests/cockpit/client/session-stream-store.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/client/start-card.spec.mjs",
+      "to": "tests/cockpit/client/start-card.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/client/tabs-fault-matrix.spec.mjs",
+      "to": "tests/cockpit/client/tabs-fault-matrix.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/client/workspace-boot.spec.mjs",
+      "to": "tests/cockpit/client/workspace-boot.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/client/workspace-files.spec.mjs",
+      "to": "tests/cockpit/client/workspace-files.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/lib/events/research-projection.spec.mjs",
+      "to": "tests/cockpit/lib/events/research-projection.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/lib/events/research-references.spec.mjs",
+      "to": "tests/cockpit/lib/events/research-references.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/lib/events/status-feed.spec.mjs",
+      "to": "tests/cockpit/lib/events/status-feed.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/lib/events/team-members.spec.mjs",
+      "to": "tests/cockpit/lib/events/team-members.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/lib/method-library/library-fold.spec.mjs",
+      "to": "tests/cockpit/lib/method-library/library-fold.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/lib/method-library/library-heading-codec.spec.mjs",
+      "to": "tests/cockpit/lib/method-library/library-heading-codec.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/lib/method-library/library-heading-consistency.spec.mjs",
+      "to": "tests/cockpit/lib/method-library/library-heading-consistency.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/lib/method-library/method-draft.spec.mjs",
+      "to": "tests/cockpit/lib/method-library/method-draft.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/lib/method-library/method-library-commands.spec.mjs",
+      "to": "tests/cockpit/lib/method-library/method-library-commands.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/lib/method-library/method-library-events.spec.mjs",
+      "to": "tests/cockpit/lib/method-library/method-library-events.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/lib/method-library/method-library-operation-state.spec.mjs",
+      "to": "tests/cockpit/lib/method-library/method-library-operation-state.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/lib/method-library/method-library-read.spec.mjs",
+      "to": "tests/cockpit/lib/method-library/method-library-read.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/lib/method-library/method-library-write.spec.mjs",
+      "to": "tests/cockpit/lib/method-library/method-library-write.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/lib/method-library/method-of-question.spec.mjs",
+      "to": "tests/cockpit/lib/method-library/method-of-question.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/lib/method-library/run-source-picker.spec.mjs",
+      "to": "tests/cockpit/lib/method-library/run-source-picker.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/lib/plan/graph-model.spec.mjs",
+      "to": "tests/cockpit/lib/plan/graph-model.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/lib/plan/plan-diff.spec.mjs",
+      "to": "tests/cockpit/lib/plan/plan-diff.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/lib/plan/plan-graph.spec.mjs",
+      "to": "tests/cockpit/lib/plan/plan-graph.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/lib/plan/plan-index.spec.mjs",
+      "to": "tests/cockpit/lib/plan/plan-index.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/lib/plan/plan-mdast.spec.mjs",
+      "to": "tests/cockpit/lib/plan/plan-mdast.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/lib/run/artifact-content.spec.mjs",
+      "to": "tests/cockpit/lib/run/artifact-content.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/lib/run/artifact-read.spec.mjs",
+      "to": "tests/cockpit/lib/run/artifact-read.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/lib/run/brief-deck.spec.mjs",
+      "to": "tests/cockpit/lib/run/brief-deck.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/lib/run/brief-fold.spec.mjs",
+      "to": "tests/cockpit/lib/run/brief-fold.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/lib/run/citation-linkify.spec.mjs",
+      "to": "tests/cockpit/lib/run/citation-linkify.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/lib/run/claims-verdicts.spec.mjs",
+      "to": "tests/cockpit/lib/run/claims-verdicts.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/lib/run/evidence-card.spec.mjs",
+      "to": "tests/cockpit/lib/run/evidence-card.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/lib/run/evidence-matrix.spec.mjs",
+      "to": "tests/cockpit/lib/run/evidence-matrix.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/lib/run/evidence-preview.spec.mjs",
+      "to": "tests/cockpit/lib/run/evidence-preview.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/lib/run/health.spec.mjs",
+      "to": "tests/cockpit/lib/run/health.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/lib/run/protocol-fold.spec.mjs",
+      "to": "tests/cockpit/lib/run/protocol-fold.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/lib/run/receipt-fold.spec.mjs",
+      "to": "tests/cockpit/lib/run/receipt-fold.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/lib/run/rerun-triage.spec.mjs",
+      "to": "tests/cockpit/lib/run/rerun-triage.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/lib/run/run-property.spec.mjs",
+      "to": "tests/cockpit/lib/run/run-property.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/lib/run/run-version.spec.mjs",
+      "to": "tests/cockpit/lib/run/run-version.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/lib/run/showcase-fixture.spec.mjs",
+      "to": "tests/cockpit/lib/run/showcase-fixture.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/lib/shared/error-detail.spec.mjs",
+      "to": "tests/cockpit/lib/shared/error-detail.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/lib/shared/markdown-mask-diff.spec.mjs",
+      "to": "tests/cockpit/lib/shared/markdown-mask-diff.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/lib/shared/method-presets.spec.mjs",
+      "to": "tests/cockpit/lib/shared/method-presets.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/lib/shared/text-fold.spec.mjs",
+      "to": "tests/cockpit/lib/shared/text-fold.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/lib/shared/uuid.spec.mjs",
+      "to": "tests/cockpit/lib/shared/uuid.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/lib/workspace/research-defaults-property.spec.mjs",
+      "to": "tests/cockpit/lib/workspace/research-defaults-property.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/lib/workspace/runs-catalog.spec.mjs",
+      "to": "tests/cockpit/lib/workspace/runs-catalog.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/lib/workspace/sidebar-partition.spec.mjs",
+      "to": "tests/cockpit/lib/workspace/sidebar-partition.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/lib/workspace/start-card.spec.mjs",
+      "to": "tests/cockpit/lib/workspace/start-card.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/lib/workspace/workspace-title.spec.mjs",
+      "to": "tests/cockpit/lib/workspace/workspace-title.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/shared/client-pure-logic.spec.mjs",
+      "to": "tests/cockpit/shared/client-pure-logic.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/shared/defaults-ui.spec.mjs",
+      "to": "tests/cockpit/shared/defaults-ui.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/shared/i18n.spec.mjs",
+      "to": "tests/cockpit/shared/i18n.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/shared/research-bugs-657-679.spec.mjs",
+      "to": "tests/cockpit/shared/research-bugs-657-679.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/shared/ui-perturbation-contract.spec.mjs",
+      "to": "tests/cockpit/shared/ui-perturbation-contract.spec.ts"
+    },
+    {
+      "from": "tests/cockpit/shared/v55-studio-contracts.spec.mjs",
+      "to": "tests/cockpit/shared/v55-studio-contracts.spec.ts"
+    },
+    {
+      "from": "tests/run/analyze/bundle-sessions.spec.mjs",
+      "to": "tests/run/analyze/bundle-sessions.spec.ts"
+    },
+    {
+      "from": "tests/run/analyze/first-attempt.spec.mjs",
+      "to": "tests/run/analyze/first-attempt.spec.ts"
+    },
+    {
+      "from": "tests/run/analyze/live-incident-core.spec.mjs",
+      "to": "tests/run/analyze/live-incident-core.spec.ts"
+    },
+    {
+      "from": "tests/run/analyze/provider-errors.spec.mjs",
+      "to": "tests/run/analyze/provider-errors.spec.ts"
+    },
+    {
+      "from": "tests/run/analyze/run-dashboard.spec.mjs",
+      "to": "tests/run/analyze/run-dashboard.spec.ts"
+    },
+    {
+      "from": "tests/run/analyze/run-inventory.spec.mjs",
+      "to": "tests/run/analyze/run-inventory.spec.ts"
+    },
+    {
+      "from": "tests/run/analyze/run-trajectory.spec.mjs",
+      "to": "tests/run/analyze/run-trajectory.spec.ts"
+    },
+    {
+      "from": "tests/run/analyze/scene-pack.spec.mjs",
+      "to": "tests/run/analyze/scene-pack.spec.ts"
+    },
+    {
+      "from": "tests/run/analyze/session-events.spec.mjs",
+      "to": "tests/run/analyze/session-events.spec.ts"
+    },
+    {
+      "from": "tests/run/analyze/session-replay.spec.mjs",
+      "to": "tests/run/analyze/session-replay.spec.ts"
+    },
+    {
+      "from": "tests/run/analyze/stream-diagnostics.spec.mjs",
+      "to": "tests/run/analyze/stream-diagnostics.spec.ts"
+    },
+    {
+      "from": "tests/run/analyze/unconsumed-evidence.spec.mjs",
+      "to": "tests/run/analyze/unconsumed-evidence.spec.ts"
+    },
+    {
+      "from": "tests/run/channel/ask-drive.spec.mjs",
+      "to": "tests/run/channel/ask-drive.spec.ts"
+    },
+    {
+      "from": "tests/run/channel/channel-cache.spec.mjs",
+      "to": "tests/run/channel/channel-cache.spec.ts"
+    },
+    {
+      "from": "tests/run/channel/dev-blackbox.spec.mjs",
+      "to": "tests/run/channel/dev-blackbox.spec.ts"
+    },
+    {
+      "from": "tests/run/channel/dev-tab-diag-client.spec.mjs",
+      "to": "tests/run/channel/dev-tab-diag-client.spec.ts"
+    },
+    {
+      "from": "tests/run/channel/dev-tab-diag-plugin.spec.mjs",
+      "to": "tests/run/channel/dev-tab-diag-plugin.spec.ts"
+    },
+    {
+      "from": "tests/run/channel/env-credentials.spec.mjs",
+      "to": "tests/run/channel/env-credentials.spec.ts"
+    },
+    {
+      "from": "tests/run/channel/hitl-fold.spec.mjs",
+      "to": "tests/run/channel/hitl-fold.spec.ts"
+    },
+    {
+      "from": "tests/run/channel/hitl-provenance.spec.mjs",
+      "to": "tests/run/channel/hitl-provenance.spec.ts"
+    },
+    {
+      "from": "tests/run/channel/hitl-signature-contract.spec.mjs",
+      "to": "tests/run/channel/hitl-signature-contract.spec.ts"
+    },
+    {
+      "from": "tests/run/channel/hitl1-intake-samples.spec.mjs",
+      "to": "tests/run/channel/hitl1-intake-samples.spec.ts"
+    },
+    {
+      "from": "tests/run/channel/inject-reconcile.spec.mjs",
+      "to": "tests/run/channel/inject-reconcile.spec.ts"
+    },
+    {
+      "from": "tests/run/channel/mirror-sync.spec.mjs",
+      "to": "tests/run/channel/mirror-sync.spec.ts"
+    },
+    {
+      "from": "tests/run/channel/profile-health.spec.mjs",
+      "to": "tests/run/channel/profile-health.spec.ts"
+    },
+    {
+      "from": "tests/run/channel/resume-kickoff.spec.mjs",
+      "to": "tests/run/channel/resume-kickoff.spec.ts"
+    },
+    {
+      "from": "tests/run/channel/run-driver-contract.spec.mjs",
+      "to": "tests/run/channel/run-driver-contract.spec.ts"
+    },
+    {
+      "from": "tests/run/channel/run-e2e.spec.mjs",
+      "to": "tests/run/channel/run-e2e.spec.ts"
+    },
+    {
+      "from": "tests/run/channel/runtime-clean.spec.mjs",
+      "to": "tests/run/channel/runtime-clean.spec.ts"
+    },
+    {
+      "from": "tests/run/channel/session-lock-scan.spec.mjs",
+      "to": "tests/run/channel/session-lock-scan.spec.ts"
+    },
+    {
+      "from": "tests/run/channel/startup-hint.spec.mjs",
+      "to": "tests/run/channel/startup-hint.spec.ts"
+    },
+    {
+      "from": "tests/run/gates/acceptance-check.spec.mjs",
+      "to": "tests/run/gates/acceptance-check.spec.ts"
+    },
+    {
+      "from": "tests/run/gates/binding-trust.spec.mjs",
+      "to": "tests/run/gates/binding-trust.spec.ts"
+    },
+    {
+      "from": "tests/run/gates/bundle-bind.spec.mjs",
+      "to": "tests/run/gates/bundle-bind.spec.ts"
+    },
+    {
+      "from": "tests/run/gates/bundle-date-sanity.spec.mjs",
+      "to": "tests/run/gates/bundle-date-sanity.spec.ts"
+    },
+    {
+      "from": "tests/run/gates/bundle-scale-cross-check.spec.mjs",
+      "to": "tests/run/gates/bundle-scale-cross-check.spec.ts"
+    },
+    {
+      "from": "tests/run/gates/evidence-audit.spec.mjs",
+      "to": "tests/run/gates/evidence-audit.spec.ts"
+    },
+    {
+      "from": "tests/run/gates/final-target.spec.mjs",
+      "to": "tests/run/gates/final-target.spec.ts"
+    },
+    {
+      "from": "tests/run/gates/final-version.spec.mjs",
+      "to": "tests/run/gates/final-version.spec.ts"
+    },
+    {
+      "from": "tests/run/gates/findings-contract.spec.mjs",
+      "to": "tests/run/gates/findings-contract.spec.ts"
+    },
+    {
+      "from": "tests/run/gates/gate-cli-args.spec.mjs",
+      "to": "tests/run/gates/gate-cli-args.spec.ts"
+    },
+    {
+      "from": "tests/run/gates/node-gate-contracts.spec.mjs",
+      "to": "tests/run/gates/node-gate-contracts.spec.ts"
+    },
+    {
+      "from": "tests/run/gates/node-gate-delivery.spec.mjs",
+      "to": "tests/run/gates/node-gate-delivery.spec.ts"
+    },
+    {
+      "from": "tests/run/gates/node-gate-helpers.mjs",
+      "to": "tests/run/gates/node-gate-helpers.ts"
+    },
+    {
+      "from": "tests/run/gates/node-gate-leads.spec.mjs",
+      "to": "tests/run/gates/node-gate-leads.spec.ts"
+    },
+    {
+      "from": "tests/run/gates/node-gate-reader.spec.mjs",
+      "to": "tests/run/gates/node-gate-reader.spec.ts"
+    },
+    {
+      "from": "tests/run/gates/node-gate-session.spec.mjs",
+      "to": "tests/run/gates/node-gate-session.spec.ts"
+    },
+    {
+      "from": "tests/run/gates/node-gate-witness.spec.mjs",
+      "to": "tests/run/gates/node-gate-witness.spec.ts"
+    },
+    {
+      "from": "tests/run/gates/path-hygiene.spec.mjs",
+      "to": "tests/run/gates/path-hygiene.spec.ts"
+    },
+    {
+      "from": "tests/run/gates/plan-card.spec.mjs",
+      "to": "tests/run/gates/plan-card.spec.ts"
+    },
+    {
+      "from": "tests/run/gates/plan-gate.spec.mjs",
+      "to": "tests/run/gates/plan-gate.spec.ts"
+    },
+    {
+      "from": "tests/run/gates/protocol-core.spec.mjs",
+      "to": "tests/run/gates/protocol-core.spec.ts"
+    },
+    {
+      "from": "tests/run/gates/provenance.spec.mjs",
+      "to": "tests/run/gates/provenance.spec.ts"
+    },
+    {
+      "from": "tests/run/gates/readiness-declaration.spec.mjs",
+      "to": "tests/run/gates/readiness-declaration.spec.ts"
+    },
+    {
+      "from": "tests/run/gates/review-contract.spec.mjs",
+      "to": "tests/run/gates/review-contract.spec.ts"
+    },
+    {
+      "from": "tests/run/gates/review-readiness-property.spec.mjs",
+      "to": "tests/run/gates/review-readiness-property.spec.ts"
+    },
+    {
+      "from": "tests/run/gates/review-readiness.spec.mjs",
+      "to": "tests/run/gates/review-readiness.spec.ts"
+    },
+    {
+      "from": "tests/run/gates/run-context-node.spec.mjs",
+      "to": "tests/run/gates/run-context-node.spec.ts"
+    },
+    {
+      "from": "tests/run/gates/run-context.spec.mjs",
+      "to": "tests/run/gates/run-context.spec.ts"
+    },
+    {
+      "from": "tests/run/gates/run-receipt.spec.mjs",
+      "to": "tests/run/gates/run-receipt.spec.ts"
+    },
+    {
+      "from": "tests/run/gates/schema-scan.spec.mjs",
+      "to": "tests/run/gates/schema-scan.spec.ts"
+    },
+    {
+      "from": "tests/run/gates/silent-zone-core.spec.mjs",
+      "to": "tests/run/gates/silent-zone-core.spec.ts"
+    },
+    {
+      "from": "tests/run/gates/strategy-core.spec.mjs",
+      "to": "tests/run/gates/strategy-core.spec.ts"
+    },
+    {
+      "from": "tests/run/gates/text-encoding-equivalence.spec.mjs",
+      "to": "tests/run/gates/text-encoding-equivalence.spec.ts"
+    },
+    {
+      "from": "tests/run/gates/topics-contract.spec.mjs",
+      "to": "tests/run/gates/topics-contract.spec.ts"
+    },
+    {
+      "from": "tests/run/gates/topics-parsing.spec.mjs",
+      "to": "tests/run/gates/topics-parsing.spec.ts"
+    },
+    {
+      "from": "tests/run/gates/verdict-audit-fixture.spec.mjs",
+      "to": "tests/run/gates/verdict-audit-fixture.spec.ts"
+    },
+    {
+      "from": "tests/run/gates/verdict-audit.spec.mjs",
+      "to": "tests/run/gates/verdict-audit.spec.ts"
+    },
+    {
+      "from": "tests/run/harness/browser-cache.spec.mjs",
+      "to": "tests/run/harness/browser-cache.spec.ts"
+    },
+    {
+      "from": "tests/run/harness/browser-tripwire.spec.mjs",
+      "to": "tests/run/harness/browser-tripwire.spec.ts"
+    },
+    {
+      "from": "tests/run/harness/client-load-select.spec.mjs",
+      "to": "tests/run/harness/client-load-select.spec.ts"
+    },
+    {
+      "from": "tests/run/harness/crash-recovery-replay.spec.mjs",
+      "to": "tests/run/harness/crash-recovery-replay.spec.ts"
+    },
+    {
+      "from": "tests/run/harness/exploratory-overlay.spec.mjs",
+      "to": "tests/run/harness/exploratory-overlay.spec.ts"
+    },
+    {
+      "from": "tests/run/harness/gates-cli.spec.mjs",
+      "to": "tests/run/harness/gates-cli.spec.ts"
+    },
+    {
+      "from": "tests/run/harness/host-health.spec.mjs",
+      "to": "tests/run/harness/host-health.spec.ts"
+    },
+    {
+      "from": "tests/run/harness/port-reclaim.spec.mjs",
+      "to": "tests/run/harness/port-reclaim.spec.ts"
+    },
+    {
+      "from": "tests/run/harness/replay-fixtures.spec.mjs",
+      "to": "tests/run/harness/replay-fixtures.spec.ts"
+    },
+    {
+      "from": "tests/run/harness/replay-network-offline.spec.mjs",
+      "to": "tests/run/harness/replay-network-offline.spec.ts"
+    },
+    {
+      "from": "tests/run/harness/replay-pins.spec.mjs",
+      "to": "tests/run/harness/replay-pins.spec.ts"
+    },
+    {
+      "from": "tests/run/harness/replay-project.spec.mjs",
+      "to": "tests/run/harness/replay-project.spec.ts"
+    },
+    {
+      "from": "tests/run/harness/replay-request.spec.mjs",
+      "to": "tests/run/harness/replay-request.spec.ts"
+    },
+    {
+      "from": "tests/run/harness/replay-scene.spec.mjs",
+      "to": "tests/run/harness/replay-scene.spec.ts"
+    },
+    {
+      "from": "tests/run/harness/replay-workspace.spec.mjs",
+      "to": "tests/run/harness/replay-workspace.spec.ts"
+    },
+    {
+      "from": "tests/run/harness/run-accept-fixture.spec.mjs",
+      "to": "tests/run/harness/run-accept-fixture.spec.ts"
+    },
+    {
+      "from": "tests/run/harness/run-lock.spec.mjs",
+      "to": "tests/run/harness/run-lock.spec.ts"
+    },
+    {
+      "from": "tests/run/harness/vendor-artifacts.spec.mjs",
+      "to": "tests/run/harness/vendor-artifacts.spec.ts"
+    },
+    {
+      "from": "tests/run/harness/viewport-geometry.spec.mjs",
+      "to": "tests/run/harness/viewport-geometry.spec.ts"
+    },
+    {
+      "from": "tests/run/probes/agent-eval.spec.mjs",
+      "to": "tests/run/probes/agent-eval.spec.ts"
+    },
+    {
+      "from": "tests/run/probes/entry-chain-probe.spec.mjs",
+      "to": "tests/run/probes/entry-chain-probe.spec.ts"
+    },
+    {
+      "from": "tests/run/probes/eval-stats.spec.mjs",
+      "to": "tests/run/probes/eval-stats.spec.ts"
+    },
+    {
+      "from": "tests/run/probes/judge-calibration.spec.mjs",
+      "to": "tests/run/probes/judge-calibration.spec.ts"
+    },
+    {
+      "from": "tests/run/probes/llm-stream-tee-core.spec.mjs",
+      "to": "tests/run/probes/llm-stream-tee-core.spec.ts"
+    },
+    {
+      "from": "tests/run/probes/probe-index.spec.mjs",
+      "to": "tests/run/probes/probe-index.spec.ts"
+    },
+    {
+      "from": "tests/run/probes/probe-send-target.spec.mjs",
+      "to": "tests/run/probes/probe-send-target.spec.ts"
+    },
+    {
+      "from": "tests/run/probes/probe-status-tab.spec.mjs",
+      "to": "tests/run/probes/probe-status-tab.spec.ts"
+    },
+    {
+      "from": "tests/run/probes/web-ui-nav.spec.mjs",
+      "to": "tests/run/probes/web-ui-nav.spec.ts"
+    },
+    {
+      "from": "tests/run/shared/activity-fold.spec.mjs",
+      "to": "tests/run/shared/activity-fold.spec.ts"
+    },
+    {
+      "from": "tests/run/shared/frontmatter.spec.mjs",
+      "to": "tests/run/shared/frontmatter.spec.ts"
+    },
+    {
+      "from": "tests/run/shared/journal-wire.spec.mjs",
+      "to": "tests/run/shared/journal-wire.spec.ts"
+    },
+    {
+      "from": "tests/run/shared/local-date.spec.mjs",
+      "to": "tests/run/shared/local-date.spec.ts"
+    },
+    {
+      "from": "tests/run/shared/member-activity-fold.spec.mjs",
+      "to": "tests/run/shared/member-activity-fold.spec.ts"
+    },
+    {
+      "from": "tests/run/shared/port.spec.mjs",
+      "to": "tests/run/shared/port.spec.ts"
+    },
+    {
+      "from": "tests/run/shared/run-accept.spec.mjs",
+      "to": "tests/run/shared/run-accept.spec.ts"
+    },
+    {
+      "from": "tests/run/shared/run-fold.spec.mjs",
+      "to": "tests/run/shared/run-fold.spec.ts"
+    },
+    {
+      "from": "tests/run/shared/run-state.spec.mjs",
+      "to": "tests/run/shared/run-state.spec.ts"
+    },
+    {
+      "from": "tests/run/shared/sandbox-capability.spec.mjs",
+      "to": "tests/run/shared/sandbox-capability.spec.ts"
+    },
+    {
+      "from": "tests/run/shared/secret-scan.spec.mjs",
+      "to": "tests/run/shared/secret-scan.spec.ts"
+    },
+    {
+      "from": "tests/run/shared/session-log.spec.mjs",
+      "to": "tests/run/shared/session-log.spec.ts"
+    },
+    {
+      "from": "tests/run/shared/stream-failure.spec.mjs",
+      "to": "tests/run/shared/stream-failure.spec.ts"
+    },
+    {
+      "from": "tests/run/shared/tool-card.spec.mjs",
+      "to": "tests/run/shared/tool-card.spec.ts"
+    },
+    {
+      "from": "tests/run/shared/turn-shape.spec.mjs",
+      "to": "tests/run/shared/turn-shape.spec.ts"
+    },
+    {
+      "from": "tests/run/shared/workspace-root.spec.mjs",
+      "to": "tests/run/shared/workspace-root.spec.ts"
+    },
+    {
+      "from": "tests/checks/test-infra/tests-typecheck.test.mjs",
+      "to": "tsconfig.tests.json"
+    },
+    {
+      "from": "tests/cockpit/css-module-helpers.mjs",
+      "to": "vitest.config.ts"
+    },
+    {
+      "from": "tsconfig.tests-client.json",
+      "to": "tsconfig.tests.json"
+    },
+    {
+      "from": "checks/checkjs-baseline.json",
+      "to": "tsconfig.tests.json"
+    },
+    {
+      "from": "checks/checkjs-client-baseline.json",
+      "to": "tsconfig.tests.json"
+    },
+    {
+      "from": "checks/lib/test-infra/checkjs-ratchet.mjs",
+      "to": "tsconfig.tests.json"
+    },
+    {
+      "from": "tools/test/checkjs-baseline.mjs",
+      "to": "tsconfig.tests.json"
+    },
+    {
+      "from": "checks/language-legacy-tests.json",
+      "to": "checks/lib/repo/language-discipline.mjs"
     }
   ]
 }

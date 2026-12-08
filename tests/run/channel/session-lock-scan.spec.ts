@@ -1,5 +1,5 @@
 // session-lock-scan.spec.mjs — 隔离 DSH_HOME `session.lock` 活持锁扫描与撞锁格式化单测（keyless）。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import {
   attachPortsToHolders,
@@ -26,7 +26,7 @@ test('parseLsofFieldOutput 与 extractSessionLockHolders 精确识别隔离 home
     'p4101',
     'cnode',
     'f12u',
-    `${'n'}${HOME}/sessions/--my group--/sess-beta/session.lock`,
+    `n${HOME}/sessions/--my group--/sess-beta/session.lock`,
     'p9999',
     'cnode',
     'f10u',
@@ -47,8 +47,10 @@ test('parseLsofFieldOutput 与 extractSessionLockHolders 精确识别隔离 home
 
   const allHolders = extractSessionLockHolders(records, HOME)
   assert.equal(allHolders.length, 2)
-  assert.equal(allHolders[1].sessionId, 'sess-beta')
-  assert.equal(allHolders[1].group, '--my group--')
+  const holder1 = allHolders[1]
+  assert.ok(holder1 !== undefined)
+  assert.equal(holder1.sessionId, 'sess-beta')
+  assert.equal(holder1.group, '--my group--')
 })
 
 test('extractListeningPortsByPid + attachPortsToHolders + evaluateSessionLockScan 三态完整覆盖', () => {
@@ -71,7 +73,7 @@ test('extractListeningPortsByPid + attachPortsToHolders + evaluateSessionLockSca
   assert.deepEqual(portsByPid.get(4100), [3083, 3084])
   const listeners = extractTcpListeners(parseLsofFieldOutput(listenStdout))
   assert.equal(listeners.length, 2)
-  assert.deepEqual(listeners.map((l) => l.port), [3083, 3084])
+  assert.deepEqual(listeners.map(l => l.port), [3083, 3084])
 
   // 1) 冲突态（含预传 portsByPid 复用路径）
   const conflict = evaluateSessionLockScan({
@@ -83,7 +85,9 @@ test('extractListeningPortsByPid + attachPortsToHolders + evaluateSessionLockSca
     homeDirs: HOME,
   })
   assert.equal(conflict.status, 'conflict')
-  assert.deepEqual(conflict.holders[0].ports, [3083, 3084])
+  const conflict0 = conflict.holders[0]
+  assert.ok(conflict0 !== undefined)
+  assert.deepEqual(conflict0.ports, [3083, 3084])
   const msg = formatSessionLockConflict(conflict.holders, {
     homeDir: HOME,
     stateDir: '/repo/runtime/smoke-workspace',
@@ -120,5 +124,7 @@ test('extractListeningPortsByPid + attachPortsToHolders + evaluateSessionLockSca
 
   // attachPortsToHolders 纯拷贝验证
   const enriched = attachPortsToHolders(conflict.holders, new Map())
-  assert.deepEqual(enriched[0].ports, [])
+  const enriched0 = enriched[0]
+  assert.ok(enriched0 !== undefined)
+  assert.deepEqual(enriched0.ports, [])
 })

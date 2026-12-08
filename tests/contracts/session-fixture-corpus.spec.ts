@@ -12,7 +12,8 @@
 // 洞见同 DSH corpus：**拒绝必须逐条登记**——登记件消失、或出现未登记的 `.jsonl` 同样判红，否则清单自己腐烂。
 //
 // 负例留证 2026-11-30（实跑）：
-//   ① 删 `snapshots/replay/research-face/session.v4.jsonl` 第 3 行 → `parseSessionLog 拒收 —— line 3: released v2 row 1 has seq gap (expected 1, got 2)`；
+//   ① 删 `snapshots/replay/research-face/session.v4.jsonl` 第 3 行 →
+//     `parseSessionLog 拒收 —— line 3: released v2 row 1 has seq gap (expected 1, got 2)`；
 //   ① 把该件 header `version` 改成 99 → `拒收 —— stored Session uses newer format v99; this build writes v4`；
 //   ③ 新增未登记的 `tests/fixtures/zz-probe.jsonl`（`git add -N`）→ `这些 tracked .jsonl 既不在语料根、也未登记为种子/事件件：tests/fixtures/zz-probe.jsonl`。
 // 三例还原后全绿（5/5）。
@@ -85,14 +86,27 @@ function walkJsonl(dir: string, out: string[] = []): string[] {
 
 const trackedJsonl = () => [...walkJsonl('snapshots'), ...walkJsonl('tests/fixtures')].sort()
 
-const inCorpusRoots = (file: string) => CORPUS_ROOTS.some((root) => file.startsWith(root))
+const inCorpusRoots = (file: string) => CORPUS_ROOTS.some(root => file.startsWith(root))
 
-function headerOf(file: string): { type?: string; version?: number; cwd?: string } | null {
-  const first = readFileSync(join(ROOT, file), 'utf8').split('\n')[0].trim()
+interface SessionHeaderInfo {
+  type?: string
+  version?: number
+  cwd?: string
+}
+
+function headerOf(file: string): SessionHeaderInfo | null {
+  const firstLine = readFileSync(join(ROOT, file), 'utf8').split('\n')[0]
+  const first = (firstLine ?? '').trim()
   if (first === '') return null
   try {
-    const parsed = JSON.parse(first)
-    return parsed !== null && typeof parsed === 'object' && parsed.type === 'session' ? parsed : null
+    const parsed: unknown = JSON.parse(first)
+    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return null
+    if (!('type' in parsed) || parsed.type !== 'session') return null
+    return {
+      type: parsed.type,
+      ...('version' in parsed && typeof parsed.version === 'number' ? { version: parsed.version } : {}),
+      ...('cwd' in parsed && typeof parsed.cwd === 'string' ? { cwd: parsed.cwd } : {}),
+    }
   } catch {
     return null
   }
@@ -100,8 +114,8 @@ function headerOf(file: string): { type?: string; version?: number; cwd?: string
 
 /** 语料 = 语料根下的全部 tracked `.jsonl` + CORPUS_EXTRA；其余必须登记在 NON_CORPUS。 */
 function classify() {
-  const corpus = trackedJsonl().filter((file) => inCorpusRoots(file) || CORPUS_EXTRA.has(file))
-  const others = trackedJsonl().filter((file) => !corpus.includes(file))
+  const corpus = trackedJsonl().filter(file => inCorpusRoots(file) || CORPUS_EXTRA.has(file))
+  const others = trackedJsonl().filter(file => !corpus.includes(file))
   return { corpus, others }
 }
 
@@ -145,40 +159,40 @@ test('③ 非语料清单不许腐烂：每份 tracked `.jsonl` 恰属一个桶�
   const { corpus, others } = classify()
   const existing = new Set(trackedJsonl())
 
-  const missing = [...NON_CORPUS.keys()].filter((file) => !existing.has(file))
+  const missing = [...NON_CORPUS.keys()].filter(file => !existing.has(file))
   assert.deepEqual(missing, [],
     `NON_CORPUS 点名了不存在的件（删件须同 diff 删登记，否则豁免清单会自己腐烂）：\n${missing.join('\n')}`)
 
-  const unregistered = others.filter((file) => !NON_CORPUS.has(file))
+  const unregistered = others.filter(file => !NON_CORPUS.has(file))
   assert.deepEqual(
     unregistered, [],
     `这些 tracked .jsonl 既不在语料根、也未登记为种子/事件件：\n${unregistered.join('\n')}\n`
     + '修法：真投影件放 `snapshots/`（或登记 CORPUS_EXTRA）；种子 home 或手写事件流在 NON_CORPUS 逐条写清消费方。',
   )
 
-  const bothBuckets = [...CORPUS_EXTRA.keys()].filter((file) => NON_CORPUS.has(file))
+  const bothBuckets = [...CORPUS_EXTRA.keys()].filter(file => NON_CORPUS.has(file))
   assert.deepEqual(bothBuckets, [], `同一件被同时登记为语料与非语料：\n${bothBuckets.join('\n')}`)
 
-  const staleExtra = [...CORPUS_EXTRA.keys()].filter((file) => !existing.has(file))
+  const staleExtra = [...CORPUS_EXTRA.keys()].filter(file => !existing.has(file))
   assert.deepEqual(staleExtra, [], `CORPUS_EXTRA 点名了不存在的件：\n${staleExtra.join('\n')}`)
 
   assert.equal(corpus.length + others.length, existing.size, '分桶不完整（有 tracked .jsonl 掉在地上）')
 })
 
 test('④ 豁免不许遮蔽语料根：`snapshots/` 下的件不得登记为非语料（逃生门必须在语料根之外）', () => {
-  const insideRoots = [...NON_CORPUS.keys()].filter((file) => inCorpusRoots(file))
+  const insideRoots = [...NON_CORPUS.keys()].filter(file => inCorpusRoots(file))
   assert.deepEqual(
     insideRoots, [],
     `这些件在语料根内却登记成了非语料——等于把语料根的判据挖空：\n${insideRoots.join('\n')}\n`
     + '修法：语料根内的 .jsonl 必须是真投影件；不满足就搬到 tests/fixtures/ 并在那里登记。',
   )
-  const corpusByRoot = trackedJsonl().filter((file) => inCorpusRoots(file))
+  const corpusByRoot = trackedJsonl().filter(file => inCorpusRoots(file))
   assert.ok(corpusByRoot.length >= 5, `语料根只剩 ${corpusByRoot.length} 件（预期 ≥5）——语料正在被搬空`)
 })
 
 test('⑤ 种子件的口径：cwd 相对、且确实不是合法投影件（登记理由与事实一致）', () => {
   const { others } = classify()
-  const seeds = others.filter((file) => NON_CORPUS.get(file)?.startsWith('seed ·'))
+  const seeds = others.filter(file => NON_CORPUS.get(file)?.startsWith('seed ·'))
   assert.ok(seeds.length >= 1, '防空语料：种子件至少一件')
   for (const file of seeds) {
     const header = headerOf(file)

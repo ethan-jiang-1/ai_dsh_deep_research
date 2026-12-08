@@ -5,12 +5,22 @@
 // 噪声 Markdown 永不 throw；版本号取末位有效声明。
 //
 // 红证：在 plan-index 去掉 maskMarkdownLines 调用 → 围栏/注释内诱饵表当场泄漏进 nodes，本文件红。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import fc from 'fast-check'
 import { fromMarkdown } from '../../../../checks/lib/test-infra/workspace-parsers.mjs'
 import { planIndex, planIssuesOf } from '../../../../packages/deep-research-pack/src/lib/plan/plan-index.ts'
 import { planDiffOf } from '../../../../packages/deep-research-pack/src/lib/plan/plan-diff.ts'
+
+interface MdastNode {
+  readonly type?: string
+}
+
+interface MdastRoot {
+  readonly children: readonly MdastNode[]
+}
+
+const parseMarkdown = fromMarkdown as (markdown: string) => MdastRoot
 
 const DECOY_TABLE = [
   '| id | parent | lifecycle | kind | question | ownerRole | deps | output |',
@@ -19,7 +29,7 @@ const DECOY_TABLE = [
 ].join('\n')
 
 test('PBT + mdast: 围栏/注释里的诱饵表与真实 AST 一致，永不泄漏为 plan 节点', () => {
-  const realRowArb = fc.integer({ min: 1, max: 8 }).map((n) => `| W${n} | — | active | broad-scan | Q${n} | Scout-${n} | — | out-${n}.md |`)
+  const realRowArb = fc.integer({ min: 1, max: 8 }).map(n => `| W${n} | — | active | broad-scan | Q${n} | Scout-${n} | — | out-${n}.md |`)
   const decoyArb = fc.oneof(
     fc.constant(`\`\`\`markdown\n${DECOY_TABLE}\n\`\`\``),
     fc.constant(`~~~\n${DECOY_TABLE}\n~~~`),
@@ -32,7 +42,7 @@ test('PBT + mdast: 围栏/注释里的诱饵表与真实 AST 一致，永不泄�
       fc.array(decoyArb, { minLength: 1, maxLength: 3 }),
       fc.integer({ min: 1, max: 5 }),
       (rows, decoys, ver) => {
-        const uniqRows = [...new Map(rows.map((r) => [r.split('|')[1].trim(), r])).values()]
+        const uniqRows = [...new Map(rows.map(r => [(r.split('|')[1] ?? '').trim(), r])).values()]
         const doc = [
           `plan_version: v${ver}`,
           '',
@@ -43,13 +53,13 @@ test('PBT + mdast: 围栏/注释里的诱饵表与真实 AST 一致，永不泄�
           ...decoys,
         ].join('\n')
 
-        const ast = fromMarkdown(doc)
+        const ast = parseMarkdown(doc)
         // 验证 mdast 只见 code/html，不存在第二个表
-        const nonTableDecoyKinds = ast.children.filter((n) => n.type === 'code' || n.type === 'html')
+        const nonTableDecoyKinds = ast.children.filter(n => n.type === 'code' || n.type === 'html')
         assert.ok(nonTableDecoyKinds.length >= 1)
 
         const parsed = planIndex(doc)
-        assert.equal(parsed.nodes.some((node) => node.id === 'W99'), false, '围栏/注释里的 W99 诱饵表绝不可进 nodes')
+        assert.equal(parsed.nodes.some(node => node.id === 'W99'), false, '围栏/注释里的 W99 诱饵表绝不可进 nodes')
         assert.equal(parsed.nodes.length, uniqRows.length)
         assert.equal(parsed.version, `v${ver}`)
 

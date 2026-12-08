@@ -41,7 +41,7 @@ Status: implemented
 
 - 归档总卡与 17 张缺陷详情：[2026-12-04-sidebar-cockpit-bug-batch](../../../_backlog/_archived/settled_issues/2026-12-04-sidebar-cockpit-bug-batch.md)
 - 现行契约文档：[client-ui](../../../docs/contracts/client-ui.md)
-- 核心回归守卫：[research-sidebar.spec.mjs](../../../tests/cockpit/client/research-sidebar.spec.mjs) · [research-hub-panel.spec.mjs](../../../tests/cockpit/client/research-hub-panel.spec.mjs) · [start-card.spec.mjs](../../../tests/cockpit/client/start-card.spec.mjs) · [defaults-panel-confirm.spec.mjs](../../../tests/cockpit/client/defaults/defaults-panel-confirm.spec.mjs) · [sidebar-partition.spec.mjs](../../../tests/cockpit/lib/workspace/sidebar-partition.spec.mjs) · [research-projection.spec.mjs](../../../tests/cockpit/lib/events/research-projection.spec.mjs)
+- 核心回归守卫：[research-sidebar.spec.mjs](../../../tests/cockpit/client/research-sidebar.spec.ts) · [research-hub-panel.spec.mjs](../../../tests/cockpit/client/research-hub-panel.spec.ts) · [start-card.spec.mjs](../../../tests/cockpit/client/start-card.spec.ts) · [defaults-panel-confirm.spec.mjs](../../../tests/cockpit/client/defaults/defaults-panel-confirm.spec.ts) · [sidebar-partition.spec.mjs](../../../tests/cockpit/lib/workspace/sidebar-partition.spec.ts) · [research-projection.spec.mjs](../../../tests/cockpit/lib/events/research-projection.spec.ts)
 
 ## Consequences
 

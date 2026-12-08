@@ -5,9 +5,10 @@
 //   ② vendor/dsh/scripts/verify-client-ui-i18n.ts（findUiI18nViolations TS AST）
 //
 // 负例留证（内嵌合成违例正反自证）：
-//   - CSS 字面色（#fff / --dsw-static-*）、drag 区域泄漏、缺 corner-shape: round、绕过 --dsw-focus-ring-color、elevation+border 双框、未包装 @media (hover: hover) 的 :hover → 各自判红；
+//   - CSS 字面色（#fff / --dsw-static-*）、drag 区域泄漏、缺 corner-shape: round、
+//     绕过 --dsw-focus-ring-color、elevation+border 双框、未包装 @media (hover: hover) 的 :hover → 各自判红；
 //   - 非词典 TSX 字面 UI 文案（如 <button>Save Draft</button>）→ findUiI18nViolations 判红；模型面 operation-prompts 与技术标识（drt_ / /evidence/）显式豁免不误报。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
@@ -21,10 +22,8 @@ const PACK = join(ROOT, 'packages', 'deep-research-pack')
 const CLIENT_SRC = join(PACK, 'src', 'client')
 const LOCALE_KEYS = new Set(Object.keys(zh))
 
-/** @param {string} dir @param {RegExp} ext @returns {string[]} */
-function collectFiles(dir, ext) {
-  /** @type {string[]} */
-  const out = []
+function collectFiles(dir: string, ext: RegExp): string[] {
+  const out: string[] = []
   for (const ent of readdirSync(dir, { withFileTypes: true })) {
     const abs = join(dir, ent.name)
     if (ent.isDirectory()) out.push(...collectFiles(abs, ext))
@@ -35,12 +34,9 @@ function collectFiles(dir, ext) {
 
 /**
  * 提取 CSS 中 `@media (hover: hover) { ... }` 的字符区间。
- * @param {string} cleanCss
- * @returns {Array<[number, number]>}
  */
-function hoverMediaRanges(cleanCss) {
-  /** @type {Array<[number, number]>} */
-  const spans = []
+function hoverMediaRanges(cleanCss: string): Array<[number, number]> {
+  const spans: Array<[number, number]> = []
   let from = 0
   while (true) {
     const idx = cleanCss.indexOf('@media (hover: hover)', from)
@@ -67,26 +63,18 @@ function hoverMediaRanges(cleanCss) {
 
 /**
  * 扫描单个 CSS 文件文本的设计系统违例。
- * @param {string} relPath
- * @param {string} cssText
  */
-export function scanStylesheetContracts(relPath, cssText) {
+export function scanStylesheetContracts(relPath: string, cssText: string) {
   const clean = cssText.replace(/\/\*[\s\S]*?\*\//g, ' ')
   const hoverSpans = hoverMediaRanges(clean)
   const rules = parseRules(clean)
 
-  /** @type {string[]} */
-  const literalColors = []
-  /** @type {string[]} */
-  const staticTokens = []
-  /** @type {string[]} */
-  const appRegionDrag = []
-  /** @type {string[]} */
-  const missingCornerShape = []
-  /** @type {string[]} */
-  const customFocusColor = []
-  /** @type {string[]} */
-  const elevationWithBorder = []
+  const literalColors: string[] = []
+  const staticTokens: string[] = []
+  const appRegionDrag: string[] = []
+  const missingCornerShape: string[] = []
+  const customFocusColor: string[] = []
+  const elevationWithBorder: string[] = []
   let unguardedHover = 0
   let coarse1pxBorder = 0
   let offScaleRadius = 0
@@ -141,7 +129,7 @@ export function scanStylesheetContracts(relPath, cssText) {
     if (hasElevationShadow && hasNeutralBorder) {
       elevationWithBorder.push(`${relPath} (${selectorDesc}): 禁止 elevation shadow 与 neutral border 叠框`)
     }
-    if (rule.selectors.some((s) => /:focus(?:-visible)?\b/.test(s))) {
+    if (rule.selectors.some(s => /:focus(?:-visible)?\b/.test(s))) {
       const setsOutlineOrShadow = rule.declarations.some(([p, v]) => (
         (p === 'outline' && !/^(?:none|0)$/.test(v))
         || p === 'outline-color'
@@ -168,8 +156,7 @@ export function scanStylesheetContracts(relPath, cssText) {
 }
 
 // 只降不升存量棘轮（精确计数字典：缩减后须同 diff 调低或归零；新增 = 红）。
-/** @type {Record<string, { hover: number; border1px: number; badRadius: number }>} */
-const CSS_LEGACY_RATCHET = {
+const CSS_LEGACY_RATCHET: Readonly<Record<string, { readonly hover: number; readonly border1px: number; readonly badRadius: number }>> = {
   'src/client/start-and-chrome/DirectoryBrowseDialog.module.css': { hover: 2, border1px: 0, badRadius: 0 },
   'src/client/start-and-chrome/HeroResearchOptions.module.css': { hover: 1, border1px: 0, badRadius: 0 },
   'src/client/start-and-chrome/NonLeadHeaderBadge.module.css': { hover: 0, border1px: 0, badRadius: 1 },
@@ -203,10 +190,8 @@ test('① CSS 设计系统契约：零字面色/静态令牌/drag/缺 corner-sha
   const cssFiles = collectFiles(CLIENT_SRC, /\.css$/)
   assert.ok(cssFiles.length >= 20, `防空语料：client CSS 文件数过少（${cssFiles.length}）`)
 
-  /** @type {string[]} */
-  const zeroToleranceIssues = []
-  /** @type {string[]} */
-  const ratchetIssues = []
+  const zeroToleranceIssues: string[] = []
+  const ratchetIssues: string[] = []
 
   for (const abs of cssFiles) {
     const rel = relative(PACK, abs).split('\\').join('/')
@@ -247,8 +232,7 @@ test('② UI 文案 AST（verify-client-ui-i18n）：src/client 零未翻译 UI 
   const tsFiles = collectFiles(CLIENT_SRC, /\.tsx?$/)
   assert.ok(tsFiles.length >= 100, `防空语料：client TS/TSX 过少（${tsFiles.length}）`)
 
-  /** @type {string[]} */
-  const offenders = []
+  const offenders: string[] = []
   for (const abs of tsFiles) {
     const rel = relative(PACK, abs).split('\\').join('/')
     if (exemptSet.has(rel) || rel === 'src/client/contract/styles.ts') continue

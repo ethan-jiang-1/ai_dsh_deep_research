@@ -1,7 +1,12 @@
 // claims-verdicts 回归 — claims.json + verdicts.json 解码与 UNVERIFIED 语义（ok/absent/unreadable/empty/invalid）。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { joinClaimsVerdicts, readClaimsAndVerdicts } from '../../../../packages/deep-research-pack/src/lib/run/claims-verdicts.ts'
+import {
+  joinClaimsVerdicts,
+  readClaimsAndVerdicts,
+  type ClaimsVerdictsView,
+} from '../../../../packages/deep-research-pack/src/lib/run/claims-verdicts.ts'
+import type { ArtifactState } from '../../../../packages/deep-research-pack/src/lib/run/artifact-read.ts'
 
 const CLAIMS = {
   version: 2,
@@ -21,7 +26,7 @@ const VERDICTS = {
 }
 
 test('readClaimsAndVerdicts + joinClaimsVerdicts：精确连接 verdict 并把缺失 verdict 标为 UNVERIFIED', async () => {
-  const view = {
+  const view: ClaimsVerdictsView = {
     read: async (name) => {
       if (name === 'claims.json') return { ok: true, value: { text: JSON.stringify(CLAIMS) } }
       if (name === 'verdicts.json') return { ok: true, value: { text: JSON.stringify(VERDICTS) } }
@@ -41,13 +46,14 @@ test('readClaimsAndVerdicts + joinClaimsVerdicts：精确连接 verdict 并把�
 })
 
 test('readClaimsAndVerdicts：五态降级（absent / empty / unreadable / invalid）不伪造', async () => {
-  for (const [outcome, expected] of [
+  const cases: ReadonlyArray<readonly [Awaited<ReturnType<ClaimsVerdictsView['read']>>, ArtifactState]> = [
     [{ ok: false, reason: 'missing' }, 'absent'],
     [{ ok: false, reason: 'unreadable' }, 'unreadable'],
     [{ ok: true, value: { text: ' ' } }, 'empty'],
     [{ ok: true, value: { text: '{broken' } }, 'invalid'],
     [{ ok: true, value: { text: '{"claims":"not-array"}' } }, 'invalid'],
-  ]) {
+  ]
+  for (const [outcome, expected] of cases) {
     const res = await readClaimsAndVerdicts({ read: async () => outcome })
     assert.equal(res.claims.state, expected)
     assert.equal(res.verdicts.state, expected)
@@ -86,16 +92,16 @@ test('BUG-437 readClaimsAndVerdicts：优先读规范 review/claims.json + 最�
       { claim_id: 'C4', verdict: 'unverifiable', quote: '', reason: '无公开数据', rechecked_urls: [], source_tier_ok: null },
     ],
   }
-  const view = {
-    list: async (dir) => (dir === 'review'
+  const view: ClaimsVerdictsView = {
+    list: async dir => (dir === 'review'
       ? {
-          ok: true,
-          value: [
-            { name: 'claims.json', type: 'file' },
-            { name: 'verdicts-r1.json', type: 'file' },
-            { name: 'verdicts-r2.json', type: 'file' },
-          ],
-        }
+        ok: true,
+        value: [
+          { name: 'claims.json', type: 'file' },
+          { name: 'verdicts-r1.json', type: 'file' },
+          { name: 'verdicts-r2.json', type: 'file' },
+        ],
+      }
       : { ok: false, reason: 'missing' }),
     read: async (name) => {
       if (name === 'review/claims.json') return { ok: true, value: { text: JSON.stringify(CANON_CLAIMS) } }
@@ -120,7 +126,7 @@ test('BUG-437 readClaimsAndVerdicts：优先读规范 review/claims.json + 最�
   })
 
   // 负控1：review/claims.json 损坏时不得静默回退到根 claims.json
-  const brokenReviewView = {
+  const brokenReviewView: ClaimsVerdictsView = {
     list: async () => ({ ok: false, reason: 'missing' }),
     read: async (name) => {
       if (name === 'review/claims.json') return { ok: true, value: { text: '{broken' } }
@@ -132,8 +138,8 @@ test('BUG-437 readClaimsAndVerdicts：优先读规范 review/claims.json + 最�
   assert.equal(broken.claims.state, 'invalid', 'review/claims.json 坏掉必须显性判 invalid')
 
   // 负控2：review/ 目录读取失败时不得静默当 absent
-  const unreadableDirView = {
-    list: async (dir) => (dir === 'review' ? { ok: false, reason: 'unreadable' } : { ok: false, reason: 'missing' }),
+  const unreadableDirView: ClaimsVerdictsView = {
+    list: async dir => (dir === 'review' ? { ok: false, reason: 'unreadable' } : { ok: false, reason: 'missing' }),
     read: async () => ({ ok: false, reason: 'missing' }),
   }
   const dirErr = await readClaimsAndVerdicts(unreadableDirView)
@@ -174,17 +180,18 @@ const R2_VERDICTS = {
 test('BUG-463 readClaimsAndVerdicts：按轮次升序合并多个 verdicts-r<N>.json（高轮覆盖同 id，不丢弃前批；坏文件 fail-loud）', async () => {
   const R1 = R1_VERDICTS
   const R2 = R2_VERDICTS
-  const view = {
-    list: async (dir) => (dir === 'review'
-      ? {
-          ok: true,
-          value: [
-            { name: 'claims.json', type: 'file' },
-            { name: 'verdicts-r2.json', type: 'file' },
-            { name: 'verdicts-r1.json', type: 'file' },
-          ],
-        }
-      : { ok: false, reason: 'missing' }),
+  const listReviewDir: NonNullable<ClaimsVerdictsView['list']> = async dir => (dir === 'review'
+    ? {
+      ok: true,
+      value: [
+        { name: 'claims.json', type: 'file' },
+        { name: 'verdicts-r2.json', type: 'file' },
+        { name: 'verdicts-r1.json', type: 'file' },
+      ],
+    }
+    : { ok: false, reason: 'missing' })
+  const view: ClaimsVerdictsView = {
+    list: listReviewDir,
     read: async (name) => {
       if (name === 'review/claims.json') return { ok: true, value: { text: JSON.stringify(CLAIMS_4) } }
       if (name === 'review/verdicts-r1.json') return { ok: true, value: { text: JSON.stringify(R1) } }
@@ -198,7 +205,7 @@ test('BUG-463 readClaimsAndVerdicts：按轮次升序合并多个 verdicts-r<N>.
   assert.equal(verdicts.value?.round, 2)
   const summary = joinClaimsVerdicts(claims, verdicts)
   assert.deepEqual(
-    summary.rows.map((r) => [r.claimId, r.status, r.quote]),
+    summary.rows.map(r => [r.claimId, r.status, r.quote]),
     [
       ['C1', 'supported', 'q1'],
       ['C2', 'supported', 'q2-new'],
@@ -210,14 +217,14 @@ test('BUG-463 readClaimsAndVerdicts：按轮次升序合并多个 verdicts-r<N>.
   assert.equal(summary.counts.unverified, 0)
 
   // 邻接变体：无 view.list 时同样按 r1 → r2 合并，不丢前批
-  const noListView = { read: view.read }
+  const noListView: ClaimsVerdictsView = { read: name => view.read(name) }
   const mergedNoList = await readClaimsAndVerdicts(noListView)
   assert.equal(mergedNoList.verdicts.state, 'ok')
   assert.equal(joinClaimsVerdicts(mergedNoList.claims, mergedNoList.verdicts).counts.unverified, 0)
 
   // 负控：多轮文件中任一份损坏或不可读必须 fail-loud，不得静默忽略
-  const brokenEarlierView = {
-    list: view.list,
+  const brokenEarlierView: ClaimsVerdictsView = {
+    list: listReviewDir,
     read: async (name) => {
       if (name === 'review/claims.json') return { ok: true, value: { text: JSON.stringify(CLAIMS_4) } }
       if (name === 'review/verdicts-r1.json') return { ok: true, value: { text: '{broken' } }
@@ -233,16 +240,16 @@ test('BUG-463 readClaimsAndVerdicts：按轮次升序合并多个 verdicts-r<N>.
 // 会连同之前已完成核查的 r1 verdicts 一起丢失，claims-audit 把所有断言打回 UNVERIFIED。
 // 红配方：把 claims-verdicts.ts 的 mergeVerdictsDocuments 在 worstError 存在时改回返回 value: null → 本例 partialRes.verdicts.value === null 实红。
 test('BUG-578 readClaimsAndVerdicts：r1 有效而 r2 损坏时保留已核查判决且维持 state=invalid（fail-loud 不静默清零）', async () => {
-  const r1OkR2BrokenView = {
-    list: async (dir) => (dir === 'review'
+  const r1OkR2BrokenView: ClaimsVerdictsView = {
+    list: async dir => (dir === 'review'
       ? {
-          ok: true,
-          value: [
-            { name: 'claims.json', type: 'file' },
-            { name: 'verdicts-r2.json', type: 'file' },
-            { name: 'verdicts-r1.json', type: 'file' },
-          ],
-        }
+        ok: true,
+        value: [
+          { name: 'claims.json', type: 'file' },
+          { name: 'verdicts-r2.json', type: 'file' },
+          { name: 'verdicts-r1.json', type: 'file' },
+        ],
+      }
       : { ok: false, reason: 'missing' }),
     read: async (name) => {
       if (name === 'review/claims.json') return { ok: true, value: { text: JSON.stringify(CLAIMS_4) } }
@@ -255,7 +262,7 @@ test('BUG-578 readClaimsAndVerdicts：r1 有效而 r2 损坏时保留已核查�
   assert.equal(partialRes.verdicts.state, 'invalid', '存在损坏轮次时 state 仍须保留 invalid')
   assert.ok(partialRes.verdicts.value !== null, 'BUG-578：前轮有效判决不得因后续轮次损坏而被整体清零')
   const partialSummary = joinClaimsVerdicts(partialRes.claims, partialRes.verdicts)
-  const c1 = partialSummary.rows.find((r) => r.claimId === 'C1')
+  const c1 = partialSummary.rows.find(r => r.claimId === 'C1')
   assert.equal(c1?.status, 'supported', 'BUG-578：r1 中 C1 的 supported 判决必须在 join 后保留')
 })
 
@@ -264,13 +271,18 @@ test('BUG-578 readClaimsAndVerdicts：r1 有效而 r2 损坏时保留已核查�
 // 红配方：回退分支改回只查 r1/r2 两位元组 → 本例 round=2、C1 误报 supported 红。
 test('BUG-625 readLatestVerdicts：无 view.list 时仍连续探测 r3+ 并以高轮次驳回覆盖前轮结论', async () => {
   const claims = { version: 2, finalRef: 1, claims: [{ id: 'C1', text: 'Key metric', critical: true, topics: ['T1'], evidence: [], urls: [] }] }
-  const files = {
+  const files: Record<string, string> = {
     'review/claims.json': JSON.stringify(claims),
     'review/verdicts-r1.json': JSON.stringify({ version: 1, round: 1, verdicts: [{ claim_id: 'C1', verdict: 'supported', quote: 'q1', reason: 'ok', rechecked_urls: [], source_tier_ok: true }] }),
     'review/verdicts-r2.json': JSON.stringify({ version: 1, round: 2, verdicts: [{ claim_id: 'C1', verdict: 'supported', quote: 'q2', reason: 'ok', rechecked_urls: [], source_tier_ok: true }] }),
     'review/verdicts-r3.json': JSON.stringify({ version: 1, round: 3, verdicts: [{ claim_id: 'C1', verdict: 'unsupported', quote: 'q3', reason: 'falsified in r3', rechecked_urls: [], source_tier_ok: false }] }),
   }
-  const noListView = { read: async (name) => (files[name] ? { ok: true, value: { text: files[name] } } : { ok: false, reason: 'missing' }) }
+  const noListView: ClaimsVerdictsView = {
+    read: async (name) => {
+      const text = files[name]
+      return text ? { ok: true, value: { text } } : { ok: false, reason: 'missing' }
+    },
+  }
   const res = await readClaimsAndVerdicts(noListView)
   assert.equal(res.verdicts.value?.round, 3, '无 view.list 时必须读取到 verdicts-r3.json')
   const summary = joinClaimsVerdicts(res.claims, res.verdicts)

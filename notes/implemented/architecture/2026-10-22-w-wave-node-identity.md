@@ -75,7 +75,7 @@ Status: implemented
 > 设计卡（已结）：[_backlog/_archived/settled_issues/2026-10-22-w-wave-node-identity.md](../../../_backlog/_archived/settled_issues/2026-10-22-w-wave-node-identity.md)
 > ｜ 历史评审（W=工作包旧版，已降为历史）：[review](../../../_backlog/_archived/research/dynamic-research-dag/2026-10-22-w-work-package-identity-review.md)
 
-- Owner: [plan-index.spec.mjs](../../../tests/cockpit/lib/plan/plan-index.spec.mjs) — Pins W<wave>.<index> identity and the wave-prefix red case.
+- Owner: [plan-index.spec.mjs](../../../tests/cockpit/lib/plan/plan-index.spec.ts) — Pins W<wave>.<index> identity and the wave-prefix red case.
 
 ## Consequences
 

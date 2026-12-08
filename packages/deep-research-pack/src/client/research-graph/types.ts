@@ -17,6 +17,12 @@ import type { GraphNodeState } from '../../lib/plan/graph-model.ts'
 import type {} from '@deepseek-ai/dsh-client-ui-session/client'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
 
+declare module '@deepseek-ai/dsh-client-ui-sidebar-right/client' {
+  interface SidebarRightTabParamsMap {
+    readonly 'deep-research-graph': { readonly nodeId?: string | undefined }
+  }
+}
+
 /** journal follow 帧（只用于绑定 run bundle；图本身不折活动流）。 */
 export type GraphJournalFrame =
   | { readonly kind: 'history'; readonly events: readonly unknown[] }

@@ -1,7 +1,7 @@
 // runtime-clean-core 回归：白名单/保留期/缓存/滚动/在飞锁保护/harness-home 审计 + 真实临时目录树与 symlink 验证。
 // 反证：把 classifyRuntimePath 的 standalone 正则放宽到任意顶层名 → “未知顶层目录”用例红；
 // 把 cutoff 比较改成 <= → “恰在 cutoff 当天”用例红；把 cache 的 rootSymlink 检查删掉 → “cache 根自身为 symlink”用例红；还原后绿。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { lstatSync, mkdtempSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -17,6 +17,124 @@ import {
   pruneOrphanSessionIds,
   RUNTIME_TOP_LEVEL_BUCKETS,
 } from '../../../checks/lib/channel/runtime-clean-core.mjs'
+
+interface HomeCandidateInput {
+  relPath: string
+  sizeBytes?: number
+  newestMtimeMs: number
+  symlink?: boolean
+  hasActiveLock?: boolean
+  reason?: string
+}
+
+interface PlannedHomeEntry {
+  relPath: string
+  sizeBytes: number
+  newestMtimeMs: number
+  reason: string
+}
+
+interface HomeCleanupPlan {
+  remove: PlannedHomeEntry[]
+  keep: PlannedHomeEntry[]
+  removeBytes: number
+}
+
+interface WorkspaceEntry {
+  path: string
+  sessionIds: string[]
+}
+
+function toPlannedEntries(items: readonly unknown[]): PlannedHomeEntry[] {
+  return items.map((item) => {
+    assert.ok(item !== null && typeof item === 'object')
+    assert.ok('relPath' in item && typeof item.relPath === 'string')
+    assert.ok('sizeBytes' in item && typeof item.sizeBytes === 'number')
+    assert.ok('newestMtimeMs' in item && typeof item.newestMtimeMs === 'number')
+    assert.ok('reason' in item && typeof item.reason === 'string')
+    return {
+      relPath: item.relPath,
+      sizeBytes: item.sizeBytes,
+      newestMtimeMs: item.newestMtimeMs,
+      reason: item.reason,
+    }
+  })
+}
+
+function planHome(
+  candidates: readonly HomeCandidateInput[],
+  options?: { liveChannelActive?: boolean },
+): HomeCleanupPlan {
+  const raw = planHomeCleanup(candidates, options)
+  const rawRemove: readonly unknown[] = raw.remove
+  const rawKeep: readonly unknown[] = raw.keep
+  return {
+    remove: toPlannedEntries(rawRemove),
+    keep: toPlannedEntries(rawKeep),
+    removeBytes: raw.removeBytes,
+  }
+}
+
+function parseWorkspacesMap(raw: unknown): Record<string, WorkspaceEntry> {
+  assert.ok(raw !== null && typeof raw === 'object' && !Array.isArray(raw))
+  const out: Record<string, WorkspaceEntry> = {}
+  for (const id of Object.keys(raw)) {
+    const entry: unknown = Object.getOwnPropertyDescriptor(raw, id)?.value
+    assert.ok(entry !== null && typeof entry === 'object')
+    assert.ok('path' in entry && typeof entry.path === 'string')
+    assert.ok('sessionIds' in entry && Array.isArray(entry.sessionIds))
+    const sessionIds: string[] = []
+    for (const sid of entry.sessionIds) {
+      assert.equal(typeof sid, 'string')
+      if (typeof sid === 'string') sessionIds.push(sid)
+    }
+    out[id] = { path: entry.path, sessionIds }
+  }
+  return out
+}
+
+function readNextRegistry(g: unknown, t: unknown): {
+  global: { workspaceIds: string[]; archivedSessionIds: string[]; pinnedSessionIds: string[] }
+  tables: { workspaces: Record<string, WorkspaceEntry> }
+} {
+  assert.ok(g !== null && typeof g === 'object')
+  assert.ok(t !== null && typeof t === 'object')
+  const gEntries = new Map<string, unknown>(Object.entries(g))
+  const readIdList = (key: string): string[] => {
+    const val = gEntries.get(key)
+    if (!Array.isArray(val)) return []
+    return val.filter((x): x is string => typeof x === 'string')
+  }
+  assert.ok('workspaces' in t)
+  return {
+    global: {
+      workspaceIds: readIdList('workspaceIds'),
+      archivedSessionIds: readIdList('archivedSessionIds'),
+      pinnedSessionIds: readIdList('pinnedSessionIds'),
+    },
+    tables: { workspaces: parseWorkspacesMap(t.workspaces) },
+  }
+}
+
+function pruneWorkspaces(
+  registry: Record<string, unknown>,
+  pathExists: (workspacePath: string) => boolean,
+) {
+  const res = pruneDanglingWorkspaces(registry, pathExists)
+  const nextGlobal: unknown = res.next.global
+  const nextTables: unknown = res.next.tables
+  return { removed: res.removed, next: readNextRegistry(nextGlobal, nextTables) }
+}
+
+function pruneOrphans(
+  registry: Record<string, unknown>,
+  sessionExists: (workspacePath: string, sessionId: string) => boolean,
+) {
+  const res = pruneOrphanSessionIds(registry, sessionExists)
+  const nextGlobal: unknown = res.next.global
+  const nextTables: unknown = res.next.tables
+  return { removedSessionIds: res.removedSessionIds, next: readNextRegistry(nextGlobal, nextTables) }
+}
 
 const DAY = 86_400_000
 const NOW = Date.UTC(2026, 10, 4, 0, 0, 0)
@@ -61,9 +179,9 @@ test('planRuntimeCleanup：整棵子树过期才删；新子树、symlink、未�
     { relPath: 'probe-odd', sizeBytes: 1, newestMtimeMs: Number.NaN },
   ]
   const plan = planRuntimeCleanup(entries, { now: NOW, olderThanDays: 14 })
-  assert.deepEqual(plan.remove.map((entry) => entry.relPath), ['field-sim', 'probe-save', 'smoke-workspace/old-run'])
+  assert.deepEqual(plan.remove.map(entry => entry.relPath), ['field-sim', 'probe-save', 'smoke-workspace/old-run'])
   assert.equal(plan.removeBytes, (39 + 36 + 10) * 1024 * 1024)
-  const kept = new Map(plan.keep.map((entry) => [entry.relPath, entry.reason]))
+  const kept = new Map(plan.keep.map(entry => [entry.relPath, entry.reason]))
   assert.equal(kept.get('smoke-workspace/fresh-run'), 'newer-than-cutoff')
   assert.equal(kept.get('harness-home'), 'not-allowlisted')
   assert.equal(kept.get('unknown-dir'), 'not-allowlisted')
@@ -75,7 +193,7 @@ test('planRuntimeCleanup：整棵子树过期才删；新子树、symlink、未�
     { relPath: 'field-sim', sizeBytes: 1, newestMtimeMs: cutoff },
     { relPath: 'field-sim2', sizeBytes: 1, newestMtimeMs: cutoff - 1 },
   ], { now: NOW, olderThanDays: 14 })
-  assert.deepEqual(eq.remove.map((entry) => entry.relPath), ['field-sim2'])
+  assert.deepEqual(eq.remove.map(entry => entry.relPath), ['field-sim2'])
 })
 
 test('planRuntimeCleanup：缓存内部 symlink 不阻断清理（rootSymlink 仍拒绝）；活通道/活实例锁保护；滚动上限裁剪', () => {
@@ -98,10 +216,10 @@ test('planRuntimeCleanup：缓存内部 symlink 不阻断清理（rootSymlink �
     liveChannelActive: true,
   })
   assert.deepEqual(
-    plan.remove.map((e) => e.relPath),
+    plan.remove.map(e => e.relPath),
     ['instances/idle', 'smoke-workspace/cdp-ask-old', 'smoke-workspace/npm-cache', 'smoke-workspace/run-verdicts/2026-12-01-up'],
   )
-  const kept = new Map(plan.keep.map((e) => [e.relPath, e.reason]))
+  const kept = new Map(plan.keep.map(e => [e.relPath, e.reason]))
   assert.equal(kept.get('smoke-workspace/pnpm-store'), 'symlink', 'cache 根自身是 symlink 时仍拒绝')
   assert.equal(kept.get('smoke-workspace/web.log'), 'live-channel', '通道在飞时即使 olderThanDays=0 也不删控制面')
   assert.equal(kept.get('instances/busy'), 'live-instance', '活跃锁实例不可删')
@@ -144,7 +262,7 @@ test('classifyHomeDebris & auditRuntimeLayout：识别历史留尸/弃用 profil
     sceneFiles: ['loose.png'],
   })
   assert.deepEqual(
-    issues.map((i) => i.kind),
+    issues.map(i => i.kind),
     ['unregistered-top', 'home-debris', 'deprecated-profile', 'home-backup', 'legacy-home-run', 'smoke-session-group', 'loose-scene-file'],
   )
 })
@@ -166,13 +284,13 @@ test('planRuntimeCleanup：真实临时 filesystem（symlink + utimes 回拨 mti
       { relPath: 'smoke-workspace/linked', sizeBytes: 0, newestMtimeMs: statSync(oldFile).mtimeMs, symlink: lstatSync(sym).isSymbolicLink() },
     ]
     const fsPlan = planRuntimeCleanup(entries, { now: NOW, olderThanDays: 14 })
-    assert.deepEqual(fsPlan.remove.map((e) => e.relPath), ['field-sim'])
-    assert.equal(fsPlan.keep.find((e) => e.relPath === 'smoke-workspace/linked')?.reason, 'symlink')
+    assert.deepEqual(fsPlan.remove.map(e => e.relPath), ['field-sim'])
+    assert.equal(fsPlan.keep.find(e => e.relPath === 'smoke-workspace/linked')?.reason, 'symlink')
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
   assert.deepEqual(planRuntimeCleanup([], { now: NOW }).remove, [])
-  assert.throws(() => planRuntimeCleanup(null), /entries 必须是数组/)
+  assert.throws(() => Reflect.apply(planRuntimeCleanup, undefined, [null]), /entries 必须是数组/)
   assert.throws(() => planRuntimeCleanup([], { now: Number.NaN }), /now 必须是有限数/)
   assert.throws(() => planRuntimeCleanup([], { olderThanDays: -1 }), /olderThanDays/)
   assert.throws(() => planRuntimeCleanup([], { keepLatest: -1 }), /keepLatest/)
@@ -184,18 +302,18 @@ test('planHomeCleanup & pruneDanglingWorkspaces：活通道/活锁时保护 smok
     { relPath: 'harness-home/sessions/--Users-x-runtime-smoke-workspace-cdp-ask-1--', sizeBytes: 20, newestMtimeMs: fresh(1), symlink: false, reason: 'smoke-session-group' },
     { relPath: 'harness-home/sessions/--Users-x-runtime-smoke-workspace-cdp-ask-2--', sizeBytes: 30, newestMtimeMs: old(30), symlink: false, reason: 'smoke-session-group', hasActiveLock: true },
   ]
-  const livePlan = planHomeCleanup(candidates, { liveChannelActive: true })
-  assert.deepEqual(livePlan.remove.map((c) => c.relPath), ['harness-home/_archive-old'])
-  const liveKept = new Map(livePlan.keep.map((c) => [c.relPath, c.reason]))
+  const livePlan = planHome(candidates, { liveChannelActive: true })
+  assert.deepEqual(livePlan.remove.map(c => c.relPath), ['harness-home/_archive-old'])
+  const liveKept = new Map(livePlan.keep.map(c => [c.relPath, c.reason]))
   assert.equal(liveKept.get('harness-home/sessions/--Users-x-runtime-smoke-workspace-cdp-ask-1--'), 'live-channel')
   assert.equal(liveKept.get('harness-home/sessions/--Users-x-runtime-smoke-workspace-cdp-ask-2--'), 'active-lock')
 
-  const idlePlan = planHomeCleanup(candidates, { liveChannelActive: false })
+  const idlePlan = planHome(candidates, { liveChannelActive: false })
   assert.deepEqual(
-    idlePlan.remove.map((c) => c.relPath),
+    idlePlan.remove.map(c => c.relPath),
     ['harness-home/_archive-old', 'harness-home/sessions/--Users-x-runtime-smoke-workspace-cdp-ask-1--'],
   )
-  assert.equal(idlePlan.keep.find((c) => c.relPath.endsWith('cdp-ask-2--'))?.reason, 'active-lock')
+  assert.equal(idlePlan.keep.find(c => c.relPath.endsWith('cdp-ask-2--'))?.reason, 'active-lock')
 
   const registry = {
     unit: { name: 'workspace', version: 2 },
@@ -207,8 +325,8 @@ test('planHomeCleanup & pruneDanglingWorkspaces：活通道/活锁时保护 smok
       },
     },
   }
-  const pruned = pruneDanglingWorkspaces(registry, (p) => p === '/repo/research-workspace')
-  assert.deepEqual(pruned.removed.map((r) => r.id), ['ws-dead'])
+  const pruned = pruneWorkspaces(registry, p => p === '/repo/research-workspace')
+  assert.deepEqual(pruned.removed.map(r => r.id), ['ws-dead'])
   assert.deepEqual(pruned.next.global.workspaceIds, ['ws-ok'])
   assert.deepEqual(Object.keys(pruned.next.tables.workspaces), ['ws-ok'])
 })
@@ -224,20 +342,20 @@ test('isUntitledEmptyProjcache & pruneOrphanSessionIds & auditRuntimeLayout：�
     record: { rows: { title: { seq: 18, val: '头部GPU显卡游戏选购对比' }, sessionListMetadata: { val: { blank: false, lastPromptAt: 1700000000 } } } },
   }), false)
 
-  const liveProtected = planHomeCleanup([
+  const liveProtected = planHome([
     { relPath: 'harness-home/sessions/grp/session-empty', sizeBytes: 10, newestMtimeMs: old(1), reason: 'untitled-empty-session' },
     { relPath: 'harness-home/sessions/repo-root', sizeBytes: 10, newestMtimeMs: old(1), reason: 'repo-root-session-group' },
   ], { liveChannelActive: true })
   assert.equal(liveProtected.remove.length, 0)
-  assert.deepEqual(liveProtected.keep.map((x) => x.reason), ['live-channel', 'live-channel'])
+  assert.deepEqual(liveProtected.keep.map(x => x.reason), ['live-channel', 'live-channel'])
 
-  const orphanPruned = pruneOrphanSessionIds({
+  const orphanPruned = pruneOrphans({
     unit: { name: 'workspace', version: 2 },
     global: { initialized: true, workspaceIds: ['ws1'], archivedSessionIds: ['s1', 's-gone'], pinnedSessionIds: ['s1', 's-gone'] },
     tables: { workspaces: { ws1: { path: '/repo/research-workspace', sessionIds: ['s1', 's-gone'] } } },
   }, (_wsPath, sid) => sid === 's1')
   assert.deepEqual(orphanPruned.removedSessionIds, ['s-gone'])
-  assert.deepEqual(orphanPruned.next.tables.workspaces.ws1.sessionIds, ['s1'])
+  assert.deepEqual(orphanPruned.next.tables.workspaces.ws1?.sessionIds, ['s1'])
   assert.deepEqual(orphanPruned.next.global.archivedSessionIds, ['s1'])
   assert.deepEqual(orphanPruned.next.global.pinnedSessionIds, ['s1'])
 
@@ -246,5 +364,5 @@ test('isUntitledEmptyProjcache & pruneOrphanSessionIds & auditRuntimeLayout：�
     untitledEmptySessions: ['sessions/grp/s-empty'],
     orphanSessionIdsCount: 2,
   })
-  assert.deepEqual(issues.map((i) => i.kind), ['repo-root-session-group', 'untitled-empty-session', 'orphan-session-ids'])
+  assert.deepEqual(issues.map(i => i.kind), ['repo-root-session-group', 'untitled-empty-session', 'orphan-session-ids'])
 })

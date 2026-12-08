@@ -128,4 +128,4 @@ BUG-040 后不再有第二份 mirror）。
 
 ## Related
 
-- Owner: [review-readiness.spec.mjs](../../../tests/run/gates/review-readiness.spec.mjs) — Owns the review.md terminal readiness contract.
+- Owner: [review-readiness.spec.mjs](../../../tests/run/gates/review-readiness.spec.ts) — Owns the review.md terminal readiness contract.

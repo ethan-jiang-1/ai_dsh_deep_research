@@ -1,19 +1,38 @@
 // v55-studio-contracts.spec.mjs — V5.5 零困惑原生研究 UX（四幕决策可信度工作室 + 退役不变量）确定性合同回归。
-import { afterEach, test } from 'node:test'
+import { afterEach, test } from 'vitest'
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createElement } from 'react'
 import fc from 'fast-check'
+import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
+import type { InputActions } from '@deepseek-ai/dsh-client-ui-conversation/client'
+import type { SidebarRightTabInfo } from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
+import { SessionId } from '@deepseek-ai/dsh-session/types'
 import { zh, en } from '../../../packages/deep-research-pack/src/client/locales.ts'
+import type {} from '../../../packages/deep-research-pack/src/client/index.ts'
 import { toolCall } from '../../fixtures/events.ts'
-import { flushUi, loadRtl, makeMaliciousRunSource, makeTranslator } from '../client-dom-helpers.mjs'
+import { flushUi, loadRtl, makeMaliciousRunSource, makeTranslator } from '../client-dom-helpers.ts'
 import * as evidenceMatrix from '../../../packages/deep-research-pack/src/lib/run/evidence-matrix.ts'
 import * as evidencePreview from '../../../packages/deep-research-pack/src/lib/run/evidence-preview.ts'
 import * as statusState from '../../../packages/deep-research-pack/src/client/research-status/status-state.ts'
+import type { EvidenceMatrix } from '../../../packages/deep-research-pack/src/lib/run/evidence-matrix.ts'
+import type { ProtocolFace } from '../../../packages/deep-research-pack/src/lib/run/protocol-fold.ts'
 import { shouldShowDefaultsButton } from '../../../packages/deep-research-pack/src/client/defaults/DefaultsButton.tsx'
+import type { DefaultsSnapshot, DefaultsStore } from '../../../packages/deep-research-pack/src/client/defaults/store.ts'
 import { createRightbarNav } from '../../../packages/deep-research-pack/src/client/contract/rightbar-nav.ts'
+import type { SidebarRightResourceHost } from '../../../packages/deep-research-pack/src/client/contract/startup.ts'
+import type {
+  EmbeddedGraphTabSlotProps,
+  FollowTarget,
+  JournalFrame,
+  ResearchStatusTabProps,
+} from '../../../packages/deep-research-pack/src/client/contract/status-types.ts'
+import type { ResearchEvidenceTabProps } from '../../../packages/deep-research-pack/src/client/research-evidence/ResearchEvidenceTab.tsx'
+import type { ResearchFinalTabProps } from '../../../packages/deep-research-pack/src/client/research-final/ResearchFinalTab.tsx'
+import type { ResearchGraphTabProps } from '../../../packages/deep-research-pack/src/client/research-graph/ResearchGraphTab.tsx'
+import type { ResearchGuideTabProps } from '../../../packages/deep-research-pack/src/client/research-status/ResearchGuideTab.tsx'
 import { ProtocolCard } from '../../../packages/deep-research-pack/src/client/research-status/ProtocolCard.tsx'
 import { InheritedBaselineCard, inheritedBaselineItemsOf } from '../../../packages/deep-research-pack/src/client/research-status/InheritedBaselineCard.tsx'
 import { QualityRadar } from '../../../packages/deep-research-pack/src/client/research-status/QualityRadar.tsx'
@@ -27,12 +46,30 @@ const { ResearchFinalTab } = await import('../../../packages/deep-research-pack/
 const { ResearchGraphTab } = await import('../../../packages/deep-research-pack/src/client/research-graph/ResearchGraphTab.tsx')
 const { ResearchStatusTab } = await import('../../../packages/deep-research-pack/src/client/research-status/ResearchStatusTab.tsx')
 const { ResearchGuideTab } = await import('../../../packages/deep-research-pack/src/client/research-status/ResearchGuideTab.tsx')
-/** @type {import('../../../packages/deep-research-pack/src/lib/shared/i18n.ts').PackTranslate} */
-const tZh = makeTranslator(zh)
-/** @type {import('../../../packages/deep-research-pack/src/lib/shared/i18n.ts').PackTranslate} */
-const tEn = makeTranslator(en)
-/** @type {import('@deepseek-ai/dsh-client-ui-slots').TranslateNS<'deepResearchPack'>} */
-const tUiZh = /** @type {any} */ (tZh)
+
+function stubAs<T>(partial: Partial<T>): T {
+  return partial as T
+}
+
+function wrapTranslator(table: Record<string, string>): TranslateNS<'deepResearchPack'> {
+  const base = makeTranslator(table)
+  return (key, params) => {
+    if (params === undefined) return base(key)
+    const narrowed: Record<string, string | number> = {}
+    for (const [k, v] of Object.entries(params)) {
+      narrowed[k] = typeof v === 'string' || typeof v === 'number' ? v : String(v)
+    }
+    return base(key, narrowed)
+  }
+}
+
+const tZh: TranslateNS<'deepResearchPack'> = wrapTranslator(zh)
+const tEn: TranslateNS<'deepResearchPack'> = wrapTranslator(en)
+const tUiZh: TranslateNS<'deepResearchPack'> = tZh
+
+type SessionSnapshot = Parameters<Parameters<ResearchStatusTabProps['useSession']>[0]>[0]
+type SessionListState = Parameters<Parameters<ResearchStatusTabProps['useSessions']>[0]>[0]
+type SessionStatusMap = Parameters<Parameters<ResearchStatusTabProps['useSessionStatus']>[0]>[0]
 
 afterEach(() => {
   cleanup()
@@ -47,7 +84,7 @@ test('S2 判据①：sourceTierBreakdownOf 精确计算一手占比并忽略 0 �
   const mixed = evidenceMatrix.sourceTierBreakdownOf({ primary: 5, secondary: 3, tertiary: 1, weak: 1, unknown: 2 })
   assert.equal(mixed.total, 10)
   assert.equal(mixed.primaryPct, 50)
-  assert.deepEqual(mixed.segments.map((s) => [s.tier, s.count, s.pct]), [
+  assert.deepEqual(mixed.segments.map(s => [s.tier, s.count, s.pct]), [
     ['primary', 5, 50],
     ['secondary', 3, 30],
     ['tertiary', 1, 10],
@@ -61,8 +98,7 @@ test('S2 判据①：sourceTierBreakdownOf 精确计算一手占比并忽略 0 �
 
 test('S2 判据②：criticHealingStateOf 仅在推进期未交付且 reviewVerdict=fail 时返回 healing（其余互斥与坏输入均为 none）', () => {
   assert.equal(statusState.criticHealingStateOf({ focusPhase: 'running', reviewVerdict: 'fail', delivered: false }), 'healing')
-  /** @type {readonly { focusPhase: 'hitl1' | 'hitl2' | 'hitl_other' | 'delivered' | 'running' | 'idle'; reviewVerdict: 'pass' | 'fail' | 'unconfirmed' | 'conflict' | 'absent'; delivered: boolean }[]} */
-  const badCases = [
+  const badCases: readonly Parameters<typeof statusState.criticHealingStateOf>[0][] = [
     { focusPhase: 'hitl2', reviewVerdict: 'fail', delivered: false },
     { focusPhase: 'delivered', reviewVerdict: 'fail', delivered: true },
     { focusPhase: 'running', reviewVerdict: 'fail', delivered: true },
@@ -95,7 +131,7 @@ test('S2 判据③：blueprintTracksOf 从真实 plan.md 顶层调研节点提�
     '| W2.2 | — | active | review | 独立复核 | critic | W2.1 | review.md | PASS | 1 | standard | t5 |',
   ].join('\n')
   const fromPlan = statusState.blueprintTracksOf(planMd, [{ id: 'T1', title: '回退主题', scopeRole: 'primary', lenses: [] }])
-  assert.deepEqual(fromPlan.map((item) => [item.id, item.label]), [
+  assert.deepEqual(fromPlan.map(item => [item.id, item.label]), [
     ['W1.1', '头部厂商官方定价与条款实测'],
     ['W1.2', '一线工程团队迁移成本与隐性坑点'],
   ])
@@ -104,7 +140,7 @@ test('S2 判据③：blueprintTracksOf 从真实 plan.md 顶层调研节点提�
     { id: 'T1', title: '官方定价口径', scopeRole: 'primary', lenses: ['official'] },
     { id: 'T2', title: '真实迁移阻力', scopeRole: 'primary', lenses: ['practitioner'] },
   ])
-  assert.deepEqual(fromTopics.map((item) => [item.id, item.label]), [
+  assert.deepEqual(fromTopics.map(item => [item.id, item.label]), [
     ['T1', '官方定价口径'],
     ['T2', '真实迁移阻力'],
   ])
@@ -132,8 +168,7 @@ test('S2 判据④：defaultClaimFilterOf / endorsementSummaryOf / formatClaimFo
   }), 'risk')
 
   assert.equal(evidencePreview.endorsementSummaryOf(null), null)
-  /** @type {readonly ('absent' | 'empty' | 'unreadable' | 'invalid')[]} */
-  const badVerdicts = ['absent', 'empty', 'unreadable', 'invalid']
+  const badVerdicts: readonly ('absent' | 'empty' | 'unreadable' | 'invalid')[] = ['absent', 'empty', 'unreadable', 'invalid']
   for (const badVerdict of badVerdicts) {
     assert.equal(evidencePreview.endorsementSummaryOf({
       claimsState: 'ok',
@@ -166,8 +201,7 @@ test('S2 判据④：defaultClaimFilterOf / endorsementSummaryOf / formatClaimFo
 })
 
 test('S2 渲染合同：ProtocolCard 2B 承诺、QualityRadar 一手比例条、StatusRecoveryBanners 自愈与双键自救', () => {
-  /** @type {import('../../../packages/deep-research-pack/src/lib/run/protocol-fold.ts').ProtocolFace} */
-  const protocolFace = {
+  const protocolFace: ProtocolFace = {
     state: 'ok',
     contract: {
       schema: 1,
@@ -196,8 +230,7 @@ test('S2 渲染合同：ProtocolCard 2B 承诺、QualityRadar 一手比例条、
   assert.match(protoView.container.textContent ?? '', /官方定价实测/)
   cleanup()
 
-  /** @type {import('../../../packages/deep-research-pack/src/lib/run/evidence-matrix.ts').EvidenceMatrix} */
-  const radarMatrix = {
+  const radarMatrix: EvidenceMatrix = {
     state: 'ok',
     topicsState: 'ok',
     evidenceState: 'ok',
@@ -253,8 +286,7 @@ test('S2 渲染合同：ProtocolCard 2B 承诺、QualityRadar 一手比例条、
 })
 
 test('S2 终稿闭环：ClaimsAuditView 隐藏原始 ID + 缺口补查按钮；FinalToolbar 版本切换与全屏返回分屏', () => {
-  /** @type {string[]} */
-  const followups = []
+  const followups: string[] = []
   const claimsView = render(createElement(ClaimsAuditView, {
     docKey: 's1:drt_x',
     summary: {
@@ -279,8 +311,7 @@ test('S2 终稿闭环：ClaimsAuditView 隐藏原始 ID + 缺口补查按钮；F
   assert.match(followups[0] ?? '', /延迟降低 40%/)
   cleanup()
 
-  /** @type {number[]} */
-  const pickedVersions = []
+  const pickedVersions: number[] = []
   let exitedFs = 0
   const tbView = render(createElement(FinalToolbar, {
     displayedPath: 'drt_x/final/v2.md',
@@ -324,28 +355,27 @@ test('S3 判据：DefaultsButton 纯自动静默判定与 createRightbarNav 单�
   assert.equal(shouldShowDefaultsButton({ phase: 'unreadable', buttonKind: 'auto', invalid: true }), true)
 
   let fsToggled = 0
-  /** @type {string[]} */
-  const resources = []
+  const resources: string[] = []
   const origInnerWidth = window.innerWidth
   Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1280 })
   try {
-    const host = {
+    const host: SidebarRightResourceHost & { commandTarget: () => { pane: string }; toggleFullscreen: () => void } = {
       mounted: { getSnapshot: () => 's1', subscribe: () => () => {} },
       isExpanded: () => true,
       toggleExpanded: () => {},
-      openResource: (/** @type {string} */ addr) => { resources.push(addr) },
+      openResource: (addr: string) => { resources.push(addr) },
       commandTarget: () => ({ pane: 'p1' }),
       toggleFullscreen: () => { fsToggled += 1 },
     }
     const nav = createRightbarNav(host, { openSession: () => {} }, () => {})
-    nav.openSessionFinal(/** @type {any} */ ('s1'), 'drt_a/final/v1.md', { preferFullscreen: true })
+    nav.openSessionFinal(SessionId('s1'), 'drt_a/final/v1.md', { preferFullscreen: true })
     assert.equal(fsToggled, 1, '宽视口首次打开报告应单次进入宽幕全屏')
-    nav.openSessionFinal(/** @type {any} */ ('s1'), 'drt_a/final/v1.md', { preferFullscreen: true })
+    nav.openSessionFinal(SessionId('s1'), 'drt_a/final/v1.md', { preferFullscreen: true })
     assert.equal(fsToggled, 1, '主权铁律②：同一报告重复打开不得再次强拉全屏')
 
     // 窄视口 <1024px 不强拉全屏
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: 900 })
-    nav.openSessionFinal(/** @type {any} */ ('s1'), 'drt_b/final/v1.md', { preferFullscreen: true })
+    nav.openSessionFinal(SessionId('s1'), 'drt_b/final/v1.md', { preferFullscreen: true })
     assert.equal(fsToggled, 1, '窄视口不得自动强拉全屏')
     assert.equal(resources.length, 3)
     nav.dispose()
@@ -385,19 +415,18 @@ test('S2 真组件集成：ResearchFinalTab 稀疏版本账（v1/v3）切换零�
       },
     },
   })
-  const props = /** @type {any} */ ({
-    sessionId: 's-ver',
+  const props = stubAs<ResearchFinalTabProps>({
+    sessionId: SessionId('s-ver'),
     t: tUiZh,
-    useTabInfo: () => ({
-      sidebar: { fullscreen: false },
-      tab: {
-        navigation: { address: 'dsh-resource://file/session/s-ver/drt_ver/final/v3.md' },
+    useTabInfo: () => stubAs<SidebarRightTabInfo>({
+      sidebar: stubAs<SidebarRightTabInfo['sidebar']>({ fullscreen: false }),
+      tab: stubAs<SidebarRightTabInfo['tab']>({
+        navigation: stubAs<SidebarRightTabInfo['tab']['navigation']>({ address: 'dsh-resource://file/session/s-ver/drt_ver/final/v3.md' }),
         visible: true,
-        actions: { openTab: () => {}, openResource: () => {} },
-      },
+        actions: stubAs<SidebarRightTabInfo['tab']['actions']>({ openTab: () => {}, openResource: () => {} }),
+      }),
     }),
     runSource: () => run.source,
-    visible: true,
   })
   const { container } = render(createElement(ResearchFinalTab, props))
   await flushUi(act)
@@ -424,32 +453,31 @@ test('S2 真组件集成：ResearchStatusTab 嵌入推理脉络切回后不丢�
     },
   })
   let followCalls = 0
-  /** @type {(() => void) | null} */
-  let boundRefresh = null
-  const bindCommands = (/** @type {{ refresh: () => void }} */ cmds) => {
+  let boundRefresh: (() => void) | null = null
+  const bindCommands = (cmds: { refresh: () => void }): (() => void) => {
     boundRefresh = cmds.refresh
     return () => { boundRefresh = null }
   }
-  const tabInfo = {
-    sidebar: { fullscreen: false },
-    tab: { actions: { bindCommands } },
-  }
-  /** @param {string} _sid @param {AbortSignal} signal */
-  async function* follow(_sid, signal) {
+  const tabInfo = stubAs<SidebarRightTabInfo>({
+    sidebar: stubAs<SidebarRightTabInfo['sidebar']>({ fullscreen: false }),
+    tab: stubAs<SidebarRightTabInfo['tab']>({ actions: stubAs<SidebarRightTabInfo['tab']['actions']>({ bindCommands }) }),
+  })
+  async function* follow(_sid: FollowTarget, signal: AbortSignal): AsyncGenerator<JournalFrame> {
     followCalls += 1
     if (followCalls > 20) return
     yield {
       kind: 'history',
       events: [toolCall({ name: 'write', callId: 'c1', arguments: { path: 'drt_embed/question.md' } })],
     }
-    await new Promise((resolve) => {
-      if (signal.aborted) resolve(undefined)
-      else signal.addEventListener('abort', () => resolve(undefined), { once: true })
+    await new Promise<void>((resolve) => {
+      if (signal.aborted) resolve()
+      else signal.addEventListener('abort', () =>{  resolve() }, { once: true })
     })
   }
   const stableRunSource = () => run.source
-  /** @param {import('../../../packages/deep-research-pack/src/client/contract/status-types.ts').EmbeddedGraphTabSlotProps} slotProps */
-  const renderGraphTab = ({ runtimeProps, onRegisterRefresh, focusNodeId, focusRevision }) => createElement(ResearchGraphTab, /** @type {any} */ ({
+  const renderGraphTab = (
+    { runtimeProps, onRegisterRefresh, focusNodeId, focusRevision }: EmbeddedGraphTabSlotProps,
+  ) => createElement(ResearchGraphTab, stubAs<ResearchGraphTabProps>({
     ...runtimeProps,
     runSource: stableRunSource,
     follow,
@@ -458,18 +486,17 @@ test('S2 真组件集成：ResearchStatusTab 嵌入推理脉络切回后不丢�
     focusNodeId,
     focusRevision,
   }))
-  const makeProps = (/** @type {number} */ tick) => /** @type {any} */ ({
-    sessionId: 's-embed',
+  const makeProps = (tick: number): ResearchStatusTabProps & { readonly 'data-tick'?: number } => stubAs<ResearchStatusTabProps & { readonly 'data-tick'?: number }>({
+    sessionId: SessionId('s-embed'),
     t: tUiZh,
     follow,
     runSource: stableRunSource,
     renderGraphTab,
     openFinal: () => {},
-    useSession: (/** @type {(s: any) => any} */ sel) => sel({}),
-    useSessions: (/** @type {(s: any) => any} */ sel) => sel({ projectionsBySession: {} }),
-    useSessionStatus: (/** @type {(s: any) => any} */ sel) => sel(new Map()),
+    useSession: sel => sel(stubAs<SessionSnapshot>({})),
+    useSessions: sel => sel(stubAs<SessionListState>({ projectionsBySession: {} })),
+    useSessionStatus: sel => sel(stubAs<SessionStatusMap>(new Map())),
     useTabInfo: () => tabInfo,
-    visible: true,
     'data-tick': tick,
   })
   const view = render(createElement(ResearchStatusTab, makeProps(1)))
@@ -496,16 +523,14 @@ test('S2 真组件集成：ResearchStatusTab 嵌入推理脉络切回后不丢�
 })
 
 test('S2 Act 2A 继承研究基线：纯自动态静默返回 null，有生效默认/方法时淡雅展示真实基线', () => {
-  /** @type {import('../../../packages/deep-research-pack/src/client/defaults/store.ts').DefaultsSnapshot} */
-  const autoSnap = {
+  const autoSnap: DefaultsSnapshot = {
     phase: 'ready', value: { schema: 1, revision: 0 }, problems: [], warnings: [],
     methodDefault: null, methodConflict: false, methodRead: 'absent', revision: 0, pending: false, outcome: null,
   }
   assert.deepEqual(inheritedBaselineItemsOf(null, tUiZh), [])
   assert.deepEqual(inheritedBaselineItemsOf(autoSnap, tUiZh), [])
 
-  /** @type {import('../../../packages/deep-research-pack/src/client/defaults/store.ts').DefaultsSnapshot} */
-  const configuredSnap = {
+  const configuredSnap: DefaultsSnapshot = {
     ...autoSnap,
     methodDefault: '方案比较',
     methodRead: 'ok',
@@ -514,8 +539,7 @@ test('S2 Act 2A 继承研究基线：纯自动态静默返回 null，有生效�
   const items = inheritedBaselineItemsOf(configuredSnap, tUiZh)
   assert.ok(items.includes('方案比较') && items.includes('深度档') && items.includes('管理层'))
 
-  /** @param {import('../../../packages/deep-research-pack/src/client/defaults/store.ts').DefaultsSnapshot} snap */
-  const makeStore = (snap) => /** @type {import('../../../packages/deep-research-pack/src/client/defaults/store.ts').DefaultsStore} */ ({
+  const makeStore = (snap: DefaultsSnapshot): DefaultsStore => ({
     subscribe: () => () => {},
     getSnapshot: () => snap,
     refresh: async () => {},
@@ -527,7 +551,7 @@ test('S2 Act 2A 继承研究基线：纯自动态静默返回 null，有生效�
 
   const quietView = render(createElement(InheritedBaselineCard, {
     store: makeStore(autoSnap),
-    sessionId: /** @type {any} */ ('s-2a-auto'),
+    sessionId: SessionId('s-2a-auto'),
     t: tUiZh,
   }))
   assert.equal(quietView.container.querySelector('[data-testid="status-inherited-baseline"]') === null, true, '纯自动态 2A 右栏保持静默')
@@ -535,7 +559,7 @@ test('S2 Act 2A 继承研究基线：纯自动态静默返回 null，有生效�
 
   const activeView = render(createElement(InheritedBaselineCard, {
     store: makeStore(configuredSnap),
-    sessionId: /** @type {any} */ ('s-2a-active'),
+    sessionId: SessionId('s-2a-active'),
     t: tUiZh,
   }))
   const card = activeView.container.querySelector('[data-testid="status-inherited-baseline"]')
@@ -558,9 +582,8 @@ test('S2 Act 4A HITL2 单次自动直达预审终稿：历史回放不反抢、�
   Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1280 })
   try {
     // ① 历史会话一挂载即处于 HITL2：绝不反抢用户主动打开的状态页签
-    /** @type {string[]} */
-    const openedHistorical = []
-    async function* historicalHitl2Follow() {
+    const openedHistorical: string[] = []
+    async function* historicalHitl2Follow(): AsyncGenerator<JournalFrame> {
       yield {
         kind: 'history',
         events: [
@@ -568,37 +591,34 @@ test('S2 Act 4A HITL2 单次自动直达预审终稿：历史回放不反抢、�
           toolCall({ name: 'ask_user_question', callId: 'ask-hist', arguments: { questions: [{ header: '交付审阅', question: '请审阅终稿', options: [{ label: '按现稿定稿' }] }] }, time: 1000 }),
         ],
       }
-      await new Promise(() => {})
+      await new Promise<never>(() => {})
     }
-    render(createElement(ResearchStatusTab, /** @type {any} */ ({
-      sessionId: 's-hist',
+    render(createElement(ResearchStatusTab, stubAs<ResearchStatusTabProps>({
+      sessionId: SessionId('s-hist'),
       t: tUiZh,
       follow: historicalHitl2Follow,
       runSource: () => run.source,
       openFinal: (_sid, path) => { openedHistorical.push(path) },
       revealStatusTab: () => {},
-      useSession: (/** @type {(s: any) => any} */ sel) => sel({}),
-      useSessions: (/** @type {(s: any) => any} */ sel) => sel({ projectionsBySession: {} }),
-      useSessionStatus: (/** @type {(s: any) => any} */ sel) => sel(new Map()),
-      visible: true,
+      useSession: sel => sel(stubAs<SessionSnapshot>({})),
+      useSessions: sel => sel(stubAs<SessionListState>({ projectionsBySession: {} })),
+      useSessionStatus: sel => sel(stubAs<SessionStatusMap>(new Map())),
     })))
     await flushUi(act)
     assert.deepEqual(openedHistorical, [], '历史会话打开处于 HITL2 时不得反抢状态页签')
     cleanup()
 
     // ② 实时推进：先处于非 HITL2 稳态 → 实时跃迁进入 HITL2 自动开 1 次 → 回落后再进入 v2 HITL2 可再触发 1 次
-    /** @type {string[]} */
-    const openedLive = []
-    /** @type {Array<(frame: any) => void>} */
-    const pushers = []
-    async function* liveFollow(_sid, signal) {
+    const openedLive: string[] = []
+    const pushers: Array<(frame: JournalFrame) => void> = []
+    async function* liveFollow(_sid: FollowTarget, signal: AbortSignal): AsyncGenerator<JournalFrame> {
       yield {
         kind: 'history',
         events: [toolCall({ name: 'write', callId: 'w2', arguments: { path: 'drt_hitl2/question.md' } })],
       }
       while (!signal.aborted) {
-        const nextFrame = await new Promise((resolve) => {
-          const onAbort = () => resolve(null)
+        const nextFrame = await new Promise<JournalFrame | null>((resolve) => {
+          const onAbort = () =>{  resolve(null) }
           signal.addEventListener('abort', onAbort, { once: true })
           pushers.push((frame) => {
             signal.removeEventListener('abort', onAbort)
@@ -609,23 +629,22 @@ test('S2 Act 4A HITL2 单次自动直达预审终稿：历史回放不反抢、�
         yield nextFrame
       }
     }
-    const pushEvent = async (/** @type {any} */ event) => {
+    const pushEvent = async (event: unknown): Promise<void> => {
       const fn = pushers.shift()
       assert.ok(fn !== undefined, 'liveFollow 应等待下一帧')
       fn({ kind: 'event', event })
       await flushUi(act)
     }
-    render(createElement(ResearchStatusTab, /** @type {any} */ ({
-      sessionId: 's-live',
+    render(createElement(ResearchStatusTab, stubAs<ResearchStatusTabProps>({
+      sessionId: SessionId('s-live'),
       t: tUiZh,
       follow: liveFollow,
       runSource: () => run.source,
       openFinal: (_sid, path) => { openedLive.push(path) },
       revealStatusTab: () => {},
-      useSession: (/** @type {(s: any) => any} */ sel) => sel({}),
-      useSessions: (/** @type {(s: any) => any} */ sel) => sel({ projectionsBySession: {} }),
-      useSessionStatus: (/** @type {(s: any) => any} */ sel) => sel(new Map()),
-      visible: true,
+      useSession: sel => sel(stubAs<SessionSnapshot>({})),
+      useSessions: sel => sel(stubAs<SessionListState>({ projectionsBySession: {} })),
+      useSessionStatus: sel => sel(stubAs<SessionStatusMap>(new Map())),
     })))
     await flushUi(act)
     assert.deepEqual(openedLive, [])
@@ -641,20 +660,18 @@ test('S2 Act 4A HITL2 单次自动直达预审终稿：历史回放不反抢、�
 
     // ③ 窄屏 <768px：即使实时跃迁进入 HITL2 也必须让路不抢占决策卡
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: 640 })
-    /** @type {string[]} */
-    const openedNarrow = []
+    const openedNarrow: string[] = []
     pushers.length = 0
-    render(createElement(ResearchStatusTab, /** @type {any} */ ({
-      sessionId: 's-narrow',
+    render(createElement(ResearchStatusTab, stubAs<ResearchStatusTabProps>({
+      sessionId: SessionId('s-narrow'),
       t: tUiZh,
       follow: liveFollow,
       runSource: () => run.source,
       openFinal: (_sid, path) => { openedNarrow.push(path) },
       revealStatusTab: () => {},
-      useSession: (/** @type {(s: any) => any} */ sel) => sel({}),
-      useSessions: (/** @type {(s: any) => any} */ sel) => sel({ projectionsBySession: {} }),
-      useSessionStatus: (/** @type {(s: any) => any} */ sel) => sel(new Map()),
-      visible: true,
+      useSession: sel => sel(stubAs<SessionSnapshot>({})),
+      useSessions: sel => sel(stubAs<SessionListState>({ projectionsBySession: {} })),
+      useSessionStatus: sel => sel(stubAs<SessionStatusMap>(new Map())),
     })))
     await flushUi(act)
     await pushEvent(toolCall({ name: 'ask_user_question', callId: 'ask-narrow', arguments: { questions: [{ header: '交付审阅', question: '窄屏审阅', options: [{ label: '按现稿定稿' }] }] }, time: 4000 }))
@@ -666,9 +683,9 @@ test('S2 Act 4A HITL2 单次自动直达预审终稿：历史回放不反抢、�
 
 test('S3 空间主权属性测试（fast-check）：随机交错报告打开/问卡挂起/视口缩放/全屏状态恒守主权铁律 1 & 2', () => {
   const origInnerWidth = window.innerWidth
-  /** @typedef {'openA' | 'openB' | 'toggleQuestion' | 'wide' | 'narrow' | 'toggleFsDom' | 'revealGraph'} NavOp */
-  const opArb = fc.constantFrom(
-    /** @type {NavOp} */ ('openA'),
+  type NavOp = 'openA' | 'openB' | 'toggleQuestion' | 'wide' | 'narrow' | 'toggleFsDom' | 'revealGraph'
+  const opArb = fc.constantFrom<NavOp>(
+    'openA',
     'openB',
     'toggleQuestion',
     'wide',
@@ -682,8 +699,7 @@ test('S3 空间主权属性测试（fast-check）：随机交错报告打开/问
         let viewport = 1280
         let questionVisible = false
         let alreadyFs = false
-        /** @type {string | null} */
-        let expectedLastKey = null
+        let expectedLastKey: string | null = null
         let toggleCount = 0
 
         const qEl = document.createElement('div')
@@ -691,7 +707,7 @@ test('S3 空间主权属性测试（fast-check）：随机交错报告打开/问
         const fsEl = document.createElement('div')
         fsEl.setAttribute('data-sidebar-right-panel', 'fullscreen')
 
-        const host = {
+        const host: SidebarRightResourceHost & { commandTarget: () => { pane: string }; toggleFullscreen: () => void } = {
           mounted: { getSnapshot: () => 's1', subscribe: () => () => {} },
           isExpanded: () => true,
           toggleExpanded: () => {},
@@ -728,8 +744,8 @@ test('S3 空间主权属性测试（fast-check）：随机交错报告打开/问
               const path = op === 'openA' ? 'drt_a/final/v1.md' : 'drt_b/final/v1.md'
               const key = `s1:${path}`
               const before = toggleCount
-              nav.openSessionFinal(/** @type {any} */ ('s1'), path, { preferFullscreen: true })
-              const shouldTrigger = expectedLastKey !== key && viewport >= 1024 && !alreadyFs && !questionVisible
+              nav.openSessionFinal(SessionId('s1'), path, { preferFullscreen: true })
+              const shouldTrigger: boolean = expectedLastKey !== key && viewport >= 1024 && !alreadyFs && !questionVisible
               assert.equal(toggleCount - before, shouldTrigger ? 1 : 0, `违背主权不变量 op=${op} vp=${viewport} q=${questionVisible} fs=${alreadyFs}`)
               if (shouldTrigger) expectedLastKey = key
             }
@@ -748,16 +764,15 @@ test('S3 空间主权属性测试（fast-check）：随机交错报告打开/问
 })
 
 test('S3 官方引导页替代组件：ResearchGuideTab 渲染三步研究节奏并通过 openGuideReplacementTab 以 replaceTab 切换状态与底层文件', () => {
-  /** @type {Array<{ kind: string; opts: unknown }>} */
-  const calls = []
-  const view = render(createElement(ResearchGuideTab, /** @type {any} */ ({
+  const calls: Array<{ kind: string; opts: unknown }> = []
+  const view = render(createElement(ResearchGuideTab, stubAs<ResearchGuideTabProps>({
     t: tUiZh,
-    useTabInfo: () => ({
-      tab: {
-        actions: {
-          openTab: (/** @type {string} */ kind, /** @type {unknown} */ opts) => { calls.push({ kind, opts }) },
-        },
-      },
+    useTabInfo: () => stubAs<SidebarRightTabInfo>({
+      tab: stubAs<SidebarRightTabInfo['tab']>({
+        actions: stubAs<SidebarRightTabInfo['tab']['actions']>({
+          openTab: (kind, opts) => { calls.push({ kind, opts }) },
+        }),
+      }),
     }),
   })))
   assert.ok(view.container.querySelector('[data-testid="deep-research-guide"]') !== null)
@@ -787,20 +802,24 @@ test('BUG-716 DockKit 浮动窗：状态与证据页签均不受 tab.sidebar.ful
   })
   let toggleCalls = 0
   try {
-    const evView = render(createElement(ResearchEvidenceTab, /** @type {any} */ ({
-      sessionId: 's1',
+    const evView = render(createElement(ResearchEvidenceTab, stubAs<ResearchEvidenceTabProps & { readonly inputActions?: InputActions }>({
+      sessionId: SessionId('s1'),
       t: tZh,
-      useTabInfo: () => ({
-        sidebar: { fullscreen: true },
-        panel: { isFloating: true },
-        tab: {
-          navigation: { address: 'dsh-resource://file/session/s1/drt_float/evidence/e1.md' },
+      useTabInfo: () => stubAs<SidebarRightTabInfo>({
+        sidebar: stubAs<SidebarRightTabInfo['sidebar']>({ fullscreen: true }),
+        panel: stubAs<SidebarRightTabInfo['panel']>({ isFloating: true }),
+        tab: stubAs<SidebarRightTabInfo['tab']>({
+          navigation: stubAs<SidebarRightTabInfo['tab']['navigation']>({ address: 'dsh-resource://file/session/s1/drt_float/evidence/e1.md' }),
           visible: true,
-          actions: { openTab: () => {}, bindCommands: () => () => {} },
-        },
+          actions: stubAs<SidebarRightTabInfo['tab']['actions']>({ openTab: () => {}, bindCommands: () => () => {} }),
+        }),
       }),
       runSource: () => run.source,
-      inputActions: { captureInsertion: () => ({}), insertText: () => true, setDraft: () => {} },
+      inputActions: stubAs<InputActions>({
+        captureInsertion: () => stubAs<ReturnType<InputActions['captureInsertion']>>({}),
+        insertText: () => true,
+        setDraft: () => {},
+      }),
       toggleFullscreen: () => { toggleCalls += 1 },
     })))
     await flushUi(act)
@@ -811,22 +830,24 @@ test('BUG-716 DockKit 浮动窗：状态与证据页签均不受 tab.sidebar.ful
     assert.equal(toggleCalls, 0, 'BUG-716：浮动证据窗插入引用不得误调底层停靠侧栏 toggleFullscreen')
     cleanup()
 
-    const emptyFollow = async function* () {
+    const emptyFollow = async function* (): AsyncGenerator<JournalFrame> {
       yield {
         kind: 'history',
         events: [{ type: 'tool/call', seq: 1, data: { name: 'ask_user_question', arguments: '{}' } }],
       }
     }
-    const statusView = render(createElement(ResearchStatusTab, /** @type {any} */ ({
-      sessionId: 's1',
+    const statusView = render(createElement(ResearchStatusTab, stubAs<ResearchStatusTabProps>({
+      sessionId: SessionId('s1'),
       t: tZh,
       follow: emptyFollow,
-      useSession: (sel) => sel({}),
-      useSessions: (sel) => sel({ byId: {}, projectionsBySession: {} }),
-      useTabInfo: () => ({
-        sidebar: { fullscreen: true },
-        panel: { isFloating: true },
-        tab: { actions: { bindCommands: () => () => {} } },
+      useSession: sel => sel(stubAs<SessionSnapshot>({})),
+      useSessions: sel => sel(stubAs<SessionListState>({ byId: {}, projectionsBySession: {} })),
+      useTabInfo: () => stubAs<SidebarRightTabInfo>({
+        sidebar: stubAs<SidebarRightTabInfo['sidebar']>({ fullscreen: true }),
+        panel: stubAs<SidebarRightTabInfo['panel']>({ isFloating: true }),
+        tab: stubAs<SidebarRightTabInfo['tab']>({
+          actions: stubAs<SidebarRightTabInfo['tab']['actions']>({ bindCommands: () => () => {} }),
+        }),
       }),
       runSource: () => run.source,
       toggleFullscreen: () => { toggleCalls += 1 },

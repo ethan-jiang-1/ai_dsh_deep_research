@@ -105,7 +105,7 @@ function hostFreeMB() {
 }
 
 {
-  const startupHost = { load1: Number(loadavg()[0].toFixed(2)), freeMB: hostFreeMB(), cpuCount: cpus().length }
+  const startupHost = { load1: Number(loadavg()[0].toFixed(2)), freeMB: hostFreeMB() ?? undefined, cpuCount: cpus().length }
   const startupHealth = classifyHostHealth(startupHost)
   if (shouldSkipClientLoadStartup(startupHealth) && process.env.DSH_CLIENT_LOAD_ALLOW_UNHEALTHY !== '1') {
     console.error(`client-load.entry: NOT-RUN — 主机内存不足或未知（${startupHealth.reasons.join('；')}）\n${HOST_HEALTH_HINT}`)
@@ -190,6 +190,10 @@ let artifactsSaved = null
 /** @type {{ reasons?: string[] } | null} */
 let lastHostHealth = null
 
+/**
+ * @param {string} status
+ * @param {string | null} [dir]
+ */
 const writeLatest = (status, dir = null) => {
   try { mkdirSync(dirname(LATEST), { recursive: true }); writeFileSync(LATEST, JSON.stringify({ at: new Date().toISOString(), status, dir, failures: failures.slice(0, 8), skipped: skipped.slice(0, 8) }, null, 2)) } catch { /* ignore */ }
 }
@@ -202,7 +206,7 @@ const saveArtifacts = async (reason, extra = {}) => {
     await page.screenshot({ path: join(dir, 'page.png'), fullPage: true }).catch(() => {})
     writeFileSync(join(dir, 'page.html'), await page.content().catch(() => ''))
     writeFileSync(join(dir, 'console.txt'), consoleErrors.join('\n'))
-    const host = { load1: Number(loadavg()[0].toFixed(2)), freeMB: hostFreeMB(), cpuCount: cpus().length }
+    const host = { load1: Number(loadavg()[0].toFixed(2)), freeMB: hostFreeMB() ?? undefined, cpuCount: cpus().length }
     lastHostHealth = { ...host, ...classifyHostHealth(host) }
     writeFileSync(join(dir, 'meta.json'), JSON.stringify({ reason, at: new Date().toISOString(), failures, skipped, url: page.url(), lastStep, httpFailures, extra, consoleErrors, pageErrors, host: lastHostHealth }, null, 2))
     artifactsSaved = dir
@@ -481,7 +485,7 @@ try {
       step(hubTabCount === 2, 'V5.5 全局研究工作台收口为两段（全部研究智库 / 研究打法与偏好）', `tabs=${hubTabCount}`)
       await auditHubMethodsTab(page, {
         workspacePath,
-        seed,
+        seed: seed !== null ? seed.fixtureDir : null,
         methodSelectors: COCKPIT_HOST_OVERRIDE_SELECTORS['method-library'],
         waitForJsonFile,
         step,

@@ -1,6 +1,6 @@
 // note-owner.mjs — Agent Note 承接边纯判据（2026-11-30 C3/C6；2026-12-04 对称扩至 notes/rejected/）。
 //
-// 为什么单列纯模块：让 `c-notes.mjs` 门禁与 `tests/checks/repo/note-owner.test.mjs` 共用同一套判定核，
+// 为什么单列纯模块：让 `c-notes.mjs` 门禁与 `tests/checks/repo/note-owner.test.ts` 共用同一套判定核，
 // 不依赖真盘即可跑正/反/坏输入变异矩阵（D51/D52）。
 //
 // 两条规则：

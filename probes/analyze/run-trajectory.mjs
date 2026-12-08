@@ -29,7 +29,23 @@ import { readZstdText } from '../../checks/lib/shared/zstd-read.mjs'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const argv = process.argv.slice(2)
-const opt = (name, fallback = undefined) => {
+/**
+ * @overload
+ * @param {string} name
+ * @returns {string | undefined}
+ */
+/**
+ * @overload
+ * @param {string} name
+ * @param {string} fallback
+ * @returns {string}
+ */
+/**
+ * @param {string} name
+ * @param {string} [fallback]
+ * @returns {string | undefined}
+ */
+function opt(name, fallback = undefined) {
   const i = argv.indexOf(name)
   return i >= 0 && argv[i + 1] !== undefined ? argv[i + 1] : fallback
 }
@@ -37,7 +53,9 @@ const flag = (name) => argv.includes(name)
 const VALUE_FLAGS = new Set(['--dir', '--bundle', '--web-log', '--sessions', '--group'])
 const positional = argv.find((a, idx) => !a.startsWith('--') && !VALUE_FLAGS.has(argv[idx - 1] ?? ''))
 
-if (flag('--help') || (positional === undefined && opt('--dir') === undefined)) {
+const dirArg = opt('--dir')
+
+if (flag('--help') || (positional === undefined && dirArg === undefined)) {
   console.error('run-trajectory: 用法 node probes/analyze/run-trajectory.mjs <bundle|leadSessionId> [--web-log <path>] [--sessions <dir>] [--group <子串>] [--json|--markdown] | --dir <export-dir> [--bundle <dir>] [--json|--markdown]')
   process.exit(2)
 }
@@ -105,16 +123,17 @@ function collectLogsInDir(dir) {
   return out
 }
 
-let bundleDir = opt('--bundle') ? resolve(opt('--bundle')) : null
+const bundleArg = opt('--bundle')
+let bundleDir = bundleArg ? resolve(bundleArg) : null
 let rootSessionId = null
 /** @type {Array<{ sessionId: string, logPath: string }>} */
 let candidateLogs = []
 /** @type {string[]} */
 let extraCandidateIds = []
-const isDirMode = opt('--dir') !== undefined
+const isDirMode = dirArg !== undefined
 
-if (isDirMode) {
-  const exportDir = resolve(opt('--dir'))
+if (dirArg !== undefined) {
+  const exportDir = resolve(dirArg)
   if (!existsSync(exportDir) || !statSync(exportDir).isDirectory()) {
     console.error(`run-trajectory: --dir 不存在或不是目录：${exportDir}`)
     process.exit(2)
@@ -125,6 +144,7 @@ if (isDirMode) {
     process.exit(2)
   }
 } else {
+  if (positional === undefined) process.exit(2)
   const home = process.env.DSH_HOME ? resolve(process.env.DSH_HOME) : join(ROOT, 'runtime', 'harness-home')
   const sessionsRoot = resolve(opt('--sessions', join(home, 'sessions')))
   const groupSub = opt('--group', defaultGroupSubstring() ?? 'research-workspace')
@@ -148,7 +168,7 @@ if (isDirMode) {
     )
     const bound = sessionsOfBundleCached(sessionsRoot, basename(maybeDir), {
       roots: [groupDir],
-      readLog: (p) => { const r = readZstdText(p); return r.ok ? r.text : '' },
+      readLog: (p) => { const r = readZstdText(p); return r.ok && r.text !== null ? r.text : '' },
       cachePath,
       useCache: !flag('--no-cache'),
     })
@@ -213,9 +233,10 @@ if (!rootParsed.readable) {
   process.exit(2)
 }
 
-/** @type {Array<{ sessionId: string, events: any[], missing?: boolean }>} */
+/** @type {Array<{ sessionId: string, events: Array<Record<string, unknown>>, missing?: boolean }>} */
 const treeSessions = [{ sessionId: rootEntry.sessionId, events: rootParsed.events }]
 const visited = new Set([normalizeSessionId(rootEntry.sessionId)])
+/** @type {Array<Array<Record<string, unknown>>>} */
 const queue = [rootParsed.events]
 const parsedCache = new Map([[normalizeSessionId(rootEntry.sessionId), rootParsed]])
 
@@ -250,6 +271,7 @@ const fallbackPool = isDirMode
 
 while (queue.length > 0) {
   const curEvents = queue.shift()
+  if (curEvents === undefined) continue
   for (const childId of discoverExplicitChildSessionIds(curEvents, rootEntry.sessionId)) {
     if (visited.has(childId)) continue
     if (!byNormId.has(childId)) {

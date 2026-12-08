@@ -4,15 +4,15 @@
 // 「忽略目录」例红。
 // 负例留证 2026-11-14：BUG-174 / BUG-181——把 artifactFreshness 的 mtime 比较反过来或删掉
 //   build-manifest 文件集/哈希校验 → 旧 tarball 与删源文件例假绿；还原 → 绿。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { artifactFileSetProblems, artifactFreshness, newestMtimeIn, sourceFiles, writeBuildManifest } from '../../../checks/lib/shared/artifact-freshness.mjs'
 
-const at = (iso) => new Date(iso)
-const touch = (path, iso) => utimesSync(path, at(iso), at(iso))
+const at = (iso: string): Date => new Date(iso)
+const touch = (path: string, iso: string): void =>{  utimesSync(path, at(iso), at(iso)) }
 
 test('artifactFreshness：产物不早于源/构建 = fresh；旧产物 = stale 并点名路径（BUG-174）', () => {
   const dir = mkdtempSync(join(tmpdir(), 'artifact-freshness-'))
@@ -139,7 +139,10 @@ test('EXP-063 newestMtimeIn / sourceFiles：悬空软链与目录环软链用 ls
     writeFileSync(join(src, 'a.ts'), 'export const a = 1\n')
     symlinkSync(join(dir, 'does-not-exist'), join(src, 'dangling'))
     symlinkSync(src, join(src, 'loop'))
-    assert.equal(sourceFiles([src]).filter((p) => p.endsWith('a.ts')).length, 1, '悬空软链不得让 sourceFiles 返回空')
+    const rawFiles: unknown = sourceFiles([src])
+    assert.ok(Array.isArray(rawFiles))
+    const tsFiles = rawFiles.filter((p: unknown): p is string => typeof p === 'string' && p.endsWith('a.ts'))
+    assert.equal(tsFiles.length, 1, '悬空软链不得让 sourceFiles 返回空')
     assert.ok(newestMtimeIn([src]) !== null, '悬空/循环软链不得让 newestMtimeIn 返回 null')
   } finally {
     rmSync(dir, { recursive: true, force: true })

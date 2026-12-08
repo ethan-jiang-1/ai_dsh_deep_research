@@ -8,15 +8,21 @@
 //   1. 删除当前选中工作区或退化为单工作区后，共享 selectedWorkspacePath 必须复位为 null（永不残留幽灵路径锁死 Hub，BUG-614）；
 //   2. Hub 激活（真实 LayoutController.panelInfo）且离页守卫阻止时，全路径快捷键与 startResearch 绝不能绕过离页守卫（BUG-532/533/613）；
 //   3. 归档当前会话触发安全落点回调且撤销后状态一致，无死屏残留（BUG-515）。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { createElement, useSyncExternalStore } from 'react'
 import fc from 'fast-check'
-import { loadRtl, makeTranslator } from '../client-dom-helpers.mjs'
+import { brandString } from '@deepseek-ai/dsh-brand'
+import { SessionId } from '@deepseek-ai/dsh-session/types'
+import type { SessionListState, SessionSummary } from '@deepseek-ai/dsh-api-session-controller/client'
+import type { WorkspaceId, WorkspaceSnapshot, WorkspaceView } from '@deepseek-ai/dsh-api-workspace-controller/client'
+import type { ILayout, MainPanelId } from '@deepseek-ai/dsh-client-ui-layout/client'
+import type { ShortcutCatalogEntry, ShortcutCommandId } from '@deepseek-ai/dsh-client-shortcuts/client'
+import { loadRtl, makeTranslator } from '../client-dom-helpers.ts'
 import { createDshClientBench } from '../dsh-client-bench-helpers.ts'
 import { zh } from '../../../packages/deep-research-pack/src/client/locales.ts'
 import { registerResearchSidebar } from '../../../packages/deep-research-pack/src/client/sidebar/research-sidebar-wiring.ts'
-import { ResearchSidebarBrowser } from '../../../packages/deep-research-pack/src/client/sidebar/ResearchSidebarBrowser.tsx'
+import { ResearchSidebarBrowser, type ResearchSidebarBrowserProps } from '../../../packages/deep-research-pack/src/client/sidebar/ResearchSidebarBrowser.tsx'
 import { createHubNavControl } from '../../../packages/deep-research-pack/src/client/contract/rightbar-nav.ts'
 import {
   archivedSessionSetOf,
@@ -30,23 +36,82 @@ import {
   RESEARCH_SIDEBAR_WORKSPACES_SLOT,
 } from '../../../packages/deep-research-pack/src/client/contract/keys.ts'
 
-/** @typedef {import('../../../vendor/dsh/packages/client/ui-layout/src/client/service.ts').MainPanelId} MainPanelId */
+function stubAs<T>(partial: Partial<T>): T {
+  return partial as T
+}
 
-const tZh = makeTranslator(zh)
+function wrapTranslator(table: Readonly<Record<string, string>>): (key: string, params?: Record<string, unknown>) => string {
+  const base = makeTranslator({ ...table })
+  return (key: string, params?: Record<string, unknown>): string => {
+    if (params === undefined) return base(key)
+    const narrowed: Record<string, string | number> = {}
+    for (const [k, v] of Object.entries(params)) {
+      narrowed[k] = typeof v === 'string' || typeof v === 'number' ? v : String(v)
+    }
+    return base(key, narrowed)
+  }
+}
+
+interface InjectedSidebarControls {
+  readonly onSelectWorkspacePath: (next: string | null) => void
+  readonly hooks: {
+    readonly renameRequests: { readonly getSnapshot: () => number }
+    readonly archiveRequests: { readonly getSnapshot: () => number }
+  }
+}
+
+function isSnapshotGetter(value: unknown): value is { readonly getSnapshot: () => number } {
+  return typeof value === 'object' && value !== null && 'getSnapshot' in value && typeof value.getSnapshot === 'function'
+}
+
+function isSelectPath(value: unknown): value is (next: string | null) => void {
+  return typeof value === 'function'
+}
+
+function readInjectedControls(raw: Record<string, unknown> | undefined): InjectedSidebarControls {
+  assert.ok(raw !== undefined)
+  const onSelectWorkspacePath = raw['onSelectWorkspacePath']
+  assert.ok(isSelectPath(onSelectWorkspacePath))
+  const hooks = raw['hooks']
+  assert.ok(typeof hooks === 'object' && hooks !== null && 'renameRequests' in hooks && 'archiveRequests' in hooks)
+  const renameRequests = hooks.renameRequests
+  const archiveRequests = hooks.archiveRequests
+  assert.ok(isSnapshotGetter(renameRequests) && isSnapshotGetter(archiveRequests))
+  return {
+    onSelectWorkspacePath,
+    hooks: { renameRequests, archiveRequests },
+  }
+}
+
+const tZh = wrapTranslator(zh)
 const NOW = Date.now()
 
-const SHORTCUTS_CATALOG = [
-  { id: 'session.new', binding: { code: 'KeyN', modifiers: ['alt', 'meta'] }, issue: null, conflicts: [], keys: ['⌥', '⌘', 'N'], aria: 'Alt+Meta+N' },
-  { id: 'session.fork', binding: { code: 'KeyF', modifiers: ['shift', 'meta'] }, issue: null, conflicts: [], keys: ['⇧', '⌘', 'F'], aria: 'Shift+Meta+F' },
-  { id: 'session.rename', binding: { code: 'KeyG', modifiers: ['alt', 'meta'] }, issue: null, conflicts: [], keys: ['⌥', '⌘', 'G'], aria: 'Alt+Meta+G' },
-  { id: 'session.archive', binding: { code: 'KeyA', modifiers: ['alt', 'meta'] }, issue: null, conflicts: [], keys: ['⌥', '⌘', 'A'], aria: 'Alt+Meta+A' },
+const SHORTCUTS_CATALOG: readonly ShortcutCatalogEntry[] = [
+  { id: brandString<ShortcutCommandId>('session.new'), label: 'New', aliases: [], binding: { code: 'KeyN', modifiers: ['alt', 'meta'] }, issue: null, modified: false, conflicts: [], keys: ['⌥', '⌘', 'N'], aria: 'Alt+Meta+N' },
+  { id: brandString<ShortcutCommandId>('session.fork'), label: 'Fork', aliases: [], binding: { code: 'KeyF', modifiers: ['shift', 'meta'] }, issue: null, modified: false, conflicts: [], keys: ['⇧', '⌘', 'F'], aria: 'Shift+Meta+F' },
+  { id: brandString<ShortcutCommandId>('session.rename'), label: 'Rename', aliases: [], binding: { code: 'KeyG', modifiers: ['alt', 'meta'] }, issue: null, modified: false, conflicts: [], keys: ['⌥', '⌘', 'G'], aria: 'Alt+Meta+G' },
+  { id: brandString<ShortcutCommandId>('session.archive'), label: 'Archive', aliases: [], binding: { code: 'KeyA', modifiers: ['alt', 'meta'] }, issue: null, modified: false, conflicts: [], keys: ['⌥', '⌘', 'A'], aria: 'Alt+Meta+A' },
 ]
+
+type CrossAction =
+  | 'selectWsA'
+  | 'selectWsB'
+  | 'selectAll'
+  | 'deleteWsB'
+  | 'restoreWsB'
+  | 'openHub'
+  | 'closeHub'
+  | 'toggleDirty'
+  | 'keyNew'
+  | 'keyFork'
+  | 'keyRename'
+  | 'keyArchive'
+  | 'archiveAndUndo'
 
 test('M3 ③ 跨面板状态机：真实 LayoutController 下工作区增删、Hub 离页守卫与快捷键交错恒定守住三条不变量', async () => {
   const rtl = await loadRtl()
-  /** @typedef {'selectWsA' | 'selectWsB' | 'selectAll' | 'deleteWsB' | 'restoreWsB' | 'openHub' | 'closeHub' | 'toggleDirty' | 'keyNew' | 'keyFork' | 'keyRename' | 'keyArchive' | 'archiveAndUndo'} CrossAction */
-  const actionArb = fc.constantFrom(
-    /** @type {CrossAction} */ ('selectWsA'),
+  const actionArb = fc.constantFrom<CrossAction>(
+    'selectWsA',
     'selectWsB',
     'selectAll',
     'deleteWsB',
@@ -64,30 +129,30 @@ test('M3 ③ 跨面板状态机：真实 LayoutController 下工作区增删、H
   let realArchiveCount = 0
   let realCurrentArchiveCount = 0
   let realRestoreCount = 0
+  const sA = SessionId('s-a')
+  const sB = SessionId('s-b')
+  const hubPanelId = brandString<MainPanelId>(RESEARCH_HUB_PANEL_ID)
 
   try {
     await fc.assert(
       fc.asyncProperty(fc.array(actionArb, { minLength: 8, maxLength: 20 }), async (actions) => {
-        const wsA = { workspaceId: 'ws-a', title: 'SpaceA', path: '/ws/a', sessionIds: ['s-a'] }
-        const wsB = { workspaceId: 'ws-b', title: 'SpaceB', path: '/ws/b', sessionIds: ['s-b'] }
+        const wsA = { workspaceId: 'ws-a', title: 'SpaceA', path: '/ws/a', sessionIds: [sA] }
+        const wsB = { workspaceId: 'ws-b', title: 'SpaceB', path: '/ws/b', sessionIds: [sB] }
         let hasWsB = true
         let hubDirty = false
-        /** @type {Array<{ cwd: string | undefined }>} */
-        const started = []
-        /** @type {string[]} */
-        const archivedIds = []
-        /** @type {string[]} */
-        const landedCwds = []
+        const started: Array<{ readonly cwd: string | undefined }> = []
+        const archivedIds: string[] = []
+        const landedCwds: string[] = []
 
         const bench = await createDshClientBench({
           mainPanels: [RESEARCH_HUB_PANEL_ID],
           initialPanelId: null,
           sessions: {
             phase: 'ready',
-            ids: ['s-a', 's-b'],
+            ids: [sA, sB],
             byId: {
-              's-a': { id: /** @type {any} */ ('s-a'), title: '研究A', blank: false, cwd: '/ws/a', retainedBy: { mainView: 1 } },
-              's-b': { id: /** @type {any} */ ('s-b'), title: '研究B', blank: false, cwd: '/ws/b' },
+              [sA]: { id: sA, title: '研究A', blank: false, cwd: '/ws/a', retainedBy: { mainView: 1 } },
+              [sB]: { id: sB, title: '研究B', blank: false, cwd: '/ws/b' },
             },
             projectionsBySession: {},
           },
@@ -99,13 +164,13 @@ test('M3 ③ 跨面板状态机：真实 LayoutController 下工作区增删、H
             state: 'idle',
             error: null,
           },
-          shortcuts: /** @type {any} */ (SHORTCUTS_CATALOG),
+          shortcuts: SHORTCUTS_CATALOG,
         })
 
-        const hubNav = createHubNavControl(bench.layout, /** @type {MainPanelId} */ (/** @type {unknown} */ (RESEARCH_HUB_PANEL_ID)))
+        const hubNav = createHubNavControl(bench.layout, hubPanelId)
         hubNav.registerHubLeaveGuard(() => !hubDirty)
 
-        const wiring = registerResearchSidebar(/** @type {any} */ (bench.ctx), {
+        const wiring = registerResearchSidebar(bench.ctx, {
           startResearch: (cwd) => { started.push({ cwd }) },
           openSession: () => {},
           openSessionFinal: () => {},
@@ -118,36 +183,64 @@ test('M3 ③ 跨面板状态机：真实 LayoutController 下工作区增删、H
         await Promise.resolve()
 
         const wsSlotEntry = bench.slots.entriesOfSlot(RESEARCH_SIDEBAR_WORKSPACES_SLOT)[0]
-        const wsInjected = /** @type {any} */ (wsSlotEntry?.inject?.())
-        assert.ok(wsInjected !== undefined && bench.workspacesState !== null && bench.shortcuts !== null)
+        const wsInjected = readInjectedControls(wsSlotEntry?.inject?.())
+        assert.ok(bench.workspacesState !== null && bench.shortcuts !== null)
         const shortcuts = bench.shortcuts
 
         const wsStateObs = bench.workspacesState
-        const useWorkspaces = (/** @type {(s: any) => any} */ sel) => sel(useSyncExternalStore(wsStateObs.subscribe, wsStateObs.getSnapshot))
-        const useSelectedWorkspacePath = (/** @type {(s: string | null) => any} */ sel) => sel(
-          useSyncExternalStore(wiring.selectedWorkspacePath.subscribe, wiring.selectedWorkspacePath.getSnapshot),
-        )
+        let cachedWsRaw: ReturnType<typeof wsStateObs.getSnapshot> | null = null
+        let cachedWsSnap: WorkspaceSnapshot | null = null
+        const getWorkspaceSnapshot = (): WorkspaceSnapshot => {
+          const raw = wsStateObs.getSnapshot()
+          if (raw === cachedWsRaw && cachedWsSnap !== null) return cachedWsSnap
+          cachedWsRaw = raw
+          const items: readonly WorkspaceView[] = raw.items.map(item => stubAs<WorkspaceView>({
+            workspaceId: brandString<WorkspaceId>(item.workspaceId ?? ''),
+            title: item.title ?? '',
+            path: item.path,
+            sessionIds: (item.sessionIds ?? []).map(id => SessionId(id)),
+          }))
+          cachedWsSnap = stubAs<WorkspaceSnapshot>({
+            items,
+            archivedSessionIds: (raw.archivedSessionIds ?? []).map(id => SessionId(id)),
+            pinnedSessionIds: (raw.pinnedSessionIds ?? []).map(id => SessionId(id)),
+            phase: raw.phase ?? 'ready',
+            state: 'idle',
+            error: null,
+          })
+          return cachedWsSnap
+        }
+        const subscribeWs = (listener: () => void) => wsStateObs.subscribe(listener)
+        const useWorkspaces: ResearchSidebarBrowserProps['useWorkspaces'] = sel =>
+          sel(useSyncExternalStore(subscribeWs, getWorkspaceSnapshot))
+        const subscribeSelectedPath = (listener: () => void) => wiring.selectedWorkspacePath.subscribe(listener)
+        const getSelectedPathSnapshot = () => wiring.selectedWorkspacePath.getSnapshot()
+        const useSelectedWorkspacePath: NonNullable<ResearchSidebarBrowserProps['useSelectedWorkspacePath']> = sel =>
+          sel(useSyncExternalStore(subscribeSelectedPath, getSelectedPathSnapshot))
+        const subscribePanelInfo = (listener: () => void) => bench.panelInfo.subscribe(listener)
+        const getPanelInfoSnapshot = () => bench.panelInfo.getSnapshot()
+        const sessionsViewState = stubAs<SessionListState>({
+          ids: [sA, sB],
+          byId: {
+            [sA]: stubAs<SessionSummary>({
+              id: sA, title: '研究A', blank: false, updatedAt: NOW - 1000, cwd: '/ws/a', retainedBy: { mainView: 1 },
+              projectionValues: { researchRun: { schemaVersion: 1, slug: 'a', phase: 'running', hitlKind: null, deliveredPath: null, updatedAt: NOW - 1000 } },
+            }),
+            [sB]: stubAs<SessionSummary>({
+              id: sB, title: '研究B', blank: false, updatedAt: NOW - 2000, cwd: '/ws/b',
+              projectionValues: { researchRun: { schemaVersion: 1, slug: 'b', phase: 'running', hitlKind: null, deliveredPath: null, updatedAt: NOW - 2000 } },
+            }),
+          },
+          projectionsBySession: {},
+        })
 
-        const browserView = rtl.render(createElement(ResearchSidebarBrowser, /** @type {any} */ ({
+        const browserView = rtl.render(createElement(ResearchSidebarBrowser, stubAs<ResearchSidebarBrowserProps>({
           wide: true,
           expandSidebar: () => {},
-          useSessions: (/** @type {(s: any) => any} */ sel) => sel({
-            ids: ['s-a', 's-b'],
-            byId: {
-              's-a': {
-                id: 's-a', title: '研究A', blank: false, updatedAt: NOW - 1000, cwd: '/ws/a', retainedBy: { mainView: 1 },
-                projectionValues: { researchRun: { schemaVersion: 1, slug: 'a', phase: 'running', hitlKind: null, deliveredPath: null, updatedAt: NOW - 1000 } },
-              },
-              's-b': {
-                id: 's-b', title: '研究B', blank: false, updatedAt: NOW - 2000, cwd: '/ws/b',
-                projectionValues: { researchRun: { schemaVersion: 1, slug: 'b', phase: 'running', hitlKind: null, deliveredPath: null, updatedAt: NOW - 2000 } },
-              },
-            },
-            projectionsBySession: {},
-          }),
+          useSessions: sel => sel(sessionsViewState),
           useWorkspaces,
-          usePanelInfo: (/** @type {(s: any) => any} */ sel) => sel(
-            useSyncExternalStore(bench.panelInfo.subscribe, bench.panelInfo.getSnapshot),
+          usePanelInfo: sel => sel(
+            useSyncExternalStore(subscribePanelInfo, getPanelInfoSnapshot),
           ),
           useSelectedWorkspacePath,
           onSelectWorkspacePath: wsInjected.onSelectWorkspacePath,
@@ -156,16 +249,16 @@ test('M3 ③ 跨面板状态机：真实 LayoutController 下工作区增删、H
           backToChat: hubNav.backToChat,
           pinSession: async () => {},
           unpinSession: async () => {},
-          archiveSession: async (/** @type {string} */ id) => {
+          archiveSession: async (id) => {
             if (!archivedIds.includes(id)) archivedIds.push(id)
             wsStateObs.set({ ...wsStateObs.getSnapshot(), archivedSessionIds: [...archivedIds] })
           },
-          unarchiveSession: async (/** @type {string} */ id) => {
+          unarchiveSession: async (id) => {
             const idx = archivedIds.indexOf(id)
             if (idx >= 0) archivedIds.splice(idx, 1)
             wsStateObs.set({ ...wsStateObs.getSnapshot(), archivedSessionIds: [...archivedIds] })
           },
-          onArchivedCurrent: (/** @type {string | undefined} */ cwd) => { landedCwds.push(cwd ?? '') },
+          onArchivedCurrent: (cwd) => { landedCwds.push(cwd ?? '') },
           renameSession: async () => {},
           promoteSession: async () => {},
           chooseWorkspace: async () => {},
@@ -247,7 +340,7 @@ test('M3 ③ 跨面板状态机：真实 LayoutController 下工作区增删、H
                   const landedBefore = landedCwds.length
                   await rtl.act(async () => { rtl.fireEvent.click(moreBtn) })
                   const archItem = [...document.querySelectorAll('[role="menu"] [role="menuitem"]')]
-                    .find((el) => el.textContent?.includes('归档'))
+                    .find(el => el.textContent?.includes('归档'))
                   assert.ok(archItem !== undefined, '会话行更多操作菜单必须提供「归档」动作')
                   await rtl.act(async () => {
                     rtl.fireEvent.click(archItem)
@@ -286,7 +379,7 @@ test('M3 ③ 跨面板状态机：真实 LayoutController 下工作区增删、H
             }
 
             // 全局跨面板不变量：工作区集合收缩（删除 /ws/b 退化为单工作区）时，selectedWorkspacePath 绝不卡死在已删路径
-            const livePaths = wsStateObs.getSnapshot().items.map((item) => item.path)
+            const livePaths = wsStateObs.getSnapshot().items.map(item => item.path)
             const currentSelected = wiring.selectedWorkspacePath.getSnapshot()
             if (livePaths.length <= 1) {
               assert.equal(currentSelected, null, '单工作区态共享 selectedWorkspacePath 必须收敛为 null（BUG-614）')
@@ -294,7 +387,7 @@ test('M3 ③ 跨面板状态机：真实 LayoutController 下工作区增删、H
               assert.ok(livePaths.includes(currentSelected), `selectedWorkspacePath (${currentSelected}) 绝不得指向已删除工作区`)
             }
           }
-          assert.ok(landedCwds.every((c) => c === '/ws/a'))
+          assert.ok(landedCwds.every(c => c === '/ws/a'))
         } finally {
           browserView.unmount()
           await bench.dispose()
@@ -323,15 +416,24 @@ test('M3.2 跨面板共享态单一所有者（cross-panel-state）：工作区�
   assert.equal(deliveredPathOf({ deliveredPath: ' drt_x/final/v1.md ' }, 'fallback.md'), 'drt_x/final/v1.md')
   assert.equal(deliveredPathOf({ deliveredPath: '   ' }, 'drt_x/final/v2.md'), 'drt_x/final/v2.md')
   assert.equal(deliveredPathOf(null, '   '), null)
-  assert.equal(isLayoutPanelActive(/** @type {any} */ ({ panelInfo: { getSnapshot: () => ({ activePanelId: 'deep-research-hub' }) } })), true)
-  assert.equal(isLayoutPanelActive(/** @type {any} */ ({ panelInfo: { getSnapshot: () => ({ activePanelId: null }) } })), false)
+  assert.equal(isLayoutPanelActive(stubAs<ILayout>({
+    panelInfo: {
+      getSnapshot: () => ({ activePanelId: brandString<MainPanelId>('deep-research-hub') }),
+      subscribe: () => () => {},
+    },
+  })), true)
+  assert.equal(isLayoutPanelActive(stubAs<ILayout>({
+    panelInfo: {
+      getSnapshot: () => ({ activePanelId: null }),
+      subscribe: () => () => {},
+    },
+  })), false)
 })
 
 test('reportClientSoftError：非 AbortError 记录诊断且永不抛错，AbortError 静默跳过', () => {
-  /** @type {unknown[][]} */
-  const calls = []
+  const calls: unknown[][] = []
   const origDebug = console.debug
-  console.debug = (...args) => { calls.push(args) }
+  console.debug = (...args: unknown[]) => { calls.push(args) }
   try {
     reportClientSoftError('coach-sessions.test', new Error('boom'))
     assert.equal(calls.length, 1)

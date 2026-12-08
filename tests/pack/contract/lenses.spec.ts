@@ -17,22 +17,24 @@ const IDS = ['official', 'quant', 'practitioner', 'adversarial', 'structural', '
 /** 字段行（行首 `- **<field>**：`；`pairs_with` 可选，单独校验）。 */
 const REQUIRED = ['when', 'seek', 'verify', 'frame', 'refuse', 'bias', 'blind_spots']
 
-const read = (id) => readFileSync(join(LENSES, `${id}.md`), 'utf8')
+const read = (id: string) => readFileSync(join(LENSES, `${id}.md`), 'utf8')
 const frontmatter = (text: string): Record<string, string> | null => {
   const m = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text)
   if (m === null) return null
+  const body = m[1]
+  if (body === undefined) return null
   const fm: Record<string, string> = {}
-  for (const line of m[1].split(/\r?\n/)) {
+  for (const line of body.split(/\r?\n/)) {
     const kv = /^([A-Za-z_][\w-]*):\s*(.*)$/.exec(line)
-    if (kv !== null) fm[kv[1]] = kv[2].trim()
+    if (kv !== null && kv[1] !== undefined && kv[2] !== undefined) fm[kv[1]] = kv[2].trim()
   }
   return fm
 }
 
 test('lens 目录 = 8 条出厂证据面，文件名 = id', () => {
   assert.ok(existsSync(LENSES), '缺 content/lenses/ 目录——lens 数据层未落地')
-  const files = readdirSync(LENSES).filter((n) => n.endsWith('.md')).sort()
-  assert.deepEqual(files, IDS.map((id) => `${id}.md`).sort(),
+  const files = readdirSync(LENSES).filter(n => n.endsWith('.md')).sort()
+  assert.deepEqual(files, IDS.map(id => `${id}.md`).sort(),
     `content/lenses/ 的文件集必须恰为 ${IDS.join(', ')}（实际：${files.join(', ')}）`)
   for (const id of IDS) {
     const fm = frontmatter(read(id))
@@ -50,9 +52,9 @@ test('每条 lens：七个必需字段行在场，pairs_with 指向存在的 id�
         `${id}.md 缺必需字段行「- **${field}**：」`)
     }
     const pairsLine = /^- \*\*pairs_with\*\*\s*[：:]\s*(.*)$/m.exec(text)?.[1] ?? ''
-    const pairs = [...pairsLine.matchAll(/`([^`]+)`/g)].map((m) => m[1])
+    const pairs = [...pairsLine.matchAll(/`([^`]+)`/g)].map(m => m[1])
     for (const pair of pairs) {
-      assert.ok(IDS.includes(pair), `${id}.md 的 pairs_with 指向不存在的 id：${pair}`)
+      assert.ok(pair !== undefined && IDS.includes(pair), `${id}.md 的 pairs_with 指向不存在的 id：${pair}`)
     }
     for (const phrase of ['你是', '你的职责', '你的角色']) {
       assert.ok(!text.includes(phrase), `${id}.md 出现人格句「${phrase}」——lens 是证据面，不是 persona`)

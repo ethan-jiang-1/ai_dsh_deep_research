@@ -15,7 +15,7 @@ import { READ_INTENTS, READ_ORDER } from '../../checks/lib/shared/run-receipt.mj
 import { handbookSurface } from '../pack/handbook-surface-helpers.ts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
-const read = (rel) => readFileSync(join(ROOT, rel), 'utf8')
+const read = (rel: string) => readFileSync(join(ROOT, rel), 'utf8')
 const TEMPLATE = 'packages/deep-research-pack/content/templates/run/run.md'
 
 test('手册承 D28 四节与位置语义（模型每轮都会读到的合同）', () => {
@@ -42,13 +42,16 @@ test('手册读序逐项 = run-receipt.READ_ORDER（一处事实一个家）', (
       continue
     }
     const token = entry.split('（')[0]
+    assert.ok(token !== undefined)
     assert.ok(h.includes(token), `手册读序缺 ${token}`)
   }
 })
 
 test('run.md 模板键集 = runSchemaOf/created/phase/next/delivered/parked 的解析面', () => {
   const t = read(TEMPLATE)
-  const keys = [...t.matchAll(/^-\s*([a-z]+)\s*:/gm)].map((m) => m[1]).sort()
+  const keys = [...t.matchAll(/^-\s*([a-z]+)\s*:/gm)]
+    .map(m => m[1] ?? '')
+    .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
   assert.deepEqual(keys, ['created', 'delivered', 'next', 'parked', 'phase', 'schema'], `模板键漂移：${keys.join(',')}`)
   for (const [key, value] of [['schema', '2'], ['created', 'YYYY-MM-DD'], ['phase', 'briefing'], ['next', 'HITL1'], ['delivered', 'none'], ['parked', 'none']]) {
     assert.ok(new RegExp(`^-\\s*${key}\\s*:\\s*${value}`, 'm').test(t), `模板缺默认 ${key}: ${value}`)
@@ -57,7 +60,7 @@ test('run.md 模板键集 = runSchemaOf/created/phase/next/delivered/parked 的�
 
 test('模板 phase 注释 = RUN_PHASES 闭集；schema 与 created 可被解析器读出', () => {
   const t = read(TEMPLATE)
-  const phaseLine = t.split('\n').find((l) => /^-\s*phase\s*:/.test(l)) ?? ''
+  const phaseLine = t.split('\n').find(l => /^-\s*phase\s*:/.test(l)) ?? ''
   for (const phase of RUN_PHASES) assert.ok(phaseLine.includes(phase), `模板 phase 注释缺 ${phase}`)
   // 用模板实值造一个 run.md，整数契约与立项日必须被解析器读出来（模板 ↔ 解析器同源）。
   const dir = mkdtempSync(join(tmpdir(), 'dsh-charter-'))
@@ -82,4 +85,4 @@ test('手册「按意图读」表 = run-receipt.READ_INTENTS（读完即停的�
     for (const file of intent.files) assert.ok(h.includes(file), `手册意图「${intent.label}」缺文件：${file}`)
     assert.ok(h.includes(intent.stop), `手册意图「${intent.label}」缺停止句：${intent.stop}`)
   }
-});
+})

@@ -34,7 +34,7 @@ Status: implemented
 
 ## Verification
 
-- 回归单测：`tests/run/harness/port-reclaim.spec.mjs`（含 `ps EPERM` 正反例）、`tests/run/channel/session-lock-scan.spec.mjs`、`tests/run/channel/dev-blackbox.spec.mjs`、`tests/run/channel/dev-tab-diag-client.spec.mjs`、`tests/run/channel/dev-tab-diag-plugin.spec.mjs`、`tests/run/analyze/live-incident-core.spec.mjs`、`tests/checks/test-infra/layering.test.mjs`、`tests/checks/repo/scripts-typecheck.test.mjs`。
+- 回归单测：`tests/run/harness/port-reclaim.spec.ts`（含 `ps EPERM` 正反例）、`tests/run/channel/session-lock-scan.spec.ts`、`tests/run/channel/dev-blackbox.spec.ts`、`tests/run/channel/dev-tab-diag-client.spec.ts`、`tests/run/channel/dev-tab-diag-plugin.spec.ts`、`tests/run/analyze/live-incident-core.spec.ts`、`tests/checks/test-infra/layering.test.ts`、`tests/checks/repo/scripts-typecheck.test.ts`。
 - 真进程与真浏览器实证：
   - 常驻 e2e：`node checks/smoke/channel-start.e2e.mjs`（14/14 场景全绿）；
   - 随需隔离真边界实证（临时 home + 真构建 `vendor/dsh/apps/cli/lib/bin.js` + 无头 Chromium 一次性验真）：`check-session-locks.mjs` 捕获真实 FD 持锁 PID/`sessionId`（exit 1）且进程退出后即使盘上保留 `session.lock` 仍复归 exit 0；`DSH_DEV_DIAG=1` 下标题前置 `[dr:<port>]`、DOM `[role="alert"]`/非 2xx fetch/JS 异常经脱敏进 `/api/dev-diag/snapshot` 与 `$STATE_DIR/dev-blackbox.jsonl` 并由 `live-incident.mjs` 无 token 泄漏回读；`DSH_DEV_DIAG=0` 互补对照组零挂载。

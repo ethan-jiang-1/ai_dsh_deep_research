@@ -5,17 +5,33 @@
 //   永久禁用；旧会话的失败提示在新会话继续显示。
 //   BUG-410——非 `Error` 拒绝值走 `(error as Error).message`，详情退化成字面量 `undefined`。
 // 红配方：删掉 `[sessionId]` 复位效应与代次守卫；把 `errorDetailOf` 换回 `(error as Error).message`。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { createElement, useSyncExternalStore } from 'react'
-import { loadRtl, makeTranslator } from '../client-dom-helpers.mjs'
+import { createElement, useSyncExternalStore, type ComponentProps } from 'react'
+import { brandString } from '@deepseek-ai/dsh-brand'
+import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
+import type { ConversationSnapshot, InputState } from '@deepseek-ai/dsh-client-ui-conversation/client'
+import type { SessionListState, SessionSummary } from '@deepseek-ai/dsh-api-session-controller/client'
+import type { WorkspaceId, WorkspaceSnapshot } from '@deepseek-ai/dsh-api-workspace-controller/client'
+import { SessionId } from '@deepseek-ai/dsh-session/types'
+import { loadRtl } from '../client-dom-helpers.ts'
+import { interpolate } from '../../../packages/deep-research-pack/src/lib/shared/i18n.ts'
 import { zh } from '../../../packages/deep-research-pack/src/client/locales.ts'
 import { StartCard } from '../../../packages/deep-research-pack/src/client/start-and-chrome/StartCard.tsx'
 
-const t = makeTranslator(zh)
+function stubAs<T>(partial: Partial<T>): T {
+  return partial as T
+}
 
-const propsOf = (overrides = {}) => ({
-  sessionId: 's1',
+type StartCardProps = ComponentProps<typeof StartCard>
+type StartSession = NonNullable<StartCardProps['session']>
+type StartInputActions = NonNullable<StartCardProps['inputActions']>
+
+const zhDict: Readonly<Record<string, string>> = zh
+const t: TranslateNS<'deepResearchPack'> = (key, params) => interpolate(String(zhDict[key]), params)
+
+const propsOf = (overrides: Partial<StartCardProps> = {}): StartCardProps => stubAs<StartCardProps>({
+  sessionId: SessionId('s1'),
   workspaceTitle: null,
   workspacePath: null,
   listDir: async () => [],
@@ -25,19 +41,24 @@ const propsOf = (overrides = {}) => ({
   ...overrides,
 })
 
-const chooseButton = (container) => container.querySelector('[data-testid=deep-research-choose-workspace]')
+const chooseButton = (container: HTMLElement): HTMLButtonElement | null => {
+  const el = container.querySelector('[data-testid=deep-research-choose-workspace]')
+  return el instanceof HTMLButtonElement ? el : null
+}
 
 test('BUG-409 挂起的目录选择器不跨会话禁用按钮（旧 promise 不得改写新会话状态）', async () => {
   const rtl = await loadRtl()
-  const never = new Promise(() => {})
+  const never = new Promise<void>(() => {})
   const { container, rerender } = rtl.render(createElement(StartCard, propsOf({ chooseWorkspace: () => never })))
   try {
     await rtl.waitFor(() => { if (chooseButton(container) === null) throw new Error('wait') })
-    rtl.fireEvent.click(chooseButton(container))
+    const btn = chooseButton(container)
+    assert.ok(btn !== null)
+    rtl.fireEvent.click(btn)
     await rtl.act(async () => {})
     assert.equal(chooseButton(container)?.disabled, true, '前置：本会话内选择中应禁用')
 
-    rerender(createElement(StartCard, propsOf({ sessionId: 's2', chooseWorkspace: () => never })))
+    rerender(createElement(StartCard, propsOf({ sessionId: SessionId('s2'), chooseWorkspace: () => never })))
     await rtl.waitFor(() => { if (chooseButton(container)?.disabled !== false) throw new Error('wait enabled') })
     assert.equal(chooseButton(container)?.disabled, false, '切会话后按钮必须恢复可用')
     assert.doesNotMatch(container.textContent ?? '', /正在打开目录选择器/, '新会话不得显示旧会话的进行态')
@@ -53,10 +74,12 @@ test('BUG-409 旧会话的失败提示不残留到新会话', async () => {
   })))
   try {
     await rtl.waitFor(() => { if (chooseButton(container) === null) throw new Error('wait') })
-    rtl.fireEvent.click(chooseButton(container))
+    const btn = chooseButton(container)
+    assert.ok(btn !== null)
+    rtl.fireEvent.click(btn)
     await rtl.waitFor(() => { if (container.querySelector('[role=alert]') === null) throw new Error('wait alert') })
 
-    rerender(createElement(StartCard, propsOf({ sessionId: 's2', chooseWorkspace: async () => {} })))
+    rerender(createElement(StartCard, propsOf({ sessionId: SessionId('s2'), chooseWorkspace: async () => {} })))
     await rtl.waitFor(() => { if (container.querySelector('[role=alert]') !== null) throw new Error('alert leaked') })
     assert.equal(container.querySelector('[role=alert]'), null, '切会话后错误条必须清空')
   } finally {
@@ -68,11 +91,13 @@ test('BUG-410 非 Error 拒绝值：错误详情携带真实原因，不是字�
   const rtl = await loadRtl()
   for (const rejection of ['EACCES: permission denied', { code: 'EACCES', message: 'permission denied' }, 42]) {
     const { container, unmount } = rtl.render(createElement(StartCard, propsOf({
-      chooseWorkspace: () => Promise.reject(rejection),
+      chooseWorkspace: async () => { throw rejection },
     })))
     try {
       await rtl.waitFor(() => { if (chooseButton(container) === null) throw new Error('wait') })
-      rtl.fireEvent.click(chooseButton(container))
+      const btn = chooseButton(container)
+      assert.ok(btn !== null)
+      rtl.fireEvent.click(btn)
       await rtl.waitFor(() => { if (container.querySelector('[role=alert]') === null) throw new Error('wait alert') })
       const alert = container.querySelector('[role=alert]')?.textContent ?? ''
       assert.doesNotMatch(alert, /undefined/, `拒绝值 ${JSON.stringify(rejection)} 的详情退化成 undefined`)
@@ -86,44 +111,45 @@ test('BUG-410 非 Error 拒绝值：错误详情携带真实原因，不是字�
 
 test('X5 已绑定有效工作区时不再渲染冗余大号工作区选择框，且展示 4 张核心管理起题灵感卡与最近 Run 续接', async () => {
   const rtl = await loadRtl()
-  const inserted = []
+  const inserted: string[] = []
   let submitted = 0
-  const openedSessions = []
-  const openedFinals = []
-  const inputActions = {
-    captureInsertion: () => ({ start: 0, end: 0, revision: 1 }),
+  const openedSessions: SessionId[] = []
+  const openedFinals: Array<[SessionId, string]> = []
+  const inputActions = stubAs<StartInputActions>({
+    captureInsertion: () => stubAs<ReturnType<StartInputActions['captureInsertion']>>({ start: 0, end: 0 }),
     insertText: (text) => { inserted.push(text); return true },
     setDraft: (text) => { inserted.push(`draft:${text}`) },
     submit: () => { submitted += 1 },
+  })
+  const byId: Record<string, SessionSummary> = {
+    s1: stubAs<SessionSummary>({ id: SessionId('s1'), cwd: '/tmp/ws1' }),
+    's-active': stubAs<SessionSummary>({
+      id: SessionId('s-active'),
+      cwd: '/tmp/ws1',
+      title: 'AI 芯片格局研究',
+      projectionValues: {
+        researchRun: { schemaVersion: 1, slug: 'ai-chips', phase: 'running', hitlKind: null, deliveredPath: null, updatedAt: 200 },
+      },
+    }),
+    's-delivered': stubAs<SessionSummary>({
+      id: SessionId('s-delivered'),
+      cwd: '/tmp/ws1',
+      title: '安理会五常研究',
+      projectionValues: {
+        researchRun: { schemaVersion: 1, slug: 'un-sc', phase: 'delivered', hitlKind: null, deliveredPath: 'drt_un-sc/final/readable-v1.md', updatedAt: 150 },
+      },
+    }),
   }
-  const sessionsState = {
-    ids: ['s1', 's-active', 's-delivered'],
-    byId: {
-      s1: { id: 's1', cwd: '/tmp/ws1' },
-      's-active': {
-        id: 's-active',
-        cwd: '/tmp/ws1',
-        title: 'AI 芯片格局研究',
-        projectionValues: {
-          researchRun: { schemaVersion: 1, slug: 'ai-chips', phase: 'running', hitlKind: null, deliveredPath: null, updatedAt: 200 },
-        },
-      },
-      's-delivered': {
-        id: 's-delivered',
-        cwd: '/tmp/ws1',
-        title: '安理会五常研究',
-        projectionValues: {
-          researchRun: { schemaVersion: 1, slug: 'un-sc', phase: 'delivered', hitlKind: null, deliveredPath: 'drt_un-sc/final/readable-v1.md', updatedAt: 150 },
-        },
-      },
-    },
+  const sessionsState = stubAs<SessionListState>({
+    ids: [SessionId('s1'), SessionId('s-active'), SessionId('s-delivered')],
+    byId,
     projectionsBySession: {},
-  }
+  })
   const { container } = rtl.render(createElement(StartCard, propsOf({
     workspaceTitle: 'WS1',
     workspacePath: '/tmp/ws1',
     inputActions,
-    useSessions: (selector) => selector(sessionsState),
+    useSessions: selector => selector(sessionsState),
     openSession: (sid) => { openedSessions.push(sid) },
     openSessionFinal: (sid, p) => { openedFinals.push([sid, p]) },
   })))
@@ -136,19 +162,26 @@ test('X5 已绑定有效工作区时不再渲染冗余大号工作区选择框�
     assert.ok(container.querySelector('[data-testid=deep-research-start-template-compare]'), '应包含对比灵感卡')
     assert.equal(container.querySelectorAll('[data-testid^="deep-research-start-template-"]').length, 4, '首屏减负后应收敛为 4 张高频场景卡')
 
-    rtl.fireEvent.click(container.querySelector('[data-testid=deep-research-start-template-landscape]'))
+    const landscapeBtn = container.querySelector('[data-testid=deep-research-start-template-landscape]')
+    assert.ok(landscapeBtn !== null)
+    rtl.fireEvent.click(landscapeBtn)
     assert.equal(inserted.length, 1, '点击模板按钮必须写入草稿')
     assert.equal(inserted[0], zh.startTplLandscapePrompt)
     assert.equal(submitted, 0, '点击模板按钮绝不得自动提交')
 
     // BUG-479：连续点击第二张灵感卡应替换草稿，避免两条完整模板被无分隔拼在一起
-    rtl.fireEvent.click(container.querySelector('[data-testid=deep-research-start-template-diligence]'))
+    const diligenceBtn = container.querySelector('[data-testid=deep-research-start-template-diligence]')
+    assert.ok(diligenceBtn !== null)
+    rtl.fireEvent.click(diligenceBtn)
     assert.equal(inserted[1], `draft:${zh.startTplDiligencePrompt}`, '连续点击不同起题模板卡应通过 setDraft 替换而非拼接')
 
     const recent = container.querySelector('[data-testid=deep-research-start-recent]')
     assert.ok(recent, '应渲染最近研究快捷续接条')
-    rtl.fireEvent.click(recent.querySelector('[data-recent-slug="ai-chips"]'))
-    rtl.fireEvent.click(recent.querySelector('[data-recent-slug="un-sc"]'))
+    const recentChipsBtn = recent.querySelector('[data-recent-slug="ai-chips"]')
+    const recentUnscBtn = recent.querySelector('[data-recent-slug="un-sc"]')
+    assert.ok(recentChipsBtn !== null && recentUnscBtn !== null)
+    rtl.fireEvent.click(recentChipsBtn)
+    rtl.fireEvent.click(recentUnscBtn)
     assert.deepEqual(openedSessions, ['s-active'])
     assert.deepEqual(openedFinals, [['s-delivered', 'drt_un-sc/final/readable-v1.md']])
   } finally {
@@ -172,7 +205,9 @@ test('R4 回访工作区已有 drt_* 且冷启动投影未水合时，StartCard 
     assert.ok(container.querySelector('[data-testid=deep-research-start-template-landscape]'), '回访工作区空白新会话也应展示意图起题卡')
     const strip = container.querySelector('[data-testid=deep-research-start-workspace-runs]')
     assert.match(strip?.textContent ?? '', /2/)
-    rtl.fireEvent.click(strip.querySelector('button'))
+    const stripBtn = strip?.querySelector('button') ?? null
+    assert.ok(stripBtn !== null)
+    rtl.fireEvent.click(stripBtn)
     assert.equal(hubOpened, 1)
   } finally {
     rtl.cleanup()
@@ -182,8 +217,8 @@ test('R4 回访工作区已有 drt_* 且冷启动投影未水合时，StartCard 
 test('同会话启动对话后（sessionId 不变）：StartCard 随 DSH session/conversation 态同步收起', async () => {
   const rtl = await loadRtl()
   let hasUserCalls = 0
-  const blankSession = {
-    sessionId: 's-live',
+  const blankSession: StartSession = stubAs<StartSession>({
+    sessionId: SessionId('s-live'),
     blank: true,
     promptAttempted: false,
     running: false,
@@ -191,12 +226,12 @@ test('同会话启动对话后（sessionId 不变）：StartCard 随 DSH session
     pendingSubmissions: [],
     openState: 'open',
     subagent: null,
-  }
-  const makeConversationHook = (active) => (selector) => selector({
-    activeTargets: active ? new Set(['chat']) : new Set(),
   })
+  const makeConversationHook = (active: boolean): NonNullable<StartCardProps['useConversation']> => selector => selector(stubAs<ConversationSnapshot>({
+    activeTargets: active ? new Set(['chat']) : new Set(),
+  }))
   const { container, rerender } = rtl.render(createElement(StartCard, propsOf({
-    sessionId: 's-live',
+    sessionId: SessionId('s-live'),
     workspacePath: '/tmp/ws1',
     session: blankSession,
     useConversation: makeConversationHook(false),
@@ -210,9 +245,15 @@ test('同会话启动对话后（sessionId 不变）：StartCard 随 DSH session
 
     // 1. 用户在当前空白会话发送首条消息：promptAttempted 同步翻 true，sessionId 保持 s-live
     rerender(createElement(StartCard, propsOf({
-      sessionId: 's-live',
+      sessionId: SessionId('s-live'),
       workspacePath: '/tmp/ws1',
-      session: { ...blankSession, promptAttempted: true, pendingSubmissions: [{ requestId: 'r1' }] },
+      session: {
+        ...blankSession,
+        promptAttempted: true,
+        pendingSubmissions: [stubAs<StartSession['pendingSubmissions'][number]>({
+          requestId: brandString<StartSession['pendingSubmissions'][number]['requestId']>('r1'),
+        })],
+      },
       useConversation: makeConversationHook(false),
       hasUserMessage: async () => false,
     })))
@@ -220,7 +261,7 @@ test('同会话启动对话后（sessionId 不变）：StartCard 随 DSH session
 
     // 2. Agent 运行中且会话非空白、已有对话目标
     rerender(createElement(StartCard, propsOf({
-      sessionId: 's-live',
+      sessionId: SessionId('s-live'),
       workspacePath: '/tmp/ws1',
       session: { ...blankSession, blank: false, promptAttempted: true, running: true },
       useConversation: makeConversationHook(true),
@@ -234,9 +275,9 @@ test('同会话启动对话后（sessionId 不变）：StartCard 随 DSH session
 
 test('切到非空白会话或子会话时：即使 hasUserMessage 挂起/异常也不得闪现 StartCard', async () => {
   const rtl = await loadRtl()
-  const never = new Promise(() => {})
-  const blankSession = {
-    sessionId: 's-blank',
+  const never = new Promise<boolean>(() => {})
+  const blankSession: StartSession = stubAs<StartSession>({
+    sessionId: SessionId('s-blank'),
     blank: true,
     promptAttempted: false,
     running: false,
@@ -244,9 +285,9 @@ test('切到非空白会话或子会话时：即使 hasUserMessage 挂起/异常
     pendingSubmissions: [],
     openState: 'open',
     subagent: null,
-  }
+  })
   const { container, rerender } = rtl.render(createElement(StartCard, propsOf({
-    sessionId: 's-blank',
+    sessionId: SessionId('s-blank'),
     workspacePath: '/tmp/ws1',
     session: blankSession,
   })))
@@ -257,9 +298,9 @@ test('切到非空白会话或子会话时：即使 hasUserMessage 挂起/异常
 
     // 切到仍在 loading 的非空白会话，且 hasUserMessage 永不结算 → 不得残留上一会话的 StartCard
     rerender(createElement(StartCard, propsOf({
-      sessionId: 's-active',
+      sessionId: SessionId('s-active'),
       workspacePath: '/tmp/ws1',
-      session: { ...blankSession, sessionId: 's-active', blank: false, openState: 'loading' },
+      session: { ...blankSession, sessionId: SessionId('s-active'), blank: false, openState: 'loading' },
       hasUserMessage: () => never,
       listDir: () => Promise.reject(new Error('network down')),
     })))
@@ -267,9 +308,15 @@ test('切到非空白会话或子会话时：即使 hasUserMessage 挂起/异常
 
     // 切到 subagent 子会话 → 永远不显示 StartCard
     rerender(createElement(StartCard, propsOf({
-      sessionId: 's-sub',
+      sessionId: SessionId('s-sub'),
       workspacePath: '/tmp/ws1',
-      session: { ...blankSession, sessionId: 's-sub', subagent: { address: { kind: 'subagent' } } },
+      session: {
+        ...blankSession,
+        sessionId: SessionId('s-sub'),
+        subagent: stubAs<NonNullable<StartSession['subagent']>>({
+          address: stubAs<NonNullable<StartSession['subagent']>['address']>({}),
+        }),
+      },
       hasUserMessage: async () => false,
     })))
     await rtl.act(async () => {})
@@ -283,50 +330,56 @@ test('切到非空白会话或子会话时：即使 hasUserMessage 挂起/异常
 // BUG-527（非 running 历史会话误绘 ongoing 旋转蓝点）、BUG-522（点过模板并手改后再次点选模板静默覆盖手打内容）。
 test('BUG-516 & BUG-527：StartCard 过滤已归档最近研究，且对非 running 的历史课题画 idle 静默圆点', async () => {
   const rtl = await loadRtl()
-  const sessionsState = {
-    ids: ['s1', 's-archived', 's-paused', 's-live'],
-    byId: {
-      s1: { id: 's1', cwd: '/tmp/ws1' },
-      's-archived': {
-        id: 's-archived',
-        cwd: '/tmp/ws1',
-        title: '已归档显卡对比',
-        running: false,
-        projectionValues: {
-          researchRun: { schemaVersion: 1, slug: 'archived-gpu', phase: 'running', hitlKind: null, deliveredPath: null, updatedAt: 500 },
-        },
+  const byId: Record<string, SessionSummary> = {
+    s1: stubAs<SessionSummary>({ id: SessionId('s1'), cwd: '/tmp/ws1' }),
+    's-archived': stubAs<SessionSummary>({
+      id: SessionId('s-archived'),
+      cwd: '/tmp/ws1',
+      title: '已归档显卡对比',
+      running: false,
+      projectionValues: {
+        researchRun: { schemaVersion: 1, slug: 'archived-gpu', phase: 'running', hitlKind: null, deliveredPath: null, updatedAt: 500 },
       },
-      's-paused': {
-        id: 's-paused',
-        cwd: '/tmp/ws1',
-        title: '暂停的历史研究',
-        running: false,
-        projectionValues: {
-          researchRun: { schemaVersion: 1, slug: 'paused-run', phase: 'running', hitlKind: null, deliveredPath: null, updatedAt: 400 },
-        },
+    }),
+    's-paused': stubAs<SessionSummary>({
+      id: SessionId('s-paused'),
+      cwd: '/tmp/ws1',
+      title: '暂停的历史研究',
+      running: false,
+      projectionValues: {
+        researchRun: { schemaVersion: 1, slug: 'paused-run', phase: 'running', hitlKind: null, deliveredPath: null, updatedAt: 400 },
       },
-      's-live': {
-        id: 's-live',
-        cwd: '/tmp/ws1',
-        title: '正在运行的课题',
-        running: true,
-        projectionValues: {
-          researchRun: { schemaVersion: 1, slug: 'live-run', phase: 'running', hitlKind: null, deliveredPath: null, updatedAt: 300 },
-        },
+    }),
+    's-live': stubAs<SessionSummary>({
+      id: SessionId('s-live'),
+      cwd: '/tmp/ws1',
+      title: '正在运行的课题',
+      running: true,
+      projectionValues: {
+        researchRun: { schemaVersion: 1, slug: 'live-run', phase: 'running', hitlKind: null, deliveredPath: null, updatedAt: 300 },
       },
-    },
+    }),
+  }
+  const sessionsState = stubAs<SessionListState>({
+    ids: [SessionId('s1'), SessionId('s-archived'), SessionId('s-paused'), SessionId('s-live')],
+    byId,
     projectionsBySession: {},
-  }
-  const workspacesState = {
-    items: [{ workspaceId: 'ws-1', title: 'ws1', path: '/tmp/ws1', sessionIds: ['s1', 's-archived', 's-paused', 's-live'] }],
-    archivedSessionIds: ['s-archived'],
+  })
+  const workspacesState = stubAs<WorkspaceSnapshot>({
+    items: [stubAs<WorkspaceSnapshot['items'][number]>({
+      workspaceId: brandString<WorkspaceId>('ws-1'),
+      title: 'ws1',
+      path: '/tmp/ws1',
+      sessionIds: [SessionId('s1'), SessionId('s-archived'), SessionId('s-paused'), SessionId('s-live')],
+    })],
+    archivedSessionIds: [SessionId('s-archived')],
     pinnedSessionIds: [],
-  }
+  })
   const { container } = rtl.render(createElement(StartCard, propsOf({
     workspaceTitle: 'WS1',
     workspacePath: '/tmp/ws1',
-    useSessions: (selector) => selector(sessionsState),
-    useWorkspaces: (selector) => selector(workspacesState),
+    useSessions: selector => selector(sessionsState),
+    useWorkspaces: selector => selector(workspacesState),
   })))
   try {
     await rtl.waitFor(() => {
@@ -346,38 +399,45 @@ test('BUG-516 & BUG-527：StartCard 过滤已归档最近研究，且对非 runn
 test('BUG-522：StartCard 点过模板后再经用户手动编辑，再次点选模板不得静默覆盖手打文本', async () => {
   const rtl = await loadRtl()
   let currentDraft = ''
-  const inputActions = {
-    captureInsertion: () => ({ start: currentDraft.length, end: currentDraft.length, revision: 1 }),
+  const inputActions = stubAs<StartInputActions>({
+    captureInsertion: () => stubAs<ReturnType<StartInputActions['captureInsertion']>>({ start: currentDraft.length, end: currentDraft.length }),
     insertText: (text) => { currentDraft += text; return true },
     setDraft: (text) => { currentDraft = text },
     submit: () => {},
-  }
-  let rerenderFn
+  })
   const renderCard = () => createElement(StartCard, propsOf({
     workspaceTitle: 'WS1',
     workspacePath: '/tmp/ws1',
     inputActions,
-    useInput: (selector) => selector({ draft: currentDraft, attachmentIds: [], draftRev: 1, phase: 'plain', occurrences: [], queue: [] }),
+    useInput: selector => selector(stubAs<InputState>({
+      draft: currentDraft, attachmentIds: [], draftRev: 1, phase: 'plain', occurrences: [], queue: [],
+    })),
   }))
   const view = rtl.render(renderCard())
-  rerenderFn = view.rerender
+  const rerenderFn = view.rerender
   try {
     await rtl.waitFor(() => {
       if (view.container.querySelector('[data-testid=deep-research-start-template-landscape]') === null) throw new Error('wait tpl')
     })
-    rtl.fireEvent.click(view.container.querySelector('[data-testid=deep-research-start-template-landscape]'))
+    const tplLandscape = view.container.querySelector('[data-testid=deep-research-start-template-landscape]')
+    assert.ok(tplLandscape !== null)
+    rtl.fireEvent.click(tplLandscape)
     assert.equal(currentDraft, zh.startTplLandscapePrompt)
     rerenderFn(renderCard())
 
     // 未手动编辑时点第二张模板 → 干净替换
-    rtl.fireEvent.click(view.container.querySelector('[data-testid=deep-research-start-template-compare]'))
+    const tplCompare = view.container.querySelector('[data-testid=deep-research-start-template-compare]')
+    assert.ok(tplCompare !== null)
+    rtl.fireEvent.click(tplCompare)
     assert.equal(currentDraft, zh.startTplComparePrompt, '未编辑时应干净替换')
     rerenderFn(renderCard())
 
     // 用户手打追加内容后点第三张模板 → 保留手打内容
     currentDraft = `${currentDraft}【我手打的补充需求】`
     rerenderFn(renderCard())
-    rtl.fireEvent.click(view.container.querySelector('[data-testid=deep-research-start-template-diligence]'))
+    const tplDiligence = view.container.querySelector('[data-testid=deep-research-start-template-diligence]')
+    assert.ok(tplDiligence !== null)
+    rtl.fireEvent.click(tplDiligence)
     assert.match(currentDraft, /【我手打的补充需求】/, '不得覆盖用户手写补充内容')
     assert.ok(currentDraft.includes(zh.startTplDiligencePrompt), '应在保留手写内容前提下填入所选模板')
   } finally {
@@ -389,54 +449,60 @@ test('BUG-522：StartCard 点过模板后再经用户手动编辑，再次点选
 // 当 row.title 为 "" 或空白串时跳过回退，直接渲染空链接标题。
 test('BUG-567 StartCard：recentRuns 遇到空串或纯空白 title 时回退到 displayTitle 或 drt_<slug>', async () => {
   const rtl = await loadRtl()
-  const sessionsBlank = {
-    ids: ['s1', 's-empty-title', 's-ws-title'],
-    byId: {
-      s1: { id: 's1', cwd: '/tmp/ws1', blank: true },
-      's-empty-title': {
-        id: 's-empty-title',
-        cwd: '/tmp/ws1',
-        title: '',
-        displayTitle: '',
-        running: false,
-        projectionValues: {
-          researchRun: { schemaVersion: 1, slug: 'fallback-slug', phase: 'running', hitlKind: null, deliveredPath: null, updatedAt: 500 },
-        },
+  const blankById: Record<string, SessionSummary> = {
+    s1: stubAs<SessionSummary>({ id: SessionId('s1'), cwd: '/tmp/ws1', blank: true }),
+    's-empty-title': stubAs<SessionSummary>({
+      id: SessionId('s-empty-title'),
+      cwd: '/tmp/ws1',
+      title: '',
+      displayTitle: '',
+      running: false,
+      projectionValues: {
+        researchRun: { schemaVersion: 1, slug: 'fallback-slug', phase: 'running', hitlKind: null, deliveredPath: null, updatedAt: 500 },
       },
-      's-ws-title': {
-        id: 's-ws-title',
-        cwd: '/tmp/ws1',
-        title: '   ',
-        displayTitle: '来自 displayTitle 的课题',
-        running: false,
-        projectionValues: {
-          researchRun: { schemaVersion: 1, slug: 'disp-slug', phase: 'running', hitlKind: null, deliveredPath: null, updatedAt: 400 },
-        },
+    }),
+    's-ws-title': stubAs<SessionSummary>({
+      id: SessionId('s-ws-title'),
+      cwd: '/tmp/ws1',
+      title: '   ',
+      displayTitle: '来自 displayTitle 的课题',
+      running: false,
+      projectionValues: {
+        researchRun: { schemaVersion: 1, slug: 'disp-slug', phase: 'running', hitlKind: null, deliveredPath: null, updatedAt: 400 },
       },
-    },
-    projectionsBySession: {},
+    }),
   }
-  const workspacesBlank = {
-    items: [{ workspaceId: 'ws-1', title: 'ws1', path: '/tmp/ws1', sessionIds: ['s1', 's-empty-title', 's-ws-title'] }],
+  const sessionsBlank = stubAs<SessionListState>({
+    ids: [SessionId('s1'), SessionId('s-empty-title'), SessionId('s-ws-title')],
+    byId: blankById,
+    projectionsBySession: {},
+  })
+  const workspacesBlank = stubAs<WorkspaceSnapshot>({
+    items: [stubAs<WorkspaceSnapshot['items'][number]>({
+      workspaceId: brandString<WorkspaceId>('ws-1'),
+      title: 'ws1',
+      path: '/tmp/ws1',
+      sessionIds: [SessionId('s1'), SessionId('s-empty-title'), SessionId('s-ws-title')],
+    })],
     archivedSessionIds: [],
     pinnedSessionIds: [],
-  }
+  })
   const { container } = rtl.render(createElement(StartCard, propsOf({
     workspaceTitle: 'WS1',
     workspacePath: '/tmp/ws1',
-    useSessions: (sel) => sel(sessionsBlank),
-    useWorkspaces: (sel) => sel(workspacesBlank),
+    useSessions: sel => sel(sessionsBlank),
+    useWorkspaces: sel => sel(workspacesBlank),
   })))
   try {
     await rtl.waitFor(() => {
       if (container.querySelector('[data-recent-slug="fallback-slug"]') === null) throw new Error('wait recent')
     })
     assert.ok(
-      container.querySelector('[data-recent-slug="fallback-slug"]').textContent?.includes('drt_fallback-slug'),
+      container.querySelector('[data-recent-slug="fallback-slug"]')?.textContent?.includes('drt_fallback-slug'),
       'BUG-567：title 与 displayTitle 均为空白时须回退到 drt_fallback-slug',
     )
     assert.ok(
-      container.querySelector('[data-recent-slug="disp-slug"]').textContent?.includes('来自 displayTitle 的课题'),
+      container.querySelector('[data-recent-slug="disp-slug"]')?.textContent?.includes('来自 displayTitle 的课题'),
       'BUG-567：title 为空白串时须回退到非空 displayTitle',
     )
   } finally {
@@ -449,44 +515,49 @@ test('BUG-567 StartCard：recentRuns 遇到空串或纯空白 title 时回退到
 // 跳过跨工作区过滤泄漏其他工作区 recentRuns。
 test('BUG-616 StartCard：workspaces 从 pending 就绪后响应更新工作区且 targetCwd=null 绝不泄漏他区 recentRuns', async () => {
   const rtl = await loadRtl()
-  let workspacesState = { phase: 'pending', items: [], archivedSessionIds: [] }
-  const wsListeners = new Set()
-  const useWorkspaces = (sel) => {
+  let workspacesState: WorkspaceSnapshot = stubAs<WorkspaceSnapshot>({
+    phase: 'pending',
+    items: [],
+    archivedSessionIds: [],
+  })
+  const wsListeners = new Set<() => void>()
+  const useWorkspaces: NonNullable<StartCardProps['useWorkspaces']> = (sel) => {
     const snap = useSyncExternalStore(
-      (fn) => { wsListeners.add(fn); return () => wsListeners.delete(fn) },
+      (fn) => { wsListeners.add(fn); return () => { wsListeners.delete(fn) } },
       () => workspacesState,
     )
     return sel(snap)
   }
-  const sessionsState = {
-    ids: ['s1', 's-other', 's-mine'],
-    byId: {
-      s1: { id: 's1' },
-      's-other': {
-        id: 's-other',
-        cwd: '/tmp/ws-other',
-        title: '他区研究',
-        projectionValues: {
-          researchRun: { schemaVersion: 1, slug: 'other-run', phase: 'running', hitlKind: null, deliveredPath: null, updatedAt: 500 },
-        },
+  const liveById: Record<string, SessionSummary> = {
+    s1: stubAs<SessionSummary>({ id: SessionId('s1') }),
+    's-other': stubAs<SessionSummary>({
+      id: SessionId('s-other'),
+      cwd: '/tmp/ws-other',
+      title: '他区研究',
+      projectionValues: {
+        researchRun: { schemaVersion: 1, slug: 'other-run', phase: 'running', hitlKind: null, deliveredPath: null, updatedAt: 500 },
       },
-      's-mine': {
-        id: 's-mine',
-        cwd: '/tmp/ws1',
-        title: '本区研究',
-        projectionValues: {
-          researchRun: { schemaVersion: 1, slug: 'mine-run', phase: 'delivered', hitlKind: null, deliveredPath: 'drt_mine-run/final/v1.md', updatedAt: 400 },
-        },
+    }),
+    's-mine': stubAs<SessionSummary>({
+      id: SessionId('s-mine'),
+      cwd: '/tmp/ws1',
+      title: '本区研究',
+      projectionValues: {
+        researchRun: { schemaVersion: 1, slug: 'mine-run', phase: 'delivered', hitlKind: null, deliveredPath: 'drt_mine-run/final/v1.md', updatedAt: 400 },
       },
-    },
-    projectionsBySession: {},
+    }),
   }
+  const sessionsState = stubAs<SessionListState>({
+    ids: [SessionId('s1'), SessionId('s-other'), SessionId('s-mine')],
+    byId: liveById,
+    projectionsBySession: {},
+  })
 
   // 模拟 DSH sessionInjectCache：props.workspacePath / props.workspaceTitle 首次被冻结为 null
   const { container } = rtl.render(createElement(StartCard, propsOf({
     workspaceTitle: null,
     workspacePath: null,
-    useSessions: (sel) => sel(sessionsState),
+    useSessions: sel => sel(sessionsState),
     useWorkspaces,
   })))
 
@@ -502,11 +573,16 @@ test('BUG-616 StartCard：workspaces 从 pending 就绪后响应更新工作区�
 
     // workspaces 从 pending 就绪且绑定 s1 -> /tmp/ws1（props.workspacePath 依然为旧 null）
     await rtl.act(async () => {
-      workspacesState = {
+      workspacesState = stubAs<WorkspaceSnapshot>({
         phase: 'ready',
-        items: [{ workspaceId: 'ws1', title: 'WS1', path: '/tmp/ws1', sessionIds: ['s1'] }],
+        items: [stubAs<WorkspaceSnapshot['items'][number]>({
+          workspaceId: brandString<WorkspaceId>('ws1'),
+          title: 'WS1',
+          path: '/tmp/ws1',
+          sessionIds: [SessionId('s1')],
+        })],
         archivedSessionIds: [],
-      }
+      })
       for (const fn of wsListeners) fn()
     })
 

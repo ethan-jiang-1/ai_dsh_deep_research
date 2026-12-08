@@ -8,22 +8,25 @@
 //   ④ 领域示范（DEMO_ENTRY）同规则：zh 逐字、en 零 CJK。
 // 负例留证 2026-11-12：BUG-069——删掉 BUILTIN_DISPLAY_KEYS 任一条目 → 本文件红（覆盖/unknown
 // fallback）；把 en 值改回中文 → 「en 投影零 CJK」红；改 zh 显示值一字 → 「zh 逐字等于 canonical」红。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { BUILTIN_PREFERENCES, DEMO_ENTRY, PATTERN_METHOD_RULES } from '../../../packages/deep-research-pack/src/lib/shared/config-tables.ts'
 import {
   displayBuiltinOf, displayDemoOf, displayNameOf, displayPatternsOf, displaySectionsOf, displaySummaryOf,
 } from '../../../packages/deep-research-pack/src/client/contract/builtin-display.ts'
+import type { LibrarySections } from '../../../packages/deep-research-pack/src/lib/method-library/library-fold.ts'
 import { en, zh } from '../../../packages/deep-research-pack/src/client/locales.ts'
-import { interpolate } from '../../../packages/deep-research-pack/src/lib/shared/i18n.ts'
+import { interpolate, type PackTranslate } from '../../../packages/deep-research-pack/src/lib/shared/i18n.ts'
 
 const CJK = /[\u4e00-\u9fa5]/
-const tZh = (key, params = {}) => interpolate(String(zh[key]), params)
-const tEn = (key, params = {}) => interpolate(String(en[key]), params)
-const SECTION_KEYS = ['source', 'verify', 'report', 'limit']
+const zhTable: Readonly<Record<string, string>> = zh
+const enTable: Readonly<Record<string, string>> = en
+const tZh: PackTranslate = (key, params = {}) => interpolate(String(zhTable[key]), params)
+const tEn: PackTranslate = (key, params = {}) => interpolate(String(enTable[key]), params)
+const SECTION_KEYS: readonly (keyof LibrarySections)[] = ['source', 'verify', 'report', 'limit']
 
-function assertNoCjk(label, values) {
-  const bad = values.filter((value) => value !== null && value !== undefined && CJK.test(String(value)))
+function assertNoCjk(label: string, values: readonly (string | null | undefined)[]) {
+  const bad = values.filter(value => value !== null && value !== undefined && CJK.test(value))
   assert.deepEqual(bad, [], `${label} 的英文显示投影仍含中文：${bad.map(String).join(' | ')}`)
 }
 
@@ -40,18 +43,19 @@ test('BUG-069 显示投影：5 个内置打法全有映射，zh 名称/摘要/�
 test('BUG-069 显示投影：en 名称/摘要/四字段零 CJK（且名称确实换成了英文）', () => {
   for (const canonical of BUILTIN_PREFERENCES) {
     const display = displayBuiltinOf(canonical, tEn)
-    assertNoCjk(`displayBuiltinOf(${canonical.name})`, [display.name, display.summary, ...SECTION_KEYS.map((key) => display.sections[key])])
+    assertNoCjk(`displayBuiltinOf(${canonical.name})`, [display.name, display.summary, ...SECTION_KEYS.map(key => display.sections[key])])
     assert.notEqual(display.name, canonical.name, `${canonical.name}: 英文显示名不应等于 canonical 中文名`)
     for (const key of SECTION_KEYS) {
-      assert.ok(display.sections[key] !== null && display.sections[key].trim() !== '', `${canonical.name}.${key}: en 投影不得为空`)
-      assert.notEqual(display.sections[key], canonical.sections[key], `${canonical.name}.${key}: en 投影应是英文副本，不是 canonical 原值`)
+      const section = display.sections[key]
+      assert.ok(section !== null && section.trim() !== '', `${canonical.name}.${key}: en 投影不得为空`)
+      assert.notEqual(section, canonical.sections[key], `${canonical.name}.${key}: en 投影应是英文副本，不是 canonical 原值`)
     }
   }
 })
 
 test('BUG-069 显示投影：推荐规则 zh 逐字 = canonical 映射，en 零 CJK', () => {
-  for (const rule of new Set(PATTERN_METHOD_RULES.map((item) => item.method))) {
-    const canonicalPatterns = PATTERN_METHOD_RULES.filter((item) => item.method === rule).map((item) => item.patterns).join(' · ')
+  for (const rule of new Set(PATTERN_METHOD_RULES.map(item => item.method))) {
+    const canonicalPatterns = PATTERN_METHOD_RULES.filter(item => item.method === rule).map(item => item.patterns).join(' · ')
     assert.equal(displayPatternsOf(rule, tZh), canonicalPatterns, `${rule}: zh 推荐规则必须逐字等于 canonical 映射`)
     assertNoCjk(`displayPatternsOf(${rule})`, [displayPatternsOf(rule, tEn)])
     assert.notEqual(displayPatternsOf(rule, tEn), canonicalPatterns, `${rule}: en 推荐规则不应等于 canonical 中文规则`)
@@ -63,7 +67,7 @@ test('BUG-069 显示投影：领域示范 zh 逐字 = DEMO_ENTRY，en 零 CJK', 
   assert.equal(demoZh.name, DEMO_ENTRY.name, 'zh 领域示范名必须逐字等于 canonical')
   assert.deepEqual(demoZh.sections, DEMO_ENTRY.sections, 'zh 领域示范四字段必须逐字等于 canonical')
   const demoEn = displayDemoOf(tEn)
-  assertNoCjk('displayDemoOf(en)', [demoEn.name, ...SECTION_KEYS.map((key) => demoEn.sections[key])])
+  assertNoCjk('displayDemoOf(en)', [demoEn.name, ...SECTION_KEYS.map(key => demoEn.sections[key])])
   assert.notEqual(demoEn.name, DEMO_ENTRY.name, 'en 领域示范名不应等于 canonical 中文名')
 })
 

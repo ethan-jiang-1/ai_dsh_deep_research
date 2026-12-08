@@ -34,7 +34,7 @@ Status: implemented
 
 ## Consequences
 
-- 新增共享类级永久守卫 `tests/cockpit/shared/research-bugs-657-679.spec.mjs`（覆盖全部 23 卡正反控，23 条 `--test-name-pattern "BUG-NNN"` 单卡可重放），并在 `tests/cockpit/client/research-bugs-640-656.spec.mjs` 同步更新 `BUG-657` 对应的 `.heroWorkspaceRow` 选择器期望。
+- 新增共享类级永久守卫 `tests/cockpit/shared/research-bugs-657-679.spec.ts`（覆盖全部 23 卡正反控，23 条 `--test-name-pattern "BUG-NNN"` 单卡可重放），并在 `tests/cockpit/client/research-bugs-640-656.spec.ts` 同步更新 `BUG-657` 对应的 `.heroWorkspaceRow` 选择器期望。
 - 同批更新 `tests/fixtures/guard-ledger/ledger.json`、`tests/fixtures/asset-ledger/ledger.json`、`tests/INDEX.generated.md`、`docs/reference/cockpit-registry.generated.md`、`docs/reference/package-catalog.generated.md` 与 `docs/contracts/client-ui.md`。
 - 全量包构建、`pnpm typecheck`、`pnpm lint`、全量 `pnpm test`（2517 pass / 0 fail）、`tests-typecheck`（新测试零 checkJs 诊断）、真浏览器冒烟（`client-load.entry.mjs` / `cockpit-locale.entry.mjs` / `product-boot.entry.mjs`）及 Playwright Chromium 实测几何（`BUG-657` / `BUG-662` / `BUG-667` / `BUG-670` / `BUG-671`）全部通过。
 - **明写的验证边界**：`BUG-673` `<768px` 与全屏 HITL 防遮挡链路经 `createRightbarNav` + `ResearchStatusTab` 组件与 vendor `SidebarRight` 契约验证，未另起 live LLM 在浏览器里走完一轮真 HITL 阻塞场景；23 张缺陷卡均已 `已修` 归档至 `_backlog/_archived/fixed_bugs/`。

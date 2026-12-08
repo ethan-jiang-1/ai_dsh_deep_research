@@ -1,13 +1,18 @@
 // radar-interactive.spec.mjs — 质量雷达点击下钻证据卡微列表与缺口格 Tooltip 交互回归。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { createElement } from 'react'
-import { loadRtl, makeTranslator } from '../../client-dom-helpers.mjs'
+import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
+import { loadRtl } from '../../client-dom-helpers.ts'
 import { zh } from '../../../../packages/deep-research-pack/src/client/locales.ts'
+import { interpolate } from '../../../../packages/deep-research-pack/src/lib/shared/i18n.ts'
 import { foldEvidenceMatrix } from '../../../../packages/deep-research-pack/src/lib/run/evidence-matrix.ts'
 import { QualityRadar } from '../../../../packages/deep-research-pack/src/client/research-status/QualityRadar.tsx'
 
-const t = makeTranslator(zh)
+const t: TranslateNS<'deepResearchPack'> = (key, params) => {
+  const dict: Readonly<Record<string, string>> = zh
+  return interpolate(String(dict[key]), params)
+}
 
 test('foldEvidenceMatrix 保留 cellCards，QualityRadar 点击命中格展开证据卡列表并回调 onOpenEvidence', async () => {
   const matrix = foldEvidenceMatrix({
@@ -37,12 +42,12 @@ test('foldEvidenceMatrix 保留 cellCards，QualityRadar 点击命中格展开�
     ],
   })
 
-  assert.equal(matrix.cells.T1.official, 1)
+  assert.equal(matrix.cells.T1?.official, 1)
   assert.equal(matrix.cellCards?.T1?.official?.length, 1)
   assert.equal(matrix.cellCards?.T1?.official?.[0]?.file, 'official-spec.md')
 
   const rtl = await loadRtl()
-  const opened = []
+  const opened: string[] = []
   try {
     const { container } = rtl.render(createElement(QualityRadar, {
       matrix,

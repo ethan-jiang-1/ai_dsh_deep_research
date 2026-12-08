@@ -11,17 +11,29 @@
 //
 // 反证：删掉 `run-accept.e2e.mjs` 的 `oracle` → 红；把 oracle 改成不存在的路径 → 红；
 // `none` 改成空串 → 红；还原 → 绿。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { readFileSync, existsSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { inspectSmokeDir, smokeSurfaceIssues } from '../../../checks/lib/test-infra/smoke-assets.mjs'
 
+interface SmokeOracleEntry {
+  cost: string
+  lane: string
+  tier?: string
+  reason?: string
+  uniqueClaim: string
+  sunset: string
+  oracle: string[]
+}
+
+type SmokeRegistry = Record<string, SmokeOracleEntry>
+
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const SMOKE = join(ROOT, 'checks', 'smoke')
-const registry = JSON.parse(readFileSync(join(SMOKE, 'registry.json'), 'utf8'))
-const files = inspectSmokeDir(SMOKE).files.filter((f) => f.endsWith('.mjs')).sort()
+const registry = JSON.parse(readFileSync(join(SMOKE, 'registry.json'), 'utf8')) as SmokeRegistry
+const files = inspectSmokeDir(SMOKE).files.filter(f => f.endsWith('.mjs')).sort()
 const COSTS = new Set(['fast', 'medium', 'slow', 'manual'])
 
 test('smoke 资产账：每条 smoke 有 cost/uniqueClaim/oracle/sunset，oracle 可直测或有 none 理由', () => {
@@ -30,8 +42,8 @@ test('smoke 资产账：每条 smoke 有 cost/uniqueClaim/oracle/sunset，oracle
   assert.ok(files.length >= 20, `防空语料：smoke 过少（${files.length}）`)
   let realOracles = 0
   for (const [file, entry] of Object.entries(registry)) {
-    assert.ok(COSTS.has(entry.cost), `${file} 的 cost 非法：${String(entry.cost)}`)
-    assert.ok(['e2e', 'entry', 'support'].includes(entry.lane), `${file} 的 lane 非法：${String(entry.lane)}`)
+    assert.ok(COSTS.has(entry.cost), `${file} 的 cost 非法：${entry.cost}`)
+    assert.ok(['e2e', 'entry', 'support'].includes(entry.lane), `${file} 的 lane 非法：${entry.lane}`)
     assert.equal(typeof entry.uniqueClaim, 'string', `${file} 缺 uniqueClaim`)
     assert.ok(entry.uniqueClaim.trim().length >= 10, `${file} 的 uniqueClaim 太短（要写「只有它能证什么」）`)
     assert.equal(typeof entry.sunset, 'string', `${file} 缺 sunset`)

@@ -111,7 +111,7 @@ test('M3 ④ Host 标题状态机：真实 SessionStore + SessionTitleService �
             }
 
             // 不变量 1：任何交错序列下绝无重入崩溃警告
-            const reentrancyWarns = bench.warns.filter((w) => w.includes('live session title fallback failed'))
+            const reentrancyWarns = bench.warns.filter(w => w.includes('live session title fallback failed'))
             assert.deepEqual(reentrancyWarns, [], `kind=${kind} op=${op} 不得触发 session append 重入异常`)
 
             // 不变量 3：subagent 绝不被 fallback 命名
@@ -185,8 +185,8 @@ test('M3 ④ 冷日志恢复属性：buildProjectionSafeEvents 必补缺失 sour
       })
 
       const safe = buildProjectionSafeEvents(
-        header as Parameters<typeof buildProjectionSafeEvents>[0],
-        events as Parameters<typeof buildProjectionSafeEvents>[1],
+        header,
+        events,
         true,
       )
       for (const ev of safe) {
@@ -196,8 +196,8 @@ test('M3 ④ 冷日志恢复属性：buildProjectionSafeEvents 必补缺失 sour
         }
       }
       for (const criticalType of ['deliverables/presented', 'tool/call', 'tool/result', 'agent-preset/selected', 'goal/change']) {
-        if (events.some((e) => e.type === criticalType)) {
-          assert.ok(safe.some((e) => e.type === criticalType), `冷恢复绝不得丢弃关键投影事件 ${criticalType}（BUG-589）`)
+        if (events.some(e => e.type === criticalType)) {
+          assert.ok(safe.some(e => e.type === criticalType), `冷恢复绝不得丢弃关键投影事件 ${criticalType}（BUG-589）`)
         }
       }
     }),

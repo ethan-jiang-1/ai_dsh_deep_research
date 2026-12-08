@@ -2,7 +2,7 @@
 
 > 组宪章：`oracle.json` 由 [tools/record/record-ci-oracle.mjs](../../../tools/record/record-ci-oracle.mjs) 录制：
 > 真 YAML 解析（workspace 传递依赖 `yaml@2`）+ 真 bash 执行 `run:` + **失败 stub node**。
-> 消费 = [ci-workflow-oracle.test.mjs](../../checks/test-infra/ci-workflow-oracle.test.mjs)。
+> 消费 = [ci-workflow-oracle.test.ts](../../checks/test-infra/ci-workflow-oracle.test.ts)。
 
 ## 真值怎么来
 

@@ -11,24 +11,45 @@
 //   且 30s 后队列超时把明确错误覆写成「方法编辑不可用」。
 // 红配方：删掉 `failOperation`（改回逐个 `setReceipt` 后 return），或删掉 watchCoach `.catch` 里的
 // `clearQueuedOperation()`/`setSending(false)` → 下面两个用例必红。
-import { test } from 'node:test'
+import { onTestFinished, test, vi } from 'vitest'
 import assert from 'node:assert/strict'
 import { createElement } from 'react'
-import { loadRtl, makeTranslator, flushUi } from '../../client-dom-helpers.mjs'
+import { SessionId } from '@deepseek-ai/dsh-session/types'
+import type { MethodLibraryCoachEvent } from '../../../../packages/deep-research-pack/src/lib/method-library/method-library-events.ts'
+import type { MethodLibraryReadResult } from '../../../../packages/deep-research-pack/src/lib/method-library/method-library-read.ts'
+import { loadRtl, makeTranslator, flushUi } from '../../client-dom-helpers.ts'
 import { zh } from '../../../../packages/deep-research-pack/src/client/locales.ts'
-import { MethodLibraryView } from '../../../../packages/deep-research-pack/src/client/method-library/MethodLibraryView.tsx'
+import { MethodLibraryView, type MethodLibraryInjected } from '../../../../packages/deep-research-pack/src/client/method-library/MethodLibraryView.tsx'
 
 const LIBRARY = '## Alpha（2026-11-23，用户）\n- 找来源: a\n- 怎么核实: b\n- 报告怎么写: c\n- 不承诺: d\n'
 
+function stubAs<T>(partial: Partial<T>): T {
+  return partial as T
+}
+
+function wrapTranslator(table: Readonly<Record<string, string>>): (key: string, params?: Record<string, unknown>) => string {
+  const base = makeTranslator({ ...table })
+  return (key: string, params?: Record<string, unknown>): string => {
+    if (params === undefined) return base(key)
+    const narrowed: Record<string, string | number> = {}
+    for (const [k, v] of Object.entries(params)) {
+      narrowed[k] = typeof v === 'string' || typeof v === 'number' ? v : String(v)
+    }
+    return base(key, narrowed)
+  }
+}
+
+type MountViewDeps = Pick<MethodLibraryInjected, 'readLibrary' | 'watchCoach' | 'sendCoach' | 'ensureCoach'>
+
 /** 渲染一个只有 Alpha 一条方法的库，并返回 testing-library 句柄与容器。 */
-async function mountView({ readLibrary, watchCoach, sendCoach, ensureCoach }) {
+async function mountView({ readLibrary, watchCoach, sendCoach, ensureCoach }: MountViewDeps) {
   const rtl = await loadRtl()
-  const t = makeTranslator(zh)
+  const t = wrapTranslator(zh)
   const utils = rtl.render(createElement(MethodLibraryView, {
-    sessionId: 's1',
+    sessionId: SessionId('s1'),
     t,
     readLibrary,
-    readPreview: async () => ({ kind: 'absent' }),
+    readPreview: async () => ({ kind: 'absent' as const }),
     listDir: async () => [],
     ensureCoach,
     watchCoach,
@@ -37,61 +58,78 @@ async function mountView({ readLibrary, watchCoach, sendCoach, ensureCoach }) {
   return { ...rtl, ...utils, t }
 }
 
-const buttonWithText = (container, text) => [...container.querySelectorAll('button')].find((b) => (b.textContent ?? '').trim() === text)
+const buttonWithText = (container: HTMLElement, text: string): HTMLButtonElement | undefined =>
+  [...container.querySelectorAll('button')].find(b => (b.textContent ?? '').trim() === text)
 
 test('BUG-397 排队恢复后预检失败：回执如实，按钮立即解锁（不锁死 sending）', async () => {
-  let resolveCoach
+  const coachGate: { resolve: (() => void) | null } = { resolve: null }
   let reads = 0
   const { container, fireEvent, cleanup, act, waitFor, t } = await mountView({
     readLibrary: async () => (++reads === 1
-      ? { kind: 'ok', text: LIBRARY, path: 'method-library.md' }
-      : { kind: 'error', detail: 'read fail', path: 'method-library.md' }),
+      ? { kind: 'ok' as const, text: LIBRARY }
+      : { kind: 'error' as const, detail: 'read fail' }),
     ensureCoach: async () => new Promise((resolve) => {
-      resolveCoach = () => resolve({ id: 'coach-1', reference: { ready: Promise.resolve(), release: () => {} } })
+      coachGate.resolve = () =>{  resolve({ id: SessionId('coach-1'), reference: { ready: Promise.resolve(), release: () => {} } }) }
     }),
     watchCoach: async (_id, signal, _onEvent, onReady) => {
       onReady()
-      await new Promise((resolve) => signal.addEventListener('abort', resolve, { once: true }))
+      await new Promise<void>((resolve) => { signal.addEventListener('abort', () => { resolve() }, { once: true }) })
     },
     sendCoach: async () => ({ ok: true }),
   })
   try {
     await waitFor(() => { if (!container.textContent?.includes('Alpha')) throw new Error('wait') })
-    fireEvent.click([...container.querySelectorAll('button')].find((b) => b.textContent?.includes('Alpha')))
+    const alphaBtn = [...container.querySelectorAll('button')].find(b => b.textContent?.includes('Alpha'))
+    assert.ok(alphaBtn !== undefined)
+    fireEvent.click(alphaBtn)
     await waitFor(() => { if (buttonWithText(container, t('setDefault')) === undefined) throw new Error('wait btn') })
-    fireEvent.click(buttonWithText(container, t('setDefault')))
+    const setDefaultBtn = buttonWithText(container, t('setDefault'))
+    assert.ok(setDefaultBtn !== undefined)
+    fireEvent.click(setDefaultBtn)
     await flushUi(act)
-    await act(async () => { resolveCoach(); await new Promise((resolve) => setTimeout(resolve, 80)) })
+    await act(async () => {
+      assert.ok(coachGate.resolve !== null)
+      coachGate.resolve()
+      await new Promise(resolve => setTimeout(resolve, 80))
+    })
     const receipt = container.querySelector('[role=status]')?.textContent ?? ''
     assert.match(receipt, /完整加载方法库/, '预检失败要如实回执')
-    assert.equal(container.querySelector('[data-method-new]')?.disabled, false, '预检失败后新建按钮必须恢复可用')
+    const newBtn = container.querySelector('[data-method-new]')
+    assert.ok(newBtn instanceof HTMLButtonElement)
+    assert.equal(newBtn.disabled, false, '预检失败后新建按钮必须恢复可用')
   } finally {
     cleanup()
   }
 })
 
 test('BUG-397 sendCoach 抛错：立即恢复可用 + 失败回执（无 unhandledRejection）', async () => {
-  const unhandled = []
-  const onUnhandled = (reason) => { unhandled.push(reason) }
+  const unhandled: unknown[] = []
+  const onUnhandled = (reason: unknown): void => { unhandled.push(reason) }
   process.on('unhandledRejection', onUnhandled)
   const { container, fireEvent, cleanup, act, waitFor, t } = await mountView({
-    readLibrary: async () => ({ kind: 'ok', text: LIBRARY, path: 'method-library.md' }),
-    ensureCoach: async () => ({ id: 'coach-2', reference: { ready: Promise.resolve(), release: () => {} } }),
+    readLibrary: async () => ({ kind: 'ok' as const, text: LIBRARY }),
+    ensureCoach: async () => ({ id: SessionId('coach-2'), reference: { ready: Promise.resolve(), release: () => {} } }),
     watchCoach: async (_id, signal, _onEvent, onReady) => {
       onReady()
-      await new Promise((resolve) => signal.addEventListener('abort', resolve, { once: true }))
+      await new Promise<void>((resolve) => { signal.addEventListener('abort', () => { resolve() }, { once: true }) })
     },
     sendCoach: async () => { throw new Error('transport boom') },
   })
   try {
     await waitFor(() => { if (!container.textContent?.includes('Alpha')) throw new Error('wait') })
-    fireEvent.click([...container.querySelectorAll('button')].find((b) => b.textContent?.includes('Alpha')))
+    const alphaBtn = [...container.querySelectorAll('button')].find(b => b.textContent?.includes('Alpha'))
+    assert.ok(alphaBtn !== undefined)
+    fireEvent.click(alphaBtn)
     await waitFor(() => { if (buttonWithText(container, t('setDefault')) === undefined) throw new Error('wait btn') })
+    const setDefaultBtn = buttonWithText(container, t('setDefault'))
+    assert.ok(setDefaultBtn !== undefined)
     await act(async () => {
-      fireEvent.click(buttonWithText(container, t('setDefault')))
-      await new Promise((resolve) => setTimeout(resolve, 80))
+      fireEvent.click(setDefaultBtn)
+      await new Promise(resolve => setTimeout(resolve, 80))
     })
-    assert.equal(container.querySelector('[data-method-new]')?.disabled, false, 'sendCoach 抛错后必须解锁')
+    const newBtn = container.querySelector('[data-method-new]')
+    assert.ok(newBtn instanceof HTMLButtonElement)
+    assert.equal(newBtn.disabled, false, 'sendCoach 抛错后必须解锁')
     assert.match(container.querySelector('[role=status]')?.textContent ?? '', /transport boom/)
     assert.deepEqual(unhandled, [], 'sendCoach 抛错不得变成未处理拒绝')
   } finally {
@@ -102,23 +140,29 @@ test('BUG-397 sendCoach 抛错：立即恢复可用 + 失败回执（无 unhandl
 
 test('BUG-401 watchCoach 先 reject：清排队超时与 sending，30s 后不得覆写成「不可用」', async () => {
   const { container, fireEvent, cleanup, act, waitFor, t } = await mountView({
-    readLibrary: async () => ({ kind: 'ok', text: LIBRARY, path: 'method-library.md' }),
-    ensureCoach: async () => ({ id: 'coach-err', reference: { ready: Promise.resolve(), release: () => {} } }),
+    readLibrary: async () => ({ kind: 'ok' as const, text: LIBRARY }),
+    ensureCoach: async () => ({ id: SessionId('coach-err'), reference: { ready: Promise.resolve(), release: () => {} } }),
     watchCoach: async () => { throw new Error('ws follow failed') },
     sendCoach: async () => ({ ok: true }),
   })
   try {
     await waitFor(() => { if (!container.textContent?.includes('Alpha')) throw new Error('wait') })
-    fireEvent.click([...container.querySelectorAll('button')].find((b) => b.textContent?.includes('Alpha')))
+    const alphaBtn = [...container.querySelectorAll('button')].find(b => b.textContent?.includes('Alpha'))
+    assert.ok(alphaBtn !== undefined)
+    fireEvent.click(alphaBtn)
     await waitFor(() => { if (buttonWithText(container, t('setDefault')) === undefined) throw new Error('wait btn') })
+    const setDefaultBtn = buttonWithText(container, t('setDefault'))
+    assert.ok(setDefaultBtn !== undefined)
     await act(async () => {
-      fireEvent.click(buttonWithText(container, t('setDefault')))
-      await new Promise((resolve) => setTimeout(resolve, 80))
+      fireEvent.click(setDefaultBtn)
+      await new Promise(resolve => setTimeout(resolve, 80))
     })
     const receipt = container.querySelector('[role=status]')?.textContent ?? ''
     assert.match(receipt, /ws follow failed/, '建连失败要如实回执')
     assert.doesNotMatch(receipt, /方法编辑不可用/, '不得被队列超时覆写成不可用')
-    assert.equal(container.querySelector('[data-method-new]')?.disabled, false, '建连失败后必须解锁')
+    const newBtn = container.querySelector('[data-method-new]')
+    assert.ok(newBtn instanceof HTMLButtonElement)
+    assert.equal(newBtn.disabled, false, '建连失败后必须解锁')
   } finally {
     cleanup()
   }
@@ -127,21 +171,22 @@ test('BUG-401 watchCoach 先 reject：清排队超时与 sending，30s 后不得
 // 负例留证 2026-11-28：BUG-480——未点「开始访谈」前修改表单，900ms 防抖静默发送 sendCoach；
 // 写盘期间也未阻断 manualEditPrompt；启动访谈返回 uncertain 时错误把 operationUnknown 写进顶部回执。
 // 红配方：去掉 manualEditPrompt 副作用里的 interviewStarted/sending 门禁或恢复 startInterview 写 operationUnknown。
-test('BUG-480 未启动访谈手改表单 >1000ms 零 sendCoach；访谈 uncertain 失败不写 operationUnknown 且可重试；保存期间不发 manualEditPrompt', async (t) => {
-  const sent = []
+test('BUG-480 未启动访谈手改表单 >1000ms 零 sendCoach；访谈 uncertain 失败不写 operationUnknown 且可重试；保存期间不发 manualEditPrompt', async () => {
+  type SendResult = Awaited<ReturnType<MethodLibraryInjected['sendCoach']>>
+  const sent: string[] = []
   let interviewAttempt = 0
-  let holdSave = null
+  const saveGate: { resolve: ((result: SendResult) => void) | null } = { resolve: null }
   const { container, fireEvent, cleanup, act, waitFor, t: tr } = await mountView({
-    readLibrary: async () => ({ kind: 'ok', text: LIBRARY, path: 'method-library.md' }),
-    ensureCoach: async () => ({ id: 'coach-480', reference: { ready: Promise.resolve(), release: () => {} } }),
+    readLibrary: async () => ({ kind: 'ok' as const, text: LIBRARY }),
+    ensureCoach: async () => ({ id: SessionId('coach-480'), reference: { ready: Promise.resolve(), release: () => {} } }),
     watchCoach: async (_id, signal, _onEvent, onReady) => {
       onReady()
-      await new Promise((resolve) => signal.addEventListener('abort', resolve, { once: true }))
+      await new Promise<void>((resolve) => { signal.addEventListener('abort', () => { resolve() }, { once: true }) })
     },
     sendCoach: async (_id, text) => {
       sent.push(text)
       if (text.includes('method_library_upsert')) {
-        return await new Promise((resolve) => { holdSave = resolve })
+        return await new Promise<SendResult>((resolve) => { saveGate.resolve = resolve })
       }
       interviewAttempt += 1
       if (interviewAttempt === 1) return { ok: false, detail: 'blip', uncertain: true }
@@ -150,27 +195,44 @@ test('BUG-480 未启动访谈手改表单 >1000ms 零 sendCoach；访谈 uncerta
   })
   try {
     await waitFor(() => { if (!container.textContent?.includes('Alpha')) throw new Error('wait') })
-    fireEvent.click(container.querySelector('[data-method-new]'))
+    const newBtn = container.querySelector('[data-method-new]')
+    assert.ok(newBtn !== null)
+    fireEvent.click(newBtn)
     await waitFor(() => { if (buttonWithText(container, tr('startFromScratch')) === undefined) throw new Error('wait source') })
-    fireEvent.click(buttonWithText(container, tr('startFromScratch')))
+    const scratchBtn = buttonWithText(container, tr('startFromScratch'))
+    assert.ok(scratchBtn !== undefined)
+    fireEvent.click(scratchBtn)
     await waitFor(() => { if (container.querySelector('[data-method-coach-start]') === null) throw new Error('wait coach') })
 
     // 未点开始访谈，切到检查表单并编辑名称与四字段，用假时钟推进 1050ms：sendCoach 必须 0 次！
-    fireEvent.click(buttonWithText(container, tr('formCheck')))
+    const formCheckBtn = buttonWithText(container, tr('formCheck'))
+    assert.ok(formCheckBtn !== undefined)
+    fireEvent.click(formCheckBtn)
     await waitFor(() => { if (container.querySelector('[data-field="name"] input') === null) throw new Error('wait form') })
-    t.mock.timers.enable({ apis: ['setTimeout'] })
-    fireEvent.change(container.querySelector('[data-field="name"] input'), { target: { value: 'Beta' } })
+    onTestFinished(() => { vi.useRealTimers() })
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const nameInput = container.querySelector('[data-field="name"] input')
+    assert.ok(nameInput !== null)
+    fireEvent.change(nameInput, { target: { value: 'Beta' } })
     for (const key of ['source', 'verify', 'report', 'limit']) {
-      fireEvent.change(container.querySelector(`[data-field="${key}"] textarea`), { target: { value: `val-${key}` } })
+      const area = container.querySelector(`[data-field="${key}"] textarea`)
+      assert.ok(area !== null)
+      fireEvent.change(area, { target: { value: `val-${key}` } })
     }
-    await act(async () => { t.mock.timers.tick(1050); await Promise.resolve() })
-    t.mock.timers.reset()
+    await act(async () => { vi.advanceTimersByTime(1050); await Promise.resolve() })
+    vi.useRealTimers()
     await flushUi(act)
     assert.equal(sent.length, 0, `未启动访谈时修改表单不得静默发送 sendCoach（实发 ${sent.length} 次）`)
 
     // 切回访谈点开始访谈：第 1 次 uncertain 失败，不得写 operationUnknown 且按钮可重试；第 2 次成功。
-    fireEvent.click(buttonWithText(container, tr('interview')))
-    const startBtn = () => container.querySelector('[data-method-coach-start]')
+    const interviewBtn = buttonWithText(container, tr('interview'))
+    assert.ok(interviewBtn !== undefined)
+    fireEvent.click(interviewBtn)
+    const startBtn = (): HTMLButtonElement => {
+      const btn = container.querySelector('[data-method-coach-start]')
+      assert.ok(btn instanceof HTMLButtonElement)
+      return btn
+    }
     fireEvent.click(startBtn())
     await waitFor(() => { if (!container.textContent?.includes('blip')) throw new Error('wait blip') })
     assert.equal(startBtn().disabled, false, '访谈启动 uncertain 失败后按钮必须保持可重试')
@@ -181,26 +243,32 @@ test('BUG-480 未启动访谈手改表单 >1000ms 零 sendCoach；访谈 uncerta
     const sentAfterStart = sent.length
 
     // 访谈开始后改表单，在 900ms 内立刻点保存：假时钟推进 1050ms，保存中不得夹带 manualEditPrompt！
-    fireEvent.click(buttonWithText(container, tr('formCheck')))
+    const formCheckBtn2 = buttonWithText(container, tr('formCheck'))
+    assert.ok(formCheckBtn2 !== undefined)
+    fireEvent.click(formCheckBtn2)
     await waitFor(() => { if (container.querySelector('[data-field="source"] textarea') === null) throw new Error('wait form2') })
-    t.mock.timers.enable({ apis: ['setTimeout'] })
-    fireEvent.change(container.querySelector('[data-field="source"] textarea'), { target: { value: 'updated-source' } })
-    fireEvent.click(buttonWithText(container, tr('save')))
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const sourceArea = container.querySelector('[data-field="source"] textarea')
+    assert.ok(sourceArea !== null)
+    fireEvent.change(sourceArea, { target: { value: 'updated-source' } })
+    const saveBtn = buttonWithText(container, tr('save'))
+    assert.ok(saveBtn !== undefined)
+    fireEvent.click(saveBtn)
     // 等 save() 内的 pre-write readLibrary + SHA-256 真进入 sendCoach（holdSave 就位 → sending=true），
     // 用 setImmediate 让出事件循环而不动被 mock 的 setTimeout，再推进 1050ms 防抖窗。
-    for (let i = 0; i < 100 && holdSave === null; i += 1) {
-      await act(async () => { await new Promise((resolve) => setImmediate(resolve)) })
+    for (let i = 0; i < 100 && saveGate.resolve === null; i += 1) {
+      await act(async () => { await new Promise(resolve => setImmediate(resolve)) })
     }
-    assert.ok(holdSave !== null, 'save() 必须已进入 sendCoach 写盘挂起态')
-    await act(async () => { t.mock.timers.tick(1050); await Promise.resolve() })
-    t.mock.timers.reset()
+    assert.ok(saveGate.resolve !== null, 'save() 必须已进入 sendCoach 写盘挂起态')
+    await act(async () => { vi.advanceTimersByTime(1050); await Promise.resolve() })
+    vi.useRealTimers()
     await flushUi(act)
     const extraSent = sent.slice(sentAfterStart)
-    const spuriousManual = extraSent.filter((msg) => !msg.includes('method_library_upsert'))
+    const spuriousManual = extraSent.filter(msg => !msg.includes('method_library_upsert'))
     assert.deepEqual(spuriousManual, [], '写盘期间不得发送 manualEditPrompt')
-    holdSave?.({ ok: false, detail: 'cleanup' })
+    saveGate.resolve?.({ ok: false, detail: 'cleanup' })
   } finally {
-    t.mock.timers.reset()
+    vi.useRealTimers()
     cleanup()
   }
 })
@@ -209,31 +277,32 @@ test('BUG-480 未启动访谈手改表单 >1000ms 零 sendCoach；访谈 uncerta
 // 新建方法时 useLibraryData 立刻把 selectedName 抢回 entries[0].name。
 // 红配方：把 onCancelRunRead 改回 abortRunRead，或去掉 useLibraryData 的 preserveEmptySelection。
 test('BUG-481 取消读取研究列表/预览立刻退出 loading；新建方法时左侧列表不抢选旧条目', async () => {
+  type DirList = NonNullable<Awaited<ReturnType<MethodLibraryInjected['listDir']>>>
   let listCalls = 0
-  let resolveRunList = null
+  const runListGate: { resolve: ((entries: DirList) => void) | null } = { resolve: null }
   const rtl = await loadRtl()
-  const tZh = makeTranslator(zh)
+  const tZh = wrapTranslator(zh)
   const utils = rtl.render(createElement(MethodLibraryView, {
-    sessionId: 's-481',
+    sessionId: SessionId('s-481'),
     t: tZh,
-    readLibrary: async () => ({ kind: 'ok', text: LIBRARY, path: 'method-library.md' }),
-    readPreview: async () => ({ kind: 'absent' }),
+    readLibrary: async () => ({ kind: 'ok' as const, text: LIBRARY }),
+    readPreview: async () => ({ kind: 'absent' as const }),
     listDir: async (_sid, path, signal) => {
       listCalls += 1
       if (listCalls <= 2) {
-        return await new Promise((resolve) => {
-          signal.addEventListener('abort', () => resolve([]), { once: true })
-          resolveRunList = resolve
+        return await new Promise<DirList>((resolve) => {
+          signal.addEventListener('abort', () =>{  resolve([]) }, { once: true })
+          runListGate.resolve = resolve
         })
       }
       if (listCalls <= 4) {
         return path === '.' ? [{ type: 'directory', name: 'drt_demo' }] : []
       }
-      return await new Promise((resolve) => {
-        signal.addEventListener('abort', () => resolve([]), { once: true })
+      return await new Promise<DirList>((resolve) => {
+        signal.addEventListener('abort', () =>{  resolve([]) }, { once: true })
       })
     },
-    ensureCoach: async () => ({ id: 'coach-481b', reference: { ready: Promise.resolve(), release: () => {} } }),
+    ensureCoach: async () => ({ id: SessionId('coach-481b'), reference: { ready: Promise.resolve(), release: () => {} } }),
     watchCoach: async () => {},
     sendCoach: async () => ({ ok: true }),
   }))
@@ -243,15 +312,21 @@ test('BUG-481 取消读取研究列表/预览立刻退出 loading；新建方法
     })
 
     // 点新建：左侧不得抢选 Alpha！
-    rtl.fireEvent.click(utils.container.querySelector('[data-method-new]'))
+    const newBtn = utils.container.querySelector('[data-method-new]')
+    assert.ok(newBtn !== null)
+    rtl.fireEvent.click(newBtn)
     await flushUi(rtl.act)
     assert.equal(utils.container.querySelector('[data-method-library-row][aria-current="true"]') === null, true, '新建方法时左侧列表不得抢选第一条已有方法')
 
     // 读取已完成研究并点击取消 -> 必须立刻进入 cancelled 且按钮重新可用
-    const loadRunsBtn = () => utils.container.querySelector('[data-method-source-load-runs]')
+    const loadRunsBtn = (): HTMLButtonElement => {
+      const btn = utils.container.querySelector('[data-method-source-load-runs]')
+      assert.ok(btn instanceof HTMLButtonElement)
+      return btn
+    }
     rtl.fireEvent.click(loadRunsBtn())
     await rtl.waitFor(() => { if (!loadRunsBtn().disabled) throw new Error('wait loading') })
-    const runCancelBtn = [...utils.container.querySelectorAll('button')].find((b) => b.textContent === tZh('cancel') && b.getAttribute('data-method-source-cancel') === null)
+    const runCancelBtn = [...utils.container.querySelectorAll('button')].find(b => b.textContent === tZh('cancel') && b.getAttribute('data-method-source-cancel') === null)
     assert.ok(runCancelBtn !== undefined, 'loading 态应有取消按钮')
     rtl.fireEvent.click(runCancelBtn)
     await flushUi(rtl.act)
@@ -261,20 +336,22 @@ test('BUG-481 取消读取研究列表/预览立刻退出 loading；新建方法
     // 再次读取列表成功，点选 drt_demo 进入预览加载，点预览取消 -> 必须立刻退出 selectedRunLoading
     rtl.fireEvent.click(loadRunsBtn())
     await rtl.waitFor(() => { if (utils.container.querySelector('[data-method-source-run]') === null) throw new Error('wait run item') })
-    rtl.fireEvent.click(utils.container.querySelector('[data-method-source-run]'))
+    const runItem = utils.container.querySelector('[data-method-source-run]')
+    assert.ok(runItem !== null)
+    rtl.fireEvent.click(runItem)
     await rtl.waitFor(() => {
       if (!(utils.container.querySelector('[data-method-source-preview]:last-of-type')?.textContent ?? '').includes(tZh('sourceLoading'))) {
         const previews = [...utils.container.querySelectorAll('[data-method-source-preview]')]
-        if (!previews.some((p) => (p.textContent ?? '').includes(tZh('sourceLoading')))) throw new Error('wait preview loading')
+        if (!previews.some(p => (p.textContent ?? '').includes(tZh('sourceLoading')))) throw new Error('wait preview loading')
       }
     })
-    const previewCancelBtn = [...utils.container.querySelectorAll('[data-method-source-preview] button')].find((b) => b.textContent === tZh('cancel'))
+    const previewCancelBtn = [...utils.container.querySelectorAll('[data-method-source-preview] button')].find(b => b.textContent === tZh('cancel'))
     assert.ok(previewCancelBtn !== undefined, '预览读取中应有取消按钮')
     rtl.fireEvent.click(previewCancelBtn)
     await flushUi(rtl.act)
     const previews = [...utils.container.querySelectorAll('[data-method-source-preview]')]
-    assert.equal(previews.some((p) => (p.textContent ?? '').includes(tZh('sourceLoading'))), false, '取消预览读取后不得卡死在读取中')
-    resolveRunList?.([])
+    assert.equal(previews.some(p => (p.textContent ?? '').includes(tZh('sourceLoading'))), false, '取消预览读取后不得卡死在读取中')
+    runListGate.resolve?.([])
   } finally {
     rtl.cleanup()
   }
@@ -296,35 +373,41 @@ test('BUG-482 MethodLibraryView 按容器宽(<640px)切单列并钳制 ColumnHan
   assert.match(evCss, /md-table-wide/, 'ResearchEvidenceTab 须配置 .md-table-wide 自适应规则')
 
   const origRO = globalThis.ResizeObserver
-  const callbacks = []
-  globalThis.ResizeObserver = class {
-    constructor(cb) { callbacks.push(cb) }
-    observe() {}
-    disconnect() {}
+  const observers: Array<{ readonly cb: ResizeObserverCallback; readonly observer: ResizeObserver }> = []
+  class MockResizeObserver implements ResizeObserver {
+    constructor(cb: ResizeObserverCallback) { observers.push({ cb, observer: this }) }
+    observe(): void {}
+    unobserve(): void {}
+    disconnect(): void {}
   }
+  globalThis.ResizeObserver = MockResizeObserver
   const rtl = await loadRtl()
   try {
     const utils = rtl.render(createElement(MethodLibraryView, {
-      sessionId: 's-482',
-      t: makeTranslator(zh),
-      readLibrary: async () => ({ kind: 'ok', text: LIBRARY, path: 'method-library.md' }),
-      readPreview: async () => ({ kind: 'absent' }),
+      sessionId: SessionId('s-482'),
+      t: wrapTranslator(zh),
+      readLibrary: async () => ({ kind: 'ok' as const, text: LIBRARY }),
+      readPreview: async () => ({ kind: 'absent' as const }),
       listDir: async () => [],
-      ensureCoach: async () => ({ id: 'coach-482', reference: { ready: Promise.resolve(), release: () => {} } }),
+      ensureCoach: async () => ({ id: SessionId('coach-482'), reference: { ready: Promise.resolve(), release: () => {} } }),
       watchCoach: async () => {},
       sendCoach: async () => ({ ok: true }),
     }))
     await flushUi(rtl.act)
 
-    assert.ok(callbacks.length > 0, 'MethodLibraryView 必须通过 ResizeObserver 追踪自身容器宽度')
+    assert.ok(observers.length > 0, 'MethodLibraryView 必须通过 ResizeObserver 追踪自身容器宽度')
     await rtl.act(async () => {
-      for (const cb of callbacks) cb([{ contentRect: { width: 520 } }])
+      for (const { cb, observer } of observers) {
+        cb([stubAs<ResizeObserverEntry>({ contentRect: stubAs<DOMRectReadOnly>({ width: 520 }) })], observer)
+      }
     })
     assert.ok(utils.container.querySelector('[data-method-library-toggle]') !== null, '容器宽 520px(<640px) 必须切窄屏单列并显示切换钮')
     assert.equal(utils.container.querySelector('[role="separator"]') === null, true, '窄屏单列不渲染列分隔条')
 
     await rtl.act(async () => {
-      for (const cb of callbacks) cb([{ contentRect: { width: 700 } }])
+      for (const { cb, observer } of observers) {
+        cb([stubAs<ResizeObserverEntry>({ contentRect: stubAs<DOMRectReadOnly>({ width: 700 }) })], observer)
+      }
     })
     assert.equal(utils.container.querySelector('[data-method-library-toggle]') === null, true, '容器宽 700px(>=640px) 恢复双列')
     const sep = utils.container.querySelector('[role="separator"]')
@@ -338,26 +421,26 @@ test('BUG-482 MethodLibraryView 按容器宽(<640px)切单列并钳制 ColumnHan
 
 test('EXP-074 useOperationQueue：readLibrary 预检在途期间双击保存不得并发入队或锁死队列', async () => {
   const rtl = await loadRtl()
-  const t = makeTranslator(zh)
-  let releaseRead
+  const t = wrapTranslator(zh)
+  const readGate: { release: (() => void) | null } = { release: null }
   let readCalls = 0
   let sendCalls = 0
   const utils = rtl.render(createElement(MethodLibraryView, {
-    sessionId: 's-74',
+    sessionId: SessionId('s-74'),
     t,
-    readLibrary: async () => {
+    readLibrary: async (): Promise<MethodLibraryReadResult> => {
       readCalls += 1
-      if (readCalls === 1) return { kind: 'ok', text: LIBRARY, path: 'method-library.md' }
-      return await new Promise((resolve) => {
-        releaseRead = () => resolve({ kind: 'ok', text: LIBRARY, path: 'method-library.md' })
+      if (readCalls === 1) return { kind: 'ok', text: LIBRARY }
+      return await new Promise<MethodLibraryReadResult>((resolve) => {
+        readGate.release = () =>{  resolve({ kind: 'ok', text: LIBRARY }) }
       })
     },
-    readPreview: async () => ({ kind: 'absent' }),
+    readPreview: async () => ({ kind: 'absent' as const }),
     listDir: async () => [],
-    ensureCoach: async () => ({ id: 'coach-74', reference: { ready: Promise.resolve(), release: () => {} } }),
+    ensureCoach: async () => ({ id: SessionId('coach-74'), reference: { ready: Promise.resolve(), release: () => {} } }),
     watchCoach: async (_id, signal, _onEvent, onReady) => {
       onReady()
-      await new Promise((resolve) => signal.addEventListener('abort', resolve, { once: true }))
+      await new Promise<void>((resolve) => { signal.addEventListener('abort', () => { resolve() }, { once: true }) })
     },
     sendCoach: async () => {
       sendCalls += 1
@@ -366,9 +449,12 @@ test('EXP-074 useOperationQueue：readLibrary 预检在途期间双击保存不�
   }))
   try {
     await rtl.waitFor(() => { if (!utils.container.textContent?.includes('Alpha')) throw new Error('wait') })
-    rtl.fireEvent.click([...utils.container.querySelectorAll('button')].find((b) => b.textContent?.includes('Alpha')))
+    const alphaBtn = [...utils.container.querySelectorAll('button')].find(b => b.textContent?.includes('Alpha'))
+    assert.ok(alphaBtn !== undefined)
+    rtl.fireEvent.click(alphaBtn)
     await rtl.waitFor(() => { if (buttonWithText(utils.container, t('setDefault')) === undefined) throw new Error('wait btn') })
     const btn = buttonWithText(utils.container, t('setDefault'))
+    assert.ok(btn !== undefined)
     rtl.fireEvent.click(btn)
     await flushUi(rtl.act)
     // coach ready + 触发队列后，setDefault 进入 readLibrary 阻塞，此时双击同一操作不得发起第 3 次 readLibrary 或第 2 次 sendCoach
@@ -376,7 +462,8 @@ test('EXP-074 useOperationQueue：readLibrary 预检在途期间双击保存不�
     rtl.fireEvent.click(btn)
     await flushUi(rtl.act)
     assert.equal(readCalls, 2, 'readLibrary 预检在途期间双击不得重入并发 readLibrary')
-    releaseRead()
+    assert.ok(readGate.release !== null)
+    readGate.release()
     await rtl.waitFor(() => { if (sendCalls < 1) throw new Error('wait sendCoach') })
     assert.equal(sendCalls, 1, '一次只允许发出 1 条写指令')
   } finally {
@@ -389,50 +476,56 @@ test('EXP-074 useOperationQueue：readLibrary 预检在途期间双击保存不�
 // 红配方：去掉 settleOperation 对同操作 tool-result 的在途去重/合并或中止时不忽略 abort → 本例红。
 test('BUG-595 MethodLibraryView：tool-result 回读在途期间到达 turn-end 不得中止回读或锁死 UI', async () => {
   const rtl = await loadRtl()
-  const t = makeTranslator(zh)
-  let onEventRef = null
-  let resolveSettleRead = null
+  const t = wrapTranslator(zh)
+  const eventSink: { emit: ((event: MethodLibraryCoachEvent) => void) | null } = { emit: null }
+  const settleGate: { resolve: (() => void) | null } = { resolve: null }
   let readCount = 0
   const UPDATED = '## Alpha（2026-11-23，用户）〔默认偏好〕\n- 找来源: a\n- 怎么核实: b\n- 报告怎么写: c\n- 不承诺: d\n'
   const utils = rtl.render(createElement(MethodLibraryView, {
-    sessionId: 's-595',
+    sessionId: SessionId('s-595'),
     t,
-    readLibrary: async (_sid, _path, signal) => {
+    readLibrary: async (_sid, _path, signal): Promise<MethodLibraryReadResult> => {
       readCount += 1
-      if (readCount <= 2) return { kind: 'ok', text: LIBRARY, path: 'method-library.md' }
-      return await new Promise((resolve, reject) => {
-        signal.addEventListener('abort', () => reject(new Error('read cancelled')), { once: true })
-        resolveSettleRead = () => resolve({ kind: 'ok', text: UPDATED, path: 'method-library.md' })
+      if (readCount <= 2) return { kind: 'ok', text: LIBRARY }
+      return await new Promise<MethodLibraryReadResult>((resolve, reject) => {
+        signal.addEventListener('abort', () =>{  reject(new Error('read cancelled')) }, { once: true })
+        settleGate.resolve = () =>{  resolve({ kind: 'ok', text: UPDATED }) }
       })
     },
-    readPreview: async () => ({ kind: 'absent' }),
+    readPreview: async () => ({ kind: 'absent' as const }),
     listDir: async () => [],
-    ensureCoach: async () => ({ id: 'coach-595', reference: { ready: Promise.resolve(), release: () => {} } }),
+    ensureCoach: async () => ({ id: SessionId('coach-595'), reference: { ready: Promise.resolve(), release: () => {} } }),
     watchCoach: async (_id, signal, onEvent, onReady) => {
-      onEventRef = onEvent
+      eventSink.emit = onEvent
       onReady()
-      await new Promise((resolve) => signal.addEventListener('abort', resolve, { once: true }))
+      await new Promise<void>((resolve) => { signal.addEventListener('abort', () => { resolve() }, { once: true }) })
     },
     sendCoach: async (_cid, envelope, requestId) => {
-      const opId = /"operationId":"([^"]+)"/.exec(envelope)?.[1]
+      const opId = /"operationId":"([^"]+)"/.exec(envelope)?.[1] ?? ''
+      const reqId = requestId ?? ''
       queueMicrotask(() => {
-        onEventRef({ kind: 'turn-start', turn: 1 })
-        onEventRef({ kind: 'user-rpc', requestId })
-        onEventRef({ kind: 'tool-call', turn: 1, name: 'method_library_set_default', callId: 'c1', args: { operationId: opId } })
-        onEventRef({ kind: 'tool-result', turn: 1, callId: 'c1', failed: false, result: { operationId: opId, action: 'set', name: 'Alpha', changed: true, defaults: ['Alpha'] } })
-        onEventRef({ kind: 'turn-end', turn: 1 })
+        eventSink.emit?.({ kind: 'turn-start', turn: 1 })
+        eventSink.emit?.({ kind: 'user-rpc', requestId: reqId })
+        eventSink.emit?.({ kind: 'tool-call', turn: 1, name: 'method_library_set_default', callId: 'c1', args: { operationId: opId } })
+        eventSink.emit?.({ kind: 'tool-result', callId: 'c1', failed: false, result: { operationId: opId, action: 'set', name: 'Alpha', changed: true, defaults: ['Alpha'] } })
+        eventSink.emit?.({ kind: 'turn-end', turn: 1 })
       })
       return { ok: true }
     },
   }))
   try {
     await rtl.waitFor(() => { if (!utils.container.textContent?.includes('Alpha')) throw new Error('wait') })
-    rtl.fireEvent.click([...utils.container.querySelectorAll('button')].find((b) => b.textContent?.includes('Alpha')))
+    const alphaBtn = [...utils.container.querySelectorAll('button')].find(b => b.textContent?.includes('Alpha'))
+    assert.ok(alphaBtn !== undefined)
+    rtl.fireEvent.click(alphaBtn)
     await rtl.waitFor(() => { if (buttonWithText(utils.container, t('setDefault')) === undefined) throw new Error('wait btn') })
-    rtl.fireEvent.click(buttonWithText(utils.container, t('setDefault')))
-    await rtl.waitFor(() => { if (resolveSettleRead === null) throw new Error('wait settle readLibrary') })
+    const setDefaultBtn = buttonWithText(utils.container, t('setDefault'))
+    assert.ok(setDefaultBtn !== undefined)
+    rtl.fireEvent.click(setDefaultBtn)
+    await rtl.waitFor(() => { if (settleGate.resolve === null) throw new Error('wait settle readLibrary') })
     // 即使在 readLibrary 完成后，也必须以 verified 正常解锁，不能被 turn-end 抢占成 operationUnknown
-    resolveSettleRead()
+    assert.ok(settleGate.resolve !== null)
+    settleGate.resolve()
     await flushUi(rtl.act)
     const statusText = utils.container.querySelector('[role="status"]')?.textContent ?? ''
     assert.ok(statusText.includes('Alpha'), `应成功回执已设默认: ${statusText}`)
@@ -448,45 +541,52 @@ test('BUG-595 MethodLibraryView：tool-result 回读在途期间到达 turn-end 
 // 红配方：在 edit/form-check 态失败时清空 coachId/coachReady 且不重挂载 MethodCoachPanel → 本例红。
 test('BUG-596 MethodLibraryView：edit 态保存失败后立即重试 Save 不得卡死在 Waiting for Method Editor', async () => {
   const rtl = await loadRtl()
-  const t = makeTranslator(zh)
+  const t = wrapTranslator(zh)
   let sendCalls = 0
-  let onEventRef = null
+  const eventSink: { emit: ((event: MethodLibraryCoachEvent) => void) | null } = { emit: null }
   const utils = rtl.render(createElement(MethodLibraryView, {
-    sessionId: 's-596',
+    sessionId: SessionId('s-596'),
     t,
-    readLibrary: async () => ({ kind: 'ok', text: LIBRARY, path: 'method-library.md' }),
-    readPreview: async () => ({ kind: 'absent' }),
+    readLibrary: async () => ({ kind: 'ok' as const, text: LIBRARY }),
+    readPreview: async () => ({ kind: 'absent' as const }),
     listDir: async () => [],
-    ensureCoach: async (_sid, dk) => ({ id: `coach-${dk}`, reference: { ready: Promise.resolve(), release: () => {} } }),
+    ensureCoach: async (_sid, dk) => ({ id: SessionId(`coach-${dk}`), reference: { ready: Promise.resolve(), release: () => {} } }),
     watchCoach: async (_id, signal, onEvent, onReady) => {
-      onEventRef = onEvent
+      eventSink.emit = onEvent
       onReady()
-      await new Promise((resolve) => signal.addEventListener('abort', resolve, { once: true }))
+      await new Promise<void>((resolve) => { signal.addEventListener('abort', () => { resolve() }, { once: true }) })
     },
     sendCoach: async (_cid, envelope, requestId) => {
       sendCalls += 1
       if (sendCalls === 1) return { ok: false, detail: 'transient' }
-      const opId = /"operationId":"([^"]+)"/.exec(envelope)?.[1]
+      const opId = /"operationId":"([^"]+)"/.exec(envelope)?.[1] ?? ''
+      const reqId = requestId ?? ''
       queueMicrotask(() => {
-        onEventRef({ kind: 'turn-start', turn: 2 })
-        onEventRef({ kind: 'user-rpc', requestId })
-        onEventRef({ kind: 'tool-call', turn: 2, name: 'method_library_upsert', callId: 'c2', args: { operationId: opId } })
-        onEventRef({ kind: 'tool-result', turn: 2, callId: 'c2', failed: false, result: { operationId: opId, name: 'Alpha', action: 'updated', isDefault: false, defaults: [] } })
+        eventSink.emit?.({ kind: 'turn-start', turn: 2 })
+        eventSink.emit?.({ kind: 'user-rpc', requestId: reqId })
+        eventSink.emit?.({ kind: 'tool-call', turn: 2, name: 'method_library_upsert', callId: 'c2', args: { operationId: opId } })
+        eventSink.emit?.({ kind: 'tool-result', callId: 'c2', failed: false, result: { operationId: opId, name: 'Alpha', action: 'updated', isDefault: false, defaults: [] } })
       })
       return { ok: true }
     },
   }))
   try {
     await rtl.waitFor(() => { if (!utils.container.textContent?.includes('Alpha')) throw new Error('wait') })
-    rtl.fireEvent.click([...utils.container.querySelectorAll('button')].find((b) => b.textContent?.includes('Alpha')))
+    const alphaBtn = [...utils.container.querySelectorAll('button')].find(b => b.textContent?.includes('Alpha'))
+    assert.ok(alphaBtn !== undefined)
+    rtl.fireEvent.click(alphaBtn)
     await rtl.waitFor(() => { if (buttonWithText(utils.container, t('continueInterview')) === undefined) throw new Error('wait edit') })
-    rtl.fireEvent.click(buttonWithText(utils.container, t('continueInterview')))
+    const continueBtn = buttonWithText(utils.container, t('continueInterview'))
+    assert.ok(continueBtn !== undefined)
+    rtl.fireEvent.click(continueBtn)
     await rtl.waitFor(() => { if (buttonWithText(utils.container, t('save')) === undefined) throw new Error('wait save') })
-    rtl.fireEvent.click(buttonWithText(utils.container, t('save')))
+    const firstSaveBtn = buttonWithText(utils.container, t('save'))
+    assert.ok(firstSaveBtn !== undefined)
+    rtl.fireEvent.click(firstSaveBtn)
     await rtl.waitFor(() => { if (sendCalls < 1) throw new Error('wait send 1') })
     await flushUi(rtl.act)
     const saveBtn = buttonWithText(utils.container, t('save'))
-    assert.ok(saveBtn !== undefined && saveBtn.disabled === false, '首次失败后 Save 按钮立即可点')
+    assert.ok(saveBtn !== undefined && ! saveBtn.disabled, '首次失败后 Save 按钮立即可点')
     rtl.fireEvent.click(saveBtn)
     await rtl.waitFor(() => { if (sendCalls < 2) throw new Error('wait send 2') })
     assert.equal(sendCalls, 2, '重试 Save 必须立即直发第二次 sendCoach，不能重新排队等 30s 超时')
@@ -500,24 +600,24 @@ test('BUG-596 MethodLibraryView：edit 态保存失败后立即重试 Save 不�
 // 红配方：watchCoach .catch 保持 if (hadQueued) setSending(false) 且不清理在途 pending/coachReady → 本例红。
 test('BUG-618 MethodLibraryView：在途 pending 期间 watchCoach 断流报错必须立即解锁按钮并允许重连重试', async () => {
   const rtl = await loadRtl()
-  const t = makeTranslator(zh)
-  let rejectWatch = null
+  const t = wrapTranslator(zh)
+  const watchGate: { reject: ((reason?: unknown) => void) | null } = { reject: null }
   let watchCount = 0
   let sendCalls = 0
   const utils = rtl.render(createElement(MethodLibraryView, {
-    sessionId: 's-618',
+    sessionId: SessionId('s-618'),
     t,
-    readLibrary: async () => ({ kind: 'ok', text: LIBRARY, path: 'method-library.md' }),
-    readPreview: async () => ({ kind: 'absent' }),
+    readLibrary: async () => ({ kind: 'ok' as const, text: LIBRARY }),
+    readPreview: async () => ({ kind: 'absent' as const }),
     listDir: async () => [],
-    ensureCoach: async (_sid, dk) => ({ id: `coach-${dk}-${watchCount}`, reference: { ready: Promise.resolve(), release: () => {} } }),
+    ensureCoach: async (_sid, dk) => ({ id: SessionId(`coach-${dk}-${watchCount}`), reference: { ready: Promise.resolve(), release: () => {} } }),
     watchCoach: async (_id, signal, _onEvent, onReady) => {
       watchCount += 1
       onReady()
       if (watchCount === 1) {
-        await new Promise((_resolve, reject) => { rejectWatch = reject })
+        await new Promise<void>((_resolve, reject) => { watchGate.reject = reject })
       } else {
-        await new Promise((resolve) => signal.addEventListener('abort', resolve, { once: true }))
+        await new Promise<void>((resolve) => { signal.addEventListener('abort', () => { resolve() }, { once: true }) })
       }
     },
     sendCoach: async () => {
@@ -527,18 +627,29 @@ test('BUG-618 MethodLibraryView：在途 pending 期间 watchCoach 断流报错�
   }))
   try {
     await rtl.waitFor(() => { if (!utils.container.textContent?.includes('Alpha')) throw new Error('wait') })
-    rtl.fireEvent.click([...utils.container.querySelectorAll('button')].find((b) => b.textContent?.includes('Alpha')))
+    const alphaBtn = [...utils.container.querySelectorAll('button')].find(b => b.textContent?.includes('Alpha'))
+    assert.ok(alphaBtn !== undefined)
+    rtl.fireEvent.click(alphaBtn)
     await rtl.waitFor(() => { if (buttonWithText(utils.container, t('continueInterview')) === undefined) throw new Error('wait edit') })
-    rtl.fireEvent.click(buttonWithText(utils.container, t('continueInterview')))
+    const continueBtn = buttonWithText(utils.container, t('continueInterview'))
+    assert.ok(continueBtn !== undefined)
+    rtl.fireEvent.click(continueBtn)
     await rtl.waitFor(() => { if (buttonWithText(utils.container, t('save')) === undefined) throw new Error('wait save') })
-    rtl.fireEvent.click(buttonWithText(utils.container, t('save')))
-    await rtl.waitFor(() => { if (sendCalls < 1 || rejectWatch === null) throw new Error('wait pending') })
-    await rtl.act(async () => { rejectWatch(new Error('SSE stream disconnected')) })
+    const firstSaveBtn = buttonWithText(utils.container, t('save'))
+    assert.ok(firstSaveBtn !== undefined)
+    rtl.fireEvent.click(firstSaveBtn)
+    await rtl.waitFor(() => { if (sendCalls < 1 || watchGate.reject === null) throw new Error('wait pending') })
+    await rtl.act(async () => {
+      assert.ok(watchGate.reject !== null)
+      watchGate.reject(new Error('SSE stream disconnected'))
+    })
     await flushUi(rtl.act)
     const saveBtn = buttonWithText(utils.container, t('save'))
     assert.ok(saveBtn !== undefined, '断流报错后 Save 按钮应退出 saving 文案')
     assert.equal(saveBtn.disabled, false, '断流报错后 Save 按钮必须立即可用')
-    assert.equal(utils.container.querySelector('[data-method-new]')?.disabled, false, '断流报错后 New 按钮必须解锁')
+    const newBtn = utils.container.querySelector('[data-method-new]')
+    assert.ok(newBtn instanceof HTMLButtonElement)
+    assert.equal(newBtn.disabled, false, '断流报错后 New 按钮必须解锁')
     rtl.fireEvent.click(saveBtn)
     await rtl.waitFor(() => { if (sendCalls < 2) throw new Error('wait reconnect send') })
     assert.equal(sendCalls, 2, '断流解锁后重试 Save 应能触发重连并完成发送')
@@ -551,35 +662,40 @@ test('BUG-618 MethodLibraryView：在途 pending 期间 watchCoach 断流报错�
 // 红配方：去掉 mergeCoachDraft 的 lockName 保护 → 本例红。
 test('BUG-598 MethodLibraryView：edit 模式下 coach 输出改名 method-draft 不得覆盖只读方法名并阻断保存', async () => {
   const rtl = await loadRtl()
-  const t = makeTranslator(zh)
-  let onEventRef = null
-  let sentEnvelope = null
+  const t = wrapTranslator(zh)
+  const eventSink: { emit: ((event: MethodLibraryCoachEvent) => void) | null } = { emit: null }
+  const sentEnvelopeBox: { value: string | null } = { value: null }
   const utils = rtl.render(createElement(MethodLibraryView, {
-    sessionId: 's-598',
+    sessionId: SessionId('s-598'),
     t,
-    readLibrary: async () => ({ kind: 'ok', text: LIBRARY, path: 'method-library.md' }),
-    readPreview: async () => ({ kind: 'absent' }),
+    readLibrary: async () => ({ kind: 'ok' as const, text: LIBRARY }),
+    readPreview: async () => ({ kind: 'absent' as const }),
     listDir: async () => [],
-    ensureCoach: async () => ({ id: 'coach-598', reference: { ready: Promise.resolve(), release: () => {} } }),
+    ensureCoach: async () => ({ id: SessionId('coach-598'), reference: { ready: Promise.resolve(), release: () => {} } }),
     watchCoach: async (_id, signal, onEvent, onReady) => {
-      onEventRef = onEvent
+      eventSink.emit = onEvent
       onReady()
-      await new Promise((resolve) => signal.addEventListener('abort', resolve, { once: true }))
+      await new Promise<void>((resolve) => { signal.addEventListener('abort', () => { resolve() }, { once: true }) })
     },
     sendCoach: async (_cid, envelope) => {
-      sentEnvelope = envelope
+      sentEnvelopeBox.value = envelope
       return { ok: true }
     },
   }))
   try {
     await rtl.waitFor(() => { if (!utils.container.textContent?.includes('Alpha')) throw new Error('wait') })
-    rtl.fireEvent.click([...utils.container.querySelectorAll('button')].find((b) => b.textContent?.includes('Alpha')))
+    const alphaBtn = [...utils.container.querySelectorAll('button')].find(b => b.textContent?.includes('Alpha'))
+    assert.ok(alphaBtn !== undefined)
+    rtl.fireEvent.click(alphaBtn)
     await rtl.waitFor(() => { if (buttonWithText(utils.container, t('continueInterview')) === undefined) throw new Error('wait edit') })
-    rtl.fireEvent.click(buttonWithText(utils.container, t('continueInterview')))
-    await rtl.waitFor(() => { if (onEventRef === null) throw new Error('wait coach') })
+    const continueBtn = buttonWithText(utils.container, t('continueInterview'))
+    assert.ok(continueBtn !== undefined)
+    rtl.fireEvent.click(continueBtn)
+    await rtl.waitFor(() => { if (eventSink.emit === null) throw new Error('wait coach') })
     await rtl.act(async () => {
-      onEventRef({ kind: 'turn-start', turn: 1 })
-      onEventRef({
+      assert.ok(eventSink.emit !== null)
+      eventSink.emit({ kind: 'turn-start', turn: 1 })
+      eventSink.emit({
         kind: 'assistant-text',
         turn: 1,
         seq: 1,
@@ -590,6 +706,7 @@ test('BUG-598 MethodLibraryView：edit 模式下 coach 输出改名 method-draft
     assert.ok(saveBtn !== undefined)
     rtl.fireEvent.click(saveBtn)
     await flushUi(rtl.act)
+    const sentEnvelope = sentEnvelopeBox.value
     assert.ok(sentEnvelope !== null, 'edit 模式下方法名保持 Alpha 不变，Save 不得被 renameInEdit 拦截')
     assert.ok(sentEnvelope.includes('"name":"Alpha"'), `保存载荷名必须仍是 Alpha: ${sentEnvelope}`)
   } finally {

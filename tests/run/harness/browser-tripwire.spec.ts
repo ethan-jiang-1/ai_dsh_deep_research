@@ -3,7 +3,7 @@
 //   ① 从 BROWSER_CONSOLE_TRIPWIRE_RE 去掉 `web boot: warning` → 可选插件静默失活用例红；
 //   ② acknowledgeReloadConnectionLoss 放行 `gap repair` → reload 豁免边界用例红；
 //   ③ 去掉覆盖在 drag 带上的 no-drag 盒 → isDraggableAt 控件防吞噬用例红。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import {
   DEFAULT_BROWSER_CLOCK_EPOCH_MS,
@@ -33,7 +33,9 @@ test('isConsoleTripwireWarning & createConsoleTripwire：精准捕获四重绊�
   assert.equal(tw.warnings.length, 4)
   assert.deepEqual(tw.consoleErrors, ['runtime failure'])
   assert.equal(tw.pageErrors.length, 1)
-  assert.match(tw.pageErrors[0], /uncaught boom/)
+  const firstPageError = tw.pageErrors[0]
+  assert.ok(firstPageError !== undefined)
+  assert.match(firstPageError, /uncaught boom/)
 })
 
 test('acknowledgeReloadConnectionLoss：仅豁免 reload 窗口的 connection lost，其余三类与早先告警恒致命', () => {
@@ -75,7 +77,7 @@ test('window-drag/regions isDraggableAt：拖拽带默认吞点击，显式 no-d
 })
 
 test('createConsoleTripwire + isExpectedNonGitChanges404：默认严格不放行；opt-in 仅过滤 changes.summary 404 且可审计记账', async () => {
-  const mod = /** @type {any} */ (await import('../../../checks/lib/harness/browser-tripwire.mjs'))
+  const mod = await import('../../../checks/lib/harness/browser-tripwire.mjs')
   assert.equal(typeof mod.isExpectedNonGitChanges404, 'function', '必须导出具名谓词 isExpectedNonGitChanges404')
 
   const changesMsg = {
@@ -106,6 +108,8 @@ test('createConsoleTripwire + isExpectedNonGitChanges404：默认严格不放行
   filteredTw.recordConsole(other404Msg)
   filteredTw.recordConsole(runtimeErrMsg)
   assert.equal(filteredTw.ignoredConsoleErrors.length, 1, '预期非 git changes.summary 404 应迁入可审计 ignoredConsoleErrors')
-  assert.match(filteredTw.ignoredConsoleErrors[0].url, /\/api\/changes\.summary\?/)
+  const firstIgnored = filteredTw.ignoredConsoleErrors[0]
+  assert.ok(firstIgnored !== undefined)
+  assert.match(firstIgnored.url, /\/api\/changes\.summary\?/)
   assert.equal(filteredTw.consoleErrors.length, 2, '其它 404 与非 404 错误绝不得被误过滤')
 })

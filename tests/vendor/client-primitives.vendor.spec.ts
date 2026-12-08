@@ -47,7 +47,7 @@ function extractRuntimeImports(
     const pkg = stmt.moduleSpecifier.text
     if (!packageNames.has(pkg)) continue
     const clause = stmt.importClause
-    if (clause === undefined || clause.isTypeOnly) continue
+    if (clause === undefined || clause.phaseModifier === ts.SyntaxKind.TypeKeyword) continue
     const bindings = clause.namedBindings
     if (bindings !== undefined && ts.isNamedImports(bindings)) {
       for (const spec of bindings.elements) {
@@ -90,11 +90,10 @@ function resolveVendorValueExports(entryMap: Record<string, string>): Map<string
   return result
 }
 
-/**
- * @param {Array<{ pkg: string, name: string, file: string }>} imports
- * @param {Map<string, Set<string>>} vendorExports
- */
-function findMissingExports(imports, vendorExports) {
+function findMissingExports(
+  imports: ReadonlyArray<{ pkg: string; name: string; file: string }>,
+  vendorExports: Map<string, Set<string>>,
+): Array<{ pkg: string; name: string; file: string }> {
   return imports.filter(({ pkg, name }) => !(vendorExports.get(pkg)?.has(name) ?? false))
 }
 
@@ -104,14 +103,14 @@ test('client-primitives ①：src/client 运行时导入的全部 ui-primitives 
   const pkgSet = new Set(Object.keys(WATCHED_PACKAGES))
   const files = walkTs(CLIENT_SRC)
   assert.ok(files.length >= 20, `防空语料：src/client 源文件数过少（${files.length}）`)
-  const allImports = files.flatMap((file) => extractRuntimeImports(file, readFileSync(file, 'utf8'), pkgSet))
-  const primitivesCount = allImports.filter((item) => item.pkg === '@deepseek-ai/dsh-client-ui-primitives').length
+  const allImports = files.flatMap(file => extractRuntimeImports(file, readFileSync(file, 'utf8'), pkgSet))
+  const primitivesCount = allImports.filter(item => item.pkg === '@deepseek-ai/dsh-client-ui-primitives').length
   assert.ok(primitivesCount >= 10, `防空语料：ui-primitives 运行时导入数过少（${primitivesCount}）`)
   const missing = findMissingExports(allImports, vendorExports)
   assert.deepEqual(
     missing,
     [],
-    `客户端导入了 vendor/dsh 已移除或非值导出的符号：${missing.map((m) => `${m.pkg}#${m.name} (${m.file})`).join(', ')}`,
+    `客户端导入了 vendor/dsh 已移除或非值导出的符号：${missing.map(m => `${m.pkg}#${m.name} (${m.file})`).join(', ')}`,
   )
 })
 
@@ -127,7 +126,7 @@ test('client-primitives ②（负控）：导入已移除的 0.2.2 符号 useAnc
   )
   const missing = findMissingExports(badImports, vendorExports)
   assert.deepEqual(
-    missing.map((m) => `${m.pkg}#${m.name}`),
+    missing.map(m => `${m.pkg}#${m.name}`),
     [
       '@deepseek-ai/dsh-client-ui-primitives#useAnchoredPosition',
       '@deepseek-ai/dsh-client-ui-slots#PropsLocale',

@@ -6,4 +6,4 @@ Curated from **Open/Axial Coding over historic `drt_*` research runs** in `resea
 - **Two strict buckets**:
   - `regression`: Guarded seam/format/boundary invariants backed by `src/guards/`, `node-gate`, `evidence-audit`, `readinessOfSources`, or `first-attempt` (expected pass rate near `1.0`).
   - `capability`: Multi-step synthesis, counter-evidence falsification, qualifier preservation, single-source awareness, and multi-round Critic convergence failures retained as evaluation headroom.
-- **Consumer**: [tests/run/probes/agent-eval.spec.mjs](../../run/probes/agent-eval.spec.mjs).
+- **Consumer**: [tests/run/probes/agent-eval.spec.ts](../../run/probes/agent-eval.spec.ts).

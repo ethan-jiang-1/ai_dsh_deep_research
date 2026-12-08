@@ -1,55 +1,55 @@
 // tool-card 回归 — 研究语义卡标题折算（keyless；wire 权威形状 = queries 数组，录制流实证）。
-import { test } from 'node:test';
-import assert from 'node:assert/strict';
-import { cardTitleOf, parseArgsObject, cardStateOf, stringFieldOfArgsRaw, toolResultBodyOf, TOOL_NOT_STARTED, TOOL_OUTCOME_UNKNOWN } from '../../../packages/deep-research-pack/src/lib/events/tool-card.ts';
+import { test } from 'vitest'
+import assert from 'node:assert/strict'
+import { cardTitleOf, parseArgsObject, cardStateOf, stringFieldOfArgsRaw, toolResultBodyOf, TOOL_NOT_STARTED, TOOL_OUTCOME_UNKNOWN } from '../../../packages/deep-research-pack/src/lib/events/tool-card.ts'
 
 test('web_search 卡标题：queries 数组 → 检索：词表（· 连接，60 字截断）', () => {
-  const args = parseArgsObject('{"queries":["DSH harness","DeepSeek plugin"]}');
-  assert.equal(cardTitleOf('web_search', args, '{"queries":[]}'), '检索：DSH harness · DeepSeek plugin');
-});
+  const args = parseArgsObject('{"queries":["DSH harness","DeepSeek plugin"]}')
+  assert.equal(cardTitleOf('web_search', args, '{"queries":[]}'), '检索：DSH harness · DeepSeek plugin')
+})
 
 test('web_search 卡标题：单词组 → 检索：词', () => {
-  const args = parseArgsObject('{"queries":["国产CPU性能对比"]}');
-  assert.equal(cardTitleOf('web_search', args, ''), '检索：国产CPU性能对比');
-});
+  const args = parseArgsObject('{"queries":["国产CPU性能对比"]}')
+  assert.equal(cardTitleOf('web_search', args, ''), '检索：国产CPU性能对比')
+})
 
 test('web_search 卡标题：空数组 / 非法成员 → 裸「检索」', () => {
-  assert.equal(cardTitleOf('web_search', parseArgsObject('{"queries":[]}'), ''), '检索');
-  assert.equal(cardTitleOf('web_search', parseArgsObject('{"queries":[42]}'), ''), '检索');
-  assert.equal(cardTitleOf('web_search', parseArgsObject('{}'), ''), '检索');
-});
+  assert.equal(cardTitleOf('web_search', parseArgsObject('{"queries":[]}'), ''), '检索')
+  assert.equal(cardTitleOf('web_search', parseArgsObject('{"queries":[42]}'), ''), '检索')
+  assert.equal(cardTitleOf('web_search', parseArgsObject('{}'), ''), '检索')
+})
 
 test('web_search 卡标题：超长词表截断到 60 字且去尾空格（与 DOM trim 对齐）', () => {
-  const long = Array.from({ length: 12 }, (_, i) => `query-${i}-`.repeat(3)).join('x');
-  const args = parseArgsObject(JSON.stringify({ queries: [long] }));
-  assert.equal(cardTitleOf('web_search', args, '').length, '检索：'.length + 60);
-  const spaceAt60 = `${'a'.repeat(59)} tail`;
-  assert.equal(cardTitleOf('web_search', { queries: [spaceAt60] }, ''), `检索：${'a'.repeat(59)}`);
-});
+  const long = Array.from({ length: 12 }, (_, i) => `query-${i}-`.repeat(3)).join('x')
+  const args = parseArgsObject(JSON.stringify({ queries: [long] }))
+  assert.equal(cardTitleOf('web_search', args, '').length, '检索：'.length + 60)
+  const spaceAt60 = `${'a'.repeat(59)} tail`
+  assert.equal(cardTitleOf('web_search', { queries: [spaceAt60] }, ''), `检索：${'a'.repeat(59)}`)
+})
 
 test('spawn_teammate 卡标题：成员与职责', () => {
-  const args = parseArgsObject('{"name":"probe-scout","description":"广度侦察"}');
-  assert.equal(cardTitleOf('spawn_teammate', args, ''), '组队：probe-scout — 广度侦察');
-  assert.equal(cardTitleOf('spawn_teammate', parseArgsObject('{}'), ''), '组队：(未具名)');
-});
+  const args = parseArgsObject('{"name":"probe-scout","description":"广度侦察"}')
+  assert.equal(cardTitleOf('spawn_teammate', args, ''), '组队：probe-scout — 广度侦察')
+  assert.equal(cardTitleOf('spawn_teammate', parseArgsObject('{}'), ''), '组队：(未具名)')
+})
 
 test('其他工具 → 工具名 + 原文前缀回退', () => {
-  assert.equal(cardTitleOf('web_fetch', null, 'https://api-docs'), 'web_fetch https://api-docs');
-});
+  assert.equal(cardTitleOf('web_fetch', null, 'https://api-docs'), 'web_fetch https://api-docs')
+})
 
 test('web_fetch / subagent 工具卡标题：URL / 子调研语义格式化', () => {
-  assert.equal(cardTitleOf('web_fetch', parseArgsObject('{"url":"https://docs.example.com/spec"}'), ''), '抓取：docs.example.com/spec');
-  assert.equal(cardTitleOf('web_fetch', parseArgsObject('{}'), ''), '抓取网页');
-  assert.equal(cardTitleOf('subagent', parseArgsObject('{"subagent_type":"Scout","description":"检索公开年报"}'), ''), '子调研：Scout — 检索公开年报');
-  assert.equal(cardTitleOf('subagent', parseArgsObject('{}'), ''), '委派子调研');
-});
+  assert.equal(cardTitleOf('web_fetch', parseArgsObject('{"url":"https://docs.example.com/spec"}'), ''), '抓取：docs.example.com/spec')
+  assert.equal(cardTitleOf('web_fetch', parseArgsObject('{}'), ''), '抓取网页')
+  assert.equal(cardTitleOf('subagent', parseArgsObject('{"subagent_type":"Scout","description":"检索公开年报"}'), ''), '子调研：Scout — 检索公开年报')
+  assert.equal(cardTitleOf('subagent', parseArgsObject('{}'), ''), '委派子调研')
+})
 
 test('cardStateOf：settled 形状推导（ok/error/stopped/running）', () => {
-  assert.equal(cardStateOf({}), 'running');
-  assert.equal(cardStateOf({ kind: 'x', isError: false }), 'ok');
-  assert.equal(cardStateOf({ kind: 'x', isError: true }), 'error');
-  assert.equal(cardStateOf({ kind: 'x', error: { code: 'interrupted' } }), 'stopped');
-});
+  assert.equal(cardStateOf({}), 'running')
+  assert.equal(cardStateOf({ kind: 'x', isError: false }), 'ok')
+  assert.equal(cardStateOf({ kind: 'x', isError: true }), 'error')
+  assert.equal(cardStateOf({ kind: 'x', error: { code: 'interrupted' } }), 'stopped')
+})
 
 // 负例留证 2026-11-24：BUG-411——运行态入参是流式截断前缀（parseArgsObject 返回 null），
 // 卡片需要「已到达的字段」；把「读不到」折成某个具体语义就是说谎。
@@ -71,10 +71,10 @@ test('stringFieldOfArgsRaw：截断前缀里已到达的字段可提取，转义
 test('BUG-431：vendor 的崩溃恢复码 → stopped（结果未知，不是失败）', async () => {
   // 漂移锁：评审基线（vendor 钉 tag）里的常量源码就是 wire 契约；pack 的字面量必须逐字相同。
   const { readFileSync } = await import('node:fs')
-  const { dirname, join } = await import('node:path')
+  const path = await import('node:path')
   const { fileURLToPath } = await import('node:url')
-  const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
-  const repair = readFileSync(join(root, 'vendor', 'dsh', 'packages', 'core', 'session', 'src', 'repair.ts'), 'utf8')
+  const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
+  const repair = readFileSync(path.join(root, 'vendor', 'dsh', 'packages', 'core', 'session', 'src', 'repair.ts'), 'utf8')
   assert.match(repair, new RegExp(`export const TOOL_OUTCOME_UNKNOWN = '${TOOL_OUTCOME_UNKNOWN}'`), 'vendor 常量漂移')
   assert.match(repair, new RegExp(`export const TOOL_NOT_STARTED = '${TOOL_NOT_STARTED}'`), 'vendor 常量漂移')
   assert.equal(cardStateOf({ kind: 'tool-result', isError: true, error: { code: TOOL_OUTCOME_UNKNOWN } }), 'stopped')

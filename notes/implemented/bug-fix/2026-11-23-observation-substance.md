@@ -94,7 +94,7 @@ Status: implemented
 > 批索引/决定账 = [修复程序卡](../../../_backlog/_archived/settled_issues/2026-11-23-observation-substance-program.md)。
 > 本 Note 记决定理由、输掉的方案、实际验证与未证边界；逐卡证据在卡内 `json fix-evidence`。
 
-- Owner: [cockpit-truth-matrix.spec.mjs](../../../tests/cockpit/client/cockpit-truth-matrix.spec.mjs) — S23-S29 pin the substance predicates and unknown-priority rules.
+- Owner: [cockpit-truth-matrix.spec.mjs](../../../tests/cockpit/client/cockpit-truth-matrix.spec.ts) — S23-S29 pin the substance predicates and unknown-priority rules.
 
 ## Consequences
 

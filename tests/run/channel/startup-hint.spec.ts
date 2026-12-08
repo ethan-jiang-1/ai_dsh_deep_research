@@ -1,7 +1,7 @@
 // 负例留证 2026-11-12：BUG-066——修复前 banner 超时只报「等待启动横幅超时」，不识别 incompatible。
 // 还原法 = startupFailureHint 恒返回空串。
 // startup-hint — boot 失败归因（BUG-066）。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { startupFailureHint } from '../../../checks/lib/shared/startup-hint.mjs'
 

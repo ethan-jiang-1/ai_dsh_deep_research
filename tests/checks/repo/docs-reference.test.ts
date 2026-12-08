@@ -2,7 +2,7 @@
 //
 // 反证（红先行）：在临时副本中破坏生成物正文或删除 commands.md 一条脚本行 → 判据必红；
 // 补齐/重生成 → 绿。真实仓库合同由本测试与 verify 门禁双守。
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -21,7 +21,7 @@ import {
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const ctxSrc = readFileSync(join(ROOT, 'checks', 'verify', 'context.mjs'), 'utf8')
 const gatesArray = (ctxSrc.match(/const gates = \[([^\]]+)\]/)?.[1] ?? '')
-  .split(',').map((s) => s.trim().replace(/^'|'$/g, '')).filter(Boolean)
+  .split(',').map(s => s.trim().replace(/^'|'$/g, '')).filter(Boolean)
 
 test('三份参考生成物连续两次渲染逐字节一致（确定性，无时间戳噪声）', () => {
   assert.equal(renderPackageCatalog(ROOT), renderPackageCatalog(ROOT))
@@ -46,10 +46,10 @@ test('commands.md 双向校验反证：漏脚本 / 多出幽灵脚本均判红',
     assert.deepEqual(commandsDocProblems(dir), [])
 
     writeFileSync(doc, '| 命令 | 说明 |\n|---|---|\n| `pnpm verify` | ok |\n')
-    assert.ok(commandsDocProblems(dir).some((p) => p.includes('pnpm test')), '漏脚本必须判红')
+    assert.ok(commandsDocProblems(dir).some(p => p.includes('pnpm test')), '漏脚本必须判红')
 
     writeFileSync(doc, '| 命令 | 说明 |\n|---|---|\n| `pnpm verify` | ok |\n| `pnpm test` | ok |\n| `pnpm ghost` | bad |\n')
-    assert.ok(commandsDocProblems(dir).some((p) => p.includes('pnpm ghost')), '多出幽灵脚本必须判红')
+    assert.ok(commandsDocProblems(dir).some(p => p.includes('pnpm ghost')), '多出幽灵脚本必须判红')
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

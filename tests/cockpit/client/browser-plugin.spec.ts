@@ -12,16 +12,31 @@
 // 红证（2026-11-29 实录，先红后绿）：
 //   - 暴露真实缺陷：`src/client/index.ts:414,431,432` 向 `registerResearchCommands/Triggers/Shortcuts` 传外层 `ctx` 而非 `scoped`，
 //     导致上游任一依赖服务重载时三组注册不卸载并重复挂载（Test 3 报红）；改为传 `scoped` 后转绿。
-import { afterEach, test } from 'node:test'
+import { afterEach, test } from 'vitest'
 import assert from 'node:assert/strict'
-import { installClientDom } from '../client-dom-helpers.mjs'
+import { installClientDom } from '../client-dom-helpers.ts'
 import { Context } from '../../../vendor/dsh/vendor/cordis/src/index.ts'
 import { LocaleRuntime } from '../../../vendor/dsh/packages/client/locale/src/client/index.ts'
 import { SlotRegistry } from '../../../vendor/dsh/packages/client/ui-renderer/src/client/index.ts'
 import { SidebarRightTabRegistry } from '../../../vendor/dsh/packages/client/ui-sidebar-right/src/client/tab-registry.ts'
 import { RemoteMock, ok as remoteOk, openStream } from '../../../vendor/dsh/packages/test-support/remote-mock/src/index.ts'
+import type {} from '@deepseek-ai/dsh-client-ui-workspace/client'
+import type { UseMenuOpenState } from '@deepseek-ai/dsh-client-ui-workspace/client'
+import { resolveSlotLabel, type ChildrenDecl, type HostObservable, type SlotHookFactory, type StoredEntry } from '@deepseek-ai/dsh-client-ui-slots'
+import type {
+  SidebarRightTabInfo,
+  SidebarRightTabInjected,
+  UseSidebarRightTabInfo,
+} from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
+import type { ShortcutCatalogEntry } from '@deepseek-ai/dsh-client-shortcuts/client'
+import type { ShortcutResolution } from '../../../vendor/dsh/packages/client/shortcuts/src/client/types.ts'
+import type { WorkspaceFileText } from '@deepseek-ai/dsh-api-workspace-files/types'
+import { SessionId } from '@deepseek-ai/dsh-session/types'
 import { apply, inject } from '../../../packages/deep-research-pack/src/client/index.ts'
 import { applyClient } from '../../../packages/deep-research-pack/src/client/apply.ts'
+import type { ResearchHubInjected } from '../../../packages/deep-research-pack/src/client/research-hub/ResearchHubPanel.tsx'
+import type { HeroResearchOptionsInjected } from '../../../packages/deep-research-pack/src/client/start-and-chrome/HeroResearchOptions.tsx'
+import type { DefaultsButtonInjected } from '../../../packages/deep-research-pack/src/client/defaults/DefaultsButton.tsx'
 import {
   METHOD_COACH_CHAT, METHOD_COACH_PORTAL, METHOD_COACH_PORTAL_ID,
   METHOD_LIBRARY_DEFAULT, METHOD_LIBRARY_REMOVE, METHOD_LIBRARY_TOOL,
@@ -55,43 +70,90 @@ if (typeof globalThis.localStorage === 'undefined') {
   Object.defineProperty(globalThis, 'localStorage', { configurable: true, writable: true, value: dom.window.localStorage })
 }
 
+function stubAs<T>(partial: Partial<T>): T {
+  return partial as T
+}
+
+const compareStrings = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0)
+
+function callInject(entry: StoredEntry | undefined, ...args: readonly unknown[]): Record<string, unknown> {
+  assert.ok(entry !== undefined && entry.inject !== undefined)
+  const injectFn = entry.inject as (...params: readonly unknown[]) => Record<string, unknown>
+  return injectFn(...args)
+}
+
+function isHubInjected(raw: Record<string, unknown>): raw is Record<string, unknown> & ResearchHubInjected {
+  return typeof raw['startResearch'] === 'function' && typeof raw['backToChat'] === 'function'
+}
+
+function isHeroInjected(raw: Record<string, unknown>): raw is Record<string, unknown> & HeroResearchOptionsInjected {
+  return typeof raw['openHubTab'] === 'function'
+}
+
+function isDefaultsInjected(raw: Record<string, unknown>): raw is Record<string, unknown> & DefaultsButtonInjected {
+  return typeof raw['store'] === 'object' && raw['store'] !== null && typeof raw['openConfig'] === 'function'
+}
+
+function isSidebarInjected(raw: Record<string, unknown>): raw is Record<string, unknown> & { readonly startResearch: () => void } {
+  return typeof raw['startResearch'] === 'function'
+}
+
+const paneTabInfoHook: SidebarRightTabInjected['hooks']['tabInfo'] = () => () => stubAs<SidebarRightTabInfo>({})
+const guideTabInfoHook: SlotHookFactory<'sidebar.right.tab.guide', UseSidebarRightTabInfo> = () => () => stubAs<SidebarRightTabInfo>({})
+const sessionMenuOpenStateHook: SlotHookFactory<'sidebar.workspaces.session.menu.item', UseMenuOpenState> =
+  (_standard, state) => () => state
+const emptyShortcutsObservable: HostObservable<readonly ShortcutCatalogEntry[]> = {
+  getSnapshot: () => [],
+  subscribe: () => () => {},
+}
+
 const HOST_SLOT_CHILDREN = {
-  [RESEARCH_BRAND_MARK_SLOT]: { kind: 'single', scope: 'global' },
-  [RESEARCH_BRAND_NAME_SLOT]: { kind: 'single', scope: 'global' },
-  [RESEARCH_HERO_BRAND_MARK_SLOT]: { kind: 'single', scope: 'session' },
+  [RESEARCH_BRAND_MARK_SLOT]: { kind: 'single', scope: 'root' },
+  [RESEARCH_BRAND_NAME_SLOT]: { kind: 'single', scope: 'root' },
+  [RESEARCH_HERO_BRAND_MARK_SLOT]: { kind: 'single', scope: 'root' },
   [RESEARCH_START_DOCK_SLOT]: { kind: 'list', scope: 'session' },
   [RESEARCH_DEFAULTS_SLOT]: { kind: 'list', scope: 'session' },
   [RESEARCH_HERO_OPTIONS_SLOT]: { kind: 'list', scope: 'session' },
-  [RESEARCH_SESSION_ROW_LEADING_SLOT]: { kind: 'list', scope: 'session' },
-  [RESEARCH_SESSION_ROW_HOVER_SLOT]: { kind: 'list', scope: 'session' },
-  [RESEARCH_SESSION_MENU_ITEM_SLOT]: { kind: 'list', scope: 'session' },
-  [RESEARCH_PANE_SLOT]: { kind: 'keyed', scope: 'session' },
-  [RESEARCH_TITLE_SLOT]: { kind: 'keyed', scope: 'session' },
-  [RESEARCH_GUIDE_SLOT]: { kind: 'chain', scope: 'session' },
+  [RESEARCH_SESSION_ROW_LEADING_SLOT]: { kind: 'list', scope: 'root' },
+  [RESEARCH_SESSION_ROW_HOVER_SLOT]: { kind: 'list', scope: 'root' },
+  [RESEARCH_SESSION_MENU_ITEM_SLOT]: {
+    kind: 'list',
+    scope: 'root',
+    inject: { hooks: { menuOpenState: sessionMenuOpenStateHook, shortcuts: emptyShortcutsObservable } },
+  },
+  [RESEARCH_PANE_SLOT]: { kind: 'keyed', scope: 'session', inject: { hooks: { tabInfo: paneTabInfoHook } } },
+  [RESEARCH_TITLE_SLOT]: { kind: 'keyed', scope: 'session', inject: { hooks: { tabInfo: paneTabInfoHook } } },
+  [RESEARCH_GUIDE_SLOT]: { kind: 'chain', scope: 'session', inject: { hooks: { tabInfo: guideTabInfoHook } } },
   [RESEARCH_TAB_MENU_ITEM_SLOT]: { kind: 'list', scope: 'session' },
-  [RESEARCH_HUB_PANEL_SLOT]: { kind: 'list', scope: 'global' },
-  [RESEARCH_HUB_MAIN_SLOT]: { kind: 'keyed', scope: 'global' },
-  [METHOD_COACH_PORTAL]: { kind: 'list', scope: 'global' },
+  [RESEARCH_HUB_PANEL_SLOT]: { kind: 'list', scope: 'root' },
+  [RESEARCH_HUB_MAIN_SLOT]: { kind: 'keyed', scope: 'root' },
+  [METHOD_COACH_PORTAL]: { kind: 'list', scope: 'root' },
   [RESEARCH_TOOLVIEW_SLOT]: { kind: 'keyed', scope: 'session' },
   [RESEARCH_USER_TEXT_NODE_SLOT]: { kind: 'keyed', scope: 'session' },
   [RESEARCH_HEADER_PILL_SLOT]: { kind: 'list', scope: 'session' },
   [RESEARCH_TURN_TAIL_SLOT]: { kind: 'list', scope: 'session' },
-}
+} as const satisfies ChildrenDecl
 
-const activeContexts = []
+const activeContexts: Context[] = []
 afterEach(async () => {
   localStorage.clear()
   while (activeContexts.length > 0) {
     const ctx = activeContexts.pop()
-    await ctx.fiber.dispose().catch(() => {})
+    if (ctx !== undefined) await ctx.fiber.dispose().catch(() => {})
   }
   for (const el of document.head.querySelectorAll('style[data-dsh-deep-research]')) el.remove()
   document.documentElement.removeAttribute('data-dsh-deep-research')
 })
 
-function makeSnapshot(initial) {
+interface SnapshotStoreStub<T> {
+  getSnapshot: () => T
+  subscribe: (fn: () => void) => () => void
+  set: (next: T) => void
+}
+
+function makeSnapshot<T>(initial: T): SnapshotStoreStub<T> {
   let current = initial
-  const listeners = new Set()
+  const listeners = new Set<() => void>()
   return {
     getSnapshot: () => current,
     subscribe: (fn) => {
@@ -105,13 +167,84 @@ function makeSnapshot(initial) {
   }
 }
 
+interface WorkspaceStub {
+  readonly workspaceId: string
+  readonly title: string
+  readonly path: string
+  readonly sessionIds: readonly string[]
+}
+
+interface SessionRowStub {
+  readonly cwd: string
+  readonly title: string
+  readonly retainedBy?: { readonly mainView?: number }
+}
+
+interface SessionsListStateStub {
+  readonly phase: 'ready' | 'pending'
+  readonly ids?: readonly string[]
+  readonly byId: Record<string, SessionRowStub>
+}
+
+interface CommandExecResultStub {
+  readonly ok: boolean
+  readonly value?: { readonly result: { readonly kind: string; readonly text: string } } | undefined
+}
+
+interface BenchOptions {
+  readonly workspaces?: readonly WorkspaceStub[]
+  readonly mountedSession?: string | undefined
+  readonly sessionCwds?: Readonly<Record<string, string>>
+  readonly commandResult?: CommandExecResultStub
+  readonly mountBareApply?: boolean
+}
+
+interface UserTextRuleStub {
+  readonly id: string
+}
+
+interface ConvEventDefStub {
+  readonly kind?: string
+  readonly id?: string
+}
+
+interface NamedEntryStub {
+  readonly name: string
+}
+
+interface TriggerEntryStub {
+  readonly id?: string
+  readonly name?: string
+}
+
+interface ShortcutEntryStub {
+  readonly id: string
+  resolve(): ShortcutResolution
+}
+
+interface StartedSessionRecord {
+  readonly wsId: string | undefined
+  readonly opts: ({ readonly prompt?: string } & Record<string, unknown>) | undefined
+}
+
+interface OpenedTabRecord {
+  readonly kind: string
+  readonly opts: unknown
+}
+
+interface ExecutedCommandRecord {
+  readonly sessionId: string
+  readonly line: string
+  readonly args: unknown
+}
+
 async function createBench({
   workspaces = [{ workspaceId: 'ws-1', title: 'research-workspace', path: '/tmp/research-workspace', sessionIds: ['s-lead'] }],
   mountedSession = 's-lead',
   sessionCwds = { 's-lead': '/tmp/research-workspace' },
   commandResult = { ok: true, value: { result: { kind: 'success', text: '{"revision":1}' } } },
   mountBareApply = false,
-} = {}) {
+}: BenchOptions = {}) {
   const ctx = new Context()
   activeContexts.push(ctx)
 
@@ -119,83 +252,91 @@ async function createBench({
   ctx.provide('locale', locale)
   await ctx.plugin(SlotRegistry).await()
   const slots = ctx.get('slots')
-  const declareRoot = () => slots.register({ name: 'root', children: HOST_SLOT_CHILDREN }, () => null)
+  assert.ok(slots !== undefined)
+  const declareRoot = () => slots.register(
+    { name: 'root', children: HOST_SLOT_CHILDREN },
+    (_props: { renderSlot: unknown; renderSlotChain: unknown }) => null,
+  )
   let collapseRoot = declareRoot()
 
   const tabs = new SidebarRightTabRegistry(ctx)
   ctx.provide('sidebarRightTabs', tabs)
 
-  const mounted = makeSnapshot(mountedSession)
-  const openedTabs = []
-  const openedResources = []
+  const mounted = makeSnapshot<string | undefined>(mountedSession)
+  const openedTabs: OpenedTabRecord[] = []
+  const openedResources: string[] = []
   let rightExpanded = false
   let fullscreenToggled = 0
   ctx.provide('sidebarRight', {
     mounted,
     isExpanded: () => rightExpanded,
     toggleExpanded: () => { rightExpanded = !rightExpanded },
-    openTab: (kind, opts) => { openedTabs.push({ kind, opts }) },
-    openResource: (addr) => { openedResources.push(addr) },
+    openTab: (kind: string, opts?: unknown) => { openedTabs.push({ kind, opts }) },
+    openResource: (addr: string) => { openedResources.push(addr) },
     toggleFullscreen: () => { fullscreenToggled += 1 },
   })
 
-  const selectedPanels = []
+  const selectedPanels: Array<string | null> = []
   const layoutService = {
-    selectPanel: (id) => { selectedPanels.push(id) },
+    selectPanel: (id: string | null) => { selectedPanels.push(id) },
   }
   let layoutFiber = ctx.plugin({ apply(c) { c.provide('layout', layoutService) } })
   await layoutFiber.await()
 
-  const startedSessions = []
-  const openedSessions = []
+  const startedSessions: StartedSessionRecord[] = []
+  const openedSessions: unknown[] = []
   ctx.provide('uiWorkspace', {
-    startSession: (wsId, opts) => { startedSessions.push({ wsId, opts }) },
-    openSession: (target) => { openedSessions.push(target) },
+    startSession: (wsId?: string, opts?: { readonly prompt?: string } & Record<string, unknown>) => {
+      startedSessions.push({ wsId, opts })
+    },
+    openSession: (target: unknown) => { openedSessions.push(target) },
     openDirectoryPicker: async () => null,
   })
 
   const wsList = makeSnapshot({ phase: 'ready', items: workspaces })
   ctx.provide('workspaces', { list: wsList, create: async () => ({ workspaceId: 'ws-created' }) })
 
-  const byId = Object.fromEntries(Object.entries(sessionCwds).map(([sessionId, cwd]) => [sessionId, { cwd, title: 'Session' }]))
-  const sessionsList = makeSnapshot({ phase: 'ready', byId })
+  const byId: Record<string, SessionRowStub> = Object.fromEntries(
+    Object.entries(sessionCwds).map(([sessionId, cwd]) => [sessionId, { cwd, title: 'Session' }]),
+  )
+  const sessionsList = makeSnapshot<SessionsListStateStub>({ phase: 'ready', byId })
   ctx.provide('sessions', {
     list: sessionsList,
-    binding: (id) => (sessionCwds[id] === undefined ? undefined : { session: { getSnapshot: () => ({ cwd: sessionCwds[id] }) } }),
+    binding: (id: string) => (sessionCwds[id] === undefined ? undefined : { session: { getSnapshot: () => ({ cwd: sessionCwds[id] }) } }),
   })
 
-  const userTextRules = new Map()
-  const convEventDefs = new Map()
+  const userTextRules = new Map<string, UserTextRuleStub>()
+  const convEventDefs = new Map<string, ConvEventDefStub>()
   ctx.provide('uiConversation', {
     userText: {
-      register: (rule) => {
+      register: (rule: UserTextRuleStub) => {
         userTextRules.set(rule.id, rule)
         return () => { userTextRules.delete(rule.id) }
       },
     },
     events: {
-      register: (def) => {
+      register: (def: ConvEventDefStub) => {
         convEventDefs.set(def.kind ?? def.id ?? 'research-turn', def)
         return () => { convEventDefs.delete(def.kind ?? def.id ?? 'research-turn') }
       },
     },
   })
 
-  const renamedSessions = []
+  const renamedSessions: unknown[] = []
   const remoteSession = {
     follow: () => ({ async *[Symbol.asyncIterator]() {} }),
     prompt: async () => ({ ok: true, value: {} }),
-    rename: async (input) => { renamedSessions.push(input); return { ok: true, value: {} } },
+    rename: async (input: unknown) => { renamedSessions.push(input); return { ok: true, value: {} } },
   }
   const workspaceFiles = {
     list: async () => ({ ok: true, value: { entries: [] } }),
     read: async () => ({ ok: false, error: { code: 'workspace-file/not-found' } }),
     stat: async () => ({ ok: false, error: { code: 'workspace-file/not-found' } }),
   }
-  const executedCommands = []
-  let nextCommandResult = commandResult
+  const executedCommands: ExecutedCommandRecord[] = []
+  let nextCommandResult: CommandExecResultStub = commandResult
   const remoteCommands = {
-    execute: async (sessionId, line, args) => {
+    execute: async (sessionId: string, line: string, args: unknown) => {
       executedCommands.push({ sessionId, line, args })
       return nextCommandResult
     },
@@ -206,11 +347,11 @@ async function createBench({
   ctx.provide('remote.commands', remoteCommands)
 
   // 可选协作服务：commandUi / inputTrigger / shortcuts（记录活跃列表与注册次数，用于证明重载不泄漏）
-  const activeDecorators = []
-  const activeCommands = []
+  const activeDecorators: NamedEntryStub[] = []
+  const activeCommands: NamedEntryStub[] = []
   let commandRegisterCount = 0
   ctx.provide('commandUi', {
-    decorate: (entry) => {
+    decorate: (entry: NamedEntryStub) => {
       commandRegisterCount += 1
       activeDecorators.push(entry)
       return () => {
@@ -218,7 +359,7 @@ async function createBench({
         if (idx !== -1) activeDecorators.splice(idx, 1)
       }
     },
-    register: (entry) => {
+    register: (entry: NamedEntryStub) => {
       commandRegisterCount += 1
       activeCommands.push(entry)
       return () => {
@@ -228,9 +369,9 @@ async function createBench({
     },
   })
 
-  const activeTriggers = []
+  const activeTriggers: TriggerEntryStub[] = []
   ctx.provide('inputTriggers', {
-    registerSource: (source) => {
+    registerSource: (source: TriggerEntryStub) => {
       activeTriggers.push(source)
       return () => {
         const idx = activeTriggers.indexOf(source)
@@ -239,9 +380,9 @@ async function createBench({
     },
   })
 
-  const activeShortcuts = []
+  const activeShortcuts: ShortcutEntryStub[] = []
   ctx.provide('shortcuts', {
-    register: (entry) => {
+    register: (entry: ShortcutEntryStub) => {
       activeShortcuts.push(entry)
       return () => {
         const idx = activeShortcuts.indexOf(entry)
@@ -262,7 +403,7 @@ async function createBench({
     activeDecorators, activeCommands, activeTriggers, activeShortcuts,
     getCommandRegisterCount: () => commandRegisterCount,
     getFullscreenToggled: () => fullscreenToggled,
-    setCommandResult: (r) => { nextCommandResult = r },
+    setCommandResult: (r: CommandExecResultStub) => { nextCommandResult = r },
     collapseRoot: () => { collapseRoot() },
     redeclareRoot: () => { collapseRoot = declareRoot() },
     dropLayout: async () => {
@@ -306,34 +447,43 @@ test('browser-plugin ①：在真实 DSH SlotRegistry / LocaleRuntime / SidebarR
   assert.equal(b.slots.entries(RESEARCH_BRAND_NAME_SLOT).length, 1)
   assert.equal(b.slots.entries(RESEARCH_HERO_BRAND_MARK_SLOT).length, 1)
   assert.equal(b.slots.entries(RESEARCH_HERO_BRAND_MARK_SLOT)[0]?.locale, 'deepResearchPack')
-  assert.equal(b.slots.entries(RESEARCH_DEFAULTS_SLOT).filter((e) => e.options?.id === RESEARCH_DEFAULTS_BUTTON_ID).length, 1)
+  assert.equal(b.slots.entries(RESEARCH_DEFAULTS_SLOT).filter(e => e.options?.id === RESEARCH_DEFAULTS_BUTTON_ID).length, 1)
   assert.equal(b.slots.entries(RESEARCH_START_DOCK_SLOT).length, 1)
-  assert.equal(b.slots.entries(RESEARCH_HERO_OPTIONS_SLOT).filter((e) => e.options?.id === RESEARCH_HERO_OPTIONS_ID).length, 1)
-  assert.equal(b.slots.entries(RESEARCH_SESSION_ROW_LEADING_SLOT).filter((e) => e.options?.id === RESEARCH_SESSION_ROW_LEADING_ID).length, 1)
-  assert.equal(b.slots.entries(RESEARCH_SESSION_ROW_HOVER_SLOT).filter((e) => e.options?.id === RESEARCH_SESSION_ROW_HOVER_ID).length, 1)
-  assert.equal(b.slots.entries(RESEARCH_SESSION_MENU_ITEM_SLOT).filter((e) => e.options?.id === RESEARCH_SESSION_MENU_OPEN_FINAL_ID).length, 1)
+  assert.equal(b.slots.entries(RESEARCH_HERO_OPTIONS_SLOT).filter(e => e.options?.id === RESEARCH_HERO_OPTIONS_ID).length, 1)
+  assert.equal(b.slots.entries(RESEARCH_SESSION_ROW_LEADING_SLOT).filter(e => e.options?.id === RESEARCH_SESSION_ROW_LEADING_ID).length, 1)
+  assert.equal(b.slots.entries(RESEARCH_SESSION_ROW_HOVER_SLOT).filter(e => e.options?.id === RESEARCH_SESSION_ROW_HOVER_ID).length, 1)
+  assert.equal(
+    b.slots.entries(RESEARCH_SESSION_MENU_ITEM_SLOT).filter(e => e.options?.id === RESEARCH_SESSION_MENU_OPEN_FINAL_ID).length,
+    1,
+  )
 
-  const paneKeys = b.slots.entries(RESEARCH_PANE_SLOT).map((e) => e.options?.key).sort()
+  const paneKeys = b.slots.entries(RESEARCH_PANE_SLOT)
+    .map(e => e.options?.key)
+    .filter((k): k is string => k !== undefined)
+    .sort(compareStrings)
   assert.deepEqual(paneKeys, [
     RESEARCH_EVIDENCE_TAB_KEY, RESEARCH_FINAL_TAB_KEY, RESEARCH_TAB_KEY,
-  ].sort())
-  assert.equal(b.slots.entries(RESEARCH_TITLE_SLOT).filter((e) => e.options?.key === RESEARCH_TAB_KEY).length, 1)
-  assert.equal(b.slots.entries(RESEARCH_HUB_PANEL_SLOT).filter((e) => e.options?.id === RESEARCH_HUB_PANEL_ID).length, 1)
-  assert.equal(b.slots.entries(RESEARCH_HUB_MAIN_SLOT).filter((e) => e.options?.key === RESEARCH_HUB_PANEL_ID).length, 1)
-  assert.equal(b.slots.entries(RESEARCH_TAB_MENU_ITEM_SLOT).filter((e) => e.options?.id === RESEARCH_TAB_MENU_HUB_ID).length, 1)
-  assert.equal(b.slots.entries(METHOD_COACH_PORTAL).filter((e) => e.options?.id === METHOD_COACH_PORTAL_ID).length, 1)
+  ].sort(compareStrings))
+  assert.equal(b.slots.entries(RESEARCH_TITLE_SLOT).filter(e => e.options?.key === RESEARCH_TAB_KEY).length, 1)
+  assert.equal(b.slots.entries(RESEARCH_HUB_PANEL_SLOT).filter(e => e.options?.id === RESEARCH_HUB_PANEL_ID).length, 1)
+  assert.equal(b.slots.entries(RESEARCH_HUB_MAIN_SLOT).filter(e => e.options?.key === RESEARCH_HUB_PANEL_ID).length, 1)
+  assert.equal(b.slots.entries(RESEARCH_TAB_MENU_ITEM_SLOT).filter(e => e.options?.id === RESEARCH_TAB_MENU_HUB_ID).length, 1)
+  assert.equal(b.slots.entries(METHOD_COACH_PORTAL).filter(e => e.options?.id === METHOD_COACH_PORTAL_ID).length, 1)
   assert.equal(b.slots.entries(METHOD_COACH_CHAT).length, 1, 'MethodCoachPortal 声明的子槽 method.coach.chat 应被 CoachChat 占满')
 
-  const toolviewKeys = b.slots.entries(RESEARCH_TOOLVIEW_SLOT).map((e) => e.options?.key).sort()
+  const toolviewKeys = b.slots.entries(RESEARCH_TOOLVIEW_SLOT)
+    .map(e => e.options?.key)
+    .filter((k): k is string => k !== undefined)
+    .sort(compareStrings)
   assert.deepEqual(toolviewKeys, [
     METHOD_LIBRARY_DEFAULT, METHOD_LIBRARY_REMOVE, METHOD_LIBRARY_TOOL, ...RESEARCH_TOOL_KEYS,
-  ].sort())
+  ].sort(compareStrings))
 
-  assert.equal(b.slots.entries(RESEARCH_USER_TEXT_NODE_SLOT).filter((e) => e.options?.key === RESEARCH_USER_TEXT_NODE_KEY).length, 1)
+  assert.equal(b.slots.entries(RESEARCH_USER_TEXT_NODE_SLOT).filter(e => e.options?.key === RESEARCH_USER_TEXT_NODE_KEY).length, 1)
   const headerEntries = b.slots.entries(RESEARCH_HEADER_PILL_SLOT)
-  assert.equal(headerEntries.filter((e) => e.options?.id === RESEARCH_HEADER_PILL_ID).length, 1)
-  assert.equal(headerEntries.filter((e) => e.options?.id === RESEARCH_NON_LEAD_BADGE_ID).length, 1)
-  assert.equal(b.slots.entries(RESEARCH_TURN_TAIL_SLOT).filter((e) => e.options?.id === RESEARCH_TURN_TAIL_ID).length, 1)
+  assert.equal(headerEntries.filter(e => e.options?.id === RESEARCH_HEADER_PILL_ID).length, 1)
+  assert.equal(headerEntries.filter(e => e.options?.id === RESEARCH_NON_LEAD_BADGE_ID).length, 1)
+  assert.equal(b.slots.entries(RESEARCH_TURN_TAIL_SLOT).filter(e => e.options?.id === RESEARCH_TURN_TAIL_ID).length, 1)
   assert.equal(b.locale.bind('settings.agentPreset')('presetStandardName'), 'Standard mode')
   b.locale.setLocale('zh')
   assert.equal(b.locale.bind('settings.agentPreset')('presetStandardName'), '标准模式')
@@ -341,10 +491,13 @@ test('browser-plugin ①：在真实 DSH SlotRegistry / LocaleRuntime / SidebarR
   // 4) userText / conversation events / 命令 / 触发器 / 快捷键 / 样式表
   assert.ok(b.userTextRules.has(RESEARCH_USER_TEXT_NODE_KEY))
   assert.equal(b.convEventDefs.size, 1)
-  assert.deepEqual(b.activeDecorators.map((d) => d.name), [RESEARCH_CMD_DEFAULTS])
-  assert.deepEqual(b.activeCommands.map((c) => c.name).sort(), [RESEARCH_CMD_HUB, RESEARCH_CMD_LENS, RESEARCH_CMD_METHOD].sort())
-  assert.deepEqual(b.activeTriggers.map((s) => s.id ?? s.name), [RESEARCH_TRIGGER_SOURCE])
-  assert.deepEqual(b.activeShortcuts.map((s) => s.id).sort(), [RESEARCH_SHORTCUT_GRAPH, RESEARCH_SHORTCUT_HUB, RESEARCH_SHORTCUT_STATUS].sort())
+  assert.deepEqual(b.activeDecorators.map(d => d.name), [RESEARCH_CMD_DEFAULTS])
+  assert.deepEqual(b.activeCommands.map(c => c.name).sort(), [RESEARCH_CMD_HUB, RESEARCH_CMD_LENS, RESEARCH_CMD_METHOD].sort())
+  assert.deepEqual(b.activeTriggers.map(s => s.id ?? s.name), [RESEARCH_TRIGGER_SOURCE])
+  assert.deepEqual(
+    b.activeShortcuts.map(s => s.id).sort(compareStrings),
+    [RESEARCH_SHORTCUT_GRAPH, RESEARCH_SHORTCUT_HUB, RESEARCH_SHORTCUT_STATUS].sort(compareStrings),
+  )
   // 7 = 问卡窄列 / 方法编辑 portal / 方法库行态 / hero 标题组 / hero 控件行窄视口（BUG-642）/ ContextMeter（BUG-689）/ 语义文本对比度（BUG-724）
   assert.equal(document.head.querySelectorAll('style[data-dsh-deep-research]').length, 7)
   assert.equal(document.documentElement.hasAttribute('data-dsh-deep-research'), true)
@@ -354,7 +507,7 @@ test('browser-plugin ②：DSH HMR-safety — fiber.dispose() 彻底撤回全部
   const b = await createBench()
   await b.fiber.dispose()
 
-  for (const slotName of Object.keys(HOST_SLOT_CHILDREN)) {
+  for (const slotName of Object.keys(HOST_SLOT_CHILDREN) as Array<keyof typeof HOST_SLOT_CHILDREN>) {
     assert.equal(b.slots.entries(slotName).length, 0, `dispose 后槽位残留: ${slotName}`)
   }
   assert.equal(b.slots.entries(METHOD_COACH_CHAT).length, 0)
@@ -416,12 +569,16 @@ test('browser-plugin ⑤：真实 inject() 工厂与导航/默认写盘/快捷�
   const b = await createBench()
 
   // ResearchHubPanel 注入面：openHubTab 切换主面板并通知 requestedTab；startResearch 切回对话并传 prompt（非 initialPrompt）
-  const hubEntry = b.slots.entries(RESEARCH_HUB_MAIN_SLOT).find((e) => e.options?.key === RESEARCH_HUB_PANEL_ID)
-  const hubInjected = hubEntry.inject()
-  const heroEntry = b.slots.entries(RESEARCH_HERO_OPTIONS_SLOT).find((e) => e.options?.id === RESEARCH_HERO_OPTIONS_ID)
+  const hubEntry = b.slots.entries(RESEARCH_HUB_MAIN_SLOT).find(e => e.options?.key === RESEARCH_HUB_PANEL_ID)
+  const hubInjected = callInject(hubEntry)
+  assert.ok(isHubInjected(hubInjected))
+  assert.ok(hubInjected.requestedTab !== undefined)
+  const heroEntry = b.slots.entries(RESEARCH_HERO_OPTIONS_SLOT).find(e => e.options?.id === RESEARCH_HERO_OPTIONS_ID)
+  const heroInjected = callInject(heroEntry)
+  assert.ok(isHeroInjected(heroInjected))
   let notified = 0
   const unsub = hubInjected.requestedTab.subscribe(() => { notified += 1 })
-  heroEntry.inject().openHubTab('methods')
+  heroInjected.openHubTab('methods')
   assert.equal(hubInjected.requestedTab.get(), 'methods')
   assert.equal(notified, 1)
   assert.equal(b.selectedPanels.at(-1), RESEARCH_HUB_PANEL_ID)
@@ -430,27 +587,33 @@ test('browser-plugin ⑤：真实 inject() 工厂与导航/默认写盘/快捷�
   hubInjected.startResearch('比较三家向量数据库')
   assert.equal(b.selectedPanels.at(-1), null, 'startResearch 必须先切回对话')
   assert.equal(b.startedSessions.length, 1)
-  assert.equal(b.startedSessions[0].wsId, 'ws-1')
-  assert.equal(b.startedSessions[0].opts.prompt, '比较三家向量数据库')
-  assert.equal('initialPrompt' in b.startedSessions[0].opts, false)
+  const started = b.startedSessions[0]
+  assert.ok(started !== undefined)
+  assert.equal(started.wsId, 'ws-1')
+  assert.equal(started.opts?.prompt, '比较三家向量数据库')
+  assert.equal(started.opts !== undefined && 'initialPrompt' in started.opts, false)
 
   // DefaultsButton 注入面：openConfig 打开全局工作台「研究打法与偏好」；命令返回 ok:true 但 value:undefined 须显性报错不崩溃
-  const defaultsEntry = b.slots.entries(RESEARCH_DEFAULTS_SLOT).find((e) => e.options?.id === RESEARCH_DEFAULTS_BUTTON_ID)
-  const defaultsInjected = defaultsEntry.inject('s-lead')
-  hubInjected?.requestedTab?.clear()
-  defaultsInjected?.openConfig()
+  const defaultsEntry = b.slots.entries(RESEARCH_DEFAULTS_SLOT).find(e => e.options?.id === RESEARCH_DEFAULTS_BUTTON_ID)
+  const defaultsInjected = callInject(defaultsEntry, SessionId('s-lead'))
+  assert.ok(isDefaultsInjected(defaultsInjected))
+  hubInjected.requestedTab.clear()
+  defaultsInjected.openConfig()
   assert.equal(b.selectedPanels.at(-1), RESEARCH_HUB_PANEL_ID)
-  assert.equal(hubInjected?.requestedTab?.get(), 'methods')
+  assert.equal(hubInjected.requestedTab.get(), 'methods')
 
-  await defaultsInjected.store.refresh('s-lead')
+  await defaultsInjected.store.refresh(SessionId('s-lead'))
   b.setCommandResult({ ok: true, value: undefined })
-  await defaultsInjected.store.setPatch('s-lead', { effort: 'deep' })
-  assert.equal(defaultsInjected.store.getSnapshot('s-lead').outcome?.kind, 'error')
+  await defaultsInjected.store.setPatch(SessionId('s-lead'), { effort: 'deep' })
+  assert.equal(defaultsInjected.store.getSnapshot(SessionId('s-lead')).outcome?.kind, 'error')
 
   // 快捷键守卫：无活跃会话时 status/graph 阻塞，hub 仍放行
-  const statusShortcut = b.activeShortcuts.find((s) => s.id === RESEARCH_SHORTCUT_STATUS)
-  const graphShortcut = b.activeShortcuts.find((s) => s.id === RESEARCH_SHORTCUT_GRAPH)
-  const hubShortcut = b.activeShortcuts.find((s) => s.id === RESEARCH_SHORTCUT_HUB)
+  const statusShortcut = b.activeShortcuts.find(s => s.id === RESEARCH_SHORTCUT_STATUS)
+  const graphShortcut = b.activeShortcuts.find(s => s.id === RESEARCH_SHORTCUT_GRAPH)
+  const hubShortcut = b.activeShortcuts.find(s => s.id === RESEARCH_SHORTCUT_HUB)
+  assert.ok(statusShortcut !== undefined)
+  assert.ok(graphShortcut !== undefined)
+  assert.ok(hubShortcut !== undefined)
   assert.equal(statusShortcut.resolve().status, 'handled')
   b.mounted.set(undefined)
   assert.equal(statusShortcut.resolve().status, 'blocked')
@@ -462,27 +625,30 @@ test('browser-plugin ⑤：真实 inject() 工厂与导航/默认写盘/快捷�
   assert.equal(hubStatusRes.status, 'handled', 'BUG-719：Hub 期间有 retained mainView 会话时 status 快捷键不得阻塞')
   const prevTabCount = b.openedTabs.length
   b.selectedPanels.push(RESEARCH_HUB_PANEL_ID)
-  hubStatusRes.run()
+  if (hubStatusRes.status === 'handled') hubStatusRes.run()
   assert.equal(b.selectedPanels.at(-1), null, 'BUG-719：Hub 触发 status 快捷键必须先调用 backToChat 退出 Hub')
   // simulate AppFrame unmounting Hub & remounting retained conversation's sidebarRight
   b.mounted.set('s-lead')
-  assert.ok(b.openedTabs.slice(prevTabCount).some((t) => t.kind === RESEARCH_STATUS_TAB_KIND), 'BUG-719：退出 Hub 并重挂会话后必须显性打开研究状态页签')
+  assert.ok(b.openedTabs.slice(prevTabCount).some(t => t.kind === RESEARCH_STATUS_TAB_KIND), 'BUG-719：退出 Hub 并重挂会话后必须显性打开研究状态页签')
   b.mounted.set(undefined)
   const hubGraphRes = graphShortcut.resolve()
   assert.equal(hubGraphRes.status, 'handled', 'BUG-719：Hub 期间 graph 快捷键同样放行')
-  hubGraphRes.run()
+  if (hubGraphRes.status === 'handled') hubGraphRes.run()
   b.mounted.set('s-lead')
   assert.equal(b.openedTabs.at(-1)?.kind, RESEARCH_STATUS_TAB_KIND, 'BUG-719：graph 快捷键退出 Hub 并重挂后打开状态/图谱页签')
 
   // BUG-524：Hub 注册离页守卫后，来自 ResearchSidebarShell/Browser 的 startResearch/backToChat/openSession 均受拦截
   assert.equal(typeof hubInjected.registerLeaveGuard, 'function', 'ResearchHubPanel 必须获注 registerLeaveGuard')
+  assert.ok(hubInjected.registerLeaveGuard !== undefined)
   let allowLeave = false
   hubInjected.registerLeaveGuard(() => allowLeave)
   const sidebarEntry = b.slots.entries('sidebar')[0]
   if (sidebarEntry !== undefined) {
     const beforePanels = b.selectedPanels.length
     const beforeStarted = b.startedSessions.length
-    sidebarEntry.inject().startResearch()
+    const sidebarInjected = callInject(sidebarEntry)
+    assert.ok(isSidebarInjected(sidebarInjected))
+    sidebarInjected.startResearch()
     assert.equal(b.selectedPanels.length, beforePanels, '离页守卫拦截时 startResearch 不得切换面板')
     assert.equal(b.startedSessions.length, beforeStarted, '离页守卫拦截时 startResearch 不得新建会话')
   }
@@ -492,11 +658,15 @@ test('browser-plugin ⑤：真实 inject() 工厂与导航/默认写盘/快捷�
 
 test('browser-plugin ⑥：LocaleRuntime 实时切换 zh ↔ en 与 styles.ts 引用计数隔离', async () => {
   const b = await createBench()
+  const statusTab = b.tabs.get(RESEARCH_STATUS_TAB_KIND)
+  assert.ok(statusTab !== undefined)
   b.locale.setLocale('zh')
-  assert.equal(b.tabs.get(RESEARCH_STATUS_TAB_KIND).title(), '研究状态')
+  assert.equal(statusTab.title(''), '研究状态')
   b.locale.setLocale('en')
-  assert.equal(b.tabs.get(RESEARCH_STATUS_TAB_KIND).title(), 'Research Status')
-  assert.equal(b.slots.entries(RESEARCH_HUB_PANEL_SLOT)[0].options.label(), 'Methods & Archive')
+  assert.equal(statusTab.title(''), 'Research Status')
+  const hubPanelEntry = b.slots.entries(RESEARCH_HUB_PANEL_SLOT)[0]
+  assert.ok(hubPanelEntry !== undefined)
+  assert.equal(resolveSlotLabel(hubPanelEntry.options.label), 'Methods & Archive')
 
   // 额外挂载一份样式后释放原 fiber：refcount > 0 时 <html data-dsh-deep-research> 仍在，全释后移除
   const extra1 = installQuestionCardNarrowFix()
@@ -517,23 +687,46 @@ test('browser-plugin ⑦：DSH 原生 RemoteMock（W4）驱动活流 session/fol
   // 证明本仓客户端测试可直接复用 vendor/dsh/packages/test-support/remote-mock（零 Vitest runner、零真 Web 宿主）
   // 驱动一元 RPC + 活流推帧（deliverables/presented）+ 断流故障，并由 assertNoUnmatched() 拦截漏配端点。
   const mock = RemoteMock.create()
-  mock.unary('workspaceFiles/read', remoteOk({ content: '# 研究主题\n\nLive stream test\n', truncated: false, totalLines: 3 }))
+  mock.unary('workspaceFiles/read', remoteOk<WorkspaceFileText>({
+    absolutePath: '/ws/drt_live/question.md',
+    version: 'v1',
+    offset: 1,
+    text: '# 研究主题\n\nLive stream test\n',
+    lines: 3,
+    eof: true,
+  }))
   mock.stream('session/follow', openStream([
     { kind: 'history', events: [{ type: 'session/header', seq: 1, time: 1790522600000, data: {} }] },
   ]))
 
-  const readRes = await mock.remote.workspaceFiles.read('s-live', 'drt_live/question.md')
-  assert.equal(readRes.ok, true)
-  assert.match(readRes.value.content, /Live stream test/)
-
   const ac = new AbortController()
+  const readRes = await mock.remote.workspaceFiles.read(SessionId('s-live'), 'drt_live/question.md', {}, ac.signal)
+  assert.equal(readRes.ok, true)
+  if (!readRes.ok) assert.fail('expected ok result')
+  assert.match(readRes.value.text, /Live stream test/)
+
+  interface ReceivedFrame {
+    readonly kind?: string
+    readonly event?: { readonly type?: string }
+    readonly message?: string
+  }
+  const asReceivedFrame = (frame: unknown): ReceivedFrame => {
+    if (typeof frame !== 'object' || frame === null) return {}
+    const kind = 'kind' in frame && typeof frame.kind === 'string' ? frame.kind : undefined
+    const rawEvent = 'event' in frame && typeof frame.event === 'object' && frame.event !== null ? frame.event : undefined
+    const eventType = rawEvent !== undefined && 'type' in rawEvent && typeof rawEvent.type === 'string' ? rawEvent.type : undefined
+    return {
+      ...(kind !== undefined ? { kind } : {}),
+      ...(eventType !== undefined ? { event: { type: eventType } } : {}),
+    }
+  }
   const stream = mock.open('session/follow', [{ sessionId: 's-live' }], ac.signal)
-  const received = []
+  const received: ReceivedFrame[] = []
   const reader = (async () => {
     try {
-      for await (const frame of stream) received.push(frame)
+      for await (const frame of stream) received.push(asReceivedFrame(frame))
     } catch (err) {
-      received.push({ kind: 'error', message: String(err?.message ?? err) })
+      received.push({ kind: 'error', message: err instanceof Error ? err.message : String(err) })
     }
   })()
 
@@ -586,7 +779,7 @@ test('V5.5 决策 C1 / BUG-689：installContextMeterHideStyles 语言无关结�
   try {
     assert.ok(document.documentElement.hasAttribute('data-dsh-deep-research'), '挂载后应标上所有权标记')
     assert.ok(document.head.querySelector('style[data-dsh-deep-research="context-meter-hide"]') !== null)
-    const matchedIds = [...document.querySelectorAll(selector)].map((el) => el.id).sort()
+    const matchedIds = [...document.querySelectorAll(selector)].map(el => el.id).sort()
     assert.deepEqual(
       matchedIds,
       ['de-wrap', 'en-wrap', 'es-wrap', 'fr-wrap', 'ja-wrap', 'pt-wrap', 'ru-wrap', 'zh-wrap'],
@@ -599,12 +792,13 @@ test('V5.5 决策 C1 / BUG-689：installContextMeterHideStyles 语言无关结�
   assert.equal(document.head.querySelector('style[data-dsh-deep-research="context-meter-hide"]'), null, 'dispose 后必须彻底移除注入 style 节点')
 })
 
-// 负例留证 2026-12-07：BUG-724——包内 CSS 前景直接使用浅色对比度 < 3.0 的原生 --dsw-alias-state-success-primary / --dsw-alias-state-warn-label / --dsw-alias-label-caption；红配方：去掉 installSemanticTextTokenStyles 或任意 CSS 前景回退裸高亮令牌 → BUG-724 用例红。
+// 负例留证 2026-12-07：BUG-724——包内 CSS 前景直接使用浅色对比度 < 3.0 的原生 --dsw-alias-state-success-primary /
+// --dsw-alias-state-warn-label / --dsw-alias-label-caption；红配方：去掉 installSemanticTextTokenStyles 或任意 CSS 前景回退裸高亮令牌 → BUG-724 用例红。
 test('BUG-724 styles & pack CSS：挂载自适应高对比语义文本变量且包内 CSS 模块无低对比裸前景色', async () => {
   const { readdirSync, readFileSync, statSync } = await import('node:fs')
-  const { join } = await import('node:path')
+  const pathMod = await import('node:path')
   const { fileURLToPath } = await import('node:url')
-  const stylesMod = /** @type {any} */ (await import('../../../packages/deep-research-pack/src/client/contract/styles.ts'))
+  const stylesMod = await import('../../../packages/deep-research-pack/src/client/contract/styles.ts')
   assert.equal(typeof stylesMod.installSemanticTextTokenStyles, 'function', 'BUG-724：styles.ts 必须导出 installSemanticTextTokenStyles')
 
   const dispose = stylesMod.installSemanticTextTokenStyles()
@@ -620,10 +814,10 @@ test('BUG-724 styles & pack CSS：挂载自适应高对比语义文本变量且�
   assert.equal(document.head.querySelector('style[data-dsh-deep-research="semantic-text-tokens"]'), null, '卸载后必须移除 semantic-text-tokens <style>')
 
   const clientRoot = fileURLToPath(new URL('../../../packages/deep-research-pack/src/client', import.meta.url))
-  const cssFiles = []
-  const collect = (dir) => {
+  const cssFiles: string[] = []
+  const collect = (dir: string): void => {
     for (const name of readdirSync(dir)) {
-      const p = join(dir, name)
+      const p = pathMod.join(dir, name)
       if (statSync(p).isDirectory()) collect(p)
       else if (name.endsWith('.module.css')) cssFiles.push(p)
     }

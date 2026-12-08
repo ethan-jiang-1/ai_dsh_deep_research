@@ -5,12 +5,15 @@
 // （<=3 次并保留 followError）、plan/vN.md 快照四态（ready/missing/empty/invalid/unreadable）。
 //
 // 红证：去掉 follow 有界重试上限或 followError / 去掉 stopped 守卫 → 本文件红。
-import { afterEach, test } from 'node:test'
+import { afterEach, onTestFinished, test, vi } from 'vitest'
 import assert from 'node:assert/strict'
 import { createElement } from 'react'
-import { useGraphFeed } from '../../../../packages/deep-research-pack/src/client/research-graph/useGraphFeed.ts'
+import { SessionId } from '@deepseek-ai/dsh-session/types'
+import { useGraphFeed, type GraphFeed } from '../../../../packages/deep-research-pack/src/client/research-graph/useGraphFeed.ts'
+import type { GraphJournalFrame, ResearchGraphTabProps } from '../../../../packages/deep-research-pack/src/client/research-graph/types.ts'
+import type { RunSource } from '../../../../packages/deep-research-pack/src/lib/run/run-context.ts'
 import { toolCall } from '../../../fixtures/events.ts'
-import { createDeferred, flushMicrotasks, loadRtl, makeMaliciousRunSource } from '../../client-dom-helpers.mjs'
+import { createDeferred, flushMicrotasks, loadRtl, makeMaliciousRunSource } from '../../client-dom-helpers.ts'
 
 const { render, act, cleanup } = await loadRtl()
 
@@ -25,15 +28,49 @@ const VALID_PLAN = [
   '| W1 | — | active | broad-scan | q | Scout-1 | — | leads |',
 ].join('\n')
 
-function Harness({ props, leadSessionId, onFeed }) {
+function stubAs<T>(partial: Partial<T>): T {
+  return partial as T
+}
+
+function followPlanPath(planPath: string): ResearchGraphTabProps['follow'] {
+  return (_sid, signal) => ({
+    async *[Symbol.asyncIterator]() {
+      yield { kind: 'history', events: [toolCall({ name: 'write_file', arguments: { path: planPath } })] }
+      await new Promise<void>((resolve) => { signal.addEventListener('abort', () => { resolve() }, { once: true }) })
+    },
+  })
+}
+
+function makeProps(
+  sessionId: SessionId,
+  follow: ResearchGraphTabProps['follow'],
+  runSource: ResearchGraphTabProps['runSource'],
+): ResearchGraphTabProps {
+  return stubAs<ResearchGraphTabProps>({
+    sessionId,
+    t: (k: string) => k,
+    follow,
+    runSource,
+  })
+}
+
+function Harness({
+  props,
+  leadSessionId,
+  onFeed,
+}: {
+  readonly props: ResearchGraphTabProps
+  readonly leadSessionId: SessionId
+  readonly onFeed: (feed: GraphFeed) => void
+}) {
   const feed = useGraphFeed(props, leadSessionId)
   onFeed(feed)
   return createElement('div', { 'data-plan-state': feed.planState }, feed.boundSlug ?? 'unbound')
 }
 
-test('useGraphFeed：会话切换复位 + 5s 定时重读 + retry() 恢复', async (t) => {
-  t.mock.timers.enable({ apis: ['setInterval', 'Date'], now: 1_700_000_000_000 })
-  t.after(() => t.mock.timers.reset())
+test('useGraphFeed：会话切换复位 + 5s 定时重读 + retry() 恢复', async () => {
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'], now: 1_700_000_000_000 })
+  onTestFinished(() => { vi.useRealTimers() })
 
   const slowPlan = createDeferred()
   const run = makeMaliciousRunSource({
@@ -44,108 +81,110 @@ test('useGraphFeed：会话切换复位 + 5s 定时重读 + retry() 恢复', asy
     deferredPaths: { 'drt_one/plan.md': slowPlan },
   })
 
-  const follow = (sid, signal) => {
-    const slug = sid === 'lead-1' ? 'one' : 'two'
+  const LEAD_1 = SessionId('lead-1')
+  const LEAD_2 = SessionId('lead-2')
+
+  const follow = (sid: SessionId, signal: AbortSignal): AsyncIterable<GraphJournalFrame> => {
+    const slug = sid === LEAD_1 ? 'one' : 'two'
     return {
       async *[Symbol.asyncIterator]() {
         yield { kind: 'history', events: [toolCall({ name: 'write_file', arguments: { path: `drt_${slug}/question.md` } })] }
-        await new Promise((resolve) => signal.addEventListener('abort', resolve, { once: true }))
+        await new Promise<void>((resolve) => { signal.addEventListener('abort', () => { resolve() }, { once: true }) })
       },
     }
   }
 
-  let latestFeed
-  const props = {
-    sessionId: 'lead-1',
-    t: (k) => k,
-    useSession: () => undefined,
-    useSessions: () => undefined,
-    useSessionStatus: () => undefined,
-    follow,
-    runSource: () => run.source,
-    visible: true,
+  let latestFeedState: GraphFeed | undefined
+  const getLatestFeed = (): GraphFeed => {
+    assert.ok(latestFeedState !== undefined)
+    return latestFeedState
   }
+  const props = makeProps(LEAD_1, follow, () => run.source)
 
-  const view = render(createElement(Harness, { props, leadSessionId: 'lead-1', onFeed: (f) => { latestFeed = f } }))
+  const view = render(createElement(Harness, { props, leadSessionId: LEAD_1, onFeed: (f) => { latestFeedState = f } }))
   await act(async () => { await flushMicrotasks(15) })
-  assert.equal(latestFeed.boundSlug, 'one')
-  assert.equal(latestFeed.planState, 'loading')
+  assert.equal(getLatestFeed().boundSlug, 'one')
+  assert.equal(getLatestFeed().planState, 'loading')
 
   // 在 drt_one/plan.md 阻塞期间切到 lead-2
   await act(async () => {
-    view.rerender(createElement(Harness, { props: { ...props, sessionId: 'lead-2' }, leadSessionId: 'lead-2', onFeed: (f) => { latestFeed = f } }))
+    view.rerender(createElement(Harness, {
+      props: { ...props, sessionId: LEAD_2 },
+      leadSessionId: LEAD_2,
+      onFeed: (f) => { latestFeedState = f },
+    }))
     await flushMicrotasks(15)
   })
-  assert.equal(latestFeed.boundSlug, 'two')
-  assert.equal(latestFeed.planState, 'ready')
-  assert.equal(latestFeed.plan?.nodes[0]?.ownerRole, 'Scout-2')
+  assert.equal(getLatestFeed().boundSlug, 'two')
+  assert.equal(getLatestFeed().planState, 'ready')
+  assert.equal(getLatestFeed().plan?.nodes[0]?.ownerRole, 'Scout-2')
 
   // 放行旧会话 promise：不得把 Scout-1 回写覆盖 lead-2
   await act(async () => {
     slowPlan.resolve()
     await flushMicrotasks(15)
   })
-  assert.equal(latestFeed.plan?.nodes[0]?.ownerRole, 'Scout-2')
+  assert.equal(getLatestFeed().plan?.nodes[0]?.ownerRole, 'Scout-2')
 
   // 5s 定时器应再次读取 plan.md，并将 truncated 恢复经 retry() 验证
   const callsBeforePoll = run.calls.length
   await act(async () => {
-    t.mock.timers.tick(5_000)
+    vi.advanceTimersByTime(5_000)
     await flushMicrotasks(15)
   })
   assert.ok(run.calls.length > callsBeforePoll, '5s 定时器必须触发 plan.md 重读')
 
   run.update({ fileFaults: { 'drt_two/plan.md': 'truncated' } })
   await act(async () => {
-    latestFeed.retry()
+    getLatestFeed().retry()
     await flushMicrotasks(15)
   })
-  assert.equal(latestFeed.planState, 'truncated')
+  assert.equal(getLatestFeed().planState, 'truncated')
 
   run.update({ fileFaults: {} })
   await act(async () => {
-    latestFeed.retry()
+    getLatestFeed().retry()
     await flushMicrotasks(15)
   })
-  assert.equal(latestFeed.planState, 'ready')
+  assert.equal(getLatestFeed().planState, 'ready')
 })
 
-test('useGraphFeed：follow 失败有界重试（最多 3 次）且保留 followError', async (t) => {
-  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1_700_000_000_000 })
-  t.after(() => t.mock.timers.reset())
+test('useGraphFeed：follow 失败有界重试（最多 3 次）且保留 followError', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'], now: 1_700_000_000_000 })
+  onTestFinished(() => { vi.useRealTimers() })
 
   let followCalls = 0
-  const follow = () => ({
-    async *[Symbol.asyncIterator]() {
-      followCalls += 1
-      throw new Error('Remote stream WebSocket closed')
+  const follow: ResearchGraphTabProps['follow'] = () => ({
+    [Symbol.asyncIterator]() {
+      return {
+        next() {
+          followCalls += 1
+          return Promise.reject(new Error('Remote stream WebSocket closed'))
+        },
+      }
     },
   })
 
-  let latestFeed
-  const props = {
-    sessionId: 'lead-err',
-    t: (k) => k,
-    useSession: () => undefined,
-    useSessions: () => undefined,
-    useSessionStatus: () => undefined,
-    follow,
-    runSource: () => makeMaliciousRunSource().source,
-    visible: true,
+  const LEAD_ERR = SessionId('lead-err')
+  let latestFeedState: GraphFeed | undefined
+  const getLatestFeed = (): GraphFeed => {
+    assert.ok(latestFeedState !== undefined)
+    return latestFeedState
   }
-  render(createElement(Harness, { props, leadSessionId: 'lead-err', onFeed: (f) => { latestFeed = f } }))
+  const props = makeProps(LEAD_ERR, follow, () => makeMaliciousRunSource().source)
+  render(createElement(Harness, { props, leadSessionId: LEAD_ERR, onFeed: (f) => { latestFeedState = f } }))
   await act(async () => { await flushMicrotasks(10) })
   assert.equal(followCalls, 1)
-  assert.match(latestFeed.followError ?? '', /WebSocket closed/)
+  assert.match(getLatestFeed().followError ?? '', /WebSocket closed/)
 
   for (let i = 0; i < 5; i += 1) {
     await act(async () => {
-      t.mock.timers.tick(2_000)
+      vi.advanceTimersByTime(2_000)
       await flushMicrotasks(10)
     })
   }
   assert.equal(followCalls, 4, '首轮 1 次 + 最多 3 次 2s 重试 = 4 次，不可无限重试')
-  assert.match(latestFeed.followError ?? '', /WebSocket closed/, '重试耗尽后仍须保留 followError')
+  assert.match(getLatestFeed().followError ?? '', /WebSocket closed/, '重试耗尽后仍须保留 followError')
 })
 
 test('useGraphFeed：plan/vN.md 快照五态（ready / missing / empty / invalid / unreadable）', async () => {
@@ -157,69 +196,60 @@ test('useGraphFeed：plan/vN.md 快照五态（ready / missing / empty / invalid
       },
     },
   })
-  const follow = (_sid, signal) => ({
-    async *[Symbol.asyncIterator]() {
-      yield { kind: 'history', events: [toolCall({ name: 'write_file', arguments: { path: 'drt_snap/plan.md' } })] }
-      await new Promise((resolve) => signal.addEventListener('abort', resolve, { once: true }))
-    },
-  })
+  const follow = followPlanPath('drt_snap/plan.md')
 
-  let latestFeed
-  const props = {
-    sessionId: 'lead-s',
-    t: (k) => k,
-    useSession: () => undefined,
-    useSessions: () => undefined,
-    useSessionStatus: () => undefined,
-    follow,
-    runSource: () => run.source,
-    visible: true,
+  const LEAD_S = SessionId('lead-s')
+  let latestFeedState: GraphFeed | undefined
+  const getLatestFeed = (): GraphFeed => {
+    assert.ok(latestFeedState !== undefined)
+    return latestFeedState
   }
-  render(createElement(Harness, { props, leadSessionId: 'lead-s', onFeed: (f) => { latestFeed = f } }))
+  const props = makeProps(LEAD_S, follow, () => run.source)
+  render(createElement(Harness, { props, leadSessionId: LEAD_S, onFeed: (f) => { latestFeedState = f } }))
   await act(async () => { await flushMicrotasks(15) })
-  assert.equal(latestFeed.latestSnapshot, 1)
-  assert.equal(latestFeed.snapshotState, 'idle')
+  assert.equal(getLatestFeed().latestSnapshot, 1)
+  assert.equal(getLatestFeed().snapshotState, 'idle')
 
   // 切 diff → ready
   await act(async () => {
-    latestFeed.setGraphView('diff')
+    getLatestFeed().setGraphView('diff')
     await flushMicrotasks(15)
   })
-  assert.equal(latestFeed.snapshotState, 'ready')
+  assert.equal(getLatestFeed().snapshotState, 'ready')
 
   // 注入 empty → close diff 再重开触发按需读
   run.update({ fileFaults: { 'drt_snap/plan/v1.md': 'empty' } })
-  await act(async () => { latestFeed.setGraphView('current'); await flushMicrotasks() })
-  await act(async () => { latestFeed.setGraphView('diff'); await flushMicrotasks(15) })
-  assert.equal(latestFeed.snapshotState, 'empty')
+  await act(async () => { getLatestFeed().setGraphView('current'); await flushMicrotasks() })
+  await act(async () => { getLatestFeed().setGraphView('diff'); await flushMicrotasks(15) })
+  assert.equal(getLatestFeed().snapshotState, 'empty')
 
   // unreadable
   run.update({ fileFaults: { 'drt_snap/plan/v1.md': 'unreadable' } })
-  await act(async () => { latestFeed.setGraphView('current'); await flushMicrotasks() })
-  await act(async () => { latestFeed.setGraphView('diff'); await flushMicrotasks(15) })
-  assert.equal(latestFeed.snapshotState, 'unreadable')
+  await act(async () => { getLatestFeed().setGraphView('current'); await flushMicrotasks() })
+  await act(async () => { getLatestFeed().setGraphView('diff'); await flushMicrotasks(15) })
+  assert.equal(getLatestFeed().snapshotState, 'unreadable')
 
   // invalid（有正文但无节点表）
   run.update({
     fileFaults: {},
     tree: { drt_snap: { 'plan.md': VALID_PLAN, plan: { 'v1.md': '# Not a plan table\njust prose\n' } } },
   })
-  await act(async () => { latestFeed.setGraphView('current'); await flushMicrotasks() })
-  await act(async () => { latestFeed.setGraphView('diff'); await flushMicrotasks(15) })
-  assert.equal(latestFeed.snapshotState, 'invalid')
+  await act(async () => { getLatestFeed().setGraphView('current'); await flushMicrotasks() })
+  await act(async () => { getLatestFeed().setGraphView('diff'); await flushMicrotasks(15) })
+  assert.equal(getLatestFeed().snapshotState, 'invalid')
 
   // missing
   run.update({ fileFaults: { 'drt_snap/plan/v1.md': 'missing' } })
-  await act(async () => { latestFeed.setGraphView('current'); await flushMicrotasks() })
-  await act(async () => { latestFeed.setGraphView('diff'); await flushMicrotasks(15) })
-  assert.equal(latestFeed.snapshotState, 'missing')
+  await act(async () => { getLatestFeed().setGraphView('current'); await flushMicrotasks() })
+  await act(async () => { getLatestFeed().setGraphView('diff'); await flushMicrotasks(15) })
+  assert.equal(getLatestFeed().snapshotState, 'missing')
 })
 
 // 负例留证 2026-11-28：BUG-478——readArtifact 在快照读取通道抛错时无 try/catch 永久卡死 loading，
 // 且切会话未复位 followAttempt 导致新会话零重试。红配方：去掉快照 try/catch 或 reset-session → 本例红。
-test('BUG-478：快照读通道抛异常转 unreadable 不锁死 loading；切会话重置 follow 重试额度', async (t) => {
-  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1_700_000_000_000 })
-  t.after(() => t.mock.timers.reset())
+test('BUG-478：快照读通道抛异常转 unreadable 不锁死 loading；切会话重置 follow 重试额度', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'], now: 1_700_000_000_000 })
+  onTestFinished(() => { vi.useRealTimers() })
 
   const run = makeMaliciousRunSource({
     tree: {
@@ -229,43 +259,36 @@ test('BUG-478：快照读通道抛异常转 unreadable 不锁死 loading；切�
       },
     },
   })
-  const throwingSource = {
+  const throwingSource: RunSource = {
     ...run.source,
     async read(relPath, options) {
       if (relPath.endsWith('plan/v1.md')) throw new Error('channel disconnected')
       return run.source.read(relPath, options)
     },
   }
-  const followSnap = (_sid, signal) => ({
-    async *[Symbol.asyncIterator]() {
-      yield { kind: 'history', events: [toolCall({ name: 'write_file', arguments: { path: 'drt_snap/plan.md' } })] }
-      await new Promise((resolve) => signal.addEventListener('abort', resolve, { once: true }))
-    },
-  })
+  const followSnap = followPlanPath('drt_snap/plan.md')
 
-  let latestFeed
-  const snapProps = {
-    sessionId: 'lead-throw',
-    t: (k) => k,
-    useSession: () => undefined,
-    useSessions: () => undefined,
-    useSessionStatus: () => undefined,
-    follow: followSnap,
-    runSource: () => throwingSource,
-    visible: true,
+  const LEAD_THROW = SessionId('lead-throw')
+  const LEAD_A = SessionId('lead-a')
+  const LEAD_B = SessionId('lead-b')
+  let latestFeedState: GraphFeed | undefined
+  const getLatestFeed = (): GraphFeed => {
+    assert.ok(latestFeedState !== undefined)
+    return latestFeedState
   }
-  const snapView = render(createElement(Harness, { props: snapProps, leadSessionId: 'lead-throw', onFeed: (f) => { latestFeed = f } }))
+  const snapProps = makeProps(LEAD_THROW, followSnap, () => throwingSource)
+  const snapView = render(createElement(Harness, { props: snapProps, leadSessionId: LEAD_THROW, onFeed: (f) => { latestFeedState = f } }))
   await act(async () => { await flushMicrotasks(15) })
   await act(async () => {
-    latestFeed.setGraphView('diff')
+    getLatestFeed().setGraphView('diff')
     await flushMicrotasks(15)
   })
-  assert.equal(latestFeed.snapshotState, 'unreadable', '快照读取抛异常必须收敛到 unreadable 而非卡死 loading')
+  assert.equal(getLatestFeed().snapshotState, 'unreadable', '快照读取抛异常必须收敛到 unreadable 而非卡死 loading')
   snapView.unmount()
 
   // 切会话重置 followAttempt：会话 A 耗尽 3 次重试后，切到会话 B 仍享有 3 次重试
-  const callsBySession = new Map()
-  const followFail = (sid) => ({
+  const callsBySession = new Map<SessionId, number>()
+  const followFail: ResearchGraphTabProps['follow'] = sid => ({
     [Symbol.asyncIterator]() {
       return {
         next() {
@@ -275,57 +298,58 @@ test('BUG-478：快照读通道抛异常转 unreadable 不锁死 loading；切�
       }
     },
   })
-  const failProps = { ...snapProps, sessionId: 'lead-a', follow: followFail, runSource: () => run.source }
-  const failView = render(createElement(Harness, { props: failProps, leadSessionId: 'lead-a', onFeed: (f) => { latestFeed = f } }))
+  const failProps = makeProps(LEAD_A, followFail, () => run.source)
+  const failView = render(createElement(Harness, { props: failProps, leadSessionId: LEAD_A, onFeed: (f) => { latestFeedState = f } }))
   await act(async () => { await flushMicrotasks(10) })
   for (let i = 0; i < 4; i += 1) {
-    await act(async () => { t.mock.timers.tick(2_000); await flushMicrotasks(10) })
+    await act(async () => { vi.advanceTimersByTime(2_000); await flushMicrotasks(10) })
   }
-  assert.equal(callsBySession.get('lead-a'), 4)
+  assert.equal(callsBySession.get(LEAD_A), 4)
 
   await act(async () => {
-    failView.rerender(createElement(Harness, { props: { ...failProps, sessionId: 'lead-b' }, leadSessionId: 'lead-b', onFeed: (f) => { latestFeed = f } }))
+    failView.rerender(createElement(Harness, {
+      props: { ...failProps, sessionId: LEAD_B },
+      leadSessionId: LEAD_B,
+      onFeed: (f) => { latestFeedState = f },
+    }))
     await flushMicrotasks(10)
   })
   for (let i = 0; i < 4; i += 1) {
-    await act(async () => { t.mock.timers.tick(2_000); await flushMicrotasks(10) })
+    await act(async () => { vi.advanceTimersByTime(2_000); await flushMicrotasks(10) })
   }
-  assert.equal(callsBySession.get('lead-b'), 4, '切到新会话后 followAttempt 必须清零，仍享有 1+3 次重试')
+  assert.equal(callsBySession.get(LEAD_B), 4, '切到新会话后 followAttempt 必须清零，仍享有 1+3 次重试')
 })
 
 test('EXP-030 useGraphFeed：切到新 leadSessionId 首帧不得拿新 sid 扫旧会话 slug', async () => {
-  const opened = []
+  const opened: Array<{ readonly sid: SessionId; readonly path: string }> = []
   const run = makeMaliciousRunSource({ tree: { drt_alpha: { 'plan.md': VALID_PLAN } } })
-  const ctrlFollow = (sid, signal) => ({
+  const LEAD_1 = SessionId('lead-1')
+  const LEAD_2 = SessionId('lead-2')
+  const ctrlFollow = (sid: SessionId, signal: AbortSignal): AsyncIterable<GraphJournalFrame> => ({
     async *[Symbol.asyncIterator]() {
-      if (sid === 'lead-1') yield { kind: 'history', events: [toolCall({ name: 'write_file', arguments: { path: 'drt_alpha/plan.md' } })] }
+      if (sid === LEAD_1) yield { kind: 'history', events: [toolCall({ name: 'write_file', arguments: { path: 'drt_alpha/plan.md' } })] }
       else yield { kind: 'history', events: [] }
-      await new Promise((resolve) => signal.addEventListener('abort', resolve, { once: true }))
+      await new Promise<void>((resolve) => { signal.addEventListener('abort', () => { resolve() }, { once: true }) })
     },
   })
-  const baseProps = {
-    sessionId: 'lead-1',
-    t: (k) => k,
-    useSession: () => undefined,
-    useSessions: () => undefined,
-    useSessionStatus: () => undefined,
-    follow: ctrlFollow,
-    runSource: (sid) => ({
+  const baseProps = makeProps(
+    LEAD_1,
+    ctrlFollow,
+    sid => ({
       ...run.source,
       list: async (path, opts) => { opened.push({ sid, path }); return run.source.list(path, opts) },
     }),
-    visible: true,
-  }
-  const view = render(createElement(Harness, { props: baseProps, leadSessionId: 'lead-1', onFeed: () => {} }))
+  )
+  const view = render(createElement(Harness, { props: baseProps, leadSessionId: LEAD_1, onFeed: () => {} }))
   await act(async () => { await flushMicrotasks(15) })
   opened.length = 0
 
   await act(async () => {
-    view.rerender(createElement(Harness, { props: { ...baseProps, sessionId: 'lead-2' }, leadSessionId: 'lead-2', onFeed: () => {} }))
+    view.rerender(createElement(Harness, { props: { ...baseProps, sessionId: LEAD_2 }, leadSessionId: LEAD_2, onFeed: () => {} }))
     await flushMicrotasks(10)
   })
   assert.equal(
-    opened.some((item) => item.sid === 'lead-2' && String(item.path).includes('drt_alpha')),
+    opened.some(item => item.sid === LEAD_2 && item.path.includes('drt_alpha')),
     false,
     '切到 lead-2 首帧不得携带 lead-1 的 drt_alpha 去调 openRun(lead-2, drt_alpha)',
   )
@@ -350,29 +374,20 @@ test('BUG-584 useGraphFeed：latestSnapshot 仅选择严格小于 currentPlanVer
       },
     },
   })
-  const follow = (_sid, signal) => ({
-    async *[Symbol.asyncIterator]() {
-      yield { kind: 'history', events: [toolCall({ name: 'write_file', arguments: { path: 'drt_ver/plan.md' } })] }
-      await new Promise((resolve) => signal.addEventListener('abort', resolve, { once: true }))
-    },
-  })
-  let latestFeed
+  const follow = followPlanPath('drt_ver/plan.md')
+  const LEAD_V = SessionId('lead-v')
+  let latestFeedState: GraphFeed | undefined
+  const getLatestFeed = (): GraphFeed => {
+    assert.ok(latestFeedState !== undefined)
+    return latestFeedState
+  }
   const view = render(createElement(Harness, {
-    props: {
-      sessionId: 'lead-v',
-      t: (k) => k,
-      useSession: () => undefined,
-      useSessions: () => undefined,
-      useSessionStatus: () => undefined,
-      follow,
-      runSource: () => run.source,
-      visible: true,
-    },
-    leadSessionId: 'lead-v',
-    onFeed: (f) => { latestFeed = f },
+    props: makeProps(LEAD_V, follow, () => run.source),
+    leadSessionId: LEAD_V,
+    onFeed: (f) => { latestFeedState = f },
   }))
   await act(async () => { await flushMicrotasks(15) })
-  assert.equal(latestFeed.planVersion, 2)
-  assert.equal(latestFeed.latestSnapshot, 1, 'BUG-584：v2 与 v3 异常快照不得压过前置快照 v1')
+  assert.equal(getLatestFeed().planVersion, 2)
+  assert.equal(getLatestFeed().latestSnapshot, 1, 'BUG-584：v2 与 v3 异常快照不得压过前置快照 v1')
   view.unmount()
 })

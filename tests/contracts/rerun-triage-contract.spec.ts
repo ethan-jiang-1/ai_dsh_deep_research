@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url'
 import { RERUN_TRIAGE_HINT, RERUN_TRIAGE_ROWS, RERUN_TRIAGE_TITLE } from '../../packages/deep-research-pack/src/lib/run/rerun-triage.ts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
-const read = (rel) => readFileSync(join(ROOT, rel), 'utf8')
+const read = (rel: string) => readFileSync(join(ROOT, rel), 'utf8')
 const PERSONA = 'packages/deep-research-pack/presets/lead.patch.yml'
 const HANDBOOK = 'packages/deep-research-pack/content/manual.md'
 const SYNTHESIS = 'packages/deep-research-pack/presets/lead/skills/synthesis/SKILL.md'
@@ -85,12 +85,12 @@ test('L3 只读出口：终稿页尾引用 src/lib 常量（状态页不重复�
   const lib = 'packages/deep-research-pack/src/lib/run/rerun-triage.ts'
   assert.ok(existsSync(join(ROOT, lib)), 'rerun-triage 文案常量模块不存在')
   const finalTab = read('packages/deep-research-pack/src/client/research-final/ResearchFinalTab.tsx')
-  assert.ok(finalTab.includes("lib/run/rerun-triage.ts"), 'ResearchFinalTab.tsx 未引用共享常量')
+  assert.ok(finalTab.includes('lib/run/rerun-triage.ts'), 'ResearchFinalTab.tsx 未引用共享常量')
   assert.ok(finalTab.includes('rerunTriageRowsOf(props.t)'), 'ResearchFinalTab.tsx 未走 locale 取词（BUG-055：英文界面不得回退中文）')
   const statusTab = read('packages/deep-research-pack/src/client/research-status/ResearchStatusTab.tsx')
   assert.equal(statusTab.includes('rerunTriageRowsOf'), false, 'ResearchStatusTab.tsx 不再重复渲染三种改法折叠块（收口于终稿页尾）')
   assert.match(RERUN_TRIAGE_TITLE, /三种改法/, '常量缺折叠块标题')
-  assert.ok(RERUN_TRIAGE_ROWS.some((row) => row.copy.includes('这份')), '常量缺可复制的一句话')
+  assert.ok(RERUN_TRIAGE_ROWS.some(row => row.copy.includes('这份')), '常量缺可复制的一句话')
   assert.match(RERUN_TRIAGE_HINT, /照抄/, '常量缺使用提示')
   // 文案正本迁到 zh-fold（BUG-055）：中文常量由它派生，词表必须仍逐字在场。
   assert.match(read('packages/deep-research-pack/src/client/locales/zh-fold.ts'), /这份/, 'zh-fold 缺可复制的一句话')

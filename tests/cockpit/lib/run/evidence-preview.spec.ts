@@ -1,5 +1,6 @@
-import test from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
+import type { ClaimAuditRow } from '../../../../packages/deep-research-pack/src/lib/run/claims-verdicts.ts'
 import {
   activeTocHeadingIndex,
   countRiskClaims,
@@ -37,9 +38,11 @@ test('extractEvidencePreview：解析 8 字段元数据、安全 URL 与去标�
   assert.equal(preview.publisher, 'sec.gov')
   assert.equal(preview.lens, 'official')
   assert.equal(preview.excerptLines.length, 3)
-  assert.match(preview.excerptLines[0], /Revenue reached \$12\.4B.*10-K note/)
-  assert.match(preview.excerptLines[1], /Free cash flow margin expanded to 28%/)
-  assert.match(preview.excerptLines[2], /Geographic mix: North America 61%/)
+  const [line0, line1, line2] = preview.excerptLines
+  assert.ok(line0 !== undefined && line1 !== undefined && line2 !== undefined)
+  assert.match(line0, /Revenue reached \$12\.4B.*10-K note/)
+  assert.match(line1, /Free cash flow margin expanded to 28%/)
+  assert.match(line2, /Geographic mix: North America 61%/)
 })
 
 test('extractEvidencePreview：拒绝不安全 javascript: 外链并跳过围栏代码块', () => {
@@ -78,16 +81,16 @@ test('createEvidencePreviewCache：有界 LRU 淘汰最久未用项并保留显�
 })
 
 test('filterClaimRows / countRiskClaims：精确分离存疑/未核查风险集与已支持集', () => {
-  const rows = [
+  const rows: readonly ClaimAuditRow[] = [
     { claimId: 'C1', text: 'ok', critical: true, topics: [], evidence: [], status: 'supported', quote: null, reason: null, recheckedUrls: [], sourceTierOk: true },
     { claimId: 'C2', text: 'partial', critical: false, topics: [], evidence: [], status: 'partial', quote: null, reason: 'gap', recheckedUrls: [], sourceTierOk: true },
     { claimId: 'C3', text: 'bad', critical: true, topics: [], evidence: [], status: 'unsupported', quote: null, reason: 'contradicted', recheckedUrls: [], sourceTierOk: false },
     { claimId: 'C4', text: 'missing', critical: false, topics: [], evidence: [], status: 'UNVERIFIED', quote: null, reason: null, recheckedUrls: [], sourceTierOk: null },
   ]
   assert.equal(countRiskClaims({ total: 4, supported: 1, partial: 1, unsupported: 1, insufficient: 0, unverified: 1, critical: 2 }), 3)
-  assert.deepEqual(filterClaimRows(rows, 'all').map((r) => r.claimId), ['C1', 'C2', 'C3', 'C4'])
-  assert.deepEqual(filterClaimRows(rows, 'risk').map((r) => r.claimId), ['C2', 'C3', 'C4'])
-  assert.deepEqual(filterClaimRows(rows, 'supported').map((r) => r.claimId), ['C1'])
+  assert.deepEqual(filterClaimRows(rows, 'all').map(r => r.claimId), ['C1', 'C2', 'C3', 'C4'])
+  assert.deepEqual(filterClaimRows(rows, 'risk').map(r => r.claimId), ['C2', 'C3', 'C4'])
+  assert.deepEqual(filterClaimRows(rows, 'supported').map(r => r.claimId), ['C1'])
 })
 
 test('extractTocHeadings / activeTocHeadingIndex：跳过围栏代码并精确计算当前滚动章节', () => {

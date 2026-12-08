@@ -83,10 +83,10 @@ D28 的三操作桶（根 / `archive/` / `_abandoned/`）此前在四个页签�
 > [run-source-browser.ts](../../../packages/deep-research-pack/src/client/contract/run-source-browser.ts) +
 > [run-source-node.mjs](../../../checks/lib/gates/run-source-node.mjs) ｜
 > 信任 [binding-trust.ts](../../../packages/deep-research-pack/src/lib/run/binding-trust.ts) ｜
-> 回归 [run-context.spec.mjs](../../../tests/run/gates/run-context.spec.mjs) ·
-> [run-context-node.spec.mjs](../../../tests/run/gates/run-context-node.spec.mjs) ·
-> [run-source-browser.spec.mjs](../../../tests/cockpit/client/run-source-browser.spec.mjs) ·
-> [binding-trust.spec.mjs](../../../tests/run/gates/binding-trust.spec.mjs)
+> 回归 [run-context.spec.mjs](../../../tests/run/gates/run-context.spec.ts) ·
+> [run-context-node.spec.mjs](../../../tests/run/gates/run-context-node.spec.ts) ·
+> [run-source-browser.spec.mjs](../../../tests/cockpit/client/run-source-browser.spec.ts) ·
+> [binding-trust.spec.mjs](../../../tests/run/gates/binding-trust.spec.ts)
 
 ## Consequences
 
