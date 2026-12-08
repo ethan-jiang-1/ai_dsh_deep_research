@@ -16,7 +16,7 @@ opened: 2026-12-07
 本卡源自已定性调研 [typescript-alignment-with-vendor-dsh](../../research/typescript-alignment-with-vendor-dsh/README.md)（[主报告](../../research/typescript-alignment-with-vendor-dsh/2026-12-07-deep-research-language-and-gap-audit.md) · [重构蓝图](../../research/typescript-alignment-with-vendor-dsh/2026-12-07-client-topology-and-refactor-blueprint.md) · [原始取证附卷](../../research/typescript-alignment-with-vendor-dsh/2026-12-07-oxlint-jscpd-and-coupling-inventory.md)），是本仓对照 `vendor/dsh`（`dsh-v0.2.2-rc.5` @ `9c2670d3bce5275e0d1610272958121af87787bb`）工程宪法的**首发地基与产品面全对齐卡**（预计 **2.5–4 人日**），且本身即可独立闭环：
 
 1. **本卡（1/3 · Phase 0+1）**：[2026-12-07-ts-01-oxlint-domain-graph-and-stop-bleeding](2026-12-07-ts-01-oxlint-domain-graph-and-stop-bleeding.md) —— 补齐 Oxlint 类型感知/sonarjs/@stylistic 全家桶与 `pre-commit`/CI 双速分层、清零 `pack/src` 1,232 告警与 15 克隆、将 `src/client/` 113 模块重构为三层单向域拓扑并废除 500L 悬崖、收口 `doctor` TS 化与最后 2 组入口债、补齐 `NodeNext` 编译/`export-jsdoc` 门禁、落地常驻语言纪律与全仓「零新增 `.mjs`」停血线。
-2. **下游第 2 张（2/3 · Phase 2）**：[2026-12-07-ts-02-tests-vitest-convergence](../../issues/2026-12-07-ts-02-tests-vitest-convergence.md) —— 全仓 `354` 份 `node:test` 测试迁至 Vitest 4 + 严格 `.ts`/`.tsx`、拔除人工 CSS hook 与清零 `2,116` 条历史 `checkJs` 债。
+2. **下游第 2 张（2/3 · Phase 2）**：[2026-12-07-ts-02-tests-vitest-convergence](./2026-12-07-ts-02-tests-vitest-convergence.md) —— 全仓 `354` 份 `node:test` 测试迁至 Vitest 4 + 严格 `.ts`/`.tsx`、拔除人工 CSS hook 与清零 `2,116` 条历史 `checkJs` 债。
 3. **下游第 3 张（3/3 · Phase 3）**：[2026-12-07-ts-03-scripts-tsx-convergence-and-closure](../../issues/2026-12-07-ts-03-scripts-tsx-convergence-and-closure.md) —— `checks/`/`tools/`/`probes/` 共 `245` 份维护脚本迁入严格 `.ts` + `tsx`、废除 550L 悬崖、核销临时例外并闭环 Tier A。
 
 ### 核心问题（4 类实盘缺口）

@@ -35,4 +35,4 @@
 
 ## 相关决策
 
-- 决策理由、替代方案与实测验证见 [2026-12-07-ts-01-product-alignment-and-stop-bleeding.md](../../notes/implemented/process/2026-12-07-ts-01-product-alignment-and-stop-bleeding.md)。
+- 决策理由、替代方案与实测验证见 [2026-12-07-ts-01-product-alignment-and-stop-bleeding.md](../../notes/implemented/process/2026-12-07-ts-01-product-alignment-and-stop-bleeding.md) 与 [2026-12-07-ts-02-tests-vitest-convergence.md](../../notes/implemented/testing/2026-12-07-ts-02-tests-vitest-convergence.md)。

@@ -4088,6 +4088,10 @@
     {
       "from": "checks/language-legacy-tests.json",
       "to": "checks/lib/repo/language-discipline.mjs"
+    },
+    {
+      "from": "_backlog/issues/2026-12-07-ts-02-tests-vitest-convergence.md",
+      "to": "_backlog/_archived/settled_issues/2026-12-07-ts-02-tests-vitest-convergence.md"
     }
   ]
 }

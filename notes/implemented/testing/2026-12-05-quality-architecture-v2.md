@@ -100,4 +100,5 @@ Status: implemented
 - 需求卡（已结归档）：[2026-12-05-quality-architecture-v2-typed-seams-and-rebalance.md](../../../_backlog/_archived/settled_issues/2026-12-05-quality-architecture-v2-typed-seams-and-rebalance.md)
 - 调研背景（已归档）：[exploratory-bug-escape-postmortem](../../../_backlog/_archived/research/exploratory-bug-escape-postmortem/README.md)
 - 既有前序决策：[D60 E2E 雷达与 DSH 原语下沉](2026-11-29-e2e-as-radar-dsh-native-assets.md) · [D61 评测与规则代谢](2026-11-29-agent-eval-and-harness-evolution.md) · [D62 测试策略 gap 收口](2026-11-30-dsh-test-strategy-gap-closure.md)
+- 后续局部取代：测试运行时与校验口径（Vitest 4 + 严格 `.ts`/`.tsx`，取代保留 `node:test` / 局部 `tsc` 的阶段安排）见 [ts-02 测试树收敛 Vitest 4 Note](./2026-12-07-ts-02-tests-vitest-convergence.md)
 - 否决边界核对：[gate-registry 否决](../../rejected/process/2026-10-23-gate-registry.md) · [floor-gates 否决](../../rejected/process/2026-09-24-floor-gates.md)
