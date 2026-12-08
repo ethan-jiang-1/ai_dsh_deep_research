@@ -6,6 +6,11 @@
 
 | Bug | 标题 | 修复 commit | 日期 |
 |---|---|---|---|
+| [BUG-763](BUG-763-claims-filter-resets-on-view-switch.md) | 核查清单筛选跨视图保持 | （BUG-727…767 第五轮探索收口） | 2026-12-09 |
+| [BUG-764](BUG-764-receipt-invalid-detail-missing.md) | delivered.json 非法/空/读失败明细 | （BUG-727…767 第五轮探索收口） | 2026-12-09 |
+| [BUG-765](BUG-765-plan-invalid-detail-missing.md) | plan invalid/empty 明细 | （BUG-727…767 第五轮探索收口） | 2026-12-09 |
+| [BUG-766](BUG-766-plan-invalid-contradictory-version-unknown.md) | plan 非法时移除矛盾「版本未知」 | （BUG-727…767 第五轮探索收口） | 2026-12-09 |
+| [BUG-767](BUG-767-native-status-tab-clipped-390.md) | 390 EN 原生 Status 页签短标题 | （BUG-727…767 第五轮探索收口） | 2026-12-09 |
 | [BUG-735](BUG-735-duplicate-final-tab-from-file-tree.md) | 文件树 final.md 重复终稿页签（按 session+run 去重） | （BUG-727…762 第五轮探索 P1 批·收口） | 2026-12-09 |
 | [BUG-742](BUG-742-escape-discards-dirty-method-draft.md) | 方法编辑脏草稿 Escape 守卫 | （BUG-727…762 第五轮探索 P1 批·收口） | 2026-12-09 |
 | [BUG-743](BUG-743-cold-start-projection-misfiles-delivered-reports.md) | 无投影 lead 会话进入 pending 识别区 | （BUG-727…762 第五轮探索 P1 批·收口） | 2026-12-09 |

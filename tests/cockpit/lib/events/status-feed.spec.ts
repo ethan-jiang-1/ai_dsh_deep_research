@@ -124,7 +124,7 @@ test('BUG-358/359/360/361…368 视图：失败/未定/空 keys 与数据驱动 
   for (const key of ['statusReadFailed', 'statusEvidenceReadFailed']) {
     assert.ok(viewSource.includes(`t('${key}')`), `视图缺 ${key}`)
   }
-  for (const key of ['statusReviewReadFailed', 'statusReviewEmpty', 'statusReviewUnconfirmed', 'statusReviewConflict', 'statusPlanReadFailed', 'statusPlanEmpty', 'statusPlanVersionUnknown', 'statusFinalDirReadFailed', 'statusReceiptReadFailed', 'statusReceiptInvalid', 'statusQuestionReadFailed', 'statusQuestionEmpty', 'statusQuestionBodyEmpty', 'statusLeadsEmpty', 'statusLeadsReadFailed', 'statusFindingsEmpty', 'statusFindingsReadFailed', 'statusEvidenceEmpty', 'statusEvidenceFailedOnly']) {
+  for (const key of ['statusReviewReadFailed', 'statusReviewEmpty', 'statusReviewUnconfirmed', 'statusReviewConflict', 'statusPlanReadFailed', 'statusPlanEmpty', 'statusPlanInvalidDetail', 'statusPlanEmptyDetail', 'statusFinalDirReadFailed', 'statusReceiptReadFailed', 'statusReceiptInvalid', 'statusQuestionReadFailed', 'statusQuestionEmpty', 'statusQuestionBodyEmpty', 'statusLeadsEmpty', 'statusLeadsReadFailed', 'statusFindingsEmpty', 'statusFindingsReadFailed', 'statusEvidenceEmpty', 'statusEvidenceFailedOnly']) {
     assert.ok(combined.includes(`'${key}'`), `状态/视图缺 ${key}`)
   }
   assert.ok(tabSource.includes('collectStatusNotices('), '警告必须经数据驱动 collectStatusNotices 派生')

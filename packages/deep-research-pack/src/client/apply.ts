@@ -168,7 +168,7 @@ export function applyClient(ctx: ClientContext, inject: readonly string[]): void
       id: RESEARCH_TAB_KEY,
       kind: RESEARCH_STATUS_TAB_KIND,
       priority: 'extension',
-      title: () => t('tabStatus'),
+      title: () => (typeof window !== 'undefined' && window.innerWidth < 480 ? t('tabStatusShort') : t('tabStatus')),
       guide: [{ id: RESEARCH_TAB_KEY, order: 1, title: () => t('tabStatus'), description: () => t('tabStatusGuide'), icon: IconGaugeOutlineRegular }],
     }), 'deep-research-pack: research-status tab type')
 

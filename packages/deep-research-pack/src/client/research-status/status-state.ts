@@ -187,6 +187,8 @@ export interface StatusNotice {
   readonly key: DeepResearchPackLocaleKey
   /** 具体读失败/非法明细（如 readiness version/counts），有则显性展示（BUG-755）。 */
   readonly detail?: string
+  /** 可翻译的明细 key（计划/回执非法原因，BUG-765/764）。 */
+  readonly detailKey?: DeepResearchPackLocaleKey
 }
 
 export function receiptIssueKeyOf(receipt: ArtifactState): DeepResearchPackLocaleKey | null {
@@ -240,6 +242,16 @@ export function collectStatusNotices(input: {
         ? 'statusReviewEmpty'
         : reviewVerdict === 'unconfirmed' ? 'statusReviewUnconfirmed' : null
   const planKey = planIssueKeyOf(reads.plan, face?.planText)
+  const planDetailKey: DeepResearchPackLocaleKey | null = (() => {
+    switch (reads.plan) {
+      case 'invalid': return 'statusPlanInvalidDetail'
+      case 'empty': return 'statusPlanEmptyDetail'
+      case 'ok':
+      case 'absent':
+      case 'unreadable': return null
+      default: return assertNever(reads.plan)
+    }
+  })()
   // final/ 目录读失败与工作稿 final.md 读失败是两件事（BUG-389）：目录不可读 → 版本/入口失效；
   // 工作稿不可读 → 正文暂不可用。两者都要显性。
   const finalKey: DeepResearchPackLocaleKey | null = reads.final === 'unreadable'
@@ -252,7 +264,7 @@ export function collectStatusNotices(input: {
     findingsKey !== null ? { id: 'findings', key: findingsKey } : null,
     evidenceKey !== null ? { id: 'evidence', key: evidenceKey } : null,
     reviewKey !== null ? { id: 'review', key: reviewKey, ...(reviewDetail !== null && reviewDetail.trim() !== '' ? { detail: reviewDetail } : {}) } : null,
-    planKey !== null ? { id: 'plan', key: planKey } : null,
+    planKey !== null ? { id: 'plan', key: planKey, ...(planDetailKey !== null ? { detailKey: planDetailKey } : {}) } : null,
     finalKey !== null ? { id: 'final', key: finalKey } : null,
   ]
   return candidates.filter((notice): notice is StatusNotice => notice !== null)

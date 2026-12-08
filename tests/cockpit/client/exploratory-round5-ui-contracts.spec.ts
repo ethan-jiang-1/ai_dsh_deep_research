@@ -1,3 +1,8 @@
+// 负例留证 2026-12-09：BUG-767——390 分屏 EN 原生 Status 页签裁成 Stat；红配方：删 tabStatusShort 分支 → 本例红。
+// 负例留证 2026-12-09：BUG-766——plan 非法同时显示「计划版本未知」；红配方：恢复 statusPlanVersionUnknown 行 → 本例红。
+// 负例留证 2026-12-09：BUG-765——plan 非法只显示「计划文件非法」无明细；红配方：删 detailKey → 本例红。
+// 负例留证 2026-12-09：BUG-764——delivered.json 非法只显示泛化回执错误；红配方：删 receipt detail 行 → 本例红。
+// 负例留证 2026-12-09：BUG-763——核查清单筛选切走再回丢「全部」；红配方：删受控 filter/父级 state → 本例红。
 // 负例留证 2026-12-09：BUG-756——分屏引用再把报告列拆成 287px；红配方：preferNewPane 改回 true → 本例红。
 // 负例留证 2026-12-09：BUG-743——无投影 lead 报告被归入其他对话；红配方：classify 改回 other → 本例红。
 // 负例留证 2026-12-09：BUG-742——宿主 Escape 绕过脏草稿守卫；红配方：删 MethodLibraryView capture keydown → 本例红。
@@ -168,4 +173,41 @@ test('BUG-756 分屏点引用不再 preferNewPane，报告列不被压到 287px'
   const src = read('packages/deep-research-pack/src/client/research-final/ResearchFinalTab.tsx')
   assert.match(src, /preferNewPane: isFullscreen/)
   assert.doesNotMatch(src, /openResource\([^\n]+, \{ preferNewPane: true \}\)/)
+})
+
+test('BUG-763 核查清单筛选由父级持有，切换证据视图返回不丢', () => {
+  const view = read('packages/deep-research-pack/src/client/research-final/ClaimsAuditView.tsx')
+  assert.match(view, /filter\?: ClaimRiskFilter/)
+  assert.match(view, /onFilterChange/)
+  const tab = read('packages/deep-research-pack/src/client/research-final/ResearchFinalTab.tsx')
+  assert.match(tab, /const \[claimsFilter, setClaimsFilter\]/)
+  assert.match(tab, /onFilterChange={setClaimsFilter}/)
+})
+
+test('BUG-764 delivered.json 非法/空/读失败显示具体明细', () => {
+  const tab = read('packages/deep-research-pack/src/client/research-status/ResearchStatusTab.tsx')
+  assert.match(tab, /statusReceiptInvalidDetail/)
+  assert.match(tab, /statusReceiptEmptyDetail/)
+  assert.match(tab, /statusReceiptReadFailedDetail/)
+})
+
+test('BUG-765 plan invalid/empty 的 notice 带可翻译明细', () => {
+  const state = read('packages/deep-research-pack/src/client/research-status/status-state.ts')
+  assert.match(state, /statusPlanInvalidDetail/)
+  assert.match(state, /statusPlanEmptyDetail/)
+  const tab = read('packages/deep-research-pack/src/client/research-status/ResearchStatusTab.tsx')
+  assert.match(tab, /notice\.detailKey/)
+})
+
+test('BUG-766 plan 非法时不再同时显示「计划版本未知」矛盾文案', () => {
+  const tab = read('packages/deep-research-pack/src/client/research-status/ResearchStatusTab.tsx')
+  assert.doesNotMatch(tab, /statusPlanVersionUnknown/)
+})
+
+test('BUG-767 390 分屏 EN 原生 Status 页签用短标题，不再裁成 Stat', () => {
+  const apply = read('packages/deep-research-pack/src/client/apply.ts')
+  assert.match(apply, /tabStatusShort/)
+  assert.match(apply, /innerWidth < 480/)
+  const en = read('packages/deep-research-pack/src/client/locales/en.ts')
+  assert.match(en, /tabStatusShort: 'Info'/)
 })

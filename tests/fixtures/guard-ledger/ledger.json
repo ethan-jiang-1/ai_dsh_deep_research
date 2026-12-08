@@ -4913,6 +4913,47 @@
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "preferNewPane 改回 true → BUG-756 用例红"
+    },
+    {
+      "id": "BUG-763",
+      "mechanism": "核查清单筛选由父级持有，切换证据视图返回不丢",
+      "guard": "tests/cockpit/client/exploratory-round5-ui-contracts.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "删受控 filter → BUG-763 用例红"
+    },
+    {
+      "id": "BUG-764",
+      "mechanism": "delivered.json 非法/空/读失败显示具体明细",
+      "guard": "tests/cockpit/client/exploratory-round5-ui-contracts.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "删 receipt detail 行 → BUG-764 用例红"
+    },
+    {
+      "id": "BUG-765",
+      "mechanism": "plan invalid/empty notice 带 detailKey",
+      "guard": "tests/cockpit/client/research-status/status-state.spec.ts",
+      "oracleType": "self-referential",
+      "status": "provisional",
+      "redRecipe": "删 detailKey → BUG-765 用例红",
+      "trigger": "plan notice 口径变化时复跑"
+    },
+    {
+      "id": "BUG-766",
+      "mechanism": "plan 非法时不再显示矛盾的计划版本未知",
+      "guard": "tests/cockpit/client/exploratory-round5-ui-contracts.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "恢复 statusPlanVersionUnknown 行 → BUG-766 用例红"
+    },
+    {
+      "id": "BUG-767",
+      "mechanism": "窄视口（<480）EN 状态页签使用短标题 Info，避免原生 tab 只显示 Stat",
+      "guard": "tests/cockpit/client/exploratory-round5-ui-contracts.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "删 tabStatusShort 分支 → BUG-767 用例红"
     }
   ]
 }

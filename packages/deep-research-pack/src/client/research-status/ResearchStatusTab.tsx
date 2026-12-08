@@ -365,6 +365,7 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
                     <IconWarningOutlineRegular size={13} />
                     <span className={css.warnText}>{props.t(notice.key)}</span>
                     {notice.detail !== undefined && <span className={css.warnDetail} title={notice.detail}>{notice.detail}</span>}
+                    {notice.detailKey !== undefined && <span className={css.warnDetail}>{props.t(notice.detailKey)}</span>}
                     <button type="button" disabled={retrying} onClick={retry} className={css.retryLink}>{retryLabel}</button>
                   </div>
                 ))}
@@ -414,6 +415,9 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
               {receiptIssue !== null && (
                 <span className={css.warnText}>
                   {props.t(receiptIssue)}
+                  {reads.receipt === 'invalid' && <span className={css.warnDetail}>{props.t('statusReceiptInvalidDetail')}</span>}
+                  {reads.receipt === 'empty' && <span className={css.warnDetail}>{props.t('statusReceiptEmptyDetail')}</span>}
+                  {reads.receipt === 'unreadable' && <span className={css.warnDetail}>{props.t('statusReceiptReadFailedDetail')}</span>}
                   <button type="button" disabled={retrying} onClick={retry} data-testid="status-receipt-retry" className={css.retryLink}>{retryLabel}</button>
                 </span>
               )}
@@ -425,9 +429,6 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
                 </span>
               )}
               {delivery === null && receiptIssue === null && <span className={css.mutedInline}>{props.t('statusFinalAfterDelivery')}</span>}
-              {planIssueKey !== null && (
-                <span className={css.planUnknown}>{props.t('statusPlanVersionUnknown')}</span>
-              )}
               {retryFeedbackText !== null && (
                 <span className={css.retryFeedback} data-testid="status-retry-feedback">{retryFeedbackText}</span>
               )}

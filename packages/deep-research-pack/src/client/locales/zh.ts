@@ -7,6 +7,7 @@ const zhBase = {
   heroBrandTitle: 'Orca 深度研究',
   heroBrandBadge: '研究助手',
   tabStatus: '研究状态',
+  tabStatusShort: '状态',
   tabStatusGuide: '研究 run 的步骤、等待与证据状态',
   tabStatusPending: '状态 · 待拍板',
   tabConfig: '研究配置',

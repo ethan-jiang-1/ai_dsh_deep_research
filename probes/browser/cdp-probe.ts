@@ -71,7 +71,7 @@ const openStatus = flag('--open-status') || flag('--open-graph')
 // 选谁按 `data-sidebar-right-guide-entry` 的稳定 id（与界面语言无关）；标题只用于判"页签
 // 开没开"，因此带 zh/en 两个候选（headless 浏览器 locale = en-US 时标题是英文）。
 const paneEntry = flag('--open-graph') ? 'research-graph' : 'research-status'
-const paneTitles = flag('--open-graph') ? ['研究图谱', 'Research Graph'] : ['研究状态', 'Research Status', 'Status']
+const paneTitles = flag('--open-graph') ? ['研究图谱', 'Research Graph'] : ['研究状态', 'Research Status', 'Status', 'Info']
 const paneTestId = flag('--open-graph') ? undefined : 'guide-open-status'
 const expectFace = argvValue('--expect-face')
 const expectNoLeak = argvValue('--expect-no-leak')

@@ -39,6 +39,7 @@ import { FinalToolbar, finalToolbarMetaOf, type FinalToolbarView } from './Final
 import { StudioInspectorPane, type StudioInspectorTab } from './StudioInspectorPane.tsx'
 import { useEvidencePreview } from './useEvidencePreview.ts'
 import { useContainerWidth, useViewportWidth } from '../contract/useContainerWidth.ts'
+import type { ClaimRiskFilter } from '../../lib/run/evidence-preview.ts'
 import { isDockedFullscreenTabInfo, isFloatingTabInfo } from '../contract/rightbar-nav.ts'
 import { RESEARCH_STATUS_TAB_KIND } from '../contract/keys.ts'
 import css from './ResearchFinalTab.module.css'
@@ -126,6 +127,7 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
   const [stale, setStale] = useState(false)
   const [resolved, setResolved] = useState<string | null>(null)
   const [view, setView] = useState<FinalView>('reader')
+  const [claimsFilter, setClaimsFilter] = useState<ClaimRiskFilter | null>(null)
   const [tocOpen, setTocOpen] = useState(false)
   const [studioTab, setStudioTab] = useState<StudioInspectorTab>('claims')
   useEffect(() => {
@@ -480,7 +482,11 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
           {view === 'claims' ? (
             <div className={isFullscreen ? css.claimsFullscreenWrap : undefined}>
               <ClaimsAuditView
-                docKey={docKey} summary={claimsSummary} onOpenEvidence={openEvidenceSplit}
+                docKey={docKey}
+                summary={claimsSummary}
+                filter={claimsFilter ?? undefined}
+                onFilterChange={setClaimsFilter}
+                onOpenEvidence={openEvidenceSplit}
                 onFollowupClaim={inputActions !== undefined ? prefillDraft : undefined}
                 prefilledCopy={prefilledCopy} onRetry={reloadManually} t={props.t}
               />

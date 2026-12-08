@@ -8,6 +8,7 @@ const enBase = {
   heroBrandTitle: 'Orca Deep Research',
   heroBrandBadge: 'Research Assistant',
   tabStatus: 'Status',
+  tabStatusShort: 'Info',
   tabStatusGuide: 'Steps, waits, and evidence state of the research run',
   tabStatusPending: 'Status · Input',
   tabConfig: 'Research Config',

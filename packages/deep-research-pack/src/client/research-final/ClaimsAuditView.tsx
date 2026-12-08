@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Button, Pill, Tag, type TagTone } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
 import type { ClaimVerdictStatus, ClaimsAuditSummary } from '../../lib/run/claims-verdicts.ts'
@@ -59,28 +59,39 @@ export function ClaimsAuditView(props: {
   readonly onOpenEvidence: (relPath: string) => void
   readonly onFollowupClaim?: ((draftText: string) => void) | undefined
   readonly prefilledCopy?: string | null | undefined
+  /** 受控筛选：父级持有可在视图/检查器切换时不丢（BUG-763）。 */
+  readonly filter?: ClaimRiskFilter | undefined
+  readonly onFilterChange?: ((next: ClaimRiskFilter) => void) | undefined
   readonly onRetry: () => void
   readonly t: TranslateNS<'deepResearchPack'>
 }): ReactNode {
-  const { docKey, summary, onOpenEvidence, onFollowupClaim, prefilledCopy = null, onRetry, t } = props
+  const {
+    docKey, summary, onOpenEvidence, onFollowupClaim, prefilledCopy = null,
+    filter: controlledFilter, onFilterChange, onRetry, t,
+  } = props
   const defaultFilter = defaultClaimFilterOf(summary)
-  const [filter, setFilter] = useState<ClaimRiskFilter>(defaultFilter)
+  const [localFilter, setLocalFilter] = useState<ClaimRiskFilter>(defaultFilter)
+  const filter = controlledFilter ?? localFilter
   const userOverrodeRef = useRef(false)
   const prevDocKeyRef = useRef(docKey)
+  const commitFilter = useCallback((next: ClaimRiskFilter, user: boolean): void => {
+    if (user) userOverrodeRef.current = true
+    onFilterChange?.(next)
+    setLocalFilter(next)
+  }, [onFilterChange])
 
   useEffect(() => {
     if (prevDocKeyRef.current !== docKey) {
       prevDocKeyRef.current = docKey
       userOverrodeRef.current = false
-      setFilter(defaultFilter)
+      commitFilter(defaultFilter, false)
       return
     }
-    if (!userOverrodeRef.current) setFilter(defaultFilter)
-  }, [docKey, defaultFilter])
+    if (!userOverrodeRef.current) commitFilter(defaultFilter, false)
+  }, [docKey, defaultFilter, commitFilter])
 
   const selectFilter = (next: ClaimRiskFilter): void => {
-    userOverrodeRef.current = true
-    setFilter(next)
+    commitFilter(next, true)
   }
 
   const riskCount = summary === null ? 0 : countRiskClaims(summary.counts)

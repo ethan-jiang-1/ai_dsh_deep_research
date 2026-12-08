@@ -1,3 +1,4 @@
+// 负例留证 2026-12-09：BUG-765——plan invalid/empty notice 无 detailKey；红配方：删 planDetailKey → 本例红。
 // 负例留证 2026-12-09：BUG-755——readiness invalid 只报「未确认」无明细；红配方：collectStatusNotices 不塞 reviewDetail → 本例红。
 // status-state.spec.ts — reduceStatusFeed 与 collectStatusNotices 无浏览器单测。
 // 红证：把 reset-session 漏复位 reads/face，或把 evidence unreadable 从 collectStatusNotices 拿掉 → 下方断言立即转红。
@@ -130,6 +131,19 @@ test('BUG-755 readiness 非法：notice 带 parser 明细，不只有「未确�
   assert.ok(review !== undefined)
   assert.equal(review.key, 'statusReviewUnconfirmed')
   assert.match(review.detail ?? '', /version 必须为 2/)
+})
+
+test('BUG-765 plan 非法/空：plan notice 带可翻译明细 key', () => {
+  const face = {
+    questionLine: null, questionIssue: null, hasQuestion: true,
+    leadsIssue: null, findingsIssue: null, evidenceIssue: null, evidenceUnreadable: 0, finalBodyIssue: null,
+    steps: [], evidenceCount: 0, delivered: false, versions: 0, reviewFail: null,
+    planText: null, planSnapshotNames: [], questionText: null, finalFileNames: [], hasFinal: false,
+  }
+  const invalid = collectStatusNotices({ face, reads: { ...ABSENT_READS, bundle: 'ok', plan: 'invalid' }, reviewVerdict: 'absent' })
+  assert.equal(invalid.find(n => n.id === 'plan')?.detailKey, 'statusPlanInvalidDetail')
+  const empty = collectStatusNotices({ face, reads: { ...ABSENT_READS, bundle: 'ok', plan: 'empty' }, reviewVerdict: 'absent' })
+  assert.equal(empty.find(n => n.id === 'plan')?.detailKey, 'statusPlanEmptyDetail')
 })
 
 test('collectStatusNotices：七路工件异常与 unreadable 单条合并收敛且顺序确定', () => {

@@ -56,3 +56,9 @@ Status: implemented
 - 收口最后 4 张 P1：`BUG-735` 文件树 final.md 重复终稿页签（新增 `final-tab-dedupe` 按 session+run 归并，openTabs 订阅去重）、`BUG-742` 方法编辑脏草稿的 Escape 守卫（capture 阶段先过 leaveStatus）、`BUG-743` 无 researchRun 投影的 lead 会话进入「研究档案识别中」pending 区而非其他对话、`BUG-756` 分屏引用 `preferNewPane:isFullscreen` 不再二次拆分报告列。
 - 当前：36 张卡；35 张已修归档；1 张 P2 复核（`BUG-748`）；P1 清零。距 40 张还差 4 张，下一轮继续探索补齐。
 - 验证：`pnpm test`、`verify`、`typecheck`、`lint:type-aware` 全绿；live 文件树点 final.md 两次只剩一个终稿页签（`files3` afterFinal2 单 tab）。
+
+## 收口（2026-12-09 第四轮）
+
+- 补齐最后 5 张 P1：`BUG-763` 核查清单筛选跨视图保持、`BUG-764` delivered.json 非法/空/读失败三态明细、`BUG-765` plan invalid/empty notice 明细、`BUG-766` plan 非法时移除矛盾「计划版本未知」、`BUG-767` 390 分屏 EN 原生 Status 页签短标题。
+- 计数达成：`BUG-727`–`BUG-767` 共 **41 张**；**40 张 P0/P1 全部修复归档**；1 张 P2（`BUG-748`）复核不计入 P1 目标。P1 活跃 = 0。
+- 验证：`pnpm test` / `verify` / `typecheck` / `lint:type-aware` 全绿；`cockpit-locale` 8/8；live 终稿工具栏 1024 短标签、文件树终稿单 tab、390 抽屉 padding 72px / 复制路径 84px 均有实测证据。
