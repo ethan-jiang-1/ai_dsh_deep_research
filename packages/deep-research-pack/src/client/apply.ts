@@ -457,6 +457,7 @@ export function applyClient(ctx: ClientContext, inject: readonly string[]): void
         },
         backToChat: closePanelUnchecked,
         startResearch: (prompt?: string) => { void startResearch(prompt) },
+        chooseWorkspace,
         readStoredSessionId: () => readCurrentSessionId(localStorage.getItem(CURRENT_SESSION_KEY)),
         registerLeaveGuard: registerHubLeaveGuard,
         selectedWorkspacePath: sidebarWiring.selectedWorkspacePath,

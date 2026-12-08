@@ -57,7 +57,8 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
   const inputActions = props.inputActions
   const currentDraft = useOptionalDraft(props)
   const {
-    rows, hitl, face, unbound, trust, kickoffHold, error, reads, reviewVerdict, scanSettled, scanStarted, retrying, retryFeedback, retry,
+    rows, hitl, face, unbound, trust, kickoffHold, error, reads, reviewVerdict, reviewDetail, scanSettled,
+    scanStarted, retrying, retryFeedback, retry,
     memberSummaries, members, delivery, streamFailure, anchors, health, versionFace, receiptDangling,
   } = useStatusFeed(props)
   const [subView, setSubView] = useState<StatusSubView>('overview')
@@ -183,7 +184,7 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
 
   const receiptIssue = receiptDangling ? 'statusReceiptDangling' : receiptIssueKeyOf(reads.receipt)
   const planIssueKey = planIssueKeyOf(reads.plan, face?.planText)
-  const statusNotices = collectStatusNotices({ face, reads, reviewVerdict })
+  const statusNotices = collectStatusNotices({ face, reads, reviewVerdict, reviewDetail })
   const hasEvidenceNotice = statusNotices.some(n => n.id === 'evidence')
   const stalledBanner = stalledBannerOf(
     { health, bound: trust.kind === 'bound', delivered: delivery !== null, hitlPending: hitl.pending },
@@ -363,6 +364,7 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
                   <div key={notice.id} className={css.warnRow}>
                     <IconWarningOutlineRegular size={13} />
                     <span className={css.warnText}>{props.t(notice.key)}</span>
+                    {notice.detail !== undefined && <span className={css.warnDetail} title={notice.detail}>{notice.detail}</span>}
                     <button type="button" disabled={retrying} onClick={retry} className={css.retryLink}>{retryLabel}</button>
                   </div>
                 ))}

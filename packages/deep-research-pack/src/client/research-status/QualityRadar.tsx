@@ -114,6 +114,7 @@ export function QualityRadar(props: {
           })}
         </div>
       )}
+      {hasMatrix && <div className={css.matrixHint}>{t('statusMatrixScrollHint')}</div>}
       {matrix.state === 'unreadable' && matrix.unreadableCards === 0 && matrix.invalidCards === 0 && (
         <div className={css.warnText}>{t('statusRadarUnreadable')}</div>
       )}

@@ -1,3 +1,4 @@
+// 负例留证 2026-12-09：BUG-755——readiness invalid 只报「未确认」无明细；红配方：collectStatusNotices 不塞 reviewDetail → 本例红。
 // status-state.spec.ts — reduceStatusFeed 与 collectStatusNotices 无浏览器单测。
 // 红证：把 reset-session 漏复位 reads/face，或把 evidence unreadable 从 collectStatusNotices 拿掉 → 下方断言立即转红。
 import { test } from 'vitest'
@@ -111,6 +112,24 @@ test('reduceStatusFeed：reset-session 同步清空 journal 与 policy state；s
   assert.equal(bundledFailed.reads.bundle, 'absent')
   assert.equal(bundledFailed.face, null)
   assert.equal(bundledFailed.scanSettled, true)
+})
+
+test('BUG-755 readiness 非法：notice 带 parser 明细，不只有「未确认」', () => {
+  const notices = collectStatusNotices({
+    face: {
+      questionLine: null, questionIssue: null, hasQuestion: true,
+      leadsIssue: null, findingsIssue: null, evidenceIssue: null, evidenceUnreadable: 0, finalBodyIssue: null,
+      steps: [], evidenceCount: 0, delivered: false, versions: 1, reviewFail: null,
+      planText: null, planSnapshotNames: [], questionText: null, finalFileNames: [], hasFinal: false,
+    },
+    reads: { ...ABSENT_READS, bundle: 'ok', review: 'ok' },
+    reviewVerdict: 'unconfirmed',
+    reviewDetail: 'review/readiness.json 不合法：version 必须为 2；counts 必填',
+  })
+  const review = notices.find(n => n.id === 'review')
+  assert.ok(review !== undefined)
+  assert.equal(review.key, 'statusReviewUnconfirmed')
+  assert.match(review.detail ?? '', /version 必须为 2/)
 })
 
 test('collectStatusNotices：七路工件异常与 unreadable 单条合并收敛且顺序确定', () => {

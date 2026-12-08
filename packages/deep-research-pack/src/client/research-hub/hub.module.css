@@ -296,3 +296,32 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* BUG-741：Hub 显式标出当前工作区，并提供切换入口（不再只有空白列表）。 */
+.workspaceScope {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 4px 0 0;
+  font-size: 11px;
+  color: var(--dsw-alias-label-tertiary);
+  overflow-wrap: anywhere;
+}
+
+.workspaceSwitch {
+  border: 0;
+  background: transparent;
+  color: var(--dsw-alias-state-business-primary);
+  font-size: 11px;
+  cursor: pointer;
+  padding: 0;
+  text-decoration: underline;
+}
+
+/* BUG-761：390px 卡片底部「复制路径」被按钮自身宽度裁成「复制路」；给足最小宽并 nowrap。 */
+.copyPathBtn {
+  min-width: 84px;
+  white-space: nowrap;
+  justify-content: center;
+}

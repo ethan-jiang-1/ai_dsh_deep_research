@@ -4784,6 +4784,103 @@
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "徽标改回恒 hubReadonlyArchive → BUG-739 用例红"
+    },
+    {
+      "id": "BUG-741",
+      "mechanism": "Hub 显式标出当前工作区并提供切换入口",
+      "guard": "tests/cockpit/client/exploratory-round5-ui-contracts.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "删 hub-workspace-scope/chooseWorkspace → BUG-741 用例红"
+    },
+    {
+      "id": "BUG-748",
+      "mechanism": "350px 窄屏 hero 顶部对齐，品牌标题不被 flex 居中顶出视口",
+      "guard": "tests/cockpit/client/exploratory-round5-ui-contracts.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "删 HERO_TOP_ALIGN_RULES → BUG-748 用例红"
+    },
+    {
+      "id": "BUG-749",
+      "mechanism": "窄分屏队员标题让位、计数器保持可达",
+      "guard": "tests/cockpit/client/exploratory-round5-ui-contracts.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "删 BUG-749 的 disclosure-row 标题 CSS → 本例红"
+    },
+    {
+      "id": "BUG-750",
+      "mechanism": "窄容器议题矩阵显示横向滚动提示与可见滚动条",
+      "guard": "tests/cockpit/client/exploratory-round5-ui-contracts.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "删 matrixHint/@container 规则 → 本例红"
+    },
+    {
+      "id": "BUG-751",
+      "mechanism": "未绑定状态空态写「尚未开始」而非「研究中」",
+      "guard": "tests/cockpit/client/research-tabs.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "idle 分支改回 statusNoActivity → 本例红"
+    },
+    {
+      "id": "BUG-753",
+      "mechanism": "交付胶囊 hover 文案与点击目标（终稿）一致",
+      "guard": "tests/cockpit/client/exploratory-round5-ui-contracts.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "pillHoverDelivered 改回简报 → 本例红"
+    },
+    {
+      "id": "BUG-755",
+      "mechanism": "readiness invalid 的 notice 带 parser 明细",
+      "guard": "tests/cockpit/client/research-status/status-state.spec.ts",
+      "oracleType": "self-referential",
+      "status": "provisional",
+      "redRecipe": "collectStatusNotices 不塞 reviewDetail → 本例红",
+      "trigger": "review detail 渲染或 readiness 读取口径变化时复跑"
+    },
+    {
+      "id": "BUG-758",
+      "mechanism": "终稿工具栏窄容器用短标签，EN 1024 分屏不裁 Rea…/Clai…",
+      "guard": "tests/cockpit/client/exploratory-round5-ui-contracts.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "narrowTabs 改回 isCompactViewport → BUG-758 用例红"
+    },
+    {
+      "id": "BUG-759",
+      "mechanism": "EN 状态视图切换窄分屏用 Progress/Graph",
+      "guard": "tests/cockpit/client/exploratory-round5-ui-contracts.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "恢复 Progress & coverage → BUG-759 用例红"
+    },
+    {
+      "id": "BUG-760",
+      "mechanism": "移动抽屉底部留出 native footer 高度",
+      "guard": "tests/cockpit/client/exploratory-round5-ui-contracts.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "删 mobile padding-bottom 72px → BUG-760 用例红"
+    },
+    {
+      "id": "BUG-761",
+      "mechanism": "Hub 复制路径按钮 390 不被裁",
+      "guard": "tests/cockpit/client/exploratory-round5-ui-contracts.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "删 copyPathBtn min-width → BUG-761 用例红"
+    },
+    {
+      "id": "BUG-762",
+      "mechanism": "窄分屏状态根横向滚动条可见",
+      "guard": "tests/cockpit/client/exploratory-round5-ui-contracts.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "删 root scrollbar 规则 → BUG-762 用例红"
     }
   ]
 }

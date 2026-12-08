@@ -1,3 +1,4 @@
+// 负例留证 2026-12-09：BUG-751——未绑定态同屏写「未开始」与「研究中」；红配方：idle 分支改回 statusNoActivity → 本例红。
 // research-tabs.spec.ts — 状态/图谱页签的 keyless 静态渲染（react-dom/server）。
 //
 // 覆盖边界：两页签在没有数据时的空态壳与机器标记；配置/终稿页签依赖 primitives 的 CSS 模块
@@ -59,7 +60,7 @@ const sharedTabProps = {
   }),
 }
 
-test('研究状态：空态渲染 + data-research-face 机器标记', () => {
+test('研究状态：空态渲染 + data-research-face 机器标记（BUG-751）', () => {
   const html = renderToStaticMarkup(createElement(ResearchStatusTab, stubAs<ResearchStatusTabProps>(sharedTabProps)))
   assert.match(html, /data-research-face="unbound"/, '状态页必须暴露机器可读数据面')
   assert.match(html, /本会话尚未绑定研究 run/, '未绑定空态如实说明')

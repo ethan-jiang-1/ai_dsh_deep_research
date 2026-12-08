@@ -53,6 +53,7 @@ export interface ResearchHubInjected {
   readonly openFinal: (sessionId: SessionId, path: string) => void
   readonly backToChat: () => void
   readonly startResearch: (prompt?: string) => void
+  readonly chooseWorkspace?: () => Promise<void>
   readonly readStoredSessionId?: () => string | null
   readonly registerLeaveGuard?: (guard: (() => boolean) | null) => void
   readonly selectedWorkspacePath?: {
@@ -76,7 +77,7 @@ export function ResearchHubIcon({ size }: PropsRuntime<'sidebar.panellist'>): Re
 export function ResearchHubPanel(props: ResearchHubPanelProps): ReactNode {
   const {
     t, useSessions, runSource, renderDefaultsPanel, renderMethodLibrary, requestedTab,
-    openSession, openStatus, openFinal, backToChat, startResearch, readStoredSessionId,
+    openSession, openStatus, openFinal, backToChat, startResearch, chooseWorkspace, readStoredSessionId,
     registerLeaveGuard, selectedWorkspacePath,
   } = props
   const sessions = useSessions(state => state)
@@ -280,6 +281,14 @@ export function ResearchHubPanel(props: ResearchHubPanelProps): ReactNode {
           <div className={css.titleBlock}>
             <h1 className={css.title}>{t('hubTitle')}</h1>
             <p className={css.subtitle}>{t('hubSubtitle')}</p>
+            <p className={css.workspaceScope} data-testid="hub-workspace-scope" title={activeWorkspaceCwd ?? undefined}>
+              <span>{activeWorkspaceCwd === null ? t('hubWorkspaceNone') : t('hubWorkspaceScope', { path: activeWorkspaceCwd })}</span>
+              {chooseWorkspace !== undefined && (
+                <button type="button" className={css.workspaceSwitch} onClick={() => { void chooseWorkspace() }}>
+                  {t('hubWorkspaceSwitch')}
+                </button>
+              )}
+            </p>
           </div>
         </div>
         <div className={css.actions}>

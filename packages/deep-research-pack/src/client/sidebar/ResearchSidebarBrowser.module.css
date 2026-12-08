@@ -635,3 +635,10 @@
   background: var(--dsw-alias-interactive-bg-hover);
   color: var(--dsw-alias-label-primary);
 }
+
+/* BUG-760：移动抽屉底部被 native footer 覆盖，末行滚不到 footer 之上；留出 footer 高度。 */
+@media (max-width: 768px) {
+  .root {
+    padding-bottom: 72px;
+  }
+}

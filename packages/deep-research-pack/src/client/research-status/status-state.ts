@@ -185,6 +185,8 @@ export function reduceStatusFeed(state: StatusFeedState, action: StatusFeedActio
 export interface StatusNotice {
   readonly id: 'question' | 'leads' | 'findings' | 'evidence' | 'review' | 'plan' | 'final'
   readonly key: DeepResearchPackLocaleKey
+  /** 具体读失败/非法明细（如 readiness version/counts），有则显性展示（BUG-755）。 */
+  readonly detail?: string
 }
 
 export function receiptIssueKeyOf(receipt: ArtifactState): DeepResearchPackLocaleKey | null {
@@ -208,8 +210,9 @@ export function collectStatusNotices(input: {
   readonly face: BundleFace | null
   readonly reads: StatusReads
   readonly reviewVerdict: ReviewVerdict
+  readonly reviewDetail?: string | null
 }): readonly StatusNotice[] {
-  const { face, reads, reviewVerdict } = input
+  const { face, reads, reviewVerdict, reviewDetail = null } = input
   const questionKey: DeepResearchPackLocaleKey | null = face?.questionIssue === 'body-empty'
     ? 'statusQuestionBodyEmpty'
     : reads.question === 'unreadable'
@@ -248,7 +251,7 @@ export function collectStatusNotices(input: {
     leadsKey !== null ? { id: 'leads', key: leadsKey } : null,
     findingsKey !== null ? { id: 'findings', key: findingsKey } : null,
     evidenceKey !== null ? { id: 'evidence', key: evidenceKey } : null,
-    reviewKey !== null ? { id: 'review', key: reviewKey } : null,
+    reviewKey !== null ? { id: 'review', key: reviewKey, ...(reviewDetail !== null && reviewDetail.trim() !== '' ? { detail: reviewDetail } : {}) } : null,
     planKey !== null ? { id: 'plan', key: planKey } : null,
     finalKey !== null ? { id: 'final', key: finalKey } : null,
   ]

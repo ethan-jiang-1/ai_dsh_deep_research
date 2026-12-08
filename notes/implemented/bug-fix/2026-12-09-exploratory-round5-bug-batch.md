@@ -43,3 +43,10 @@ Status: implemented
 - 20 张已修卡归档至 `_backlog/_archived/fixed_bugs/`（修复判据/证据见卡内 `json fix-evidence`）；11 张仍活跃（735/741/742/743/748/749/750/751/753/755/756）。
 - 验证：`pnpm verify` 全绿；`pnpm test` 2308 + 375 全绿；`pnpm typecheck` 全绿；`pnpm lint:type-aware` 全绿；`cockpit-locale.entry` 8/8 PASS；终稿打印 PDF 由 1 页应用 chrome 变为 2 页纯正文（`runtime/exploratory/shots/print-fix.pdf`）；状态首帧 200ms 采样为 loading 而非“尚未确认”；侧栏截断标题 title 可读。
 - **明写的验证边界**：`client-load.entry` 在本机高负载（load 1.8–4.6）下仍有布局/时序波动（移动抽屉边界行、凭据 onboarding mask 时序），未作为本轮绿的判据；`735` 重复终稿页签依赖宿主文件预览路径的 contentId 去重，未在本轮改 vendor 面；`742` 的 Esc 丢弃草稿路径与 BUG-481 的“输入焦点忽略”契约冲突，需下一轮按焦点/portal 边界重新分诊。
+
+## 续批（2026-12-09 第二轮）
+
+- 新发现并修复：`BUG-758` 终稿工具栏 EN 1024 分屏裁字、`BUG-759` EN 状态视图切换裁掉 Reasoning、`BUG-760` 移动抽屉末行被 footer 盖住、`BUG-761` Hub「复制路径」390 裁成「复制路」、`BUG-762` 窄分屏状态根横向滚动无 affordance；并把上一轮残留的 `BUG-741`/`749`/`750`/`751`/`753`/`755` 收口归档。
+- `BUG-748`（350px Hero 标题）复核为 **P2 挂起**：正常 `session-*` 空白首屏品牌标题 y=24 可见；y=-35 只出现在 `method-coach-*` 内部会话的 hero，原始 `initial-350` 顶部被裁行更像 topbar tooltip。证据见卡内「复现复核」。
+- 当前计数：36 张卡；31 张已修归档；4 张 P1 活跃（`BUG-735`/`742`/`743`/`756`）；1 张 P2 挂起（`BUG-748`）。距 40 张还差 4 张，留待下一轮继续探索并收口。
+- 验证：`pnpm test` 2324 + 375 全绿；`verify` 全绿；`typecheck`/`lint:type-aware` 全绿；`cockpit-locale` 8/8 仍绿。

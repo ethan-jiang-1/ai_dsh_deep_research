@@ -1,4 +1,5 @@
 .root {
+  container-type: inline-size;
   padding: 12px;
   flex: 1;
   min-height: 0;
@@ -282,6 +283,7 @@
 
 .memberCounters {
   display: inline-flex;
+  flex: 0 0 auto;
   align-items: center;
   gap: 8px;
 }
@@ -938,4 +940,56 @@
   display: flex;
   flex-wrap: wrap;
   gap: 5px;
+}
+
+/* BUG-755：readiness invalid 的 parser 明细，避免与 missing/unreadable 混为一谈。 */
+.warnDetail {
+  font-size: 10.5px;
+  color: var(--dsw-alias-label-tertiary);
+  overflow-wrap: anywhere;
+}
+
+/* BUG-749：窄分屏下队员标题 min-width:auto 把计数器顶出视口；标题让位并省略，计数保持可达。 */
+.memberItem :global([data-disclosure-row]) {
+  min-width: 0;
+}
+
+.memberItem :global([data-disclosure-row] > span[class*="_title_"]) {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* BUG-750：矩阵横向滚动可见化 + 小容器提示（不是把列藏起来）。 */
+.matrixWrap {
+  scrollbar-width: thin;
+}
+
+.matrixWrap::-webkit-scrollbar {
+  height: 6px;
+}
+
+.matrixHint {
+  display: none;
+  margin-top: 4px;
+  font-size: 10.5px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+@container (max-width: 560px) {
+  .matrixHint {
+    display: block;
+  }
+}
+
+/* BUG-762：窄分屏状态内容横向溢出但无可见滚动提示；滚动条细显式化。 */
+.root {
+  scrollbar-width: thin;
+}
+
+.root::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
 }

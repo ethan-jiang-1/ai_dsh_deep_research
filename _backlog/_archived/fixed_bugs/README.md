@@ -6,6 +6,17 @@
 
 | Bug | 标题 | 修复 commit | 日期 |
 |---|---|---|---|
+| [BUG-741](BUG-741-hub-empty-on-default-workspace-no-affordance.md) | Hub 显式标出当前工作区并提供切换入口 | （BUG-727…762 第五轮探索 P1 批·续） | 2026-12-09 |
+| [BUG-749](BUG-749-status-member-counters-clipped-1024.md) | 窄分屏队员标题让位、计数器可达 | （BUG-727…762 第五轮探索 P1 批·续） | 2026-12-09 |
+| [BUG-750](BUG-750-status-matrix-hidden-columns-1024.md) | 窄容器议题矩阵显示横向滚动提示 | （BUG-727…762 第五轮探索 P1 批·续） | 2026-12-09 |
+| [BUG-751](BUG-751-status-unbound-contradictory-empty-state.md) | 未绑定状态空态写「尚未开始」 | （BUG-727…762 第五轮探索 P1 批·续） | 2026-12-09 |
+| [BUG-753](BUG-753-header-pill-hover-promises-brief-opens-final.md) | 交付胶囊 hover 文案与点击目标一致 | （BUG-727…762 第五轮探索 P1 批·续） | 2026-12-09 |
+| [BUG-755](BUG-755-readiness-invalid-v1-shown-as-missing.md) | readiness invalid 显示 parser 明细 | （BUG-727…762 第五轮探索 P1 批·续） | 2026-12-09 |
+| [BUG-758](BUG-758-final-toolbar-en-tab-clipping-1024.md) | 终稿工具栏 1024 分屏用短标签 | （BUG-727…762 第五轮探索 P1 批·续） | 2026-12-09 |
+| [BUG-759](BUG-759-status-view-switch-en-clipping-split.md) | EN 状态视图切换用 Progress/Graph | （BUG-727…762 第五轮探索 P1 批·续） | 2026-12-09 |
+| [BUG-760](BUG-760-mobile-sidebar-last-row-under-footer.md) | 移动抽屉末行为 footer 留出空间 | （BUG-727…762 第五轮探索 P1 批·续） | 2026-12-09 |
+| [BUG-761](BUG-761-hub-copy-path-clipped-390.md) | Hub「复制路径」按钮 390 不裁字 | （BUG-727…762 第五轮探索 P1 批·续） | 2026-12-09 |
+| [BUG-762](BUG-762-status-root-horizontal-scroll-no-affordance.md) | 窄分屏状态根显示横向滚动条 | （BUG-727…762 第五轮探索 P1 批·续） | 2026-12-09 |
 | [BUG-727](BUG-727-client-load-pinbrowserclock-name-reference.md) | `pinBrowserClock` 页面注入字符串化 + `__name` 垫片 | （BUG-727…757 第五轮探索 P1 批） | 2026-12-09 |
 | [BUG-728](BUG-728-status-first-paint-false-unconfirmed.md) | 研究状态首帧 loading 不再谎报「尚未确认」 | （BUG-727…757 第五轮探索 P1 批） | 2026-12-09 |
 | [BUG-729](BUG-729-delivered-run-graph-shows-live-stuck.md) | 已交付 run 的 graph attention 抑制 | （BUG-727…757 第五轮探索 P1 批） | 2026-12-09 |

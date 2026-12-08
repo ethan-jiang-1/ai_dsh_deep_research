@@ -1,3 +1,13 @@
+// 负例留证 2026-12-09：BUG-762——窄分屏状态横向溢出无滚动提示；红配方：删 root scrollbar 规则 → 本例红。
+// 负例留证 2026-12-09：BUG-761——390 Hub 复制路径被裁成复制路；红配方：删 copyPathBtn min-width 84px → 本例红。
+// 负例留证 2026-12-09：BUG-760——移动抽屉末行被 footer 盖住；红配方：删 mobile padding-bottom 72px → 本例红。
+// 负例留证 2026-12-09：BUG-759——EN 分屏状态视图切换裁掉 Reasoning；红配方：恢复 Progress & coverage → 本例红。
+// 负例留证 2026-12-09：BUG-758——EN 1024 分屏工具栏显示 Rea…/Clai…；红配方：把 narrowTabs 改回 isCompactViewport → 本例红。
+// 负例留证 2026-12-09：BUG-753——交付胶囊 hover 写简报但点击开终稿；红配方：把 pillHoverDelivered 改回简报 → 本例红。
+// 负例留证 2026-12-09：BUG-750——窄容器矩阵右列被藏且无提示；红配方：删 matrixHint/container 规则 → 本例红。
+// 负例留证 2026-12-09：BUG-749——窄分屏队员计数器被标题 min-width:auto 顶出；红配方：删 BUG-749 CSS 块 → 本例红。
+// 负例留证 2026-12-09：BUG-748——350px hero 品牌标题被 flex 居中顶到 y=-35；红配方：删 HERO_TOP_ALIGN_RULES → 本例红。
+// 负例留证 2026-12-09：BUG-741——Hub 空态不显示工作区作用域；红配方：删 hub-workspace-scope/chooseWorkspace → 本例红。
 // exploratory-round5-ui-contracts.spec.ts — 第五轮探索批中无独立组件测试的 UI 修复守卫（源码形状 + 打印/布局契约）。
 // 负例留证 2026-12-09：BUG-730——DAG 固定像素宽在窄栏裁根节点；红配方：删 compact `width: 100%` 规则 → 本例红。
 // 负例留证 2026-12-09：BUG-733——终稿打印无 @media print 收口；红配方：删 module 的 @media print 或 installFinalPrintStyles → 本例红。
@@ -43,4 +53,75 @@ test('BUG-739 active orphan 徽标不再写「只读归档」', () => {
   assert.match(src, /isLiveLocation \? 'hubReadonlyOrphan' : 'hubReadonlyArchive'/)
   const locales = read('packages/deep-research-pack/src/client/locales/zh-cockpit.ts')
   assert.match(locales, /hubReadonlyOrphan: '只读 · 无归属会话'/)
+})
+
+test('BUG-749 窄分屏队员标题让位，计数器保持可达', () => {
+  const css = read('packages/deep-research-pack/src/client/research-status/status.module.css')
+  assert.match(css, /BUG-749[\s\S]*?\[data-disclosure-row\]\)\s*\{[^}]*min-width:\s*0/s)
+  assert.match(css, /span\[class\*="_title_"\][\s\S]*?text-overflow:\s*ellipsis/s)
+})
+
+test('BUG-750 议题矩阵窄容器显示横向滚动提示与可见滚动条', () => {
+  const css = read('packages/deep-research-pack/src/client/research-status/status.module.css')
+  assert.match(css, /@container \(max-width: 560px\)[\s\S]*?\.matrixHint[\s\S]*?display:\s*block/s)
+  const radar = read('packages/deep-research-pack/src/client/research-status/QualityRadar.tsx')
+  assert.match(radar, /statusMatrixScrollHint/)
+})
+
+test('BUG-741 Hub 显式标出工作区并提供切换入口', () => {
+  const hub = read('packages/deep-research-pack/src/client/research-hub/ResearchHubPanel.tsx')
+  assert.match(hub, /data-testid="hub-workspace-scope"/)
+  assert.match(hub, /chooseWorkspace\(\)/)
+  assert.match(hub, /hubWorkspaceSwitch/)
+  const apply = read('packages/deep-research-pack/src/client/apply.ts')
+  assert.match(apply, /chooseWorkspace,\s*\n\s*readStoredSessionId/)
+})
+
+test('BUG-753 交付胶囊 hover 文案与实际点击（终稿）一致', () => {
+  const zh = read('packages/deep-research-pack/src/client/locales/zh-cockpit.ts')
+  assert.match(zh, /pillHoverDelivered: '[^']*终稿/)
+  assert.doesNotMatch(zh, /pillHoverDelivered: '[^']*简报/)
+  const en = read('packages/deep-research-pack/src/client/locales/en-cockpit.ts')
+  assert.match(en, /pillHoverDelivered: '[^']*final report/)
+})
+
+test('BUG-748 350px 窄屏 hero 顶部对齐，品牌标题不再被顶到视口外', () => {
+  const styles = read('packages/deep-research-pack/src/client/contract/styles.ts')
+  assert.match(styles, /HERO_TOP_ALIGN_RULES/)
+  assert.match(styles, /\[data-content-phase="hero"\][\s\S]*?align-items:flex-start/)
+  assert.match(styles, /\[data-slot="conversation.hero.frame"\][\s\S]*?align-self:flex-start/)
+})
+
+test('BUG-758 终稿工具栏 <720px 用短标签，EN 1024 分屏不再显示 Rea…/Clai…', () => {
+  const src = read('packages/deep-research-pack/src/client/research-final/FinalToolbar.tsx')
+  assert.match(src, /narrowTabs = isCompactViewport \|\| \(toolbarWidth !== null && toolbarWidth < 720\)/)
+  assert.match(src, /finalTabReaderShort/)
+  assert.match(src, /finalTabAuditShort/)
+  const en = read('packages/deep-research-pack/src/client/locales/en-cockpit.ts')
+  assert.match(en, /finalTabReaderShort: 'Read'/)
+  assert.match(en, /finalTabAuditShort: 'Audit'/)
+})
+
+test('BUG-759 EN 状态视图切换在窄分屏用 Progress/Graph，不再裁掉 Reasoning', () => {
+  const en = read('packages/deep-research-pack/src/client/locales/en-v55.ts')
+  assert.match(en, /statusViewOverview: 'Progress'/)
+  assert.match(en, /statusViewGraph: 'Graph'/)
+})
+
+test('BUG-760 移动抽屉底部留出 native footer 高度', () => {
+  const css = read('packages/deep-research-pack/src/client/sidebar/ResearchSidebarBrowser.module.css')
+  assert.match(css, /@media \(max-width: 768px\)[\s\S]*?padding-bottom: 72px/s)
+})
+
+test('BUG-761 Hub「复制路径」按钮在 390 不再被裁成「复制路」', () => {
+  const src = read('packages/deep-research-pack/src/client/research-hub/RunsView.tsx')
+  assert.match(src, /className=\{css\.copyPathBtn\}/)
+  assert.match(src, /title=\{t\('hubCopyPath'\)\}/)
+  const css = read('packages/deep-research-pack/src/client/research-hub/hub.module.css')
+  assert.match(css, /\.copyPathBtn[\s\S]*?min-width: 84px/)
+})
+
+test('BUG-762 窄分屏状态根有可见横向滚动条', () => {
+  const css = read('packages/deep-research-pack/src/client/research-status/status.module.css')
+  assert.match(css, /BUG-762[\s\S]*?\.root::-webkit-scrollbar[\s\S]*?height: 6px/s)
 })

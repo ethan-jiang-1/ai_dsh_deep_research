@@ -37,11 +37,13 @@ export interface StatusActivitySectionProps {
   readonly members: readonly DerivedTeamMember[]
   readonly memberSummaries: Readonly<Record<string, MemberActivitySummary>>
   readonly openMember?: ((leadSessionId: SessionId, memberId: SessionId) => void) | undefined
+  /** 未绑定/立项前：空态写「尚未开始」，不写「研究中」（BUG-751）。 */
+  readonly idle?: boolean
   readonly t: TranslateNS<'deepResearchPack'>
 }
 
 export function StatusActivitySection(props: StatusActivitySectionProps): ReactNode {
-  const { observedSessionId, rows, activityDotState, activityRunning, members, memberSummaries, openMember, t } = props
+  const { observedSessionId, rows, activityDotState, activityRunning, members, memberSummaries, openMember, idle = false, t } = props
   const [activityOpen, setActivityOpen] = useState(false)
   const [openMembers, setOpenMembers] = useState<Readonly<Record<string, boolean>>>({})
   useEffect(() => {
@@ -52,7 +54,7 @@ export function StatusActivitySection(props: StatusActivitySectionProps): ReactN
   return (
     <>
       <div className={css.activityList}>
-        {rows.length === 0 && observedSessionId !== undefined && <span className={css.activityEmpty}>{t('statusNoActivity')}</span>}
+        {rows.length === 0 && observedSessionId !== undefined && <span className={css.activityEmpty}>{t(idle ? 'statusNoActivityIdle' : 'statusNoActivity')}</span>}
         {rows.length > 0 && (
           <DisclosureRow
             icon={<StateDot state={activityDotState} />}

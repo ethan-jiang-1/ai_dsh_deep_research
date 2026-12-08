@@ -405,6 +405,7 @@ const enBase = {
   statusKickoffHold: '🌱 This research has not started — kickoff alignment is in progress; the context shown is from the previous run (drt_{slug}). This run’s status appears after the plan is written.',
   statusPendingBinding: '(No bundle progress while waiting — the current binding is inferred from reads and is confirmed once written)',
   statusNoActivity: '(researching; no visible activity yet)',
+  statusNoActivityIdle: ' (Research activity has not started yet)',
   statusMembersTitle: 'Teammate activity (search / fetch / errors)',
   statusNoMemberActivity: '(no visible activity)',
   statusGoalPrefix: '🎯 {goal}',

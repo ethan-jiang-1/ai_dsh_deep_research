@@ -1,7 +1,7 @@
 /**
  * FinalToolbar.tsx —— 终稿页签合一单条工具栏（左：视图分段 + 版本状态；右：目录 / 分屏 / 全屏 / 过程）。
  */
-import { useId, type ReactNode } from 'react'
+import { useId, useState, type ReactNode } from 'react'
 import {
   Button,
   IconCompareSplitOutlineRegular,
@@ -15,6 +15,7 @@ import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
 import type { ReviewVerdict } from '../../lib/review/review-readiness.ts'
 import type { FinalNotice } from '../../lib/run/final-target.ts'
 import css from './ResearchFinalTab.module.css'
+import { useContainerWidth } from '../contract/useContainerWidth.ts'
 
 export type FinalToolbarView = 'brief' | 'reader' | 'audit' | 'draft' | 'claims'
 
@@ -133,8 +134,13 @@ export function FinalToolbar(props: FinalToolbarProps): ReactNode {
         : showingReader
           ? 'reader'
           : 'audit'
+  const [toolbarEl, setToolbarEl] = useState<HTMLDivElement | null>(null)
+  const toolbarWidth = useContainerWidth(toolbarEl)
+  // BUG-758：1024 分屏下工具栏只剩 ~46px/段，EN 全称被裁；<720px 用短标签并保留全称 title。
+  const narrowTabs = isCompactViewport || (toolbarWidth !== null && toolbarWidth < 720)
+  const claimsFull = t('finalTabClaims', { count: String(claimsCount) })
   return (
-    <div className={css.toolbar} title={displayedPath} data-testid="final-toolbar">
+    <div ref={setToolbarEl} className={css.toolbar} title={displayedPath} data-testid="final-toolbar">
       <div className={css.segmentedWrap}>
         <SegmentedControl<FinalToolbarView>
           id={`research-final-view-${controlId}`}
@@ -143,9 +149,9 @@ export function FinalToolbar(props: FinalToolbarProps): ReactNode {
           value={segmentedValue}
           options={[
             ...(hasBrief ? [{ value: 'brief' as const, label: t('finalTabBrief') }] : []),
-            { value: 'reader', label: t('finalTabReader'), disabled: !hasReader },
-            { value: 'audit', label: t('finalTabAudit'), disabled: !hasAudit },
-            ...(showClaimsTab ? [{ value: 'claims' as const, label: isCompactViewport ? t('finalTabClaimsShort') : t('finalTabClaims', { count: String(claimsCount) }) }] : []),
+            { value: 'reader', label: narrowTabs ? t('finalTabReaderShort') : t('finalTabReader'), title: t('finalTabReader'), disabled: !hasReader },
+            { value: 'audit', label: narrowTabs ? t('finalTabAuditShort') : t('finalTabAudit'), title: t('finalTabAudit'), disabled: !hasAudit },
+            ...(showClaimsTab ? [{ value: 'claims' as const, label: narrowTabs ? t('finalTabClaimsShort') : claimsFull, title: claimsFull }] : []),
             ...(view === 'draft' ? [{ value: 'draft' as const, label: t('workingDraft') }] : []),
           ]}
           onChange={(next) => { onChangeView(next) }}

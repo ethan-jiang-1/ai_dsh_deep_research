@@ -404,6 +404,7 @@ const zhBase = {
   statusKickoffHold: '🌱 这场研究还没开始——立项对齐中，读到的是上一场 run（drt_{slug}）的上下文；落笔开跑后这里显示本场状态。',
   statusPendingBinding: '（挂起期间不显示 bundle 渐进面——当前绑定仅由读取推断，落笔后确认）',
   statusNoActivity: '（研究中，暂无可见动作）',
+  statusNoActivityIdle: '（尚未开始研究活动）',
   statusMembersTitle: '队员动态（检索 / 抓取 / 出错）',
   statusNoMemberActivity: '（暂无可见动作）',
   statusGoalPrefix: '🎯 {goal}',

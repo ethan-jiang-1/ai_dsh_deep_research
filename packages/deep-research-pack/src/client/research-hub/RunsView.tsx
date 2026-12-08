@@ -243,6 +243,8 @@ export function RunsView({
                   <Button
                     variant="ghost"
                     size="sm"
+                    className={css.copyPathBtn}
+                    title={t('hubCopyPath')}
                     data-copy-state={copyState}
                     onClick={() => { copyPath(run.rootPath) }}
                   >
