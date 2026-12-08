@@ -903,6 +903,16 @@
       "sunset": "随被测模块删除"
     },
     {
+      "path": "tests/cockpit/client/exploratory-round5-ui-contracts.spec.ts",
+      "domain": "cockpit",
+      "lane": "spec",
+      "class": "unit-pure",
+      "cost": "fast-inproc",
+      "uniqueClaim": "exploratory-round5-ui-contracts.spec.ts — 第五轮探索批中无独立组件测试的 UI 修复守卫（源码形状 + 打印/布局契约）。",
+      "oracleType": "canonical",
+      "sunset": "随被测模块删除"
+    },
+    {
       "path": "tests/cockpit/client/final-evidence.spec.ts",
       "domain": "cockpit",
       "lane": "spec",

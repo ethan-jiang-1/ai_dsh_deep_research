@@ -1,3 +1,4 @@
+// 负例留证 2026-12-09：BUG-740——clear 回执残留删除前 revision；红配方：回执改回 host 返回的旧 revision → 本例红。
 // defaults-store.spec.ts — 项目默认 client store 的状态机（keyless）。
 //
 // 保障面（issue A1/A2/A5/A6/A7 的 UI 数据路径）：刷新读两文件、无文件 = auto、按钮/面板
@@ -67,6 +68,28 @@ test('无文件 = auto：refresh 零 command；快照 ready / 空值 / 方法缺
   assert.equal(snapshot.methodRead, 'absent')
   assert.equal(snapshot.methodDefault, null)
   assert.equal(state.commands.length, 0)
+})
+
+test('BUG-740 clear 成功后回执 revision 取刷新后值，不残留删除前 vN', async () => {
+  const { store, state } = harness({
+    files: { s1: JSON.stringify({ schema: 1, revision: 11, effort: 'deep' }) },
+  })
+  state.execute = async (sid: SessionId, line: string): Promise<CommandRemoteResult> => {
+    state.commands.push({ sid, line })
+    if (line.startsWith('/research-defaults clear')) {
+      state.files[sid] = null
+      return { ok: true, value: { result: { kind: 'success', text: 'ok revision=11' } } }
+    }
+    return { ok: true, value: { result: { kind: 'success', text: 'ok revision=12' } } }
+  }
+  await store.refresh(S1)
+  assert.equal(store.getSnapshot(S1).revision, 11)
+  await store.clear(S1)
+  await flush()
+  const snapshot = store.getSnapshot(S1)
+  assert.equal(snapshot.revision, 0, '清除后文件缺席，revision 归 0')
+  assert.equal(snapshot.outcome?.kind, 'ok')
+  assert.equal(snapshot.outcome?.revision, 0, '回执不得残留删除前 revision')
 })
 
 test('文件在场：值/revision/方法默认/冲突进快照；两 session 不串', async () => {

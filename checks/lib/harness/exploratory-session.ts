@@ -74,8 +74,9 @@ export interface ExploratoryPage extends SupportPage, NavPage {
   getByRole(role: string, options?: { name?: string | RegExp }): ExploratoryLocator
   evaluate<Arg, Result>(pageFunction: (arg: Arg) => Result | Promise<Result>, arg: Arg): Promise<Result>
   evaluate<Result>(pageFunction: () => Result | Promise<Result>): Promise<Result>
+  evaluate(script: string): Promise<unknown>
   on(event: string, handler: (payload: never) => void): void
-  addInitScript(script: (offsetMs: number) => void, arg: number): Promise<unknown>
+  addInitScript(script: string): Promise<unknown>
   waitForTimeout(ms: number): Promise<void>
   goto(url: string, options?: { waitUntil?: 'commit' | 'domcontentloaded' | 'load' | 'networkidle', timeout?: number }): Promise<unknown>
 }

@@ -138,7 +138,9 @@ export function ResearchGraphTab(props: ResearchGraphTabProps): ReactNode {
     memberByName.set(member.name, member)
     memberById.set(member.id, member)
   }
-  const attention = attentionOf(tasks, memberStatus, Date.now(), DEFAULT_ATTENTION_THRESHOLDS, props.t)
+  const attention = attentionOf(
+    tasks, memberStatus, Date.now(), DEFAULT_ATTENTION_THRESHOLDS, props.t, { delivered: props.delivered === true },
+  )
   const counts = countsOf(tasks, memberStatus)
   const planNodes: readonly PlanNode[] = plan?.nodes ?? []
   const planNodeById = new Map(planNodes.map(node => [node.id, node]))

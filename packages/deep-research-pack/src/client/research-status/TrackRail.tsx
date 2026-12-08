@@ -40,7 +40,7 @@ export function TrackRail(props: {
   }
 
   const stepChip = (s: RunStep): ReactNode => {
-    const reentry = hasFace && loopOn && s.key === 'evidence'
+    const reentry = hasFace && loopOn && faceVersions >= 2 && s.key === 'evidence'
     const unknown = s.state === 'unknown'
     const stateClass = unknown
       ? css.stepUnknown

@@ -160,7 +160,7 @@ export function ProtocolCard(props: {
     c.gates?.critic !== null && c.gates?.critic !== undefined ? protocolCriticText(c.gates.critic, t) : null,
     c.gates?.claimVerification === 'on' ? t('statusProtocolClaimsOn') : null,
   ].filter((item): item is string => item !== null && item !== '')
-  const scopePromise = (questionLine !== null && questionLine.trim() !== '' ? questionLine.trim() : null) ?? methodLabel
+  const scopePromise = questionLine !== null && questionLine.trim() !== '' ? questionLine.trim() : t('statusProtocolQuestionMissing')
   const verifyPromise = humanVerifyParts.length > 0 ? humanVerifyParts.join(' · ') : t('statusBlueprintVerifyAuto')
   const deliverPromise = [outputText, effortBandOnly].filter((item): item is string => item !== null && item !== '').join(' · ')
     || t('statusBlueprintDeliverAuto')
@@ -175,12 +175,10 @@ export function ProtocolCard(props: {
 
       {/* 表层：3 句高管立项承诺 */}
       <div className={css.blueprintPromises} data-testid="protocol-promises">
-        {scopePromise !== null && (
-          <div className={css.promiseRow}>
-            <span className={css.promiseLabel}>{t('statusBlueprintPromiseScope')}</span>
-            <span className={css.promiseText}>{scopePromise}</span>
-          </div>
-        )}
+        <div className={css.promiseRow}>
+          <span className={css.promiseLabel}>{t('statusBlueprintPromiseScope')}</span>
+          <span className={css.promiseText}>{scopePromise}</span>
+        </div>
         <div className={css.promiseRow}>
           <span className={css.promiseLabel}>{t('statusBlueprintPromiseVerify')}</span>
           <span className={css.promiseText}>{verifyPromise}</span>

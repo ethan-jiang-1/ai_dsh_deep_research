@@ -306,7 +306,7 @@
 | research-graph | `research-graph/useGraphFeed` | `tests/cockpit/client/research-graph/graph-feed-behavior.spec.ts` |
 | research-graph | `research-graph/WorkerChips` | — |
 | research-hub | `research-hub/HubSearchInput` | — |
-| research-hub | `research-hub/LensesView` | — |
+| research-hub | `research-hub/LensesView` | `tests/cockpit/client/research-hub-panel.spec.ts` |
 | research-hub | `research-hub/ResearchHubPanel` | `tests/cockpit/client/browser-plugin.spec.ts`<br>`tests/cockpit/client/research-bugs-640-656.spec.ts`<br>`tests/cockpit/client/research-hub-panel.spec.ts`<br>`tests/cockpit/client/research-sidebar.spec.ts`<br>`tests/cockpit/client/runs-view-ownership.spec.ts`<br>`tests/cockpit/shared/research-bugs-657-679.spec.ts`<br>`tests/cockpit/shared/ui-perturbation-contract.spec.ts` |
 | research-hub | `research-hub/RunsView` | — |
 | research-status | `research-status/InheritedBaselineCard` | `tests/cockpit/shared/v55-studio-contracts.spec.ts` |

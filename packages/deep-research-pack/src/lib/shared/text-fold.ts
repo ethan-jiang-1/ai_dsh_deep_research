@@ -16,6 +16,21 @@ export function flattenMarkdownInline(text: string): string {
 }
 
 /**
+ * 行内 markdown 源标记剥离（保留换行/空白，供多行预览与引文使用）。
+ *
+ * 与 {@link flattenMarkdownInline} 的差别：这里只去标记，不压空白——方法库预览、claim
+ * 引文是块级文本，压平会吃掉段落。链接只保留可见文字。
+ * @param text - 可能含 `**`、反引号、`[文字](url)` 或 `*强调*` 的文本。
+ * @returns 去标记后的文本。
+ */
+export function stripInlineMarkdown(text: string): string {
+  return text
+    .replace(/\[([^\]\n]+)\]\([^)\n]*\)/g, '$1')
+    .replace(/\*\*([^*\n]+)\*\*/g, '$1')
+    .replace(/`([^`\n]*)`/g, '$1')
+}
+
+/**
  * 截断补省略号（不在字中间装作完整句）。
  * @param text - 已压平的文本。
  * @param maxLength - 上限；超出才截断。

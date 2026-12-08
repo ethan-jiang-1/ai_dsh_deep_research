@@ -15,6 +15,7 @@ import { libraryRowStyle } from './styles.ts'
 import { displayBuiltinOf, displayNameOf } from '../contract/builtin-display.ts'
 import type { DeepResearchPackLocaleKey } from '../locales.ts'
 import css from './library.module.css'
+import { stripInlineMarkdown } from '../../lib/shared/text-fold.ts'
 
 /** 编辑态草稿（父级持有；`currentName` = 编辑目标原名，新建时省略）。 */
 export interface Draft {
@@ -241,7 +242,7 @@ export function MethodSummaryView(props: {
       </div>
       <div className={css.summaryGrid}>
         {SECTION_LABELS.map(({ key }) => {
-          const value = draft.sections[key]?.trim() ?? ''
+          const value = stripInlineMarkdown(draft.sections[key]?.trim() ?? '')
           const source = manualFields.has(key) ? t('changedManually') : coachFields.has(key) ? t('changedInInterview') : sourceFields.has(key) ? t('fromSource') : t('fieldPending')
           return (
             <button key={key} type="button" data-method-summary-field={key} onClick={() => { onFocusField(key) }} className={css.summaryFieldBtn}>
@@ -295,7 +296,7 @@ export function BuiltinView({ entry, onUse, useLabel, t }: {
         {SECTION_LABELS.map(({ key }) => (
           <div key={key} className={css.mb6}>
             <div className={css.sectionEyebrow}>{sectionLabel(t, key)}</div>
-            <div className={css.preWrap}>{display.sections[key] ?? '—'}</div>
+            <div className={css.preWrap}>{stripInlineMarkdown(display.sections[key] ?? '—')}</div>
           </div>
         ))}
       </div>

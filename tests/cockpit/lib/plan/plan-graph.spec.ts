@@ -1,3 +1,4 @@
+// 负例留证 2026-12-09：BUG-729——已交付 run 仍弹 attention；红配方：去掉 delivered 过滤 → 本例红。
 // tests/cockpit/lib/plan/plan-graph.spec.ts —— 「研究图谱」Team 任务图纯折算的 keyless 契约（W2 / F3）。
 // 家 = packages/deep-research-pack/src/lib/plan/plan-graph.ts（plan.md 解析/问题提示 = plan-index.spec.mjs）；
 // 设计 = docs/contracts/client-ui.md §2 + _backlog/research/dynamic-research-dag/2026-10-21-cockpit-plan-graph.md §3–§5。
@@ -105,6 +106,14 @@ test('attentionOf：in_progress + owner inactive = 可能卡住（文案不冒�
   assert.deepEqual(attentionOf(tasks, { scout: { phase: 'active' } }, 10 * MINUTE), [])
   // owner 在跑 = 正常。
   assert.deepEqual(attentionOf(tasks, { scout: { phase: 'active', running: true } }, 10 * MINUTE), [])
+  // BUG-729：已交付 run 的遗留 in_progress 不再作为「需要你注意」告警。
+  assert.deepEqual(attentionOf(tasks, memberStatus, 10 * MINUTE, undefined, undefined, { delivered: true }), [])
+})
+
+test('BUG-729 已交付 run：遗留 in_progress 的 attentionOf 必须为空', () => {
+  const tasks = [{ id: 'N3', status: 'in_progress', ownerName: 'scout', since: 0 }]
+  assert.deepEqual(attentionOf(tasks, { scout: { phase: 'active', running: false } }, 10 * MINUTE, undefined, undefined, { delivered: true }), [])
+  assert.equal(attentionOf(tasks, { scout: { phase: 'active', running: false } }, 10 * MINUTE).length, 1)
 })
 
 test('attentionOf：owner phase failed = critical（失败只在 owner 侧，任务状态不伪造）', () => {

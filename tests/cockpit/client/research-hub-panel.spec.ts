@@ -1,3 +1,4 @@
+// 负例留证 2026-12-09：BUG-754——8 个透镜按钮同名；红配方：删 LensesView Button 的 aria-label → 本例红。
 // research-hub-panel.spec.ts — ResearchHubPanel / RunsView / LensesView 全局 main 面板回归。
 import { afterEach, test } from 'vitest'
 import assert from 'node:assert/strict'
@@ -18,6 +19,7 @@ import { flushUi, loadRtl, makeMaliciousRunSource, makeTranslator } from '../cli
 const { ResearchHubIcon, ResearchHubPanel } = await import('../../../packages/deep-research-pack/src/client/research-hub/ResearchHubPanel.tsx')
 const { DefaultsPanel } = await import('../../../packages/deep-research-pack/src/client/defaults/DefaultsPanel.tsx')
 const { MethodLibraryView } = await import('../../../packages/deep-research-pack/src/client/method-library/MethodLibraryView.tsx')
+const { LensesView } = await import('../../../packages/deep-research-pack/src/client/research-hub/LensesView.tsx')
 
 const { render, fireEvent, cleanup, act } = await loadRtl()
 
@@ -194,6 +196,18 @@ test('ResearchHubPanel：研究透镜中英文切换、过滤与起草预填', a
   fireEvent.click(enPanel.getByTestId('hub-lenses-drawer-summary'))
   assert.equal(enPanel.getByTestId('hub-lenses-drawer').querySelectorAll('article').length, 8)
   assert.match(enPanel.container.textContent ?? '', /Adversarial/)
+})
+
+// BUG-753：8 个透镜按钮必须各自带透镜名，否则读屏听到 8 个同名按钮。
+test('BUG-754 LensesView：每个「以此透镜发起研究」的 aria-label 含透镜名且两两不同', () => {
+  const { container } = render(createElement(LensesView, { t: tZh, onDraftWithLens: () => {} }))
+  try {
+    const labels = [...container.querySelectorAll('button')]
+      .map(b => b.getAttribute('aria-label'))
+      .filter((label): label is string => label !== null && label.includes(zh.hubLensApply))
+    assert.equal(labels.length, 8, `应渲染 8 个透镜按钮，实际 ${labels.length}`)
+    assert.equal(new Set(labels).size, 8, '透镜按钮的 accessible name 必须两两不同')
+  } finally { cleanup() }
 })
 
 // 负例留证 2026-11-27：BUG-446——Hub RunsView / LensesView 搜索 <Input> 未传 width: 100% 类，

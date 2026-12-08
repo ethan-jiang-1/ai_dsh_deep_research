@@ -1,3 +1,4 @@
+// 负例留证 2026-12-09：BUG-728——首帧 loading 态曾被折成「尚未确认」；红配方：删 loading 分支或让 scanStarted 不参与 → 本例红。
 // 负例留证 2026-11-14：BUG-033——交付三行曾被 /交付|定稿/ 宽匹配掩盖文案漂移；
 // 红配方：改 brief-fold 的 stageLine/knownLine/actionLine 任一交付文案 → 本例红。
 // 业务摘要折算回归（brief-fold）——驾驶舱业务摘要层（issue 2026-10-11-executive-research-ux-delivery）。
@@ -24,6 +25,15 @@ test('未绑定 bundle：目标尚未确认、无需操作（不显示别家数�
   const b = deriveBusinessBrief({ kind: 'unbound', hitl: { kind: 'idle' }, question: { kind: 'absent' } })
   assert.equal(b.goalKnown, false, '未绑定态不得显示目标——无 question 事实')
   assert.match(b.actionLine, /无需操作/)
+  assert.equal(b.userActionNeeded, false)
+})
+
+test('BUG-728 首帧加载态：扫描未落定不得显示「尚未确认」', () => {
+  const b = deriveBusinessBrief({ kind: 'loading', hitl: { kind: 'idle' }, question: { kind: 'absent' } })
+  assert.match(b.goal, /正在读取/)
+  assert.doesNotMatch(b.goal, /尚未确认/)
+  assert.match(b.stageLine, /扫描/)
+  assert.equal(b.goalKnown, false)
   assert.equal(b.userActionNeeded, false)
 })
 

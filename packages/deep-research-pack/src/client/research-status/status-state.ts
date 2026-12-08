@@ -43,6 +43,7 @@ export interface StatusFeedState {
   readonly reviewVerdict: ReviewVerdict
   readonly reviewDetail: string | null
   readonly scanSettled: boolean
+  readonly scanStarted: boolean
   readonly retrying: boolean
   readonly retryFeedback: 'checked' | 'failed' | null
   readonly memberSummaries: Readonly<Record<string, MemberActivitySummary>>
@@ -64,6 +65,7 @@ export const INITIAL_STATUS_FEED_STATE: StatusFeedState = {
   reviewVerdict: 'absent',
   reviewDetail: null,
   scanSettled: false,
+  scanStarted: false,
   retrying: false,
   retryFeedback: null,
   memberSummaries: {},
@@ -128,7 +130,7 @@ export function reduceStatusFeed(state: StatusFeedState, action: StatusFeedActio
         kickoffHold: action.trust.kind === 'suppressed' && action.trust.reason === 'kickoff',
       }
     case 'scan-started':
-      return { ...state, unbound: false, kickoffHold: false }
+      return { ...state, scanStarted: true, unbound: false, kickoffHold: false }
     case 'scan-bundle-failed':
       return {
         ...state,

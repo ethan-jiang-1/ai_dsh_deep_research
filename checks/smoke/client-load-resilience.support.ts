@@ -49,6 +49,7 @@ export interface RouteWebSocketLike {
 export interface SupportPage {
   evaluate<R, A>(fn: (arg: A) => R | Promise<R>, arg: A): Promise<R>
   evaluate<R>(fn: () => R | Promise<R>): Promise<R>
+  evaluate(script: string): Promise<unknown>
   on(event: 'request', handler: (request: RequestLike) => void): void
   off(event: 'request', handler: (request: RequestLike) => void): void
   on(event: 'framenavigated', handler: () => void): void
@@ -101,14 +102,16 @@ interface DragSample {
  * 等页面当前在播 CSS/WAAPI 动画收敛（上限 timeoutMs，取代脆弱固定 sleep）。
  */
 export async function waitAnimationsSettled(page: SupportPage, timeoutMs = 2_000): Promise<void> {
-  await page.evaluate((limit: number) => new Promise<void>((resolve) => {
-    const timer = setTimeout(resolve, limit)
+  // 字符串脚本：tsx/esbuild 的 keepNames 会给回调内函数注入 `__name`，页面里没有该 helper（BUG-727）。
+  const script = `new Promise((resolve) => {
+    const timer = setTimeout(resolve, ${JSON.stringify(timeoutMs)})
     const animations = typeof document.getAnimations === 'function' ? document.getAnimations() : []
-    Promise.allSettled(animations.map(a => a.finished)).finally(() => {
+    Promise.allSettled(animations.map((a) => a.finished)).finally(() => {
       clearTimeout(timer)
       resolve(undefined)
     })
-  }), timeoutMs).catch(() => {})
+  })`
+  await page.evaluate(script).catch(() => {})
 }
 
 /**

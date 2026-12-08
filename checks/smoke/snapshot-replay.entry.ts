@@ -609,7 +609,7 @@ for (const { face, scene } of SCENES) {
           const expand = page.getByRole('button', { name: /Open right sidebar|打开右侧边栏/i })
           if (await expand.count() > 0) await expand.first().click({ timeout: 8000 }).catch(() => {})
           await sleep(1500)
-          const capsule = page.locator('[data-testid="guide-open-status"]').or(page.getByRole('button', { name: /研究状态|Research Status|查看当前研究进度/i })).first()
+          const capsule = page.locator('[data-testid="guide-open-status"]').or(page.getByRole('button', { name: /研究状态|Research Status|Status|查看当前研究进度/i })).first()
           const capOk = await capsule.isVisible({ timeout: 12000 }).catch(() => false)
           const capDiag = capOk ? '' : await page.evaluate<string>(() => {
               const buttons = Array.from(document.querySelectorAll('button'))

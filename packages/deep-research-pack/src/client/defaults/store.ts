@@ -191,7 +191,11 @@ export function createDefaultsStore(deps: DefaultsStoreDeps): DefaultsStore {
     if (outcome.kind === 'ok' || outcome.code === 'stale') {
       await refresh(sessionId, true)
     }
-    patchState(sessionId, { pending: false, outcome })
+    // clear 的 host 回执带的是删除前 revision；成功写后以刷新到的 revision 为准（BUG-740）。
+    const finalOutcome = outcome.kind === 'ok'
+      ? { ...outcome, revision: stateOf(sessionId).revision }
+      : outcome
+    patchState(sessionId, { pending: false, outcome: finalOutcome })
   }
 
   return {

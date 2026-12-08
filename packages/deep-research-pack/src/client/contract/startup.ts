@@ -95,6 +95,16 @@ export function buildMemberSessionTarget<S extends string>(
 }
 
 /**
+ * 「新研究」是否必须显式建新会话：活动会话是内部 method-coach 时，原生 startSession 会复用并
+ * 改写它（BUG-737）。其余 blank 仍交给原生复用，保留未发草稿。
+ * @param activeSessionId - 当前主视图会话 id（undefined/null = 未挂载）。
+ * @returns 是否应走 remote.session.create 新建。
+ */
+export function shouldForceNewResearchSession(activeSessionId: string | null | undefined): boolean {
+  return typeof activeSessionId === 'string' && activeSessionId.startsWith('method-coach-')
+}
+
+/**
  * 构造 `uiWorkspace.startSession` 的草稿初始化参数（BUG-451 / BUG-479 / BUG-545）：
  * 始终显式锁定 `agentPreset: 'lead'`，避免无 prompt 时 `ui-workspace` 复用 scout/analyst/critic 空白会话；
  * 有 prompt 时附带 `whenDraftExists: 'append'`，不静默丢弃透镜 prompt。

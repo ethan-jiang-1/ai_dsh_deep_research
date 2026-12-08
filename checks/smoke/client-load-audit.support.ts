@@ -36,6 +36,7 @@ export interface AuditLocator {
 
 /** Playwright Page 的最小结构（本件只用到这些成员；真实 Page 结构满足）。 */
 export interface AuditPage {
+  addInitScript(script: string): Promise<unknown>
   evaluate<Arg, Result>(pageFunction: (arg: Arg) => Result, arg: Arg): Promise<Result>
   evaluate<Result>(pageFunction: () => Result): Promise<Result>
   locator(selector: string): AuditLocator
@@ -131,11 +132,27 @@ export async function auditDomGeometry(
         })
       }
     }
+    // 被滚动容器裁掉一半的控件（如列表末行）中心点天然落在滚动视口外，不能算「被遮挡」；
+    // 只对完整落在各滚动祖先视口内的控件做中心 hit-test（tsx keepNames 门禁误红：移动抽屉末行被 footer 盖住中心）。
+    const clippedByScroller = (el: Element): boolean => {
+      let p = el.parentElement
+      while (p !== null && p !== root) {
+        const s = getComputedStyle(p)
+        if ((s.overflowY === 'auto' || s.overflowY === 'scroll') && p.clientHeight > 0) {
+          const pr = p.getBoundingClientRect()
+          const er = el.getBoundingClientRect()
+          if (er.top < pr.top - 1 || er.bottom > pr.bottom + 1) return true
+        }
+        p = p.parentElement
+      }
+      return false
+    }
     const interactive = []
     for (const el of root.querySelectorAll('button, input:not([type="hidden"]), textarea, [role="tab"], [role="menuitem"], [role="treeitem"]')) {
       const cs = getComputedStyle(el)
       if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) === 0) continue
       if (el.getClientRects().length === 0) continue
+      if (clippedByScroller(el)) continue
       const r = el.getBoundingClientRect()
       if (r.width === 0 && r.height === 0) continue
       if (r.bottom <= 0 || r.top >= window.innerHeight || r.right <= 0 || r.left >= window.innerWidth) continue
@@ -172,6 +189,8 @@ export async function auditDomGeometry(
 export async function auditDeckPrintContrast(activeBrowser: AuditBrowser, step: AuditStep): Promise<void> {
   const printPage = await activeBrowser.newPage()
   try {
+    // tsx keepNames 垫片：printPage 是新页面，没有 pinBrowserClock 的 init script（BUG-727）。
+    await printPage.addInitScript('globalThis.__name = globalThis.__name || ((fn) => fn)')
     const sampleBrief: BriefDocument = {
       schemaVersion: 1,
       title: 'Print Contrast Smoke',

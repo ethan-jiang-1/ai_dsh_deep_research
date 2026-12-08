@@ -1,3 +1,4 @@
+// 负例留证 2026-12-09：BUG-752——活动流裸出 markdown 链接且交付声明无对象；红配方：messageTextOf 只去 ** 或 presentTargetOf 恒 null → 本例红。
 // activity-fold 回归 — journal 事件 → 人性化活动行（keyless；四类出行 + 噪音过滤）。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
@@ -23,6 +24,17 @@ test('四类出行事件 → 四类行', () => {
   assert.match(r1.text, /probe-scout.*广度侦察/)
   assert.match(r2.text, /已完成 T1 的取证/)
   assert.equal(r3.text, '交付声明')
+})
+
+// BUG-752：交付声明带对象；成员正文里的 markdown 链接只留可见文字。
+test('BUG-752 活动行：present 带路径时显示对象；markdown 链接不裸出', () => {
+  const rows = foldActivityRows([
+    call('present', { path: 'drt_demo/final/readable-v1.md' }, 't1'),
+    ev('assistant/message', { message: { content: [{ type: 'text', text: '交付物：[readable-v1.md](drt_demo/final/readable-v1.md) 已就绪' }] } }, 't2'),
+  ])
+  assert.match(rows[0]?.text ?? '', /交付声明 · drt_demo\/final\/readable-v1\.md/)
+  assert.doesNotMatch(rows[1]?.text ?? '', /\]\(/)
+  assert.match(rows[1]?.text ?? '', /readable-v1\.md 已就绪/)
 })
 
 test('web_search 多词入参（queries 数组——wire 权威形状，录制流实证）', () => {

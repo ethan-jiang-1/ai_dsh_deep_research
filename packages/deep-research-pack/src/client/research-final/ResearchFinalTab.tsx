@@ -441,7 +441,12 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
         onChangeView={(next) => { userSelectedViewRef.current = true; setView(next) }}
         onToggleDraft={() => { userSelectedViewRef.current = true; setView(view === 'draft' ? 'audit' : 'draft') }}
         onToggleToc={() => { setTocOpen(prev => !prev) }}
-        onOpenSplitStatus={() => { openStatusPane({ preferNewPane: true }) }}
+        onOpenSplitStatus={() => {
+          // BUG-734：studio 三栏态下直接 split 会把报告列压到 <960px，TOC/inspector 静默消失且仍标 fullscreen；
+          // 先退出 fullscreen 再分屏，让布局状态与「返回对话分屏」按钮语义一致。
+          if (isFullscreen) props.toggleFullscreen?.()
+          openStatusPane({ preferNewPane: true })
+        }}
         onOpenProcess={() => { openStatusPane() }}
         {...(hasBrief ? { onExportHtml: exportDeckHtml } : {})}
         {...(!isFloating && props.toggleFullscreen !== undefined ? { onToggleFullscreen: props.toggleFullscreen } : {})}

@@ -4645,6 +4645,145 @@
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "从 ResearchMilestoneCard 移除 useObservedSessionId 直接传 props.sessionId → BUG-726 用例红"
+    },
+    {
+      "id": "BUG-728",
+      "mechanism": "状态页签首帧 scanStarted 且未落定时必须渲染 loading brief，不得把「还没读到」写成「尚未确认」",
+      "guard": "tests/cockpit/lib/run/brief-fold.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "删 loading 分支或把 loading 折回 briefGoalUnknownPending → BUG-728 用例红"
+    },
+    {
+      "id": "BUG-731",
+      "mechanism": "TrackRail evidence 回边环只在 faceVersions>=2 的真实 rerun 出现，交付锚点出现不等于回边",
+      "guard": "tests/cockpit/client/research-status/protocol-radar.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "把 reentry 条件改回 hasFace && loopOn && key==='evidence' → BUG-731 用例红"
+    },
+    {
+      "id": "BUG-732",
+      "mechanism": "缺口卡（# 缺口卡 / 本卡不承载任何结论）不计入 validCards/byTier/cells 与证据计数，显式记 gapCards",
+      "guard": "tests/cockpit/lib/run/evidence-matrix.spec.ts",
+      "oracleType": "self-referential",
+      "status": "provisional",
+      "trigger": "新增缺口卡统计口径或矩阵消费者时复跑",
+      "redRecipe": "删 isGapCardText 过滤 → BUG-732 用例红"
+    },
+    {
+      "id": "BUG-737",
+      "mechanism": "活动会话是 method-coach-* 时「新研究」必须 remote.session.create 新建，不得复用改写内部 coach 会话",
+      "guard": "tests/cockpit/client/product-startup.spec.ts",
+      "oracleType": "self-referential",
+      "status": "provisional",
+      "trigger": "新增新研究入口或 startSession 复用策略时复跑",
+      "redRecipe": "让 shouldForceNewResearchSession 恒 false → BUG-737 用例红"
+    },
+    {
+      "id": "BUG-738",
+      "mechanism": "native directory picker 有界超时后走 browse，无 browse 显式报错，不永久 pending",
+      "guard": "tests/cockpit/client/workspace-boot.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "删 Promise.race/timeout → BUG-738 用例红"
+    },
+    {
+      "id": "BUG-740",
+      "mechanism": "clear 成功后回执 revision 取刷新后值，不残留删除前 revision",
+      "guard": "tests/cockpit/client/defaults/defaults-store.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "回执改回 host 返回的删除前 revision → BUG-740 用例红"
+    },
+    {
+      "id": "BUG-745",
+      "mechanism": "claim 引文/理由与活动行按 inline markdown 剥离，不裸出 ** / 链接标记",
+      "guard": "tests/cockpit/lib/shared/text-fold.spec.ts",
+      "oracleType": "external",
+      "status": "closed",
+      "redRecipe": "stripInlineMarkdown 只保留 ** 剥离或去掉链接规则 → BUG-745 用例红"
+    },
+    {
+      "id": "BUG-746",
+      "mechanism": "方法库预览与 summary 走 stripInlineMarkdown，块级换行保留",
+      "guard": "tests/cockpit/lib/shared/text-fold.spec.ts",
+      "oracleType": "external",
+      "status": "closed",
+      "redRecipe": "预览改回原样 display.sections[key] → BUG-746 用例红"
+    },
+    {
+      "id": "BUG-757",
+      "mechanism": "页面注入脚本必须是字符串或先注入 __name 垫片，禁止把 tsx 转译后的函数直接交给 addInitScript/evaluate",
+      "guard": "tests/run/harness/browser-tripwire.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "pinnedDateProxyScript 里注入 __name(...) 或删掉 vm 断言 → BUG-757 用例红"
+    },
+    {
+      "id": "BUG-729",
+      "mechanism": "已交付 run 的 Team task 遗留 in_progress 不再作为 attention 告警，交付后注意力降级",
+      "guard": "tests/cockpit/lib/plan/plan-graph.spec.ts",
+      "oracleType": "self-referential",
+      "status": "provisional",
+      "trigger": "图注意力口径或交付事实源变化时复跑",
+      "redRecipe": "去掉 attentionOf 的 delivered 过滤 → BUG-729 用例红"
+    },
+    {
+      "id": "BUG-754",
+      "mechanism": "LensesView 每个透镜操作按钮的 aria-label 必须含透镜名且两两不同，禁止 8 个同名按钮",
+      "guard": "tests/cockpit/client/research-hub-panel.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "移除 LensesView Button 的 aria-label → BUG-753 用例红"
+    },
+    {
+      "id": "BUG-752",
+      "mechanism": "活动流成员正文按 inline markdown 剥离链接标记，present 行带对象目标",
+      "guard": "tests/run/shared/activity-fold.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "messageTextOf 改回只去掉 **/反引号或 presentTargetOf 恒 null → BUG-752 用例红"
+    },
+    {
+      "id": "BUG-730",
+      "mechanism": "compact DAG 画布按容器宽度缩放，根节点与并行节点不越出窄栏",
+      "guard": "tests/cockpit/client/exploratory-round5-ui-contracts.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "删 graph.module.css 的 compact `.dagSvg { width:100% }` → BUG-730 用例红"
+    },
+    {
+      "id": "BUG-733",
+      "mechanism": "终稿打印隐藏应用 chrome/工具栏/TOC/inspector 并展开滚动容器，正文全量分页",
+      "guard": "tests/cockpit/client/exploratory-round5-ui-contracts.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "删 module @media print 或 installFinalPrintStyles → BUG-733 用例红"
+    },
+    {
+      "id": "BUG-734",
+      "mechanism": "全屏 studio 点分屏看状态先退出 fullscreen，避免 TOC/inspector 静默消失且仍标 fullscreen",
+      "guard": "tests/cockpit/client/exploratory-round5-ui-contracts.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "删 `if (isFullscreen) props.toggleFullscreen?.()` → BUG-734 用例红"
+    },
+    {
+      "id": "BUG-736",
+      "mechanism": "侧栏会话行标题带 title 全文，截断可恢复",
+      "guard": "tests/cockpit/client/exploratory-round5-ui-contracts.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "删行标题 title={item.title} → BUG-736 用例红"
+    },
+    {
+      "id": "BUG-739",
+      "mechanism": "active orphan run 的徽标按 location 分流为「只读 · 无归属会话」而非归档",
+      "guard": "tests/cockpit/client/exploratory-round5-ui-contracts.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "徽标改回恒 hubReadonlyArchive → BUG-739 用例红"
     }
   ]
 }

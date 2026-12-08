@@ -145,7 +145,7 @@ export function FinalToolbar(props: FinalToolbarProps): ReactNode {
             ...(hasBrief ? [{ value: 'brief' as const, label: t('finalTabBrief') }] : []),
             { value: 'reader', label: t('finalTabReader'), disabled: !hasReader },
             { value: 'audit', label: t('finalTabAudit'), disabled: !hasAudit },
-            ...(showClaimsTab ? [{ value: 'claims' as const, label: t('finalTabClaims', { count: String(claimsCount) }) }] : []),
+            ...(showClaimsTab ? [{ value: 'claims' as const, label: isCompactViewport ? t('finalTabClaimsShort') : t('finalTabClaims', { count: String(claimsCount) }) }] : []),
             ...(view === 'draft' ? [{ value: 'draft' as const, label: t('workingDraft') }] : []),
           ]}
           onChange={(next) => { onChangeView(next) }}

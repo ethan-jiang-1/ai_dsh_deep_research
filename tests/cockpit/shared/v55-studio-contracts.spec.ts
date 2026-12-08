@@ -244,6 +244,7 @@ test('S2 渲染合同：ProtocolCard 2B 承诺、QualityRadar 一手比例条、
     byQuality: { A: 2, B: 0, C: 0, D: 0, unknown: 0 },
     byTier: { primary: 2, secondary: 0, tertiary: 0, weak: 0, unknown: 0 },
     unreadableCards: 0,
+    gapCards: 0,
     invalidCards: 0,
   }
   const radarView = render(createElement(QualityRadar, {

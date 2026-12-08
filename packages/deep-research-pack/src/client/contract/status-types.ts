@@ -68,6 +68,8 @@ export interface ResearchStatusTabInjected {
 
 /** 态势台嵌入式推理脉络插槽入参。 */
 export interface EmbeddedGraphTabSlotProps {
+  /** 已交付 run 的注意力抑制。 */
+  readonly delivered?: boolean
   readonly runtimeProps: ResearchStatusTabProps
   readonly onRegisterRefresh: (fn: (() => void) | null) => void
   readonly focusNodeId: string | null

@@ -211,7 +211,7 @@ test('BUG-664 startResearch × installSessionNewOwnership：undefined 工作区�
 
   // apply.ts 真实装配检查：startResearch 必须使用 startSessionUnwrapped
   const indexSrc = readClient('apply.ts')
-  assert.match(indexSrc, /startSessionUnwrapped\(uiWs,\s*pickStartWorkspaceId\(/, 'apply.ts startResearch 必须走 startSessionUnwrapped')
+  assert.match(indexSrc, /startSessionUnwrapped\(uiWs,\s*(?:pickStartWorkspaceId\(|targetWorkspaceId)/, 'apply.ts startResearch 必须走 startSessionUnwrapped')
 })
 
 test('installSessionNewOwnership：非 LIFO 卸载后不得再拦截后续原生 startSession(undefined)', async () => {

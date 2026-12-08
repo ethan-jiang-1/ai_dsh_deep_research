@@ -70,6 +70,7 @@ interface ClientLoadPage {
   on(event: string, handler: (payload: never) => void): void
   evaluate<Arg, Result>(pageFunction: (arg: Arg) => Result | Promise<Result>, arg: Arg): Promise<Result>
   evaluate<Result>(pageFunction: () => Result | Promise<Result>): Promise<Result>
+  evaluate(script: string): Promise<unknown>
   locator(selector: string): ClientLoadLocator
   getByRole(role: string, options?: { name?: string | RegExp }): ClientLoadLocator
   getByTestId(testId: string): ClientLoadLocator
@@ -89,7 +90,7 @@ interface ClientLoadPage {
   content(): Promise<string>
   url(): string
   close(): Promise<void>
-  addInitScript(script: (offsetMs: number) => void, arg: number): Promise<unknown>
+  addInitScript(script: string): Promise<unknown>
 }
 
 /** 本入口用到的 Browser 面（newPage 的 locale 选项；无参调用也满足 AuditBrowser）。 */
@@ -430,7 +431,8 @@ try {
   let overlay = await dismissPreviewNotice(page)
   if (overlay === 'stuck') { await wait(1_000); overlay = await dismissPreviewNotice(page) }
   step(overlay !== 'stuck', '首屏 Preview Notice 可关闭', `overlay=${overlay}`)
-  if (seed !== null) await dismissCredentialOnboarding(page)
+  // 凭据引导与 seed 无关：无凭据的新 home 也会弹「开始使用」；不关掉它的 mask 会拦截后续所有点击（BUG-757）。
+  await dismissCredentialOnboarding(page, 2_000)
 
   // 空白新会话 Hero 品牌标题：OrcaHeroBrand 在场，且原生「探索未至之境 / 预览版」已被契约锚点样式隐藏
   const heroCheck = await assertBlankHeroBrand(page, { title: 'Orca 深度研究', badge: '研究助手' })
@@ -507,7 +509,8 @@ try {
         const expectedCur = actualFace.steps.filter(s => s.state === 'current').length
         const expectedDone = actualFace.steps.filter(s => s.state === 'done').length
         step(rail.cur === expectedCur && rail.done === expectedDone, '轨道真 CSS 步态与磁盘 deriveSteps 对账', `cur=${rail.cur}/${expectedCur} done=${rail.done}/${expectedDone}`)
-        step(loopExpected ? rail.reentry === 'dashed' : (rail.reentry === null || rail.reentry === 'none'), '重入点虚线描边与 deriveAnchors 同源', `outline=${rail.reentry}`)
+        const reentryExpected = loopExpected && actualFace.versions >= 2
+        step(reentryExpected ? rail.reentry === 'dashed' : (rail.reentry === null || rail.reentry === 'none'), '重入点虚线描边与 deriveAnchors 同源（仅真实 rerun 版本）', `outline=${rail.reentry} versions=${String(actualFace.versions)}`)
         const evMatch = seg.match(/证据 (\d+) 份/)
         step(Number(evMatch?.[1]) === expectedFace.evidenceCount, '证据计数与磁盘真值一致', `UI=${evMatch?.[1] ?? '缺'} disk=${expectedFace.evidenceCount}`)
 

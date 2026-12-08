@@ -42,6 +42,7 @@ interface CockpitLocator {
 
 /** 本入口用到的 Page 面（= SmokePage ∪ AuditPage 的结构面 + 导航/事件/关闭 + 两款私有观测字段）。 */
 interface CockpitPage {
+  addInitScript(script: string): Promise<unknown>
   evaluate<Arg, Result>(pageFunction: (arg: Arg) => Result, arg: Arg): Promise<Result>
   evaluate<Result>(pageFunction: () => Result): Promise<Result>
   locator(selector: string): CockpitLocator
@@ -176,6 +177,7 @@ async function freshPage(browser: CockpitBrowser, base: string, token: string): 
     })
   })
   const page = await context.newPage()
+  await page.addInitScript('globalThis.__name = globalThis.__name || ((fn) => fn)')
   page._pageErrors = pageErrors
   page._tripwire = attachConsoleTripwire(page)
   await page.goto(`${base}/?token=${token}`, { waitUntil: 'domcontentloaded', timeout: 30_000 })

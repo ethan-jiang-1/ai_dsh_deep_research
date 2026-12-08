@@ -196,6 +196,33 @@ export function installSemanticTextTokenStyles(): () => void {
  * 入口只需一个 `scoped.effect`（拆开注册曾让 index.ts 越过 500 行客户单文件上限）。
  * @returns 组合 disposer（按反向顺序移除，refcount 归零时摘掉 `<html>` 归属标记）。
  */
+/**
+ * BUG-733 终稿打印收口（全局段）：隐藏宿主侧栏/对话/页签条，把右栏面板展开为全宽静态流；
+ * 终稿自身的工具栏/TOC/inspector 由 ResearchFinalTab.module.css 的 @media print 关闭。
+ */
+const FINAL_PRINT_RULES = [
+  '@media print {',
+  '  html, body { background: #fff !important; height: auto !important; overflow: visible !important; } /* token-exempt: print paper is fixed white */',
+  '  [data-shell-bottom], [data-shell-overlay], [data-conversation-session] { display: none !important; }',
+  '  [data-testid="research-sidebar-shell"], .FGIY2q_centerCol, .FGIY2q_mainPanel { display: none !important; }',
+  '  .FGIY2q_frame { display: block !important; height: auto !important; min-height: 0 !important; overflow: visible !important; }',
+  '  .FGIY2q_rightbarCol { width: 100% !important; height: auto !important; min-height: 0 !important; overflow: visible !important; }',
+  '  [data-sidebar-right-panel] { position: static !important; width: 100% !important; max-width: none !important; height: auto !important; overflow: visible !important; border: none !important; }',
+  '  [data-sidebar-right-panel] .tabBody { overflow: visible !important; height: auto !important; min-height: 0 !important; }',
+  '  [data-sidebar-right-panel] [role="tablist"] { display: none !important; }',
+  '}',
+]
+
+/** 安装终稿打印收口样式（幂等 refcount）。 */
+export function installFinalPrintStyles(): () => void {
+  const style = document.createElement('style')
+  style.setAttribute(MARKER, 'final-print')
+  style.textContent = FINAL_PRINT_RULES.join('\n')
+  acquire()
+  document.head.appendChild(style)
+  return () => { style.remove(); release() }
+}
+
 export function installCockpitStylePatches(): () => void {
   const disposers = [
     installQuestionCardNarrowFix(),
@@ -205,6 +232,7 @@ export function installCockpitStylePatches(): () => void {
     installHeroOptionsNarrowStyles(),
     installContextMeterHideStyles(),
     installSemanticTextTokenStyles(),
+    installFinalPrintStyles(),
   ]
   return () => { for (const dispose of disposers.reverse()) dispose() }
 }

@@ -125,6 +125,34 @@ export function createConsoleTripwire(
  * 在浏览器上下文内安装 `Date` 代理：仅平移日历时间，原生 `setTimeout` 与 `requestAnimationFrame`
  * 保持真实推进（与 `vendor/dsh/apps/web/tests/support.ts` `pinBrowserClock` 同构）。
  */
+/**
+ * 浏览器注入脚本的**字符串正本**：tsx/esbuild 的 `keepNames` 会给函数体注入 `__name(...)`，
+ * 而 Playwright 只序列化函数源码——页面里没有该 helper，真浏览器入口会 `ReferenceError: __name is not defined`。
+ * 字符串不经过转译，直接注入页面（BUG-757）。
+ * @param offsetMs - 相对真实时钟的平移量（毫秒）。
+ * @returns 可传给 `addInitScript` / `evaluate` 的脚本字符串。
+ */
+export function pinnedDateProxyScript(offsetMs: number): string {
+  return `(() => {
+  const offsetMs = ${JSON.stringify(offsetMs)}
+  const NativeDate = globalThis.Date
+  const now = () => NativeDate.now() + offsetMs
+  const handler = {
+    construct(target, args, newTarget) {
+      const instance = Reflect.construct(target, args.length === 0 ? [now()] : args, newTarget)
+      if (typeof instance !== 'object' || instance === null) throw new Error('installPinnedDateProxy: Reflect.construct 未返回对象')
+      return instance
+    },
+    apply() { return new NativeDate(now()).toString() },
+    get(target, property, receiver) {
+      if (property === 'now') return now
+      return Reflect.get(target, property, receiver)
+    },
+  }
+  globalThis.Date = new Proxy(NativeDate, handler)
+})()`
+}
+
 export function installPinnedDateProxy(offsetMs: number): void {
   const NativeDate = globalThis.Date
   const now = (): number => NativeDate.now() + offsetMs

@@ -735,3 +735,54 @@
   color: var(--dsw-alias-state-business-primary);
   font-weight: 600;
 }
+
+/* BUG-733 打印收口：只印正文，隐藏工具栏/横幅/TOC/inspector，滚动容器展开为全高多页。 */
+@media print {
+  .root {
+    display: block;
+    flex: none;
+    min-height: 0;
+    height: auto;
+  }
+
+  .toolbar,
+  .bar,
+  .strip,
+  .tocDetails,
+  .controlsBar,
+  .studioToc,
+  .studioInspector {
+    display: none !important;
+  }
+
+  .body {
+    flex: none;
+    min-height: 0;
+    height: auto;
+    overflow: visible;
+    padding: 0;
+  }
+
+  .studioShell,
+  .studioShellNoToc {
+    display: block;
+    overflow: visible;
+    height: auto;
+  }
+
+  .studioBody {
+    padding: 0;
+    overflow: visible;
+    height: auto;
+  }
+
+  .studioProse {
+    max-width: none;
+  }
+
+  .claimCard,
+  .claimQuote,
+  .studioEvidenceCard {
+    break-inside: avoid;
+  }
+}

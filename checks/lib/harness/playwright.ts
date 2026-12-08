@@ -14,7 +14,7 @@ import {
   BROWSER_CONSOLE_TRIPWIRE_RE,
   DEFAULT_BROWSER_CLOCK_EPOCH_MS,
   createConsoleTripwire,
-  installPinnedDateProxy,
+  pinnedDateProxyScript,
   isExpectedNonGitChanges404,
 } from './browser-tripwire.ts'
 
@@ -38,8 +38,8 @@ export interface PageEventSource {
 
 /** 浏览器上下文内注入脚本的最小结构（真实 Playwright `Page` 满足；`pinBrowserClock` 用）。 */
 export interface PageScriptTarget {
-  addInitScript(script: (offsetMs: number) => void, arg: number): Promise<unknown>
-  evaluate(script: (offsetMs: number) => void, arg: number): Promise<unknown>
+  addInitScript(script: string): Promise<unknown>
+  evaluate(script: string): Promise<unknown>
 }
 
 /** Chromium API 的最小结构（本仓只用到 `launch`；真实 playwright 的 `chromium` 导出满足）。 */
@@ -135,6 +135,10 @@ export function attachConsoleTripwire(
  */
 export async function pinBrowserClock(page: PageScriptTarget, fixedEpochMs = DEFAULT_BROWSER_CLOCK_EPOCH_MS) {
   const offset = fixedEpochMs - Date.now()
-  await page.addInitScript(installPinnedDateProxy, offset)
-  await page.evaluate(installPinnedDateProxy, offset)
+  // tsx/esbuild keepNames 的兼容垫片：页面里没有 `__name`，任何经转译的回调都会 ReferenceError。
+  // 注入一个恒等 helper，后续 `page.evaluate(fn)` 即使带 `__name(...)` 也能运行（BUG-727）。
+  await page.addInitScript('globalThis.__name = globalThis.__name || ((fn) => fn)')
+  const script = pinnedDateProxyScript(offset)
+  await page.addInitScript(script)
+  await page.evaluate(script)
 }

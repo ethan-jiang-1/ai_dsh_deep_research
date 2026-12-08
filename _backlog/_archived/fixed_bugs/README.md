@@ -6,6 +6,26 @@
 
 | Bug | 标题 | 修复 commit | 日期 |
 |---|---|---|---|
+| [BUG-727](BUG-727-client-load-pinbrowserclock-name-reference.md) | `pinBrowserClock` 页面注入字符串化 + `__name` 垫片 | （BUG-727…757 第五轮探索 P1 批） | 2026-12-09 |
+| [BUG-728](BUG-728-status-first-paint-false-unconfirmed.md) | 研究状态首帧 loading 不再谎报「尚未确认」 | （BUG-727…757 第五轮探索 P1 批） | 2026-12-09 |
+| [BUG-729](BUG-729-delivered-run-graph-shows-live-stuck.md) | 已交付 run 的 graph attention 抑制 | （BUG-727…757 第五轮探索 P1 批） | 2026-12-09 |
+| [BUG-730](BUG-730-dagmap-clips-root-and-parallel-nodes.md) | compact DAG 按栏宽缩放 | （BUG-727…757 第五轮探索 P1 批） | 2026-12-09 |
+| [BUG-731](BUG-731-trackrail-evidence-reentry-ring-constant.md) | evidence 回边环仅真实 rerun | （BUG-727…757 第五轮探索 P1 批） | 2026-12-09 |
+| [BUG-732](BUG-732-gap-cards-counted-as-evidence-inflate-primary.md) | 缺口卡不计证据/占比 | （BUG-727…757 第五轮探索 P1 批） | 2026-12-09 |
+| [BUG-733](BUG-733-final-print-single-page-chrome-and-lost-body.md) | 终稿打印只印正文且全量分页 | （BUG-727…757 第五轮探索 P1 批） | 2026-12-09 |
+| [BUG-734](BUG-734-final-split-status-destroys-studio.md) | 分屏看状态先退出 fullscreen | （BUG-727…757 第五轮探索 P1 批） | 2026-12-09 |
+| [BUG-736](BUG-736-sidebar-title-truncation-no-recovery.md) | 侧栏标题 title 全文可恢复 | （BUG-727…757 第五轮探索 P1 批） | 2026-12-09 |
+| [BUG-737](BUG-737-new-research-reuses-method-coach-session.md) | 新研究不复用 method-coach | （BUG-727…757 第五轮探索 P1 批） | 2026-12-09 |
+| [BUG-738](BUG-738-add-research-folder-hangs-no-feedback.md) | 目录选择有界超时 + browse 回落 | （BUG-727…757 第五轮探索 P1 批） | 2026-12-09 |
+| [BUG-739](BUG-739-orphan-run-mislabeled-readonly-archived.md) | active orphan 不再标「只读归档」 | （BUG-727…757 第五轮探索 P1 批） | 2026-12-09 |
+| [BUG-740](BUG-740-defaults-clear-stale-saved-receipt.md) | clear 回执 revision 刷新后取值 | （BUG-727…757 第五轮探索 P1 批） | 2026-12-09 |
+| [BUG-744](BUG-744-protocol-card-question-fallback-shows-method-name.md) | 问题缺失不显示方法库名 | （BUG-727…757 第五轮探索 P1 批） | 2026-12-09 |
+| [BUG-745](BUG-745-claims-quote-raw-markdown.md) | claim 引文剥 inline markdown | （BUG-727…757 第五轮探索 P1 批） | 2026-12-09 |
+| [BUG-746](BUG-746-method-preview-raw-markdown.md) | 方法库预览剥 inline markdown | （BUG-727…757 第五轮探索 P1 批） | 2026-12-09 |
+| [BUG-747](BUG-747-en-tab-label-clipped-by-close-button.md) | EN tab 标签缩短 + compact claims | （BUG-727…757 第五轮探索 P1 批） | 2026-12-09 |
+| [BUG-752](BUG-752-activity-stream-raw-markdown-and-empty-delivery-rows.md) | 活动流剥 markdown 链接 + 交付对象 | （BUG-727…757 第五轮探索 P1 批） | 2026-12-09 |
+| [BUG-754](BUG-754-lens-drawer-buttons-same-accessible-name.md) | 透镜按钮 aria-label 带透镜名 | （BUG-727…757 第五轮探索 P1 批） | 2026-12-09 |
+| [BUG-757](BUG-757-en-cockpit-locale-gate-red.md) | EN cockpit-locale 门禁 3/8→8/8 | （BUG-727…757 第五轮探索 P1 批） | 2026-12-09 |
 | [BUG-726](BUG-726-milestone-card-subagent-session-open-final-uses-raw-child-id.md) | `dsh-seam` 导出 `sessionHookOf`，`ResearchMilestoneCard` 经 `useObservedSessionId` 解析父 Lead ID 打开终稿 | （BUG-714…726 第四轮 UI/UX 探索批） | 2026-12-07 |
 | [BUG-725](BUG-725-method-coach-portal-missing-drag-exclude-and-context-activity-rule.md) | `MethodCoachPortal` 补 `data-window-drag-exclude` 并在 `styles.ts` 隐藏 0.2.2 `data-process-activity="context"` 行 | （BUG-714…726 第四轮 UI/UX 探索批） | 2026-12-07 |
 | [BUG-724](BUG-724-light-mode-wcag-contrast-collapse-on-pack-semantic-text.md) | `styles.ts` 新增 `html[data-dsh-deep-research] body` 自适应 `--drp-text-*` 并收口 8 个 CSS Module 前景色 | （BUG-714…726 第四轮 UI/UX 探索批） | 2026-12-07 |

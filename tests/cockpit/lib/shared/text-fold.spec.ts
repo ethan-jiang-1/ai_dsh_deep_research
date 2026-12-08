@@ -1,3 +1,4 @@
+// 负例留证 2026-12-09：BUG-745 / BUG-746——引文/方法预览裸出 ** 与链接；红配方：删 stripInlineMarkdown 的链接/强调规则 → 本例红。
 // text-fold 回归 — pack 折算文本与 BOM/换行契约对照 mdast-util-from-markdown 与 PBT（R4 升级为 external）。
 // 负例留证 2026-10-21：把 truncateWithEllipsis 改为原样返回 → 「截断」用例红；
 // 把 flattenMarkdownInline 的 `**` 剥除去掉 → 「行内强调」用例红；还原 → 全绿。
@@ -5,7 +6,7 @@ import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import fc from 'fast-check'
 import { fromMarkdown } from '../../../../checks/lib/test-infra/workspace-parsers.ts'
-import { flattenMarkdownInline, linesOf, stripBom, truncateWithEllipsis } from '../../../../packages/deep-research-pack/src/lib/shared/text-fold.ts'
+import { flattenMarkdownInline, linesOf, stripBom, stripInlineMarkdown, truncateWithEllipsis } from '../../../../packages/deep-research-pack/src/lib/shared/text-fold.ts'
 
 interface MdastNodeLike {
   readonly value?: unknown
@@ -27,6 +28,13 @@ test('flattenMarkdownInline：剥行内强调与代码标记 / 压空白 / 去�
   assert.equal(flattenMarkdownInline('多  个\t空\n白   行'), '多 个 空 白 行')
   assert.equal(flattenMarkdownInline('  前后空白  '), '前后空白')
   assert.equal(flattenMarkdownInline(''), '')
+})
+
+test('stripInlineMarkdown：剥 strong/inlineCode/链接且保留换行（BUG-745 / BUG-746）', () => {
+  assert.equal(stripInlineMarkdown('**只钻一遍** 与 `先对齐单位口径`'), '只钻一遍 与 先对齐单位口径')
+  assert.equal(stripInlineMarkdown('交付物：[readable-v1.md](drt_demo/final/readable-v1.md) 已就绪'), '交付物：readable-v1.md 已就绪')
+  assert.equal(stripInlineMarkdown('第一段\n**第二段**\n第三段'), '第一段\n第二段\n第三段')
+  assert.equal(stripInlineMarkdown('2*3*4 不是强调'), '2*3*4 不是强调')
 })
 
 test('truncateWithEllipsis：未超原样 / 恰等上限原样 / 超出截断且省略号落在末位', () => {

@@ -89,6 +89,7 @@ import {
 } from './contract/dsh-seam.ts'
 import {
   CURRENT_SESSION_KEY, PRODUCT_WORKSPACE_KEY, buildStartResearchOptions, pickStartWorkspaceId, readCurrentSessionId,
+  shouldForceNewResearchSession,
 } from './contract/startup.ts'
 import { createHubNavControl, createRightbarNav } from './contract/rightbar-nav.ts'
 import { isFinalAddress } from '../lib/run/final-target.ts'
@@ -129,6 +130,7 @@ export function applyClient(ctx: ClientContext, inject: readonly string[]): void
       uiWorkspace: clientUiWorkspaceOf(scoped),
       storage: localStorage,
       ...(directoryBrowse.browse !== undefined ? { browse: directoryBrowse.browse } : {}),
+      pickTimeoutMessage: t('workspacePickTimeout'),
     })
     const { chooseWorkspace, ensureProductWorkspace, workspaceOf } = boot
     const workspaceFiles = scoped.remote.workspaceFiles
@@ -228,7 +230,7 @@ export function applyClient(ctx: ClientContext, inject: readonly string[]): void
     scoped.effect(() => disposeRightbarNav, 'deep-research-pack: pending rightbar navigation cleanup')
 
     const sidebarRef: { getWorkspacePath?: () => string | null } = {}
-    const startResearch = (prompt?: string, preferredCwd?: string) => {
+    const startResearch = async (prompt?: string, preferredCwd?: string): Promise<void> => {
       if (!canLeaveActivePanel()) return
       const uiWs = clientUiWorkspaceOf(scoped)
       const snap = clientWorkspacesOf(scoped).list.getSnapshot()
@@ -240,12 +242,23 @@ export function applyClient(ctx: ClientContext, inject: readonly string[]): void
         ? snap.items.find(item => item.path === activePath)?.workspaceId
         : undefined
       closePanelUnchecked()
-      startSessionUnwrapped(uiWs, pickStartWorkspaceId(snap.items, currentWsId, savedId), buildStartResearchOptions(prompt))
+      const targetWorkspaceId = pickStartWorkspaceId(snap.items, currentWsId, savedId)
+      // BUG-737：新研究不得复用/改写内部 method-coach 会话；活动会话是 coach 时显式建新会话。
+      if (prompt === undefined && targetWorkspaceId !== undefined && shouldForceNewResearchSession(activeSid)) {
+        try {
+          const created = await remoteSession.create({ workspaceId: targetWorkspaceId as never, agentPreset: 'lead' })
+          if (created.ok) {
+            rawOpenSession(created.value.sessionId)
+            return
+          }
+        } catch { /* @silent-catch: 建新会话失败时回落原生 startSession（至少保持可用） */ }
+      }
+      startSessionUnwrapped(uiWs, targetWorkspaceId, buildStartResearchOptions(prompt))
     }
 
     const sessionsController = clientSessionsOf(scoped)
     const sidebarWiring = registerResearchSidebar(scoped, {
-      startResearch: (preferredCwd?: string, prompt?: string) => { startResearch(prompt, preferredCwd) },
+      startResearch: (preferredCwd?: string, prompt?: string) => { void startResearch(prompt, preferredCwd) },
       openSession,
       openSessionFinal,
       backToChat,
@@ -266,7 +279,7 @@ export function applyClient(ctx: ClientContext, inject: readonly string[]): void
     sidebarRef.getWorkspacePath = getSidebarWorkspacePath
     // BUG-646：原生命令无法注册同名命令——把 `session.new` 的执行体（裸 `startSession()`）收归研究侧。
     scoped.effect(() => installSessionNewOwnership(clientUiWorkspaceOf(scoped), () => {
-      startResearch(undefined, getSidebarWorkspacePath() ?? undefined)
+      void startResearch(undefined, getSidebarWorkspacePath() ?? undefined)
     }), 'deep-research-pack: native session.new ownership')
     // ── Composer / 首屏 / 左栏会话行槽位 ──
     scoped.effect(() => scoped.slots.inject(RESEARCH_DEFAULTS_SLOT, () => scoped.slots.register({
@@ -335,7 +348,7 @@ export function applyClient(ctx: ClientContext, inject: readonly string[]): void
     registerPresetSurface(scoped)
     // ── 右栏页签体与活标题 ──
     const renderGraphTab = ({
-      runtimeProps, onRegisterRefresh, focusNodeId, focusRevision,
+      runtimeProps, onRegisterRefresh, focusNodeId, focusRevision, delivered,
     }: EmbeddedGraphTabSlotProps) => createElement(ResearchGraphTab, {
       ...runtimeProps,
       runSource,
@@ -346,6 +359,7 @@ export function applyClient(ctx: ClientContext, inject: readonly string[]): void
       toggleFullscreen: toggleRightFullscreen,
       focusNodeId,
       focusRevision,
+      delivered: delivered === true,
     })
 
     scoped.effect(() => scoped.slots.inject(RESEARCH_PANE_SLOT, () => [
@@ -442,7 +456,7 @@ export function applyClient(ctx: ClientContext, inject: readonly string[]): void
           openFinal(targetSessionId, path, targetSessionId, { preferFullscreen: true })
         },
         backToChat: closePanelUnchecked,
-        startResearch: (prompt?: string) => { startResearch(prompt) },
+        startResearch: (prompt?: string) => { void startResearch(prompt) },
         readStoredSessionId: () => readCurrentSessionId(localStorage.getItem(CURRENT_SESSION_KEY)),
         registerLeaveGuard: registerHubLeaveGuard,
         selectedWorkspacePath: sidebarWiring.selectedWorkspacePath,

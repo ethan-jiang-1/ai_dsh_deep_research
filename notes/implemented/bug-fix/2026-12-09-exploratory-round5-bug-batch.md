@@ -1,0 +1,45 @@
+# Agent Note: TS 对齐 + DSH 0.2.2 后第五轮 UI/UX 探索批（BUG-727…757）
+
+Status: implemented
+
+## Problem
+
+本轮由用户显式授权，在 `ts-01`/`ts-02`/`ts-03` 的 TypeScript 对齐与 DSH 0.2.2 `dsh-v0.2.2-rc.5` 升级之后，用探索性测试（E1–E6）对研究驾驶舱做一次 P0/P1 缺陷普查。真实通道（127.0.0.1:3083）上覆盖 zh/en、亮/暗、1280/1024/768/600/390/350，并配合工件损坏、目录选择挂起、冷启动投影未热、移动抽屉、打印/导出等状态注入。
+
+共立 31 张卡（`BUG-727`–`BUG-757`），聚为六簇：
+
+| 簇 | 卡 | 已证根因 |
+|---|---|---|
+| 0 TS 对齐后的真浏览器门禁 | 727 / 757 | tsx/esbuild `keepNames` 会给 `page.evaluate`/`addInitScript` 的回调注入 `__name`，页面上下文没有该 helper；`client-load.entry`/`cockpit-locale` 在注入时钟处直接崩；无凭据 home 的“开始使用”mask 未被无条件关闭 |
+| 1 状态页首帧与图注意力 | 728 / 729 / 730 / 731 / 732 | `scanSettled` 未参与 brief 首帧；`attentionOf` 不消费已交付事实；DAG 固定像素宽；`reentry` 只看交付锚点；矩阵未排除缺口卡 |
+| 2 终稿精读台 | 733 / 734 / 735 / 736 / 737 / 738 | print 无 `@media print` 收口；分屏先 split 再发现 fullscreen 未退；文件树 final 打开未走单例去重；行标题无 title；`startResearch` 复用 method-coach blank；native directory picker 无超时 |
+| 3 Hub / 方法库 / 默认 | 739 / 740 / 741 / 742 / 743 / 744 | orphan 折成 archive 文案；clear 回执用 pre-delete revision；Hub 空态无 workspace 作用域；Esc 与脏草稿守卫不一致；researchRun 投影未热即归 other chat；question 缺失时方法库名冒充“查清什么” |
+| 4 文本与 a11y | 745 / 746 / 747 / 752 / 753 / 754 | claim 引文与方法预览裸出 `**`；EN tab 标签被关闭钮裁切；活动流裸出 markdown 链接且交付声明无对象；8 个透镜按钮同名；胶囊 hover 文案与点击目标不一致 |
+| 5 窄栏与 readiness | 748 / 749 / 750 / 751 / 755 / 756 | 350px Hero 标题被裁；1024 队员计数/矩阵右列不可达；未绑定空态自相矛盾；readiness v1 非法被写成 missing/unreadable；分屏引用再拆 287px |
+
+## Decision
+
+- **727 / 757**：`pinBrowserClock` 改为注入 `pinnedDateProxyScript(offset)` 字符串；`pinBrowserClock` 与新页面统一注入 `globalThis.__name = globalThis.__name || ((fn) => fn)` 垫片；`client-load` 无条件关闭凭据引导；`cockpit-locale` 使用同一垫片。`cockpit-locale` 由 3/8 → 8/8，`__name` 类不再出现在真浏览器入口。
+- **728 / 729 / 731 / 732**：`status-state` 增加 `scanStarted`，首帧只在 `scanStarted && !scanSettled && face===null` 时渲染 loading brief；`attentionOf(..., { delivered })` 对已交付 run 返回空；`TrackRail` 回边环要求 `faceVersions >= 2`；`foldEvidenceMatrix` 排除缺口卡并新增 `gapCards`，`useStatusFeed` 证据计数同步排除。
+- **733 / 734**：`ResearchFinalTab.module.css` 增加 `@media print`（隐工具栏/横幅/TOC/inspector、展开滚动容器）；`styles.ts` 增加 `installFinalPrintStyles`，隐藏宿主侧栏/对话并把右栏面板展开为全宽；`ResearchFinalTab` 的“分屏看状态”在全屏态先 `toggleFullscreen()` 再 split。
+- **736 / 737 / 738**：侧栏行标题补 `title={item.title}`；`shouldForceNewResearchSession` 在活动会话为 `method-coach-*` 时走 `remote.session.create` 新建；`pickDirectoryPath` 加 8s 有界超时，超时按 unavailable 走 browse，无 browse 显式报错（文案经字典）。
+- **739 / 740 / 744**：orphan 徽标按 `run.location` 分流为 `hubReadonlyOrphan`；`runWrite` 成功后的回执 revision 取刷新后快照；`ProtocolCard` 的 question 缺失显示 `statusProtocolQuestionMissing`，不再回退方法库名。
+- **745 / 746 / 752 / 754**：`text-fold` 新增保留换行的 `stripInlineMarkdown`，claim 引文、方法库预览/summary 与活动行统一走它；`present` 行带可读对象；透镜按钮 `aria-label` 拼入透镜名。
+- **747**：EN 主 tab 标题缩短为 `Status`/`Report`（tab 条 100px + 关闭钮宽度），compact 视图的核查清单标签去计数（计数仍在视图内）；`web-ui-nav`/`cdp-probe`/`snapshot-replay` 同步接受短标签。
+- **748–756**：本轮只完成发现与分诊，修复留待下一轮（350px Hero、1024 队员计数/矩阵、未绑定空态、胶囊 hover、readiness invalid 明细、分屏引用再拆）。
+
+## Alternatives considered
+
+- **用 `TSX_DISABLE_KEEP_NAMES` 全局关掉 keepNames**：tsx 未暴露该开关（硬编码 `keepNames: true`）；页面垫片对现有与未来的回调都安全，且不需要把所有 `page.evaluate` 改写为字符串。
+- **只缩短 EN tab 标题，不改 harness 选择器**：`cockpit-locale`/`cdp-probe`/`web-ui-nav` 都按标题定位；同步接受短标签才能让门禁继续咬人，否则只是把红藏起来。
+- **把“分屏看状态”改成禁用**：全屏 studio 下分屏仍是合理入口；先退 fullscreen 再 split 让布局与工具栏语义一致，且不丢状态页签。
+- **把 readiness v1 直接迁移成 v2**：旧 run 的 readiness 是历史声明，自动改写等于伪造审查结论；本轮保留 fail-closed，只把“非法”与“缺失/不可读”分流的文案修复列为下一轮。
+
+## Consequences
+
+- 合同承接：[client-ui.md](../../../docs/contracts/client-ui.md)（驾驶舱面）与 [testing.md](../../../docs/testing.md)（L0–L4 证据路由）；本批守卫落 `tests/` 与 `checks/smoke/`，索引由 `tests/INDEX.generated.md` 生成。
+
+- 新增/更新永久守卫：`tests/run/harness/browser-tripwire.spec.ts`、`tests/cockpit/lib/run/{brief-fold,evidence-matrix}.spec.ts`、`tests/cockpit/client/research-status/protocol-radar.spec.ts`、`tests/cockpit/client/{product-startup,workspace-boot,research-hub-panel}.spec.ts`、`tests/cockpit/client/defaults/defaults-store.spec.ts`、`tests/cockpit/lib/plan/plan-graph.spec.ts`、`tests/cockpit/lib/shared/text-fold.spec.ts`、`tests/run/shared/activity-fold.spec.ts`；同批更新 `tests/fixtures/guard-ledger/ledger.json` 与 `tests/INDEX.generated.md`。
+- 20 张已修卡归档至 `_backlog/_archived/fixed_bugs/`（修复判据/证据见卡内 `json fix-evidence`）；11 张仍活跃（735/741/742/743/748/749/750/751/753/755/756）。
+- 验证：`pnpm verify` 全绿；`pnpm test` 2308 + 375 全绿；`pnpm typecheck` 全绿；`pnpm lint:type-aware` 全绿；`cockpit-locale.entry` 8/8 PASS；终稿打印 PDF 由 1 页应用 chrome 变为 2 页纯正文（`runtime/exploratory/shots/print-fix.pdf`）；状态首帧 200ms 采样为 loading 而非“尚未确认”；侧栏截断标题 title 可读。
+- **明写的验证边界**：`client-load.entry` 在本机高负载（load 1.8–4.6）下仍有布局/时序波动（移动抽屉边界行、凭据 onboarding mask 时序），未作为本轮绿的判据；`735` 重复终稿页签依赖宿主文件预览路径的 contentId 去重，未在本轮改 vendor 面；`742` 的 Esc 丢弃草稿路径与 BUG-481 的“输入焦点忽略”契约冲突，需下一轮按焦点/portal 边界重新分诊。

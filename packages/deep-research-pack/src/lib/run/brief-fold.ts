@@ -41,6 +41,7 @@ export type BriefHitlState =
 
 /** 业务摘要折算输入（四态判别联合：未绑定 / 立项预检 / 绑定读失败 / 已绑定完整态）。 */
 export type BriefInputs =
+  | { readonly kind: 'loading'; readonly hitl: BriefHitlState; readonly question: BriefQuestionState }
   | { readonly kind: 'unbound'; readonly hitl: BriefHitlState; readonly question: BriefQuestionState }
   | { readonly kind: 'kickoff-hold'; readonly hitl: BriefHitlState; readonly question: BriefQuestionState }
   | { readonly kind: 'bundle-error'; readonly failure: 'missing' | 'unreadable'; readonly hitl: BriefHitlState; readonly question: BriefQuestionState }
@@ -160,6 +161,16 @@ export function deriveBusinessBrief(inputs: BriefInputs, t: PackTranslate = tran
         goalKnown: false,
         stageLine: t('briefStageKickoff'),
         knownLine: t('briefKnownKickoff'),
+        unknownLine: null,
+        actionLine: needless,
+        userActionNeeded: false,
+      }
+    case 'loading':
+      return {
+        goal: t('briefGoalLoading'),
+        goalKnown: false,
+        stageLine: t('briefStageLoading'),
+        knownLine: t('briefKnownLoading'),
         unknownLine: null,
         actionLine: needless,
         userActionNeeded: false,

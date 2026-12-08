@@ -16,12 +16,25 @@
 
 ## 活跃列表
 
-（当前无活跃缺陷卡；全部 0.2.2 迁移与四轮探索性测试缺陷 `BUG-680`–`BUG-726` 已修复并归档至 [`../_archived/fixed_bugs/`](../_archived/fixed_bugs/README.md)。）
+（2026-12-09 第五轮探索批：`BUG-727`–`BUG-757` 共 31 张；其中 20 张已修复归档，剩余 11 张 P1 仍在活跃池：）
+
+- [BUG-735](BUG-735-duplicate-final-tab-from-file-tree.md)：文件树 final.md 产生重复终稿页签（P1，修复进行中）
+- [BUG-741](BUG-741-hub-empty-on-default-workspace-no-affordance.md)：默认入口 Hub 为空且无工作区提示（P1，修复进行中）
+- [BUG-742](BUG-742-escape-discards-dirty-method-draft.md)：Esc 丢弃脏方法草稿且不确认（P1，修复进行中）
+- [BUG-743](BUG-743-cold-start-projection-misfiles-delivered-reports.md)：冷启动投影未热时已交付报告归入其他对话（P1，修复进行中）
+- [BUG-748](BUG-748-hero-title-clipped-at-350.md)：350px Hero 标题被裁（P1，修复进行中）
+- [BUG-749](BUG-749-status-member-counters-clipped-1024.md)：1024 队员计数裁到视口外（P1，修复进行中）
+- [BUG-750](BUG-750-status-matrix-hidden-columns-1024.md)：1024 议题矩阵右列隐藏（P1，修复进行中）
+- [BUG-751](BUG-751-status-unbound-contradictory-empty-state.md)：未绑定状态空态自相矛盾（P1，修复进行中）
+- [BUG-753](BUG-753-header-pill-hover-promises-brief-opens-final.md)：胶囊 hover 与点击目标不一致（P1，修复进行中）
+- [BUG-755](BUG-755-readiness-invalid-v1-shown-as-missing.md)：readiness invalid 当作 missing（P1，修复进行中）
+- [BUG-756](BUG-756-citation-open-resplits-report-to-287px.md)：分屏引用把报告列再拆成 287px（P1，修复进行中）
 
 ---
 
 ## 最近归档
 
+- 2026-12-09：第五轮 TS 对齐 + DSH 0.2.2 后 UI/UX 探索 P0/P1 修复批（20 卡全量先红后绿/实机复验，归档至 [fixed 池](../_archived/fixed_bugs/README.md)；剩余 11 卡活跃）
 - 2026-12-07：DSH 0.2.2 工具链升级后第四轮 UI/UX 探索性测试 P1 修复批（BUG-714…726：13 卡全量先红后绿修复、真浏览器几何/亮暗对比度复测通过并归档至 [fixed 池](../_archived/fixed_bugs/README.md)）
 
 - 2026-12-07：DSH 0.2.2 UI/UX 第三轮探索性测试 P0/P1 修复批（BUG-703…713：11 卡全量先红后绿修复、真浏览器与 WS 断流恢复复测通过并归档至 [fixed 池](../_archived/fixed_bugs/README.md)）
@@ -56,6 +69,7 @@
 
 ## 最近归档
 
+- 2026-12-09：第五轮 TS 对齐 + DSH 0.2.2 后 UI/UX 探索 P0/P1 修复批（20 卡全量先红后绿/实机复验，归档至 [fixed 池](../_archived/fixed_bugs/README.md)；剩余 11 卡活跃）
 （2026-11-28 抓取回退超时归类与协议自定义节收口批〔2 张，488–489〕，批 Note = [2026-11-28-fetch-fallback-timeout-and-protocol-sections](../../notes/archived/bug-fix/2026-11-28-fetch-fallback-timeout-and-protocol-sections.md)：
 [488](../_archived/fixed_bugs/BUG-488-fetch-fallback-local-timeout-misclassified-as-web-aborted.md) `fetch-fallback` 区分 `localSignal.aborted` 腿超时与 `callerAborted()`，归一 `WEB_FETCH_TIMEOUT`、补齐 URL 上下文并补真 `HttpFetchProvider` 零外网契约测试；
 [489](../_archived/fixed_bugs/BUG-489-protocol-audit-full-report-custom-sections-still-red.md) `research-brief` 约定 `output.sections` 仅用 6 内置键或交付语言 H2 节名，`protocol-audit-core` 对中文报告自定义英文 slug 在剩余中文 H2 数足够时降级 `final-sections-unmapped` warning。

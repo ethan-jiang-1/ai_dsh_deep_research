@@ -46,7 +46,10 @@ export interface ResearchGraphInjected {
 }
 
 /** 槽标准 props + 注入面。 */
-export type ResearchGraphTabProps = PropsRuntime<'sidebar.right.pane.tab'> & PropsLocale<'deepResearchPack'> & ResearchGraphInjected
+export type ResearchGraphTabProps = PropsRuntime<'sidebar.right.pane.tab'> & PropsLocale<'deepResearchPack'> & ResearchGraphInjected & {
+  /** 已交付 run：注意力告警抑制为交付后残留（BUG-729）。 */
+  readonly delivered?: boolean
+}
 
 /** 图上的一个节点：plan 节点（优先）或 Team 任务；边 = blockedBy / plan deps。 */
 export interface GraphNodeView {

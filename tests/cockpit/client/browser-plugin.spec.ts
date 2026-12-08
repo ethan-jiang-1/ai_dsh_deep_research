@@ -499,7 +499,7 @@ test('browser-plugin ①：在真实 DSH SlotRegistry / LocaleRuntime / SidebarR
     [RESEARCH_SHORTCUT_GRAPH, RESEARCH_SHORTCUT_HUB, RESEARCH_SHORTCUT_STATUS].sort(compareStrings),
   )
   // 7 = 问卡窄列 / 方法编辑 portal / 方法库行态 / hero 标题组 / hero 控件行窄视口（BUG-642）/ ContextMeter（BUG-689）/ 语义文本对比度（BUG-724）
-  assert.equal(document.head.querySelectorAll('style[data-dsh-deep-research]').length, 7)
+  assert.equal(document.head.querySelectorAll('style[data-dsh-deep-research]').length, 8)
   assert.equal(document.documentElement.hasAttribute('data-dsh-deep-research'), true)
 })
 
@@ -546,7 +546,7 @@ test('browser-plugin ③：Cordis 依赖服务重载（含内层 scoped 销毁�
   assert.equal(b.activeCommands.length, 3, 'layout 重载后 commandUi.register 必须仍为 3（不可叠加重复）')
   assert.equal(b.activeTriggers.length, 1, 'layout 重载后 inputTriggers 必须仍为 1（不可叠加重复）')
   assert.equal(b.activeShortcuts.length, 3, 'layout 重载后 shortcuts 必须仍为 3（不可叠加重复）')
-  assert.equal(document.head.querySelectorAll('style[data-dsh-deep-research]').length, 7, '重载后 <style> 不可叠加')
+  assert.equal(document.head.querySelectorAll('style[data-dsh-deep-research]').length, 8, '重载后 <style> 不可叠加')
 })
 
 test('browser-plugin ④：宿主槽位坍塌与重声明（slots.inject 合同）自动撤回并洁净重挂', async () => {
@@ -663,7 +663,7 @@ test('browser-plugin ⑥：LocaleRuntime 实时切换 zh ↔ en 与 styles.ts �
   b.locale.setLocale('zh')
   assert.equal(statusTab.title(''), '研究状态')
   b.locale.setLocale('en')
-  assert.equal(statusTab.title(''), 'Research Status')
+  assert.equal(statusTab.title(''), 'Status')
   const hubPanelEntry = b.slots.entries(RESEARCH_HUB_PANEL_SLOT)[0]
   assert.ok(hubPanelEntry !== undefined)
   assert.equal(resolveSlotLabel(hubPanelEntry.options.label), 'Methods & Archive')

@@ -47,12 +47,25 @@ export interface EvidenceMatrix {
   readonly invalidCards: number
   readonly emptyCards: number
   readonly unreadableCards: number
+  /** 「缺口卡」数量：显式记账的缺口，不冒充证据、不计入 byTier/cells/validCards。 */
+  readonly gapCards: number
   readonly byTier: Readonly<Record<EvidenceTier, number>>
   readonly byQuality: Readonly<Record<EvidenceQuality, number>>
   readonly uniquePublishers: number
 }
 
+const GAP_CARD_RE = /(?:^|\n)#\s*缺口卡|本卡不承载任何结论/
 const TOPIC_HEADING_RE = /^##\s+(T[A-Za-z0-9_-]+)\s*[:：]?\s*(.*)$/
+
+/**
+ * 缺口卡判定：`# 缺口卡` 标题或「本卡不承载任何结论」声明。
+ * 缺口是显式记账，不是证据；矩阵/占比/步骤信号都必须排除（BUG-732）。
+ * @param text - 证据卡全文（含 frontmatter）。
+ * @returns 是否缺口卡。
+ */
+export function isGapCardText(text: string | null | undefined): boolean {
+  return typeof text === 'string' && GAP_CARD_RE.test(text)
+}
 const FRONTMATTER_BLOCK_RE = /^\uFEFF?---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)([\s\S]*)$/
 
 function parseInlineArray(raw: string): readonly string[] {
@@ -213,6 +226,7 @@ export function foldEvidenceMatrix(input: {
   let invalidCards = 0
   let emptyCards = 0
   let unreadableCards = 0
+  let gapCards = 0
   const metas: EvidenceMeta[] = []
 
   for (const card of input.cards) {
@@ -232,6 +246,10 @@ export function foldEvidenceMatrix(input: {
     const meta = parseEvidenceMeta(card.name, card.text)
     if (meta === null) {
       invalidCards += 1
+      continue
+    }
+    if (isGapCardText(card.text)) {
+      gapCards += 1
       continue
     }
     validCards += 1
@@ -292,6 +310,7 @@ export function foldEvidenceMatrix(input: {
     invalidCards,
     emptyCards,
     unreadableCards,
+    gapCards,
     byTier,
     byQuality,
     uniquePublishers: publishers.size,

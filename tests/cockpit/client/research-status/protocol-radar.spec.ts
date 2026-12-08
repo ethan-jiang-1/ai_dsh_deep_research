@@ -1,3 +1,4 @@
+// 负例留证 2026-12-09：BUG-731——交付锚点出现即误判回边；红配方：reentry 改回 hasFace && loopOn && evidence。
 // protocol-radar.spec.ts — 状态契约卡（ProtocolCard）与证据质量雷达（QualityRadar）静态渲染回归。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
@@ -53,6 +54,33 @@ test('研究状态契约卡与质量雷达：展示 protocol 契约与 Topic×Le
   assert.doesNotMatch(okProtocol, />approved</)
   assert.doesNotMatch(okProtocol, /\bboth\b/)
 
+  // BUG-744：question 稿缺失/为空时不得把方法库名当「查清什么」兜底。
+  const missingQuestion = renderToStaticMarkup(createElement(ProtocolCard, {
+    protocol: {
+      state: 'ok',
+      contract: {
+        schema: 1,
+        version: 1,
+        status: 'approved',
+        created: null,
+        approvedAt: null,
+        method: { id: '领域地图', kind: 'preset', libraryName: '格局调研', adjustments: [] },
+        sourceScope: { families: ['official'], recency: '12m', authority: 'primary', language: ['zh'] },
+        effort: { band: 'deep', nodesMax: 12, cellsMax: 8, wavesMax: 6 },
+        output: null,
+        gates: { hitl1: 'protocol_projection', hitl2: 'review', evidenceThreshold: 'B', critic: 'both', claimVerification: 'on' },
+        deviations: [],
+      },
+    },
+    hitlPending: false,
+    questionLine: null,
+    onRetry: () => {},
+    t: tZh,
+  }))
+  const missingText = missingQuestion.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()
+  assert.match(missingText, /查清什么\s+研究问题稿未读取或为空/, '缺失问题必须显示显式占位')
+  assert.doesNotMatch(missingText, /查清什么\s+格局调研/, '不得把方法库名冒充研究问题')
+
   const radarHtml = renderToStaticMarkup(createElement(QualityRadar, {
     matrix: {
       state: 'ok',
@@ -65,6 +93,7 @@ test('研究状态契约卡与质量雷达：展示 protocol 契约与 Topic×Le
       invalidCards: 0,
       emptyCards: 0,
       unreadableCards: 0,
+      gapCards: 0,
       byTier: { primary: 2, secondary: 0, tertiary: 0, weak: 0, unknown: 0 },
       byQuality: { A: 2, B: 0, C: 0, D: 0, unknown: 0 },
       uniquePublishers: 2,
@@ -98,6 +127,23 @@ test('BUG-443 TrackRail：unknown 步骤暴露 data-step-key/data-step-state="un
   assert.match(html, /综合 \?/)
   assert.match(html, /侦察 \?/)
   assert.match(html, /挖掘 \?/)
+})
+
+// BUG-731：交付后的锚点不等于回边——只有真实多版本（faceVersions>=2）才允许 evidence 回边环。
+test('BUG-731 TrackRail：v1 已交付 run 的 evidence 步不得带 reentry 环；v2 run 仍带', () => {
+  const steps = deriveSteps({ question: 'present', team: 'present', leads: 'present', evidence: 1, findings: 'present', review: 'present', final: 'present' }, tZh)
+  const anchors = [
+    { key: 'anchor-1', label: '立项确认', state: 'passed' as const, questions: 0 },
+    { key: 'anchor-2', label: '交付审阅', state: 'passed' as const, questions: 0 },
+  ]
+  const render = (faceVersions: number): string => renderToStaticMarkup(
+    createElement(TrackRail, { anchors, steps, faceVersions, hitlPending: false, t: tZh }),
+  )
+  const v1 = render(1)
+  assert.doesNotMatch(v1, /data-step-key="evidence"[^>]*data-step-reentry="true"/, 'v1 已交付 run 不得显示回边环')
+  assert.match(v1, /data-step-key="evidence"[^>]*data-step-state="done"/)
+  const v2 = render(2)
+  assert.match(v2, /data-step-key="evidence"[^>]*data-step-reentry="true"/, 'v2 run 仍应显示回边环')
 })
 
 // 负例留证 2026-11-27：BUG-444——ProtocolCard 将 empty/unreadable/invalid 全折叠为同一读错文案。
@@ -135,6 +181,7 @@ test('BUG-449 QualityRadar：英文模式 1 个独立域名使用单数 "1 domai
       invalidCards: 0,
       emptyCards: 0,
       unreadableCards: 0,
+      gapCards: 0,
       byTier: { primary: 1, secondary: 0, tertiary: 0, weak: 0, unknown: 0 },
       byQuality: { A: 1, B: 0, C: 0, D: 0, unknown: 0 },
       uniquePublishers,
@@ -252,6 +299,7 @@ test('BUG-566 QualityRadar：matrix.state=unreadable 且卡计数全 0 时显性
       invalidCards: 0,
       emptyCards: 0,
       unreadableCards: 0,
+      gapCards: 0,
       byTier: { primary: 0, secondary: 0, tertiary: 0, weak: 0, unknown: 0 },
       byQuality: { A: 0, B: 0, C: 0, D: 0, unknown: 0 },
       uniquePublishers: 0,

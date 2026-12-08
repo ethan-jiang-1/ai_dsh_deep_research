@@ -1,10 +1,11 @@
+// 负例留证 2026-12-09：BUG-737——method-coach 会话被新研究复用改写；红配方：shouldForceNewResearchSession 恒 false → 本例红。
 // product-startup — GUI 侧工作区记忆的纯谓词（D40）；不碰 DOM/localStorage。
 import { onTestFinished, test, vi } from 'vitest'
 import assert from 'node:assert/strict'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import {
   CURRENT_SESSION_KEY, PRODUCT_WORKSPACE_KEY, PRODUCT_TITLE_PREFIX,
-  buildMemberSessionTarget, buildStartResearchOptions, needsProductSwitch,
+  buildMemberSessionTarget, buildStartResearchOptions, needsProductSwitch, shouldForceNewResearchSession,
   openResourceWhenMounted, openTabWhenMounted, pickProductWorkspace, pickStartWorkspaceId, readCurrentSessionId,
   type SidebarRightResourceHost,
 } from '../../../packages/deep-research-pack/src/client/contract/startup.ts'
@@ -50,6 +51,13 @@ test('键名稳定（vendor 约定 + 产品键）', () => {
 //   红配方：传 initialPrompt 或删 buildStartResearchOptions → 红。
 // 负例留证 2026-12-04：BUG-545——无 prompt 时 buildStartResearchOptions 返回 undefined，导致 ui-workspace createInWorkspace
 //   复用非 lead 角色空白会话；红配方：去掉 { agentPreset: 'lead' } → BUG-545 用例红。
+test('BUG-737 新研究强制新建：只有内部 method-coach 活动会话才绕过原生复用', () => {
+  assert.equal(shouldForceNewResearchSession('method-coach-abc'), true)
+  assert.equal(shouldForceNewResearchSession('session-abc'), false)
+  assert.equal(shouldForceNewResearchSession(undefined), false)
+  assert.equal(shouldForceNewResearchSession(null), false)
+})
+
 test('BUG-451 & BUG-545 buildStartResearchOptions：使用 vendor 字段并始终锁定 agentPreset: lead', () => {
   assert.deepEqual(buildStartResearchOptions(undefined), { agentPreset: 'lead' })
   assert.deepEqual(buildStartResearchOptions('   '), { agentPreset: 'lead' })

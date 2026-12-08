@@ -1,3 +1,4 @@
+// 负例留证 2026-12-09：BUG-738——native picker 挂起无超时；红配方：删 Promise.race/timeout → 本例红。
 // workspace-boot.spec.ts — 启动期工作区选择/恢复的纯逻辑契约（2026-11-03 P4 拆分）。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
@@ -46,6 +47,32 @@ test('chooseWorkspace：选目录 → 登记 → 记 id → 开 Lead 会话', as
   })
   await cancel.chooseWorkspace()
   assert.equal(calls.length, 1, '取消选目录不产生会话')
+})
+
+test('BUG-738 native picker 挂起：有界超时后走 browse，无 browse 时显式报错（不永久 pending）', async () => {
+  const never = (): Promise<string | null> => new Promise<string | null>(() => {})
+  let browsed = 0
+  const withBrowse = createWorkspaceBoot({
+    workspaces: { list: { getSnapshot: () => ({ phase: 'ready', items: [] }) }, create: async ({ path }) => ({ workspaceId: 'w-' + path }) },
+    sessions: { list: { getSnapshot: () => ({ phase: 'ready', byId: {} }) } },
+    uiWorkspace: { pickDirectory: never, startSession: () => {}, openSession: () => {} },
+    browse: { pick: async () => { browsed += 1; return '/from-browse' } },
+    pickTimeoutMs: 20,
+    pickTimeoutMessage: '选择目录超时',
+    storage: memoryStorage(),
+  })
+  await withBrowse.chooseWorkspace()
+  assert.equal(browsed, 1, '超时应回落到应用内目录浏览')
+
+  const noBrowse = createWorkspaceBoot({
+    workspaces: { list: { getSnapshot: () => ({ phase: 'ready', items: [] }) }, create: async () => ({ workspaceId: 'x' }) },
+    sessions: { list: { getSnapshot: () => ({ phase: 'ready', byId: {} }) } },
+    uiWorkspace: { pickDirectory: never, startSession: () => {}, openSession: () => {} },
+    pickTimeoutMs: 20,
+    pickTimeoutMessage: '选择目录超时',
+    storage: memoryStorage(),
+  })
+  await assert.rejects(() => noBrowse.chooseWorkspace(), /选择目录超时/, '无 browse 时必须显式报错，不得永久挂起')
 })
 
 test('ensureProductWorkspace：当前会话不在产品工作区才切换；同区不切', async () => {

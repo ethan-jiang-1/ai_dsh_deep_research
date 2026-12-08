@@ -203,7 +203,7 @@ export function RunsView({
                     <Tag tone="neutral">{t('hubVersionBadge', { version: String(run.latestFinalVersion) })}</Tag>
                   )}
                   {isOrphan && (
-                    <span data-testid="hub-orphan-badge"><Tag tone="outline">{t('hubReadonlyArchive')}</Tag></span>
+                    <span data-testid="hub-orphan-badge"><Tag tone="outline">{t(isLiveLocation ? 'hubReadonlyOrphan' : 'hubReadonlyArchive')}</Tag></span>
                   )}
                 </div>
                 {run.error !== undefined && (

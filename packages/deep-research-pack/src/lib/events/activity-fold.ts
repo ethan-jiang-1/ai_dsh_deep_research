@@ -10,6 +10,7 @@
 
 import { argsObjectOf, argValueOf, contentTextParts, readJournalToolEnvelope } from './journal-wire.ts'
 import { translateZh, type PackTranslate } from '../shared/i18n.ts'
+import { stripInlineMarkdown } from '../shared/text-fold.ts'
 
 /** 一条人性化活动行。 */
 export interface ActivityRow {
@@ -36,8 +37,24 @@ function messageTextOf(data: Record<string, unknown> | undefined): string | unde
   const content = msg?.content ?? data?.content
   const parts = contentTextParts(content)
   // G3 同款（RFC cockpit-flow-face）：活动行是"人能读的行"——markdown 源标记（**/`）不出正文。
-  const joined = parts.join(' ').replace(/\*\*/g, '').replace(/`/g, '').trim()
+  const joined = stripInlineMarkdown(parts.join(' ')).trim()
   return joined === '' ? undefined : joined.slice(0, 50)
+}
+
+/** 从 `present` 参数取一个可读目标（路径/标题），取不到返回 null——不伪造对象。 */
+function presentTargetOf(args: unknown): string | null {
+  const direct = argOf(args, 'path') ?? argOf(args, 'file') ?? argOf(args, 'title')
+  if (direct !== undefined && direct.trim() !== '') return direct.trim().slice(-48)
+  const obj = argsObjectOf(args)
+  const list = obj?.deliverables ?? obj?.files ?? obj?.items
+  if (Array.isArray(list)) {
+    for (const item of list) {
+      const rec = argsObjectOf(item)
+      const value = rec?.path ?? rec?.file ?? rec?.title ?? rec?.label
+      if (typeof value === 'string' && value.trim() !== '') return value.trim().slice(-48)
+    }
+  }
+  return null
 }
 
 /** 尾部保留行数（一屏能扫完）。 */
@@ -67,7 +84,12 @@ export function foldActivityRows(events: readonly unknown[], t: PackTranslate = 
         const text = d === '' ? t('activitySpawn', { name: n }) : t('activitySpawnDetail', { name: n, detail: d.slice(0, 30) })
         rows.push({ icon: '👥', text, time: entry.time })
       } else if (entry.name === 'present') {
-        rows.push({ icon: '📦', text: t('activityPresent'), time: entry.time })
+        const target = presentTargetOf(entry.args)
+        rows.push({
+          icon: '📦',
+          text: target === null ? t('activityPresent') : t('activityPresentDetail', { target }),
+          time: entry.time,
+        })
       } else if (entry.name === 'wait_agent') {
         const waiting = t('activityWaiting')
         if (rows.at(-1)?.text !== waiting) rows.push({ icon: '👥', text: waiting, time: entry.time })

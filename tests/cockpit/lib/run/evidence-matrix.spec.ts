@@ -1,7 +1,8 @@
+// 负例留证 2026-12-09：BUG-732——缺口卡被计入证据/占比；红配方：删 isGapCardText 过滤 → 本例红。
 // evidence-matrix 回归 — topics.md × evidence/*.md 解析、矩阵统计与五态降级。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { foldEvidenceMatrix, parseEvidenceMeta, parseTopicsLenses } from '../../../../packages/deep-research-pack/src/lib/run/evidence-matrix.ts'
+import { foldEvidenceMatrix, isGapCardText, parseEvidenceMeta, parseTopicsLenses } from '../../../../packages/deep-research-pack/src/lib/run/evidence-matrix.ts'
 
 const SAMPLE_TOPICS = `# Topics — demo
 
@@ -55,6 +56,22 @@ test('parseTopicsLenses：提取 topic id/标题/role/lenses', () => {
   assert.deepEqual(topics[0]?.lenses, ['arch', 'benchmark'])
   assert.deepEqual(topics[1]?.lenses, ['policy', 'benchmark'])
 })
+
+const CARD_GAP = `---
+source_url: https://example.org/gap
+retrieved_at: 2026-11-26
+quality: D
+found_by: analyst-1
+supports: T1
+lens: arch
+source_tier: primary
+publisher: example.org
+---
+
+# 缺口卡：T1 学术面
+
+> **本卡不承载任何结论。** 它存在的唯一目的是把缺口显式记账。
+`
 
 test('parseEvidenceMeta：提取 8 字段并剥离行尾注释；无 frontmatter 返回 null', () => {
   const meta = parseEvidenceMeta('e1.md', CARD_A)
@@ -110,6 +127,27 @@ test('foldEvidenceMatrix：正常统计覆盖矩阵/质量/信源分布；unread
   })
   assert.equal(partial.state, 'partial')
   assert.equal(partial.invalidCards, 1)
+})
+
+test('BUG-732 缺口卡：不计入 validCards/byTier/cells/占比，显式记 gapCards', () => {
+  assert.equal(isGapCardText(CARD_GAP), true)
+  assert.equal(isGapCardText(CARD_A), false)
+  const matrix = foldEvidenceMatrix({
+    topicsState: 'ok',
+    topicsText: SAMPLE_TOPICS,
+    evidenceState: 'ok',
+    cards: [
+      { name: 'e1.md', state: 'ok', text: CARD_A },
+      { name: 'gap.md', state: 'ok', text: CARD_GAP },
+    ],
+  })
+  assert.equal(matrix.validCards, 1, '缺口卡不得冒充有效证据')
+  assert.equal(matrix.gapCards, 1)
+  assert.equal(matrix.invalidCards, 0)
+  assert.equal(matrix.byTier.primary, 1, '缺口卡不得抬高 primary 计数')
+  assert.equal(matrix.byQuality.D, 0, '缺口卡不得抬高质量分布')
+  assert.equal(matrix.cells.T1?.arch, 1, '缺口卡不得计入矩阵命中')
+  assert.deepEqual(matrix.cards?.map(c => c.file), ['e1.md'])
 })
 
 test('EXP-032/033 evidence-matrix：支持 */+ 列表/大写 Lenses/HTML 注释遮罩，引号内 # 不截断 URL，缺 frontmatter 卡不计 validCards', () => {

@@ -12,7 +12,7 @@ import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { deriveAnchors, foldHitlPending, type HitlState } from '../../lib/events/hitl-fold.ts'
 import { deriveSteps, latestRunVersion, type RunStepInputs } from '../../lib/run/run-fold.ts'
 import { assertNever, artifactBodyIssueOf, readArtifact, readStateOf, type StatusReads } from '../../lib/run/artifact-read.ts'
-import { foldEvidenceMatrix, type EvidenceCardSample } from '../../lib/run/evidence-matrix.ts'
+import { foldEvidenceMatrix, isGapCardText, type EvidenceCardSample } from '../../lib/run/evidence-matrix.ts'
 import { readProtocolContract } from '../../lib/run/protocol-fold.ts'
 import { hasBodyText, isEvidenceCard, isEvidenceCardName, questionBodyLineOf } from '../../lib/run/artifact-content.ts'
 import { foldActivityRows, type ActivityRow } from '../../lib/events/activity-fold.ts'
@@ -52,6 +52,7 @@ export interface StatusFeed {
   readonly reviewDetail: string | null
   /** 首次扫描是否已落定；未落定不把「还没读到」显示成「读取失败」。 */
   readonly scanSettled: boolean
+  readonly scanStarted: boolean
   /** 人工点击「重试」后扫描正在进行中（防止快速结束/结果不变时看似无响应）。 */
   readonly retrying: boolean
   /** 最近一次人工重试的完成结论（checked / failed / null）。 */
@@ -83,7 +84,7 @@ export function useStatusFeed(props: ResearchStatusTabProps): StatusFeed {
   const [state, dispatch] = useReducer(reduceStatusFeed, INITIAL_STATUS_FEED_STATE)
   const {
     hitl, journalEvents, face: rawFace, unbound, trust, journalSeen, receiptDelivery, receiptDangling,
-    kickoffHold, error, reads, reviewVerdict, reviewDetail, scanSettled, retrying, retryFeedback, memberSummaries,
+    kickoffHold, error, reads, reviewVerdict, reviewDetail, scanSettled, scanStarted, retrying, retryFeedback, memberSummaries,
   } = state
   // 时间推进面（BUG-351）：静默阈值必须能在观察期间跨过，不能把 now 冻在 memo 里。
   const [nowTick, setNowTick] = useState(() => Date.now())
@@ -265,7 +266,7 @@ export function useStatusFeed(props: ResearchStatusTabProps): StatusFeed {
         const evidenceSamples: EvidenceCardSample[] = []
         for (const { entry, card } of cardReads) {
           evidenceSamples.push({ name: entry.name, state: card.state, text: card.text })
-          if (card.state === 'ok' && card.text !== null && isEvidenceCard(card.text)) evidenceCount += 1
+          if (card.state === 'ok' && card.text !== null && isEvidenceCard(card.text) && !isGapCardText(card.text)) evidenceCount += 1
           else if (card.state === 'unreadable' || card.state === 'invalid') evidenceUnreadableCount += 1
           else evidenceEmptyCount += 1
         }
@@ -462,7 +463,7 @@ export function useStatusFeed(props: ResearchStatusTabProps): StatusFeed {
 
   return {
     rows, hitl, journalEvents, face, unbound, trust, journalSeen, kickoffHold, error, reads,
-    reviewVerdict, reviewDetail, scanSettled, retrying, retryFeedback, retry,
+    reviewVerdict, reviewDetail, scanSettled, scanStarted, retrying, retryFeedback, retry,
     memberSummaries, team, members, delivery, streamFailure, anchors, health, versionFace, receiptDangling,
   }
 }

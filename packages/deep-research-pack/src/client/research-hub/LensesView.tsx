@@ -84,6 +84,7 @@ export function LensesView({ onDraftWithLens, t }: LensesViewProps): ReactNode {
                   <Button
                     variant="outline"
                     size="sm"
+                    aria-label={`${t('hubLensApply')}: ${name}`}
                     onClick={() => { onDraftWithLens(t('hubLensPrompt', { name, id: lens.id })) }}
                   >
                     {t('hubLensApply')}

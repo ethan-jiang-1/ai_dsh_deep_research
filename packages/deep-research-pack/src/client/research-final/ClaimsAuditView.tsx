@@ -11,6 +11,7 @@ import {
   type ClaimRiskFilter,
 } from '../../lib/run/evidence-preview.ts'
 import css from './ResearchFinalTab.module.css'
+import { stripInlineMarkdown } from '../../lib/shared/text-fold.ts'
 
 const STATUS_TONE: Record<ClaimVerdictStatus, TagTone> = {
   supported: 'success',
@@ -158,7 +159,7 @@ export function ClaimsAuditView(props: {
             </div>
             <div className={css.claimText}>{row.text}</div>
             {row.reason !== null && <div className={css.claimReason}>{row.reason}</div>}
-            {row.quote !== null && <blockquote className={css.claimQuote}>{row.quote}</blockquote>}
+            {row.quote !== null && <blockquote className={css.claimQuote}>{stripInlineMarkdown(row.quote)}</blockquote>}
             {(row.evidence.length > 0 || draftPrompt !== null) && (
               <div className={css.claimActionsRow}>
                 {row.evidence.length > 0 && (

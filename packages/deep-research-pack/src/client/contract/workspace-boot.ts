@@ -45,6 +45,10 @@ export interface WorkspaceBootDeps {
   readonly storage?: Pick<Storage, 'getItem' | 'setItem'>
   /** 可选：browse 能力下的目录浏览（缺省 = 只有 native 一条路）。 */
   readonly browse?: WorkspaceDirectoryBrowse
+  /** native picker 等待上限（毫秒；缺省 8000）。超时视为 unavailable：有 browse 就开 browse，否则显式报错。 */
+  readonly pickTimeoutMs?: number
+  /** 超时错误的人话文案（由装配层传入 t(...)）。 */
+  readonly pickTimeoutMessage?: string
 }
 
 /** 等列表就绪（pending → ready）；超时返回当前快照（不抛——调用方用快照继续）。 */
@@ -61,17 +65,26 @@ export async function waitReady<T extends { readonly phase: 'pending' | 'ready' 
 }
 
 /** 建启动期动作：chooseWorkspace（首屏选目录）/ ensureProductWorkspace（恢复记忆）/ workspaceOf（卡片路径）。 */
-export function createWorkspaceBoot({ workspaces, sessions, uiWorkspace, storage = localStorage, browse }: WorkspaceBootDeps) {
+export function createWorkspaceBoot({ workspaces, sessions, uiWorkspace, storage = localStorage, browse, pickTimeoutMs = 8_000, pickTimeoutMessage = '' }: WorkspaceBootDeps) {
   /**
    * 取一个目录：native 文件框优先；只有「宿主只提供 browse 能力」这一种失败退回包内浏览弹窗，
    * 其它失败原样上抛（BUG-644：不把权限/网络错误伪装成可浏览）。
    */
   const pickDirectoryPath = async (): Promise<string | null> => {
+    const timeoutError = new Error(pickTimeoutMessage)
+    timeoutError.name = 'DirectoryPickTimeoutError'
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const timeout = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => { reject(timeoutError) }, pickTimeoutMs)
+    })
     try {
-      return await uiWorkspace.pickDirectory()
+      return await Promise.race([uiWorkspace.pickDirectory(), timeout])
     } catch (cause) {
-      if (browse === undefined || !isNativePickUnavailable(cause)) throw cause
-      return await browse.pick()
+      // BUG-738：native 宣称可用但不回包时不能永久挂起——超时按 unavailable 处理走 browse，否则显式报错。
+      if (browse !== undefined && (isNativePickUnavailable(cause) || cause === timeoutError)) return await browse.pick()
+      throw cause
+    } finally {
+      if (timer !== undefined) clearTimeout(timer)
     }
   }
 

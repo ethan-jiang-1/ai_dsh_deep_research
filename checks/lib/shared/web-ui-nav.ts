@@ -528,11 +528,11 @@ export async function dismissPreviewNotice(page: NavPage): Promise<'absent' | 'u
 // 产品标题随 locale 变（zh 是主语言，en 是默认浏览器语言）；冒烟断言不能只认中文，
 // 否则 i18n 一改就假红。正文内容不在本表内（研究面板文案仍以中文为主）。
 export const TAB_TEXT: { [K in 'status' | 'statusPending' | 'config' | 'graph' | 'final']: RegExp } & Record<string, RegExp | undefined> = {
-  status: /研究状态|Research Status/,
+  status: /研究状态|Research Status|Status/,
   statusPending: /(?:研究)?状态 · (?:⏳ 等你拍板|待拍板)|(?:Research Status · ⏳ Waiting for you|Status · (?:Needs input|Input))/,
   config: /研究配置|Research Config/,
   graph: /研究图谱|Research Graph/,
-  final: /终稿|Final report/,
+  final: /终稿|Final report|Report/,
 }
 
 /** 文本里页签标题/正文起点（中英任一）；找不到 = -1（调用方决定回落语义）。 */

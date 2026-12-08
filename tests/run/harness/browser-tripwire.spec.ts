@@ -1,3 +1,4 @@
+// 负例留证 2026-12-09：BUG-757 / BUG-727——页面注入脚本引用 tsx 的 __name；红配方：在 pinnedDateProxyScript 里注入 __name 或删 vm 断言 → 本例红。
 // browser-tripwire.spec.ts — DSH 0.2.2 浏览器四重控制台绊线、固定日历时钟与 Electron 拖拽区几何神谕回归（keyless）。
 // 负例留证 2026-12-07：收口 DSH 0.2.2 五件套 Batch 1——红配方：
 //   ① 从 BROWSER_CONSOLE_TRIPWIRE_RE 去掉 `web boot: warning` → 可选插件静默失活用例红；
@@ -5,11 +6,13 @@
 //   ③ 去掉覆盖在 drag 带上的 no-drag 盒 → isDraggableAt 控件防吞噬用例红。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
+import { createContext, runInContext } from 'node:vm'
 import {
   DEFAULT_BROWSER_CLOCK_EPOCH_MS,
   createConsoleTripwire,
   installPinnedDateProxy,
   isConsoleTripwireWarning,
+  pinnedDateProxyScript,
 } from '../../../checks/lib/harness/browser-tripwire.ts'
 import { isDraggableAt } from '../../../vendor/dsh/packages/client/web/src/window-drag/regions.ts'
 
@@ -65,6 +68,18 @@ test('installPinnedDateProxy：平移默认日历时间且保留显式时间戳�
   } finally {
     globalThis.Date = OriginalDate
   }
+})
+
+test('pinnedDateProxyScript：页面注入脚本不得含 tsx keepNames 的 __name，且能在独立上下文安装时间代理（BUG-757）', () => {
+  const offset = DEFAULT_BROWSER_CLOCK_EPOCH_MS - Date.now()
+  const script = pinnedDateProxyScript(offset)
+  assert.doesNotMatch(script, /__name/, '页面字符串脚本不得引用 tsx/esbuild 的 __name helper')
+  const context = createContext({})
+  runInContext(script, context)
+  const now = runInContext('Date.now()', context) as number
+  assert.ok(Math.abs(now - DEFAULT_BROWSER_CLOCK_EPOCH_MS) < 5_000, '字符串脚本应把 Date.now() 平移到固定基准')
+  const explicit = runInContext('new Date(1700000000000).getTime()', context) as number
+  assert.equal(explicit, 1_700_000_000_000, '显式时间戳构造不得被平移')
 })
 
 test('window-drag/regions isDraggableAt：拖拽带默认吞点击，显式 no-drag 浮层/控件胜出（DOM 序）', () => {

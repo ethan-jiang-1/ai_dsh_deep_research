@@ -287,6 +287,7 @@ export function attentionOf(
   now: number,
   thresholds: AttentionThresholds = DEFAULT_ATTENTION_THRESHOLDS,
   t: PackTranslate = translateZh,
+  options?: { readonly delivered?: boolean },
 ): readonly AttentionItem[] {
   const list = asTasks(tasks)
   const unassignedMs = thresholds.unassignedMs ?? DEFAULT_ATTENTION_THRESHOLDS.unassignedMs ?? 0
@@ -363,7 +364,8 @@ export function attentionOf(
   }
 
   items.sort((left, right) => SEVERITY_RANK[left.severity] - SEVERITY_RANK[right.severity])
-  return items
+  // 已交付 run 的 Team task 遗留 in_progress 不是「当前阻塞」：不得继续弹「需要你注意」（BUG-729）。
+  return options?.delivered === true ? [] : items
 }
 
 /**

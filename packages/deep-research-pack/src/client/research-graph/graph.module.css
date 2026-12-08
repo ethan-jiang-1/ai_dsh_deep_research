@@ -57,6 +57,13 @@
   margin: 0 auto;
 }
 
+/* BUG-730：compact 画布按容器宽度缩放（viewBox 保持比例），8 并行节点不会把根节点挤出可视区。 */
+.dagWrap[data-dag-mode='compact'] .dagSvg {
+  width: 100%;
+  height: auto;
+  min-width: 0;
+}
+
 .dagNode {
   cursor: pointer;
 }

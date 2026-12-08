@@ -57,7 +57,7 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
   const inputActions = props.inputActions
   const currentDraft = useOptionalDraft(props)
   const {
-    rows, hitl, face, unbound, trust, kickoffHold, error, reads, reviewVerdict, scanSettled, retrying, retryFeedback, retry,
+    rows, hitl, face, unbound, trust, kickoffHold, error, reads, reviewVerdict, scanSettled, scanStarted, retrying, retryFeedback, retry,
     memberSummaries, members, delivery, streamFailure, anchors, health, versionFace, receiptDangling,
   } = useStatusFeed(props)
   const [subView, setSubView] = useState<StatusSubView>('overview')
@@ -119,6 +119,8 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
           ? { kind: 'ok', line: face.questionLine }
           : { kind: 'absent' }
       if (kickoffHold) return deriveBusinessBrief({ kind: 'kickoff-hold', hitl: hitlInput, question: questionInput }, props.t)
+      // 首帧尚未落定：不得把「还没读到」渲染成「尚未确认」（BUG-728）。
+      if (scanStarted && !scanSettled && face === null) return deriveBusinessBrief({ kind: 'loading', hitl: hitlInput, question: questionInput }, props.t)
       if (trust.kind !== 'bound') return deriveBusinessBrief({ kind: 'unbound', hitl: hitlInput, question: questionInput }, props.t)
       if (scanSettled && reads.bundle !== 'ok') {
         return deriveBusinessBrief({
@@ -151,7 +153,7 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
         openItems: [],
       }, props.t)
     },
-    [trust, kickoffHold, hitl.pending, pendingAnchor, face, currentStep, delivery, reads, reviewVerdict, scanSettled, props.t],
+    [trust, kickoffHold, hitl.pending, pendingAnchor, face, currentStep, delivery, reads, reviewVerdict, scanSettled, scanStarted, props.t],
   )
 
   const focusPhase: FocusPhase = (() => {
@@ -272,6 +274,7 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
             onRegisterRefresh: registerGraphRefresh,
             focusNodeId: graphFocus.nodeId,
             focusRevision: graphFocus.seq,
+            delivered: delivery !== null,
           }) ?? null}
         </div>
       ) : (

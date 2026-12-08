@@ -189,7 +189,7 @@ export function SidebarBrowserSections({
                     >
                       <div className={css.hitlTop}>
                         <StateDot state="warning" size={8} />
-                        <span className={css.hitlTitle}>{item.title}</span>
+                        <span className={css.hitlTitle} title={item.title}>{item.title}</span>
                         {renderPinGlyph(item.pinned)}
                         <span className={css.rowActions}>{menu}</span>
                       </div>
@@ -218,7 +218,7 @@ export function SidebarBrowserSections({
                   >
                     <span className={css.runningDotWrap}><StateDot state={dotState} size={8} /></span>
                     <span className={css.runningBody}>
-                      <div className={css.runningTitle}>{item.title}</div>
+                      <div className={css.runningTitle} title={item.title}>{item.title}</div>
                       <div className={cx(css.runningSub, !isLiveRunning && css.pausedSub)}>{activeNoteOf(proj, isLiveRunning, t)}</div>
                     </span>
                     {renderPinGlyph(item.pinned)}
@@ -262,7 +262,7 @@ export function SidebarBrowserSections({
                       onKeyDown={(e) => { onKeyActivate(e, () => { onOpenReport(item) }) }}
                     >
                       <span className={css.rowLead} aria-hidden="true"><IconDeliverDocRegular size={14} /></span>
-                      <span className={css.rowTitle}>{item.title}</span>
+                      <span className={css.rowTitle} title={item.title}>{item.title}</span>
                       {renderPinGlyph(item.pinned)}
                       {relTime !== '' && <span className={css.rowTime}>{relTime}</span>}
                       <span className={css.rowActions}>{renderMenu(item, 'delivered')}</span>
@@ -319,7 +319,7 @@ export function SidebarBrowserSections({
                         onKeyDown={(e) => { onKeyActivate(e, () => { onOpenChat(item.id) }) }}
                       >
                         <span className={cx(css.rowLead, css.otherLead)} aria-hidden="true"><IconNewChatOutlineRegular size={13} /></span>
-                        <span className={css.rowTitle}>{item.title}</span>
+                        <span className={css.rowTitle} title={item.title}>{item.title}</span>
                         {renderPinGlyph(item.pinned)}
                         {relTime !== '' && <span className={css.rowTime}>{relTime}</span>}
                         <span className={css.rowActions}>
@@ -376,7 +376,7 @@ export function SidebarBrowserSections({
                   className={cx(css.itemRow, css.otherRow)}
                 >
                   <span className={cx(css.rowLead, css.otherLead)} aria-hidden="true"><IconArchiveOutlineRegular size={13} /></span>
-                  <span className={css.rowTitle}>{item.title}</span>
+                  <span className={css.rowTitle} title={item.title}>{item.title}</span>
                   {canRestore && (
                     <button
                       type="button"
