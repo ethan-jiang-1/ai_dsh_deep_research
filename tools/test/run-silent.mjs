@@ -3,7 +3,7 @@
 // 消费 checks/lib/test-infra/run-silent-core.mjs；支持默认全量（test:spec + test:checks）与按文件列表窄跑。
 
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { evaluateSilentRun } from '../../checks/lib/test-infra/run-silent-core.mjs';
@@ -54,8 +54,26 @@ function runNodeTest({ files, withCssHelpers, namePattern }) {
   return spawnSync(process.execPath, args, { cwd: ROOT, env, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
 }
 
+function runVitest({ files, project, namePattern }) {
+  const args = ['exec', 'vitest', 'run'];
+  if (project) args.push('--project', project);
+  if (namePattern) args.push('-t', namePattern);
+  args.push(...files);
+  return spawnSync('pnpm', args, {
+    cwd: ROOT,
+    env: { ...process.env, NO_COLOR: '1' },
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
+  });
+}
+
 function runPnpmStep(script) {
-  return spawnSync('pnpm', [script], { cwd: ROOT, env: process.env, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  return spawnSync('pnpm', [script], {
+    cwd: ROOT,
+    env: { ...process.env, NO_COLOR: '1' },
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
+  });
 }
 
 function main() {
@@ -70,20 +88,39 @@ function main() {
       console.error('run-silent: 未传入测试文件路径');
       process.exit(2);
     }
-    const needCss = args.files.some((f) => f.includes('cockpit') || f.includes('.spec.mjs'));
-    const r = runNodeTest({ files: args.files, withCssHelpers: needCss, namePattern: args.namePattern });
-    chunks.push(r.stdout ?? '', r.stderr ?? '');
-    finalExit = r.status ?? 1;
+    const mjsFiles = args.files.filter((f) => f.endsWith('.mjs'));
+    const tsFiles = args.files.filter((f) => /\.(?:ts|tsx)$/.test(f));
+    if (mjsFiles.length > 0) {
+      const needCss = mjsFiles.some((f) => f.includes('cockpit') || f.includes('.spec.mjs'));
+      const r = runNodeTest({ files: mjsFiles, withCssHelpers: needCss, namePattern: args.namePattern });
+      chunks.push(r.stdout ?? '', r.stderr ?? '');
+      if ((r.status ?? 1) !== 0) finalExit = r.status ?? 1;
+    }
+    if (tsFiles.length > 0 && finalExit === 0) {
+      const r = runVitest({ files: tsFiles, project: undefined, namePattern: args.namePattern });
+      chunks.push(r.stdout ?? '', r.stderr ?? '');
+      if ((r.status ?? 1) !== 0) finalExit = r.status ?? 1;
+    }
   } else {
+    const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
     const steps = args.onlyMode === 'spec' ? ['test:spec'] : args.onlyMode === 'checks' ? ['test:checks'] : ['test:spec', 'test:checks'];
     for (const step of steps) {
+      const scriptText = String(pkg.scripts?.[step] ?? '');
       if (args.namePattern) {
-        const globs = step === 'test:spec'
-          ? ['tests/run/**/*.spec.mjs', 'tests/cockpit/**/*.spec.mjs', 'tests/pack/**/*.spec.mjs', 'tests/contracts/**/*.spec.mjs']
-          : ['tests/checks/*/*.test.mjs'];
-        const r = runNodeTest({ files: globs, withCssHelpers: step === 'test:spec', namePattern: args.namePattern });
-        chunks.push(r.stdout ?? '', r.stderr ?? '');
-        if ((r.status ?? 1) !== 0) { finalExit = r.status ?? 1; break; }
+        if (scriptText.includes('vitest')) {
+          const project = step === 'test:spec' ? 'spec' : 'checks';
+          const r = runVitest({ files: [], project, namePattern: args.namePattern });
+          chunks.push(r.stdout ?? '', r.stderr ?? '');
+          if ((r.status ?? 1) !== 0) { finalExit = r.status ?? 1; break; }
+        }
+        if (scriptText.includes('--test')) {
+          const globs = step === 'test:spec'
+            ? ['tests/run/**/*.spec.mjs', 'tests/cockpit/**/*.spec.mjs', 'tests/pack/**/*.spec.mjs', 'tests/contracts/**/*.spec.mjs']
+            : ['tests/checks/*/*.test.mjs'];
+          const r = runNodeTest({ files: globs, withCssHelpers: step === 'test:spec', namePattern: args.namePattern });
+          chunks.push(r.stdout ?? '', r.stderr ?? '');
+          if ((r.status ?? 1) !== 0) { finalExit = r.status ?? 1; break; }
+        }
       } else {
         const r = runPnpmStep(step);
         chunks.push(r.stdout ?? '', r.stderr ?? '');

@@ -37,7 +37,7 @@ const walkTests = (dir, rel = '') => {
     if (ent.name === 'fixtures' || ent.name === '_tmp' || ent.name === 'node_modules') continue;
     const r = rel === '' ? ent.name : `${rel}/${ent.name}`;
     if (ent.isDirectory()) out.push(...walkTests(join(dir, ent.name), r));
-    else if (ent.name.endsWith('.spec.mjs') || (r.startsWith('checks/') && ent.name.endsWith('.test.mjs'))) out.push(r);
+    else if (/\.spec\.(?:mjs|ts|tsx)$/.test(ent.name) || (r.startsWith('checks/') && /\.test\.(?:mjs|ts)$/.test(ent.name))) out.push(r);
   }
   return out;
 };
@@ -46,14 +46,14 @@ const files = walkTests(TESTS);
 // 提及级豁免（合法文本消费者，逐件带理由；②解析级与③闭包图**不豁免**——豁免的只是
 // "文本里出现密钥名"，执行面零豁免：真去读密钥环境变量/文件照样红）。
 const MENTION_EXEMPT = {
-  'deploy-bin.spec.mjs': '密钥名文本契约——钉部署脚本安全边界，判据本身含密钥名',
-  'env-credentials.spec.mjs': '清洗谓词契约——判据本身含密钥名（字面量假值；不读真实环境/凭据，env 注入直测）',
-  'smoke-contract.test.mjs': '真模型档 closed set 契约——.credentials.yaml 是判据本身',
-  'model-workflow.test.mjs': '真模型 CI 通道契约——DEEPSEEK_API_KEY 是 workflow 文本判据，不读真实环境/凭据',
-  'credentials-status.spec.mjs': '凭据分层契约——判据本身含密钥名/文件名；用临时目录，不读真实凭据',
-  'test-surface.test.mjs': '覆盖边界登记——SMOKE_ONLY 的键就是 lib 模块名（playwright/zstd-read 等），判据必须写出这些名字；本文件不 import 它们',
-  'browser-cache.spec.mjs': '缓存目录名含 ms-playwright（平台缺省路径就是判据）；纯路径函数，不启动浏览器、不 spawn',
-  'run-e2e.spec.mjs': '凭据来源契约——候选序判据本身含密钥文件名（.credentials.yaml）；纯路径函数，不读真实凭据、不 spawn',
+  'deploy-bin.spec': '密钥名文本契约——钉部署脚本安全边界，判据本身含密钥名',
+  'env-credentials.spec': '清洗谓词契约——判据本身含密钥名（字面量假值；不读真实环境/凭据，env 注入直测）',
+  'smoke-contract.test': '真模型档 closed set 契约——.credentials.yaml 是判据本身',
+  'model-workflow.test': '真模型 CI 通道契约——DEEPSEEK_API_KEY 是 workflow 文本判据，不读真实环境/凭据',
+  'credentials-status.spec': '凭据分层契约——判据本身含密钥名/文件名；用临时目录，不读真实凭据',
+  'test-surface.test': '覆盖边界登记——SMOKE_ONLY 的键就是 lib 模块名（playwright/zstd-read 等），判据必须写出这些名字；本文件不 import 它们',
+  'browser-cache.spec': '缓存目录名含 ms-playwright（平台缺省路径就是判据）；纯路径函数，不启动浏览器、不 spawn',
+  'run-e2e.spec': '凭据来源契约——候选序判据本身含密钥文件名（.credentials.yaml）；纯路径函数，不读真实凭据、不 spawn',
 };
 
 test('① 回归层禁物：任意提及级（子进程 import / 浏览器 / 密钥名）', () => {
@@ -65,7 +65,8 @@ test('① 回归层禁物：任意提及级（子进程 import / 浏览器 / 密
   const offenders = [];
   for (const f of files) {
     if (resolve(join(TESTS, f)) === SELF) continue; // 本文件必然点名禁物
-    if (MENTION_EXEMPT[f.split('/').at(-1)]) continue; // 合法文本消费者（见上表）；执行面归②③
+    const stem = (f.split('/').at(-1) ?? '').replace(/\.(?:mjs|ts|tsx)$/, '');
+    if (Object.hasOwn(MENTION_EXEMPT, stem)) continue; // 合法文本消费者（见上表）；执行面归②③
     const src = readFileSync(join(TESTS, f), 'utf8');
     for (const { pattern, why } of forbidden) {
       if (pattern.test(src)) offenders.push(`${f} → ${why}`);

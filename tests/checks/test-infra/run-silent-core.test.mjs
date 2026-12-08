@@ -53,7 +53,7 @@ test('run-silent-core: 拦截 skipped > 0 与无汇总文本输出（即使含 P
 
   const fakePassRes = evaluateSilentRun({ exitCode: 0, output: 'All PASS ok\n' });
   assert.equal(fakePassRes.ok, false);
-  assert.match(fakePassRes.summaryLine, /未解析到 node:test 汇总/);
+  assert.match(fakePassRes.summaryLine, /未解析到测试汇总/);
 });
 
 test('run-silent-core: 聚合多轮 spec/checks 输出并产出单行 PASS 摘要', () => {
@@ -80,4 +80,46 @@ test('run-silent-core: 聚合多轮 spec/checks 输出并产出单行 PASS 摘�
   const evalRes = evaluateSilentRun({ exitCode: 0, output: combined, label: 'suite' });
   assert.equal(evalRes.ok, true);
   assert.equal(evalRes.summaryLine, `PASS suite: ${parsed.executedTests} tests executed, 0 failed, 0 skipped (0.80s)`);
+});
+
+test('run-silent-core: 解析 Vitest 输出（含 ANSI、mixed node:test + Vitest、failed/skipped/todo/no tests 必红）', () => {
+  const nPassed = 12;
+  const nTotal = 5 + nPassed;
+  const vitestPass = [
+    ' \u001b[32m✓\u001b[39m spec tests/pack/foo.spec.ts (2' + ' tests) 14ms',
+    ' \u001b[2mTest Files\u001b[22m  \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m \u001b[90m(1)\u001b[39m',
+    `      \u001b[2mTests\u001b[22m  \u001b[1m\u001b[32m${nPassed} passed\u001b[39m\u001b[22m \u001b[90m(${nPassed})\u001b[39m`,
+    '   \u001b[2mDuration\u001b[22m  1.25s (transform 100ms, setup 0ms, import 200ms, tests 14ms, environment 0ms)',
+  ].join('\n');
+  const passRes = evaluateSilentRun({ exitCode: 0, output: vitestPass, label: 'vitest-ok' });
+  assert.equal(passRes.ok, true);
+  assert.equal(passRes.executedTests, nPassed);
+  assert.equal(passRes.format, 'vitest');
+  assert.equal(passRes.summaryLine, `PASS vitest-ok: ${nPassed} ` + 'tests executed, 0 failed, 0 skipped (1.25s)');
+
+  const mixed = [
+    'ℹ tests 5',
+    'ℹ pass 5',
+    'ℹ fail 0',
+    'ℹ cancelled 0',
+    'ℹ skipped 0',
+    'ℹ todo 0',
+    'ℹ duration_ms 250',
+    vitestPass,
+  ].join('\n');
+  const mixRes = evaluateSilentRun({ exitCode: 0, output: mixed, label: 'mixed' });
+  assert.equal(mixRes.ok, true);
+  assert.equal(mixRes.format, 'mixed');
+  assert.equal(mixRes.executedTests, nTotal);
+  assert.equal(mixRes.summaryLine, `PASS mixed: ${nTotal} ` + 'tests executed, 0 failed, 0 skipped (1.50s)');
+
+  for (const [label, out] of [
+    ['vitest-no-tests', ' Test Files  1 failed (1)\n      Tests  no tests\n   Duration  450ms\n'],
+    ['vitest-skipped', ' Test Files  1 passed (1)\n      Tests  10 passed | 1 skipped (11)\n   Duration  500ms\n'],
+    ['vitest-todo', ' Test Files  1 passed (1)\n      Tests  10 passed | 1 todo (11)\n   Duration  500ms\n'],
+    ['vitest-failed', ' Test Files  1 failed (1)\n      Tests  1 failed | 10 passed (11)\n   Duration  500ms\n'],
+  ]) {
+    const res = evaluateSilentRun({ exitCode: 0, output: out, label });
+    assert.equal(res.ok, false, `${label} 即使 exit 0 也必须判红`);
+  }
 });

@@ -14,19 +14,42 @@ function walkTestFiles(dir, out = []) {
     if (ent.name === 'fixtures' || ent.name === '_tmp' || ent.name === 'node_modules') continue;
     const p = join(dir, ent.name);
     if (ent.isDirectory()) walkTestFiles(p, out);
-    else if (/\.(?:spec|test)\.mjs$/.test(ent.name)) out.push(relative(ROOT, p).replaceAll('\\', '/'));
+    else if (/\.(?:spec\.(?:mjs|ts|tsx)|test\.(?:mjs|ts))$/.test(ent.name)) out.push(relative(ROOT, p).replaceAll('\\', '/'));
   }
   return out;
 }
 
+function escapeRegex(s) {
+  return s.replace(/[.+^${}()|[\]\\]/g, '\\$&');
+}
+
 function patternToRegex(glob) {
-  const rx = glob
-    .replace(/[.+^${}()|[\]\\]/g, '\\$&')
-    .replace(/\*\*\//g, '\u0000')
-    .replace(/\*\*/g, '\u0001')
-    .replace(/\*/g, '[^/]*')
-    .replaceAll('\u0000', '(?:.*/)?')
-    .replaceAll('\u0001', '.*');
+  let rx = '';
+  for (let i = 0; i < glob.length; ) {
+    if (glob.startsWith('**/', i)) {
+      rx += '(?:.*/)?';
+      i += 3;
+    } else if (glob.startsWith('**', i)) {
+      rx += '.*';
+      i += 2;
+    } else if (glob[i] === '*') {
+      rx += '[^/]*';
+      i += 1;
+    } else if (glob[i] === '{') {
+      const close = glob.indexOf('}', i + 1);
+      if (close !== -1) {
+        const alts = glob.slice(i + 1, close).split(',').map((part) => escapeRegex(part).replaceAll('*', '[^/]*'));
+        rx += `(?:${alts.join('|')})`;
+        i = close + 1;
+        continue;
+      }
+      rx += '\\{';
+      i += 1;
+    } else {
+      rx += escapeRegex(glob[i]);
+      i += 1;
+    }
+  }
   return new RegExp(`^${rx}$`);
 }
 
@@ -64,7 +87,10 @@ function main() {
     }
   }
   if (resolvedTests.size === 0) {
-    resolvedTests.add('tests/checks/harness/change-scope-route.test.mjs');
+    const fallback = existingSet.has('tests/checks/harness/change-scope-route.test.ts')
+      ? 'tests/checks/harness/change-scope-route.test.ts'
+      : 'tests/checks/harness/change-scope-route.test.mjs';
+    resolvedTests.add(fallback);
   }
 
   console.log(`MODE=${plan.mode}`);

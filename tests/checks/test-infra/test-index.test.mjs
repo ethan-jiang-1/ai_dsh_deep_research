@@ -27,7 +27,7 @@ function tsxClientImporters() {
       if (['fixtures', '_tmp', 'node_modules'].includes(ent.name)) continue
       const p = join(dir, ent.name)
       if (ent.isDirectory()) { walk(p); continue }
-      if (!/\.(spec|test)\.mjs$/.test(ent.name)) continue
+      if (!/\.(?:spec\.(?:mjs|ts|tsx)|test\.(?:mjs|ts))$/.test(ent.name)) continue
       const { imports } = parseKeylessImports(readFileSync(p, 'utf8'), p)
       for (const { specifier } of imports) {
         const target = localImportPath(p, specifier)

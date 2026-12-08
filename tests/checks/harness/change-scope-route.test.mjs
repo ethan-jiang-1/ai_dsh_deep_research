@@ -104,7 +104,10 @@ test('EXP-003 change-scope-route: notes/** 带齐 note-owner 与 note-seal；pac
   assert.ok(notePlan.verifyGates.includes('note-owner'), 'notes/** 改动须触发 note-owner');
   assert.ok(notePlan.verifyGates.includes('note-seal'), 'notes/** 改动须触发 note-seal');
   const scriptPlan = routePreCommitScope(['packages/deep-research-pack/scripts/doctor.mjs']);
-  assert.ok(scriptPlan.testPatterns.includes('tests/pack/scripts/*.spec.mjs'), 'pack scripts/** 须路由 tests/pack/scripts/*.spec.mjs');
+  assert.ok(
+    scriptPlan.testPatterns.some((p) => p.startsWith('tests/pack/scripts/*.spec.')),
+    'pack scripts/** 须路由 tests/pack/scripts/*.spec.*',
+  );
 });
 
 test('change-scope-route: 改 packages/deep-research-pack/src/** 在 pre-commit 自动带 semantic-guardrails，其他面不误拉', () => {
@@ -176,14 +179,33 @@ test('change-scope-route: ALWAYS_VERIFY_GATES 常驻包含 vendor-pin 与 vendor
   }
 });
 
-test('change-scope-route: 改 src/client/** 必须路由嵌套子目录 tests/cockpit/client/**/*.spec.mjs 与 pack-deps 门禁', () => {
+test('change-scope-route: 改 src/client/** 必须路由嵌套子目录 tests/cockpit/client/**/*.spec.{mjs,ts,tsx} 与 pack-deps 门禁', () => {
   const plan = routePreCommitScope(['packages/deep-research-pack/src/client/research-final/BriefView.tsx']);
   assert.ok(plan.verifyGates.includes('pack-deps'), 'pack 改动必须路由 pack-deps 门禁');
   assert.ok(
-    plan.testPatterns.includes('tests/cockpit/client/**/*.spec.mjs'),
+    plan.testPatterns.includes('tests/cockpit/client/**/*.spec.{mjs,ts,tsx}'),
     `client 改动必须路由嵌套子目录 glob，当前=${JSON.stringify(plan.testPatterns)}`,
   );
   assert.equal(plan.testPatterns.includes('tests/cockpit/client/*.spec.mjs'), false, '禁止单星 glob 漏跑子目录测试');
+  assert.equal(plan.testPatterns.includes('tests/cockpit/client/*.spec.{mjs,ts,tsx}'), false, '禁止单星 glob 漏跑子目录测试');
+});
+
+test('change-scope-route: 过渡期 existingFiles 含 .ts/.tsx 时自动解析到 TS 测试且保留排除逻辑', () => {
+  const existing = new Set([
+    'tests/checks/repo/docs-consistency.test.ts',
+    'tests/checks/repo/navigability-contract.test.ts',
+    'tests/checks/repo/docs-reference.test.ts',
+    'tests/checks/shared/runtime-layout.test.ts',
+    'tests/pack/doctor.spec.ts',
+    'tests/vendor/export-shape.vendor.spec.ts',
+    'tests/checks/repo/test-placement.test.ts',
+    'tests/checks/repo/no-unknown-casts.test.ts',
+  ]);
+  const docPlan = routePreCommitScope(['docs/policy.md'], { existingFiles: existing });
+  assert.ok(docPlan.testPatterns.includes('tests/checks/repo/docs-consistency.test.ts'));
+  const mixed = routePreCommitScope(['tests/pack/doctor.spec.ts', 'tests/vendor/export-shape.vendor.spec.ts'], { existingFiles: existing });
+  assert.ok(mixed.testPatterns.includes('tests/pack/doctor.spec.ts'));
+  assert.equal(mixed.testPatterns.some((p) => p.startsWith('tests/vendor/')), false);
 });
 
 test('change-scope-route: 改非 TS 脚本/停血清单路由 language-discipline；改 tests/** 或基线路由 no-unknown-casts 与 pack-lint；改 src/** 路由 export-jsdoc', () => {

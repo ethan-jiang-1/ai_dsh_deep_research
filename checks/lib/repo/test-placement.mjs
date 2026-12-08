@@ -18,7 +18,7 @@ export const PACK_SURFACES = ['contract', 'scripts', 'content', 'startup', 'defa
 export function isTestFile(rel) {
   const norm = rel.split('\\').join('/')
   if (!norm.startsWith('tests/')) return false
-  return norm.endsWith('.spec.mjs') || norm.endsWith('.test.mjs')
+  return /\.(?:spec\.(?:mjs|ts|tsx)|test\.(?:mjs|ts))$/.test(norm)
 }
 
 /** tests/ 下的非测试模块（读取缝/夹具助手）：不进入默认 glob，但必须按域归位、带 -helpers 后缀。
@@ -50,7 +50,7 @@ export function placementIssues(paths) {
         // 兜底（BUG-216）：tests/ 下既非测试、也非支援模块、也不是文档 → 角色未知。
         // 旧版靠「扩展名不在枚举里」静默 continue——闭集按文件角色判，不按手写扩展名列表判。
         if (/^tests\/(?:fixtures|vendor|_tmp)\//.test(norm) || norm.endsWith('.md')) continue
-        issues.push(`${norm}: tests/ 下的文件必须能被发现（*.spec.mjs / tests/checks/<owner>/*.test.mjs）或被规则命名（-helpers.<mjs|cjs|ts|tsx|js>）——未知扩展名不得静默落位`)
+        issues.push(`${norm}: tests/ 下的文件必须能被发现（*.spec.<mjs|ts|tsx> / tests/checks/<owner>/*.test.<mjs|ts>）或被规则命名（-helpers.<mjs|cjs|ts|tsx|js>）——未知扩展名不得静默落位`)
         continue
       }
       const seg = norm.split('/')
@@ -71,8 +71,8 @@ export function placementIssues(paths) {
       continue
     }
     if (domain === 'checks') {
-      if (!norm.endsWith('.test.mjs')) {
-        issues.push(`${norm}: tests/checks 只收 *.test.mjs（门禁自身）`)
+      if (!/\.test\.(?:mjs|ts)$/.test(norm)) {
+        issues.push(`${norm}: tests/checks 只收 *.test.{mjs,ts}（门禁自身）`)
       } else if (seg.length < 4) {
         issues.push(`${norm}: tests/checks 下必须再有 owner 目录——已知 = ${list(CHECK_OWNERS)}（与 checks/lib/<owner>/ 同名）`)
       } else if (seg.length > 4) {
@@ -83,20 +83,20 @@ export function placementIssues(paths) {
       continue
     }
     if (domain === 'vendor') {
-      if (seg.length !== 3 || !norm.endsWith('.vendor.spec.mjs')) {
-        issues.push(`${norm}: tests/vendor 只收平铺 *.vendor.spec.mjs（独立 test:vendor 车道）`)
+      if (seg.length !== 3 || !/\.vendor\.spec\.(?:mjs|ts)$/.test(norm)) {
+        issues.push(`${norm}: tests/vendor 只收平铺 *.vendor.spec.{mjs,ts}（独立 test:vendor 车道）`)
       }
       continue
     }
     if (domain === 'contracts') {
-      if (seg.length !== 3 || !norm.endsWith('.spec.mjs')) {
-        issues.push(`${norm}: tests/contracts 只收平铺 *.spec.mjs（产品级合同，跨 ≥2 面）`)
+      if (seg.length !== 3 || !/\.spec\.(?:mjs|ts|tsx)$/.test(norm)) {
+        issues.push(`${norm}: tests/contracts 只收平铺 *.spec.{mjs,ts,tsx}（产品级合同，跨 ≥2 面）`)
       }
       continue
     }
     if (domain === 'run') {
-      if (!norm.endsWith('.spec.mjs')) {
-        issues.push(`${norm}: tests/run 只收 *.spec.mjs（进程内车道）`)
+      if (!/\.spec\.(?:mjs|ts|tsx)$/.test(norm)) {
+        issues.push(`${norm}: tests/run 只收 *.spec.{mjs,ts,tsx}（进程内车道）`)
       } else if (seg.length < 4) {
         issues.push(`${norm}: tests/run 下必须再有 owner 目录——已知 = ${list(RUN_OWNERS)}`)
       } else if (seg.length > 4) {
@@ -107,8 +107,8 @@ export function placementIssues(paths) {
       continue
     }
     if (domain === 'cockpit') {
-      if (!norm.endsWith('.spec.mjs')) {
-        issues.push(`${norm}: tests/cockpit 只收 *.spec.mjs（进程内车道）`)
+      if (!/\.spec\.(?:mjs|ts|tsx)$/.test(norm)) {
+        issues.push(`${norm}: tests/cockpit 只收 *.spec.{mjs,ts,tsx}（进程内车道）`)
         continue
       }
       if (seg.length < 4) {
@@ -142,8 +142,8 @@ export function placementIssues(paths) {
       continue
     }
     if (domain === 'pack') {
-      if (!norm.endsWith('.spec.mjs')) {
-        issues.push(`${norm}: tests/pack 只收 *.spec.mjs（进程内车道）`)
+      if (!/\.spec\.(?:mjs|ts|tsx)$/.test(norm)) {
+        issues.push(`${norm}: tests/pack 只收 *.spec.{mjs,ts,tsx}（进程内车道）`)
         continue
       }
       if (seg.length < 4) {

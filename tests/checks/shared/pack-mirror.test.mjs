@@ -43,14 +43,16 @@ function linkedEntries(dir, out = []) {
   return out
 }
 
-const specs = walk(TESTS, (n) => n.endsWith('.spec.mjs'))
+const SPEC_RE = /\.spec\.(?:mjs|ts|tsx)$/
+const TEST_RE = /\.(?:spec\.(?:mjs|ts|tsx)|test\.(?:mjs|ts))$/
+const specs = walk(TESTS, (n) => SPEC_RE.test(n))
 
 // 负例留证 2026-11-16：BUG-191 / BUG-200 / BUG-205 / BUG-207——在 tests/cockpit/misc/ 或
 // tests/pack/misc/ 放 spec → 「落点全集」红；在 tests/run/analyze/deep/ 放深 spec → 同一测试红
 // （深度由 placementIssues 判）；把单 owner spec 放进 tests/cockpit/lib/shared/ → 「shared 只收
 // 跨切」红；在 tests/ 造 symlink 目录 → 「零符号链接」红。删除探针 → 绿。
 test('tests 落点全集 − 已知子集 = 空；深度恰好（BUG-191 / BUG-200；账本重生成不能吸收）', () => {
-  const all = walk(join(ROOT, 'tests'), (n) => n.endsWith('.spec.mjs') || n.endsWith('.test.mjs'))
+  const all = walk(join(ROOT, 'tests'), (n) => TEST_RE.test(n))
   const paths = all.map((p) => relative(ROOT, p).split('\\').join('/'))
   assert.ok(paths.length >= 100, `防空语料：tests 测试文件过少（${paths.length}）——落点扫描面失效`)
   assert.deepEqual(placementIssues(paths), [], '存在未被位置规则命名的落点/深度——按 tests/AGENTS 归位（账本重生成不是修法）')
@@ -64,7 +66,7 @@ test('tests 下零符号链接目录/文件（BUG-207；node --test 不跟随 = 
 test('tests/cockpit/shared：只收跨 sub 的 client spec（≥2 个 client 子目录；BUG-191）', () => {
   const SHARED = join(ROOT, 'tests', 'cockpit', 'shared')
   const CLIENT = join(ROOT, 'packages', 'deep-research-pack', 'src', 'client')
-  const sharedSpecs = walk(SHARED, (n) => n.endsWith('.spec.mjs'))
+  const sharedSpecs = walk(SHARED, (n) => SPEC_RE.test(n))
   assert.ok(sharedSpecs.length >= 2, `防空语料：tests/cockpit/shared spec 过少（${sharedSpecs.length}）`)
   for (const p of sharedSpecs) {
     const { imports } = parseKeylessImports(readFileSync(p, 'utf8'), p)
@@ -84,7 +86,7 @@ test('tests/cockpit/shared：只收跨 sub 的 client spec（≥2 个 client 子
 
 test('tests/cockpit/lib 根零平铺 spec，且每个 spec 住已知 domain', () => {
   assert.ok(specs.length >= 18, `防空语料：cockpit lib spec 过少（${specs.length}）`)
-  const flat = readdirSync(TESTS).filter((n) => n.endsWith('.spec.mjs'))
+  const flat = readdirSync(TESTS).filter((n) => SPEC_RE.test(n))
   assert.deepEqual(flat, [], `tests/cockpit/lib 根仍平铺 spec：${flat.join(', ')}——按 domain 归位`)
   for (const p of specs) {
     const rel = relative(TESTS, p).split('\\').join('/')
@@ -138,7 +140,7 @@ const CLIENT_DOMAIN_SUBS = new Set([
 test('tests/cockpit/client：<sub> spec 只依赖该 sub 与 contract/locales（禁跨兄弟域；跨 sub → shared）', () => {
   const CLIENT = join(ROOT, 'packages', 'deep-research-pack', 'src', 'client')
   const BASE = join(ROOT, 'tests', 'cockpit', 'client')
-  const clientSpecs = walk(BASE, (n) => n.endsWith('.spec.mjs'))
+  const clientSpecs = walk(BASE, (n) => SPEC_RE.test(n))
   assert.ok(clientSpecs.length >= 8, `防空语料：cockpit client spec 过少（${clientSpecs.length}）`)
   for (const p of clientSpecs) {
     const rel = relative(BASE, p).split('\\').join('/')
@@ -169,11 +171,11 @@ test('tests/pack：根层零平铺；surface 目录的 spec 必须 import 同名
   const PACK = join(ROOT, 'packages', 'deep-research-pack')
   const BASE = join(ROOT, 'tests', 'pack')
   const SRC = join(PACK, 'src')
-  const flat = readdirSync(BASE).filter((n) => n.endsWith('.spec.mjs'))
+  const flat = readdirSync(BASE).filter((n) => SPEC_RE.test(n))
   assert.deepEqual(flat, [], `tests/pack 根仍平铺 spec：${flat.join(', ')}`)
   const surfaces = ['content', 'startup', 'defaults', 'fetch-fallback', 'guards']
   for (const surface of surfaces) {
-    const files = readdirSync(join(BASE, surface)).filter((n) => n.endsWith('.spec.mjs'))
+    const files = readdirSync(join(BASE, surface)).filter((n) => SPEC_RE.test(n))
     assert.ok(files.length > 0, `tests/pack/${surface}/ 为空`)
     for (const f of files) {
       const p = join(BASE, surface, f)
@@ -189,12 +191,12 @@ test('tests/pack：根层零平铺；surface 目录的 spec 必须 import 同名
       assert.ok(areas.has(surface), `${relative(ROOT, p)} 住 ${surface}/，但没 import src/${surface}`)
     }
   }
-  assert.ok(readdirSync(join(BASE, 'contract')).filter((n) => n.endsWith('.spec.mjs')).length >= 10, 'contract/ 防空语料')
+  assert.ok(readdirSync(join(BASE, 'contract')).filter((n) => SPEC_RE.test(n)).length >= 10, 'contract/ 防空语料')
 })
 
 test('六个 domain 有直接 spec（review/ 例外：subject 由 tests/run 覆盖）', () => {
   for (const domain of RUN_DOMAINS) {
-    const files = readdirSync(join(TESTS, domain)).filter((n) => n.endsWith('.spec.mjs'))
+    const files = readdirSync(join(TESTS, domain)).filter((n) => SPEC_RE.test(n))
     assert.ok(files.length > 0, `tests/cockpit/lib/${domain}/ 为空——domain 分组失效`)
   }
   // review/ 不建测试目录：唯一模块 review-readiness 的 subject 由 tests/run 覆盖（跨根例外）。

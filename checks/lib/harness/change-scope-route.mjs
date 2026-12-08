@@ -1,6 +1,11 @@
-// change-scope-route.mjs — pre-commit 按暂存改动面路由 verify 门禁与 node:test 最小覆盖集合（灵感来自 vendor/dsh/scripts/change-scope.ts）。
+// change-scope-route.mjs — pre-commit 按暂存改动面路由 verify 门禁与测试最小覆盖集合（灵感来自 vendor/dsh/scripts/change-scope.ts）。
 // 目标：本地常规提交压到 <15s（跳过数十秒级的全仓 checkJs 扫描 scripts-typecheck，留给全量 pnpm test 与 Push CI；
 // 改 pack src/ 时单独带上 semantic-guardrails ~6.8s 防回退），同时绝不绕过安全/卫生/暂存配对守卫。
+import { existsSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 
 export const ALWAYS_VERIFY_GATES = [
   'vendor-pin',
@@ -92,24 +97,40 @@ const REPO_TOOL_GATES = [
 /** 重型全仓 checkJs 守卫（checks/lib|verify + tools/channel 全图），留给全量 pnpm test 与 Push CI。 */
 export const HEAVY_TYPECHECKER_TESTS = new Set([
   'tests/checks/repo/scripts-typecheck.test.mjs',
+  'tests/checks/repo/scripts-typecheck.test.ts',
 ]);
 
-const BASE_SANITY_TESTS = [
-  'tests/checks/repo/wide-suppress.test.mjs',
-  'tests/checks/test-infra/run-silent-core.test.mjs',
-  'tests/checks/harness/change-scope-route.test.mjs',
+const BASE_SANITY_STEMS = [
+  'tests/checks/repo/wide-suppress.test',
+  'tests/checks/test-infra/run-silent-core.test',
+  'tests/checks/harness/change-scope-route.test',
 ];
 
 /** @type {ReadonlyArray<readonly [string, readonly string[]]>} */
 const FIXTURE_ROUTE_MAP = [
-  ['tests/fixtures/escape-ledger/', ['tests/checks/repo/escape-ledger.test.mjs']],
-  ['tests/fixtures/agent-eval/', ['tests/run/probes/agent-eval.spec.mjs', 'tests/run/analyze/first-attempt.spec.mjs']],
-  ['tests/fixtures/critic-calibration/', ['tests/run/probes/judge-calibration.spec.mjs']],
-  ['tests/fixtures/asset-ledger/', ['tests/checks/test-infra/asset-ledger.test.mjs']],
-  ['tests/fixtures/guard-ledger/', ['tests/checks/test-infra/guard-ledger.test.mjs']],
-  ['tests/fixtures/shipped/', ['tests/checks/repo/shipped-surface.test.mjs', 'tests/pack/contract/package-contract.spec.mjs']],
-  ['tests/fixtures/skill-golden/', ['tests/checks/shared/skill-golden.test.mjs']],
+  ['tests/fixtures/escape-ledger/', ['tests/checks/repo/escape-ledger.test']],
+  ['tests/fixtures/agent-eval/', ['tests/run/probes/agent-eval.spec', 'tests/run/analyze/first-attempt.spec']],
+  ['tests/fixtures/critic-calibration/', ['tests/run/probes/judge-calibration.spec']],
+  ['tests/fixtures/asset-ledger/', ['tests/checks/test-infra/asset-ledger.test']],
+  ['tests/fixtures/guard-ledger/', ['tests/checks/test-infra/guard-ledger.test']],
+  ['tests/fixtures/shipped/', ['tests/checks/repo/shipped-surface.test', 'tests/pack/contract/package-contract.spec']],
+  ['tests/fixtures/skill-golden/', ['tests/checks/shared/skill-golden.test']],
 ];
+
+/**
+ * 解析过渡期 `.ts` / `.tsx` / `.mjs` 现有测试文件（迁移后自动切到 `.ts`）。
+ * @param {string} stem
+ * @param {Set<string> | null} existing
+ */
+function pickTest(stem, existing) {
+  for (const ext of ['.ts', '.tsx', '.mjs']) {
+    const candidate = `${stem}${ext}`;
+    if (existing ? existing.has(candidate) : existsSync(join(ROOT, candidate))) {
+      return candidate;
+    }
+  }
+  return `${stem}.mjs`;
+}
 
 /**
  * 依据 staged 路径列表规划本地 pre-commit 的最小完备门禁与测试集。
@@ -191,6 +212,7 @@ export function routePreCommitScope(stagedFiles, opts = {}) {
     if (
       f.startsWith('.github/')
       || f === 'package.json'
+      || f === 'vitest.config.ts'
       || f === '.oxlintrc.json'
       || f === '.oxlintrc.staged.json'
       || f === '.jscpd.json'
@@ -201,15 +223,14 @@ export function routePreCommitScope(stagedFiles, opts = {}) {
     if (f.startsWith('tests/fixtures/')) {
       for (const [prefix, mapped] of FIXTURE_ROUTE_MAP) {
         if (f.startsWith(prefix)) {
-          for (const t of mapped) tests.add(t);
+          for (const stem of mapped) tests.add(pickTest(stem, existing));
         }
       }
     }
-    if (f.startsWith('tests/') && /\.(?:spec|test)\.mjs$/.test(f)) {
+    if (f.startsWith('tests/') && /\.(?:spec\.(?:mjs|ts|tsx)|test\.(?:mjs|ts))$/.test(f)) {
       hasTests = true;
-      // tests/vendor/** 跑在**根 tsconfig**（vendor 源面），本车道（spec 用 pack client tsconfig）会把
+      // tests/vendor/** 跑在**根 tsconfig**（vendor 源面），spec 车道用 pack client tsconfig 会把
       // Cordis/Loader 解析成另一份而必红——它们由 `pnpm test:vendor` 与 CI keyless job 拥有。
-      // 不在这里直接加：加了等于让 pre-commit 去跑一条它没有正确平面的车道。
       if (!f.startsWith('tests/vendor/') && !HEAVY_TYPECHECKER_TESTS.has(f) && (!existing || existing.has(f))) {
         tests.add(f);
       }
@@ -228,109 +249,109 @@ export function routePreCommitScope(stagedFiles, opts = {}) {
 
   if (hasDoc) {
     for (const g of DOC_GATES) gates.add(g);
-    tests.add('tests/checks/repo/docs-consistency.test.mjs');
-    tests.add('tests/checks/repo/navigability-contract.test.mjs');
-    tests.add('tests/checks/repo/docs-reference.test.mjs');
-    tests.add('tests/checks/shared/runtime-layout.test.mjs');
+    tests.add(pickTest('tests/checks/repo/docs-consistency.test', existing));
+    tests.add(pickTest('tests/checks/repo/navigability-contract.test', existing));
+    tests.add(pickTest('tests/checks/repo/docs-reference.test', existing));
+    tests.add(pickTest('tests/checks/shared/runtime-layout.test', existing));
   }
   if (hasNoteOrSkill) {
     for (const g of NOTE_GATES) gates.add(g);
-    tests.add('tests/checks/shared/note-scan.test.mjs');
+    tests.add(pickTest('tests/checks/shared/note-scan.test', existing));
     if (hasNoteCode) {
-      tests.add('tests/checks/repo/note-owner.test.mjs');
-      tests.add('tests/checks/repo/note-tree.test.mjs');
-      tests.add('tests/checks/repo/note-paths.test.mjs');
+      tests.add(pickTest('tests/checks/repo/note-owner.test', existing));
+      tests.add(pickTest('tests/checks/repo/note-tree.test', existing));
+      tests.add(pickTest('tests/checks/repo/note-paths.test', existing));
     }
   }
   if (hasSkillGolden) {
-    tests.add('tests/checks/shared/skill-golden.test.mjs');
+    tests.add(pickTest('tests/checks/shared/skill-golden.test', existing));
   }
   if (hasBacklog) {
     gates.add('backlog-liveness');
-    tests.add('tests/checks/repo/backlog-liveness.test.mjs');
+    tests.add(pickTest('tests/checks/repo/backlog-liveness.test', existing));
     if (hasBacklogCode) {
-      tests.add('tests/checks/repo/staged-change-pairing.test.mjs');
+      tests.add(pickTest('tests/checks/repo/staged-change-pairing.test', existing));
     }
   }
   if (hasPack) {
     for (const g of PACK_GATES) gates.add(g);
     if (hasPackClient) {
-      tests.add('tests/cockpit/client/**/*.spec.mjs');
-      tests.add('tests/cockpit/shared/ui-perturbation-contract.spec.mjs');
-      tests.add('tests/checks/test-infra/client-surface.test.mjs');
-      tests.add('tests/checks/repo/client-domain-graph.test.mjs');
+      tests.add('tests/cockpit/client/**/*.spec.{mjs,ts,tsx}');
+      tests.add(pickTest('tests/cockpit/shared/ui-perturbation-contract.spec', existing));
+      tests.add(pickTest('tests/checks/test-infra/client-surface.test', existing));
+      tests.add(pickTest('tests/checks/repo/client-domain-graph.test', existing));
     }
     if (hasPackContent) {
-      tests.add('tests/pack/content/*.spec.mjs');
-      tests.add('tests/contracts/methodology-mapping.spec.mjs');
+      tests.add('tests/pack/content/*.spec.{mjs,ts,tsx}');
+      tests.add(pickTest('tests/contracts/methodology-mapping.spec', existing));
     }
     if (hasPackGuards) {
-      tests.add('tests/pack/contract/*.spec.mjs');
-      tests.add('tests/pack/guards/*.spec.mjs');
+      tests.add('tests/pack/contract/*.spec.{mjs,ts,tsx}');
+      tests.add('tests/pack/guards/*.spec.{mjs,ts,tsx}');
     }
     if (hasPackSrc) {
-      tests.add('tests/checks/repo/semantic-guardrails.test.mjs');
-      tests.add('tests/checks/repo/export-jsdoc.test.mjs');
+      tests.add(pickTest('tests/checks/repo/semantic-guardrails.test', existing));
+      tests.add(pickTest('tests/checks/repo/export-jsdoc.test', existing));
     }
     if (hasExportJsdoc) {
-      tests.add('tests/checks/repo/export-jsdoc.test.mjs');
+      tests.add(pickTest('tests/checks/repo/export-jsdoc.test', existing));
     }
     if (hasPackCode) {
-      tests.add('tests/cockpit/lib/**/*.spec.mjs');
-      tests.add('tests/pack/contract/*.spec.mjs');
-      tests.add('tests/pack/scripts/*.spec.mjs');
-      tests.add('tests/pack/startup/*.spec.mjs');
-      tests.add('tests/pack/defaults/*.spec.mjs');
-      tests.add('tests/pack/fetch-fallback/*.spec.mjs');
+      tests.add('tests/cockpit/lib/**/*.spec.{mjs,ts,tsx}');
+      tests.add('tests/pack/contract/*.spec.{mjs,ts,tsx}');
+      tests.add('tests/pack/scripts/*.spec.{mjs,ts,tsx}');
+      tests.add('tests/pack/startup/*.spec.{mjs,ts,tsx}');
+      tests.add('tests/pack/defaults/*.spec.{mjs,ts,tsx}');
+      tests.add('tests/pack/fetch-fallback/*.spec.{mjs,ts,tsx}');
     }
   }
   if (hasChecksOrTools) {
     for (const g of REPO_TOOL_GATES) gates.add(g);
-    tests.add('tests/checks/repo/wide-suppress.test.mjs');
-    tests.add('tests/checks/test-infra/run-silent-core.test.mjs');
-    tests.add('tests/checks/harness/change-scope-route.test.mjs');
-    tests.add('tests/checks/harness/verify-gates.test.mjs');
-    tests.add('tests/checks/repo/script-file-size.test.mjs');
-    tests.add('tests/checks/repo/navigability-contract.test.mjs');
-    tests.add('tests/checks/shared/runtime-layout.test.mjs');
-    tests.add('tests/checks/repo/language-discipline.test.mjs');
-    tests.add('tests/checks/repo/no-unknown-casts.test.mjs');
+    tests.add(pickTest('tests/checks/repo/wide-suppress.test', existing));
+    tests.add(pickTest('tests/checks/test-infra/run-silent-core.test', existing));
+    tests.add(pickTest('tests/checks/harness/change-scope-route.test', existing));
+    tests.add(pickTest('tests/checks/harness/verify-gates.test', existing));
+    tests.add(pickTest('tests/checks/repo/script-file-size.test', existing));
+    tests.add(pickTest('tests/checks/repo/navigability-contract.test', existing));
+    tests.add(pickTest('tests/checks/shared/runtime-layout.test', existing));
+    tests.add(pickTest('tests/checks/repo/language-discipline.test', existing));
+    tests.add(pickTest('tests/checks/repo/no-unknown-casts.test', existing));
   }
   if (hasCiOrRoot) {
     for (const g of DOC_GATES) gates.add(g);
     gates.add('pack-lint');
     gates.add('gate-ledger-sync');
     gates.add('pin-agreement');
-    tests.add('tests/checks/test-infra/ci-workflow.test.mjs');
-    tests.add('tests/checks/test-infra/ci-jobs.test.mjs');
-    tests.add('tests/checks/repo/docs-reference.test.mjs');
+    tests.add(pickTest('tests/checks/test-infra/ci-workflow.test', existing));
+    tests.add(pickTest('tests/checks/test-infra/ci-jobs.test', existing));
+    tests.add(pickTest('tests/checks/repo/docs-reference.test', existing));
   }
   if (hasVendor) {
     for (const g of VENDOR_GATES) gates.add(g);
-    tests.add('tests/checks/harness/write-boundary.test.mjs');
-    tests.add('tests/checks/repo/docs-consistency.test.mjs');
+    tests.add(pickTest('tests/checks/harness/write-boundary.test', existing));
+    tests.add(pickTest('tests/checks/repo/docs-consistency.test', existing));
   }
   if (hasWriteBoundary) {
-    tests.add('tests/checks/harness/write-boundary.test.mjs');
+    tests.add(pickTest('tests/checks/harness/write-boundary.test', existing));
   }
   if (hasTests) {
     gates.add('pack-lint');
-    tests.add('tests/checks/repo/test-placement.test.mjs');
+    tests.add(pickTest('tests/checks/repo/test-placement.test', existing));
   }
   if (hasScriptOrLegacy) {
-    tests.add('tests/checks/repo/language-discipline.test.mjs');
+    tests.add(pickTest('tests/checks/repo/language-discipline.test', existing));
   }
   if (hasTestTsOrUnknownBaseline) {
     gates.add('pack-lint');
-    tests.add('tests/checks/repo/no-unknown-casts.test.mjs');
+    tests.add(pickTest('tests/checks/repo/no-unknown-casts.test', existing));
   }
   if (hasExportJsdoc) {
-    tests.add('tests/checks/repo/export-jsdoc.test.mjs');
+    tests.add(pickTest('tests/checks/repo/export-jsdoc.test', existing));
   }
 
   const needBaseSanity = tests.size === 0 || hasChecksOrTools;
   if (needBaseSanity) {
-    for (const base of BASE_SANITY_TESTS) tests.add(base);
+    for (const baseStem of BASE_SANITY_STEMS) tests.add(pickTest(baseStem, existing));
   }
 
   const mode = files.length === 0

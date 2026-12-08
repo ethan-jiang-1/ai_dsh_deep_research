@@ -35,12 +35,15 @@ function walk(dir, filter) {
   return out
 }
 
-const ALL_MJS = walk(TESTS, (name) => name.endsWith('.mjs'))
-const SPEC_TESTS = ALL_MJS.filter((f) => f.endsWith('.spec.mjs') && !f.endsWith('.vendor.spec.mjs'))
-const VENDOR_TESTS = ALL_MJS.filter((f) => f.endsWith('.vendor.spec.mjs'))
-const CHECK_TESTS = ALL_MJS.filter((f) => f.endsWith('.test.mjs') && relative(TESTS, f).startsWith('checks/'))
-const LEGACY_TESTS = ALL_MJS.filter((f) => f.endsWith('.test.mjs') && !relative(TESTS, f).startsWith('checks/'))
-const WRONG_SUFFIX = ALL_MJS.filter((f) => /\.(e2e|entry)\.mjs$/.test(f))
+const SPEC_RE = /\.spec\.(?:mjs|ts|tsx)$/
+const VENDOR_RE = /\.vendor\.spec\.(?:mjs|ts)$/
+const CHECK_RE = /\.test\.(?:mjs|ts)$/
+const ALL_CODE = walk(TESTS, (name) => /\.(?:mjs|ts|tsx)$/.test(name) && !name.endsWith('.d.ts'))
+const SPEC_TESTS = ALL_CODE.filter((f) => SPEC_RE.test(f) && !VENDOR_RE.test(f))
+const VENDOR_TESTS = ALL_CODE.filter((f) => VENDOR_RE.test(f))
+const CHECK_TESTS = ALL_CODE.filter((f) => CHECK_RE.test(f) && relative(TESTS, f).startsWith('checks/'))
+const LEGACY_TESTS = ALL_CODE.filter((f) => CHECK_RE.test(f) && !relative(TESTS, f).startsWith('checks/'))
+const WRONG_SUFFIX = ALL_CODE.filter((f) => /\.(?:e2e|entry)\.(?:mjs|ts|tsx)$/.test(f))
 const TEST_FILES = [...SPEC_TESTS, ...VENDOR_TESTS, ...CHECK_TESTS]
 
 test('① spec/vendor 车道：*.spec.mjs 住 run/cockpit/pack/contracts，vendor 契约住 vendor/', () => {
@@ -61,37 +64,46 @@ test('① spec/vendor 车道：*.spec.mjs 住 run/cockpit/pack/contracts，vendo
   }
 })
 
-test('② checks 车道：tests/checks/<owner>/*.test.mjs，根层零平铺', () => {
+test('② checks 车道：tests/checks/<owner>/*.test.{mjs,ts}，根层零平铺', () => {
   assert.ok(CHECK_TESTS.length >= 15, `防空语料：checks 测试过少（${CHECK_TESTS.length}）`)
-  const flat = readdirSync(join(TESTS, 'checks')).filter((n) => n.endsWith('.test.mjs'))
+  const flat = readdirSync(join(TESTS, 'checks')).filter((n) => CHECK_RE.test(n))
   assert.deepEqual(flat, [], `tests/checks 根仍平铺：${flat.join(', ')}——按 owner 归位（${CHECK_OWNERS.join('/')}）`)
   for (const file of CHECK_TESTS) {
     const rel = relative(TESTS, file).split('\\').join('/')
     const seg = rel.split('/')
-    assert.equal(seg.length, 3, `${rel} 必须是 tests/checks/<owner>/<file>.test.mjs——只许一层 owner，不建二级目录`)
+    assert.equal(seg.length, 3, `${rel} 必须是 tests/checks/<owner>/<file>.test.{mjs,ts}——只许一层 owner，不建二级目录`)
     assert.ok(CHECK_OWNERS.includes(seg[1]), `${rel} 不在已知 owner（${CHECK_OWNERS.join('/')}）`)
   }
   for (const owner of CHECK_OWNERS) {
-    const files = readdirSync(join(TESTS, 'checks', owner)).filter((n) => n.endsWith('.test.mjs'))
+    const files = readdirSync(join(TESTS, 'checks', owner)).filter((n) => CHECK_RE.test(n))
     assert.ok(files.length > 0, `tests/checks/${owner}/ 为空——owner 分组失效（防空语料）`)
   }
 })
 
-test('③ 后缀：没有 checks 外的 *.test.mjs，没有 tests 内的 *.e2e.mjs/*.entry.mjs', () => {
+test('③ 后缀：没有 checks 外的 *.test.*，没有 tests 内的 *.e2e.*/ *.entry.*', () => {
   assert.deepEqual(LEGACY_TESTS.map((f) => relative(ROOT, f)), [],
-    '旧后缀 *.test.mjs 不在 checks/ 下——它不会被 test:spec/test:checks 选中；进程内改 *.spec.mjs，真实进程改 checks/smoke/*.e2e.mjs|*.entry.mjs')
+    '旧后缀 *.test.{mjs,ts} 不在 checks/ 下——它不会被 test:spec/test:checks 选中；进程内改 *.spec.{ts,tsx}，真实进程改 checks/smoke/*.e2e.*|*.entry.*')
   assert.deepEqual(WRONG_SUFFIX.map((f) => relative(ROOT, f)), [],
-    'tests/ 内不得出现 *.e2e.mjs/*.entry.mjs——真实进程/入口资产住 checks/smoke')
+    'tests/ 内不得出现 *.e2e.*/*.entry.*——真实进程/入口资产住 checks/smoke')
 
   const imported = new Set()
-  for (const file of TEST_FILES) {
+  const queue = [...TEST_FILES]
+  const seen = new Set(queue)
+  while (queue.length > 0) {
+    const file = queue.shift()
+    if (file === undefined) break
     const { imports } = parseKeylessImports(readFileSync(file, 'utf8'), file)
     for (const { specifier } of imports) {
       const resolved = localImportPath(file, specifier)
-      if (resolved !== undefined) imported.add(resolved)
+      if (resolved === undefined) continue
+      imported.add(resolved)
+      if (resolved.startsWith(`${TESTS}/`) && !seen.has(resolved)) {
+        seen.add(resolved)
+        queue.push(resolved)
+      }
     }
   }
-  const orphans = ALL_MJS
+  const orphans = ALL_CODE
     .filter((file) => !TEST_FILES.includes(file))
     .filter((file) => !relative(TESTS, file).split('\\').join('/').startsWith('fixtures/'))
     .filter((file) => !imported.has(file))
@@ -119,9 +131,9 @@ test('④ 可见性：默认回归零 skip/only/todo（RE-03 防放水：跳过/
   assert.deepEqual(hits, [], '默认回归不允许 skip/only/todo；聚焦或跳过会静默缩减回归面')
 })
 
-test('⑤ DSH Web 车道卫生：所有启动 Chromium 的 checks/smoke/*.entry.mjs 必须监听 pageerror 与四重 console.warn 绊线', () => {
+test('⑤ DSH Web 车道卫生：所有启动 Chromium 的 checks/smoke/*.entry.{mjs,ts} 必须监听 pageerror 与四重 console.warn 绊线', () => {
   const smokeDir = join(ROOT, 'checks', 'smoke')
-  const entries = readdirSync(smokeDir).filter((n) => n.endsWith('.entry.mjs')).sort()
+  const entries = readdirSync(smokeDir).filter((n) => /\.entry\.(?:mjs|ts)$/.test(n)).sort()
   const browserEntries = []
   const missingPageError = []
   const missingTripwire = []

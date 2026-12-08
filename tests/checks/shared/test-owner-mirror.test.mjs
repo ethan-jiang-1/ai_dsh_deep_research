@@ -48,19 +48,21 @@ function ownersOf(file, seen = new Set()) {
     if (target === undefined) continue
     const lr = relative(LIB, target).split('\\').join('/')
     if (!lr.startsWith('..') && /\.(mjs|cjs)$/.test(lr)) { owners.add(lr.split('/')[0]); continue }
-    if (target.startsWith(`${testsRoot}/`) && !/\.(spec|test)\.mjs$/.test(target)) {
+    if (target.startsWith(`${testsRoot}/`) && !/\.(?:spec\.(?:mjs|ts|tsx)|test\.(?:mjs|ts))$/.test(target)) {
       for (const owner of ownersOf(target, seen)) owners.add(owner)
     }
   }
   return owners
 }
 
-const specs = walk(RUN, (n) => n.endsWith('.spec.mjs'))
-const checkTests = walk(CHECKS, (n) => n.endsWith('.test.mjs'))
+const SPEC_RE = /\.spec\.(?:mjs|ts|tsx)$/
+const CHECK_RE = /\.test\.(?:mjs|ts)$/
+const specs = walk(RUN, (n) => SPEC_RE.test(n))
+const checkTests = walk(CHECKS, (n) => CHECK_RE.test(n))
 
 test('tests/run 根零平铺 spec，且每个 spec 住已知 owner 目录', () => {
   assert.ok(specs.length >= 70, `防空语料：run spec 过少（${specs.length}）`)
-  const flat = readdirSync(RUN).filter((n) => n.endsWith('.spec.mjs'))
+  const flat = readdirSync(RUN).filter((n) => SPEC_RE.test(n))
   assert.deepEqual(flat, [], `tests/run 根仍平铺 spec：${flat.join(', ')}——按 owner 归位`)
   for (const p of specs) {
     const rel = relative(RUN, p).split('\\').join('/')
@@ -96,17 +98,17 @@ test('spec 的 lib 依赖 owner ∈ {spec 目录, shared}；shared 只收跨切�
 
 test('六个 run owner 目录都非空（防空语料）', () => {
   for (const owner of RUN_OWNERS) {
-    const files = readdirSync(join(RUN, owner)).filter((n) => n.endsWith('.spec.mjs'))
+    const files = readdirSync(join(RUN, owner)).filter((n) => SPEC_RE.test(n))
     assert.ok(files.length > 0, `tests/run/${owner}/ 为空——owner 分组失效`)
   }
 })
 
 test('tests/checks 根零平铺，按 checks/lib owner 镜像（BUG-248，2026-11-18）', () => {
   assert.ok(checkTests.length >= 40, `防空语料：checks test 过少（${checkTests.length}）`)
-  const flat = readdirSync(CHECKS).filter((n) => n.endsWith('.test.mjs'))
+  const flat = readdirSync(CHECKS).filter((n) => CHECK_RE.test(n))
   assert.deepEqual(flat, [], `tests/checks 根仍平铺 test：${flat.join(', ')}——按 owner 归位（${CHECK_OWNERS.join('/')}）`)
   assert.deepEqual(placementIssues(checkTests.map((p) => relative(ROOT, p).split('\\').join('/'))), [],
-    'tests/checks 出现未知 owner / 未知深度——应为 tests/checks/<owner>/<file>.test.mjs')
+    'tests/checks 出现未知 owner / 未知深度——应为 tests/checks/<owner>/<file>.test.{mjs,ts}')
   for (const p of checkTests) {
     const rel = relative(CHECKS, p).split('\\').join('/')
     const dir = rel.split('/')[0]
@@ -123,7 +125,7 @@ test('tests/checks 根零平铺，按 checks/lib owner 镜像（BUG-248，2026-1
     assert.equal(dir, owner, `${relative(ROOT, p)} 住 ${dir}/，但只依赖 ${owner}——归位到 ${owner}/ 或改登记`)
   }
   for (const owner of CHECK_OWNERS) {
-    const files = readdirSync(join(CHECKS, owner)).filter((n) => n.endsWith('.test.mjs'))
+    const files = readdirSync(join(CHECKS, owner)).filter((n) => CHECK_RE.test(n))
     assert.ok(files.length > 0, `tests/checks/${owner}/ 为空——owner 分组失效（防空语料）`)
   }
 })

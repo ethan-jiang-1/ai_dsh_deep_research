@@ -1,19 +1,23 @@
-// run-silent-core.mjs — node:test（TAP / Spec）输出解析与防空跑判决核（tools/test/run-silent.mjs 消费）。
+// run-silent-core.mjs — node:test（TAP / Spec）与 Vitest 输出解析与防空跑判决核（tools/test/run-silent.mjs 消费）。
 // 禁止以 stdout 包含 PASS/0 退出码充数：必须实解析汇总计数，确保 executed_tests > 0、fail/cancelled == 0、skipped/todo == 0，
-// 并剔除 Node 22 在 `--test-name-pattern` 零命中时仍计 pass=1 的空文件包装（`1..0` + `# Subtest: *.mjs` 或 spec 裸文件路径行）。
+// 并剔除 Node 在 `--test-name-pattern` 零命中时仍计 pass=1 的空文件包装（`1..0` + `# Subtest: *.mjs` 或 spec 裸文件路径行）。
+
+import { stripVTControlCharacters } from 'node:util';
 
 const FILE_WRAPPER_RE = /^tests\/.*\.(?:spec|test)\.[mc]?[jt]s$/;
 
 /**
- * 解析 node:test 输出（支持 TAP 与 Spec，允许同一日志包含多次连续 suite 执行）。
+ * 解析 node:test（TAP / Spec）及 Vitest 输出（允许同一日志包含多次或混合执行）。
  * @param {string} output
  */
 export function parseNodeTestOutput(output) {
   const lines = String(output ?? '').split(/\r?\n/);
   let hasTapSummary = false;
   let hasSpecSummary = false;
+  let hasVitestSummary = false;
   const tapTotals = { tests: 0, pass: 0, fail: 0, cancelled: 0, skipped: 0, todo: 0 };
   const specTotals = { tests: 0, pass: 0, fail: 0, cancelled: 0, skipped: 0, todo: 0 };
+  const vitestTotals = { tests: 0, pass: 0, fail: 0, skipped: 0, todo: 0, fileFailed: 0 };
 
   let tapEmptyPlan = false;
   let tapEmptyWrappers = 0;
@@ -21,7 +25,7 @@ export function parseNodeTestOutput(output) {
   let lastDurationMs = 0;
 
   for (const raw of lines) {
-    const line = raw.trimEnd();
+    const line = stripVTControlCharacters(raw).trimEnd();
 
     // TAP summary comments (# tests 12)
     let m = /^#\s+(tests|pass|fail|cancelled|skipped|todo)\s+(\d+)\s*$/.exec(line);
@@ -49,6 +53,40 @@ export function parseNodeTestOutput(output) {
       continue;
     }
 
+    // Vitest summary lines (Test Files ..., Tests ..., Duration ...)
+    m = /^\s*Test Files\s+(.+)$/.exec(line);
+    if (m) {
+      const failedMatch = /(\d+)\s+failed\b/.exec(m[1]);
+      if (failedMatch) vitestTotals.fileFailed += Number(failedMatch[1]);
+      continue;
+    }
+    if (/^\s*Tests\s+no tests\s*$/.test(line)) {
+      hasVitestSummary = true;
+      continue;
+    }
+    m = /^\s*Tests\s+((?:\d+\s+(?:failed|passed|expected fail|skipped|todo)(?:\s*\|\s*)?)+)\s*\((\d+)\)\s*$/.exec(line);
+    if (m) {
+      hasVitestSummary = true;
+      vitestTotals.tests += Number(m[2]);
+      for (const part of m[1].split('|')) {
+        const seg = /^\s*(\d+)\s+(failed|passed|expected fail|skipped|todo)\s*$/.exec(part);
+        if (!seg) continue;
+        const count = Number(seg[1]);
+        if (seg[2] === 'failed') vitestTotals.fail += count;
+        else if (seg[2] === 'passed' || seg[2] === 'expected fail') vitestTotals.pass += count;
+        else if (seg[2] === 'skipped') vitestTotals.skipped += count;
+        else if (seg[2] === 'todo') vitestTotals.todo += count;
+      }
+      continue;
+    }
+    m = /^\s*Duration\s+(?:(\d+)m\s+)?([\d.]+)(ms|s)(?:\s+\(.*\))?\s*$/.exec(line);
+    if (m) {
+      const mins = m[1] ? Number(m[1]) * 60_000 : 0;
+      const val = Number(m[2]);
+      lastDurationMs += mins + (m[3] === 'ms' ? val : val * 1000);
+      continue;
+    }
+
     // Node 22 `--test-name-pattern` 0-match TAP 特征：`1..0` 紧跟 `# Subtest: tests/xxx.test.mjs`
     if (line === '1..0') {
       tapEmptyPlan = true;
@@ -71,20 +109,34 @@ export function parseNodeTestOutput(output) {
     }
   }
 
-  const format = hasTapSummary ? 'tap' : (hasSpecSummary ? 'spec' : 'unknown');
-  const totals = hasTapSummary ? tapTotals : specTotals;
-  const emptyFileWrappers = hasTapSummary ? tapEmptyWrappers : specEmptyWrappers;
-  const executedTests = Math.max(0, totals.pass + totals.fail + totals.cancelled - emptyFileWrappers);
+  const hasNodeSummary = hasTapSummary || hasSpecSummary;
+  const nodeTotals = hasTapSummary ? tapTotals : specTotals;
+  const emptyFileWrappers = hasTapSummary ? tapEmptyWrappers : (hasSpecSummary ? specEmptyWrappers : 0);
+  const nodeExecuted = hasNodeSummary ? Math.max(0, nodeTotals.pass + nodeTotals.fail + nodeTotals.cancelled - emptyFileWrappers) : 0;
+  const vitestExecuted = hasVitestSummary ? vitestTotals.pass + vitestTotals.fail : 0;
+  const total = (hasNodeSummary ? nodeTotals.tests : 0) + (hasVitestSummary ? vitestTotals.tests : 0);
+  const pass = (hasNodeSummary ? nodeTotals.pass : 0) + (hasVitestSummary ? vitestTotals.pass : 0);
+  const fail = (hasNodeSummary ? nodeTotals.fail : 0) + (hasVitestSummary ? vitestTotals.fail : 0);
+  const cancelled = hasNodeSummary ? nodeTotals.cancelled : 0;
+  const skipped = (hasNodeSummary ? nodeTotals.skipped : 0) + (hasVitestSummary ? vitestTotals.skipped : 0);
+  const todo = (hasNodeSummary ? nodeTotals.todo : 0) + (hasVitestSummary ? vitestTotals.todo : 0);
+  const executedTests = nodeExecuted + vitestExecuted;
+  const format = hasVitestSummary && hasNodeSummary ? 'mixed'
+    : hasVitestSummary ? 'vitest'
+    : hasTapSummary ? 'tap'
+    : hasSpecSummary ? 'spec'
+    : 'unknown';
 
   return {
     format,
-    hasSummary: hasTapSummary || hasSpecSummary,
-    total: totals.tests,
-    pass: totals.pass,
-    fail: totals.fail,
-    cancelled: totals.cancelled,
-    skipped: totals.skipped,
-    todo: totals.todo,
+    hasSummary: hasNodeSummary || hasVitestSummary,
+    total,
+    pass,
+    fail,
+    cancelled,
+    skipped,
+    todo,
+    fileFailed: vitestTotals.fileFailed,
     emptyFileWrappers,
     executedTests,
     durationMs: lastDurationMs,
@@ -103,10 +155,10 @@ export function evaluateSilentRun({ exitCode, output, label = 'tests' }) {
     reasons.push(`exit code ${String(exitCode)}`);
   }
   if (!parsed.hasSummary) {
-    reasons.push('未解析到 node:test 汇总计数（疑中途崩溃或非 node:test 输出）');
+    reasons.push('未解析到测试汇总计数（疑中途崩溃或非 node:test/vitest 输出）');
   } else {
-    if (parsed.fail > 0 || parsed.cancelled > 0) {
-      reasons.push(`fail=${parsed.fail}, cancelled=${parsed.cancelled}`);
+    if (parsed.fail > 0 || parsed.cancelled > 0 || parsed.fileFailed > 0) {
+      reasons.push(`fail=${parsed.fail}, cancelled=${parsed.cancelled}, fileFailed=${parsed.fileFailed}`);
     }
     if (parsed.skipped > 0 || parsed.todo > 0) {
       reasons.push(`存在跳过或未完成用例（skipped=${parsed.skipped}, todo=${parsed.todo}）`);

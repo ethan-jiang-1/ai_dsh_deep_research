@@ -146,9 +146,9 @@ export function runF() {
   // 命名迁移（D53）：spec 车道 = *.spec.mjs；门禁自身 = tests/checks/*/*.test.mjs。
   // 两个面都要扫——判据测试（*conformance*）住 checks 时也必须交红配方。
   const testsRoot = join(ROOT, 'tests');
-  const testFiles = walk(testsRoot).filter((f) => (f.endsWith('.spec.mjs') || (f.endsWith('.test.mjs') && relative(testsRoot, f).startsWith(`checks${sep}`)))
+  const testFiles = walk(testsRoot).filter((f) => (/\.spec\.(?:mjs|ts|tsx)$/.test(f) || (/\.test\.(?:mjs|ts)$/.test(f) && relative(testsRoot, f).startsWith(`checks${sep}`)))
     && !f.includes(`${sep}fixtures${sep}`) && !f.includes(`${sep}_tmp${sep}`));
-  if (testFiles.length === 0) fail(gate, '防空语料：tests/ 下零个 *.spec.mjs——扫描面失效');
+  if (testFiles.length === 0) fail(gate, '防空语料：tests/ 下零个 *.spec.{mjs,ts,tsx}——扫描面失效');
   for (const file of testFiles.sort()) {
     const f = relative(ROOT, file);
     const text = readFileSync(file, 'utf8');
@@ -159,7 +159,7 @@ export function runF() {
     }
     // 判据测试（文件名含 conformance）= 不变量 + 变异矩阵的常驻守卫：必须给出红配方，
     // 即使标题不声称具体事故（D52；否则「只交付绿」的判据测试没人知道会不会咬人）。
-    if (/conformance\.(?:spec|test)\.mjs$/.test(f)) {
+    if (/conformance\.(?:spec|test)\.(?:mjs|ts|tsx)$/.test(f)) {
       claims++;
       if (!/^\s*\/\/\s*(?:负例留证|夹具留证)\s+\d{4}-\d{2}-\d{2}：/m.test(text))
         problems.push(`${f}：判据测试（*conformance*）缺「// 负例留证/夹具留证 YYYY-MM-DD：」块——不变量测试必须给出红配方`);

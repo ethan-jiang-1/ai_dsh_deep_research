@@ -20,7 +20,7 @@ function testFilesOf(root) {
       if (ent.isDirectory()) {
         if (['fixtures', '_tmp', 'node_modules'].includes(ent.name)) continue
         walk(p)
-      } else if (ent.name.endsWith('.spec.mjs') || ent.name.endsWith('.test.mjs')) out.push(p)
+      } else if (/\.spec\.(?:mjs|ts|tsx)$/.test(ent.name) || /\.test\.(?:mjs|ts)$/.test(ent.name)) out.push(p)
     }
   }
   walk(join(root, 'tests'))

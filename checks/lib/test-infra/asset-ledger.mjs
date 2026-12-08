@@ -64,7 +64,7 @@ export function listTestFiles(root) {
       const nextRel = rel === '' ? entry.name : `${rel}/${entry.name}`
       const nextDir = join(dir, entry.name)
       if (entry.isDirectory()) walk(nextDir, nextRel)
-      else if (entry.name.endsWith('.spec.mjs') || entry.name.endsWith('.test.mjs')) out.push(`tests/${nextRel}`)
+      else if (/\.spec\.(?:mjs|ts|tsx)$/.test(entry.name) || /\.test\.(?:mjs|ts)$/.test(entry.name)) out.push(`tests/${nextRel}`)
     }
   }
   walk('tests', '')
@@ -82,19 +82,19 @@ export function claimOf(source) {
     }
     break
   }
-  const title = /test\(\s*['"`]([^'"`]+)['"`]/.exec(source)?.[1]
+  const title = /\b(?:test|it)\(\s*['"`]([^'"`]+)['"`]/.exec(source)?.[1]
   return title ?? ''
 }
 
 export function classOfPath(relPath) {
-  if (relPath.startsWith('tests/vendor/') || relPath.endsWith('.vendor.spec.mjs')) return 'vendor-compat'
+  if (relPath.startsWith('tests/vendor/') || /\.vendor\.spec\.(?:mjs|ts)$/.test(relPath)) return 'vendor-compat'
   if (relPath.startsWith('tests/checks/')) return 'check-gate'
   if (relPath.startsWith('tests/contracts/')) return 'contract'
   return 'unit-pure'
 }
 
 export function sunsetOfPath(relPath) {
-  if (relPath.startsWith('tests/vendor/') || relPath.endsWith('.vendor.spec.mjs')) return '随 vendor 换 pin 重校'
+  if (relPath.startsWith('tests/vendor/') || /\.vendor\.spec\.(?:mjs|ts)$/.test(relPath)) return '随 vendor 换 pin 重校'
   if (relPath.startsWith('tests/checks/')) return '随门禁/台账合同退役'
   return '随被测模块删除'
 }
@@ -182,7 +182,7 @@ export function assetLedgerOf(root, files = listTestFiles(root)) {
     return {
       path,
       domain: path.split('/')[1] ?? '',
-      lane: path.includes('/checks/') ? 'checks' : path.endsWith('.vendor.spec.mjs') ? 'vendor' : 'spec',
+      lane: path.includes('/checks/') ? 'checks' : /\.vendor\.spec\.(?:mjs|ts)$/.test(path) ? 'vendor' : 'spec',
       class: classOfPath(path),
       cost: 'fast-inproc',
       uniqueClaim: claimOf(source),
