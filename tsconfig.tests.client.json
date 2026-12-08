@@ -1,0 +1,392 @@
+{
+  "extends": "./vendor/dsh/tsconfig.base.client.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "jsx": "react-jsx",
+    "composite": false,
+    "incremental": false,
+    "allowJs": true,
+    "checkJs": false,
+    "allowImportingTsExtensions": true,
+    "rewriteRelativeImportExtensions": false,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "typeRoots": [
+      "./vendor/dsh/scripts/types",
+      "./node_modules/@types"
+    ],
+    "types": [
+      "node",
+      "client-build-environment",
+      "client-assets"
+    ],
+    "disableSourceOfProjectReferenceRedirect": true
+  },
+  "include": [
+    "packages/deep-research-pack/src/client/contract/css-modules.d.ts",
+    "vendor/dsh/packages/client/*/src/css-modules.d.ts",
+    "vendor/dsh/packages/experimental/*/src/css-modules.d.ts",
+    "vendor/dsh/packages/extensions/ui-cordis/src/css-modules.d.ts",
+    "tests/cockpit/**/*.ts",
+    "tests/cockpit/**/*.tsx"
+  ],
+  "references": [
+    {
+      "path": "./packages/deep-research-pack/tsconfig.client.json"
+    },
+    {
+      "path": "./vendor/dsh/vendor/cordis"
+    },
+    {
+      "path": "./vendor/dsh/vendor/cosmokit"
+    },
+    {
+      "path": "./vendor/dsh/vendor/group"
+    },
+    {
+      "path": "./vendor/dsh/vendor/hmr"
+    },
+    {
+      "path": "./vendor/dsh/vendor/include"
+    },
+    {
+      "path": "./vendor/dsh/vendor/loader"
+    },
+    {
+      "path": "./vendor/dsh/vendor/logger-console"
+    },
+    {
+      "path": "./vendor/dsh/vendor/schemastery"
+    },
+    {
+      "path": "./vendor/dsh/vendor/timer"
+    },
+    {
+      "path": "./vendor/dsh/packages/experimental/client-ui-action-cards"
+    },
+    {
+      "path": "./vendor/dsh/packages/experimental/client-ui-creation-recommendations"
+    },
+    {
+      "path": "./vendor/dsh/packages/experimental/client-ui-plugin-recommendations"
+    },
+    {
+      "path": "./vendor/dsh/packages/client/ui-file-drag"
+    },
+    {
+      "path": "./vendor/dsh/packages/session/message-quotes"
+    },
+    {
+      "path": "./vendor/dsh/packages/experimental/client-ui-cot-translation/tsconfig.client.json"
+    },
+    {
+      "path": "./vendor/dsh/packages/client/product-analytics/tsconfig.client.json"
+    },
+    {
+      "path": "./vendor/dsh/apps/desktop/tsconfig.client.json"
+    },
+    {
+      "path": "./vendor/dsh/packages/util/atomic-write"
+    },
+    {
+      "path": "./vendor/dsh/packages/experimental/client-ui-voice-input"
+    },
+    {
+      "path": "./vendor/dsh/packages/experimental/client-ui-claude-code-mods"
+    },
+    {
+      "path": "./vendor/dsh/packages/client/ui-sidebar-terminal"
+    },
+    {
+      "path": "./vendor/dsh/packages/api/terminal-controller/tsconfig.client.json"
+    },
+    {
+      "path": "./vendor/dsh/packages/ptc-runtime/ptc-runtime"
+    },
+    {
+      "path": "./vendor/dsh/packages/core/tool-executor-native"
+    },
+    {
+      "path": "./vendor/dsh/packages/core/tool-executor-ptc"
+    },
+    {
+      "path": "./vendor/dsh/packages/client/ui-settings-account"
+    },
+    {
+      "path": "./vendor/dsh/packages/client/ui-account-notifications"
+    },
+    {
+      "path": "./vendor/dsh/packages/host/webserver"
+    },
+    {
+      "path": "./vendor/dsh/packages/compaction/compaction"
+    },
+    {
+      "path": "./vendor/dsh/packages/client/store"
+    },
+    {
+      "path": "./vendor/dsh/packages/client/ui-slots"
+    },
+    {
+      "path": "./vendor/dsh/packages/client/ui-attachment"
+    },
+    {
+      "path": "./vendor/dsh/packages/client/ui-primitives"
+    },
+    {
+      "path": "./vendor/dsh/packages/client/modules"
+    },
+    {
+      "path": "./vendor/dsh/packages/experimental/inspector/tsconfig.client.json"
+    },
+    {
+      "path": "./vendor/dsh/packages/experimental/liveshare-protocol/tsconfig.client.json"
+    },
+    {
+      "path": "./vendor/dsh/packages/experimental/liveshare/tsconfig.client.json"
+    },
+    {
+      "path": "./vendor/dsh/packages/experimental/session-inspector"
+    },
+    {
+      "path": "./vendor/dsh/packages/experimental/client-ui-forge/tsconfig.client.json"
+    },
+    {
+      "path": "./vendor/dsh/packages/client/hmr"
+    },
+    {
+      "path": "./vendor/dsh/packages/client/connection/tsconfig.client.json"
+    },
+    {
+      "path": "./vendor/dsh/packages/client/file-upload/tsconfig.client.json"
+    },
+    {
+      "path": "./vendor/dsh/packages/typert/registry"
+    },
+    {
+      "path": "./vendor/dsh/packages/api/gateway/tsconfig.client.json"
+    },
+    {
+      "path": "./vendor/dsh/packages/api/session-controller/tsconfig.client.json"
+    },
+    {
+      "path": "./vendor/dsh/packages/api/remote-access/tsconfig.client.json"
+    },
+    {
+      "path": "./vendor/dsh/packages/api/workspace-controller/tsconfig.client.json"
+    },
+    {
+      "path": "./vendor/dsh/packages/api/remotes/tsconfig.client.json"
+    },
+    {
+      "path": "./vendor/dsh/packages/extensions/cordis-client-runner"
+    },
+    {
+      "path": "./vendor/dsh/packages/extensions/ui-cordis"
+    },
+    {
+      "path": "./vendor/dsh/packages/test-support/client-runtime"
+    },
+    {
+      "path": "./vendor/dsh/packages/test-support/remote-mock"
+    },
+    {
+      "path": "./vendor/dsh/packages/test-support/tool-testkit"
+    },
+    {
+      "path": "./vendor/dsh/packages/client/shortcuts/tsconfig.client.json"
+    },
+    {
+      "path": "./vendor/dsh/packages/client/ui-shortcuts"
+    },
+    {
+      "path": "./vendor/dsh/packages/client/ui-context-menu"
+    },
+    {
+      "path": "./vendor/dsh/packages/client/ui-file-actions"
+    },
+    {
+      "path": "./vendor/dsh/packages/client/ui-layout"
+    },
+    {
+      "path": "./vendor/dsh/packages/client/ui-sidebar"
+    },
+    {
+      "path": "./vendor/dsh/packages/client/ui-brand-official"
+    },
+    {
+      "path": "./vendor/dsh/packages/client/ui-approval"
+    },
+    {
+      "path": "./vendor/dsh/packages/client/ui-chat/tsconfig.client.json"
+    },
+    {
+      "path": "./vendor/dsh/packages/client/ui-conversation/tsconfig.client.json"
+    },
+    {
+      "path": "./vendor/dsh/packages/client/ui-tool"
+    },
+    {
+      "path": "./vendor/dsh/packages/client/ui-deliverables/tsconfig.client.json"
+    },
+    {
+      "path": "./vendor/dsh/packages/client/ui-workflow-run"
+    },
+    {
+      "path": "./vendor/dsh/packages/client/ui-workspace"
+    },
+    {
+      "path": "./vendor/dsh/packages/client/ui-input-trigger"
+    },
+    {
+      "path": "./vendor/dsh/packages/client/ui-commands"
+    },
+    {
+      "path": "./vendor/dsh/packages/client/ui-skill"
+    },
+    {
+      "path": "./vendor/dsh/packages/client/ui-reference"
+    },
+    {
+      "path": "./vendor/dsh/packages/client/ui-secret-mask"
+    },
+    {
+      "path": "./vendor/dsh/packages/client/ui-subagent"
+    },
+    {
+      "path": "./vendor/dsh/packages/client/ui-agent-team"
+    },
+    {
+      "path": "./vendor/dsh/packages/experimental/client-ui-stats"
+    },
+    {
+      "path": "./vendor/dsh/packages/client/ui-dockkit"
+    },
+    {
+      "path": "./vendor/dsh/packages/client/ui-sidebar-right"
+    },
+    {
+      "path": "./vendor/dsh/packages/client/ui-entry-customization"
+    },
+    {
+      "path": "./vendor/dsh/packages/client/ui-sidebar-documentpreview/tsconfig.client.json"
+    },
+    {
+      "path": "./vendor/dsh/packages/client/ui-sidebar-browser/tsconfig.client.json"
+    },
+    {
+      "path": "./vendor/dsh/packages/client/ui-sidebar-files"
+    },
+    {
+      "path": "./vendor/dsh/packages/client/ui-jobs"
+    },
+    {
+      "path": "./vendor/dsh/packages/client/ui-schedule"
+    },
+    {
+      "path": "./vendor/dsh/packages/client/ui-directory-picker-browse"
+    },
+    {
+      "path": "./vendor/dsh/packages/client/ui-directory-picker-native"
+    },
+    {
+      "path": "./vendor/dsh/packages/client/ui-goal"
+    },
+    {
+      "path": "./vendor/dsh/packages/client/ui-message-feedback"
+    },
+    {
+      "path": "./vendor/dsh/packages/client/ui-model-selection"
+    },
+    {
+      "path": "./vendor/dsh/packages/client/ui-agent-preset"
+    },
+    {
+      "path": "./vendor/dsh/packages/client/ui-permission-presets"
+    },
+    {
+      "path": "./vendor/dsh/packages/client/ui-plan"
+    },
+    {
+      "path": "./vendor/dsh/packages/client/ui-settings-plugins"
+    },
+    {
+      "path": "./vendor/dsh/packages/client/ui-settings-shell"
+    },
+    {
+      "path": "./vendor/dsh/packages/client/ui-settings-agent-loop"
+    },
+    {
+      "path": "./vendor/dsh/packages/experimental/cua/tsconfig.client.json"
+    },
+    {
+      "path": "./vendor/dsh/packages/client/ui-settings-session-log"
+    },
+    {
+      "path": "./vendor/dsh/packages/client/ui-settings-subagent"
+    },
+    {
+      "path": "./vendor/dsh/packages/client/ui-settings-web-search"
+    },
+    {
+      "path": "./vendor/dsh/packages/client/ui-user-questions"
+    },
+    {
+      "path": "./vendor/dsh/packages/client/ui-trajectory/tsconfig.client.json"
+    },
+    {
+      "path": "./vendor/dsh/packages/experimental/deepseek-chat-import/tsconfig.client.json"
+    },
+    {
+      "path": "./vendor/dsh/packages/session-query/session-log-export/tsconfig.client.json"
+    },
+    {
+      "path": "./vendor/dsh/packages/client/ui-open-in-app"
+    },
+    {
+      "path": "./vendor/dsh/packages/client/ui-theme/tsconfig.client.json"
+    },
+    {
+      "path": "./vendor/dsh/packages/client/ui-settings/tsconfig.client.json"
+    },
+    {
+      "path": "./vendor/dsh/packages/client/ui-settings-general/tsconfig.client.json"
+    },
+    {
+      "path": "./vendor/dsh/packages/client/ui-settings-models"
+    },
+    {
+      "path": "./vendor/dsh/packages/client/ui-plugin-manager/tsconfig.client.json"
+    },
+    {
+      "path": "./vendor/dsh/packages/client/ui-plugin-market"
+    },
+    {
+      "path": "./vendor/dsh/packages/client/ui-settings-plugin-inventory"
+    },
+    {
+      "path": "./vendor/dsh/packages/client/locale/tsconfig.client.json"
+    },
+    {
+      "path": "./vendor/dsh/packages/client/ui-renderer"
+    },
+    {
+      "path": "./vendor/dsh/packages/client/ui-session"
+    },
+    {
+      "path": "./vendor/dsh/packages/client/resources"
+    },
+    {
+      "path": "./vendor/dsh/packages/api/workspace-files/tsconfig.client.json"
+    },
+    {
+      "path": "./vendor/dsh/packages/client/web"
+    },
+    {
+      "path": "./vendor/dsh/packages/context/file-reference"
+    },
+    {
+      "path": "./vendor/dsh/apps/web"
+    }
+  ]
+}
