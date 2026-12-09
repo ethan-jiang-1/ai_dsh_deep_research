@@ -108,6 +108,8 @@ export interface FinalToolbarProps {
   readonly onOpenProcess: () => void
   readonly onExportHtml?: () => void
   readonly onToggleFullscreen?: () => void
+  /** V6.0 S1：用户主动进入宽幕精读（点击前由页签记录进入前的滚动位置）。 */
+  readonly onEnterFocus?: () => void
   readonly t: TranslateNS<'deepResearchPack'>
 }
 
@@ -117,7 +119,7 @@ export function FinalToolbar(props: FinalToolbarProps): ReactNode {
     claimsCount, stateText, stateWarn, draftToggleLabel, isFullscreen, isCompactViewport = false,
     isFloating = false, showTocToggle, showClaimsTab = true, versions = 0, availableVersions,
     shownVersion = null, onSelectVersion, onChangeView, onToggleDraft, onToggleToc,
-    onOpenSplitStatus, onOpenProcess, onExportHtml, onToggleFullscreen, t,
+    onOpenSplitStatus, onOpenProcess, onExportHtml, onToggleFullscreen, onEnterFocus, t,
   } = props
   const versionOptions = availableVersions !== undefined
     ? availableVersions
@@ -234,27 +236,28 @@ export function FinalToolbar(props: FinalToolbarProps): ReactNode {
         </Tooltip>
       )}
       {isFullscreen && !isFloating && onToggleFullscreen !== undefined && (
+        <>
+          <Button
+            variant="outline"
+            size="sm"
+            data-testid="final-back-to-chat"
+            onClick={onToggleFullscreen}
+          >
+            {t(isCompactViewport ? 'finalBackToChat' : 'finalBackToSplitChat')}
+          </Button>
+          <span className={css.escHint} data-testid="final-esc-hint" title={t('finalExitFullscreen')}>{t('finalEscHint')}</span>
+        </>
+      )}
+      {!isFullscreen && !isFloating && onToggleFullscreen !== undefined && !isCompactViewport && (
         <Button
           variant="outline"
           size="sm"
-          data-testid="final-back-to-chat"
-          onClick={onToggleFullscreen}
+          data-testid="final-focus-reading"
+          onClick={onEnterFocus ?? onToggleFullscreen}
         >
-          {t(isCompactViewport ? 'finalBackToChat' : 'finalBackToSplitChat')}
+          <IconFullscreenOutlineRegular size={14} />
+          <span>{t('finalFocusReading')}</span>
         </Button>
-      )}
-      {!isFloating && onToggleFullscreen !== undefined && !(isCompactViewport && isFullscreen) && (
-        <Tooltip label={isFullscreen ? t('finalExitFullscreen') : t('finalEnterFullscreen')} side="bottom">
-          <Button
-            variant="ghost"
-            size="sm"
-            data-testid="final-fullscreen-toggle"
-            onClick={onToggleFullscreen}
-            aria-label={isFullscreen ? t('finalExitFullscreen') : t('finalEnterFullscreen')}
-          >
-            <IconFullscreenOutlineRegular size={14} />
-          </Button>
-        </Tooltip>
       )}
       <button type="button" className={css.linkButton} onClick={onOpenProcess}>
         {t('finalProcess')}

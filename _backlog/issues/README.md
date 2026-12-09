@@ -6,6 +6,7 @@
 
 | 卡 | 状态 | 一句话 |
 |---|---|---|
+| [2026-12-09-v60-calm-return-experience.md](2026-12-09-v60-calm-return-experience.md) | 待落地 | V6.0「回来不费劲」：取消自动整屏 + 收件台首屏 + 推理脉络一等公民 + 待决定只提示，四切片静默自主推进到落地 |
 
 已结卡见 [_archived/settled_issues](../_archived/settled_issues/README.md)。
 

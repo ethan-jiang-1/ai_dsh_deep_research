@@ -160,10 +160,10 @@ test('ResearchFinalTab：全屏态自动展开三栏精读布局（Sticky TOC + 
   assert.equal(supportedPill.getAttribute('aria-pressed'), 'true')
   assert.equal(container.querySelectorAll('[data-claim-status]').length, 1, '已支持筛选应仅保留 supported 1 条')
 
-  // 点击工具栏全屏切换按钮触发注入回调
-  const fsBtn = container.querySelector('[data-testid="final-fullscreen-toggle"]')
-  assert.ok(fsBtn !== null)
-  fireEvent.click(fsBtn)
+  // V6.0 S1：全屏态退路收敛为「返回」——点击它同样触发注入的 toggleFullscreen 回调
+  const backBtn = container.querySelector('[data-testid="final-back-to-chat"]')
+  assert.ok(backBtn !== null, 'V6.0：全屏态工具栏渲染「返回」按钮')
+  fireEvent.click(backBtn)
   assert.equal(toggledFullscreen, 1)
 })
 

@@ -332,6 +332,8 @@ export const zhCockpit = {
   startRecentResume: '进入会话 ›',
   finalTocToggle: '切换章节目录',
   finalEnterFullscreen: '全屏三栏精读',
+  finalFocusReading: '专注阅读',
+  finalEscHint: 'Esc',
   finalExitFullscreen: '退出全屏',
   finalStudioInspectorTitle: '精读对照栏',
   finalStudioEvidenceTab: '证据速览',

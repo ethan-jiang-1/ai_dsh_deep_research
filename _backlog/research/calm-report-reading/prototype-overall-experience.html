@@ -1,0 +1,437 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>不常用的人回来用：四个总体体验想法（供推敲）</title>
+<style>
+:root{--bg:#eef0f4;--side:#f6f7f9;--line:#e4e6eb;--text:#1d2129;--sub:#5f6673;--mute:#98a0ad;--green:#12a150;--green-bg:#e7f6ee;--blue:#2f6bff;--blue-bg:#eaf0ff;--amber:#a86a00;--amber-bg:#fff5dc;--red:#d93025;--sel:#e8eaf0}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font:14px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;color:var(--text);background:var(--bg)}
+button{font:inherit;color:inherit;cursor:pointer}
+.page{max-width:1500px;margin:0 auto;padding:16px 20px 40px}
+h1{font-size:19px;margin:0 0 2px}
+.lead{color:var(--sub);margin:0 0 10px}
+.bar{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:10px;padding:9px 14px;margin-bottom:8px}
+.grp{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.bar label{color:var(--sub);font-size:12px}
+.seg{display:inline-flex;background:#eceef3;border-radius:8px;padding:2px;flex-wrap:wrap}
+.seg button{border:0;background:transparent;padding:4px 10px;border-radius:6px;font-size:13px;color:var(--sub);white-space:nowrap}
+.seg button.on{background:#fff;color:var(--text);box-shadow:0 1px 2px rgba(0,0,0,.12);font-weight:600}
+.chip{border:1px solid var(--line);background:#fff;border-radius:7px;padding:3px 9px;font-size:12.5px}
+input[type=range]{width:150px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:14px;align-items:start}
+@media (max-width:1180px){.grid{grid-template-columns:1fr}}
+#stageWrap{background:#dfe2e8;border-radius:12px;padding:14px;overflow:hidden}
+#stage{position:relative}
+#win{position:absolute;left:0;top:0;height:640px;transform-origin:top left;background:#fff;border-radius:11px;box-shadow:0 8px 30px rgba(20,30,60,.22),0 0 0 1px rgba(0,0,0,.08);overflow:hidden;display:flex;flex-direction:column;pointer-events:none}
+.titlebar{height:30px;background:#f1f2f5;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:7px;padding:0 12px;flex:none;font-size:12px;color:var(--mute)}
+.titlebar i{width:11px;height:11px;border-radius:50%}
+.frame{position:relative;flex:1;min-height:0;overflow:hidden}
+#sb,#chat,#right,#over{position:absolute;top:0;bottom:0}
+#sb{left:0;background:var(--side);border-right:1px solid var(--line);overflow:hidden;z-index:2}
+#chat{background:#fff;display:flex;flex-direction:column;min-width:0;z-index:1}
+#right{background:#fff;border-left:1px solid var(--line);display:none;flex-direction:column;overflow:hidden;z-index:2}
+#over{background:#fff;z-index:8;display:none;flex-direction:column;overflow:hidden;box-shadow:-8px 0 24px rgba(20,30,60,.12)}
+#over.on{display:flex}
+/* sidebar */
+.sbhead{display:flex;align-items:center;gap:8px;padding:12px 14px 8px;font-weight:700;white-space:nowrap}
+.brand{width:22px;height:22px;border-radius:7px;background:#14161c;color:#fff;display:inline-grid;place-items:center;font-size:12px;flex:none}
+.newbtn{margin:6px 12px;padding:8px;border:1px solid var(--line);background:#fff;border-radius:10px;text-align:center;font-weight:600;width:calc(100% - 24px)}
+.nav{padding:6px 14px;color:var(--sub);white-space:nowrap}
+.list{overflow:auto;height:calc(100% - 122px)}
+.row{display:flex;gap:8px;align-items:flex-start;margin:1px 8px;padding:6px 8px;border-radius:9px;position:relative}
+.row.sel{background:var(--sel)}
+.row .ic{width:16px;flex:none;margin-top:3px;color:var(--green)}
+.row.active .ic{color:var(--blue)}
+.row.other .ic{color:#4aa}
+.rt{min-width:0;flex:1}
+.rtitle{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13.5px}
+.rnote{font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rtime{font-size:11.5px;color:var(--mute);flex:none;margin-top:2px}
+.warnbadge{position:absolute;right:8px;bottom:4px;background:var(--amber-bg);color:var(--amber);border:1px solid #f0c36d;border-radius:99px;font-size:11px;padding:0 7px}
+.sec{padding:10px 14px 3px;color:var(--mute);font-size:12px;font-weight:600;display:flex;gap:6px;align-items:center;white-space:nowrap}
+.cnt{background:#e8eaef;border-radius:99px;padding:0 7px;font-size:11px}
+.spin{display:inline-block;width:10px;height:10px;border:2px solid #b8c7ff;border-top-color:var(--blue);border-radius:50%;animation:sp 1s linear infinite;margin:1px}
+@keyframes sp{to{transform:rotate(360deg)}}
+.slim{padding-top:8px}
+.slim .row{margin:1px 6px}
+/* main */
+.chead{height:46px;flex:none;display:flex;align-items:center;gap:10px;padding:0 16px;border-bottom:1px solid var(--line);white-space:nowrap;overflow:hidden}
+.pill{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);border-radius:99px;padding:1px 10px;font-size:12.5px;background:#fff}
+.pill.g{color:var(--green);border-color:#bfe6d1;background:var(--green-bg)}
+.pill.b{color:var(--blue);border-color:#c6d6ff;background:var(--blue-bg)}
+.msgs{flex:1;overflow:auto;padding:16px 18px}
+.bub{margin:0 0 12px;max-width:92%}
+.bub.u{margin-left:auto;background:#f0f2f7;border-radius:12px;padding:8px 12px}
+.stamp{color:var(--mute);font-size:12px;margin:2px 0 10px}
+.composer{flex:none;margin:8px 14px 12px;border:1px solid #9db8ff;border-radius:14px;padding:10px 14px;color:var(--text);min-height:58px;background:#f7f9ff}
+.composer.mute{border-color:var(--line);color:var(--mute);background:#fff}
+.start{flex:1;overflow:auto;padding:34px 26px}
+.start h2,.inbox h2{font-size:24px;margin:10px 0 18px;display:flex;align-items:center;gap:10px}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.scard{border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.scard b{font-size:15px}
+.scard p{color:var(--sub);margin:6px 0 0;font-size:13px}
+/* inbox */
+.inbox{flex:1;overflow:auto;padding:24px 28px}
+.icard{border:1px solid var(--line);border-radius:14px;padding:12px 16px;margin:0 0 10px;background:#fff;max-width:680px}
+.icard.new{border-color:#bfe6d1}
+.icard.wait{border-color:#f0c36d;background:#fffbf2}
+.icard.run{background:#f7f9ff}
+.icard.read{opacity:.62}
+.icard.hl{box-shadow:0 0 0 2px #9db8ff}
+.icard b{margin-left:6px;font-size:15px}
+.icard p{color:var(--sub);margin:6px 0 8px}
+.ifoot{color:var(--sub);font-size:13px;margin-top:6px}
+.link{color:var(--blue);text-decoration:underline}
+/* dossier */
+.dossier{flex:1;overflow:auto;padding:10px 26px 30px}
+.dossier h1{font-size:23px;margin:10px 0 10px}
+.dstats{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.dbrief{border:1px solid #c6d6ff;background:#f7f9ff;border-radius:14px;padding:12px 16px;max-width:720px}
+.dbrief p{margin:6px 0 0}
+.dentries{display:flex;gap:8px;margin:14px 0}
+.dvers{color:var(--sub);font-size:13px}
+/* report */
+.tabs{height:42px;flex:none;display:flex;align-items:center;gap:6px;padding:0 10px;border-bottom:1px solid var(--line);background:#fbfbfc;white-space:nowrap;overflow:hidden}
+.tab{display:inline-flex;align-items:center;gap:8px;background:#eef0f4;border-radius:8px;padding:4px 12px;font-size:13px}
+.sp{flex:1}
+.tool{flex:none;display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.ver{color:var(--mute);font-size:12.5px}
+.linkbtn{color:var(--sub);text-decoration:underline;font-size:13px;background:none;border:0;padding:0}
+.endorse{flex:none;margin:8px 12px 0;background:var(--green-bg);border:1px solid #bfe6d1;border-radius:9px;padding:7px 11px;font-size:13px}
+.notice{flex:none;display:flex;align-items:center;gap:10px;background:var(--amber-bg);border-bottom:1px solid #f0c36d;padding:7px 14px;color:var(--amber);font-size:13.5px;flex-wrap:wrap}
+.notice b{color:#6b4200}
+.esc{font-size:11.5px;color:var(--mute);border:1px solid var(--line);border-radius:5px;padding:0 5px;background:#fafafa}
+.btn{border:1px solid var(--line);background:#fff;border-radius:8px;padding:5px 11px;font-size:13px}
+.btn.pri{background:var(--text);color:#fff;border-color:var(--text)}
+.btn.sm{padding:3px 9px;font-size:12.5px}
+.rbody{flex:1;min-height:0;overflow:auto;position:relative}
+.rscroll{height:100%;overflow:auto;padding:14px 18px 40px}
+.rscroll h1,.doc h1{font-size:21px;line-height:1.35;margin:6px 0 16px}
+.rscroll h2,.doc h2{font-size:17px;margin:22px 0 8px}
+.rscroll p,.doc p{margin:8px 0}
+.rscroll li,.doc li{margin:5px 0}
+.quote{border-left:3px solid #d5d9e0;padding:2px 12px;color:var(--sub);margin:10px 0}
+.tocfold{border:1px solid var(--line);border-radius:9px;padding:6px 11px;color:var(--sub);margin-bottom:8px;font-size:13px}
+.studio{display:grid;height:100%}
+.tocc{border-right:1px solid var(--line);padding:14px 12px;overflow:auto;font-size:13px;color:var(--sub)}
+.tocc div{padding:5px 8px;border-radius:7px}
+.tocc div.cur{background:var(--sel);color:var(--text);font-weight:600}
+.insp{border-left:1px solid var(--line);padding:12px;overflow:auto;background:#fcfcfd}
+.doc{overflow:auto;padding:14px 22px 40px}
+.inner{max-width:66ch;margin:0 auto}
+.tag{display:inline-block;border-radius:6px;padding:1px 8px;font-size:12px}
+.tag.g{background:var(--green-bg);color:var(--green)}
+.tag.a{background:var(--amber-bg);color:var(--amber)}
+.tag.b{background:var(--blue-bg);color:var(--blue)}
+.ccard{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:9px 0;font-size:13px;background:#fff}
+.follow{margin:14px 12px;padding:10px 12px;border:1px dashed #9db8ff;border-radius:10px;background:#f7f9ff;font-size:13px}
+.status{padding:16px 18px;overflow:auto;height:100%}
+.step{display:flex;gap:10px;align-items:center;padding:6px 0;color:var(--sub)}
+.step.done{color:var(--text)}.step.cur{color:var(--blue);font-weight:600}
+.sbd{width:12px;height:12px;border-radius:50%;border:2px solid #c9ced8;flex:none}
+.step.done .sbd{background:var(--green);border-color:var(--green)}
+.step.cur .sbd{border-color:var(--blue);background:#fff}
+.toast{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);background:#1d2129;color:#fff;border-radius:10px;padding:8px 14px;font-size:13px;z-index:60;white-space:nowrap;display:none}
+.toast.on{display:block}
+#geo{display:flex;height:24px;border-radius:7px;overflow:hidden;margin-top:10px;font-size:11.5px;color:#fff}
+#geo div{display:flex;align-items:center;justify-content:center;white-space:nowrap;overflow:hidden}
+.geonote{font-size:12px;color:var(--sub);margin-top:5px}
+/* caption + side */
+.cap{display:flex;align-items:center;gap:10px;margin-top:10px}
+.capt{flex:1;background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:14px;min-height:44px}
+.capt b{margin-right:10px}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px}
+.card h3{font-size:13.5px;margin:0 0 8px}
+.stop{display:grid;grid-template-columns:22px 64px 1fr;gap:6px;font-size:12.5px;padding:6px 6px;border-radius:8px;cursor:pointer;align-items:start}
+.stop:hover{background:#f5f6f9}
+.stop.cur{background:var(--sel)}
+.stop i{width:20px;height:20px;border-radius:50%;background:#e8eaef;display:grid;place-items:center;font-style:normal;font-size:11px;font-weight:700}
+.stop.cur i{background:var(--text);color:#fff}
+.stop span:first-of-type{color:var(--sub)}
+.ck{display:grid;grid-template-columns:64px 20px 1fr;gap:6px;font-size:12.5px;align-items:start;padding:4px 0;border-bottom:1px dashed #eee}
+.ck div:first-child{color:var(--sub)}
+.m{font-weight:700;text-align:center}
+.m.g{color:var(--green)}.m.y{color:var(--amber)}.m.n{color:var(--mute)}.m.r{color:var(--red)}
+.hint,.small{font-size:11.5px;color:var(--mute)}
+.notes p{margin:6px 0;font-size:13px}
+.small{font-size:12.5px;margin:0}
+.flow{padding:12px 14px 20px;font-size:12.5px}
+.fhead{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.fbars{display:flex;height:10px;border-radius:5px;overflow:hidden;margin:6px 0 4px}
+.fbars i{display:block}
+.fleg{color:var(--mute);font-size:11.5px;margin-bottom:10px}
+.fwaves{display:flex;align-items:flex-start;gap:6px;overflow:auto;padding-bottom:6px}
+.fw{flex:1;min-width:124px}
+.fwl{font-size:11px;color:var(--mute);margin-bottom:4px}
+.node{border:1px solid var(--line);border-left:3px solid #c9ced8;border-radius:8px;padding:5px 8px;margin-bottom:6px;background:#fff;line-height:1.3}
+.node.done{border-left-color:var(--green)}
+.node.cur{border-left-color:var(--blue);background:var(--blue-bg)}
+.node span{display:block;color:var(--mute);font-size:11px}
+.arr{align-self:center;color:var(--mute);flex:none}
+.fdet{border:1px solid #c6d6ff;background:#f7f9ff;border-radius:10px;padding:8px 10px;margin-top:4px}
+.ffeed div{padding:3px 0;border-bottom:1px dashed #eee;color:var(--sub)}
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>不常用的人回来用这个工具：四个总体体验想法，我们来推敲</h1>
+  <p class="lead">同一个人，隔了几天回来：打开、找到、读、换一份、追问、处理决定、再离开。每个想法都走同样九站，右边对照「他在意的五件事」。只比体验，不谈实现。</p>
+  <div class="bar">
+    <div class="grp"><label>想法</label><div class="seg" id="ideaSeg"></div></div>
+    <div class="grp"><label>窗口宽度</label><input type="range" id="vw" min="900" max="1920" step="10"><b id="vwv"></b>
+      <button class="chip" data-vw="1024">1024</button><button class="chip" data-vw="1280">1280</button><button class="chip" data-vw="1440">1440</button><button class="chip" data-vw="1728">1728</button>
+    </div>
+  </div>
+  <div class="grid">
+    <div>
+      <div id="stageWrap"><div id="stage"><div id="win">
+        <div class="titlebar"><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i><span style="margin-left:8px">Orca 深度研究</span></div>
+        <div class="frame"><aside id="sb"></aside><section id="chat"></section><aside id="right"></aside><div id="over"></div><div class="toast" id="toast"></div></div>
+      </div></div></div>
+      <div class="cap"><button class="btn" id="prev">‹ 上一步</button><div class="capt"><b id="stopName"></b><span id="capText"></span></div><button class="btn" id="next">下一步 ›</button><button class="btn pri" id="play">▶ 自动走一遍</button></div>
+      <div id="geo"></div><div class="geonote" id="geonote"></div>
+    </div>
+    <aside>
+      <div class="card"><h3 id="cName"></h3><div id="stops"></div></div>
+      <div class="card"><h3>他在意的五件事</h3><div id="check"></div><div class="hint">✓ 做到 · △ 要学一下 · — 不涉及 · ✗ 没做到</div></div>
+      <div class="card notes" id="notes"></div>
+      <div class="card"><h3>怎么推敲</h3><p class="small">那张信息流图（推理脉络）四个想法都保留，差别只在它放在哪、点几下能看到。</p><p class="small">四个想法也不是互斥的：收件台、档案柜、书架，读报告时都可以借书桌的「在旁边打开」。先选一个主心骨，再决定借谁的零件。</p></div>
+    </aside>
+  </div>
+</div>
+<script>
+/* 列宽沿用真实产品的规则：列表 280（窄屏缩成 56）、对话最窄 400、右栏最窄 300、最宽七成、首次打开占 45% */
+const G={CENTER_MIN:400,RB_MIN:300,RB_MAX:.7,RB_DEF:.45,SB:280,RAIL:56,SLIM:200};
+const clamp=function(v,a,b){return Math.min(b,Math.max(a,Math.round(v)))};
+const TOPICS=[
+ {id:'pg',g:'active',t:'只读盘点 drt_pg run 进度',note:'未完成 · 点此继续',time:'6小时',kind:'ongoing'},
+ {id:'probe',g:'active',t:'薄装配探针会话',note:'重跑中 · 尚未交付新版本',time:'1小时',kind:'rerun'},
+ {id:'tt',g:'active',t:'中美乒乓球的差异',note:'重跑中 · 尚未交付新版本',time:'6小时',kind:'rerun'},
+ {id:'ind',g:'report',t:'2026年1–11月工业自动化行…',time:'6天',kind:'report'},
+ {id:'gpu',g:'report',t:'头部 GPU 显卡游戏选购对比',time:'7天',kind:'report'},
+ {id:'hw',g:'report',t:'华为 GPU 风险与落地尽调',time:'11天',kind:'report'},
+ {id:'na',g:'report',t:'2026 年钠离子电池储能商业…',time:'18天',kind:'report'},
+ {id:'pgs',g:'other',t:'PostgreSQL 最新稳定版本',time:'18天',kind:'chat'},
+ {id:'ds',g:'other',t:'DeepSeek 与 Qwen API 长…',time:'29天',kind:'chat'}
+];
+const REP={
+ hw:{h:'华为昇腾：风险与落地尽调（读者版）',one:'如果买不到 NVIDIA 的合规版，昇腾是国产阵营里唯一已经形成规模交付的 AI 算力体系；它撑得住国内份额，但撑不住「性能对标英伟达」的说法。',
+  pts:['<b>份额</b>：2026 年上半年，中国数据中心 AI 加速器出货 200.8 万颗，NVIDIA 34%、昇腾 28%，差距 6 个百分点。','<b>壁垒</b>：不在单颗芯片，而在「超节点 + 集群 + 全栈软件 + 主权客户」。','<b>短板</b>：制程与 HBM 是华为自己承认的——「先进工艺不可获得」。','<b>落地</b>：11 条可核的一线负面反馈里，4 条是稳定性或数值正确性问题。'],claim:'TechInsights 拆解（经彭博/联合早报）在多款 910C 晶片样本中发现裸晶由台积电制造……样本量与是否覆盖近期批次未披露。',chk:'7/10 条核心主张已多源证实 · 3 项待核已前置'},
+ gpu:{h:'头部 GPU 显卡游戏选购对比（读者版）',one:'（示意）2K 高刷选 16GB 档，4K 才值得上旗舰；光追重度玩家优先看架构代际而不是显存。',pts:['<b>2K</b>：中高端卡性价比最优。','<b>4K</b>：旗舰才稳 60 帧。','<b>风险</b>：二手矿卡与翻新卡占比不可判。'],claim:'（示意）某评测站 20 款游戏均值，未披露驱动版本。',chk:'6/9 条核心主张已多源证实 · 3 项待核已前置'},
+ ind:{h:'2026年1–11月工业自动化行业…（读者版）',one:'（示意）行业景气回升，但分化明显：运动控制与机器视觉增速领先，传统 PLC 受价格战拖累。',pts:['<b>需求</b>：新能源与半导体设备拉动。','<b>供给</b>：本土品牌份额继续上行。','<b>不能判</b>：渠道库存口径不一致。'],claim:'（示意）协会口径与上市公司口径相差 3.2 个百分点。',chk:'8/11 条核心主张已多源证实 · 3 项待核已前置'},
+ na:{h:'2026 年钠离子电池储能商业…（读者版）',one:'（示意）钠电在储能侧的经济性窗口刚打开，短期不会替代磷酸铁锂，更像是一条「低温与安全」的补充路线。',pts:['<b>成本</b>：碳酸锂低位时优势被压缩。','<b>寿命</b>：循环数据多为厂商自报。','<b>落地</b>：示范项目集中在两三个省。'],claim:'（示意）厂商自报 6000 次循环，未见第三方复测。',chk:'5/9 条核心主张已多源证实 · 4 项待核已前置'}
+};
+const TOC=['结论','为什么','这对你意味着什么','什么会改变这个结论','目前不能判断','依据与延伸'];
+const T=function(id){return TOPICS.find(function(x){return x.id===id})};
+const isReport=function(id){const t=T(id);return !!t&&t.kind==='report'};
+const ICON={doc:'▣',chat:'💬'};
+const STOPS=['回来','找到','读','读得舒服','换一份','看内部怎么查的','追问','等你决定','过几天再来'];
+const CRIT=['不诧异','找得到自己','可进可退','不用记','每次一样'];
+const MARK={g:'✓',y:'△',n:'—',r:'✗'};
+const CONCEPTS={
+ now:{name:'对照 · 现在',tag:'点报告即整屏，列表和对话被盖住',
+  check:[['r','点一下，窗口整个被换掉'],['r','列表和对话都不见了'],['y','能退，但三条路长得不一样'],['r','回来要自己在长列表里翻'],['r','同一份连点不整屏，换一份又整屏']],
+  notes:'<p><b>哪里最费劲</b>：回来是一张白纸，要自己翻；读一下就被带走；想追问、想换一份，都得先找路。</p>',
+  frames:[
+   {s:{cur:null},c:'打开就是一张白纸。上次的东西，去左边列表里翻。'},
+   {s:{cur:'hw',rightTab:'final'},c:'在「研究报告」里找到那份，点一下。它先在右边打开。'},
+   {s:{cur:'hw',rightTab:'final',focus:true},c:'紧接着整个窗口被换掉：列表和对话都不见了。'},
+   {s:{cur:'hw',rightTab:'final',focus:true},c:'读是读得舒服。想回去得找按钮——三个长得不一样的按钮。'},
+   {s:{cur:'gpu',rightTab:'final',focus:true},c:'退出、点另一份，又被整屏一次。就这样跳来跳去。'},
+   {s:{cur:'gpu',rightTab:'status',graph:true,yanked:true,toastText:'⚡ 想看过程，也要先被退出全屏'},c:'想看看它是怎么查出来的：读的时候点「过程」，先被退出全屏，右栏再切到「研究状态 › 推理脉络」。'},
+   {s:{cur:'gpu',rightTab:'final'},c:'想就报告追问一句：先退出全屏，对话才回来。'},
+   {s:{cur:'gpu',rightTab:'status',hitl:true,hitlOwner:'gpu',yanked:true},c:'正读着，研究员要你拍板：界面自己退出去，还把报告换成了状态页。'},
+   {s:{cur:null},c:'过几天再来，又是一张白纸，从头找起。（现在回来停在哪我没有核实，这里按最费劲的情形示意。）'}
+  ]},
+ desk:{name:'想法一 · 书桌',tag:'列表不动，东西在旁边打开',
+  check:[['g','布局不动，报告在旁边打开'],['g','列表在，选中那行亮着'],['g','专注阅读有进有出，Esc 可退'],['y','窄屏上要学一下「专注阅读」'],['g','每次一样']],
+  notes:'<p><b>像什么</b>：邮件、笔记软件。</p><p><b>适合谁</b>：谁都用得上；离现在最近。</p><p><b>费劲</b>：笔记本窄屏上三栏挤，多数人每次都得点一下「专注阅读」。</p>',
+  frames:[
+   {s:{cur:null},c:'打开：左边是我的列表，中间是起题的地方。和现在一样，不陌生。'},
+   {s:{cur:'hw',rightTab:'final'},c:'在「研究报告」里点那份——它就在右边打开。列表没动，点中的那行亮着。'},
+   {s:{cur:'hw',rightTab:'final'},c:'报告在右边，对话还在中间：这份是怎么聊出来的，瞟一眼就知道。'},
+   {s:{cur:'hw',rightTab:'final',focus:true},c:'觉得窄，点带字的「专注阅读」：整屏三栏，安心读。按 Esc 或点「返回」，回到刚才的位置。'},
+   {s:{cur:'gpu',rightTab:'final'},c:'换一份就是点左边的下一行。右边跟着换，别的都不动。'},
+   {s:{cur:'gpu',rightTab:'status',graph:true},c:'点报告上的「过程」：右栏换成「推理脉络」——每一步谁在查、查到哪、证据来自哪一层。列表和对话不动。'},
+   {s:{cur:'gpu',rightTab:'final',prefill:true},c:'想追问：对话本来就在眼前，直接说。'},
+   {s:{cur:'gpu',rightTab:'final',hitl:true,hitlOwner:'tt'},c:'别的话题要你决定：那一行亮「待决定」，右栏顶上一条提示。你读完再去。'},
+   {s:{cur:'hw',rightTab:'final',restored:true},c:'可以做成「回到上次看的那份、那个位置」；不做，也还是这张熟悉的列表。'}
+  ]},
+ inbox:{name:'想法二 · 收件台',tag:'回来先看「我不在的这几天」',
+  check:[['g','先看到该看的，不用动'],['g','卡片上写着结论，一眼认出'],['g','同书桌：专注阅读可进可退'],['g','回来不用找'],['g','每次回来只看新的']],
+  notes:'<p><b>像什么</b>：出差回来，先看桌上的便签和待办。</p><p><b>适合谁</b>：隔几天来一次的人——为「我离开后发生了什么」而生。</p><p><b>费劲</b>：第一次用没有历史，这里是空的；多了一个新画面要认。</p>',
+  frames:[
+   {s:{cur:null,home:'inbox',inbox:'first'},c:'打开先看到「你不在的这几天」：新出了 2 份报告、1 件等你决定、1 场还在跑。不用翻列表。'},
+   {s:{cur:null,home:'inbox',inbox:'first',focusCard:0},c:'要找的就是最上面那张——每张卡直接写一句话结论，扫一眼就知道是哪份。'},
+   {s:{cur:'hw',rightTab:'final',readMark:{hw:true}},c:'点卡片，报告在右边打开；那张卡顺手标成「已读」。'},
+   {s:{cur:'hw',rightTab:'final',focus:true,readMark:{hw:true}},c:'同样有「专注阅读」，留给想沉浸的人。'},
+   {s:{cur:'na',rightTab:'final',readMark:{hw:true,na:true}},c:'换一份：收件台底部有「下一份未读」，或者回列表点。'},
+   {s:{cur:'probe',rightTab:'status',graph:true},c:'「还在跑」的那张卡，点开就是推理脉络：它查到哪一步、卡在哪，一目了然，不用干等。'},
+   {s:{cur:'na',rightTab:'final',prefill:true},c:'报告末尾就有「就这点追问」：点了回到对话，话替你填好了。'},
+   {s:{cur:'na',rightTab:'final',hitl:true,hitlOwner:'tt'},c:'「等你决定」永远排在收件台最上面；你正在读时，只在列表亮角标。'},
+   {s:{cur:null,home:'inbox',inbox:'again',readMark:{hw:true,na:true}},c:'过几天再来：收件台只放「你离开之后」的新东西，读过的不再来烦你。'}
+  ]},
+ cabinet:{name:'想法三 · 档案柜',tag:'一个课题一份档案，打开就是全貌',
+  check:[['g','布局不动'],['g','按课题找，一行一个'],['n','中间本来就宽，没有进出'],['y','要接受「课题」这个新说法'],['g','每个课题记得你看到哪']],
+  notes:'<p><b>像什么</b>：一个课题一个文件夹，里面有对话、报告、过程。</p><p><b>适合谁</b>：同时带着几个课题、会反复回看的人。</p><p><b>费劲</b>：把「会话」换成「课题」，老用户要重新认；是四个里动作最大的。</p>',
+  frames:[
+   {s:{cur:null},c:'左边不再是「会话」，是「课题」：一个课题一行，写着状态和版本。'},
+   {s:{cur:'hw',tab:'overview'},c:'按研究问题找到课题，点开是它的档案首页：做到哪了、结论是什么、有几版。'},
+   {s:{cur:'hw',tab:'report'},c:'点「读报告」，报告在整个中间展开。'},
+   {s:{cur:'hw',tab:'report'},c:'中间这一大块本来就宽，不需要再「进」什么模式。'},
+   {s:{cur:'gpu',tab:'overview'},c:'换一份就是换课题：点左边下一行。'},
+   {s:{cur:'gpu',tab:'flow'},c:'「过程」是档案里的一页，和报告、对话并排。好奇心重的，从头看到尾。'},
+   {s:{cur:'gpu',tab:'chat',prefill:true},c:'想追问：同一个档案里点「对话」，接着聊。'},
+   {s:{cur:'gpu',tab:'report',hitl:true,hitlOwner:'tt'},c:'别的课题要你决定：那一行亮「待决定」，档案顶上一条提示。'},
+   {s:{cur:'tt',tab:'overview'},c:'每个课题自己记得你上次看到哪——哪一页、滚到哪。'}
+  ]},
+ shelf:{name:'想法四 · 书架',tag:'打开就续读，书架在一旁',
+  check:[['g','打开就在读的地方，没有「点一下被带走」'],['g','书架一直在左边'],['g','回到对话是一个按钮'],['g','只有读和换，没有别的要记'],['y','它假设你回来是为了读']],
+  notes:'<p><b>像什么</b>：读书软件——打开就续读，书架在一旁。</p><p><b>适合谁</b>：回来主要是为了读报告的人。</p><p><b>费劲</b>：它默认你在读；想发起新研究、想看对话，都要另找入口。</p>',
+  frames:[
+   {s:{cur:'hw'},c:'打开就直接接着读上次那份；左边一条是「你的报告」。'},
+   {s:{cur:'na'},c:'要别的，在左边书架上点一下。'},
+   {s:{cur:'na'},c:'这里永远是整屏在读：这就是它的正常样子。'},
+   {s:{cur:'na'},c:'天然整屏三栏，不用找任何按钮。'},
+   {s:{cur:'gpu'},c:'换一份就是书架上点一下，读的地方不变。'},
+   {s:{cur:'gpu',tab:'flow'},c:'书架上方点「过程」，这一页就变成推理脉络；看完切回报告，位置不变。'},
+   {s:{cur:'gpu',tab:'chat',prefill:true},c:'想追问点「回到对话」：对话在整块地方展开。'},
+   {s:{cur:'gpu',hitl:true,hitlOwner:'tt'},c:'要你决定的事在顶上留一条提示，不打断你读。'},
+   {s:{cur:'gpu'},c:'永远续读——对「回来就是为了看报告」的人最省事。'}
+  ]}
+};
+CONCEPTS.now.notes+='<p><b>推理脉络在哪</b>：在右栏「研究状态」里；可读报告时是全屏，要看它得先退出。</p>';
+CONCEPTS.desk.notes+='<p><b>推理脉络在哪</b>：就在右栏「研究状态」里，和报告并排；点报告上的「过程」直达。窄栏里看图要横向滚。</p>';
+CONCEPTS.inbox.notes+='<p><b>推理脉络在哪</b>：和书桌一样在右栏；「还在跑」的卡片点开直接是它。</p>';
+CONCEPTS.cabinet.notes+='<p><b>推理脉络在哪</b>：是档案里的一页（概览 / 报告 / 过程 / 对话），地位和报告一样。</p>';
+CONCEPTS.shelf.notes+='<p><b>推理脉络在哪</b>：书架上方一个「过程」按钮，整页看图，最宽敞。</p>';
+
+/* ── 状态 ── */
+function base(idea){return {idea:idea,vw:1100,cur:null,home:'start',inbox:'first',focusCard:-1,tab:'overview',focus:false,rightTab:'status',hitl:false,hitlOwner:null,prefill:false,yanked:false,restored:false,readMark:{},frame:0}}
+let S=base('now');
+const $=function(s){return document.querySelector(s)};
+const win=$('#win'),stage=$('#stage'),sbEl=$('#sb'),chat=$('#chat'),rgt=$('#right'),over=$('#over');
+function L(){const vw=S.vw,sbW=vw<1024?G.RAIL:G.SB,avail=vw-sbW-G.CENTER_MIN,pref=Math.max(G.RB_MIN,Math.round(vw*G.RB_DEF));
+  const r=avail<G.RB_MIN?0:Math.min(avail,clamp(pref,G.RB_MIN,vw*G.RB_MAX));return {vw:vw,sbW:sbW,r:r,c:vw-sbW-r}}
+function V(){const l=L(),rep=isReport(S.cur);
+  const v={sb:'full',sbW:l.sbW,main:{kind:'start',left:l.sbW,width:l.vw-l.sbW},right:null,over:null};
+  if(S.idea==='cabinet')v.sb='dossiers';
+  if(S.idea==='shelf'){v.sb='slim';v.sbW=G.SLIM;const kind=S.cur==null?'start':(S.tab==='chat'?'chat':S.tab==='flow'?'flow':'report');v.main={kind:kind,left:G.SLIM,width:l.vw-G.SLIM};return v}
+  if(S.cur==null){v.main={kind:S.home==='inbox'?'inbox':'start',left:l.sbW,width:l.vw-l.sbW};return v}
+  if(S.idea==='cabinet'){v.sb='dossiers';v.main={kind:S.tab,left:l.sbW,width:l.vw-l.sbW};return v}
+  v.main={kind:'chat',left:l.sbW,width:l.c};
+  if(S.focus)v.over={left:0,width:l.vw};else v.right={kind:S.rightTab==='final'&&rep?'final':'status',left:l.sbW+l.c,width:l.r};
+  return v}
+/* ── 片段 ── */
+const esc=function(x){return String(x).replace(/&/g,'&amp;').replace(/</g,'&lt;')};
+function badge(id){return (S.hitl&&S.hitlOwner===id&&S.cur!==id)?'<span class="warnbadge">待决定</span>':''}
+const iconOf=function(x){return x.kind==='report'?ICON.doc:x.kind==='chat'?ICON.chat:'<span class="spin"></span>'};
+function rowHTML(x,withNote){return '<div class="row '+x.g+' '+(S.cur===x.id?'sel':'')+'"><span class="ic">'+iconOf(x)+'</span><div class="rt"><div class="rtitle">'+x.t+'</div>'+(withNote&&x.note?'<div class="rnote">'+x.note+'</div>':'')+'</div><span class="rtime">'+x.time+'</span>'+badge(x.id)+'</div>'}
+function sidebarHTML(v){
+  if(v.sb==='slim'){const rs=TOPICS.filter(function(x){return x.kind==='report'});
+    return '<div class="slim"><div class="sec">你的报告</div>'+rs.map(function(x){return rowHTML(x,false)}).join('')+'</div>'}
+  const head='<div class="sbhead"><span class="brand">✦</span>Orca 深度研究</div><button class="newbtn">＋ '+(v.sb==='dossiers'?'新课题':'新研究')+'</button>';
+  if(v.sb==='dossiers'){return head+'<div class="sec">课题<span class="cnt">'+TOPICS.length+'</span></div><div class="list">'+TOPICS.map(function(x){return rowHTML(x,true)}).join('')+'</div>'}
+  const grp=function(g,name){const xs=TOPICS.filter(function(x){return x.g===g});return '<div class="sec">'+name+'<span class="cnt">'+xs.length+'</span></div>'+xs.map(function(x){return rowHTML(x,true)}).join('')};
+  return head+'<div class="nav">▤ 方法与归档</div><div class="list">'+grp('active','进行中')+grp('report','研究报告')+grp('other','其他对话')+'</div>'}
+function startHTML(){const cards=[['行业格局与竞争对比','请系统调研「主题」的行业格局、主要参与者与变化。'],['标的 / 方案尽调','请对目标公司做一份风险与落地尽调。'],['多方案选型对比','请围绕目标，对比候选方案的适用边界。'],['事实核查与争议拆解','请对一条待核实表述找关键事实依据。']];
+  return '<div class="start"><h2><span class="brand">✦</span>Orca 深度研究 <span class="pill b">研究助手</span></h2><div class="cards">'+cards.map(function(c){return '<div class="scard"><b>'+c[0]+'</b><p>'+c[1]+'</p></div>'}).join('')+'</div></div>'}
+function inboxHTML(){const again=S.inbox==='again';
+  const wait=again?'':'<div class="icard wait"><span class="tag a">等你决定</span><b>中美乒乓球的差异</b><p>补查要不要扩到「全量复核」？</p><button class="btn sm">去回答</button></div>';
+  const card=function(id,hl){return '<div class="icard new '+(S.readMark[id]?'read ':'')+(S.focusCard===hl?'hl':'')+'"><span class="tag g">新报告</span>'+(S.readMark[id]?'<span class="tag b">已读</span>':'')+'<b>'+T(id).t+'</b><p>'+REP[id].one.slice(0,58)+'…</p><button class="btn sm pri">读报告 →</button></div>'};
+  const news=again?card('ind',0):card('hw',0)+card('na',1);
+  const run=again?'':'<div class="icard run"><span class="tag b">还在跑</span><b>薄装配探针会话</b><p>重跑中，预计还要一会儿；好了会出现在这里。</p></div>';
+  return '<div class="inbox"><h2>你不在的这几天</h2>'+wait+news+run+'<div class="ifoot">'+(again?'读过的 2 份不在这里了':'读过的会自动收起')+' · <span class="link">下一份未读 →</span> · <span class="link">看全部</span></div></div>'}
+function dossierHTML(){if(S.cur==null)return startHTML();const x=T(S.cur),r=REP[S.cur];
+  const tabs='<div class="seg">'+[['overview','概览'],['report','报告'],['flow','过程'],['chat','对话']].map(function(p){return '<button class="'+(S.tab===p[0]?'on':'')+'">'+p[1]+'</button>'}).join('')+'</div>';
+  const bar='<div class="tabs">'+tabs+'<span style="color:var(--sub);overflow:hidden;text-overflow:ellipsis">'+x.t+'</span></div>';
+  if(S.tab==='report')return bar+noticeHTML()+reportInner(V().main.width,false);
+  if(S.tab==='flow')return bar+'<div class="rbody">'+graphHTML()+'</div>';
+  if(S.tab==='chat')return chatHTML();
+  const stats=r?'<span class="pill g">v1 已交付</span><span class="pill b">独立核查 7/10 已多源证实</span>':'<span class="pill b"><span class="spin"></span>v2 重跑中</span><span class="pill g">v1 已交付</span>';
+  const brief=r?'<div class="dbrief"><b>一句话结论</b><p>'+r.one+'</p></div>':'<div class="dbrief"><b>这一版还没出来</b><p>上一版（v1）可以读；新一轮查到哪了，点「看过程」。</p></div>';
+  return '<div class="dossier"><div style="padding-top:12px">'+tabs+'</div><h1>'+x.t+'</h1><div class="dstats">'+stats+'<span class="pill">最近更新：6 小时前</span></div>'+noticeHTML()+brief+'<div class="dentries"><button class="btn pri">读报告 →</button><button class="btn">看过程</button><button class="btn">进对话</button></div><div class="dvers"><b>版本</b>　v1（已交付）　·　v2（重跑中，尚未交付）</div></div>'}
+function chatHTML(){if(S.cur==null)return startHTML();const x=T(S.cur),k=x.kind;
+  const pill=k==='report'?'<span class="pill g">● 报告已就绪</span>':k==='rerun'?'<span class="pill b"><span class="spin"></span>重跑中</span>':k==='ongoing'?'<span class="pill b"><span class="spin"></span>调研中</span>':'';
+  let body='';
+  if(k==='report')body='<div class="bub u">请帮我做「'+x.t.replace(/…$/,'')+'」的研究</div><div class="bub">研究已交付。结论一句话：'+REP[x.id].one+'</div><div class="stamp">11 月 28 日 17:45</div>';
+  else if(k==='rerun')body='<div class="bub u">按新证据再补查一轮</div><div class="bub">收到，我在 v2 里补查 3 个缺口。上一版（v1）仍是交付稿，新版本尚未交付。</div>';
+  else if(k==='ongoing')body='<div class="bub u">只读盘点一下进度</div><div class="bub">已盘点 2/5 个，未完成的会列在状态页。</div>';
+  else body='<div class="bub u">'+x.t+'</div><div class="bub">（示意）这是一段普通对话，没有研究报告。</div>';
+  const q=(S.hitl&&S.hitlOwner===x.id)?'<div class="qc" style="border:1px solid #f0c36d;background:var(--amber-bg);border-radius:12px;padding:12px 14px;margin:10px 0"><b>需要你决定</b>：补查要不要扩到「全量复核」？<div style="display:flex;gap:8px;margin-top:8px"><button class="btn pri sm">仅补缺口（推荐）</button><button class="btn sm">全量复核</button></div></div>':'';
+  const comp=S.prefill?'<div class="composer">针对报告里「样本量没有披露」这一点，再帮我查证一下…（已替你填好，回车发送）</div>':'<div class="composer mute">发消息或创建任务，/ 调用指令，@ 文件或对话</div>';
+  return '<div class="chead"><b>'+x.t+'</b>'+pill+'</div><div class="msgs">'+body+q+'</div>'+comp}
+function statusHTML(){const x=T(S.cur),k=x.kind,cur=k==='report'?5:k==='rerun'?2:1;const steps=['立项与问题对齐','资料收集','逐条核验','对抗审查','交付'];
+  return '<div class="status"><h3 style="margin:0 0 6px">研究状态</h3><p style="color:var(--sub);margin:0 0 10px">'+(k==='report'?'已交付 v1。':k==='rerun'?'v2 重跑中，尚未交付新版本。':'进行中。')+'</p>'+steps.map(function(s,i){return '<div class="step '+(i<cur-1?'done':i===cur-1?'cur':'')+'"><span class="sbd"></span>'+s+'</div>'}).join('')+'</div>'}
+function noticeHTML(){return S.hitl?'<div class="notice"><span>⏳</span><span><b>研究员在「'+T(S.hitlOwner).t+'」等你做个决定</b> · 你先忙，忙完再去</span><span class="sp"></span><button class="btn sm">去回答</button><button class="btn sm">稍后</button></div>':''}
+function docHTML(r,withToc){return (withToc?'':'<div class="tocfold">▸ 章节目录（'+TOC.length+'）</div>')+'<div class="quote">读者版 · 以正式版为准。</div><h1>'+r.h+'</h1><h2>结论</h2><p><b>一句话</b>：'+r.one+'</p><p>分维度看：</p><ul>'+r.pts.map(function(p){return '<li>'+p+'</li>'}).join('')+'</ul><h2>为什么</h2><p>（示意）支撑上述判断的三条主线与对应来源……</p><h2>这对你意味着什么</h2><p>（示意）对采购、迁移与合规的直接影响……</p>'}
+function tocHTML(){return TOC.map(function(t,i){return '<div class="'+(i===0?'cur':'')+'">'+t+'</div>'}).join('')}
+function readerBody(w){const r=REP[S.cur]||REP.hw;
+  const insp='<div class="insp"><div><span class="tag g">支持: 7</span><span class="tag a">部分支持: 3</span></div><div class="ccard"><span class="tag a">部分支持</span><span class="tag b">关键</span><p>'+r.claim+'</p><button class="btn sm">针对此缺口发起 v2 补查 →</button></div></div>';
+  if(w>=960)return '<div class="studio" style="grid-template-columns:190px minmax(0,1fr) 330px"><div class="tocc">'+tocHTML()+'</div><div class="doc"><div class="inner">'+docHTML(r,true)+'</div></div>'+insp+'</div>';
+  if(w>=700)return '<div class="studio" style="grid-template-columns:170px minmax(0,1fr)"><div class="tocc">'+tocHTML()+'</div><div class="doc"><div class="inner">'+docHTML(r,true)+'</div></div></div>';
+  return '<div class="rscroll">'+docHTML(r,false)+'</div>'}
+function reportInner(w,follow){const r=REP[S.cur]||REP.hw;
+  return '<div class="endorse">独立核查背书：'+r.chk+'</div><div class="tool"><div class="seg"><button class="on">读者</button><button>审计</button><button>核查清单</button></div><span class="ver">读者版 · v1</span><span class="sp"></span><span class="linkbtn">过程 →</span></div><div class="rbody">'+readerBody(w)+'</div>'+(follow?'<div class="follow">就这点追问 →　回到对话，话已替你填好</div>':'')}
+function rightHTML(v){const fin=v.right.kind==='final';
+  const head='<div class="tabs"><span class="tab">'+(fin?'终稿':'研究状态')+' <span style="color:var(--mute)">×</span></span><span style="color:var(--mute)">＋</span><span class="sp"></span>'+(fin?'<button class="btn sm pri">⛶ 专注阅读</button>':'')+'</div>';
+  if(fin)return head+reportInner(v.right.width-2,S.idea==='inbox');
+  return head+'<div class="tool"><div class="seg"><button class="'+(S.graph?'':'on')+'">进度与覆盖</button><button class="'+(S.graph?'on':'')+'">推理脉络</button></div></div><div class="rbody">'+(S.graph?graphHTML():statusHTML())+'</div>'}
+function overHTML(w){const now=S.idea==='now';
+  return '<div class="tabs"><span class="tab">终稿 <span style="color:var(--mute)">×</span></span><span style="color:var(--mute)">＋</span><span class="sp"></span>⛶</div>'+noticeHTML()+'<div class="endorse">独立核查背书：'+REP[S.cur].chk+'</div><div class="tool"><div class="seg"><button class="on">读者</button><button>审计</button><button>核查清单</button></div><span class="ver">读者版 · v1</span><span class="sp"></span>'+(now?'<button class="btn sm">⫶ 分屏看状态</button><button class="btn sm">← 返回对话分屏</button><button class="btn sm">⛶</button>':'<button class="btn sm pri">← 返回</button><span class="esc">Esc</span>')+'<span class="linkbtn">过程 →</span></div><div class="rbody">'+readerBody(w)+'</div>'}
+function graphHTML(){const done=!!REP[S.cur];
+  const st=function(i){return done?'done':(i===0||i===1||i===2?'done':i===3||i===4?'cur':'')};
+  const lab=function(s){return s==='done'?' · 完成':s==='cur'?' · 进行中':' · 就绪'};
+  const node=function(i,id,name,owner){const s=st(i);return '<div class="node '+s+'"><b>'+id+'</b> '+name+'<span>'+owner+lab(s)+'</span></div>'};
+  const wave=function(label,ns){return '<div class="fw"><div class="fwl">'+label+'</div>'+ns+'</div>'};const ar='<div class="arr">→</div>';
+  return '<div class="flow"><div class="fhead"><b>推理脉络</b><span class="pill">'+(done?'v1 · 8 个节点全部完成':'v2 重跑中 · 2 个节点进行中')+'</span><span class="pill">Team 6 任务 · 已映射 6</span></div>'+
+   '<div>证据卡 55 张，按来源级别：</div><div class="fbars"><i style="flex:12;background:#12a150"></i><i style="flex:34;background:#2f6bff"></i><i style="flex:9;background:#e0a100"></i></div><div class="fleg">A 一手 12 · B 官方 / 学术 34 · C 媒体 9</div>'+
+   '<div class="fwaves">'+wave('第一波',node(0,'W1.1','广泛扫描','scout'))+ar+wave('第二波',node(1,'W2.1','体制与培养','analyst · 国内')+node(2,'W2.2','美国体系','analyst · 美国')+node(3,'W2.3','赛事产出','analyst · 美国'))+ar+wave('第三波',node(4,'W3.1','交叉核对','analyst')+node(5,'W3.2','口径对齐','analyst'))+ar+wave('第四波',node(6,'W4.1','成稿','lead'))+ar+wave('第五波',node(7,'W5.1','对抗审查','critic'))+'</div>'+
+   '<div class="fdet"><b>W2.3 赛事产出</b> · '+(done?'完成':'进行中')+' · analyst（美国）<br>'+(done?'3 张证据卡，都能点回原文。':'2 张证据卡，1 条线索待破。')+' <button class="btn sm">针对此路追问</button> <button class="btn sm">复制引用</button></div>'+
+   '<div class="ffeed" style="margin-top:8px"><div><b>'+(done?'当时':'刚刚')+'</b>　analyst（美国）抓到 2 张卡：NCTTA 问答、ITTF 排名镜像</div><div><b>'+(done?'再往前':'2 分钟前')+'</b>　critic 把「样本量未披露」标为待核</div><div><b>'+(done?'最早':'5 分钟前')+'</b>　scout 找到 3 个一手来源</div></div></div>'}
+function shelfFlowHTML(){return '<div class="tabs"><b>推理脉络</b><span class="pill">v1 · 8 个节点</span><span class="sp"></span><button class="btn sm">回到报告</button></div><div class="rbody">'+graphHTML()+'</div>'}
+
+/* ── 渲染 ── */
+function fit(){const avail=$('#stageWrap').clientWidth-28,k=Math.min(1,avail/S.vw);win.style.transform='scale('+k+')';stage.style.height=(640*k)+'px';stage.style.width=(S.vw*k)+'px'}
+function render(){const v=V(),c=CONCEPTS[S.idea],f=c.frames[S.frame];
+  win.style.width=S.vw+'px';sbEl.style.width=v.sbW+'px';sbEl.innerHTML=sidebarHTML(v);
+  chat.style.left=v.main.left+'px';chat.style.width=v.main.width+'px';
+  const k=v.main.kind;
+  chat.innerHTML=S.idea==='cabinet'?dossierHTML():k==='start'?startHTML():k==='inbox'?inboxHTML():k==='chat'?chatHTML():k==='flow'?shelfFlowHTML():reportInner(v.main.width,S.idea==='inbox');
+  if(v.right){rgt.style.display='flex';rgt.style.left=v.right.left+'px';rgt.style.width=v.right.width+'px';rgt.innerHTML=rightHTML(v)}else rgt.style.display='none';
+  if(v.over){over.classList.add('on');over.style.left=v.over.left+'px';over.style.width=v.over.width+'px';over.innerHTML=overHTML(v.over.width)}else over.classList.remove('on');
+  const rw=v.over?v.over.width:(v.right&&v.right.kind==='final'?v.right.width-2:(k==='report'?v.main.width:null));
+  $('#geo').innerHTML='<div style="flex:'+v.sbW+';background:#8892a6">列表 '+v.sbW+'</div>'+(rw!=null?'<div style="flex:'+rw+';background:'+(rw<520?'#d9534f':rw<860?'#e0a100':'#12a150')+'">报告 '+rw+'px</div>':'')+'<div style="flex:'+Math.max(1,S.vw-v.sbW-(rw!=null?rw:0))+';background:'+(v.over?'#b9bec8':'#4f6df5')+'">'+(v.over?'对话与列表（被盖住）':'对话 / 起题区 '+Math.max(0,S.vw-v.sbW-(rw!=null?rw:0)))+'</div>';
+  $('#geonote').textContent=rw==null?'这一站没有在读报告。':'阅读宽度 '+rw+'px：'+(rw<520?'偏窄，长文读起来费劲':rw<860?'尚可':'舒适');
+  $('#stopName').textContent=(S.frame+1)+'／'+STOPS.length+' · '+STOPS[S.frame];$('#capText').textContent=f.c;
+  $('#cName').textContent=c.name;$('#cName').title=c.tag;
+  $('#stops').innerHTML=STOPS.map(function(n,i){return '<div class="stop '+(i===S.frame?'cur':'')+'" data-i="'+i+'"><i>'+(i+1)+'</i><span>'+n+'</span><span>'+c.frames[i].c+'</span></div>'}).join('');
+  $('#check').innerHTML=CRIT.map(function(n,i){const m=c.check[i];return '<div class="ck"><div>'+n+'</div><div class="m '+m[0]+'">'+MARK[m[0]]+'</div><div>'+m[1]+'</div></div>'}).join('');
+  $('#notes').innerHTML=c.notes;
+  document.querySelectorAll('#ideaSeg button').forEach(function(b){b.classList.toggle('on',b.dataset.idea===S.idea)});
+  $('#vw').value=S.vw;$('#vwv').textContent=S.vw+'px';
+  const t=$('#toast');t.classList.remove('on');if(S.yanked){t.textContent=S.toastText||'⚡ 系统替你切走了你正在读的报告';t.classList.add('on')}else if(S.restored){t.textContent='↺ 回到上次看的那份、那个位置';t.classList.add('on')}
+  $('#play').textContent=timer?'⏸ 暂停':'▶ 自动走一遍';
+  fit()}
+/* ── 控制 ── */
+let timer=null;
+function go(i){const vw=S.vw,b=base(S.idea);b.vw=vw;Object.assign(b,CONCEPTS[S.idea].frames[i].s);S=b;S.frame=i;render()}
+function stopPlay(){if(timer){clearInterval(timer);timer=null}}
+$('#ideaSeg').innerHTML=Object.keys(CONCEPTS).map(function(k){return '<button data-idea="'+k+'">'+CONCEPTS[k].name+'</button>'}).join('');
+$('#ideaSeg').addEventListener('click',function(e){const b=e.target.closest('button');if(!b)return;stopPlay();const vw=S.vw;S=base(b.dataset.idea);S.vw=vw;render()});
+$('#stops').addEventListener('click',function(e){const s=e.target.closest('.stop');if(!s)return;stopPlay();go(+s.dataset.i)});
+$('#prev').addEventListener('click',function(){stopPlay();if(S.frame>0)go(S.frame-1)});
+$('#next').addEventListener('click',function(){stopPlay();if(S.frame<STOPS.length-1)go(S.frame+1)});
+$('#play').addEventListener('click',function(){if(timer){stopPlay();render();return}if(S.frame>=STOPS.length-1)go(0);timer=setInterval(function(){if(S.frame<STOPS.length-1)go(S.frame+1);else{stopPlay();render()}},2600);render()});
+document.addEventListener('keydown',function(e){if(e.key==='ArrowRight')$('#next').click();if(e.key==='ArrowLeft')$('#prev').click()});
+$('#vw').addEventListener('input',function(e){S.vw=+e.target.value;render()});
+document.querySelectorAll('[data-vw]').forEach(function(b){b.addEventListener('click',function(){S.vw=+b.dataset.vw;render()})});
+window.addEventListener('resize',fit);
+render();
+</script>
+</body>
+</html>

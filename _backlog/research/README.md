@@ -184,6 +184,7 @@ status——材料的状态就是题的状态。
 
 | 研究题 | 一句话 |
 |---|---|
+| [calm-report-reading/](calm-report-reading/README.md) | 点开报告不再整屏跳转：稳态三律、方案 A/B 对比与可交互原型（调研中） |
 
 最近归档 = [DSH 0.2.2 工具链与观测能力第二轮补漏调研](../_archived/research/dsh-022-dev-tooling-round2/README.md)（2026-12-07）。
 

@@ -333,6 +333,8 @@ export const enCockpit: Record<CockpitLocaleKey, string> = {
   startRecentResume: 'Open session ›',
   finalTocToggle: 'Toggle outline',
   finalEnterFullscreen: 'Fullscreen reading studio',
+  finalFocusReading: 'Focus reading',
+  finalEscHint: 'Esc',
   finalExitFullscreen: 'Exit fullscreen',
   finalStudioInspectorTitle: 'Reading inspector',
   finalStudioEvidenceTab: 'Evidence',

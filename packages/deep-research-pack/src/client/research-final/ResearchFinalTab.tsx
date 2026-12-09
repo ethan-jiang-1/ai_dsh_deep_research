@@ -57,6 +57,13 @@ export type ResearchFinalTabProps = PropsRuntime<'sidebar.right.pane.tab'> & Pro
 const REFRESH_MS = 30_000
 type FinalView = FinalToolbarView
 
+/** V6.0 S1：布局切换重建滚动容器后，把正文滚回进入宽幕前的位置（模块级纯函数，避免直接改写 state）。 */
+function restoreReadingScroll(el: HTMLDivElement | null, pos: { current: number | null }): void {
+  if (el === null || pos.current === null) return
+  el.scrollTop = pos.current
+  pos.current = null
+}
+
 export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
   const tab = props.useTabInfo()
   const isFloating = isFloatingTabInfo(tab)
@@ -97,6 +104,28 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
   const isCompactViewport = viewportWidth !== null && viewportWidth < 768
   const studioActive = isFullscreen && (rootWidth === null || rootWidth >= 960)
   const [bodyEl, setBodyEl] = useState<HTMLDivElement | null>(null)
+  // V6.0 S1：宽幕精读是用户主动档位——进入前记滚动位置，返回（「返回」或 Esc）后回到原处。
+  const readingScrollRef = useRef<number | null>(null)
+  useEffect(() => {
+    restoreReadingScroll(bodyEl, readingScrollRef)
+  }, [isFullscreen, isFloating, bodyEl])
+  // V6.0 S1：全屏精读的键盘退路——Esc 返回；对输入焦点、活动弹窗与 BriefView 演示模式（preventDefault）让路。
+  // 经 ioRef 读最新 props（ref 身份稳定，不入依赖）。
+  useEffect(() => {
+    if (!isFullscreen || isFloating) return undefined
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return
+      if (event.key !== 'Escape') return
+      const target = event.target as HTMLElement | null
+      const tag = target?.tagName
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable === true) return
+      if (typeof document !== 'undefined' && document.querySelector('[aria-modal="true"]') !== null) return
+      event.preventDefault()
+      ioRef.current.toggleFullscreen?.()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => { window.removeEventListener('keydown', onKeyDown) }
+  }, [isFullscreen, isFloating])
   const [text, setText] = useState<string | null>(null)
   const [readerText, setReaderText] = useState<string | null>(null)
   const [briefDoc, setBriefDoc] = useState<BriefDocument | null>(null)
@@ -437,6 +466,11 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
     if (props.openStatus !== undefined) props.openStatus(opts)
     else tab.tab.actions.openTab(RESEARCH_STATUS_TAB_KIND, opts)
   }
+  const enterFocusReading = (): void => {
+    if (isFullscreen || isFloating || props.toggleFullscreen === undefined) return
+    readingScrollRef.current = bodyEl?.scrollTop ?? null
+    props.toggleFullscreen()
+  }
   const onSelectVer = (ver: number): void => {
     if (ver !== (shownVersion ?? availableVersions.at(-1))) setSelectedVersion(ver)
   }
@@ -465,6 +499,7 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
           openStatusPane({ preferNewPane: true })
         }}
         onOpenProcess={() => { openStatusPane() }}
+        onEnterFocus={enterFocusReading}
         {...(hasBrief ? { onExportHtml: exportDeckHtml } : {})}
         {...(!isFloating && props.toggleFullscreen !== undefined ? { onToggleFullscreen: props.toggleFullscreen } : {})}
         t={props.t}

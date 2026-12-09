@@ -369,15 +369,10 @@ test('S3 判据：DefaultsButton 纯自动静默判定与 createRightbarNav 单�
       toggleFullscreen: () => { fsToggled += 1 },
     }
     const nav = createRightbarNav(host, { openSession: () => {} }, () => {})
-    nav.openSessionFinal(SessionId('s1'), 'drt_a/final/v1.md', { preferFullscreen: true })
-    assert.equal(fsToggled, 1, '宽视口首次打开报告应单次进入宽幕全屏')
-    nav.openSessionFinal(SessionId('s1'), 'drt_a/final/v1.md', { preferFullscreen: true })
-    assert.equal(fsToggled, 1, '主权铁律②：同一报告重复打开不得再次强拉全屏')
-
-    // 窄视口 <1024px 不强拉全屏
-    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 900 })
-    nav.openSessionFinal(SessionId('s1'), 'drt_b/final/v1.md', { preferFullscreen: true })
-    assert.equal(fsToggled, 1, '窄视口不得自动强拉全屏')
+    nav.openSessionFinal(SessionId('s1'), 'drt_a/final/v1.md')
+    nav.openSessionFinal(SessionId('s1'), 'drt_a/final/v1.md')
+    nav.openSessionFinal(SessionId('s1'), 'drt_b/final/v1.md')
+    assert.equal(fsToggled, 0, 'V6.0：打开报告从不自动整屏（点报告只选中并显示，布局不动）')
     assert.equal(resources.length, 3)
     nav.dispose()
   } finally {
@@ -700,7 +695,6 @@ test('S3 空间主权属性测试（fast-check）：随机交错报告打开/问
         let viewport = 1280
         let questionVisible = false
         let alreadyFs = false
-        let expectedLastKey: string | null = null
         let toggleCount = 0
 
         const qEl = document.createElement('div')
@@ -743,12 +737,9 @@ test('S3 空间主权属性测试（fast-check）：随机交错报告打开/问
               assert.equal(req?.nodeId, 'W1.1')
             } else {
               const path = op === 'openA' ? 'drt_a/final/v1.md' : 'drt_b/final/v1.md'
-              const key = `s1:${path}`
               const before = toggleCount
-              nav.openSessionFinal(SessionId('s1'), path, { preferFullscreen: true })
-              const shouldTrigger: boolean = expectedLastKey !== key && viewport >= 1024 && !alreadyFs && !questionVisible
-              assert.equal(toggleCount - before, shouldTrigger ? 1 : 0, `违背主权不变量 op=${op} vp=${viewport} q=${questionVisible} fs=${alreadyFs}`)
-              if (shouldTrigger) expectedLastKey = key
+              nav.openSessionFinal(SessionId('s1'), path)
+              assert.equal(toggleCount - before, 0, `V6.0：任何交错下打开报告都不得自动整屏 op=${op} vp=${viewport} q=${questionVisible} fs=${alreadyFs}`)
             }
           }
         } finally {

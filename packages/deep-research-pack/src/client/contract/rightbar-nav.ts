@@ -148,7 +148,6 @@ export interface RightbarNav {
     sessionId: SessionId,
     path: string,
     expectedSessionId?: SessionId,
-    opts?: { readonly preferFullscreen?: boolean },
   ) => void
   readonly openEvidence: (sessionId: SessionId, runDir: string, cardFile: string, expectedSessionId?: SessionId) => void
   readonly openSession: (sessionId: SessionId) => void
@@ -159,7 +158,7 @@ export interface RightbarNav {
   ) => void
   readonly revealGraphTab: (nodeId?: string, expectedSessionId?: SessionId) => void
   readonly requestedStatusView: RequestedStatusViewStore
-  readonly openSessionFinal: (sessionId: SessionId, path: string, opts?: { readonly preferFullscreen?: boolean }) => void
+  readonly openSessionFinal: (sessionId: SessionId, path: string) => void
   readonly toggleRightFullscreen: () => void
   readonly dispose: () => void
 }
@@ -186,34 +185,16 @@ export function createRightbarNav(
     },
   }
 
-  // 单次跨幕宽幕精读触发（V5.5 主权铁律 1 & 2）：
-  // 仅当由左栏「研究报告」、首屏或 Hub 点击且宽视口（>=1024px）且当前非全屏且无待答问询时进入宽幕全屏；
-  // 同一报告重复点击或用户已手动退出后不再强拉。
-  let lastAutoFullscreenKey: string | null = null
-  const maybeAutoFullscreen = (sessionId: SessionId, path: string): void => {
-    const key = `${sessionId}:${path}`
-    if (lastAutoFullscreenKey === key) return
-    if (typeof window !== 'undefined' && window.innerWidth < 1024) return
-    if (typeof document !== 'undefined') {
-      if (document.querySelector('[data-sidebar-right-panel="fullscreen"]') !== null) return
-      if (document.querySelector('[data-question-key]') !== null) return
-    }
-    const mounted = sidebarRight.mounted?.getSnapshot()
-    if (mounted !== undefined && mounted !== sessionId) return
-    lastAutoFullscreenKey = key
-    toggleRightFullscreen()
-  }
-
+  // V6.0 S1：自动宽幕精读整体退役（V5.5 铁律 1/3 的「点击即整屏」按用户 2026-12-09 拍板撤销）。
+  // 打开报告 = 右栏并排显示；宽幕由用户在终稿工具栏点「专注阅读」进入，Esc / 「返回」退出。
   const openFinal = (
     sessionId: SessionId,
     path: string,
     expectedSessionId: SessionId = sessionId,
-    opts?: { readonly preferFullscreen?: boolean },
   ): void => {
     cancelFinal?.()
     cancelFinal = openResourceWhenMounted(sidebarRight, finalAddressOf(sessionId, path), {
       expectedSessionId,
-      ...(opts?.preferFullscreen === true ? { onOpened: () => { maybeAutoFullscreen(expectedSessionId, path) } } : {}),
       onError: (cause) => { console.error('[research-final] openResource 失败', String(cause)) },
     })
   }
@@ -317,10 +298,10 @@ export function createRightbarNav(
     emitStatusView('graph', nodeId)
     focusOrOpenStatusTab(expectedSessionId)
   }
-  const openSessionFinal = (sessionId: SessionId, path: string, opts?: { readonly preferFullscreen?: boolean }): void => {
+  const openSessionFinal = (sessionId: SessionId, path: string): void => {
     openSession(sessionId)
     backToChat()
-    openFinal(sessionId, path, sessionId, opts)
+    openFinal(sessionId, path, sessionId)
   }
   const toggleRightFullscreen = (): void => {
     const sr = sidebarRight as unknown as {

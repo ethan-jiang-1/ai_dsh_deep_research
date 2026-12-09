@@ -786,3 +786,15 @@
     break-inside: avoid;
   }
 }
+
+/* V6.0 S1：全屏退路的键盘提示（与「返回」按钮并列） */
+.escHint {
+  margin-left: 6px;
+  padding: 1px 6px;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--dsw-alias-label-secondary);
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  border-radius: 4px;
+  user-select: none;
+}

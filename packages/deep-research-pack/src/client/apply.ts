@@ -239,8 +239,9 @@ export function applyClient(ctx: ClientContext, inject: readonly string[]): void
       toggleRightFullscreen, dispose: disposeRightbarNav,
     } = createRightbarNav(scoped.sidebarRight, uiWorkspaceNav, backToChat, () => canLeaveActivePanel())
     const openSession = (sessionId: SessionId): void => { if (canLeaveActivePanel()) rawOpenSession(sessionId) }
+    // V6.0 S1：点开报告只「选中 + 显示」——右栏并排打开，布局不动；宽幕精读由用户点「专注阅读」进入。
     const openSessionFinal = (sessionId: SessionId, path: string): void => {
-      if (canLeaveActivePanel()) rawOpenSessionFinal(sessionId, path, { preferFullscreen: true })
+      if (canLeaveActivePanel()) rawOpenSessionFinal(sessionId, path)
     }
     navRef.exitFullscreen = () => {
       if (typeof document !== 'undefined' && document.querySelector('[data-sidebar-right-panel="fullscreen"]') !== null) {
@@ -479,7 +480,7 @@ export function applyClient(ctx: ClientContext, inject: readonly string[]): void
         // 组件里的 `onClick={props.openStatus}` 会把 React 事件对象当成 expectedSessionId。
         openStatus: (expectedSessionId?: SessionId) => { revealStatusTab(expectedSessionId) },
         openFinal: (targetSessionId: SessionId, path: string) => {
-          openFinal(targetSessionId, path, targetSessionId, { preferFullscreen: true })
+          openFinal(targetSessionId, path, targetSessionId)
         },
         backToChat: closePanelUnchecked,
         startResearch: (prompt?: string) => { void startResearch(prompt) },
