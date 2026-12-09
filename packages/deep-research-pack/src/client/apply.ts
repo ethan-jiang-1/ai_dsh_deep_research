@@ -327,7 +327,6 @@ export function applyClient(ctx: ClientContext, inject: readonly string[]): void
         runSource,
         openSession,
         openSessionFinal,
-        openGraph: (sessionId: SessionId) => { revealGraphTab(undefined, sessionId) },
       }),
     }, ResearchInboxCard)), 'deep-research-pack: research inbox card')
 

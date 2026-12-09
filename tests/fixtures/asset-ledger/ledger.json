@@ -1408,7 +1408,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "v60-inbox-contracts.spec.ts — V6.0 S2「回来先看该看的」：首屏收件台契约。",
+      "uniqueClaim": "v60-inbox-contracts.spec.ts — V6.0 S2「回来先看该看的」：首屏收件台契约（摘要形态）。",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },

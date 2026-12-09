@@ -1,8 +1,10 @@
-// v60-inbox-contracts.spec.ts — V6.0 S2「回来先看该看的」：首屏收件台契约。
+// v60-inbox-contracts.spec.ts — V6.0 S2「回来先看该看的」：首屏收件台契约（摘要形态）。
 //
 // 负例留证 2026-12-09：回来是一张起题白纸，上次的东西要在长列表里翻（研究题
 // calm-report-reading 走查第 1 站；issue 2026-12-09-v60-calm-return-experience）。
-// 红配方：删除 inbox-model / ResearchInboxCard / 起题槽注册，或把分区改成「冒充正式研究」。
+// 2026-12-10 用户评审收敛：左栏已完整承载三组清单，主列只留摘要——
+// 等你决定全保留（需要行动）；新报告只展示最新 1 张（带一句话结论）+ 计数行；
+// 还在跑一行计数。红配方：恢复 inbox-model 缺席 / 组件整墙铺开（fresh 全渲染、running 出卡）。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { SessionId } from '@deepseek-ai/dsh-session/types'
@@ -29,7 +31,7 @@ const proj = (over: Partial<Projection>): Projection => ({
   schemaVersion: 1, slug: null, phase: 'idle', hitlKind: null, deliveredPath: null, updatedAt: 0, ...over,
 })
 type ByIdRow = { id: SessionId; title?: string; origin?: string; updatedAt?: number; projectionValues?: { researchRun?: Projection } }
-function sessionsOf(rows: Array<{ id: string; title?: string; origin?: string; updatedAt?: number; proj?: Projection }>) {
+function sessionsOf(rows: readonly { id: string; title?: string; origin?: string; updatedAt?: number; proj?: Projection }[]) {
   const byId: Record<string, ByIdRow> = {}
   const projectionsBySession: Record<string, { values: { researchRun?: Projection } } | undefined> = {}
   for (const r of rows) {
@@ -70,60 +72,58 @@ test('V6.0 S2 分区排序：组内按 updatedAt 新的在前；同会话版本�
   assert.deepEqual(fresh.map(i => i.sessionId), [SessionId('b'), SessionId('c')], 'B 新在前；C 出了 v2（已读记录的是 v1 路径）→ 重新算新报告')
 })
 
-test('V6.0 S2 组件：三组渲染、一句话结论、点击行为与已读落盘', async () => {
+async function renderInbox(sessions: ReturnType<typeof sessionsOf>, runTree: Record<string, unknown>, store: Map<string, string>) {
   const { ResearchInboxCard } = await import('../../../packages/deep-research-pack/src/client/start-and-chrome/ResearchInboxCard.tsx')
+  const { makeMaliciousRunSource } = await import('../client-dom-helpers.ts')
   const rtl = await loadRtl()
   const { createElement } = await import('react')
-  const { makeMaliciousRunSource } = await import('../client-dom-helpers.ts')
-  const sessions = sessionsOf([
-    { id: 's-wait', title: '中美乒乓球的差异', updatedAt: 500, proj: proj({ slug: 'tt', phase: 'hitl_pending', hitlKind: 'hitl2', updatedAt: 500 }) },
-    { id: 's-fresh', title: '华为 GPU 风险与落地尽调', updatedAt: 400, proj: proj({ slug: 'hw', phase: 'delivered', deliveredPath: 'drt_hw/final/readable-v1.md', updatedAt: 400 }) },
-    { id: 's-run', title: '薄装配探针会话', updatedAt: 600, proj: proj({ slug: 'probe', phase: 'running', updatedAt: 600 }) },
-  ])
-  const run = makeMaliciousRunSource({
-    tree: {
-      drt_hw: { final: { 'readable-v1.md': '# 读者版\n', 'brief.json': JSON.stringify({
-        schemaVersion: 1, slug: 'drt_hw', generatedAt: '2026-12-01',
-        title: '华为 GPU 风险与落地尽调',
-        thesis: { headline: '一句话：华为昇腾撑份额但撑不住对标英伟达。', verdict: 'supported' },
-        kpis: [],
-        boundaries: { verifiedCount: 7, blindspots: [] },
-      }) } },
-    },
-  })
-  const store = new Map<string, string>()
-  const storage = stubAs<Storage>({
-    getItem: k => store.get(k) ?? null,
-    setItem: (k, v) => { store.set(k, v) },
-  })
+  const run = makeMaliciousRunSource({ tree: runTree })
   const opened: Array<readonly [string, string]> = []
-  const graphs: string[] = []
   const view = rtl.render(createElement(ResearchInboxCard, stubAs<Parameters<typeof ResearchInboxCard>[0]>({
     t: tZh,
     useSessions: sel => sel(stubAs(sessions)),
     runSource: () => run.source,
     openSession: (sid) => { opened.push([String(sid), 'session']) },
     openSessionFinal: (sid, path) => { opened.push([String(sid), path]) },
-    openGraph: (sid) => { graphs.push(String(sid)) },
-    storage,
+    storage: stubAs<Storage>({
+      getItem: k => store.get(k) ?? null,
+      setItem: (k, v) => { store.set(k, v) },
+    }),
   })))
-  try {
+  const flush = async (): Promise<void> => {
     for (let i = 0; i < 6; i += 1) await rtl.act(async () => { await new Promise(r => setTimeout(r, 15)) })
+  }
+  return { view, opened, flush, rtl }
+}
+
+test('V6.0 S2 组件（摘要形态）：等你决定全保留；新报告只展示最新 1 张 + 计数行；还在跑一行计数', async () => {
+  const sessions = sessionsOf([
+    { id: 's-wait', title: '中美乒乓球的差异', updatedAt: 500, proj: proj({ slug: 'tt', phase: 'hitl_pending', hitlKind: 'hitl2', updatedAt: 500 }) },
+    { id: 's-fresh', title: '华为 GPU 风险与落地尽调', updatedAt: 400, proj: proj({ slug: 'hw', phase: 'delivered', deliveredPath: 'drt_hw/final/readable-v1.md', updatedAt: 400 }) },
+    { id: 's-run', title: '薄装配探针会话', updatedAt: 600, proj: proj({ slug: 'probe', phase: 'running', updatedAt: 600 }) },
+  ])
+  const store = new Map<string, string>()
+  const { view, opened, flush, rtl } = await renderInbox(sessions, {
+    drt_hw: { final: { 'readable-v1.md': '# 读者版\n', 'brief.json': JSON.stringify({
+      schemaVersion: 1, title: '华为 GPU 风险与落地尽调',
+      thesis: { headline: '一句话：华为昇腾撑份额但撑不住对标英伟达。', verdict: 'supported' },
+      kpis: [], boundaries: { verifiedCount: 7, blindspots: [] },
+    }) } },
+  }, store)
+  try {
+    await flush()
     assert.match(view.container.textContent ?? '', new RegExp(zh.inboxTitle.slice(0, 5)), '收件台标题在场')
     assert.match(view.container.textContent ?? '', new RegExp(zh.inboxWait))
     assert.match(view.container.textContent ?? '', new RegExp(zh.inboxFresh))
-    assert.match(view.container.textContent ?? '', new RegExp(zh.inboxRunning))
     assert.match(view.container.textContent ?? '', /一句话：华为昇腾/, '新报告卡带 brief 的一句话结论')
     // 等你决定 → 进会话
     const waitCard = view.container.querySelector('[data-inbox-kind="wait"]')
     assert.ok(waitCard !== null)
     rtl.fireEvent.click(waitCard)
     assert.deepEqual(opened.at(-1), [String(SessionId('s-wait')), 'session'])
-    // 还在跑 → 直达推理脉络
-    const runCard = view.container.querySelector('[data-inbox-kind="running"]')
-    assert.ok(runCard !== null)
-    rtl.fireEvent.click(runCard)
-    assert.deepEqual(graphs, [String(SessionId('s-run'))])
+    // V6.0 收敛：还在跑以计数行提示（不再出卡）
+    assert.equal(view.container.querySelectorAll('[data-inbox-kind="running"]').length, 0, '还在跑不再出卡')
+    assert.match(view.container.textContent ?? '', /还在跑/, '仍以计数行提示在跑')
     // 新报告 → 并排打开终稿 + 已读落盘
     const freshCard = view.container.querySelector('[data-inbox-kind="fresh"]')
     assert.ok(freshCard !== null)
@@ -134,21 +134,27 @@ test('V6.0 S2 组件：三组渲染、一句话结论、点击行为与已读落
   } finally { rtl.cleanup() }
 })
 
-test('V6.0 S2 组件：三组全空 → 不渲染（首屏回到起题卡，零空盒）', async () => {
-  const { ResearchInboxCard } = await import('../../../packages/deep-research-pack/src/client/start-and-chrome/ResearchInboxCard.tsx')
-  const rtl = await loadRtl()
-  const { createElement } = await import('react')
-  const sessions = sessionsOf([{ id: 's-blank', updatedAt: 10 }])
-  const view = rtl.render(createElement(ResearchInboxCard, stubAs<Parameters<typeof ResearchInboxCard>[0]>({
-    t: tZh,
-    useSessions: sel => sel(stubAs(sessions)),
-    runSource: () => { throw new Error('no disk') },
-    openSession: () => {},
-    openSessionFinal: () => {},
-    openGraph: () => {},
-  })))
+test('V6.0 S2 组件：多份新报告 → 最新 1 张 + 计数行（其余住左栏，不再整墙铺开）', async () => {
+  const sessions = sessionsOf([
+    { id: 'f1', title: 'F1', updatedAt: 100, proj: proj({ slug: 'f1', phase: 'delivered', deliveredPath: 'drt_f1/final/v1.md', updatedAt: 100 }) },
+    { id: 'f2', title: 'F2', updatedAt: 200, proj: proj({ slug: 'f2', phase: 'delivered', deliveredPath: 'drt_f2/final/v1.md', updatedAt: 200 }) },
+    { id: 'f3', title: 'F3', updatedAt: 300, proj: proj({ slug: 'f3', phase: 'delivered', deliveredPath: 'drt_f3/final/v1.md', updatedAt: 300 }) },
+  ])
+  const store = new Map<string, string>()
+  const { view, flush, rtl } = await renderInbox(sessions, {}, store)
   try {
-    for (let i = 0; i < 3; i += 1) await rtl.act(async () => { await new Promise(r => setTimeout(r, 10)) })
+    await flush()
+    assert.equal(view.container.querySelectorAll('[data-inbox-kind="fresh"]').length, 1, 'V6.0 收敛：新报告只展示最新 1 张')
+    assert.match(view.container.textContent ?? '', /还有 2 份新报告/, '计数行告知其余新报告住左栏')
+  } finally { rtl.cleanup() }
+})
+
+test('V6.0 S2 组件：三组全空 → 不渲染（首屏回到起题卡，零空盒）', async () => {
+  const sessions = sessionsOf([{ id: 's-blank', updatedAt: 10 }])
+  const store = new Map<string, string>()
+  const { view, flush, rtl } = await renderInbox(sessions, {}, store)
+  try {
+    await flush()
     assert.equal(view.container.querySelector('[data-testid="research-inbox"]'), null, '零状态不渲染')
   } finally { rtl.cleanup() }
 })

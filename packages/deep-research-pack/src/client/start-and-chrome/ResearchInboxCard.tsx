@@ -24,7 +24,6 @@ export interface ResearchInboxCardInjected {
   readonly runSource?: (sessionId: SessionId) => RunSource
   readonly openSession?: (sessionId: SessionId) => void
   readonly openSessionFinal?: (sessionId: SessionId, path: string) => void
-  readonly openGraph?: (sessionId: SessionId) => void
   /** 测试注入；缺省 = window.localStorage。 */
   readonly storage?: Storage
 }
@@ -61,7 +60,7 @@ function InboxRow({ kind, title, headline, badge, actionLabel, onClick }: InboxR
 }
 
 export function ResearchInboxCard(props: ResearchInboxCardProps): ReactNode {
-  const { t, sessionId, useSessions: useSessionsProp, runSource, openSession, openSessionFinal, openGraph, storage } = props
+  const { t, sessionId, useSessions: useSessionsProp, runSource, openSession, openSessionFinal, storage } = props
   const [marks, setMarks] = useState<InboxSeenMarks>(() => loadInboxSeenMarks(
     storage ?? (typeof localStorage !== 'undefined' ? localStorage : undefined),
   ))
@@ -125,6 +124,9 @@ export function ResearchInboxCard(props: ResearchInboxCardProps): ReactNode {
     openSessionFinal?.(item.sessionId, item.deliveredPath)
   }
 
+  // V6.0 S2 收敛（用户评审 2026-12-10）：左栏已完整承载三组清单，主列只留摘要——
+  // 等你决定全保留（需要行动）；新报告只展示最新 1 张（带一句话结论）；还在跑一行计数。
+  const latestFresh = fresh[0]
   return (
     <div className={css.root} data-testid="research-inbox">
       <h2 className={css.heading}>{t('inboxTitle')}</h2>
@@ -139,28 +141,26 @@ export function ResearchInboxCard(props: ResearchInboxCardProps): ReactNode {
           onClick={() => { openSession?.(item.sessionId) }}
         />
       ))}
-      {fresh.map(item => (
+      {latestFresh !== undefined && (
         <InboxRow
-          key={String(item.sessionId)}
           kind="fresh"
-          title={titleOf(item)}
-          headline={headlines[String(item.sessionId)] ?? null}
+          title={titleOf(latestFresh)}
+          headline={headlines[String(latestFresh.sessionId)] ?? null}
           badge={t('inboxFresh')}
           actionLabel={t('inboxReadReport')}
-          onClick={() => { onFreshClick(item) }}
+          onClick={() => { onFreshClick(latestFresh) }}
         />
-      ))}
-      {running.map(item => (
-        <InboxRow
-          key={String(item.sessionId)}
-          kind="running"
-          title={titleOf(item)}
-          headline={null}
-          badge={t('inboxRunning')}
-          actionLabel={t('inboxSeeFlow')}
-          onClick={() => { openSession?.(item.sessionId); openGraph?.(item.sessionId) }}
-        />
-      ))}
+      )}
+      {fresh.length > 1 && (
+        <p className={css.moreLine} data-testid="inbox-fresh-more">
+          {t('inboxFreshMore', { n: fresh.length - 1 })}
+        </p>
+      )}
+      {running.length > 0 && (
+        <p className={css.moreLine} data-testid="inbox-running-line">
+          {t('inboxRunningLine', { n: running.length })}
+        </p>
+      )}
     </div>
   )
 }

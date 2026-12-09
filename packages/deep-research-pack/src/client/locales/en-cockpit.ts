@@ -345,6 +345,8 @@ export const enCockpit: Record<CockpitLocaleKey, string> = {
   inboxGoChat: 'Open chat',
   inboxSeeFlow: 'See the flow',
   inboxUntitled: 'Research in progress',
+  inboxFreshMore: '{n} more new reports · see the reports group in the sidebar',
+  inboxRunningLine: '{n} research runs still going · see the active group in the sidebar',
   finalExitFullscreen: 'Exit fullscreen',
   finalStudioInspectorTitle: 'Reading inspector',
   finalStudioEvidenceTab: 'Evidence',

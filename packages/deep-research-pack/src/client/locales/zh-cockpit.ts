@@ -344,6 +344,8 @@ export const zhCockpit = {
   inboxGoChat: '进入会话',
   inboxSeeFlow: '看推理脉络',
   inboxUntitled: '研究进行中',
+  inboxFreshMore: '还有 {n} 份新报告 · 都在左栏「研究报告」',
+  inboxRunningLine: '{n} 场研究还在跑 · 进度见左栏「进行中」',
   finalExitFullscreen: '退出全屏',
   finalStudioInspectorTitle: '精读对照栏',
   finalStudioEvidenceTab: '证据速览',
