@@ -138,6 +138,8 @@ export async function pinBrowserClock(page: PageScriptTarget, fixedEpochMs = DEF
   // tsx/esbuild keepNames 的兼容垫片：页面里没有 `__name`，任何经转译的回调都会 ReferenceError。
   // 注入一个恒等 helper，后续 `page.evaluate(fn)` 即使带 `__name(...)` 也能运行（BUG-727）。
   await page.addInitScript('globalThis.__name = globalThis.__name || ((fn) => fn)')
+  // `addInitScript` 只对后续导航生效；若调用方已导航到当前文档，必须再落一次。
+  await page.evaluate('globalThis.__name = globalThis.__name || ((fn) => fn)')
   const script = pinnedDateProxyScript(offset)
   await page.addInitScript(script)
   await page.evaluate(script)
