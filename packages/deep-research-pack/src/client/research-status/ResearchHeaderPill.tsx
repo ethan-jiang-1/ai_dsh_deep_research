@@ -14,6 +14,7 @@ import {
 } from '../../lib/run/final-target.ts'
 import { openRun, type RunSource } from '../../lib/run/run-context.ts'
 import { readArtifact } from '../../lib/run/artifact-read.ts'
+import { foldResearchRunEvents } from '../../lib/events/research-projection.ts'
 import { isRerunPendingDelivery } from '../../lib/run/run-version.ts'
 import { streamFailureOf } from '../../lib/events/stream-failure.ts'
 import type { Follow } from '../contract/session-follow.ts'
@@ -147,6 +148,10 @@ export function ResearchHeaderPill(props: ResearchHeaderPillProps): ReactNode {
 
   const deliveredVersion = journalDeliveredVersion ?? diskDeliveredVersion
   const rerunPending = isRerunPendingDelivery(questionText, deliveredVersion)
+  // BUG-771：交付后同一 bundle 在更晚回合又被写 = 重跑中。宿主投影与侧栏/圆点共用同一事实；
+  // 这里折叠同一条 journal 流取 `reopenedAt`，不再让"交付过"短路正在进行的重跑。
+  const projection = useMemo(() => foldResearchRunEvents(events), [events])
+  const reopened = slug !== null && (projection.reopenedAt ?? null) !== null && projection.slug === slug
 
   if (trust.kind === 'unbound' && !hitl.pending && delivery === null && diskDelivered === null && !failure.dead) {
     return null
@@ -155,33 +160,40 @@ export function ResearchHeaderPill(props: ResearchHeaderPillProps): ReactNode {
   const deliveredPath = rerunPending
     ? null
     : deliveredPathOf(delivery !== null ? { deliveredPath: delivery.path } : null, diskDelivered)
-  const isOngoing = !hitl.pending && deliveredPath === null && !failure.dead && (sessionRunning || hasOpenTurn(events))
+  const isOngoing = !hitl.pending && !failure.dead
+    && (reopened || (deliveredPath === null && (sessionRunning || hasOpenTurn(events))))
 
   const dotState: StateDotState = hitl.pending || failure.dead
     ? 'warning'
-    : deliveredPath !== null
-      ? 'done'
-      : isOngoing
-        ? 'ongoing'
-        : 'idle'
+    : reopened
+      ? 'ongoing'
+      : deliveredPath !== null
+        ? 'done'
+        : isOngoing
+          ? 'ongoing'
+          : 'idle'
   const label = hitl.pending
     ? t('pillHitlPending')
     : failure.dead
       ? t('pillStreamIssue')
-      : deliveredPath !== null
-        ? t('pillDelivered')
-        : isOngoing
-          ? t('pillResearching')
-          : t('pillSettled')
+      : reopened
+        ? t('pillRerunning')
+        : deliveredPath !== null
+          ? t('pillDelivered')
+          : isOngoing
+            ? t('pillResearching')
+            : t('pillSettled')
   const hint = hitl.pending
     ? t('pillHoverHitl')
     : failure.dead
       ? t('pillHoverStreamIssue')
-      : deliveredPath !== null
-        ? t('pillHoverDelivered')
-        : isOngoing
-          ? t('pillHoverActive')
-          : t('pillHoverSettled')
+      : reopened
+        ? t('pillHoverRerunning')
+        : deliveredPath !== null
+          ? t('pillHoverDelivered')
+          : isOngoing
+            ? t('pillHoverActive')
+            : t('pillHoverSettled')
   const pillClass = `${css.trigger}${dotState === 'warning' ? ` ${css.triggerWarn}` : dotState === 'done' ? ` ${css.triggerDone}` : ''}`
 
   return (
@@ -194,7 +206,7 @@ export function ResearchHeaderPill(props: ResearchHeaderPillProps): ReactNode {
           data-testid="research-header-pill"
           className={pillClass}
           onClick={() => {
-            if (!hitl.pending && !failure.dead && deliveredPath !== null && sessionId !== undefined) {
+            if (!hitl.pending && !failure.dead && !reopened && deliveredPath !== null && sessionId !== undefined) {
               openFinal(sessionId, deliveredPath, ownSessionId)
             } else openStatus()
           }}

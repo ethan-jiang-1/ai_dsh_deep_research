@@ -298,8 +298,8 @@ async function reconcileColdSessions(
 
 const VALID_PHASES: ReadonlySet<string> = new Set<ResearchRunPhase>(['idle', 'intake', 'running', 'hitl_pending', 'delivered'])
 const VALID_HITL_KINDS: ReadonlySet<string> = new Set<ResearchRunHitlKind>(['hitl1', 'hitl2', 'other'])
-const STATE_KEYS = new Set(['schemaVersion', 'writeSlug', 'readSlug', 'kickoffSeen', 'pendingAskCallId', 'hitlKind', 'deliveredPath', 'updatedAt'])
-const VIEW_KEYS = new Set(['schemaVersion', 'slug', 'phase', 'hitlKind', 'deliveredPath', 'updatedAt'])
+const STATE_KEYS = new Set(['schemaVersion', 'writeSlug', 'readSlug', 'kickoffSeen', 'pendingAskCallId', 'hitlKind', 'deliveredPath', 'deliveredTurn', 'reopenedAt', 'updatedAt'])
+const VIEW_KEYS = new Set(['schemaVersion', 'slug', 'phase', 'hitlKind', 'deliveredPath', 'reopenedAt', 'updatedAt'])
 
 function expectRecord(raw: unknown, allowedKeys: ReadonlySet<string>, label: string): Record<string, unknown> {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
@@ -323,6 +323,12 @@ function expectNullableString(value: unknown, field: string): string | null {
   throw new Error(`researchRun.${field}: expected string or null`)
 }
 
+function expectNullableTurn(value: unknown, field: string): number | null {
+  if (value === null || value === undefined) return null
+  if (typeof value === 'number' && Number.isSafeInteger(value) && value >= 0) return value
+  throw new Error(`researchRun.${field}: expected non-negative integer or null`)
+}
+
 function expectTimestamp(value: unknown, field: string): number {
   if (typeof value === 'number' && Number.isSafeInteger(value) && value >= 0) return value
   throw new Error(`researchRun.${field}: expected non-negative safe integer`)
@@ -344,6 +350,8 @@ function parseResearchRunState(raw: unknown): ResearchRunProjectionState {
     pendingAskCallId: expectNullableString(rec.pendingAskCallId, 'pendingAskCallId'),
     hitlKind,
     deliveredPath: expectNullableNonEmptyString(rec.deliveredPath, 'deliveredPath'),
+    deliveredTurn: expectNullableTurn(rec.deliveredTurn, 'deliveredTurn'),
+    reopenedAt: expectNullableTurn(rec.reopenedAt, 'reopenedAt'),
     updatedAt: expectTimestamp(rec.updatedAt, 'updatedAt'),
   }
 }
@@ -364,6 +372,7 @@ function parseResearchRunView(raw: unknown): ResearchRunProjection {
     phase: rec.phase as ResearchRunPhase,
     hitlKind,
     deliveredPath: expectNullableNonEmptyString(rec.deliveredPath, 'deliveredPath'),
+    reopenedAt: expectNullableTurn(rec.reopenedAt, 'reopenedAt'),
     updatedAt: expectTimestamp(rec.updatedAt, 'updatedAt'),
   }
 }

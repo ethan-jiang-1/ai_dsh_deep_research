@@ -149,7 +149,7 @@ function channelState() {
 /** fork IPC 回传消息面（supervisor → driver）：字段只有 runtime 才可信，故逐字段按类型收，收起即丢弃。 */
 interface OwnedChannelMessage {
   type?: string
-  generation?: number
+  generation?: string
   reason?: string
   exit?: number
   url?: string
@@ -159,7 +159,7 @@ function ownedChannelMessageOf(raw: unknown): OwnedChannelMessage {
   const message: OwnedChannelMessage = {}
   if (raw === null || typeof raw !== 'object') return message
   if ('type' in raw && typeof raw.type === 'string') message.type = raw.type
-  if ('generation' in raw && typeof raw.generation === 'number') message.generation = raw.generation
+  if ('generation' in raw && typeof raw.generation === 'string') message.generation = raw.generation
   if ('reason' in raw && typeof raw.reason === 'string') message.reason = raw.reason
   if ('exit' in raw && typeof raw.exit === 'number') message.exit = raw.exit
   if ('url' in raw && typeof raw.url === 'string') message.url = raw.url
@@ -181,7 +181,7 @@ async function startOwnedChannel({ port, profile, inspector = false }: OwnedChan
     env: driverSubprocessEnv({ devHome: DEV_HOME, stateDir: STATE_DIR, profile, allowStaleProfile, inspector, workspace: RUN_WORKSPACE, port }),
   })
   return new Promise((resolve) => {
-    let generation: number | undefined
+    let generation: string | undefined
     let readyUrl: string | undefined
     let failure: { ok: false; reason: string; exit: number } | undefined
     let finished = false

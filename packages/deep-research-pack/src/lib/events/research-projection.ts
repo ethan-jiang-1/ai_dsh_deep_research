@@ -7,7 +7,7 @@
  * Browser 侧 `useSessions` 经 `selectSessionResearchProjection` 直接读取，零 N+1 follow 风暴。
  */
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import { argsObjectOf, extractSlugFromToolArgs, resultBlockText, WRITE_TOOLS } from './journal-wire.ts'
+import { argsObjectOf, extractSlugFromToolArgs, primaryPathOfToolArgs, resultBlockText, WRITE_TOOLS } from './journal-wire.ts'
 
 export const RESEARCH_RUN_PROJECTION_KEY = 'researchRun' as const
 
@@ -21,6 +21,8 @@ export interface ResearchRunProjection {
   readonly phase: ResearchRunPhase
   readonly hitlKind: ResearchRunHitlKind | null
   readonly deliveredPath: string | null
+  /** 交付之后是否重新开工（同 bundle 重跑）；null = 交付态未被重开（BUG-771）。 */
+  readonly reopenedAt?: number | null
   readonly updatedAt: number
 }
 
@@ -33,6 +35,10 @@ export interface ResearchRunProjectionState {
   readonly pendingAskCallId: string | null
   readonly hitlKind: ResearchRunHitlKind | null
   readonly deliveredPath: string | null
+  /** 当前交付所属回合（wire 事件的 data.turn）；缺省 null = 回合未知，不据回合判重开。 */
+  readonly deliveredTurn: number | null
+  /** 交付后重开时刻（同 bundle 更晚回合的写）；下一次 present 清空。 */
+  readonly reopenedAt: number | null
   readonly updatedAt: number
 }
 
@@ -51,6 +57,14 @@ const FINAL_FAMILY_BODY = '(?:archive\\/|\\_abandoned\\/)?drt_[\\w.-]+\\/(?:fina
 const FINAL_FAMILY_RELATIVE_RE = new RegExp(`^${FINAL_FAMILY_BODY}$`)
 const FINAL_FAMILY_SUFFIX_RE = new RegExp(`(${FINAL_FAMILY_BODY})$`)
 const FINAL_VERSION_FILE_RE = /^v([1-9]\d{0,5})\.md$/
+
+/** 交付后的记账写（不是重跑）：journal/run 与 ops 回执——写它们不得把已交付报告翻成重跑中。 */
+const BOOKKEEPING_WRITE_PATH_RE = /(?:^|[\\/])(?:journal\.md|run\.md|delivered\.json|acceptance\.md|manifest\.json|audit\.md)$/
+
+function turnNumberOf(data: Record<string, unknown> | undefined): number | null {
+  const turn = data?.turn
+  return typeof turn === 'number' && Number.isSafeInteger(turn) && turn >= 0 ? turn : null
+}
 
 interface WireEventLike {
   readonly type?: unknown
@@ -153,6 +167,8 @@ export function initialResearchRunState(header?: { readonly createdAt?: unknown 
     pendingAskCallId: null,
     hitlKind: null,
     deliveredPath: null,
+    deliveredTurn: null,
+    reopenedAt: null,
     updatedAt: eventTimeMs(header?.createdAt) ?? 0,
   }
 }
@@ -202,11 +218,28 @@ export function applyResearchRunEvent(
     const kickoffSeen = state.kickoffSeen || kickoffAdd
     const switchedWriteSlug = writeSlug !== null && writeSlug !== state.writeSlug
     const deliveredPath = switchedWriteSlug ? null : state.deliveredPath
+    // BUG-771：交付后同一 bundle 的「更晚回合」写 = 重跑重开；记账写（journal/run/ops 回执）不算，
+    // 新 present 才清空。回合号缺省（旧日志/合成事件）时保守不判重开，绝不伪造进行态。
+    const callTurn = turnNumberOf(data)
+    const writtenPath = WRITE_TOOLS.has(name) ? primaryPathOfToolArgs(args) : null
+    const reopenedEvidence = deliveredPath !== null
+      && !switchedWriteSlug
+      && writeSlug !== null
+      && writeSlug === state.writeSlug
+      && writtenPath !== null
+      && !BOOKKEEPING_WRITE_PATH_RE.test(writtenPath.replace(/\\/g, '/'))
+      && callTurn !== null
+      && state.deliveredTurn !== null
+      && callTurn > state.deliveredTurn
+    const reopenedAt = reopenedEvidence
+      ? (state.reopenedAt ?? ts)
+      : (switchedWriteSlug || deliveredPath === null ? null : state.reopenedAt)
     if (
       writeSlug === state.writeSlug
       && readSlug === state.readSlug
       && kickoffSeen === state.kickoffSeen
       && deliveredPath === state.deliveredPath
+      && reopenedAt === state.reopenedAt
     ) return state
     return {
       ...state,
@@ -214,6 +247,7 @@ export function applyResearchRunEvent(
       readSlug,
       kickoffSeen,
       deliveredPath,
+      reopenedAt,
       updatedAt: ts,
     }
   }
@@ -252,15 +286,20 @@ export function applyResearchRunEvent(
     }
     if (best === null) return state
     const inferredSlug = state.writeSlug ?? slugFromFinalPath(best.path)
+    const deliveredTurn = turnNumberOf(data) ?? state.deliveredTurn
     if (
       state.deliveredPath === best.path
       && state.writeSlug === inferredSlug
+      && state.deliveredTurn === deliveredTurn
+      && state.reopenedAt === null
       && state.updatedAt === ts
     ) return state
     return {
       ...state,
       writeSlug: inferredSlug,
       deliveredPath: best.path,
+      deliveredTurn,
+      reopenedAt: null,
       updatedAt: ts,
     }
   }
@@ -284,6 +323,7 @@ export function projectResearchRunView(state: ResearchRunProjectionState): Resea
     phase,
     hitlKind: phase === 'hitl_pending' ? state.hitlKind : null,
     deliveredPath: state.deliveredPath,
+    reopenedAt: state.reopenedAt,
     updatedAt: state.updatedAt,
   }
   projectedViewCache.set(state, view)
@@ -345,10 +385,11 @@ export type SessionDotState = 'warning' | 'done' | 'ongoing' | 'idle'
  *   - 其余暂停/历史/闲置会话 → `idle`
  */
 export function resolveSessionDotState(
-  projection: Pick<ResearchRunProjection, 'phase'> | null | undefined,
+  projection: (Pick<ResearchRunProjection, 'phase'> & { readonly reopenedAt?: number | null }) | null | undefined,
   isLiveRunning: boolean,
 ): SessionDotState {
   if (projection?.phase === 'hitl_pending') return 'warning'
+  if ((projection?.reopenedAt ?? null) !== null) return 'ongoing'
   if (projection?.phase === 'delivered') return 'done'
   return isLiveRunning ? 'ongoing' : 'idle'
 }

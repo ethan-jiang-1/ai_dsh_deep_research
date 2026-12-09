@@ -16,6 +16,7 @@ import {
   shouldAutoExpandOtherDrawer,
   type SidebarSessionItem,
 } from '../../../../packages/deep-research-pack/src/lib/workspace/sidebar-partition.ts'
+import { resolveSessionDotState } from '../../../../packages/deep-research-pack/src/lib/events/research-projection.ts'
 
 const DAY = 24 * 60 * 60 * 1000
 const HOUR = 60 * 60 * 1000
@@ -229,4 +230,37 @@ test('BUG-520 & BUG-515 partitionSidebarSessions：pinned 旧对话绝不进入 
     nowMs: NOW,
   })
   assert.deepEqual(searched.archived.map(x => x.id), ['arch-ws-a'], 'archived 列表同步响应搜索词')
+})
+
+// 负例留证 2026-12-09：BUG-771 —— 分区层把 phase='delivered' 当终态，忽略 reopenedAt：
+// 交付过的报告被重跑时仍留在「研究报告」书架且圆点绿「完成」，用户看不出它正在被改写。
+// 红配方：classifySidebarSession 的 delivered 分支不判 reopenedAt；resolveSessionDotState 仍先判 delivered。
+test('BUG-771 已交付但重开的 run 归「进行中」且圆点 ongoing；未重开保持书架与 done', () => {
+  const reopenedProj = proj({ phase: 'delivered', slug: 'x', deliveredPath: 'drt_x/final/v1.md', reopenedAt: NOW - 1 })
+  assert.equal(classifySidebarSession({
+    id: 's-reopened',
+    title: '重跑中的报告',
+    blank: false,
+    updatedAt: NOW,
+    projection: reopenedProj,
+  }), 'active', '交付后重跑不得继续占「研究报告」书架')
+  assert.equal(resolveSessionDotState(reopenedProj, false), 'ongoing', '重开未在跑也要显示活动态，不是绿点完成')
+
+  const settled = proj({ phase: 'delivered', slug: 'x', deliveredPath: 'drt_x/final/v1.md' })
+  assert.equal(classifySidebarSession({
+    id: 's-settled',
+    title: '已交付报告',
+    blank: false,
+    updatedAt: NOW,
+    projection: settled,
+  }), 'delivered')
+  assert.equal(resolveSessionDotState(settled, true), 'done', '未重开的已完成报告保持 done（负控）')
+
+  // 邻接变体：重开行在分区结果里必须落在 active，delivered 组只剩真正完结的场
+  const partitioned = partitionSidebarSessions([
+    { id: 'a', title: '重跑', blank: false, updatedAt: NOW, projection: reopenedProj },
+    { id: 'd', title: '已交付', blank: false, updatedAt: NOW, projection: settled },
+  ], { nowMs: NOW })
+  assert.deepEqual(partitioned.active.map(i => i.id), ['a'])
+  assert.deepEqual(partitioned.delivered.map(i => i.id), ['d'])
 })

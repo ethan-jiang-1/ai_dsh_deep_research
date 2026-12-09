@@ -184,6 +184,8 @@ test('host-projection ③：stateSchema 与 viewSchema 严格 fail-closed（未�
       pendingAskCallId: null,
       hitlKind: null,
       deliveredPath: null,
+      deliveredTurn: null,
+      reopenedAt: null,
       updatedAt: 0,
     }
     const validView = {
@@ -192,6 +194,7 @@ test('host-projection ③：stateSchema 与 viewSchema 严格 fail-closed（未�
       phase: 'running',
       hitlKind: null,
       deliveredPath: null,
+      reopenedAt: null,
       updatedAt: 100,
     }
     assert.deepEqual(def.stateSchema.parse(validState), validState)
@@ -206,6 +209,8 @@ test('host-projection ③：stateSchema 与 viewSchema 严格 fail-closed（未�
       { ...validState, hitlKind: 'hitl9' },
       { ...validState, writeSlug: '' },
       { ...validState, deliveredPath: '' },
+      { ...validState, deliveredTurn: -1 },
+      { ...validState, reopenedAt: 1.5 },
       { ...validState, updatedAt: -1 },
       { ...validState, updatedAt: 1.5 },
     ]
@@ -222,6 +227,7 @@ test('host-projection ③：stateSchema 与 viewSchema 严格 fail-closed（未�
       { ...validView, hitlKind: 'invalid' },
       { ...validView, slug: '' },
       { ...validView, deliveredPath: '' },
+      { ...validView, reopenedAt: -2 },
       { ...validView, updatedAt: -5 },
     ]
     for (const bad of badViews) {

@@ -27,6 +27,7 @@ test('空流与非研究事件：严格保持 idle 且无关事件返回原状�
     phase: 'idle',
     hitlKind: null,
     deliveredPath: null,
+    reopenedAt: null,
     updatedAt: 1700000000000,
   })
   assert.equal(projectResearchRunView(s0), v0, '同一 state 引用必须复用 view 引用')
@@ -293,6 +294,65 @@ test('BUG-482 同会话写切到新 slug drt_run2 时清空旧 drt_run1 的 deli
   assert.equal(view2.slug, 'run2')
   assert.equal(view2.phase, 'running')
   assert.equal(view2.deliveredPath, null, '同会话切到新 slug 必须清空上一场的 deliveredPath')
+})
+
+// 负例留证 2026-12-09：BUG-771 —— 投影把交付当终态：present 之后同一 bundle 在更晚回合被写
+// 也永远停在 delivered，侧栏书架/顶栏胶囊/圆点各自把旧交付当当前状态。
+// 红配方：删掉 applyResearchRunEvent 里 `reopenedEvidence` 分支（reopenedAt 永不置位）。
+test('BUG-771 交付后更晚回合写同一 bundle → reopenedAt 置位；同回合/记账写/回合未知不误报；新 present 清空', () => {
+  const t = 1_800_000_000_000
+  const write = (time: number, turn: number, path: string) => ({
+    type: 'tool/call',
+    time,
+    data: { turn, step: 1, callId: `c-${turn}-${time}`, name: 'write', arguments: JSON.stringify({ file_path: path }) },
+  })
+  const present = (time: number, turn: number, path: string) => ({
+    type: 'deliverables/presented',
+    time,
+    data: { turn, callId: `p-${time}`, files: [{ path }] },
+  })
+
+  const base = [
+    write(t, 1, 'drt_w/question.md'),
+    present(t + 1, 2, 'drt_w/final/v1.md'),
+  ]
+  const atDelivery = foldResearchRunEvents(base)
+  assert.equal(atDelivery.phase, 'delivered')
+  assert.equal(atDelivery.reopenedAt, null, '刚交付不得预置重开')
+
+  // 更晚回合写同 bundle 的研究件 → 重开（phase 仍是 delivered：交付过是事实，重跑是另一个事实）
+  const reopened = foldResearchRunEvents([...base, write(t + 2, 3, 'drt_w/final/v2.md')])
+  assert.equal(reopened.phase, 'delivered')
+  assert.equal(reopened.reopenedAt, t + 2)
+
+  // 同一回合（present 所在回合）的尾随写：不算重开
+  assert.equal(foldResearchRunEvents([...base, write(t + 3, 2, 'drt_w/final/v2.md')]).reopenedAt, null)
+
+  // 记账写（journal/run/ops 回执）：不是重跑，不得翻成重跑中
+  for (const path of ['drt_w/journal.md', 'drt_w/run.md', 'drt_w/delivered.json', 'drt_w/acceptance.md']) {
+    assert.equal(foldResearchRunEvents([...base, write(t + 4, 5, path)]).reopenedAt, null, `${path} 是记账写，不得翻成重跑`)
+  }
+
+  // 回合未知（旧日志/合成事件）：保守不重开，绝不伪造进行态
+  const unknownTurn = { type: 'tool/call', time: t + 5, data: { name: 'write', arguments: JSON.stringify({ file_path: 'drt_w/final/v2.md' }) } }
+  assert.equal(foldResearchRunEvents([...base, unknownTurn]).reopenedAt, null)
+
+  // 新一轮 present 清空重开
+  const redelivered = foldResearchRunEvents([
+    ...base,
+    write(t + 2, 3, 'drt_w/final/v2.md'),
+    present(t + 6, 4, 'drt_w/final/v2.md'),
+  ])
+  assert.equal(redelivered.reopenedAt, null)
+
+  // 切到新 slug 的新 run：旧 bundle 的重开标记必须清空
+  const switched = foldResearchRunEvents([
+    ...base,
+    write(t + 2, 3, 'drt_w/final/v2.md'),
+    write(t + 7, 5, 'drt_other/question.md'),
+  ])
+  assert.equal(switched.deliveredPath, null)
+  assert.equal(switched.reopenedAt, null)
 })
 
 // 负例留证 2026-12-04：BUG-516（类修）——resolveRunSessionMatch 必须跳过 archivedIds，

@@ -4970,6 +4970,14 @@
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "改回 150px → BUG-770 用例红"
+    },
+    {
+      "id": "BUG-771",
+      "mechanism": "交付后同 bundle 重跑：投影 reopenedAt 单一事实 → 侧栏「进行中」/圆点 ongoing/胶囊「重跑中」同源消费，新 present 复位",
+      "guard": "tests/cockpit/client/research-bugs-771.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "去掉 pill 的 reopened 判据（label/dotState/click 回到只看 deliveredPath）→ BUG-771 用例红"
     }
   ]
 }

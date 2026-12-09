@@ -100,7 +100,9 @@ function isInternalMethodCoach(item: SidebarSessionItem): boolean {
 /**
  * 确定性分类单个顶层会话：
  * - `blank === true` → `draft`
- * - `projection.phase === 'delivered'` → `delivered`
+ * - `projection.phase === 'delivered'` 且 `reopenedAt == null` → `delivered`
+ * - `projection.phase === 'delivered'` 但已重开（`reopenedAt != null`）→ `active`（BUG-771：
+ *   交付后重跑不是"已完成"，工作区不该出现在成品书架）
  * - `projection !== null && (phase !== 'idle' || slug !== null)` → `active`
  * - 其余（含 `projection === null`）→ `other`
  */
@@ -108,7 +110,7 @@ export function classifySidebarSession(item: SidebarSessionItem): SidebarSession
   if (item.blank) return 'draft'
   const proj = item.projection
   if (proj === null) return item.agentPreset === 'lead' ? 'pending' : 'other'
-  if (proj.phase === 'delivered') return 'delivered'
+  if (proj.phase === 'delivered') return (proj.reopenedAt ?? null) !== null ? 'active' : 'delivered'
   if (proj.phase !== 'idle' || proj.slug !== null) return 'active'
   return 'other'
 }

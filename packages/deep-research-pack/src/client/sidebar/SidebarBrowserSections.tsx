@@ -53,6 +53,8 @@ function activeNoteOf(
   isLiveRunning: boolean,
   t: PropsLocale<'deepResearchPack'>['t'],
 ): string {
+  // BUG-771：交付过的报告被重开（更长回合写）→ 这一行属于「进行中」，文案说清楚是重跑。
+  if (p.phase === 'delivered') return t('sidebarNoteRerun')
   if (!isLiveRunning) return p.phase === 'idle' ? t('sidebarNoteBound') : t('sidebarNotePaused')
   if (p.phase === 'intake') return t('sidebarNoteScoping')
   if (p.phase === 'idle') return t('sidebarNoteBound')

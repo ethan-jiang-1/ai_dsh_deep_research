@@ -1103,6 +1103,16 @@
       "sunset": "随被测模块删除"
     },
     {
+      "path": "tests/cockpit/client/research-bugs-771.spec.ts",
+      "domain": "cockpit",
+      "lane": "spec",
+      "class": "unit-pure",
+      "cost": "fast-inproc",
+      "uniqueClaim": "research-bugs-771.spec.ts — BUG-771：交付过的报告被重新打开重跑时，顶栏胶囊必须显示「重跑中」",
+      "oracleType": "canonical",
+      "sunset": "随被测模块删除"
+    },
+    {
       "path": "tests/cockpit/client/research-commands-shortcuts.spec.ts",
       "domain": "cockpit",
       "lane": "spec",

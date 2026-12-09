@@ -6,6 +6,7 @@
 
 | Bug | 标题 | 修复 commit | 日期 |
 |---|---|---|---|
+| [BUG-771](BUG-771-delivered-rerun-still-shows-report-ready.md) | 交付后重跑：侧栏/圆点/胶囊同源显示「重跑中」 | （单张） | 2026-12-09 |
 | [BUG-768](BUG-768-builtin-method-two-step-loop.md) | 内置方法一次点击直接进访谈 | （BUG-727…770 第五轮 P2 收口） | 2026-12-09 |
 | [BUG-769](BUG-769-studio-meta-contrast-371.md) | 证据路径/TOC L3 小字对比度 | （BUG-727…770 第五轮 P2 收口） | 2026-12-09 |
 | [BUG-770](BUG-770-defaults-select-clipped.md) | 项目默认 select 宽度 190px | （BUG-727…770 第五轮 P2 收口） | 2026-12-09 |
