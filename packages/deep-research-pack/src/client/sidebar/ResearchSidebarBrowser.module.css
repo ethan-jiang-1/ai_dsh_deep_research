@@ -376,6 +376,11 @@
   color: var(--dsw-alias-label-tertiary);
 }
 
+/* BUG-772：交付记录在、终稿文件不在盘的行——警示标，不冒充可读报告。 */
+.rowLeadWarn {
+  color: var(--dsw-alias-state-warn-primary);
+}
+
 .rowTitle {
   flex: 1;
   min-width: 0;

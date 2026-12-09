@@ -59,6 +59,7 @@
 | 证据卡阅读页签 | ResearchEvidenceTab.tsx | 认领 `evidence/*.md`，展示 8 字段与 Question List | [§2.6](#cockpit-9) |
 | Composer 指令流与快捷键 | research-commands.ts / research-triggers.tsx / research-shortcuts.ts | `/` 模糊命令弹窗、`@` 证据/计划引用胶囊与跨平台快捷键 | [§2.7](#cockpit-10) |
 | 浏览器 RunSource 适配器 | run-source-browser.ts | `workspaceFiles` → `RunSource`（含工作区 `root`、区分 missing 与 unreadable） | [§2.7](#cockpit-10) |
+| 终稿可用性单一事实 | final-availability.ts / final-availability-store.ts | 宿主 `workspaceFiles` 三值探测（available/missing/unknown）+ 客户端唯一事实源（TTL / 在飞去重 / 排队去重 / 并发上限 / 单条超时），胶囊·书架·行菜单·首屏最近 Run·状态页同源消费 | [§2.1](#cockpit-1) |
 | 研究语义工具卡 | ResearchToolCard.tsx | 原生 `<WebBlock>` 检索/抓取结果卡 + 组队/波次扇出卡 | [§2.7](#cockpit-13) |
 | 挂起显性化与装配入口 | apply.ts / index.ts | `index.ts` 极薄入口（<30L）；`apply.ts` 唯一跨城装配 `scoped.effect` 槽位与插件生命周期 | [§2.7](#cockpit-14) |
 | keyed 常量 | keys.ts | 全部槽名/页签键/命令/快捷键/wire 工具名族的唯一正本（`client-keys` 把守） | [§2.7](#cockpit-15) |
@@ -81,6 +82,7 @@
 - **Host `researchRun` 投影**：`src/index.ts` 通过 `ctx.inject(['sessionProjections'], ...)` + `scoped.effect` 注册纯增量状态机（`src/lib/events/research-projection.ts`），从已提交会话日志确定性折算 `slug / phase / hitlKind / deliveredPath / reopenedAt / updatedAt`（`reopenedAt` = 交付后同一 bundle 在更晚回合被写；新 present 复位），零额外写盘、零按行 N+1 订阅。
 - **左栏研究参谋台与活队列**：`ResearchSidebarShell.tsx` 替代通用 `ui-sidebar`（`cordis.patch.yml` 关闭，原样声明 8 个标准子槽，主钮为「新研究」，并补齐 `shell.leading` 折叠顶栏）；`ResearchSidebarBrowser.tsx` 在保持 `ui-workspace` 启用的前提下以 `priority: -1` 接管 `sidebar.workspaces`（严守 `SlotCore` 单声明铁律，不重声明 5 个子槽，行操作全量直调原生 `uiWorkspace` / `remote.session` / `workspaces` 服务），消费 `useSessions` + `researchRun` 投影经 `sidebar-partition.ts` 折算为「进行中（待确认置顶；交付后被重开的重跑行也在此，标「重跑中」） / 研究报告（单行书架，点击直调 `openSessionFinal` 右栏简报） / 折叠其他对话（零弹窗一键发起深度研究 + 7 天旧对话整理）」，单工作区时隐藏原始目录名。`ResearchSessionRow.tsx` 同步保留原三槽兼容件。
 - **状态页签与活标题**：`ResearchStatusTab.tsx` 并行扫描 bundle 工件（`useStatusFeed.ts`），与 `ResearchHeaderPill`（`session.header.actions` + `HoverCard`）、`ResearchMilestoneCard`（`chat.turnTail`，并在同回合存在原生 `ui-deliverables` 交付卡时自动降噪去重）及图谱页签经 `session-stream-store.ts` 按 `sessionId` refcount 复用单路 `follow` 流。HITL 挂起时页签名翻为简短的「状态 · 待拍板」（带右侧安全留白避开活跃页签关闭钮）。
+- **终稿可用性单一事实（BUG-772）**：`deliverables/presented` 只是**历史声明**（`present` 当时宿主验过文件在场），不承诺文件此刻仍在盘；把它当成现在的承诺就是观察面撒谎。终稿可用性因此收敛成客户端唯一事实：探测住 `src/lib/run/final-availability.ts`（经 DSH 原生 `remote.workspaceFiles` 的 `RunSource` 读面、复用 D28 位置规则，三值 `available` / `missing` / `unknown`，**`unknown` 绝不冒充 `missing`**），持有住 `src/client/contract/final-availability-store.ts`（按 `sessionId + deliveredPath` 单条事实、TTL 60s、在飞去重、并发上限 3、`dispose` 可撤回），装配只经 `apply.ts` 一处。消费面 = 顶栏胶囊 / 左栏书架 / 会话行菜单与首屏「最近 Run」续接条 / 状态页：`missing` → 胶囊转警告点「终稿缺失」且点击进状态页、书架行退出「研究报告」落「其他对话」并带警示标（点击进会话而非打不开的终稿页签，且不被「7 天旧对话整理」扫走）、行菜单与「打开终稿」入口不再提供、状态页挂横幅；`pending` / `unknown` 一律保持既有结论——已落定的 `missing`/`available` **不被一次探针失败翻回**（通道抖动 ≠ 文件回来了），也不把读失败说成文件没了。终稿页签不消费该事实，它与探针共享同一读面（`runSource`），失败态保留「回到会话」出口。Host 投影本身仍只折会话日志，不掺盘面。
 - **纯状态机与读面**：异步状态收口到 `status-state.ts`（`reduceStatusFeed` / `collectStatusNotices`）；工件读取统一经 `artifact-read.ts` 输出五态（`ok` / `absent` / `unreadable` / `empty` / `invalid`），杜绝把读失败或空文件折成「正常缺失 / 0 份」。
 
 <a id="cockpit-4"></a>

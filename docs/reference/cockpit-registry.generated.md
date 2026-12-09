@@ -18,6 +18,7 @@
 | `src/client/contract/delivery-watch.ts` | delivery-watch.ts — 交付监听：live present 指向终稿 → 打开终稿页签。 |
 | `src/client/contract/directory-browse.ts` | directory-browse.ts —— browse 能力下的目录选择（BUG-644）。 |
 | `src/client/contract/dsh-seam.ts` | client/dsh-seam.ts — 客户端与 DSH 宿主服务契约的唯一受审防腐缝层（Anti-Corruption Layer）。 |
+| `src/client/contract/final-availability-store.ts` | final-availability-store.ts —— 「终稿可用性」这一条客户端事实的唯一持有者（唯一探测点 + 唯一快照）。 |
 | `src/client/contract/final-tab-dedupe.ts` | final-tab-dedupe.ts —— 同一 run 的终稿页签只保留一个（BUG-735）。 |
 | `src/client/contract/hub-types.ts` | contract/hub-types — Hub 页签标识、外部切页请求与方法库离页守卫状态契约。 |
 | `src/client/contract/keys.ts` | 观察面 client 的 keyed 常量（唯一正本）。 |
@@ -168,6 +169,7 @@
 | `src/lib/run/evidence-card.ts` | evidence-card.ts —— 单张证据卡解析 + 右栏扩展地址认领谓词（纯函数）。 |
 | `src/lib/run/evidence-matrix.ts` | evidence-matrix.ts —— topics.md × evidence/*.md 的 Topic×Lens 覆盖矩阵与质量统计（纯函数）。 |
 | `src/lib/run/evidence-preview.ts` | evidence-preview.ts —— 终稿精读台纯折算（证据卡悬停摘录、有界缓存、Claim 风险筛选、TOC 标题解析）。 |
+| `src/lib/run/final-availability.ts` | final-availability.ts —— 「记录里的那份终稿，现在还能不能在宿主文件面上读到」的纯判定。 |
 | `src/lib/run/final-target.ts` | final-target.ts —— 「终稿」观察面的纯折算（keyless 单测；组件只画）。 |
 | `src/lib/run/health.ts` | health.ts — run 停摆的派生判据（BUG-348）：只从会话事件算，不写任何文件。 |
 | `src/lib/run/protocol-fold.ts` | protocol-fold.ts —— HITL1 结构化研究契约（protocol.json）解码与读取（纯函数 + readArtifact）。 |

@@ -6,6 +6,7 @@
  * 严守「判据不猜、投影不编」（D51）：缺省或非法投影永不伪装成正式研究。
  */
 import type { ResearchRunPhase, ResearchRunProjection } from '../events/research-projection.ts'
+import type { FinalAvailabilityProbe } from '../run/final-availability.ts'
 
 export type SidebarSessionKind = 'draft' | 'active' | 'delivered' | 'pending' | 'other'
 
@@ -21,6 +22,8 @@ export interface SidebarSessionItem {
   readonly running?: boolean | undefined
   readonly agentPreset?: string | undefined
   readonly projection: ResearchRunProjection | null
+  /** 终稿可用性（客户端单一事实；`pending`/`unknown` 都不降级，只有宿主明确 `missing` 才降级）。 */
+  readonly finalAvailability?: FinalAvailabilityProbe | undefined
 }
 
 export interface PartitionSidebarOptions {
@@ -100,7 +103,9 @@ function isInternalMethodCoach(item: SidebarSessionItem): boolean {
 /**
  * 确定性分类单个顶层会话：
  * - `blank === true` → `draft`
- * - `projection.phase === 'delivered'` 且 `reopenedAt == null` → `delivered`
+ * - `projection.phase === 'delivered'` 且 `reopenedAt == null` 且终稿在场（`finalAvailability !== 'missing'`）→ `delivered`
+ * - 交付记录在但终稿文件已不在盘（`finalAvailability === 'missing'`）→ `other`（BUG-772：书架不得
+ *   陈列打不开的成品；`pending`/`unknown` 保持现状——读不到答案不等于缺失）
  * - `projection.phase === 'delivered'` 但已重开（`reopenedAt != null`）→ `active`（BUG-771：
  *   交付后重跑不是"已完成"，工作区不该出现在成品书架）
  * - `projection !== null && (phase !== 'idle' || slug !== null)` → `active`
@@ -110,7 +115,10 @@ export function classifySidebarSession(item: SidebarSessionItem): SidebarSession
   if (item.blank) return 'draft'
   const proj = item.projection
   if (proj === null) return item.agentPreset === 'lead' ? 'pending' : 'other'
-  if (proj.phase === 'delivered') return (proj.reopenedAt ?? null) !== null ? 'active' : 'delivered'
+  if (proj.phase === 'delivered') {
+    if ((proj.reopenedAt ?? null) !== null) return 'active'
+    return item.finalAvailability === 'missing' ? 'other' : 'delivered'
+  }
   if (proj.phase !== 'idle' || proj.slug !== null) return 'active'
   return 'other'
 }
@@ -192,6 +200,9 @@ export function partitionSidebarSessions<T extends SidebarSessionItem>(
   if (nowMs > 0 && staleThresholdMs > 0) {
     for (const item of other) {
       if (isPinned(item)) continue
+      // BUG-772：终稿缺失而降级的研究行不进「旧对话整理」——它只是从成品书架退场，不该被清扫
+      // 顺手归档（归档是另一个决定，得由用户显式做）。
+      if (item.finalAvailability === 'missing') continue
       const ts = safeTimestamp(item.updatedAt)
       if (ts > 0 && nowMs - ts >= staleThresholdMs) staleOtherIds.push(item.id)
     }

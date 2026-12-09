@@ -25,6 +25,10 @@ export interface StatusRecoveryBannersProps {
   readonly retryFeedbackText: string | null
   readonly onRetry: () => void
   readonly onAskLead?: (() => void) | undefined
+  /** BUG-772：交付记录在、盘上终稿文件已不在（已从成品书架降级）。 */
+  readonly finalMissing?: boolean | undefined
+  /** 终稿可用性「重新检查」（强制重探一次）。 */
+  readonly onRecheckFinal?: (() => void) | undefined
   readonly t: TranslateNS<'deepResearchPack'>
 }
 
@@ -32,7 +36,7 @@ export function StatusRecoveryBanners(props: StatusRecoveryBannersProps): ReactN
   const {
     hitlPending, pendingLabel, pendingQuestions, isFullscreen, toggleFullscreen,
     criticHealing, streamDead, stalledBanner, bundleReadFailed,
-    retrying, retryLabel, retryFeedbackText, onRetry, onAskLead, t,
+    retrying, retryLabel, retryFeedbackText, onRetry, onAskLead, finalMissing, onRecheckFinal, t,
   } = props
   const showCalmRecovery = (streamDead && !hitlPending) || stalledBanner !== null
   return (
@@ -46,6 +50,17 @@ export function StatusRecoveryBanners(props: StatusRecoveryBannersProps): ReactN
           {isFullscreen && toggleFullscreen !== undefined && (
             <button type="button" data-testid="status-hitl-back-to-chat" className={css.retryLink} onClick={toggleFullscreen}>
               {t('statusHitlBackToChat')}
+            </button>
+          )}
+        </div>
+      )}
+
+      {finalMissing === true && (
+        <div className={css.bannerWarn} data-testid="status-final-missing" role="status">
+          <span>{t('statusFinalMissingBanner')}</span>
+          {onRecheckFinal !== undefined && (
+            <button type="button" data-testid="status-final-recheck" className={css.retryLink} onClick={onRecheckFinal}>
+              {t('statusFinalMissingRecheck')}
             </button>
           )}
         </div>

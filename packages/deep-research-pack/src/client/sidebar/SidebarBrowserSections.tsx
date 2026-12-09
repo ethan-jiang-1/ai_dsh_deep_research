@@ -2,6 +2,7 @@
  * SidebarBrowserSections.tsx —— 左侧栏参谋台各分组渲染段（进行中 / 研究报告 / 其他对话 / 已归档）。
  *
  * 与 `ResearchSidebarBrowser` 解耦渲染细节以保持单文件预算与职责单一，无独立副作用。
+ * BUG-772：终稿缺失的交付行由书架降级到「其他对话」，用 warning 圆点 + 行 title 标注事实。
  */
 import type { KeyboardEvent, MouseEvent, ReactNode, RefCallback } from 'react'
 import {
@@ -344,6 +345,9 @@ export function SidebarBrowserSections({
                   {partitioned.other.map((item) => {
                     const isSelected = item.id === currentSessionId
                     const relTime = formatRelativeTime(item.updatedAt, nowMs, timeLabels)
+                    // BUG-772：终稿文件已不在盘的交付不再占「研究报告」书架，落这里并带警示标；
+                    // 点击进会话（不再直开打不开的终稿页签）。
+                    const finalMissing = item.finalAvailability === 'missing'
                     return (
                       <div
                         key={item.id}
@@ -351,12 +355,20 @@ export function SidebarBrowserSections({
                         aria-selected={isSelected}
                         tabIndex={0}
                         data-row-key={`session:${item.id}`}
+                        data-research-final={finalMissing ? 'missing' : undefined}
+                        title={finalMissing ? `${item.title} · ${t('sidebarNoteFinalMissing')}` : undefined}
                         className={cx(css.itemRow, css.otherRow, isSelected && css.rowActive)}
                         onClick={() => { onOpenChat(item.id) }}
                         onContextMenu={(e) => { handleContextMenu(e, item.id) }}
                         onKeyDown={(e) => { onKeyActivate(e, () => { onOpenChat(item.id) }) }}
                       >
-                        <span className={cx(css.rowLead, css.otherLead)} aria-hidden="true"><IconNewChatOutlineRegular size={13} /></span>
+                        {finalMissing
+                          ? (
+                            <span className={cx(css.rowLead, css.rowLeadWarn)} role="img" aria-label={t('sidebarNoteFinalMissing')}>
+                              <StateDot state="warning" size={8} />
+                            </span>
+                          )
+                          : <span className={cx(css.rowLead, css.otherLead)} aria-hidden="true"><IconNewChatOutlineRegular size={13} /></span>}
                         <span className={css.rowTitle} title={item.title}>{item.title}</span>
                         {renderPinGlyph(item.pinned)}
                         {relTime !== '' && <span className={css.rowTime}>{relTime}</span>}

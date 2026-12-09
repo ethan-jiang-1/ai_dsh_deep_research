@@ -16,11 +16,14 @@
 
 ## 活跃列表
 
+（无活跃卡。2026-12-09 的 BUG-772 已于当日修复归档到 [fixed 池](../_archived/fixed_bugs/README.md)。）
+
 （2026-12-09 第五轮探索批：`BUG-727`–`BUG-767` 共 41 张；**40 张 P0/P1 全部修复归档**；`BUG-748` P2 证据不足挂起，不计入 P1 目标。）
 
 
 ## 最近归档
 
+- 2026-12-09：[BUG-772](../_archived/fixed_bugs/BUG-772-delivered-final-missing-still-shows-report-ready.md)（P1 — 终稿文件已不在盘的交付仍亮「报告已就绪」并占书架：终稿可用性收敛成客户端单一事实（宿主 `workspaceFiles` 三值）+ 五面同源消费，与 BUG-582/600 同类修）
 - 2026-12-09：[BUG-771](../_archived/fixed_bugs/BUG-771-delivered-rerun-still-shows-report-ready.md)（P1 — 交付过报告被重跑时侧栏/圆点/胶囊同源显示「重跑中」：投影 `reopenedAt` 单一事实 + 红→绿守卫，与 BUG-601/674 同类修）
 - 2026-12-09：第五轮 TS 对齐 + DSH 0.2.2 后 UI/UX 探索 P0/P1 修复批（40 张 P0/P1 全量先红后绿/实机复验，归档至 [fixed 池](../_archived/fixed_bugs/README.md)；`BUG-748` P2 证据不足挂起）
 - 2026-12-07：DSH 0.2.2 工具链升级后第四轮 UI/UX 探索性测试 P1 修复批（BUG-714…726：13 卡全量先红后绿修复、真浏览器几何/亮暗对比度复测通过并归档至 [fixed 池](../_archived/fixed_bugs/README.md)）

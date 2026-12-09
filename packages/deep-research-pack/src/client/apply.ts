@@ -77,6 +77,7 @@ import { createWorkspaceBoot } from './contract/workspace-boot.ts'
 import { installCockpitStylePatches } from './contract/styles.ts'
 import { duplicateFinalTabIds } from './contract/final-tab-dedupe.ts'
 import { createWorkspaceFiles } from './contract/workspace-files.ts'
+import { createFinalAvailabilityStore } from './contract/final-availability-store.ts'
 import { installSessionNewOwnership, startSessionUnwrapped } from './contract/session-start-ownership.ts'
 import { createCoachSessions } from './contract/coach-sessions.ts'
 import { watchDelivery } from './contract/delivery-watch.ts'
@@ -226,6 +227,11 @@ export function applyClient(ctx: ClientContext, inject: readonly string[]): void
 
     // ── 导航与资源打开闭包 ──
     const runSource = (sessionId: SessionId) => browserRunSource(workspaceFiles, sessionId, workspaceOf(sessionId)?.path)
+    // BUG-772：「终稿此刻能不能打开」= 跨面板同一条事实。唯一探测点走 DSH 原生 workspaceFiles
+    // （宿主是文件系统唯一权威），胶囊/书架/行菜单/首屏最近 Run/状态页只消费它，谁都不再各自读
+    // 事件或读回执；终稿页签不走这条事实（它按地址读盘，失败态给「回到会话」出口）。
+    const finalAvailability = createFinalAvailabilityStore({ runSource })
+    scoped.effect(() => () => { finalAvailability.dispose() }, 'deep-research-pack: final availability store')
     const uiWorkspaceNav = clientUiWorkspaceOf(scoped)
     const {
       openFinal, openEvidence, openSession: rawOpenSession, openMember,
@@ -287,6 +293,7 @@ export function applyClient(ctx: ClientContext, inject: readonly string[]): void
       sendInstruction,
       chooseWorkspace,
       canLeaveActivePanel: () => canLeaveActivePanel(),
+      finalAvailability,
       t,
     })
     const getSidebarWorkspacePath = (): string | null => sidebarWiring.selectedWorkspacePath.getSnapshot()
@@ -324,6 +331,7 @@ export function applyClient(ctx: ClientContext, inject: readonly string[]): void
           chooseWorkspace,
           openSession,
           openSessionFinal,
+          finalAvailability,
           openHub: () => { openHubTab('runs') },
         }
       },
@@ -342,6 +350,7 @@ export function applyClient(ctx: ClientContext, inject: readonly string[]): void
       id: RESEARCH_SESSION_ROW_LEADING_ID,
       order: 10,
       locale: 'deepResearchPack',
+      inject: () => ({ finalAvailability }),
     }, ResearchSessionLeading)), 'deep-research-pack: session row leading status')
 
     scoped.effect(() => scoped.slots.inject(RESEARCH_SESSION_ROW_HOVER_SLOT, () => scoped.slots.register({
@@ -349,6 +358,7 @@ export function applyClient(ctx: ClientContext, inject: readonly string[]): void
       id: RESEARCH_SESSION_ROW_HOVER_ID,
       order: 10,
       locale: 'deepResearchPack',
+      inject: () => ({ finalAvailability }),
     }, ResearchSessionHover)), 'deep-research-pack: session row hover summary')
 
     scoped.effect(() => scoped.slots.inject(RESEARCH_SESSION_MENU_ITEM_SLOT, () => scoped.slots.register({
@@ -356,7 +366,7 @@ export function applyClient(ctx: ClientContext, inject: readonly string[]): void
       id: RESEARCH_SESSION_MENU_OPEN_FINAL_ID,
       order: 150,
       locale: 'deepResearchPack',
-      inject: () => ({ openSessionFinal }),
+      inject: () => ({ openSessionFinal, finalAvailability }),
     }, ResearchSessionOpenFinalMenuItem)), 'deep-research-pack: session menu open final')
 
     registerPresetSurface(scoped)
@@ -392,6 +402,7 @@ export function applyClient(ctx: ClientContext, inject: readonly string[]): void
             toggleFullscreen: toggleRightFullscreen,
             requestedView: requestedStatusView,
             defaultsStore,
+            finalAvailability,
             renderGraphTab,
           }),
         },
@@ -406,6 +417,7 @@ export function applyClient(ctx: ClientContext, inject: readonly string[]): void
             runSource,
             openStatus: (opts?: { readonly preferNewPane?: boolean }) => { revealStatusTab(undefined, opts) },
             toggleFullscreen: toggleRightFullscreen,
+            backToChat,
           }),
         },
         ResearchFinalTab,
@@ -559,6 +571,7 @@ export function applyClient(ctx: ClientContext, inject: readonly string[]): void
       locale: 'deepResearchPack',
       inject: () => ({
         follow, openStatus: (expectedSessionId?: SessionId) => { revealStatusTab(expectedSessionId) }, openFinal, runSource,
+        finalAvailability,
       }),
     }, ResearchHeaderPill)), 'deep-research-pack: research header pill')
 

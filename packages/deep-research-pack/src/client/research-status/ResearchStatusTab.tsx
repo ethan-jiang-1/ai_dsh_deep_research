@@ -26,6 +26,10 @@ import { StatusRecoveryBanners } from './StatusRecoveryBanners.tsx'
 import { blueprintTracksOf, collectStatusNotices, criticHealingStateOf, planIssueKeyOf, receiptIssueKeyOf } from './status-state.ts'
 import { useStatusFeed } from './useStatusFeed.ts'
 import { useObservedSessionId } from '../contract/session-observation.ts'
+import {
+  finalAvailabilityOf,
+  useFinalAvailability,
+} from '../contract/final-availability-store.ts'
 import { isDockedFullscreenTabInfo, useOptionalTabInfo } from '../contract/rightbar-nav.ts'
 import { appendPayloadOf, insertDraftText, useOptionalDraft } from '../contract/prefill.ts'
 import css from './status.module.css'
@@ -61,6 +65,16 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
     scanStarted, retrying, retryFeedback, retry,
     memberSummaries, members, delivery, streamFailure, anchors, health, versionFace, receiptDangling,
   } = useStatusFeed(props)
+  // BUG-772：交付焦点是「报告已就绪」的承诺面。徽标/主按钮必须问同一条终稿可用性事实，
+  // 查不到答案（unknown/pending）保持现状，只有宿主明确 missing 才降级为警告。
+  const availabilityFacts = useFinalAvailability(props.finalAvailability)
+  const deliveredPath = delivery?.path ?? null
+  const finalMissing = deliveredPath !== null
+    && finalAvailabilityOf(availabilityFacts, observedSessionId ?? '', deliveredPath) === 'missing'
+  useEffect(() => {
+    if (props.finalAvailability === undefined || observedSessionId === undefined || deliveredPath === null) return
+    props.finalAvailability.ensure({ sessionId: observedSessionId, deliveredPath })
+  }, [props.finalAvailability, observedSessionId, deliveredPath])
   const [subView, setSubView] = useState<StatusSubView>('overview')
   const [graphFocus, setGraphFocus] = useState<{ readonly nodeId: string | null; readonly seq: number }>({ nodeId: null, seq: 0 })
   const subViewRef = useRef<StatusSubView>('overview')
@@ -176,7 +190,9 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
       case 'hitl1': return { label: props.t('statusFocusHitl1'), tone: 'warning' }
       case 'hitl2': return { label: props.t('statusFocusHitl2'), tone: 'warning' }
       case 'hitl_other': return { label: props.t('statusFocusHitlOther'), tone: 'warning' }
-      case 'delivered': return { label: props.t('statusFocusDelivered'), tone: 'success' }
+      case 'delivered': return finalMissing
+        ? { label: props.t('statusFocusFinalMissing'), tone: 'warning' }
+        : { label: props.t('statusFocusDelivered'), tone: 'success' }
       case 'running': return { label: currentStep?.label ?? props.t('statusFocusRunning'), tone: 'info' }
       case 'idle': return { label: props.t('statusFocusIdle'), tone: 'neutral' }
     }
@@ -191,13 +207,15 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
     props.t,
   )
   const activityRunning = focusPhase === 'running' && !streamFailure.dead && stalledBanner === null && error === null && !unbound
-  const activityDotState = delivery !== null
-    ? 'done'
-    : (hitl.pending || streamFailure.dead || stalledBanner !== null || error !== null || criticHealing === 'healing')
-      ? 'warning'
-      : activityRunning
-        ? 'ongoing'
-        : 'idle'
+  const activityDotState = finalMissing
+    ? 'warning'
+    : delivery !== null
+      ? 'done'
+      : (hitl.pending || streamFailure.dead || stalledBanner !== null || error !== null || criticHealing === 'healing')
+        ? 'warning'
+        : activityRunning
+          ? 'ongoing'
+          : 'idle'
   const retryLabel = props.t(retrying ? 'retrying' : 'retry')
   const retryFeedbackText = (() => {
     if (retrying || retryFeedback === null) return null
@@ -211,7 +229,7 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
   const runDir = face?.runDir ?? (trust.kind === 'bound' ? `drt_${trust.slug}` : null)
   const reviewDraftPath = face !== null && face.hasFinal && runDir !== null ? `${runDir}/final.md` : null
   const showReviewFinal = focusPhase === 'hitl2' && reviewDraftPath !== null && observedSessionId !== undefined
-  const showOpenFinal = !showReviewFinal && delivery !== null && observedSessionId !== undefined
+  const showOpenFinal = !showReviewFinal && delivery !== null && !finalMissing && observedSessionId !== undefined
   const blueprintTracks = useMemo(
     () => blueprintTracksOf(face?.planText, face?.evidenceMatrix?.topics),
     [face?.planText, face?.evidenceMatrix?.topics],
@@ -295,6 +313,10 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
             retryFeedbackText={retryFeedbackText}
             onRetry={retry}
             onAskLead={askLeadForStatus}
+            finalMissing={finalMissing}
+            onRecheckFinal={props.finalAvailability === undefined || observedSessionId === undefined || deliveredPath === null
+              ? undefined
+              : () => { props.finalAvailability?.refresh({ sessionId: observedSessionId, deliveredPath }) }}
             t={props.t}
           />
 

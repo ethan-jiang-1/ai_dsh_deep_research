@@ -943,6 +943,16 @@
       "sunset": "随被测模块删除"
     },
     {
+      "path": "tests/cockpit/client/final-availability-store.spec.ts",
+      "domain": "cockpit",
+      "lane": "spec",
+      "class": "unit-pure",
+      "cost": "fast-inproc",
+      "uniqueClaim": "final-availability-store.spec.ts — 终稿可用性事实源的行为面（BUG-772 的「唯一探测点」纪律）。",
+      "oracleType": "structured",
+      "sunset": "随被测模块删除"
+    },
+    {
       "path": "tests/cockpit/client/final-evidence.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
@@ -1129,6 +1139,16 @@
       "class": "unit-pure",
       "cost": "fast-inproc",
       "uniqueClaim": "research-bugs-771.spec.ts — BUG-771：交付过的报告被重新打开重跑时，顶栏胶囊必须显示「重跑中」",
+      "oracleType": "canonical",
+      "sunset": "随被测模块删除"
+    },
+    {
+      "path": "tests/cockpit/client/research-bugs-772.spec.ts",
+      "domain": "cockpit",
+      "lane": "spec",
+      "class": "unit-pure",
+      "cost": "fast-inproc",
+      "uniqueClaim": "research-bugs-772.spec.ts — BUG-772：终稿文件已不在盘的交付仍亮「报告已就绪」并占「研究报告」书架。",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
@@ -1690,6 +1710,16 @@
       "cost": "fast-inproc",
       "uniqueClaim": "extractEvidencePreview：解析 8 字段元数据、安全 URL 与去标记 3 行正文摘录",
       "oracleType": "self-referential",
+      "sunset": "随被测模块删除"
+    },
+    {
+      "path": "tests/cockpit/lib/run/final-availability.spec.ts",
+      "domain": "cockpit",
+      "lane": "spec",
+      "class": "unit-pure",
+      "cost": "fast-inproc",
+      "uniqueClaim": "final-availability.spec.ts — 终稿可用性纯判定（BUG-772：present 是历史声明，不是「文件现在还在」）。",
+      "oracleType": "structured",
       "sunset": "随被测模块删除"
     },
     {

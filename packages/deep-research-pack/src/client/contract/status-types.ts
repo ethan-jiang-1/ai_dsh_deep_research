@@ -9,6 +9,7 @@ import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { SUBAGENT_ORIGIN_KEY } from './keys.ts'
 import type { DefaultsStore } from './defaults-contract.ts'
 import type { RunSource } from '../../lib/run/run-context.ts'
+import type { FinalAvailabilityStore } from './final-availability-store.ts'
 import type { RunStep, RunStepInputs } from '../../lib/run/run-fold.ts'
 import type { ProtocolFace } from '../../lib/run/protocol-fold.ts'
 import type { EvidenceMatrix } from '../../lib/run/evidence-matrix.ts'
@@ -64,6 +65,8 @@ export interface ResearchStatusTabInjected {
   readonly defaultsStore?: DefaultsStore
   /** 嵌入式推理脉络插槽（由 apply.ts 装配，切断 status → graph 跨域直接引用）。 */
   readonly renderGraphTab?: (slot: EmbeddedGraphTabSlotProps) => ReactNode
+  /** 终稿可用性单一事实（BUG-772）：交付焦点徽标/入口只据它判「此刻打不打得开」。 */
+  readonly finalAvailability?: FinalAvailabilityStore | undefined
 }
 
 /** 态势台嵌入式推理脉络插槽入参。 */

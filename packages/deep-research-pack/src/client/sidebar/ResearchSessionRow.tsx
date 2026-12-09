@@ -7,7 +7,7 @@
  *
  * 零 N+1 follow：三处均直接读 `useSessions` 投影快照；非研究或 idle 会话零渲染不添噪音。
  */
-import type { ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import { IconBrowseOutlineRegular, MenuItemButton, StateDot, type StateDotState } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type {} from '@deepseek-ai/dsh-client-ui-workspace/client'
@@ -17,6 +17,11 @@ import {
   type ResearchRunProjection,
   type ResearchSessionsSnapshotLike,
 } from '../../lib/events/research-projection.ts'
+import {
+  finalAvailabilityOf,
+  useFinalAvailability,
+  type FinalAvailabilityStore,
+} from '../contract/final-availability-store.ts'
 import css from './ResearchSessionRow.module.css'
 
 function dotStateOf(projection: ResearchRunProjection): StateDotState {
@@ -49,21 +54,34 @@ function phaseTextOf(
 
 export type ResearchSessionLeadingProps =
   PropsRuntime<'sidebar.session.row.leading'> & PropsLocale<'deepResearchPack'>
+  & { readonly finalAvailability?: FinalAvailabilityStore | undefined }
 
-/** 左栏会话行前导研究状态标：非研究会话或 idle 返回 null。 */
-export function ResearchSessionLeading({ sessionId, useSessions, t }: ResearchSessionLeadingProps): ReactNode {
+/** 左栏会话行前导研究状态标：非研究会话或 idle 返回 null；终稿缺失的交付显示警示点（BUG-772）。 */
+export function ResearchSessionLeading({
+  sessionId, useSessions, finalAvailability, t,
+}: ResearchSessionLeadingProps): ReactNode {
   const projection = useSessions(state =>
     selectSessionResearchProjection(state as unknown as ResearchSessionsSnapshotLike, sessionId),
   )
+  const facts = useFinalAvailability(finalAvailability)
+  const availability = finalAvailabilityOf(facts, sessionId, projection?.deliveredPath)
+  useEffect(() => {
+    if (finalAvailability === undefined || projection === null || projection.phase !== 'delivered') return
+    if ((projection.reopenedAt ?? null) !== null) return
+    if (typeof projection.deliveredPath !== 'string' || projection.deliveredPath === '') return
+    finalAvailability.ensure({ sessionId, deliveredPath: projection.deliveredPath })
+  }, [finalAvailability, projection, sessionId])
   if (projection === null || projection.phase === 'idle') return null
-  const label = phaseTextOf(projection, t)
+  const finalMissing = availability === 'missing'
+  const label = finalMissing ? t('sidebarPhaseFinalMissing') : phaseTextOf(projection, t)
   return (
     <span
       className={css.mark}
       data-research-row-phase={projection.phase}
       data-research-row-slug={projection.slug ?? ''}
+      data-research-final={finalMissing ? 'missing' : undefined}
     >
-      <StateDot state={dotStateOf(projection)} size={8} />
+      <StateDot state={finalMissing ? 'warning' : dotStateOf(projection)} size={8} />
       <span className={css.visuallyHidden}>
         {projection.slug !== null
           ? t('sessionRowMarkAriaWithSlug', { phase: label, slug: `drt_${projection.slug}` })
@@ -75,14 +93,20 @@ export function ResearchSessionLeading({ sessionId, useSessions, t }: ResearchSe
 
 export type ResearchSessionHoverProps =
   PropsRuntime<'sidebar.session.row.hover'> & PropsLocale<'deepResearchPack'>
+  & { readonly finalAvailability?: FinalAvailabilityStore | undefined }
 
 /** 左栏会话悬停卡中的研究进度摘要。 */
-export function ResearchSessionHover({ sessionId, useSessions, t }: ResearchSessionHoverProps): ReactNode {
+export function ResearchSessionHover({
+  sessionId, useSessions, finalAvailability, t,
+}: ResearchSessionHoverProps): ReactNode {
   const projection = useSessions(state =>
     selectSessionResearchProjection(state as unknown as ResearchSessionsSnapshotLike, sessionId),
   )
+  const facts = useFinalAvailability(finalAvailability)
+  const availability = finalAvailabilityOf(facts, sessionId, projection?.deliveredPath)
   if (projection === null || (projection.phase === 'idle' && projection.slug === null)) return null
-  const label = phaseTextOf(projection, t)
+  const finalMissing = availability === 'missing'
+  const label = finalMissing ? t('sidebarPhaseFinalMissing') : phaseTextOf(projection, t)
   return (
     <div
       className={css.hoverSection}
@@ -90,7 +114,7 @@ export function ResearchSessionHover({ sessionId, useSessions, t }: ResearchSess
       data-research-row-slug={projection.slug ?? ''}
     >
       <div className={css.hoverRow}>
-        <StateDot state={dotStateOf(projection)} size={8} />
+        <StateDot state={finalMissing ? 'warning' : dotStateOf(projection)} size={8} />
         <span className={css.hoverPhase}>{label}</span>
       </div>
       {projection.slug !== null && (
@@ -102,24 +126,39 @@ export function ResearchSessionHover({ sessionId, useSessions, t }: ResearchSess
 
 export interface ResearchSessionMenuInjected {
   readonly openSessionFinal: (sessionId: SessionId, path: string) => void
+  /** 终稿可用性单一事实（BUG-772）：缺失时不提供「打开研究终稿」。 */
+  readonly finalAvailability?: FinalAvailabilityStore | undefined
 }
 
 export type ResearchSessionMenuProps =
   PropsRuntime<'sidebar.workspaces.session.menu.item'> & PropsLocale<'deepResearchPack'> & ResearchSessionMenuInjected
 
-/** 左栏会话「…」菜单项：仅在已交付研究会话上出现「打开研究终稿」。 */
+/**
+ * 左栏会话「…」菜单项：仅在已交付研究会话上出现「打开研究终稿」。
+ * BUG-772：终稿文件已不在盘时不提供该入口——不把一个打不开的页签递给用户。
+ */
 export function ResearchSessionOpenFinalMenuItem({
   sessionId,
   useSessions,
   useMenuOpenState,
   openSessionFinal,
+  finalAvailability,
   t,
 }: ResearchSessionMenuProps): ReactNode {
   const [, setMenuOpen] = useMenuOpenState()
   const projection = useSessions(state =>
     selectSessionResearchProjection(state as unknown as ResearchSessionsSnapshotLike, sessionId),
   )
+  const facts = useFinalAvailability(finalAvailability)
+  const availability = finalAvailabilityOf(facts, sessionId, projection?.deliveredPath)
+  useEffect(() => {
+    if (finalAvailability === undefined || projection === null || projection.phase !== 'delivered') return
+    if ((projection.reopenedAt ?? null) !== null) return
+    if (typeof projection.deliveredPath !== 'string' || projection.deliveredPath === '') return
+    finalAvailability.ensure({ sessionId, deliveredPath: projection.deliveredPath })
+  }, [finalAvailability, projection, sessionId])
   if (projection === null || projection.deliveredPath === null) return null
+  if (availability === 'missing') return null
   const deliveredPath = projection.deliveredPath
   return (
     <MenuItemButton

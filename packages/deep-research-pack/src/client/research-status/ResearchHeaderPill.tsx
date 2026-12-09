@@ -21,6 +21,11 @@ import type { Follow } from '../contract/session-follow.ts'
 import { reportClientSoftError } from '../contract/dsh-seam.ts'
 import { sessionRunningOf, useObservedSessionId, type SessionSnapshotHook } from '../contract/session-observation.ts'
 import { deliveredPathOf } from '../contract/cross-panel-state.ts'
+import {
+  finalAvailabilityOf,
+  useFinalAvailability,
+  type FinalAvailabilityStore,
+} from '../contract/final-availability-store.ts'
 import css from './ResearchHeaderPill.module.css'
 
 export interface ResearchHeaderPillInjected {
@@ -28,6 +33,8 @@ export interface ResearchHeaderPillInjected {
   readonly openStatus: () => void
   readonly openFinal: (sessionId: SessionId, path: string, expectedSessionId?: SessionId) => void
   readonly runSource?: (sessionId: SessionId) => RunSource
+  /** 终稿可用性单一事实（BUG-772）：绿点只在终稿此刻真的在盘时亮。 */
+  readonly finalAvailability?: FinalAvailabilityStore | undefined
 }
 
 export type ResearchHeaderPillProps = PropsRuntime<'conversation.session.header.actions'>
@@ -45,7 +52,7 @@ function hasOpenTurn(events: readonly unknown[]): boolean {
 }
 
 export function ResearchHeaderPill(props: ResearchHeaderPillProps): ReactNode {
-  const { sessionId: ownSessionId, follow, openStatus, openFinal, runSource, t } = props
+  const { sessionId: ownSessionId, follow, openStatus, openFinal, runSource, finalAvailability, t } = props
   const [events, setEvents] = useState<readonly unknown[]>([])
   const [diskDelivered, setDiskDelivered] = useState<string | null>(null)
   const [diskDeliveredVersion, setDiskDeliveredVersion] = useState<number | null>(null)
@@ -153,47 +160,64 @@ export function ResearchHeaderPill(props: ResearchHeaderPillProps): ReactNode {
   const projection = useMemo(() => foldResearchRunEvents(events), [events])
   const reopened = slug !== null && (projection.reopenedAt ?? null) !== null && projection.slug === slug
 
+  // BUG-772：交付声明只说明「present 那一刻文件在场」。绿点是此刻的承诺，必须先问宿主的
+  // 终稿可用性事实（三值，唯一探测点住 contract store）——查不到 = unknown，保持现状；
+  // 只有宿主明确回答 missing 才降级，绝不把一次读失败说成「文件没了」。
+  const deliveredPath = rerunPending
+    ? null
+    : deliveredPathOf(delivery !== null ? { deliveredPath: delivery.path } : null, diskDelivered)
+  const facts = useFinalAvailability(finalAvailability)
+  const availability = finalAvailabilityOf(facts, sessionId ?? '', deliveredPath)
+  useEffect(() => {
+    if (finalAvailability === undefined || sessionId === undefined || deliveredPath === null) return
+    finalAvailability.ensure({ sessionId, deliveredPath })
+  }, [finalAvailability, sessionId, deliveredPath])
+
   if (trust.kind === 'unbound' && !hitl.pending && delivery === null && diskDelivered === null && !failure.dead) {
     return null
   }
 
-  const deliveredPath = rerunPending
-    ? null
-    : deliveredPathOf(delivery !== null ? { deliveredPath: delivery.path } : null, diskDelivered)
+  const finalMissing = deliveredPath !== null && availability === 'missing'
   const isOngoing = !hitl.pending && !failure.dead
     && (reopened || (deliveredPath === null && (sessionRunning || hasOpenTurn(events))))
 
   const dotState: StateDotState = hitl.pending || failure.dead
     ? 'warning'
-    : reopened
-      ? 'ongoing'
-      : deliveredPath !== null
-        ? 'done'
-        : isOngoing
-          ? 'ongoing'
-          : 'idle'
+    : finalMissing
+      ? 'warning'
+      : reopened
+        ? 'ongoing'
+        : deliveredPath !== null
+          ? 'done'
+          : isOngoing
+            ? 'ongoing'
+            : 'idle'
   const label = hitl.pending
     ? t('pillHitlPending')
     : failure.dead
       ? t('pillStreamIssue')
-      : reopened
-        ? t('pillRerunning')
-        : deliveredPath !== null
-          ? t('pillDelivered')
-          : isOngoing
-            ? t('pillResearching')
-            : t('pillSettled')
+      : finalMissing
+        ? t('pillFinalMissing')
+        : reopened
+          ? t('pillRerunning')
+          : deliveredPath !== null
+            ? t('pillDelivered')
+            : isOngoing
+              ? t('pillResearching')
+              : t('pillSettled')
   const hint = hitl.pending
     ? t('pillHoverHitl')
     : failure.dead
       ? t('pillHoverStreamIssue')
-      : reopened
-        ? t('pillHoverRerunning')
-        : deliveredPath !== null
-          ? t('pillHoverDelivered')
-          : isOngoing
-            ? t('pillHoverActive')
-            : t('pillHoverSettled')
+      : finalMissing
+        ? t('pillHoverFinalMissing')
+        : reopened
+          ? t('pillHoverRerunning')
+          : deliveredPath !== null
+            ? t('pillHoverDelivered')
+            : isOngoing
+              ? t('pillHoverActive')
+              : t('pillHoverSettled')
   const pillClass = `${css.trigger}${dotState === 'warning' ? ` ${css.triggerWarn}` : dotState === 'done' ? ` ${css.triggerDone}` : ''}`
 
   return (
@@ -206,7 +230,7 @@ export function ResearchHeaderPill(props: ResearchHeaderPillProps): ReactNode {
           data-testid="research-header-pill"
           className={pillClass}
           onClick={() => {
-            if (!hitl.pending && !failure.dead && !reopened && deliveredPath !== null && sessionId !== undefined) {
+            if (!hitl.pending && !failure.dead && !reopened && !finalMissing && deliveredPath !== null && sessionId !== undefined) {
               openFinal(sessionId, deliveredPath, ownSessionId)
             } else openStatus()
           }}

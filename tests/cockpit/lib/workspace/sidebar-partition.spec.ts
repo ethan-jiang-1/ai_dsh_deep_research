@@ -264,3 +264,36 @@ test('BUG-771 已交付但重开的 run 归「进行中」且圆点 ongoing；�
   assert.deepEqual(partitioned.active.map(i => i.id), ['a'])
   assert.deepEqual(partitioned.delivered.map(i => i.id), ['d'])
 })
+
+// 负例留证 2026-12-09：BUG-772 —— 把 classifySidebarSession 里的 `finalAvailability === 'missing'`
+// 分支退回「phase === 'delivered' 直接 delivered」→ 本例 missing 断言红；把 staleOtherIds 的
+// `finalAvailability === 'missing'` 豁免删掉 → 「终稿缺失行不得被旧对话整理扫走」红。还原 → 绿。
+test('BUG-772 终稿缺失的交付退出「研究报告」；available/pending/unknown 保持书架（读不到答案 ≠ 缺失）', () => {
+  const deliveredProj = proj({ phase: 'delivered', slug: 'gone', deliveredPath: 'drt_gone/final/v1.md' })
+  const row = (finalAvailability: SidebarSessionItem['finalAvailability']) => ({
+    id: 's-gone',
+    title: '终稿被删的报告',
+    blank: false,
+    updatedAt: NOW - 10 * DAY,
+    projection: deliveredProj,
+    finalAvailability,
+  })
+  assert.equal(classifySidebarSession(row('missing')), 'other', '终稿不在盘不得再占成品书架')
+  for (const state of ['available', 'pending', 'unknown'] as const) {
+    assert.equal(classifySidebarSession(row(state)), 'delivered', `${state} 不是缺失，必须保持书架（负控）`)
+  }
+  assert.equal(classifySidebarSession(row(undefined)), 'delivered', '未接事实的调用方保持旧语义（降级不误伤）')
+
+  // BUG-771 判据优先：交付后被重开的行仍是「进行中」，不被缺失判定覆盖
+  const reopened = proj({ phase: 'delivered', slug: 'gone', deliveredPath: 'drt_gone/final/v1.md', reopenedAt: NOW - 1 })
+  assert.equal(classifySidebarSession({ ...row('missing'), projection: reopened }), 'active')
+
+  const partitioned = partitionSidebarSessions([
+    { ...row('missing'), id: 'gone' },
+    { ...row('available'), id: 'ok' },
+    { id: 'chat-old', title: '十天前随手问答', blank: false, updatedAt: NOW - 10 * DAY, projection: null },
+  ], { nowMs: NOW })
+  assert.deepEqual(partitioned.delivered.map(item => item.id), ['ok'])
+  assert.deepEqual(partitioned.other.map(item => item.id).sort(), ['chat-old', 'gone'])
+  assert.deepEqual(partitioned.staleOtherIds, ['chat-old'], '终稿缺失的研究行不得被「旧对话整理」扫走（只有真旧对话可扫）')
+})

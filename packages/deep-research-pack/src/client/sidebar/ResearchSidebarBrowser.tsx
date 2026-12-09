@@ -30,6 +30,11 @@ import {
   deliveredPathOf,
   resolveEffectiveWorkspacePath,
 } from '../contract/cross-panel-state.ts'
+import {
+  finalAvailabilityOf,
+  useFinalAvailability,
+  type FinalAvailabilityStore,
+} from '../contract/final-availability-store.ts'
 import { SidebarBrowserSections, type BrowserSessionRow } from './SidebarBrowserSections.tsx'
 import { useSidebarSessionActions } from './useSidebarSessionActions.ts'
 import {
@@ -65,6 +70,8 @@ export interface ResearchSidebarBrowserInjected {
   readonly onReconcileWorkspacePath?: ((next: string | null) => void) | undefined
   /** 离场门控（BUG-649）：方法库脏草稿/写盘在途时切工作区必须先问过 Hub 守卫。 */
   readonly guardLeave?: (() => boolean) | undefined
+  /** 终稿可用性单一事实（BUG-772）：书架只陈列此刻真的打得开的成品。 */
+  readonly finalAvailability?: FinalAvailabilityStore | undefined
 }
 
 const useZeroRequests = <T,>(selector: (count: number) => T): T => selector(0)
@@ -93,8 +100,12 @@ export function ResearchSidebarBrowser({
   onSelectWorkspacePath,
   onReconcileWorkspacePath,
   guardLeave,
+  finalAvailability,
   t,
 }: ResearchSidebarBrowserProps): ReactNode {
+  // BUG-772：终稿可用性与胶囊/状态页共用同一条事实（唯一探测点 = contract store），
+  // 本组件只负责「确保在探」与「按事实陈列」；不自己读盘、不自己缓存。
+  const availabilityFacts = useFinalAvailability(finalAvailability)
   const sessionsState = useSessions(state => state)
   const workspacesState = useWorkspaces(state => state)
   const panelActive = usePanelInfo(info => info.activePanelId !== null)
@@ -200,6 +211,7 @@ export function ResearchSidebarBrowser({
       } | undefined
       if (raw === undefined) continue
       const projection = selectSessionResearchProjection(snap, id)
+      const finalAvailabilityState = finalAvailabilityOf(availabilityFacts, id, projection?.deliveredPath)
       const livePreset = (sessionsState.projectionsBySession[id]?.values as { readonly agentPreset?: unknown } | undefined)?.agentPreset
       const presetRaw = livePreset ?? raw.projectionValues?.agentPreset
       const agentPreset = typeof presetRaw === 'string' ? presetRaw : undefined
@@ -210,10 +222,22 @@ export function ResearchSidebarBrowser({
         id, title, persistedTitle, blank: raw.blank === true,
         updatedAt: typeof raw.updatedAt === 'number' ? raw.updatedAt : (projection?.updatedAt ?? 0),
         cwd: raw.cwd, origin: raw.origin, pinned: pinnedSet.has(id), running: raw.running === true, agentPreset, projection,
+        finalAvailability: finalAvailabilityState,
       })
     }
     return out
-  }, [sessionsState, pinnedSet, t])
+  }, [sessionsState, pinnedSet, t, availabilityFacts])
+
+  // 只对「已交付且未重开」的行探一次（其余行不产生「可读」承诺，不花 RPC）；ensure 自身幂等 + TTL。
+  useEffect(() => {
+    if (finalAvailability === undefined) return
+    for (const row of rows) {
+      const proj = row.projection
+      if (proj === null || proj.phase !== 'delivered' || (proj.reopenedAt ?? null) !== null) continue
+      if (typeof proj.deliveredPath !== 'string' || proj.deliveredPath === '') continue
+      finalAvailability.ensure({ sessionId: row.id, deliveredPath: proj.deliveredPath })
+    }
+  }, [rows, finalAvailability])
 
   const workspacesPhase = (workspacesState as { readonly phase?: string }).phase
   const effectiveWorkspaceCwd = useMemo(

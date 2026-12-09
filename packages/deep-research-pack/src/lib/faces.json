@@ -33,6 +33,7 @@
     "config-tables.ts",
     "evidence-card.ts",
     "evidence-preview.ts",
+    "final-availability.ts",
     "graph-model.ts",
     "health.ts",
     "hitl-fold.ts",

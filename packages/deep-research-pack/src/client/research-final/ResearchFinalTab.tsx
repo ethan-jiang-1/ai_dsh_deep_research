@@ -48,6 +48,8 @@ export interface ResearchFinalTabInjected {
   readonly runSource: (sessionId: SessionId) => RunSource
   readonly openStatus?: (opts?: { readonly preferNewPane?: boolean }) => void
   readonly toggleFullscreen?: () => void
+  /** 终稿缺失时的退出通道（BUG-772）：失败态不得成为死胡同，回到会话继续干活。 */
+  readonly backToChat?: (() => void) | undefined
 }
 
 export type ResearchFinalTabProps = PropsRuntime<'sidebar.right.pane.tab'> & PropsLocale<'deepResearchPack'> & ResearchFinalTabInjected
@@ -364,7 +366,19 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
     return (
       <div className={css.message}>
         {props.t(failure)}
-        <div className={css.retryBox}><button type="button" className={css.linkButton} onClick={reloadManually}>{props.t('retry')}</button></div>
+        <div className={css.retryBox}>
+          <button type="button" className={css.linkButton} onClick={reloadManually}>{props.t('retry')}</button>
+          {props.backToChat !== undefined && (
+            <button
+              type="button"
+              className={css.linkButton}
+              data-testid="final-back-to-chat"
+              onClick={() => { props.backToChat?.() }}
+            >
+              {props.t('finalBackToChat')}
+            </button>
+          )}
+        </div>
       </div>
     )
   }

@@ -26,6 +26,11 @@ import {
   type ResearchSessionsSnapshotLike,
 } from '../../lib/events/research-projection.ts'
 import { RESEARCH_TOOL_KEYS } from '../contract/keys.ts'
+import {
+  finalAvailabilityOf,
+  useFinalAvailability,
+  type FinalAvailabilityStore,
+} from '../contract/final-availability-store.ts'
 import { insertDraftText } from '../contract/prefill.ts'
 import {
   deliveredPathOf,
@@ -62,6 +67,8 @@ export interface StartCardInjected {
   readonly useSessions?: <T>(selector: (state: ResearchSessionsSnapshotLike) => T) => T
   readonly useWorkspaces?: <T>(selector: (state: SharedWorkspacesStateLike) => T) => T
   readonly useInput?: <T>(selector: (state: { readonly draft?: string }) => T) => T
+  /** 终稿可用性单一事实（BUG-772）：最近 Run 的「打开终稿」也是「可读」承诺，须同源校验。 */
+  readonly finalAvailability?: FinalAvailabilityStore | undefined
 }
 
 /** Dock 组件的完整 props。 */
@@ -273,6 +280,7 @@ export function StartCard(props: StartCardProps): ReactElement | null {
     useSessions: useSessionsProp,
     useWorkspaces: useWorkspacesProp,
     useInput: useInputProp,
+    finalAvailability,
   } = props
   const useSessionHook = withOptionalFallback(useSessionProp, useAbsentSession)
   const liveSession = useSessionHook(state => state) ?? propSession
@@ -286,6 +294,8 @@ export function StartCard(props: StartCardProps): ReactElement | null {
   const useInputHook = withOptionalFallback(useInputProp, useAbsentInput)
   const currentDraft = useInputHook(state => readOptionalInputDraft(state))
   const safeInputActions = withOptionalFallback<InputActions | undefined>(inputActions, undefined)
+  // BUG-772：最近 Run 行的「打开终稿」与胶囊/书架是同一条承诺——先问终稿可用性事实。
+  const availabilityFacts = useFinalAvailability(finalAvailability)
 
   const currentSessionRow = sessionsSnap.byId[sessionId] as { readonly blank?: boolean; readonly cwd?: string } | undefined
   const sessionRowCwd = normalizePath(currentSessionRow?.cwd)
@@ -368,6 +378,18 @@ export function StartCard(props: StartCardProps): ReactElement | null {
     liveSessionIds,
   )
 
+  // recentRuns 每次渲染都是新数组：按「会话 + 终稿路径」拼键，只在集合真变时补探（ensure 另自带 TTL 去重）。
+  const recentFinalTargets = recentRuns
+    .map(item => ({ sessionId: item.sessionId, deliveredPath: deliveredPathOf(item.projection) }))
+    .filter((entry): entry is { readonly sessionId: SessionId; readonly deliveredPath: string } => entry.deliveredPath !== null)
+  const recentFinalKey = recentFinalTargets.map(entry => `${entry.sessionId}\u0000${entry.deliveredPath}`).join('|')
+  const recentFinalTargetsRef = useRef(recentFinalTargets)
+  recentFinalTargetsRef.current = recentFinalTargets
+  useEffect(() => {
+    if (finalAvailability === undefined) return
+    for (const entry of recentFinalTargetsRef.current) finalAvailability.ensure(entry)
+  }, [finalAvailability, recentFinalKey])
+
   const currentProbe = probe.sessionId === sessionId ? probe : null
   const isVisible = liveAllowed
     && currentProbe !== null
@@ -445,25 +467,28 @@ export function StartCard(props: StartCardProps): ReactElement | null {
           <div className={css.recentList}>
             {recentRuns.map((item) => {
               const deliveredPath = deliveredPathOf(item.projection)
-              const dotState = resolveSessionDotState(item.projection, item.running)
+              const finalMissing = deliveredPath !== null
+                && finalAvailabilityOf(availabilityFacts, item.sessionId, deliveredPath) === 'missing'
+              const dotState = finalMissing ? 'warning' : resolveSessionDotState(item.projection, item.running)
+              const opensFinal = deliveredPath !== null && !finalMissing && openSessionFinal !== undefined
               return (
                 <button
                   key={item.sessionId}
                   type="button"
                   className={css.recentItem}
                   data-recent-slug={item.projection.slug ?? ''}
+                  data-recent-final={finalMissing ? 'missing' : undefined}
                   onClick={() => {
-                    if (deliveredPath !== null && openSessionFinal !== undefined) {
-                      openSessionFinal(item.sessionId, deliveredPath)
-                    } else {
-                      openSession?.(item.sessionId)
-                    }
+                    if (opensFinal) openSessionFinal(item.sessionId, deliveredPath)
+                    else openSession?.(item.sessionId)
                   }}
                 >
                   <StateDot state={dotState} size={8} />
                   <span className={css.recentTitle}>{item.title}</span>
                   <span className={css.recentAction}>
-                    {deliveredPath !== null ? t('startRecentOpenFinal') : t('startRecentResume')}
+                    {finalMissing
+                      ? t('startRecentFinalMissing')
+                      : deliveredPath !== null ? t('startRecentOpenFinal') : t('startRecentResume')}
                   </span>
                 </button>
               )

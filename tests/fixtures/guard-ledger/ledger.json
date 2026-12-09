@@ -4978,6 +4978,14 @@
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "去掉 pill 的 reopened 判据（label/dotState/click 回到只看 deliveredPath）→ BUG-771 用例红"
+    },
+    {
+      "id": "BUG-772",
+      "mechanism": "终稿可用性收敛成客户端单一事实（宿主 workspaceFiles 三值 available/missing/unknown，unknown 不冒充 missing）→ 胶囊/书架/行菜单/状态页/终稿页签同源消费；missing 不再亮「报告已就绪」也不占「研究报告」书架",
+      "guard": "tests/cockpit/client/research-bugs-772.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "把 final-availability-store 的探测结论恒定为 available（等价回到「有 present 就亮绿」的旧实现）→ 胶囊例与书架例红；再把 stat 的 unreadable 改写成 missing → unknown 负控例红"
     }
   ]
 }

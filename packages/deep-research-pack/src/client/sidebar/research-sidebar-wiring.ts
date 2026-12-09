@@ -37,6 +37,7 @@ import {
   type ClientSessionsSeam,
 } from '../contract/dsh-seam.ts'
 import type { DeepResearchPackLocaleKey } from '../locales.ts'
+import type { FinalAvailabilityStore } from '../contract/final-availability-store.ts'
 
 function createLocalSnapshot<T>(initial: T): HostObservable<T> & { set(next: T): void } {
   let current = initial
@@ -101,6 +102,8 @@ export interface RegisterResearchSidebarDeps {
   readonly chooseWorkspace: () => Promise<void>
   /** 离场门控（Hub 方法库脏草稿 / 写盘在途）；缺省 = 不阻挡（测试直传）。 */
   readonly canLeaveActivePanel?: () => boolean
+  /** 终稿可用性单一事实（BUG-772，apply.ts 单点装配）。 */
+  readonly finalAvailability?: FinalAvailabilityStore | undefined
   readonly t: (key: DeepResearchPackLocaleKey, params?: Record<string, string>) => string
 }
 
@@ -317,6 +320,7 @@ export function registerResearchSidebar(
     inject: () => ({
       openSession: deps.openSession,
       openSessionFinal: deps.openSessionFinal,
+      finalAvailability: deps.finalAvailability,
       backToChat: () => deps.backToChat() !== false,
       onArchivedCurrent: (preferredCwd?: string) => { deps.startResearch(preferredCwd) },
       pinSession: (sessionId: SessionId) => uiWorkspaceActions.pinSession(sessionId),
