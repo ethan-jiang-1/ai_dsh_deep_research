@@ -121,11 +121,13 @@
 | `src/client/start-and-chrome/directory-browse-wiring.ts` | directory-browse-wiring.ts —— browse 能力目录选择弹窗的装配（BUG-644）。 |
 | `src/client/start-and-chrome/DirectoryBrowseDialog.tsx` | DirectoryBrowseDialog.tsx —— browse 能力下的包内目录浏览弹窗（BUG-644，shell.overlay 列表槽）。 |
 | `src/client/start-and-chrome/HeroResearchOptions.tsx` | HeroResearchOptions.tsx —— 空白会话 Hero 控件行右侧单枚克制偏好入口（conversation.hero.options）。 |
+| `src/client/start-and-chrome/inbox-model.ts` | inbox-model.ts —— V6.0 S2 首屏收件台的纯分区（回来先看「你不在的这几天」）。 |
 | `src/client/start-and-chrome/NonLeadHeaderBadge.tsx` | NonLeadHeaderBadge.tsx —— 会话顶栏异常态预设提示标（conversation.session.header.actions）。 |
 | `src/client/start-and-chrome/preset-surface.ts` | preset-surface.ts —— 单用户入口（Lead）零选择器架构的三处极小客户端收口： |
 | `src/client/start-and-chrome/research-commands.ts` | research-commands.ts —— Composer 原生 / 研究指令流（ctx.commandUi）。 |
 | `src/client/start-and-chrome/research-shortcuts.ts` | research-shortcuts.ts —— 跨平台研究工作台快捷键注册（ctx.shortcuts）。 |
 | `src/client/start-and-chrome/research-triggers.tsx` | research-triggers.tsx —— Composer @ 研究上下文触发源 + 已发送消息 ReferenceChip 渲染器。 |
+| `src/client/start-and-chrome/ResearchInboxCard.tsx` | ResearchInboxCard.tsx —— V6.0 S2 首屏收件台：「你不在的这几天」。 |
 | `src/client/start-and-chrome/StartCard.tsx` | StartCard — 意图优先首屏起步卡（D38 / X5）： |
 
 ## 折算层纯函数模块（`src/lib/`）

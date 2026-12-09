@@ -59,6 +59,7 @@ import { ResearchRefChip, registerResearchTriggers, researchReferenceRule } from
 import { registerResearchShortcuts, shortcutSessionFromSnapshot } from './start-and-chrome/research-shortcuts.ts'
 import { createDirectoryBrowse } from './start-and-chrome/directory-browse-wiring.ts'
 import { StartCard, type StartCardInjected } from './start-and-chrome/StartCard.tsx'
+import { ResearchInboxCard, type ResearchInboxCardInjected } from './start-and-chrome/ResearchInboxCard.tsx'
 import { DefaultsButton, type DefaultsButtonInjected } from './defaults/DefaultsButton.tsx'
 import { DefaultsPanel } from './defaults/DefaultsPanel.tsx'
 import { createDefaultsStore } from './defaults/store.ts'
@@ -315,6 +316,20 @@ export function applyClient(ctx: ClientContext, inject: readonly string[]): void
         openConfig: () => { openHubTab('methods') },
       }),
     }, DefaultsButton)), 'deep-research-pack: project defaults button')
+
+    // V6.0 S2：首屏收件台（order 4，在起题卡之前）——回来先看「你不在的这几天」。
+    scoped.effect(() => scoped.slots.inject(RESEARCH_START_DOCK_SLOT, () => scoped.slots.register({
+      name: RESEARCH_START_DOCK_SLOT,
+      id: 'deep-research-inbox',
+      order: 4,
+      locale: 'deepResearchPack',
+      inject: (): ResearchInboxCardInjected => ({
+        runSource,
+        openSession,
+        openSessionFinal,
+        openGraph: (sessionId: SessionId) => { revealGraphTab(undefined, sessionId) },
+      }),
+    }, ResearchInboxCard)), 'deep-research-pack: research inbox card')
 
     scoped.effect(() => scoped.slots.inject(RESEARCH_START_DOCK_SLOT, () => scoped.slots.register({
       name: RESEARCH_START_DOCK_SLOT,

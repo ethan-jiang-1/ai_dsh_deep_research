@@ -450,7 +450,8 @@ test('browser-plugin ①：在真实 DSH SlotRegistry / LocaleRuntime / SidebarR
   assert.equal(b.slots.entries(RESEARCH_HERO_BRAND_MARK_SLOT).length, 1)
   assert.equal(b.slots.entries(RESEARCH_HERO_BRAND_MARK_SLOT)[0]?.locale, 'deepResearchPack')
   assert.equal(b.slots.entries(RESEARCH_DEFAULTS_SLOT).filter(e => e.options?.id === RESEARCH_DEFAULTS_BUTTON_ID).length, 1)
-  assert.equal(b.slots.entries(RESEARCH_START_DOCK_SLOT).length, 1)
+  // V6.0 S2：起题槽 = 收件台（order 4）+ 起题卡（order 5）两条
+  assert.equal(b.slots.entries(RESEARCH_START_DOCK_SLOT).length, 2)
   assert.equal(b.slots.entries(RESEARCH_HERO_OPTIONS_SLOT).filter(e => e.options?.id === RESEARCH_HERO_OPTIONS_ID).length, 1)
   assert.equal(b.slots.entries(RESEARCH_SESSION_ROW_LEADING_SLOT).filter(e => e.options?.id === RESEARCH_SESSION_ROW_LEADING_ID).length, 1)
   assert.equal(b.slots.entries(RESEARCH_SESSION_ROW_HOVER_SLOT).filter(e => e.options?.id === RESEARCH_SESSION_ROW_HOVER_ID).length, 1)
