@@ -69,7 +69,7 @@
 - `node checks/release/release-check.ts`：发布前检查 root=pack、HEAD tag 与版本一致、tag 为
   annotated；`--handoff` 另查 tag=HEAD、工作树干净、手册 sha=制品 sha、制品由当前 pack 源生成；
   `--receiver` 在 clean clone 上只查 tag/manual/tarball/manifest（跳过源指纹）；不联网、不写盘。
-- keyless CI（[ci.yml](../../.github/workflows/ci.yml)）跑 verify/test；tag 推送另跑
+- keyless CI（[ci.yml](../../.github/workflows/ci.yml)）跑 verify/test + `release.entry --install-only`（L2 干净室安装）；tag 推送另跑
   [release-anchor.yml](../../.github/workflows/release-anchor.yml) 的 `release-check`（tag 名/类型/版本，
   无制品也能判）。制品↔源同源 = L0 门禁 `dist-tarball`；tag=HEAD + 手册/制品配对 = 发送方
   `release-check --handoff`（需要 `_dist` 三件，CI 不假定它们在场）。

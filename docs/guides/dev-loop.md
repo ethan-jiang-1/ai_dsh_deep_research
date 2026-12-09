@@ -99,7 +99,7 @@
 | L2 安装 | 包结构/release 相关改动 | `source tools/env.sh && node checks/smoke/release.entry.ts`（pack→干净 profile→plugin add→安装域冒烟；无模型调用，安装验收使用 `--install-only`，默认 doctor 仍检查凭据；未 source 自拒） |
 | L2 冷启动 | 独立环境/bootstrap 改动 | `source tools/env.sh && node checks/smoke/cold-start.entry.ts`（独立 home/profile/端口/state；MCP 关闭；DSH 0.2.2 内置原生 Agent Teams） |
 | L2 发布面/显示面 | 清单字段、locale/icon、市场索引、安装文档取向 | `node checks/smoke/lifecycle.entry.ts`（market.json 过 DSH 校验器 → 装 tarball → 本包行 dump → 真启动 → `readPluginMeta` 四行显示面 → remove 回落；缺 `_dist` 产物 exit 2） |
-| L2 首启 | startup/client 恢复/首屏/StartCard 改动 | `node checks/smoke/product-boot.entry.ts`（纯 `dsh --profile deep-research` + 真 Web + 浏览器；工作区会话、首屏、目录按钮；无模型；缺前置 exit 2） |
+| L2 首启 | startup/client 恢复/首屏/StartCard/`cordis.patch.yml` 改动 | `node checks/smoke/product-boot.entry.ts`（纯 `dsh --profile deep-research` + 真 Web + 浏览器；工作区会话、首屏、目录按钮；无模型；缺前置 exit 2） |
 | L3 领域 | 方法论/preset 内容改动 | 映射表审查（contracts/methodology-mapping.md 对账）+ `pnpm exec vitest run tests/checks/analyze/evaluation-contract.test.ts` |
 | L4 交付 | 里程碑级 | `source tools/env.sh && node checks/smoke/l4-lite.e2e.ts`（真模型档：需 `DEEPSEEK_API_KEY`，未 source 自拒）/ 完整 run（授权范围） |
 
@@ -145,7 +145,7 @@
 | 层 | 何时 | 跑什么 | 量级 |
 |---|---|---|---|
 | 日常 commit | 每次 commit（pre-commit hook） | `git diff --cached --check` + `tools/test/pre-commit-scope.ts` 按暂存改动面路由 `verify.ts --only` 与 `tools/test/run-silent.ts`（`executed_tests > 0` / `skipped == 0`）；`PRE_COMMIT_FULL=1` 可强制全量 | `<15s`（日常窄路由） |
-| Push CI | 每次 push / PR（`.github/workflows/ci.yml`） | 全量 `pnpm verify` + `pnpm lint` + `pnpm test` + `pnpm test:vendor` + `pnpm typecheck` + `pnpm lint:type-aware` | 分钟级 |
+| Push CI | 每次 push / PR（`.github/workflows/ci.yml`） | 全量 `pnpm verify` + `pnpm lint` + `pnpm test` + `pnpm test:vendor` + `pnpm typecheck` + `pnpm lint:type-aware` + `release.entry --install-only`（L2 安装，keyless） | 分钟级 |
 | 日常改门禁 | 动了 `checks/verify/gates/**`、`context.ts`、`gates-cases.ts` | `node checks/smoke/gates.e2e.ts --gate=<改的门禁>`（只跑该门禁的案例；`--case` 可再收窄） | 十几秒 |
 | 发布 / nightly | 发布候选、nightly CI | 全量门禁自测 + 干净室入口（pack.e2e / cold-start / lifecycle / release）+ `release-check` | 分钟级，可接受 |
 

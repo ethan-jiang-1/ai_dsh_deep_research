@@ -653,6 +653,16 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
+      "path": "tests/checks/test-infra/ci-routing.test.ts",
+      "domain": "checks",
+      "lane": "checks",
+      "class": "check-gate",
+      "cost": "fast-inproc",
+      "uniqueClaim": "ci-routing.test.ts — 路径触发 CI 契约（2026-12-09 handoff gap）。",
+      "oracleType": "external",
+      "sunset": "随门禁/台账合同退役"
+    },
+    {
       "path": "tests/checks/test-infra/ci-workflow-oracle.test.ts",
       "domain": "checks",
       "lane": "checks",

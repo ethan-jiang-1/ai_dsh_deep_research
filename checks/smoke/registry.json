@@ -269,7 +269,7 @@
   },
   "product-boot.entry.ts": {
     "tier": "dev-only",
-    "reason": "真 Web + 浏览器 + 团队层；首启手工档（与 client-load 互补）",
+    "reason": "client-ui 路径触发（client/patch/startup 改动）；不进 push required/nightly 预算",
     "cost": "slow",
     "uniqueClaim": "首启 blank Lead Session/cwd/StartCard/目录按钮",
     "oracle": [
@@ -280,8 +280,8 @@
     "lane": "entry"
   },
   "release.entry.ts": {
-    "tier": "dev-only",
-    "reason": "干净室 L2 安装档（--dev-home 回退仓内）；需真宿主子进程",
+    "tier": "ci",
+    "reason": "Push required：干净室 L2 安装（--install-only，keyless；--dev-home 回退仓内）",
     "cost": "slow",
     "uniqueClaim": "干净室（仓外 home + 钉版 dsh）安装 _dist tarball → doctor 自检 → 安装域 preset.e2e 全角色挂载 → 端口释放",
     "oracle": [

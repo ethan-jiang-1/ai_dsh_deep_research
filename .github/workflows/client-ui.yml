@@ -1,6 +1,6 @@
-# client-ui — 条件触发的驾驶舱 UI/UX 真浏览器物理几何与样式活命中率门禁（v3）。
-# 仅当 client/lib 代码或 client-load 夹具发生改动时在 push/PR 自动运行，
-# 用种子夹具跑通真实 Chromium 几何/可达性/对比度/styles.ts 命中率巡检；非 UI 改动 0 耗时。
+# client-ui — 条件触发的驾驶舱 UI/UX 真浏览器物理几何、样式活命中率与产品首启门禁（v3）。
+# 当 client/lib、cordis.patch.yml、startup 或 client-load 夹具改动时在 push/PR 自动运行，
+# 用种子夹具跑通真实 Chromium 几何/可达性/对比度/styles.ts 命中率巡检 + 首启 product-boot；非相关改动 0 耗时。
 name: client-ui
 
 on:
@@ -9,8 +9,11 @@ on:
     paths:
       - 'packages/deep-research-pack/src/client/**'
       - 'packages/deep-research-pack/src/lib/**'
+      - 'packages/deep-research-pack/src/startup/**'
+      - 'packages/deep-research-pack/cordis.patch.yml'
       - 'packages/deep-research-pack/package.json'
       - 'checks/smoke/client-load*'
+      - 'checks/smoke/product-boot*'
       - 'checks/lib/harness/viewport-geometry.ts'
       - '.github/workflows/client-ui.yml'
   pull_request:
@@ -18,8 +21,11 @@ on:
     paths:
       - 'packages/deep-research-pack/src/client/**'
       - 'packages/deep-research-pack/src/lib/**'
+      - 'packages/deep-research-pack/src/startup/**'
+      - 'packages/deep-research-pack/cordis.patch.yml'
       - 'packages/deep-research-pack/package.json'
       - 'checks/smoke/client-load*'
+      - 'checks/smoke/product-boot*'
       - 'checks/lib/harness/viewport-geometry.ts'
       - '.github/workflows/client-ui.yml'
   workflow_dispatch:
@@ -86,6 +92,9 @@ jobs:
 
       - name: Client UI geometry oracle (seed fixture)
         run: source tools/env.sh && node --import tsx/esm checks/smoke/client-load.entry.ts --seed tests/fixtures/client-load-home --port 3109
+
+      - name: Product boot (first screen, real browser)
+        run: node checks/smoke/product-boot.entry.ts
 
       - name: Upload failure scene
         if: failure()

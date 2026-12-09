@@ -13,8 +13,8 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
-# 快慢分层：push 门禁 = keyless（verify + lint + test + test:vendor）与 typecheck（pack 双半 + scripts + tests 双面 + lint:type-aware）；
-# client-load（真浏览器）、snapshot-replay（回放 A/B）、安装/发布冒烟等重档在 nightly.yml 每日/按需跑。
+# 快慢分层：push 门禁 = keyless（verify + lint + test + test:vendor）与 typecheck（pack 双半 + scripts + tests 双面 + lint:type-aware + L2 干净室安装）；
+# client-load（真浏览器，路径触发见 client-ui.yml）、snapshot-replay（回放 A/B）等重档在 nightly.yml 每日/按需跑。
 jobs:
   keyless:
     name: keyless verify + tests
@@ -131,6 +131,11 @@ jobs:
 
       - name: L1 preset smoke (real mount, keyless)
         run: source tools/env.sh && DSH_SMOKE_REAL=1 node checks/smoke/preset.e2e.ts
+
+      # L2 真安装：npm pack → 干净 profile → plugin add → doctor --install-only → 安装域挂载。
+      # keyless；与 L1 共用已构建的 pack/vendor 产物。
+      - name: L2 clean-profile install (keyless)
+        run: source tools/env.sh && node checks/smoke/release.entry.ts --install-only
 
   all-checks-passed:
     name: all checks passed

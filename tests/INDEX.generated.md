@@ -150,7 +150,7 @@
 | shared | `checks/lib/shared/workspace-root` | `tests/run/shared/workspace-root.spec.ts` |
 | shared | `checks/lib/shared/zstd-read` | — |
 | test-infra | `checks/lib/test-infra/asset-ledger` | `tests/checks/test-infra/asset-ledger.test.ts`<br>`tests/checks/test-infra/guard-ledger.test.ts` |
-| test-infra | `checks/lib/test-infra/ci-workflow` | `tests/checks/test-infra/ci-jobs.test.ts`<br>`tests/checks/test-infra/ci-workflow-oracle.test.ts`<br>`tests/checks/test-infra/ci-workflow.test.ts`<br>`tests/checks/test-infra/model-workflow.test.ts`<br>`tests/checks/test-infra/smoke-registry.test.ts` |
+| test-infra | `checks/lib/test-infra/ci-workflow` | `tests/checks/test-infra/ci-jobs.test.ts`<br>`tests/checks/test-infra/ci-routing.test.ts`<br>`tests/checks/test-infra/ci-workflow-oracle.test.ts`<br>`tests/checks/test-infra/ci-workflow.test.ts`<br>`tests/checks/test-infra/model-workflow.test.ts`<br>`tests/checks/test-infra/smoke-registry.test.ts` |
 | test-infra | `checks/lib/test-infra/keyless-imports` | `tests/checks/shared/boot-timer.test.ts`<br>`tests/checks/shared/pack-mirror.test.ts`<br>`tests/checks/shared/test-lanes.test.ts`<br>`tests/checks/shared/test-owner-mirror.test.ts`<br>`tests/checks/test-infra/client-surface.test.ts`<br>`tests/checks/test-infra/layering.test.ts`<br>`tests/checks/test-infra/smoke-imports.test.ts`<br>`tests/checks/test-infra/test-index.test.ts`<br>`tests/checks/test-infra/test-surface.test.ts` |
 | test-infra | `checks/lib/test-infra/method-presets` | `tests/cockpit/lib/method-library/library-fold.spec.ts`<br>`tests/cockpit/lib/shared/method-presets.spec.ts` |
 | test-infra | `checks/lib/test-infra/run-silent-core` | `tests/checks/test-infra/run-silent-core.test.ts` |
