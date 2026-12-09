@@ -6,12 +6,12 @@
 
 | 卡 | 状态 | 一句话 |
 |---|---|---|
-| [2026-12-09-v60-calm-return-experience.md](2026-12-09-v60-calm-return-experience.md) | 待落地 | V6.0「回来不费劲」：取消自动整屏 + 收件台首屏 + 推理脉络一等公民 + 待决定只提示，四切片静默自主推进到落地 |
 
 已结卡见 [_archived/settled_issues](../_archived/settled_issues/README.md)。
 
 ## 最近归档
 
+- 2026-12-09：[V6.0 回来不费劲](../_archived/settled_issues/2026-12-09-v60-calm-return-experience.md)（Feature — 稳态阅读/收件台/推理脉络直达/不打断，四切片落地；去向 implemented — [V6.0 Note](../../notes/implemented/feature/2026-12-09-v60-calm-return-experience.md)）
 逐卡一行 = [_archived/settled_issues](../_archived/settled_issues/README.md)；研究证据 = [_archived/research](../_archived/research/README.md)。本区不维护第二份归档清单（重复清单必然漂移，见 [backlog 入口](../README.md)）。
 
 ## 写一张卡

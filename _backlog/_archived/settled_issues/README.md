@@ -2,6 +2,7 @@
 
 结论已形成并已按卡片关闭条件处理的问题卡。这里记录问题讨论历史，不表示相应实现已通过交付验收；实施证据仍由卡上指向的下游记录负责。
 
+| [2026-12-09-v60-calm-return-experience](2026-12-09-v60-calm-return-experience.md) | V6.0 回来不费劲：稳态阅读 + 收件台首屏 + 推理脉络直达 + 不打断（四切片） | [Note](../../../notes/implemented/feature/2026-12-09-v60-calm-return-experience.md) |
 | [2026-11-13-workflow-substance-gates](2026-11-13-workflow-substance-gates.md) | 加工环路的实体检查：判据形状字段 + Note 同节 + 两道收口门（Note 早写、暂存区配对）+ 复发必答 + 判据测试负例 + 金标准理由；D52；1400 测试 / gates-smoke 108 全绿；[Note](../../../notes/implemented/process/2026-11-13-workflow-substance-gates.md) | 2026-11-13 |
 | 卡 | 结论与去向 | 日期 |
 |---|---|---|

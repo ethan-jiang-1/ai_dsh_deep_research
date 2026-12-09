@@ -1,12 +1,14 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-09
 ---
 
 # 推敲：V6.0「回来不费劲」——不常用的人每次打开都能直接上手
 
-> 立卡：2026-12-09 ｜ 状态：待落地 ｜ 类型：Feature ｜ 结论倾向：现在做（四个总体想法取「书桌 + 收件台」，推理脉络升为一等公民） ｜ 可关闭：否
-> 去向：implemented — `notes/implemented/feature/2026-12-09-v60-calm-return-experience.md`（技术验收：agent；业务验收：用户）
+**落地记录（2026-12-09）**：S1 `5c091131`、S3+S4 `10390fb0`、S2 `ea480444` 三次提交完成四切片；合同句改写 + [V6.0 Note](../../../notes/implemented/feature/2026-12-09-v60-calm-return-experience.md) 同变更。全量 `pnpm test` 396/396、`pnpm verify`、`export-dist` 全绿；真实通道 `run-driver up` GREEN + 九站实机走查（记录见下）。
+
+> 立卡：2026-12-09 ｜ 状态：已结 ｜ 类型：Feature ｜ 结论倾向：现在做（四个总体想法取「书桌 + 收件台」，推理脉络升为一等公民） ｜ 可关闭：是
+> 去向：implemented — [notes/implemented/feature/2026-12-09-v60-calm-return-experience.md](../../../notes/implemented/feature/2026-12-09-v60-calm-return-experience.md)（技术验收：agent；业务验收：用户）
 
 **问题与期望结果：** 这个工具的使用者大多隔几天才来一次：扔一个问题，回头读结果，换着看几份，就报告追问一句。他们不记得上次的操作习惯，也不该需要记。现在这趟旅程有五处让人费劲（用户 2026-12-09 实机反馈 + 研究题 [calm-report-reading](../research/calm-report-reading/README.md) 的源码实证）：
 
@@ -28,12 +30,12 @@ opened: 2026-12-09
 
 **当前情况（已确定，带锚点）：**
 
-- 自动整屏来自 [apply.ts](../../packages/deep-research-pack/src/client/apply.ts) 两处 `preferFullscreen: true`（左栏、首屏、行菜单共用一处；工作台一处）和 [rightbar-nav.ts](../../packages/deep-research-pack/src/client/contract/rightbar-nav.ts) 的 `maybeAutoFullscreen`（按「会话 + 路径」记上一次那一份）。V5.5 验收 A6 的负例（手动退出后同停留不强拉回）没有落地。
+- 自动整屏来自 [apply.ts](../../../packages/deep-research-pack/src/client/apply.ts) 两处 `preferFullscreen: true`（左栏、首屏、行菜单共用一处；工作台一处）和 [rightbar-nav.ts](../../../packages/deep-research-pack/src/client/contract/rightbar-nav.ts) 的 `maybeAutoFullscreen`（按「会话 + 路径」记上一次那一份）。V5.5 验收 A6 的负例（手动退出后同停留不强拉回）没有落地。
 - 全屏是宿主能力：盖住整个窗口含左栏；没有 Esc 绑定；没有「设置右栏宽度」的接口（`vendor/dsh` 只读）。并排态右栏宽度是首次打开时的 45%，1024 宽窗口下约 344 像素。
-- 待决定让路：[useStatusFeed.ts](../../packages/deep-research-pack/src/client/research-status/useStatusFeed.ts) 在挂起由否变是时调 `revealStatusTab({ avoidFullscreenOcclusion: true })`——退全屏，并把右栏切到状态页。
-- 推理脉络已存在：「研究状态」页签内「进度与覆盖 ↔ 推理脉络」切换（[ResearchGraphTab.tsx](../../packages/deep-research-pack/src/client/research-graph/ResearchGraphTab.tsx)），`revealGraphTab(nodeId, sessionId)` 可直达；终稿工具栏的「过程」现在打开的是「进度与覆盖」。
-- 研究态势投影（Host `researchRun`）已给出 `phase / hitlKind / deliveredPath / reopenedAt / updatedAt`，侧栏已按它分区；一句话结论可取自 `final/brief*.json` 的 `thesis.headline`（[brief-schema.ts](../../packages/deep-research-pack/src/lib/run/brief-schema.ts)）。
-- 首屏是 [StartCard.tsx](../../packages/deep-research-pack/src/client/start-and-chrome/StartCard.tsx)，注册在空白会话的起题位（起题卡 + 最近研究）；「收件台」尚不存在。
+- 待决定让路：[useStatusFeed.ts](../../../packages/deep-research-pack/src/client/research-status/useStatusFeed.ts) 在挂起由否变是时调 `revealStatusTab({ avoidFullscreenOcclusion: true })`——退全屏，并把右栏切到状态页。
+- 推理脉络已存在：「研究状态」页签内「进度与覆盖 ↔ 推理脉络」切换（[ResearchGraphTab.tsx](../../../packages/deep-research-pack/src/client/research-graph/ResearchGraphTab.tsx)），`revealGraphTab(nodeId, sessionId)` 可直达；终稿工具栏的「过程」现在打开的是「进度与覆盖」。
+- 研究态势投影（Host `researchRun`）已给出 `phase / hitlKind / deliveredPath / reopenedAt / updatedAt`，侧栏已按它分区；一句话结论可取自 `final/brief*.json` 的 `thesis.headline`（[brief-schema.ts](../../../packages/deep-research-pack/src/lib/run/brief-schema.ts)）。
+- 首屏是 [StartCard.tsx](../../../packages/deep-research-pack/src/client/start-and-chrome/StartCard.tsx)，注册在空白会话的起题位（起题卡 + 最近研究）；「收件台」尚不存在。
 - 两轮研究与走查原型（对照 + 书桌 / 收件台 / 档案柜 / 书架 × 九站）见研究题目录。
 
 **未决问题（落地时先定，各带默认取定，不阻塞自主推进）：**
@@ -48,7 +50,7 @@ opened: 2026-12-09
 
 ## 已知与未决
 
-- **历史 ADR 与否决边界核对：** 受影响合同 [client-ui.md](../../docs/contracts/client-ui.md)（参谋台、终稿精读台、「宽幕单次跃迁与用户主权」一句）；相关活跃决定 [V5.5 Note](../../notes/implemented/feature/2026-12-06-v55-zero-confusion-native-research-ux.md)——铁律 1 的自动整屏默认、铁律 3 的「行点击直达宽幕」由本卡接手，铁律 2「让路」保留但形态改为提示；[manager-research-sidebar-ux](../../notes/implemented/feature/2026-12-04-manager-research-sidebar-ux.md) 的「书架行点击直达简报」改为并排打开。`notes/rejected/` 扫过，没有命中任何重启条件；`hitl-feedback-protocol` 与待决定提示形态相邻，落地前读一眼确认不撞。
+- **历史 ADR 与否决边界核对：** 受影响合同 [client-ui.md](../../../docs/contracts/client-ui.md)（参谋台、终稿精读台、「宽幕单次跃迁与用户主权」一句）；相关活跃决定 [V5.5 Note](../../../notes/implemented/feature/2026-12-06-v55-zero-confusion-native-research-ux.md)——铁律 1 的自动整屏默认、铁律 3 的「行点击直达宽幕」由本卡接手，铁律 2「让路」保留但形态改为提示；[manager-research-sidebar-ux](../../../notes/implemented/feature/2026-12-04-manager-research-sidebar-ux.md) 的「书架行点击直达简报」改为并排打开。`notes/rejected/` 扫过，没有命中任何重启条件；`hitl-feedback-protocol` 与待决定提示形态相邻，落地前读一眼确认不撞。
 - **宿主缺口（不改 vendor）：** 全屏盖住左栏；没有设宽接口；Esc 无绑定（包内监听补）。
 
 ## 方案与取舍
