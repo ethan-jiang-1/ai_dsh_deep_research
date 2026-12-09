@@ -11,6 +11,7 @@ export const ALWAYS_VERIFY_GATES = [
   'vendor-pin',
   'vendor-clean',
   'secrets-untracked',
+  'root-layout',
   'host-paths',
   'no-wide-suppress',
   'staged-change-pairing',
@@ -190,6 +191,10 @@ export function routePreCommitScope(
     if (f === 'checks/lib/repo/backlog-liveness.ts' || f === 'checks/lib/repo/staged-change-pairing.ts') {
       hasBacklog = true
       hasBacklogCode = true
+    }
+    // 根目录白名单（2026-12-09）：改登记簿或判据本体的负控测试要一起跑。
+    if (f === 'checks/lib/repo/root-layout.ts' || f === 'checks/root-layout.json') {
+      tests.add(pickTest('tests/checks/repo/root-layout.test', existing))
     }
     if (
       f === 'tools/hooks/pre-commit'

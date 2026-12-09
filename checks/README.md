@@ -34,7 +34,7 @@
 |---|---|---|---|
 | verify.ts | L0 入口：`--only` 配置 + 按域调用 + 汇总；门禁本体住 `verify/gates/{a-docs,b-pack*,c-notes,d-vendor,e-workspace,f-repo}.ts`（含 `b-pack-surface.ts` 四方同步与 Host 引擎护栏），共享助手 = `verify/context.ts` | keyless | [evaluation §L0 台账](../docs/testing.md) |
 
-根面（不分组的配置与指令件）：`doc-budgets.json`（常驻文档 UTF-8 字节上限，被 doc-budgets 门禁消费，正本即自身）、`archived-note-pointers.json`（活面→notes/archived 链接的历史指针登记簿，被 archived-note-pointer 门禁消费，正本即自身）、`test-path-redirects.json`（搬家路径重定向登记簿：旧路径→新路径，被 md-links 消费，正本即自身）、`type-escape-baseline.json`（`packages/deep-research-pack/src/` 非缝层类型逃逸棘轮基线与 `dsh-seam.ts` 封顶，被 semantic-guardrails 消费）、`scripts-typecheck` 消费）、`no-unknown-casts-baseline.json`（`tests/**/*.ts{,x}` `as unknown` 词法指纹棘轮基线，被 no-unknown-casts 消费）、`README.md`（本索引）、`AGENTS.md`（子树常设指令：新门禁流程、范围纪律、命名即层）。
+根面（不分组的配置与指令件）：`doc-budgets.json`（常驻文档 UTF-8 字节上限，被 doc-budgets 门禁消费，正本即自身）、`archived-note-pointers.json`（活面→notes/archived 链接的历史指针登记簿，被 archived-note-pointer 门禁消费，正本即自身）、`test-path-redirects.json`（搬家路径重定向登记簿：旧路径→新路径，被 md-links 消费，正本即自身）、`root-layout.json`（根目录 tracked 顶层白名单与批准登记簿，被 root-layout 门禁消费，正本即自身）、`type-escape-baseline.json`（`packages/deep-research-pack/src/` 非缝层类型逃逸棘轮基线与 `dsh-seam.ts` 封顶，被 semantic-guardrails 消费）、`scripts-typecheck` 消费）、`no-unknown-casts-baseline.json`（`tests/**/*.ts{,x}` `as unknown` 词法指纹棘轮基线，被 no-unknown-casts 消费）、`README.md`（本索引）、`AGENTS.md`（子树常设指令：新门禁流程、范围纪律、命名即层）。
 
 ## smoke/（分级冒烟）
 
@@ -185,6 +185,7 @@
 | lib/repo/backlog-liveness.ts | backlog-liveness.test、f-repo、staged-change-pairing | 问题卡、缺陷、调研、方法与归档索引的结构合同；被 verify 入口与 keyless 回归消费 |
 | lib/repo/staged-change-pairing.ts | staged-change-pairing.test、f-repo | 暂存区成对变更判据（归档卡↔Note、ui.expected↔lastRewrite）；纯函数，git 由门禁注入 |
 | lib/repo/test-placement.ts | f-repo、pack-mirror.test、test-lanes.test、test-owner-mirror.test、test-placement.test | tests 落点闭集：全集 − 已知子集 = 空（未知子树/深度/平铺根 = 红；BUG-191/200） |
+| lib/repo/root-layout.ts | f-repo、root-layout.test | 根目录 tracked 顶层白名单判据：`git ls-files` 顶层 ↔ 登记簿双向对账 + 批准证据（kind / role / approved / 点名该路径的 Note）；范围只到 tracked 面（2026-12-09） |
 | lib/repo/doc-prose-paths.ts | doc-prose-paths.test | 散文路径枚举薄壳（枚举正本 = doc-surface；BUG-204 的 API 不动） |
 | lib/repo/doc-surface.ts | a-docs、f-repo、doc-prose-paths、note-paths、doc-surface-shapes.test | live 文档可读面的唯一枚举器：形态台账（SHAPES / COMMAND_FORMS）↔ 订单案例对账、命令归一（env 前缀 / `./` / 包装器 / `&&` / heredoc / 缩进 / YAML 折叠块）、退役根判据 |
 | lib/repo/note-paths.ts | a-docs、note-paths.test | Agent Note 现在时段路径合同判据：节过滤器（历史证据节不读）+ 两条原理性放行（历史节 / 负知识句宾语）+ 盘面 ∪ 搬家簿解析；live 文档与 notes 共用 `pathExistsForDoc` 一个解析器 |

@@ -10,6 +10,7 @@ import { backlogLivenessProblems } from '../../lib/repo/backlog-liveness.ts'
 import { parseStagedChanges, stagedChangePairingProblems } from '../../lib/repo/staged-change-pairing.ts'
 import { isTestFile, placementIssues } from '../../lib/repo/test-placement.ts'
 import { commandPathsAnywhere, scanCiCommands, scanDocument } from '../../lib/repo/doc-surface.ts'
+import { rootLayoutProblems } from '../../lib/repo/root-layout.ts'
 import { gatesLedgerProblems } from '../../lib/repo/docs-reference.ts'
 import { WIDE_SUPPRESS_EXT_RE, scanWideSuppressions } from '../../lib/repo/wide-suppress.ts'
 import { missingProbeFields, renderProbeIndex, scanProbeEntries } from '../../lib/shared/probe-index.ts'
@@ -53,6 +54,50 @@ export function runF() {
     const ws = r.stdout.split('\n').filter(Boolean).filter(f => f.startsWith('research-workspace/'))
     for (const f of ws) fail(gate, `研究工作区文件已被 tracked：${f}——整树是运行态占位，不得入库（git rm --cached 退场；边界正本 = docs/contracts/git-boundary.md）`)
   }
+  }
+
+// ── root-layout（根目录 tracked 顶层白名单——2026-12-09 用户指令：结构已成熟，新增根条目必须先商量）──
+// 为什么：根目录是进入仓库的第一眼坐标系。此前新增根目录/根文件只需 mkdir + git add，之后所有
+// 扫描面都把它当既有事实；用户要求"今后凡是会进 GIT 的根目录，必须和人商量"。判据 = tracked 顶层
+// 条目 ↔ checks/root-layout.json 双向对账 + 批准证据（kind / role / approved / 点名该路径的 Note）。
+// 只判 tracked 面（git ls-files）：runtime/、research-workspace/ 等 gitignored 运行区不进屋——这正是
+// 用户划的边界（"扣除不进 GIT 的"）。判据本体 = checks/lib/repo/root-layout.ts（纯函数，负控 =
+// tests/checks/repo/root-layout.test.ts）；真入口反证 = gates.e2e 的 root-layout-* 案例。
+  {
+    const gate = 'root-layout'
+    const r = gitOnce(['-c', 'core.quotepath=false', 'ls-files'])
+    if (r.status !== 0) {
+      fail(gate, `git ls-files 不可用（${r.stderr.slice(0, 120)}）——本门禁依赖仓库态，fail-loud`)
+    } else {
+      // 判据的两半必须来自**同一个快照**：tracked 面 = 索引（git ls-files），登记簿与批准 Note 也读索引
+      // （`git show :path`）。读工作树会出现两个方向的错判——未 staged 的登记/Note 让未登记条目假绿，
+      // 而路径限定提交（索引只含本次路径）又会把已批准条目当幽灵假红（2026-12-09 评审实证）。
+      // `GIT_INDEX_FILE` 在场时 `:path` 照它解析，正好等于将被提交的内容。
+      const readIndexFile = (rel: string): string | null => {
+        const out = gitOnce(['show', `:${rel}`])
+        return out.status === 0 ? out.stdout : null
+      }
+      const registryText = readIndexFile('checks/root-layout.json')
+      if (registryText === null) {
+        fail(gate, 'checks/root-layout.json 不在暂存面——登记簿必须与根条目同一变更入库（先与人类商量，再 git add checks/root-layout.json；本门禁只判将被提交的快照）')
+      } else {
+        let registry: unknown
+        try {
+          registry = JSON.parse(registryText)
+        } catch (error) {
+          fail(gate, `checks/root-layout.json（暂存面）不是合法 JSON：${String(error).slice(0, 120)}`)
+          registry = undefined
+        }
+        if (registry !== undefined) {
+          const problems = rootLayoutProblems({
+            tracked: r.stdout.split('\n').filter(Boolean),
+            registry,
+            readNote: readIndexFile,
+          })
+          for (const problem of problems) fail(gate, problem)
+        }
+      }
+    }
   }
 
   // ── host-paths（live 面零本机绝对 home 路径——跨环境纪律）──

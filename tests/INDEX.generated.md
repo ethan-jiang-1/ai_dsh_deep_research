@@ -108,6 +108,7 @@
 | repo | `checks/lib/repo/publish-manifest` | `tests/checks/repo/publish-manifest.test.ts`<br>`tests/vendor/bundle-composition.vendor.spec.ts` |
 | repo | `checks/lib/repo/redirect-ledger` | `tests/checks/repo/redirect-ledger.test.ts` |
 | repo | `checks/lib/repo/release-anchor` | `tests/checks/repo/release-anchor.test.ts` |
+| repo | `checks/lib/repo/root-layout` | `tests/checks/repo/root-layout.test.ts` |
 | repo | `checks/lib/repo/shipped-surface` | `tests/checks/repo/shipped-surface.test.ts`<br>`tests/checks/shared/runtime-layout.test.ts`<br>`tests/pack/contract/package-contract.spec.ts` |
 | repo | `checks/lib/repo/smoke-lane` | `tests/checks/repo/smoke-lane.test.ts`<br>`tests/checks/shared/cli-exit-contract.test.ts` |
 | repo | `checks/lib/repo/staged-change-pairing` | `tests/checks/repo/staged-change-pairing.test.ts` |

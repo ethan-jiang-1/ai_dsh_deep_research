@@ -29,6 +29,7 @@
 |---|---|---|
 | 测试文件名 = 证据车道 | [tests/AGENTS](../tests/AGENTS.md) / [checks/AGENTS](../checks/AGENTS.md) / [checks/README](../checks/README.md) · [命名车道 Note](../notes/implemented/testing/2026-11-13-test-naming-lanes.md) | [test-lanes](../tests/checks/shared/test-lanes.test.ts) / [smoke-registry](../tests/checks/test-infra/smoke-registry.test.ts) / [smoke-oracle-surface](../tests/checks/test-infra/smoke-oracle-surface.test.ts) / `layering` ④ |
 | 三环四账五关 | [testing.md](./testing.md) · [三环四账五关 Note](../notes/implemented/testing/2026-11-13-test-strategy-operating-model.md) | [test-lanes](../tests/checks/shared/test-lanes.test.ts) / [smoke-registry](../tests/checks/test-infra/smoke-registry.test.ts) / [smoke-oracle-surface](../tests/checks/test-infra/smoke-oracle-surface.test.ts) / [ci-jobs](../tests/checks/test-infra/ci-jobs.test.ts) / [docs-consistency](../tests/checks/repo/docs-consistency.test.ts) |
+| 根目录准入（tracked 顶层白名单，新增须先与人商量） | [git-boundary.md](./contracts/git-boundary.md) §根目录准入 · [root-layout Gate Note](../notes/implemented/process/2026-12-09-root-layout-gate.md) | `root-layout`（[f-repo.ts](../checks/verify/gates/f-repo.ts) + 登记簿 [checks/root-layout.json](../checks/root-layout.json)） |
 
 ---
 

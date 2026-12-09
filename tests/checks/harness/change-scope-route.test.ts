@@ -201,6 +201,15 @@ test('change-scope-route: ALWAYS_VERIFY_GATES 常驻包含 vendor-pin 与 vendor
   }
 })
 
+test('change-scope-route: 根目录白名单常驻（任意新增根条目都可能出现），改登记簿/判据拉起负控单测', () => {
+  assert.ok(ALWAYS_VERIFY_GATES.includes('root-layout'), 'ALWAYS_VERIFY_GATES 必须常驻 root-layout')
+  for (const target of ['checks/root-layout.json', 'checks/lib/repo/root-layout.ts']) {
+    const plan = planOf([target])
+    assert.ok(plan.verifyGates.includes('root-layout'), `${target} 改动必须路由 root-layout`)
+    assert.ok(plan.testPatterns.includes('tests/checks/repo/root-layout.test.ts'), `${target} 改动必须路由 root-layout.test.ts`)
+  }
+})
+
 test('change-scope-route: 改 src/client/** 必须路由嵌套子目录 tests/cockpit/client/**/*.spec.{mjs,ts,tsx} 与 pack-deps 门禁', () => {
   const plan = planOf(['packages/deep-research-pack/src/client/research-final/BriefView.tsx'])
   assert.ok(plan.verifyGates.includes('pack-deps'), 'pack 改动必须路由 pack-deps 门禁')

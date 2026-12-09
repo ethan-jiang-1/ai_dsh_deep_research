@@ -57,6 +57,7 @@
 | `dist-manual-version` | — | — | `dist-manual-version-drift`、`dist-manual-fresh-body` |
 | `dist-tarball` | — | — | NO_CASE：断言对象 = gitignored _dist 制品与 build-manifest（含原 dist-freshness 合并校验）；gates.e2e 副本… |
 | `secrets-untracked` | `checks/verify/gates/f-repo.ts` | tracked 清单零敏感/残留物 + 禁建 .claude/ / CLAUDE.md；gitignore 不作用于已跟踪文件 | `secrets-untracked-claude-leak`、`secrets-untracked-log-leak`、`secrets-untracked-tmp-dir-leak`、`secrets-untracked-underscore-tmp-leak` 等 |
+| `root-layout` | `checks/verify/gates/f-repo.ts` | 根目录 tracked 顶层白名单——2026-12-09 用户指令：结构已成熟，新增根条目必须先商量 | `root-layout-unregistered-root-dir`、`root-layout-unregistered-root-file`、`root-layout-note-unrelated`、`root-layout-ghost-entry` 等 |
 | `dev-parity` | — | — | `dev-parity-driver-profile`、`dev-parity-body-profile`、`dev-parity-body-runtime-version`、`dev-parity-body-deleted-version-field` 等 |
 | `host-paths` | — | — | `host-paths-home-leak` |
 | `probe-registry` | — | — | `probe-registry-missing-header` |

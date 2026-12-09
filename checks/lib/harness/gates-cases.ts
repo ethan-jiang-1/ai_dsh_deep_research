@@ -731,6 +731,52 @@ export const CASES = [
     appendFileSync(join(dir, '.gitignore'), '\n!research-workspace/\n!research-workspace/drafts/probe.md\n')
     writeFileSync(join(dir, 'research-workspace', 'drafts', 'probe.md'), 'probe\n')
   } },
+  // root-layout（2026-12-09 用户指令「今后凡是会进 GIT 的根目录必须和人商量」）：根目录 tracked 顶层
+  // 未登记 → 点名红。mutate = 在根上直接造一个新目录并入库（"先放这儿"的省力形态）。
+  { id: 'root-layout-unregistered-root-dir', gate: 'root-layout', mutate: (dir: string) => {
+    mkdirSync(join(dir, 'zz-root-probe'), { recursive: true })
+    writeFileSync(join(dir, 'zz-root-probe', 'notes.md'), '# probe\n')
+  } },
+
+  // root-layout：根文件同样是冻结面（`NOTES.md` 这类"顺手放一份"最常见）——未登记根文件点名红。
+  { id: 'root-layout-unregistered-root-file', gate: 'root-layout', mutate: (dir: string) => {
+    writeFileSync(join(dir, 'PROBE-ROOT-NOTES.md'), '# probe\n')
+  } },
+
+  // root-layout：批准 Note 不能借别的 Note 的批文——Note 必须点名该路径，否则"已批准"无从复核。
+  { id: 'root-layout-note-unrelated', gate: 'root-layout', mutate: (dir: string) => {
+    const noteRel = 'notes/implemented/process/2026-12-09-probe-root-layout.md'
+    writeFileSync(join(dir, noteRel), '# Agent Note: probe\n\nStatus: implemented\n\n## Problem\n\nprobe\n')
+    const registryPath = join(dir, 'checks', 'root-layout.json')
+    const registry = readJsonObject(registryPath)
+    const entries = jsonArrayOf(registry, 'entries')
+    const target = entries.find(entry => isJsonObject(entry) && entry.path === 'docs')
+    if (!isJsonObject(target)) throw new Error('root-layout.json 缺 docs 条目——案例前提失效')
+    target.note = noteRel
+    writeJsonObject(registryPath, registry)
+  } },
+
+  // root-layout：登记簿不得留幽灵条目（登记了但 tracked 面不存在）——账本漂移会把"已批准"变成空话。
+  { id: 'root-layout-ghost-entry', gate: 'root-layout', mutate: (dir: string) => {
+    const noteRel = 'notes/implemented/process/2026-12-09-probe-root-ghost.md'
+    writeFileSync(join(dir, noteRel), '# Agent Note: probe\n\nStatus: implemented\n\n## Problem\n\n`zz-ghost/`\n')
+    const registryPath = join(dir, 'checks', 'root-layout.json')
+    const registry = readJsonObject(registryPath)
+    jsonArrayOf(registry, 'entries').push({ path: 'zz-ghost', kind: 'dir', role: 'probe', note: noteRel })
+    writeJsonObject(registryPath, registry)
+  } },
+
+  // root-layout：kind 与盘上形态不一致（目录登记成 file）——形态漂移必须显式改登记，不能蒙混。
+  { id: 'root-layout-kind-mismatch', gate: 'root-layout', mutate: (dir: string) => {
+    const registryPath = join(dir, 'checks', 'root-layout.json')
+    const registry = readJsonObject(registryPath)
+    const entries = jsonArrayOf(registry, 'entries')
+    const target = entries.find(entry => isJsonObject(entry) && entry.path === 'docs')
+    if (!isJsonObject(target)) throw new Error('root-layout.json 缺 docs 条目——案例前提失效')
+    target.kind = 'file'
+    writeJsonObject(registryPath, registry)
+  } },
+
   { id: 'host-paths-home-leak', gate: 'host-paths', mutate: (dir: string) => {
     // live 文档注入本机绝对 home 路径——跨环境不可解析，必须红。
     // 路径拼接而非字面量：本文件也在 host-paths 的 live 扫描面内，字面量会让门禁自咬。
@@ -1408,5 +1454,16 @@ export const CONTROLS = [
   } },
   { id: 'md-anchors-archived-exempt', gate: 'md-anchors', mutate: (dir: string) => {
     appendFileSync(firstNoteOfLifecycle(dir, 'archived'), '\n[archived broken anchor](../AGENTS.md#__nonexistent_archived_anchor_xyz)\n')
+  } },
+  // root-layout 正向控制：批准路径必须真的走得通——新增根文件 + 同变更登记（批准日期 > freeze）
+  // + 点名该路径的 Note，门禁须 PASS。只证"登记就在流程里"，不证"人类真的点头了"。
+  { id: 'root-layout-approved-addition', gate: 'root-layout', mutate: (dir: string) => {
+    const noteRel = 'notes/implemented/process/2026-12-09-probe-root-addition.md'
+    writeFileSync(join(dir, noteRel), '# Agent Note: probe\n\nStatus: implemented\n\n## Problem\n\n`PROBE-ROOT.md`\n')
+    writeFileSync(join(dir, 'PROBE-ROOT.md'), '# probe\n')
+    const registryPath = join(dir, 'checks', 'root-layout.json')
+    const registry = readJsonObject(registryPath)
+    jsonArrayOf(registry, 'entries').push({ path: 'PROBE-ROOT.md', kind: 'file', role: 'probe', approved: '2026-12-10', note: noteRel })
+    writeJsonObject(registryPath, registry)
   } },
 ]

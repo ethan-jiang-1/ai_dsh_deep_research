@@ -1,0 +1,192 @@
+{
+  "_note": "根目录 tracked 顶层白名单（唯一事实源）——门禁 root-layout 逐条对账。任何新增 / 改名 / 删除会进 git 的根条目：先与人类商量；同意后在 entries 登记 path / kind / role / approved，并附一篇用反引号点名该路径（`path` 或 `path/`）的 implemented 决策 Note；登记、Note 与条目同一次 git add 落盘（门禁只判暂存面）。freeze = 结构冻结日（用户 2026-12-09 指令），基线条目的 approved 与 note 缺省取 freeze / 顶层 note。gitignored 运行区根目录（runtime/、research-workspace/、node_modules/ 等）不进屋。合同正本 = docs/contracts/git-boundary.md §根目录准入。",
+  "freeze": "2026-12-09",
+  "note": "notes/implemented/process/2026-12-09-root-layout-gate.md",
+  "entries": [
+    {
+      "path": ".agents",
+      "kind": "dir",
+      "role": "仓级开发技能（任务命中 description 先读 SKILL.md）"
+    },
+    {
+      "path": ".github",
+      "kind": "dir",
+      "role": "CI 工作流（push 门禁 / nightly / 真模型档）"
+    },
+    {
+      "path": "_backlog",
+      "kind": "dir",
+      "role": "问题澄清与证据池（issues / bugs / research / methods / 触发器）"
+    },
+    {
+      "path": "_dist",
+      "kind": "dir",
+      "role": "发布面 tracked 生成物（安装手册、market.json）"
+    },
+    {
+      "path": "checks",
+      "kind": "dir",
+      "role": "judge 面：verify 门禁、分级冒烟、run 门、发布裁决与支撑库"
+    },
+    {
+      "path": "docs",
+      "kind": "dir",
+      "role": "现行架构与合同（合同 / 指南 / 参考，零数字前缀两层）"
+    },
+    {
+      "path": "notes",
+      "kind": "dir",
+      "role": "决策记忆（proposed / implemented / rejected / archived 冻结层）"
+    },
+    {
+      "path": "packages",
+      "kind": "dir",
+      "role": "唯一自写包 deep-research-pack"
+    },
+    {
+      "path": "probes",
+      "kind": "dir",
+      "role": "show 面：探针、只读取证与观察投影"
+    },
+    {
+      "path": "snapshots",
+      "kind": "dir",
+      "role": "场景证据层（录制会话、snapshot.json 与回放）"
+    },
+    {
+      "path": "tests",
+      "kind": "dir",
+      "role": "oracle 面：keyless 回归、契约测试与 fixtures"
+    },
+    {
+      "path": "tools",
+      "kind": "dir",
+      "role": "operate 面：运行 / 构建 / 录制 / 发布 / 清理与钩子"
+    },
+    {
+      "path": "vendor",
+      "kind": "dir",
+      "role": "pinned 只读 submodule（vendor/dsh = 机制唯一权威）"
+    },
+    {
+      "path": ".editorconfig",
+      "kind": "file",
+      "role": "编辑器基础约定（repo-conventions 把守）"
+    },
+    {
+      "path": ".git-blame-ignore-revs",
+      "kind": "file",
+      "role": "blame 忽略批量重排提交的清单"
+    },
+    {
+      "path": ".gitattributes",
+      "kind": "file",
+      "role": "LF / 二进制属性（跨环境纪律）"
+    },
+    {
+      "path": ".gitignore",
+      "kind": "file",
+      "role": "入库边界两段式规则（正本 = git-boundary.md）"
+    },
+    {
+      "path": ".gitmodules",
+      "kind": "file",
+      "role": "vendor/dsh submodule 登记"
+    },
+    {
+      "path": ".jscpd.json",
+      "kind": "file",
+      "role": "重复代码检测配置（pack src 零克隆）"
+    },
+    {
+      "path": ".npmrc",
+      "kind": "file",
+      "role": "registry 与安装口径"
+    },
+    {
+      "path": ".oxlintrc.json",
+      "kind": "file",
+      "role": "类型感知档 lint 配置（全量严格档）"
+    },
+    {
+      "path": ".oxlintrc.staged.json",
+      "kind": "file",
+      "role": "pre-commit 极速无类型档 lint 配置"
+    },
+    {
+      "path": ".rgignore",
+      "kind": "file",
+      "role": "默认搜索面排除（notes/archived 等）"
+    },
+    {
+      "path": "AGENTS.md",
+      "kind": "file",
+      "role": "每轮常驻指令（入口链 / 布局 / 红线的唯一正本）"
+    },
+    {
+      "path": "CONTRIBUTING.md",
+      "kind": "file",
+      "role": "开源贡献指南与研发宪章"
+    },
+    {
+      "path": "LICENSE",
+      "kind": "file",
+      "role": "许可"
+    },
+    {
+      "path": "README.md",
+      "kind": "file",
+      "role": "人类门面与安装入口"
+    },
+    {
+      "path": "SECURITY.md",
+      "kind": "file",
+      "role": "安全披露渠道"
+    },
+    {
+      "path": "package.json",
+      "kind": "file",
+      "role": "根清单与脚本（pnpm workspace 根）"
+    },
+    {
+      "path": "pnpm-lock.yaml",
+      "kind": "file",
+      "role": "依赖锁（fresh clone 可复现）"
+    },
+    {
+      "path": "pnpm-workspace.yaml",
+      "kind": "file",
+      "role": "workspace 成员与 pnpm 口径"
+    },
+    {
+      "path": "tsconfig.json",
+      "kind": "file",
+      "role": "根 TS 配置"
+    },
+    {
+      "path": "tsconfig.scripts.json",
+      "kind": "file",
+      "role": "维护脚本面（checks / probes / tools）类型工程"
+    },
+    {
+      "path": "tsconfig.tests.client.json",
+      "kind": "file",
+      "role": "tests client 半类型工程"
+    },
+    {
+      "path": "tsconfig.tests.json",
+      "kind": "file",
+      "role": "tests 严格类型工程"
+    },
+    {
+      "path": "tsconfig.tsx.json",
+      "kind": "file",
+      "role": "tsx 运行面配置"
+    },
+    {
+      "path": "vitest.config.ts",
+      "kind": "file",
+      "role": "测试车道（spec / checks / vendor）配置"
+    }
+  ]
+}
