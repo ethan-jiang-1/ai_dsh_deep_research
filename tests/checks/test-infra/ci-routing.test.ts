@@ -52,6 +52,8 @@ test('client-ui 路径门：patch/startup 改动必须触发 client-load + produ
   assert.ok(executed.has('client-load.entry.ts'), 'client-ui.yml 没有可执行的 client-load.entry.ts')
   assert.ok(executed.has('product-boot.entry.ts'),
     'client-ui.yml 没有可执行的 product-boot.entry.ts——首启相位会静默不跑')
+  assert.ok(CLIENT_UI.includes('runtime/smoke-workspace/product-boot-*'),
+    'product-boot 失败现场未上传 artifact——首启红时没有可诊断材料')
 })
 
 test('ci 安装门：release.entry --install-only 必须在 required 聚合 job 内', () => {

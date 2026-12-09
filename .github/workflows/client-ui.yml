@@ -101,7 +101,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: client-ui-artifacts
-          path: runtime/smoke-workspace/client-load-*
+          path: |
+            runtime/smoke-workspace/client-load-*
+            runtime/smoke-workspace/product-boot-*
           if-no-files-found: warn
 
   all-checks-passed:
