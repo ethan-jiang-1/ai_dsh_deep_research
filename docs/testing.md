@@ -184,7 +184,7 @@
 | `*.support.ts` | 支援件 | 不进车道 |
 
 - **CI 分层与数量 ratchet**：`pnpm test` = spec + checks（秒级，pre-commit/CI push 必跑，0 条 smoke）；慢车道 `tier` = `ci` / `nightly` / `dev-only`（`smoke-registry` 对账 `ci.yml`/`nightly.yml`）；`smoke-cost-budget` 守 required ≤3、required slow ≤3、nightly ≤13、slow 总数 ≤11（只降不升）；全 SKIP 时 runner exit 2；`gates.e2e` 支持 `--gate` / `--case` 局部跑与 4 并发。
-- **路径触发面**：`ci.yml` 的 typecheck job 跑 `release.entry --install-only`（L2 干净室安装，keyless）；`client-ui.yml` 在 `cordis.patch.yml` / `src/startup/**` / `presets/**` / `src/client/**` / `checks/smoke/product-boot*` 改动时跑 `client-load` + `product-boot`。路径→入口由 `ci-routing` 契约测试锁定，路径面不占 required/nightly 预算。
+- **路径触发面**：`ci.yml` 的 typecheck job 跑 `release.entry --install-only`（L2 干净室安装，keyless）；`client-ui.yml` 在 `cordis.patch.yml` / `src/startup/**` / `presets/**` / `src/client/**` / `checks/lib/harness/**` / `checks/smoke/product-boot*` 改动时跑 `client-load` + `product-boot`。路径→入口由 `ci-routing` 契约测试锁定，路径面不占 required/nightly 预算。
 - **反模式**：为历史 BUG 逐张补实例测试而不落类级守卫；在端到端发现问题后把回归留在慢速 E2E（端到端只是发现雷达，非真正依赖 CSS 几何/真浏览器连线/干净室安装的缺陷一律下沉至进程内 spec 或 DSH 原语装配测试）；用 E2E/真模型测纯逻辑；用 `.only`/`.todo`/`.skip` 或改断言/加 retry/sleep/改 normalizer 凑绿；用「文件在场/点击计数/自报成功」当内容证明；新资产无 `uniqueClaim`/`oracle`/`sunset`。
 
 ### 2.4 E2E 发现雷达与 DSH 原语下沉宪章
