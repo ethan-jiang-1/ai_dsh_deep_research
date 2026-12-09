@@ -4,7 +4,7 @@
 // 只把它们写在 docs/dev-loop 的表里不够——路径过滤器或 required 聚合链一漂移，它们就会静默不跑。
 // 本件把「路径 → 必跑入口」和「ci required → registry tier」两处锁成可失败契约。
 //
-// 红配方：删 client-ui 的 `cordis.patch.yml` / `src/startup/**` / `checks/smoke/product-boot*` 路径、
+// 红配方：删 client-ui 的 `cordis.patch.yml` / `src/startup/**` / `presets/**` / `checks/smoke/product-boot*` 路径、
 // 删 `product-boot` step、删 ci 的 `release.entry` step 或 `--install-only`、把 registry 的
 // `release.entry` 改回 dev-only → 对应断言红；逐项还原 → 绿。
 import { test } from 'vitest'
@@ -37,6 +37,7 @@ function pathsOf(text: string, event: 'push' | 'pull_request'): string[] {
 const REQUIRED_CLIENT_PATHS = [
   'packages/deep-research-pack/cordis.patch.yml',
   'packages/deep-research-pack/src/startup/**',
+  'packages/deep-research-pack/presets/**',
   'checks/smoke/product-boot*',
 ] as const
 

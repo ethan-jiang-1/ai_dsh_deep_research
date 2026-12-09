@@ -1,5 +1,5 @@
 # client-ui — 条件触发的驾驶舱 UI/UX 真浏览器物理几何、样式活命中率与产品首启门禁（v3）。
-# 当 client/lib、cordis.patch.yml、startup 或 client-load 夹具改动时在 push/PR 自动运行，
+# 当 client/lib、cordis.patch.yml、startup、presets 或 client-load 夹具改动时在 push/PR 自动运行，
 # 用种子夹具跑通真实 Chromium 几何/可达性/对比度/styles.ts 命中率巡检 + 首启 product-boot；非相关改动 0 耗时。
 name: client-ui
 
@@ -11,6 +11,7 @@ on:
       - 'packages/deep-research-pack/src/lib/**'
       - 'packages/deep-research-pack/src/startup/**'
       - 'packages/deep-research-pack/cordis.patch.yml'
+      - 'packages/deep-research-pack/presets/**'
       - 'packages/deep-research-pack/package.json'
       - 'checks/smoke/client-load*'
       - 'checks/smoke/product-boot*'
@@ -23,6 +24,7 @@ on:
       - 'packages/deep-research-pack/src/lib/**'
       - 'packages/deep-research-pack/src/startup/**'
       - 'packages/deep-research-pack/cordis.patch.yml'
+      - 'packages/deep-research-pack/presets/**'
       - 'packages/deep-research-pack/package.json'
       - 'checks/smoke/client-load*'
       - 'checks/smoke/product-boot*'

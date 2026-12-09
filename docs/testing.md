@@ -184,7 +184,7 @@
 | `*.support.ts` | 支援件 | 不进车道 |
 
 - **CI 分层与数量 ratchet**：`pnpm test` = spec + checks（秒级，pre-commit/CI push 必跑，0 条 smoke）；慢车道 `tier` = `ci` / `nightly` / `dev-only`（`smoke-registry` 对账 `ci.yml`/`nightly.yml`）；`smoke-cost-budget` 守 required ≤3、required slow ≤3、nightly ≤13、slow 总数 ≤11（只降不升）；全 SKIP 时 runner exit 2；`gates.e2e` 支持 `--gate` / `--case` 局部跑与 4 并发。
-- **路径触发面**：`ci.yml` 的 typecheck job 跑 `release.entry --install-only`（L2 干净室安装，keyless）；`client-ui.yml` 在 `cordis.patch.yml` / `src/startup/**` / `src/client/**` / `checks/smoke/product-boot*` 改动时跑 `client-load` + `product-boot`。路径→入口由 `ci-routing` 契约测试锁定，路径面不占 required/nightly 预算。
+- **路径触发面**：`ci.yml` 的 typecheck job 跑 `release.entry --install-only`（L2 干净室安装，keyless）；`client-ui.yml` 在 `cordis.patch.yml` / `src/startup/**` / `presets/**` / `src/client/**` / `checks/smoke/product-boot*` 改动时跑 `client-load` + `product-boot`。路径→入口由 `ci-routing` 契约测试锁定，路径面不占 required/nightly 预算。
 - **反模式**：为历史 BUG 逐张补实例测试而不落类级守卫；在端到端发现问题后把回归留在慢速 E2E（端到端只是发现雷达，非真正依赖 CSS 几何/真浏览器连线/干净室安装的缺陷一律下沉至进程内 spec 或 DSH 原语装配测试）；用 E2E/真模型测纯逻辑；用 `.only`/`.todo`/`.skip` 或改断言/加 retry/sleep/改 normalizer 凑绿；用「文件在场/点击计数/自报成功」当内容证明；新资产无 `uniqueClaim`/`oracle`/`sunset`。
 
 ### 2.4 E2E 发现雷达与 DSH 原语下沉宪章
@@ -227,7 +227,7 @@
 为根治 UI/UX 大改后反复成批漏出 P0/P1 缺陷（[v3 Note](../notes/implemented/testing/2026-12-05-ui-ux-invariant-defense-v3.md)），驾驶舱改动除继续受 v2 契约约束外，加设四道正交物理/语义不变量：
 
 1. **编译器唯一门面 + 语义护栏（`L0`）**：`semantic-guardrails.test.ts` 强制 `selectPanel` / `openSession` / `archiveSession` / `openDirectoryPicker` / `openTab` 走唯一门面函数，禁止异步 I/O `useEffect` 依赖 `t`（防切语言断流），禁止 `onClick` 直传非 `Event` 形参回调；`styles.ts` 通过 `COCKPIT_HOST_OVERRIDE_SELECTORS` 同源导出跨宿主 CSS 覆盖选择器正本。
-2. **真 Chromium 通用几何神谕 + 活 DOM 命中率（`client-load.entry.ts` + `.github/workflows/client-ui.yml`）**：禁止以源码 CSS 正则作为布局/裁切/打印闭环；PR 触及 `src/client/**`、`cordis.patch.yml`、`src/startup/**` 或简报样式时触发 `client-ui.yml`，同一 job 顺序跑 `client-load` 与 `product-boot`，在 `1280×720` / `1024×600` / `480×800` / `390×844` / `350×844` 与暗色 `@media print` 下实检溢出/压扁/`elementFromPoint` 可达性/选择器活 DOM `>= 1` 命中。
+2. **真 Chromium 通用几何神谕 + 活 DOM 命中率（`client-load.entry.ts` + `.github/workflows/client-ui.yml`）**：禁止以源码 CSS 正则作为布局/裁切/打印闭环；PR 触及 `src/client/**`、`cordis.patch.yml`、`src/startup/**`、`presets/**` 或简报样式时触发 `client-ui.yml`，同一 job 顺序跑 `client-load` 与 `product-boot`，在 `1280×720` / `1024×600` / `480×800` / `390×844` / `350×844` 与暗色 `@media print` 下实检溢出/压扁/`elementFromPoint` 可达性/选择器活 DOM `>= 1` 命中。
 3. **永恒 UI 扰动契约（[`ui-perturbation-contract.spec.ts`](../tests/cockpit/shared/ui-perturbation-contract.spec.ts)）与 7 维宿主能力矩阵（[`host-capability-matrix.spec.ts`](../tests/cockpit/client/host-capability-matrix.spec.ts)）**：固定检验切语言保草稿、布局切换保页码与即时 Toast、非破坏性预填、并发兄弟隔离、全离场门卫与 `{web, desktop} × {macos, windows} × {blank, active-lead, panel-open}`、wrapper 重入隔离。
 4. **抑制按 `BUG-*` 编号堆叠回归**：新 UI 缺陷优先补充到通用不变量或正交能力矩阵，而非单开散装回归脚本拉高 `LOC(tests+checks)/LOC(src)`。
 
