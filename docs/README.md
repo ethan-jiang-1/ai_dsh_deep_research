@@ -4,7 +4,7 @@
 
 ## 先分流：用它还是改它
 
-**运行模型**：DSH bundle 插件 + custom profile `deep-research`（[run-forms.md](./contracts/run-forms.md)）；**0.4.0 本地 tarball（`file:`）**，npm / Discover 为 staged；启动 `dsh --profile deep-research`（只留只读 doctor）。安装合同 = [`product-manual.md`](../tools/release/product-manual.md) → [`_dist/安装手册.md`](../_dist/安装手册.md)。
+**运行模型**：DSH bundle 插件 + custom profile `deep-research`（[run-forms.md](./contracts/run-forms.md)）；**本地 tarball（`file:`）**，npm / Discover 为 staged；启动 `dsh --profile deep-research`（只留只读 doctor）。安装合同 = [`product-manual.md`](../tools/release/product-manual.md) → [`_dist/安装手册.md`](../_dist/安装手册.md)。
 
 | 意图 | owner | 首个动作 |
 |---|---|---|
