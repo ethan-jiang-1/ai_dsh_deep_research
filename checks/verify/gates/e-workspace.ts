@@ -97,6 +97,11 @@ export function runE() {
     const gate = 'dev-runtime-clean'
   const dev = join(ROOT, 'tools')
   const forbidden: string[] = []
+  // 防空语料（2026-12-09）：根存在性守卫挡不住「职责子目录被删/改名」或「目录在、内容被搬空」——
+  // 那时 walk 走 0 个文件、forbidden 为空，门禁会以「无运行态」静默变绿（扫描面悄悄收窄 = 门禁失效）。
+  // 判据 = 职责子目录闭集逐一在场且非空（比一个总文件数下限更可测、也更不容易随目录增删腐烂）。
+  const EXPECTED_TOOL_DIRS = ['build', 'channel', 'clean', 'hooks', 'record', 'release', 'test'] as const
+  let visited = 0
   const walk = (dir: string, rel = ''): void => {
       for (const ent of readdirSync(dir, { withFileTypes: true })) {
         if (ent.name === 'node_modules' || ent.name === '.git') continue
@@ -105,14 +110,26 @@ export function runE() {
       if (ent.isDirectory()) {
           if (ent.name === 'harness-home' || ent.name === 'sessions' || ent.name.startsWith('drt_')) forbidden.push(`tools/${r}`)
         walk(p, r)
-      } else if (ent.name === '.credentials' + '.yaml') forbidden.push(`tools/${r}`)
+      } else {
+          visited++
+        if (ent.name === '.credentials' + '.yaml') forbidden.push(`tools/${r}`)
+      }
     }
     };
     if (!existsSync(dev)) fail(gate, 'tools/ 缺席——源码驱动目录不在位')
   else walk(dev)
   if (forbidden.length > 0)
       fail(gate, `tools/ 下出现运行态：${forbidden.slice(0, 5).join('、')}${forbidden.length > 5 ? '…' : ''}——运行态住 runtime/ 或研究工作区（迁移/清理后再提交；见 contracts/git-boundary.md）`)
-  else note(gate, 'tools/ 无运行态（harness-home / drt_* / sessions / 凭据）')
+  else {
+      const countFiles = (dir: string): number => readdirSync(dir, { withFileTypes: true })
+        .reduce((sum, ent) => sum + (ent.isDirectory() ? countFiles(join(dir, ent.name)) : 1), 0)
+      const shrunk = EXPECTED_TOOL_DIRS
+        .map(name => [name, existsSync(join(dev, name)) ? countFiles(join(dev, name)) : -1] as const)
+        .filter(([, files]) => files <= 0)
+    if (shrunk.length > 0) {
+        fail(gate, `防空语料：职责子目录闭集被收窄——${shrunk.map(([name, files]) => `tools/${name}/（${files === -1 ? '缺席' : '0 个文件'}）`).join('、')}；空扫描不许算「无运行态」`)
+    } else note(gate, `tools/ 无运行态（${visited} 个文件已扫：harness-home / drt_* / sessions / 凭据）`)
+  }
 }
 
   // ── overlay-fresh（源码域 overlay 是**生成物**——由 tools/record/render-overlay.ts 从 pack
@@ -121,10 +138,19 @@ export function runE() {
   //    生成物，登记在 discipline-map 源 7）。）──
   {
     const gate = 'overlay-fresh'
-  const r = spawnSync(process.execPath, ['tools/record/render-overlay.ts', '--check'], { cwd: ROOT, encoding: 'utf8' })
-  if (r.status !== 0) {
-      const first = `${r.stderr}${r.stdout}`.trim().split('\n').filter(Boolean)[0]
-    fail(gate, first ?? 'tools/record/research.overlay.yml 与 pack 渲染结果不一致——跑 `node tools/record/render-overlay.ts` 重生成')
+  const overlayPath = join(ROOT, 'tools', 'record', 'research.overlay.yml')
+  // 防空语料（2026-12-09）：旧版全押子进程退出码——生成物与渲染结果同时为空时 `--check` 也会 exit 0，
+  // 门禁以「新鲜」静默变绿。先判语料在场且非空，再让渲染器说话。
+  if (!existsSync(overlayPath)) {
+      fail(gate, 'tools/record/research.overlay.yml 缺席——生成物必须在库（跑 `node tools/record/render-overlay.ts`）')
+  } else if (readFileSync(overlayPath, 'utf8').trim() === '') {
+      fail(gate, '防空语料：tools/record/research.overlay.yml 为空——空生成物 / 空渲染结果同时在场时 `--check` 会假绿，先重生成')
+  } else {
+      const r = spawnSync(process.execPath, ['tools/record/render-overlay.ts', '--check'], { cwd: ROOT, encoding: 'utf8' })
+    if (r.status !== 0) {
+        const first = `${r.stderr}${r.stdout}`.trim().split('\n').filter(Boolean)[0]
+      fail(gate, first ?? 'tools/record/research.overlay.yml 与 pack 渲染结果不一致——跑 `node tools/record/render-overlay.ts` 重生成')
+    }
   }
   }
 

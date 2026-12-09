@@ -27,6 +27,7 @@
 | `client-keys` | — | — | `client-keys-nested-client-key-literal`、`client-keys-nested-spaced-client-key`、`client-keys-symlink-module-key-literal` |
 | `client-effect-wrap` | — | — | `client-effect-wrap-bare-register` |
 | `pack-lint` | `checks/verify/gates/b-pack-lint.ts` | 双速 oxlint 快速无类型档：correctness + react-hooks + sonarjs + @stylistic，覆 pack src + checks + tools + tests | `pack-lint-missing-config` |
+| `lint-rule-fingerprint` | `checks/verify/gates/b-pack-lint.ts` | 规则集指纹：L0 网络的证明力上限焊在入口 | `lint-rule-fingerprint-downgrade`、`lint-rule-fingerprint-rule-removed`、`lint-rule-fingerprint-rule-added` |
 | `client-tokens` | `checks/verify/gates/b-pack-tokens.ts` | 禁止裸 hex 颜色、幽灵 --dsh-* 变量与未声明的 --dsw-* 变量 | `client-tokens-raw-hex`、`client-tokens-phantom-dsh-var` |
 | `cockpit-doc-registry` | `checks/verify/gates/b-pack.ts` | 驾驶舱模块注册表 docs/reference/cockpit-registry.generated.md 完整性与新鲜度 | `cockpit-doc-registry-unregistered-module`、`cockpit-doc-registry-unregistered-nested-client-module`、`cockpit-doc-registry-duplicate-basename`、`cockpit-doc-registry-unregistered-nested-lib-module` 等 |
 | `run-context-single-source` | — | — | `run-context-single-source-client-chain` |
@@ -51,8 +52,8 @@
 | `repo-conventions` | — | — | `repo-conventions-editorconfig-root-missing`、`repo-conventions-dev-script-path`、`repo-conventions-dev-hook-path` |
 | `vendor-links` | — | — | `vendor-links-registry-version` |
 | `content-shape` | `checks/verify/gates/e-workspace.ts` | D40：研究内容在包内，不在工作区 | `content-shape-seed-return`、`content-shape-manual-over-budget` |
-| `dev-runtime-clean` | — | — | `dev-runtime-clean-stray` |
-| `overlay-fresh` | — | — | `overlay-fresh-stale-byte` |
+| `dev-runtime-clean` | — | — | `dev-runtime-clean-stray`、`dev-runtime-clean-corpus-shrunk` |
+| `overlay-fresh` | — | — | `overlay-fresh-corpus-empty`、`overlay-fresh-stale-byte` |
 | `release-version` | — | — | `release-version-drift` |
 | `dist-manual-version` | — | — | `dist-manual-version-drift`、`dist-manual-fresh-body` |
 | `dist-tarball` | — | — | NO_CASE：断言对象 = gitignored _dist 制品与 build-manifest（含原 dist-freshness 合并校验）；gates.e2e 副本… |

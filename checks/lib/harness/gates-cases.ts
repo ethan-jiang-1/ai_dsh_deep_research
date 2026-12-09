@@ -1113,6 +1113,10 @@ export const CASES = [
       .replace(/^\s*"@deepseek-ai\/dsh-client-ui-slots",?\n/m, '')
       writeFileSync(p, next)
     } },
+  // overlay-fresh 防空（2026-12-09）：生成物被清空 = 渲染器与盘面同时空 → 旧版 `--check` 会假绿。
+  { id: 'overlay-fresh-corpus-empty', gate: 'overlay-fresh', mutate: (dir: string) => {
+    writeFileSync(join(dir, 'tools', 'record', 'research.overlay.yml'), '')
+  } },
   // overlay-fresh：改生成物一字节（registry 默认 preset 指向）——手改生成物 = 与渲染器漂移。
   { id: 'overlay-fresh-stale-byte', gate: 'overlay-fresh', mutate: (dir: string) => {
     const p = join(dir, 'tools', 'record', 'research.overlay.yml')
@@ -1169,6 +1173,14 @@ export const CASES = [
   { id: 'dev-runtime-clean-stray', gate: 'dev-runtime-clean', mutate: (dir: string) => {
     mkdirSync(join(dir, 'tools', 'harness-home', 'drt_probe'), { recursive: true })
     writeFileSync(join(dir, 'tools', 'harness-home', 'drt_probe', 'final.md'), '# probe\n')
+  } },
+  // 扫描面收窄（2026-12-09 防空）：职责子目录还在但内容被搬空 → 旧版以「无运行态」静默变绿。
+  // 只动 tools/clean/（不被 verify 的 import 图引用；同域其余门禁的语料不被动）。
+  { id: 'dev-runtime-clean-corpus-shrunk', gate: 'dev-runtime-clean', mutate: (dir: string) => {
+    const cleanDir = join(dir, 'tools', 'clean')
+    for (const ent of readdirSync(cleanDir, { withFileTypes: true })) {
+      rmSync(join(cleanDir, ent.name), { recursive: true, force: true })
+    }
   } },
   // 客户端三位置候选链（run-context-single-source）：页签重新手拼 archive/_abandoned
   // 发现规则 → 门禁点名红。正解 = openRun / bundleCandidates。
@@ -1355,6 +1367,34 @@ export const CASES = [
     const p = join(dir, '.oxlintrc.json')
     if (!existsSync(p)) throw new Error('夹具缺 .oxlintrc.json——案例失效')
     rmSync(p)
+  } },
+  // lint-rule-fingerprint：规则集是整张 L0 网络证明力的上限——降级 / 删规则 / 加规则都必须点名红。
+  { id: 'lint-rule-fingerprint-downgrade', gate: 'lint-rule-fingerprint', mutate: (dir: string) => {
+    const p = join(dir, '.oxlintrc.json')
+    const doc = readJsonObject(p)
+    const rules = jsonObjectAt(doc, ['rules'])
+    const target = Object.keys(rules).find(name => rules[name] === 'error')
+    if (target === undefined) throw new Error('夹具 .oxlintrc.json 顶层无 error 规则——案例失效')
+    rules[target] = 'warn'
+    writeJsonObject(p, doc)
+  } },
+  { id: 'lint-rule-fingerprint-rule-removed', gate: 'lint-rule-fingerprint', mutate: (dir: string) => {
+    const p = join(dir, '.oxlintrc.json')
+    const doc = readJsonObject(p)
+    const first = jsonArrayOf(doc, 'overrides')[0]
+    if (typeof first !== 'object' || first === null || Array.isArray(first)) throw new Error('夹具 overrides[0] 非对象——案例失效')
+    const rules = jsonObjectAt(first as Record<string, unknown>, ['rules'])
+    const target = Object.keys(rules)[0]
+    if (target === undefined) throw new Error('夹具 overrides[0].rules 为空——案例失效')
+    // 静态键约束（no-dynamic-delete）：过滤后重建，而不是动态 delete。
+    ;(first as Record<string, unknown>).rules = Object.fromEntries(Object.entries(rules).filter(([name]) => name !== target))
+    writeJsonObject(p, doc)
+  } },
+  { id: 'lint-rule-fingerprint-rule-added', gate: 'lint-rule-fingerprint', mutate: (dir: string) => {
+    const p = join(dir, '.oxlintrc.json')
+    const doc = readJsonObject(p)
+    jsonObjectAt(doc, ['rules'])['probe/phantom-rule'] = 'error'
+    writeJsonObject(p, doc)
   } },
   // surface-disabled-sync（V5.5 出厂面四方对账与 Host 引擎保活）：
   // 注入未同步到 SURFACE_HIDDEN/合同/README 的禁用行，或误禁用受保护 Host 服务 shortcuts → 门禁必须点名报红。

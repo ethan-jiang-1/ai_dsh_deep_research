@@ -181,6 +181,11 @@ pnpm typecheck                        # pack 双半 + scripts + tests 双面 TS 
 pnpm lint:type-aware                  # 全量严格档 oxlint（typeAware + sonarjs；与 CI typecheck job 同口径，本地收尾与 typecheck 同跑）
 node checks/smoke/gates.e2e.ts --gate=<改的门禁>    # 门禁自测（keyless：临时副本注入回归经真实 verify 入口点名报红 + 零注入对照组；**日常改门禁只跑该门禁的案例**；--case=<id> 再收窄；省略两个 flag = 全量 = 发布/nightly 档）
 node tools/record/render-overlay.ts            # 生成物：从 pack 渲染 tools/record/research.overlay.yml（改 pack 后必跑，且**必须先于 L1**）
+```
+
+> **入口成本口径（2026-12-09 实测）**：`pnpm` 在本仓（`pnpm-workspace.yaml` 挂了 `vendor/dsh` 数百个 workspace 包）每次调用附 ≈5 秒起价（`pnpm --version` 自身 5–8 秒），`pnpm test` 还内嵌三层——本机直调 verify 5 秒 / `pnpm verify` 10 秒，两段 vitest 直调 25–44 秒 / `pnpm test` 62 秒。**分工：`pnpm` = CI 口径（与 `.github/workflows/ci.yml` 逐字一致）；日常收尾 = 直调**（`node checks/verify/verify.ts` / `node_modules/.bin/vitest run --project spec|checks`；`pre-commit` 早已直调）。两套口径必须同步改，不许让文档只教慢的那一套（决定与基线 = [日常验证入口成本口径 Note](../../notes/implemented/testing/2026-12-09-daily-entry-cost-caliber.md)）。
+
+```sh
 source tools/env.sh                     # ⚠ 双 home + 裸 dsh 拦截（DSH_HOME=runtime/harness-home）；下列 L1/L2 必须先 source，否则脚本自拒 exit 2
 node checks/smoke/preset.e2e.ts         # L1 预检（keyless）；DSH_SMOKE_REAL=1 真挂载档（keyless：roster+逐角色建会话+skills 隔离；--profile <p> --no-patch 切安装域通道）
 cd packages/deep-research-pack && pnpm build   # pack 双半构建（tsc -b . + tsdown → lib/index.js + lib/client.js——观察面 client 面，D18）

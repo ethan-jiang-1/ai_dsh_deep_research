@@ -325,7 +325,10 @@ export function routePreCommitScope(
   if (hasCiOrRoot) {
     for (const g of DOC_GATES) gates.add(g)
     gates.add('pack-lint')
+    // 根配置改动 = 规则集改动 → 指纹门禁必须在 pre-commit 就在场（否则「改规则集」只在 CI 才现形）。
+    gates.add('lint-rule-fingerprint')
     gates.add('gate-ledger-sync')
+    tests.add(pickTest('tests/checks/repo/lint-rule-fingerprint.test', existing))
     gates.add('pin-agreement')
     tests.add(pickTest('tests/checks/test-infra/ci-workflow.test', existing))
     tests.add(pickTest('tests/checks/test-infra/ci-jobs.test', existing))

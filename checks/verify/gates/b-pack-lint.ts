@@ -1,8 +1,14 @@
 // b-pack-lint.ts — Domain B · pack `src/` oxlint gate（从 b-pack.ts 拆出以守住 550 行上限）。
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { ROOT, PACK, fail, note } from '../context.ts'
+import {
+  EXPECTED_LINT_RULE_FINGERPRINT,
+  lintConfigProblems,
+  lintRuleFingerprintOf,
+  lintRuleInventoryOf,
+} from '../../lib/repo/lint-rule-fingerprint.ts'
 
 /**
  * ── pack-lint（双速 oxlint 快速无类型档：correctness + react-hooks + sonarjs + @stylistic，覆 pack src + checks + tools + tests）──
@@ -50,4 +56,43 @@ export function runPackLint() {
       return;
     }
   }
+}
+
+/**
+ * ── lint-rule-fingerprint（规则集指纹：L0 网络的证明力上限焊在入口）──
+ * 为什么：本门禁此前只判「配置在场 + oxlint 跑过」。把一条规则从 `error` 降成 `warn`、删掉一条规则、
+ * 或关掉 `options.typeAware`，`pack-lint` 只会少报——而整张 L0 网络仍全绿、抑制面零存量，**没有任何替代读数会因此变红**。指纹把「改规则集」变成一次显式变更（同 diff 改常量 + 在交付里说明增删原因），
+ * 也就是 DSH FAQ 32 所说的「入口焊死」在本仓的等价物。
+ * 反证（gates.e2e）：`lint-rule-fingerprint-downgrade` / `-rule-removed` / `-rule-added` 三个注入案例；
+ * 规范化不咬非语义变化（键序 / 字符串数组顺序 / 空白）由 `lint-rule-fingerprint.test.ts` 正例钉住。
+ */
+export function runLintRuleFingerprint() {
+  const gate = 'lint-rule-fingerprint'
+  const configPath = join(ROOT, '.oxlintrc.json')
+  if (!existsSync(configPath)) {
+    fail(gate, '`.oxlintrc.json` 缺席——规则集指纹失去对象（配置正本在此，不许静默跳过）')
+    return;
+  }
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(readFileSync(configPath, 'utf8'))
+  } catch (error) {
+    fail(gate, `\`.oxlintrc.json\` 不是合法 JSON：${error instanceof Error ? error.message : String(error)}`)
+    return;
+  }
+  const problems = lintConfigProblems(parsed)
+  if (problems.length > 0) {
+    fail(gate, `\`.oxlintrc.json\` 形状非法（规则可能被整段静默跳过）：${problems.join('；')}`)
+    return;
+  }
+  const actual = lintRuleFingerprintOf(parsed)
+  if (actual === EXPECTED_LINT_RULE_FINGERPRINT) return;
+  const inv = lintRuleInventoryOf(parsed)
+  fail(
+    gate,
+    `规则集指纹不符：期望 ${EXPECTED_LINT_RULE_FINGERPRINT.slice(0, 12)}…，实得 ${actual.slice(0, 12)}…；`
+    + `当前画像 = 顶层 ${inv.topRules} 条 + overrides [${inv.overrideRules.join(',')}]，severity error/warn/off = ${inv.error}/${inv.warn}/${inv.off}。`
+    + '若这是有意的规则集变更：同 diff 更新 `EXPECTED_LINT_RULE_FINGERPRINT` 并在交付里说明为什么收紧/放宽；'
+    + '若非有意，回退 `.oxlintrc.json`（规则集被放宽 = 全部门禁的证明力上限被放宽）',
+  )
 }

@@ -23,7 +23,7 @@ Status: rejected — 按域文件拆解 + `--only`/`--gate` + 生成式台账已
 ## 复活条件
 
 - 新增一条常规门禁需要改动 > 3 处且无法通过现有 `gate-ledger-sync` / `verify-gates` 自动对账，或出现一次真实注册面漏改事故逃过两道对账门禁；
-- 暖跑全量 `pnpm verify` 超过 5 秒，或单门禁 `gates.e2e --gate=<name>` 无法满足本地开发节奏、全量 `gates.e2e` 超过 5 分钟；
+- **门禁自身**的实测耗时（扣除 `pnpm` 在巨型 workspace 上的固定起价后）超过 5 秒；或单门禁 `gates.e2e --gate=<name>` 无法满足本地开发节奏、全量 `gates.e2e` 超过 5 分钟。拆项理由与基线：2026-12-09 实测直调 `node checks/verify/verify.ts` 5 秒 vs `pnpm verify` 10 秒，而 `pnpm --version` 自身就要 5–8 秒——两个成本可分离，合并成一条判据会把「宿主慢」误读成「门禁结构该重写」；拆项后本条件当时**未**满足，见 [日常验证入口成本卡](../../../_backlog/_archived/settled_issues/2026-12-09-daily-entry-cost-caliber.md)。
 - 出现明确外部消费需求（如统一单门禁 CI 矩阵或机器消费的门禁 JSON 报告协议）。
 
 ## Related

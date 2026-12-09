@@ -259,6 +259,7 @@
 | lib/channel/runtime-clean-core.ts | runtime-clean、runtime-clean.spec、runtime-layout.test | 运行区布局闭集与清理/审计纯判据：四桶契约 + 白名单容器/缓存/滚动/实验根 + 子树最新 mtime 保留期；在飞锁/symlink/未知名/穿越 fail-closed |
 | lib/shared/run-receipt.ts | node-gate-delivery-gate、run-accept、run-bundle-charter.spec、run-receipt.spec、text-encoding-equivalence.spec | 交付回执（delivered/manifest/acceptance）纯生成与校验：present 取最新版本化、语料根写可复算标签、final/audit/reader 哈希复算（门A/门C 消费） |
 | lib/repo/wide-suppress.ts | f-repo、wide-suppress.test | 词法注释级宽抑制检查核（跳过字符串/模板/正则字面量；拦截 `eslint-disable`/`oxlint-disable` 块抑制、`@ts-nocheck`/`@ts-ignore` 与无规则行内抑制） |
+| lib/repo/lint-rule-fingerprint.ts | b-pack-lint、lint-rule-fingerprint.test | `.oxlintrc.json` 规则集指纹核（规范化 sha256：`plugins`/`categories`/`options.typeAware`/`ignorePatterns`/全部规则含显式 `off` 均入指纹）+ 规模画像；门禁入口防篡改的唯一判据 |
 | lib/test-infra/run-silent-core.ts | run-silent、run-silent-core.test | Vitest 输出解析与防空跑判据（兼容 node:test TAP/Spec 历史格式）：`executed_tests > 0`、`fail/cancelled == 0`、`skipped/todo == 0`，剔除零命中空文件包装 |
 | lib/harness/change-scope-route.ts | pre-commit-scope、change-scope-route.test | `pre-commit` 暂存改动面路由器：按改动目录选跑 `--only` 门禁与域内快速测试（重型全仓 TS Compiler 与全量类型门留 Push CI） |
 | lib/harness/viewport-geometry.ts | client-load-audit.support、viewport-geometry.spec | 真浏览器物理几何（水平溢出/右缘裁切/压扁/`elementFromPoint` 遮挡）、活 DOM 选择器命中率与 `@media print`/活 DOM 对比度（`rgb`/`rgba` 与 `color-mix` 序列化 `color(srgb ...)`、不可解析色 fail-loud）纯裁决核 |

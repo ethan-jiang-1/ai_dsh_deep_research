@@ -99,6 +99,7 @@
 | repo | `checks/lib/repo/export-jsdoc-scan` | `tests/checks/repo/export-jsdoc.test.ts` |
 | repo | `checks/lib/repo/fix-evidence` | `tests/checks/repo/fix-evidence.test.ts` |
 | repo | `checks/lib/repo/language-discipline` | `tests/checks/repo/language-discipline.test.ts` |
+| repo | `checks/lib/repo/lint-rule-fingerprint` | `tests/checks/repo/lint-rule-fingerprint.test.ts` |
 | repo | `checks/lib/repo/no-unknown-casts` | `tests/checks/repo/no-unknown-casts.test.ts` |
 | repo | `checks/lib/repo/note-owner` | `tests/checks/repo/note-owner.test.ts` |
 | repo | `checks/lib/repo/note-paths` | `tests/checks/repo/note-paths.test.ts` |

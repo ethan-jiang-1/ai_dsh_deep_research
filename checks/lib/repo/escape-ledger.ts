@@ -28,10 +28,29 @@ export interface EscapeLedgerData {
   months: EscapeLedgerMonth[]
 }
 
-/** 校验注入项：仓根 + 可替身 readdir（单测注入缺席目录/定制池）。 */
+/** 校验注入项：仓根 + 可替身 readdir（单测注入缺席目录/定制池）+ 时钟（单测注入固定日，避免依赖真实时间）。 */
 export interface EscapeLedgerIo {
   root: string
   readdirSync?: typeof fsReaddirSync | undefined
+  /** 判新鲜度的「今天」（缺省 = 真实时钟；单测注入固定值保持确定性）。 */
+  now?: Date | undefined
+  /** 最新窗口月末距今允许的最大天数（缺省 = 45：给一个月补记余量，又不至于烂到季度）。 */
+  maxAgeDays?: number | undefined
+}
+
+/** 新鲜度上限（天）：自最新月度窗口的**月末**起算。45 而非 31 —— 月中写半月窗口是合法形态。 */
+export const ESCAPE_LEDGER_MAX_AGE_DAYS = 45
+
+/**
+ * `YYYY-MM` 的月末瞬间（UTC 当月最后一天 23:59:59.999）；格式或月份非法 → null（由格式用例另行报红）。
+ */
+function monthEndOf(month: string): Date | null {
+  const matched = /^(\d{4})-(\d{2})$/.exec(month)
+  if (matched === null) return null
+  const year = Number(matched[1])
+  const monthIndex = Number(matched[2])
+  if (monthIndex < 1 || monthIndex > 12) return null
+  return new Date(Date.UTC(year, monthIndex, 1) - 1)
 }
 
 /** 汇总后的月度行（原样字段 + 逃逸率/百分比）。 */
@@ -75,10 +94,11 @@ function sumBucket(obj: unknown, keys: readonly string[]): number | null {
 /**
  * 校验逃逸率台账 JSON（fail-closed：零分母、负数、求和失配、非递增月份或悬空 BUG 号必红）。
  * @param ledger 待校验台账（不可信 JSON，逐字段判类型）
- * @param opts root + readdir 注入
+ * @param io root + readdir 注入 + 时钟/时效上限（缺省 = 真实时钟与 45 天）
  * @returns 问题清单（空 = 通过）
  */
-export function validateEscapeLedger(ledger: unknown, { root, readdirSync = fsReaddirSync }: EscapeLedgerIo): string[] {
+export function validateEscapeLedger(ledger: unknown, io: EscapeLedgerIo): string[] {
+  const { root, readdirSync = fsReaddirSync } = io
   const problems: string[] = []
   if (!isRecord(ledger) || ledger.version !== 1) {
     return ['escape-ledger version 必须为 1']
@@ -126,6 +146,22 @@ export function validateEscapeLedger(ledger: unknown, { root, readdirSync = fsRe
           problems.push(`${month}: sampleBugIds 含不存在的缺陷卡号 ${String(id)}`)
         }
       }
+    }
+  }
+  // 新鲜度（2026-12-09）：无分母的统计会骗人，**过期的分母同样会**——半年前的窗口会被读成当前逃逸率。
+  // 只在月份格式全部合法时判（`continue` 掉的行已单独报红，避免一个坏行同时炸两条报因）。
+  const latest = months.length > 0 ? months[months.length - 1] : undefined
+  const latestMonth = (latest !== undefined && isRecord(latest) && typeof latest.month === 'string') ? latest.month : ''
+  const monthEnd = latestMonth === '' ? null : monthEndOf(latestMonth)
+  if (monthEnd !== null && problems.length === 0) {
+    const now = (io.now ?? new Date()).getTime()
+    const maxAgeDays = io.maxAgeDays ?? ESCAPE_LEDGER_MAX_AGE_DAYS
+    const ageDays = Math.floor((now - monthEnd.getTime()) / 86_400_000)
+    if (ageDays > maxAgeDays) {
+      problems.push(
+        `最新窗口 ${latestMonth} 的月末距今 ${String(ageDays)} 天（上限 ${String(maxAgeDays)}）——过期分母会骗人：`
+        + '追加当月窗口后按 `renderEscapeLedgerMarkdown` 同步 docs/reference/escape-rate-ledger.md',
+      )
     }
   }
   return problems

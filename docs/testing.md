@@ -2,7 +2,7 @@
 
 > 性质：**合同**（评估怎么判、改动配什么证据、检查落哪一层；只写 now）。改评估标准本身须同变更落决策 Note 进 `notes/`，不悄悄改；时变状态不住本文件。
 > L0 全量门禁逐条台账 = [reference/gates-ledger.generated.md](./reference/gates-ledger.generated.md)（自动生成）；全量命令字典 = [reference/commands.md](./reference/commands.md)。
-> 制度依据 = [测试命名四车道 Note](../notes/implemented/testing/2026-11-13-test-naming-lanes.md) · [三环四账五关 Note](../notes/implemented/testing/2026-11-13-test-strategy-operating-model.md) · [制度化交付 Note](../notes/implemented/testing/2026-11-13-test-strategy-institutionalization.md) · [验证层 Oracle 独立化 Note](../notes/implemented/testing/2026-11-14-verification-oracle-hardening.md) · [守卫契约加固 Note](../notes/implemented/bug-fix/2026-11-16-guard-contract-hardening.md) · [E2E 发现雷达与 DSH 原语下沉 Note](../notes/implemented/testing/2026-11-29-e2e-as-radar-dsh-native-assets.md) · [场景证据层对齐 Note](../notes/implemented/testing/2026-11-30-snapshots-vendor-alignment.md) · [质量架构 v2 Note](../notes/implemented/testing/2026-12-05-quality-architecture-v2.md) · [DSH 0.2.2 五件套 Note](../notes/implemented/testing/2026-12-07-dsh-022-dev-tooling-adoption.md) · [DSH 0.2.2 第二轮六件套 Note](../notes/implemented/testing/2026-12-07-dsh-022-dev-tooling-round2.md) · [ts-02 测试树收敛 Vitest 4 Note](../notes/implemented/testing/2026-12-07-ts-02-tests-vitest-convergence.md)。
+> 制度依据 = [测试命名四车道 Note](../notes/implemented/testing/2026-11-13-test-naming-lanes.md) · [三环四账五关 Note](../notes/implemented/testing/2026-11-13-test-strategy-operating-model.md) · [制度化交付 Note](../notes/implemented/testing/2026-11-13-test-strategy-institutionalization.md) · [验证层 Oracle 独立化 Note](../notes/implemented/testing/2026-11-14-verification-oracle-hardening.md) · [守卫契约加固 Note](../notes/implemented/bug-fix/2026-11-16-guard-contract-hardening.md) · [E2E 发现雷达与 DSH 原语下沉 Note](../notes/implemented/testing/2026-11-29-e2e-as-radar-dsh-native-assets.md) · [场景证据层对齐 Note](../notes/implemented/testing/2026-11-30-snapshots-vendor-alignment.md) · [质量架构 v2 Note](../notes/implemented/testing/2026-12-05-quality-architecture-v2.md) · [DSH 0.2.2 五件套 Note](../notes/implemented/testing/2026-12-07-dsh-022-dev-tooling-adoption.md) · [DSH 0.2.2 第二轮六件套 Note](../notes/implemented/testing/2026-12-07-dsh-022-dev-tooling-round2.md) · [ts-02 测试树收敛 Vitest 4 Note](../notes/implemented/testing/2026-12-07-ts-02-tests-vitest-convergence.md) · [门禁入口指纹/出口理由/账本刻度 Note](../notes/implemented/testing/2026-12-09-gate-entry-exit-scale.md) · [门禁观测面与逃逸归因 Note](../notes/implemented/testing/2026-12-09-gate-observability-and-attribution.md)。
 
 | 想找什么 | 直达节 |
 |---|---|
@@ -35,6 +35,7 @@
 
 - **定义**：仓库结构、文件卫生、preset 声明完整性、vendor 铁律与静态契约等机械可查的不变量。
 - **最小真检查（fresh clone 可跑）**：`pnpm verify`（= `node checks/verify/verify.ts`，含 `pack-lint`）+ `pnpm test`（Vitest 4 默认回归，含领域语义扫描）——两件均 keyless、无 vendor 构建产物。
+  - **入口成本口径**：两条命令都有等价**直调形**（`node checks/verify/verify.ts` / `node_modules/.bin/vitest run --project spec` 与 `--project checks`）。`pnpm` 在本仓的巨型 vendor workspace 上每次调用附 ≈5 秒起价（`pnpm --version` 实测 5–8 秒），且 `pnpm test` 内部嵌套三层。**分工：CI 口径 = `pnpm`（与 `ci.yml` 逐字一致，不许在日常改动里漂移）；日常收尾口径 = 直调**（`pre-commit` 早已是直调，文档过去只教了 `pnpm`）。本机实测（2026-12-09，同会话 warm）：直调 verify 5 秒 / `pnpm verify` 10 秒；两段 vitest 直调合计 25–44 秒 / `pnpm test` 62 秒。绝对值随机器与负载漂移，可比的是**同机相对差**——不要把绝对秒数当 CI 基线。
 - **加跑面**：
   - `pnpm lint`（standalone oxlint 快速无类型档检查 pack `src/`、`checks/`、`tools/`、`probes/` 与 `tests/`，并对 `checks/`/`tools/`/`probes/`/`tests/` 严禁无用禁用指令（pack `src/` 的无用禁用由 `lint:type-aware` 承担）；完整 `typeAware` 与 `src/` 无用禁用由 `pnpm lint:type-aware` 承担 `packages/deep-research-pack/src`、`tests` 与维护脚本面 `{checks,probes,tools}`）、`pnpm test:silent`（单行绿灯与防空跑包装）与 `pnpm test:vendor`（vendor 源码契约，fresh clone 可跑）；
   - `pnpm typecheck`（pack 双半类型面 + `tsconfig.scripts.json` 脚本域 + 严格双面 `tsconfig.tests.{json,client.json}`；pack 与 tests 半需要 vendor 构建产物，Push CI 与 nightly 均执行）；
@@ -126,7 +127,7 @@
 
 | 环 | 回答 | 资产 | 节奏 | 出口 |
 |---|---|---|---|---|
-| **回归环** | 旧行为被改坏了吗 | `pnpm test` = `test:spec` + `test:checks`；`test:vendor` | 每次改动 / commit | 0/1；秒级 |
+| **回归环** | 旧行为被改坏了吗 | `pnpm test` = `test:spec` + `test:checks`；`test:vendor` | 每次改动 / commit | 0/1；数十秒（量级与直调等价形见 §L0「入口成本口径」） |
 | **装配环** | 组装后的产品还对吗 | L1 `preset.e2e`、L2 `*.entry`、`client-load.entry`、`snapshot-replay.entry`、真模型档 | 改动面触发 + CI + 里程碑 | 0/1/2；分钟级 |
 | **发现环** | 哪些输入会静默做错事 | 探索 charter、变异矩阵、probes、后验取证 | 里程碑/大特性/复发后 | bug 卡 / 观察 / 歧义 / 空假设 |
 

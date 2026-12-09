@@ -7,6 +7,8 @@
 // 负例留证 2026-11-17：BUG-209——读取缝改名（handbook-surface.mjs → *-helpers.mjs）后分类表仍指旧名，
 // template-contract.spec 的 oracleType 被静默翻成 self-referential；红配方 = 把 CANONICAL_LIBS 任一路径
 // 改成不存在的名字（下方「分类表身份路径必须存在」用例红），还原 → 绿。
+// 负例留证 2026-12-09：自证裁判预算双向红——SELF_REFERENTIAL_BUDGET 从 48 改成 47 → 「自证裁判资产 48 > 预算 47」红；
+// 改成 49 → 「降到 48 < 预算 49」红（要求销账）；还原 48 → 绿。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
@@ -135,6 +137,31 @@ test('AST 推导负控：无外部解析器 import 不得归为 external；单�
     "test('real vendor context', () => { new Context() })",
   ].join('\n')
   assert.equal(oracleTypeOf(realVendorPrimitive, { relPath: 'tests/cockpit/client/fake.spec.mjs', root: ROOT }), 'canonical')
+})
+
+/**
+ * 自证裁判预算（2026-12-09，对标 DSH FAQ 32「异源裁判」）：`self-referential` 资产数必须**精确等于**本值。
+ * 为什么是精确相等而不是 `<=`：预算松弛会让它悄悄涨回去（今年 48 → 明年 58，没人红）。精确钉住 =
+ * 涨了必须解释（预算不能涨）、降了必须销账（把预算改小），与 `no-unknown-casts` 的 `--prune` 同款纪律。
+ * 判定口径 = `asset-ledger` 的 AST 推导，非手写：新增只引用同模块内联样例的 spec 会直接把它推上去。
+ */
+const SELF_REFERENTIAL_BUDGET = 48
+
+test('自证裁判预算：self-referential 资产精确等于预算（涨 = 红，降 = 销账后改小）', () => {
+  const selfReferential = LEDGER.assets.filter(asset => asset.oracleType === 'self-referential')
+  assert.deepEqual(
+    selfReferential.map(asset => asset.path).filter((path, index, all) => all.indexOf(path) === index).length,
+    selfReferential.length,
+    '资产账出现重复路径——台账形状漂移',
+  )
+  assert.equal(
+    selfReferential.length,
+    SELF_REFERENTIAL_BUDGET,
+    selfReferential.length > SELF_REFERENTIAL_BUDGET
+      ? `自证裁判资产 ${selfReferential.length} > 预算 ${SELF_REFERENTIAL_BUDGET}：新增的 ${selfReferential.length - SELF_REFERENTIAL_BUDGET} 条只能靠同模块内联样例自证。`
+        + '要么把它 canonical 化（导入真实 vendor 原语 / 规范语料 / 盘面正本），要么在台账 note 里写清为什么确实没有外源——预算本身不许上调。'
+      : `自证裁判资产降到 ${selfReferential.length} < 预算 ${SELF_REFERENTIAL_BUDGET}：说明有资产 canonical 化了，同 diff 把 SELF_REFERENTIAL_BUDGET 改成 ${selfReferential.length}（只降不升，别留松弛）。`,
+  )
 })
 
 test('自指资产与显式 oracle 资产双侧可见（迁移面不隐藏）', () => {

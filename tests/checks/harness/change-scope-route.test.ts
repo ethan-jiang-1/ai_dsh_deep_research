@@ -87,6 +87,15 @@ test('change-scope-route: checks/tools 改动带回门禁与脚本守卫，跳�
   assert.ok(!plan.testPatterns.includes('tests/checks/repo/scripts-typecheck.test.ts'))
 })
 
+test('change-scope-route: 改根规则集配置必须路由 lint-rule-fingerprint（改规则集的代价在 pre-commit 就现形）', () => {
+  for (const file of ['.oxlintrc.json', '.oxlintrc.staged.json']) {
+    const plan = planOf([file])
+    assert.ok(plan.verifyGates.includes('pack-lint'), `${file}: 必须仍路由 pack-lint`)
+    assert.ok(plan.verifyGates.includes('lint-rule-fingerprint'), `${file}: 规则集改动必须路由指纹门禁（否则放宽规则只在 CI 才现形）`)
+    assert.ok(plan.testPatterns.includes('tests/checks/repo/lint-rule-fingerprint.test.ts'), `${file}: 必须带上指纹核的直测`)
+  }
+})
+
 test('change-scope-route: 空暂存区或未知路径回退仍保有完整 BASE_SANITY_TESTS，且 write-boundary 与 fixtures 精准路由', () => {
   for (const input of [[], ['unknown-unrouted-asset.bin']]) {
     const plan = planOf(input)

@@ -1,6 +1,14 @@
 // wide-suppress.ts — 静态检测 JS/TS 源码中的文件级/宽抑制注释（no-wide-suppress 门禁核）。
 // 只扫真实词法注释（跳过字符串、模板字面量与正则字面量），避免文档字符串或测试构造自咬；
-// 拦截：/* eslint-disable ... / /* oxlint-disable ...（非 next-line/line 或无具名规则）、@ts-nocheck、@ts-ignore。
+// 拦截：/* eslint-disable ... / /* oxlint-disable ...（非 next-line/line 或无具名规则）、@ts-nocheck、@ts-ignore，
+// 以及**具名但不带理由**的单行抑制（2026-12-09：具名只说明「停用哪条规则」，理由才说明「为什么这里能合法」；
+// 抑制的实际约束力 ≈ 修复成本 ÷ 绕过成本，缺理由时分母仍是 1 秒——见 notes/implemented/testing/2026-12-09-gate-entry-exit-scale.md）。
+
+/** 单行抑制 `-- <理由>` 的非空白字符下限（不判真伪，只判「有没有、够不够长」）。 */
+export const MIN_SUPPRESS_REASON_CHARS = 12
+
+/** 数非空白字符（CJK 计 1；理由太短 = 没交代为什么）。 */
+const nonSpaceLength = (text: string): number => text.replace(/\s+/g, '').length
 
 export const WIDE_SUPPRESS_EXT_RE = /\.(?:[cm]?[jt]s|tsx|jsx)$/
 
@@ -252,9 +260,16 @@ function matchWideSuppressLine(rawText: string, kind: 'line' | 'block'): string 
   }
 
   // -next-line / -line 必须点名具体规则（剥掉 `-- reason` 说明后不能为空）
-  const rulesPart = (rest.split(/(?:^|\s)--(?:\s|$)/)[0] ?? '').trim()
+  const parts = rest.split(/(?:^|\s)--(?:\s|$)/)
+  const rulesPart = (parts[0] ?? '').trim()
   if (!rulesPart) {
     return `${tool}-disable-${scope} 未指定具体规则名（禁止全规则静音）`
+  }
+  // 理由强制：`-- <理由>` ≥ MIN_SUPPRESS_REASON_CHARS 个非空白字符。理由真伪判不了（这是语义层，
+  // 判了只会诱导填充词），只把「贴一行注释」的成本抬到「必须解释为什么这里能合法」。
+  const reasonPart = parts.slice(1).join(' -- ').trim()
+  if (nonSpaceLength(reasonPart) < MIN_SUPPRESS_REASON_CHARS) {
+    return `${tool}-disable-${scope} 缺「-- <理由>」（≥${MIN_SUPPRESS_REASON_CHARS} 字）——具名只说明停用哪条规则，理由才说明为什么这里能合法`
   }
   return null
 }

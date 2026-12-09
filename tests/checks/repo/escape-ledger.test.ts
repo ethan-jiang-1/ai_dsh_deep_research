@@ -2,12 +2,14 @@
 //
 // 反证（先红后绿 R4）：实现 checks/lib/repo/escape-ledger.ts 前运行本文件必红（ERR_MODULE_NOT_FOUND）；
 // 若接受 denominator<=0、bySeverity 总和失配、或悬空 BUG 号 → 下方边界用例红。
+// 负例留证 2026-12-09：台账新鲜度——把最新窗口改成两个月前（或以 now=2027-02-01 判读）→
+// 「过期分母会骗人」红；换回真实窗口或放宽 maxAgeDays 到 90 → 绿。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { renderEscapeLedgerMarkdown, summarizeEscapeLedger, validateEscapeLedger } from '../../../checks/lib/repo/escape-ledger.ts'
+import { ESCAPE_LEDGER_MAX_AGE_DAYS, renderEscapeLedgerMarkdown, summarizeEscapeLedger, validateEscapeLedger } from '../../../checks/lib/repo/escape-ledger.ts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 
@@ -32,9 +34,12 @@ interface EscapeLedger {
   months: EscapeLedgerMonth[]
 }
 
+/** 台账最新窗口的固定判读日（2026-11 月末 + 9 天：落在 45 天上限内；真实时钟另由下方新鲜度用例承担）。 */
+const FROZEN_NOW = new Date('2026-12-09T00:00:00Z')
+
 test('validateEscapeLedger：盘上月度逃逸率台账与渲染视图逐字节同源且分母 > 0', () => {
   const ledger = JSON.parse(readFileSync(join(ROOT, 'tests', 'fixtures', 'escape-ledger', 'ledger.json'), 'utf8')) as EscapeLedger
-  const problems = validateEscapeLedger(ledger, { root: ROOT })
+  const problems = validateEscapeLedger(ledger, { root: ROOT, now: FROZEN_NOW })
   assert.deepEqual(problems, [])
   const summary = summarizeEscapeLedger(ledger)
   assert.ok(summary.months.length >= 2, '防空语料：至少登记 2 个月度窗口')
@@ -62,17 +67,39 @@ test('validateEscapeLedger：零分母 / 分类求和失配 / 负数 / 悬空 BU
       sampleBugIds: ['BUG-412', 'BUG-414'],
     }],
   }
-  assert.deepEqual(validateEscapeLedger(base, { root: ROOT }), [])
+  assert.deepEqual(validateEscapeLedger(base, { root: ROOT, now: FROZEN_NOW }), [])
 
   const zeroDenom = { ...base, months: [{ ...base.months[0], denominator: 0 }] }
-  assert.ok(validateEscapeLedger(zeroDenom, { root: ROOT }).some(p => p.includes('denominator')))
+  assert.ok(validateEscapeLedger(zeroDenom, { root: ROOT, now: FROZEN_NOW }).some(p => p.includes('denominator')))
 
   const badSum = { ...base, months: [{ ...base.months[0], bySeverity: { P0: 0, P1: 1, P2: 0 } }] }
-  assert.ok(validateEscapeLedger(badSum, { root: ROOT }).some(p => p.includes('bySeverity')))
+  assert.ok(validateEscapeLedger(badSum, { root: ROOT, now: FROZEN_NOW }).some(p => p.includes('bySeverity')))
 
   const badBug = { ...base, months: [{ ...base.months[0], sampleBugIds: ['BUG-9999'] }] }
-  assert.ok(validateEscapeLedger(badBug, { root: ROOT }).some(p => p.includes('BUG-9999')))
+  assert.ok(validateEscapeLedger(badBug, { root: ROOT, now: FROZEN_NOW }).some(p => p.includes('BUG-9999')))
 
   const badRate = { ...base, months: [{ ...base.months[0], escapedBugs: -1 }] }
-  assert.ok(validateEscapeLedger(badRate, { root: ROOT }).some(p => p.includes('escapedBugs')))
+  assert.ok(validateEscapeLedger(badRate, { root: ROOT, now: FROZEN_NOW }).some(p => p.includes('escapedBugs')))
+})
+
+test('validateEscapeLedger：过期窗口必须红（分母过期和没有分母一样会骗人）', () => {
+  const ledger = JSON.parse(readFileSync(join(ROOT, 'tests', 'fixtures', 'escape-ledger', 'ledger.json'), 'utf8')) as EscapeLedger
+  // 月末起算：2026-11-30 + 45 天 = 2027-01-14 仍绿；再往后必须红。
+  assert.deepEqual(validateEscapeLedger(ledger, { root: ROOT, now: new Date('2027-01-14T00:00:00Z') }), [])
+  const stale = validateEscapeLedger(ledger, { root: ROOT, now: new Date('2027-02-01T00:00:00Z') })
+  assert.ok(stale.some(problem => problem.includes('过期分母')), `过期窗口应点名报红，实得 ${JSON.stringify(stale)}`)
+  // 上限可注入：把上限放大到 90 天，同一台账即回绿（证明判据不是写死的）
+  assert.deepEqual(validateEscapeLedger(ledger, { root: ROOT, now: new Date('2027-02-01T00:00:00Z'), maxAgeDays: 90 }), [])
+})
+
+test('validateEscapeLedger：真仓台账按真实时钟仍新鲜（这条会随月末变红——红即「本月窗口该补了」）', () => {
+  const ledger = JSON.parse(readFileSync(join(ROOT, 'tests', 'fixtures', 'escape-ledger', 'ledger.json'), 'utf8')) as EscapeLedger
+  const problems = validateEscapeLedger(ledger, { root: ROOT })
+  assert.deepEqual(
+    problems,
+    [],
+    `逃逸率台账的月度窗口必须按月续记（上限 ${ESCAPE_LEDGER_MAX_AGE_DAYS} 天，自最新窗口月末起算）。`
+    + '处理：往 tests/fixtures/escape-ledger/ledger.json 追加当月窗口（分母 = 当月提交量，分子按 P0/P1/P2 与四类归因拆分，样本卡号必须真实存在），'
+    + '再按 renderEscapeLedgerMarkdown 的渲染结果同步 docs/reference/escape-rate-ledger.md。',
+  )
 })

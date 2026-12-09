@@ -1,5 +1,7 @@
 // wide-suppress.test.ts — 静态抑制扫描核的负例/正例矩阵测试与真仓对照。
 // 负例构造使用字符串拼接避免测试源码本身含词法注释。
+// 负例留证 2026-12-09：抑制理由强制——把真仓 7 处任一 `-- <理由>` 删掉 → `pnpm verify --only=no-wide-suppress`
+// 点名红；实例化红证 = 本文件「named next-line without reason / with short reason / named line without reason」三例。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -33,6 +35,10 @@ test('wide-suppress: 拦截文件级 lint 禁用、@ts-nocheck、@ts-ignore 与�
     ['line ts-ignore', '// @ts-ignore\nexport const x: number = \'bad\';\n', '@ts-ignore'],
     ['multiline ts-nocheck', `/${'*\n * @ts-' + 'nocheck\n *'}/\n`, '@ts-nocheck'],
     ['bare next-line without rules', '// oxlint-disable-next-line -- just silence everything\nconst x = 1;\n', '未指定具体规则名'],
+    // 理由强制（2026-12-09）：具名还不够——抑制必须写明「为什么这里能合法」。
+    ['named next-line without reason', '// oxlint-disable-next-line react-hooks/exhaustive-deps\nconst x = 1;\n', '缺「-- <理由>」'],
+    ['named next-line with short reason', '// oxlint-disable-next-line no-new-func -- legacy\nconst x = 1;\n', '缺「-- <理由>」'],
+    ['named line without reason', 'const x = 1; // oxlint-disable-line typescript/no-explicit-any\n', '缺「-- <理由>」'],
   ]
 
   for (const [label, src, want] of cases) {
@@ -44,13 +50,13 @@ test('wide-suppress: 拦截文件级 lint 禁用、@ts-nocheck、@ts-ignore 与�
   }
 })
 
-test('wide-suppress: 放行具名规则 next-line/line 抑制，以及字符串/模板/正则字面量与 @ts-expect-error', () => {
+test('wide-suppress: 放行具名规则 + 带理由的 next-line/line 抑制，以及字符串/模板/正则字面量与 @ts-expect-error', () => {
   const clean = [
     'const s1 = "/* eslint-disable */";',
     'const s2 = `prefix ${1 + 2} // @ts-nocheck`;',
     'const re = /https:\\/\\/example\\.com\\/@ts-ignore/;',
     '// oxlint-disable-next-line react-hooks/exhaustive-deps -- refs are stable',
-    '// eslint-disable-next-line no-new-func',
+    '// eslint-disable-next-line no-new-func -- 唯一受控的 Function 构造点，参数全来自本文件常量',
     '// @ts-expect-error intentional narrow boundary test',
     'const tail = 1; // regular comment mentioning eslint-disable in prose does not start directive',
   ].join('\n')
