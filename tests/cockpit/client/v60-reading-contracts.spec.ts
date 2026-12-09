@@ -19,7 +19,11 @@ const stubAs = <T>(value: Partial<T>): T => value as T
 const makeUiTranslator = (table: Readonly<Record<string, string>>): TranslateNS<'deepResearchPack'> =>
   (key, params) => interpolate(String(table[key]), params)
 const tZh = makeUiTranslator(zh)
-const { render, fireEvent, cleanup } = await loadRtl()
+const { render, fireEvent, cleanup, act } = await loadRtl()
+
+async function flushUiHelper(): Promise<void> {
+  for (let i = 0; i < 6; i += 1) await act(async () => { await new Promise(r => setTimeout(r, 15)) })
+}
 const { FinalToolbar } = await import('../../../packages/deep-research-pack/src/client/research-final/FinalToolbar.tsx')
 function toolbarProps(overrides: Partial<FinalToolbarProps> = {}): FinalToolbarProps {
   return { ...({} as FinalToolbarProps),
@@ -86,4 +90,125 @@ test('V6.0 S1：点终稿不自动整屏——createRightbarNav 不再暴露自�
   } finally {
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: origWidth })
   }
+})
+
+// ── S3：「过程」直达推理脉络 ──
+// 负例留证 2026-12-09：终稿工具栏「过程」过去只打开「研究状态」（进度与覆盖视图），
+// 好奇心重的用户要多点一下才能看到内部流程（研究题 calm-report-reading 走查第 6 站）。
+// 红配方：把 ResearchFinalTab 的 openProcessFlow 回退成 openStatusPane 兜底。
+test('V6.0 S3：点「过程」走注入的 openProcess（直达推理脉络），不再落回 openStatus', async () => {
+  const { ResearchFinalTab } = await import('../../../packages/deep-research-pack/src/client/research-final/ResearchFinalTab.tsx')
+  const { makeMaliciousRunSource } = await import('../client-dom-helpers.ts')
+  const rtl = await loadRtl()
+  const { SessionId: Sid } = await import('@deepseek-ai/dsh-session/types')
+  const run = makeMaliciousRunSource({ tree: { drt_demo: { final: { 'v1.md': '# v1\n\n正文\n' } } } })
+  const openProcessCalls: number[] = []
+  const openStatusCalls: unknown[] = []
+  const view = rtl.render(createElement(ResearchFinalTab, stubAs<Parameters<typeof ResearchFinalTab>[0]>({
+    sessionId: Sid('s1'),
+    t: tZh,
+    useTabInfo: () => stubAs<SidebarRightTabInfo>({
+      sidebar: stubAs<SidebarRightTabInfo['sidebar']>({ fullscreen: false }),
+      panel: stubAs<SidebarRightTabInfo['panel']>({ isFloating: false }),
+      tab: stubAs<SidebarRightTabInfo['tab']>({
+        navigation: stubAs<SidebarRightTabInfo['tab']['navigation']>({ address: 'dsh-resource://file/session/s1/drt_demo/final/v1.md' }),
+        visible: true,
+        actions: stubAs<SidebarRightTabInfo['tab']['actions']>({ openTab: () => {}, bindCommands: () => () => {} }),
+      }),
+    }),
+    runSource: () => run.source,
+    openStatus: (opts) => { openStatusCalls.push(opts ?? {}) },
+    openProcess: () => { openProcessCalls.push(1) },
+  })))
+  try {
+    await flushUiHelper()
+    const processBtn = [...view.container.querySelectorAll('button')].find(b => (b.textContent ?? '').includes(zh.finalProcess))
+    assert.ok(processBtn !== undefined, '「过程 →」按钮在场')
+    fireEvent.click(processBtn)
+    assert.deepEqual(openProcessCalls, [1], 'V6.0 S3：过程直达推理脉络（openProcess）')
+    assert.deepEqual(openStatusCalls, [], '不再落回 openStatus 的进度与覆盖视图')
+  } finally { rtl.cleanup() }
+})
+
+// ── S4：待决定不打断 ──
+// 负例留证 2026-12-09：useStatusFeed 在 HITL 挂起 false→true 时自动 revealStatusTab
+// （avoidFullscreenOcclusion），把正在读的终稿切走（走查第 8 站）。
+// 红配方：恢复 useStatusFeed 里挂起迁移时的 revealStatusTab(...) 调用。
+test('V6.0 S4：HITL 挂起到达时状态页不再自动抢跳（revealStatusTab 零调用）', async () => {
+  const { ResearchStatusTab } = await import('../../../packages/deep-research-pack/src/client/research-status/ResearchStatusTab.tsx')
+  const rtl = await loadRtl()
+  const { SessionId: Sid } = await import('@deepseek-ai/dsh-session/types')
+  const revealCalls: unknown[] = []
+  const { makeMaliciousRunSource } = await import('../client-dom-helpers.ts')
+  const runLive = makeMaliciousRunSource({ tree: { drt_demo: { 'question.md': '# Q\n\n课题\n', final: { 'v1.md': '# v1\n\n正文\n' } } } })
+  const queue: unknown[] = []
+  let closed = false
+  const follow = async function* () {
+    yield { kind: 'history', events: [{ type: 'tool/call', seq: 1, time: 1, data: { name: 'write', callId: 'w1', arguments: { file_path: 'drt_demo/question.md' } } }] }
+    while (!closed) {
+      while (queue.length > 0) { const ev = queue.shift(); if (ev !== undefined) yield { kind: 'event', event: ev } }
+      await new Promise(r => setTimeout(r, 8))
+    }
+  }
+  rtl.render(createElement(ResearchStatusTab, stubAs<Parameters<typeof ResearchStatusTab>[0]>({
+    sessionId: Sid('s-live'),
+    t: tZh,
+    follow: follow as never,
+    runSource: () => runLive.source,
+    revealStatusTab: (opts) => { revealCalls.push(opts ?? {}) },
+    openFinal: () => {},
+    useSession: sel => sel(stubAs({})),
+    useSessions: sel => sel(stubAs({ projectionsBySession: {} })),
+    useSessionStatus: sel => sel(stubAs(new Map())),
+  }) as never))
+  try {
+    await flushUiHelper()
+    assert.deepEqual(revealCalls, [], '前置：初始挂载不触发 reveal')
+    queue.push({ type: 'tool/call', seq: 2, time: 2, data: { callId: 'ask1', name: 'ask_user_question', arguments: { questions: [{ id: 'hitl2_delivery', header: '交付审阅' }] } } })
+    await new Promise(r => setTimeout(r, 120))
+    assert.deepEqual(revealCalls, [], 'V6.0 S4：挂起到达不自动抢跳——用户在读什么就留在哪里（侧栏角标 + 问卡在对话里）')
+  } finally { closed = true; rtl.cleanup() }
+})
+
+// ── S4：全屏阅读时的待决定横幅 + 去回答 ──
+test('V6.0 S4：全屏读报告时 HITL 挂起 → 顶部一条提示；「去回答」退出全屏回到对话', async () => {
+  const { ResearchFinalTab } = await import('../../../packages/deep-research-pack/src/client/research-final/ResearchFinalTab.tsx')
+  const { makeMaliciousRunSource } = await import('../client-dom-helpers.ts')
+  const rtl = await loadRtl()
+  const { SessionId: Sid } = await import('@deepseek-ai/dsh-session/types')
+  const run = makeMaliciousRunSource({ tree: { drt_demo: { final: { 'v1.md': '# v1\n\n正文\n' } } } })
+  const fsCalls: number[] = []
+  const follow = async function* () {
+    yield { kind: 'history', events: [
+      { type: 'tool/call', seq: 1, time: 1, data: { name: 'write', callId: 'w1', arguments: { file_path: 'drt_demo/final/v1.md' } } },
+      { type: 'deliverables/presented', seq: 2, time: 2, data: { files: [{ path: 'drt_demo/final/v1.md' }] } },
+    ] }
+    yield { kind: 'event', event: { type: 'tool/call', seq: 3, time: 3, data: { callId: 'ask1', name: 'ask_user_question', arguments: { questions: [{ id: 'hitl2_delivery', header: '交付审阅' }] } } } }
+  }
+  const view = rtl.render(createElement(ResearchFinalTab, stubAs<Parameters<typeof ResearchFinalTab>[0]>({
+    sessionId: Sid('s1'),
+    t: tZh,
+    useTabInfo: () => stubAs<SidebarRightTabInfo>({
+      sidebar: stubAs<SidebarRightTabInfo['sidebar']>({ fullscreen: true }),
+      panel: stubAs<SidebarRightTabInfo['panel']>({ isFloating: false }),
+      tab: stubAs<SidebarRightTabInfo['tab']>({
+        navigation: stubAs<SidebarRightTabInfo['tab']['navigation']>({ address: 'dsh-resource://file/session/s1/drt_demo/final/v1.md' }),
+        visible: true,
+        actions: stubAs<SidebarRightTabInfo['tab']['actions']>({ openTab: () => {}, bindCommands: () => () => {} }),
+      }),
+    }),
+    runSource: () => run.source,
+    follow: follow as never,
+    toggleFullscreen: () => { fsCalls.push(1) },
+  })))
+  try {
+    await flushUiHelper()
+    const banner = view.container.querySelector('[data-testid="final-hitl-notice"]')
+    assert.ok(banner !== null, 'V6.0 S4：全屏阅读时 HITL 挂起出顶部提示')
+    assert.match(banner.textContent ?? '', new RegExp(zh.finalHitlPendingNotice.slice(0, 6)))
+    const goBtn = view.container.querySelector('[data-testid="final-hitl-go"]')
+    assert.ok(goBtn !== null, '提示带「去回答」')
+    fireEvent.click(goBtn)
+    assert.deepEqual(fsCalls, [1], '去回答 = 退出全屏回对话（问卡在那里）')
+  } finally { rtl.cleanup() }
 })

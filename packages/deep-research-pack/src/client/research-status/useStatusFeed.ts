@@ -142,9 +142,8 @@ export function useStatusFeed(props: ResearchStatusTabProps): StatusFeed {
           if (frame.kind === 'history') events = [...frame.events]
           else events = [...events, frame.event]
           const next = foldHitlPending(events)
-          // 挂起信号显性化（RFC right-pane-ux-debt）：false→true 迁移时打开本页签——
-          // openTab 落定时右栏同步骤展开；页签体折叠态保持挂载，观察者常在。
-          if (next.pending && !prevPending.current) revealStatusTab({ avoidFullscreenOcclusion: true })
+          // V6.0 S4：挂起到达不再自动抢跳（用户在读什么就留在哪里）——
+          // 信号 = 侧栏 HITL 卡置顶 + 右栏胶囊「等你确认」+ 全屏阅读时的终稿顶部提示；问卡本身在对话里。
           prevPending.current = next.pending
           const nextTrust = bindingTrust(events)
           dispatch({

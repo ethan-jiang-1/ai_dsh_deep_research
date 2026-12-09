@@ -417,6 +417,8 @@ export function applyClient(ctx: ClientContext, inject: readonly string[]): void
           inject: () => ({
             runSource,
             openStatus: (opts?: { readonly preferNewPane?: boolean }) => { revealStatusTab(undefined, opts) },
+            // V6.0 S3：终稿工具栏「过程」直达推理脉络（好奇心重的用户不用再多点一下）。
+            openProcess: () => { revealGraphTab() },
             toggleFullscreen: toggleRightFullscreen,
             backToChat,
           }),

@@ -334,6 +334,8 @@ export const zhCockpit = {
   finalEnterFullscreen: '全屏三栏精读',
   finalFocusReading: '专注阅读',
   finalEscHint: 'Esc',
+  finalHitlPendingNotice: '研究员在等你确认 · 先回答再回来读',
+  finalHitlGoAnswer: '去回答',
   finalExitFullscreen: '退出全屏',
   finalStudioInspectorTitle: '精读对照栏',
   finalStudioEvidenceTab: '证据速览',

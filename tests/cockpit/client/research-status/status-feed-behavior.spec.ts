@@ -288,7 +288,9 @@ test('useStatusFeed：30s 定时器重扫与停摆阈值推进 + retry() 从 unr
   assert.equal(feedState.current.reads.bundle, 'ok')
 })
 
-test('useStatusFeed：HITL false→true 单次触发 revealStatusTab；已 pending 不重复拉起', async () => {
+// 判据改写（V6.0 S4，issue 2026-12-09-v60-calm-return-experience）：挂起到达不再自动抢跳——
+// 用户在读什么就留在哪里；信号 = 侧栏 HITL 卡 + 右栏胶囊 + 全屏终稿顶部提示。旧断言（单次触发 reveal）随 V5.5 铁律退役。
+test('useStatusFeed：HITL false→true 不再自动 revealStatusTab（V6.0 S4 不打断）；已 pending 不重复动作', async () => {
   const ctrl = makeStreamController()
   let revealCount = 0
   const props = makeBaseProps({
@@ -302,16 +304,16 @@ test('useStatusFeed：HITL false→true 单次触发 revealStatusTab；已 pendi
     ctrl.emitHistory('s1', [toolCall({ name: 'ask_user_question', callId: 'c1', arguments: { questions: [] } })])
     await flushMicrotasks()
   })
-  assert.equal(revealCount, 1)
+  assert.equal(revealCount, 0, 'V6.0 S4：挂起到达零抢跳')
 
-  // 后续同在 pending 态的新事件不得反复抢焦点调用 revealStatusTab
+  // 后续同在 pending 态的新事件同样零 revealStatusTab 调用
   await act(async () => {
     const s1Record = ctrl.recordOf('s1')
     assert.ok(s1Record !== undefined)
     s1Record.onFrame({ kind: 'event', event: { type: 'assistant/thinking', data: {} } })
     await flushMicrotasks()
   })
-  assert.equal(revealCount, 1)
+  assert.equal(revealCount, 0, 'V6.0 S4：pending 期间的新事件同样零抢跳')
 })
 
 test('useMemberActivity：teammate follow 必须携带持久 subagent 父地址并在卸载 abort', async () => {
@@ -493,7 +495,7 @@ test('BUG-475 useStatusFeed / useMemberActivity：切换 t 不重连 follow、�
     await flushMicrotasks(25)
   })
 
-  assert.equal(revealCount, 1)
+  assert.equal(revealCount, 0, 'V6.0 S4：历史里已有挂起也不自动抢跳')
   assert.ok(feedState.current !== undefined)
   assert.equal(feedState.current.rows[0]?.text, tZh('activitySearch', { queries: 'alpha' }))
   assert.equal(feedState.current.memberSummaries.m1?.rows[0]?.text, tZh('activitySearch', { queries: 'beta' }))
@@ -518,7 +520,7 @@ test('BUG-475 useStatusFeed / useMemberActivity：切换 t 不重连 follow、�
   assert.equal(leadSignal.aborted, false, '切换 t 绝不得 abort 主流')
   assert.equal(memberSignal.aborted, false, '切换 t 绝不得 abort 队员流')
   assert.equal(run.calls.length, ioCallsBefore, '切换 t 绝不得重扫 bundle 磁盘')
-  assert.equal(revealCount, 1, '切换 t 绝不得再次调用 revealStatusTab 劫持右栏')
+  assert.equal(revealCount, 0, 'V6.0 S4：切换 t 期间同样零 revealStatusTab 调用（不打断）')
   assert.ok(feedState.current !== undefined)
   assert.equal(feedState.current.rows[0]?.text, tEn('activitySearch', { queries: 'alpha' }), '活动行应随新 t 投影')
   assert.equal(feedState.current.memberSummaries.m1?.rows[0]?.text, tEn('activitySearch', { queries: 'beta' }), '队员动态行应随新 t 投影')

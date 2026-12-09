@@ -40,13 +40,20 @@ import { StudioInspectorPane, type StudioInspectorTab } from './StudioInspectorP
 import { useEvidencePreview } from './useEvidencePreview.ts'
 import { useContainerWidth, useViewportWidth } from '../contract/useContainerWidth.ts'
 import type { ClaimRiskFilter } from '../../lib/run/evidence-preview.ts'
+import { reportClientSoftError } from '../contract/dsh-seam.ts'
 import { isDockedFullscreenTabInfo, isFloatingTabInfo } from '../contract/rightbar-nav.ts'
+import { foldHitlPending } from '../../lib/events/hitl-fold.ts'
+import type { Follow } from '../contract/session-follow.ts'
 import { RESEARCH_STATUS_TAB_KIND } from '../contract/keys.ts'
 import css from './ResearchFinalTab.module.css'
 
 export interface ResearchFinalTabInjected {
   readonly runSource: (sessionId: SessionId) => RunSource
   readonly openStatus?: (opts?: { readonly preferNewPane?: boolean }) => void
+  /** V6.0 S3：「过程」直达推理脉络（研究状态 › 推理脉络视图）。 */
+  readonly openProcess?: () => void
+  /** V6.0 S4：终稿页签内观察 HITL 挂起（全屏阅读时的不打断提示）。 */
+  readonly follow?: Follow
   readonly toggleFullscreen?: () => void
   /** 终稿缺失时的退出通道（BUG-772）：失败态不得成为死胡同，回到会话继续干活。 */
   readonly backToChat?: (() => void) | undefined
@@ -109,6 +116,27 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
   useEffect(() => {
     restoreReadingScroll(bodyEl, readingScrollRef)
   }, [isFullscreen, isFloating, bodyEl])
+  // V6.0 S4：全屏阅读时的 HITL 观察（并排态对话就在眼前，无需横幅）。
+  const [hitlPending, setHitlPending] = useState(false)
+  useEffect(() => {
+    setHitlPending(false)
+    const follow = ioRef.current.follow
+    if (sessionIdOrUndefined === undefined || follow === undefined) return undefined
+    const controller = new AbortController()
+    void (async () => {
+      try {
+        let events: unknown[] = []
+        for await (const frame of follow(sessionIdOrUndefined, controller.signal)) {
+          if (frame.kind === 'history') events = [...frame.events]
+          else events = [...events, frame.event]
+          setHitlPending(foldHitlPending(events).pending)
+        }
+      } catch (error) {
+        if (!controller.signal.aborted) reportClientSoftError('final-tab.follow', error)
+      }
+    })()
+    return () => { controller.abort() }
+  }, [sessionIdOrUndefined, props.follow])
   // V6.0 S1：全屏精读的键盘退路——Esc 返回；对输入焦点、活动弹窗与 BriefView 演示模式（preventDefault）让路。
   // 经 ioRef 读最新 props（ref 身份稳定，不入依赖）。
   useEffect(() => {
@@ -466,6 +494,11 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
     if (props.openStatus !== undefined) props.openStatus(opts)
     else tab.tab.actions.openTab(RESEARCH_STATUS_TAB_KIND, opts)
   }
+  // V6.0 S3：「过程」直达推理脉络（openProcess 未注入时回落到旧的状态页行为）。
+  const openProcessFlow = (): void => {
+    if (props.openProcess !== undefined) { props.openProcess(); return }
+    openStatusPane()
+  }
   const enterFocusReading = (): void => {
     if (isFullscreen || isFloating || props.toggleFullscreen === undefined) return
     readingScrollRef.current = bodyEl?.scrollTop ?? null
@@ -477,6 +510,14 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
 
   return (
     <div ref={setRootEl} className={css.root} data-final-layout={studioActive ? 'studio' : 'sidebar'}>
+      {isFullscreen && hitlPending && (
+        <div className={css.hitlNotice} data-testid="final-hitl-notice">
+          <span>{props.t('finalHitlPendingNotice')}</span>
+          <button type="button" className={css.hitlGo} data-testid="final-hitl-go" onClick={() => { props.toggleFullscreen?.() }}>
+            {props.t('finalHitlGoAnswer')}
+          </button>
+        </div>
+      )}
       <FinalStatusBanners
         bars={bars} endorsement={endorsement} onReload={reloadManually} onJumpRisk={jumpToRiskClaims} t={props.t}
         showJumpRisk={endorsement !== null && endorsement.risk > 0 && (studioActive ? studioTab !== 'claims' : view !== 'claims')}
@@ -498,7 +539,7 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
           if (isFullscreen) props.toggleFullscreen?.()
           openStatusPane({ preferNewPane: true })
         }}
-        onOpenProcess={() => { openStatusPane() }}
+        onOpenProcess={() => { openProcessFlow() }}
         onEnterFocus={enterFocusReading}
         {...(hasBrief ? { onExportHtml: exportDeckHtml } : {})}
         {...(!isFloating && props.toggleFullscreen !== undefined ? { onToggleFullscreen: props.toggleFullscreen } : {})}

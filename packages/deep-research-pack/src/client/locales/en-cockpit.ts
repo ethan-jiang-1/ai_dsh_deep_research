@@ -335,6 +335,8 @@ export const enCockpit: Record<CockpitLocaleKey, string> = {
   finalEnterFullscreen: 'Fullscreen reading studio',
   finalFocusReading: 'Focus reading',
   finalEscHint: 'Esc',
+  finalHitlPendingNotice: 'The researcher is waiting for your confirmation',
+  finalHitlGoAnswer: 'Answer now',
   finalExitFullscreen: 'Exit fullscreen',
   finalStudioInspectorTitle: 'Reading inspector',
   finalStudioEvidenceTab: 'Evidence',
