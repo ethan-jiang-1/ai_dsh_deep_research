@@ -12,7 +12,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { parse } from 'yaml'
+import { yaml } from '../../../checks/lib/test-infra/workspace-parsers.ts'
 import { executedSmokeFiles } from '../../../checks/lib/test-infra/ci-workflow.ts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
@@ -29,7 +29,7 @@ interface WorkflowDoc {
 
 /** 读取 `on.<event>.paths`；非数组或非字符串项按缺席处理（fail-loud 交给断言）。 */
 function pathsOf(text: string, event: 'push' | 'pull_request'): string[] {
-  const doc = parse(text) as WorkflowDoc
+  const doc = yaml.parse(text) as WorkflowDoc
   const value = doc.on?.[event]?.paths
   return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : []
 }

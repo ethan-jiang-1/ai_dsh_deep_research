@@ -46,7 +46,7 @@ DSH `0.2.2-rc.5` 移除了实验包 `@deepseek-ai/dsh-experimental-agent-team-pr
   - `node tools/channel/demo-showcase.ts --check`：CHECK PASS
   - `node --import tsx/esm checks/smoke/client-load.entry.ts --seed tests/fixtures/client-load-home`：63/63 真 Chromium 断言全绿（含模型菜单零 Team 开关暴露 DOM 实证；零 `pageerror` / 零 `console.error` / 零异常 HTTP）
   - `node checks/smoke/release.entry.ts --install-only` & `node checks/smoke/lifecycle.entry.ts`：ALL PASS（单包干净室装/启/卸闭环）
-  - 实机全局 `dsh`（`0.2.2-rc.5`）隔离临时 `DSH_HOME` 安装 `_dist/dsh-deep-research-pack-0.4.0.tgz` + `--dump-config` + `dsh-deep-research-doctor --install-only`：ALL PASS
+  - 实机全局 `dsh`（`0.2.2-rc.5`）隔离临时 `DSH_HOME` 安装 `_dist/安装手册.md` 同目录的 0.4.0 tarball（由 `node tools/release/export-dist.ts` 生成；tarball gitignored）+ `--dump-config` + `dsh-deep-research-doctor --install-only`：ALL PASS
 - **快照证据层与真模型协作闭环（全绿）**：
   - `tools/record/record-role-fixture.ts` 在 `0.2.2-rc.5` 上重录全部 5 角色快照，实录工具面逐角色验证（`lead` 28 工具含 `team_task_*`/`subagent`/`interrupt_agent`；`scout`/`analyst` 16 工具；`critic` 20 工具；`method-editor` 7 工具零 Team 污染）
   - `node --import tsx/esm checks/smoke/snapshot-replay.entry.ts`：ALL PASS（5 场景 A/B/C 三层 58/58 项全绿）
