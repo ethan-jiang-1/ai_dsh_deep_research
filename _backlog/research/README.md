@@ -184,7 +184,6 @@ status——材料的状态就是题的状态。
 
 | 研究题 | 一句话 |
 |---|---|
-| [gate-network-benchmark/](gate-network-benchmark/README.md) | DSH FAQ 32 门禁边界与绕过经济学对标：本仓能借的只有 5 个缺口 + 1 个入口成本项，资产配比对而入口有 40–60 秒的税 |
 
 最近归档 = [DSH 0.2.2 工具链与观测能力第二轮补漏调研](../_archived/research/dsh-022-dev-tooling-round2/README.md)（2026-12-07）。
 

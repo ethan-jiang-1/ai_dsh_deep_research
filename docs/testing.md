@@ -169,7 +169,7 @@
 | 账 | 记什么 | 载体 | 何时更新 |
 |---|---|---|---|
 | **资产账** | lane / class / cost / uniqueClaim / oracleType / sunset | 慢车道 = [checks/smoke/registry.json](../checks/smoke/registry.json)（`smoke-oracle-surface`）；进程内 spec/check = [asset-ledger/ledger.json](../tests/fixtures/asset-ledger/ledger.json)（AST 推导 `oracleType`，`asset-ledger.test` 重算对账） | 新增/退役/改判据或改 import |
-| **失败类与守卫账** | 类 → 代表 BUG → 守卫路径 → `oracleType` → 红配方 | [测试制度 Note](../notes/implemented/testing/2026-11-13-test-strategy-operating-model.md) + 本文表 + [guard-ledger/ledger.json](../tests/fixtures/guard-ledger/ledger.json)（`guard-ledger.test` 双向对账） | 每次 P0/P1/复发或入账 |
+| **失败类与守卫账** | 类 → 代表 BUG → 守卫路径 → `oracleType` → 红配方 | [测试制度 Note](../notes/implemented/testing/2026-11-13-test-strategy-operating-model.md) + 本文表 + [guard-ledger/ledger.json](../tests/fixtures/guard-ledger/ledger.json)（`guard-ledger.test` 双向对账）；**入账键 = 测试标题声称 `BUG-nnn`，故类级守卫不在账**——覆盖率读数口径与否决理由见 [守卫账本主键否决](../notes/rejected/process/2026-12-09-guard-ledger-mechanism-key.md) | 每次 P0/P1/复发或入账 |
 | **证据账** | 证据/层/失败类/负控/CI/显式未覆盖 | [reviewing-a-delivery](../.agents/skills/reviewing-a-delivery/SKILL.md) 证据账本节 | 每次非平凡交付 |
 | **探索账** | charter/面/oracle/结果/毕业/日期 | [research 题目录](../_backlog/research/README.md) + [探索技能](../.agents/skills/exploratory-verification/SKILL.md) | 每轮探索 |
 

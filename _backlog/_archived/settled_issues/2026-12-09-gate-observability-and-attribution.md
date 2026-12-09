@@ -8,12 +8,12 @@ opened: 2026-12-09
 > 立卡：2026-12-09 ｜ 状态：已结（2026-12-09） ｜ 类型：Task ｜ 结论倾向：现在做（只做窄口径观测面 + 一次归因，不改账本形状） ｜ 可关闭：是
 
 > 去向：implemented — [2026-12-09-gate-observability-and-attribution.md](../../../notes/implemented/testing/2026-12-09-gate-observability-and-attribution.md)（业务验收 owner = Repo Owner）
-> 结论：**观测面补在 `e-workspace`（职责子目录闭集 + 生成物非空 + 绿灯带分母），归因结论 = 11 月的高逃逸率不是「门禁没接上」，而是 `guard-ledger` 的主键入账键认不出类级守卫**（115/434 无账，抽查三族 12 张全部已有类级守卫）。改账本形状另立 [守卫账本主键卡](../../issues/2026-12-09-guard-ledger-mechanism-key.md)。
+> 结论：**观测面补在 `e-workspace`（职责子目录闭集 + 生成物非空 + 绿灯带分母），归因结论 = 11 月的高逃逸率不是「门禁没接上」，而是 `guard-ledger` 的主键入账键认不出类级守卫**（115/434 无账，抽查三族 12 张全部已有类级守卫）。改账本形状另立 [守卫账本主键卡](2026-12-09-guard-ledger-mechanism-key.md)。
 > 审查：`gates.e2e --gate=dev-runtime-clean,overlay-fresh` 4 案例全绿（含 2 个新防空案例）、`pnpm verify` + `pnpm test` 全绿；归因材料含复算命令与「显式未覆盖 103 张」。
 
 **问题与期望结果：** 门禁网络有一个自它建成起就存在的观测盲区：**它只知道「绿」，不知道「绿之前看了多少东西」，也不知道「它到底拦没拦住本该拦住的那类缺陷」**。两半：**(A) 空语料**——`checks/AGENTS.md` 的「一个静默变成空集的检查等于没有」目前是散文纪律，机械面只有 31 处各门自发的 `fail()` 级断言（`e-workspace` 域为 0），没有任何判据要求「扫描型门禁必须能对空集判红」；DSH 主仓正是死在这个形态上（`verify-skill-invocation-metadata` 空跑半年、`0 aligned, exit=0`）。**(B) 归因**——月度逃逸率台账里 2026-11 是 432/451 = 95.8%（P0 5 / P1 77 / P2 350；归因桶 runtime-boundary-gap 176 / parser-or-edge-case 185 / sync 66 / mock 5），而**从来没人做过「该月逃逸类型 × 守卫覆盖」的对照**。如果那 176 条边界缺口里有相当比例本该被某道门拦住，结论就不是「资产效率不对」而是「门禁没接上」——那会把优先顺序整个翻过来。
 
-**当前情况：** 两半的证据基础见 [gate-network-benchmark](../../research/gate-network-benchmark/README.md)（材料 [2026-12-09-gate-network-benchmark.md](../../research/gate-network-benchmark/2026-12-09-gate-network-benchmark.md) §4 A3 / §6.3）。已确定的事实：(A) `trackedFiles` 助手已把「范围收窄成空集 = 红」做成四件套，但只覆盖走它的门禁；`e-workspace` 域 6 道门禁零 `fail()` 级空语料断言，而它管的正是运行区与产物面（最容易因 `.gitignore` 变化或 fresh clone 变成空集）；`gates.e2e` 已有「临时副本 + 注入 + 断言点名报因」的完整基建，是现成的机制载体。(B) 台账 note 把 11 月解释为「集中清债的记账口径」，该解释可能成立但未经对照验证；`guard-ledger` 619 条已给出「类 → 代表 BUG → 守卫路径 → oracleType → redRecipe」，是现成的对照原料。
+**当前情况：** 两半的证据基础见 [gate-network-benchmark](../research/gate-network-benchmark/README.md)（材料 [2026-12-09-gate-network-benchmark.md](../research/gate-network-benchmark/2026-12-09-gate-network-benchmark.md) §4 A3 / §6.3）。已确定的事实：(A) `trackedFiles` 助手已把「范围收窄成空集 = 红」做成四件套，但只覆盖走它的门禁；`e-workspace` 域 6 道门禁零 `fail()` 级空语料断言，而它管的正是运行区与产物面（最容易因 `.gitignore` 变化或 fresh clone 变成空集）；`gates.e2e` 已有「临时副本 + 注入 + 断言点名报因」的完整基建，是现成的机制载体。(B) 台账 note 把 11 月解释为「集中清债的记账口径」，该解释可能成立但未经对照验证；`guard-ledger` 619 条已给出「类 → 代表 BUG → 守卫路径 → oracleType → redRecipe」，是现成的对照原料。
 
 **未决问题：**
 1. **(A) 语料声明形态**：由门禁自带 `corpus: [...]` 声明，还是在 `CASES` 里按门禁写「清空 → 必红」案例？前者声明面一处、后者复用既有基建但每门一条案例（成本 × 门数）。

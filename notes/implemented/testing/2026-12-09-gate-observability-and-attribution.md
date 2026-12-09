@@ -4,7 +4,7 @@ Status: implemented
 
 ## Problem
 
-两张卡交付后，[门禁网络对标](../../../_backlog/research/gate-network-benchmark/README.md) 还剩两个未答的问题，它们共同决定「资产效率」这个判断成立不成立：
+两张卡交付后，[门禁网络对标](../../../_backlog/_archived/research/gate-network-benchmark/README.md) 还剩两个未答的问题，它们共同决定「资产效率」这个判断成立不成立：
 
 1. **观测面**：`checks/AGENTS.md` 的「一个静默变成空集的检查等于没有」是散文纪律，机械面只有各门自发写的断言。`e-workspace` 域此前**一处**都没有——而它管的正是运行区与产物面（最易因目录改名、内容搬迁或新鲜 clone 变成空集的地方）。两处具体形态：`dev-runtime-clean` 只有「`tools/` 根存在」守卫（目录在、内容被搬走时 walk 走 0 个文件，门禁以「无运行态」静默变绿）；`overlay-fresh` 把判据全押在渲染器的退出码上（生成物与渲染结果同时为空时 `--check` 也 exit 0，同样假绿）。另有一处更轻的欠缺：**绿灯行没有说话的分母**——`PASS <gate>` 不告诉你它看了多少对象。
 2. **归因**：11 月逃逸率 95.8%（432/451）与「资产很硬」的自述长期并存，而没人做过「该月逃逸类型 × 守卫覆盖」的对照。若那批缺陷本该被某道门拦住，结论就该从「补观测」翻成「补门禁」。
@@ -17,7 +17,7 @@ Status: implemented
    - 取舍理由：总文件数下限是个会随目录增删腐烂的魔法数字，且**无法用注入案例证明**（喂它的临时副本里任何删除都会打断 verify 的 import 图——实测 `tools/record/record-archive-seal.ts` 被 `c-notes` 在模块加载期 import）。闭集判据既能表达「扫描面被收窄」，又能被 `gates.e2e` 用「搬空 `tools/clean/`」精确注入。
    - 绿灯行同时播报扫描分母（`tools/ 无运行态（45 个文件已扫…）`）——「日志里没有分母的绿灯」从此在这一域不可见。
 2. **`overlay-fresh` 先判语料再跑渲染器**：生成物缺席 → 红；生成物 trim 后为空 → 红（防空语料）；都在场才交给 `--check`。
-3. **归因分析一次做完并公开**：[11 月逃逸 × 守卫覆盖](../../../_backlog/research/gate-network-benchmark/2026-12-09-escape-vs-guard-coverage.md) 得出结论——**不是覆盖缺口，是账本键选错了**（详见 Consequences），并把「改账本形状」单独立卡 [守卫账本主键卡](../../../_backlog/issues/2026-12-09-guard-ledger-mechanism-key.md)。
+3. **归因分析一次做完并公开**：[11 月逃逸 × 守卫覆盖](../../../_backlog/_archived/research/gate-network-benchmark/2026-12-09-escape-vs-guard-coverage.md) 得出结论——**不是覆盖缺口，是账本键选错了**（详见 Consequences），并把「改账本形状」单独立卡 [守卫账本主键卡](../../../_backlog/_archived/settled_issues/2026-12-09-guard-ledger-mechanism-key.md)。
 
 配套：`gates.e2e` 增两个注入案例（`dev-runtime-clean-corpus-shrunk` 搬空 `tools/clean/`；`overlay-fresh-corpus-empty` 清空生成物），案例表与门禁数组的静态对账保持绿。
 

@@ -11,7 +11,7 @@ opened: 2026-12-09
 
 **问题与期望结果：** 本仓教给人的日常收尾命令是 `pnpm verify` + `pnpm test`，但实测「真实检查」只占其中一小部分：直调 `node checks/verify/verify.ts` 6.5 秒 vs `pnpm verify` 12.7 秒；两段 `vitest` 直调合计 30–37 秒 vs `pnpm test` 83–109 秒；而 `pnpm --version` 单次就要 5.2 秒——**起价来自巨型 vendor workspace 的图加载**（`pnpm-workspace.yaml` 挂了 `vendor/dsh/packages/*/*` 等数百个 workspace 包），而 `pnpm test` 内部还是 `test → test:spec → vitest` 两层嵌套，起价翻倍。同时 `docs/testing.md` §2.1 把回归环出口写成「0/1；秒级」，与实测差一个数量级。期望结果：**把「宿主成本」与「资产成本」分开记账**，文档给出等价直调口径并注明分工（pnpm = CI 口径、直调 = 日常口径），并修掉被宿主成本误触发的否决件复活条件。
 
-**当前情况：** 计时与归因见 [gate-network-benchmark](../../research/gate-network-benchmark/README.md)（材料 [2026-12-09-gate-network-benchmark.md](../../research/gate-network-benchmark/2026-12-09-gate-network-benchmark.md) §3/§4 B1/§6.1/§6.2）。已实测的关键事实：`pre-commit` **本来就已经直调** `node checks/verify/verify.ts` + `node tools/test/run-silent.ts`，所以本卡不是发明新入口，而是**让文档跟上钩子已在用的实践**。资产配比本身没有问题（快层为主、慢层卡预算、发现即下沉），本卡只治入口。
+**当前情况：** 计时与归因见 [gate-network-benchmark](../research/gate-network-benchmark/README.md)（材料 [2026-12-09-gate-network-benchmark.md](../research/gate-network-benchmark/2026-12-09-gate-network-benchmark.md) §3/§4 B1/§6.1/§6.2）。已实测的关键事实：`pre-commit` **本来就已经直调** `node checks/verify/verify.ts` + `node tools/test/run-silent.ts`，所以本卡不是发明新入口，而是**让文档跟上钩子已在用的实践**。资产配比本身没有问题（快层为主、慢层卡预算、发现即下沉），本卡只治入口。
 
 **未决问题：** 具体的直调写法是否要收进 `package.json`（例如加一条 `verify:direct` / `test:direct`）还是只写在文档里——留给落地时按「少一处漂移点」原则定；本卡默认**只改文档、不加脚本**（两套脚本入口会多一处必须同步维护的事实）。
 

@@ -4,7 +4,7 @@ Status: implemented
 
 ## Problem
 
-对标 DSH 原生 FAQ 32（[质量门禁的边界、Agent 绕过经济学与抑制腐化](../../../_backlog/research/gate-network-benchmark/2026-12-09-gate-network-benchmark.md)）后，本仓门禁网络暴露出四处**可判性缺口**——不是「少了一道检查」，而是**已有检查的证明力上限可以被无声放宽**：
+对标 DSH 原生 FAQ 32（[质量门禁的边界、Agent 绕过经济学与抑制腐化](../../../_backlog/_archived/research/gate-network-benchmark/2026-12-09-gate-network-benchmark.md)）后，本仓门禁网络暴露出四处**可判性缺口**——不是「少了一道检查」，而是**已有检查的证明力上限可以被无声放宽**：
 
 1. **入口没焊死**：`pack-lint` 只判「配置在场 + oxlint 跑过」。把 `.oxlintrc.json` 里一条规则从 `error` 降成 `warn`、删掉一条、或关掉 `options.typeAware`，95% 的 L0 门禁仍会全绿——而本仓抑制面是零存量，**没有任何替代读数（例如「被吞掉的告警数」）会因此变红**。DSH 主仓至少有一道 `lint-rule-fingerprint`；我们此前只有「删文件才红」。
 2. **出口不要求理由**：`no-wide-suppress` 拦「文件级 / 无规则名」，但不拦「无理由」。真仓 7 处窄抑制 100% 写了 `-- <理由>`，那是人的惯性而不是机制——惯性不会传递给 Agent，而 FAQ 的绕过经济学正是从这里漏的（具名只说明停用哪条规则，理由才说明为什么这里能合法）。

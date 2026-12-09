@@ -8,7 +8,8 @@ opened: 2026-12-09
 > 状态：已定性（2026-12-09：五篇读毕 + 逐轴实测对照 + 六条缺口定性，三张卡已立，其中两张已交付归档）
 > 问题：DSH 原生 FAQ 32（质量门禁的边界、Agent 绕过经济学、抑制腐化与准入/退役）里有多少是我们可以借鉴的？本仓现役的门禁与回归资产配比是否合理、日常入口成本是否对得上？
 > 消费者：用户直派（2026-12-09 读 FAQ 32 并要求综合判断本仓资产与效率）
-> 产出的卡：[门禁入口指纹/出口理由/账本刻度四件](../../_archived/settled_issues/2026-12-09-gate-entry-exit-scale.md)、[日常入口成本口径](../../_archived/settled_issues/2026-12-09-daily-entry-cost-caliber.md)、[门禁观测面与 11 月逃逸归因](../../_archived/settled_issues/2026-12-09-gate-observability-and-attribution.md)、[守卫账本主键](../../issues/2026-12-09-guard-ledger-mechanism-key.md)
+> 产出的卡：[门禁入口指纹/出口理由/账本刻度四件](../../settled_issues/2026-12-09-gate-entry-exit-scale.md)、[日常入口成本口径](../../settled_issues/2026-12-09-daily-entry-cost-caliber.md)、[门禁观测面与 11 月逃逸归因](../../settled_issues/2026-12-09-gate-observability-and-attribution.md)、[守卫账本主键](../../settled_issues/2026-12-09-guard-ledger-mechanism-key.md)
+> 归档：2026-12-09
 > 结论：**FAQ 32 的诊断本仓已内化，多数轴比 DSH 主仓更严；可借面只剩五处入口/出口/刻度缺口与一处入口成本口径。**实测：抑制面 7 处窄抑制全带理由、宽抑制 0（DSH 为 1,732 处、其中 1,541 处零审计）；门禁自测 197 个注入案例 + `guard-red-record` 强制负例留证；`guard-ledger` 619 条效力账；`escape-ledger` 477 卡 / 1,243 commits = 38.4%。缺口按价值÷成本排序 = ① 规则集无指纹（入口最贵的洞）② 抑制无理由强制 ③ 空语料守卫非系统化 ④ 自证裁判无预算 ⑤ 台账无新鲜度 ⑥ 日常入口有 5–18 秒的 `pnpm` 宿主税。其中 ①②④⑤（+ 部分 ③ 的机械面）已由两卡落地并归档；③ 与「11 月 95.8% 逃逸 × 守卫覆盖」归因仍在推敲中——它们的结论可能推翻本文的优先级排序，故本材料不主张「补完这六条资产效率就对了」。
 
 ## 材料

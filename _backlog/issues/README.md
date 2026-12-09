@@ -6,7 +6,6 @@
 
 | 卡 | 状态 | 一句话 |
 |---|---|---|
-| [2026-12-09-guard-ledger-mechanism-key.md](2026-12-09-guard-ledger-mechanism-key.md) | 推敲中 | 守卫账本主键：BUG 号让类级守卫记不上账，三种改法待定性 |
 
 已结卡见 [_archived/settled_issues](../_archived/settled_issues/README.md)。
 

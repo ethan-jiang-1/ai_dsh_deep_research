@@ -44,7 +44,7 @@ console.log('unguarded by severity', nov.filter(r=>!g.has(r.id)).reduce((m,r)=>(
 
 ### 3.1 readiness / HITL2 判词族（7 张 P1，全部无账）
 
-`BUG-046 / 074 / 140 / 141 / 149 / 150 / 156` 是同一机制的连续六次返修（门③ 的 `isHitl2Row` 词表与 readiness 行内引用仲裁，逐个洞补）。它们在账本里**没有**条目，但 [node-gate-witness.spec.ts](../../../tests/run/gates/node-gate-witness.spec.ts) 里有两处类级守卫，注释明确写着红配方：
+`BUG-046 / 074 / 140 / 141 / 149 / 150 / 156` 是同一机制的连续六次返修（门③ 的 `isHitl2Row` 词表与 readiness 行内引用仲裁，逐个洞补）。它们在账本里**没有**条目，但 [node-gate-witness.spec.ts](../../../../tests/run/gates/node-gate-witness.spec.ts) 里有两处类级守卫，注释明确写着红配方：
 
 > `// 红配方：把门③ 的决策退回 isHitl2Row 行判 → 本例的 pending 行会被判 RED，或旧答复被当拍板。`
 > `// 红配方：恢复 isHitl2Row + HITL2_PENDING/HITL2_DECISION → 本组 pending 行会被判成拍板或误杀。`
@@ -59,9 +59,9 @@ console.log('unguarded by severity', nov.filter(r=>!g.has(r.id)).reduce((m,r)=>(
 
 | 卡 | 机制 | 现役守卫 |
 |---|---|---|
-| `BUG-058` plan 图成环无判据 | `planIssuesOf` 静默跳过 | [plan-gate.spec.ts](../../../tests/run/gates/plan-gate.spec.ts)（含环/悬空/重号/自依赖矩阵） |
-| `BUG-057` acceptance-check 退出码与 verdict 契约相反 | CLI 无条件 `exit 0` | [acceptance-check.spec.ts](../../../tests/run/gates/acceptance-check.spec.ts) 第 108 行起，**并带「负例留证 2026-11-11：BUG-057」注释** |
-| `BUG-048` 协议审计深度投影只解析首对深度 | 投影解析 | [protocol-core.spec.ts](../../../tests/run/gates/protocol-core.spec.ts) / `protocol-audit-core` 家族 |
+| `BUG-058` plan 图成环无判据 | `planIssuesOf` 静默跳过 | [plan-gate.spec.ts](../../../../tests/run/gates/plan-gate.spec.ts)（含环/悬空/重号/自依赖矩阵） |
+| `BUG-057` acceptance-check 退出码与 verdict 契约相反 | CLI 无条件 `exit 0` | [acceptance-check.spec.ts](../../../../tests/run/gates/acceptance-check.spec.ts) 第 108 行起，**并带「负例留证 2026-11-11：BUG-057」注释** |
+| `BUG-048` 协议审计深度投影只解析首对深度 | 投影解析 | [protocol-core.spec.ts](../../../../tests/run/gates/protocol-core.spec.ts) / `protocol-audit-core` 家族 |
 
 `BUG-057` 是最干净的反例：**守卫在场、红配方在场、BUG 号在场**——唯独不在测试**标题**里，于是 `guard-ledger` 记「无守卫」。
 
@@ -73,7 +73,7 @@ console.log('unguarded by severity', nov.filter(r=>!g.has(r.id)).reduce((m,r)=>(
    - **注释里的 BUG 号不算**：`// 负例留证 … BUG-057` 这类留证块被 `guard-red-record` 认可，却不进 `guard-ledger`。
    - **守卫被删不可发现**：账本里没有它的条目，自然也不会因它消失而红。
 3. **因此「守卫覆盖率」这一类读数当前系统性偏低**，而 `escape-ledger` 的 `byFailureClass` 拆解（基于 `guard-ledger` `oracleType` + 关键词）也继承同一偏差。11 月 95.8% 的逃逸率**不能**被当作「门禁没接上」的证据；它更像是**清债节奏**的读数（11 月两周内清掉 434 张卡）。
-4. **真正值得改的是账本形状**，不是再加门禁。见 [守卫账本主键卡](../../issues/2026-12-09-guard-ledger-mechanism-key.md)。
+4. **真正值得改的是账本形状**，不是再加门禁。见 [守卫账本主键卡](../../settled_issues/2026-12-09-guard-ledger-mechanism-key.md)。
 
 ## 5. 显式未覆盖与已否决的补救
 

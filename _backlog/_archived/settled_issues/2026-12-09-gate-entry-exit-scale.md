@@ -11,7 +11,7 @@ opened: 2026-12-09
 
 **问题与期望结果：** 对标 DSH 原生 FAQ 32（质量门禁的边界与 Agent 绕过经济学）后定位出本仓门禁网络的四处**可判性缺口**——它们都不是「少了一道检查」，而是「已有检查证明力的上限被无声放宽」：① L0 规则集（oxlint 92×2 + 10 + 1 条、173 error）**无指纹**，删一条规则或把 `error` 降 `warn` 后 65 道门禁照样全绿；② `no-wide-suppress` 只要求「具名规则」，**不要求理由**，全仓 7 处窄抑制 100% 带 `-- 理由` 纯属人的惯性；③ 48/360 验证资产被判为 `self-referential`（自证裁判），**有登记无预算**；④ 月度逃逸率台账**不查新鲜度**，过期分母会被读成当前逃逸率。期望结果：四处各补一条机械判据，全部为零迁移（现有存量已 100% 合规），且每条都能在 `gates.e2e` 或直测里先红后绿。
 
-**当前情况：** 逐轴对照、家底数字与六条缺口的价值/成本排序见 [gate-network-benchmark](../../research/gate-network-benchmark/README.md)（材料 [2026-12-09-gate-network-benchmark.md](../../research/gate-network-benchmark/2026-12-09-gate-network-benchmark.md) §2/§4）。已实测：抑制面 7 处全带理由、宽抑制 0；`asset-ledger` 推导 183 canonical / 89 structured / 40 external / 48 self-referential；逃逸率台账最新窗口 2026-11（477 卡 / 1,243 commits = 38.4%，该月 95.8%）。FAQ 60% 以上的建议面（Diff 抑制审计、覆盖率红线、全量 registry）在本仓已是空转或已被否决，故本卡只取四处。
+**当前情况：** 逐轴对照、家底数字与六条缺口的价值/成本排序见 [gate-network-benchmark](../research/gate-network-benchmark/README.md)（材料 [2026-12-09-gate-network-benchmark.md](../research/gate-network-benchmark/2026-12-09-gate-network-benchmark.md) §2/§4）。已实测：抑制面 7 处全带理由、宽抑制 0；`asset-ledger` 推导 183 canonical / 89 structured / 40 external / 48 self-referential；逃逸率台账最新窗口 2026-11（477 卡 / 1,243 commits = 38.4%，该月 95.8%）。FAQ 60% 以上的建议面（Diff 抑制审计、覆盖率红线、全量 registry）在本仓已是空转或已被否决，故本卡只取四处。
 
 **未决问题：** 无（范围、判据形态与阈值均在下方方案中给定；阈值取值若在落地时被数据推翻，同变更记录理由）。
 

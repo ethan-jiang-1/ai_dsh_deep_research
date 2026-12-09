@@ -13,6 +13,7 @@
 ## 题名索引
 
 | 名头 | 材料 | 历史消费者 | 产出的卡 | 归档 |
+| [gate-network-benchmark/](gate-network-benchmark/README.md) · 门禁网络对标：FAQ 32 能借的比想象少，缺的是分母与刻度 | 2 份 | [门禁入口指纹/出口理由/账本刻度四件](../settled_issues/2026-12-09-gate-entry-exit-scale.md) · [日常入口成本口径](../settled_issues/2026-12-09-daily-entry-cost-caliber.md) · [门禁观测面与逃逸归因](../settled_issues/2026-12-09-gate-observability-and-attribution.md) — 同左三卡（已结），另有一张「守卫账本主键」以否决件收口 | [Note](../../../notes/implemented/testing/2026-12-09-gate-entry-exit-scale.md) 等三篇 + [否决件](../../../notes/rejected/process/2026-12-09-guard-ledger-mechanism-key.md) | 2026-12-09 |
 | [typescript-alignment-with-vendor-dsh/](typescript-alignment-with-vendor-dsh/README.md) | 全仓语言宪法对齐调研（ts-01/ts-02/ts-03 三卡来源）：Oxlint 类型感知全家桶、Client 三层域拓扑、测试树 Vitest 4 收敛、维护脚本严格 TS 化的实盘 Gap 解剖与蓝图 |
 |---|---|---|---|---|
 | [dsh-022-dev-tooling-round2/](dsh-022-dev-tooling-round2/README.md) · DSH 0.2.2 工具链、探针、检测、端到端与日志侦测第二轮补漏调研 | 2 份 | [DSH 0.2.2 第二轮六件套落地卡](../settled_issues/2026-12-07-dsh-022-dev-tooling-round2.md) | [同左](../settled_issues/2026-12-07-dsh-022-dev-tooling-round2.md)（已结）、[Note](../../../notes/implemented/testing/2026-12-07-dsh-022-dev-tooling-round2.md) | 2026-12-07 |

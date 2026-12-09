@@ -14,4 +14,4 @@
 
 ## 观察备注
 
-分母取 git log 各月仓内提交总量；分子统计 _backlog/bugs/ 与 _backlog/_archived/fixed_bugs/ 全部 477 张有效 BUG 卡（按建卡月份、P0/P1/P2 严重级与基于 guard-ledger oracleType + 根因文本关键词的确定性归因桶统计）。2026-10 至 2026-11 的集中波次对应 Pilot A–D 与审计集中清债；R1–R4 运行态硬边界与测试代谢落地后，后续每月末续记新窗口以对比 P0/P1 逃逸率变化。
+分母取 git log 各月仓内提交总量；分子统计 _backlog/bugs/ 与 _backlog/_archived/fixed_bugs/ 全部 477 张有效 BUG 卡（按建卡月份、P0/P1/P2 严重级与基于 guard-ledger oracleType + 根因文本关键词的确定性归因桶统计）。2026-10 至 2026-11 的集中波次对应 Pilot A–D 与审计集中清债；R1–R4 运行态硬边界与测试代谢落地后，后续每月末续记新窗口以对比 P0/P1 逃逸率变化。 覆盖率读数口径（2026-12-09）：分子只统计「测试标题声称 BUG-nnn」的守卫；类级守卫（抓整族输入的不变量测试）与只写在注释留证块里的守卫不在账——实测 11 月 434 张逃逸卡有 319 有账、115 无账，抽查 3 族 12 张全部已有类级守卫（证据 = _backlog/research/gate-network-benchmark/2026-12-09-escape-vs-guard-coverage.md）。故高逃逸率**不得**被读作「门禁没接上」；键的形状与否决理由见 notes/rejected/process/2026-12-09-guard-ledger-mechanism-key.md。
