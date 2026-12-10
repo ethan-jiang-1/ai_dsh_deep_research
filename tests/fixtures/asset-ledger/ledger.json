@@ -1193,6 +1193,16 @@
       "sunset": "随被测模块删除"
     },
     {
+      "path": "tests/cockpit/client/research-final/html-views.spec.ts",
+      "domain": "cockpit",
+      "lane": "spec",
+      "class": "unit-pure",
+      "cost": "fast-inproc",
+      "uniqueClaim": "html-views.spec.ts — V6.1 R1：final/ 内 HTML 视图载体的类型发现纯函数 + artifact policy 登记。",
+      "oracleType": "canonical",
+      "sunset": "随被测模块删除"
+    },
+    {
       "path": "tests/cockpit/client/research-final/prefill.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
@@ -1419,6 +1429,16 @@
       "class": "unit-pure",
       "cost": "fast-inproc",
       "uniqueClaim": "v60-reading-contracts.spec.ts — V6.0 S1「读报告不被带走」契约。",
+      "oracleType": "canonical",
+      "sunset": "随被测模块删除"
+    },
+    {
+      "path": "tests/cockpit/client/v61-final-html.spec.ts",
+      "domain": "cockpit",
+      "lane": "spec",
+      "class": "unit-pure",
+      "cost": "fast-inproc",
+      "uniqueClaim": "v61-final-html.spec.ts — V6.1 R2/R3：交付后补进 final/ 的 HTML 版要在终稿呈现；刷新语义两级。",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },

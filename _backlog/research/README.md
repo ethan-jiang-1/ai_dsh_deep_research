@@ -184,6 +184,7 @@ status——材料的状态就是题的状态。
 
 | 研究题 | 一句话 |
 |---|---|
+| [final-file-surfacing/](final-file-surfacing/README.md) | 交付后补进 final/ 的文件（HTML 版等）要在终稿页签呈现：三层根因、健壮性矩阵与方案对比（调研中） |
 
 最近归档 = [DSH 0.2.2 工具链与观测能力第二轮补漏调研](../_archived/research/dsh-022-dev-tooling-round2/README.md)（2026-12-07）。
 

@@ -17,6 +17,7 @@ import { openRun, type RunSource } from '../../lib/run/run-context.ts'
 import { latestRunVersion } from '../../lib/run/run-fold.ts'
 import type { DeepResearchPackLocaleKey } from '../locales.ts'
 import type { FinalToolbarView } from './FinalToolbar.tsx'
+import { finalViewSetSignatureOf, htmlViewNamesOf } from './html-views.ts'
 
 function assertNeverState(value: never): never {
   throw new Error(`Unhandled ArtifactState: ${String(value)}`)
@@ -103,12 +104,22 @@ export function buildFinalBars(input: {
   readonly briefName: string
   readonly reviewNoticeKey: DeepResearchPackLocaleKey | null
   readonly reviewDetail: string | null
+  /** V6.1：内容修订时列出变化文件名（封顶 2 + 计数）；空 = 回落旧文案。 */
+  readonly staleFiles?: readonly string[]
   readonly t: TranslateNS<'deepResearchPack'>
 }): readonly FinalBannerBar[] {
-  const { stale, noticeKey, briefState, briefName, reviewNoticeKey, reviewDetail, t } = input
+  const { stale, noticeKey, briefState, briefName, reviewNoticeKey, reviewDetail, staleFiles, t } = input
   const briefNoticeKey = briefNoticeKeyOf(briefState)
   const bars: FinalBannerBar[] = []
-  if (stale) bars.push({ key: 'stale', text: t('finalUpdated'), btn: t('finalReload') })
+  if (stale) {
+    bars.push({
+      key: 'stale',
+      text: staleFiles !== undefined && staleFiles.length > 0
+        ? t('finalStaleFiles', { files: staleFiles.join('、') })
+        : t('finalUpdated'),
+      btn: t('finalReload'),
+    })
+  }
   if (noticeKey !== null) bars.push({ key: 'notice', text: t(noticeKey), btn: t('retry') })
   if (briefNoticeKey !== null) {
     bars.push({ key: 'brief-notice', text: t(briefNoticeKey, { name: briefName }), btn: t('retry'), alert: true })
@@ -135,6 +146,11 @@ export type LoadedFinalBundleResult =
     readonly draftText: string | null
     readonly readerText: string | null
     readonly briefDoc: BriefDocument | null
+    readonly htmlViews: readonly string[]
+    readonly viewSetSignature: string
+    readonly htmlName: string | null
+    readonly htmlState: ArtifactState
+    readonly htmlText: string | null
     readonly claimsSummary: ClaimsAuditSummary
     readonly readerName: string | null
     readonly briefName: string | null
@@ -171,7 +187,10 @@ export async function loadFinalBundleArtifacts(input: {
   const target = finalTargetOf(plan, versionNames)
   if (target === null) return { ok: false, failure: 'finalUnreadable' }
   const resolvedBriefName = briefTargetOf(target, versionNames)
-  const [bodyArt, draftArt, reviewArt, readinessArt, readerArt, briefArt, claimsTuple] = await Promise.all([
+  // V6.1：final/ 内任意 *.html = 一等视图载体（lead 手写的可视化成品），取版本序最新的读取
+  const htmlViews = htmlViewNamesOf(versionNames)
+  const latestHtmlPath = htmlViews[0] === undefined ? null : `${FINAL_LEDGER_DIR}/${htmlViews[0]}`
+  const [bodyArt, draftArt, reviewArt, readinessArt, readerArt, briefArt, htmlArt, claimsTuple] = await Promise.all([
     readArtifact(viewIo, target.audit, { signal }),
     readArtifact(viewIo, FINAL_NAME, { signal }),
     readArtifact(viewIo, FINAL_REVIEW_NAME, { signal }),
@@ -180,6 +199,7 @@ export async function loadFinalBundleArtifacts(input: {
     resolvedBriefName === null
       ? Promise.resolve(null)
       : readArtifact(viewIo, resolvedBriefName, { signal, decoder: (_raw, rawText) => parseBriefDocument(rawText) }),
+    latestHtmlPath === null ? Promise.resolve(null) : readArtifact(viewIo, latestHtmlPath, { signal }),
     readClaimsAndVerdicts(viewIo, signal),
   ])
   const readerState = readerArt?.state ?? 'absent'
@@ -221,6 +241,11 @@ export async function loadFinalBundleArtifacts(input: {
     draftText: draftArt.state === 'ok' ? draftArt.text : null,
     readerText: readerArt?.state === 'ok' ? readerArt.text : null,
     briefDoc: parsedBrief,
+    htmlViews,
+    viewSetSignature: finalViewSetSignatureOf(versionNames),
+    htmlName: latestHtmlPath,
+    htmlState: htmlArt?.state ?? 'absent',
+    htmlText: htmlArt?.state === 'ok' ? htmlArt.text : null,
     claimsSummary: joinClaimsVerdicts(claimsTuple.claims, claimsTuple.verdicts),
     readerName: target.reader,
     briefName: resolvedBriefName,

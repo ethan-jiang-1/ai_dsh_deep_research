@@ -74,6 +74,7 @@
 | `src/client/research-final/FinalStatusBanners.tsx` | FinalStatusBanners.tsx —— 终稿顶部横幅、独立核查背书带与 Markdown 本地化标签工厂（从 ResearchFinalTab 拆出）。 |
 | `src/client/research-final/FinalToc.tsx` | — |
 | `src/client/research-final/FinalToolbar.tsx` | FinalToolbar.tsx —— 终稿页签合一单条工具栏（左：视图分段 + 版本状态；右：目录 / 分屏 / 全屏 / 过程）。 |
+| `src/client/research-final/html-views.ts` | html-views.ts —— V6.1 R1：final/ 内 HTML 视图载体的类型发现与视图集合签名。 |
 | `src/client/research-final/panel-state.ts` | research-final/panel-state.ts —— 终稿页签里必须跨「studio ↔ sidebar」重挂存活的阅读态。 |
 | `src/client/research-final/ResearchFinalTab.tsx` | 「终稿」页签体（学术/投研级单栏 & 全屏三栏精读台）。 |
 | `src/client/research-final/StudioInspectorPane.tsx` | StudioInspectorPane.tsx —— 全屏三栏精读台右侧常驻对照栏（证据卡速览 / Critic 核查清单）。 |

@@ -41,6 +41,8 @@ import { useEvidencePreview } from './useEvidencePreview.ts'
 import { useContainerWidth, useViewportWidth } from '../contract/useContainerWidth.ts'
 import type { ClaimRiskFilter } from '../../lib/run/evidence-preview.ts'
 import { reportClientSoftError } from '../contract/dsh-seam.ts'
+import { changedWatchedNames, finalViewSetSignatureOf, refreshActionOf } from './html-views.ts'
+import { openRun } from '../../lib/run/run-context.ts'
 import { isDockedFullscreenTabInfo, isFloatingTabInfo } from '../contract/rightbar-nav.ts'
 import { foldHitlPending } from '../../lib/events/hitl-fold.ts'
 import type { Follow } from '../contract/session-follow.ts'
@@ -157,6 +159,11 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
   const [text, setText] = useState<string | null>(null)
   const [readerText, setReaderText] = useState<string | null>(null)
   const [briefDoc, setBriefDoc] = useState<BriefDocument | null>(null)
+  // V6.1：final/ 内 HTML 视图载体（lead 手写可视化成品）——名字集合供工具栏入口，最新一份供内嵌渲染
+  const [htmlViews, setHtmlViews] = useState<readonly string[]>([])
+  const [htmlView, setHtmlView] = useState<{ readonly name: string; readonly text: string } | null>(null)
+  const [staleFiles, setStaleFiles] = useState<readonly string[]>([])
+  const setSigRef = useRef<string | null>(null)
   const [draftText, setDraftText] = useState<string | null>(null)
   const [failure, setFailure] = useState<'finalUnreadable' | 'finalReadFailed' | 'finalEmpty' | 'finalDirUnreadable' | null>(null)
   const [bodyState, setBodyState] = useState<ArtifactState>('absent')
@@ -247,11 +254,14 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
     setBodyState(result.bodyState); setReaderState(result.readerState); setBriefState(result.briefState)
     setResolved(result.resolvedPath); setText(result.text); setDraftText(result.draftText); setReaderText(result.readerText)
     setBriefDoc(result.briefDoc); setClaimsSummary(result.claimsSummary)
+    setHtmlViews(result.htmlViews)
+    setHtmlView(result.htmlName !== null && result.htmlText !== null ? { name: result.htmlName, text: result.htmlText } : null)
+    setSigRef.current = result.viewSetSignature
     setReaderName(result.readerName); setBriefName(result.briefName); setShownVersion(result.shownVersion)
     setFallback(result.fallback); setVersions(result.latest)
     if (result.nextView !== viewRef.current) { setView(result.nextView); viewRef.current = result.nextView }
     setReviewVerdict(result.reviewVerdict); setReviewDetail(result.reviewDetail)
-    versionRef.current = result.token; setLoading(false); setStale(false); setLoadEpoch(prev => prev + 1)
+    versionRef.current = result.token; setLoading(false); setStale(false); setStaleFiles([]); setLoadEpoch(prev => prev + 1)
   }, [sessionId, sessionIdOrUndefined, plan, failLoad])
 
   const probeWatch = useCallback(async (signal: AbortSignal): Promise<string | null> => {
@@ -314,6 +324,17 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
   }, [view, bodyState, readerState, briefState, sessionIdOrUndefined])
 
   const wasVisibleRef = useRef(tab.tab.visible)
+  // V6.1：视图集合签名探测（openRun + list('final')，与 load 同一入口；签名变化 = 类型级）
+  const probeViewSet = useCallback(async (signal: AbortSignal): Promise<string | null> => {
+    const target = targetRef.current
+    if (target === null || sessionIdOrUndefined === undefined) return null
+    const opened = await openRun(ioRef.current.runSource(sessionIdOrUndefined), target.dir, { signal })
+    if (!opened.ok) return null
+    const listed = await opened.value.list(FINAL_LEDGER_DIR, { signal })
+    if (!listed.ok) return null
+    return finalViewSetSignatureOf(listed.value.filter(e => e.type === 'file').map(e => e.name))
+  }, [sessionIdOrUndefined])
+
   useEffect(() => {
     const prev = wasVisibleRef.current
     wasVisibleRef.current = tab.tab.visible
@@ -333,16 +354,28 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
     const controller = new AbortController()
     const timer = setInterval(() => {
       void (async () => {
+        // V6.1 类型级：final/ 文件全集签名变化（新增 html/brief/新版本）→ 自动载入，在读也不吞
+        const signature = await probeViewSet(controller.signal)
+        if (controller.signal.aborted || signature === null) return
+        const typeChanged = setSigRef.current !== null && signature !== setSigRef.current
         const token = await probeWatch(controller.signal)
-        if (controller.signal.aborted || token === null) return
-        if (versionRef.current === null) { versionRef.current = token; return }
-        if (token === versionRef.current) return
-        if (visibleRef.current) { versionRef.current = token; setStale(true) }
-        else void load(controller.signal)
+        if (controller.signal.aborted) return
+        const contentChanged = token !== null && versionRef.current !== null && token !== versionRef.current
+        const action = refreshActionOf({ typeChanged, contentChanged, visible: visibleRef.current })
+        if (action === 'none') return
+        if (action === 'stale') {
+          const target = targetRef.current
+          if (token !== null) versionRef.current = token
+          setStaleFiles(changedWatchedNames([{ name: target === null ? '' : target.name, changed: true }]))
+          setStale(true)
+          return
+        }
+        void load(controller.signal)
       })()
     }, REFRESH_MS)
     return () => { clearInterval(timer); controller.abort() }
-  }, [sessionIdOrUndefined, load, probeWatch])
+  }, [sessionIdOrUndefined, load, probeWatch, probeViewSet])
+
 
   const reloadManually = useCallback((): void => {
     manualControllerRef.current?.abort()
@@ -397,7 +430,7 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
 
   const inputActions = draftSurface.inputActions
 
-  const requested = view === 'draft' || view === 'claims' || view === 'brief' ? 'audit' : view
+  const requested = view === 'draft' || view === 'claims' || view === 'brief' || view === 'html' ? 'audit' : view
   const decision = finalViewOf({ body: bodyState, reader: readerState, requested })
   const hasBrief = briefState === 'ok' && briefDoc !== null
   const hasReader = readerState === 'ok' && readerText !== null
@@ -488,7 +521,8 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
     else { userSelectedViewRef.current = true; setView('claims') }
   }
   const bars = buildFinalBars({
-    stale, noticeKey, briefState, briefName: briefName ?? FINAL_BRIEF_NAME, reviewNoticeKey, reviewDetail, t: props.t,
+    stale, noticeKey, briefState, briefName: briefName ?? FINAL_BRIEF_NAME, reviewNoticeKey, reviewDetail,
+    staleFiles, t: props.t,
   })
   const openStatusPane = (opts?: { readonly preferNewPane?: boolean }): void => {
     if (props.openStatus !== undefined) props.openStatus(opts)
@@ -498,6 +532,13 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
   const openProcessFlow = (): void => {
     if (props.openProcess !== undefined) { props.openProcess(); return }
     openStatusPane()
+  }
+  // V6.1：HTML 版新窗打开——blob URL（bundle 文本不经宿主网络面；iframe 内嵌为主路径）
+  const openHtmlNewWindow = (): void => {
+    if (htmlView === null) return
+    const url = URL.createObjectURL(new Blob([htmlView.text], { type: 'text/html' }))
+    window.open(url)
+    setTimeout(() => { URL.revokeObjectURL(url) }, 60_000)
   }
   const enterFocusReading = (): void => {
     if (isFullscreen || isFloating || props.toggleFullscreen === undefined) return
@@ -525,6 +566,7 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
       <FinalToolbar
         displayedPath={displayedPath} view={view} showingBrief={showingBrief} showingReader={showingReader}
         hasBrief={hasBrief} hasReader={hasReader} hasAudit={hasAudit} claimsCount={claimsSummary?.counts.total ?? 0}
+        hasHtml={htmlViews.length > 0}
         stateText={state} stateWarn={stateWarn} draftToggleLabel={draftToggleLabel}
         isFullscreen={isFullscreen} isCompactViewport={isCompactViewport} isFloating={isFloating}
         showClaimsTab={!studioActive} showTocToggle={!studioActive && view !== 'claims' && !showingBrief}
@@ -541,6 +583,7 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
         }}
         onOpenProcess={() => { openProcessFlow() }}
         onEnterFocus={enterFocusReading}
+        onOpenHtmlNewWindow={openHtmlNewWindow}
         {...(hasBrief ? { onExportHtml: exportDeckHtml } : {})}
         {...(!isFloating && props.toggleFullscreen !== undefined ? { onToggleFullscreen: props.toggleFullscreen } : {})}
         t={props.t}
@@ -582,6 +625,16 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
               />
               {followupFooter}
             </div>
+          ) : view === 'html' && htmlView !== null ? (
+            <iframe
+              data-testid="final-html-frame"
+              sandbox=""
+              srcDoc={htmlView.text}
+              title={props.t('finalTabHtml')}
+              className={css.htmlFrame}
+            />
+          ) : view === 'html' ? (
+            <div className={css.message}>{props.t('finalHtmlReadFail')}</div>
           ) : proseContent}
         </div>
       )}

@@ -114,6 +114,7 @@ export function artifactPolicyOf(name: string): ArtifactPolicy | null {
   if (/^final\/v[1-9]\d{0,5}\.md$/.test(name)) return { nonEmpty: true, json: false }
   if (/^final\/readable(?:-v[1-9]\d{0,5})?\.md$/.test(name)) return { nonEmpty: true, json: false }
   if (/^final\/brief(?:-v[1-9]\d{0,5})?\.json$/.test(name)) return { nonEmpty: true, json: true }
+  if (/^final\/[A-Za-z0-9_.-]+\.html$/.test(name)) return { nonEmpty: true, json: false }
   return null
 }
 

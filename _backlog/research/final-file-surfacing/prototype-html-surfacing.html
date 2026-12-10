@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>交付后补文件 · 终稿要能呈现 —— 方案 A3 交互原型（供确认理解）</title>
+<style>
+:root{--bg:#eef0f4;--side:#f6f7f9;--line:#e4e6eb;--text:#1d2129;--sub:#5f6673;--mute:#98a0ad;--green:#12a150;--green-bg:#e7f6ee;--blue:#2f6bff;--blue-bg:#eaf0ff;--amber:#a86a00;--amber-bg:#fff5dc;--red:#d93025;--sel:#e8eaf0}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font:14px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--text);background:var(--bg)}
+button{font:inherit;color:inherit;cursor:pointer}
+.page{max-width:1500px;margin:0 auto;padding:16px 20px 40px}
+h1{font-size:19px;margin:0 0 2px}
+.lead{color:var(--sub);margin:0 0 10px}
+.bar{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:10px;padding:9px 14px;margin-bottom:10px}
+.grp{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.seg{display:inline-flex;background:#eceef3;border-radius:8px;padding:2px}
+.seg button{border:0;background:transparent;padding:4px 12px;border-radius:6px;font-size:13px;color:var(--sub);white-space:nowrap}
+.seg button.on{background:#fff;color:var(--text);box-shadow:0 1px 2px rgba(0,0,0,.12);font-weight:600}
+.leadbtn{border:1px solid #c9a227;background:#fff8e1;border-radius:8px;padding:5px 12px;font-size:13px;color:#6b4200}
+.leadbtn:hover{background:#fdf0c0}
+.chip{border:1px solid var(--line);background:#fff;border-radius:7px;padding:4px 10px;font-size:12.5px}
+.grid{display:grid;grid-template-columns:210px minmax(0,1fr) 300px;gap:0;align-items:stretch;background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden;min-height:560px}
+@media (max-width:1200px){.grid{grid-template-columns:minmax(0,1fr) 300px}}
+#win{border-radius:11px;display:flex;overflow:hidden;min-height:560px}
+.titlebar{height:34px;background:#14161c;color:#c9cdd6;display:flex;align-items:center;gap:10px;padding:0 14px;font-size:13px;flex:none;white-space:nowrap;overflow:hidden}
+.pill{display:inline-flex;align-items:center;gap:5px;border-radius:99px;padding:1px 10px;font-size:12px}
+.pill.g{color:#7be0a8;border:1px solid #2c5c44;background:#12271c}
+.pill.a{color:#ffd98a;border:1px solid #6b5200;background:#2b2107}
+#dir{background:#f6f7f9;border-right:1px solid var(--line);padding:10px 12px;overflow:auto;font-size:13px}
+#dir h4,#main h4,#evt h4{margin:2px 0 8px;font-size:12.5px;color:var(--mute);font-weight:600}
+.file{display:flex;align-items:center;gap:7px;padding:5px 8px;border-radius:8px;margin:2px 0;animation:pop .35s ease}
+@keyframes pop{from{background:#fff3c4}to{background:transparent}}
+.file .nm{font-family:ui-monospace,Menlo,monospace;font-size:12px;word-break:break-all}
+.file .ty{margin-left:auto;font-size:10.5px;border-radius:5px;padding:0 6px;color:#fff;flex:none}
+.ty.md{background:#5f6673}.ty.json{background:#8a63d2}.ty.html{background:#e07b00}
+.file.new .ty{box-shadow:0 0 0 2px #ffd98a}
+.dirnote{color:var(--mute);font-size:11.5px;margin-top:8px;line-height:1.5}
+#main{flex:1;min-width:0;display:flex;flex-direction:column;background:#fff;position:relative}
+.tool{flex:none;display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.segview{display:inline-flex;background:#eceef3;border-radius:8px;padding:2px;flex-wrap:wrap}
+.segview button{border:0;background:transparent;padding:3px 11px;border-radius:6px;font-size:12.5px;color:var(--sub)}
+.segview button.on{background:#fff;color:var(--text);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.ver{color:var(--mute);font-size:12px}
+.sp{flex:1}
+.link{color:var(--sub);text-decoration:underline;font-size:12.5px;background:none;border:0;padding:0}
+.stale{flex:none;display:flex;align-items:center;gap:8px;background:var(--amber-bg);border-bottom:1px solid #f0c36d;padding:7px 12px;color:var(--amber);font-size:13px;flex-wrap:wrap}
+.stale b{color:#6b4200}
+.rtr{border:1px solid #c9a227;background:#fff;border-radius:7px;padding:2px 10px;font-size:12.5px;color:#6b4200}
+.banner{flex:none;display:flex;align-items:center;gap:8px;background:var(--green-bg);border-bottom:1px solid #bfe6d1;padding:7px 12px;color:#0c6b38;font-size:13px;flex-wrap:wrap}
+.banner b{color:#0c6b38}
+.body{flex:1;min-height:0;overflow:auto;padding:16px 22px 40px;position:relative}
+.body h2{margin:4px 0 10px;font-size:18px}
+.body p{margin:7px 0;color:var(--text)}
+.body .sub{color:var(--sub)}
+iframe{width:100%;height:100%;border:0;background:#fff}
+.empty{color:var(--mute);padding:24px;text-align:center}
+#evt{padding:10px 12px;overflow:auto;font-size:12.5px;background:#fafbfc;border-left:1px solid var(--line)}
+.log div{padding:4px 0;border-bottom:1px dashed #eee;line-height:1.45}
+.who{font-weight:700}
+.who.sys{color:var(--red)}.who.lead{color:#8a63d2}.who.me{color:var(--blue)}
+.sig{font-family:ui-monospace,Menlo,monospace;font-size:11px;background:#f1f2f5;border-radius:6px;padding:6px 8px;margin:6px 0;word-break:break-all;color:var(--sub)}
+.sig b{color:var(--text)}
+.kpis{display:flex;gap:8px;margin:10px 0;flex-wrap:wrap}
+.kpi{background:#f6f7fa;border-radius:9px;padding:6px 10px;min-width:96px}
+.kpi small{display:block;color:var(--mute);font-size:11px}
+.kpi b{font-size:15px}
+.kpi.bad b{color:var(--red)}.kpi.good b{color:var(--green)}
+.matrix{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:6px}
+.matrix td,.matrix th{border:1px solid var(--line);padding:5px 8px;text-align:left;vertical-align:top}
+.matrix th{background:#f6f7fa}
+.matrix td.m{font-weight:700;text-align:center;white-space:nowrap}
+.g{color:var(--green)}.y{color:var(--amber)}.r{color:var(--red)}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px}
+.card h3{font-size:13.5px;margin:0 0 8px}
+.roots{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.root{border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:12.5px}
+.root b{display:block;font-size:12.5px}
+.root span{color:var(--sub);font-size:12px}
+.root.now{border-color:#f0b9b0;background:var(--red-bg)}
+.root.a3{border-color:#bfe6d1;background:var(--green-bg)}
+.notes p{margin:6px 0;font-size:13px}
+.legend{font-size:12px;color:var(--sub);margin-top:6px}
+.legend .w{color:#8a63d2;font-weight:600}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(10px);background:#14161c;color:#fff;border-radius:10px;padding:9px 16px;font-size:13.5px;opacity:0;pointer-events:none;transition:.3s;z-index:99;white-space:nowrap;max-width:92vw;overflow:hidden;text-overflow:ellipsis}
+.toast.on{opacity:1;transform:translateX(-50%)}
+.toast .rtr{color:#6b4200}
+.scen{display:grid;grid-template-columns:64px 1fr;gap:6px;font-size:12.5px;align-items:start;padding:5px 6px;border-radius:8px}
+.scen.cur{background:var(--sel)}
+.scen i{width:20px;height:20px;border-radius:50%;background:#e8eaef;display:grid;place-items:center;font-style:normal;font-size:11px;font-weight:700}
+.scen.cur i{background:var(--text);color:#fff}
+.scen .t{color:var(--sub)}
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>交付后补文件，终稿要能呈现 —— 方案 A3（确认我的理解）</h1>
+  <p class="lead">同一个终稿页签。你扮演<b style="color:#8a63d2"> lead </b>（紫按钮：往 final/ 补/改文件），我扮演观察面。切「现状 / 方案 A3」对照——右边看「谁动了布局」「视图集合签名」。</p>
+  <div class="bar">
+    <div class="grp"><label>方案</label>
+      <div class="seg" id="modeSeg">
+        <button data-mode="now">现状</button>
+        <button data-mode="a3">方案 A3 · 类型级自动发现（推荐）</button>
+      </div>
+    </div>
+    <div class="grp"><label>lead 操作（对 final/）</label>
+      <button class="leadbtn" data-add="html">＋ 补 report-v1.html</button>
+      <button class="leadbtn" data-add="brief">＋ 补 brief.json</button>
+      <button class="leadbtn" data-add="edit">✎ 修订 v1.md 内容</button>
+    </div>
+    <div class="grp"><button class="chip" id="reset">重置</button></div>
+  </div>
+  <div class="grid">
+    <div id="dir"></div>
+    <div id="main"></div>
+    <div id="evt"></div>
+  </div>
+  <div class="card" style="margin-top:12px">
+    <h3>我对这个 bug 的理解（三层，缺一不可）</h3>
+    <div class="roots">
+      <div class="root" id="r1"><b>① 视图白名单无 html</b><span>终稿只认 vN.md / readable / brief*.json；report-v1.html 写进 final/ 也没人读它。</span></div>
+      <div class="root" id="r2"><b>② 在读 → 只给「重试」</b><span>文件增补被探到后，正在读的人只得到提示（token 被吞），不点就永远看不到。</span></div>
+      <div class="root" id="r3"><b>③ 提示不可懂</b><span>「重试」不说清多了什么——你问「为什么没有 HTML」，答案藏在一条按钮后面。</span></div>
+    </div>
+    <p style="margin:8px 0 0;font-size:12.5px;color:var(--sub)">A3 的取态：①视图按 final/ 文件类型自动映射（html = 一等视图，内嵌渲染 + 新窗打开）；②<b>类型级</b>变化（新增视图载体/新版本）= 自动载入，不打断不吞掉；③<b>内容级</b>变化 = 提示带具体文件名。另：brief.json 本身是健康的（赛默飞实测逐字段过解析），坏的只是①③。</p>
+  </div>
+  <div class="card">
+    <h3>健壮性矩阵（A3 落地后的判据底稿）</h3>
+    <table class="matrix">
+      <tr><th>场景</th><th>期望</th><th>读位</th></tr>
+      <tr><td>交付时 final/ 已有 html</td><td class="m g">打开即见 HTML 入口</td><td class="m">—</td></tr>
+      <tr><td>交付后补 html，正在读</td><td class="m g">HTML 入口自动出现</td><td class="m g">不丢</td></tr>
+      <tr><td>交付后补 html，不在读</td><td class="m g">下次打开即见</td><td class="m">—</td></tr>
+      <tr><td>交付后补 brief.json</td><td class="m g">简报入口自动出现</td><td class="m g">不丢</td></tr>
+      <tr><td>已有文件被修订（在读）</td><td class="m y">提示列出文件名（final/v1.md 已更新）</td><td class="m g">不丢</td></tr>
+      <tr><td>html 与 brief 并存</td><td class="m g">两个入口并列</td><td class="m">—</td></tr>
+      <tr><td>只补 html、无 brief</td><td class="m g">HTML 照常</td><td class="m">—</td></tr>
+      <tr><td>多个 html（v2 &gt; v1）</td><td class="m g">取最新并标文件名</td><td class="m">—</td></tr>
+      <tr><td>html 读失败</td><td class="m y">入口在、视图内可懂失败态</td><td class="m">—</td></tr>
+    </table>
+  </div>
+  <div class="card notes">
+    <h3>边界与不懂就问</h3>
+    <p>· iframe 内嵌按 sandbox（禁脚本）渲染 lead 的 html——安全边界在实现期对 vendor 实测，被阻断则降级「新窗打开」、入口保留。</p>
+    <p>· 「新报告只留最新 1 张 + 计数行」的收件台收敛已按你上一轮评审落地，不在本原型范围。</p>
+    <p>· 这页只是方案确认：你对行为的理解与我一致后，我立卡按 A3 落地（纯函数先红后绿）。</p>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+const $=s=>document.querySelector(s)
+const FILES={
+  'v1.md':'审计源（canonical）',
+  'readable-v1.md':'读者版',
+}
+let S
+function fresh(mode){
+  S={mode,files:{...FILES},view:'reader',stale:null,staleFiles:[],briefSeen:false,log:[],auto:0,manual:0,scen:0,done:{}}
+}
+fresh('now')
+function log(who,msg){S.log.unshift({who,msg});S.log=S.log.slice(0,40)}
+let toastT
+function toast(html,ms=3600){const el=$('#toast');el.innerHTML=html;el.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>el.classList.remove('on'),ms)}
+const tyOf=n=>n.endsWith('.json')?'json':n.endsWith('.html')?'html':'md'
+const KIND={ 'v1.md':'审计源', 'readable-v1.md':'读者版', 'brief.json':'简报（结构化）', 'report-v1.html':'可视化 HTML 版' }
+function dirHTML(){
+  const names=Object.keys(S.files).sort()
+  return `<h4>final/ · 文件全集 = 事实</h4>`+names.map(n=>`<div class="file ${S.files[n].isNew?'new':''}"><span class="nm">${n}</span><span class="ty ${tyOf(n)}">${tyOf(n).toUpperCase()}</span></div>`).join('')
+  +`<div class="dirnote">每行 = 终稿页签该呈现的载体。html 行出现即应有「HTML」入口。</div>`
+}
+function viewSegs(){
+  const segs=[{k:'reader',n:'读者'}]
+  if(S.files['brief.json']&&S.briefSeen) segs.unshift({k:'brief',n:'简报'})
+  segs.push({k:'audit',n:'审计'})
+  return segs
+}
+function mainHTML(){
+  const segs=viewSegs()
+  const segHtml=segs.map(s=>`<button class="${S.view===s.k?'on':''}" data-view="${s.k}">${s.n}</button>`).join('')
+  const htmlSeg=(S.files['report-v1.html']&&S.mode==='a3')?`<button class="segv" data-view="html" data-testid="html-seg">HTML</button>`:''
+  let body=''
+  if(S.view==='html'&&S.files['report-v1.html']){
+    body=`<iframe srcdoc="&lt;!doctype html&gt;&lt;html&gt;&lt;body style=&quot;font-family:sans-serif;padding:18px&quot;&gt;&lt;h1 style=&quot;color:#e07b00&quot;&gt;赛默飞世尔科技：一页看懂（可视化 HTML 版）&lt;/h1&gt;&lt;p&gt;KPI 卡 · 双条形图 · 竞品五切口对照表 · 政策双卡 —— lead 手写的静态成品（sandbox 禁脚本）&lt;/p&gt;&lt;p class=&quot;sub&quot;&gt;与读者版同源：数字逐字取自 canonical final/v1.md&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;"></iframe>`
+  }else if(S.view==='brief'&&S.briefSeen){
+    body=`<h2>简报（结构化）</h2><div class="kpis"><div class="kpi"><small>收入结构</small><b>LPBS 53.8%</b></div><div class="kpi"><small>增长率</small><b>+4%</b></div><div class="kpi"><small>研发</small><b>13.97 亿</b></div><div class="kpi"><small>毛利率</small><b>14.0%</b></div></div><p class="sub">由 brief.json 数据驱动（非渲染 html 文件）。</p>`
+  }else if(S.view==='audit'){
+    body=`<h2>审计源 v1.md（canonical）</h2><p>完整尽调正文，含 55 处来源（示意）。</p>`
+  }else{
+    body=`<h2>读者版</h2><p class="sub">对应 canonical: final/v1.md · 以 canonical 为准。</p><h2>结论</h2><p>一句话：赛默飞是"用并购把能力买进实验室、再用渠道收租"的复合体供应商。</p><h2>什么会改变这个结论</h2><p class="sub">FY2025 财报口径 · 2026-12-10 前可取得的公开材料。</p>`
+  }
+  const stale=S.stale?`<div class="stale"><b>final/ 有更新</b>${S.staleFiles.length?`：${S.staleFiles.join('、')}`:''}<span class="sp" style="flex:1"></span><button class="rtr" data-act="retry">重试</button>${S.mode==='a3'&&S.staleFiles.length?'<span style="color:var(--sub);font-size:12px">（A3：带文件名的提示）</span>':(S.mode==='now'?'<span style="color:var(--sub);font-size:12px">（现状：不说明多了什么）</span>':'')}</div>`:''
+  const banner=S.banner?`<div class="banner"><b>✓ 视图集合已更新</b><span>${S.banner}</span><span style="flex:1"></span><span style="color:var(--sub);font-size:12px">读位已保持</span></div>`:''
+  return `${stale}${banner}
+  <div class="tool"><div class="segview">${segHtml}${segHtml}</div><span class="ver">${S.view==='html'&&S.files['report-v1.html']?'report-v1.html':'读者版 · v1'}</span><span class="sp"></span><button class="link">过程 →</button></div>
+  <div class="body">${body}</div>`
+}
+function evtHTML(){
+  return `<h4>视图集合签名</h4><div class="sig" id="sig"></div><h4>事件流</h4><div class="log" id="log"></div>`
+}
+function computeSig(){
+  const names=Object.keys(S.files)
+  const html=names.filter(n=>n.endsWith('.html')).sort().join(',')
+  const vers=[...new Set(names.map(n=>{const m=/-v(\d+)\.(?:md|json)$/.exec(n);return m?m[1]:''}).filter(Boolean))].sort().join(',')
+  const brief=names.some(n=>/^brief/.test(n))?'brief':'-'
+  return `h:${html||'—'} | v:${vers||'—'} | brief:${brief}`
+}
+function render(){
+  $('#dir').innerHTML=dirHTML()
+  $('#main').innerHTML=mainHTML()
+  $('#evt').innerHTML=evtHTML()+`<div class="log">${S.log.map(l=>`<div><span class="who ${l.who}">${{sys:'⚡ 系统',lead:'🟣 lead',me:'👆 你',note:'ℹ'}}[${l.who}]</span> ${l.msg}</div>`).join('')}</div>`
+  const sig=computeSig()
+  const changed=S.sig!==undefined&&S.sig!==sig
+  $('#sig').innerHTML=`<b>${sig}</b>${changed?' <span style="color:var(--red)">← 变了（类型级）</span>':''}`
+  S.sig=sig
+  document.querySelectorAll('#modeSeg button').forEach(b=>b.classList.toggle('on',b.dataset.mode===S.mode))
+  if(S.toastMsg){toast(S.toastMsg);S.toastMsg=null}
+}
+function applyLead(kind){
+  if(kind==='html'){
+    S.files['report-v1.html']={isNew:true}
+    if(S.mode==='now'){
+      // ① 白名单无 html：连 stale 都不给（watch 不盯它，视图无载体）
+      log('lead','补 report-v1.html（38KB 手写可视化）')
+      log('sys','html 不在视图模型里——终稿毫无反应（连提示都没有）')
+      S.toastMsg='⚡ 现状：补了 HTML，终稿毫无反应'
+    }else{
+      log('lead','补 report-v1.html')
+      log('sys','类型级变化（新增视图载体）→ 自动载入')
+      S.view='html';S.auto++
+      S.toastMsg='⚡ 方案 A3：HTML 入口自动出现（读位保持）'
+    }
+    if(kind==='html'&&S.scen===0)S.done.s1=true
+  }
+  if(kind==='brief'){
+    S.files['brief.json']={isNew:true}
+    log('lead','补 brief.json')
+    if(S.mode==='now'){
+      S.stale=true;S.staleFiles=[]
+      log('sys','探到变化（在读）→ 只给「重试」，不说多了什么')
+      S.toastMsg='⚡ 现状：只有一条「重试」——点它简报才出现'
+    }else{
+      log('sys','类型级变化（新增简报）→ 自动载入')
+      S.briefSeen=true;S.auto++
+      S.toastMsg='⚡ 方案 A3：简报自动出现'
+    }
+    if(kind==='brief'&&S.scen===2)S.done.s3=true
+  }
+  if(kind==='edit'){
+    S.files['v1.md'].rev=(S.files['v1.md'].rev||0)+1
+    log('lead','修订 v1.md 内容')
+    if(S.mode==='now'){
+      S.stale=true;S.staleFiles=[]
+      log('sys','探到变化（在读）→ 「重试」（不说哪个文件）')
+    }else{
+      S.stale=true;S.staleFiles=['final/v1.md']
+      log('sys','内容修订 → 提示带文件名（不打断阅读）')
+    }
+  }
+}
+document.addEventListener('click',e=>{
+  const lead=e.target.closest('[data-add]')
+  if(lead){applyLead(lead.dataset.add);render();return}
+  const seg=e.target.closest('[data-view]')
+  if(seg){S.view=seg.dataset.view;if(S.view==='brief')S.briefSeen=true;render();return}
+  const retry=e.target.closest('[data-act="retry"]')
+  if(retry){
+    S.manual++
+    if(S.files['brief.json']){S.briefSeen=true}
+    S.stale=null;S.staleFiles=[]
+    log('me','点「重试」→ 重新载入')
+    render();return
+  }
+  const mv=e.target.closest('[data-view]')
+  if(mv){S.view=mv.dataset.view;render()}
+})
+$('#modeSeg').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return
+  const m=b.dataset.mode;S.log=[];fresh(m)
+  log('note',m==='now'?'现状：点 lead 按钮复现你遇到的问题':'方案 A3：同样的操作，看观察面的反应')
+  render()
+})
+$('#reset').addEventListener('click',()=>{const m=S.mode;fresh(m);log('info','已重置');render()})
+document.addEventListener('keydown',e=>{if(e.key==='Escape')toast('（示意）Esc 退出专注——不在本原型范围')})
+/* 引导场景按钮：按顺序点亮 */
+const SCEN=[['s1','补 report-v1.html','html'],['s2','（在读时）等 30s watch','brief'],['s3','补 brief.json','brief']]
+render()
+</script>
+</body>
+</html>

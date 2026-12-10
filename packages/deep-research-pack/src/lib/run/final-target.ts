@@ -662,16 +662,18 @@ function failureOf(body: ArtifactState): 'empty' | 'unreadable' | 'missing' {
  * @returns 相对 bundle 的文件名。
  */
 export function watchTargetOf(input: {
-  readonly view: 'brief' | 'reader' | 'audit' | 'draft'
+  readonly view: 'brief' | 'reader' | 'audit' | 'draft' | 'html'
   readonly body: ArtifactState
   readonly reader: ArtifactState
   readonly brief?: ArtifactState
   readonly audit: string
   readonly readerName: string | null
   readonly briefName?: string | null
+  readonly htmlName?: string | null
   readonly draft: string
 }): string {
   if (input.view === 'draft') return input.draft
+  if (input.view === 'html' && input.htmlName !== undefined && input.htmlName !== null) return input.htmlName
   if (input.view === 'brief' && input.brief === 'ok' && input.briefName !== undefined && input.briefName !== null) return input.briefName
   if (input.view === 'reader' && input.reader === 'ok' && input.readerName !== null) return input.readerName
   if (input.body === 'ok') return input.audit

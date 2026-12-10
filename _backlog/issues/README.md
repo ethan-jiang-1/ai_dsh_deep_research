@@ -6,6 +6,7 @@
 
 | 卡 | 状态 | 一句话 |
 |---|---|---|
+| [2026-12-10-v61-final-file-surfacing.md](2026-12-10-v61-final-file-surfacing.md) | 待落地 | V6.1 终稿文件面健壮化：final/ 文件全集即事实，补进的 HTML 版自动呈现 + 刷新语义分级 |---|
 
 已结卡见 [_archived/settled_issues](../_archived/settled_issues/README.md)。
 

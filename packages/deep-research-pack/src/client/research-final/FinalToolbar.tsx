@@ -17,7 +17,7 @@ import type { FinalNotice } from '../../lib/run/final-target.ts'
 import css from './ResearchFinalTab.module.css'
 import { useContainerWidth } from '../contract/useContainerWidth.ts'
 
-export type FinalToolbarView = 'brief' | 'reader' | 'audit' | 'draft' | 'claims'
+export type FinalToolbarView = 'brief' | 'reader' | 'audit' | 'draft' | 'claims' | 'html'
 
 const NOTICE_KEY = {
   readerEmpty: 'finalReaderEmptyFallback',
@@ -86,6 +86,9 @@ export interface FinalToolbarProps {
   readonly showingBrief?: boolean
   readonly showingReader: boolean
   readonly hasBrief?: boolean
+  /** V6.1：final/ 内存在 HTML 视图载体（report-vN.html 等）→ 工具栏出「HTML」入口。 */
+  readonly hasHtml?: boolean
+  readonly onOpenHtmlNewWindow?: () => void
   readonly hasReader: boolean
   readonly hasAudit: boolean
   readonly claimsCount: number
@@ -119,7 +122,7 @@ export function FinalToolbar(props: FinalToolbarProps): ReactNode {
     claimsCount, stateText, stateWarn, draftToggleLabel, isFullscreen, isCompactViewport = false,
     isFloating = false, showTocToggle, showClaimsTab = true, versions = 0, availableVersions,
     shownVersion = null, onSelectVersion, onChangeView, onToggleDraft, onToggleToc,
-    onOpenSplitStatus, onOpenProcess, onExportHtml, onToggleFullscreen, onEnterFocus, t,
+    onOpenSplitStatus, onOpenProcess, onExportHtml, onToggleFullscreen, onEnterFocus, hasHtml = false, onOpenHtmlNewWindow, t,
   } = props
   const versionOptions = availableVersions !== undefined
     ? availableVersions
@@ -129,13 +132,15 @@ export function FinalToolbar(props: FinalToolbarProps): ReactNode {
   const tocToggleVisible = showTocToggle ?? (!isFullscreen && view !== 'claims' && !showingBrief)
   const segmentedValue: FinalToolbarView = view === 'claims'
     ? 'claims'
-    : view === 'draft'
-      ? 'draft'
-      : showingBrief
-        ? 'brief'
-        : showingReader
-          ? 'reader'
-          : 'audit'
+    : view === 'html'
+      ? 'html'
+      : view === 'draft'
+        ? 'draft'
+        : showingBrief
+          ? 'brief'
+          : showingReader
+            ? 'reader'
+            : 'audit'
   const [toolbarEl, setToolbarEl] = useState<HTMLDivElement | null>(null)
   const toolbarWidth = useContainerWidth(toolbarEl)
   // BUG-758：1024 分屏下工具栏只剩 ~46px/段，EN 全称被裁；<720px 用短标签并保留全称 title。
@@ -151,6 +156,7 @@ export function FinalToolbar(props: FinalToolbarProps): ReactNode {
           value={segmentedValue}
           options={[
             ...(hasBrief ? [{ value: 'brief' as const, label: t('finalTabBrief') }] : []),
+            ...(hasHtml ? [{ value: 'html' as const, label: t('finalTabHtml') }] : []),
             { value: 'reader', label: narrowTabs ? t('finalTabReaderShort') : t('finalTabReader'), title: t('finalTabReader'), disabled: !hasReader },
             { value: 'audit', label: narrowTabs ? t('finalTabAuditShort') : t('finalTabAudit'), title: t('finalTabAudit'), disabled: !hasAudit },
             ...(showClaimsTab ? [{ value: 'claims' as const, label: narrowTabs ? t('finalTabClaimsShort') : claimsFull, title: claimsFull }] : []),
@@ -257,6 +263,16 @@ export function FinalToolbar(props: FinalToolbarProps): ReactNode {
         >
           <IconFullscreenOutlineRegular size={14} />
           <span>{t('finalFocusReading')}</span>
+        </Button>
+      )}
+      {view === 'html' && onOpenHtmlNewWindow !== undefined && (
+        <Button
+          variant="outline"
+          size="sm"
+          data-testid="final-html-new-window"
+          onClick={onOpenHtmlNewWindow}
+        >
+          {t('finalHtmlNewWindow')}
         </Button>
       )}
       <button type="button" className={css.linkButton} onClick={onOpenProcess}>
