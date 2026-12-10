@@ -167,6 +167,10 @@ test('BUG-436 readPolicyOf：全部 canonical 工件（含 protocol.json / topic
     if (name === 'plan.md') continue
     assert.equal(readPolicyOf(name), 'eof', `ARTIFACT_POLICY.${name} 必须与 EOF_NAME 同步`)
   }
+  // V6.1：final/*.html（lead 手写可视化成品，~600 行）也走 eof——单页行窗会截成 unreadable
+  assert.equal(readPolicyOf('final/report-v1.html'), 'eof', 'html 版必须整读（V6.1 final-file-surfacing）')
+  assert.equal(readPolicyOf('final/visual.html'), 'eof')
+  assert.ok(artifactPolicyOf('final/report-v1.html') !== null, 'html 必须登记在 artifactPolicyOf')
   // 真实 52 行模板协议经 40 行上限拦截源读取时，必须走 eof 页读而不被截断
   const tplPath = fileURLToPath(new URL('../../../../packages/deep-research-pack/content/templates/run/protocol.json', import.meta.url))
   const tplText = readFileSync(tplPath, 'utf8')

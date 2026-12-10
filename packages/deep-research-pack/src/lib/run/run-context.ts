@@ -101,7 +101,8 @@ const EOF_NAME = new RegExp(
   '^(?:question\\.md|leads\\.md|findings\\.md|topics\\.md|protocol\\.json|evidence\\/[^/]+\\.md|review\\.md|'
   + 'review\\/readiness\\.json|review\\/claims\\.json|review\\/verdicts-r[1-9]\\d*\\.json|claims\\.json|'
   + 'verdicts\\.json|delivered\\.json|final\\.md|final\\/v[1-9]\\d*\\.md|'
-  + 'final\\/readable(?:-v[1-9]\\d*)?\\.md|final\\/brief(?:-v[1-9]\\d*)?\\.json)$',
+  + 'final\\/readable(?:-v[1-9]\\d*)?\\.md|final\\/brief(?:-v[1-9]\\d*)?\\.json|'
+  + 'final\\/[A-Za-z0-9_.-]+\\.html)$',
 )
 /** run bundle slug 形态（与 bundle-bind 的 `drt_<slug>/` 词法一致）。 */
 /** run bundle slug 字符集（成文；binding/门/CLI 共用——BUG-135）。 */

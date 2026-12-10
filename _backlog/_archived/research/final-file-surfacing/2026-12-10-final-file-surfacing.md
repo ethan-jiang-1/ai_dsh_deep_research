@@ -36,7 +36,7 @@ toolbarText: "读者审计核查清单读者版 · v1分屏看状态专注阅读
 
 ### 2.1 视图映射白名单：`*.html` 不在模型里
 
-终稿页签的整套视图体系只认三类文件（[brief-status.ts](../../../packages/deep-research-pack/src/client/research-final/brief-status.ts)）：
+终稿页签的整套视图体系只认三类文件（[brief-status.ts](../../../../packages/deep-research-pack/src/client/research-final/brief-status.ts)）：
 
 - `loadFinalBundleArtifacts` 只读取 `target.audit`（vN.md）、`FINAL_NAME`（final.md）、`review.md`、readiness、`target.reader`（readable）、`resolvedBriefName`（brief*.json）、claims/verdicts——**没有 html 位**；
 - `finalTargetOf` / `briefTargetOf` / `finalVersionOf` 的文件名匹配闭集里没有 `*.html`；
@@ -44,7 +44,7 @@ toolbarText: "读者审计核查清单读者版 · v1分屏看状态专注阅读
 
 ### 2.2 刷新语义：在读用户只得到「重试」，且 token 被吞
 
-[ResearchFinalTab.tsx](../../../packages/deep-research-pack/src/client/research-final/ResearchFinalTab.tsx) 30s watch（`probeWatch` → `fetchWatchVersion`，盯 `primaryName` + `watchBriefName` 的 mtime）：
+[ResearchFinalTab.tsx](../../../../packages/deep-research-pack/src/client/research-final/ResearchFinalTab.tsx) 30s watch（`probeWatch` → `fetchWatchVersion`，盯 `primaryName` + `watchBriefName` 的 mtime）：
 
 ```
 if (visibleRef.current) { versionRef.current = token; setStale(true) }
@@ -58,7 +58,7 @@ else void load(controller.signal)
 
 ### 2.3 提示词不可懂
 
-stale 提示只说「内容已更新 · 重试」（[FinalStatusBanners](../../../packages/deep-research-pack/src/client/research-final/FinalStatusBanners.tsx)），不说**多了什么**。用户面对「终稿里为什么没有 HTML 版本」的疑问，无从知道答案藏在一条「重试」按钮后面。
+stale 提示只说「内容已更新 · 重试」（[FinalStatusBanners](../../../../packages/deep-research-pack/src/client/research-final/FinalStatusBanners.tsx)），不说**多了什么**。用户面对「终稿里为什么没有 HTML 版本」的疑问，无从知道答案藏在一条「重试」按钮后面。
 
 ## 3. 实测证据汇总
 

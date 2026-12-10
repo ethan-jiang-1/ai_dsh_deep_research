@@ -6,12 +6,12 @@
 
 | 卡 | 状态 | 一句话 |
 |---|---|---|
-| [2026-12-10-v61-final-file-surfacing.md](2026-12-10-v61-final-file-surfacing.md) | 待落地 | V6.1 终稿文件面健壮化：final/ 文件全集即事实，补进的 HTML 版自动呈现 + 刷新语义分级 |---|
 
 已结卡见 [_archived/settled_issues](../_archived/settled_issues/README.md)。
 
 ## 最近归档
 
+- 2026-12-10：[V6.1 终稿文件面健壮化](../_archived/settled_issues/2026-12-10-v61-final-file-surfacing.md)（Feature — final/ 文件全集即事实，补 HTML 自动呈现 + 刷新两级；去向 implemented — [V6.1 Note](../../notes/implemented/feature/2026-12-10-v61-final-file-surfacing.md)）
 - 2026-12-09：[V6.0 回来不费劲](../_archived/settled_issues/2026-12-09-v60-calm-return-experience.md)（Feature — 稳态阅读/收件台/推理脉络直达/不打断，四切片落地；去向 implemented — [V6.0 Note](../../notes/implemented/feature/2026-12-09-v60-calm-return-experience.md)）
 逐卡一行 = [_archived/settled_issues](../_archived/settled_issues/README.md)；研究证据 = [_archived/research](../_archived/research/README.md)。本区不维护第二份归档清单（重复清单必然漂移，见 [backlog 入口](../README.md)）。
 

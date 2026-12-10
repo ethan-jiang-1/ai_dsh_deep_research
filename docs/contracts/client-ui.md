@@ -55,7 +55,7 @@
 | 项目默认与按钮 | DefaultsPanel.tsx / DefaultsButton.tsx | 工作区项目默认面板（收归全局工作台「研究打法与偏好」）+ 条件显性 composer 胶囊（[project-research-defaults](../../notes/implemented/feature/2026-11-12-project-research-defaults.md)） | [§2.3](#cockpit-6) |
 | 全局研究工作台与方法库 | ResearchHubPanel.tsx / RunsView.tsx / MethodLibraryView.tsx | 全局两段式 Hub（全部研究智库 / 研究打法与偏好含 8 视角抽屉）+ Method Editor 写库队列 | [§2.4](#cockpit-7) |
 | 推理脉络（嵌入式图谱） | ResearchGraphTab.tsx / DagMap.tsx | 并入「研究状态」顶部 `进度与覆盖 ↔ 推理脉络` 切换的只读 SVG DAG、版本轨与追问预填 | [§2.5](#cockpit-8) |
-| 终稿精读台 | ResearchFinalTab.tsx / FinalToolbar.tsx / FinalStatusBanners.tsx / BriefView.tsx / CitationHoverLayer.tsx / StudioInspectorPane.tsx | 独立核查背书带 + 稀疏版本切换（`v1 → v2`）+ 带字「专注阅读」主动进入与 `← 返回`/Esc 单一退路（回到进入前位置）+ 150ms 悬停证据溯源 + 风险前置核查与退全屏补查闭环 | [§2.6](#cockpit-9) |
+| 终稿精读台 | ResearchFinalTab.tsx / FinalToolbar.tsx / FinalStatusBanners.tsx / BriefView.tsx / CitationHoverLayer.tsx / StudioInspectorPane.tsx | 独立核查背书带 + 稀疏版本切换（`v1 → v2`）+ 带字「专注阅读」主动进入与 `← 返回`/Esc 单一退路（回到进入前位置）+ `final/*.html` 视图（lead 手写可视化成品一等呈现：内嵌 sandbox 渲染 + 新窗打开）+ 150ms 悬停证据溯源 + 风险前置核查与退全屏补查闭环 | [§2.6](#cockpit-9) |
 | 证据卡阅读页签 | ResearchEvidenceTab.tsx | 认领 `evidence/*.md`，展示 8 字段与 Question List | [§2.6](#cockpit-9) |
 | Composer 指令流与快捷键 | research-commands.ts / research-triggers.tsx / research-shortcuts.ts | `/` 模糊命令弹窗、`@` 证据/计划引用胶囊与跨平台快捷键 | [§2.7](#cockpit-10) |
 | 浏览器 RunSource 适配器 | run-source-browser.ts | `workspaceFiles` → `RunSource`（含工作区 `root`、区分 missing 与 unreadable） | [§2.7](#cockpit-10) |
@@ -113,7 +113,7 @@
 ### 2.6 终稿精读台与证据卡阅读页签
 
 - `ResearchFinalTab.tsx` 认领 `drt_<slug>/` 终稿地址族（`final.md`、`final/vN.md`、`final/readable*.md`、`final/brief*.json`，由 `final-target.ts` 严格过滤），顶部由 `FinalStatusBanners.tsx` 呈现独立核查背书带（`endorsementSummaryOf` 仅在 `claims` 与 `verdicts` 均 `ok` 时渲染，含一键跳转风险主张）与单条工具栏 `FinalToolbar.tsx`（左：`SegmentedControl` 切换 **简报 / 读者版 / 审计版 / 核查清单** 与基于实际存在版本的稀疏切换器 `v1 → v2`；右：目录开关、分屏审阅、独立 HTML 导出、全屏态 `← 返回对话分屏` 与全屏切换）。存在合法 `final/brief*.json` 时默认打开 `BriefView.tsx` 并支持离线独立 HTML 导出（`deck-html.ts`）。
-- **稳态阅读与用户主权（V6.0）**：任何入口打开已交付报告 = 右栏并排显示，布局纹丝不动（V5.5 的「点击即整屏」与 `maybeAutoFullscreen` 已退役）；宽幕三栏精读由用户点终稿工具栏「专注阅读」主动进入，退路唯一（「返回」或 Esc，回到进入前的滚动位置；宿主自带图标与之一致）；终稿「过程」直达 `研究状态 › 推理脉络`；HITL 挂起到达不打断（侧栏 HITL 卡 + 右栏胶囊 + 全屏阅读时终稿顶部一条提示，`avoidFullscreenOcclusion` 仅响应用户主动打开）；首屏收件台「你不在的这几天」给出 等你决定 / 新报告（brief 一句话结论，已读落本地）/ 还在跑 三组，全空不渲染。落地 = [V6.0 Note](../../notes/implemented/feature/2026-12-09-v60-calm-return-experience.md)，取代 V5.5 铁律 1/3 的自动整屏默认（铁律 2 让路保留为提示形态）。
+- **稳态阅读与用户主权（V6.0 / 文件面健壮化 V6.1）**：`final/` 文件全集 = 终稿页签的唯一事实——视图按文件类型自动映射，交付后补进的 html/brief/新版本自动出现（类型级变化在读也不吞）；已有文件修订走带文件名的提示（`finalStaleFiles`）。任何入口打开已交付报告 = 右栏并排显示，布局纹丝不动（V5.5 的「点击即整屏」与 `maybeAutoFullscreen` 已退役）；宽幕三栏精读由用户点终稿工具栏「专注阅读」主动进入，退路唯一（「返回」或 Esc，回到进入前的滚动位置；宿主自带图标与之一致）；终稿「过程」直达 `研究状态 › 推理脉络`；HITL 挂起到达不打断（侧栏 HITL 卡 + 右栏胶囊 + 全屏阅读时终稿顶部一条提示，`avoidFullscreenOcclusion` 仅响应用户主动打开）；首屏收件台「你不在的这几天」给出 摘要形态（等你决定全保留；新报告只展示最新 1 张带 brief 一句话结论 + 计数行；还在跑一行计数——完整清单住左栏），全空不渲染。落地 = [V6.0 Note](../../notes/implemented/feature/2026-12-09-v60-calm-return-experience.md) + [V6.1 Note](../../notes/implemented/feature/2026-12-10-v61-final-file-surfacing.md)（文件面健壮化），取代 V5.5 铁律 1/3 的自动整屏默认（铁律 2 让路保留为提示形态）。
 - **150ms 悬停溯源与风险前置补查闭环**：经内存 `citation-linkify.ts` 与 `CitationHoverLayer.tsx` 悬停/聚焦 `[来源: evidence/xx.md]` 预览质量、层级与摘录；`ClaimsAuditView.tsx` 在存在风险主张时默认优先激活「仅看风险」筛选（不覆写用户手动切换）、表层隐藏裸 `claimId` 与原始路径（保留在悬停与审计底稿），并为每条风险主张直配「针对此缺口发起 v2 补查 →」（经 `useDraftPrefill` 与 `BUG-654` 退出全屏守卫回填左侧真实原生输入框，绝不自造假输入框或越权自动发送）。
 - 页脚 `FinalFollowupFooter` 从「下一版优先项」生成点击预填按钮（经 `inputActions.insertText` 不自动发送），守住只读观察边界。
 

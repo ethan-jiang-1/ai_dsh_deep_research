@@ -256,6 +256,9 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
     setBriefDoc(result.briefDoc); setClaimsSummary(result.claimsSummary)
     setHtmlViews(result.htmlViews)
     setHtmlView(result.htmlName !== null && result.htmlText !== null ? { name: result.htmlName, text: result.htmlText } : null)
+    if (result.htmlViews.length > 0 && result.htmlState !== 'ok') {
+      reportClientSoftError('final-html-state', new Error(`htmlViews=${result.htmlViews.length} name=${result.htmlName ?? '-'} state=${result.htmlState}`))
+    }
     setSigRef.current = result.viewSetSignature
     setReaderName(result.readerName); setBriefName(result.briefName); setShownVersion(result.shownVersion)
     setFallback(result.fallback); setVersions(result.latest)

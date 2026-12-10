@@ -1,22 +1,24 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-10
 ---
 
 # 推敲：V6.1 终稿文件面健壮化——final/ 文件全集即事实，交付后补的 HTML 版要能呈现
 
-> 立卡：2026-12-10 ｜ 状态：待落地 ｜ 类型：Feature ｜ 结论倾向：现在做（A3 类型级自动发现 + 内容级带文件名提示 + HTML 内嵌视图；A4 产出纪律并行） ｜ 可关闭：否
-> 去向：implemented — `notes/implemented/feature/2026-12-10-v61-final-file-surfacing.md`（技术验收：agent；业务验收：用户）
+**落地记录（2026-12-10）**：R1–R3 一次提交完成（`50eae9ed`）；双策略表登记（ARTIFACT_POLICY + EOF_NAME，一致性循环钉住）+ [html-views.ts](../../../packages/deep-research-pack/src/client/research-final/html-views.ts) 纯函数 + 终稿 HTML 视图 + 刷新两级。真机走查 4/4（无头 Chrome × GREEN 通道 × 赛默飞真实 bundle）：A1 交付时已有 html → 打开即见入口；A2 走查中向活体 bundle 补写 report-v2.html → 35s 内视图集合自动重载；A3 touch v1.md → 横幅「final/ 有更新：final/v1.md —— 重试载入最新」；A4 内嵌 srcDoc 29,966 字节 sandbox 渲染。全量 `pnpm test` 397/397、`pnpm verify`、`export-dist` 全绿。
+
+> 立卡：2026-12-10 ｜ 状态：已结 ｜ 类型：Feature ｜ 结论倾向：现在做（A3 类型级自动发现 + 内容级带文件名提示 + HTML 内嵌视图；A4 产出纪律并行） ｜ 可关闭：是
+> 去向：implemented — [notes/implemented/feature/2026-12-10-v61-final-file-surfacing.md](../../../notes/implemented/feature/2026-12-10-v61-final-file-surfacing.md)（技术验收：agent；业务验收：用户）
 
 **问题与期望结果：** lead 交付后往 `final/` 补文件（赛默飞 run：手写 `report-v1.html`），终稿页签看不到 HTML 版（用户实机截图 +「终稿里面为什么没有 HTML 版本？」）。研究（[final-file-surfacing](../research/final-file-surfacing/README.md)）证实三层缺陷叠加：①视图映射白名单无 html 位；②在读用户对文件增补只得到一条不可懂的「重试」（token 被吞、不自动重载）；③提示不说变化内容。期望：**`final/` 文件全集 = 终稿页签的唯一事实**——按文件类型自动呈现视图，交付后补的文件能出现，刷新语义对正在读的人健壮。
 
 **当前情况（已确定，带锚点）：**
 
-- 视图白名单：[brief-status.ts](../../packages/deep-research-pack/src/client/research-final/brief-status.ts) `loadFinalBundleArtifacts` 只读 audit/readable/brief/claims——无 html 位；`finalVersionOf`/`briefTargetOf` 文件名闭集无 html。
-- 刷新语义：[ResearchFinalTab.tsx](../../packages/deep-research-pack/src/client/research-final/ResearchFinalTab.tsx) 30s `probeWatch` → visible 时 `setStale(true)` 且 token 被吞（不自动 load）；`watchBriefName = resolvedBriefName ?? expectedBriefNameOf(version)` 兜底盯 brief——brief 补上能被探到，坏的只是提示。
+- 视图白名单：[brief-status.ts](../../../packages/deep-research-pack/src/client/research-final/brief-status.ts) `loadFinalBundleArtifacts` 只读 audit/readable/brief/claims——无 html 位；`finalVersionOf`/`briefTargetOf` 文件名闭集无 html。
+- 刷新语义：[ResearchFinalTab.tsx](../../../packages/deep-research-pack/src/client/research-final/ResearchFinalTab.tsx) 30s `probeWatch` → visible 时 `setStale(true)` 且 token 被吞（不自动 load）；`watchBriefName = resolvedBriefName ?? expectedBriefNameOf(version)` 兜底盯 brief——brief 补上能被探到，坏的只是提示。
 - brief.json 管道健康：赛默飞 brief 实测 `parseBriefDocument` OK；补 brief 后点一次「重试」即出简报——但用户不知道。
 - 实机取证（无头 Chrome dump）：`hasBriefSeg=false`、`staleBar=true`、html 无任何视图/监听。
-- artifact 语义的正本 = [artifact-read.ts](../../packages/deep-research-pack/src/lib/run/artifact-read.ts) `ARTIFACT_POLICY`（未登记名 → fail-loud invalid）——新类型必须在此登记。
+- artifact 语义的正本 = [artifact-read.ts](../../../packages/deep-research-pack/src/lib/run/artifact-read.ts) `ARTIFACT_POLICY`（未登记名 → fail-loud invalid）——新类型必须在此登记。
 
 **Owner 决定（2026-12-10，用户授权按 Owner 判断推进）：**
 
