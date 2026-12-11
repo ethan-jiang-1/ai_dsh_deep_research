@@ -405,6 +405,35 @@ cat <<'STEPS'
 ───────────────────────────────────────────────────────────────────
 STEPS
 
+# 启动模式元数据：web 起来之前原子落盘，run-driver 复用前对账。写失败则不起 web
+# （不 || true——模式没记下来就复用 = inspector/普通串台）。谓词与 devLaunchFlagsOf 相同：只有字面量 1 为开。
+workspace_canon="$WORKSPACE"
+if [ -d "$WORKSPACE" ]; then
+  workspace_canon="$(cd "$WORKSPACE" && pwd -P)"
+fi
+inspector_on=0
+mcp_on=0
+diag_on=0
+if [ "${DSH_DEV_INSPECTOR:-0}" = "1" ]; then inspector_on=1; fi
+if [ "${MCP_PLAYWRIGHT:-1}" = "1" ]; then mcp_on=1; fi
+if [ "${DSH_DEV_DIAG:-1}" = "1" ]; then diag_on=1; fi
+node --input-type=module -e '
+  import { writeJsonAtomic } from "./checks/lib/channel/channel-cache.ts";
+  const [file, profile, port, workspace, inspector, mcp, diag] = process.argv.slice(1);
+  const portNum = Number(port);
+  if (!Number.isInteger(portNum)) throw new Error(`channel-meta: bad port ${port}`);
+  writeJsonAtomic(file, {
+    schemaVersion: 1,
+    profile,
+    port: portNum,
+    workspace,
+    inspector: inspector === "1",
+    mcp: mcp === "1",
+    diag: diag === "1",
+    startedAt: new Date().toISOString(),
+  });
+' "$STATE_DIR/channel-meta.json" "$PROFILE" "$PORT" "$workspace_canon" "$inspector_on" "$mcp_on" "$diag_on"
+
 echo "boot-run: boot web（profile=${PROFILE}，端口 ${PORT}；Ctrl-C 停止）…"
 echo "boot-run: runtime = ${DSH_BOOT_LABEL}"
 # LLM 流 socket 隔离（用户指令 2026-10-13：LLM 流式请求走一次性连接不复用——上游边缘对

@@ -22,6 +22,7 @@
 | analyze | `checks/lib/analyze/unconsumed-evidence` | `tests/run/analyze/unconsumed-evidence.spec.ts` |
 | channel | `checks/lib/channel/ask-drive` | `tests/run/channel/ask-drive.spec.ts` |
 | channel | `checks/lib/channel/channel-cache` | `tests/run/channel/channel-cache.spec.ts`<br>`tests/run/channel/run-driver-contract.spec.ts` |
+| channel | `checks/lib/channel/channel-reuse` | `tests/run/channel/run-driver-contract.spec.ts` |
 | channel | `checks/lib/channel/dev-blackbox` | `tests/run/channel/dev-blackbox.spec.ts` |
 | channel | `checks/lib/channel/hitl-card-driver` | `tests/run/channel/ask-drive.spec.ts` |
 | channel | `checks/lib/channel/inject-reconcile` | `tests/run/channel/inject-reconcile.spec.ts` |

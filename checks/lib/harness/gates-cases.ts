@@ -1113,6 +1113,35 @@ export const CASES = [
       .replace(/^\s*"@deepseek-ai\/dsh-client-ui-slots",?\n/m, '')
       writeFileSync(p, next)
     } },
+  // pack-deps 实验包资格：副本里的 vendor/dsh 是空 gitlink，门禁对此只 note 不红。
+  // 注入 = 写上 package.json 让扫描生效，并把未豁免包同时登记进 peer（闭包层保持绿），
+  // 这样变红只能来自实验包资格层，而不是「漏了 peer」。
+  { id: 'pack-deps-unapproved-experimental', gate: 'pack-deps', mutate: (dir: string) => {
+    const exp = join(dir, 'vendor', 'dsh', 'packages', 'experimental')
+    mkdirSync(exp, { recursive: true })
+    writeFileSync(join(dir, 'vendor', 'dsh', 'package.json'), '{"name":"dsh"}\n')
+    const names = [
+      '@deepseek-ai/dsh-tool-session-query',
+      '@deepseek-ai/dsh-cua',
+      ...Array.from({ length: 19 }, (_, i) => `@deepseek-ai/dsh-experimental-filler-${i}`),
+    ]
+    for (const name of names) {
+      const slug = name.split('/')[1] ?? name
+      mkdirSync(join(exp, slug), { recursive: true })
+      writeFileSync(join(exp, slug, 'package.json'), `{"name":"${name}"}\n`)
+    }
+    const pkgPath = join(dir, 'packages', 'deep-research-pack', 'package.json')
+    const parsed: unknown = JSON.parse(readFileSync(pkgPath, 'utf8'))
+    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('package.json 不是对象')
+    const pkg = parsed as { peerDependencies?: Record<string, string> }
+    const peers = pkg.peerDependencies ?? {}
+    const range = peers['@deepseek-ai/dsh-tool-session-query']
+    if (typeof range !== 'string') throw new Error('session-query peer 缺席，无法照抄版本范围')
+    peers['@deepseek-ai/dsh-cua'] = range
+    pkg.peerDependencies = peers
+    writeFileSync(pkgPath, `${JSON.stringify(pkg, null, 2)}\n`)
+    appendFileSync(join(dir, 'packages', 'deep-research-pack', 'src', 'index.ts'), "\nimport '@deepseek-ai/dsh-cua'\n")
+  } },
   // overlay-fresh 防空（2026-12-09）：生成物被清空 = 渲染器与盘面同时空 → 旧版 `--check` 会假绿。
   { id: 'overlay-fresh-corpus-empty', gate: 'overlay-fresh', mutate: (dir: string) => {
     writeFileSync(join(dir, 'tools', 'record', 'research.overlay.yml'), '')

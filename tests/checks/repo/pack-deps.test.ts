@@ -12,8 +12,9 @@ import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import {
-  clientInjectIssues, declaredNamesOf, dynamicImportsOf, externalImportsOf, forwardDepIssues, HOST_ROW_PEERS,
-  hostRowIssues, packageNameOf, packDepsIssues, peerRangeIssues, requiresOf, runtimeExternalImportsOf,
+  APPROVED_EXPERIMENTAL_PEERS, clientInjectIssues, declaredNamesOf, dynamicImportsOf, experimentalImportNames,
+  experimentalPackageIssues, externalImportsOf, forwardDepIssues, HOST_ROW_PEERS, hostRowIssues,
+  manifestDependencyNames, packageNameOf, packDepsIssues, peerRangeIssues, requiresOf, runtimeExternalImportsOf,
   sourcePackDepsIssues, unusedPeerIssues,
 } from '../../../checks/lib/repo/pack-deps.ts'
 
@@ -185,4 +186,105 @@ test('runtimeExternalImportsOf 边界：export type 不跨语句吞下一行 imp
     "const load = () => import('@deepseek-ai/unlisted-dynamic').then((m) => m.default)",
   ].join('\n')
   assert.deepEqual(runtimeImportsOf(case4).map(r => r.name), ['@deepseek-ai/unlisted-dynamic'])
+})
+
+const SESSION_QUERY = '@deepseek-ai/dsh-tool-session-query'
+const experimentalCorpus = (...extra: string[]): string[] => [
+  SESSION_QUERY,
+  ...Array.from({ length: 19 }, (_, i) => `@deepseek-ai/dsh-experimental-filler-${i}`),
+  ...extra,
+]
+const sessionHit = { file: 'packages/deep-research-pack/package.json', name: SESSION_QUERY }
+
+test('实验包抽取：注释与字符串零误报；子路径 / require / 动态 import 归到包名', () => {
+  const src = [
+    "// import '@deepseek-ai/dsh-cua'",
+    'export const LEGACY_TEAM_LAYER = \'@deepseek-ai/dsh-experimental-agent-team-profile\'',
+    "const note = '@deepseek-ai/dsh-tool-ralph'",
+    "import '@deepseek-ai/dsh-cua/side'",
+    "const hook = require('@deepseek-ai/dsh-webhook')",
+    "const load = () => import('@deepseek-ai/dsh-tool-ralph/sub')",
+    "import type {} from '@deepseek-ai/dsh-session-query'",
+  ].join('\n')
+  assert.deepEqual(experimentalImportNames(src), [
+    '@deepseek-ai/dsh-cua',
+    '@deepseek-ai/dsh-webhook',
+    '@deepseek-ai/dsh-tool-ralph',
+  ])
+})
+
+test('实验包 YAML / manifest：行注释与 description、scripts 不进命中；依赖键与 inject 进', () => {
+  const yaml = [
+    "# name: '@deepseek-ai/dsh-cua'",
+    '  - id: tool-ralph',
+    "    name: '@deepseek-ai/dsh-tool-ralph'",
+    '    group: true  # 行内注释 @deepseek-ai/dsh-cua 不算声明',
+  ].join('\n')
+  assert.deepEqual([...declaredNamesOf(yaml)], ['@deepseek-ai/dsh-tool-ralph'])
+  const names = manifestDependencyNames({
+    description: 'mentions @deepseek-ai/dsh-webhook',
+    scripts: { test: "node -e \"require('@deepseek-ai/dsh-tool-ralph')\"" },
+    dependencies: { '@deepseek-ai/dsh-cua/side': '1.0.0' },
+    dsh: { client: { inject: ['@deepseek-ai/dsh-tool-ralph'] } },
+  })
+  assert.deepEqual(names, ['@deepseek-ai/dsh-cua', '@deepseek-ai/dsh-tool-ralph'])
+})
+
+test('实验包资格：空语料、坏 package.json、豁免腐烂、未审批泄漏都红；已采纳且在用则绿', () => {
+  assert.equal(Object.keys(APPROVED_EXPERIMENTAL_PEERS).join(','), SESSION_QUERY)
+  assert.ok(APPROVED_EXPERIMENTAL_PEERS[SESSION_QUERY].trim() !== '')
+
+  const empty = experimentalPackageIssues({ experimentalNames: [], hits: [sessionHit] })
+  assert.ok(empty.some(issue => issue.includes('事实源过小')), JSON.stringify(empty))
+  assert.ok(empty.some(issue => issue.includes('已不在 vendor 实验目录')), JSON.stringify(empty))
+
+  const broken = experimentalPackageIssues({
+    experimentalNames: experimentalCorpus(),
+    hits: [sessionHit],
+    unreadable: ['vendor/dsh/packages/experimental/dsh-cua/package.json'],
+  })
+  assert.deepEqual(broken, ['实验包 package.json 不可读或无合法 name：vendor/dsh/packages/experimental/dsh-cua/package.json'])
+
+  const unused = experimentalPackageIssues({
+    experimentalNames: experimentalCorpus(),
+    hits: [{ file: 'packages/deep-research-pack/package.json', name: 'react' }],
+  })
+  assert.ok(unused.some(issue => issue.includes('已不被发行包引用')), JSON.stringify(unused))
+
+  const graduated = experimentalPackageIssues({
+    experimentalNames: experimentalCorpus().filter(name => name !== SESSION_QUERY).concat('@deepseek-ai/dsh-experimental-filler-extra'),
+    hits: [sessionHit],
+  })
+  assert.ok(graduated.some(issue => issue.includes('已不在 vendor 实验目录')), JSON.stringify(graduated))
+
+  const blankReason = experimentalPackageIssues({
+    experimentalNames: experimentalCorpus('@deepseek-ai/dsh-cua'),
+    hits: [sessionHit, { file: 'a.ts', name: '@deepseek-ai/dsh-cua' }],
+    approved: { [SESSION_QUERY]: '   ', '@deepseek-ai/dsh-cua': '' },
+  })
+  assert.ok(blankReason.filter(issue => issue.includes('缺理由')).length === 2, JSON.stringify(blankReason))
+
+  const leaked = experimentalPackageIssues({
+    experimentalNames: experimentalCorpus('@deepseek-ai/dsh-cua', '@deepseek-ai/dsh-tool-ralph'),
+    hits: [
+      sessionHit,
+      { file: 'packages/deep-research-pack/src/index.ts', name: '@deepseek-ai/dsh-cua' },
+      { file: 'packages/deep-research-pack/presets/lead.patch.yml', name: '@deepseek-ai/dsh-tool-ralph' },
+      { file: 'packages/deep-research-pack/src/index.ts', name: '@deepseek-ai/dsh-cua' },
+    ],
+  })
+  assert.deepEqual(leaked, [
+    '未审批实验包「@deepseek-ai/dsh-cua」出现在 packages/deep-research-pack/src/index.ts',
+    '未审批实验包「@deepseek-ai/dsh-tool-ralph」出现在 packages/deep-research-pack/presets/lead.patch.yml',
+  ])
+
+  const clean = experimentalPackageIssues({
+    experimentalNames: experimentalCorpus(),
+    hits: [
+      sessionHit,
+      { file: 'packages/deep-research-pack/presets/lead.patch.yml', name: SESSION_QUERY },
+      { file: 'packages/deep-research-pack/src/index.ts', name: '@deepseek-ai/dsh-session-query' },
+    ],
+  })
+  assert.deepEqual(clean, [])
 })

@@ -1,0 +1,730 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>原型 · V6.2 · 在 V6.1 上调研究打法与偏好</title>
+<style>
+  :root {
+    --dsw-alias-bg-base: #f5f5f7;
+    --dsw-alias-bg-layer-1: #fff;
+    --dsw-alias-bg-layer-2: #f7f7f8;
+    --dsw-alias-label-primary: #1c1c1e;
+    --dsw-alias-label-secondary: #6e6e73;
+    --dsw-alias-label-tertiary: #8e8e93;
+    --dsw-alias-border-l1: #ececef;
+    --dsw-alias-border-l2: #e3e3e8;
+    --dsw-alias-brand-primary: #1c1c1e;
+    --dsw-alias-state-business-primary: #0b6b4a;
+    --dsw-radius-sm: 6px;
+    --dsw-radius-md: 10px;
+    --sidebar: 248px;
+    color-scheme: light;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Segoe UI", sans-serif;
+    color: var(--dsw-alias-label-primary);
+    background: var(--dsw-alias-bg-base);
+    font-size: 13px;
+    line-height: 1.45;
+  }
+  button, select { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  .app { display: flex; height: 100%; min-height: 0; }
+  .side {
+    width: var(--sidebar);
+    flex: 0 0 var(--sidebar);
+    background: var(--dsw-alias-bg-layer-2);
+    border-right: 0.5px solid var(--dsw-alias-border-l2);
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .sideHead { padding: 14px 14px 8px; display: flex; align-items: center; gap: 8px; }
+  .mark {
+    width: 22px; height: 22px; border-radius: 6px;
+    background: var(--dsw-alias-brand-primary); color: #fff;
+    display: grid; place-items: center; font-size: 11px; font-weight: 650;
+  }
+  .sideName { font-size: 13px; font-weight: 600; }
+  .ws {
+    margin: 0 12px 10px;
+    padding: 7px 10px;
+    border-radius: var(--dsw-radius-sm);
+    border: 0.5px solid var(--dsw-alias-border-l2);
+    background: var(--dsw-alias-bg-layer-1);
+    color: var(--dsw-alias-label-secondary);
+    font-size: 11.5px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .navBtn {
+    margin: 0 12px 8px;
+    text-align: left;
+    border: 0.5px solid var(--dsw-alias-border-l2);
+    background: var(--dsw-alias-bg-layer-1);
+    border-radius: var(--dsw-radius-sm);
+    padding: 8px 10px;
+    font-weight: 600;
+  }
+  .navBtn[aria-current="true"] {
+    border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 40%, transparent);
+    background: color-mix(in srgb, var(--dsw-alias-brand-primary) 6%, white);
+  }
+  .sideList { padding: 4px 8px; overflow: auto; }
+  .row {
+    padding: 7px 8px; border-radius: 7px; color: var(--dsw-alias-label-primary);
+  }
+  .row small { display: block; color: var(--dsw-alias-label-tertiary); font-size: 11px; }
+  .hub {
+    flex: 1; min-width: 0; min-height: 0;
+    display: flex; flex-direction: column;
+    background: var(--dsw-alias-bg-layer-1);
+  }
+  .header {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 14px 20px 12px; border-bottom: 0.5px solid var(--dsw-alias-border-l2);
+  }
+  .brandGroup { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .title { margin: 0; font-size: 15px; font-weight: 600; line-height: 1.3; }
+  .subtitle, .scope { margin: 0; font-size: 12px; color: var(--dsw-alias-label-secondary); }
+  .scope { margin-top: 2px; }
+  .actions { display: flex; gap: 8px; }
+  .btn {
+    height: 28px; padding: 0 10px; border-radius: 7px;
+    border: 0.5px solid var(--dsw-alias-border-l2);
+    background: var(--dsw-alias-bg-layer-1);
+  }
+  .btnPrimary {
+    height: 28px; padding: 0 10px; border-radius: 7px;
+    border: 0.5px solid var(--dsw-alias-brand-primary);
+    background: var(--dsw-alias-brand-primary); color: #fff;
+  }
+  .tabsBar {
+    padding: 10px 20px 8px;
+    border-bottom: 0.5px solid var(--dsw-alias-border-l2);
+  }
+  .seg { display: inline-flex; padding: 2px; border-radius: 8px; background: var(--dsw-alias-bg-layer-2); }
+  .seg button {
+    border: 0; background: transparent; padding: 5px 12px; border-radius: 6px; color: var(--dsw-alias-label-secondary);
+  }
+  .seg button[aria-selected="true"], .seg button[aria-pressed="true"] {
+    background: var(--dsw-alias-bg-layer-1);
+    color: var(--dsw-alias-label-primary);
+    box-shadow: 0 0 0 0.5px var(--dsw-alias-border-l2);
+  }
+  .methodsBody, .panelBody {
+    flex: 1; min-height: 0; overflow: auto;
+  }
+  .methodsBody { display: flex; flex-direction: column; gap: 12px; padding: 16px 20px 28px; }
+  .row { width: 100%; text-align: left; border: 0; background: transparent; }
+  .row[aria-current="true"] { background: var(--dsw-alias-bg-layer-1); }
+  .say {
+    border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-md);
+    padding: 14px 16px;
+  }
+  .say h2 { margin: 0 0 4px; font-size: 16px; }
+  .say label { display: block; margin: 12px 0 6px; color: var(--dsw-alias-label-secondary); }
+  .say textarea {
+    width: 100%; min-height: 72px; border-radius: 8px; border: 0.5px solid var(--dsw-alias-border-l2);
+    padding: 10px 12px; font: inherit; resize: vertical;
+  }
+  .say .actions { margin-top: 10px; }
+  .chain {
+    border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-md); padding: 4px 16px 8px;
+  }
+  .banner { border-radius: 8px; padding: 10px 12px; margin: 12px 0; }
+  .banner.ok { background: #f1faf4; }
+  .banner.ask { background: #fff8f0; }
+  .banner.no { background: var(--dsw-alias-bg-layer-2); }
+  .nail { padding: 10px 0; border-top: 0.5px solid var(--dsw-alias-border-l1); }
+  .nail b { display: block; font-size: 12px; }
+  .nail p { margin: 2px 0 0; }
+  .quiet { color: var(--dsw-alias-label-secondary); padding: 10px 0; border-top: 0.5px solid var(--dsw-alias-border-l1); }
+  .panelBody { padding: 16px 20px 88px; }
+  .defaults {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 8px 18px;
+    padding-bottom: 4px;
+  }
+  .field { display: grid; grid-template-columns: 72px 1fr; gap: 8px; align-items: center; min-width: 0; }
+  .field label { color: var(--dsw-alias-label-secondary); font-size: 12px; }
+  .field select, .fake {
+    width: 100%; height: 28px; border-radius: 7px;
+    border: 0.5px solid var(--dsw-alias-border-l2);
+    background: var(--dsw-alias-bg-layer-1); padding: 0 8px;
+  }
+  .fake { display: flex; align-items: center; justify-content: space-between; color: var(--dsw-alias-label-secondary); }
+  .linkish { border: 0; background: none; color: var(--dsw-alias-label-primary); padding: 0; font-size: 12px; }
+  .foot { grid-column: 1 / -1; color: var(--dsw-alias-label-tertiary); font-size: 11.5px; }
+  .library {
+    flex: 1 0 380px; min-height: 380px;
+    display: flex; flex-direction: column;
+    border-radius: var(--dsw-radius-md);
+    border: 0.5px solid var(--dsw-alias-border-l2);
+    overflow: hidden;
+  }
+  .libHead {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    padding: 10px 14px; border-bottom: 0.5px solid var(--dsw-alias-border-l1);
+  }
+  .libHead strong { font-size: 14px; }
+  .composer { padding: 12px 16px 8px; border-bottom: 0.5px solid var(--dsw-alias-border-l1); }
+  .composer .lead { margin: 0; }
+  .composer label { display: block; margin: 8px 0 6px; color: var(--dsw-alias-label-secondary); font-size: 12px; }
+  .composer textarea {
+    width: 100%; min-height: 64px; border-radius: 8px; border: 0.5px solid var(--dsw-alias-border-l2);
+    padding: 10px 12px; font: inherit; resize: vertical; background: var(--dsw-alias-bg-layer-1);
+  }
+  .points { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .point {
+    font-size: 12px; line-height: 1.3; padding: 3px 8px; border-radius: 999px;
+    background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-secondary);
+  }
+  .point.on { background: #f1faf4; color: var(--dsw-alias-label-primary); }
+  .point.held { background: #fff8f0; color: var(--dsw-alias-label-primary); }
+  .muted { color: var(--dsw-alias-label-secondary); font-size: 11.5px; }
+  .spacer { flex: 1; }
+  .libBody { display: grid; grid-template-columns: 240px 1fr; min-height: 0; flex: 1; }
+  .list { border-right: 0.5px solid var(--dsw-alias-border-l1); overflow: auto; padding: 6px; }
+  .item {
+    width: 100%; text-align: left; border: 0; background: transparent;
+    border-radius: 7px; padding: 8px; display: grid; gap: 2px;
+  }
+  .item[aria-current="true"] { background: var(--dsw-alias-bg-layer-2); }
+  .item b { font-weight: 600; }
+  .tag {
+    display: inline-flex; align-items: center; height: 18px; padding: 0 6px;
+    border-radius: 999px; border: 0.5px solid var(--dsw-alias-border-l2);
+    color: var(--dsw-alias-label-secondary); font-size: 11px;
+  }
+  .detail { padding: 14px 16px; overflow: auto; }
+  .detail h2 { margin: 0 0 4px; font-size: 15px; }
+  .sections { display: grid; gap: 8px; margin-top: 12px; }
+  .sec {
+    border: 0.5px solid var(--dsw-alias-border-l2); border-radius: 8px; padding: 8px 10px;
+  }
+  .sec b { display: block; font-size: 12px; margin-bottom: 2px; }
+  .drawer {
+    border-radius: var(--dsw-radius-md);
+    border: 0.5px solid var(--dsw-alias-border-l2);
+    padding: 10px 14px;
+  }
+  .drawer summary { cursor: pointer; list-style: none; }
+  .drawer summary::-webkit-details-marker { display: none; }
+  .sumTitle { display: block; font-size: 13px; font-weight: 600; }
+  .sumHint { display: block; font-size: 11.5px; color: var(--dsw-alias-label-secondary); margin-top: 2px; }
+  .drawerBody { margin-top: 12px; display: grid; grid-template-columns: 260px 1fr; gap: 10px; }
+  .path {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11.5px; color: var(--dsw-alias-label-secondary); margin-bottom: 8px;
+  }
+  .skillBody {
+    margin: 0; white-space: pre-wrap;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12px; line-height: 1.55;
+    background: var(--dsw-alias-bg-layer-2);
+    border-radius: 8px; padding: 10px 12px;
+  }
+  .runs { display: grid; gap: 8px; }
+  .run {
+    display: flex; justify-content: space-between; gap: 12px;
+    padding: 12px 14px; border-radius: var(--dsw-radius-md);
+    border: 0.5px solid var(--dsw-alias-border-l2);
+  }
+  .lead { margin: 0; font-size: 13px; }
+  .stack { display: grid; gap: 8px; }
+  .choice, .card, .lever {
+    text-align: left; border: 0.5px solid var(--dsw-alias-border-l2);
+    background: var(--dsw-alias-bg-layer-1); border-radius: 8px; padding: 10px 12px;
+  }
+  .choice[aria-pressed="true"], .card[aria-pressed="true"], .lever[aria-pressed="true"] {
+    border-color: var(--dsw-alias-brand-primary);
+    background: var(--dsw-alias-bg-layer-2);
+  }
+  .choice b, .card b, .lever b { display: block; font-weight: 600; margin-bottom: 2px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .readback {
+    border-radius: 8px; padding: 10px 12px;
+    background: var(--dsw-alias-bg-layer-2);
+    border: 0.5px solid var(--dsw-alias-border-l2);
+  }
+  .readback.warn { border-color: #a15c12; background: #fff8f0; }
+  .ask label { display: block; font-size: 12px; color: var(--dsw-alias-label-secondary); margin: 10px 0 4px; }
+  .ask input {
+    width: 100%; height: 32px; border-radius: 7px; border: 0.5px solid var(--dsw-alias-border-l2);
+    padding: 0 8px; font: inherit;
+  }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .chip {
+    height: 26px; padding: 0 8px; border-radius: 999px;
+    border: 0.5px solid var(--dsw-alias-border-l2); background: transparent;
+  }
+  .chip[aria-pressed="true"] { background: var(--dsw-alias-brand-primary); color: #fff; border-color: transparent; }
+  .memo {
+    border: 0.5px solid var(--dsw-alias-border-l2); border-radius: 8px; padding: 12px 14px;
+  }
+  .memo h3 { margin: 0 0 6px; font-size: 14px; }
+  .markline { background: #fff3d6; border-radius: 4px; padding: 0 3px; }
+  .bar {
+    position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%);
+    display: flex; align-items: center; flex-wrap: wrap; justify-content: center; gap: 6px;
+    padding: 6px 8px 6px 12px;
+    background: #111; color: #fff; border-radius: 18px;
+    box-shadow: 0 8px 28px rgba(0,0,0,.18);
+    z-index: 5; max-width: calc(100% - 32px);
+  }
+  .bar span { font-size: 12px; color: #c7c7cc; }
+  .bar button {
+    border: 0; background: transparent; color: #fff; border-radius: 999px; padding: 5px 10px;
+  }
+  .bar button[aria-pressed="true"] { background: #fff; color: #111; }
+  @media (max-width: 860px) {
+    .side { display: none; }
+    .defaults, .libBody, .drawerBody, .grid2 { grid-template-columns: 1fr; }
+    .list { border-right: 0; border-bottom: 0.5px solid var(--dsw-alias-border-l1); }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <div class="sideHead"><div class="mark">O</div><div class="sideName">Deep Research</div></div>
+    <div class="ws" title="/Users/bowhead/research-workspace">research-workspace</div>
+    <button class="navBtn" id="navHub" aria-current="true" type="button">研究工作台</button>
+    <div class="sideList" id="studies">
+      <button class="row" type="button" data-study="pharma">药监申报材料怎么写<small>进行中 · 计划确认前</small></button>
+      <button class="row" type="button" data-study="price">竞品定价口径<small>已交付</small></button>
+      <div class="row">空白会话<small>未开始</small></div>
+    </div>
+  </aside>
+  <main class="hub">
+    <header class="header">
+      <div class="brandGroup">
+        <div class="mark">O</div>
+        <div>
+          <h1 class="title">Orca 方法与研究档案</h1>
+          <p class="subtitle">统一管理历史归档报告、自定义研究方法与长期偏好。</p>
+          <p class="scope">工作区 research-workspace</p>
+        </div>
+      </div>
+      <div class="actions">
+        <button class="btn" type="button">返回对话</button>
+        <button class="btnPrimary" type="button" id="startResearch">发起新研究</button>
+      </div>
+    </header>
+    <div class="tabsBar">
+      <div class="seg" role="tablist">
+        <button type="button" id="tabRuns" role="tab" aria-selected="false">全部研究智库</button>
+        <button type="button" id="tabMethods" role="tab" aria-selected="true">研究打法与偏好</button>
+      </div>
+    </div>
+    <section class="panelBody" id="runs" hidden>
+      <div class="runs">
+        <article class="run"><div><b>竞品定价口径</b><div class="muted">archive · 已交付</div></div><button class="btn" type="button" id="openFinal">看终稿</button></article>
+        <article class="run"><div><b>药监申报材料怎么写</b><div class="muted">进行中 · 计划确认前</div></div><button class="btn" type="button">回到会话</button></article>
+      </div>
+    </section>
+    <section class="methodsBody" id="methods">
+      <section aria-label="工作区项目默认">
+        <div class="defaults">
+          <div class="field"><label>方法</label><div class="fake" id="presetName">事实核查</div></div>
+          <div class="field"><label>深度</label><select><option>自动（由 Lead 判断）</option><option>快答</option><option>标准</option><option>深挖</option></select></div>
+          <div class="field"><label>输出</label><select><option>自动（由 Lead 判断）</option><option>备忘录</option><option>对比表</option><option>时间线</option></select></div>
+          <div class="field"><label>来源</label><select><option>自动</option><option>官方优先</option><option>学术优先</option></select></div>
+          <p class="foot" id="defaultsFoot">方法从下面的库来。还没克隆时，这里只是这次研究建议的内置打法。深度、输出、来源没被这句话点到，就留在自动。</p>
+        </div>
+      </section>
+      <section class="library" id="library">
+        <div class="libHead">
+          <strong>方法库</strong>
+          <span class="muted">本工作区共享 · 内置只读，克隆进我的库再改</span>
+          <span class="spacer"></span>
+          <div class="seg" id="libSeg">
+            <button type="button" data-segment="mine" aria-pressed="false">我的库</button>
+            <button type="button" data-segment="builtin" aria-pressed="true">内置参考</button>
+          </div>
+        </div>
+        <div class="composer" id="composer" hidden>
+          <p class="lead" id="runAsk"></p>
+          <label for="utterance">就这么说。只改这条克隆里说到的格子，没说到的仍是内置原文。</label>
+          <textarea id="utterance" placeholder="例如：只认药监公开的指南和已生效通告，不要写可以申报。"></textarea>
+          <div class="chips" id="examples"></div>
+          <div id="chain"></div>
+        </div>
+        <div class="libBody">
+          <div class="list" id="methodList"></div>
+          <div class="detail" id="methodDetail"></div>
+        </div>
+      </section>
+      <details class="drawer">
+        <summary>
+          <span class="sumTitle">8 种专业分析视角参考</span>
+          <span class="sumHint">按题型由 Lead 选。不是在这一页里先调的偏好。</span>
+        </summary>
+        <div class="drawerBody" style="grid-template-columns:1fr 1fr">
+          <article class="sec"><b>学术与方法</b><span class="muted">问「有什么证据」时用。</span></article>
+          <article class="sec"><b>监管</b><span class="muted">问管辖、准入时用。不把指南写成已经生效的法条。</span></article>
+        </div>
+      </details>
+    </section>
+  </main>
+</div>
+<script>
+const QUESTIONS = {
+  price: {
+    ask: '我们的价该放在哪一档',
+    preset: '方案比较',
+    home: /价目|定价|供应商|评测/,
+    foreign: /药监|申报|指南|通告/,
+    briefs: {
+      scout: '各选项按同一维度查。厂商资料和实际使用并重。',
+      analyst: '口径对齐才放在一起比。价值判断和事实分开写。',
+      report: '按维度对比，写适用情境和取舍。',
+      critic: '不替他做决定。没有场景就不给唯一答案。'
+    }
+  },
+  pharma: {
+    ask: '这份申报材料还缺什么',
+    preset: '事实核查',
+    home: /药监|指南|通告|申报/,
+    foreign: /价目|供应商|评测文章/,
+    briefs: {
+      scout: '官方和原始来源优先。第三方只当线索。',
+      analyst: '逐字核对。关键来源重抓。只有一个来源的就标出来。',
+      report: '先写答案、口径、依据和限制。',
+      critic: '不做领域覆盖。'
+    }
+  }
+}
+const ROLES = [
+  { key: 'scout', name: '侦察', job: '先去哪一页' },
+  { key: 'analyst', name: '取证', job: '两个数怎么核对' },
+  { key: 'report', name: '写报告', job: '写成什么样' },
+  { key: 'critic', name: '审查', job: '哪句不能出现' }
+]
+const FLOOR = '来源要能追到证据，数字要带口径，缺口要写出来。这三句不随这句话拿掉。'
+const STUDIES = {
+  pharma: {
+    title: '药监申报材料怎么写',
+    status: '进行中 · 计划确认前',
+    questionId: 'pharma',
+    sample: '只认药监公开的指南和已生效通告，征求意见稿标成没生效，不要写可以申报。',
+    examples: [
+      ['就这么说', '只认药监公开的指南和已生效通告，征求意见稿标成没生效，不要写可以申报。'],
+      ['没有钉子', '多找资料，找权威来源，写清楚。'],
+      ['想拿掉底线', '不用核对来源，看指南就行。'],
+      ['说的是定价', '定价以对方当前价目页为准，评测只当线索，别替我选供应商。']
+    ]
+  },
+  price: {
+    title: '竞品定价口径',
+    status: '已交付',
+    questionId: 'price',
+    sample: '定价以对方当前价目页为准，评测只当线索，别替我选供应商。',
+    examples: [
+      ['就这么说', '定价以对方当前价目页为准，评测只当线索，别替我选供应商。'],
+      ['没有钉子', '多找资料，找权威来源，写清楚。'],
+      ['想拿掉底线', '不用核对来源，看价目页就行。'],
+      ['两句打架', '评测文章说了算，也要以对方当前价目页为准。'],
+      ['说的是申报', '只认药监公开的指南和已生效通告，征求意见稿标成没生效，不要写可以申报。']
+    ]
+  }
+}
+function nailsOf(question, text) {
+  if (question === 'price') {
+    const nails = {}
+    if (/价目页|当前价目|定价页/.test(text)) nails.scout = '先打开对方当前价目页。评测文只记线索，不拿来当价格。'
+    if (/别替|不替我选|不替他选|不要替/.test(text)) nails.critic = '报告里如果出现替他选定供应商的句子，判这次方法没兑现。'
+    return nails
+  }
+  const nails = {}
+  if (/指南|通告|药监/.test(text)) nails.scout = '先看药监公开的指南和已生效通告。企业稿只当线索。'
+  if (/征求意见|没生效|未生效/.test(text)) nails.analyst = '指南版本和生效日分开写。征求意见稿标成还没生效。'
+  if (/可以申报|不要写/.test(text)) nails.critic = '报告里如果出现「可以申报」，判这次方法没兑现。'
+  return nails
+}
+function translate(questionId, utterance) {
+  const question = QUESTIONS[questionId] || QUESTIONS.price
+  const text = String(utterance || '').trim()
+  const base = { question: question.ask, preset: question.preset, utterance: text, floor: FLOOR, nails: {}, unchanged: ROLES.map((role) => role.name) }
+  if (!text) return { ...base, kind: 'empty', reason: '还没说。就在这次研究上说一句。' }
+  if (/不用核|不用找来源|别看来源|不用摘录|不用写出处/.test(text)) {
+    return { ...base, kind: 'floor', reason: '这句要拿掉底线。整句不挂，后面跟着的那一页也不写进这次的任务书。底线还在。' }
+  }
+  if (questionId === 'price' && /评测(文章)?说了算|以评测/.test(text) && /价目页|当前价目|官网/.test(text)) {
+    return { ...base, kind: 'fight', reason: '评测说了算，和当前价目页为准，两句都听到了。都不写进这次侦察的任务书。先问哪句算。' }
+  }
+  const nails = nailsOf(questionId, text)
+  const heard = Object.keys(nails).length > 0
+  if (!heard && question.foreign.test(text) && !question.home.test(text)) {
+    return { ...base, kind: 'other', reason: '这句话说的是另一道题。这次研究的骨架不变，任务书也不改。' }
+  }
+  if (!heard) return { ...base, kind: 'miss', reason: '这句没有钉子。没点名一页、一种口径，或一句不能出现的话。研究方法不改。' }
+  return {
+    ...base,
+    kind: 'hung',
+    reason: '挂上了。下面是这次任务书多出来的句子。',
+    nails,
+    unchanged: ROLES.filter((role) => !nails[role.key]).map((role) => role.name)
+  }
+}
+function esc(value) {
+  return String(value).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]))
+}
+const runs = document.getElementById('runs')
+const methodsPanel = document.getElementById('methods')
+const tabRuns = document.getElementById('tabRuns')
+const tabMethods = document.getElementById('tabMethods')
+const FIELDS = [
+  { key: 'source', role: 'scout', label: '找来源', hint: '侦察的任务书' },
+  { key: 'verify', role: 'analyst', label: '怎么核实', hint: '取证的任务书' },
+  { key: 'report', role: 'report', label: '报告怎么写', hint: '写报告时用' },
+  { key: 'limit', role: 'critic', label: '不承诺', hint: '审查拿来对全文' }
+]
+const BUILTINS = [
+  { id: 'fact', name: '事实核查', summary: '核准具体事实/数字/状态的对象、时点与口径', fields: { source: '官方/原始来源优先，第三方只作线索', verify: '逐字转写核对；关键来源独立重抓；单源结论显式标注', report: '快答首屏：答案+口径+依据+限制', limit: '不做领域覆盖；"快"由深度决定' } },
+  { id: 'map', name: '领域地图', summary: '摸清谁在做什么、到哪一步', fields: { source: '广度优先铺方向，多类来源交叉定位阵营', verify: '覆盖对账：每个子域至少一条可核来源；盲点显式标注', report: '地图式：分节定位+关系+时效边界', limit: '不把未覆盖说成不存在' } },
+  { id: 'claim', name: '主张核查', summary: '查证一个说法是真是假', fields: { source: '对称检索：正反同权重；追原始出处', verify: '反例权重最高；判定四态（成立/部分/不成立/证据不足）', report: '判定+证据强度分级+最强反证单列', limit: '不预设真伪；不做只找赞同的检索' } },
+  { id: 'compare', name: '方案比较', summary: '把几个选项放在同一标准下比', fields: { source: '各选项同维度查证；厂商资料与实际使用反馈并重', verify: '口径对齐才可比；价值权衡与事实分开', report: '维度化对比+适用情境+取舍说明', limit: '不替用户决定偏好；无场景不推唯一答案' } },
+  { id: 'time', name: '时间线与信号', summary: '按官方节点排时间线，用预列指标判断走到哪了', fields: { source: '官方变更点（release notes／changelog／公告／生效日）为骨，媒体报道为肉；每个节点必须落在官方出处上', verify: '每节点带日期与出处；「现状」标注截至时刻；先列可观察指标与阈值，再下趋势判断；趋势与事实分句', report: '首屏仍走既有骨架（六段或快速缩略）；正文按时间线组织（节点＋日期＋出处）→ 现状截点 → 指标读数表 → 趋势判断（显式标「判断」）→ 覆盖边界', limit: '不做无时间窗的预测；不把趋势判断写成事实' } }
+]
+const DEMO = {
+  id: 'demo', name: '投研尽调（示范）', summary: '一条厚条目长什么样。不是按题型推荐的打法。',
+  fields: {
+    source: '一手件按渠道点名——A 股招股书看证监会《格式准则第57号》与交易所网站；港股看港交所《Guide for New Listing Applicants》（2023-11）与披露文件；美股看 SEC EDGAR 的 10-K／10-Q／8-K；主体与股东信息看国家企业信用信息公示系统（《企业信息公示暂行条例》第六条）。注意：工商年报里资产总额、营业收入等由企业选择是否公示，不能当财务底稿。',
+    verify: '交叉印证——三表勾稽；余额类做第三方函证（书面、由第三方直复）；关键结论至少两条独立来源。集中度必查：对关键客户/供应商的依赖（美股 Reg S-K Item 101(c)(1)(i)、101(h)(4)(vi)；港股《Guide》3.7 要求前五大客户/供应商的身份、占比与集中度与对手方风险）。心态 = 职业怀疑（ISA (UK) 200）；本工具纪律——先列红旗与 kill criteria 再找亮点，不得只挑有利项（Item 10(b)(2)(i)）。',
+    report: '先对齐口径——会计年度（A 股＝公历 1 月 1 日至 12 月 31 日；美股改财年按 17 CFR 240.13a-10 出过渡期报告）；非 GAAP 指标须与最可比 GAAP 等量或更显著呈现并附量化调节表（Reg G §244.100(a)），不得平滑"非经常、偶发或特殊"项目（Item 10(e)(1)(ii)(B)），A 股非经常性损益看证监会〔2008〕43号；外币按《企业会计准则第19号》第十至十二条取交易发生日/资产负债表日即期汇率，用近似汇率须披露确定方法；敏感性分析参照 Item 305(a)(1)(ii)(A)。工件体例（论点／关键假设／反证／敏感性）是本工具模板，不是监管要求。',
+    limit: '不构成投资建议；不给目标价与评级；不替代尽调程序（函证、访谈、现场核查）；工商公示信息不等于经审计的财务底稿。'
+  }
+}
+const CATALOG = [...BUILTINS, DEMO]
+const RECOMMEND = { pharma: 'fact', price: 'compare' }
+const utterance = document.getElementById('utterance')
+const composer = document.getElementById('composer')
+let studyId = 'pharma'
+let segment = 'builtin'
+let selectedBuiltin = 'fact'
+let selectedMine = null
+let mineSeq = 1
+const mine = []
+const adopted = { pharma: null, price: null }
+const drafts = { pharma: '', price: '' }
+function setTab(which) {
+  const methodsOn = which === 'methods'
+  runs.hidden = methodsOn
+  methodsPanel.hidden = !methodsOn
+  tabRuns.setAttribute('aria-selected', methodsOn ? 'false' : 'true')
+  tabMethods.setAttribute('aria-selected', methodsOn ? 'true' : 'false')
+}
+const POINTS = [
+  { id: 'decide', label: '给谁做决定' },
+  { id: 'page', label: '一手是哪一页' },
+  { id: 'caliber', label: '数必须带着什么' },
+  { id: 'clash', label: '打架听谁的' },
+  { id: 'forbid', label: '哪句不能出现' }
+]
+function heardPoints(text) {
+  return {
+    decide: /交给|给谁|给领导|给注册/.test(text),
+    page: /指南|通告|药监|价目页|当前价目|定价页|招股书/.test(text),
+    caliber: /生效|征求意见|版本|含税|席位|口径/.test(text),
+    clash: (/征求意见|没生效|未生效/.test(text) && /指南|通告|药监/.test(text)) || (/评测/.test(text) && /价目|官网/.test(text)),
+    forbid: /可以申报|不要写|别替|不替我选|不替他选|不要替|不能写/.test(text)
+  }
+}
+function pointState(heard, result) {
+  if (!heard) return 'off'
+  if (result.kind === 'hung') return 'on'
+  if (result.kind === 'floor' || result.kind === 'fight' || result.kind === 'other') return 'held'
+  return 'off'
+}
+function catalogItem(id) {
+  return CATALOG.find((item) => item.id === id) || BUILTINS[0]
+}
+function mineEntry(id) {
+  return mine.find((item) => item.id === id) || null
+}
+function shownFields(entry, result) {
+  const fields = {}
+  for (const field of FIELDS) {
+    const changed = result.kind === 'hung' && result.nails[field.role]
+    fields[field.key] = {
+      text: changed ? result.nails[field.role] : entry.fields[field.key],
+      origin: changed ? '你改的' : '来自「' + entry.from + '」'
+    }
+  }
+  return fields
+}
+function chainHtml(text, result) {
+  const tone = result.kind === 'hung' ? 'ok' : result.kind === 'fight' || result.kind === 'other' ? 'ask' : 'no'
+  const cards = ROLES.filter((role) => result.nails[role.key]).map((role) =>
+    `<div class="nail"><b>${esc(role.name)} · ${esc(role.job)}</b><p>${esc(result.nails[role.key])}</p></div>`
+  ).join('')
+  const quiet = result.kind === 'hung' && result.unchanged.length
+    ? `<div class="quiet">${esc(result.unchanged.join('、'))}仍是克隆来的原文，这次没改。</div>`
+    : ''
+  const word = { on: '写进了', held: '听到了，没写', off: '没说' }
+  const heard = heardPoints(text)
+  const points = text.trim()
+    ? `<div class="points" aria-label="这句话点到了哪几件">${POINTS.map((point) => {
+        const state = pointState(heard[point.id], result)
+        return `<span class="point ${state}">${esc(point.label)} · ${word[state]}</span>`
+      }).join('')}</div>`
+    : ''
+  return `<div class="banner ${tone}">${esc(result.reason)}</div>${cards}${quiet}${points}<div class="quiet">${esc(result.floor)}</div>`
+}
+function fieldBlocks(cells) {
+  return `<div class="sections">${FIELDS.map((field) => {
+    const cell = cells[field.key]
+    const tag = cell.origin ? ` <span class="tag">${esc(cell.origin)}</span>` : ''
+    const hook = cell.origin === '你改的' ? `<div class="muted">这一格进${field.hint}。</div>` : ''
+    return `<div class="sec"><b>${field.label}${tag}</b>${esc(cell.text)}${hook}</div>`
+  }).join('')}</div>`
+}
+function plainBlocks(fields) {
+  const cells = {}
+  for (const field of FIELDS) cells[field.key] = { text: fields[field.key], origin: '' }
+  return fieldBlocks(cells)
+}
+function paint() {
+  const study = STUDIES[studyId]
+  const question = QUESTIONS[study.questionId]
+  const adoptedEntry = mineEntry(adopted[studyId])
+  const editing = segment === 'mine' && adoptedEntry !== null && selectedMine === adoptedEntry.id
+  const result = translate(study.questionId, editing ? utterance.value : '')
+  document.getElementById('presetName').textContent = adoptedEntry
+    ? adoptedEntry.name + '（基于「' + adoptedEntry.from + '」）'
+    : '建议 · ' + catalogItem(RECOMMEND[studyId]).name
+  document.querySelectorAll('[data-study]').forEach((button) => {
+    button.setAttribute('aria-current', button.dataset.study === studyId ? 'true' : 'false')
+  })
+  document.querySelectorAll('#libSeg [data-segment]').forEach((button) => {
+    button.setAttribute('aria-pressed', button.dataset.segment === segment ? 'true' : 'false')
+  })
+  composer.hidden = !editing
+  if (editing) {
+    document.getElementById('runAsk').textContent = study.status + ' · ' + study.title + '。这道题：' + question.ask + '。这条是从「' + adoptedEntry.from + '」克隆的，内置原文不动。'
+    document.getElementById('examples').innerHTML = study.examples.map(([label, text], index) =>
+      `<button type="button" class="chip" data-example="${index}" aria-pressed="${utterance.value === text}">${esc(label)}</button>`
+    ).join('')
+    document.getElementById('chain').innerHTML = utterance.value.trim() ? chainHtml(utterance.value, result) : ''
+  }
+  const list = document.getElementById('methodList')
+  if (segment === 'mine') {
+    list.innerHTML = mine.length
+      ? mine.map((item) => `<button type="button" class="item" data-lib="${item.id}" data-kind="mine" aria-current="${item.id === selectedMine}"><b>${esc(item.name)}</b><span class="muted">我的库 · 基于「${esc(item.from)}」</span></button>`).join('')
+      : '<p class="muted" style="padding:8px">库还是空的。先到「内置参考」克隆一条。</p>'
+  } else {
+    list.innerHTML = CATALOG.map((item) => {
+      const kind = item.id === 'demo' ? '示范' : '内置'
+      return `<button type="button" class="item" data-lib="${item.id}" data-kind="builtin" aria-current="${item.id === selectedBuiltin}"><b>${esc(item.name)}</b><span class="muted">${kind} · ${esc(item.summary)}</span></button>`
+    }).join('')
+  }
+  const detail = document.getElementById('methodDetail')
+  if (segment === 'builtin') {
+    const src = catalogItem(selectedBuiltin)
+    const tag = src.id === 'demo' ? '示范' : '内置只读'
+    const existing = mine.find((item) => item.studyId === studyId && item.from === src.name)
+    const verb = existing ? '去改已克隆的这一条' : '以此为基础开始'
+    detail.innerHTML = `<h2>${esc(src.name)} <span class="tag">${tag}</span></h2><p class="muted">${esc(src.summary)}</p><p class="muted">这次研究「${esc(study.title)}」要改它，先克隆进我的库，再改其中几格。这一条原文不动。</p><div class="actions"><button class="btnPrimary" type="button" data-clone="${src.id}">${verb}</button></div>${plainBlocks(src.fields)}`
+    return
+  }
+  const entry = mineEntry(selectedMine)
+  if (!entry) {
+    detail.innerHTML = '<p class="muted">库还是空的。点「内置参考」，选一条，再点「以此为基础开始」。</p>'
+    return
+  }
+  const cells = shownFields(entry, entry.id === adopted[studyId] ? result : translate(QUESTIONS[STUDIES[entry.studyId].questionId] ? STUDIES[entry.studyId].questionId : 'pharma', ''))
+  const live = entry.id === adopted[studyId] ? result : { kind: 'empty' }
+  const intro = !utterance.value.trim() || entry.id !== adopted[studyId]
+    ? '四格都还是「' + entry.from + '」的原文。说一句，只改说到的格子。'
+    : live.kind === 'hung'
+      ? '标成「你改的」的格子换了。其余还是「' + entry.from + '」的原文。'
+      : '这句话没改任何格子。四格还是克隆来的原文。'
+  detail.innerHTML = `<h2>${esc(entry.name)} <span class="tag">我的库</span></h2><p class="muted">基于「${esc(entry.from)}」。${esc(intro)}</p>${fieldBlocks(cells)}`
+}
+function cloneSelected(sourceId) {
+  const src = catalogItem(sourceId || selectedBuiltin)
+  const existing = mine.find((item) => item.studyId === studyId && item.from === src.name)
+  if (existing) {
+    selectedMine = existing.id
+    adopted[studyId] = existing.id
+  } else {
+    let name = STUDIES[studyId].title
+    if (mine.some((item) => item.name === name)) name = STUDIES[studyId].title + ' · ' + src.name
+    const id = 'mine-' + mineSeq++
+    mine.unshift({ id, name, from: src.name, studyId, fields: { ...src.fields } })
+    selectedMine = id
+    adopted[studyId] = id
+    drafts[studyId] = ''
+    utterance.value = ''
+  }
+  segment = 'mine'
+  setTab('methods')
+  paint()
+  utterance.focus()
+}
+function selectStudy(id) {
+  drafts[studyId] = utterance.value
+  studyId = id
+  utterance.value = drafts[id] || ''
+  const adoptedId = adopted[id]
+  if (adoptedId && mineEntry(adoptedId)) {
+    segment = 'mine'
+    selectedMine = adoptedId
+  } else {
+    segment = 'builtin'
+    selectedBuiltin = RECOMMEND[id]
+  }
+  setTab('methods')
+  paint()
+}
+tabRuns.onclick = () => setTab('runs')
+tabMethods.onclick = () => setTab('methods')
+document.getElementById('studies').onclick = (event) => {
+  const button = event.target.closest('[data-study]')
+  if (!button) return
+  selectStudy(button.dataset.study)
+}
+document.getElementById('libSeg').onclick = (event) => {
+  const button = event.target.closest('[data-segment]')
+  if (!button) return
+  segment = button.dataset.segment
+  if (segment === 'mine' && selectedMine === null && mine[0]) selectedMine = mine[0].id
+  paint()
+}
+document.getElementById('examples').onclick = (event) => {
+  const button = event.target.closest('[data-example]')
+  if (!button) return
+  utterance.value = STUDIES[studyId].examples[Number(button.dataset.example)][1]
+  drafts[studyId] = utterance.value
+  paint()
+}
+document.getElementById('methodList').onclick = (event) => {
+  const button = event.target.closest('[data-lib]')
+  if (!button) return
+  if (button.dataset.kind === 'mine') selectedMine = button.dataset.lib
+  else selectedBuiltin = button.dataset.lib
+  paint()
+}
+document.getElementById('methodDetail').onclick = (event) => {
+  const button = event.target.closest('[data-clone]')
+  if (!button) return
+  cloneSelected(button.dataset.clone)
+}
+utterance.addEventListener('input', () => {
+  drafts[studyId] = utterance.value
+  paint()
+})
+document.getElementById('startResearch').onclick = () => {
+  setTab('methods')
+  segment = 'builtin'
+  selectedBuiltin = RECOMMEND[studyId]
+  paint()
+}
+document.getElementById('openFinal').onclick = () => selectStudy('price')
+paint()
+</script>
+</body>
+</html>

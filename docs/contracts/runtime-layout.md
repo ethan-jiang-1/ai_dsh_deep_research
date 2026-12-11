@@ -12,7 +12,7 @@
 | 顶层桶 | 生命周期 | 谁写入 | 清理边界 |
 |---|---|---|---|
 | `runtime/harness-home/` | **持久开发态 `DSH_HOME`**（凭据 `.credentials.yaml`、活跃 `deep-research` profile、主工作区 `research-workspace/` 会话与 `storages/workspace.json`） | `tools/env.sh` 指向后的开发 `dsh` 进程 | 默认永不自动删；仅允许显式 `--prune-home` 清理历史留尸、弃用 profile 与 smoke 污染会话组 |
-| `runtime/smoke-workspace/` | **默认通道运行态 + 短寿命验证区**（在飞通道控制面 `web.log` / `dev-blackbox.jsonl`（含单备 `.1`）/ `run-driver.pid` / `channel-start.lock` / `dev-overlay.yml` / `run-pack/` / `dashboard.html` + 缓存 `npm-cache/` / `pnpm-store/` + 滚动 `run-verdicts/` + 临时沙箱/探针产物） | `run-driver`、`boot-run`、`smoke`、`probe`、`run-silent` | 在飞时锁保护控制面；缓存可用 `--cache` 清；`run-verdicts/` 滚动保留最新 N 份；其余按子树最新 mtime 过期清理 |
+| `runtime/smoke-workspace/` | **默认通道运行态 + 短寿命验证区**（在飞通道控制面 `web.log` / `channel-meta.json` / `dev-blackbox.jsonl`（含单备 `.1`）/ `run-driver.pid` / `channel-start.lock` / `dev-overlay.yml` / `run-pack/` / `dashboard.html` + 缓存 `npm-cache/` / `pnpm-store/` + 滚动 `run-verdicts/` + 临时沙箱/探针产物） | `run-driver`、`boot-run`、`smoke`、`probe`、`run-silent` | 在飞时锁保护控制面；缓存可用 `--cache` 清；`run-verdicts/` 滚动保留最新 N 份；其余按子树最新 mtime 过期清理 |
 | `runtime/instances/` | **独立多实例沙箱**（`<name>/{home,state,workspace,runs}`，全套自包含，与 `harness-home/` 隔离） | `tools/channel/run-e2e.ts` | 整实例按子树最新 mtime 过期清理；存在活锁或活 PID 时跳过 |
 | `runtime/scenes/` | **人工/回放五件套场景包**（每包目录仅含 `page.png` / `page.html` / `body.txt` / `console.txt` / `meta.json`；token 脱敏；读取判据 = `checks/lib/analyze/scene-pack.ts`） | `probes/analyze/scene-capture.ts`、`probes/analyze/session-replay.ts` | 不自动 GC，人工分拣清理；有长期回归价值者迁入 `snapshots/` |
 

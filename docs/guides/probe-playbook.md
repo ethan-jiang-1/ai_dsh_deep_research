@@ -63,6 +63,8 @@
 | 反查某 bundle 对应哪条会话、查在飞状态/挂起/模型重试风暴 | 原始日志 `sessions/<组>/<id>/session.v*.jsonl.zstd` | [`bundle-sessions`](../../probes/analyze/bundle-sessions.ts) → [`watch-run`](../../probes/analyze/watch-run.ts) / [`stream-diagnostics`](../../probes/analyze/stream-diagnostics.ts) / [`session-events`](../../probes/analyze/session-events.ts) |
 | 上游 LLM SSE 流撕裂 / 原始报文取证 | `DSH_WEB_LOG` / provider 报错事件 | [`llm-stream-tee`](../../probes/stream/llm-stream-tee.cjs)（`NODE_OPTIONS` 预载仪器） |
 
+`--inspector` 把观测栈的 `captureFetch` 设为 true，请求头（含 `Authorization` 与 `DEEPSEEK_API_KEY`）以明文进入本机调试日志。它只属于这一次调试通道：普通 `up` 不会静默复用开着抓包的实例，开着普通通道时再 `up --inspector` 也不会把 `inspector=1` 写进 `probe-cache.json`。换模式先等在飞回合结束，或显式 `up --rebuild`；活通道复用分支只按 `web.log` 的活端口重建，同 `STATE_DIR` 下 `--port` 不能绕开（规程见 [run-ops.md §0.1](./run-ops.md)）。
+
 **不要用探针做的事**：纯函数/纯逻辑 → 单测；装配/安装 → 冒烟；完整用户旅程 → E2E；
 内容质量/文风 → L4 或人读。
 

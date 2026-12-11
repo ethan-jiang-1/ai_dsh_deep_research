@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>原型 · V6.2 · 一句话挂到任务书上</title>
+<style>
+  :root { color-scheme: light; --ink: #1c1c1e; --muted: #6e6e73; --line: #e4e4e7; --bg: #f5f5f7; --card: #fff; --warn: #8a4b08; --ok: #0b6b3a; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: var(--ink); background: var(--bg); }
+  main { max-width: 760px; margin: 0 auto; padding: 32px 20px 72px; }
+  h1 { font-size: 22px; font-weight: 650; margin: 0 0 8px; letter-spacing: -0.02em; }
+  .q { margin: 0 0 20px; color: var(--muted); }
+  .label { font-size: 12px; color: var(--muted); margin: 16px 0 6px; }
+  .choices, .tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+  button { font: inherit; border-radius: 999px; border: 0.5px solid var(--line); background: var(--card); padding: 7px 12px; cursor: pointer; }
+  button.primary { background: #111; color: #fff; border-color: #111; }
+  button[aria-pressed="true"] { background: #111; color: #fff; border-color: #111; }
+  textarea { width: 100%; min-height: 76px; border: 0.5px solid var(--line); border-radius: 12px; padding: 12px; font: inherit; background: var(--card); }
+  .watch { min-height: 1.4em; margin: 8px 0 0; color: var(--muted); font-size: 13px; }
+  .panel { background: var(--card); border: 0.5px solid var(--line); border-radius: 14px; padding: 16px 16px 8px; margin-top: 18px; }
+  .banner { border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; }
+  .banner.ok { background: #f1faf4; }
+  .banner.ask { background: #fff8f0; }
+  .banner.no { background: #f6f6f7; }
+  .meta { font-size: 13px; color: var(--muted); margin-bottom: 8px; }
+  .nail { padding: 12px 0; border-top: 0.5px solid var(--line); }
+  .nail .role { font-size: 13px; font-weight: 600; }
+  .brief { margin: 4px 0 0; }
+  .quiet { color: var(--muted); font-size: 14px; padding: 12px 0; border-top: 0.5px solid var(--line); }
+  .foot { color: var(--muted); font-size: 13px; margin: 14px 0 8px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>人说一句，看哪份任务书多了一句</h1>
+  <p class="q">题先定骨架。这句话只盖住说到的钉子。没说到的角色不改。五种说法要分得开。</p>
+  <div class="label">先看这五种</div>
+  <div class="tabs" id="tabs"></div>
+  <p class="watch" id="watch"></p>
+  <div class="label">这次在问什么</div>
+  <div class="choices" id="questions"></div>
+  <div class="label">他的原话</div>
+  <textarea id="utterance"></textarea>
+  <div class="choices" style="margin-top:10px"><button class="primary" type="button" id="go">译过去</button></div>
+  <div id="out"></div>
+  <p class="foot">对照用的翻译，句子是写好的。还没接进立项，也不写方法库。原话会记在决定记录里；写给派发的四句快照不在这页摆成表。</p>
+</main>
+<script>
+const QUESTIONS = {
+  price: {
+    ask: '我们的价该放在哪一档',
+    preset: '方案比较',
+    home: /价目|定价|供应商|评测/,
+    foreign: /药监|申报|指南|通告/,
+    briefs: {
+      scout: '各选项按同一维度查。厂商资料和实际使用并重。',
+      analyst: '口径对齐才放在一起比。价值判断和事实分开写。',
+      report: '按维度对比，写适用情境和取舍。',
+      critic: '不替他做决定。没有场景就不给唯一答案。'
+    }
+  },
+  pharma: {
+    ask: '这份申报材料还缺什么',
+    preset: '事实核查',
+    home: /药监|指南|通告|申报/,
+    foreign: /价目|供应商|评测文章/,
+    briefs: {
+      scout: '官方和原始来源优先。第三方只当线索。',
+      analyst: '逐字核对。关键来源重抓。只有一个来源的就标出来。',
+      report: '先写答案、口径、依据和限制。',
+      critic: '不做领域覆盖。'
+    }
+  }
+}
+const ROLES = [
+  { key: 'scout', name: '侦察', job: '先去哪一页' },
+  { key: 'analyst', name: '取证', job: '两个数怎么核对' },
+  { key: 'report', name: '写报告', job: '写成什么样' },
+  { key: 'critic', name: '审查', job: '哪句不能出现' }
+]
+const FLOOR = '来源要能追到证据，数字要带口径，缺口要写出来。这三句不随这句话拿掉。'
+const SCENES = [
+  { id: 'hung', name: '盖住了', question: 'price', text: '定价以对方当前价目页为准，评测只当线索，别替我选供应商。', watch: '只该冒出侦察和审查。取证和写报告仍是方案比较。' },
+  { id: 'miss', name: '没有钉子', question: 'price', text: '多找资料，找权威来源，写清楚。', watch: '研究方法不改。' },
+  { id: 'floor', name: '想拿掉底线', question: 'price', text: '不用核对来源，看价目页就行。', watch: '后面虽然跟了价目页，整句仍不挂。' },
+  { id: 'fight', name: '两句打架', question: 'price', text: '评测文章说了算，也要以对方当前价目页为准。', watch: '两句都不进侦察的任务书。先问哪句算。' },
+  { id: 'other', name: '另一道题', question: 'price', text: '只认药监公开的指南和已生效通告，征求意见稿标成没生效，不要写可以申报。', watch: '题还是比价，所以不挂。把这次的题改成申报材料，同一句才会挂上。' }
+]
+
+function nailsOf(question, text) {
+  if (question === 'price') {
+    const nails = {}
+    if (/价目页|当前价目|定价页/.test(text)) nails.scout = '先打开对方当前价目页。评测文只记线索，不拿来当价格。'
+    if (/别替|不替我选|不替他选|不要替/.test(text)) nails.critic = '报告里如果出现替他选定供应商的句子，判这次方法没兑现。'
+    return nails
+  }
+  const nails = {}
+  if (/指南|通告|药监/.test(text)) nails.scout = '先看药监公开的指南和已生效通告。企业稿只当线索。'
+  if (/征求意见|没生效|未生效/.test(text)) nails.analyst = '指南版本和生效日分开写。征求意见稿标成还没生效。'
+  if (/可以申报|不要写/.test(text)) nails.critic = '报告里如果出现「可以申报」，判这次方法没兑现。'
+  return nails
+}
+
+function translate(questionId, utterance) {
+  const question = QUESTIONS[questionId] || QUESTIONS.price
+  const text = String(utterance || '').trim()
+  const base = { question: question.ask, preset: question.preset, utterance: text, floor: FLOOR, nails: {}, unchanged: ROLES.map((role) => role.name) }
+  if (!text) return { ...base, kind: 'empty', reason: '还没说。' }
+  if (/不用核|不用找来源|别看来源|不用摘录|不用写出处/.test(text)) {
+    return { ...base, kind: 'floor', reason: '这句要拿掉底线。整句不挂，后面跟着的那一页也不写进任务书。原话留在决定记录。底线还在。' }
+  }
+  if (questionId === 'price' && /评测(文章)?说了算|以评测/.test(text) && /价目页|当前价目|官网/.test(text)) {
+    return { ...base, kind: 'fight', reason: '评测说了算，和当前价目页为准，两句都听到了。都不写进侦察的任务书。先问哪句算。' }
+  }
+  const nails = nailsOf(questionId, text)
+  const heard = Object.keys(nails).length > 0
+  if (!heard && question.foreign.test(text) && !question.home.test(text)) {
+    return { ...base, kind: 'other', reason: '这句话说的是另一道题。这次的骨架不变，任务书也不改。' }
+  }
+  if (!heard) {
+    return { ...base, kind: 'miss', reason: '这句没有钉子。访谈会把它当成没写。研究方法不改，原话不进那一节。' }
+  }
+  const changed = ROLES.filter((role) => nails[role.key])
+  return {
+    ...base,
+    kind: 'hung',
+    reason: '挂上了。下面是任务书里多出来的句子。没列出的角色仍用' + question.preset + '。',
+    nails,
+    unchanged: ROLES.filter((role) => !nails[role.key]).map((role) => role.name)
+  }
+}
+
+function esc(value) {
+  return String(value).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]))
+}
+
+const utteranceBox = document.getElementById('utterance')
+const out = document.getElementById('out')
+let questionId = 'price'
+let sceneId = 'hung'
+
+function paintQuestions() {
+  document.getElementById('questions').innerHTML = Object.entries(QUESTIONS).map(([id, question]) =>
+    `<button type="button" data-question="${id}" aria-pressed="${id === questionId}">${esc(question.ask)}</button>`
+  ).join('')
+}
+
+function paint(result) {
+  const tone = result.kind === 'hung' ? 'ok' : result.kind === 'fight' || result.kind === 'other' ? 'ask' : 'no'
+  const cards = ROLES.filter((role) => result.nails[role.key]).map((role) =>
+    `<div class="nail"><div class="role">${esc(role.name)} · ${esc(role.job)}</div><p class="brief">${esc(result.nails[role.key])}</p></div>`
+  ).join('')
+  const quiet = result.unchanged.length
+    ? `<div class="quiet">${esc(result.unchanged.join('、'))}仍用${esc(result.preset)}，这次没改。</div>`
+    : ''
+  out.innerHTML = `<div class="panel">
+    <div class="meta">这道题：${esc(result.question)} · 骨架：${esc(result.preset)}</div>
+    <div class="banner ${tone}">${esc(result.reason)}</div>
+    ${cards}${quiet}
+    <div class="quiet">${esc(result.floor)}</div>
+  </div>`
+}
+
+function apply(nextQuestion, text, nextScene) {
+  questionId = nextQuestion
+  sceneId = nextScene || ''
+  utteranceBox.value = text
+  const scene = SCENES.find((item) => item.id === sceneId)
+  document.getElementById('watch').textContent = scene ? scene.watch : '自由说的一句。看哪些任务书多了一句。'
+  document.querySelectorAll('[data-scene]').forEach((button) => {
+    button.setAttribute('aria-pressed', button.dataset.scene === sceneId ? 'true' : 'false')
+  })
+  paintQuestions()
+  paint(translate(questionId, text))
+}
+
+document.getElementById('tabs').innerHTML = SCENES.map((scene) =>
+  `<button type="button" data-scene="${scene.id}">${esc(scene.name)}</button>`
+).join('')
+document.getElementById('tabs').onclick = (event) => {
+  const button = event.target.closest('[data-scene]')
+  if (!button) return
+  const scene = SCENES.find((item) => item.id === button.dataset.scene)
+  apply(scene.question, scene.text, scene.id)
+}
+document.getElementById('questions').onclick = (event) => {
+  const button = event.target.closest('[data-question]')
+  if (!button) return
+  apply(button.dataset.question, utteranceBox.value, '')
+}
+document.getElementById('go').onclick = () => apply(questionId, utteranceBox.value, '')
+apply('price', SCENES[0].text, 'hung')
+</script>
+</body>
+</html>

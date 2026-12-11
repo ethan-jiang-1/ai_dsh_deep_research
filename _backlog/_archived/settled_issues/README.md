@@ -2,6 +2,7 @@
 
 结论已形成并已按卡片关闭条件处理的问题卡。这里记录问题讨论历史，不表示相应实现已通过交付验收；实施证据仍由卡上指向的下游记录负责。
 
+| [2026-12-11-dev-experimental-isolation-and-channel-reuse](2026-12-11-dev-experimental-isolation-and-channel-reuse.md) | 开发通道复用防串台（`channel-meta.json` 四态判据 + 在飞守卫重建）与发行包实验包资格层（并入 `pack-deps`，冻结 allowlist 唯一豁免 `session-query`）：真实通道五次互补态实测 + L0 全绿 | [Note](../../../notes/implemented/process/2026-12-11-dev-experimental-isolation.md) |
 | [2026-12-10-v61-final-file-surfacing](2026-12-10-v61-final-file-surfacing.md) | V6.1 终稿文件面健壮化：final/ 文件全集即事实，补 HTML 自动呈现 | [Note](../../../notes/implemented/feature/2026-12-10-v61-final-file-surfacing.md) |
 | [2026-12-09-v60-calm-return-experience](2026-12-09-v60-calm-return-experience.md) | V6.0 回来不费劲：稳态阅读 + 收件台首屏 + 推理脉络直达 + 不打断（四切片） | [Note](../../../notes/implemented/feature/2026-12-09-v60-calm-return-experience.md) |
 | [2026-11-13-workflow-substance-gates](2026-11-13-workflow-substance-gates.md) | 加工环路的实体检查：判据形状字段 + Note 同节 + 两道收口门（Note 早写、暂存区配对）+ 复发必答 + 判据测试负例 + 金标准理由；D52；1400 测试 / gates-smoke 108 全绿；[Note](../../../notes/implemented/process/2026-11-13-workflow-substance-gates.md) | 2026-11-13 |

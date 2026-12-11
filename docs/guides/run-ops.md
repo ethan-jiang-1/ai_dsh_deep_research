@@ -124,6 +124,7 @@ node tools/channel/run-e2e.ts --attach <session-id> [--auto-hitl2] [--json /tmp/
 
 ### 0.1 特殊形态与排障（按需读，首跑不需要）
 
+- **`--inspector` 不与普通通道混用**：`node tools/channel/run-driver.ts up --inspector` 打开三合一观测栈，并让 `captureFetch` 明文捕获请求头（含 `Authorization` / `DEEPSEEK_API_KEY`）。boot 在起 web 前把本次 `profile` / `inspector` / `mcp` / `diag` / `workspace` / 端口写入 `$STATE_DIR/channel-meta.json`。随后的 `up` 只在这份元数据与本次请求一致时热复用；不一致、文件缺失或损坏都不静默复用，也不把另一模式写进 `probe-cache.json`。要换模式：等在飞回合结束再 `up`（在飞守卫放行才停旧，并按本次模式在原端口重起），或显式 `up --rebuild`（会截断在写回合的日志尾部）。决策理由 = [2026-12-11-dev-experimental-isolation](../../notes/implemented/process/2026-12-11-dev-experimental-isolation.md)。被守卫挡住时 `--port` 不解决问题——活通道复用分支按 `web.log` 上的活端口重建，同一 `STATE_DIR` 只有一条通道；要在旧通道继续跑的同时另起一条，得配独立实例状态目录（`DSH_RUN_STATE_DIR=<目录> node tools/channel/run-driver.ts up --port <空闲端口>`）。
 - **SPA 抓取通道（mcp-playwright，默认挂载）**：`bash tools/channel/boot-run.sh` 自带本地 Playwright MCP
   （npx 拉起 `@0.0.83`、headless——SPA 定价页/JS 榜单的渲染抓取；不设任何代理参数，浏览器网络
   继承环境）；`MCP_PLAYWRIGHT=0` = 显式拆。决定与环境踩坑正本 =

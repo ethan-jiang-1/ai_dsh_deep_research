@@ -35,6 +35,7 @@ export const LIVE_CHANNEL_CHILD_NAMES = new Set([
   'dev-overlay.yml',
   'pack-shipped.json',
   'probe-cache.json',
+  'channel-meta.json',
   'run-pack',
   'dashboard.html',
   'latest-verdict.json',

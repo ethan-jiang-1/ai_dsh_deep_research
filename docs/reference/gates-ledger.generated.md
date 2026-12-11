@@ -20,7 +20,7 @@
 | `pack-bundle-compat` | — | — | `pack-bundle-compat-preset-unlisted`、`pack-bundle-compat-worker-unlisted`、`pack-bundle-compat-engines-drift`、`pack-bundle-compat-engines-copy-drift` 等 |
 | `client-half` | — | — | `client-half-no-export`、`client-half-no-decl` |
 | `row-deps` | — | — | `row-deps-peer-missing` |
-| `pack-deps` | `checks/verify/gates/b-pack-deps.ts` | 源码与构建产物依赖闭包 = peerDependencies ∪ dsh.client.inject——BUG-608/610 升格 L0 | `pack-deps-client-inject-missing` |
+| `pack-deps` | `checks/verify/gates/b-pack-deps.ts` | 源码与构建产物依赖闭包 = peerDependencies ∪ dsh.client.inject——BUG-608/610 升格 L0 | `pack-deps-client-inject-missing`、`pack-deps-unapproved-experimental` |
 | `surface-disabled-sync` | `checks/verify/gates/b-pack-surface.ts` | cordis.patch.yml 禁用清单 ↔ bundle-composition ↔ client-ui §2.0 ↔ 双语 README 四方对账，且禁误关 Host 引擎 | `surface-disabled-sync-undocumented`、`surface-disabled-sync-host-engine`、`surface-disabled-sync-readme-plugins-claim` |
 | `pack-contract-sync` | `checks/verify/gates/b-pack.ts` | pack 的 tracked yml/md 零 runs/ 旧契约路径——persona | `pack-contract-sync-runs-path` |
 | `role-list-sync` | — | — | `role-list-sync-roster-literal`、`role-list-sync-src-object-literal` |

@@ -73,16 +73,22 @@ export function externalImportsOf(text: unknown): NamedDepSpec[] {
   return out
 }
 
-/** 随包 YAML 行里点名的包（`name:` 行 + `@deepseek-ai/…` token）。 */
+/**
+ * 随包 YAML 行里点名的包（`name:` 行 + `@deepseek-ai/…` token）。
+ * 注释不算声明：整行注释与行内 ` # …` 尾巴都先剥掉（包名里没有空格，故 `\s+#` 不会切到引号内的名字）。
+ * @param text YAML 原文。
+ * @returns 归一后的包名。
+ */
 export function declaredNamesOf(text: unknown): Set<string> {
   const names = new Set<string>()
   for (const line of textOfStringOrEmpty(text).split('\n')) {
     if (/^\s*#/.test(line)) continue
-    for (const m of line.matchAll(/(['"]?)(@deepseek-ai\/[A-Za-z0-9._/-]+)\1/g)) {
+    const body = line.replace(/\s+#.*$/, '')
+    for (const m of body.matchAll(/(['"]?)(@deepseek-ai\/[A-Za-z0-9._/-]+)\1/g)) {
       const name = packageNameOf(m[2] ?? '')
       if (name !== null) names.add(name)
     }
-    const row = /^\s*(?:-\s*)?name:\s*['"]?([A-Za-z0-9@._/-]+)['"]?\s*$/.exec(line)
+    const row = /^\s*(?:-\s*)?name:\s*['"]?([A-Za-z0-9@._/-]+)['"]?\s*$/.exec(body)
     if (row !== null) {
       const name = packageNameOf(row[1] ?? '')
       if (name !== null) names.add(name)
@@ -515,4 +521,104 @@ export function packDepsIssues({ pkg, jsTexts = [], dtsTexts = [], yamlTexts = [
     ...hostRowIssues(pkg),
     ...peerRangeIssues(pkg),
   ]
+}
+
+/**
+ * 发行包有意采纳的上游实验包。键 = 包名，值 = 非空理由。
+ * 当前只留 Lead/Critic 跨会话检索这一条；上游转正或本仓不再引用时，反向守卫逼着删。
+ */
+export const APPROVED_EXPERIMENTAL_PEERS = Object.freeze({
+  '@deepseek-ai/dsh-tool-session-query': 'Lead/Critic 跨会话检索：presets/lead.patch.yml 与 presets/critic.patch.yml 的 tool 行。移出豁免前先摘掉这两处引用',
+})
+
+/** 实验目录扫到的包少于此数 = 事实源空了，不能当成「没有实验包」。 */
+export const EXPERIMENTAL_CORPUS_MIN = 20
+
+/** 发行面上的一次包名出现（文件 + 归一后的包名）。 */
+export interface ExperimentalHit {
+  file: string
+  name: string
+}
+
+/** 实验包资格判据的入参。`experimentalNames` 由门禁读 vendor 实验目录后传入。 */
+export interface ExperimentalPackageInput {
+  experimentalNames: readonly string[]
+  hits?: readonly ExperimentalHit[] | undefined
+  unreadable?: readonly string[] | undefined
+  approved?: Readonly<Record<string, string>> | undefined
+}
+
+/**
+ * package.json 里会把一个包引进发行面的名字：三份依赖表的键，加上 `dsh.client.inject`。
+ * 不扫 description / scripts，避免字符串字面量误报。
+ * @param pkg 已解析的 package.json。
+ * @returns 归一后的包名（相对路径与 node: 已丢掉）。
+ */
+export function manifestDependencyNames(pkg: unknown): string[] {
+  if (pkg === null || typeof pkg !== 'object' || Array.isArray(pkg)) return []
+  const row = pkg as Record<string, unknown>
+  const names: string[] = []
+  for (const field of ['dependencies', 'optionalDependencies', 'peerDependencies'] as const) {
+    const table = row[field]
+    if (table === null || typeof table !== 'object' || Array.isArray(table)) continue
+    for (const key of Object.keys(table)) {
+      const name = packageNameOf(key)
+      if (name !== null) names.push(name)
+    }
+  }
+  const dsh = row.dsh
+  const inject = dsh !== null && typeof dsh === 'object' && !Array.isArray(dsh)
+    ? (dsh as { client?: { inject?: unknown } }).client?.inject
+    : undefined
+  if (Array.isArray(inject)) {
+    for (const item of inject) {
+      const name = packageNameOf(item)
+      if (name !== null) names.push(name)
+    }
+  }
+  return names
+}
+
+/**
+ * 源码面上的运行时外部包名。只用词法提取器，注释和字符串字面量不进结果。
+ * @param text 一份 TS/TSX 源码。
+ * @returns 归一后的包名。
+ */
+export function experimentalImportNames(text: unknown): string[] {
+  return runtimeExternalImportsOf(text).map(entry => entry.name)
+}
+
+/**
+ * 未审批实验包不得进入发行面；白名单本身也不得腐烂。
+ * 实验包数量低于下限、package.json 读不出名字、豁免缺理由 / 已离开实验目录 / 已无人引用，都判红。
+ * @param input 动态实验包集、发行面命中、读失败路径、冻结白名单。
+ * @returns 人可读的问题列表；空 = 这一层通过。
+ */
+export function experimentalPackageIssues({
+  experimentalNames,
+  hits = [],
+  unreadable = [],
+  approved = APPROVED_EXPERIMENTAL_PEERS,
+}: ExperimentalPackageInput): string[] {
+  const issues: string[] = []
+  for (const file of unreadable) issues.push(`实验包 package.json 不可读或无合法 name：${file}`)
+  const corpus = new Set(experimentalNames)
+  if (corpus.size < EXPERIMENTAL_CORPUS_MIN) {
+    issues.push(`实验包事实源过小（${corpus.size} < ${EXPERIMENTAL_CORPUS_MIN}）——空扫描不能当成没有实验包`)
+  }
+  const used = new Set(hits.map(hit => hit.name))
+  for (const [name, reason] of Object.entries(approved)) {
+    if (typeof reason !== 'string' || reason.trim() === '') issues.push(`APPROVED_EXPERIMENTAL_PEERS「${name}」缺理由`)
+    if (!corpus.has(name)) issues.push(`APPROVED_EXPERIMENTAL_PEERS「${name}」已不在 vendor 实验目录——上游已转正或改名，删掉豁免`)
+    if (!used.has(name)) issues.push(`APPROVED_EXPERIMENTAL_PEERS「${name}」已不被发行包引用——删掉豁免`)
+  }
+  const seen = new Set<string>()
+  for (const hit of hits) {
+    if (!corpus.has(hit.name) || Object.hasOwn(approved, hit.name)) continue
+    const key = `${hit.file}\0${hit.name}`
+    if (seen.has(key)) continue
+    seen.add(key)
+    issues.push(`未审批实验包「${hit.name}」出现在 ${hit.file}`)
+  }
+  return issues
 }

@@ -23,7 +23,9 @@
 //
 // 判据（= guides/run-ops.md §0 呈交纪律的机械化）：exit 0 = 可呈交（镜像一致 + 宿主侧 + 浏览器面全绿）、
 // 1 = 红了（不得呈交，按 verdict.failed 修）、2 = 未跑（前置缺席，如镜像漂移/未取证 / 无通道）。
-// **未跑 ≠ 通过**。复用已在飞的通道时先跑 boot-run --drift-only：通道加载的镜像 ≠ 当前 pack 源
+// **未跑 ≠ 通过**。复用已在飞的通道时先对 channel-meta.json（profile / inspector / mcp / diag /
+// workspace / 活端口）：不一致、缺文件或损坏都不静默复用、不写 probe-cache，转在飞守卫下的重建。
+// 然后跑 boot-run --drift-only：通道加载的镜像 ≠ 当前 pack 源
 // 时，probe 验的是旧页面——2026-10-28 实测通道 18:47 起、pack client 02:50 重建，旧实现仍报 GREEN。
 // 加速（2026-11-05 实测）：boot-run 默认起 vendor **构建产物** lib/bin.js（≈3s；`DSH_RUN_RUNTIME=source`
 // 退回 tsx 源码 ≈13s）；`up` 对同一 pack 源 + 同一 runtime 构建的最近 GREEN 在 30 分钟内复用
@@ -38,7 +40,7 @@
 // 故 `up` 以**托管后台 job** 形态起 boot-run，本驱动的 probe 阶段独立取证。
 import { fork, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve as resolvePath } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { hasCliFlag, isMain, readCliFlag } from '../../checks/lib/shared/cli-entry.ts'
@@ -48,6 +50,7 @@ import { profileGuardDecision } from '../../checks/lib/channel/profile-guard.ts'
 import { inFlightBlockersOf, rebuildDecision } from '../../checks/lib/channel/rebuild-guard.ts'
 import { clientArtifactRel } from '../../checks/lib/channel/mirror-sync.ts'
 import { collectPackEntries, packFingerprint, probeCacheHit, probeCacheKeyOf, probeSourceFingerprint, writeJsonAtomic } from '../../checks/lib/channel/channel-cache.ts'
+import { channelReuseDecision, devLaunchFlagsOf } from '../../checks/lib/channel/channel-reuse.ts'
 import { authenticate } from '../../checks/lib/shared/web-harness.ts'
 import { parsePort } from '../../checks/lib/shared/port.ts'
 import { isRecord } from '../../checks/lib/shared/unknown-readers.ts'
@@ -72,6 +75,12 @@ const DEFAULT_PROFILE = process.env.DSH_RUN_PROFILE || 'deep-research'
 const CALLER_CWD = process.cwd()
 const DEV_HOME = resolvePath(CALLER_CWD, process.env.DSH_DEV_HOME || join(ROOT, 'runtime/harness-home'))
 const RUN_WORKSPACE = resolvePath(CALLER_CWD, process.env.DSH_RUN_WORKSPACE || process.env.DEEP_RESEARCH_WORKSPACE || join(ROOT, 'research-workspace'))
+/** 与 boot-run-body.sh 的 `pwd -P` 对齐：符号链接两侧必须写出同一路径，否则每次 up 都判 workspace 不一致。 */
+const canonicalDir = (dir: string): string => {
+  try { return realpathSync(dir) } catch {
+    return dir
+  }
+}
 const PACK_DIR = join(ROOT, 'packages', 'deep-research-pack')
 // 验证缓存：只存最近一次 GREEN（键 = pack 指纹 + runtime 构建指纹 + 断言参数）；见 checks/lib/channel/channel-cache.ts。
 const PROBE_CACHE = join(STATE_DIR, 'probe-cache.json')
@@ -599,7 +608,57 @@ async function selfHealDrift(port: string): Promise<{ ok: true; url: string } | 
   let state = channelState()
 let drift = null
 let syncedThisRun = false
+let allowProbeCache = false
+let trustProbeCache = true
 if (state.alive) {
+  const launchFlags = devLaunchFlagsOf({
+    MCP_PLAYWRIGHT: process.env.MCP_PLAYWRIGHT,
+    DSH_DEV_DIAG: process.env.DSH_DEV_DIAG,
+    DSH_DEV_INSPECTOR: process.env.DSH_DEV_INSPECTOR,
+  }, wantInspector)
+  const metaPath = join(STATE_DIR, 'channel-meta.json')
+  const readMeta = (): string | null => (existsSync(metaPath) ? readFileSync(metaPath, 'utf8') : null)
+  const rawMeta = readMeta()
+  const livePort = typeof state.port === 'number' ? state.port : Number.NaN
+  const requested = {
+    profile: wantProfile,
+    workspace: canonicalDir(RUN_WORKSPACE),
+    inspector: launchFlags.inspector,
+    mcp: launchFlags.mcp,
+    diag: launchFlags.diag,
+    livePort,
+  }
+  const reuse = channelReuseDecision(rawMeta, requested)
+  const reuseOk = reuse.kind === 'compatible'
+  if (!reuseOk) {
+    console.error(`run-driver: 拒绝静默复用（${reuse.kind}）：${reuse.reason}`)
+    console.error('           不写 probe-cache.json。在飞守卫放行则按本次启动模式停旧重起；有在写回合则 exit 2（显式 --rebuild 才截断，或等回合结束）。')
+    const healed = await selfHealDrift(String(livePort))
+    if (!healed.ok) {
+      const modeDrift = { clean: false, detail: reuse.reason }
+      const v = runDriverVerdict({ probe: {}, expectFace, drift: modeDrift })
+      const payload = { url: state.url, port: state.port, ...v, driftDetail: reuse.reason, rebuild: healed.blocked ? 'in-flight' : 'failed', channelMeta: reuse.kind }
+      exitDriftNotRun(payload, { head: '启动模式与活通道不一致，护栏重建未完成', tail: '；未复用旧实例，也未写 probe-cache.json。' })
+    }
+    // 重建后回读本次启动写下的元数据：只信盘上事实，不信「我刚才应该是这么起的」。
+    const confirmed = channelReuseDecision(readMeta(), { ...requested, livePort: portOf(healed.url) })
+    if (confirmed.kind !== 'compatible') {
+      const payload = {
+        url: healed.url, port: portOf(healed.url),
+        checks: [{ id: 'channel-meta', ok: false, detail: confirmed.reason }],
+        reason: `重建完成但 channel-meta.json 与本次请求不一致（${confirmed.reason}）——不得呈交`,
+      }
+      exitDriftNotRun(payload, { head: '重建后的启动模式与本次请求仍不一致', tail: '；未复用旧实例，也未写 probe-cache.json。' })
+    }
+    state = { url: healed.url, port: portOf(healed.url), pids: [], listening: true, alive: true }
+    drift = { clean: true, detail: '启动模式不一致，护栏重建后回读 channel-meta.json 与本次请求一致' }
+    syncedThisRun = false
+    allowProbeCache = true
+    trustProbeCache = false
+    console.log(`run-driver: 已按本次启动模式重建（端口 ${state.port}；${reuse.reason}）`)
+  }
+  if (reuseOk) {
+    allowProbeCache = true
     console.log(`run-driver: 通道已存活，复用（端口 ${state.port}，pid ${state.pids.join(',')}）——不另起（guides/run-ops.md §0：在飞通道别另起）`)
   // 复用不是免检：先证明通道加载的镜像 = 当前 pack 源。旧实现直接 probe，把旧页面判成当前绿。
   drift = mirrorDrift()
@@ -627,6 +686,7 @@ if (state.alive) {
     drift = { clean: true, detail: 'host 漂移自愈重建后 boot 漂移门绿（重建时已验）' }
     syncedThisRun = false
     console.log(`run-driver: 自愈完成——镜像 = 当前 pack 源（端口 ${state.port}）`)
+  }
   }
   } else {
     if (wantBootstrap) {
@@ -675,6 +735,7 @@ if (state.alive) {
     drift = { clean: true, detail: 'boot-run 漂移门绿（起通道时已验）' }
   }
   }
+  if (state.alive && !allowProbeCache) allowProbeCache = true
 
   if (isNil(state.url)) {
     console.error('run-driver: 通道状态缺少 URL')
@@ -723,7 +784,8 @@ if (state.alive) {
 // 复用结论，省掉 ~13s 浏览器探针；**冷启动同样可命中**（页面内容由 pack+runtime 决定）。
 // 命中前仍要求 boot 出横幅 + 一次 HTTP 就绪检查（服务器在、shell 可服务）；HTTP 不过即转真探针。
 // --force-probe 永久绕过；NOT-RUN/红从不入缓存（未跑 ≠ 通过）。
-if (!forceProbe && drift?.clean === true) {
+// 启动模式不一致而刚重建的通道不读旧缓存：键里的 inspector 可能是串台时写进去的。
+if (!forceProbe && trustProbeCache && drift?.clean === true) {
     const cached = readProbeCache()
   const key = probeCacheKeyNow()
   const hit = probeCacheHit({ entry: cached, key, now: Date.now() })
@@ -758,8 +820,8 @@ if (verdict === null) {
 const submitted = v.exit === 0
 const payload = { url: state.url, port: state.port, ...v, statusPaneText: verdict.statusPaneText?.slice(0, 600), screenshot: verdict.screenshot ?? null }
 const saved = persistVerdict('up', payload, verdict.screenshot, html)
-if (submitted) {
-  // 只缓存 GREEN（键 = pack 指纹 + runtime 构建 + 断言参数；冷启动可复用）；红/未跑永不入缓存。
+if (submitted && allowProbeCache) {
+  // 只缓存 GREEN，且只有本次进程与请求的启动模式一致才写。模式不一致的拒绝路径在写缓存之前 exit 2。
     try {
       const key = probeCacheKeyNow()
     writeJsonAtomic(PROBE_CACHE, { key, at: new Date().toISOString(), level: v.level, payload })

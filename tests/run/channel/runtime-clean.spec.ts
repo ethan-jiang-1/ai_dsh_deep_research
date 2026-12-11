@@ -201,6 +201,7 @@ test('planRuntimeCleanup：缓存内部 symlink 不阻断清理（rootSymlink �
     { relPath: 'smoke-workspace/npm-cache', sizeBytes: 113 * 1024 * 1024, newestMtimeMs: fresh(1), symlink: true, rootSymlink: false },
     { relPath: 'smoke-workspace/pnpm-store', sizeBytes: 10 * 1024 * 1024, newestMtimeMs: old(30), symlink: true, rootSymlink: true },
     { relPath: 'smoke-workspace/web.log', sizeBytes: 4096, newestMtimeMs: old(30) },
+    { relPath: 'smoke-workspace/channel-meta.json', sizeBytes: 512, newestMtimeMs: old(30) },
     { relPath: 'smoke-workspace/cdp-ask-old', sizeBytes: 4096, newestMtimeMs: old(30) },
     { relPath: 'instances/busy', sizeBytes: 1024, newestMtimeMs: old(30), activeLock: true },
     { relPath: 'instances/idle', sizeBytes: 2048, newestMtimeMs: old(30), activeLock: false },
@@ -222,6 +223,7 @@ test('planRuntimeCleanup：缓存内部 symlink 不阻断清理（rootSymlink �
   const kept = new Map(plan.keep.map(e => [e.relPath, e.reason]))
   assert.equal(kept.get('smoke-workspace/pnpm-store'), 'symlink', 'cache 根自身是 symlink 时仍拒绝')
   assert.equal(kept.get('smoke-workspace/web.log'), 'live-channel', '通道在飞时即使 olderThanDays=0 也不删控制面')
+  assert.equal(kept.get('smoke-workspace/channel-meta.json'), 'live-channel', 'channel-meta.json 是已知控制面，活通道不按未知残留删')
   assert.equal(kept.get('instances/busy'), 'live-instance', '活跃锁实例不可删')
   assert.equal(kept.get('smoke-workspace/run-verdicts/2026-12-03-up'), 'rolling-keep')
   assert.equal(kept.get('smoke-workspace/run-verdicts/2026-12-02-up'), 'rolling-keep')

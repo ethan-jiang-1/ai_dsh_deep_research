@@ -341,4 +341,67 @@ test('DSH 0.2.2 --inspector opt-in：默认关闭，开启时透传 DSH_DEV_INSP
   assert.ok(body.includes('@deepseek-ai/dsh-experimental-inspector'), 'overlay 须挂载 experimental-inspector')
   assert.ok(body.includes('@deepseek-ai/dsh-experimental-session-inspector'), 'overlay 须挂载 session-inspector')
   assert.ok(body.includes('@deepseek-ai/dsh-experimental-client-ui-stats'), 'overlay 须挂载 client-ui-stats')
+  assert.ok(body.indexOf('channel-meta.json') !== -1 && body.indexOf('channel-meta.json') < body.indexOf('boot-run: boot web'), 'channel-meta.json 必须在起 web 之前落盘')
+})
+
+test('channel-meta 复用：缺/坏/互斥/模式双向不一致都拒绝，同参才允许写 probe-cache', async () => {
+  const { channelReuseDecision, devLaunchFlagsOf, mayWriteProbeCache } = await import('../../../checks/lib/channel/channel-reuse.ts')
+  const requested = {
+    profile: 'deep-research',
+    workspace: '/repo/research-workspace',
+    inspector: false,
+    mcp: true,
+    diag: true,
+    livePort: 3083,
+  }
+  const meta = (over: Record<string, unknown> = {}): string => JSON.stringify({
+    schemaVersion: 1,
+    profile: 'deep-research',
+    port: 3083,
+    workspace: '/repo/research-workspace',
+    inspector: false,
+    mcp: true,
+    diag: true,
+    startedAt: '2026-12-12T00:00:00.000Z',
+    ...over,
+  })
+  const missing = channelReuseDecision(null, requested)
+  assert.equal(missing.kind, 'legacy-missing')
+  assert.equal(mayWriteProbeCache(missing), false)
+  assert.equal(channelReuseDecision(undefined, requested).kind, 'legacy-missing')
+  assert.equal(channelReuseDecision('', requested).kind, 'corrupt')
+  assert.equal(channelReuseDecision('{', requested).kind, 'corrupt')
+  assert.equal(channelReuseDecision(meta({ schemaVersion: 2 }), requested).kind, 'corrupt')
+  assert.equal(channelReuseDecision(meta({ inspector: 'false' }), requested).kind, 'corrupt')
+  assert.equal(channelReuseDecision(meta({ startedAt: '' }), requested).kind, 'corrupt')
+  assert.equal(channelReuseDecision(meta({ port: 3099 }), requested).kind, 'mismatch')
+  const inspectorOnLive = channelReuseDecision(meta({ inspector: true }), requested)
+  assert.equal(inspectorOnLive.kind, 'mismatch')
+  assert.equal(mayWriteProbeCache(inspectorOnLive), false)
+  const plainOnInspector = channelReuseDecision(meta(), { ...requested, inspector: true })
+  assert.equal(plainOnInspector.kind, 'mismatch')
+  assert.equal(mayWriteProbeCache(plainOnInspector), false)
+  assert.equal(channelReuseDecision(meta({ mcp: false }), requested).kind, 'mismatch')
+  assert.equal(channelReuseDecision(meta({ diag: false }), requested).kind, 'mismatch')
+  assert.equal(channelReuseDecision(meta({ profile: 'other' }), requested).kind, 'mismatch')
+  assert.equal(channelReuseDecision(meta({ workspace: '/elsewhere' }), requested).kind, 'mismatch')
+  const same = channelReuseDecision(meta(), requested)
+  assert.equal(same.kind, 'compatible')
+  assert.equal(mayWriteProbeCache(same), true)
+  assert.equal(mayWriteProbeCache(channelReuseDecision(null, requested)), false, '缺 meta 即使请求是默认开关也不许写缓存')
+
+  assert.deepEqual(devLaunchFlagsOf({}), { mcp: true, diag: true, inspector: false })
+  assert.equal(devLaunchFlagsOf({ DSH_DEV_INSPECTOR: '1' }).inspector, true)
+  assert.equal(devLaunchFlagsOf({}, true).inspector, true)
+  assert.equal(devLaunchFlagsOf({ MCP_PLAYWRIGHT: '0' }).mcp, false)
+  assert.equal(devLaunchFlagsOf({ MCP_PLAYWRIGHT: 'true' }).mcp, false, '只有字面量 1 为开')
+  assert.equal(devLaunchFlagsOf({ DSH_DEV_DIAG: '0' }).diag, false)
+  // 空串 = 未设置（bash 的 ${VAR:-default} 同义）；两边不同义会每次 up 都判不一致并重建
+  assert.deepEqual(devLaunchFlagsOf({ MCP_PLAYWRIGHT: '', DSH_DEV_DIAG: '', DSH_DEV_INSPECTOR: '' }), { mcp: true, diag: true, inspector: false })
+
+  const driver = read('tools/channel/run-driver.ts')
+  assert.ok(driver.includes('channelReuseDecision('), 'run-driver 复用前必须调用 channelReuseDecision')
+  assert.ok(driver.includes('submitted && allowProbeCache'), '模式不一致时不得写 probe-cache.json')
+  assert.ok(driver.includes('!forceProbe && trustProbeCache && drift?.clean === true'), '模式不一致重建后不得命中旧 probe-cache')
+  assert.ok(driver.includes('trustProbeCache = false'), '拒绝静默复用并重建时必须丢掉旧缓存信任')
 })
