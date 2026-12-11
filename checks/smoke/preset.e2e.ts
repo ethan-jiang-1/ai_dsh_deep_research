@@ -199,6 +199,15 @@ const check = (label: string, fn: () => unknown): Promise<void> => Promise.resol
 
 const SMOKE_CWD = join(ROOT, 'runtime', 'smoke-workspace')
 const { child, token } = await boot()
+// 横幅之后启动器不再消费子进程输出；这里挂一个环缓冲，红时把服务端现场带出来
+// （L1 间歇红的网关/插件树诊断只在服务端 stdout/stderr 里，不落在回执日志）。
+const serverOutput: string[] = []
+const captureServerOutput = (chunk: unknown): void => {
+  serverOutput.push(String(chunk))
+  if (serverOutput.length > 400) serverOutput.shift()
+}
+child.stdout.on('data', captureServerOutput)
+child.stderr.on('data', captureServerOutput)
 try {
   const base = `http://127.0.0.1:${String(PORT)}`
   const cookie = await authenticate(base, token)
@@ -379,10 +388,11 @@ try {
   try { if (child.pid !== undefined) process.kill(-child.pid, 'SIGKILL'); else child.kill('SIGKILL') } catch { child.kill('SIGKILL') }
   const leak = await reclaimPort(PORT)
   if (leak !== null) { failures.push(leak); console.log(`  FAIL ${leak}`) }
-  // 失败现场：真会话档的网关/插件树诊断在启动日志里；红时把它带出来再清隔离 home。
+  // 失败现场：真会话档的网关/插件树诊断在启动日志与子进程输出里；红时把两者带出来再清隔离 home。
   if (failures.length > 0) {
     const startupTail = readLatestStartupLogTail(bootHome)
     if (startupTail !== null) console.error(startupTail)
+    if (serverOutput.length > 0) console.error(`\n[preset.e2e] web 输出尾部：\n${serverOutput.join('').slice(-6000)}`)
   }
   if (isolatedHome !== null) {
     rmSync(isolatedHome, { recursive: true, force: true })
