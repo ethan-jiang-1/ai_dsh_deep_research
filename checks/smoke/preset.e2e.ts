@@ -216,6 +216,25 @@ try {
       throw new Error('模块表未枚举本包 client 半（served 缺席——host healthy, UI empty 的装配面形态）')
   });
 
+  // ⓪c 启动期网关就绪等待（2026-12-11）：插件树定型时 typert 严格定义会先 withdraw 再 commit，
+  //    网关对"已见过但暂缺"的定义拒绝 SRC 兜底（`strict definition was withdrawn`）。这是服务
+  //    未就绪，不是断言失败——显式等到 pluginInventory/list 可调用（有界 30s）；超时交回断言层，
+  //    由下面的 check 带原始错误失败（不静默、不把等待当通过）。
+  const waitGatewayReady = async (): Promise<void> => {
+    const deadline = Date.now() + 30_000
+    for (;;) {
+      try {
+        await rpc(base, cookie, 'pluginInventory/list', {})
+        return
+      } catch (error) {
+        const message = error instanceof Error ? error.message : textOf(error)
+        if (!message.includes('strict definition was withdrawn') || Date.now() >= deadline) return
+        await sleep(250)
+      }
+    }
+  }
+  await waitGatewayReady()
+
   // ⓪b pluginInventory/list：DSH 0.2.2 运行态清单必须显示本包全员 active、零失败/阻塞项与零 broken preset
   await check('pluginInventory/list：本包全部激活且零 broken preset', async () => {
     const inv = await rpc(base, cookie, 'pluginInventory/list', {})
@@ -360,6 +379,11 @@ try {
   try { if (child.pid !== undefined) process.kill(-child.pid, 'SIGKILL'); else child.kill('SIGKILL') } catch { child.kill('SIGKILL') }
   const leak = await reclaimPort(PORT)
   if (leak !== null) { failures.push(leak); console.log(`  FAIL ${leak}`) }
+  // 失败现场：真会话档的网关/插件树诊断在启动日志里；红时把它带出来再清隔离 home。
+  if (failures.length > 0) {
+    const startupTail = readLatestStartupLogTail(bootHome)
+    if (startupTail !== null) console.error(startupTail)
+  }
   if (isolatedHome !== null) {
     rmSync(isolatedHome, { recursive: true, force: true })
   }

@@ -23,13 +23,13 @@
 dsh --profile deep-research --from-default-profile web --dump-default-config
 
 # 2) 装插件（单包即可，DSH 0.2.2 原生内置 Agent Teams）
-dsh plugin --profile deep-research add file:/path/to/dsh-deep-research-pack-0.4.6.tgz
+dsh plugin --profile deep-research add file:/path/to/dsh-deep-research-pack-0.4.7.tgz
 
 # 3) 启动
 dsh --profile deep-research
 ```
 
-第 1 步只建配置，不装包。把 `/path/to/dsh-deep-research-pack-0.4.6.tgz` 换成你下载的安装包（发布页或交付目录里的 tgz，通常与手册同目录）。npm / Plugins 页装包是发布后路径（当前 staged）；本地安装用上面的 tarball。
+第 1 步只建配置，不装包。把 `/path/to/dsh-deep-research-pack-0.4.7.tgz` 换成你下载的安装包（发布页或交付目录里的 tgz，通常与手册同目录）。npm / Plugins 页装包是发布后路径（当前 staged）；本地安装用上面的 tarball。
 
 > 从源码交付（手里没有现成 tgz 时）：`git clone --recurse-submodules` → `pnpm install` →
 > `bash tools/build/vendor-build.sh` → `node tools/release/export-dist.ts`，再按手册装 `_dist/` 新生成的 tgz；

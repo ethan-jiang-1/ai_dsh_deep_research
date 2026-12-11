@@ -9,7 +9,7 @@
 | 字段 | 值 |
 |---|---|
 | 包名 | `dsh-deep-research-pack` |
-| 版本 | `0.4.6` |
+| 版本 | `0.4.7` |
 | DSH 兼容范围（`engines.dsh`） | `>=0.2.2-rc.5 <=0.2.2` |
 | Node 范围（`engines.node`） | `>=24.9.0` |
 | Client 平台 | `web` |
