@@ -198,6 +198,18 @@ test('change-scope-route: SKILL.md 路由 skill-golden；c-notes / note-owner / 
   }
 })
 
+test('change-scope-route: release-version 常驻（post-tag 的 checks/docs-only 提交也拦）', () => {
+  assert.ok(ALWAYS_VERIFY_GATES.includes('release-version'), 'ALWAYS_VERIFY_GATES 必须常驻 release-version')
+  for (const staged of [
+    ['checks/lib/harness/change-scope-route.ts'],
+    ['docs/policy.md'],
+    ['tests/checks/harness/change-scope-route.test.ts'],
+  ]) {
+    const plan = planOf(staged)
+    assert.ok(plan.verifyGates.includes('release-version'), `${staged.join(',')} 必须路由 release-version`)
+  }
+})
+
 test('change-scope-route: ALWAYS_VERIFY_GATES 常驻包含 vendor-pin 与 vendor-clean；改 vendor/dsh 或 .gitmodules 路由全套 vendor 对齐门', () => {
   assert.ok(ALWAYS_VERIFY_GATES.includes('vendor-pin'), 'ALWAYS_VERIFY_GATES 必须常驻 vendor-pin')
   assert.ok(ALWAYS_VERIFY_GATES.includes('vendor-clean'), 'ALWAYS_VERIFY_GATES 必须常驻 vendor-clean')

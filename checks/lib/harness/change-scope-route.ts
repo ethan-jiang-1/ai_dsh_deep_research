@@ -18,6 +18,10 @@ export const ALWAYS_VERIFY_GATES = [
   'hooks-active',
   'test-placement',
   'guard-red-record',
+  // 版本身份是仓库级不变量，不属于某一改动面：checks/docs-only 提交同样可能落在已发布
+  // tag 之后（e5cc628d 实证），只靠 Push CI 的 release:check 会让本地 pre-commit 绿而
+  // CI 红。gate 只读 package.json + refs，纳入 always 的成本 <1s。
+  'release-version',
 ]
 
 const VENDOR_GATES = [
@@ -80,7 +84,6 @@ const PACK_GATES = [
   'release-vocab',
   'content-shape',
   'overlay-fresh',
-  'release-version',
   'dist-manual-version',
 ]
 
