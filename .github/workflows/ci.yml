@@ -45,6 +45,37 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile
 
+      - name: Read vendor pin
+        id: pin
+        run: echo "sha=$(git rev-parse HEAD:vendor/dsh)" >> "$GITHUB_OUTPUT"
+
+      # 构建缓存只带产物（lib/ + native bin），不带 vendor 的 node_modules；而 tests/vendor 与
+      # typecheck 会解析 vendor 源码里的第三方 import（如 scripts/publint-browser-format.ts → publint）。
+      # fresh clone 必须先装 vendor 依赖，否则缓存命中时 typecheck/test:vendor 一律 TS2307/MODULE_NOT_FOUND。
+      - name: Install vendor deps (fresh clone — tests import vendor sources)
+        run: pnpm --dir vendor/dsh install --frozen-lockfile --ignore-scripts --pm-on-fail=ignore
+
+      - name: Cache vendor build (pin tree)
+        id: vendor-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            vendor/dsh/packages/*/*/lib
+            vendor/dsh/vendor/*/lib
+            vendor/dsh/apps/*/lib
+            vendor/dsh/apps/web/dist
+            vendor/dsh/native/system/packages/*/bin
+          key: ${{ runner.os }}-vendor-v3-${{ steps.pin.outputs.sha }}
+
+      # native system.node（flock fail-closed）与 lib/types 不随 checkout 落地；缓存命中即跳过约 3.5 分钟构建。
+      - name: Build vendor (pin tree)
+        if: steps.vendor-cache.outputs.cache-hit != 'true'
+        run: bash tools/build/vendor-build.sh
+
+      # replay 场景声明 `workspace: research-workspace`（仓内相对路径）；整树 gitignored，clean clone 必须建空目录。
+      - name: Prepare replay workspace
+        run: mkdir -p research-workspace
+
       - name: Verify (structural gates)
         run: source tools/env.sh && pnpm verify
 
@@ -90,6 +121,11 @@ jobs:
 
       - name: Install
         run: pnpm install --frozen-lockfile
+
+      # 缓存只带 vendor 产物、不带 node_modules；`pnpm typecheck` 的 tests 面会解析 vendor 源码的
+      # 第三方 import（tests/vendor/bundle-composition.vendor.spec.ts → vendor/scripts/publint-browser-format.ts → publint）。
+      - name: Install vendor deps (typecheck resolves vendor imports)
+        run: pnpm --dir vendor/dsh install --frozen-lockfile --ignore-scripts --pm-on-fail=ignore
 
       - name: Read vendor pin
         id: pin

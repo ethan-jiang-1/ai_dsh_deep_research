@@ -108,9 +108,9 @@ test('V6.1 R2：无 html 的终稿 → 不出「HTML」入口（不冒充）', a
 
 test('V6.1 R2：新窗打开 = blob URL（bundle 内容不经宿主网络面）', async () => {
   const opened: string[] = []
-  const prevOpen = window.open
-  const prevCreate = URL.createObjectURL
-  const prevRevoke = URL.revokeObjectURL
+  const prevOpen = window.open.bind(window)
+  const prevCreate = URL.createObjectURL.bind(URL)
+  const prevRevoke = URL.revokeObjectURL.bind(URL)
   window.open = (url) => { opened.push(String(url)); return null }
   URL.createObjectURL = (blob) => { void blob; return 'blob:mock' }
   URL.revokeObjectURL = () => {}

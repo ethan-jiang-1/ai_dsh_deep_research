@@ -147,6 +147,10 @@ jobs:
       - name: Install chromium (C-layer golden render)
         run: pnpm --dir vendor/dsh/packages/experimental/inspector exec playwright install --with-deps chromium
 
+      # replay 场景声明 `workspace: research-workspace`（仓内相对路径）；整树 gitignored，clean clone 必须建空目录。
+      - name: Prepare replay workspace
+        run: mkdir -p research-workspace
+
       - name: Prepare fresh profile + snapshot A/B/C
         run: |
           export DSH_DEV_HOME="$GITHUB_WORKSPACE/runtime/ci-home"
@@ -183,6 +187,10 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       # 类型面与 pack 构建都需要 vendor 产出的类型（tsc 的 TS2307 实测）。
+      # 缓存只带产物、不带 vendor node_modules；typecheck 的 tests 面会解析 vendor 源码的第三方 import（publint）。
+      - name: Install vendor deps (typecheck resolves vendor imports)
+        run: pnpm --dir vendor/dsh install --frozen-lockfile --ignore-scripts --pm-on-fail=ignore
+
       - name: Read vendor pin
         id: pin
         run: echo "sha=$(git rev-parse HEAD:vendor/dsh)" >> "$GITHUB_OUTPUT"

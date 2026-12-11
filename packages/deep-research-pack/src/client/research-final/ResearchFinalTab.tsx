@@ -355,14 +355,16 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
   useEffect(() => {
     if (sessionIdOrUndefined === undefined) return
     const controller = new AbortController()
+    // 经函数读 `aborted`：TS 会把同一表达式在 await 前收窄成字面量，而 abort 可发生在 await 期间。
+    const isAborted = (): boolean => controller.signal.aborted
     const timer = setInterval(() => {
       void (async () => {
         // V6.1 类型级：final/ 文件全集签名变化（新增 html/brief/新版本）→ 自动载入，在读也不吞
         const signature = await probeViewSet(controller.signal)
-        if (controller.signal.aborted || signature === null) return
+        if (isAborted() || signature === null) return
         const typeChanged = setSigRef.current !== null && signature !== setSigRef.current
         const token = await probeWatch(controller.signal)
-        if (controller.signal.aborted) return
+        if (isAborted()) return
         const contentChanged = token !== null && versionRef.current !== null && token !== versionRef.current
         const action = refreshActionOf({ typeChanged, contentChanged, visible: visibleRef.current })
         if (action === 'none') return

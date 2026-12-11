@@ -65,8 +65,7 @@ export function ResearchInboxCard(props: ResearchInboxCardProps): ReactNode {
     storage ?? (typeof localStorage !== 'undefined' ? localStorage : undefined),
   ))
   const [headlines, setHeadlines] = useState<Readonly<Record<string, string>>>({})
-  const useSessionsHook = useSessionsProp ?? ((state: ResearchSessionsSnapshotLike) => state)
-  const sessions = useSessionsHook((state: ResearchSessionsSnapshotLike) => state)
+  const sessions = useSessionsProp((state: ResearchSessionsSnapshotLike) => state)
 
   const partition = useMemo(() => partitionInbox(sessions, marks), [sessions, marks])
   const { wait, fresh, running } = partition
@@ -75,15 +74,17 @@ export function ResearchInboxCard(props: ResearchInboxCardProps): ReactNode {
   useEffect(() => {
     if (runSource === undefined || fresh.length === 0) return
     const controller = new AbortController()
+    // 经函数读 `aborted`：TS 会把同一表达式在 await 前收窄成字面量，而 abort 可发生在 await 期间。
+    const isAborted = (): boolean => controller.signal.aborted
     void (async () => {
       for (const item of fresh) {
-        if (controller.signal.aborted || item.slug === null) continue
+        if (isAborted() || item.slug === null) continue
         try {
           const opened = await openRun(runSource(item.sessionId), item.slug, { signal: controller.signal })
-          if (!opened.ok || controller.signal.aborted) continue
+          if (!opened.ok || isAborted()) continue
           if (!opened.value.names.has('final')) continue
           const finalDir = await opened.value.list('final', { signal: controller.signal })
-          if (!finalDir.ok || controller.signal.aborted) continue
+          if (!finalDir.ok || isAborted()) continue
           const briefNames = finalDir.value
             .filter(e => e.type === 'file' && e.name.startsWith('brief') && e.name.endsWith('.json'))
             .map(e => e.name)
@@ -94,11 +95,11 @@ export function ResearchInboxCard(props: ResearchInboxCardProps): ReactNode {
             signal: controller.signal,
             decoder: (_raw, rawText) => parseBriefDocument(rawText),
           })
-          if (art.state !== 'ok' || art.value === null || controller.signal.aborted) continue
+          if (art.state !== 'ok' || art.value === null || isAborted()) continue
           const headline: string = art.value.thesis.headline
           setHeadlines(prev => ({ ...prev, [String(item.sessionId)]: headline }))
         } catch (error) {
-          if (!controller.signal.aborted) reportClientSoftError('research-inbox.headline', error)
+          if (!isAborted()) reportClientSoftError('research-inbox.headline', error)
         }
       }
     })()
@@ -108,7 +109,7 @@ export function ResearchInboxCard(props: ResearchInboxCardProps): ReactNode {
 
   if (wait.length === 0 && fresh.length === 0 && running.length === 0) return null
   // 收件台只住起题首屏：真会话（非空白）上不盖聊天——dock 槽对每个会话渲染，须自行让位。
-  const dockRow = sessions.byId[String(sessionId ?? '')] as
+  const dockRow = sessions.byId[String(sessionId)] as
     | { readonly blank?: boolean }
     | undefined
   if (dockRow !== undefined && dockRow.blank === false) return null

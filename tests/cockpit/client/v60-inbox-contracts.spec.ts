@@ -11,9 +11,12 @@ import { SessionId } from '@deepseek-ai/dsh-session/types'
 import { zh } from '../../../packages/deep-research-pack/src/client/locales.ts'
 import { interpolate } from '../../../packages/deep-research-pack/src/lib/shared/i18n.ts'
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
-import { loadRtl } from '../client-dom-helpers.ts'
+import type { SessionListState } from '@deepseek-ai/dsh-api-session-controller/client'
+import { loadRtl, type TreeDir } from '../client-dom-helpers.ts'
 
 const stubAs = <T>(value: Partial<T>): T => value as T
+/** 测试注入的会话快照只带收件台会用到的键；`byId` 行是简化形状（非 SessionSummary），故走单次断言收口。 */
+const asSessionListState = (value: unknown): SessionListState => value as SessionListState
 const makeUiTranslator = (table: Readonly<Record<string, string>>): TranslateNS<'deepResearchPack'> =>
   (key, params) => interpolate(String(table[key]), params)
 const tZh = makeUiTranslator(zh)
@@ -35,10 +38,16 @@ function sessionsOf(rows: readonly { id: string; title?: string; origin?: string
   const byId: Record<string, ByIdRow> = {}
   const projectionsBySession: Record<string, { values: { researchRun?: Projection } } | undefined> = {}
   for (const r of rows) {
-    byId[r.id] = { id: SessionId(r.id), title: r.title, origin: r.origin, updatedAt: r.updatedAt }
+    // exactOptionalPropertyTypes：可选键不显式落 undefined（缺席即缺席）。
+    byId[r.id] = {
+      id: SessionId(r.id),
+      ...(r.title !== undefined ? { title: r.title } : {}),
+      ...(r.origin !== undefined ? { origin: r.origin } : {}),
+      ...(r.updatedAt !== undefined ? { updatedAt: r.updatedAt } : {}),
+    }
     if (r.proj !== undefined) projectionsBySession[r.id] = { values: { researchRun: r.proj } }
   }
-  return { ids: rows.map(r => SessionId(r.id)) as readonly SessionId[], byId, projectionsBySession }
+  return { ids: rows.map(r => SessionId(r.id)), byId, projectionsBySession }
 }
 
 test('V6.0 S2 分区：等决定 / 新报告 / 还在跑；已读的新报告不再出现；坏输入不冒充', async () => {
@@ -72,7 +81,7 @@ test('V6.0 S2 分区排序：组内按 updatedAt 新的在前；同会话版本�
   assert.deepEqual(fresh.map(i => i.sessionId), [SessionId('b'), SessionId('c')], 'B 新在前；C 出了 v2（已读记录的是 v1 路径）→ 重新算新报告')
 })
 
-async function renderInbox(sessions: ReturnType<typeof sessionsOf>, runTree: Record<string, unknown>, store: Map<string, string>) {
+async function renderInbox(sessions: ReturnType<typeof sessionsOf>, runTree: TreeDir, store: Map<string, string>) {
   const { ResearchInboxCard } = await import('../../../packages/deep-research-pack/src/client/start-and-chrome/ResearchInboxCard.tsx')
   const { makeMaliciousRunSource } = await import('../client-dom-helpers.ts')
   const rtl = await loadRtl()
@@ -81,7 +90,7 @@ async function renderInbox(sessions: ReturnType<typeof sessionsOf>, runTree: Rec
   const opened: Array<readonly [string, string]> = []
   const view = rtl.render(createElement(ResearchInboxCard, stubAs<Parameters<typeof ResearchInboxCard>[0]>({
     t: tZh,
-    useSessions: sel => sel(stubAs(sessions)),
+    useSessions: sel => sel(asSessionListState(sessions)),
     runSource: () => run.source,
     openSession: (sid) => { opened.push([String(sid), 'session']) },
     openSessionFinal: (sid, path) => { opened.push([String(sid), path]) },

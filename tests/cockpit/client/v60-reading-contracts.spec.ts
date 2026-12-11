@@ -11,6 +11,8 @@ import { SessionId } from '@deepseek-ai/dsh-session/types'
 import { interpolate } from '../../../packages/deep-research-pack/src/lib/shared/i18n.ts'
 import { loadRtl } from '../client-dom-helpers.ts'
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
+import type { SessionListState } from '@deepseek-ai/dsh-api-session-controller/client'
+import type { SidebarRightTabInfo } from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
 import { zh } from '../../../packages/deep-research-pack/src/client/locales.ts'
 import type { FinalToolbarProps } from '../../../packages/deep-research-pack/src/client/research-final/FinalToolbar.tsx'
 
@@ -25,13 +27,16 @@ async function flushUiHelper(): Promise<void> {
   for (let i = 0; i < 6; i += 1) await act(async () => { await new Promise(r => setTimeout(r, 15)) })
 }
 const { FinalToolbar } = await import('../../../packages/deep-research-pack/src/client/research-final/FinalToolbar.tsx')
+// 必填字段给足默认值：不用 `{} as T` 兜底（type-aware lint 禁多余断言，也免掩盖字段漂移）。
+const baseToolbarProps: FinalToolbarProps = {
+  displayedPath: 'drt_demo/final/readable-v1.md', view: 'reader', showingReader: true, hasReader: true,
+  hasAudit: true, claimsCount: 10, stateText: '读者版 v1', stateWarn: false, draftToggleLabel: null,
+  isFullscreen: false,
+  onToggleFullscreen: () => {}, onOpenProcess: () => {}, onChangeView: () => {},
+  onToggleDraft: () => {}, onToggleToc: () => {}, onOpenSplitStatus: () => {}, t: tZh,
+}
 function toolbarProps(overrides: Partial<FinalToolbarProps> = {}): FinalToolbarProps {
-  return { ...({} as FinalToolbarProps),
-    displayedPath: 'drt_demo/final/readable-v1.md', view: 'reader', showingReader: true,
-    hasAudit: true, claimsCount: 10, stateText: '读者版 v1', stateWarn: false, draftToggleLabel: null,
-    onToggleFullscreen: () => {}, onOpenProcess: () => {}, onChangeView: () => {},
-    onToggleDraft: () => {}, onToggleToc: () => {}, onOpenSplitStatus: () => {}, t: tZh,
-    ...overrides } as FinalToolbarProps
+  return { ...baseToolbarProps, ...overrides }
 }
 
 test('V6.0 S1：并排态终稿工具栏渲染带字的「专注阅读」主按钮（不是裸图标）', async () => {
@@ -158,7 +163,7 @@ test('V6.0 S4：HITL 挂起到达时状态页不再自动抢跳（revealStatusTa
     revealStatusTab: (opts) => { revealCalls.push(opts ?? {}) },
     openFinal: () => {},
     useSession: sel => sel(stubAs({})),
-    useSessions: sel => sel(stubAs({ projectionsBySession: {} })),
+    useSessions: sel => sel(stubAs<SessionListState>({ projectionsBySession: {} })),
     useSessionStatus: sel => sel(stubAs(new Map())),
   }) as never))
   try {

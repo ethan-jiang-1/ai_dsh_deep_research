@@ -33,7 +33,7 @@ const SEVERITY_TOKENS: ReadonlyMap<string, string> = new Map([
 function deepSort(value: unknown): unknown {
   if (Array.isArray(value)) {
     if (value.every(item => typeof item === 'string')) {
-      return [...value].sort((a, b) => String(a).localeCompare(String(b)))
+      return [...value].sort((a, b) => a.localeCompare(b))
     }
     return value.map(deepSort)
   }
@@ -54,8 +54,10 @@ function deepSort(value: unknown): unknown {
 function normalizeRules(rules: Record<string, unknown>): Record<string, unknown> {
   const out: Record<string, unknown> = {}
   for (const [name, raw] of Object.entries(rules)) {
-    const head = Array.isArray(raw) ? raw[0] : raw
-    const rest = Array.isArray(raw) ? raw.slice(1) : []
+    // `Array.isArray` 收窄成 `any[]`；先落成 `unknown[]` 再取位，避免 any 顺流到 rules 指纹。
+    const list: unknown[] | null = Array.isArray(raw) ? raw : null
+    const head: unknown = list === null ? raw : list[0]
+    const rest: unknown[] = list === null ? [] : list.slice(1)
     const token = typeof head === 'string' || typeof head === 'number' ? SEVERITY_TOKENS.get(String(head)) : undefined
     out[name] = token === undefined ? raw : (rest.length === 0 ? token : [token, ...rest])
   }
@@ -171,7 +173,8 @@ export function lintRuleInventoryOf(config: unknown): LintRuleInventory {
   const count = (rules?: Record<string, unknown>): number => {
     if (rules === undefined) return 0
     for (const value of Object.values(rules)) {
-      const token = Array.isArray(value) ? value[0] : value
+      const list: unknown[] | null = Array.isArray(value) ? value : null
+      const token: unknown = list === null ? value : list[0]
       if (token === '2') tally.error++
       else if (token === '1') tally.warn++
       else if (token === '0') tally.off++

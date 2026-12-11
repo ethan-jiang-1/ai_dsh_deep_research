@@ -103,10 +103,11 @@ export function validateEscapeLedger(ledger: unknown, io: EscapeLedgerIo): strin
   if (!isRecord(ledger) || ledger.version !== 1) {
     return ['escape-ledger version 必须为 1']
   }
-  const months = ledger.months
-  if (!Array.isArray(months) || months.length === 0) {
+  if (!Array.isArray(ledger.months) || ledger.months.length === 0) {
     return ['escape-ledger months 必须是非空数组']
   }
+  // `Array.isArray` 收窄成 any[]；落成 unknown[] 再逐行 isRecord 收窄，避免 any 顺流到后续判断。
+  const months: readonly unknown[] = ledger.months
   let prevMonth = ''
   for (const row of months) {
     const r: Record<string, unknown> = isRecord(row) ? row : {}

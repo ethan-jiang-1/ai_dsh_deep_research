@@ -52,7 +52,8 @@ test('lint-rule-fingerprint: 对非语义变化沉默（键序 / 字符串数组
   // 纯字符串数组（plugins / ignorePatterns / overrides[].files）顺序无语义
   const plugins = config.plugins
   assert.ok(Array.isArray(plugins))
-  assert.equal(lintRuleFingerprintOf({ ...config, plugins: [...plugins].reverse() }), base, 'plugins 顺序不得影响指纹')
+  const pluginList: unknown[] = plugins
+  assert.equal(lintRuleFingerprintOf({ ...config, plugins: [...pluginList].reverse() }), base, 'plugins 顺序不得影响指纹')
 
   // 空白与 JSON 往返
   assert.equal(lintRuleFingerprintOf(JSON.parse(JSON.stringify(config))), base)

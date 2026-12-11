@@ -195,7 +195,7 @@ export function rootLayoutProblems(source: RootLayoutSource): string[] {
       continue
     }
     if (!noteMentions(noteText, entry.path)) {
-      problems.push(`「${entry.path}」的批准 Note 未用反引号点名该路径：${entry.note}——须出现 ${'`'}${entry.path}${'`'} 或 ${'`'}${entry.path}/${'`'}，并写明它为什么进根目录（"已批准"不能靠借别的 Note 的批文）`)
+      problems.push(`「${entry.path}」的批准 Note 未用反引号点名该路径：${entry.note}——须出现 \`${entry.path}\` 或 \`${entry.path}/\`，并写明它为什么进根目录（"已批准"不能靠借别的 Note 的批文）`)
     }
   }
 
