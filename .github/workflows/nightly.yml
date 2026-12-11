@@ -186,6 +186,11 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile
 
+      # replay 场景声明 `workspace: research-workspace`（仓内相对路径）；整树 gitignored，clean clone 必须建空目录。
+      # 本 job 的 Coverage 命令会跑全量 spec（含 tests/run/harness/replay-*）。
+      - name: Prepare replay workspace
+        run: mkdir -p research-workspace
+
       # 类型面与 pack 构建都需要 vendor 产出的类型（tsc 的 TS2307 实测）。
       - name: Read vendor pin
         id: pin
