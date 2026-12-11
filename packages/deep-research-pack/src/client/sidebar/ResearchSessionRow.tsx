@@ -56,21 +56,42 @@ export type ResearchSessionLeadingProps =
   PropsRuntime<'sidebar.session.row.leading'> & PropsLocale<'deepResearchPack'>
   & { readonly finalAvailability?: FinalAvailabilityStore | undefined }
 
-/** 左栏会话行前导研究状态标：非研究会话或 idle 返回 null；终稿缺失的交付显示警示点（BUG-772）。 */
-export function ResearchSessionLeading({
-  sessionId, useSessions, finalAvailability, t,
-}: ResearchSessionLeadingProps): ReactNode {
+type RowSessionsHook = ResearchSessionLeadingProps['useSessions']
+
+/** 三处槽位共用：投影 + 终稿可用性（同一 selector 形状，零 N+1）。 */
+function useRowResearch(
+  sessionId: SessionId,
+  useSessions: RowSessionsHook,
+  finalAvailability: FinalAvailabilityStore | undefined,
+) {
   const projection = useSessions(state =>
     selectSessionResearchProjection(state as unknown as ResearchSessionsSnapshotLike, sessionId),
   )
   const facts = useFinalAvailability(finalAvailability)
   const availability = finalAvailabilityOf(facts, sessionId, projection?.deliveredPath)
+  return { projection, availability }
+}
+
+/** 已交付会话：保证终稿可用性有一条事实（幂等；在飞去重 + TTL 内不重探）。 */
+function useEnsureFinalAvailability(
+  sessionId: SessionId,
+  projection: ResearchRunProjection | null,
+  finalAvailability: FinalAvailabilityStore | undefined,
+): void {
   useEffect(() => {
     if (finalAvailability === undefined || projection === null || projection.phase !== 'delivered') return
     if ((projection.reopenedAt ?? null) !== null) return
     if (typeof projection.deliveredPath !== 'string' || projection.deliveredPath === '') return
     finalAvailability.ensure({ sessionId, deliveredPath: projection.deliveredPath })
   }, [finalAvailability, projection, sessionId])
+}
+
+/** 左栏会话行前导研究状态标：非研究会话或 idle 返回 null；终稿缺失的交付显示警示点（BUG-772）。 */
+export function ResearchSessionLeading({
+  sessionId, useSessions, finalAvailability, t,
+}: ResearchSessionLeadingProps): ReactNode {
+  const { projection, availability } = useRowResearch(sessionId, useSessions, finalAvailability)
+  useEnsureFinalAvailability(sessionId, projection, finalAvailability)
   if (projection === null || projection.phase === 'idle') return null
   const finalMissing = availability === 'missing'
   const label = finalMissing ? t('sidebarPhaseFinalMissing') : phaseTextOf(projection, t)
@@ -99,11 +120,7 @@ export type ResearchSessionHoverProps =
 export function ResearchSessionHover({
   sessionId, useSessions, finalAvailability, t,
 }: ResearchSessionHoverProps): ReactNode {
-  const projection = useSessions(state =>
-    selectSessionResearchProjection(state as unknown as ResearchSessionsSnapshotLike, sessionId),
-  )
-  const facts = useFinalAvailability(finalAvailability)
-  const availability = finalAvailabilityOf(facts, sessionId, projection?.deliveredPath)
+  const { projection, availability } = useRowResearch(sessionId, useSessions, finalAvailability)
   if (projection === null || (projection.phase === 'idle' && projection.slug === null)) return null
   const finalMissing = availability === 'missing'
   const label = finalMissing ? t('sidebarPhaseFinalMissing') : phaseTextOf(projection, t)
@@ -146,17 +163,8 @@ export function ResearchSessionOpenFinalMenuItem({
   t,
 }: ResearchSessionMenuProps): ReactNode {
   const [, setMenuOpen] = useMenuOpenState()
-  const projection = useSessions(state =>
-    selectSessionResearchProjection(state as unknown as ResearchSessionsSnapshotLike, sessionId),
-  )
-  const facts = useFinalAvailability(finalAvailability)
-  const availability = finalAvailabilityOf(facts, sessionId, projection?.deliveredPath)
-  useEffect(() => {
-    if (finalAvailability === undefined || projection === null || projection.phase !== 'delivered') return
-    if ((projection.reopenedAt ?? null) !== null) return
-    if (typeof projection.deliveredPath !== 'string' || projection.deliveredPath === '') return
-    finalAvailability.ensure({ sessionId, deliveredPath: projection.deliveredPath })
-  }, [finalAvailability, projection, sessionId])
+  const { projection, availability } = useRowResearch(sessionId, useSessions, finalAvailability)
+  useEnsureFinalAvailability(sessionId, projection, finalAvailability)
   if (projection === null || projection.deliveredPath === null) return null
   if (availability === 'missing') return null
   const deliveredPath = projection.deliveredPath

@@ -71,6 +71,16 @@ jobs:
       - name: Build pack (dual halves)
         run: pnpm build
 
+      # 真模型档前置 = 开发 home 的凭据文件（checks/lib/shared/env.ts `requireCredentials` 只认文件）；
+      # 从 secret 落到 gitignored 的 runtime/harness-home，供 `source tools/env.sh` 之后的脚本读取。
+      - name: Materialize dev credentials
+        env:
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+        run: |
+          umask 077
+          mkdir -p runtime/harness-home
+          printf 'version: 1\nrefs:\n  DEEPSEEK_API_KEY: %s\n' "$DEEPSEEK_API_KEY" > runtime/harness-home/.credentials.yaml
+
       - name: L4-lite (real model)
         env:
           DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}

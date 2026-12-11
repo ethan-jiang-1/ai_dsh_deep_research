@@ -49,12 +49,6 @@ jobs:
         id: pin
         run: echo "sha=$(git rev-parse HEAD:vendor/dsh)" >> "$GITHUB_OUTPUT"
 
-      # 构建缓存只带产物（lib/ + native bin），不带 vendor 的 node_modules；而 tests/vendor 与
-      # typecheck 会解析 vendor 源码里的第三方 import（如 scripts/publint-browser-format.ts → publint）。
-      # fresh clone 必须先装 vendor 依赖，否则缓存命中时 typecheck/test:vendor 一律 TS2307/MODULE_NOT_FOUND。
-      - name: Install vendor deps (fresh clone — tests import vendor sources)
-        run: pnpm --dir vendor/dsh install --frozen-lockfile --ignore-scripts --pm-on-fail=ignore
-
       - name: Cache vendor build (pin tree)
         id: vendor-cache
         uses: actions/cache@v4
@@ -121,11 +115,6 @@ jobs:
 
       - name: Install
         run: pnpm install --frozen-lockfile
-
-      # 缓存只带 vendor 产物、不带 node_modules；`pnpm typecheck` 的 tests 面会解析 vendor 源码的
-      # 第三方 import（tests/vendor/bundle-composition.vendor.spec.ts → vendor/scripts/publint-browser-format.ts → publint）。
-      - name: Install vendor deps (typecheck resolves vendor imports)
-        run: pnpm --dir vendor/dsh install --frozen-lockfile --ignore-scripts --pm-on-fail=ignore
 
       - name: Read vendor pin
         id: pin

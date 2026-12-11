@@ -187,10 +187,6 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       # 类型面与 pack 构建都需要 vendor 产出的类型（tsc 的 TS2307 实测）。
-      # 缓存只带产物、不带 vendor node_modules；typecheck 的 tests 面会解析 vendor 源码的第三方 import（publint）。
-      - name: Install vendor deps (typecheck resolves vendor imports)
-        run: pnpm --dir vendor/dsh install --frozen-lockfile --ignore-scripts --pm-on-fail=ignore
-
       - name: Read vendor pin
         id: pin
         run: echo "sha=$(git rev-parse HEAD:vendor/dsh)" >> "$GITHUB_OUTPUT"
