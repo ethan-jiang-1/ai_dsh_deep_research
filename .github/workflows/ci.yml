@@ -59,7 +59,7 @@ jobs:
             vendor/dsh/apps/*/lib
             vendor/dsh/apps/web/dist
             vendor/dsh/native/system/packages/*/bin
-          key: ${{ runner.os }}-vendor-v3-${{ steps.pin.outputs.sha }}
+          key: ${{ runner.os }}-vendor-v4-${{ steps.pin.outputs.sha }}
 
       # native system.node（flock fail-closed）与 lib/types 不随 checkout 落地；缓存命中即跳过约 3.5 分钟构建。
       - name: Build vendor (pin tree)
@@ -130,7 +130,7 @@ jobs:
             vendor/dsh/apps/*/lib
             vendor/dsh/apps/web/dist
             vendor/dsh/native/system/packages/*/bin
-          key: ${{ runner.os }}-vendor-v3-${{ steps.pin.outputs.sha }}
+          key: ${{ runner.os }}-vendor-v4-${{ steps.pin.outputs.sha }}
 
       - name: Build vendor (pin tree)
         if: steps.vendor-cache.outputs.cache-hit != 'true'

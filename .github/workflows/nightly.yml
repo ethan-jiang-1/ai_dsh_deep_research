@@ -63,7 +63,7 @@ jobs:
             vendor/dsh/apps/*/lib
             vendor/dsh/apps/web/dist
             vendor/dsh/native/system/packages/*/bin
-          key: ${{ runner.os }}-vendor-v3-${{ steps.pin.outputs.sha }}
+          key: ${{ runner.os }}-vendor-v4-${{ steps.pin.outputs.sha }}
 
       - name: Build vendor (pin tree)
         if: steps.vendor-cache.outputs.cache-hit != 'true'
@@ -135,7 +135,7 @@ jobs:
             vendor/dsh/apps/*/lib
             vendor/dsh/apps/web/dist
             vendor/dsh/native/system/packages/*/bin
-          key: ${{ runner.os }}-vendor-v3-${{ steps.pin.outputs.sha }}
+          key: ${{ runner.os }}-vendor-v4-${{ steps.pin.outputs.sha }}
 
       - name: Build vendor (pin tree)
         if: steps.vendor-cache.outputs.cache-hit != 'true'
@@ -203,7 +203,7 @@ jobs:
             vendor/dsh/apps/*/lib
             vendor/dsh/apps/web/dist
             vendor/dsh/native/system/packages/*/bin
-          key: ${{ runner.os }}-vendor-v3-${{ steps.pin.outputs.sha }}
+          key: ${{ runner.os }}-vendor-v4-${{ steps.pin.outputs.sha }}
 
       - name: Build vendor (pin tree)
         if: steps.vendor-cache.outputs.cache-hit != 'true'
