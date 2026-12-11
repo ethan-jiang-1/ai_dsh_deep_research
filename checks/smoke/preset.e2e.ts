@@ -206,6 +206,9 @@ const captureServerOutput = (chunk: unknown): void => {
   serverOutput.push(String(chunk))
   if (serverOutput.length > 400) serverOutput.shift()
 }
+// 与 web-banner 同一契约：先 setEncoding 再累加（多字节字符跨 chunk 边界不得撕裂）。
+child.stdout.setEncoding('utf8')
+child.stderr.setEncoding('utf8')
 child.stdout.on('data', captureServerOutput)
 child.stderr.on('data', captureServerOutput)
 try {
