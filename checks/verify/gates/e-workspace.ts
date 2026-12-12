@@ -154,7 +154,7 @@ export function runE() {
   }
   }
 
-  // ── release-version（发布版本单一源：root 镜像 pack；git tag 已指历史 commit 即红；export-dist 同源前置拦）──
+  // ── release-version（发布版本单一源：root 镜像 pack；git tag 已指历史 commit 即红；脏树版本 bump 放行（dirty 例外）；export-dist 同源前置拦）──
   // 病根：仓库出现过 root 0.1.0 / pack 0.1.1 / tag 0.1.2 三套版本，或已打 tag 后仍用旧号重写 _dist。
   // 规则正本 = docs/contracts/release.md：发布版本 = pack version；root 必须镜像；
   // CI 不假定 tag 在场，无 `.git` 或未拉取该 tag 时安全放行（只拦已指历史 commit 的旧 tag 复用，不阻断升版）。

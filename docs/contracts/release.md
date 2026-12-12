@@ -23,6 +23,8 @@
   release 记录写明。
 - 历史 tag `0.0.1`、`0.1.0` 是规则建立前的标记，**不作为发布版本使用**；从 `0.1.2` 起按本页。
 
+**脏工作树的版本 bump**：HEAD 仍带上一版 tag 时，`release-check` 默认放行 `release-head-tag-version-mismatch`（`dirty`），但仍拦新版本号的历史 tag 复用；`--handoff` 仍要求 `worktreeClean` 且 tag=HEAD。依据 = [release-check dirty bump Note](../../notes/implemented/process/2026-12-12-release-check-dirty-bump.md)。
+
 **handoff 锚**：移交的单位是“annotated tag + 同 commit 的 `_dist` 三件（tarball/手册/build-manifest）”，
 不是版本号。旧 tag 不得与新 `_dist` 配对；`release-check --handoff` 是发送方的配对机器检查；
 接收方在 clean clone 上用 `release-check --receiver` 只查 tag/manual/tarball/manifest（不重算源指纹）。

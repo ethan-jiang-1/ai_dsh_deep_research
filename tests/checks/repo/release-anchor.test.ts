@@ -98,6 +98,35 @@ test('release：root/pack 漂移、HEAD tag 同名与 annotated 各自点名', (
   assert.ok(codesOf(evaluateRelease({ rootVersion: '0.3', packVersion: '0.3' })).includes('release-root-version-invalid'))
 })
 
+test('release：脏树版本 bump 放行 head-tag mismatch；新版本号历史 tag 复用仍红', () => {
+  assert.deepEqual(evaluateRelease({
+    rootVersion: '0.3.11',
+    packVersion: '0.3.11',
+    headTag: '0.3.10',
+    headTagType: 'tag',
+    existingTagCommit: null,
+    headCommit: COMMIT_B,
+    dirty: true,
+  }), [])
+  assert.ok(codesOf(evaluateRelease({
+    rootVersion: '0.3.11',
+    packVersion: '0.3.11',
+    headTag: '0.3.10',
+    headTagType: 'tag',
+    existingTagCommit: COMMIT_A,
+    headCommit: COMMIT_B,
+    dirty: true,
+  })).includes('release-version-tag-already-used'))
+  assert.ok(codesOf(evaluateRelease({
+    rootVersion: '0.3.11',
+    packVersion: '0.3.11',
+    headTag: '0.3.10',
+    headTagType: 'tag',
+    existingTagCommit: null,
+    headCommit: COMMIT_B,
+  })).includes('release-head-tag-version-mismatch'))
+})
+
 test('release：同名 tag 已存在于历史 commit（≠ HEAD）时默认模式即报红，防同版本号双制品', () => {
   assert.ok(
     codesOf(evaluateRelease({

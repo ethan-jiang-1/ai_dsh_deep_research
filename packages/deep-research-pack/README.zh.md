@@ -55,7 +55,7 @@ dsh --profile deep-research --from-default-profile web --dump-default-config
 
 不要在已存在的 profile 上执行它：它会替换依赖与用户 patch。下一步把当前本地 tarball 装进该 profile。
 
-**3. 怎么装（当前）。** 0.4.12 以本地 tarball 交付；npm/Plugins 页路径为 **staged**（尚未发布 npm）。
+**3. 怎么装（当前）。** 0.4.13 以本地 tarball 交付；npm/Plugins 页路径为 **staged**（尚未发布 npm）。
 把 tarball 装进 profile：
 
 ```sh
@@ -69,7 +69,7 @@ dsh plugin --profile deep-research add file:/path/to/dsh-deep-research-pack-<ver
 owner = 安装手册；本节只是包级摘要。
 
 **4. CLI 安装（包名形式，发布后；也用于 Web 自动化或离线）。** `dsh plugin --profile` 转发给 pnpm；
-0.4.12 当前安装走第 3 步的本地 tarball，下面的包名形式在 npm 发布后以及 Web 自动化/离线时使用。
+0.4.13 当前安装走第 3 步的本地 tarball，下面的包名形式在 npm 发布后以及 Web 自动化/离线时使用。
 npm/源码版 `dsh` 拒绝 `desktop` profile；Desktop 应用自有的载体可以管理它，但第三方说明应
 停留在显式的非 `desktop` profile 上：
 
@@ -136,7 +136,7 @@ dsh --profile deep-research --no-open --port 0
 
 ### 升级与回退
 
-0.4.12 升级用新版本的 tarball 重走第 3 步；npm 发布后也可用 Plugins 页更新或包名形式。
+0.4.13 升级用新版本的 tarball 重走第 3 步；npm 发布后也可用 Plugins 页更新或包名形式。
 然后在组合包成员关系变化时**重启该 profile**。仅配置的修改在启用 HMR
 时可以热重载。DSH 没有命令级回退：回退就是重装旧的确切版本，且旧包必须满足正在运行的 DSH 的
 `engines.dsh`。工作区数据不会回退。
@@ -230,27 +230,11 @@ client 行。团队可视化行（`ui-agent-team`）归团队机制层，不在�
 
 只有 Method Editor Agent 能看到 `method_library_upsert`、`method_library_set_default` 与 `method_library_remove`，且因其不参与研究执行，Host 内容行会跳过注入研究手册（`research:manual`）。每个页面操作都是一条以 `【方法库操作】` 开头的持久用户消息，携带一个 `operationId`、动作与目标名，保存操作还带条目的 SHA-256；保存工具另收到 `operationHash` 与 `defaultAction`，默认/删除工具只收到各自的 action/name。响应给出简短文本加给 client 的 `presentationMeta`。默认标记不属于 `method-draft`；只有显式页面操作能改变它。
 
-#### Token 影响
-
-一个确定性 Loader 场景用 DSH 固定密度估计器把真实首请求（消息 + 工具 schema）与早先的 upsert/remove schema 对比计价。schema 变化为 +246 token（冒烟断言）；绝对总数 ≈6.8k 随每步时钟注入变化——由源仓的维护者冒烟重生成，不读固定数。比较性估计，非特定 provider 分词或计费；每个保存请求还含完整方法条目与命令标记。
-
-#### KV 缓存影响
-
-工具 schema 在同一请求序列内稳定；逐操作命令文本与方法条目作为用户内容追加，不替换前缀。其他行是组合载体，其模型可见行为由被插入的行包各自拥有。
-
 ### 研究角色（Lead / Scout / Analyst / Critic）
 
 #### 模型看到什么
 
 每个研究角色的首请求携带其 persona、角色隔离的 skill 描述、工具 schema，以及以 runtime context 注入的研究手册（`content/manual.md`，D40），不落工作区。
-
-#### Token 影响
-
-源仓的维护者冒烟捕获全部五个预设真实组装的首请求计价。稳定、由包版本决定的面：Lead 工具 schema 6,634 token、Scout 4,999、Analyst 4,999、Critic 5,894、Method Editor 5,583、手册 2,507 ≈ Lead 消息 token 的 50.6%。绝对总数（Lead ≈11.6k、Scout ≈8.7k、Analyst ≈8.7k、Critic ≈9.7k、Method Editor ≈9.3k）随时钟注入变化；用冒烟重生成。比较性估计，非特定 provider 分词或计费。
-
-#### KV 缓存影响
-
-persona、手册、skill 描述、工具 schema 在同一包版本内稳定（KV 友好前缀）；每步 time-context 读数追加而非替换。手册占 Lead 消息 token 约一半 = T0 常驻成本；内容生长与瘦身复议归 presets/内容合同。
 
 ## 已知限制与延后工作
 

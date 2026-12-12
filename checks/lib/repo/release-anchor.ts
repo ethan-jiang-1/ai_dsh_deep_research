@@ -27,6 +27,7 @@ export interface ReleaseAnchorInput {
   existingTagCommit?: string | null | undefined
   headCommit?: string | null | undefined
   checkHeadTag?: boolean | undefined
+  dirty?: boolean | undefined
 }
 
 /** `evaluateHandoff` 输入：null = 该事实缺席（缺席本身是问题）。 */
@@ -54,6 +55,7 @@ export interface ReleaseAnchorCollected {
   headTagType: string | null
   existingTagCommit: string | null
   headCommit: string | null
+  dirty: boolean
 }
 
 const problem = (code: string, message: string): ReleaseProblem => ({ code, message })
@@ -71,6 +73,7 @@ export function evaluateRelease({
   existingTagCommit = null,
   headCommit = null,
   checkHeadTag = true,
+  dirty = false,
 }: ReleaseAnchorInput): ReleaseProblem[] {
   const problems: ReleaseProblem[] = []
   if (typeof rootVersion !== 'string' || !SEMVER.test(rootVersion)) {
@@ -85,7 +88,7 @@ export function evaluateRelease({
   if (checkHeadTag && headTag !== null) {
     if (!SEMVER.test(headTag)) {
       problems.push(problem('release-head-tag-not-semver', `HEAD 的 tag 名不是三段 semver：${headTag}`))
-    } else if (headTag !== packVersion) {
+    } else if (headTag !== packVersion && dirty !== true) {
       problems.push(problem('release-head-tag-version-mismatch', `HEAD tag ${headTag} ≠ pack version ${String(packVersion)}——tag 必须指向该版本已提交的 commit`))
     }
     if (headTagType !== 'tag') {
@@ -93,7 +96,7 @@ export function evaluateRelease({
     }
   }
   if (
-    (!checkHeadTag || headTag === null)
+    (!checkHeadTag || headTag === null || dirty === true)
     && typeof existingTagCommit === 'string'
     && typeof headCommit === 'string'
     && existingTagCommit !== headCommit
@@ -183,6 +186,7 @@ export function collectReleaseAnchorInput({ rootVersion, packVersion, runGit }: 
       headTagType: null,
       existingTagCommit: null,
       headCommit: null,
+      dirty: false,
     }
   }
   const described = runGit(['describe', '--tags', '--exact-match', 'HEAD'])
@@ -197,6 +201,8 @@ export function collectReleaseAnchorInput({ rootVersion, packVersion, runGit }: 
   const existingTagCommit = packTagExists && typeof packVersion === 'string'
     ? (runGit(['rev-parse', `${packVersion}^{commit}`]).stdout ?? '').trim() || null
     : null
+  const status = runGit(['status', '--porcelain'])
+  const dirty = status.status === 0 && (status.stdout ?? '').trim() !== ''
   return {
     inRepo: true,
     rootVersion,
@@ -205,6 +211,7 @@ export function collectReleaseAnchorInput({ rootVersion, packVersion, runGit }: 
     headTagType,
     existingTagCommit,
     headCommit,
+    dirty,
   }
 }
 
