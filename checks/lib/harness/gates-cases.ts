@@ -888,6 +888,18 @@ export const CASES = [
     const p = join(dir, '_backlog', 'AGENTS.md')
     writeFileSync(p, readFileSync(p, 'utf8') + 'x'.repeat(4000) + '\n')
   } },
+  // 2026-12-12：5% 余量是"给下一行"的空间——刚过上限但余量 <5% 也必须红（docs/README 95.2% 实例）。
+  { id: 'doc-budgets-margin', gate: 'doc-budgets', mutate: (dir: string) => {
+    const manifest = readJsonObject(join(dir, 'checks', 'doc-budgets.json'))
+    const cap = manifest['_backlog/AGENTS.md']
+    if (typeof cap !== 'number') throw new Error('doc-budgets-margin: 夹具缺 _backlog/AGENTS.md 预算')
+    const target = Math.floor(cap * 0.96)
+    const p = join(dir, '_backlog', 'AGENTS.md')
+    const text = readFileSync(p, 'utf8')
+    const bytes = Buffer.byteLength(text, 'utf8')
+    if (bytes >= target) throw new Error(`doc-budgets-margin: 夹具已 ${bytes}B ≥ ${target}B`)
+    writeFileSync(p, text + 'x'.repeat(target - bytes) + '\n')
+  } },
   { id: 'backlog-active-index-ghost', gate: 'backlog-liveness', mutate: (dir: string) => {
     const p = join(dir, '_backlog', 'issues', 'README.md')
     const text = readFileSync(p, 'utf8')

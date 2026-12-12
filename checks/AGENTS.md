@@ -15,6 +15,7 @@
   **两处同步**（运行 `pnpm docs:gen` 刷新，`gate-ledger-sync` 门禁对账）；每条门禁的反证义务与记录方式 = 头行
   [writing-a-gate 技能](../.agents/skills/writing-a-gate/SKILL.md)正本，此处不复制配方。
 - **门禁自测**：改门禁逻辑必跑 `node checks/smoke/gates.e2e.ts --gate=<改的门禁>`（**日常只跑该门禁的案例**；全量只在发布/nightly——重档不属于日常迭代，见 [guides/dev-loop.md §门禁分层](../docs/guides/dev-loop.md)）。案例表 `CASES` 增删同 diff；`tests/checks/harness/verify-gates.test.ts` 静态对账案例 ↔ gates 数组。
+- **预算余量**：[doc-budgets 5% 余量 Note](../notes/implemented/process/2026-12-12-doc-budget-margin.md)——余量下限的触发与反例。
 - 失败信息要给出**失败对象 + 违反的规则 + 修正入口**；不确定就 fail-loud，不静默跳过。
 
 ## 范围纪律（实测教训，不是风格偏好）
@@ -38,6 +39,7 @@
 
 - **薄装配准入与下沉即退役（[E2E 雷达宪章](../docs/testing.md#e2e-radar-charter)）**：新增 `*.entry`/`*.e2e` 必须证明无法用 `vendor/dsh` 生产原语进程内观测（仅限真 CSS 几何 / 真打包连线 / 干净室安装 / 真模型）；其 `uniqueClaim` 一旦被 `tests/` 吸收，同 diff 删除慢脚本并登记 [test-path-redirects.json](test-path-redirects.json)。
 - **Chromium 入口零 `pageerror` 底线**：所有启浏览器的 `*.entry.ts` 必须挂 `.on('pageerror', ...)` 并在收尾断言零未捕获异常（`test-lanes` 机械把守）。
+- **Chromium 前置**：首次/换机跑 `client-load`/`product-boot` 前先 `pnpm exec playwright install chromium`（或设 `PLAYWRIGHT_BROWSERS_PATH` 指向已有缓存）；缺浏览器是 exit 2 前置，不是通过。
 - **verdict 契约**：exit 0=全绿 / 1=断言红 / 2=未跑（前置缺席）；未跑 ≠ 通过，交付报告分列。
 - **retry 白名单**：重试只许在真模型/浏览器等外部边界且带理由注释；确定性检查加重试 = 掩盖竞态。
 - **等待显式状态**：等就绪信号/状态迁移/谓词（范本 = watch-run 事件形状判定）；固定 sleep 不是证据。

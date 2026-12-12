@@ -13,7 +13,7 @@
 | `archived-note-pointer` | — | — | `archived-pointer-unregistered`、`archived-pointer-stale-entry` |
 | `count-free` | — | — | `count-free-hard-count`、`count-free-case-noun` |
 | `doc-now-only` | — | — | `doc-now-only-changelog-word` |
-| `doc-budgets` | — | — | `doc-budgets-underscore-file` |
+| `doc-budgets` | — | — | `doc-budgets-underscore-file`、`doc-budgets-margin` |
 | `surface-claims` | — | — | `surface-claims-face-drift` |
 | `docs-reference-fresh` | — | — | `docs-reference-fresh-catalog-drift`、`docs-reference-fresh-commands-drift` |
 | `preset-structure` | `checks/verify/gates/b-pack.ts` | 0.1.7 形态：presets/<role>.patch.yml 一条 @deepseek-ai/dsh-agent-preset | `preset-structure-field-missing`、`preset-structure-clock-missing` |

@@ -72,6 +72,8 @@ const isChromiumModule = (value: unknown): value is ChromiumModule => {
   return chromium !== null && typeof chromium === 'object' && 'launch' in chromium && typeof chromium.launch === 'function'
 }
 
+const CHROMIUM_INSTALL_HINT = 'Chromium 未安装：先 `pnpm exec playwright install chromium`，或设置 `PLAYWRIGHT_BROWSERS_PATH` 指向已有缓存（guides/dev-loop §2）'
+
 /**
  * 定位 playwright 的 chromium API：根 node_modules → .pnpm store（vendor 全树安装后存在）。
  * @param root - 仓库根（含 node_modules）。
@@ -90,7 +92,7 @@ export async function loadChromium(root: string): Promise<ChromiumLauncher<never
     const mod: unknown = await import(pathToFileURL(candidate).href)
     if (isChromiumModule(mod)) return mod.chromium
   }
-  throw new Error('找不到 playwright（先 `pnpm install`，guides/dev-loop §7）')
+  throw new Error('找不到 playwright（先 `pnpm install`，guides/dev-loop §2）')
 }
 
 /** 启动 chromium：默认解析失败（缓存里没有期望版本）时，回退缓存里最新一份可执行文件。 */
@@ -108,7 +110,7 @@ export async function launchChromium<TBrowser>(chromiumApi: ChromiumLauncher<TBr
         if (executable !== undefined) return await chromiumApi.launch({ executablePath: executable })
       }
     }
-    throw error
+    throw new Error(`${CHROMIUM_INSTALL_HINT}。原始错误：${String(error)}`)
   }
 }
 

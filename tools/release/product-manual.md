@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | 版本 | {{version}} |
-| 安装包 | `{{tarballName}}`（与本手册同目录） |
+| 安装包 | `{{tarballName}}`（发布页附件/交付目录；源码 clone 无 tgz 时先 export-dist） |
 | 打包日期 | {{date}} |
 | sha256 | `{{sha256}}` |
 | 兼容基线 | DSH `engines.dsh`（当前 `{{dshEngine}}`）+ Node `>=24.9.0` |
@@ -71,6 +71,8 @@ dsh --profile deep-research --from-default-profile web --dump-default-config
 
 ### A. Plugins 页（发布后路径；当前 staged）
 
+> **npm 发布前请跳过本节，直接按 §四 C 的本地 tarball 安装。**
+
 1. 已有 `deep-research` profile（仅首次需要本节开头那条命令；不要重复）。
 2. `dsh --profile deep-research` 启动。
 3. 打开 Plugins 页，安装 `dsh-deep-research-pack@{{version}}`（来自包名或已配置的索引）。
@@ -94,7 +96,7 @@ dsh plugin --profile deep-research add dsh-deep-research-pack@{{version}}
 dsh plugin --profile deep-research add file:/path/to/{{tarballName}}
 ```
 
-- 把 `/path/to/{{tarballName}}` 换成你下载的安装包（与本手册同目录）。
+- 把 `/path/to/{{tarballName}}` 换成发布页附件或交付目录里的 tgz；若从源码 clone 且 `_dist/` 无 tgz，先跑 `node tools/release/export-dist.ts`（需 vendor 构建）。
 - **“装成功”有三个独立状态**：pnpm 成功 / dependency 写入 / `dsh.profile.bundles` 含本包。只有第三个让功能存在。
 - 装/卸插件后**必须重启 profile**；只改配置的 patch 在 HMR 开启时可能即时生效。
 

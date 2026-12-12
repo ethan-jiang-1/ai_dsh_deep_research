@@ -468,7 +468,8 @@ export function runA() {
   }
 
   // ── doc-budgets（常驻文档 UTF-8 字节预算——上游 verify-doc-budgets 的中文等价物：预算由
-  //    checks/doc-budgets.json 拥有（不硬编码），登记项必须存在且不超字节上限，仓内新增
+  //    checks/doc-budgets.json 拥有（不硬编码），登记项必须存在、不超字节上限且留 ≥5% 余量
+  //    （2026-12-12：余量是给"下一行"的空间；docs/README 95.2% 实例），仓内新增
   //    AGENTS.md 必须登记（缺登记即红）。guides 与正文档是生长面，不设顶（vendor "review
   //    governs unbudgeted tiers" 同款）。运行区（tools/）与 vendor 不扫。──
   {
@@ -496,6 +497,12 @@ export function runA() {
         const bytes = Buffer.byteLength(readFileSync(f, 'utf8'), 'utf8')
       if (bytes > limit) {
           fail(gate, `${rel} ${bytes} B > 预算 ${limit} B——处置序：下放/压缩；升顶须改 manifest 并在同一变更登记理由`)
+      } else {
+          const free = limit - bytes
+          const floor = Math.ceil(limit * 0.05)
+        if (free < floor) {
+            fail(gate, `${rel} ${bytes} B / 预算 ${limit} B：余量 ${free} B < 5%（下限 ${floor} B）——下放/压缩；升顶须改 manifest 并在同一变更登记理由`)
+        }
       }
       }
       // AGENTS.md 枚举 = tracked-only（git ls-files；md-links 族同款 quotepath=false）。

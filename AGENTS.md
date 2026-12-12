@@ -36,7 +36,7 @@ DSH Deep Research 插件：唯一自写包 [`packages/deep-research-pack`](packa
 | `vendor/dsh/` | pinned submodule（tag `dsh-v0.2.2-rc.5` @ `9c2670d3bc`，**绝对只读铁律**；仅人类显性要求下同步上游调整；机制唯一权威） |
 | `runtime/` · `_dist/` | `runtime/`（纯 gitignored 运行态，契约 = [runtime-layout.md](docs/contracts/runtime-layout.md)）；`_dist/`（tracked [`安装手册.md`](_dist/安装手册.md) 与 `market.json` + gitignored tgz） |
 
-子树 `AGENTS.md` 六份（`docs/` · `checks/` · `notes/` · `packages/deep-research-pack/` · `tests/` · `_backlog/`）只放该子树专属指令。搜索限定 `packages/`、`tests/`、`checks/`、`docs/` 与活跃 `notes/`（仓根 `.rgignore` 默认排除 `notes/archived/`），不扫 `vendor/`、`runtime/`、`packages/*/lib/`。
+子树 `AGENTS.md` 六份（`docs/` · `checks/` · `notes/` · `packages/deep-research-pack/` · `tests/` · `_backlog/`）只放该子树专属指令。搜索限定 `packages/`、`tests/`、`checks/`、`docs/` 与活跃 `notes/`（仓根 `.rgignore` 默认排除 `notes/archived/`、`_backlog/_archived/`），不扫 `vendor/`、`runtime/`、`packages/*/lib/`。
 
 ## 最小命令表（fresh clone 详序 = [docs/guides/bootstrap.md](docs/guides/bootstrap.md)；全量字典 = [docs/reference/commands.md](docs/reference/commands.md)）
 

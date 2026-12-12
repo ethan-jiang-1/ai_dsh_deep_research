@@ -185,10 +185,13 @@ node tools/record/render-overlay.ts            # 生成物：从 pack 渲染 too
 
 > **入口成本口径（2026-12-09 实测）**：`pnpm` 在本仓（`pnpm-workspace.yaml` 挂了 `vendor/dsh` 数百个 workspace 包）每次调用附 ≈5 秒起价（`pnpm --version` 自身 5–8 秒），`pnpm test` 还内嵌三层——本机直调 verify 5 秒 / `pnpm verify` 10 秒，两段 vitest 直调 25–44 秒 / `pnpm test` 62 秒。**分工：`pnpm` = CI 口径（与 `.github/workflows/ci.yml` 逐字一致）；日常收尾 = 直调**（`node checks/verify/verify.ts` / `node_modules/.bin/vitest run --project spec|checks`；`pre-commit` 早已直调）。两套口径必须同步改，不许让文档只教慢的那一套（决定与基线 = [日常验证入口成本口径 Note](../../notes/implemented/testing/2026-12-09-daily-entry-cost-caliber.md)）。
 
+> 门禁预算余量 = [doc-budgets 5% 余量 Note](../../notes/implemented/process/2026-12-12-doc-budget-margin.md)；doc-budgets 只防常驻入口膨胀。
+
 ```sh
 source tools/env.sh                     # ⚠ 双 home + 裸 dsh 拦截（DSH_HOME=runtime/harness-home）；下列 L1/L2 必须先 source，否则脚本自拒 exit 2
 node checks/smoke/preset.e2e.ts         # L1 预检（keyless）；DSH_SMOKE_REAL=1 真挂载档（keyless：roster+逐角色建会话+skills 隔离；--profile <p> --no-patch 切安装域通道）
 cd packages/deep-research-pack && pnpm build   # pack 双半构建（tsc -b . + tsdown → lib/index.js + lib/client.js——观察面 client 面，D18）
+# 首次/换机先装 Chromium：pnpm exec playwright install chromium；已有缓存可设 PLAYWRIGHT_BROWSERS_PATH=<dir>
 node --import tsx/esm checks/smoke/client-load.entry.ts    # 观察面 client 面真浏览器加载（keyless：boot web + headless chromium——插件零失败 + 页签与渐进面硬断言；渐进面断言 = 磁盘侧绑定会话的真值对账；失败留 png/html/console/meta 现场；无窗口内交付目标 = exit 2 SKIP；主机不健康 = exit 2 NOT-RUN（预检；失败时连接死亡同判，判据 = lib/host-health））
 node --import tsx/esm checks/smoke/client-load.entry.ts --seed tests/fixtures/client-load-home --port 3109   # 干净机器/CI：用种子夹具自建 home（会话 + 已交付 bundle；不依赖 dev home/凭据），CI job `client-load` 跑的就是这条
 node --import tsx/esm checks/smoke/cockpit-locale.entry.ts   # 观察面英文真实 CSS 宽度截断验证（S30 主 tab 完整可读，scrollWidth ≤ clientWidth）；en locale overlay，dev-only；先 build；exit 1（原 S1–S29 已下沉进 pnpm test 的 cockpit-truth-matrix.spec.ts）
