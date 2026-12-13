@@ -15,6 +15,9 @@
 import { posix } from 'node:path'
 import {
   BACKLOG_LEDGER_REL,
+  BUG_ID_WORD_RE,
+  STAGED_ACTIVE_BUG_RE,
+  STAGED_FIXED_BUG_RE,
   expandBugRangesToSet,
   parseBacklogLedger,
   prunedFixedBugsOf,
@@ -124,7 +127,7 @@ export function stagedChangePairingProblems({ staged, read, exists, readHead, re
       if (!exists(guard.path)) {
         return [`${card} 的 guard 路径不存在：${guard.path}——修复必须沉淀永久守卫，或写 notMechanizable + trigger`]
       }
-      const bugId = /BUG-\d{3}/.exec(card)?.[0] ?? null
+      const bugId = BUG_ID_WORD_RE.exec(card)?.[0] ?? null
       if (!present.has(guard.path)) {
         const guardText = read(guard.path) ?? ''
         const claimsBug = bugId !== null
@@ -148,7 +151,7 @@ export function stagedChangePairingProblems({ staged, read, exists, readHead, re
   const hasPriorLandedInHead = (entry: StagedChange): boolean => {
     if (!entry.status.startsWith('R') || entry.paths.length < 2 || readHead === undefined) return false
     const prev = entry.paths[0]
-    if (prev === undefined || !/^_backlog\/bugs\/BUG-\d{3}-.+\.md$/.test(prev)) return false
+    if (prev === undefined || !STAGED_ACTIVE_BUG_RE.test(prev)) return false
     const headText = readHead(prev)
     if (headText === null || !/^status:\s*修复落地\s*$/m.test(headText)) return false
     if (fixEvidenceProblems(headText).length > 0) return false
@@ -159,7 +162,7 @@ export function stagedChangePairingProblems({ staged, read, exists, readHead, re
   for (const entry of staged) {
     if (!/^[AM]/.test(entry.status)) continue
     const card = entry.paths.at(-1)
-    if (card === undefined || !/^_backlog\/bugs\/BUG-\d{3}-.+\.md$/.test(card)) continue
+    if (card === undefined || !STAGED_ACTIVE_BUG_RE.test(card)) continue
     const text = read(card)
     if (text === null) continue
     if (!/^status:\s*修复落地\s*$/m.test(text)) continue
@@ -169,7 +172,7 @@ export function stagedChangePairingProblems({ staged, read, exists, readHead, re
     // 只判**新归档**（R/A）；已归档卡的链接/措辞维护是 M，不应被倒查历史改动。
     if (!/^[RA]/.test(entry.status)) continue
     const card = entry.paths.at(-1)
-    if (card === undefined || !/^_backlog\/_archived\/fixed_bugs\/BUG-\d{3}-.+\.md$/.test(card)) continue
+    if (card === undefined || !STAGED_FIXED_BUG_RE.test(card)) continue
     const text = read(card)
     if (text === null) continue
     if (!/^status:\s*已修\s*$/m.test(text)) {
@@ -321,6 +324,18 @@ export function stagedChangePairingProblems({ staged, read, exists, readHead, re
               if (lostBug !== undefined) {
                 problems.push(`${BACKLOG_LEDGER_REL} epochs[${i}] 不得删减 BUG-${lostBug}`)
                 break
+              }
+              if (prevEp.fixed_bug_hashes !== undefined) {
+                const currHashes = currEp.fixed_bug_hashes
+                if (currHashes === undefined) {
+                  problems.push(`${BACKLOG_LEDGER_REL} epochs[${i}] 不得删除 fixed_bug_hashes`)
+                  break
+                }
+                const lostHash = Object.entries(prevEp.fixed_bug_hashes).find(([k, v]) => currHashes[k] !== v)
+                if (lostHash !== undefined) {
+                  problems.push(`${BACKLOG_LEDGER_REL} epochs[${i}] fixed_bug_hashes 不得删改 BUG-${lostHash[0]}`)
+                  break
+                }
               }
               const currEpIssues = new Set(currEp.settled_issues)
               const lostIssue = prevEp.settled_issues.find(s => !currEpIssues.has(s))

@@ -4,6 +4,7 @@
 // `ledger.json` 作为单调只增 L1 真相源只存 `watermark.nextBugIdFloor`、`permanentGuards`（已归一的在盘守卫文件路径列表）
 // 与 `epochs[]`（每批父提交 SHA 与出树 ID）。不再冗余复制 `prunedIds` 或长中文摘要，也不存每条 BUG->path 映射。
 // 外部 JSON 边界经 `unknown-readers.ts` 严格收窄，fail-closed。
+import { createHash } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { join, posix } from 'node:path'
 import { scanMarkdownFences } from '../../../packages/deep-research-pack/src/lib/shared/markdown-mask.ts'
@@ -28,6 +29,7 @@ export interface BacklogArchiveEpoch {
   date: string
   parentSha: string
   fixed_bugs: Array<[number, number]>
+  fixed_bug_hashes?: Record<string, string>
   settled_issues: string[]
   research: string[]
 }
@@ -66,7 +68,22 @@ export type ParsedHistoryArgs =
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
 const SHA40_RE = /^[0-9a-f]{40}$/
 const FIXED_BUG_FILE_RE = /^BUG-(\d{3,5})-[^/\s]+\.md$/
+const FIXED_BUG_HASH_KEY_RE = /^[1-9]\d{0,4}$/
+const FIXED_BUG_HASH_VAL_RE = /^[0-9a-f]{8}$/
 const POOL_SET = new Set(['fixed_bugs', 'settled_issues', 'suspended_bugs', 'suspended_issues', 'research'])
+
+/** 全仓共享的 BUG 编号与卡路径正则正本（BUG-777：统一支持 3–5 位数 BUG-1000+，防截断碰撞）。 */
+export const BUG_ID_EXACT_RE = /^BUG-\d{3,5}$/
+export const BUG_ID_WORD_RE = /\bBUG-\d{3,5}\b/
+export const BUG_ID_GLOBAL_RE = /\bBUG-\d{3,5}\b/g
+export const BUG_CARD_FILENAME_RE = /^BUG-\d{3,5}-[a-z0-9]+(?:-[a-z0-9]+)*\.md$/
+export const STAGED_ACTIVE_BUG_RE = /^_backlog\/bugs\/BUG-\d{3,5}-.+\.md$/
+export const STAGED_FIXED_BUG_RE = /^_backlog\/_archived\/fixed_bugs\/BUG-\d{3,5}-.+\.md$/
+
+/** 计算已出树 BUG 卡文件名的 8 位小写 SHA-256 指纹（用于 `fixed_bug_hashes` 精确校验 slug，BUG-778）。 */
+export function bugFilenameHash(filename: string): string {
+  return createHash('sha256').update(filename, 'utf8').digest('hex').slice(0, 8)
+}
 
 /** 创建空基线冷账本（首轮清扫前的合法初始形态）。 */
 export function emptyBacklogLedger(): BacklogArchiveLedger {
@@ -187,8 +204,10 @@ export function isPrunedArchivePath(ledger: BacklogArchiveLedger | null, repoRel
     const m = FIXED_BUG_FILE_RE.exec(rest)
     if (m?.[1] === undefined) return false
     const bugNum = Number(m[1])
-    return (
-      bugNum > 0 && ledger.epochs.some(ep => isBugIdInRanges(ep.fixed_bugs, bugNum))
+    if (bugNum <= 0) return false
+    const expectedHash = bugFilenameHash(rest)
+    return ledger.epochs.some(
+      ep => isBugIdInRanges(ep.fixed_bugs, bugNum) && ep.fixed_bug_hashes?.[String(bugNum)] === expectedHash,
     )
   }
   if (noFrag.startsWith('_backlog/_archived/settled_issues/')) {
@@ -305,7 +324,7 @@ function parseEpoch(raw: unknown, index: number, problems: string[]): BacklogArc
     problems.push(`${prefix} 必须是对象`)
     return null
   }
-  const allowedEpoch = new Set(['id', 'date', 'parentSha', 'fixed_bugs', 'settled_issues', 'research'])
+  const allowedEpoch = new Set(['id', 'date', 'parentSha', 'fixed_bugs', 'fixed_bug_hashes', 'settled_issues', 'research'])
   for (const key of Object.keys(raw)) {
     if (!allowedEpoch.has(key)) problems.push(`${prefix} 含未知字段：${key}`)
   }
@@ -318,6 +337,34 @@ function parseEpoch(raw: unknown, index: number, problems: string[]): BacklogArc
     problems.push(`${prefix}.parentSha 须为 40 位小写 hex SHA`)
   }
   const fixedBugs = parseBugRangeArray(fieldOf(raw, 'fixed_bugs'), `${prefix}.fixed_bugs`, problems)
+  let fixedBugHashes: Record<string, string> | undefined
+  if ('fixed_bug_hashes' in raw && raw['fixed_bug_hashes'] !== undefined) {
+    const rawHashes = raw['fixed_bug_hashes']
+    if (!isRecord(rawHashes)) {
+      problems.push(`${prefix}.fixed_bug_hashes 必须是对象`)
+    } else {
+      const parsedHashes: Record<string, string> = {}
+      const rangeSet = expandBugRangesToSet(fixedBugs)
+      for (const [key, val] of Object.entries(rawHashes)) {
+        if (!FIXED_BUG_HASH_KEY_RE.test(key) || !rangeSet.has(Number(key))) {
+          problems.push(`${prefix}.fixed_bug_hashes 含非法或越界 BUG 键：${key}`)
+          continue
+        }
+        if (typeof val !== 'string' || !FIXED_BUG_HASH_VAL_RE.test(val)) {
+          problems.push(`${prefix}.fixed_bug_hashes[${key}] 须为 8 位小写 hex`)
+          continue
+        }
+        parsedHashes[key] = val
+      }
+      for (const bugNum of rangeSet) {
+        if (!(String(bugNum) in parsedHashes)) {
+          problems.push(`${prefix}.fixed_bug_hashes 缺已出树 BUG-${bugNum} 的文件名哈希`)
+          break
+        }
+      }
+      fixedBugHashes = parsedHashes
+    }
+  }
   const settledIssues = parseSortedUniqueStems(
     fieldOf(raw, 'settled_issues'),
     `${prefix}.settled_issues`,
@@ -333,6 +380,7 @@ function parseEpoch(raw: unknown, index: number, problems: string[]): BacklogArc
     date,
     parentSha,
     fixed_bugs: fixedBugs,
+    ...(fixedBugHashes === undefined ? {} : { fixed_bug_hashes: fixedBugHashes }),
     settled_issues: settledIssues,
     research,
   }

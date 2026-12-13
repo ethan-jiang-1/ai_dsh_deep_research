@@ -20,7 +20,7 @@ Status: implemented
    - `research/` 保留归档 30 天内研究题目录（`HOT_WINDOW_DEFAULTS.researchDays`），仅在显式 `--include-research` 时出树并在 `_backlog/_archived/research/README.md` 生成 `## 冷史摘要（L1/L2）`；
    - `suspended_bugs/` 与 `suspended_issues/` 永久常驻 L0，不参与自动出树；两池 `README.md` 中指向已出树卡片的交叉链接同步降级。
 2. **L1 瘦身冷账本 `_backlog/_archived/ledger.json`（`schema: 1`，14,976 B / 331 行）**：
-   - 采用单一真相源设计，不存冗余 `prunedIds` 顶层副本或长中文摘要：只存 `watermark.nextBugIdFloor`（单调下界）、`permanentGuards: string[]`（经 `checks/test-path-redirects.json` 归一至盘上直存 `.ts` 测试路径的有序清单），以及 `epochs[]`（仅存 `id`、`date`、`parentSha` 与当批出树的 `fixed_bugs` / `settled_issues` / `research`，零新增 Git Tag）。全部三池已出树全集由 `prunedFixedBugsOf` / `prunedSettledIssuesOf` / `prunedResearchOf` 在内存中实时派生。
+   - 采用单一真相源设计，不存冗余 `prunedIds` 顶层副本或长中文摘要：只存 `watermark.nextBugIdFloor`（单调下界）、`permanentGuards: string[]`（经 `checks/test-path-redirects.json` 归一至盘上直存 `.ts` 测试路径的有序清单），以及 `epochs[]`（仅存 `id`、`date`、`parentSha` 与当批出树的 `fixed_bugs` / `fixed_bug_hashes`（`BUG-778` 新增：按文件全名 SHA-256 前 8 位小写 hex 棘轮校验已出树 BUG 的完整 slug，shallow-clone 下零 `git` 依赖 fail-closed）/ `settled_issues` / `research`，零新增 Git Tag）。全部三池已出树全集由 `prunedFixedBugsOf` / `prunedSettledIssuesOf` / `prunedResearchOf` 在内存中实时派生。
    - **日常建/修 BUG 零阅读、零修改**：日常新建 BUG 卡与归档进热窗全程不触碰也不必读取 `ledger.json`（热窗非空时盘上最大号天然高于 `nextBugIdFloor`）。
    - 提供 `scanInlineCodeSpanAt` / `inlineCodeSpansOf` 等长反引号扫描原语（与 [checks/lib/repo/note-owner.ts](../../../checks/lib/repo/note-owner.ts) 共用单一正本）以及 `parseHistoryQuery` / `parseBacklogHistoryArgs` 纯查询与 CLI 参数解析器。
 3. **全套门禁 O(1) 接入、单调防回退与提交路由闭环（仅读 L0 + L1，浅克隆完全独立）**：

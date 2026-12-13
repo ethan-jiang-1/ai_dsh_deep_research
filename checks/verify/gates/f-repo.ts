@@ -6,7 +6,7 @@
 import { readFileSync, readdirSync, existsSync, readlinkSync } from 'node:fs'
 import { join, relative, sep, dirname } from 'node:path'
 import { spawnSync } from 'node:child_process'
-import { BACKLOG_LEDGER_REL, coldBacklogPointerProblems, isBugIdPruned, loadBacklogLedger, SOFT_CAPACITY_LIMITS } from '../../lib/repo/backlog-archive-ledger.ts'
+import { BACKLOG_LEDGER_REL, BUG_ID_GLOBAL_RE, coldBacklogPointerProblems, isBugIdPruned, loadBacklogLedger, SOFT_CAPACITY_LIMITS } from '../../lib/repo/backlog-archive-ledger.ts'
 import { backlogLivenessProblems } from '../../lib/repo/backlog-liveness.ts'
 import { loadRedirectMap } from '../../lib/repo/note-paths.ts'
 import { parseStagedChanges, stagedChangePairingProblems } from '../../lib/repo/staged-change-pairing.ts'
@@ -212,7 +212,7 @@ export function runF() {
     for (const m of text.matchAll(/^\s*(?:await\s+)?(?:t\.)?(?:test|it)\(\s*(['"`])((?:\\.|(?!\1)[^\n])*)\1/gm)) {
         const title = m[2]
       if (title === undefined) continue
-        for (const id of title.match(/BUG-\d{3}/g) ?? []) claimed.add(id)
+        for (const id of title.match(BUG_ID_GLOBAL_RE) ?? []) claimed.add(id)
     }
       // 判据测试（文件名含 conformance）= 不变量 + 变异矩阵的常驻守卫：必须给出红配方，
       // 即使标题不声称具体事故（D52；否则「只交付绿」的判据测试没人知道会不会咬人）。

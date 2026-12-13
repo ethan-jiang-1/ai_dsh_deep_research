@@ -6,6 +6,8 @@
 
 | Bug | 标题 | 修复 commit | 日期 |
 |---|---|---|---|
+| [BUG-778](BUG-778-pruned-bug-pointer-ignores-slug.md) | `ledger.json` `fixed_bug_hashes` 精确核对冷归档 slug 哈希并 fail-closed | （Wave 1 仓库门禁加固） | 2026-12-13 |
+| [BUG-777](BUG-777-three-digit-bug-regex-breaks-bug-1000-pairing-and-liveness.md) | 全仓 BUG 编号/暂存配对正则统一收口为 `BUG-\d{3,5}` | （Wave 1 仓库门禁加固） | 2026-12-13 |
 | [BUG-772](BUG-772-delivered-final-missing-still-shows-report-ready.md) | 终稿文件已不在盘的交付不再亮「报告已就绪」/不再占书架（可用性单一事实） | （单张） | 2026-12-09 |
 | [BUG-771](BUG-771-delivered-rerun-still-shows-report-ready.md) | 交付后重跑：侧栏/圆点/胶囊同源显示「重跑中」 | （单张） | 2026-12-09 |
 | [BUG-768](BUG-768-builtin-method-two-step-loop.md) | 内置方法一次点击直接进访谈 | （BUG-727…770 第五轮 P2 收口） | 2026-12-09 |

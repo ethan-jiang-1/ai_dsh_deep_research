@@ -2,6 +2,7 @@
 // 判据核心 = checks/lib/repo/backlog-archive-ledger.ts；CLI 壳 = probes/analyze/backlog-history.ts。
 import { onTestFinished, test } from 'vitest'
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -43,6 +44,8 @@ test('BUG 区间压缩 / 展开 / 查询与瘦身账本派生读取一致', () =
   assert.equal(extractBugNumber('_backlog/_archived/fixed_bugs/BUG-123-demo.md'), 123)
   assert.equal(extractBugNumber('not-a-bug'), null)
 
+  const hashes1To10: Record<string, string> = {}
+  for (let n = 1; n <= 10; n += 1) hashes1To10[String(n)] = hashBugFile(`BUG-${String(n).padStart(3, '0')}-a.md`)
   const ledger: BacklogArchiveLedger = {
     schema: 1,
     watermark: { nextBugIdFloor: 15 },
@@ -53,6 +56,7 @@ test('BUG 区间压缩 / 展开 / 查询与瘦身账本派生读取一致', () =
         date: '2026-12-13',
         parentSha: 'a'.repeat(40),
         fixed_bugs: [[1, 10]],
+        fixed_bug_hashes: hashes1To10,
         settled_issues: ['2026-10-18-old-issue'],
         research: ['old-topic'],
       },
@@ -61,6 +65,7 @@ test('BUG 区间压缩 / 展开 / 查询与瘦身账本派生读取一致', () =
         date: '2026-12-14',
         parentSha: 'b'.repeat(40),
         fixed_bugs: [[11, 11], [15, 15]],
+        fixed_bug_hashes: { '11': hashBugFile('BUG-011-a.md'), '15': hashBugFile('BUG-015-a.md') },
         settled_issues: ['2026-10-19-older'],
         research: ['topic-2'],
       },
@@ -126,6 +131,15 @@ test('parseBacklogLedger：瘦身 schema 1 合法；未知字段/错版本/跨�
       { ...valid.epochs[0], id: 'epoch-002-2026-12-14', date: '2026-12-14' },
     ],
   }).problems.some(p => p.includes('跨批次重复')))
+  // fixed_bug_hashes 越界键 / 非 8 hex / 缺项均必红
+  assert.ok(parseBacklogLedger({
+    ...valid,
+    epochs: [{ ...valid.epochs[0], fixed_bug_hashes: { '1': 'abcd1234', '999': 'abcd1234' } }],
+  }).problems.length > 0)
+  assert.ok(parseBacklogLedger({
+    ...valid,
+    epochs: [{ ...valid.epochs[0], fixed_bug_hashes: { '1': 'bad' } }],
+  }).problems.length > 0)
 })
 
 test('validateBacklogLedger & loadBacklogLedger：永久守卫缺失或任意池与工作树重叠 → 红；干净态 → 绿', () => {
@@ -180,6 +194,8 @@ test('scanInlineCodeSpanAt & coldBacklogPointerProblems：含相对写法、行�
   assert.deepEqual(scanInlineCodeSpanAt('``a ` b`` rest', 0), { openEnd: 2, closeStart: 7, closeEnd: 9 })
   assert.deepEqual(inlineCodeSpansOf('`foo` text [lnk](a.md) `bar`'), ['foo', 'bar'])
 
+  const hashes1To50: Record<string, string> = {}
+  for (let n = 1; n <= 50; n += 1) hashes1To50[String(n)] = hashBugFile(`BUG-${String(n).padStart(3, '0')}-demo.md`)
   const ledger: BacklogArchiveLedger = {
     schema: 1,
     watermark: { nextBugIdFloor: 50 },
@@ -189,6 +205,7 @@ test('scanInlineCodeSpanAt & coldBacklogPointerProblems：含相对写法、行�
       date: '2026-12-13',
       parentSha: 'a'.repeat(40),
       fixed_bugs: [[1, 50]],
+      fixed_bug_hashes: hashes1To50,
       settled_issues: ['2026-10-01-old'],
       research: ['old-res'],
     }],
@@ -253,4 +270,57 @@ test('parseHistoryQuery & parseBacklogHistoryArgs：冷路径/子文件/尾斜�
     ok: true,
     value: { help: false, list: false, json: false, pool: undefined, file: 'data.md', query: 'calm-report-reading' },
   })
+})
+
+const hashBugFile = (name: string): string => createHash('sha256').update(name, 'utf8').digest('hex').slice(0, 8)
+
+// 负例留证 2026-12-13：BUG-778——isPrunedArchivePath 只核编号区间忽略 slug，伪造或错拼冷指针可过 verify。
+// 红配方：去掉 fixed_bug_hashes 比对（仅查 isBugIdInRanges）→ 下方伪造 slug 与大小写错误均被误放行。
+test('BUG-778：isPrunedArchivePath 与 coldBacklogPointerProblems 必须精确核对 fixed_bugs slug 哈希', () => {
+  const real1 = 'BUG-001-new-session-stale-run-face.md'
+  const real5 = 'BUG-005-hitl1-indefinite-wait-no-floor.md'
+  const ledger = {
+    schema: 1 as const,
+    watermark: { nextBugIdFloor: 5 },
+    permanentGuards: [],
+    epochs: [{
+      id: 'epoch-001-2026-12-13',
+      date: '2026-12-13',
+      parentSha: 'a'.repeat(40),
+      fixed_bugs: [[1, 1], [5, 5]] as Array<[number, number]>,
+      fixed_bug_hashes: {
+        '1': hashBugFile(real1),
+        '5': hashBugFile(real5),
+      },
+      settled_issues: [],
+      research: [],
+    }],
+  } as BacklogArchiveLedger
+
+  assert.equal(isPrunedArchivePath(ledger, `_backlog/_archived/fixed_bugs/${real1}`), true)
+  assert.equal(isPrunedArchivePath(ledger, `_backlog/_archived/fixed_bugs/${real5}#sec`), true)
+  // 伪造 / 错拼 / 大小写错 / 缺失扩展名一律拒收
+  assert.equal(isPrunedArchivePath(ledger, '_backlog/_archived/fixed_bugs/BUG-001-totally-fabricated-slug-does-not-exist.md'), false)
+  assert.equal(isPrunedArchivePath(ledger, '_backlog/_archived/fixed_bugs/BUG-001-new-session-stale-run-fac.md'), false)
+  assert.equal(isPrunedArchivePath(ledger, '_backlog/_archived/fixed_bugs/BUG-001-New-Session-stale-run-face.md'), false)
+  assert.equal(isPrunedArchivePath(ledger, '_backlog/_archived/fixed_bugs/BUG-001-new-session-stale-run-face'), false)
+  // 无 fixed_bug_hashes 的旧形 epoch 也必须 fail-closed 拒绝 slug 路径
+  const withoutHashes: BacklogArchiveLedger = {
+    ...ledger,
+    epochs: [{
+      id: 'epoch-001-2026-12-13',
+      date: '2026-12-13',
+      parentSha: 'a'.repeat(40),
+      fixed_bugs: [[1, 1]],
+      settled_issues: [],
+      research: [],
+    }],
+  }
+  assert.equal(isPrunedArchivePath(withoutHashes, `_backlog/_archived/fixed_bugs/${real1}`), false)
+
+  const problems = coldBacklogPointerProblems(
+    [{ rel: '_backlog/triggers.md', text: '`_backlog/_archived/fixed_bugs/BUG-001-totally-fabricated-slug-does-not-exist.md`' }],
+    { existsOnDisk: () => false, ledger },
+  )
+  assert.equal(problems.length, 1, '伪造 slug 冷指针必须在 coldBacklogPointerProblems 报红')
 })

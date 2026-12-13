@@ -469,6 +469,7 @@ test('规则 ④ ledger.json 单调棘轮：删/移走/降水位/删守卫/篡�
       date: '2026-12-13',
       parentSha: 'a'.repeat(40),
       fixed_bugs: [[1, 10]],
+      fixed_bug_hashes: { '1': '11111111', '2': '22222222', '3': '33333333', '4': '44444444', '5': '55555555', '6': '66666666', '7': '77777777', '8': '88888888', '9': '99999999', '10': 'aaaaaaaa' },
       settled_issues: ['2026-10-01-a'],
       research: ['res-a'],
     }],
@@ -498,7 +499,11 @@ test('规则 ④ ledger.json 单调棘轮：删/移走/降水位/删守卫/篡�
   assert.match(firstOf(runWith({ ...emptyBacklogLedger(), watermark: { nextBugIdFloor: 9 } })), /回退/)
   assert.match(firstOf(runWith({
     ...headLedger,
-    epochs: [{ ...baseEpoch, fixed_bugs: [[2, 10]] }],
+    epochs: [{
+      ...baseEpoch,
+      fixed_bugs: [[2, 10]],
+      fixed_bug_hashes: Object.fromEntries(Object.entries(baseEpoch.fixed_bug_hashes ?? {}).filter(([k]) => k !== '1')),
+    }],
   })), /BUG-1/)
   assert.match(firstOf(runWith({
     ...headLedger,
@@ -512,6 +517,10 @@ test('规则 ④ ledger.json 单调棘轮：删/移走/降水位/删守卫/篡�
     ...headLedger,
     permanentGuards: [],
   })), /permanentGuards/)
+  assert.match(firstOf(runWith({
+    ...headLedger,
+    epochs: [{ ...baseEpoch, fixed_bug_hashes: { ...baseEpoch.fixed_bug_hashes, '1': 'deadbeef' } }],
+  })), /fixed_bug_hashes/)
   assert.match(firstOf(runWith({
     ...headLedger,
     epochs: [{ ...baseEpoch, parentSha: 'b'.repeat(40) }],
@@ -542,4 +551,50 @@ test('规则 ④ ledger.json 单调棘轮：删/移走/降水位/删守卫/篡�
     ],
   }
   assert.deepEqual(runWith(monotonic), [])
+})
+
+// 负例留证 2026-12-13：BUG-777——staged-change-pairing 硬编码三位 BUG-\d{3} 致 BUG-1000+ 空卡假绿放行、
+// 截断为 BUG-100 碰撞旧测试。红配方：将 BUG_ID_WORD_RE / STAGED_*_BUG_RE 退回三位 BUG-\d{3} → 本例红。
+test('BUG-777：四位数/五位数 1000+ 号无证据与截断碰撞 100 号必须拦截；完整证据放行', () => {
+  const active1000 = '_backlog/bugs/BUG-1000-example.md'
+  const archived1000 = '_backlog/_archived/fixed_bugs/BUG-1000-example.md'
+  const emptyCard = '---\nstatus: 已修\nseverity: P1\nopened: 2026-12-13\n---\n\n# BUG-1000\n'
+  const emptyArchived = stagedChangePairingProblems({
+    staged: changes([['R100', active1000, archived1000]]),
+    ...harness(new Map([[archived1000, emptyCard]])),
+  })
+  assert.ok(emptyArchived.length > 0 && /fix-evidence|不是可复核/.test(emptyArchived.join('；')),
+    `BUG-1000 空卡归档必须红：${emptyArchived.join('；')}`)
+
+  const emptyActive = stagedChangePairingProblems({
+    staged: changes([['M', active1000]]),
+    ...harness(new Map([[active1000, emptyCard.replace('status: 已修', 'status: 修复落地')]])),
+  })
+  assert.ok(emptyActive.length > 0, 'BUG-1000 活跃 修复落地 无证据必须红')
+
+  // 截断碰撞防线：BUG-1000 仅挂靠声明 BUG-100 的未暂存旧守卫必须拒绝
+  const hijackCard = fixCardText(['checks/lib/fix.mjs'], { guard: { path: 'tests/checks/bug100.test.mjs' } })
+    .replace('# BUG-900：probe', '# BUG-1000：probe')
+  const hijackFiles = new Map([
+    [archived1000, hijackCard],
+    ['checks/lib/fix.mjs', 'x\n'],
+    ['tests/checks/bug100.test.mjs', "test('旧 BUG-100 守卫', () => {})\n"],
+  ])
+  const hijackRed = stagedChangePairingProblems({
+    staged: changes([['R100', active1000, archived1000], ['M', 'checks/lib/fix.mjs']]),
+    ...harness(hijackFiles),
+  })
+  assert.ok(hijackRed.length > 0 && /BUG-1000/.test(hijackRed.join('；')),
+    `BUG-1000 不得借 BUG-100 守卫截断放行：${hijackRed.join('；')}`)
+
+  // 负控：携带完整 fix-evidence + 同暂存改动 + BUG-1000 守卫 → 绿
+  const validFiles = new Map([
+    [archived1000, hijackCard],
+    ['checks/lib/fix.mjs', 'x\n'],
+    ['tests/checks/bug100.test.mjs', "test('守卫 BUG-1000：边界', () => {})\n"],
+  ])
+  assert.deepEqual(stagedChangePairingProblems({
+    staged: changes([['R100', active1000, archived1000], ['M', 'checks/lib/fix.mjs']]),
+    ...harness(validFiles),
+  }), [])
 })

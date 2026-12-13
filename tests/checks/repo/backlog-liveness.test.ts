@@ -477,3 +477,18 @@ test('backlog-liveness 校验 _backlog/_archived/ledger.json：损坏/未跟踪/
   f.put('bugs/README.md', 'BUG-002-revived.md\n')
   assert.ok(f.check().some(p => p.includes('不得与工作树重叠')))
 })
+
+// 负例留证 2026-12-13：BUG-777——backlog-liveness 硬编码三位 BUG-\d{3} 误拒 BUG-1000+ 合法文件名。
+// 红配方：把 BUG_CARD_FILENAME_RE 改回 /^BUG-\d{3}-...$/ → BUG-1000 与 BUG-12345 均红。
+test('BUG-777：backlog-liveness 接受四位/五位数 1000+ 活跃卡并仍拒两位数', () => {
+  const f1000 = fixture()
+  f1000.put('bugs/BUG-1000-example.md', BUG_TEXT)
+  f1000.put('bugs/BUG-12345-five-digits.md', BUG_TEXT)
+  f1000.put('bugs/README.md', '[BUG-1000](BUG-1000-example.md)\n[BUG-12345](BUG-12345-five-digits.md)\n')
+  assert.deepEqual(f1000.check(), [])
+
+  const fBad = fixture()
+  fBad.put('bugs/BUG-12-too-short.md', BUG_TEXT)
+  fBad.put('bugs/README.md', '[BUG-12](BUG-12-too-short.md)\n')
+  assert.ok(fBad.check().some(p => p.includes('BUG-12-too-short.md') && p.includes('filename must preserve')))
+})

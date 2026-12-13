@@ -7,6 +7,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { assetLedgerOf, listTestFiles } from '../../../checks/lib/test-infra/asset-ledger.ts'
+import { BUG_ID_EXACT_RE, BUG_ID_GLOBAL_RE } from '../../../checks/lib/repo/backlog-archive-ledger.ts'
 
 interface GuardLedgerBug {
   id: string
@@ -57,7 +58,7 @@ function claimedBugIdsInTestSource(text: string): Set<string> {
   for (const m of text.matchAll(/^\s*(?:await\s+)?(?:t\.)?(?:test|it)\(\s*(['"`])((?:\\.|(?!\1)[^\n])*)\1/gm)) {
     const body = m[2]
     if (body === undefined) continue
-    for (const idMatch of body.matchAll(/BUG-\d{3}/g)) claimed.add(idMatch[0])
+    for (const idMatch of body.matchAll(BUG_ID_GLOBAL_RE)) claimed.add(idMatch[0])
   }
   return claimed
 }
@@ -92,7 +93,7 @@ function validateGuardLedger(
   for (const bug of bugs) {
     if (byId.has(bug.id)) problems.push(`${bug.id}: 重复条目`)
     byId.set(bug.id, bug)
-    if (!/^BUG-\d{3}$/.test(bug.id)) problems.push(`${bug.id}: id 形状非法`)
+    if (!BUG_ID_EXACT_RE.test(bug.id)) problems.push(`${bug.id}: id 形状非法`)
     if (typeof bug.mechanism !== 'string' || bug.mechanism.trim() === '') problems.push(`${bug.id}: mechanism 为空`)
     if (!ORACLE_TYPES.has(bug.oracleType)) problems.push(`${bug.id}: oracleType 非法 (${bug.oracleType})`)
     if (!STATUSES.has(bug.status)) problems.push(`${bug.id}: status 非法 (${bug.status})`)

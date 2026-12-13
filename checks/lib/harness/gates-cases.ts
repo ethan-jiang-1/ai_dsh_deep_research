@@ -953,6 +953,9 @@ export const CASES = [
   { id: 'backlog-cold-pointer-typo', gate: 'backlog-liveness', mutate: (dir: string) => {
     appendFileSync(join(dir, '_backlog', 'triggers.md'), '\n- 冷指针拼写错：`_backlog/_archived/fixed_bugs/BUG-9998-nonexistent.md`\n')
   } },
+  { id: 'backlog-cold-pointer-bad-slug', gate: 'backlog-liveness', mutate: (dir: string) => {
+    appendFileSync(join(dir, '_backlog', 'triggers.md'), '\n- 冷指针 slug 伪造：`_backlog/_archived/fixed_bugs/BUG-001-totally-fabricated-slug-does-not-exist.md`\n')
+  } },
   { id: 'backlog-bug-mirror-drift', gate: 'backlog-liveness', mutate: (dir: string) => { fixtureFile(dir, '_backlog/bugs/BUG-997-probe.md', '---\nstatus: 排查中\nseverity: P1\nopened: 2099-01-01\n---\n\n# Probe\n> 严重级别：P1｜发现：2099-01-01｜状态：修复就绪\n') } },
   { id: 'backlog-research-status', gate: 'backlog-liveness', mutate: researchThread('---\ntopic: Probe\nintent: "Evidence"\nstatus: 活跃\n---\n\n# Probe\n') },
   { id: 'backlog-research-flat', gate: 'backlog-liveness', mutate: (dir: string) => { fixtureFile(dir, '_backlog/research/2099-01-01-flat.md', RESEARCH_TEXT, true) } },

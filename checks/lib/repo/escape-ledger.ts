@@ -6,7 +6,7 @@
 import { readdirSync as fsReaddirSync } from 'node:fs'
 import { join } from 'node:path'
 import { isRecord } from '../shared/unknown-readers.ts'
-import { type BacklogArchiveLedger, isBugIdPruned, loadBacklogLedger } from './backlog-archive-ledger.ts'
+import { type BacklogArchiveLedger, BUG_ID_EXACT_RE, isBugIdPruned, loadBacklogLedger } from './backlog-archive-ledger.ts'
 
 const SEVERITIES = ['P0', 'P1', 'P2']
 const DRIFT_BUCKETS = ['runtime-boundary-gap', 'self-referential-or-mock', 'stale-sync-or-wiring', 'parser-or-edge-case']
@@ -157,7 +157,7 @@ export function validateEscapeLedger(ledger: unknown, io: EscapeLedgerIo): strin
       problems.push(`${month}: escapedBugs > 0 时 sampleBugIds 不得为空`)
     } else {
       for (const id of sampleBugIds) {
-        if (!/^BUG-\d{3,4}$/.test(String(id)) || !bugCardExists(root, String(id), readdirSync, archiveLedger)) {
+        if (!BUG_ID_EXACT_RE.test(String(id)) || !bugCardExists(root, String(id), readdirSync, archiveLedger)) {
           problems.push(`${month}: sampleBugIds 含不存在的缺陷卡号 ${String(id)}`)
         }
       }

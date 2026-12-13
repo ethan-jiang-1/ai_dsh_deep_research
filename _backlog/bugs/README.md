@@ -17,8 +17,6 @@
 | [BUG-774](BUG-774-apply-patch-omitted-from-write-tools-and-post-execute.md) | P1 | `pack lib` + `guards` | `WRITE_TOOLS` 与 `post-execute` 漏掉 `apply_patch`，致绑定、BUG-771 重跑标识、里程碑与写后自愈全盲 | 排查中 |
 | [BUG-775](BUG-775-workspace-config-guards-miss-nonlead-and-defaults.md) | P1 | `guards` | 非 Lead 预设可裸写 `method-library.md`，且全预设可绕过 `/research-defaults` 裸写 `research-defaults.json` | 排查中 |
 | [BUG-776](BUG-776-relative-path-guard-bypass-when-cwd-inside-bundle.md) | P1 | `guards` | `cwd` 切入 `drt_<slug>/` 内后 `critic` 与 `method-editor` 相对路径写守卫失效放行 | 排查中 |
-| [BUG-777](BUG-777-three-digit-bug-regex-breaks-bug-1000-pairing-and-liveness.md) | P1 | `checks/repo` | `staged-change-pairing` 与 `backlog-liveness` 硬编码三位 `BUG-\d{3}`，失效跳过且截断碰撞 `BUG-1000+` | 排查中 |
-| [BUG-778](BUG-778-pruned-bug-pointer-ignores-slug.md) | P1 | `checks/repo` | `isPrunedArchivePath` 只核编号区间忽略 slug，伪造/拼错冷归档指针可过 L0 `verify` | 排查中 |
 | [BUG-779](BUG-779-goal-a-quick-factual-readback-fails-silent-zone-audit.md) | P1 | `preset` + `run-gates` | Goal A 要求 `quick_factual` 派工前输出 3 行可见回读，必触发 `silent-zone-audit` 报 `MAJOR` (exit 1) | 排查中 |
 | [BUG-780](BUG-780-method-library-readback-runs-after-commit-no-rollback-and-cf-mismatch.md) | P1 | `host plugin` | `method-library-tool` 解锁写盘后才回读且未剥 `\p{Cf}`，报 `[ML_READBACK_MISMATCH]` 却已持久落盘（含 UTC 日期） | 排查中 |
 | [BUG-781](BUG-781-defaults-store-stale-after-lead-method-library-mutation.md) | P1 | `client` | Lead 调 `lead_method_library_*` 修改方法默认后 `defaultsStore` 无事件刷新，按钮与基线卡滞后 | 排查中 |
@@ -36,6 +34,8 @@
 
 ## 最近归档
 
+- 2026-12-13：[BUG-778](../_archived/fixed_bugs/BUG-778-pruned-bug-pointer-ignores-slug.md)（P1 — 冷归档 `ledger.json` 增记 `fixed_bug_hashes` 精确核对 slug 哈希并 fail-closed）
+- 2026-12-13：[BUG-777](../_archived/fixed_bugs/BUG-777-three-digit-bug-regex-breaks-bug-1000-pairing-and-liveness.md)（P1 — 全仓 BUG 编号与暂存配对正则统一收口为 `BUG-\d{3,5}` 正本）
 - 2026-12-09：[BUG-772](../_archived/fixed_bugs/BUG-772-delivered-final-missing-still-shows-report-ready.md)（P1 — 终稿文件已不在盘的交付仍亮「报告已就绪」并占书架：终稿可用性收敛成客户端单一事实（宿主 `workspaceFiles` 三值）+ 五面同源消费）
 - 2026-12-09：[BUG-771](../_archived/fixed_bugs/BUG-771-delivered-rerun-still-shows-report-ready.md)（P1 — 交付过报告被重跑时侧栏/圆点/胶囊同源显示「重跑中」：投影 `reopenedAt` 单一事实 + 红→绿守卫）
 

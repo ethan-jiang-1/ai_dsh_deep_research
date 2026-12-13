@@ -1,12 +1,12 @@
 ---
-status: 排查中
+status: 已修
 severity: P1
 opened: 2026-12-13
 ---
 
 # BUG-778：isPrunedArchivePath 只核 BUG 编号区间而忽略 slug，伪造或拼错的冷归档指针均通过 L0 verify
 
-> 严重级别：P1｜发现：2026-12-13｜状态：排查中
+> 严重级别：P1｜发现：2026-12-13｜状态：已修 — 采用方案 A：ledger.json epochs 增记 fixed_bug_hashes（8 位 sha256），isPrunedArchivePath 精确校验并 fail-closed，去向：none — 机械与账本单调扩展，审查：agent（P1 门禁合同） — 2026-12-13
 
 ## 症状
 
@@ -23,8 +23,8 @@ opened: 2026-12-13
 - 表面 / 边界：`checks/lib/repo/` / ① 纯门禁函数 & L0 `verify`
 - DSH 不变量：fail-loud（引用路径与事实源精确一致，不能按编号区间模糊放行伪造路径）
 - 触及面：门禁与验收合同 — 若给 `ledger.json` 补文件名清单或校验索引属于冷账本/门禁合同扩展
-- 授权：等人拍板（触及门禁与冷归档账本契约）
-- 批：none
+- 授权：等人拍板（用户 2026-12-13 放行，采用推荐方案 A：`fixed_bug_hashes` 哈希精确校验，浅克隆零 git 依赖）
+- 批：none — Wave 1 单独收口
 
 ## 复现
 
@@ -63,3 +63,36 @@ DSH 不变量：门禁不得以不充分的前缀条件静默放行失效引用�
 1. 报告例：文档引用 `_backlog/_archived/fixed_bugs/BUG-001-totally-fabricated-slug-does-not-exist.md` 时 `coldBacklogPointerProblems` 报红（不放行）。
 2. 邻接变体：已出树编号但改错一个 slug 单词、大小写错误或扩展名缺失的冷指针均被拒。
 3. 负控：指向历史上真实出树过的完整路径或合法仍在盘卡的指针保持通过。
+
+## 修复关联
+
+- 去向：none — 已按推荐方案 A 落地 `fixed_bug_hashes` 校验并回填既有 699 条出树卡指纹，全仓 401 处历史指针实核零误报。
+
+## 修复落地（2026-12-13）
+
+```json fix-evidence
+{
+  "changes": [
+    "checks/lib/repo/backlog-archive-ledger.ts",
+    "checks/lib/repo/backlog-gc-core.ts",
+    "checks/lib/repo/staged-change-pairing.ts",
+    "checks/lib/harness/gates-cases.ts",
+    "_backlog/_archived/ledger.json",
+    "tests/checks/repo/backlog-archive-ledger.test.ts",
+    "tests/checks/repo/staged-change-pairing.test.ts",
+    "tests/fixtures/guard-ledger/ledger.json"
+  ],
+  "red": {
+    "command": "pnpm exec vitest run tests/checks/repo/backlog-archive-ledger.test.ts",
+    "exit": 1,
+    "output": "FAIL BUG-778: AssertionError: Expected values to be strictly equal: true !== false (BUG-001-totally-fabricated-slug-does-not-exist.md)"
+  },
+  "green": {
+    "command": "pnpm exec vitest run tests/checks/repo/backlog-archive-ledger.test.ts",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/checks/repo/backlog-archive-ledger.test.ts"
+  }
+}
+```

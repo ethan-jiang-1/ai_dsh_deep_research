@@ -12,6 +12,7 @@ import {
   type BacklogArchiveEpoch,
   type BacklogArchiveLedger,
   HOT_WINDOW_DEFAULTS,
+  bugFilenameHash,
   expandBugRangesToSet,
   extractBugNumber,
   isPrunedArchivePath,
@@ -649,6 +650,7 @@ export function planBacklogGc(input: BacklogGcInput): BacklogGcPlan {
   const prunedFiles: string[] = []
   const prunedFixedBugs: number[] = []
   const prunedBugBasenames = new Set<string>()
+  const prunedBugHashByNum = new Map<number, string>()
   const prunedSettledIssues: string[] = []
   const prunedIssueBasenames = new Set<string>()
   const prunedResearch: PrunedResearchDisplay[] = []
@@ -685,7 +687,9 @@ export function planBacklogGc(input: BacklogGcInput): BacklogGcPlan {
       prunedKeys.add(item.rel)
       prunedFiles.push(item.rel)
       prunedFixedBugs.push(item.num)
-      prunedBugBasenames.add(posix.basename(item.rel))
+      const base = posix.basename(item.rel)
+      prunedBugBasenames.add(base)
+      prunedBugHashByNum.set(item.num, bugFilenameHash(base))
     }
   }
 
@@ -774,11 +778,17 @@ export function planBacklogGc(input: BacklogGcInput): BacklogGcPlan {
   const nextEpochs: BacklogArchiveEpoch[] = [...ledger.epochs]
   if (epochAdded) {
     const epochId = `epoch-${String(ledger.epochs.length + 1).padStart(3, '0')}-${options.today}`
+    const fixedBugHashes: Record<string, string> = {}
+    for (const num of deltaBugs) {
+      const hash = prunedBugHashByNum.get(num)
+      if (hash !== undefined) fixedBugHashes[String(num)] = hash
+    }
     nextEpochs.push({
       id: epochId,
       date: options.today,
       parentSha: options.parentSha,
       fixed_bugs: mergeBugRanges(deltaBugs),
+      ...(Object.keys(fixedBugHashes).length > 0 ? { fixed_bug_hashes: fixedBugHashes } : {}),
       settled_issues: prunedSettledSorted,
       research: prunedResearchSlugs,
     })

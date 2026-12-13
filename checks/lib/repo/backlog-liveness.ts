@@ -3,7 +3,7 @@
 // tests/backlog-liveness.test；规则正本 = _backlog/AGENTS（状态机）+ _backlog/README（工作路径/关闭）。
 import { existsSync, lstatSync, readFileSync } from 'node:fs'
 import { join, posix, resolve } from 'node:path'
-import { BACKLOG_LEDGER_REL, loadBacklogLedger, validateBacklogLedger } from './backlog-archive-ledger.ts'
+import { BACKLOG_LEDGER_REL, BUG_CARD_FILENAME_RE, loadBacklogLedger, validateBacklogLedger } from './backlog-archive-ledger.ts'
 import { fixEvidenceProblems, fixGuardOf } from './fix-evidence.ts'
 import { indexRedirects, redirectEntriesOf, resolveRedirect } from './redirect-ledger.ts'
 
@@ -406,7 +406,7 @@ export function backlogLivenessProblems(backlogRoot: string, trackedFiles: strin
             }
           }
         }
-        if (shelf === 'bugs' && !/^BUG-\d{3}-[a-z0-9]+(?:-[a-z0-9]+)*\.md$/.test(name)) problems.push(`${loc} filename must preserve BUG-<NNN>-<slug>.md`)
+        if (shelf === 'bugs' && !BUG_CARD_FILENAME_RE.test(name)) problems.push(`${loc} filename must preserve BUG-<NNN>-<slug>.md`)
         if (!archived) {
           if (statusLine) {
             const phase = phaseOf(statusLine)

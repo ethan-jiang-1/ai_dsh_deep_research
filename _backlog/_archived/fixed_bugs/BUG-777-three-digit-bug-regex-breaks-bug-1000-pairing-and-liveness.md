@@ -1,12 +1,12 @@
 ---
-status: 排查中
+status: 已修
 severity: P1
 opened: 2026-12-13
 ---
 
 # BUG-777：staged-change-pairing 与 backlog-liveness 硬编码三位 BUG-\d{3} 致 BUG-1000+ 失配跳过与截断碰撞
 
-> 严重级别：P1｜发现：2026-12-13｜状态：排查中
+> 严重级别：P1｜发现：2026-12-13｜状态：已修 — 全仓 BUG 编号/卡路径正则统一收口为 `BUG-\d{3,5}` 正本，去向：none — 机械修复，审查：agent（P1 门禁合同） — 2026-12-13
 
 ## 症状
 
@@ -21,8 +21,8 @@ opened: 2026-12-13
 - 表面 / 边界：`checks/lib/repo/` / ① 纯门禁函数 & L0 `verify`
 - DSH 不变量：fail-loud（编号格式正本与冷账本扩位一致，不产生两位/三位截断碰撞）
 - 触及面：门禁与验收合同 — 调整 `BUG-\d{3,5}` 校验规则
-- 授权：等人拍板（触及门禁与验收合同；需在门禁变红/变宽后走 `gates.e2e` 对证）
-- 批：none
+- 授权：等人拍板（用户 2026-12-13 放行；触及门禁与验收合同，按推荐方案 A 统一扩位至 `BUG-\d{3,5}`）
+- 批：none — Wave 1 单独收口（与 BUG-778 同批仓库门禁与冷账本加固提交）
 
 ## 复现
 
@@ -64,3 +64,37 @@ DSH 不变量：多处各自硬编码同一标识格式而非共享同一校验�
 1. 报告例：无 `fix-evidence` 的 `BUG-1000-example.md` 翻 `已修`/`修复落地` 被 `stagedChangePairingProblems` 拦截报错；`BUG-1000` 守卫只提及 `BUG-100` 时也被拒；`backlogLivenessProblems` 接受 `BUG-1000-example.md`。
 2. 邻接变体：`BUG-999`、`BUG-1000`、`BUG-12345` 与 `BUG-12`（两位仍应被拒）均符合预期边界。
 3. 负控：`BUG-1000` 携带完整 `fix-evidence` 且同暂存改动及含 `\bBUG-1000\b` 标题的守卫文件时放行。
+
+## 修复关联
+
+- 去向：none — 机械性正则表达式单源收口（同波归档）。
+
+## 修复落地（2026-12-13）
+
+```json fix-evidence
+{
+  "changes": [
+    "checks/lib/repo/backlog-archive-ledger.ts",
+    "checks/lib/repo/staged-change-pairing.ts",
+    "checks/lib/repo/backlog-liveness.ts",
+    "checks/verify/gates/f-repo.ts",
+    "checks/lib/repo/escape-ledger.ts",
+    "tests/checks/repo/staged-change-pairing.test.ts",
+    "tests/checks/repo/backlog-liveness.test.ts",
+    "tests/checks/test-infra/guard-ledger.test.ts",
+    "tests/fixtures/guard-ledger/ledger.json"
+  ],
+  "red": {
+    "command": "pnpm exec vitest run tests/checks/repo/staged-change-pairing.test.ts tests/checks/repo/backlog-liveness.test.ts",
+    "exit": 1,
+    "output": "FAIL BUG-777: stagedChangePairingProblems emptyArchived & backlogLivenessProblems BUG-1000-example.md"
+  },
+  "green": {
+    "command": "pnpm exec vitest run tests/checks/repo/staged-change-pairing.test.ts tests/checks/repo/backlog-liveness.test.ts",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/checks/repo/staged-change-pairing.test.ts"
+  }
+}
+```

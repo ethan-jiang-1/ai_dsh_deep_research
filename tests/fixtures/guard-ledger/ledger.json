@@ -4986,6 +4986,22 @@
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "把 final-availability-store 的探测结论恒定为 available（等价回到「有 present 就亮绿」的旧实现）→ 胶囊例与书架例红；再把 stat 的 unreadable 改写成 missing → unknown 负控例红"
+    },
+    {
+      "id": "BUG-777",
+      "mechanism": "全仓 BUG 编号与路径正则统一收口至 BUG-\\d{3,5}（带词边界）单源正本，消除三位截断撞号与四位数跳过",
+      "guard": "tests/checks/repo/staged-change-pairing.test.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "将 BUG_ID_WORD_RE / STAGED_*_BUG_RE 退回三位 BUG-\\d{3} → BUG-777 用例红"
+    },
+    {
+      "id": "BUG-778",
+      "mechanism": "冷归档 ledger.json epochs 记录 fixed_bug_hashes（8 位文件名 sha256），isPrunedArchivePath 精确校验 slug 哈希并 fail-closed",
+      "guard": "tests/checks/repo/backlog-archive-ledger.test.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "去掉 isPrunedArchivePath 中的 fixed_bug_hashes 校验（仅查编号区间）→ BUG-778 用例红"
     }
   ]
 }
