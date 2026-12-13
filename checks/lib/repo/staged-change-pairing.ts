@@ -319,35 +319,41 @@ export function stagedChangePairingProblems({ staged, read, exists, readHead, re
                 problems.push(`${BACKLOG_LEDGER_REL} epochs[${i}] 元数据（id/date/parentSha）禁止修改`)
                 break
               }
-              const currEpBugs = expandBugRangesToSet(currEp.fixed_bugs)
-              const lostBug = [...expandBugRangesToSet(prevEp.fixed_bugs)].find(n => !currEpBugs.has(n))
-              if (lostBug !== undefined) {
-                problems.push(`${BACKLOG_LEDGER_REL} epochs[${i}] 不得删减 BUG-${lostBug}`)
+              const prevBugs = expandBugRangesToSet(prevEp.fixed_bugs)
+              const currBugs = expandBugRangesToSet(currEp.fixed_bugs)
+              const sameBugSet = prevBugs.size === currBugs.size && [...prevBugs].every(n => currBugs.has(n))
+              if (!sameBugSet) {
+                problems.push(`${BACKLOG_LEDGER_REL} epochs[${i}] fixed_bugs 是历史冻结集，禁止增删（历史归档只能追加新 epoch）`)
                 break
               }
-              if (prevEp.fixed_bug_hashes !== undefined) {
-                const currHashes = currEp.fixed_bug_hashes
-                if (currHashes === undefined) {
-                  problems.push(`${BACKLOG_LEDGER_REL} epochs[${i}] 不得删除 fixed_bug_hashes`)
-                  break
-                }
-                const lostHash = Object.entries(prevEp.fixed_bug_hashes).find(([k, v]) => currHashes[k] !== v)
-                if (lostHash !== undefined) {
-                  problems.push(`${BACKLOG_LEDGER_REL} epochs[${i}] fixed_bug_hashes 不得删改 BUG-${lostHash[0]}`)
-                  break
-                }
-              }
-              const currEpIssues = new Set(currEp.settled_issues)
-              const lostIssue = prevEp.settled_issues.find(s => !currEpIssues.has(s))
-              if (lostIssue !== undefined) {
-                problems.push(`${BACKLOG_LEDGER_REL} epochs[${i}] 不得删减 ${lostIssue}`)
+              const prevHashes = prevEp.fixed_bug_hashes ?? {}
+              const currHashes = currEp.fixed_bug_hashes ?? {}
+              const prevHashKeys = Object.keys(prevHashes).sort()
+              const currHashKeys = Object.keys(currHashes).sort()
+              const sameHashes = prevHashKeys.length === currHashKeys.length
+                && prevHashKeys.every((key, idx) => currHashKeys[idx] === key && prevHashes[key] === currHashes[key])
+              if (!sameHashes) {
+                problems.push(`${BACKLOG_LEDGER_REL} epochs[${i}] fixed_bug_hashes 是历史冻结集，禁止增删改`)
                 break
               }
-              const currEpRes = new Set(currEp.research)
-              const lostRes = prevEp.research.find(s => !currEpRes.has(s))
-              if (lostRes !== undefined) {
-                problems.push(`${BACKLOG_LEDGER_REL} epochs[${i}] 不得删减 ${lostRes}`)
+              const sameIssues = prevEp.settled_issues.length === currEp.settled_issues.length
+                && prevEp.settled_issues.every((stem, idx) => currEp.settled_issues[idx] === stem)
+              if (!sameIssues) {
+                problems.push(`${BACKLOG_LEDGER_REL} epochs[${i}] settled_issues 是历史冻结集，禁止增删改`)
                 break
+              }
+              const sameResearch = prevEp.research.length === currEp.research.length
+                && prevEp.research.every((slug, idx) => currEp.research[idx] === slug)
+              if (!sameResearch) {
+                problems.push(`${BACKLOG_LEDGER_REL} epochs[${i}] research 是历史冻结集，禁止增删改`)
+                break
+              }
+            }
+            for (let i = headLedger.epochs.length; i < nextLedger.epochs.length; i += 1) {
+              const appended = nextLedger.epochs[i]
+              if (appended === undefined) continue
+              if (appended.fixed_bugs.length > 0 && appended.fixed_bug_hashes === undefined) {
+                problems.push(`${BACKLOG_LEDGER_REL} epochs[${i}] 新增 fixed_bugs 必须带完整 fixed_bug_hashes（历史归档不得无哈希扩张）`)
               }
             }
           }

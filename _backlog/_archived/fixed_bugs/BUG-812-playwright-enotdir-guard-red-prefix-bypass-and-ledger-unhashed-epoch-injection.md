@@ -1,12 +1,12 @@
 ---
-status: 排查中
+status: 已修
 severity: P1
 opened: 2026-12-13
 ---
 
 # BUG-812：`playwright.ts` 缓存文件碰撞抛出裸 `ENOTDIR`、冷账本校验放行未带哈希老 epoch 增塞漏洞、以及 `guard-red-record` 留证正则前缀撞号
 
-> 严重级别：P1｜发现：2026-12-13｜状态：排查中
+> 严重级别：P1｜发现：2026-12-13｜状态：已修（2026-12-13；用户 2026-12-13 直派系统性修复；去向：none — 机械/局部修复（三处边界加固））
 
 ## 症状
 围绕第六轮基础设施收口件（`BUG-777`、`BUG-778`、`BUG-788`）后的邻接边界存在三处耦合漏洞：
@@ -19,8 +19,8 @@ opened: 2026-12-13
 - 表面 / 边界：harness / repo gate (`checks/lib/harness/playwright.ts`, `checks/lib/repo/backlog-archive-ledger.ts`, `checks/lib/repo/staged-change-pairing.ts`, `checks/verify/gates/f-repo.ts`) / 函数与隔离沙盒边界
 - DSH 不变量：fail-loud & single oracle（前置缺失须结构化归类 `BrowserPrerequisiteError`；冷账本单调只允许整体追加新 epoch、严禁原地扩张历史 epoch；正则绑定必须含边界）
 - 触及面：门禁与验收合同（共享 harness 与 repo gate 契约）
-- 授权：等人拍板（触及门禁与验收合同；按 P1 建卡待确认）
-- 批：none
+- 授权：用户 2026-12-13 直派系统性修复（本轮 goal；P0 与门禁触面一并放行）
+- 批：W2 — 单卡三处边界加固（浏览器前置 / 冷账本棘轮 / 留证正则）
 
 ## 复现
 复现状态：稳定 — `launchChromium` 在 `PLAYWRIGHT_BROWSERS_PATH` 含普通文件 `chromium-9999` 时抛 `ENOTDIR`（`isBrowserPrerequisiteError === false`）；`parseBacklogLedger` 与 `stagedChangePairingProblems` 对扩张 `fixed_bugs` 的旧 epoch 返回空问题集；`f-repo.ts` L234 正则对 `BUG-77` 命中 `BUG-777`
@@ -85,4 +85,17 @@ DSH 不变量：缓存探测只应遍历真实目录并在缺失可行可执行�
 - 负控/互补态：追加全新 `epochs[n]`（完整含 `fixed_bug_hashes`）与同一卡真实 `// 负例留证 2026-12-13：BUG-77 …` 注释块均正常通过。
 
 ## 修复关联
-待排查确认并经用户拍板（涉及门禁合同）后安排修复。
+修复已进树（W2 批）：浏览器缓存只遍历真实目录并统一 `BrowserPrerequisiteError`；历史 epoch 整组冻结、新 epoch 非空 `fixed_bugs` 必须带完整 `fixed_bug_hashes`；留证只认连续 `//` 注释块内的完整编号。去向：none — 机械/局部修复，三处均为现有合同的边界加固，无新持久决定。
+
+## 修复落地（2026-12-13）
+
+```json fix-evidence
+{
+  "changes": ["checks/lib/harness/playwright.ts", "checks/lib/repo/staged-change-pairing.ts", "checks/verify/gates/f-repo.ts", "checks/lib/harness/gates-cases.ts", "tests/run/harness/browser-cache.spec.ts", "tests/checks/repo/staged-change-pairing.test.ts", "tests/fixtures/guard-ledger/ledger.json", "tests/run/gates/node-gate-session.spec.ts"],
+  "red": { "command": "node checks/smoke/gates.e2e.ts --case=guard-red-record-prefix-id,guard-red-record-code-line-id；node_modules/.bin/vitest run --project spec tests/run/harness/browser-cache.spec.ts -t 'BUG-812'；node_modules/.bin/vitest run --project checks tests/checks/repo/staged-change-pairing.test.ts -t 'BUG-812'（各注入旧实现）", "exit": 1, "output": "gates.e2e 两案例未被点名；缓存普通文件抛 ENOTDIR；旧棘轮放行 [[1,5]]→[[1,6]] 扩张" },
+  "green": { "command": "node checks/smoke/gates.e2e.ts --case=guard-red-record-prefix-id,guard-red-record-code-line-id；node_modules/.bin/vitest run --project spec tests/run/harness/browser-cache.spec.ts -t 'BUG-812'；node_modules/.bin/vitest run --project checks tests/checks/repo/staged-change-pairing.test.ts -t 'BUG-812'", "exit": 0 },
+  "guard": { "path": "checks/smoke/gates.e2e.ts" }
+}
+```
+
+另：卡片原复现脚本修复后 `pwCode = BROWSER_PREREQUISITE_MISSING`、`pairingProblems` 点名 `epochs[0] fixed_bugs 是历史冻结集`；`parseBacklogLedger` 仍保持旧账本可读（历史缺哈希不误红），不可变由暂存棘轮承担。

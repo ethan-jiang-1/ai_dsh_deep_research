@@ -6,7 +6,7 @@
 // 回退到缓存里最新一份可执行文件——这段逻辑有真实的坑（`Executable doesn't exist` 的形态、
 // macOS app bundle 与 headless shell 的路径差异），复制第二份必然漂移。
 // 出处：client-load.entry.ts（postmortem 0003 起的既有实现）。
-import { existsSync, readdirSync } from 'node:fs'
+import { existsSync, readdirSync, statSync, type Dirent } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { browserCacheDirs, sortVersionsDesc } from './browser-cache.ts'
@@ -49,7 +49,9 @@ export interface ChromiumLauncher<TBrowser> {
 
 /** 递归找 chromium 可执行文件（headless shell / macOS app bundle / chrome）。 */
 function findExecutable(dir: string): string | undefined {
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+  let entries: Dirent[] = []
+  try { entries = readdirSync(dir, { withFileTypes: true }) } catch { return undefined }
+  for (const entry of entries) {
     const path = join(dir, entry.name)
     if (entry.isDirectory()) {
       const hit = findExecutable(path)
@@ -122,10 +124,16 @@ export async function launchChromium<TBrowser>(chromiumApi: ChromiumLauncher<TBr
     return await chromiumApi.launch()
   } catch (error) {
     if (!MISSING_BROWSER_RE.test(String(error))) throw error
-    const caches = browserCacheDirs().filter(dir => existsSync(dir))
+    // 缓存目录里可能有损坏的下载残留普通文件（如 `chromium-9999` 占位/锁文件）——
+    // 只把真实目录当候选，否则 findExecutable 的 readdirSync 会抛裸 ENOTDIR 击穿 exit 2 契约（BUG-812）。
+    const caches = browserCacheDirs().filter(dir => {
+      try { return statSync(dir).isDirectory() } catch { return false }
+    })
     for (const cache of caches) {
-      const roots = sortVersionsDesc(readdirSync(cache)
-        .filter(name => name.startsWith('chromium_headless_shell-') || name.startsWith('chromium-')))
+      const roots = sortVersionsDesc(readdirSync(cache, { withFileTypes: true })
+        .filter(entry => entry.isDirectory()
+          && (entry.name.startsWith('chromium_headless_shell-') || entry.name.startsWith('chromium-')))
+        .map(entry => entry.name))
       for (const root of roots) {
         const executable = findExecutable(join(cache, root))
         if (executable !== undefined) return await chromiumApi.launch({ executablePath: executable })

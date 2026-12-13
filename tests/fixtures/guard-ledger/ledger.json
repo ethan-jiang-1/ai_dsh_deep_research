@@ -5130,6 +5130,14 @@
       "oracleType": "structured",
       "status": "closed",
       "redRecipe": "让 worktree 面保留 GIT_DIR（或 pin-agreement 的 describe/submodule status 直继承 env）→ 设置 GIT_DIR 后 verify --only=pin-agreement exit 1 → BUG-811 用例红；另把 md-utf8-newline 改回 EF BF BD 前置 → gates.e2e md-utf8-newline-invalid-bytes 案例红"
+    },
+    {
+      "id": "BUG-812",
+      "mechanism": "playwright 缓存只遍历真实目录（普通文件不再触发 ENOTDIR，统一 BrowserPrerequisiteError）；staged-change-pairing 将历史 epoch 的 fixed_bugs/settled_issues/research/fixed_bug_hashes 整组冻结、新 epoch 的非空 fixed_bugs 必须带完整 hashes；guard-red-record 只认连续 // 注释块内的完整编号边界",
+      "guard": "checks/smoke/gates.e2e.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "gates.e2e --case=guard-red-record-prefix-id,guard-red-record-code-line-id（旧正则假绿）；vitest browser-cache -t BUG-812（旧缓存过滤 ENOTDIR）；vitest staged-change-pairing -t BUG-812（旧棘轮只防删减、放行 [[1,5]]→[[1,6]]）"
     }
   ]
 }

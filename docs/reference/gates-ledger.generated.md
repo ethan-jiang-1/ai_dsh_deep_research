@@ -62,7 +62,7 @@
 | `dev-parity` | — | — | `dev-parity-driver-profile`、`dev-parity-body-profile`、`dev-parity-body-runtime-version`、`dev-parity-body-deleted-version-field` 等 |
 | `host-paths` | — | — | `host-paths-home-leak` |
 | `probe-registry` | — | — | `probe-registry-missing-header` |
-| `guard-red-record` | — | — | `guard-red-record-no-record`、`guard-red-record-dangling`、`guard-red-record-conformance-no-block`、`guard-red-record-conformance-spec-no-block` |
+| `guard-red-record` | — | — | `guard-red-record-no-record`、`guard-red-record-dangling`、`guard-red-record-prefix-id`、`guard-red-record-code-line-id` 等 |
 | `gate-ledger-sync` | — | — | `gate-ledger-sync-row` |
 | `test-placement` | — | — | `test-placement-support-module`、`test-placement-support-ts`、`test-placement-unknown-subtree`、`test-placement-unknown-depth` 等 |
 | `entry-chain` | — | — | `entry-chain-member-missing`、`entry-chain-no-title`、`entry-chain-missing-one-hop` |

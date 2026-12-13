@@ -168,7 +168,7 @@ test('BUG-432：英文题面 / 结构化 id 的 HITL1 卡同样满足门①（�
 })
 
 // ── BUG-433：门② 的 present 见证必须认终稿族（与 pack finalPathOf 同源）────────────────
-// 负例留证 2026-11-24：见证正则只收 `final.md` / `final/vN.md`；只 present 读者版
+// 负例留证 2026-11-24：BUG-433——见证正则只收 `final.md` / `final/vN.md`；只 present 读者版
 // （`final/readable-v1.md`，真实日志里就是列表首项）的交付被判「present 缺席」RED。
 // 红配方：把 scanWitnessLogs 的 pathRe 改回只认 `final(?:/vN)?\.md`。
 test('BUG-433：只声明读者版的 present 同样构成见证（终稿族词法与 pack 同源）', () => {

@@ -11,7 +11,7 @@
 
 ## 活跃列表
 
-（2026-12-13 第七轮探索批：`BUG-789`–`BUG-812` 共 24 张 P0/P1；W1 已收 793/811，其余按 W2–W13 波次修复中——覆盖 Stored XSS、V4 标题落盘、路径守卫、隔离索引门禁、`fetch-fallback` 外泄、客户端状态机与 `run-gates`/`channel`/仓库门禁。）
+（2026-12-13 第七轮探索批：`BUG-789`–`BUG-812` 共 24 张 P0/P1；W1–W2 已收 793/811/812，其余按 W3–W13 波次修复中——覆盖 Stored XSS、V4 标题落盘、路径守卫、隔离索引门禁、`fetch-fallback` 外泄、客户端状态机与 `run-gates`/`channel`/仓库门禁。）
 
 - [BUG-789](BUG-789-research-final-blob-window-open-xss.md)（P0 — `ResearchFinalTab` `blob:` + 无 `noopener` `window.open` Stored XSS）
 - [BUG-790](BUG-790-fallback-session-title-breaks-v4-relationships.md)（P0 — `appendFallbackSessionTitle` 写空 `messageSeqs` 破坏 V4 会话恢复）
@@ -34,7 +34,6 @@
 - [BUG-808](BUG-808-verdict-audit-accepts-citation-only-claim-non-critic-preset-and-missing-final.md)（P1 — `verdict-audit` 放行纯引用空壳 claim、非 `critic` 验证批与缺失终稿）
 - [BUG-809](BUG-809-defaults-command-skips-dangling-symlink-and-doctor-credentials-false-green.md)（P1 — `/research-defaults` 漏检悬空 symlink 且 `doctor` 对空白键与 `workspace/.env` 假绿）
 - [BUG-810](BUG-810-llm-socket-isolation-misses-request-lowercase-method-and-spaced-root.md)（P1 — `llm-socket-isolation` 漏 `Request`、小写 `post` 与含空格仓路径退回全局池）
-- [BUG-812](BUG-812-playwright-enotdir-guard-red-prefix-bypass-and-ledger-unhashed-epoch-injection.md)（P1 — `playwright` 遇普通文件抛 `ENOTDIR`、冷账本允许无哈希扩写旧 epoch 及 `guard-red-record` 撞号）
 
 （2026-12-13 第六轮探索批：`BUG-773`–`BUG-788` 共 16 张 P0/P1 **全部修复归档**；聚焦 Goal A / Goal B / `guards` / `defaults` / `method-library-tool` / `run-gates` / `_backlog` 代谢与入口契约。）
 
@@ -42,6 +41,7 @@
 
 ## 最近归档
 
+- 2026-12-13：[BUG-812](../_archived/fixed_bugs/BUG-812-playwright-enotdir-guard-red-prefix-bypass-and-ledger-unhashed-epoch-injection.md)（P1 — 浏览器缓存只遍历真实目录、历史 epoch 整组冻结、留证只认连续注释块与完整编号）
 - 2026-12-13：[BUG-793](../_archived/fixed_bugs/BUG-793-staged-change-pairing-strips-git-index-file-env.md)（P0 — 索引面保留 `GIT_INDEX_FILE`、worktree/子模块面全剥的单一正本 + 隔离索引回归）
 - 2026-12-13：[BUG-811](../_archived/fixed_bugs/BUG-811-md-utf8-newline-skips-raw-invalid-utf8-and-pin-agreement-breaks-with-git-dir.md)（P1 — `md-utf8-newline` Buffer roundtrip 与 `pin-agreement` 子模块 env 隔离）
 - 2026-12-13：[BUG-788](../_archived/fixed_bugs/BUG-788-browser-entries-exit-1-instead-of-2-when-chromium-missing.md)（P1 — `BrowserPrerequisiteError` + 5 条浏览器入口与 `session-replay` 缺 Chromium 统一 `NOT-RUN` exit 2）

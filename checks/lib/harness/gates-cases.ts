@@ -1053,6 +1053,16 @@ export const CASES = [
     const p = join(dir, 'tests', 'run', 'shared', 'local-date.spec.ts')
     appendFileSync(p, "\ntest('探针：悬空编号 BUG-999', () => {});\n")
   } },
+  // BUG-812：编号前缀与跨行伪装。旧正则让 `BUG-812` 命中 `BUG-8120`，且允许下一行普通代码
+  // 里的 ID 冒充留证；修复后仅接受连续 `//` 注释块内的完整编号。
+  { id: 'guard-red-record-prefix-id', gate: 'guard-red-record', mutate: (dir: string) => {
+    writeFileSync(join(dir, 'tests', 'run', 'shared', 'probe-prefix.spec.ts'),
+      "import { test } from 'vitest'\n\ntest('探针（BUG-812）', () => {})\n// 负例留证 2026-12-13：这里只有 BUG-8120 超号前缀，没有本卡编号\n")
+  } },
+  { id: 'guard-red-record-code-line-id', gate: 'guard-red-record', mutate: (dir: string) => {
+    writeFileSync(join(dir, 'tests', 'run', 'shared', 'probe-code.spec.ts'),
+      "import { test } from 'vitest'\n\ntest('探针（BUG-812）', () => {})\n// 负例留证 2026-12-13：\nconst claim = 'BUG-812'\n")
+  } },
   // S2d：状态行规范形（全角冒号/裸值/无装饰）；archived 冻结件 grandfather。
   { id: 'note-format-noncanonical-status', gate: 'note-format', mutate: (dir: string) => {
     const p = firstNoteOfLifecycle(dir, 'implemented')

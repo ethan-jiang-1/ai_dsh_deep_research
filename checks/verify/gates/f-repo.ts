@@ -17,6 +17,25 @@ import { WIDE_SUPPRESS_EXT_RE, scanWideSuppressions } from '../../lib/repo/wide-
 import { missingProbeFields, renderProbeIndex, scanProbeEntries } from '../../lib/shared/probe-index.ts'
 import { ROOT, gates, fail, isGateActive, note, walk, gitOnce, gitSpawn, trackedFiles } from '../context.ts'
 
+/** 留证块：首行 `// 负例留证|夹具留证 YYYY-MM-DD：` + 连续 `//` 续行；ID 必须落在注释行内
+ *  且带完整编号边界（BUG-812：旧正则既让 `BUG-77` 命中 `BUG-777`，也让下一行普通代码中的
+ *  ID 冒充留证）。`id === null` 只判块在场（*conformance* 文件名义务）。 */
+function hasRedRecord(text: string, id: string | null): boolean {
+  const idRe = id === null ? null : new RegExp(`(?<![A-Za-z0-9-])${id}(?![0-9])`)
+  const lines = text.split('\n')
+  for (let i = 0; i < lines.length; i += 1) {
+    if (!/^\s*\/\/\s*(?:负例留证|夹具留证)\s+\d{4}-\d{2}-\d{2}：/.test(lines[i] ?? '')) continue
+    const block: string[] = [lines[i] ?? '']
+    for (let j = i + 1; j < lines.length; j += 1) {
+      const line = lines[j] ?? ''
+      if (!/^\s*\/\//.test(line)) break
+      block.push(line)
+    }
+    if (idRe === null || idRe.test(block.join('\n'))) return true
+  }
+  return false
+}
+
 export function runF() {
 // ── secrets-untracked（tracked 清单零敏感/残留物 + 禁建 .claude/ / CLAUDE.md；gitignore 不作用于已跟踪文件）──
   if (isGateActive('secrets-untracked')) {
@@ -217,7 +236,7 @@ export function runF() {
       // 即使标题不声称具体事故（D52；否则「只交付绿」的判据测试没人知道会不会咬人）。
       if (/conformance\.(?:spec|test)\.(?:ts|tsx)$/.test(f)) {
         claims++
-      if (!/^\s*\/\/\s*(?:负例留证|夹具留证)\s+\d{4}-\d{2}-\d{2}：/m.test(text))
+      if (!hasRedRecord(text, null))
           problems.push(`${f}：判据测试（*conformance*）缺「// 负例留证/夹具留证 YYYY-MM-DD：」块——不变量测试必须给出红配方`)
     }
       if (claimed.size === 0) continue
@@ -229,9 +248,8 @@ export function runF() {
           problems.push(`${f}：标题声称守卫 ${id}，但 _backlog/bugs/、_backlog/_archived/fixed_bugs/ 与 ${BACKLOG_LEDGER_REL} 都没有 ${id} 卡（悬空事故号）`)
         continue;
         }
-        // ③ 留证块（首行带标签+日期，续行 //；ID 在块内任意位置即可）——负例/夹具二选一形态
-        const record = new RegExp(`^\\s*//\\s*(?:负例留证|夹具留证)\\s+\\d{4}-\\d{2}-\\d{2}：(?:[^\\n]*\\n(?:\\s*//[^\\n]*\\n)*)?[^\\n]*${id}`, 'm')
-      if (!record.test(text)) {
+        // ③ 留证块（首行带标签+日期，续行 //；ID 必须在注释块内且带完整编号边界）——负例/夹具二选一形态
+      if (!hasRedRecord(text, id)) {
           problems.push(`${f}：标题声称守卫 ${id}，但文件里没有「// 负例留证/夹具留证 YYYY-MM-DD：…${id}…」块（这条守卫没人知道能不能红——tests/AGENTS「只交付绿 = 不知道测试会不会咬人」）`)
       }
       }

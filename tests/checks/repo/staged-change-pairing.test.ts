@@ -4,7 +4,7 @@
 //   任意同目录暂存文件；现只收精确文件路径（退回目录前缀 → 目录例变绿）。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { BACKLOG_LEDGER_REL, type BacklogArchiveLedger, emptyBacklogLedger } from '../../../checks/lib/repo/backlog-archive-ledger.ts'
+import { BACKLOG_LEDGER_REL, type BacklogArchiveEpoch, type BacklogArchiveLedger, emptyBacklogLedger } from '../../../checks/lib/repo/backlog-archive-ledger.ts'
 import { parseStagedChanges, stagedChangePairingProblems } from '../../../checks/lib/repo/staged-change-pairing.ts'
 
 const CARD = '_backlog/_archived/settled_issues/2026-11-13-x.md'
@@ -459,7 +459,7 @@ test('二段归档：HEAD 已为 修复落地 且实证文件在盘 → R100 单
   assert.match(firstOf(rejectMissingFile), /同一暂存集/)
 })
 
-test('规则 ④ ledger.json 单调棘轮：删/移走/降水位/删守卫/篡改 epochs 必红；重定向迁移与单调追加绿', () => {
+test('规则 ④ ledger.json 单调棘轮：删/移走/降水位/删守卫/篡改或原地扩张 epochs 必红；重定向迁移与带哈希新增 epoch 绿', () => {
   const headLedger: BacklogArchiveLedger = {
     schema: 1,
     watermark: { nextBugIdFloor: 10 },
@@ -525,6 +525,39 @@ test('规则 ④ ledger.json 单调棘轮：删/移走/降水位/删守卫/篡�
     ...headLedger,
     epochs: [{ ...baseEpoch, parentSha: 'b'.repeat(40) }],
   })), /元数据/)
+  const withoutHashes = (epoch: BacklogArchiveEpoch): BacklogArchiveEpoch => ({
+    id: epoch.id,
+    date: epoch.date,
+    parentSha: epoch.parentSha,
+    fixed_bugs: epoch.fixed_bugs,
+    settled_issues: epoch.settled_issues,
+    research: epoch.research,
+  })
+  assert.match(firstOf(runWith({
+    ...headLedger,
+    watermark: { nextBugIdFloor: 11 },
+    epochs: [{ ...withoutHashes(baseEpoch), fixed_bugs: [[1, 11]] }],
+  })), /历史冻结集/)
+  assert.match(firstOf(runWith({
+    ...headLedger,
+    epochs: [{ ...baseEpoch, settled_issues: [...baseEpoch.settled_issues, '2026-10-03-c'] }],
+  })), /历史冻结集/)
+  assert.match(firstOf(runWith({
+    ...headLedger,
+    epochs: [{ ...baseEpoch, research: [...baseEpoch.research, 'res-c'] }],
+  })), /历史冻结集/)
+  assert.match(firstOf(runWith({
+    ...headLedger,
+    watermark: { nextBugIdFloor: 20 },
+    epochs: [...headLedger.epochs, {
+      id: 'epoch-002-2026-12-14',
+      date: '2026-12-14',
+      parentSha: 'b'.repeat(40),
+      fixed_bugs: [[11, 12]],
+      settled_issues: [],
+      research: [],
+    }],
+  })), /fixed_bug_hashes/)
   assert.ok(runWith({
     ...headLedger,
     epochs: [],
@@ -545,12 +578,60 @@ test('规则 ④ ledger.json 单调棘轮：删/移走/降水位/删守卫/篡�
         date: '2026-12-14',
         parentSha: 'b'.repeat(40),
         fixed_bugs: [[11, 20]],
+        fixed_bug_hashes: {
+          '11': '11111111', '12': '12121212', '13': '13131313', '14': '14141414', '15': '15151515',
+          '16': '16161616', '17': '17171717', '18': '18181818', '19': '19191919', '20': '20202020',
+        },
         settled_issues: ['2026-10-02-b'],
         research: ['res-b'],
       },
     ],
   }
   assert.deepEqual(runWith(monotonic), [])
+})
+
+// 负例留证 2026-12-13：BUG-812——旧棘轮只防删减，允许把旧 epoch 的 [[1,5]] 扩成 [[1,6]] 且
+// 跳过缺失的 fixed_bug_hashes，等于无哈希伪造已出树编号。红配方：恢复「只比较 lostBug」的旧比较 → 本例前三断言绿。
+test('BUG-812：历史 epoch 整组冻结；新增 epoch 的 fixed_bugs 必须带完整 fixed_bug_hashes', () => {
+  const head: BacklogArchiveLedger = {
+    schema: 1,
+    watermark: { nextBugIdFloor: 10 },
+    permanentGuards: [],
+    epochs: [{
+      id: 'epoch-001-2026-12-13',
+      date: '2026-12-13',
+      parentSha: 'a'.repeat(40),
+      fixed_bugs: [[1, 5]],
+      settled_issues: ['2026-10-01-a'],
+      research: ['res-a'],
+    }],
+  }
+  const base = head.epochs[0]
+  assert.ok(base !== undefined)
+  const run = (ledger: BacklogArchiveLedger): string[] => stagedChangePairingProblems({
+    staged: changes([['M', BACKLOG_LEDGER_REL]]),
+    ...harness(new Map([[BACKLOG_LEDGER_REL, JSON.stringify(ledger)]])),
+    readHead: rel => (rel === BACKLOG_LEDGER_REL ? JSON.stringify(head) : null),
+  })
+  assert.match(firstOf(run({ ...head, epochs: [{ ...base, fixed_bugs: [[1, 6]] }] })), /历史冻结集/)
+  assert.match(firstOf(run({ ...head, epochs: [{ ...base, settled_issues: [...base.settled_issues, '2026-10-02-b'] }] })), /历史冻结集/)
+  assert.match(firstOf(run({ ...head, epochs: [{ ...base, research: [...base.research, 'res-b'] }] })), /历史冻结集/)
+
+  const append = (fixedBugHashes?: Record<string, string>): BacklogArchiveLedger => ({
+    ...head,
+    watermark: { nextBugIdFloor: 20 },
+    epochs: [...head.epochs, {
+      id: 'epoch-002-2026-12-14',
+      date: '2026-12-14',
+      parentSha: 'b'.repeat(40),
+      fixed_bugs: [[11, 12]],
+      ...(fixedBugHashes === undefined ? {} : { fixed_bug_hashes: fixedBugHashes }),
+      settled_issues: [],
+      research: [],
+    }],
+  })
+  assert.match(firstOf(run(append())), /fixed_bug_hashes/)
+  assert.deepEqual(run(append({ '11': 'bbbbbbbb', '12': 'cccccccc' })), [])
 })
 
 // 负例留证 2026-12-13：BUG-777——staged-change-pairing 硬编码三位 BUG-\d{3} 致 BUG-1000+ 空卡假绿放行、
