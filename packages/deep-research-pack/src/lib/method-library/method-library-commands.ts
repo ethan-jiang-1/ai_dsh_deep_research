@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { foldLibrary } from './library-fold.ts'
 import type {} from '@deepseek-ai/dsh-api-session-controller/types'
 
+import { asRecord } from '../shared/text-fold.ts'
 import { parseJsonRecord, parseMethodLibraryCommand } from './method-library-operation.ts'
 import type { MethodLibraryAction, MethodLibraryOperationCommand } from './method-library-operation.ts'
 
@@ -40,6 +41,17 @@ export function applyMethodLibraryOperationEvent(
   state: MethodLibraryOperationState,
   event: SessionEvent,
 ): MethodLibraryOperationState {
+  const rawEvent = asRecord(event)
+  if (rawEvent?.['type'] === 'agent-preset/selected') {
+    const preset = asRecord(rawEvent['data'])?.['agentPreset']
+    const methodEditor = preset === 'method-editor'
+    if (methodEditor === state.methodEditor) return state
+    // 离开 method-editor 时未决/已认领命令全部失效；进入时保留当前 turn 状态（BUG-801）。
+    return methodEditor
+      ? { ...state, methodEditor: true }
+      : { ...state, methodEditor: false, pending: null, claims: [] }
+  }
+
   if (event.type === 'turn/start') {
     return { methodEditor: state.methodEditor, activeTurn: event.data.turn, pending: null, claims: [] }
   }

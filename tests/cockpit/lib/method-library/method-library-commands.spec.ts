@@ -199,3 +199,23 @@ test('tool result releases the claimed operation; the old token cannot authorize
     entry: entryText,
   })).claims, [])
 })
+
+// 负例留证 2026-12-13：BUG-801——投影只在 init 读 header.agentPreset，不消费 agent-preset/selected；
+// 以 lead 启动后切到 method-editor 的命令永远 pending=null，切离后仍保留 methodEditor=true。
+// 红配方：删掉 agent-preset/selected 分支 → 下方 methodEditor/pending/claims 断言红。
+test('BUG-801：agent-preset/selected 切换 method-editor 后认领；离开时清 pending/claims', () => {
+  const presetEvent = (agentPreset: string): SessionEvent => JSON.parse(JSON.stringify({
+    type: 'agent-preset/selected', seq: 0, time: 0, data: { agentPreset },
+  }))
+  let state = applyMethodLibraryOperationEvent(initialMethodLibraryOperationState, presetEvent('method-editor'))
+  assert.equal(state.methodEditor, true, '切到 method-editor 后投影必须认领命令')
+  state = applyMethodLibraryOperationEvent(state, { type: 'turn/start', seq: SessionSeq(1), time: 1, data: { turn: 1 } })
+  state = applyMethodLibraryOperationEvent(state, userEvent({ kind: 'user', rpcId: requestId }, methodLibraryCommandText(command)))
+  assert.ok(state.pending !== null, 'method-editor 期间的 UI 命令必须进 pending')
+  state = applyMethodLibraryOperationEvent(state, presetEvent('lead'))
+  assert.equal(state.methodEditor, false, '切离 method-editor 后标记必须清除')
+  assert.equal(state.pending, null, '切离后未决命令必须清空')
+  assert.deepEqual(state.claims, [], '切离后认领必须清空')
+  const same = applyMethodLibraryOperationEvent(state, presetEvent('lead'))
+  assert.equal(same, state, '预设未变化不得制造新状态')
+})

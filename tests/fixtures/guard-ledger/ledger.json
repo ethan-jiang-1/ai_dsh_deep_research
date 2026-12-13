@@ -5290,6 +5290,14 @@
       "oracleType": "structured",
       "status": "closed",
       "redRecipe": "恢复 existsSync 快路径与旧 yaml/workspace-env 判定 → BUG-809 defaults/credentials 用例红"
+    },
+    {
+      "id": "BUG-801",
+      "mechanism": "方法库投影消费 agent-preset/selected 更新 methodEditor 并在切离时清 pending/claims；requireAuthorizedSession 经 agentPresets.presetForSession 取运行期预设并回落 header",
+      "guard": "tests/cockpit/lib/method-library/method-library-commands.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "删掉 agent-preset/selected 分支或恢复 header-only 授权 → BUG-801 投影/工具用例红"
     }
   ]
 }

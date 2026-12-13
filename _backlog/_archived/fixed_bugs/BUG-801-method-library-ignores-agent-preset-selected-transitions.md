@@ -1,12 +1,12 @@
 ---
-status: 排查中
+status: 已修
 severity: P1
 opened: 2026-12-13
 ---
 
 # BUG-801：`method-library-tool` 与 `methodLibraryOperationProjection` 均忽略 `agent-preset/selected` 运行时角色切换，导致授权与 UI 操作认领漂移
 
-> 严重级别：P1｜发现：2026-12-13｜状态：排查中
+> 严重级别：P1｜发现：2026-12-13｜状态：已修（2026-12-13；用户 2026-12-13 直派系统性修复；去向：implemented — 批 Note [2026-12-13-method-library-runtime-preset](../../../notes/implemented/bug-fix/2026-12-13-method-library-runtime-preset.md)）
 
 ## 症状
 在 DSH 会话模型中，会话角色可经由 `agent-preset/selected` 事件动态切换，但方法库宿主双通道仍只认会话初始创建时的静态 `session.header.agentPreset`：
@@ -18,8 +18,8 @@ opened: 2026-12-13
 - 表面 / 边界：host plugin (`method-library-tool`) + pack lib (`method-library-commands`) / 直接函数与投影事件回放边界（`node --import tsx/esm`）
 - DSH 不变量：preset resolution alignment（运行期有效预设必须经 `agentPresets.presetForSession` 与 `agent-preset/selected` 折叠一致，禁止仅读不可变的 `session.header.agentPreset`）
 - 触及面：none — 局部修复
-- 授权：自授权（P1 修理型修复）
-- 批：none
+- 授权：用户 2026-12-13 直派系统性修复（本轮 goal；P0 与门禁触面一并放行）
+- 批：W12 — 批 Note：[2026-12-13-method-library-runtime-preset](../../../notes/implemented/bug-fix/2026-12-13-method-library-runtime-preset.md)
 
 ## 复现
 复现状态：稳定 — `agent-preset/selected` 切换后 `methodLibraryOperationProjection` 的 `methodEditor` 不发生转移，`lead_method_library_save` 对运行态切换后的会话仍抛出 `[ML_UNAUTHORIZED_PRESET]`
@@ -69,4 +69,15 @@ DSH 不变量：插件运行态授权与投影判据应与 `agentPresets.presetF
 - 负控/互补态：未挂载 `agentPresets` 的精简测试上下文继续回落至 `session.header.agentPreset`；subagent 仍禁止调用 `lead_method_library_*`。
 
 ## 修复关联
-待排查确认并按 P1 修理路径安排修复。
+修复已进树（W12 批）：投影消费 `agent-preset/selected`；工具经 `agentPresets.presetForSession` 取运行期预设，header 仅回落。去向：implemented — 批 Note [2026-12-13-method-library-runtime-preset](../../../notes/implemented/bug-fix/2026-12-13-method-library-runtime-preset.md)。
+
+## 修复落地（2026-12-13）
+
+```json fix-evidence
+{
+  "changes": ["packages/deep-research-pack/src/lib/method-library/method-library-commands.ts", "packages/deep-research-pack/src/method-library-tool.ts", "tests/cockpit/lib/method-library/method-library-commands.spec.ts", "tests/pack/contract/method-library-tool-defaults.spec.ts", "tests/fixtures/guard-ledger/ledger.json"],
+  "red": { "command": "node_modules/.bin/vitest run --project spec tests/cockpit/lib/method-library/method-library-commands.spec.ts tests/pack/contract/method-library-tool-defaults.spec.ts -t 'BUG-801'（注入旧 header-only 行为）", "exit": 1 },
+  "green": { "command": "node_modules/.bin/vitest run --project spec tests/cockpit/lib/method-library/method-library-commands.spec.ts tests/pack/contract/method-library-tool-defaults.spec.ts -t 'BUG-801'", "exit": 0 },
+  "guard": { "path": "tests/cockpit/lib/method-library/method-library-commands.spec.ts" }
+}
+```

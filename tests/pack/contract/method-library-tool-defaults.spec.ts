@@ -50,7 +50,10 @@ const LIBRARY = [
 ].join('\n')
 
 /** 注册三个工具并取出 defineTool 定义的 apply 结果（不启动真 ctx）。 */
-async function toolDefs(config?: { mode: 'method-editor' | 'lead' }) {
+async function toolDefs(
+  config?: { mode: 'method-editor' | 'lead' },
+  agentPresets?: { presetForSession?(session: unknown): string | null },
+) {
   const defs = new Map<string, FakeToolDef>()
   const ctx = new Context()
   const projections = stubAs<Context['sessionProjections']>({
@@ -67,8 +70,8 @@ async function toolDefs(config?: { mode: 'method-editor' | 'lead' }) {
   })
   ctx.provide('sessionProjections', projections)
   ctx.provide('tools', tools)
+  if (agentPresets !== undefined) ctx.provide('agentPresets' as never, agentPresets as never)
   await apply(ctx, config)
-  await ctx.fiber.dispose()
   return defs
 }
 
@@ -486,5 +489,43 @@ test('BUG-787 presentCall 兜底标题为英文（无硬编码中文）', async 
         assert.doesNotMatch(res.title, /[\u4e00-\u9fff]/, `${toolName} presentCall 兜底标题不得硬编码中文：${res.title}`)
       }
     }
+  }
+})
+
+// 负例留证 2026-12-13：BUG-801——requireAuthorizedSession 只读 header.agentPreset，不认运行期
+// agentPresets.presetForSession；切到 lead 后 lead 工具仍拒，切离 method-editor 后仍越权。
+// 红配方：恢复只读 header → 下方 allow/deny 两组断言红。
+test('BUG-801：运行期 presetForSession 覆盖 header 授权，切离后立即失效', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ml-preset-runtime-'))
+  try {
+    writeFileSync(join(dir, 'method-library.md'), LIBRARY, 'utf8')
+    const allowed = await toolDefs({ mode: 'lead' }, { presetForSession: () => 'lead' })
+    const saveTool = allowed.get('lead_method_library_save')
+    assert.ok(saveTool !== undefined)
+    const value = await saveTool.execute({
+      name: '运行期切 lead',
+      source: '官方页',
+      verify: '双源',
+      report: '对比表',
+      limit: '不外推',
+    }, fakeExec(dir, 'c-runtime-lead', { agentPreset: 'scout' }))
+    assert.equal((value as { name?: string }).name, '运行期切 lead', '运行期 preset=lead 必须放行，即使 header 是 scout')
+
+    const denied = await toolDefs({ mode: 'lead' }, { presetForSession: () => 'scout' })
+    const deniedTool = denied.get('lead_method_library_save')
+    assert.ok(deniedTool !== undefined)
+    await assert.rejects(
+      async () => await deniedTool.execute({
+        name: '运行期切走',
+        source: '官方页',
+        verify: '双源',
+        report: '对比表',
+        limit: '不外推',
+      }, fakeExec(dir, 'c-runtime-scout', { agentPreset: 'lead' })),
+      /\[ML_UNAUTHORIZED_PRESET\]/,
+      '运行期已切离 lead 时必须拒绝，即使 header 仍是 lead',
+    )
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
   }
 })

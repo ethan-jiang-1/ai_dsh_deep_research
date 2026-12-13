@@ -17,6 +17,8 @@ import {
 import type {} from '@deepseek-ai/dsh-session-projection/types'
 import type {} from '@deepseek-ai/dsh-api-session-controller/types'
 import { mutateMethodLibrary } from './method-library-io.ts'
+import { getOptionalHostService } from './host/dsh-seam.ts'
+import { asRecord } from './lib/shared/text-fold.ts'
 import {
   flattenSectionValue,
   foldLibrary,
@@ -118,13 +120,23 @@ function withMethodToolTrace<T>(
 }
 
 function requireAuthorizedSession(
+  ctx: Context,
   exec: ToolRunContext,
   requiredPreset: 'method-editor' | 'lead',
   toolName: string,
 ): { readonly session: NonNullable<ToolRunContext['agent']>['session']; readonly cwd: string } {
   const session = exec.agent?.session
   const isUnauthorizedSubagent = requiredPreset === 'lead' && session?.header.origin === 'subagent'
-  if (session === undefined || session.header.agentPreset !== requiredPreset || isUnauthorizedSubagent) {
+  // 运行期 `agent-preset/selected` 才是有效预设；header 只是创建时快照（BUG-801）。
+  const presets = asRecord(getOptionalHostService(ctx, 'agentPresets'))
+  const presetForSession = presets?.['presetForSession']
+  const resolvedPreset = typeof presetForSession === 'function'
+    ? Reflect.apply(presetForSession, presets, [session])
+    : undefined
+  const runtimePreset = session === undefined
+    ? undefined
+    : (typeof resolvedPreset === 'string' && resolvedPreset !== '' ? resolvedPreset : session.header.agentPreset)
+  if (session === undefined || runtimePreset !== requiredPreset || isUnauthorizedSubagent) {
     const roleLabel = requiredPreset === 'method-editor' ? 'Method Editor' : 'Lead'
     throw new Error(`[ML_UNAUTHORIZED_PRESET] ${toolName} 只允许 ${roleLabel} owning session`)
   }
@@ -390,7 +402,7 @@ async function registerMethodEditorTools(ctx: Context): Promise<void> {
     },
     execute(args, exec) {
       return withMethodToolTrace(ctx, 'method_library_upsert', args.operationId, () => {
-        const { session, cwd } = requireAuthorizedSession(exec, 'method-editor', 'method_library_upsert')
+        const { session, cwd } = requireAuthorizedSession(ctx, exec, 'method-editor', 'method_library_upsert')
         if (digestText(args.entry) !== args.operationHash) throw new Error('[ML_HASH_MISMATCH] 方法条目内容摘要不匹配，拒绝写入')
         const operationState = readOperationState(operationProjection, session)
         if (operationState === undefined || !hasMethodLibraryClaim(operationState, {
@@ -430,7 +442,7 @@ async function registerMethodEditorTools(ctx: Context): Promise<void> {
     },
     execute(args, exec) {
       return withMethodToolTrace(ctx, 'method_library_set_default', args.operationId, () => {
-        const { session, cwd } = requireAuthorizedSession(exec, 'method-editor', 'method_library_set_default')
+        const { session, cwd } = requireAuthorizedSession(ctx, exec, 'method-editor', 'method_library_set_default')
         const requestedName = args.action === 'set' ? args.name : undefined
         const state = readOperationState(operationProjection, session)
         if (state === undefined || !hasMethodLibraryClaim(state, {
@@ -463,7 +475,7 @@ async function registerMethodEditorTools(ctx: Context): Promise<void> {
     },
     execute(args, exec) {
       return withMethodToolTrace(ctx, 'method_library_remove', args.operationId, () => {
-        const { session, cwd } = requireAuthorizedSession(exec, 'method-editor', 'method_library_remove')
+        const { session, cwd } = requireAuthorizedSession(ctx, exec, 'method-editor', 'method_library_remove')
         const operationState = readOperationState(operationProjection, session)
         if (operationState === undefined || !hasMethodLibraryClaim(operationState, {
           operationId: args.operationId,
@@ -503,7 +515,7 @@ function registerLeadTools(ctx: Context): void {
     },
     execute(args, exec) {
       return withMethodToolTrace(ctx, 'lead_method_library_save', String(exec.callId), () => {
-        const { cwd } = requireAuthorizedSession(exec, 'lead', 'lead_method_library_save')
+        const { cwd } = requireAuthorizedSession(ctx, exec, 'lead', 'lead_method_library_save')
         const entry = buildLeadEntry({
           name: args.name,
           source: args.source,
@@ -536,7 +548,7 @@ function registerLeadTools(ctx: Context): void {
     },
     execute(args, exec) {
       return withMethodToolTrace(ctx, 'lead_method_library_set_default', String(exec.callId), () => {
-        const { cwd } = requireAuthorizedSession(exec, 'lead', 'lead_method_library_set_default')
+        const { cwd } = requireAuthorizedSession(ctx, exec, 'lead', 'lead_method_library_set_default')
         return Promise.resolve(executeSetDefault(cwd, args.action, args.name))
       }, formatSetDefaultLog)
     },
@@ -559,7 +571,7 @@ function registerLeadTools(ctx: Context): void {
     },
     execute(args, exec) {
       return withMethodToolTrace(ctx, 'lead_method_library_remove', String(exec.callId), () => {
-        const { cwd } = requireAuthorizedSession(exec, 'lead', 'lead_method_library_remove')
+        const { cwd } = requireAuthorizedSession(ctx, exec, 'lead', 'lead_method_library_remove')
         return Promise.resolve(executeRemoveEntry(cwd, args.name))
       }, formatRemoveLog)
     },
