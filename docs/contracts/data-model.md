@@ -25,6 +25,8 @@
 | goal / 任务板 | 执行辅助——与 bundle 互为镜像，冲突以 bundle 文件事实为准 | DSH 宿主（goal 由 lead 钉住/暂停） | 人、仪表盘 |
 | 仪表盘 / 研究驾驶舱（观察面） | **派生观察**——fail-soft 只读投影，不是交付绿灯 | run-dashboard 脚本投影 / 驾驶舱 client 套件渲染 | 人 |
 
+扩展侧手工写入 `session/title` / `turn/*` 时必须满足 DSH V4 canonical 形状与关系：非 user 标题的 `messageSeqs` 引用真实 human `user/message`，`turn/start`/`turn/end` 带 `data.turn`（end 还带 `reason`）。恢复 oracle = `restoreReleasedV4Artifact`（决定理由 = [V4 会话事件形状 Note](../../notes/implemented/bug-fix/2026-12-13-v4-session-event-shape.md)）。
+
 **观察通道的时间事实**：`remote.workspaceFiles` 只暴露目录项与文本页，不暴露文件 mtime；观察面
 任何"最近一条证据的时间"只能取 journal 工具调用事件时间，并显式标注"未知（观察窗口内无写入）"，
 不得用盘上 mtime 冒充。证据时间可折自 journal 的 write/edit 调用（不进入活动流——活动流仍只显示

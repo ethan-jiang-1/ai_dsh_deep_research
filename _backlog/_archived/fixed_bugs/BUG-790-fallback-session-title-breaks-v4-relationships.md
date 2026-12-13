@@ -1,12 +1,12 @@
 ---
-status: 排查中
+status: 已修
 severity: P0
 opened: 2026-12-13
 ---
 
 # BUG-790：`appendFallbackSessionTitle` 写入 `messageSeqs: []` 与 `source: { kind: 'fallback' }`，违反 DSH V4 `assertReleasedV4Relationships` 导致落盘会话无法恢复
 
-> 严重级别：P0｜发现：2026-12-13｜状态：排查中
+> 严重级别：P0｜发现：2026-12-13｜状态：已修（2026-12-13；用户 2026-12-13 直派系统性修复；去向：implemented — 批 Note [2026-12-13-v4-session-event-shape](../../../notes/implemented/bug-fix/2026-12-13-v4-session-event-shape.md)）
 
 ## 症状
 `packages/deep-research-pack/src/index.ts`（L499）在首轮用户消息/run 事件出现后触发会话标题兜底，优先调用 `packages/deep-research-pack/src/host/dsh-seam.ts` 的 `appendFallbackSessionTitle(session, fallbackTitle)`：
@@ -19,8 +19,8 @@ opened: 2026-12-13
 - 表面 / 边界：host plugin（`dsh-seam` + `index.ts`） / DSH Session V4 校验边界（`restoreReleasedV4Artifact`）
 - DSH 不变量：host/protocol seam contract（扩展调用必须严格服从宿主 V4 事件关系不变量，不得以 `as` 类型强转绕开校验写坏事件日志）
 - 触及面：pack host seam（`host/dsh-seam.ts` 与 `index.ts` 会话标题兜底流）
-- 授权：等人拍板（P0 缺陷须人类拍板；按 `BUG-790` 建卡先报不擅自改代码）
-- 批：none
+- 授权：用户 2026-12-13 直派系统性修复（本轮 goal；P0 与门禁触面一并放行）
+- 批：W4 — 同批卡：[BUG-800](BUG-800-projection-safe-events-emits-dataless-turn-start-crashing-projections.md)；批 Note：[2026-12-13-v4-session-event-shape](../../../notes/implemented/bug-fix/2026-12-13-v4-session-event-shape.md)
 
 ## 复现
 复现状态：稳定 — 直接调用 `appendFallbackSessionTitle` + `restoreReleasedV4Artifact` 复现 `SessionFormatError`
@@ -73,4 +73,17 @@ DSH 不变量：遵循宿主服务入口（`sessionTitle` 服务）与 V4 事件
 - 负控/互补态：已有用户手动标题（`source: { kind: 'user' }`）的会话不被兜底标题覆盖。
 
 ## 修复关联
-待排查确认并经用户拍板后安排修复。
+修复已进树（W4 批）：fallback title 经 `session.snapshotEvents()` 取最近 human `user/message` seq 写 `messageSeqs`；无消息时不手写核心事件。去向：implemented — 批 Note [2026-12-13-v4-session-event-shape](../../../notes/implemented/bug-fix/2026-12-13-v4-session-event-shape.md)。
+
+## 修复落地（2026-12-13）
+
+```json fix-evidence
+{
+  "changes": ["packages/deep-research-pack/src/host/dsh-seam.ts", "packages/deep-research-pack/src/session-log-fallback.ts", "tests/pack/contract/host-title-state-machine.spec.ts", "tests/fixtures/guard-ledger/ledger.json"],
+  "red": { "command": "node_modules/.bin/vitest run --project spec tests/pack/contract/host-title-state-machine.spec.ts -t 'BUG-790 BUG-800'（注入旧 messageSeqs: [] 与无 data turn）", "exit": 1, "output": "非 user 标题 messageSeqs 断言失败；restoreReleasedV4Artifact 抛 SessionFormatError" },
+  "green": { "command": "node_modules/.bin/vitest run --project spec tests/pack/contract/host-title-state-machine.spec.ts -t 'BUG-790 BUG-800'", "exit": 0 },
+  "guard": { "path": "tests/pack/contract/host-title-state-machine.spec.ts" }
+}
+```
+
+另：`appendFallbackSessionTitle` 在无 human user/message 时返回 `false`（调用方回退合法 `sessionTitle.rename`）；冷恢复对旧日志中的破损 turn/title 事件做同形状修补。

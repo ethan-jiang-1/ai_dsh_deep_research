@@ -14,8 +14,14 @@ import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import fc from 'fast-check'
 import { AttachmentId } from '../../../vendor/dsh/packages/attachment/attachment/src/index.ts'
-import { createDshHostBench, createUserMessage, SessionId } from '../dsh-host-bench-helpers.ts'
+import { KNOWN_SESSION_EVENT_TYPES, Session, SessionId } from '../../../vendor/dsh/packages/core/session/src/index.ts'
+import type { SessionFormatArtifact } from '@deepseek-ai/dsh-session-format'
+import { restoreReleasedV4Artifact } from '../../../vendor/dsh/packages/session/session-format-v3-to-v4/src/index.ts'
+import { turnOutlineProjectionDefinition } from '../../../vendor/dsh/packages/session/session-turn-outline/src/projection.ts'
+import { createDshHostBench, createUserMessage } from '../dsh-host-bench-helpers.ts'
+import { appendFallbackSessionTitle } from '../../../packages/deep-research-pack/src/host/dsh-seam.ts'
 import { buildProjectionSafeEvents } from '../../../packages/deep-research-pack/src/session-log-fallback.ts'
+import { applyMethodLibraryOperationEvent, initialMethodLibraryOperationState } from '../../../packages/deep-research-pack/src/lib/method-library/method-library-commands.ts'
 
 test('M3 ④ Host 标题状态机：真实 SessionStore + SessionTitleService 下交错事件零重入崩溃、不中止在途 LLM、不越权改 subagent', async () => {
   /** @typedef {'leadText' | 'leadImage' | 'methodPure' | 'methodUpgraded' | 'subagent'} SessionKind */
@@ -203,4 +209,86 @@ test('M3 ④ 冷日志恢复属性：buildProjectionSafeEvents 必补缺失 sour
     }),
     { numRuns: 80, seed: 20261213 },
   )
+})
+
+const v4ArtifactOf = (session: Session): SessionFormatArtifact =>
+  JSON.parse(JSON.stringify({
+    header: session.header,
+    inheritedEventCount: 0,
+    events: session.snapshotEvents(),
+  }))
+
+// 负例留证 2026-12-13：BUG-790——appendFallbackSessionTitle 写 `messageSeqs: []` + `source.kind='fallback'`，
+// 内存 append 放行、落盘后 restoreReleasedV4Artifact 抛 SessionFormatError；BUG-800——buildProjectionSafeEvents
+// 合成无 data 的 turn/start 与空 messageSeqs 标题，methodLibrary/turnOutline 投影直接 TypeError。
+// 红配方：把 messageSeqs 退回 [] 或去掉 turn data → 下方 restore/投影断言转红。
+test('BUG-790 BUG-800：fallback title 与合成 turn 事件满足 V4 合同且投影不崩', () => {
+  const header = {
+    version: 4 as const,
+    id: 's-v4-fallback',
+    createdAt: 1000,
+    cwd: '/tmp/ws',
+    isSeeded: false,
+    delegationDepth: 0,
+    agentPreset: 'lead',
+  }
+  const userMessage = createUserMessage({
+    content: [{ type: 'text', text: 'AI Compute Supply Chain' }],
+    source: { kind: 'user' },
+  })
+
+  // BUG-790：活会话 fallback title 必须引用真实 earlier human user/message。
+  const live = Session.create(SessionId('s-v4-live'), [], { ...header, id: SessionId('s-v4-live') })
+  live.append('user/message', userMessage, { surfaceOp: 'append' })
+  const appended = appendFallbackSessionTitle(live, 'AI Compute Supply Chain')
+  assert.equal(appended, true, '有 user/message 时 fallback 标题应写入合法事件')
+  const userSeq = live.snapshotEvents().find(e => e.type === 'user/message')?.seq
+  assert.equal(typeof userSeq, 'number')
+  const liveTitle = live.snapshotEvents().find(e => e.type === 'session/title')?.data as { messageSeqs?: readonly number[]; source?: { kind?: string } } | undefined
+  assert.deepEqual(liveTitle?.messageSeqs, [userSeq], '非 user 标题必须引用真实 user/message seq')
+  assert.equal(liveTitle?.source?.kind, 'fallback')
+  assert.doesNotThrow(() => restoreReleasedV4Artifact(v4ArtifactOf(live), KNOWN_SESSION_EVENT_TYPES),
+    'fallback 标题落盘后必须能按 V4 全量关系恢复')
+
+  // BUG-800：冷日志合成 turn/start|end 必须带 canonical data，标题引用同一 user seq。
+  const safe = buildProjectionSafeEvents(header, [
+    { type: 'user/message', seq: 0, time: 1000, data: userMessage },
+  ], true)
+  const turnStart = safe.find(e => e.type === 'turn/start')
+  const turnEnd = safe.find(e => e.type === 'turn/end')
+  const safeTitle = safe.find(e => e.type === 'session/title')
+  assert.ok(turnStart !== undefined && turnEnd !== undefined && safeTitle !== undefined)
+  assert.deepEqual(turnStart?.data, { turn: 1 })
+  assert.deepEqual(turnEnd?.data, { turn: 1, reason: { kind: 'completed' } })
+  assert.deepEqual((safeTitle?.data as { messageSeqs?: readonly number[] } | undefined)?.messageSeqs, [0])
+  assert.doesNotThrow(() => applyMethodLibraryOperationEvent(initialMethodLibraryOperationState, JSON.parse(JSON.stringify(turnStart))))
+  assert.doesNotThrow(() => {
+    const state = turnOutlineProjectionDefinition.init()
+    turnOutlineProjectionDefinition.apply(state, JSON.parse(JSON.stringify(turnStart)))
+  })
+
+  // 合成事件逐条 append 到真实 Session → V4 全量关系恢复（标题的 messageSeqs 仍指向 seq 0）。
+  const restored = Session.create(SessionId('s-v4-cold'), [], { ...header, id: SessionId('s-v4-cold') })
+  restored.append('user/message', userMessage, { surfaceOp: 'append' })
+  restored.append('turn/start', { turn: 1 })
+  restored.append('turn/end', { turn: 1, reason: { kind: 'completed' } })
+  const restoredUserSeq = restored.snapshotEvents().find(e => e.type === 'user/message')?.seq
+  assert.ok(typeof restoredUserSeq === 'number')
+  const safeTitleData = safeTitle.data as { title: string }
+  restored.append('session/title', { title: safeTitleData.title, messageSeqs: [restoredUserSeq], source: { kind: 'fallback' } })
+  assert.doesNotThrow(() => restoreReleasedV4Artifact(v4ArtifactOf(restored), KNOWN_SESSION_EVENT_TYPES),
+    '合成 turn/title 事件必须通过 V4 恢复')
+
+  // 邻接变体：原始日志含破损 turn/start（缺 data.turn）与 turn/end（缺 reason）时被修补为合法编号。
+  const repaired = buildProjectionSafeEvents(header, [
+    { type: 'user/message', seq: 0, time: 1000, data: userMessage },
+    { type: 'turn/start', seq: 1, time: 1001, data: {} },
+    { type: 'turn/end', seq: 2, time: 1002, data: {} },
+  ], false)
+  assert.deepEqual(repaired.find(e => e.type === 'turn/start')?.data, { turn: 1 })
+  assert.deepEqual(repaired.find(e => e.type === 'turn/end')?.data, { turn: 1, reason: { kind: 'completed' } })
+
+  // 负控：无 user/message 时不应写非法 fallback 标题（调用方回退 sessionTitle.rename）。
+  const empty = Session.create(SessionId('s-v4-empty'), [], { ...header, id: SessionId('s-v4-empty') })
+  assert.equal(appendFallbackSessionTitle(empty, 'No User Message'), false)
 })

@@ -1,12 +1,12 @@
 ---
-status: 排查中
+status: 已修
 severity: P1
 opened: 2026-12-13
 ---
 
 # BUG-800：`buildProjectionSafeEvents` 合成缺少 `data.turn` 的 `turn/start` 与缺 `messageSeqs` 的 `session/title`，导致下游投影崩塌并破坏 V4 会话格式
 
-> 严重级别：P1｜发现：2026-12-13｜状态：排查中
+> 严重级别：P1｜发现：2026-12-13｜状态：已修（2026-12-13；用户 2026-12-13 直派系统性修复；去向：implemented — 批 Note [2026-12-13-v4-session-event-shape](../../../notes/implemented/bug-fix/2026-12-13-v4-session-event-shape.md)）
 
 ## 症状
 在 `packages/deep-research-pack/src/session-log-fallback.ts`（L280–L289）中，当冷恢复回退日志不含真实 `turn/start` 且需补发标题时，`buildProjectionSafeEvents` 合成了三条事件：
@@ -21,8 +21,8 @@ opened: 2026-12-13
 - 表面 / 边界：host (`session-log-fallback.ts`) / 与 `methodLibraryOperationProjection`、`turnOutlineProjectionDefinition` 真实投影联调边界
 - DSH 不变量：host synthetic events contract（任何进入投影/冷快照系统的事件必须满足 DSH V4 canonical schema）
 - 触及面：none — 局部修复
-- 授权：自授权（P1 修理型修复）
-- 批：none
+- 授权：用户 2026-12-13 直派系统性修复（本轮 goal；P0 与门禁触面一并放行）
+- 批：W4 — 同批卡：[BUG-790](BUG-790-fallback-session-title-breaks-v4-relationships.md)；批 Note：[2026-12-13-v4-session-event-shape](../../../notes/implemented/bug-fix/2026-12-13-v4-session-event-shape.md)
 
 ## 复现
 复现状态：稳定 — `buildProjectionSafeEvents` 产出 `hasData: false` 的 `turn/start`，`applyMethodLibraryOperationEvent` 与 `turnOutlineProjectionDefinition.apply` 均立即抛出 `TypeError`
@@ -72,4 +72,17 @@ DSH 不变量：扩展侧构造任何 DSH 内置事件都必须携带该事件 V
 - 负控/互补态：已有合法 `turn/start`/`turn/end`/`session/title` 的日志保持原轮次号与标题不变。
 
 ## 修复关联
-待排查确认并按 P1 修理路径安排修复。
+修复已进树（W4 批）：`buildProjectionSafeEvents` 合成 `turn/start {turn}`、`turn/end {turn, reason}`，标题引用 `messageSeqs`，并修补旧日志破损 turn/title。去向：implemented — 批 Note [2026-12-13-v4-session-event-shape](../../../notes/implemented/bug-fix/2026-12-13-v4-session-event-shape.md)。
+
+## 修复落地（2026-12-13）
+
+```json fix-evidence
+{
+  "changes": ["packages/deep-research-pack/src/host/dsh-seam.ts", "packages/deep-research-pack/src/session-log-fallback.ts", "tests/pack/contract/host-title-state-machine.spec.ts", "tests/fixtures/guard-ledger/ledger.json"],
+  "red": { "command": "node_modules/.bin/vitest run --project spec tests/pack/contract/host-title-state-machine.spec.ts -t 'BUG-790 BUG-800'（注入无 data turn 与空 messageSeqs）", "exit": 1, "output": "turn/start 缺 data 导致投影 TypeError；V4 restore 失败" },
+  "green": { "command": "node_modules/.bin/vitest run --project spec tests/pack/contract/host-title-state-machine.spec.ts -t 'BUG-790 BUG-800'", "exit": 0 },
+  "guard": { "path": "tests/pack/contract/host-title-state-machine.spec.ts" }
+}
+```
+
+另：原始日志含破损 turn/start（缺 `data.turn`）或 turn/end（缺 reason）时，冷恢复按编号/`completed` 修补后再输出；无可引用 human user/message 的标题被丢弃。

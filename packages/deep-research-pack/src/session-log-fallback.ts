@@ -242,6 +242,8 @@ export function buildProjectionSafeEvents(
   let hasTitle = false
   let hasTurn = false
   let lastPromptTime = header.createdAt
+  let lastUserSeq: number | null = null
+  let observedTurn = 0
 
   for (const event of events) {
     const rawTime = (event as { readonly time?: unknown }).time
@@ -254,36 +256,64 @@ export function buildProjectionSafeEvents(
           ? event.data as Record<string, unknown>
           : {}
         const sourceRecord = asRecord(rawData.source)
-        const source = sourceRecord !== null && typeof sourceRecord.kind === 'string'
-          ? rawData.source
+        const source: Record<string, unknown> = sourceRecord !== null && typeof sourceRecord.kind === 'string'
+          ? sourceRecord
           : { kind: 'user' }
         const content = Array.isArray(rawData.content) ? rawData.content : []
+        const seq = safe.length
         push(event.type, time, { ...rawData, source, content })
+        if (source.kind === 'user') lastUserSeq = seq
       } else {
         push(event.type, time, event.data)
       }
     } else if (event.type === 'turn/start' || event.type === 'turn/end') {
       hasTurn = true
       lastPromptTime = time
-      push(event.type, time, event.data)
+      const data = asRecord(event.data) ?? {}
+      const rawTurn = data.turn
+      const turn = typeof rawTurn === 'number' && Number.isSafeInteger(rawTurn) && rawTurn > 0
+        ? rawTurn
+        : (event.type === 'turn/start' ? observedTurn + 1 : Math.max(1, observedTurn))
+      observedTurn = Math.max(observedTurn, turn)
+      if (event.type === 'turn/start') {
+        push('turn/start', time, { ...data, turn })
+      } else {
+        const rawReason = asRecord(data.reason)
+        const reason = rawReason !== null && typeof rawReason.kind === 'string' && rawReason.kind.trim() !== ''
+          ? data.reason
+          : { kind: 'completed' }
+        push('turn/end', time, { ...data, turn, reason })
+      }
     } else if (RESEARCH_PROJECTION_SAFE_EVENTS.has(event.type)) {
       push(event.type, time, event.data)
     } else if (event.type === 'session/title') {
-      const data = event.data as { readonly title?: unknown } | undefined
-      if (typeof data?.title === 'string' && data.title.trim().length > 0) {
-        hasTitle = true
-        push('session/title', time, event.data)
-      }
+      const data = asRecord(event.data) ?? {}
+      const title = typeof data.title === 'string' ? data.title : ''
+      if (title.trim().length === 0) continue
+      hasTitle = true
+      const source = asRecord(data.source)
+      const kind = source !== null && typeof source.kind === 'string' && source.kind.trim() !== '' ? source.kind : 'user'
+      // V4：user 标题必须空 messageSeqs；非 user 标题必须引用真实 earlier user/message。
+      // 旧日志里 BUG-790 写坏的 fallback 标题在这里修复；无可引用消息则丢弃（不可合法恢复）。
+      const messageSeqs = kind === 'user' ? [] : (lastUserSeq === null ? [] : [lastUserSeq])
+      if (kind !== 'user' && messageSeqs.length === 0) continue
+      push('session/title', time, {
+        ...data,
+        title,
+        messageSeqs,
+        source: source ?? { kind },
+      })
     }
   }
 
   if (!hasTurn && appendFallbackTitle) {
-    push('turn/start', lastPromptTime)
-    push('turn/end', lastPromptTime)
+    push('turn/start', lastPromptTime, { turn: 1 })
+    push('turn/end', lastPromptTime, { turn: 1, reason: { kind: 'completed' } })
   }
-  if (appendFallbackTitle && !hasTitle) {
+  if (appendFallbackTitle && !hasTitle && lastUserSeq !== null) {
     push('session/title', lastPromptTime, {
       title: deriveFallbackSessionTitle(header, events, titleOptions),
+      messageSeqs: [lastUserSeq],
       source: { kind: 'fallback' },
     })
   }

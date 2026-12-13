@@ -59,13 +59,32 @@ export function isLiveHostSession(scoped: Context, session: Session): boolean {
   return registry.get(session.id) === session
 }
 
-/** 安全判断并调用活会话 `session.append('session/title', ...)`（非重入微任务内调用，BUG-631）。 */
+/** 最近一条 human `user/message` 的 seq（V4 非 user 标题必须引用它；BUG-790）。 */
+function latestHumanUserSeq(session: Session): number | null {
+  const reader = (session as unknown as { snapshotEvents?: () => readonly SessionEvent[] }).snapshotEvents
+  if (typeof reader !== 'function') return null
+  // oxlint-disable-next-line typescript/no-deprecated -- Sync fallback reads committed history; async API unsuitable here.
+  const events = reader.call(session)
+  for (let i = events.length - 1; i >= 0; i -= 1) {
+    const event = events[i]
+    if (event?.type !== 'user/message') continue
+    const data = event.data as { readonly source?: { readonly kind?: unknown } } | undefined
+    if (data?.source?.kind === 'user' && typeof event.seq === 'number') return event.seq
+  }
+  return null
+}
+
+/** 安全判断并调用活会话 `session.append('session/title', ...)`（非重入微任务内调用，BUG-631）。
+ *  V4 合同：非 user 标题的 `messageSeqs` 必须引用真实 earlier human `user/message`；无可引用消息时
+ *  返回 false，由调用方回退到合法的 `sessionTitle.rename`（user 标题，空 messageSeqs）。 */
 export function appendFallbackSessionTitle(session: Session, title: string): boolean {
   const appender = (session as unknown as { append?: (type: string, data: unknown) => unknown }).append
   if (typeof appender !== 'function') return false
+  const userSeq = latestHumanUserSeq(session)
+  if (userSeq === null) return false
   appender.call(session, 'session/title', {
     title,
-    messageSeqs: [],
+    messageSeqs: [userSeq],
     source: { kind: 'fallback' },
   })
   return true

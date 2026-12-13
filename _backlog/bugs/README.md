@@ -11,17 +11,15 @@
 
 ## 活跃列表
 
-（2026-12-13 第七轮探索批：`BUG-789`–`BUG-812` 共 24 张 P0/P1；W1–W3 已收 791/792/793/811/812，其余按 W4–W13 波次修复中——覆盖 Stored XSS、V4 标题落盘、路径守卫、隔离索引门禁、`fetch-fallback` 外泄、客户端状态机与 `run-gates`/`channel`/仓库门禁。）
+（2026-12-13 第七轮探索批：`BUG-789`–`BUG-812` 共 24 张 P0/P1；W1–W4 已收 790/791/792/793/800/811/812，其余按 W5–W13 波次修复中——覆盖 Stored XSS、V4 标题落盘、路径守卫、隔离索引门禁、`fetch-fallback` 外泄、客户端状态机与 `run-gates`/`channel`/仓库门禁。）
 
 - [BUG-789](BUG-789-research-final-blob-window-open-xss.md)（P0 — `ResearchFinalTab` `blob:` + 无 `noopener` `window.open` Stored XSS）
-- [BUG-790](BUG-790-fallback-session-title-breaks-v4-relationships.md)（P0 — `appendFallbackSessionTitle` 写空 `messageSeqs` 破坏 V4 会话恢复）
 - [BUG-794](BUG-794-fetch-fallback-exfiltrates-non-public-urls-to-api.md)（P0 — `fetch-fallback` 仅靠 `WEB_BLOCKED_URL` 将内网/环回/IMDS URL 外泄至外部 API）
 - [BUG-795](BUG-795-watch-method-mutations-skips-reconnect-and-deadlocks-after-stream-end.md)（P1 — `watchMethodLibraryMutations` 跳过 `history` 重放且流结束未清 `followed` 死锁）
 - [BUG-796](BUG-796-final-tab-dedupe-collides-on-parent-drt-substring.md)（P1 — `duplicateFinalTabIds` `indexOf('drt_')` 误撞父目录子串互关页签）
 - [BUG-797](BUG-797-defaults-store-pending-stuck-loading-drop-and-dispose-leak.md)（P1 — `defaults/store` 并发刷新卡死 `pending`、`loading` 丢改写与 `dispose` 泄漏）
 - [BUG-798](BUG-798-session-stream-store-yields-after-abort-and-leaks-listener.md)（P1 — `SessionStreamStore` abort/dispose 后仍吐出缓冲帧且 `cleanup` 漏卸监听）
 - [BUG-799](BUG-799-research-final-misses-brief-json-and-receipt-allows-cross-bundle-path.md)（P1 — `research-final` 漏认 `brief*.json` 且 `deliveryFromReceipt` 放行跨 bundle 路径）
-- [BUG-800](BUG-800-projection-safe-events-emits-dataless-turn-start-crashing-projections.md)（P1 — `buildProjectionSafeEvents` 发出无 `data` `turn/start` 撞崩投影）
 - [BUG-801](BUG-801-method-library-ignores-agent-preset-selected-transitions.md)（P1 — `method-library-tool` 与投影忽略 `agent-preset/selected` 动态切换）
 - [BUG-802](BUG-802-startup-settings-clobbers-saved-on-env-override-and-misses-tilde.md)（P1 — `startup/boot` env 覆盖覆写持久设置且 `settings` 未展开 `~/`）
 - [BUG-803](BUG-803-health-wipes-error-on-interrupted-turn-and-research-turn-ignores-v4-result-and-delete.md)（P1 — `health` 清空中断回合错误且 `research-turn` 漏认 v4 错误与误发删除里程碑）
@@ -39,6 +37,8 @@
 
 ## 最近归档
 
+- 2026-12-13：[BUG-790](../_archived/fixed_bugs/BUG-790-fallback-session-title-breaks-v4-relationships.md)（P0 — fallback title 引用真实 user/message seq，V4 restore 可恢复）
+- 2026-12-13：[BUG-800](../_archived/fixed_bugs/BUG-800-projection-safe-events-emits-dataless-turn-start-crashing-projections.md)（P1 — 冷恢复合成 canonical turn/title 事件并修补旧日志破损形状）
 - 2026-12-13：[BUG-791](../_archived/fixed_bugs/BUG-791-guards-fail-to-expand-tilde-home-prefix.md)（P0 — `~/` 展开对齐 DSH `fs-local`，四项写守卫全线收口）
 - 2026-12-13：[BUG-792](../_archived/fixed_bugs/BUG-792-guards-collapse-dotdot-lexically-before-symlink.md)（P0 — `symlink/..` 逐段物理解析，不再先词法折叠）
 - 2026-12-13：[BUG-812](../_archived/fixed_bugs/BUG-812-playwright-enotdir-guard-red-prefix-bypass-and-ledger-unhashed-epoch-injection.md)（P1 — 浏览器缓存只遍历真实目录、历史 epoch 整组冻结、留证只认连续注释块与完整编号）

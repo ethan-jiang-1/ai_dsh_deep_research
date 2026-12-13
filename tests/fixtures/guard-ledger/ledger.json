@@ -5154,6 +5154,22 @@
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "把 normalizeGuardPath 的 resolvePhysicalAbsolute 改回 posix.normalize(resolve(...)) → guards-effect BUG-791/792 用例的 symlink/.. 断言转 false；合法 alias 负控仍绿"
+    },
+    {
+      "id": "BUG-790",
+      "mechanism": "appendFallbackSessionTitle 从 session.snapshotEvents() 取最近 human user/message seq，写 `messageSeqs:[seq]` + `source:{kind:'fallback'}`；无可引用消息返回 false 交回 sessionTitle.rename，绝不写 V4 非法空序列",
+      "guard": "tests/pack/contract/host-title-state-machine.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "把 messageSeqs 退回 [] → host-title-state-machine BUG-790/800 用例的 restoreReleasedV4Artifact 抛 SessionFormatError"
+    },
+    {
+      "id": "BUG-800",
+      "mechanism": "buildProjectionSafeEvents 合成 turn/start {turn}、turn/end {turn,reason}；非 user 标题引用最近 human user/message seq；破损 turn 事件按编号/completed 修补，无可引用消息的标题丢弃",
+      "guard": "tests/pack/contract/host-title-state-machine.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "去掉合成 turn 的 data 或标题 messageSeqs → methodLibrary/turnOutline 投影 TypeError 或 V4 restore 失败，BUG-790/800 用例转红"
     }
   ]
 }
