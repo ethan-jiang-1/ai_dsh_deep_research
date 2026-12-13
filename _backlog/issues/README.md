@@ -6,6 +6,8 @@
 
 | 卡 | 状态 | 一句话 |
 |---|---|---|
+| [2026-12-13-research-thinking-explicitness.md](2026-12-13-research-thinking-explicitness.md) | 待落地 | Goal B（先行）：开发态研究思路显性化——引擎/思路地图、大技能 `references/` 压回 ≤8,192 与机械对钉、第 0 层实证 |
+| [2026-12-13-runtime-customization-closure.md](2026-12-13-runtime-customization-closure.md) | 待落地 | Goal A（继行）：运行态极简定制闭环——同轮正文回读、协议 `kind=library`、Lead 窄写库工具与守卫、内置起步只改差异 |
 
 已结卡见 [_archived/settled_issues](../_archived/settled_issues/README.md)。
 

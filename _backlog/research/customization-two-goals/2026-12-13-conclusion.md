@@ -6,7 +6,8 @@ intent: 2026-12-13 续挖的结论——研究目的仍成立，但两个目标�
 # 结论：两个目标都还在，但缺的不是入口，是一页地图与一次收口
 
 > 读法：本篇是本题**唯一当前声音**。事实与锚点在 [2026-12-13-evidence.md](2026-12-13-evidence.md)；2026-12-11 的七篇已移入 `process/`，只作为改口记录，不再是做法。
-> 状态：结论已成文，**未翻 已定性**——翻状态要用户验收，且要决定立不立卡。
+> 状态：已定性（2026-12-13 用户确认「照办」Owner 7 项拍板，已产出 2 张待落地 Issue 卡；按 0.4.14 复核完结）
+> 产出的卡：[研究思路显性化（Goal B，先行）](../../issues/2026-12-13-research-thinking-explicitness.md) · [运行态极简定制闭环（Goal A，继行）](../../issues/2026-12-13-runtime-customization-closure.md)
 
 ## 0. 用语（一个声音的前提）
 
@@ -83,16 +84,19 @@ intent: 2026-12-13 续挖的结论——研究目的仍成立，但两个目标�
 
 已有的缓解让这件事不至于致命：「恢复、重派、续跑只认 `question.md` §研究方法，不认方法名」——方法表被裁掉也仍能跑。但那意味着**方法表在长 run 的后半段事实上不在上下文里**。
 
-## 5. 决策表（待用户拍板）
+## 5. 决策表（2026-12-13 已拍板，按 Owner 推荐照办）
 
-| # | 要决的 | 选项 | 本轮倾向 | 否决理由 / 触发条件 |
+> **0.4.14 复核增量**：① `lead.patch.yml` persona 已压至 `2,249 / 3,200` 字符（余量 951 字符，足以承载回读与窄写库指引）；② `config-tables.ts` 中的 `DRAFT_INSTRUCTION` / `DISTILL_INSTRUCTION` 在 `src/client/` 已零调用方，仍在 `research-brief` 与 `library-fold.spec.ts` 互钉占字数；③ `defaults/context.ts:158-163` 读取 `method-library.md` 失败时使用空 `catch` 静默吞错。两份大技能体积（`11,321` / `9,545`）与三处无对钉维持不变。
+
+| # | 要决的 | 选项 | 拍板结论（2026-12-13） | 落点与理由 |
 |---|---|---|---|---|
-| D1 | 行业内容住哪一层 | (a) 工作区 `AGENTS.md`；(b) 自写 cwd 跟随 provider（rank 排在引擎之后）；(c) `bundledSkillDir` + 包内目录 | **先 (a) 验证一轮，再决定要不要 (b)** | (c) 要发版，且行业内容进包后与引擎同寿命；(a) 的硬伤是常驻注入与 persona 优先；(b) 要写包内代码，但它是唯一同时满足「跟工作区走 + 渐进披露 + 盖不掉引擎」的 |
-| D2 | 目标 A 的成功画面收成哪一套 | (a) 写完就生效；(b) 聊成四字段；(c) 说一句 → 看回读 → 点头入库 | **(c)**，并把「回读」写成产品行为而不是原型 | (a)(b) 都要求使用的人懂四字段；过程稿已判定非专业的人填不对 |
-| D3 | 两处无对钉要不要纳入对钉 | (a) 纳入；(b) 只写进文档 | **(a)**，至少把 run 门闭集与 skill 表对钉 | 不纳入 = 换打法时静默漂移，run 门与模型面各说一套 |
-| D4 | 「当场克隆内置」与「不能照抄」怎么裁 | (a) 改 `method-interview` 允许「以内置为底 + 逐格确认」；(b) 保持禁止，克隆只进草稿不写库 | **(a)**，但要写清「哪几格仍算内置原文」 | (b) 会让「以此为基础开始」这个已上线的入口失去意义 |
-| D5 | 要不要拆技能正文 | (a) `question-patterns` 拆成一模式一文件 + 索引；(b) 先把两份大技能压到 8,192 以内 | **(b) 先压，(a) 等条目数到它自定的触发** | (a) 是它自己增长协议里的触发（>12 条或 >500 行），现在条目 8、行 253，未到 |
-| D6 | 两条写库路径要不要收敛 | (a) 维持现状 + 一页说明；(b) 让 Lead 也只能走窄工具 | **(a)**，本轮只写说明 | (b) 会砍掉「主对话说一句就存」这条最轻的路，得先有替代 |
+| D1 | 行业内容住哪一层 | (a) 工作区 `AGENTS.md` + `method-library.md`；(b) 自写 cwd 跟随 `SkillProvider`（rank=700 > custom 300）；(c) `bundledSkillDir` 进主包 | **先 (a) 补实证验证，暂不预写 (b)，否决 (c)** | 遵守不预建空层纪律；在 [Goal B 卡](../../issues/2026-12-13-research-thinking-explicitness.md) 补 `<cwd>/AGENTS.md` 进组装请求的自动化验证，并把升级到 (b) 的触发条件写进权威地图 |
+| D2 | 目标 A 的成功画面与回读落点 | (a) 写完即生效；(b) 聊成四字段；(c) 说一句 → 看回读 → 确认开跑 → 一句话存库 | **采纳 (c)：同轮正文回读 + 紧凑确认卡（`≤200` 字）** | 摘句进 `ask_user_question.question` 会爆 200 字硬门禁；回读放在同轮 Lead 正文（≤6 行），`quick_factual` 带口头规矩则派工前发 3 行回读；点头开跑不自动存库，并接通 `protocol.json` `method.kind: "library"`（见 [Goal A 卡](../../issues/2026-12-13-runtime-customization-closure.md)） |
+| D3 | 两处无对钉要不要纳入对钉 | (a) 纳入机械对钉；(b) 只写文档 | **(a) 全纳入对钉** | `METHOD_PRESETS`（`protocol-core.ts`）、`adversarial-review` §4、run 模板枚举三处全部对钉到 `methodPresetsFromSkillFile()`，并清理 `method-presets.ts` 过时头注（见 [Goal B 卡](../../issues/2026-12-13-research-thinking-explicitness.md)） |
+| D4 | 「当场克隆内置」与「不能照抄」怎么裁 | (a) 区分空白新建与内置起步，只改差异；(b) 保持禁止 | **(a) 消除冲突，仅禁零修改纯改名克隆** | `useDraftState.ts` 已预填内置四格，同步修正 `method-interview/SKILL.md` 与 `coach-prompts.ts`，并清掉零调用方的 `DRAFT_INSTRUCTION` / `DISTILL_INSTRUCTION` 死代码 |
+| D5 | 要不要拆技能正文 | (a) `question-patterns` 拆成一模式一文件；(b) 用 DSH 原生 `references/` 把大技能压到 ≤8,192 | **(b) 用 `references/` 压回 ≤8,192 + 立守卫，暂不拆 P1–P8** | P1–P8 未到 >12 条/>500 行的原触发线；将 `method-library-guide.md`、`protocol-guide.md`、`growth-protocol.md` 拆入 `references/`，并增设全包 `SKILL.md ≤ 8,192` 与 `references/` 双向接线守卫（见 [Goal B 卡](../../issues/2026-12-13-research-thinking-explicitness.md)） |
+| D6 | 两条写库路径要不要收敛 | (a) 只写文档；(b) 给 Lead 挂免 UI-claim 窄写库工具 + guard 拦裸改 | **(b) 推翻原只写文档倾向，升级为 preset 隔离窄工具 + R1 守卫** | 利用 DSH `ctx.tools` preset 分层，为 `lead.patch.yml` 挂共享 `mutateMethodLibrary`/`foldLibrary` 锁与校验的安全窄工具，同时用 `guards/policy.ts` 拦截通用 `write`/`edit` 直改库，并修 `defaults/context.ts` 静默 `catch`——零填表体验 100% 保留、格式与锁不变量拉齐（见 [Goal A 卡](../../issues/2026-12-13-runtime-customization-closure.md)） |
+| D7 | 两张 Issue 实施顺序 | (a) 先 A 后 B；(b) 先 B 后 A | **(b) 先落 Goal B，再落 Goal A** | `research-brief/SKILL.md` 现已 11,321 码点，先落 Goal B 压回 ~7,200 码点并立好 8,192 守卫与机械对钉，Goal A 方可带着护栏稳态落地 |
 
 ## 6. 最小验证（待执行；本轮无凭据、未跑）
 
