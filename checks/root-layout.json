@@ -99,6 +99,13 @@
       "role": "重复代码检测配置（pack src 零克隆）"
     },
     {
+      "path": ".nvmrc",
+      "kind": "file",
+      "role": "仓级 Node 版本基线（按 engines.node >=24.9.0 钉在 Node 24）",
+      "approved": "2026-12-13",
+      "note": "notes/implemented/process/2026-12-13-nvmrc-and-bootstrap-node-floor.md"
+    },
+    {
       "path": ".oxlintrc.json",
       "kind": "file",
       "role": "类型感知档 lint 配置（全量严格档）"

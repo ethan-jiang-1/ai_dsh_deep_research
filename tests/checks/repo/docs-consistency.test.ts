@@ -582,3 +582,33 @@ test('vendor/dsh 绝对只读宪章守卫变异矩阵：稀释任一载体或条
   assert.match(checkVendorReadOnlyCharter({ ...base, skill: '# 换 pin\n' }).join('\n'), /bumping-vendor-pin\/SKILL\.md/)
   assert.match(checkVendorReadOnlyCharter({ ...base, policy: '源头 = vendor/dsh。\n' }).join('\n'), /docs\/policy\.md/)
 })
+
+function checkPackReadmeAgentTeamsConsistency(rel: string, text: string): string[] {
+  const problems: string[] = []
+  const lines = text.split('\n')
+  for (let i = 0; i < lines.length; i += 1) {
+    if (!(lines[i] ?? '').startsWith('- **Agent Teams**')) continue
+    const block: string[] = [lines[i] ?? '']
+    while (i + 1 < lines.length) {
+      const next = lines[i + 1] ?? ''
+      if (next.trim() === '' || next.startsWith('- ')) break
+      block.push(next)
+      i += 1
+    }
+    if (/N2 experimental/i.test(block.join('\n'))) {
+      problems.push(`${rel}: Agent Teams 条目仍残留过期 N2 experimental 声明，与 0.2.2 原生内置 / 零 N2 依赖矛盾`)
+    }
+  }
+  return problems
+}
+
+test('包双语 README 零 Agent Teams N2 experimental 过期矛盾声明（负控）', () => {
+  for (const rel of ['packages/deep-research-pack/README.md', 'packages/deep-research-pack/README.zh.md']) {
+    const problems = checkPackReadmeAgentTeamsConsistency(rel, read(rel))
+    assert.deepEqual(problems, [], problems.join('\n'))
+  }
+  const singleLineBad = '- **Agent Teams**: the team packages are N2 experimental; the API may change.\n'
+  const multiLineBad = '- **Agent Teams**: built-in;\n  legacy N2 experimental note on line 2.\n'
+  assert.equal(checkPackReadmeAgentTeamsConsistency('README.md', singleLineBad).length, 1)
+  assert.equal(checkPackReadmeAgentTeamsConsistency('README.md', multiLineBad).length, 1)
+})

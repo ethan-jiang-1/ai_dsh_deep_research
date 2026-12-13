@@ -246,7 +246,7 @@ client 行。团队可视化行（`ui-agent-team`）归团队机制层，不在�
   onboarding。
 - **方法库范围**：它是工作区本地的用户数据；不跟随其他工作区，也没有版本历史或跨设备同步。它只通过
   Method Editor 的 Host 工具或 Lead 的显式工作区编辑写入。
-- **Agent Teams**：团队包是 N2 experimental；API 可能变化或消失，且版本必须与正在运行的 DSH 匹配。
+- **Agent Teams**：DSH 0.2.2 已原生内置 Agent Teams（`agent-team`、`tool-agent-team`、`ui-agent-team`）；本包仅对 `lead` 根会话自动开启 `team/mode`，并要求运行中的 DSH 满足 `engines.dsh`。
 - **抓取回退**：它只救援本地失败（超时、跨源重定向、不支持的内容类型、传输错误、5xx）；不救援 4xx、
   被阻断的 URL、非法 URL 或用户取消。API 回退文本携带来源标记，并隐藏最终 URL。
 - **凭据**：回退只读取 API-key ref；DeepSeek 账号会话可以驱动 chat 与搜索，但不能驱动回退。

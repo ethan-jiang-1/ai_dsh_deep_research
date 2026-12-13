@@ -1,7 +1,6 @@
 import { createRequire } from 'node:module'
 import { availableParallelism } from 'node:os'
 import { dirname } from 'node:path'
-import tsconfigPaths from 'vite-tsconfig-paths'
 import { defineConfig } from 'vitest/config'
 import { standardDecoratorPlugin, vitestExecArgv } from './vendor/dsh/vitest.shared.ts'
 
@@ -34,9 +33,14 @@ const reactResolve = {
   dedupe: ['react', 'react-dom'],
 }
 
-// 使用 tsconfig.tsx.json 解析 @deepseek-ai/* 源码面，确保 fresh clone 无需 vendor-build。
+// 使用 Vite 8 原生 resolve.tsconfigPaths + 根 tsconfig.json 解析 @deepseek-ai/* 源码面，
+// 确保 fresh clone 无需 vendor-build，且消除 vite-tsconfig-paths 弃用警告。
+const sharedResolve = {
+  ...reactResolve,
+  tsconfigPaths: true,
+}
+
 const sharedPlugins = () => [
-  tsconfigPaths({ projects: ['./tsconfig.tsx.json'] }),
   standardDecoratorPlugin(),
 ]
 
@@ -48,14 +52,14 @@ const sharedTestCss = {
 
 export default defineConfig({
   plugins: sharedPlugins(),
-  resolve: reactResolve,
+  resolve: sharedResolve,
   test: {
     ...localWorkerBudget,
     css: sharedTestCss,
     projects: [
       {
         plugins: sharedPlugins(),
-        resolve: reactResolve,
+        resolve: sharedResolve,
         test: {
           name: 'spec',
           pool: 'forks',
@@ -72,7 +76,7 @@ export default defineConfig({
       },
       {
         plugins: sharedPlugins(),
-        resolve: reactResolve,
+        resolve: sharedResolve,
         test: {
           name: 'checks',
           pool: 'forks',
@@ -84,7 +88,7 @@ export default defineConfig({
       },
       {
         plugins: sharedPlugins(),
-        resolve: reactResolve,
+        resolve: sharedResolve,
         test: {
           name: 'vendor',
           pool: 'forks',

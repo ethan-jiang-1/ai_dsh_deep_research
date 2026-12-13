@@ -1,7 +1,7 @@
 # 首次启动（Fresh-Clone Bootstrap）
 
 > 层：指南（tutorial）。回答「刚 clone 完本仓，按什么顺序把 L0 回归、vendor 产物、开发通道与提交钩子全部跑通」。
-> 日常开发闭环与按改动面选测试见 [dev-loop.md](./dev-loop.md)；启动研究 run 与排障见 [run-ops.md](./run-ops.md)。
+> 日常开发闭环与按改动面选测试见 [dev-loop.md](./dev-loop.md)；启动研究 run 与排障见 [run-ops.md](./run-ops.md)；Node 基线决策见 [nvmrc Note](../../notes/implemented/process/2026-12-13-nvmrc-and-bootstrap-node-floor.md)。
 
 ## 1. 最小 L0 路径（keyless，无需 vendor 构建与 API Key）
 
@@ -10,10 +10,13 @@ git clone --recurse-submodules <repo-url>
 # 若克隆时漏了子模块：
 git submodule update --init vendor/dsh
 
+nvm use                    # 按根 .nvmrc 切到 Node >= 24.9.0（package.json engines.node）
 pnpm install
 source tools/env.sh
 pnpm verify && pnpm test
 ```
+
+- `nvm use` 按根目录 [`.nvmrc`](../../.nvmrc) 对齐 `engines.node >= 24.9.0`（缺席或版本过低时 `bootstrap.sh` 与 `doctor` 会直接拦截）。
 
 - `pnpm install` 以 `link:vendor/dsh/...` 解析工作区依赖（受 `vendor-links` 门禁校验）。
 - `source tools/env.sh` 幂等完成三件事：① 将 `DSH_HOME` 指向 `runtime/harness-home`（数据面隔离，不动日用 `~/.dsh`）；② 拦截裸 `dsh` 指向本仓 `vendor/dsh` 源码（代码面隔离）；③ 激活 `tools/hooks/pre-commit`（`hooks-active` 门禁校验）。

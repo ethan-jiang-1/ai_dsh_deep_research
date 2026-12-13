@@ -1,6 +1,7 @@
 # Agent Note: guard-red-record：tests 面反证义务机械化
 
 Status: implemented
+Archived: 2026-12-13
 
 ## Problem
 

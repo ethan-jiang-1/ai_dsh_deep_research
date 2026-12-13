@@ -12,16 +12,6 @@
       "reason": "2026-11-29 W4 代谢归档：0.3.6 历史发布锚，dist-freshness 已并入 dist-tarball 与 release-check --handoff"
     },
     {
-      "from": "checks/smoke/install-shape.entry.mjs",
-      "to": "checks/smoke/release.entry.ts",
-      "reason": "2026-11-29 D60 瘦身：解除与 release.entry 的循环 sunset，安装形状由 cold-start/lifecycle/release 覆盖"
-    },
-    {
-      "from": "checks/smoke/user-env.entry.mjs",
-      "to": "checks/smoke/lifecycle.entry.ts",
-      "reason": "2026-11-29 D60 瘦身：退役硬编码全局 dsh 的 dev-only 入口，安装/卸载保持由钉版 lifecycle.entry 与 data.entry 覆盖"
-    },
-    {
       "from": "checks/smoke/cockpit-truth.entry.mjs",
       "to": "tests/cockpit/client/cockpit-truth-matrix.spec.ts",
       "reason": "2026-11-29 E2E 瘦身下沉：S1–S5 迁入毫秒级 DSH LocaleRuntime + React 故障矩阵（commit 必跑）"
@@ -32,78 +22,8 @@
       "reason": "2026-11-29 E2E 瘦身下沉：S6–S14 迁入毫秒级 DSH LocaleRuntime + React 故障矩阵（commit 必跑）"
     },
     {
-      "from": "checks/smoke/cockpit-truth-residuals.entry.mjs",
-      "to": "tests/cockpit/client/cockpit-truth-matrix.spec.ts",
-      "reason": "2026-11-29 E2E 瘦身下沉：S15–S22 迁入毫秒级 DSH LocaleRuntime + React 故障矩阵（commit 必跑）"
-    },
-    {
-      "from": "checks/smoke/cockpit-truth-substance.entry.mjs",
-      "to": "tests/cockpit/client/cockpit-truth-matrix.spec.ts",
-      "reason": "2026-11-29 E2E 瘦身下沉：S23–S28 迁入毫秒级 DSH LocaleRuntime + React 故障矩阵（commit 必跑）"
-    },
-    {
-      "from": "_backlog/research/post-pilot-bug-prevention-and-discovery/README.md",
-      "to": "_backlog/_archived/research/post-pilot-bug-prevention-and-discovery/README.md",
-      "reason": "2026-11-25 研究题归档（消费者卡已结）"
-    },
-    {
-      "from": "_backlog/research/post-pilot-bug-prevention-and-discovery/2026-11-23-empirical-baseline-and-issue-plan.md",
-      "to": "_backlog/_archived/research/post-pilot-bug-prevention-and-discovery/2026-11-23-empirical-baseline-and-issue-plan.md",
-      "reason": "2026-11-25 研究题归档（消费者卡已结）"
-    },
-    {
-      "from": "_backlog/research/post-pilot-bug-prevention-and-discovery/2026-11-23-defensive-and-contract-coding-practices.md",
-      "to": "_backlog/_archived/research/post-pilot-bug-prevention-and-discovery/2026-11-23-defensive-and-contract-coding-practices.md",
-      "reason": "2026-11-25 研究题归档（消费者卡已结）"
-    },
-    {
-      "from": "_backlog/research/post-pilot-bug-prevention-and-discovery/2026-11-23-custom-semantic-linters-and-probes.md",
-      "to": "_backlog/_archived/research/post-pilot-bug-prevention-and-discovery/2026-11-23-custom-semantic-linters-and-probes.md",
-      "reason": "2026-11-25 研究题归档（消费者卡已结）"
-    },
-    {
-      "from": "_backlog/research/post-pilot-bug-prevention-and-discovery/2026-11-23-non-e2e-bug-discovery-methods.md",
-      "to": "_backlog/_archived/research/post-pilot-bug-prevention-and-discovery/2026-11-23-non-e2e-bug-discovery-methods.md",
-      "reason": "2026-11-25 研究题归档（消费者卡已结）"
-    },
-    {
-      "from": "packages/deep-research-pack/src/lib/binding-trust.ts",
-      "to": "packages/deep-research-pack/src/lib/run/binding-trust.ts",
-      "reason": "2026-11-15 pack src domain 分层"
-    },
-    {
-      "from": "packages/deep-research-pack/src/lib/brief-fold.ts",
-      "to": "packages/deep-research-pack/src/lib/run/brief-fold.ts",
-      "reason": "2026-11-15 pack src domain 分层"
-    },
-    {
-      "from": "packages/deep-research-pack/src/lib/bundle-bind.ts",
-      "to": "packages/deep-research-pack/src/lib/run/bundle-bind.ts",
-      "reason": "2026-11-15 pack src domain 分层"
-    },
-    {
-      "from": "packages/deep-research-pack/src/lib/config-tables.ts",
-      "to": "packages/deep-research-pack/src/lib/shared/config-tables.ts",
-      "reason": "2026-11-15 pack src domain 分层"
-    },
-    {
-      "from": "packages/deep-research-pack/src/lib/final-target.ts",
-      "to": "packages/deep-research-pack/src/lib/run/final-target.ts",
-      "reason": "2026-11-15 pack src domain 分层"
-    },
-    {
-      "from": "packages/deep-research-pack/src/lib/hitl-fold.ts",
-      "to": "packages/deep-research-pack/src/lib/events/hitl-fold.ts",
-      "reason": "2026-11-15 pack src domain 分层"
-    },
-    {
       "from": "packages/deep-research-pack/src/lib/journal-wire.ts",
       "to": "packages/deep-research-pack/src/lib/events/journal-wire.ts",
-      "reason": "2026-11-15 pack src domain 分层"
-    },
-    {
-      "from": "packages/deep-research-pack/src/lib/library-fold.ts",
-      "to": "packages/deep-research-pack/src/lib/method-library/library-fold.ts",
       "reason": "2026-11-15 pack src domain 分层"
     },
     {
@@ -112,74 +32,9 @@
       "reason": "2026-11-15 pack src domain 分层"
     },
     {
-      "from": "packages/deep-research-pack/src/lib/method-library-commands.ts",
-      "to": "packages/deep-research-pack/src/lib/method-library/method-library-commands.ts",
-      "reason": "2026-11-15 pack src domain 分层"
-    },
-    {
-      "from": "packages/deep-research-pack/src/lib/method-library-events.ts",
-      "to": "packages/deep-research-pack/src/lib/method-library/method-library-events.ts",
-      "reason": "2026-11-15 pack src domain 分层"
-    },
-    {
-      "from": "packages/deep-research-pack/src/lib/method-library-source.ts",
-      "to": "packages/deep-research-pack/src/lib/method-library/method-library-source.ts",
-      "reason": "2026-11-15 pack src domain 分层"
-    },
-    {
-      "from": "packages/deep-research-pack/src/lib/method-library-write.ts",
-      "to": "packages/deep-research-pack/src/lib/method-library/method-library-write.ts",
-      "reason": "2026-11-15 pack src domain 分层"
-    },
-    {
-      "from": "packages/deep-research-pack/src/lib/method-of-question.ts",
-      "to": "packages/deep-research-pack/src/lib/method-library/method-of-question.ts",
-      "reason": "2026-11-15 pack src domain 分层"
-    },
-    {
-      "from": "packages/deep-research-pack/src/lib/plan-graph.ts",
-      "to": "packages/deep-research-pack/src/lib/plan/plan-graph.ts",
-      "reason": "2026-11-15 pack src domain 分层"
-    },
-    {
-      "from": "packages/deep-research-pack/src/lib/plan-index.ts",
-      "to": "packages/deep-research-pack/src/lib/plan/plan-index.ts",
-      "reason": "2026-11-15 pack src domain 分层"
-    },
-    {
-      "from": "packages/deep-research-pack/src/lib/research-defaults.ts",
-      "to": "packages/deep-research-pack/src/lib/workspace/research-defaults.ts",
-      "reason": "2026-11-15 pack src domain 分层"
-    },
-    {
       "from": "packages/deep-research-pack/src/lib/review-readiness.ts",
       "to": "packages/deep-research-pack/src/lib/review/review-readiness.ts",
       "reason": "2026-11-15 pack src domain 分层"
-    },
-    {
-      "from": "packages/deep-research-pack/src/lib/run-context.ts",
-      "to": "packages/deep-research-pack/src/lib/run/run-context.ts",
-      "reason": "2026-11-15 pack src domain 分层"
-    },
-    {
-      "from": "packages/deep-research-pack/src/lib/run-version.ts",
-      "to": "packages/deep-research-pack/src/lib/run/run-version.ts",
-      "reason": "2026-11-15 pack src domain 分层"
-    },
-    {
-      "from": "packages/deep-research-pack/src/lib/stream-failure.ts",
-      "to": "packages/deep-research-pack/src/lib/events/stream-failure.ts",
-      "reason": "2026-11-15 pack src domain 分层"
-    },
-    {
-      "from": "scripts/lib/acceptance-check.mjs",
-      "to": "checks/lib/ops/acceptance-check.mjs",
-      "reason": "2026-11-15 test-source-mirror owner 分层"
-    },
-    {
-      "from": "scripts/lib/artifact-freshness.mjs",
-      "to": "checks/lib/shared/artifact-freshness.ts",
-      "reason": "2026-11-15 test-source-mirror owner 分层"
     },
     {
       "from": "scripts/lib/ask-drive.mjs",
@@ -199,16 +54,6 @@
     {
       "from": "scripts/lib/browser-cache.mjs",
       "to": "checks/lib/harness/browser-cache.ts",
-      "reason": "2026-11-15 test-source-mirror owner 分层"
-    },
-    {
-      "from": "scripts/lib/cdp-driver.mjs",
-      "to": "checks/lib/shared/cdp-driver.ts",
-      "reason": "2026-11-15 test-source-mirror owner 分层"
-    },
-    {
-      "from": "scripts/lib/channel-cache.mjs",
-      "to": "checks/lib/channel/channel-cache.ts",
       "reason": "2026-11-15 test-source-mirror owner 分层"
     },
     {
@@ -267,11 +112,6 @@
       "reason": "2026-11-15 test-source-mirror owner 分层"
     },
     {
-      "from": "scripts/lib/host-health.mjs",
-      "to": "checks/lib/harness/host-health.ts",
-      "reason": "2026-11-15 test-source-mirror owner 分层"
-    },
-    {
       "from": "scripts/lib/inject-reconcile.mjs",
       "to": "checks/lib/channel/inject-reconcile.ts",
       "reason": "2026-11-15 test-source-mirror owner 分层"
@@ -282,38 +122,8 @@
       "reason": "2026-11-15 test-source-mirror owner 分层"
     },
     {
-      "from": "scripts/lib/local-date.mjs",
-      "to": "checks/lib/shared/local-date.ts",
-      "reason": "2026-11-15 test-source-mirror owner 分层"
-    },
-    {
-      "from": "scripts/lib/node-gate-contracts.mjs",
-      "to": "checks/lib/shared/node-gate-contracts.ts",
-      "reason": "2026-11-15 test-source-mirror owner 分层"
-    },
-    {
       "from": "scripts/lib/node-gate-core.mjs",
       "to": "checks/lib/gates/node-gate-core.ts",
-      "reason": "2026-11-15 test-source-mirror owner 分层"
-    },
-    {
-      "from": "scripts/lib/node-gate-delivery-gate.mjs",
-      "to": "checks/lib/gates/node-gate-delivery-gate.ts",
-      "reason": "2026-11-15 test-source-mirror owner 分层"
-    },
-    {
-      "from": "scripts/lib/node-gate-reader-gate.mjs",
-      "to": "checks/lib/gates/node-gate-reader-gate.ts",
-      "reason": "2026-11-15 test-source-mirror owner 分层"
-    },
-    {
-      "from": "scripts/lib/node-gate-run-gates.mjs",
-      "to": "checks/lib/gates/node-gate-run-gates.ts",
-      "reason": "2026-11-15 test-source-mirror owner 分层"
-    },
-    {
-      "from": "scripts/lib/node-gate-session-gates.mjs",
-      "to": "checks/lib/shared/node-gate-session-gates.ts",
       "reason": "2026-11-15 test-source-mirror owner 分层"
     },
     {
@@ -322,23 +132,8 @@
       "reason": "2026-11-15 test-source-mirror owner 分层"
     },
     {
-      "from": "scripts/lib/path-hygiene.mjs",
-      "to": "checks/lib/shared/path-hygiene.ts",
-      "reason": "2026-11-15 test-source-mirror owner 分层"
-    },
-    {
       "from": "scripts/lib/plan-card.mjs",
       "to": "checks/lib/shared/plan-card.ts",
-      "reason": "2026-11-15 test-source-mirror owner 分层"
-    },
-    {
-      "from": "scripts/lib/playwright.mjs",
-      "to": "checks/lib/harness/playwright.ts",
-      "reason": "2026-11-15 test-source-mirror owner 分层"
-    },
-    {
-      "from": "scripts/lib/port-reclaim-policy.mjs",
-      "to": "checks/lib/harness/port-reclaim-policy.ts",
       "reason": "2026-11-15 test-source-mirror owner 分层"
     },
     {
@@ -347,18 +142,8 @@
       "reason": "2026-11-15 test-source-mirror owner 分层"
     },
     {
-      "from": "scripts/lib/probe-index.mjs",
-      "to": "checks/lib/shared/probe-index.ts",
-      "reason": "2026-11-15 test-source-mirror owner 分层"
-    },
-    {
       "from": "scripts/lib/probe-send-target.mjs",
       "to": "checks/lib/probes/probe-send-target.ts",
-      "reason": "2026-11-15 test-source-mirror owner 分层"
-    },
-    {
-      "from": "scripts/lib/profile-health.mjs",
-      "to": "checks/lib/shared/profile-health.ts",
       "reason": "2026-11-15 test-source-mirror owner 分层"
     },
     {
@@ -369,21 +154,6 @@
     {
       "from": "scripts/lib/protocol-core.mjs",
       "to": "checks/lib/gates/protocol-core.ts",
-      "reason": "2026-11-15 test-source-mirror owner 分层"
-    },
-    {
-      "from": "scripts/lib/provenance.mjs",
-      "to": "checks/lib/gates/provenance.ts",
-      "reason": "2026-11-15 test-source-mirror owner 分层"
-    },
-    {
-      "from": "scripts/lib/provider-errors.mjs",
-      "to": "checks/lib/ops/provider-errors.mjs",
-      "reason": "2026-11-15 test-source-mirror owner 分层"
-    },
-    {
-      "from": "scripts/lib/release-anchor.mjs",
-      "to": "checks/lib/repo/release-anchor.ts",
       "reason": "2026-11-15 test-source-mirror owner 分层"
     },
     {
@@ -407,16 +177,6 @@
       "reason": "2026-11-15 test-source-mirror owner 分层"
     },
     {
-      "from": "scripts/lib/run-accept-fixture.mjs",
-      "to": "checks/lib/harness/run-accept-fixture.ts",
-      "reason": "2026-11-15 test-source-mirror owner 分层"
-    },
-    {
-      "from": "scripts/lib/run-dashboard-core.mjs",
-      "to": "checks/lib/ops/run-dashboard-core.mjs",
-      "reason": "2026-11-15 test-source-mirror owner 分层"
-    },
-    {
       "from": "scripts/lib/run-lock.mjs",
       "to": "checks/lib/harness/run-lock.ts",
       "reason": "2026-11-15 test-source-mirror owner 分层"
@@ -427,18 +187,8 @@
       "reason": "2026-11-15 test-source-mirror owner 分层"
     },
     {
-      "from": "scripts/lib/run-source-node.mjs",
-      "to": "checks/lib/gates/run-source-node.ts",
-      "reason": "2026-11-15 test-source-mirror owner 分层"
-    },
-    {
       "from": "scripts/lib/run-state.mjs",
       "to": "checks/lib/shared/run-state.ts",
-      "reason": "2026-11-15 test-source-mirror owner 分层"
-    },
-    {
-      "from": "scripts/lib/runtime-clean-core.mjs",
-      "to": "checks/lib/ops/runtime-clean-core.mjs",
       "reason": "2026-11-15 test-source-mirror owner 分层"
     },
     {
@@ -447,48 +197,13 @@
       "reason": "2026-11-15 test-source-mirror owner 分层"
     },
     {
-      "from": "scripts/lib/schema-scan-core.mjs",
-      "to": "checks/lib/gates/schema-scan-core.ts",
-      "reason": "2026-11-15 test-source-mirror owner 分层"
-    },
-    {
-      "from": "scripts/lib/selftest-library.mjs",
-      "to": "checks/lib/test-infra/selftest-library.ts",
-      "reason": "2026-11-15 test-source-mirror owner 分层"
-    },
-    {
       "from": "scripts/lib/session-log.mjs",
       "to": "checks/lib/shared/session-log.ts",
       "reason": "2026-11-15 test-source-mirror owner 分层"
     },
     {
-      "from": "scripts/lib/smoke-assets.mjs",
-      "to": "checks/lib/test-infra/smoke-assets.ts",
-      "reason": "2026-11-15 test-source-mirror owner 分层"
-    },
-    {
-      "from": "scripts/lib/smoke-lane.mjs",
-      "to": "checks/lib/repo/smoke-lane.ts",
-      "reason": "2026-11-15 test-source-mirror owner 分层"
-    },
-    {
-      "from": "scripts/lib/snapshot-mode.mjs",
-      "to": "checks/lib/harness/snapshot-mode.ts",
-      "reason": "2026-11-15 test-source-mirror owner 分层"
-    },
-    {
       "from": "scripts/lib/staged-change-pairing.mjs",
       "to": "checks/lib/repo/staged-change-pairing.ts",
-      "reason": "2026-11-15 test-source-mirror owner 分层"
-    },
-    {
-      "from": "scripts/lib/startup-hint.mjs",
-      "to": "checks/lib/shared/startup-hint.ts",
-      "reason": "2026-11-15 test-source-mirror owner 分层"
-    },
-    {
-      "from": "scripts/lib/strategy-core.mjs",
-      "to": "checks/lib/gates/strategy-core.ts",
       "reason": "2026-11-15 test-source-mirror owner 分层"
     },
     {
@@ -502,28 +217,8 @@
       "reason": "2026-11-15 test-source-mirror owner 分层"
     },
     {
-      "from": "scripts/lib/web-banner.mjs",
-      "to": "checks/lib/shared/web-banner.ts",
-      "reason": "2026-11-15 test-source-mirror owner 分层"
-    },
-    {
-      "from": "scripts/lib/web-harness.mjs",
-      "to": "checks/lib/shared/web-harness.ts",
-      "reason": "2026-11-15 test-source-mirror owner 分层"
-    },
-    {
       "from": "scripts/lib/web-ui-nav.mjs",
       "to": "checks/lib/shared/web-ui-nav.ts",
-      "reason": "2026-11-15 test-source-mirror owner 分层"
-    },
-    {
-      "from": "scripts/lib/workspace-parsers.mjs",
-      "to": "checks/lib/tools/workspace-parsers.mjs",
-      "reason": "2026-11-15 test-source-mirror owner 分层"
-    },
-    {
-      "from": "scripts/lib/workspace-root.mjs",
-      "to": "checks/lib/shared/workspace-root.ts",
       "reason": "2026-11-15 test-source-mirror owner 分层"
     },
     {
@@ -534,11 +229,6 @@
     {
       "from": "tests/cockpit/brief-fold.spec.mjs",
       "to": "tests/cockpit/lib/run/brief-fold.spec.ts",
-      "reason": "2026-11-15 test-source-mirror cockpit 源根切分"
-    },
-    {
-      "from": "tests/cockpit/client-pure-logic.spec.mjs",
-      "to": "tests/cockpit/shared/client-pure-logic.spec.ts",
       "reason": "2026-11-15 test-source-mirror cockpit 源根切分"
     },
     {
@@ -562,16 +252,6 @@
       "reason": "2026-11-15 test-source-mirror cockpit 源根切分"
     },
     {
-      "from": "tests/cockpit/i18n.spec.mjs",
-      "to": "tests/cockpit/shared/i18n.spec.ts",
-      "reason": "2026-11-15 test-source-mirror cockpit 源根切分"
-    },
-    {
-      "from": "tests/cockpit/lib/library-fold.spec.mjs",
-      "to": "tests/cockpit/lib/method-library/library-fold.spec.ts",
-      "reason": "2026-11-15 pack 测试 domain 镜像"
-    },
-    {
       "from": "tests/cockpit/library-fold.spec.mjs",
       "to": "tests/cockpit/lib/method-library/library-fold.spec.ts",
       "reason": "2026-11-15 test-source-mirror cockpit 源根切分"
@@ -579,11 +259,6 @@
     {
       "from": "tests/cockpit/library-heading-codec.spec.mjs",
       "to": "tests/cockpit/lib/method-library/library-heading-codec.spec.ts",
-      "reason": "2026-11-15 test-source-mirror cockpit 源根切分"
-    },
-    {
-      "from": "tests/cockpit/library-heading-consistency.spec.mjs",
-      "to": "tests/cockpit/lib/method-library/library-heading-consistency.spec.ts",
       "reason": "2026-11-15 test-source-mirror cockpit 源根切分"
     },
     {
@@ -627,11 +302,6 @@
       "reason": "2026-11-15 test-source-mirror cockpit 源根切分"
     },
     {
-      "from": "tests/cockpit/run-source-browser.spec.mjs",
-      "to": "tests/cockpit/client/run-source-browser.spec.ts",
-      "reason": "2026-11-15 test-source-mirror cockpit 源根切分"
-    },
-    {
       "from": "tests/cockpit/run-source-picker.spec.mjs",
       "to": "tests/cockpit/lib/method-library/run-source-picker.spec.ts",
       "reason": "2026-11-15 test-source-mirror cockpit 源根切分"
@@ -652,11 +322,6 @@
       "reason": "2026-11-15 test-source-mirror cockpit 源根切分"
     },
     {
-      "from": "tests/pack/client-locale.spec.mjs",
-      "to": "tests/cockpit/client/locales/client-locale.spec.ts",
-      "reason": "2026-11-15 pack 测试 surface/contract 分层"
-    },
-    {
       "from": "tests/pack/content-coverage.spec.mjs",
       "to": "tests/pack/contract/content-coverage.spec.ts",
       "reason": "2026-11-15 pack 测试 surface/contract 分层"
@@ -672,18 +337,8 @@
       "reason": "2026-11-15 pack 测试 surface/contract 分层"
     },
     {
-      "from": "tests/pack/export-shape.spec.mjs",
-      "to": "tests/pack/contract/export-shape.spec.ts",
-      "reason": "2026-11-15 pack 测试 surface/contract 分层"
-    },
-    {
       "from": "tests/pack/fetch-fallback.spec.mjs",
       "to": "tests/pack/fetch-fallback/fetch-fallback.spec.ts",
-      "reason": "2026-11-15 pack 测试 surface/contract 分层"
-    },
-    {
-      "from": "tests/pack/lenses.spec.mjs",
-      "to": "tests/pack/contract/lenses.spec.ts",
       "reason": "2026-11-15 pack 测试 surface/contract 分层"
     },
     {
@@ -697,11 +352,6 @@
       "reason": "2026-11-15 pack 测试 surface/contract 分层"
     },
     {
-      "from": "tests/pack/readme-bilingual.spec.mjs",
-      "to": "tests/pack/contract/readme-bilingual.spec.ts",
-      "reason": "2026-11-15 pack 测试 surface/contract 分层"
-    },
-    {
       "from": "tests/pack/research-brief-contract.spec.mjs",
       "to": "tests/pack/contract/research-brief-contract.spec.ts",
       "reason": "2026-11-15 pack 测试 surface/contract 分层"
@@ -712,28 +362,8 @@
       "reason": "2026-11-15 pack 测试 surface/contract 分层"
     },
     {
-      "from": "tests/pack/role-consumer-matrix.spec.mjs",
-      "to": "tests/pack/contract/role-consumer-matrix.spec.ts",
-      "reason": "2026-11-15 pack 测试 surface/contract 分层"
-    },
-    {
       "from": "tests/pack/src-lib-faces.spec.mjs",
       "to": "tests/pack/contract/src-lib-faces.spec.ts",
-      "reason": "2026-11-15 pack 测试 surface/contract 分层"
-    },
-    {
-      "from": "tests/pack/template-contract.spec.mjs",
-      "to": "tests/pack/contract/template-contract.spec.ts",
-      "reason": "2026-11-15 pack 测试 surface/contract 分层"
-    },
-    {
-      "from": "tests/pack/wave-contract.spec.mjs",
-      "to": "tests/pack/contract/wave-contract.spec.ts",
-      "reason": "2026-11-15 pack 测试 surface/contract 分层"
-    },
-    {
-      "from": "tests/pack/wave-recipes.spec.mjs",
-      "to": "tests/pack/contract/wave-recipes.spec.ts",
       "reason": "2026-11-15 pack 测试 surface/contract 分层"
     },
     {
@@ -767,11 +397,6 @@
       "reason": "2026-11-15 test-source-mirror 测试镜像"
     },
     {
-      "from": "tests/run/env-credentials.spec.mjs",
-      "to": "tests/run/channel/env-credentials.spec.ts",
-      "reason": "2026-11-15 test-source-mirror 测试镜像"
-    },
-    {
       "from": "tests/run/evidence-audit.spec.mjs",
       "to": "tests/run/gates/evidence-audit.spec.ts",
       "reason": "2026-11-15 test-source-mirror 测试镜像"
@@ -779,11 +404,6 @@
     {
       "from": "tests/run/final-target.spec.mjs",
       "to": "tests/run/gates/final-target.spec.ts",
-      "reason": "2026-11-15 test-source-mirror 测试镜像"
-    },
-    {
-      "from": "tests/run/hitl-fold.spec.mjs",
-      "to": "tests/run/channel/hitl-fold.spec.ts",
       "reason": "2026-11-15 test-source-mirror 测试镜像"
     },
     {
@@ -847,11 +467,6 @@
       "reason": "2026-11-15 test-source-mirror 测试镜像"
     },
     {
-      "from": "tests/run/run-accept-fixture.spec.mjs",
-      "to": "tests/run/harness/run-accept-fixture.spec.ts",
-      "reason": "2026-11-15 test-source-mirror 测试镜像"
-    },
-    {
       "from": "tests/run/run-context-node.spec.mjs",
       "to": "tests/run/gates/run-context-node.spec.ts",
       "reason": "2026-11-15 test-source-mirror 测试镜像"
@@ -882,11 +497,6 @@
       "reason": "2026-11-15 test-source-mirror 测试镜像"
     },
     {
-      "from": "tests/run/run-state.spec.mjs",
-      "to": "tests/run/ops/run-state.spec.mjs",
-      "reason": "2026-11-15 test-source-mirror 测试镜像"
-    },
-    {
       "from": "tests/run/runtime-clean.spec.mjs",
       "to": "tests/run/ops/runtime-clean.spec.mjs",
       "reason": "2026-11-15 test-source-mirror 测试镜像"
@@ -909,11 +519,6 @@
     {
       "from": "tests/run/stream-failure.spec.mjs",
       "to": "tests/run/ops/stream-failure.spec.mjs",
-      "reason": "2026-11-15 test-source-mirror 测试镜像"
-    },
-    {
-      "from": "tests/run/vendor-artifacts.spec.mjs",
-      "to": "tests/run/harness/vendor-artifacts.spec.ts",
       "reason": "2026-11-15 test-source-mirror 测试镜像"
     },
     {
@@ -957,18 +562,8 @@
       "reason": "2026-11-16 维护面拆分（show → probes/run、operate → dev）"
     },
     {
-      "from": "scripts/run-ops/run-inventory.mjs",
-      "to": "probes/analyze/run-inventory.ts",
-      "reason": "2026-11-16 维护面拆分（show → probes/run、operate → dev）"
-    },
-    {
       "from": "scripts/run-ops/run-accept.mjs",
       "to": "checks/run-gates/run-accept.ts",
-      "reason": "2026-11-16 维护面拆分（show → probes/run、operate → dev）"
-    },
-    {
-      "from": "scripts/run-ops/acceptance-check.mjs",
-      "to": "checks/run-gates/acceptance-check.ts",
       "reason": "2026-11-16 维护面拆分（show → probes/run、operate → dev）"
     },
     {
@@ -1012,38 +607,8 @@
       "reason": "2026-11-16 根名统一 D64（scripts→checks、dev→tools、probes/run→probes/analyze）"
     },
     {
-      "from": "scripts/dist/release-check.mjs",
-      "to": "checks/dist/release-check.mjs",
-      "reason": "2026-11-16 根名统一 D64（scripts→checks、dev→tools、probes/run→probes/analyze）"
-    },
-    {
       "from": "scripts/doc-budgets.json",
       "to": "checks/doc-budgets.json",
-      "reason": "2026-11-16 根名统一 D64（scripts→checks、dev→tools、probes/run→probes/analyze）"
-    },
-    {
-      "from": "scripts/lib/gates/strategy-core.mjs",
-      "to": "checks/lib/gates/strategy-core.ts",
-      "reason": "2026-11-16 根名统一 D64（scripts→checks、dev→tools、probes/run→probes/analyze）"
-    },
-    {
-      "from": "scripts/lib/harness/gates-cases.mjs",
-      "to": "checks/lib/harness/gates-cases.ts",
-      "reason": "2026-11-16 根名统一 D64（scripts→checks、dev→tools、probes/run→probes/analyze）"
-    },
-    {
-      "from": "scripts/lib/harness/gates-cli.mjs",
-      "to": "checks/lib/harness/gates-cli.ts",
-      "reason": "2026-11-16 根名统一 D64（scripts→checks、dev→tools、probes/run→probes/analyze）"
-    },
-    {
-      "from": "scripts/lib/harness/replay-network-offline-policy.cjs",
-      "to": "checks/lib/harness/replay-network-offline-policy.cjs",
-      "reason": "2026-11-16 根名统一 D64（scripts→checks、dev→tools、probes/run→probes/analyze）"
-    },
-    {
-      "from": "scripts/lib/harness/replay-network-offline.cjs",
-      "to": "checks/lib/harness/replay-network-offline.cjs",
       "reason": "2026-11-16 根名统一 D64（scripts→checks、dev→tools、probes/run→probes/analyze）"
     },
     {
@@ -1052,33 +617,13 @@
       "reason": "2026-11-16 根名统一 D64（scripts→checks、dev→tools、probes/run→probes/analyze）"
     },
     {
-      "from": "scripts/lib/harness/vendor-artifacts.mjs",
-      "to": "checks/lib/harness/vendor-artifacts.ts",
-      "reason": "2026-11-16 根名统一 D64（scripts→checks、dev→tools、probes/run→probes/analyze）"
-    },
-    {
       "from": "scripts/lib/ops/scene-pack.mjs",
       "to": "checks/lib/ops/scene-pack.mjs",
       "reason": "2026-11-16 根名统一 D64（scripts→checks、dev→tools、probes/run→probes/analyze）"
     },
     {
-      "from": "scripts/lib/repo/doc-prose-paths.mjs",
-      "to": "checks/lib/repo/doc-prose-paths.ts",
-      "reason": "2026-11-16 根名统一 D64（scripts→checks、dev→tools、probes/run→probes/analyze）"
-    },
-    {
       "from": "scripts/lib/repo/release-anchor.mjs",
       "to": "checks/lib/repo/release-anchor.ts",
-      "reason": "2026-11-16 根名统一 D64（scripts→checks、dev→tools、probes/run→probes/analyze）"
-    },
-    {
-      "from": "scripts/lib/repo/test-placement.mjs",
-      "to": "checks/lib/repo/test-placement.ts",
-      "reason": "2026-11-16 根名统一 D64（scripts→checks、dev→tools、probes/run→probes/analyze）"
-    },
-    {
-      "from": "scripts/lib/shared/web-banner.mjs",
-      "to": "checks/lib/shared/web-banner.ts",
       "reason": "2026-11-16 根名统一 D64（scripts→checks、dev→tools、probes/run→probes/analyze）"
     },
     {
@@ -1102,48 +647,13 @@
       "reason": "2026-11-16 根名统一 D64（scripts→checks、dev→tools、probes/run→probes/analyze）"
     },
     {
-      "from": "scripts/run-gates/path-hygiene.mjs",
-      "to": "checks/run-gates/path-hygiene.ts",
-      "reason": "2026-11-16 根名统一 D64（scripts→checks、dev→tools、probes/run→probes/analyze）"
-    },
-    {
       "from": "scripts/run-gates/protocol-audit.mjs",
       "to": "checks/run-gates/protocol-audit.ts",
       "reason": "2026-11-16 根名统一 D64（scripts→checks、dev→tools、probes/run→probes/analyze）"
     },
     {
-      "from": "scripts/run-gates/schema-scan.mjs",
-      "to": "checks/run-gates/schema-scan.ts",
-      "reason": "2026-11-16 根名统一 D64（scripts→checks、dev→tools、probes/run→probes/analyze）"
-    },
-    {
-      "from": "scripts/run-gates/secret-scan.mjs",
-      "to": "checks/run-gates/secret-scan.ts",
-      "reason": "2026-11-16 根名统一 D64（scripts→checks、dev→tools、probes/run→probes/analyze）"
-    },
-    {
       "from": "scripts/run-gates/verdict-audit.mjs",
       "to": "checks/run-gates/verdict-audit.ts",
-      "reason": "2026-11-16 根名统一 D64（scripts→checks、dev→tools、probes/run→probes/analyze）"
-    },
-    {
-      "from": "scripts/smoke/cdp-ask.entry.mjs",
-      "to": "checks/smoke/cdp-ask.entry.ts",
-      "reason": "2026-11-16 根名统一 D64（scripts→checks、dev→tools、probes/run→probes/analyze）"
-    },
-    {
-      "from": "scripts/smoke/client-load.entry.mjs",
-      "to": "checks/smoke/client-load.entry.ts",
-      "reason": "2026-11-16 根名统一 D64（scripts→checks、dev→tools、probes/run→probes/analyze）"
-    },
-    {
-      "from": "scripts/smoke/cold-start.entry.mjs",
-      "to": "checks/smoke/cold-start.entry.ts",
-      "reason": "2026-11-16 根名统一 D64（scripts→checks、dev→tools、probes/run→probes/analyze）"
-    },
-    {
-      "from": "scripts/smoke/doctor.e2e.mjs",
-      "to": "checks/smoke/doctor.e2e.ts",
       "reason": "2026-11-16 根名统一 D64（scripts→checks、dev→tools、probes/run→probes/analyze）"
     },
     {
@@ -1157,43 +667,8 @@
       "reason": "2026-11-16 根名统一 D64（scripts→checks、dev→tools、probes/run→probes/analyze）"
     },
     {
-      "from": "scripts/smoke/install-shape.entry.mjs",
-      "to": "checks/smoke/install-shape.entry.mjs",
-      "reason": "2026-11-16 根名统一 D64（scripts→checks、dev→tools、probes/run→probes/analyze）"
-    },
-    {
-      "from": "scripts/smoke/l4-lite.e2e.mjs",
-      "to": "checks/smoke/l4-lite.e2e.ts",
-      "reason": "2026-11-16 根名统一 D64（scripts→checks、dev→tools、probes/run→probes/analyze）"
-    },
-    {
-      "from": "scripts/smoke/lifecycle.entry.mjs",
-      "to": "checks/smoke/lifecycle.entry.ts",
-      "reason": "2026-11-16 根名统一 D64（scripts→checks、dev→tools、probes/run→probes/analyze）"
-    },
-    {
-      "from": "scripts/smoke/method-library-tool.e2e.mjs",
-      "to": "checks/smoke/method-library-tool.e2e.ts",
-      "reason": "2026-11-16 根名统一 D64（scripts→checks、dev→tools、probes/run→probes/analyze）"
-    },
-    {
       "from": "scripts/smoke/model-experience.e2e.mjs",
       "to": "checks/smoke/model-experience.e2e.ts",
-      "reason": "2026-11-16 根名统一 D64（scripts→checks、dev→tools、probes/run→probes/analyze）"
-    },
-    {
-      "from": "scripts/smoke/pack.e2e.mjs",
-      "to": "checks/smoke/pack.e2e.ts",
-      "reason": "2026-11-16 根名统一 D64（scripts→checks、dev→tools、probes/run→probes/analyze）"
-    },
-    {
-      "from": "scripts/smoke/preset.e2e.mjs",
-      "to": "checks/smoke/preset.e2e.ts",
-      "reason": "2026-11-16 根名统一 D64（scripts→checks、dev→tools、probes/run→probes/analyze）"
-    },
-    {
-      "from": "scripts/smoke/product-boot.entry.mjs",
-      "to": "checks/smoke/product-boot.entry.ts",
       "reason": "2026-11-16 根名统一 D64（scripts→checks、dev→tools、probes/run→probes/analyze）"
     },
     {
@@ -1207,11 +682,6 @@
       "reason": "2026-11-16 根名统一 D64（scripts→checks、dev→tools、probes/run→probes/analyze）"
     },
     {
-      "from": "scripts/smoke/run-accept.e2e.mjs",
-      "to": "checks/smoke/run-accept.e2e.ts",
-      "reason": "2026-11-16 根名统一 D64（scripts→checks、dev→tools、probes/run→probes/analyze）"
-    },
-    {
       "from": "scripts/smoke/snapshot-replay.entry.mjs",
       "to": "checks/smoke/snapshot-replay.entry.ts",
       "reason": "2026-11-16 根名统一 D64（scripts→checks、dev→tools、probes/run→probes/analyze）"
@@ -1219,11 +689,6 @@
     {
       "from": "scripts/smoke/team-preflight.e2e.mjs",
       "to": "checks/smoke/team-preflight.e2e.ts",
-      "reason": "2026-11-16 根名统一 D64（scripts→checks、dev→tools、probes/run→probes/analyze）"
-    },
-    {
-      "from": "scripts/smoke/user-env.entry.mjs",
-      "to": "checks/smoke/user-env.entry.mjs",
       "reason": "2026-11-16 根名统一 D64（scripts→checks、dev→tools、probes/run→probes/analyze）"
     },
     {
@@ -1242,16 +707,6 @@
       "reason": "2026-11-16 根名统一 D64（scripts→checks、dev→tools、probes/run→probes/analyze）"
     },
     {
-      "from": "scripts/verify/gates/a-docs.mjs",
-      "to": "checks/verify/gates/a-docs.ts",
-      "reason": "2026-11-16 根名统一 D64（scripts→checks、dev→tools、probes/run→probes/analyze）"
-    },
-    {
-      "from": "scripts/verify/gates/b-pack.mjs",
-      "to": "checks/verify/gates/b-pack.ts",
-      "reason": "2026-11-16 根名统一 D64（scripts→checks、dev→tools、probes/run→probes/analyze）"
-    },
-    {
       "from": "scripts/verify/gates/c-notes.mjs",
       "to": "checks/verify/gates/c-notes.ts",
       "reason": "2026-11-16 根名统一 D64（scripts→checks、dev→tools、probes/run→probes/analyze）"
@@ -1259,11 +714,6 @@
     {
       "from": "scripts/verify/gates/d-vendor.mjs",
       "to": "checks/verify/gates/d-vendor.ts",
-      "reason": "2026-11-16 根名统一 D64（scripts→checks、dev→tools、probes/run→probes/analyze）"
-    },
-    {
-      "from": "scripts/verify/gates/e-workspace.mjs",
-      "to": "checks/verify/gates/e-workspace.ts",
       "reason": "2026-11-16 根名统一 D64（scripts→checks、dev→tools、probes/run→probes/analyze）"
     },
     {
@@ -1312,11 +762,6 @@
       "reason": "2026-11-16 根名统一 D64（scripts→checks、dev→tools、probes/run→probes/analyze）"
     },
     {
-      "from": "dev/record-asset-ledger.mjs",
-      "to": "tools/record/record-asset-ledger.ts",
-      "reason": "2026-11-16 根名统一 D64（scripts→checks、dev→tools、probes/run→probes/analyze）"
-    },
-    {
       "from": "dev/record-ci-oracle.mjs",
       "to": "tools/record/record-ci-oracle.ts",
       "reason": "2026-11-16 根名统一 D64（scripts→checks、dev→tools、probes/run→probes/analyze）"
@@ -1327,23 +772,8 @@
       "reason": "2026-11-16 根名统一 D64（scripts→checks、dev→tools、probes/run→probes/analyze）"
     },
     {
-      "from": "dev/release/export-dist.mjs",
-      "to": "tools/release/export-dist.ts",
-      "reason": "2026-11-16 根名统一 D64（scripts→checks、dev→tools、probes/run→probes/analyze）"
-    },
-    {
-      "from": "dev/release/export-handoff.mjs",
-      "to": "tools/release/export-handoff.ts",
-      "reason": "2026-11-16 根名统一 D64（scripts→checks、dev→tools、probes/run→probes/analyze）"
-    },
-    {
       "from": "dev/render-overlay.mjs",
       "to": "tools/record/render-overlay.ts",
-      "reason": "2026-11-16 根名统一 D64（scripts→checks、dev→tools、probes/run→probes/analyze）"
-    },
-    {
-      "from": "dev/render-test-index.mjs",
-      "to": "tools/record/render-test-index.ts",
       "reason": "2026-11-16 根名统一 D64（scripts→checks、dev→tools、probes/run→probes/analyze）"
     },
     {
@@ -1387,38 +817,13 @@
       "reason": "2026-11-17 tools/ 子组化（channel/build/record/clean）"
     },
     {
-      "from": "tools/research.overlay.yml",
-      "to": "tools/record/research.overlay.yml",
-      "reason": "2026-11-17 tools/ 子组化（channel/build/record/clean）"
-    },
-    {
       "from": "tools/runtime-clean.mjs",
       "to": "tools/clean/runtime-clean.ts",
       "reason": "2026-11-17 tools/ 子组化（channel/build/record/clean）"
     },
     {
-      "from": "checks/lib/ops/provider-errors.mjs",
-      "to": "checks/lib/analyze/provider-errors.ts",
-      "reason": "2026-11-17 维护层对齐：ops→analyze/gates/channel、tools→test-infra"
-    },
-    {
-      "from": "checks/lib/ops/run-dashboard-core.mjs",
-      "to": "checks/lib/analyze/run-dashboard-core.ts",
-      "reason": "2026-11-17 维护层对齐：ops→analyze/gates/channel、tools→test-infra"
-    },
-    {
       "from": "checks/lib/ops/scene-pack.mjs",
       "to": "checks/lib/analyze/scene-pack.ts",
-      "reason": "2026-11-17 维护层对齐：ops→analyze/gates/channel、tools→test-infra"
-    },
-    {
-      "from": "checks/lib/ops/acceptance-check.mjs",
-      "to": "checks/lib/gates/acceptance-check.ts",
-      "reason": "2026-11-17 维护层对齐：ops→analyze/gates/channel、tools→test-infra"
-    },
-    {
-      "from": "checks/lib/ops/runtime-clean-core.mjs",
-      "to": "checks/lib/channel/runtime-clean-core.ts",
       "reason": "2026-11-17 维护层对齐：ops→analyze/gates/channel、tools→test-infra"
     },
     {
@@ -1442,11 +847,6 @@
       "reason": "2026-11-17 维护层对齐：ops→analyze/gates/channel、tools→test-infra"
     },
     {
-      "from": "checks/lib/tools/workspace-parsers.mjs",
-      "to": "checks/lib/test-infra/workspace-parsers.ts",
-      "reason": "2026-11-17 维护层对齐：ops→analyze/gates/channel、tools→test-infra"
-    },
-    {
       "from": "tests/run/ops/runtime-clean.spec.mjs",
       "to": "tests/run/channel/runtime-clean.spec.ts",
       "reason": "2026-11-17 维护层对齐：tests/run/ops 按 owner 归位"
@@ -1467,39 +867,14 @@
       "reason": "2026-11-17 维护层对齐：tests/run/ops 按 owner 归位"
     },
     {
-      "from": "tests/run/ops/member-activity-fold.spec.mjs",
-      "to": "tests/run/shared/member-activity-fold.spec.ts",
-      "reason": "2026-11-17 维护层对齐：tests/run/ops 按 owner 归位"
-    },
-    {
-      "from": "tests/run/ops/run-state.spec.mjs",
-      "to": "tests/run/shared/run-state.spec.ts",
-      "reason": "2026-11-17 维护层对齐：tests/run/ops 按 owner 归位"
-    },
-    {
       "from": "tests/run/ops/stream-failure.spec.mjs",
       "to": "tests/run/shared/stream-failure.spec.ts",
       "reason": "2026-11-17 维护层对齐：tests/run/ops 按 owner 归位"
     },
     {
-      "from": "checks/dist/release-check.mjs",
-      "to": "checks/release/release-check.ts",
-      "reason": "2026-11-17 维护层对齐：checks/dist → checks/release（与 _dist 交付物去撞名）"
-    },
-    {
       "from": "_backlog/issues/2026-11-11-exploratory-test-strategy.md",
       "to": "_backlog/_archived/settled_issues/2026-11-11-exploratory-test-strategy.md",
       "reason": "2026-11-17 探索账本换卡：老卡归档为参考，新卡 2026-11-17-exploratory-namespace-move"
-    },
-    {
-      "from": "tests/checks/artifact-freshness.test.mjs",
-      "to": "tests/checks/shared/artifact-freshness.test.ts",
-      "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
-    },
-    {
-      "from": "tests/checks/asset-ledger.test.mjs",
-      "to": "tests/checks/test-infra/asset-ledger.test.ts",
-      "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
     },
     {
       "from": "tests/checks/backlog-liveness.test.mjs",
@@ -1512,18 +887,8 @@
       "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
     },
     {
-      "from": "tests/checks/ci-jobs.test.mjs",
-      "to": "tests/checks/test-infra/ci-jobs.test.ts",
-      "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
-    },
-    {
       "from": "tests/checks/ci-workflow-oracle.test.mjs",
       "to": "tests/checks/test-infra/ci-workflow-oracle.test.ts",
-      "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
-    },
-    {
-      "from": "tests/checks/ci-workflow.test.mjs",
-      "to": "tests/checks/test-infra/ci-workflow.test.ts",
       "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
     },
     {
@@ -1532,43 +897,8 @@
       "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
     },
     {
-      "from": "tests/checks/clean-room-policy.test.mjs",
-      "to": "tests/checks/harness/clean-room-policy.test.ts",
-      "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
-    },
-    {
-      "from": "tests/checks/cli-entry.test.mjs",
-      "to": "tests/checks/shared/cli-entry.test.ts",
-      "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
-    },
-    {
-      "from": "tests/checks/cli-exit-contract.test.mjs",
-      "to": "tests/checks/shared/cli-exit-contract.test.ts",
-      "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
-    },
-    {
-      "from": "tests/checks/client-effect-return.test.mjs",
-      "to": "tests/checks/repo/client-effect-return.test.ts",
-      "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
-    },
-    {
       "from": "tests/checks/client-surface.test.mjs",
       "to": "tests/checks/test-infra/client-surface.test.ts",
-      "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
-    },
-    {
-      "from": "tests/checks/decisions-now.test.mjs",
-      "to": "tests/checks/repo/decisions-now.test.mjs",
-      "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
-    },
-    {
-      "from": "tests/checks/doc-counts.test.mjs",
-      "to": "tests/checks/repo/doc-counts.test.ts",
-      "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
-    },
-    {
-      "from": "tests/checks/doc-prose-paths.test.mjs",
-      "to": "tests/checks/repo/doc-prose-paths.test.ts",
       "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
     },
     {
@@ -1582,28 +912,8 @@
       "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
     },
     {
-      "from": "tests/checks/fix-evidence.test.mjs",
-      "to": "tests/checks/repo/fix-evidence.test.ts",
-      "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
-    },
-    {
-      "from": "tests/checks/guard-ledger.test.mjs",
-      "to": "tests/checks/test-infra/guard-ledger.test.ts",
-      "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
-    },
-    {
-      "from": "tests/checks/isolation-preload.test.mjs",
-      "to": "tests/checks/repo/isolation-preload.test.ts",
-      "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
-    },
-    {
       "from": "tests/checks/layering.test.mjs",
       "to": "tests/checks/test-infra/layering.test.ts",
-      "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
-    },
-    {
-      "from": "tests/checks/model-workflow.test.mjs",
-      "to": "tests/checks/test-infra/model-workflow.test.ts",
       "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
     },
     {
@@ -1622,38 +932,13 @@
       "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
     },
     {
-      "from": "tests/checks/pack-deps.test.mjs",
-      "to": "tests/checks/repo/pack-deps.test.ts",
-      "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
-    },
-    {
-      "from": "tests/checks/pack-mirror.test.mjs",
-      "to": "tests/checks/shared/pack-mirror.test.ts",
-      "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
-    },
-    {
       "from": "tests/checks/probe-port-policy.test.mjs",
       "to": "tests/checks/harness/probe-port-policy.test.ts",
       "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
     },
     {
-      "from": "tests/checks/profile-guard.test.mjs",
-      "to": "tests/checks/channel/profile-guard.test.ts",
-      "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
-    },
-    {
-      "from": "tests/checks/publish-manifest.test.mjs",
-      "to": "tests/checks/repo/publish-manifest.test.ts",
-      "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
-    },
-    {
       "from": "tests/checks/readme-manual-commands.test.mjs",
       "to": "tests/checks/repo/readme-manual-commands.test.ts",
-      "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
-    },
-    {
-      "from": "tests/checks/release-anchor.test.mjs",
-      "to": "tests/checks/repo/release-anchor.test.ts",
       "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
     },
     {
@@ -1667,11 +952,6 @@
       "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
     },
     {
-      "from": "tests/checks/smoke-assets.test.mjs",
-      "to": "tests/checks/test-infra/smoke-assets.test.ts",
-      "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
-    },
-    {
       "from": "tests/checks/smoke-child-paths.test.mjs",
       "to": "tests/checks/repo/smoke-child-paths.test.ts",
       "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
@@ -1679,11 +959,6 @@
     {
       "from": "tests/checks/smoke-contract.test.mjs",
       "to": "tests/checks/shared/smoke-contract.test.ts",
-      "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
-    },
-    {
-      "from": "tests/checks/smoke-cost-budget.test.mjs",
-      "to": "tests/checks/test-infra/smoke-cost-budget.test.ts",
       "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
     },
     {
@@ -1697,48 +972,8 @@
       "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
     },
     {
-      "from": "tests/checks/smoke-lane.test.mjs",
-      "to": "tests/checks/repo/smoke-lane.test.ts",
-      "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
-    },
-    {
       "from": "tests/checks/smoke-oracle-surface.test.mjs",
       "to": "tests/checks/test-infra/smoke-oracle-surface.test.ts",
-      "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
-    },
-    {
-      "from": "tests/checks/smoke-registry.test.mjs",
-      "to": "tests/checks/test-infra/smoke-registry.test.ts",
-      "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
-    },
-    {
-      "from": "tests/checks/snapshot-readonly.test.mjs",
-      "to": "tests/checks/harness/snapshot-readonly.test.ts",
-      "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
-    },
-    {
-      "from": "tests/checks/staged-change-pairing.test.mjs",
-      "to": "tests/checks/repo/staged-change-pairing.test.ts",
-      "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
-    },
-    {
-      "from": "tests/checks/test-index.test.mjs",
-      "to": "tests/checks/test-infra/test-index.test.ts",
-      "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
-    },
-    {
-      "from": "tests/checks/test-lanes.test.mjs",
-      "to": "tests/checks/shared/test-lanes.test.ts",
-      "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
-    },
-    {
-      "from": "tests/checks/test-owner-mirror.test.mjs",
-      "to": "tests/checks/shared/test-owner-mirror.test.ts",
-      "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
-    },
-    {
-      "from": "tests/checks/test-placement.test.mjs",
-      "to": "tests/checks/repo/test-placement.test.ts",
       "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
     },
     {
@@ -1772,16 +1007,6 @@
       "reason": "2026-11-21 不再修：迁暂停池（用户直派；不制造修复证据）"
     },
     {
-      "from": "_backlog/bugs/BUG-323-start-lock-future-timestamp-blocks.md",
-      "to": "_backlog/_archived/suspended_bugs/BUG-323-start-lock-future-timestamp-blocks.md",
-      "reason": "2026-11-21 不再修：迁暂停池（用户直派；不制造修复证据）"
-    },
-    {
-      "from": "_backlog/bugs/BUG-324-start-lock-10min-steals-long-boot.md",
-      "to": "_backlog/_archived/suspended_bugs/BUG-324-start-lock-10min-steals-long-boot.md",
-      "reason": "2026-11-21 不再修：迁暂停池（用户直派；不制造修复证据）"
-    },
-    {
       "from": "_backlog/bugs/BUG-325-start-lock-release-removes-new-owner.md",
       "to": "_backlog/_archived/suspended_bugs/BUG-325-start-lock-release-removes-new-owner.md",
       "reason": "2026-11-21 不再修：迁暂停池（用户直派；不制造修复证据）"
@@ -1792,18 +1017,8 @@
       "reason": "2026-11-21 不再修：迁暂停池（用户直派；不制造修复证据）"
     },
     {
-      "from": "_backlog/bugs/BUG-331-start-lock-owner-write-failure-leaks.md",
-      "to": "_backlog/_archived/suspended_bugs/BUG-331-start-lock-owner-write-failure-leaks.md",
-      "reason": "2026-11-21 不再修：迁暂停池（用户直派；不制造修复证据）"
-    },
-    {
       "from": "_backlog/bugs/BUG-332-start-lock-no-pid-liveness.md",
       "to": "_backlog/_archived/suspended_bugs/BUG-332-start-lock-no-pid-liveness.md",
-      "reason": "2026-11-21 不再修：迁暂停池（用户直派；不制造修复证据）"
-    },
-    {
-      "from": "_backlog/bugs/BUG-337-boot-run-port-invalid.md",
-      "to": "_backlog/_archived/suspended_bugs/BUG-337-boot-run-port-invalid.md",
       "reason": "2026-11-21 不再修：迁暂停池（用户直派；不制造修复证据）"
     },
     {
@@ -1817,43 +1032,8 @@
       "reason": "2026-11-21 已由 BUG-313 修复；迁暂停池（用户直派）"
     },
     {
-      "from": "_backlog/bugs/BUG-327-probe-cache-mcp-read-write-key-mismatch.md",
-      "to": "_backlog/_archived/fixed_bugs/BUG-327-probe-cache-mcp-read-write-key-mismatch.md",
-      "reason": "2026-11-21 已修归档"
-    },
-    {
-      "from": "_backlog/bugs/BUG-333-run-driver-port-nan.md",
-      "to": "_backlog/_archived/fixed_bugs/BUG-333-run-driver-port-nan.md",
-      "reason": "2026-11-21 已修归档"
-    },
-    {
-      "from": "_backlog/bugs/BUG-334-cold-start-port-env-nan.md",
-      "to": "_backlog/_archived/fixed_bugs/BUG-334-cold-start-port-env-nan.md",
-      "reason": "2026-11-21 已修归档"
-    },
-    {
-      "from": "_backlog/bugs/BUG-335-snapshot-port-nan.md",
-      "to": "_backlog/_archived/fixed_bugs/BUG-335-snapshot-port-nan.md",
-      "reason": "2026-11-21 已修归档"
-    },
-    {
-      "from": "_backlog/bugs/BUG-336-client-load-port-nan.md",
-      "to": "_backlog/_archived/fixed_bugs/BUG-336-client-load-port-nan.md",
-      "reason": "2026-11-21 已修归档"
-    },
-    {
       "from": "_backlog/bugs/BUG-328-plan-snapshot-same-text-only.md",
       "to": "_backlog/_archived/fixed_bugs/BUG-328-plan-snapshot-same-text-only.md",
-      "reason": "2026-11-21 已修归档"
-    },
-    {
-      "from": "_backlog/bugs/BUG-329-threshold-critical-scope-null.md",
-      "to": "_backlog/_archived/fixed_bugs/BUG-329-threshold-critical-scope-null.md",
-      "reason": "2026-11-21 已修归档"
-    },
-    {
-      "from": "_backlog/bugs/BUG-338-pick-free-port-toctou.md",
-      "to": "_backlog/_archived/fixed_bugs/BUG-338-pick-free-port-toctou.md",
       "reason": "2026-11-21 已修归档"
     },
     {
@@ -1927,11 +1107,6 @@
       "reason": "2026-11-27 docs/ 对齐 DSH 统一 16 文件核心骨架（去数字前缀 + 三分区）"
     },
     {
-      "from": "docs/design/70-content-organization.md",
-      "to": "docs/contracts/presets.md",
-      "reason": "2026-11-27 docs/ 对齐 DSH 统一 16 文件核心骨架（去数字前缀 + 三分区）"
-    },
-    {
       "from": "docs/guides/60-dev-loop.md",
       "to": "docs/guides/dev-loop.md",
       "reason": "2026-11-27 docs/ 对齐 DSH 统一 16 文件核心骨架（去数字前缀 + 三分区）"
@@ -1944,11 +1119,6 @@
     {
       "from": "docs/guides/62-plugin-authoring.md",
       "to": "docs/guides/plugin-authoring.md",
-      "reason": "2026-11-27 docs/ 对齐 DSH 统一 16 文件核心骨架（去数字前缀 + 三分区）"
-    },
-    {
-      "from": "docs/guides/63-git-boundary.md",
-      "to": "docs/contracts/git-boundary.md",
       "reason": "2026-11-27 docs/ 对齐 DSH 统一 16 文件核心骨架（去数字前缀 + 三分区）"
     },
     {
@@ -1982,11 +1152,6 @@
       "reason": "2026-11-27 docs/ 对齐 DSH 统一 16 文件核心骨架（design/ 目录拆分为 architecture.md + contracts/ + policy.md，统一由 docs/README.md 索引）"
     },
     {
-      "from": "packages/deep-research-pack/src/client/research-config/LegacyManagementPane.tsx",
-      "to": "packages/deep-research-pack/src/client/ResearchConfigTab.tsx",
-      "reason": "2026-11-28 R0 收口：退役 COMPACT=false 旧四区管理回滚分支，管理入口统一收敛至全局 ResearchHubPanel"
-    },
-    {
       "from": "checks/smoke/client-load-final.support.mjs",
       "to": "checks/smoke/client-load.entry.ts",
       "reason": "2026-11-29 D60 第二轮瘦身：终稿逻辑/坏回执下沉至 cockpit-truth-matrix.spec 与 remote-stream-cockpit.spec，真 CSS 滚动口与全屏精读台并入薄 client-load.entry"
@@ -2002,64 +1167,9 @@
       "reason": "2026-11-29 R4 减法合并：消除对相同 5 份安装文档的双重读盘，合并发布版本口径校验进 install-copies.test.mjs"
     },
     {
-      "from": "notes/implemented/testing/2026-11-27-cockpit-ux-ui-full-verification.md",
-      "to": "notes/archived/testing/2026-11-27-cockpit-ux-ui-full-verification.md",
-      "reason": "2026-11-30 C5 归档批次：交付报告型 Note 移入冻结层；冻结层出处链经账本解析"
-    },
-    {
-      "from": "notes/implemented/testing/2026-11-27-cockpit-ux-ui-deep-blindspots-verification.md",
-      "to": "notes/archived/testing/2026-11-27-cockpit-ux-ui-deep-blindspots-verification.md",
-      "reason": "2026-11-30 C5 归档批次：交付报告型 Note 移入冻结层；冻结层出处链经账本解析"
-    },
-    {
-      "from": "notes/implemented/testing/2026-11-27-cockpit-ux-ui-round3-verification.md",
-      "to": "notes/archived/testing/2026-11-27-cockpit-ux-ui-round3-verification.md",
-      "reason": "2026-11-30 C5 归档批次：交付报告型 Note 移入冻结层；冻结层出处链经账本解析"
-    },
-    {
-      "from": "notes/implemented/bug-fix/2026-11-27-cockpit-ux-ui-audit-fixes.md",
-      "to": "notes/archived/bug-fix/2026-11-27-cockpit-ux-ui-audit-fixes.md",
-      "reason": "2026-11-30 C5 归档批次：交付报告型 Note 移入冻结层；冻结层出处链经账本解析"
-    },
-    {
-      "from": "notes/implemented/bug-fix/2026-11-27-cockpit-ux-ui-blindspots-fixes.md",
-      "to": "notes/archived/bug-fix/2026-11-27-cockpit-ux-ui-blindspots-fixes.md",
-      "reason": "2026-11-30 C5 归档批次：交付报告型 Note 移入冻结层；冻结层出处链经账本解析"
-    },
-    {
-      "from": "notes/implemented/bug-fix/2026-11-27-cockpit-ux-ui-round3-fixes.md",
-      "to": "notes/archived/bug-fix/2026-11-27-cockpit-ux-ui-round3-fixes.md",
-      "reason": "2026-11-30 C5 归档批次：交付报告型 Note 移入冻结层；冻结层出处链经账本解析"
-    },
-    {
-      "from": "notes/implemented/bug-fix/2026-11-28-cockpit-wire-contracts-and-ux-fixes.md",
-      "to": "notes/archived/bug-fix/2026-11-28-cockpit-wire-contracts-and-ux-fixes.md",
-      "reason": "2026-11-30 C5 归档批次：交付报告型 Note 移入冻结层；冻结层出处链经账本解析"
-    },
-    {
-      "from": "notes/implemented/bug-fix/2026-11-21-bug-stack-repair.md",
-      "to": "notes/archived/bug-fix/2026-11-21-bug-stack-repair.md",
-      "reason": "2026-11-30 C5 归档批次：交付报告型 Note 移入冻结层；冻结层出处链经账本解析"
-    },
-    {
-      "from": "scripts/smoke/data.entry.mjs",
-      "to": "checks/smoke/lifecycle.entry.ts",
-      "reason": "2026-11-29 D60 round 3：data.entry 吸收进 lifecycle.entry（a8f051a8）；notes 现在时段路径合同（doc-paths 查簿）补登"
-    },
-    {
-      "from": "checks/smoke/data.entry.mjs",
-      "to": "checks/smoke/lifecycle.entry.ts",
-      "reason": "2026-11-29 D60 round 3：data.entry 吸收进 lifecycle.entry（a8f051a8）；notes 现在时段路径合同（doc-paths 查簿）补登"
-    },
-    {
       "from": "runtime/README.md",
       "to": "docs/contracts/runtime-layout.md",
       "reason": "2026-12-03 runtime 治理：runtime/ 改为纯 gitignore 零 tracked 文件，契约正本迁至 docs/contracts/runtime-layout.md"
-    },
-    {
-      "from": "notes/implemented/feature/2026-10-23-rerun-triage-layer.md",
-      "to": "notes/archived/feature/2026-10-23-rerun-triage-layer.md",
-      "reason": "2026-12-03 归档批次：已由 docs/ 与 presets/ 完整承接，冻结层出处链经账本解析"
     },
     {
       "from": "notes/implemented/process/2026-11-01-plugin-lifecycle-conformance.md",
@@ -2067,34 +1177,9 @@
       "reason": "2026-12-03 归档批次：已由 docs/contracts/release.md、README 与 verify 门禁完整承接，冻结层出处链经账本解析"
     },
     {
-      "from": "notes/implemented/bug-fix/2026-11-11-team-subagent-contract.md",
-      "to": "notes/archived/bug-fix/2026-11-11-team-subagent-contract.md",
-      "reason": "2026-12-03 归档批次：已由 presets/lead/skills/team-assembly、docs 与 presets.spec 完整承接，冻结层出处链经账本解析"
-    },
-    {
-      "from": "notes/implemented/testing/2026-11-11-test-asset-coverage.md",
-      "to": "notes/archived/testing/2026-11-11-test-asset-coverage.md",
-      "reason": "2026-12-03 归档批次：已由 tests/pack 与 docs/testing.md 完整承接，冻结层出处链经账本解析"
-    },
-    {
       "from": "notes/implemented/architecture/2026-11-15-pack-src-test-mirror.md",
       "to": "notes/archived/architecture/2026-11-15-pack-src-test-mirror.md",
       "reason": "2026-12-03 归档批次：已由 tests/checks/shared/pack-mirror.test.mjs 完整承接，冻结层出处链经账本解析"
-    },
-    {
-      "from": "notes/implemented/testing/2026-11-18-gate-self-test-scope.md",
-      "to": "notes/archived/testing/2026-11-18-gate-self-test-scope.md",
-      "reason": "2026-12-03 归档批次：已由 checks/smoke/gates.e2e.mjs 与 docs/guides/dev-loop.md 完整承接，冻结层出处链经账本解析"
-    },
-    {
-      "from": "notes/implemented/testing/2026-11-28-native-observability-and-run-trajectory-probe.md",
-      "to": "notes/archived/testing/2026-11-28-native-observability-and-run-trajectory-probe.md",
-      "reason": "2026-12-03 归档批次：已由 probes/analyze/run-trajectory.mjs、docs/guides/probe-playbook.md 与宿主日志完整承接，冻结层出处链经账本解析"
-    },
-    {
-      "from": "notes/implemented/process/2026-11-30-notes-align-with-dsh.md",
-      "to": "notes/archived/process/2026-11-30-notes-align-with-dsh.md",
-      "reason": "2026-12-03 归档批次：已由 notes/README.md 与 c-notes 门禁完整承接，冻结层出处链经账本解析"
     },
     {
       "from": "docs/decisions.md",
@@ -2137,24 +1222,9 @@
       "reason": "2026-12-06 V5.5 随 ResearchConfigTab 一并退役，配置/偏好聚合收归 ResearchHubPanel + DefaultsStore"
     },
     {
-      "from": "packages/deep-research-pack/src/client/research-config/config-model.ts",
-      "to": "packages/deep-research-pack/src/client/ResearchHubPanel.tsx",
-      "reason": "2026-12-06 V5.5 随 ResearchConfigTab 一并退役"
-    },
-    {
-      "from": "packages/deep-research-pack/src/client/research-config/section-labels.ts",
-      "to": "packages/deep-research-pack/src/client/MethodLibraryView.tsx",
-      "reason": "2026-12-06 V5.5 随 ResearchConfigTab 一并退役，四字段标签渲染归 MethodLibraryView"
-    },
-    {
       "from": "tests/cockpit/client/research-config-source.spec.mjs",
       "to": "tests/cockpit/shared/v55-studio-contracts.spec.ts",
       "reason": "2026-12-06 V5.5 ResearchConfigTab 退役，退役不变量与 Hub 替代守卫迁入 shared/v55-studio-contracts.spec.mjs"
-    },
-    {
-      "from": "tests/cockpit/client/research-config/config-feed-behavior.spec.mjs",
-      "to": "tests/cockpit/shared/v55-studio-contracts.spec.ts",
-      "reason": "2026-12-06 V5.5 ResearchConfigTab/useConfigFeed 退役，退役不变量与等价守卫迁入 shared/v55-studio-contracts.spec.mjs"
     },
     {
       "from": "tests/cockpit/client/research-config/config-feed-poll.spec.mjs",
@@ -2167,43 +1237,8 @@
       "reason": "2026-12-06 V5.5 useConfigFeed 退役，退役不变量与等价守卫迁入 shared/v55-studio-contracts.spec.mjs"
     },
     {
-      "from": "packages/deep-research-pack/src/client/BrandMark.module.css",
-      "to": "packages/deep-research-pack/src/client/contract/BrandMark.module.css",
-      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
-    },
-    {
       "from": "packages/deep-research-pack/src/client/BrandMark.tsx",
       "to": "packages/deep-research-pack/src/client/contract/BrandMark.tsx",
-      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
-    },
-    {
-      "from": "packages/deep-research-pack/src/client/builtin-display.ts",
-      "to": "packages/deep-research-pack/src/client/contract/builtin-display.ts",
-      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
-    },
-    {
-      "from": "packages/deep-research-pack/src/client/coach-sessions.ts",
-      "to": "packages/deep-research-pack/src/client/contract/coach-sessions.ts",
-      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
-    },
-    {
-      "from": "packages/deep-research-pack/src/client/cross-panel-state.ts",
-      "to": "packages/deep-research-pack/src/client/contract/cross-panel-state.ts",
-      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
-    },
-    {
-      "from": "packages/deep-research-pack/src/client/css-modules.d.ts",
-      "to": "packages/deep-research-pack/src/client/contract/css-modules.d.ts",
-      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
-    },
-    {
-      "from": "packages/deep-research-pack/src/client/delivery-watch.ts",
-      "to": "packages/deep-research-pack/src/client/contract/delivery-watch.ts",
-      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
-    },
-    {
-      "from": "packages/deep-research-pack/src/client/directory-browse.ts",
-      "to": "packages/deep-research-pack/src/client/contract/directory-browse.ts",
       "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
     },
     {
@@ -2217,18 +1252,8 @@
       "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
     },
     {
-      "from": "packages/deep-research-pack/src/client/lead-prompt.ts",
-      "to": "packages/deep-research-pack/src/client/contract/lead-prompt.ts",
-      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
-    },
-    {
       "from": "packages/deep-research-pack/src/client/research-final/prefill.ts",
       "to": "packages/deep-research-pack/src/client/contract/prefill.ts",
-      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
-    },
-    {
-      "from": "packages/deep-research-pack/src/client/research-status/types.ts",
-      "to": "packages/deep-research-pack/src/client/contract/status-types.ts",
       "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
     },
     {
@@ -2237,28 +1262,8 @@
       "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
     },
     {
-      "from": "packages/deep-research-pack/src/client/run-source-browser.ts",
-      "to": "packages/deep-research-pack/src/client/contract/run-source-browser.ts",
-      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
-    },
-    {
-      "from": "packages/deep-research-pack/src/client/session-follow.ts",
-      "to": "packages/deep-research-pack/src/client/contract/session-follow.ts",
-      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
-    },
-    {
-      "from": "packages/deep-research-pack/src/client/session-observation.ts",
-      "to": "packages/deep-research-pack/src/client/contract/session-observation.ts",
-      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
-    },
-    {
       "from": "packages/deep-research-pack/src/client/session-start-ownership.ts",
       "to": "packages/deep-research-pack/src/client/contract/session-start-ownership.ts",
-      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
-    },
-    {
-      "from": "packages/deep-research-pack/src/client/session-stream-store.ts",
-      "to": "packages/deep-research-pack/src/client/contract/session-stream-store.ts",
       "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
     },
     {
@@ -2277,18 +1282,8 @@
       "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
     },
     {
-      "from": "packages/deep-research-pack/src/client/workspace-boot.ts",
-      "to": "packages/deep-research-pack/src/client/contract/workspace-boot.ts",
-      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
-    },
-    {
       "from": "packages/deep-research-pack/src/client/workspace-files.ts",
       "to": "packages/deep-research-pack/src/client/contract/workspace-files.ts",
-      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
-    },
-    {
-      "from": "packages/deep-research-pack/src/client/MethodLibraryToolCard.module.css",
-      "to": "packages/deep-research-pack/src/client/method-library/MethodLibraryToolCard.module.css",
       "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
     },
     {
@@ -2317,28 +1312,8 @@
       "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
     },
     {
-      "from": "packages/deep-research-pack/src/client/ResearchGuideTab.module.css",
-      "to": "packages/deep-research-pack/src/client/research-status/ResearchGuideTab.module.css",
-      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
-    },
-    {
-      "from": "packages/deep-research-pack/src/client/ResearchGuideTab.tsx",
-      "to": "packages/deep-research-pack/src/client/research-status/ResearchGuideTab.tsx",
-      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
-    },
-    {
-      "from": "packages/deep-research-pack/src/client/ResearchHeaderPill.module.css",
-      "to": "packages/deep-research-pack/src/client/research-status/ResearchHeaderPill.module.css",
-      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
-    },
-    {
       "from": "packages/deep-research-pack/src/client/ResearchHeaderPill.tsx",
       "to": "packages/deep-research-pack/src/client/research-status/ResearchHeaderPill.tsx",
-      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
-    },
-    {
-      "from": "packages/deep-research-pack/src/client/ResearchMilestoneCard.module.css",
-      "to": "packages/deep-research-pack/src/client/research-status/ResearchMilestoneCard.module.css",
       "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
     },
     {
@@ -2352,11 +1327,6 @@
       "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
     },
     {
-      "from": "packages/deep-research-pack/src/client/ResearchToolCard.module.css",
-      "to": "packages/deep-research-pack/src/client/research-status/ResearchToolCard.module.css",
-      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
-    },
-    {
       "from": "packages/deep-research-pack/src/client/ResearchToolCard.tsx",
       "to": "packages/deep-research-pack/src/client/research-status/ResearchToolCard.tsx",
       "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
@@ -2364,11 +1334,6 @@
     {
       "from": "packages/deep-research-pack/src/client/research-turn.ts",
       "to": "packages/deep-research-pack/src/client/research-status/research-turn.ts",
-      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
-    },
-    {
-      "from": "packages/deep-research-pack/src/client/ResearchEvidenceTab.module.css",
-      "to": "packages/deep-research-pack/src/client/research-evidence/ResearchEvidenceTab.module.css",
       "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
     },
     {
@@ -2382,18 +1347,8 @@
       "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
     },
     {
-      "from": "packages/deep-research-pack/src/client/ResearchSessionRow.module.css",
-      "to": "packages/deep-research-pack/src/client/sidebar/ResearchSessionRow.module.css",
-      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
-    },
-    {
       "from": "packages/deep-research-pack/src/client/ResearchSessionRow.tsx",
       "to": "packages/deep-research-pack/src/client/sidebar/ResearchSessionRow.tsx",
-      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
-    },
-    {
-      "from": "packages/deep-research-pack/src/client/ResearchSidebarBrowser.module.css",
-      "to": "packages/deep-research-pack/src/client/sidebar/ResearchSidebarBrowser.module.css",
       "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
     },
     {
@@ -2442,48 +1397,8 @@
       "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
     },
     {
-      "from": "packages/deep-research-pack/src/client/DirectoryBrowseDialog.module.css",
-      "to": "packages/deep-research-pack/src/client/start-and-chrome/DirectoryBrowseDialog.module.css",
-      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
-    },
-    {
-      "from": "packages/deep-research-pack/src/client/DirectoryBrowseDialog.tsx",
-      "to": "packages/deep-research-pack/src/client/start-and-chrome/DirectoryBrowseDialog.tsx",
-      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
-    },
-    {
-      "from": "packages/deep-research-pack/src/client/HeroResearchOptions.module.css",
-      "to": "packages/deep-research-pack/src/client/start-and-chrome/HeroResearchOptions.module.css",
-      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
-    },
-    {
-      "from": "packages/deep-research-pack/src/client/HeroResearchOptions.tsx",
-      "to": "packages/deep-research-pack/src/client/start-and-chrome/HeroResearchOptions.tsx",
-      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
-    },
-    {
-      "from": "packages/deep-research-pack/src/client/NonLeadHeaderBadge.module.css",
-      "to": "packages/deep-research-pack/src/client/start-and-chrome/NonLeadHeaderBadge.module.css",
-      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
-    },
-    {
-      "from": "packages/deep-research-pack/src/client/NonLeadHeaderBadge.tsx",
-      "to": "packages/deep-research-pack/src/client/start-and-chrome/NonLeadHeaderBadge.tsx",
-      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
-    },
-    {
-      "from": "packages/deep-research-pack/src/client/StartCard.module.css",
-      "to": "packages/deep-research-pack/src/client/start-and-chrome/StartCard.module.css",
-      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
-    },
-    {
       "from": "packages/deep-research-pack/src/client/StartCard.tsx",
       "to": "packages/deep-research-pack/src/client/start-and-chrome/StartCard.tsx",
-      "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
-    },
-    {
-      "from": "packages/deep-research-pack/src/client/directory-browse-wiring.ts",
-      "to": "packages/deep-research-pack/src/client/start-and-chrome/directory-browse-wiring.ts",
       "reason": "2026-12-07 ts-01 Commit 3A：src/client 三层域拓扑归位（contract / 9 domain 目录）"
     },
     {
@@ -2517,28 +1432,8 @@
       "reason": "2026-12-07 ts-01 Slice 4：SemVer 子集迁入 src/lib/shared/（Node 可擦除 TS）"
     },
     {
-      "from": "packages/deep-research-pack/scripts/lib/credentials-status.mjs",
-      "to": "packages/deep-research-pack/src/doctor/credentials-status.ts",
-      "reason": "2026-12-07 ts-01 Slice 4：doctor 模块整体迁入 src/doctor/"
-    },
-    {
-      "from": "packages/deep-research-pack/scripts/lib/doctor-core.mjs",
-      "to": "packages/deep-research-pack/src/doctor/doctor-core.ts",
-      "reason": "2026-12-07 ts-01 Slice 4：doctor 模块整体迁入 src/doctor/"
-    },
-    {
-      "from": "packages/deep-research-pack/scripts/lib/dsh-home.mjs",
-      "to": "packages/deep-research-pack/src/doctor/dsh-home.ts",
-      "reason": "2026-12-07 ts-01 Slice 4：doctor 模块整体迁入 src/doctor/"
-    },
-    {
       "from": "packages/deep-research-pack/scripts/lib/install-anchor.mjs",
       "to": "packages/deep-research-pack/src/doctor/install-anchor.ts",
-      "reason": "2026-12-07 ts-01 Slice 4：doctor 模块整体迁入 src/doctor/"
-    },
-    {
-      "from": "packages/deep-research-pack/scripts/lib/profile-read.mjs",
-      "to": "packages/deep-research-pack/src/doctor/profile-read.ts",
       "reason": "2026-12-07 ts-01 Slice 4：doctor 模块整体迁入 src/doctor/"
     },
     {
@@ -2547,18 +1442,8 @@
       "reason": "2026-12-07 ts-01 Slice 4：doctor 模块整体迁入 src/doctor/"
     },
     {
-      "from": "packages/deep-research-pack/scripts/lib",
-      "to": "packages/deep-research-pack/src/doctor/doctor-core.ts",
-      "reason": "2026-12-07 ts-01 Slice 4：packages/deep-research-pack/scripts/lib 目录整树迁出并删除（代表入口 doctor-core.ts）"
-    },
-    {
       "from": "tests/contracts/markdown-mask-conformance.spec.mjs",
       "to": "tests/contracts/markdown-mask-conformance.spec.ts",
-      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
-    },
-    {
-      "from": "tests/contracts/methodology-mapping.spec.mjs",
-      "to": "tests/contracts/methodology-mapping.spec.ts",
       "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
     },
     {
@@ -2567,28 +1452,8 @@
       "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
     },
     {
-      "from": "tests/contracts/product-invariants.spec.mjs",
-      "to": "tests/contracts/product-invariants.spec.ts",
-      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
-    },
-    {
-      "from": "tests/contracts/rerun-triage-contract.spec.mjs",
-      "to": "tests/contracts/rerun-triage-contract.spec.ts",
-      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
-    },
-    {
       "from": "tests/contracts/run-bundle-charter.spec.mjs",
       "to": "tests/contracts/run-bundle-charter.spec.ts",
-      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
-    },
-    {
-      "from": "tests/contracts/session-fixture-corpus.spec.mjs",
-      "to": "tests/contracts/session-fixture-corpus.spec.ts",
-      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
-    },
-    {
-      "from": "tests/contracts/skill-parser-contract.spec.mjs",
-      "to": "tests/contracts/skill-parser-contract.spec.ts",
       "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
     },
     {
@@ -2597,43 +1462,13 @@
       "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
     },
     {
-      "from": "tests/fixtures/events.mjs",
-      "to": "tests/fixtures/events.ts",
-      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
-    },
-    {
       "from": "tests/pack/content/content-effect.spec.mjs",
       "to": "tests/pack/content/content-effect.spec.ts",
       "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
     },
     {
-      "from": "tests/pack/contract/content-coverage.spec.mjs",
-      "to": "tests/pack/contract/content-coverage.spec.ts",
-      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
-    },
-    {
       "from": "tests/pack/contract/content-disclosure.spec.mjs",
       "to": "tests/pack/contract/content-disclosure.spec.ts",
-      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
-    },
-    {
-      "from": "tests/pack/contract/content-injection.spec.mjs",
-      "to": "tests/pack/contract/content-injection.spec.ts",
-      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
-    },
-    {
-      "from": "tests/pack/contract/data-plane-invariants.spec.mjs",
-      "to": "tests/pack/contract/data-plane-invariants.spec.ts",
-      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
-    },
-    {
-      "from": "tests/pack/contract/export-shape.spec.mjs",
-      "to": "tests/pack/contract/export-shape.spec.ts",
-      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
-    },
-    {
-      "from": "tests/pack/contract/host-compat.spec.mjs",
-      "to": "tests/pack/contract/host-compat.spec.ts",
       "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
     },
     {
@@ -2647,18 +1482,8 @@
       "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
     },
     {
-      "from": "tests/pack/contract/host-title-state-machine.spec.mjs",
-      "to": "tests/pack/contract/host-title-state-machine.spec.ts",
-      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
-    },
-    {
       "from": "tests/pack/contract/host-tool-pipeline.spec.mjs",
       "to": "tests/pack/contract/host-tool-pipeline.spec.ts",
-      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
-    },
-    {
-      "from": "tests/pack/contract/lenses.spec.mjs",
-      "to": "tests/pack/contract/lenses.spec.ts",
       "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
     },
     {
@@ -2687,33 +1512,8 @@
       "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
     },
     {
-      "from": "tests/pack/contract/presets-wiring.spec.mjs",
-      "to": "tests/pack/contract/presets-wiring.spec.ts",
-      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
-    },
-    {
       "from": "tests/pack/contract/readme-bilingual.spec.mjs",
       "to": "tests/pack/contract/readme-bilingual.spec.ts",
-      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
-    },
-    {
-      "from": "tests/pack/contract/research-brief-contract.spec.mjs",
-      "to": "tests/pack/contract/research-brief-contract.spec.ts",
-      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
-    },
-    {
-      "from": "tests/pack/contract/role-consumer-matrix.spec.mjs",
-      "to": "tests/pack/contract/role-consumer-matrix.spec.ts",
-      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
-    },
-    {
-      "from": "tests/pack/contract/session-title-fallback.spec.mjs",
-      "to": "tests/pack/contract/session-title-fallback.spec.ts",
-      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
-    },
-    {
-      "from": "tests/pack/contract/src-lib-faces.spec.mjs",
-      "to": "tests/pack/contract/src-lib-faces.spec.ts",
       "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
     },
     {
@@ -2727,38 +1527,8 @@
       "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
     },
     {
-      "from": "tests/pack/contract/wave-contract.spec.mjs",
-      "to": "tests/pack/contract/wave-contract.spec.ts",
-      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
-    },
-    {
-      "from": "tests/pack/contract/wave-recipes.spec.mjs",
-      "to": "tests/pack/contract/wave-recipes.spec.ts",
-      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
-    },
-    {
-      "from": "tests/pack/contract/workers.spec.mjs",
-      "to": "tests/pack/contract/workers.spec.ts",
-      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
-    },
-    {
-      "from": "tests/pack/defaults/defaults-command.spec.mjs",
-      "to": "tests/pack/defaults/defaults-command.spec.ts",
-      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
-    },
-    {
-      "from": "tests/pack/defaults/defaults-effect.spec.mjs",
-      "to": "tests/pack/defaults/defaults-effect.spec.ts",
-      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
-    },
-    {
       "from": "tests/pack/defaults/research-defaults.spec.mjs",
       "to": "tests/pack/defaults/research-defaults.spec.ts",
-      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
-    },
-    {
-      "from": "tests/pack/fetch-fallback/fetch-fallback-credentials.spec.mjs",
-      "to": "tests/pack/fetch-fallback/fetch-fallback-credentials.spec.ts",
       "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
     },
     {
@@ -2767,43 +1537,13 @@
       "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
     },
     {
-      "from": "tests/pack/fetch-fallback/fetch-fallback.spec.mjs",
-      "to": "tests/pack/fetch-fallback/fetch-fallback.spec.ts",
-      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
-    },
-    {
       "from": "tests/pack/guards/guards-effect.spec.mjs",
       "to": "tests/pack/guards/guards-effect.spec.ts",
       "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
     },
     {
-      "from": "tests/pack/handbook-surface-helpers.mjs",
-      "to": "tests/pack/handbook-surface-helpers.ts",
-      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
-    },
-    {
       "from": "tests/pack/preset-helpers.mjs",
       "to": "tests/pack/preset-helpers.ts",
-      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
-    },
-    {
-      "from": "tests/pack/scripts/credentials-status.spec.mjs",
-      "to": "tests/pack/scripts/credentials-status.spec.ts",
-      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
-    },
-    {
-      "from": "tests/pack/scripts/doctor-core.spec.mjs",
-      "to": "tests/pack/scripts/doctor-core.spec.ts",
-      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
-    },
-    {
-      "from": "tests/pack/scripts/dsh-home.spec.mjs",
-      "to": "tests/pack/scripts/dsh-home.spec.ts",
-      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
-    },
-    {
-      "from": "tests/pack/scripts/install-anchor.spec.mjs",
-      "to": "tests/pack/scripts/install-anchor.spec.ts",
       "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
     },
     {
@@ -2817,16 +1557,6 @@
       "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
     },
     {
-      "from": "tests/pack/startup/startup-effect.spec.mjs",
-      "to": "tests/pack/startup/startup-effect.spec.ts",
-      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
-    },
-    {
-      "from": "tests/pack/startup/startup.spec.mjs",
-      "to": "tests/pack/startup/startup.spec.ts",
-      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
-    },
-    {
       "from": "tests/pack/template-files-helpers.mjs",
       "to": "tests/pack/template-files-helpers.ts",
       "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
@@ -2834,21 +1564,6 @@
     {
       "from": "tests/vendor/bundle-composition.vendor.spec.mjs",
       "to": "tests/vendor/bundle-composition.vendor.spec.ts",
-      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
-    },
-    {
-      "from": "tests/vendor/client-primitives.vendor.spec.mjs",
-      "to": "tests/vendor/client-primitives.vendor.spec.ts",
-      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
-    },
-    {
-      "from": "tests/vendor/config-volatile.vendor.spec.mjs",
-      "to": "tests/vendor/config-volatile.vendor.spec.ts",
-      "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
-    },
-    {
-      "from": "tests/vendor/export-shape.vendor.spec.mjs",
-      "to": "tests/vendor/export-shape.vendor.spec.ts",
       "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
     },
     {
@@ -2860,14 +1575,6 @@
       "from": "tests/vendor/slot-parity.vendor.spec.mjs",
       "to": "tests/vendor/slot-parity.vendor.spec.ts",
       "reason": "ts-02 Batch 2A: tests/vendor, tests/contracts, tests/pack, and tests/fixtures/events migrated from .mjs (node:test) to .ts (Vitest)"
-    },
-    {
-      "from": "tests/checks/analyze/evaluation-contract.test.mjs",
-      "to": "tests/checks/analyze/evaluation-contract.test.ts"
-    },
-    {
-      "from": "tests/checks/channel/profile-guard.test.mjs",
-      "to": "tests/checks/channel/profile-guard.test.ts"
     },
     {
       "from": "tests/checks/channel/rebuild-guard.test.mjs",
@@ -2882,34 +1589,6 @@
       "to": "tests/checks/harness/change-scope-route.test.ts"
     },
     {
-      "from": "tests/checks/harness/clean-room-policy.test.mjs",
-      "to": "tests/checks/harness/clean-room-policy.test.ts"
-    },
-    {
-      "from": "tests/checks/harness/probe-port-policy.test.mjs",
-      "to": "tests/checks/harness/probe-port-policy.test.ts"
-    },
-    {
-      "from": "tests/checks/harness/role-picker.test.mjs",
-      "to": "tests/checks/harness/role-picker.test.ts"
-    },
-    {
-      "from": "tests/checks/harness/snapshot-readonly.test.mjs",
-      "to": "tests/checks/harness/snapshot-readonly.test.ts"
-    },
-    {
-      "from": "tests/checks/harness/verify-gates.test.mjs",
-      "to": "tests/checks/harness/verify-gates.test.ts"
-    },
-    {
-      "from": "tests/checks/harness/write-boundary.test.mjs",
-      "to": "tests/checks/harness/write-boundary.test.ts"
-    },
-    {
-      "from": "tests/checks/repo/backlog-liveness.test.mjs",
-      "to": "tests/checks/repo/backlog-liveness.test.ts"
-    },
-    {
       "from": "tests/checks/repo/cjk-source.test.mjs",
       "to": "tests/checks/repo/cjk-source.test.ts"
     },
@@ -2918,32 +1597,8 @@
       "to": "tests/checks/repo/client-domain-graph.test.ts"
     },
     {
-      "from": "tests/checks/repo/client-effect-return.test.mjs",
-      "to": "tests/checks/repo/client-effect-return.test.ts"
-    },
-    {
-      "from": "tests/checks/repo/client-load-same-source.test.mjs",
-      "to": "tests/checks/repo/client-load-same-source.test.ts"
-    },
-    {
-      "from": "tests/checks/repo/doc-counts.test.mjs",
-      "to": "tests/checks/repo/doc-counts.test.ts"
-    },
-    {
-      "from": "tests/checks/repo/doc-prose-paths.test.mjs",
-      "to": "tests/checks/repo/doc-prose-paths.test.ts"
-    },
-    {
       "from": "tests/checks/repo/docs-consistency.test.mjs",
       "to": "tests/checks/repo/docs-consistency.test.ts"
-    },
-    {
-      "from": "tests/checks/repo/docs-reference.test.mjs",
-      "to": "tests/checks/repo/docs-reference.test.ts"
-    },
-    {
-      "from": "tests/checks/repo/escape-ledger.test.mjs",
-      "to": "tests/checks/repo/escape-ledger.test.ts"
     },
     {
       "from": "tests/checks/repo/export-jsdoc.test.mjs",
@@ -2954,28 +1609,12 @@
       "to": "tests/checks/repo/fix-evidence.test.ts"
     },
     {
-      "from": "tests/checks/repo/generated-artifacts.test.mjs",
-      "to": "tests/checks/repo/generated-artifacts.test.ts"
-    },
-    {
-      "from": "tests/checks/repo/hitl-answer-custom-order.test.mjs",
-      "to": "tests/checks/repo/hitl-answer-custom-order.test.ts"
-    },
-    {
       "from": "tests/checks/repo/install-copies.test.mjs",
       "to": "tests/checks/repo/install-copies.test.ts"
     },
     {
-      "from": "tests/checks/repo/isolation-preload.test.mjs",
-      "to": "tests/checks/repo/isolation-preload.test.ts"
-    },
-    {
       "from": "tests/checks/repo/language-discipline.test.mjs",
       "to": "tests/checks/repo/language-discipline.test.ts"
-    },
-    {
-      "from": "tests/checks/repo/navigability-contract.test.mjs",
-      "to": "tests/checks/repo/navigability-contract.test.ts"
     },
     {
       "from": "tests/checks/repo/no-unknown-casts.test.mjs",
@@ -2986,44 +1625,12 @@
       "to": "tests/checks/repo/no-unused-code.test.ts"
     },
     {
-      "from": "tests/checks/repo/note-owner.test.mjs",
-      "to": "tests/checks/repo/note-owner.test.ts"
-    },
-    {
-      "from": "tests/checks/repo/note-paths.test.mjs",
-      "to": "tests/checks/repo/note-paths.test.ts"
-    },
-    {
       "from": "tests/checks/repo/note-tree.test.mjs",
       "to": "tests/checks/repo/note-tree.test.ts"
     },
     {
-      "from": "tests/checks/repo/pack-deps.test.mjs",
-      "to": "tests/checks/repo/pack-deps.test.ts"
-    },
-    {
-      "from": "tests/checks/repo/publish-manifest.test.mjs",
-      "to": "tests/checks/repo/publish-manifest.test.ts"
-    },
-    {
-      "from": "tests/checks/repo/readme-manual-commands.test.mjs",
-      "to": "tests/checks/repo/readme-manual-commands.test.ts"
-    },
-    {
-      "from": "tests/checks/repo/redirect-ledger.test.mjs",
-      "to": "tests/checks/repo/redirect-ledger.test.ts"
-    },
-    {
       "from": "tests/checks/repo/release-anchor.test.mjs",
       "to": "tests/checks/repo/release-anchor.test.ts"
-    },
-    {
-      "from": "tests/checks/repo/script-file-size.test.mjs",
-      "to": "docs/contracts/code-discipline.md"
-    },
-    {
-      "from": "tests/checks/repo/scripts-typecheck.test.mjs",
-      "to": "tests/checks/repo/scripts-typecheck.test.ts"
     },
     {
       "from": "tests/checks/repo/semantic-guardrails.test.mjs",
@@ -3038,20 +1645,12 @@
       "to": "tests/checks/repo/smoke-child-paths.test.ts"
     },
     {
-      "from": "tests/checks/repo/smoke-lane.test.mjs",
-      "to": "tests/checks/repo/smoke-lane.test.ts"
-    },
-    {
       "from": "tests/checks/repo/staged-change-pairing.test.mjs",
       "to": "tests/checks/repo/staged-change-pairing.test.ts"
     },
     {
       "from": "tests/checks/repo/test-placement.test.mjs",
       "to": "tests/checks/repo/test-placement.test.ts"
-    },
-    {
-      "from": "tests/checks/repo/wide-suppress.test.mjs",
-      "to": "tests/checks/repo/wide-suppress.test.ts"
     },
     {
       "from": "tests/checks/shared/artifact-freshness.test.mjs",
@@ -3062,52 +1661,16 @@
       "to": "tests/checks/shared/boot-timer.test.ts"
     },
     {
-      "from": "tests/checks/shared/cli-entry.test.mjs",
-      "to": "tests/checks/shared/cli-entry.test.ts"
-    },
-    {
-      "from": "tests/checks/shared/cli-exit-contract.test.mjs",
-      "to": "tests/checks/shared/cli-exit-contract.test.ts"
-    },
-    {
-      "from": "tests/checks/shared/doc-surface-shapes.test.mjs",
-      "to": "tests/checks/shared/doc-surface-shapes.test.ts"
-    },
-    {
       "from": "tests/checks/shared/local-date-usage.test.mjs",
       "to": "tests/checks/shared/local-date-usage.test.ts"
-    },
-    {
-      "from": "tests/checks/shared/note-scan.test.mjs",
-      "to": "tests/checks/shared/note-scan.test.ts"
     },
     {
       "from": "tests/checks/shared/pack-mirror.test.mjs",
       "to": "tests/checks/shared/pack-mirror.test.ts"
     },
     {
-      "from": "tests/checks/shared/runtime-layout.test.mjs",
-      "to": "tests/checks/shared/runtime-layout.test.ts"
-    },
-    {
-      "from": "tests/checks/shared/skill-golden.test.mjs",
-      "to": "tests/checks/shared/skill-golden.test.ts"
-    },
-    {
       "from": "tests/checks/shared/smoke-contract.test.mjs",
       "to": "tests/checks/shared/smoke-contract.test.ts"
-    },
-    {
-      "from": "tests/checks/shared/test-lanes.test.mjs",
-      "to": "tests/checks/shared/test-lanes.test.ts"
-    },
-    {
-      "from": "tests/checks/shared/test-owner-mirror.test.mjs",
-      "to": "tests/checks/shared/test-owner-mirror.test.ts"
-    },
-    {
-      "from": "tests/checks/shared/web-ui-nav-bilingual.test.mjs",
-      "to": "tests/checks/shared/web-ui-nav-bilingual.test.ts"
     },
     {
       "from": "tests/checks/test-infra/asset-ledger.test.mjs",
@@ -3142,22 +1705,6 @@
       "to": "tests/checks/test-infra/model-workflow.test.ts"
     },
     {
-      "from": "tests/checks/test-infra/run-silent-core.test.mjs",
-      "to": "tests/checks/test-infra/run-silent-core.test.ts"
-    },
-    {
-      "from": "tests/checks/test-infra/smoke-assets.test.mjs",
-      "to": "tests/checks/test-infra/smoke-assets.test.ts"
-    },
-    {
-      "from": "tests/checks/test-infra/smoke-cost-budget.test.mjs",
-      "to": "tests/checks/test-infra/smoke-cost-budget.test.ts"
-    },
-    {
-      "from": "tests/checks/test-infra/smoke-imports.test.mjs",
-      "to": "tests/checks/test-infra/smoke-imports.test.ts"
-    },
-    {
       "from": "tests/checks/test-infra/smoke-oracle-surface.test.mjs",
       "to": "tests/checks/test-infra/smoke-oracle-surface.test.ts"
     },
@@ -3174,10 +1721,6 @@
       "to": "tests/checks/test-infra/test-surface.test.ts"
     },
     {
-      "from": "tests/checks/test-infra/workspace-parsers.test.mjs",
-      "to": "tests/checks/test-infra/workspace-parsers.test.ts"
-    },
-    {
       "from": "tests/cockpit/client-dom-helpers.mjs",
       "to": "tests/cockpit/client-dom-helpers.ts"
     },
@@ -3190,32 +1733,12 @@
       "to": "tests/cockpit/client/browser-plugin.spec.ts"
     },
     {
-      "from": "tests/cockpit/client/builtin-display.spec.mjs",
-      "to": "tests/cockpit/client/builtin-display.spec.ts"
-    },
-    {
-      "from": "tests/cockpit/client/coach-sessions.spec.mjs",
-      "to": "tests/cockpit/client/coach-sessions.spec.ts"
-    },
-    {
       "from": "tests/cockpit/client/cockpit-truth-matrix.spec.mjs",
       "to": "tests/cockpit/client/cockpit-truth-matrix.spec.ts"
     },
     {
-      "from": "tests/cockpit/client/cross-panel-state-machine.spec.mjs",
-      "to": "tests/cockpit/client/cross-panel-state-machine.spec.ts"
-    },
-    {
       "from": "tests/cockpit/client/defaults/defaults-panel-confirm.spec.mjs",
       "to": "tests/cockpit/client/defaults/defaults-panel-confirm.spec.ts"
-    },
-    {
-      "from": "tests/cockpit/client/defaults/defaults-store.spec.mjs",
-      "to": "tests/cockpit/client/defaults/defaults-store.spec.ts"
-    },
-    {
-      "from": "tests/cockpit/client/delivery-watch.spec.mjs",
-      "to": "tests/cockpit/client/delivery-watch.spec.ts"
     },
     {
       "from": "tests/cockpit/client/design-system-contracts.spec.mjs",
@@ -3230,10 +1753,6 @@
       "to": "tests/cockpit/client/final-studio-r2.spec.ts"
     },
     {
-      "from": "tests/cockpit/client/final-tab-patterns.spec.mjs",
-      "to": "tests/cockpit/client/final-tab-patterns.spec.ts"
-    },
-    {
       "from": "tests/cockpit/client/host-capability-matrix.spec.mjs",
       "to": "tests/cockpit/client/host-capability-matrix.spec.ts"
     },
@@ -3246,28 +1765,8 @@
       "to": "tests/cockpit/client/method-library/coach-panel.spec.ts"
     },
     {
-      "from": "tests/cockpit/client/method-library/locales.spec.mjs",
-      "to": "tests/cockpit/client/method-library/locales.spec.ts"
-    },
-    {
-      "from": "tests/cockpit/client/method-library/method-library-hooks.spec.mjs",
-      "to": "tests/cockpit/client/method-library/method-library-hooks.spec.ts"
-    },
-    {
-      "from": "tests/cockpit/client/method-library/method-library-model.spec.mjs",
-      "to": "tests/cockpit/client/method-library/method-library-model.spec.ts"
-    },
-    {
       "from": "tests/cockpit/client/method-library/method-library-queue.spec.mjs",
       "to": "tests/cockpit/client/method-library/method-library-queue.spec.ts"
-    },
-    {
-      "from": "tests/cockpit/client/method-library/method-library-selection.spec.mjs",
-      "to": "tests/cockpit/client/method-library/method-library-selection.spec.ts"
-    },
-    {
-      "from": "tests/cockpit/client/method-library/method-library-state-machine.spec.mjs",
-      "to": "tests/cockpit/client/method-library/method-library-state-machine.spec.ts"
     },
     {
       "from": "tests/cockpit/client/method-library/method-library-tool-card.spec.mjs",
@@ -3278,32 +1777,12 @@
       "to": "tests/cockpit/client/method-library/method-library-views.spec.ts"
     },
     {
-      "from": "tests/cockpit/client/preset-surface.spec.mjs",
-      "to": "tests/cockpit/client/preset-surface.spec.ts"
-    },
-    {
-      "from": "tests/cockpit/client/product-startup.spec.mjs",
-      "to": "tests/cockpit/client/product-startup.spec.ts"
-    },
-    {
-      "from": "tests/cockpit/client/remote-stream-cockpit.spec.mjs",
-      "to": "tests/cockpit/client/remote-stream-cockpit.spec.ts"
-    },
-    {
       "from": "tests/cockpit/client/research-bugs-640-656.spec.mjs",
       "to": "tests/cockpit/client/research-bugs-640-656.spec.ts"
     },
     {
       "from": "tests/cockpit/client/research-commands-shortcuts.spec.mjs",
       "to": "tests/cockpit/client/research-commands-shortcuts.spec.ts"
-    },
-    {
-      "from": "tests/cockpit/client/research-final/brief-view.spec.mjs",
-      "to": "tests/cockpit/client/research-final/brief-view.spec.ts"
-    },
-    {
-      "from": "tests/cockpit/client/research-final/final-loading-state-machine.spec.mjs",
-      "to": "tests/cockpit/client/research-final/final-loading-state-machine.spec.ts"
     },
     {
       "from": "tests/cockpit/client/research-final/final-studio-sub.spec.mjs",
@@ -3314,32 +1793,8 @@
       "to": "tests/cockpit/client/research-final/prefill.spec.ts"
     },
     {
-      "from": "tests/cockpit/client/research-graph/dag-map.spec.mjs",
-      "to": "tests/cockpit/client/research-graph/dag-map.spec.ts"
-    },
-    {
-      "from": "tests/cockpit/client/research-graph/graph-feed-behavior.spec.mjs",
-      "to": "tests/cockpit/client/research-graph/graph-feed-behavior.spec.ts"
-    },
-    {
-      "from": "tests/cockpit/client/research-graph/graph-notices.spec.mjs",
-      "to": "tests/cockpit/client/research-graph/graph-notices.spec.ts"
-    },
-    {
-      "from": "tests/cockpit/client/research-graph/graph-state.spec.mjs",
-      "to": "tests/cockpit/client/research-graph/graph-state.spec.ts"
-    },
-    {
-      "from": "tests/cockpit/client/research-graph/state-note.spec.mjs",
-      "to": "tests/cockpit/client/research-graph/state-note.spec.ts"
-    },
-    {
       "from": "tests/cockpit/client/research-hub-panel.spec.mjs",
       "to": "tests/cockpit/client/research-hub-panel.spec.ts"
-    },
-    {
-      "from": "tests/cockpit/client/research-session-row.spec.mjs",
-      "to": "tests/cockpit/client/research-session-row.spec.ts"
     },
     {
       "from": "tests/cockpit/client/research-sidebar.spec.mjs",
@@ -3350,18 +1805,6 @@
       "to": "tests/cockpit/client/research-status/protocol-radar.spec.ts"
     },
     {
-      "from": "tests/cockpit/client/research-status/radar-interactive.spec.mjs",
-      "to": "tests/cockpit/client/research-status/radar-interactive.spec.ts"
-    },
-    {
-      "from": "tests/cockpit/client/research-status/status-feed-behavior.spec.mjs",
-      "to": "tests/cockpit/client/research-status/status-feed-behavior.spec.ts"
-    },
-    {
-      "from": "tests/cockpit/client/research-status/status-state.spec.mjs",
-      "to": "tests/cockpit/client/research-status/status-state.spec.ts"
-    },
-    {
       "from": "tests/cockpit/client/research-tabs.spec.mjs",
       "to": "tests/cockpit/client/research-tabs.spec.ts"
     },
@@ -3370,88 +1813,20 @@
       "to": "tests/cockpit/client/research-turn.spec.ts"
     },
     {
-      "from": "tests/cockpit/client/run-source-browser.spec.mjs",
-      "to": "tests/cockpit/client/run-source-browser.spec.ts"
-    },
-    {
-      "from": "tests/cockpit/client/runs-view-ownership.spec.mjs",
-      "to": "tests/cockpit/client/runs-view-ownership.spec.ts"
-    },
-    {
-      "from": "tests/cockpit/client/session-follow.spec.mjs",
-      "to": "tests/cockpit/client/session-follow.spec.ts"
-    },
-    {
       "from": "tests/cockpit/client/session-stream-store.spec.mjs",
       "to": "tests/cockpit/client/session-stream-store.spec.ts"
-    },
-    {
-      "from": "tests/cockpit/client/start-card.spec.mjs",
-      "to": "tests/cockpit/client/start-card.spec.ts"
     },
     {
       "from": "tests/cockpit/client/tabs-fault-matrix.spec.mjs",
       "to": "tests/cockpit/client/tabs-fault-matrix.spec.ts"
     },
     {
-      "from": "tests/cockpit/client/workspace-boot.spec.mjs",
-      "to": "tests/cockpit/client/workspace-boot.spec.ts"
-    },
-    {
       "from": "tests/cockpit/client/workspace-files.spec.mjs",
       "to": "tests/cockpit/client/workspace-files.spec.ts"
     },
     {
-      "from": "tests/cockpit/lib/events/research-projection.spec.mjs",
-      "to": "tests/cockpit/lib/events/research-projection.spec.ts"
-    },
-    {
-      "from": "tests/cockpit/lib/events/research-references.spec.mjs",
-      "to": "tests/cockpit/lib/events/research-references.spec.ts"
-    },
-    {
-      "from": "tests/cockpit/lib/events/status-feed.spec.mjs",
-      "to": "tests/cockpit/lib/events/status-feed.spec.ts"
-    },
-    {
       "from": "tests/cockpit/lib/events/team-members.spec.mjs",
       "to": "tests/cockpit/lib/events/team-members.spec.ts"
-    },
-    {
-      "from": "tests/cockpit/lib/method-library/library-fold.spec.mjs",
-      "to": "tests/cockpit/lib/method-library/library-fold.spec.ts"
-    },
-    {
-      "from": "tests/cockpit/lib/method-library/library-heading-codec.spec.mjs",
-      "to": "tests/cockpit/lib/method-library/library-heading-codec.spec.ts"
-    },
-    {
-      "from": "tests/cockpit/lib/method-library/library-heading-consistency.spec.mjs",
-      "to": "tests/cockpit/lib/method-library/library-heading-consistency.spec.ts"
-    },
-    {
-      "from": "tests/cockpit/lib/method-library/method-draft.spec.mjs",
-      "to": "tests/cockpit/lib/method-library/method-draft.spec.ts"
-    },
-    {
-      "from": "tests/cockpit/lib/method-library/method-library-commands.spec.mjs",
-      "to": "tests/cockpit/lib/method-library/method-library-commands.spec.ts"
-    },
-    {
-      "from": "tests/cockpit/lib/method-library/method-library-events.spec.mjs",
-      "to": "tests/cockpit/lib/method-library/method-library-events.spec.ts"
-    },
-    {
-      "from": "tests/cockpit/lib/method-library/method-library-operation-state.spec.mjs",
-      "to": "tests/cockpit/lib/method-library/method-library-operation-state.spec.ts"
-    },
-    {
-      "from": "tests/cockpit/lib/method-library/method-library-read.spec.mjs",
-      "to": "tests/cockpit/lib/method-library/method-library-read.spec.ts"
-    },
-    {
-      "from": "tests/cockpit/lib/method-library/method-library-write.spec.mjs",
-      "to": "tests/cockpit/lib/method-library/method-library-write.spec.ts"
     },
     {
       "from": "tests/cockpit/lib/method-library/method-of-question.spec.mjs",
@@ -3462,244 +1837,56 @@
       "to": "tests/cockpit/lib/method-library/run-source-picker.spec.ts"
     },
     {
-      "from": "tests/cockpit/lib/plan/graph-model.spec.mjs",
-      "to": "tests/cockpit/lib/plan/graph-model.spec.ts"
-    },
-    {
-      "from": "tests/cockpit/lib/plan/plan-diff.spec.mjs",
-      "to": "tests/cockpit/lib/plan/plan-diff.spec.ts"
-    },
-    {
-      "from": "tests/cockpit/lib/plan/plan-graph.spec.mjs",
-      "to": "tests/cockpit/lib/plan/plan-graph.spec.ts"
-    },
-    {
       "from": "tests/cockpit/lib/plan/plan-index.spec.mjs",
       "to": "tests/cockpit/lib/plan/plan-index.spec.ts"
-    },
-    {
-      "from": "tests/cockpit/lib/plan/plan-mdast.spec.mjs",
-      "to": "tests/cockpit/lib/plan/plan-mdast.spec.ts"
-    },
-    {
-      "from": "tests/cockpit/lib/run/artifact-content.spec.mjs",
-      "to": "tests/cockpit/lib/run/artifact-content.spec.ts"
     },
     {
       "from": "tests/cockpit/lib/run/artifact-read.spec.mjs",
       "to": "tests/cockpit/lib/run/artifact-read.spec.ts"
     },
     {
-      "from": "tests/cockpit/lib/run/brief-deck.spec.mjs",
-      "to": "tests/cockpit/lib/run/brief-deck.spec.ts"
-    },
-    {
-      "from": "tests/cockpit/lib/run/brief-fold.spec.mjs",
-      "to": "tests/cockpit/lib/run/brief-fold.spec.ts"
-    },
-    {
-      "from": "tests/cockpit/lib/run/citation-linkify.spec.mjs",
-      "to": "tests/cockpit/lib/run/citation-linkify.spec.ts"
-    },
-    {
       "from": "tests/cockpit/lib/run/claims-verdicts.spec.mjs",
       "to": "tests/cockpit/lib/run/claims-verdicts.spec.ts"
-    },
-    {
-      "from": "tests/cockpit/lib/run/evidence-card.spec.mjs",
-      "to": "tests/cockpit/lib/run/evidence-card.spec.ts"
-    },
-    {
-      "from": "tests/cockpit/lib/run/evidence-matrix.spec.mjs",
-      "to": "tests/cockpit/lib/run/evidence-matrix.spec.ts"
-    },
-    {
-      "from": "tests/cockpit/lib/run/evidence-preview.spec.mjs",
-      "to": "tests/cockpit/lib/run/evidence-preview.spec.ts"
     },
     {
       "from": "tests/cockpit/lib/run/health.spec.mjs",
       "to": "tests/cockpit/lib/run/health.spec.ts"
     },
     {
-      "from": "tests/cockpit/lib/run/protocol-fold.spec.mjs",
-      "to": "tests/cockpit/lib/run/protocol-fold.spec.ts"
-    },
-    {
-      "from": "tests/cockpit/lib/run/receipt-fold.spec.mjs",
-      "to": "tests/cockpit/lib/run/receipt-fold.spec.ts"
-    },
-    {
-      "from": "tests/cockpit/lib/run/rerun-triage.spec.mjs",
-      "to": "tests/cockpit/lib/run/rerun-triage.spec.ts"
-    },
-    {
-      "from": "tests/cockpit/lib/run/run-property.spec.mjs",
-      "to": "tests/cockpit/lib/run/run-property.spec.ts"
-    },
-    {
-      "from": "tests/cockpit/lib/run/run-version.spec.mjs",
-      "to": "tests/cockpit/lib/run/run-version.spec.ts"
-    },
-    {
-      "from": "tests/cockpit/lib/run/showcase-fixture.spec.mjs",
-      "to": "tests/cockpit/lib/run/showcase-fixture.spec.ts"
-    },
-    {
-      "from": "tests/cockpit/lib/shared/error-detail.spec.mjs",
-      "to": "tests/cockpit/lib/shared/error-detail.spec.ts"
-    },
-    {
-      "from": "tests/cockpit/lib/shared/markdown-mask-diff.spec.mjs",
-      "to": "tests/cockpit/lib/shared/markdown-mask-diff.spec.ts"
-    },
-    {
-      "from": "tests/cockpit/lib/shared/method-presets.spec.mjs",
-      "to": "tests/cockpit/lib/shared/method-presets.spec.ts"
-    },
-    {
-      "from": "tests/cockpit/lib/shared/text-fold.spec.mjs",
-      "to": "tests/cockpit/lib/shared/text-fold.spec.ts"
-    },
-    {
       "from": "tests/cockpit/lib/shared/uuid.spec.mjs",
       "to": "tests/cockpit/lib/shared/uuid.spec.ts"
-    },
-    {
-      "from": "tests/cockpit/lib/workspace/research-defaults-property.spec.mjs",
-      "to": "tests/cockpit/lib/workspace/research-defaults-property.spec.ts"
-    },
-    {
-      "from": "tests/cockpit/lib/workspace/runs-catalog.spec.mjs",
-      "to": "tests/cockpit/lib/workspace/runs-catalog.spec.ts"
     },
     {
       "from": "tests/cockpit/lib/workspace/sidebar-partition.spec.mjs",
       "to": "tests/cockpit/lib/workspace/sidebar-partition.spec.ts"
     },
     {
-      "from": "tests/cockpit/lib/workspace/start-card.spec.mjs",
-      "to": "tests/cockpit/lib/workspace/start-card.spec.ts"
-    },
-    {
-      "from": "tests/cockpit/lib/workspace/workspace-title.spec.mjs",
-      "to": "tests/cockpit/lib/workspace/workspace-title.spec.ts"
-    },
-    {
-      "from": "tests/cockpit/shared/client-pure-logic.spec.mjs",
-      "to": "tests/cockpit/shared/client-pure-logic.spec.ts"
-    },
-    {
       "from": "tests/cockpit/shared/defaults-ui.spec.mjs",
       "to": "tests/cockpit/shared/defaults-ui.spec.ts"
-    },
-    {
-      "from": "tests/cockpit/shared/i18n.spec.mjs",
-      "to": "tests/cockpit/shared/i18n.spec.ts"
     },
     {
       "from": "tests/cockpit/shared/research-bugs-657-679.spec.mjs",
       "to": "tests/cockpit/shared/research-bugs-657-679.spec.ts"
     },
     {
-      "from": "tests/cockpit/shared/ui-perturbation-contract.spec.mjs",
-      "to": "tests/cockpit/shared/ui-perturbation-contract.spec.ts"
-    },
-    {
-      "from": "tests/cockpit/shared/v55-studio-contracts.spec.mjs",
-      "to": "tests/cockpit/shared/v55-studio-contracts.spec.ts"
-    },
-    {
-      "from": "tests/run/analyze/bundle-sessions.spec.mjs",
-      "to": "tests/run/analyze/bundle-sessions.spec.ts"
-    },
-    {
-      "from": "tests/run/analyze/first-attempt.spec.mjs",
-      "to": "tests/run/analyze/first-attempt.spec.ts"
-    },
-    {
       "from": "tests/run/analyze/live-incident-core.spec.mjs",
       "to": "tests/run/analyze/live-incident-core.spec.ts"
-    },
-    {
-      "from": "tests/run/analyze/provider-errors.spec.mjs",
-      "to": "tests/run/analyze/provider-errors.spec.ts"
     },
     {
       "from": "tests/run/analyze/run-dashboard.spec.mjs",
       "to": "tests/run/analyze/run-dashboard.spec.ts"
     },
     {
-      "from": "tests/run/analyze/run-inventory.spec.mjs",
-      "to": "tests/run/analyze/run-inventory.spec.ts"
-    },
-    {
       "from": "tests/run/analyze/run-trajectory.spec.mjs",
       "to": "tests/run/analyze/run-trajectory.spec.ts"
-    },
-    {
-      "from": "tests/run/analyze/scene-pack.spec.mjs",
-      "to": "tests/run/analyze/scene-pack.spec.ts"
-    },
-    {
-      "from": "tests/run/analyze/session-events.spec.mjs",
-      "to": "tests/run/analyze/session-events.spec.ts"
-    },
-    {
-      "from": "tests/run/analyze/session-replay.spec.mjs",
-      "to": "tests/run/analyze/session-replay.spec.ts"
-    },
-    {
-      "from": "tests/run/analyze/stream-diagnostics.spec.mjs",
-      "to": "tests/run/analyze/stream-diagnostics.spec.ts"
-    },
-    {
-      "from": "tests/run/analyze/unconsumed-evidence.spec.mjs",
-      "to": "tests/run/analyze/unconsumed-evidence.spec.ts"
-    },
-    {
-      "from": "tests/run/channel/ask-drive.spec.mjs",
-      "to": "tests/run/channel/ask-drive.spec.ts"
     },
     {
       "from": "tests/run/channel/channel-cache.spec.mjs",
       "to": "tests/run/channel/channel-cache.spec.ts"
     },
     {
-      "from": "tests/run/channel/dev-blackbox.spec.mjs",
-      "to": "tests/run/channel/dev-blackbox.spec.ts"
-    },
-    {
-      "from": "tests/run/channel/dev-tab-diag-client.spec.mjs",
-      "to": "tests/run/channel/dev-tab-diag-client.spec.ts"
-    },
-    {
-      "from": "tests/run/channel/dev-tab-diag-plugin.spec.mjs",
-      "to": "tests/run/channel/dev-tab-diag-plugin.spec.ts"
-    },
-    {
       "from": "tests/run/channel/env-credentials.spec.mjs",
       "to": "tests/run/channel/env-credentials.spec.ts"
-    },
-    {
-      "from": "tests/run/channel/hitl-fold.spec.mjs",
-      "to": "tests/run/channel/hitl-fold.spec.ts"
-    },
-    {
-      "from": "tests/run/channel/hitl-provenance.spec.mjs",
-      "to": "tests/run/channel/hitl-provenance.spec.ts"
-    },
-    {
-      "from": "tests/run/channel/hitl-signature-contract.spec.mjs",
-      "to": "tests/run/channel/hitl-signature-contract.spec.ts"
-    },
-    {
-      "from": "tests/run/channel/hitl1-intake-samples.spec.mjs",
-      "to": "tests/run/channel/hitl1-intake-samples.spec.ts"
-    },
-    {
-      "from": "tests/run/channel/inject-reconcile.spec.mjs",
-      "to": "tests/run/channel/inject-reconcile.spec.ts"
     },
     {
       "from": "tests/run/channel/mirror-sync.spec.mjs",
@@ -3710,104 +1897,16 @@
       "to": "tests/run/channel/profile-health.spec.ts"
     },
     {
-      "from": "tests/run/channel/resume-kickoff.spec.mjs",
-      "to": "tests/run/channel/resume-kickoff.spec.ts"
-    },
-    {
       "from": "tests/run/channel/run-driver-contract.spec.mjs",
       "to": "tests/run/channel/run-driver-contract.spec.ts"
-    },
-    {
-      "from": "tests/run/channel/run-e2e.spec.mjs",
-      "to": "tests/run/channel/run-e2e.spec.ts"
-    },
-    {
-      "from": "tests/run/channel/runtime-clean.spec.mjs",
-      "to": "tests/run/channel/runtime-clean.spec.ts"
-    },
-    {
-      "from": "tests/run/channel/session-lock-scan.spec.mjs",
-      "to": "tests/run/channel/session-lock-scan.spec.ts"
-    },
-    {
-      "from": "tests/run/channel/startup-hint.spec.mjs",
-      "to": "tests/run/channel/startup-hint.spec.ts"
-    },
-    {
-      "from": "tests/run/gates/acceptance-check.spec.mjs",
-      "to": "tests/run/gates/acceptance-check.spec.ts"
-    },
-    {
-      "from": "tests/run/gates/binding-trust.spec.mjs",
-      "to": "tests/run/gates/binding-trust.spec.ts"
-    },
-    {
-      "from": "tests/run/gates/bundle-bind.spec.mjs",
-      "to": "tests/run/gates/bundle-bind.spec.ts"
-    },
-    {
-      "from": "tests/run/gates/bundle-date-sanity.spec.mjs",
-      "to": "tests/run/gates/bundle-date-sanity.spec.ts"
-    },
-    {
-      "from": "tests/run/gates/bundle-scale-cross-check.spec.mjs",
-      "to": "tests/run/gates/bundle-scale-cross-check.spec.ts"
-    },
-    {
-      "from": "tests/run/gates/evidence-audit.spec.mjs",
-      "to": "tests/run/gates/evidence-audit.spec.ts"
     },
     {
       "from": "tests/run/gates/final-target.spec.mjs",
       "to": "tests/run/gates/final-target.spec.ts"
     },
     {
-      "from": "tests/run/gates/final-version.spec.mjs",
-      "to": "tests/run/gates/final-version.spec.ts"
-    },
-    {
       "from": "tests/run/gates/findings-contract.spec.mjs",
       "to": "tests/run/gates/findings-contract.spec.ts"
-    },
-    {
-      "from": "tests/run/gates/gate-cli-args.spec.mjs",
-      "to": "tests/run/gates/gate-cli-args.spec.ts"
-    },
-    {
-      "from": "tests/run/gates/node-gate-contracts.spec.mjs",
-      "to": "tests/run/gates/node-gate-contracts.spec.ts"
-    },
-    {
-      "from": "tests/run/gates/node-gate-delivery.spec.mjs",
-      "to": "tests/run/gates/node-gate-delivery.spec.ts"
-    },
-    {
-      "from": "tests/run/gates/node-gate-helpers.mjs",
-      "to": "tests/run/gates/node-gate-helpers.ts"
-    },
-    {
-      "from": "tests/run/gates/node-gate-leads.spec.mjs",
-      "to": "tests/run/gates/node-gate-leads.spec.ts"
-    },
-    {
-      "from": "tests/run/gates/node-gate-reader.spec.mjs",
-      "to": "tests/run/gates/node-gate-reader.spec.ts"
-    },
-    {
-      "from": "tests/run/gates/node-gate-session.spec.mjs",
-      "to": "tests/run/gates/node-gate-session.spec.ts"
-    },
-    {
-      "from": "tests/run/gates/node-gate-witness.spec.mjs",
-      "to": "tests/run/gates/node-gate-witness.spec.ts"
-    },
-    {
-      "from": "tests/run/gates/path-hygiene.spec.mjs",
-      "to": "tests/run/gates/path-hygiene.spec.ts"
-    },
-    {
-      "from": "tests/run/gates/plan-card.spec.mjs",
-      "to": "tests/run/gates/plan-card.spec.ts"
     },
     {
       "from": "tests/run/gates/plan-gate.spec.mjs",
@@ -3818,28 +1917,8 @@
       "to": "tests/run/gates/protocol-core.spec.ts"
     },
     {
-      "from": "tests/run/gates/provenance.spec.mjs",
-      "to": "tests/run/gates/provenance.spec.ts"
-    },
-    {
       "from": "tests/run/gates/readiness-declaration.spec.mjs",
       "to": "tests/run/gates/readiness-declaration.spec.ts"
-    },
-    {
-      "from": "tests/run/gates/review-contract.spec.mjs",
-      "to": "tests/run/gates/review-contract.spec.ts"
-    },
-    {
-      "from": "tests/run/gates/review-readiness-property.spec.mjs",
-      "to": "tests/run/gates/review-readiness-property.spec.ts"
-    },
-    {
-      "from": "tests/run/gates/review-readiness.spec.mjs",
-      "to": "tests/run/gates/review-readiness.spec.ts"
-    },
-    {
-      "from": "tests/run/gates/run-context-node.spec.mjs",
-      "to": "tests/run/gates/run-context-node.spec.ts"
     },
     {
       "from": "tests/run/gates/run-context.spec.mjs",
@@ -3854,52 +1933,24 @@
       "to": "tests/run/gates/schema-scan.spec.ts"
     },
     {
-      "from": "tests/run/gates/silent-zone-core.spec.mjs",
-      "to": "tests/run/gates/silent-zone-core.spec.ts"
-    },
-    {
-      "from": "tests/run/gates/strategy-core.spec.mjs",
-      "to": "tests/run/gates/strategy-core.spec.ts"
-    },
-    {
       "from": "tests/run/gates/text-encoding-equivalence.spec.mjs",
       "to": "tests/run/gates/text-encoding-equivalence.spec.ts"
-    },
-    {
-      "from": "tests/run/gates/topics-contract.spec.mjs",
-      "to": "tests/run/gates/topics-contract.spec.ts"
     },
     {
       "from": "tests/run/gates/topics-parsing.spec.mjs",
       "to": "tests/run/gates/topics-parsing.spec.ts"
     },
     {
-      "from": "tests/run/gates/verdict-audit-fixture.spec.mjs",
-      "to": "tests/run/gates/verdict-audit-fixture.spec.ts"
-    },
-    {
       "from": "tests/run/gates/verdict-audit.spec.mjs",
       "to": "tests/run/gates/verdict-audit.spec.ts"
-    },
-    {
-      "from": "tests/run/harness/browser-cache.spec.mjs",
-      "to": "tests/run/harness/browser-cache.spec.ts"
     },
     {
       "from": "tests/run/harness/browser-tripwire.spec.mjs",
       "to": "tests/run/harness/browser-tripwire.spec.ts"
     },
     {
-      "from": "tests/run/harness/client-load-select.spec.mjs",
-      "to": "tests/run/harness/client-load-select.spec.ts"
-    },
-    {
       "from": "tests/run/harness/crash-recovery-replay.spec.mjs",
       "to": "tests/run/harness/crash-recovery-replay.spec.ts"
-    },
-    {
-      "from": "tests/run/harness/exploratory-overlay.spec.mjs",
-      "to": "tests/run/harness/exploratory-overlay.spec.ts"
     },
     {
       "from": "tests/run/harness/gates-cli.spec.mjs",
@@ -3914,48 +1965,12 @@
       "to": "tests/run/harness/port-reclaim.spec.ts"
     },
     {
-      "from": "tests/run/harness/replay-fixtures.spec.mjs",
-      "to": "tests/run/harness/replay-fixtures.spec.ts"
-    },
-    {
-      "from": "tests/run/harness/replay-network-offline.spec.mjs",
-      "to": "tests/run/harness/replay-network-offline.spec.ts"
-    },
-    {
-      "from": "tests/run/harness/replay-pins.spec.mjs",
-      "to": "tests/run/harness/replay-pins.spec.ts"
-    },
-    {
-      "from": "tests/run/harness/replay-project.spec.mjs",
-      "to": "tests/run/harness/replay-project.spec.ts"
-    },
-    {
       "from": "tests/run/harness/replay-request.spec.mjs",
       "to": "tests/run/harness/replay-request.spec.ts"
     },
     {
-      "from": "tests/run/harness/replay-scene.spec.mjs",
-      "to": "tests/run/harness/replay-scene.spec.ts"
-    },
-    {
-      "from": "tests/run/harness/replay-workspace.spec.mjs",
-      "to": "tests/run/harness/replay-workspace.spec.ts"
-    },
-    {
-      "from": "tests/run/harness/run-accept-fixture.spec.mjs",
-      "to": "tests/run/harness/run-accept-fixture.spec.ts"
-    },
-    {
       "from": "tests/run/harness/run-lock.spec.mjs",
       "to": "tests/run/harness/run-lock.spec.ts"
-    },
-    {
-      "from": "tests/run/harness/vendor-artifacts.spec.mjs",
-      "to": "tests/run/harness/vendor-artifacts.spec.ts"
-    },
-    {
-      "from": "tests/run/harness/viewport-geometry.spec.mjs",
-      "to": "tests/run/harness/viewport-geometry.spec.ts"
     },
     {
       "from": "tests/run/probes/agent-eval.spec.mjs",
@@ -3966,96 +1981,16 @@
       "to": "tests/run/probes/entry-chain-probe.spec.ts"
     },
     {
-      "from": "tests/run/probes/eval-stats.spec.mjs",
-      "to": "tests/run/probes/eval-stats.spec.ts"
-    },
-    {
-      "from": "tests/run/probes/judge-calibration.spec.mjs",
-      "to": "tests/run/probes/judge-calibration.spec.ts"
-    },
-    {
-      "from": "tests/run/probes/llm-stream-tee-core.spec.mjs",
-      "to": "tests/run/probes/llm-stream-tee-core.spec.ts"
-    },
-    {
-      "from": "tests/run/probes/probe-index.spec.mjs",
-      "to": "tests/run/probes/probe-index.spec.ts"
-    },
-    {
-      "from": "tests/run/probes/probe-send-target.spec.mjs",
-      "to": "tests/run/probes/probe-send-target.spec.ts"
-    },
-    {
       "from": "tests/run/probes/probe-status-tab.spec.mjs",
       "to": "tests/run/probes/probe-status-tab.spec.ts"
-    },
-    {
-      "from": "tests/run/probes/web-ui-nav.spec.mjs",
-      "to": "tests/run/probes/web-ui-nav.spec.ts"
-    },
-    {
-      "from": "tests/run/shared/activity-fold.spec.mjs",
-      "to": "tests/run/shared/activity-fold.spec.ts"
-    },
-    {
-      "from": "tests/run/shared/frontmatter.spec.mjs",
-      "to": "tests/run/shared/frontmatter.spec.ts"
-    },
-    {
-      "from": "tests/run/shared/journal-wire.spec.mjs",
-      "to": "tests/run/shared/journal-wire.spec.ts"
-    },
-    {
-      "from": "tests/run/shared/local-date.spec.mjs",
-      "to": "tests/run/shared/local-date.spec.ts"
-    },
-    {
-      "from": "tests/run/shared/member-activity-fold.spec.mjs",
-      "to": "tests/run/shared/member-activity-fold.spec.ts"
     },
     {
       "from": "tests/run/shared/port.spec.mjs",
       "to": "tests/run/shared/port.spec.ts"
     },
     {
-      "from": "tests/run/shared/run-accept.spec.mjs",
-      "to": "tests/run/shared/run-accept.spec.ts"
-    },
-    {
-      "from": "tests/run/shared/run-fold.spec.mjs",
-      "to": "tests/run/shared/run-fold.spec.ts"
-    },
-    {
       "from": "tests/run/shared/run-state.spec.mjs",
       "to": "tests/run/shared/run-state.spec.ts"
-    },
-    {
-      "from": "tests/run/shared/sandbox-capability.spec.mjs",
-      "to": "tests/run/shared/sandbox-capability.spec.ts"
-    },
-    {
-      "from": "tests/run/shared/secret-scan.spec.mjs",
-      "to": "tests/run/shared/secret-scan.spec.ts"
-    },
-    {
-      "from": "tests/run/shared/session-log.spec.mjs",
-      "to": "tests/run/shared/session-log.spec.ts"
-    },
-    {
-      "from": "tests/run/shared/stream-failure.spec.mjs",
-      "to": "tests/run/shared/stream-failure.spec.ts"
-    },
-    {
-      "from": "tests/run/shared/tool-card.spec.mjs",
-      "to": "tests/run/shared/tool-card.spec.ts"
-    },
-    {
-      "from": "tests/run/shared/turn-shape.spec.mjs",
-      "to": "tests/run/shared/turn-shape.spec.ts"
-    },
-    {
-      "from": "tests/run/shared/workspace-root.spec.mjs",
-      "to": "tests/run/shared/workspace-root.spec.ts"
     },
     {
       "from": "tests/checks/test-infra/tests-typecheck.test.mjs",
@@ -4090,27 +2025,8 @@
       "to": "checks/lib/repo/language-discipline.ts"
     },
     {
-      "from": "_backlog/issues/2026-12-07-ts-02-tests-vitest-convergence.md",
-      "to": "_backlog/_archived/settled_issues/2026-12-07-ts-02-tests-vitest-convergence.md"
-    },
-    {
-      "from": "checks/lib/analyze/bundle-sessions.mjs",
-      "to": "checks/lib/analyze/bundle-sessions.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "checks/lib/analyze/first-attempt.mjs",
-      "to": "checks/lib/analyze/first-attempt.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
       "from": "checks/lib/analyze/live-incident-core.mjs",
       "to": "checks/lib/analyze/live-incident-core.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "checks/lib/analyze/provider-errors.mjs",
-      "to": "checks/lib/analyze/provider-errors.ts",
       "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
     },
     {
@@ -4119,73 +2035,13 @@
       "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
     },
     {
-      "from": "checks/lib/analyze/run-dashboard-html.mjs",
-      "to": "checks/lib/analyze/run-dashboard-html.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "checks/lib/analyze/run-inventory-core.mjs",
-      "to": "checks/lib/analyze/run-inventory-core.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
       "from": "checks/lib/analyze/run-trajectory-core.mjs",
       "to": "checks/lib/analyze/run-trajectory-core.ts",
       "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
     },
     {
-      "from": "checks/lib/analyze/scene-pack.mjs",
-      "to": "checks/lib/analyze/scene-pack.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "checks/lib/analyze/session-events-core.mjs",
-      "to": "checks/lib/analyze/session-events-core.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "checks/lib/analyze/session-replay.mjs",
-      "to": "checks/lib/analyze/session-replay.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "checks/lib/analyze/stream-diagnostics-core.mjs",
-      "to": "checks/lib/analyze/stream-diagnostics-core.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "checks/lib/analyze/unconsumed-evidence.mjs",
-      "to": "checks/lib/analyze/unconsumed-evidence.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "checks/lib/channel/ask-drive.mjs",
-      "to": "checks/lib/channel/ask-drive.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "checks/lib/channel/channel-cache.mjs",
-      "to": "checks/lib/channel/channel-cache.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
       "from": "checks/lib/channel/dev-blackbox.mjs",
       "to": "checks/lib/channel/dev-blackbox.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "checks/lib/channel/hitl-card-driver.mjs",
-      "to": "checks/lib/channel/hitl-card-driver.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "checks/lib/channel/inject-reconcile.mjs",
-      "to": "checks/lib/channel/inject-reconcile.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "checks/lib/channel/mirror-sync.mjs",
-      "to": "checks/lib/channel/mirror-sync.ts",
       "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
     },
     {
@@ -4199,43 +2055,13 @@
       "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
     },
     {
-      "from": "checks/lib/channel/resume-kickoff.mjs",
-      "to": "checks/lib/channel/resume-kickoff.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
       "from": "checks/lib/channel/run-channel.mjs",
       "to": "checks/lib/channel/run-channel.ts",
       "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
     },
     {
-      "from": "checks/lib/channel/run-e2e.mjs",
-      "to": "checks/lib/channel/run-e2e.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "checks/lib/channel/runtime-clean-core.mjs",
-      "to": "checks/lib/channel/runtime-clean-core.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "checks/lib/channel/session-lock-scan.mjs",
-      "to": "checks/lib/channel/session-lock-scan.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
       "from": "checks/lib/channel/start-lock.mjs",
       "to": "checks/lib/channel/start-lock.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "checks/lib/gates/acceptance-check.mjs",
-      "to": "checks/lib/gates/acceptance-check.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "checks/lib/gates/bundle-date-sanity.mjs",
-      "to": "checks/lib/gates/bundle-date-sanity.ts",
       "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
     },
     {
@@ -4251,11 +2077,6 @@
     {
       "from": "checks/lib/gates/node-gate-core.mjs",
       "to": "checks/lib/gates/node-gate-core.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "checks/lib/gates/node-gate-delivery-gate.mjs",
-      "to": "checks/lib/gates/node-gate-delivery-gate.ts",
       "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
     },
     {
@@ -4279,23 +2100,8 @@
       "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
     },
     {
-      "from": "checks/lib/gates/protocol-core.mjs",
-      "to": "checks/lib/gates/protocol-core.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "checks/lib/gates/provenance.mjs",
-      "to": "checks/lib/gates/provenance.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
       "from": "checks/lib/gates/review-contract.mjs",
       "to": "checks/lib/gates/review-contract.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "checks/lib/gates/run-source-node.mjs",
-      "to": "checks/lib/gates/run-source-node.ts",
       "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
     },
     {
@@ -4304,23 +2110,8 @@
       "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
     },
     {
-      "from": "checks/lib/gates/silent-zone-core.mjs",
-      "to": "checks/lib/gates/silent-zone-core.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "checks/lib/gates/strategy-core.mjs",
-      "to": "checks/lib/gates/strategy-core.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
       "from": "checks/lib/gates/verdict-audit-core.mjs",
       "to": "checks/lib/gates/verdict-audit-core.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "checks/lib/harness/browser-cache.mjs",
-      "to": "checks/lib/harness/browser-cache.ts",
       "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
     },
     {
@@ -4341,11 +2132,6 @@
     {
       "from": "checks/lib/harness/clean-room.mjs",
       "to": "checks/lib/harness/clean-room.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "checks/lib/harness/client-load-select.mjs",
-      "to": "checks/lib/harness/client-load-select.ts",
       "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
     },
     {
@@ -4379,73 +2165,13 @@
       "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
     },
     {
-      "from": "checks/lib/harness/port-reclaim-policy.mjs",
-      "to": "checks/lib/harness/port-reclaim-policy.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
       "from": "checks/lib/harness/port-reclaim.mjs",
       "to": "checks/lib/harness/port-reclaim.ts",
       "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
     },
     {
-      "from": "checks/lib/harness/replay-scene.mjs",
-      "to": "checks/lib/harness/replay-scene.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "checks/lib/harness/replay-workspace.mjs",
-      "to": "checks/lib/harness/replay-workspace.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "checks/lib/harness/role-picker.mjs",
-      "to": "checks/lib/harness/role-picker.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "checks/lib/harness/run-accept-fixture.mjs",
-      "to": "checks/lib/harness/run-accept-fixture.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
       "from": "checks/lib/harness/run-lock.mjs",
       "to": "checks/lib/harness/run-lock.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "checks/lib/harness/session-lock-probe.mjs",
-      "to": "checks/lib/harness/session-lock-probe.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "checks/lib/harness/snapshot-mode.mjs",
-      "to": "checks/lib/harness/snapshot-mode.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "checks/lib/harness/vendor-artifacts.mjs",
-      "to": "checks/lib/harness/vendor-artifacts.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "checks/lib/harness/viewport-geometry.mjs",
-      "to": "checks/lib/harness/viewport-geometry.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "checks/lib/harness/write-boundary.mjs",
-      "to": "checks/lib/harness/write-boundary.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "checks/lib/probes/collateral-check.mjs",
-      "to": "checks/lib/probes/collateral-check.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "checks/lib/probes/direct-authorization-boundary.mjs",
-      "to": "checks/lib/probes/direct-authorization-boundary.ts",
       "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
     },
     {
@@ -4456,21 +2182,6 @@
     {
       "from": "checks/lib/probes/judge-calibration.mjs",
       "to": "checks/lib/probes/judge-calibration.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "checks/lib/probes/llm-stream-tee-core.mjs",
-      "to": "checks/lib/probes/llm-stream-tee-core.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "checks/lib/probes/probe-runs.mjs",
-      "to": "checks/lib/probes/probe-runs.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "checks/lib/probes/probe-send-target.mjs",
-      "to": "checks/lib/probes/probe-send-target.ts",
       "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
     },
     {
@@ -4489,33 +2200,8 @@
       "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
     },
     {
-      "from": "checks/lib/repo/doc-counts.mjs",
-      "to": "checks/lib/repo/doc-counts.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "checks/lib/repo/doc-prose-paths.mjs",
-      "to": "checks/lib/repo/doc-prose-paths.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
       "from": "checks/lib/repo/doc-surface.mjs",
       "to": "checks/lib/repo/doc-surface.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "checks/lib/repo/docs-reference.mjs",
-      "to": "checks/lib/repo/docs-reference.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "checks/lib/repo/escape-ledger.mjs",
-      "to": "checks/lib/repo/escape-ledger.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "checks/lib/repo/export-jsdoc-scan.mjs",
-      "to": "checks/lib/repo/export-jsdoc-scan.ts",
       "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
     },
     {
@@ -4534,21 +2220,6 @@
       "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
     },
     {
-      "from": "checks/lib/repo/no-unknown-casts.mjs",
-      "to": "checks/lib/repo/no-unknown-casts.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "checks/lib/repo/note-owner.mjs",
-      "to": "checks/lib/repo/note-owner.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "checks/lib/repo/note-paths.mjs",
-      "to": "checks/lib/repo/note-paths.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
       "from": "checks/lib/repo/note-scan.mjs",
       "to": "checks/lib/repo/note-scan.ts",
       "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
@@ -4564,16 +2235,6 @@
       "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
     },
     {
-      "from": "checks/lib/repo/publish-manifest.mjs",
-      "to": "checks/lib/repo/publish-manifest.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "checks/lib/repo/redirect-ledger.mjs",
-      "to": "checks/lib/repo/redirect-ledger.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
       "from": "checks/lib/repo/release-anchor.mjs",
       "to": "checks/lib/repo/release-anchor.ts",
       "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
@@ -4581,11 +2242,6 @@
     {
       "from": "checks/lib/repo/shipped-surface.mjs",
       "to": "checks/lib/repo/shipped-surface.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "checks/lib/repo/smoke-lane.mjs",
-      "to": "checks/lib/repo/smoke-lane.ts",
       "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
     },
     {
@@ -4599,28 +2255,8 @@
       "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
     },
     {
-      "from": "checks/lib/repo/wide-suppress.mjs",
-      "to": "checks/lib/repo/wide-suppress.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
       "from": "checks/lib/shared/artifact-freshness.mjs",
       "to": "checks/lib/shared/artifact-freshness.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "checks/lib/shared/boot-port.mjs",
-      "to": "checks/lib/shared/boot-port.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "checks/lib/shared/cdp-driver.mjs",
-      "to": "checks/lib/shared/cdp-driver.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "checks/lib/shared/cli-entry.mjs",
-      "to": "checks/lib/shared/cli-entry.ts",
       "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
     },
     {
@@ -4631,26 +2267,6 @@
     {
       "from": "checks/lib/shared/env.mjs",
       "to": "checks/lib/shared/env.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "checks/lib/shared/final-version.mjs",
-      "to": "checks/lib/shared/final-version.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "checks/lib/shared/frontmatter.mjs",
-      "to": "checks/lib/shared/frontmatter.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "checks/lib/shared/hitl-provenance.mjs",
-      "to": "checks/lib/shared/hitl-provenance.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "checks/lib/shared/local-date.mjs",
-      "to": "checks/lib/shared/local-date.ts",
       "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
     },
     {
@@ -4669,18 +2285,8 @@
       "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
     },
     {
-      "from": "checks/lib/shared/plan-card.mjs",
-      "to": "checks/lib/shared/plan-card.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
       "from": "checks/lib/shared/port.mjs",
       "to": "checks/lib/shared/port.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "checks/lib/shared/probe-index.mjs",
-      "to": "checks/lib/shared/probe-index.ts",
       "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
     },
     {
@@ -4694,23 +2300,8 @@
       "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
     },
     {
-      "from": "checks/lib/shared/replay-pins.mjs",
-      "to": "checks/lib/shared/replay-pins.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "checks/lib/shared/replay-project.mjs",
-      "to": "checks/lib/shared/replay-project.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
       "from": "checks/lib/shared/replay-request.mjs",
       "to": "checks/lib/shared/replay-request.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "checks/lib/shared/roles.mjs",
-      "to": "checks/lib/shared/roles.ts",
       "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
     },
     {
@@ -4719,33 +2310,8 @@
       "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
     },
     {
-      "from": "checks/lib/shared/run-state.mjs",
-      "to": "checks/lib/shared/run-state.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "checks/lib/shared/sandbox-capability.mjs",
-      "to": "checks/lib/shared/sandbox-capability.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "checks/lib/shared/secret-scan.mjs",
-      "to": "checks/lib/shared/secret-scan.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
       "from": "checks/lib/shared/session-log.mjs",
       "to": "checks/lib/shared/session-log.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "checks/lib/shared/skill-golden.mjs",
-      "to": "checks/lib/shared/skill-golden.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "checks/lib/shared/startup-hint.mjs",
-      "to": "checks/lib/shared/startup-hint.ts",
       "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
     },
     {
@@ -4756,26 +2322,6 @@
     {
       "from": "checks/lib/shared/web-banner.mjs",
       "to": "checks/lib/shared/web-banner.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "checks/lib/shared/web-harness.mjs",
-      "to": "checks/lib/shared/web-harness.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "checks/lib/shared/web-ui-nav.mjs",
-      "to": "checks/lib/shared/web-ui-nav.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "checks/lib/shared/workspace-root.mjs",
-      "to": "checks/lib/shared/workspace-root.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "checks/lib/shared/zstd-read.mjs",
-      "to": "checks/lib/shared/zstd-read.ts",
       "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
     },
     {
@@ -4794,33 +2340,8 @@
       "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
     },
     {
-      "from": "checks/lib/test-infra/method-presets.mjs",
-      "to": "checks/lib/test-infra/method-presets.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "checks/lib/test-infra/run-silent-core.mjs",
-      "to": "checks/lib/test-infra/run-silent-core.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "checks/lib/test-infra/selftest-library.mjs",
-      "to": "checks/lib/test-infra/selftest-library.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "checks/lib/test-infra/smoke-assets.mjs",
-      "to": "checks/lib/test-infra/smoke-assets.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
       "from": "checks/lib/test-infra/test-index.mjs",
       "to": "checks/lib/test-infra/test-index.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "checks/lib/test-infra/workspace-parsers.mjs",
-      "to": "checks/lib/test-infra/workspace-parsers.ts",
       "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
     },
     {
@@ -4829,23 +2350,8 @@
       "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
     },
     {
-      "from": "checks/run-gates/acceptance-check.mjs",
-      "to": "checks/run-gates/acceptance-check.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "checks/run-gates/evidence-audit.mjs",
-      "to": "checks/run-gates/evidence-audit.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
       "from": "checks/run-gates/node-gate.mjs",
       "to": "checks/run-gates/node-gate.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "checks/run-gates/path-hygiene.mjs",
-      "to": "checks/run-gates/path-hygiene.ts",
       "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
     },
     {
@@ -4859,48 +2365,8 @@
       "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
     },
     {
-      "from": "checks/run-gates/schema-scan.mjs",
-      "to": "checks/run-gates/schema-scan.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "checks/run-gates/secret-scan.mjs",
-      "to": "checks/run-gates/secret-scan.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "checks/run-gates/silent-zone-audit.mjs",
-      "to": "checks/run-gates/silent-zone-audit.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "checks/run-gates/verdict-audit.mjs",
-      "to": "checks/run-gates/verdict-audit.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "checks/smoke/cdp-ask.entry.mjs",
-      "to": "checks/smoke/cdp-ask.entry.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "checks/smoke/channel-start-fixture.support.mjs",
-      "to": "checks/smoke/channel-start-fixture.support.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
       "from": "checks/smoke/channel-start.e2e.mjs",
       "to": "checks/smoke/channel-start.e2e.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "checks/smoke/cli-exit.e2e.mjs",
-      "to": "checks/smoke/cli-exit.e2e.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "checks/smoke/client-hitl.entry.mjs",
-      "to": "checks/smoke/client-hitl.entry.ts",
       "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
     },
     {
@@ -4909,18 +2375,8 @@
       "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
     },
     {
-      "from": "checks/smoke/client-load-reference.support.mjs",
-      "to": "checks/smoke/client-load-reference.support.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
       "from": "checks/smoke/client-load-resilience.support.mjs",
       "to": "checks/smoke/client-load-resilience.support.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "checks/smoke/client-load-seed.support.mjs",
-      "to": "checks/smoke/client-load-seed.support.ts",
       "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
     },
     {
@@ -4951,11 +2407,6 @@
     {
       "from": "checks/smoke/gates.e2e.mjs",
       "to": "checks/smoke/gates.e2e.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "checks/smoke/handoff.e2e.mjs",
-      "to": "checks/smoke/handoff.e2e.ts",
       "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
     },
     {
@@ -5014,21 +2465,6 @@
       "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
     },
     {
-      "from": "checks/smoke/team-preflight.e2e.mjs",
-      "to": "checks/smoke/team-preflight.e2e.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "checks/smoke/workspace-isolation.entry.mjs",
-      "to": "checks/smoke/workspace-isolation.entry.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "checks/test/run-lane.mjs",
-      "to": "checks/test/run-lane.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
       "from": "checks/verify/context.mjs",
       "to": "checks/verify/context.ts",
       "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
@@ -5036,21 +2472,6 @@
     {
       "from": "checks/verify/gates/a-docs.mjs",
       "to": "checks/verify/gates/a-docs.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "checks/verify/gates/b-pack-deps.mjs",
-      "to": "checks/verify/gates/b-pack-deps.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "checks/verify/gates/b-pack-lint.mjs",
-      "to": "checks/verify/gates/b-pack-lint.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "checks/verify/gates/b-pack-surface.mjs",
-      "to": "checks/verify/gates/b-pack-surface.ts",
       "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
     },
     {
@@ -5089,38 +2510,8 @@
       "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
     },
     {
-      "from": "probes/_index.mjs",
-      "to": "probes/_index.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "probes/analyze/bundle-sessions.mjs",
-      "to": "probes/analyze/bundle-sessions.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
       "from": "probes/analyze/live-incident.mjs",
       "to": "probes/analyze/live-incident.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "probes/analyze/plan-card-stats.mjs",
-      "to": "probes/analyze/plan-card-stats.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "probes/analyze/provider-error-stats.mjs",
-      "to": "probes/analyze/provider-error-stats.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "probes/analyze/run-dashboard.mjs",
-      "to": "probes/analyze/run-dashboard.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "probes/analyze/run-inventory.mjs",
-      "to": "probes/analyze/run-inventory.ts",
       "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
     },
     {
@@ -5134,53 +2525,13 @@
       "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
     },
     {
-      "from": "probes/analyze/session-events.mjs",
-      "to": "probes/analyze/session-events.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "probes/analyze/session-replay.mjs",
-      "to": "probes/analyze/session-replay.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "probes/analyze/stream-diagnostics.mjs",
-      "to": "probes/analyze/stream-diagnostics.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "probes/analyze/unconsumed-evidence.mjs",
-      "to": "probes/analyze/unconsumed-evidence.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "probes/analyze/watch-run.mjs",
-      "to": "probes/analyze/watch-run.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "probes/behavior/critic-calibration-probe.mjs",
-      "to": "probes/behavior/critic-calibration-probe.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
       "from": "probes/behavior/defaults-probe.mjs",
       "to": "probes/behavior/defaults-probe.ts",
       "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
     },
     {
-      "from": "probes/behavior/discipline-probe.mjs",
-      "to": "probes/behavior/discipline-probe.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
       "from": "probes/behavior/entry-chain-probe.mjs",
       "to": "probes/behavior/entry-chain-probe.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "probes/behavior/method-library-probe.mjs",
-      "to": "probes/behavior/method-library-probe.ts",
       "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
     },
     {
@@ -5204,23 +2555,8 @@
       "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
     },
     {
-      "from": "tools/channel/check-session-locks.mjs",
-      "to": "tools/channel/check-session-locks.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
       "from": "tools/channel/demo-showcase.mjs",
       "to": "tools/channel/demo-showcase.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "tools/channel/dev-tab-diag/index.mjs",
-      "to": "tools/channel/dev-tab-diag/index.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "tools/channel/hitl-answer.mjs",
-      "to": "tools/channel/hitl-answer.ts",
       "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
     },
     {
@@ -5229,33 +2565,8 @@
       "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
     },
     {
-      "from": "tools/channel/run-e2e.mjs",
-      "to": "tools/channel/run-e2e.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "tools/channel/run-kickoff.mjs",
-      "to": "tools/channel/run-kickoff.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
       "from": "tools/channel/start-channel.mjs",
       "to": "tools/channel/start-channel.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "tools/clean/runtime-clean.mjs",
-      "to": "tools/clean/runtime-clean.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "tools/hooks/write-boundary-check.mjs",
-      "to": "tools/hooks/write-boundary-check.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "tools/record/migrate-replay-fixtures.mjs",
-      "to": "tools/record/migrate-replay-fixtures.ts",
       "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
     },
     {
@@ -5279,23 +2590,8 @@
       "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
     },
     {
-      "from": "tools/record/record-skill-golden.mjs",
-      "to": "tools/record/record-skill-golden.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
       "from": "tools/record/record-type-closure.mjs",
       "to": "tools/record/record-type-closure.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "tools/record/render-docs-reference.mjs",
-      "to": "tools/record/render-docs-reference.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "tools/record/render-overlay.mjs",
-      "to": "tools/record/render-overlay.ts",
       "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
     },
     {
@@ -5332,26 +2628,6 @@
       "from": "tools/test/src-coverage.mjs",
       "to": "tools/test/src-coverage.ts",
       "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
-    },
-    {
-      "from": "_backlog/issues/2026-12-07-ts-03-scripts-tsx-convergence-and-closure.md",
-      "to": "_backlog/_archived/settled_issues/2026-12-07-ts-03-scripts-tsx-convergence-and-closure.md"
-    },
-    {
-      "from": "_backlog/research/typescript-alignment-with-vendor-dsh/README.md",
-      "to": "_backlog/_archived/research/typescript-alignment-with-vendor-dsh/README.md"
-    },
-    {
-      "from": "_backlog/research/typescript-alignment-with-vendor-dsh/2026-12-07-deep-research-language-and-gap-audit.md",
-      "to": "_backlog/_archived/research/typescript-alignment-with-vendor-dsh/2026-12-07-deep-research-language-and-gap-audit.md"
-    },
-    {
-      "from": "_backlog/research/typescript-alignment-with-vendor-dsh/2026-12-07-client-topology-and-refactor-blueprint.md",
-      "to": "_backlog/_archived/research/typescript-alignment-with-vendor-dsh/2026-12-07-client-topology-and-refactor-blueprint.md"
-    },
-    {
-      "from": "_backlog/research/typescript-alignment-with-vendor-dsh/2026-12-07-oxlint-jscpd-and-coupling-inventory.md",
-      "to": "_backlog/_archived/research/typescript-alignment-with-vendor-dsh/2026-12-07-oxlint-jscpd-and-coupling-inventory.md"
     }
   ]
 }

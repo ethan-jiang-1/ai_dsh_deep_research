@@ -12,7 +12,7 @@ Status: implemented
 
 ## Decision
 
-在保留 [2026-11-04-runtime-clean](./2026-11-04-runtime-clean.md)「不自动 GC、默认 dry-run、按子树最新 mtime 判保留期」原则的基础上，确立长期结构契约与机械约束：
+在保留「不自动 GC、默认 dry-run、按子树最新 mtime 判保留期」（见历史归档 `2026-11-04-runtime-clean`）原则的基础上，确立长期结构契约与机械约束：
 
 1. **`runtime/` 纯 gitignored 化**：[.gitignore](../../../.gitignore) 整目录忽略 `runtime/`，移除 `runtime/` 下全部 tracked 文档与 `.gitkeep` 占位，同步收缩 [f-repo.mjs](../../../checks/verify/gates/f-repo.ts) 与 [export-handoff.mjs](../../../tools/release/export-handoff.ts) 的例外；人类契约正本迁至 [docs/contracts/runtime-layout.md](../../../docs/contracts/runtime-layout.md)，操作入口归 [tools/clean/README.md](../../../tools/clean/README.md)，旧链接经 [test-path-redirects.json](../../../checks/test-path-redirects.json) 解析。
 2. **顶层四桶闭集与写入隔离**：[runtime-clean-core.mjs](../../../checks/lib/channel/runtime-clean-core.ts) 锁定四桶（`harness-home` / `smoke-workspace` / `instances` / `scenes`）与已登记实验前缀；禁止在 `harness-home/` 内保留留尸目录，禁止在 `scenes/` 根下平铺非五件套散件，一次性冒烟默认成功后自清临时工作区（失败或 `--keep` 留现场）。

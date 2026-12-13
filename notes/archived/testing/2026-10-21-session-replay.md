@@ -1,6 +1,7 @@
 # Agent Note: 历史会话回放（session-replay）：反馈通路的事后半边
 
 Status: implemented
+Archived: 2026-12-13
 
 ## Problem
 

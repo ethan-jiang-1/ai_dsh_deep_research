@@ -1,6 +1,7 @@
 # Agent Note: 静态与语义防线补齐：checkJs · oxlint · TS TypeChecker 领域规则
 
 Status: implemented
+Archived: 2026-12-13
 
 ## Problem
 

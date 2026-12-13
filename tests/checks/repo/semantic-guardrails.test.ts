@@ -1055,6 +1055,8 @@ test('semantic-guardrails 负例：readArtifact/deriveSteps/deriveBusinessBrief 
   ]
 
   const baseHost = ts.createCompilerHost(opts)
+  const sfCache = new Map<string, ts.SourceFile | undefined>()
+  let prevProgram: ts.Program | undefined
   for (const c of cases) {
     const host: ts.CompilerHost = {
       ...baseHost,
@@ -1065,10 +1067,14 @@ test('semantic-guardrails 负例：readArtifact/deriveSteps/deriveBusinessBrief 
         lv: Parameters<typeof baseHost.getSourceFile>[1],
         onErr?: Parameters<typeof baseHost.getSourceFile>[2],
         create?: Parameters<typeof baseHost.getSourceFile>[3],
-      ) =>
-        f === virtualFile ? ts.createSourceFile(f, c.code, lv) : baseHost.getSourceFile(f, lv, onErr, create),
+      ) => {
+        if (f === virtualFile) return ts.createSourceFile(f, c.code, lv)
+        if (!sfCache.has(f)) sfCache.set(f, baseHost.getSourceFile(f, lv, onErr, create))
+        return sfCache.get(f)
+      },
     }
-    const program = ts.createProgram([...parsedClient.fileNames, virtualFile], opts, host)
+    const program = ts.createProgram([...parsedClient.fileNames, virtualFile], opts, host, prevProgram)
+    prevProgram = program
     const sf = program.getSourceFile(virtualFile)
     const diags = ts.getPreEmitDiagnostics(program, sf)
     assert.ok(diags.length >= 1, `${c.name}: TypeScript 编译器必须拒绝非法状态组合（实测 0 条诊断）`)

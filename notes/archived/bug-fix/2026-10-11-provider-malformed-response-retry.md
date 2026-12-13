@@ -1,6 +1,7 @@
 # Agent Note: 上游流畸形事件并入有界重试（`MALFORMED_RESPONSE`）
 
 Status: implemented
+Archived: 2026-12-13
 
 ## Problem
 

@@ -1,6 +1,7 @@
 # Agent Note: 12 维体检收口与防「绿→黄/红」机械防线（0.3.10）
 
 Status: implemented
+Archived: 2026-12-13
 
 ## Problem
 

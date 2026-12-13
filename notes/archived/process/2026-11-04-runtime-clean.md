@@ -1,6 +1,7 @@
 # Agent Note: 运行区清理：dry-run + 白名单
 
 Status: implemented
+Archived: 2026-12-13
 
 ## Problem
 

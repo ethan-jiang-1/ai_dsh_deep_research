@@ -297,11 +297,6 @@
       "reason": "2026-11-10 归档批次（第二批）路径重定向：2026-10-26-faq24-decisions 已移入冻结层，此处为既有出处链（实现记录/门禁红证/历史叙事），登记为历史指针"
     },
     {
-      "source": "notes/implemented/bug-fix/2026-10-11-provider-malformed-response-retry.md",
-      "target": "notes/archived/bug-fix/2026-10-13-llm-stream-malformed-storm.md",
-      "reason": "根因改判与 BUG-022 归档的历史出处（postmortem 层退役迁入）"
-    },
-    {
       "source": "notes/implemented/bug-fix/2026-11-24-gate-cli-parsing-and-session-local-state.md",
       "target": "notes/archived/bug-fix/2026-11-23-observation-read-failure-and-async-closeout.md",
       "reason": "2026-12-07 归档批次路径重定向：2026-11-23-observation-read-failure-and-async-closeout.md 已移入冻结层，此处保留关联出处链"
@@ -400,11 +395,6 @@
       "source": "notes/implemented/testing/2026-10-09-snapshots-adoption.md",
       "target": "notes/archived/testing/2026-10-08-recorded-session-obligation.md",
       "reason": "2026-11-10 归档批次路径重定向：2026-10-08-recorded-session-obligation 由 notes/implemented/ 移入冻结层，该处引用是归档卡/研究材料的既有出处链（判据与证据仍可复核），登记为历史指针"
-    },
-    {
-      "source": "notes/implemented/testing/2026-10-21-session-replay.md",
-      "target": "notes/archived/bug-fix/2026-10-21-question-card-narrow-column.md",
-      "reason": "2026-11-10 归档批次（第二批）路径重定向：2026-10-21-question-card-narrow-column 已移入冻结层，此处为既有出处链（实现记录/门禁红证/历史叙事），登记为历史指针"
     },
     {
       "source": "notes/rejected/architecture/2026-09-24-synthesizer-role.md",
