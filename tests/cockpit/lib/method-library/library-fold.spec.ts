@@ -19,12 +19,13 @@ import { locateSessionStrategy, SHOW_MORE_SESSIONS_PATTERN } from '../../../../c
 import { METHOD_PRESETS_SKILL_PATH, methodPresetsFromSkillFile, patternMethodMappingFromSkill, baselineDisciplinesFromSkill } from '../../../../checks/lib/test-infra/method-presets.ts'
 // 数据面正本 = lib/config-tables.ts（2026-10-27 卫生轮：常量从 700 行视图里搬出，测试直接 import，
 // 不再用 ts.createSourceFile 扒 TSX 源码——旧做法会为"视图重构"造出与业务无关的红）
-import { BASELINE_DISCIPLINES, BUILTIN_PREFERENCES, DEMO_ENTRY, DISTILL_INSTRUCTION, DRAFT_INSTRUCTION, PATTERN_METHOD_RULES, SECTIONS } from '../../../../packages/deep-research-pack/src/lib/shared/config-tables.ts'
+import { BASELINE_DISCIPLINES, BUILTIN_PREFERENCES, DEMO_ENTRY, PATTERN_METHOD_RULES, SECTIONS } from '../../../../packages/deep-research-pack/src/lib/shared/config-tables.ts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..')
 // 解析器 = checks/lib/test-infra/method-presets.ts（与 client-load.entry 共用的唯一解析入口；防第四份
 // 手写副本漂移——总卡发现 14）。本文件只负责"客户端常量 ↔ skill 表 ↔ 期望"三方对钉。
 const METHOD_PRESETS_SKILL = join(ROOT, METHOD_PRESETS_SKILL_PATH)
+const METHOD_LIBRARY_GUIDE = join(ROOT, 'packages', 'deep-research-pack', 'presets', 'lead', 'skills', 'research-brief', 'references', 'method-library-guide.md')
 // COPY_PINS 文案正本现全量住 locales/zh.ts + zh-fold.ts（ResearchConfigTab 已于 V5.5 退役）。
 
 // Expected projection is deliberately independent from the client constant and parsed from the canonical skill.
@@ -103,25 +104,21 @@ test('显示名一致性：客户端 SECTIONS 标签 ↔ lib SECTION_LABELS 逐�
 
 
 
-test('推荐映射 / 六条底线 / 两个入口指令逐字 = skill 投影（同钉）', () => {
+test('推荐映射 / 六条底线 = skill 投影（同钉）', () => {
   const skillText = readFileSync(METHOD_PRESETS_SKILL, 'utf8')
   assert.deepEqual(PATTERN_METHOD_RULES, patternMethodMappingFromSkill(skillText),
     '面板「什么时候用它」与推荐规则说明位的取值必须逐字投影 skill 的判型→打法映射表')
   assert.deepEqual(BASELINE_DISCIPLINES, baselineDisciplinesFromSkill(skillText),
     '面板「任何打法都改不掉」一行必须逐字投影 skill 的共同底线句（防第二份手抄清单）')
-  for (const [name, value] of [['DRAFT_INSTRUCTION', DRAFT_INSTRUCTION], ['DISTILL_INSTRUCTION', DISTILL_INSTRUCTION]] as const) {
-    assert.ok(skillText.includes(value),
-      `${name} 必须逐字出现在 research-brief skill 的管理动词节（会进模型面——面板与 Lead 行为不许两套话）`)
-  }
 })
 
 
-test('领域示范：四字段逐字 = skill「领域示范」节（厚条目体例投影）', () => {
-  const skillText = readFileSync(METHOD_PRESETS_SKILL, 'utf8')
+test('领域示范：四字段逐字 = research-brief/references/method-library-guide.md「领域示范」节（厚条目体例投影）', () => {
+  const guideText = readFileSync(METHOD_LIBRARY_GUIDE, 'utf8')
   const demo = DEMO_ENTRY
-  assert.ok(skillText.includes(`## ${demo.name}（`), `skill 里必须有「## ${demo.name}（…）」条目`)
+  assert.ok(guideText.includes(`## ${demo.name}（`), `method-library-guide 里必须有「## ${demo.name}（…）」条目`)
   for (const key of ['source', 'verify', 'report', 'limit'] as const) {
-    assert.ok(skillText.includes(demo.sections[key]!), `领域示范的 ${key} 必须逐字出现在 skill 的领域示范节`)
+    assert.ok(guideText.includes(demo.sections[key]!), `领域示范的 ${key} 必须逐字出现在 method-library-guide 的领域示范节`)
   }
   assert.ok(demo.sections.limit!.includes('不构成投资建议'), '不承诺字段必须写明不构成投资建议（核实结论要求）')
 })

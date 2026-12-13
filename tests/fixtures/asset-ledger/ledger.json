@@ -2253,6 +2253,16 @@
       "sunset": "随被测模块删除"
     },
     {
+      "path": "tests/pack/contract/method-presets-contract.spec.ts",
+      "domain": "pack",
+      "lane": "spec",
+      "class": "unit-pure",
+      "cost": "fast-inproc",
+      "uniqueClaim": "method-presets-contract.spec.ts — 内置打法全链路机械对钉（keyless，单一真源 = research-brief skill）。",
+      "oracleType": "canonical",
+      "sunset": "随被测模块删除"
+    },
+    {
       "path": "tests/pack/contract/package-contract.spec.ts",
       "domain": "pack",
       "lane": "spec",
@@ -3700,6 +3710,16 @@
       "cost": "fast-inproc",
       "uniqueClaim": "slot-parity.vendor.spec.ts — 上游槽位目录 CLIENT_SLOT_API 对等自动守卫（Batch 2 件 ①A）。",
       "oracleType": "external",
+      "sunset": "随 vendor 换 pin 重校"
+    },
+    {
+      "path": "tests/vendor/workspace-instructions.vendor.spec.ts",
+      "domain": "vendor",
+      "lane": "vendor",
+      "class": "vendor-compat",
+      "cost": "fast-inproc",
+      "uniqueClaim": "workspace-instructions.vendor.spec.ts — 第 0 层工作区 `<cwd>/AGENTS.md` 的真实机制实测（Goal B / D1 实证）。",
+      "oracleType": "canonical",
       "sunset": "随 vendor 换 pin 重校"
     }
   ]

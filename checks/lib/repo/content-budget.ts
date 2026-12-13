@@ -10,6 +10,12 @@ export const T0_HARD_MAX_CHARS = 12_288
 export const T0_MAX_BYTES = 18_000
 export const T0_MAX_TOKENS = 2_650
 
+/**
+ * 技能正文软上限（Unicode 码点数）：对齐 `vendor/dsh/packages/bundle/base/cordis.patch.yml` 的
+ * `tool-result-pruner` `thresholdChars: 8192`（压缩时超限按 head 4096 + tail 1024 截断中间表）。
+ */
+export const SKILL_MAX_CODEPOINTS = 8_192
+
 // Lead persona 与 T0 合计预算（2026-11-29 R1 瘦身后实测：
 //   lead persona 4,551 B / 2,705 chars / 681 tok；T0 16,997 B / 9,993 chars / 2,503 tok；
 //   合计 21,548 B / 12,698 chars / 3,184 tok——硬顶收紧至明显低于 R1 前基线 27,747 B）。
@@ -37,4 +43,15 @@ export const ROLE_PERSONA_BUDGETS = Object.freeze({
  */
 export function estimateFixedDensity(text: string): number {
   return Math.ceil(text.length / 4) + 4
+}
+
+/** 精确统计 Unicode 码点数（避免 `[...text]` 触发 `no-misused-spread` 并减少临时数组分配）。 */
+export function codepointLength(text: string): number {
+  let count = 0
+  for (let i = 0; i < text.length; ) {
+    const cp = text.codePointAt(i)
+    i += cp !== undefined && cp > 0xffff ? 2 : 1
+    count += 1
+  }
+  return count
 }

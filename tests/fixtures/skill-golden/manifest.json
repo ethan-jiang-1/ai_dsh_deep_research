@@ -59,7 +59,7 @@
     },
     {
       "path": "packages/deep-research-pack/presets/critic/skills/adversarial-review/SKILL.md",
-      "sha256": "aa476f1e39b01a3b5fcc61134218ca45667f3c73f11939a8a31ec17ef5c1d7d9"
+      "sha256": "f8b09effc35d8f1b61482b8800e2a5eb1f72ff88b21ab0bd550aac0795fab5c0"
     },
     {
       "path": "packages/deep-research-pack/presets/critic/skills/claim-verdict/SKILL.md",
@@ -71,7 +71,7 @@
     },
     {
       "path": "packages/deep-research-pack/presets/lead/skills/question-patterns/SKILL.md",
-      "sha256": "d73872b546a0f022b650f9a58940e885186083c8e081a519db0a141973fd68ce"
+      "sha256": "2e6050a35fd4beb6d44eecf2db3f204092933aeede66b884f191db08755cb585"
     },
     {
       "path": "packages/deep-research-pack/presets/lead/skills/reader-final/SKILL.md",
@@ -83,7 +83,7 @@
     },
     {
       "path": "packages/deep-research-pack/presets/lead/skills/research-brief/SKILL.md",
-      "sha256": "8be6760b8fbef15f9f2f16e14704212b7b6c48cf5b7bbb315f99c11707681fcb"
+      "sha256": "fded48afea0aa32a79d9ac45d3f3a2110bbf22539297d5b41f12e1a7be6f200a"
     },
     {
       "path": "packages/deep-research-pack/presets/lead/skills/research-planning/SKILL.md",

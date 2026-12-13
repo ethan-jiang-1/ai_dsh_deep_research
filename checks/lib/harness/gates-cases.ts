@@ -1153,6 +1153,17 @@ export const CASES = [
     const p = join(dir, 'packages', 'deep-research-pack', 'presets', 'lead.patch.yml')
       writeFileSync(p, readFileSync(p, 'utf8').replace(/\n\s*- id: time-context\n\s*name: '@deepseek-ai\/dsh-time-context'/, ''))
     } },
+  // preset-structure：SKILL.md 超过 tool-result-pruner 8,192 阈值——超限会在长 run 压缩时截断中间表。
+  { id: 'preset-structure-skill-over-pruner-cap', gate: 'preset-structure', mutate: (dir: string) => {
+    const p = join(dir, 'packages', 'deep-research-pack', 'presets', 'lead', 'skills', 'research-brief', 'SKILL.md')
+    appendFileSync(p, `\n${'x'.repeat(8500)}\n`)
+  } },
+  // preset-structure：新增未被 SKILL.md 点名的 references/orphan.md——孤儿 reference 必须红。
+  { id: 'preset-structure-orphan-skill-reference', gate: 'preset-structure', mutate: (dir: string) => {
+    const refsDir = join(dir, 'packages', 'deep-research-pack', 'presets', 'lead', 'skills', 'research-brief', 'references')
+    mkdirSync(refsDir, { recursive: true })
+    writeFileSync(join(refsDir, 'orphan.md'), '# Orphan Reference\n')
+  } },
   // row-deps：删一条 peerDependencies 行——preset 行引用的包失去声明（真实回归 = 新增行忘登记；
   // 挑 @deepseek-ai/dsh-agent-preset：所有 preset patch 行都引用它，一处删除即报）。
   { id: 'row-deps-peer-missing', gate: 'row-deps', mutate: (dir: string) => {

@@ -54,6 +54,7 @@ logged）——pack 行只引入**现成**能力，这项义务落在 vendor 面
 | 新增研究角色 | `packages/deep-research-pack/presets/critic/`（skill 隔离最干净） | [`.agents/skills/adding-a-research-role`](../../.agents/skills/adding-a-research-role/SKILL.md) |
 | 新增方法论 skill | `presets/lead/skills/synthesis/SKILL.md`（frontmatter `name`/`description` + 方法论正文） | 同上 |
 | 新增/修改 bundle 行 | [pack bundle](../../packages/deep-research-pack/cordis.patch.yml) → [生成器](../../tools/record/render-overlay.ts) 渲染 overlay | `overlay-fresh` 检生成物；[boot-run](../../tools/channel/boot-run.sh) 检发布集与安装镜像 |
+| 换行业研究思路 / 增改打法与视角 | 先分清引擎与思路，按 [research-customization.md](./research-customization.md) 配方表改齐 | `verify` + `pnpm test` + L1（详见该指南） |
 | 新增机械门禁 | `checks/verify/verify.ts` + `docs/testing.md` §L0 | [`.agents/skills/writing-a-gate`](../../.agents/skills/writing-a-gate/SKILL.md) |
 | 跑一次研究 | `packages/deep-research-pack/content/templates/run/` | [`.agents/skills/running-a-research-run`](../../.agents/skills/running-a-research-run/SKILL.md) |
 

@@ -11,11 +11,11 @@
 // char/byte/token 预算 → 红。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { genericFiles, manualT0 } from '../handbook-surface-helpers.ts'
-import { PACK, loadPreset, loadWorker } from '../preset-helpers.ts'
+import { PACK, loadPreset, loadWorker, skillsOf } from '../preset-helpers.ts'
 import { manualTextForPreset } from '../../../packages/deep-research-pack/src/content/manual-filter.ts'
 import { presetRoles } from '../../../checks/lib/shared/roles.ts'
 import {
@@ -27,6 +27,8 @@ import {
   RESIDENT_TOTAL_MAX_CHARS,
   RESIDENT_TOTAL_MAX_TOKENS,
   ROLE_PERSONA_BUDGETS,
+  SKILL_MAX_CODEPOINTS,
+  codepointLength,
   T0_HARD_MAX_CHARS,
   T0_MAX_BYTES,
   T0_MAX_TOKENS,
@@ -167,4 +169,48 @@ test('worker persona 预算与运行态 KV-cache 静态性 + worker 手册节流
     const saved = 1 - scopedBytes / fullBytes
     assert.ok(saved >= 0.3, `${worker} 手册裁剪仅节省 ${(saved * 100).toFixed(1)}%（预期 ≥30%）`)
   }
+})
+
+// 负例留证 2026-12-13：SKILL.md 超 8,192 码点会在长 run 压缩时被 dsh-base tool-result-pruner
+// （head 4096 + tail 1024）截断中间核心表；references/*.md 须双向接线（无孤儿、无悬空指针）。
+// 红配方：将任意 SKILL.md 临时扩超 8,192 码点、或新增孤儿 references/orphan.md → 下方两用例红；还原 → 绿。
+test(`全包 SKILL.md 码点 ≤ ${SKILL_MAX_CODEPOINTS}（tool-result-pruner 软上限）`, () => {
+  const roles = presetRoles(ROOT)
+  assert.ok(roles.length >= 5, `防空语料：盘上 preset 角色过少（${roles.length}）`)
+  let checked = 0
+  for (const role of roles) {
+    for (const skill of skillsOf(role)) {
+      const skillPath = join(PACK, 'presets', role, 'skills', skill, 'SKILL.md')
+      const text = readFileSync(skillPath, 'utf8')
+      const codepoints = codepointLength(text)
+      checked += 1
+      assert.ok(
+        codepoints <= SKILL_MAX_CODEPOINTS,
+        `${role}/${skill}/SKILL.md 为 ${codepoints} 码点 > ${SKILL_MAX_CODEPOINTS}——将低频细则下放至同目录 references/*.md`,
+      )
+    }
+  }
+  assert.ok(checked >= 15, `防空语料：扫描技能过少（${checked}）`)
+})
+
+test('技能 references/*.md 双向接线（零孤儿、零悬空指针，且大技能已拆出 references）', () => {
+  const roles = presetRoles(ROOT)
+  let totalRefs = 0
+  for (const role of roles) {
+    for (const skill of skillsOf(role)) {
+      const skillDir = join(PACK, 'presets', role, 'skills', skill)
+      const skillText = readFileSync(join(skillDir, 'SKILL.md'), 'utf8')
+      const refsDir = join(skillDir, 'references')
+      const diskRefs = existsSync(refsDir)
+        ? readdirSync(refsDir, { withFileTypes: true }).filter(e => e.isFile() && e.name.endsWith('.md')).map(e => e.name).sort()
+        : []
+      totalRefs += diskRefs.length
+      const mentioned = [...new Set([...skillText.matchAll(/\breferences\/([A-Za-z0-9._-]+\.md)\b/g)].map(m => m[1] ?? '').filter(Boolean))].sort()
+      const orphans = diskRefs.filter(file => !mentioned.includes(file))
+      assert.deepEqual(orphans, [], `${role}/${skill}: references/ 存在未被 SKILL.md 点名的孤儿文件：${orphans.join(', ')}`)
+      const dangling = mentioned.filter(file => !existsSync(join(refsDir, file)))
+      assert.deepEqual(dangling, [], `${role}/${skill}: SKILL.md 点名了不存在的 references 文件：${dangling.join(', ')}`)
+    }
+  }
+  assert.ok(totalRefs >= 3, `防空语料：大技能 references/*.md 数量不足（实际 ${totalRefs}）`)
 })

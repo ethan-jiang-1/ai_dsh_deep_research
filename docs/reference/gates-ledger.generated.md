@@ -16,7 +16,7 @@
 | `doc-budgets` | — | — | `doc-budgets-underscore-file`、`doc-budgets-margin` |
 | `surface-claims` | — | — | `surface-claims-face-drift` |
 | `docs-reference-fresh` | — | — | `docs-reference-fresh-catalog-drift`、`docs-reference-fresh-commands-drift` |
-| `preset-structure` | `checks/verify/gates/b-pack.ts` | 0.1.7 形态：presets/<role>.patch.yml 一条 @deepseek-ai/dsh-agent-preset | `preset-structure-field-missing`、`preset-structure-clock-missing` |
+| `preset-structure` | `checks/verify/gates/b-pack.ts` | 0.1.7 形态：presets/<role>.patch.yml 一条 @deepseek-ai/dsh-agent-preset | `preset-structure-field-missing`、`preset-structure-clock-missing`、`preset-structure-skill-over-pruner-cap`、`preset-structure-orphan-skill-reference` |
 | `pack-bundle-compat` | — | — | `pack-bundle-compat-preset-unlisted`、`pack-bundle-compat-worker-unlisted`、`pack-bundle-compat-engines-drift`、`pack-bundle-compat-engines-copy-drift` 等 |
 | `client-half` | — | — | `client-half-no-export`、`client-half-no-decl` |
 | `row-deps` | — | — | `row-deps-peer-missing` |

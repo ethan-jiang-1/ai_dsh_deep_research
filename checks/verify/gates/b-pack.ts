@@ -10,6 +10,7 @@ import { satisfiesVersion } from '../../../packages/deep-research-pack/src/lib/s
 import { displayMetaTargetsOf, packSpecifiersOf, readmeUserSectionIssues, type PackManifest } from '../../lib/repo/shipped-surface.ts'
 import { cockpitRegistryProblems } from '../../lib/repo/docs-reference.ts'
 import { ROOT, PACK, PRESETS, VENDOR_TAG, fail, isGateActive, walk, walkMany, trackedFiles } from '../context.ts'
+import { SKILL_MAX_CODEPOINTS, codepointLength } from '../../lib/repo/content-budget.ts'
 import { runPackDeps } from './b-pack-deps.ts'
 import { fieldOf, isRecord, textOfStrict } from '../../lib/shared/unknown-readers.ts'
 
@@ -64,10 +65,30 @@ export function runB() {
       for (const s of skills) {
           const skillMd = join(skillsDir, s.name, 'SKILL.md')
         if (!existsSync(skillMd)) { fail(gate, `${id}: skills/${s.name}/ 缺 SKILL.md`); continue }
-          const fm = readFileSync(skillMd, 'utf8').split('---')
+          const skillText = readFileSync(skillMd, 'utf8')
+          const fm = skillText.split('---')
         if (fm.length < 3) { fail(gate, `${id}/skills/${s.name}/SKILL.md: 缺 frontmatter`); continue }
           if (!new RegExp(`^name:\\s*${s.name}\\s*$`, 'm').test(fm[1] ?? ''))
             fail(gate, `${id}/skills/${s.name}/SKILL.md: frontmatter name ≠ 目录名`)
+          const codepoints = codepointLength(skillText)
+          if (codepoints > SKILL_MAX_CODEPOINTS) {
+            fail(gate, `${id}/skills/${s.name}/SKILL.md: ${codepoints} 码点 > ${SKILL_MAX_CODEPOINTS}（dsh-base tool-result-pruner 裁剪阈值）——将低频细则下放至同目录 references/*.md 并从正文点名`)
+          }
+          const refsDir = join(skillsDir, s.name, 'references')
+          const diskRefs = existsSync(refsDir)
+            ? readdirSync(refsDir, { withFileTypes: true }).filter(e => e.isFile() && e.name.endsWith('.md')).map(e => e.name).sort()
+            : []
+          const mentionedRefs = [...new Set([...skillText.matchAll(/\breferences\/([A-Za-z0-9._-]+\.md)\b/g)].map(m => m[1] ?? '').filter(Boolean))].sort()
+          for (const file of diskRefs) {
+            if (!mentionedRefs.includes(file)) {
+              fail(gate, `${id}/skills/${s.name}/references/${file}: 未被 SKILL.md 点名（孤儿 reference）`)
+            }
+          }
+          for (const ref of mentionedRefs) {
+            if (!existsSync(join(refsDir, ref))) {
+              fail(gate, `${id}/skills/${s.name}/SKILL.md: references/${ref} 悬空指针（文件不在盘）`)
+            }
+          }
       }
       }
     }

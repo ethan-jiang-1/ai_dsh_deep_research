@@ -17,20 +17,20 @@
 
 **开跑前置**：安装需 `engines.dsh`/`engines.node` 与凭据；开发需 `pnpm install` + `bash tools/build/vendor-build.sh` + `runtime/harness-home` 凭据 + 端口空闲（3083）+ `research-workspace` 已注册，命令正本 = [guides/dev-loop.md §2](./guides/dev-loop.md)。
 
-**歧义裁定**：未指 home——安装用 `$DSH_HOME`，开发用 `runtime/harness-home`（`source tools/env.sh`）；"启动一下"默认本仓通道（`run-driver.ts up`，勿直起 `dsh`）。启动前先扫在飞 run 问接续/归档/新开，见 [run-ops §0](./guides/run-ops.md)。
+**歧义裁定**：未指 home 时安装用 `$DSH_HOME`、开发用 `runtime/harness-home`（`source tools/env.sh`）；"启动一下"走 `run-driver.ts up`，在飞 run 处置见 [run-ops §0](./guides/run-ops.md)。
 
 ## 30 秒按问题找入口
 
 | 问题 / 目标 | 直达入口 |
 |---|---|
 | 刚 clone，装依赖 / 构 vendor / 激活 hooks | [bootstrap.md](./guides/bootstrap.md) |
-| 零 Key 示范体验与 DSH 能力全景 | [dsh-showcase.md](./guides/dsh-showcase.md) |
+| 零 Key 示范与 DSH 能力全景 | [dsh-showcase.md](./guides/dsh-showcase.md) |
 | 总分层、组合面、Agent Teams 与工具面 | [architecture.md](./architecture.md) |
-| 改 `presets/`、`content/` 或角色职责 | [presets.md](./contracts/presets.md) · [roles.md](./contracts/roles.md) |
-| 改驾驶舱 Web UI、`src/client/` 或 `src/lib/` | [client-ui.md](./contracts/client-ui.md) · [cockpit-registry](./reference/cockpit-registry.generated.md) |
+| 改 `presets/`、`content/` 或角色职责 | [presets.md](./contracts/presets.md) · [roles.md](./contracts/roles.md) · [research-customization.md](./guides/research-customization.md) |
+| 改 Web 驾驶舱、`src/client/` 或 `src/lib/` | [client-ui.md](./contracts/client-ui.md) · [cockpit-registry](./reference/cockpit-registry.generated.md) |
 | 跑研究卡住 / 白屏 / HITL / 漂移 / 查日志 | [run-ops.md](./guides/run-ops.md)（任务矩阵 + 症状→测试） |
 | 选验证层 / L0–L4 判据 / 三环四账五关 | [testing.md](./testing.md) · [gates-ledger](./reference/gates-ledger.generated.md) |
-| 查历史 ADR / 为何不选别的 / 已否决路线 | 受影响 [contracts/](#2-系统与领域契约contracts) 或顶层合同挂链 → [notes/rejected/](../notes/rejected/AGENTS.md) · 活跃 [notes/](../notes/AGENTS.md)（`.rgignore` 屏蔽 `archived/`） |
+| 查历史 ADR / 否决路线 | 受影响 [contracts/](#2-系统与领域契约contracts) 挂链 → [notes/rejected/](../notes/rejected/AGENTS.md) · [notes/](../notes/AGENTS.md)（`.rgignore` 屏蔽 `archived/`） |
 | 查 `pnpm` 命令 / 目录归属 | [commands.md](./reference/commands.md) · [policy.md](./policy.md) |
 
 ## 文档地图
@@ -69,14 +69,15 @@
 | [dev-loop.md](./guides/dev-loop.md) | 反馈双门、六步闭环、门禁分层、任务路由与命令 |
 | [run-ops.md](./guides/run-ops.md) | 任务矩阵、run-driver、HITL、恢复与排障 |
 | [plugin-authoring.md](./guides/plugin-authoring.md) | DSH 词汇、S0–S3 阶梯、证据阶梯与影响面 |
-| [dsh-showcase.md](./guides/dsh-showcase.md) | 零 Key 示范（`pnpm demo`）、DSH Seam 对照与组合性 |
+| [research-customization.md](./guides/research-customization.md) | 引擎与思路分界、换行业配方、第 0 层定制 |
+| [dsh-showcase.md](./guides/dsh-showcase.md) | 零 Key 示范（`pnpm demo`）与 DSH 组合性 |
 | [probe-playbook.md](./guides/probe-playbook.md) | 真实边界探针定义、何时用与头注协议 |
 
 ### 4. 纯查表与自动生成参考（`reference/`）
 
 | 文档 | 职责 |
 |---|---|
-| [package-catalog.generated.md](./reference/package-catalog.generated.md) | 包目录（生成）：exports / patch / roles / skills / slots |
+| [package-catalog.generated.md](./reference/package-catalog.generated.md) | 包目录（生成）：exports/patch/roles/skills/slots |
 | [commands.md](./reference/commands.md) | 命令字典：`package.json` 双向校验 |
 | [glossary.md](./reference/glossary.md) | 术语对照：本项目 ↔ DSH ↔ `vendor/dsh` |
 | [cockpit-registry.generated.md](./reference/cockpit-registry.generated.md) | 驾驶舱注册表（生成）：`src/{client,lib}/` |
@@ -84,9 +85,9 @@
 | [discipline-matrix.md](./reference/discipline-matrix.md) | 纪律矩阵：逐源三态与重审清单 |
 | [escape-rate-ledger.md](./reference/escape-rate-ledger.md) | 月度逃逸率台账（分母与归因） |
 | [external.md](./reference/external.md) | 外部参考仓钉版与吸收落点 |
-| [alignment-ledger.json](./reference/alignment-ledger.json) | 对齐台账：`vendor/dsh` 源面对账 |
+| [alignment-ledger.json](./reference/alignment-ledger.json) | `vendor/dsh` 源面对账 |
 | [_backlog/](../_backlog/README.md) · [snapshots/](../snapshots/README.md) | 探索池与场景回放金样 |
 
 ## 决策记录与延伸
 
-唯一 ADR 理由与否决正本：[notes/](../notes/AGENTS.md) · [notes/rejected/](../notes/rejected/AGENTS.md) · [glossary.md](./reference/glossary.md) · [external.md](./reference/external.md)。
+正本：[notes/](../notes/AGENTS.md) · [notes/rejected/](../notes/rejected/AGENTS.md) · [glossary.md](./reference/glossary.md) · [external.md](./reference/external.md)。

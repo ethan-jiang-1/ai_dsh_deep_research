@@ -6,6 +6,7 @@
 
 | 卡 | 结论与去向 | 日期 |
 |---|---|---|
+| [2026-12-13-research-thinking-explicitness](2026-12-13-research-thinking-explicitness.md) | Goal B 开发态研究思路显性化与大技能渐进披露（[定制指南](../../../docs/guides/research-customization.md)、`SKILL_MAX_CODEPOINTS = 8,192` + `references/` 双向接线、死常量 `DRAFT_INSTRUCTION`/`DISTILL_INSTRUCTION` 清理、`method-presets-contract` 三方对钉、`workspace-instructions` 第 0 层实测）：[Note](../../../notes/implemented/architecture/2026-12-13-research-thinking-explicitness.md) | 2026-12-13 |
 | [2026-12-13-backlog-archive-metabolism](2026-12-13-backlog-archive-metabolism.md) | Backlog 归档 L0/L1/L2 代谢与冷账本固化（三池热窗 + 挂起池常驻、瘦身 `ledger.json` 单一真相源 + 单调棘轮、`pnpm backlog:gc`、`pnpm backlog:history` 与 `_backlog/_archived/AGENTS.md`）：[Note](../../../notes/implemented/process/2026-12-13-backlog-archive-metabolism.md) | 2026-12-13 |
 | [2026-12-11-dev-experimental-isolation-and-channel-reuse](2026-12-11-dev-experimental-isolation-and-channel-reuse.md) | 开发通道复用防串台（`channel-meta.json` 四态判据 + 在飞守卫重建）与发行包实验包资格层（并入 `pack-deps`，冻结 allowlist 唯一豁免 `session-query`）：真实通道五次互补态实测 + L0 全绿 | [Note](../../../notes/implemented/process/2026-12-11-dev-experimental-isolation.md) | 2026-12-11 |
 | [2026-12-10-v61-final-file-surfacing](2026-12-10-v61-final-file-surfacing.md) | V6.1 终稿文件面健壮化：final/ 文件全集即事实，补 HTML 自动呈现 | [Note](../../../notes/implemented/feature/2026-12-10-v61-final-file-surfacing.md) | 2026-12-10 |

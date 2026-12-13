@@ -45,7 +45,7 @@
 | gates | `checks/lib/gates/node-gate-run-gates` | `tests/run/gates/findings-contract.spec.ts`<br>`tests/run/gates/node-gate-contracts.spec.ts`<br>`tests/run/gates/node-gate-leads.spec.ts`<br>`tests/run/gates/node-gate-session.spec.ts`<br>`tests/run/gates/text-encoding-equivalence.spec.ts` |
 | gates | `checks/lib/gates/plan-gate` | `tests/contracts/skill-parser-contract.spec.ts`<br>`tests/pack/contract/template-contract.spec.ts`<br>`tests/run/gates/node-gate-contracts.spec.ts`<br>`tests/run/gates/plan-gate.spec.ts`<br>`tests/run/gates/text-encoding-equivalence.spec.ts` |
 | gates | `checks/lib/gates/protocol-audit-core` | `tests/run/gates/bundle-scale-cross-check.spec.ts`<br>`tests/run/gates/protocol-core.spec.ts` |
-| gates | `checks/lib/gates/protocol-core` | `tests/contracts/skill-parser-contract.spec.ts`<br>`tests/pack/contract/content-coverage.spec.ts`<br>`tests/pack/defaults/research-defaults.spec.ts`<br>`tests/run/gates/protocol-core.spec.ts`<br>`tests/run/gates/topics-parsing.spec.ts` |
+| gates | `checks/lib/gates/protocol-core` | `tests/contracts/skill-parser-contract.spec.ts`<br>`tests/pack/contract/content-coverage.spec.ts`<br>`tests/pack/contract/method-presets-contract.spec.ts`<br>`tests/pack/defaults/research-defaults.spec.ts`<br>`tests/run/gates/protocol-core.spec.ts`<br>`tests/run/gates/topics-parsing.spec.ts` |
 | gates | `checks/lib/gates/provenance` | `tests/run/gates/provenance.spec.ts` |
 | gates | `checks/lib/gates/review-contract` | `tests/run/gates/review-contract.spec.ts` |
 | gates | `checks/lib/gates/run-gate-cli` | — |
@@ -157,7 +157,7 @@
 | test-infra | `checks/lib/test-infra/asset-ledger` | `tests/checks/test-infra/asset-ledger.test.ts`<br>`tests/checks/test-infra/guard-ledger.test.ts` |
 | test-infra | `checks/lib/test-infra/ci-workflow` | `tests/checks/test-infra/ci-jobs.test.ts`<br>`tests/checks/test-infra/ci-routing.test.ts`<br>`tests/checks/test-infra/ci-workflow-oracle.test.ts`<br>`tests/checks/test-infra/ci-workflow.test.ts`<br>`tests/checks/test-infra/model-workflow.test.ts`<br>`tests/checks/test-infra/smoke-registry.test.ts` |
 | test-infra | `checks/lib/test-infra/keyless-imports` | `tests/checks/shared/boot-timer.test.ts`<br>`tests/checks/shared/pack-mirror.test.ts`<br>`tests/checks/shared/test-lanes.test.ts`<br>`tests/checks/shared/test-owner-mirror.test.ts`<br>`tests/checks/test-infra/client-surface.test.ts`<br>`tests/checks/test-infra/layering.test.ts`<br>`tests/checks/test-infra/smoke-imports.test.ts`<br>`tests/checks/test-infra/test-index.test.ts`<br>`tests/checks/test-infra/test-surface.test.ts` |
-| test-infra | `checks/lib/test-infra/method-presets` | `tests/cockpit/lib/method-library/library-fold.spec.ts`<br>`tests/cockpit/lib/shared/method-presets.spec.ts` |
+| test-infra | `checks/lib/test-infra/method-presets` | `tests/cockpit/lib/method-library/library-fold.spec.ts`<br>`tests/cockpit/lib/shared/method-presets.spec.ts`<br>`tests/pack/contract/method-presets-contract.spec.ts` |
 | test-infra | `checks/lib/test-infra/run-silent-core` | `tests/checks/test-infra/run-silent-core.test.ts` |
 | test-infra | `checks/lib/test-infra/selftest-library` | `tests/cockpit/lib/method-library/library-fold.spec.ts` |
 | test-infra | `checks/lib/test-infra/smoke-assets` | `tests/checks/test-infra/smoke-assets.test.ts`<br>`tests/checks/test-infra/smoke-cost-budget.test.ts`<br>`tests/checks/test-infra/smoke-oracle-surface.test.ts`<br>`tests/checks/test-infra/smoke-registry.test.ts` |

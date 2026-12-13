@@ -6,13 +6,13 @@
 
 | 卡 | 状态 | 一句话 |
 |---|---|---|
-| [2026-12-13-research-thinking-explicitness.md](2026-12-13-research-thinking-explicitness.md) | 待落地 | Goal B（先行）：开发态研究思路显性化——引擎/思路地图、大技能 `references/` 压回 ≤8,192 与机械对钉、第 0 层实证 |
 | [2026-12-13-runtime-customization-closure.md](2026-12-13-runtime-customization-closure.md) | 待落地 | Goal A（继行）：运行态极简定制闭环——同轮正文回读、协议 `kind=library`、Lead 窄写库工具与守卫、内置起步只改差异 |
 
 已结卡见 [_archived/settled_issues](../_archived/settled_issues/README.md)。
 
 ## 最近归档
 
+- 2026-12-13：[开发态研究思路显性化与大技能渐进披露（Goal B）](../_archived/settled_issues/2026-12-13-research-thinking-explicitness.md)（Task — 权威定制地图、`SKILL.md ≤ 8,192` + `references/` 双向接线、内置打法三方对钉与第 0 层实测；去向 implemented — [Goal B Note](../../notes/implemented/architecture/2026-12-13-research-thinking-explicitness.md)）
 - 2026-12-10：[V6.1 终稿文件面健壮化](../_archived/settled_issues/2026-12-10-v61-final-file-surfacing.md)（Feature — final/ 文件全集即事实，补 HTML 自动呈现 + 刷新两级；去向 implemented — [V6.1 Note](../../notes/implemented/feature/2026-12-10-v61-final-file-surfacing.md)）
 - 2026-12-09：[V6.0 回来不费劲](../_archived/settled_issues/2026-12-09-v60-calm-return-experience.md)（Feature — 稳态阅读/收件台/推理脉络直达/不打断，四切片落地；去向 implemented — [V6.0 Note](../../notes/implemented/feature/2026-12-09-v60-calm-return-experience.md)）
 逐卡一行 = [_archived/settled_issues](../_archived/settled_issues/README.md)；研究证据 = [_archived/research](../_archived/research/README.md)。本区不维护第二份归档清单（重复清单必然漂移，见 [backlog 入口](../README.md)）。

@@ -9,9 +9,9 @@ opened: 2026-12-13
 > 去向：implemented — `notes/implemented/feature/2026-12-13-runtime-customization-closure.md`（技术验收：agent；业务验收：用户；交付与关卡通变更，此时目标 Note 尚未创建）
 
 **问题与期望结果：** 用户在运行态想用自然语言微调研究做法或沉淀为长期打法时，当前存在三处断口：① 主对话加了口头规矩却没有任何回读告诉他「这句话挂到哪一格」，`protocol.json` 也未真正教模型区分 `kind=library`；② 工作台 `method_library_*` 有四道强护栏，但主对话 Lead 却用通用 `write`/`edit` 裸写同一份 `method-library.md`，且 `defaults/context.ts` 读坏库静默吞错；③ 工作台点「以此为基础开始」已经预填内置四格，Prompt 却禁止照抄内置，自相矛盾。期望：形成「说一句 → 同轮正文回读 → 紧凑卡开跑 → 一句话安全写库」的零填表闭环，并拉齐主对话与工作台的双路径安全护栏。
-**当前情况：** 研究题 [customization-two-goals](../research/customization-two-goals/README.md) 已完成调研并定性（结论正本 = [2026-12-13-conclusion.md](../research/customization-two-goals/2026-12-13-conclusion.md)），并已按 `0.4.14` 基座核实；前置 [Goal B 卡](2026-12-13-research-thinking-explicitness.md) 会先将 `research-brief` 压回 `≤8,192` 码点，为本卡补充回读纪律留出空间。用户于 2026-12-13 拍板按 Owner 7 项建议实施（先 B 后 A）。
+**当前情况：** 研究题 [customization-two-goals](../research/customization-two-goals/README.md) 已完成调研并定性（结论正本 = [2026-12-13-conclusion.md](../research/customization-two-goals/2026-12-13-conclusion.md)），并已按 `0.4.14` 基座核实；前置 [Goal B 卡](../_archived/settled_issues/2026-12-13-research-thinking-explicitness.md) 已落地并将 `research-brief` 压回 `5,638` 码点，为本卡补充回读纪律留出空间。用户于 2026-12-13 拍板按 Owner 7 项建议实施（先 B 后 A）。
 **未决问题：** 无待拍板问题；以下实现与验证按切片 1–3 继 Goal B 之后实施。
-**下一步：** 待前置 [Goal B 卡](2026-12-13-research-thinking-explicitness.md) 交付后，按切片 1–3 落地并跑通 `## 验收标准` A1–A8，成立目标 Note 并与本卡归档同变更提交。
+**下一步：** 前置 [Goal B 卡](../_archived/settled_issues/2026-12-13-research-thinking-explicitness.md) 已交付归档；按切片 1–3 落地本卡并跑通 `## 验收标准` A1–A8，成立目标 Note 并与本卡归档同变更提交。
 
 ## 已知与未决
 

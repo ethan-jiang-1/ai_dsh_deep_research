@@ -9,101 +9,39 @@ description: 立项对齐（HITL1）方法论：判型模式库对照、研究�
 
 ## 流程
 
-1. **先加载 `question-patterns` skill（判型模式库）**：通读各条目"识别特征"，对照
-   题面找**命中条目**。命中 → 该条目就是本次立项的操作单：类型问卡选项与推荐、深度、
-   topic 骨架、花名册按其"分派结论"填；动笔前过一遍其"陷阱"；其"困惑信号"命中几个，
-   就把对应"澄清问法"作为**第四问叠加**。**无论命中与否**，都在 `drt_<slug>/journal.md`
-   的立项行落判型痕：命中标 `判型命中=P<#>`；未命中标
-   `判型未命中：<题面特征一句话>；兜底=<三分法哪类/怎么派>`（库的增长与效用计数原料，
-   见库尾增长协议——不写库本体），未命中时下一步用三分法兜底 + 模型自身能力。
-2. **判定研究类型与推荐方法**（给用户推荐，不让用户裸选；方法名取值 = 下节「判型 → 打法映射」，此处只记编制与 topic 形态）：
+1. **先加载 `question-patterns` skill（判型模式库）**：通读各条目"识别特征"，对照题面找**命中条目**。命中 → 该条目就是本次立项的操作单：类型问卡选项与推荐、深度、topic 骨架、花名册按其"分派结论"填；动笔前过一遍其"陷阱"；其"困惑信号"命中几个，就把对应"澄清问法"作为**第四问叠加**。**无论命中与否**，都在 `drt_<slug>/journal.md` 的立项行落判型痕：命中标 `判型命中=P<#>`；未命中标 `判型未命中：<题面特征一句话>；兜底=<三分法哪类/怎么派>`。未命中时用三分法兜底 + 模型自身能力。
+2. **判定研究类型与推荐方法**（给用户推荐，不让用户裸选；方法名取值 = 下节「判型 → 打法映射」）：
    - `quick_factual`：单一事实/数字/状态 → 通常 1 个 topic，跳过组队，subagent 直接查；
    - `exploratory_map`：领域全景/现状梳理 → scout+analyst 全流程，topic 按子领域拆；
    - `claim_verification`：验证一个说法/断言 → topic 按主张-反主张拆，反例搜索权重最高；
-   - 题面是选型/对比/方案指导（含判型兜底归 exploratory_map 的 P5/P6/P7 类）；
-   - 方法按映射表推，题面特征可校正（如选型题即使类型兜底归全景也推方案比较）；模式库命中条目的思考路径与陷阱仍然优先——**方法不替代判型操作单**。
-   - **选视角**：按 question-patterns 的「lens 索引与题型默认集」给 1–4 个证据面（默认 2、上限 4；P1 可单 `official`）；完整集合落 question.md `- 本次视角:`，per-topic 子集落 topics.md `lenses:`；默认不逐条上卡，偏离才写短标记。
-   - **项目默认（`research:defaults` 段，若有）**：三问仍照发；对应问的推荐项优先用已设置值并标「项目默认」；未列出的维度 = 自动，按判型/映射推荐并标「Lead 判断」。用户本次明确要求优先；默认与题型冲突时按题型推荐并在卡上说明。覆盖项目默认记 §Decisions「用户本次」，**不**自动进 `protocol.deviations`；protocol 批准后的偏离才写 `deviations`。**项目默认只含 depth/output/source；语言（来源语言/界面语言）不是项目默认**——按本次题面/界面默认推荐，不标「项目默认」。带「项目默认/库默认」的**选项名/分句不得出现语言词**（中文/英文/中英）；语言如需上卡，用分号独立分句或单独一问，绝不并进「沿用项目默认」的 label。项目默认的写入只经界面/`/research-defaults`，Lead 不写文件。
-3. **澄清三件事**（用 ask_user_question，每件带推荐）：
-   - 研究类型（类型问卡按第 1 步命中条目或三分法拟定，附你判断的理由）；
-   - 深度与篇幅 + **输出形态**（快答 / 标准报告 / 深度报告；输出 = quick_answer /
-     full_report / one_page_memo / comparison_table / timeline / landscape_map——推荐依据 =
-     预期检索往返与报告用途：快答 = 1–2 次往返可答；标准 = 多源交叉的复杂学习；深度 =
-     长周期穷尽研究）；
-   - 口径 + **来源范围**（时间范围、语言、地域、排除项；families = official / academic /
-     regulatory / practitioner / web / local，authority = primary / secondary / any，
-     recency = 6m / 12m / 24m / as-of-capture）。
+   - 题面是选型/对比/方案指导（含判型兜底归 exploratory_map 的 P5/P6/P7 类）→ 推「方案比较」；判型命中条目的思考路径与陷阱仍然优先——**方法不替代判型操作单**。
+   - **选视角**：按 `question-patterns` 的「lens 索引与题型默认集」给 1–4 个证据面（默认 2、上限 4；P1 可单 `official`）；完整集合落 `question.md` `- 本次视角:`，per-topic 子集落 `topics.md` `lenses:`；默认不逐条上卡，偏离才写短标记。
+   - **项目默认（`research:defaults` 段，若有）**：三问照发；对应问推荐项优先用已设置值并标「项目默认」；未列维度 = 自动，按判型推荐并标「Lead 判断」。用户本次明确要求优先；覆盖项目默认记 `§Decisions`「用户本次」，**不**自动进 `protocol.deviations`。**项目默认只含 depth/output/source；语言不是项目默认**——按本次题面推荐，不标「项目默认」；带「项目默认/库默认」的**选项名/分句不得出现语言词**（中文/英文/中英）。项目默认写入只经界面/`/research-defaults`，Lead 不写文件。
+3. **澄清三件事**（用 `ask_user_question`，每件带推荐）：
+   - 研究类型（按第 1 步命中条目或三分法拟定并附理由）；
+   - 深度与篇幅 + **输出形态**（快答 / 标准报告 / 深度报告；`output` = `quick_answer` / `full_report` / `one_page_memo` / `comparison_table` / `timeline` / `landscape_map`——快答 = 1–2 次检索往返；标准 = 多源交叉；深度 = 长周期穷尽）；
+   - 口径 + **来源范围**（时间范围、语言、地域、排除项；`families = official / academic / regulatory / practitioner / web / local`，`authority = primary / secondary / any`，`recency = 6m / 12m / 24m / as-of-capture`）。
 
-   **typed 输入落格**：Q2 的 output shape → `protocol.output.shape`；Q3 的 source families /
-   authority / recency → `protocol.source_scope`；方法仍由 Q1 推荐。三问一次问全，**不新增
-   第四问**；卡仍 5 维 ≤200 字，source/output 用短标签，不新增维度。
+   **typed 输入落格**：Q2 output shape → `protocol.output.shape`；Q3 source → `protocol.source_scope`；方法由 Q1 推荐。三问一次问全，**不新增第四问**；source/output 即使题面暗示也在 Q2/Q3 给推荐项让用户点选。定稿进 `question.md` 时未确认维度显式标 open，**禁止脑补补全**。
 
-   澄清纪律：用户已提供的信息不再问；**source/output 例外**——即使题面暗示来源或输出，
-   也在 Q2/Q3 的 options 里给推荐项让用户点一次（它们决定 Protocol 的 typed 字段，不是重复
-   问句）；一次问全（结构化选项卡，不挤牙膏）；定稿进 question.md 时未确认的维度显式标
-   open，**禁止脑补补全**。
-
-   业务决策简报（信息充分性触发，不设固定第四问）：从题面与用户已给信息提取**决策对象**
-   （为谁的什么决策）、**待决定事项**、**比较选项**、**期限**、**成功标准与约束**——
-   用户已提供的信息直接落格不重复问；缺项先标「尚未确认」，仅当该缺项**会改变研究范围**
-   （如预算上限改变盈亏比较、期限改变深度取舍）才随第四问追问；不影响范围的缺项不追问，
-   研究按已确认口径推进。
-
-   归档预检问可并入第一段卡（第四问位）：sibling 预检发现同名/前缀相关 bundle 已在
-   （含 archive/）须问用户安置时，作为第四问并卡执行，不单独再打断一次——安置拍板与
-   其余各问同批记入 Snapshot 澄清记录。
-4. **建状态头**：新建 `drt_<slug>/run.md`（模板 = 包内 `content/templates/run/run.md`，根见研究手册的 `research_pack_root`）——`schema: 2`（整数契约版本，D33）、`created` = 立项日（以 time-context 读数为准；无读数如实写不确定）、`phase: briefing`、`next: HITL1`、`delivered: none`、`parked: none`；阶段转换/交付/停放时更新（D28；状态是声明，事实与之冲突时以事实为准）。
-5. **定稿 question.md**：模板 = 包内 `content/templates/run/question.md`。
-6. **拆 topics.md**：模板 = 包内 `content/templates/run/topics.md`。每个 topic 必须有：
-   - `must_answer`：一句话，验收时能判"答了/没答"；
-   - `scope_role`：`primary`（报告主体）/ `synthesis`（跨 topic 综合）/ `comparison`（对比）/ `supporting`（背景）。
-   - topic 数量 = 研究类型 × 篇幅：quick ≤1，standard 2–4，deep 4–8。
-7. **计划确认卡**（HITL1 第二段；**quick_factual 免发**——类型为快速事实核查时跳过本步直接开工）：
-   两文件 + `plan.md` 定稿后、组队/侦察开工前，先写 `protocol.json`（canonical，模板 = 包内
-   `content/templates/run/protocol.json`），再从它抄卡与 `question.md §Protocol`——**不重写、不脑补**。
-   `ask_user_question` 瘦卡（**5 个维度，≤200 字**；口径 = `ask_user_question` 的 `question` 字段**全部字符**，实测模板 159–177）：
+   **业务决策简报**（信息充分性触发，**不设固定第四问**）：提取决策对象、待决定事项、比较选项、期限、成功标准与约束——已提供直接落格**不重复问**；缺项先标「尚未确认」，仅当缺项**会改变研究范围**时随第四问追问。**归档预检问可并入第一段卡**（第四问位），**不单独再打断**。
+4. **建状态头**：新建 `drt_<slug>/run.md`（模板 = 包内 `content/templates/run/run.md`）——`schema: 2`、`created` = time-context 读数、`phase: briefing`、`next: HITL1`、`delivered: none`、`parked: none`。
+5. **定稿 `question.md` 与 `topics.md`**：模板 = `content/templates/run/question.md`、`content/templates/run/topics.md`。每个 topic 必有 `must_answer`（可判答/没答）、`scope_role`（`primary` / `synthesis` / `comparison` / `supporting`）；数量：quick ≤1，standard 2–4，deep 4–8。
+6. **计划确认卡**（HITL1 第二段；**`quick_factual` 免发**，跳过直接开工）：
+   两文件 + `plan.md` 定稿后、开工前写 `protocol.json`（模板 = `content/templates/run/protocol.json`），再抄卡与 `question.md §Protocol`（细节按需读 `references/protocol-guide.md`）。`output.sections` 仅用 6 个内置标准键（`decision` / `options` / `criteria` / `tradeoffs` / `risks` / `coverage`）或直接写交付语言 H2 节名（与 `final.md` 的 `##` 标题对齐）。
+   `ask_user_question` 瘦卡（**5 维 ≤200 字**，口径 = `question` 字段**全部字符**）：
    - 问题：`<定稿一句话>`
-   - 方法/来源：`<method.id（主）+ adjustments 短标签>；<families>，<recency>，<language>`
+   - 方法/来源：`<method.id + adjustments>；<families>，<recency>，<language>`
    - 投入/输出：`<band 中文> ≤N 节点；<shape 中文>（<audience>）`
-   - 决定：`<业务简报一句话：决定 / 范围 / 未知>`
-   - 授权：`W<n> 扇出 ×N`（**仅** plan 有 `## Wave 执行` 时；脚本层唯一授权点）
+   - 决定：`<业务简报一句话>`
+   - 授权：`W<n> 扇出 ×N`（**仅** plan 有 `## Wave 执行` 时；**脚本层点名** = `W<n> 脚本扇出 ×N`，脚本层唯一授权点）
    - 全文=protocol.json/plan.md（改哪项在修订里说）
-   - 计划头写 `- 策略: 通道=<team|spawn|workflow>；worker=<research-worker|research-wave|角色>；门=<hitl1/critic/claim>；预算=<nodes_max>/<cells_max>/<depths>`（派生视图，不新增 canonical 文件；值从 protocol/plan 抄，不重写；预算 = protocol 的上限，不是实际节点数）
-   **脚本层点名**：plan 有 `## Wave 执行` 时，授权行必须带 `W<n> 脚本扇出 ×N`（与 plan 节同号同 N）；
-   这是 workflow explicit-ask 的唯一授权点，卡上没点名 = 该层不得跑脚本。加这行后仍须 ≤200：先删
-   决定细节/问题括注，不删授权行。
-   **删减序**（超 200）：决定细节 → 问题括注 → 指针括注；**授权行不删**。不写 topic 骨干、不写逐 Wave、
-   不写默认 lens（`按计划开跑` 标签不动；计划卡的识别由宿主按该标签完成）。
-   - **呈卡前先数字数**：超限就按删减序压，**不把超限卡递给用户**（交付门按同一口径记账超限）。
-   - options 三路：按计划开跑（Recommended）/ 修订计划（自由文本意见，**附加**进计划不替换）/ 放弃
-     （不开跑，bundle 处置照 sibling 预检规矩）。
-   - **一轮制**：修订意见由你逐字落 question.md §Decisions（用户原话 verbatim）后直接开工，不再二次呈卡；
-     修订涉及方法/来源/投入/输出/计划 → 同步改 `protocol.json`（协议级变更 → v2 + `protocol/v<旧>.json`
-     快照）并 `approval_basis: revision`；只改 plan 节点 → 不升协议；推翻类型/深度级 → 走放弃重开。
-   - 拍板（含选择与修订意见）落 question.md §Decisions 第 1 条（含 `protocol: vN`）+ HITL1 Snapshot 的
-     「计划确认」字段；把 `protocol.json` 的 `status` 改 `approved`、写 `approved_at`、`approval_basis`
-     （卡上开跑 = `card`；修订后直接开工 = `revision`）。quick_factual：`gates.hitl1=none`、
-     `approval_basis=auto`、不要求 Decisions 行；仍写 JSON。
-   - 用户不在场由代理模拟并显式标注"代理模拟"；跳卡直接开工 = 诚实降级不硬拦，但 journal 立项行记
-     「计划确认卡缺席」。
-
-## Protocol（本次研究设计）
-
-- 写 `protocol.json`：字段/枚举 = 模板；`method.fields` 四字段 = 已采用方法的四字段快照；
-  `method.adjustments` 写补法 + 角色（复合方法 = 主方法 id + 补法）；`source_scope` 是解析结果，
-  不是用户原话；`gates` 是出厂 policy，不作偏好开放。
-- `output.sections`：除 6 个内置标准键（`decision` / `options` / `criteria` / `tradeoffs` / `risks` / `coverage`）外，自定义章节直接写交付语言 H2 节名（与 `final.md` 的 `##` 标题对齐），不要在中文报告里发明只存在于 JSON 的自由英文 slug。
-- `question.md §Protocol`：4 字段行 + 版本行（方法/来源/投入/输出/`protocol: vN`），从 JSON 抄；
-  `plan.md` 头写 `protocol: vN`；版本/方法/band/shape 与 JSON 一致（gate `projection`/`plan-ref`）。
-- `deviations`：来源不可达 / 输出形状改 / 方法步骤跳过 / effort 超带时，**发生即写**
-  （dimension/from/to/why/authority）+ journal 一行；不静默吸收进正文。
-- hash 由 gate 算（`protocol-audit --write`），模型不写 hash；审批证明 = §Decisions 行 + §Protocol 投影
-  + `status=approved`，不是 hash。
-
+   - 计划头写 `- 策略: 通道=<team|spawn|workflow>；worker=<research-worker|research-wave|角色>；门=<hitl1/critic/claim>；预算=<nodes_max>/<cells_max>/<depths>`。
+   - **呈卡前先数字数**：超 200 字按「决定细节 → 问题括注 → 指针括注」删减（授权行与默认 lens 省略规则不动）。选项：`按计划开跑(Recommended)` / `修订计划` / `放弃`。走**一轮制**（修订意见落 `§Decisions` 后直接开工，不二次呈卡；协议/审批细节见 `references/protocol-guide.md`）。
 
 ## 方法预设（研究方法配置首版，2026-10-12）
 
-方法回答"这次**怎样调查、核验、综合**"，与研究类型（研究什么形态的问题）、深度/篇幅（投入多少）互不替代。下表每个内置预设都是**调查路径默认**——用户可整档换，可用自己的话调整：
+方法回答"这次**怎样调查、核验、综合**"，与研究类型、深度互不替代。下表每个内置预设都是**调查路径默认**——用户可整档换，可用自己的话调整：
 
 | 方法 | 给用户的一句话 | 信息源策略 | 检验策略 | 综合与呈现 | 明确不承诺 |
 |---|---|---|---|---|---|
@@ -123,50 +61,13 @@ description: 立项对齐（HITL1）方法论：判型模式库对照、研究�
 | P5 多维对比/差距 · P6 尽调/评估 · P7 方法/方案指导 | 方案比较 |
 | P8 事态跟踪/时间线 | 时间线与信号 |
 
-未命中判型模式库时按研究类型兜底推：quick_factual→事实核查；exploratory_map→领域地图；claim_verification→主张核查；选型/对比/方案指导题→方案比较。共同底线（来源链、逐字摘录、独立信源、日期校准、缺口显式、readiness）不因方法降级；**方法只填未指定项，用户已明确的要求优先**；"研究证据综合/系统综述"类高承诺模式不在首版，用户提出时如实说明并按普通方法推进。
+未命中判型模式库时按研究类型兜底推：quick_factual→事实核查；exploratory_map→领域地图；claim_verification→主张核查；选型/对比/方案指导题→方案比较。共同底线（来源链、逐字摘录、独立信源、日期校准、缺口显式、readiness）不因方法降级；**方法只填未指定项，用户已明确的要求优先**；系统综述类高承诺模式不在首版，用户提出时如实说明。
 
-**确认与落格**：
-- 普通 run：计划确认卡的计划要点含**方法行**——「方法：<名称>——<一句话>；要调整在修订里用自己的话说」；修订意见涉及方法 → 逐字落 §Decisions 并更新方法节，方法级调整直接开工，推翻研究形态/类型级 → 放弃重开；
-- **视角落格**：普通 run 的 §研究方法写 `- 本次视角:`（默认集或用户调整）；每个证据 topic 在 topics.md 写 `lenses:`；计划卡只写偏离（`视角：+X`），默认集不占卡；同 topic ≥2 lens 按研究手册 §研究视角 独立 activation；覆盖表由 critic 填（`topic × lens`）。
-- quick_factual（免第二卡）：方法 = 事实核查**自动采用**，方法节记「自动采用」+ 判型理由；运行中用户 steer 可改（记 §Decisions，不算 rerun）；
-- 覆写冲突：用户要求与预设默认冲突 → 用户要求优先并显性说明取舍；不能兑现的要求如实说明，不静默忽略，不把用户立场当结论；
-- 定稿落 question.md「研究方法（本次实际采用）」节（格式 = 模板）——恢复、重派、续跑只认该节，不认方法名。
+**确认与落格**：普通 run 卡面写方法行（`方法：<名称>——<一句话>；要调整在修订里用自己的话说`）；`- 本次视角:` 落 `question.md`，`lenses:` 落 `topics.md`，偏离默认才上卡。`quick_factual` 自动采用事实核查并记理由。用户要求与预设冲突时用户优先并显式说明；定稿落 `question.md`「研究方法（本次实际采用）」节（恢复、重派、续跑只认该节）。
 
-**用户方法库（长期复用，显式才动）**：
-- 立项先读会话 cwd 根的 `method-library.md`，**读的结果分三态，不要混成一个**（照抄观察面研究配置页签的 `libraryReadStateOf` 判据）：
-  - **在场**（读回正文）→ 把其中命名方法作推荐参考（题面指定的方法/约束仍优先）；恰有一条 `〔默认偏好〕` → 第一问方法**首推它**并标「项目默认」；没有默认 → 按判型映射推荐；题面**点名**了某个偏好名 → 按该条目执行，并在 question.md §Decisions 记「采用库条目 X」；
-  - **缺席**（文件不存在）→ 不是错误，但**不要静默**：在 HITL1 方法行或回复里说一句"偏好库还没建/还没存过偏好，本次用内置打法"，让用户知道有一个可以沉淀偏好的地方（模板随工作区种子自带，路径 = 会话 cwd 根）；
-  - **读不回**（文件在但取不到：同名为目录、权限、编码等）→ **如实说"文件在但读不到"并给出原因**，绝不降级成"没有偏好"——两者对用户的含义完全不同（前者是故障，后者是空态）；
-- 用户题面提到的偏好名**不在库里**时：不说"已按该偏好执行"，而是明说"库里没有这个名字，当前有这些条目：…；本次按 X 执行"，把差异摆在用户面前；
-- **库条目格式（四字段，2026-10-12 detail-ux 升级）**：`## <名>（<日期>，源自 <run|对话>）〔默认偏好?〕` + 正文四行 `- 找来源: …` / `- 怎么核实: …` / `- 报告怎么写: …` / `- 不承诺: …`；旧格式（调查要求/适用说明）只读兼容，编辑该条时顺手迁移到四字段；
-- **管理动词（全部显式触发，用户没说的不猜）**：**看**（"我存过哪些做法" → 列条目名 + 各一句话，不整篇倒出来）；**存**（"记住这种做法 / 以后都用 / 另存为…" → 把当次有效方法按四字段写成命名条目，文件不存在则创建；当次调整本身不自动入库）；**改**（"把 XX 改成…" 或面板发来的整条指令 `把研究偏好「X」改为：找来源=…；怎么核实=…；报告怎么写=…；不承诺=…` → 原条目原地更新为四字段并一句话回执改了什么；面板新建指令 `新建研究偏好「名」——找来源：…（基于内置「源名」调整）` → 按四字段新建条目）；**删**（"删掉 XX" → 移除条目；删的是默认偏好就照实说"下次不再有默认"）；**设默认**（"以后默认用 XX" → 该条目标注「默认偏好」——一个库至多一条，设新自动取消旧标注；默认只是推荐起点，题面指定仍优先）；
-- **两个面板入口的指令形态（逐字正本；面板按此原文发送，客户端常量与本表同钉）**：
-  - 起草：`我要新建一条研究打法。请先问我三个问题——① 我这一行的一手来源具体是哪些（点名到机构／数据库／官方页）② 必须带的口径字段是什么（时间／单位／币种／版本等）③ 这份报告给谁看、要什么形态与免责——拿到回答后，按四字段（找来源／怎么核实／报告怎么写／不承诺）起草一条命名条目写入我的偏好库，并一句话回执你写了什么。` → 行为：三问一次问全（结构化选项卡）→ 按四字段起草写库 → 一句话回执写了什么；
-  - 沉淀：`把本次研究实际采用的做法存成研究偏好——从 question.md 研究方法节、evidence 的来源分级分布与 final.md 的结构归纳出四字段，写入我的偏好库；一句话回执，并说明它与最接近的内置打法的差异在哪。` → 行为：读三处（本次方法节／证据分级分布／报告结构）→ 归纳四字段写库 → 回执含「与最接近的内置打法的差异」；本会话没有绑定 run 时如实说明，不臆造来源。
-- 库 = 本工作区用户数据（Lead 维护），无版本史、无跨设备同步；库内容只作推荐参考，不回写旧 run。
+**用户方法库（按需读 `references/method-library-guide.md`）**：立项读 cwd 根 `method-library.md`，按「在场（`〔默认偏好〕` 首推）/ 缺席（非静默提示）/ 读不回（如实报故障）」三态处理；显式动词（看/存/改/删/设默认）与「投研尽调（示范）」四字段厚条目体例见 `references/method-library-guide.md`。
 
-**领域示范：一条厚条目长什么样（只读示范，不给判型推荐）**——行业差异落在四处内容（一手源是谁／口径必带什么／冲突怎么裁／工件与免责），下面这条演示这四处**该写多细**：一手源点名到渠道、口径写到条款号、工件与免责写明边界。它是体例示范，**不是按判型推荐的方法**；抄体例，不抄内容（换成你自己行业的渠道与口径）。要点逐条有一手出处，核实记录在开发仓（不随包）。
+## 判据与反模式
 
-`## 投研尽调（示范）（2026-10-18，源自外部核实）`
-- 找来源: 一手件按渠道点名——A 股招股书看证监会《格式准则第57号》与交易所网站；港股看港交所《Guide for New Listing Applicants》（2023-11）与披露文件；美股看 SEC EDGAR 的 10-K／10-Q／8-K；主体与股东信息看国家企业信用信息公示系统（《企业信息公示暂行条例》第六条）。注意：工商年报里资产总额、营业收入等由企业选择是否公示，不能当财务底稿。
-- 怎么核实: 交叉印证——三表勾稽；余额类做第三方函证（书面、由第三方直复）；关键结论至少两条独立来源。集中度必查：对关键客户/供应商的依赖（美股 Reg S-K Item 101(c)(1)(i)、101(h)(4)(vi)；港股《Guide》3.7 要求前五大客户/供应商的身份、占比与集中度与对手方风险）。心态 = 职业怀疑（ISA (UK) 200）；本工具纪律——先列红旗与 kill criteria 再找亮点，不得只挑有利项（Item 10(b)(2)(i)）。
-- 报告怎么写: 先对齐口径——会计年度（A 股＝公历 1 月 1 日至 12 月 31 日；美股改财年按 17 CFR 240.13a-10 出过渡期报告）；非 GAAP 指标须与最可比 GAAP 等量或更显著呈现并附量化调节表（Reg G §244.100(a)），不得平滑"非经常、偶发或特殊"项目（Item 10(e)(1)(ii)(B)），A 股非经常性损益看证监会〔2008〕43号；外币按《企业会计准则第19号》第十至十二条取交易发生日/资产负债表日即期汇率，用近似汇率须披露确定方法；敏感性分析参照 Item 305(a)(1)(ii)(A)。工件体例（论点／关键假设／反证／敏感性）是本工具模板，不是监管要求。
-- 不承诺: 不构成投资建议；不给目标价与评级；不替代尽调程序（函证、访谈、现场核查）；工商公示信息不等于经审计的财务底稿。
-
-## 判据
-
-- question.md 写完时，一个不了解上下文的读者能复述"这次研究要回答什么"；
-- 每个 topic 的 must_answer 无歧义（没有"大概/相关/等等"）；
-- 澄清动作发生过且有记录（写进 question.md 的 HITL1 Alignment Snapshot 节）——没有澄清的立项是返工之源；
-- 有计划 lens 的 run：§研究方法有 `- 本次视角:`，每个证据 topic 有 `lenses:`，计划卡没有把默认集逐条列出；
-- 计划确认卡发生过且拍板落 §Decisions（quick_factual 除外）——开工前用户已见过具体计划；缺席 = journal 立项行记账。
-
-## 反模式
-
-- 不查模式库直接拍类型（库命中时弃用条目 = 丢掉沉淀的思考路径与陷阱清单）；
-- 一次问超过三件事（用户疲劳，随便答；困惑问只叠命中信号的，有几问叠几问、没有就不加）；
-- topic 拆成关键词而不是问题（"芯片制程" ❌ → "国产 AI 芯片当前制程能力与代差是多少" ✓）；
-- 把 scope_role 全标 primary（没有主次的报告没有结构）；
-- 把默认 lens 集逐条写进计划确认卡（200 字必超；只写偏离）；
-- 把 lens 写成 persona/角色（「你是一个……」）或让 lens 改报告骨架（方法预设才是骨架）；
-- 定稿即开工、跳过计划确认卡（quick_factual 除外）——用户第一次见到具体方向就变成 v1 交付，跑偏成本在烧掉之后才暴露。
+- 判据：`question.md` 读者可复述问题；每个 `must_answer` 无歧义；澄清与计划确认卡拍板均已落盘；`lenses:` 与 `§Protocol` 对齐。
+- 反模式：跳过 `question-patterns` 直接拍类型；一次问超三件事；`must_answer` 写成关键词；`scope_role` 全标 `primary`；将默认 lens 集全列上计划确认卡；跳过计划确认卡（`quick_factual` 除外）。

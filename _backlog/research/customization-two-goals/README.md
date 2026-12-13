@@ -7,8 +7,8 @@ opened: 2026-12-11
 
 > 状态：已定性（2026-12-13 用户确认按 Owner 7 项拍板落两张独立 Issue 卡）
 > 问题：这套研究插件作为后来的人能改的基座，要同时成立哪两个目标；运行态的「极致简单的定制」与开发态的「隐性知识显性化」各自改什么、成功长什么样，哪些已决事实不重开。
-> 消费者：[研究思路显性化（Goal B）](../../issues/2026-12-13-research-thinking-explicitness.md) · [运行态极简定制闭环（Goal A）](../../issues/2026-12-13-runtime-customization-closure.md)（用户 2026-12-11 直派，2026-12-13 拍板收口）
-> 产出的卡：[2026-12-13-research-thinking-explicitness.md](../../issues/2026-12-13-research-thinking-explicitness.md)（Goal B，先行）· [2026-12-13-runtime-customization-closure.md](../../issues/2026-12-13-runtime-customization-closure.md)（Goal A，继行）
+> 消费者：[研究思路显性化（Goal B，已结）](../../_archived/settled_issues/2026-12-13-research-thinking-explicitness.md) · [运行态极简定制闭环（Goal A）](../../issues/2026-12-13-runtime-customization-closure.md)（用户 2026-12-11 直派，2026-12-13 拍板收口）
+> 产出的卡：[2026-12-13-research-thinking-explicitness.md](../../_archived/settled_issues/2026-12-13-research-thinking-explicitness.md)（Goal B，先行，已结）· [2026-12-13-runtime-customization-closure.md](../../issues/2026-12-13-runtime-customization-closure.md)（Goal A，继行）
 > 结论：两个目标拆分落两张独立 Issue（先 B 后 A）：B 补一页「引擎 vs 研究思路」地图、以 DSH `references/` 把两份大技能压回 ≤8,192 并立守卫、补齐三处内置打法对钉与第 0 层实证；A 补同轮正文回读 + 紧凑确认卡、接通 `kind=library`、给 Lead 挂安全窄写库工具并拦截裸改、收口 Method Editor 内置起步只改差异。详见 [2026-12-13-conclusion.md](2026-12-13-conclusion.md)。
 > 界面代：V6.2（基线 V6.1）。首挖 0.4.13，2026-12-13 已按 0.4.14 复核定性。
 

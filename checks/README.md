@@ -122,7 +122,7 @@
 
 | 模块 | 被谁消费 | 说明 |
 |---|---|---|
-| lib/repo/content-budget.ts | e-workspace、content-disclosure.spec | 常驻面预算唯一正本：T0 两级（下放 10,000 / 硬顶 12,288）+ 全量角色 persona 与常驻合计的 char/byte/token |
+| lib/repo/content-budget.ts | b-pack、content-disclosure.spec、e-workspace | 常驻面预算唯一正本：T0 两级（下放 10,000 / 硬顶 12,288）+ 全量角色 persona 与常驻合计的 char/byte/token |
 | lib/shared/roles.ts | content-disclosure.spec、discipline-probe、fetch-fallback-orchestration.spec、l4-lite.e2e、model-experience.e2e、preset.e2e、presets.spec、release.entry、replay-fixtures.spec、replay-scene.spec、role-consumer-matrix.spec、snapshot-replay.entry、strategy-core.spec、subagent-team-orchestration.spec、team-preflight.e2e、plan-gate、replay-pins.spec、migrate-replay-fixtures、replay-project.spec | 角色清单访问器（presetRoles = 盘上全部；researchRoles = 研究面；事实源 = 盘上 presets/） |
 | lib/shared/sandbox-capability.ts | sandbox-capability.spec、start-channel | 嵌套沙箱探测判据（darwin 上 sandbox-exec 失败/EPERM = 脚本层不可用；其它平台 null） |
 | lib/shared/boot-port.ts | client-load.entry、cockpit-locale.entry、cold-start.entry、demo-showcase、exploratory-overlay、port-reclaim.spec、snapshot-replay.entry | 自动端口的有界重选（BUG-338）：纯逻辑，pick/boot 注入；显式端口不重选 |
@@ -146,7 +146,7 @@
 | lib/analyze/provider-errors.ts | provider-error-stats、provider-errors.spec、stream-fault.e2e | 回合被上游流错误终结的结构化抽取（唯一语义源：只认 `turn/end` + `reason.kind=error`，不双算 `assistant/attempt`） |
 | lib/shared/port.ts | client-load.entry、cold-start.entry、live-incident、port.spec、run-driver、snapshot-replay.entry | 端口参数唯一解析正本（1–65535 整数；tools/channel 与 checks/smoke 入口共用） |
 | lib/shared/plan-card.ts | node-gate-session-gates、plan-card-stats、plan-card.spec、silent-zone-core | 计划确认卡识别与字数口径（唯一语义源：标签「按计划开跑」+ `question` 字段全长 + 阈值 200） |
-| lib/gates/protocol-core.ts | content-coverage.spec、protocol-audit、protocol-audit-core、protocol-core.spec、research-defaults.spec、skill-parser-contract.spec、strategy-core、evidence-audit-core、run-accept、topics-parsing.spec | Protocol **schema 半**：枚举/canonical/hash/validateProtocol/§研究方法 与 §Decisions 解析（无 IO；口径 = 核验 §6 + 表达层补篇 §4–§7） |
+| lib/gates/protocol-core.ts | content-coverage.spec、method-presets-contract.spec、protocol-audit、protocol-audit-core、protocol-core.spec、research-defaults.spec、skill-parser-contract.spec、strategy-core、evidence-audit-core、run-accept、topics-parsing.spec | Protocol **schema 半**：枚举/canonical/hash/validateProtocol/§研究方法 与 §Decisions 解析（无 IO；口径 = 核验 §6 + 表达层补篇 §4–§7） |
 | lib/gates/protocol-audit-core.ts | bundle-scale-cross-check.spec、protocol-audit、protocol-core.spec、run-accept.e2e | Protocol **bundle 级判据**：effort 合同/投影/策略行投影（通道/worker/预算 cap；fail-loud）/批准链/plan 引用/audit hash/版本快照 + `projectionOf`/卡文 + `methodLibraryEntryOf`（条目解析复用 pack `foldLibrary`，文件缺失=undefined / 条目缺失=null；无 IO） |
 | lib/gates/strategy-core.ts | protocol-audit-core、strategy-core.spec | Strategy 投影（K/O/G/B）纯派生：Protocol + plan + topics → 通道/worker/角色/拓扑/门/预算；不读模型/会话 |
 | lib/analyze/stream-diagnostics-core.ts | stream-diagnostics、stream-diagnostics.spec | 模型活动会话筛选（活动事件预筛后再按日志 mtime 取最近 N）+ 尝试时间线投影（assistant/message 计成功、assistant/attempt 计失败/无落面，终态三判 alive-or-idle/recovered/dead） |
@@ -232,7 +232,7 @@
 | lib/shared/path-hygiene.ts | node-gate-session-gates、path-hygiene、path-hygiene.spec、release.entry、run-accept、run-receipt、schema-scan-core | 本机 home 路径纯文本检测（Unix/macOS/Windows 前缀；行号；豁免 evidence 原文摘录块）+ `portableBundlePath`（bundle 内绝对路径 → `drt_<slug>/…` 可移植标签；bundle 外 → null） |
 | lib/shared/secret-scan.ts | run-accept、secret-scan、secret-scan.spec | 高置信凭据形态检测（sk-/ghp_/AKIA/PRIVATE KEY/Bearer）；只报 path/line/kind，不回显原文 |
 | lib/test-infra/selftest-library.ts | library-fold.spec | 「研究配置」面板/library-fold 自测例库单一正本：12 形态条目（四字段/部分/空值/旧格式/混居/重名/空条目/杂项行/续行/缩进），两处共用防形态漂移 |
-| lib/test-infra/method-presets.ts | library-fold.spec、method-presets.spec | research-brief skill「方法预设」表的唯一解析入口（表头/行列数/防空集 fail-loud）——内置名单不再各写一份手写副本 |
+| lib/test-infra/method-presets.ts | library-fold.spec、method-presets-contract.spec、method-presets.spec | research-brief skill「方法预设」表的唯一解析入口（表头/行列数/防空集 fail-loud）——内置名单不再各写一份手写副本 |
 | lib/test-infra/keyless-imports.ts | asset-ledger、boot-timer.test、test-index、test-index.test、test-owner-mirror.test、pack-mirror.test、client-surface.test、layering.test、smoke-imports.test、test-lanes.test、test-surface.test | 只读 import 检查（解析器 = typescript 纯函数；company keyless-imports@59551f2 移植）——调用表达式解析 + 本地 import 闭包图 |
 | lib/harness/gates-cases.ts | gates.e2e、verify-gates.test、doc-surface-shapes.test、d-vendor | 门禁自测的注入案例表（纯 fs mutate；git add 由驱动壳统一执行）与 pin-agreement 排除面正本 |
 | lib/harness/gates-cli.ts | gates.e2e、gates-cli.spec | gates.e2e 的 flag/数值输入归一（--case/--jobs 两形状，空值/未知参数 exit 2）与有界并发（BUG-195/203） |
