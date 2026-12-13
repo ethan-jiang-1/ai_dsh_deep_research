@@ -5,7 +5,6 @@
 
 import { readFileSync, readdirSync, existsSync, readlinkSync } from 'node:fs'
 import { join, relative, sep, dirname } from 'node:path'
-import { spawnSync } from 'node:child_process'
 import { BACKLOG_LEDGER_REL, BUG_ID_GLOBAL_RE, coldBacklogPointerProblems, isBugIdPruned, loadBacklogLedger, SOFT_CAPACITY_LIMITS } from '../../lib/repo/backlog-archive-ledger.ts'
 import { backlogLivenessProblems } from '../../lib/repo/backlog-liveness.ts'
 import { loadRedirectMap } from '../../lib/repo/note-paths.ts'
@@ -16,7 +15,7 @@ import { rootLayoutProblems } from '../../lib/repo/root-layout.ts'
 import { gatesLedgerProblems } from '../../lib/repo/docs-reference.ts'
 import { WIDE_SUPPRESS_EXT_RE, scanWideSuppressions } from '../../lib/repo/wide-suppress.ts'
 import { missingProbeFields, renderProbeIndex, scanProbeEntries } from '../../lib/shared/probe-index.ts'
-import { ROOT, gates, fail, isGateActive, note, walk, gitOnce, trackedFiles } from '../context.ts'
+import { ROOT, gates, fail, isGateActive, note, walk, gitOnce, gitSpawn, trackedFiles } from '../context.ts'
 
 export function runF() {
 // ── secrets-untracked（tracked 清单零敏感/残留物 + 禁建 .claude/ / CLAUDE.md；gitignore 不作用于已跟踪文件）──
@@ -246,11 +245,9 @@ export function runF() {
   // 无暂存（普通 verify / 干净树）= 无对象；pre-commit 才有真对象。
   if (isGateActive('staged-change-pairing')) {
     const gate = 'staged-change-pairing'
-  // pre-commit 语境会注入 GIT_* 覆盖仓库发现（checks/AGENTS 子进程纪律）：重建环境而不做动态删键。
-  const env = Object.fromEntries(
-    Object.entries(process.env).filter(([key]) => !/^GIT_(?:DIR|INDEX_FILE|WORK_TREE|NAMESPACE)$/.test(key)),
-  )
-  const stagedOut = spawnSync('git', ['-c', 'core.quotepath=false', 'diff', '--cached', '--name-status', '-M'], { cwd: ROOT, encoding: 'utf8', env })
+  // pre-commit 把「本次实际提交的临时索引」放在 GIT_INDEX_FILE；索引面必须保留它（BUG-793），
+  // 同时剥 GIT_DIR/WORK_TREE/NAMESPACE 防外层仓库污染。两态正本 = lib/repo/git-env.ts。
+  const stagedOut = gitSpawn(['-c', 'core.quotepath=false', 'diff', '--cached', '--name-status', '-M'], 'index')
   if (stagedOut.status !== 0) {
       note(gate, 'git 不可用——无暂存上下文，跳过（非仓库/初始状态）')
   } else {
@@ -268,14 +265,14 @@ export function runF() {
           staged,
           read: (rel: string) => {
             if (stagedWriteTargets.has(rel)) {
-              const out = spawnSync('git', ['show', `:${rel}`], { cwd: ROOT, encoding: 'utf8', env })
+              const out = gitSpawn(['show', `:${rel}`], 'index')
               return out.status === 0 ? out.stdout : null
             }
             try { return readFileSync(join(ROOT, rel), 'utf8') } catch { return null }
           },
           exists: (rel: string) => existsSync(join(ROOT, rel)),
           readHead: (rel: string) => {
-            const out = spawnSync('git', ['show', `HEAD:${rel}`], { cwd: ROOT, encoding: 'utf8', env })
+            const out = gitSpawn(['show', `HEAD:${rel}`], 'index')
           return out.status === 0 ? out.stdout : null
         },
           redirectMap: loadRedirectMap(ROOT),
@@ -367,7 +364,7 @@ export function runF() {
   //    `去向`、`修复就绪/修复落地` 的非空 `## 修复判据`、活跃研究题名页状态/结论）。──
   if (isGateActive('backlog-liveness')) {
     const gate = 'backlog-liveness'
-  const r = spawnSync('git', ['ls-files', '-z', '_backlog/'], { cwd: ROOT, encoding: 'utf8' })
+  const r = gitSpawn(['ls-files', '-z', '_backlog/'], 'index')
   if (r.status !== 0) fail(gate, 'git ls-files failed for backlog; cannot establish tracked scope')
   else {
     const trackedBacklog = r.stdout.split('\0').filter(Boolean)
@@ -414,7 +411,7 @@ export function runF() {
   //    （检测回归 = 门禁静默空转）。──
   if (isGateActive('port-exclusive')) {
     const gate = 'port-exclusive'
-  const ls = spawnSync('git', ['-c', 'core.quotepath=false', 'ls-files', 'checks', 'probes', 'tools'], { cwd: ROOT, encoding: 'utf8' })
+  const ls = gitSpawn(['-c', 'core.quotepath=false', 'ls-files', 'checks', 'probes', 'tools'], 'index')
   if (ls.status !== 0) fail(gate, `git ls-files 不可用（${ls.stderr.slice(0, 120)}）——覆盖面依赖仓库态，fail-loud`)
   const claims = new Map<string, string[]>()
   let checked = 0
@@ -451,8 +448,7 @@ export function runF() {
   //    手跑 verify 时就现形，修正入口直接给出。GIT_* 剥离（checks/AGENTS 子进程纪律）。──
   if (isGateActive('hooks-active')) {
     const gate = 'hooks-active'
-  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')))
-  const r = spawnSync('git', ['config', 'core.hooksPath'], { cwd: ROOT, encoding: 'utf8', env })
+  const r = gitSpawn(['config', 'core.hooksPath'], 'worktree')
   const v = (r.stdout || '').trim().replace(/\/+$/, '')
   if (r.status !== 0 || !v || !v.replace(/\\/g, '/').endsWith('tools/hooks'))
       fail(gate, `pre-commit 门禁未激活（core.hooksPath = ${v || '未设置'}）——本仓提交纪律 = 红灯拦 commit，未激活 = 裸奔；修正 = source tools/env.sh（幂等 git config core.hooksPath tools/hooks）`)

@@ -5,8 +5,7 @@
 
 import { readFileSync, readdirSync, existsSync } from 'node:fs'
 import { join, relative } from 'node:path'
-import { spawnSync } from 'node:child_process'
-import { ROOT, fail, isGateActive, note, allFiles, gitOnce, trackedFiles, matchSimpleGlob } from '../context.ts'
+import { ROOT, fail, isGateActive, note, allFiles, gitOnce, gitSpawn, trackedFiles, matchSimpleGlob } from '../context.ts'
 import { isPinAgreementExcluded } from '../../lib/harness/gates-cases.ts'
 import { fieldOf, isRecord } from '../../lib/shared/unknown-readers.ts'
 
@@ -26,7 +25,7 @@ export function runD() {
     if (!/url = https:\/\/github\.com\/deepseek-ai\/deepseek-harness\.git/.test(gm))
         fail(gate, '.gitmodules URL 非 deepseek-harness 正源')
   }
-    const r = gitOnce(['submodule', 'status', 'vendor/dsh'])
+    const r = gitOnce(['submodule', 'status', 'vendor/dsh'], 'worktree')
   const m = r.stdout ? /^[-+ ]?([0-9a-f]{40})/.exec(r.stdout.trim()) : null
   const pinned = m?.[1]
   if (pinned === undefined) fail(gate, 'submodule status 不可读——检查 git submodule init/update')
@@ -36,13 +35,10 @@ export function runD() {
   // ── vendor-clean（vendor/dsh 只读铁律：零未提交改动——机制权威不许就地改）──
   // ⚠ 子模块 git 调用必须剥掉继承的 GIT_* 环境变量：pre-commit 语境里 git 注入 GIT_DIR=
   //    父仓 .git，会覆盖 -C vendor/dsh 的仓库发现 → status 不可用（红）——两次 pre-commit
-  //    拦截实证，非瞬态。
+  //    拦截实证，非瞬态。两态正本 = lib/repo/git-env.ts（submodule 面四者全剥）。
   if (isGateActive('vendor-clean')) {
     const gate = 'vendor-clean'
-  const cleanEnv = Object.fromEntries(
-      Object.entries(process.env).filter(([k]) => !/^GIT_(DIR|INDEX_FILE|WORK_TREE|NAMESPACE)/.test(k)),
-    );
-    const r = spawnSync('git', ['-C', 'vendor/dsh', 'status', '--porcelain'], { cwd: ROOT, encoding: 'utf8', env: cleanEnv })
+    const r = gitSpawn(['-C', 'vendor/dsh', 'status', '--porcelain'], 'worktree')
   if (r.status !== 0) fail(gate, 'vendor/dsh git status 不可用——submodule 未初始化？（或 git 环境变量污染，见上方注释）')
   else if (r.stdout.trim()) fail(gate, `vendor/dsh 有未提交改动（只读铁律）：${r.stdout.trim().split('\n')[0]}…`)
 }
@@ -59,9 +55,9 @@ export function runD() {
   // 防空语料：0 个 hex、或 0 个 tag 被检查 → 红。
   if (isGateActive('pin-agreement')) {
     const gate = 'pin-agreement'
-  const sub = gitOnce(['submodule', 'status', 'vendor/dsh'])
+  const sub = gitOnce(['submodule', 'status', 'vendor/dsh'], 'worktree')
   const m = /^[\s+U-]*([0-9a-f]{40})/.exec(outTextOf(sub.stdout))
-  const tagR = spawnSync('git', ['-C', join(ROOT, 'vendor', 'dsh'), 'describe', '--tags', '--exact-match'], { cwd: ROOT, encoding: 'utf8' })
+  const tagR = gitSpawn(['-C', join(ROOT, 'vendor', 'dsh'), 'describe', '--tags', '--exact-match'], 'worktree')
   const TAG = outTextOf(tagR.stdout).trim()
   const pinCommit = m?.[1]
   if (pinCommit === undefined || !TAG) {
@@ -72,6 +68,7 @@ export function runD() {
     // 曾被引号转义输出而静默漏扫）；豁免面与钉身份防空下限是本门禁自己的。
     const files = trackedFiles({
         gate,
+        envMode: 'worktree',
         // notes/ 整层豁免只对历史层（Note = 冻结快照，pin 复述是过去时，合法）；README.md 与
         // AGENTS.md 是活动指令层（目录地图 + 常设指令），捞回受检（2026-10-04 fresh-agent-doc-audit
         // 扩围：notes/README.md 曾携带 0.1.7 时代的过期 tag 而本门禁不咬——活动层复述面必须与

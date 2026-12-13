@@ -6,6 +6,8 @@
 
 | Bug | 标题 | 修复 commit | 日期 |
 |---|---|---|---|
+| [BUG-793](BUG-793-staged-change-pairing-strips-git-index-file-env.md) | `staged-change-pairing` 保留 `GIT_INDEX_FILE`、隔离索引/部分提交真实检查 | （W1 批） | 2026-12-13 |
+| [BUG-811](BUG-811-md-utf8-newline-skips-raw-invalid-utf8-and-pin-agreement-breaks-with-git-dir.md) | `md-utf8-newline` 去掉 `EF BF BD` 死代码前置；`pin-agreement` 子模块调用剥 `GIT_*` | （W1 批） | 2026-12-13 |
 | [BUG-788](BUG-788-browser-entries-exit-1-instead-of-2-when-chromium-missing.md) | `playwright.ts` `BrowserPrerequisiteError` + 全浏览器入口缺 Chromium 统一 `NOT-RUN` exit 2 | （Wave 6 入口契约） | 2026-12-13 |
 | [BUG-786](BUG-786-protocol-audit-skips-method-library-check-when-sha256-is-null.md) | `protocol-audit` 对 `kind=library`（含 `sha256=null`）核对库条目与四字段，非 `library` 禁带库字段 | `07515efb` | 2026-12-13 |
 | [BUG-779](BUG-779-goal-a-quick-factual-readback-fails-silent-zone-audit.md) | `silent-zone-core` 增加 `quick_factual` 派工前单条有界约束回读豁免并钉住五重负控 | `07515efb` | 2026-12-13 |

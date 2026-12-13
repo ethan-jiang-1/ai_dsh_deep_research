@@ -12,6 +12,7 @@ import type { SpawnSyncReturns } from 'node:child_process'
 import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { gitEnv, type GitEnvMode } from '../lib/repo/git-env.ts'
 
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 
@@ -103,19 +104,20 @@ export function allFiles(): string[] { return allFilesCache ??= walkWithSkip(ROO
 /** 定向扫描多个根（只走该根，不下潜到全仓运行区）。 */
 export function walkMany(dirs: readonly string[]): string[] { const out: string[] = []; for (const dir of dirs) { if (existsSync(dir)) walk(dir, out) } return out }
 
-/** git 子进程缓存（gitOnce）：同参数只起一个进程——本脚本多处 git spawn 是五组完全相同的
- *  参数（ls-files 族 + submodule status），逐门禁各起一个纯属重复。**精确保形**：参数与
- *  选项原样（不注入 quotepath、不剥 env——需要特形 env 的 spawn 不走本助手），返回原始
- *  结果对象，各门禁保留自己的 fail-loud 判定与消息——本助手只去重子进程，不改任何语义。 */
+/** git 子进程缓存（gitOnce）：同参数 + 同环境模式只起一个进程——本脚本多处 git spawn 是五组
+ *  完全相同的参数（ls-files 族 + submodule status），逐门禁各起一个纯属重复。**精确保形**：
+ *  参数与选项原样（不注入 quotepath），env 只经 `gitEnv` 两态（BUG-793/811：index 面保留
+ *  GIT_INDEX_FILE，worktree 面四者全剥），返回原始结果对象；各门禁保留自己的 fail-loud
+ *  判定与消息——本助手只去重子进程，不改任何语义。 */
 /** git 子进程执行（utf8 定径——stdout 是字符串，下游解析不必再收窄 Buffer）。 */
-const spawnGit = (args: readonly string[]): SpawnSyncReturns<string> =>
-  spawnSync('git', [...args], { cwd: ROOT, encoding: 'utf8' })
+export const gitSpawn = (args: readonly string[], mode: GitEnvMode = 'index'): SpawnSyncReturns<string> =>
+  spawnSync('git', [...args], { cwd: ROOT, encoding: 'utf8', env: gitEnv(mode) })
 const gitSpawnCache = new Map<string, SpawnSyncReturns<string>>()
-export function gitOnce(args: readonly string[]): SpawnSyncReturns<string> {
-  const key = args.join('\u0000')
+export function gitOnce(args: readonly string[], mode: GitEnvMode = 'index'): SpawnSyncReturns<string> {
+  const key = `${mode}\u0000${args.join('\u0000')}`
   const cached = gitSpawnCache.get(key)
   if (cached !== undefined) return cached
-  const result = spawnGit(args)
+  const result = gitSpawn(args, mode)
   gitSpawnCache.set(key, result)
   return result
 }
@@ -148,11 +150,13 @@ export interface TrackedFilesOptions {
   glob?: string
   /** 门禁自己的范围声明：返回 true 的路径被排除在扫描集外。 */
   exclude?: (rel: string) => boolean
+  /** git 环境模式（默认 index；live 文件/子模块扫描传 worktree——BUG-793/811）。 */
+  envMode?: GitEnvMode
   /** 过滤后扫描集为空时的失败文案（省略 = 族内通用防空语料文案）。 */
   emptyMsg?: string
 }
-export function trackedFiles({ gate, glob, exclude, emptyMsg }: TrackedFilesOptions): Array<{ rel: string; text: string }> | null {
-  const r = gitOnce(['-c', 'core.quotepath=false', 'ls-files', ...(glob ? [glob] : [])])
+export function trackedFiles({ gate, glob, exclude, emptyMsg, envMode = 'index' }: TrackedFilesOptions): Array<{ rel: string; text: string }> | null {
+  const r = gitOnce(['-c', 'core.quotepath=false', 'ls-files', ...(glob ? [glob] : [])], envMode)
   if (r.status !== 0) {
     fail(gate, `git ls-files 不可用（${r.stderr.slice(0, 120)}）——本门禁覆盖面依赖仓库态，fail-loud`)
     return null

@@ -5,17 +5,16 @@ import { existsSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { evaluateStagedWriteBoundary, parseNameStatusOutput } from '../../checks/lib/harness/write-boundary.ts'
+import { gitEnv } from '../../checks/lib/repo/git-env.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
-const cleanEnv = Object.fromEntries(
-  Object.entries(process.env).filter(([k]) => !/^GIT_(DIR|INDEX_FILE|WORK_TREE|NAMESPACE)/.test(k)),
-)
 
-// 对父仓 git diff --cached 保留 GIT_INDEX_FILE（支撑 git commit -a / 局部路径提交的临时索引），
-// 仅对子模块 -C vendor/dsh 剥离 GIT_* 以防污染子模块仓库定位。
+// 两态正本 = checks/lib/repo/git-env.ts：父仓索引面保留 GIT_INDEX_FILE（git commit -a /
+// 局部路径提交的临时索引），子模块面四者全剥以防父仓 GIT_DIR 污染子模块仓库定位（BUG-793/811）。
 const diff = spawnSync('git', ['-c', 'core.quotepath=false', 'diff', '--cached', '--name-status', '-M'], {
   cwd: ROOT,
   encoding: 'utf8',
+  env: gitEnv('index'),
 })
 if (diff.status !== 0) {
   console.error(`write-boundary: git diff --cached 失败（${(diff.stderr || '').trim()}）`)
@@ -27,7 +26,7 @@ if (existsSync(join(ROOT, 'vendor', 'dsh'))) {
   const v = spawnSync('git', ['-C', 'vendor/dsh', 'status', '--porcelain'], {
     cwd: ROOT,
     encoding: 'utf8',
-    env: cleanEnv,
+    env: gitEnv('worktree'),
   })
   vendorDirty = v.status === 0 ? v.stdout : 'vendor/dsh status unavailable'
 }

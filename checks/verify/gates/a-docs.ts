@@ -59,10 +59,10 @@ export function runA() {
       if (!existsSync(f)) continue // 稀疏态防御（同 md-links）
       const raw = readFileSync(f)
       const text = raw.toString('utf8')
-      if (raw.includes(Buffer.from([0xef, 0xbf, 0xbd]))) {
-        // 逐字节比对：decode 后再 encode 不一致 = 有非法字节
-          if (!Buffer.from(text, 'utf8').equals(raw)) fail(gate, `${rel} 含非 UTF-8 字节`)
-      }
+      // 逐字节比对：decode 后再 encode 不一致 = 有非法字节（BUG-811：旧的 `EF BF BD` 前置
+      // 是 U+FFFD 的**合法**编码，只会在已替换的文本上命中，原始非法字节永远不会进入检查）。
+      // 合法书写 U+FFFD 字面量时 roundtrip 相等 → 仍通过。
+      if (!Buffer.from(text, 'utf8').equals(raw)) fail(gate, `${rel} 含非 UTF-8 字节`)
         if (!text.endsWith('\n')) fail(gate, `${rel} 缺结尾换行`)
       else if (text.endsWith('\n\n')) fail(gate, `${rel} 结尾多于一个换行`)
     }

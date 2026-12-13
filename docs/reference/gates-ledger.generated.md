@@ -6,7 +6,7 @@
 
 | 门禁 | 域 / 实现 | 断言摘要（源自门禁头注） | 自测覆盖（`gates.e2e` CASES / NO_CASE） |
 |---|---|---|---|
-| `md-utf8-newline` | `checks/verify/gates/a-docs.ts` | 所有 tracked .md 严格 UTF-8、恰一个结尾换行；git | `md-utf8-newline-nonascii-path` |
+| `md-utf8-newline` | `checks/verify/gates/a-docs.ts` | 所有 tracked .md 严格 UTF-8、恰一个结尾换行；git | `md-utf8-newline-nonascii-path`、`md-utf8-newline-invalid-bytes` |
 | `md-links` | — | — | `md-links-dead`、`md-links-untracked`、`md-links-redirect-stale`、`md-links-redirect-dangling` 等 |
 | `md-anchors` | — | — | `md-anchors-missing`、`md-anchors-nonascii-path` |
 | `doc-paths` | — | — | `doc-paths-dangling`、`doc-paths-prose-dangling`、`doc-paths-retired-root`、`doc-paths-retired-label` 等 |

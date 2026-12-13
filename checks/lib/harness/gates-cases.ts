@@ -657,6 +657,13 @@ export const CASES = [
     if (!t.endsWith('\n')) throw new Error('样本本就无尾换行——注入形态失效（先修样本再挂案例）')
     writeFileSync(p, t.replace(/\n$/, ''))
   } },
+  // 原始非法 UTF-8 字节（BUG-811）：旧实现只在字节里找 U+FFFD 的**合法**编码 `EF BF BD`，
+  // 真非法字节（`FF FE`）永远进不了逐字节比较 → 死代码假绿。注入尾随 `FF FE` + 单个换行：
+  // 旧实现认为"恰一个结尾换行"通过；修复后 roundtrip 不等 → 点名报红。
+  { id: 'md-utf8-newline-invalid-bytes', gate: 'md-utf8-newline', mutate: (dir: string) => {
+    const p = join(dir, 'README.md')
+    writeFileSync(p, Buffer.concat([readFileSync(p), Buffer.from([0xff, 0xfe]), Buffer.from('\n')]))
+  } },
   { id: 'md-anchors-nonascii-path', gate: 'md-anchors', mutate: appendTo(join('_dist', '安装手册.md'), '\n[坏锚探针](../README.md#这个锚点肯定不存在xyz)\n') },
   // ── 2026-10-21 卫生轮后续：补齐结构性可注入、此前只有一次性 Note 红证的门禁。
   //    不在本表收录的 4 道（vendor-pin / vendor-clean / pin-agreement / hooks-active）

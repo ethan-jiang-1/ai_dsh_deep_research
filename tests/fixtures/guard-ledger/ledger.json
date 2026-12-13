@@ -5114,6 +5114,22 @@
       "oracleType": "structured",
       "status": "closed",
       "redRecipe": "去掉 BrowserPrerequisiteError 或让 loadChromium / launchChromium 改回 throw new Error(...) → BUG-788 用例与 cli-exit.e2e 红"
+    },
+    {
+      "id": "BUG-793",
+      "mechanism": "verify 的 staged-change-pairing 索引面保留 GIT_INDEX_FILE（只剥 GIT_DIR/GIT_WORK_TREE/GIT_NAMESPACE），git diff --cached 与 git show :path 读取 pre-commit/隔离测试真正要提交的索引；单源 = checks/lib/repo/git-env.ts",
+      "guard": "checks/smoke/gates-git-env.e2e.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "把 staged-change-pairing 的 git 环境改回 worktree 面（剥 GIT_INDEX_FILE）→ 隔离索引中的未配对归档卡不再被点名、verify exit 0 假绿 → BUG-793 用例红；还原绿"
+    },
+    {
+      "id": "BUG-811",
+      "mechanism": "md-utf8-newline 用 Buffer roundtrip 判非法 UTF-8（不再以 U+FFFD 的合法编码 EF BF BD 作前置）；pin-agreement/vendor-clean 的子模块调用与 live 文件枚举统一走 worktree 面剥全部 GIT_*，继承 GIT_DIR 时仍读本仓 submodule",
+      "guard": "checks/smoke/gates-git-env.e2e.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "让 worktree 面保留 GIT_DIR（或 pin-agreement 的 describe/submodule status 直继承 env）→ 设置 GIT_DIR 后 verify --only=pin-agreement exit 1 → BUG-811 用例红；另把 md-utf8-newline 改回 EF BF BD 前置 → gates.e2e md-utf8-newline-invalid-bytes 案例红"
     }
   ]
 }

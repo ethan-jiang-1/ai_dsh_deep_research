@@ -177,6 +177,18 @@
     "sunset": "门禁案例并入单测或 verify 自检时退役",
     "lane": "e2e"
   },
+  "gates-git-env.e2e.ts": {
+    "tier": "dev-only",
+    "reason": "真 CLI 边界（子进程 git）与改门禁时的定向证据；nightly 名额已满（ratchet），不扩默认频率",
+    "job": "keyless",
+    "cost": "fast",
+    "uniqueClaim": "隔离 GIT_INDEX_FILE 被 staged-change-pairing 真实检查；继承 GIT_DIR 时 pin-agreement 仍读本仓子模块",
+    "oracle": [
+      "none: 真 CLI 边界（子进程 git）默认回归不可覆盖；纯函数两态由本件内联样例自证"
+    ],
+    "sunset": "当 verify 的 git env 两态并入 gates.e2e 案例驱动或默认回归可覆盖时退役",
+    "lane": "e2e"
+  },
   "handoff.e2e.ts": {
     "tier": "nightly",
     "job": "keyless",

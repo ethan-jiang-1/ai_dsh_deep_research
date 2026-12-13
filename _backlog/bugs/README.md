@@ -11,7 +11,30 @@
 
 ## 活跃列表
 
-（当前暂无活跃缺陷卡。）
+（2026-12-13 第七轮探索批：`BUG-789`–`BUG-812` 共 24 张 P0/P1；W1 已收 793/811，其余按 W2–W13 波次修复中——覆盖 Stored XSS、V4 标题落盘、路径守卫、隔离索引门禁、`fetch-fallback` 外泄、客户端状态机与 `run-gates`/`channel`/仓库门禁。）
+
+- [BUG-789](BUG-789-research-final-blob-window-open-xss.md)（P0 — `ResearchFinalTab` `blob:` + 无 `noopener` `window.open` Stored XSS）
+- [BUG-790](BUG-790-fallback-session-title-breaks-v4-relationships.md)（P0 — `appendFallbackSessionTitle` 写空 `messageSeqs` 破坏 V4 会话恢复）
+- [BUG-791](BUG-791-guards-fail-to-expand-tilde-home-prefix.md)（P0 — 写入守卫未展开 `~/` 与 DSH `fs-local` 脱节全线绕过）
+- [BUG-792](BUG-792-guards-collapse-dotdot-lexically-before-symlink.md)（P0 — 守卫先词法折叠 `symlink/..` 再 `realpath` 放行受保护目标）
+- [BUG-794](BUG-794-fetch-fallback-exfiltrates-non-public-urls-to-api.md)（P0 — `fetch-fallback` 仅靠 `WEB_BLOCKED_URL` 将内网/环回/IMDS URL 外泄至外部 API）
+- [BUG-795](BUG-795-watch-method-mutations-skips-reconnect-and-deadlocks-after-stream-end.md)（P1 — `watchMethodLibraryMutations` 跳过 `history` 重放且流结束未清 `followed` 死锁）
+- [BUG-796](BUG-796-final-tab-dedupe-collides-on-parent-drt-substring.md)（P1 — `duplicateFinalTabIds` `indexOf('drt_')` 误撞父目录子串互关页签）
+- [BUG-797](BUG-797-defaults-store-pending-stuck-loading-drop-and-dispose-leak.md)（P1 — `defaults/store` 并发刷新卡死 `pending`、`loading` 丢改写与 `dispose` 泄漏）
+- [BUG-798](BUG-798-session-stream-store-yields-after-abort-and-leaks-listener.md)（P1 — `SessionStreamStore` abort/dispose 后仍吐出缓冲帧且 `cleanup` 漏卸监听）
+- [BUG-799](BUG-799-research-final-misses-brief-json-and-receipt-allows-cross-bundle-path.md)（P1 — `research-final` 漏认 `brief*.json` 且 `deliveryFromReceipt` 放行跨 bundle 路径）
+- [BUG-800](BUG-800-projection-safe-events-emits-dataless-turn-start-crashing-projections.md)（P1 — `buildProjectionSafeEvents` 发出无 `data` `turn/start` 撞崩投影）
+- [BUG-801](BUG-801-method-library-ignores-agent-preset-selected-transitions.md)（P1 — `method-library-tool` 与投影忽略 `agent-preset/selected` 动态切换）
+- [BUG-802](BUG-802-startup-settings-clobbers-saved-on-env-override-and-misses-tilde.md)（P1 — `startup/boot` env 覆盖覆写持久设置且 `settings` 未展开 `~/`）
+- [BUG-803](BUG-803-health-wipes-error-on-interrupted-turn-and-research-turn-ignores-v4-result-and-delete.md)（P1 — `health` 清空中断回合错误且 `research-turn` 漏认 v4 错误与误发删除里程碑）
+- [BUG-804](BUG-804-multi-file-apply-patch-triggers-false-reopened-and-drops-second-bundle.md)（P1 — 跨 bundle 多文件 `apply_patch` 误判 `reopenedAt` 并丢弃第二 bundle）
+- [BUG-805](BUG-805-node-gates-reject-dotted-slug-and-hitl-ask-gate-misses-apply-patch-or-cross-session.md)（P1 — `auditCriticalCount` 拒点号 slug 且 `hitlAskGate` 漏 `apply_patch` 与串场劫持）
+- [BUG-806](BUG-806-protocol-audit-crashes-on-missing-method-and-skips-tampered-fields-or-blank-quality.md)（P1 — `protocol-audit` 缺 `method` 崩溃且有 sha 时放行篡改 `fields` 与空 `quality`）
+- [BUG-807](BUG-807-schema-scan-fails-delivered-quick-factual-and-frontmatter-drops-yaml-list.md)（P1 — `schema-scan` 误红已交付 `quick_factual` 且 `splitFrontmatter` 截断 YAML 块列表）
+- [BUG-808](BUG-808-verdict-audit-accepts-citation-only-claim-non-critic-preset-and-missing-final.md)（P1 — `verdict-audit` 放行纯引用空壳 claim、非 `critic` 验证批与缺失终稿）
+- [BUG-809](BUG-809-defaults-command-skips-dangling-symlink-and-doctor-credentials-false-green.md)（P1 — `/research-defaults` 漏检悬空 symlink 且 `doctor` 对空白键与 `workspace/.env` 假绿）
+- [BUG-810](BUG-810-llm-socket-isolation-misses-request-lowercase-method-and-spaced-root.md)（P1 — `llm-socket-isolation` 漏 `Request`、小写 `post` 与含空格仓路径退回全局池）
+- [BUG-812](BUG-812-playwright-enotdir-guard-red-prefix-bypass-and-ledger-unhashed-epoch-injection.md)（P1 — `playwright` 遇普通文件抛 `ENOTDIR`、冷账本允许无哈希扩写旧 epoch 及 `guard-red-record` 撞号）
 
 （2026-12-13 第六轮探索批：`BUG-773`–`BUG-788` 共 16 张 P0/P1 **全部修复归档**；聚焦 Goal A / Goal B / `guards` / `defaults` / `method-library-tool` / `run-gates` / `_backlog` 代谢与入口契约。）
 
@@ -19,6 +42,8 @@
 
 ## 最近归档
 
+- 2026-12-13：[BUG-793](../_archived/fixed_bugs/BUG-793-staged-change-pairing-strips-git-index-file-env.md)（P0 — 索引面保留 `GIT_INDEX_FILE`、worktree/子模块面全剥的单一正本 + 隔离索引回归）
+- 2026-12-13：[BUG-811](../_archived/fixed_bugs/BUG-811-md-utf8-newline-skips-raw-invalid-utf8-and-pin-agreement-breaks-with-git-dir.md)（P1 — `md-utf8-newline` Buffer roundtrip 与 `pin-agreement` 子模块 env 隔离）
 - 2026-12-13：[BUG-788](../_archived/fixed_bugs/BUG-788-browser-entries-exit-1-instead-of-2-when-chromium-missing.md)（P1 — `BrowserPrerequisiteError` + 5 条浏览器入口与 `session-replay` 缺 Chromium 统一 `NOT-RUN` exit 2）
 - 2026-12-13：[BUG-786](../_archived/fixed_bugs/BUG-786-protocol-audit-skips-method-library-check-when-sha256-is-null.md)（P1 — `kind=library`（含 `sha256=null`）全量核对库/条目/四字段，非 `library` 禁带库字段）
 - 2026-12-13：[BUG-779](../_archived/fixed_bugs/BUG-779-goal-a-quick-factual-readback-fails-silent-zone-audit.md)（P1 — `quick_factual` 首个派工前至多 1 条 ≤6 行/≤360 字 `narration` 约束回读有界豁免）

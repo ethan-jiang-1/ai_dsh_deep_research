@@ -23,10 +23,9 @@
 - **覆盖面用 `git ls-files` 驱动**（tracked-only）：运行区（`runtime/harness-home/`、`research-workspace/`
   的 `drt_*` 与 `archive/`）不进 L0——否则 pre-commit 会被 run 产物拦红；稀疏态（文件可能缺席）用
   `existsSync` 防御，目录扫描跳过 `.git` 与 `node_modules`。
-- **子进程环境要剥 `GIT_*`**：`git -C <dir>` 在 pre-commit 钩子里会被注入的 `GIT_DIR` 覆盖仓库发现
-  （实测两次假红）——需要时传去掉 `GIT_DIR/GIT_INDEX_FILE/GIT_WORK_TREE/GIT_NAMESPACE` 的 env。
-- **端口与临时路径自持有**：冒烟/探针脚本各自独占端口（3101/3102/3103…），用完释放；
-  一个只在单独运行时通过的脚本是脚本的缺陷。
+- **子进程 git 环境两态**：index 面保留 `GIT_INDEX_FILE`，worktree/子模块面全剥；单源
+  `checks/lib/repo/git-env.ts`（[理由](../notes/implemented/bug-fix/2026-12-13-verify-git-env-single-source.md)）。
+- **端口自持有**：脚本各自独占端口，用完释放；只在单独运行通过的脚本 = 缺陷。
 
 ## 语料面纪律（vendor checks/AGENTS.md 吸纳）
 
