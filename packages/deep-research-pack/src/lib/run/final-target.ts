@@ -146,6 +146,16 @@ const SESSION_ADDRESS_PREFIX = `${FILE_ADDRESS_PREFIX}session/`
 /** vendor 同款：逐段 component-encode，`:` 留字面（盘符可读）。 */
 const encodeSegment = (segment: string): string => encodeURIComponent(segment).replace(/%3A/gi, ':')
 
+/** 从任意地址/路径尾部提取终稿族相对路径（段锚定最后一个合法 `drt_...` 后缀）；非族 → null。
+ *  用于 `dsh-resource://` 地址与交付回执路径的归属校验（BUG-796/799），不替代 `finalPathOf` 的绝对路径规则。 */
+export function finalFamilyPathOf(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null
+  const normalized = raw.replace(/\\/g, '/').replace(/\/+$/, '')
+  const match = FINAL_FAMILY_SUFFIX.exec(normalized)
+  if (match?.[1] === undefined) return null
+  return FINAL_FAMILY_RELATIVE.test(match[1]) ? match[1] : null
+}
+
 /**
  * 终稿族路径 → run bundle 目录（带尾 `/`）；非族路径 → null。
  * `drt_x/final.md` → `drt_x/`；`drt_x/final/v1.md` / `drt_x/final/readable-v1.md` → `drt_x/`。
@@ -409,6 +419,18 @@ export function decodeDeliveredReceipt(
   const decodedFinal = final !== null
     ? { ...(typeof final.version === 'number' ? { version: final.version } : {}) }
     : undefined
+  const placeholderPath = (value: string): boolean => /<[^>]+>/.test(value)
+  if (typeof present?.path === 'string' && present.path.trim() !== ''
+    && !placeholderPath(present.path) && !placeholderPath(slug)) {
+    const declaredPath = finalPathOf(present.path)
+    const bundleDir = declaredPath === null ? null : bundleDirOf(declaredPath)
+    const declaredSlug = bundleDir === null
+      ? null
+      : bareBundleSlugOf(bundleDir.split('/').filter(Boolean).at(-1) ?? '')
+    if (declaredPath === null || declaredSlug === null || declaredSlug !== bareBundleSlugOf(slug)) {
+      return { ok: false, detail: 'delivered.json present.path must belong to drt_<slug>/ final family' }
+    }
+  }
   return {
     ok: true,
     value: {
@@ -448,7 +470,9 @@ export function deliveryFromReceipt(receipt: unknown, slug?: string): FinalDeliv
   const final = record.final ?? null
   const version = typeof present?.version === 'number' ? present.version : (typeof final?.version === 'number' ? final.version : null)
   const declared = typeof present?.path === 'string' && present.path.trim() !== '' ? present.path : null
-  const path = declared ?? (version !== null ? `drt_${receiptSlug}/final/v${version}.md` : null)
+  const declaredPath = declared === null ? null : (/<[^>]+>/.test(declared) ? declared : finalPathOf(declared))
+  if (declared !== null && declaredPath === null) return null
+  const path = declaredPath ?? (version !== null ? `drt_${receiptSlug}/final/v${version}.md` : null)
   if (path === null) return null
   return { path, turn: 0, callId: typeof present?.callId === 'string' ? present.callId : '' }
 }

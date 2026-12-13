@@ -14,19 +14,20 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
   RESEARCH_FINAL_PATTERN,
+  RESEARCH_FINAL_PATTERN_BRIEF,
   RESEARCH_FINAL_PATTERN_LEDGER,
   RESEARCH_FINAL_PATTERN_READER,
 } from '../../../packages/deep-research-pack/src/client/contract/keys.ts'
 
-test('终稿页签认领 glob：三个 pattern 都是 basename（不含分隔符）', () => {
-  const patterns = [RESEARCH_FINAL_PATTERN, RESEARCH_FINAL_PATTERN_LEDGER, RESEARCH_FINAL_PATTERN_READER]
+test('终稿页签认领 glob：四个 pattern 都是 basename（不含分隔符）', () => {
+  const patterns = [RESEARCH_FINAL_PATTERN, RESEARCH_FINAL_PATTERN_BRIEF, RESEARCH_FINAL_PATTERN_LEDGER, RESEARCH_FINAL_PATTERN_READER]
   for (const pattern of patterns) {
     assert.equal(typeof pattern, 'string')
     assert.ok(pattern.length > 0, 'pattern 为空')
     assert.ok(!pattern.includes('/'), `${pattern} 含分隔符——vendor 按 basename 编译，带 / 永不命中`)
     assert.ok(!pattern.includes(':'), `${pattern} 含 scheme 分隔符——那是「整地址匹配」的另一条路，别再混用`)
   }
-  assert.deepEqual(patterns, ['final.md', 'v*.md', 'readable*.md'], '三个 pattern 覆盖工作稿 / 版本账 / 读者版')
+  assert.deepEqual(patterns, ['final.md', 'brief*.json', 'v*.md', 'readable*.md'], '四个 pattern 覆盖工作稿 / 结构化简报 / 版本账 / 读者版')
 })
 
 // 负例留证 2026-11-22：BUG-364/365/368——终稿页签只判 read.ok，空 reader/body 或读失败被静默当内容。
@@ -45,4 +46,13 @@ test('BUG-364/365/368 终稿读取走 artifact-read + finalViewOf；零裸 view.
   assert.doesNotMatch(source, /terminalReadiness\(/)
   assert.match(source, /finalReaderEmptyFallback|finalBodyReadFailedFallback|finalEmpty/)
   assert.doesNotMatch(source, /viewIo\.read\(/, '终稿页签不得裸 viewIo.read——必须走 readArtifact（G19）')
+})
+
+// 负例留证 2026-12-13：BUG-799——research-final 注册表漏 `brief*.json`，文件树打开 brief 落普通预览。
+// 红配方：从 keys/apply 删掉 brief*.json → 上方 pattern 集合与下方 source 断言红。
+test('BUG-799：research-final 注册 patterns 含 brief*.json', () => {
+  const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
+  const source = readFileSync(join(root, 'packages', 'deep-research-pack', 'src', 'client', 'apply.ts'), 'utf8')
+  assert.match(source, /RESEARCH_FINAL_PATTERN_BRIEF/)
+  assert.match(source, /patterns: \[RESEARCH_FINAL_PATTERN, RESEARCH_FINAL_PATTERN_BRIEF/)
 })

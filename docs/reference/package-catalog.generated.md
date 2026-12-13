@@ -108,6 +108,7 @@
 | `RESEARCH_FINAL_PATTERN` | `'final.md'` |
 | `RESEARCH_FINAL_PATTERN_LEDGER` | `'v*.md'` |
 | `RESEARCH_FINAL_PATTERN_READER` | `'readable*.md'` |
+| `RESEARCH_FINAL_PATTERN_BRIEF` | `'brief*.json'` |
 | `RESEARCH_EVIDENCE_TAB_KEY` | `'dsh-deep-research-pack/research-evidence'` |
 | `RESEARCH_EVIDENCE_KIND` | `'research-evidence'` |
 | `RESEARCH_EVIDENCE_PATTERN` | `'*.md'` |

@@ -1,3 +1,5 @@
+import { bundleDirOf, finalFamilyPathOf } from '../../lib/run/final-target.ts'
+
 /**
  * final-tab-dedupe.ts —— 同一 run 的终稿页签只保留一个（BUG-735）。
  *
@@ -25,11 +27,14 @@ export function duplicateFinalTabIds(tabs: readonly OpenFinalTabLike[], kind = '
   for (const tab of tabs) {
     if (tab.kind !== kind) continue
     const path = tab.contentId
-    const dirAt = path.indexOf('drt_')
+    // 段锚定：只在合法终稿族后缀上取最后一次 `drt_...` 目录；父目录含 `drt_` 子串不再误切（BUG-796）。
+    const familyPath = finalFamilyPathOf(path)
+    if (familyPath === null) continue
+    const dirAt = path.lastIndexOf(familyPath)
     if (dirAt < 0) continue
-    const slug = path.slice(dirAt).split('/')[0] ?? ''
-    if (slug === '') continue
-    const key = `${tab.sessionId}\u0000${path.slice(0, dirAt)}\u0000${slug}`
+    const bundleDir = bundleDirOf(familyPath)
+    if (bundleDir === null) continue
+    const key = `${tab.sessionId}\u0000${path.slice(0, dirAt)}${bundleDir}`
     const list = groups.get(key) ?? []
     list.push(tab)
     groups.set(key, list)

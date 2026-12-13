@@ -368,3 +368,23 @@ test('BUG-624 finalPathOfWithin：工作区内嵌套子目录 backups/drt_x 与 
   assert.equal(finalPathOfWithin('/Users/me/ws/drt_x/final/v1.md', cwd), 'drt_x/final/v1.md')
   assert.equal(finalPathOfWithin('/Users/me/ws/archive/drt_x/final/v1.md', cwd), 'archive/drt_x/final/v1.md')
 })
+
+// 负例留证 2026-12-13：BUG-799——deliveryFromReceipt 只核回执顶层 slug，present.path 可指向
+// drt_evil/ 或 ../secrets.txt，probeFinalAvailability 用别的 run 终稿伪证本 run 已就绪。
+// 红配方：删掉 decode/delivery 的 path 归属校验 → 下方跨 bundle/穿越断言变非 null。
+test('BUG-799：present.path 必须属于同 slug 终稿族；跨 bundle/穿越拒绝，archive 与 brief 合法', () => {
+  const canonical = (path: string, version = 9) => ({
+    version: 1 as const,
+    slug: 'alpha',
+    acceptedAt: '2026-12-13T00:00:00Z',
+    gate: { status: 'PASS' as const },
+    present: { path, version },
+  })
+  assert.equal(deliveryFromReceipt(canonical('drt_evil/final/v9.md'), 'alpha'), null, '跨 bundle 终稿不得冒充')
+  assert.equal(deliveryFromReceipt(canonical('../secrets.txt'), 'alpha'), null, '路径穿越不得冒充')
+  assert.equal(decodeDeliveredReceipt(canonical('drt_evil/final/v9.md')).ok, false)
+  assert.equal(deliveryFromReceipt(canonical('archive/drt_alpha/final/v1.md', 1), 'alpha')?.path, 'archive/drt_alpha/final/v1.md')
+  assert.equal(deliveryFromReceipt(canonical('/ws/drt_alpha/final/v2.md', 2), 'alpha')?.path, 'drt_alpha/final/v2.md')
+  assert.equal(deliveryFromReceipt(canonical('drt_alpha/final/brief-v2.json', 2), 'alpha')?.path, 'drt_alpha/final/brief-v2.json')
+  assert.equal(deliveryFromReceipt(canonical('drt_beta/final/v1.md', 1), 'alpha'), null, '不同 slug 明确拒绝')
+})

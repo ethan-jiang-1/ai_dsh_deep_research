@@ -5258,6 +5258,22 @@
       "oracleType": "structured",
       "status": "closed",
       "redRecipe": "恢复队列优先与删掉 removeEventListener → BUG-798 用例 done/listener 断言红"
+    },
+    {
+      "id": "BUG-796",
+      "mechanism": "final-tab-dedupe 用 finalFamilyPathOf + bundleDirOf 做段锚定 run 分组（key 含地址前缀），不再 path.indexOf('drt_')；父目录含 drt_ 子串时不同 run 不碰撞",
+      "guard": "tests/cockpit/client/exploratory-round5-ui-contracts.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "恢复 indexOf('drt_') 分组 → BUG-796 用例返回 ['t-beta'] 而非 []"
+    },
+    {
+      "id": "BUG-799",
+      "mechanism": "research-final patterns 补 brief*.json；decodeDeliveredReceipt/deliveryFromReceipt 要求 present.path 经 finalPathOf+bundleDirOf 属于同 slug 终稿族，跨 bundle/穿越拒绝，模板占位符豁免",
+      "guard": "tests/run/gates/final-target.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "删掉回执路径归属校验或 brief pattern → BUG-799 final-target/pattern 用例红"
     }
   ]
 }

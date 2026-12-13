@@ -227,3 +227,19 @@ test('BUG-770 项目默认 select 宽度不再把「自动（由 Lead 判断）�
   const css = read('packages/deep-research-pack/src/client/defaults/defaults.module.css')
   assert.match(css, /\.controlFixed \{[^}]*flex: 0 1 190px/s)
 })
+
+// 负例留证 2026-12-13：BUG-796——`path.indexOf('drt_')` 命中父目录 `my_drt_workspace`，把
+// drt_alpha 与 drt_beta 归成同一分组互关页签。红配方：恢复无边界 indexOf → 本例返回 ['t-beta']。
+test('BUG-796：父目录含 drt_ 子串时不同 run 不互关；同 bundle 仍去重', () => {
+  const base = 'dsh-resource://file/session/s1/projects/my_drt_workspace/'
+  const tabs = [
+    { sessionId: 's1', tabId: 't-alpha', kind: 'research-final', contentId: base + 'drt_alpha/final.md' },
+    { sessionId: 's1', tabId: 't-beta', kind: 'research-final', contentId: base + 'drt_beta/final/v1.md' },
+  ]
+  assert.deepEqual(duplicateFinalTabIds(tabs), [], '不同 bundle 不得互相关闭')
+  const same = [
+    { sessionId: 's1', tabId: 't-a1', kind: 'research-final', contentId: base + 'drt_alpha/final/v1.md' },
+    { sessionId: 's1', tabId: 't-a2', kind: 'research-final', contentId: base + 'drt_alpha/final.md' },
+  ]
+  assert.deepEqual(duplicateFinalTabIds(same), ['t-a1'], '同 bundle 仍保留 final.md')
+})

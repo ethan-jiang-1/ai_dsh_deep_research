@@ -1,12 +1,12 @@
 ---
-status: 排查中
+status: 已修
 severity: P1
 opened: 2026-12-13
 ---
 
 # BUG-796：`duplicateFinalTabIds` 使用 `path.indexOf('drt_')` 切分 run 身份，目录名含 `drt_` 子串导致不同研究包终稿页签互关
 
-> 严重级别：P1｜发现：2026-12-13｜状态：排查中
+> 严重级别：P1｜发现：2026-12-13｜状态：已修（2026-12-13；用户 2026-12-13 直派系统性修复；去向：implemented — 批 Note [2026-12-13-final-address-family-and-receipt-ownership](../../../notes/implemented/bug-fix/2026-12-13-final-address-family-and-receipt-ownership.md)）
 
 ## 症状
 在 `packages/deep-research-pack/src/client/contract/final-tab-dedupe.ts`（L27–L36）中，右侧栏终稿页签去重逻辑（`BUG-735`）通过 `const dirAt = path.indexOf('drt_')` 提取 `drt_<slug>` 作为分组键的一部分：
@@ -19,8 +19,8 @@ opened: 2026-12-13
 - 表面 / 边界：client（`client/contract/final-tab-dedupe.ts`） / 纯函数行为边界（`node --import tsx/esm`）
 - DSH 不变量：地址族提取必须使用段边界锚点（如复用正本 `bundleDirOf`），不得用无边界 `indexOf('drt_')`
 - 触及面：none — 局部修复
-- 授权：自授权（P1 修理型修复）
-- 批：none
+- 授权：用户 2026-12-13 直派系统性修复（本轮 goal；P0 与门禁触面一并放行）
+- 批：W10 — 批 Note：[2026-12-13-final-address-family-and-receipt-ownership](../../../notes/implemented/bug-fix/2026-12-13-final-address-family-and-receipt-ownership.md)
 
 ## 复现
 复现状态：稳定 — 对同一工作区父目录含 `my_drt_workspace` 的 `drt_alpha/final.md` 与 `drt_beta/final/v1.md` 调用 `duplicateFinalTabIds`，误返回 `['t-beta']`
@@ -59,4 +59,15 @@ DSH 不变量：不复制弱化的第二套路径提取规则；run 目录提取
 - 负控/互补态：普通无前缀重复（`drt_alpha/final.md` 与 `drt_alpha/final/v2.md`）继续保留 `final.md` 并关闭 `v2.md`。
 
 ## 修复关联
-待排查确认并按 P1 修理路径安排修复。
+修复已进树（W10 批）：页签去重改用 `finalFamilyPathOf` + `bundleDirOf` 段锚定分组，父目录含 `drt_` 子串不再碰撞。去向：implemented — 批 Note [2026-12-13-final-address-family-and-receipt-ownership](../../../notes/implemented/bug-fix/2026-12-13-final-address-family-and-receipt-ownership.md)。
+
+## 修复落地（2026-12-13）
+
+```json fix-evidence
+{
+  "changes": ["packages/deep-research-pack/src/client/contract/final-tab-dedupe.ts", "tests/cockpit/client/exploratory-round5-ui-contracts.spec.ts", "tests/fixtures/guard-ledger/ledger.json"],
+  "red": { "command": "node_modules/.bin/vitest run --project spec tests/cockpit/client/exploratory-round5-ui-contracts.spec.ts -t 'BUG-796'（注入旧 indexOf 分组）", "exit": 1 },
+  "green": { "command": "node_modules/.bin/vitest run --project spec tests/cockpit/client/exploratory-round5-ui-contracts.spec.ts -t 'BUG-796'", "exit": 0 },
+  "guard": { "path": "tests/cockpit/client/exploratory-round5-ui-contracts.spec.ts" }
+}
+```

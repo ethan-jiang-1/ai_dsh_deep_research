@@ -31,6 +31,7 @@ export const RESEARCH_FINAL_KIND = 'research-final'
 export const RESEARCH_FINAL_PATTERN = 'final.md'
 export const RESEARCH_FINAL_PATTERN_LEDGER = 'v*.md'
 export const RESEARCH_FINAL_PATTERN_READER = 'readable*.md'
+export const RESEARCH_FINAL_PATTERN_BRIEF = 'brief*.json'
 
 /** 「证据卡」页签：接管 `drt_<slug>/evidence/*.md`（与终稿分屏对照）。 */
 export const RESEARCH_EVIDENCE_TAB_KEY = 'dsh-deep-research-pack/research-evidence'
