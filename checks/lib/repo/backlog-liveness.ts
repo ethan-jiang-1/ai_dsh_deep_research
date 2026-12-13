@@ -232,7 +232,6 @@ export function backlogLivenessProblems(backlogRoot: string, trackedFiles: strin
       problems.push(...ledgerState.problems)
     } else if (ledgerState.ledger !== null) {
       problems.push(...validateBacklogLedger(ledgerState.ledger, {
-        repoRoot,
         trackedFiles,
         guardExists,
       }))

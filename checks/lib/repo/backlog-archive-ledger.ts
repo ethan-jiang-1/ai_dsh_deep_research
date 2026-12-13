@@ -1,9 +1,9 @@
-// backlog-archive-ledger.ts — `_backlog/_archived/ledger.json` 冷账本契约、区间压缩与门禁校验纯核。
+// backlog-archive-ledger.ts — `_backlog/_archived/ledger.json` 瘦身冷账本契约、区间/查询解析与盘面校验核。
 //
 // 为什么存在：`_backlog/_archived/` 按池分治（L0 有界热窗 / L1 单文件机读冷账本 / L2 Git 历史对象）后，
-// `guard-red-record`、`backlog-liveness`（含永久守卫防删与冷指针校验）、`escape-ledger`、`md-links` 与
-// `staged-change-pairing` 均只读 L0 + L1，对浅克隆（`--depth=1`）100% 零依赖。
-// 纯函数模块：不启子进程；外部 JSON 边界经 `unknown-readers.ts` 严格收窄，fail-closed。
+// `ledger.json` 作为单调只增 L1 真相源只存 `watermark.nextBugIdFloor`、`permanentGuards`（已归一的在盘守卫文件路径列表）
+// 与 `epochs[]`（每批父提交 SHA 与出树 ID）。不再冗余复制 `prunedIds` 或长中文摘要，也不存每条 BUG->path 映射。
+// 外部 JSON 边界经 `unknown-readers.ts` 严格收窄，fail-closed。
 import { existsSync, readFileSync } from 'node:fs'
 import { join, posix } from 'node:path'
 import { scanMarkdownFences } from '../../../packages/deep-research-pack/src/lib/shared/markdown-mask.ts'
@@ -22,49 +22,49 @@ export const SOFT_CAPACITY_LIMITS = {
   fixedBugs: 120,
 } as const
 
-/** 已出树研究题的冷史摘要行（L1 机读副本，供 `backlog:history` 与索引对齐）。 */
-export interface PrunedResearchSummary {
-  slug: string
-  summary: string
-  archivedDate: string
-  files: number
-}
-
-/** 单次 GC 切分批次记录（L2 定位源：仅记录切分前父提交 SHA，零新增 Git Tag）。 */
+/** 单次 GC 切分批次记录（唯一 L1 历史来源：派生出全部已出树 ID，零冗余顶层副本）。 */
 export interface BacklogArchiveEpoch {
   id: string
   date: string
   parentSha: string
-  counts: {
-    fixed_bugs: number
-    settled_issues: number
-    research_topics: number
-    research_files: number
-  }
-  fixedBugRanges: Array<[number, number]>
-  settledIssueStems: string[]
-  researchSummaries: PrunedResearchSummary[]
+  fixed_bugs: Array<[number, number]>
+  settled_issues: string[]
+  research: string[]
 }
 
-/** `_backlog/_archived/ledger.json`（schema 1）唯一结构契约。 */
+/** `_backlog/_archived/ledger.json`（schema 1）瘦身契约。 */
 export interface BacklogArchiveLedger {
   schema: 1
   watermark: {
     nextBugIdFloor: number
   }
-  prunedIds: {
-    fixed_bugs: Array<[number, number]>
-    settled_issues: string[]
-    research: string[]
-  }
-  /** 永久回归守卫文件路径 → 代表 BUG-NNN（防出树后误删守卫文件静默失效）。 */
-  permanentGuards: Record<string, string[]>
+  /** 已出树 BUG 沉淀的永久回归守卫文件路径（有序去重，盘面/重定向存活由 backlog-liveness 校验）。 */
+  permanentGuards: string[]
   epochs: BacklogArchiveEpoch[]
 }
 
+/** `pnpm backlog:history` 解析后的强类型查询对象。 */
+export type HistoryQuery =
+  | { kind: 'bug'; bugNum: number }
+  | { kind: 'issue'; stem: string }
+  | { kind: 'research'; slug: string; subfile?: string }
+  | { kind: 'stemOrSlug'; name: string; subfile?: string }
+  | { kind: 'invalid'; reason: string }
+
+/** `pnpm backlog:history` 严格解析后的 CLI 参数。 */
+export type ParsedHistoryArgs =
+  | { help: true }
+  | {
+    help: false
+    list: boolean
+    json: boolean
+    pool: 'fixed_bugs' | 'settled_issues' | 'research' | undefined
+    file: string | undefined
+    query: string | undefined
+  }
+
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
 const SHA40_RE = /^[0-9a-f]{40}$/
-const BUG_ID_RE = /^BUG-(\d{3,5})$/
 const FIXED_BUG_FILE_RE = /^BUG-(\d{3,5})-[^/\s]+\.md$/
 const POOL_SET = new Set(['fixed_bugs', 'settled_issues', 'suspended_bugs', 'suspended_issues', 'research'])
 
@@ -73,12 +73,7 @@ export function emptyBacklogLedger(): BacklogArchiveLedger {
   return {
     schema: 1,
     watermark: { nextBugIdFloor: 0 },
-    prunedIds: {
-      fixed_bugs: [],
-      settled_issues: [],
-      research: [],
-    },
-    permanentGuards: {},
+    permanentGuards: [],
     epochs: [],
   }
 }
@@ -125,42 +120,88 @@ export function isBugIdInRanges(ranges: ReadonlyArray<readonly [number, number]>
   return false
 }
 
-/** 从 `BUG-NNN`、`BUG-NNN-slug.md`、路径或数字中抽取正整数 BUG 编号（非法返回 null）。 */
+/** 从 `epochs[]` 汇总合并全部已出树 BUG 压缩闭区间。 */
+export function prunedFixedBugsOf(ledger: BacklogArchiveLedger): Array<[number, number]> {
+  const allNums: number[] = []
+  for (const ep of ledger.epochs) {
+    for (const [start, end] of ep.fixed_bugs) {
+      for (let n = start; n <= end; n += 1) allNums.push(n)
+    }
+  }
+  return mergeBugRanges(allNums)
+}
+
+/** 从 `epochs[]` 汇总全部已出树 `settled_issues` 卡片 stem（code-unit 升序去重）。 */
+export function prunedSettledIssuesOf(ledger: BacklogArchiveLedger): string[] {
+  const out = new Set<string>()
+  for (const ep of ledger.epochs) {
+    for (const stem of ep.settled_issues) out.add(stem)
+  }
+  return [...out].sort()
+}
+
+/** 从 `epochs[]` 汇总全部已出树 `research` 题 slug（code-unit 升序去重）。 */
+export function prunedResearchOf(ledger: BacklogArchiveLedger): string[] {
+  const out = new Set<string>()
+  for (const ep of ledger.epochs) {
+    for (const slug of ep.research) out.add(slug)
+  }
+  return [...out].sort()
+}
+
+/** 将瘦身冷账本格式化为紧凑 JSON（保持 `fixed_bugs` 闭区间 `[start, end]` 单行紧凑输出）。 */
+export function formatBacklogLedger(ledger: BacklogArchiveLedger): string {
+  const pretty = JSON.stringify(ledger, null, 2)
+  return `${pretty.replace(/\[\n\s+(\d+),\n\s+(\d+)\n\s+\]/g, '[$1, $2]')}\n`
+}
+
+/** 从 `BUG-NNN`、`BUG-NNN-slug.md`、路径或数字中抽取正整数 BUG 编号（非法或 0 返回 null）。 */
 export function extractBugNumber(bugIdOrNum: string | number): number | null {
   if (typeof bugIdOrNum === 'number') {
     return Number.isInteger(bugIdOrNum) && bugIdOrNum > 0 ? bugIdOrNum : null
   }
-  const m = /^(?:.*\/)?BUG-(\d{3,5})(?:-[^/\s]+\.md)?$/.exec(bugIdOrNum.trim())
-  return m?.[1] !== undefined ? Number(m[1]) : null
+  const m = /^(?:.*\/)?BUG-(\d{1,5})(?:-[^/\s]+\.md)?$/i.exec(bugIdOrNum.trim())
+  if (m?.[1] === undefined) return null
+  const num = Number(m[1])
+  return Number.isInteger(num) && num > 0 ? num : null
 }
 
 /** 判定指定 `BUG-NNN` 或整数编号是否已通过冷账本出树。 */
 export function isBugIdPruned(ledger: BacklogArchiveLedger | null, bugIdOrNum: string | number): boolean {
   if (ledger === null) return false
   const num = extractBugNumber(bugIdOrNum)
-  return num !== null && isBugIdInRanges(ledger.prunedIds.fixed_bugs, num)
+  if (num === null) return false
+  return ledger.epochs.some(ep => isBugIdInRanges(ep.fixed_bugs, num))
 }
 
 /** 判定仓内相对路径是否精准命中冷账本已出树卡片或研究题。 */
 export function isPrunedArchivePath(ledger: BacklogArchiveLedger | null, repoRelPath: string): boolean {
   if (ledger === null) return false
-  const noFrag = (repoRelPath.split('\\').join('/').replace(/^\.\//, '').split('#')[0] ?? '').trim()
+  const raw = (repoRelPath.split('\\').join('/').replace(/^\.\//, '').split('#')[0] ?? '').trim()
+  if (!raw) return false
+  const noFrag = posix.normalize(raw)
+  if (noFrag === '..' || noFrag.startsWith('../') || noFrag.startsWith('/')) return false
   if (noFrag.startsWith('_backlog/_archived/fixed_bugs/')) {
     const rest = noFrag.slice('_backlog/_archived/fixed_bugs/'.length)
     if (!rest || rest === 'README.md' || rest.includes('/')) return false
     const m = FIXED_BUG_FILE_RE.exec(rest)
-    return m?.[1] !== undefined && isBugIdInRanges(ledger.prunedIds.fixed_bugs, Number(m[1]))
+    if (m?.[1] === undefined) return false
+    const bugNum = Number(m[1])
+    return (
+      bugNum > 0 && ledger.epochs.some(ep => isBugIdInRanges(ep.fixed_bugs, bugNum))
+    )
   }
   if (noFrag.startsWith('_backlog/_archived/settled_issues/')) {
     const rest = noFrag.slice('_backlog/_archived/settled_issues/'.length)
     if (!rest || rest === 'README.md' || rest.includes('/') || !rest.endsWith('.md')) return false
-    return ledger.prunedIds.settled_issues.includes(rest.slice(0, -3))
+    const stem = rest.slice(0, -3)
+    return ledger.epochs.some(ep => ep.settled_issues.includes(stem))
   }
   if (noFrag.startsWith('_backlog/_archived/research/')) {
     const rest = noFrag.slice('_backlog/_archived/research/'.length).replace(/\/+$/, '')
     if (!rest || rest === 'README.md') return false
     const slug = rest.split('/')[0] ?? ''
-    return slug !== '' && ledger.prunedIds.research.includes(slug)
+    return slug !== '' && ledger.epochs.some(ep => ep.research.includes(slug))
   }
   return false
 }
@@ -228,85 +269,80 @@ function parseSortedUniqueStems(
   return out
 }
 
+function parsePermanentGuards(raw: unknown, problems: string[]): string[] {
+  if (!Array.isArray(raw)) {
+    problems.push('permanentGuards 必须是字符串路径数组')
+    return []
+  }
+  const out: string[] = []
+  let prev = ''
+  for (const item of raw) {
+    if (
+      typeof item !== 'string'
+      || item.trim() === ''
+      || item !== item.trim()
+      || item.startsWith('/')
+      || item.includes('\\')
+      || item.split('/').includes('..')
+      || item.split('/').includes('.')
+    ) {
+      problems.push(`permanentGuards 含非法路径：${JSON.stringify(item)}`)
+      continue
+    }
+    if (prev !== '' && item <= prev) {
+      problems.push(`permanentGuards 必须严格升序去重：${item} <= ${prev}`)
+      continue
+    }
+    prev = item
+    out.push(item)
+  }
+  return out
+}
+
 function parseEpoch(raw: unknown, index: number, problems: string[]): BacklogArchiveEpoch | null {
   const prefix = `epochs[${index}]`
   if (!isRecord(raw)) {
     problems.push(`${prefix} 必须是对象`)
     return null
   }
+  const allowedEpoch = new Set(['id', 'date', 'parentSha', 'fixed_bugs', 'settled_issues', 'research'])
+  for (const key of Object.keys(raw)) {
+    if (!allowedEpoch.has(key)) problems.push(`${prefix} 含未知字段：${key}`)
+  }
   const id = fieldOf(raw, 'id')
   const date = fieldOf(raw, 'date')
   const parentSha = fieldOf(raw, 'parentSha')
-  const countsRaw = fieldOf(raw, 'counts')
   if (typeof id !== 'string' || id.trim() === '') problems.push(`${prefix}.id 必须是非空字符串`)
   if (typeof date !== 'string' || !DATE_RE.test(date)) problems.push(`${prefix}.date 须为 YYYY-MM-DD`)
-  if (typeof parentSha !== 'string' || !SHA40_RE.test(parentSha)) problems.push(`${prefix}.parentSha 须为 40 位小写 hex SHA`)
-  if (!isRecord(countsRaw)) {
-    problems.push(`${prefix}.counts 必须是对象`)
+  if (typeof parentSha !== 'string' || !SHA40_RE.test(parentSha)) {
+    problems.push(`${prefix}.parentSha 须为 40 位小写 hex SHA`)
   }
-  const cFixed = isRecord(countsRaw) ? countsRaw['fixed_bugs'] : undefined
-  const cIssues = isRecord(countsRaw) ? countsRaw['settled_issues'] : undefined
-  const cTopics = isRecord(countsRaw) ? countsRaw['research_topics'] : undefined
-  const cFiles = isRecord(countsRaw) ? countsRaw['research_files'] : undefined
-  if (!isNonNegInt(cFixed) || !isNonNegInt(cIssues) || !isNonNegInt(cTopics) || !isNonNegInt(cFiles)) {
-    problems.push(`${prefix}.counts 各池计数须为非负整数`)
-  }
-  const fixedBugRanges = parseBugRangeArray(fieldOf(raw, 'fixedBugRanges'), `${prefix}.fixedBugRanges`, problems)
-  const settledIssueStems = parseSortedUniqueStems(fieldOf(raw, 'settledIssueStems'), `${prefix}.settledIssueStems`, { forbidDotMd: true }, problems)
-  const summariesRaw = fieldOf(raw, 'researchSummaries')
-  const researchSummaries: PrunedResearchSummary[] = []
-  if (!Array.isArray(summariesRaw)) {
-    problems.push(`${prefix}.researchSummaries 必须是数组`)
-  } else {
-    for (const [sIdx, item] of summariesRaw.entries()) {
-      if (!isRecord(item)) {
-        problems.push(`${prefix}.researchSummaries[${sIdx}] 必须是对象`)
-        continue
-      }
-      const slug = item['slug']
-      const summary = item['summary']
-      const archivedDate = item['archivedDate']
-      const files = item['files']
-      if (typeof slug !== 'string' || slug.trim() === '' || slug.includes('/')) {
-        problems.push(`${prefix}.researchSummaries[${sIdx}].slug 非法`)
-      }
-      if (typeof summary !== 'string') problems.push(`${prefix}.researchSummaries[${sIdx}].summary 须为字符串`)
-      if (typeof archivedDate !== 'string' || (!DATE_RE.test(archivedDate) && archivedDate !== 'unknown')) {
-        problems.push(`${prefix}.researchSummaries[${sIdx}].archivedDate 非法`)
-      }
-      if (!isNonNegInt(files)) problems.push(`${prefix}.researchSummaries[${sIdx}].files 须为非负整数`)
-      if (typeof slug === 'string' && typeof summary === 'string' && typeof archivedDate === 'string' && isNonNegInt(files)) {
-        researchSummaries.push({ slug, summary, archivedDate, files })
-      }
-    }
-  }
-  if (
-    typeof id !== 'string' || typeof date !== 'string' || typeof parentSha !== 'string'
-    || !isNonNegInt(cFixed) || !isNonNegInt(cIssues) || !isNonNegInt(cTopics) || !isNonNegInt(cFiles)
-  ) {
+  const fixedBugs = parseBugRangeArray(fieldOf(raw, 'fixed_bugs'), `${prefix}.fixed_bugs`, problems)
+  const settledIssues = parseSortedUniqueStems(
+    fieldOf(raw, 'settled_issues'),
+    `${prefix}.settled_issues`,
+    { forbidDotMd: true },
+    problems,
+  )
+  const research = parseSortedUniqueStems(fieldOf(raw, 'research'), `${prefix}.research`, { forbidDotMd: false }, problems)
+  if (typeof id !== 'string' || typeof date !== 'string' || typeof parentSha !== 'string') {
     return null
   }
   return {
     id,
     date,
     parentSha,
-    counts: {
-      fixed_bugs: cFixed,
-      settled_issues: cIssues,
-      research_topics: cTopics,
-      research_files: cFiles,
-    },
-    fixedBugRanges,
-    settledIssueStems,
-    researchSummaries,
+    fixed_bugs: fixedBugs,
+    settled_issues: settledIssues,
+    research,
   }
 }
 
-/** 严格解析并校验 `_backlog/_archived/ledger.json` 载荷（fail-closed：任意字段损坏即报红）。 */
+/** 严格解析并校验 `_backlog/_archived/ledger.json` 瘦身载荷（fail-closed：任意字段损坏即报红）。 */
 export function parseBacklogLedger(raw: unknown): { ledger: BacklogArchiveLedger | null; problems: string[] } {
   const problems: string[] = []
   if (!isRecord(raw)) return { ledger: null, problems: ['ledger.json 必须是 JSON 对象'] }
-  const allowedTop = new Set(['schema', 'watermark', 'prunedIds', 'permanentGuards', 'epochs'])
+  const allowedTop = new Set(['schema', 'watermark', 'permanentGuards', 'epochs'])
   for (const key of Object.keys(raw)) {
     if (!allowedTop.has(key)) problems.push(`ledger.json 含未知顶层字段：${key}`)
   }
@@ -317,63 +353,53 @@ export function parseBacklogLedger(raw: unknown): { ledger: BacklogArchiveLedger
   if (!isRecord(watermarkRaw)) {
     problems.push('ledger.json 缺 watermark 对象')
   } else {
+    for (const key of Object.keys(watermarkRaw)) {
+      if (key !== 'nextBugIdFloor') problems.push(`watermark 含未知字段：${key}`)
+    }
     const floor = watermarkRaw['nextBugIdFloor']
     if (!isNonNegInt(floor)) problems.push('watermark.nextBugIdFloor 必须是非负整数')
     else nextBugIdFloor = floor
   }
 
-  const prunedRaw = raw['prunedIds']
-  let fixedBugs: Array<[number, number]> = []
-  let settledIssues: string[] = []
-  let research: string[] = []
-  if (!isRecord(prunedRaw)) {
-    problems.push('ledger.json 缺 prunedIds 对象')
-  } else {
-    fixedBugs = parseBugRangeArray(prunedRaw['fixed_bugs'], 'prunedIds.fixed_bugs', problems)
-    settledIssues = parseSortedUniqueStems(prunedRaw['settled_issues'], 'prunedIds.settled_issues', { forbidDotMd: true }, problems)
-    research = parseSortedUniqueStems(prunedRaw['research'], 'prunedIds.research', { forbidDotMd: false }, problems)
-  }
-
-  const maxPrunedBug = maxBugIdInRanges(fixedBugs)
-  if (nextBugIdFloor >= 0 && nextBugIdFloor < maxPrunedBug) {
-    problems.push(`watermark.nextBugIdFloor (${nextBugIdFloor}) 小于 prunedIds.fixed_bugs 最大编号 (${maxPrunedBug})`)
-  }
-
-  const guardsRaw = raw['permanentGuards']
-  const permanentGuards: Record<string, string[]> = {}
-  if (!isRecord(guardsRaw)) {
-    problems.push('ledger.json 缺 permanentGuards 对象')
-  } else {
-    for (const [guardPath, idsRaw] of Object.entries(guardsRaw)) {
-      if (!guardPath || guardPath.startsWith('/') || guardPath.split('/').includes('..')) {
-        problems.push(`permanentGuards 含非法路径：${guardPath}`)
-        continue
-      }
-      if (!Array.isArray(idsRaw) || idsRaw.length === 0) {
-        problems.push(`permanentGuards[${guardPath}] 必须是非空 BUG ID 数组`)
-        continue
-      }
-      const bugIds: string[] = []
-      for (const item of idsRaw) {
-        if (typeof item !== 'string' || !BUG_ID_RE.test(item)) {
-          problems.push(`permanentGuards[${guardPath}] 含非法 BUG ID：${JSON.stringify(item)}`)
-        } else {
-          bugIds.push(item)
-        }
-      }
-      if (bugIds.length > 0) permanentGuards[guardPath] = bugIds
-    }
-  }
+  const permanentGuards = parsePermanentGuards(raw['permanentGuards'], problems)
 
   const epochsRaw = raw['epochs']
   const epochs: BacklogArchiveEpoch[] = []
+  const seenEpochIds = new Set<string>()
+  const seenBugNums = new Set<number>()
+  const seenIssues = new Set<string>()
+  const seenResearch = new Set<string>()
+
   if (!Array.isArray(epochsRaw)) {
     problems.push('ledger.json epochs 必须是数组')
   } else {
     for (const [idx, item] of epochsRaw.entries()) {
       const epoch = parseEpoch(item, idx, problems)
-      if (epoch !== null) epochs.push(epoch)
+      if (epoch === null) continue
+      if (seenEpochIds.has(epoch.id)) problems.push(`epochs 含重复 id：${epoch.id}`)
+      seenEpochIds.add(epoch.id)
+      for (const bugNum of expandBugRangesToSet(epoch.fixed_bugs)) {
+        if (seenBugNums.has(bugNum)) problems.push(`epochs[${idx}] 含跨批次重复 BUG-${bugNum}`)
+        seenBugNums.add(bugNum)
+      }
+      for (const stem of epoch.settled_issues) {
+        if (seenIssues.has(stem)) problems.push(`epochs[${idx}] 含跨批次重复 settled_issue：${stem}`)
+        seenIssues.add(stem)
+      }
+      for (const slug of epoch.research) {
+        if (seenResearch.has(slug)) problems.push(`epochs[${idx}] 含跨批次重复 research：${slug}`)
+        seenResearch.add(slug)
+      }
+      epochs.push(epoch)
     }
+  }
+
+  let maxPrunedBug = 0
+  for (const bugNum of seenBugNums) {
+    if (bugNum > maxPrunedBug) maxPrunedBug = bugNum
+  }
+  if (nextBugIdFloor >= 0 && nextBugIdFloor < maxPrunedBug) {
+    problems.push(`watermark.nextBugIdFloor (${nextBugIdFloor}) 小于已出树最大 BUG 编号 (${maxPrunedBug})`)
   }
 
   if (problems.length > 0 || nextBugIdFloor < 0) return { ledger: null, problems }
@@ -381,11 +407,6 @@ export function parseBacklogLedger(raw: unknown): { ledger: BacklogArchiveLedger
     ledger: {
       schema: 1,
       watermark: { nextBugIdFloor },
-      prunedIds: {
-        fixed_bugs: fixedBugs,
-        settled_issues: settledIssues,
-        research,
-      },
       permanentGuards,
       epochs,
     },
@@ -415,56 +436,69 @@ export function loadBacklogLedger(repoRoot: string): {
   return { exists: true, ledger, problems }
 }
 
-/** 校验冷账本与当前在盘/已跟踪工作树的一致性（防已出树卡回生、防删除永久守卫文件）。 */
+/** 校验冷账本与当前在盘/已跟踪工作树的一致性（防已出树卡在任意池回生、防删除永久守卫文件）。 */
 export function validateBacklogLedger(
   ledger: BacklogArchiveLedger,
   { trackedFiles, guardExists }: {
-    repoRoot?: string | undefined
     trackedFiles: readonly string[]
     guardExists: (guardPath: string) => boolean
   },
 ): string[] {
   const problems: string[] = []
-  const maxPruned = maxBugIdInRanges(ledger.prunedIds.fixed_bugs)
+  const prunedBugs = prunedFixedBugsOf(ledger)
+  const maxPruned = maxBugIdInRanges(prunedBugs)
   if (ledger.watermark.nextBugIdFloor < maxPruned) {
     problems.push(`ledger.json watermark.nextBugIdFloor (${ledger.watermark.nextBugIdFloor}) 小于已出树最大 BUG 号 (${maxPruned})`)
   }
-  const prunedIssues = new Set(ledger.prunedIds.settled_issues)
-  const prunedResearch = new Set(ledger.prunedIds.research)
+  const prunedIssues = new Set(prunedSettledIssuesOf(ledger))
+  const prunedResearch = new Set(prunedResearchOf(ledger))
   const seenResearchOnDisk = new Set<string>()
 
   for (const rel of trackedFiles) {
-    if (rel.startsWith('_backlog/bugs/') || rel.startsWith('_backlog/_archived/fixed_bugs/')) {
+    if (
+      rel.startsWith('_backlog/bugs/')
+      || rel.startsWith('_backlog/_archived/fixed_bugs/')
+      || rel.startsWith('_backlog/_archived/suspended_bugs/')
+    ) {
       const base = posix.basename(rel)
-      const m = /^BUG-(\d{3,5})-/.exec(base)
+      const m = /^BUG-(\d{1,5})-/.exec(base)
       if (m?.[1] !== undefined) {
         const num = Number(m[1])
-        if (isBugIdInRanges(ledger.prunedIds.fixed_bugs, num)) {
-          problems.push(`${rel}: 编号 BUG-${m[1]} 已在 ledger.prunedIds.fixed_bugs 出树，不得与工作树重叠`)
+        if (isBugIdInRanges(prunedBugs, num)) {
+          problems.push(`${rel}: 编号 BUG-${m[1]} 已在冷账本出树，不得与工作树重叠`)
         }
       }
       continue
     }
-    if (rel.startsWith('_backlog/_archived/settled_issues/') && rel.endsWith('.md') && !rel.endsWith('/README.md')) {
+    if (
+      (
+        rel.startsWith('_backlog/issues/')
+        || rel.startsWith('_backlog/_archived/settled_issues/')
+        || rel.startsWith('_backlog/_archived/suspended_issues/')
+      )
+      && rel.endsWith('.md')
+      && !rel.endsWith('/README.md')
+    ) {
       const stem = posix.basename(rel).slice(0, -3)
       if (prunedIssues.has(stem)) {
-        problems.push(`${rel}: ${stem} 已在 ledger.prunedIds.settled_issues 出树，不得与工作树重叠`)
+        problems.push(`${rel}: ${stem} 已在冷账本出树，不得与工作树重叠`)
       }
       continue
     }
-    if (rel.startsWith('_backlog/_archived/research/')) {
-      const rest = rel.slice('_backlog/_archived/research/'.length)
+    for (const prefix of ['_backlog/research/', '_backlog/_archived/research/']) {
+      if (!rel.startsWith(prefix)) continue
+      const rest = rel.slice(prefix.length)
       const slug = rest.split('/')[0]
-      if (slug !== undefined && rest.includes('/') && prunedResearch.has(slug) && !seenResearchOnDisk.has(slug)) {
-        seenResearchOnDisk.add(slug)
-        problems.push(`_backlog/_archived/research/${slug}/: 已在 ledger.prunedIds.research 出树，不得与工作树重叠`)
+      if (slug !== undefined && rest.includes('/') && prunedResearch.has(slug) && !seenResearchOnDisk.has(prefix + slug)) {
+        seenResearchOnDisk.add(prefix + slug)
+        problems.push(`${prefix}${slug}/: 已在冷账本出树，不得与工作树重叠`)
       }
     }
   }
 
-  for (const [guardPath, bugIds] of Object.entries(ledger.permanentGuards)) {
+  for (const guardPath of ledger.permanentGuards) {
     if (!guardExists(guardPath)) {
-      problems.push(`ledger.permanentGuards 登记的永久守卫已被删或失存：${guardPath}（代表 ${bugIds.slice(0, 3).join('/')}）`)
+      problems.push(`ledger.permanentGuards 登记的永久守卫已被删或失存：${guardPath}`)
     }
   }
   return problems
@@ -508,7 +542,7 @@ export function inlineCodeSpansOf(line: string): string[] {
   return spans
 }
 
-/** 校验活文档/Note/触发器中的反引号 `_backlog/_archived/...` 冷归档指针是否在盘或已在 `ledger.prunedIds` 登记。 */
+/** 校验活文档/Note/触发器/索引中的反引号 `_backlog/_archived/...` 冷归档指针是否在盘或已在冷账本登记。 */
 export function coldBacklogPointerProblems(
   files: ReadonlyArray<{ rel: string; text: string }>,
   { existsOnDisk, ledger }: {
@@ -521,22 +555,33 @@ export function coldBacklogPointerProblems(
     const normalizedText = text.replace(/\r\n?/g, '\n')
     const fences = scanMarkdownFences(normalizedText)
     const lines = normalizedText.split('\n')
+    const fromDir = posix.dirname(rel)
     for (const [lineIdx, line] of lines.entries()) {
       if (fences[lineIdx]?.inFence || fences[lineIdx]?.isFenceBoundary) continue
       for (const span of inlineCodeSpansOf(line)) {
         const trimmed = span.trim()
         if (!trimmed || /\s/.test(trimmed)) continue
-        let candidate = trimmed
-        if (/^(?:\.\.\/)+_backlog\/_archived\//.test(candidate)) {
-          candidate = posix.normalize(posix.join(posix.dirname(rel), candidate))
-        } else if (candidate.startsWith('./_backlog/_archived/')) {
+        let candidate = trimmed.split('\\').join('/')
+        if (candidate.startsWith('./_backlog/_archived/')) {
           candidate = candidate.slice(2)
+        } else if (/^(?:\.\.\/)+_backlog\/_archived\//.test(candidate)) {
+          candidate = posix.normalize(fromDir === '.' ? candidate : posix.join(fromDir, candidate))
+        } else if (
+          rel.startsWith('_backlog/')
+          && (/^(?:\.\.\/)+_archived\//.test(candidate) || /^(?:\.\/)?_archived\//.test(candidate))
+        ) {
+          candidate = posix.normalize(fromDir === '.' ? candidate : posix.join(fromDir, candidate))
         }
         if (!candidate.startsWith('_backlog/_archived/')) continue
-        const withoutFrag = (candidate.split('#')[0] ?? '').replace(/:\d+(?::\d+)?$/, '')
+        const withoutFrag = (candidate.split('#')[0] ?? '').replace(/:\d+(?:-\d+|:\d+)?$/, '')
         if (/[<>*{}?[\]…]|\.\.\./.test(withoutFrag)) continue
         const clean = withoutFrag.replace(/\/+$/, '')
-        if (clean === '_backlog/_archived' || clean === '_backlog/_archived/README.md' || clean === '_backlog/_archived/AGENTS.md' || clean === BACKLOG_LEDGER_REL) continue
+        if (
+          clean === '_backlog/_archived'
+          || clean === '_backlog/_archived/README.md'
+          || clean === '_backlog/_archived/AGENTS.md'
+          || clean === BACKLOG_LEDGER_REL
+        ) continue
         const after = clean.slice('_backlog/_archived/'.length)
         if (!after || after === 'README.md') continue
         const firstSeg = after.split('/')[0] ?? ''
@@ -551,4 +596,128 @@ export function coldBacklogPointerProblems(
     }
   }
   return problems
+}
+
+/** 解析 `pnpm backlog:history <query>` 输入（支持完整冷指针路径、带 `/` 研究题 slug、`#fragment`、`BUG-NNN` 大小写与穿越拦截）。 */
+export function parseHistoryQuery(rawQuery: string): HistoryQuery {
+  let clean = rawQuery.trim()
+  if ((clean.startsWith('`') && clean.endsWith('`')) || (clean.startsWith('"') && clean.endsWith('"')) || (clean.startsWith("'") && clean.endsWith("'"))) {
+    clean = clean.slice(1, -1).trim()
+  }
+  clean = clean.split('\\').join('/').split('#')[0]?.replace(/:\d+(?:-\d+|:\d+)?$/, '') ?? ''
+  clean = clean.replace(/^\.\//, '').replace(/\/+$/, '').trim()
+  if (!clean) return { kind: 'invalid', reason: '查询串为空' }
+  if (clean.startsWith('/') || clean.split('/').includes('..')) {
+    return { kind: 'invalid', reason: `非法路径查询（禁止绝对路径或 ..）：${rawQuery}` }
+  }
+
+  const bugMatch = /^(?:(?:_backlog\/(?:_archived\/(?:fixed_bugs|suspended_bugs)|bugs)\/)?BUG-(\d{1,5})(?:-[^/\s]+\.md)?)$/i.exec(clean)
+  if (bugMatch?.[1] !== undefined) {
+    const bugNum = Number(bugMatch[1])
+    return bugNum > 0 ? { kind: 'bug', bugNum } : { kind: 'invalid', reason: `BUG 编号必须大于 0：${rawQuery}` }
+  }
+
+  for (const issuePrefix of ['_backlog/_archived/settled_issues/', '_backlog/_archived/suspended_issues/', '_backlog/issues/']) {
+    if (clean.startsWith(issuePrefix)) {
+      const rest = clean.slice(issuePrefix.length)
+      if (!rest || rest.includes('/')) return { kind: 'invalid', reason: `非法 Issue 路径：${rawQuery}` }
+      return { kind: 'issue', stem: rest.replace(/\.md$/, '') }
+    }
+  }
+
+  for (const resPrefix of ['_backlog/_archived/research/', '_backlog/research/']) {
+    if (clean.startsWith(resPrefix)) {
+      const rest = clean.slice(resPrefix.length)
+      if (!rest) return { kind: 'invalid', reason: `研究题路径缺少 slug：${rawQuery}` }
+      const slash = rest.indexOf('/')
+      if (slash === -1) return { kind: 'research', slug: rest }
+      const slug = rest.slice(0, slash)
+      const subfile = rest.slice(slash + 1)
+      return subfile ? { kind: 'research', slug, subfile } : { kind: 'research', slug }
+    }
+  }
+
+  if (clean.includes('/')) {
+    const slash = clean.indexOf('/')
+    const slug = clean.slice(0, slash)
+    const subfile = clean.slice(slash + 1)
+    return subfile ? { kind: 'stemOrSlug', name: slug, subfile } : { kind: 'stemOrSlug', name: slug }
+  }
+
+  return { kind: 'stemOrSlug', name: clean.replace(/\.md$/, '') }
+}
+
+/** 严格解析 `pnpm backlog:history` CLI 参数（拒绝未知选项、空值、`=` 误写与 `..` 文件过滤）。 */
+export function parseBacklogHistoryArgs(argv: readonly string[]): { ok: true; value: ParsedHistoryArgs } | { ok: false; error: string } {
+  let list = false
+  let json = false
+  let help = false
+  let pool: 'fixed_bugs' | 'settled_issues' | 'research' | undefined
+  let file: string | undefined
+  let query: string | undefined
+
+  const readOptValue = (
+    idx: number,
+    flag: string,
+    eqVal: string | undefined,
+  ): { ok: true; val: string; nextIdx: number } | { ok: false; error: string } => {
+    const val = eqVal !== undefined ? eqVal : argv[idx + 1]
+    if (val === undefined || val.trim() === '' || (eqVal === undefined && val.startsWith('-'))) {
+      return { ok: false, error: `backlog-history: ${flag} 缺少参数值` }
+    }
+    return { ok: true, val: val.trim(), nextIdx: eqVal !== undefined ? idx : idx + 1 }
+  }
+
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i]
+    if (arg === undefined) continue
+    if (arg === '--help' || arg === '-h') { help = true; continue }
+    if (arg === '--list') { list = true; continue }
+    if (arg === '--json') { json = true; continue }
+    if (arg.startsWith('--list=') || arg.startsWith('--json=') || arg.startsWith('--help=')) {
+      return { ok: false, error: `backlog-history: 布尔开关 ${arg.split('=')[0]} 不接受 '=' 赋值` }
+    }
+    if (arg === '--pool' || arg.startsWith('--pool=')) {
+      const eqVal = arg.startsWith('--pool=') ? arg.slice('--pool='.length) : undefined
+      const parsed = readOptValue(i, '--pool', eqVal)
+      if (!parsed.ok) return parsed
+      if (parsed.val !== 'fixed_bugs' && parsed.val !== 'settled_issues' && parsed.val !== 'research') {
+        return { ok: false, error: `backlog-history: --pool 必须是 fixed_bugs | settled_issues | research（收到 ${JSON.stringify(parsed.val)}）` }
+      }
+      pool = parsed.val
+      i = parsed.nextIdx
+      continue
+    }
+    if (arg === '--file' || arg.startsWith('--file=')) {
+      const eqVal = arg.startsWith('--file=') ? arg.slice('--file='.length) : undefined
+      const parsed = readOptValue(i, '--file', eqVal)
+      if (!parsed.ok) return parsed
+      const norm = parsed.val.split('\\').join('/').replace(/^\.\//, '')
+      if (norm.startsWith('/') || norm.split('/').includes('..')) {
+        return { ok: false, error: `backlog-history: --file 路径非法（禁止绝对路径或 ..）：${parsed.val}` }
+      }
+      file = norm
+      i = parsed.nextIdx
+      continue
+    }
+    if (arg.startsWith('-')) {
+      return { ok: false, error: `backlog-history: 未知参数 ${arg}（运行 --help 查看可用选项）` }
+    }
+    if (query !== undefined) {
+      return { ok: false, error: `backlog-history: 多余位置参数 ${arg}（每次仅查询一条记录）` }
+    }
+    query = arg
+  }
+
+  if (help) return { ok: true, value: { help: true } }
+  if (!list && query === undefined) {
+    return {
+      ok: false,
+      error: '用法：pnpm backlog:history <BUG-NNN|stem|slug|路径> [--file <rel>] [--json] | --list [--pool ...]',
+    }
+  }
+  if (list && query !== undefined) {
+    return { ok: false, error: 'backlog-history: --list 不能与位置查询参数同时使用' }
+  }
+  return { ok: true, value: { help: false, list, json, pool, file, query } }
 }

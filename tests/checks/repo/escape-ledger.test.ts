@@ -4,12 +4,13 @@
 // 若接受 denominator<=0、bySeverity 总和失配、或悬空 BUG 号 → 下方边界用例红。
 // 负例留证 2026-12-09：台账新鲜度——把最新窗口改成两个月前（或以 now=2027-02-01 判读）→
 // 「过期分母会骗人」红；换回真实窗口或放宽 maxAgeDays 到 90 → 绿。
-import { test } from 'vitest'
+import { onTestFinished, test } from 'vitest'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { type BacklogArchiveLedger, emptyBacklogLedger } from '../../../checks/lib/repo/backlog-archive-ledger.ts'
+import { type BacklogArchiveLedger } from '../../../checks/lib/repo/backlog-archive-ledger.ts'
 import { ESCAPE_LEDGER_MAX_AGE_DAYS, renderEscapeLedgerMarkdown, summarizeEscapeLedger, validateEscapeLedger } from '../../../checks/lib/repo/escape-ledger.ts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
@@ -105,11 +106,19 @@ test('validateEscapeLedger：真仓台账按真实时钟仍新鲜（这条会随
   )
 })
 
-test('validateEscapeLedger：冷账本 prunedIds.fixed_bugs 放行已出树 BUG 样本号，未登记样本仍红', () => {
+test('validateEscapeLedger：瘦身冷账本放行已出树 BUG 样本号；损坏磁盘 ledger.json 必 fail-loud', () => {
   const archiveLedger: BacklogArchiveLedger = {
-    ...emptyBacklogLedger(),
+    schema: 1,
     watermark: { nextBugIdFloor: 10 },
-    prunedIds: { fixed_bugs: [[1, 10]], settled_issues: [], research: [] },
+    permanentGuards: [],
+    epochs: [{
+      id: 'epoch-001-2026-12-13',
+      date: '2026-12-13',
+      parentSha: 'a'.repeat(40),
+      fixed_bugs: [[1, 10]],
+      settled_issues: [],
+      research: [],
+    }],
   }
   const monthBase = {
     month: '2026-12',
@@ -135,4 +144,14 @@ test('validateEscapeLedger：冷账本 prunedIds.fixed_bugs 放行已出树 BUG 
     { root: ROOT, now: new Date('2026-12-13T00:00:00Z'), readdirSync, archiveLedger },
   )
   assert.ok(bad.some(p => p.includes('BUG-9999')))
+
+  const scratch = mkdtempSync(join(tmpdir(), 'escape-corrupt-ledger-'))
+  onTestFinished(() => { rmSync(scratch, { recursive: true, force: true }) })
+  mkdirSync(join(scratch, '_backlog', '_archived'), { recursive: true })
+  writeFileSync(join(scratch, '_backlog', '_archived', 'ledger.json'), '{broken')
+  const corrupt = validateEscapeLedger(
+    { version: 1, months: [{ ...monthBase, sampleBugIds: ['BUG-001'] }] },
+    { root: scratch, now: new Date('2026-12-13T00:00:00Z'), readdirSync },
+  )
+  assert.ok(corrupt.some(p => p.includes('不是合法 JSON')))
 })

@@ -113,7 +113,7 @@ Backlog 不是实施前置门，RFC 不是普遍实施要求；未裁决的推�
 |---|---|---|---|
 | `checks/` | judge | `verify/`、`smoke/`、`run-gates/`（含 run-accept / acceptance-check）、`release/`（release-check） | 只读投影（→ `probes/`）、导出与清理（→ `tools/`） |
 | `probes/` | show | `behavior/` `browser/` 探针、`analyze/` 只读取证投影、`stream/` 预载仪器 | 裁决入口（→ `checks/`）、持久改动（→ `tools/`） |
-| `tools/` | operate（run + act） | `channel/` run 通道与驱动、`build/` 环境与 vendor 构建、`record/` 录制与生成器、`release/` 导出与手册源、`clean/` 运行区清理、`test/` 测试静默包装与提交路由、`hooks/`（judge 例外）；`env.sh` 留根 = 配置入口 | 裁决（→ `checks/`）、只读投影（→ `probes/`） |
+| `tools/` | operate（run + act） | `channel/` run 通道与驱动、`build/` 环境与 vendor 构建、`record/` 录制与生成器、`release/` 导出与手册源、`clean/` 运行区与归档代谢清理、`test/` 测试静默包装与提交路由、`hooks/`（judge 例外）；`env.sh` 留根 = 配置入口 | 裁决（→ `checks/`）、只读投影（→ `probes/`） |
 | `tests/` | oracle（非面） | `pnpm test` runner 的回归与门禁自测；服务三面，不是第四面 | 入口件（三面各自的家） |
 | 启动配置 | 非面 | `tools/env.sh`、`tools/record/research.overlay.yml` 等 sourced 环境 / 生成物 | 不是入口，不进面计数 |
 

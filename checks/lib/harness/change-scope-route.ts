@@ -62,6 +62,7 @@ const NOTE_GATES = [
   'note-graduation-rewrite',
   'dev-skill-format',
   'proposed-pointer-live',
+  'backlog-liveness',
 ]
 
 const PACK_GATES = [
@@ -156,6 +157,9 @@ export function routePreCommitScope(
   let hasBacklog = false
   let hasNoteCode = false
   let hasBacklogCode = false
+  let hasArchiveLedgerCode = false
+  let hasGcCode = false
+  let hasEscapeLedgerCode = false
   let hasPack = false
   let hasPackClient = false
   let hasPackContent = false
@@ -197,6 +201,19 @@ export function routePreCommitScope(
     if (f === 'checks/lib/repo/backlog-liveness.ts' || f === 'checks/lib/repo/staged-change-pairing.ts') {
       hasBacklog = true
       hasBacklogCode = true
+    }
+    if (f === 'checks/lib/repo/backlog-archive-ledger.ts') {
+      hasBacklog = true
+      hasBacklogCode = true
+      hasArchiveLedgerCode = true
+    }
+    if (f === 'checks/lib/repo/backlog-gc-core.ts' || f === 'tools/clean/backlog-gc.ts' || f === 'probes/analyze/backlog-history.ts') {
+      hasBacklog = true
+      hasGcCode = true
+    }
+    if (f === 'checks/lib/repo/escape-ledger.ts') {
+      hasBacklog = true
+      hasEscapeLedgerCode = true
     }
     // 根目录白名单（2026-12-09）：改登记簿或判据本体的负控测试要一起跑。
     if (f === 'checks/lib/repo/root-layout.ts' || f === 'checks/root-layout.json') {
@@ -285,8 +302,23 @@ export function routePreCommitScope(
   if (hasBacklog) {
     gates.add('backlog-liveness')
     tests.add(pickTest('tests/checks/repo/backlog-liveness.test', existing))
+    tests.add(pickTest('tests/checks/repo/backlog-archive-ledger.test', existing))
+    tests.add(pickTest('tests/checks/repo/escape-ledger.test', existing))
     if (hasBacklogCode) {
       tests.add(pickTest('tests/checks/repo/staged-change-pairing.test', existing))
+    }
+    if (hasArchiveLedgerCode) {
+      gates.add('md-links')
+      gates.add('note-owner')
+      tests.add(pickTest('tests/checks/repo/note-owner.test', existing))
+      tests.add(pickTest('tests/checks/repo/backlog-gc-core.test', existing))
+    }
+    if (hasGcCode) {
+      gates.add('md-links')
+      tests.add(pickTest('tests/checks/repo/backlog-gc-core.test', existing))
+    }
+    if (hasEscapeLedgerCode) {
+      tests.add(pickTest('tests/checks/repo/escape-ledger.test', existing))
     }
   }
   if (hasPack) {
@@ -368,6 +400,7 @@ export function routePreCommitScope(
   }
   if (hasTests) {
     gates.add('pack-lint')
+    gates.add('backlog-liveness')
     tests.add(pickTest('tests/checks/repo/test-placement.test', existing))
   }
   if (hasScriptOrLegacy) {

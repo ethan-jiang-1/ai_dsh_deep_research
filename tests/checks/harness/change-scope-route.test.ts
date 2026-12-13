@@ -284,6 +284,22 @@ test('change-scope-route: 改非 TS 脚本/停血清单路由 language-disciplin
   }
   const testOnly = planOf(['tests/pack/doctor.spec.mjs'])
   assert.ok(testOnly.verifyGates.includes('pack-lint'), 'tests/** 改动必须路由 pack-lint')
+  assert.ok(testOnly.verifyGates.includes('backlog-liveness'), '删改测试文件必须路由 backlog-liveness 以防误删永久守卫')
   const srcPlan = planOf(['packages/deep-research-pack/src/index.ts'])
   assert.ok(srcPlan.testPatterns.includes('tests/checks/repo/export-jsdoc.test.ts'), 'pack src/** 改动必须路由 export-jsdoc')
+
+  const notePlan = planOf(['notes/implemented/process/2026-12-13-backlog-archive-metabolism.md'])
+  assert.ok(notePlan.verifyGates.includes('backlog-liveness'), 'notes/ 改动必须路由 backlog-liveness 校验冷指针')
+
+  for (const target of [
+    'checks/lib/repo/backlog-archive-ledger.ts',
+    'checks/lib/repo/backlog-gc-core.ts',
+    'tools/clean/backlog-gc.ts',
+    'probes/analyze/backlog-history.ts',
+    '_backlog/_archived/ledger.json',
+  ]) {
+    const p = planOf([target])
+    assert.ok(p.verifyGates.includes('backlog-liveness'), `${target} 必须路由 backlog-liveness`)
+    assert.ok(p.testPatterns.includes('tests/checks/repo/backlog-archive-ledger.test.ts'), `${target} 必须带冷账本单测`)
+  }
 })

@@ -5,7 +5,12 @@
 // 消费方：checks/smoke/gates.e2e.ts（真执行体）+ tests/checks/harness/verify-gates.test.ts（静态对账）。
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative } from 'node:path'
-import { expandBugRangesToSet, mergeBugRanges, parseBacklogLedger } from '../repo/backlog-archive-ledger.ts'
+import {
+  type BacklogArchiveLedger,
+  formatBacklogLedger,
+  mergeBugRanges,
+  parseBacklogLedger,
+} from '../repo/backlog-archive-ledger.ts'
 
 /** alignment-ledger.json 的注入面视图（仅覆盖本文件改写/计数的字段）。 */
 interface AlignmentLedger {
@@ -44,6 +49,20 @@ function readJsonObject(path: string): Record<string, unknown> {
 /** 写回夹具 JSON 对象（两空格缩进 + 尾换行，与既有注入形态一致）。 */
 function writeJsonObject(path: string, doc: Record<string, unknown>): void {
   writeFileSync(path, `${JSON.stringify(doc, null, 2)}\n`)
+}
+
+/** 在夹具内增量变异现行 `_backlog/_archived/ledger.json`（保留真实历史批次与永久守卫）。 */
+function withMutatedBacklogLedger(dir: string, mutator: (base: BacklogArchiveLedger) => unknown): void {
+  const ledgerPath = join(dir, '_backlog', '_archived', 'ledger.json')
+  const parsed = existsSync(ledgerPath) ? parseBacklogLedger(readJsonObject(ledgerPath)).ledger : null
+  const base: BacklogArchiveLedger = parsed ?? {
+    schema: 1,
+    watermark: { nextBugIdFloor: 0 },
+    permanentGuards: [],
+    epochs: [],
+  }
+  const next = mutator(base)
+  writeFileSync(ledgerPath, typeof next === 'string' ? next : `${JSON.stringify(next, null, 2)}\n`)
 }
 
 /** 逐层取 JSON 子对象（缺席/非对象 → 抛错：案例前提失效）。 */
@@ -910,23 +929,26 @@ export const CASES = [
   { id: 'backlog-archived-closeable-no', gate: 'backlog-liveness', mutate: (dir: string) => {
     fixtureFile(dir, '_backlog/_archived/settled_issues/2099-01-01-probe.md', '---\nstatus: 已结\nopened: 2099-01-01\n---\n\n# Probe\n> 状态：已结 ｜ 可关闭：否\n', true)
   } },
+  // 基线 PASS 按驱动壳约定不给 expect；增量变异确保单一故障注入，报因精确性由 tests/checks/repo/backlog-liveness.test.ts 钉住。
   { id: 'backlog-ledger-deleted-guard', gate: 'backlog-liveness', mutate: (dir: string) => {
-    writeJsonObject(join(dir, '_backlog/_archived/ledger.json'), {
-      schema: 1,
-      watermark: { nextBugIdFloor: 1 },
-      prunedIds: { fixed_bugs: [[1, 1]], settled_issues: [], research: [] },
-      permanentGuards: { 'tests/checks/repo/__nonexistent_guard_probe.test.ts': ['BUG-001'] },
-      epochs: [],
-    })
+    withMutatedBacklogLedger(dir, base => formatBacklogLedger({
+      ...base,
+      permanentGuards: [...base.permanentGuards, 'tests/checks/repo/__nonexistent_guard_probe.test.ts'].sort(),
+    }))
   } },
   { id: 'backlog-ledger-bad-floor', gate: 'backlog-liveness', mutate: (dir: string) => {
-    writeJsonObject(join(dir, '_backlog/_archived/ledger.json'), {
-      schema: 1,
-      watermark: { nextBugIdFloor: 5 },
-      prunedIds: { fixed_bugs: [[1, 10]], settled_issues: [], research: [] },
-      permanentGuards: {},
-      epochs: [],
-    })
+    withMutatedBacklogLedger(dir, base => ({
+      ...base,
+      watermark: { nextBugIdFloor: 0 },
+      epochs: base.epochs.length > 0 ? base.epochs : [{
+        id: 'epoch-probe-floor',
+        date: '2099-01-01',
+        parentSha: '0'.repeat(40),
+        fixed_bugs: [[1, 10]],
+        settled_issues: [],
+        research: [],
+      }],
+    }))
   } },
   { id: 'backlog-cold-pointer-typo', gate: 'backlog-liveness', mutate: (dir: string) => {
     appendFileSync(join(dir, '_backlog', 'triggers.md'), '\n- 冷指针拼写错：`_backlog/_archived/fixed_bugs/BUG-9998-nonexistent.md`\n')
@@ -1540,20 +1562,22 @@ export const CONTROLS = [
       "\n// 负例留证 2099-01-01：BUG-991——探针负例正本 = 本行（改判据 → 红；还原 → 绿）。\ntest('探针：活跃卡声明 BUG-991', () => {});\n")
   } },
   { id: 'guard-red-record-pruned-bug', gate: 'guard-red-record', mutate: (dir: string) => {
-    const ledgerPath = join(dir, '_backlog/_archived/ledger.json')
-    const base = existsSync(ledgerPath) ? parseBacklogLedger(readJsonObject(ledgerPath)).ledger : null
-    const mergedBugs = mergeBugRanges([...(base ? expandBugRangesToSet(base.prunedIds.fixed_bugs) : []), 988])
-    const floor = Math.max(base?.watermark.nextBugIdFloor ?? 0, 988)
-    writeJsonObject(ledgerPath, {
-      schema: 1,
-      watermark: { nextBugIdFloor: floor },
-      prunedIds: {
-        fixed_bugs: mergedBugs,
-        settled_issues: base?.prunedIds.settled_issues ?? [],
-        research: base?.prunedIds.research ?? [],
-      },
-      permanentGuards: base?.permanentGuards ?? {},
-      epochs: base?.epochs ?? [],
+    withMutatedBacklogLedger(dir, (base) => {
+      const has988 = base.epochs.some(ep => ep.fixed_bugs.some(([s, e]) => 988 >= s && 988 <= e))
+      const epochs = has988 ? base.epochs : [...base.epochs, {
+        id: 'epoch-probe-988',
+        date: '2099-01-01',
+        parentSha: '0'.repeat(40),
+        fixed_bugs: mergeBugRanges([988]),
+        settled_issues: [],
+        research: [],
+      }]
+      return formatBacklogLedger({
+        schema: 1,
+        watermark: { nextBugIdFloor: Math.max(base.watermark.nextBugIdFloor, 988) },
+        permanentGuards: base.permanentGuards,
+        epochs,
+      })
     })
     appendFileSync(join(dir, 'tests', 'run', 'shared', 'local-date.spec.ts'),
       "\n// 负例留证 2099-01-01：BUG-988——冷归档账本放行探针。\ntest('探针：冷归档声明 BUG-988', () => {});\n")

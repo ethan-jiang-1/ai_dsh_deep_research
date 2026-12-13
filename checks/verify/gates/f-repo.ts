@@ -8,6 +8,7 @@ import { join, relative, sep, dirname } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { BACKLOG_LEDGER_REL, coldBacklogPointerProblems, isBugIdPruned, loadBacklogLedger, SOFT_CAPACITY_LIMITS } from '../../lib/repo/backlog-archive-ledger.ts'
 import { backlogLivenessProblems } from '../../lib/repo/backlog-liveness.ts'
+import { loadRedirectMap } from '../../lib/repo/note-paths.ts'
 import { parseStagedChanges, stagedChangePairingProblems } from '../../lib/repo/staged-change-pairing.ts'
 import { isTestFile, placementIssues } from '../../lib/repo/test-placement.ts'
 import { commandPathsAnywhere, scanCiCommands, scanDocument } from '../../lib/repo/doc-surface.ts'
@@ -187,7 +188,11 @@ export function runF() {
   if (isGateActive('guard-red-record')) {
     const gate = 'guard-red-record'
   const bugDirs = [join(ROOT, '_backlog', 'bugs'), join(ROOT, '_backlog', '_archived', 'fixed_bugs')]
-  const archiveLedger = loadBacklogLedger(ROOT).ledger
+  const archiveLedgerState = loadBacklogLedger(ROOT)
+  if (archiveLedgerState.exists && archiveLedgerState.problems.length > 0) {
+    for (const p of archiveLedgerState.problems) fail(gate, p)
+  }
+  const archiveLedger = archiveLedgerState.ledger
   const bugCardExists = (n: string): boolean => bugDirs.some(d => existsSync(d) && readdirSync(d).some(f => f.startsWith(`BUG-${n}-`)))
     || isBugIdPruned(archiveLedger, Number(n))
   const problems = []
@@ -253,14 +258,27 @@ export function runF() {
     if (staged.length === 0) {
         note(gate, '暂存区为空——无对象')
     } else {
+        const stagedWriteTargets = new Set(
+          staged
+            .filter(entry => /^[AMRC]/.test(entry.status))
+            .map(entry => entry.paths.at(-1))
+            .filter((p): p is string => p !== undefined),
+        )
         const problems = stagedChangePairingProblems({
           staged,
-          read: (rel: string) => { try { return readFileSync(join(ROOT, rel), 'utf8') } catch { return null } },
+          read: (rel: string) => {
+            if (stagedWriteTargets.has(rel)) {
+              const out = spawnSync('git', ['show', `:${rel}`], { cwd: ROOT, encoding: 'utf8', env })
+              return out.status === 0 ? out.stdout : null
+            }
+            try { return readFileSync(join(ROOT, rel), 'utf8') } catch { return null }
+          },
           exists: (rel: string) => existsSync(join(ROOT, rel)),
           readHead: (rel: string) => {
             const out = spawnSync('git', ['show', `HEAD:${rel}`], { cwd: ROOT, encoding: 'utf8', env })
           return out.status === 0 ? out.stdout : null
         },
+          redirectMap: loadRedirectMap(ROOT),
         })
       if (problems.length > 0) fail(gate, problems.join('；'))
     }
@@ -355,13 +373,20 @@ export function runF() {
     const trackedBacklog = r.stdout.split('\0').filter(Boolean)
     for (const problem of backlogLivenessProblems(join(ROOT, '_backlog'), trackedBacklog)) fail(gate, problem)
     const archiveLedgerState = loadBacklogLedger(ROOT)
+    const archiveLiveIndexes = new Set([
+      '_backlog/_archived/AGENTS.md',
+      '_backlog/_archived/README.md',
+      '_backlog/_archived/fixed_bugs/README.md',
+      '_backlog/_archived/settled_issues/README.md',
+      '_backlog/_archived/suspended_bugs/README.md',
+      '_backlog/_archived/suspended_issues/README.md',
+      '_backlog/_archived/research/README.md',
+    ])
     const pointerTargets = trackedFiles({
       gate,
       glob: '*.md',
       exclude: f => !(f.startsWith('notes/implemented/') || f.startsWith('notes/rejected/')
-        || f === '_backlog/triggers.md' || f.startsWith('_backlog/methods/')
-        || f === '_backlog/bugs/README.md' || f === '_backlog/issues/README.md'
-        || f === '_backlog/_archived/AGENTS.md' || f === '_backlog/_archived/README.md'),
+        || (f.startsWith('_backlog/') && (!f.startsWith('_backlog/_archived/') || archiveLiveIndexes.has(f)))),
       emptyMsg: '防空语料：未扫到任何冷归档指针载体文档',
     })
     if (pointerTargets) {

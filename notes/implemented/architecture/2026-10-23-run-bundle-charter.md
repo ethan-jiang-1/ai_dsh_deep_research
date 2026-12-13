@@ -420,7 +420,7 @@ manifest 时机）= 锚点卡 §7.2（`_backlog/_archived/settled_issues/2026-10
 ## Related
 
 > 落地 2026-10-23 ｜ 锚点卡 = `_backlog/_archived/settled_issues/2026-10-23-run-bundle-agent-state-and-read-chain.md`
-> ｜ 证据 = _backlog/_archived/research/run-bundle-charter/（`_backlog/_archived/research/run-bundle-charter`）（历史决定、实物偏差、续跑行为、红队）
+> ｜ 证据 = `_backlog/_archived/research/run-bundle-charter/`（历史决定、实物偏差、续跑行为、红队）
 > ｜ 影响面 = D17 位置语义、研究手册、guides/61、run 门禁、驾驶舱、模板、`run-accept`
 >
 > 2026-10-23 用户拍板：**单位 A**（一任务一 bundle，rerun 版本在内；独立是 bundle 之间）；

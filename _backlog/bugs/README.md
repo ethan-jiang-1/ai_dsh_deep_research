@@ -4,7 +4,7 @@
 > [`../_archived/fixed_bugs/`](../_archived/fixed_bugs/README.md)，文件名不变、内容不重写。
 > **调查过、修复未确认**的缺陷 `git mv` 到
 > [`../_archived/suspended_bugs/`](../_archived/suspended_bugs/README.md)（编号保留——暂停非
-> 完成，重启需用户新的优先级决定）。**编号规则唯一权威 = 本页**：新号 = `max(活跃 bugs/ ∪ 归档池〔fixed + suspended〕 ∪ ../_archived/ledger.json watermark.nextBugIdFloor) + 1`（可用 `pnpm backlog:gc --next-bug-id` 一键查询，不登记静态实值）。
+> 完成，重启需用户新的优先级决定）。**编号规则唯一权威 = 本页**：日常建/修 BUG **不改也不必读 `_archived/ledger.json`**；热窗非空时新号 = `max(盘上现存卡) + 1`（通用安全下界 = `∪ ../_archived/ledger.json watermark.nextBugIdFloor`，直接运行 `pnpm backlog:gc --next-bug-id` 一步取号）。
 > 规矩手册 = [`../README.md`](../README.md)；本区子树指令 = [`../AGENTS.md`](../AGENTS.md)；
 > 方法 = [`../methods/bug-to-fix.md`](../methods/bug-to-fix.md)——先判表面/边界，再按状态翻转收证据（DSH 插件 = 多边界组合，低边界绿不算修好）。
 > 早期修复程序冷归档索引：`_backlog/_archived/settled_issues/2026-11-21-bug-stack-repair-program.md` · `_backlog/_archived/settled_issues/2026-11-22-observation-truthfulness-program.md` · `_backlog/_archived/settled_issues/2026-11-22-observation-artifact-truth-program.md` · `_backlog/_archived/settled_issues/2026-11-23-observation-residuals-program.md` · `_backlog/_archived/settled_issues/2026-11-23-observation-substance-program.md`。
@@ -20,7 +20,7 @@
 - 2026-12-09：[BUG-772](../_archived/fixed_bugs/BUG-772-delivered-final-missing-still-shows-report-ready.md)（P1 — 终稿文件已不在盘的交付仍亮「报告已就绪」并占书架：终稿可用性收敛成客户端单一事实（宿主 `workspaceFiles` 三值）+ 五面同源消费）
 - 2026-12-09：[BUG-771](../_archived/fixed_bugs/BUG-771-delivered-rerun-still-shows-report-ready.md)（P1 — 交付过报告被重跑时侧栏/圆点/胶囊同源显示「重跑中」：投影 `reopenedAt` 单一事实 + 红→绿守卫）
 
-完整热窗归档目录与暂停债务池分别维护在 [fixed_bugs 索引](../_archived/fixed_bugs/README.md) 与 [suspended_bugs 索引](../_archived/suspended_bugs/README.md)；已出树冷史编号区间、永久守卫与批次 SHA 见 [冷归档账本](../_archived/ledger.json)（按需还原原文：`pnpm backlog:history <BUG-NNN>`）。
+完整热窗归档目录与暂停债务池分别维护在 [fixed_bugs 索引](../_archived/fixed_bugs/README.md) 与 [suspended_bugs 索引](../_archived/suspended_bugs/README.md)；日常建卡与修 bug **不读取也不改动** [冷归档账本](../_archived/ledger.json)，仅需查已出树历史时运行 `pnpm backlog:history <BUG-NNN>`。
 
 ## 缺陷通道（卡怎么走到已修）
 

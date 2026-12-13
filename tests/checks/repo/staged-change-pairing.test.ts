@@ -459,72 +459,85 @@ test('二段归档：HEAD 已为 修复落地 且实证文件在盘 → R100 单
   assert.match(firstOf(rejectMissingFile), /同一暂存集/)
 })
 
-test('规则 ④ ledger.json 单调棘轮：删账本/降水位/缩减三池 prunedIds/缩减 epochs 必红；单调追加绿', () => {
+test('规则 ④ ledger.json 单调棘轮：删/移走/降水位/删守卫/篡改 epochs 必红；重定向迁移与单调追加绿', () => {
   const headLedger: BacklogArchiveLedger = {
     schema: 1,
     watermark: { nextBugIdFloor: 10 },
-    prunedIds: {
-      fixed_bugs: [[1, 10]],
-      settled_issues: ['2026-10-01-a'],
-      research: ['res-a'],
-    },
-    permanentGuards: {},
+    permanentGuards: ['tests/legacy/g1.test.mjs'],
     epochs: [{
       id: 'epoch-001-2026-12-13',
       date: '2026-12-13',
       parentSha: 'a'.repeat(40),
-      counts: { fixed_bugs: 10, settled_issues: 1, research_topics: 1, research_files: 2 },
-      fixedBugRanges: [[1, 10]],
-      settledIssueStems: ['2026-10-01-a'],
-      researchSummaries: [{ slug: 'res-a', summary: 's', archivedDate: '2026-10-05', files: 2 }],
+      fixed_bugs: [[1, 10]],
+      settled_issues: ['2026-10-01-a'],
+      research: ['res-a'],
     }],
   }
-  const runWith = (nextLedger: BacklogArchiveLedger | null, status = 'M') => {
-    const files = nextLedger === null ? new Map<string, string>() : new Map([[BACKLOG_LEDGER_REL, JSON.stringify(nextLedger)]])
+  const redirects = new Map([['tests/legacy/g1.test.mjs', 'tests/checks/g1.test.ts']])
+  const runWith = (
+    nextLedger: BacklogArchiveLedger | string | null,
+    stagedRows: Array<[string, ...string[]]> = [['M', BACKLOG_LEDGER_REL]],
+    headRaw: string | null = JSON.stringify(headLedger),
+  ) => {
+    const files = nextLedger === null
+      ? new Map<string, string>()
+      : new Map([[BACKLOG_LEDGER_REL, typeof nextLedger === 'string' ? nextLedger : JSON.stringify(nextLedger)]])
     return stagedChangePairingProblems({
-      staged: changes([[status, BACKLOG_LEDGER_REL]]),
+      staged: changes(stagedRows),
       ...harness(files),
-      readHead: rel => (rel === BACKLOG_LEDGER_REL ? JSON.stringify(headLedger) : null),
+      readHead: rel => (rel === BACKLOG_LEDGER_REL ? headRaw : null),
+      redirectMap: redirects,
     })
   }
 
-  assert.match(firstOf(runWith(null, 'D')), /禁止删除/)
+  const baseEpoch = headLedger.epochs[0]
+  assert.ok(baseEpoch !== undefined)
+  assert.match(firstOf(runWith(null, [['D', BACKLOG_LEDGER_REL]])), /禁止删除或移走/)
+  assert.match(firstOf(runWith(null, [['R100', BACKLOG_LEDGER_REL, '_backlog/_archived/moved.json']])), /禁止删除或移走/)
+  assert.match(firstOf(runWith('{broken')), /暂存版结构非法/)
   assert.match(firstOf(runWith({ ...emptyBacklogLedger(), watermark: { nextBugIdFloor: 9 } })), /回退/)
   assert.match(firstOf(runWith({
     ...headLedger,
-    prunedIds: { ...headLedger.prunedIds, fixed_bugs: [[2, 10]] },
+    epochs: [{ ...baseEpoch, fixed_bugs: [[2, 10]] }],
   })), /BUG-1/)
   assert.match(firstOf(runWith({
     ...headLedger,
-    prunedIds: { ...headLedger.prunedIds, settled_issues: [] },
+    epochs: [{ ...baseEpoch, settled_issues: [] }],
   })), /2026-10-01-a/)
   assert.match(firstOf(runWith({
     ...headLedger,
-    prunedIds: { ...headLedger.prunedIds, research: [] },
+    epochs: [{ ...baseEpoch, research: [] }],
   })), /res-a/)
   assert.match(firstOf(runWith({
     ...headLedger,
-    epochs: [],
-  })), /epochs/)
-
-  const monotonic: BacklogArchiveLedger = {
+    permanentGuards: [],
+  })), /permanentGuards/)
+  assert.match(firstOf(runWith({
     ...headLedger,
+    epochs: [{ ...baseEpoch, parentSha: 'b'.repeat(40) }],
+  })), /元数据/)
+  assert.ok(runWith({
+    ...headLedger,
+    epochs: [],
+  }).some(p => p.includes('epochs 不得删减历史批次')))
+
+  // 初次建账本（HEAD 无账本）→ 绿
+  assert.deepEqual(runWith(headLedger, [['A', BACKLOG_LEDGER_REL]], null), [])
+
+  // 旧守卫经 redirectMap 合法迁移到新 .ts 路径 + 新增 epoch-002 → 绿
+  const monotonic: BacklogArchiveLedger = {
+    schema: 1,
     watermark: { nextBugIdFloor: 20 },
-    prunedIds: {
-      fixed_bugs: [[1, 20]],
-      settled_issues: ['2026-10-01-a', '2026-10-02-b'],
-      research: ['res-a', 'res-b'],
-    },
+    permanentGuards: ['tests/checks/g1.test.ts', 'tests/checks/g2.test.ts'],
     epochs: [
       ...headLedger.epochs,
       {
         id: 'epoch-002-2026-12-14',
         date: '2026-12-14',
         parentSha: 'b'.repeat(40),
-        counts: { fixed_bugs: 10, settled_issues: 1, research_topics: 1, research_files: 1 },
-        fixedBugRanges: [[11, 20]],
-        settledIssueStems: ['2026-10-02-b'],
-        researchSummaries: [{ slug: 'res-b', summary: 's2', archivedDate: '2026-10-06', files: 1 }],
+        fixed_bugs: [[11, 20]],
+        settled_issues: ['2026-10-02-b'],
+        research: ['res-b'],
       },
     ],
   }

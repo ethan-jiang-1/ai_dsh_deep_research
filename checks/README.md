@@ -184,14 +184,14 @@
 | lib/repo/note-tree.ts | c-notes、note-tree.test | Agent Note 树结构唯一正本（对齐 vendor `scripts/agent-note-tree.ts`）：生命周期闭集 + class 六类闭集 + 深度恰三层 + 文件名语法 + INDEX 禁令；闭集只此一份，三处门禁共用同一 walker |
 | lib/repo/note-owner.ts | c-notes、note-owner.test | Agent Note 承接边纯判据：implemented 双向承接边（出链或现行面入链）+ rejected 活 `docs/` 强制入链（防否决件沦为隐身孤岛） |
 | lib/repo/backlog-liveness.ts | backlog-liveness.test、f-repo、staged-change-pairing | 问题卡、缺陷、调研、方法与归档索引的结构合同；被 verify 入口与 keyless 回归消费 |
-| lib/repo/backlog-archive-ledger.ts | a-docs、backlog-archive-ledger.test、backlog-gc、backlog-gc-core、backlog-gc-core.test、backlog-history、backlog-liveness、escape-ledger、escape-ledger.test、f-repo、gates-cases、note-owner、staged-change-pairing、staged-change-pairing.test | `_backlog/_archived/ledger.json` L1 冷账本模式校验、BUG 号区间运算与冷反引号指针校验；零 IO 纯函数 |
-| lib/repo/backlog-gc-core.ts | backlog-gc-core.test、backlog-gc | 热窗归档淘汰、Fail-Closed 入链保护、溯源链接降级、永久守卫抽取与 `archived-note-pointers.json` 裁剪纯算法 |
-| lib/repo/staged-change-pairing.ts | staged-change-pairing.test、f-repo | 暂存区成对变更判据（归档卡↔Note、ui.expected↔lastRewrite、冷账本单调棘轮）；纯函数，git 由门禁注入 |
+| lib/repo/backlog-archive-ledger.ts | a-docs、backlog-archive-ledger.test、backlog-gc、backlog-gc-core、backlog-gc-core.test、backlog-history、backlog-liveness、escape-ledger、escape-ledger.test、f-repo、gates-cases、note-owner、staged-change-pairing、staged-change-pairing.test | `_backlog/_archived/ledger.json` L1 瘦身冷账本校验、BUG 号区间/查询解析与冷反引号指针校验（含 `loadBacklogLedger` 读盘入口） |
+| lib/repo/backlog-gc-core.ts | backlog-gc-core.test、backlog-gc | 热窗归档淘汰、CLI 严格参数解析、Fail-Closed 入链保护、溯源链接降级、永久守卫归一抽取与指针账本裁剪纯算法 |
+| lib/repo/staged-change-pairing.ts | staged-change-pairing.test、f-repo | 暂存区成对变更判据（归档卡↔Note、ui.expected↔lastRewrite、冷账本含 `permanentGuards` 与 `epochs` 的单调棘轮）；纯函数，git 由门禁注入 |
 | lib/repo/test-placement.ts | f-repo、pack-mirror.test、test-lanes.test、test-owner-mirror.test、test-placement.test | tests 落点闭集：全集 − 已知子集 = 空（未知子树/深度/平铺根 = 红；BUG-191/200） |
 | lib/repo/root-layout.ts | f-repo、root-layout.test | 根目录 tracked 顶层白名单判据：`git ls-files` 顶层 ↔ 登记簿双向对账 + 批准证据（kind / role / approved / 点名该路径的 Note）；范围只到 tracked 面（2026-12-09） |
 | lib/repo/doc-prose-paths.ts | doc-prose-paths.test | 散文路径枚举薄壳（枚举正本 = doc-surface；BUG-204 的 API 不动） |
 | lib/repo/doc-surface.ts | a-docs、f-repo、doc-prose-paths、note-paths、doc-surface-shapes.test | live 文档可读面的唯一枚举器：形态台账（SHAPES / COMMAND_FORMS）↔ 订单案例对账、命令归一（env 前缀 / `./` / 包装器 / `&&` / heredoc / 缩进 / YAML 折叠块）、退役根判据 |
-| lib/repo/note-paths.ts | a-docs、note-paths.test | Agent Note 现在时段路径合同判据：节过滤器（历史证据节不读）+ 两条原理性放行（历史节 / 负知识句宾语）+ 盘面 ∪ 搬家簿解析；live 文档与 notes 共用 `pathExistsForDoc` 一个解析器 |
+| lib/repo/note-paths.ts | a-docs、backlog-gc、f-repo、note-paths.test | Agent Note 现在时段路径合同判据：节过滤器（历史证据节不读）+ 两条原理性放行（历史节 / 负知识句宾语）+ 盘面 ∪ 搬家簿解析；live 文档与 notes 共用 `pathExistsForDoc` 一个解析器 |
 | lib/repo/doc-counts.ts | a-docs、doc-counts.test | 资产计数名词闭集（count-free 判据面正本）+ 硬计数 token 抽取 |
 | lib/repo/docs-reference.ts | a-docs、b-pack、f-repo、render-docs-reference、docs-reference.test | `docs/reference/*.generated.md` 三份参考物纯生成与新鲜度判据 + `commands.md` ↔ `package.json` 双向校验 |
 | lib/shared/skill-golden.ts | record-skill-golden、skill-golden.test | skill 正文 sha256 清单与漂移判据（快照 B 只比 catalog） |
@@ -206,7 +206,7 @@
 | lib/harness/clean-room.ts | cold-start.entry、release.entry、lifecycle.entry | 干净室安装矩阵：仓外 home / 钉版 dsh / tarball 安装 / 解析祖先 / 版本合同 / 起 web |
 | lib/harness/clean-room-policy.ts | clean-room、clean-room-policy.test、cold-start.entry、lifecycle.entry、release.entry | 干净室纯判据：仓外 home、版本 ∈ engines、profile 解析不落仓根、peer 全集派生 |
 | lib/repo/shipped-surface.ts | b-pack、doctor.e2e、export-dist、lifecycle.entry、package-contract.spec、pack.e2e、record-type-closure、runtime-layout.test、shipped-surface.test | 发布面自足判据正本：随包文本零 dev 引用（歧义根只认真实子目录）、README 用户段零开发命令、`files` = `exports.types` 反投影、tarball 顶层/类型集合对账 + 子路径/运行期 JS/新增行单一派生源 |
-| lib/repo/redirect-ledger.ts | a-docs、backlog-liveness、note-paths、redirect-ledger.test | 搬家账本链式解析：append-only 后旧条目的 `to` 可再次成为 `from`，解析走到最终落点；环/过深/重复 from fail-loud |
+| lib/repo/redirect-ledger.ts | a-docs、backlog-gc-core、backlog-liveness、note-paths、redirect-ledger.test、staged-change-pairing | 搬家账本链式解析：append-only 后旧条目的 `to` 可再次成为 `from`，解析走到最终落点；环/过深/重复 from fail-loud |
 | lib/probes/direct-authorization-boundary.ts | entry-chain-probe、entry-chain-probe.spec | 按授权范围执行、无需重复请批的词面判定；由探针与 keyless 回归消费 |
 | lib/harness/replay-workspace.ts | replay-scene、replay-workspace.spec、snapshot-replay.entry | 场景世界树终态比对（vendor `workspace.final` 语义的本仓落地）：`workspace.expected/` 是独立 oracle（`.empty` = 空终态唯一表示），按文件集合 + 相对路径 + 字节数判、symlink 拒绝；声明 `workspaceFinal` 的 case 在隔离 cwd 回放后逐项对账；重写只走 `--update-workspace-expected --why` |
 | lib/harness/replay-scene.ts | migrate-replay-fixtures、replay-fixtures.spec、replay-pins.spec、replay-project.spec、replay-request.spec、replay-scene.spec、snapshot-replay.entry | 场景声明消费者：roster/版本/来源形状/路径校验（缺件、串角色、垃圾锚点 fail-loud）+ 场景集发现（`replay/*/snapshot.json` 全集、防空语料、--face 全名定向） |

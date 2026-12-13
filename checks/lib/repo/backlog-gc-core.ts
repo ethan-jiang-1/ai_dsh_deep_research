@@ -1,27 +1,52 @@
-// backlog-gc-core.ts — `_backlog/_archived/` 按池分治垃圾回收与冷溯源降级纯核。
+// backlog-gc-core.ts — `_backlog/_archived/` 按池分治垃圾回收、严格参数解析与冷溯源降级纯核。
 //
 // 为什么存在：AI 高频开发下 83.4% 的已修 BUG 卡产自近 30 天，按年龄清理失效。本纯核实现：
 //   ① 三池分治（fixed_bugs 按最新 N 张 / settled_issues 按最新 N 张 / research 需显式 --include-research 且按天）；
 //   ② suspended_bugs / suspended_issues 常驻 L0 永不自动出树；
-//   ③ Fail-Closed 入链守卫（活文档/代码/测试/技能硬保护；notes/implemented|rejected & triggers 仅在 --demote-provenance 下安全降级）；
-//   ④ 提取永久回归守卫进 ledger.permanentGuards、同步收敛 archived-note-pointers.json 与各池 README。
+//   ③ Fail-Closed 入链守卫（活文档/代码/测试/技能/归档总宪章硬保护；notes/implemented|rejected & triggers 仅在 --demote-provenance 下安全降级）；
+//   ④ 抽取永久回归守卫（经 redirectMap 归一至盘面真路径）进瘦身 `ledger.permanentGuards`、同步收敛指针账本与各池索引。
 // 零子进程：全部文件读盘、日期与 parentSha 由调用方注入，100% keyless 可单测。
 import { posix } from 'node:path'
 import { scanMarkdownFences } from '../../../packages/deep-research-pack/src/lib/shared/markdown-mask.ts'
 import {
   type BacklogArchiveEpoch,
   type BacklogArchiveLedger,
-  type PrunedResearchSummary,
   HOT_WINDOW_DEFAULTS,
   expandBugRangesToSet,
   extractBugNumber,
   isPrunedArchivePath,
   mergeBugRanges,
+  prunedFixedBugsOf,
   scanInlineCodeSpanAt,
 } from './backlog-archive-ledger.ts'
 import { fixGuardOf } from './fix-evidence.ts'
+import { resolveRedirect } from './redirect-ledger.ts'
 
 export type GcPool = 'fixed_bugs' | 'settled_issues' | 'research' | 'all'
+
+/** 内存级已出树研究题摘要行（仅用于生成 `research/README.md` 与 CLI 展示，不冗余写入 `ledger.json`）。 */
+export interface PrunedResearchDisplay {
+  slug: string
+  summary: string
+  archivedDate: string
+  files: number
+}
+
+/** `pnpm backlog:gc` CLI 严格解析结果。 */
+export type ParsedGcArgs =
+  | { help: true }
+  | {
+    help: false
+    nextBugId: boolean
+    apply: boolean
+    pool: GcPool
+    keepBugs: number
+    keepIssues: number
+    keepResearchDays: number
+    includeResearch: boolean
+    demoteProvenance: boolean
+    json: boolean
+  }
 
 /** GC 编排参数（全部可注入；`today` 与 `parentSha` 由 CLI 或测试显式传入）。 */
 export interface BacklogGcOptions {
@@ -54,6 +79,7 @@ export interface BacklogGcInput {
   readFile: (rel: string) => string | null
   ledger: BacklogArchiveLedger
   archivedPointersDoc: ArchivedPointersDoc
+  redirectMap?: ReadonlyMap<string, string> | undefined
   options: BacklogGcOptions
 }
 
@@ -70,7 +96,7 @@ export interface BacklogGcPlan {
   prunedFiles: string[]
   prunedFixedBugs: number[]
   prunedSettledIssues: string[]
-  prunedResearch: PrunedResearchSummary[]
+  prunedResearch: PrunedResearchDisplay[]
   keptCounts: {
     fixed_bugs: number
     settled_issues: number
@@ -95,6 +121,7 @@ const RESEARCH_POOL_PREFIX = '_backlog/_archived/research/'
 const FIXED_BUGS_README = '_backlog/_archived/fixed_bugs/README.md'
 const SETTLED_ISSUES_README = '_backlog/_archived/settled_issues/README.md'
 const RESEARCH_README = '_backlog/_archived/research/README.md'
+const ARCHIVE_CHARTER_FILES = new Set(['_backlog/_archived/AGENTS.md', '_backlog/_archived/README.md'])
 
 interface ParsedLinkSpan {
   start: number
@@ -106,8 +133,153 @@ interface ParsedLinkSpan {
   canonicalKey: string | null
 }
 
+function compareCodeUnits(a: string, b: string): number {
+  if (a < b) return -1
+  return a > b ? 1 : 0
+}
+
 function isProvenanceSource(rel: string): boolean {
   return rel.startsWith('notes/implemented/') || rel.startsWith('notes/rejected/') || rel === '_backlog/triggers.md'
+}
+
+/** 严格解析 `pnpm backlog:gc` CLI 参数（拒绝 `--keep-bugs=` 空值、`--apply=false` 误删、互斥开关及未知参数）。 */
+export function parseBacklogGcArgs(argv: readonly string[]): { ok: true; value: ParsedGcArgs } | { ok: false; error: string } {
+  let dryRun = false
+  let apply = false
+  let includeResearch = false
+  let demoteProvenance = false
+  let nextBugId = false
+  let json = false
+  let help = false
+  let pool: GcPool = 'all'
+  let keepBugs: number = HOT_WINDOW_DEFAULTS.fixedBugs
+  let keepIssues: number = HOT_WINDOW_DEFAULTS.settledIssues
+  let keepResearchDays: number = HOT_WINDOW_DEFAULTS.researchDays
+
+  const boolFlags = new Set([
+    '--dry-run', '--apply', '--include-research', '--demote-provenance', '--next-bug-id', '--json', '--help', '-h',
+  ])
+
+  const readOptValue = (
+    idx: number,
+    flag: string,
+    eqVal: string | undefined,
+  ): { ok: true; val: string; nextIdx: number } | { ok: false; error: string } => {
+    const raw = eqVal !== undefined ? eqVal : argv[idx + 1]
+    if (raw === undefined || raw.trim() === '' || (eqVal === undefined && raw.startsWith('-'))) {
+      return { ok: false, error: `backlog-gc: ${flag} 必须提供非空参数值` }
+    }
+    return { ok: true, val: raw.trim(), nextIdx: eqVal !== undefined ? idx : idx + 1 }
+  }
+
+  const parseNonNegInt = (flag: string, raw: string): { ok: true; n: number } | { ok: false; error: string } => {
+    if (!/^\d+$/.test(raw)) {
+      return { ok: false, error: `backlog-gc: ${flag} 必须是非负整数（收到 ${JSON.stringify(raw)}）` }
+    }
+    const n = Number(raw)
+    if (!Number.isSafeInteger(n) || n < 0) {
+      return { ok: false, error: `backlog-gc: ${flag} 必须是非负安全整数（收到 ${JSON.stringify(raw)}）` }
+    }
+    return { ok: true, n }
+  }
+
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i]
+    if (arg === undefined) continue
+    if (arg === '--') continue
+    if (boolFlags.has(arg)) {
+      if (arg === '--help' || arg === '-h') help = true
+      else if (arg === '--dry-run') dryRun = true
+      else if (arg === '--apply') apply = true
+      else if (arg === '--include-research') includeResearch = true
+      else if (arg === '--demote-provenance') demoteProvenance = true
+      else if (arg === '--next-bug-id') nextBugId = true
+      else if (arg === '--json') json = true
+      continue
+    }
+    const eqPrefix = arg.includes('=') ? arg.slice(0, arg.indexOf('=')) : null
+    if (eqPrefix !== null && boolFlags.has(eqPrefix)) {
+      return { ok: false, error: `backlog-gc: 布尔开关 ${eqPrefix} 不接受 '=' 赋值（防止误传 =false 触发写入）` }
+    }
+    if (arg === '--pool' || arg.startsWith('--pool=')) {
+      const parsed = readOptValue(i, '--pool', arg.startsWith('--pool=') ? arg.slice('--pool='.length) : undefined)
+      if (!parsed.ok) return parsed
+      if (parsed.val !== 'fixed_bugs' && parsed.val !== 'settled_issues' && parsed.val !== 'research' && parsed.val !== 'all') {
+        return {
+          ok: false,
+          error: `backlog-gc: --pool 必须是 fixed_bugs | settled_issues | research | all（收到 ${JSON.stringify(parsed.val)}）`,
+        }
+      }
+      pool = parsed.val
+      i = parsed.nextIdx
+      continue
+    }
+    if (arg === '--keep-bugs' || arg.startsWith('--keep-bugs=')) {
+      const parsed = readOptValue(i, '--keep-bugs', arg.startsWith('--keep-bugs=') ? arg.slice('--keep-bugs='.length) : undefined)
+      if (!parsed.ok) return parsed
+      const num = parseNonNegInt('--keep-bugs', parsed.val)
+      if (!num.ok) return num
+      keepBugs = num.n
+      i = parsed.nextIdx
+      continue
+    }
+    if (arg === '--keep-issues' || arg.startsWith('--keep-issues=')) {
+      const parsed = readOptValue(
+        i,
+        '--keep-issues',
+        arg.startsWith('--keep-issues=') ? arg.slice('--keep-issues='.length) : undefined,
+      )
+      if (!parsed.ok) return parsed
+      const num = parseNonNegInt('--keep-issues', parsed.val)
+      if (!num.ok) return num
+      keepIssues = num.n
+      i = parsed.nextIdx
+      continue
+    }
+    if (arg === '--keep-research-days' || arg.startsWith('--keep-research-days=')) {
+      const parsed = readOptValue(
+        i,
+        '--keep-research-days',
+        arg.startsWith('--keep-research-days=') ? arg.slice('--keep-research-days='.length) : undefined,
+      )
+      if (!parsed.ok) return parsed
+      const num = parseNonNegInt('--keep-research-days', parsed.val)
+      if (!num.ok) return num
+      keepResearchDays = num.n
+      i = parsed.nextIdx
+      continue
+    }
+    if (arg.startsWith('-')) {
+      return { ok: false, error: `backlog-gc: 未知参数 ${arg}（运行 --help 查看可用选项）` }
+    }
+    return { ok: false, error: `backlog-gc: 不接受位置参数 ${arg}` }
+  }
+
+  if (help) return { ok: true, value: { help: true } }
+  if (dryRun && apply) {
+    return { ok: false, error: 'backlog-gc: --dry-run 与 --apply 互斥，不能同时指定' }
+  }
+  if (!nextBugId && pool === 'research' && !includeResearch) {
+    return {
+      ok: false,
+      error: 'backlog-gc: 清理 _backlog/_archived/research/ 须显式传 --include-research 以确认已完成向 docs/notes 的常青沉淀核对',
+    }
+  }
+  return {
+    ok: true,
+    value: {
+      help: false,
+      nextBugId,
+      apply,
+      pool,
+      keepBugs,
+      keepIssues,
+      keepResearchDays,
+      includeResearch,
+      demoteProvenance,
+      json,
+    },
+  }
 }
 
 /** 将归档内相对仓根路径归一为入链归属键（研究题按目录聚合，其余按卡文件聚合）。 */
@@ -196,10 +368,15 @@ function daysBetween(olderIso: string, newerIso: string): number {
   return Math.floor((t2 - t1) / 86_400_000)
 }
 
-function parseResearchArchiveDate(slugFiles: readonly string[], readFile: (rel: string) => string | null, slug: string): string | null {
+/** 从归档研究题页或材料文件名提取归档日期（支持行内/加粗/竖线归档行与 frontmatter `opened:`）。 */
+export function parseResearchArchiveDate(
+  slugFiles: readonly string[],
+  readFile: (rel: string) => string | null,
+  slug: string,
+): string | null {
   const readmeText = readFile(`${RESEARCH_POOL_PREFIX}${slug}/README.md`)
   if (readmeText !== null) {
-    const archivedMatch = /^>\s*归档[：:]\s*(\d{4}-\d{2}-\d{2})/m.exec(readmeText)
+    const archivedMatch = /^>[^\n]*(?:\*\*)?归档(?:\*\*)?[：:]\s*(\d{4}-\d{2}-\d{2})/m.exec(readmeText)
     if (archivedMatch?.[1] !== undefined) return archivedMatch[1]
     const openedMatch = /^opened:\s*(\d{4}-\d{2}-\d{2})/m.exec(readmeText)
     if (openedMatch?.[1] !== undefined) return openedMatch[1]
@@ -212,27 +389,34 @@ function parseResearchArchiveDate(slugFiles: readonly string[], readFile: (rel: 
   return latest || null
 }
 
-function summarizeResearchTopic(readFile: (rel: string) => string | null, slug: string): string {
+/** 生成纯文本表格安全的归档研究题结论摘要（先剥离 `**`/`__`/`\`` 与链接，再截断防破表）。 */
+export function summarizeResearchTopic(readFile: (rel: string) => string | null, slug: string): string {
   const text = readFile(`${RESEARCH_POOL_PREFIX}${slug}/README.md`)
   if (text === null) return slug
-  const cleanCell = (raw: string): string => raw
-    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
-    .replace(/\|/g, '/')
-    .replace(/\s+/g, ' ')
-    .trim()
-  const conclusion = /^>\s*结论[：:]\s*(.+)$/m.exec(text)?.[1]?.trim()
+  const cleanCell = (raw: string): string => {
+    const cleaned = raw
+      .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+      .replace(/[*_`]+/g, '')
+      .replace(/\|/g, '/')
+      .replace(/\s+/g, ' ')
+      .trim()
+    if (cleaned.length <= 110) return cleaned
+    return `${cleaned.slice(0, 109)}…`
+  }
+  const conclusion = /^>[^\n]*(?:\*\*)?结论(?:\*\*)?[：:]\s*(.+)$/m.exec(text)?.[1]?.trim()
   if (conclusion && conclusion !== '—' && conclusion !== '-') {
-    return cleanCell(conclusion).slice(0, 120)
+    return cleanCell(conclusion)
   }
   const heading = /^#\s+(.+)$/m.exec(text)?.[1]?.trim()
-  if (heading) return cleanCell(heading).slice(0, 120)
+  if (heading) return cleanCell(heading)
   return slug
 }
 
 function isPlainCodeMatch(label: string, targetPath: string): boolean {
-  const stripped = label.replace(/^`+|`+$/g, '').trim()
-  if (stripped === targetPath) return true
-  const base = posix.basename(targetPath)
+  const stripped = label.replace(/^`+|`+$/g, '').trim().replace(/\/+$/, '')
+  const normalizedTarget = targetPath.replace(/\/+$/, '')
+  if (stripped === normalizedTarget) return true
+  const base = posix.basename(normalizedTarget)
   const stem = base.replace(/\.md$/, '')
   return stripped === base || stripped === stem
 }
@@ -310,7 +494,8 @@ function collectInboundMaps(
 
   for (const rel of trackedFiles) {
     if (!rel.endsWith('.md')) continue
-    if (rel.startsWith(ARCHIVE_ROOT) || rel.startsWith('notes/archived/')) continue
+    if (rel.startsWith('notes/archived/')) continue
+    if (rel.startsWith(ARCHIVE_ROOT) && !ARCHIVE_CHARTER_FILES.has(rel)) continue
     const raw = readFile(rel)
     if (raw === null) continue
     const normalized = raw.replace(/\r\n?/g, '\n')
@@ -337,17 +522,22 @@ function updateCardPoolReadme(
   const lines = text.replace(/\r\n?/g, '\n').split('\n')
   const filtered: string[] = []
   for (const line of lines) {
-    const rowMatch = /^\|\s*\[[^\]]*\]\(([^)\s]+)\)/.exec(line)
+    const rowMatch = /^\|\s*(?:\*\*|`)*\[[^\]]*\]\(([^)\s]+)\)/.exec(line)
     if (rowMatch?.[1] !== undefined && prunedBasenames.has(posix.basename(rowMatch[1].split('#')[0] ?? ''))) {
       continue
     }
     filtered.push(line)
   }
   let joined = filtered.join('\n')
-  if (!joined.includes('../ledger.json')) {
-    const blankIdx = filtered.findIndex((line, i) => i > 0 && line.trim() === '')
-    const at = blankIdx === -1 ? filtered.length : blankIdx
-    filtered.splice(at, 0, noticeLine)
+  if (!joined.includes('../ledger.json') && !joined.includes('(ledger.json)')) {
+    const firstNonHeading = filtered.findIndex((line, i) => i > 0 && line.trim() !== '')
+    const at = firstNonHeading === -1 ? filtered.length : firstNonHeading
+    const prev = filtered[at - 1] ?? ''
+    if (prev.trim() !== '') {
+      filtered.splice(at, 0, '', noticeLine, '')
+    } else {
+      filtered.splice(at, 0, noticeLine, '')
+    }
     joined = filtered.join('\n')
   }
   return demoteLinksInMarkdown(rel, joined, isTargetPruned).nextText
@@ -355,7 +545,7 @@ function updateCardPoolReadme(
 
 function updateResearchPoolReadme(
   text: string,
-  prunedResearch: readonly PrunedResearchSummary[],
+  prunedResearch: readonly PrunedResearchDisplay[],
   parentSha: string,
   isTargetPruned: (resolvedRepoPath: string, canonicalKey: string | null) => boolean,
 ): string {
@@ -363,9 +553,9 @@ function updateResearchPoolReadme(
   const lines = text.replace(/\r\n?/g, '\n').split('\n')
   const keptLines: string[] = []
   for (const line of lines) {
-    const rowMatch = /^\|\s*\[[^\]]*\]\(([^)\s]+)\)/.exec(line)
+    const rowMatch = /^\|\s*(?:\*\*|`)*\[[^\]]*\]\(([^)\s]+)\)/.exec(line)
     if (rowMatch?.[1] !== undefined) {
-      const target = rowMatch[1].split('#')[0] ?? ''
+      const target = (rowMatch[1].split('#')[0] ?? '').replace(/^\.\//, '')
       const slug = target.split('/')[0] ?? ''
       if (slug && prunedSlugs.has(slug)) continue
     }
@@ -433,9 +623,20 @@ function collectSurvivingNotesArchivedLinks(rel: string, text: string): Set<stri
   return found
 }
 
+function canonicalizeGuardPath(rawPath: string, redirectMap: ReadonlyMap<string, string> | undefined): string | null {
+  let candidate = rawPath.split('\\').join('/').replace(/^\.\//, '').trim()
+  if (redirectMap !== undefined) {
+    const resolved = resolveRedirect(redirectMap, candidate)
+    if (!resolved.cycle && !resolved.tooDeep) candidate = resolved.final
+  }
+  const norm = posix.normalize(candidate)
+  if (!norm || norm.startsWith('/') || norm === '.' || norm === '..' || norm.startsWith('../')) return null
+  return norm
+}
+
 /** 计算确定性 Backlog 归档代谢计划（默认保守、硬保护不可绕过、二次运行幂等）。 */
 export function planBacklogGc(input: BacklogGcInput): BacklogGcPlan {
-  const { trackedFiles, readFile, ledger, archivedPointersDoc, options } = input
+  const { trackedFiles, readFile, ledger, archivedPointersDoc, redirectMap, options } = input
   const keepBugs = options.keepBugs ?? HOT_WINDOW_DEFAULTS.fixedBugs
   const keepIssues = options.keepIssues ?? HOT_WINDOW_DEFAULTS.settledIssues
   const keepResearchDays = options.keepResearchDays ?? HOT_WINDOW_DEFAULTS.researchDays
@@ -450,7 +651,7 @@ export function planBacklogGc(input: BacklogGcInput): BacklogGcPlan {
   const prunedBugBasenames = new Set<string>()
   const prunedSettledIssues: string[] = []
   const prunedIssueBasenames = new Set<string>()
-  const prunedResearch: PrunedResearchSummary[] = []
+  const prunedResearch: PrunedResearchDisplay[] = []
 
   const checkSkip = (
     key: string,
@@ -459,12 +660,12 @@ export function planBacklogGc(input: BacklogGcInput): BacklogGcPlan {
   ): boolean => {
     const hard = hardSources.get(key)
     if (hard !== undefined && hard.size > 0) {
-      skipped.push({ id, pool, reason: 'hard-linked', sources: [...hard].sort() })
+      skipped.push({ id, pool, reason: 'hard-linked', sources: [...hard].sort(compareCodeUnits) })
       return true
     }
     const prov = provenanceSources.get(key)
     if (prov !== undefined && prov.size > 0 && !demoteProvenance) {
-      skipped.push({ id, pool, reason: 'provenance-linked', sources: [...prov].sort() })
+      skipped.push({ id, pool, reason: 'provenance-linked', sources: [...prov].sort(compareCodeUnits) })
       return true
     }
     return false
@@ -488,10 +689,10 @@ export function planBacklogGc(input: BacklogGcInput): BacklogGcPlan {
     }
   }
 
-  // 2. settled_issues（按文件名降序留热窗）
+  // 2. settled_issues（按文件名降序留热窗；使用与 parseSortedUniqueStems 同源的 code-unit 排序）
   const settledIssueCards = trackedFiles
     .filter(f => f.startsWith('_backlog/_archived/settled_issues/') && f.endsWith('.md') && !f.endsWith('/README.md'))
-    .sort((a, b) => posix.basename(b).localeCompare(posix.basename(a)))
+    .sort((a, b) => compareCodeUnits(posix.basename(b), posix.basename(a)))
 
   if (options.pool === 'all' || options.pool === 'settled_issues') {
     for (const rel of settledIssueCards.slice(keepIssues)) {
@@ -523,7 +724,7 @@ export function planBacklogGc(input: BacklogGcInput): BacklogGcPlan {
     if (!includeResearch) {
       researchSkippedWithoutFlag = true
     } else {
-      for (const [slug, topicFiles] of [...researchTopicMap.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
+      for (const [slug, topicFiles] of [...researchTopicMap.entries()].sort((a, b) => compareCodeUnits(a[0], b[0]))) {
         const archivedDate = parseResearchArchiveDate(topicFiles, readFile, slug)
         if (archivedDate === null || daysBetween(archivedDate, options.today) <= keepResearchDays) continue
         const key = `${RESEARCH_POOL_PREFIX}${slug}`
@@ -540,42 +741,33 @@ export function planBacklogGc(input: BacklogGcInput): BacklogGcPlan {
     }
   }
 
-  prunedFiles.sort()
+  prunedFiles.sort(compareCodeUnits)
   const prunedFixedBugsSorted = [...prunedFixedBugs].sort((a, b) => a - b)
-  const prunedSettledSorted = [...prunedSettledIssues].sort()
-  const prunedResearchSlugs = prunedResearch.map(r => r.slug).sort()
+  const prunedSettledSorted = [...prunedSettledIssues].sort(compareCodeUnits)
+  const prunedResearchSlugs = prunedResearch.map(r => r.slug).sort(compareCodeUnits)
 
-  // 4. 抽取被出树 BUG 卡的永久回归守卫并合并进 permanentGuards
-  const nextGuards: Record<string, string[]> = {}
-  for (const [k, ids] of Object.entries(ledger.permanentGuards)) {
-    nextGuards[k] = [...ids]
+  // 4. 抽取被出树 BUG 卡的永久回归守卫（经 redirectMap 归一至盘面路径）并合并进 permanentGuards: string[]
+  const nextGuardSet = new Set<string>()
+  for (const existing of ledger.permanentGuards) {
+    const canon = canonicalizeGuardPath(existing, redirectMap)
+    if (canon !== null) nextGuardSet.add(canon)
   }
   for (const rel of prunedFiles) {
     if (!rel.startsWith('_backlog/_archived/fixed_bugs/')) continue
     const text = readFile(rel)
     if (text === null) continue
     const guard = fixGuardOf(text)
-    const guardPath = guard !== null && typeof guard['path'] === 'string' ? guard['path'] : null
-    if (guardPath === null) continue
-    const num = extractBugNumber(rel)
-    if (num === null) continue
-    const bugId = `BUG-${String(num).padStart(3, '0')}`
-    const existing = nextGuards[guardPath] ?? []
-    if (!existing.includes(bugId) && existing.length < 5) {
-      nextGuards[guardPath] = [...existing, bugId].sort()
-    }
+    const rawGuardPath = guard !== null && typeof guard['path'] === 'string' ? guard['path'] : null
+    if (rawGuardPath === null) continue
+    const canon = canonicalizeGuardPath(rawGuardPath, redirectMap)
+    if (canon !== null) nextGuardSet.add(canon)
   }
-  const sortedGuards: Record<string, string[]> = {}
-  for (const key of Object.keys(nextGuards).sort()) {
-    const val = nextGuards[key]
-    if (val !== undefined && val.length > 0) sortedGuards[key] = val
-  }
+  const sortedGuards = [...nextGuardSet].sort(compareCodeUnits)
 
-  // 5. 生成 nextLedger
-  const mergedBugs = mergeBugRanges([...expandBugRangesToSet(ledger.prunedIds.fixed_bugs), ...prunedFixedBugsSorted])
-  const mergedIssues = [...new Set([...ledger.prunedIds.settled_issues, ...prunedSettledSorted])].sort()
-  const mergedResearch = [...new Set([...ledger.prunedIds.research, ...prunedResearchSlugs])].sort()
-  const maxPrunedBug = prunedFixedBugsSorted.length > 0 ? (prunedFixedBugsSorted.at(-1) ?? 0) : 0
+  // 5. 生成瘦身 nextLedger（epochs 作为唯一 L1 历史来源，不复制顶层 prunedIds）
+  const existingPrunedBugs = expandBugRangesToSet(prunedFixedBugsOf(ledger))
+  const deltaBugs = prunedFixedBugsSorted.filter(n => !existingPrunedBugs.has(n))
+  const maxPrunedBug = deltaBugs.length > 0 ? (deltaBugs.at(-1) ?? 0) : 0
   const nextFloor = Math.max(ledger.watermark.nextBugIdFloor, maxPrunedBug)
 
   const epochAdded = prunedFiles.length > 0
@@ -586,26 +778,15 @@ export function planBacklogGc(input: BacklogGcInput): BacklogGcPlan {
       id: epochId,
       date: options.today,
       parentSha: options.parentSha,
-      counts: {
-        fixed_bugs: prunedFixedBugsSorted.length,
-        settled_issues: prunedSettledSorted.length,
-        research_topics: prunedResearch.length,
-        research_files: prunedResearch.reduce((sum, item) => sum + item.files, 0),
-      },
-      fixedBugRanges: mergeBugRanges(prunedFixedBugsSorted),
-      settledIssueStems: prunedSettledSorted,
-      researchSummaries: prunedResearch,
+      fixed_bugs: mergeBugRanges(deltaBugs),
+      settled_issues: prunedSettledSorted,
+      research: prunedResearchSlugs,
     })
   }
 
   const nextLedger: BacklogArchiveLedger = {
     schema: 1,
     watermark: { nextBugIdFloor: nextFloor },
-    prunedIds: {
-      fixed_bugs: mergedBugs,
-      settled_issues: mergedIssues,
-      research: mergedResearch,
-    },
     permanentGuards: sortedGuards,
     epochs: nextEpochs,
   }
@@ -613,7 +794,7 @@ export function planBacklogGc(input: BacklogGcInput): BacklogGcPlan {
   const isTargetPruned = (resolvedRepoPath: string, canonicalKey: string | null): boolean =>
     (canonicalKey !== null && prunedKeys.has(canonicalKey)) || isPrunedArchivePath(nextLedger, resolvedRepoPath)
 
-  // 6. 重写（可选）溯源活文档与三大归档池 README.md
+  // 6. 重写（可选）溯源活文档与归档池 README.md
   const rewrittenMap = new Map<string, string>()
   let demotedFileCount = 0
   let demotedLinkCount = 0
@@ -690,7 +871,7 @@ export function planBacklogGc(input: BacklogGcInput): BacklogGcPlan {
   const keptResearchFiles = keptResearchTopics.reduce((sum, slug) => sum + (researchTopicMap.get(slug)?.length ?? 0), 0)
 
   const rewrittenFiles = [...rewrittenMap.entries()]
-    .sort((a, b) => a[0].localeCompare(b[0]))
+    .sort((a, b) => compareCodeUnits(a[0], b[0]))
     .map(([rel, content]) => ({ rel, content }))
 
   return {

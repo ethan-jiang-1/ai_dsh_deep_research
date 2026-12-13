@@ -107,7 +107,12 @@ function sumBucket(obj: unknown, keys: readonly string[]): number | null {
  */
 export function validateEscapeLedger(ledger: unknown, io: EscapeLedgerIo): string[] {
   const { root, readdirSync = fsReaddirSync } = io
-  const archiveLedger = io.archiveLedger === undefined ? loadBacklogLedger(root).ledger : io.archiveLedger
+  let archiveLedger = io.archiveLedger ?? null
+  if (io.archiveLedger === undefined) {
+    const ledgerState = loadBacklogLedger(root)
+    if (ledgerState.exists && ledgerState.problems.length > 0) return [...ledgerState.problems]
+    archiveLedger = ledgerState.ledger
+  }
   const problems: string[] = []
   if (!isRecord(ledger) || ledger.version !== 1) {
     return ['escape-ledger version 必须为 1']

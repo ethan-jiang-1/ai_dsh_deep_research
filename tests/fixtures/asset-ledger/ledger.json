@@ -118,7 +118,7 @@
       "lane": "checks",
       "class": "check-gate",
       "cost": "fast-inproc",
-      "uniqueClaim": "backlog-archive-ledger 回归 — `_backlog/_archived/ledger.json` 冷账本契约、区间压缩、盘面一致性与冷指针校验。",
+      "uniqueClaim": "backlog-archive-ledger 回归 — `_backlog/_archived/ledger.json` 瘦身冷账本契约、查询解析、CLI 容错与冷指针校验。",
       "oracleType": "structured",
       "sunset": "随门禁/台账合同退役"
     },
@@ -128,7 +128,7 @@
       "lane": "checks",
       "class": "check-gate",
       "cost": "fast-inproc",
-      "uniqueClaim": "backlog-gc-core 回归 — 三池热窗淘汰、挂起池免疫、Fail-Closed 入链保护、溯源降级、永久守卫抽取与幂等性。",
+      "uniqueClaim": "backlog-gc-core 回归 — 三池热窗、挂起池免疫、参数安全、溯源降级、多批次叠加、重定向归一与 CLI 子进程护栏。",
       "oracleType": "structured",
       "sunset": "随门禁/台账合同退役"
     },

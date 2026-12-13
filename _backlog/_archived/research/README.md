@@ -13,11 +13,11 @@
 ## 题名索引
 
 | 名头 | 材料 | 历史消费者 | 产出的卡 | 归档 |
+|---|---|---|---|---|
 | [final-file-surfacing/](final-file-surfacing/README.md) · 交付后补进 final/ 的文件要在终稿呈现 | 1 份 + 1 原型 | [V6.1 issue](../settled_issues/2026-12-10-v61-final-file-surfacing.md) | [V6.1 Note](../../../notes/implemented/feature/2026-12-10-v61-final-file-surfacing.md) | 2026-12-10 |
 | [calm-report-reading/](calm-report-reading/README.md) · 稳态阅读：点开报告不再整屏跳转 | 2 份 + 2 原型 | [V6.0 issue](../settled_issues/2026-12-09-v60-calm-return-experience.md) | [V6.0 Note](../../../notes/implemented/feature/2026-12-09-v60-calm-return-experience.md) | 2026-12-09 |
 | [gate-network-benchmark/](gate-network-benchmark/README.md) · 门禁网络对标：FAQ 32 能借的比想象少，缺的是分母与刻度 | 2 份 | [门禁入口指纹/出口理由/账本刻度四件](../settled_issues/2026-12-09-gate-entry-exit-scale.md) · [日常入口成本口径](../settled_issues/2026-12-09-daily-entry-cost-caliber.md) · [门禁观测面与逃逸归因](../settled_issues/2026-12-09-gate-observability-and-attribution.md) — 同左三卡（已结），另有一张「守卫账本主键」以否决件收口 | [Note](../../../notes/implemented/testing/2026-12-09-gate-entry-exit-scale.md) 等三篇 + [否决件](../../../notes/rejected/process/2026-12-09-guard-ledger-mechanism-key.md) | 2026-12-09 |
 | [typescript-alignment-with-vendor-dsh/](typescript-alignment-with-vendor-dsh/README.md) | 全仓语言宪法对齐调研（ts-01/ts-02/ts-03 三卡来源）：Oxlint 类型感知全家桶、Client 三层域拓扑、测试树 Vitest 4 收敛、维护脚本严格 TS 化的实盘 Gap 解剖与蓝图 |
-|---|---|---|---|---|
 | [dev-experimental-isolation/](dev-experimental-isolation/README.md) · 姊妹仓开发态实验插件隔离对标：2 处真实缺口（通道双向静默串台 / 实验包资格缺位）与 1 处文档补齐点 | 2 份 | [通道复用防串台与实验依赖护栏](../settled_issues/2026-12-11-dev-experimental-isolation-and-channel-reuse.md)（已结） | [Note](../../../notes/implemented/process/2026-12-11-dev-experimental-isolation.md) | 2026-12-12 |
 | [dsh-022-dev-tooling-round2/](dsh-022-dev-tooling-round2/README.md) · DSH 0.2.2 工具链、探针、检测、端到端与日志侦测第二轮补漏调研 | 2 份 | [DSH 0.2.2 第二轮六件套落地卡](../settled_issues/2026-12-07-dsh-022-dev-tooling-round2.md) | [同左](../settled_issues/2026-12-07-dsh-022-dev-tooling-round2.md)（已结）、[Note](../../../notes/implemented/testing/2026-12-07-dsh-022-dev-tooling-round2.md) | 2026-12-07 |
 | [dsh-022-dev-tooling-audit/](dsh-022-dev-tooling-audit/README.md) · DSH 0.2.2 测试、探针、检测、端到端与日志侦测能力借鉴调研 | 3 份 | [DSH 0.2.2 五件套落地卡](../settled_issues/2026-12-07-dsh-022-dev-tooling-adoption.md) | [同左](../settled_issues/2026-12-07-dsh-022-dev-tooling-adoption.md)（已结）、[Note](../../../notes/implemented/testing/2026-12-07-dsh-022-dev-tooling-adoption.md) | 2026-12-07 |
@@ -43,7 +43,6 @@
 | [workflow-substance/](workflow-substance/README.md) · 加工环路的实体检查缺口：三次独立审计 | 1 份 | 实体检查卡（`_backlog/_archived/settled_issues/2026-11-13-workflow-substance-gates.md`） | [D52](../../../docs/decisions.md#d52)、[Note](../../../notes/implemented/process/2026-11-13-workflow-substance-gates.md) | 2026-11-13 |
 | [dsh-test-strategy/](dsh-test-strategy/README.md) · DSH 测试策略对标：从「发现缺陷」到「制度化不漏」 | 2 份 | 用户 2026-11-13 请求 + goal `ca549260` | 测试策略制度化卡（`_backlog/_archived/settled_issues/2026-11-13-test-strategy-institutionalization.md`）（仍未结，研究已无活跃消费者）、[D54](../../../docs/decisions.md#d54)、[Note](../../../notes/implemented/testing/2026-11-13-test-strategy-institutionalization.md) | 2026-11-13 |
 | [external-landscape/](external-landscape/README.md) · 外部 landscape：别人已经走到哪 | 4 份 | 本轮 presets 设计推演（用户 2026-11-10 直派） | 策略投影 + HITL1 typed 输入（O1）（`_backlog/_archived/settled_issues/2026-11-11-strategy-projection.md`） | 2026-11-11 |
-|---|---|---|---|---|
 | [preference-layer/](preference-layer/README.md) · 偏好层：搜索倾向与偏好的数据结构 + 表达层投影（卡/派发/review/HITL2/final） | 4 份 | 本轮 presets 设计推演（用户 2026-11-10 直派） | Protocol 层已结卡（`_backlog/_archived/settled_issues/2026-11-11-preference-protocol-layer.md`）、[D46](../../../docs/decisions.md#d46)、[Note](../../../notes/implemented/architecture/2026-11-11-preference-protocol-layer.md) | 2026-11-11 |
 | [quality-loop/](quality-loop/README.md) · 产出/验证分离：独立复核与裁决留痕 | 2 份 | 本轮 presets 设计推演（用户 2026-11-10 直派） | [claim 级独立复核卡](../settled_issues/2026-11-10-claim-verdict-quality-loop.md)（已结） | 2026-11-10 |
 
@@ -55,36 +54,36 @@
 |---|---|---|---|---|
 | `2026-10-11-executive-research-ux/` | 企业高管深度研究搜索 UX：非技术决策者的研究体验 | 3 | 2026-10-12 | `ac561218` |
 | `company-repin-review/` | company-repin-review：company 钉版与外部材料的逐轮复核 | 6 | 2026-10-11 | `ac561218` |
-| `company-snapshots/` | company-snapshots：ai_dsh_company snapshots 的存储、回放与归档机制 | 2 | 2026-10-10 | `ac561218` |
+| `company-snapshots/` | company-snapshots：aidshcompany snapshots 的存储、回放与归档机制 | 2 | 2026-10-10 | `ac561218` |
 | `d28-witness-binding/` | d28-witness-binding：见证绑定与回执校验 | 2 | 2026-10-23 | `ac561218` |
 | `data-contract/` | data-contract：DSH 数据面阅读与发布前数据契约 | 2 | 2026-10-27 | `ac561218` |
 | `dsh-plugin-conventions/` | dsh-plugin-conventions：DSH 插件打包、profile 与兼容声明惯例 | 2 | 2026-10-25 | `ac561218` |
 | `dynamic-research-dag/` | dynamic-research-dag：动态研究 DAG 的机制、生态与实践 | 9 | 2026-10-29 | `ac561218` |
-| `lens-abstraction/` | lens = 可选、可配对、可检查覆盖的**证据面数据**（九字段文件，前八必需），不是角色/persona/报告模板；住 pack `content/lenses/` + Lead 索引，HITL1 按题型给 1–4 个默认面（默认 2） | 3 | 2026-11-10 | `ac561218` |
+| `lens-abstraction/` | lens = 可选、可配对、可检查覆盖的证据面数据（九字段文件，前八必需），不是角色/persona/报告模板；住 pack content/lenses/ + Lead 索引，HITL1 按题型给 1–4 个默认面（… | 3 | 2026-11-10 | `ac561218` |
 | `method-config-ux/` | method-config-ux：研究方法配置的 UX 推敲 | 3 | 2026-10-20 | `ac561218` |
 | `method-library-cocreation/` | method-library-cocreation：方法库页内共创与工作台重排 | 32 | 2026-10-30 | `ac561218` |
 | `method-library-main-surface/` | method-library-main-surface：方法库管理迁到主界面 | 2 | 2026-10-24 | `ac561218` |
 | `notes-stocktake/` | notes-stocktake：notes 存量体检 | 2 | 2026-10-18 | `ac561218` |
-| `orchestration-alignment/` | 本仓编排大体是 DSH 原生（不造调度器、任务板只做镜像、goal 跨轮、workflow 窄用）；主通道角色组合是**结构性限制而非已发生越界**（20/20 teammate 是 Lead 克隆，但压力探针零越界）；真模型探针证明 ** | 16 | 2026-11-11 | `ac561218` |
-| `orchestration-primitives/` | 按工作形状选通道——Team 主控、subagent 做角色保真的一次性验证、workflow 只做同质叶层执行器（推荐独立薄 `wave-runner`；必须 engine + tool 同挂；8 槽是全体活子代共享池，teammate  | 3 | 2026-11-10 | `ac561218` |
+| `orchestration-alignment/` | 本仓编排大体是 DSH 原生（不造调度器、任务板只做镜像、goal 跨轮、workflow 窄用）；主通道角色组合是结构性限制而非已发生越界（20/20 teammate 是 Lead 克隆，但压力探针零越界）；真模型… | 16 | 2026-11-11 | `ac561218` |
+| `orchestration-primitives/` | 按工作形状选通道——Team 主控、subagent 做角色保真的一次性验证、workflow 只做同质叶层执行器（推荐独立薄 wave-runner；必须 engine + tool 同挂；8 槽是全体活子代共享池，… | 3 | 2026-11-10 | `ac561218` |
 | `oss-dr-mining/` | oss-dr-mining：开源 DR 框架经验挖掘 | 4 | 2026-10-10 | `ac561218` |
 | `plugin-as-product/` | 插件即产品：独立启动 profile、用户工作区与 run bundle 归属 | 12 | 2026-11-01 | `ac561218` |
 | `plugin-as-product-v2/` | 插件即产品 v2：产品 profile、启动期工作区、内容与产物分家 | 8 | 2026-11-02 | `ac561218` |
 | `plugin-lifecycle/` | 插件生命周期合规：我们的包在 DSH 的打包/发布/安装/初始化/卸载各段还差什么 | 4 | 2026-11-02 | `ac561218` |
-| `presets-content-test-coverage/` | 缺的不是目录名，是“盘上枚举资产 → 断言它被消费面点名”的 keyless 接线契约。第一刀已落：helper + 2 条 spec（11 例）+ 9 组红证；拆 323 行 `presets.test.mjs` 的提案经裁决**暂不拆* | 3 | 2026-11-11 | `ac561218` |
-| `probe-surfacing/` | **有探针，没有「探针这件事」**——发现链只有根布局一个括号短语 + 手维护表；头注无 `状态`/`何时跑`，无索引、无门。借鉴 company 的四件组织机制（根 `probes/`、生成索引 + 字节级新鲜度门、`状态`/`何时跑`  | 3 | 2026-11-10 | `ac561218` |
+| `presets-content-test-coverage/` | 缺的不是目录名，是“盘上枚举资产 → 断言它被消费面点名”的 keyless 接线契约。第一刀已落：helper + 2 条 spec（11 例）+ 9 组红证；拆 323 行 presets.test.mjs 的提案… | 3 | 2026-11-11 | `ac561218` |
+| `probe-surfacing/` | 有探针，没有「探针这件事」——发现链只有根布局一个括号短语 + 手维护表；头注无 状态/何时跑，无索引、无门。借鉴 company 的四件组织机制（根 probes/、生成索引 + 字节级新鲜度门、状态/何时跑 头注门… | 3 | 2026-11-10 | `ac561218` |
 | `reader-final/` | reader-final：可读终稿的设计与样张 | 3 | 2026-10-24 | `ac561218` |
 | `recorded-session-obligation/` | recorded-session-obligation：运行时可见面与记录义务 | 2 | 2026-10-10 | `ac561218` |
 | `rerun-triage/` | rerun-triage：rerun 不满转接层的验收证据 | 2 | 2026-10-23 | `ac561218` |
 | `research-preferences/` | research-preferences：Deep Research 研究方法配置 | 2 | 2026-10-12 | `ac561218` |
-| `research-shelf/` | 现行结构（一题一目录 + 题名页 + 材料点名 + 归档）够用，不缺门禁；真问题是「结论如何被消费」无判据——补 `产出的卡：—` 必带理由的人工核对即可，v1 **不落新门**（不加语义门禁、不要求材料被引用、不要求结论必须转卡）。一方向 | 3 | 2026-11-10 | `ac561218` |
+| `research-shelf/` | 现行结构（一题一目录 + 题名页 + 材料点名 + 归档）够用，不缺门禁；真问题是「结论如何被消费」无判据——补 产出的卡：— 必带理由的人工核对即可，v1 不落新门（不加语义门禁、不要求材料被引用、不要求结论必须转卡… | 3 | 2026-11-10 | `ac561218` |
 | `retrieval-backend/` | retrieval-backend：检索底座的 provider 审计 | 2 | 2026-10-29 | `ac561218` |
 | `run-bundle-charter/` | run-bundle-charter：run bundle 宪章 | 15 | 2026-10-29 | `ac561218` |
-| `startup-preferences/` | **落地形状已定：workspace `research-defaults.json`（只存 depth/output/source）+ `/research-defaults` host command（唯一写路径）+ `research | 7 | 2026-11-12 | `ac561218` |
-| `strategy-abstraction/` | 三层抽象成立，缺的是 Strategy（K/O/G/B）层；按 O1 立卡（派生投影 + HITL1 三个 typed 输入 + 投影门 + 3 场 pilot），O2/O3 暂不做。D47 + team-subagent/provenan | 2 | 2026-11-11 | `ac561218` |
+| `startup-preferences/` | 落地形状已定：workspace research-defaults.json（只存 depth/output/source）+ /research-defaults host command（唯一写路径）+ rese… | 7 | 2026-11-12 | `ac561218` |
+| `strategy-abstraction/` | 三层抽象成立，缺的是 Strategy（K/O/G/B）层；按 O1 立卡（派生投影 + HITL1 三个 typed 输入 + 投影门 + 3 场 pilot），O2/O3 暂不做。D47 + team-subage… | 2 | 2026-11-11 | `ac561218` |
 | `strategy-benchmark/` | strategy-benchmark：策略层对标与 per-topic 卡分布 | 3 | 2026-10-18 | `ac561218` |
 | `teammate-channel-probe/` | teammate-channel-probe：队员动作流的数据通道 | 2 | 2026-10-11 | `ac561218` |
-| `wave-execution/` | 只脚本化 deep-dive 的 lens×topic 取证层（固定配方 `lens-fanout`）；挂点由 A（独立 `wave-runner`）改判 **B（analyst 承载、spawn executor）**，不新增 prese | 3 | 2026-11-10 | `ac561218` |
+| `wave-execution/` | 只脚本化 deep-dive 的 lens×topic 取证层（固定配方 lens-fanout）；挂点由 A（独立 wave-runner）改判 B（analyst 承载、spawn executor），不新增 pr… | 3 | 2026-11-10 | `ac561218` |
 
 ## 归档规则
 

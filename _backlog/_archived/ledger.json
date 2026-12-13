@@ -3,885 +3,158 @@
   "watermark": {
     "nextBugIdFloor": 711
   },
-  "prunedIds": {
-    "fixed_bugs": [
-      [
-        1,
-        319
-      ],
-      [
-        327,
-        329
-      ],
-      [
-        333,
-        336
-      ],
-      [
-        338,
-        338
-      ],
-      [
-        340,
-        711
-      ]
-    ],
-    "settled_issues": [
-      "2026-09-28-hitl2-scope-round",
-      "2026-09-28-node-io-schema",
-      "2026-09-28-pipeline-polish",
-      "2026-09-28-retire-roadmap",
-      "2026-09-29-dispatch-distillation",
-      "2026-10-02-mcp-client-adoption",
-      "2026-10-04-fresh-agent-doc-audit",
-      "2026-10-04-leads-topic-shape",
-      "2026-10-05-project-navigability-phase1",
-      "2026-10-05-test-asset-organization",
-      "2026-10-06-contract-drift",
-      "2026-10-06-oss-dr-lessons",
-      "2026-10-07-cockpit-dashboard-merge",
-      "2026-10-07-plan-review-gate",
-      "2026-10-08-sdlc-reference-absorption",
-      "2026-10-09-guard-red-record",
-      "2026-10-09-layering-v2",
-      "2026-10-09-member-activity-stream",
-      "2026-10-09-release-smoke-hardening",
-      "2026-10-09-snapshots-adoption",
-      "2026-10-10-egress-mode-probe",
-      "2026-10-11-executive-research-decision-report",
-      "2026-10-11-executive-research-ux-delivery",
-      "2026-10-11-recovery-action-instrument-gap",
-      "2026-10-12-backlog-process-borrow",
-      "2026-10-12-research-method-profile-management",
-      "2026-10-12-research-method-run-lifecycle",
-      "2026-10-12-research-preference-detail-ux",
-      "2026-10-12-research-preference-templates",
-      "2026-10-15-hitl-answer-and-test-surface-hardening",
-      "2026-10-15-terminal-readiness-line-form-tolerance",
-      "2026-10-15-unclosed-bundles-disposition",
-      "2026-10-16-structure-round3-convergence",
-      "2026-10-18-research-config-panel-explicitness",
-      "2026-10-18-research-method-config-ux",
-      "2026-10-18-research-method-preset-mapping",
-      "2026-10-19-discipline-map-semantic-drift",
-      "2026-10-19-final-tab-in-sidebar",
-      "2026-10-21-dynamic-research-dag",
-      "2026-10-21-method-library-main-surface",
-      "2026-10-21-node-identity-composite-dag",
-      "2026-10-22-w-wave-node-identity",
-      "2026-10-23-d28-witness-binding-and-receipts",
-      "2026-10-23-readable-final-process",
-      "2026-10-23-rerun-dissatisfaction-triage",
-      "2026-10-23-rerun-versioned-graph",
-      "2026-10-23-run-bundle-agent-state-and-read-chain",
-      "2026-10-23-run-final-human-readable",
-      "2026-10-25-distribution-contract",
-      "2026-10-25-run-form-contract",
-      "2026-10-25-runtime-data-boundary",
-      "2026-10-25-standalone-cold-start",
-      "2026-10-25-workspace-ownership-and-upgrade",
-      "2026-10-27-post-review-hardening",
-      "2026-10-27-release-data-contract",
-      "2026-10-28-data-plane-hardening",
-      "2026-10-28-method-library-cocreation",
-      "2026-10-29-method-library-workbench-redesign",
-      "2026-11-01-plugin-as-product",
-      "2026-11-01-plugin-as-product-v2",
-      "2026-11-01-plugin-lifecycle-conformance",
-      "2026-11-01-product-docs-and-dist",
-      "2026-11-01-product-first-run-ux",
-      "2026-11-01-product-launch-runtime",
-      "2026-11-01-repo-alignment-and-evidence",
-      "2026-11-02-dev-product-path-parity",
-      "2026-11-02-product-surface-narrowing",
-      "2026-11-02-release-surface-26-alignment",
-      "2026-11-03-client-load-smoke-not-in-ci",
-      "2026-11-03-model-visible-vocabulary",
-      "2026-11-07-user-facing-readme-and-install-guide",
-      "2026-11-10-lens-layer",
-      "2026-11-10-probe-surfacing",
-      "2026-11-10-wave-execution-lens-fanout",
-      "2026-11-10-workflow-wave-executor",
-      "2026-11-11-content-organization-t0",
-      "2026-11-11-preference-protocol-layer",
-      "2026-11-11-presets-content-test-coverage",
-      "2026-11-11-provenance-hash-contract",
-      "2026-11-11-strategy-projection",
-      "2026-11-11-team-subagent-contract",
-      "2026-11-11-test-asset-coverage",
-      "2026-11-11-worker-profiles-and-routing",
-      "2026-11-12-project-research-defaults",
-      "2026-11-13-prose-surfaces-migration",
-      "2026-11-13-test-asset-fence",
-      "2026-11-13-test-strategy-institutionalization",
-      "2026-11-13-verdict-shape-migration",
-      "2026-11-13-workflow-substance-gates",
-      "2026-11-14-decisions-routing-ledger",
-      "2026-11-14-notes-discipline-hardening",
-      "2026-11-14-verification-oracle",
-      "2026-11-14-verification-oracle-hardening",
-      "2026-11-15-pack-src-test-mirror",
-      "2026-11-15-test-source-mirror",
-      "2026-11-17-runtime-deps-install-boundary",
-      "2026-11-17-runtime-dev-boundary",
-      "2026-11-18-gate-self-test-cost",
-      "2026-11-18-low-confidence-20",
-      "2026-11-18-low-confidence-20-round2",
-      "2026-11-18-low-confidence-30",
-      "2026-11-18-model-visible-semantics",
-      "2026-11-18-move-residuals",
-      "2026-11-19-low-confidence-40",
-      "2026-11-20-pack-production-prevention",
-      "2026-11-20-preventive-quality-pilot",
-      "2026-11-21-bug-stack-repair-program",
-      "2026-11-22-observation-artifact-truth-program",
-      "2026-11-22-observation-truthfulness-program",
-      "2026-11-23-l0-client-and-property-testing",
-      "2026-11-23-observation-residuals-program",
-      "2026-11-23-observation-substance-program",
-      "2026-11-23-state-machine-and-contract-architecture",
-      "2026-11-23-static-semantic-guardrails",
-      "2026-11-26-cockpit-ux-ui-native-upgrade",
-      "2026-11-27-cockpit-ux-ui-deep-blindspots-verification",
-      "2026-11-27-cockpit-ux-ui-full-verification",
-      "2026-11-27-cockpit-ux-ui-round3-verification",
-      "2026-11-28-cockpit-ux-v2-and-dsh-showcase",
-      "2026-11-28-runtime-logging-and-run-trajectory-probe",
-      "2026-11-29-agent-eval-and-harness-evolution",
-      "2026-11-30-dsh-test-strategy-gap-closure",
-      "2026-11-30-notes-align-with-dsh",
-      "2026-11-30-notes-archive-triage",
-      "2026-11-30-notes-corpus-fact-cleanup",
-      "2026-11-30-notes-inline-ref-drift",
-      "2026-11-30-notes-intake-single-home",
-      "2026-11-30-notes-owner-edge-gate",
-      "2026-11-30-notes-owner-tightening",
-      "2026-11-30-notes-prompt-oracle-binding",
-      "2026-11-30-notes-signal-to-noise-program",
-      "2026-11-30-team-replay-and-fixture-sidecar",
-      "2026-12-03-12dim-health-remediation-and-anti-drift-discipline",
-      "2026-12-03-exploratory-sbte-hardening-program",
-      "2026-12-03-hero-headline-harness-branding",
-      "2026-12-03-preventive-ci-and-commit-guardrails"
-    ],
-    "research": [
-      "2026-10-11-executive-research-ux",
-      "company-repin-review",
-      "company-snapshots",
-      "d28-witness-binding",
-      "data-contract",
-      "dsh-plugin-conventions",
-      "dynamic-research-dag",
-      "lens-abstraction",
-      "method-config-ux",
-      "method-library-cocreation",
-      "method-library-main-surface",
-      "notes-stocktake",
-      "orchestration-alignment",
-      "orchestration-primitives",
-      "oss-dr-mining",
-      "plugin-as-product",
-      "plugin-as-product-v2",
-      "plugin-lifecycle",
-      "presets-content-test-coverage",
-      "probe-surfacing",
-      "reader-final",
-      "recorded-session-obligation",
-      "rerun-triage",
-      "research-preferences",
-      "research-shelf",
-      "retrieval-backend",
-      "run-bundle-charter",
-      "startup-preferences",
-      "strategy-abstraction",
-      "strategy-benchmark",
-      "teammate-channel-probe",
-      "wave-execution"
-    ]
-  },
-  "permanentGuards": {
-    "checks/smoke/channel-start.e2e.mjs": [
-      "BUG-346",
-      "BUG-609"
-    ],
-    "checks/smoke/cli-exit.e2e.mjs": [
-      "BUG-213",
-      "BUG-218"
-    ],
-    "checks/smoke/client-hitl.entry.mjs": [
-      "BUG-684"
-    ],
-    "checks/smoke/cockpit-artifact-truth.entry.mjs": [
-      "BUG-361",
-      "BUG-362",
-      "BUG-363",
-      "BUG-364",
-      "BUG-365"
-    ],
-    "checks/smoke/cockpit-locale.entry.mjs": [
-      "BUG-379",
-      "BUG-380",
-      "BUG-537"
-    ],
-    "checks/smoke/cockpit-truth-residuals.entry.mjs": [
-      "BUG-369",
-      "BUG-370",
-      "BUG-371",
-      "BUG-372",
-      "BUG-373"
-    ],
-    "checks/smoke/cockpit-truth-substance.entry.mjs": [
-      "BUG-377",
-      "BUG-378",
-      "BUG-381",
-      "BUG-382",
-      "BUG-383"
-    ],
-    "checks/smoke/cockpit-truth.entry.mjs": [
-      "BUG-356",
-      "BUG-357",
-      "BUG-358",
-      "BUG-359",
-      "BUG-360"
-    ],
-    "checks/smoke/gates.e2e.mjs": [
-      "BUG-210",
-      "BUG-211",
-      "BUG-212"
-    ],
-    "checks/smoke/pack.e2e.mjs": [
-      "BUG-224",
-      "BUG-225",
-      "BUG-227",
-      "BUG-228",
-      "BUG-608"
-    ],
-    "checks/smoke/product-boot.entry.mjs": [
-      "BUG-536"
-    ],
-    "checks/smoke/run-accept.e2e.mjs": [
-      "BUG-340"
-    ],
-    "tests/checks/channel/profile-guard.test.mjs": [
-      "BUG-237",
-      "BUG-242",
-      "BUG-243"
-    ],
-    "tests/checks/channel/start-lock.test.mjs": [
-      "BUG-309",
-      "BUG-310"
-    ],
-    "tests/checks/harness/clean-room-policy.test.mjs": [
-      "BUG-233",
-      "BUG-234",
-      "BUG-235",
-      "BUG-240",
-      "BUG-241"
-    ],
-    "tests/checks/harness/role-picker.test.mjs": [
-      "BUG-292",
-      "BUG-295"
-    ],
-    "tests/checks/harness/verify-gates.test.mjs": [
-      "BUG-197"
-    ],
-    "tests/checks/repo/doc-counts.test.mjs": [
-      "BUG-214"
-    ],
-    "tests/checks/repo/doc-prose-paths.test.mjs": [
-      "BUG-204"
-    ],
-    "tests/checks/repo/pack-deps.test.mjs": [
-      "BUG-229",
-      "BUG-232",
-      "BUG-238",
-      "BUG-246",
-      "BUG-247"
-    ],
-    "tests/checks/repo/publish-manifest.test.mjs": [
-      "BUG-236",
-      "BUG-249"
-    ],
-    "tests/checks/repo/shipped-surface.test.mjs": [
-      "BUG-219",
-      "BUG-220",
-      "BUG-221",
-      "BUG-222",
-      "BUG-223"
-    ],
-    "tests/checks/repo/smoke-child-paths.test.mjs": [
-      "BUG-192",
-      "BUG-193",
-      "BUG-680",
-      "BUG-685"
-    ],
-    "tests/checks/repo/test-placement.test.mjs": [
-      "BUG-216"
-    ],
-    "tests/checks/shared/cli-exit-contract.test.mjs": [
-      "BUG-217"
-    ],
-    "tests/checks/shared/local-date-usage.test.mjs": [
-      "BUG-416"
-    ],
-    "tests/checks/shared/pack-mirror.test.mjs": [
-      "BUG-191",
-      "BUG-200",
-      "BUG-207"
-    ],
-    "tests/checks/shared/skill-golden.test.mjs": [
-      "BUG-258",
-      "BUG-290",
-      "BUG-293"
-    ],
-    "tests/checks/shared/test-owner-mirror.test.mjs": [
-      "BUG-205",
-      "BUG-248"
-    ],
-    "tests/checks/test-infra/asset-ledger.test.mjs": [
-      "BUG-198",
-      "BUG-202",
-      "BUG-209"
-    ],
-    "tests/checks/test-infra/ci-jobs.test.mjs": [
-      "BUG-686"
-    ],
-    "tests/checks/test-infra/guard-ledger.test.mjs": [
-      "BUG-201"
-    ],
-    "tests/checks/test-infra/smoke-cost-budget.test.mjs": [
-      "BUG-314"
-    ],
-    "tests/checks/test-infra/smoke-registry.test.mjs": [
-      "BUG-215"
-    ],
-    "tests/checks/test-infra/test-index.test.mjs": [
-      "BUG-194",
-      "BUG-208"
-    ],
-    "tests/checks/test-infra/test-surface.test.mjs": [
-      "BUG-196"
-    ],
-    "tests/cockpit/client/browser-plugin.spec.mjs": [
-      "BUG-689"
-    ],
-    "tests/cockpit/client/defaults/defaults-panel-confirm.spec.mjs": [
-      "BUG-399",
-      "BUG-442",
-      "BUG-452",
-      "BUG-476",
-      "BUG-482"
-    ],
-    "tests/cockpit/client/final-evidence.spec.mjs": [
-      "BUG-438",
-      "BUG-444",
-      "BUG-445",
-      "BUG-447",
-      "BUG-453"
-    ],
-    "tests/cockpit/client/final-studio-r2.spec.mjs": [
-      "BUG-472",
-      "BUG-473",
-      "BUG-479",
-      "BUG-604",
-      "BUG-607"
-    ],
-    "tests/cockpit/client/locales/client-locale.spec.mjs": [
-      "BUG-455"
-    ],
-    "tests/cockpit/client/method-library/coach-panel.spec.mjs": [
-      "BUG-418",
-      "BUG-480",
-      "BUG-481",
-      "BUG-558"
-    ],
-    "tests/cockpit/client/method-library/method-library-queue.spec.mjs": [
-      "BUG-397",
-      "BUG-401",
-      "BUG-595",
-      "BUG-596",
-      "BUG-598"
-    ],
-    "tests/cockpit/client/method-library/method-library-tool-card.spec.mjs": [
-      "BUG-400",
-      "BUG-411",
-      "BUG-576"
-    ],
-    "tests/cockpit/client/method-library/method-library-views.spec.mjs": [
-      "BUG-456",
-      "BUG-556",
-      "BUG-557"
-    ],
-    "tests/cockpit/client/product-startup.spec.mjs": [
-      "BUG-471",
-      "BUG-545"
-    ],
-    "tests/cockpit/client/research-bugs-640-656.spec.mjs": [
-      "BUG-641",
-      "BUG-642",
-      "BUG-643",
-      "BUG-644",
-      "BUG-645"
-    ],
-    "tests/cockpit/client/research-commands-shortcuts.spec.mjs": [
-      "BUG-470",
-      "BUG-553",
-      "BUG-559",
-      "BUG-560",
-      "BUG-561"
-    ],
-    "tests/cockpit/client/research-config-source.spec.mjs": [
-      "BUG-454"
-    ],
-    "tests/cockpit/client/research-config/config-feed-behavior.spec.mjs": [
-      "BUG-570",
-      "BUG-623"
-    ],
-    "tests/cockpit/client/research-config/config-feed-poll.spec.mjs": [
-      "BUG-392"
-    ],
-    "tests/cockpit/client/research-final/brief-view.spec.mjs": [
-      "BUG-543",
-      "BUG-546",
-      "BUG-563",
-      "BUG-579",
-      "BUG-698"
-    ],
-    "tests/cockpit/client/research-final/final-studio-sub.spec.mjs": [
-      "BUG-548",
-      "BUG-555",
-      "BUG-564",
-      "BUG-692",
-      "BUG-710"
-    ],
-    "tests/cockpit/client/research-final/prefill.spec.mjs": [
-      "BUG-640",
-      "BUG-699"
-    ],
-    "tests/cockpit/client/research-graph/dag-map.spec.mjs": [
-      "BUG-477",
-      "BUG-478",
-      "BUG-683"
-    ],
-    "tests/cockpit/client/research-graph/graph-feed-behavior.spec.mjs": [
-      "BUG-584"
-    ],
-    "tests/cockpit/client/research-graph/state-note.spec.mjs": [
-      "BUG-355"
-    ],
-    "tests/cockpit/client/research-hub-panel.spec.mjs": [
-      "BUG-446",
-      "BUG-451",
-      "BUG-459",
-      "BUG-461",
-      "BUG-516"
-    ],
-    "tests/cockpit/client/research-sidebar.spec.mjs": [
-      "BUG-515",
-      "BUG-517",
-      "BUG-518",
-      "BUG-519",
-      "BUG-520"
-    ],
-    "tests/cockpit/client/research-status/protocol-radar.spec.mjs": [
-      "BUG-443",
-      "BUG-449",
-      "BUG-457",
-      "BUG-549",
-      "BUG-550"
-    ],
-    "tests/cockpit/client/research-status/status-feed-behavior.spec.mjs": [
-      "BUG-475",
-      "BUG-513",
-      "BUG-601",
-      "BUG-603"
-    ],
-    "tests/cockpit/client/research-status/status-state.spec.mjs": [
-      "BUG-581",
-      "BUG-590"
-    ],
-    "tests/cockpit/client/research-tabs.spec.mjs": [
-      "BUG-439",
-      "BUG-600"
-    ],
-    "tests/cockpit/client/research-turn.spec.mjs": [
-      "BUG-440",
-      "BUG-474",
-      "BUG-621"
-    ],
-    "tests/cockpit/client/runs-view-ownership.spec.mjs": [
-      "BUG-582",
-      "BUG-615"
-    ],
-    "tests/cockpit/client/session-stream-store.spec.mjs": [
-      "BUG-703"
-    ],
-    "tests/cockpit/client/start-card.spec.mjs": [
-      "BUG-409",
-      "BUG-410",
-      "BUG-522",
-      "BUG-527",
-      "BUG-567"
-    ],
-    "tests/cockpit/client/tabs-fault-matrix.spec.mjs": [
-      "BUG-386",
-      "BUG-387",
-      "BUG-388",
-      "BUG-389",
-      "BUG-390"
-    ],
-    "tests/cockpit/client/workspace-files.spec.mjs": [
-      "BUG-448",
-      "BUG-585"
-    ],
-    "tests/cockpit/lib/events/research-references.spec.mjs": [
-      "BUG-577"
-    ],
-    "tests/cockpit/lib/method-library/method-library-write.spec.mjs": [
-      "BUG-597",
-      "BUG-619"
-    ],
-    "tests/cockpit/lib/method-library/method-of-question.spec.mjs": [
-      "BUG-393"
-    ],
-    "tests/cockpit/lib/method-library/run-source-picker.spec.mjs": [
-      "BUG-398"
-    ],
-    "tests/cockpit/lib/plan/plan-index.spec.mjs": [
-      "BUG-571",
-      "BUG-602"
-    ],
-    "tests/cockpit/lib/run/artifact-read.spec.mjs": [
-      "BUG-436",
-      "BUG-605"
-    ],
-    "tests/cockpit/lib/run/brief-deck.spec.mjs": [
-      "BUG-535",
-      "BUG-538",
-      "BUG-541",
-      "BUG-580",
-      "BUG-587"
-    ],
-    "tests/cockpit/lib/run/brief-fold.spec.mjs": [
-      "BUG-627"
-    ],
-    "tests/cockpit/lib/run/citation-linkify.spec.mjs": [
-      "BUG-542",
-      "BUG-586"
-    ],
-    "tests/cockpit/lib/run/claims-verdicts.spec.mjs": [
-      "BUG-437",
-      "BUG-463",
-      "BUG-578",
-      "BUG-625"
-    ],
-    "tests/cockpit/lib/run/evidence-matrix.spec.mjs": [
-      "BUG-565",
-      "BUG-591"
-    ],
-    "tests/cockpit/lib/run/health.spec.mjs": [
-      "BUG-348",
-      "BUG-351",
-      "BUG-353",
-      "BUG-354",
-      "BUG-507"
-    ],
-    "tests/cockpit/lib/run/run-version.spec.mjs": [
-      "BUG-572",
-      "BUG-620"
-    ],
-    "tests/cockpit/lib/workspace/runs-catalog.spec.mjs": [
-      "BUG-540",
-      "BUG-573"
-    ],
-    "tests/cockpit/shared/defaults-ui.spec.mjs": [
-      "BUG-462"
-    ],
-    "tests/cockpit/shared/research-bugs-657-679.spec.mjs": [
-      "BUG-657",
-      "BUG-658",
-      "BUG-659",
-      "BUG-660",
-      "BUG-661"
-    ],
-    "tests/pack/content/content-effect.spec.mjs": [
-      "BUG-349"
-    ],
-    "tests/pack/contract/host-session-titles.spec.mjs": [
-      "BUG-514",
-      "BUG-589",
-      "BUG-631",
-      "BUG-633",
-      "BUG-634"
-    ],
-    "tests/pack/contract/method-library-io.spec.mjs": [
-      "BUG-617"
-    ],
-    "tests/pack/contract/method-library-tool-defaults.spec.mjs": [
-      "BUG-396"
-    ],
-    "tests/pack/contract/permission-surface.spec.mjs": [
-      "BUG-506",
-      "BUG-687"
-    ],
-    "tests/pack/contract/session-title-fallback.spec.mjs": [
-      "BUG-554",
-      "BUG-592",
-      "BUG-682"
-    ],
-    "tests/pack/contract/template-contract.spec.mjs": [
-      "BUG-465",
-      "BUG-486",
-      "BUG-496",
-      "BUG-497",
-      "BUG-503"
-    ],
-    "tests/pack/defaults/defaults-command.spec.mjs": [
-      "BUG-583"
-    ],
-    "tests/pack/defaults/research-defaults.spec.mjs": [
-      "BUG-376",
-      "BUG-568"
-    ],
-    "tests/pack/fetch-fallback/fetch-fallback-orchestration.spec.mjs": [
-      "BUG-488",
-      "BUG-593"
-    ],
-    "tests/pack/fetch-fallback/fetch-fallback.spec.mjs": [
-      "BUG-419"
-    ],
-    "tests/pack/guards/guards-effect.spec.mjs": [
-      "BUG-569",
-      "BUG-632"
-    ],
-    "tests/pack/scripts/install-anchor.spec.mjs": [
-      "BUG-638"
-    ],
-    "tests/pack/scripts/presets.spec.mjs": [
-      "BUG-469"
-    ],
-    "tests/pack/startup/startup.spec.mjs": [
-      "BUG-635"
-    ],
-    "tests/run/analyze/run-dashboard.spec.mjs": [
-      "BUG-402"
-    ],
-    "tests/run/analyze/run-trajectory.spec.mjs": [
-      "BUG-499",
-      "BUG-500"
-    ],
-    "tests/run/channel/ask-drive.spec.mjs": [
-      "BUG-426"
-    ],
-    "tests/run/channel/channel-cache.spec.mjs": [
-      "BUG-259",
-      "BUG-296",
-      "BUG-297",
-      "BUG-298",
-      "BUG-299"
-    ],
-    "tests/run/channel/env-credentials.spec.mjs": [
-      "BUG-450"
-    ],
-    "tests/run/channel/resume-kickoff.spec.mjs": [
-      "BUG-505"
-    ],
-    "tests/run/channel/run-driver-contract.spec.mjs": [
-      "BUG-435",
-      "BUG-637"
-    ],
-    "tests/run/channel/run-e2e.spec.mjs": [
-      "BUG-510"
-    ],
-    "tests/run/gates/acceptance-check.spec.mjs": [
-      "BUG-407"
-    ],
-    "tests/run/gates/bundle-bind.spec.mjs": [
-      "BUG-427"
-    ],
-    "tests/run/gates/evidence-audit.spec.mjs": [
-      "BUG-250",
-      "BUG-251",
-      "BUG-466",
-      "BUG-502",
-      "BUG-611"
-    ],
-    "tests/run/gates/final-target.spec.mjs": [
-      "BUG-345",
-      "BUG-352",
-      "BUG-624"
-    ],
-    "tests/run/gates/findings-contract.spec.mjs": [
-      "BUG-252",
-      "BUG-253",
-      "BUG-256",
-      "BUG-260",
-      "BUG-261"
-    ],
-    "tests/run/gates/gate-cli-args.spec.mjs": [
-      "BUG-406"
-    ],
-    "tests/run/gates/node-gate-contracts.spec.mjs": [
-      "BUG-430"
-    ],
-    "tests/run/gates/node-gate-leads.spec.mjs": [
-      "BUG-421",
-      "BUG-467"
-    ],
-    "tests/run/gates/node-gate-reader.spec.mjs": [
-      "BUG-468"
-    ],
-    "tests/run/gates/node-gate-session.spec.mjs": [
-      "BUG-432",
-      "BUG-433"
-    ],
-    "tests/run/gates/path-hygiene.spec.mjs": [
-      "BUG-483"
-    ],
-    "tests/run/gates/plan-gate.spec.mjs": [
-      "BUG-267",
-      "BUG-268",
-      "BUG-280",
-      "BUG-281",
-      "BUG-282"
-    ],
-    "tests/run/gates/protocol-core.spec.mjs": [
-      "BUG-255",
-      "BUG-271",
-      "BUG-272",
-      "BUG-273",
-      "BUG-276"
-    ],
-    "tests/run/gates/readiness-declaration.spec.mjs": [
-      "BUG-343",
-      "BUG-347",
-      "BUG-394",
-      "BUG-492"
-    ],
-    "tests/run/gates/review-contract.spec.mjs": [
-      "BUG-254",
-      "BUG-257",
-      "BUG-288",
-      "BUG-311",
-      "BUG-464"
-    ],
-    "tests/run/gates/run-context.spec.mjs": [
-      "BUG-385"
-    ],
-    "tests/run/gates/run-receipt.spec.mjs": [
-      "BUG-425"
-    ],
-    "tests/run/gates/schema-scan.spec.mjs": [
-      "BUG-269",
-      "BUG-498"
-    ],
-    "tests/run/gates/silent-zone-core.spec.mjs": [
-      "BUG-491",
-      "BUG-511",
-      "BUG-681"
-    ],
-    "tests/run/gates/text-encoding-equivalence.spec.mjs": [
-      "BUG-412",
-      "BUG-413",
-      "BUG-414",
-      "BUG-415",
-      "BUG-417"
-    ],
-    "tests/run/gates/topics-contract.spec.mjs": [
-      "BUG-264",
-      "BUG-265",
-      "BUG-266",
-      "BUG-277"
-    ],
-    "tests/run/gates/topics-parsing.spec.mjs": [
-      "BUG-428",
-      "BUG-429"
-    ],
-    "tests/run/gates/verdict-audit.spec.mjs": [
-      "BUG-270",
-      "BUG-274",
-      "BUG-275",
-      "BUG-286",
-      "BUG-350"
-    ],
-    "tests/run/harness/gates-cli.spec.mjs": [
-      "BUG-195",
-      "BUG-203"
-    ],
-    "tests/run/harness/port-reclaim.spec.mjs": [
-      "BUG-315",
-      "BUG-316",
-      "BUG-317",
-      "BUG-338"
-    ],
-    "tests/run/harness/replay-fixtures.spec.mjs": [
-      "BUG-490"
-    ],
-    "tests/run/harness/replay-network-offline.spec.mjs": [
-      "BUG-199",
-      "BUG-206"
-    ],
-    "tests/run/harness/replay-scene.spec.mjs": [
-      "BUG-291",
-      "BUG-294"
-    ],
-    "tests/run/probes/probe-status-tab.spec.mjs": [
-      "BUG-441"
-    ],
-    "tests/run/shared/port.spec.mjs": [
-      "BUG-333",
-      "BUG-334",
-      "BUG-335",
-      "BUG-336"
-    ],
-    "tests/run/shared/run-fold.spec.mjs": [
-      "BUG-512"
-    ],
-    "tests/run/shared/run-state.spec.mjs": [
-      "BUG-344",
-      "BUG-434"
-    ],
-    "tests/run/shared/tool-card.spec.mjs": [
-      "BUG-431"
-    ],
-    "tests/vendor/bundle-composition.vendor.spec.mjs": [
-      "BUG-690"
-    ]
-  },
+  "permanentGuards": [
+    "checks/smoke/channel-start.e2e.ts",
+    "checks/smoke/cli-exit.e2e.ts",
+    "checks/smoke/client-hitl.entry.ts",
+    "checks/smoke/cockpit-locale.entry.ts",
+    "checks/smoke/gates.e2e.ts",
+    "checks/smoke/pack.e2e.ts",
+    "checks/smoke/product-boot.entry.ts",
+    "checks/smoke/run-accept.e2e.ts",
+    "tests/checks/channel/profile-guard.test.ts",
+    "tests/checks/channel/start-lock.test.ts",
+    "tests/checks/harness/clean-room-policy.test.ts",
+    "tests/checks/harness/role-picker.test.ts",
+    "tests/checks/harness/verify-gates.test.ts",
+    "tests/checks/repo/doc-counts.test.ts",
+    "tests/checks/repo/doc-prose-paths.test.ts",
+    "tests/checks/repo/pack-deps.test.ts",
+    "tests/checks/repo/publish-manifest.test.ts",
+    "tests/checks/repo/shipped-surface.test.ts",
+    "tests/checks/repo/smoke-child-paths.test.ts",
+    "tests/checks/repo/test-placement.test.ts",
+    "tests/checks/shared/cli-exit-contract.test.ts",
+    "tests/checks/shared/local-date-usage.test.ts",
+    "tests/checks/shared/pack-mirror.test.ts",
+    "tests/checks/shared/skill-golden.test.ts",
+    "tests/checks/shared/test-owner-mirror.test.ts",
+    "tests/checks/test-infra/asset-ledger.test.ts",
+    "tests/checks/test-infra/ci-jobs.test.ts",
+    "tests/checks/test-infra/guard-ledger.test.ts",
+    "tests/checks/test-infra/smoke-cost-budget.test.ts",
+    "tests/checks/test-infra/smoke-registry.test.ts",
+    "tests/checks/test-infra/test-index.test.ts",
+    "tests/checks/test-infra/test-surface.test.ts",
+    "tests/cockpit/client/browser-plugin.spec.ts",
+    "tests/cockpit/client/cockpit-truth-matrix.spec.ts",
+    "tests/cockpit/client/defaults/defaults-panel-confirm.spec.ts",
+    "tests/cockpit/client/final-evidence.spec.ts",
+    "tests/cockpit/client/final-studio-r2.spec.ts",
+    "tests/cockpit/client/locales/client-locale.spec.ts",
+    "tests/cockpit/client/method-library/coach-panel.spec.ts",
+    "tests/cockpit/client/method-library/method-library-queue.spec.ts",
+    "tests/cockpit/client/method-library/method-library-tool-card.spec.ts",
+    "tests/cockpit/client/method-library/method-library-views.spec.ts",
+    "tests/cockpit/client/product-startup.spec.ts",
+    "tests/cockpit/client/research-bugs-640-656.spec.ts",
+    "tests/cockpit/client/research-commands-shortcuts.spec.ts",
+    "tests/cockpit/client/research-final/brief-view.spec.ts",
+    "tests/cockpit/client/research-final/final-studio-sub.spec.ts",
+    "tests/cockpit/client/research-final/prefill.spec.ts",
+    "tests/cockpit/client/research-graph/dag-map.spec.ts",
+    "tests/cockpit/client/research-graph/graph-feed-behavior.spec.ts",
+    "tests/cockpit/client/research-graph/state-note.spec.ts",
+    "tests/cockpit/client/research-hub-panel.spec.ts",
+    "tests/cockpit/client/research-sidebar.spec.ts",
+    "tests/cockpit/client/research-status/protocol-radar.spec.ts",
+    "tests/cockpit/client/research-status/status-feed-behavior.spec.ts",
+    "tests/cockpit/client/research-status/status-state.spec.ts",
+    "tests/cockpit/client/research-tabs.spec.ts",
+    "tests/cockpit/client/research-turn.spec.ts",
+    "tests/cockpit/client/runs-view-ownership.spec.ts",
+    "tests/cockpit/client/session-stream-store.spec.ts",
+    "tests/cockpit/client/start-card.spec.ts",
+    "tests/cockpit/client/tabs-fault-matrix.spec.ts",
+    "tests/cockpit/client/workspace-files.spec.ts",
+    "tests/cockpit/lib/events/research-references.spec.ts",
+    "tests/cockpit/lib/method-library/method-library-write.spec.ts",
+    "tests/cockpit/lib/method-library/method-of-question.spec.ts",
+    "tests/cockpit/lib/method-library/run-source-picker.spec.ts",
+    "tests/cockpit/lib/plan/plan-index.spec.ts",
+    "tests/cockpit/lib/run/artifact-read.spec.ts",
+    "tests/cockpit/lib/run/brief-deck.spec.ts",
+    "tests/cockpit/lib/run/brief-fold.spec.ts",
+    "tests/cockpit/lib/run/citation-linkify.spec.ts",
+    "tests/cockpit/lib/run/claims-verdicts.spec.ts",
+    "tests/cockpit/lib/run/evidence-matrix.spec.ts",
+    "tests/cockpit/lib/run/health.spec.ts",
+    "tests/cockpit/lib/run/run-version.spec.ts",
+    "tests/cockpit/lib/workspace/runs-catalog.spec.ts",
+    "tests/cockpit/shared/defaults-ui.spec.ts",
+    "tests/cockpit/shared/research-bugs-657-679.spec.ts",
+    "tests/cockpit/shared/v55-studio-contracts.spec.ts",
+    "tests/pack/content/content-effect.spec.ts",
+    "tests/pack/contract/host-session-titles.spec.ts",
+    "tests/pack/contract/method-library-io.spec.ts",
+    "tests/pack/contract/method-library-tool-defaults.spec.ts",
+    "tests/pack/contract/permission-surface.spec.ts",
+    "tests/pack/contract/session-title-fallback.spec.ts",
+    "tests/pack/contract/template-contract.spec.ts",
+    "tests/pack/defaults/defaults-command.spec.ts",
+    "tests/pack/defaults/research-defaults.spec.ts",
+    "tests/pack/fetch-fallback/fetch-fallback-orchestration.spec.ts",
+    "tests/pack/fetch-fallback/fetch-fallback.spec.ts",
+    "tests/pack/guards/guards-effect.spec.ts",
+    "tests/pack/scripts/install-anchor.spec.ts",
+    "tests/pack/scripts/presets.spec.ts",
+    "tests/pack/startup/startup.spec.ts",
+    "tests/run/analyze/run-dashboard.spec.ts",
+    "tests/run/analyze/run-trajectory.spec.ts",
+    "tests/run/channel/ask-drive.spec.ts",
+    "tests/run/channel/channel-cache.spec.ts",
+    "tests/run/channel/env-credentials.spec.ts",
+    "tests/run/channel/resume-kickoff.spec.ts",
+    "tests/run/channel/run-driver-contract.spec.ts",
+    "tests/run/channel/run-e2e.spec.ts",
+    "tests/run/gates/acceptance-check.spec.ts",
+    "tests/run/gates/bundle-bind.spec.ts",
+    "tests/run/gates/evidence-audit.spec.ts",
+    "tests/run/gates/final-target.spec.ts",
+    "tests/run/gates/findings-contract.spec.ts",
+    "tests/run/gates/gate-cli-args.spec.ts",
+    "tests/run/gates/node-gate-contracts.spec.ts",
+    "tests/run/gates/node-gate-leads.spec.ts",
+    "tests/run/gates/node-gate-reader.spec.ts",
+    "tests/run/gates/node-gate-session.spec.ts",
+    "tests/run/gates/path-hygiene.spec.ts",
+    "tests/run/gates/plan-gate.spec.ts",
+    "tests/run/gates/protocol-core.spec.ts",
+    "tests/run/gates/readiness-declaration.spec.ts",
+    "tests/run/gates/review-contract.spec.ts",
+    "tests/run/gates/run-context.spec.ts",
+    "tests/run/gates/run-receipt.spec.ts",
+    "tests/run/gates/schema-scan.spec.ts",
+    "tests/run/gates/silent-zone-core.spec.ts",
+    "tests/run/gates/text-encoding-equivalence.spec.ts",
+    "tests/run/gates/topics-contract.spec.ts",
+    "tests/run/gates/topics-parsing.spec.ts",
+    "tests/run/gates/verdict-audit.spec.ts",
+    "tests/run/harness/gates-cli.spec.ts",
+    "tests/run/harness/port-reclaim.spec.ts",
+    "tests/run/harness/replay-fixtures.spec.ts",
+    "tests/run/harness/replay-network-offline.spec.ts",
+    "tests/run/harness/replay-scene.spec.ts",
+    "tests/run/probes/probe-status-tab.spec.ts",
+    "tests/run/shared/port.spec.ts",
+    "tests/run/shared/run-fold.spec.ts",
+    "tests/run/shared/run-state.spec.ts",
+    "tests/run/shared/tool-card.spec.ts",
+    "tests/vendor/bundle-composition.vendor.spec.ts"
+  ],
   "epochs": [
     {
       "id": "epoch-001-2026-12-13",
       "date": "2026-12-13",
       "parentSha": "ac561218b3d8aaf0642e95c5c4d4bd715e266cdd",
-      "counts": {
-        "fixed_bugs": 699,
-        "settled_issues": 136,
-        "research_topics": 32,
-        "research_files": 167
-      },
-      "fixedBugRanges": [
-        [
-          1,
-          319
-        ],
-        [
-          327,
-          329
-        ],
-        [
-          333,
-          336
-        ],
-        [
-          338,
-          338
-        ],
-        [
-          340,
-          711
-        ]
+      "fixed_bugs": [
+        [1, 319],
+        [327, 329],
+        [333, 336],
+        [338, 338],
+        [340, 711]
       ],
-      "settledIssueStems": [
+      "settled_issues": [
         "2026-09-28-hitl2-scope-round",
         "2026-09-28-node-io-schema",
         "2026-09-28-pipeline-polish",
@@ -1019,199 +292,39 @@
         "2026-12-03-hero-headline-harness-branding",
         "2026-12-03-preventive-ci-and-commit-guardrails"
       ],
-      "researchSummaries": [
-        {
-          "slug": "2026-10-11-executive-research-ux",
-          "summary": "企业高管深度研究搜索 UX：非技术决策者的研究体验",
-          "archivedDate": "2026-10-12",
-          "files": 3
-        },
-        {
-          "slug": "company-repin-review",
-          "summary": "company-repin-review：company 钉版与外部材料的逐轮复核",
-          "archivedDate": "2026-10-11",
-          "files": 6
-        },
-        {
-          "slug": "company-snapshots",
-          "summary": "company-snapshots：ai_dsh_company snapshots 的存储、回放与归档机制",
-          "archivedDate": "2026-10-10",
-          "files": 2
-        },
-        {
-          "slug": "d28-witness-binding",
-          "summary": "d28-witness-binding：见证绑定与回执校验",
-          "archivedDate": "2026-10-23",
-          "files": 2
-        },
-        {
-          "slug": "data-contract",
-          "summary": "data-contract：DSH 数据面阅读与发布前数据契约",
-          "archivedDate": "2026-10-27",
-          "files": 2
-        },
-        {
-          "slug": "dsh-plugin-conventions",
-          "summary": "dsh-plugin-conventions：DSH 插件打包、profile 与兼容声明惯例",
-          "archivedDate": "2026-10-25",
-          "files": 2
-        },
-        {
-          "slug": "dynamic-research-dag",
-          "summary": "dynamic-research-dag：动态研究 DAG 的机制、生态与实践",
-          "archivedDate": "2026-10-29",
-          "files": 9
-        },
-        {
-          "slug": "lens-abstraction",
-          "summary": "lens = 可选、可配对、可检查覆盖的**证据面数据**（九字段文件，前八必需），不是角色/persona/报告模板；住 pack `content/lenses/` + Lead 索引，HITL1 按题型给 1–4 个默认面（默认 2）",
-          "archivedDate": "2026-11-10",
-          "files": 3
-        },
-        {
-          "slug": "method-config-ux",
-          "summary": "method-config-ux：研究方法配置的 UX 推敲",
-          "archivedDate": "2026-10-20",
-          "files": 3
-        },
-        {
-          "slug": "method-library-cocreation",
-          "summary": "method-library-cocreation：方法库页内共创与工作台重排",
-          "archivedDate": "2026-10-30",
-          "files": 32
-        },
-        {
-          "slug": "method-library-main-surface",
-          "summary": "method-library-main-surface：方法库管理迁到主界面",
-          "archivedDate": "2026-10-24",
-          "files": 2
-        },
-        {
-          "slug": "notes-stocktake",
-          "summary": "notes-stocktake：notes 存量体检",
-          "archivedDate": "2026-10-18",
-          "files": 2
-        },
-        {
-          "slug": "orchestration-alignment",
-          "summary": "本仓编排大体是 DSH 原生（不造调度器、任务板只做镜像、goal 跨轮、workflow 窄用）；主通道角色组合是**结构性限制而非已发生越界**（20/20 teammate 是 Lead 克隆，但压力探针零越界）；真模型探针证明 **",
-          "archivedDate": "2026-11-11",
-          "files": 16
-        },
-        {
-          "slug": "orchestration-primitives",
-          "summary": "按工作形状选通道——Team 主控、subagent 做角色保真的一次性验证、workflow 只做同质叶层执行器（推荐独立薄 `wave-runner`；必须 engine + tool 同挂；8 槽是全体活子代共享池，teammate ",
-          "archivedDate": "2026-11-10",
-          "files": 3
-        },
-        {
-          "slug": "oss-dr-mining",
-          "summary": "oss-dr-mining：开源 DR 框架经验挖掘",
-          "archivedDate": "2026-10-10",
-          "files": 4
-        },
-        {
-          "slug": "plugin-as-product",
-          "summary": "插件即产品：独立启动 profile、用户工作区与 run bundle 归属",
-          "archivedDate": "2026-11-01",
-          "files": 12
-        },
-        {
-          "slug": "plugin-as-product-v2",
-          "summary": "插件即产品 v2：产品 profile、启动期工作区、内容与产物分家",
-          "archivedDate": "2026-11-02",
-          "files": 8
-        },
-        {
-          "slug": "plugin-lifecycle",
-          "summary": "插件生命周期合规：我们的包在 DSH 的打包/发布/安装/初始化/卸载各段还差什么",
-          "archivedDate": "2026-11-02",
-          "files": 4
-        },
-        {
-          "slug": "presets-content-test-coverage",
-          "summary": "缺的不是目录名，是“盘上枚举资产 → 断言它被消费面点名”的 keyless 接线契约。第一刀已落：helper + 2 条 spec（11 例）+ 9 组红证；拆 323 行 `presets.test.mjs` 的提案经裁决**暂不拆*",
-          "archivedDate": "2026-11-11",
-          "files": 3
-        },
-        {
-          "slug": "probe-surfacing",
-          "summary": "**有探针，没有「探针这件事」**——发现链只有根布局一个括号短语 + 手维护表；头注无 `状态`/`何时跑`，无索引、无门。借鉴 company 的四件组织机制（根 `probes/`、生成索引 + 字节级新鲜度门、`状态`/`何时跑` ",
-          "archivedDate": "2026-11-10",
-          "files": 3
-        },
-        {
-          "slug": "reader-final",
-          "summary": "reader-final：可读终稿的设计与样张",
-          "archivedDate": "2026-10-24",
-          "files": 3
-        },
-        {
-          "slug": "recorded-session-obligation",
-          "summary": "recorded-session-obligation：运行时可见面与记录义务",
-          "archivedDate": "2026-10-10",
-          "files": 2
-        },
-        {
-          "slug": "rerun-triage",
-          "summary": "rerun-triage：rerun 不满转接层的验收证据",
-          "archivedDate": "2026-10-23",
-          "files": 2
-        },
-        {
-          "slug": "research-preferences",
-          "summary": "research-preferences：Deep Research 研究方法配置",
-          "archivedDate": "2026-10-12",
-          "files": 2
-        },
-        {
-          "slug": "research-shelf",
-          "summary": "现行结构（一题一目录 + 题名页 + 材料点名 + 归档）够用，不缺门禁；真问题是「结论如何被消费」无判据——补 `产出的卡：—` 必带理由的人工核对即可，v1 **不落新门**（不加语义门禁、不要求材料被引用、不要求结论必须转卡）。一方向",
-          "archivedDate": "2026-11-10",
-          "files": 3
-        },
-        {
-          "slug": "retrieval-backend",
-          "summary": "retrieval-backend：检索底座的 provider 审计",
-          "archivedDate": "2026-10-29",
-          "files": 2
-        },
-        {
-          "slug": "run-bundle-charter",
-          "summary": "run-bundle-charter：run bundle 宪章",
-          "archivedDate": "2026-10-29",
-          "files": 15
-        },
-        {
-          "slug": "startup-preferences",
-          "summary": "**落地形状已定：workspace `research-defaults.json`（只存 depth/output/source）+ `/research-defaults` host command（唯一写路径）+ `research",
-          "archivedDate": "2026-11-12",
-          "files": 7
-        },
-        {
-          "slug": "strategy-abstraction",
-          "summary": "三层抽象成立，缺的是 Strategy（K/O/G/B）层；按 O1 立卡（派生投影 + HITL1 三个 typed 输入 + 投影门 + 3 场 pilot），O2/O3 暂不做。D47 + team-subagent/provenan",
-          "archivedDate": "2026-11-11",
-          "files": 2
-        },
-        {
-          "slug": "strategy-benchmark",
-          "summary": "strategy-benchmark：策略层对标与 per-topic 卡分布",
-          "archivedDate": "2026-10-18",
-          "files": 3
-        },
-        {
-          "slug": "teammate-channel-probe",
-          "summary": "teammate-channel-probe：队员动作流的数据通道",
-          "archivedDate": "2026-10-11",
-          "files": 2
-        },
-        {
-          "slug": "wave-execution",
-          "summary": "只脚本化 deep-dive 的 lens×topic 取证层（固定配方 `lens-fanout`）；挂点由 A（独立 `wave-runner`）改判 **B（analyst 承载、spawn executor）**，不新增 prese",
-          "archivedDate": "2026-11-10",
-          "files": 3
-        }
+      "research": [
+        "2026-10-11-executive-research-ux",
+        "company-repin-review",
+        "company-snapshots",
+        "d28-witness-binding",
+        "data-contract",
+        "dsh-plugin-conventions",
+        "dynamic-research-dag",
+        "lens-abstraction",
+        "method-config-ux",
+        "method-library-cocreation",
+        "method-library-main-surface",
+        "notes-stocktake",
+        "orchestration-alignment",
+        "orchestration-primitives",
+        "oss-dr-mining",
+        "plugin-as-product",
+        "plugin-as-product-v2",
+        "plugin-lifecycle",
+        "presets-content-test-coverage",
+        "probe-surfacing",
+        "reader-final",
+        "recorded-session-obligation",
+        "rerun-triage",
+        "research-preferences",
+        "research-shelf",
+        "retrieval-backend",
+        "run-bundle-charter",
+        "startup-preferences",
+        "strategy-abstraction",
+        "strategy-benchmark",
+        "teammate-channel-probe",
+        "wave-execution"
       ]
     }
   ]

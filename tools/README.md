@@ -2,7 +2,7 @@
 
 > 维护面：**operate**（run = 起/复用进程；act = 持久改动，失败可能半途、需 converge/repair）。
 > 装：`channel/` run 通道与驱动、`build/` 环境冷启动与 vendor 构建、`record/` 录制与生成器、
-> `release/` 分发与移交、`clean/` 运行区清理。不装：裁决（→ `checks/`）、只读投影（→ `probes/`）。
+> `release/` 分发与移交、`clean/` 运行区与归档代谢清理。不装：裁决（→ `checks/`）、只读投影（→ `probes/`）。
 > 例外：`hooks/pre-commit` 是 judge；`env.sh`、私有 body 库、预载驱动、vendor 构建配置、手册源是非面。
 > 规则 = [surface-contract](../docs/policy.md)。
 >
@@ -16,7 +16,7 @@
 | [`build/`](build/README.md) | act | 独立环境冷启动、vendor 树构建与其配置/产物生成 |
 | [`record/`](record/README.md) | act | fixture/oracle/资产账录制，overlay 与测试索引生成 |
 | [`release/`](release/README.md) | act | tarball/手册/市场索引导出、源码移交包 |
-| [`clean/`](clean/README.md) | act | 运行区保留期清理（默认 dry-run） |
+| [`clean/`](clean/README.md) | act | 运行区保留期清理与归档热窗代谢清理（默认 dry-run） |
 | `test/` | 非面（管道件） | 静默测试背压包装（`run-silent`）与 `pre-commit` 暂存改动面路由（`pre-commit-scope`） |
 | [`hooks/`](hooks/README.md) | judge（例外） | pre-commit 红灯拦 commit |
 | 根级 | 非面 | `env.sh` 配置入口（sourced） |
@@ -72,7 +72,7 @@
 | release/export-handoff.ts | HEAD 的 tracked 源 → `_dist/` 干净移交包（不含运行态/凭据/run 数据/依赖）；submodule 需对方 init |
 | release/product-manual.md | 安装手册源（数据，非面；`export-dist` 消费，版本与正文由 `dist-manual-version` 对账） |
 
-## clean/（运行区清理）
+## clean/（运行区与归档代谢清理）
 
 | 件 | 职责 |
 |---|---|

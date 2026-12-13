@@ -435,25 +435,45 @@ test('D55 补强：活跃 修复落地 卡禁借旧 opened 日期走散文绕过
   assert.deepEqual(f.check(), [])
 })
 
-test('backlog-liveness 校验 _backlog/_archived/ledger.json：损坏/缺失永久守卫/工作树重叠必红；有效冷账本绿', () => {
+test('backlog-liveness 校验 _backlog/_archived/ledger.json：损坏/未跟踪/缺失守卫/重定向守卫/多池重叠', () => {
   const f = fixture()
   f.put('_archived/ledger.json', '{bad')
   assert.ok(f.check().some(p => p.includes('不是合法 JSON')))
 
-  f.put('_archived/ledger.json', JSON.stringify({
+  const validLedger = {
     schema: 1,
     watermark: { nextBugIdFloor: 5 },
-    prunedIds: { fixed_bugs: [[1, 5]], settled_issues: [], research: [] },
-    permanentGuards: { 'tests/checks/absent-perm.test.mjs': ['BUG-001'] },
-    epochs: [],
-  }))
-  assert.ok(f.check().some(p => p.includes('absent-perm.test.mjs')))
+    permanentGuards: ['tests/checks/absent-perm.test.ts'],
+    epochs: [{
+      id: 'epoch-001-2026-12-13',
+      date: '2026-12-13',
+      parentSha: 'a'.repeat(40),
+      fixed_bugs: [[1, 5]],
+      settled_issues: [],
+      research: [],
+    }],
+  }
+  // 未跟踪 → 必须红
+  const idx = f.files.indexOf('_backlog/_archived/ledger.json')
+  if (idx !== -1) f.files.splice(idx, 1)
+  f.put('_archived/ledger.json', JSON.stringify(validLedger), false)
+  writeFileSync(join(f.repo, 'tests', 'checks', 'absent-perm.test.ts'), "test('perm', () => {})\n")
+  assert.ok(f.check().some(p => p.includes('must be tracked')))
 
-  writeFileSync(join(f.repo, 'tests', 'checks', 'absent-perm.test.mjs'), "test('perm', () => {})\n")
+  // 删除守卫文件 → 红；补建守卫文件或经 redirect 迁至存在文件 → 绿
+  f.files.push('_backlog/_archived/ledger.json')
+  rmSync(join(f.repo, 'tests', 'checks', 'absent-perm.test.ts'))
+  assert.ok(f.check().some(p => p.includes('absent-perm.test.ts')))
+
+  mkdirSync(join(f.repo, 'checks'), { recursive: true })
+  writeFileSync(join(f.repo, 'checks', 'test-path-redirects.json'), JSON.stringify({
+    redirects: [{ from: 'tests/checks/absent-perm.test.ts', to: 'tests/checks/relocated-perm.test.ts' }],
+  }))
+  writeFileSync(join(f.repo, 'tests', 'checks', 'relocated-perm.test.ts'), "test('perm', () => {})\n")
   assert.deepEqual(f.check(), [])
 
-  // 工作树中回生出与 ledger 重叠的已修卡 → 红
-  f.put('_archived/fixed_bugs/BUG-002-revived.md', '---\nstatus: 已修\nseverity: P1\nopened: 2026-10-01\n---\n\n# BUG-002\n')
-  f.put('_archived/fixed_bugs/README.md', 'BUG-002-revived.md\n')
+  // 工作树活跃 pool 或 fixed_bugs 回生与冷账本重叠 → 红
+  f.put('bugs/BUG-002-revived.md', '---\nstatus: 排查中\nseverity: P1\nopened: 2026-10-01\n---\n\n# BUG-002\n> 严重级别：P1｜发现：2026-10-01｜状态：排查中\n')
+  f.put('bugs/README.md', 'BUG-002-revived.md\n')
   assert.ok(f.check().some(p => p.includes('不得与工作树重叠')))
 })
