@@ -1,12 +1,12 @@
 ---
-status: 排查中
+status: 已修
 severity: P0
 opened: 2026-12-13
 ---
 
 # BUG-789：`ResearchFinalTab` 的「新窗口打开 HTML」以同源 `blob:` + 无 `noopener` 的 `window.open` 渲染未消毒报告 HTML，形成 Stored XSS 与 Reverse Tabnabbing
 
-> 严重级别：P0｜发现：2026-12-13｜状态：排查中
+> 严重级别：P0｜发现：2026-12-13｜状态：已修（2026-12-13；用户 2026-12-13 直派系统性修复；去向：implemented — 批 Note [2026-12-13-final-html-download-not-window](../../../notes/implemented/bug-fix/2026-12-13-final-html-download-not-window.md)）
 
 ## 症状
 在研究终稿面板（`ResearchFinalTab`）打开工作区产出的 HTML 终稿（如 `report.html` / `deck.html`）时，内联预览区使用 `<iframe sandbox="" srcDoc={htmlView.text} />` 禁用脚本与同源权限；但点击「在新窗口打开」调用 `openHtmlNewWindow` 后，会把原始 `htmlView.text` 包装为 `new Blob([htmlView.text], { type: 'text/html' })`，经 `URL.createObjectURL(...)` 生成 `blob:<DSH-WebUI-origin>/...` URL，并直接单参调用 `window.open(url)`（无 `'noopener,noreferrer'`、无 CSP、无 sandbox）。
@@ -18,8 +18,8 @@ opened: 2026-12-13
 - 表面 / 边界：client（`research-final`） / 源码 AST 验证与浏览器窗口边界（Web UI 新窗口打开路径）
 - DSH 不变量：host/client 安全边界（工作区模型产物为非可信 HTML，不能在宿主 Origin 执行主动脚本）
 - 触及面：client（`ResearchFinalTab.tsx` 终稿打开交互与 CSP/下载隔离契约）
-- 授权：等人拍板（P0 缺陷须人类拍板；按 `BUG-789` 建卡先报不擅自改代码）
-- 批：none
+- 授权：用户 2026-12-13 直派系统性修复（本轮 goal；P0 与门禁触面一并放行）
+- 批：W6 — 单卡（不可信 HTML 出口）；批 Note：[2026-12-13-final-html-download-not-window](../../../notes/implemented/bug-fix/2026-12-13-final-html-download-not-window.md)
 
 ## 复现
 复现状态：稳定 — AST 与源码实证（`packages/deep-research-pack/src/client/research-final/ResearchFinalTab.tsx` L542–L547 与 L634–L640）
@@ -77,4 +77,17 @@ DSH 不变量：不可信模型/外部工作区 HTML 不得在宿主 Origin 上�
 - 负控/互补态：合法静态 CSS 排版 HTML 报告（如无外链脚本的 `deck-html` 渲染结果）仍可正常内联预览或下载/安全查看。
 
 ## 修复关联
-待排查确认并经用户拍板后安排修复。
+修复已进树（W6 批）：删除 `window.open(blob:)` 同源出口，内嵌预览保留 `<iframe sandbox="">`，用户显式导出改为 `<a download>`；`window.opener` 不再存在。去向：implemented — 批 Note [2026-12-13-final-html-download-not-window](../../../notes/implemented/bug-fix/2026-12-13-final-html-download-not-window.md)。
+
+## 修复落地（2026-12-13）
+
+```json fix-evidence
+{
+  "changes": ["packages/deep-research-pack/src/client/research-final/ResearchFinalTab.tsx", "packages/deep-research-pack/src/client/research-final/FinalToolbar.tsx", "packages/deep-research-pack/src/client/locales/zh-cockpit.ts", "packages/deep-research-pack/src/client/locales/en-cockpit.ts", "tests/cockpit/client/v61-final-html.spec.ts", "tests/fixtures/guard-ledger/ledger.json"],
+  "red": { "command": "node_modules/.bin/vitest run --project spec tests/cockpit/client/v61-final-html.spec.ts -t 'BUG-789'（注入旧 window.open(blobUrl)）", "exit": 1, "output": "window.open 零调用断言失败 / download 断言失败" },
+  "green": { "command": "node_modules/.bin/vitest run --project spec tests/cockpit/client/v61-final-html.spec.ts -t 'BUG-789'", "exit": 0 },
+  "guard": { "path": "tests/cockpit/client/v61-final-html.spec.ts" }
+}
+```
+
+真浏览器 `client-load.entry` 本机未跑（Chromium 未安装，按 NOT-RUN 记录，不伪造绿）；同边界证据 = jsdom 点击只触发 `<a download>`、`window.open` 零调用、组件源码无 `window.open` + 内嵌 iframe 仍 `sandbox=""`。邻接变体：SVG/其他可激活脚本 MIME 若后续新增预览出口，同样不得走同源 blob 文档。

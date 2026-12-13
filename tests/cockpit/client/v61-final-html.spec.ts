@@ -106,29 +106,45 @@ test('V6.1 R2：无 html 的终稿 → 不出「HTML」入口（不冒充）', a
   } finally { cleanup() }
 })
 
-test('V6.1 R2：新窗打开 = blob URL（bundle 内容不经宿主网络面）', async () => {
-  const opened: string[] = []
-  const prevOpen = window.open.bind(window)
+// 负例留证 2026-12-13：BUG-789——同源 `text/html` blob 经 `window.open(url)` 打开时继承 DSH Origin
+// 且保留 opener；报告里的 `<script>` 可在宿主同源执行（Stored XSS / Reverse Tabnabbing）。
+// 红配方：恢复 `window.open(URL.createObjectURL(new Blob([htmlView.text], { type: 'text/html' })))`
+// 且不设 download → 下方「window.open 零调用」与 download 断言转红。
+test('BUG-789：终稿 HTML 只走安全下载，不打开同源 blob 窗口', async () => {
+  const blobs: Blob[] = []
   const prevCreate = URL.createObjectURL.bind(URL)
   const prevRevoke = URL.revokeObjectURL.bind(URL)
-  window.open = (url) => { opened.push(String(url)); return null }
-  URL.createObjectURL = (blob) => { void blob; return 'blob:mock' }
+  const anchorProto = Object.getPrototypeOf(document.createElement('a')) as { click: () => void }
+  const prevClick = anchorProto.click
+  const prevOpen = window.open
+  let opened = 0
+  let downloaded: { href: string; download: string } | null = null
+  URL.createObjectURL = (blob) => { blobs.push(blob as Blob); return 'blob:mock' }
   URL.revokeObjectURL = () => {}
+  anchorProto.click = function clickProbe(this: HTMLAnchorElement) {
+    downloaded = { href: this.href, download: this.download }
+  }
+  window.open = () => { opened += 1; return null }
   try {
     const { view } = await renderFinal({ sessionId: SessionId('s1') })
-    // 新窗按钮只在 HTML 视图激活时出现在工具栏——先切到 HTML 视图
     const seg = [...view.container.querySelectorAll('[data-testid="final-toolbar"] button')]
       .find(b => (b.textContent ?? '').trim() === zh.finalTabHtml)
     assert.ok(seg !== undefined)
     fireEvent.click(seg)
-    const btn = view.container.querySelector('[data-testid="final-html-new-window"]')
-    assert.ok(btn !== null, 'HTML 视图提供新窗打开')
+    const btn = view.container.querySelector('[data-testid="final-html-download"]')
+    assert.ok(btn !== null, 'HTML 视图提供安全下载')
     fireEvent.click(btn)
-    assert.deepEqual(opened, ['blob:mock'], '新窗打开走 blob URL')
+    assert.equal(opened, 0, '不得调用 window.open 打开同源 blob')
+    assert.deepEqual(downloaded, { href: 'blob:mock', download: 'report-v1.html' }, '必须走 <a download>')
+    assert.equal(blobs[0]?.type, 'text/html;charset=utf-8')
+    const source = readFileSync(fileURLToPath(new URL('../../../packages/deep-research-pack/src/client/research-final/ResearchFinalTab.tsx', import.meta.url)), 'utf8')
+    assert.ok(!/window\.open\s*\(/.test(source), '终稿组件不得保留 window.open 出口')
+    assert.match(source, /anchor\.download = /, '下载必须设置 download 文件名')
   } finally {
-    window.open = prevOpen
     URL.createObjectURL = prevCreate
     URL.revokeObjectURL = prevRevoke
+    anchorProto.click = prevClick
+    window.open = prevOpen
     cleanup()
   }
 })

@@ -75,7 +75,7 @@ export const enCockpit: Record<CockpitLocaleKey, string> = {
   finalTabAuditShort: 'Audit',
   finalTabAudit: 'Audit',
   finalTabHtml: 'HTML',
-  finalHtmlNewWindow: 'New window',
+  finalHtmlDownload: 'Download HTML',
   finalHtmlReadFail: 'Failed to read the HTML version (empty or corrupt) — entry kept, retry available',
   finalStaleFiles: 'final/ updated: {files} — reload for latest',
   finalTabClaims: 'Claims ({count})',

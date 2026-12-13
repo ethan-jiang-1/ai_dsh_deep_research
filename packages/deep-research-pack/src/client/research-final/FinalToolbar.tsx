@@ -88,7 +88,7 @@ export interface FinalToolbarProps {
   readonly hasBrief?: boolean
   /** V6.1：final/ 内存在 HTML 视图载体（report-vN.html 等）→ 工具栏出「HTML」入口。 */
   readonly hasHtml?: boolean
-  readonly onOpenHtmlNewWindow?: () => void
+  readonly onDownloadHtml?: () => void
   readonly hasReader: boolean
   readonly hasAudit: boolean
   readonly claimsCount: number
@@ -122,7 +122,7 @@ export function FinalToolbar(props: FinalToolbarProps): ReactNode {
     claimsCount, stateText, stateWarn, draftToggleLabel, isFullscreen, isCompactViewport = false,
     isFloating = false, showTocToggle, showClaimsTab = true, versions = 0, availableVersions,
     shownVersion = null, onSelectVersion, onChangeView, onToggleDraft, onToggleToc,
-    onOpenSplitStatus, onOpenProcess, onExportHtml, onToggleFullscreen, onEnterFocus, hasHtml = false, onOpenHtmlNewWindow, t,
+    onOpenSplitStatus, onOpenProcess, onExportHtml, onToggleFullscreen, onEnterFocus, hasHtml = false, onDownloadHtml, t,
   } = props
   const versionOptions = availableVersions !== undefined
     ? availableVersions
@@ -265,14 +265,14 @@ export function FinalToolbar(props: FinalToolbarProps): ReactNode {
           <span>{t('finalFocusReading')}</span>
         </Button>
       )}
-      {view === 'html' && onOpenHtmlNewWindow !== undefined && (
+      {view === 'html' && onDownloadHtml !== undefined && (
         <Button
           variant="outline"
           size="sm"
-          data-testid="final-html-new-window"
-          onClick={onOpenHtmlNewWindow}
+          data-testid="final-html-download"
+          onClick={onDownloadHtml}
         >
-          {t('finalHtmlNewWindow')}
+          {t('finalHtmlDownload')}
         </Button>
       )}
       <button type="button" className={css.linkButton} onClick={onOpenProcess}>

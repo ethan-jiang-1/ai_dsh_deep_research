@@ -538,12 +538,19 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
     if (props.openProcess !== undefined) { props.openProcess(); return }
     openStatusPane()
   }
-  // V6.1：HTML 版新窗打开——blob URL（bundle 文本不经宿主网络面；iframe 内嵌为主路径）
-  const openHtmlNewWindow = (): void => {
+  // V6.1 / BUG-789：HTML 版只提供安全下载——同源 blob 文档若直接开窗，报告里的脚本会在
+  // DSH Origin 执行（Stored XSS + Reverse Tabnabbing）。下载不进入宿主文档上下文；内嵌预览仍走
+  // `<iframe sandbox="">`，两条出口都不执行不可信脚本。
+  const downloadHtml = (): void => {
     if (htmlView === null) return
-    const url = URL.createObjectURL(new Blob([htmlView.text], { type: 'text/html' }))
-    window.open(url)
-    setTimeout(() => { URL.revokeObjectURL(url) }, 60_000)
+    const url = URL.createObjectURL(new Blob([htmlView.text], { type: 'text/html;charset=utf-8' }))
+    const anchor = document.createElement('a')
+    anchor.href = url
+    anchor.download = htmlView.name.split('/').pop() ?? 'report.html'
+    document.body.appendChild(anchor)
+    anchor.click()
+    anchor.remove()
+    setTimeout(() => { URL.revokeObjectURL(url) }, 1000)
   }
   const enterFocusReading = (): void => {
     if (isFullscreen || isFloating || props.toggleFullscreen === undefined) return
@@ -588,7 +595,7 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
         }}
         onOpenProcess={() => { openProcessFlow() }}
         onEnterFocus={enterFocusReading}
-        onOpenHtmlNewWindow={openHtmlNewWindow}
+        onDownloadHtml={downloadHtml}
         {...(hasBrief ? { onExportHtml: exportDeckHtml } : {})}
         {...(!isFloating && props.toggleFullscreen !== undefined ? { onToggleFullscreen: props.toggleFullscreen } : {})}
         t={props.t}

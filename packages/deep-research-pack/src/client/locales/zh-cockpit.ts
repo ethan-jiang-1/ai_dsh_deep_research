@@ -74,7 +74,7 @@ export const zhCockpit = {
   finalTabAuditShort: '审计',
   finalTabAudit: '审计版',
   finalTabHtml: 'HTML',
-  finalHtmlNewWindow: '新窗打开',
+  finalHtmlDownload: '下载 HTML',
   finalHtmlReadFail: 'HTML 版读取失败（文件空或损坏）——入口保留，可重试',
   finalStaleFiles: 'final/ 有更新：{files} —— 重试载入最新',
   finalTabClaims: '核查清单 ({count})',

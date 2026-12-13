@@ -5178,6 +5178,14 @@
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "删掉 orchestrate 的 fallbackTargetIsSafe 调用 → 非公网 URL 的 api 腿计数由 0 变 1，BUG-794 编排用例红"
+    },
+    {
+      "id": "BUG-789",
+      "mechanism": "终稿 HTML 删除 window.open 同源 blob 出口：内嵌预览只走 <iframe sandbox=\"\">，用户带走时走 <a download>（text/html;charset=utf-8，无 window.opener）；按钮文案改为「下载 HTML / Download HTML」",
+      "guard": "tests/cockpit/client/v61-final-html.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "恢复 window.open(URL.createObjectURL(new Blob([htmlView.text],{type:'text/html'}))) 且不设 download → BUG-789 用例的 window.open 零调用/下载断言转红"
     }
   ]
 }
