@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { Context } from '@deepseek-ai/cordis'
@@ -100,14 +100,85 @@ async function hash(text: string): Promise<string> {
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('')
 }
 
+function eventToolText(event: SessionEvent): string {
+  if (event.type !== 'tool/result') return ''
+  return event.data.message.content.filter((part) => part.type === 'text').map((part) => part.text).join('\n')
+}
+
+async function runLeadSequence(ctx: Context): Promise<void> {
+  mkdirSync(join(process.cwd(), 'drt_demo'), { recursive: true })
+  const { agent, dispose } = await ctx.agents.create({
+    sessionId: brandString<SessionId>(`lead-library-smoke-${randomUUID()}`),
+    meta: { cwd: process.cwd(), agentPreset: 'lead' },
+    agentOptions: { provider: 'method-library-test', model: 'method-library-test' },
+    setup: async (agentCtx) => { await ctx.agentPresets.mount(agentCtx, 'lead') },
+  })
+  const events: SessionEvent[] = []
+  const stop = ctx.on('session/event', (session, event) => {
+    if (session === agent.session) events.push(event)
+  })
+  const sendLeadStep = async (step: string): Promise<readonly SessionEvent[]> => {
+    const startIdx = events.length
+    const message = createUserMessage({
+      content: [{ type: 'text', text: `【lead-smoke:${step}】` }],
+      source: { kind: 'user', rpcId: brandString<'session-request-id'>(`lead-req-${randomUUID()}`) },
+    })
+    agent.followup(message)
+    await agent.whenIdle()
+    await ctx.sessions.flush(agent.session)
+    return events.slice(startIdx)
+  }
+  try {
+    const savedEvents = await sendLeadStep('save')
+    const leadHeader = savedEvents.find((event) => event.type === 'request/header')
+    const leadTools = leadHeader?.type === 'request/header' ? (leadHeader.data.header.tools ?? []).map((t) => t.name) : []
+    assert(leadTools.includes('lead_method_library_save') && leadTools.includes('lead_method_library_set_default') && leadTools.includes('lead_method_library_remove'), 'Lead request omitted lead_method_library_* tools')
+    assert(!leadTools.includes('method_library_upsert') && !leadTools.includes('method_library_set_default') && !leadTools.includes('method_library_remove'), 'Lead request leaked Method Editor tools')
+    assert(savedEvents.some((event) => event.type === 'tool/result' && !event.data.message.isError), 'lead_method_library_save failed in real AgentLoop')
+    let persisted = readLibrary()
+    assert(persisted.includes('## SaaS 报价对比（2026-12-13，源自 对话）〔默认偏好〕'), `lead save did not strip 〔默认偏好〕 cleanly or set unique default: ${persisted}`)
+
+    const bareEvents = await sendLeadStep('bare-write')
+    assert(bareEvents.some((event) => event.type === 'tool/result' && event.data.message.isError && eventToolText(event).includes('[guard:method-library-tool-only]')), 'Lead bare write on workspace root method-library.md was not blocked by R1 guard in AgentLoop')
+    assert(readLibrary() === persisted, 'blocked bare write altered root method-library.md')
+
+    const cdEvents = await sendLeadStep('cd-drt')
+    assert(cdEvents.some((event) => event.type === 'tool/result' && !event.data.message.isError), 'Lead working_directory cd drt_demo failed')
+
+    const bypassEvents = await sendLeadStep('write-parent-ml')
+    assert(bypassEvents.some((event) => event.type === 'tool/result' && event.data.message.isError && eventToolText(event).includes('[guard:method-library-tool-only]')), 'Lead ../method-library.md write after cd=drt_demo bypassed R1 guard')
+    assert(readLibrary() === persisted, 'blocked ../method-library.md altered root method-library.md')
+
+    const bundleWriteEvents = await sendLeadStep('write-local-ml')
+    assert(bundleWriteEvents.some((event) => event.type === 'tool/result' && !event.data.message.isError), 'Lead write to drt_demo/method-library.md after cd=drt_demo was falsely blocked')
+    assert(existsSync(join(process.cwd(), 'drt_demo', 'method-library.md')), 'bundle-local method-library.md was not written to drt_demo/')
+
+    await sendLeadStep('set-default')
+    persisted = readLibrary()
+    assert(persisted.includes('## Retained') && persisted.includes('〔默认偏好〕') && !persisted.includes('## SaaS 报价对比（2026-12-13，源自 对话）〔默认偏好〕'), `lead_method_library_set_default set failed: ${persisted}`)
+
+    await sendLeadStep('clear-default')
+    assert(!readLibrary().includes('〔默认偏好〕'), 'lead_method_library_set_default clear left a marker')
+
+    await sendLeadStep('remove')
+    persisted = readLibrary()
+    assert(!persisted.includes('## SaaS 报价对比') && persisted.includes('## Retained') && persisted.includes('## New Method'), `lead_method_library_remove failed or altered unrelated entries: ${persisted}`)
+  } finally {
+    stop()
+    await dispose()
+  }
+}
+
 async function main(): Promise<void> {
   const uninstallFailLoud = installFailLoud(NAME)
   let ctx: Context | undefined
   try {
     loadEnv(NAME)
     writeFileSync(LIBRARY_PATH, initialLibrary, 'utf8')
-    const presetPatch = join(resolve(dirname(fileURLToPath(import.meta.url)), '../../..'), 'packages/deep-research-pack/presets/method-editor.patch.yml')
-    ctx = await bootProductionProfile({ binName: NAME, profile: 'headless', overlayPaths: [patchPath, presetPatch] })
+    const packDir = resolve(dirname(fileURLToPath(import.meta.url)), '../../../packages/deep-research-pack')
+    const presetPatch = join(packDir, 'presets/method-editor.patch.yml')
+    const leadPresetPatch = join(packDir, 'presets/lead.patch.yml')
+    ctx = await bootProductionProfile({ binName: NAME, profile: 'headless', overlayPaths: [patchPath, presetPatch, leadPresetPatch] })
     const entry = [
       '## New Method（2026-10-29，对话）',
       '- 找来源: new-source',
@@ -181,12 +252,17 @@ async function main(): Promise<void> {
     persisted = readLibrary()
     assert(!persisted.includes('〔默认偏好〕'), 'clear-default left a marker')
 
+    const editorChecks = checkCount
+    await runLeadSequence(ctx)
+
     process.stdout.write(`${JSON.stringify({
       type: 'method-library-tool.e2e',
       checks: checkCount,
+      editorChecks,
+      leadChecks: checkCount - editorChecks,
       methodToolSchemaTokenEstimate: { before: previousToolTokens, after: currentToolTokens, delta: currentToolTokens - previousToolTokens },
       firstTurnInputTokenEstimate: { before: previousSchemaFirstTurnTokens, after: currentFirstTurnTokens, messageTokens: firstTurn.messageTokens, delta: currentFirstTurnTokens - previousSchemaFirstTurnTokens },
-      finalLibrary: persisted,
+      finalLibrary: readLibrary(),
     })}\n`)
   } finally {
     await ctx?.fiber.dispose()

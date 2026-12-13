@@ -232,6 +232,20 @@ function executeRemoveEntry(cwd: string, rawName: string): RemoveOutcome {
   return { name: target, removed: true, defaults }
 }
 
+function escapeRegExp(literal: string): string {
+  return literal.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
+/** 剥掉调用方误填的「字段名：」前缀（如 `找来源：…` 或 `- 找来源: …`），避免写盘重复成 `找来源: 找来源：…`。 */
+function stripSectionLabelPrefix(label: string, raw: string): string {
+  const prefixRe = new RegExp(`^(?:[-*+]\\s*)?${escapeRegExp(label)}\\s*[:：]\\s*`)
+  let current = flattenSectionValue(raw)
+  while (prefixRe.test(current)) {
+    current = current.replace(prefixRe, '').trim()
+  }
+  return current
+}
+
 function buildLeadEntry(args: {
   readonly name: string
   readonly source: string
@@ -245,10 +259,10 @@ function buildLeadEntry(args: {
   const nameErr = methodNameIssue(trimmedName)
   if (nameErr !== null) throw new Error(`[ML_INVALID_NAME] ${nameErr}`)
   const normalizedSections: LibrarySections = {
-    source: flattenSectionValue(args.source),
-    verify: flattenSectionValue(args.verify),
-    report: flattenSectionValue(args.report),
-    limit: flattenSectionValue(args.limit),
+    source: stripSectionLabelPrefix('找来源', args.source),
+    verify: stripSectionLabelPrefix('怎么核实', args.verify),
+    report: stripSectionLabelPrefix('报告怎么写', args.report),
+    limit: stripSectionLabelPrefix('不承诺', args.limit),
   }
   const missing = SECTION_LABELS.filter(({ key }) => {
     const val = normalizedSections[key]
@@ -444,10 +458,10 @@ function registerLeadTools(ctx: Context): void {
     description: '由 Lead 在用户显式要求「记住/保存/更新/另存为」方法时调用：以文件锁与四字段校验安全写入当前工作区根 method-library.md（同名覆盖）。禁止用通用 write/edit/apply_patch 裸改工作区根 method-library.md；四字段（source/verify/report/limit）必须全部非空具体。',
     parameters: {
       name: { type: 'string', required: true, description: '方法名称（不含括号、〔〕或 # 开头）' },
-      source: { type: 'string', required: true, description: '找来源：一手源顺位、排查渠道与禁单独支撑来源' },
-      verify: { type: 'string', required: true, description: '怎么核实：交叉验证、冲突裁决与复算规则' },
-      report: { type: 'string', required: true, description: '报告怎么写：目标读者、结构骨架与篇幅形态' },
-      limit: { type: 'string', required: true, description: '不承诺：至少一条明确方法边界' },
+      source: { type: 'string', required: true, description: '找来源：一手源顺位、排查渠道与禁单独支撑来源（仅填策略正文，勿重复字段名前缀）' },
+      verify: { type: 'string', required: true, description: '怎么核实：交叉验证、冲突裁决与复算规则（仅填策略正文，勿重复字段名前缀）' },
+      report: { type: 'string', required: true, description: '报告怎么写：目标读者、结构骨架与篇幅形态（仅填策略正文，勿重复字段名前缀）' },
+      limit: { type: 'string', required: true, description: '不承诺：至少一条明确方法边界（仅填策略正文，勿重复字段名前缀）' },
       provenance: { type: 'string', description: '可选来源注记（默认「<YYYY-MM-DD>，源自 对话」）' },
       defaultAction: { type: 'string', enum: ['preserve', 'set'], description: 'preserve（默认）保留既有默认状态；set 保存并设为全库唯一默认' },
     },

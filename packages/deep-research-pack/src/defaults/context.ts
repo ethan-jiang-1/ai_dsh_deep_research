@@ -83,8 +83,8 @@ export function defaultsContextText(input: DefaultsContextInput): string {
 
   const lines = ['## 本项目研究默认（用户设置，非硬约束）']
   if (parts.length > 0) lines.push(`- ${parts.join('；')}`)
-  lines.push('- 这是立项起点：HITL1 三问仍照发，推荐项优先用已设置的值；用户本次明确要求优先。')
-  lines.push('- 未列出的维度（含语言/界面语言） = 自动：由你（Lead）按题型、判型模式与证据判断，不要当成系统默认。')
+  lines.push('- 这是立项起点：HITL1 三问仍照发，推荐项优先用已设置的值（保留英文键/读者名等设置值并标「项目默认」）；用户本次明确要求优先。')
+  lines.push('- 未列出的维度（含语言/界面语言） = 自动：由你（Lead）按题型与证据判断，切勿写进带「项目默认」的选项 label，只在 description 分句注明语言。')
   lines.push('- 与题型冲突时按题型推荐并在卡上说明；偏离记 question.md §Decisions，protocol 批准后的偏离才写 protocol.deviations。')
   lines.push('- 项目 AGENTS.md 的指令优先于本默认；已批准 run 以 protocol.json 为准。')
   if (problems.length > 0) lines.push(`- （部分默认无效，已忽略：${problems.map(item => `${item.field}:${item.code}`).join('、')}）`)

@@ -225,19 +225,19 @@
           },
           "source": {
             "type": "string",
-            "description": "找来源：一手源顺位、排查渠道与禁单独支撑来源"
+            "description": "找来源：一手源顺位、排查渠道与禁单独支撑来源（仅填策略正文，勿重复字段名前缀）"
           },
           "verify": {
             "type": "string",
-            "description": "怎么核实：交叉验证、冲突裁决与复算规则"
+            "description": "怎么核实：交叉验证、冲突裁决与复算规则（仅填策略正文，勿重复字段名前缀）"
           },
           "report": {
             "type": "string",
-            "description": "报告怎么写：目标读者、结构骨架与篇幅形态"
+            "description": "报告怎么写：目标读者、结构骨架与篇幅形态（仅填策略正文，勿重复字段名前缀）"
           },
           "limit": {
             "type": "string",
-            "description": "不承诺：至少一条明确方法边界"
+            "description": "不承诺：至少一条明确方法边界（仅填策略正文，勿重复字段名前缀）"
           },
           "provenance": {
             "type": "string",

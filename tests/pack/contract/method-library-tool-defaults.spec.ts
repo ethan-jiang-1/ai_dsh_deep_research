@@ -353,6 +353,33 @@ test('Goal A mode=lead：save/set_default/remove 共享锁/四字段校验/单�
     const removed = await removeTool.execute({ name: 'SaaS 报价对比' }, fakeExec(dir, 'lead-rm', { agentPreset: 'lead' }))
     assert.deepEqual(removed, { name: 'SaaS 报价对比', removed: true, defaults: [] })
 
+    // 剥离误带字段名前缀（如「找来源：…」或 `- 怎么核实: …`）且只填前缀等价空值必拒
+    const prefixed = await saveTool.execute({
+      name: '前缀剥离测试',
+      source: '找来源：仅认官网公告',
+      verify: '- 怎么核实: 怎么核实：复算官方表',
+      report: '报告怎么写: 决策摘要',
+      limit: '不承诺：不做预测',
+    }, fakeExec(dir, 'lead-prefix', { agentPreset: 'lead' }))
+    assert.deepEqual(prefixed, { name: '前缀剥离测试', action: 'created', isDefault: false, defaults: [] })
+    const savedPrefixed = foldLibrary(readFileSync(join(dir, 'method-library.md'), 'utf8')).find(entry => entry.name === '前缀剥离测试')
+    assert.deepEqual(savedPrefixed?.sections, {
+      source: '仅认官网公告',
+      verify: '复算官方表',
+      report: '决策摘要',
+      limit: '不做预测',
+    })
+    await assert.rejects(
+      async () => await saveTool.execute({
+        name: '空前缀测试',
+        source: '找来源：   ',
+        verify: '复算',
+        report: '摘要',
+        limit: '边界',
+      }, fakeExec(dir, 'lead-empty-prefix', { agentPreset: 'lead' })),
+      /\[ML_INCOMPLETE_SECTIONS\]/,
+    )
+
     await assert.rejects(
       async () => await removeTool.execute({ name: '不存在方法' }, fakeExec(dir, 'lead-rm-miss', { agentPreset: 'lead' })),
       /\[ML_NOT_FOUND\]/,

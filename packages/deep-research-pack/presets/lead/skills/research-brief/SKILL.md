@@ -16,7 +16,7 @@ description: 立项对齐（HITL1）方法论：判型模式库对照、研究�
    - `claim_verification`：验证一个说法/断言 → topic 按主张-反主张拆，反例搜索权重最高；
    - 题面是选型/对比/方案指导（含判型兜底归 exploratory_map 的 P5/P6/P7 类）→ 推「方案比较」；判型命中条目的思考路径与陷阱仍然优先——**方法不替代判型操作单**。
    - **选视角**：按 `question-patterns` 的「lens 索引与题型默认集」给 1–4 个证据面（默认 2、上限 4；P1 可单 `official`）；完整集合落 `question.md` `- 本次视角:`，per-topic 子集落 `topics.md` `lenses:`；默认不逐条上卡，偏离才写短标记。
-   - **项目默认（`research:defaults` 段，若有）**：三问照发；对应问推荐项优先用已设置值并标「项目默认」；未列维度 = 自动，按判型推荐并标「Lead 判断」。用户本次明确要求优先；覆盖项目默认记 `§Decisions`「用户本次」，**不**自动进 `protocol.deviations`。**项目默认只含 depth/output/source；语言不是项目默认**——按本次题面推荐，不标「项目默认」；带「项目默认/库默认」的**选项名/分句不得出现语言词**（中文/英文/中英）。项目默认写入只经界面/`/research-defaults`，Lead 不写文件。
+   - **项目默认（仅当当前会话注入了 `research:defaults` 段时才存在；未注入即全自动，严禁标「项目默认/库默认」，也不得向上级/兄弟目录检索 `research-defaults.json` 或 `method-library.md`）**：三问照发；对应问推荐项优先用已设置值（保留已设英文键或中文名）并标「项目默认」；未列维度 = 自动，按判型推荐并标「Lead 判断」。用户本次明确要求优先；覆盖项目默认记 `§Decisions`「用户本次」，**不**自动进 `protocol.deviations`。**项目默认只含 depth/output/source；语言不是项目默认**——按本次题面推荐，不标「项目默认」；带「项目默认/库默认」的**选项名/分句不得出现语言词**（选项 label 中**禁止出现**「中文/英文/中英」，语言另在 description 分句写「语言：中文（Lead 判断）。」）。项目默认写入只经界面/`/research-defaults`，Lead 不写文件。
 3. **澄清三件事**（用 `ask_user_question`，每件带推荐）：
    - 研究类型（按第 1 步命中条目或三分法拟定并附理由）；
    - 深度与篇幅 + **输出形态**（快答 / 标准报告 / 深度报告；`output` = `quick_answer` / `full_report` / `one_page_memo` / `comparison_table` / `timeline` / `landscape_map`——快答 = 1–2 次检索往返；标准 = 多源交叉；深度 = 长周期穷尽）；
@@ -31,8 +31,8 @@ description: 立项对齐（HITL1）方法论：判型模式库对照、研究�
    两文件 + `plan.md` 定稿后、开工前写 `protocol.json`（模板 = `content/templates/run/protocol.json`），再抄卡与 `question.md §Protocol`（字段/修订细节按需读 `references/protocol-guide.md`）。选用内置打法写 `method.kind: "preset"`（`library_name: null`）；选用工作区 `method-library.md` 条目（含刚保存的条目）写 `method.kind: "library"`、`method.id: "<条目名>"`、`library_name: "<条目名>"`、`library_fields_sha256: null`（不手算 sha256）；自由组合写 `method.kind: "custom"`；单次口头微调写入 `method.adjustments`（角色/补充动作）。`output.sections` 仅用 6 个内置标准键（`decision` / `options` / `criteria` / `tradeoffs` / `risks` / `coverage`）或直接写交付语言 H2 节名（与 `final.md` 的 `##` 标题对齐）。
    - **同轮正文回读 + 紧凑卡**：
      - 用户**未加**口头规矩 → 维持现行零废话紧凑确认卡。
-     - 用户**加了**口头规矩 → 在调 `ask_user_question` 发计划确认卡的**同一轮正文**先输出 **≤6 行回读块**（命中哪条内置或库打法骨架 + 只列被改到的角色动作 `找来源→scout` / `怎么核实→analyst` / `报告→lead` / `禁忌→critic` + 收尾一句「其余沿用默认，六条底线不变」），下方紧跟 `≤200` 字的 `ask_user_question` 计划确认卡——不把摘句塞进 `question` 撑爆 200 字硬门禁，不新增交互按钮或第三道人工停靠。
-     - `quick_factual`（免计划确认卡）若带口头规矩 → 派 `research-worker` 前在正文输出 3 行回读（命中骨架 + 你的规矩挂到哪 + 底线不变）。
+     - 用户**加了**口头规矩 → 在调 `ask_user_question` 发计划确认卡的**这一步 assistant 响应里，必须在 `text` 正文块实际输出 ≤6 行回读**（**切勿**只留在思考过程而空正文直接调工具：命中哪条内置或库打法骨架 + 只列被改到的角色动作 `找来源→scout` / `怎么核实→analyst` / `报告→lead` / `禁忌→critic` + 收尾「其余沿用默认，六条底线不变」），下方紧跟 `≤200` 字的 `ask_user_question` 计划确认卡；同时在 `按计划开跑(Recommended)` 选项的 `description` 开头附 1 行兜底摘要（`已挂：<受影响角色=规矩>；六条底线不变。`——不把摘句塞进 `question` 撑爆 200 字硬门禁，也不新增交互按钮或第三道人工停靠）。
+     - `quick_factual`（免计划确认卡）若带口头规矩 → 在调用 `subagent` 派 `research-worker` 的**这一步或前一步 `text` 正文块里实际输出 3 行回读**（勿空正文直接调工具：命中骨架 + 你的规矩挂到哪 + 底线不变）。
      - **显式入库**：「按计划开跑」不自动写 `method-library.md`；仅当用户显式说记住/存成某名时，调 `lead_method_library_save` 入库。
    `ask_user_question` 瘦卡（**5 维 ≤200 字**，口径 = `question` 字段**全部字符**）：
    - 问题：`<定稿一句话>`

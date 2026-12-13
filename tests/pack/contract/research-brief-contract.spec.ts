@@ -61,6 +61,9 @@ test('Goal A（D2/D6）：五种说法纪律、同轮正文回读、quick_factua
   }
   assert.match(skill, /≤6\s*行回读/, '普通 run 带口头规矩须声明同轮 ≤6 行正文回读')
   assert.match(skill, /3\s*行回读/, 'quick_factual 带口头规矩须声明派工前 3 行回读')
+  assert.match(skill, /必须在\s*`?text`?\s*正文块实际输出/, '必须明示在 text 正文块实际输出回读，不可只留思考过程')
+  assert.match(skill, /按计划开跑\(Recommended\)[^\n]*description/, '计划确认卡 按计划开跑 description 须承载已挂兜底摘要')
+  assert.match(skill, /选项 label 中\*\*禁止出现\*\*「中文\/英文\/中英」/, '项目默认选项 label 禁止混入语言词')
   assert.match(skill, /不自动写\s*`?method-library\.md`?/, '计划确认卡点头开跑不得自动写库')
   assert.match(skill, /method\.kind:\s*"library"/, 'skill 须明确教写 method.kind: "library"')
   assert.match(skill, /library_name/, 'skill 须教写 library_name')

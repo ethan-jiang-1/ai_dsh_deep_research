@@ -70,12 +70,18 @@ const rpcErrorMessageOf = (body: unknown): string | null => {
 
 const rpc = makeRpc({ prefix: 'defaults-probe-', errorOf: (endpoint: string, body: unknown) => `${endpoint} 失败: ${rpcErrorMessageOf(body) ?? JSON.stringify(body).slice(0, 200)}` })
 
-function seedDefaultsWorkspaces() {
+/** 先只建空 auto 工作区（防止 auto 会话 glob 父母录跨进兄弟 seeded 目录）。 */
+function prepareAutoWorkspace(): string {
   rmSync(WS, { recursive: true, force: true })
-  const seededWs = join(WS, 'seeded')
   const autoWs = join(WS, 'auto')
-  mkdirSync(seededWs, { recursive: true })
   mkdirSync(autoWs, { recursive: true })
+  return autoWs
+}
+
+/** 在 auto 采集完成后再播种 seeded 工作区。 */
+function seedDefaultsWorkspace(): string {
+  const seededWs = join(WS, 'seeded')
+  mkdirSync(seededWs, { recursive: true })
   writeFileSync(join(seededWs, 'research-defaults.json'), `${JSON.stringify({
     schema: 1,
     revision: 1,
@@ -84,7 +90,7 @@ function seedDefaultsWorkspaces() {
     source: { families: ['official', 'regulatory'], authority: 'primary', recency: '12m' },
   }, null, 2)}\n`)
   writeFileSync(join(seededWs, 'method-library.md'), '# method-library\n\n## 事实核查（2026-11-12，源自 对话）〔默认偏好〕\n- 找来源: 官方/原始来源优先\n- 怎么核实: 逐字核对并独立重抓\n- 报告怎么写: 答案 + 口径 + 依据 + 限制\n- 不承诺: 不做领域覆盖\n');
-  return { seededWs, autoWs }
+  return seededWs
 }
 
 /** 一次 HITL1 问答采集结果（args = ask_user_question 的工具入参；缺席 = null）。 */
@@ -164,7 +170,7 @@ async function runSingleTrial(runIndex: number): Promise<DefaultsTrialOutcome> {
   const failures: string[] = []
   const pass = (m: string): void => { console.log(`  [run ${runIndex}] PASS ${m}`) }
   const fail = (m: string): void => { failures.push(m); console.log(`  [run ${runIndex}] FAIL ${m}`) };
-  const { seededWs, autoWs } = seedDefaultsWorkspaces()
+  const autoWs = prepareAutoWorkspace()
   port = await prepareProbePort(port, `defaults-probe#r${runIndex}`)
   let booted: Awaited<ReturnType<typeof bootWeb>> | null = null
   try {
@@ -181,8 +187,9 @@ async function runSingleTrial(runIndex: number): Promise<DefaultsTrialOutcome> {
     })
     const base = `http://127.0.0.1:${port}`
     const cookie = await authenticate(base, booted.token)
-    const seeded = await askOf(base, cookie, seededWs, 'seeded')
     const auto = await askOf(base, cookie, autoWs, 'auto')
+    const seededWs = seedDefaultsWorkspace()
+    const seeded = await askOf(base, cookie, seededWs, 'seeded')
     const argsSeeded = seeded.args === null ? '' : JSON.stringify(seeded.args)
     const argsAuto = auto.args === null ? '' : JSON.stringify(auto.args)
     const textSeeded = optionsText(seeded.args)
