@@ -295,7 +295,10 @@ export function scanBundle(bundleDir: string): BundleScanRow {
       const finalDirNow = join(bundleDir, 'final')
       const hasVersion = hasFinalVersion(finalDirNow)
       if (!hasVersion) core.push(`run.md phase=${phase} 但 final/vN 版本账缺席（D28 交付段）`)
-      if (rv === null || !hasReadinessVerdict(rv)) core.push(`run.md phase=${phase} 但 review.md 终局 readiness 不可解析（D28 交付段）`)
+      // BUG-807：quick_factual 编制已豁免 review.md 缺席；交付段不得再无条件要求它的 readiness。
+      if (type !== 'quick_factual' && (rv === null || !hasReadinessVerdict(rv))) {
+        core.push(`run.md phase=${phase} 但 review.md 终局 readiness 不可解析（D28 交付段）`)
+      }
       const deliveredValue = /^\s*[-*]?\s*delivered\s*[:：]\s*(.+)$/m.exec(run)?.[1]?.trim() ?? ''
       if (phase === 'accepted' && (deliveredValue === '' || /^none$/i.test(deliveredValue))) core.push('run.md phase=accepted 但 delivered 仍为 none（D28）')
     }

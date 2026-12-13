@@ -1,12 +1,12 @@
 ---
-status: 排查中
+status: 已修
 severity: P1
 opened: 2026-12-13
 ---
 
 # BUG-807：`schema-scan` 在已交付 `quick_factual` 场仍强求 `review.md` 判红，且 `splitFrontmatter` 丢弃多行 YAML `supports:` 列表
 
-> 严重级别：P1｜发现：2026-12-13｜状态：排查中
+> 严重级别：P1｜发现：2026-12-13｜状态：已修（2026-12-13；用户 2026-12-13 直派系统性修复；去向：implemented — 批 Note [2026-12-13-run-gate-total-boundary-single-source](../../../notes/implemented/bug-fix/2026-12-13-run-gate-total-boundary-single-source.md)）
 
 ## 症状
 在节点契约扫描与证据元数据解析共用的静态门禁中存在两处结构假红：
@@ -18,8 +18,8 @@ opened: 2026-12-13
 - 表面 / 边界：run-gates (`schema-scan-core.ts`, `frontmatter.ts`) / 纯函数调用边界（`node --import tsx/esm`）
 - DSH 不变量：条件豁免契约贯穿全流程一致生效，常见标准 YAML 块列表结构不应被当成空字段
 - 触及面：门禁与验收合同（`checks/lib/gates/schema-scan-core.ts`、`checks/lib/shared/frontmatter.ts`）
-- 授权：等人拍板（触及门禁与验收合同；按 P1 建卡待确认）
-- 批：none
+- 授权：用户 2026-12-13 直派系统性修复（本轮 goal；P0 与门禁触面一并放行）
+- 批：W7 — 批 Note：[2026-12-13-run-gate-total-boundary-single-source](../../../notes/implemented/bug-fix/2026-12-13-run-gate-total-boundary-single-source.md)
 
 ## 复现
 复现状态：稳定 — 已交付（`phase: delivery`）的合法 `quick_factual` bundle 被 `scanBundle` 报红；多行 `supports:` 经 `splitFrontmatter` 折出 `fm.supports === ''`
@@ -74,4 +74,15 @@ DSH 不变量：条件豁免必须覆盖整条交付生命周期；元数据解�
 - 负控/互补态：单行 `supports: T1, T2` 保持原有行为不变，空列表 `supports:` 无列表项仍返回 `''`。
 
 ## 修复关联
-待排查确认并经用户拍板（涉及门禁合同）后安排修复。
+修复已进树（W7 批）：交付段继承 `quick_factual` 的 `review.md` 豁免；`splitFrontmatter` 折叠缩进块列表。去向：implemented — 批 Note [2026-12-13-run-gate-total-boundary-single-source](../../../notes/implemented/bug-fix/2026-12-13-run-gate-total-boundary-single-source.md)。
+
+## 修复落地（2026-12-13）
+
+```json fix-evidence
+{
+  "changes": ["checks/lib/gates/schema-scan-core.ts", "checks/lib/shared/frontmatter.ts", "tests/run/gates/schema-scan.spec.ts", "tests/run/shared/frontmatter.spec.ts", "tests/fixtures/guard-ledger/ledger.json"],
+  "red": { "command": "node_modules/.bin/vitest run --project spec tests/run/gates/schema-scan.spec.ts tests/run/shared/frontmatter.spec.ts -t 'BUG-807'（注入旧交付段条件与无列表分支）", "exit": 1 },
+  "green": { "command": "node_modules/.bin/vitest run --project spec tests/run/gates/schema-scan.spec.ts tests/run/shared/frontmatter.spec.ts -t 'BUG-807'", "exit": 0 },
+  "guard": { "path": "tests/run/shared/frontmatter.spec.ts" }
+}
+```

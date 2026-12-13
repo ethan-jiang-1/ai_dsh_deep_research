@@ -5186,6 +5186,38 @@
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "恢复 window.open(URL.createObjectURL(new Blob([htmlView.text],{type:'text/html'}))) 且不设 download → BUG-789 用例的 window.open 零调用/下载断言转红"
+    },
+    {
+      "id": "BUG-805",
+      "mechanism": "node-gate-contracts 标题正则兼容含点号 slug；hitlAskGate 用 WRITE_TOOLS/toolWritePathsOf 取结构化写路径判断 question.md writer，覆盖 apply_patch/edit，content 正文提及不再冒充",
+      "guard": "tests/run/gates/node-gate-session.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "把 slug 正则退回不含 `.`、writer 退回 `d.name==='write' && args.includes(bindMark)` → BUG-805 两文件用例红"
+    },
+    {
+      "id": "BUG-806",
+      "mechanism": "checkMethodLibrary 对缺失/非对象 method 返回结构化红；有哈希时仍核对明文 fields；checkEvidenceThreshold 对空/乱填 quality 判红，deviations 精确 token 匹配",
+      "guard": "tests/run/gates/protocol-core.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "恢复 `qRank===undefined → continue` 或 hasSha 早退 → BUG-806 用例红"
+    },
+    {
+      "id": "BUG-807",
+      "mechanism": "schema-scan 交付段对 quick_factual 继承 review.md 豁免；frontmatter 解析缩进 `- item` 块列表并折叠为逗号标量",
+      "guard": "tests/run/shared/frontmatter.spec.ts",
+      "oracleType": "external",
+      "status": "closed",
+      "redRecipe": "删掉 `type !== 'quick_factual'` 条件或缩进列表分支 → BUG-807 两文件用例红"
+    },
+    {
+      "id": "BUG-808",
+      "mechanism": "verdict-audit 对去引用后为空串的 claim 判红；验证批 preset 必须是 critic；required 交付态 final 缺失升级为 problem",
+      "guard": "tests/run/gates/verdict-audit.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "恢复空串 includes/只比 facts.preset/final-missing 只 warning → BUG-808 用例红"
     }
   ]
 }

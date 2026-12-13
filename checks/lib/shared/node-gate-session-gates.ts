@@ -1,6 +1,6 @@
 // node-gate-session-gates.ts — session-bound HITL and present gates (keyless pure logic).
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
-import { basename, dirname, join } from 'node:path'
+import { basename, dirname, join, posix } from 'node:path'
 import { portableBundlePath } from './path-hygiene.ts'
 import { finalVersionsIn } from './final-version.ts'
 import { planCardsOf } from './plan-card.ts'
@@ -10,7 +10,7 @@ import { slugInArgs } from '../../../packages/deep-research-pack/src/lib/run/bun
 import { askKindOf } from '../../../packages/deep-research-pack/src/lib/events/hitl-fold.ts'
 import { bareBundleSlugOf, briefVersionOf, bundleDirOf, finalPathOf, finalVersionOf, readableVersionOf } from '../../../packages/deep-research-pack/src/lib/run/final-target.ts'
 import { isHitl2Mention } from '../../../packages/deep-research-pack/src/lib/review/review-readiness.ts'
-import { argsObjectOf, WRITE_TOOLS } from '../../../packages/deep-research-pack/src/lib/events/journal-wire.ts'
+import { argsObjectOf, toolWritePathsOf, WRITE_TOOLS } from '../../../packages/deep-research-pack/src/lib/events/journal-wire.ts'
 import { isRecord, textOf } from './unknown-readers.ts'
 
 /** 会话日志读取器（zstd 解压由驱动壳注入；返回 null = 不可读）。 */
@@ -530,15 +530,22 @@ export function hitlAskGate(
           let e: unknown
           try { e = JSON.parse(line) } catch { continue }
           const d: unknown = isRecord(e) ? (e.data ?? e) : undefined
-          if (!isRecord(d) || (d.name !== 'write' && d.name !== 'ask_user_question')) continue
-          const args = (typeof d.arguments === 'string' ? d.arguments : JSON.stringify(d.arguments ?? '')).replace(/\/\//g, '/')
-          if (d.name === 'write' && args.includes(bindMark)) sessionWrites = true
+          if (!isRecord(d) || typeof d.name !== 'string') continue
           if (d.name === 'ask_user_question') {
             sessionAsks++
             // 判型正本 = pack askKindOf（结构化 id `research_type` 优先、语言无关）；旧实现只认
             // 中文字面「研究类型」，英文/结构化 id 的合规 HITL1 卡判 RED（BUG-432；同文件门③早有英文兜底）。
-            if (askKindOf(argsObjectOf(args)) === 'hitl1') sessionSigned++
+            if (askKindOf(argsObjectOf(d.arguments)) === 'hitl1') sessionSigned++
+            continue
           }
+          if (!WRITE_TOOLS.has(d.name) || sessionWrites) continue
+          // BUG-805：只认结构化写路径（write/edit/apply_patch），不拿整个 arguments 字符串找子串——
+          // 否则无关会话只要在 content 正文里提到 `drt_demo/question.md` 就被当成 writer。
+          const acceptedParents = new Set([bindSlug, bindSlug.startsWith('drt_') ? bindSlug : `drt_${bindSlug}`])
+          sessionWrites = toolWritePathsOf(d.name, d.arguments).some((target) => {
+            const segments = posix.normalize(target.replaceAll('\\', '/')).replace(/^\.\//, '').split('/')
+            return segments.at(-1) === 'question.md' && acceptedParents.has(segments.at(-2) ?? '')
+          })
         }
         if (!sessionWrites) continue
         writerSessions++

@@ -1,12 +1,12 @@
 ---
-status: 排查中
+status: 已修
 severity: P1
 opened: 2026-12-13
 ---
 
 # BUG-806：`protocol-audit` 在缺少 `method` 时直接崩溃、在有 `library_fields_sha256` 时跳过被篡改的 `method.fields`，且放行缺 `quality` 与跨编号后缀豁免的证据卡
 
-> 严重级别：P1｜发现：2026-12-13｜状态：排查中
+> 严重级别：P1｜发现：2026-12-13｜状态：已修（2026-12-13；用户 2026-12-13 直派系统性修复；去向：implemented — 批 Note [2026-12-13-run-gate-total-boundary-single-source](../../../notes/implemented/bug-fix/2026-12-13-run-gate-total-boundary-single-source.md)）
 
 ## 症状
 在 `checks/lib/gates/protocol-audit-core.ts`（L609–L633、L699–L747）中存在三处 fail-open 与未防卫崩溃缺陷：
@@ -21,8 +21,8 @@ opened: 2026-12-13
 - 表面 / 边界：run-gates (`checks/lib/gates/protocol-audit-core.ts`) / 纯函数审计核边界（`node --import tsx/esm`）
 - DSH 不变量：fail-loud & no fail-open（任何不达标或未知评级必须红或交由明确分支拒绝，不得因 `undefined` / `return []` / 子串匹配静默通过）
 - 触及面：门禁与验收合同（`checks/lib/gates/protocol-audit-core.ts`）
-- 授权：等人拍板（触及门禁与验收合同；按 P1 建卡待确认）
-- 批：none
+- 授权：用户 2026-12-13 直派系统性修复（本轮 goal；P0 与门禁触面一并放行）
+- 批：W7 — 批 Note：[2026-12-13-run-gate-total-boundary-single-source](../../../notes/implemented/bug-fix/2026-12-13-run-gate-total-boundary-single-source.md)
 
 ## 复现
 复现状态：稳定 — `method: undefined` 抛出 `TypeError`；携带正确 sha256 与篡改 `fields` 返回 `[]`；`quality: ''` 与 `'garbage'` 返回 `0` 条红错且 `deviations: ['evidence/e10.md']` 将 `evidence/e1.md` (`quality=D`) 豁免为 warning
@@ -80,4 +80,15 @@ DSH 不变量：缺失字段与未知等级不能静默 `continue`；有哈希�
 - 负控/互补态：仅带匹配 `library_fields_sha256`（不带 `fields` 或 `fields` 四字段与库完全一致）仍通过；合法声明 `deviations: ['evidence/e1.md']` 精确豁免 `e1.md`。
 
 ## 修复关联
-待排查确认并经用户拍板（涉及门禁合同）后安排修复。
+修复已进树（W7 批）：`checkMethodLibrary` 总判缺失/非对象 method 并核明明文 fields；`checkEvidenceThreshold` 空/乱填 quality 判红、deviations 精确 token。去向：implemented — 批 Note [2026-12-13-run-gate-total-boundary-single-source](../../../notes/implemented/bug-fix/2026-12-13-run-gate-total-boundary-single-source.md)。
+
+## 修复落地（2026-12-13）
+
+```json fix-evidence
+{
+  "changes": ["checks/lib/gates/protocol-audit-core.ts", "tests/run/gates/protocol-core.spec.ts", "tests/fixtures/guard-ledger/ledger.json"],
+  "red": { "command": "node_modules/.bin/vitest run --project spec tests/run/gates/protocol-core.spec.ts -t 'BUG-806'（注入 qRank===undefined 继续跳过）", "exit": 1 },
+  "green": { "command": "node_modules/.bin/vitest run --project spec tests/run/gates/protocol-core.spec.ts -t 'BUG-806'", "exit": 0 },
+  "guard": { "path": "tests/run/gates/protocol-core.spec.ts" }
+}
+```

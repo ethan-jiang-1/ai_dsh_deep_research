@@ -102,7 +102,7 @@ export function auditCriticalCount(text: string, expectedBundleName: string): Au
     if (titleIndexes.length !== 1 || overviewIndexes.length !== 1) {
       return { valid: false, reason: 'audit.md 必须恰有一个 Evidence Audit 标题和概要章节' }
     }
-    const title = /^#\s*Evidence Audit\s*[—-]\s*([a-z0-9][a-z0-9_-]*)\s*(?:（[^）]*）)?\s*$/iu.exec(lines[titleIndexes[0] ?? -1] ?? '')
+    const title = /^#\s*Evidence Audit\s*[—-]\s*([a-z0-9][a-z0-9._-]*)\s*(?:（[^）]*）)?\s*$/iu.exec(lines[titleIndexes[0] ?? -1] ?? '')
     if (title?.[1] !== expectedBundleName) {
       return { valid: false, reason: `audit.md 报告 bundle 标识与目录不符（标题 ${title?.[1] ?? '缺失'}；目录 ${expectedBundleName}）` }
     }

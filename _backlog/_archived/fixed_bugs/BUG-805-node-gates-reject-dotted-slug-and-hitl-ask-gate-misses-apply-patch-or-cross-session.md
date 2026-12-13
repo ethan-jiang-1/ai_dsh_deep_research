@@ -1,12 +1,12 @@
 ---
-status: 排查中
+status: 已修
 severity: P1
 opened: 2026-12-13
 ---
 
 # BUG-805：`auditCriticalCount` 拒收带点号的合法 slug，且 `hitlAskGate` 漏检 `apply_patch` 并允许跨会话正文关键词劫持
 
-> 严重级别：P1｜发现：2026-12-13｜状态：排查中
+> 严重级别：P1｜发现：2026-12-13｜状态：已修（2026-12-13；用户 2026-12-13 直派系统性修复；去向：implemented — 批 Note [2026-12-13-run-gate-total-boundary-single-source](../../../notes/implemented/bug-fix/2026-12-13-run-gate-total-boundary-single-source.md)）
 
 ## 症状
 run-gates 共享基础设施（`checks/lib/shared/`）同时存在两处与运行态及 `BUG-774` 脱节的判据漏洞：
@@ -20,8 +20,8 @@ run-gates 共享基础设施（`checks/lib/shared/`）同时存在两处与运�
 - 表面 / 边界：run-gates shared (`node-gate-contracts.ts`, `node-gate-session-gates.ts`) / 纯函数门禁调用边界（`node --import tsx/esm`）
 - DSH 不变量：verify the world（只认真实路径字段且对齐 `WRITE_TOOLS` 含 `apply_patch`/`edit`，slug 文法全仓单源）
 - 触及面：门禁与验收合同（共享 run-gate 判据）
-- 授权：等人拍板（触及门禁与验收合同；按 P1 建卡待确认）
-- 批：none
+- 授权：用户 2026-12-13 直派系统性修复（本轮 goal；P0 与门禁触面一并放行）
+- 批：W7 — 批 Note：[2026-12-13-run-gate-total-boundary-single-source](../../../notes/implemented/bug-fix/2026-12-13-run-gate-total-boundary-single-source.md)
 
 ## 复现
 复现状态：稳定 — `auditCriticalCount` 对 `drt_gpt-5.2-eval` 返回 `valid: false`；`hitlAskGate` 对 `apply_patch`+HITL1 返回 `RED`，对未问 HITL1 + 邻场正文提及路径返回 `PASS`
@@ -84,4 +84,15 @@ DSH 不变量：同一产品域正则与写入识别全部经共享函数（`too
 - 负控/互补态：非 `question.md`（如 `drt_demo/notes/question.md`）不被当作顶层 `question.md` 匹配。
 
 ## 修复关联
-待排查确认并经用户拍板（涉及门禁合同）后安排修复。
+修复已进树（W7 批）：slug 正则对齐 `RUN_SLUG_RE`；writer 判定改用 `WRITE_TOOLS`/`toolWritePathsOf` 的结构化路径。去向：implemented — 批 Note [2026-12-13-run-gate-total-boundary-single-source](../../../notes/implemented/bug-fix/2026-12-13-run-gate-total-boundary-single-source.md)。
+
+## 修复落地（2026-12-13）
+
+```json fix-evidence
+{
+  "changes": ["checks/lib/shared/node-gate-contracts.ts", "checks/lib/shared/node-gate-session-gates.ts", "tests/run/gates/node-gate-delivery.spec.ts", "tests/run/gates/node-gate-session.spec.ts", "tests/fixtures/guard-ledger/ledger.json"],
+  "red": { "command": "node_modules/.bin/vitest run --project spec tests/run/gates/node-gate-delivery.spec.ts tests/run/gates/node-gate-session.spec.ts -t 'BUG-805'（注入旧 slug 正则与 write/args.includes）", "exit": 1 },
+  "green": { "command": "node_modules/.bin/vitest run --project spec tests/run/gates/node-gate-delivery.spec.ts tests/run/gates/node-gate-session.spec.ts -t 'BUG-805'", "exit": 0 },
+  "guard": { "path": "tests/run/gates/node-gate-session.spec.ts" }
+}
+```

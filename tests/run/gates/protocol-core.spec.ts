@@ -827,7 +827,7 @@ test('method.library_fields_sha256：从方法库字段重算；漂移 → 红�
   const { libraryFieldsSha } = await import('../../../checks/lib/gates/protocol-audit-core.ts')
   const fields = { source: '官方页', verify: '交叉', report: '对比表', limit: '不替用户决定' }
   const sha = libraryFieldsSha(fields)
-  const protocol = baseProtocol({ method: { ...baseProtocol().method, kind: 'library', library_name: '格局调研', library_fields_sha256: sha } })
+  const protocol = baseProtocol({ method: { ...baseProtocol().method, kind: 'library', library_name: '格局调研', library_fields_sha256: sha, fields } })
   const ok = evaluateBundle({ protocol, questionText: questionOf(protocol), planText: planOf(6), topicsText: topicsOf(6), auditText: '', hasSnapshot: false, methodLibraryEntry: { name: '格局调研', fields } })
   assert.ok(!has(ok, 'method-library'))
   const drift = evaluateBundle({ protocol, questionText: questionOf(protocol), planText: planOf(6), topicsText: topicsOf(6), auditText: '', hasSnapshot: false, methodLibraryEntry: { name: '格局调研', fields: { ...fields, source: '改过' } } })
@@ -902,6 +902,72 @@ test('BUG-289 / BUG-307 / BUG-786：kind=library（含 sha256=null）必核库�
   const badPresetSha = baseProtocol({ method: { ...baseProtocol().method, kind: 'preset', library_name: null, library_fields_sha256: '0'.repeat(64) } })
   assert.equal(checkMethodLibrary(badPresetSha, null).length, 1, 'kind=preset 不得携带非空 library_fields_sha256')
   assert.deepEqual(checkMethodLibrary(baseProtocol(), null), [], '正常 preset 且两字段皆 null → PASS')
+})
+
+// 负例留证 2026-12-13：BUG-806——checkMethodLibrary 缺 method 直接 TypeError；有 sha 时早退跳过明文 fields；
+// checkEvidenceThreshold 把 undefined 评级 continue 掉且 deviations 用子串匹配（e10 豁免 e1）。
+// 红配方：恢复 `method.library_fields_sha256` 直读 / hasSha 早退 / `devs.includes(stem)` → 下方四组断言转绿。
+test('BUG-806：method 缺失不崩、哈希真时明文仍须一致、空白评级必红、deviations 边界精确', async () => {
+  const { checkMethodLibrary, libraryFieldsSha } = await import('../../../checks/lib/gates/protocol-audit-core.ts')
+  const fields = { source: '官方页优先', verify: '同维度对齐', report: '对比表+取舍', limit: '不替用户决定偏好' }
+
+  const protocol = baseProtocol()
+  delete (protocol as { method?: unknown }).method
+  const crash = checkMethodLibrary(protocol, null)
+  assert.equal(crash.length, 1)
+  assert.equal(crash[0]?.level, 'red')
+  assert.match(crash[0]?.message ?? '', /method/)
+
+  const tampered = baseProtocol({
+    method: {
+      ...baseProtocol().method,
+      kind: 'library',
+      library_name: '格局调研',
+      library_fields_sha256: libraryFieldsSha(fields),
+      fields: { ...fields, verify: 'TAMPERED' },
+    },
+  })
+  const tamperedFindings = checkMethodLibrary(tampered, { name: '格局调研', fields })
+  assert.equal(tamperedFindings.length, 1, '哈希正确但明文 fields 被篡改必须红')
+  assert.equal(tamperedFindings[0]?.level, 'red')
+
+  const ok = baseProtocol({
+    method: {
+      ...baseProtocol().method,
+      kind: 'library',
+      library_name: '格局调研',
+      library_fields_sha256: libraryFieldsSha(fields),
+      fields,
+    },
+  })
+  assert.deepEqual(checkMethodLibrary(ok, { name: '格局调研', fields }), [], '哈希与明文均一致 → 绿')
+
+  const threshold = baseProtocol({ gates: { ...baseProtocol().gates, evidence_threshold: 'B' } })
+  const blank = asFindings(checkEvidenceThreshold(
+    threshold,
+    [{ file: 'evidence/e2.md', quality: '' }, { file: 'evidence/e3.md', quality: 'garbage' }],
+    'deep',
+    ['evidence/e2.md', 'evidence/e3.md'],
+  ))
+  assert.equal(blank.length, 2, '空白/乱填 quality 的关键证据必须红，不得静默跳过')
+  assert.ok(blank.every(f => f.level === 'red'))
+
+  const e10 = asFindings(checkEvidenceThreshold(
+    { ...threshold, deviations: ['evidence/e10.md'] },
+    [{ file: 'evidence/e1.md', quality: 'D' }],
+    'deep',
+    ['evidence/e1.md'],
+  ))
+  assert.equal(e10.length, 1)
+  assert.equal(e10[0]?.level, 'red', 'e10 的 deviations 不得豁免 e1')
+  const e1 = asFindings(checkEvidenceThreshold(
+    { ...threshold, deviations: ['evidence/e1.md'] },
+    [{ file: 'evidence/e1.md', quality: 'D' }],
+    'deep',
+    ['evidence/e1.md'],
+  ))
+  assert.equal(e1.length, 1)
+  assert.equal(e1[0]?.level, 'warning', '精确 e1 deviations 降为 warning')
 })
 
 test('BUG-312：threshold 只查 critical claims 的证据；非关键低质不误红', () => {

@@ -442,7 +442,12 @@ export function auditClaimVerdicts({
   if (typeof finalText === 'string' && finalText.trim() !== '') {
     const haystack = stripCitations(finalText)
     for (const claim of claims) {
-      if (!haystack.includes(stripCitations(claim.text))) {
+      const cleanClaim = stripCitations(claim.text)
+      if (cleanClaim === '') {
+        add('claim-not-in-final', `${claim.id} 的 text 去掉 [来源:] 后为空——空壳 claim 没有可核对的结论（BUG-808）`)
+        continue
+      }
+      if (!haystack.includes(cleanClaim)) {
         add('claim-not-in-final', `${claim.id} 的 text 不是 final/v${finalRef}.md 里的原句（去 [来源:] 与空白后仍不匹配）——claim 必须是抄来的，不是编的`)
       }
     }
@@ -450,6 +455,8 @@ export function auditClaimVerdicts({
     for (const claim of claims) {
       add('claim-not-in-final', `${claim.id}：final/v${finalRef}.md 为空文件——claim 找不到原文载体`)
     }
+  } else if (required) {
+    add('final-missing', `final/v${finalRef}.md 不可读——交付态必须核对 claim 原文，不得只给警告（BUG-808）`)
   } else {
     warn('final-missing', `final/v${finalRef}.md 不可读——claim 原文核对未做`)
   }
@@ -551,7 +558,9 @@ export function auditClaimVerdicts({
         else warn('session-missing', `${where}：找不到会话 ${batch.session} 的日志——只核到文件自洽，原文与身份未核`)
         continue
       }
-      if (facts.preset !== batch.preset) {
+      if (batch.preset !== 'critic') {
+        add('session-preset', `${where}：验证批 preset=${batch.preset}——独立验证者必须是 critic（非 critic 自审不算；BUG-808）`)
+      } else if (facts.preset !== batch.preset) {
         add('session-preset', `${where}：会话实际 preset=${String(facts.preset)} ≠ 声称 ${batch.preset}（验的人不是做的人）`)
       }
       if (!(typeof facts.depth === 'number' && facts.depth >= 1) || !nonEmptyString(facts.parentSession)) {

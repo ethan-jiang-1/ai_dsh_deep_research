@@ -567,3 +567,36 @@ test('BUG-611 schema-scan：evidence/ 仅有 _failed.md 哨兵时判空违约；
     assert.equal(firstOf(withReal.rows).core.some(c => c.includes('evidence/ 空')), false, '真实 .MD 证据卡不得被判空')
   } finally { cleanup() }
 })
+
+// 负例留证 2026-12-13：BUG-807——quick_factual 已豁免 review.md 缺席，但交付段仍无条件要求
+// review readiness，导致每场正常交付的 quick_factual 假红。红配方：删掉 `type !== 'quick_factual'`
+// 条件 → 下方 delivery/accepted 两例 core 出现「review.md 终局 readiness」。
+test('BUG-807：已交付的 quick_factual 不再因 review.md 缺席假红；非 quick_factual 仍要求', () => {
+  const make = (type: string, phase: 'delivery' | 'accepted'): string => {
+    const dir = mkdtempSync(join(tmpdir(), 'schema-qf-'))
+    for (const sub of ['evidence', 'final']) mkdirSync(join(dir, sub), { recursive: true })
+    writeFileSync(join(dir, 'question.md'), `# Q\n\n## 研究类型\n\n- ${type}\n\n## Decisions\n- protocol: v1\n`)
+    writeFileSync(join(dir, 'run.md'), `schema: 2\ncreated: 2026-12-13\nphase: ${phase}\nnext: none\ndelivered: qf/final/v1.md\nparked: none\n`)
+    writeFileSync(join(dir, 'topics.md'), '# T\n## T1\n')
+    writeFileSync(join(dir, 'findings.md'), '# F\n')
+    writeFileSync(join(dir, 'final.md'), '# Final\n')
+    writeFileSync(join(dir, 'final', 'v1.md'), '# Final v1\n')
+    writeFileSync(join(dir, 'evidence', 'e1.md'), '---\nsource_url: https://example.com\nretrieved_at: 2026-12-13\nquality: A\nfound_by: scout\nsupports:\n  - T1\nlens: factual\n---\nBody\n')
+    return dir
+  }
+  const dirs: string[] = []
+  try {
+    for (const phase of ['delivery', 'accepted'] as const) {
+      const quick = make('quick_factual', phase)
+      dirs.push(quick)
+      const row = rawScanBundle(quick)
+      assert.ok(!row.core.some(c => c.includes('review.md')), `${phase}: 已交付 quick_factual 不得因 review.md 缺席假红：${row.core.join('；')}`)
+      const regular = make('comparison', phase)
+      dirs.push(regular)
+      const regularRow = rawScanBundle(regular)
+      assert.ok(regularRow.core.some(c => c.includes('review.md')), `${phase}: 非 quick_factual 缺 review 仍必须红`)
+    }
+  } finally {
+    for (const dir of dirs) rmSync(dir, { recursive: true, force: true })
+  }
+})

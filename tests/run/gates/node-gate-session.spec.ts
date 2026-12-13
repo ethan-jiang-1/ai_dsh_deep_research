@@ -195,3 +195,59 @@ test('BUG-433：只声明读者版的 present 同样构成见证（终稿族词�
     }
   }
 })
+
+// 负例留证 2026-12-13：BUG-805——hitlAskGate 旧实现只认 `write` 且用 `args.includes(bindMark)`；
+// `apply_patch`/`edit` 写 question.md 被判 RED，而无关会话在 content 正文提及该路径即被当成 writer
+// 冒充 PASS。红配方：把 writer 判定退回 `d.name === 'write' && args.includes(bindMark)` → 两组均红。
+test('BUG-805：apply_patch/edit 写 question.md 也算 writer；正文提及不冒充', () => {
+  const ask = { questions: [{ id: 'research_type', header: '研究类型', questions: [{ id: 'q', header: '类型' }] }] }
+  const makeBundle = (root: string): string => {
+    const bundleDir = join(root, 'ws', 'drt_demo')
+    mkdirSync(bundleDir, { recursive: true })
+    writeFileSync(join(bundleDir, 'question.md'), '# Q\n\nbody\n')
+    return bundleDir
+  }
+  const cases: readonly (readonly [string, Record<string, unknown>])[] = [
+    ['apply_patch', toolCall({ callId: 'c-w', name: 'apply_patch', arguments: { input: '*** Begin Patch\n*** Add File: drt_demo/question.md\n+# Q\n*** End Patch' } })],
+    ['edit', toolCall({ callId: 'c-w', name: 'edit', arguments: { file_path: 'drt_demo/question.md', old_string: 'a', new_string: 'b' } })],
+  ]
+  for (const [label, writeEvent] of cases) {
+    const root = mkdtempSync(join(tmpdir(), 'hitl1-writer-'))
+    try {
+      const bundleDir = makeBundle(root)
+      writeSessionLog(root, [
+        { type: 'session', version: 4, id: 'session-1', createdAt: 1, cwd: '/tmp', isSeeded: false, delegationDepth: 0, agentPreset: 'lead' },
+        writeEvent,
+        toolCall({ callId: 'c-ask', name: 'ask_user_question', arguments: ask }),
+      ])
+      const gate = hitlAskGate(bundleDir, join(root, 'sessions'), '2026-11-24')
+      assert.equal(gate.status, 'PASS', `${label}: ${gate.detail}`)
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  }
+
+  // 跨会话劫持：A 真写 question.md 但没问；B 只在 drt_other/notes.md 正文提及该路径并问过 HITL1。
+  // 旧 `args.includes` 会把 B 当成 writer → PASS；结构化路径后 B 不是 writer → 门① RED。
+  const root = mkdtempSync(join(tmpdir(), 'hitl1-hijack-'))
+  try {
+    const bundleDir = makeBundle(root)
+    const s1 = join(root, 'sessions', 'grp', 's1')
+    const s2 = join(root, 'sessions', 'grp', 's2')
+    mkdirSync(s1, { recursive: true }); mkdirSync(s2, { recursive: true })
+    writeFileSync(join(s1, 'session.v4.jsonl'), [
+      { type: 'session', version: 4, id: 's1', createdAt: 1, cwd: '/tmp', isSeeded: false, delegationDepth: 0, agentPreset: 'lead' },
+      toolCall({ callId: 'c-w', name: 'write', arguments: { file_path: 'drt_demo/question.md', content: '# Q' } }),
+    ].map(e => JSON.stringify(e)).join('\n') + '\n')
+    writeFileSync(join(s2, 'session.v4.jsonl'), [
+      { type: 'session', version: 4, id: 's2', createdAt: 1, cwd: '/tmp', isSeeded: false, delegationDepth: 0, agentPreset: 'lead' },
+      toolCall({ callId: 'c-w2', name: 'write', arguments: { file_path: 'drt_other/notes.md', content: 'ref drt_demo/question.md only' } }),
+      toolCall({ callId: 'c-ask2', name: 'ask_user_question', arguments: ask }),
+    ].map(e => JSON.stringify(e)).join('\n') + '\n')
+    const gate = hitlAskGate(bundleDir, join(root, 'sessions'), '2026-11-24')
+    assert.equal(gate.status, 'RED', `正文提及不得冒充 writer：${gate.detail}`)
+    assert.match(gate.detail ?? '', /写过 question\.md 的会话|HITL1/)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})

@@ -91,6 +91,8 @@
 
   人工走查不是"随便看看"：**没有记录 = 未跑**（未跑 ≠ 通过）；`acceptance.md`「人工走查」节不可再生，`run-accept` 重跑与 `--repair` 均保留它。
 
+  **run 门判据的统一规则**：total（缺失/空/未知/非法 → 红）、边界锚定（路径/编号/角色 token 精确，禁子串身份）、单源（写工具复用 `WRITE_TOOLS`/`toolWritePathsOf`，slug 文法复用 `RUN_SLUG_RE`，frontmatter 复用 `splitFrontmatter`）；条件豁免贯穿生命周期，独立验证者只接受 `critic`。决定理由 = [run-gate 判据 Note](../notes/implemented/bug-fix/2026-12-13-run-gate-total-boundary-single-source.md)。
+
 ### 五面的退出语义、完成判断四分离与作用域
 
 每面的最小真检查按三态收口：**exit 0 = 该面绿 / 1 = 红 / 2 = 未跑（前置缺席）**。未跑 ≠ 通过——交付报告必须分列"已跑绿 / 已跑红 / 未跑"（[checks/AGENTS](../checks/AGENTS.md)）。

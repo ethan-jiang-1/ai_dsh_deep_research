@@ -11,6 +11,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { test } from 'vitest'
+import { researchRoles } from '../../../checks/lib/shared/roles.ts'
 import { fileURLToPath } from 'node:url'
 import {
   auditClaimVerdicts,
@@ -408,10 +409,12 @@ test('claim 表没有 critical → no-critical 红；带 critical_exemption 才�
   assert.ok(warnCodes(waived).includes('no-critical'))
 })
 
-test('final 不可读 → final-missing 警告，不做原文核对', () => {
-  const result = auditClaimVerdicts(fixture({ finalText: null }))
-  assert.deepEqual(result.problems, [])
-  assert.ok(warnCodes(result).includes('final-missing'))
+test('final 不可读：交付态 required=true → final-missing 红；非交付态 → 警告', () => {
+  const delivery = auditClaimVerdicts(fixture({ finalText: null }))
+  assert.ok(codes(delivery).includes('final-missing'), 'required=true 时缺终稿必须红（BUG-808）')
+  const light = auditClaimVerdicts(fixture({ finalText: null, required: false }))
+  assert.deepEqual(light.problems, [])
+  assert.ok(warnCodes(light).includes('final-missing'))
 })
 
 test('claims 形状错误：未知字段 / 重复 id / 非对象顶层 → claims-invalid', () => {
@@ -597,4 +600,25 @@ test('BUG-612 lightClaimsProblems：critic=light 下缺失、损坏 claims.json 
   const validClaims = JSON.stringify({ version: 2, finalRef: 1, claims: [{ id: 'C1', text: 'x', critical: true }] })
   assert.deepEqual(lightClaimsProblems({ claimsText: validClaims, roundTexts: [] }), [], '合法 claims.json 无 verdicts 时必须绿')
   assert.ok(lightClaimsProblems({ claimsText: validClaims, roundTexts: [{ round: 1, text: '{bad json' }] }).length > 0, '若存在损坏 verdicts-r1.json 必须判红')
+})
+
+// 负例留证 2026-12-13：BUG-808——claim 去引用后为空串时 `haystack.includes('')` 恒真；batch/facts
+// 同报 lead 也放行；required=true 的 final 缺失只 warning。红配方：恢复空串包含/只比 facts.preset/
+// final-missing 只 warn → 下方三组断言转绿。
+test('BUG-808：空壳 claim、非 critic 验证批、交付态缺终稿都必须红', () => {
+  const emptyClaim = auditClaimVerdicts(fixture({
+    claims: [{ ...C1, text: '[来源: evidence/e1.md]' }],
+  }))
+  assert.ok(codes(emptyClaim).includes('claim-not-in-final'), '纯引用空壳 claim 必须红')
+
+  for (const preset of researchRoles(ROOT).filter(role => role !== 'critic')) {
+    const result = auditClaimVerdicts(fixture({ preset }))
+    assert.ok(codes(result).includes('session-preset'), `${preset} 不能充当独立验证者`)
+  }
+
+  const missingFinal = auditClaimVerdicts(fixture({ finalText: null }))
+  assert.ok(codes(missingFinal).includes('final-missing'), 'required=true 时 final 缺失必须是 problem')
+
+  const valid = auditClaimVerdicts(fixture())
+  assert.deepEqual(codes(valid), [], 'critic + 实质 claim + 终稿在场仍为绿')
 })

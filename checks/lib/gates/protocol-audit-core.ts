@@ -619,14 +619,36 @@ export function checkEvidenceThreshold(
   const thresholdRank = rank.get(threshold)
   if (thresholdRank === undefined) return []
   if (!Array.isArray(criticalEvidence)) return [warn('evidence-threshold-unscoped', 'critical 范围未知（claims 不可读或未提供）——未按关键证据逐卡比 quality；失败由 claims 判据承担')]
-  const devs = Array.isArray(protocol.deviations) ? protocol.deviations.map(d => (typeof d === 'string' ? d : JSON.stringify(d))).join('\n') : ''
+  // deviations 只接受精确路径/词干（BUG-806：旧 `[e10].includes(e1)` 会把 e10 的豁免扩散到 e1）。
+  const deviationTexts = (Array.isArray(protocol.deviations) ? protocol.deviations : [])
+    .filter((d): d is string => typeof d === 'string')
+    .map(d => d.trim())
+    .filter(d => d !== '')
+  const isTokenBoundary = (char: string | undefined): boolean =>
+    char === undefined || /\s/u.test(char) || '，,；（(、；）)、/'.includes(char)
+  const hasToken = (token: string): boolean => deviationTexts.some((text) => {
+    if (text === token) return true
+    let from = 0
+    for (;;) {
+      const at = text.indexOf(token, from)
+      if (at < 0) return false
+      const before = at === 0 ? undefined : text[at - 1]
+      const after = text[at + token.length]
+      if (isTokenBoundary(before) && isTokenBoundary(after)) return true
+      from = at + 1
+    }
+  })
   const out: ProtocolFinding[] = []
   for (const ev of evidences.filter(e => criticalEvidence.includes(e.file))) {
     const q = (ev.quality ?? '').trim()
     const qRank = rank.get(q)
-    if (qRank === undefined || qRank >= thresholdRank) continue
     const stem = ev.file.replace(/^evidence\//, '').replace(/\.md$/, '')
-    const waived = devs !== '' && (devs.includes(ev.file) || devs.includes(stem))
+    const waived = hasToken(ev.file) || hasToken(`evidence/${stem}.md`) || hasToken(stem)
+    if (qRank === undefined) {
+      out.push((waived ? warn : red)('evidence-threshold', `${ev.file} 的 quality=${JSON.stringify(q)} 不是 A-D 有效等级（BUG-806）${waived ? '（已记 deviations 例外）' : '——关键证据必须显式评级'}`))
+      continue
+    }
+    if (qRank >= thresholdRank) continue
     out.push((waived ? warn : red)('evidence-threshold', `${ev.file} 的 quality=${q} 低于 protocol.gates.evidence_threshold=${threshold}${waived ? '（已记 deviations 例外）' : '（BUG-271）'}`))
   }
   return out
@@ -700,6 +722,9 @@ export function checkMethodLibrary(
   protocol: ProtocolDoc,
   entry: MethodLibraryEntry | null | undefined,
 ): ProtocolFinding[] {
+  if (!isRecord(protocol.method)) {
+    return [red('method-library', 'protocol.method 缺失或不是对象——无法核对方法声明（BUG-806）')]
+  }
   const method = protocol.method
   const hasSha = method.library_fields_sha256 !== null && method.library_fields_sha256 !== undefined
   const hasName = method.library_name !== null && method.library_name !== undefined && method.library_name.trim() !== ''
@@ -725,6 +750,21 @@ export function checkMethodLibrary(
     const actual = libraryFieldsSha(entry.fields)
     if (actual !== method.library_fields_sha256) {
       return [red('method-library', `library_fields_sha256 与工作区方法库「${method.library_name}」不一致（protocol=${method.library_fields_sha256?.slice(0, 12)}… / 实算=${actual.slice(0, 12)}…；BUG-276）`)]
+    }
+    // BUG-806：有哈希时若同时带明文 method.fields，仍需与库条目四字段一致——哈希真不代表明文未被篡改。
+    if ('fields' in method && method.fields !== undefined) {
+      const protoFields = method.fields
+      if (!isRecord(protoFields)) {
+        return [red('method-library', `method.fields 必须是对象（library=${method.library_name}；BUG-806）`)]
+      }
+      const normalizedProto: Record<string, string> = {}
+      for (const key of ['source', 'verify', 'report', 'limit'] as const) {
+        const val = protoFields[key]
+        if (typeof val === 'string' && val.trim() !== '') normalizedProto[key] = val.trim()
+      }
+      if (libraryFieldsSha(normalizedProto) !== actual) {
+        return [red('method-library', `method.fields 与工作区方法库「${method.library_name}」不一致（携带哈希时明文仍须一致；BUG-806）`)]
+      }
     }
     return []
   }

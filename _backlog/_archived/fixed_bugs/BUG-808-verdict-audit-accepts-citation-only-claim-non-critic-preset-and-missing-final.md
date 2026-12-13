@@ -1,12 +1,12 @@
 ---
-status: 排查中
+status: 已修
 severity: P1
 opened: 2026-12-13
 ---
 
 # BUG-808：`verdict-audit` 放行纯引用空壳 claim、非 `critic` 自审 `batch.preset` 以及缺终稿正文时的 `final-missing` 跳过
 
-> 严重级别：P1｜发现：2026-12-13｜状态：排查中
+> 严重级别：P1｜发现：2026-12-13｜状态：已修（2026-12-13；用户 2026-12-13 直派系统性修复；去向：implemented — 批 Note [2026-12-13-run-gate-total-boundary-single-source](../../../notes/implemented/bug-fix/2026-12-13-run-gate-total-boundary-single-source.md)）
 
 ## 症状
 在 `checks/lib/gates/verdict-audit-core.ts`（L112、L442–L455、L548–L559）中，claim 级裁决审计存在三处 fail-open 绕过：
@@ -19,8 +19,8 @@ opened: 2026-12-13
 - 表面 / 边界：run-gates (`checks/lib/gates/verdict-audit-core.ts`) / 纯函数审计核边界（`node --import tsx/esm`）
 - DSH 不变量：fail-loud & adversarial verification boundary（不可靠空串前缀匹配、自我验证或无正本核对通过核心审计）
 - 触及面：门禁与验收合同（`checks/lib/gates/verdict-audit-core.ts`）
-- 授权：等人拍板（触及门禁与验收合同；按 P1 建卡待确认）
-- 批：none
+- 授权：用户 2026-12-13 直派系统性修复（本轮 goal；P0 与门禁触面一并放行）
+- 批：W7 — 批 Note：[2026-12-13-run-gate-total-boundary-single-source](../../../notes/implemented/bug-fix/2026-12-13-run-gate-total-boundary-single-source.md)
 
 ## 复现
 复现状态：稳定 — 纯引用 `[来源: evidence/e1.md]` + `preset: 'lead'` 批，以及 `finalText: null` 配凭空 claim，运行 `auditClaimVerdicts` 均返回 `problems: [], stats.covered: 1`
@@ -75,4 +75,15 @@ DSH 不变量：空结论文本不能靠 `String.includes('')` 判真；验证�
 - 负控/互补态：`required: false` 的老旧场豁免以及正常 `critic` child（带实质原句 claim 与完整 `final/vN.md`）保持 `problems: []`。
 
 ## 修复关联
-待排查确认并经用户拍板（涉及门禁合同）后安排修复。
+修复已进树（W7 批）：空壳 claim、非 critic 验证批、required 交付态缺终稿全部判红。去向：implemented — 批 Note [2026-12-13-run-gate-total-boundary-single-source](../../../notes/implemented/bug-fix/2026-12-13-run-gate-total-boundary-single-source.md)。
+
+## 修复落地（2026-12-13）
+
+```json fix-evidence
+{
+  "changes": ["checks/lib/gates/verdict-audit-core.ts", "tests/run/gates/verdict-audit.spec.ts", "tests/fixtures/guard-ledger/ledger.json"],
+  "red": { "command": "node_modules/.bin/vitest run --project spec tests/run/gates/verdict-audit.spec.ts -t 'BUG-808'（注入空串包含/只比 preset/final-missing 只警告）", "exit": 1 },
+  "green": { "command": "node_modules/.bin/vitest run --project spec tests/run/gates/verdict-audit.spec.ts -t 'BUG-808'", "exit": 0 },
+  "guard": { "path": "tests/run/gates/verdict-audit.spec.ts" }
+}
+```

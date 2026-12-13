@@ -10,6 +10,7 @@ import { deliveryGate } from '../../../checks/lib/gates/node-gate-delivery-gate.
 import { decisionsLines } from '../../../checks/lib/shared/node-gate-contracts.ts'
 import { hitl2RowGate } from '../../../checks/lib/shared/node-gate-session-gates.ts'
 import { bundle, sessions, newContractSession, PRE_CONTRACT_DATES, structuredAudit, withCompleteBundle } from './node-gate-helpers.ts'
+import { auditCriticalCount } from '../../../checks/lib/shared/node-gate-contracts.ts'
 
 const V = (name: string, date: string) => gateBundle(bundle(name), '', { versionDate: date }).gates.version
 const A = (name: string, date: string) => gateBundle(bundle(name), '', { auditDate: date }).gates.delivery
@@ -380,4 +381,16 @@ test('EXP-040 deliveryGate：review.md 写「无未决项」或 readiness.json �
   } finally {
     if (dirname(tempRoot) === tempBase && basename(tempRoot).startsWith('node-gate-esc-')) rmSync(tempRoot, { recursive: true, force: true })
   }
+})
+
+// 负例留证 2026-12-13：BUG-805——auditCriticalCount 的标题正则写死 `[a-z0-9_-]`，合法含点号
+// slug（`drt_gpt-5.2-eval`）被截成 `drt_gpt-5` → 误报 bundle 标识不符。红配方：把 `.` 从
+// `[a-z0-9._-]` 字符集删掉 → 本例 valid 变 false。
+test('BUG-805：auditCriticalCount 接受含点号的合法 bundle slug', () => {
+  const dotted = 'drt_gpt-5.2-eval'
+  assert.deepEqual(auditCriticalCount(structuredAudit(dotted), dotted), { valid: true, count: 0 })
+  assert.deepEqual(auditCriticalCount(structuredAudit(dotted), 'drt_other'), {
+    valid: false,
+    reason: `audit.md 报告 bundle 标识与目录不符（标题 ${dotted}；目录 drt_other）`,
+  })
 })

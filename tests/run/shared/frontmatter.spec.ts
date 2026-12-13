@@ -25,7 +25,7 @@ test('重复键后者覆盖（键值表不是多值容器）', () => {
   assert.deepEqual(fm, { k: 'second' })
 })
 
-test('只认单行标量：列表项/缩进子行/注释行被忽略，但"裸键"按空串值收下', () => {
+test('认单行标量与缩进块列表：顶层列表项/缩进子行/注释行不伪造值，"裸键"按空串值收下', () => {
   const { fm } = splitFm('---\nvalid: v\n- 列表项\nnested:\n  child: c\n  \n# 注释\n---\nbody\n')
   assert.deepEqual(fm, { valid: 'v', nested: '' })
 })
@@ -62,4 +62,27 @@ test('PBT + yaml 外部解析器差分：单行标量键/值集合在 splitFront
     ),
     { numRuns: 50 },
   )
+})
+
+// 负例留证 2026-12-13：BUG-807——旧 splitFrontmatter 只解析同行 `key: value`，标准 YAML
+// `supports:\n  - T1\n  - T2` 的 supports 被写成空串，下游 evidence-audit 判缺字段。
+// 红配方：删掉缩进 `- item` 归属分支 → 下方 blockList.supports 变空串。
+test('BUG-807：多行 YAML 块列表折叠为逗号标量；单行/空列表语义不变', () => {
+  const block = splitFm([
+    '---',
+    'source_url: https://example.com',
+    'quality: A',
+    'supports:',
+    '  - T1',
+    '  - T2',
+    'lens: factual',
+    '---',
+    'body',
+    '',
+  ].join('\n'))
+  assert.equal(block.fm?.supports, 'T1, T2')
+  assert.equal(block.fm?.quality, 'A')
+  assert.equal(splitFm(['---', 'supports: T1, T2', '---', ''].join('\n')).fm?.supports, 'T1, T2', '单行标量保持原样')
+  assert.equal(splitFm(['---', 'supports:', '---', ''].join('\n')).fm?.supports, '', '空列表仍为空串')
+  assert.equal(splitFm(['---', 'valid: v', '- top-level item', '---', ''].join('\n')).fm?.valid, 'v', '顶层列表项不得拼到旧键')
 })

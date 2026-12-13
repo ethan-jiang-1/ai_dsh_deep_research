@@ -11,7 +11,7 @@
 
 ## 活跃列表
 
-（2026-12-13 第七轮探索批：`BUG-789`–`BUG-812` 共 24 张 P0/P1；W1–W6 已收 789/790/791/792/793/794/800/811/812，其余按 W7–W13 波次修复中——覆盖 Stored XSS、V4 标题落盘、路径守卫、隔离索引门禁、`fetch-fallback` 外泄、客户端状态机与 `run-gates`/`channel`/仓库门禁。）
+（2026-12-13 第七轮探索批：`BUG-789`–`BUG-812` 共 24 张 P0/P1；W1–W7 已收 789–794/800/805–812，其余（P1 客户端与通道面）按 W8–W13 波次修复中——覆盖 Stored XSS、V4 标题落盘、路径守卫、隔离索引门禁、`fetch-fallback` 外泄、客户端状态机与 `run-gates`/`channel`/仓库门禁。）
 
 - [BUG-795](BUG-795-watch-method-mutations-skips-reconnect-and-deadlocks-after-stream-end.md)（P1 — `watchMethodLibraryMutations` 跳过 `history` 重放且流结束未清 `followed` 死锁）
 - [BUG-796](BUG-796-final-tab-dedupe-collides-on-parent-drt-substring.md)（P1 — `duplicateFinalTabIds` `indexOf('drt_')` 误撞父目录子串互关页签）
@@ -22,10 +22,6 @@
 - [BUG-802](BUG-802-startup-settings-clobbers-saved-on-env-override-and-misses-tilde.md)（P1 — `startup/boot` env 覆盖覆写持久设置且 `settings` 未展开 `~/`）
 - [BUG-803](BUG-803-health-wipes-error-on-interrupted-turn-and-research-turn-ignores-v4-result-and-delete.md)（P1 — `health` 清空中断回合错误且 `research-turn` 漏认 v4 错误与误发删除里程碑）
 - [BUG-804](BUG-804-multi-file-apply-patch-triggers-false-reopened-and-drops-second-bundle.md)（P1 — 跨 bundle 多文件 `apply_patch` 误判 `reopenedAt` 并丢弃第二 bundle）
-- [BUG-805](BUG-805-node-gates-reject-dotted-slug-and-hitl-ask-gate-misses-apply-patch-or-cross-session.md)（P1 — `auditCriticalCount` 拒点号 slug 且 `hitlAskGate` 漏 `apply_patch` 与串场劫持）
-- [BUG-806](BUG-806-protocol-audit-crashes-on-missing-method-and-skips-tampered-fields-or-blank-quality.md)（P1 — `protocol-audit` 缺 `method` 崩溃且有 sha 时放行篡改 `fields` 与空 `quality`）
-- [BUG-807](BUG-807-schema-scan-fails-delivered-quick-factual-and-frontmatter-drops-yaml-list.md)（P1 — `schema-scan` 误红已交付 `quick_factual` 且 `splitFrontmatter` 截断 YAML 块列表）
-- [BUG-808](BUG-808-verdict-audit-accepts-citation-only-claim-non-critic-preset-and-missing-final.md)（P1 — `verdict-audit` 放行纯引用空壳 claim、非 `critic` 验证批与缺失终稿）
 - [BUG-809](BUG-809-defaults-command-skips-dangling-symlink-and-doctor-credentials-false-green.md)（P1 — `/research-defaults` 漏检悬空 symlink 且 `doctor` 对空白键与 `workspace/.env` 假绿）
 - [BUG-810](BUG-810-llm-socket-isolation-misses-request-lowercase-method-and-spaced-root.md)（P1 — `llm-socket-isolation` 漏 `Request`、小写 `post` 与含空格仓路径退回全局池）
 
@@ -35,6 +31,10 @@
 
 ## 最近归档
 
+- 2026-12-13：[BUG-805](../_archived/fixed_bugs/BUG-805-node-gates-reject-dotted-slug-and-hitl-ask-gate-misses-apply-patch-or-cross-session.md)（P1 — 点号 slug 与 HITL writer 结构化路径）
+- 2026-12-13：[BUG-806](../_archived/fixed_bugs/BUG-806-protocol-audit-crashes-on-missing-method-and-skips-tampered-fields-or-blank-quality.md)（P1 — method 缺失、哈希下明文、空白评级与 deviations 边界）
+- 2026-12-13：[BUG-807](../_archived/fixed_bugs/BUG-807-schema-scan-fails-delivered-quick-factual-and-frontmatter-drops-yaml-list.md)（P1 — quick_factual 交付豁免贯穿 + YAML 块列表）
+- 2026-12-13：[BUG-808](../_archived/fixed_bugs/BUG-808-verdict-audit-accepts-citation-only-claim-non-critic-preset-and-missing-final.md)（P1 — 空壳 claim、非 critic 验证批、交付态缺终稿）
 - 2026-12-13：[BUG-789](../_archived/fixed_bugs/BUG-789-research-final-blob-window-open-xss.md)（P0 — 终稿 HTML 删除同源 blob 开窗，改 `<a download>` + sandbox iframe）
 - 2026-12-13：[BUG-794](../_archived/fixed_bugs/BUG-794-fetch-fallback-exfiltrates-non-public-urls-to-api.md)（P0 — 回退外发前校验 URL 主机名与 DNS 全部 IP，非公网目标绝不出站）
 - 2026-12-13：[BUG-790](../_archived/fixed_bugs/BUG-790-fallback-session-title-breaks-v4-relationships.md)（P0 — fallback title 引用真实 user/message seq，V4 restore 可恢复）
