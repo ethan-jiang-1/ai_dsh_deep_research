@@ -37,7 +37,7 @@ import { authenticate, bootWeb, makeRpc } from '../lib/shared/web-harness.ts'
 import { readSessionEvents, resolveSessionLog } from '../lib/shared/session-log.ts'
 import { assertVendorArtifacts, ARTIFACT_REMEDY } from '../lib/harness/vendor-artifacts.ts'
 import type { ChromiumLauncher } from '../lib/harness/playwright.ts'
-import { SMOKE_LOCALE, attachConsoleTripwire, launchChromium, loadChromium } from '../lib/harness/playwright.ts'
+import { SMOKE_LOCALE, attachConsoleTripwire, isBrowserPrerequisiteError, launchChromium, loadChromium } from '../lib/harness/playwright.ts'
 import type { NavPage } from '../lib/shared/web-ui-nav.ts'
 import { openSessionById, TAB_TEXT } from '../lib/shared/web-ui-nav.ts'
 import { foldHitlPending } from '../../packages/deep-research-pack/src/lib/events/hitl-fold.ts'
@@ -117,6 +117,18 @@ const rpc = makeRpc({
   },
 })
 
+let browser: HitlBrowser | null = null
+try {
+  const chromium: ChromiumLauncher<HitlBrowser> = await loadChromium(ROOT)
+  browser = await launchChromium(chromium)
+} catch (error) {
+  if (isBrowserPrerequisiteError(error)) {
+    console.error(`client-hitl.entry: NOT-RUN — ${error.message}`)
+    process.exit(2)
+  }
+  throw error
+}
+
 // ── boot web（源码域 overlay；真模型档 env）──
 const bin = join(ROOT, 'vendor', 'dsh', 'apps', 'cli', 'src', 'bin.ts')
 // 启停与横幅等待正本 = lib/web-harness.bootWeb（原值：**非组长** detached:false、overlay 通道、
@@ -147,6 +159,7 @@ const logEvents = (f: string | null) => {
   return readSessionEvents(f).events
 }
 
+let prerequisiteMissing = false
 try {
   const { token } = booted
   const base = `http://127.0.0.1:${PORT}`
@@ -191,9 +204,8 @@ try {
   step(askFired, '盘侧：末位回合事件 = 未答的 ask_user_question（真模型真实调用 + 挂起态）', autoTitle)
 
   // ⓪ 浏览器就位 + 关测试须知模态（全屏 _mask_ 不关则一切点击超时）。
-  const chromium: ChromiumLauncher<HitlBrowser> = await loadChromium(ROOT)
-  const browser = await launchChromium(chromium)
-  const page = await browser.newPage({ locale: SMOKE_LOCALE, viewport: { width: 1600, height: 1000 } })
+  const activeBrowser = browser
+  const page = await activeBrowser.newPage({ locale: SMOKE_LOCALE, viewport: { width: 1600, height: 1000 } })
   const pageErrors: string[] = []
   const tripwire = attachConsoleTripwire(page)
   page.on('pageerror', (err: unknown) => { pageErrors.push(String(err)) })
@@ -330,18 +342,28 @@ try {
       step(false, '⑤a 收起控件不在场（无法验证 fix① 的折叠→自动展开链）')
     }
   }
-  await browser.close()
+  await activeBrowser.close()
+  browser = null
 } catch (error) {
-  failures.push(`异常: ${error instanceof Error ? error.message : String(error)}`)
-  console.error(`  FAIL 异常: ${error instanceof Error ? error.message : String(error)}`)
-  console.error(`  （web 进程输出尾部）\n${webTail()}`)
+  if (isBrowserPrerequisiteError(error)) {
+    prerequisiteMissing = true
+    console.error(`client-hitl.entry: NOT-RUN — ${error.message}`)
+  } else {
+    failures.push(`异常: ${error instanceof Error ? error.message : String(error)}`)
+    console.error(`  FAIL 异常: ${error instanceof Error ? error.message : String(error)}`)
+    console.error(`  （web 进程输出尾部）\n${webTail()}`)
+  }
 } finally {
+  if (browser !== null) await browser.close().catch(() => {})
   child.kill('SIGTERM')
   await sleep(300)
 }
 
 if (failures.length > 0) console.error(`（web 进程输出尾部）\n${webTail()}`)
-console.log(failures.length === 0
-  ? '\nclient-hitl.entry: ALL PASS（活标题触发实证：HITL 挂起 → chip + 横幅翻转）'
-  : `\nclient-hitl.entry: ${failures.length} FAILURE(S)\n${failures.join('\n')}`)
+console.log(prerequisiteMissing
+  ? '\nclient-hitl.entry: NOT-RUN（缺少 Playwright/Chromium，未跑 ≠ 通过）'
+  : failures.length === 0
+    ? '\nclient-hitl.entry: ALL PASS（活标题触发实证：HITL 挂起 → chip + 横幅翻转）'
+    : `\nclient-hitl.entry: ${failures.length} FAILURE(S)\n${failures.join('\n')}`)
+if (prerequisiteMissing && failures.length === 0) process.exit(2)
 process.exit(failures.length === 0 ? 0 : 1)

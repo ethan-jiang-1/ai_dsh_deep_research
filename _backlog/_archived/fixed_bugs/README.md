@@ -6,8 +6,9 @@
 
 | Bug | 标题 | 修复 commit | 日期 |
 |---|---|---|---|
-| [BUG-786](BUG-786-protocol-audit-skips-method-library-check-when-sha256-is-null.md) | `protocol-audit` 对 `kind=library`（含 `sha256=null`）核对库条目与四字段，非 `library` 禁带库字段 | （Wave 5 静默区与协议门禁） | 2026-12-13 |
-| [BUG-779](BUG-779-goal-a-quick-factual-readback-fails-silent-zone-audit.md) | `silent-zone-core` 增加 `quick_factual` 派工前单条有界约束回读豁免并钉住五重负控 | （Wave 5 静默区与协议门禁） | 2026-12-13 |
+| [BUG-788](BUG-788-browser-entries-exit-1-instead-of-2-when-chromium-missing.md) | `playwright.ts` `BrowserPrerequisiteError` + 全浏览器入口缺 Chromium 统一 `NOT-RUN` exit 2 | （Wave 6 入口契约） | 2026-12-13 |
+| [BUG-786](BUG-786-protocol-audit-skips-method-library-check-when-sha256-is-null.md) | `protocol-audit` 对 `kind=library`（含 `sha256=null`）核对库条目与四字段，非 `library` 禁带库字段 | `07515efb` | 2026-12-13 |
+| [BUG-779](BUG-779-goal-a-quick-factual-readback-fails-silent-zone-audit.md) | `silent-zone-core` 增加 `quick_factual` 派工前单条有界约束回读豁免并钉住五重负控 | `07515efb` | 2026-12-13 |
 | [BUG-787](BUG-787-lead-method-library-tools-missing-client-toolview-and-i18n.md) | `keys.ts`/`apply.ts`/`MethodLibraryToolCard` 接入 3 枚 Lead 工具卡 + 英文 `presentCall` | `d8fac807` | 2026-12-13 |
 | [BUG-783](BUG-783-method-library-tool-lead-mode-deadlocks-without-session-projections.md) | `method-library-tool` 顶层 `inject` 收窄 `['tools']`，避免 headless `lead` 死锁 | `d8fac807` | 2026-12-13 |
 | [BUG-782](BUG-782-official-method-guide-demo-heading-violates-library-syntax.md) | 示范方法名与 `method-library-guide.md` / locale 同源规范化为无括号名 | `d8fac807` | 2026-12-13 |

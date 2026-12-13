@@ -12,7 +12,7 @@ import type { Readable } from 'node:stream'
 import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { loadChromium, launchChromium, attachConsoleTripwire } from '../lib/harness/playwright.ts'
+import { loadChromium, launchChromium, attachConsoleTripwire, isBrowserPrerequisiteError } from '../lib/harness/playwright.ts'
 import { reclaimPort, listenersOn } from '../lib/harness/port-reclaim.ts'
 import { scrubbedEnv } from '../lib/shared/env.ts'
 import { readSessionText } from '../lib/shared/session-log.ts'
@@ -173,6 +173,7 @@ function firstSessionHeader(home: string): SessionHeader | null {
 }
 
 let child: ChildProcessByStdio<null, Readable, Readable> | null = null
+let browser: BootBrowser | null = null
 let exitCode = 0
 try {
   rmSync(TEMP_ROOT, { recursive: true, force: true })
@@ -181,6 +182,7 @@ try {
   }
   const existing = listenersOn(PORT)
   if (existing !== null && existing.length > 0) notRun(`端口 ${PORT} 已被占用（pid ${existing.join(',')}）；换 PRODUCT_BOOT_PORT`)
+  browser = await launchChromium<BootBrowser>(await loadChromium(ROOT))
   const sandbox = makeSandbox()
   const setup = runSetup(sandbox)
   if (setup.status !== 0) {
@@ -224,7 +226,6 @@ try {
   })
   check('Web URL 出现', true)
 
-  const browser = await launchChromium<BootBrowser>(await loadChromium(ROOT))
   let body = ''
   let heroCheck: { ok: boolean; detail: string } = { ok: false, detail: 'not-checked' }
   const pageErrors: string[] = []
@@ -281,10 +282,16 @@ try {
     console.log('\nproduct-boot.entry: GREEN（注册 → 首屏 Lead Session，cwd = 工作区）')
   }
 } catch (error) {
-  console.error(`product-boot.entry: RED — ${error instanceof Error ? error.message : String(error)}`)
-  console.error(`  现场保留 = ${TEMP_ROOT}`)
-  exitCode = 1
+  if (isBrowserPrerequisiteError(error)) {
+    console.error(`product-boot.entry: NOT-RUN — ${error.message}`)
+    exitCode = 2
+  } else {
+    console.error(`product-boot.entry: RED — ${error instanceof Error ? error.message : String(error)}`)
+    console.error(`  现场保留 = ${TEMP_ROOT}`)
+    exitCode = 1
+  }
 } finally {
+  if (browser !== null) await browser.close().catch(() => {})
   const startedChild = child
   if (startedChild !== null) {
     try { if (startedChild.pid !== undefined) process.kill(-startedChild.pid, 'SIGTERM'); else startedChild.kill('SIGTERM') } catch { /* already gone */ }
@@ -300,6 +307,6 @@ try {
     console.error(`product-boot.entry: ${leak}`)
     exitCode = 1
   }
-  if (exitCode === 0) rmSync(TEMP_ROOT, { recursive: true, force: true })
+  if (exitCode === 0 || exitCode === 2) rmSync(TEMP_ROOT, { recursive: true, force: true })
 }
 process.exit(exitCode)

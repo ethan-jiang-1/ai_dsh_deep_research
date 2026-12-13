@@ -24,7 +24,7 @@ import { compareWorkspaceTrees, isolatedCwd, prepareIsolatedCwd, readExpectedTre
 import { captureReadyOf, compareLoopSpine, compareReplayRequests, compareReplaySettlements, unjudgedInjectionKinds, unexpectedInjectionKinds, sentinelInAssistantText, turnCompleted } from '../lib/shared/replay-request.ts'
 import { PIN_FILES, pinEvents, pinLog, restoreEvents, serializeEvents, serializeSystemPin, serializeToolsPin } from '../lib/shared/replay-pins.ts'
 import { positionRoots, projectLog } from '../lib/shared/replay-project.ts'
-import { SMOKE_LOCALE, attachConsoleTripwire, loadChromium, launchChromium } from '../lib/harness/playwright.ts'
+import { SMOKE_LOCALE, attachConsoleTripwire, isBrowserPrerequisiteError, loadChromium, launchChromium } from '../lib/harness/playwright.ts'
 import { dismissPreviewNotice, openSessionById } from '../lib/shared/web-ui-nav.ts'
 import { profileLayerIssues, runtimeVersionOf } from '../lib/shared/profile-health.ts'
 import { acquireRunLock, releaseRunLock } from '../lib/harness/run-lock.ts'
@@ -227,6 +227,7 @@ const diffExcerpt = (a: string, b: string): string => {
 };
 
 const failures: string[] = []
+let prerequisiteMissing = false
 const step = (ok: boolean, label: string, info = '') => {
   console.log(`  ${ok ? 'PASS' : 'FAIL'} ${label}${info ? `（${info}）` : ''}`)
   if (!ok) failures.push(label)
@@ -701,7 +702,12 @@ for (const { face, scene } of SCENES) {
       }
       }
     } catch (error) {
-      failures.push(`[${face}/${sc.id}] ${errorMessageOf(error)}`)
+      if (isBrowserPrerequisiteError(error)) {
+        prerequisiteMissing = true
+        console.error(`snapshot-replay.entry: [${face}/${sc.id}] NOT-RUN — ${errorMessageOf(error)}`)
+      } else {
+        failures.push(`[${face}/${sc.id}] ${errorMessageOf(error)}`)
+      }
   } finally {
       cleanup()
   }
@@ -710,6 +716,8 @@ for (const { face, scene } of SCENES) {
 
 const ranCount = SCENES.reduce((n, { scene }) => n + scene.cases.length, 0)
 console.log(failures.length === 0
-  ? `\nsnapshot-replay.entry: ALL PASS（${ranCount} 场景 A 回放通路 + B 组装请求 diff + 声明的渲染金标准${UPDATE_EXPECTED ? '——金标准已重写待人审' : ''}）`
+  ? prerequisiteMissing
+    ? `\nsnapshot-replay.entry: NOT-RUN（缺少 Playwright/Chromium，未完成真浏览器 C 层——未跑 ≠ 通过）`
+    : `\nsnapshot-replay.entry: ALL PASS（${ranCount} 场景 A 回放通路 + B 组装请求 diff + 声明的渲染金标准${UPDATE_EXPECTED ? '——金标准已重写待人审' : ''}）`
   : `\nsnapshot-replay.entry: ${failures.length} FAILURE(S)\n${failures.join('\n')}`)
-process.exit(failures.length === 0 ? 0 : 1)
+process.exit(failures.length > 0 ? 1 : prerequisiteMissing ? 2 : 0)

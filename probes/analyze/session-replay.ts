@@ -34,7 +34,7 @@ import { fileURLToPath } from 'node:url'
 import { scrubbedEnv } from '../../checks/lib/shared/env.ts'
 import { assertVendorArtifacts, ARTIFACT_REMEDY } from '../../checks/lib/harness/vendor-artifacts.ts'
 import { authenticate, bootWeb, makeRpc } from '../../checks/lib/shared/web-harness.ts'
-import { launchChromium, loadChromium } from '../../checks/lib/harness/playwright.ts'
+import { isBrowserPrerequisiteError, launchChromium, loadChromium } from '../../checks/lib/harness/playwright.ts'
 import type { ChromiumLauncher } from '../../checks/lib/harness/playwright.ts'
 import { openSessionById } from '../../checks/lib/shared/web-ui-nav.ts'
 import type { NavPage } from '../../checks/lib/shared/web-ui-nav.ts'
@@ -266,8 +266,13 @@ try {
   }
   for (const line of summary) console.log(line)
 } catch (error) {
-  exitCode = 1
-  console.error(`session-replay: 运行期失败——${detailOf(error)}`)
+  if (isBrowserPrerequisiteError(error)) {
+    exitCode = 2
+    console.error(`session-replay: NOT-RUN — ${detailOf(error)}`)
+  } else {
+    exitCode = 1
+    console.error(`session-replay: 运行期失败——${detailOf(error)}`)
+  }
 } finally {
   if (browser !== undefined) await browser.close().catch(() => {})
   if (child !== undefined) {

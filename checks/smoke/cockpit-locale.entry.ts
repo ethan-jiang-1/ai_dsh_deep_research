@@ -19,7 +19,7 @@ import { scrubbedEnv } from '../lib/shared/env.ts'
 import { pickFreePort, reclaimPort } from '../lib/harness/port-reclaim.ts'
 import { bootOnFreePort, type PortRetryInfo } from '../lib/shared/boot-port.ts'
 import { authenticate, bootWeb } from '../lib/shared/web-harness.ts'
-import { loadChromium, launchChromium, SMOKE_LOCALE, attachConsoleTripwire } from '../lib/harness/playwright.ts'
+import { loadChromium, launchChromium, isBrowserPrerequisiteError, SMOKE_LOCALE, attachConsoleTripwire } from '../lib/harness/playwright.ts'
 import type { ChromiumLauncher } from '../lib/harness/playwright.ts'
 import { dismissPreviewNotice, openSessionById } from '../lib/shared/web-ui-nav.ts'
 import { requireVendorArtifacts } from '../lib/harness/vendor-artifacts.ts'
@@ -260,7 +260,12 @@ async function main(): Promise<void> {
   let port = 0
   let booted: Awaited<ReturnType<typeof bootWeb>> | null = null
   let browser: CockpitBrowser | null = null
+  let prerequisiteMissing = false
+  let portUnavailable = false
   try {
+    const chromiumApi: ChromiumLauncher<CockpitBrowser> = await loadChromium(ROOT)
+    const activeBrowser = await launchChromium(chromiumApi)
+    browser = activeBrowser
     try {
       const allocated = await bootOnFreePort({
         pick: pickFreePort,
@@ -272,14 +277,11 @@ async function main(): Promise<void> {
       booted = allocated.value
     } catch (error) {
       const msg = error instanceof Error ? error.message : String(error)
-      if (/找不到空闲端口/.test(msg)) { console.error('cockpit-locale: 无空闲端口'); process.exit(2) }
+      if (/找不到空闲端口/.test(msg)) { console.error('cockpit-locale: 无空闲端口'); portUnavailable = true; return }
       throw error
     }
     const base = `http://127.0.0.1:${port}`
     await authenticate(base, booted.token)
-    const chromiumApi: ChromiumLauncher<CockpitBrowser> = await loadChromium(ROOT)
-    const activeBrowser = await launchChromium(chromiumApi)
-    browser = activeBrowser
     const activeServer = booted
     const evidenceFiles = () => existsSync(evidenceDir) ? readdirSync(evidenceDir).filter(n => n.endsWith('.md')) : []
     const backupEvidence = () => {
@@ -350,14 +352,23 @@ async function main(): Promise<void> {
         check('S30 无未捕获 pageerror 与四重 console.warn 绊线', page._pageErrors.length === 0 && (page._tripwire?.warnings.length ?? 0) === 0, [...page._pageErrors, ...(page._tripwire?.warnings ?? [])].join(' | ').slice(0, 200))
       } finally { await page.context().close().catch(() => {}) }
     }
+  } catch (error) {
+    if (isBrowserPrerequisiteError(error)) {
+      prerequisiteMissing = true
+      console.error(`cockpit-locale: NOT-RUN — ${error.message}`)
+    } else {
+      throw error
+    }
   } finally {
     await browser?.close().catch(() => {})
     booted?.child.kill()
     if (port > 0) await reclaimPort(port).catch(() => {})
     const failed = results.filter(r => !r.ok)
-    console.log(`\ncockpit-locale: ${results.length - failed.length}/${results.length} PASS`)
-    for (const f of failed) console.log(`  FAIL  ${f.id}`)
-    process.exitCode = failed.length === 0 ? 0 : 1
+    if (!prerequisiteMissing && !portUnavailable) {
+      console.log(`\ncockpit-locale: ${results.length - failed.length}/${results.length} PASS`)
+      for (const f of failed) console.log(`  FAIL  ${f.id}`)
+    }
+    process.exitCode = prerequisiteMissing || portUnavailable ? 2 : failed.length === 0 ? 0 : 1
   }
 }
 

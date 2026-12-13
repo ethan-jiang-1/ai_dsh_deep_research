@@ -5106,6 +5106,14 @@
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "把 checkMethodLibrary 退回 `if (!method.library_fields_sha256) return []` → BUG-289/307/786 用例全红"
+    },
+    {
+      "id": "BUG-788",
+      "mechanism": "playwright.ts 定义 BrowserPrerequisiteError / isBrowserPrerequisiteError 供 loadChromium 与 launchChromium 识别缺失 playwright/Chromium；五条浏览器 smoke 入口与 sibling session-replay 统一早退或捕获后清理子进程与端口并 exit 2，cli-exit.e2e 锁真进程退出码",
+      "guard": "tests/run/harness/browser-cache.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "去掉 BrowserPrerequisiteError 或让 loadChromium / launchChromium 改回 throw new Error(...) → BUG-788 用例与 cli-exit.e2e 红"
     }
   ]
 }

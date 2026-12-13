@@ -12,6 +12,8 @@
 //   run-lane 无匹配条目            → 2，且消息含 --all / --list（修正入口）
 //   run-lane 全 SKIP（无 DSH_HOME）→ 2（未跑 ≠ 通过）
 import { spawnSync } from 'node:child_process'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -55,6 +57,23 @@ const noHome = { ...process.env }
 delete noHome.DSH_HOME
 run('run-lane 全 SKIP（未跑 ≠ 通过）', ['checks/test/run-lane.ts', 'entry', '--all', '--only', 'workspace-isolation'],
   { env: noHome, expect: 2, check: out => (/PASS 0 \/ FAIL 0 \/ SKIP 1/.test(out) ? null : '汇总行与退出码不同源（期望 PASS 0 / FAIL 0 / SKIP 1）') })
+
+const emptyBrowsers = mkdtempSync(join(tmpdir(), 'cli-exit-pw-'))
+try {
+  const missingPwEnv = { ...process.env, PLAYWRIGHT_BROWSERS_PATH: emptyBrowsers, DSH_CLIENT_LOAD_ALLOW_UNHEALTHY: '1' }
+  run('cockpit-locale 缺 Chromium → exit 2（BUG-788）', ['checks/smoke/cockpit-locale.entry.ts'], {
+    env: missingPwEnv,
+    expect: 2,
+    check: out => (/NOT-RUN/.test(out) && /Chromium|playwright/i.test(out) ? null : '缺少 Chromium 未打印 NOT-RUN / 安装提示'),
+  })
+  run('client-load 缺 Chromium → exit 2（BUG-788）', ['checks/smoke/client-load.entry.ts'], {
+    env: missingPwEnv,
+    expect: 2,
+    check: out => (/NOT-RUN/.test(out) && /Chromium|playwright/i.test(out) ? null : '缺少 Chromium 未打印 NOT-RUN / 安装提示'),
+  })
+} finally {
+  rmSync(emptyBrowsers, { recursive: true, force: true })
+}
 
 if (failures.length > 0) {
   console.error(`cli-exit: ${failures.length} 条失败\n\n${failures.join('\n\n')}`)

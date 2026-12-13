@@ -72,6 +72,27 @@ const isChromiumModule = (value: unknown): value is ChromiumModule => {
   return chromium !== null && typeof chromium === 'object' && 'launch' in chromium && typeof chromium.launch === 'function'
 }
 
+export const BROWSER_PREREQUISITE_ERROR_CODE = 'BROWSER_PREREQUISITE_MISSING' as const
+
+/** Playwright / Chromium 前置缺失错误：供浏览器入口识别后干净退出码 2（NOT-RUN），不得误报断言红（BUG-788）。 */
+export class BrowserPrerequisiteError extends Error {
+  readonly code = BROWSER_PREREQUISITE_ERROR_CODE
+
+  constructor(message: string) {
+    super(message)
+    this.name = 'BrowserPrerequisiteError'
+  }
+}
+
+export function isBrowserPrerequisiteError(error: unknown): error is BrowserPrerequisiteError {
+  if (error instanceof BrowserPrerequisiteError) return true
+  return typeof error === 'object'
+    && error !== null
+    && 'code' in error
+    && error.code === BROWSER_PREREQUISITE_ERROR_CODE
+}
+
+const MISSING_BROWSER_RE = /Executable doesn't exist|Please run the following command to download new browsers/i
 const CHROMIUM_INSTALL_HINT = 'Chromium 未安装：先 `pnpm exec playwright install chromium`，或设置 `PLAYWRIGHT_BROWSERS_PATH` 指向已有缓存（guides/dev-loop §2）'
 
 /**
@@ -92,15 +113,15 @@ export async function loadChromium(root: string): Promise<ChromiumLauncher<never
     const mod: unknown = await import(pathToFileURL(candidate).href)
     if (isChromiumModule(mod)) return mod.chromium
   }
-  throw new Error('找不到 playwright（先 `pnpm install`，guides/dev-loop §2）')
+  throw new BrowserPrerequisiteError('找不到 playwright（先 `pnpm install`，guides/dev-loop §2）')
 }
 
-/** 启动 chromium：默认解析失败（缓存里没有期望版本）时，回退缓存里最新一份可执行文件。 */
+/** 启动 chromium：默认解析失败（缓存里没有期望版本）时，回退缓存里最新一份可执行文件；全缺失时抛 BrowserPrerequisiteError。 */
 export async function launchChromium<TBrowser>(chromiumApi: ChromiumLauncher<TBrowser>): Promise<TBrowser> {
   try {
     return await chromiumApi.launch()
   } catch (error) {
-    if (!String(error).includes("Executable doesn't exist")) throw error
+    if (!MISSING_BROWSER_RE.test(String(error))) throw error
     const caches = browserCacheDirs().filter(dir => existsSync(dir))
     for (const cache of caches) {
       const roots = sortVersionsDesc(readdirSync(cache)
@@ -110,7 +131,7 @@ export async function launchChromium<TBrowser>(chromiumApi: ChromiumLauncher<TBr
         if (executable !== undefined) return await chromiumApi.launch({ executablePath: executable })
       }
     }
-    throw new Error(`${CHROMIUM_INSTALL_HINT}。原始错误：${String(error)}`)
+    throw new BrowserPrerequisiteError(`${CHROMIUM_INSTALL_HINT}。原始错误：${String(error)}`)
   }
 }
 

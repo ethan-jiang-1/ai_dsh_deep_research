@@ -3219,7 +3219,7 @@
       "class": "unit-pure",
       "cost": "fast-inproc",
       "uniqueClaim": "browser-cache — 浏览器缓存目录判据（2026-11-03 CI 实测：Linux 上只认 macOS 路径，",
-      "oracleType": "self-referential",
+      "oracleType": "structured",
       "sunset": "随被测模块删除"
     },
     {

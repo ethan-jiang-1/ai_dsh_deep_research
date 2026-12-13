@@ -65,7 +65,7 @@
 | harness | `checks/lib/harness/gates-cases` | `tests/checks/harness/verify-gates.test.ts`<br>`tests/checks/shared/doc-surface-shapes.test.ts` |
 | harness | `checks/lib/harness/gates-cli` | `tests/run/harness/gates-cli.spec.ts` |
 | harness | `checks/lib/harness/host-health` | `tests/run/harness/host-health.spec.ts` |
-| harness | `checks/lib/harness/playwright` | — |
+| harness | `checks/lib/harness/playwright` | `tests/run/harness/browser-cache.spec.ts` |
 | harness | `checks/lib/harness/port-reclaim` | — |
 | harness | `checks/lib/harness/port-reclaim-policy` | `tests/checks/harness/probe-port-policy.test.ts`<br>`tests/run/harness/port-reclaim.spec.ts` |
 | harness | `checks/lib/harness/replay-network-offline` | — |

@@ -16,7 +16,7 @@ import { bootOnFreePort } from '../lib/shared/boot-port.ts'
 import { parsePort } from '../lib/shared/port.ts'
 import { authenticate, bootWeb, makeRpc } from '../lib/shared/web-harness.ts'
 import { assertVendorArtifacts, ARTIFACT_REMEDY } from '../lib/harness/vendor-artifacts.ts'
-import { SMOKE_LOCALE, attachConsoleTripwire, launchChromium, loadChromium, pinBrowserClock } from '../lib/harness/playwright.ts'
+import { SMOKE_LOCALE, attachConsoleTripwire, isBrowserPrerequisiteError, launchChromium, loadChromium, pinBrowserClock } from '../lib/harness/playwright.ts'
 import { clientHistoryWindow, projectKey, readSessionEvents, researchWorkspaceGroup } from '../lib/shared/session-log.ts'
 import { availableMemoryMBFromMeminfo, availableMemoryMBFromVmStat, classifyHostHealth, HOST_HEALTH_HINT, isHostUnhealthyVerdict, shouldSkipClientLoadStartup } from '../lib/harness/host-health.ts'
 import type { HostHealthMetrics, HostHealthVerdict } from '../lib/harness/host-health.ts'
@@ -287,20 +287,6 @@ async function boot(port: number) {
   }
 }
 
-if (!acquireRunLock({ lockDir: LOCK_DIR, onBusy: (pid) => { console.error(`client-load.entry: 运行锁占用（pid=${pid}）`); process.exit(2) } })) process.exit(2)
-process.on('exit', () => releaseRunLock(LOCK_DIR))
-
-let child: Awaited<ReturnType<typeof boot>>['child']
-let token: string
-try {
-  const booted = await bootOnFreePort({ explicitPort: EXPLICIT_PORT, pick: pickFreePort, boot, onRetry: ({ port, attempt, attempts }) => { console.error(`client-load.entry: 端口 ${port} 被抢占，重选（${attempt}/${attempts}）`) } })
-  PORT = booted.port
-  ;({ child, token } = booted.value)
-} catch (error) { releaseRunLock(LOCK_DIR); throw error }
-
-/** 通道子进程此刻是否仍存活（每次调用重读——wait 之后必须复查，不复用旧收窄结果）。 */
-const stillAlive = (): boolean => child.exitCode === null && child.signalCode === null
-
 const failures: string[] = []
 const skipped: string[] = []
 let lastStep = ''
@@ -317,6 +303,39 @@ let lastHostHealth: (HostHealthVerdict & HostHealthMetrics) | null = null
 const writeLatest = (status: string, dir: string | null = null): void => {
   try { mkdirSync(dirname(LATEST), { recursive: true }); writeFileSync(LATEST, JSON.stringify({ at: new Date().toISOString(), status, dir, failures: failures.slice(0, 8), skipped: skipped.slice(0, 8) }, null, 2)) } catch { /* ignore */ }
 }
+
+if (!acquireRunLock({ lockDir: LOCK_DIR, onBusy: (pid) => { console.error(`client-load.entry: 运行锁占用（pid=${pid}）`); process.exit(2) } })) process.exit(2)
+process.on('exit', () => releaseRunLock(LOCK_DIR))
+
+// 先核对 Chromium 可用性，缺失时直接 exit 2（NOT-RUN），不必白起一整套 DSH Web（BUG-788）。
+let preBrowser: ClientLoadBrowser | null = null
+try {
+  const chromiumApi: ChromiumLauncher<ClientLoadBrowser> = await loadChromium(ROOT)
+  preBrowser = await launchChromium(chromiumApi)
+} catch (error) {
+  releaseRunLock(LOCK_DIR)
+  if (isBrowserPrerequisiteError(error)) {
+    writeLatest('NOT-RUN')
+    console.error(`client-load.entry: NOT-RUN — ${error.message}`)
+    process.exit(2)
+  }
+  throw error
+}
+
+let child: Awaited<ReturnType<typeof boot>>['child']
+let token: string
+try {
+  const booted = await bootOnFreePort({ explicitPort: EXPLICIT_PORT, pick: pickFreePort, boot, onRetry: ({ port, attempt, attempts }) => { console.error(`client-load.entry: 端口 ${port} 被抢占，重选（${attempt}/${attempts}）`) } })
+  PORT = booted.port
+  ;({ child, token } = booted.value)
+} catch (error) {
+  await preBrowser.close().catch(() => {})
+  releaseRunLock(LOCK_DIR)
+  throw error
+}
+
+/** 通道子进程此刻是否仍存活（每次调用重读——wait 之后必须复查，不复用旧收窄结果）。 */
+const stillAlive = (): boolean => child.exitCode === null && child.signalCode === null
 
 const saveArtifacts = async (reason: string, extra: Record<string, unknown> = {}): Promise<string | null> => {
   if (page === null || artifactsSaved !== null) return artifactsSaved
@@ -391,6 +410,7 @@ async function waitForJsonFile(file: string, predicate: (value: Record<string, u
   return null
 }
 
+let prerequisiteMissing = false
 try {
   // ── ① 启动 RPC + 真浏览器加载装配 ─────────────────────────────────────────────
   const base = `http://127.0.0.1:${PORT}`
@@ -403,8 +423,7 @@ try {
   step(typeof probeSessionId === 'string', '探针会话已建在 research-workspace', String(probeSessionId).slice(8, 16))
   await rpc(base, cookie, 'session/rename', { request: { sessionId: probeSessionId, title: '薄装配探针会话' } })
 
-  const chromium: ChromiumLauncher<ClientLoadBrowser> = await loadChromium(ROOT)
-  const launchedBrowser = await launchChromium(chromium)
+  const launchedBrowser = preBrowser
   browser = launchedBrowser
   const loadedPage = await launchedBrowser.newPage({ locale: SMOKE_LOCALE })
   page = loadedPage
@@ -642,12 +661,18 @@ try {
   step(loaderErrs.length === 0 && otherConsole.length === 0, '全程零 loader 或运行时 console.error', [...loaderErrs, ...otherConsole].slice(0, 2).join(' | ').slice(0, 200))
   step(badHttp.length === 0, '全程零非预期 HTTP 4xx/5xx', badHttp.slice(0, 3).map(f => `${f.status} ${f.url}`).join(' | ').slice(0, 200))
 } catch (error) {
-  failures.push(`浏览器断言异常: ${errorMessageOf(error)}`)
-  console.error(`  FAIL 浏览器断言异常: ${errorMessageOf(error)}`)
-  await saveArtifacts('exception', { error: errorMessageOf(error) })
+  if (isBrowserPrerequisiteError(error)) {
+    prerequisiteMissing = true
+    console.error(`client-load.entry: NOT-RUN — ${error.message}`)
+  } else {
+    failures.push(`浏览器断言异常: ${errorMessageOf(error)}`)
+    console.error(`  FAIL 浏览器断言异常: ${errorMessageOf(error)}`)
+    await saveArtifacts('exception', { error: errorMessageOf(error) })
+  }
 } finally {
   if (failures.length > 0) await saveArtifacts('assertions')
   if (browser !== null) await browser.close().catch(() => {})
+  else await preBrowser.close().catch(() => {})
   child.kill('SIGTERM')
   if (stillAlive()) {
     await Promise.race([new Promise(r => child.once('exit', r)), wait(3_000)])
@@ -663,7 +688,9 @@ const connectionDeath = httpFailures.some(f => f.status === 'failed' && /ERR_CON
 const pageLost = (() => { try { return page !== null && page.url().startsWith('chrome-error:') } catch { return false } })()
 const hostNotRun = isHostUnhealthyVerdict({ hasFailures: failures.length > 0, hostHealth: lastHostHealth, connectionDeath, pageLost })
 
-if (failures.length === 0) {
+if (prerequisiteMissing) {
+  writeLatest('NOT-RUN', artifactsSaved)
+} else if (failures.length === 0) {
   writeLatest(skipped.length === 0 ? 'PASS' : 'SKIP')
   console.log('\nclient-load.entry: ALL PASS（驾驶舱薄装配真浏览器加载绿）')
 } else if (hostNotRun) {
@@ -672,4 +699,4 @@ if (failures.length === 0) {
 } else {
   console.log(`\nclient-load.entry: ${failures.length} FAILURE(S)\n${failures.join('\n')}`)
 }
-process.exit(hostNotRun ? 2 : failures.length > 0 ? 1 : skipped.length > 0 ? 2 : 0)
+process.exit(prerequisiteMissing || hostNotRun ? 2 : failures.length > 0 ? 1 : skipped.length > 0 ? 2 : 0)

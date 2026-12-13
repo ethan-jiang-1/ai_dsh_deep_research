@@ -1,12 +1,12 @@
 ---
-status: 排查中
+status: 已修
 severity: P1
 opened: 2026-12-13
 ---
 
 # BUG-788：未安装 Playwright Chromium 时 cockpit-locale 与 client-load 退出码 1（误报 FAIL）而非契约规定的 2（前置缺席 SKIP）
 
-> 严重级别：P1｜发现：2026-12-13｜状态：排查中
+> 严重级别：P1｜发现：2026-12-13｜状态：已修
 
 ## 症状
 
@@ -69,3 +69,34 @@ DSH 不变量：同一 CLI 退出码正本应在端口/bundle/build/浏览器全
 1. 报告例：当 `PLAYWRIGHT_BROWSERS_PATH` 指向空目录（模拟未安装 Chromium）时，`cockpit-locale.entry.ts` 与 `client-load.entry.ts` 均不启动多余失败断言，清晰打印缺浏览器提示且进程退出码 `=== 2`；`pnpm test:entry --only cockpit-locale` 归类为 `SKIP` 而非 `FAIL`。
 2. 邻接变体：`snapshot-replay.entry.ts`（开启 C 层时）与 `product-boot.entry.ts` 在 `PLAYWRIGHT_BROWSERS_PATH=/nonexistent` 下同返退出码 `2`。
 3. 负控：浏览器正常启动后页面真实抛出 `pageerror`、脚本断言失败或 HTTP 5xx 时，仍然严格返回退出码 `1`。
+
+## 修复落地
+
+```json fix-evidence
+{
+  "changes": [
+    "checks/lib/harness/playwright.ts",
+    "checks/smoke/cockpit-locale.entry.ts",
+    "checks/smoke/client-load.entry.ts",
+    "checks/smoke/product-boot.entry.ts",
+    "checks/smoke/client-hitl.entry.ts",
+    "checks/smoke/snapshot-replay.entry.ts",
+    "probes/analyze/session-replay.ts",
+    "checks/smoke/cli-exit.e2e.ts",
+    "tests/run/harness/browser-cache.spec.ts",
+    "tests/fixtures/guard-ledger/ledger.json"
+  ],
+  "red": {
+    "command": "PLAYWRIGHT_BROWSERS_PATH=<empty> node --import tsx/esm checks/smoke/cockpit-locale.entry.ts",
+    "exit": 1,
+    "output": "Error: Chromium 未安装（launchChromium at cockpit-locale.entry.ts:281）"
+  },
+  "green": {
+    "command": "pnpm exec vitest run tests/run/harness/browser-cache.spec.ts && node --import tsx/esm checks/smoke/cli-exit.e2e.ts",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/run/harness/browser-cache.spec.ts"
+  }
+}
+```
