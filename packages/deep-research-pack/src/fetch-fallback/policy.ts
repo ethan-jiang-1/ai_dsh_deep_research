@@ -145,9 +145,18 @@ function ipv6IsPublic(groups: readonly number[]): boolean {
   if (groups.every(group => group === 0)) return false
   if (groups.slice(0, 7).every(group => group === 0) && groups[7] === 1) return false
   const first = groups[0] ?? 0
+  const second = groups[1] ?? 0
   if ((first & 0xfe00) === 0xfc00) return false
   if ((first & 0xffc0) === 0xfe80) return false
   if ((first & 0xff00) === 0xff00) return false
+  // 文档/基准/ORCHID/段路由/丢弃前缀：非公网单播，不得外发。
+  if (first === 0x2001 && (second === 0x0db8 || second === 0x0002 || second === 0x0010 || second === 0x0020)) return false
+  if ((first & 0xfff0) === 0x3ff0) return false
+  if (first === 0x5f00) return false
+  if (first === 0x0100 && second === 0 && (groups[2] ?? 0) === 0 && (groups[3] ?? 0) === 0) return false
+  if (first === 0x0064 && second === 0xff9b && (groups[2] ?? 0) === 0x0001) return false
+  // IPv4-translated `::ffff:0:0/96`（不是 IPv4-mapped）：整段拒绝，避免 127/169.254 等被漏判。
+  if (groups.slice(0, 4).every(group => group === 0) && (groups[4] ?? 0) === 0xffff && (groups[5] ?? 0) === 0) return false
   const embedded = (high: number, low: number): readonly [number, number, number, number] => [
     high >> 8, high & 0xff, low >> 8, low & 0xff,
   ]

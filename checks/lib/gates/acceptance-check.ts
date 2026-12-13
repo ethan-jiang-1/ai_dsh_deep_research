@@ -67,7 +67,9 @@ export function acceptanceCheck(bundleDir: string, criteria: readonly unknown[])
         }
         const p = join(bundleDir, relPath)
         if (!existsSync(p)) return { criterion: label, status: 'FAIL', detail: `文件缺席：${relPath}` }
-        return statSync(p).size > 0
+        const stat = statSync(p)
+        if (!stat.isFile()) return { criterion: label, status: 'FAIL', detail: `不是普通文件：${relPath}` }
+        return stat.size > 0
           ? { criterion: label, status: 'PASS', detail: `在场且非空：${relPath}` }
           : { criterion: label, status: 'FAIL', detail: `文件在场但为空：${relPath}` }
       }

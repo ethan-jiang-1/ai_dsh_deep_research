@@ -294,6 +294,34 @@ test('BUG-790 BUG-800：fallback title 与合成 turn 事件满足 V4 合同且�
   assert.deepEqual(repaired.find(e => e.type === 'turn/start')?.data, { turn: 1 })
   assert.deepEqual(repaired.find(e => e.type === 'turn/end')?.data, { turn: 1, reason: { kind: 'completed' } })
 
+  // 直接 oracle：safe 前缀本身必须能过 V4 restore（旧测试只恢复重建后的 Session，未喂 safe 列表）。
+  const directSafe = buildProjectionSafeEvents(header, [
+    { type: 'user/message', seq: 0, time: 1000, data: userMessage },
+    { type: 'turn/start', seq: 1, time: 1001, data: { turn: 1 } },
+    { type: 'turn/end', seq: 2, time: 1002, data: { turn: 1, reason: { kind: 'completed' } } },
+  ], true)
+  assert.doesNotThrow(() => {
+    restoreReleasedV4Artifact({ header, inheritedEventCount: 0, events: directSafe } as never, KNOWN_SESSION_EVENT_TYPES)
+  }, 'safe 前缀必须能直接通过 V4 restore（surfaceOp/关系）')
+
+  // 邻接变体：损坏消息体不得透传；中断 reason 的 type/string 拼写不得被改写成 completed。
+  const broken = buildProjectionSafeEvents(header, [
+    { type: 'user/message', seq: 0, time: 1000, data: userMessage },
+    { type: 'assistant/message', seq: 1, time: 1001, data: {} },
+    { type: 'user/message', seq: 2, time: 1002, data: { content: [null], source: { kind: 'user' } } },
+    { type: 'tool/result', seq: 3, time: 1003, data: { toolName: 'write', isError: false } },
+    { type: 'step/start', seq: 4, time: 1004, data: { turn: 1, step: 1 } },
+    { type: 'turn/end', seq: 5, time: 1005, data: { turn: 1, reason: { type: 'interrupted' } } },
+  ], false)
+  assert.equal(broken.some(e => e.type === 'assistant/message'), false, '缺 message 的 assistant 事件不得透传')
+  const brokenTool = broken.find(e => e.type === 'tool/result')
+  assert.ok(brokenTool !== undefined, '关键投影事件 tool/result 必须保留（BUG-589）')
+  assert.equal(typeof (brokenTool.data as { message?: { source?: unknown } }).message?.source, 'object', '缺 message 的 tool/result 必须补最小可投影 message')
+  const brokenUser = broken.filter(e => e.type === 'user/message')
+  assert.equal((brokenUser.at(-1)?.data as { content?: unknown[] } | undefined)?.content?.length, 0, 'null content block 必须过滤')
+  assert.equal(broken.some(e => e.type === 'step/start'), true, 'step 边界必须保留')
+  assert.deepEqual((broken.at(-1)?.data as { reason?: unknown } | undefined)?.reason, { kind: 'interrupted' }, '中断 reason 保义')
+
   // 负控：无 user/message 时不应写非法 fallback 标题（调用方回退 sessionTitle.rename）。
   const empty = Session.create(SessionId('s-v4-empty'), [], { ...header, id: SessionId('s-v4-empty') })
   assert.equal(appendFallbackSessionTitle(empty, 'No User Message'), false)

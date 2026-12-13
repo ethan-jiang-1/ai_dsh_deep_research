@@ -298,7 +298,7 @@ async function reconcileColdSessions(
 
 const VALID_PHASES: ReadonlySet<string> = new Set<ResearchRunPhase>(['idle', 'intake', 'running', 'hitl_pending', 'delivered'])
 const VALID_HITL_KINDS: ReadonlySet<string> = new Set<ResearchRunHitlKind>(['hitl1', 'hitl2', 'other'])
-const STATE_KEYS = new Set(['schemaVersion', 'writeSlug', 'readSlug', 'kickoffSeen', 'pendingAskCallId', 'hitlKind', 'deliveredPath', 'deliveredTurn', 'reopenedAt', 'updatedAt'])
+const STATE_KEYS = new Set(['schemaVersion', 'writeSlug', 'readSlug', 'kickoffSeen', 'pendingAskCallId', 'hitlKind', 'deliveredPath', 'cwd', 'deliveredTurn', 'reopenedAt', 'updatedAt'])
 const VIEW_KEYS = new Set(['schemaVersion', 'slug', 'phase', 'hitlKind', 'deliveredPath', 'reopenedAt', 'updatedAt'])
 
 function expectRecord(raw: unknown, allowedKeys: ReadonlySet<string>, label: string): Record<string, unknown> {
@@ -350,6 +350,7 @@ function parseResearchRunState(raw: unknown): ResearchRunProjectionState {
     pendingAskCallId: expectNullableString(rec.pendingAskCallId, 'pendingAskCallId'),
     hitlKind,
     deliveredPath: expectNullableNonEmptyString(rec.deliveredPath, 'deliveredPath'),
+    cwd: rec.cwd === undefined ? null : expectNullableNonEmptyString(rec.cwd, 'cwd'),
     deliveredTurn: expectNullableTurn(rec.deliveredTurn, 'deliveredTurn'),
     reopenedAt: expectNullableTurn(rec.reopenedAt, 'reopenedAt'),
     updatedAt: expectTimestamp(rec.updatedAt, 'updatedAt'),

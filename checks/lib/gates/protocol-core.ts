@@ -344,8 +344,14 @@ export function waveCountOf(index: PlanIndex | null | undefined): number | null 
 
 /** audit 文本中当前版本行的 design_sha256；缺席 → null。 */
 export function auditHashOf(auditText: unknown, version: unknown): string | null {
-  const match = new RegExp(`v${Number(version)}\\s+design_sha256=([0-9a-f]{64})`, 'i').exec(textOfStrict(auditText))
+  // 等号两侧允许空白（`design_sha256 = <hash>` 也是可读指纹）；格式坏但行在场由 auditFingerprintLinePresent 判红。
+  const match = new RegExp(`v${Number(version)}\\s+design_sha256\\s*=\\s*([0-9a-f]{64})`, 'i').exec(textOfStrict(auditText))
   return match?.[1] ?? null
+}
+
+/** 是否存在某版本的指纹行（不要求 hash 可解析）。用于区分「首次 --write 的缺席」与「被改坏的在场」。 */
+export function auditFingerprintLinePresent(auditText: unknown, version: unknown): boolean {
+  return new RegExp(`v${Number(version)}\\s+design_sha256`, 'i').test(textOfStrict(auditText))
 }
 
 /** 严格 schema 校验（纯形状；返回 findings，不抛）。 */

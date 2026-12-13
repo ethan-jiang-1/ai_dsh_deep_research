@@ -218,6 +218,9 @@ export function readRawSessionFallback(
 const RESEARCH_PROJECTION_SAFE_EVENTS = new Set([
   'tool/call',
   'tool/result',
+  'step/start',
+  'step/end',
+  'assistant/attempt',
   'deliverables/presented',
   'agent-preset/selected',
   'goal/change',
@@ -229,15 +232,25 @@ export function buildProjectionSafeEvents(
   appendFallbackTitle: boolean,
   titleOptions?: DeriveFallbackTitleOptions,
 ): readonly SessionEventLike[] {
-  const safe: Array<{ readonly type: string; readonly seq: number; readonly time: number; readonly data?: unknown }> = []
-  const push = (type: string, time: number, data?: unknown): void => {
+  const safe: Array<{
+    readonly type: string
+    readonly seq: number
+    readonly time: number
+    readonly data?: unknown
+    readonly surfaceOp?: unknown
+  }> = []
+  const push = (type: string, time: number, data?: unknown, surfaceOp?: unknown): void => {
     safe.push({
       type,
       seq: safe.length,
       time,
       ...(data === undefined ? {} : { data }),
+      ...(surfaceOp === undefined ? {} : { surfaceOp }),
     })
   }
+  const surfaceOpOf = (event: SessionEventLike): unknown => asRecord(event)?.surfaceOp
+  const isRecordData = (value: unknown): value is Record<string, unknown> =>
+    typeof value === 'object' && value !== null && !Array.isArray(value)
 
   let hasTitle = false
   let hasTurn = false
@@ -252,19 +265,23 @@ export function buildProjectionSafeEvents(
     if (event.type === 'user/message' || event.type === 'agent/inbox/spliced' || event.type === 'assistant/message') {
       lastPromptTime = time
       if (event.type === 'user/message') {
-        const rawData = typeof event.data === 'object' && event.data !== null && !Array.isArray(event.data)
-          ? event.data as Record<string, unknown>
-          : {}
+        const rawData = isRecordData(event.data) ? event.data : {}
         const sourceRecord = asRecord(rawData.source)
         const source: Record<string, unknown> = sourceRecord !== null && typeof sourceRecord.kind === 'string'
           ? sourceRecord
           : { kind: 'user' }
-        const content = Array.isArray(rawData.content) ? rawData.content : []
+        const content = Array.isArray(rawData.content) ? rawData.content.filter(block => isRecordData(block)) : []
         const seq = safe.length
-        push(event.type, time, { ...rawData, source, content })
+        push(event.type, time, { ...rawData, source, content }, surfaceOpOf(event) ?? 'append')
         if (source.kind === 'user') lastUserSeq = seq
+      } else if (event.type === 'assistant/message') {
+        // 损坏的 assistant 消息（缺 message/content）原样透传会让冷折层整条崩；安全前缀只收可投影形状。
+        const data = isRecordData(event.data) ? event.data : {}
+        const message = asRecord(data.message)
+        if (message === null || !Array.isArray(message.content)) continue
+        push(event.type, time, data, surfaceOpOf(event) ?? 'append')
       } else {
-        push(event.type, time, event.data)
+        push(event.type, time, event.data, surfaceOpOf(event) ?? 'append')
       }
     } else if (event.type === 'turn/start' || event.type === 'turn/end') {
       hasTurn = true
@@ -279,13 +296,29 @@ export function buildProjectionSafeEvents(
         push('turn/start', time, { ...data, turn })
       } else {
         const rawReason = asRecord(data.reason)
-        const reason = rawReason !== null && typeof rawReason.kind === 'string' && rawReason.kind.trim() !== ''
-          ? data.reason
-          : { kind: 'completed' }
+        const kind = rawReason !== null
+          ? (typeof rawReason.kind === 'string' ? rawReason.kind : (typeof rawReason.type === 'string' ? rawReason.type : ''))
+          : (typeof data.reason === 'string' ? data.reason : '')
+        // 中断语义不得被静默改写成 completed（health 认 type/kind 两拼写）。
+        const reason = kind.trim() !== '' ? { kind: kind.trim() } : { kind: 'completed' }
         push('turn/end', time, { ...data, turn, reason })
       }
     } else if (RESEARCH_PROJECTION_SAFE_EVENTS.has(event.type)) {
-      push(event.type, time, event.data)
+      // 损坏的 tool/result（缺 message）原样透传会让 session-stats 冷折层崩；补最小可投影 message，
+      // 但不丢弃事件（BUG-589：关键投影事件必须保留）。
+      if (event.type === 'tool/result') {
+        const data = isRecordData(event.data) ? event.data : {}
+        const message = asRecord(data.message)
+        const safeMessage = message ?? {
+          role: 'tool',
+          source: { kind: 'tool', ...(typeof data.callId === 'string' ? { callId: data.callId } : {}) },
+          content: [],
+          isError: data.isError === true,
+        }
+        push(event.type, time, { ...data, message: safeMessage }, surfaceOpOf(event) ?? 'append')
+        continue
+      }
+      push(event.type, time, event.data, surfaceOpOf(event) ?? 'append')
     } else if (event.type === 'session/title') {
       const data = asRecord(event.data) ?? {}
       const title = typeof data.title === 'string' ? data.title : ''

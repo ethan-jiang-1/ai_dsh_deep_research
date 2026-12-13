@@ -11,7 +11,7 @@
 // 用法：node checks/smoke/run-accept.e2e.ts
 // 退出码：0 全绿；失败时非零退出。
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { scrubbedEnv } from '../lib/shared/env.ts'
@@ -22,6 +22,7 @@ import { createSmokeChecks } from '../lib/harness/smoke-checks.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const CLI = join(ROOT, 'checks', 'run-gates', 'run-accept.ts')
+const EVIDENCE = join(ROOT, 'checks', 'run-gates', 'evidence-audit.ts')
 const HYGIENE = join(ROOT, 'checks', 'run-gates', 'path-hygiene.ts')
 const SECRET = join(ROOT, 'checks', 'run-gates', 'secret-scan.ts')
 const SCHEMA_SCAN = join(ROOT, 'checks', 'run-gates', 'schema-scan.ts')
@@ -201,15 +202,54 @@ try {
     check(!result.stdout.includes(key), '④ 扫描输出不回显凭据原文')
   }
 
+  // ⑪ 派生件 symlink：run-accept 必须拒绝写穿，外部文件逐字节不变
+  {
+    const { bundle, sessions } = writeBundle('symlink', '', '# v1\n\nclean\n')
+    writeSession(join(sessions, 'sess', 'session.v4.jsonl'), 'symlink', WS, join(bundle, 'final', 'v1.md'))
+    const outside = join(TEMP, 'outside-target.txt')
+    writeFileSync(outside, 'ORIGINAL\n')
+    symlinkSync(outside, join(bundle, 'acceptance.md'))
+    const result = accept(bundle, sessions)
+    check(result.status === 1, '⑪ acceptance.md symlink：run-accept 拒绝并 exit 1', result.stdout.slice(-500))
+    check(/REFUSE|symlink/.test(result.stdout + result.stderr), '⑪ 红项点名 symlink/REFUSE', result.stdout.slice(-500))
+    check(readFileSync(outside, 'utf8') === 'ORIGINAL\n', '⑪ 外部文件逐字节不变')
+    check(!existsSync(join(bundle, 'delivered.json')), '⑪ 拒绝写穿后不写回执')
+  }
+
+  // ⑪b 门禁派生件 audit.md symlink：evidence-audit --write 必须拒绝写穿
+  {
+    const { bundle, sessions } = writeBundle('symlink-audit', '', '# v1\n\nclean\n')
+    writeSession(join(sessions, 'sess', 'session.v4.jsonl'), 'symlink-audit', WS, join(bundle, 'final', 'v1.md'))
+    const outside = join(TEMP, 'outside-audit.txt')
+    writeFileSync(outside, 'ORIGINAL-AUDIT\n')
+    rmSync(join(bundle, 'audit.md'), { force: true })
+    symlinkSync(outside, join(bundle, 'audit.md'))
+    const result = runNode(EVIDENCE, [bundle, '--sessions', sessions, '--write'], env())
+    check(result.status === 1, '⑪b audit.md symlink：evidence-audit 拒绝并 exit 1', result.stdout + result.stderr)
+    check(/REFUSE|symlink/.test(result.stdout + result.stderr), '⑪b 红项点名 symlink/REFUSE', result.stdout + result.stderr)
+    check(readFileSync(outside, 'utf8') === 'ORIGINAL-AUDIT\n', '⑪b 外部文件逐字节不变')
+  }
+
   // ⑥ 整数契约：run.md 无 contract，只有 schema + created → 日期取 created、manifest 记版本
   {
-    const { bundle, sessions } = writeBundle('schema2', '', '# v1\n\nclean\n', '- schema: 2\n- created: 2026-10-24')
-    writeSession(join(sessions, 'sess', 'session.v4.jsonl'), 'schema2', WS, join(bundle, 'final', 'v1.md'))
+    const { bundle, sessions } = writeBundle('schema2', '', '# v1\n\n## answer\n\nok\n\n## basis\n\nb1\n\n## limits\n\nl1\n', '- schema: 2\n- created: 2026-11-13')
+    writeSession(join(sessions, 'sess', 'session.v4.jsonl'), 'schema2', WS, join(bundle, 'final', 'v1.md'), Date.parse('2026-11-13T10:00:00+08:00'))
+    // schema 在场即现行契约：protocol 审计不再按 created 日期豁免，补齐最小合规 Protocol。
+    const protocol = {
+      schema: 1, version: 1, status: 'approved', created: '2026-11-13T07:00:00+08:00', approved_at: '2026-11-13T07:10:00+08:00', approval_basis: 'auto',
+      method: { id: '事实核查', kind: 'preset', library_name: null, library_fields_sha256: null, fields: { source: '官方页优先', verify: '逐字转写', report: '答案+依据+限制', limit: '不做领域覆盖' }, adjustments: [] },
+      source_scope: { families: ['official'], domains: [], exclude_domains: [], recency: '12m', language: ['zh'], authority: 'primary' },
+      effort: { band: 'quick', band_v: 1, nodes_max: 6, cells_max: 2, waves_max: 5, allowed_depths: ['L0', 'L1'] },
+      output: { shape: 'quick_answer', sections: ['answer', 'basis', 'limits'], length: { min: 300, max: 600, unit: 'words' }, format: 'md', audience: '采购' },
+      gates: { hitl1: 'none', hitl2: 'review', evidence_threshold: 'B', critic: 'report', claim_verification: 'on' }, deviations: [],
+    }
+    writeFileSync(join(bundle, 'protocol.json'), `${JSON.stringify(protocol, null, 2)}\n`)
+    writeFileSync(join(bundle, 'question.md'), `${readFileSync(join(bundle, 'question.md'), 'utf8')}\n## 研究方法（本次实际采用）\n\n- 采用: 事实核查（自动采用）\n\n${projectionOf(protocol)}\n`)
     const result = accept(bundle, sessions)
     check(result.status === 0, '⑥ schema run：run-accept 绿', result.stdout.slice(-400))
     const manifest = readJsonRecord(join(bundle, 'manifest.json'))
     check(fieldOf(manifest, 'schema') === 2, '⑥ manifest 记 schema=2', JSON.stringify(fieldOf(manifest, 'schema')))
-    check(fieldOf(manifest, 'contract') === '2026-10-24', '⑥ manifest 日期取 created（不是空串）', JSON.stringify(fieldOf(manifest, 'contract')))
+    check(fieldOf(manifest, 'contract') === '2026-11-13', '⑥ manifest 日期取 created（不是空串）', JSON.stringify(fieldOf(manifest, 'contract')))
     check(presentPathOf(readJsonRecord(join(bundle, 'delivered.json'))) === 'drt_schema2/final/v1.md', '⑥ schema run 回执 present 相对化')
     // repair × 整数契约：把回执写坏成绝对路径后再修——repair 也走 evidence-audit，必须赶在补证据之前。
     const deliveredPath = join(bundle, 'delivered.json')
@@ -231,7 +271,7 @@ try {
     mkdirSync(join(bundle, 'evidence'), { recursive: true })
     writeFileSync(join(bundle, 'evidence', 'e1.md'), '---\nsource_url: https://example.com\nretrieved_at: 2026-10-24\nquality: A\nfound_by: scout\nsupports: F1\nsource_tier: primary\npublisher: example.com\n---\n\n> quote\n\n解读\n')
     const scan = runNode(SCHEMA_SCAN, [bundle], env())
-    check(scan.status === 0 && /契约期 2026-10-24/.test(scan.stdout), '⑥ schema-scan CLI 认新契约（契约期 = created）', (scan.stdout || '').split('\n').slice(-3).join(' | '))
+    check(scan.status === 0 && /契约期 2026-11-13/.test(scan.stdout), '⑥ schema-scan CLI 认新契约（契约期 = created）', (scan.stdout || '').split('\n').slice(-3).join(' | '))
   }
 
   // ⑤ --repair：旧回执绝对 present → 修后仍绿
@@ -255,9 +295,22 @@ try {
   }
   // ⑦ claim 契约：claims/verdicts + child 会话齐 → 绿，裁决报告落 review/
   {
-    const { bundle, sessions } = writeBundle('claims', '', '# v1\n\nclean\n', '- schema: 2\n- created: 2026-10-24', '探索性全景')
-    writeSession(join(sessions, 'sess', 'session.v4.jsonl'), 'claims', WS, join(bundle, 'final', 'v1.md'))
+    const { bundle, sessions } = writeBundle('claims', '', '# v1\n\nclean\n', '- schema: 2\n- created: 2026-11-13', '探索性全景')
+    writeSession(join(sessions, 'sess', 'session.v4.jsonl'), 'claims', WS, join(bundle, 'final', 'v1.md'), Date.parse('2026-11-13T10:00:00+08:00'))
     writeClaimFixtures(bundle, sessions)
+    const protocol = {
+      schema: 1, version: 1, status: 'approved', created: '2026-11-13T07:00:00+08:00', approved_at: '2026-11-13T07:10:00+08:00', approval_basis: 'auto',
+      method: { id: '事实核查', kind: 'preset', library_name: null, library_fields_sha256: null, fields: { source: '官方页优先', verify: '逐字转写', report: '答案+依据+限制', limit: '不做领域覆盖' }, adjustments: [] },
+      source_scope: { families: ['official'], domains: [], exclude_domains: [], recency: '12m', language: ['zh'], authority: 'primary' },
+      effort: { band: 'quick', band_v: 1, nodes_max: 6, cells_max: 2, waves_max: 5, allowed_depths: ['L0', 'L1'] },
+      output: { shape: 'quick_answer', sections: ['answer', 'basis', 'limits'], length: { min: 1, max: 1000, unit: 'words' }, format: 'md', audience: '采购' },
+      gates: { hitl1: 'none', hitl2: 'review', evidence_threshold: 'B', critic: 'claim', claim_verification: 'on' }, deviations: [],
+    }
+    writeFileSync(join(bundle, 'protocol.json'), `${JSON.stringify(protocol, null, 2)}\n`)
+    writeFileSync(join(bundle, 'question.md'), `${readFileSync(join(bundle, 'question.md'), 'utf8')}\n## 研究方法（本次实际采用）\n\n- 采用: 事实核查（自动采用）\n\n${projectionOf(protocol)}\n`)
+    for (const file of [join(bundle, 'final.md'), join(bundle, 'final', 'v1.md')]) {
+      writeFileSync(file, `${readFileSync(file, 'utf8')}\n## answer\n\nok\n\n## basis\n\nb1\n\n## limits\n\nl1\n`)
+    }
     const result = accept(bundle, sessions)
     check(result.status === 0, '⑦ claim 契约齐：run-accept 绿', result.stdout.slice(-500))
     check(existsSync(join(bundle, 'review', 'verdict-audit-r1.md')), '⑦ verdict-audit 报告落 review/verdict-audit-r1.md')
@@ -279,8 +332,9 @@ try {
   {
     const { bundle, sessions } = writeBundle('noclaims', '', '# v1\n\nclean\n', '- schema: 2\n- created: 2026-10-24', '探索性全景')
     writeSession(join(sessions, 'sess', 'session.v4.jsonl'), 'noclaims', WS, join(bundle, 'final', 'v1.md'))
-    const exempt = runNode(VERDICT, [bundle, '--sessions', sessions, '--no-write'], env())
-    check(exempt.status === 0 && /不适用/.test(exempt.stdout + exempt.stderr), '⑨ 契约日前：无 claims → 不适用（epoch 豁免）', exempt.stdout.slice(-300))
+    // schema 在场即现行契约：created 回拨不再让 verdict-audit 退化成「不适用」。
+    const strict = runNode(VERDICT, [bundle, '--sessions', sessions, '--no-write'], env())
+    check(strict.status === 1 && /no-claims/.test(strict.stdout), '⑨ schema 在场：created 回拨不得豁免 claims（no-claims 红）', strict.stdout.slice(-300))
     const forced = runNode(VERDICT, [bundle, '--sessions', sessions, '--no-write', '--require'], env())
     check(forced.status === 1 && /no-claims/.test(forced.stdout), '⑨ --require 强制：缺 claims → no-claims 红', forced.stdout.slice(-400))
   }

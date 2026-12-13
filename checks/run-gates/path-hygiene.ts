@@ -24,15 +24,18 @@ if (!existsSync(root)) {
 }
 
 const files: string[] = []
-const add = (rel: string): void => { if (existsSync(join(root, rel))) files.push(rel) }
-for (const rel of ['final.md', 'run.md', 'question.md', 'topics.md', 'plan.md', 'findings.md', 'review.md', 'journal.md', 'leads.md', 'acceptance.md', 'delivered.json', 'manifest.json', 'audit.md', 'node-gate.md']) add(rel)
-for (const sub of ['final', 'plan', 'evidence']) {
-  if (!existsSync(join(root, sub))) continue
-  for (const name of readdirSync(join(root, sub)).filter(n => n.endsWith('.md'))) files.push(`${sub}/${name}`)
+const TEXT_EXT = /\.(?:md|json|txt|ya?ml)$/i
+// 递归扫全部文本件（leads/*.md、journal/*.md、provenance/*.json …）；symlink 不读穿。
+const walk = (dir: string, prefix = ''): void => {
+  for (const ent of readdirSync(dir, { withFileTypes: true })) {
+    if (ent.name === '.git' || ent.name === 'node_modules') continue
+    const rel = prefix === '' ? ent.name : `${prefix}/${ent.name}`
+    if (ent.isSymbolicLink()) continue
+    if (ent.isDirectory()) { walk(join(dir, ent.name), rel); continue }
+    if (TEXT_EXT.test(ent.name)) files.push(rel)
+  }
 }
-if (existsSync(join(root, 'provenance'))) {
-  for (const name of readdirSync(join(root, 'provenance')).filter(n => n.endsWith('.json'))) files.push(`provenance/${name}`)
-}
+walk(root)
 
 const entries = files.map(rel => ({ path: rel, text: readFileSync(join(root, rel), 'utf8') }))
 const findings = scanHomePaths(entries)

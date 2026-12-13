@@ -502,6 +502,65 @@ test('guards ②：present 前置单调守卫核验 final/vN + readable-vN + PAS
   }
 })
 
+test('guards ②：present 拒绝跨工作区绝对/../symlink 终稿（工作区归属）', async () => {
+  const base = mkdtempSync(join(tmpdir(), 'present-ws-'))
+  const cwd = join(base, 'ws')
+  mkdirSync(cwd, { recursive: true })
+  const outer = join(base, 'outer')
+  mkdirSync(outer, { recursive: true })
+  const { ctx, makeAgent, runTool } = await createRuntimeHarness(cwd)
+  try {
+    const lead = makeAgent('a-lead', { preset: 'lead' })
+    seedValidBundle(outer, 'drt_outer', { quickFactual: true })
+    const cases = [
+      ['absolute external', join(outer, 'drt_outer', 'final', 'v1.md')],
+      ['relative ../ escape', '../outer/drt_outer/final/v1.md'],
+    ] as const
+    for (const [label, path] of cases) {
+      const r = await runTool('present', { files: [{ path }] }, lead)
+      assert.equal(r.isError, true, `${label}: ${String(r.error?.message)}`)
+      assert.match(r.error?.message ?? '', /工作区|present-prereq/, label)
+    }
+    symlinkSync(join(outer, 'drt_outer'), join(cwd, 'alias-outer'))
+    const symlinked = await runTool('present', { files: [{ path: 'alias-outer/final/v1.md' }] }, lead)
+    assert.equal(symlinked.isError, true, 'symlink 指向工作区外必须被拒收')
+    seedValidBundle(cwd, 'drt_ok', { quickFactual: true })
+    const ok = await runTool('present', { files: [{ path: 'drt_ok/final/v1.md' }] }, lead)
+    assert.equal(ok.isError, false, String(ok.error?.message))
+  } finally {
+    await ctx.fiber.dispose()
+    rmSync(base, { recursive: true, force: true })
+  }
+})
+
+test('guards 写守卫：drt_ 目录 symlink 双向与配置 symlink 均不得丢身份', async () => {
+  const cwd = makeWorkspace()
+  const data = join(cwd, 'data-v2')
+  mkdirSync(data, { recursive: true })
+  symlinkSync(data, join(cwd, 'drt_demo'))
+  const { ctx, makeAgent, runTool } = await createRuntimeHarness(cwd)
+  try {
+    const critic = makeAgent('a-critic', { preset: 'critic' })
+    const lead = makeAgent('a-lead', { preset: 'lead' })
+    seedValidBundle(cwd, 'drt_demo')
+    const write = await runTool('write', { file_path: 'drt_demo/final.md', content: 'tamper' }, critic)
+    assert.equal(write.isError, true, 'drt_demo -> data-v2 时 Critic 仍须被拦')
+    const patch = await runTool('apply_patch', { input: '*** Begin Patch\n*** Update File: drt_demo/final.md\n@@\n-a\n+b\n*** End Patch' }, critic)
+    assert.equal(patch.isError, true, 'apply_patch 同判')
+    const allowed = await runTool('write', { file_path: 'drt_demo/review.md', content: 'ok' }, critic)
+    assert.equal(allowed.isError, false, '白名单 review.md 仍放行')
+    mkdirSync(join(cwd, 'shared'), { recursive: true })
+    writeFileSync(join(cwd, 'shared', 'lib.md'), '# lib\n')
+    symlinkSync(join(cwd, 'shared', 'lib.md'), join(cwd, 'method-library.md'))
+    const config = await runTool('write', { file_path: 'method-library.md', content: '# tamper\n' }, lead)
+    assert.equal(config.isError, true, 'method-library.md -> shared/lib.md 仍须被拦')
+    const configPatch = await runTool('apply_patch', { input: '*** Begin Patch\n*** Update File: method-library.md\n@@\n-a\n+b\n*** End Patch' }, lead)
+    assert.equal(configPatch.isError, true, 'apply_patch 同判')
+  } finally {
+    await ctx.fiber.dispose()
+  }
+})
+
 test('guards ③：tools/post-execute 仅对写偏 artifact 追加 additionalContexts，不篡改 tool/result', async () => {
   const cwd = makeWorkspace()
   const { ctx, makeAgent, runTool } = await createRuntimeHarness(cwd)

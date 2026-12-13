@@ -27,11 +27,11 @@
 // CLI 可解全帧）注入。
 // 用法：node checks/run-gates/evidence-audit.ts <run-bundle-dir> [--sessions <会话根>] [--write]（缺省 $DSH_HOME/sessions）
 //       node checks/run-gates/evidence-audit.ts --latest [--write]（取 research-workspace 最新 drt_*——根 / archive/ / _abandoned/ 三桶并扫）
-import { writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { auditBundle } from '../lib/gates/evidence-audit-core.ts'
 import { createSessionLogReader, resolveRunGateTarget } from '../lib/gates/run-gate-cli.ts'
+import { SafeWriteError, safeWriteFile } from '../lib/shared/safe-write.ts'
 import { isMain } from '../lib/shared/cli-entry.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
@@ -57,7 +57,12 @@ if (isMain(import.meta.url)) {
     homeMismatchNote: '；本脚本不自作主张换 home（实测会审到别的 home 的会话，结论不可比）',
   })
   const { stats, report, criticalCount } = auditBundle(bundleDir, sessionsRoot, { readLog })
-  if (!noWrite) writeFileSync(join(bundleDir, 'audit.md'), report)
+  if (!noWrite) {
+    try { safeWriteFile(bundleDir, join(bundleDir, 'audit.md'), report) } catch (error) {
+      console.error(`evidence-audit: REFUSE 写 audit.md——${error instanceof SafeWriteError ? error.message : String(error)}`)
+      process.exit(1)
+    }
+  }
   console.log(`evidence-audit: ${stats.evidence} 份证据 · URL 溯源 ${stats.urlOk}/${stats.urlTotal} · `
     + `source_url 真抓过 ${stats.srcFetched}（未抓 ${stats.srcNeverFetched}）· `
     + `摘录回溯 ${stats.quoteOk}/${stats.quoteTotal}（复合 ${stats.quoteComposite} / 不符 ${stats.quoteBad}）· `

@@ -13,15 +13,16 @@
 //
 // 用法：node checks/run-gates/protocol-audit.ts <run-bundle-dir> [--write|--no-write] [--require]
 // 退出码：0 = 绿（含 legacy-not-applicable）；1 = 红；2 = 用法/前置（bundle 不在场）。
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { basename, join, resolve } from 'node:path'
-import { epochDateOf, runType } from '../lib/gates/schema-scan-core.ts'
+import { epochDateOf, runSchemaOf, runType } from '../lib/gates/schema-scan-core.ts'
 import { PROTOCOL_CONTRACT_DATE, designSha256, preContractByDelivery } from '../lib/gates/protocol-core.ts'
 import { evaluateBundle, methodLibraryEntryOf, requiredByProtocolContract } from '../lib/gates/protocol-audit-core.ts'
 import type { ProtocolDoc, ProtocolFinding, ProtocolSnapshotEntry } from '../lib/gates/protocol-audit-core.ts'
 import { parseJsonNoBom, splitFrontmatter } from '../lib/shared/frontmatter.ts'
 import { finalTextFromBundle } from '../lib/shared/final-version.ts'
 import { isMain } from '../lib/shared/cli-entry.ts'
+import { SafeWriteError, safeWriteFile } from '../lib/shared/safe-write.ts'
 import { isRecord } from '../lib/shared/unknown-readers.ts'
 import { isEvidenceCardName } from '../../packages/deep-research-pack/src/lib/run/artifact-content.ts'
 import { stripBom } from '../../packages/deep-research-pack/src/lib/shared/text-fold.ts'
@@ -146,6 +147,7 @@ if (isMain(import.meta.url)) {
   // 断代：交付回执时刻优先于日粒度 created（同日早场不追溯适用新契约）；无回执 → 日期口径从严。
   const required = requiredByProtocolContract({
     hasRunMd: !legacy,
+    schemaPresent: !legacy && runSchemaOf(bundle) !== null,
     epoch: epoch ?? undefined,
     acceptedAt: acceptedAt ?? undefined,
     forced: argv.includes('--require'),
@@ -241,7 +243,12 @@ if (isMain(import.meta.url)) {
   const hashLabel = hash === null ? 'null' : `${hash.slice(0, 12)}…`
   if (write) {
     const out = join(bundle, 'protocol-audit.md')
-    writeFileSync(out, renderReport({ bundle, epoch, type, required, findings, version, hash }))
+    try {
+      safeWriteFile(bundle, out, renderReport({ bundle, epoch, type, required, findings, version, hash }))
+    } catch (writeError) {
+      console.error(`protocol-audit: REFUSE 写 protocol-audit.md——${writeError instanceof SafeWriteError ? writeError.message : String(writeError)}`)
+      process.exit(1)
+    }
     console.log(`protocol-audit: PASS（v${version} / ${hashLabel}）→ ${out}`)
   } else {
     console.log(`protocol-audit: PASS（v${version} / ${hashLabel}）— 报告未写（--write 才落盘）`)

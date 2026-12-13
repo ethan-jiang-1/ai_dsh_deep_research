@@ -58,8 +58,13 @@ function applyJournalEvent(
   if (event['type'] !== 'tool/result') return false
   const callId = callIdOfToolResult(data)
   if (callId === null || !trackedCalls.delete(callId)) return false
-  const message = data['message']
-  const failed = (isPlainRecord(message) && message['isError'] === true) || isPlainRecord(data['error'])
+  const message = isPlainRecord(data['message']) ? data['message'] : null
+  const blocks = message !== null && Array.isArray(message['content']) ? message['content'] : []
+  const blockError = blocks.some(block => isPlainRecord(block) && block['isError'] === true)
+  const failed = (message !== null && message['isError'] === true)
+    || data['isError'] === true
+    || data['error'] !== undefined && data['error'] !== null
+    || blockError
   if (failed) return false
   if (scan.seenResults.has(callId)) return false
   scan.seenResults.add(callId)

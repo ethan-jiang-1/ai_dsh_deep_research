@@ -137,6 +137,18 @@ test('全生命周期转移：intake → HITL1 挂起(含 timed pending 保持) 
   assert.equal(delivered.updatedAt, 700)
 })
 
+test('交付地址归属：绝对路径必须在会话 cwd 内；brief 属于终稿族；notes/drt_ 不算', () => {
+  const header = { createdAt: 0, cwd: '/ws' }
+  const delivered = (path: string) => foldResearchRunEvents([
+    { type: 'deliverables/presented', time: 1, data: { turn: 1, callId: 'p1', files: [{ path }] } },
+  ], header).deliveredPath
+  assert.equal(delivered('/other/drt_x/final/v1.md'), null, '跨 workspace 绝对路径不得别名成当前 bundle')
+  assert.equal(delivered('/ws/drt_x/final/v1.md'), 'drt_x/final/v1.md', 'cwd 内绝对路径正常交付')
+  assert.equal(delivered('drt_x/final/brief.json'), 'drt_x/final/brief.json', 'brief 属于终稿族（BUG-799 同源）')
+  assert.equal(delivered('notes/drt_x/final.md'), null, 'notes 嵌套不得冒充终稿')
+  assert.equal(delivered('foo_drt_x/final.md'), null, '非段边界的 drt_ 前缀不得折成 drt_x')
+})
+
 test('恢复会话（无立项动作、直接读取目标 bundle）可合法读取 readSlug', () => {
   const resumed = foldResearchRunEvents([
     { type: 'tool/call', time: 900, data: { name: 'read', arguments: JSON.stringify({ file_path: 'archive/drt_past_case/final/v1.md' }) } },

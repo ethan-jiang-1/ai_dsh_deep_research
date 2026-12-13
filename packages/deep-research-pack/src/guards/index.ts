@@ -106,20 +106,15 @@ function denyGuard(
   }
 }
 
-function writeTargetsForExec(exec: Readonly<ToolExecution>, cwd: string | undefined): string[] {
+function writeTargetsForExec(exec: Readonly<ToolExecution>): string[] {
   const args = exec.arguments as Record<string, unknown> | undefined
   if (exec.name === 'write' || exec.name === 'edit') {
-    const target = normalizeGuardPath(args?.file_path, cwd)
-    return target === null ? [] : [target]
+    const target = args?.file_path
+    return typeof target === 'string' && target.trim() !== '' ? [target] : []
   }
   if (exec.name === 'apply_patch') {
-    const rawTargets = extractApplyPatchTargets(args?.input ?? args?.patch)
-    const out: string[] = []
-    for (const raw of rawTargets) {
-      const norm = normalizeGuardPath(raw, cwd)
-      if (norm !== null) out.push(norm)
-    }
-    return out
+    // 保留原始拼写：守卫要同时看 `drt_` 词法身份与物理落点（目录 symlink 双向）。
+    return extractApplyPatchTargets(args?.input ?? args?.patch)
   }
   return []
 }
@@ -306,7 +301,7 @@ export function apply(ctx: Context, deps: { io?: GuardDiskIo } = {}): void {
 
       const cwd = sessionCwdOf(ctx, exec)
       const workspaceRoot = sessionHeaderCwdOf(exec, cwd)
-      const writeTargets = writeTargetsForExec(exec, cwd)
+      const writeTargets = writeTargetsForExec(exec)
       if (writeTargets.length > 0) {
         if (writeTargets.some(t => isWorkspaceMethodLibraryTarget(t, workspaceRoot, cwd))) {
           return denyGuard(
@@ -352,7 +347,8 @@ export function apply(ctx: Context, deps: { io?: GuardDiskIo } = {}): void {
       if (exec.name === 'present') {
         const reason = validatePresentGuard({
           args: exec.arguments as Record<string, unknown> | undefined,
-          ...(cwd === undefined ? {} : { cwd }),
+          // present 的目标按工作区根解析；workingDirectory 可能已 cd 进 bundle。
+          ...(workspaceRoot === undefined ? (cwd === undefined ? {} : { cwd }) : { cwd: workspaceRoot }),
           io,
         })
         if (reason !== null) {

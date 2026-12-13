@@ -139,7 +139,7 @@ const FINAL_FAMILY_RELATIVE = new RegExp(
 )
 /** 从任意书写形态里抠出终稿族后缀（绝对路径、`./` 前缀、反斜杠都收）。 */
 const FINAL_FAMILY_SUFFIX = new RegExp(
-  '((?:archive\\/|\\_abandoned\\/)?drt_[\\w.-]+\\/(?:final\\.md|final\\/(?:(?:v[1-9]\\d{0,5}|readable(?:-v[1-9]\\d{0,5})?)\\.md|brief(?:-v[1-9]\\d{0,5})?\\.json)))$',
+  '(?:^|/)((?:archive\\/|\\_abandoned\\/)?drt_[\\w.-]+\\/(?:final\\.md|final\\/(?:(?:v[1-9]\\d{0,5}|readable(?:-v[1-9]\\d{0,5})?)\\.md|brief(?:-v[1-9]\\d{0,5})?\\.json)))$',
 )
 const FILE_ADDRESS_PREFIX = 'dsh-resource://file/'
 const SESSION_ADDRESS_PREFIX = `${FILE_ADDRESS_PREFIX}session/`

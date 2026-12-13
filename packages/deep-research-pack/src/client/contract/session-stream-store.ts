@@ -20,6 +20,8 @@ interface SubscriberQueue {
   waiting: ((result: IteratorResult<JournalFrame>) => void) | null
   rejectWaiting: ((error: unknown) => void) | null
   closed: boolean
+  /** 上游正常结束：允许先 drain 已入队尾帧，再 done（与 closed/abort 区分）。 */
+  ended: boolean
   error: unknown
   cleanup?: () => void
 }
@@ -86,11 +88,23 @@ function failSub(sub: SubscriberQueue, error: unknown): void {
   }
 }
 
-function finishSub(sub: SubscriberQueue): void {
+function terminateSub(sub: SubscriberQueue): void {
   if (sub.closed) return
   sub.closed = true
   sub.queue.length = 0
   sub.cleanup?.()
+  if (sub.waiting !== null) {
+    const resolve = sub.waiting
+    sub.waiting = null
+    sub.rejectWaiting = null
+    resolve({ value: undefined, done: true })
+  }
+}
+
+/** 上游正常结束：只置 ended，不清队列；消费者 drain 完再 cleanup（BUG-798 尾帧语义）。 */
+function endSub(sub: SubscriberQueue): void {
+  if (sub.closed) return
+  sub.ended = true
   if (sub.waiting !== null) {
     const resolve = sub.waiting
     sub.waiting = null
@@ -175,7 +189,7 @@ export function createSessionStreamStore(
               }
             }
             entry.ended = true
-            for (const sub of [...entry.subscribers]) finishSub(sub)
+            for (const sub of [...entry.subscribers]) endSub(sub)
             return
           } catch (cause) {
             if (isUpstreamStopped()) return
@@ -251,6 +265,7 @@ export function createSessionStreamStore(
           waiting: null,
           rejectWaiting: null,
           closed: signal.aborted || disposed,
+          ended: false,
           error: null,
         }
         activeEntry.subscribers.add(sub)
@@ -274,7 +289,12 @@ export function createSessionStreamStore(
           }
         }
         sub.cleanup = cleanup
-        signal.addEventListener('abort', cleanup, { once: true })
+        if (sub.closed) {
+          // 信号在 follow() 时已 abort：监听器不会补发，必须立即释放（否则 subscriber 永久残留）。
+          cleanup()
+        } else {
+          signal.addEventListener('abort', cleanup, { once: true })
+        }
 
         return {
           async next(): Promise<IteratorResult<JournalFrame>> {
@@ -291,7 +311,7 @@ export function createSessionStreamStore(
               throw toThrownError(err)
             }
             // 上游正常结束且未 abort/dispose：允许先读完已入队尾帧，再 done。
-            if (activeEntry.ended) {
+            if (sub.ended || activeEntry.ended) {
               cleanup()
               return { value: undefined, done: true }
             }
@@ -326,7 +346,7 @@ export function createSessionStreamStore(
       resetWaiters.clear()
       for (const entry of streams.values()) {
         entry.controller.abort()
-        for (const sub of [...entry.subscribers]) finishSub(sub)
+        for (const sub of [...entry.subscribers]) terminateSub(sub)
       }
       streams.clear()
     },

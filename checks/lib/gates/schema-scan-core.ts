@@ -58,15 +58,20 @@ export function contractEpochOf(bundleDir: string): string | null {
   return m?.[1] ?? ''
 }
 
+/** `schema` 键行（允许列表符/加粗/全角冒号；行的存在本身有意义，见 runSchemaOf）。 */
+const SCHEMA_LINE_RE = /^\s*[-*]?\s*(?:\*\*)?schema(?:\*\*)?\s*[:：]\s*(.*?)\s*$/im
+
 /** 契约版本（run.md 的 `schema:`）：无 run.md 或无本行 → null（旧形态，走日期断代）；
- *  非整数 → NaN（交 schemaIssueOf 判红）；整数 → 版本号。 */
+ *  **本行存在但值非法 → NaN**（交 schemaIssueOf 判红，绝不退化成旧形态——2026-12-14 复盘：
+ *  `- **schema**: 2` / `- schema: 2 draft` 被静默当成无 schema，配合残留 contract 逃过断代）；
+ *  整数 → 版本号。 */
 export function runSchemaOf(bundleDir: string): number | null {
   const p = join(bundleDir, 'run.md')
   if (!existsSync(p)) return null
-  const m = /^\s*[-*]?\s*schema\s*[:：]\s*(\S+)(?:\s*#.*)?\s*$/m.exec(readFileSync(p, 'utf8'))
-  const rawSchema = m?.[1]
-  if (rawSchema === undefined) return null
-  return /^\d+$/.test(rawSchema) ? Number(rawSchema) : Number.NaN
+  const m = SCHEMA_LINE_RE.exec(readFileSync(p, 'utf8'))
+  if (m === null) return null
+  const rawSchema = (m[1] ?? '').replace(/\s*#.*$/u, '').trim()
+  return /^\d+$/u.test(rawSchema) ? Number(rawSchema) : Number.NaN
 }
 
 /** run.md 契约版本问题（null = 无问题）：非法 / 比本工具新 / 既无 schema 也无合法 contract。
@@ -168,7 +173,7 @@ const INSTRUCTION_FILES = new Set(['AGENTS.md', 'CLAUDE.md', 'AGENTS.local.md', 
 /** 可执行脚本后缀（RFC §7：bundle 是数据区，不放程序）。 */
 const SCRIPT_FILE_RE = /\.(?:sh|bash|zsh|py|rb|pl|mjs|cjs|js|ts)(?:~)?$/i
 /** 绝对路径族（不只 /Users/：换机/换 home 即断源；`/media/` 仅匹配真实两段挂载 `/media/<user>/<dev>`，不误杀 `/media/1575` 网页相对链接，BUG-483）。 */
-const ABS_PATH_RE = /(?:^|[\s(`"'[])(?:\/(?:Users|home|tmp|private|var|Volumes|opt|mnt|root)\/|\/media\/[A-Za-z_][A-Za-z0-9_.-]*\/[^/\s)`"']+|[A-Za-z]:\\|~\/)/
+const ABS_PATH_RE = /(?:^|[\s(`"'[])(?:\/(?:Users|home|tmp|private|var|Volumes|opt|mnt|root|usr|Library|etc|bin|sbin|dev|proc|sys|run|boot|srv|data)\/|\/media\/[A-Za-z_][A-Za-z0-9_.-]*\/[^/\s)`"']+|[A-Za-z]:\\|~\/)/
 /** D28 顶层白名单（RFC §11；新 run 只许这些条目，未登记 = 核心违约）。 */
 export const TOP_LEVEL_ALLOWED = new Set([
   'run.md', 'question.md', 'topics.md', 'plan.md', 'leads.md', 'findings.md', 'review.md', 'final.md', 'journal.md',
@@ -197,11 +202,14 @@ export function hygieneOf(bundleDir: string): string[] {
       if (ent.isDirectory()) { walk(p); continue }
       if (INSTRUCTION_FILES.has(ent.name)) { core.push(`${rel} 是指令文件（D28 新 run 禁：数据区不开第二指令通道）`); continue }
       if (SCRIPT_FILE_RE.test(ent.name)) { core.push(`${rel} 是脚本（D28 新 run 禁：bundle 只放研究数据）`); continue }
-      if (!ent.name.toLowerCase().endsWith('.md') || OPS_ARTIFACTS.has(ent.name)) continue
+      const lower = ent.name.toLowerCase()
+      const isMarkdown = lower.slice(-3) === '.md'
+      const isEvidenceText = rel.startsWith('evidence/') && /\.(?:json|txt|ya?ml)$/.test(lower)
+      if ((!isMarkdown && !isEvidenceText) || OPS_ARTIFACTS.has(ent.name)) continue
       const text = readFileSync(p, 'utf8')
       const hyText = stripEvidenceVerbatimQuotes(rel, text)
       if (ABS_PATH_RE.test(hyText)) core.push(`${rel} 含绝对路径（D28 新 run 禁）`)
-      if (text.includes('../drt_')) core.push(`${rel} 含跨 bundle 路径 ../drt_（D28 新 run 禁）`)
+      if (/(?:^|[\\/\s])\.\.[\\/]drt_/mu.test(text)) core.push(`${rel} 含跨 bundle 路径 ../drt_（D28 新 run 禁）`)
       const cross = text.split('\n').find(l => /\[来源:[^\]]*drt_/.test(l))
       if (cross !== undefined) core.push(`${rel} 含跨 bundle [来源:]（D28 新 run 禁）`)
     }

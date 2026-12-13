@@ -23,6 +23,7 @@ import {
   parseVerdicts,
   sha256Text,
   stripCitations,
+  requiresClaimCoverage,
 } from '../../../checks/lib/gates/verdict-audit-core.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
@@ -366,6 +367,11 @@ test('child 会话 preset 不符 → session-preset；不是独立 child → ses
   assert.ok(codes(noParent).includes('session-depth'))
 })
 
+test('验证者调过 multiedit → verifier-wrote（与 pack WRITE_TOOLS 单一正本）', () => {
+  const result = auditClaimVerdicts(fixture({ toolNames: ['read', 'multiedit'] }))
+  assert.ok((result.problems as readonly AuditProblem[]).some(problem => problem.code === 'verifier-wrote'), JSON.stringify(result.problems))
+})
+
 test('验证者调过 write/edit/apply_patch/bash → verifier-wrote', () => {
   const result = auditClaimVerdicts(fixture({ toolNames: ['read', 'write'] }))
   assert.ok(codes(result).includes('verifier-wrote'))
@@ -621,4 +627,15 @@ test('BUG-808：空壳 claim、非 critic 验证批、交付态缺终稿都必�
 
   const valid = auditClaimVerdicts(fixture())
   assert.deepEqual(codes(valid), [], 'critic + 实质 claim + 终稿在场仍为绿')
+})
+
+
+// 2026-12-14 复盘：created 回拨到 claim 契约日前，不能让 schema 新 run 退化成「不适用」。
+test('覆盖强制：schema 在场即现行契约，created 回拨无效；quick_factual/legacy 仍豁免', () => {
+  assert.equal(requiresClaimCoverage({ legacy: false, schemaPresent: true, type: 'other', epoch: '2026-11-01' }), true)
+  assert.equal(requiresClaimCoverage({ legacy: false, schemaPresent: true, type: 'other', epoch: null }), true)
+  assert.equal(requiresClaimCoverage({ legacy: false, schemaPresent: false, type: 'other', epoch: '2026-11-01' }), false)
+  assert.equal(requiresClaimCoverage({ legacy: false, schemaPresent: false, type: 'other', epoch: '2026-12-01' }), true)
+  assert.equal(requiresClaimCoverage({ legacy: false, schemaPresent: true, type: 'quick_factual', epoch: '2026-12-01' }), false)
+  assert.equal(requiresClaimCoverage({ legacy: true, schemaPresent: true, type: 'other', epoch: null }), false)
 })

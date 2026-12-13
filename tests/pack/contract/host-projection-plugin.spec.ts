@@ -184,6 +184,7 @@ test('host-projection ③：stateSchema 与 viewSchema 严格 fail-closed（未�
       pendingAskCallId: null,
       hitlKind: null,
       deliveredPath: null,
+      cwd: null,
       deliveredTurn: null,
       reopenedAt: null,
       updatedAt: 0,
@@ -198,6 +199,9 @@ test('host-projection ③：stateSchema 与 viewSchema 严格 fail-closed（未�
       updatedAt: 100,
     }
     assert.deepEqual(def.stateSchema.parse(validState), validState)
+    // 旧 checkpoint 无 cwd：必须可解析为 cwd:null（向后兼容，不丢本体）。
+    const { cwd: _cwd, ...legacyState } = validState
+    assert.deepEqual(def.stateSchema.parse(legacyState), validState)
     assert.deepEqual(def.wire.viewSchema.parse(validView), validView)
 
     const badStates = [

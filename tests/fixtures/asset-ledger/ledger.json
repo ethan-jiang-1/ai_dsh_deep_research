@@ -613,6 +613,16 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
+      "path": "tests/checks/shared/safe-write.test.ts",
+      "domain": "checks",
+      "lane": "checks",
+      "class": "check-gate",
+      "cost": "fast-inproc",
+      "uniqueClaim": "红配方：把 safeWriteFile 的 symlink 拒绝/父目录 root 校验删掉 → symlink 目标被覆写 / outside 写入成功。",
+      "oracleType": "structured",
+      "sunset": "随门禁/台账合同退役"
+    },
+    {
       "path": "tests/checks/shared/skill-golden.test.ts",
       "domain": "checks",
       "lane": "checks",

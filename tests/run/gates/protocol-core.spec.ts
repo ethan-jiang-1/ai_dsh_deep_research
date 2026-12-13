@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url'
 import {
   BAND_TABLE,
   PROTOCOL_SCHEMA,
+  auditFingerprintLinePresent,
   auditHashOf,
   canonicalize,
   countCellsOf,
@@ -541,6 +542,10 @@ test('BUG-052 同日早场：交付回执早于契约落地时刻 → 不判 Pro
     '契约时刻之后交付仍须 protocol.json')
   assert.equal(requiredByProtocolContract({ hasRunMd: true, epoch: '2026-11-11', acceptedAt: null }), true,
     '无 acceptedAt 可依 → 从严（不许同日全豁免）')
+  assert.equal(requiredByProtocolContract({ hasRunMd: true, epoch: '2026-11-01', acceptedAt: null, schemaPresent: true }), true,
+    'schema 在场即现行契约——created 回拨不得降级为不适用')
+  assert.equal(requiredByProtocolContract({ hasRunMd: true, epoch: '2026-11-11', acceptedAt: '2026-11-10T17:10:51.321Z', schemaPresent: true }), true,
+    'schema 在场优先于 acceptedAt 的契约前判定')
   assert.equal(requiredByProtocolContract({ hasRunMd: false, epoch: null, acceptedAt: null }), false, '旧 bundle 无 run.md 仍豁免')
 })
 
@@ -729,6 +734,10 @@ test('辅助解析：methodAdoptedOf / decisionsProtocolVersionOf / countCellsOf
   assert.equal(countCellsOf(topicsOf(6)), 6)
   assert.equal(countCellsOf('## T1\n- lenses: [a, b, a]\n## T2\n- lenses: []'), 2)
   assert.equal(auditHashOf('v1 design_sha256=' + 'a'.repeat(64), 1), 'a'.repeat(64))
+  assert.equal(auditHashOf('v1 design_sha256 = ' + 'a'.repeat(64), 1), 'a'.repeat(64), '等号两侧空白仍可解析')
+  assert.equal(auditHashOf('v1 design_sha256 =\u200B' + 'a'.repeat(64), 1), null, 'hash 内 ZWSP 不可解析')
+  assert.equal(auditFingerprintLinePresent('v1 design_sha256 =\u200B' + 'a'.repeat(64), 1), true, '行在场（格式坏）必须可被识别为「在场但不可解析」')
+  assert.equal(auditFingerprintLinePresent('no fingerprint here', 1), false, '真正缺席走首次 --write 的 warn')
 })
 
 test('legacy / no-protocol：旧 bundle warning 退出，新 bundle 红', () => {

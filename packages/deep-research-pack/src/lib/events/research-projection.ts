@@ -8,6 +8,7 @@
  */
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { argsObjectOf, extractSlugFromToolArgs, resultBlockText, toolWritePathsOf, WRITE_TOOLS } from './journal-wire.ts'
+import { finalPathOfWithin } from '../run/final-target.ts'
 
 export const RESEARCH_RUN_PROJECTION_KEY = 'researchRun' as const
 
@@ -35,6 +36,8 @@ export interface ResearchRunProjectionState {
   readonly pendingAskCallId: string | null
   readonly hitlKind: ResearchRunHitlKind | null
   readonly deliveredPath: string | null
+  /** 会话工作区根（header.cwd）：绝对 present 路径的归属校验；旧 checkpoint 无此字段 = null。 */
+  readonly cwd: string | null
   /** 当前交付所属回合（wire 事件的 data.turn）；缺省 null = 回合未知，不据回合判重开。 */
   readonly deliveredTurn: number | null
   /** 交付后重开时刻（同 bundle 更晚回合的写）；下一次 present 清空。 */
@@ -53,9 +56,6 @@ declare module '@deepseek-ai/dsh-session-projection/types' {
 
 const RUN_SLUG_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/
 const TIMED_PENDING_RE = /"pending"\s*:\s*true/
-const FINAL_FAMILY_BODY = '(?:archive\\/|\\_abandoned\\/)?drt_[\\w.-]+\\/(?:final\\.md|final\\/(?:v[1-9]\\d{0,5}\\.md|readable(?:-v[1-9]\\d{0,5})?\\.md))'
-const FINAL_FAMILY_RELATIVE_RE = new RegExp(`^${FINAL_FAMILY_BODY}$`)
-const FINAL_FAMILY_SUFFIX_RE = new RegExp(`(${FINAL_FAMILY_BODY})$`)
 const FINAL_VERSION_FILE_RE = /^v([1-9]\d{0,5})\.md$/
 
 /** 交付后的记账写（不是重跑）：journal/run 与 ops 回执——写它们不得把已交付报告翻成重跑中。 */
@@ -118,20 +118,10 @@ function isResultForCall(data: Record<string, unknown> | undefined, callId: stri
     || data.callId === callId
 }
 
-function normalizeFinalPath(raw: unknown): string | null {
-  if (typeof raw !== 'string') return null
-  const normalized = raw.replace(/\\/g, '/').replace(/^(?:\.\/)+/, '').replace(/\/+$/, '')
-  if (normalized === '') return null
-  if (!normalized.startsWith('/')) {
-    if (!/^(?:archive\/|_abandoned\/)?drt_[^/]+\//.test(normalized)) return null
-    return FINAL_FAMILY_RELATIVE_RE.test(normalized) ? normalized : null
-  }
-  if (/(?:^|\/)(?:notes|drafts|src|tests)\/drt_/.test(normalized)) return null
-  const match = FINAL_FAMILY_SUFFIX_RE.exec(normalized)
-  if (match?.[1] === undefined) return null
-  return FINAL_FAMILY_RELATIVE_RE.test(match[1]) ? match[1] : null
+function normalizeFinalPath(raw: unknown, cwd: string | null): string | null {
+  // 单一地址语义 = final-target：绝对路径必须落在会话 cwd 内，相对路径只认根/archive/_abandoned 的 drt_。
+  return finalPathOfWithin(raw, cwd ?? undefined)
 }
-
 function finalFamilyRank(path: string): number {
   if (path.includes('/final/readable')) return 3
   if (FINAL_VERSION_FILE_RE.test(path.slice(path.lastIndexOf('/') + 1))) return 2
@@ -158,7 +148,7 @@ function phaseOf(state: ResearchRunProjectionState): ResearchRunPhase {
 }
 
 /** Build the initial checkpoint-safe state for a Session header. */
-export function initialResearchRunState(header?: { readonly createdAt?: unknown }): ResearchRunProjectionState {
+export function initialResearchRunState(header?: { readonly createdAt?: unknown; readonly cwd?: unknown }): ResearchRunProjectionState {
   return {
     schemaVersion: 1,
     writeSlug: null,
@@ -167,6 +157,7 @@ export function initialResearchRunState(header?: { readonly createdAt?: unknown 
     pendingAskCallId: null,
     hitlKind: null,
     deliveredPath: null,
+    cwd: typeof header?.cwd === 'string' && header.cwd.trim() !== '' ? header.cwd : null,
     deliveredTurn: null,
     reopenedAt: null,
     updatedAt: eventTimeMs(header?.createdAt) ?? 0,
@@ -290,7 +281,7 @@ export function applyResearchRunEvent(
     if (!Array.isArray(files)) return state
     let best: { path: string; rank: number } | null = null
     for (const file of files) {
-      const path = normalizeFinalPath((file as { path?: unknown } | null | undefined)?.path)
+      const path = normalizeFinalPath((file as { path?: unknown } | null | undefined)?.path, state.cwd)
       if (path === null) continue
       const rank = finalFamilyRank(path)
       if (best === null || rank > best.rank) best = { path, rank }
@@ -344,7 +335,7 @@ export function projectResearchRunView(state: ResearchRunProjectionState): Resea
 /** Convenience pure fold over an ordered event sequence (for tests and offline verification). */
 export function foldResearchRunEvents(
   events: readonly unknown[],
-  header?: { readonly createdAt?: unknown },
+  header?: { readonly createdAt?: unknown; readonly cwd?: unknown },
 ): ResearchRunProjection {
   let state = initialResearchRunState(header)
   for (const event of events) state = applyResearchRunEvent(state, event)

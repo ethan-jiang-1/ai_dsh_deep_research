@@ -36,11 +36,11 @@
 // .jsonl 夹具直调（fixtures/node-gate/，先红后绿的永久反证记录）。
 // 用法：node checks/run-gates/node-gate.ts <run-bundle-dir> [--sessions <会话根>] [--write]
 //       node checks/run-gates/node-gate.ts --latest
-import { writeFileSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { gateBundle } from '../lib/gates/node-gate-core.ts'
 import { createSessionLogReader, resolveRunGateTarget } from '../lib/gates/run-gate-cli.ts'
+import { SafeWriteError, safeWriteFile } from '../lib/shared/safe-write.ts'
 import { isMain } from '../lib/shared/cli-entry.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
@@ -102,7 +102,12 @@ if (isMain(import.meta.url)) {
   if (noWrite || resolve(bundleDir).startsWith(join(ROOT, 'tests') + '/')) {
     console.log(`  报告写入跳过（${argv.includes('--write') ? 'tests/ 夹具区——防 tracked 区污染' : '默认只读；--write 才落盘'}；判定如上）`)
   } else {
-    writeFileSync(join(bundleDir, 'node-gate.md'), report)
+    try {
+      safeWriteFile(bundleDir, join(bundleDir, 'node-gate.md'), report)
+    } catch (error) {
+      console.error(`node-gate: REFUSE 写 node-gate.md——${error instanceof SafeWriteError ? error.message : String(error)}`)
+      process.exit(1)
+    }
     console.log(`  报告已写 ${join(bundleDir, 'node-gate.md')}`)
   }
   // exit 2 = UNATTESTED（证据缺席，不是通过也不是红）——verdict 契约同 checks/AGENTS。

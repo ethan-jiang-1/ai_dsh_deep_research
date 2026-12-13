@@ -142,8 +142,17 @@ test('BUG-794：非公网 URL/IP 绝不作为回退目标；公网目标仍放�
   for (const url of unsafe) {
     assert.equal(isFallbackSafePublicUrl(url), false, `${url} 不得外发`)
   }
-  for (const ip of ['127.0.0.1', '10.0.0.1', '172.16.0.1', '192.168.1.1', '169.254.169.254', '100.64.0.1', '::1', 'fc00::1', 'fe80::1', '::ffff:127.0.0.1']) {
+  for (const ip of [
+    '127.0.0.1', '10.0.0.1', '172.16.0.1', '192.168.1.1', '169.254.169.254', '100.64.0.1',
+    '::1', 'fc00::1', 'fe80::1', '::ffff:127.0.0.1',
+    // 邻接形态：IPv4-translated / local-use NAT64 / 文档 / ORCHID / 段路由 / 丢弃前缀
+    '::ffff:0:127.0.0.1', '::ffff:0:169.254.169.254', '64:ff9b:1::7f00:1',
+    '2001:db8::1', '2001:2::1', '2001:10::1', '2001:20::1', '3fff::1', '5f00::1', '100::1',
+  ]) {
     assert.equal(isFallbackSafePublicIp(ip), false, `${ip} 不得外发`)
+  }
+  for (const ip of ['2606:4700:4700::1111', '2001:4860:4860::8888']) {
+    assert.equal(isFallbackSafePublicIp(ip), true, `${ip} 是公网单播，必须放行`)
   }
   assert.equal(isFallbackSafePublicUrl('https://93.184.216.34/doc'), true)
   assert.equal(isFallbackSafePublicUrl('https://example.com/doc'), true)

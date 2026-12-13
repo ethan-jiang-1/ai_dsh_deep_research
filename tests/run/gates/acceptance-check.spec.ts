@@ -48,6 +48,12 @@ test('file_exists：在场且非空 → PASS；缺席 → FAIL（缺席可判，
   assert.match(verdictAt(r, 1).detail, /缺席/)
 })
 
+test('file_exists：目录不算文件（目录 size>0 曾被判在场且非空）', () => {
+  const r = rawAcceptanceCheck(B, [{ type: 'file_exists', path: 'evidence' }])
+  assert.equal(verdictAt(r, 0).status, 'FAIL')
+  assert.match(verdictAt(r, 0).detail, /不是普通文件/)
+})
+
 test('file_exists：空文件 → FAIL（在场≠达标，非空是判据一部分；夹具用 .txt——0 字节 .md 会撞 md-utf8-newline 门）', () => {
   const r = rawAcceptanceCheck(B, [{ type: 'file_exists', path: 'empty-artifact.txt' }])
   assert.equal(verdictAt(r, 0).status, 'FAIL')

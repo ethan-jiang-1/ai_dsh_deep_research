@@ -14,7 +14,7 @@ import { extractApplyPatchPaths } from '../lib/events/patch-targets.ts'
 import { hasBodyText, isEvidenceCardName } from '../lib/run/artifact-content.ts'
 import { decodeClaims } from '../lib/run/claims-verdicts.ts'
 import { parseEvidenceMeta } from '../lib/run/evidence-matrix.ts'
-import { bundleDirOf, finalPathOf, finalVersionOf, readableVersionOf } from '../lib/run/final-target.ts'
+import { bundleDirOf, finalPathOfWithin, finalVersionOf, readableVersionOf } from '../lib/run/final-target.ts'
 import { parseBriefDocument } from '../lib/run/brief-schema.ts'
 import {
   decisionsLines,
@@ -199,6 +199,18 @@ function resolvedGuardCandidates(norm: string, cwd?: string): readonly string[] 
 }
 
 /**
+ * 原始拼写候选（保留 `drt_` 段）：`normalizeGuardPath` 在 cwd 内返回物理相对拼写，可能把
+ * `drt_demo -> data-v2` 这类目录 symlink 的 `drt_` 身份丢掉；守卫必须同时看原始词法/物理落点。
+ */
+function rawGuardCandidates(pathStr: string, cwd?: string): readonly string[] {
+  const absoluteRaw = guardAbsoluteRaw(pathStr, cwd)
+  if (absoluteRaw === null) return []
+  const lexical = posix.normalize(absoluteRaw.replaceAll('\\', '/')).replace(/\/+$/, '')
+  const physical = resolvePhysicalAbsolute(absoluteRaw)
+  return physical === lexical ? [lexical] : [lexical, physical]
+}
+
+/**
  * Critic / claim-verdict 在 run bundle 内实行白名单写护栏：
  * 只允许写 `review.md` 与 `review/readiness.json`，阻止修改 `question.md` / `protocol.json` /
  * `delivered.json` / `plan*` / `findings.md` / `leads.md` / `topics.md` / `review/claims.json` /
@@ -208,7 +220,7 @@ export function isCriticRestrictedTarget(pathStr: string, cwd?: string): boolean
   const norm = normalizeGuardPath(pathStr, cwd)
   if (norm === null || isRepoScaffoldPath(norm, cwd)) return false
   let matchedBundle = false
-  for (const candidate of resolvedGuardCandidates(norm, cwd)) {
+  for (const candidate of [...resolvedGuardCandidates(norm, cwd), ...rawGuardCandidates(pathStr, cwd)]) {
     const inBundle = /(?:^|\/)(?:archive\/|_abandoned\/)?drt_[\w.-]+\/(.+)$/i.exec(candidate)
     if (inBundle?.[1] !== undefined) {
       matchedBundle = true
@@ -284,7 +296,7 @@ export function validateSandboxEscalationGuard(toolName: string, args: Record<st
 export function isMethodEditorRestrictedTarget(pathStr: string, cwd?: string): boolean {
   const norm = normalizeGuardPath(pathStr, cwd)
   if (norm === null || isRepoScaffoldPath(norm, cwd)) return false
-  return resolvedGuardCandidates(norm, cwd).some(candidate => DRT_BUNDLE_RE.test(candidate))
+  return [...resolvedGuardCandidates(norm, cwd), ...rawGuardCandidates(pathStr, cwd)].some(candidate => DRT_BUNDLE_RE.test(candidate))
 }
 
 /**
@@ -309,11 +321,14 @@ export function isWorkspaceConfigTarget(
   const absoluteRaw = guardAbsoluteRaw(pathStr, resolveBase ?? workspaceRoot)
   if (absoluteRaw === null) return false
   const targetAbs = resolvePhysicalAbsolute(absoluteRaw)
+  const targetLexical = posix.normalize(absoluteRaw.replaceAll('\\', '/')).replace(/\/+$/, '')
   const lexicalBase = posix.normalize(resolve(workspaceRoot).replaceAll('\\', '/')).replace(/\/+$/, '')
   const physicalBase = resolvePhysicalAbsolute(workspaceRoot)
   for (const base of [lexicalBase, physicalBase]) {
-    const computed = relative(base, targetAbs).replaceAll('\\', '/')
-    if (computed !== '' && !computed.startsWith('..') && !isAbsolute(computed) && computed.toLowerCase() === expected) return true
+    for (const target of [targetLexical, targetAbs]) {
+      const computed = relative(base, target).replaceAll('\\', '/')
+      if (computed !== '' && !computed.startsWith('..') && !isAbsolute(computed) && computed.toLowerCase() === expected) return true
+    }
   }
   return false
 }
@@ -354,17 +369,6 @@ function extractPresentPaths(args: Record<string, unknown> | undefined, cwd?: st
   }
   push(args.path ?? args.file ?? args.file_path ?? args.filePath)
   return out
-}
-
-function resolveBundleAbs(cwd: string | undefined, pathStr: string): string | null {
-  const abs = isAbsolute(pathStr) ? posix.normalize(pathStr) : resolve(cwd ?? '.', pathStr).replaceAll('\\', '/')
-  const match = /^(.+\/drt_[\w.-]+)(?:\/|$)/i.exec(abs)
-  if (match?.[1] !== undefined) return match[1]
-  if (/\/final(?:\/|$)/i.test(abs)) {
-    const idx = abs.toLowerCase().lastIndexOf('/final')
-    return idx > 0 ? abs.slice(0, idx) : null
-  }
-  return dirname(abs)
 }
 
 function basenameOf(pathStr: string): string {
@@ -445,7 +449,7 @@ export function validatePresentGuard(input: {
   const paths = extractPresentPaths(input.args, input.cwd)
   if (paths.length === 0) return null
 
-  const targets = paths.filter(p => finalPathOf(p) !== null || /(?:^|\/)(?:drt_[\w.-]+\/|final\.md$|final\/)/i.test(p))
+  const targets = paths.filter(p => finalPathOfWithin(p, input.cwd) !== null || /(?:^|\/)(?:drt_[\w.-]+\/|final\.md$|final\/)/i.test(p))
   if (targets.length === 0) return null
 
   if (targets.some(p => /(?:^|\/)final\.md$/i.test(p))) {
@@ -454,12 +458,17 @@ export function validatePresentGuard(input: {
 
   const byBundle = new Map<string, { finalVersions: number[]; readerVersions: number[] }>()
   for (const p of targets) {
-    const normFinal = finalPathOf(p)
-    const canonicalRel = normFinal === null ? null : bundleDirOf(normFinal)
-    const bundleAbs = canonicalRel !== null && !isAbsolute(p) && input.cwd !== undefined
-      ? resolve(input.cwd, canonicalRel).replaceAll('\\', '/')
-      : resolveBundleAbs(input.cwd, p)
-    const key = bundleAbs ?? '<unresolved>'
+    const normFinal = finalPathOfWithin(p, input.cwd)
+    // 交付副本必须落在当前工作区内的 drt_<slug>/final 族；绝对外部/../symlink 逃逸一律拒收。
+    if (normFinal === null || input.cwd === undefined) {
+      return '[guard:present-prereq] 交付副本必须在当前研究工作区内且属于 drt_<slug>/final 族（绝对外部路径、../ 与 symlink 逃逸均不接受）。'
+    }
+    const canonicalRel = bundleDirOf(normFinal)
+    if (canonicalRel === null) {
+      return '[guard:present-prereq] 交付副本必须在当前研究工作区内且属于 drt_<slug>/final 族。'
+    }
+    const bundleAbs = resolve(input.cwd, canonicalRel).replaceAll('\\', '/')
+    const key = bundleAbs
     let entry = byBundle.get(key)
     if (entry === undefined) {
       entry = { finalVersions: [], readerVersions: [] }

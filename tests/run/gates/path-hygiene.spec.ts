@@ -44,10 +44,10 @@ test('scanHomePaths：逐文件带路径汇总；相对路径与普通 URL 零 f
   assert.equal(hit0.line, 1)
 })
 
-test('交付门覆盖面：run/question/plan/findings/review/journal/evidence 都在扫描入口', () => {
+test('交付门覆盖面：递归扫描全部文本件（含 leads/journal 分片），不再靠固定文件名表', () => {
   const src = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'checks', 'run-gates', 'path-hygiene.ts'), 'utf8')
-  for (const name of ['run.md', 'question.md', 'topics.md', 'plan.md', 'findings.md', 'review.md', 'journal.md', 'leads.md', 'evidence']) {
-    assert.ok(src.includes(name), `path-hygiene 未覆盖 ${name}`)
+  for (const token of ['walk(root)', 'TEXT_EXT', 'readdirSync(dir, { withFileTypes: true })', 'leads', 'journal']) {
+    assert.ok(src.includes(token), `path-hygiene 递归扫描入口缺 ${token}`)
   }
 })
 

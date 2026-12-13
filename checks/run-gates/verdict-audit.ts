@@ -16,16 +16,17 @@
 // 用法：node checks/run-gates/verdict-audit.ts <run-bundle-dir> [--sessions <会话根>] [--write|--no-write] [--require]
 //       缺省 sessions = $DSH_HOME/sessions；默认只读，--write 才落 review/verdict-audit-r<N>.md。
 // 退出码：0 = 绿（含豁免/不适用）；1 = 红；2 = 用法/前置（未 source、bundle 不在场、日志根不存在）。
-import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { finalVersionsIn } from '../lib/shared/final-version.ts'
 import { isEvidenceCardName } from '../../packages/deep-research-pack/src/lib/run/artifact-content.ts'
-import { epochDateOf, runType } from '../lib/gates/schema-scan-core.ts'
+import { epochDateOf, runSchemaOf, runType } from '../lib/gates/schema-scan-core.ts'
 import { findSessionDir, resolveSessionLog } from '../lib/shared/session-log.ts'
-import { auditClaimVerdicts, CLAIMS_CONTRACT_DATE, parseClaims, parseSessionFacts, parseVerdicts } from '../lib/gates/verdict-audit-core.ts'
+import { auditClaimVerdicts, CLAIMS_CONTRACT_DATE, parseClaims, parseSessionFacts, parseVerdicts, requiresClaimCoverage } from '../lib/gates/verdict-audit-core.ts'
 import type { AuditProblem, ClaimVerdictStats, SessionFacts } from '../lib/gates/verdict-audit-core.ts'
 import { readinessOfBundle } from '../lib/shared/node-gate-contracts.ts'
+import { SafeWriteError, safeWriteFile } from '../lib/shared/safe-write.ts'
 import { readZstdText } from '../lib/shared/zstd-read.ts'
 import { cliArgsOf, isMain } from '../lib/shared/cli-entry.ts'
 
@@ -168,8 +169,9 @@ if (isMain(import.meta.url)) {
   const epoch = legacy ? null : epochDateOf(bundle)
   const type = runType(bundle)
   // --require = 操作侧强制把本 bundle 当新契约 run 审（不靠 epoch；试跑/回溯审计用）。
+  const schemaPresent = !legacy && runSchemaOf(bundle) !== null
   const required = argv.includes('--require')
-    || (!legacy && type !== 'quick_factual' && typeof epoch === 'string' && epoch !== '' && epoch >= CLAIMS_CONTRACT_DATE)
+    || requiresClaimCoverage({ legacy, schemaPresent, type, epoch })
 
   const claimsPath = join(bundle, 'review', 'claims.json')
   const claimsText = readIf(claimsPath)
@@ -217,9 +219,14 @@ if (isMain(import.meta.url)) {
     } else {
       const round = roundTexts.length === 0 ? 1 : Math.max(...roundTexts.map(r => r.round))
       const out = join(bundle, 'review', `verdict-audit-r${round}.md`)
-      writeFileSync(out, renderReport({
-        bundle, rounds: roundTexts.map(r => r.round), required, epoch, type, stats, problems, warnings,
-      }))
+      try {
+        safeWriteFile(bundle, out, renderReport({
+          bundle, rounds: roundTexts.map(r => r.round), required, epoch, type, stats, problems, warnings,
+        }))
+      } catch (error) {
+        console.error(`verdict-audit: REFUSE 写 ${out}——${error instanceof SafeWriteError ? error.message : String(error)}`)
+        process.exit(1)
+      }
       console.log(`verdict-audit: PASS（claim ${stats.claims} / critical ${stats.critical} / covered ${stats.covered}）→ ${out}`)
     }
   } else {

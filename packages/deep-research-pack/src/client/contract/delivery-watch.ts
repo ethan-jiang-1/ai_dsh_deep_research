@@ -67,6 +67,12 @@ export function watchDelivery({
         }
       } catch (cause) {
         if (!next.signal.aborted) (onError ?? console.error)('[research-final] 交付监听流失败', String(cause))
+      } finally {
+        // 流正常结束/报错后释放占用；否则同会话再 sync 会命中 followed 永不重订（BUG-795 同族）。
+        if (controller === next) {
+          controller = undefined
+          followed = undefined
+        }
       }
     })()
   }

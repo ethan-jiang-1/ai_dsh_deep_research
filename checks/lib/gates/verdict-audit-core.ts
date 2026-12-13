@@ -16,6 +16,7 @@ import { stripBom } from '../../../packages/deep-research-pack/src/lib/shared/te
 import { createHash } from 'node:crypto'
 import { readinessOf } from '../shared/node-gate-contracts.ts'
 import { textOfStrict } from '../shared/unknown-readers.ts'
+import { WRITE_TOOLS as PACK_WRITE_TOOLS } from '../../../packages/deep-research-pack/src/lib/events/journal-wire.ts'
 
 /** 四值裁决（contract §4.2）。 */
 export const VERDICT_VALUES = ['supported', 'partially_supported', 'unsupported', 'unverifiable']
@@ -24,9 +25,26 @@ export const CONCLUSIVE_VERDICTS = new Set(['supported', 'partially_supported', 
 /** 复核轮次上限：r1 首验、r2 复验；超限升级，不加轮（contract §4.5）。 */
 export const MAX_ROUNDS = 2
 /** 新契约 run 的 claim 覆盖强制日（epoch 豁免：此日前的 bundle 与 quick_factual 不判）。 */
+/**
+ * 是否强制 claim 覆盖：schema 在场即现行整数契约，**不受 created 日期回拨影响**；
+ * 无 schema 的旧形态才按契约日期断代（2026-12-14 复盘：回拨 created 让门「不适用」）。
+ */
+export function requiresClaimCoverage(input: {
+  readonly legacy: boolean
+  readonly schemaPresent: boolean
+  readonly type: string | null
+  readonly epoch: string | null
+}): boolean {
+  if (input.legacy) return false
+  if (input.type === 'quick_factual') return false
+  if (input.schemaPresent) return true
+  return typeof input.epoch === 'string' && input.epoch !== '' && input.epoch >= CLAIMS_CONTRACT_DATE
+}
+
 export const CLAIMS_CONTRACT_DATE = '2026-11-11'
 /** 验证者不该有的手（critic 有 fs 写能力，靠审计事后核；与 DSH write/edit/apply_patch 对齐）。 */
-export const WRITE_TOOLS = /^(write|edit|apply_patch|bash|pwsh)$/
+/** 验证者「写」工具 = pack 单一正本 WRITE_TOOLS + 执行面 bash/pwsh（不另写一份清单）。 */
+export const VERIFIER_WRITE_TOOLS: ReadonlySet<string> = new Set([...PACK_WRITE_TOOLS, 'bash', 'pwsh'])
 
 /** 一条诊断（code = 机器可判的点名；detail = 人可读原因）。 */
 export interface AuditProblem {
@@ -567,7 +585,7 @@ export function auditClaimVerdicts({
         add('session-depth', `${where}：会话 depth=${String(facts.depth)} / parentSession=${String(facts.parentSession)}——不是一次独立 child activation`)
       }
       for (const tool of facts.toolNames) {
-        if (WRITE_TOOLS.test(tool)) add('verifier-wrote', `${where}：验证者会话调过 ${tool}（只读纪律是任务形状，调用即红）`)
+        if (VERIFIER_WRITE_TOOLS.has(tool)) add('verifier-wrote', `${where}：验证者会话调过 ${tool}（只读纪律是任务形状，调用即红）`)
       }
       const texts = Array.isArray(facts.assistantTexts) ? facts.assistantTexts : []
       let matched = -1

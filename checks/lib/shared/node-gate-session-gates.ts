@@ -252,6 +252,32 @@ function boundSlugsOf(events: readonly unknown[]): Set<string> {
   return slugs
 }
 
+/** 批准标签的正向词表（HITL2 选项的肯定式）。 */
+const APPROVAL_LABEL_RE = /定稿|finalize|deliver as[- ]is/i
+/** 否定/继续调研的前缀与整句标记：`不定稿`、`未定稿`、`继续调研`、`do not finalize` 等。 */
+const APPROVAL_NEGATION_PREFIX_RE = /(?:不|未|没|别|勿|暂|先不|继续|重新|再|取消|停止|do not|don't|dont|never|not|without|cancel|stop|hold|pending)/i
+const APPROVAL_CONTINUE_RE = /(?:继续调研|继续研究|再调研|重新调研|暂不|先不|待定|pending|hold off|on hold)/i
+
+/**
+ * HITL2 选项标签 → 是否构成「批准定稿」。
+ * 只认肯定式：`按现稿定稿（Recommended）` 通过；`不定稿（继续调研）`、`do not finalize`、
+ * `finalize? no` 一律不通过（2026-12-14 复盘：否定选项被当批准）。
+ * @param label - 用户实际选中的标签（可为空串）。
+ * @returns 原标签（通过）或 null（不构成批准）。
+ */
+export function approvalLabelOf(label: string): string | null {
+  const text = label.trim()
+  if (text === '') return null
+  const match = APPROVAL_LABEL_RE.exec(text)
+  if (match === null) return null
+  const prefix = text.slice(0, match.index)
+  const suffix = text.slice(match.index + match[0].length)
+  if (APPROVAL_NEGATION_PREFIX_RE.test(prefix)) return null
+  if (APPROVAL_CONTINUE_RE.test(text)) return null
+  if (/\b(?:no|not|never)\b/i.test(suffix)) return null
+  return label
+}
+
 /** 从答复正文递归收标签（真实形状 = `{answers:[{id,selected:[…]}]}`；顶层 selected 兼容保留）。 */
 const collectLabels = (o: unknown, labels: string[]): void => {
   if (o === null || typeof o !== 'object') return
@@ -368,7 +394,7 @@ export function scanWitnessLogs(
             try { parsed = JSON.parse(content) } catch { /* 文本答复 */ }
             const labels: string[] = []
             collectLabels(parsed, labels)
-            const label = labels.find(item => /定稿|finalize|deliver as[- ]is/i.test(item))
+            const label = labels.map(approvalLabelOf).find((item): item is string => item !== null)
             if (label !== undefined) {
               const date = eventDateOf(e)
               if (contract !== null && date !== null && date < contract) out.staleReplies++
@@ -400,7 +426,7 @@ export function scanWitnessLogs(
           const labels: string[] = []
           collectLabels(parsed, labels)
           if (labels.length === 0 && content.trim() !== '') labels.push(content.trim())
-          const label = labels.find(entry => /定稿|finalize|deliver as[- ]is/i.test(entry))
+          const label = labels.map(approvalLabelOf).find((entry): entry is string => entry !== null)
           if (label === undefined) continue
           out.replies.push({
             callId: source.callId,
@@ -638,6 +664,9 @@ export function hitl2RowGate(
       gate = { status: 'RED', detail: 'HITL2 记录行在场，但绑定会话里没有交付审阅 ask——答复无对象，不能自证' }
     } else if (reply.latestReply === null) {
       gate = { status: 'RED', detail: `HITL2 记录行在场，但最新交付审阅 ask（callId ${textOf(reply.latestAsk.callId)}）未答复——更早 ask 的答复不能为更新的版本作证（G8 形态）` }
+    } else if (typeof reply.latestReply.time !== 'number' || !Number.isFinite(reply.latestReply.time)) {
+      // 2026-12-14 复盘：缺/非数值 time 的答复无法锚定到 ask 之后，不能当拍板证据。
+      gate = { status: 'RED', detail: 'HITL2 答复缺可读 time（数值毫秒）——事件链顺序无法证明，不作批准' }
     } else {
       const r = reply.latestReply
       gate = { status: 'PASS', detail: `HITL2 事件链在场：最新 ask callId ${textOf(r.callId)} 选定「${r.label}」${r.proxy ? '（代理模拟，已显式标记）' : ''}` }
@@ -694,7 +723,14 @@ export function presentGate(
     const timeOf = (e: WitnessPresent | WitnessReply | null): number => (typeof e?.time === 'number' ? e.time : -Infinity)
     const hit = newestPresent.reduce((a, b) => (timeOf(b) > timeOf(a) ? b : a))
     const reply = scan.replies.reduce<WitnessReply | null>((a, b) => (timeOf(b) > timeOf(a) ? b : a), null)
-    if (reply !== null && Number.isFinite(timeOf(reply)) && Number.isFinite(timeOf(hit)) && timeOf(hit) < timeOf(reply)) {
+    if (!Number.isFinite(timeOf(hit))) {
+      // 2026-12-14 复盘：present 缺 time 时顺序与纪元下界都不可证——fail-closed，不静默跳过。
+      return { status: 'RED', detail: 'deliverables/presented 缺可读 time（数值毫秒）——事件链顺序无法证明，不作交付见证' }
+    }
+    if (reply !== null && !Number.isFinite(timeOf(reply))) {
+      return { status: 'RED', detail: 'HITL2 答复缺可读 time（数值毫秒）——present 与答复的先后无法证明' }
+    }
+    if (reply !== null && timeOf(hit) < timeOf(reply)) {
       return { status: 'RED', detail: `present（${new Date(timeOf(hit)).toISOString()}）早于 HITL2 答复（${new Date(timeOf(reply)).toISOString()}）——交付事件链顺序不成立（ask → answer → present）` }
     }
     // present 的原始路径是绝对路径（vendor 语义）；bundle 外 = 不可移交，拒收且不回显本机路径。

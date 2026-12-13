@@ -9,11 +9,12 @@
 import { createHash } from 'node:crypto'
 import { stripBom } from '../../../packages/deep-research-pack/src/lib/shared/text-fold.ts'
 import { bareBundleSlugOf, decodeDeliveredReceipt } from '../../../packages/deep-research-pack/src/lib/run/final-target.ts'
-import { existsSync, readdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, unlinkSync } from 'node:fs'
 import { basename, join, resolve, sep } from 'node:path'
 import { portableBundlePath } from './path-hygiene.ts'
 import { finalVersionsIn, readableVersionsIn } from './final-version.ts'
 import { isRecord } from './unknown-readers.ts'
+import { SafeWriteError, safeReadText, safeWriteFile } from './safe-write.ts'
 
 /** present 事件（`deliverables/presented` 的扁平化行；可能跨会话、乱序）。 */
 export interface PresentedEvent {
@@ -379,8 +380,8 @@ export function repairReceiptPaths(bundleDir: string): RepairReceiptOutcome {
   const path = join(bundleDir, 'delivered.json')
   let original: string | null = null
   if (existsSync(path)) {
-    try { original = readFileSync(path, 'utf8') } catch (error) {
-      return { ok: false, actions: [], reason: `delivered.json 不可读：${String(error)}` }
+    try { original = safeReadText(bundleDir, path) } catch (error) {
+      return { ok: false, actions: [], reason: `delivered.json 不可读：${error instanceof SafeWriteError ? error.message : String(error)}` }
     }
   }
   let next = original
@@ -406,14 +407,11 @@ export function repairReceiptPaths(bundleDir: string): RepairReceiptOutcome {
   }
   const actions: string[] = []
   if (next !== null && next !== original) {
-    const tmp = `${path}.tmp-${process.pid}`
     try {
-      writeFileSync(tmp, next)
-      renameSync(tmp, path)
+      safeWriteFile(bundleDir, path, next)
       actions.push('delivered.json: present 路径归一化')
     } catch (error) {
-      try { unlinkSync(tmp) } catch {}
-      return { ok: false, actions: [], reason: `delivered.json 写入失败：${String(error)}` }
+      return { ok: false, actions: [], reason: `delivered.json 写入失败：${error instanceof SafeWriteError ? error.message : String(error)}` }
     }
   }
   for (const name of ['acceptance.md', 'node-gate.md']) {
@@ -421,9 +419,13 @@ export function repairReceiptPaths(bundleDir: string): RepairReceiptOutcome {
     if (!existsSync(target)) continue
     try {
       if (name === 'acceptance.md') {
-        const manual = manualEvidenceOf(readFileSync(target, 'utf8'))
+        let current: string
+        try { current = safeReadText(bundleDir, target) } catch (error) {
+          return { ok: false, actions, reason: `${name} 读取失败：${error instanceof SafeWriteError ? error.message : String(error)}` }
+        }
+        const manual = manualEvidenceOf(current)
         if (manual !== null) {
-          writeFileSync(target, `# Acceptance\n\n${manual}\n`)
+          safeWriteFile(bundleDir, target, `# Acceptance\n\n${manual}\n`)
           actions.push('acceptance.md: 保留人工走查节（旧机械回执删除）')
           continue
         }

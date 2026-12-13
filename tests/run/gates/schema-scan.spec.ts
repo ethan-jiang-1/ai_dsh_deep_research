@@ -227,6 +227,26 @@ test('整数契约：schema 非法判红；schema 与 contract 全缺判红', ()
   } finally { neither.cleanup() }
 })
 
+test('整数契约：加粗 schema 行仍被识别；尾缀非法值判红——绝不退化成旧形态', () => {
+  const bold = mkSchemaRun('- **schema**: 2\n- created: 2026-10-28')
+  try {
+    assert.equal(epochDateOf(bold.dir), '2026-10-28', '加粗 schema 行在场必须取 created，不能回落 contract/mtime')
+    assert.equal(firstOf(scanAll([bold.dir], { dates: {} }).rows).era, 'contract', '加粗 schema 仍按现行从严')
+  } finally { bold.cleanup() }
+  const trailing = mkSchemaRun('- schema: 2 draft\n- created: 2026-10-28')
+  try {
+    assert.ok(scanBundle(trailing.dir).core.some(c => c.includes('schema 非法')), scanBundle(trailing.dir).core.join(' | '))
+    assert.equal(epochDateOf(trailing.dir), '2026-10-28', '尾缀非法仍是 schema 行在场，取 created 不回落')
+    const row = firstOf(scanAll([trailing.dir], { dates: {} }).rows)
+    assert.equal(row.era, 'contract', '写了 schema 就按现行从严，不给契约前豁免')
+    assert.equal(row.red, true)
+  } finally { trailing.cleanup() }
+  const legacy = mkSchemaRun('- **schema**: 2\n- created: 2026-10-28\n- contract: 2020-01-01')
+  try {
+    assert.equal(epochDateOf(legacy.dir), '2026-10-28', '残留 contract 不得把 schema 形态的下界往回拨')
+  } finally { legacy.cleanup() }
+})
+
 test('整数契约：旧形态（contract 日期）读兼容——既有判定不变', () => {
   const { dir, cleanup } = mkSchemaRun('- contract: 2026-10-23')
   try {
@@ -273,12 +293,34 @@ const mkNewRun = (tag: string) => {
   } }
 }
 
-test('D28 卫生：绝对路径族（/home、盘符、~/）都算违约，不只 /Users/', () => {
-  const { dir, cleanup } = mkNewRun('hyg-path')
+test('D28 卫生：绝对路径族（/home、/usr、/Library、/etc、盘符、~/）都算违约，不只 /Users/', () => {
+  for (const line of ['/home/me/x', '/usr/local/share/x', '/Library/Preferences/x.plist', '/etc/hosts', 'C:\\Users\\me\\y', '~/z']) {
+    const { dir, cleanup } = mkNewRun('hyg-path')
+    try {
+      writeFileSync(join(dir, 'journal.md'), `# J\n${line}\n`)
+      const core = hygieneOf(dir)
+      assert.ok(core.some(c => c.includes('绝对路径')), `${line}: ${core.join(' | ')}`)
+    } finally { cleanup() }
+  }
+})
+
+test('D28 卫生：反斜杠形态的 ../drt_ 也算跨 bundle 路径', () => {
+  const { dir, cleanup } = mkNewRun('hyg-dotdot')
   try {
-    writeFileSync(join(dir, 'journal.md'), '# J\n/home/me/x\nC:\\Users\\me\\y\n~/z\n')
+    writeFileSync(join(dir, 'journal.md'), '# J\n..\\drt_other\\evidence\\x.md\n')
     const core = hygieneOf(dir)
-    assert.ok(core.some(c => c.includes('绝对路径')), core.join(' | '))
+    assert.ok(core.some(c => c.includes('跨 bundle')), core.join(' | '))
+  } finally { cleanup() }
+})
+
+test('D28 卫生：evidence/ 下的 json/txt 也做绝对路径与跨 bundle 扫描', () => {
+  const { dir, cleanup } = mkNewRun('hyg-evidence-text')
+  try {
+    mkdirSync(join(dir, 'evidence'), { recursive: true })
+    writeFileSync(join(dir, 'evidence', 'b.json'), '{"note":"见 /usr/local/share/x 与 ..\\drt_other/final.md"}\n')
+    const core = hygieneOf(dir)
+    assert.ok(core.some(c => c.includes('evidence/b.json') && c.includes('绝对路径')), core.join(' | '))
+    assert.ok(core.some(c => c.includes('evidence/b.json') && c.includes('跨 bundle')), core.join(' | '))
   } finally { cleanup() }
 })
 

@@ -226,3 +226,40 @@ test('BUG-798：abort/dispose 后不再吐滞留帧；return 退订时移除 abo
   store.dispose()
   release?.()
 })
+
+
+// 负例留证 2026-12-14：2026-12-14 复盘——正常结束走 finishSub 清队列，已入队尾帧被丢弃；
+// 红配方：恢复 finishSub 的 queue.length=0 / 不区分 normal end 与 abort。
+test('正常结束：已入队未消费的尾帧必须读完再 done（与 abort/dispose 的丢帧语义区分）', async () => {
+  const store = createSessionStreamStore(() => (async function* (): AsyncGenerator<JournalFrame> {
+    yield { kind: 'event', event: { type: 'turn/start', seq: 1 } }
+    yield { kind: 'event', event: { type: 'deliverables/presented', seq: 2 } }
+  })())
+  const c = new AbortController()
+  const it = store.follow(SessionId('s-end'), c.signal)[Symbol.asyncIterator]()
+  await new Promise(resolve => setTimeout(resolve, 20)) // 让上游把两帧推入 queue 后正常结束
+  const a = await it.next()
+  const b = await it.next()
+  const c2 = await it.next()
+  assert.equal(a.done, false)
+  assert.equal(b.done, false)
+  assert.equal(c2.done, true)
+  if (!a.done) assert.equal(a.value.kind, 'event')
+  if (!b.done) assert.equal(b.value.kind, 'event')
+  store.dispose()
+})
+
+test('pre-aborted 信号：follow() 即释放订阅，不留下永久 subscriber', async () => {
+  let aborts = 0
+  const store = createSessionStreamStore((_target, signal) => (async function* (): AsyncGenerator<JournalFrame> {
+    signal.addEventListener('abort', () => { aborts += 1 }, { once: true })
+    await new Promise(() => {})
+  })())
+  const ac = new AbortController()
+  ac.abort()
+  store.follow(SessionId('s-pre'), ac.signal)
+  await Promise.resolve()
+  assert.equal(store.activeCount(), 0, 'pre-aborted 订阅不得留在 store')
+  assert.equal(aborts, 0, '订阅在启动上游前已释放——上游根本不应启动')
+  store.dispose()
+})

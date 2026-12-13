@@ -14,7 +14,7 @@
 //       `--no-write` = 只跑预检、不写 bundle（绿也退出 0）；不带它则绿后给两个门 --write 落盘，
 //       再写 delivered.json/manifest.json/acceptance.md；`--archive` 才移入 archive/。
 // 退出码：0 = 验收绿（或 --no-write 预检绿）；1 = 验收红；2 = 用法/前置/未知参数。
-import { existsSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, renameSync, statSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
@@ -29,6 +29,7 @@ import { lightClaimsProblems } from '../lib/gates/verdict-audit-core.ts'
 import { buildDelivered, buildManifest, corpusRootLabel, renderAcceptance, repairReceiptPaths, sha256Text, shouldWriteReceipts, withManualEvidence } from '../lib/shared/run-receipt.ts'
 import { readZstdText } from '../lib/shared/zstd-read.ts'
 import { objectOf, textOfStringOrEmpty } from '../lib/shared/unknown-readers.ts'
+import { SafeWriteError, safeReadText, safeWriteFile } from '../lib/shared/safe-write.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const argv = process.argv.slice(2)
@@ -241,7 +242,13 @@ if (legacy) {
 
 const acceptancePath = join(bundle, 'acceptance.md')
 // 人工走查节是 L4 ③④ 的唯一载体，不可再生（BUG-062）：重跑验收时把它拼回新回执。
-const previousAcceptance = existsSync(acceptancePath) ? readFileSync(acceptancePath, 'utf8') : ''
+const previousAcceptance = (() => {
+  if (!existsSync(acceptancePath)) return ''
+  try { return safeReadText(bundle, acceptancePath) } catch (error) {
+    console.error(`run-accept: REFUSE 读 acceptance.md——${error instanceof SafeWriteError ? error.message : String(error)}`)
+    process.exit(1)
+  }
+})()
 const acceptanceText = withManualEvidence(renderAcceptance({
   slug,
   stamp,
@@ -273,9 +280,14 @@ if (receiptSecrets.length > 0) {
   console.error('run-accept: RED——待写回执含高置信凭据；未写盘（值已隐去）')
   process.exit(1)
 }
-if (deliveredText !== null) writeFileSync(join(bundle, 'delivered.json'), deliveredText)
-if (manifestText !== null) writeFileSync(join(bundle, 'manifest.json'), manifestText)
-writeFileSync(acceptancePath, acceptanceText)
+try {
+  if (deliveredText !== null) safeWriteFile(bundle, join(bundle, 'delivered.json'), deliveredText)
+  if (manifestText !== null) safeWriteFile(bundle, join(bundle, 'manifest.json'), manifestText)
+  safeWriteFile(bundle, acceptancePath, acceptanceText)
+} catch (error) {
+  console.error(`run-accept: REFUSE 写回执——${error instanceof SafeWriteError ? error.message : String(error)}`)
+  process.exit(1)
+}
 console.log(`  PASS acceptance.md 已写：${join(bundle, 'acceptance.md')}（语料根标签 ${corpusRoot}；绝对根 ${sessions}）`)
 if (presented.status !== 'FOUND') console.log(`  note present 见证未取到：${presented.detail}（回执 present 记 null，不猜）`)
 

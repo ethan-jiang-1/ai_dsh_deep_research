@@ -8,6 +8,7 @@ import {
   deliveryFromReceipt,
   draftInProgress,
   finalAddressOf,
+  finalFamilyPathOf,
   finalPathOf,
   finalPathOfWithin,
   finalReadPlan,
@@ -256,6 +257,14 @@ test('BUG-116/122 最后一条终稿 present 无版本 → null；嵌套 notes/d
   assert.equal(finalPathOf('/tmp/notes/drt_x/final.md'), null)
   assert.equal(finalPathOf('drt_x/final.md'), 'drt_x/final.md')
   assert.equal(finalPathOf('archive/drt_x/final.md'), 'archive/drt_x/final.md')
+})
+
+test('finalFamilyPathOf：drt_ 必须落在路径段边界，父目录含 drt_ 子串不得折成另一个 run', () => {
+  assert.equal(finalFamilyPathOf('/ws/projects/my_drt_workspace/drt_alpha/final/v1.md'), 'drt_alpha/final/v1.md')
+  assert.equal(finalFamilyPathOf('/ws/projects/my_drt_workspace/final.md'), null, '父目录 drt_workspace 不得折成 drt_workspace run')
+  assert.equal(finalFamilyPathOf('/ws/foo_drt_x/final/v1.md'), null, 'foo_drt_x 不得折成 drt_x')
+  assert.equal(finalFamilyPathOf('/ws/notdrt_x/final.md'), null, 'notdrt_x 不得折成 drt_x')
+  assert.equal(finalFamilyPathOf('/ws/drt_x/final/brief.json'), 'drt_x/final/brief.json')
 })
 
 // 负例留证 2026-11-13：BUG-129——绝对路径根被丢弃，跨 workspace 同 slug 被别名。还原法 = 不含根校验。

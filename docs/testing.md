@@ -202,6 +202,8 @@
 4. **下沉即退役（零快慢双留）**：慢速 smoke 的 `uniqueClaim` 一旦被 `tests/` 进程内资产完整吸收，**同 diff 删除旧慢脚本**，在 [test-path-redirects.json](../checks/test-path-redirects.json) 登记搬家路径并重指 `guard-ledger`（归档缺陷卡的 `guard.path` 经重定向账本解析存活，无需篡改历史归档卡）。
 5. **反弱化与反目标掩盖**：严禁用 `.skip` / `.only` / `.todo`（`test-lanes` 机械封禁）、放宽断言、加固定 sleep/retry 或仅凭「能走通/截图看着像」（Goal-Oriented Masking）制造假绿；探索与回归必须覆盖「正常主路径 × 伴随工件故障」的交叉态。
 
+6. **生成物安全与 hostile 变体**：run 门/验收的派生件（audit/node-gate/protocol-audit/verdict-audit/acceptance/delivered）必须经 `checks/lib/shared/safe-write.ts` 写入——symlink/目录/hardlink 拒绝、父目录 realpath 必须在 bundle 内；HITL 标签、schema 行、事件时间、路径族等「文本判据」的新守卫必须带正负矩阵（否定标签、加粗/尾缀、缺 time、symlink 两向），E2E 只做真进程反证。决定理由 = [2026-12-14 端到端补猎 Note](../notes/implemented/bug-fix/2026-12-14-e2e-sweep-and-class-guards.md)。
+
 ### 2.5 Agent 本体评测、Judge 校准与规则代谢宪章
 
 <a id="agent-eval-and-metabolism-charter"></a>

@@ -410,6 +410,16 @@ test('BUG-781 watchMethodLibraryMutations：按 history/live tool/call + 非错 
   s1Queue.push({ kind: 'event', event: { type: 'tool/result', data: { message: { isError: true, source: { callId: 'live-err' } } } } })
   s1Queue.push({ kind: 'event', event: { type: 'tool/call', data: { callId: 'live-other', name: 'web_search', turn: 2 } } })
   s1Queue.push({ kind: 'event', event: { type: 'tool/result', data: { message: { isError: false, source: { callId: 'live-other' } } } } })
+  // 3b) 同族失败形态：data.isError / 块级 isError / 字符串 error 都不得触发刷新
+  for (const [callId, result] of [
+    ['live-data-err', { isError: true, source: { callId: 'live-data-err' } }],
+    ['live-block-err', { content: [{ type: 'text', text: 'x', isError: true }], source: { callId: 'live-block-err' } }],
+  ] as const) {
+    s1Queue.push({ kind: 'event', event: { type: 'tool/call', data: { callId, name: 'lead_method_library_save', turn: 2 } } })
+    s1Queue.push({ kind: 'event', event: { type: 'tool/result', data: { message: result } } })
+  }
+  s1Queue.push({ kind: 'event', event: { type: 'tool/call', data: { callId: 'live-str-err', name: 'method_library_save', turn: 2 } } })
+  s1Queue.push({ kind: 'event', event: { type: 'tool/result', data: { message: { source: { callId: 'live-str-err' } }, error: 'failed' } } })
   await flush()
   assert.deepEqual(mutated, [S1], '失败结果或非方法库工具不得触发 defaultsStore 刷新')
 

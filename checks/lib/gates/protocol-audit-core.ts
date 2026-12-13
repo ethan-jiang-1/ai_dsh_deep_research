@@ -15,6 +15,7 @@ import {
   DEPTHS,
   PROTOCOL_CONTRACT_DATE,
   SHAPE_LABELS,
+  auditFingerprintLinePresent,
   auditHashOf,
   canonicalize,
   decisionsProtocolVersionOf,
@@ -31,6 +32,9 @@ import {
   validateProtocol,
   waveCountOf,
 } from './protocol-core.ts'
+
+/** 看起来像 protocol-audit 报告（而非 evidence audit）：缺指纹行才按「被删/被改」判红。 */
+const looksLikeProtocolAudit = (text: string): boolean => /design_sha256|protocol[\s-]*audit/i.test(text)
 
 /** 审计发现：`code` 稳定标识、`level` 红/警告、`message` 人读报因。 */
 export interface ProtocolFinding {
@@ -210,10 +214,13 @@ export function requiredByProtocolContract({
   hasRunMd = true,
   epoch = null,
   acceptedAt = null,
+  schemaPresent = false,
   forced = false,
-}: ProtocolContractInput = {}): boolean {
+}: ProtocolContractInput & { readonly schemaPresent?: boolean } = {}): boolean {
   if (forced) return true
   if (!hasRunMd) return false
+  // 整数契约（schema 在场）即现行契约：created 日期回拨不得把它降级为 legacy（2026-12-14 复盘）。
+  if (schemaPresent) return true
   if (preContractByDelivery({ acceptedAt }) === true) return false
   return typeof epoch === 'string' && epoch !== '' && epoch >= PROTOCOL_CONTRACT_DATE
 }
@@ -511,7 +518,13 @@ function checkAudit(
       }
       const priorHash = auditHashOf(auditText, k)
       if (priorHash === null) {
-        out.push(warn('audit-missing', `protocol-audit.md 无 v${k} 行——历史链指纹缺席（首次 --write 只补当前版本）`))
+        if (auditFingerprintLinePresent(auditText, k)) {
+          out.push(red('protocol-fingerprint', `protocol-audit.md 的 v${k} 指纹行不可解析（hash 形状被改坏）——设计链不可核`))
+        } else if (looksLikeProtocolAudit(textOf(auditText))) {
+          out.push(red('protocol-fingerprint-missing', `protocol-audit.md 在场但 v${k} 指纹行缺席——删 audit.md 后 --write 重建`))
+        } else {
+          out.push(warn('audit-missing', `protocol-audit.md 无 v${k} 行——历史链指纹缺席（首次 --write 只补当前版本）`))
+        }
       } else if (priorHash !== designSha256(value)) {
         out.push(red('protocol-snapshot', `v${k} 的 design_sha256 与快照内容不一致`))
       }
@@ -522,7 +535,13 @@ function checkAudit(
   }
   const hash = auditHashOf(auditText, protocol.version)
   if (hash === null) {
-    out.push(warn('audit-missing', `protocol-audit.md 无 v${protocol.version} 行（首次 --write 可补）`))
+    if (auditFingerprintLinePresent(auditText, protocol.version)) {
+      out.push(red('protocol-fingerprint', `protocol-audit.md 的 v${protocol.version} 指纹行不可解析（hash 形状被改坏）——设计链不可核`))
+    } else if (looksLikeProtocolAudit(textOf(auditText))) {
+      out.push(red('protocol-fingerprint-missing', `protocol-audit.md 在场但 v${protocol.version} 指纹行缺席——删 audit.md 后 --write 重建`))
+    } else {
+      out.push(warn('audit-missing', `protocol-audit.md 无 v${protocol.version} 行（首次 --write 可补）`))
+    }
   } else if (hash !== designSha256(protocol)) {
     out.push(red('protocol-changed', `v${protocol.version} 的 design_sha256 与当前 body 不一致`))
   }

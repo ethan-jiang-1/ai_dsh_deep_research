@@ -101,6 +101,7 @@ writable roots。`WorkspaceId` 是 DSH Workspace registration ID，不是路径�
 - 选 `<dir>` 就是 `<dir>`；像项目时首屏建议 `<dir>/research`，不静默改写。
 - 危险目录（HOME / DSH_HOME / 安装树及其祖先）拒绝；不写 `.gitignore`（git 仓库缺忽略规则时只提示）。
 - 工作区产物：`drt_<slug>/`、`archive/`、`_abandoned/`、`method-library.md`、可选 `research-defaults.json`（项目研究默认，[project-research-defaults Note](../../notes/implemented/feature/2026-11-12-project-research-defaults.md)）。
+- `present` 的终稿声明必须落在**当前工作区**的 `drt_<slug>/final` 族内；绝对外部路径、`../` 与 symlink 逃逸在守卫层拒收（决定理由 = [2026-12-14 端到端补猎 Note](../../notes/implemented/bug-fix/2026-12-14-e2e-sweep-and-class-guards.md)）。
 - 一 Host 一用户；run bundle 继承工作区权限。一个工作区一条 pack 版本线。
 
 ## 7. 独立环境与多实例

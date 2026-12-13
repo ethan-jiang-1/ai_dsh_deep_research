@@ -248,6 +248,49 @@ test('hitl2ReplyInLogs：callId 绑定 ask + reply，标签含定稿才算；代
   } finally { cleanup() }
 })
 
+test('HITL2 否定标签不构成批准（中英双向；正负矩阵）', () => {
+  const { dir, cleanup } = makeRoot('witness')
+  try {
+    const negatives = ['不定稿（继续调研）', '未定稿', '继续调研，暂不定稿', 'do not finalize', "Don't finalize", 'finalize? no']
+    for (const label of negatives) {
+      const sessions = writeSession(dir, [bind(), ask(), reply(label)])
+      const r = hitl2ReplyInLogs(sessions, 'x')
+      assert.equal(r.status, 'NONE', `否定标签不得作批准：${label}`)
+      assert.equal(r.replies.length, 0, `否定标签不得进入 replies：${label}`)
+      const tool = writeSession(dir, [bind(), ask(), askResult(label)])
+      assert.equal(hitl2ReplyInLogs(tool, 'x').status, 'NONE', `tool/result 否定标签不得作批准：${label}`)
+    }
+    for (const label of ['按现稿定稿（Recommended）', '定稿（按现稿交付）', '定稿（不修改）']) {
+      const sessions = writeSession(dir, [bind(), ask(), reply(label)])
+      assert.equal(hitl2ReplyInLogs(sessions, 'x').status, 'FOUND', `肯定标签必须作批准：${label}`)
+    }
+  } finally { cleanup() }
+})
+
+test('事件时间缺失/非数值：present 与 HITL2 答复都必须 fail-closed，不得跳过顺序判据', () => {
+  const { dir, cleanup } = makeRoot('witness')
+  try {
+    const b = writeBundle(dir)
+    const withoutTime = (line: string): string => {
+      const event = JSON.parse(line) as Record<string, unknown>
+      delete event.time
+      return JSON.stringify(event)
+    }
+    const untimedPresentSessions = writeSession(dir, [bind(), ask(), reply(), withoutTime(present())])
+    const presentVerdict = presentGate(b, untimedPresentSessions, [])
+    assert.equal(presentVerdict.status, 'RED', presentVerdict.detail)
+    assert.match(presentVerdict.detail ?? '', /time/)
+    const untimedReplySessions = writeSession(dir, [bind(), ask(), withoutTime(reply())])
+    const replyVerdict = hitl2RowGate(b, untimedReplySessions).gate
+    assert.equal(replyVerdict.status, 'RED', replyVerdict.detail)
+    assert.match(replyVerdict.detail ?? '', /time/)
+    const isoTime = JSON.stringify({ ...JSON.parse(present()), time: '2026-10-23T02:00:00.000Z' })
+    const isoVerdict = presentGate(b, writeSession(dir, [bind(), ask(), reply(), isoTime]), [])
+    assert.equal(isoVerdict.status, 'RED', isoVerdict.detail)
+    assert.match(isoVerdict.detail ?? '', /time/)
+  } finally { cleanup() }
+})
+
 test('hitl2ReplyInLogs：别的 run 的 HITL2 答复不算本 run 的证据（跨 run 污染）', () => {
   const { dir, cleanup } = makeRoot('witness')
   try {
