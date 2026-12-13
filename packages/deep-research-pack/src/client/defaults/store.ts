@@ -88,6 +88,7 @@ export function createDefaultsStore(deps: DefaultsStoreDeps): DefaultsStore {
   /** 在飞写计数（与 refresh 独立）：并发 refresh 不得用旧快照回退 pending（BUG-797）。 */
   const pendingWrites = new Map<SessionId, number>()
   let disposed = false
+  const isDisposed = (): boolean => disposed
 
   const notify = (): void => {
     for (const listener of [...listeners]) {
@@ -125,7 +126,7 @@ export function createDefaultsStore(deps: DefaultsStoreDeps): DefaultsStore {
           deps.readLibrary(sessionId, 'method-library.md', signal).catch(() => ({ kind: 'error' as const, detail: 'read failed' })),
           deps.listDir(sessionId, '.', signal).catch(() => null),
         ])
-        if (disposed || signal.aborted || sequences.get(sessionId) !== sequence) return
+        if (isDisposed() || signal.aborted || sequences.get(sessionId) !== sequence) return
 
         // 列表与读文本双 null = 工作区通道不可达，不能当「文件缺席 = 自动」（BUG-092）。
         const channelDown = entries === null && text === null
@@ -194,12 +195,12 @@ export function createDefaultsStore(deps: DefaultsStoreDeps): DefaultsStore {
         finalOutcome = { kind: 'error', code: 'io', detail: String(error) }
         return
       }
-      if (disposed) return
+      if (isDisposed()) return
       const outcome = outcomeOf(result)
       if (outcome.kind === 'error') console.error('[defaults] write failed', outcome.code ?? 'error', outcome.detail ?? '')
       if (outcome.kind === 'ok' || outcome.code === 'stale') {
         await refresh(sessionId, true)
-        if (disposed) return
+        if (isDisposed()) return
       }
       // clear 的 host 回执带的是删除前 revision；成功写后以刷新到的 revision 为准（BUG-740）。
       finalOutcome = outcome.kind === 'ok'
@@ -209,7 +210,7 @@ export function createDefaultsStore(deps: DefaultsStoreDeps): DefaultsStore {
       const left = Math.max(0, (pendingWrites.get(sessionId) ?? 1) - 1)
       if (left === 0) pendingWrites.delete(sessionId)
       else pendingWrites.set(sessionId, left)
-      if (!disposed) patchState(sessionId, { pending: left > 0, ...(finalOutcome === undefined ? {} : { outcome: finalOutcome }) })
+      if (!isDisposed()) patchState(sessionId, { pending: left > 0, ...(finalOutcome === undefined ? {} : { outcome: finalOutcome }) })
     }
   }
 

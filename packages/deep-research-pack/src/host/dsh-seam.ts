@@ -63,7 +63,6 @@ export function isLiveHostSession(scoped: Context, session: Session): boolean {
 function latestHumanUserSeq(session: Session): number | null {
   const reader = (session as unknown as { snapshotEvents?: () => readonly SessionEvent[] }).snapshotEvents
   if (typeof reader !== 'function') return null
-  // oxlint-disable-next-line typescript/no-deprecated -- Sync fallback reads committed history; async API unsuitable here.
   const events = reader.call(session)
   for (let i = events.length - 1; i >= 0; i -= 1) {
     const event = events[i]

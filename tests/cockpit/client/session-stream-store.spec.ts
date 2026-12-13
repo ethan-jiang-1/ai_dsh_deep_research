@@ -208,8 +208,8 @@ test('BUG-798：abort/dispose 后不再吐滞留帧；return 退订时移除 abo
   let removed = 0
   const add = ac.signal.addEventListener.bind(ac.signal)
   const remove = ac.signal.removeEventListener.bind(ac.signal)
-  Object.defineProperty(ac.signal, 'addEventListener', { value: (...args: Parameters<typeof add>) => { added += 1; return add(...args) } })
-  Object.defineProperty(ac.signal, 'removeEventListener', { value: (...args: Parameters<typeof remove>) => { removed += 1; return remove(...args) } })
+  Object.defineProperty(ac.signal, 'addEventListener', { value: (...args: Parameters<typeof add>) => { added += 1; add(...args) } })
+  Object.defineProperty(ac.signal, 'removeEventListener', { value: (...args: Parameters<typeof remove>) => { removed += 1; remove(...args) } })
   const iter = store.follow(SessionId('s1'), ac.signal)[Symbol.asyncIterator]()
   await iter.next()
   await new Promise(resolve => setTimeout(resolve, 15))

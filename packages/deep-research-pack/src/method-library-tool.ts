@@ -130,7 +130,7 @@ function requireAuthorizedSession(
   // 运行期 `agent-preset/selected` 才是有效预设；header 只是创建时快照（BUG-801）。
   const presets = asRecord(getOptionalHostService(ctx, 'agentPresets'))
   const presetForSession = presets?.['presetForSession']
-  const resolvedPreset = typeof presetForSession === 'function'
+  const resolvedPreset: unknown = typeof presetForSession === 'function'
     ? Reflect.apply(presetForSession, presets, [session])
     : undefined
   const runtimePreset = session === undefined

@@ -752,7 +752,7 @@ export function checkMethodLibrary(
       return [red('method-library', `library_fields_sha256 与工作区方法库「${method.library_name}」不一致（protocol=${method.library_fields_sha256?.slice(0, 12)}… / 实算=${actual.slice(0, 12)}…；BUG-276）`)]
     }
     // BUG-806：有哈希时若同时带明文 method.fields，仍需与库条目四字段一致——哈希真不代表明文未被篡改。
-    if ('fields' in method && method.fields !== undefined) {
+    if (method.fields !== undefined) {
       const protoFields = method.fields
       if (!isRecord(protoFields)) {
         return [red('method-library', `method.fields 必须是对象（library=${method.library_name}；BUG-806）`)]

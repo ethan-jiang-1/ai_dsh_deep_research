@@ -211,12 +211,14 @@ test('M3 ④ 冷日志恢复属性：buildProjectionSafeEvents 必补缺失 sour
   )
 })
 
-const v4ArtifactOf = (session: Session): SessionFormatArtifact =>
-  JSON.parse(JSON.stringify({
+const v4ArtifactOf = (session: Session): SessionFormatArtifact => {
+  const raw: unknown = JSON.parse(JSON.stringify({
     header: session.header,
     inheritedEventCount: 0,
     events: session.snapshotEvents(),
   }))
+  return raw as SessionFormatArtifact
+}
 
 // 负例留证 2026-12-13：BUG-790——appendFallbackSessionTitle 写 `messageSeqs: []` + `source.kind='fallback'`，
 // 内存 append 放行、落盘后 restoreReleasedV4Artifact 抛 SessionFormatError；BUG-800——buildProjectionSafeEvents
@@ -261,10 +263,14 @@ test('BUG-790 BUG-800：fallback title 与合成 turn 事件满足 V4 合同且�
   assert.deepEqual(turnStart?.data, { turn: 1 })
   assert.deepEqual(turnEnd?.data, { turn: 1, reason: { kind: 'completed' } })
   assert.deepEqual((safeTitle?.data as { messageSeqs?: readonly number[] } | undefined)?.messageSeqs, [0])
-  assert.doesNotThrow(() => applyMethodLibraryOperationEvent(initialMethodLibraryOperationState, JSON.parse(JSON.stringify(turnStart))))
+  assert.doesNotThrow(() => {
+    const cloned = JSON.parse(JSON.stringify(turnStart)) as Parameters<typeof applyMethodLibraryOperationEvent>[1]
+    applyMethodLibraryOperationEvent(initialMethodLibraryOperationState, cloned)
+  })
   assert.doesNotThrow(() => {
     const state = turnOutlineProjectionDefinition.init()
-    turnOutlineProjectionDefinition.apply(state, JSON.parse(JSON.stringify(turnStart)))
+    const cloned = JSON.parse(JSON.stringify(turnStart)) as Parameters<typeof turnOutlineProjectionDefinition.apply>[1]
+    turnOutlineProjectionDefinition.apply(state, cloned)
   })
 
   // 合成事件逐条 append 到真实 Session → V4 全量关系恢复（标题的 messageSeqs 仍指向 seq 0）。

@@ -206,7 +206,7 @@ test('tool result releases the claimed operation; the old token cannot authorize
 test('BUG-801：agent-preset/selected 切换 method-editor 后认领；离开时清 pending/claims', () => {
   const presetEvent = (agentPreset: string): SessionEvent => JSON.parse(JSON.stringify({
     type: 'agent-preset/selected', seq: 0, time: 0, data: { agentPreset },
-  }))
+  })) as SessionEvent
   let state = applyMethodLibraryOperationEvent(initialMethodLibraryOperationState, presetEvent('method-editor'))
   assert.equal(state.methodEditor, true, '切到 method-editor 后投影必须认领命令')
   state = applyMethodLibraryOperationEvent(state, { type: 'turn/start', seq: SessionSeq(1), time: 1, data: { turn: 1 } })
