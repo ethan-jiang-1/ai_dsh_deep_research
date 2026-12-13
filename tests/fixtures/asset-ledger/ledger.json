@@ -2409,7 +2409,7 @@
       "class": "unit-pure",
       "cost": "fast-inproc",
       "uniqueClaim": "defaults-effect.spec.ts — host 行注册合同：context 名/order/插值 + 命令名/描述 + effect 回收。",
-      "oracleType": "structured",
+      "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
     {

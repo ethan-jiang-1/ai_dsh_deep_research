@@ -1,12 +1,12 @@
 ---
-status: 排查中
+status: 已修
 severity: P1
 opened: 2026-12-13
 ---
 
 # BUG-784：research:defaults prompt 段向所有角色全量注入 Lead 专属 HITL1 指令，污染 method-editor 与子代理上下文
 
-> 严重级别：P1｜发现：2026-12-13｜状态：排查中
+> 严重级别：P1｜发现：2026-12-13｜状态：已修（2026-12-13；P1 修理型自授权；去向：none — 角色白名单过滤修复）
 
 ## 症状
 
@@ -71,3 +71,29 @@ DSH 不变量：同一宿主服务向不同 agent preset 注入上下文时必�
 1. 报告例：存在 `research-defaults.json` 或默认方法时，`lead` 会话仍拿到完整 `## 本项目研究默认`；`method-editor`、`critic`、`scout`、`analyst`、`research-worker`、`research-wave` 组装请求均不包含该 Lead HITL1 段落（返回 `''`）。
 2. 邻接变体：`origin === 'subagent'` 但意外未覆写 `agentPreset` 的子代理同样不拿到 Lead HITL1 段落；经 `composedPreset` 解析的非 `lead` 会话（`header.agentPreset` 缺失但 `ctx` 挂载了 `critic`）也不误注入。
 3. 负控：`lead` 根会话 + 合法 `research-defaults.json` 与库默认方法的提示词快照保持与当前合同完全一致（不破坏 KV-cache 前缀稳定性，需复核 `host-tool-pipeline.spec.ts` 与 `defaults-probe.ts`）。
+
+## 修复落地
+
+```json fix-evidence
+{
+  "changes": [
+    "packages/deep-research-pack/src/host/assembly-preset.ts",
+    "packages/deep-research-pack/src/content/index.ts",
+    "packages/deep-research-pack/src/defaults/index.ts",
+    "tests/pack/defaults/defaults-effect.spec.ts",
+    "tests/fixtures/guard-ledger/ledger.json"
+  ],
+  "red": {
+    "command": "pnpm exec vitest run tests/pack/defaults/defaults-effect.spec.ts",
+    "exit": 1,
+    "output": "BUG-784 defaults: preset=analyst 不得注入 Lead HITL1 research:defaults"
+  },
+  "green": {
+    "command": "pnpm exec vitest run tests/pack/defaults/defaults-effect.spec.ts tests/pack/defaults/research-defaults.spec.ts tests/pack/contract/host-tool-pipeline.spec.ts",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/pack/defaults/defaults-effect.spec.ts"
+  }
+}
+```

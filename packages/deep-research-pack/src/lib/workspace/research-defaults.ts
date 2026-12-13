@@ -407,20 +407,44 @@ export function defaultsButtonState(input: {
   return { kind: 'auto', count: 0, methodDefault: null }
 }
 
+/** 方法库默认解析状态（供 Host context 与 Client store 同源消费，BUG-785）。 */
+export interface MethodDefaultState {
+  readonly methodDefault: string | null
+  readonly methodDefaults: readonly string[]
+  readonly conflict: boolean
+}
+
 /**
- * 从方法库文本读唯一默认条目名（复用 shared library-fold；多个默认取第一个并交给调用方报警）。
+ * 解析方法库文本中的全部〔默认偏好〕条目及冲突标记（复用 shared library-fold，BUG-785）：
+ *   - 0 个默认 → `{ methodDefault: null, methodDefaults: [], conflict: false }`
+ *   - 1 个默认 → `{ methodDefault: name, methodDefaults: [name], conflict: false }`
+ *   - 2+ 个默认 → `conflict: true`，并完整列出全部冲突条目名供调用方显式警示（Host 禁止静默偷选首项）。
+ */
+export function resolveMethodDefaultState(libraryText: string | null | undefined): MethodDefaultState {
+  if (libraryText === null || libraryText === undefined) {
+    return { methodDefault: null, methodDefaults: [], conflict: false }
+  }
+  try {
+    const methodDefaults = foldLibrary(libraryText)
+      .filter(entry => entry.isDefault)
+      .map(entry => entry.name)
+    return {
+      methodDefault: methodDefaults[0] ?? null,
+      methodDefaults,
+      conflict: methodDefaults.length > 1,
+    }
+  } catch {
+    return { methodDefault: null, methodDefaults: [], conflict: false }
+  }
+}
+
+/**
+ * 从方法库文本读唯一默认条目名（委托 resolveMethodDefaultState 单源实现）。
  * @param libraryText - `method-library.md` 全文。
  * @returns 默认条目名或 null。
  */
 export function findDefaultMethod(libraryText: string | null | undefined): string | null {
-  if (libraryText === null || libraryText === undefined) return null
-  try {
-    const entries = foldLibrary(libraryText)
-    const found = entries.find(entry => entry.isDefault)
-    return found?.name ?? null
-  } catch {
-    return null
-  }
+  return resolveMethodDefaultState(libraryText).methodDefault
 }
 
 /**

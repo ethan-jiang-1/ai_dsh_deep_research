@@ -5034,6 +5034,22 @@
       "oracleType": "structured",
       "status": "closed",
       "redRecipe": "去掉 isPrunedArchivePath 中的 fixed_bug_hashes 校验（仅查编号区间）→ BUG-778 用例红"
+    },
+    {
+      "id": "BUG-784",
+      "mechanism": "抽取 host/assembly-preset.ts 单源解析 preset 与 subagent，defaults/index.ts 严格白名单仅 top-level lead 接收 research:defaults",
+      "guard": "tests/pack/defaults/defaults-effect.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "去掉 defaults/index.ts 中 caller.preset !== 'lead' || caller.isSubagent 门控 → BUG-784 非 lead 与 subagent 用例红"
+    },
+    {
+      "id": "BUG-785",
+      "mechanism": "research-defaults.ts 抽取 resolveMethodDefaultState，defaults/context.ts 多默认冲突显式警示不偷选、坏 JSON 保留库默认、stampOf 纳入 ino/ctimeMs",
+      "guard": "tests/pack/defaults/defaults-effect.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "退回单选 findDefaultMethod、fatal 早退跳过读库与无 ino/ctimeMs 的 stampOf → BUG-785 三项用例全红"
     }
   ]
 }

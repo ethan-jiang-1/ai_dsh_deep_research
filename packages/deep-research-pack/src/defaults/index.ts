@@ -9,6 +9,7 @@
  * method-library.md；方法默认仍归方法库（D25/D37）。命令是唯一写路径，结果 code-like。
  */
 import type { Context } from '@deepseek-ai/cordis'
+import { resolveAssemblyCaller } from '../host/assembly-preset.ts'
 import { formatDefaultsCommandLog, runDefaultsCommand, type CommandResultLike } from './command.ts'
 import { defaultsSectionFor } from './context.ts'
 
@@ -60,11 +61,16 @@ export function apply(ctx: Context): void {
     const key = `${injectedPartial ? 'partial' : 'none'}:${reason}`
     if (key === lastDiagnostic) return
     lastDiagnostic = key
-    ctx.logger.warn(
-      injectedPartial
-        ? `deep-research: 方法库默认不可用（${reason}）；其余项目默认仍注入`
-        : `deep-research: 项目默认不可用（${reason}）；本次不注入`,
-    )
+    if (!injectedPartial) {
+      ctx.logger.warn(`deep-research: 项目默认不可用（${reason}）；本次不注入`)
+      return
+    }
+    const label = reason.startsWith('invalid ') || reason.startsWith('unsafe ') || reason.startsWith('read research-defaults')
+      ? '项目默认文件不可用'
+      : reason.includes('conflict')
+        ? '方法库存在多默认冲突'
+        : '方法库默认不可用'
+    ctx.logger.warn(`deep-research: ${label}（${reason}）；其余项目默认仍注入`)
   }
   const systemPrompt = (ctx as unknown as { systemPrompt?: SystemPromptLike }).systemPrompt
   if (systemPrompt === undefined) {
@@ -77,6 +83,8 @@ export function apply(ctx: Context): void {
         order: 206,
         interpolate: false,
         text: (context) => {
+          const caller = resolveAssemblyCaller(ctx, context)
+          if (caller.preset !== 'lead' || caller.isSubagent) return ''
           const cwd = (context as { agent?: AgentLike }).agent?.session?.header?.cwd
           if (cwd === undefined || cwd.trim() === '') return ''
           const section = defaultsSectionFor(cwd)

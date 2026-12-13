@@ -7,11 +7,13 @@
 // 注册移出 effect → 红。
 import { test, afterAll } from 'vitest'
 import assert from 'node:assert/strict'
-import { existsSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { presetRoles, workerPresets } from '../../../checks/lib/shared/roles.ts'
 import { apply } from '../../../packages/deep-research-pack/src/defaults/index.ts'
-import { resetDefaultsSectionCache } from '../../../packages/deep-research-pack/src/defaults/context.ts'
+import { defaultsSectionFor, resetDefaultsSectionCache } from '../../../packages/deep-research-pack/src/defaults/context.ts'
 import { DEFAULTS_FILE } from '../../../packages/deep-research-pack/src/lib/workspace/research-defaults.ts'
 
 function stubAs<T>(partial: Partial<T>): T {
@@ -108,7 +110,7 @@ test('context 注册：research:defaults / order 206 / interpolate false；text 
   assert.equal(context.name, 'research:defaults')
   assert.equal(context.order, 206)
   assert.equal(context.interpolate, false)
-  const text = context.text({ agent: { session: { header: { cwd } } } })
+  const text = context.text({ agent: { session: { header: { cwd, agentPreset: 'lead' } } } })
   assert.match(text, /格局调研/)
   assert.match(text, /effort|deep/)
   assert.match(text, /未列出的维度.*= 自动/)
@@ -124,7 +126,7 @@ test('无文件：context 返回空串；方法默认单独存在时仍有段', 
   apply(first.ctx)
   const firstContext = first.contexts[0]
   assert.ok(firstContext !== undefined)
-  assert.equal(firstContext.text({ agent: { session: { header: { cwd: empty } } } }), '')
+  assert.equal(firstContext.text({ agent: { session: { header: { cwd: empty, agentPreset: 'lead' } } } }), '')
 
   const methodOnly = workspace()
   writeFileSync(join(methodOnly, 'method-library.md'), '## 格局调研〔默认偏好〕\n- 找来源: a\n')
@@ -133,7 +135,7 @@ test('无文件：context 返回空串；方法默认单独存在时仍有段', 
   apply(second.ctx)
   const secondContext = second.contexts[0]
   assert.ok(secondContext !== undefined)
-  const text = secondContext.text({ agent: { session: { header: { cwd: methodOnly } } } })
+  const text = secondContext.text({ agent: { session: { header: { cwd: methodOnly, agentPreset: 'lead' } } } })
   assert.match(text, /格局调研/)
   assert.match(text, /未列出的维度.*= 自动/)
 })
@@ -187,7 +189,7 @@ test('两个 workspace 不串：context 段按 cwd 隔离（cache 键含 cwd）'
   apply(ctx)
   const registeredContext = contexts[0]
   assert.ok(registeredContext !== undefined)
-  const textOf = (cwd: string) => registeredContext.text({ agent: { session: { header: { cwd } } } })
+  const textOf = (cwd: string) => registeredContext.text({ agent: { session: { header: { cwd, agentPreset: 'lead' } } } })
   const a = textOf(first)
   const b = textOf(second)
   assert.match(a, /official/)
@@ -247,9 +249,7 @@ test('原生运行留痕：/research-defaults 写入记 info、拒收记 warn、
   assert.match(badLog.m, /^\[deep-research:defaults\] event=command_error op=set detail=error /)
 })
 
-test('EXP-026 defaultsSectionFor：symlink 指向工作区外的文件不得读入 system prompt', async () => {
-  const { symlinkSync } = await import('node:fs')
-  const { defaultsSectionFor } = await import('../../../packages/deep-research-pack/src/defaults/context.ts')
+test('EXP-026 defaultsSectionFor：symlink 指向工作区外的文件不得读入 system prompt', () => {
   const dir = workspace()
   const outside = workspace()
   const secretDefaults = join(outside, 'secret-defaults.json')
@@ -270,10 +270,7 @@ test('EXP-026 defaultsSectionFor：symlink 指向工作区外的文件不得读�
   assert.match(sec2.readError ?? '', /^read method-library\.md:/, 'method-library.md 读失败必须上报 readError，不得静默吞错')
 })
 
-test('Goal A（D6）：method-library.md 坏态（symlink/目录）触发 logger.warn 且不破坏有效 research-defaults.json；健康库零告警', async () => {
-  const { mkdirSync, symlinkSync } = await import('node:fs')
-  const { defaultsSectionFor } = await import('../../../packages/deep-research-pack/src/defaults/context.ts')
-
+test('Goal A（D6）：method-library.md 坏态（symlink/目录）触发 logger.warn 且不破坏有效 research-defaults.json；健康库零告警', () => {
   const outside = workspace()
   const secretLib = join(outside, 'secret-lib.md')
   writeFileSync(secretLib, '## 偷渡（2026-12-01，用户）〔默认偏好〕\n- 找来源: a\n')
@@ -287,7 +284,7 @@ test('Goal A（D6）：method-library.md 坏态（symlink/目录）触发 logger
   const h1 = mount()
   h1.rawCtx.logger = stubAs<DefaultsContext['logger']>({ warn: (m: string) => { partialLogs.push(m) }, info() {} })
   apply(h1.ctx)
-  const partialText = h1.contexts[0]!.text({ agent: { session: { header: { cwd: partialDir } } } })
+  const partialText = h1.contexts[0]!.text({ agent: { session: { header: { cwd: partialDir, agentPreset: 'lead' } } } })
   assert.match(partialText, /effort|deep/, 'method-library.md 损坏时仍须保留有效 research-defaults.json 注入')
   assert.doesNotMatch(partialText, /偷渡/)
   assert.equal(partialLogs.length, 1)
@@ -301,7 +298,7 @@ test('Goal A（D6）：method-library.md 坏态（symlink/目录）触发 logger
   const h2 = mount()
   h2.rawCtx.logger = stubAs<DefaultsContext['logger']>({ warn: (m: string) => { fullLogs.push(m) }, info() {} })
   apply(h2.ctx)
-  assert.equal(h2.contexts[0]!.text({ agent: { session: { header: { cwd: dirAsLib } } } }), '')
+  assert.equal(h2.contexts[0]!.text({ agent: { session: { header: { cwd: dirAsLib, agentPreset: 'lead' } } } }), '')
   assert.equal(fullLogs.length, 1)
   assert.match(fullLogs[0] ?? '', /项目默认不可用.*read method-library\.md/)
 
@@ -312,4 +309,124 @@ test('Goal A（D6）：method-library.md 坏态（symlink/目录）触发 logger
   const healthySec = defaultsSectionFor(healthyDir)
   assert.equal(healthySec.readError, undefined)
   assert.match(healthySec.text, /正常/)
+})
+
+// 负例留证 2026-12-13：BUG-784——research:defaults systemPrompt.context 回调未按组装 preset 过滤，
+// 向 method-editor / scout / analyst / critic / workers 及 subagent 全量注入 Lead HITL1 指令；
+// 红配方：去掉 defaults/index.ts 中的 resolveAssemblyCaller 白名单判断 → 所有非 lead 与 subagent 返回非空变红。
+test('BUG-784 defaults：仅 top-level lead 接收 research:defaults，其余 preset、subagent 与未知 preset 均返回空串', () => {
+  const cwd = workspace()
+  writeFileSync(join(cwd, DEFAULTS_FILE), JSON.stringify({ schema: 1, revision: 1, effort: 'deep' }))
+  writeFileSync(join(cwd, 'method-library.md'), '## 默认方法（2026-12-13，对话）〔默认偏好〕\n- 找来源: 官网\n')
+  resetDefaultsSectionCache()
+
+  const presetOverride = { current: '' }
+  const h = mount()
+  const baseGet = h.rawCtx.get
+  h.rawCtx.get = stubAs<DefaultsContext['get']>((name: string) => {
+    if (name === 'agentPresets') {
+      return {
+        composedPreset: () => (presetOverride.current === '' ? undefined : presetOverride.current),
+        presetForSession: () => undefined,
+      }
+    }
+    return (baseGet as (n: string) => unknown)(name)
+  })
+  apply(h.ctx)
+  const registered = h.contexts[0]!
+
+  // 1) top-level lead 正常拿到完整段落
+  const leadText = registered.text({ agent: { session: { header: { cwd, agentPreset: 'lead' } } } })
+  assert.match(leadText, /## 本项目研究默认/)
+  assert.match(leadText, /HITL1 三问仍照发/)
+
+  // 2) 非 lead preset（覆盖 method-editor / critic / scout / analyst / workers）全部返回 ''
+  const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
+  const nonLeadPresets = [...presetRoles(repoRoot), ...workerPresets(repoRoot)].filter(role => role !== 'lead')
+  for (const preset of nonLeadPresets) {
+    assert.equal(
+      registered.text({ agent: { session: { header: { cwd, agentPreset: preset } } } }),
+      '',
+      `preset=${preset} 不得注入 Lead HITL1 research:defaults`,
+    )
+  }
+
+  // 3) origin === 'subagent' 即使 header.agentPreset='lead' 也不注入
+  assert.equal(
+    registered.text({ agent: { session: { header: { cwd, agentPreset: 'lead', origin: 'subagent' } } } }),
+    '',
+    'subagent 不得注入 Lead HITL1 research:defaults',
+  )
+
+  // 4) 未声明 agentPreset 时 fail-closed 返回 ''；composedPreset='critic' 时同样不注入
+  assert.equal(registered.text({ agent: { session: { header: { cwd } } } }), '')
+  presetOverride.current = 'critic'
+  assert.equal(registered.text({ agent: { ctx: {}, session: { header: { cwd, agentPreset: 'lead' } } } }), '')
+})
+
+// 负例留证 2026-12-13：BUG-785——defaultsSectionFor 对多〔默认偏好〕冲突静默单选第一条、
+// 坏 research-defaults.json 连带丢弃合法 method-library.md 默认、以及 stampOf 缺 inode 致同 mtime/size 原子写命中陈旧缓存；
+// 红配方：恢复 defaults/context.ts 的 findDefaultMethod 单选、fatal 早退跳过读库与无 ino/ctimeMs 的 stampOf → 下方三条全红。
+test('BUG-785 defaultsSectionFor：多默认冲突显式告警不偷选首项、坏 JSON 保留库默认、原子换 inode 即时失效缓存', () => {
+  // 1. 多默认冲突：不静默注入 方法甲，并在 prompt 与 readError 显式暴露冲突
+  const conflictDir = workspace()
+  writeFileSync(
+    join(conflictDir, 'method-library.md'),
+    [
+      '## 方法甲（2026-12-13，用户）〔默认偏好〕',
+      '- 找来源: A',
+      '',
+      '## 方法乙（2026-12-13，用户）〔默认偏好〕',
+      '- 找来源: B',
+    ].join('\n'),
+  )
+  resetDefaultsSectionCache()
+  const conflictSec = defaultsSectionFor(conflictDir)
+  assert.ok(conflictSec.readError !== undefined && /multiple default|conflict/i.test(conflictSec.readError), '多默认冲突必须上报 readError')
+  assert.doesNotMatch(conflictSec.text, /方法: 库默认「方法甲」/, '多默认冲突时不得静默猜第一项当库默认')
+  assert.match(conflictSec.text, /冲突.*方法甲.*方法乙/, 'prompt 须显式提示多默认冲突')
+
+  // 2. 坏 JSON（syntax error & 非法 schema 数组）+ 有效单一默认方法：保留方法默认并提示部分无效
+  for (const badJson of ['{corrupt json', JSON.stringify([1, 2, 3]), JSON.stringify({ schema: 99, revision: 1 })]) {
+    const partialCorruptDir = workspace()
+    writeFileSync(join(partialCorruptDir, DEFAULTS_FILE), badJson)
+    writeFileSync(join(partialCorruptDir, 'method-library.md'), '## 合法库默认（2026-12-13，对话）〔默认偏好〕\n- 找来源: 一手\n')
+    resetDefaultsSectionCache()
+    const sec = defaultsSectionFor(partialCorruptDir)
+    assert.ok(sec.readError !== undefined && /invalid research-defaults\.json/.test(sec.readError))
+    assert.match(sec.text, /方法: 库默认「合法库默认」/, 'research-defaults.json 损坏时仍须保留有效 method-library.md 默认')
+    assert.match(sec.text, /已忽略/)
+  }
+
+  // 无有效方法默认 + 坏 JSON 仍保持空注入 + readError
+  const onlyBadDir = workspace()
+  writeFileSync(join(onlyBadDir, DEFAULTS_FILE), '{bad')
+  resetDefaultsSectionCache()
+  const onlyBad = defaultsSectionFor(onlyBadDir)
+  assert.equal(onlyBad.text, '')
+  assert.equal(onlyBad.readError, `invalid ${DEFAULTS_FILE}`)
+
+  // 3. 同 mtimeMs + 同字节数原子替换（rename 换新 inode）即时穿透缓存
+  const atomicDir = workspace()
+  const liveFile = join(atomicDir, DEFAULTS_FILE)
+  const tmpNext = join(atomicDir, '.tmp-next.json')
+  const firstPayload = JSON.stringify({ schema: 1, revision: 1, source: { families: ['official'] } })
+  const secondPayload = JSON.stringify({ schema: 1, revision: 1, source: { families: ['academic'] } })
+  assert.equal(firstPayload.length, secondPayload.length)
+  const sameStamp = new Date('2026-12-13T12:00:00.000Z')
+  writeFileSync(liveFile, firstPayload)
+  utimesSync(liveFile, sameStamp, sameStamp)
+  resetDefaultsSectionCache()
+  assert.match(defaultsSectionFor(atomicDir).text, /official/)
+
+  writeFileSync(tmpNext, secondPayload)
+  renameSync(tmpNext, liveFile)
+  utimesSync(liveFile, sameStamp, sameStamp)
+  const refreshed = defaultsSectionFor(atomicDir)
+  assert.match(refreshed.text, /academic/, '同 size + 同 mtimeMs 但新 inode/ctime 替换必须穿透缓存')
+  assert.doesNotMatch(refreshed.text, /official/)
+
+  // 负控：单默认 + 合法 JSON 无告警且格式完整；无文件返回 ''
+  mkdirSync(join(atomicDir, 'empty'), { recursive: true })
+  assert.equal(defaultsSectionFor(join(atomicDir, 'empty')).text, '')
 })

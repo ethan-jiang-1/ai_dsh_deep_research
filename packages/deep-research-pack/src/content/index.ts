@@ -12,7 +12,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { Context } from '@deepseek-ai/cordis'
-import { getOptionalHostService } from '../host/dsh-seam.ts'
+import { resolveAssemblyPreset } from '../host/assembly-preset.ts'
 import { manualTextForPreset } from './manual-filter.ts'
 
 /** Cordis 插件名。 */
@@ -39,29 +39,6 @@ interface SystemPromptLike {
     interpolate?: boolean
     text: string | ((context: unknown) => string)
   }): (() => void) | undefined
-}
-
-interface AgentLike {
-  readonly ctx?: Context
-  readonly session?: {
-    readonly header?: { readonly agentPreset?: string }
-  }
-}
-
-interface AgentPresetsLike {
-  composedPreset?(ctx: Context): string | undefined
-  presetForSession?(session: unknown): string | null
-}
-
-function resolveAssemblyPreset(ctx: Context, assembleContext: unknown): string | undefined {
-  const agent = (assembleContext as { agent?: AgentLike } | undefined)?.agent
-  if (agent === undefined) return undefined
-  const presets = getOptionalHostService(ctx, 'agentPresets') as AgentPresetsLike | undefined
-  const fromComposed = agent.ctx !== undefined ? presets?.composedPreset?.(agent.ctx) : undefined
-  if (typeof fromComposed === 'string' && fromComposed !== '') return fromComposed
-  const fromSession = agent.session !== undefined ? presets?.presetForSession?.(agent.session) : undefined
-  if (typeof fromSession === 'string' && fromSession !== '') return fromSession
-  return agent.session?.header?.agentPreset
 }
 
 /** 嵌套沙箱的运行时提示（BUG-349）：脚本层不可用时明确告诉模型不要承诺 workflow 扇出。 */

@@ -8,14 +8,13 @@
  * 纯折算住 `research-defaults 折算件`（keyless 测）；本文件只做状态机与 remote 接线。
  */
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import { foldLibrary } from '../../lib/method-library/library-fold.ts'
 import {
   DEFAULTS_FILE,
   DEFAULTS_AXES,
   emptyDefaults,
-  findDefaultMethod,
   parseCommandOutcome,
   parseDefaults,
+  resolveMethodDefaultState,
   sanitizePatch,
   type DefaultsProblem,
 } from '../../lib/workspace/research-defaults.ts'
@@ -136,9 +135,9 @@ export function createDefaultsStore(deps: DefaultsStoreDeps): DefaultsStore {
           ? [{ field: 'file', code: 'io', detail: channelDown ? 'workspace unreachable' : `${DEFAULTS_FILE} exists but could not be read` }]
           : parsed.problems
         const methodRead: 'ok' | 'absent' | 'error' = library.kind === 'ok' ? 'ok' : library.kind
-        const methodEntries = library.kind === 'ok' ? foldLibrary(library.text) : []
-        const defaults = methodEntries.filter(entry => entry.isDefault)
-        const methodDefault = library.kind === 'ok' ? findDefaultMethod(library.text) : null
+        const methodState = library.kind === 'ok'
+          ? resolveMethodDefaultState(library.text)
+          : { methodDefault: null, methodDefaults: [], conflict: false }
         const phase: DefaultsSnapshot['phase'] = unreadable ? 'unreadable' : 'ready'
         const nextOutcome = current.outcome !== null
           && current.outcome.kind === 'ok'
@@ -151,8 +150,8 @@ export function createDefaultsStore(deps: DefaultsStoreDeps): DefaultsStore {
           value: parsed.value,
           problems,
           warnings: parsed.warnings,
-          methodDefault,
-          methodConflict: defaults.length > 1,
+          methodDefault: methodState.methodDefault,
+          methodConflict: methodState.conflict,
           methodRead,
           revision: parsed.value.revision,
           pending: current.pending,

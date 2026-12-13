@@ -6,10 +6,12 @@
 
 | Bug | 标题 | 修复 commit | 日期 |
 |---|---|---|---|
-| [BUG-776](BUG-776-relative-path-guard-bypass-when-cwd-inside-bundle.md) | `cwd` 切入 `drt_<slug>/` 后 Critic / Method Editor 相对路径结合 `cwd` 校验 | （Wave 2 守卫闭环） | 2026-12-13 |
-| [BUG-775](BUG-775-workspace-config-guards-miss-nonlead-and-defaults.md) | 全预设禁止裸写工作区根 `method-library.md` 与 `research-defaults.json` | （Wave 2 守卫闭环） | 2026-12-13 |
-| [BUG-774](BUG-774-apply-patch-omitted-from-write-tools-and-post-execute.md) | `WRITE_TOOLS`、`toolWritePathsOf` 与 `post-execute` 全链路纳入 `apply_patch` | （Wave 2 守卫闭环） | 2026-12-13 |
-| [BUG-773](BUG-773-apply-patch-leading-whitespace-bypasses-guards.md) | `patch-targets.ts` 对齐 DSH `parsePatch` 剪枝/heredoc/Move-to 封堵 P0 绕过 | （Wave 2 守卫闭环） | 2026-12-13 |
+| [BUG-785](BUG-785-defaults-context-conflict-silence-corrupt-drop-and-stale-cache.md) | `defaults/context` 多默认冲突显式警示、坏 JSON 保留库默认与 `ino`/`ctimeMs` 缓存 | （Wave 3 preset/默认） | 2026-12-13 |
+| [BUG-784](BUG-784-research-defaults-prompt-leaks-lead-hitl1-to-all-presets.md) | `host/assembly-preset.ts` 单源解析，`research:defaults` 仅注入 top-level `lead` | （Wave 3 preset/默认） | 2026-12-13 |
+| [BUG-776](BUG-776-relative-path-guard-bypass-when-cwd-inside-bundle.md) | `cwd` 切入 `drt_<slug>/` 后 Critic / Method Editor 相对路径结合 `cwd` 校验 | `487b2ce9` | 2026-12-13 |
+| [BUG-775](BUG-775-workspace-config-guards-miss-nonlead-and-defaults.md) | 全预设禁止裸写工作区根 `method-library.md` 与 `research-defaults.json` | `487b2ce9` | 2026-12-13 |
+| [BUG-774](BUG-774-apply-patch-omitted-from-write-tools-and-post-execute.md) | `WRITE_TOOLS`、`toolWritePathsOf` 与 `post-execute` 全链路纳入 `apply_patch` | `487b2ce9` | 2026-12-13 |
+| [BUG-773](BUG-773-apply-patch-leading-whitespace-bypasses-guards.md) | `patch-targets.ts` 对齐 DSH `parsePatch` 剪枝/heredoc/Move-to 封堵 P0 绕过 | `487b2ce9` | 2026-12-13 |
 | [BUG-778](BUG-778-pruned-bug-pointer-ignores-slug.md) | `ledger.json` `fixed_bug_hashes` 精确核对冷归档 slug 哈希并 fail-closed | `28fcb78f` | 2026-12-13 |
 | [BUG-777](BUG-777-three-digit-bug-regex-breaks-bug-1000-pairing-and-liveness.md) | 全仓 BUG 编号/暂存配对正则统一收口为 `BUG-\d{3,5}` | `28fcb78f` | 2026-12-13 |
 | [BUG-772](BUG-772-delivered-final-missing-still-shows-report-ready.md) | 终稿文件已不在盘的交付不再亮「报告已就绪」/不再占书架（可用性单一事实） | （单张） | 2026-12-09 |

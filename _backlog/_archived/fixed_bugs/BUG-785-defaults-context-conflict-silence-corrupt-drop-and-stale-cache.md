@@ -1,12 +1,12 @@
 ---
-status: 排查中
+status: 已修
 severity: P1
 opened: 2026-12-13
 ---
 
 # BUG-785：defaults/context.ts 存在多默认冲突静默忽略、坏 JSON 连带丢弃库默认与缓存键缺 inode 三重事实漂移
 
-> 严重级别：P1｜发现：2026-12-13｜状态：排查中
+> 严重级别：P1｜发现：2026-12-13｜状态：已修（2026-12-13；P1 修理型自授权；去向：none — 双端共享默认状态收口）
 
 ## 症状
 
@@ -65,3 +65,30 @@ DSH 不变量：多处投影消费同一磁盘事实不得在冲突或部分损�
 1. 报告例：存在 2 个 `〔默认偏好〕` 时 `defaultsSectionFor` 不再静默单选注入而零警告；`research-defaults.json` 损坏时仍保留并注入有效的 `method-library.md` 默认偏好；同字节同 `mtimeMs` 更换 inode 后即时刷新缓存读取新值。
 2. 邻接变体：`research-defaults.json` 为非法顶层数组/非 schema 1 + 存在有效默认方法；`method-library.md` 为 symlink 导致不可读 + `research-defaults.json` 有效（已有部分注入日志同样保持）；先删除再新建同名 `research-defaults.json`。
 3. 负控：唯一 `〔默认偏好〕` + 合法 `research-defaults.json` 的正常路径输出文本与当前合同完全一致；均缺席时返回空串 `''`。
+
+## 修复落地
+
+```json fix-evidence
+{
+  "changes": [
+    "packages/deep-research-pack/src/lib/workspace/research-defaults.ts",
+    "packages/deep-research-pack/src/defaults/context.ts",
+    "packages/deep-research-pack/src/defaults/index.ts",
+    "packages/deep-research-pack/src/client/defaults/store.ts",
+    "tests/pack/defaults/defaults-effect.spec.ts",
+    "tests/fixtures/guard-ledger/ledger.json"
+  ],
+  "red": {
+    "command": "pnpm exec vitest run tests/pack/defaults/defaults-effect.spec.ts",
+    "exit": 1,
+    "output": "BUG-785 defaultsSectionFor: 多默认冲突必须上报 readError"
+  },
+  "green": {
+    "command": "pnpm exec vitest run tests/pack/defaults/defaults-effect.spec.ts tests/pack/defaults/research-defaults.spec.ts tests/cockpit/client/defaults/defaults-store.spec.ts",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/pack/defaults/defaults-effect.spec.ts"
+  }
+}
+```

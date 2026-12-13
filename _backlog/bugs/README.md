@@ -18,8 +18,6 @@
 | [BUG-781](BUG-781-defaults-store-stale-after-lead-method-library-mutation.md) | P1 | `client` | Lead 调 `lead_method_library_*` 修改方法默认后 `defaultsStore` 无事件刷新，按钮与基线卡滞后 | 排查中 |
 | [BUG-782](BUG-782-official-method-guide-demo-heading-violates-library-syntax.md) | P1 | `preset` + `pack lib` | 官方 `method-library-guide.md` 与 `DEMO_ENTRY` 使用 `投研尽调（示范）` 含全角括号，被编解码误拆并拒写 | 排查中 |
 | [BUG-783](BUG-783-method-library-tool-lead-mode-deadlocks-without-session-projections.md) | P1 | `host plugin` | `method-library-tool` 在 `mode='lead'` 强依赖 `sessionProjections`，无该服务时静默不挂载并与裸写守卫死锁 | 排查中 |
-| [BUG-784](BUG-784-research-defaults-prompt-leaks-lead-hitl1-to-all-presets.md) | P1 | `host plugin` | `research:defaults` prompt 段未按 preset 过滤，向 `method-editor` 与全部子代理注入 Lead HITL1 指令 | 排查中 |
-| [BUG-785](BUG-785-defaults-context-conflict-silence-corrupt-drop-and-stale-cache.md) | P1 | `host plugin` | `defaults/context` 存在多默认冲突静默猜首项、坏 JSON 丢库默认及缓存键缺 `ino` 三重事实漂移 | 排查中 |
 | [BUG-786](BUG-786-protocol-audit-skips-method-library-check-when-sha256-is-null.md) | P1 | `checks/run-gates` | Goal A 令 Lead 写 `library_fields_sha256: null`，而 `protocol-audit` 遇 `null` 整段跳过方法库核对 | 排查中 |
 | [BUG-787](BUG-787-lead-method-library-tools-missing-client-toolview-and-i18n.md) | P1 | `client` + `host` | `lead_method_library_*` 缺 `tool.call.toolview` 卡片注册且 `presentCall` 硬编码中文漏入英文 UI | 排查中 |
 | [BUG-788](BUG-788-browser-entries-exit-1-instead-of-2-when-chromium-missing.md) | P1 | `checks/smoke` | 缺失 Chromium 时 `cockpit-locale` 与 `client-load` 退出 `1`（误报 FAIL）而非前置缺席契约 `2` | 排查中 |
@@ -30,6 +28,8 @@
 
 ## 最近归档
 
+- 2026-12-13：[BUG-785](../_archived/fixed_bugs/BUG-785-defaults-context-conflict-silence-corrupt-drop-and-stale-cache.md)（P1 — `resolveMethodDefaultState` 多默认冲突警示、坏 JSON 保留库默认与 `ino` 缓存穿透）
+- 2026-12-13：[BUG-784](../_archived/fixed_bugs/BUG-784-research-defaults-prompt-leaks-lead-hitl1-to-all-presets.md)（P1 — `assembly-preset.ts` 单源收口，`research:defaults` 仅向 top-level `lead` 注入）
 - 2026-12-13：[BUG-776](../_archived/fixed_bugs/BUG-776-relative-path-guard-bypass-when-cwd-inside-bundle.md)（P1 — Critic / Method Editor 写守卫结合 `cwd` 还原绝对与真实路径）
 - 2026-12-13：[BUG-775](../_archived/fixed_bugs/BUG-775-workspace-config-guards-miss-nonlead-and-defaults.md)（P1 — 全预设禁止裸写工作区根 `method-library.md` 与 `research-defaults.json`）
 - 2026-12-13：[BUG-774](../_archived/fixed_bugs/BUG-774-apply-patch-omitted-from-write-tools-and-post-execute.md)（P1 — `WRITE_TOOLS` / `toolWritePathsOf` / `post-execute` / `verdict-audit` 全链路适配 `apply_patch`）

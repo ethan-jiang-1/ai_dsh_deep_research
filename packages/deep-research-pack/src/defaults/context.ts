@@ -12,7 +12,8 @@ import { join } from 'node:path'
 import { safeWorkspaceFilePath } from '../method-library-io.ts'
 import {
   DEFAULTS_FILE,
-  findDefaultMethod,
+  emptyDefaults,
+  resolveMethodDefaultState,
   type Authority, type DefaultsProblem, type DefaultsValue, type EffortBand,
   type OutputShape, type Recency, type SourceFamily,
   parseDefaults,
@@ -51,6 +52,7 @@ const RECENCY_LABELS: Readonly<Record<Recency, string>> = {
 export interface DefaultsContextInput {
   readonly value: DefaultsValue
   readonly methodDefault: string | null
+  readonly methodConflictNames?: readonly string[]
   readonly problems?: readonly DefaultsProblem[]
 }
 
@@ -61,7 +63,11 @@ export interface DefaultsContextInput {
  */
 export function defaultsContextText(input: DefaultsContextInput): string {
   const parts: string[] = []
-  if (input.methodDefault !== null) parts.push(`方法: 库默认「${input.methodDefault}」`)
+  if (input.methodConflictNames !== undefined && input.methodConflictNames.length > 1) {
+    parts.push(`方法: method-library.md 存在多个〔默认偏好〕冲突（${input.methodConflictNames.join(' / ')}），已跳过自动预选，请在 HITL1 向用户确认或整理方法库`)
+  } else if (input.methodDefault !== null) {
+    parts.push(`方法: 库默认「${input.methodDefault}」`)
+  }
   if (input.value.effort !== undefined) parts.push(`深度: ${input.value.effort}（${BAND_LABELS[input.value.effort]}）`)
   if (input.value.output !== undefined) {
     const shape = input.value.output.shape
@@ -111,17 +117,17 @@ let cache: CachedSection | undefined
 function stampOf(path: string): string {
   try {
     const info = lstatSync(path)
-    return `${info.mtimeMs}:${info.size}:${info.isSymbolicLink() ? 1 : 0}`
+    return `${info.ino}:${info.ctimeMs}:${info.mtimeMs}:${info.size}:${info.isSymbolicLink() ? 1 : 0}`
   } catch {
     return 'missing'
   }
 }
 
 /**
- * 读 workspace 的两个文件并算出 prompt 段；文件缺席是合法空态。按 mtime/size 缓存，
+ * 读 workspace 的两个文件并算出 prompt 段；文件缺席是合法空态。按 ino/ctime/mtime/size 缓存，
  * 避免每步 assembly 重复读盘。
  * @param cwd - 会话工作区绝对路径。
- * @returns 段文本 + 问题；文件损坏或为不安全链接时 text 为空（不让坏值/越界文件进 prompt）。
+ * @returns 段文本 + 问题；不安全链接被拒绝；损坏 json 时仍保留有效单一方法库默认，多默认冲突显式报警不偷选（BUG-785）。
  */
 export function defaultsSectionFor(cwd: string): DefaultsSection {
   const file = join(cwd, DEFAULTS_FILE)
@@ -130,49 +136,60 @@ export function defaultsSectionFor(cwd: string): DefaultsSection {
   const libraryStamp = stampOf(library)
   if (cache !== undefined && cache.cwd === cwd && cache.fileStamp === fileStamp && cache.libraryStamp === libraryStamp) return cache.section
 
-  let section: DefaultsSection
-  let safeFilePath: string
-  try {
-    safeFilePath = safeWorkspaceFilePath(cwd, DEFAULTS_FILE, { createDir: false })
-  } catch (error) {
-    section = { text: '', problems: [], readError: `unsafe ${file}: ${(error as Error).message}` }
-    cache = { cwd, fileStamp, libraryStamp, section }
-    return section
-  }
   let fileText: string | null = null
-  if (existsSync(safeFilePath)) {
-    try {
+  let defaultsError: string | undefined
+  let defaultsUnsafeOrIo = false
+  try {
+    const safeFilePath = safeWorkspaceFilePath(cwd, DEFAULTS_FILE, { createDir: false })
+    if (existsSync(safeFilePath)) {
       fileText = readFileSync(safeFilePath, 'utf8')
-    } catch (error) {
-      section = { text: '', problems: [], readError: `read ${safeFilePath}: ${(error as Error).message}` }
-      cache = { cwd, fileStamp, libraryStamp, section }
-      return section
     }
+  } catch (error) {
+    defaultsUnsafeOrIo = true
+    const detail = error instanceof Error ? error.message : String(error)
+    defaultsError = fileStamp.endsWith(':1') || detail.includes('symlink')
+      ? `unsafe ${file}: ${detail}`
+      : `read ${file}: ${detail}`
   }
+
+  let libraryText: string | null = null
+  let libraryReadError: string | undefined
+  try {
+    const safeLibraryPath = safeWorkspaceFilePath(cwd, LIBRARY_FILE, { createDir: false })
+    libraryText = existsSync(safeLibraryPath) ? readFileSync(safeLibraryPath, 'utf8') : null
+  } catch (error) {
+    libraryText = null
+    const detail = error instanceof Error ? error.message : String(error)
+    libraryReadError = `read ${LIBRARY_FILE}: ${detail}`
+  }
+
   const parsed = parseDefaults(fileText)
-  const fatal = parsed.problems.some(item => item.code === 'parse' || item.code === 'shape' || item.code === 'schema')
-  if (fatal) {
-    section = { text: '', problems: parsed.problems, readError: `invalid ${DEFAULTS_FILE}` }
-  } else {
-    let libraryText: string | null = null
-    let libraryReadError: string | undefined
-    try {
-      const safeLibraryPath = safeWorkspaceFilePath(cwd, LIBRARY_FILE, { createDir: false })
-      libraryText = existsSync(safeLibraryPath) ? readFileSync(safeLibraryPath, 'utf8') : null
-    } catch (error) {
-      libraryText = null
-      const detail = error instanceof Error ? error.message : String(error)
-      libraryReadError = `read ${LIBRARY_FILE}: ${detail}`
-    }
-    section = {
-      text: defaultsContextText({
-        value: parsed.value,
-        methodDefault: findDefaultMethod(libraryText),
-        problems: parsed.problems,
-      }),
-      problems: parsed.problems,
-      ...(libraryReadError === undefined ? {} : { readError: libraryReadError }),
-    }
+  const fatal = defaultsUnsafeOrIo || parsed.problems.some(item => item.code === 'parse' || item.code === 'shape' || item.code === 'schema')
+  if (!defaultsUnsafeOrIo && fatal) defaultsError = `invalid ${DEFAULTS_FILE}`
+
+  const methodState = resolveMethodDefaultState(libraryText)
+  const conflictError = methodState.conflict
+    ? `${LIBRARY_FILE} multiple defaults conflict (${methodState.methodDefaults.join(', ')})`
+    : undefined
+
+  const effectiveValue = fatal ? emptyDefaults() : parsed.value
+  const effectiveProblems = defaultsUnsafeOrIo ? [] : parsed.problems
+  const hasMethodSignal = (!methodState.conflict && methodState.methodDefault !== null) || methodState.conflict
+  const shouldEmit = !fatal || hasMethodSignal
+
+  const contextInput: DefaultsContextInput = {
+    value: effectiveValue,
+    methodDefault: methodState.conflict ? null : methodState.methodDefault,
+    ...(methodState.conflict ? { methodConflictNames: methodState.methodDefaults } : {}),
+    problems: effectiveProblems,
+  }
+  const text = shouldEmit ? defaultsContextText(contextInput) : ''
+
+  const readErrors = [defaultsError, libraryReadError, conflictError].filter((item): item is string => item !== undefined)
+  const section: DefaultsSection = {
+    text,
+    problems: effectiveProblems,
+    ...(readErrors.length > 0 ? { readError: readErrors.join('; ') } : {}),
   }
   cache = { cwd, fileStamp, libraryStamp, section }
   return section
