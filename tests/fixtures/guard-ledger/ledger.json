@@ -5138,6 +5138,22 @@
       "oracleType": "structured",
       "status": "closed",
       "redRecipe": "gates.e2e --case=guard-red-record-prefix-id,guard-red-record-code-line-id（旧正则假绿）；vitest browser-cache -t BUG-812（旧缓存过滤 ENOTDIR）；vitest staged-change-pairing -t BUG-812（旧棘轮只防删减、放行 [[1,5]]→[[1,6]]）"
+    },
+    {
+      "id": "BUG-791",
+      "mechanism": "normalizeGuardPath / isWorkspaceConfigTarget 统一先按 fs-local 语义展开 `~`/`~/`，再逐段物理 realpath；`~/ws/method-library.md`、`~/ws/research-defaults.json`、`~/cur/final/brief.json` 对四项写守卫全部命中",
+      "guard": "tests/pack/guards/guards-effect.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "把 expandGuardHome 退回不展开（或路径归一退回 posix.normalize(resolve(...))）→ guards-effect BUG-791/792 用例的 `~/` 断言转 false"
+    },
+    {
+      "id": "BUG-792",
+      "mechanism": "守卫路径解析改为逐段物理 namei：symlink 先 realpath/readlink 展开，再消费紧随的 `..`，不在 realpath 前做词法折叠；`symlink/../受保护文件` 命中 Critic/Method Editor/工作区配置守卫",
+      "guard": "tests/pack/guards/guards-effect.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "把 normalizeGuardPath 的 resolvePhysicalAbsolute 改回 posix.normalize(resolve(...)) → guards-effect BUG-791/792 用例的 symlink/.. 断言转 false；合法 alias 负控仍绿"
     }
   ]
 }

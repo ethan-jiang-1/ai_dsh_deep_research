@@ -112,7 +112,7 @@
 
 - 常驻面预算与准入规则 = [`content-shape` 门禁](../../checks/verify/gates/e-workspace.ts)
 - 内容接线守卫 = [presets-wiring](../../tests/pack/contract/presets-wiring.spec.ts) · [content-coverage](../../tests/pack/contract/content-coverage.spec.ts) · [method-presets-contract](../../tests/pack/contract/method-presets-contract.spec.ts) · Skill/模板↔解析器双向契约 = [state-machine-and-contract-architecture](../../notes/implemented/architecture/2026-11-23-state-machine-and-contract-architecture.md) · 研究思路显性化与 `SKILL.md ≤ 8,192` 决策 = [research-thinking-explicitness](../../notes/implemented/architecture/2026-12-13-research-thinking-explicitness.md) · 运行态极简定制闭环 = [runtime-customization-closure](../../notes/implemented/feature/2026-12-13-runtime-customization-closure.md)
-- 权限与沙箱边界 = [permission-surface.spec.ts](../../tests/pack/contract/permission-surface.spec.ts) · [apply_patch 与写守卫闭环](../../notes/implemented/bug-fix/2026-12-13-apply-patch-and-write-guards-closure.md)
+- 权限与沙箱边界 = [permission-surface.spec.ts](../../tests/pack/contract/permission-surface.spec.ts) · [apply_patch 与写守卫闭环](../../notes/implemented/bug-fix/2026-12-13-apply-patch-and-write-guards-closure.md) · [写守卫物理路径解析](../../notes/implemented/bug-fix/2026-12-13-guard-physical-path-resolution.md)
 - 换行业与研究思路定制指南 = [research-customization.md](../guides/research-customization.md)
 - 测试落家与证据分层 = [testing.md §3 测试词汇与落家序](../testing.md) · [testing.md §L0/L3](../testing.md)
 - 参照仓内容宪章（只读） = `ai_dsh_company/docs/content-charter.md`

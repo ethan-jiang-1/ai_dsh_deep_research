@@ -1,12 +1,12 @@
 ---
-status: 排查中
+status: 已修
 severity: P0
 opened: 2026-12-13
 ---
 
 # BUG-792：`normalizeGuardPath` 先对路径执行词法 `..` 折叠再 `realpath`，`symlink/../受保护文件` 绕过 Critic / Method Editor / 工作区配置全部写守卫
 
-> 严重级别：P0｜发现：2026-12-13｜状态：排查中
+> 严重级别：P0｜发现：2026-12-13｜状态：已修（2026-12-13；用户 2026-12-13 直派系统性修复；去向：implemented — 批 Note [2026-12-13-guard-physical-path-resolution](../../../notes/implemented/bug-fix/2026-12-13-guard-physical-path-resolution.md)）
 
 ## 症状
 `packages/deep-research-pack/src/guards/policy.ts` 的 `normalizeGuardPath` 与 `isWorkspaceConfigTarget` 在遇到路径中的 `..` 时，先调用 `posix.normalize(resolve(cwd, slash))` 执行**纯词法折叠**，之后才对折叠后的结果调用 `resolveRealThroughAncestors(...)`。
@@ -24,8 +24,8 @@ opened: 2026-12-13
 - 表面 / 边界：pack guards（`guards/policy.ts`） / OS 真实文件系统与 DSH `fs-local` `resolveLocalTarget` 边界
 - DSH 不变量：守卫路径规范化必须遵循 OS/POSIX 逐段物理 `realpath`（遇 symlink 先解引用再消费下一段 `..`），不得先词法消去 `symlink/..`
 - 触及面：pack 公共行为（单调写守卫边界）
-- 授权：等人拍板（P0 缺陷须人类拍板；按 `BUG-792` 建卡先报不擅自改代码）
-- 批：none
+- 授权：用户 2026-12-13 直派系统性修复（本轮 goal；P0 与门禁触面一并放行）
+- 批：W3 — 同批卡：[BUG-791](BUG-791-guards-fail-to-expand-tilde-home-prefix.md)；批 Note：[2026-12-13-guard-physical-path-resolution](../../../notes/implemented/bug-fix/2026-12-13-guard-physical-path-resolution.md)
 
 ## 复现
 复现状态：稳定 — 四项守卫全部返回 `false`，而 DSH `resolveLocalTarget` 与 OS `readFileSync` 全部直达受保护文件
@@ -94,4 +94,17 @@ DSH 不变量：守卫路径解析必须采用与内核/DSH `fs-local` 一致的
 - 负控/互补态：通过符号链接访问真正允许的目标（如 Critic 通过 `alias -> drt_demo/review` 写入 `alias/readiness.json` 或 `alias/../drt_demo/review.md`）仍可正确识别并放行；指向仓库 `docs/` 脚手架的普通相对路径不受影响（通过 `symlink` 伪装越出 `docs/` 到受保护文件时则应拦截）。
 
 ## 修复关联
-待排查确认并经用户拍板后安排修复。
+修复已进树（W3 批）：`resolvePhysicalAbsolute` 逐段 `namei`（symlink 先展开再消费 `..`，缺席后缀词法冻结），四项守卫统一消费；不再在 `realpath` 前 `posix.normalize`。去向：implemented — 批 Note [2026-12-13-guard-physical-path-resolution](../../../notes/implemented/bug-fix/2026-12-13-guard-physical-path-resolution.md)。
+
+## 修复落地（2026-12-13）
+
+```json fix-evidence
+{
+  "changes": ["packages/deep-research-pack/src/guards/policy.ts", "tests/pack/guards/guards-effect.spec.ts", "tests/fixtures/guard-ledger/ledger.json"],
+  "red": { "command": "node_modules/.bin/vitest run --project spec tests/pack/guards/guards-effect.spec.ts -t 'BUG-791'（注入：expandGuardHome 不展开 + 归一退回 posix.normalize(resolve(...))）", "exit": 1, "output": "~/ws/method-library.md 断言期望 true 实际 false" },
+  "green": { "command": "node_modules/.bin/vitest run --project spec tests/pack/guards/guards-effect.spec.ts -t 'BUG-791'", "exit": 0 },
+  "guard": { "path": "tests/pack/guards/guards-effect.spec.ts" }
+}
+```
+
+卡片原复现脚本修复后：四项守卫全部 `true`；`~/scratch/notes.md` 负控 `false`；合法 `alias -> drt_demo/review` 的 `readiness.json` 与 `alias/../review.md` 放行。

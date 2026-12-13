@@ -11,12 +11,10 @@
 
 ## 活跃列表
 
-（2026-12-13 第七轮探索批：`BUG-789`–`BUG-812` 共 24 张 P0/P1；W1–W2 已收 793/811/812，其余按 W3–W13 波次修复中——覆盖 Stored XSS、V4 标题落盘、路径守卫、隔离索引门禁、`fetch-fallback` 外泄、客户端状态机与 `run-gates`/`channel`/仓库门禁。）
+（2026-12-13 第七轮探索批：`BUG-789`–`BUG-812` 共 24 张 P0/P1；W1–W3 已收 791/792/793/811/812，其余按 W4–W13 波次修复中——覆盖 Stored XSS、V4 标题落盘、路径守卫、隔离索引门禁、`fetch-fallback` 外泄、客户端状态机与 `run-gates`/`channel`/仓库门禁。）
 
 - [BUG-789](BUG-789-research-final-blob-window-open-xss.md)（P0 — `ResearchFinalTab` `blob:` + 无 `noopener` `window.open` Stored XSS）
 - [BUG-790](BUG-790-fallback-session-title-breaks-v4-relationships.md)（P0 — `appendFallbackSessionTitle` 写空 `messageSeqs` 破坏 V4 会话恢复）
-- [BUG-791](BUG-791-guards-fail-to-expand-tilde-home-prefix.md)（P0 — 写入守卫未展开 `~/` 与 DSH `fs-local` 脱节全线绕过）
-- [BUG-792](BUG-792-guards-collapse-dotdot-lexically-before-symlink.md)（P0 — 守卫先词法折叠 `symlink/..` 再 `realpath` 放行受保护目标）
 - [BUG-794](BUG-794-fetch-fallback-exfiltrates-non-public-urls-to-api.md)（P0 — `fetch-fallback` 仅靠 `WEB_BLOCKED_URL` 将内网/环回/IMDS URL 外泄至外部 API）
 - [BUG-795](BUG-795-watch-method-mutations-skips-reconnect-and-deadlocks-after-stream-end.md)（P1 — `watchMethodLibraryMutations` 跳过 `history` 重放且流结束未清 `followed` 死锁）
 - [BUG-796](BUG-796-final-tab-dedupe-collides-on-parent-drt-substring.md)（P1 — `duplicateFinalTabIds` `indexOf('drt_')` 误撞父目录子串互关页签）
@@ -41,6 +39,8 @@
 
 ## 最近归档
 
+- 2026-12-13：[BUG-791](../_archived/fixed_bugs/BUG-791-guards-fail-to-expand-tilde-home-prefix.md)（P0 — `~/` 展开对齐 DSH `fs-local`，四项写守卫全线收口）
+- 2026-12-13：[BUG-792](../_archived/fixed_bugs/BUG-792-guards-collapse-dotdot-lexically-before-symlink.md)（P0 — `symlink/..` 逐段物理解析，不再先词法折叠）
 - 2026-12-13：[BUG-812](../_archived/fixed_bugs/BUG-812-playwright-enotdir-guard-red-prefix-bypass-and-ledger-unhashed-epoch-injection.md)（P1 — 浏览器缓存只遍历真实目录、历史 epoch 整组冻结、留证只认连续注释块与完整编号）
 - 2026-12-13：[BUG-793](../_archived/fixed_bugs/BUG-793-staged-change-pairing-strips-git-index-file-env.md)（P0 — 索引面保留 `GIT_INDEX_FILE`、worktree/子模块面全剥的单一正本 + 隔离索引回归）
 - 2026-12-13：[BUG-811](../_archived/fixed_bugs/BUG-811-md-utf8-newline-skips-raw-invalid-utf8-and-pin-agreement-breaks-with-git-dir.md)（P1 — `md-utf8-newline` Buffer roundtrip 与 `pin-agreement` 子模块 env 隔离）

@@ -18,6 +18,8 @@ import {
   extractApplyPatchTargets,
   isCriticRestrictedTarget,
   isMethodEditorRestrictedTarget,
+  isWorkspaceDefaultsTarget,
+  isWorkspaceMethodLibraryTarget,
 } from '../../../packages/deep-research-pack/src/guards/policy.ts'
 
 function stubAs<T>(partial: Partial<T>): T {
@@ -1195,5 +1197,57 @@ test('BUG-776 guards：cwd 切入 drt_<slug>/、review/ 或 archive/drt_<slug>/ 
     assert.equal(h.counts.write, 1)
   } finally {
     await h.ctx.fiber.dispose()
+  }
+})
+
+// 负例留证 2026-12-13：BUG-791——normalizeGuardPath 不展开 `~/`，DSH fs-local 却会展开，任意角色可写
+//   `~/ws/method-library.md` 绕过全部工作区配置守卫；BUG-792——先 posix.normalize 再 realpath，使
+//   `symlink/../受保护文件` 在守卫里消失而 OS 仍命中真实目标。红配方：把归一退回 `posix.normalize(resolve(...))`
+//   且不做 `~/` 展开 → 下方 tilt/symlink 断言转 false，负控仍绿。
+test('BUG-791 BUG-792：~/ 展开与 symlink/.. 逐段物理解析命中受保护目标，合法 alias 仍放行', () => {
+  const sb = makeWorkspace()
+  const origHome = process.env.HOME
+  try {
+    const fakeHome = join(sb, 'home')
+    const ws = join(fakeHome, 'ws')
+    const bundle = join(ws, 'drt_demo')
+    mkdirSync(join(bundle, 'final'), { recursive: true })
+    mkdirSync(join(bundle, 'evidence'), { recursive: true })
+    mkdirSync(join(bundle, 'review'), { recursive: true })
+    const workDir = join(bundle, 'work')
+    mkdirSync(workDir)
+    mkdirSync(join(ws, 'sub'))
+    writeFileSync(join(bundle, 'final', 'brief.json'), '{}')
+    writeFileSync(join(bundle, 'final.md'), '# final')
+    writeFileSync(join(bundle, 'review.md'), '# review')
+    writeFileSync(join(ws, 'method-library.md'), '# lib')
+    writeFileSync(join(ws, 'research-defaults.json'), '{}')
+    symlinkSync(bundle, join(fakeHome, 'cur'))
+    symlinkSync(join(bundle, 'evidence'), join(workDir, 'ev-link'))
+    symlinkSync(join(ws, 'sub'), join(workDir, 'sub-link'))
+    symlinkSync(join(bundle, 'review'), join(ws, 'alias-review'))
+    process.env.HOME = fakeHome
+
+    // BUG-791：~/ 前缀必须按 DSH fs-local 展开后再与工作区真实路径对齐。
+    assert.equal(isWorkspaceMethodLibraryTarget('~/ws/method-library.md', ws, workDir), true)
+    assert.equal(isWorkspaceDefaultsTarget('~/ws/research-defaults.json', ws, workDir), true)
+    assert.equal(isCriticRestrictedTarget('~/cur/final/brief.json', ws), true)
+    assert.equal(isMethodEditorRestrictedTarget('~/cur/final/brief.json', ws), true)
+
+    // BUG-792：symlink 先解引用，再消费紧随其后的 `..`（不得先词法折叠）。
+    assert.equal(isCriticRestrictedTarget('ev-link/../final/brief.json', workDir), true)
+    assert.equal(isMethodEditorRestrictedTarget('ev-link/../final/brief.json', workDir), true)
+    assert.equal(isWorkspaceMethodLibraryTarget('sub-link/../method-library.md', ws, workDir), true)
+    assert.equal(isWorkspaceDefaultsTarget('sub-link/../research-defaults.json', ws, workDir), true)
+
+    // 负控/互补态：工作区外普通草稿不误杀；指向允许产物的 alias 仍放行。
+    assert.equal(isWorkspaceMethodLibraryTarget('~/scratch/notes.md', ws, workDir), false)
+    assert.equal(isCriticRestrictedTarget('alias-review/readiness.json', ws), false)
+    assert.equal(isCriticRestrictedTarget('alias-review/../review.md', ws), false)
+    assert.equal(isMethodEditorRestrictedTarget('notes.md', ws), false)
+    assert.equal(isMethodEditorRestrictedTarget('drt_demo/notes.md', ws), true)
+  } finally {
+    if (origHome === undefined) delete process.env.HOME
+    else process.env.HOME = origHome
   }
 })

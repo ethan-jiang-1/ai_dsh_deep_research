@@ -8,6 +8,7 @@
  *   - 终稿版本文法：finalPathOf / bundleDirOf / finalVersionOf / readableVersionOf（final-target.ts）
  */
 import { lstatSync, readlinkSync, realpathSync } from 'node:fs'
+import { homedir } from 'node:os'
 import { basename, isAbsolute, dirname, join, posix, relative, resolve } from 'node:path'
 import { extractApplyPatchPaths } from '../lib/events/patch-targets.ts'
 import { hasBodyText, isEvidenceCardName } from '../lib/run/artifact-content.ts'
@@ -64,41 +65,90 @@ function resolveRealThroughAncestors(absPath: string): string {
   }
 }
 
+/** 家目录展开的唯一入口：优先进程 `HOME`/`USERPROFILE`（测试可隔离），否则 `os.homedir()`。
+ *  语义与 DSH `fs-local` 的 `expandHomePrefix` 对齐：`~` → home，`~/x` → home/x；`~user` 不展开。 */
+function guardHome(): string {
+  const fromEnv = process.env.HOME ?? process.env.USERPROFILE
+  const home = typeof fromEnv === 'string' && fromEnv.trim() !== '' ? fromEnv : homedir()
+  return home.replaceAll('\\', '/').replace(/\/+$/, '')
+}
+
+/** `~/` 展开不得经过 `path.join`（它会词法折叠 `..`，重新制造 symlink/.. 绕过）。 */
+export function expandGuardHome(raw: string): string {
+  if (raw === '~') return guardHome()
+  if (raw.startsWith('~/')) return `${guardHome()}/${raw.slice(2)}`
+  return raw
+}
+
 /**
- * 词法归一与真路径解析守卫路径：展开 `//`、`/./`、`foo/../bar` 与穿透 symlink；
- * 当仍带前导 `..` 或指向受保护目标的符号链接时，解析为真实路径（不因 symlink/.. 静默放行）。
+ * 逐段物理解析（`namei` 语义）：遇 symlink 先展开目标，再消费后续 `..`；不存在段按词法继续
+ * （未来段重新进入已存在目录时仍会 lstat/展开）。**绝不先 `posix.normalize`**——那会在
+ * `realpath` 之前把 `symlink/..` 词法抵消，正是 BUG-792 的根因。
+ */
+function resolvePhysicalAbsolute(rawAbs: string, depth = 0): string {
+  if (depth > 40) return posix.normalize(rawAbs)
+  let current = '/'
+  let symlinks = 0
+  for (const seg of rawAbs.replaceAll('\\', '/').split('/')) {
+    if (seg === '' || seg === '.') continue
+    if (seg === '..') {
+      current = dirname(current)
+      continue
+    }
+    const candidate = current === '/' ? `/${seg}` : `${current}/${seg}`
+    let stat
+    try { stat = lstatSync(candidate) } catch { current = candidate; continue }
+    if (!stat.isSymbolicLink()) {
+      current = candidate
+      continue
+    }
+    symlinks += 1
+    if (symlinks > 40) return posix.normalize(rawAbs)
+    let target: string
+    try {
+      target = realpathSync(candidate)
+    } catch {
+      const link = readlinkSync(candidate)
+      target = isAbsolute(link) ? link : resolve(dirname(candidate), link)
+    }
+    current = resolvePhysicalAbsolute(target, depth + 1)
+  }
+  return current
+}
+
+/** 组装绝对原始路径（保留 `..` 段给物理解析器；`path.resolve` 会提前折叠）。 */
+function guardAbsoluteRaw(raw: string, cwd?: string): string | null {
+  const expanded = expandGuardHome(raw.trim()).replaceAll('\\', '/')
+  if (expanded === '') return null
+  if (isAbsolute(expanded)) return expanded
+  if (typeof cwd !== 'string' || cwd.trim() === '') return null
+  const base = cwd.trim().replaceAll('\\', '/')
+  const baseAbs = isAbsolute(base) ? base : resolve(base).replaceAll('\\', '/')
+  return `${baseAbs.replace(/\/+$/, '')}/${expanded}`
+}
+
+/**
+ * 守卫路径归一：`~/` 展开 + 逐段物理解析（symlink 先解引用再消费 `..`）。返回：
+ * - 绝对输入/escaping 相对路径 → 物理绝对路径；
+ * - 相对输入且仍在 cwd 内 → 物理相对路径；无 cwd 时退回词法归一（无法解析 symlink）。
  */
 export function normalizeGuardPath(raw: unknown, cwd?: string): string | null {
   if (typeof raw !== 'string') return null
-  const slash = raw.trim().replaceAll('\\', '/')
-  if (slash === '') return null
-  const collapsed = posix.normalize(slash).replace(/^(?:\.\/)+/, '').replace(/\/+$/, '')
-  if (collapsed === '' || collapsed === '.') return null
-  const hasCwd = typeof cwd === 'string' && cwd.trim() !== ''
-  if (hasCwd) {
-    const lexicalAbs = isAbsolute(slash)
-      ? posix.normalize(slash).replace(/\/+$/, '')
-      : posix.normalize(resolve(cwd, slash).replaceAll('\\', '/')).replace(/\/+$/, '')
-    const realAbs = resolveRealThroughAncestors(lexicalAbs)
-    const cwdLexicalAbs = resolve(cwd).replaceAll('\\', '/')
-    const cwdRealAbs = resolveRealThroughAncestors(cwdLexicalAbs)
-    const lexicalRel = relative(cwdLexicalAbs, lexicalAbs).replaceAll('\\', '/')
-    const realRel = relative(cwdRealAbs, realAbs).replaceAll('\\', '/')
-    if (realRel !== lexicalRel && realAbs !== `/private${lexicalAbs}`) {
-      if (realRel !== '' && !realRel.startsWith('..') && !isAbsolute(realRel) && !isAbsolute(slash)) {
-        return realRel
-      }
-      return realAbs
-    }
-    if (collapsed === '..' || collapsed.startsWith('../')) {
-      return lexicalAbs
-    }
-  } else if (isAbsolute(slash)) {
-    const lexicalAbs = posix.normalize(slash).replace(/\/+$/, '')
-    const realAbs = resolveRealThroughAncestors(lexicalAbs)
-    if (realAbs !== lexicalAbs && realAbs !== `/private${lexicalAbs}`) return realAbs
+  const trimmed = raw.trim()
+  if (trimmed === '') return null
+  const expanded = expandGuardHome(trimmed).replaceAll('\\', '/')
+  const absoluteRaw = guardAbsoluteRaw(trimmed, cwd)
+  if (absoluteRaw === null) {
+    const collapsed = posix.normalize(expanded).replace(/^(?:\.\/)+/, '').replace(/\/+$/, '')
+    if (collapsed === '' || collapsed === '.') return null
+    return collapsed
   }
-  return collapsed
+  const physicalAbs = resolvePhysicalAbsolute(absoluteRaw)
+  if (isAbsolute(expanded) || typeof cwd !== 'string' || cwd.trim() === '') return physicalAbs
+  const cwdPhysical = resolvePhysicalAbsolute(isAbsolute(cwd.trim()) ? cwd.trim().replaceAll('\\', '/') : resolve(cwd).replaceAll('\\', '/'))
+  const rel = relative(cwdPhysical, physicalAbs).replaceAll('\\', '/')
+  if (rel !== '' && !rel.startsWith('..') && !isAbsolute(rel)) return rel
+  return physicalAbs
 }
 
 function isRepoScaffoldPath(norm: string, cwd?: string): boolean {
@@ -144,8 +194,8 @@ const CRITIC_RESTRICTED_BARE_REL_RE = new RegExp(
 function resolvedGuardCandidates(norm: string, cwd?: string): readonly string[] {
   if (isAbsolute(norm) || typeof cwd !== 'string' || cwd.trim() === '') return [norm]
   const lexicalAbs = posix.normalize(resolve(cwd, norm).replaceAll('\\', '/')).replace(/\/+$/, '')
-  const realAbs = resolveRealThroughAncestors(lexicalAbs)
-  return realAbs !== lexicalAbs ? [norm, lexicalAbs, realAbs] : [norm, lexicalAbs]
+  const physicalAbs = resolvePhysicalAbsolute(`${cwd.trim().replaceAll('\\', '/').replace(/\/+$/, '')}/${norm}`)
+  return physicalAbs !== lexicalAbs ? [norm, lexicalAbs, physicalAbs] : [norm, lexicalAbs]
 }
 
 /**
@@ -256,18 +306,14 @@ export function isWorkspaceConfigTarget(
   if (typeof workspaceRoot !== 'string' || workspaceRoot.trim() === '') {
     return !isAbsolute(norm) && norm.toLowerCase() === expected
   }
-  const absTarget = isAbsolute(norm)
-    ? norm
-    : posix.normalize(resolve(resolveBase ?? workspaceRoot, norm).replaceAll('\\', '/')).replace(/\/+$/, '')
-  const candidateTargets = [absTarget, resolveRealThroughAncestors(absTarget)]
-  for (const base of [workspaceRoot, resolveRealThroughAncestors(workspaceRoot)]) {
-    const cwdNorm = posix.normalize(resolve(base).replaceAll('\\', '/')).replace(/\/+$/, '')
-    for (const target of candidateTargets) {
-      const computed = relative(cwdNorm, target).replaceAll('\\', '/')
-      if (computed !== '' && !computed.startsWith('..') && !isAbsolute(computed)) {
-        if (computed.toLowerCase() === expected) return true
-      }
-    }
+  const absoluteRaw = guardAbsoluteRaw(pathStr, resolveBase ?? workspaceRoot)
+  if (absoluteRaw === null) return false
+  const targetAbs = resolvePhysicalAbsolute(absoluteRaw)
+  const lexicalBase = posix.normalize(resolve(workspaceRoot).replaceAll('\\', '/')).replace(/\/+$/, '')
+  const physicalBase = resolvePhysicalAbsolute(workspaceRoot)
+  for (const base of [lexicalBase, physicalBase]) {
+    const computed = relative(base, targetAbs).replaceAll('\\', '/')
+    if (computed !== '' && !computed.startsWith('..') && !isAbsolute(computed) && computed.toLowerCase() === expected) return true
   }
   return false
 }
