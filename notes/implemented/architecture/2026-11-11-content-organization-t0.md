@@ -51,8 +51,8 @@ Status: implemented
 
 ## Related
 
-来源卡：[2026-11-11-content-organization-t0](../../../_backlog/_archived/settled_issues/2026-11-11-content-organization-t0.md)
-组织约定：[design/70](../../../docs/contracts/presets.md) · 研究：[presets/content 测试与内容组织](../../../_backlog/_archived/research/presets-content-test-coverage/README.md)。
+来源卡：`_backlog/_archived/settled_issues/2026-11-11-content-organization-t0.md`
+组织约定：[design/70](../../../docs/contracts/presets.md) · 研究：presets/content 测试与内容组织（`_backlog/_archived/research/presets-content-test-coverage/README.md`）。
 
 ## Consequences
 

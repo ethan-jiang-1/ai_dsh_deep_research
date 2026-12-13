@@ -53,6 +53,6 @@ dev home = `runtime/harness-home`；红证探针与活跃卡均即时清理，�
 
 ## Related
 
-同轮关闭的推敲卡：[_backlog/_archived/settled_issues/2026-10-09-guard-red-record.md](../../../_backlog/_archived/settled_issues/2026-10-09-guard-red-record.md)（存量盘点与逐件处置记录在卡上）。
+同轮关闭的推敲卡：`_backlog/_archived/settled_issues/2026-10-09-guard-red-record.md`（存量盘点与逐件处置记录在卡上）。
 
 - Owner: [f-repo.mjs](../../../checks/verify/gates/f-repo.ts) — Implements guard-red-record: BUG-nnn title must resolve to a card and red block.

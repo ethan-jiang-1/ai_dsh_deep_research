@@ -161,6 +161,7 @@ test('scanInlineCodeSpanAt & coldBacklogPointerProblems：放行在盘与已出�
     '- 已出树 BUG：`_backlog/_archived/fixed_bugs/BUG-012-demo.md`',
     '- 在盘热窗：`../../../_backlog/_archived/fixed_bugs/BUG-060-live.md#sec`',
     '- 占位跳过：`_backlog/_archived/research/<slug>/`',
+    '- 归档宪章：`_backlog/_archived/AGENTS.md` 与 `_backlog/_archived/ledger.json`',
     '- 同行双段：`foo` 见 [文档](../../docs/policy.md) 再见 `_backlog/_archived/settled_issues/2026-10-01-old.md`',
     '```markdown',
     '`_backlog/_archived/fixed_bugs/BUG-9999-in-fence.md`',

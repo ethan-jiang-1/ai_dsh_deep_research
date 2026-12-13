@@ -6,7 +6,6 @@
 
 | 卡 | 状态 | 一句话 |
 |---|---|---|
-| [2026-12-13-backlog-archive-metabolism](2026-12-13-backlog-archive-metabolism.md) | 待落地 | Backlog 归档按池分治、L0/L1/L2 三层代谢与冷账本固化 |
 
 已结卡见 [_archived/settled_issues](../_archived/settled_issues/README.md)。
 

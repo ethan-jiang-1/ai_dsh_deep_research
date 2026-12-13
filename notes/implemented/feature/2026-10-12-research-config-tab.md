@@ -61,8 +61,8 @@ Status: implemented
   legacy 单块渲染 / 混居双块 / 空值分区——BUG-025 修复面〕。**发送链路断言不进冒烟**：keyless
   档契约 = 无模型调用，dev home 持凭据，任何 session/prompt 都会唤醒真模型 lead〔当日事故
   实录〕——载荷逻辑由 tests/library-fold 电池逐字钉）+ 既有观察面全部真数据对账；
-- **自测轮两缺陷收口（2026-10-13，例库电池发现）**：[BUG-025](../../../_backlog/_archived/fixed_bugs/BUG-025-legacy-detail-modal-and-edit-drop.md)
-  legacy 详情/编辑流丢 legacyText + [BUG-026](../../../_backlog/_archived/fixed_bugs/BUG-026-library-read-40-line-truncation.md)
+- **自测轮两缺陷收口（2026-10-13，例库电池发现）**：BUG-025（`_backlog/_archived/fixed_bugs/BUG-025-legacy-detail-modal-and-edit-drop.md`）
+  legacy 详情/编辑流丢 legacyText + BUG-026（`_backlog/_archived/fixed_bugs/BUG-026-library-read-40-line-truncation.md`）
   库读写死 40 行静默截断——修复后 smoke/test/verify 全绿，红证在卡；
 - **顺带修复旧假红（实录，两轮）**：活动流断言旧地板「≥3 行」在本会话形状（快答型 run = 2 行）
   下为假红 → 改为「≥1 且 = `foldActivityRows` 折算真值」的数据无关对账，实测
@@ -104,8 +104,8 @@ Status: implemented
 
 - 现行构成 = [client-ui §2.3–2.4](../../../docs/contracts/client-ui.md)；右栏独立配置页载体已由 [V5.5 零困惑原生研究 UX](./2026-12-06-v55-zero-confusion-native-research-ux.md) 部分取代并收归全局「研究工作台 › 研究打法与偏好」。
 
-出处 = [长期管理卡](../../../_backlog/_archived/settled_issues/2026-10-12-research-method-profile-management.md) 期 1
+出处 = 长期管理卡（`_backlog/_archived/settled_issues/2026-10-12-research-method-profile-management.md`） 期 1
 （用户 2026-10-12 拍板「做期 1：显示 + 一键指令」）；架构依据 = **D25**（D7/D18 有界
-扩展）；详细 UX 推敲（Modal 详情 / 分区编辑 / 四字段库格式）= [1.5 卡](../../../_backlog/_archived/settled_issues/2026-10-12-research-preference-detail-ux.md)
+扩展）；详细 UX 推敲（Modal 详情 / 分区编辑 / 四字段库格式）= 1.5 卡（`_backlog/_archived/settled_issues/2026-10-12-research-preference-detail-ux.md`）
 （**同一变更一并交付**：四字段格式 + Modal 详情/分区编辑/基于内置新建）；驾驶舱构成正本 = [design/40](../../../docs/contracts/client-ui.md)；
 同族先例 = [驾驶舱 home Note](../../archived/process/2026-09-28-cockpit-home.md)。

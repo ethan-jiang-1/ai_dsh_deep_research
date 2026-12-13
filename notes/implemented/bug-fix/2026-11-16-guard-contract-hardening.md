@@ -38,16 +38,16 @@ Status: implemented
 10. **批处理**：10 张卡同批归档，每卡独立 `fix-evidence`；共享守卫（`test-placement` /
     `pack-mirror` / `guard-ledger`）不替代单卡证据。
 
-> 卡索引：[BUG-199](../../../_backlog/_archived/fixed_bugs/BUG-199-offline-gate-promises-resolver-bypass.md) ·
-> [BUG-200](../../../_backlog/_archived/fixed_bugs/BUG-200-test-placement-unknown-depth-not-enforced.md) ·
-> [BUG-201](../../../_backlog/_archived/fixed_bugs/BUG-201-guard-ledger-closed-set-stops-at-190.md) ·
-> [BUG-202](../../../_backlog/_archived/fixed_bugs/BUG-202-asset-ledger-claim-path-check-tests-prefix-only.md) ·
-> [BUG-203](../../../_backlog/_archived/fixed_bugs/BUG-203-gates-e2e-empty-and-bare-flag-shapes.md) ·
-> [BUG-204](../../../_backlog/_archived/fixed_bugs/BUG-204-live-doc-prose-stale-paths-ungated.md) ·
-> [BUG-205](../../../_backlog/_archived/fixed_bugs/BUG-205-mirror-shared-escape-hatch.md) ·
-> [BUG-206](../../../_backlog/_archived/fixed_bugs/BUG-206-offline-preload-source-substring-test-and-smoke-only.md) ·
-> [BUG-207](../../../_backlog/_archived/fixed_bugs/BUG-207-tests-symlink-directory-passes-placement-never-runs.md) ·
-> [BUG-208](../../../_backlog/_archived/fixed_bugs/BUG-208-test-index-tsx-spot-check-nonempty-only.md)
+> 卡索引：BUG-199（`_backlog/_archived/fixed_bugs/BUG-199-offline-gate-promises-resolver-bypass.md`） ·
+> BUG-200（`_backlog/_archived/fixed_bugs/BUG-200-test-placement-unknown-depth-not-enforced.md`） ·
+> BUG-201（`_backlog/_archived/fixed_bugs/BUG-201-guard-ledger-closed-set-stops-at-190.md`） ·
+> BUG-202（`_backlog/_archived/fixed_bugs/BUG-202-asset-ledger-claim-path-check-tests-prefix-only.md`） ·
+> BUG-203（`_backlog/_archived/fixed_bugs/BUG-203-gates-e2e-empty-and-bare-flag-shapes.md`） ·
+> BUG-204（`_backlog/_archived/fixed_bugs/BUG-204-live-doc-prose-stale-paths-ungated.md`） ·
+> BUG-205（`_backlog/_archived/fixed_bugs/BUG-205-mirror-shared-escape-hatch.md`） ·
+> BUG-206（`_backlog/_archived/fixed_bugs/BUG-206-offline-preload-source-substring-test-and-smoke-only.md`） ·
+> BUG-207（`_backlog/_archived/fixed_bugs/BUG-207-tests-symlink-directory-passes-placement-never-runs.md`） ·
+> BUG-208（`_backlog/_archived/fixed_bugs/BUG-208-test-index-tsx-spot-check-nonempty-only.md`）
 
 ## Alternatives considered
 

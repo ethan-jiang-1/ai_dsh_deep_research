@@ -44,6 +44,12 @@
 
 搬迁用 `git mv`，保留历史正文，修复必要的相对链接并更新来源和目标索引。旧记录不为适配新模板而重写。研究题仍被活跃 issue、bug 或已授权工作消费时，留在活跃 research 并登记消费者；研究题整目录搬迁，不拆材料。
 
+### 归档代谢与容错（L0 / L1 / L2）
+
+归档层实行 L0（分池热窗 + `suspended_*` 常驻）/ L1（[`_archived/ledger.json`](_archived/ledger.json) 机读冷账本）/ L2（Git `parentSha` 按需还原）分级代谢，操作宪章与异常处理见 [`_archived/AGENTS.md`](_archived/AGENTS.md) 与 [`_archived/README.md`](_archived/README.md)：
+- **查档与新建算号**：盘面只保留热窗；检索历史正文统一走 `pnpm backlog:history <BUG-NNN | stem | slug>`（工作树命中走 L0，已出树从 `parentSha` 还原 L2）。开新 BUG 卡一律运行 `pnpm backlog:gc --next-bug-id` 取号（取盘面与 `nextBugIdFloor` 之上界，避免撞号）。
+- **安全清理与 Fail-Closed 容错**：清理统一走 `pnpm backlog:gc`（默认 `--dry-run` 仅预览，追加 `--apply` 执行出树；`research/` 须显式 `--include-research`；纯溯源链接须显式 `--demote-provenance`）。被 `docs/`、`packages/`、`.agents/`、`tests/`、`checks/` 或活跃 `_backlog/` 硬链接引用的项自动跳过保护；严禁手改 `ledger.json` 或删除 `permanentGuards` 守卫。
+
 ## 载体导航
 
 | 载体 | 用途 | 主要约定 |
@@ -53,7 +59,7 @@
 | [research](./research/README.md) | 服务卡片的较长证据材料 | 按研究题分目录；题名页记状态 / 问题 / 消费者 / 结论 / 产出的卡 / 材料；材料 `topic`、一行 `intent`，不设 status |
 | [methods](./methods/README.md) | 澄清、查证、综合、验收与结论去向方法 | 按当前缺口选择，不默认每卡走完整流程 |
 | [triggers](./triggers.md) | 会自然遇到、可能改变旧决定的具体观察 | 可选短索引，完整理由留 owner |
-| [_archived](./_archived/README.md) | 已离开活跃区的卡片与研究 | 按结果分池并维护各自索引 |
+| [_archived](./_archived/README.md) | 已离开活跃区的卡片与研究 | 按结果分池维护热窗与 [`ledger.json`](_archived/ledger.json) 冷账本；操作宪章与容错 = [`_archived/AGENTS.md`](_archived/AGENTS.md) |
 
 新 issue frontmatter 顺序为 `status`、`opened`；bug 为 `status`、`severity`、`opened`；research 题名页为 `status`、`opened`（模板 = 各 README），材料为 `topic`、一行 `intent`，不可带 `status`。历史归档可保留旧形态。各 README 是对应文件清单；`pnpm verify` 的结构检查只证明被检查的形状，不证明卡片判断、证据质量、用户授权或实施验收。
 

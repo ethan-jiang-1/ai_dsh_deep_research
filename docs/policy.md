@@ -46,6 +46,7 @@
 | [`_backlog/research/`](../_backlog/research/README.md) 调研 | [_backlog/README](../_backlog/README.md) | 按研究题组织的长篇证据；题名页记消费者与产出的卡 | 需要保留并服务问题判断 | 整个研究题目录在最后一张活跃卡离开时归档 |
 | [`_backlog/methods/`](../_backlog/methods/README.md) 探索方法 | [_backlog/README](../_backlog/README.md) | `_backlog/` 推敲期内部按需使用的澄清/查证/去向方法（`docs/` 不直接依赖具体方法） | 仅在 `_backlog/` 内部处理未决问题时按需加载；不是实施授权 | 演进为全仓持久规范后沉淀进 `docs/` 或 `notes/` |
 | [`_backlog/triggers.md`](../_backlog/triggers.md) | [_backlog/README](../_backlog/README.md) | 工作中可直接观察到的重议条件 | 仅当遗漏会导致重犯，且触发能在正常工作中遇到 | 条件到场后按新决定重进；否则由 owner 保留结论 |
+| `_backlog/_archived/` 归档与代谢 | [_backlog/README](../_backlog/README.md) · [_backlog/AGENTS](../_backlog/AGENTS.md) | 归档池热窗（L0）、冷账本（L1）与 Git 历史还原（L2） | 按分池热窗与硬入链保护收敛工作树规模（[归档代谢 Note](../notes/implemented/process/2026-12-13-backlog-archive-metabolism.md)） | 热窗与 `suspended_*` 常驻；超窗经 `pnpm backlog:gc` 出树入账，`pnpm backlog:history` 按需还原 |
 | [`notes/proposed/`](../notes/proposed/) RFC | [notes/AGENTS](../notes/AGENTS.md) | 需要显式评审的持久决定提案 | 该决定需在实现前持久化并评审；不是所有工作都需要 | 经批准实施后正文改写并迁 `implemented/`；否决则入 `rejected/` |
 | [`notes/implemented/`](../notes/implemented/) | [notes/README](../notes/README.md) | 已交付决定理由及验证 | 持久决定理由不能由代码、测试或现有文档说明 | 不再指导未来变更时冻结归档至 `archived/` |
 | [`notes/archived/`](../notes/archived/AGENTS.md) 冻结层 | [notes/archived/AGENTS](../notes/archived/AGENTS.md) | 已冻结历史记忆 | 仅作历史上下文，不再指导未来决策 | **免扫出链**（`md-links` / `md-anchors` 跳过单篇出链），仓根 `.rgignore` 屏蔽默认搜索；活面入链由 `archived-note-pointer` 与 `checks/archived-note-pointers.json` 把守；核心架构负知识留活跃不按年龄归档 |

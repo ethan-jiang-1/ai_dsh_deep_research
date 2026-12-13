@@ -42,8 +42,8 @@ Lead 的 goal 生命周期改成「创建后保持 active，直到交付 complet
 - **继续把 ask 当普通工具、不区分两段**：HITL1 和 HITL2 的生命周期位置不同（goal 前/后），
   这正是旧指令失败的原因；分开写是必要的。
 
-来源卡：[workflow wave 执行器](../../../_backlog/_archived/settled_issues/2026-11-10-workflow-wave-executor.md)；
-研究依据：[channel-policy v2](../../../_backlog/_archived/research/orchestration-primitives/2026-11-10-channel-policy.md) §4/§7。
+来源卡：workflow wave 执行器（`_backlog/_archived/settled_issues/2026-11-10-workflow-wave-executor.md`）；
+研究依据：channel-policy v2（`_backlog/_archived/research/orchestration-primitives/2026-11-10-channel-policy.md`） §4/§7。
 
 ## Verification
 

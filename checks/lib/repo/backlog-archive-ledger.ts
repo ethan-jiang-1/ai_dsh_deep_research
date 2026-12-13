@@ -536,7 +536,7 @@ export function coldBacklogPointerProblems(
         const withoutFrag = (candidate.split('#')[0] ?? '').replace(/:\d+(?::\d+)?$/, '')
         if (/[<>*{}?[\]…]|\.\.\./.test(withoutFrag)) continue
         const clean = withoutFrag.replace(/\/+$/, '')
-        if (clean === '_backlog/_archived' || clean === '_backlog/_archived/README.md' || clean === BACKLOG_LEDGER_REL) continue
+        if (clean === '_backlog/_archived' || clean === '_backlog/_archived/README.md' || clean === '_backlog/_archived/AGENTS.md' || clean === BACKLOG_LEDGER_REL) continue
         const after = clean.slice('_backlog/_archived/'.length)
         if (!after || after === 'README.md') continue
         const firstSeg = after.split('/')[0] ?? ''

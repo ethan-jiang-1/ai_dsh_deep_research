@@ -184,7 +184,7 @@
 | lib/repo/note-tree.ts | c-notes、note-tree.test | Agent Note 树结构唯一正本（对齐 vendor `scripts/agent-note-tree.ts`）：生命周期闭集 + class 六类闭集 + 深度恰三层 + 文件名语法 + INDEX 禁令；闭集只此一份，三处门禁共用同一 walker |
 | lib/repo/note-owner.ts | c-notes、note-owner.test | Agent Note 承接边纯判据：implemented 双向承接边（出链或现行面入链）+ rejected 活 `docs/` 强制入链（防否决件沦为隐身孤岛） |
 | lib/repo/backlog-liveness.ts | backlog-liveness.test、f-repo、staged-change-pairing | 问题卡、缺陷、调研、方法与归档索引的结构合同；被 verify 入口与 keyless 回归消费 |
-| lib/repo/backlog-archive-ledger.ts | a-docs、backlog-archive-ledger.test、backlog-gc、backlog-gc-core、backlog-gc-core.test、backlog-history、backlog-liveness、escape-ledger、escape-ledger.test、f-repo、note-owner、staged-change-pairing、staged-change-pairing.test | `_backlog/_archived/ledger.json` L1 冷账本模式校验、BUG 号区间运算与冷反引号指针校验；零 IO 纯函数 |
+| lib/repo/backlog-archive-ledger.ts | a-docs、backlog-archive-ledger.test、backlog-gc、backlog-gc-core、backlog-gc-core.test、backlog-history、backlog-liveness、escape-ledger、escape-ledger.test、f-repo、gates-cases、note-owner、staged-change-pairing、staged-change-pairing.test | `_backlog/_archived/ledger.json` L1 冷账本模式校验、BUG 号区间运算与冷反引号指针校验；零 IO 纯函数 |
 | lib/repo/backlog-gc-core.ts | backlog-gc-core.test、backlog-gc | 热窗归档淘汰、Fail-Closed 入链保护、溯源链接降级、永久守卫抽取与 `archived-note-pointers.json` 裁剪纯算法 |
 | lib/repo/staged-change-pairing.ts | staged-change-pairing.test、f-repo | 暂存区成对变更判据（归档卡↔Note、ui.expected↔lastRewrite、冷账本单调棘轮）；纯函数，git 由门禁注入 |
 | lib/repo/test-placement.ts | f-repo、pack-mirror.test、test-lanes.test、test-owner-mirror.test、test-placement.test | tests 落点闭集：全集 − 已知子集 = 空（未知子树/深度/平铺根 = 红；BUG-191/200） |

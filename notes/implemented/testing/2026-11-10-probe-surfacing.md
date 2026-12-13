@@ -95,8 +95,8 @@ home 后以 exit 1 崩——违反「未 source 自拒 exit 2」。加 `isDevHom
 ## Related
 
 >
-> 首提 2026-11-10 ｜ 卡 [探针凸显化](../../../_backlog/_archived/settled_issues/2026-11-10-probe-surfacing.md)（已结，用户验收 2026-11-10） ｜
-> 研究 [probe-surfacing](../../../_backlog/_archived/research/probe-surfacing/README.md) ｜
+> 首提 2026-11-10 ｜ 卡 探针凸显化（`_backlog/_archived/settled_issues/2026-11-10-probe-surfacing.md`）（已结，用户验收 2026-11-10） ｜
+> 研究 probe-surfacing（`_backlog/_archived/research/probe-surfacing/README.md`） ｜
 > 指南 [guides/66](../../../docs/guides/probe-playbook.md) ｜
 > 目录 [probes/](../../../probes/README.md) ｜ 索引 [INDEX.generated.md](../../../probes/INDEX.generated.md) ｜
 > 门禁 [`probe-registry`](../../../checks/verify/gates/f-repo.ts) ｜

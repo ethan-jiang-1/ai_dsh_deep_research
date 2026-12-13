@@ -57,7 +57,7 @@ BUG-150 的卡自己写明：「词表路线必然漏同义措辞」。
   `本轮 readiness: PASS；本轮 readiness: FAIL` → `null`（互斥已 fail-closed）；`本轮 readiness: PASS` 单独一行
   → **PASS**（**改前**：语境关键词路由仍在；Slice A 已拆，现返回 `null`）。
 - **HITL2 双向**（`isHitl2Row`，node 直跑）：代理 + 「待用户点头」→ **true**（fail-open）；
-  「可以 / 行 / LGTM」三形态 → **false**（误杀）。证据命令与输出留在 [issue](../../../_backlog/_archived/settled_issues/2026-11-13-verdict-shape-migration.md) §当前情况。
+  「可以 / 行 / LGTM」三形态 → **false**（误杀）。证据命令与输出留在 issue（`_backlog/_archived/settled_issues/2026-11-13-verdict-shape-migration.md`） §当前情况。
 - **基线**：`node scripts/verify/verify.mjs` 全绿；`pnpm test` 1364 通过 / 0 失败（2026-11-13，基线 `4d6308c9`）。
 - **落地（Slice A + C，2026-11-13）**：readiness 去关键词与历史词表、互斥读法判 `null`；门③ 决策改事件链
   （`isHitl2Row` 与两张词表删除）；门② 版本配对改读 present；`tests/contracts/verdict-conformance.spec.ts`
@@ -107,12 +107,12 @@ BUG-150 的卡自己写明：「词表路线必然漏同义措辞」。
 
 ## Consequences
 
-本 Note 只承载决定与证据。两张迁移卡均已归档（[I](../../../_backlog/_archived/settled_issues/2026-11-13-verdict-shape-migration.md) ·
-[II](../../../_backlog/_archived/settled_issues/2026-11-13-prose-surfaces-migration.md)）；机械把守 = `tests/contracts/`
+本 Note 只承载决定与证据。两张迁移卡均已归档（I（`_backlog/_archived/settled_issues/2026-11-13-verdict-shape-migration.md`） ·
+II（`_backlog/_archived/settled_issues/2026-11-13-prose-surfaces-migration.md`））；机械把守 = `tests/contracts/`
 的不变量测试 + 面级测试，不另立文档。已知残余：驾驶舱状态页的 readiness 显示仍读 review.md（投影层，
 不是交付判据；门禁读声明件）。
 
 ## Related
 
 > 关联：合同 = [evaluation §判据形状](../../../docs/testing.md#verdict-shape)；
-> 迁移清单与顺序 = [判据形状迁移](../../../_backlog/_archived/settled_issues/2026-11-13-verdict-shape-migration.md)
+> 迁移清单与顺序 = 判据形状迁移（`_backlog/_archived/settled_issues/2026-11-13-verdict-shape-migration.md`）

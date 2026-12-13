@@ -306,7 +306,7 @@ drt_<slug>/
 - 当前 `final.md` 的副本进 `final/`——版本账只放 `vN`。
 
 **待定的实现选择**（leads 分片形态、provenance JSON vs frontmatter、journal 分片、receipts 分组、
-manifest 时机）= 锚点卡 [§7.2](../../../_backlog/_archived/settled_issues/2026-10-23-run-bundle-agent-state-and-read-chain.md)；
+manifest 时机）= 锚点卡 §7.2（`_backlog/_archived/settled_issues/2026-10-23-run-bundle-agent-state-and-read-chain.md`）；
 这些由实现方定，不占用户裁定。
 
 ## 边界与不承诺
@@ -384,7 +384,7 @@ manifest 时机）= 锚点卡 [§7.2](../../../_backlog/_archived/settled_issues
 ## 未决（实施后仍需收口；用户裁定项见锚点卡 §12）
 
 > 1/2/10 已定；3/4/6/7/9 属实现方定（默认本地单用户信任模型，记录在 RFC/Note，不上呈）；
-> 5/8 属用户/运维裁定，见锚点卡 [§12](../../../_backlog/_archived/settled_issues/2026-10-23-run-bundle-agent-state-and-read-chain.md)。
+> 5/8 属用户/运维裁定，见锚点卡 §12（`_backlog/_archived/settled_issues/2026-10-23-run-bundle-agent-state-and-read-chain.md`）。
 
 1. **单位（已定 A）**：一任务一 bundle；rerun 是同一任务内的版本；独立是 bundle 之间。
    2026-10-23 用户拍板。
@@ -404,11 +404,11 @@ manifest 时机）= 锚点卡 [§7.2](../../../_backlog/_archived/settled_issues
 
 ## 历史证据
 
-- [历史决定时间线与七类判断](../../../_backlog/_archived/research/run-bundle-charter/2026-10-23-history-decisions.md)
-- [53 个 bundle 的实物偏差与交付链断点](../../../_backlog/_archived/research/run-bundle-charter/2026-10-23-practice-vs-contract.md)
-- [32 个恢复/状态探针的行为证据](../../../_backlog/_archived/research/run-bundle-charter/2026-10-23-resume-behavior.md)
-- [红队：批准/present 可伪造、审计依赖语料、next 无字段](../../../_backlog/_archived/research/run-bundle-charter/2026-10-23-red-team.md)
-- 锚点卡：[run bundle 宪章卡](../../../_backlog/_archived/settled_issues/2026-10-23-run-bundle-agent-state-and-read-chain.md)
+- 历史决定时间线与七类判断（`_backlog/_archived/research/run-bundle-charter/2026-10-23-history-decisions.md`）
+- 53 个 bundle 的实物偏差与交付链断点（`_backlog/_archived/research/run-bundle-charter/2026-10-23-practice-vs-contract.md`）
+- 32 个恢复/状态探针的行为证据（`_backlog/_archived/research/run-bundle-charter/2026-10-23-resume-behavior.md`）
+- 红队：批准/present 可伪造、审计依赖语料、next 无字段（`_backlog/_archived/research/run-bundle-charter/2026-10-23-red-team.md`）
+- 锚点卡：run bundle 宪章卡（`_backlog/_archived/settled_issues/2026-10-23-run-bundle-agent-state-and-read-chain.md`）
 
 ## Consequences
 
@@ -419,8 +419,8 @@ manifest 时机）= 锚点卡 [§7.2](../../../_backlog/_archived/settled_issues
 
 ## Related
 
-> 落地 2026-10-23 ｜ 锚点卡 = [_backlog/_archived/settled_issues/2026-10-23-run-bundle-agent-state-and-read-chain.md](../../../_backlog/_archived/settled_issues/2026-10-23-run-bundle-agent-state-and-read-chain.md)
-> ｜ 证据 = [_backlog/_archived/research/run-bundle-charter/](../../../_backlog/_archived/research/run-bundle-charter)（历史决定、实物偏差、续跑行为、红队）
+> 落地 2026-10-23 ｜ 锚点卡 = `_backlog/_archived/settled_issues/2026-10-23-run-bundle-agent-state-and-read-chain.md`
+> ｜ 证据 = _backlog/_archived/research/run-bundle-charter/（`_backlog/_archived/research/run-bundle-charter`）（历史决定、实物偏差、续跑行为、红队）
 > ｜ 影响面 = D17 位置语义、研究手册、guides/61、run 门禁、驾驶舱、模板、`run-accept`
 >
 > 2026-10-23 用户拍板：**单位 A**（一任务一 bundle，rerun 版本在内；独立是 bundle 之间）；

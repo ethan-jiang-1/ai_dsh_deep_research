@@ -360,7 +360,8 @@ export function runF() {
       glob: '*.md',
       exclude: f => !(f.startsWith('notes/implemented/') || f.startsWith('notes/rejected/')
         || f === '_backlog/triggers.md' || f.startsWith('_backlog/methods/')
-        || f === '_backlog/bugs/README.md' || f === '_backlog/issues/README.md'),
+        || f === '_backlog/bugs/README.md' || f === '_backlog/issues/README.md'
+        || f === '_backlog/_archived/AGENTS.md' || f === '_backlog/_archived/README.md'),
       emptyMsg: '防空语料：未扫到任何冷归档指针载体文档',
     })
     if (pointerTargets) {
@@ -371,7 +372,7 @@ export function runF() {
         fail(gate, problem)
       }
     }
-    const archivedFiles = trackedBacklog.filter(f => f.startsWith('_backlog/_archived/') && f !== BACKLOG_LEDGER_REL).length
+    const archivedFiles = trackedBacklog.filter(f => f.startsWith('_backlog/_archived/') && f !== BACKLOG_LEDGER_REL && f !== '_backlog/_archived/AGENTS.md').length
     const archivedBugs = trackedBacklog.filter(f => f.startsWith('_backlog/_archived/fixed_bugs/') && f.endsWith('.md') && !f.endsWith('/README.md')).length
     if (archivedFiles > SOFT_CAPACITY_LIMITS.totalArchivedFiles || archivedBugs > SOFT_CAPACITY_LIMITS.fixedBugs) {
       note(gate, `_backlog/_archived/ 规模 ${archivedFiles} 文件（fixed_bugs ${archivedBugs} 张）超出软窗口（${SOFT_CAPACITY_LIMITS.totalArchivedFiles} / ${SOFT_CAPACITY_LIMITS.fixedBugs}）——建议运行 pnpm backlog:gc --dry-run`)

@@ -19,7 +19,7 @@ Status: implemented
 
 ## Decision
 
-按八条跨面合同统一收敛受影响模块（详目与逐项映射见 [总归档卡](../../../_backlog/_archived/settled_issues/2026-12-03-exploratory-sbte-hardening-program.md)）：
+按八条跨面合同统一收敛受影响模块（详目与逐项映射见 总归档卡（`_backlog/_archived/settled_issues/2026-12-03-exploratory-sbte-hardening-program.md`））：
 
 1. **CLI 入口统一接收空格与 `=` 两种形态且缺值/空值 fail-loud**：
    - [cli-entry.mjs](../../../checks/lib/shared/cli-entry.ts) 的 `cliArgsOf` 统一拆解 `--flag=value` 与 `--flag value`，把缺值、空串（如 `--workspace=`）及错误位置参数结构化报错（退出码 2）；
@@ -73,7 +73,7 @@ Status: implemented
 
 ## Related
 
-- 总卡与 74 项映射表：[exploratory-sbte-hardening-program](../../../_backlog/_archived/settled_issues/2026-12-03-exploratory-sbte-hardening-program.md)
+- 总卡与 74 项映射表：exploratory-sbte-hardening-program（`_backlog/_archived/settled_issues/2026-12-03-exploratory-sbte-hardening-program.md`）
 - 前置关联 Note：[gate-cli-parsing-and-session-local-state](./2026-11-24-gate-cli-parsing-and-session-local-state.md) · [encoding-equivalence-and-gate-prerequisites](../../archived/bug-fix/2026-11-24-encoding-equivalence-and-gate-prerequisites.md) · [guard-contract-hardening](./2026-11-16-guard-contract-hardening.md) · [verification-oracle-hardening](../testing/2026-11-14-verification-oracle-hardening.md)
 - 现行 Owner 与核心守卫：[docs/testing.md](../../../docs/testing.md) · [gate-cli-args.spec.mjs](../../../tests/run/gates/gate-cli-args.spec.ts) · [guards-effect.spec.mjs](../../../tests/pack/guards/guards-effect.spec.ts) · [review-contract.spec.mjs](../../../tests/run/gates/review-contract.spec.ts) · [evidence-matrix.spec.mjs](../../../tests/cockpit/lib/run/evidence-matrix.spec.ts) · [session-stream-store.spec.mjs](../../../tests/cockpit/client/session-stream-store.spec.ts) · [run-lock.spec.mjs](../../../tests/run/harness/run-lock.spec.ts)
 

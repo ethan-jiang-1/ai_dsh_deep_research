@@ -5,6 +5,7 @@
 // 消费方：checks/smoke/gates.e2e.ts（真执行体）+ tests/checks/harness/verify-gates.test.ts（静态对账）。
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative } from 'node:path'
+import { expandBugRangesToSet, mergeBugRanges, parseBacklogLedger } from '../repo/backlog-archive-ledger.ts'
 
 /** alignment-ledger.json 的注入面视图（仅覆盖本文件改写/计数的字段）。 */
 interface AlignmentLedger {
@@ -1539,12 +1540,20 @@ export const CONTROLS = [
       "\n// 负例留证 2099-01-01：BUG-991——探针负例正本 = 本行（改判据 → 红；还原 → 绿）。\ntest('探针：活跃卡声明 BUG-991', () => {});\n")
   } },
   { id: 'guard-red-record-pruned-bug', gate: 'guard-red-record', mutate: (dir: string) => {
-    writeJsonObject(join(dir, '_backlog/_archived/ledger.json'), {
+    const ledgerPath = join(dir, '_backlog/_archived/ledger.json')
+    const base = existsSync(ledgerPath) ? parseBacklogLedger(readJsonObject(ledgerPath)).ledger : null
+    const mergedBugs = mergeBugRanges([...(base ? expandBugRangesToSet(base.prunedIds.fixed_bugs) : []), 988])
+    const floor = Math.max(base?.watermark.nextBugIdFloor ?? 0, 988)
+    writeJsonObject(ledgerPath, {
       schema: 1,
-      watermark: { nextBugIdFloor: 988 },
-      prunedIds: { fixed_bugs: [[988, 988]], settled_issues: [], research: [] },
-      permanentGuards: {},
-      epochs: [],
+      watermark: { nextBugIdFloor: floor },
+      prunedIds: {
+        fixed_bugs: mergedBugs,
+        settled_issues: base?.prunedIds.settled_issues ?? [],
+        research: base?.prunedIds.research ?? [],
+      },
+      permanentGuards: base?.permanentGuards ?? {},
+      epochs: base?.epochs ?? [],
     })
     appendFileSync(join(dir, 'tests', 'run', 'shared', 'local-date.spec.ts'),
       "\n// 负例留证 2099-01-01：BUG-988——冷归档账本放行探针。\ntest('探针：冷归档声明 BUG-988', () => {});\n")

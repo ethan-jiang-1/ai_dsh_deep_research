@@ -71,7 +71,7 @@ Status: implemented
 - workflow child 继承薄 executor 仍是机制事实 + 声明面；没有真模型 workflow child 的
   `request/header` 证据（本轮未跑 wave pilot）。
 - `c91d1525` 的 SHA 误用根因是 provenance 合同；由
-  [provenance-hash-contract](../../../_backlog/_archived/settled_issues/2026-11-11-provenance-hash-contract.md)
+  provenance-hash-contract（`_backlog/_archived/settled_issues/2026-11-11-provenance-hash-contract.md`）
   修，worker 只是把 workflow 从普通 analyst 上拿走。
 
 ## Related

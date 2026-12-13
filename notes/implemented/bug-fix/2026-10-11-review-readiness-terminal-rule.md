@@ -91,7 +91,7 @@ BUG-040 后不再有第二份 mirror）。
 - L0：`pnpm verify` 全绿、`pnpm test` **369/369**（含本模块 9 用例与既有 `run-dashboard.spec.mjs`
   的两相用例保持绿）。
 
-事故与验收记录：[③驾驶舱卡](../../../_backlog/_archived/settled_issues/2026-10-11-executive-research-ux-delivery.md)（③-a 行）。
+事故与验收记录：③驾驶舱卡（`_backlog/_archived/settled_issues/2026-10-11-executive-research-ux-delivery.md`）（③-a 行）。
 
 ## 窄放宽轮的验证（2026-10-16）
 

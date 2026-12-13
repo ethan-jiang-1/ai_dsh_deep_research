@@ -89,10 +89,10 @@ Status: implemented
 > [run-receipt.mjs](../../../checks/lib/shared/run-receipt.ts) ｜
 > 观察面 [ResearchFinalTab.tsx](../../../packages/deep-research-pack/src/client/research-final/ResearchFinalTab.tsx) +
 > [final-target.ts](../../../packages/deep-research-pack/src/lib/run/final-target.ts) ｜
-> 卡 [流程位](../../../_backlog/_archived/settled_issues/2026-10-23-readable-final-process.md) +
-> [可读层](../../../_backlog/_archived/settled_issues/2026-10-23-run-final-human-readable.md) ｜
-> 证据 [研究材料](../../../_backlog/_archived/research/reader-final/2026-10-23-reader-final-design.md) ·
-> [样张](../../../_backlog/_archived/research/reader-final/2026-10-23-sample-readable-cn-us-hardware.md)
+> 卡 流程位（`_backlog/_archived/settled_issues/2026-10-23-readable-final-process.md`） +
+> 可读层（`_backlog/_archived/settled_issues/2026-10-23-run-final-human-readable.md`） ｜
+> 证据 研究材料（`_backlog/_archived/research/reader-final/2026-10-23-reader-final-design.md`） ·
+> 样张（`_backlog/_archived/research/reader-final/2026-10-23-sample-readable-cn-us-hardware.md`）
 
 ## Consequences
 

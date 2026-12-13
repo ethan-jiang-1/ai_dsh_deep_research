@@ -101,7 +101,7 @@ Status: implemented
 
 ## Related
 
-出处 = 推敲卡 [2026-11-30-team-replay-and-fixture-sidecar](../../../_backlog/_archived/settled_issues/2026-11-30-team-replay-and-fixture-sidecar.md)
+出处 = 推敲卡 `_backlog/_archived/settled_issues/2026-11-30-team-replay-and-fixture-sidecar.md`
 （Q1 = 团队回放用什么键 / Q2 = 令牌化改谁）；承接 [DSH 测试策略 gap 收口](./2026-11-30-dsh-test-strategy-gap-closure.md) 的 R4 两项。
 格式与判据的消费侧正本 = [snapshots/README](../../../snapshots/README.md) §请求面 pin；Q1 的重议条件 = [_backlog/triggers.md](../../../_backlog/triggers.md)。
 场景证据层本身的选型理由仍在 [snapshots 落地](./2026-10-09-snapshots-adoption.md)（本 Note 不改它，只改 fixture 的存储形状）。

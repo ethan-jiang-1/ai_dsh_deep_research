@@ -66,6 +66,7 @@ test('planBacklogGc：分池热窗、挂起池免疫、Fail-Closed 硬链跳过�
       '## 归档规则',
     ].join('\n')],
     ['_backlog/_archived/suspended_bugs/BUG-005-hold.md', '# hold'],
+    ['_backlog/_archived/suspended_bugs/README.md', '历史卡曾转出：[BUG-001](../fixed_bugs/BUG-001-pruned.md)\n'],
     ['_backlog/_archived/suspended_issues/2026-10-02-hold.md', '# hold issue'],
     ['docs/policy.md', '硬保护：[BUG-003](../_backlog/_archived/fixed_bugs/BUG-003-hard.md)\n'],
     ['notes/implemented/process/p.md', '溯源：[BUG-002](../../../_backlog/_archived/fixed_bugs/BUG-002-prov.md)\n'],
@@ -145,6 +146,8 @@ test('planBacklogGc：分池热窗、挂起池免疫、Fail-Closed 硬链跳过�
   assert.ok(researchReadme.includes('## 冷史摘要（L1/L2）'))
   assert.ok(researchReadme.includes('| `old-topic/` | 已吸收。 | 2 | 2026-10-10 |'))
   assert.ok(researchReadme.includes('[hot-topic](./hot-topic/README.md)'))
+  const suspendedReadme = fullPlan.rewrittenFiles.find(r => r.rel === '_backlog/_archived/suspended_bugs/README.md')?.content ?? ''
+  assert.ok(suspendedReadme.includes('`_backlog/_archived/fixed_bugs/BUG-001-pruned.md`'))
 
   // 3. 应用计划后的二次运行必须 100% 幂等，且 computeNextBugId 单调不回退
   const nextFiles = new Map(files)

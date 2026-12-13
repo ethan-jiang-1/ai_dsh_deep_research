@@ -22,7 +22,7 @@ Status: implemented
 - **计划面**：`## Wave 执行` 节；该层节点 `task_id=plan-only`；**不加 engine/channel 列**。
 - **HITL**：仍两点。HITL1 计划卡正文点名 `W<n> 脚本扇出 ×N`（≤200 字，选项不动）；HITL2 用
   `ask_user_question timeout: -1` 保持开放回合，goal 不 pause/resume（另一半决定 = 旧卡
-  [2026-11-10-workflow-wave-executor](../../../_backlog/_archived/settled_issues/2026-11-10-workflow-wave-executor.md) + [HITL2 Note](../bug-fix/2026-11-10-goal-hitl-alignment.md)）。
+  `_backlog/_archived/settled_issues/2026-11-10-workflow-wave-executor.md` + [HITL2 Note](../bug-fix/2026-11-10-goal-hitl-alignment.md)）。
 - **容量**：`team + 1 executor + N child ≤ 8`；N=4 → team ≤3。不要按组队矩阵先招 4 人再跑 4 child。
 - **测试资产**：配方 VM 契约、模型可见文本契约、preset 挂载/容量句、真模型 wave 探针。
 - **探针**：`probes/behavior/wave-execution-probe.ts`（现行默认 `research-wave` + 单 child；六判据；红对照 `--role analyst` / `--role scout`）——改配方/挂载/skill 时跑它，不跑全量 run。

@@ -83,6 +83,6 @@ Problem、Decision、bespoke 决策节、Consequences、残余风险——这些
 ## Related
 
 - Owner: `checks/verify/gates/a-docs.ts`（`doc-paths` 的 notes 子块）· [doc-surface.mjs](../../../checks/lib/repo/doc-surface.ts)（`presentTenseLines`）
-- 来源卡：[notes-inline-ref-drift](../../../_backlog/_archived/settled_issues/2026-11-30-notes-inline-ref-drift.md)；
+- 来源卡：notes-inline-ref-drift（`_backlog/_archived/settled_issues/2026-11-30-notes-inline-ref-drift.md`）；
   方法借鉴 = 另一仓的已结卡（只借「判据先行 / 核对表 / 假设可被证伪 / 体检要有执行者」，不借结论）。
 - 规则边界 owner：[rule/surface Note](./2026-11-30-notes-rule-surface-contract.md)（四存储、Evidence 保留当时路径）。

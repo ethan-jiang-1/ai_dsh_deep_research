@@ -36,12 +36,12 @@ store/cache 钉定与 `npm_config_cache`（磁盘卫生，不改网络路由）�
 ## 为什么（否决依据）
 
 - **两态自适应全线翻车**：TUN 态出口代理撕裂 LLM SSE 流（`event precedes message_start`
-  风暴，[BUG-023](../../../_backlog/_archived/fixed_bugs/BUG-023-provider-malformed-storm-exhausts-retry.md)：
+  风暴，BUG-023（`_backlog/_archived/fixed_bugs/BUG-023-provider-malformed-storm-exhausts-retry.md`）：
   两场真实 run 12/12、16/16 attempt 全灭）；`no_proxy=api.deepseek.com` 收口后又陷入
   「检测 → 重启 → 续跑」循环（[channel-restart 撤回 Note](../process/2026-10-12-channel-restart-selfheal.md)
   同夜撤回）。用户定调（2026-10-13）：这块历史上把我们搞死了，没修好，不再尝试。
 - **静态假设没有出路**：写死代理毒害直连态，不写代理 TUN 态全红；自适应判定 = 在两种错误之间
-  自动切换（[egress-mode-probe 卡](../../../_backlog/_archived/settled_issues/2026-10-10-egress-mode-probe.md)
+  自动切换（egress-mode-probe 卡（`_backlog/_archived/settled_issues/2026-10-10-egress-mode-probe.md`）
   的两态实证）。
 - **收益撑不起复杂度**：出口只为 TUN 态 `web_fetch` 取证服务；取证失败如实失败（证据契约在
   run 内显性化）比用不稳定机制硬撑更便宜。

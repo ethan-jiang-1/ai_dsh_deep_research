@@ -45,5 +45,10 @@
 
 ## 沉默与归档
 
-沉默不翻转；只有用户答复移动 `等人拍板`，只有用户叫停/复活。归档 = `git mv`，文件名不改、正文不重写；
-状态行带 🔒 的触发只有用户能判。
+沉默不翻转；只有用户答复移动 `等人拍板`，只有用户叫停/复活。归档 = `git mv`，文件名不改、正文不重写；状态行带 🔒 的触发只有用户能判。
+
+## 归档代谢与自足红线（L0 / L1 / L2）
+
+- **分级保留**：`_archived/` 默认在工作树保留各池热窗（L0），`suspended_bugs/` 与 `suspended_issues/` 永久常驻 L0；超窗且无活面硬链接的历史由 `pnpm backlog:gc`（默认 `--dry-run`）出树进 L1 [`_archived/ledger.json`](_archived/ledger.json) 与 L2 Git 父提交历史（详解见 [`_archived/AGENTS.md`](_archived/AGENTS.md)）。
+- **编号与查找**：开新 BUG 卡前必须运行 `pnpm backlog:gc --next-bug-id` 算号（严禁仅凭盘面目录推断）；工作树查不到的旧卡直接运行 `pnpm backlog:history <BUG-NNN | stem | slug>` 还原，不是丢失。
+- **禁改与冷指针**：严禁手改或缩减 `ledger.json`、回生已出树编号，或删除 `ledger.permanentGuards` 登记的守卫文件；活面引用已出树归档记录一律使用反引号冷指针（`` `_backlog/_archived/...` ``），`docs/` 禁止 Markdown 链接指入 `_backlog/_archived/`。

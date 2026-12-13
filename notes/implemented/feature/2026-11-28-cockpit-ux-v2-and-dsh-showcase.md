@@ -71,7 +71,7 @@ Status: implemented
 
 >
 > 前序基线：[2026-11-26-cockpit-ux-ui-native-upgrade](./2026-11-26-cockpit-ux-ui-native-upgrade.md)（第一轮 M1–M7 工程底座；本篇在零改 `vendor/dsh/` 前提下收口反范式补丁并补齐五大标志性体验瞬间与示范体系）
-> 需求来源：[2026-11-28-cockpit-ux-v2-and-dsh-showcase](../../../_backlog/_archived/settled_issues/2026-11-28-cockpit-ux-v2-and-dsh-showcase.md)（调研：[cockpit-ux-v2](../../../_backlog/_archived/research/cockpit-ux-v2/README.md) · 上游反馈账本：[dsh-upstream-feedback](../../../_backlog/_archived/research/cockpit-ux-v2/2026-11-28-dsh-upstream-feedback.md) · 原型：[prototype-north-star.html](../../../_backlog/_archived/research/cockpit-ux-v2/prototype-north-star.html)）
+> 需求来源：`_backlog/_archived/settled_issues/2026-11-28-cockpit-ux-v2-and-dsh-showcase.md`（调研：[cockpit-ux-v2](../../../_backlog/_archived/research/cockpit-ux-v2/README.md) · 上游反馈账本：[dsh-upstream-feedback](../../../_backlog/_archived/research/cockpit-ux-v2/2026-11-28-dsh-upstream-feedback.md) · 原型：[prototype-north-star.html](../../../_backlog/_archived/research/cockpit-ux-v2/prototype-north-star.html)）
 > 现行合同：[docs/contracts/client-ui.md](../../../docs/contracts/client-ui.md) · [docs/guides/dsh-showcase.md](../../../docs/guides/dsh-showcase.md)
 
 ## Consequences

@@ -45,7 +45,7 @@ Status: implemented
 
 ## Related
 
-> 来源：[方法库工作台重排 issue](../../../_backlog/_archived/settled_issues/2026-10-29-method-library-workbench-redesign.md)
+> 来源：方法库工作台重排 issue（`_backlog/_archived/settled_issues/2026-10-29-method-library-workbench-redesign.md`）
 
 ## Consequences
 

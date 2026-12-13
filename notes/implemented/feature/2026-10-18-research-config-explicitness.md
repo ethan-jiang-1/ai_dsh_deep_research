@@ -85,7 +85,7 @@ Status: implemented
 - **真模型 A/B（2026-10-18）**：P8 事态题同题两打法（唯一自变量 = 方法行，HITL 取推荐档、代理模拟
   已落 provenance）——b 组（时间线与信号）产出「时间线 → 现状截点 → 指标读数表 → 趋势判断」，
   a 组（领域地图）产出「渠道/族谱/制度三张地图」：方法**确实改行为**，并顺带实证 run 级覆写机制；
-  记录 = [A/B 记录](../../../_backlog/_archived/research/method-config-ux/2026-10-18-method-config-ux-ab.md)；
+  记录 = A/B 记录（`_backlog/_archived/research/method-config-ux/2026-10-18-method-config-ux-ab.md`）；
 - **环境修复（本轮附带）**：pack 改动使 run 通道的**安装镜像**漂移（boot-run 漂移检测红）——按该
   检测自带的第二种补救"逐文件 cp 同步"修好（覆盖 17 / 新建 12 个发布件），3084 通道起于
   `pack 漂移检测绿`；未重启 3083（其挂起回合会被终局化），故 3083 的**在飞会话**不受影响；
@@ -93,7 +93,7 @@ Status: implemented
   三问 → 给答案后落条目 `选型决策·官方文档与备案核证`（四字段齐）；沉淀：Lead 读 bundle 三处 →
   落条目 `官方发布线跟踪（源自 drt_anthropic-claude-release-line）` ＋ 一句话回执 ＋ 与最接近
   内置打法的差异；两处载荷逐字进 journal 已对账。**缺口披露**：起草的"答题"走的是用户消息关闭
-  挂起（answerer 只认侧栏可见会话，见 [BUG-035](../../../_backlog/_archived/fixed_bugs/BUG-035-hitl-answer-sidebar-session-invisible.md)）；
+  挂起（answerer 只认侧栏可见会话，见 BUG-035（`_backlog/_archived/fixed_bugs/BUG-035-hitl-answer-sidebar-session-invisible.md`））；
 - **文案过目 = 实验路径（2026-10-18，用户点名"你自己判断／做个实验"）**：零上下文理解探针（无上下文 agent
   只读面板文案）四问全可答，但点出三处会让用户做错事的空白（「保存」类按钮未写明是发给 Lead、「来源链」与
   「找来源」关系未说、改动是否影响在跑的这场未说）；另按[外部状态文案准则](https://www.francaise-du-numerique.fr/en/guides/write-announce-interface-status-messages/)
@@ -115,11 +115,11 @@ Status: implemented
 
 - 五态、回执三态、同钉面仍是现行判据；现行构成见 [client-ui §2.6–2.7](../../../docs/contracts/client-ui.md)。
 
-出处 = [研究配置总卡](../../../_backlog/_archived/settled_issues/2026-10-18-research-method-config-ux.md) +
-[子卡① 面板显式化](../../../_backlog/_archived/settled_issues/2026-10-18-research-config-panel-explicitness.md) +
-[子卡② 打法清单与判型映射](../../../_backlog/_archived/settled_issues/2026-10-18-research-method-preset-mapping.md)（2026-10-18
+出处 = 研究配置总卡（`_backlog/_archived/settled_issues/2026-10-18-research-method-config-ux.md`） +
+子卡① 面板显式化（`_backlog/_archived/settled_issues/2026-10-18-research-config-panel-explicitness.md`） +
+子卡② 打法清单与判型映射（`_backlog/_archived/settled_issues/2026-10-18-research-method-preset-mapping.md`）（2026-10-18
 用户拍板：R8 取"看与改为主"、R3a P8 直接改、R3b P6 先 run 级覆写、R6 领域示范取投研向先核实、
 标签向库格式统一、U16 映射表住 research-brief skill）。前身（期 1 + 1.5）=
 [研究配置页签 Note](./2026-10-12-research-config-tab.md)（本 Note **扩展**它：D25「面板不直写文件」
 不变）。构成正本 = [design/40 §2](../../../docs/contracts/client-ui.md)；核实材料 =
-[外部先例与分行业草案](../../../_backlog/_archived/research/method-config-ux/2026-10-18-method-config-ux-external.md)。
+外部先例与分行业草案（`_backlog/_archived/research/method-config-ux/2026-10-18-method-config-ux-external.md`）。

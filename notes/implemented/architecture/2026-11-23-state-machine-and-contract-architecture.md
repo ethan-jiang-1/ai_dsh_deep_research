@@ -8,7 +8,7 @@ Status: implemented
 
 ## Decision
 
-在 [Issue 1](../../../_backlog/_archived/settled_issues/2026-11-23-static-semantic-guardrails.md) 与 [Issue 2](../../../_backlog/_archived/settled_issues/2026-11-23-l0-client-and-property-testing.md) 提供的静态防线与 L0 行为测试保护下，完成三层结构性收敛并内化上游防御模式：
+在 Issue 1（`_backlog/_archived/settled_issues/2026-11-23-static-semantic-guardrails.md`） 与 Issue 2（`_backlog/_archived/settled_issues/2026-11-23-l0-client-and-property-testing.md`） 提供的静态防线与 L0 行为测试保护下，完成三层结构性收敛并内化上游防御模式：
 
 1. **强判别联合与边界 Schema 解码（Make Illegal States Unrepresentable / Parse, Don't Validate）**：
    - [artifact-read.ts](../../../packages/deep-research-pack/src/lib/run/artifact-read.ts) 去掉文本工件的 `.json: unknown` 字段，增加编译期重载签名：读取 `delivered.json` 与 `review/readiness.json` 时强制传入 `{ decoder }` 才能得到 typed `.value`，并在运行时以 `JsonDecoderRequiredError` fail-closed；[final-target.ts](../../../packages/deep-research-pack/src/lib/run/final-target.ts) 提供 `decodeDeliveredReceipt` 与 `DeliveredReceiptData`，[ResearchFinalTab.tsx](../../../packages/deep-research-pack/src/client/research-final/ResearchFinalTab.tsx) 与 [useStatusFeed.ts](../../../packages/deep-research-pack/src/client/research-status/useStatusFeed.ts) 统一经边界解码消费。

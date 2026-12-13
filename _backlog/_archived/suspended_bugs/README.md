@@ -4,7 +4,7 @@
 > 编号保留（不释放 BUG id）。文件名不变、内容不重写。规矩手册 =
 > [`../../README.md`](../../README.md)；编号规则权威 = [../../bugs/README](../../bugs/README.md)。
 >
-> **纪律**：暂停需有用户明示；重启 = `git mv` 回活跃区，并按记录的重启条件重新判断。
+> **纪律与保留**：暂停需有用户明示；重启 = `git mv` 回活跃区，并按记录的重启条件重新判断。本池与 [`../suspended_issues/`](../suspended_issues/README.md) 永久常驻 L0，不参与 `pnpm backlog:gc` 自动出树（归档层宪章 = [`../AGENTS.md`](../AGENTS.md)）。
 > 词汇对照：历史卡状态行的「活跃」= 现行「排查中」（D24 前旧枚举，历史卡不回改）。
 
 ## 索引
@@ -29,5 +29,5 @@
 重启条件：后续变更重新引入同类机制时，由用户决定是否复活（`git mv` 回活跃区并按新证据重判）；不要为了「已修」计数复活它们。
 
 （BUG-022 已于 2026-10-20 重判：根因假设被 2026-10-13 postmortem 推翻、由 BUG-024 socket 隔离修复，
-卡已迁 [fixed 池](../fixed_bugs/BUG-022-provider-stream-malformed-turn-kill.md)。）
+卡已迁 fixed 池（`_backlog/_archived/fixed_bugs/BUG-022-provider-stream-malformed-turn-kill.md`）。）
 | [BUG-748](BUG-748-hero-title-clipped-at-350.md) | 350px 首屏 Hero 标题（P2）：正常空白首屏不复现，原 P1 证据与 method-coach/tooltip 状态混淆；证据不足挂起 | 2026-12-09 |

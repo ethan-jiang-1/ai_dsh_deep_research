@@ -33,7 +33,7 @@ Status: implemented
 
 ## Alternatives considered
 
-完整备选与否决（八个）住在 [issue §方案与取舍](../../../_backlog/_archived/settled_issues/2026-11-10-lens-layer.md)；
+完整备选与否决（八个）住在 issue §方案与取舍（`_backlog/_archived/settled_issues/2026-11-10-lens-layer.md`）；
 最相关的否决：
 
 - **每个视角一个 persona/角色（STORM 式）**：persona 是弱杠杆（2024 空结果；2025 不相关细节

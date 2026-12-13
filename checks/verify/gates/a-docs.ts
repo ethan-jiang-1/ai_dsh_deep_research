@@ -119,6 +119,15 @@ export function runA() {
           fail(gate, `重定向登记簿目标未被 git 跟踪：${from} → ${res.final}`); continue
       }
       }
+      const ARCHIVE_POOL_INDEXES = new Set([
+        '_backlog/_archived/AGENTS.md',
+        '_backlog/_archived/README.md',
+        '_backlog/_archived/fixed_bugs/README.md',
+        '_backlog/_archived/settled_issues/README.md',
+        '_backlog/_archived/suspended_bugs/README.md',
+        '_backlog/_archived/suspended_issues/README.md',
+        '_backlog/_archived/research/README.md',
+      ])
       const isTrackedTarget = (abs: string): boolean => {
         const rel = relative(ROOT, abs)
       if (rel.startsWith('..')) return true // 仓外绝对路径目标（罕见）不在此门禁判
@@ -148,7 +157,7 @@ export function runA() {
           const abs = resolve(dirname(f), target)
           if (!existsSync(abs)) {
               const relTarget = relative(ROOT, abs).split('\\').join('/')
-              const isFrozenArchiveCard = rel.startsWith('_backlog/_archived/') && !rel.endsWith('/README.md')
+              const isFrozenArchiveCard = rel.startsWith('_backlog/_archived/') && !ARCHIVE_POOL_INDEXES.has(rel)
             const res = resolveRedirect(redirects, relTarget)
             if (res.cycle || res.tooDeep) { fail(gate, `${rel}: 链接经重定向账本${res.cycle ? '成环' : '过深'} → ${relTarget}`); continue }
               if (res.final !== relTarget) {

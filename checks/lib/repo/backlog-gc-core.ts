@@ -662,6 +662,13 @@ export function planBacklogGc(input: BacklogGcInput): BacklogGcPlan {
     if (updated !== researchReadme) rewrittenMap.set(RESEARCH_README, updated)
   }
 
+  for (const poolReadme of ['_backlog/_archived/suspended_bugs/README.md', '_backlog/_archived/suspended_issues/README.md']) {
+    const text = readFile(poolReadme)
+    if (text === null) continue
+    const updated = demoteLinksInMarkdown(poolReadme, text, isTargetPruned).nextText
+    if (updated !== text) rewrittenMap.set(poolReadme, updated)
+  }
+
   // 7. 同步收敛 checks/archived-note-pointers.json（移除已出树卡片与被裁剪索引中消失的源条目）
   const prunedSet = new Set(prunedFiles)
   const survivingLinksByRewrittenSource = new Map<string, Set<string>>()
