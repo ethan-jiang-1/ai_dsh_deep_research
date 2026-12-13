@@ -201,7 +201,10 @@ if (isMain(import.meta.url)) {
   }
   // 方法库条目 = core 的单一解析（foldLibrary 精确名称匹配；BUG-403）。文件在场性与条目分开：
   // 找不到文件 = undefined（BUG-307 红），文件在场但无此条目 = null（BUG-276 红）。
-  const declaresLibrary = protocol !== null && protocol.method.library_name !== null && protocol.method.library_name !== undefined
+  const declaresLibrary = protocol !== null && (
+    protocol.method.kind === 'library'
+    || (protocol.method.library_name !== null && protocol.method.library_name !== undefined)
+  )
   const libraryCandidates = [join(bundle, '..', 'method-library.md'), join(bundle, '..', '..', 'method-library.md')]
   if (process.env.DEEP_RESEARCH_WORKSPACE) libraryCandidates.push(join(process.env.DEEP_RESEARCH_WORKSPACE, 'method-library.md'))
   const foundLibrary = declaresLibrary ? libraryCandidates.find(candidate => existsSync(candidate)) : undefined

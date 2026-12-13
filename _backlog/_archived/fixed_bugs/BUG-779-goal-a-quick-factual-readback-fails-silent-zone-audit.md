@@ -1,12 +1,12 @@
 ---
-status: 排查中
+status: 已修
 severity: P1
 opened: 2026-12-13
 ---
 
 # BUG-779：Goal A 要求 quick_factual 派工前输出 3 行可见回读，直接触发 silent-zone-audit 报 MAJOR（exit 1）
 
-> 严重级别：P1｜发现：2026-12-13｜状态：排查中
+> 严重级别：P1｜发现：2026-12-13｜状态：已修
 
 ## 症状
 
@@ -24,7 +24,7 @@ Goal A（提交 `f4fa188c` / `fc413773`）修改了 `packages/deep-research-pack
 - 表面 / 边界：`preset` + `checks/run-gates/`（`presets/lead/` / `silent-zone-core.ts`） / L4-lite / 静默区判据核与 CLI
 - DSH 不变量：fail-loud（合同之间不得互相矛盾，导致合规模型必触发红灯）
 - 触及面：门禁与验收合同 / pack 公共行为 — 需决定是在 `silent-zone-core.ts` 对 `quick_factual` 首条回读/首轮豁免，还是调整 `quick_factual` 回读落点
-- 授权：等人拍板（涉及 L4 门禁 `silent-zone-audit` 与 Lead Goal A 交互合同裁定）
+- 授权：等人拍板（用户 2026-12-13 放行）
 - 批：none
 
 ## 复现
@@ -80,3 +80,28 @@ DSH 不变量：同一仓库发布的产品规则与验证门禁必须自洽。
 1. 报告例：按 Goal A 合规运行的 `quick_factual`（HITL1 确认 → 3 行口头约束回读 → 写 `protocol.json` → `subagent` 派 `research-worker` → HITL2）在 `silent-zone-audit` 返回 `PASS`（exit 0）。
 2. 邻接变体：Goal A 回读出现在消费 HITL1 `tool/result` 的同一 turn 或紧接 `turn+1`（派 `research-worker` 之前）均正常通过。
 3. 负控：`quick_factual` 在 `research-worker` 派发后/回合等待期间输出的进度叙述（"正在等你结果/进度 1/2"）或问询文本（`interactive`）仍严格判 `MAJOR` / `RED`（exit 1）。
+
+## 修复落地
+
+```json fix-evidence
+{
+  "changes": [
+    "checks/lib/gates/silent-zone-core.ts",
+    "notes/implemented/bug-fix/2026-12-01-silent-zone-narration-split.md",
+    "tests/run/gates/silent-zone-core.spec.ts",
+    "tests/fixtures/guard-ledger/ledger.json"
+  ],
+  "red": {
+    "command": "pnpm exec vitest run tests/run/gates/silent-zone-core.spec.ts",
+    "exit": 1,
+    "output": "AssertionError: quick_factual 派工前单条有界回读应 PASS: 'MAJOR' !== 'PASS'"
+  },
+  "green": {
+    "command": "pnpm exec vitest run tests/run/gates/silent-zone-core.spec.ts",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/run/gates/silent-zone-core.spec.ts"
+  }
+}
+```

@@ -35,6 +35,7 @@ interactive 继续阻断，narration 记「交付前必须为零」的 MAJOR。
    不是放行）。`run-accept` 仍按 exit code 拦截。
 4. **卡片分诊**：BUG-508 的「连续 3 场为 0」验收由本裁定取代——机制 + 分类已入树，模型偶发
    narration 是交付门上的 MAJOR，不再是未修的代码缺陷；BUG-511 把零宽假红关闭。
+5. **Goal A `quick_factual` 派工前有界回读豁免**（BUG-779，2026-12-13 补裁）：无计划确认卡时，允许在 HITL1 之后、首个 `subagent`/`spawn_teammate` 派发之前出现至多 1 条非 `interactive`、≤6 个非空行且 ≤360 字的约束回读 `narration`；派发后文本、第 2 条叙述、超限文本、含计划卡 run 及一切 `interactive` 问询仍严格判违约。
 
 ## Alternatives considered
 

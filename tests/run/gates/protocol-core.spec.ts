@@ -866,13 +866,41 @@ test('gates.critic light/report/none/claim/both → claim 政策（BUG-287）', 
   assert.equal(claimPolicyOf({ claim_verification: 'on', critic: 'both' }), 'full')
 })
 
-test('BUG-289 / BUG-307：方法库缺失——sha 非 null 红；sha null 才 N/A；库在条目缺红', async () => {
-  const { checkMethodLibrary } = await import('../../../checks/lib/gates/protocol-audit-core.ts')
+// 负例留证 2026-12-13：BUG-786——method.kind='library' 且 library_fields_sha256=null 时 checkMethodLibrary 整段跳过核对，
+// 导致缺库、幻觉 library_name、method.fields 篡改与非 library 误填 library_name/sha256 全数 fail-open PASS。
+// 红配方：把 checkMethodLibrary 退回 `if (!method.library_fields_sha256) return []` → 下方 BUG-289/307/786 用例全红。
+test('BUG-289 / BUG-307 / BUG-786：kind=library（含 sha256=null）必核库与四字段；非 library 禁带库字段', async () => {
+  const { checkMethodLibrary, libraryFieldsSha } = await import('../../../checks/lib/gates/protocol-audit-core.ts')
+  const fields = { source: '官方页优先', verify: '同维度对齐', report: '对比表+取舍', limit: '不替用户决定偏好' }
   const protocol = baseProtocol({ method: { ...baseProtocol().method, kind: 'library', library_name: '格局调研', library_fields_sha256: '0'.repeat(64) } })
   assert.equal(checkMethodLibrary(protocol, undefined).length, 1, '声明 sha 但缺库 → 红（307）')
   assert.equal(checkMethodLibrary(protocol, null).length, 1)
-  const noSha = baseProtocol({ method: { ...baseProtocol().method, kind: 'library', library_name: '格局调研', library_fields_sha256: null } })
-  assert.deepEqual(checkMethodLibrary(noSha, undefined), [], '未声明 sha 的 library_name 才可 N/A')
+
+  // BUG-786 ①：Goal A 口径（kind='library', library_fields_sha256=null）缺库 / 缺条目 / 缺 library_name 必红
+  const noSha = baseProtocol({ method: { ...baseProtocol().method, kind: 'library', library_name: '格局调研', library_fields_sha256: null, fields } })
+  assert.equal(checkMethodLibrary(noSha, undefined).length, 1, 'kind=library 且 sha=null 时缺 method-library.md 必红')
+  assert.equal(checkMethodLibrary(noSha, null).length, 1, 'kind=library 且 sha=null 时条目不存在必红')
+  const noLibName = baseProtocol({ method: { ...baseProtocol().method, kind: 'library', library_name: null, library_fields_sha256: null, fields } })
+  assert.equal(checkMethodLibrary(noLibName, null).length, 1, 'kind=library 缺 library_name 必红')
+
+  // BUG-786 ②：kind='library' 且 sha=null 时条目四字段一致 → PASS；四字段任一漂移或缺失 → 红
+  assert.deepEqual(checkMethodLibrary(noSha, { name: '格局调研', fields }), [], 'kind=library + sha=null + 四字段一致 → PASS')
+  assert.equal(
+    checkMethodLibrary(noSha, { name: '格局调研', fields: { ...fields, verify: '篡改过的核实' } }).length,
+    1,
+    'kind=library + sha=null 时四字段漂移必红',
+  )
+  const shaMatch = baseProtocol({
+    method: { ...baseProtocol().method, kind: 'library', library_name: '格局调研', library_fields_sha256: libraryFieldsSha(fields), fields: undefined },
+  })
+  assert.deepEqual(checkMethodLibrary(shaMatch, { name: '格局调研', fields }), [], 'sha 非 null 且匹配库条目 → PASS')
+
+  // BUG-786 ③：非 library（preset/custom）携带非空 library_name 或非空 library_fields_sha256 → 红
+  const badPresetName = baseProtocol({ method: { ...baseProtocol().method, kind: 'preset', library_name: '格局调研', library_fields_sha256: null } })
+  assert.equal(checkMethodLibrary(badPresetName, null).length, 1, 'kind=preset 不得携带非空 library_name')
+  const badPresetSha = baseProtocol({ method: { ...baseProtocol().method, kind: 'preset', library_name: null, library_fields_sha256: '0'.repeat(64) } })
+  assert.equal(checkMethodLibrary(badPresetSha, null).length, 1, 'kind=preset 不得携带非空 library_fields_sha256')
+  assert.deepEqual(checkMethodLibrary(baseProtocol(), null), [], '正常 preset 且两字段皆 null → PASS')
 })
 
 test('BUG-312：threshold 只查 critical claims 的证据；非关键低质不误红', () => {

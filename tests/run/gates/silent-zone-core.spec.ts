@@ -360,3 +360,99 @@ test('BUG-681 auditSilentZone：单层 --sessions/<sessionId> 目录可正常判
     assert.equal(unreadRes.status, 'UNATTESTED', '不可读日志必须继续 fail-closed 判 UNATTESTED')
   } finally { rmSync(root, { recursive: true, force: true }) }
 })
+
+// 负例留证 2026-12-13：BUG-779——Goal A quick_factual 派发首个 worker 前输出 1 条 ≤6 行/≤360 字约束回读，
+// 旧 silentZoneOfLog 无前置派工回读有界豁免而误判 MAJOR（exit 1）。
+// 红配方：去掉 silent-zone-core.ts 中 !hasPlanCard && firstDispatchAt !== null && i < firstDispatchAt 的单条有界回读豁免 → 下方正面用例红。
+test('BUG-779 quick_factual：无计划卡时 HITL1→首个 subagent/spawn_teammate 之间单条 ≤6 行/≤360 字 narration 豁免 PASS；负控全红', () => {
+  const dispatchCall = (name: 'subagent' | 'spawn_teammate', slug: string) =>
+    ev('tool/call', { name, arguments: JSON.stringify({ name: 'w1', prompt: `run drt_${slug}` }) })
+  const hitl2 = () => askOf([{ id: 'hitl2_review', header: '交付审阅', question: '请确认', options: [{ label: '定稿(Recommended)' }] }])
+  const readback = '已按「事实核查」骨架接手：\n- 找来源→research-worker：仅看官方 release notes，不采信二手博客\n- 其余沿用默认，六条底线不变。'
+
+  // 1) 正面例：quick_factual（无计划卡）→ 回读（3 行 79 字）→ write → subagent 派工 → HITL2 → PASS
+  const okRun = tmpSessions([
+    turnStart(1),
+    () => writeCall('qf-ok'),
+    () => hitl1(),
+    () => ev('tool/result', { message: { role: 'tool', source: { callId: 'c1' }, content: [{ type: 'text', text: 'quick_factual' }] } }),
+    () => assistantText(1, readback),
+    () => dispatchCall('subagent', 'qf-ok'),
+    () => hitl2(),
+  ])
+  try {
+    const res = auditZone(okRun.root, 'qf-ok', { readLog })
+    assert.equal(res.status, 'PASS', `quick_factual 派工前单条有界回读应 PASS: ${res.detail}`)
+  } finally { okRun.dispose() }
+
+  // 2) 正面变体：首个 spawn_teammate 前单条有界回读（另起 turn）→ PASS
+  const okTeam = tmpSessions([
+    turnStart(1), () => writeCall('qf-team'), () => hitl1(),
+    turnStart(2), () => assistantText(2, readback), () => dispatchCall('spawn_teammate', 'qf-team'),
+  ])
+  try {
+    assert.equal(auditZone(okTeam.root, 'qf-team', { readLog }).status, 'PASS')
+  } finally { okTeam.dispose() }
+
+  // 3) 负控①：派工（subagent）之后的进度叙述不得豁免 → MAJOR
+  const postDispatch = tmpSessions([
+    turnStart(1), () => writeCall('qf-post'), () => hitl1(),
+    () => assistantText(1, readback),
+    () => dispatchCall('subagent', 'qf-post'),
+    turnStart(2), () => assistantText(2, '正在等待 research-worker 返回证据卡。'),
+  ])
+  try {
+    assert.equal(auditZone(postDispatch.root, 'qf-post', { readLog }).status, 'MAJOR')
+  } finally { postDispatch.dispose() }
+
+  // 4) 负控②：派工前第 2 条 narration 不得豁免 → MAJOR
+  const twoPre = tmpSessions([
+    turnStart(1), () => writeCall('qf-two'), () => hitl1(),
+    () => assistantText(1, readback),
+    () => assistantText(1, '补充说明：准备写 protocol.json 并派工。'),
+    () => dispatchCall('subagent', 'qf-two'),
+  ])
+  try {
+    assert.equal(auditZone(twoPre.root, 'qf-two', { readLog }).status, 'MAJOR')
+  } finally { twoPre.dispose() }
+
+  // 5) 负控③：派工前超行（>6 非空行）或超长（>360 字）→ MAJOR
+  const sevenLines = ['L1', 'L2', 'L3', 'L4', 'L5', 'L6', 'L7'].join('\n')
+  const overLines = tmpSessions([
+    turnStart(1), () => writeCall('qf-lines'), () => hitl1(),
+    () => assistantText(1, sevenLines),
+    () => dispatchCall('subagent', 'qf-lines'),
+  ])
+  try {
+    assert.equal(auditZone(overLines.root, 'qf-lines', { readLog }).status, 'MAJOR')
+  } finally { overLines.dispose() }
+
+  const overChars = tmpSessions([
+    turnStart(1), () => writeCall('qf-chars'), () => hitl1(),
+    () => assistantText(1, '甲'.repeat(361)),
+    () => dispatchCall('subagent', 'qf-chars'),
+  ])
+  try {
+    assert.equal(auditZone(overChars.root, 'qf-chars', { readLog }).status, 'MAJOR')
+  } finally { overChars.dispose() }
+
+  // 6) 负控④：标准 run（存在计划确认卡）不得借此豁免任何区后播报 → MAJOR
+  const withPlan = tmpSessions([
+    turnStart(1), () => writeCall('qf-plan'), () => hitl1(), () => planCard(),
+    () => assistantText(1, readback),
+    () => dispatchCall('subagent', 'qf-plan'),
+  ])
+  try {
+    assert.equal(auditZone(withPlan.root, 'qf-plan', { readLog }).status, 'MAJOR')
+  } finally { withPlan.dispose() }
+
+  // 7) 负控⑤：派工前的 interactive 问询永远阻断 → RED
+  const interactivePre = tmpSessions([
+    turnStart(1), () => writeCall('qf-ask'), () => hitl1(),
+    () => assistantText(1, '你要不要再补充两条信源范围？'),
+    () => dispatchCall('subagent', 'qf-ask'),
+  ])
+  try {
+    assert.equal(auditZone(interactivePre.root, 'qf-ask', { readLog }).status, 'RED')
+  } finally { interactivePre.dispose() }
+})

@@ -5090,6 +5090,22 @@
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "把 MethodLibraryToolCard 退回仅认 method_library_* 或把 presentCall 改回中文 → BUG-787 用例红"
+    },
+    {
+      "id": "BUG-779",
+      "mechanism": "silentZoneOfLog 仅在 !hasPlanCard 且 firstDispatchAt !== null 时放行 HITL1→首个 subagent/spawn_teammate 之间至多 1 条 ≤6 非空行 / ≤360 字的 narration 约束回读；派发后文本、第 2 条叙述、超限文本、含计划卡 run 与一切 interactive 问询仍严格判违约",
+      "guard": "tests/run/gates/silent-zone-core.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "去掉 silent-zone-core.ts 中 !hasPlanCard && firstDispatchAt !== null && i < firstDispatchAt 的单条有界回读豁免 → BUG-779 正面用例红"
+    },
+    {
+      "id": "BUG-786",
+      "mechanism": "protocol-audit.ts 对 method.kind='library' 即使 sha256=null 仍查找 method-library.md；protocol-audit-core.ts checkMethodLibrary 在 kind='library' 且 sha256=null 时核对 library_name/库文件/条目与四字段一致，并对非 library 携带非空 library_name/library_fields_sha256 判红",
+      "guard": "tests/run/gates/protocol-core.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "把 checkMethodLibrary 退回 `if (!method.library_fields_sha256) return []` → BUG-289/307/786 用例全红"
     }
   ]
 }

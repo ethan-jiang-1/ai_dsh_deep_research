@@ -207,11 +207,13 @@ export function silentZoneOfLog(
   }
   // 静默区起点：末次 HITL1 签名卡或计划确认卡 ask（事件序 = 数组序；两段卡谁后谁定）。
   let zoneStart: number | null = null
+  let hasPlanCard = false
   for (let i = 0; i < events.length; i++) {
     const e = events[i]
     const data = e?.data
     if (e?.type !== 'tool/call' || data?.name !== 'ask_user_question') continue
     const questions = askQuestionsOf(data)
+    if (questions.some(isPlanCardQuestion)) hasPlanCard = true
     if (askKindOf(argsObjectOf(data.arguments)) === 'hitl1' || questions.some(isPlanCardQuestion)) zoneStart = i
   }
   if (zoneStart === null) {
@@ -225,6 +227,17 @@ export function silentZoneOfLog(
     if (e?.type !== 'tool/call' || data?.name !== 'ask_user_question') continue
     if (askKindOf(argsObjectOf(data.arguments)) === 'hitl2') { hitl2At = i; break }
   }
+  // 首个 worker/subagent 派工点（严格在静默区起点之后、HITL2 之前）：
+  // Goal A quick_factual（无计划卡）允许在此之前输出至多 1 条 ≤6 行 / ≤360 字的约束回读 narration（BUG-779）。
+  let firstDispatchAt: number | null = null
+  const dispatchEnd = hitl2At ?? events.length
+  for (let i = zoneStart + 1; i < dispatchEnd; i++) {
+    const e = events[i]
+    if (e?.type === 'tool/call' && (e.data?.name === 'subagent' || e.data?.name === 'spawn_teammate')) {
+      firstDispatchAt = i
+      break
+    }
+  }
   // 豁免：区内真人消息（source.kind='user' 且非 [guard: 机器注入）所在回合——「直接回答」；
   // 区外消息（kickoff 由 HITL 卡作答）不豁免（见头注豁免基准①②）。
   const violations: SilentZoneViolation[] = []
@@ -232,7 +245,17 @@ export function silentZoneOfLog(
   let narration = 0
   let invisibleOnly = 0
   let currentTurn: number | null = null
+  let preDispatchReadbackUsed = false
   const exemptTurns = new Set<number>()
+  const isBoundedQuickFactualReadback = (visible: readonly string[], eventIndex: number): boolean => {
+    if (hasPlanCard || firstDispatchAt === null || eventIndex >= firstDispatchAt || preDispatchReadbackUsed) return false
+    if (visible.length !== 1) return false
+    const single = visible[0] ?? ''
+    if (classifySilentText(single) !== 'narration') return false
+    const trimmed = single.trim()
+    if (trimmed.length > 360) return false
+    return trimmed.split(/\r?\n/).filter(line => line.trim() !== '').length <= 6
+  }
   for (let i = 0; i < events.length; i++) {
     const e = events[i]
     const data = e?.data
@@ -246,6 +269,11 @@ export function silentZoneOfLog(
     const turn = currentTurn
     const { visible, invisibleOnly: hidden } = textBlocksOf(e)
     if (turn !== null && exemptTurns.has(turn)) { invisibleOnly += hidden; continue }
+    if (visible.length > 0 && isBoundedQuickFactualReadback(visible, i)) {
+      preDispatchReadbackUsed = true
+      invisibleOnly += hidden
+      continue
+    }
     invisibleOnly += hidden
     for (const text of visible) {
       violations.push({

@@ -701,19 +701,47 @@ export function checkMethodLibrary(
   entry: MethodLibraryEntry | null | undefined,
 ): ProtocolFinding[] {
   const method = protocol.method
-  if (method.library_fields_sha256 === null || method.library_fields_sha256 === undefined) return []
-  if (method.library_name === null || method.library_name === undefined) {
-    return [red('method-library', 'method.library_fields_sha256 非 null 但 library_name 为 null（BUG-276）')]
+  const hasSha = method.library_fields_sha256 !== null && method.library_fields_sha256 !== undefined
+  const hasName = method.library_name !== null && method.library_name !== undefined && method.library_name.trim() !== ''
+  if (method.kind !== 'library') {
+    if (method.library_name !== null && method.library_name !== undefined) {
+      return [red('method-library', `method.kind=${method.kind ?? '未声明'} 不得携带非 null library_name（BUG-786）`)]
+    }
+    if (hasSha) {
+      return [red('method-library', `method.kind=${method.kind ?? '未声明'} 不得携带非 null library_fields_sha256（BUG-786）`)]
+    }
+    return []
+  }
+  if (!hasName || method.library_name === null || method.library_name === undefined) {
+    return [red('method-library', 'method.kind=library 但 library_name 为空或缺失（BUG-276 / BUG-786）')]
   }
   if (entry === undefined) {
-    return [red('method-library', `声明 library_fields_sha256 但候选路径找不到方法库文件（library=${method.library_name}；BUG-307）`)]
+    return [red('method-library', `method.kind=library 但候选路径找不到方法库文件（library=${method.library_name}；BUG-307 / BUG-786）`)]
   }
   if (entry === null) {
-    return [red('method-library', `方法库里找不到「${method.library_name}」——library_fields_sha256 无法重算（BUG-276）`)]
+    return [red('method-library', `方法库里找不到「${method.library_name}」——无法核对（BUG-276 / BUG-786）`)]
   }
-  const actual = libraryFieldsSha(entry.fields)
-  if (actual !== method.library_fields_sha256) {
-    return [red('method-library', `library_fields_sha256 与工作区方法库「${method.library_name}」不一致（protocol=${method.library_fields_sha256.slice(0, 12)}… / 实算=${actual.slice(0, 12)}…；BUG-276）`)]
+  if (hasSha) {
+    const actual = libraryFieldsSha(entry.fields)
+    if (actual !== method.library_fields_sha256) {
+      return [red('method-library', `library_fields_sha256 与工作区方法库「${method.library_name}」不一致（protocol=${method.library_fields_sha256?.slice(0, 12)}… / 实算=${actual.slice(0, 12)}…；BUG-276）`)]
+    }
+    return []
+  }
+  // Goal A 口径：kind='library' 且 library_fields_sha256=null 时，直接比对 protocol.method.fields 与方法库条目四字段（BUG-786）。
+  const protoFields = method.fields
+  if (!isRecord(protoFields)) {
+    return [red('method-library', `method.kind=library 且 sha256=null 时缺 method.fields（library=${method.library_name}；BUG-786）`)]
+  }
+  const normalizedProto: Record<string, string> = {}
+  for (const key of ['source', 'verify', 'report', 'limit'] as const) {
+    const val = protoFields[key]
+    if (typeof val === 'string' && val.trim() !== '') normalizedProto[key] = val.trim()
+  }
+  const actualSha = libraryFieldsSha(entry.fields)
+  const protoSha = libraryFieldsSha(normalizedProto)
+  if (actualSha !== protoSha) {
+    return [red('method-library', `method.fields 与工作区方法库「${method.library_name}」不一致（BUG-786）`)]
   }
   return []
 }

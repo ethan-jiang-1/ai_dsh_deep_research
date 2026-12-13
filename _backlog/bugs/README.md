@@ -13,8 +13,6 @@
 
 | 卡号 | 级别 | 面 | 一句话摘要 | 状态 |
 |---|---|---|---|---|
-| [BUG-779](BUG-779-goal-a-quick-factual-readback-fails-silent-zone-audit.md) | P1 | `preset` + `run-gates` | Goal A 要求 `quick_factual` 派工前输出 3 行可见回读，必触发 `silent-zone-audit` 报 `MAJOR` (exit 1) | 排查中 |
-| [BUG-786](BUG-786-protocol-audit-skips-method-library-check-when-sha256-is-null.md) | P1 | `checks/run-gates` | Goal A 令 Lead 写 `library_fields_sha256: null`，而 `protocol-audit` 遇 `null` 整段跳过方法库核对 | 排查中 |
 | [BUG-788](BUG-788-browser-entries-exit-1-instead-of-2-when-chromium-missing.md) | P1 | `checks/smoke` | 缺失 Chromium 时 `cockpit-locale` 与 `client-load` 退出 `1`（误报 FAIL）而非前置缺席契约 `2` | 排查中 |
 
 （2026-12-13 第六轮探索批：`BUG-773`–`BUG-788` 共 16 张 P0/P1；聚焦 Goal A / Goal B / `guards` / `defaults` / `method-library-tool` / `run-gates` / `_backlog` 代谢与入口契约。）
@@ -23,6 +21,8 @@
 
 ## 最近归档
 
+- 2026-12-13：[BUG-786](../_archived/fixed_bugs/BUG-786-protocol-audit-skips-method-library-check-when-sha256-is-null.md)（P1 — `kind=library`（含 `sha256=null`）全量核对库/条目/四字段，非 `library` 禁带库字段）
+- 2026-12-13：[BUG-779](../_archived/fixed_bugs/BUG-779-goal-a-quick-factual-readback-fails-silent-zone-audit.md)（P1 — `quick_factual` 首个派工前至多 1 条 ≤6 行/≤360 字 `narration` 约束回读有界豁免）
 - 2026-12-13：[BUG-787](../_archived/fixed_bugs/BUG-787-lead-method-library-tools-missing-client-toolview-and-i18n.md)（P1 — `keys.ts` 收口 6 工具卡槽，`MethodLibraryToolCard` 双语适配与英文 `presentCall`）
 - 2026-12-13：[BUG-783](../_archived/fixed_bugs/BUG-783-method-library-tool-lead-mode-deadlocks-without-session-projections.md)（P1 — `method-library-tool` 顶层 `inject` 收窄 `['tools']` 并在 `method-editor` 延迟绑定）
 - 2026-12-13：[BUG-782](../_archived/fixed_bugs/BUG-782-official-method-guide-demo-heading-violates-library-syntax.md)（P1 — `DEMO_ENTRY`、示范 guide 与中英 locale 同源规范化为无括号写法）

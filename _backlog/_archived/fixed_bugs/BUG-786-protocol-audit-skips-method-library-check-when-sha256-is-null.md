@@ -1,12 +1,12 @@
 ---
-status: 排查中
+status: 已修
 severity: P1
 opened: 2026-12-13
 ---
 
 # BUG-786：Goal A 令 Lead 写 library_fields_sha256: null，但 protocol-audit 在 null 时整段跳过方法库核对（BUG-276/307 回归）
 
-> 严重级别：P1｜发现：2026-12-13｜状态：排查中
+> 严重级别：P1｜发现：2026-12-13｜状态：已修
 
 ## 症状
 
@@ -30,7 +30,7 @@ if (method.library_fields_sha256 === null || method.library_fields_sha256 === un
 - 表面 / 边界：`checks/run-gates/` + `checks/lib/gates/`（`protocol-audit-core.ts`） / L4-lite / 门禁纯核与真实 CLI 入口
 - DSH 不变量：fail-loud（契约明确写进 `SKILL.md`/`protocol-guide.md` 由门禁按工作区条目核对，则 `kind === 'library'` 时不得以 `sha256 === null` 为由放弃存在性与字段核对）
 - 触及面：门禁与验收合同 — `protocol-audit` 对 `method.kind === 'library'` 收紧失败判定
-- 授权：等人拍板（触及 `protocol-audit` L4 门禁收紧契约）
+- 授权：等人拍板（用户 2026-12-13 放行）
 - 批：none
 
 ## 复现
@@ -73,3 +73,28 @@ DSH 不变量：门禁合同的文档承诺与实际判定谓词不得脱节。
 1. 报告例：`method.kind === 'library'` 且 `library_fields_sha256: null` 时：缺 `method-library.md`、`library_name` 不在库、或 `method.fields` 与库条目不符，均在 `checkMethodLibrary` 与 `protocol-audit` CLI 稳定报红（exit 1）。
 2. 邻接变体：`library_fields_sha256` 为空串或省略、以及 `method.kind === 'preset'` 却误填了非空 `library_name` 的交叉矛盾组合。
 3. 负控：`method.kind === 'library'`、`library_fields_sha256: null` 且工作区 `method-library.md` 存在同名条目且四字段与 `protocol.method.fields` 一致时返回 PASS（exit 0）；`method.kind === 'preset' | 'custom'` 且 `library_name: null`、`library_fields_sha256: null` 时继续正常 PASS。
+
+## 修复落地
+
+```json fix-evidence
+{
+  "changes": [
+    "checks/run-gates/protocol-audit.ts",
+    "checks/lib/gates/protocol-audit-core.ts",
+    "tests/run/gates/protocol-core.spec.ts",
+    "tests/fixtures/guard-ledger/ledger.json"
+  ],
+  "red": {
+    "command": "pnpm exec vitest run tests/run/gates/protocol-core.spec.ts",
+    "exit": 1,
+    "output": "AssertionError: kind=library 且 sha=null 时缺 method-library.md 必红 (0 !== 1)"
+  },
+  "green": {
+    "command": "pnpm exec vitest run tests/run/gates/protocol-core.spec.ts",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/run/gates/protocol-core.spec.ts"
+  }
+}
+```
