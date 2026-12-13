@@ -5,7 +5,7 @@
 
 import { readFileSync, readdirSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
-import { ROOT, fail, note, trackedFiles } from '../context.ts'
+import { ROOT, fail, isGateActive, note, trackedFiles } from '../context.ts'
 import { maskFencedCode } from '../../lib/repo/note-scan.ts'
 import { noteOwnerProblems } from '../../lib/repo/note-owner.ts'
 import { NOTE_ARCHIVE, NOTE_CLASSES, NOTE_LIFECYCLES, walkNoteTree } from '../../lib/repo/note-tree.ts'
@@ -20,7 +20,7 @@ export function runC() {
 // 为什么 2026-11-30 变：本仓此前"深度固定两层、不引入 class 层"是有意偏离（2026-10-10 阈值重估、
 // 2026-11-13 复核维持）。用户同日裁定不再走独立路径、与上游完全对齐：class 轴是上游"路径即元数据"
 // 的第二维，browse 与按类审阅都靠它；闭集由门禁咬住，加层才是显式结构调整。
-  {
+  if (isGateActive('note-tree')) {
     const gate = 'note-tree'
   const { notes, errors } = walkNoteTree(join(ROOT, 'notes'))
   for (const error of errors) fail(gate, error)
@@ -52,7 +52,7 @@ export function runC() {
   //      2026-11-30）且确实无法重建替代方案的历史件，用上游同一行精确注释替代，且该注释只对前格式件有效。
   //   ⑥ 第三态退场：活跃层行首 `> 历史注记` banner 判红（冻结层保留原形状）；反引号/围栏内的引文放行。
   // 退役形态：`> 状态：` banner 是 2026-11-30 前的私有 token，活跃层出现即红（冻结层保留原形状）。
-  {
+  if (isGateActive('note-format')) {
     const gate = 'note-format'
   const FORMAT_ADOPTED = '2026-11-30'
   const GRANDFATHER = '<!-- agent-note-format: alternatives-not-recorded (pre-format Agent Note) -->'
@@ -124,7 +124,7 @@ export function runC() {
   //   ② rejected：必须被活 docs/（architecture/testing/policy 或 contracts/guides）入链（单向出链或
   //      _backlog/Note 互链不计），杜绝活跃否决件成为隐身孤岛。
   // 只证「有边且可解析」，不证「语义承接得对」——后者归 reviewing-a-delivery 自审。
-  {
+  if (isGateActive('note-owner')) {
     const gate = 'note-owner'
   const { notes: noteItems } = walkNoteTree(join(ROOT, 'notes'))
   const implemented = noteItems
@@ -165,7 +165,7 @@ export function runC() {
   // （归档动作 = 搬文件 + 插 `Archived:` 行 + 重录一次，之后冻结）。
   // 另查归档元数据：第 3 行 `Status: implemented`、第 4 行 `Archived: YYYY-MM-DD`、合法日历、
   // 不早于文件名日期——这是"何时入层"的唯一记录，也是封印的身份锚。
-  {
+  if (isGateActive('note-seal')) {
     const gate = 'note-seal'
   const problems = sealProblems(ROOT)
   if (problems.length === 0) {
@@ -196,7 +196,7 @@ export function runC() {
   //    ②③ research/ 断言（状态行 + README 索引对账）条件化保留——research/ 已清并
   //       （2026-09-27：目录名=状态，现读作"待研究课题"会误读；五篇报告并入 implemented/），
   //       目录重现则断言复活。）──
-  {
+  if (isGateActive('note-status')) {
     const gate = 'note-status'
   const notesDir = join(ROOT, 'notes')
   for (const ent of readdirSync(notesDir, { withFileTypes: true })) {
@@ -233,7 +233,7 @@ export function runC() {
   //    自己的毕业 Note）：fenced 代码块与反引号内联代码 = 引文非正文语态，剥离后再匹配；
   //    裸文本中的标记才红。grandfather 注释件豁免（遗留形态允许骨架不齐）；archived/ 冻结层
   //    不扫（快照不追改）；README.md 非毕业件不扫；扫描范围空集即红（防空语料）。──
-  {
+  if (isGateActive('note-graduation-rewrite')) {
     const gate = 'note-graduation-rewrite'
   const items = walkNoteTree(join(ROOT, 'notes')).notes.filter(item => item.lifecycle === 'implemented')
   if (items.length === 0) {
@@ -272,7 +272,7 @@ export function runC() {
   //    吸纳：repository development Skills 的 frontmatter 用 name/description，
   //    description 以 "Use " 开头携带触发条件（匹配即加载；摘要不携带指令）；
   //    形状坏了 = 技能静默不触发，比写错正文更难发现。）──
-  {
+  if (isGateActive('dev-skill-format')) {
     const gate = 'dev-skill-format'
   const dir = join(ROOT, '.agents', 'skills')
   if (!existsSync(dir)) fail(gate, '.agents/skills/ 缺席——开发技能层是入口链的一部分')
@@ -305,7 +305,7 @@ export function runC() {
   // `待落地` 卡片允许预先规划 `notes/proposed/<class>/...` 路径）与 vendor/；`notes/proposed/{AGENTS,README}.md` 是目录指南而非 RFC 指针。
   // 扫描集合空即红；当前没有 proposed 指针是合法的，若有指针则每个必须解析。
   // 反证形态：把任一头注里的 notes/implemented/ 改回 notes/proposed/ → 本门禁红 → 还原绿。
-  {
+  if (isGateActive('proposed-pointer-live')) {
     const gate = 'proposed-pointer-live'
   // 枚举四件套收口（形态正本 = trackedFiles 助手头注）；范围与防空语料措辞是本门禁自己的。
   const files = trackedFiles({

@@ -118,6 +118,7 @@ const FIXTURE_ROUTE_MAP: ReadonlyArray<readonly [string, readonly string[]]> = [
   ['tests/fixtures/guard-ledger/', ['tests/checks/test-infra/guard-ledger.test']],
   ['tests/fixtures/shipped/', ['tests/checks/repo/shipped-surface.test', 'tests/pack/contract/package-contract.spec']],
   ['tests/fixtures/skill-golden/', ['tests/checks/shared/skill-golden.test']],
+  ['tests/fixtures/vendor-artifacts/', ['tests/run/harness/vendor-artifacts.spec']],
 ]
 
 /**
@@ -162,7 +163,9 @@ export function routePreCommitScope(
   let hasPackGuards = false
   let hasPackSrc = false
   let hasChecksOrTools = false
-  let hasCiOrRoot = false
+  let hasCiWorkflow = false
+  let hasLintConfig = false
+  let hasRootConfig = false
   let hasVendor = false
   let hasWriteBoundary = false
   let hasTests = false
@@ -219,16 +222,20 @@ export function routePreCommitScope(
     if (f.startsWith('checks/') || f.startsWith('tools/') || f.startsWith('probes/')) {
       hasChecksOrTools = true
     }
-    if (
+    if (f.startsWith('.github/workflows/') || f.startsWith('.github/actions/')) {
+      hasCiWorkflow = true
+    } else if (f === '.oxlintrc.json' || f === '.oxlintrc.staged.json') {
+      hasLintConfig = true
+    } else if (
       f.startsWith('.github/')
       || f === 'package.json'
+      || f === 'pnpm-workspace.yaml'
+      || f === 'pnpm-lock.yaml'
       || f === 'vitest.config.ts'
-      || f === '.oxlintrc.json'
-      || f === '.oxlintrc.staged.json'
       || f === '.jscpd.json'
       || /^tsconfig.*\.json$/.test(f)
     ) {
-      hasCiOrRoot = true
+      hasRootConfig = true
     }
     if (f.startsWith('tests/fixtures/')) {
       for (const [prefix, mapped] of FIXTURE_ROUTE_MAP) {
@@ -325,15 +332,29 @@ export function routePreCommitScope(
     tests.add(pickTest('tests/checks/repo/language-discipline.test', existing))
     tests.add(pickTest('tests/checks/repo/no-unknown-casts.test', existing))
   }
-  if (hasCiOrRoot) {
-    for (const g of DOC_GATES) gates.add(g)
+  if (hasCiWorkflow) {
+    gates.add('call-surface')
+    gates.add('gate-ledger-sync')
+    tests.add(pickTest('tests/checks/test-infra/ci-workflow.test', existing))
+    tests.add(pickTest('tests/checks/test-infra/ci-jobs.test', existing))
+    tests.add(pickTest('tests/checks/test-infra/ci-routing.test', existing))
+    tests.add(pickTest('tests/checks/test-infra/model-workflow.test', existing))
+    tests.add(pickTest('tests/checks/test-infra/smoke-registry.test', existing))
+    tests.add(pickTest('tests/checks/test-infra/ci-workflow-oracle.test', existing))
+  }
+  if (hasLintConfig) {
     gates.add('pack-lint')
-    // 根配置改动 = 规则集改动 → 指纹门禁必须在 pre-commit 就在场（否则「改规则集」只在 CI 才现形）。
+    // 规则集配置改动 = 规则集改动 → 指纹门禁必须在 pre-commit 就在场（否则「改规则集」只在 CI 才现形）。
+    gates.add('lint-rule-fingerprint')
+    tests.add(pickTest('tests/checks/repo/lint-rule-fingerprint.test', existing))
+  }
+  if (hasRootConfig) {
+    gates.add('pack-lint')
     gates.add('lint-rule-fingerprint')
     gates.add('gate-ledger-sync')
-    tests.add(pickTest('tests/checks/repo/lint-rule-fingerprint.test', existing))
     gates.add('pin-agreement')
-    tests.add(pickTest('tests/checks/test-infra/ci-workflow.test', existing))
+    gates.add('docs-reference-fresh')
+    tests.add(pickTest('tests/checks/repo/lint-rule-fingerprint.test', existing))
     tests.add(pickTest('tests/checks/test-infra/ci-jobs.test', existing))
     tests.add(pickTest('tests/checks/repo/docs-reference.test', existing))
   }
@@ -367,7 +388,7 @@ export function routePreCommitScope(
 
   const mode = files.length === 0
     ? 'empty'
-    : (hasDoc && !hasPack && !hasChecksOrTools && !hasCiOrRoot && !hasTests ? 'docs-only' : 'scoped')
+    : (hasDoc && !hasPack && !hasChecksOrTools && !hasCiWorkflow && !hasLintConfig && !hasRootConfig && !hasTests ? 'docs-only' : 'scoped')
 
   return {
     mode,

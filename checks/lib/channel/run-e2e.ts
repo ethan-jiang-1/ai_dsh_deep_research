@@ -57,6 +57,51 @@ export function basePortOf(name: string): number {
   return 3200 + (h % 700)
 }
 
+/** `selectRunE2ePort` 的返回值（`null` 探测一律 fail-closed，避免把 `lsof` 缺席误当端口空闲）。 */
+export type RunE2ePortResult =
+  | { readonly ok: true; readonly port: number }
+  | { readonly ok: false; readonly reason: string }
+
+/** `selectRunE2ePort` 的输入参数。 */
+export interface SelectRunE2ePortInput {
+  readonly explicitPort?: number | null | undefined
+  readonly livePort?: number | null | undefined
+  readonly instance: string
+  readonly listenersOn: (port: number) => readonly string[] | null
+  readonly maxSteps?: number | undefined
+}
+
+/**
+ * 解析并探测 `run-e2e` 使用的端口：显式 `--port` 直接使用；否则若已记录活通道监听中则复用，
+ * 否则从 `basePortOf(instance)` 起顺延寻找空闲端口；若 `listenersOn` 返回 `null` 则 fail-closed 拒跑。
+ */
+export function selectRunE2ePort({
+  explicitPort = null,
+  livePort = null,
+  instance,
+  listenersOn,
+  maxSteps = 20,
+}: SelectRunE2ePortInput): RunE2ePortResult {
+  if (explicitPort !== null) return { ok: true, port: explicitPort }
+  if (livePort !== null) {
+    const liveListeners = listenersOn(livePort)
+    if (liveListeners === null) {
+      return { ok: false, reason: `lsof 不可用，无法确认端口 ${livePort} 状态（fail-closed）` }
+    }
+    if (liveListeners.length > 0) return { ok: true, port: livePort }
+  }
+  const base = basePortOf(instance)
+  for (let i = 0; i <= maxSteps; i += 1) {
+    const candidate = base + i
+    const listeners = listenersOn(candidate)
+    if (listeners === null) {
+      return { ok: false, reason: `lsof 不可用，无法确认端口 ${candidate} 状态（fail-closed）` }
+    }
+    if (listeners.length === 0) return { ok: true, port: candidate }
+  }
+  return { ok: false, reason: `从 ${base} 起顺延 ${maxSteps} 个端口均被占用` }
+}
+
 /** 盯场结束后的下一动作（CLI 只执行返回值）。 */
 export type WatchAction =
   | 'settle'

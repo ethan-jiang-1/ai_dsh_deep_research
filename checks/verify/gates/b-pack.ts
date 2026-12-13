@@ -9,8 +9,7 @@ import { spawnSync } from 'node:child_process'
 import { satisfiesVersion } from '../../../packages/deep-research-pack/src/lib/shared/version-range.ts'
 import { displayMetaTargetsOf, packSpecifiersOf, readmeUserSectionIssues, type PackManifest } from '../../lib/repo/shipped-surface.ts'
 import { cockpitRegistryProblems } from '../../lib/repo/docs-reference.ts'
-import { ROOT, PACK, PRESETS, VENDOR_TAG, fail, walk, walkMany, trackedFiles } from '../context.ts'
-import { runPackLint } from './b-pack-lint.ts'
+import { ROOT, PACK, PRESETS, VENDOR_TAG, fail, isGateActive, walk, walkMany, trackedFiles } from '../context.ts'
 import { runPackDeps } from './b-pack-deps.ts'
 import { fieldOf, isRecord, textOfStrict } from '../../lib/shared/unknown-readers.ts'
 
@@ -35,7 +34,7 @@ export function runB() {
 // ── preset-structure（0.1.7 形态：presets/<role>.patch.yml 一条 @deepseek-ai/dsh-agent-preset
 //    行，行内 config 带 id/name/description/order/plugins；角色技能仍在 presets/<role>/skills/，
 //    ≥1 个且 frontmatter name = 目录名）──
-  {
+  if (isGateActive('preset-structure')) {
     const gate = 'preset-structure'
   if (!existsSync(PRESETS)) fail(gate, `presets 目录不存在: ${relative(ROOT, PRESETS)}`)
   else {
@@ -75,7 +74,7 @@ export function runB() {
   }
 
   // ── pack-bundle-compat（dsh.bundle.patch 指向真实文件；engines.dsh 覆盖当前 vendor tag）──
-  {
+  if (isGateActive('pack-bundle-compat')) {
     const gate = 'pack-bundle-compat'
   const pkgPath = join(PACK, 'package.json')
   if (!existsSync(pkgPath)) { fail(gate, 'deep-research-pack/package.json 不存在') }
@@ -146,7 +145,7 @@ export function runB() {
   // 门禁有 scope，out-of-tree pack 落在外面——本地镜像同款规则）。任一方向脱钩都是静默失效：
   // 有 exports 无声明 = 浏览器模块表永不枚举（client 半等于不存在）；有声明无 exports = 装载
   // 入口缺席。本门禁守声明面；真实安装形状（lib/client.js 在场）归 L2 release.entry。
-  {
+  if (isGateActive('client-half')) {
     const gate = 'client-half'
   const pkgPath = join(PACK, 'package.json')
   if (!existsSync(pkgPath)) fail(gate, 'deep-research-pack/package.json 不存在')
@@ -162,7 +161,7 @@ export function runB() {
   }
 
   // ── row-deps（preset 与 bundle 行引用的 @deepseek-ai/* 包必须在 peerDependencies）──
-  {
+  if (isGateActive('row-deps')) {
     const gate = 'row-deps'
   const pkg = readJsonRecord(join(PACK, 'package.json'))
   const peerDepsRaw = fieldOf(pkg, 'peerDependencies')
@@ -187,7 +186,7 @@ export function runB() {
 // ── pack-contract-sync（pack 的 tracked yml/md 零 runs/ 旧契约路径——persona
 //    经系统提示注入、skill 经加载注入，携带已废目录契约即污染 run；D17 事故 2：pack
 //    不在首轮 sweep 清单，13 处残留漏网被用户实测抓到）──
-{
+if (isGateActive('pack-contract-sync')) {
     const gate = 'pack-contract-sync'
   const r = spawnSync('git', ['-c', 'core.quotepath=false', 'ls-files', '--', 'packages/deep-research-pack'], { cwd: ROOT, encoding: 'utf8' })
   const files = (r.stdout || '').split('\n').filter(f => /\.(yml|md)$/.test(f))
@@ -206,7 +205,7 @@ export function runB() {
   //   ① 单行 ≥3 个角色名 token（JS 数组 / bash for-in 列表）；② [...] 数组块内 ≥3 个角色名字符串；
   //   ③ { ... } 叶对象字面量键含 ≥3 个角色名（如 src/ 硬编码角色标签表，2026-12-03 防回退扩围）。
   // 合法的 ≤2 共现（探针成员名、prompt 覆盖对象逐行键）与注释不触发。消费点应 import checks/lib/shared/roles.ts 或读盘上 presets/。
-  {
+  if (isGateActive('role-list-sync')) {
     const gate = 'role-list-sync'
   const roleNames = readdirSync(PRESETS).filter(f => f.endsWith('.patch.yml')).map(f => f.replace(/\.patch\.yml$/, ''))
   if (roleNames.length === 0) fail(gate, 'presets/ 下没有任何 <role>.patch.yml（单一事实源为空）')
@@ -241,7 +240,7 @@ export function runB() {
   //    key/槽名字面量只许住 src/client/keys.ts（别处出现即红——杜绝第二份会漂移的清单）；② slots.inject 的第一参，
   //    register 描述符的 name/key/id 只许用标识符（引号字面量即红），且必须出自 keys.ts 的导出；
   //    ③ keys.ts 至少一个导出、src/client 至少一个文件（防空集——D18 边界内 client 面常在）。）──
-  {
+  if (isGateActive('client-keys')) {
     const gate = 'client-keys'
   const clientDir = join(PACK, 'src', 'client')
   if (!existsSync(clientDir)) { fail(gate, 'packages/deep-research-pack/src/client/ 缺席（D18：观察面 client 面常在）') }
@@ -318,7 +317,7 @@ export function runB() {
   //    重应用/卸载语义下无撤销边界）。防空语料：src/client/apply.ts 零注册调用即红——驾驶舱
   //    必须注册。层边界：只查 apply.ts（唯一登记装配位），组件文件不管。）──
   //    反证：把工具卡循环的 effect 包裹还原成裸 scoped.slots.inject 语句 → 红；复包 → 绿。
-  {
+  if (isGateActive('client-effect-wrap')) {
     const gate = 'client-effect-wrap'
   const entry = join(PACK, 'src', 'client', 'apply.ts')
   if (!existsSync(entry)) {
@@ -335,10 +334,8 @@ export function runB() {
     }
   }
 
-  runPackLint()
-
 // ── cockpit-doc-registry（驾驶舱模块注册表 docs/reference/cockpit-registry.generated.md 完整性与新鲜度）──
-{
+if (isGateActive('cockpit-doc-registry')) {
     const gate = 'cockpit-doc-registry'
   for (const problem of cockpitRegistryProblems(ROOT)) fail(gate, problem)
 }
@@ -347,7 +344,7 @@ export function runB() {
   // 客户端源码不得再出现 `_abandoned` 候选链（注释除外）：D28 的发现规则归
   // `src/lib/run-context.ts`，页签只消费 openRun / bundleCandidates。词法是窄代理；
   // 宽语义仍由模块测试与 review 把守。
-  {
+  if (isGateActive('run-context-single-source')) {
     const gate = 'run-context-single-source'
   const files = trackedFiles({ gate, glob: 'packages/deep-research-pack/src/client' })
   if (files !== null) {
@@ -374,7 +371,7 @@ export function runB() {
   // 字段）；Plugins 页与市场靠 locale + icon 显示（子路径插件读不到 package.json，只能在自己的
   // specifier 上导出）。反证：往 pkg.dsh 注入 compatibility → 红；删 locale/en.json → 红；
   // 给 files 加 lib/**/*.js.map → 红。
-  {
+  if (isGateActive('pack-manifest')) {
     const gate = 'pack-manifest'
   const pkgPath = join(PACK, 'package.json')
   if (!existsSync(pkgPath)) fail(gate, 'deep-research-pack/package.json 不存在')
@@ -450,7 +447,7 @@ export function runB() {
   // L0 是零依赖层，不 import workspace 里的校验器——真 `parseMarketIndex` 归 lifecycle.entry
   // （那里有完整 node_modules）。本门禁判：结构合法 + 与包清单一致 + 图标在格式上限内。
   // 反证：staged 索引里放回一个插件条目 → 红；删 staged 文案 → 红；把 format 改成 2 → 红。
-  {
+  if (isGateActive('market-index')) {
     const gate = 'market-index'
   const indexPath = join(ROOT, '_dist', 'market.json')
   if (!existsSync(indexPath)) fail(gate, '_dist/market.json 缺席——跑 node tools/release/export-dist.ts 导出')
@@ -480,7 +477,7 @@ export function runB() {
   // 手册默认首装 = CLI 建 custom profile（DSH 没有 UI 建 profile）+ 应用内 Plugins 页装包，
   // CLI 装包只作 web 自动化。反证：kind 改成 bundle → 红；删七问/模板节 → 红；手册缺 profile
   // 引导或把引导挪到 Plugins 页之后 → 红；手册缺安全/平台/Discover 前置 → 红；README 超预算 → 红。
-  {
+  if (isGateActive('readme-shape')) {
     const gate = 'readme-shape'
   const readmePath = join(PACK, 'README.md')
   const manualPath = join(ROOT, 'tools', 'release', 'product-manual.md')
@@ -549,7 +546,7 @@ export function runB() {
   // ── release-vocab（现行合同文档不复活退役词）──
   // 依据：D41 的退役词清单；只扫现行合同文件，历史 notes/_backlog/decisions/terms 由历史注记承载。
   // 反证：向 README 注入“产品 profile” → 点名红；还原 → 绿。
-  {
+  if (isGateActive('release-vocab')) {
     const gate = 'release-vocab'
   const files = [
       'README.md', 'CONTRIBUTING.md',

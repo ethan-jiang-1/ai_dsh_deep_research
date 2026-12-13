@@ -6,7 +6,7 @@
 import { readFileSync, existsSync, statSync } from 'node:fs'
 import { join, dirname, resolve, relative, sep } from 'node:path'
 import { spawnSync } from 'node:child_process'
-import { ROOT, fail, gitOnce, note, trackedFiles } from '../context.ts'
+import { ROOT, fail, gitOnce, isGateActive, note, readTextCached, trackedFiles } from '../context.ts'
 import { isRetiredRoot, retiredRootHint, scanDocument } from '../../lib/repo/doc-surface.ts'
 import { loadRedirectMap, notePathProblems, pathExistsForDoc } from '../../lib/repo/note-paths.ts'
 import { COUNT_NOUNS, countFraudTokens } from '../../lib/repo/doc-counts.ts'
@@ -33,7 +33,7 @@ const registryEntriesOf = (gate: string, registryPath: string): readonly unknown
 const liveMarkdownLinesOf = (rel: string): { file: string, lines: string[] } | null => {
   const file = join(ROOT, rel)
   if (!existsSync(file)) return null
-  const text = readFileSync(file, 'utf8').replace(/\r\n?/g, '\n')
+  const text = readTextCached(file).replace(/\r\n?/g, '\n')
   const fences = scanMarkdownFences(text)
   return {
     file,
@@ -45,7 +45,7 @@ export function runA() {
 // ── md-utf8-newline（所有 tracked .md 严格 UTF-8、恰一个结尾换行；git
 //    ls-files 驱动——运行区（gitignored bundle/profile 镜像）不扫，研究手册合同既有；
 //    旧版全树 walk 曾被 live run 的 leads.md 双尾换行咬红，2026-09-24 修正范围）──
-  {
+  if (isGateActive('md-utf8-newline')) {
     const gate = 'md-utf8-newline'
   // quotepath=false（2026-10-21 卫生轮补宽，md-links 同款先例）：非 ASCII tracked 路径
   //（_dist/安装手册.md）被引号转义后 existsSync miss → 稀疏态 continue 静默跳过 = 漏扫；
@@ -75,7 +75,7 @@ export function runA() {
   // 存在性，绿色依赖机器状态（本机有归档产物就绿，fresh clone 即红，_done/_reference 摘要
   // 链接 research-workspace/archive/ 实证）。链接语法 = 仓内可解析承诺；引用运行区/本机数据
   // 请用反引号散文路径。目录目标按"其下有 tracked 文件"判。
-  {
+  if (isGateActive('md-links')) {
     const gate = 'md-links'
   // quotepath=false（2026-10-07 ls-files 族收口同款）：非 ASCII 路径（_dist/安装手册.md）的
   // 引号转义会让 tracked 集合查不到 → 假红；旧版未加此参时该文件被 existsSync 跳过 = 静默漏扫
@@ -171,7 +171,7 @@ export function runA() {
   //    本仓 md-links 只管文件存在，锚点漂移（标题改名后片段失效）是它的盲区。
   //    slug 规则照抄 GitHub：小写、去非 [字母/数字/_/空格/-]、空格→'-'、重复加 -N；
   //    另认手写 <a id="...">。外链与 mailto 不检（同 md-links）。）──
-  {
+  if (isGateActive('md-anchors')) {
     const gate = 'md-anchors'
   const slug = (h: string): string => h
       .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')   // 链接 → 其文字
@@ -183,7 +183,7 @@ export function runA() {
   const anchorsOf = (f: string): Set<string> => {
       const out = new Set<string>()
     const seen = new Map<string, number>()
-    const text = readFileSync(f, 'utf8').replace(/\r\n?/g, '\n')
+    const text = readTextCached(f).replace(/\r\n?/g, '\n')
     const fences = scanMarkdownFences(text)
     for (const [lineIdx, line] of text.split('\n').entries()) {
         if (fences[lineIdx]?.inFence || fences[lineIdx]?.isFenceBoundary) continue
@@ -250,7 +250,7 @@ export function runA() {
   // 构建产物（`packages/*/lib/`）按构建产物口径放行（gitignored，fresh clone 不存在）。
   // 退役根（dev|scripts|probes/run）残留引用点名报红；裸目录名、vendor/包内 shorthand、同句讨论退役放行。
   // 防空语料：路径 token / 散文 token / 文档数 / 活指令文档数 任一低于下限 → 红。
-  {
+  if (isGateActive('doc-paths')) {
     const gate = 'doc-paths'
   const files = trackedFiles({
       gate,
@@ -334,7 +334,7 @@ export function runA() {
   //    ——wide 盘点另行决定）。已知边界：参考式定义 / 跨行链接 / 代码围栏内 / HTML href
   //    四形态逃逸（收窄 = 独立 writing-a-gate 轮，启动条件 = 出现真实的该形态引用）；带
   //    title 链接本门禁可捕（正则容忍尾注 title）而 md-links 失明（其正则遇空格即弃）。──
-  {
+  if (isGateActive('archived-note-pointer')) {
     const gate = 'archived-note-pointer'
   const regPath = join(ROOT, 'checks', 'archived-note-pointers.json')
   const ls = gitOnce(['-c', 'core.quotepath=false', 'ls-files', '*.md'])
@@ -421,7 +421,7 @@ export function runA() {
   // triggers.md）同在合同内——它们是当前步骤，不是历史（BUG-212 同源）。
   // 已知边界：中文数字与枚举不检（语义面由 docs-consistency 契约承接）。
   // 防空语料：0 个文件被检查 / 名词表过短 → 红。
-  {
+  if (isGateActive('count-free')) {
     const gate = 'count-free'
   if (COUNT_NOUNS.length < 5) fail(gate, '防空语料：计数名词表过短——词表本身就是判据面')
   // 枚举四件套收口（形态正本 = trackedFiles 助手头注）；范围与防空语料措辞是本门禁自己的。
@@ -446,7 +446,7 @@ export function runA() {
   // 的家，slop 清单必须能举例禁用词）；② **含本门禁名 `doc-now-only` 的行**（本门禁在
   // testing.md §L0 的登记行与本节注释都要点名禁用词，否则规则无从表述）。
   // 防空语料：0 个文件被检查 → 红。
-  {
+  if (isGateActive('doc-now-only')) {
     const gate = 'doc-now-only'
   // 枚举四件套收口（形态正本 = trackedFiles 助手头注——quotepath=false 即非 ASCII 的 .md 不再被
   // 引号转义输出而静默漏扫，_dist/安装手册.md 实测；不可读改为报红而非裸读崩栈）；豁免与
@@ -472,7 +472,7 @@ export function runA() {
   //    （2026-12-12：余量是给"下一行"的空间；docs/README 95.2% 实例），仓内新增
   //    AGENTS.md 必须登记（缺登记即红）。guides 与正文档是生长面，不设顶（vendor "review
   //    governs unbudgeted tiers" 同款）。运行区（tools/）与 vendor 不扫。──
-  {
+  if (isGateActive('doc-budgets')) {
     const gate = 'doc-budgets'
   const manifestPath = join(ROOT, 'checks', 'doc-budgets.json')
   if (!existsSync(manifestPath)) fail(gate, 'checks/doc-budgets.json 缺席——常驻文档预算的 owner')
@@ -520,7 +520,7 @@ export function runA() {
 
   // ── surface-claims（维护面声明一致性，2026-11-17）：三个门户 README 首屏的面词 = docs/policy.md §3.2
   // 三根面表；只钉可稳定判真假的面词，「装什么/不装什么」散文归交付自审。──
-  {
+  if (isGateActive('surface-claims')) {
     const gate = 'surface-claims'
   const contractPath = join(ROOT, 'docs', 'policy.md')
   if (!existsSync(contractPath)) {
@@ -541,7 +541,7 @@ export function runA() {
   }
 
   // ── docs-reference-fresh（参考生成物 package-catalog.generated.md 新鲜度与 commands.md ↔ package.json 双向校验）──
-  {
+  if (isGateActive('docs-reference-fresh')) {
     const gate = 'docs-reference-fresh'
   for (const problem of [...packageCatalogProblems(ROOT), ...commandsDocProblems(ROOT)]) fail(gate, problem)
 }

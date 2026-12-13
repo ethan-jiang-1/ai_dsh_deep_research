@@ -20,6 +20,7 @@ import type { PageEventSource } from '../lib/harness/playwright.ts'
 import type { SmokeLocator, SmokePage } from './client-load-seed.support.ts'
 import { assertBlankHeroBrand } from './client-load-seed.support.ts'
 import { createSmokeChecks } from '../lib/harness/smoke-checks.ts'
+import { requireVendorArtifacts } from '../lib/harness/vendor-artifacts.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const PACK = join(ROOT, 'packages', 'deep-research-pack')
@@ -175,6 +176,9 @@ let child: ChildProcessByStdio<null, Readable, Readable> | null = null
 let exitCode = 0
 try {
   rmSync(TEMP_ROOT, { recursive: true, force: true })
+  if (typeof process.env.PRODUCT_SMOKE_DSH !== 'string' || process.env.PRODUCT_SMOKE_DSH === '') {
+    requireVendorArtifacts(ROOT)
+  }
   const existing = listenersOn(PORT)
   if (existing !== null && existing.length > 0) notRun(`端口 ${PORT} 已被占用（pid ${existing.join(',')}）；换 PRODUCT_BOOT_PORT`)
   const sandbox = makeSandbox()

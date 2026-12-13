@@ -26,7 +26,7 @@ import { listenersOn } from '../../checks/lib/harness/port-reclaim.ts'
 import { runStateOf } from '../../checks/lib/shared/run-state.ts'
 import { readSessionEvents, researchWorkspaceGroup, resolveSessionLog } from '../../checks/lib/shared/session-log.ts'
 import { isDeliveryReviewCard, parseAskQuestions } from '../../checks/lib/channel/ask-drive.ts'
-import { basePortOf, credentialSourceOf, exitCodeOf, INSTANCE_RE, instancePaths, parseWatchState, planAfterWatch, shouldProvisionCredentials } from '../../checks/lib/channel/run-e2e.ts'
+import { credentialSourceOf, exitCodeOf, INSTANCE_RE, instancePaths, parseWatchState, planAfterWatch, selectRunE2ePort, shouldProvisionCredentials } from '../../checks/lib/channel/run-e2e.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const argv = process.argv.slice(2)
@@ -105,12 +105,17 @@ if (liveUrl !== null) {
     livePort = u.port !== '' ? Number(u.port) : (u.protocol === 'https:' ? 443 : 80)
   } catch { livePort = null }
 }
-let PORT = explicitPort !== null
-  ? Number(explicitPort)
-  : livePort !== null && (listenersOn(livePort) ?? []).length > 0
-    ? livePort
-    : basePortOf(INSTANCE)
-for (let i = 0; i < 20 && explicitPort === null && (listenersOn(PORT) ?? []).length > 0 && PORT !== livePort; i += 1) PORT += 1
+const portSelection = selectRunE2ePort({
+  explicitPort: explicitPort === null ? null : Number(explicitPort),
+  livePort,
+  instance: INSTANCE,
+  listenersOn,
+})
+if (!portSelection.ok) {
+  console.error(`run-e2e: ${portSelection.reason}`)
+  process.exit(2)
+}
+const PORT = portSelection.port
 const ENV = scrubbedEnv({
   DSH_HOME: paths.home,
   DSH_DEV_HOME: paths.home,
@@ -198,7 +203,11 @@ function ensureChannel(): string {
   const current = channelUrl()
   // web.log 是**最后一次**启动横幅，不代表通道还活着（进程被停后日志仍在）。复用前必须验监听，
   // 否则会把死通道当活通道，下一个 RPC 才 ECONNREFUSED（2026-12-01 实测）。
-  const alive = current !== null && Number(new URL(current).port) === PORT && (listenersOn(PORT) ?? []).length > 0
+  const portListeners = listenersOn(PORT)
+  if (portListeners === null) {
+    fail(`lsof 不可用，无法确认端口 ${PORT} 状态（fail-closed）`)
+  }
+  const alive = current !== null && Number(new URL(current).port) === PORT && portListeners.length > 0
   if (alive) {
     log(`复用已起通道 :${PORT}`)
     return current

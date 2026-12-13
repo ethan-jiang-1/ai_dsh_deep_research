@@ -99,11 +99,6 @@
       "role": "重复代码检测配置（pack src 零克隆）"
     },
     {
-      "path": ".npmrc",
-      "kind": "file",
-      "role": "registry 与安装口径"
-    },
-    {
       "path": ".oxlintrc.json",
       "kind": "file",
       "role": "类型感知档 lint 配置（全量严格档）"

@@ -7,7 +7,7 @@ import { readFileSync, readdirSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { ROOT, PACK, fail, note } from '../context.ts'
+import { ROOT, PACK, fail, isGateActive, note } from '../context.ts'
 import { T0_HARD_MAX_CHARS, T0_TRIGGER_CHARS, T0_WARN_CHARS } from '../../lib/repo/content-budget.ts'
 import { artifactFreshness, packInputRoots } from '../../lib/shared/artifact-freshness.ts'
 import { collectReleaseAnchorInput, evaluateRelease } from '../../lib/repo/release-anchor.ts'
@@ -59,7 +59,7 @@ export function runE() {
 // ── content-shape（D40：研究内容在包内，不在工作区）──
 // 手册 = content/manual.md（src/content 以 runtime context 注入）；模板 = content/templates/run/ 八件；
 // 包内不再有 workspace/ 种子、seed.json 或 scaffold；files 白名单必须含 content/**。
-  {
+  if (isGateActive('content-shape')) {
     const gate = 'content-shape'
   const manualPath = join(PACK, 'content', 'manual.md')
   if (!existsSync(manualPath)) fail(gate, 'packages/deep-research-pack/content/manual.md 缺席——研究手册必须随包')
@@ -93,7 +93,7 @@ export function runE() {
   // 为什么：tools/ 是源码驱动目录，运行态住 runtime/（harness-home / smoke-workspace）或研究工作区。
   // 2026-10-25 数据边界审计实测 tools/harness-home/ 里躺着 run bundle；.gitignore 能挡 git，挡不住
   // cp -r/打包目录。本门禁把“tools/ 无运行态”变成机械事实（不扫 tracked，直接看盘）。
-  {
+  if (isGateActive('dev-runtime-clean')) {
     const gate = 'dev-runtime-clean'
   const dev = join(ROOT, 'tools')
   const forbidden: string[] = []
@@ -136,7 +136,7 @@ export function runE() {
   //    渲染；改 pack 后不重渲染即红。0.1.7 preset 重设计后 overlay 必须携带 preset 行，两处手写
   //    必然漂移，故改成生成 + 新鲜度门禁（vendor 的"生成 + freshness"形态；本仓首个 tracked
   //    生成物，登记在 discipline-map 源 7）。）──
-  {
+  if (isGateActive('overlay-fresh')) {
     const gate = 'overlay-fresh'
   const overlayPath = join(ROOT, 'tools', 'record', 'research.overlay.yml')
   // 防空语料（2026-12-09）：旧版全押子进程退出码——生成物与渲染结果同时为空时 `--check` 也会 exit 0，
@@ -158,7 +158,7 @@ export function runE() {
   // 病根：仓库出现过 root 0.1.0 / pack 0.1.1 / tag 0.1.2 三套版本，或已打 tag 后仍用旧号重写 _dist。
   // 规则正本 = docs/contracts/release.md：发布版本 = pack version；root 必须镜像；
   // CI 不假定 tag 在场，无 `.git` 或未拉取该 tag 时安全放行（只拦已指历史 commit 的旧 tag 复用，不阻断升版）。
-  {
+  if (isGateActive('release-version')) {
     const gate = 'release-version'
   const readVersion = (rel: string): string | null => {
       let parsed: unknown
@@ -193,7 +193,7 @@ export function runE() {
 
   // ── dist-manual-version（dist 导出合同：_dist/安装手册.md 表头版本/tarball 与正文一致性，原 dist-manual-fresh 已并入）──
   //    生成器 = tools/release/export-dist.ts，版本 bump 或改手册源须同 diff 重导出；导出目的地 = _dist/（tarball gitignored）。──
-  {
+  if (isGateActive('dist-manual-version')) {
     const gate = 'dist-manual-version'
   const manualPath = join(ROOT, '_dist', '安装手册.md')
   const sourcePath = join(ROOT, 'tools', 'release', 'product-manual.md')
@@ -232,7 +232,7 @@ export function runE() {
   //   ① 手册 sha256 = 制品 sha256；② 制品 package.json version = pack version；
   //   ③ dsh.bundle.patch 与 lib exports、templates 在包内；④ pack lib/ 在场时通过 build-manifest 对齐 artifactFreshness。
   // 缺席（clean clone / 源码 handoff）→ note，不静默；发布前跑 export-dist。
-  {
+  if (isGateActive('dist-tarball')) {
     const gate = 'dist-tarball'
   const pack: GatePackageManifest = readPackManifest(gate)
   const tarball = join(ROOT, '_dist', `dsh-deep-research-pack-${pack.version}.tgz`)

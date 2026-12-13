@@ -15,15 +15,31 @@ on:
   workflow_dispatch:
   push:
     branches: [master]
+    paths:
+      - 'packages/deep-research-pack/**'
+      - 'checks/smoke/l4-lite.e2e.ts'
+      - 'checks/lib/**'
+      - 'tools/build/**'
+      - '.github/actions/setup-vendor/**'
+      - '.github/workflows/model-smoke.yml'
+      - 'vendor/dsh'
   pull_request:
     branches: [master]
+    paths:
+      - 'packages/deep-research-pack/**'
+      - 'checks/smoke/l4-lite.e2e.ts'
+      - 'checks/lib/**'
+      - 'tools/build/**'
+      - '.github/actions/setup-vendor/**'
+      - '.github/workflows/model-smoke.yml'
+      - 'vendor/dsh'
 
 permissions:
   contents: read
 
 concurrency:
   group: model-smoke-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   l4-lite:
@@ -48,25 +64,10 @@ jobs:
         uses: actions/checkout@v5
         with:
           submodules: recursive
-          fetch-depth: 0
+          fetch-depth: 1
 
-      - name: Set up pnpm
-        uses: pnpm/action-setup@v6
-        with:
-          version: 11.7.0
-          run_install: false
-
-      - name: Set up Node
-        uses: actions/setup-node@v5
-        with:
-          node-version: 24
-          cache: pnpm
-
-      - name: Install
-        run: pnpm install --frozen-lockfile
-
-      - name: Build vendor (pin tree)
-        run: bash tools/build/vendor-build.sh
+      - name: Set up pnpm, Node & vendor artifacts
+        uses: ./.github/actions/setup-vendor
 
       - name: Build pack (dual halves)
         run: pnpm build

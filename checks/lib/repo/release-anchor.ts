@@ -88,7 +88,7 @@ export function evaluateRelease({
   if (checkHeadTag && headTag !== null) {
     if (!SEMVER.test(headTag)) {
       problems.push(problem('release-head-tag-not-semver', `HEAD 的 tag 名不是三段 semver：${headTag}`))
-    } else if (headTag !== packVersion && dirty !== true) {
+    } else if (headTag !== packVersion && !dirty) {
       problems.push(problem('release-head-tag-version-mismatch', `HEAD tag ${headTag} ≠ pack version ${String(packVersion)}——tag 必须指向该版本已提交的 commit`))
     }
     if (headTagType !== 'tag') {
@@ -96,7 +96,7 @@ export function evaluateRelease({
     }
   }
   if (
-    (!checkHeadTag || headTag === null || dirty === true)
+    (!checkHeadTag || headTag === null || dirty)
     && typeof existingTagCommit === 'string'
     && typeof headCommit === 'string'
     && existingTagCommit !== headCommit

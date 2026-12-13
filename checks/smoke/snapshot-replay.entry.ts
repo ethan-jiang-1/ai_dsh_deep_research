@@ -33,6 +33,7 @@ import { pickFreePort } from '../lib/harness/port-reclaim.ts'
 import { bootOnFreePort, type PortRetryInfo } from '../lib/shared/boot-port.ts'
 import { parsePort } from '../lib/shared/port.ts'
 import { argvValue } from '../lib/shared/cli-entry.ts'
+import { requireVendorArtifacts } from '../lib/harness/vendor-artifacts.ts'
 
 /** fixture/live 事件行（JSON 行；读入口只认对象，字段按需收窄）。 */
 type FixtureLine = Record<string, unknown>
@@ -152,6 +153,7 @@ if (!process.env.DSH_HOME) {
   console.error('snapshot-replay.entry: 未 source tools/env.sh（DSH_HOME 缺席）——与 L1/L2 同档自拒')
   process.exit(2)
 }
+requireVendorArtifacts(ROOT)
 // profile 版本面：团队层未随 pin 重钉时 dsh 只拒绝服务，banner 只会超时（BUG-066）。
 {
   const issues = profileLayerIssues({

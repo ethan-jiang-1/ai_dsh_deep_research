@@ -10,16 +10,20 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: release-anchor-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   anchor:
     name: annotated tag = version = HEAD
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Checkout (full history + tags)
+      - name: Checkout (shallow + fetch tags below)
         uses: actions/checkout@v5
         with:
-          fetch-depth: 0
+          fetch-depth: 1
 
       - name: Set up pnpm
         uses: pnpm/action-setup@v6

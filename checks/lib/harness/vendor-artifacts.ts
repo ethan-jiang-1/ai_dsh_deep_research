@@ -18,9 +18,23 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { isMain } from '../shared/cli-entry.ts'
+import { fieldOf } from '../shared/unknown-readers.ts'
 
-// 代表产物（换 pin 后若上游包改名，这里随升 pin 重校更新——两处都选了机制上稳定的包）：
-export const REPRESENTATIVE_ARTIFACTS = [
+/** 代表构建产物规格（`rel` 相对 `vendor/dsh/`）。 */
+export interface VendorArtifactSpec {
+  readonly rel: string
+  readonly why: string
+}
+
+/** 宿主运行时平台信息（供纯单测注入；缺省取当前 `process`）。 */
+export interface HostRuntimeEnv {
+  readonly platform?: NodeJS.Platform | undefined
+  readonly arch?: string | undefined
+  readonly libc?: 'glibc' | 'musl' | null | undefined
+}
+
+// 代表产物（换 pin 后若上游包改名，这里随升 pin 重校更新——覆盖全部跨平台缓存产物族）：
+export const REPRESENTATIVE_ARTIFACTS: readonly VendorArtifactSpec[] = [
   {
     rel: 'packages/goal/goal/lib/typert.host.js',
     why: 'typert host 面（goal 是 24 个 typert 贡献包之一）',
@@ -29,12 +43,63 @@ export const REPRESENTATIVE_ARTIFACTS = [
     rel: 'packages/client/ui-sidebar-right/lib/client.js',
     why: 'client 面 bundle（ui-sidebar-right = 右栏页签宿主，观察面依赖）',
   },
+  {
+    rel: 'vendor/cordis/lib/index.js',
+    why: 'vendored cordis 核心 host 产物（内联依赖与运行期解析前提）',
+  },
+  {
+    rel: 'apps/cli/lib/profile-boot.js',
+    why: 'CLI 子路径导出产物（exports["./profile-boot"]）',
+  },
+  {
+    rel: 'apps/web/dist/index.html',
+    why: 'Web 前端壳冻结产物（apps/web/dist）',
+  },
+  {
+    rel: 'native/system/packages/entry/lib/flock.js',
+    why: 'native flock JS 子路径入口（@deepseek-ai/node-addon-system/flock）',
+  },
+  {
+    rel: 'native/system/packages/entry/lib/index.js',
+    why: 'native landlock-run JS 子路径入口（@deepseek-ai/node-addon-system/landlock-run）',
+  },
 ]
 
-/** 自检：root 下 vendor/dsh 的代表构建产物是否在位。返回 { ok, missing }——纯 fs，keyless。 */
-export function assertVendorArtifacts(root: string): { ok: boolean, missing: string[] } {
+/** 按 `vendor/dsh/native/system/scripts/build.ts` 同口径识别 Linux C 库。 */
+function detectLinuxLibc(): 'glibc' | 'musl' {
+  const report: unknown = typeof process.report.getReport === 'function' ? process.report.getReport() : null
+  const glibc = fieldOf(fieldOf(report, 'header'), 'glibcVersionRuntime')
+  return typeof glibc === 'string' && glibc !== '' ? 'glibc' : 'musl'
+}
+
+/** 解析当前宿主平台所需的 native flock addon 产物；不支持的平台返回 null。 */
+export function nativeHostAddonArtifact(env: HostRuntimeEnv = {}): VendorArtifactSpec | null {
+  const platform = env.platform ?? process.platform
+  const arch = env.arch ?? process.arch
+  if (platform === 'darwin') {
+    return {
+      rel: `native/system/packages/${platform}-${arch}/bin/system.node`,
+      why: 'native flock host addon（darwin）',
+    }
+  }
+  if (platform === 'linux') {
+    const libc = env.libc ?? detectLinuxLibc()
+    return {
+      rel: `native/system/packages/${platform}-${arch}/bin/${libc}/system.node`,
+      why: `native flock host addon（linux ${libc}）`,
+    }
+  }
+  return null
+}
+
+/** 自检：root 下 vendor/dsh 的代表构建产物与宿主 native addon 是否在位。返回 { ok, missing }——纯 fs，keyless。 */
+export function assertVendorArtifacts(root: string, env: HostRuntimeEnv = {}): { ok: boolean, missing: string[] } {
   const missing: string[] = []
-  for (const { rel } of REPRESENTATIVE_ARTIFACTS) {
+  const nativeAddon = nativeHostAddonArtifact(env)
+  const specs: readonly VendorArtifactSpec[] = nativeAddon === null
+    ? REPRESENTATIVE_ARTIFACTS
+    : [...REPRESENTATIVE_ARTIFACTS, nativeAddon]
+  for (const { rel } of specs) {
     if (!existsSync(join(root, 'vendor', 'dsh', rel))) missing.push(rel)
   }
   return { ok: missing.length === 0, missing }

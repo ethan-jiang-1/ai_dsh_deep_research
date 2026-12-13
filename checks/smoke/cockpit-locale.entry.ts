@@ -17,10 +17,12 @@ import { COCKPIT_HOST_OVERRIDE_SELECTORS } from '../../packages/deep-research-pa
 import { projectKey } from '../lib/shared/session-log.ts'
 import { scrubbedEnv } from '../lib/shared/env.ts'
 import { pickFreePort, reclaimPort } from '../lib/harness/port-reclaim.ts'
+import { bootOnFreePort, type PortRetryInfo } from '../lib/shared/boot-port.ts'
 import { authenticate, bootWeb } from '../lib/shared/web-harness.ts'
 import { loadChromium, launchChromium, SMOKE_LOCALE, attachConsoleTripwire } from '../lib/harness/playwright.ts'
 import type { ChromiumLauncher } from '../lib/harness/playwright.ts'
 import { dismissPreviewNotice, openSessionById } from '../lib/shared/web-ui-nav.ts'
+import { requireVendorArtifacts } from '../lib/harness/vendor-artifacts.ts'
 
 /** 本入口用到的定位器面（同时满足 SmokeLocator 与 AuditLocator 的结构面）。 */
 interface CockpitLocator {
@@ -113,6 +115,7 @@ function reachable(id: string, text: string): void {
 
 function assertPrereqs(): void {
   if (!existsSync(BIN)) { console.error(`cockpit-locale: 缺少 vendor 源码基线 ${BIN}`); process.exit(2) }
+  requireVendorArtifacts(ROOT)
   const clientBundle = join(PACK, 'lib', 'client.js')
   if (!existsSync(clientBundle)) { console.error('cockpit-locale: 缺少 packages/deep-research-pack/lib/client.js——先 pnpm build'); process.exit(2) }
   const newest = (dir: string): number => {
@@ -254,12 +257,24 @@ async function main(): Promise<void> {
   const bundleDir = join(materialized.workspace, BUNDLE)
   const evidenceDir = join(bundleDir, 'evidence')
   if (!existsSync(bundleDir)) { console.error('cockpit-locale: seed 缺 bundle'); process.exit(2) }
-  const port = await pickFreePort()
-  if (port === null) { console.error('cockpit-locale: 无空闲端口'); process.exit(2) }
+  let port = 0
   let booted: Awaited<ReturnType<typeof bootWeb>> | null = null
   let browser: CockpitBrowser | null = null
   try {
-    booted = await bootWeb({ bin: BIN, cwd: ROOT, profile: 'web', patchPath: PATCH, port, env: scrubbedEnv({ DSH_HOME: materialized.home, DEEP_RESEARCH_WORKSPACE: materialized.workspace }), timeoutMs: 120_000, tailChars: 800, detached: false })
+    try {
+      const allocated = await bootOnFreePort({
+        pick: pickFreePort,
+        attempts: 3,
+        boot: candidate => bootWeb({ bin: BIN, cwd: ROOT, profile: 'web', patchPath: PATCH, port: candidate, env: scrubbedEnv({ DSH_HOME: materialized.home, DEEP_RESEARCH_WORKSPACE: materialized.workspace }), timeoutMs: 120_000, tailChars: 800, detached: false }),
+        onRetry: (info: PortRetryInfo) => { console.error(`cockpit-locale: 端口 ${info.port} 被抢占（${info.attempt}/${info.attempts}），重选空闲端口`) },
+      })
+      port = allocated.port
+      booted = allocated.value
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : String(error)
+      if (/找不到空闲端口/.test(msg)) { console.error('cockpit-locale: 无空闲端口'); process.exit(2) }
+      throw error
+    }
     const base = `http://127.0.0.1:${port}`
     await authenticate(base, booted.token)
     const chromiumApi: ChromiumLauncher<CockpitBrowser> = await loadChromium(ROOT)
@@ -338,7 +353,7 @@ async function main(): Promise<void> {
   } finally {
     await browser?.close().catch(() => {})
     booted?.child.kill()
-    await reclaimPort(port).catch(() => {})
+    if (port > 0) await reclaimPort(port).catch(() => {})
     const failed = results.filter(r => !r.ok)
     console.log(`\ncockpit-locale: ${results.length - failed.length}/${results.length} PASS`)
     for (const f of failed) console.log(`  FAIL  ${f.id}`)

@@ -17,8 +17,9 @@ packages:
 #   vendor 换 tag 时随升级环同步 diff 这一段。
 linkWorkspacePackages: true
 
-# 运行前 deps 预检关闭（设置从 .npmrc 迁入：pnpm 11 只从本文件读 settings，.npmrc 的
-# `verify-deps-before-run=false` 已静默失效——非 TTY 下 pnpm run 会因 node_modules 判旧而中断）。
+# 运行前 deps 预检关闭（pnpm 11 只从本文件读 settings；原根 .npmrc 的
+# `verify-deps-before-run=false` 与 `store-dir` 均已静默失效并随根 .npmrc 退役，
+# store 路径交由 pnpm 11 `pnpm store path` 原生解析，历史上层 `.pnpm-store/` 仍在 `.gitignore` 忽略）。
 # 依赖状态由根 install 保证。
 verifyDepsBeforeRun: false
 

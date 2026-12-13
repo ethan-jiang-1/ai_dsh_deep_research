@@ -8,7 +8,6 @@
 // 时其 finally 不及跑，web 孙进程独立进程组会漏占端口）。
 import { spawnSync } from 'node:child_process'
 import { realpathSync } from 'node:fs'
-import { createServer } from 'node:net'
 import { dirname, join, resolve as resolvePath } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { PortListenerLsofResult, PortListenerPsResult } from './port-reclaim-policy.ts'
@@ -111,17 +110,10 @@ export const reclaimPort = async (
   return left !== null && left.length > 0 ? `端口 ${port} 用后未释放（残留 pid ${left.join(',')}）` : null
 };
 
-/** bind 0 取一个临时空闲端口（`Net.Server` 关闭后返回；失败面的错误由外层判定）。 */
+/** bind 0 取一个临时空闲端口（委托给 `pickFreePort`，消除双份探测实现）。 */
 const allocateEphemeralPort = async (): Promise<number> => {
-  const server = createServer()
-  const chosen = await new Promise<number>((resolve, reject) => {
-    server.once('error', reject)
-    server.listen(0, '127.0.0.1', () => {
-      const addr = server.address()
-      resolve(addr && typeof addr === 'object' ? addr.port : 0)
-    });
-  })
-  await new Promise<void>(resolve => { server.close(() => { resolve() }) })
+  const chosen = await pickFreePort()
+  if (chosen === null) throw new Error('allocateEphemeralPort: 找不到空闲端口')
   return chosen
 };
 

@@ -16,6 +16,7 @@ import { scrubbedEnv } from '../lib/shared/env.ts'
 import { reclaimPort } from '../lib/harness/port-reclaim.ts'
 import { readSessionText, resolveSessionLog } from '../lib/shared/session-log.ts'
 import { createSmokeChecks } from '../lib/harness/smoke-checks.ts'
+import { requireVendorArtifacts } from '../lib/harness/vendor-artifacts.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const TEMP = join(ROOT, 'runtime', 'smoke-workspace', `workspace-isolation-${process.pid}`)
@@ -31,6 +32,7 @@ const urlOf = (value: unknown): string | null =>
 
 if (!process.env.DSH_HOME) { console.error('workspace-isolation.entry: 需要 DSH_HOME（先 source tools/env.sh）'); process.exit(2) }
 if (!existsSync(join(ROOT, 'vendor', 'dsh', 'apps', 'cli', 'src', 'bin.ts'))) { console.error('workspace-isolation.entry: vendor/dsh 不在位——未跑 ≠ 通过'); process.exit(2) }
+requireVendorArtifacts(ROOT)
 
 /** 单实例的四条隔离根 + 断言阶段回填的会话事实（group/logText 供跨实例互斥断言消费）。 */
 interface IsolatedInstance {
@@ -82,10 +84,16 @@ const envFor = (inst: IsolatedInstance): Record<string, string | undefined> => s
   MCP_PLAYWRIGHT: '0',
 })
 
+const ISOLATION_INSTANCES: ReadonlyArray<{ readonly id: string; readonly port: number }> = [
+  { id: 'a', port: 3151 },
+  { id: 'b', port: 3152 },
+]
+
 rmSync(TEMP, { recursive: true, force: true })
 const started: IsolatedInstance[] = []
 try {
-  for (const inst of [instance('a', 3151), instance('b', 3152)]) {
+  for (const spec of ISOLATION_INSTANCES) {
+    const inst = instance(spec.id, spec.port)
     mkdirSync(inst.home, { recursive: true })
     mkdirSync(inst.state, { recursive: true })
     mkdirSync(inst.ws, { recursive: true })

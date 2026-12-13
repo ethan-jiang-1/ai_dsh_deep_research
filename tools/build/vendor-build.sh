@@ -36,7 +36,7 @@ fi
 
 if [[ "${1:-}" == "--clean" ]]; then
   echo "① 清陈旧构建状态（lib/ + *.tsbuildinfo，均在 .gitignore 内）…"
-  find packages apps vendor -maxdepth 4 -type d -name lib -not -path '*/node_modules/*' -exec rm -rf {} + 2>/dev/null || true
+  find packages apps vendor native -maxdepth 4 -type d -name lib -not -path '*/node_modules/*' -exec rm -rf {} + 2>/dev/null || true
   find . -name '*.tsbuildinfo' -not -path '*/node_modules/*' -delete 2>/dev/null || true
 fi
 
@@ -103,13 +103,33 @@ echo "⑥ client 面 bundle（client-modules 组合要求 lib/client.js；依赖
 #     排除 apps/desktop：Electron 桌面壳走自己的 `pnpm run bundle`（tsdown --config-loader native），
 #     不在 Web 宿主的加载面（dsh CLI / web profile / client bundle 都不 import 它），本脚本不为
 #     它产产物，故不该断言它。
-echo "⑥b 入口产物断言（每个 workspace 包的 manifest 主入口必须落地）…"
+echo "⑥b 入口产物断言（每个 workspace 包的 manifest main 与具名 lib/ 子路径导出必须落地）…"
 node -e '
 const fs = require("node:fs"), path = require("node:path")
 const root = process.cwd()
 const skip = new Set(["node_modules", "tests", "dist", "lib"])
 const SKIP_PKGS = new Set(["@deepseek-ai/dsh-desktop"])
+const collectTargets = (node) => {
+  if (typeof node === "string") return [node]
+  if (!node || typeof node !== "object" || Array.isArray(node)) return []
+  const out = []
+  for (const [k, v] of Object.entries(node)) {
+    if (k === "types" || k === "development") continue
+    if (k.startsWith(".")) {
+      out.push(...collectTargets(v))
+    } else if (k === "default" || k === "import" || k === "node" || k === "require") {
+      out.push(...collectTargets(v))
+    }
+  }
+  return out
+}
+const normalizeLibRel = (t) => {
+  if (typeof t !== "string") return null
+  const clean = t.startsWith("./") ? t.slice(2) : t
+  return clean.startsWith("lib/") && !clean.includes("*") ? clean : null
+}
 const bad = []
+let checked = 0
 const walk = (dir) => {
   let ents = []
   try { ents = fs.readdirSync(dir, { withFileTypes: true }) } catch { return }
@@ -121,23 +141,31 @@ const walk = (dir) => {
       let pkg = null
       try { pkg = JSON.parse(fs.readFileSync(manifest, "utf8")) } catch { continue }
       if (pkg.private === true && pkg.name === undefined) { walk(p); continue }
-      const main = pkg.main ?? (typeof pkg.exports?.["."] === "string" ? pkg.exports["."] : pkg.exports?.["."]?.default)
-      if (typeof pkg.name === "string" && typeof main === "string" && main.startsWith("lib/")
-        && !SKIP_PKGS.has(pkg.name) && !fs.existsSync(path.join(p, main))) {
-        bad.push(`${pkg.name}  ${path.relative(root, p)}  →  ${main}`)
+      if (typeof pkg.name === "string" && !SKIP_PKGS.has(pkg.name)) {
+        const raw = [
+          ...(typeof pkg.main === "string" ? [pkg.main] : []),
+          ...collectTargets(pkg.exports),
+        ]
+        const libTargets = [...new Set(raw.map(normalizeLibRel).filter(Boolean))]
+        checked += libTargets.length
+        for (const rel of libTargets) {
+          if (!fs.existsSync(path.join(p, rel))) {
+            bad.push(`${pkg.name}  ${path.relative(root, p)}  →  ${rel}`)
+          }
+        }
       }
     }
     walk(p)
   }
 }
-for (const top of ["packages", "apps", "vendor"]) walk(path.join(root, top))
+for (const top of ["packages", "apps", "vendor", "native"]) walk(path.join(root, top))
 if (bad.length > 0) {
-  console.error(`  失败：${bad.length} 个包的 manifest 主入口不存在（构建遍未覆盖）：`)
+  console.error(`  失败：${bad.length} 个包的 manifest 入口不存在（构建遍未覆盖）：`)
   for (const line of bad) console.error(`    ${line}`)
   console.error("  → 补救：确认该包是否自带 tsdown.config.ts 并选对了构建遍；必要时在 tools/build/vendor-build.sh 显式补跑其包级配置。")
   process.exit(1)
 }
-console.log("  全部 workspace 包的主入口已落地")
+console.log(`  全部 ${checked} 个 workspace 包入口已落地（含 native/ 与子路径 exports）`)
 '
 
 echo "⑦ typert client 产物…"
@@ -155,5 +183,8 @@ pnpm --filter @deepseek-ai/dsh-web-frontend run build
 #    在 submodule 布局下撞 lefthook postinstall（同 ①a 头注的 2026-11-03 实测）。
 echo "⑨ native host addon（flock system.node）…"
 "$VENDOR/node_modules/.bin/tsx" native/system/scripts/build.ts --host-addon-only
+
+echo "⑩ boot 代表产物终验（含 native addon / web dist / entry/lib）…"
+node "$ROOT/checks/lib/harness/vendor-artifacts.ts" "$ROOT"
 
 echo "vendor-build: 完成（vendor tracked 内容未改；构建产物在 gitignored 的 lib/、apps/web/dist 与 native/system/packages/*/bin）"

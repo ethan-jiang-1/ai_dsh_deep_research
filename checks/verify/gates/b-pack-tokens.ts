@@ -1,7 +1,7 @@
 // b-pack-tokens.ts — Domain B · 驾驶舱 token 与 CSS 纪律门禁（从 b-pack.ts 拆出以守住 550 行上限）。
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join, relative } from 'node:path'
-import { ROOT, PACK, fail, note, walkMany } from '../context.ts'
+import { ROOT, PACK, fail, isGateActive, note, walkMany } from '../context.ts'
 
 const PHANTOM_DSH_RE = /var\(\s*(--dsh-(?:border|surface|text|accent|bg|color)[a-z0-9-]*)\b/g
 const RAW_HEX_RE = /#[0-9a-fA-F]{3,8}\b/g
@@ -39,6 +39,7 @@ function collectKnownDswTokens(): Set<string> | null {
  */
 export function runClientTokens() {
   const gate = 'client-tokens'
+  if (!isGateActive(gate)) return
   const clientDir = join(PACK, 'src', 'client')
   const graphModelPath = join(PACK, 'src', 'lib', 'plan', 'graph-model.ts')
   const files = walkMany([clientDir]).filter(f => /\.(?:ts|tsx|css)$/.test(f))

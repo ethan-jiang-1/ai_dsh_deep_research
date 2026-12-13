@@ -86,10 +86,18 @@ test('BUG-686：全部 CI 工作流 setup-node 的 node-version 必须满足根 
   const workflowsDir = join(ROOT, '.github', 'workflows')
   const files = readdirSync(workflowsDir).filter(f => f.endsWith('.yml')).sort()
   assert.ok(files.length >= 5, `工作流文件数过少：${files.length}`)
+  const actionPath = join(ROOT, '.github', 'actions', 'setup-vendor', 'action.yml')
+  const actionText = readFileSync(actionPath, 'utf8')
+  const actionVersions = [...actionText.matchAll(/node-version:\s*['"]?(\d+)/g)].map(m => Number(m[1]))
+  assert.ok(actionVersions.length > 0, 'setup-vendor action.yml 缺少 node-version 声明')
+  for (const v of actionVersions) {
+    assert.ok(v >= minMajor, `setup-vendor action.yml 存在过时 node-version: ${v}（< engines.node 主版本 ${minMajor}）`)
+  }
   for (const file of files) {
     const content = readFileSync(join(workflowsDir, file), 'utf8')
     const versions = [...content.matchAll(/node-version:\s*['"]?(\d+)/g)].map(m => Number(m[1]))
-    assert.ok(versions.length > 0, `${file} 缺少 node-version 声明`)
+    const usesSetupAction = content.includes('./.github/actions/setup-vendor')
+    assert.ok(versions.length > 0 || usesSetupAction, `${file} 缺少 node-version 声明或 setup-vendor 引用`)
     for (const v of versions) {
       assert.ok(v >= minMajor, `${file} 存在过时 node-version: ${v}（< engines.node 主版本 ${minMajor}）`)
     }

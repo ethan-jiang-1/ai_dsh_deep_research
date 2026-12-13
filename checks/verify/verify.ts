@@ -15,10 +15,10 @@
 //
 // 用法：node checks/verify/verify.ts [--only=<gate[,gate]>]（可多次传，取并集）
 
-import { gates, configureOnly, activeOnly, failures, notes } from './context.ts'
+import { gates, configureOnly, activeOnly, isGateActive, failures, notes } from './context.ts'
 import { runA } from './gates/a-docs.ts'
 import { runB } from './gates/b-pack.ts'
-import { runLintRuleFingerprint } from './gates/b-pack-lint.ts'
+import { runLintRuleFingerprint, runPackLint } from './gates/b-pack-lint.ts'
 import { runPackSurface } from './gates/b-pack-surface.ts'
 import { runClientTokens } from './gates/b-pack-tokens.ts'
 import { runC } from './gates/c-notes.ts'
@@ -45,7 +45,7 @@ if (only !== null) {
 
 const DOMAIN_RUNNERS: Array<[() => void, string[]]> = [
   [runA, ['md-utf8-newline', 'md-links', 'md-anchors', 'doc-paths', 'archived-note-pointer', 'count-free', 'doc-now-only', 'doc-budgets', 'surface-claims', 'docs-reference-fresh']],
-  [runB, ['preset-structure', 'pack-bundle-compat', 'client-half', 'row-deps', 'pack-deps', 'pack-contract-sync', 'role-list-sync', 'client-keys', 'client-effect-wrap', 'pack-lint', 'cockpit-doc-registry', 'run-context-single-source', 'pack-manifest', 'market-index', 'readme-shape', 'release-vocab']],
+  [runB, ['preset-structure', 'pack-bundle-compat', 'client-half', 'row-deps', 'pack-deps', 'pack-contract-sync', 'role-list-sync', 'client-keys', 'client-effect-wrap', 'cockpit-doc-registry', 'run-context-single-source', 'pack-manifest', 'market-index', 'readme-shape', 'release-vocab']],
   [runLintRuleFingerprint, ['lint-rule-fingerprint']],
   [runPackSurface, ['surface-disabled-sync']],
   [runClientTokens, ['client-tokens']],
@@ -54,9 +54,10 @@ const DOMAIN_RUNNERS: Array<[() => void, string[]]> = [
   [runE, ['content-shape', 'dev-runtime-clean', 'overlay-fresh', 'release-version', 'dist-manual-version', 'dist-tarball']],
   [runF, ['secrets-untracked', 'root-layout', 'dev-parity', 'host-paths', 'probe-registry', 'guard-red-record', 'gate-ledger-sync', 'test-placement', 'entry-chain', 'backlog-liveness', 'staged-change-pairing', 'port-exclusive', 'hooks-active', 'call-surface', 'no-wide-suppress']],
 ]
+const ASYNC_PACK_LINT_GATES = ['pack-lint']
 
 {
-  const covered = new Set(DOMAIN_RUNNERS.flatMap(([, list]) => list))
+  const covered = new Set([...DOMAIN_RUNNERS.flatMap(([, list]) => list), ...ASYNC_PACK_LINT_GATES])
   const unmapped = gates.filter(g => !covered.has(g))
   const extra = [...covered].filter(g => !gates.includes(g))
   if (unmapped.length > 0 || extra.length > 0) {
@@ -65,9 +66,12 @@ const DOMAIN_RUNNERS: Array<[() => void, string[]]> = [
   }
 }
 
+// pack-lint 启动两个异步 oxlint 子进程，提前与同步域 A–F 并行执行，循环后再 await 汇合（保证失败归因输出顺序稳定）。
+const packLintPromise = isGateActive('pack-lint') ? runPackLint() : Promise.resolve()
 for (const [runDomain, domainGates] of DOMAIN_RUNNERS) {
   if (only === null || domainGates.some(g => only.has(g))) runDomain()
 }
+await packLintPromise
 
 // ── 汇报 ──
 // 归因正则钉 [^\]]+（到首个 ] 为止）：贪婪 (.+)\] 会被消息内嵌的 ]（如队列行的 [RFC] 链接）

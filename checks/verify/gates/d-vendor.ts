@@ -6,7 +6,7 @@
 import { readFileSync, readdirSync, existsSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { spawnSync } from 'node:child_process'
-import { ROOT, fail, note, allFiles, gitOnce, trackedFiles, matchSimpleGlob } from '../context.ts'
+import { ROOT, fail, isGateActive, note, allFiles, gitOnce, trackedFiles, matchSimpleGlob } from '../context.ts'
 import { isPinAgreementExcluded } from '../../lib/harness/gates-cases.ts'
 import { fieldOf, isRecord } from '../../lib/shared/unknown-readers.ts'
 
@@ -16,7 +16,7 @@ const outTextOf = (value: string | null): string => value ?? ''
 export function runD() {
 // ── vendor-pin（vendor/dsh submodule 在位且钉住 dsh-v0.2.2-rc.5 = 9c2670d3bc；
 //    D10 销账的机械面——机制权威自持）──
-  {
+  if (isGateActive('vendor-pin')) {
     const gate = 'vendor-pin'
   const PIN = '9c2670d3bce5275e0d1610272958121af87787bb'
   if (!existsSync(join(ROOT, '.gitmodules'))) fail(gate, '.gitmodules 缺席')
@@ -37,7 +37,7 @@ export function runD() {
   // ⚠ 子模块 git 调用必须剥掉继承的 GIT_* 环境变量：pre-commit 语境里 git 注入 GIT_DIR=
   //    父仓 .git，会覆盖 -C vendor/dsh 的仓库发现 → status 不可用（红）——两次 pre-commit
   //    拦截实证，非瞬态。
-  {
+  if (isGateActive('vendor-clean')) {
     const gate = 'vendor-clean'
   const cleanEnv = Object.fromEntries(
       Object.entries(process.env).filter(([k]) => !/^GIT_(DIR|INDEX_FILE|WORK_TREE|NAMESPACE)/.test(k)),
@@ -57,7 +57,7 @@ export function runD() {
   // 40 位 hex 必须是**独立**的 40 位串：sha256（种子清单/测试向量）是 64 位，取前 40 位当 commit
   // 是误报；前后再接 hex 的串不参与 commit 对账（2026-10-25 workspace seed 清单实证）。
   // 防空语料：0 个 hex、或 0 个 tag 被检查 → 红。
-  {
+  if (isGateActive('pin-agreement')) {
     const gate = 'pin-agreement'
   const sub = gitOnce(['submodule', 'status', 'vendor/dsh'])
   const m = /^[\s+U-]*([0-9a-f]{40})/.exec(outTextOf(sub.stdout))
@@ -111,7 +111,7 @@ export function runD() {
   //    与本仓落点三方核对：① 每条 source 在 vendor/dsh 真实存在（换 pin 后文件移位/删除即红
   //    = 重审触发器）；② verdict=adopted/adapted 的每处 landing 在仓内存在；③ na 必须给理由。
   //    人读视图 = docs/reference/discipline-matrix.md 源 1–9；本门禁只判存在性，不判语义对错。）──
-  {
+  if (isGateActive('align-ledger')) {
     const gate = 'align-ledger'
   const manifestPath = join(ROOT, 'docs', 'reference', 'alignment-ledger.json')
   if (!existsSync(manifestPath)) fail(gate, 'docs/reference/alignment-ledger.json 缺席——对齐台账的机读正本')
@@ -264,7 +264,7 @@ export function runD() {
   //
   //    范围与防空：只读 docs/reference/discipline-matrix.md 这一个 tracked 文件；解析出 0 行或 na 行数
   //    少于 MIN_NA_ROWS 即判红（表格改版/正则失效 → 门禁静默变空集，等于不存在）。
-  {
+  if (isGateActive('discipline-na-trigger')) {
     const gate = 'discipline-na-trigger'
   const mapPath = join(ROOT, 'docs', 'reference', 'discipline-matrix.md')
   // 当前实测 16 行；留余量到 10，防"重分类使行数合理下降"时假红，又能抓住解析失效。
@@ -313,7 +313,7 @@ export function runD() {
   //
   //    范围与防空：只读 docs/reference/discipline-matrix.md 一个 tracked 文件；解析出 0 张带状态列的表、
   //    0 行状态数据行，或状态行数少于 MIN_ROWS 即判红（表格改版 → 门禁静默变空集，等于不存在）。
-  {
+  if (isGateActive('discipline-state-vocab')) {
     const gate = 'discipline-state-vocab'
   const mapPath = join(ROOT, 'docs', 'reference', 'discipline-matrix.md')
   // 当前实测 10 张状态表、80 行状态数据行；留余量到 60，防重分类合理减少时假红。
@@ -363,7 +363,7 @@ export function runD() {
   // ── repo-conventions（与 vendor 本体的机械约定逐条对齐——vendor 树是唯一证据源，
   //    故 engines 直接与 vendor/dsh/package.json 比较：换 pin 后不一致即红。文本形态两条
   //    （.editorconfig / .gitattributes）与暂存面 whitespace 检查同属"仓库正本形态"约定。）──
-  {
+  if (isGateActive('repo-conventions')) {
     const gate = 'repo-conventions'
   const read = (rel: string): string | null => (existsSync(join(ROOT, rel)) ? readFileSync(join(ROOT, rel), 'utf8') : null)
   const editorconfig = read('.editorconfig')
@@ -442,7 +442,7 @@ export function runD() {
   //    ① 根 package.json 的每个 @deepseek-ai/* devDependency 在 lockfile importer 里解析为
   //       link:vendor/dsh/...；② overrides 三件套（cordis/cosmokit/schemastery）不得有 registry
   //       包条目；③ 防空语料：link:vendor/dsh/ 出现 0 次即红。）──
-  {
+  if (isGateActive('vendor-links')) {
     const gate = 'vendor-links'
   const lockPath = join(ROOT, 'pnpm-lock.yaml')
   const pkgPath = join(ROOT, 'package.json')

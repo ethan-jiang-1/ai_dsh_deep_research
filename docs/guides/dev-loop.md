@@ -154,7 +154,7 @@
 - **日常不跑发布档**：不跑全量 `gates.e2e`、不跑 `*.entry.ts`、不为一次 commit 等 CI；重档不是"更彻底的自审"，
   是证据面换档——日常证"改动面没破"，发布证"全量面仍绿"。
 - 改门禁时的 `--gate` 就是日常档：案例只断言目标门禁，所以跑该门禁的案例即可；全量留给发布门。
-- 发布档的存在不改变日常判定：`pnpm verify` + `pnpm test` 绿 = 可提交（hook 同款）。
+- 发布档的存在不改变日常判定：`pnpm verify` + `pnpm test` 绿 = 可提交（hook 同款；工作流前导收敛至 `.github/actions/setup-vendor/action.yml` 且恢复后无条件运行 `checks/lib/harness/vendor-artifacts.ts`，`change-scope-route.ts` 将 CI 与 `.oxlintrc*` 与文档门禁拆开路由——依据见 [研发流程尾部治理 Note](../../notes/implemented/process/2026-12-13-ci-gate-harness-sweep.md)）。
 
 
 **值级改动**（只改一个配置**值**，如超时/阈值/开关）：本仓**没有值级断言**——门禁只证结构，L1 只证

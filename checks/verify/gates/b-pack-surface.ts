@@ -1,7 +1,7 @@
 // b-pack-surface.ts — Domain B · V5.5 出厂面裁剪四方对账与 Host 引擎保活门禁（从 b-pack.ts 拆出以守住 550 行上限）。
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { PACK, ROOT, fail } from '../context.ts'
+import { PACK, ROOT, fail, isGateActive } from '../context.ts'
 
 /** 绝不可被 bundle patch 禁用的核心 Host 引擎与服务行（前端 UI 关面不得误伤底层引擎）。 */
 const PROTECTED_HOST_ROWS = ['tool-goal', 'tool-skill', 'permission', 'web', 'shortcuts']
@@ -56,6 +56,7 @@ function surfaceHiddenFromVendorSpec(specText: string): string[] {
  */
 export function runPackSurface() {
   const gate = 'surface-disabled-sync'
+  if (!isGateActive(gate)) return
   const patchPath = join(PACK, 'cordis.patch.yml')
   const specPath = join(ROOT, 'tests', 'vendor', 'bundle-composition.vendor.spec.ts')
   const docPath = join(ROOT, 'docs', 'contracts', 'client-ui.md')

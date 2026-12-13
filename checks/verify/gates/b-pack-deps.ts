@@ -13,7 +13,7 @@ import {
   sourcePackDepsIssues,
 } from '../../lib/repo/pack-deps.ts'
 import type { DependenciesManifest, ExperimentalHit } from '../../lib/repo/pack-deps.ts'
-import { PACK, PRESETS, ROOT, fail, note, walk } from '../context.ts'
+import { PACK, PRESETS, ROOT, fail, isGateActive, note, walk } from '../context.ts'
 
 /** 本门禁读取的 package.json 面（`files` 用于定位随包发布 .d.ts）。 */
 interface PackPackageManifest extends DependenciesManifest {
@@ -103,6 +103,7 @@ function experimentalHits(pkg: PackPackageManifest, srcFiles: readonly string[])
  */
 export function runPackDeps() {
   const gate = 'pack-deps'
+  if (!isGateActive(gate)) return
   const pkgPath = join(PACK, 'package.json')
   const srcDir = join(PACK, 'src')
   if (!existsSync(pkgPath) || !existsSync(srcDir)) {

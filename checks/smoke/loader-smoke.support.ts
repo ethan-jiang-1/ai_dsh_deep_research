@@ -11,6 +11,7 @@
 import { mkdir, lstat, symlink } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { runLoaderSmoke } from '@deepseek-ai/dsh-loader-smoke'
+import { requireVendorArtifacts } from '../lib/harness/vendor-artifacts.ts'
 
 /** 一次真 Loader 冒烟的子进程输出（断言面：stdout 末行 JSON + stderr 必须为空）。 */
 export interface PackLoaderSmokeOutput {
@@ -58,6 +59,7 @@ async function linkPackIntoIsolatedProfile(cwd: string, packDirectory: string): 
  * @returns 子进程的 stdout 与 stderr（stderr 非空 = 冒烟断言红，由调用方判定）。
  */
 export async function runPackLoaderSmoke(options: PackLoaderSmokeOptions): Promise<PackLoaderSmokeOutput> {
+  requireVendorArtifacts(options.root)
   const packDirectory = resolve(options.root, 'packages/deep-research-pack')
   return await runLoaderSmoke({
     label: options.label,

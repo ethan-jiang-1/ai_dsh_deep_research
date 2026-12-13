@@ -8,6 +8,8 @@
 //      对账；`buildExploratoryOverlay` 在缺失 `- id: locale` 时 fail-loud；`runExploratoryLifecycle`
 //      保证无论回调还是启动中段抛错，`finally` 必按 `closeBrowser → stopServer → reclaimPort` 释放资源。
 
+import { bootOnFreePort, type PortRetryInfo } from '../shared/boot-port.ts'
+
 /**
  * DSH 0.2.2 三合一实验观测栈条目（与 `tools/channel/boot-run-body.sh` 的 dev-inspector-block 双向对账）：
  * - `@deepseek-ai/dsh-experimental-inspector`：`sidebar.footer.action` + `/api/experimental-inspector/bootstrap`
@@ -128,6 +130,8 @@ export interface ExploratoryLifecycleDeps<TServer, TBrowser, TCtx> {
   closeBrowser: (browser: TBrowser) => Promise<void>
   stopServer: (server: TServer) => Promise<void>
   reclaimPort: (port: number) => Promise<void>
+  portAttempts?: number | undefined
+  onPortRetry?: ((info: PortRetryInfo) => void) | undefined
 }
 
 export async function runExploratoryLifecycle<TServer, TBrowser, TCtx, TResult>(
@@ -143,8 +147,30 @@ export async function runExploratoryLifecycle<TServer, TBrowser, TCtx, TResult>(
 
   const cleanupErrors: unknown[] = []
   try {
-    port = await deps.pickPort()
-    server = await deps.bootServer(port)
+    const attempts = deps.portAttempts ?? 1
+    if (attempts > 1) {
+      const booted = await bootOnFreePort({
+        pick: deps.pickPort,
+        attempts,
+        boot: async (candidate) => {
+          port = candidate
+          try {
+            return await deps.bootServer(candidate)
+          } catch (error) {
+            const reason = error instanceof Error ? error.message : String(error)
+            // EADDRINUSE 说明该端口由其它并发进程持有；清回 null 避免重试耗尽或后续 pickPort 失败时误杀邻居。
+            if (/EADDRINUSE|address already in use/i.test(reason)) port = null
+            throw error
+          }
+        },
+        ...(deps.onPortRetry === undefined ? {} : { onRetry: deps.onPortRetry }),
+      })
+      port = booted.port
+      server = booted.value
+    } else {
+      port = await deps.pickPort()
+      server = await deps.bootServer(port)
+    }
     const launched = await deps.launchBrowser(server)
     browser = launched.browser
     result = { value: await fn(launched.ctx) }

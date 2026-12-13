@@ -12,7 +12,7 @@
 // 另：把 ensureChannel 的「验监听」去掉 → 死通道复用（实测 ECONNREFUSED）。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { basePortOf, credentialSourceOf, exitCodeOf, instancePaths, parseWatchState, planAfterWatch, shouldProvisionCredentials, INSTANCE_RE } from '../../../checks/lib/channel/run-e2e.ts'
+import { basePortOf, credentialSourceOf, exitCodeOf, instancePaths, parseWatchState, planAfterWatch, selectRunE2ePort, shouldProvisionCredentials, INSTANCE_RE } from '../../../checks/lib/channel/run-e2e.ts'
 
 test('instancePaths：隔离四件套落在 runtime/instances/<name>/ 且名字非法即抛', () => {
   const p = instancePaths({ root: '/repo', name: 'agent-b' })
@@ -83,4 +83,20 @@ test('shouldProvisionCredentials（BUG-510 续）：空壳文件（无 refs 段�
 test('EXP-017 shouldProvisionCredentials：refs 为空对象或无子键时仍需预置', () => {
   assert.equal(shouldProvisionCredentials('version: 1\nrefs: {}\nrecords:\n'), true, 'refs: {} 无实质凭据须预置')
   assert.equal(shouldProvisionCredentials('version: 1\nrefs:\nrecords:\n'), true, 'refs: 后无缩进键须预置')
+})
+
+test('selectRunE2ePort：复用活端口、顺延空闲端口，且 listenersOn 返回 null 时 fail-closed', () => {
+  const base = basePortOf('agent-b')
+  assert.deepEqual(selectRunE2ePort({ explicitPort: 3456, livePort: base, instance: 'agent-b', listenersOn: () => null }), { ok: true, port: 3456 })
+  assert.deepEqual(selectRunE2ePort({ livePort: 3999, instance: 'agent-b', listenersOn: p => (p === 3999 ? ['123'] : []) }), { ok: true, port: 3999 })
+  assert.deepEqual(
+    selectRunE2ePort({ instance: 'agent-b', listenersOn: p => (p === base || p === base + 1 ? ['99'] : []) }),
+    { ok: true, port: base + 2 },
+  )
+  const failNullLive = selectRunE2ePort({ livePort: 3999, instance: 'agent-b', listenersOn: () => null })
+  assert.equal(failNullLive.ok, false)
+  const failNullScan = selectRunE2ePort({ instance: 'agent-b', listenersOn: () => null })
+  assert.equal(failNullScan.ok, false)
+  const exhausted = selectRunE2ePort({ instance: 'agent-b', listenersOn: () => ['1'], maxSteps: 2 })
+  assert.equal(exhausted.ok, false)
 })

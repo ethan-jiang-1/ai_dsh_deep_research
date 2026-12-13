@@ -1,8 +1,8 @@
 // b-pack-lint.ts — Domain B · pack `src/` oxlint gate（从 b-pack.ts 拆出以守住 550 行上限）。
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { spawnSync } from 'node:child_process'
-import { ROOT, PACK, fail, note } from '../context.ts'
+import { spawn } from 'node:child_process'
+import { ROOT, PACK, fail, note, isGateActive } from '../context.ts'
 import {
   EXPECTED_LINT_RULE_FINGERPRINT,
   lintConfigProblems,
@@ -18,8 +18,33 @@ import {
  * 完整 typeAware: true + reportUnusedDisableDirectives: error 由 `pnpm lint:type-aware`（需 vendor-build）及 CI `typecheck` job 承担；
  * 门禁走 `.oxlintrc.staged.json`（keyless），保持 `pnpm verify` 无需构建产物即可在 fresh clone 运行。
  */
-export function runPackLint() {
+interface LintRunResult {
+  readonly status: number | null
+  readonly stdout: string
+  readonly stderr: string
+}
+
+function spawnOxlintAsync(args: readonly string[]): Promise<LintRunResult> {
+  return new Promise((resolve) => {
+    const child = spawn(process.execPath, [...args], { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] })
+    let stdout = ''
+    let stderr = ''
+    let settled = false
+    const finish = (result: LintRunResult) => {
+      if (settled) return
+      settled = true
+      resolve(result)
+    }
+    child.stdout.on('data', (chunk: Buffer) => { stdout += chunk.toString('utf8') })
+    child.stderr.on('data', (chunk: Buffer) => { stderr += chunk.toString('utf8') })
+    child.once('error', error => { finish({ status: 1, stdout, stderr: `${stderr}\n${error.message}`.trim() }) })
+    child.once('close', code => { finish({ status: code, stdout, stderr }) })
+  })
+}
+
+export async function runPackLint(): Promise<void> {
   const gate = 'pack-lint'
+  if (!isGateActive(gate)) return
   const configPath = join(ROOT, '.oxlintrc.json')
   const stagedConfigPath = join(ROOT, '.oxlintrc.staged.json')
   if (!existsSync(configPath)) {
@@ -48,8 +73,8 @@ export function runPackLint() {
       join(ROOT, 'tests'),
     ],
   ]
-  for (const args of runs) {
-    const r = spawnSync(process.execPath, args, { cwd: ROOT, encoding: 'utf8' })
+  const results = await Promise.all(runs.map(spawnOxlintAsync))
+  for (const r of results) {
     if (r.status !== 0) {
       const detail = `${r.stdout}\n${r.stderr}`.trim().split('\n').slice(0, 12).join('\n')
       fail(gate, `oxlint 检查失败（exit ${String(r.status)}）：\n${detail}`)
@@ -68,6 +93,7 @@ export function runPackLint() {
  */
 export function runLintRuleFingerprint() {
   const gate = 'lint-rule-fingerprint'
+  if (!isGateActive(gate)) return
   const configPath = join(ROOT, '.oxlintrc.json')
   if (!existsSync(configPath)) {
     fail(gate, '`.oxlintrc.json` 缺席——规则集指纹失去对象（配置正本在此，不许静默跳过）')

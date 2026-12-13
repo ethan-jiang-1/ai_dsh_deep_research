@@ -228,3 +228,27 @@ test('port-reclaim 沙箱 ps EPERM 回退：仅确认本仓 DSH 句柄 + 目标�
     { action: 'gone' },
   )
 })
+
+test('端口探测与并发保护收敛：port-reclaim 不重复 createServer；入口接入 bootOnFreePort；隔离固定端口显式认领', () => {
+  const reclaimSrc = readFileSync(join(ROOT, 'checks/lib/harness/port-reclaim.ts'), 'utf8')
+  assert.equal((reclaimSrc.match(/\bcreateServer\b/g) ?? []).length, 1, 'port-reclaim 只能有 pickFreePort 一处 createServer 实现')
+
+  for (const rel of [
+    'checks/smoke/cockpit-locale.entry.ts',
+    'checks/lib/harness/exploratory-overlay.ts',
+    'tools/channel/demo-showcase.ts',
+  ]) {
+    const text = readFileSync(join(ROOT, rel), 'utf8')
+    assert.match(text, /bootOnFreePort/, `${rel} 必须经 bootOnFreePort 兜住 TOCTOU 窗口`)
+  }
+
+  const demoSrc = readFileSync(join(ROOT, 'tools/channel/demo-showcase.ts'), 'utf8')
+  assert.doesNotMatch(demoSrc, /function pickFreePort/, 'demo-showcase 不得维护本地 pickFreePort 副本')
+
+  const isoSrc = readFileSync(join(ROOT, 'checks/smoke/workspace-isolation.entry.ts'), 'utf8')
+  assert.match(isoSrc, /\bport:\s*3151\b/, 'workspace-isolation 端口 3151 必须走 port: 显式认领进 port-exclusive')
+  assert.match(isoSrc, /\bport:\s*3152\b/, 'workspace-isolation 端口 3152 必须走 port: 显式认领进 port-exclusive')
+
+  const runE2eCliSrc = readFileSync(join(ROOT, 'tools/channel/run-e2e.ts'), 'utf8')
+  assert.doesNotMatch(runE2eCliSrc, /listenersOn\([^)]*\)\s*\?\?\s*\[\]/, 'run-e2e CLI 不得把 listenersOn 返回 null 按空数组 fail-open')
+})

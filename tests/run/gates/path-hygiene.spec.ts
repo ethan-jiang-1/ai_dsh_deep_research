@@ -2,7 +2,7 @@
 // 反证：删 `/home/` 分支或把行号/上下文判断改坏 → 本文件红。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { findHomePaths, portableBundlePath, scanHomePaths } from '../../../checks/lib/shared/path-hygiene.ts'
+import { canonicalPathBestEffort, findHomePaths, portableBundlePath, scanHomePaths } from '../../../checks/lib/shared/path-hygiene.ts'
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -75,7 +75,7 @@ test('portableBundlePath：bundle 外绝对路径 → null（不得把本机路�
   assert.equal(portableBundlePath(join(BUNDLE, '..', 'drt_x-extra', 'final', 'v1.md'), BUNDLE), null)
 })
 
-test('portableBundlePath：bundleDir 经 symlink、present 是 realpath → 仍归一化（不假红）', () => {
+test('portableBundlePath：bundleDir 经 symlink、相对/绝对/未落盘路径均统一归约到 realpath base（不产出两套标签）', () => {
   const base = realpathSync(mkdtempSync(`${tmpdir()}/dsh-link-`))
   const real = `${base}/drt_x`
   mkdirSync(`${real}/final`, { recursive: true })
@@ -84,6 +84,12 @@ test('portableBundlePath：bundleDir 经 symlink、present 是 realpath → 仍�
   symlinkSync(real, link)
   try {
     assert.equal(portableBundlePath(`${real}/final/v1.md`, link), 'drt_x/final/v1.md')
+    assert.equal(portableBundlePath(`${link}/final/v1.md`, link), 'drt_x/final/v1.md')
+    assert.equal(portableBundlePath('final/v1.md', link), 'drt_x/final/v1.md')
+    assert.equal(portableBundlePath('link-x/final/v1.md', link), 'drt_x/final/v1.md')
+    assert.equal(portableBundlePath('drt_x/final/v1.md', link), 'drt_x/final/v1.md')
+    assert.equal(portableBundlePath(`${link}/final/uncreated/v2.md`, link), 'drt_x/final/uncreated/v2.md')
+    assert.equal(canonicalPathBestEffort(`${link}/final/uncreated/v2.md`), `${real}/final/uncreated/v2.md`)
   } finally {
     rmSync(base, { recursive: true, force: true })
   }

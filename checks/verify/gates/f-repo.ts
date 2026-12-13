@@ -14,11 +14,11 @@ import { rootLayoutProblems } from '../../lib/repo/root-layout.ts'
 import { gatesLedgerProblems } from '../../lib/repo/docs-reference.ts'
 import { WIDE_SUPPRESS_EXT_RE, scanWideSuppressions } from '../../lib/repo/wide-suppress.ts'
 import { missingProbeFields, renderProbeIndex, scanProbeEntries } from '../../lib/shared/probe-index.ts'
-import { ROOT, gates, fail, note, walk, gitOnce, trackedFiles } from '../context.ts'
+import { ROOT, gates, fail, isGateActive, note, walk, gitOnce, trackedFiles } from '../context.ts'
 
 export function runF() {
 // ── secrets-untracked（tracked 清单零敏感/残留物 + 禁建 .claude/ / CLAUDE.md；gitignore 不作用于已跟踪文件）──
-  {
+  if (isGateActive('secrets-untracked')) {
     const gate = 'secrets-untracked'
   const r = gitOnce(['-c', 'core.quotepath=false', 'ls-files'])
   if (r.status !== 0) {
@@ -63,7 +63,7 @@ export function runF() {
 // 只判 tracked 面（git ls-files）：runtime/、research-workspace/ 等 gitignored 运行区不进屋——这正是
 // 用户划的边界（"扣除不进 GIT 的"）。判据本体 = checks/lib/repo/root-layout.ts（纯函数，负控 =
 // tests/checks/repo/root-layout.test.ts）；真入口反证 = gates.e2e 的 root-layout-* 案例。
-  {
+  if (isGateActive('root-layout')) {
     const gate = 'root-layout'
     const r = gitOnce(['-c', 'core.quotepath=false', 'ls-files'])
     if (r.status !== 0) {
@@ -104,7 +104,7 @@ export function runF() {
   // 病根：公开仓库里出现 /Users/<name>/... 这类路径，换机器/换用户就不可解析；历史 notes、
   // _backlog、snapshots、tests/fixtures 是冻结证据，允许保留旧路径。live 面 = 随包内容、当前
   // 文档、脚本、CI、工作区种子——新内容必须环境无关（相对路径 / 环境变量 / 占位符）。
-  {
+  if (isGateActive('host-paths')) {
     const gate = 'host-paths'
   const LIVE_PREFIXES = ['packages/deep-research-pack/', 'docs/', 'checks/', 'tools/', 'probes/', '.github/', '_dist/']
   const LIVE_ROOT = new Set(['README.md', 'AGENTS.md', 'CONTRIBUTING.md', 'SECURITY.md', 'LICENSE'])
@@ -138,7 +138,7 @@ export function runF() {
   // 判据/不证明）；INDEX.generated.md 与目录渲染字节一致；probes/README.md 链接索引。
   // 防空语料：零探针即红（范围收窄 = 门禁静默空转）。反证 = gates.e2e 案例
   // `probe-registry-missing-header`（删一支的「何时跑」→ 红；还原 → 绿）。
-  {
+  if (isGateActive('probe-registry')) {
     const gate = 'probe-registry'
   const dir = join(ROOT, 'probes')
   if (!existsSync(dir)) {
@@ -183,7 +183,7 @@ export function runF() {
   //      契约测试钉住」惯例），一篇声明 N 个事故就要 N 条，不许一条笼统行糊过去。
   // ⚠ 本门禁不证明的：它不制造回归不跑测试，故不证明留证是真的（留证写了但假，本门禁看不出
   //   ——那靠人复现）；它证明"声称守卫具体事故的测试必须交出红法写在旁边的配方"。
-  {
+  if (isGateActive('guard-red-record')) {
     const gate = 'guard-red-record'
   const bugDirs = [join(ROOT, '_backlog', 'bugs'), join(ROOT, '_backlog', '_archived', 'fixed_bugs')]
   const bugCardExists = (n: string): boolean => bugDirs.some(d => existsSync(d) && readdirSync(d).some(f => f.startsWith(`BUG-${n}-`)))
@@ -236,7 +236,7 @@ export function runF() {
   // ── staged-change-pairing（D52）：暂存区里的成对变更 ──
   // 为什么：卡归档与 Note、金标准与重录理由都要求「同一变更」，但这两条此前只是散文。
   // 无暂存（普通 verify / 干净树）= 无对象；pre-commit 才有真对象。
-  {
+  if (isGateActive('staged-change-pairing')) {
     const gate = 'staged-change-pairing'
   // pre-commit 语境会注入 GIT_* 覆盖仓库发现（checks/AGENTS 子进程纪律）：重建环境而不做动态删键。
   const env = Object.fromEntries(
@@ -271,7 +271,7 @@ export function runF() {
   // 放行等于接受一个永不运行的「测试目录」（BUG-207）。规则正本 =
   // checks/lib/repo/test-placement.ts；负控 = tests/checks/repo/test-placement.test.ts +
   // gates.e2e `test-placement-unknown-subtree`（注入 tests/cockpit/misc/… → 点名红）。
-  {
+  if (isGateActive('test-placement')) {
     const gate = 'test-placement'
   const r = gitOnce(['-c', 'core.quotepath=false', 'ls-files', '-s', 'tests'])
   if (r.status !== 0) {
@@ -295,7 +295,7 @@ export function runF() {
   }
 
   // ── gate-ledger-sync（docs/reference/gates-ledger.generated.md 集合与新鲜度 = context.ts gates 数组）──
-  {
+  if (isGateActive('gate-ledger-sync')) {
     const gate = 'gate-ledger-sync'
   for (const problem of gatesLedgerProblems(ROOT, gates)) fail(gate, problem)
 }
@@ -305,7 +305,7 @@ export function runF() {
   // （根/子树 AGENTS.md、00-index、design、guides、evaluation——含仅以反引号/散文指针
   // 提到的，md-links 不检非链接形态）必须在场。成员清单是链的存在性投影，非第二正本；
   // 改链结构时同 diff 更新本清单。
-  {
+  if (isGateActive('entry-chain')) {
     const gate = 'entry-chain'
   const members = [
       'AGENTS.md', 'docs/README.md', 'docs/AGENTS.md', 'docs/architecture.md',
@@ -344,7 +344,7 @@ export function runF() {
   //    实施授权；活跃卡带当前 metadata，归档正文保留不追补；空池合法，制度文件缺席/未跟踪即红（防空）。
   //    2026-11-02 补齐 acceptance-presence 族（`待落地` 的 `结论倾向：现在做`/非空 `## 验收标准`/
   //    `去向`、`修复就绪/修复落地` 的非空 `## 修复判据`、活跃研究题名页状态/结论）。──
-  {
+  if (isGateActive('backlog-liveness')) {
     const gate = 'backlog-liveness'
   const r = spawnSync('git', ['ls-files', '-z', '_backlog/'], { cwd: ROOT, encoding: 'utf8' })
   if (r.status !== 0) fail(gate, 'git ls-files failed for backlog; cannot establish tracked scope')
@@ -360,7 +360,7 @@ export function runF() {
   //    run-kickoff / boot-run——连接方跟着通道走不是独占认领），豁免；注释行的用法示例
   //    （`// 用法：… [--port 3101]`）不是声明，不认领。防空语料：0 个声明被检查即红
   //    （检测回归 = 门禁静默空转）。──
-  {
+  if (isGateActive('port-exclusive')) {
     const gate = 'port-exclusive'
   const ls = spawnSync('git', ['-c', 'core.quotepath=false', 'ls-files', 'checks', 'probes', 'tools'], { cwd: ROOT, encoding: 'utf8' })
   if (ls.status !== 0) fail(gate, `git ls-files 不可用（${ls.stderr.slice(0, 120)}）——覆盖面依赖仓库态，fail-loud`)
@@ -397,7 +397,7 @@ export function runF() {
   //    L0：fresh clone 未 source env.sh = 提交零门禁，红 commit 溜进历史有 postmortem 前科
   //    （毕业漂移复盘）——verify 是收尾必跑命令，在此 fail-loud 让"门禁没激活"在第一次
   //    手跑 verify 时就现形，修正入口直接给出。GIT_* 剥离（checks/AGENTS 子进程纪律）。──
-  {
+  if (isGateActive('hooks-active')) {
     const gate = 'hooks-active'
   const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')))
   const r = spawnSync('git', ['config', 'core.hooksPath'], { cwd: ROOT, encoding: 'utf8', env })
@@ -410,7 +410,7 @@ export function runF() {
   // 同形点 = profile 名、安装源、roster 写入者、版本门、profile 用户层零写入；差异清单的载体 =
   // tools/README 的 parity 表。反证：把 run-driver 默认 profile 改回 research → 红；把 MCP 行写回
   // profile patch（cat >> … cordis.patch.yml）→ 红；把团队层版本改回读包清单 → 红。
-  {
+  if (isGateActive('dev-parity')) {
     const gate = 'dev-parity'
   const bootPath = join(ROOT, 'tools', 'channel', 'boot-run-body.sh')
   const wrapperPath = join(ROOT, 'tools', 'channel', 'boot-run.sh')
@@ -470,7 +470,7 @@ export function runF() {
   // 命令归一（env 前缀、sudo/env/time、`&&` 链、`./`、heredoc body、四空格缩进、`run: >-` 折叠块）全在
   // 枚举器里；本门禁只消费 token。命令形态台账（COMMAND_FORMS）与 gates.e2e 案例双向对账
   // （tests/checks/shared/doc-surface-shapes.test.ts）——补一种写法不再需要改这里。
-  {
+  if (isGateActive('call-surface')) {
     const gate = 'call-surface'
   const EXTS = ['.md', '.mjs', '.sh', '.cjs', '.ts', '.json', '.yml', '.yaml']
   const resolvable = (p: string, rel: string): boolean => {
@@ -511,21 +511,24 @@ export function runF() {
     if (probe < 20) fail(gate, `防空语料：只解析到 ${probe} 条探针头注命令（过少 = 扫描面被收窄）`)
   let ci = 0
   const wfs = trackedFiles({ gate, glob: '.github/workflows/*.yml', emptyMsg: '防空语料：未扫到 CI 工作流' })
-  if (wfs) for (const { rel, text } of wfs) {
+  const actions = trackedFiles({ gate, glob: '.github/actions/*/*.yml', emptyMsg: '防空语料：未扫到 composite actions' })
+  for (const list of [wfs, actions]) {
+    if (list) for (const { rel, text } of list) {
       for (const token of scanCiCommands(text)) {
         for (const p of token.paths ?? []) {
           ci++
-        if (!resolvable(p, rel)) fail(gate, `${rel}:${token.line} run: 指向不存在的路径 ${p}——CI 只在真跑时炸，且可能数天后`)
-      }
+          if (!resolvable(p, rel)) fail(gate, `${rel}:${token.line} run: 指向不存在的路径 ${p}——CI 只在真跑时炸，且可能数天后`)
+        }
       }
     }
-    if (ci < 15) fail(gate, `防空语料：只解析到 ${ci} 条 CI run 路径（过少 = 扫描面被收窄）`)
+  }
+  if (ci < 15) fail(gate, `防空语料：只解析到 ${ci} 条 CI run 路径（过少 = 扫描面被收窄）`)
 }
 
   // ── no-wide-suppress（零文件级/宽抑制注释：禁 /* eslint-disable / /* oxlint-disable / @ts-nocheck / @ts-ignore —— R0）──
   // 为什么：文件级禁用或无规则抑制会悄无声息废掉整页静检；极少数必须豁免场景只允许具名规则的 next-line/line 注释。
   // 核心 = checks/lib/repo/wide-suppress.ts（仅扫真实 JS/TS 词法注释，不误咬字符串/正则）；防空语料 = 零源文件即红。
-  {
+  if (isGateActive('no-wide-suppress')) {
     const gate = 'no-wide-suppress'
   const files = trackedFiles({
       gate,

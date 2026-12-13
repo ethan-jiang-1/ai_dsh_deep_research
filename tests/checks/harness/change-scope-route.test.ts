@@ -87,12 +87,21 @@ test('change-scope-route: checks/tools 改动带回门禁与脚本守卫，跳�
   assert.ok(!plan.testPatterns.includes('tests/checks/repo/scripts-typecheck.test.ts'))
 })
 
-test('change-scope-route: 改根规则集配置必须路由 lint-rule-fingerprint（改规则集的代价在 pre-commit 就现形）', () => {
+test('change-scope-route: 改根规则集配置必须路由 lint-rule-fingerprint（不误拉 md-links）；改 CI 工作流只路由 CI 契约与 call-surface', () => {
   for (const file of ['.oxlintrc.json', '.oxlintrc.staged.json']) {
     const plan = planOf([file])
     assert.ok(plan.verifyGates.includes('pack-lint'), `${file}: 必须仍路由 pack-lint`)
     assert.ok(plan.verifyGates.includes('lint-rule-fingerprint'), `${file}: 规则集改动必须路由指纹门禁（否则放宽规则只在 CI 才现形）`)
+    assert.ok(!plan.verifyGates.includes('md-links'), `${file}: 规则集改动不应误拉 DOC_GATES（md-links）`)
     assert.ok(plan.testPatterns.includes('tests/checks/repo/lint-rule-fingerprint.test.ts'), `${file}: 必须带上指纹核的直测`)
+  }
+  for (const ciFile of ['.github/workflows/ci.yml', '.github/actions/setup-vendor/action.yml']) {
+    const ciPlan = planOf([ciFile])
+    assert.ok(ciPlan.verifyGates.includes('call-surface'), `${ciFile}: 必须路由 call-surface`)
+    assert.ok(!ciPlan.verifyGates.includes('md-links'), `${ciFile}: 不应误拉 DOC_GATES`)
+    assert.ok(!ciPlan.verifyGates.includes('pack-lint'), `${ciFile}: 不应误拉 pack-lint`)
+    assert.ok(ciPlan.testPatterns.includes('tests/checks/test-infra/ci-workflow.test.ts'))
+    assert.ok(ciPlan.testPatterns.includes('tests/checks/test-infra/model-workflow.test.ts'))
   }
 })
 
@@ -116,6 +125,9 @@ test('change-scope-route: 空暂存区或未知路径回退仍保有完整 BASE_
 
   const evalPlan = planOf(['tests/fixtures/agent-eval/cases.json'])
   assert.ok(evalPlan.testPatterns.includes('tests/run/probes/agent-eval.spec.ts'))
+
+  const vendorFixPlan = planOf(['tests/fixtures/vendor-artifacts/ok/vendor/dsh/apps/web/dist/index.html'])
+  assert.ok(vendorFixPlan.testPatterns.includes('tests/run/harness/vendor-artifacts.spec.ts'))
 })
 
 test('change-scope-route: tests/vendor/** 不进 spec 车道（平面不同：它跑根 tsconfig，由 test:vendor 拥有）', () => {

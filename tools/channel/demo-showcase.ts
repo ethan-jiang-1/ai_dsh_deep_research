@@ -11,11 +11,12 @@
 import { spawn } from 'node:child_process'
 import type { ChildProcess } from 'node:child_process'
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
-import { createServer } from 'node:net'
 import { dirname, extname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import * as zlib from 'node:zlib'
 import { isRecord } from '../../checks/lib/shared/unknown-readers.ts'
+import { pickFreePort } from '../../checks/lib/harness/port-reclaim.ts'
+import { bootOnFreePort } from '../../checks/lib/shared/boot-port.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const TEXT_EXTS = new Set(['.md', '.json', '.jsonl', '.yml', '.yaml', '.txt', '.js', '.mjs', '.ts'])
@@ -92,22 +93,6 @@ function copyTree(src: string, dst: string, replacements: Record<string, string>
       writeFileSync(to, readFileSync(from))
     }
   }
-}
-
-/**
- * 读取空闲端口。
- */
-function pickFreePort(): Promise<number> {
-  return new Promise((resolvePort, rejectPort) => {
-    const srv = createServer()
-    srv.unref()
-    srv.on('error', rejectPort)
-    srv.listen(0, '127.0.0.1', () => {
-      const addr = srv.address()
-      const port = typeof addr === 'object' && addr !== null ? addr.port : 0
-      srv.close(() => { resolvePort(port) })
-    })
-  })
 }
 
 /**
@@ -278,7 +263,6 @@ async function main() {
     process.exit(2)
   }
 
-  const port = opts.port ?? await pickFreePort()
   const mat = materializeShowcase(opts.fixturePath)
 
   const env: NodeJS.ProcessEnv = Object.fromEntries(
@@ -286,18 +270,44 @@ async function main() {
       .filter(([key]) => !KEY_ENVS.includes(key)),
   )
 
-  const child = spawn(
-    process.execPath,
-    ['--import', 'tsx/esm', bin, '--profile', 'web', '--patch', mat.overlayPath, '--', '--port', String(port), '--no-open'],
-    { cwd: ROOT, env, stdio: ['ignore', 'pipe', 'pipe'], detached: true },
-  )
-
-  const cleanup = (): void => { killGroup(child) }
+  let activeChild: ChildProcess | null = null
+  const cleanup = (): void => {
+    if (activeChild !== null) {
+      killGroup(activeChild)
+      activeChild = null
+    }
+  }
   process.on('SIGINT', () => { cleanup(); process.exit(0) })
   process.on('SIGTERM', () => { cleanup(); process.exit(0) })
 
   try {
-    const token = await waitBanner(child, port)
+    const booted = await bootOnFreePort({
+      explicitPort: opts.port,
+      pick: pickFreePort,
+      attempts: 3,
+      onRetry: (info) => {
+        console.error(`demo-showcase: 端口 ${info.port} 被抢占（${info.attempt}/${info.attempts}），重选空闲端口`)
+      },
+      boot: async (candidate) => {
+        const spawned = spawn(
+          process.execPath,
+          ['--import', 'tsx/esm', bin, '--profile', 'web', '--patch', mat.overlayPath, '--', '--port', String(candidate), '--no-open'],
+          { cwd: ROOT, env, stdio: ['ignore', 'pipe', 'pipe'], detached: true },
+        )
+        activeChild = spawned
+        try {
+          const token = await waitBanner(spawned, candidate)
+          return { child: spawned, token }
+        } catch (error) {
+          killGroup(spawned)
+          if (activeChild === spawned) activeChild = null
+          throw error
+        }
+      },
+    })
+    const port = booted.port
+    const child = booted.value.child
+    const token = booted.value.token
     const base = `http://127.0.0.1:${port}`
     const url = `${base}/?token=${token}`
     const { workspaceId } = await bootstrapWorkspace(base, token, mat.workspace, mat.sessionIds)

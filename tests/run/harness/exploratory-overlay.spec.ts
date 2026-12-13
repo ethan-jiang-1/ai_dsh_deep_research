@@ -120,6 +120,110 @@ test('buildExploratoryOverlay：基于真实 research.overlay.yml 精确剥离 l
   )
 })
 
+test('runExploratoryLifecycle：portAttempts > 1 时遇 EADDRINUSE 自动重选空闲端口并清理最终端口', async () => {
+  const trace: string[] = []
+  const ports = [42001, 42002]
+  const retries: Array<{ port: number; attempt: number; attempts: number }> = []
+  const result = await runExploratoryLifecycle(
+    {
+      portAttempts: 3,
+      onPortRetry: (info) => { retries.push(info) },
+      pickPort: async () => {
+        const p = ports.shift() ?? 42009
+        trace.push(`pick:${p}`)
+        return p
+      },
+      bootServer: async (port) => {
+        trace.push(`boot:${port}`)
+        if (port === 42001) throw new Error('listen EADDRINUSE: address already in use')
+        return { base: `http://127.0.0.1:${port}` }
+      },
+      launchBrowser: async (srv) => { trace.push(`launch:${srv.base}`); return { browser: { id: 'b' }, ctx: { port: 42002 } } },
+      closeBrowser: async () => { trace.push('closeBrowser') },
+      stopServer: async () => { trace.push('stopServer') },
+      reclaimPort: async (port) => { trace.push(`reclaim:${port}`) },
+    },
+    async (ctx) => { trace.push(`fn:${ctx.port}`); return 'recovered' },
+  )
+  assert.equal(result, 'recovered')
+  assert.deepEqual(retries, [{ port: 42001, attempt: 1, attempts: 3 }])
+  assert.deepEqual(trace, ['pick:42001', 'boot:42001', 'pick:42002', 'boot:42002', 'launch:http://127.0.0.1:42002', 'fn:42002', 'closeBrowser', 'stopServer', 'reclaim:42002'])
+
+  // 负控 1：全部重试均 EADDRINUSE → 不得调用 reclaimPort（防止误杀占用该端口的并发宿主）
+  {
+    const reclaimCalls: number[] = []
+    const portsExhausted = [42101, 42102, 42103]
+    await assert.rejects(
+      runExploratoryLifecycle(
+        {
+          portAttempts: 3,
+          pickPort: async () => portsExhausted.shift() ?? 42199,
+          bootServer: async () => { throw new Error('listen EADDRINUSE: address already in use') },
+          launchBrowser: async () => { throw new Error('unreachable') },
+          closeBrowser: async () => {},
+          stopServer: async () => {},
+          reclaimPort: async (port) => { reclaimCalls.push(port) },
+        },
+        async () => 'never',
+      ),
+      /EADDRINUSE/,
+    )
+    assert.deepEqual(reclaimCalls, [], 'EADDRINUSE 耗尽时不得对竞争者持有的端口调用 reclaimPort')
+  }
+
+  // 负控 2：首轮 EADDRINUSE 后二轮 pickPort 抛错 → 不得回收首轮竞争者端口
+  {
+    const reclaimCalls: number[] = []
+    let picks = 0
+    await assert.rejects(
+      runExploratoryLifecycle(
+        {
+          portAttempts: 3,
+          pickPort: async () => {
+            picks += 1
+            if (picks === 1) return 42201
+            throw new Error('no more free ports')
+          },
+          bootServer: async () => { throw new Error('listen EADDRINUSE: address already in use') },
+          launchBrowser: async () => { throw new Error('unreachable') },
+          closeBrowser: async () => {},
+          stopServer: async () => {},
+          reclaimPort: async (port) => { reclaimCalls.push(port) },
+        },
+        async () => 'never',
+      ),
+      /no more free ports/,
+    )
+    assert.deepEqual(reclaimCalls, [], 'EADDRINUSE 后 pickPort 失败时不得回收未成功接管的端口')
+  }
+
+  // 对照：非 EADDRINUSE（如启动超时）不重选且仍须调用 reclaimPort 回收自身半启子进程
+  {
+    const reclaimCalls: number[] = []
+    const bootCalls: number[] = []
+    await assert.rejects(
+      runExploratoryLifecycle(
+        {
+          portAttempts: 3,
+          pickPort: async () => 42301,
+          bootServer: async (port) => {
+            bootCalls.push(port)
+            throw new Error('boot timeout')
+          },
+          launchBrowser: async () => { throw new Error('unreachable') },
+          closeBrowser: async () => {},
+          stopServer: async () => {},
+          reclaimPort: async (port) => { reclaimCalls.push(port) },
+        },
+        async () => 'never',
+      ),
+      /boot timeout/,
+    )
+    assert.deepEqual(bootCalls, [42301])
+    assert.deepEqual(reclaimCalls, [42301])
+  }
+})
+
 test('runExploratoryLifecycle：正常路径与四类异常路径下 100% 按序清理资源且不吞主错误', async () => {
   // 1) 正常路径
   {

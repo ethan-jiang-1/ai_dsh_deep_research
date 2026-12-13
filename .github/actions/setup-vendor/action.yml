@@ -1,0 +1,70 @@
+name: setup-vendor
+description: Install pnpm/Node dependencies, restore or build vendor/dsh artifacts, and verify integrity unconditionally.
+
+inputs:
+  install-zstd:
+    description: Install zstd via apt-get (for snapshot-replay runner).
+    required: false
+    default: 'false'
+  prepare-replay-workspace:
+    description: Create empty gitignored research-workspace/ before verify/test/replay.
+    required: false
+    default: 'false'
+
+runs:
+  using: composite
+  steps:
+    - name: Set up pnpm
+      uses: pnpm/action-setup@v6
+      with:
+        version: 11.7.0
+        run_install: false
+
+    - name: Set up Node
+      uses: actions/setup-node@v5
+      with:
+        node-version: 24
+        cache: pnpm
+
+    - name: Install
+      shell: bash
+      run: pnpm install --frozen-lockfile
+
+    - name: Install zstd
+      if: inputs.install-zstd == 'true'
+      shell: bash
+      run: sudo apt-get update && sudo apt-get install -y zstd
+
+    # replay 场景声明 `workspace: research-workspace`（仓内相对路径）；整树 gitignored，clean clone 必须建空目录。
+    - name: Prepare replay workspace
+      if: inputs.prepare-replay-workspace == 'true'
+      shell: bash
+      run: mkdir -p research-workspace
+
+    - name: Read vendor pin
+      id: pin
+      shell: bash
+      run: echo "sha=$(git rev-parse HEAD:vendor/dsh)" >> "$GITHUB_OUTPUT"
+
+    - name: Cache vendor build (pin + arch + build scripts)
+      id: vendor-cache
+      uses: actions/cache@v4
+      with:
+        path: |
+          vendor/dsh/packages/*/*/lib
+          vendor/dsh/vendor/*/lib
+          vendor/dsh/apps/*/lib
+          vendor/dsh/apps/web/dist
+          vendor/dsh/native/system/packages/*/bin
+          vendor/dsh/native/system/packages/*/lib
+        key: ${{ runner.os }}-${{ runner.arch }}-vendor-v5-${{ steps.pin.outputs.sha }}-${{ hashFiles('tools/build/vendor-build.sh', 'tools/build/vendor-host-bundle.config.ts', 'tools/build/vendor-typert-emit.ts') }}
+
+    - name: Build vendor (pin tree)
+      if: steps.vendor-cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: bash tools/build/vendor-build.sh
+
+    # 缓存命中与现建同检：防缓存遗漏或版本漂移把环境缺件拖进下游测试伪装成质量结论。
+    - name: Verify vendor artifacts (post-restore & post-build)
+      shell: bash
+      run: node checks/lib/harness/vendor-artifacts.ts

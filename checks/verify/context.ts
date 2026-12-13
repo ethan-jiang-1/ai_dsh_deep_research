@@ -54,9 +54,8 @@ export const VENDOR_TAG = 'dsh-v0.2.2-rc.5'
 
 // `--only=<gate[,gate]>`：只判指定门禁（输出与退出码都只看它们）。为什么需要——门禁全量
 // 一格到底，改一道要么全跑、要么盲改；有了它，改门禁的循环 = `node checks/verify/verify.ts
-// --only=<名>`，不必读 1800 行也不必等无关门禁的输出（2026-10-27 卫生轮）。**不改变判据**：
-// 其余门禁照常执行（读文件、无副作用），只是失败不计入、汇总不打印——所以它省的是噪声与
-// 注意力，不是时间；想跑全量就省略该参数。
+// --only=<名>`，不必读 1800 行也不必等无关门禁的输出（2026-10-27 卫生轮）。配合 `isGateActive`
+// 在域内精准短路，同步跳过无关门禁扫描与 `oxlint` 耗时；想跑全量就省略该参数。
 export let only: Set<string> | null = null
 export const failures: string[] = []
 export const notes: string[] = []
@@ -67,21 +66,40 @@ export function configureOnly(names: string[]): void {
 }
 /** 当前 --only 集合（null = 全量）；入口汇总用。 */
 export function activeOnly(): Set<string> | null { return only }
+/** 判断单个门禁在当前 `--only` 下是否需要执行（域内精准短路，避免 `--only=root-layout` 仍全域跑完）。 */
+export function isGateActive(gate: string): boolean { return only === null || only.has(gate) }
 export const fail = (gate: string, msg: string): void => { if (only === null || only.has(gate)) failures.push(`[${gate}] ${msg}`) };
 export const note = (gate: string, msg: string): void => { if (only === null || only.has(gate)) notes.push(`[${gate}] ${msg}`) };
 
-export function walk(dir: string, out: string[] = []): string[] {
+const textCache = new Map<string, string>()
+/** 进程内读盘缓存（`trackedFiles` 与 A 域 Markdown 读共享，避免同一轮多次 `readFileSync` 重复读盘）。 */
+export function readTextCached(absPath: string): string {
+  const cached = textCache.get(absPath)
+  if (cached !== undefined) return cached
+  const text = readFileSync(absPath, 'utf8')
+  textCache.set(absPath, text)
+  return text
+}
+
+const DEFAULT_WALK_SKIP = new Set(['.git', 'node_modules', '.DS_Store'])
+const ALL_FILES_SKIP = new Set(['.git', 'node_modules', '.DS_Store', 'runtime', '.pnpm-store', 'research-workspace', 'vendor'])
+
+function walkWithSkip(dir: string, skipDirs: ReadonlySet<string>, out: string[] = []): string[] {
   for (const ent of readdirSync(dir, { withFileTypes: true })) {
-    if (ent.name === '.git' || ent.name === 'node_modules' || ent.name === '.DS_Store') continue
+    if (skipDirs.has(ent.name)) continue
     const p = join(dir, ent.name)
-    if (ent.isDirectory()) walk(p, out)
+    if (ent.isDirectory()) walkWithSkip(p, skipDirs, out)
     else out.push(p)
   }
   return out
 }
+
+export function walk(dir: string, out: string[] = []): string[] {
+  return walkWithSkip(dir, DEFAULT_WALK_SKIP, out)
+}
 let allFilesCache: string[] | null = null
-/** 全树懒扫描（只有 align-ledger 的 globAbsent 需要；role-list-sync 走 walkMany 的定向扫描）。 */
-export function allFiles(): string[] { return allFilesCache ??= walk(ROOT) }
+/** 全树懒扫描（只有 align-ledger 的 globAbsent 需要；跳过 runtime/.pnpm-store/research-workspace/vendor 避免 10w+ 运行态文件拖拽）。 */
+export function allFiles(): string[] { return allFilesCache ??= walkWithSkip(ROOT, ALL_FILES_SKIP) }
 /** 定向扫描多个根（只走该根，不下潜到全仓运行区）。 */
 export function walkMany(dirs: readonly string[]): string[] { const out: string[] = []; for (const dir of dirs) { if (existsSync(dir)) walk(dir, out) } return out }
 
@@ -150,7 +168,7 @@ export function trackedFiles({ gate, glob, exclude, emptyMsg }: TrackedFilesOpti
     if (!existsSync(f)) { fail(gate, `tracked 文件 ${rel} 盘上缺席——迁移/清扫残留态（git rm --cached 或恢复文件），fail-loud`); continue }
     if (statSync(f).isDirectory()) continue // 目录型 symlink 非文本面，跳过读盘
     let text: string
-    try { text = readFileSync(f, 'utf8') } catch (e) {
+    try { text = readTextCached(f) } catch (e) {
       const reason = e instanceof Error && 'code' in e && typeof e.code === 'string' && e.code !== '' ? e.code : String(e instanceof Error ? e.message : e)
       fail(gate, `tracked 文件 ${rel} 不可读（${reason}）——fail-loud`)
       continue

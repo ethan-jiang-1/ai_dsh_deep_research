@@ -52,6 +52,11 @@ test('on: 键集合解析：额外事件（含 pull_request_target）与空映�
 test('model-smoke：分支限定在 master，且 fork PR 在 job 级条件跳过（skip 可见，不是绿）', () => {
   assert.match(TEXT, /^ {2}push:\n {4}branches: \[master\]$/m, 'push 必须限定 master（不许任意分支触发真模型）')
   assert.match(TEXT, /^ {2}pull_request:\n {4}branches: \[master\]$/m, 'pull_request 必须限定 master')
+  assert.match(TEXT, / {2}push:\n {4}branches: \[master\]\n {4}paths:\n/m, 'push 必须配置 paths 过滤以跳过纯文档提交')
+  assert.match(TEXT, / {2}pull_request:\n {4}branches: \[master\]\n {4}paths:\n/m, 'pull_request 必须配置 paths 过滤')
+  assert.match(TEXT, /cancel-in-progress:\s*\$\{\{\s*github\.event_name == 'pull_request'\s*\}\}/,
+    'model-smoke 只允许取消 PR 排队（不得取消 master push）')
+  assert.match(TEXT, /uses:\s*\.\/\.github\/actions\/setup-vendor\b/, 'model-smoke 必须复用 setup-vendor 缓存')
   assert.match(TEXT, /head\.repo\.fork == false/,
     'fork PR 必须在 job 级按 head.repo.fork 条件跳过——没有授权 secret 的事件不许跑')
 })

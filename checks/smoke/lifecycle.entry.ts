@@ -29,6 +29,7 @@ import { peerNamesOf } from '../lib/harness/clean-room-policy.ts'
 import { insertedRowIdsOf, packSpecifiersOf } from '../lib/repo/shipped-surface.ts'
 import { isRecord } from '../lib/shared/unknown-readers.ts'
 import { createSmokeChecks } from '../lib/harness/smoke-checks.ts'
+import { requireVendorArtifacts } from '../lib/harness/vendor-artifacts.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const PACK = join(ROOT, 'packages', 'deep-research-pack')
@@ -96,6 +97,7 @@ const EXPECTED_ROWS = insertedRowIdsOf(PACK_YAMLS)
 const globalDsh = process.argv.includes('--global-dsh')
 const dsh = process.env.DSH_BIN ?? (globalDsh ? 'dsh' : pinnedDshBin(ROOT))
 if (dsh === null) { console.error('lifecycle.entry: NOT-RUN — vendor 钉版 dsh 缺席（vendor/dsh 未初始化）；或用 --global-dsh / DSH_BIN 显式指定'); process.exit(2) }
+if (!globalDsh && !process.env.DSH_BIN) requireVendorArtifacts(ROOT)
 const { check, finish } = createSmokeChecks({ label: 'lifecycle.entry', order: 'name-first' })
 const notRun = (reason: string): never => { console.error(`lifecycle.entry: NOT-RUN — ${reason}`); process.exit(2) }
 const tail = (r: { stdout?: string | null; stderr?: string | null }): string => `${r.stdout ?? ''}${r.stderr ?? ''}`.trim().split('\n').slice(-6).join('\n')

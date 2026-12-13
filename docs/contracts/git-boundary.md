@@ -31,7 +31,7 @@
 
 ## 必须进 git
 
-- 源码、构建配置、`pnpm-lock.yaml`、`package.json`、`.npmrc`、`.gitattributes`、`.editorconfig`
+- 源码、构建配置、`pnpm-lock.yaml`、`package.json`、`.gitattributes`、`.editorconfig`
 - `packages/deep-research-pack/` 的 presets、skills、`content/`、`cordis.patch.yml`、doctor
 - `docs/`、`notes/`、`_backlog/`、`.agents/skills/`、`AGENTS.md`、README/CONTRIBUTING/SECURITY
 - `checks/` 门禁、冒烟、生成器；`probes/` 探针；`tests/` keyless 回归与 fixtures
@@ -46,7 +46,7 @@
   理由与输掉的方案 = [workspace-placeholder Note](../../notes/implemented/process/2026-12-05-workspace-placeholder.md)）：
   `<workspace>/drt_*`、`archive/`、`_abandoned/`、`method-library.md`、`drafts/`
   （用户数据/本机真值，无版本史；pack 侧只有格式正本；旧「开发证据」草稿仍在 git 历史可考）
-- 依赖/构建：`node_modules/`、`.pnpm-store/`、`packages/deep-research-pack/lib/`、`*.tgz`
+- 依赖/构建：`node_modules/`、`.pnpm-store/`、`packages/deep-research-pack/lib/`、`*.tgz`（pnpm 11 配置统一住 `pnpm-workspace.yaml`，不保留根 `.npmrc`；详见 [研发流程尾部治理 Note](../../notes/implemented/process/2026-12-13-ci-gate-harness-sweep.md)）
 - 临时/缓存/日志：`*.log`、`*.tmp`、`.tmp*/`、`_tmp/`、`_cache/`、`coverage/`
 - OS/编辑器/本机：`.DS_Store`、`Thumbs.db`、`Desktop.ini`、`.idea/`、`.vscode/`、`.cursor/`、`*.local`、`*.swp`（且本仓不用 Claude Code，禁建 `.claude/` 或 `CLAUDE.md`）
 - 本机参考仓与绝对路径：`/Users/<name>/...`、`/home/<name>/...`、`C:\Users\<name>\...`

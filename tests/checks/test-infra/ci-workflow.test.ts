@@ -253,33 +253,42 @@ function extractVendorCaches(ymlText: string): Array<{ key: string; paths: strin
   return caches
 }
 
-test('CI vendor 缓存键路径一致性：共享同一 vendor cache key 的工作流必须缓存完全一致的产物集合', () => {
+test('CI vendor 缓存键路径与后置完整性校验：单一 composite action 覆盖全部工作流（含 native/lib、arch/脚本哈希与无条件检验）', () => {
+  const actionPath = join(ROOT, '.github', 'actions', 'setup-vendor', 'action.yml')
+  const actionText = readFileSync(actionPath, 'utf8')
+  const actionCaches = extractVendorCaches(actionText)
+  assert.equal(actionCaches.length, 1, `setup-vendor/action.yml 应只含 1 处 vendor cache，实际：${actionCaches.length}`)
+  const cache = actionCaches[0]
+  assert.ok(cache !== undefined)
+  for (const requiredPath of [
+    'vendor/dsh/vendor/*/lib',
+    'vendor/dsh/apps/*/lib',
+    'vendor/dsh/native/system/packages/*/bin',
+    'vendor/dsh/native/system/packages/*/lib',
+  ]) {
+    assert.ok(cache.paths.includes(requiredPath), `setup-vendor vendor 缓存缺少 ${requiredPath}`)
+  }
+  assert.match(cache.key, /runner\.arch/, 'vendor 缓存键必须包含 runner.arch')
+  assert.match(cache.key, /hashFiles\(/, 'vendor 缓存键必须包含构建脚本 hashFiles')
+
+  const verifyStep = actionText.match(/- name: Verify vendor artifacts[\s\S]*?(?=\n {4}- |\n$|$)/)?.[0] ?? ''
+  assert.match(verifyStep, /node checks\/lib\/harness\/vendor-artifacts\.ts/, 'setup-vendor 必须包含产物终验步骤')
+  assert.doesNotMatch(verifyStep, /\n\s*if:/, 'Verify vendor artifacts 必须无条件执行（缓存命中时也要校验）')
+
   const workflowsDir = join(ROOT, '.github', 'workflows')
   const files = readdirSync(workflowsDir).filter(f => f.endsWith('.yml')).sort()
-  const byKey = new Map<string, Array<{ file: string; paths: string[] }>>()
-  let totalVendorCaches = 0
+  let setupActionRefs = 0
+  const workflowsUsingSetupAction = new Set<string>()
   for (const file of files) {
     const text = readFileSync(join(workflowsDir, file), 'utf8')
-    for (const entry of extractVendorCaches(text)) {
-      totalVendorCaches += 1
-      assert.ok(entry.paths.includes('vendor/dsh/vendor/*/lib'), `${file} vendor 缓存缺少 vendor/dsh/vendor/*/lib`)
-      assert.ok(entry.paths.includes('vendor/dsh/apps/*/lib'), `${file} vendor 缓存缺少 vendor/dsh/apps/*/lib`)
-      const list = byKey.get(entry.key) ?? []
-      list.push({ file, paths: entry.paths })
-      byKey.set(entry.key, list)
-    }
+    const rawCaches = extractVendorCaches(text)
+    assert.equal(rawCaches.length, 0, `${file} 不应再重复内联 vendor actions/cache 块，必须收口到 setup-vendor`)
+    const matches = [...text.matchAll(/uses:\s*\.\/\.github\/actions\/setup-vendor\b/g)]
+    if (matches.length > 0) workflowsUsingSetupAction.add(file)
+    setupActionRefs += matches.length
   }
-  assert.ok(totalVendorCaches >= 4, `防空语料：只扫描到 ${totalVendorCaches} 处 vendor 缓存块（预期 >= 4）`)
-  for (const [key, entries] of byKey) {
-    const first = entries[0]
-    assert.ok(first !== undefined)
-    const baseline = JSON.stringify(first.paths)
-    for (const item of entries.slice(1)) {
-      assert.equal(
-        JSON.stringify(item.paths),
-        baseline,
-        `共享缓存键 ${key} 的路径集漂移：${first.file} vs ${item.file}`,
-      )
-    }
+  for (const expectedWorkflow of ['ci.yml', 'client-ui.yml', 'model-smoke.yml', 'nightly.yml']) {
+    assert.ok(workflowsUsingSetupAction.has(expectedWorkflow), `${expectedWorkflow} 必须使用 ./.github/actions/setup-vendor`)
   }
+  assert.ok(setupActionRefs >= 7, `防空语料：只扫描到 ${setupActionRefs} 处 setup-vendor 引用（预期 >= 7）`)
 })

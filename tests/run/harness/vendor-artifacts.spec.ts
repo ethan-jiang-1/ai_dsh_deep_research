@@ -5,10 +5,17 @@
 // （它没有 vendor/ 子树——不为此造假目录）。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { cpSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { assertVendorArtifacts, ARTIFACT_REMEDY, REPRESENTATIVE_ARTIFACTS, defaultRoot } from '../../../checks/lib/harness/vendor-artifacts.ts'
+import {
+  assertVendorArtifacts,
+  ARTIFACT_REMEDY,
+  REPRESENTATIVE_ARTIFACTS,
+  defaultRoot,
+  nativeHostAddonArtifact,
+} from '../../../checks/lib/harness/vendor-artifacts.ts'
 
 const FIX = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'fixtures', 'vendor-artifacts')
 
@@ -33,10 +40,61 @@ test('缺 typert 面 → 红（另一种失败面：构造只含 client bundle �
   assert.ok(r.missing.includes('packages/client/ui-sidebar-right/lib/client.js'))
 })
 
-test('vendor 树整个缺席（未构建的新 clone 边界形态）→ 红不崩，全量代表产物报缺', () => {
-  const r = assertVendorArtifacts(FIX)
+test('vendor 树整个缺席（未构建的新 clone 边界形态）→ 红不崩，全量代表产物 + 宿主 native addon 报缺', () => {
+  const r = assertVendorArtifacts(FIX, { platform: 'darwin', arch: 'arm64' })
   assert.equal(r.ok, false)
-  assert.equal(r.missing.length, REPRESENTATIVE_ARTIFACTS.length)
+  assert.equal(r.missing.length, REPRESENTATIVE_ARTIFACTS.length + 1)
+})
+
+function withOkCopy(fn: (root: string) => void): void {
+  const tmp = mkdtempSync(join(tmpdir(), 'vendor-artifacts-spec-'))
+  try {
+    cpSync(join(FIX, 'ok'), tmp, { recursive: true })
+    fn(tmp)
+  } finally {
+    rmSync(tmp, { recursive: true, force: true })
+  }
+}
+
+for (const rel of [
+  'native/system/packages/entry/lib/flock.js',
+  'native/system/packages/entry/lib/index.js',
+  'apps/web/dist/index.html',
+  'apps/cli/lib/profile-boot.js',
+  'vendor/cordis/lib/index.js',
+]) {
+  test(`逐项负控：缺 ${rel} → 具名报缺`, () => {
+    withOkCopy((root) => {
+      rmSync(join(root, 'vendor/dsh', rel))
+      const r = assertVendorArtifacts(root, { platform: 'darwin', arch: 'arm64' })
+      assert.equal(r.ok, false)
+      assert.deepEqual(r.missing, [rel])
+    })
+  })
+}
+
+test('nativeHostAddonArtifact：darwin/linux(glibc|musl) 与不支持平台分流精确', () => {
+  assert.equal(nativeHostAddonArtifact({ platform: 'darwin', arch: 'arm64' })?.rel, 'native/system/packages/darwin-arm64/bin/system.node')
+  assert.equal(nativeHostAddonArtifact({ platform: 'linux', arch: 'x64', libc: 'glibc' })?.rel, 'native/system/packages/linux-x64/bin/glibc/system.node')
+  assert.equal(nativeHostAddonArtifact({ platform: 'linux', arch: 'x64', libc: 'musl' })?.rel, 'native/system/packages/linux-x64/bin/musl/system.node')
+  assert.equal(nativeHostAddonArtifact({ platform: 'win32', arch: 'x64' }), null)
+})
+
+test('逐项负控：缺当前宿主平台 native system.node → 具名报缺；win32 无 native 产物要求时 ok', () => {
+  withOkCopy((root) => {
+    rmSync(join(root, 'vendor/dsh/native/system/packages/darwin-arm64/bin/system.node'))
+    const rDarwin = assertVendorArtifacts(root, { platform: 'darwin', arch: 'arm64' })
+    assert.equal(rDarwin.ok, false)
+    assert.deepEqual(rDarwin.missing, ['native/system/packages/darwin-arm64/bin/system.node'])
+
+    rmSync(join(root, 'vendor/dsh/native/system/packages/linux-x64/bin/glibc/system.node'))
+    const rLinux = assertVendorArtifacts(root, { platform: 'linux', arch: 'x64', libc: 'glibc' })
+    assert.equal(rLinux.ok, false)
+    assert.deepEqual(rLinux.missing, ['native/system/packages/linux-x64/bin/glibc/system.node'])
+
+    const rWin = assertVendorArtifacts(root, { platform: 'win32', arch: 'x64' })
+    assert.deepEqual(rWin, { ok: true, missing: [] })
+  })
 })
 
 test('remedy 一行在场（boot 面失败消息的修正入口）', () => {

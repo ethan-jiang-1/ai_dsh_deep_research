@@ -37,6 +37,8 @@ import { satisfiesVersion } from '../../packages/deep-research-pack/src/lib/shar
 import { cleanHome, engineIssues, isOutsideRepo, moduleLeakOf, pinnedDshBin } from '../lib/harness/clean-room.ts'
 import { peerNamesOf } from '../lib/harness/clean-room-policy.ts'
 import { fieldOf, isRecord, textOf } from '../lib/shared/unknown-readers.ts'
+import { requireVendorArtifacts } from '../lib/harness/vendor-artifacts.ts'
+import { canonicalPathBestEffort } from '../lib/shared/path-hygiene.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 
@@ -126,6 +128,7 @@ if (!existsSync(bin)) {
   console.error(`release.entry: 机制基线源码不在位（${bin}）——检查 DSH_SRC`)
   process.exit(2)
 }
+requireVendorArtifacts(dshSrc)
 
 const tmp = join(ROOT, 'runtime', 'smoke-workspace', 'release-pack')
 const npmCache = join(ROOT, 'runtime', 'smoke-workspace', 'npm-cache')
@@ -334,7 +337,7 @@ try {
       if (st.isSymbolicLink()) {
         let resolvedTarget = ''
         try { resolvedTarget = realpathSync(full) } catch {
-          resolvedTarget = resolve(dirname(full), readlinkSync(full))
+          resolvedTarget = canonicalPathBestEffort(resolve(dirname(full), readlinkSync(full)))
         }
         if (resolvedTarget === normRoot || resolvedTarget.startsWith(normRoot + sep)) {
           outOfTreeSymlinks.push(`${relative(profileDir, full)} -> ${resolvedTarget}`)

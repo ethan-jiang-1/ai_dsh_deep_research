@@ -4,8 +4,8 @@
  * 会把作者机器路径带出去，或在另一台机器断链。旧 bundle 按 epoch 豁免，新 bundle 由
  * checks/run-gates/path-hygiene.ts 显式检查。
  */
-import { realpathSync } from 'node:fs'
-import { basename, isAbsolute, resolve, sep } from 'node:path'
+import { existsSync, realpathSync } from 'node:fs'
+import { basename, dirname, isAbsolute, resolve, sep } from 'node:path'
 
 const HOME_PATH = /(?:^|[\s"'(（:：=`]|file:\/\/\/?)(?:\/Users\/|\/home\/|[A-Za-z]:\\Users\\)/
 const EVIDENCE_FILE_RE = /(?:^|\/)evidence\/[^/]+\.md$/
@@ -52,6 +52,27 @@ export function scanHomePaths(entries: ReadonlyArray<{ path: string, text: strin
 }
 
 /**
+ * 尽可能解析真实规范路径（从目标向上回溯到最近存在的祖先做 `realpathSync`，再拼接未创建尾段）。
+ * 用于避免 `/var` → `/private/var` 等父目录 symlink 导致“已存在祖先”和“未创建子路径”处于两套路径空间。
+ */
+export function canonicalPathBestEffort(targetPath: string): string {
+  const abs = resolve(targetPath)
+  const pending: string[] = []
+  let cur = abs
+  while (!existsSync(cur)) {
+    const parent = dirname(cur)
+    if (parent === cur) return abs
+    pending.unshift(basename(cur))
+    cur = parent
+  }
+  try {
+    return resolve(realpathSync(cur), ...pending)
+  } catch {
+    return abs
+  }
+}
+
+/**
  * 把 present/回执里的路径归一成「bundle 内可移植标签」。
  * - 已是 `drt_<slug>/…` 标签：原样返回（幂等）。
  * - 其它相对路径：resolve 到 bundleDir 后做包含性检查；含 `..` 段一律 null（逃逸不猜）。
@@ -64,25 +85,27 @@ export function scanHomePaths(entries: ReadonlyArray<{ path: string, text: strin
 export function portableBundlePath(path: unknown, bundleDir: string): string | null {
   const raw = textOf(path)
   if (raw === '') return ''
-  // 同一目录可能经 symlink 访问：present 记的是 realpath，bundleDir 可能不是——两侧都先
-  // realpath（不存在的目标回落 resolve），否则会把自己的交付判成「bundle 外」。
-  const realOrResolve = (value: string) => { try { return realpathSync(value) } catch { return resolve(value) } }
+  // 同一目录可能经 symlink 访问：相对与绝对两条分支必须统一归约到 realpath 的 bundle base，
+  // 否则同一文件经 symlink bundleDir 会产出两套标签（link-x/... vs drt_x/...）。
+  const bundle = canonicalPathBestEffort(bundleDir)
+  const realBase = basename(bundle)
+  const lexicalBase = basename(resolve(bundleDir))
+  const prefix = bundle.endsWith(sep) ? bundle : `${bundle}${sep}`
   const normalized = raw.replace(/\\/g, '/')
   if (!isAbsolute(normalized)) {
     if (normalized.split('/').includes('..')) return null
-    const base = basename(resolve(bundleDir))
-    if (normalized === base || normalized.startsWith(`${base}/`)) return normalized
-    const bundle = realOrResolve(bundleDir)
-    const target = realOrResolve(resolve(bundleDir, normalized))
-    const prefix = bundle.endsWith(sep) ? bundle : `${bundle}${sep}`
+    let inner = normalized
+    if (normalized === realBase || normalized === lexicalBase) inner = ''
+    else if (normalized.startsWith(`${realBase}/`)) inner = normalized.slice(realBase.length + 1)
+    else if (normalized.startsWith(`${lexicalBase}/`)) inner = normalized.slice(lexicalBase.length + 1)
+    if (inner === '') return realBase
+    const target = canonicalPathBestEffort(resolve(bundleDir, inner))
     if (!target.startsWith(prefix)) return null
     const rel = target.slice(prefix.length).split(sep).join('/')
-    return `${base}/${rel}`
+    return `${realBase}/${rel}`
   }
-  const bundle = realOrResolve(bundleDir)
-  const target = realOrResolve(normalized)
-  const prefix = bundle.endsWith(sep) ? bundle : `${bundle}${sep}`
+  const target = canonicalPathBestEffort(normalized)
   if (!target.startsWith(prefix)) return null
   const rel = target.slice(prefix.length).split(sep).join('/')
-  return `${basename(bundle)}/${rel}`
+  return `${realBase}/${rel}`
 }

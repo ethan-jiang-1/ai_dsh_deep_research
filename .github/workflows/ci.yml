@@ -25,50 +25,17 @@ jobs:
         uses: actions/checkout@v5
         with:
           submodules: recursive
-          fetch-depth: 0
+          fetch-depth: 1
 
-      - name: Fetch submodule tags (pin-agreement reads dsh-v* tags)
-        run: git -C vendor/dsh fetch --tags --force
+      - name: Fetch parent + submodule tags (release-version & pin-agreement)
+        run: |
+          git fetch --tags --force
+          git -C vendor/dsh fetch --tags --depth=1 --force
 
-      - name: Set up pnpm
-        uses: pnpm/action-setup@v6
+      - name: Set up pnpm, Node & vendor artifacts
+        uses: ./.github/actions/setup-vendor
         with:
-          version: 11.7.0
-          run_install: false
-
-      - name: Set up Node
-        uses: actions/setup-node@v5
-        with:
-          node-version: 24
-          cache: pnpm
-
-      - name: Install
-        run: pnpm install --frozen-lockfile
-
-      - name: Read vendor pin
-        id: pin
-        run: echo "sha=$(git rev-parse HEAD:vendor/dsh)" >> "$GITHUB_OUTPUT"
-
-      - name: Cache vendor build (pin tree)
-        id: vendor-cache
-        uses: actions/cache@v4
-        with:
-          path: |
-            vendor/dsh/packages/*/*/lib
-            vendor/dsh/vendor/*/lib
-            vendor/dsh/apps/*/lib
-            vendor/dsh/apps/web/dist
-            vendor/dsh/native/system/packages/*/bin
-          key: ${{ runner.os }}-vendor-v4-${{ steps.pin.outputs.sha }}
-
-      # native system.node（flock fail-closed）与 lib/types 不随 checkout 落地；缓存命中即跳过约 3.5 分钟构建。
-      - name: Build vendor (pin tree)
-        if: steps.vendor-cache.outputs.cache-hit != 'true'
-        run: bash tools/build/vendor-build.sh
-
-      # replay 场景声明 `workspace: research-workspace`（仓内相对路径）；整树 gitignored，clean clone 必须建空目录。
-      - name: Prepare replay workspace
-        run: mkdir -p research-workspace
+          prepare-replay-workspace: 'true'
 
       - name: Verify (structural gates)
         run: source tools/env.sh && pnpm verify
@@ -99,42 +66,10 @@ jobs:
         uses: actions/checkout@v5
         with:
           submodules: recursive
-          fetch-depth: 0
+          fetch-depth: 1
 
-      - name: Set up pnpm
-        uses: pnpm/action-setup@v6
-        with:
-          version: 11.7.0
-          run_install: false
-
-      - name: Set up Node
-        uses: actions/setup-node@v5
-        with:
-          node-version: 24
-          cache: pnpm
-
-      - name: Install
-        run: pnpm install --frozen-lockfile
-
-      - name: Read vendor pin
-        id: pin
-        run: echo "sha=$(git rev-parse HEAD:vendor/dsh)" >> "$GITHUB_OUTPUT"
-
-      - name: Cache vendor build (pin tree)
-        id: vendor-cache
-        uses: actions/cache@v4
-        with:
-          path: |
-            vendor/dsh/packages/*/*/lib
-            vendor/dsh/vendor/*/lib
-            vendor/dsh/apps/*/lib
-            vendor/dsh/apps/web/dist
-            vendor/dsh/native/system/packages/*/bin
-          key: ${{ runner.os }}-vendor-v4-${{ steps.pin.outputs.sha }}
-
-      - name: Build vendor (pin tree)
-        if: steps.vendor-cache.outputs.cache-hit != 'true'
-        run: bash tools/build/vendor-build.sh
+      - name: Set up pnpm, Node & vendor artifacts
+        uses: ./.github/actions/setup-vendor
 
       - name: Typecheck (pack dual halves + scripts + tests Host/Client)
         run: pnpm typecheck

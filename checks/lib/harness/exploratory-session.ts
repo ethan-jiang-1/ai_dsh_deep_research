@@ -216,6 +216,10 @@ export async function withExploratorySession<TResult>(
 
   return runExploratoryLifecycle(
     {
+      portAttempts: 3,
+      onPortRetry: (info) => {
+        console.error(`exploratory-session: 端口 ${info.port} 被抢占（${info.attempt}/${info.attempts}），重选空闲端口`)
+      },
       pickPort: async () => {
         const picked = await pickFreePort()
         if (picked === null) throw new Error('exploratory-session: 找不到空闲端口')
@@ -234,9 +238,14 @@ export async function withExploratorySession<TResult>(
           timeoutMs: bootTimeoutMs,
         })
         const base = `http://127.0.0.1:${port}`
-        const cookie = await authenticate(base, booted.token)
-        await rawRpc(base, cookie, 'workspace/create', { path: materialized.workspace }).catch(() => {})
-        return { child: booted.child, token: booted.token, base, port, cookie }
+        try {
+          const cookie = await authenticate(base, booted.token)
+          await rawRpc(base, cookie, 'workspace/create', { path: materialized.workspace }).catch(() => {})
+          return { child: booted.child, token: booted.token, base, port, cookie }
+        } catch (error) {
+          await stopChildProcess(booted.child)
+          throw error
+        }
       },
       launchBrowser: async (server: ExploratoryServer) => {
         const chromiumApi: ChromiumLauncher<ExploratoryBrowser> = await loadChromium(repoRoot)

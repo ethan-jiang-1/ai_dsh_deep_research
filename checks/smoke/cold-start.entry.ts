@@ -25,6 +25,7 @@ import {
 import { peerNamesOf } from '../lib/harness/clean-room-policy.ts'
 import { parsePort } from '../lib/shared/port.ts'
 import { bootOnFreePort } from '../lib/shared/boot-port.ts'
+import { requireVendorArtifacts } from '../lib/harness/vendor-artifacts.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const PACK = join(ROOT, 'packages', 'deep-research-pack')
@@ -86,6 +87,7 @@ if (!existsSync(tarball)) notRun(`tarball 缺席：${tarball}（先 node tools/r
 const globalDsh = process.argv.includes('--global-dsh')
 const dsh = process.env.DSH_BIN ?? (globalDsh ? 'dsh' : pinnedDshBin(ROOT))
 if (dsh === null) notRun('vendor 钉版 dsh 缺席（vendor/dsh 未初始化）；或用 --global-dsh / DSH_BIN')
+if (!globalDsh && !process.env.DSH_BIN) requireVendorArtifacts(ROOT)
 const engine = engineIssues(ROOT, dsh, pkg, { cwd: ROOT })
 if (engine.length > 0) notRun(engine.join('；'))
 
