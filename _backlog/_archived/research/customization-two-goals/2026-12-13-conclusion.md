@@ -7,7 +7,7 @@ intent: 2026-12-13 续挖的结论——研究目的仍成立，但两个目标�
 
 > 读法：本篇是本题**唯一当前声音**。事实与锚点在 [2026-12-13-evidence.md](2026-12-13-evidence.md)；2026-12-11 的七篇已移入 `process/`，只作为改口记录，不再是做法。
 > 状态：已定性（2026-12-13 用户确认「照办」Owner 7 项拍板，已产出 2 张待落地 Issue 卡；按 0.4.14 复核完结）
-> 产出的卡：[研究思路显性化（Goal B，已结）](../../_archived/settled_issues/2026-12-13-research-thinking-explicitness.md) · [运行态极简定制闭环（Goal A，继行）](../../issues/2026-12-13-runtime-customization-closure.md)
+> 产出的卡：[研究思路显性化（Goal B，已结）](../../settled_issues/2026-12-13-research-thinking-explicitness.md) · [运行态极简定制闭环（Goal A，继行）](../../settled_issues/2026-12-13-runtime-customization-closure.md)
 
 ## 0. 用语（一个声音的前提）
 
@@ -52,7 +52,7 @@ intent: 2026-12-13 续挖的结论——研究目的仍成立，但两个目标�
 |---|---|---|---|
 | 第 0 层 | 工作区 `AGENTS.md`（`agent-instructions`，五个 preset + 两个 worker 都挂，`projectRootMarkers: []` → 只看 cwd 一层） | **零代码、已生效**；手册首段已写「项目自己的 AGENTS.md 由 DSH 注入；冲突时项目指令优先」 | 常驻注入（不是渐进披露）；每链 22,528 字节；touch 驱动刷新（外部编辑要等一次成功的 read/write/edit 或 resume）；不是技能（无 catalog 路由、无按需加载、无 `/name`）；**persona 是 system section，仍优先于它** |
 | 第 1 层 | 技能根 | 一行 config（`bundledSkillDir`）或几十行 provider 代码 | 原研究的机制判断成立：preset 里挂的 provider 落该 preset 层、最近层胜出、层内 rank 决胜 → Lead 的 custom(300) 赢 bundled(600)，行业内容盖不掉引擎技能 |
-| 第 2 层 | 包内 `presets/<role>/skills/`、`content/lenses/`、`content/generic/`、`content/templates/run/` | 改包 + 发版 | [presets.md](../../../docs/contracts/presets.md) 的四槽 / 三层 / 生长协议已经是显性分类法，只是它按**寿命**分，不按**换行业**分 |
+| 第 2 层 | 包内 `presets/<role>/skills/`、`content/lenses/`、`content/generic/`、`content/templates/run/` | 改包 + 发版 | [presets.md](../../../../docs/contracts/presets.md) 的四槽 / 三层 / 生长协议已经是显性分类法，只是它按**寿命**分，不按**换行业**分 |
 
 两条判断：
 
@@ -90,12 +90,12 @@ intent: 2026-12-13 续挖的结论——研究目的仍成立，但两个目标�
 
 | # | 要决的 | 选项 | 拍板结论（2026-12-13） | 落点与理由 |
 |---|---|---|---|---|
-| D1 | 行业内容住哪一层 | (a) 工作区 `AGENTS.md` + `method-library.md`；(b) 自写 cwd 跟随 `SkillProvider`（rank=700 > custom 300）；(c) `bundledSkillDir` 进主包 | **先 (a) 补实证验证，暂不预写 (b)，否决 (c)** | 遵守不预建空层纪律；在 [Goal B 卡](../../_archived/settled_issues/2026-12-13-research-thinking-explicitness.md) 补 `<cwd>/AGENTS.md` 进组装请求的自动化验证，并把升级到 (b) 的触发条件写进权威地图 |
-| D2 | 目标 A 的成功画面与回读落点 | (a) 写完即生效；(b) 聊成四字段；(c) 说一句 → 看回读 → 确认开跑 → 一句话存库 | **采纳 (c)：同轮正文回读 + 紧凑确认卡（`≤200` 字）** | 摘句进 `ask_user_question.question` 会爆 200 字硬门禁；回读放在同轮 Lead 正文（≤6 行），`quick_factual` 带口头规矩则派工前发 3 行回读；点头开跑不自动存库，并接通 `protocol.json` `method.kind: "library"`（见 [Goal A 卡](../../issues/2026-12-13-runtime-customization-closure.md)） |
-| D3 | 两处无对钉要不要纳入对钉 | (a) 纳入机械对钉；(b) 只写文档 | **(a) 全纳入对钉** | `METHOD_PRESETS`（`protocol-core.ts`）、`adversarial-review` §4、run 模板枚举三处全部对钉到 `methodPresetsFromSkillFile()`，并清理 `method-presets.ts` 过时头注（见 [Goal B 卡](../../_archived/settled_issues/2026-12-13-research-thinking-explicitness.md)） |
+| D1 | 行业内容住哪一层 | (a) 工作区 `AGENTS.md` + `method-library.md`；(b) 自写 cwd 跟随 `SkillProvider`（rank=700 > custom 300）；(c) `bundledSkillDir` 进主包 | **先 (a) 补实证验证，暂不预写 (b)，否决 (c)** | 遵守不预建空层纪律；在 [Goal B 卡](../../settled_issues/2026-12-13-research-thinking-explicitness.md) 补 `<cwd>/AGENTS.md` 进组装请求的自动化验证，并把升级到 (b) 的触发条件写进权威地图 |
+| D2 | 目标 A 的成功画面与回读落点 | (a) 写完即生效；(b) 聊成四字段；(c) 说一句 → 看回读 → 确认开跑 → 一句话存库 | **采纳 (c)：同轮正文回读 + 紧凑确认卡（`≤200` 字）** | 摘句进 `ask_user_question.question` 会爆 200 字硬门禁；回读放在同轮 Lead 正文（≤6 行），`quick_factual` 带口头规矩则派工前发 3 行回读；点头开跑不自动存库，并接通 `protocol.json` `method.kind: "library"`（见 [Goal A 卡](../../settled_issues/2026-12-13-runtime-customization-closure.md)） |
+| D3 | 两处无对钉要不要纳入对钉 | (a) 纳入机械对钉；(b) 只写文档 | **(a) 全纳入对钉** | `METHOD_PRESETS`（`protocol-core.ts`）、`adversarial-review` §4、run 模板枚举三处全部对钉到 `methodPresetsFromSkillFile()`，并清理 `method-presets.ts` 过时头注（见 [Goal B 卡](../../settled_issues/2026-12-13-research-thinking-explicitness.md)） |
 | D4 | 「当场克隆内置」与「不能照抄」怎么裁 | (a) 区分空白新建与内置起步，只改差异；(b) 保持禁止 | **(a) 消除冲突，仅禁零修改纯改名克隆** | `useDraftState.ts` 已预填内置四格，同步修正 `method-interview/SKILL.md` 与 `coach-prompts.ts`，并清掉零调用方的 `DRAFT_INSTRUCTION` / `DISTILL_INSTRUCTION` 死代码 |
-| D5 | 要不要拆技能正文 | (a) `question-patterns` 拆成一模式一文件；(b) 用 DSH 原生 `references/` 把大技能压到 ≤8,192 | **(b) 用 `references/` 压回 ≤8,192 + 立守卫，暂不拆 P1–P8** | P1–P8 未到 >12 条/>500 行的原触发线；将 `method-library-guide.md`、`protocol-guide.md`、`growth-protocol.md` 拆入 `references/`，并增设全包 `SKILL.md ≤ 8,192` 与 `references/` 双向接线守卫（见 [Goal B 卡](../../_archived/settled_issues/2026-12-13-research-thinking-explicitness.md)） |
-| D6 | 两条写库路径要不要收敛 | (a) 只写文档；(b) 给 Lead 挂免 UI-claim 窄写库工具 + guard 拦裸改 | **(b) 推翻原只写文档倾向，升级为 preset 隔离窄工具 + R1 守卫** | 利用 DSH `ctx.tools` preset 分层，为 `lead.patch.yml` 挂共享 `mutateMethodLibrary`/`foldLibrary` 锁与校验的安全窄工具，同时用 `guards/policy.ts` 拦截通用 `write`/`edit` 直改库，并修 `defaults/context.ts` 静默 `catch`——零填表体验 100% 保留、格式与锁不变量拉齐（见 [Goal A 卡](../../issues/2026-12-13-runtime-customization-closure.md)） |
+| D5 | 要不要拆技能正文 | (a) `question-patterns` 拆成一模式一文件；(b) 用 DSH 原生 `references/` 把大技能压到 ≤8,192 | **(b) 用 `references/` 压回 ≤8,192 + 立守卫，暂不拆 P1–P8** | P1–P8 未到 >12 条/>500 行的原触发线；将 `method-library-guide.md`、`protocol-guide.md`、`growth-protocol.md` 拆入 `references/`，并增设全包 `SKILL.md ≤ 8,192` 与 `references/` 双向接线守卫（见 [Goal B 卡](../../settled_issues/2026-12-13-research-thinking-explicitness.md)） |
+| D6 | 两条写库路径要不要收敛 | (a) 只写文档；(b) 给 Lead 挂免 UI-claim 窄写库工具 + guard 拦裸改 | **(b) 推翻原只写文档倾向，升级为 preset 隔离窄工具 + R1 守卫** | 利用 DSH `ctx.tools` preset 分层，为 `lead.patch.yml` 挂共享 `mutateMethodLibrary`/`foldLibrary` 锁与校验的安全窄工具，同时用 `guards/policy.ts` 拦截通用 `write`/`edit` 直改库，并修 `defaults/context.ts` 静默 `catch`——零填表体验 100% 保留、格式与锁不变量拉齐（见 [Goal A 卡](../../settled_issues/2026-12-13-runtime-customization-closure.md)） |
 | D7 | 两张 Issue 实施顺序 | (a) 先 A 后 B；(b) 先 B 后 A | **(b) 先落 Goal B，再落 Goal A** | `research-brief/SKILL.md` 现已 11,321 码点，先落 Goal B 压回 ~7,200 码点并立好 8,192 守卫与机械对钉，Goal A 方可带着护栏稳态落地 |
 
 ## 6. 最小验证（待执行；本轮无凭据、未跑）
@@ -110,7 +110,7 @@ intent: 2026-12-13 续挖的结论——研究目的仍成立，但两个目标�
 
 ## 7. 什么会改变结论
 
-- **上游升 pin**：技能根秩、分层规则、`tool-result-pruner` 阈值、skill-filesystem 的 `Config` 任一变化，都要重核 §3 与 §4（触发 = [bumping-vendor-pin](../../../.agents/skills/bumping-vendor-pin/SKILL.md)）。
+- **上游升 pin**：技能根秩、分层规则、`tool-result-pruner` 阈值、skill-filesystem 的 `Config` 任一变化，都要重核 §3 与 §4（触发 = [bumping-vendor-pin](../../../../.agents/skills/bumping-vendor-pin/SKILL.md)）。
 - **一次真实 run 的证据**：`method.kind` 若真的出现 `library`，§2.3 的「协议层不可机检」判断作废。
 - **第 0 层实测**：若工作区 `AGENTS.md` 在研究会话里读不到（cwd 不在会话根、预算截断、刷新没触发），第 0 层从「已生效」降为「理论可用」，D1 倾向改为 (b)。
 - **判型库继续长**：条目过 12 或行数过 500 时，D5 的 (a) 从「未到触发」变成「到触发」。

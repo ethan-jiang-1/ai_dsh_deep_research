@@ -9,7 +9,7 @@ intent: 给后来审阅的当前立场。先读这一篇，再按读序看过程
 
 题还没定性。定了的是这一刀的方向：人说一句，系统译到这次研究的任务书上，人看见链。没定的是要不要改目标 A 的工作定义原文，以及目标 B 那三口。
 
-界面代号定了：这一刀是 V6.2。基线是已结案的 V6.1，卡在 [2026-12-10-v61-final-file-surfacing.md](../../../_archived/settled_issues/2026-12-10-v61-final-file-surfacing.md)。调的是现在这套驾驶舱：V5.5 的壳、V6.0 的回来体验、V6.1 的终稿文件面。不从更早的壳重起，也不另做一套工作台。V6.2 和发包号不是同一个数，包仍是 `0.4.10`。
+界面代号定了：这一刀是 V6.2。基线是已结案的 V6.1，卡在 [2026-12-10-v61-final-file-surfacing.md](../../../settled_issues/2026-12-10-v61-final-file-surfacing.md)。调的是现在这套驾驶舱：V5.5 的壳、V6.0 的回来体验、V6.1 的终稿文件面。不从更早的壳重起，也不另做一套工作台。V6.2 和发包号不是同一个数，包仍是 `0.4.10`。
 
 ## 读序
 
@@ -61,11 +61,11 @@ intent: 给后来审阅的当前立场。先读这一篇，再按读序看过程
 
 子代理跟随的不是「偏好」这个词，是派发时摘进任务书的那一句。链是：
 
-1. 人说题。整次研究只有立项对齐和交付审阅两个人机交互点。正本 [manual.md](../../../../packages/deep-research-pack/content/manual.md) 交互纪律。
-2. Lead 按题型定内置打法。映射在 [research-brief](../../../../packages/deep-research-pack/presets/lead/skills/research-brief/SKILL.md) 的判型表：价目核查走事实核查，多个选项怎么比走方案比较。对照页把「价放在哪一档」放在方案比较上，因为这句话里有「别替他选」。
-3. 本次采用的四句写进 [question.md](../../../../packages/deep-research-pack/content/templates/run/question.md) 「研究方法（本次实际采用）」，并快照进 [protocol.json](../../../../packages/deep-research-pack/content/templates/run/protocol.json) 的 `method.fields`。恢复、重派、续跑只认这一节。原话另外留在 §Decisions。
-4. 派发时按角色摘一句。正本 [team-assembly](../../../../packages/deep-research-pack/presets/lead/skills/team-assembly/SKILL.md)：侦察拿信息源策略，取证拿检验策略，审查拿核查点。报告由 Lead 按「报告怎么写」和 `output` 写。子代理不读 `method-library.md`。
-5. 审查拿同一节对报告。做法对不上是 MAJOR。正本 [adversarial-review](../../../../packages/deep-research-pack/presets/critic/skills/adversarial-review/SKILL.md) 第 4 节。
+1. 人说题。整次研究只有立项对齐和交付审阅两个人机交互点。正本 [manual.md](../../../../../packages/deep-research-pack/content/manual.md) 交互纪律。
+2. Lead 按题型定内置打法。映射在 [research-brief](../../../../../packages/deep-research-pack/presets/lead/skills/research-brief/SKILL.md) 的判型表：价目核查走事实核查，多个选项怎么比走方案比较。对照页把「价放在哪一档」放在方案比较上，因为这句话里有「别替他选」。
+3. 本次采用的四句写进 [question.md](../../../../../packages/deep-research-pack/content/templates/run/question.md) 「研究方法（本次实际采用）」，并快照进 [protocol.json](../../../../../packages/deep-research-pack/content/templates/run/protocol.json) 的 `method.fields`。恢复、重派、续跑只认这一节。原话另外留在 §Decisions。
+4. 派发时按角色摘一句。正本 [team-assembly](../../../../../packages/deep-research-pack/presets/lead/skills/team-assembly/SKILL.md)：侦察拿信息源策略，取证拿检验策略，审查拿核查点。报告由 Lead 按「报告怎么写」和 `output` 写。子代理不读 `method-library.md`。
+5. 审查拿同一节对报告。做法对不上是 MAJOR。正本 [adversarial-review](../../../../../packages/deep-research-pack/presets/critic/skills/adversarial-review/SKILL.md) 第 4 节。
 
 四字段 schema 不重开。没说到的格用内置打法补，补上的那句也写进快照，但念回来时标成「不是你说的」。共同底线不因方法降，正文在 research-brief：方法只填人还没说的项；兑不了现的要求如实说。
 

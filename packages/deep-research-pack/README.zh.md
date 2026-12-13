@@ -228,7 +228,7 @@ client 行。团队可视化行（`ui-agent-team`）归团队机制层，不在�
 
 #### 模型看到什么
 
-只有 Method Editor Agent 能看到 `method_library_upsert`、`method_library_set_default` 与 `method_library_remove`，且因其不参与研究执行，Host 内容行会跳过注入研究手册（`research:manual`）。每个页面操作都是一条以 `【方法库操作】` 开头的持久用户消息，携带一个 `operationId`、动作与目标名，保存操作还带条目的 SHA-256；保存工具另收到 `operationHash` 与 `defaultAction`，默认/删除工具只收到各自的 action/name。响应给出简短文本加给 client 的 `presentationMeta`。默认标记不属于 `method-draft`；只有显式页面操作能改变它。
+只有 Method Editor Agent 能看到 `method_library_upsert`、`method_library_set_default` 与 `method_library_remove`，且因其不参与研究执行，Host 内容行会跳过注入研究手册（`research:manual`）。每个页面操作都是一条以 `【方法库操作】` 开头的持久用户消息，携带一个 `operationId`、动作与目标名，保存操作还带条目的 SHA-256；保存工具另收到 `operationHash` 与 `defaultAction`，默认/删除工具只收到各自的 action/name。响应给出简短文本加给 client 的 `presentationMeta`。默认标记不属于 `method-draft`；只有显式页面操作能改变它。Lead 根会话另经 `mode: 'lead'` 独占暴露免 UI claim 的窄工具 `lead_method_library_save` / `lead_method_library_set_default` / `lead_method_library_remove`，共享同一把文件锁、四字段与单默认不变量；研究队友与子代理不可见这些工具，且 Lead 用 `write`/`edit`/`apply_patch` 裸改工作区根 `method-library.md` 会被 R1 守卫拒绝。
 
 ### 研究角色（Lead / Scout / Analyst / Critic）
 
@@ -245,7 +245,7 @@ client 行。团队可视化行（`ui-agent-team`）归团队机制层，不在�
 - **Host 侧会话创建是尽力而为**：webserver 在就绪门存在之前就已开始监听；client 回退到空白会话或
   onboarding。
 - **方法库范围**：它是工作区本地的用户数据；不跟随其他工作区，也没有版本历史或跨设备同步。它只通过
-  Method Editor 的 Host 工具或 Lead 的显式工作区编辑写入。
+  Method Editor 的 Host 工具（`method_library_*`）或 Lead 专用窄工具（`lead_method_library_*`）写入；Lead 用通用 `write`/`edit`/`apply_patch` 裸改工作区根 `method-library.md` 会被 R1 守卫拒绝。
 - **Agent Teams**：DSH 0.2.2 已原生内置 Agent Teams（`agent-team`、`tool-agent-team`、`ui-agent-team`）；本包仅对 `lead` 根会话自动开启 `team/mode`，并要求运行中的 DSH 满足 `engines.dsh`。
 - **抓取回退**：它只救援本地失败（超时、跨源重定向、不支持的内容类型、传输错误、5xx）；不救援 4xx、
   被阻断的 URL、非法 URL 或用户取消。API 回退文本携带来源标记，并隐藏最终 URL。

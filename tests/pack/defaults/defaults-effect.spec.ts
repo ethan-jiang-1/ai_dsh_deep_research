@@ -267,4 +267,49 @@ test('EXP-026 defaultsSectionFor：symlink 指向工作区外的文件不得读�
   resetDefaultsSectionCache()
   const sec2 = defaultsSectionFor(dir2)
   assert.doesNotMatch(sec2.text, /Secret/, 'symlink 的 method-library.md 不得读出默认方法名')
+  assert.match(sec2.readError ?? '', /^read method-library\.md:/, 'method-library.md 读失败必须上报 readError，不得静默吞错')
+})
+
+test('Goal A（D6）：method-library.md 坏态（symlink/目录）触发 logger.warn 且不破坏有效 research-defaults.json；健康库零告警', async () => {
+  const { mkdirSync, symlinkSync } = await import('node:fs')
+  const { defaultsSectionFor } = await import('../../../packages/deep-research-pack/src/defaults/context.ts')
+
+  const outside = workspace()
+  const secretLib = join(outside, 'secret-lib.md')
+  writeFileSync(secretLib, '## 偷渡（2026-12-01，用户）〔默认偏好〕\n- 找来源: a\n')
+
+  // 1. research-defaults.json 有效 + method-library.md 为 symlink → 保留有效 defaults 并记 warn
+  const partialDir = workspace()
+  writeFileSync(join(partialDir, DEFAULTS_FILE), JSON.stringify({ schema: 1, revision: 1, effort: 'deep' }))
+  symlinkSync(secretLib, join(partialDir, 'method-library.md'))
+  resetDefaultsSectionCache()
+  const partialLogs: string[] = []
+  const h1 = mount()
+  h1.rawCtx.logger = stubAs<DefaultsContext['logger']>({ warn: (m: string) => { partialLogs.push(m) }, info() {} })
+  apply(h1.ctx)
+  const partialText = h1.contexts[0]!.text({ agent: { session: { header: { cwd: partialDir } } } })
+  assert.match(partialText, /effort|deep/, 'method-library.md 损坏时仍须保留有效 research-defaults.json 注入')
+  assert.doesNotMatch(partialText, /偷渡/)
+  assert.equal(partialLogs.length, 1)
+  assert.match(partialLogs[0] ?? '', /方法库默认不可用.*read method-library\.md.*其余项目默认仍注入/)
+
+  // 2. 无 research-defaults.json + method-library.md 是目录 → 空注入 + 非静默 warn
+  const dirAsLib = workspace()
+  mkdirSync(join(dirAsLib, 'method-library.md'))
+  resetDefaultsSectionCache()
+  const fullLogs: string[] = []
+  const h2 = mount()
+  h2.rawCtx.logger = stubAs<DefaultsContext['logger']>({ warn: (m: string) => { fullLogs.push(m) }, info() {} })
+  apply(h2.ctx)
+  assert.equal(h2.contexts[0]!.text({ agent: { session: { header: { cwd: dirAsLib } } } }), '')
+  assert.equal(fullLogs.length, 1)
+  assert.match(fullLogs[0] ?? '', /项目默认不可用.*read method-library\.md/)
+
+  // 3. 负控：健康 method-library.md readError=undefined 且零告警
+  const healthyDir = workspace()
+  writeFileSync(join(healthyDir, 'method-library.md'), '## 正常（2026-12-13，对话）〔默认偏好〕\n- 找来源: 官网\n- 怎么核实: 双源\n- 报告怎么写: 对比\n- 不承诺: 不预测\n')
+  resetDefaultsSectionCache()
+  const healthySec = defaultsSectionFor(healthyDir)
+  assert.equal(healthySec.readError, undefined)
+  assert.match(healthySec.text, /正常/)
 })

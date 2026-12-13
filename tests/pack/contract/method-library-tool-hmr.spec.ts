@@ -23,6 +23,7 @@ import { SessionProjectionRegistry } from '../../../vendor/dsh/packages/session/
 import { apply, inject } from '../../../packages/deep-research-pack/src/method-library-tool.ts'
 
 const TOOL_NAMES = ['method_library_upsert', 'method_library_set_default', 'method_library_remove']
+const LEAD_TOOL_NAMES = ['lead_method_library_save', 'lead_method_library_set_default', 'lead_method_library_remove']
 const PROJECTION_KEY = 'method-library-operation'
 const PROBE_HEADER: Parameters<SessionProjectionRegistry['restore']>[3] = {
   version: 4,
@@ -38,7 +39,7 @@ function isProjectionActive(registry: SessionProjectionRegistry, key: string): b
   return key in checkpoint
 }
 
-async function mount() {
+async function mount(config?: { mode: 'method-editor' | 'lead' }) {
   const ctx = new Context()
   await ctx.plugin(SystemPrompt, {})
   await ctx.plugin(ToolRuntime, {})
@@ -46,7 +47,7 @@ async function mount() {
   assert.deepEqual([...inject].sort(), ['sessionProjections', 'tools'], 'inject 面变了——注册面的前提变了')
   const registry = ctx.get('sessionProjections')
   assert.ok(registry !== undefined, 'SessionProjectionRegistry 未注册到 Context')
-  const fiber = ctx.plugin({ inject: [...inject], apply })
+  const fiber = ctx.plugin({ inject: [...inject], apply }, config)
   await fiber.await()
   return { ctx, fiber, registry }
 }
@@ -100,6 +101,35 @@ test('method-library ③：dispose 后重挂洁净恢复（贡献不是靠 catch
     await remount.dispose()
     const afterRemount = TOOL_NAMES.filter(toolName => ctx.tools.get(toolName) !== undefined)
     assert.deepEqual(afterRemount, [], `二次 dispose 后仍有残留：${afterRemount.join(', ')}`)
+  } finally {
+    await ctx.fiber.dispose()
+  }
+})
+
+test('method-library ④（mode=lead）：注册 lead_method_library_*、不注册 UI 投影、dispose/重挂洁净', async () => {
+  const { ctx, fiber, registry } = await mount({ mode: 'lead' })
+  try {
+    for (const toolName of LEAD_TOOL_NAMES) {
+      assert.equal(ctx.tools.get(toolName)?.name, toolName, `lead 工具 ${toolName} 未注册到真 ToolRuntime`)
+    }
+    for (const editorTool of TOOL_NAMES) {
+      assert.equal(ctx.tools.get(editorTool), undefined, `mode=lead 不得挂载 Method Editor 工具 ${editorTool}`)
+    }
+    assert.equal(isProjectionActive(registry, PROJECTION_KEY), false,
+      `mode=lead 不得注册 UI 投影 ${PROJECTION_KEY}`)
+
+    await fiber.dispose()
+    const leaked = LEAD_TOOL_NAMES.filter(toolName => ctx.tools.get(toolName) !== undefined)
+    assert.deepEqual(leaked, [], `dispose 后仍残留 lead 工具：${leaked.join(', ')}`)
+    assert.ok(ctx.tools, 'dispose 贡献 fiber 不得拆掉 ToolRuntime')
+
+    const remount = ctx.plugin({ inject: [...inject], apply }, { mode: 'lead' })
+    await remount.await()
+    for (const toolName of LEAD_TOOL_NAMES) {
+      assert.equal(ctx.tools.get(toolName)?.name, toolName, `重挂后 ${toolName} 未恢复`)
+    }
+    await remount.dispose()
+    assert.deepEqual(LEAD_TOOL_NAMES.filter(toolName => ctx.tools.get(toolName) !== undefined), [])
   } finally {
     await ctx.fiber.dispose()
   }

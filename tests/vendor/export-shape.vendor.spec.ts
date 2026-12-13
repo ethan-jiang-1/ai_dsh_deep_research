@@ -17,12 +17,14 @@ import * as host from '../../packages/deep-research-pack/src/index.ts'
 import * as startup from '../../packages/deep-research-pack/src/startup/index.ts'
 import * as content from '../../packages/deep-research-pack/src/content/index.ts'
 import * as defaults from '../../packages/deep-research-pack/src/defaults/index.ts'
+import * as methodLibraryTool from '../../packages/deep-research-pack/src/method-library-tool.ts'
 
 const NODE_HALVES: Array<[string, Record<string, unknown>]> = [
   ['host 半（宿主位）', host],
   ['startup（产品启动行）', startup],
   ['content（研究手册注入）', content],
   ['defaults（项目研究默认行）', defaults],
+  ['method-library-tool（方法库写盘工具）', methodLibraryTool],
 ]
 
 const isUnknownArray = (value: unknown): value is readonly unknown[] => Array.isArray(value)

@@ -1,28 +1,30 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-13
 ---
 
 # 推敲：运行态极简定制闭环——立项回读、协议入账与双路径写库收口（Goal A）
 
-> 立卡：2026-12-13 ｜ 状态：待落地 ｜ 类型：Feature ｜ 结论倾向：现在做（2026-12-13 用户确认按 Owner 7 项拍板落地，继 Goal B 之后实施） ｜ 可关闭：否
-> 去向：implemented — `notes/implemented/feature/2026-12-13-runtime-customization-closure.md`（技术验收：agent；业务验收：用户；交付与关卡通变更，此时目标 Note 尚未创建）
+> 立卡：2026-12-13 ｜ 状态：已结（2026-12-13，A1–A8 落地验收全绿；去向 implemented — [runtime-customization-closure Note](../../../notes/implemented/feature/2026-12-13-runtime-customization-closure.md)） ｜ 类型：Feature ｜ 结论倾向：现在做（2026-12-13 用户确认按 Owner 7 项拍板落地，继 Goal B 之后实施） ｜ 可关闭：是
+> 去向：implemented — [runtime-customization-closure Note](../../../notes/implemented/feature/2026-12-13-runtime-customization-closure.md)（技术验收：agent；业务验收：用户；交付与关卡通变更）
+
+**落地记录（2026-12-13）：** A1–A8 全部落地闭环——[research-brief SKILL.md](../../../packages/deep-research-pack/presets/lead/skills/research-brief/SKILL.md)（6,999 cp）与 [protocol-guide.md](../../../packages/deep-research-pack/presets/lead/skills/research-brief/references/protocol-guide.md) 补齐五种口头规矩处理、同轮 `≤6` 行正文回读（`quick_factual` 派工前 3 行）、显式入库及 `method.kind="library"`/`library_name`/`library_fields_sha256: null` 填写指导；[method-library-tool.ts](../../../packages/deep-research-pack/src/method-library-tool.ts) 导出 Zod `Config`（`mode: 'method-editor' | 'lead'`），共享文件锁/四字段/单默认/写后回读，在 [lead.patch.yml](../../../packages/deep-research-pack/presets/lead.patch.yml) 独占挂载 `lead_method_library_{save,set_default,remove}`（禁子代理调用）；[guards/policy.ts](../../../packages/deep-research-pack/src/guards/policy.ts) 与 [guards/index.ts](../../../packages/deep-research-pack/src/guards/index.ts) 新增抗 `working_directory` `cd` 漂移的 `LEAD_METHOD_LIBRARY_BARE_WRITE` R1 守卫；[defaults/context.ts](../../../packages/deep-research-pack/src/defaults/context.ts) 与 [defaults/index.ts](../../../packages/deep-research-pack/src/defaults/index.ts) 为坏库补全 `readError`/`warnOnce`；[method-interview SKILL.md](../../../packages/deep-research-pack/presets/method-editor/skills/method-interview/SKILL.md) 与 [coach-prompts.ts](../../../packages/deep-research-pack/src/client/method-library/coach-prompts.ts) 对齐内置起步只改差异；完成对抗交付自审与全量 Vitest（spec + checks + vendor）、`verify`、`typecheck`、`lint:type-aware`、`dup`、`preset.e2e`（含 `③b` 工具隔离）、`method-library-tool.e2e`、`client-load.entry`、`snapshot-replay.entry`、`pack.e2e`、`release.entry --install-only` 与 `l4-lite.e2e` 验证。
 
 **问题与期望结果：** 用户在运行态想用自然语言微调研究做法或沉淀为长期打法时，当前存在三处断口：① 主对话加了口头规矩却没有任何回读告诉他「这句话挂到哪一格」，`protocol.json` 也未真正教模型区分 `kind=library`；② 工作台 `method_library_*` 有四道强护栏，但主对话 Lead 却用通用 `write`/`edit` 裸写同一份 `method-library.md`，且 `defaults/context.ts` 读坏库静默吞错；③ 工作台点「以此为基础开始」已经预填内置四格，Prompt 却禁止照抄内置，自相矛盾。期望：形成「说一句 → 同轮正文回读 → 紧凑卡开跑 → 一句话安全写库」的零填表闭环，并拉齐主对话与工作台的双路径安全护栏。
-**当前情况：** 研究题 [customization-two-goals](../research/customization-two-goals/README.md) 已完成调研并定性（结论正本 = [2026-12-13-conclusion.md](../research/customization-two-goals/2026-12-13-conclusion.md)），并已按 `0.4.14` 基座核实；前置 [Goal B 卡](../_archived/settled_issues/2026-12-13-research-thinking-explicitness.md) 已落地并将 `research-brief` 压回 `5,638` 码点，为本卡补充回读纪律留出空间。用户于 2026-12-13 拍板按 Owner 7 项建议实施（先 B 后 A）。
-**未决问题：** 无待拍板问题；以下实现与验证按切片 1–3 继 Goal B 之后实施。
-**下一步：** 前置 [Goal B 卡](../_archived/settled_issues/2026-12-13-research-thinking-explicitness.md) 已交付归档；按切片 1–3 落地本卡并跑通 `## 验收标准` A1–A8，成立目标 Note 并与本卡归档同变更提交。
+**当前情况：** 前置 [Goal B 卡](2026-12-13-research-thinking-explicitness.md) 与研究题 [customization-two-goals](../research/customization-two-goals/README.md)（结论正本 = [2026-12-13-conclusion.md](../research/customization-two-goals/2026-12-13-conclusion.md)）均已完成并同步归档；本卡 A1–A8 已全部技术落地闭环。
+**未决问题：** 业务验收（真带 Key LLM 会话中口头约束→回读→确认→`method.kind=library`）待用户实测；技术层无未决项。
+**下一步：** 本卡已结案归档；研究题 [customization-two-goals](../research/customization-two-goals/README.md) 同步整目录归档进 `_backlog/_archived/research/`。
 
 ## 已知与未决
 
 - **历史 ADR 与否决边界核对：**
-  - 已核对 [hitl-feedback-protocol](../../notes/rejected/feature/2026-10-06-hitl-feedback-protocol.md)（遵守 DSH `ask_user_question` 结构化选项卡与 D17 HITL1 一轮制，不引入 `[ACCEPTED]/[EDIT_PLAN]` 机械文本标记协议、不增设第三道人工停靠）、[ui-skin](../../notes/rejected/feature/2026-09-24-ui-skin.md)、[client-ui.md](../../docs/contracts/client-ui.md)、[presets.md](../../docs/contracts/presets.md) 与 [packages/deep-research-pack/AGENTS.md](../../packages/deep-research-pack/AGENTS.md)（R1 硬边界优先于散文）。
-  - 不重开已归档的偏好层收口（[preference-layer](../_archived/research/preference-layer/README.md)）：四字段 schema 不重开、`protocol.json` 六个 typed 面不变、lens 留在 `topics.md`、工作台首屏不加三个可点下拉旋钮。
+  - 已核对 [hitl-feedback-protocol](../../../notes/rejected/feature/2026-10-06-hitl-feedback-protocol.md)（遵守 DSH `ask_user_question` 结构化选项卡与 D17 HITL1 一轮制，不引入 `[ACCEPTED]/[EDIT_PLAN]` 机械文本标记协议、不增设第三道人工停靠）、[ui-skin](../../../notes/rejected/feature/2026-09-24-ui-skin.md)、[client-ui.md](../../../docs/contracts/client-ui.md)、[presets.md](../../../docs/contracts/presets.md) 与 [packages/deep-research-pack/AGENTS.md](../../../packages/deep-research-pack/AGENTS.md)（R1 硬边界优先于散文）。
+  - 不重开已归档的偏好层收口（[preference-layer](../research/preference-layer/README.md)）：四字段 schema 不重开、`protocol.json` 六个 typed 面不变、lens 留在 `topics.md`、工作台首屏不加三个可点下拉旋钮。
 - **现状与 `0.4.14` 复核事实：**
-  - [lead.patch.yml](../../packages/deep-research-pack/presets/lead.patch.yml) persona 当前为 `2,249 / 3,200` 字符（余量 951 字符），有足够空间简短呼应回读与窄写库工具。
-  - 现存四条运行态定制路径（A1 主对话显式动词 / A2 `/method` & `/lens` / A3 方法库页 Method Editor / A4 库默认注入）护栏不对称：[method-library-tool.ts](../../packages/deep-research-pack/src/method-library-tool.ts) 有 `agentPreset === 'method-editor'` 闸门、`operationHash`、UI claim、`flock` 锁与写后回读，而 Lead 走 `tool-fs` 通用写毫无约束。
-  - [defaults/context.ts](../../packages/deep-research-pack/src/defaults/context.ts) 第 158–163 行读取 `method-library.md` 失败时使用空 `catch` 静默吞错；[protocol-audit-core.ts](../../checks/lib/gates/protocol-audit-core.ts) 虽已实现 `kind=library` 与 `checkMethodLibrary`，但 [research-brief SKILL.md](../../packages/deep-research-pack/presets/lead/skills/research-brief/SKILL.md) 全文未教模型写 `kind`，导致真 run 仍填 `kind: "preset"` 空转。
-  - [useDraftState.ts](../../packages/deep-research-pack/src/client/method-library/useDraftState.ts) 点「以此为基础开始」已预填内置四格，但 [coach-prompts.ts](../../packages/deep-research-pack/src/client/method-library/coach-prompts.ts) 与 [method-interview SKILL.md](../../packages/deep-research-pack/presets/method-editor/skills/method-interview/SKILL.md) 仍写「不要照抄成品」。
+  - [lead.patch.yml](../../../packages/deep-research-pack/presets/lead.patch.yml) persona 当前为 `2,249 / 3,200` 字符（余量 951 字符），有足够空间简短呼应回读与窄写库工具。
+  - 现存四条运行态定制路径（A1 主对话显式动词 / A2 `/method` & `/lens` / A3 方法库页 Method Editor / A4 库默认注入）护栏不对称：[method-library-tool.ts](../../../packages/deep-research-pack/src/method-library-tool.ts) 有 `agentPreset === 'method-editor'` 闸门、`operationHash`、UI claim、`flock` 锁与写后回读，而 Lead 走 `tool-fs` 通用写毫无约束。
+  - [defaults/context.ts](../../../packages/deep-research-pack/src/defaults/context.ts) 第 158–163 行读取 `method-library.md` 失败时使用空 `catch` 静默吞错；[protocol-audit-core.ts](../../../checks/lib/gates/protocol-audit-core.ts) 虽已实现 `kind=library` 与 `checkMethodLibrary`，但 [research-brief SKILL.md](../../../packages/deep-research-pack/presets/lead/skills/research-brief/SKILL.md) 全文未教模型写 `kind`，导致真 run 仍填 `kind: "preset"` 空转。
+  - [useDraftState.ts](../../../packages/deep-research-pack/src/client/method-library/useDraftState.ts) 点「以此为基础开始」已预填内置四格，但 [coach-prompts.ts](../../../packages/deep-research-pack/src/client/method-library/coach-prompts.ts) 与 [method-interview SKILL.md](../../../packages/deep-research-pack/presets/method-editor/skills/method-interview/SKILL.md) 仍写「不要照抄成品」。
 
 ## 方案与取舍
 
@@ -37,13 +39,13 @@ opened: 2026-12-13
   - **接通协议 `kind=library`**：在 `research-brief`（与 Goal B 拆出的 `references/protocol-guide.md`）明确教 Lead：采用内置打法写 `method.kind: "preset"`；采用工作区 `method-library.md` 条目（含刚保存的条目）写 `method.kind: "library"` + `library_name` + `library_fields_sha256: null`（交由 `protocol-audit --write` 回填）；单次口头微调写 `method.adjustments`。同步在 `presets/lead.patch.yml` persona 补简短呼应（保持 `≤3,200` 字符）。
 
 - **切片 2：双路径写库收口 + R1 守卫 + 坏库非静默（D6 升级）**
-  - 保留 [method-library-tool.ts](../../packages/deep-research-pack/src/method-library-tool.ts) 供 `method-editor` 使用的三枚带 UI-claim / `operationHash` 严格校验工具不变。
+  - 保留 [method-library-tool.ts](../../../packages/deep-research-pack/src/method-library-tool.ts) 供 `method-editor` 使用的三枚带 UI-claim / `operationHash` 严格校验工具不变。
   - 利用 DSH `ctx.tools` preset 级隔离机制，在 `presets/lead.patch.yml` 的 preset 层挂载 Lead 专用窄写库工具插件（例如复用同一底层 `mutateMethodLibrary`、`foldLibrary` 四字段/名称校验、`upsertMethodEntry` / `setDefaultMethodEntry` / `removeMethodEntry`、唯一默认不变量与写后回读），无需 UI-claim 即可供 Lead 在主对话显式动词时调用，但强制校验 `session.header.agentPreset === 'lead'`（`method-editor` 与子代理不可见）。
-  - 在 [guards/policy.ts](../../packages/deep-research-pack/src/guards/policy.ts) 补强 R1 硬边界：通过 `ctx.tools.guard` / `tools/post-execute` 拦截 Lead 使用通用 `write`/`edit` 直改工作区 `method-library.md`，明确提示改用 Lead 专用窄写库工具——既 100% 保留 A1「说一句就存」零填表体验，又让 A1 与 A3 共享同一把文件锁与格式不变量。
-  - 修复 [defaults/context.ts](../../packages/deep-research-pack/src/defaults/context.ts) 第 158–163 行读 `method-library.md` 失败时静默 `catch` 的问题，改为可观测告警/状态感知，不再静默伪装成无默认库。
+  - 在 [guards/policy.ts](../../../packages/deep-research-pack/src/guards/policy.ts) 补强 R1 硬边界：通过 `ctx.tools.guard` / `tools/post-execute` 拦截 Lead 使用通用 `write`/`edit` 直改工作区 `method-library.md`，明确提示改用 Lead 专用窄写库工具——既 100% 保留 A1「说一句就存」零填表体验，又让 A1 与 A3 共享同一把文件锁与格式不变量。
+  - 修复 [defaults/context.ts](../../../packages/deep-research-pack/src/defaults/context.ts) 第 158–163 行读 `method-library.md` 失败时静默 `catch` 的问题，改为可观测告警/状态感知，不再静默伪装成无默认库。
 
 - **切片 3：Method Editor「以内置为底、只改差异」收口（D4）**
-  - 更新 [method-interview SKILL.md](../../packages/deep-research-pack/presets/method-editor/skills/method-interview/SKILL.md) 与 [coach-prompts.ts](../../packages/deep-research-pack/src/client/method-library/coach-prompts.ts)：明确区分「从空白新建（逐格一次一问，不编造）」与「从内置参考起步（认可 UI 预填的四格底稿，首问只确认哪一格要改成用户自己的规矩，未提及格保留内置写法）」，仅禁止「零实质修改仅改名克隆」。
+  - 更新 [method-interview SKILL.md](../../../packages/deep-research-pack/presets/method-editor/skills/method-interview/SKILL.md) 与 [coach-prompts.ts](../../../packages/deep-research-pack/src/client/method-library/coach-prompts.ts)：明确区分「从空白新建（逐格一次一问，不编造）」与「从内置参考起步（认可 UI 预填的四格底稿，首问只确认哪一格要改成用户自己的规矩，未提及格保留内置写法）」，仅禁止「零实质修改仅改名克隆」。
   - 核查确认前置 Goal B 清理的 `DRAFT_INSTRUCTION` / `DISTILL_INSTRUCTION` 死常量无残留；不采纳原型的三处越线（首屏三下拉不变可点旋钮、不取消一次一问、不改大 textarea）。
 
 ## 判据形状

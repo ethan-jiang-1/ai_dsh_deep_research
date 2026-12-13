@@ -33,7 +33,7 @@ export function coachContextOf(input: {
     '【页面自动附带的上下文，不是用户输入】',
     `当前方法库（method-library.md）：\n${librarySnapshot}`,
     `当前草稿（版本 ${draftRevision}）：\n${draftSnapshot}`,
-    `内置参考（只读，仅对照，不要照抄）：${BUILTIN_PREFERENCES.map(entry => `${entry.name}（${entry.summary}）`).join('；')}`,
+    `内置参考（只读，可作起步底稿按差异调整，禁止零修改仅改名克隆）：${BUILTIN_PREFERENCES.map(entry => `${entry.name}（${entry.summary}）`).join('；')}`,
     ...(selectedBuiltinSource === null ? [] : [`用户选择的内置参考（只读）：${selectedBuiltinSource.name}\n${SECTION_LABELS.map(({ key, label }) => `${label}：${selectedBuiltinSource.sections[key] ?? '（待定）'}`).join('\n')}`]),
     ...(selectedRunSource === null ? [] : [`用户选择的已完成研究：${selectedRunSource.name}\n来源文件：question.md 与 ${selectedRunSource.finalPath}\n${previewForCoach('研究问题预览', selectedRunSource.question)}\n${previewForCoach('交付物预览', selectedRunSource.deliverable)}`]),
   ].join('\n\n')
@@ -48,7 +48,7 @@ export function coachStartAction(
     return `请使用已加载的 method-from-run skill，从所选已完成研究“${selectedRunSource.name}”的有界预览归纳实际采用的方法；只记录可见证据，不补造缺失做法。`
   }
   if (selectedBuiltinSource !== null) {
-    return `以用户选择的内置参考“${selectedBuiltinSource.name}”为起点，先确认希望保留或修改哪些方面，不要照抄成品。`
+    return `页面已将内置参考“${selectedBuiltinSource.name}”的四格预填进草稿；先问用户哪一格要改成自己的规矩，未提及的格保留内置写法，但不得零实质修改仅改名保存。`
   }
   return '从零开始，先询问研究场景与交付对象，一次只问一个问题。'
 }

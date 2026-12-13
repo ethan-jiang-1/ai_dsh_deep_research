@@ -6,8 +6,8 @@
   "sessionFormat": 4,
   "mcp": false,
   "lastRewrite": {
-    "why": "packages/deep-research-pack/presets/lead.patch.yml",
-    "at": "2026-12-13T06:47:04.425Z"
+    "why": "notes/implemented/feature/2026-12-13-runtime-customization-closure.md",
+    "at": "2026-12-13T09:43:13.467Z"
   },
   "roleFace": [
     "lead",

@@ -10,10 +10,10 @@ opened: 2026-12-13
 
 **落地记录（2026-12-13）：** B1–B7 全部落地闭环——新增 [research-customization.md](../../../docs/guides/research-customization.md) 并挂入 `docs/README.md`、`plugin-authoring.md` 与 `packages/deep-research-pack/AGENTS.md`；用 DSH 原生 `references/` 将 `research-brief`（5,638 cp）与 `question-patterns`（7,887 cp）压回 `≤8,192` 并立 `SKILL_MAX_CODEPOINTS` + 双向接线守卫（含 `gates.e2e` 双负例与死常量 `DRAFT_INSTRUCTION` / `DISTILL_INSTRUCTION` 清理）；补齐 `method-presets-contract.spec.ts` 三方机械对钉与 `workspace-instructions.vendor.spec.ts` 第 0 层实测；完成 `verify`、`typecheck`、`lint:type-aware`、`dup`、`pnpm test`、`pnpm test:vendor`、`gates.e2e --gate=preset-structure`、`DSH_SMOKE_REAL=1 preset.e2e` 及隔离 profile `snapshot-replay --layers a,b` 验证，并同步 `0.4.15` 未打 tag 版本锚与参考生成物。
 
-**问题与期望结果：** 想要把这套研究插件作为底座改成某个行业/业务研究版的 fresh coding agent，现在找不到一页「哪些是不能动的引擎、哪些是换行业要改的研究思路」地图；且两份核心技能已超过 DSH 出厂裁剪阈值，换内置打法有三处无机械对钉、第 0 层工作区 `AGENTS.md` 只有推理没有实测。期望：交出一页权威地图、用 DSH 原生 `references/` 把所有 `SKILL.md` 压回 `≤8,192` 码点并立好守卫、补齐全部内置打法机械对钉，并把第 0 层实测钉成事实，为后续 [Goal A](../../issues/2026-12-13-runtime-customization-closure.md) 腾出稳固底座与字数预算。
-**当前情况：** 研究题 [customization-two-goals](../../research/customization-two-goals/README.md) 已完成调研并定性（结论正本 = [2026-12-13-conclusion.md](../../research/customization-two-goals/2026-12-13-conclusion.md)），并已按 `0.4.14` 基座完成复核；用户于 2026-12-13 拍板按 Owner 全部 7 项建议推进，且明确先落本卡（Goal B）、再落 [Goal A](../../issues/2026-12-13-runtime-customization-closure.md)。本卡已全部完成技术落地并归档。
+**问题与期望结果：** 想要把这套研究插件作为底座改成某个行业/业务研究版的 fresh coding agent，现在找不到一页「哪些是不能动的引擎、哪些是换行业要改的研究思路」地图；且两份核心技能已超过 DSH 出厂裁剪阈值，换内置打法有三处无机械对钉、第 0 层工作区 `AGENTS.md` 只有推理没有实测。期望：交出一页权威地图、用 DSH 原生 `references/` 把所有 `SKILL.md` 压回 `≤8,192` 码点并立好守卫、补齐全部内置打法机械对钉，并把第 0 层实测钉成事实，为后续 [Goal A](2026-12-13-runtime-customization-closure.md) 腾出稳固底座与字数预算。
+**当前情况：** 研究题 [customization-two-goals](../research/customization-two-goals/README.md) 已完成调研并定性（结论正本 = [2026-12-13-conclusion.md](../research/customization-two-goals/2026-12-13-conclusion.md)），并已按 `0.4.14` 基座完成复核；用户于 2026-12-13 拍板按 Owner 全部 7 项建议推进，且明确先落本卡（Goal B）、再落 [Goal A](2026-12-13-runtime-customization-closure.md)。本卡已全部完成技术落地并归档。
 **未决问题：** 业务验收待用户确认；技术层无未决项。
-**下一步：** 转入下游 [Goal A 卡](../../issues/2026-12-13-runtime-customization-closure.md) 实施与交付。
+**下一步：** 转入下游 [Goal A 卡](2026-12-13-runtime-customization-closure.md) 实施与交付。
 
 ## 已知与未决
 

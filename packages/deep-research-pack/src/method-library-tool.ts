@@ -1,11 +1,14 @@
 /**
- * Host 半：方法库写库工具（D25 2026-10-28 扩展）。只给方法编辑 preset 用：
- * `method_library_upsert` 把一条完整库条目写进当前会话 cwd 的 `method-library.md`（同名覆盖）。
- * 面板仍永不直写；这是业务写入的唯一路径。纯折算住 `method-library-write 折算件`（keyless 测）。
+ * Host 半：方法库写库工具（D25 2026-10-28 扩展；Goal A 2026-12-13 补全 `lead` 窄工具分支）。
+ *
+ * 双模式均共享 `mutateMethodLibrary`（flock 文件锁）、`foldLibrary` 四字段编解码、唯一默认不变量与写后回读：
+ *   - `mode: 'method-editor'`（默认）：需 UI SessionProjection claim + payload SHA-256 校验，暴露 `method_library_*`；
+ *   - `mode: 'lead'`：不注册 UI projection，暴露免 UI-claim 的 `lead_method_library_*` 窄工具，仅允许 `lead` preset 调用。
  */
 import type { Context } from '@deepseek-ai/cordis'
+import z from '@deepseek-ai/schemastery'
 import { createHash } from 'node:crypto'
-import { defineTool } from '@deepseek-ai/dsh-tools'
+import { defineTool, type ToolRunContext } from '@deepseek-ai/dsh-tools'
 import {
   methodLibraryOperationProjection,
   hasMethodLibraryClaim,
@@ -14,16 +17,65 @@ import {
 import type {} from '@deepseek-ai/dsh-session-projection/types'
 import type {} from '@deepseek-ai/dsh-api-session-controller/types'
 import { mutateMethodLibrary } from './method-library-io.ts'
-import { flattenSectionValue, foldLibrary } from './lib/method-library/library-fold.ts'
-import { clearDefaultMethodEntry, removeMethodEntry, setDefaultMethodEntry, upsertMethodEntry } from './lib/method-library/method-library-write.ts'
+import {
+  flattenSectionValue,
+  foldLibrary,
+  methodNameIssue,
+  SECTION_LABELS,
+  type LibraryEntry,
+  type LibrarySections,
+} from './lib/method-library/library-fold.ts'
+import {
+  clearDefaultMethodEntry,
+  removeMethodEntry,
+  setDefaultMethodEntry,
+  upsertMethodEntry,
+} from './lib/method-library/method-library-write.ts'
 
-function digestText(text: string): string {
-  return createHash('sha256').update(text, 'utf8').digest('hex')
+/** `method-library-tool` 的运行模式配置。 */
+export interface Config {
+  /** 挂载模式：`method-editor` 走 UI claim 校验；`lead` 暴露主对话显式动词窄写库工具。 */
+  mode: 'method-editor' | 'lead'
 }
+
+/** `method-library-tool` 的配置 Schema（供 Loader 与 `--dump-config-schema` 校验）。 */
+export const Config: z<Config> = z.object({
+  mode: z.union(['method-editor', 'lead'] as const).default('method-editor'),
+})
+
+/** Cordis 插件名。 */
+export const name = 'method-library-tool'
+
+/** Writes require tools service and (in method-editor mode) Agent Session projection service. */
+export const inject = ['tools', 'sessionProjections']
 
 interface ToolLoggerLike {
   info?(msg: string): void
   warn?(msg: string): void
+}
+
+interface UpsertOutcome {
+  readonly name: string
+  readonly action: 'created' | 'updated'
+  readonly isDefault: boolean
+  readonly defaults: string[]
+}
+
+interface SetDefaultOutcome {
+  readonly action: 'set' | 'clear'
+  readonly name: string
+  readonly changed: boolean
+  readonly defaults: string[]
+}
+
+interface RemoveOutcome {
+  readonly name: string
+  readonly removed: boolean
+  readonly defaults: string[]
+}
+
+function digestText(text: string): string {
+  return createHash('sha256').update(text, 'utf8').digest('hex')
 }
 
 function logMethodTool(ctx: Context, level: 'info' | 'warn', message: string): void {
@@ -64,17 +116,214 @@ function withMethodToolTrace<T>(
   }
 }
 
-/** Cordis 插件名。 */
-export const name = 'method-library-tool'
+function requireAuthorizedSession(
+  exec: ToolRunContext,
+  requiredPreset: 'method-editor' | 'lead',
+  toolName: string,
+): { readonly session: NonNullable<ToolRunContext['agent']>['session']; readonly cwd: string } {
+  const session = exec.agent?.session
+  const isUnauthorizedSubagent = requiredPreset === 'lead' && session?.header.origin === 'subagent'
+  if (session === undefined || session.header.agentPreset !== requiredPreset || isUnauthorizedSubagent) {
+    const roleLabel = requiredPreset === 'method-editor' ? 'Method Editor' : 'Lead'
+    throw new Error(`[ML_UNAUTHORIZED_PRESET] ${toolName} 只允许 ${roleLabel} owning session`)
+  }
+  const cwd = session.header.cwd
+  if (typeof cwd !== 'string' || cwd.trim() === '') {
+    throw new Error(`[ML_MISSING_CWD] ${toolName} 需要 owning agent session（没有 cwd）`)
+  }
+  return { session, cwd }
+}
 
-/** Writes are authorized only after the Agent Session projection claims a Method Editor UI command. */
-export const inject = ['tools', 'sessionProjections']
+function executeUpsertEntry(
+  cwd: string,
+  parsed: LibraryEntry,
+  defaultAction: 'preserve' | 'set',
+): UpsertOutcome {
+  const mutated = mutateMethodLibrary(cwd, (text) => {
+    const priorEntries = foldLibrary(text)
+    const priorDefaults = priorEntries.filter(entry => entry.isDefault).map(entry => entry.name)
+    const priorNames = priorEntries.map(entry => entry.name)
+    const result = upsertMethodEntry(text, parsed, { defaultAction })
+    return { text: result.text, value: { result, priorEntries, priorDefaults, priorNames } }
+  })
+  const { result, priorEntries, priorDefaults, priorNames } = mutated.value
+  const savedEntries = foldLibrary(mutated.after)
+  const savedMatches = savedEntries.filter(entry => entry.name === result.name)
+  const saved = savedMatches[0]
+  const defaults = savedEntries.filter(entry => entry.isDefault)
+  const priorTarget = priorEntries.find(entry => entry.name === result.name)
+  const expectedDefault = defaultAction === 'set' || priorTarget?.isDefault === true
+  const expectedDefaults = defaultAction === 'set' ? [result.name] : priorDefaults
+  const actualNames = savedEntries.map(entry => entry.name)
+  const expectedSection = (value: string | null): string | null => (value === null ? null : flattenSectionValue(value))
+  if (savedMatches.length !== 1 || saved === undefined
+    || (result.action === 'created' && priorNames.some(priorName => !actualNames.includes(priorName)))
+    || JSON.stringify(defaults.map(entry => entry.name)) !== JSON.stringify(expectedDefaults)
+    || saved.provenance !== parsed.provenance
+    || saved.sections.source !== expectedSection(parsed.sections.source)
+    || saved.sections.verify !== expectedSection(parsed.sections.verify)
+    || saved.sections.report !== expectedSection(parsed.sections.report)
+    || saved.sections.limit !== expectedSection(parsed.sections.limit)
+    || saved.legacyText !== parsed.legacyText
+    || saved.isDefault !== expectedDefault) {
+    throw new Error(`[ML_READBACK_MISMATCH] 写入后方法「${result.name}」回读核对失败`)
+  }
+  return {
+    name: result.name,
+    action: result.action,
+    isDefault: saved.isDefault,
+    defaults: defaults.map(entry => entry.name),
+  }
+}
 
-/**
- * 注册 `method_library_upsert`：唯一写 `method-library.md` 的工具。
- * @param ctx - host context。
- */
-export async function apply(ctx: Context): Promise<void> {
+function executeSetDefault(
+  cwd: string,
+  action: 'set' | 'clear',
+  requestedName: string | undefined,
+): SetDefaultOutcome {
+  const trimmedName = requestedName?.trim()
+  if (action === 'set') {
+    if (trimmedName === undefined || trimmedName === '') {
+      throw new Error('[ML_MISSING_NAME] 设默认需要方法名称')
+    }
+    const nameErr = methodNameIssue(trimmedName)
+    if (nameErr !== null) throw new Error(`[ML_INVALID_NAME] ${nameErr}`)
+  }
+  const mutated = mutateMethodLibrary(cwd, (text) => {
+    const result = action === 'set'
+      ? setDefaultMethodEntry(text, trimmedName ?? '')
+      : clearDefaultMethodEntry(text)
+    return { text: result.text, value: result }
+  })
+  const persisted = mutated.after
+  const defaults = foldLibrary(persisted).filter(entry => entry.isDefault).map(entry => entry.name)
+  // 回读与回执都只认请求名，不与模块级插件名 `name` 混淆（BUG-396）。
+  const target = action === 'set' ? (trimmedName ?? '') : ''
+  if (defaults.length > 1 || (action === 'set' && (defaults.length !== 1 || defaults[0] !== target))
+    || (action === 'clear' && defaults.length !== 0)) {
+    throw new Error('[ML_READBACK_MISMATCH] 默认操作回读未通过：库默认标记不符合操作结果')
+  }
+  return {
+    action,
+    name: target,
+    changed: persisted !== mutated.before,
+    defaults,
+  }
+}
+
+function executeRemoveEntry(cwd: string, rawName: string): RemoveOutcome {
+  const target = rawName.trim()
+  if (target === '') throw new Error('[ML_MISSING_NAME] 删除方法需要名称')
+  const nameErr = methodNameIssue(target)
+  if (nameErr !== null) throw new Error(`[ML_INVALID_NAME] ${nameErr}`)
+  let priorDefaults: string[] = []
+  const mutated = mutateMethodLibrary(cwd, (text) => {
+    priorDefaults = foldLibrary(text).filter(entry => entry.isDefault && entry.name !== target).map(entry => entry.name)
+    const result = removeMethodEntry(text, target)
+    if (!result.removed) throw new Error(`[ML_NOT_FOUND] 库里没有「${target}」`)
+    return { text: result.text, value: result }
+  })
+  const entries = foldLibrary(mutated.after)
+  const remains = entries.some(entry => entry.name === target)
+  const defaults = entries.filter(entry => entry.isDefault).map(entry => entry.name)
+  if (remains || JSON.stringify(defaults) !== JSON.stringify(priorDefaults)) {
+    throw new Error(`[ML_READBACK_MISMATCH] 删除后方法「${target}」回读核对失败`)
+  }
+  return { name: target, removed: true, defaults }
+}
+
+function buildLeadEntry(args: {
+  readonly name: string
+  readonly source: string
+  readonly verify: string
+  readonly report: string
+  readonly limit: string
+  readonly provenance?: string | undefined
+}): LibraryEntry {
+  const trimmedName = args.name.trim()
+  if (trimmedName === '') throw new Error('[ML_MISSING_NAME] 方法保存需要名称')
+  const nameErr = methodNameIssue(trimmedName)
+  if (nameErr !== null) throw new Error(`[ML_INVALID_NAME] ${nameErr}`)
+  const normalizedSections: LibrarySections = {
+    source: flattenSectionValue(args.source),
+    verify: flattenSectionValue(args.verify),
+    report: flattenSectionValue(args.report),
+    limit: flattenSectionValue(args.limit),
+  }
+  const missing = SECTION_LABELS.filter(({ key }) => {
+    const val = normalizedSections[key]
+    return val === null || val === '' || val === '（待定）' || val === '(待定)'
+  })
+  if (missing.length > 0) {
+    throw new Error(`[ML_INCOMPLETE_SECTIONS] 方法条目「${trimmedName}」四字段必须全部具体且非空，缺项：${missing.map(({ label }) => label).join('、')}`)
+  }
+  const today = new Date().toISOString().slice(0, 10)
+  const sanitizedProv = args.provenance === undefined
+    ? ''
+    : flattenSectionValue(args.provenance)
+      .replace(/〔\s*默认偏好\s*〕/g, '')
+      .replace(/[（）()〔〕]/g, '')
+      .trim()
+  const provenance = sanitizedProv !== '' ? sanitizedProv : `${today}，源自 对话`
+  return {
+    name: trimmedName,
+    provenance,
+    isDefault: false,
+    sections: normalizedSections,
+    legacyText: null,
+  }
+}
+
+const OP_ID_OUTPUT_PROP = { operationId: { type: 'string', required: true } } as const
+
+const UPSERT_OUTPUT_PROPS = {
+  name: { type: 'string', required: true },
+  action: { type: 'string', required: true, enum: ['created', 'updated'] },
+  isDefault: { type: 'boolean', required: true },
+  defaults: { type: 'array', required: true, items: { type: 'string' } },
+} as const
+
+const SET_DEFAULT_OUTPUT_PROPS = {
+  action: { type: 'string', required: true, enum: ['set', 'clear'] },
+  name: { type: 'string', required: true },
+  changed: { type: 'boolean', required: true },
+  defaults: { type: 'array', required: true, items: { type: 'string' } },
+} as const
+
+const REMOVE_OUTPUT_PROPS = {
+  name: { type: 'string', required: true },
+  removed: { type: 'boolean', required: true },
+  defaults: { type: 'array', required: true, items: { type: 'string' } },
+} as const
+
+const renderUpsertResult = (_args: unknown, value: UpsertOutcome) => [{
+  type: 'text' as const,
+  text: `已写入库：${value.name}（${value.action === 'created' ? '新建' : '更新'}${value.isDefault ? '，已设为默认' : ''}）`,
+}]
+
+const renderSetDefaultResult = (_args: unknown, value: SetDefaultOutcome) => [{
+  type: 'text' as const,
+  text: value.action === 'set' ? `已设默认：${value.name}` : '已清除默认偏好',
+}]
+
+const renderRemoveResult = (_args: unknown, value: RemoveOutcome) => [{
+  type: 'text' as const,
+  text: `已删除库：${value.name}`,
+}]
+
+const presentMetaIdentity = <T extends Record<string, unknown>>(_args: unknown, value: T): T => value
+const presentUpsertCall = () => ({ card: 'generic' as const, title: '写入方法库', kind: 'other' as const })
+const presentSetDefaultCall = (args: { readonly action: 'set' | 'clear' }) => ({
+  card: 'generic' as const,
+  title: args.action === 'set' ? '设定方法默认' : '清除方法默认',
+  kind: 'other' as const,
+})
+const presentRemoveCall = () => ({ card: 'generic' as const, title: '删除方法库条目', kind: 'other' as const })
+const formatSetDefaultLog = (val: SetDefaultOutcome): string => `action=${val.action} name=${val.name || 'none'} changed=${String(val.changed)}`
+const formatUpsertLog = (val: UpsertOutcome): string => `action=${val.action} name=${val.name} isDefault=${String(val.isDefault)}`
+const formatRemoveLog = (val: RemoveOutcome): string => `action=remove name=${val.name}`
+
+async function registerMethodEditorTools(ctx: Context): Promise<void> {
   const operationProjection = await ctx.sessionProjections.register(methodLibraryOperationProjection)
   ctx.effect(() => () => operationProjection.dispose(), 'method-library-tool: operation projection lifecycle')
   ctx.tools.register(defineTool({
@@ -90,27 +339,17 @@ export async function apply(ctx: Context): Promise<void> {
       schema: {
         type: 'object',
         additionalProperties: false,
-        properties: {
-          operationId: { type: 'string', required: true },
-          name: { type: 'string', required: true },
-          action: { type: 'string', required: true, enum: ['created', 'updated'] },
-          isDefault: { type: 'boolean', required: true },
-          defaults: { type: 'array', required: true, items: { type: 'string' } },
-        },
+        properties: { ...OP_ID_OUTPUT_PROP, ...UPSERT_OUTPUT_PROPS },
       },
       render: (_args, value) => [{
         type: 'text',
         text: `已写入库：${value.name}（${value.action === 'created' ? '新建' : '更新'}）`,
       }],
-      presentationMeta: (_args, value) => value,
+      presentationMeta: presentMetaIdentity,
     },
     execute(args, exec) {
       return withMethodToolTrace(ctx, 'method_library_upsert', args.operationId, () => {
-        const agent = exec.agent
-        const session = agent?.session
-        if (session === undefined || session.header.agentPreset !== 'method-editor') {
-          throw new Error('[ML_UNAUTHORIZED_PRESET] method_library_upsert 只允许 Method Editor owning session')
-        }
+        const { session, cwd } = requireAuthorizedSession(exec, 'method-editor', 'method_library_upsert')
         if (digestText(args.entry) !== args.operationHash) throw new Error('[ML_HASH_MISMATCH] 方法条目内容摘要不匹配，拒绝写入')
         const operationState = readOperationState(operationProjection, session)
         if (operationState === undefined || !hasMethodLibraryClaim(operationState, {
@@ -122,51 +361,14 @@ export async function apply(ctx: Context): Promise<void> {
         })) {
           throw new Error('[ML_CLAIM_MISMATCH] 方法库写入没有匹配到当前 UI 操作，拒绝写入')
         }
-        const cwd = session.header.cwd
-        if (cwd === undefined) throw new Error('[ML_MISSING_CWD] method_library_upsert 需要 owning agent session（没有 cwd）')
         const entries = foldLibrary(args.entry)
         const parsed = entries[0]
         if (entries.length !== 1 || parsed === undefined) throw new Error('[ML_INVALID_ENTRY] entry 必须且只能包含一条可解析的库条目')
-        const mutated = mutateMethodLibrary(cwd, (text) => {
-          const priorEntries = foldLibrary(text)
-          const priorDefaults = priorEntries.filter(entry => entry.isDefault).map(entry => entry.name)
-          const priorNames = priorEntries.map(entry => entry.name)
-          const result = upsertMethodEntry(text, parsed, { defaultAction: args.defaultAction })
-          return { text: result.text, value: { result, priorEntries, priorDefaults, priorNames } }
-        })
-        const { result, priorEntries, priorDefaults, priorNames } = mutated.value
-        const persisted = mutated.after
-        const savedEntries = foldLibrary(persisted)
-        const savedMatches = savedEntries.filter(entry => entry.name === result.name)
-        const saved = savedMatches[0]
-        const defaults = savedEntries.filter(entry => entry.isDefault)
-        const priorTarget = priorEntries.find(entry => entry.name === result.name)
-        const expectedDefault = args.defaultAction === 'set' || priorTarget?.isDefault === true
-        const expectedDefaults = args.defaultAction === 'set' ? [result.name] : priorDefaults
-        const actualNames = savedEntries.map(entry => entry.name)
-        const expectedSection = (value: string | null): string | null => (value === null ? null : flattenSectionValue(value))
-        if (savedMatches.length !== 1 || saved === undefined
-          || (result.action === 'created' && priorNames.some(priorName => !actualNames.includes(priorName)))
-          || JSON.stringify(defaults.map(entry => entry.name)) !== JSON.stringify(expectedDefaults)
-          || saved.provenance !== parsed.provenance
-          || saved.sections.source !== expectedSection(parsed.sections.source)
-          || saved.sections.verify !== expectedSection(parsed.sections.verify)
-          || saved.sections.report !== expectedSection(parsed.sections.report)
-          || saved.sections.limit !== expectedSection(parsed.sections.limit)
-          || saved.legacyText !== parsed.legacyText
-          || saved.isDefault !== expectedDefault) {
-          throw new Error(`[ML_READBACK_MISMATCH] 写入后方法「${result.name}」回读核对失败`)
-        }
-        return Promise.resolve({
-          operationId: args.operationId,
-          name: result.name,
-          action: result.action,
-          isDefault: saved.isDefault,
-          defaults: defaults.map(entry => entry.name),
-        })
-      }, val => `action=${val.action} name=${val.name} isDefault=${String(val.isDefault)}`)
+        const outcome = executeUpsertEntry(cwd, parsed, args.defaultAction)
+        return Promise.resolve({ operationId: args.operationId, ...outcome })
+      }, formatUpsertLog)
     },
-    presentCall: () => ({ card: 'generic', title: '写入方法库', kind: 'other' }),
+    presentCall: presentUpsertCall,
   }))
   ctx.tools.register(defineTool({
     name: 'method_library_set_default',
@@ -178,24 +380,16 @@ export async function apply(ctx: Context): Promise<void> {
     },
     output: {
       schema: {
-        type: 'object', additionalProperties: false,
-        properties: {
-          operationId: { type: 'string', required: true },
-          action: { type: 'string', required: true, enum: ['set', 'clear'] },
-          name: { type: 'string', required: true },
-          changed: { type: 'boolean', required: true },
-          defaults: { type: 'array', required: true, items: { type: 'string' } },
-        },
+        type: 'object',
+        additionalProperties: false,
+        properties: { ...OP_ID_OUTPUT_PROP, ...SET_DEFAULT_OUTPUT_PROPS },
       },
-      render: (_args, value) => [{ type: 'text', text: value.action === 'set' ? `已设默认：${value.name}` : '已清除默认偏好' }],
-      presentationMeta: (_args, value) => value,
+      render: renderSetDefaultResult,
+      presentationMeta: presentMetaIdentity,
     },
     execute(args, exec) {
       return withMethodToolTrace(ctx, 'method_library_set_default', args.operationId, () => {
-        const session = exec.agent?.session
-        if (session === undefined || session.header.agentPreset !== 'method-editor') {
-          throw new Error('[ML_UNAUTHORIZED_PRESET] method_library_set_default 只允许 Method Editor owning session')
-        }
+        const { session, cwd } = requireAuthorizedSession(exec, 'method-editor', 'method_library_set_default')
         const requestedName = args.action === 'set' ? args.name : undefined
         const state = readOperationState(operationProjection, session)
         if (state === undefined || !hasMethodLibraryClaim(state, {
@@ -204,34 +398,11 @@ export async function apply(ctx: Context): Promise<void> {
           name: requestedName,
           callId: exec.callId,
         })) throw new Error('[ML_CLAIM_MISMATCH] 默认操作没有匹配到当前 UI 操作，拒绝修改')
-        if (args.action === 'set' && (requestedName === undefined || requestedName.trim() === '')) throw new Error('[ML_MISSING_NAME] 设默认需要方法名称')
-        const cwd = session.header.cwd
-        if (cwd === undefined) throw new Error('[ML_MISSING_CWD] 默认操作需要 owning agent session（没有 cwd）')
-        const mutated = mutateMethodLibrary(cwd, (text) => {
-          const result = args.action === 'set'
-            ? setDefaultMethodEntry(text, requestedName ?? '')
-            : clearDefaultMethodEntry(text)
-          return { text: result.text, value: result }
-        })
-        const persisted = mutated.after
-        const defaults = foldLibrary(persisted).filter(entry => entry.isDefault).map(entry => entry.name)
-        // 回读与回执都只认**请求名**：模块级 `name` 是本插件的名字（'method-library-tool'），
-        // 曾把它当方法名比较/回传，导致合法 set 在写盘之后必抛「回读未通过」（BUG-396）。
-        const target = args.action === 'set' ? (requestedName ?? '') : ''
-        if (defaults.length > 1 || (args.action === 'set' && (defaults.length !== 1 || defaults[0] !== target))
-          || (args.action === 'clear' && defaults.length !== 0)) {
-          throw new Error('[ML_READBACK_MISMATCH] 默认操作回读未通过：库默认标记不符合操作结果')
-        }
-        return Promise.resolve({
-          operationId: args.operationId,
-          action: args.action,
-          name: target,
-          changed: persisted !== mutated.before,
-          defaults,
-        })
-      }, val => `action=${val.action} name=${val.name || 'none'} changed=${String(val.changed)}`)
+        const outcome = executeSetDefault(cwd, args.action, requestedName)
+        return Promise.resolve({ operationId: args.operationId, ...outcome })
+      }, formatSetDefaultLog)
     },
-    presentCall: args => ({ card: 'generic', title: args.action === 'set' ? '设定方法默认' : '清除方法默认', kind: 'other' }),
+    presentCall: presentSetDefaultCall,
   }))
   ctx.tools.register(defineTool({
     name: 'method_library_remove',
@@ -244,23 +415,14 @@ export async function apply(ctx: Context): Promise<void> {
       schema: {
         type: 'object',
         additionalProperties: false,
-        properties: {
-          operationId: { type: 'string', required: true },
-          name: { type: 'string', required: true },
-          removed: { type: 'boolean', required: true },
-          defaults: { type: 'array', required: true, items: { type: 'string' } },
-        },
+        properties: { ...OP_ID_OUTPUT_PROP, ...REMOVE_OUTPUT_PROPS },
       },
-      render: (_args, value) => [{ type: 'text', text: `已删除库：${value.name}` }],
-      presentationMeta: (_args, value) => value,
+      render: renderRemoveResult,
+      presentationMeta: presentMetaIdentity,
     },
     execute(args, exec) {
       return withMethodToolTrace(ctx, 'method_library_remove', args.operationId, () => {
-        const agent = exec.agent
-        const session = agent?.session
-        if (session === undefined || session.header.agentPreset !== 'method-editor') {
-          throw new Error('[ML_UNAUTHORIZED_PRESET] method_library_remove 只允许 Method Editor owning session')
-        }
+        const { session, cwd } = requireAuthorizedSession(exec, 'method-editor', 'method_library_remove')
         const operationState = readOperationState(operationProjection, session)
         if (operationState === undefined || !hasMethodLibraryClaim(operationState, {
           operationId: args.operationId,
@@ -268,22 +430,113 @@ export async function apply(ctx: Context): Promise<void> {
           name: args.name,
           callId: exec.callId,
         })) throw new Error('[ML_CLAIM_MISMATCH] 方法库删除没有匹配到当前 UI 操作，拒绝删除')
-        const cwd = session.header.cwd
-        if (cwd === undefined) throw new Error('[ML_MISSING_CWD] method_library_remove 需要 owning agent session（没有 cwd）')
-        let priorDefaults: string[] = []
-        const mutated = mutateMethodLibrary(cwd, (text) => {
-          priorDefaults = foldLibrary(text).filter(entry => entry.isDefault && entry.name !== args.name).map(entry => entry.name)
-          const result = removeMethodEntry(text, args.name)
-          if (!result.removed) throw new Error(`[ML_NOT_FOUND] 库里没有「${args.name}」`)
-          return { text: result.text, value: result }
-        })
-        const entries = foldLibrary(mutated.after)
-        const remains = entries.some(entry => entry.name === args.name)
-        const defaults = entries.filter(entry => entry.isDefault).map(entry => entry.name)
-        if (remains || JSON.stringify(defaults) !== JSON.stringify(priorDefaults)) throw new Error(`[ML_READBACK_MISMATCH] 删除后方法「${args.name}」回读核对失败`)
-        return Promise.resolve({ operationId: args.operationId, name: args.name, removed: true, defaults })
-      }, val => `action=remove name=${val.name}`)
+        const outcome = executeRemoveEntry(cwd, args.name)
+        return Promise.resolve({ operationId: args.operationId, ...outcome })
+      }, formatRemoveLog)
     },
-    presentCall: () => ({ card: 'generic', title: '删除方法库条目', kind: 'other' }),
+    presentCall: presentRemoveCall,
   }))
+}
+
+function registerLeadTools(ctx: Context): void {
+  ctx.tools.register(defineTool({
+    name: 'lead_method_library_save',
+    description: '由 Lead 在用户显式要求「记住/保存/更新/另存为」方法时调用：以文件锁与四字段校验安全写入当前工作区根 method-library.md（同名覆盖）。禁止用通用 write/edit/apply_patch 裸改工作区根 method-library.md；四字段（source/verify/report/limit）必须全部非空具体。',
+    parameters: {
+      name: { type: 'string', required: true, description: '方法名称（不含括号、〔〕或 # 开头）' },
+      source: { type: 'string', required: true, description: '找来源：一手源顺位、排查渠道与禁单独支撑来源' },
+      verify: { type: 'string', required: true, description: '怎么核实：交叉验证、冲突裁决与复算规则' },
+      report: { type: 'string', required: true, description: '报告怎么写：目标读者、结构骨架与篇幅形态' },
+      limit: { type: 'string', required: true, description: '不承诺：至少一条明确方法边界' },
+      provenance: { type: 'string', description: '可选来源注记（默认「<YYYY-MM-DD>，源自 对话」）' },
+      defaultAction: { type: 'string', enum: ['preserve', 'set'], description: 'preserve（默认）保留既有默认状态；set 保存并设为全库唯一默认' },
+    },
+    output: {
+      schema: {
+        type: 'object',
+        additionalProperties: false,
+        properties: { ...UPSERT_OUTPUT_PROPS },
+      },
+      render: renderUpsertResult,
+      presentationMeta: presentMetaIdentity,
+    },
+    execute(args, exec) {
+      return withMethodToolTrace(ctx, 'lead_method_library_save', String(exec.callId), () => {
+        const { cwd } = requireAuthorizedSession(exec, 'lead', 'lead_method_library_save')
+        const entry = buildLeadEntry({
+          name: args.name,
+          source: args.source,
+          verify: args.verify,
+          report: args.report,
+          limit: args.limit,
+          ...(args.provenance === undefined ? {} : { provenance: args.provenance }),
+        })
+        const defaultAction = args.defaultAction === 'set' ? 'set' : 'preserve'
+        return Promise.resolve(executeUpsertEntry(cwd, entry, defaultAction))
+      }, formatUpsertLog)
+    },
+    presentCall: presentUpsertCall,
+  }))
+  ctx.tools.register(defineTool({
+    name: 'lead_method_library_set_default',
+    description: '由 Lead 在用户显式要求设默认/取消默认时调用：`set` 将已有条目设为唯一默认，`clear` 清除所有默认标记。',
+    parameters: {
+      action: { type: 'string', required: true, enum: ['set', 'clear'], description: 'set（设为默认）或 clear（清除默认）' },
+      name: { type: 'string', description: 'action=set 时必填的已有条目名称' },
+    },
+    output: {
+      schema: {
+        type: 'object',
+        additionalProperties: false,
+        properties: { ...SET_DEFAULT_OUTPUT_PROPS },
+      },
+      render: renderSetDefaultResult,
+      presentationMeta: presentMetaIdentity,
+    },
+    execute(args, exec) {
+      return withMethodToolTrace(ctx, 'lead_method_library_set_default', String(exec.callId), () => {
+        const { cwd } = requireAuthorizedSession(exec, 'lead', 'lead_method_library_set_default')
+        return Promise.resolve(executeSetDefault(cwd, args.action, args.name))
+      }, formatSetDefaultLog)
+    },
+    presentCall: presentSetDefaultCall,
+  }))
+  ctx.tools.register(defineTool({
+    name: 'lead_method_library_remove',
+    description: '由 Lead 在用户显式要求删除条目时调用：按文件锁安全移除当前工作区根 method-library.md 的同名条目。',
+    parameters: {
+      name: { type: 'string', required: true, description: '要删除的条目名称' },
+    },
+    output: {
+      schema: {
+        type: 'object',
+        additionalProperties: false,
+        properties: { ...REMOVE_OUTPUT_PROPS },
+      },
+      render: renderRemoveResult,
+      presentationMeta: presentMetaIdentity,
+    },
+    execute(args, exec) {
+      return withMethodToolTrace(ctx, 'lead_method_library_remove', String(exec.callId), () => {
+        const { cwd } = requireAuthorizedSession(exec, 'lead', 'lead_method_library_remove')
+        return Promise.resolve(executeRemoveEntry(cwd, args.name))
+      }, formatRemoveLog)
+    },
+    presentCall: presentRemoveCall,
+  }))
+}
+
+/**
+ * 注册工作区方法库写盘工具：
+ * - `mode: 'method-editor'` 注册带 UI claim 校验的 `method_library_*`（默认）；
+ * - `mode: 'lead'` 注册免 UI claim 的 `lead_method_library_*`。
+ * @param ctx - host context。
+ * @param config - 插件运行模式配置（缺省按 `method-editor`）。
+ */
+export async function apply(ctx: Context, config: Partial<Config> = {}): Promise<void> {
+  if (config.mode === 'lead') {
+    registerLeadTools(ctx)
+    return
+  }
+  await registerMethodEditorTools(ctx)
 }

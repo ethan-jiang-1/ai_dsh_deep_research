@@ -184,9 +184,8 @@ status——材料的状态就是题的状态。
 
 | 研究题 | 一句话 |
 |---|---|
-| [customization-two-goals/](customization-two-goals/README.md) | 运行态极简定制与开发态把研究思路写明，是两个目标；2026-12-13 按 Owner 7 项拍板拆出两张独立待落地 Issue 卡（先 Goal B 后 Goal A），过程稿归 `process/` |
 
-最近归档 = [DSH 0.2.2 工具链与观测能力第二轮补漏调研](../_archived/research/dsh-022-dev-tooling-round2/README.md)（2026-12-07）。
+最近归档 = [两个目标：运行态极简定制，开发态把研究思路写明](../_archived/research/customization-two-goals/README.md)（2026-12-13，下游 Goal B 与 Goal A 两张 Issue 卡均已落地结案）。
 
 归档题名见 [_archived/research/README.md](../_archived/research/README.md)；本页只列活跃题名，不重复逐文件清单，也不抄状态（状态正本 = 题名页）。
 

@@ -155,11 +155,14 @@ export function defaultsSectionFor(cwd: string): DefaultsSection {
     section = { text: '', problems: parsed.problems, readError: `invalid ${DEFAULTS_FILE}` }
   } else {
     let libraryText: string | null = null
+    let libraryReadError: string | undefined
     try {
       const safeLibraryPath = safeWorkspaceFilePath(cwd, LIBRARY_FILE, { createDir: false })
       libraryText = existsSync(safeLibraryPath) ? readFileSync(safeLibraryPath, 'utf8') : null
-    } catch {
+    } catch (error) {
       libraryText = null
+      const detail = error instanceof Error ? error.message : String(error)
+      libraryReadError = `read ${LIBRARY_FILE}: ${detail}`
     }
     section = {
       text: defaultsContextText({
@@ -168,6 +171,7 @@ export function defaultsSectionFor(cwd: string): DefaultsSection {
         problems: parsed.problems,
       }),
       problems: parsed.problems,
+      ...(libraryReadError === undefined ? {} : { readError: libraryReadError }),
     }
   }
   cache = { cwd, fileStamp, libraryStamp, section }

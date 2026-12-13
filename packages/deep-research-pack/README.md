@@ -236,7 +236,7 @@ non-role worker row; `presets/<role>/skills/` holds the role's methodology skill
 
 #### What the model sees
 
-Only the Method Editor Agent sees `method_library_upsert`, `method_library_set_default`, and `method_library_remove`, and it skips injecting the 17 KB research manual (`research:manual`) because it never runs research workflows. Each page action is a durable user message beginning `【方法库操作】` carrying one `operationId`, action, target name, and (for saves) the entry SHA-256; the save tool also receives `operationHash` and `defaultAction`, the default/remove tools only their action/name. Results give short text plus `presentationMeta` for the Client. The default marker is not part of `method-draft`; only explicit page actions change it.
+Only the Method Editor Agent sees `method_library_upsert`, `method_library_set_default`, and `method_library_remove`, and it skips injecting the 17 KB research manual (`research:manual`) because it never runs research workflows. Each page action is a durable user message beginning `【方法库操作】` carrying one `operationId`, action, target name, and (for saves) the entry SHA-256; the save tool also receives `operationHash` and `defaultAction`, the default/remove tools only their action/name. Results give short text plus `presentationMeta` for the Client. The default marker is not part of `method-draft`; only explicit page actions change it. On the Lead root session, `mode: 'lead'` exposes claim-free `lead_method_library_save`, `lead_method_library_set_default`, and `lead_method_library_remove` sharing the same lock/four-field/single-default invariants (research peers and subagents do not receive them, and Lead bare `write`/`edit`/`apply_patch` against workspace-root `method-library.md` is denied by R1 guards).
 
 ### Research roles (Lead / Scout / Analyst / Critic)
 
@@ -254,7 +254,7 @@ Each role's first request carries its persona, role-scoped skill descriptions, t
   the client falls back to a blank session or onboarding.
 - **Method library scope**: it is workspace-local user data; it does not follow a different
   workspace and has no version history or cross-device sync. It is written only through the
-  Method Editor Host tools or the Lead's explicit workspace edit.
+  Method Editor Host tools (`method_library_*`) or Lead's narrow Host tools (`lead_method_library_*`), never by Lead bare `write`/`edit`/`apply_patch`.
 - **Agent Teams**: DSH 0.2.2 ships native Agent Teams (`agent-team`, `tool-agent-team`, `ui-agent-team`);
   this bundle auto-enables `team/mode` only for root `lead` sessions and requires DSH matching `engines.dsh`.
 - **Wave execution**: only deep-dive lens×topic is scripted (`content/waves/lens-fanout.js` + analyst workflow mount, D45); reports use `run_id: null`/derived `stop_reason` because rendered results omit both; PTC needs OS `sandbox-exec` (nested DSH sandboxes fail; pilot used full access); a full HITL run is deferred.

@@ -25,6 +25,7 @@ import * as host from '../../../packages/deep-research-pack/src/index.ts'
 import * as startup from '../../../packages/deep-research-pack/src/startup/index.ts'
 import * as content from '../../../packages/deep-research-pack/src/content/index.ts'
 import * as defaults from '../../../packages/deep-research-pack/src/defaults/index.ts'
+import * as methodLibraryTool from '../../../packages/deep-research-pack/src/method-library-tool.ts'
 
 const SRC = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'packages', 'deep-research-pack', 'src')
 const HALVES: ReadonlyArray<readonly [string, string]> = [
@@ -33,12 +34,14 @@ const HALVES: ReadonlyArray<readonly [string, string]> = [
   ['startup（产品启动行）', 'startup/index.ts'],
   ['content（研究手册注入）', 'content/index.ts'],
   ['defaults（项目研究默认行）', 'defaults/index.ts'],
+  ['method-library-tool（方法库写盘工具）', 'method-library-tool.ts'],
 ]
 const NODE_HALVES: Array<[string, Record<string, unknown>]> = [
   ['host 半（宿主位）', host],
   ['startup（产品启动行）', startup],
   ['content（研究手册注入）', content],
   ['defaults（项目研究默认行）', defaults],
+  ['method-library-tool（方法库写盘工具）', methodLibraryTool],
 ]
 const DEFAULT_EXPORT_PATTERNS = [
   /export\s+default\b/,

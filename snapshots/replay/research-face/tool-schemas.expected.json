@@ -198,6 +198,94 @@
       }
     },
     {
+      "name": "lead_method_library_remove",
+      "description": "由 Lead 在用户显式要求删除条目时调用：按文件锁安全移除当前工作区根 method-library.md 的同名条目。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "要删除的条目名称"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      }
+    },
+    {
+      "name": "lead_method_library_save",
+      "description": "由 Lead 在用户显式要求「记住/保存/更新/另存为」方法时调用：以文件锁与四字段校验安全写入当前工作区根 method-library.md（同名覆盖）。禁止用通用 write/edit/apply_patch 裸改工作区根 method-library.md；四字段（source/verify/report/limit）必须全部非空具体。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "方法名称（不含括号、〔〕或 # 开头）"
+          },
+          "source": {
+            "type": "string",
+            "description": "找来源：一手源顺位、排查渠道与禁单独支撑来源"
+          },
+          "verify": {
+            "type": "string",
+            "description": "怎么核实：交叉验证、冲突裁决与复算规则"
+          },
+          "report": {
+            "type": "string",
+            "description": "报告怎么写：目标读者、结构骨架与篇幅形态"
+          },
+          "limit": {
+            "type": "string",
+            "description": "不承诺：至少一条明确方法边界"
+          },
+          "provenance": {
+            "type": "string",
+            "description": "可选来源注记（默认「<YYYY-MM-DD>，源自 对话」）"
+          },
+          "defaultAction": {
+            "type": "string",
+            "description": "preserve（默认）保留既有默认状态；set 保存并设为全库唯一默认",
+            "enum": [
+              "preserve",
+              "set"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "source",
+          "verify",
+          "report",
+          "limit"
+        ]
+      }
+    },
+    {
+      "name": "lead_method_library_set_default",
+      "description": "由 Lead 在用户显式要求设默认/取消默认时调用：`set` 将已有条目设为唯一默认，`clear` 清除所有默认标记。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "description": "set（设为默认）或 clear（清除默认）",
+            "enum": [
+              "set",
+              "clear"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "description": "action=set 时必填的已有条目名称"
+          }
+        },
+        "required": [
+          "action"
+        ]
+      }
+    },
+    {
       "name": "list_agents",
       "description": "List your entire subagent tree: the root agent and all reachable continuable descendants, including yourself. Rows carry names, descriptions, and status. A descendant's name is its path from the root, such as reviewer/checker. You can message any other agent in the subagent tree. running means it is working; inactive means no turn is executing; it does not indicate task completion, success, or failure. corrupt, unsupported, or unavailable means this row's own descendants could not be read; the row itself is still a member you can message. While you remain active, you will be notified when a direct child finishes; there is no need to keep checking its status. Use send_message to continue the conversation.",
       "parameters": {

@@ -128,7 +128,10 @@ test('coach-prompts：上下文带库/草稿/内置/研究来源；来源类型�
   assert.match(full, /交付物预览（eof=false）：\nD/)
 
   assert.match(coachStartAction(null, null), /从零开始/)
-  assert.match(coachStartAction(null, stubAs<LibraryEntry>({ name: '内置A' })), /内置参考“内置A”/)
+  const builtinAction = coachStartAction(null, stubAs<LibraryEntry>({ name: '内置A' }))
+  assert.match(builtinAction, /内置参考“内置A”/)
+  assert.match(builtinAction, /保留内置写法/)
+  assert.match(builtinAction, /零实质修改仅改名/)
   assert.match(coachStartAction(stubAs<RunSourceCandidate>({ name: 'RunA' }), null), /已完成研究“RunA”/)
 
   const manual = manualEditPrompt({ name: '方法A', sections, provenance: null, legacyText: null }, new Set(['name', 'source']))

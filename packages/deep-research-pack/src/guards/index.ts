@@ -20,6 +20,7 @@ import {
   isCriticRestrictedTarget,
   isCriticRole,
   isMethodEditorRestrictedTarget,
+  isWorkspaceMethodLibraryTarget,
   normalizeGuardPath,
   validatePresentGuard,
   validateSandboxEscalationGuard,
@@ -78,6 +79,7 @@ function publishGuardHit(
 type GuardErrorCode =
   | 'TEAM_TOOL_FORBIDDEN'
   | 'SANDBOX_ESCALATION_FORBIDDEN'
+  | 'LEAD_METHOD_LIBRARY_BARE_WRITE'
   | 'METHOD_EDITOR_READONLY'
   | 'CRITIC_READONLY'
   | 'PRESENT_PREREQ_UNMET'
@@ -163,6 +165,12 @@ function sessionCwdOf(ctx: Context, exec: Readonly<ToolExecution>): string | und
   return undefined
 }
 
+function sessionHeaderCwdOf(exec: Readonly<ToolExecution>, fallbackCwd: string | undefined): string | undefined {
+  const headerCwd: unknown = exec.agent?.session.header.cwd
+  if (typeof headerCwd === 'string' && headerCwd.trim() !== '') return headerCwd
+  return fallbackCwd
+}
+
 function callerIdentity(ctx: Context, exec: Readonly<ToolExecution>): {
   readonly preset?: string | null
   readonly isSubagent: boolean
@@ -241,8 +249,19 @@ export function apply(ctx: Context, deps: { io?: GuardDiskIo } = {}): void {
       }
 
       const cwd = sessionCwdOf(ctx, exec)
+      const workspaceRoot = sessionHeaderCwdOf(exec, cwd)
       const writeTargets = writeTargetsForExec(exec, cwd)
       if (writeTargets.length > 0) {
+        if (id.preset === 'lead' && writeTargets.some(t => isWorkspaceMethodLibraryTarget(t, workspaceRoot, cwd))) {
+          return denyGuard(
+            ctx,
+            'LEAD_METHOD_LIBRARY_BARE_WRITE',
+            'lead-method-library-bare-write',
+            exec,
+            id,
+            '[guard:method-library-tool-only] Lead 禁止用 write/edit/apply_patch 直接修改工作区根 method-library.md；请改用专用窄工具 lead_method_library_save / lead_method_library_set_default / lead_method_library_remove。',
+          )
+        }
         if (id.preset === 'method-editor' && writeTargets.some(t => isMethodEditorRestrictedTarget(t, cwd))) {
           return denyGuard(
             ctx,

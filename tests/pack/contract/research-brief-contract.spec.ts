@@ -11,6 +11,8 @@ import { fileURLToPath } from 'node:url'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const SKILL = join(ROOT, 'packages', 'deep-research-pack', 'presets', 'lead', 'skills', 'research-brief', 'SKILL.md')
+const PROTOCOL_GUIDE = join(ROOT, 'packages', 'deep-research-pack', 'presets', 'lead', 'skills', 'research-brief', 'references', 'protocol-guide.md')
+const LIBRARY_GUIDE = join(ROOT, 'packages', 'deep-research-pack', 'presets', 'lead', 'skills', 'research-brief', 'references', 'method-library-guide.md')
 const PLAN = join(ROOT, 'packages', 'deep-research-pack', 'content', 'templates', 'run', 'plan.md')
 const LEAD = join(ROOT, 'packages', 'deep-research-pack', 'presets', 'lead.patch.yml')
 
@@ -46,4 +48,31 @@ test('plan 模板：头含派生策略行（通道/worker/门/预算）', () => 
   assert.match(plan, /通道=/)
   assert.match(plan, /worker=/)
   assert.match(plan, /预算=/)
+})
+
+test('Goal A（D2/D6）：五种说法纪律、同轮正文回读、quick_factual 3行、kind=library 接通与窄写库工具', () => {
+  const skill = readFileSync(SKILL, 'utf8')
+  const protocolGuide = readFileSync(PROTOCOL_GUIDE, 'utf8')
+  const libraryGuide = readFileSync(LIBRARY_GUIDE, 'utf8')
+  const lead = readFileSync(LEAD, 'utf8')
+
+  for (const label of ['盖住了', '无可执行约束', '想拿掉底线', '两处来源打架', '说的是另一道题']) {
+    assert.ok(skill.includes(label), `research-brief 缺少五种说法条目：${label}`)
+  }
+  assert.match(skill, /≤6\s*行回读/, '普通 run 带口头规矩须声明同轮 ≤6 行正文回读')
+  assert.match(skill, /3\s*行回读/, 'quick_factual 带口头规矩须声明派工前 3 行回读')
+  assert.match(skill, /不自动写\s*`?method-library\.md`?/, '计划确认卡点头开跑不得自动写库')
+  assert.match(skill, /method\.kind:\s*"library"/, 'skill 须明确教写 method.kind: "library"')
+  assert.match(skill, /library_name/, 'skill 须教写 library_name')
+  assert.match(skill, /method\.adjustments/, 'skill 须教写 method.adjustments')
+  assert.match(skill, /lead_method_library_save/, 'skill 须指引调用 lead_method_library_save')
+  assert.match(protocolGuide, /`library`/, 'protocol-guide 须写明 method.kind=library')
+  assert.match(libraryGuide, /lead_method_library_set_default/, 'method-library-guide 须写明窄工具')
+  assert.match(libraryGuide, /lead_method_library_remove/, 'method-library-guide 须写明删库窄工具')
+  assert.match(lead, /lead_method_library_\*/, 'lead persona 须呼应窄写库工具')
+  assert.match(lead, /lead-method-library-tool/, 'lead.patch.yml 须挂载 lead-method-library-tool')
+
+  for (const [label, text] of [['SKILL', skill], ['protocol-guide', protocolGuide], ['method-library-guide', libraryGuide], ['lead.patch.yml', lead]] as const) {
+    assert.equal(text.includes('钉子'), false, `${label} 不得使用原型词「钉子」`)
+  }
 })

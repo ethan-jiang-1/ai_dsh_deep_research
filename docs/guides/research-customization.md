@@ -74,3 +74,4 @@
 
 - 内容寿命与四槽分工：[presets.md](../contracts/presets.md) · 插件扩展阶梯与改动影响面：[plugin-authoring.md](./plugin-authoring.md)
 - 实现决定与依据（Goal B）：[research-thinking-explicitness Note](../../notes/implemented/architecture/2026-12-13-research-thinking-explicitness.md)
+- 实现决定与依据（Goal A）：[runtime-customization-closure Note](../../notes/implemented/feature/2026-12-13-runtime-customization-closure.md)

@@ -237,6 +237,39 @@ export function isMethodEditorRestrictedTarget(pathStr: string, cwd?: string): b
   return DRT_BUNDLE_RE.test(norm)
 }
 
+/**
+ * 判别写入目标是否指向工作区根目录下的 `method-library.md`（Goal A / D6）。
+ * 解析相对路径时优先按工具实际 `workingDir`（受 `working_directory cd` 影响）落到真实路径，
+ * 再严格对照不可变工作区根 `workspaceRoot`（`session.header.cwd`）判定，防止 `cd drt_demo` 后
+ * 用 `../method-library.md` 或绝对路径绕过，也防止把 `drt_demo/method-library.md` 误判成工作区根。
+ */
+export function isWorkspaceMethodLibraryTarget(
+  pathStr: string,
+  workspaceRoot?: string,
+  workingDir: string | undefined = workspaceRoot,
+): boolean {
+  const resolveBase = typeof workingDir === 'string' && workingDir.trim() !== '' ? workingDir : workspaceRoot
+  const norm = normalizeGuardPath(pathStr, resolveBase)
+  if (norm === null || isRepoScaffoldPath(norm, workspaceRoot ?? resolveBase)) return false
+  if (typeof workspaceRoot !== 'string' || workspaceRoot.trim() === '') {
+    return !isAbsolute(norm) && norm.toLowerCase() === 'method-library.md'
+  }
+  const absTarget = isAbsolute(norm)
+    ? norm
+    : posix.normalize(resolve(resolveBase ?? workspaceRoot, norm).replaceAll('\\', '/')).replace(/\/+$/, '')
+  const candidateTargets = [absTarget, resolveRealThroughAncestors(absTarget)]
+  for (const base of [workspaceRoot, resolveRealThroughAncestors(workspaceRoot)]) {
+    const cwdNorm = posix.normalize(resolve(base).replaceAll('\\', '/')).replace(/\/+$/, '')
+    for (const target of candidateTargets) {
+      const computed = relative(cwdNorm, target).replaceAll('\\', '/')
+      if (computed !== '' && !computed.startsWith('..') && !isAbsolute(computed)) {
+        if (computed.toLowerCase() === 'method-library.md') return true
+      }
+    }
+  }
+  return false
+}
+
 function extractPresentPaths(args: Record<string, unknown> | undefined, cwd?: string): string[] {
   const out: string[] = []
   if (args === undefined) return out

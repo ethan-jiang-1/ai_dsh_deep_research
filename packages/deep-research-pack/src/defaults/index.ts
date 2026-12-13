@@ -56,10 +56,15 @@ interface CommandsLike {
 export function apply(ctx: Context): void {
   /** 同一个坏文件只记一次 warn（作用域绑定本次挂载，避免跨重载共享模块静态状态）。 */
   let lastDiagnostic = ''
-  const warnOnce = (reason: string): void => {
-    if (reason === lastDiagnostic) return
-    lastDiagnostic = reason
-    ctx.logger.warn(`deep-research: 项目默认不可用（${reason}）；本次不注入`)
+  const warnOnce = (reason: string, injectedPartial: boolean): void => {
+    const key = `${injectedPartial ? 'partial' : 'none'}:${reason}`
+    if (key === lastDiagnostic) return
+    lastDiagnostic = key
+    ctx.logger.warn(
+      injectedPartial
+        ? `deep-research: 方法库默认不可用（${reason}）；其余项目默认仍注入`
+        : `deep-research: 项目默认不可用（${reason}）；本次不注入`,
+    )
   }
   const systemPrompt = (ctx as unknown as { systemPrompt?: SystemPromptLike }).systemPrompt
   if (systemPrompt === undefined) {
@@ -75,7 +80,7 @@ export function apply(ctx: Context): void {
           const cwd = (context as { agent?: AgentLike }).agent?.session?.header?.cwd
           if (cwd === undefined || cwd.trim() === '') return ''
           const section = defaultsSectionFor(cwd)
-          if (section.readError !== undefined) warnOnce(section.readError)
+          if (section.readError !== undefined) warnOnce(section.readError, section.text !== '')
           return section.text
         },
       })

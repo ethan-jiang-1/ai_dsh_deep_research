@@ -234,7 +234,11 @@ async function createRuntimeHarness(cwd: string) {
   const rootMap = new WeakMap<object, object>()
   const nameMap = new WeakMap<object, { self: string; parent: string | undefined }>()
 
-  ctx.provide('workingDirectory', { get: () => cwd })
+  const wdMap = new WeakMap<Session, string>()
+
+  ctx.provide('workingDirectory', {
+    get: (session: Session) => wdMap.get(session) ?? session.header.cwd,
+  })
   ctx.provide('agentPresets', {
     composedPreset: (agentCtx: Context) => presetMap.get(agentCtx),
     presetForSession: (session: Session) => sessionPresetMap.get(session) ?? null,
@@ -312,7 +316,14 @@ async function createRuntimeHarness(cwd: string) {
     }
   }
 
-  return { ctx, fiber, counts, makeAgent, runTool }
+  return {
+    ctx,
+    fiber,
+    counts,
+    makeAgent,
+    runTool,
+    setWorkingDir: (agent: Agent, dir: string) => { wdMap.set(agent.session, dir) },
+  }
 }
 
 test('guards ①：Critic / claim-verdict 单调守卫阻断写 final 与 evidence，放行 review 与其他角色', async () => {
@@ -912,6 +923,76 @@ test('guards ⑥（apply_patch 与结构化 ToolGuardDenial.info）：解析多�
     }, critic)
     assert.equal(okPatch.isError, false)
     assert.equal(h.counts.apply_patch, 1)
+  } finally {
+    await h.ctx.fiber.dispose()
+  }
+})
+
+test('guards ⑦（Goal A / D6）：拦截 Lead 通用 write/edit/apply_patch 裸写工作区根 method-library.md，放行 drt_<slug>/ 与普通文件', async () => {
+  const cwd = makeWorkspace()
+  writeFileSync(join(cwd, 'method-library.md'), '## 已有（2026-12-13，对话）\n- 找来源: A\n- 怎么核实: B\n- 报告怎么写: C\n- 不承诺: D\n')
+  symlinkSync(join(cwd, 'method-library.md'), join(cwd, 'ml-alias.md'))
+  const h = await createRuntimeHarness(cwd)
+  try {
+    const lead = h.makeAgent('a-lead-ml-bare', { preset: 'lead' })
+    const blockedWrites = [
+      'method-library.md',
+      './method-library.md',
+      join(cwd, 'method-library.md'),
+      'sub/../method-library.md',
+      'METHOD-LIBRARY.MD',
+      'ml-alias.md',
+    ]
+    for (const filePath of blockedWrites) {
+      const blocked = await h.runTool('write', { file_path: filePath, content: 'overwrite' }, lead)
+      assert.equal(blocked.isError, true, `Lead write ${filePath} 必须被 R1 拦截`)
+      assert.deepEqual(blocked.error?.info, { name: 'DeepResearchGuardError', code: 'LEAD_METHOD_LIBRARY_BARE_WRITE' })
+      assert.match(blocked.error?.message ?? '', /\[guard:method-library-tool-only\]/)
+    }
+
+    const blockedEdit = await h.runTool('edit', { file_path: 'method-library.md', old_string: 'A', new_string: 'X' }, lead)
+    assert.equal(blockedEdit.isError, true)
+    assert.deepEqual(blockedEdit.error?.info, { name: 'DeepResearchGuardError', code: 'LEAD_METHOD_LIBRARY_BARE_WRITE' })
+
+    const blockedPatch = await h.runTool('apply_patch', {
+      input: '*** Begin Patch\n*** Update File: method-library.md\n@@\n-A\n+X\n*** End Patch',
+    }, lead)
+    assert.equal(blockedPatch.isError, true)
+    assert.deepEqual(blockedPatch.error?.info, { name: 'DeepResearchGuardError', code: 'LEAD_METHOD_LIBRARY_BARE_WRITE' })
+
+    assert.equal(h.counts.write, 0, '被拦截的 write 不得执行')
+    assert.equal(h.counts.edit, 0, '被拦截的 edit 不得执行')
+    assert.equal(h.counts.apply_patch, 0, '被拦截的 apply_patch 不得执行')
+
+    // 负控放行：bundle 内文件与工作区其它文件不受误伤
+    const allowedTargets = ['drt_demo/question.md', 'drt_demo/method-library.md', 'sub/notes.md']
+    for (const filePath of allowedTargets) {
+      const res = await h.runTool('write', { file_path: filePath, content: 'ok' }, lead)
+      assert.equal(res.isError, false, `合法路径 ${filePath} 不得被 method-library 守卫误杀`)
+    }
+
+    // `working_directory cd('drt_demo')` 漂移抗性：
+    // ① 仍拦截 `../method-library.md`、工作区绝对路径、apply_patch `../method-library.md` 与跨目录 symlink；
+    // ② 允许在 `drt_demo` 内写入 bundle 私有 `method-library.md`（实际落 `drt_demo/method-library.md`）。
+    mkdirSync(join(cwd, 'drt_demo'), { recursive: true })
+    symlinkSync(join(cwd, 'method-library.md'), join(cwd, 'drt_demo', 'bundle-alias.md'))
+    h.setWorkingDir(lead, join(cwd, 'drt_demo'))
+    for (const filePath of ['../method-library.md', join(cwd, 'method-library.md'), 'bundle-alias.md']) {
+      const blocked = await h.runTool('write', { file_path: filePath, content: 'bypass' }, lead)
+      assert.equal(blocked.isError, true, `cd=drt_demo 时 ${filePath} 仍必须被 R1 拦截`)
+      assert.deepEqual(blocked.error?.info, { name: 'DeepResearchGuardError', code: 'LEAD_METHOD_LIBRARY_BARE_WRITE' })
+    }
+    const blockedCdPatch = await h.runTool('apply_patch', {
+      input: '*** Begin Patch\n*** Update File: ../method-library.md\n@@\n-A\n+X\n*** End Patch',
+    }, lead)
+    assert.equal(blockedCdPatch.isError, true)
+    assert.deepEqual(blockedCdPatch.error?.info, { name: 'DeepResearchGuardError', code: 'LEAD_METHOD_LIBRARY_BARE_WRITE' })
+
+    const allowedInsideBundle = await h.runTool('write', { file_path: 'method-library.md', content: 'bundle-local' }, lead)
+    assert.equal(allowedInsideBundle.isError, false, 'cd=drt_demo 时写相对 method-library.md（即 drt_demo/method-library.md）不得被误杀')
+
+    assert.equal(h.counts.write, allowedTargets.length + 1)
+    assert.equal(h.counts.apply_patch, 0, 'cd 漂移路径下被拦截的 apply_patch 不得执行')
   } finally {
     await h.ctx.fiber.dispose()
   }

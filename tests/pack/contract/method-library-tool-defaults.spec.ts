@@ -48,7 +48,7 @@ const LIBRARY = [
 ].join('\n')
 
 /** 注册三个工具并取出 defineTool 定义的 apply 结果（不启动真 ctx）。 */
-async function toolDefs() {
+async function toolDefs(config?: { mode: 'method-editor' | 'lead' }) {
   const defs = new Map<string, FakeToolDef>()
   const ctx = new Context()
   const projections = stubAs<Context['sessionProjections']>({
@@ -65,7 +65,7 @@ async function toolDefs() {
   })
   ctx.provide('sessionProjections', projections)
   ctx.provide('tools', tools)
-  await apply(ctx)
+  await apply(ctx, config)
   await ctx.fiber.dispose()
   return defs
 }
@@ -101,12 +101,21 @@ function claimFor({ operationId, action, name, payloadHash, callId }: {
   }
 }
 
-function fakeExec(cwd: string, callId: string): ToolRunContext {
+function fakeExec(
+  cwd: string,
+  callId: string,
+  options: { readonly agentPreset?: string; readonly origin?: 'subagent' } = {},
+): ToolRunContext {
+  const preset = options.agentPreset ?? 'method-editor'
   return stubAs<ToolRunContext>({
     callId: ToolCallId(callId),
     agent: stubAs<Agent>({
       session: stubAs<Session>({
-        header: stubAs<SessionHeader>({ agentPreset: 'method-editor', cwd }),
+        header: stubAs<SessionHeader>({
+          agentPreset: preset,
+          cwd,
+          ...(options.origin === undefined ? {} : { origin: options.origin }),
+        }),
       }),
     }),
   })
@@ -135,10 +144,6 @@ test('BUG-396 set_default：核对与回执都用请求名，写盘后不误抛�
 test('BUG-396 set_default：clear 回执名称为空、默认清零（负控：放宽不得改变 clear 语义）', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'ml-tool-'))
   try {
-    writeFileSync(join(dir, 'method-library.md'), LIBRARY.replace(
-      '- 不承诺: 不做排名',
-      '- 不承诺: 不做排名\n\n〔默认标记在标题上〕',
-    ), 'utf8')
     writeFileSync(join(dir, 'method-library.md'), LIBRARY.replace('## 事实核查（2026-11-21，用户）', '## 事实核查（2026-11-21，用户）〔默认偏好〕'), 'utf8')
     const defs = await toolDefs()
     const setDefault = defs.get('method_library_set_default')!
@@ -243,6 +248,115 @@ test('EXP-025 method_library_upsert：字段含连续空格时写盘与回读核
     )) as { action?: string; name?: string }
     assert.equal(res.action, 'created')
     assert.equal(res.name, '空格方法')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('Goal A mode=lead：save/set_default/remove 共享锁/四字段校验/单默认不变量与写后回读，越权与缺字段必拒', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ml-lead-tools-'))
+  try {
+    const defs = await toolDefs({ mode: 'lead' })
+    const saveTool = defs.get('lead_method_library_save')
+    const defaultTool = defs.get('lead_method_library_set_default')
+    const removeTool = defs.get('lead_method_library_remove')
+    assert.ok(saveTool !== undefined && defaultTool !== undefined && removeTool !== undefined, 'mode=lead 必须注册三枚窄工具')
+    assert.equal(defs.get('method_library_upsert'), undefined, 'mode=lead 不得注册 UI 工具')
+
+    const created = await saveTool.execute({
+      name: 'SaaS 报价对比',
+      source: '双方官网定价页与公开更新日志',
+      verify: '同口径对齐按年/按席位价格',
+      report: '首屏对比表 + 三条取舍',
+      limit: '不做未来涨价预测',
+      provenance: '2026-12-13，源自 对话〔默认偏好〕',
+      defaultAction: 'set',
+    }, fakeExec(dir, 'lead-c1', { agentPreset: 'lead' }))
+    assert.deepEqual(created, { name: 'SaaS 报价对比', action: 'created', isDefault: true, defaults: ['SaaS 报价对比'] })
+
+    const diskAfterCreate = foldLibrary(readFileSync(join(dir, 'method-library.md'), 'utf8'))
+    assert.equal(diskAfterCreate.find(entry => entry.name === 'SaaS 报价对比')?.provenance, '2026-12-13，源自 对话', 'provenance 中的〔默认偏好〕必须干净剥离，不残留碎片文案')
+
+    // 传入 preserve 时即使第二条也不夺走默认；provenance 中的〔默认偏好〕被剥离不污染 heading
+    const second = await saveTool.execute({
+      name: '行业全景快扫',
+      source: '官网文档与监管公告',
+      verify: '双源交叉',
+      report: '分域地图',
+      limit: '不覆盖非公开数据',
+    }, fakeExec(dir, 'lead-c2', { agentPreset: 'lead' }))
+    assert.deepEqual(second, { name: '行业全景快扫', action: 'created', isDefault: false, defaults: ['SaaS 报价对比'] })
+
+    // 默认切换只留一条〔默认偏好〕
+    const switched = await defaultTool.execute(
+      { action: 'set', name: '行业全景快扫' },
+      fakeExec(dir, 'lead-d1', { agentPreset: 'lead' }),
+    )
+    assert.deepEqual(switched, { action: 'set', name: '行业全景快扫', changed: true, defaults: ['行业全景快扫'] })
+    const diskAfterSwitch = foldLibrary(readFileSync(join(dir, 'method-library.md'), 'utf8'))
+    assert.deepEqual(diskAfterSwitch.filter(entry => entry.isDefault).map(entry => entry.name), ['行业全景快扫'])
+
+    // 负控 ①：非 lead preset 与 subagent 全部拒绝且不写盘
+    const beforeDenied = readFileSync(join(dir, 'method-library.md'), 'utf8')
+    await assert.rejects(
+      async () => await saveTool.execute({
+        name: '越权方法',
+        source: 's',
+        verify: 'v',
+        report: 'r',
+        limit: 'l',
+      }, fakeExec(dir, 'deny-me', { agentPreset: 'method-editor' })),
+      /\[ML_UNAUTHORIZED_PRESET\]/,
+    )
+    await assert.rejects(
+      async () => await defaultTool.execute(
+        { action: 'clear' },
+        fakeExec(dir, 'deny-sub', { agentPreset: 'lead', origin: 'subagent' }),
+      ),
+      /\[ML_UNAUTHORIZED_PRESET\]/,
+    )
+    await assert.rejects(
+      async () => await removeTool.execute(
+        { name: 'SaaS 报价对比' },
+        fakeExec(dir, 'deny-scout', { agentPreset: 'scout' }),
+      ),
+      /\[ML_UNAUTHORIZED_PRESET\]/,
+    )
+
+    // 负控 ②：非法名称与空/占位四字段拒绝写盘
+    await assert.rejects(
+      async () => await saveTool.execute({
+        name: 'bad (v1)',
+        source: 's',
+        verify: 'v',
+        report: 'r',
+        limit: 'l',
+      }, fakeExec(dir, 'deny-name', { agentPreset: 'lead' })),
+      /\[ML_INVALID_NAME\]/,
+    )
+    await assert.rejects(
+      async () => await saveTool.execute({
+        name: '半成品方法',
+        source: '官网',
+        verify: '（待定）',
+        report: '报告',
+        limit: '  ',
+      }, fakeExec(dir, 'deny-sec', { agentPreset: 'lead' })),
+      /\[ML_INCOMPLETE_SECTIONS\]/,
+    )
+    assert.equal(readFileSync(join(dir, 'method-library.md'), 'utf8'), beforeDenied, '被拒调用不得改盘')
+
+    // 正常清除默认与删除条目（含缺项报错）
+    const cleared = await defaultTool.execute({ action: 'clear' }, fakeExec(dir, 'lead-clear', { agentPreset: 'lead' }))
+    assert.deepEqual(cleared, { action: 'clear', name: '', changed: true, defaults: [] })
+
+    const removed = await removeTool.execute({ name: 'SaaS 报价对比' }, fakeExec(dir, 'lead-rm', { agentPreset: 'lead' }))
+    assert.deepEqual(removed, { name: 'SaaS 报价对比', removed: true, defaults: [] })
+
+    await assert.rejects(
+      async () => await removeTool.execute({ name: '不存在方法' }, fakeExec(dir, 'lead-rm-miss', { agentPreset: 'lead' })),
+      /\[ML_NOT_FOUND\]/,
+    )
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

@@ -143,3 +143,32 @@ test('loader-composition ③：条目 fiber 生命周期——dispose 该条目�
     'dispose 条目 fiber 后投影仍处于活跃注册（refs > 0）')
   assert.ok(ctx.tools, 'dispose 条目 fiber 不得连带拆掉 ToolRuntime')
 })
+
+const LEAD_TOOL_NAMES = ['lead_method_library_save', 'lead_method_library_set_default', 'lead_method_library_remove']
+
+test('loader-composition ④：真 Loader 解析 config.mode=lead 后只装 lead 窄工具、不装 UI 投影且 dispose 洁净', async () => {
+  const { ctx, entries } = await boot([
+    '- id: lead-method-library-tool',
+    "  name: 'dsh-deep-research-pack/method-library-tool'",
+    '  config:',
+    '    mode: lead',
+  ])
+  onTestFinished(async () => { await ctx.fiber.dispose() })
+
+  for (const toolName of LEAD_TOOL_NAMES) {
+    assert.equal(ctx.tools.get(toolName)?.name, toolName, `Loader 未挂载 ${toolName}`)
+  }
+  for (const editorTool of TOOL_NAMES) {
+    assert.equal(ctx.tools.get(editorTool), undefined, `config.mode=lead 不得泄露 ${editorTool}`)
+  }
+  assert.equal(isProjectionActive(ctx.get('sessionProjections')!, PROJECTION_KEY), false,
+    'config.mode=lead 不得注册 Method Editor 投影')
+
+  const target = entries().find(entry => entry.options?.id === 'lead-method-library-tool')
+  assert.ok(target?.fiber !== undefined, '未找到 lead-method-library-tool 条目 fiber')
+  await target.fiber.dispose()
+
+  const leaked = LEAD_TOOL_NAMES.filter(toolName => ctx.tools.get(toolName) !== undefined)
+  assert.deepEqual(leaked, [], `dispose 后仍残留 lead 工具：${leaked.join(', ')}`)
+  assert.ok(ctx.tools, 'dispose 不得拆掉 ToolRuntime')
+})

@@ -5,8 +5,9 @@
 ## `protocol.json` 字段与投影契约
 
 - 写 `protocol.json`（canonical，模板 = 包内 `content/templates/run/protocol.json`）：
+  - `method.kind`：`preset`（内置五条之一，`library_name: null`、`library_fields_sha256: null`）/ `library`（工作区 `method-library.md` 条目，`method.id` 与 `method.library_name` 同填精确条目名，`library_fields_sha256` 写 `null`，由 `protocol-audit` 按工作区条目核对，Lead 不手算 sha256）/ `custom`（自由组合）；
   - `method.fields`：四字段 = 本次实际采用方法的四字段快照；
-  - `method.adjustments`：单次微调 / 补法 + 角色（复合方法 = 主方法 id + 补法）；
+  - `method.adjustments`：数组，单次口头微调 / 补法 + 角色动作（字符串或 `{ what, role?, owner?, lens? }`，如 `"找来源→scout：定价仅看官网公告"`；复合方法 = 主方法 id + 补法）；
   - `source_scope`：解析后的结构化输入，不是用户原话；
   - `gates`：出厂 policy，不作偏好开放。
 - `output.sections`：除 6 个内置标准键（`decision` / `options` / `criteria` / `tradeoffs` / `risks` / `coverage`）外，自定义章节直接写交付语言 H2 节名（与 `final.md` 的 `##` 标题对齐），不要在中文报告里发明只存在于 JSON 的自由英文 slug。

@@ -310,6 +310,46 @@ try {
     });
   }
 
+  // ③b tool isolation（Goal A / A3）：`dsh-deep-research-pack/method-library-tool` 仅分别以对应 `entryId`
+  // 真挂载到 `lead`（`lead-method-library-tool`）与 `method-editor`（`method-library-tool`），
+  // 研究队友（scout/analyst/critic）与 worker profiles（research-worker/research-wave）及根宿主均不得挂载。
+  await check('pluginInventory/list（挂载后）：方法库写工具严格按 preset 物理隔离', async () => {
+    const postInv = await rpc(base, cookie, 'pluginInventory/list', {})
+    const hostMethodRows = arrayOf(fieldOf(postInv, 'entries')).filter(
+      e => fieldOf(e, 'moduleName') === 'dsh-deep-research-pack/method-library-tool',
+    )
+    if (hostMethodRows.length > 0) {
+      throw new Error(`根宿主不应全局挂载 method-library-tool：${hostMethodRows.map(e => textOf(fieldOf(e, 'entryId'))).join(', ')}`)
+    }
+    const presetGroups = arrayOf(fieldOf(postInv, 'agentPresets'))
+    const byId = new Map<string, unknown>(presetGroups.map(p => [String(fieldOf(p, 'id')), p]))
+    for (const id of [...ROLES, ...WORKERS]) {
+      const group = byId.get(id)
+      if (group === undefined) throw new Error(`pluginInventory/list.agentPresets 缺席 ${id}`)
+      const rows = arrayOf(fieldOf(group, 'rows'))
+      const toolRows = rows.filter(r => fieldOf(r, 'moduleName') === 'dsh-deep-research-pack/method-library-tool')
+      if (id === 'lead') {
+        const hit = toolRows.find(r => fieldOf(r, 'entryId') === 'lead-method-library-tool')
+        if (hit === undefined || fieldOf(hit, 'enabled') !== true || fieldOf(hit, 'fiberPhase') !== 'active') {
+          throw new Error(`lead 未以 active 状态挂载 lead-method-library-tool：${JSON.stringify(toolRows)}`)
+        }
+        if (toolRows.some(r => fieldOf(r, 'entryId') === 'method-library-tool')) {
+          throw new Error(`lead 不得挂载 Method Editor 的 method-library-tool：${JSON.stringify(toolRows)}`)
+        }
+      } else if (id === 'method-editor') {
+        const hit = toolRows.find(r => fieldOf(r, 'entryId') === 'method-library-tool')
+        if (hit === undefined || fieldOf(hit, 'enabled') !== true || fieldOf(hit, 'fiberPhase') !== 'active') {
+          throw new Error(`method-editor 未以 active 状态挂载 method-library-tool：${JSON.stringify(toolRows)}`)
+        }
+        if (toolRows.some(r => fieldOf(r, 'entryId') === 'lead-method-library-tool')) {
+          throw new Error(`method-editor 不得挂载 lead-method-library-tool：${JSON.stringify(toolRows)}`)
+        }
+      } else if (toolRows.length > 0) {
+        throw new Error(`${id} 不得挂载 method-library-tool：${JSON.stringify(toolRows)}`)
+      }
+    }
+  })
+
   // ④ --dump-config-schema：无需挂载即可导出合法 JSON Schema，且本包全部行入表、非上游 preset 零错误诊断
   await check('--dump-config-schema：有效 JSON Schema 且本包零配置模式错误', () => {
     const schemaArgs = ['--import', 'tsx/esm', bin, '--profile', PROFILE, ...(NO_PATCH ? [] : ['--patch', OVERLAY]), '--dump-config-schema']
