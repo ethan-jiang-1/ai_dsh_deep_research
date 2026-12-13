@@ -78,3 +78,145 @@ export function remainingAfterLocal(totalMs: number, elapsedMs: number): number 
 export function fallbackNotice(detail: string): string {
   return `> 回退：本地抓取失败（${detail}），以下内容经 DeepSeek Fetch API 取得。\n\n`
 }
+
+/** IPv4 点分十进制解析（拒绝前导零/越界/非数字）。 */
+function parseIpv4(raw: string): readonly [number, number, number, number] | null {
+  const parts = raw.split('.')
+  if (parts.length !== 4) return null
+  const octets: number[] = []
+  for (const part of parts) {
+    if (!/^(?:0|[1-9]\d{0,2})$/.test(part)) return null
+    const value = Number(part)
+    if (value < 0 || value > 255) return null
+    octets.push(value)
+  }
+  return [octets[0] ?? 0, octets[1] ?? 0, octets[2] ?? 0, octets[3] ?? 0]
+}
+
+/** 公网 IPv4：拒 unspecified/私网/环回/链路本地/CGNAT/保留/组播/TEST-NET。 */
+function ipv4IsPublic([a, b, c]: readonly [number, number, number, number]): boolean {
+  if (a === 0 || a === 10 || a === 127) return false
+  if (a === 100 && b >= 64 && b <= 127) return false
+  if (a === 169 && b === 254) return false
+  if (a === 172 && b >= 16 && b <= 31) return false
+  if (a === 192 && b === 0 && c === 0) return false
+  if (a === 192 && b === 0 && c === 2) return false
+  if (a === 192 && b === 168) return false
+  if (a === 198 && (b === 18 || b === 19)) return false
+  if (a === 198 && b === 51 && c === 100) return false
+  if (a === 203 && b === 0 && c === 113) return false
+  if (a >= 224) return false
+  return true
+}
+
+/** IPv6 展开为 8 个 16-bit 组（支持 `::`、IPv4 尾段与 zone 后缀）；非法返回 null。 */
+function parseIpv6(raw: string): readonly number[] | null {
+  let text = raw.toLowerCase()
+  const zoneAt = text.indexOf('%')
+  if (zoneAt >= 0) text = text.slice(0, zoneAt)
+  const lastColon = text.lastIndexOf(':')
+  if (lastColon >= 0 && text.includes('.')) {
+    const v4 = parseIpv4(text.slice(lastColon + 1))
+    if (v4 === null) return null
+    text = `${text.slice(0, lastColon + 1)}${((v4[0] << 8) | v4[1]).toString(16)}:${((v4[2] << 8) | v4[3]).toString(16)}`
+  }
+  const halves = text.split('::')
+  if (halves.length > 2) return null
+  const parseSide = (side: string): number[] | null => {
+    if (side === '') return []
+    const out: number[] = []
+    for (const part of side.split(':')) {
+      if (!/^[0-9a-f]{1,4}$/.test(part)) return null
+      out.push(Number.parseInt(part, 16))
+    }
+    return out
+  }
+  const left = parseSide(halves[0] ?? '')
+  const right = halves.length === 2 ? parseSide(halves[1] ?? '') : []
+  if (left === null || right === null) return null
+  if (halves.length === 1) return left.length === 8 ? left : null
+  const missing = 8 - left.length - right.length
+  if (missing < 1) return null
+  return [...left, ...Array<number>(missing).fill(0), ...right]
+}
+
+/** 公网 IPv6：拒 unspecified/loopback/ULA/link-local/multicast/IPv4-mapped 私网/NAT64 私网。 */
+function ipv6IsPublic(groups: readonly number[]): boolean {
+  if (groups.every(group => group === 0)) return false
+  if (groups.slice(0, 7).every(group => group === 0) && groups[7] === 1) return false
+  const first = groups[0] ?? 0
+  if ((first & 0xfe00) === 0xfc00) return false
+  if ((first & 0xffc0) === 0xfe80) return false
+  if ((first & 0xff00) === 0xff00) return false
+  const embedded = (high: number, low: number): readonly [number, number, number, number] => [
+    high >> 8, high & 0xff, low >> 8, low & 0xff,
+  ]
+  const mapped = groups.slice(0, 5).every(group => group === 0) && groups[5] === 0xffff
+  const low = groups[6] ?? 0
+  const high = groups[7] ?? 0
+  if (mapped) return ipv4IsPublic(embedded(low, high))
+  const nat64 = groups[0] === 0x64 && groups[1] === 0xff9b && groups.slice(2, 6).every(group => group === 0)
+  if (nat64) return ipv4IsPublic(embedded(low, high))
+  // `::/96` 的 IPv4-compatible 形态不是当前公网单播地址；一并拒绝。
+  if (groups.slice(0, 6).every(group => group === 0)) return false
+  return true
+}
+
+/** 单个 IP 字面量是否属于可外发的公网地址（IPv4/IPv6；IPv4-mapped 沿 IPv4 规则）。 */
+export function isFallbackSafePublicIp(raw: string): boolean {
+  const ip = raw.trim().replace(/^\[|\]$/g, '').replace(/%.*$/, '')
+  const v4 = parseIpv4(ip)
+  if (v4 !== null) return ipv4IsPublic(v4)
+  const v6 = parseIpv6(ip)
+  if (v6 !== null) return ipv6IsPublic(v6)
+  return false
+}
+
+/** 非公网主机后缀：单标签主机名与这些后缀一律不送给第三方 API。 */
+const NEVER_PUBLIC_HOST_SUFFIXES = ['.localhost', '.local', '.internal', '.home', '.lan', '.arpa'] as const
+
+/** 主机名是否可外发：IP 字面量按地址段判；域名拒绝 localhost/单标签/内网后缀。 */
+export function isFallbackSafePublicHost(raw: string): boolean {
+  const host = raw.trim().toLowerCase().replace(/\.$/, '')
+  if (host === '') return false
+  const bare = host.replace(/^\[|\]$/g, '').replace(/%.*$/, '')
+  if (parseIpv4(bare) !== null || parseIpv6(bare) !== null) return isFallbackSafePublicIp(bare)
+  if (host === 'localhost') return false
+  if (NEVER_PUBLIC_HOST_SUFFIXES.some(suffix => host.endsWith(suffix))) return false
+  // 单标签内网主机（如 `intranet` / `metadata` / `nas`）没有可验证的公共后缀。
+  return host.includes('.')
+}
+
+export interface FallbackUrlCheck {
+  readonly safe: boolean
+  readonly hostname: string | null
+  readonly literal: boolean
+  readonly reason?: 'invalid_url' | 'scheme' | 'non_public_host'
+}
+
+/** URL 级判定（不做 DNS；`orchestrate` 负责把 hostname 解析后交给 `isFallbackSafePublicIp`）。 */
+export function fallbackUrlCheck(rawUrl: string): FallbackUrlCheck {
+  let parsed: URL
+  try {
+    parsed = new URL(rawUrl)
+  } catch {
+    return { safe: false, hostname: null, literal: false, reason: 'invalid_url' }
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    return { safe: false, hostname: null, literal: false, reason: 'scheme' }
+  }
+  const bare = parsed.hostname.replace(/^\[|\]$/g, '').replace(/%.*$/, '')
+  if (!isFallbackSafePublicHost(parsed.hostname)) {
+    return { safe: false, hostname: bare, literal: parseIpv4(bare) !== null || parseIpv6(bare) !== null, reason: 'non_public_host' }
+  }
+  return { safe: true, hostname: bare, literal: parseIpv4(bare) !== null || parseIpv6(bare) !== null }
+}
+
+/** 纯判定：URL 与（可选）已解析 IP 全部公网才可外发。hostname 为域名且未给解析结果时只做主机名判定。 */
+export function isFallbackSafePublicUrl(rawUrl: string, resolvedIps?: readonly string[]): boolean {
+  const check = fallbackUrlCheck(rawUrl)
+  if (!check.safe) return false
+  if (check.literal) return true
+  if (resolvedIps === undefined) return true
+  return resolvedIps.length > 0 && resolvedIps.every(ip => isFallbackSafePublicIp(ip))
+}

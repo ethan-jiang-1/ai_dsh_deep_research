@@ -8,7 +8,8 @@
 
 import { errorDetailOf } from '../lib/shared/error-detail.ts'
 import {
-  NEVER_FALLBACK_ERROR_CODES, errorCodeOf, fallbackForError, fallbackNotice, fallbackStatusMatches, legBudget, remainingAfterLocal,
+  NEVER_FALLBACK_ERROR_CODES, errorCodeOf, fallbackForError, fallbackNotice, fallbackStatusMatches,
+  fallbackUrlCheck, isFallbackSafePublicIp, legBudget, remainingAfterLocal,
 } from './policy.ts'
 
 /** Structural subset of `WebFetchResult` the orchestration needs (no vendor import). */
@@ -54,6 +55,8 @@ export interface FallbackDeps {
   makeError(message: string, code: string, cause?: unknown): Error
   /** Monotonic clock (ms); `Date.now` in production. */
   now(): number
+  /** Optional DNS resolver for the fallback target (production injects `dns.lookup`; absent = hostname-only). */
+  resolveHost?(hostname: string): Promise<readonly string[]>
   /** Optional host logger for native runtime tracing (`ctx.logger`). */
   readonly log?: FallbackLogger
 }
@@ -87,6 +90,21 @@ function emitTrace(
 export function withDeadline(signal: AbortSignal | undefined, ms: number): AbortSignal {
   const timeout = AbortSignal.timeout(Math.max(1, Math.floor(ms)))
   return signal === undefined ? timeout : AbortSignal.any([signal, timeout])
+}
+
+/** 外部 API 外发前的显式安全边界：URL 主机名 + 解析后全部 IP 必须公网。
+ *  上游 `HttpFetchProvider` 明确允许访问内网/本机，**不能**把拦截义务假手于它（BUG-794）。 */
+async function fallbackTargetIsSafe(deps: FallbackDeps, request: FetchRequest): Promise<boolean> {
+  const check = fallbackUrlCheck(request.url)
+  if (!check.safe || check.hostname === null) return false
+  if (check.literal) return true
+  if (deps.resolveHost === undefined) return true
+  try {
+    const ips = await deps.resolveHost(check.hostname)
+    return ips.length > 0 && ips.every(ip => isFallbackSafePublicIp(ip))
+  } catch {
+    return false
+  }
 }
 
 /** Human/model-readable detail for one local failure, bounded to a phrase. */
@@ -175,6 +193,12 @@ export async function fetchWithFallback(
       throw normalizedLocalError
     }
 
+    if (!(await fallbackTargetIsSafe(deps, request))) {
+      emitTrace(deps.log, 'warn', 'fallback_skipped', {
+        reason: 'non_public_url', url: safeUrl, localCode: code ?? 'UNKNOWN', localMs,
+      })
+      throw normalizedLocalError
+    }
     const detail = describeFailure(normalizedLocalError)
     const apiSignal = deps.deadline(signal, remaining)
     let rescued: FetchOutcome | undefined
@@ -212,6 +236,12 @@ export async function fetchWithFallback(
   const remaining = remainingAfterLocal(settings.totalBudgetMs, localMs)
   if (remaining <= 0) {
     emitTrace(deps.log, 'warn', 'fallback_skipped', { reason: 'budget_exhausted', url: safeUrl, localStatus: localOutcome.statusCode, localMs, totalBudgetMs: settings.totalBudgetMs })
+    return localOutcome
+  }
+  if (!(await fallbackTargetIsSafe(deps, request))) {
+    emitTrace(deps.log, 'warn', 'fallback_skipped', {
+      reason: 'non_public_url', url: safeUrl, localStatus: localOutcome.statusCode, localMs,
+    })
     return localOutcome
   }
   const apiSignal = deps.deadline(signal, remaining)

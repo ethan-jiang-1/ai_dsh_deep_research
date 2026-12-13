@@ -5170,6 +5170,14 @@
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "去掉合成 turn 的 data 或标题 messageSeqs → methodLibrary/turnOutline 投影 TypeError 或 V4 restore 失败，BUG-790/800 用例转红"
+    },
+    {
+      "id": "BUG-794",
+      "mechanism": "fallback 外发前用 fallbackUrlCheck/isFallbackSafePublicIp 校验 URL 主机名与 DNS 全部解析 IP；环回/私网/链路本地/CGNAT/IPv6 ULA/mapped/localhost/单标签主机一律跳过回退并原样抛本地错误或返回本地结果",
+      "guard": "tests/pack/fetch-fallback/fetch-fallback-orchestration.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "删掉 orchestrate 的 fallbackTargetIsSafe 调用 → 非公网 URL 的 api 腿计数由 0 变 1，BUG-794 编排用例红"
     }
   ]
 }

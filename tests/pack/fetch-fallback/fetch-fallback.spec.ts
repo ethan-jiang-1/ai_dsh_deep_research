@@ -8,7 +8,8 @@ import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import {
   FALLBACK_ERROR_CODES, NEVER_FALLBACK_ERROR_CODES, errorCodeOf, fallbackForError,
-  fallbackNotice, fallbackStatusMatches, legBudget, remainingAfterLocal,
+  fallbackNotice, fallbackStatusMatches, fallbackUrlCheck, isFallbackSafePublicHost,
+  isFallbackSafePublicIp, isFallbackSafePublicUrl, legBudget, remainingAfterLocal,
 } from '../../../packages/deep-research-pack/src/fetch-fallback/policy.ts'
 import { fetchWithFallback } from '../../../packages/deep-research-pack/src/fetch-fallback/orchestrate.ts'
 
@@ -114,4 +115,45 @@ test('BUG-419 实跑：本地腿慢不等于回退预算少（orchestrate 传入
   )
   assert.equal(apiBudget, 19_000, `api 腿预算应为 19000，实际 ${String(apiBudget)}`)
   assert.ok(result.statusCode === 200)
+})
+
+// 负例留证 2026-12-13：BUG-794——旧 policy 假定本地提供商对非公网 URL 抛 WEB_BLOCKED_URL，
+// 实际 `HttpFetchProvider` 明确允许内网/本机，失败后整条内网 URL（含 token query）被送给外部 API。
+// 红配方：把 `/^GIT.../` 无关；删掉 isFallbackSafePublicUrl 的 IP/主机名阻断（或只认 WEB_BLOCKED_URL）
+// → 下方内网/环回/元数据/私网/DNS 断言转 true，编排用例 api 腿被调用。
+test('BUG-794：非公网 URL/IP 绝不作为回退目标；公网目标仍放行', () => {
+  const unsafe = [
+    'http://127.0.0.1:8080/internal/admin?token=secret',
+    'http://localhost/private',
+    'http://169.254.169.254/latest/meta-data/iam/security-credentials/',
+    'http://[::1]:8080/',
+    'http://[::ffff:127.0.0.1]/',
+    'http://10.0.0.5/secret',
+    'http://172.16.0.1/',
+    'http://192.168.1.1/',
+    'http://0.0.0.0/',
+    'http://service.local/',
+    'http://intranet.internal/',
+    'http://metadata.google.internal/computeMetadata/v1/',
+    'http://nas/documents',
+    'ftp://example.com/file',
+    'not a url',
+  ]
+  for (const url of unsafe) {
+    assert.equal(isFallbackSafePublicUrl(url), false, `${url} 不得外发`)
+  }
+  for (const ip of ['127.0.0.1', '10.0.0.1', '172.16.0.1', '192.168.1.1', '169.254.169.254', '100.64.0.1', '::1', 'fc00::1', 'fe80::1', '::ffff:127.0.0.1']) {
+    assert.equal(isFallbackSafePublicIp(ip), false, `${ip} 不得外发`)
+  }
+  assert.equal(isFallbackSafePublicUrl('https://93.184.216.34/doc'), true)
+  assert.equal(isFallbackSafePublicUrl('https://example.com/doc'), true)
+  assert.equal(isFallbackSafePublicHost('www.example.com'), true)
+  assert.equal(isFallbackSafePublicHost('example.com.'), true)
+  // DNS 解析结果：任一私网/环回即阻断；空结果也阻断（无法证明公网）。
+  assert.equal(isFallbackSafePublicUrl('https://example.com/doc', ['93.184.216.34']), true)
+  assert.equal(isFallbackSafePublicUrl('https://example.com/doc', ['93.184.216.34', '127.0.0.1']), false)
+  assert.equal(isFallbackSafePublicUrl('https://example.com/doc', []), false)
+  assert.deepEqual(fallbackUrlCheck('http://127.0.0.1/'), {
+    safe: false, hostname: '127.0.0.1', literal: true, reason: 'non_public_host',
+  })
 })

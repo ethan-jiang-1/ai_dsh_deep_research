@@ -15,6 +15,7 @@
  * - 两腿共用 `totalBudgetMs`，本地腿先占 `localTimeoutMs`，剩余给 API 腿。
  */
 
+import { lookup } from 'node:dns/promises'
 import type { Context } from '@deepseek-ai/cordis'
 import { WebError, type WebFetchProvider, type WebFetchRequest, type WebFetchResult } from '@deepseek-ai/dsh-web'
 import { DeepSeekFetchApiProvider, type DeepSeekFetchApiOptions } from '@deepseek-ai/dsh-web-deepseek-api'
@@ -103,6 +104,7 @@ export function apply(ctx: Context, config: ConfigShape): void {
           message, code, cause === undefined ? undefined : { cause },
         ),
         now: () => Date.now(),
+        resolveHost: async hostname => (await lookup(hostname, { all: true })).map(entry => entry.address),
         log: ctx.logger,
       }, settings(), request, signal)
     },

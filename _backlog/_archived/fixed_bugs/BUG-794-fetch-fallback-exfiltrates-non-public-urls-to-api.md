@@ -1,12 +1,12 @@
 ---
-status: 排查中
+status: 已修
 severity: P0
 opened: 2026-12-13
 ---
 
 # BUG-794：`fetch-fallback` 仅靠 `WEB_BLOCKED_URL` 防外泄，在本地抓取失败或命中回退状态码时将 `127.0.0.1` / `169.254.169.254` / 内网 URL 直接转发至外部 DeepSeek Fetch API
 
-> 严重级别：P0｜发现：2026-12-13｜状态：排查中
+> 严重级别：P0｜发现：2026-12-13｜状态：已修（2026-12-13；用户 2026-12-13 直派系统性修复；去向：implemented — 批 Note [2026-12-13-fetch-fallback-public-url-boundary](../../../notes/implemented/bug-fix/2026-12-13-fetch-fallback-public-url-boundary.md)）
 
 ## 症状
 `packages/deep-research-pack/src/fetch-fallback/policy.ts`（及 `index.ts` 注释）明确承诺安全红线：**非公网地址/内网/本机 URL 绝不能在本地腿失败时外泄给外部第三方 DeepSeek Fetch API**。
@@ -27,8 +27,8 @@ opened: 2026-12-13
 - 表面 / 边界：pack plugin (`fetch-fallback`) / 与 `vendor/dsh` `HttpFetchProvider` 真实组合边界
 - DSH 不变量：安全边界独立守恒（不得假定上游 `HttpFetchProvider` 替自己拦截非公网目标，实际上上游设计明确允许 `HttpFetchProvider` 访问内网与本机）
 - 触及面：pack 公共行为（`fetch-fallback` 网络隐私与外发边界）
-- 授权：等人拍板（P0 缺陷须人类拍板；按 `BUG-794` 建卡先报不擅自改代码）
-- 批：none
+- 授权：用户 2026-12-13 直派系统性修复（本轮 goal；P0 与门禁触面一并放行）
+- 批：W5 — 单卡（外发前公网地址边界）；批 Note：[2026-12-13-fetch-fallback-public-url-boundary](../../../notes/implemented/bug-fix/2026-12-13-fetch-fallback-public-url-boundary.md)
 
 ## 复现
 复现状态：稳定 — 使用真实 `HttpFetchProvider` + 本地 `127.0.0.1` HTTP 服务直接复现 `api` leg 被传入 `127.0.0.1` 与 `169.254.169.254` URL
@@ -88,4 +88,17 @@ DSH 不变量：不得依赖“上游可能抛出特定错误码”替代显式�
 - 负控/互补态：真实公网 URL（如 `https://93.184.216.34/doc` 或公网域名）在本地出现 502 / 超时 / `WEB_PROVIDER_ERROR` 时仍正常回退至 `deps.api`。
 
 ## 修复关联
-待排查确认并经用户拍板后安排修复。
+修复已进树（W5 批）：`policy.ts` 新增 URL/IP 公网判定，`orchestrate.ts` 在两条回退腿外发前强制校验（含注入 `dns.lookup(all)`），非公网目标跳过回退并记 `reason=non_public_url`。去向：implemented — 批 Note [2026-12-13-fetch-fallback-public-url-boundary](../../../notes/implemented/bug-fix/2026-12-13-fetch-fallback-public-url-boundary.md)。
+
+## 修复落地（2026-12-13）
+
+```json fix-evidence
+{
+  "changes": ["packages/deep-research-pack/src/fetch-fallback/policy.ts", "packages/deep-research-pack/src/fetch-fallback/orchestrate.ts", "packages/deep-research-pack/src/fetch-fallback/index.ts", "tests/pack/fetch-fallback/fetch-fallback.spec.ts", "tests/pack/fetch-fallback/fetch-fallback-orchestration.spec.ts", "tests/fixtures/guard-ledger/ledger.json"],
+  "red": { "command": "node_modules/.bin/vitest run --project spec tests/pack/fetch-fallback/fetch-fallback-orchestration.spec.ts -t 'BUG-794'（注入：删掉 fallbackTargetIsSafe 调用）", "exit": 1, "output": "非公网 URL 的 api 腿计数由 0 变 1，原错未原样抛出" },
+  "green": { "command": "node_modules/.bin/vitest run --project spec tests/pack/fetch-fallback/fetch-fallback.spec.ts tests/pack/fetch-fallback/fetch-fallback-orchestration.spec.ts -t 'BUG-794'", "exit": 0 },
+  "guard": { "path": "tests/pack/fetch-fallback/fetch-fallback-orchestration.spec.ts" }
+}
+```
+
+残余：外发前的 DNS 校验与 API 腿自行解析之间仍有 rebinding 窗口（vendor 无 IP pin seam）；已在 Note 记录，后续若上游提供固定 IP 入口再收紧。

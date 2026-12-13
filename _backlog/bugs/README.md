@@ -11,10 +11,9 @@
 
 ## 活跃列表
 
-（2026-12-13 第七轮探索批：`BUG-789`–`BUG-812` 共 24 张 P0/P1；W1–W4 已收 790/791/792/793/800/811/812，其余按 W5–W13 波次修复中——覆盖 Stored XSS、V4 标题落盘、路径守卫、隔离索引门禁、`fetch-fallback` 外泄、客户端状态机与 `run-gates`/`channel`/仓库门禁。）
+（2026-12-13 第七轮探索批：`BUG-789`–`BUG-812` 共 24 张 P0/P1；W1–W5 已收 790/791/792/793/794/800/811/812，其余按 W6–W13 波次修复中——覆盖 Stored XSS、V4 标题落盘、路径守卫、隔离索引门禁、`fetch-fallback` 外泄、客户端状态机与 `run-gates`/`channel`/仓库门禁。）
 
 - [BUG-789](BUG-789-research-final-blob-window-open-xss.md)（P0 — `ResearchFinalTab` `blob:` + 无 `noopener` `window.open` Stored XSS）
-- [BUG-794](BUG-794-fetch-fallback-exfiltrates-non-public-urls-to-api.md)（P0 — `fetch-fallback` 仅靠 `WEB_BLOCKED_URL` 将内网/环回/IMDS URL 外泄至外部 API）
 - [BUG-795](BUG-795-watch-method-mutations-skips-reconnect-and-deadlocks-after-stream-end.md)（P1 — `watchMethodLibraryMutations` 跳过 `history` 重放且流结束未清 `followed` 死锁）
 - [BUG-796](BUG-796-final-tab-dedupe-collides-on-parent-drt-substring.md)（P1 — `duplicateFinalTabIds` `indexOf('drt_')` 误撞父目录子串互关页签）
 - [BUG-797](BUG-797-defaults-store-pending-stuck-loading-drop-and-dispose-leak.md)（P1 — `defaults/store` 并发刷新卡死 `pending`、`loading` 丢改写与 `dispose` 泄漏）
@@ -37,6 +36,7 @@
 
 ## 最近归档
 
+- 2026-12-13：[BUG-794](../_archived/fixed_bugs/BUG-794-fetch-fallback-exfiltrates-non-public-urls-to-api.md)（P0 — 回退外发前校验 URL 主机名与 DNS 全部 IP，非公网目标绝不出站）
 - 2026-12-13：[BUG-790](../_archived/fixed_bugs/BUG-790-fallback-session-title-breaks-v4-relationships.md)（P0 — fallback title 引用真实 user/message seq，V4 restore 可恢复）
 - 2026-12-13：[BUG-800](../_archived/fixed_bugs/BUG-800-projection-safe-events-emits-dataless-turn-start-crashing-projections.md)（P1 — 冷恢复合成 canonical turn/title 事件并修补旧日志破损形状）
 - 2026-12-13：[BUG-791](../_archived/fixed_bugs/BUG-791-guards-fail-to-expand-tilde-home-prefix.md)（P0 — `~/` 展开对齐 DSH `fs-local`，四项写守卫全线收口）

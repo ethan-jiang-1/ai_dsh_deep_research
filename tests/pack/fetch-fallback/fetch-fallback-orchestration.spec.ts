@@ -45,6 +45,7 @@ interface TestDeps extends FallbackDeps {
 function harness(over: {
   local?: (req: FetchRequest, sig?: AbortSignal) => Promise<FetchOutcome>
   api?: (req: FetchRequest, sig: AbortSignal, budget: number, detail: string) => Promise<FetchOutcome | undefined>
+  resolveHost?: (hostname: string) => Promise<readonly string[]>
 } = {}) {
   const calls = { local: 0, api: 0 }
   let clock = 0
@@ -54,6 +55,7 @@ function harness(over: {
     deadline: (_signal, _ms) => new AbortController().signal,
     makeError,
     now: () => clock,
+    ...(over.resolveHost === undefined ? {} : { resolveHost: over.resolveHost }),
   }
   return { deps, calls, advance: (ms: number) => { clock += ms } }
 }
@@ -414,4 +416,67 @@ test('BUG-593：状态码回退腿 API 失败必须抛合并双腿错误；抛�
     error => error === blocked,
   )
   assert.deepEqual(hBlocked.calls, { local: 1, api: 0 })
+})
+
+// 负例留证 2026-12-13：BUG-794——把非公网 URL 在本地腿失败/配置状态码后转发给外部 API。
+// 红配方：删掉 orchestrate 的 fallbackTargetIsSafe 调用 → 下方 api 腿计数全部由 0 变 1。
+test('BUG-794：非公网目标在失败腿与状态码腿都不启动 API 腿', async () => {
+  const unsafe = [
+    'http://127.0.0.1:8080/internal/admin?token=secret',
+    'http://localhost/private',
+    'http://169.254.169.254/latest/meta-data/iam/security-credentials/',
+    'http://[::1]:8080/',
+    'http://[::ffff:127.0.0.1]/',
+    'http://10.0.0.5/secret',
+    'http://172.16.0.1/',
+    'http://192.168.1.1/',
+    'http://0.0.0.0/',
+    'http://service.local/',
+    'http://intranet.internal/',
+  ]
+  for (const url of unsafe) {
+    const original = failure('WEB_PROVIDER_ERROR', 'local refused')
+    const h = harness({ local: async () => { throw original } })
+    await assert.rejects(
+      () => fetchWithFallback(h.deps, settings(), { url }),
+      error => error === original,
+      `${url} 应原样抛本地错误`,
+    )
+    assert.deepEqual(h.calls, { local: 1, api: 0 }, `${url} 不得调用外部 API`)
+
+    const status = harness({ local: async () => text('bad gateway', 503) })
+    const out = await fetchWithFallback(status.deps, settings(), { url })
+    assert.equal(out.statusCode, 503, `${url} 状态码腿应原样返回本地结果`)
+    assert.deepEqual(status.calls, { local: 1, api: 0 }, `${url} 状态码腿不得调用外部 API`)
+  }
+
+  // 域名解析到私网/环回同样阻断；解析失败（无法证明公网）也阻断。
+  for (const resolved of [['127.0.0.1'], ['93.184.216.34', '10.0.0.5'], []]) {
+    const h = harness({
+      local: async () => { throw failure('WEB_FETCH_TIMEOUT', 'timeout') },
+      resolveHost: async () => resolved,
+    })
+    await assert.rejects(() => fetchWithFallback(h.deps, settings(), { url: 'https://rebind.example/doc' }))
+    assert.deepEqual(h.calls, { local: 1, api: 0 }, `解析结果 ${JSON.stringify(resolved)} 不得外发`)
+  }
+  const failedDns = harness({
+    local: async () => { throw failure('WEB_FETCH_TIMEOUT', 'timeout') },
+    resolveHost: async () => { throw new Error('ENOTFOUND') },
+  })
+  await assert.rejects(() => fetchWithFallback(failedDns.deps, settings(), { url: 'https://nxdomain.example/doc' }))
+  assert.deepEqual(failedDns.calls, { local: 1, api: 0 }, 'DNS 失败不得外发')
+
+  // 负控：公网域名/公网 IP 的 502/超时仍正常回退。
+  const publicDns = harness({
+    local: async () => { throw failure('WEB_FETCH_TIMEOUT', 'timeout') },
+    resolveHost: async () => ['93.184.216.34'],
+  })
+  const rescued = await fetchWithFallback(publicDns.deps, settings(), { url: 'https://example.com/doc' })
+  assert.match(rescued.body.content, /api body$/)
+  assert.deepEqual(publicDns.calls, { local: 1, api: 1 })
+  assert.equal(await (async () => {
+    const h = harness({ local: async () => text('bad', 503) })
+    const out = await fetchWithFallback(h.deps, settings(), { url: 'https://93.184.216.34/doc' })
+    return h.calls.api === 1 && out.body.content.endsWith('api body')
+  })(), true)
 })
