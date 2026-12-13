@@ -28,7 +28,7 @@ intent: 建议下一步用 DSH 原生 skill-filesystem 的 bundledSkillDir 当�
 
 ## 2. 现在把定制门关上了
 
-四个研究角色、两个 worker、Method Editor 的 `skill-filesystem` 都是 `includeDefaultRoots: false`，只有一条 `customSkillDirs` 指向自己的 `presets/<role>/skills`。Lead 的那一行见 [lead.patch.yml](../../../packages/deep-research-pack/presets/lead.patch.yml)。
+四个研究角色、两个 worker、Method Editor 的 `skill-filesystem` 都是 `includeDefaultRoots: false`，只有一条 `customSkillDirs` 指向自己的 `presets/<role>/skills`。Lead 的那一行见 [lead.patch.yml](../../../../packages/deep-research-pack/presets/lead.patch.yml)。
 
 这件事做对了一半：角色互相看不见对方的技能，引擎的技能不被工作区里的编程技能或用户主目录里的同名文件盖掉。`includeDefaultRoots: true` 会把秩 100 的 `.dsh/skills` 放到角色技能前面，同名的 `research-brief` 会被工作区文件替掉。
 

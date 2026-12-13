@@ -184,7 +184,7 @@ status——材料的状态就是题的状态。
 
 | 研究题 | 一句话 |
 |---|---|
-| [customization-two-goals/](customization-two-goals/README.md) | 运行态极简定制与开发态把研究思路写明，是两个目标。界面代 V6.2，基线 V6.1 |
+| [customization-two-goals/](customization-two-goals/README.md) | 运行态极简定制与开发态把研究思路写明，是两个目标。2026-12-13 续挖已成文结论（未翻 已定性），过程稿移入 `process/` |
 
 最近归档 = [DSH 0.2.2 工具链与观测能力第二轮补漏调研](../_archived/research/dsh-022-dev-tooling-round2/README.md)（2026-12-07）。
 

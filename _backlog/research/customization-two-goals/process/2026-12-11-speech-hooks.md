@@ -11,20 +11,20 @@ intent: 记下流程结构和偏好挂接点。人说一句，系统译进本次
 
 ## 1. 流程是一条文件链
 
-一次研究从人说题到交付，承重的是 run bundle 里的文件，不是设置页。顺序在 [manual.md](../../../packages/deep-research-pack/content/manual.md) 的交互纪律和目录约定里：
+一次研究从人说题到交付，承重的是 run bundle 里的文件，不是设置页。顺序在 [manual.md](../../../../packages/deep-research-pack/content/manual.md) 的交互纪律和目录约定里：
 
 1. 人说题。整次 run 只有两个人机交互点：立项对齐（HITL1）和交付审阅（HITL2）。
 2. Lead 判题型，读工作区根的 `method-library.md`。题面点了名的条目就按那条执行；没点名就按题型推一条内置打法。
-3. 本次真正采用的方法，写进 `question.md` 的「研究方法（本次实际采用）」，并把四字段快照写进 `protocol.json` 的 `method.fields`。模板在 [question.md](../../../packages/deep-research-pack/content/templates/run/question.md) 和 [protocol.json](../../../packages/deep-research-pack/content/templates/run/protocol.json)。恢复、重派、续跑只认这一节，不认方法名。
+3. 本次真正采用的方法，写进 `question.md` 的「研究方法（本次实际采用）」，并把四字段快照写进 `protocol.json` 的 `method.fields`。模板在 [question.md](../../../../packages/deep-research-pack/content/templates/run/question.md) 和 [protocol.json](../../../../packages/deep-research-pack/content/templates/run/protocol.json)。恢复、重派、续跑只认这一节，不认方法名。
 4. 计划确认之后组队。Lead 派任务时，从这一节摘该角色相关的一句，写进这份子代理的任务书。
 5. 子代理写证据、线索、审查。Lead 写报告。
-6. Critic 拿同一节去对报告：做法和这节明显不符，是 MAJOR，过不了交付。正文在 [adversarial-review](../../../packages/deep-research-pack/presets/critic/skills/adversarial-review/SKILL.md) 第 4 节。
+6. Critic 拿同一节去对报告：做法和这节明显不符，是 MAJOR，过不了交付。正文在 [adversarial-review](../../../../packages/deep-research-pack/presets/critic/skills/adversarial-review/SKILL.md) 第 4 节。
 
 人说的偏好要跟随得到，必须先变成这一节里的句子，再被摘进任务书。只放在聊天里，或者只放在方法库里还没有被本次采用，子代理看不见。
 
 ## 2. 子代理实际拿到什么
 
-派发规矩在 [team-assembly](../../../packages/deep-research-pack/presets/lead/skills/team-assembly/SKILL.md)。每份任务书写全五件：读哪些文件、产出什么文件、验收判据、怎么验证、开工先装哪份角色技能。方法名不替代这五件。另外点名本次方法的关键动作，从研究方法节摘：
+派发规矩在 [team-assembly](../../../../packages/deep-research-pack/presets/lead/skills/team-assembly/SKILL.md)。每份任务书写全五件：读哪些文件、产出什么文件、验收判据、怎么验证、开工先装哪份角色技能。方法名不替代这五件。另外点名本次方法的关键动作，从研究方法节摘：
 
 | 人说的话译成 | 写进 | 谁跟随 | 任务书里的那一行 |
 |---|---|---|---|

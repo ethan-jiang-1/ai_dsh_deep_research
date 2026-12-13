@@ -11,7 +11,7 @@ intent: 记下各行业深度研究共同的那几条要点，以及几套引导
 
 后记（2026-12-11 晚上）：用户看过之后判定，让人按后文六套做法一项项调，不行。五件事的表仍然有效，它说的是一句话里面有什么。六套做法不再当做法。当前做法见 [where-we-are](2026-12-11-where-we-are.md)。
 
-表里的行业是形状示例，用来看名词怎么换。投研那一行的颗粒度以已有的「投研尽调（示范）」为准，正本在 [config-tables.ts](../../../packages/deep-research-pack/src/lib/shared/config-tables.ts) 的 `DEMO_ENTRY`。其余行不是已核实的行业手册。
+表里的行业是形状示例，用来看名词怎么换。投研那一行的颗粒度以已有的「投研尽调（示范）」为准，正本在 [config-tables.ts](../../../../packages/deep-research-pack/src/lib/shared/config-tables.ts) 的 `DEMO_ENTRY`。其余行不是已核实的行业手册。
 
 ## 1. 核心要点
 

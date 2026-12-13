@@ -19,15 +19,15 @@ intent: 给不在对话里的审阅：这一轮是谁写的、依据哪几份原
 
 | 读它是为了 | 文件 |
 |---|---|
-| 发布身份只有一个号 | [release.md](../../../docs/contracts/release.md)；两处 `package.json` 的 `version`；[安装手册](../../../_dist/安装手册.md) 版本行 |
-| 五条内置打法的原文 | [config-tables.ts](../../../packages/deep-research-pack/src/lib/shared/config-tables.ts) 的 `BUILTIN_PREFERENCES` 与 `DEMO_ENTRY`；正本在 [research-brief](../../../packages/deep-research-pack/presets/lead/skills/research-brief/SKILL.md) 方法预设表 |
-| 人今天怎么从内置走到自己的库 | 文案「以此为基础开始」在 [zh.ts](../../../packages/deep-research-pack/src/client/locales/zh.ts)；按钮在 [views.tsx](../../../packages/deep-research-pack/src/client/method-library/views.tsx)；预填后进入访谈在 [useDraftState.ts](../../../packages/deep-research-pack/src/client/method-library/useDraftState.ts)；访谈规矩在 [method-interview](../../../packages/deep-research-pack/presets/method-editor/skills/method-interview/SKILL.md) |
-| 写进库的唯一工具 | [method-library-tool.ts](../../../packages/deep-research-pack/src/method-library-tool.ts) 的 `method_library_upsert`，只允许 Method Editor |
-| 子代理实际跟上的那一句 | [team-assembly](../../../packages/deep-research-pack/presets/lead/skills/team-assembly/SKILL.md)、[question.md](../../../packages/deep-research-pack/content/templates/run/question.md)、[protocol.json](../../../packages/deep-research-pack/content/templates/run/protocol.json) 的 `method.fields`、[adversarial-review](../../../packages/deep-research-pack/presets/critic/skills/adversarial-review/SKILL.md) 第 4 节「方法承诺核查」 |
-| 已决、这一轮不重开 | [偏好层](../../_archived/research/preference-layer/README.md)；两个目标的工作定义在 [two-goals](2026-12-11-two-goals.md) |
-| 界面代基线 | [V6.1](../../_archived/settled_issues/2026-12-10-v61-final-file-surfacing.md)、[V6.0](../../_archived/settled_issues/2026-12-09-v60-calm-return-experience.md)、[V5.5](../../_archived/settled_issues/2026-12-06-v55-zero-confusion-native-research-ux.md) |
+| 发布身份只有一个号 | [release.md](../../../../docs/contracts/release.md)；两处 `package.json` 的 `version`；[安装手册](../../../../_dist/安装手册.md) 版本行 |
+| 五条内置打法的原文 | [config-tables.ts](../../../../packages/deep-research-pack/src/lib/shared/config-tables.ts) 的 `BUILTIN_PREFERENCES` 与 `DEMO_ENTRY`；正本在 [research-brief](../../../../packages/deep-research-pack/presets/lead/skills/research-brief/SKILL.md) 方法预设表 |
+| 人今天怎么从内置走到自己的库 | 文案「以此为基础开始」在 [zh.ts](../../../../packages/deep-research-pack/src/client/locales/zh.ts)；按钮在 [views.tsx](../../../../packages/deep-research-pack/src/client/method-library/views.tsx)；预填后进入访谈在 [useDraftState.ts](../../../../packages/deep-research-pack/src/client/method-library/useDraftState.ts)；访谈规矩在 [method-interview](../../../../packages/deep-research-pack/presets/method-editor/skills/method-interview/SKILL.md) |
+| 写进库的唯一工具 | [method-library-tool.ts](../../../../packages/deep-research-pack/src/method-library-tool.ts) 的 `method_library_upsert`，只允许 Method Editor |
+| 子代理实际跟上的那一句 | [team-assembly](../../../../packages/deep-research-pack/presets/lead/skills/team-assembly/SKILL.md)、[question.md](../../../../packages/deep-research-pack/content/templates/run/question.md)、[protocol.json](../../../../packages/deep-research-pack/content/templates/run/protocol.json) 的 `method.fields`、[adversarial-review](../../../../packages/deep-research-pack/presets/critic/skills/adversarial-review/SKILL.md) 第 4 节「方法承诺核查」 |
+| 已决、这一轮不重开 | [偏好层](../../../_archived/research/preference-layer/README.md)；两个目标的工作定义在 [two-goals](2026-12-11-two-goals.md) |
+| 界面代基线 | [V6.1](../../../_archived/settled_issues/2026-12-10-v61-final-file-surfacing.md)、[V6.0](../../../_archived/settled_issues/2026-12-09-v60-calm-return-experience.md)、[V5.5](../../../_archived/settled_issues/2026-12-06-v55-zero-confusion-native-research-ux.md) |
 
-DSH 侧只作兼容基线。pack 的 `engines.dsh` 是 `>=0.2.2-rc.5 <=0.2.2`，Node 是 `>=24.9.0`，vendor 钉在 `dsh-v0.2.2-rc.5`。见根 [AGENTS.md](../../../AGENTS.md) 与安装手册的版本门。
+DSH 侧只作兼容基线。pack 的 `engines.dsh` 是 `>=0.2.2-rc.5 <=0.2.2`，Node 是 `>=24.9.0`，vendor 钉在 `dsh-v0.2.2-rc.5`。见根 [AGENTS.md](../../../../AGENTS.md) 与安装手册的版本门。
 
 ## 为什么收成这一刀
 
@@ -41,7 +41,7 @@ DSH 侧只作兼容基线。pack 的 `engines.dsh` 是 `>=0.2.2-rc.5 <=0.2.2`，
 6. 说一句、看链、点头之后才入库。点头之前，子代理看不见这句偏好。
 7. 五种说法（盖住了、没有钉子、想拿掉底线、两处来源打架、说的是另一道题）是为了让对照页和两篇正文用同一套判定，另一个代理只对文件审就能对上。
 
-中途丢过一次库。对照页曾经把「研究打法与偏好」整页换成句子翻译，五条内置和投研尽调示范不在页上。用户指出真实库被丢掉之后，当前 [hub-approaches.prototype.html](ux/hub-approaches.prototype.html) 改回：五条内置加「投研尽调（示范）」原文只读，先「以此为基础开始」克隆进我的库，再说一句，只盖说到的格子。那一版整页替换没有进包，也不是现在的做法。
+中途丢过一次库。对照页曾经把「研究打法与偏好」整页换成句子翻译，五条内置和投研尽调示范不在页上。用户指出真实库被丢掉之后，当前 [hub-approaches.prototype.html](../ux/hub-approaches.prototype.html) 改回：五条内置加「投研尽调（示范）」原文只读，先「以此为基础开始」克隆进我的库，再说一句，只盖说到的格子。那一版整页替换没有进包，也不是现在的做法。
 
 ## 对原版破坏到哪
 
@@ -49,7 +49,7 @@ DSH 侧只作兼容基线。pack 的 `engines.dsh` 是 `>=0.2.2-rc.5 <=0.2.2`，
 
 相对这个 tag，工作区只多了两处，都在 `_backlog/research/`：
 
-- [research/README.md](../README.md) 索引加了一行本题。
+- [research/README.md](../../README.md) 索引加了一行本题。
 - 本题目录整棵还没进那次发布。里面是这几篇 markdown 和两页原型 HTML。
 
 `packages/`、`presets/`、`content/`、`docs/`、两处 `version`、安装手册、`vendor/dsh/` 都没有这份研究的 diff。0.4.10 装出来的插件、方法库、驾驶舱，和 tag 上的那一版相同。原型没有接到立项，不写 `question.md`，也不改内置原文。
@@ -68,11 +68,11 @@ DSH 侧只作兼容基线。pack 的 `engines.dsh` 是 `>=0.2.2-rc.5 <=0.2.2`，
 
 ## 版本号
 
-界面代已经有名。用户 2026-12-11 定的：不管怎么调，都在 V6.1 这套驾驶舱上调，所以这一刀就是 V6.2。基线卡是 [V6.1 终稿文件面](../../_archived/settled_issues/2026-12-10-v61-final-file-surfacing.md)，它下面是 [V6.0](../../_archived/settled_issues/2026-12-09-v60-calm-return-experience.md) 和 [V5.5](../../_archived/settled_issues/2026-12-06-v55-zero-confusion-native-research-ux.md)。当前做法见 where-we-are。
+界面代已经有名。用户 2026-12-11 定的：不管怎么调，都在 V6.1 这套驾驶舱上调，所以这一刀就是 V6.2。基线卡是 [V6.1 终稿文件面](../../../_archived/settled_issues/2026-12-10-v61-final-file-surfacing.md)，它下面是 [V6.0](../../../_archived/settled_issues/2026-12-09-v60-calm-return-experience.md) 和 [V5.5](../../../_archived/settled_issues/2026-12-06-v55-zero-confusion-native-research-ux.md)。当前做法见 where-we-are。
 
 发包号现在不动。
 
-0.4.10 已经是 annotated tag，指在 `7bfc34b9`。[release.md](../../../docs/contracts/release.md) 写明：已发布的 tag 不移动；发布后缺件发新版本，同版本不重发；`release-version` 不允许同名 tag 指在 HEAD 之前的旧 commit 上冒充当前版本。这一轮研究写不进 0.4.10，这个 tag 也不移。
+0.4.10 已经是 annotated tag，指在 `7bfc34b9`。[release.md](../../../../docs/contracts/release.md) 写明：已发布的 tag 不移动；发布后缺件发新版本，同版本不重发；`release-version` 不允许同名 tag 指在 HEAD 之前的旧 commit 上冒充当前版本。这一轮研究写不进 0.4.10，这个 tag 也不移。
 
 「版本号要改一改」只在这一刀以后变成用户看得见的包行为时成立。那时按 release.md 的顺序：先另定一个新的 `X.Y.Z`，两处 `package.json` 同一个 diff，再 `export-dist` 重写手册和 tarball，然后打新 tag。合同里的「后续修复发新 patch」管的是发布之后补件，不是预先把这次交互改动判成 patch 或 minor。0.4.0 到 0.4.10 已发布的都是 patch，这条记录不能推出「用户可见就该升 minor」。
 
