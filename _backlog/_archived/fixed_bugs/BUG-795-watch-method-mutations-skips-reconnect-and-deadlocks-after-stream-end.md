@@ -1,12 +1,12 @@
 ---
-status: 排查中
+status: 已修
 severity: P1
 opened: 2026-12-13
 ---
 
 # BUG-795：`watchMethodLibraryMutations` 跳过全部 `history` 帧且流结束/报错不清理 `followed`，导致重连或切屏后永久失明
 
-> 严重级别：P1｜发现：2026-12-13｜状态：排查中
+> 严重级别：P1｜发现：2026-12-13｜状态：已修（2026-12-13；用户 2026-12-13 直派系统性修复；去向：implemented — 批 Note [2026-12-13-client-async-resource-lifecycle](../../../notes/implemented/bug-fix/2026-12-13-client-async-resource-lifecycle.md)）
 
 ## 症状
 在 `packages/deep-research-pack/src/client/defaults/watch-method-mutations.ts`（L68–L104）中，客户端监听在屏会话的方法库写工具完成回执并触发 `onMutated`（刷新 `defaultsStore`），但存在三处耦合状态缺陷：
@@ -19,8 +19,8 @@ opened: 2026-12-13
 - 表面 / 边界：client（`defaults/watch-method-mutations.ts`） / watcher 状态机单测边界（`node --import tsx/esm`）
 - DSH 不变量：client state convergence（WS 重连/重新挂载不得永久卡死观察通道或吞掉状态收敛事件）
 - 触及面：none — 局部修复
-- 授权：自授权（P1 修理型修复）
-- 批：none
+- 授权：用户 2026-12-13 直派系统性修复（本轮 goal；P0 与门禁触面一并放行）
+- 批：W9 — 批 Note：[2026-12-13-client-async-resource-lifecycle](../../../notes/implemented/bug-fix/2026-12-13-client-async-resource-lifecycle.md)
 
 ## 复现
 复现状态：稳定 — `follow` 返回 `history`（含完成写工具回执）并自然结束后，`onMutated` 计数为 `0`，再次通知 `mounted` 仍停留在 `followCount === 1`
@@ -71,4 +71,15 @@ DSH 不变量：客户端流监听退出后必须清理占用句柄以允许重�
 - 负控/互补态：历史已消费过（旧基线 `seq <= watermark`）的重放帧与失败的 `tool/result`（`isError: true`）不会重复触发无谓刷新。
 
 ## 修复关联
-待排查确认并按 P1 修理路径安排修复。
+修复已进树（W9 批）：消费协程 finally 复位 followed/controller；首帧 history 建基线，后续新成功回执按高水位触发一次。去向：implemented — 批 Note [2026-12-13-client-async-resource-lifecycle](../../../notes/implemented/bug-fix/2026-12-13-client-async-resource-lifecycle.md)。
+
+## 修复落地（2026-12-13）
+
+```json fix-evidence
+{
+  "changes": ["packages/deep-research-pack/src/client/defaults/watch-method-mutations.ts", "tests/cockpit/client/defaults/defaults-store.spec.ts", "tests/fixtures/guard-ledger/ledger.json"],
+  "red": { "command": "node_modules/.bin/vitest run --project spec tests/cockpit/client/defaults/defaults-store.spec.ts -t 'BUG-795'（注入旧 finally/history 静音）", "exit": 1 },
+  "green": { "command": "node_modules/.bin/vitest run --project spec tests/cockpit/client/defaults/defaults-store.spec.ts -t 'BUG-795'", "exit": 0 },
+  "guard": { "path": "tests/cockpit/client/defaults/defaults-store.spec.ts" }
+}
+```

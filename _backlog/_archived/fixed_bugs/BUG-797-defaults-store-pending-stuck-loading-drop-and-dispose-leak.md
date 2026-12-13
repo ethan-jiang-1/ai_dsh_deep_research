@@ -1,12 +1,12 @@
 ---
-status: 排查中
+status: 已修
 severity: P1
 opened: 2026-12-13
 ---
 
 # BUG-797：`client/defaults/store` 并发刷新竞态永久卡死 `pending: true`、`loading` 态静默丢弃写操作且 `dispose()` 泄漏快照与后续读
 
-> 严重级别：P1｜发现：2026-12-13｜状态：排查中
+> 严重级别：P1｜发现：2026-12-13｜状态：已修（2026-12-13；用户 2026-12-13 直派系统性修复；去向：implemented — 批 Note [2026-12-13-client-async-resource-lifecycle](../../../notes/implemented/bug-fix/2026-12-13-client-async-resource-lifecycle.md)）
 
 ## 症状
 在 `packages/deep-research-pack/src/client/defaults/store.ts`（L107–L255）中存在三处并发与生命周期状态机缺陷：
@@ -19,8 +19,8 @@ opened: 2026-12-13
 - 表面 / 边界：client（`client/defaults/store.ts`） / 状态机并发调度边界（`node --import tsx/esm`）
 - DSH 不变量：registrations/disposables clean lifecycle + 状态合并不得回退较新写事务的字段
 - 触及面：none — 局部修复
-- 授权：自授权（P1 修理型修复）
-- 批：none
+- 授权：用户 2026-12-13 直派系统性修复（本轮 goal；P0 与门禁触面一并放行）
+- 批：W9 — 批 Note：[2026-12-13-client-async-resource-lifecycle](../../../notes/implemented/bug-fix/2026-12-13-client-async-resource-lifecycle.md)
 
 ## 复现
 复现状态：稳定 — 并发 `refresh` + 失败 `setPatch` 复现 `pending: true` 永久锁死；`loading` 态 `setPatch` `outcome === null`；`dispose()` 后 `cachedSessionIds` 仍非空且继续触发 `readText`
@@ -97,4 +97,15 @@ DSH 不变量：异步并发状态转移只能基于提交点最新状态或独�
 - 负控/互补态：串行 `setPatch` → `unset` → `clear` 正常顺序下 `revision`、`outcome` 与缓存行为保持不变。
 
 ## 修复关联
-待排查确认并按 P1 修理路径安排修复。
+修复已进树（W9 批）：pending 用独立写计数；refresh 提交点读最新状态；loading 写等待加载；dispose 终态。去向：implemented — 批 Note [2026-12-13-client-async-resource-lifecycle](../../../notes/implemented/bug-fix/2026-12-13-client-async-resource-lifecycle.md)。
+
+## 修复落地（2026-12-13）
+
+```json fix-evidence
+{
+  "changes": ["packages/deep-research-pack/src/client/defaults/store.ts", "tests/cockpit/client/defaults/defaults-store.spec.ts", "tests/fixtures/guard-ledger/ledger.json"],
+  "red": { "command": "node_modules/.bin/vitest run --project spec tests/cockpit/client/defaults/defaults-store.spec.ts -t 'BUG-797'（注入旧 current.pending 与无 disposed 清理）", "exit": 1 },
+  "green": { "command": "node_modules/.bin/vitest run --project spec tests/cockpit/client/defaults/defaults-store.spec.ts -t 'BUG-797'", "exit": 0 },
+  "guard": { "path": "tests/cockpit/client/defaults/defaults-store.spec.ts" }
+}
+```

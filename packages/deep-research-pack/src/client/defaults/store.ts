@@ -85,6 +85,9 @@ export function createDefaultsStore(deps: DefaultsStoreDeps): DefaultsStore {
   const inFlight = new Map<SessionId, Promise<void>>()
   const sequences = new Map<SessionId, number>()
   const writeQueues = new Map<SessionId, Promise<void>>()
+  /** 在飞写计数（与 refresh 独立）：并发 refresh 不得用旧快照回退 pending（BUG-797）。 */
+  const pendingWrites = new Map<SessionId, number>()
+  let disposed = false
 
   const notify = (): void => {
     for (const listener of [...listeners]) {
@@ -95,6 +98,7 @@ export function createDefaultsStore(deps: DefaultsStoreDeps): DefaultsStore {
   const stateOf = (sessionId: SessionId): DefaultsSnapshot => states.get(sessionId) ?? EMPTY
 
   const setState = (sessionId: SessionId, next: DefaultsSnapshot): void => {
+    if (disposed) return
     states.set(sessionId, next)
     snapshots.set(sessionId, next)
     notify()
@@ -105,6 +109,7 @@ export function createDefaultsStore(deps: DefaultsStoreDeps): DefaultsStore {
   }
 
   const refresh = (sessionId: SessionId, force = false): Promise<void> => {
+    if (disposed) return Promise.resolve()
     const existing = inFlight.get(sessionId)
     if (!force && existing !== undefined) return existing
     const sequence = (sequences.get(sessionId) ?? 0) + 1
@@ -113,8 +118,6 @@ export function createDefaultsStore(deps: DefaultsStoreDeps): DefaultsStore {
     const controller = new AbortController()
     controllers.set(sessionId, controller)
     const signal = controller.signal
-    const current = stateOf(sessionId)
-
     const task = (async (): Promise<void> => {
       try {
         const [text, library, entries] = await Promise.all([
@@ -122,7 +125,7 @@ export function createDefaultsStore(deps: DefaultsStoreDeps): DefaultsStore {
           deps.readLibrary(sessionId, 'method-library.md', signal).catch(() => ({ kind: 'error' as const, detail: 'read failed' })),
           deps.listDir(sessionId, '.', signal).catch(() => null),
         ])
-        if (signal.aborted || sequences.get(sessionId) !== sequence) return
+        if (disposed || signal.aborted || sequences.get(sessionId) !== sequence) return
 
         // 列表与读文本双 null = 工作区通道不可达，不能当「文件缺席 = 自动」（BUG-092）。
         const channelDown = entries === null && text === null
@@ -139,12 +142,14 @@ export function createDefaultsStore(deps: DefaultsStoreDeps): DefaultsStore {
           ? resolveMethodDefaultState(library.text)
           : { methodDefault: null, methodDefaults: [], conflict: false }
         const phase: DefaultsSnapshot['phase'] = unreadable ? 'unreadable' : 'ready'
-        const nextOutcome = current.outcome !== null
-          && current.outcome.kind === 'ok'
-          && current.outcome.revision !== undefined
-          && current.outcome.revision !== parsed.value.revision
+        // 提交点读最新状态（不是 await 前快照）：并发写期间的 outcome 不得被 refresh 回退。
+        const latest = stateOf(sessionId)
+        const nextOutcome = latest.outcome !== null
+          && latest.outcome.kind === 'ok'
+          && latest.outcome.revision !== undefined
+          && latest.outcome.revision !== parsed.value.revision
           ? null
-          : current.outcome
+          : latest.outcome
         const next: DefaultsSnapshot = {
           phase,
           value: parsed.value,
@@ -154,7 +159,7 @@ export function createDefaultsStore(deps: DefaultsStoreDeps): DefaultsStore {
           methodConflict: methodState.conflict,
           methodRead,
           revision: parsed.value.revision,
-          pending: current.pending,
+          pending: (pendingWrites.get(sessionId) ?? 0) > 0,
           outcome: nextOutcome,
         }
         setState(sessionId, next)
@@ -169,6 +174,7 @@ export function createDefaultsStore(deps: DefaultsStoreDeps): DefaultsStore {
 
   /** 同会话写串行化：pending 期间的第二次写排队，不静默丢弃（BUG-107）。 */
   const enqueueWrite = (sessionId: SessionId, task: () => Promise<void>): Promise<void> => {
+    if (disposed) return Promise.resolve()
     const previous = writeQueues.get(sessionId) ?? Promise.resolve()
     const next = previous.catch(() => { /* @silent-catch: serialize subsequent writes regardless of prior failure */ }).then(task)
     writeQueues.set(sessionId, next)
@@ -177,24 +183,39 @@ export function createDefaultsStore(deps: DefaultsStoreDeps): DefaultsStore {
   }
 
   const runWrite = async (sessionId: SessionId, line: string): Promise<void> => {
+    pendingWrites.set(sessionId, (pendingWrites.get(sessionId) ?? 0) + 1)
     patchState(sessionId, { pending: true, outcome: null })
-    let result: CommandRemoteResult
+    let finalOutcome: DefaultsOutcome | undefined
     try {
-      result = await deps.execute(sessionId, line)
-    } catch (error) {
-      patchState(sessionId, { pending: false, outcome: { kind: 'error', code: 'io', detail: String(error) } })
-      return
+      let result: CommandRemoteResult
+      try {
+        result = await deps.execute(sessionId, line)
+      } catch (error) {
+        finalOutcome = { kind: 'error', code: 'io', detail: String(error) }
+        return
+      }
+      if (disposed) return
+      const outcome = outcomeOf(result)
+      if (outcome.kind === 'error') console.error('[defaults] write failed', outcome.code ?? 'error', outcome.detail ?? '')
+      if (outcome.kind === 'ok' || outcome.code === 'stale') {
+        await refresh(sessionId, true)
+        if (disposed) return
+      }
+      // clear 的 host 回执带的是删除前 revision；成功写后以刷新到的 revision 为准（BUG-740）。
+      finalOutcome = outcome.kind === 'ok'
+        ? { ...outcome, revision: stateOf(sessionId).revision }
+        : outcome
+    } finally {
+      const left = Math.max(0, (pendingWrites.get(sessionId) ?? 1) - 1)
+      if (left === 0) pendingWrites.delete(sessionId)
+      else pendingWrites.set(sessionId, left)
+      if (!disposed) patchState(sessionId, { pending: left > 0, ...(finalOutcome === undefined ? {} : { outcome: finalOutcome }) })
     }
-    const outcome = outcomeOf(result)
-    if (outcome.kind === 'error') console.error('[defaults] write failed', outcome.code ?? 'error', outcome.detail ?? '')
-    if (outcome.kind === 'ok' || outcome.code === 'stale') {
-      await refresh(sessionId, true)
-    }
-    // clear 的 host 回执带的是删除前 revision；成功写后以刷新到的 revision 为准（BUG-740）。
-    const finalOutcome = outcome.kind === 'ok'
-      ? { ...outcome, revision: stateOf(sessionId).revision }
-      : outcome
-    patchState(sessionId, { pending: false, outcome: finalOutcome })
+  }
+
+  const ensureReady = async (sessionId: SessionId): Promise<boolean> => {
+    if (stateOf(sessionId).phase === 'loading') await refresh(sessionId)
+    return stateOf(sessionId).phase !== 'loading'
   }
 
   return {
@@ -214,7 +235,10 @@ export function createDefaultsStore(deps: DefaultsStoreDeps): DefaultsStore {
     },
     async setPatch(sessionId, patch) {
       await enqueueWrite(sessionId, async () => {
-        if (stateOf(sessionId).phase === 'loading') return
+        if (!(await ensureReady(sessionId))) {
+          patchState(sessionId, { outcome: { kind: 'error', code: 'io', detail: 'defaults still loading' } })
+          return
+        }
         const sanitized = sanitizePatch(patch)
         if (sanitized.problems.length > 0) {
           patchState(sessionId, {
@@ -232,7 +256,10 @@ export function createDefaultsStore(deps: DefaultsStoreDeps): DefaultsStore {
     },
     async unset(sessionId, fields) {
       await enqueueWrite(sessionId, async () => {
-        if (stateOf(sessionId).phase === 'loading') return
+        if (!(await ensureReady(sessionId))) {
+          patchState(sessionId, { outcome: { kind: 'error', code: 'io', detail: 'defaults still loading' } })
+          return
+        }
         const valid = fields.filter(field => (DEFAULTS_AXES as readonly string[]).includes(field))
         if (valid.length === 0) return
         const revision = stateOf(sessionId).revision
@@ -241,16 +268,25 @@ export function createDefaultsStore(deps: DefaultsStoreDeps): DefaultsStore {
     },
     async clear(sessionId) {
       await enqueueWrite(sessionId, async () => {
-        if (stateOf(sessionId).phase === 'loading') return
+        if (!(await ensureReady(sessionId))) {
+          patchState(sessionId, { outcome: { kind: 'error', code: 'io', detail: 'defaults still loading' } })
+          return
+        }
         const revision = stateOf(sessionId).revision
         await runWrite(sessionId, `/research-defaults clear revision=${revision}`)
       })
     },
     dispose() {
+      disposed = true
       for (const controller of controllers.values()) controller.abort()
       controllers.clear()
       inFlight.clear()
       listeners.clear()
+      states.clear()
+      snapshots.clear()
+      writeQueues.clear()
+      pendingWrites.clear()
+      sequences.clear()
     },
   }
 }

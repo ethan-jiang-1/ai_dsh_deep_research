@@ -31,12 +31,21 @@ function callIdOfToolResult(data: Record<string, unknown>): string | null {
     : null
 }
 
+interface MutationScanState {
+  /** 已消费过的成功写回执 callId 高水位（跨重连/切屏保留）。 */
+  readonly seenResults: Set<string>
+  /** 首帧 history 是既往基线；之后 history 中出现的新结果才算增量。 */
+  baselineReady: boolean
+}
+
+/** @returns true = 新出现的成功方法库写回执（调用方应刷新 defaultsStore）。 */
 function applyJournalEvent(
   event: unknown,
   trackedCalls: Set<string>,
-  onSuccess: (() => void) | null,
-): void {
-  if (!isPlainRecord(event) || !isPlainRecord(event['data']) || typeof event['type'] !== 'string') return
+  scan: MutationScanState,
+  mode: 'history' | 'live',
+): boolean {
+  if (!isPlainRecord(event) || !isPlainRecord(event['data']) || typeof event['type'] !== 'string') return false
   const data = event['data']
   if (event['type'] === 'tool/call') {
     const callId = data['callId']
@@ -44,15 +53,18 @@ function applyJournalEvent(
     if (typeof callId === 'string' && callId !== '' && typeof name === 'string' && MUTATING_TOOLS.has(name)) {
       trackedCalls.add(callId)
     }
-    return
+    return false
   }
-  if (event['type'] !== 'tool/result') return
+  if (event['type'] !== 'tool/result') return false
   const callId = callIdOfToolResult(data)
-  if (callId === null || !trackedCalls.delete(callId)) return
-  if (onSuccess === null) return
+  if (callId === null || !trackedCalls.delete(callId)) return false
   const message = data['message']
   const failed = (isPlainRecord(message) && message['isError'] === true) || isPlainRecord(data['error'])
-  if (!failed) onSuccess()
+  if (failed) return false
+  if (scan.seenResults.has(callId)) return false
+  scan.seenResults.add(callId)
+  // 首次 history = 既往基线：只记账，不把已有结果误报成“刚刚发生”。
+  return mode === 'live' || scan.baselineReady
 }
 
 /** 启动对当前在屏主会话的方法库工具成功回执监听；返回 disposer（退订 + abort 当前流）。 */
@@ -65,6 +77,7 @@ export function watchMethodLibraryMutations({
 }: MethodLibraryMutationWatchDeps): () => void {
   let followed: SessionId | undefined
   let controller: AbortController | undefined
+  const scanBySession = new Map<SessionId, MutationScanState>()
   const stop = (): void => {
     controller?.abort()
     controller = undefined
@@ -77,18 +90,34 @@ export function watchMethodLibraryMutations({
     const next = new AbortController()
     controller = next
     const trackedCalls = new Set<string>()
+    let scan = scanBySession.get(sessionId)
+    if (scan === undefined) {
+      scan = { seenResults: new Set(), baselineReady: false }
+      scanBySession.set(sessionId, scan)
+    }
+    const currentScan = scan
     void (async () => {
       try {
         for await (const frame of follow(sessionId, next.signal)) {
+          if (next.signal.aborted) return
           if (frame.kind === 'history') {
-            for (const event of frame.events) applyJournalEvent(event, trackedCalls, null)
+            for (const event of frame.events) {
+              if (applyJournalEvent(event, trackedCalls, currentScan, 'history')) onMutated(sessionId)
+            }
+            currentScan.baselineReady = true
             continue
           }
-          applyJournalEvent(frame.event, trackedCalls, () => { onMutated(sessionId) })
+          if (applyJournalEvent(frame.event, trackedCalls, currentScan, 'live')) onMutated(sessionId)
         }
       } catch (cause) {
         if (!next.signal.aborted) {
           (onError ?? console.error)('[deep-research:defaults] method-library mutation watcher failed', String(cause))
+        }
+      } finally {
+        // 流正常结束/报错后释放占用；否则同会话再 sync 会命中 `followed` 永不重订（BUG-795）。
+        if (controller === next) {
+          controller = undefined
+          followed = undefined
         }
       }
     })()

@@ -222,7 +222,7 @@ test('文件在但读不回 → phase unreadable；不把故障当空态', async
   assert.ok(snapshot.problems.some(item => item.code === 'io'))
 })
 
-test('loading 期间 set/unset/clear 不发 command（防首帧误写）', async () => {
+test('loading 期间 set/unset/clear 先等待加载再发 command（不静默丢弃，BUG-797）', async () => {
   const { store, state } = harness({
     files: { s1: JSON.stringify({ schema: 1, revision: 1, effort: 'deep' }) },
     entries: { s1: [{ type: 'file', name: DEFAULTS }] },
@@ -231,7 +231,9 @@ test('loading 期间 set/unset/clear 不发 command（防首帧误写）', async
   await store.setPatch(S1, { effort: 'standard' })
   await store.unset(S1, ['effort'])
   await store.clear(S1)
-  assert.equal(state.commands.length, 0)
+  assert.equal(store.getSnapshot(S1).phase, 'ready')
+  assert.equal(state.commands.length, 3, 'loading 期间的写必须等待加载后执行，而不是静默丢弃')
+  assert.equal(store.getSnapshot(S1).pending, false)
 })
 
 // 负例留证 2026-11-12：BUG-092——双 null 被当 auto；BUG-107——pending 期间第二次写被静默丢。
@@ -425,4 +427,105 @@ test('BUG-781 watchMethodLibraryMutations：按 history/live tool/call + 非错 
 
   dispose()
   assert.equal(s1Queue.signal?.aborted, true, 'dispose 后必须中止当前 follow 流')
+})
+
+// 负例留证 2026-12-13：BUG-797——refresh 用 await 前快照回写 pending/outcome，失败写后并发 refresh 把
+// pending 卡回 true；dispose 未清快照/在飞写继续读盘。红配方：恢复 `pending: current.pending` 并去掉
+// disposed 守卫 → 下方 pending/cachedSessionIds/readsAfterDispose 断言红。
+test('BUG-797：并发 refresh 不回退 pending；dispose 后清空快照且不再读盘', async () => {
+  const s1 = SessionId('s-def-1')
+  let failCount = 0
+  let releaseRead2: (() => void) | undefined
+  let rejectExec: ((error: Error) => void) | undefined
+  const store = createDefaultsStore({
+    readText: async () => {
+      failCount += 1
+      if (failCount === 2) await new Promise<void>((resolve) => { releaseRead2 = resolve })
+      return null
+    },
+    readLibrary: async () => ({ kind: 'absent' }),
+    listDir: async () => [],
+    execute: async () => await new Promise((_resolve, reject) => { rejectExec = reject }),
+  })
+  await store.refresh(s1)
+  const writePromise = store.setPatch(s1, { effort: 'standard' })
+  await flush()
+  const refreshPromise = store.refresh(s1, { force: true })
+  rejectExec?.(new Error('boom'))
+  await writePromise
+  assert.equal(store.getSnapshot(s1).pending, false, '失败写结算后不得卡在 pending')
+  releaseRead2?.()
+  await refreshPromise
+  assert.equal(store.getSnapshot(s1).pending, false, '并发 refresh 晚到不得把 pending 回写成 true')
+
+  let disposed = false
+  let readsAfterDispose = 0
+  let releaseExecute: (() => void) | undefined
+  const store2 = createDefaultsStore({
+    readText: async () => { if (disposed) readsAfterDispose += 1; return null },
+    readLibrary: async () => ({ kind: 'absent' }),
+    listDir: async () => [],
+    execute: async () => {
+      await new Promise<void>((resolve) => { releaseExecute = resolve })
+      return { ok: true, value: { result: { kind: 'success', text: 'ok revision=2' } } }
+    },
+  })
+  await store2.refresh(s1)
+  const inFlight = store2.setPatch(s1, { effort: 'quick' })
+  await flush()
+  disposed = true
+  store2.dispose()
+  assert.deepEqual(store2.cachedSessionIds(), [], 'dispose 后不得残留快照/缓存会话')
+  releaseExecute?.()
+  await inFlight
+  assert.equal(readsAfterDispose, 0, 'dispose 后结算的在飞写不得再触发读盘')
+})
+
+// 负例留证 2026-12-13：BUG-795——流结束后 followed 永不复位；重连 history 里的新成功写回执一律
+// onSuccess=null 吞掉。红配方：删掉 finally 复位与 history 增量扫描 → 下方 followCount/mutated 断言红。
+test('BUG-795：流结束后可重订；重连 history 的新成功回执触发一次、旧回执不重复', async () => {
+  const mutated: SessionId[] = []
+  const listeners = new Set<() => void>()
+  let followCount = 0
+  const framesPerFollow: JournalFrame[][] = [
+    [{ kind: 'history', events: [
+      { type: 'tool/call', data: { callId: 'old-1', name: 'lead_method_library_save' } },
+      { type: 'tool/result', data: { message: { isError: false, source: { callId: 'old-1' } } } },
+    ] }],
+    [{ kind: 'history', events: [
+      { type: 'tool/call', data: { callId: 'old-1', name: 'lead_method_library_save' } },
+      { type: 'tool/result', data: { message: { isError: false, source: { callId: 'old-1' } } } },
+      { type: 'tool/call', data: { callId: 'new-1', name: 'method_library_set_default' } },
+      { type: 'tool/result', data: { message: { isError: false, source: { callId: 'new-1' } } } },
+    ] }],
+    [],
+  ]
+  const follow = async function* (_target: FollowTarget, signal: AbortSignal): AsyncGenerator<JournalFrame> {
+    const frames = framesPerFollow[followCount] ?? []
+    followCount += 1
+    for (const frame of frames) {
+      if (signal.aborted) return
+      yield frame
+    }
+  }
+  const dispose = watchMethodLibraryMutations({
+    follow,
+    mounted: {
+      getSnapshot: () => S1,
+      subscribe: (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener) } },
+    },
+    onMutated: (sid) => { mutated.push(sid) },
+  })
+  await flush()
+  assert.equal(followCount, 1, '初次挂载开一条流')
+  assert.deepEqual(mutated, [], '首次 history 是既往基线，不误触')
+  for (const listener of listeners) listener()
+  await flush()
+  assert.equal(followCount, 2, '流正常结束后再 sync 必须能重订（followed 已复位）')
+  assert.deepEqual(mutated, [S1], '重连 history 中仅新成功回执触发一次')
+  for (const listener of listeners) listener()
+  await flush()
+  assert.equal(followCount, 3, '再次同步仍可重订')
+  assert.deepEqual(mutated, [S1], '已见回执与空 history 不重复触发')
+  dispose()
 })

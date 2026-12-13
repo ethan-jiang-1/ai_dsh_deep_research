@@ -192,3 +192,37 @@ test('BUG-703 session-stream-store：RemoteStreamCarrierError 断连等待 conne
   store.dispose()
   assert.equal(resetListeners.size, 0, 'dispose 必须退订 connection/reset')
 })
+
+// 负例留证 2026-12-13：BUG-798——next() 先吐 sub.queue 再查 abort/dispose，销毁后仍返回滞留帧；
+// cleanup 不 removeEventListener，长寿命 AbortSignal 累积监听器。红配方：把队列判断放回终止检查之前
+// 并删掉 removeEventListener → 下方 done/removed 断言红。
+test('BUG-798：abort/dispose 后不再吐滞留帧；return 退订时移除 abort 监听', async () => {
+  let release: (() => void) | undefined
+  const store = createSessionStreamStore(async function* () {
+    yield { kind: 'history', events: [{ type: 'turn/start', seq: 0 }] }
+    yield { kind: 'event', event: { type: 'assistant/message', seq: 1 } }
+    await new Promise<void>((resolve) => { release = resolve })
+  })
+  const ac = new AbortController()
+  let added = 0
+  let removed = 0
+  const add = ac.signal.addEventListener.bind(ac.signal)
+  const remove = ac.signal.removeEventListener.bind(ac.signal)
+  Object.defineProperty(ac.signal, 'addEventListener', { value: (...args: Parameters<typeof add>) => { added += 1; return add(...args) } })
+  Object.defineProperty(ac.signal, 'removeEventListener', { value: (...args: Parameters<typeof remove>) => { removed += 1; return remove(...args) } })
+  const iter = store.follow(SessionId('s1'), ac.signal)[Symbol.asyncIterator]()
+  await iter.next()
+  await new Promise(resolve => setTimeout(resolve, 15))
+  ac.abort()
+  const afterAbort = await iter.next()
+  assert.equal(afterAbort.done, true, 'abort 后即使队列有滞留帧也必须立即 done')
+  await iter.return?.(undefined)
+  assert.ok(removed >= added, 'return 退订必须移除 abort 监听')
+  assert.ok(added >= 1)
+
+  const ac2 = new AbortController()
+  const iter2 = store.follow(SessionId('s2'), ac2.signal)[Symbol.asyncIterator]()
+  await iter2.return?.(undefined)
+  store.dispose()
+  release?.()
+})

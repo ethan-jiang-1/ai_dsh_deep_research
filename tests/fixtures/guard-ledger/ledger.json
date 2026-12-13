@@ -5234,6 +5234,30 @@
       "oracleType": "structured",
       "status": "closed",
       "redRecipe": "恢复全量 hasSubstantiveWrite 或 trimUnicode → BUG-804 投影/vendor parity 用例红"
+    },
+    {
+      "id": "BUG-795",
+      "mechanism": "watchMethodLibraryMutations 消费协程 finally 在 controller===next 时复位 followed/controller；per-session seenResults 高水位让首帧 history 建基线、后续新成功回执触发一次刷新",
+      "guard": "tests/cockpit/client/defaults/defaults-store.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "删掉 finally 复位与 history 增量分支 → BUG-795 用例 followCount/mutated 断言红"
+    },
+    {
+      "id": "BUG-797",
+      "mechanism": "defaults store 用 pendingWrites 单调计数决定 pending；refresh 提交点读最新 stateOf.outcome；loading 写先 await refresh；disposed 短路所有后续读盘/写回并清空缓存",
+      "guard": "tests/cockpit/client/defaults/defaults-store.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "恢复 await 前 current.pending 与无 disposed 清理 → BUG-797 用例 pending/cachedSessionIds/readsAfterDispose 断言红"
+    },
+    {
+      "id": "BUG-798",
+      "mechanism": "session-stream-store next() 先查 closed/aborted/disposed 再读缓冲；上游正常 ended 才允许清尾帧；cleanup/finishSub 清 queue 并 removeEventListener，dispose 逐订阅清监听",
+      "guard": "tests/cockpit/client/session-stream-store.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "恢复队列优先与删掉 removeEventListener → BUG-798 用例 done/listener 断言红"
     }
   ]
 }

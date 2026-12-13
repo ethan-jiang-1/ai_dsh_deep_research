@@ -1,12 +1,12 @@
 ---
-status: 排查中
+status: 已修
 severity: P1
 opened: 2026-12-13
 ---
 
 # BUG-798：`SessionStreamStore` 在取消或销毁后仍从 `sub.queue` 吐出滞留帧，且 `follow` 正常结束时未卸载 `abort` 监听器造成内存泄漏
 
-> 严重级别：P1｜发现：2026-12-13｜状态：排查中
+> 严重级别：P1｜发现：2026-12-13｜状态：已修（2026-12-13；用户 2026-12-13 直派系统性修复；去向：implemented — 批 Note [2026-12-13-client-async-resource-lifecycle](../../../notes/implemented/bug-fix/2026-12-13-client-async-resource-lifecycle.md)）
 
 ## 症状
 在 `packages/deep-research-pack/src/client/contract/session-stream-store.ts`（L257–L299）中：
@@ -18,8 +18,8 @@ opened: 2026-12-13
 - 表面 / 边界：client（`client/contract/session-stream-store.ts`） / AsyncIterator + AbortSignal 边界（`node --import tsx/esm`）
 - DSH 不变量：可撤回副作用与生命周期清理（abort/dispose 后即停；退出路径卸干净监听器）
 - 触及面：none — 局部修复
-- 授权：自授权（P1 修理型修复）
-- 批：none
+- 授权：用户 2026-12-13 直派系统性修复（本轮 goal；P0 与门禁触面一并放行）
+- 批：W9 — 批 Note：[2026-12-13-client-async-resource-lifecycle](../../../notes/implemented/bug-fix/2026-12-13-client-async-resource-lifecycle.md)
 
 ## 复现
 复现状态：稳定 — `abort()` 之后调用 `iter.next()` 仍返回 `done: false` 的缓冲事件帧；`iter.return()` 退出后 `removeEventListener` 调用次数为 `0`
@@ -81,4 +81,15 @@ DSH 不变量：已中止或已销毁的流迭代器立即结束 `{ done: true }
 - 负控/互补态：未取消的多订阅者共享流、WS 载体 `RemoteStreamCarrierError` 静默重连行为不变。
 
 ## 修复关联
-待排查确认并按 P1 修理路径安排修复。
+修复已进树（W9 批）：next() 终态先于缓冲；上游正常结束才清尾帧；cleanup/finishSub 清队列并移除 abort 监听。去向：implemented — 批 Note [2026-12-13-client-async-resource-lifecycle](../../../notes/implemented/bug-fix/2026-12-13-client-async-resource-lifecycle.md)。
+
+## 修复落地（2026-12-13）
+
+```json fix-evidence
+{
+  "changes": ["packages/deep-research-pack/src/client/contract/session-stream-store.ts", "tests/cockpit/client/session-stream-store.spec.ts", "tests/fixtures/guard-ledger/ledger.json"],
+  "red": { "command": "node_modules/.bin/vitest run --project spec tests/cockpit/client/session-stream-store.spec.ts -t 'BUG-798'（注入旧队列优先与缺 removeEventListener）", "exit": 1 },
+  "green": { "command": "node_modules/.bin/vitest run --project spec tests/cockpit/client/session-stream-store.spec.ts -t 'BUG-798'", "exit": 0 },
+  "guard": { "path": "tests/cockpit/client/session-stream-store.spec.ts" }
+}
+```

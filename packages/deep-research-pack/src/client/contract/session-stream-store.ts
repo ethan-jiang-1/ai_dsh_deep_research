@@ -21,6 +21,7 @@ interface SubscriberQueue {
   rejectWaiting: ((error: unknown) => void) | null
   closed: boolean
   error: unknown
+  cleanup?: () => void
 }
 
 interface SharedStream {
@@ -88,6 +89,8 @@ function failSub(sub: SubscriberQueue, error: unknown): void {
 function finishSub(sub: SubscriberQueue): void {
   if (sub.closed) return
   sub.closed = true
+  sub.queue.length = 0
+  sub.cleanup?.()
   if (sub.waiting !== null) {
     const resolve = sub.waiting
     sub.waiting = null
@@ -256,6 +259,8 @@ export function createSessionStreamStore(
         }
         const cleanup = (): void => {
           sub.closed = true
+          sub.queue.length = 0
+          signal.removeEventListener('abort', cleanup)
           activeEntry.subscribers.delete(sub)
           if (activeEntry.subscribers.size === 0) {
             activeEntry.controller.abort()
@@ -268,10 +273,16 @@ export function createSessionStreamStore(
             resolve({ value: undefined, done: true })
           }
         }
+        sub.cleanup = cleanup
         signal.addEventListener('abort', cleanup, { once: true })
 
         return {
           async next(): Promise<IteratorResult<JournalFrame>> {
+            // 取消/销毁必须先于缓冲：abort/dispose 后不得再吐出滞留帧（BUG-798）。
+            if (sub.closed || signal.aborted || disposed) {
+              cleanup()
+              return { value: undefined, done: true }
+            }
             if (sub.queue.length > 0) return { value: sub.queue.shift() as JournalFrame, done: false }
             if (sub.error !== null) {
               const err = sub.error
@@ -279,7 +290,8 @@ export function createSessionStreamStore(
               cleanup()
               throw toThrownError(err)
             }
-            if (sub.closed || signal.aborted || disposed || activeEntry.ended) {
+            // 上游正常结束且未 abort/dispose：允许先读完已入队尾帧，再 done。
+            if (activeEntry.ended) {
               cleanup()
               return { value: undefined, done: true }
             }
