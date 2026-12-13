@@ -11,9 +11,8 @@
 
 ## 活跃列表
 
-（2026-12-13 第七轮探索批：`BUG-789`–`BUG-812` 共 24 张 P0/P1；W1–W12 已收 789–794/796–801/803–812，只剩 W13 通道网络隔离——覆盖 Stored XSS、V4 标题落盘、路径守卫、隔离索引门禁、`fetch-fallback` 外泄、客户端状态机与 `run-gates`/`channel`/仓库门禁。）
+（2026-12-13 第七轮探索批：`BUG-789`–`BUG-812` 共 24 张 P0/P1；W1–W13 已收 789–794/796–801/803–812，全部 24 张已归档；待 W14 全量收尾——覆盖 Stored XSS、V4 标题落盘、路径守卫、隔离索引门禁、`fetch-fallback` 外泄、客户端状态机与 `run-gates`/`channel`/仓库门禁。）
 
-- [BUG-810](BUG-810-llm-socket-isolation-misses-request-lowercase-method-and-spaced-root.md)（P1 — `llm-socket-isolation` 漏 `Request`、小写 `post` 与含空格仓路径退回全局池）
 
 （2026-12-13 第六轮探索批：`BUG-773`–`BUG-788` 共 16 张 P0/P1 **全部修复归档**；聚焦 Goal A / Goal B / `guards` / `defaults` / `method-library-tool` / `run-gates` / `_backlog` 代谢与入口契约。）
 
@@ -21,6 +20,7 @@
 
 ## 最近归档
 
+- 2026-12-13：[BUG-810](../_archived/fixed_bugs/BUG-810-llm-socket-isolation-misses-request-lowercase-method-and-spaced-root.md)（P1 — Fetch 全形态 + 精确 URL + 纯 fs 路径 + NODE_OPTIONS 引号）
 - 2026-12-13：[BUG-801](../_archived/fixed_bugs/BUG-801-method-library-ignores-agent-preset-selected-transitions.md)（P1 — 投影与工具统一认运行期预设，header 只回落）
 - 2026-12-13：[BUG-802](../_archived/fixed_bugs/BUG-802-startup-settings-clobbers-saved-on-env-override-and-misses-tilde.md)（P1 — env 试用不覆写持久设置；`~/` 统一展开）
 - 2026-12-13：[BUG-809](../_archived/fixed_bugs/BUG-809-defaults-command-skips-dangling-symlink-and-doctor-credentials-false-green.md)（P1 — lstat 先行拒悬空 symlink；doctor 对齐 DSH 凭据加载链）

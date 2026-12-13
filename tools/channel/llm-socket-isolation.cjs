@@ -14,9 +14,15 @@ let undiciCache = null;
 const undiciOf = () => {
   if (undiciCache === null) {
     try {
-      const { execSync } = require('node:child_process');
-      const dir = execSync(`ls -d ${PATH.join(__dirname, '..', '..', 'vendor', 'dsh', 'node_modules', '.pnpm', 'undici@*', 'node_modules', 'undici')} 2>/dev/null | head -1`, { encoding: 'utf8' }).trim();
-      if (dir === '') throw new Error('vendor pnpm 树里找不到 undici');
+      // 纯 Node 目录扫描：路径含空格也不再经 shell 拆词（BUG-810）。
+      const { readdirSync, existsSync } = require('node:fs');
+      const pnpmDir = PATH.join(__dirname, '..', '..', 'vendor', 'dsh', 'node_modules', '.pnpm');
+      const names = readdirSync(pnpmDir).filter(name => name.startsWith('undici@'));
+      const dir = names
+        .sort()
+        .map(name => PATH.join(pnpmDir, name, 'node_modules', 'undici'))
+        .find(candidate => existsSync(PATH.join(candidate, 'index.js')));
+      if (dir === undefined) throw new Error('vendor pnpm 树里找不到 undici');
       undiciCache = require(PATH.join(dir, 'index.js')) ?? createRequireFallback(dir);
     } catch (e) {
       console.error(`${TAG} 初始化失败（LLM 请求退回全局池）: ${e.message}`);
@@ -39,13 +45,25 @@ function urlOf(input) {
 const orig = globalThis.fetch;
 let rideCount = 0;
 let unisolatedCount = 0;
+function requestOf(input) {
+  if (input === null || typeof input !== 'object' || input instanceof URL) return null;
+  return typeof input.method === 'string' || input.headers !== undefined || input.body !== undefined ? input : null;
+}
+
+function deepSeekMessagesUrl(url) {
+  let parsed;
+  try { parsed = new URL(url); } catch { return false; }
+  return parsed.hostname === 'api.deepseek.com' && parsed.pathname.endsWith('/messages');
+}
+
 globalThis.fetch = async function llmSocketIsolationFetch(input, init) {
   let issued = false; // 一次性请求是否已发出——已发出则任何异常都原样抛出，绝不回落双发
   try {
     const url = urlOf(input);
-    const isDeepSeekPost = url.includes('api.deepseek.com')
-      && url.includes('/messages')
-      && (init && init.method) === 'POST';
+    const request = requestOf(input);
+    // method 大小写无关；Request 单参形态的 method/headers/body/signal 都要读（BUG-810）。
+    const method = String((init && init.method) ?? request?.method ?? 'GET').toUpperCase();
+    const isDeepSeekPost = deepSeekMessagesUrl(url) && method === 'POST';
     if (!isDeepSeekPost) return orig(input, init);
     const undici = undiciOf();
     if (undici === null) {
@@ -59,7 +77,13 @@ globalThis.fetch = async function llmSocketIsolationFetch(input, init) {
     const n = rideCount;
     if (n <= 3) console.warn(`${TAG} 第 ${n} 次骑行一次性连接（此后的不再逐条打印）`);
     const agent = new undici.Agent({ connections: 1 });
-    const headers = init.headers instanceof Headers ? Object.fromEntries(init.headers.entries()) : (init.headers ?? {});
+    const rawHeaders = (init && init.headers) ?? request?.headers ?? {};
+    const headers = rawHeaders instanceof Headers ? Object.fromEntries(rawHeaders.entries()) : rawHeaders;
+    let body = init !== undefined && 'body' in init ? init.body : request?.body;
+    if (body === undefined && request !== null && request.body !== null) {
+      try { body = Buffer.from(await request.clone().arrayBuffer()); } catch { body = request.body; }
+    }
+    const signal = (init && init.signal) ?? request?.signal;
     // 生命周期：响应体读尽（tee 旁路跟随到真末尾——vendor 在 message_stop 后弃读也不影响）
     // 或超时兜底 → 关闭 Agent（socket 随之释放，永不回池）。
     let closed = false;
@@ -69,7 +93,15 @@ globalThis.fetch = async function llmSocketIsolationFetch(input, init) {
     let res;
     try {
       // signal 保留调用方取消语义
-      res = await undici.fetch(url, { method: 'POST', headers, body: init.body, ...(init.signal === undefined ? {} : { signal: init.signal }), dispatcher: agent });
+      const streamBody = body !== null && typeof body === 'object' && typeof body.getReader === 'function';
+      res = await undici.fetch(url, {
+        method: 'POST',
+        headers,
+        ...(body === undefined ? {} : { body }),
+        ...(streamBody ? { duplex: 'half' } : {}),
+        ...(signal === undefined ? {} : { signal }),
+        dispatcher: agent,
+      });
     } catch (e) {
       close(); // 失败必须关 Agent——否则每次失败泄漏一条 socket/句柄（长跑实证）
       throw e; // 不回落共享池：交给 vendor 重试策略（重试再走隔离 = 新连接）

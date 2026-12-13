@@ -445,7 +445,7 @@ if [ ! -f "$ISOLATION_GUARD" ]; then
 fi
 # DSH_ISOLATION_ANNOUNCE：让预载在 boot 日志打一行确定性自证（判读"隔离下"的核验锚点 =
 # web.log 检索 llm-socket-isolation 预载行；见 _backlog/triggers.md 处置序）
-export NODE_OPTIONS="--require $ISOLATION_GUARD${NODE_OPTIONS:+ $NODE_OPTIONS}"
+export NODE_OPTIONS="--require \"$ISOLATION_GUARD\"${NODE_OPTIONS:+ $NODE_OPTIONS}"
 export DSH_ISOLATION_ANNOUNCE=1
 # web 输出 tee 进运行区日志：仪表盘 deep-link 从这里抓 token URL（缺席 → 页面不链，fail-soft）
 # 会话 cwd = 工作区（D38：安装态 Host 也认 DEEP_RESEARCH_WORKSPACE；dev 通道同样真正生效）

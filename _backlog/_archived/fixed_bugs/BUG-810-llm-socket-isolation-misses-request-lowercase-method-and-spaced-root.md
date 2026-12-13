@@ -1,12 +1,12 @@
 ---
-status: 排查中
+status: 已修
 severity: P1
 opened: 2026-12-13
 ---
 
 # BUG-810：`llm-socket-isolation.cjs` 漏过 `Request` 入参、小写 `post` 方法及含空格仓路径，导致生产请求回落共享 socket 池
 
-> 严重级别：P1｜发现：2026-12-13｜状态：排查中
+> 严重级别：P1｜发现：2026-12-13｜状态：已修（2026-12-13；用户 2026-12-13 直派系统性修复；去向：implemented — 批 Note [2026-12-13-socket-isolation-fetch-and-path](../../../notes/implemented/bug-fix/2026-12-13-socket-isolation-fetch-and-path.md)）
 
 ## 症状
 在 `tools/channel/llm-socket-isolation.cjs`（L18、L46–L48、L62、L72）与启动挂载面 `tools/channel/boot-run-body.sh`（L448）中，2026-10-13 事故（共享 HTTP 连接池导致上游零响应头 + 未声明 brotli 垃圾流）的预载隔离守卫在三类常见标准调用形态下直接漏放或退化为未隔离：
@@ -19,8 +19,8 @@ opened: 2026-12-13
 - 表面 / 边界：tools/channel (`llm-socket-isolation.cjs`, `boot-run-body.sh`) / CommonJS 预载拦截边界（`node`）
 - DSH 不变量：verify the world（标准 `fetch(Request | string | URL, init)` 全输入形态及含空格路径不退化回共享池）
 - 触及面：none — 局部修复（run 通道隔离脚本）
-- 授权：自授权（P1 修理型修复）
-- 批：none
+- 授权：用户 2026-12-13 直派系统性修复（本轮 goal；P0 与门禁触面一并放行）
+- 批：W13 — 批 Note：[2026-12-13-socket-isolation-fetch-and-path](../../../notes/implemented/bug-fix/2026-12-13-socket-isolation-fetch-and-path.md)
 
 ## 复现
 复现状态：稳定 — `fetch(new Request(...))` 与 `{ method: 'post' }` 全部穿透 `llm-socket-isolation.cjs` 直接调用原生 `orig`（`origCalled: 2`）；含空格目录下退回全局池打出 `⚠ 未隔离请求 #1`
@@ -62,4 +62,15 @@ DSH 不变量：网络隔离层对 Web 标准 `Request` / `init` 等价语义及
 - 负控/互补态：非 `api.deepseek.com` 的 GET/POST 请求（如 `https://example.com/?q=api.deepseek.com/messages`）仍透传默认 `globalThis.fetch` 不被误劫持。
 
 ## 修复关联
-待排查确认并按 P1 修理路径安排修复。
+修复已进树（W13 批）：Fetch 输入全形态归一、method 大写化、`new URL` 精确 host/path、纯 fs 扫描 undici、boot `--require` 路径引号化。去向：implemented — 批 Note [2026-12-13-socket-isolation-fetch-and-path](../../../notes/implemented/bug-fix/2026-12-13-socket-isolation-fetch-and-path.md)。
+
+## 修复落地（2026-12-13）
+
+```json fix-evidence
+{
+  "changes": ["tools/channel/llm-socket-isolation.cjs", "tools/channel/boot-run-body.sh", "tests/checks/repo/isolation-preload.test.ts", "tests/fixtures/guard-ledger/ledger.json"],
+  "red": { "command": "node_modules/.bin/vitest run --project checks tests/checks/repo/isolation-preload.test.ts -t 'BUG-810'（注入旧 init.method==='POST' 判定）", "exit": 1 },
+  "green": { "command": "node_modules/.bin/vitest run --project checks tests/checks/repo/isolation-preload.test.ts -t 'BUG-810'", "exit": 0 },
+  "guard": { "path": "tests/checks/repo/isolation-preload.test.ts" }
+}
+```

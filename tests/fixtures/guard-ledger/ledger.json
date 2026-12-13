@@ -5298,6 +5298,14 @@
       "oracleType": "structured",
       "status": "closed",
       "redRecipe": "删掉 agent-preset/selected 分支或恢复 header-only 授权 → BUG-801 投影/工具用例红"
+    },
+    {
+      "id": "BUG-810",
+      "mechanism": "llm-socket-isolation 归一 string/URL/Request 输入与大小写无关 POST，用 new URL 精确核 host/path，纯 fs 扫描 undici，boot NODE_OPTIONS 引号化 --require 路径",
+      "guard": "tests/checks/repo/isolation-preload.test.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "恢复旧 `init.method==='POST'` 判定或 execSync 查找 → BUG-810 行为/结构用例红"
     }
   ]
 }

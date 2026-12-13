@@ -60,6 +60,8 @@ vendor/dsh/                    pinned submodule（绝对只读铁律：仅人类
 ## 5. 环境与验证
 
 - **隔离与机制基线**：`tools/env.sh` 将 `DSH_HOME` 重定向到 `runtime/harness-home`（数据面隔离）并拦截裸 `dsh`（代码面隔离）；机制基线始终是本仓 `vendor/dsh/`，首次准备见 [guides/bootstrap.md](./guides/bootstrap.md)。
+
+- **LLM/web_search socket 预载隔离（BUG-810）**：`tools/channel/llm-socket-isolation.cjs` 必须覆盖标准 `fetch(Request|string|URL, init)`、大小写无关 `POST` 与精确 `api.deepseek.com` host/path；`undici` 查找用纯 fs 扫描（无 shell），`NODE_OPTIONS` 的 `--require` 路径带引号以承受空格。决定理由 = [socket isolation Note](../notes/implemented/bug-fix/2026-12-13-socket-isolation-fetch-and-path.md)。
 - **验证宪法**：五面合同与测试策略见 [testing.md](./testing.md)；preset 类改动的完成定义 = `preset.e2e` 真挂载。
 
 ## 6. 偏离与有界例外（默认严格 DSH 纪律，偏离须挂 Note + 约束证据）

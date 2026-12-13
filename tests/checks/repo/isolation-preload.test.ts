@@ -31,7 +31,7 @@ interface FakeResponse {
   body: { tee: () => ReadableStream<unknown>[] } | null
 }
 
-type FetchFn = (url: string, options?: FetchOptions) => Promise<FakeResponse>
+type FetchFn = (url: string | URL | Request, options?: FetchOptions) => Promise<FakeResponse>
 
 interface FakeUndici {
   Agent: new (options: { connections?: number }) => { close: () => Promise<void> }
@@ -56,11 +56,13 @@ interface SandboxContext {
   Headers: typeof Headers
   Response: typeof Response
   fetch: FetchFn
-  require: (name: string) => FakeUndici | { join: () => string } | { execSync: () => string } | { createRequire: () => () => FakeUndici | 'throw' }
+  URL: typeof URL
+  Request: typeof Request
+  require: (name: string) => FakeUndici | { join: (...parts: string[]) => string } | { readdirSync: () => string[]; existsSync: () => boolean } | { createRequire: () => () => FakeUndici | 'throw' }
   globalThis?: SandboxContext
 }
 
-function load({ undici = null }: { undici?: FakeUndici | 'throw' | null } = {}) {
+function load({ undici = null, dirWithSpace = false }: { undici?: FakeUndici | 'throw' | null; dirWithSpace?: boolean } = {}) {
   const logs: string[] = []
   const state: LoadState = { origCalls: 0, agentInstances: 0, undiciCalls: 0, dispatcher: null }
   const fakeUndici: FakeUndici = {
@@ -68,7 +70,7 @@ function load({ undici = null }: { undici?: FakeUndici | 'throw' | null } = {}) 
       constructor(options: { connections?: number }) { state.agentInstances += 1; state.dispatcher = options }
       close() { return Promise.resolve() }
     },
-    fetch: async (_url: string, options?: FetchOptions) => {
+    fetch: async (_url: string | URL | Request, options?: FetchOptions) => {
       state.undiciCalls += 1
       if (options !== undefined) state.undiciOptions = options
       return { status: 200, statusText: 'OK', headers: {}, body: { tee: () => [emptyBody(), emptyBody()] } }
@@ -76,7 +78,7 @@ function load({ undici = null }: { undici?: FakeUndici | 'throw' | null } = {}) 
   }
   const origin: FetchFn = async () => { state.origCalls += 1; return { status: 299, statusText: 'ORIG', headers: {}, body: null } }
   const context: SandboxContext = {
-    __dirname: join(ROOT, 'tools'),
+    __dirname: dirWithSpace ? join(ROOT, 'tools dir with space') : join(ROOT, 'tools'),
     module: { exports: {} },
     exports: {},
     process: { env: { DSH_ISOLATION_ANNOUNCE: '1' }, pid: 4242 },
@@ -84,10 +86,12 @@ function load({ undici = null }: { undici?: FakeUndici | 'throw' | null } = {}) 
     setTimeout: () => ({ unref() {} }),
     Headers,
     Response,
+    URL,
+    Request,
     fetch: origin,
     require: (name: string) => {
-      if (name === 'node:path') return { join: () => '/fake/undici' }
-      if (name === 'node:child_process') return { execSync: () => '/fake/undici\n' }
+      if (name === 'node:path') return { join: (...parts: string[]) => parts.join('/') }
+      if (name === 'node:fs') return { readdirSync: () => ['undici@1.0.0'], existsSync: () => true }
       if (name === 'node:module') return { createRequire: () => () => undici ?? fakeUndici }
       if (undici === 'throw') throw new Error('no undici')
       return undici ?? fakeUndici
@@ -137,4 +141,40 @@ test('一次性请求已发出后失败：原样抛，不回落共享池（BUG-0
   fake.fetch = async () => { throw new Error('socket boom') }
   await assert.rejects(() => call('https://api.deepseek.com/messages', { method: 'POST' }), /socket boom/)
   assert.equal(state.origCalls, 0, '已发出后绝不回落共享池（不双发）')
+})
+
+// 负例留证 2026-12-13：BUG-810——旧脚本只读 init.method === 'POST'、未读 Request、用 execSync 拼路径。
+// 红配方：恢复旧判定/旧底路径查找 → 下例 Request/小写/负控/含空格目录断言红。
+test('BUG-810：Request 单参、小写 post、精确 host/path 与含空格目录都正确隔离', async () => {
+  const { context, state } = load({ dirWithSpace: true })
+  const call = context.fetch
+
+  const request = new Request('https://api.deepseek.com/anthropic/v1/messages', {
+    method: 'POST',
+    headers: new Headers({ 'x-a': '1' }),
+    body: '{"hello":1}',
+  })
+  const res = await call(request)
+  assert.equal(state.undiciCalls, 1, 'Request 单参形态必须走一次性通道')
+  assert.equal(state.origCalls, 0, 'Request 单参形态不得回落共享池')
+  assert.equal(res.status, 200)
+  const forwardedHeaders = state.undiciOptions?.headers
+  const forwardedXa = forwardedHeaders instanceof Headers ? forwardedHeaders.get('x-a') : forwardedHeaders?.['x-a']
+  assert.equal(forwardedXa, '1', 'Request headers 必须透传')
+
+  const lower = await call('https://api.deepseek.com/anthropic/v1/messages', { method: 'post', body: '{}' })
+  assert.equal(lower.status, 200)
+  assert.equal(state.undiciCalls, 2, '小写 post 也必须隔离')
+
+  const negative = await call('https://example.com/?q=api.deepseek.com/messages', { method: 'POST', body: '{}' })
+  assert.equal(negative.status, 299, '非 api.deepseek.com 主机必须透传')
+  assert.equal(state.origCalls, 1, '仅负控请求回落共享池')
+})
+
+// 负例留证 2026-12-13：BUG-810——结构面必须同时钉住“无 shell 拼路径”与 NODE_OPTIONS 引号。
+// 红配方：恢复 execSync 或去掉 boot 的引号 → 本例红。
+test('BUG-810 结构：隔离脚本无 execSync；boot-run 的 --require 路径带引号', () => {
+  assert.doesNotMatch(SOURCE, /execSync/)
+  const boot = readFileSync(join(ROOT, 'tools/channel/boot-run-body.sh'), 'utf8')
+  assert.match(boot, /NODE_OPTIONS="--require \\"\$ISOLATION_GUARD\\"/)
 })
