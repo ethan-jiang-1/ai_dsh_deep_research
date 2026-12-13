@@ -724,7 +724,7 @@ test('BUG-781 MethodLibraryView：verified 落盘结算调用 onLibraryMutated�
   const mutatedSessions: SessionId[] = []
   let libText = LIBRARY
   let opCount = 0
-  const sentOps: Array<{ requestId?: string; opId?: string }> = []
+  const sentOps: Array<{ requestId?: string | undefined; opId?: string | undefined }> = []
   const utils = rtl.render(createElement(MethodLibraryView, {
     sessionId: SessionId('s-781'),
     t,

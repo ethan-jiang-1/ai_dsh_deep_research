@@ -538,6 +538,7 @@ test('S2 Act 2A 继承研究基线：纯自动态静默返回 null，有生效�
   const makeStore = (snap: DefaultsSnapshot): DefaultsStore => ({
     subscribe: () => () => {},
     getSnapshot: () => snap,
+    cachedSessionIds: () => [],
     refresh: async () => {},
     setPatch: async () => {},
     unset: async () => {},

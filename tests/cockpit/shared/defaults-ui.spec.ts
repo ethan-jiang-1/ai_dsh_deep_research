@@ -43,6 +43,7 @@ const snapshot = (overrides: Partial<DefaultsSnapshot> = {}): DefaultsSnapshot =
 const storeOf = (value: DefaultsSnapshot): DefaultsStore => ({
   subscribe: () => () => {},
   getSnapshot: () => value,
+  cachedSessionIds: () => [],
   refresh: async () => {},
   setPatch: async () => {},
   unset: async () => {},

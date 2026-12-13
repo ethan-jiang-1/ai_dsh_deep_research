@@ -31,7 +31,7 @@ function stubAs<T>(partial: Partial<T>): T {
 interface FakeToolDef {
   name: string
   execute: (args: Record<string, unknown>, execCtx: ToolRunContext) => Promise<unknown>
-  presentCall?: (args: Record<string, unknown>) => { readonly title?: string }
+  presentCall?: ((args: Record<string, unknown>) => { readonly title?: string | undefined } | undefined) | undefined
 }
 
 const LIBRARY = [

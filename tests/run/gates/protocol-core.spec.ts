@@ -890,9 +890,10 @@ test('BUG-289 / BUG-307 / BUG-786：kind=library（含 sha256=null）必核库�
     1,
     'kind=library + sha=null 时四字段漂移必红',
   )
-  const shaMatch = baseProtocol({
-    method: { ...baseProtocol().method, kind: 'library', library_name: '格局调研', library_fields_sha256: libraryFieldsSha(fields), fields: undefined },
-  })
+  const shaMatch = {
+    ...baseProtocol(),
+    method: { id: '方案比较', kind: 'library', library_name: '格局调研', library_fields_sha256: libraryFieldsSha(fields), adjustments: [] },
+  }
   assert.deepEqual(checkMethodLibrary(shaMatch, { name: '格局调研', fields }), [], 'sha 非 null 且匹配库条目 → PASS')
 
   // BUG-786 ③：非 library（preset/custom）携带非空 library_name 或非空 library_fields_sha256 → 红

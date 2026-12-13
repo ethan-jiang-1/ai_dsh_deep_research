@@ -147,7 +147,7 @@ test('BUG-783 headless（仅 tools、无 sessionProjections）：mode=lead 立�
     const leadFiber = ctx.plugin({ inject: [...inject], apply }, { mode: 'lead' })
     await Promise.race([
       leadFiber.await(),
-      new Promise((_, reject) => setTimeout(() => reject(new Error('BUG-783 deadlock: lead mode blocked waiting for sessionProjections')), 500)),
+      new Promise<never>((_, reject) => { setTimeout(() => { reject(new Error('BUG-783 deadlock: lead mode blocked waiting for sessionProjections')) }, 500) }),
     ])
     for (const toolName of LEAD_TOOL_NAMES) {
       assert.equal(ctx.tools.get(toolName)?.name, toolName, `无 sessionProjections 时 mode=lead 仍必须注册 ${toolName}`)

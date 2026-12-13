@@ -354,7 +354,7 @@ test('BUG-781 watchMethodLibraryMutations：按 history/live tool/call + 非错 
     target: FollowTarget,
     signal: AbortSignal,
   ): AsyncGenerator<JournalFrame> {
-    const sid = typeof target === 'string' ? target : target.sessionId
+    const sid: SessionId = typeof target === 'string' ? target : target.childSessionId
     const buffer: JournalFrame[] = []
     let wake: (() => void) | null = null
     queues.set(sid, {

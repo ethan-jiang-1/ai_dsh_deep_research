@@ -23,7 +23,7 @@ function propOf(obj: unknown, key: string): unknown {
 
 function callMethod(service: unknown, method: string, arg: unknown): unknown {
   if (arg === undefined || typeof service !== 'object' || service === null) return undefined
-  const fn = Reflect.get(service, method)
+  const fn: unknown = Reflect.get(service, method)
   if (typeof fn !== 'function') return undefined
   return (fn as (input: unknown) => unknown).call(service, arg)
 }

@@ -88,6 +88,7 @@ function makeReadyDefaultsStore(): DefaultsStore {
   return {
     subscribe: () => () => {},
     getSnapshot: () => readySnap,
+    cachedSessionIds: () => [],
     refresh: async () => {},
     setPatch: async () => {},
     unset: async () => {},
