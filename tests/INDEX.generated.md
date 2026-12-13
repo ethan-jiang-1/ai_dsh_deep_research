@@ -88,6 +88,8 @@
 | probes | `checks/lib/probes/llm-stream-tee-core` | `tests/run/probes/llm-stream-tee-core.spec.ts` |
 | probes | `checks/lib/probes/probe-runs` | `tests/run/probes/eval-stats.spec.ts` |
 | probes | `checks/lib/probes/probe-send-target` | `tests/run/probes/probe-send-target.spec.ts` |
+| repo | `checks/lib/repo/backlog-archive-ledger` | `tests/checks/repo/backlog-archive-ledger.test.ts`<br>`tests/checks/repo/backlog-gc-core.test.ts`<br>`tests/checks/repo/escape-ledger.test.ts`<br>`tests/checks/repo/staged-change-pairing.test.ts` |
+| repo | `checks/lib/repo/backlog-gc-core` | `tests/checks/repo/backlog-gc-core.test.ts` |
 | repo | `checks/lib/repo/backlog-liveness` | `tests/checks/repo/backlog-liveness.test.ts` |
 | repo | `checks/lib/repo/client-domain-graph` | `tests/checks/repo/client-domain-graph.test.ts` |
 | repo | `checks/lib/repo/content-budget` | `tests/pack/contract/content-disclosure.spec.ts` |

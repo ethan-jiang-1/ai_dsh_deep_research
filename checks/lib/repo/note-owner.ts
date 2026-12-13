@@ -10,6 +10,7 @@
 //      contracts/* / guides/*）的**入链**（单向出链、Note 互链或 _backlog 链均不计），
 //      杜绝否决件沦为隐身孤岛。
 import { posix } from 'node:path'
+import { scanInlineCodeSpanAt } from './backlog-archive-ledger.ts'
 import { maskFencedCode } from './note-scan.ts'
 
 /** implemented Note 可认领的现行 owner 出链前缀。 */
@@ -42,25 +43,11 @@ function stripInlineCodeSpans(line: string): string {
     if (line[i] !== '`') {
       out += line[i] ?? ''
       i += 1
-      continue;
+      continue
     }
-    let ticks = 0
-    while (i + ticks < line.length && line[i + ticks] === '`') ticks += 1
-    const openEnd = i + ticks
-    let close = -1
-    let j = openEnd
-    while (j < line.length) {
-      if (line[j] === '`') {
-        let run = 0
-        while (j + run < line.length && line[j + run] === '`') run += 1
-        if (run === ticks) { close = j; break }
-        j += run
-      } else {
-        j += 1
-      }
-    }
-    if (close !== -1) {
-      i = close + ticks
+    const { openEnd, closeStart, closeEnd } = scanInlineCodeSpanAt(line, i)
+    if (closeStart !== -1) {
+      i = closeEnd
     } else {
       out += line.slice(i, openEnd)
       i = openEnd

@@ -3,6 +3,7 @@
 // tests/backlog-liveness.test；规则正本 = _backlog/AGENTS（状态机）+ _backlog/README（工作路径/关闭）。
 import { existsSync, lstatSync, readFileSync } from 'node:fs'
 import { join, posix, resolve } from 'node:path'
+import { BACKLOG_LEDGER_REL, loadBacklogLedger, validateBacklogLedger } from './backlog-archive-ledger.ts'
 import { fixEvidenceProblems, fixGuardOf } from './fix-evidence.ts'
 import { indexRedirects, redirectEntriesOf, resolveRedirect } from './redirect-ledger.ts'
 
@@ -224,6 +225,19 @@ export function backlogLivenessProblems(backlogRoot: string, trackedFiles: strin
     if (redirected.depth === 0 || redirected.cycle || redirected.tooDeep) return false
     return existsSync(resolve(repoRoot, redirected.final))
   };
+  const ledgerState = loadBacklogLedger(repoRoot)
+  if (ledgerState.exists) {
+    if (!tracked.has(BACKLOG_LEDGER_REL)) problems.push(`${BACKLOG_LEDGER_REL} must be tracked`)
+    if (ledgerState.problems.length > 0) {
+      problems.push(...ledgerState.problems)
+    } else if (ledgerState.ledger !== null) {
+      problems.push(...validateBacklogLedger(ledgerState.ledger, {
+        repoRoot,
+        trackedFiles,
+        guardExists,
+      }))
+    }
+  }
   const read = (rel: string): string => readFileSync(join(backlogRoot, rel), 'utf8')
   const usable = (rel: string): boolean => {
     const path = join(backlogRoot, rel)

@@ -3,10 +3,11 @@
 > 生成器 = `probes/_index.ts --write`；事实源 = 每支探针头注；本表只答「有哪些、在哪」。
 > 指南 = [../docs/guides/probe-playbook.md](../docs/guides/probe-playbook.md)。
 
-## analyze/（13 支）
+## analyze/（14 支）
 
 | 探针 | 一句话 | 档位 | 何时跑 | 状态 |
 |---|---|---|---|---|
+| [backlog-history.ts](analyze/backlog-history.ts) | 按 BUG 编号 / Issue stem / 研究题 slug 从 L0 或冷账本 epochs[].parentSha 还原已出树卡片原文 | keyless（查冷史需本地 Git 历史对象在场；浅克隆需先 git fetch --unshallow） | 排查历史决策或追溯已出树 BUG/Issue/Research 原文时按需执行 | 常驻 |
 | [bundle-sessions.ts](analyze/bundle-sessions.ts) | bundle → 见证会话反查 + 状态摘要 + 下一步命令 | keyless（须先 source；默认只扫 research-workspace 组） | 诊断第一步：bundle 不记会话 id，需要拿会话 id | 常驻 |
 | [live-incident.ts](analyze/live-incident.ts) | 一屏聚合通道进程/端口、session.lock 活持锁、dev 黑匣子快照、活跃会话与 web.log 尾部 | keyless（只读隔离运行区与本机 live-api） | 浏览器出现瞬时报错/Toast/会话被占用或 run 异常时诊断第一步（默认隔离 runtime/harness-home） | 常驻 |
 | [plan-card-stats.ts](analyze/plan-card-stats.ts) | 计划确认卡字数的跨场分布投影（升硬门前置的可复跑仪器） | keyless（须先 source tools/env.sh） | 评估「连续多场 ≤200 字」是否达标 | 常驻 |

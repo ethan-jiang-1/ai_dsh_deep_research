@@ -6,6 +6,7 @@
 import { readFileSync, readdirSync, existsSync, readlinkSync } from 'node:fs'
 import { join, relative, sep, dirname } from 'node:path'
 import { spawnSync } from 'node:child_process'
+import { BACKLOG_LEDGER_REL, coldBacklogPointerProblems, isBugIdPruned, loadBacklogLedger, SOFT_CAPACITY_LIMITS } from '../../lib/repo/backlog-archive-ledger.ts'
 import { backlogLivenessProblems } from '../../lib/repo/backlog-liveness.ts'
 import { parseStagedChanges, stagedChangePairingProblems } from '../../lib/repo/staged-change-pairing.ts'
 import { isTestFile, placementIssues } from '../../lib/repo/test-placement.ts'
@@ -186,7 +187,9 @@ export function runF() {
   if (isGateActive('guard-red-record')) {
     const gate = 'guard-red-record'
   const bugDirs = [join(ROOT, '_backlog', 'bugs'), join(ROOT, '_backlog', '_archived', 'fixed_bugs')]
+  const archiveLedger = loadBacklogLedger(ROOT).ledger
   const bugCardExists = (n: string): boolean => bugDirs.some(d => existsSync(d) && readdirSync(d).some(f => f.startsWith(`BUG-${n}-`)))
+    || isBugIdPruned(archiveLedger, Number(n))
   const problems = []
   let claims = 0
   // 2026-10-20 起 tests/ 按域分子目录（run/cockpit/pack/contracts）：递归扫描，fixtures/_tmp 除外。
@@ -217,9 +220,9 @@ export function runF() {
     for (const id of [...claimed].sort()) {
         claims++
       const num = id.slice(4)
-      // ② 双址解析
+      // ② 双址 + 冷账本三址解析
       if (!bugCardExists(num)) {
-          problems.push(`${f}：标题声称守卫 ${id}，但 _backlog/bugs/ 与 _backlog/_archived/fixed_bugs/ 都没有 ${id}-* 卡（悬空事故号）`)
+          problems.push(`${f}：标题声称守卫 ${id}，但 _backlog/bugs/、_backlog/_archived/fixed_bugs/ 与 ${BACKLOG_LEDGER_REL} 都没有 ${id} 卡（悬空事故号）`)
         continue;
         }
         // ③ 留证块（首行带标签+日期，续行 //；ID 在块内任意位置即可）——负例/夹具二选一形态
@@ -348,9 +351,32 @@ export function runF() {
     const gate = 'backlog-liveness'
   const r = spawnSync('git', ['ls-files', '-z', '_backlog/'], { cwd: ROOT, encoding: 'utf8' })
   if (r.status !== 0) fail(gate, 'git ls-files failed for backlog; cannot establish tracked scope')
-  else for (const problem of backlogLivenessProblems(join(ROOT, '_backlog'), r.stdout.split('\0').filter(Boolean))) fail(gate, problem)
-
-
+  else {
+    const trackedBacklog = r.stdout.split('\0').filter(Boolean)
+    for (const problem of backlogLivenessProblems(join(ROOT, '_backlog'), trackedBacklog)) fail(gate, problem)
+    const archiveLedgerState = loadBacklogLedger(ROOT)
+    const pointerTargets = trackedFiles({
+      gate,
+      glob: '*.md',
+      exclude: f => !(f.startsWith('notes/implemented/') || f.startsWith('notes/rejected/')
+        || f === '_backlog/triggers.md' || f.startsWith('_backlog/methods/')
+        || f === '_backlog/bugs/README.md' || f === '_backlog/issues/README.md'),
+      emptyMsg: '防空语料：未扫到任何冷归档指针载体文档',
+    })
+    if (pointerTargets) {
+      for (const problem of coldBacklogPointerProblems(pointerTargets, {
+        existsOnDisk: rel => existsSync(join(ROOT, rel)),
+        ledger: archiveLedgerState.ledger,
+      })) {
+        fail(gate, problem)
+      }
+    }
+    const archivedFiles = trackedBacklog.filter(f => f.startsWith('_backlog/_archived/') && f !== BACKLOG_LEDGER_REL).length
+    const archivedBugs = trackedBacklog.filter(f => f.startsWith('_backlog/_archived/fixed_bugs/') && f.endsWith('.md') && !f.endsWith('/README.md')).length
+    if (archivedFiles > SOFT_CAPACITY_LIMITS.totalArchivedFiles || archivedBugs > SOFT_CAPACITY_LIMITS.fixedBugs) {
+      note(gate, `_backlog/_archived/ 规模 ${archivedFiles} 文件（fixed_bugs ${archivedBugs} 张）超出软窗口（${SOFT_CAPACITY_LIMITS.totalArchivedFiles} / ${SOFT_CAPACITY_LIMITS.fixedBugs}）——建议运行 pnpm backlog:gc --dry-run`)
+    }
+  }
 }
 
   // ── port-exclusive（冒烟/探针端口独占——checks/AGENTS「端口与临时路径自持有」

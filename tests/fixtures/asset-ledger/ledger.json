@@ -113,6 +113,26 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
+      "path": "tests/checks/repo/backlog-archive-ledger.test.ts",
+      "domain": "checks",
+      "lane": "checks",
+      "class": "check-gate",
+      "cost": "fast-inproc",
+      "uniqueClaim": "backlog-archive-ledger 回归 — `_backlog/_archived/ledger.json` 冷账本契约、区间压缩、盘面一致性与冷指针校验。",
+      "oracleType": "structured",
+      "sunset": "随门禁/台账合同退役"
+    },
+    {
+      "path": "tests/checks/repo/backlog-gc-core.test.ts",
+      "domain": "checks",
+      "lane": "checks",
+      "class": "check-gate",
+      "cost": "fast-inproc",
+      "uniqueClaim": "backlog-gc-core 回归 — 三池热窗淘汰、挂起池免疫、Fail-Closed 入链保护、溯源降级、永久守卫抽取与幂等性。",
+      "oracleType": "structured",
+      "sunset": "随门禁/台账合同退役"
+    },
+    {
       "path": "tests/checks/repo/backlog-liveness.test.ts",
       "domain": "checks",
       "lane": "checks",

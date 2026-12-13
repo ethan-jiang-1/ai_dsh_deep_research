@@ -6,6 +6,7 @@
 import { readdirSync as fsReaddirSync } from 'node:fs'
 import { join } from 'node:path'
 import { isRecord } from '../shared/unknown-readers.ts'
+import { type BacklogArchiveLedger, isBugIdPruned, loadBacklogLedger } from './backlog-archive-ledger.ts'
 
 const SEVERITIES = ['P0', 'P1', 'P2']
 const DRIFT_BUCKETS = ['runtime-boundary-gap', 'self-referential-or-mock', 'stale-sync-or-wiring', 'parser-or-edge-case']
@@ -36,6 +37,8 @@ export interface EscapeLedgerIo {
   now?: Date | undefined
   /** 最新窗口月末距今允许的最大天数（缺省 = 45：给一个月补记余量，又不至于烂到季度）。 */
   maxAgeDays?: number | undefined
+  /** 可选冷归档账本（缺省自动读取 `_backlog/_archived/ledger.json`；单测可显式注入）。 */
+  archiveLedger?: BacklogArchiveLedger | null | undefined
 }
 
 /** 新鲜度上限（天）：自最新月度窗口的**月末**起算。45 而非 31 —— 月中写半月窗口是合法形态。 */
@@ -68,15 +71,20 @@ export interface EscapeLedgerSummary {
   overallRate: number
 }
 
-/** 本轮缺陷卡是否盘上在场（`<id>-*.md`；池目录缺席按「不在」处理，不抛）。 */
-function bugCardExists(root: string, bugId: string, readdirFn: typeof fsReaddirSync): boolean {
+/** 本轮缺陷卡是否盘上在场或已在冷账本登记（`<id>-*.md` ∪ `ledger.prunedIds.fixed_bugs`）。 */
+function bugCardExists(
+  root: string,
+  bugId: string,
+  readdirFn: typeof fsReaddirSync,
+  archiveLedger: BacklogArchiveLedger | null,
+): boolean {
   for (const rel of ['_backlog/bugs', '_backlog/_archived/fixed_bugs', '_backlog/_archived/suspended_bugs']) {
     try {
       const files = readdirFn(join(root, rel))
       if (files.some(name => name.startsWith(`${bugId}-`) && name.endsWith('.md'))) return true
     } catch { /* ignore absent pool directory during custom unit injection */ }
   }
-  return false
+  return isBugIdPruned(archiveLedger, bugId)
 }
 
 /** 拆解桶求和（任一键缺失/非整数/负数 = null：fail-closed，不把缺桶当 0）。 */
@@ -99,6 +107,7 @@ function sumBucket(obj: unknown, keys: readonly string[]): number | null {
  */
 export function validateEscapeLedger(ledger: unknown, io: EscapeLedgerIo): string[] {
   const { root, readdirSync = fsReaddirSync } = io
+  const archiveLedger = io.archiveLedger === undefined ? loadBacklogLedger(root).ledger : io.archiveLedger
   const problems: string[] = []
   if (!isRecord(ledger) || ledger.version !== 1) {
     return ['escape-ledger version 必须为 1']
@@ -143,7 +152,7 @@ export function validateEscapeLedger(ledger: unknown, io: EscapeLedgerIo): strin
       problems.push(`${month}: escapedBugs > 0 时 sampleBugIds 不得为空`)
     } else {
       for (const id of sampleBugIds) {
-        if (!/^BUG-\d{3,4}$/.test(String(id)) || !bugCardExists(root, String(id), readdirSync)) {
+        if (!/^BUG-\d{3,4}$/.test(String(id)) || !bugCardExists(root, String(id), readdirSync, archiveLedger)) {
           problems.push(`${month}: sampleBugIds 含不存在的缺陷卡号 ${String(id)}`)
         }
       }

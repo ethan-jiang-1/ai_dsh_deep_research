@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "watermark": {
+    "nextBugIdFloor": 0
+  },
+  "prunedIds": {
+    "fixed_bugs": [],
+    "settled_issues": [],
+    "research": []
+  },
+  "permanentGuards": {},
+  "epochs": []
+}

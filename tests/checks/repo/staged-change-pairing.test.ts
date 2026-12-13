@@ -4,6 +4,7 @@
 //   任意同目录暂存文件；现只收精确文件路径（退回目录前缀 → 目录例变绿）。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
+import { BACKLOG_LEDGER_REL, type BacklogArchiveLedger, emptyBacklogLedger } from '../../../checks/lib/repo/backlog-archive-ledger.ts'
 import { parseStagedChanges, stagedChangePairingProblems } from '../../../checks/lib/repo/staged-change-pairing.ts'
 
 const CARD = '_backlog/_archived/settled_issues/2026-11-13-x.md'
@@ -456,4 +457,76 @@ test('二段归档：HEAD 已为 修复落地 且实证文件在盘 → R100 单
     readHead: rel => (rel === active ? landedHead : null),
   })
   assert.match(firstOf(rejectMissingFile), /同一暂存集/)
+})
+
+test('规则 ④ ledger.json 单调棘轮：删账本/降水位/缩减三池 prunedIds/缩减 epochs 必红；单调追加绿', () => {
+  const headLedger: BacklogArchiveLedger = {
+    schema: 1,
+    watermark: { nextBugIdFloor: 10 },
+    prunedIds: {
+      fixed_bugs: [[1, 10]],
+      settled_issues: ['2026-10-01-a'],
+      research: ['res-a'],
+    },
+    permanentGuards: {},
+    epochs: [{
+      id: 'epoch-001-2026-12-13',
+      date: '2026-12-13',
+      parentSha: 'a'.repeat(40),
+      counts: { fixed_bugs: 10, settled_issues: 1, research_topics: 1, research_files: 2 },
+      fixedBugRanges: [[1, 10]],
+      settledIssueStems: ['2026-10-01-a'],
+      researchSummaries: [{ slug: 'res-a', summary: 's', archivedDate: '2026-10-05', files: 2 }],
+    }],
+  }
+  const runWith = (nextLedger: BacklogArchiveLedger | null, status = 'M') => {
+    const files = nextLedger === null ? new Map<string, string>() : new Map([[BACKLOG_LEDGER_REL, JSON.stringify(nextLedger)]])
+    return stagedChangePairingProblems({
+      staged: changes([[status, BACKLOG_LEDGER_REL]]),
+      ...harness(files),
+      readHead: rel => (rel === BACKLOG_LEDGER_REL ? JSON.stringify(headLedger) : null),
+    })
+  }
+
+  assert.match(firstOf(runWith(null, 'D')), /禁止删除/)
+  assert.match(firstOf(runWith({ ...emptyBacklogLedger(), watermark: { nextBugIdFloor: 9 } })), /回退/)
+  assert.match(firstOf(runWith({
+    ...headLedger,
+    prunedIds: { ...headLedger.prunedIds, fixed_bugs: [[2, 10]] },
+  })), /BUG-1/)
+  assert.match(firstOf(runWith({
+    ...headLedger,
+    prunedIds: { ...headLedger.prunedIds, settled_issues: [] },
+  })), /2026-10-01-a/)
+  assert.match(firstOf(runWith({
+    ...headLedger,
+    prunedIds: { ...headLedger.prunedIds, research: [] },
+  })), /res-a/)
+  assert.match(firstOf(runWith({
+    ...headLedger,
+    epochs: [],
+  })), /epochs/)
+
+  const monotonic: BacklogArchiveLedger = {
+    ...headLedger,
+    watermark: { nextBugIdFloor: 20 },
+    prunedIds: {
+      fixed_bugs: [[1, 20]],
+      settled_issues: ['2026-10-01-a', '2026-10-02-b'],
+      research: ['res-a', 'res-b'],
+    },
+    epochs: [
+      ...headLedger.epochs,
+      {
+        id: 'epoch-002-2026-12-14',
+        date: '2026-12-14',
+        parentSha: 'b'.repeat(40),
+        counts: { fixed_bugs: 10, settled_issues: 1, research_topics: 1, research_files: 1 },
+        fixedBugRanges: [[11, 20]],
+        settledIssueStems: ['2026-10-02-b'],
+        researchSummaries: [{ slug: 'res-b', summary: 's2', archivedDate: '2026-10-06', files: 1 }],
+      },
+    ],
+  }
+  assert.deepEqual(runWith(monotonic), [])
 })

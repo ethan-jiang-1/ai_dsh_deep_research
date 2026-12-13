@@ -434,3 +434,26 @@ test('D55 补强：活跃 修复落地 卡禁借旧 opened 日期走散文绕过
   writeFileSync(join(f.repo, 'tests', 'checks', 'moved.test.mjs'), "test('moved', () => {})\n")
   assert.deepEqual(f.check(), [])
 })
+
+test('backlog-liveness 校验 _backlog/_archived/ledger.json：损坏/缺失永久守卫/工作树重叠必红；有效冷账本绿', () => {
+  const f = fixture()
+  f.put('_archived/ledger.json', '{bad')
+  assert.ok(f.check().some(p => p.includes('不是合法 JSON')))
+
+  f.put('_archived/ledger.json', JSON.stringify({
+    schema: 1,
+    watermark: { nextBugIdFloor: 5 },
+    prunedIds: { fixed_bugs: [[1, 5]], settled_issues: [], research: [] },
+    permanentGuards: { 'tests/checks/absent-perm.test.mjs': ['BUG-001'] },
+    epochs: [],
+  }))
+  assert.ok(f.check().some(p => p.includes('absent-perm.test.mjs')))
+
+  writeFileSync(join(f.repo, 'tests', 'checks', 'absent-perm.test.mjs'), "test('perm', () => {})\n")
+  assert.deepEqual(f.check(), [])
+
+  // 工作树中回生出与 ledger 重叠的已修卡 → 红
+  f.put('_archived/fixed_bugs/BUG-002-revived.md', '---\nstatus: 已修\nseverity: P1\nopened: 2026-10-01\n---\n\n# BUG-002\n')
+  f.put('_archived/fixed_bugs/README.md', 'BUG-002-revived.md\n')
+  assert.ok(f.check().some(p => p.includes('不得与工作树重叠')))
+})

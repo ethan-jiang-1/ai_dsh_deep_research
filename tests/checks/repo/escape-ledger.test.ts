@@ -9,6 +9,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { type BacklogArchiveLedger, emptyBacklogLedger } from '../../../checks/lib/repo/backlog-archive-ledger.ts'
 import { ESCAPE_LEDGER_MAX_AGE_DAYS, renderEscapeLedgerMarkdown, summarizeEscapeLedger, validateEscapeLedger } from '../../../checks/lib/repo/escape-ledger.ts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
@@ -102,4 +103,36 @@ test('validateEscapeLedger：真仓台账按真实时钟仍新鲜（这条会随
     + '处理：往 tests/fixtures/escape-ledger/ledger.json 追加当月窗口（分母 = 当月提交量，分子按 P0/P1/P2 与四类归因拆分，样本卡号必须真实存在），'
     + '再按 renderEscapeLedgerMarkdown 的渲染结果同步 docs/reference/escape-rate-ledger.md。',
   )
+})
+
+test('validateEscapeLedger：冷账本 prunedIds.fixed_bugs 放行已出树 BUG 样本号，未登记样本仍红', () => {
+  const archiveLedger: BacklogArchiveLedger = {
+    ...emptyBacklogLedger(),
+    watermark: { nextBugIdFloor: 10 },
+    prunedIds: { fixed_bugs: [[1, 10]], settled_issues: [], research: [] },
+  }
+  const monthBase = {
+    month: '2026-12',
+    denominator: 10,
+    escapedBugs: 1,
+    bySeverity: { P0: 0, P1: 1, P2: 0 },
+    byFailureClass: {
+      'runtime-boundary-gap': 1,
+      'self-referential-or-mock': 0,
+      'stale-sync-or-wiring': 0,
+      'parser-or-edge-case': 0,
+    },
+  }
+  const readdirSync: typeof import('node:fs').readdirSync = () => []
+  const ok = validateEscapeLedger(
+    { version: 1, months: [{ ...monthBase, sampleBugIds: ['BUG-001'] }] },
+    { root: ROOT, now: new Date('2026-12-13T00:00:00Z'), readdirSync, archiveLedger },
+  )
+  assert.deepEqual(ok, [])
+
+  const bad = validateEscapeLedger(
+    { version: 1, months: [{ ...monthBase, sampleBugIds: ['BUG-9999'] }] },
+    { root: ROOT, now: new Date('2026-12-13T00:00:00Z'), readdirSync, archiveLedger },
+  )
+  assert.ok(bad.some(p => p.includes('BUG-9999')))
 })

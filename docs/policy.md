@@ -124,9 +124,9 @@ Backlog 不是实施前置门，RFC 不是普遍实施要求；未裁决的推�
 
 | 路径 | 面 | 理由 |
 |---|---|---|
-| `probes/analyze/watch-run.ts`、`probes/analyze/session-events.ts`、`probes/analyze/run-dashboard.ts`、`probes/analyze/stream-diagnostics.ts`、`probes/analyze/provider-error-stats.ts`、`probes/analyze/plan-card-stats.ts`、`probes/analyze/session-replay.ts`、`probes/analyze/scene-capture.ts`、`probes/analyze/run-inventory.ts`、`probes/analyze/unconsumed-evidence.ts`、`probes/analyze/bundle-sessions.ts`、`probes/analyze/live-incident.ts` | show | 只读投影/诊断/回放；exit 1 是超时、标题歧义或零绑定，不是裁决 |
+| `probes/analyze/watch-run.ts`、`probes/analyze/session-events.ts`、`probes/analyze/run-dashboard.ts`、`probes/analyze/stream-diagnostics.ts`、`probes/analyze/provider-error-stats.ts`、`probes/analyze/plan-card-stats.ts`、`probes/analyze/session-replay.ts`、`probes/analyze/scene-capture.ts`、`probes/analyze/run-inventory.ts`、`probes/analyze/unconsumed-evidence.ts`、`probes/analyze/bundle-sessions.ts`、`probes/analyze/live-incident.ts`、`probes/analyze/backlog-history.ts` | show | 只读投影/诊断/回放/历史冷指针还原；exit 1 是超时、标题歧义或零绑定，不是裁决 |
 | `checks/run-gates/run-accept.ts`、`checks/run-gates/acceptance-check.ts` | judge | 交付验收原子动作 / 收活判据；红 = 不放行 |
-| `tools/clean/runtime-clean.ts` | operate（act） | 清理运行区；默认 dry-run，`--yes` 才删 |
+| `tools/clean/runtime-clean.ts`、`tools/clean/backlog-gc.ts` | operate（act） | 清理运行区或按热窗代谢 `_backlog/_archived/`；默认 dry-run，`--yes` / `--apply` 才删 |
 | `tools/release/export-dist.ts`、`tools/release/market.ts`、`tools/release/export-handoff.ts` | operate（act） | 产出 `_dist/` 工件 |
 | `checks/release/release-check.ts` | judge | 发布前版本/tag 一致性裁决 |
 | `tools/release/product-manual.md` | 非面（数据） | 手册源，被 `readme-shape` / `dist-manual-version` 门禁消费 |

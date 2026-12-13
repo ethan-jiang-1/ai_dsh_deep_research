@@ -40,7 +40,9 @@
     "test:e2e": "node checks/test/run-lane.ts e2e",
     "test:entry": "node checks/test/run-lane.ts entry",
     "docs:gen": "node tools/record/render-docs-reference.ts",
-    "docs:check": "node tools/record/render-docs-reference.ts --check"
+    "docs:check": "node tools/record/render-docs-reference.ts --check",
+    "backlog:gc": "node tools/clean/backlog-gc.ts",
+    "backlog:history": "node probes/analyze/backlog-history.ts"
   },
   "devDependencies": {
     "@deepseek-ai/dsh-agent-instructions": "workspace:*",

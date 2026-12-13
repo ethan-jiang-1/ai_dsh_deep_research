@@ -29,6 +29,8 @@
 | `pnpm demo` | keyless（需 `pnpm build` + vendor 产物） | 零 API Key 启动隔离示范工作台（`tools/channel/demo-showcase.ts`；支持 `--check` / `--no-open` / `--port`） |
 | `pnpm docs:gen` | keyless | 重生成 `docs/reference/{package-catalog,cockpit-registry,gates-ledger}.generated.md` |
 | `pnpm docs:check` | keyless（只读） | 校验三份 `docs/reference/*.generated.md` 新鲜度及本页与 `package.json` 的双向同步 |
+| `pnpm backlog:gc` | keyless（默认 dry-run） | 按热窗淘汰 `_backlog/_archived/` 冷记录进 L1 账本（`tools/clean/backlog-gc.ts`；支持 `--apply` / `--next-bug-id`） |
+| `pnpm backlog:history` | keyless（只读） | 查询/恢复 `_backlog/_archived/ledger.json` 冷指针与 git 历史 L2 原文（`probes/analyze/backlog-history.ts`） |
 
 ## 常用非 `pnpm` 运维入口速查
 

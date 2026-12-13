@@ -13,6 +13,7 @@
 // 边界：`staged` 由调用方从 `git diff --cached --name-status -M` 解析（不在本件跑 git）；
 // `read`/`exists` 由调用方注入（keyless 测试不触盘）。
 import { posix } from 'node:path'
+import { BACKLOG_LEDGER_REL, expandBugRangesToSet, parseBacklogLedger } from './backlog-archive-ledger.ts'
 import { dispositionOf, dispositionTargetsOf } from './backlog-liveness.ts'
 import { fixGuardOf } from './fix-evidence.ts'
 import { fixChangePathsOf, fixEvidenceProblems } from './fix-evidence.ts'
@@ -223,6 +224,62 @@ export function stagedChangePairingProblems({ staged, read, exists, readHead }: 
       flag: '--update-workspace-expected',
       label: '期望树重写（workspace.expected 是独立 oracle）',
     })
+  }
+
+  // ④ _backlog/_archived/ledger.json 单调棘轮：禁止删除、禁止 nextBugIdFloor 回退、禁止缩减 prunedIds 或 epochs。
+  const ledgerEntry = staged.find(entry => entry.paths.includes(BACKLOG_LEDGER_REL))
+  if (ledgerEntry !== undefined) {
+    const headRaw = readHead?.(BACKLOG_LEDGER_REL) ?? null
+    if (ledgerEntry.status === 'D') {
+      if (headRaw !== null) problems.push(`${BACKLOG_LEDGER_REL} 禁止删除——冷账本是单调只增事实源`)
+    } else if (/^[AMRC]/.test(ledgerEntry.status)) {
+      const stagedRaw = read(BACKLOG_LEDGER_REL)
+      if (stagedRaw === null) {
+        problems.push(`${BACKLOG_LEDGER_REL} 已暂存但不可读`)
+      } else {
+        let stagedParsed: unknown = null
+        try { stagedParsed = JSON.parse(stagedRaw) } catch { stagedParsed = null }
+        const stagedCheck = parseBacklogLedger(stagedParsed)
+        if (stagedCheck.ledger === null) {
+          problems.push(`${BACKLOG_LEDGER_REL} 暂存版结构非法：${stagedCheck.problems.join('；')}`)
+        } else if (headRaw !== null) {
+          let headParsed: unknown = null
+          try { headParsed = JSON.parse(headRaw) } catch { headParsed = null }
+          const headCheck = parseBacklogLedger(headParsed)
+          if (headCheck.ledger !== null) {
+            const headLedger = headCheck.ledger
+            const nextLedger = stagedCheck.ledger
+            if (nextLedger.watermark.nextBugIdFloor < headLedger.watermark.nextBugIdFloor) {
+              problems.push(`${BACKLOG_LEDGER_REL} watermark.nextBugIdFloor 回退（${headLedger.watermark.nextBugIdFloor} → ${nextLedger.watermark.nextBugIdFloor}）——单调只增`)
+            }
+            const nextBugs = expandBugRangesToSet(nextLedger.prunedIds.fixed_bugs)
+            for (const bugNum of expandBugRangesToSet(headLedger.prunedIds.fixed_bugs)) {
+              if (!nextBugs.has(bugNum)) {
+                problems.push(`${BACKLOG_LEDGER_REL} prunedIds.fixed_bugs 不得删减已出树编号 BUG-${bugNum}`)
+                break
+              }
+            }
+            const nextIssues = new Set(nextLedger.prunedIds.settled_issues)
+            for (const stem of headLedger.prunedIds.settled_issues) {
+              if (!nextIssues.has(stem)) {
+                problems.push(`${BACKLOG_LEDGER_REL} prunedIds.settled_issues 不得删减已出树条目 ${stem}`)
+                break
+              }
+            }
+            const nextResearch = new Set(nextLedger.prunedIds.research)
+            for (const slug of headLedger.prunedIds.research) {
+              if (!nextResearch.has(slug)) {
+                problems.push(`${BACKLOG_LEDGER_REL} prunedIds.research 不得删减已出树条目 ${slug}`)
+                break
+              }
+            }
+            if (nextLedger.epochs.length < headLedger.epochs.length) {
+              problems.push(`${BACKLOG_LEDGER_REL} epochs 不得删减历史批次（${headLedger.epochs.length} → ${nextLedger.epochs.length}）`)
+            }
+          }
+        }
+      }
+    }
   }
   return problems
 }

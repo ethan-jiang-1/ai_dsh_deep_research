@@ -901,14 +901,34 @@ export const CASES = [
     writeFileSync(p, text + 'x'.repeat(target - bytes) + '\n')
   } },
   { id: 'backlog-active-index-ghost', gate: 'backlog-liveness', mutate: (dir: string) => {
+    fixtureFile(dir, '_backlog/_archived/settled_issues/2099-01-01-probe.md', '---\nstatus: 已结\nopened: 2099-01-01\n---\n\n# Probe\n> 状态：已结 ｜ 可关闭：是\n', true)
     const p = join(dir, '_backlog', 'issues', 'README.md')
     const text = readFileSync(p, 'utf8')
-    writeFileSync(p, text.replace(/^## 活跃清单\n/m, '## 活跃清单\n\n| [幽灵](../_archived/settled_issues/2026-10-18-research-method-config-ux.md) | 已归档 |\n'))
+    writeFileSync(p, text.replace(/^## 活跃清单\n/m, '## 活跃清单\n\n| [幽灵](../_archived/settled_issues/2099-01-01-probe.md) | 已归档 |\n'))
   } },
   { id: 'backlog-archived-closeable-no', gate: 'backlog-liveness', mutate: (dir: string) => {
-    const p = join(dir, '_backlog', '_archived', 'settled_issues', '2026-10-18-research-method-config-ux.md')
-    const text = readFileSync(p, 'utf8')
-    writeFileSync(p, text.replace('可关闭：是', '可关闭：否'))
+    fixtureFile(dir, '_backlog/_archived/settled_issues/2099-01-01-probe.md', '---\nstatus: 已结\nopened: 2099-01-01\n---\n\n# Probe\n> 状态：已结 ｜ 可关闭：否\n', true)
+  } },
+  { id: 'backlog-ledger-deleted-guard', gate: 'backlog-liveness', mutate: (dir: string) => {
+    writeJsonObject(join(dir, '_backlog/_archived/ledger.json'), {
+      schema: 1,
+      watermark: { nextBugIdFloor: 1 },
+      prunedIds: { fixed_bugs: [[1, 1]], settled_issues: [], research: [] },
+      permanentGuards: { 'tests/checks/repo/__nonexistent_guard_probe.test.ts': ['BUG-001'] },
+      epochs: [],
+    })
+  } },
+  { id: 'backlog-ledger-bad-floor', gate: 'backlog-liveness', mutate: (dir: string) => {
+    writeJsonObject(join(dir, '_backlog/_archived/ledger.json'), {
+      schema: 1,
+      watermark: { nextBugIdFloor: 5 },
+      prunedIds: { fixed_bugs: [[1, 10]], settled_issues: [], research: [] },
+      permanentGuards: {},
+      epochs: [],
+    })
+  } },
+  { id: 'backlog-cold-pointer-typo', gate: 'backlog-liveness', mutate: (dir: string) => {
+    appendFileSync(join(dir, '_backlog', 'triggers.md'), '\n- 冷指针拼写错：`_backlog/_archived/fixed_bugs/BUG-9998-nonexistent.md`\n')
   } },
   { id: 'backlog-bug-mirror-drift', gate: 'backlog-liveness', mutate: (dir: string) => { fixtureFile(dir, '_backlog/bugs/BUG-997-probe.md', '---\nstatus: 排查中\nseverity: P1\nopened: 2099-01-01\n---\n\n# Probe\n> 严重级别：P1｜发现：2099-01-01｜状态：修复就绪\n') } },
   { id: 'backlog-research-status', gate: 'backlog-liveness', mutate: researchThread('---\ntopic: Probe\nintent: "Evidence"\nstatus: 活跃\n---\n\n# Probe\n') },
@@ -1517,6 +1537,17 @@ export const CONTROLS = [
     appendFileSync(join(dir, '_backlog', 'bugs', 'README.md'), '\n[BUG-991-probe](BUG-991-probe.md)\n')
     appendFileSync(join(dir, 'tests', 'run', 'shared', 'local-date.spec.ts'),
       "\n// 负例留证 2099-01-01：BUG-991——探针负例正本 = 本行（改判据 → 红；还原 → 绿）。\ntest('探针：活跃卡声明 BUG-991', () => {});\n")
+  } },
+  { id: 'guard-red-record-pruned-bug', gate: 'guard-red-record', mutate: (dir: string) => {
+    writeJsonObject(join(dir, '_backlog/_archived/ledger.json'), {
+      schema: 1,
+      watermark: { nextBugIdFloor: 988 },
+      prunedIds: { fixed_bugs: [[988, 988]], settled_issues: [], research: [] },
+      permanentGuards: {},
+      epochs: [],
+    })
+    appendFileSync(join(dir, 'tests', 'run', 'shared', 'local-date.spec.ts'),
+      "\n// 负例留证 2099-01-01：BUG-988——冷归档账本放行探针。\ntest('探针：冷归档声明 BUG-988', () => {});\n")
   } },
   { id: 'client-keys-ignore-node-modules-and-directory-symlink', gate: 'client-keys', mutate: addIgnoredClientPaths() },
   { id: 'cockpit-doc-registry-ignore-node-modules-and-directory-symlink', gate: 'cockpit-doc-registry', mutate: addIgnoredClientPaths() },

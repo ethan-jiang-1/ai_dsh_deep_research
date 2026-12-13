@@ -77,6 +77,7 @@
 | 件 | 职责 |
 |---|---|
 | clean/runtime-clean.ts | 运行区清理与审计：默认 dry-run，`--yes` 才删；覆盖 `smoke-workspace/` 子项与 `run-verdicts/` 滚动保留、`instances/<name>` 及独立实验根，并支持 `--cache`、`--prune-home`（清 `harness-home` 历史留尸/弃用 profile/smoke 污染会话组）与 `--audit`；自动保护在飞通道锁、活跃实例、核心凭据会话与 `scenes/`（判据 = `checks/lib/channel/runtime-clean-core.ts`） |
+| clean/backlog-gc.ts | Backlog 归档代谢 CLI：默认 dry-run，`--apply` 才删；按热窗淘汰 `_backlog/_archived/` 冷记录并落盘 `_backlog/_archived/ledger.json` L1 冷账本、降级溯源链接（`--demote-provenance`）、抽取永久守卫并裁剪 `archived-note-pointers.json`，同时提供 `--next-bug-id` 水位线算号（判据 = `checks/lib/repo/backlog-gc-core.ts`） |
 
 ## hooks/（judge 例外）
 
