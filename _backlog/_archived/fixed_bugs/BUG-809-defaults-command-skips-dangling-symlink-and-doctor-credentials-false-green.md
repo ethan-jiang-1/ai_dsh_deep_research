@@ -1,12 +1,12 @@
 ---
-status: 排查中
+status: 已修
 severity: P1
 opened: 2026-12-13
 ---
 
 # BUG-809：`/research-defaults` 的 `safeTarget` 因前置 `existsSync` 放行悬空符号链接，且 `doctor` 凭据检查将空白键及不生效的 `workspace/.env` 误报就绪
 
-> 严重级别：P1｜发现：2026-12-13｜状态：排查中
+> 严重级别：P1｜发现：2026-12-13｜状态：已修（2026-12-13；用户 2026-12-13 直派系统性修复；去向：implemented — 批 Note [2026-12-13-persisted-config-and-credential-truth](../../../notes/implemented/bug-fix/2026-12-13-persisted-config-and-credential-truth.md)）
 
 ## 症状
 工作区配置命令与医生预检各自存在安全检测与真实性校验漏洞：
@@ -20,8 +20,8 @@ opened: 2026-12-13
 - 表面 / 边界：host commands + doctor (`defaults/command.ts`, `doctor/credentials-status.ts`) / 真实文件系统 symlink 与凭据解析边界（`node --import tsx/esm`）
 - DSH 不变量：verify the world & fail-loud（先 `lstatSync` 再看目标存在性；doctor 口径必须严格匹配 DSH 运行时实际读入链）
 - 触及面：none — 局部修复
-- 授权：自授权（P1 修理型修复）
-- 批：none
+- 授权：用户 2026-12-13 直派系统性修复（本轮 goal；P0 与门禁触面一并放行）
+- 批：W11 — 批 Note：[2026-12-13-persisted-config-and-credential-truth](../../../notes/implemented/bug-fix/2026-12-13-persisted-config-and-credential-truth.md)
 
 ## 复现
 复现状态：稳定 — 悬空 `research-defaults.json` symlink 在 `show`/`clear` 返回 `success` 且链接保留；纯空白与 `workspace/.env` 在 `credentialStatus` 全部返回 `{ ok: true }`
@@ -78,4 +78,15 @@ DSH 不变量：文件安全校验须以 `lstatSync` 判断实体类型（不先
 - 负控/互补态：普通缺失 `research-defaults.json` 返回 `ok revision=0 empty`；`$DSH_HOME/.credentials.yaml` 中合法 `refs:\n  DEEPSEEK_API_KEY: sk-...` 与环境变量合法 Key 均正常返回 `{ ok: true }`。
 
 ## 修复关联
-待排查确认并按 P1 修理路径安排修复。
+修复已进树（W11 批）：`safeTarget` lstat 先行拒绝悬空 symlink；doctor 只认顶层/`refs:` 并 trim、`.env` 只认启动目录。去向：implemented — 批 Note [2026-12-13-persisted-config-and-credential-truth](../../../notes/implemented/bug-fix/2026-12-13-persisted-config-and-credential-truth.md)。
+
+## 修复落地（2026-12-13）
+
+```json fix-evidence
+{
+  "changes": ["packages/deep-research-pack/src/defaults/command.ts", "packages/deep-research-pack/src/doctor/credentials-status.ts", "tests/pack/defaults/defaults-command.spec.ts", "tests/pack/scripts/credentials-status.spec.ts", "tests/fixtures/guard-ledger/ledger.json"],
+  "red": { "command": "node_modules/.bin/vitest run --project spec tests/pack/defaults/defaults-command.spec.ts tests/pack/scripts/credentials-status.spec.ts -t 'BUG-809'（注入旧 existsSync/yaml/workspace-env）", "exit": 1 },
+  "green": { "command": "node_modules/.bin/vitest run --project spec tests/pack/defaults/defaults-command.spec.ts tests/pack/scripts/credentials-status.spec.ts -t 'BUG-809'", "exit": 0 },
+  "guard": { "path": "tests/pack/defaults/defaults-command.spec.ts" }
+}
+```

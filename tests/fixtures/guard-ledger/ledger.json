@@ -5274,6 +5274,22 @@
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "删掉回执路径归属校验或 brief pattern → BUG-799 final-target/pattern 用例红"
+    },
+    {
+      "id": "BUG-802",
+      "mechanism": "runStartup 仅在非 env-覆盖不同工作区时写 settings（首次/settings/同工作区仍写）；resolveDshHome/resolveStartupWorkspace 复用 expandHomePath 并按注入 HOME 展开 `~/`",
+      "guard": "tests/pack/startup/startup.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "恢复无条件 writeSettings 与去 tilde 展开 → BUG-802 用例 saved/tilde 断言红"
+    },
+    {
+      "id": "BUG-809",
+      "mechanism": "safeTarget 直接 lstatSync（仅 ENOENT 视为无对象，悬空 symlink 判 unsafe symlink）；doctor 只认顶层/refs 键并 trim，.env 只认启动目录",
+      "guard": "tests/pack/defaults/defaults-command.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "恢复 existsSync 快路径与旧 yaml/workspace-env 判定 → BUG-809 defaults/credentials 用例红"
     }
   ]
 }

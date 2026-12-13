@@ -11,11 +11,9 @@
 
 ## 活跃列表
 
-（2026-12-13 第七轮探索批：`BUG-789`–`BUG-812` 共 24 张 P0/P1；W1–W10 已收 789–794/796–800/803–812，其余（配置/doctor、预设授权、通道）按 W11–W13 波次修复中——覆盖 Stored XSS、V4 标题落盘、路径守卫、隔离索引门禁、`fetch-fallback` 外泄、客户端状态机与 `run-gates`/`channel`/仓库门禁。）
+（2026-12-13 第七轮探索批：`BUG-789`–`BUG-812` 共 24 张 P0/P1；W1–W11 已收 789–794/796–800/803–812，其余（预设授权、通道）按 W12–W13 波次修复中——覆盖 Stored XSS、V4 标题落盘、路径守卫、隔离索引门禁、`fetch-fallback` 外泄、客户端状态机与 `run-gates`/`channel`/仓库门禁。）
 
 - [BUG-801](BUG-801-method-library-ignores-agent-preset-selected-transitions.md)（P1 — `method-library-tool` 与投影忽略 `agent-preset/selected` 动态切换）
-- [BUG-802](BUG-802-startup-settings-clobbers-saved-on-env-override-and-misses-tilde.md)（P1 — `startup/boot` env 覆盖覆写持久设置且 `settings` 未展开 `~/`）
-- [BUG-809](BUG-809-defaults-command-skips-dangling-symlink-and-doctor-credentials-false-green.md)（P1 — `/research-defaults` 漏检悬空 symlink 且 `doctor` 对空白键与 `workspace/.env` 假绿）
 - [BUG-810](BUG-810-llm-socket-isolation-misses-request-lowercase-method-and-spaced-root.md)（P1 — `llm-socket-isolation` 漏 `Request`、小写 `post` 与含空格仓路径退回全局池）
 
 （2026-12-13 第六轮探索批：`BUG-773`–`BUG-788` 共 16 张 P0/P1 **全部修复归档**；聚焦 Goal A / Goal B / `guards` / `defaults` / `method-library-tool` / `run-gates` / `_backlog` 代谢与入口契约。）
@@ -24,6 +22,8 @@
 
 ## 最近归档
 
+- 2026-12-13：[BUG-802](../_archived/fixed_bugs/BUG-802-startup-settings-clobbers-saved-on-env-override-and-misses-tilde.md)（P1 — env 试用不覆写持久设置；`~/` 统一展开）
+- 2026-12-13：[BUG-809](../_archived/fixed_bugs/BUG-809-defaults-command-skips-dangling-symlink-and-doctor-credentials-false-green.md)（P1 — lstat 先行拒悬空 symlink；doctor 对齐 DSH 凭据加载链）
 - 2026-12-13：[BUG-796](../_archived/fixed_bugs/BUG-796-final-tab-dedupe-collides-on-parent-drt-substring.md)（P1 — 段锚定 run 分组，父目录 `drt_` 子串不碰撞）
 - 2026-12-13：[BUG-799](../_archived/fixed_bugs/BUG-799-research-final-misses-brief-json-and-receipt-allows-cross-bundle-path.md)（P1 — `brief*.json` 认领 + 回执路径同 slug 终稿族强校）
 - 2026-12-13：[BUG-795](../_archived/fixed_bugs/BUG-795-watch-method-mutations-skips-reconnect-and-deadlocks-after-stream-end.md)（P1 — watcher finally 复位 + history 增量高水位）

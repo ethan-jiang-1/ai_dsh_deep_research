@@ -43,11 +43,19 @@ function stripInlineHash(raw: string): string {
 }
 
 function yamlValue(text: string, key: string): string | null {
+  // 只认顶层键与 `refs:` 子块；`disabled:` 等任意嵌套键不得冒充凭据（BUG-809）。
   const lineRe = new RegExp(`^\\s*${key}\\s*:\\s*(.*)$`)
+  let refsIndent: number | null = null
   for (const line of text.split(/\r?\n/)) {
+    if (line.trim() === '' || /^\s*#/.test(line)) continue
+    const indent = line.length - line.trimStart().length
+    if (/^\s*refs:\s*$/.test(line)) { refsIndent = indent; continue }
+    if (indent === 0 || (refsIndent !== null && indent <= refsIndent)) refsIndent = null
+    const allowed = indent === 0 || (refsIndent !== null && indent > refsIndent)
+    if (!allowed) continue
     const match = lineRe.exec(line)
     if (match === null) continue
-    const value = stripInlineHash(match[1] ?? '').replace(/^(['"])(.*)\1$/, '$2')
+    const value = stripInlineHash(match[1] ?? '').replace(/^(['"])(.*)\1$/, '$2').trim()
     if (value !== '' && value !== '~' && value !== 'null') return value
   }
   return null
@@ -59,7 +67,7 @@ function envValue(text: string, key: string): string | null {
     if (/^\s*#/.test(line)) continue
     const match = lineRe.exec(line)
     if (match === null) continue
-    const value = stripInlineHash(match[1] ?? '').replace(/^(['"])(.*)\1$/, '$2')
+    const value = stripInlineHash(match[1] ?? '').replace(/^(['"])(.*)\1$/, '$2').trim()
     if (value !== '') return value
   }
   return null
@@ -81,7 +89,7 @@ function readText(path: string): { readonly text?: string; readonly error?: stri
  * @returns 可用性结论与命中来源说明。
  */
 export function credentialStatus(
-  { env = process.env, dshHome, workspace = null, cwd = process.cwd() }: CredentialStatusOptions,
+  { env = process.env, dshHome, workspace: _workspace = null, cwd = process.cwd() }: CredentialStatusOptions,
 ): CredentialStatusResult {
   const key = 'DEEPSEEK_API_KEY'
   const envKey = env[key]
@@ -102,10 +110,9 @@ export function credentialStatus(
     }
   }
 
+  // DSH credentials-local 只读启动目录 `.env`；workspace/`.dsh/.env` 不在加载链，不能报 ok（BUG-809）。
   const envFiles: Array<readonly [string, string]> = []
-  if (typeof workspace === 'string' && workspace !== '') envFiles.push([join(workspace, '.env'), 'workspace-env'])
-  if (typeof cwd === 'string' && cwd !== '' && cwd !== workspace) envFiles.push([join(cwd, '.env'), 'cwd-env'])
-  envFiles.push([join(dshHome, '.env'), 'home-env'])
+  if (typeof cwd === 'string' && cwd !== '') envFiles.push([join(cwd, '.env'), 'cwd-env'])
   for (const [path, source] of envFiles) {
     if (!existsSync(path)) continue
     const read = readText(path)
@@ -121,5 +128,5 @@ export function credentialStatus(
   if (credentialsSawFile) {
     return { ok: false, source: null, detail: `凭据文件在场但没有非空 ${key}：${credentialsPath}`, path: credentialsPath }
   }
-  return { ok: false, source: null, detail: `未找到 ${key}（环境变量 / $DSH_HOME/.credentials.yaml / 项目或 home .env）` }
+  return { ok: false, source: null, detail: `未找到 ${key}（环境变量 / $DSH_HOME/.credentials.yaml / 启动目录 .env）` }
 }

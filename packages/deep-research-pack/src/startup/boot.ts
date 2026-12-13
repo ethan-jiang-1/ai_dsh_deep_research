@@ -82,10 +82,20 @@ export async function runStartup(ctx: Context, signal: AbortSignal): Promise<voi
     })
     // 记录 last-used workspace + sessionId：env 仍是下一次启动的覆盖源，这里只让“同一工作区”
     // 的下一次启动能复用会话，不再每次 mint 一个新的 blank Lead 会话。
-    try {
-      writeSettings({ workspace: canonicalPath, sessionId: created.sessionId })
-    } catch (error) {
-      ctx.logger.warn(`deep-research: 会话已建，但设置写入失败（${error instanceof Error ? error.message : String(error)}）；下次启动可能新建会话`)
+    // BUG-802：临时 env 覆盖到**另一个**工作区时不得覆写持久设置——单次试用不改变用户默认。
+    const previousWorkspace = previous.ok ? previous.value.workspace : undefined
+    const envOverridesOtherWorkspace = resolved.source === 'env'
+      && previousWorkspace !== undefined
+      && previousWorkspace !== canonicalPath
+      && previousWorkspace !== resolved.path
+    if (envOverridesOtherWorkspace) {
+      ctx.logger.info('deep-research: DEEP_RESEARCH_WORKSPACE 覆盖其他工作区；保留持久设置不变')
+    } else {
+      try {
+        writeSettings({ workspace: canonicalPath, sessionId: created.sessionId })
+      } catch (error) {
+        ctx.logger.warn(`deep-research: 会话已建，但设置写入失败（${error instanceof Error ? error.message : String(error)}）；下次启动可能新建会话`)
+      }
     }
     ctx.logger.info(`deep-research: session ready: ${created.sessionId}`)
   } catch (error) {

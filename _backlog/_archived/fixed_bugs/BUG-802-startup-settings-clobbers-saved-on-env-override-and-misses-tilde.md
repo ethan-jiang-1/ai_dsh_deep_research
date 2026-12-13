@@ -1,12 +1,12 @@
 ---
-status: 排查中
+status: 已修
 severity: P1
 opened: 2026-12-13
 ---
 
 # BUG-802：`startup/boot` 在临时环境变量覆盖工作区时覆写持久化 `settings.json`，且 `startup/settings` 未展开 `~/` 家目录前缀
 
-> 严重级别：P1｜发现：2026-12-13｜状态：排查中
+> 严重级别：P1｜发现：2026-12-13｜状态：已修（2026-12-13；用户 2026-12-13 直派系统性修复；去向：implemented — 批 Note [2026-12-13-persisted-config-and-credential-truth](../../../notes/implemented/bug-fix/2026-12-13-persisted-config-and-credential-truth.md)）
 
 ## 症状
 产品启动配置与初始化层（`packages/deep-research-pack/src/startup/boot.ts` 与 `settings.ts`）存在两处持久化配置破坏与路径解析故障：
@@ -18,8 +18,8 @@ opened: 2026-12-13
 - 表面 / 边界：startup (`startup/boot.ts`, `startup/settings.ts`) / 隔离 `$DSH_HOME` 启动序列边界（`node --import tsx/esm`）
 - DSH 不变量：ephemeral env override must not clobber persisted user config，且家目录前缀语义需显式展开
 - 触及面：none — 局部修复
-- 授权：自授权（P1 修理型修复）
-- 批：none
+- 授权：用户 2026-12-13 直派系统性修复（本轮 goal；P0 与门禁触面一并放行）
+- 批：W11 — 批 Note：[2026-12-13-persisted-config-and-credential-truth](../../../notes/implemented/bug-fix/2026-12-13-persisted-config-and-credential-truth.md)
 
 ## 复现
 复现状态：稳定 — 隔离 `DSH_HOME` 下实测 `runStartup` 在 `DEEP_RESEARCH_WORKSPACE` 覆盖时将 `settings.json` 从 `saved-ws` / `sess-persistent` 改写为 `override-ws` / `sess-ephemeral`；`resolveDshHome` 与 `resolveStartupWorkspace` 将 `~/` 拼成 `<cwd>/~/`
@@ -82,4 +82,15 @@ DSH 不变量：命令行/环境变量单次覆盖不得偷偷篡改持久磁盘
 - 负控/互补态：首次运行尚无 `settings.json` 或由设置页显式 `source === 'settings'` 切换工作区时仍正常落盘记录。
 
 ## 修复关联
-待排查确认并按 P1 修理路径安排修复。
+修复已进树（W11 批）：env 覆盖到不同工作区时跳过持久写；`~/` 复用 `expandHomePath` 展开。去向：implemented — 批 Note [2026-12-13-persisted-config-and-credential-truth](../../../notes/implemented/bug-fix/2026-12-13-persisted-config-and-credential-truth.md)。
+
+## 修复落地（2026-12-13）
+
+```json fix-evidence
+{
+  "changes": ["packages/deep-research-pack/src/startup/boot.ts", "packages/deep-research-pack/src/startup/settings.ts", "tests/pack/startup/startup.spec.ts", "tests/fixtures/guard-ledger/ledger.json"],
+  "red": { "command": "node_modules/.bin/vitest run --project spec tests/pack/startup/startup.spec.ts -t 'BUG-802'（注入旧无条件写/去 tilde）", "exit": 1 },
+  "green": { "command": "node_modules/.bin/vitest run --project spec tests/pack/startup/startup.spec.ts -t 'BUG-802'", "exit": 0 },
+  "guard": { "path": "tests/pack/startup/startup.spec.ts" }
+}
+```

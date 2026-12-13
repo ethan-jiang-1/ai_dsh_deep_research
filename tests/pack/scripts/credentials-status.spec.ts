@@ -69,18 +69,18 @@ test('credentialStatus：refs 下空值 → false', () => {
   assert.equal(status.ok, false)
 })
 
-test('credentialStatus：workspace/.env 与 home/.env 都是有效来源', () => {
+test('credentialStatus：只有启动目录 .env 有效；workspace/.env 与 .dsh/.env 不在 DSH 加载链', () => {
   const fx = fixture()
   writeFileSync(join(fx.workspace, '.env'), 'DEEPSEEK_API_KEY=sk-workspace\n')
-  const fromWorkspace = credentialStatus(base(fx))
-  assert.equal(fromWorkspace.ok, true)
-  assert.equal(fromWorkspace.source, 'workspace-env')
+  assert.equal(credentialStatus(base(fx)).ok, false, 'workspace/.env 不得冒充运行凭据')
 
-  rmSync(join(fx.workspace, '.env'))
   writeFileSync(join(fx.dshHome, '.env'), 'DEEPSEEK_API_KEY=sk-home\n')
-  const fromHome = credentialStatus(base(fx))
-  assert.equal(fromHome.ok, true)
-  assert.equal(fromHome.source, 'home-env')
+  assert.equal(credentialStatus(base(fx)).ok, false, '.dsh/.env 不在 credentials-local 加载链')
+
+  writeFileSync(join(fx.root, '.env'), 'DEEPSEEK_API_KEY=sk-cwd\n')
+  const fromCwd = credentialStatus(base(fx))
+  assert.equal(fromCwd.ok, true)
+  assert.equal(fromCwd.source, 'cwd-env')
 })
 
 test('credentialStatus：只有别的 key/注释 → false', () => {
@@ -138,4 +138,22 @@ test('doctor.mjs：--install-only 显式门控 credentialStatus，默认无凭�
   assert.ok(source.includes("argv.includes('--install-only')"), 'doctor.mjs 必须解析 --install-only')
   assert.equal(totalCalls, 1, 'doctor.mjs 应恰有一处 credentialStatus 调用')
   assert.equal(gatedCalls, 1, 'credentialStatus 必须受 if (!installOnly) 门控')
+})
+
+// 负例留证 2026-12-13：BUG-809——YAML 引号内纯空白不 trim、无结构 `^\s*KEY` 让 `disabled:` 嵌套键冒充、
+// 以及 workspace/.env 被判 ok。红配方：恢复旧 yamlValue/envValue 与 workspace-env 分支 → 本例转绿。
+test('BUG-809：空白键、非 refs 嵌套键、workspace/.env 都不得报凭据就绪', () => {
+  const fx = fixture()
+  writeFileSync(join(fx.dshHome, '.credentials.yaml'), 'disabled:\n  DEEPSEEK_API_KEY: "   "\n')
+  assert.equal(credentialStatus(base(fx)).ok, false, '非 refs 嵌套键不得冒充')
+
+  writeFileSync(join(fx.dshHome, '.credentials.yaml'), 'refs:\n  DEEPSEEK_API_KEY: "   "\n')
+  assert.equal(credentialStatus(base(fx)).ok, false, '引号内纯空白必须 trim 后判空')
+
+  rmSync(join(fx.dshHome, '.credentials.yaml'))
+  writeFileSync(join(fx.workspace, '.env'), 'DEEPSEEK_API_KEY="   "\n')
+  assert.equal(credentialStatus(base(fx)).ok, false, '空白 workspace/.env 不得报绿')
+
+  writeFileSync(join(fx.workspace, '.env'), 'DEEPSEEK_API_KEY=sk-workspace\n')
+  assert.equal(credentialStatus(base(fx)).ok, false, 'workspace/.env 不在 DSH 凭据链')
 })

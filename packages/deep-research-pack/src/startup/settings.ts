@@ -10,6 +10,7 @@
 import { randomUUID } from 'node:crypto'
 import { chmodSync, closeSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeSync } from 'node:fs'
 import { homedir } from 'node:os'
+import { expandHomePath } from '../doctor/dsh-home.ts'
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { stripBom } from '../lib/shared/text-fold.ts'
 
@@ -62,7 +63,8 @@ export interface SettingsPatch {
  */
 export function resolveDshHome(env: NodeJS.ProcessEnv = process.env): string {
   const configured = env.DSH_HOME
-  return configured === undefined || configured.trim() === '' ? join(homedir(), '.dsh') : resolve(configured)
+  const home = env.HOME ?? env.USERPROFILE ?? homedir()
+  return configured === undefined || configured.trim() === '' ? join(home, '.dsh') : resolve(expandHomePath(configured, home))
 }
 
 /**
@@ -215,6 +217,6 @@ export function resolveStartupWorkspace(
   const settings = fromEnv ? null : readSettings(env)
   const configured = fromEnv ? explicit : settings?.ok === true ? settings.value.workspace : undefined
   if (configured === undefined) return null
-  const path = resolve(configured)
+  const path = resolve(expandHomePath(configured, options.home ?? env.HOME ?? env.USERPROFILE ?? homedir()))
   return { path, source: fromEnv ? 'env' : 'settings', problem: workspaceProblem(path, options) }
 }

@@ -55,6 +55,8 @@ profile 只初始化 `dsh-base`——`--from-default-profile web` 是文档给�
 （`$DSH_HOME/deep-research/settings.json`）只放工作区/上次会话，不是 DSH 全局设置，也不是第二套
 DSH Config。凭据走 env/credentials，不进 profile patch。
 
+`DEEP_RESEARCH_WORKSPACE` 的 env 覆盖是一次试用，不覆写持久 `settings.json`（同一工作区仍可更新会话）；`~/` 按 `expandHomePath` 展开。doctor 凭据口径 = DSH credentials-local 实际加载链（顶层/`refs:`、trim、启动目录 `.env`，不是 workspace `.env`）。决定理由 = [持久配置与凭据真实性 Note](../../notes/implemented/bug-fix/2026-12-13-persisted-config-and-credential-truth.md)。
+
 ## 4. Harness home 与数据
 
 每份持久事实按 [pack README §Data](../../packages/deep-research-pack/README.md#data) 的十字段记录：

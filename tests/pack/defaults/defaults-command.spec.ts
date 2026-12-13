@@ -116,7 +116,9 @@ test('clear：删文件；revision 不匹配拒绝；已不存在 = ok', () => {
   assert.equal(run(cwd, 'clear').kind, 'success')
 })
 
-test('路径安全：相对 cwd / symlink / 目录 / 无 cwd 拒绝', () => {
+// 负例留证 2026-12-13：BUG-809——safeTarget 先 existsSync 再 lstat，悬空 symlink 走快路径放行；
+// 红配方：恢复 `if (!existsSync(target)) return null` → 本轮悬空 symlink 断言转绿。
+test('路径安全：相对 cwd / symlink / 目录 / 无 cwd 拒绝；悬空 symlink 必拒（BUG-809）', () => {
   assert.equal(run(undefined, '').text, 'error no-workspace')
   assert.equal(run('relative/path', '').text, 'error unsafe cwd-relative')
 
@@ -130,6 +132,14 @@ test('路径安全：相对 cwd / symlink / 目录 / 无 cwd 拒绝', () => {
   const dirCwd = workspace()
   mkdirSync(join(dirCwd, DEFAULTS_FILE))
   assert.equal(run(dirCwd, '').text, 'error unsafe directory')
+
+  // BUG-809：悬空 symlink 的 existsSync=false，旧快路径直接放行；现在 lstat 先行必须拒绝。
+  const dangling = workspace()
+  symlinkSync(join(workspace(), 'missing-outside.json'), join(dangling, DEFAULTS_FILE))
+  for (const command of ['show', 'set {"patch":{"effort":"standard"}}', 'unset effort revision=0', 'clear']) {
+    assert.equal(run(dangling, command).text, 'error unsafe symlink', `悬空 symlink 必须拒绝：${command}`)
+  }
+  assert.equal(existsSync(join(dangling, DEFAULTS_FILE)), false, '悬空 symlink 的 existsSync 为 false，不得据此放行')
 })
 
 test('坏文件不静默覆盖：set/show 报 invalid；clear 可修复', () => {

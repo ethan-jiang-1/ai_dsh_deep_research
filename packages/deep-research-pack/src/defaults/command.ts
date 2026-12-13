@@ -66,9 +66,15 @@ function cwdOf(input: RunDefaultsCommandInput): { cwd: string; target: string } 
 
 /** target 存在时拒绝 symlink / 目录 / 非普通文件 / hardlink / realpath 越界；读也走这里（防读穿到 workspace 外）。 */
 function safeTarget(target: string): CommandResultLike | null {
-  if (!existsSync(target)) return null
+  let info: ReturnType<typeof lstatSync>
   try {
-    const info = lstatSync(target)
+    info = lstatSync(target)
+  } catch (error) {
+    const code = typeof error === 'object' && error !== null && 'code' in error ? String(error.code) : ''
+    if (code === 'ENOENT') return null
+    return failure(`error io ${error instanceof Error ? error.message : String(error)}`)
+  }
+  try {
     if (info.isSymbolicLink()) return failure('error unsafe symlink')
     if (info.isDirectory()) return failure('error unsafe directory')
     if (!info.isFile()) return failure('error unsafe not-file')

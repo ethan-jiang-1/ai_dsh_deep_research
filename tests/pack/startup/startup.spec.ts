@@ -315,3 +315,54 @@ test('readSettings：允许带 UTF-8 BOM 前缀的 settings.json，不误判 cor
     cleanup(home)
   }
 })
+
+// 负例留证 2026-12-13：BUG-802——runStartup 对 env 覆盖无差别 writeSettings，临时试用会覆写持久
+// workspace/sessionId；resolveDshHome/resolveStartupWorkspace 未展开 `~/`。红配方：恢复无条件写 + 去
+// expandHomePath → 下方 saved 与 tilde 断言红。
+test('BUG-802：env 临时覆盖其他工作区不覆写持久设置；~/ 正确展开', async () => {
+  const home = temp()
+  const savedWs = temp()
+  const overrideWs = temp()
+  try {
+    mkdirSync(join(home, 'deep-research'), { recursive: true })
+    const settingsFile = join(home, 'deep-research', 'settings.json')
+    const saved = `${JSON.stringify({ schemaVersion: 2, workspace: savedWs, sessionId: 'sess-persistent' }, null, 2)}\n`
+    writeFileSync(settingsFile, saved)
+    const { ctx, sessions } = fakeContext({ withSessions: true })
+    await withEnv(workspaceEnv(overrideWs, home), () => runStartup(ctx, new AbortController().signal))
+    assert.deepEqual(sessions, [{ cwd: overrideWs, agentPreset: 'lead' }])
+    assert.equal(readFileSync(settingsFile, 'utf8'), saved, '临时 env 工作区不得覆写持久设置')
+
+    const { resolveDshHome, resolveStartupWorkspace } = await import('../../../packages/deep-research-pack/src/startup/settings.ts')
+    const fakeHome = temp()
+    try {
+      assert.equal(resolveDshHome({ HOME: fakeHome, DSH_HOME: '~/.dsh-custom' }), join(fakeHome, '.dsh-custom'))
+      const resolved = resolveStartupWorkspace({ HOME: fakeHome, DEEP_RESEARCH_WORKSPACE: '~/my-ws' }, { home: fakeHome, dshHome: fakeHome })
+      assert.equal(resolved?.path, join(fakeHome, 'my-ws'))
+    } finally { cleanup(fakeHome) }
+  } finally {
+    cleanup(home); cleanup(savedWs); cleanup(overrideWs)
+  }
+})
+
+test('BUG-802 负控：env 指向同一工作区仍可更新 sessionId；首次运行仍落盘', async () => {
+  const home = temp()
+  const ws = temp()
+  try {
+    mkdirSync(join(home, 'deep-research'), { recursive: true })
+    writeFileSync(join(home, 'deep-research', 'settings.json'),
+      JSON.stringify({ schemaVersion: 2, workspace: ws, sessionId: 'old' }))
+    const same = fakeContext({ withSessions: true })
+    await withEnv(workspaceEnv(ws, home), () => runStartup(same.ctx, new AbortController().signal))
+    assert.deepEqual(same.sessions, [{ cwd: ws, agentPreset: 'lead', sessionId: 'old' }])
+    assert.equal(readSavedSettings(home).sessionId, 'session-test', '同一工作区允许更新 sessionId')
+
+    const freshHome = temp()
+    const freshWs = temp()
+    try {
+      const fresh = fakeContext({ withSessions: true })
+      await withEnv(workspaceEnv(freshWs, freshHome), () => runStartup(fresh.ctx, new AbortController().signal))
+      assert.equal(readSavedSettings(freshHome).workspace, freshWs, '首次 env 运行仍应落盘')
+    } finally { cleanup(freshHome); cleanup(freshWs) }
+  } finally { cleanup(home); cleanup(ws) }
+})
