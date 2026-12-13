@@ -11,7 +11,26 @@
 
 ## 活跃列表
 
-（无活跃卡。2026-12-09 的 BUG-772 已于当日修复归档到 [fixed 池](../_archived/fixed_bugs/README.md)。）
+| 卡号 | 级别 | 面 | 一句话摘要 | 状态 |
+|---|---|---|---|---|
+| [BUG-773](BUG-773-apply-patch-leading-whitespace-bypasses-guards.md) | P0 | `guards` | `apply_patch` 首行空白绕过 `extractApplyPatchTargets` 正则，使全部三项单调写守卫失效 | 排查中 |
+| [BUG-774](BUG-774-apply-patch-omitted-from-write-tools-and-post-execute.md) | P1 | `pack lib` + `guards` | `WRITE_TOOLS` 与 `post-execute` 漏掉 `apply_patch`，致绑定、BUG-771 重跑标识、里程碑与写后自愈全盲 | 排查中 |
+| [BUG-775](BUG-775-workspace-config-guards-miss-nonlead-and-defaults.md) | P1 | `guards` | 非 Lead 预设可裸写 `method-library.md`，且全预设可绕过 `/research-defaults` 裸写 `research-defaults.json` | 排查中 |
+| [BUG-776](BUG-776-relative-path-guard-bypass-when-cwd-inside-bundle.md) | P1 | `guards` | `cwd` 切入 `drt_<slug>/` 内后 `critic` 与 `method-editor` 相对路径写守卫失效放行 | 排查中 |
+| [BUG-777](BUG-777-three-digit-bug-regex-breaks-bug-1000-pairing-and-liveness.md) | P1 | `checks/repo` | `staged-change-pairing` 与 `backlog-liveness` 硬编码三位 `BUG-\d{3}`，失效跳过且截断碰撞 `BUG-1000+` | 排查中 |
+| [BUG-778](BUG-778-pruned-bug-pointer-ignores-slug.md) | P1 | `checks/repo` | `isPrunedArchivePath` 只核编号区间忽略 slug，伪造/拼错冷归档指针可过 L0 `verify` | 排查中 |
+| [BUG-779](BUG-779-goal-a-quick-factual-readback-fails-silent-zone-audit.md) | P1 | `preset` + `run-gates` | Goal A 要求 `quick_factual` 派工前输出 3 行可见回读，必触发 `silent-zone-audit` 报 `MAJOR` (exit 1) | 排查中 |
+| [BUG-780](BUG-780-method-library-readback-runs-after-commit-no-rollback-and-cf-mismatch.md) | P1 | `host plugin` | `method-library-tool` 解锁写盘后才回读且未剥 `\p{Cf}`，报 `[ML_READBACK_MISMATCH]` 却已持久落盘（含 UTC 日期） | 排查中 |
+| [BUG-781](BUG-781-defaults-store-stale-after-lead-method-library-mutation.md) | P1 | `client` | Lead 调 `lead_method_library_*` 修改方法默认后 `defaultsStore` 无事件刷新，按钮与基线卡滞后 | 排查中 |
+| [BUG-782](BUG-782-official-method-guide-demo-heading-violates-library-syntax.md) | P1 | `preset` + `pack lib` | 官方 `method-library-guide.md` 与 `DEMO_ENTRY` 使用 `投研尽调（示范）` 含全角括号，被编解码误拆并拒写 | 排查中 |
+| [BUG-783](BUG-783-method-library-tool-lead-mode-deadlocks-without-session-projections.md) | P1 | `host plugin` | `method-library-tool` 在 `mode='lead'` 强依赖 `sessionProjections`，无该服务时静默不挂载并与裸写守卫死锁 | 排查中 |
+| [BUG-784](BUG-784-research-defaults-prompt-leaks-lead-hitl1-to-all-presets.md) | P1 | `host plugin` | `research:defaults` prompt 段未按 preset 过滤，向 `method-editor` 与全部子代理注入 Lead HITL1 指令 | 排查中 |
+| [BUG-785](BUG-785-defaults-context-conflict-silence-corrupt-drop-and-stale-cache.md) | P1 | `host plugin` | `defaults/context` 存在多默认冲突静默猜首项、坏 JSON 丢库默认及缓存键缺 `ino` 三重事实漂移 | 排查中 |
+| [BUG-786](BUG-786-protocol-audit-skips-method-library-check-when-sha256-is-null.md) | P1 | `checks/run-gates` | Goal A 令 Lead 写 `library_fields_sha256: null`，而 `protocol-audit` 遇 `null` 整段跳过方法库核对 | 排查中 |
+| [BUG-787](BUG-787-lead-method-library-tools-missing-client-toolview-and-i18n.md) | P1 | `client` + `host` | `lead_method_library_*` 缺 `tool.call.toolview` 卡片注册且 `presentCall` 硬编码中文漏入英文 UI | 排查中 |
+| [BUG-788](BUG-788-browser-entries-exit-1-instead-of-2-when-chromium-missing.md) | P1 | `checks/smoke` | 缺失 Chromium 时 `cockpit-locale` 与 `client-load` 退出 `1`（误报 FAIL）而非前置缺席契约 `2` | 排查中 |
+
+（2026-12-13 第六轮探索批：`BUG-773`–`BUG-788` 共 16 张 P0/P1；聚焦 Goal A / Goal B / `guards` / `defaults` / `method-library-tool` / `run-gates` / `_backlog` 代谢与入口契约。）
 
 （2026-12-09 第五轮探索批：`BUG-727`–`BUG-767` 共 41 张；**40 张 P0/P1 全部修复归档**；`BUG-748` P2 证据不足挂起，不计入 P1 目标。）
 
