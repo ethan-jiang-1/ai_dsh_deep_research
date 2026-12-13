@@ -97,6 +97,16 @@ const isAgentActivity = (event: unknown): boolean => {
   return typeof type === 'string' && ACTIVITY_TYPES.has(type)
 }
 
+const INTERRUPTED_TURN_REASONS = new Set(['interrupted', 'aborted', 'cancelled', 'canceled'])
+
+/** `turn/end` 是否以中断/取消收口（无嵌字 error 也算未成功；BUG-803）。 */
+function isInterruptedTurnEnd(event: unknown): boolean {
+  const data = asRecord(asRecord(event)?.data)
+  const reason = asRecord(data?.reason)
+  const kind = typeof reason?.type === 'string' ? reason.type : typeof reason?.kind === 'string' ? reason.kind : ''
+  return kind.trim() !== '' && INTERRUPTED_TURN_REASONS.has(kind.trim().toLowerCase())
+}
+
 export function runHealthOf(events: readonly unknown[], { now = Date.now(), stallMs = DEFAULT_STALL_MS } = {}): RunHealth {
   let lastActivityAt: number | null = null
   let lastTurnError: string | null = null
@@ -113,7 +123,13 @@ export function runHealthOf(events: readonly unknown[], { now = Date.now(), stal
     const failure = failureOf(event)
     if (type === 'turn/end') {
       turnOpen = false
-      if (failure === null) lastTurnError = null
+      if (failure === null) {
+        // 中断/取消不是成功收口：保留本回合已记录的 retry/工具失败，至少标出中断（BUG-803）。
+        lastTurnError = isInterruptedTurnEnd(event) ? (lastTurnError ?? 'turn interrupted') : null
+      } else {
+        lastTurnError = failure
+      }
+      continue
     }
     if (failure !== null) lastTurnError = failure
   }

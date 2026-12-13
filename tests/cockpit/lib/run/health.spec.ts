@@ -299,3 +299,30 @@ test('BUG-599 / V4 runHealthOf：识别原生 V4 role=tool 与历史嵌套 tool-
   assert.equal(h4.lastTurnError, 'legacy nested isError without data.error', '历史 V1/V3 嵌套 tool-result.isError=true 向后兼容')
   assert.equal(h4.stalled, true)
 })
+
+// 负例留证 2026-12-13：BUG-803——llm/retry 失败后跟无嵌字 error 的 `turn/end reason=interrupted`，
+// 旧实现把「无 error」当成功收口清空 lastTurnError；静默超阈值也不告警。
+// 红配方：删掉 isInterruptedTurnEnd 分支（turn/end 一律清空）→ 本例 lastTurnError/stalled 转 null/false。
+test('BUG-803：retry 失败 + interrupted turn/end 保留错误并进入 stalled；正常 completed 仍清空', () => {
+  const interrupted = runHealthOf([
+    canonicalTurnStart({ seq: 1, time: T - DEFAULT_STALL_MS - 60_000, turn: 1 }),
+    canonicalLlmRetry({ seq: 2, time: T - DEFAULT_STALL_MS - 30_000, turn: 1, step: 1, message: '429 rate limit', code: 'RATE_LIMIT' }),
+    event('turn/end', T - DEFAULT_STALL_MS - 10_000, { turn: 1, reason: { type: 'interrupted' } }),
+  ], { now: T })
+  assert.equal(interrupted.lastTurnError, '429 rate limit')
+  assert.equal(interrupted.stalled, true)
+
+  const noPrior = runHealthOf([
+    event('turn/start', T - DEFAULT_STALL_MS - 60_000, { turn: 1 }),
+    event('turn/end', T - DEFAULT_STALL_MS - 30_000, { turn: 1, reason: { kind: 'aborted' } }),
+  ], { now: T })
+  assert.equal(noPrior.lastTurnError, 'turn interrupted')
+  assert.equal(noPrior.stalled, true)
+
+  const completed = runHealthOf([
+    event('llm/retry', T - DEFAULT_STALL_MS - 60_000, { failure: { message: 'OLD' } }),
+    event('turn/end', T - DEFAULT_STALL_MS - 30_000, { turn: 1, reason: { kind: 'completed' } }),
+  ], { now: T })
+  assert.equal(completed.lastTurnError, null, '正常 completed 收口仍应清空旧错误')
+  assert.equal(completed.stalled, false)
+})

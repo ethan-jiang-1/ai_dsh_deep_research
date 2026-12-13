@@ -1,12 +1,12 @@
 ---
-status: 排查中
+status: 已修
 severity: P1
 opened: 2026-12-13
 ---
 
 # BUG-804：跨 bundle 多文件 `apply_patch` 对已交付 `drt_demo` 误判 `reopenedAt` 并丢弃第二 bundle 绑定，且 `patch-targets` 前导空白剪枝与 DSH `parsePatch` 不一致
 
-> 严重级别：P1｜发现：2026-12-13｜状态：排查中
+> 严重级别：P1｜发现：2026-12-13｜状态：已修（2026-12-13；用户 2026-12-13 直派系统性修复；去向：implemented — 批 Note [2026-12-13-run-projection-v4-wire-and-attribution](../../../notes/implemented/bug-fix/2026-12-13-run-projection-v4-wire-and-attribution.md)）
 
 ## 症状
 `BUG-774` 将多文件写工具 `apply_patch` 纳入研究投影后，`packages/deep-research-pack/src/lib/events/research-projection.ts`（L214–L236）与 `journal-wire.ts`（L119–L134）仍按「单路径单 slug」假设消费 `apply_patch`，并与 `patch-targets.ts` 的路径剪枝一起暴露出两处语义错配：
@@ -18,8 +18,8 @@ opened: 2026-12-13
 - 表面 / 边界：pack lib (`research-projection.ts`, `journal-wire.ts`, `patch-targets.ts`) / DSH `parsePatch` 与状态投影实测边界（`node --import tsx/esm`）
 - DSH 不变量：projections truth & wire parity（按目标归属逐路径判定 `reopenedAt`，并与 DSH `parsePatch` 真实路径保持一致）
 - 触及面：none — 局部修复
-- 授权：自授权（P1 修理型修复）
-- 批：none
+- 授权：用户 2026-12-13 直派系统性修复（本轮 goal；P0 与门禁触面一并放行）
+- 批：W8 — 批 Note：[2026-12-13-run-projection-v4-wire-and-attribution](../../../notes/implemented/bug-fix/2026-12-13-run-projection-v4-wire-and-attribution.md)
 
 ## 复现
 复现状态：稳定 — 跨 bundle `apply_patch`（`drt_demo/journal.md` + `drt_other/findings.md`）稳定使 `drt_demo` 投影产生 `reopenedAt: 300`；`parsePatch` 返回 `' drt_demo/final/brief.json'` 而 `extractApplyPatchOps` 返回 `'drt_demo/final/brief.json'`
@@ -67,4 +67,15 @@ DSH 不变量：多目标补丁投影必须按 path 逐条归因到各自 `drt_<
 - 负控/互补态：单 bundle 正常记账更新 `drt_demo/journal.md` 维持 `reopenedAt === null`。
 
 ## 修复关联
-待排查确认并按 P1 修理路径安排修复。
+修复已进树（W8 批）：`research-projection` 按当前 bundle 过滤实质写；`patch-targets` 头部路径与 `parsePatch` 保留前导空格一致。去向：implemented — 批 Note [2026-12-13-run-projection-v4-wire-and-attribution](../../../notes/implemented/bug-fix/2026-12-13-run-projection-v4-wire-and-attribution.md)。
+
+## 修复落地（2026-12-13）
+
+```json fix-evidence
+{
+  "changes": ["packages/deep-research-pack/src/lib/events/research-projection.ts", "packages/deep-research-pack/src/lib/events/patch-targets.ts", "tests/cockpit/lib/events/research-projection.spec.ts", "tests/vendor/patch-targets-parity.vendor.spec.ts", "tests/fixtures/guard-ledger/ledger.json"],
+  "red": { "command": "node_modules/.bin/vitest run --project spec tests/cockpit/lib/events/research-projection.spec.ts -t 'BUG-804'；node_modules/.bin/vitest run --project vendor tests/vendor/patch-targets-parity.vendor.spec.ts（注入旧全局判定/trimUnicode）", "exit": 1 },
+  "green": { "command": "node_modules/.bin/vitest run --project spec tests/cockpit/lib/events/research-projection.spec.ts -t 'BUG-804'；node_modules/.bin/vitest run --project vendor tests/vendor/patch-targets-parity.vendor.spec.ts", "exit": 0 },
+  "guard": { "path": "tests/cockpit/lib/events/research-projection.spec.ts" }
+}
+```

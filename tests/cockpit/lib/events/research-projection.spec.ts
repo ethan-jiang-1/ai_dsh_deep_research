@@ -390,21 +390,22 @@ test('BUG-516 & BUG-527：resolveRunSessionMatch 排除 archivedIds，resolveSes
   assert.equal(resolveSessionDotState(null, false), 'idle')
 })
 
+const writeCall = (time: number, turn: number, path: string) => ({
+  type: 'tool/call',
+  time,
+  data: { turn, step: 1, callId: `w-${turn}-${time}`, name: 'write', arguments: JSON.stringify({ file_path: path }) },
+})
+const patchCall = (time: number, turn: number, input: string) => ({
+  type: 'tool/call',
+  time,
+  data: { turn, step: 1, callId: `ap-${turn}-${time}`, name: 'apply_patch', arguments: JSON.stringify({ input }) },
+})
+
 // 负例留证 2026-12-13：BUG-774——WRITE_TOOLS 漏掉 apply_patch 且 primaryPathOfToolArgs 不解析 patch.input，
 // 导致交付后模型按 DSH 推荐改用 apply_patch 修改 drt_<slug>/final.md 时 reopenedAt 永远为 null（BUG-771 回归）。
 // 红配方：从 journal-wire.WRITE_TOOLS 移除 apply_patch → 下方 reopened.reopenedAt 变 null。
 test('BUG-774 researchProjection：apply_patch（单文件/多文件/前导空白/Move to）在交付后更晚回合写入触发 reopenedAt，纯记账补丁不误触发', () => {
   const t = 1_800_000_000_000
-  const writeCall = (time: number, turn: number, path: string) => ({
-    type: 'tool/call',
-    time,
-    data: { turn, step: 1, callId: `w-${turn}-${time}`, name: 'write', arguments: JSON.stringify({ file_path: path }) },
-  })
-  const patchCall = (time: number, turn: number, input: string) => ({
-    type: 'tool/call',
-    time,
-    data: { turn, step: 1, callId: `ap-${turn}-${time}`, name: 'apply_patch', arguments: JSON.stringify({ input }) },
-  })
 
   // 纯 apply_patch 起手同样强绑定 writeSlug
   const initPatch = foldResearchRunEvents([
@@ -442,4 +443,48 @@ test('BUG-774 researchProjection：apply_patch（单文件/多文件/前导空�
     patchCall(t + 3, 4, '*** Begin Patch\n*** Update File: drt_ap_demo/run.md\n@@\n-a\n+b\n*** End Patch'),
   ])
   assert.equal(bookkeepingOnly.reopenedAt, null)
+})
+
+// 负例留证 2026-12-13：BUG-804——单次跨 bundle apply_patch（drt_demo/journal.md + drt_other/findings.md）
+// 旧实现用全量 toolWritePathsOf 判实质写、writeSlug 只取首个 slug，把其它 bundle 的 findings 算到
+// drt_demo 头上并误置 reopenedAt。红配方：恢复全局 hasSubstantiveWrite（不按 writeSlug 过滤）→ 本例红。
+test('BUG-804：跨 bundle apply_patch 不用其它 bundle 的实质写触发本 bundle 重开', () => {
+  const t = 1_800_000_000_000
+  const base = [
+    writeCall(t, 1, 'drt_demo/question.md'),
+    { type: 'deliverables/presented', time: t + 1, data: { turn: 2, callId: `p-${t + 1}`, files: [{ path: 'drt_demo/final/v1.md' }] } },
+  ]
+  const cross = foldResearchRunEvents([
+    ...base,
+    patchCall(t + 2, 3, [
+      '*** Begin Patch',
+      '*** Update File: drt_demo/journal.md',
+      '@@',
+      '-a',
+      '+b',
+      '*** Update File: drt_other/findings.md',
+      '@@',
+      '-x',
+      '+y',
+      '*** End Patch',
+    ].join('\n')),
+  ])
+  assert.equal(cross.reopenedAt, null, '其它 bundle 的 findings 不得把 drt_demo 标成重跑')
+
+  const same = foldResearchRunEvents([
+    ...base,
+    patchCall(t + 3, 4, [
+      '*** Begin Patch',
+      '*** Update File: drt_demo/journal.md',
+      '@@',
+      '-a',
+      '+b',
+      '*** Update File: drt_demo/findings.md',
+      '@@',
+      '-x',
+      '+y',
+      '*** End Patch',
+    ].join('\n')),
+  ])
+  assert.equal(same.reopenedAt, t + 3, '同一 bundle 的实质写仍应判重开')
 })

@@ -1,12 +1,12 @@
 ---
-status: 排查中
+status: 已修
 severity: P1
 opened: 2026-12-13
 ---
 
 # BUG-803：`health.ts` 在无显式 `.error` 的中断 `turn/end` 后清空 `lastTurnError`/`stalled`，且 `research-turn.ts` 漏认 DSH v4 `tool/result` 失败并在 `apply_patch` 删除时误发里程碑
 
-> 严重级别：P1｜发现：2026-12-13｜状态：排查中
+> 严重级别：P1｜发现：2026-12-13｜状态：已修（2026-12-13；用户 2026-12-13 直派系统性修复；去向：implemented — 批 Note [2026-12-13-run-projection-v4-wire-and-attribution](../../../notes/implemented/bug-fix/2026-12-13-run-projection-v4-wire-and-attribution.md)）
 
 ## 症状
 回合健康判据与对话流 Turn 里程碑投影对 DSH 运行态边界有两处同批失真：
@@ -20,8 +20,8 @@ opened: 2026-12-13
 - 表面 / 边界：pack lib (`lib/run/health.ts`) + client (`client/research-status/research-turn.ts`) / 纯投影状态折叠边界（`node --import tsx/esm`）
 - DSH 不变量：verify the world & wire parity（按 DSH v4 真实事件形状 `message.toolCallId`/`message.isError` 与 patch 操作类型区分成功写与删除）
 - 触及面：none — 局部修复
-- 授权：自授权（P1 修理型修复）
-- 批：none
+- 授权：用户 2026-12-13 直派系统性修复（本轮 goal；P0 与门禁触面一并放行）
+- 批：W8 — 批 Note：[2026-12-13-run-projection-v4-wire-and-attribution](../../../notes/implemented/bug-fix/2026-12-13-run-projection-v4-wire-and-attribution.md)
 
 ## 复现
 复现状态：稳定 — `runHealthOf` 清空错误并报 `stalled: false`；`researchTurnDefinition` 面对 DSH v4 `message.toolCallId + message.isError: true` 未撤回，面对 `*** Delete File: drt_demo/protocol.json` 照常发射 `protocol` 里程碑
@@ -71,4 +71,15 @@ DSH 不变量：wire 解码必须对齐 DSH v4 规范字段，失败与删除均
 - 负控/互补态：`llm/retry` 后出现正常 `turn/end`（如 `stop`/`complete`）仍清除旧 retry 错误；成功 `write`/`apply_patch`（`add`/`update`）`protocol.json`/`review.md` 正常展示里程碑。
 
 ## 修复关联
-待排查确认并按 P1 修理路径安排修复。
+修复已进树（W8 批）：`health` 区分 interrupted/aborted 收口，`research-turn` 认 v4 `message.toolCallId`/`isError` 并过滤 `apply_patch` delete。去向：implemented — 批 Note [2026-12-13-run-projection-v4-wire-and-attribution](../../../notes/implemented/bug-fix/2026-12-13-run-projection-v4-wire-and-attribution.md)。
+
+## 修复落地（2026-12-13）
+
+```json fix-evidence
+{
+  "changes": ["packages/deep-research-pack/src/lib/run/health.ts", "packages/deep-research-pack/src/client/research-status/research-turn.ts", "tests/cockpit/lib/run/health.spec.ts", "tests/cockpit/client/research-turn.spec.ts", "tests/fixtures/guard-ledger/ledger.json"],
+  "red": { "command": "node_modules/.bin/vitest run --project spec tests/cockpit/lib/run/health.spec.ts tests/cockpit/client/research-turn.spec.ts -t 'BUG-803'（注入旧成功收口与旧字段读取）", "exit": 1 },
+  "green": { "command": "node_modules/.bin/vitest run --project spec tests/cockpit/lib/run/health.spec.ts tests/cockpit/client/research-turn.spec.ts -t 'BUG-803'", "exit": 0 },
+  "guard": { "path": "tests/cockpit/lib/run/health.spec.ts" }
+}
+```

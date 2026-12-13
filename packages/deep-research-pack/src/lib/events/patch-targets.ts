@@ -89,17 +89,17 @@ function fallbackScanOps(patchText: string): ApplyPatchTargetOp[] {
     const trimmed = trimUnicode(rawLine)
     if (trimmed === '' || trimmed === BEGIN || trimmed === END) continue
     if (trimmed.startsWith(ADD)) {
-      const target = trimUnicode(trimmed.slice(ADD.length))
+      const target = trimEndUnicode(trimmed.slice(ADD.length))
       if (target !== '') ops.push({ kind: 'add', path: target, hasHunk: false, hunkNonEmpty: false, isEndOfFile: false })
     } else if (trimmed.startsWith(DELETE)) {
-      const target = trimUnicode(trimmed.slice(DELETE.length))
+      const target = trimEndUnicode(trimmed.slice(DELETE.length))
       if (target !== '') ops.push({ kind: 'delete', path: target, hasHunk: false, hunkNonEmpty: false, isEndOfFile: false })
     } else if (trimmed.startsWith(UPDATE)) {
-      const target = trimUnicode(trimmed.slice(UPDATE.length))
+      const target = trimEndUnicode(trimmed.slice(UPDATE.length))
       if (target !== '') ops.push({ kind: 'update', path: target, hasHunk: false, hunkNonEmpty: false, isEndOfFile: false })
     } else if (trimmed.startsWith(MOVE)) {
       const cur = ops.at(-1)
-      const dest = trimUnicode(trimmed.slice(MOVE.length))
+      const dest = trimEndUnicode(trimmed.slice(MOVE.length))
       if (cur?.kind === 'update' && cur.moveTo === undefined && dest !== '') {
         cur.moveTo = dest
       }
@@ -216,8 +216,8 @@ export function extractApplyPatchOps(patchText: unknown): ApplyPatchTargetOp[] {
     .filter(op => op.path.trim() !== '')
     .map(({ kind, path, moveTo }) => (
       moveTo !== undefined && moveTo.trim() !== ''
-        ? { kind, path: trimUnicode(path), moveTo: trimUnicode(moveTo) }
-        : { kind, path: trimUnicode(path) }
+        ? { kind, path: trimEndUnicode(path), moveTo: trimEndUnicode(moveTo) }
+        : { kind, path: trimEndUnicode(path) }
     ))
 
   if (parseFailed) {
@@ -231,7 +231,7 @@ export function extractApplyPatchPaths(patchText: unknown): string[] {
   const seen = new Set<string>()
   const targets: string[] = []
   const push = (raw: string | undefined) => {
-    const trimmed = raw === undefined ? '' : trimUnicode(raw)
+    const trimmed = raw === undefined ? '' : trimEndUnicode(raw)
     if (trimmed !== '' && !seen.has(trimmed)) {
       seen.add(trimmed)
       targets.push(trimmed)

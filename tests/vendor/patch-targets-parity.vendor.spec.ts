@@ -23,7 +23,7 @@ function expectedPathsFromVendor(patch: string): string[] {
   const seen = new Set<string>()
   const out: string[] = []
   const push = (p: string | undefined) => {
-    const t = p?.trim() ?? ''
+    const t = p?.trimEnd() ?? ''
     if (t !== '' && !seen.has(t)) {
       seen.add(t)
       out.push(t)
@@ -42,6 +42,8 @@ test('BUG-773 vendor 差分：extractApplyPatchOps / Paths 与 DSH parsePatch �
     '\n \t*** Begin Patch\r\n\t*** Add File: drt_demo/evidence/e1.md\r\n+line1\r\n*** End Patch\r\n',
     "<<'EOF'\r\n*** Begin Patch\r\n\u3000*** Update File: drt_demo/notes.md\r\n*** Move to: drt_demo/final.md\r\n@@\r\n-a\r\n+b\r\n*** End Patch\r\nEOF",
     '<<EOF\n*** Begin Patch\n*** Delete File: drt_demo/obsolete.md\n*** End Patch\nEOF',
+    // BUG-804：冒号后两个空格 → parsePatch 保留前导空格；pack 也必须保留（不再 trimUnicode 掉）。
+    '*** Begin Patch\n*** Update File:  drt_demo/final/brief.json\n@@\n-a\n+b\n*** End Patch',
     [
       '*** Begin Patch',
       '*** Update File: drt_demo/review.md',

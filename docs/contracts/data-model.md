@@ -40,6 +40,8 @@ dev 实例 = `research-workspace/`。角色与审计不得把它们当研究事�
 
 ## 恢复优先级
 
+run 观察投影（`health` / `research-turn` / `research-projection`）必须按 DSH v4 canonical 字段解码（`turn/end.reason`、`message.toolCallId`/`message.isError`），并按路径所属 `drt_<slug>` 归因；`apply_patch` 目标与 vendor `parsePatch` 逐字对齐（含额外前导空格）。决定理由 = [run 投影 wire/归属 Note](../../notes/implemented/bug-fix/2026-12-13-run-projection-v4-wire-and-attribution.md)。
+
 断点续跑只认 run bundle 的文件事实：重跑 [run-driver](../../tools/channel/run-driver.ts)（内部调 boot-run）→ 新开 lead 会话 → "继续 <slug>"——lead 只凭 bundle 重建上下文，不依赖聊天记忆。session log 佐证执行事件，但不充当研究事实；观察面与任务板不参与恢复判定（操作步骤 = [Run 指南 §5](../guides/run-ops.md)）。
 
 ## 交付判定

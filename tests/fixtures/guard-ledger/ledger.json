@@ -5218,6 +5218,22 @@
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "恢复空串 includes/只比 facts.preset/final-missing 只 warning → BUG-808 用例红"
+    },
+    {
+      "id": "BUG-803",
+      "mechanism": "health 对 interrupted/aborted turn/end 保留既有错误（无则记 turn interrupted）；research-turn 读 v4 message.toolCallId/isError，并过滤 apply_patch delete 里程碑",
+      "guard": "tests/cockpit/lib/run/health.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "删掉 interrupted 收口分支或 message.toolCallId/isError 读取 → BUG-803 health/research-turn 用例红"
+    },
+    {
+      "id": "BUG-804",
+      "mechanism": "research-projection 只把属于当前 writeSlug 的 drt_<slug>/ 实质写算作 reopened；patch-targets 头部路径只 trimEnd、保留与 parsePatch 一致的前导空格",
+      "guard": "tests/cockpit/lib/events/research-projection.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "恢复全量 hasSubstantiveWrite 或 trimUnicode → BUG-804 投影/vendor parity 用例红"
     }
   ]
 }

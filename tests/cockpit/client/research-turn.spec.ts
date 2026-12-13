@@ -356,3 +356,44 @@ test('BUG-774 researchTurnDefinition：单次多文件 apply_patch 同时修改 
     ],
   )
 })
+
+// 负例留证 2026-12-13：BUG-803——DSH v4 tool/result 把 callId/isError 放在 message.toolCallId /
+// message.isError，旧实现只读 data.callId/source.callId 与块级 isError，失败写入不回撤；同时
+// apply_patch `*** Delete File:` 被 toolWritePathsOf 算成产物写，删除 protocol.json 反而点亮里程碑。
+// 红配方：去掉 message.toolCallId/isError 读取或恢复全量 toolWritePathsOf → 下例三断言红。
+test('BUG-803：v4 message.toolCallId/isError 撤回里程碑；apply_patch Delete 不发射里程碑', () => {
+  const startTurn = asEvent({ type: 'turn/start', seq: 1, data: { turn: 2 } })
+  let state = researchTurnDefinition.start(stubAs<StartCtx>({}), stubAs<StartMatch>({ event: startTurn, role: 'start', location: sessionLoc }), emptyReader)
+
+  const protocolCall = asEvent({ type: 'tool/call', seq: 2, data: { turn: 2, callId: 'c1', name: 'write', arguments: { file_path: 'drt_x/protocol.json' } } })
+  state = researchTurnDefinition.update(stubAs<UpdateCtx>({ state }), stubAs<UpdateMatch>({ event: protocolCall, role: 'update', location: sessionLoc }))
+  const v4Fail = asEvent({
+    type: 'tool/result',
+    seq: 3,
+    data: { turn: 2, step: 1, message: { id: 'm1', toolCallId: 'c1', isError: true, content: [{ type: 'text', text: 'Permission denied' }] } },
+  })
+  state = researchTurnDefinition.update(stubAs<UpdateCtx>({ state }), stubAs<UpdateMatch>({ event: v4Fail, role: 'update', location: sessionLoc }))
+  let data = researchTurnDefinition.buildLocationData!(stubAs<BuildCtx>({ state }), 'turn', null)
+  assert.ok(data !== null && data.key === 'deep-research-milestone')
+  assert.deepEqual(data.value.milestones, [], 'v4 失败回执必须撤回对应里程碑')
+
+  const deleteCall = asEvent({
+    type: 'tool/call',
+    seq: 4,
+    data: { turn: 2, callId: 'c2', name: 'apply_patch', arguments: { input: '*** Begin Patch\n*** Delete File: drt_x/protocol.json\n*** End Patch' } },
+  })
+  state = researchTurnDefinition.update(stubAs<UpdateCtx>({ state }), stubAs<UpdateMatch>({ event: deleteCall, role: 'update', location: sessionLoc }))
+  data = researchTurnDefinition.buildLocationData!(stubAs<BuildCtx>({ state }), 'turn', null)
+  assert.ok(data !== null && data.key === 'deep-research-milestone')
+  assert.deepEqual(data.value.milestones, [], 'Delete File 不是产物里程碑')
+
+  const moveCall = asEvent({
+    type: 'tool/call',
+    seq: 5,
+    data: { turn: 2, callId: 'c3', name: 'apply_patch', arguments: { input: '*** Begin Patch\n*** Update File: drt_x/old-review.md\n*** Move to: drt_x/review.md\n@@\n-a\n+b\n*** End Patch' } },
+  })
+  state = researchTurnDefinition.update(stubAs<UpdateCtx>({ state }), stubAs<UpdateMatch>({ event: moveCall, role: 'update', location: sessionLoc }))
+  data = researchTurnDefinition.buildLocationData!(stubAs<BuildCtx>({ state }), 'turn', null)
+  assert.ok(data !== null && data.key === 'deep-research-milestone')
+  assert.deepEqual(data.value.milestones.map(m => [m.kind, m.path]), [['review', 'drt_x/review.md']], 'Move to 目标仍发射里程碑')
+})

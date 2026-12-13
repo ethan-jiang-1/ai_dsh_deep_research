@@ -7,7 +7,8 @@
 import type {
   ConversationNodeDefinition, TurnLocation,
 } from '@deepseek-ai/dsh-client-ui-conversation/client'
-import { toolWritePathsOf, WRITE_TOOLS } from '../../lib/events/journal-wire.ts'
+import { argsObjectOf, toolWritePathsOf, WRITE_TOOLS } from '../../lib/events/journal-wire.ts'
+import { extractApplyPatchOps } from '../../lib/events/patch-targets.ts'
 import { finalPathOf } from '../../lib/run/final-target.ts'
 import { asRecord } from '../../lib/shared/text-fold.ts'
 import { isBundleTopLevelFile } from '../../lib/run/run-context.ts'
@@ -81,8 +82,12 @@ function toolResultOutcomeOf(data: unknown): { readonly callId: string | null; r
     ? d.callId
     : typeof source?.callId === 'string' && source.callId !== ''
       ? source.callId
-      : null
-  let failed = d.isError === true || (d.error !== undefined && d.error !== null)
+      : typeof message?.toolCallId === 'string' && message.toolCallId !== ''
+        ? message.toolCallId
+        : null
+  let failed = d.isError === true
+    || message?.isError === true
+    || (d.error !== undefined && d.error !== null)
   const blocks = Array.isArray(message?.content) ? message.content : []
   for (const block of blocks) {
     const b = asRecord(block)
@@ -93,6 +98,16 @@ function toolResultOutcomeOf(data: unknown): { readonly callId: string | null; r
     if (b.isError === true) failed = true
   }
   return { callId, failed }
+}
+
+/** 里程碑只认产物写：apply_patch 的 Delete File 不是产物，只保留 add/update 目标（含 Move to）。 */
+function milestoneWritePathsOf(name: string, argsRaw: unknown): readonly string[] {
+  if (name !== 'apply_patch') return toolWritePathsOf(name, argsRaw)
+  const args = argsObjectOf(argsRaw)
+  const patch = typeof args?.input === 'string' ? args.input : typeof args?.patch === 'string' ? args.patch : ''
+  return extractApplyPatchOps(patch)
+    .filter(op => op.kind !== 'delete')
+    .map(op => op.moveTo ?? op.path)
 }
 
 /** 从 Turn 结尾提取里程碑列表（若同回合原生 ui-deliverables 已渲染终稿交付卡，则对 delivered 行去重）。 */
@@ -141,7 +156,7 @@ export const researchTurnDefinition: ConversationNodeDefinition<ResearchTurnStat
     }
 
     if (rec.type === 'tool/call' && typeof data?.name === 'string' && WRITE_TOOLS.has(data.name)) {
-      const paths = toolWritePathsOf(data.name, data.arguments)
+      const paths = milestoneWritePathsOf(data.name, data.arguments)
       if (paths.length === 0) return context.state
       const callId = typeof data.callId === 'string' && data.callId !== '' ? data.callId : undefined
       if (callId !== undefined && prevFailed.includes(callId)) return context.state

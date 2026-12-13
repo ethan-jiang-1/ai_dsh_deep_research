@@ -222,7 +222,18 @@ export function applyResearchRunEvent(
     // 新 present 才清空。回合号缺省（旧日志/合成事件）时保守不判重开，绝不伪造进行态。
     const callTurn = turnNumberOf(data)
     const writtenPaths = WRITE_TOOLS.has(name) ? toolWritePathsOf(name, args) : []
-    const hasSubstantiveWrite = writtenPaths.some(p => !BOOKKEEPING_WRITE_PATH_RE.test(p.replace(/\\/g, '/')))
+    // BUG-804：一次多文件 apply_patch 可同时触及多个 drt_<slug>；只有属于当前 writeSlug 的实质写
+    // 才能把本 bundle 标成 reopened。别的 bundle 的 findings 不得借道本 bundle 的重开判定。
+    const belongsToWriteSlug = (target: string, bundleSlug: string): boolean => {
+      const normalized = target.replaceAll('\\', '/')
+      const marker = `drt_${bundleSlug}/`
+      const at = normalized.indexOf(marker)
+      return at === 0 || (at > 0 && normalized[at - 1] === '/')
+    }
+    const hasSubstantiveWrite = writeSlug !== null && writtenPaths.some((p) => {
+      const normalized = p.replaceAll('\\', '/')
+      return belongsToWriteSlug(normalized, writeSlug) && !BOOKKEEPING_WRITE_PATH_RE.test(normalized)
+    })
     const reopenedEvidence = deliveredPath !== null
       && !switchedWriteSlug
       && writeSlug !== null
