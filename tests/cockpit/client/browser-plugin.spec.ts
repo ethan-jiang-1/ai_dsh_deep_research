@@ -39,7 +39,7 @@ import type { HeroResearchOptionsInjected } from '../../../packages/deep-researc
 import type { DefaultsButtonInjected } from '../../../packages/deep-research-pack/src/client/defaults/DefaultsButton.tsx'
 import {
   METHOD_COACH_CHAT, METHOD_COACH_PORTAL, METHOD_COACH_PORTAL_ID,
-  METHOD_LIBRARY_DEFAULT, METHOD_LIBRARY_REMOVE, METHOD_LIBRARY_TOOL,
+  METHOD_LIBRARY_TOOL_KEYS,
   RESEARCH_BRAND_MARK_SLOT, RESEARCH_BRAND_NAME_SLOT,
   RESEARCH_CMD_DEFAULTS, RESEARCH_CMD_HUB, RESEARCH_CMD_LENS, RESEARCH_CMD_METHOD,
   RESEARCH_DEFAULTS_BUTTON_ID, RESEARCH_DEFAULTS_SLOT,
@@ -479,7 +479,8 @@ test('browser-plugin ①：在真实 DSH SlotRegistry / LocaleRuntime / SidebarR
     .filter((k): k is string => k !== undefined)
     .sort(compareStrings)
   assert.deepEqual(toolviewKeys, [
-    METHOD_LIBRARY_DEFAULT, METHOD_LIBRARY_REMOVE, METHOD_LIBRARY_TOOL, ...RESEARCH_TOOL_KEYS,
+    ...METHOD_LIBRARY_TOOL_KEYS,
+    ...RESEARCH_TOOL_KEYS,
   ].sort(compareStrings))
 
   assert.equal(b.slots.entries(RESEARCH_USER_TEXT_NODE_SLOT).filter(e => e.options?.key === RESEARCH_USER_TEXT_NODE_KEY).length, 1)

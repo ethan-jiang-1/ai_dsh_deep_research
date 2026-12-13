@@ -16,6 +16,8 @@ import {
   type DefaultsExecute,
   type DefaultsStoreDeps,
 } from '../../../../packages/deep-research-pack/src/client/defaults/store.ts'
+import { watchMethodLibraryMutations } from '../../../../packages/deep-research-pack/src/client/defaults/watch-method-mutations.ts'
+import type { FollowTarget, JournalFrame } from '../../../../packages/deep-research-pack/src/client/contract/status-types.ts'
 import type { MethodLibraryReadResult } from '../../../../packages/deep-research-pack/src/lib/method-library/method-library-read.ts'
 
 const DEFAULTS = 'research-defaults.json'
@@ -298,4 +300,129 @@ test('并发 refresh 合并在飞读请求（防多组件同帧挂载互掐 abor
   while (resolvers.length > 0) resolvers.shift()?.()
   await Promise.all([staleRead, writePromise])
   assert.equal(store.getSnapshot(sid).value.effort, 'standard', '写后强制刷新必须拿到写入后的新值')
+})
+
+// 负例留证 2026-12-13：BUG-781——defaultsStore 未向外部写库通知暴露强制刷新、工作区跨会话联动与流式 tool/result 监听，
+// 导致 Lead 调用 lead_method_library_* 或 Method Editor UI 落盘后顶部 DefaultsButton 与面板徽章长期显示陈旧默认方法；
+// 红配方：去掉 refresh({ force: true })、cachedSessionIds() 或 watchMethodLibraryMutations → 本组断言全红。
+test('BUG-781 defaultsStore 暴露 refresh({ force: true }) 与 cachedSessionIds()，支持外部强制刷新在飞与多会话名单', async () => {
+  let readSeq = 0
+  const pendingResolvers: Array<() => void> = []
+  let libContent: MethodLibraryReadResult = { kind: 'absent' }
+  const store = createDefaultsStore({
+    readText: async () => null,
+    listDir: async () => [],
+    readLibrary: () => new Promise((resolve) => {
+      const idx = ++readSeq
+      if (idx === 1) {
+        pendingResolvers.push(() => { resolve({ kind: 'absent' }) })
+        return
+      }
+      resolve(libContent)
+    }),
+    execute: async () => ({ ok: true, value: { result: { kind: 'success', text: 'ok revision=0' } } }),
+  })
+
+  const initialInFlight = store.refresh(S1)
+  libContent = { kind: 'ok', text: '## 默认新法（2026-12-13，对话）〔默认偏好〕\n- 找来源: a\n- 怎么核实: b\n- 报告怎么写: c\n- 不承诺: d\n' }
+  await store.refresh(S1, { force: true })
+  pendingResolvers.shift()?.()
+  await initialInFlight
+
+  assert.equal(store.getSnapshot(S1).methodDefault, '默认新法', 'force=true 必须穿透在飞刷新并落地最新默认方法')
+  assert.deepEqual(store.cachedSessionIds(), [S1], 'cachedSessionIds 必须列出已缓存会话')
+  await store.refresh(S2)
+  assert.deepEqual([...store.cachedSessionIds()].sort(), [S1, S2].sort())
+})
+
+test('BUG-781 watchMethodLibraryMutations：按 history/live tool/call + 非错 tool/result 刷新同工作区缓存会话，错误与历史帧不误触，dispose 退订', async () => {
+  const mutated: SessionId[] = []
+  let mountedSession: SessionId | undefined = S1
+  const listeners = new Set<() => void>()
+  const mounted = {
+    getSnapshot: () => mountedSession,
+    subscribe: (listener: () => void) => {
+      listeners.add(listener)
+      return () => { listeners.delete(listener) }
+    },
+  }
+  const queues = new Map<SessionId, {
+    push: (frame: JournalFrame) => void
+    signal?: AbortSignal
+  }>()
+  const follow = async function* (
+    target: FollowTarget,
+    signal: AbortSignal,
+  ): AsyncGenerator<JournalFrame> {
+    const sid = typeof target === 'string' ? target : target.sessionId
+    const buffer: JournalFrame[] = []
+    let wake: (() => void) | null = null
+    queues.set(sid, {
+      signal,
+      push: (frame) => { buffer.push(frame); wake?.(); wake = null },
+    })
+    while (!signal.aborted) {
+      if (buffer.length > 0) {
+        yield buffer.shift()!
+        continue
+      }
+      await new Promise<void>((resolve) => {
+        wake = resolve
+        signal.addEventListener('abort', () => { resolve() }, { once: true })
+      })
+    }
+  }
+
+  const dispose = watchMethodLibraryMutations({
+    follow,
+    mounted,
+    isObserverOnly: sid => sid === SessionId('sub-1'),
+    onMutated: (sid) => { mutated.push(sid) },
+  })
+  await flush()
+  const s1Queue = queues.get(S1)
+  assert.ok(s1Queue !== undefined)
+
+  // 1) history 里已完成的 tool/result 不得误触；但 history 里未结算的 method_library_* tool/call 须进映射
+  s1Queue.push({
+    kind: 'history',
+    events: [
+      { type: 'tool/call', data: { callId: 'hist-done', name: 'lead_method_library_save', turn: 1 } },
+      { type: 'tool/result', data: { message: { isError: false, source: { callId: 'hist-done' } } } },
+      { type: 'tool/call', data: { callId: 'hist-pending', name: 'lead_method_library_set_default', turn: 1 } },
+    ],
+  })
+  await flush()
+  assert.deepEqual(mutated, [], 'history 里的 tool/result 不得触发刷新')
+
+  // 2) live tool/result 命中 history pending tool/call → 触发刷新
+  s1Queue.push({
+    kind: 'event',
+    event: { type: 'tool/result', data: { message: { isError: false, source: { callId: 'hist-pending' } } } },
+  })
+  await flush()
+  assert.deepEqual(mutated, [S1])
+
+  // 3) live tool/call + 失败 tool/result（isError / data.error）与无关工具（web_search）全部不触发
+  s1Queue.push({ kind: 'event', event: { type: 'tool/call', data: { callId: 'live-err', name: 'lead_method_library_save', turn: 2 } } })
+  s1Queue.push({ kind: 'event', event: { type: 'tool/result', data: { message: { isError: true, source: { callId: 'live-err' } } } } })
+  s1Queue.push({ kind: 'event', event: { type: 'tool/call', data: { callId: 'live-other', name: 'web_search', turn: 2 } } })
+  s1Queue.push({ kind: 'event', event: { type: 'tool/result', data: { message: { isError: false, source: { callId: 'live-other' } } } } })
+  await flush()
+  assert.deepEqual(mutated, [S1], '失败结果或非方法库工具不得触发 defaultsStore 刷新')
+
+  // 4) live method_library_remove 成功 + dispose 后停流不再触发
+  s1Queue.push({ kind: 'event', event: { type: 'tool/call', data: { callId: 'live-rm', name: 'method_library_remove', turn: 3 } } })
+  s1Queue.push({ kind: 'event', event: { type: 'tool/result', data: { message: { isError: false, source: { callId: 'live-rm' } } } } })
+  await flush()
+  assert.deepEqual(mutated, [S1, S1])
+
+  // observer-only 会话切屏不打开流
+  mountedSession = SessionId('sub-1')
+  for (const l of listeners) l()
+  await flush()
+  assert.equal(queues.get(SessionId('sub-1')), undefined)
+
+  dispose()
+  assert.equal(s1Queue.signal?.aborted, true, 'dispose 后必须中止当前 follow 流')
 })

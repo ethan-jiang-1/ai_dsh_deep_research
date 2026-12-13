@@ -5050,6 +5050,46 @@
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "退回单选 findDefaultMethod、fatal 早退跳过读库与无 ino/ctimeMs 的 stampOf → BUG-785 三项用例全红"
+    },
+    {
+      "id": "BUG-780",
+      "mechanism": "library-fold 导出 stripFormatChars 供 buildLeadEntry 统一剥除 provenance 的 \\p{Cf}、method-library-io.mutateMethodLibrary 在锁内执行 verify 并在失败时原子回滚到 before 或删去新建空文件、method-library-tool 使用本地日历 formatLocalYmd 并在 locked verify 内做全量回读（local-date-usage 同步扫 pack src）",
+      "guard": "tests/pack/contract/method-library-tool-defaults.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "去掉 stripFormatChars(provenance) 或去掉 mutateMethodLibrary 的锁内 verify 回滚或恢复 toISOString().slice(0, 10) → BUG-780 与 local-date-usage 用例红"
+    },
+    {
+      "id": "BUG-781",
+      "mechanism": "DefaultsStore 暴露 refresh(sid, { force }) 与 cachedSessionIds()，新增 watch-method-mutations.ts 监听在屏会话 live 非错 tool/result，MethodLibraryView/useOperationQueue verified 落盘回调 onLibraryMutated，apply.ts 统一按 workspace cwd 强刷同工作区缓存会话",
+      "guard": "tests/cockpit/client/defaults/defaults-store.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "去掉 refresh({ force: true })、cachedSessionIds()、watchMethodLibraryMutations 或 verified 回调 onLibraryMutated → BUG-781 两处用例红"
+    },
+    {
+      "id": "BUG-782",
+      "mechanism": "将 DEMO_ENTRY.name、method-library-guide.md 示范 heading 与 zh/en builtinDemoName 同源规范化为无括号写法「投研尽调-示范」/「Investment due diligence - example」，保持 parseMethodHeading 双括号严判不变",
+      "guard": "tests/cockpit/lib/method-library/library-fold.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "把 DEMO_ENTRY.name / guide 示范标题改回含中文全角括号「投研尽调（示范）」 → BUG-782 用例红"
+    },
+    {
+      "id": "BUG-783",
+      "mechanism": "method-library-tool 顶层 inject 收窄为 ['tools'] as const：mode=lead 立即挂载不阻塞；mode=method-editor 通过 ctx.inject(['tools', 'sessionProjections'], ...) 延迟绑定并在就绪后挂载与协同 dispose",
+      "guard": "tests/pack/contract/method-library-tool-hmr.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "把 method-library-tool 顶层 inject 恢复为 ['tools', 'sessionProjections'] → BUG-783 headless lead 用例红"
+    },
+    {
+      "id": "BUG-787",
+      "mechanism": "keys.ts 收口 METHOD_LIBRARY_TOOL_KEYS（UI 3 + Lead 3），apply.ts 全量注册 toolview，MethodLibraryToolCard 适配 lead_method_library_* 的 args.name 流式提取与 defaultAction=set 中英双语文案，method-library-tool presentCall 兜底标题改为英文",
+      "guard": "tests/cockpit/client/method-library/method-library-tool-card.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "把 MethodLibraryToolCard 退回仅认 method_library_* 或把 presentCall 改回中文 → BUG-787 用例红"
     }
   ]
 }

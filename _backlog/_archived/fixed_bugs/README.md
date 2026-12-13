@@ -6,8 +6,13 @@
 
 | Bug | 标题 | 修复 commit | 日期 |
 |---|---|---|---|
-| [BUG-785](BUG-785-defaults-context-conflict-silence-corrupt-drop-and-stale-cache.md) | `defaults/context` 多默认冲突显式警示、坏 JSON 保留库默认与 `ino`/`ctimeMs` 缓存 | （Wave 3 preset/默认） | 2026-12-13 |
-| [BUG-784](BUG-784-research-defaults-prompt-leaks-lead-hitl1-to-all-presets.md) | `host/assembly-preset.ts` 单源解析，`research:defaults` 仅注入 top-level `lead` | （Wave 3 preset/默认） | 2026-12-13 |
+| [BUG-787](BUG-787-lead-method-library-tools-missing-client-toolview-and-i18n.md) | `keys.ts`/`apply.ts`/`MethodLibraryToolCard` 接入 3 枚 Lead 工具卡 + 英文 `presentCall` | （Wave 4 方法库与视图） | 2026-12-13 |
+| [BUG-783](BUG-783-method-library-tool-lead-mode-deadlocks-without-session-projections.md) | `method-library-tool` 顶层 `inject` 收窄 `['tools']`，避免 headless `lead` 死锁 | （Wave 4 方法库与视图） | 2026-12-13 |
+| [BUG-782](BUG-782-official-method-guide-demo-heading-violates-library-syntax.md) | 示范方法名与 `method-library-guide.md` / locale 同源规范化为无括号名 | （Wave 4 方法库与视图） | 2026-12-13 |
+| [BUG-781](BUG-781-defaults-store-stale-after-lead-method-library-mutation.md) | `defaultsStore`、`watch-method-mutations.ts` 与 `MethodLibraryView` 写库联动刷新 | （Wave 4 方法库与视图） | 2026-12-13 |
+| [BUG-780](BUG-780-method-library-readback-runs-after-commit-no-rollback-and-cf-mismatch.md) | `mutateMethodLibrary` 锁内 `verify` 回滚、`provenance` `\p{Cf}` 剥除与本地日期 | （Wave 4 方法库与视图） | 2026-12-13 |
+| [BUG-785](BUG-785-defaults-context-conflict-silence-corrupt-drop-and-stale-cache.md) | `defaults/context` 多默认冲突显式警示、坏 JSON 保留库默认与 `ino`/`ctimeMs` 缓存 | `044e1ab9` | 2026-12-13 |
+| [BUG-784](BUG-784-research-defaults-prompt-leaks-lead-hitl1-to-all-presets.md) | `host/assembly-preset.ts` 单源解析，`research:defaults` 仅注入 top-level `lead` | `044e1ab9` | 2026-12-13 |
 | [BUG-776](BUG-776-relative-path-guard-bypass-when-cwd-inside-bundle.md) | `cwd` 切入 `drt_<slug>/` 后 Critic / Method Editor 相对路径结合 `cwd` 校验 | `487b2ce9` | 2026-12-13 |
 | [BUG-775](BUG-775-workspace-config-guards-miss-nonlead-and-defaults.md) | 全预设禁止裸写工作区根 `method-library.md` 与 `research-defaults.json` | `487b2ce9` | 2026-12-13 |
 | [BUG-774](BUG-774-apply-patch-omitted-from-write-tools-and-post-execute.md) | `WRITE_TOOLS`、`toolWritePathsOf` 与 `post-execute` 全链路纳入 `apply_patch` | `487b2ce9` | 2026-12-13 |

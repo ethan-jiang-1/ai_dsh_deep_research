@@ -713,3 +713,84 @@ test('BUG-598 MethodLibraryView：edit 模式下 coach 输出改名 method-draft
     rtl.cleanup()
   }
 })
+
+// 负例留证 2026-12-13：BUG-781——useOperationQueue 在 settlement === 'verified' 时未回调 onLibraryMutated，
+// 导致 Method Editor UI 设默认/保存/删除成功后 DefaultsButton/DefaultsPanel 仍显示旧默认方法。
+// 红配方：去掉 useOperationQueue verified 分支里的 onLibraryMutated?.(operation.sourceSessionId) → 本用例红。
+test('BUG-781 MethodLibraryView：verified 落盘结算调用 onLibraryMutated；失败退出绝不误调', async () => {
+  const rtl = await loadRtl()
+  const t = wrapTranslator(zh)
+  const eventSink: { emit: ((event: MethodLibraryCoachEvent) => void) | null } = { emit: null }
+  const mutatedSessions: SessionId[] = []
+  let libText = LIBRARY
+  let opCount = 0
+  const sentOps: Array<{ requestId?: string; opId?: string }> = []
+  const utils = rtl.render(createElement(MethodLibraryView, {
+    sessionId: SessionId('s-781'),
+    t,
+    readLibrary: async () => ({ kind: 'ok' as const, text: libText }),
+    readPreview: async () => ({ kind: 'absent' as const }),
+    listDir: async () => [],
+    ensureCoach: async () => ({ id: SessionId('coach-781'), reference: { ready: Promise.resolve(), release: () => {} } }),
+    watchCoach: async (_id, signal, onEvent, onReady) => {
+      eventSink.emit = onEvent
+      onReady()
+      await new Promise<void>((resolve) => { signal.addEventListener('abort', () => { resolve() }, { once: true }) })
+    },
+    sendCoach: async (_cid, envelope, requestId) => {
+      opCount += 1
+      const match = /"operationId":"([^"]+)"/.exec(envelope)
+      sentOps.push({ requestId, opId: match?.[1] })
+      return { ok: true }
+    },
+    onLibraryMutated: (sid: SessionId) => { mutatedSessions.push(sid) },
+  }))
+  try {
+    await rtl.waitFor(() => { if (!utils.container.textContent?.includes('Alpha')) throw new Error('wait') })
+    const alphaBtn = [...utils.container.querySelectorAll('button')].find(b => b.textContent?.includes('Alpha'))
+    assert.ok(alphaBtn !== undefined)
+    rtl.fireEvent.click(alphaBtn)
+    await rtl.waitFor(() => { if (buttonWithText(utils.container, t('setDefault')) === undefined) throw new Error('wait setDefault') })
+    const setDefaultBtn = buttonWithText(utils.container, t('setDefault'))
+    assert.ok(setDefaultBtn !== undefined)
+    rtl.fireEvent.click(setDefaultBtn)
+    await rtl.waitFor(() => { if (sentOps.length < 1 || eventSink.emit === null) throw new Error('wait op 1') })
+
+    const first = sentOps[0]!
+    // 1) tool failed → 不得调用 onLibraryMutated
+    await rtl.act(async () => {
+      assert.ok(eventSink.emit !== null && first.requestId !== undefined && first.opId !== undefined)
+      eventSink.emit({ kind: 'turn-start', turn: 1 })
+      eventSink.emit({ kind: 'user-rpc', requestId: first.requestId })
+      eventSink.emit({ kind: 'tool-call', turn: 1, callId: 'call-fail', name: 'method_library_set_default', args: { operationId: first.opId, action: 'set', name: 'Alpha' } })
+      eventSink.emit({ kind: 'tool-result', callId: 'call-fail', failed: true, result: undefined })
+    })
+    await flushUi(rtl.act)
+    assert.deepEqual(mutatedSessions, [], '失败操作不得误调 onLibraryMutated')
+
+    // 2) verified settlement → 调用 onLibraryMutated(SessionId('s-781'))
+    const retryBtn = buttonWithText(utils.container, t('setDefault'))
+    assert.ok(retryBtn !== undefined)
+    rtl.fireEvent.click(retryBtn)
+    await rtl.waitFor(() => { if (sentOps.length < 2) throw new Error('wait op 2') })
+    const second = sentOps[1]!
+    libText = '## Alpha（2026-11-23，用户）〔默认偏好〕\n- 找来源: a\n- 怎么核实: b\n- 报告怎么写: c\n- 不承诺: d\n'
+    await rtl.act(async () => {
+      assert.ok(eventSink.emit !== null && second.requestId !== undefined && second.opId !== undefined)
+      eventSink.emit({ kind: 'turn-start', turn: 2 })
+      eventSink.emit({ kind: 'user-rpc', requestId: second.requestId })
+      eventSink.emit({ kind: 'tool-call', turn: 2, callId: 'call-ok', name: 'method_library_set_default', args: { operationId: second.opId, action: 'set', name: 'Alpha' } })
+      eventSink.emit({
+        kind: 'tool-result',
+        callId: 'call-ok',
+        failed: false,
+        result: { operationId: second.opId, action: 'set', name: 'Alpha', changed: true, defaults: ['Alpha'] },
+      })
+    })
+    await flushUi(rtl.act)
+    assert.equal(opCount, 2)
+    assert.deepEqual(mutatedSessions, [SessionId('s-781')], 'verified 落盘结算必须通知 onLibraryMutated')
+  } finally {
+    rtl.cleanup()
+  }
+})

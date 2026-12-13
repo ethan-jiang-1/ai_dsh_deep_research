@@ -1,12 +1,12 @@
 ---
-status: 排查中
+status: 已修
 severity: P1
 opened: 2026-12-13
 ---
 
 # BUG-780：method-library-tool 在解锁落盘后才做回读核对且未剥 provenance 格式字符，报 ML_READBACK_MISMATCH 却已写坏磁盘（含 UTC 日期）
 
-> 严重级别：P1｜发现：2026-12-13｜状态：排查中
+> 严重级别：P1｜发现：2026-12-13｜状态：已修
 
 ## 症状
 
@@ -69,3 +69,30 @@ DSH 不变量：失败必须干净失败，不得返回错误却持久化脏数�
 1. 报告例：向 `lead_method_library_save` 传入含 `\u200B` 的 `provenance` 时规范化后正常成功写盘且回读一致；当任何场景真实触发 `[ML_READBACK_MISMATCH]` 或写入校验异常时，磁盘 `method-library.md` 保持修改前原状（不存在也不得新建空/半截文件）。
 2. 邻接变体：`provenance` 含 `\uFEFF` / `\u200D` / `\u00AD`、`executeSetDefault` / `executeRemoveEntry` 模拟 `writeLibraryFileAtomic` 前后异常，以及跨午夜（本地 `2026-12-14 00:30+08:00`）时日期取本地日。
 3. 负控：正常四字段与合法 `provenance` 在 `lead_method_library_save` 与 `method_library_upsert` 上行为与输出格式不变。
+
+## 修复落地
+
+```json fix-evidence
+{
+  "changes": [
+    "packages/deep-research-pack/src/lib/method-library/library-fold.ts",
+    "packages/deep-research-pack/src/method-library-io.ts",
+    "packages/deep-research-pack/src/method-library-tool.ts",
+    "tests/checks/shared/local-date-usage.test.ts",
+    "tests/pack/contract/method-library-tool-defaults.spec.ts",
+    "tests/fixtures/guard-ledger/ledger.json"
+  ],
+  "red": {
+    "command": "pnpm exec vitest run tests/pack/contract/method-library-tool-defaults.spec.ts tests/checks/shared/local-date-usage.test.ts",
+    "exit": 1,
+    "output": "BUG-416 method-library-tool.ts:274 UTC slice & BUG-780 Cf readback/rollback failure"
+  },
+  "green": {
+    "command": "pnpm exec vitest run tests/pack/contract/method-library-tool-defaults.spec.ts tests/checks/shared/local-date-usage.test.ts",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/pack/contract/method-library-tool-defaults.spec.ts"
+  }
+}
+```

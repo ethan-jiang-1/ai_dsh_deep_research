@@ -94,7 +94,7 @@ export const BASELINE_DISCIPLINES: readonly string[] = ['来源链', '逐字摘�
  *  逐字同钉（显示名一致性回归）；它不是按判型推荐的方法，故不进「内置打法」清单。
  *  内容来自外部逐条核实（来源清单由维护者文档承接）。 */
 export const DEMO_ENTRY: { readonly name: string; readonly sections: LibrarySections } = {
-  name: '投研尽调（示范）',
+  name: '投研尽调-示范',
   sections: {
     source: '一手件按渠道点名——A 股招股书看证监会《格式准则第57号》与交易所网站；港股看港交所《Guide for New Listing Applicants》（2023-11）与披露文件；美股看 SEC EDGAR 的 10-K／10-Q／8-K；主体与股东信息看国家企业信用信息公示系统（《企业信息公示暂行条例》第六条）。注意：工商年报里资产总额、营业收入等由企业选择是否公示，不能当财务底稿。',
     verify: '交叉印证——三表勾稽；余额类做第三方函证（书面、由第三方直复）；关键结论至少两条独立来源。集中度必查：对关键客户/供应商的依赖（美股 Reg S-K Item 101(c)(1)(i)、101(h)(4)(vi)；港股《Guide》3.7 要求前五大客户/供应商的身份、占比与集中度与对手方风险）。心态 = 职业怀疑（ISA (UK) 200）；本工具纪律——先列红旗与 kill criteria 再找亮点，不得只挑有利项（Item 10(b)(2)(i)）。',

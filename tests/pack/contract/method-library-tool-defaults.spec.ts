@@ -11,7 +11,7 @@
 // 红配方：把 execute 里的 `requestedName`/`target` 改回模块级 `name` → 本文件红。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Context } from '../../../vendor/dsh/vendor/cordis/src/index.ts'
@@ -21,6 +21,7 @@ import type { SessionHeader } from '../../../vendor/dsh/packages/core/session/sr
 import type { Agent } from '../../../vendor/dsh/packages/core/agent/src/index.ts'
 import { ToolCallId } from '../../../vendor/dsh/packages/llm/llm/src/index.ts'
 import { apply } from '../../../packages/deep-research-pack/src/method-library-tool.ts'
+import { mutateMethodLibrary } from '../../../packages/deep-research-pack/src/method-library-io.ts'
 import { foldLibrary } from '../../../packages/deep-research-pack/src/lib/method-library/library-fold.ts'
 
 function stubAs<T>(partial: Partial<T>): T {
@@ -30,6 +31,7 @@ function stubAs<T>(partial: Partial<T>): T {
 interface FakeToolDef {
   name: string
   execute: (args: Record<string, unknown>, execCtx: ToolRunContext) => Promise<unknown>
+  presentCall?: (args: Record<string, unknown>) => { readonly title?: string }
 }
 
 const LIBRARY = [
@@ -386,5 +388,103 @@ test('Goal A mode=lead：save/set_default/remove 共享锁/四字段校验/单�
     )
   } finally {
     rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+// 负例留证 2026-12-13：BUG-780——buildLeadEntry provenance 未剥 \\p{Cf} 致回读与 fold 错配、
+// mutateMethodLibrary 校验在锁外且失败不回滚、default provenance 曾用 UTC 切片；
+// 红配方：去掉 stripFormatChars(provenance) 或去掉 mutateMethodLibrary 的锁内 verify 回滚 → 本用例红。
+test('BUG-780 lead_method_library_save & mutateMethodLibrary：provenance 剥 Cf、锁内 verify 失败全量回滚、local date 口径', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ml-bug780-'))
+  try {
+    const defs = await toolDefs({ mode: 'lead' })
+    const saveTool = defs.get('lead_method_library_save')
+    assert.ok(saveTool !== undefined)
+
+    // 1) provenance 含 Unicode Cf（零宽空格/BOM/软连字符）：剥离后写盘并回读通过
+    const saved = await saveTool.execute({
+      name: '格式字符测试',
+      source: '官网文档',
+      verify: '双源交叉',
+      report: '首屏摘要',
+      limit: '不做预测',
+      provenance: '2026\u200B-12-13，\uFEFF源自\u00AD 对话',
+    }, fakeExec(dir, 'lead-cf', { agentPreset: 'lead' }))
+    assert.deepEqual(saved, { name: '格式字符测试', action: 'created', isDefault: false, defaults: [] })
+    const entriesAfterCf = foldLibrary(readFileSync(join(dir, 'method-library.md'), 'utf8'))
+    assert.equal(entriesAfterCf.find(entry => entry.name === '格式字符测试')?.provenance, '2026-12-13，源自 对话')
+
+    // 2) verify 抛错时已有文件在锁内回滚到修改前内容（不留脏盘）
+    const snapshotBefore = readFileSync(join(dir, 'method-library.md'), 'utf8')
+    assert.throws(
+      () => mutateMethodLibrary(
+        dir,
+        text => ({ text: `${text}\n## 脏条目（2026-12-13，用户）\n- 找来源: bad\n`, value: 'dirty' }),
+        {
+          verify: () => { throw new Error('[ML_READBACK_MISMATCH] simulated verify failure') },
+        },
+      ),
+      /ML_READBACK_MISMATCH/,
+    )
+    assert.equal(readFileSync(join(dir, 'method-library.md'), 'utf8'), snapshotBefore, '已有文件在 verify 失败后必须回滚到 before')
+
+    // 3) verify 抛错时原本不存在的 method-library.md 必须被删回 absent
+    const freshDir = join(dir, 'fresh-workspace')
+    assert.throws(
+      () => mutateMethodLibrary(
+        freshDir,
+        () => ({ text: '# 团队研究方法库\n\n## 孤儿条目\n- 找来源: a\n', value: 'orphan' }),
+        {
+          verify: () => { throw new Error('[ML_READBACK_MISMATCH] simulated new-file verify failure') },
+        },
+      ),
+      /ML_READBACK_MISMATCH/,
+    )
+    assert.equal(existsSync(join(freshDir, 'method-library.md')), false, '原本无库时 verify 失败必须清除新建文件，回到 absent')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+// 负例留证 2026-12-13：BUG-787——method-library 工具的 presentCall 兜底标题曾硬编码中文；
+// 红配方：把 presentUpsertCall/presentSetDefaultCall/presentRemoveCall 改回中文 → 本用例红。
+test('BUG-787 presentCall 兜底标题为英文（无硬编码中文）', async () => {
+  const sampleArgsByTool: Readonly<Record<string, readonly Record<string, unknown>[]>> = {
+    method_library_upsert: [{
+      entry: '## Demo\n- 找来源: a\n- 怎么核实: b\n- 报告怎么写: c\n- 不承诺: d\n',
+      operationId: 'op-1',
+      operationHash: 'hash-1',
+      defaultAction: 'preserve',
+    }],
+    method_library_set_default: [
+      { action: 'set', operationId: 'op-2', name: 'Demo' },
+      { action: 'clear', operationId: 'op-3' },
+    ],
+    method_library_remove: [{ name: 'Demo', operationId: 'op-4' }],
+    lead_method_library_save: [{
+      name: 'Demo',
+      source: 's',
+      verify: 'v',
+      report: 'r',
+      limit: 'l',
+    }],
+    lead_method_library_set_default: [
+      { action: 'set', name: 'Demo' },
+      { action: 'clear' },
+    ],
+    lead_method_library_remove: [{ name: 'Demo' }],
+  }
+  for (const mode of ['method-editor', 'lead'] as const) {
+    const defs = await toolDefs({ mode })
+    for (const [toolName, def] of defs) {
+      assert.ok(def.presentCall !== undefined, `${toolName} 缺 presentCall`)
+      const cases = sampleArgsByTool[toolName]
+      assert.ok(cases !== undefined && cases.length > 0, `测试缺少工具样本参数: ${toolName}`)
+      for (const sampleArgs of cases) {
+        const res = def.presentCall(sampleArgs)
+        assert.ok(res !== undefined && typeof res.title === 'string' && res.title.trim().length > 0, `${toolName} presentCall 返回空`)
+        assert.doesNotMatch(res.title, /[\u4e00-\u9fff]/, `${toolName} presentCall 兜底标题不得硬编码中文：${res.title}`)
+      }
+    }
   }
 })

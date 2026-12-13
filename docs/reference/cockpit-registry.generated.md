@@ -41,6 +41,7 @@
 | `src/client/defaults/labels.ts` | client/defaults/labels — 项目默认 id → 字典 key 的显示投影（正本住 contract/defaults-contract.ts，本文件保留同面再导出）。 |
 | `src/client/defaults/SelectMenu.tsx` | SelectMenu.tsx — 项目默认面板下拉控件，使用 DSH 原生 Menu 原语替换原生 <select>。 |
 | `src/client/defaults/store.ts` | client/defaults/store — 项目研究默认的按 session 读/写状态（按钮与面板共用同一份）。 |
+| `src/client/defaults/watch-method-mutations.ts` | watch-method-mutations.ts — 监听在屏会话的 live 方法库写工具完成事件并触发 defaultsStore 强制刷新（BUG-781）。 |
 | `src/client/index.ts` | 浏览器半 = **研究驾驶舱（Research Cockpit）** —— 观察面 client 套件的唯一对外入口。 |
 | `src/client/locales.ts` | locales.ts — cockpit UI 字典的稳定入口：zh 拥有键集，en 逐键对齐；本文件只做再导出。 |
 | `src/client/locales/en-cockpit.ts` | en-cockpit.ts —— English copy for cockpit native UX/UI upgrades (M2–M6 + V5.5; merged by en.ts). |

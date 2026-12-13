@@ -90,7 +90,8 @@ export interface DefaultsStoreDeps {
 export interface DefaultsStore {
   subscribe(listener: () => void): () => void
   getSnapshot(sessionId: SessionId | undefined): DefaultsSnapshot
-  refresh(sessionId: SessionId): Promise<void>
+  refresh(sessionId: SessionId, options?: { readonly force?: boolean }): Promise<void>
+  cachedSessionIds(): readonly SessionId[]
   setPatch(sessionId: SessionId, patch: DefaultsPatch): Promise<void>
   unset(sessionId: SessionId, fields: readonly DefaultsAxis[]): Promise<void>
   clear(sessionId: SessionId): Promise<void>

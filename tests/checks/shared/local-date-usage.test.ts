@@ -27,9 +27,9 @@ function walk(dir: string, out: string[] = []): string[] {
   return out
 }
 
-test('BUG-416：tools/ 与 checks/ 不得用 UTC 切片冒充人读日期（唯一正本 = localDateStr）', () => {
+test('BUG-416：tools/、checks/ 与 packages/deep-research-pack/src/ 不得用 UTC 切片冒充人读日期（唯一正本 = localDateStr）', () => {
   const offenders = []
-  for (const dir of ['tools', 'checks']) {
+  for (const dir of ['tools', 'checks', 'packages/deep-research-pack/src']) {
     for (const path of walk(join(ROOT, dir))) {
       const rel = relative(ROOT, path).split('\\').join('/')
       if (ALLOWED.has(rel)) continue

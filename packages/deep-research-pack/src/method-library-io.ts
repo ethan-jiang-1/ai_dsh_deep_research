@@ -8,7 +8,7 @@
  * 纯折算仍住 method-library-write.ts；本件只管文件边界。
  */
 import {
-  closeSync, fsyncSync, lstatSync, mkdirSync, openSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync,
+  closeSync, existsSync, fsyncSync, lstatSync, mkdirSync, openSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync,
 } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { basename, dirname, join, sep } from 'node:path'
@@ -201,15 +201,37 @@ export function withMethodLibraryLock<T>(cwd: string, fn: () => T): T {
   return withWorkspaceFileLock(cwd, LOCK_FILE, '方法库', fn)
 }
 
-/** 读-改-写一体：锁内读、改、原子写、回读；next === before 时不写。 */
+export interface MutateMethodLibraryOptions<T> {
+  readonly verify?: (state: {
+    readonly before: string
+    readonly after: string
+    readonly value: T
+  }) => void
+}
+
+/** 读-改-写一体：锁内读、改、原子写、回读与校验；verify 失败时在锁内回滚到修改前盘面再抛错（BUG-780）。 */
 export function mutateMethodLibrary<T>(
   cwd: string,
   mutate: (text: string) => { readonly text: string; readonly value: T },
+  options?: MutateMethodLibraryOptions<T>,
 ): { readonly before: string; readonly after: string; readonly value: T } {
   return withMethodLibraryLock(cwd, () => {
+    const libraryPath = safeMethodLibraryPath(cwd)
+    const existed = existsSync(libraryPath)
     const before = readLibraryFile(cwd)
     const { text, value } = mutate(before)
-    if (text !== before) writeLibraryFileAtomic(cwd, text)
-    return { before, after: text === before ? before : readLibraryFile(cwd), value }
+    const dirty = text !== before
+    if (dirty) writeLibraryFileAtomic(cwd, text)
+    const after = dirty ? readLibraryFile(cwd) : before
+    try {
+      options?.verify?.({ before, after, value })
+    } catch (error) {
+      if (dirty) {
+        if (existed) writeLibraryFileAtomic(cwd, before)
+        else rmSync(libraryPath, { force: true })
+      }
+      throw error
+    }
+    return { before, after, value }
   })
 }

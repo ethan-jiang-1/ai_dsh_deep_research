@@ -1,12 +1,12 @@
 ---
-status: 排查中
+status: 已修
 severity: P1
 opened: 2026-12-13
 ---
 
 # BUG-782：官方方法示范投研尽调（示范）含全角括号，被 foldLibrary 误拆 provenance 且被写库校验 ML_INVALID_NAME 拒绝
 
-> 严重级别：P1｜发现：2026-12-13｜状态：排查中
+> 严重级别：P1｜发现：2026-12-13｜状态：已修
 
 ## 症状
 
@@ -25,7 +25,7 @@ opened: 2026-12-13
 - 表面 / 边界：`preset` + `pack lib`（`presets/lead/skills/research-brief/references/method-library-guide.md` + `src/lib/shared/config-tables.ts`） / ② 行为（`library-fold` + `lead_method_library_save`）
 - DSH 不变量：single source of truth（给模型与用户的示例 Markdown 必须能通过本仓库唯一 codec 的合规校验）
 - 触及面：pack 公共行为 / UI 文案 — `DEMO_ENTRY.name` 也同时服务 UI「领域示范」显示与一致性测试，修改需同步对钉
-- 授权：等人拍板（触及 `DEMO_ENTRY` 显示一致性测试钉点或英文文案同步）
+- 授权：等人拍板（用户 2026-12-13 放行）
 - 批：none
 
 ## 复现
@@ -64,3 +64,30 @@ DSH 不变量：文档/技能里的示范输出必须先过同一写路径校验
 1. 报告例：`method-library-guide.md` 中演示的 `## ...` 库条目经 `parseMethodHeading` 返回 `wellFormed === true`，且去掉 provenance 后用该条目名调用 `lead_method_library_save` / `method_library_upsert` 可成功写盘并回读一致。
 2. 邻接变体：对照全仓所有 skill / guide / `coach-prompts` 里出现的 ``## ...（...）`` 示例条目均满足 `wellFormed === true` 与 `methodNameIssue(name) === null`。
 3. 负控：`parseMethodHeading` 自身仍严格对真正含双括号的坏输入返回 `wellFormed === false`（绝不放松校验器去迎合坏示例）。
+
+## 修复落地
+
+```json fix-evidence
+{
+  "changes": [
+    "packages/deep-research-pack/src/lib/shared/config-tables.ts",
+    "packages/deep-research-pack/presets/lead/skills/research-brief/references/method-library-guide.md",
+    "packages/deep-research-pack/src/client/locales/zh.ts",
+    "packages/deep-research-pack/src/client/locales/en.ts",
+    "tests/cockpit/lib/method-library/library-fold.spec.ts",
+    "tests/fixtures/guard-ledger/ledger.json"
+  ],
+  "red": {
+    "command": "pnpm exec vitest run tests/cockpit/lib/method-library/library-fold.spec.ts",
+    "exit": 1,
+    "output": "AssertionError: DEMO_ENTRY.name '投研尽调（示范）' !== '投研尽调-示范'"
+  },
+  "green": {
+    "command": "pnpm exec vitest run tests/cockpit/lib/method-library/library-fold.spec.ts",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/cockpit/lib/method-library/library-fold.spec.ts"
+  }
+}
+```

@@ -9,7 +9,7 @@ import assert from 'node:assert/strict'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MethodLibraryToolCard } from '../../../../packages/deep-research-pack/src/client/method-library/MethodLibraryToolCard.tsx'
-import { zh } from '../../../../packages/deep-research-pack/src/client/locales.ts'
+import { en, zh } from '../../../../packages/deep-research-pack/src/client/locales.ts'
 import { makeTranslator } from '../../client-dom-helpers.ts'
 
 type ToolCardProps = Parameters<typeof MethodLibraryToolCard>[0]
@@ -37,13 +37,14 @@ const translateOf = (table: Record<string, string>): TranslateFn => {
 }
 
 const t = translateOf(zh)
-const render = (toolName: string, argsRaw: string, settled: boolean): string => renderToStaticMarkup(
+const tEn = translateOf(en)
+const render = (toolName: string, argsRaw: string, settled: boolean, translator: TranslateFn = t): string => renderToStaticMarkup(
   createElement(
     MethodLibraryToolCard,
     settled
       ? stubAs<ResultCardProps>({
         toolName,
-        t,
+        t: translator,
         phase: 'result',
         block: stubAs<ResultBlock>({
           kind: 'tool-result',
@@ -52,7 +53,7 @@ const render = (toolName: string, argsRaw: string, settled: boolean): string => 
       })
       : stubAs<StartCardProps>({
         toolName,
-        t,
+        t: translator,
         phase: 'start',
         block: stubAs<StartBlock>({ argsRaw }),
       }),
@@ -150,4 +151,67 @@ test('BUG-576 保存卡：英文半角括号注记标题只提取规范方法名
   const markup = render('method_library_upsert', JSON.stringify({ entry }), true)
   assert.match(markup, /已写入库：Domain Map/)
   assert.doesNotMatch(markup, /2026-12-03/, '半角来源注记不得混入工具卡显示名称')
+})
+
+// 负例留证 2026-12-13：BUG-787——lead_method_library_* 三枚工具未接入 MethodLibraryToolCard，
+// 运行态与结算态走原生 generic 卡且缺 defaultAction='set' 反馈与 i18n；
+// 红配方：把 MethodLibraryToolCard 的 removing/defaulting/leadSaving 改回只认 method_library_* → 下方断言全红。
+test('BUG-787 lead_method_library_*：中英双语、流式 args.name 截断前缀与 defaultAction=set 回执', () => {
+  const leadSaveRunningZh = render('lead_method_library_save', '{"name":"SaaS 对比","sou', false, t)
+  assert.match(leadSaveRunningZh, /正在写入方法库…/)
+
+  const leadSaveOkZh = render('lead_method_library_save', JSON.stringify({ name: 'SaaS 对比', defaultAction: 'preserve' }), true, t)
+  assert.match(leadSaveOkZh, /已写入库：SaaS 对比/)
+
+  const leadSaveDefaultOkZh = render('lead_method_library_save', JSON.stringify({ name: 'SaaS 对比', defaultAction: 'set' }), true, t)
+  assert.match(leadSaveDefaultOkZh, /已写入并设默认：SaaS 对比/)
+
+  const leadSaveDefaultOkEn = render('lead_method_library_save', JSON.stringify({ name: 'SaaS Compare', defaultAction: 'set' }), true, tEn)
+  assert.match(leadSaveDefaultOkEn, /Saved and set as default: SaaS Compare/)
+
+  const leadDefaultSetOkZh = render('lead_method_library_set_default', JSON.stringify({ action: 'set', name: 'SaaS 对比' }), true, t)
+  assert.match(leadDefaultSetOkZh, /已设默认：SaaS 对比/)
+
+  const leadDefaultClearOkEn = render('lead_method_library_set_default', JSON.stringify({ action: 'clear' }), true, tEn)
+  assert.match(leadDefaultClearOkEn, /Default preference cleared/)
+
+  const leadRemoveOkEn = render('lead_method_library_remove', JSON.stringify({ name: 'Old Method' }), true, tEn)
+  assert.match(leadRemoveOkEn, /Deleted from library: Old Method/)
+
+  const uiSaveDefaultOkZh = render('method_library_upsert', JSON.stringify({
+    entry: '## Alpha（2026-12-13，用户）\n- 找来源: a\n- 怎么核实: b\n- 报告怎么写: c\n- 不承诺: d\n',
+    defaultAction: 'set',
+  }), true, t)
+  assert.match(uiSaveDefaultOkZh, /已写入并设默认：Alpha/)
+
+  const stoppedZh = renderToStaticMarkup(createElement(
+    MethodLibraryToolCard,
+    stubAs<ResultCardProps>({
+      toolName: 'lead_method_library_save',
+      t,
+      phase: 'result',
+      block: stubAs<ResultBlock>({
+        kind: 'tool-result',
+        isError: true,
+        error: { name: 'Error', code: 'TOOL_OUTCOME_UNKNOWN' },
+        call: stubAs<ResultCall>({ name: 'lead_method_library_save', argsRaw: '{}' }),
+      }),
+    }),
+  ))
+  assert.match(stoppedZh, /结果未知/)
+
+  const errorEn = renderToStaticMarkup(createElement(
+    MethodLibraryToolCard,
+    stubAs<ResultCardProps>({
+      toolName: 'lead_method_library_remove',
+      t: tEn,
+      phase: 'result',
+      block: stubAs<ResultBlock>({
+        kind: 'tool-result',
+        isError: true,
+        call: stubAs<ResultCall>({ name: 'lead_method_library_remove', argsRaw: '{"name":"X"}' }),
+      }),
+    }),
+  ))
+  assert.match(errorEn, /Method deletion failed/)
 })

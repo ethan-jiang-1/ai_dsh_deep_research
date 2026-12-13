@@ -127,6 +127,10 @@
 | `METHOD_LIBRARY_TOOL` | `'method_library_upsert'` |
 | `METHOD_LIBRARY_REMOVE` | `'method_library_remove'` |
 | `METHOD_LIBRARY_DEFAULT` | `'method_library_set_default'` |
+| `LEAD_METHOD_LIBRARY_SAVE` | `'lead_method_library_save'` |
+| `LEAD_METHOD_LIBRARY_SET_DEFAULT` | `'lead_method_library_set_default'` |
+| `LEAD_METHOD_LIBRARY_REMOVE` | `'lead_method_library_remove'` |
+| `METHOD_LIBRARY_TOOL_KEYS` | `[ 'method_library_upsert', 'method_library_remove', 'method_library_set_default', 'lead_method_…` |
 | `RESEARCH_HEADER_PILL_SLOT` | `'conversation.session.header.actions'` |
 | `RESEARCH_HEADER_PILL_ID` | `'deep-research-status-pill'` |
 | `RESEARCH_NON_LEAD_BADGE_ID` | `'deep-research-pack/non-lead-preset-badge'` |

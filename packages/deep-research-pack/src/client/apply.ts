@@ -23,7 +23,7 @@ import {
   RESEARCH_FINAL_PATTERN_LEDGER, RESEARCH_FINAL_PATTERN_READER,
   RESEARCH_EVIDENCE_TAB_KEY, RESEARCH_EVIDENCE_KIND, RESEARCH_EVIDENCE_PATTERN,
   RESEARCH_PANE_SLOT, RESEARCH_TITLE_SLOT, RESEARCH_TOOLVIEW_SLOT, RESEARCH_TOOL_KEYS, SUBAGENT_ORIGIN_KEY,
-  METHOD_LIBRARY_TOOL, METHOD_LIBRARY_REMOVE, METHOD_LIBRARY_DEFAULT,
+  METHOD_LIBRARY_TOOL_KEYS,
   RESEARCH_BRAND_MARK_SLOT, RESEARCH_BRAND_NAME_SLOT, RESEARCH_HERO_BRAND_MARK_SLOT, RESEARCH_START_DOCK_SLOT,
   METHOD_COACH_PORTAL, METHOD_COACH_PORTAL_ID, METHOD_COACH_CHAT,
   RESEARCH_DEFAULTS_SLOT, RESEARCH_DEFAULTS_BUTTON_ID,
@@ -63,6 +63,7 @@ import { ResearchInboxCard, type ResearchInboxCardInjected } from './start-and-c
 import { DefaultsButton, type DefaultsButtonInjected } from './defaults/DefaultsButton.tsx'
 import { DefaultsPanel } from './defaults/DefaultsPanel.tsx'
 import { createDefaultsStore } from './defaults/store.ts'
+import { watchMethodLibraryMutations } from './defaults/watch-method-mutations.ts'
 import {
   ResearchHubIcon,
   ResearchHubPanel,
@@ -458,6 +459,19 @@ export function applyClient(ctx: ClientContext, inject: readonly string[]): void
     ]), 'deep-research-pack: research-status live title')
 
     // ── 全局「研究工作台（Research Hub）」与 Method Editor Portal ──
+    const refreshWorkspaceDefaults = (sourceSessionId: SessionId): void => {
+      const sourceCwd = workspaceOf(sourceSessionId)?.path
+      const targets = new Set<SessionId>([sourceSessionId])
+      if (sourceCwd !== undefined) {
+        for (const cachedSid of defaultsStore.cachedSessionIds()) {
+          if (workspaceOf(cachedSid)?.path === sourceCwd) targets.add(cachedSid)
+        }
+      }
+      for (const targetSid of targets) {
+        void defaultsStore.refresh(targetSid, { force: true })
+      }
+    }
+
     const methodLibrary = {
       readLibrary,
       ensureCoach: ensureCoachSession,
@@ -466,6 +480,7 @@ export function applyClient(ctx: ClientContext, inject: readonly string[]): void
         watchCoach(follow, sessionId, signal, onEvent, onReady),
       listDir: (sessionId: SessionId, path: string, signal: AbortSignal) => listDir(sessionId, path, signal),
       readPreview: (sessionId: SessionId, path: string, signal: AbortSignal) => readPreview(sessionId, path, signal),
+      onLibraryMutated: refreshWorkspaceDefaults,
     }
 
     const renderDefaultsPanel = ({ sessionId, t: slotT }: HubDefaultsSlotProps) =>
@@ -526,7 +541,7 @@ export function applyClient(ctx: ClientContext, inject: readonly string[]): void
     }, CoachChat)), 'deep-research-pack: method-coach chat slot')
 
     // ── 工具卡、顶栏胶囊、回合里程碑与交付监听 ──
-    for (const key of [METHOD_LIBRARY_TOOL, METHOD_LIBRARY_REMOVE, METHOD_LIBRARY_DEFAULT]) {
+    for (const key of METHOD_LIBRARY_TOOL_KEYS) {
       scoped.effect(() => scoped.slots.inject(RESEARCH_TOOLVIEW_SLOT, () =>
         scoped.slots.register({
           name: RESEARCH_TOOLVIEW_SLOT, key, priority: -1, locale: 'deepResearchPack',
@@ -602,16 +617,24 @@ export function applyClient(ctx: ClientContext, inject: readonly string[]): void
       inject: () => ({ openStatus: () => { revealStatusTab() }, openFinal }),
     }, ResearchMilestoneCard)), 'deep-research-pack: turn tail milestone card')
 
+    const isObserverOnlySession = (sessionId: SessionId): boolean => {
+      const row = sessionsController.list.getSnapshot().byId[sessionId]
+      return row?.origin === SUBAGENT_ORIGIN_KEY
+    }
+    scoped.effect(() => watchMethodLibraryMutations({
+      follow,
+      mounted: scoped.sidebarRight.mounted,
+      isObserverOnly: isObserverOnlySession,
+      onMutated: refreshWorkspaceDefaults,
+    }), 'deep-research-pack: method-library defaults refresh watcher')
+
     scoped.effect(() => watchDelivery({
       follow,
       openFinal,
       mounted: scoped.sidebarRight.mounted,
       cwdOf: sessionId => workspaceOf(sessionId)?.path,
       // BUG-653：队员子会话不是研究锚点——不给它开交付流（裸子会话 id 会被 host 守卫拒）。
-      isObserverOnly: (sessionId) => {
-        const row = sessionsController.list.getSnapshot().byId[sessionId]
-        return row?.origin === SUBAGENT_ORIGIN_KEY
-      },
+      isObserverOnly: isObserverOnlySession,
     }), 'deep-research-pack: final delivery watcher')
 
     scoped.effect(() => {

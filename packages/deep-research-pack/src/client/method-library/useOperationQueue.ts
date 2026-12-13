@@ -116,6 +116,7 @@ export interface OperationQueueDeps {
   readonly setReceipt: (receipt: Receipt | null) => void
   readonly setSending: (sending: boolean) => void
   readonly setPendingDelete: (name: string | null) => void
+  readonly onLibraryMutated?: (sessionId: SessionId) => void
 }
 
 export function useOperationQueue(deps: OperationQueueDeps) {
@@ -127,6 +128,7 @@ export function useOperationQueue(deps: OperationQueueDeps) {
     coachRetryRef, setCoachEpoch,
     pendingOperationRef, queuedOperationRef, queuedOperationTimeoutRef,
     operationUnknownRef, setOperationUnknown, setReceipt, setSending, setPendingDelete,
+    onLibraryMutated,
   } = deps
 
   const queueControllerRef = useRef<AbortController | null>(null)
@@ -221,6 +223,7 @@ export function useOperationQueue(deps: OperationQueueDeps) {
         clearTimeout(operation.timeout)
         pendingOperationRef.current = null
         operationUnknownRef.current = false
+        onLibraryMutated?.(operation.sourceSessionId)
         if (sessionId !== operation.sourceSessionId) return
         setOperationUnknown(false)
         setSending(false)

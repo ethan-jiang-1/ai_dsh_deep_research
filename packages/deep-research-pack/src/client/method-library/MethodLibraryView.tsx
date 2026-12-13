@@ -43,6 +43,11 @@ import {
 } from './model.ts'
 import { useContainerWidth } from '../contract/useContainerWidth.ts'
 import { errorDetailOf } from '../../lib/shared/error-detail.ts'
+import {
+  METHOD_LIBRARY_DEFAULT,
+  METHOD_LIBRARY_REMOVE,
+  METHOD_LIBRARY_TOOL,
+} from '../contract/keys.ts'
 import css from './library.module.css'
 
 export interface MethodLibraryInjected {
@@ -77,6 +82,8 @@ export interface MethodLibraryInjected {
 export type MethodLibraryViewProps = { readonly sessionId: SessionId } & PropsLocale<'deepResearchPack'> & MethodLibraryInjected & {
   /** 可选宿主离场守卫注册（Hub 切 tab / 返回对话前检查保存锁与未保存草稿；BUG-480）。 */
   readonly registerLeaveGuard?: (guard: (() => MethodLibraryLeaveStatus) | null) => void
+  /** 方法库写操作 verified 落盘后通知同工作区缓存刷新（如 defaultsStore，BUG-781）。 */
+  readonly onLibraryMutated?: (sessionId: SessionId) => void
 }
 
 /**
@@ -171,6 +178,7 @@ export function MethodLibraryView(props: MethodLibraryViewProps): ReactNode {
     coachRetryRef, setCoachEpoch,
     pendingOperationRef, queuedOperationRef, queuedOperationTimeoutRef,
     operationUnknownRef, setOperationUnknown, setReceipt, setSending, setPendingDelete,
+    ...(props.onLibraryMutated === undefined ? {} : { onLibraryMutated: props.onLibraryMutated }),
   })
   runOperationRef.current = runOperation
   coachIdRef.current = coachId
@@ -300,7 +308,7 @@ export function MethodLibraryView(props: MethodLibraryViewProps): ReactNode {
       }
       if (event.kind === 'tool-call') {
         if (pending !== null && pending.turn === event.turn && event.args?.['operationId'] === pending.operationId
-          && ['method_library_upsert', 'method_library_set_default', 'method_library_remove'].includes(event.name)) {
+          && [METHOD_LIBRARY_TOOL, METHOD_LIBRARY_DEFAULT, METHOD_LIBRARY_REMOVE].includes(event.name)) {
           pending.callId ??= event.callId
         }
         return

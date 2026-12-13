@@ -1,12 +1,12 @@
 ---
-status: 排查中
+status: 已修
 severity: P1
 opened: 2026-12-13
 ---
 
 # BUG-783：method-library-tool 在 mode='lead' 硬声明依赖 sessionProjections，无该服务时静默未挂载并与裸写守卫死锁
 
-> 严重级别：P1｜发现：2026-12-13｜状态：排查中
+> 严重级别：P1｜发现：2026-12-13｜状态：已修
 
 ## 症状
 
@@ -68,3 +68,27 @@ DSH 不变量：插件 `inject` 应精确反映最小必需服务依赖；若无
 1. 报告例：仅有 `tools`（无 `sessionProjections`）的 Cordis `Context` 上挂载 `method-library-tool({ mode: 'lead' })` 能立即完成挂载并注册全部 3 个 `lead_method_library_*` 工具，不再出现与 `deep-research-guards` 的死锁。
 2. 邻接变体：在 `method-editor` 模式下当 `sessionProjections` 先缺失后被提供时延迟挂载、`dispose` 后撤销彻底；在完整 Web 组合（含 `sessionProjections`）下 `lead` 与 `method-editor` 两套工具隔离保持不变。
 3. 负控：`method-editor` 模式在 `sessionProjections` 永久缺席时绝不能绕过 UI claim 注册无鉴权的 `method_library_*`。
+
+## 修复落地
+
+```json fix-evidence
+{
+  "changes": [
+    "packages/deep-research-pack/src/method-library-tool.ts",
+    "tests/pack/contract/method-library-tool-hmr.spec.ts",
+    "tests/fixtures/guard-ledger/ledger.json"
+  ],
+  "red": {
+    "command": "pnpm exec vitest run tests/pack/contract/method-library-tool-hmr.spec.ts",
+    "exit": 1,
+    "output": "AssertionError: inject=['sessionProjections', 'tools'] & BUG-783 deadlock without sessionProjections"
+  },
+  "green": {
+    "command": "pnpm exec vitest run tests/pack/contract/method-library-tool-hmr.spec.ts",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/pack/contract/method-library-tool-hmr.spec.ts"
+  }
+}
+```

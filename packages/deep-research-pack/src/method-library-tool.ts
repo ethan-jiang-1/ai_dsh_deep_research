@@ -22,6 +22,7 @@ import {
   foldLibrary,
   methodNameIssue,
   SECTION_LABELS,
+  stripFormatChars,
   type LibraryEntry,
   type LibrarySections,
 } from './lib/method-library/library-fold.ts'
@@ -46,8 +47,8 @@ export const Config: z<Config> = z.object({
 /** Cordis 插件名。 */
 export const name = 'method-library-tool'
 
-/** Writes require tools service and (in method-editor mode) Agent Session projection service. */
-export const inject = ['tools', 'sessionProjections']
+/** Top-level inject declares tools only; method-editor waits for sessionProjections inside apply() (BUG-783). */
+export const inject = ['tools'] as const
 
 interface ToolLoggerLike {
   info?(msg: string): void
@@ -139,40 +140,51 @@ function executeUpsertEntry(
   parsed: LibraryEntry,
   defaultAction: 'preserve' | 'set',
 ): UpsertOutcome {
-  const mutated = mutateMethodLibrary(cwd, (text) => {
+  const expectedSection = (value: string | null): string | null => (value === null ? null : flattenSectionValue(value))
+  let outcomeName = parsed.name
+  let outcomeAction: 'created' | 'updated' = 'created'
+  let outcomeDefault = false
+  let outcomeDefaults: string[] = []
+  mutateMethodLibrary(cwd, (text) => {
     const priorEntries = foldLibrary(text)
     const priorDefaults = priorEntries.filter(entry => entry.isDefault).map(entry => entry.name)
     const priorNames = priorEntries.map(entry => entry.name)
     const result = upsertMethodEntry(text, parsed, { defaultAction })
     return { text: result.text, value: { result, priorEntries, priorDefaults, priorNames } }
+  }, {
+    verify: ({ after, value }) => {
+      const { result, priorEntries, priorDefaults, priorNames } = value
+      const savedEntries = foldLibrary(after)
+      const savedMatches = savedEntries.filter(entry => entry.name === result.name)
+      const saved = savedMatches[0]
+      const defaults = savedEntries.filter(entry => entry.isDefault)
+      const priorTarget = priorEntries.find(entry => entry.name === result.name)
+      const expectedDefault = defaultAction === 'set' || priorTarget?.isDefault === true
+      const expectedDefaults = defaultAction === 'set' ? [result.name] : priorDefaults
+      const actualNames = savedEntries.map(entry => entry.name)
+      if (savedMatches.length !== 1 || saved === undefined
+        || (result.action === 'created' && priorNames.some(priorName => !actualNames.includes(priorName)))
+        || JSON.stringify(defaults.map(entry => entry.name)) !== JSON.stringify(expectedDefaults)
+        || saved.provenance !== parsed.provenance
+        || saved.sections.source !== expectedSection(parsed.sections.source)
+        || saved.sections.verify !== expectedSection(parsed.sections.verify)
+        || saved.sections.report !== expectedSection(parsed.sections.report)
+        || saved.sections.limit !== expectedSection(parsed.sections.limit)
+        || saved.legacyText !== parsed.legacyText
+        || saved.isDefault !== expectedDefault) {
+        throw new Error(`[ML_READBACK_MISMATCH] 写入后方法「${result.name}」回读核对失败`)
+      }
+      outcomeName = result.name
+      outcomeAction = result.action
+      outcomeDefault = saved.isDefault
+      outcomeDefaults = defaults.map(entry => entry.name)
+    },
   })
-  const { result, priorEntries, priorDefaults, priorNames } = mutated.value
-  const savedEntries = foldLibrary(mutated.after)
-  const savedMatches = savedEntries.filter(entry => entry.name === result.name)
-  const saved = savedMatches[0]
-  const defaults = savedEntries.filter(entry => entry.isDefault)
-  const priorTarget = priorEntries.find(entry => entry.name === result.name)
-  const expectedDefault = defaultAction === 'set' || priorTarget?.isDefault === true
-  const expectedDefaults = defaultAction === 'set' ? [result.name] : priorDefaults
-  const actualNames = savedEntries.map(entry => entry.name)
-  const expectedSection = (value: string | null): string | null => (value === null ? null : flattenSectionValue(value))
-  if (savedMatches.length !== 1 || saved === undefined
-    || (result.action === 'created' && priorNames.some(priorName => !actualNames.includes(priorName)))
-    || JSON.stringify(defaults.map(entry => entry.name)) !== JSON.stringify(expectedDefaults)
-    || saved.provenance !== parsed.provenance
-    || saved.sections.source !== expectedSection(parsed.sections.source)
-    || saved.sections.verify !== expectedSection(parsed.sections.verify)
-    || saved.sections.report !== expectedSection(parsed.sections.report)
-    || saved.sections.limit !== expectedSection(parsed.sections.limit)
-    || saved.legacyText !== parsed.legacyText
-    || saved.isDefault !== expectedDefault) {
-    throw new Error(`[ML_READBACK_MISMATCH] 写入后方法「${result.name}」回读核对失败`)
-  }
   return {
-    name: result.name,
-    action: result.action,
-    isDefault: saved.isDefault,
-    defaults: defaults.map(entry => entry.name),
+    name: outcomeName,
+    action: outcomeAction,
+    isDefault: outcomeDefault,
+    defaults: outcomeDefaults,
   }
 }
 
@@ -189,25 +201,29 @@ function executeSetDefault(
     const nameErr = methodNameIssue(trimmedName)
     if (nameErr !== null) throw new Error(`[ML_INVALID_NAME] ${nameErr}`)
   }
+  // 回读与回执都只认请求名，不与模块级插件名 `name` 混淆（BUG-396）。
+  const target = action === 'set' ? (trimmedName ?? '') : ''
+  let outcomeDefaults: string[] = []
   const mutated = mutateMethodLibrary(cwd, (text) => {
     const result = action === 'set'
       ? setDefaultMethodEntry(text, trimmedName ?? '')
       : clearDefaultMethodEntry(text)
     return { text: result.text, value: result }
+  }, {
+    verify: ({ after }) => {
+      const defaults = foldLibrary(after).filter(entry => entry.isDefault).map(entry => entry.name)
+      if (defaults.length > 1 || (action === 'set' && (defaults.length !== 1 || defaults[0] !== target))
+        || (action === 'clear' && defaults.length !== 0)) {
+        throw new Error('[ML_READBACK_MISMATCH] 默认操作回读未通过：库默认标记不符合操作结果')
+      }
+      outcomeDefaults = defaults
+    },
   })
-  const persisted = mutated.after
-  const defaults = foldLibrary(persisted).filter(entry => entry.isDefault).map(entry => entry.name)
-  // 回读与回执都只认请求名，不与模块级插件名 `name` 混淆（BUG-396）。
-  const target = action === 'set' ? (trimmedName ?? '') : ''
-  if (defaults.length > 1 || (action === 'set' && (defaults.length !== 1 || defaults[0] !== target))
-    || (action === 'clear' && defaults.length !== 0)) {
-    throw new Error('[ML_READBACK_MISMATCH] 默认操作回读未通过：库默认标记不符合操作结果')
-  }
   return {
     action,
     name: target,
-    changed: persisted !== mutated.before,
-    defaults,
+    changed: mutated.after !== mutated.before,
+    defaults: outcomeDefaults,
   }
 }
 
@@ -216,20 +232,24 @@ function executeRemoveEntry(cwd: string, rawName: string): RemoveOutcome {
   if (target === '') throw new Error('[ML_MISSING_NAME] 删除方法需要名称')
   const nameErr = methodNameIssue(target)
   if (nameErr !== null) throw new Error(`[ML_INVALID_NAME] ${nameErr}`)
-  let priorDefaults: string[] = []
-  const mutated = mutateMethodLibrary(cwd, (text) => {
-    priorDefaults = foldLibrary(text).filter(entry => entry.isDefault && entry.name !== target).map(entry => entry.name)
+  let outcomeDefaults: string[] = []
+  mutateMethodLibrary(cwd, (text) => {
+    const priorDefaults = foldLibrary(text).filter(entry => entry.isDefault && entry.name !== target).map(entry => entry.name)
     const result = removeMethodEntry(text, target)
     if (!result.removed) throw new Error(`[ML_NOT_FOUND] 库里没有「${target}」`)
-    return { text: result.text, value: result }
+    return { text: result.text, value: priorDefaults }
+  }, {
+    verify: ({ after, value: priorDefaults }) => {
+      const entries = foldLibrary(after)
+      const remains = entries.some(entry => entry.name === target)
+      const defaults = entries.filter(entry => entry.isDefault).map(entry => entry.name)
+      if (remains || JSON.stringify(defaults) !== JSON.stringify(priorDefaults)) {
+        throw new Error(`[ML_READBACK_MISMATCH] 删除后方法「${target}」回读核对失败`)
+      }
+      outcomeDefaults = defaults
+    },
   })
-  const entries = foldLibrary(mutated.after)
-  const remains = entries.some(entry => entry.name === target)
-  const defaults = entries.filter(entry => entry.isDefault).map(entry => entry.name)
-  if (remains || JSON.stringify(defaults) !== JSON.stringify(priorDefaults)) {
-    throw new Error(`[ML_READBACK_MISMATCH] 删除后方法「${target}」回读核对失败`)
-  }
-  return { name: target, removed: true, defaults }
+  return { name: target, removed: true, defaults: outcomeDefaults }
 }
 
 function escapeRegExp(literal: string): string {
@@ -244,6 +264,13 @@ function stripSectionLabelPrefix(label: string, raw: string): string {
     current = current.replace(prefixRe, '').trim()
   }
   return current
+}
+
+function formatLocalYmd(now: Date = new Date()): string {
+  const year = String(now.getFullYear())
+  const month = String(now.getMonth() + 1).padStart(2, '0')
+  const day = String(now.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
 }
 
 function buildLeadEntry(args: {
@@ -271,10 +298,10 @@ function buildLeadEntry(args: {
   if (missing.length > 0) {
     throw new Error(`[ML_INCOMPLETE_SECTIONS] 方法条目「${trimmedName}」四字段必须全部具体且非空，缺项：${missing.map(({ label }) => label).join('、')}`)
   }
-  const today = new Date().toISOString().slice(0, 10)
+  const today = formatLocalYmd()
   const sanitizedProv = args.provenance === undefined
     ? ''
-    : flattenSectionValue(args.provenance)
+    : stripFormatChars(flattenSectionValue(args.provenance))
       .replace(/〔\s*默认偏好\s*〕/g, '')
       .replace(/[（）()〔〕]/g, '')
       .trim()
@@ -326,13 +353,13 @@ const renderRemoveResult = (_args: unknown, value: RemoveOutcome) => [{
 }]
 
 const presentMetaIdentity = <T extends Record<string, unknown>>(_args: unknown, value: T): T => value
-const presentUpsertCall = () => ({ card: 'generic' as const, title: '写入方法库', kind: 'other' as const })
+const presentUpsertCall = () => ({ card: 'generic' as const, title: 'Write method library', kind: 'other' as const })
 const presentSetDefaultCall = (args: { readonly action: 'set' | 'clear' }) => ({
   card: 'generic' as const,
-  title: args.action === 'set' ? '设定方法默认' : '清除方法默认',
+  title: args.action === 'set' ? 'Set default method' : 'Clear default method',
   kind: 'other' as const,
 })
-const presentRemoveCall = () => ({ card: 'generic' as const, title: '删除方法库条目', kind: 'other' as const })
+const presentRemoveCall = () => ({ card: 'generic' as const, title: 'Remove method library entry', kind: 'other' as const })
 const formatSetDefaultLog = (val: SetDefaultOutcome): string => `action=${val.action} name=${val.name || 'none'} changed=${String(val.changed)}`
 const formatUpsertLog = (val: UpsertOutcome): string => `action=${val.action} name=${val.name} isDefault=${String(val.isDefault)}`
 const formatRemoveLog = (val: RemoveOutcome): string => `action=remove name=${val.name}`
@@ -552,5 +579,10 @@ export async function apply(ctx: Context, config: Partial<Config> = {}): Promise
     registerLeadTools(ctx)
     return
   }
-  await registerMethodEditorTools(ctx)
+  const fiber = ctx.inject(['tools', 'sessionProjections'], async (scoped) => {
+    await registerMethodEditorTools(scoped)
+  })
+  if (ctx.get('sessionProjections') !== undefined) {
+    await fiber.await()
+  }
 }

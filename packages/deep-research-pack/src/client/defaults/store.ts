@@ -206,8 +206,11 @@ export function createDefaultsStore(deps: DefaultsStoreDeps): DefaultsStore {
       if (sessionId === undefined) return EMPTY
       return snapshots.get(sessionId) ?? EMPTY
     },
-    async refresh(sessionId) {
-      await refresh(sessionId)
+    cachedSessionIds() {
+      return [...snapshots.keys()]
+    },
+    async refresh(sessionId, options) {
+      await refresh(sessionId, options?.force === true)
     },
     async setPatch(sessionId, patch) {
       await enqueueWrite(sessionId, async () => {

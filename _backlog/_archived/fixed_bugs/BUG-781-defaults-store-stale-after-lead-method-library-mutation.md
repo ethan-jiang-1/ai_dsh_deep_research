@@ -1,12 +1,12 @@
 ---
-status: 排查中
+status: 已修
 severity: P1
 opened: 2026-12-13
 ---
 
 # BUG-781：Lead 调用 lead_method_library_* 修改默认后，defaultsStore 未订阅同步致 UI 按钮与基线卡长期陈旧
 
-> 严重级别：P1｜发现：2026-12-13｜状态：排查中
+> 严重级别：P1｜发现：2026-12-13｜状态：已修
 
 ## 症状
 
@@ -62,3 +62,33 @@ DSH 不变量：host 写盘工具已产生成功 `tool/result`，客户端投影
 1. 报告例：会话内初始化 `defaultsStore` 后，Lead 执行 `lead_method_library_save(..., defaultAction: 'set')` / `lead_method_library_set_default` 产生成功 `tool/result`，客户端监听器即刻刷新使 `defaultsStore.getSnapshot(sid).methodDefault` 更新为新默认名并通知订阅组件重绘。
 2. 邻接变体：`action: 'clear'`、`lead_method_library_remove` 删除当前默认条目，以及同工作区的另一会话通过 Method Editor 完成 `method_library_set_default` / `method_library_remove`。
 3. 负控：`lead_method_library_*` 返回错误（`isError: true`）或调用其它非方法库工具时，不产生多余的无效刷新风暴；HMR `dispose` 时监听卸载干净。
+
+## 修复落地
+
+```json fix-evidence
+{
+  "changes": [
+    "packages/deep-research-pack/src/client/contract/defaults-contract.ts",
+    "packages/deep-research-pack/src/client/defaults/store.ts",
+    "packages/deep-research-pack/src/client/defaults/watch-method-mutations.ts",
+    "packages/deep-research-pack/src/client/method-library/useOperationQueue.ts",
+    "packages/deep-research-pack/src/client/method-library/MethodLibraryView.tsx",
+    "packages/deep-research-pack/src/client/apply.ts",
+    "tests/cockpit/client/defaults/defaults-store.spec.ts",
+    "tests/cockpit/client/method-library/method-library-queue.spec.ts",
+    "tests/fixtures/guard-ledger/ledger.json"
+  ],
+  "red": {
+    "command": "pnpm exec vitest run tests/cockpit/client/defaults/defaults-store.spec.ts tests/cockpit/client/method-library/method-library-queue.spec.ts",
+    "exit": 1,
+    "output": "BUG-781 defaultsStore refresh({force:true})/cachedSessionIds, watchMethodLibraryMutations, and onLibraryMutated failed"
+  },
+  "green": {
+    "command": "pnpm exec vitest run tests/cockpit/client/defaults/defaults-store.spec.ts tests/cockpit/client/method-library/method-library-queue.spec.ts",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/cockpit/client/defaults/defaults-store.spec.ts"
+  }
+}
+```

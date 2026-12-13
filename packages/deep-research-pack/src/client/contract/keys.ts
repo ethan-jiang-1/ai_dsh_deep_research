@@ -91,6 +91,25 @@ export const METHOD_LIBRARY_REMOVE = 'method_library_remove'
 /** 方法库默认操作工具的 wire 名（toolview 卡 key 与 host 工具名逐字一致）。 */
 export const METHOD_LIBRARY_DEFAULT = 'method_library_set_default'
 
+/** Lead 主会话方法库保存工具的 wire 名（BUG-787）。 */
+export const LEAD_METHOD_LIBRARY_SAVE = 'lead_method_library_save'
+
+/** Lead 主会话设默认工具的 wire 名（BUG-787）。 */
+export const LEAD_METHOD_LIBRARY_SET_DEFAULT = 'lead_method_library_set_default'
+
+/** Lead 主会话删库工具的 wire 名（BUG-787）。 */
+export const LEAD_METHOD_LIBRARY_REMOVE = 'lead_method_library_remove'
+
+/** 方法库工具卡族全部 wire 名（UI 三枚 + Lead 三枚），供 apply.ts 统一挂载 toolview（BUG-787）。 */
+export const METHOD_LIBRARY_TOOL_KEYS = [
+  'method_library_upsert',
+  'method_library_remove',
+  'method_library_set_default',
+  'lead_method_library_save',
+  'lead_method_library_set_default',
+  'lead_method_library_remove',
+] as const
+
 /** 会话顶栏研究状态胶囊槽与 entry id。 */
 export const RESEARCH_HEADER_PILL_SLOT = 'conversation.session.header.actions'
 export const RESEARCH_HEADER_PILL_ID = 'deep-research-status-pill'

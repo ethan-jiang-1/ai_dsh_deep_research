@@ -14,12 +14,7 @@
 | 卡号 | 级别 | 面 | 一句话摘要 | 状态 |
 |---|---|---|---|---|
 | [BUG-779](BUG-779-goal-a-quick-factual-readback-fails-silent-zone-audit.md) | P1 | `preset` + `run-gates` | Goal A 要求 `quick_factual` 派工前输出 3 行可见回读，必触发 `silent-zone-audit` 报 `MAJOR` (exit 1) | 排查中 |
-| [BUG-780](BUG-780-method-library-readback-runs-after-commit-no-rollback-and-cf-mismatch.md) | P1 | `host plugin` | `method-library-tool` 解锁写盘后才回读且未剥 `\p{Cf}`，报 `[ML_READBACK_MISMATCH]` 却已持久落盘（含 UTC 日期） | 排查中 |
-| [BUG-781](BUG-781-defaults-store-stale-after-lead-method-library-mutation.md) | P1 | `client` | Lead 调 `lead_method_library_*` 修改方法默认后 `defaultsStore` 无事件刷新，按钮与基线卡滞后 | 排查中 |
-| [BUG-782](BUG-782-official-method-guide-demo-heading-violates-library-syntax.md) | P1 | `preset` + `pack lib` | 官方 `method-library-guide.md` 与 `DEMO_ENTRY` 使用 `投研尽调（示范）` 含全角括号，被编解码误拆并拒写 | 排查中 |
-| [BUG-783](BUG-783-method-library-tool-lead-mode-deadlocks-without-session-projections.md) | P1 | `host plugin` | `method-library-tool` 在 `mode='lead'` 强依赖 `sessionProjections`，无该服务时静默不挂载并与裸写守卫死锁 | 排查中 |
 | [BUG-786](BUG-786-protocol-audit-skips-method-library-check-when-sha256-is-null.md) | P1 | `checks/run-gates` | Goal A 令 Lead 写 `library_fields_sha256: null`，而 `protocol-audit` 遇 `null` 整段跳过方法库核对 | 排查中 |
-| [BUG-787](BUG-787-lead-method-library-tools-missing-client-toolview-and-i18n.md) | P1 | `client` + `host` | `lead_method_library_*` 缺 `tool.call.toolview` 卡片注册且 `presentCall` 硬编码中文漏入英文 UI | 排查中 |
 | [BUG-788](BUG-788-browser-entries-exit-1-instead-of-2-when-chromium-missing.md) | P1 | `checks/smoke` | 缺失 Chromium 时 `cockpit-locale` 与 `client-load` 退出 `1`（误报 FAIL）而非前置缺席契约 `2` | 排查中 |
 
 （2026-12-13 第六轮探索批：`BUG-773`–`BUG-788` 共 16 张 P0/P1；聚焦 Goal A / Goal B / `guards` / `defaults` / `method-library-tool` / `run-gates` / `_backlog` 代谢与入口契约。）
@@ -28,6 +23,11 @@
 
 ## 最近归档
 
+- 2026-12-13：[BUG-787](../_archived/fixed_bugs/BUG-787-lead-method-library-tools-missing-client-toolview-and-i18n.md)（P1 — `keys.ts` 收口 6 工具卡槽，`MethodLibraryToolCard` 双语适配与英文 `presentCall`）
+- 2026-12-13：[BUG-783](../_archived/fixed_bugs/BUG-783-method-library-tool-lead-mode-deadlocks-without-session-projections.md)（P1 — `method-library-tool` 顶层 `inject` 收窄 `['tools']` 并在 `method-editor` 延迟绑定）
+- 2026-12-13：[BUG-782](../_archived/fixed_bugs/BUG-782-official-method-guide-demo-heading-violates-library-syntax.md)（P1 — `DEMO_ENTRY`、示范 guide 与中英 locale 同源规范化为无括号写法）
+- 2026-12-13：[BUG-781](../_archived/fixed_bugs/BUG-781-defaults-store-stale-after-lead-method-library-mutation.md)（P1 — `defaultsStore` 强制刷新 + `watchMethodLibraryMutations` + `onLibraryMutated` 工作区同步）
+- 2026-12-13：[BUG-780](../_archived/fixed_bugs/BUG-780-method-library-readback-runs-after-commit-no-rollback-and-cf-mismatch.md)（P1 — 锁内 verify 回滚、`buildLeadEntry` provenance `\p{Cf}` 剥除与本地日期）
 - 2026-12-13：[BUG-785](../_archived/fixed_bugs/BUG-785-defaults-context-conflict-silence-corrupt-drop-and-stale-cache.md)（P1 — `resolveMethodDefaultState` 多默认冲突警示、坏 JSON 保留库默认与 `ino` 缓存穿透）
 - 2026-12-13：[BUG-784](../_archived/fixed_bugs/BUG-784-research-defaults-prompt-leaks-lead-hitl1-to-all-presets.md)（P1 — `assembly-preset.ts` 单源收口，`research:defaults` 仅向 top-level `lead` 注入）
 - 2026-12-13：[BUG-776](../_archived/fixed_bugs/BUG-776-relative-path-guard-bypass-when-cwd-inside-bundle.md)（P1 — Critic / Method Editor 写守卫结合 `cwd` 还原绝对与真实路径）

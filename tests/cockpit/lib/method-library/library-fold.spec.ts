@@ -11,9 +11,10 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { foldLibrary, instructionOf, editInstruction, createInstruction, saveInstruction, renderLibraryEntry, flattenSectionValue, summaryOfEntry, SUMMARY_MAX_LENGTH, SECTION_LABELS, libraryReadStateOf, methodNameIssue, type LibraryEntry } from '../../../../packages/deep-research-pack/src/lib/method-library/library-fold.ts'
+import { foldLibrary, instructionOf, editInstruction, createInstruction, saveInstruction, renderLibraryEntry, flattenSectionValue, summaryOfEntry, SUMMARY_MAX_LENGTH, SECTION_LABELS, libraryReadStateOf, methodNameIssue, parseMethodHeading, type LibraryEntry } from '../../../../packages/deep-research-pack/src/lib/method-library/library-fold.ts'
 import { upsertMethodEntry, clearDefaultMethodEntry, setDefaultMethodEntry, removeMethodEntry } from '../../../../packages/deep-research-pack/src/lib/method-library/method-library-write.ts'
 import { findDefaultMethod } from '../../../../packages/deep-research-pack/src/lib/workspace/research-defaults.ts'
+import { en, zh } from '../../../../packages/deep-research-pack/src/client/locales.ts'
 import { SELFTEST_LIBRARY } from '../../../../checks/lib/test-infra/selftest-library.ts'
 import { locateSessionStrategy, SHOW_MORE_SESSIONS_PATTERN } from '../../../../checks/lib/shared/web-ui-nav.ts'
 import { METHOD_PRESETS_SKILL_PATH, methodPresetsFromSkillFile, patternMethodMappingFromSkill, baselineDisciplinesFromSkill } from '../../../../checks/lib/test-infra/method-presets.ts'
@@ -513,4 +514,27 @@ test('BUG-456 methodNameIssue：同时拦截前导 #、换行符、括号与不�
   assert.ok(methodNameIssue('多行\n名称') !== null, '换行符必须拦截')
   assert.ok(methodNameIssue('测试 (v1)') !== null, '半角括号必须拦截')
   assert.equal(methodNameIssue('C# 编译器方法'), null, '中间包含 # 的正常名称允许')
+})
+
+// 负例留证 2026-12-13：BUG-782——官方示例条目 DEMO_ENTRY.name、zh.builtinDemoName 与 method-library-guide.md:30
+// 曾写成「投研尽调（示范）」，落入 parseMethodHeading 的双括号规则导致 wellFormed=false；
+// 红配方：把 DEMO_ENTRY.name / guide 示范标题改回含中文全角括号 → 本用例红。
+test('BUG-782 官方示例方法名与示范标题遵守 method-library heading 语法（同源 zh/en/guide）', () => {
+  assert.equal(DEMO_ENTRY.name, '投研尽调-示范')
+  assert.equal(methodNameIssue(DEMO_ENTRY.name), null, 'DEMO_ENTRY.name 必须合法，不得触发括号拦截')
+  assert.equal(zh.builtinDemoName, '投研尽调-示范')
+  assert.equal(en.builtinDemoName, 'Investment due diligence - example')
+
+  const guide = readFileSync(METHOD_LIBRARY_GUIDE, 'utf8')
+  const demoLineMatch = /^`##\s+投研尽调[^`\n]+`/m.exec(guide)
+  assert.ok(demoLineMatch !== null, 'method-library-guide.md 必须包含示范 heading 行')
+  const headingLine = demoLineMatch[0].slice(1, -1)
+  const parsed = parseMethodHeading(headingLine)
+  assert.ok(parsed !== null && parsed.wellFormed, `示范 heading 必须 wellFormed=true，实际: ${headingLine}`)
+  assert.equal(parsed.name, '投研尽调-示范')
+
+  // 负控：双括号旧写法仍被判 malformed 且 name 被 reject
+  const badParsed = parseMethodHeading('## 投研尽调（示范）（2026-10-18，源自外部核实）')
+  assert.equal(badParsed?.wellFormed, false, '双括号旧示范 heading 必须仍被判 wellFormed=false')
+  assert.ok(methodNameIssue('投研尽调（示范）') !== null, '含中文括号的方法名必须继续拦截')
 })

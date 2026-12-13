@@ -1,12 +1,12 @@
 ---
-status: 排查中
+status: 已修
 severity: P1
 opened: 2026-12-13
 ---
 
 # BUG-787：Lead 专属 lead_method_library_* 缺失客户端 toolview 映射且 presentCall 硬编码中文漏进英文 UI
 
-> 严重级别：P1｜发现：2026-12-13｜状态：排查中
+> 严重级别：P1｜发现：2026-12-13｜状态：已修
 
 ## 症状
 
@@ -65,3 +65,35 @@ DSH 不变量：UI 文本必须走双语字典（client `t()` 映射），且新
 1. 报告例：`en` 与 `zh` 界面下渲染 `lead_method_library_save`、`lead_method_library_set_default`、`lead_method_library_remove` 调用均走 `MethodLibraryToolCard`，显示对应语言人话标题（如 `Saved method “SaaS 报价对比”` / `已保存方法「SaaS 报价对比」`），不再落回 generic 中文标题与裸 JSON。
 2. 邻接变体：流式生成过程中半截 JSON `{"name":"Foo","sou`（`argsRaw` 未闭合）仍通过 `stringFieldOfArgsRaw` 提取目标名，三态（`running` / `ok` / `error` / `stopped`）均正常。
 3. 负控：`method_library_{upsert,set_default,remove}` 既有行为与呈现保持 100% 不变。
+
+## 修复落地
+
+```json fix-evidence
+{
+  "changes": [
+    "packages/deep-research-pack/src/client/contract/keys.ts",
+    "packages/deep-research-pack/src/client/apply.ts",
+    "packages/deep-research-pack/src/client/locales/zh.ts",
+    "packages/deep-research-pack/src/client/locales/en.ts",
+    "packages/deep-research-pack/src/client/method-library/MethodLibraryToolCard.tsx",
+    "packages/deep-research-pack/src/client/method-library/MethodLibraryView.tsx",
+    "packages/deep-research-pack/src/method-library-tool.ts",
+    "tests/cockpit/client/browser-plugin.spec.ts",
+    "tests/cockpit/client/method-library/method-library-tool-card.spec.ts",
+    "tests/pack/contract/method-library-tool-defaults.spec.ts",
+    "tests/fixtures/guard-ledger/ledger.json"
+  ],
+  "red": {
+    "command": "pnpm exec vitest run tests/cockpit/client/browser-plugin.spec.ts tests/cockpit/client/method-library/method-library-tool-card.spec.ts tests/pack/contract/method-library-tool-defaults.spec.ts",
+    "exit": 1,
+    "output": "BUG-787 toolviewKeys missing lead_method_library_*, MethodLibraryToolCard fallback & Chinese presentCall"
+  },
+  "green": {
+    "command": "pnpm exec vitest run tests/cockpit/client/browser-plugin.spec.ts tests/cockpit/client/method-library/method-library-tool-card.spec.ts tests/pack/contract/method-library-tool-defaults.spec.ts",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/cockpit/client/method-library/method-library-tool-card.spec.ts"
+  }
+}
+```

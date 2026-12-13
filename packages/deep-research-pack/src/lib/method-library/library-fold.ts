@@ -52,7 +52,7 @@ const DEFAULT_MARK = '〔默认偏好〕'
 /** Unicode 格式字符（Cf：零宽空格/软连字符/LRM 等）——不可见，不能进 name 身份（BUG-167）。 */
 const FORMAT_CHARS = /\p{Cf}/gu
 const FORMAT_CHAR = /\p{Cf}/u
-const stripFormatChars = (value: string): string => value.replace(FORMAT_CHARS, '')
+export const stripFormatChars = (value: string): string => value.replace(FORMAT_CHARS, '')
 
 /**
  * 方法库 heading 的**单一 codec**（D51，BUG-083/085/123/124/127/128/138/167 的类）：

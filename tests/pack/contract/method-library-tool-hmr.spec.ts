@@ -44,7 +44,7 @@ async function mount(config?: { mode: 'method-editor' | 'lead' }) {
   await ctx.plugin(SystemPrompt, {})
   await ctx.plugin(ToolRuntime, {})
   await ctx.plugin(SessionProjectionRegistry)
-  assert.deepEqual([...inject].sort(), ['sessionProjections', 'tools'], 'inject 面变了——注册面的前提变了')
+  assert.deepEqual([...inject].sort(), ['tools'], 'inject 顶层只声明 tools，避免 headless mode=lead 因缺少 sessionProjections 死锁')
   const registry = ctx.get('sessionProjections')
   assert.ok(registry !== undefined, 'SessionProjectionRegistry 未注册到 Context')
   const fiber = ctx.plugin({ inject: [...inject], apply }, config)
@@ -130,6 +130,54 @@ test('method-library ④（mode=lead）：注册 lead_method_library_*、不注�
     }
     await remount.dispose()
     assert.deepEqual(LEAD_TOOL_NAMES.filter(toolName => ctx.tools.get(toolName) !== undefined), [])
+  } finally {
+    await ctx.fiber.dispose()
+  }
+})
+
+// 负例留证 2026-12-13：BUG-783——顶层 inject 包含 sessionProjections 时，headless/worker 只挂 tools
+// 而不挂 sessionProjections 会让 method-library-tool(mode=lead) 永远悬空；
+// 红配方：把 inject 改回 ['tools', 'sessionProjections'] → 下方 headless lead 用例红。
+test('BUG-783 headless（仅 tools、无 sessionProjections）：mode=lead 立即挂载 lead 工具；mode=method-editor 延后等待直到 sessionProjections 就绪', async () => {
+  const ctx = new Context()
+  try {
+    await ctx.plugin(SystemPrompt, {})
+    await ctx.plugin(ToolRuntime, {})
+
+    const leadFiber = ctx.plugin({ inject: [...inject], apply }, { mode: 'lead' })
+    await Promise.race([
+      leadFiber.await(),
+      new Promise((_, reject) => setTimeout(() => reject(new Error('BUG-783 deadlock: lead mode blocked waiting for sessionProjections')), 500)),
+    ])
+    for (const toolName of LEAD_TOOL_NAMES) {
+      assert.equal(ctx.tools.get(toolName)?.name, toolName, `无 sessionProjections 时 mode=lead 仍必须注册 ${toolName}`)
+    }
+    await leadFiber.dispose()
+    for (const toolName of LEAD_TOOL_NAMES) {
+      assert.equal(ctx.tools.get(toolName), undefined, `dispose 后 ${toolName} 必须卸载`)
+    }
+
+    const editorFiber = ctx.plugin({ inject: [...inject], apply }, { mode: 'method-editor' })
+    await editorFiber.await()
+    for (const toolName of TOOL_NAMES) {
+      assert.equal(ctx.tools.get(toolName), undefined, `缺 sessionProjections 时 mode=method-editor 不得提前注册 ${toolName}`)
+    }
+
+    await ctx.plugin(SessionProjectionRegistry)
+    const registry = ctx.get('sessionProjections')
+    assert.ok(registry !== undefined)
+    for (let i = 0; i < 20 && ctx.tools.get(TOOL_NAMES[0]!) === undefined; i += 1) {
+      await new Promise(resolve => setTimeout(resolve, 5))
+    }
+    for (const toolName of TOOL_NAMES) {
+      assert.equal(ctx.tools.get(toolName)?.name, toolName, `sessionProjections 上线后 mode=method-editor 必须自动完成注册 ${toolName}`)
+    }
+    assert.equal(isProjectionActive(registry, PROJECTION_KEY), true, '延迟挂载后 UI projection 必须生效')
+
+    await editorFiber.dispose()
+    for (const toolName of TOOL_NAMES) {
+      assert.equal(ctx.tools.get(toolName), undefined, `延迟挂载 dispose 后 ${toolName} 必须卸载`)
+    }
   } finally {
     await ctx.fiber.dispose()
   }
