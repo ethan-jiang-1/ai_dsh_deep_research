@@ -6,8 +6,7 @@ import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { assetLedgerOf, listTestFiles } from '../../../checks/lib/test-infra/asset-ledger.ts'
-import { BUG_ID_EXACT_RE, BUG_ID_GLOBAL_RE } from '../../../checks/lib/repo/backlog-archive-ledger.ts'
+import { assetLedgerOf, BUG_ID_EXACT_RE, BUG_ID_GLOBAL_RE, listTestFiles } from '../../../checks/lib/test-infra/asset-ledger.ts'
 
 interface GuardLedgerBug {
   id: string

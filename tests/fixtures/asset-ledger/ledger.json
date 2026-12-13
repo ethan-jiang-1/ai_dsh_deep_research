@@ -3703,6 +3703,16 @@
       "sunset": "随 vendor 换 pin 重校"
     },
     {
+      "path": "tests/vendor/patch-targets-parity.vendor.spec.ts",
+      "domain": "vendor",
+      "lane": "vendor",
+      "class": "vendor-compat",
+      "cost": "fast-inproc",
+      "uniqueClaim": "patch-targets-parity.vendor.spec.ts — 差分契约守卫（BUG-773）：",
+      "oracleType": "canonical",
+      "sunset": "随 vendor 换 pin 重校"
+    },
+    {
       "path": "tests/vendor/slot-parity.vendor.spec.ts",
       "domain": "vendor",
       "lane": "vendor",

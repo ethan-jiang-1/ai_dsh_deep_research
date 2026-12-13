@@ -171,3 +171,16 @@ test('BUG-427：结构化 id / 英文 HITL1 同样触发 kickoffSeen（与 askKi
   // 负控：HITL2 交付审阅卡不是立项（BUG-096），不得触发 kickoffSeen。
   assert.equal(sessionBindingOf([call('ask_user_question', { questions: [{ id: 'hitl2_delivery', header: 'Delivery review' }] })]).kickoffSeen, false)
 })
+
+// 负例留证 2026-12-13：BUG-774——WRITE_TOOLS 与 extractSlugFromToolArgs 未纳入 apply_patch，
+// 导致仅用 apply_patch 写入 drt_<slug>/ 时 boundBy 退化成 read 甚至完全未绑定。
+// 红配方：journal-wire 移除 apply_patch 解析 → sessionBindingOf 返回 slug=undefined 变红。
+test('BUG-774 bundle-bind：apply_patch 写 drt_<slug>/ 强绑定 writeSlug 与 boundBy="write"', () => {
+  const b = sessionBindingOf([
+    call('read', { path: 'drt_old/question.md' }),
+    call('apply_patch', {
+      input: '*** Begin Patch\n *** Add File: drt_patched_run/question.md\n+# q\n*** End Patch',
+    }),
+  ])
+  assert.deepEqual(b, { slug: 'patched_run', boundBy: 'write', kickoffSeen: false })
+})

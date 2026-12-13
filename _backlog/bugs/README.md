@@ -13,10 +13,6 @@
 
 | 卡号 | 级别 | 面 | 一句话摘要 | 状态 |
 |---|---|---|---|---|
-| [BUG-773](BUG-773-apply-patch-leading-whitespace-bypasses-guards.md) | P0 | `guards` | `apply_patch` 首行空白绕过 `extractApplyPatchTargets` 正则，使全部三项单调写守卫失效 | 排查中 |
-| [BUG-774](BUG-774-apply-patch-omitted-from-write-tools-and-post-execute.md) | P1 | `pack lib` + `guards` | `WRITE_TOOLS` 与 `post-execute` 漏掉 `apply_patch`，致绑定、BUG-771 重跑标识、里程碑与写后自愈全盲 | 排查中 |
-| [BUG-775](BUG-775-workspace-config-guards-miss-nonlead-and-defaults.md) | P1 | `guards` | 非 Lead 预设可裸写 `method-library.md`，且全预设可绕过 `/research-defaults` 裸写 `research-defaults.json` | 排查中 |
-| [BUG-776](BUG-776-relative-path-guard-bypass-when-cwd-inside-bundle.md) | P1 | `guards` | `cwd` 切入 `drt_<slug>/` 内后 `critic` 与 `method-editor` 相对路径写守卫失效放行 | 排查中 |
 | [BUG-779](BUG-779-goal-a-quick-factual-readback-fails-silent-zone-audit.md) | P1 | `preset` + `run-gates` | Goal A 要求 `quick_factual` 派工前输出 3 行可见回读，必触发 `silent-zone-audit` 报 `MAJOR` (exit 1) | 排查中 |
 | [BUG-780](BUG-780-method-library-readback-runs-after-commit-no-rollback-and-cf-mismatch.md) | P1 | `host plugin` | `method-library-tool` 解锁写盘后才回读且未剥 `\p{Cf}`，报 `[ML_READBACK_MISMATCH]` 却已持久落盘（含 UTC 日期） | 排查中 |
 | [BUG-781](BUG-781-defaults-store-stale-after-lead-method-library-mutation.md) | P1 | `client` | Lead 调 `lead_method_library_*` 修改方法默认后 `defaultsStore` 无事件刷新，按钮与基线卡滞后 | 排查中 |
@@ -34,6 +30,10 @@
 
 ## 最近归档
 
+- 2026-12-13：[BUG-776](../_archived/fixed_bugs/BUG-776-relative-path-guard-bypass-when-cwd-inside-bundle.md)（P1 — Critic / Method Editor 写守卫结合 `cwd` 还原绝对与真实路径）
+- 2026-12-13：[BUG-775](../_archived/fixed_bugs/BUG-775-workspace-config-guards-miss-nonlead-and-defaults.md)（P1 — 全预设禁止裸写工作区根 `method-library.md` 与 `research-defaults.json`）
+- 2026-12-13：[BUG-774](../_archived/fixed_bugs/BUG-774-apply-patch-omitted-from-write-tools-and-post-execute.md)（P1 — `WRITE_TOOLS` / `toolWritePathsOf` / `post-execute` / `verdict-audit` 全链路适配 `apply_patch`）
+- 2026-12-13：[BUG-773](../_archived/fixed_bugs/BUG-773-apply-patch-leading-whitespace-bypasses-guards.md)（P0 — `patch-targets.ts` 对齐 DSH `parsePatch` 剪枝/heredoc/Move-to 并 fail-closed）
 - 2026-12-13：[BUG-778](../_archived/fixed_bugs/BUG-778-pruned-bug-pointer-ignores-slug.md)（P1 — 冷归档 `ledger.json` 增记 `fixed_bug_hashes` 精确核对 slug 哈希并 fail-closed）
 - 2026-12-13：[BUG-777](../_archived/fixed_bugs/BUG-777-three-digit-bug-regex-breaks-bug-1000-pairing-and-liveness.md)（P1 — 全仓 BUG 编号与暂存配对正则统一收口为 `BUG-\d{3,5}` 正本）
 - 2026-12-09：[BUG-772](../_archived/fixed_bugs/BUG-772-delivered-final-missing-still-shows-report-ready.md)（P1 — 终稿文件已不在盘的交付仍亮「报告已就绪」并占书架：终稿可用性收敛成客户端单一事实（宿主 `workspaceFiles` 三值）+ 五面同源消费）

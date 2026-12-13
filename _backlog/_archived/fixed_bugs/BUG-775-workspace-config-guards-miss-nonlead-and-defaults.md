@@ -1,12 +1,12 @@
 ---
-status: 排查中
+status: 已修
 severity: P1
 opened: 2026-12-13
 ---
 
 # BUG-775：工作区配置裸写守卫仅拦 Lead 写 method-library.md，其余预设可裸写且全预设可裸写 research-defaults.json
 
-> 严重级别：P1｜发现：2026-12-13｜状态：排查中
+> 严重级别：P1｜发现：2026-12-13｜状态：已修（2026-12-13；等人拍板（用户 2026-12-13 放行）；去向：implemented — 批 Note [2026-12-13-apply-patch-and-write-guards-closure](../../../notes/implemented/bug-fix/2026-12-13-apply-patch-and-write-guards-closure.md)）
 
 ## 症状
 
@@ -71,3 +71,29 @@ DSH 不变量：应当以 `ctx.tools.guard` 对全非授权写路径执行单调
 1. 报告例：`critic` / `scout` / `analyst` / `research-worker` / `research-wave` / `method-editor` 裸写 `method-library.md`，以及 `lead` / `critic` / `scout` / `method-editor` 裸写 `research-defaults.json` 全部被拒（`executed === false`）。
 2. 邻接变体：`cd` 切入 `drt_demo` 后写 `../method-library.md` 或 `../research-defaults.json`、使用绝对路径、使用 symlink、或通过 `edit` / `apply_patch`（含前导空格）尝试修改同样被拒。
 3. 负控：`lead` 写 `drt_demo/findings.md`、任意测试仓脚手架路径（如 `tests/fixtures/...`）、或 `/research-defaults` 命令自身宿主写入与 `lead_method_library_*` / `method_library_*` 工具写盘不受影响。
+
+## 修复落地
+
+```json fix-evidence
+{
+  "changes": [
+    "packages/deep-research-pack/src/guards/policy.ts",
+    "packages/deep-research-pack/src/guards/index.ts",
+    "tests/pack/guards/guards-effect.spec.ts",
+    "tests/fixtures/guard-ledger/ledger.json",
+    "notes/implemented/bug-fix/2026-12-13-apply-patch-and-write-guards-closure.md"
+  ],
+  "red": {
+    "command": "pnpm exec vitest run tests/pack/guards/guards-effect.spec.ts",
+    "exit": 1,
+    "output": "BUG-775 guards: lead 裸写工作区根 research-defaults.json 必须被拒 (received isError=false)"
+  },
+  "green": {
+    "command": "pnpm exec vitest run tests/pack/guards/guards-effect.spec.ts",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/pack/guards/guards-effect.spec.ts"
+  }
+}
+```

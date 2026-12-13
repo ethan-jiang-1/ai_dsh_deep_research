@@ -139,6 +139,7 @@
 | `src/lib/events/hitl-fold.ts` | HITL 挂起折算（纯函数，keyless 单测面）。 |
 | `src/lib/events/journal-wire.ts` | journal-wire.ts —— journal wire 事件的入参/正文解析共享核（零依赖叶模块）。 |
 | `src/lib/events/member-activity.ts` | member-activity.ts —— 队员 journal 事件 → 队员动作行（纯函数，keyless 单测）。 |
+| `src/lib/events/patch-targets.ts` | patch-targets.ts — Codex/DSH apply_patch 补丁目标提取纯核（零 Node / browser-safe，零依赖）。 |
 | `src/lib/events/research-projection.ts` | research-projection.ts —— Host sessionProjections 与 Browser 消费方共用的纯增量研究态势投影。 |
 | `src/lib/events/research-references.ts` | research-references.ts —— Composer / 命令参数模型与 @ 研究引用编解码/匹配纯函数。 |
 | `src/lib/events/stream-failure.ts` | 流畸形死亡折算（BUG-023 修复①）：journal 事件 → 「上一回合死于上游流畸形」谓词。 |

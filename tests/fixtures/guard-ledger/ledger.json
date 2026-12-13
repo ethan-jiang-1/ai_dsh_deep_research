@@ -4988,6 +4988,38 @@
       "redRecipe": "把 final-availability-store 的探测结论恒定为 available（等价回到「有 present 就亮绿」的旧实现）→ 胶囊例与书架例红；再把 stat 的 unreadable 改写成 missing → unknown 负控例红"
     },
     {
+      "id": "BUG-773",
+      "mechanism": "pack 纯核 patch-targets.ts 按 DSH parsePatch 词法规则解析前导 Unicode 空白/heredoc/Move-to，并在畸形 patch 时 fail-closed 回退扫描",
+      "guard": "tests/pack/guards/guards-effect.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "把 extractApplyPatchTargets 退回无前导 \\s* 的 APPLY_PATCH_TARGET_RE → BUG-773 用例红"
+    },
+    {
+      "id": "BUG-774",
+      "mechanism": "WRITE_TOOLS 纳入 apply_patch，toolWritePathsOf 统一解析单/多文件写路径，post-execute 支持 apply_patch（跳过 delete），verdict-audit 与 node-gate 同步对齐",
+      "guard": "tests/pack/guards/guards-effect.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "从 WRITE_TOOLS 移除 apply_patch 或 post-execute 跳过 apply_patch → BUG-774 全链路用例红"
+    },
+    {
+      "id": "BUG-775",
+      "mechanism": "isWorkspaceConfigTarget 统一护卫工作区根 method-library.md（全预设）与 research-defaults.json（全预设），保留 drt_<slug>/ 与脚手架负控",
+      "guard": "tests/pack/guards/guards-effect.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "放行非 lead 写 method-library.md 或放行裸写 research-defaults.json → BUG-775 用例红"
+    },
+    {
+      "id": "BUG-776",
+      "mechanism": "isCriticRestrictedTarget 与 isMethodEditorRestrictedTarget 结合 cwd 还原绝对与真实祖先路径后再判 drt_<slug>/ 白名单，封堵切入 bundle 后相对路径绕过",
+      "guard": "tests/pack/guards/guards-effect.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "去掉 resolvedGuardCandidates 结合 cwd 的绝对路径判定 → BUG-776 用例红"
+    },
+    {
       "id": "BUG-777",
       "mechanism": "全仓 BUG 编号与路径正则统一收口至 BUG-\\d{3,5}（带词边界）单源正本，消除三位截断撞号与四位数跳过",
       "guard": "tests/checks/repo/staged-change-pairing.test.ts",

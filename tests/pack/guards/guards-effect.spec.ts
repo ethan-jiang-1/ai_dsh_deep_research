@@ -3,7 +3,9 @@ import { test, afterAll } from 'vitest'
 import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { presetRoles, workerPresets } from '../../../checks/lib/shared/roles.ts'
 import { Context } from '../../../vendor/dsh/vendor/cordis/src/index.ts'
 import SystemPrompt from '../../../vendor/dsh/packages/core/system-prompt/src/index.ts'
 import ToolRuntime, { defineTool } from '../../../vendor/dsh/packages/core/tools/src/index.ts'
@@ -12,7 +14,11 @@ import { SESSION_FORMAT_VERSION, Session, SessionId } from '../../../vendor/dsh/
 import type { Agent } from '../../../vendor/dsh/packages/core/agent/src/index.ts'
 import { createMessage, ToolCallId } from '../../../vendor/dsh/packages/llm/llm/src/index.ts'
 import { apply, inject, name as guardsPluginName } from '../../../packages/deep-research-pack/src/guards/index.ts'
-import { extractApplyPatchTargets, isCriticRestrictedTarget } from '../../../packages/deep-research-pack/src/guards/policy.ts'
+import {
+  extractApplyPatchTargets,
+  isCriticRestrictedTarget,
+  isMethodEditorRestrictedTarget,
+} from '../../../packages/deep-research-pack/src/guards/policy.ts'
 
 function stubAs<T>(partial: Partial<T>): T {
   return partial as T
@@ -993,6 +999,200 @@ test('guards ⑦（Goal A / D6）：拦截 Lead 通用 write/edit/apply_patch �
 
     assert.equal(h.counts.write, allowedTargets.length + 1)
     assert.equal(h.counts.apply_patch, 0, 'cd 漂移路径下被拦截的 apply_patch 不得执行')
+  } finally {
+    await h.ctx.fiber.dispose()
+  }
+})
+
+// 负例留证 2026-12-13：BUG-773——APPLY_PATCH_TARGET_RE 未允许前导空白且未对齐 DSH parsePatch trim 语义，
+// 导致带前导空格/Tab/全角空格或 heredoc 包裹的 ` *** Update File:` 绕过全部三项单调写守卫；
+// 红配方：把 extractApplyPatchTargets 退回无前导 \s* 的 APPLY_PATCH_TARGET_RE → 下方带缩进补丁全部 executed=true 变红。
+test('BUG-773 guards：apply_patch 前导空白/Tab/全角空格/CRLF/heredoc/Move-to 均对齐 parsePatch 并受三项写守卫拦截', async () => {
+  const cwd = makeWorkspace()
+  const h = await createRuntimeHarness(cwd)
+  try {
+    const lead = h.makeAgent('a-773-lead', { preset: 'lead' })
+    const critic = h.makeAgent('a-773-critic', { preset: 'critic' })
+    const editor = h.makeAgent('a-773-me', { preset: 'method-editor' })
+
+    // 1) 前导空格 / Tab / 全角空格 / CRLF / heredoc 包装
+    const indentedLead = await h.runTool('apply_patch', {
+      input: [
+        '<<\'EOF\'',
+        '*** Begin Patch',
+        ' *** Update File: method-library.md',
+        '@@',
+        '-a',
+        '+b',
+        '*** End Patch',
+        'EOF',
+      ].join('\r\n'),
+    }, lead)
+    assert.equal(indentedLead.isError, true)
+    assert.deepEqual(indentedLead.error?.info, { name: 'DeepResearchGuardError', code: 'LEAD_METHOD_LIBRARY_BARE_WRITE' })
+
+    const tabCritic = await h.runTool('apply_patch', {
+      input: '*** Begin Patch\n\t*** Update File: drt_demo/final.md\n@@\n-a\n+b\n*** End Patch',
+    }, critic)
+    assert.equal(tabCritic.isError, true)
+    assert.deepEqual(tabCritic.error?.info, { name: 'DeepResearchGuardError', code: 'CRITIC_READONLY' })
+
+    const fullwidthEditor = await h.runTool('apply_patch', {
+      input: '*** Begin Patch\n\u3000*** Update File: drt_demo/protocol.json\n@@\n-a\n+b\n*** End Patch',
+    }, editor)
+    assert.equal(fullwidthEditor.isError, true)
+    assert.deepEqual(fullwidthEditor.error?.info, { name: 'DeepResearchGuardError', code: 'METHOD_EDITOR_READONLY' })
+
+    // 2) Add / Delete / Move to 越权（合法源路径重命名到受保护路径；含合法与截断畸形两种）
+    const moveToLib = await h.runTool('apply_patch', {
+      input: '*** Begin Patch\n*** Update File: drt_demo/notes.md\n*** Move to: drt_demo/../method-library.md\n@@\n-a\n+b\n*** End Patch',
+    }, lead)
+    assert.equal(moveToLib.isError, true)
+    const malformedMoveTo = await h.runTool('apply_patch', {
+      input: '*** Begin Patch\n*** Update File: drt_demo/notes.md\n *** Move to: method-library.md\n@@',
+    }, lead)
+    assert.equal(malformedMoveTo.isError, true)
+    assert.equal(h.counts.apply_patch, 0)
+
+    // 3) 负控：带前导空白的合规目标仍放行
+    const okLead = await h.runTool('apply_patch', {
+      input: '*** Begin Patch\n *** Update File: drt_demo/findings.md\n@@\n-a\n+b\n*** End Patch',
+    }, lead)
+    assert.equal(okLead.isError, false)
+    const okCritic = await h.runTool('apply_patch', {
+      input: '*** Begin Patch\n *** Update File: drt_demo/review.md\n@@\n-a\n+b\n*** End Patch',
+    }, critic)
+    assert.equal(okCritic.isError, false)
+    assert.equal(h.counts.apply_patch, 2)
+  } finally {
+    await h.ctx.fiber.dispose()
+  }
+})
+
+// 负例留证 2026-12-13：BUG-774——tools/post-execute 仅放行 write/edit 并读取单数 args.file_path，
+// 导致 apply_patch 写出缺八字段 evidence / 坏 leads / 多文件补丁时静默跳过写后自愈；
+// 红配方：恢复 `if (exec.name !== 'write' && exec.name !== 'edit') return downstream` → 下面 additionalContexts 为空变红。
+test('BUG-774 guards：tools/post-execute 支持 apply_patch（含多文件与 Move to）并在缺契约字段时注入 additionalContexts，跳过 Delete File', async () => {
+  const cwd = makeWorkspace()
+  mkdirSync(join(cwd, 'drt_demo', 'evidence'), { recursive: true })
+  writeFileSync(join(cwd, 'drt_demo', 'evidence', 'e2.md'), '# incomplete evidence\n')
+  writeFileSync(join(cwd, 'drt_demo', 'review.md'), '# Review\n')
+  writeFileSync(join(cwd, 'drt_demo', 'leads.md'), '# Leads\n- 状态: 建议深挖\n')
+
+  const h = await createRuntimeHarness(cwd)
+  try {
+    const scout = h.makeAgent('a-774-scout', { preset: 'scout' })
+    const res = await h.runTool('apply_patch', {
+      input: [
+        '*** Begin Patch',
+        ' *** Update File: drt_demo/review.md',
+        '@@',
+        '-a',
+        '+b',
+        '*** Add File: drt_demo/evidence/e2.md',
+        '+# incomplete',
+        '*** Update File: drt_demo/old-leads.md',
+        '*** Move to: drt_demo/leads.md',
+        '@@',
+        '-x',
+        '+y',
+        '*** Delete File: drt_demo/evidence/deleted-missing.md',
+        '*** End Patch',
+      ].join('\n'),
+    }, scout)
+    assert.equal(res.isError, false)
+    const texts = (res.additionalContexts ?? []).map(m => (m.content?.[0] as { text?: string } | undefined)?.text ?? '')
+    assert.ok(texts.some(t => /\[guard:evidence-format\]/.test(t)), 'apply_patch 写出坏 evidence 卡必须注入 guard:evidence-format')
+    assert.ok(texts.some(t => /\[guard:leads-format\]/.test(t)), 'apply_patch Move to 写出坏 leads.md 必须注入 guard:leads-format')
+  } finally {
+    await h.ctx.fiber.dispose()
+  }
+})
+
+// 负例留证 2026-12-13：BUG-775——工作区根 method-library.md 只拦了 lead，放行 critic/scout/analyst/worker/method-editor 裸写，
+// 且所有预设均允许裸写工作区根 research-defaults.json；
+// 红配方：把 guards/index.ts 守卫改回仅判 id.preset === 'lead' 且删除 research-defaults.json 拦截 → 下方预设全部放行变红。
+test('BUG-775 guards：全预设禁裸写工作区根 method-library.md 与 research-defaults.json，放行 bundle 内同名文件', async () => {
+  const cwd = makeWorkspace()
+  mkdirSync(join(cwd, 'drt_demo'), { recursive: true })
+  writeFileSync(join(cwd, 'method-library.md'), '# Lib\n')
+  writeFileSync(join(cwd, 'research-defaults.json'), '{"schemaVersion":1}\n')
+  symlinkSync(join(cwd, 'research-defaults.json'), join(cwd, 'defaults-alias.json'))
+
+  const h = await createRuntimeHarness(cwd)
+  try {
+    const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
+    const roles = [...presetRoles(repoRoot), ...workerPresets(repoRoot)]
+    const actors = roles.map((preset, i) => [preset, h.makeAgent(`a-775-${i}`, { preset })] as const)
+
+    for (const [preset, agent] of actors) {
+      const bareLibWrite = await h.runTool('write', { file_path: 'method-library.md', content: 'tamper' }, agent)
+      assert.equal(bareLibWrite.isError, true, `${preset} 裸写工作区根 method-library.md 必须被拒`)
+      assert.match(bareLibWrite.error?.message ?? '', /\[guard:method-library-tool-only\]/)
+
+      const bareDefaultsWrite = await h.runTool('write', { file_path: 'research-defaults.json', content: '{}' }, agent)
+      assert.equal(bareDefaultsWrite.isError, true, `${preset} 裸写工作区根 research-defaults.json 必须被拒`)
+      assert.match(bareDefaultsWrite.error?.message ?? '', /\[guard:research-defaults-command-only\]/)
+    }
+
+    // edit / apply_patch / symlink / cd=../ 变体同样拦截
+    const lead = actors[0]![1]
+    const critic = actors[1]![1]
+    assert.equal((await h.runTool('edit', { file_path: 'defaults-alias.json', old_string: '1', new_string: '2' }, lead)).isError, true)
+    assert.equal((await h.runTool('apply_patch', {
+      input: '*** Begin Patch\n *** Update File: research-defaults.json\n@@\n-a\n+b\n*** End Patch',
+    }, critic)).isError, true)
+
+    h.setWorkingDir(lead, join(cwd, 'drt_demo'))
+    assert.equal((await h.runTool('write', { file_path: '../research-defaults.json', content: '{}' }, lead)).isError, true)
+
+    // 负控：bundle 内 research-defaults.json 与 findings.md 放行；repo scaffold 放行
+    assert.equal((await h.runTool('write', { file_path: 'research-defaults.json', content: '{}' }, lead)).isError, false)
+    assert.equal((await h.runTool('write', { file_path: '../drt_demo/findings.md', content: 'ok' }, lead)).isError, false)
+    assert.equal(h.counts.write, 2)
+  } finally {
+    await h.ctx.fiber.dispose()
+  }
+})
+
+// 负例留证 2026-12-13：BUG-776——当 cwd 切入 drt_<slug>/（或子目录 review/、archive/drt_<slug>）后，
+// Critic 与 Method Editor 写相对路径不带 drt_ 前缀致白名单/只读守卫失效；
+// 红配方：删去 policy.ts 对 cwd 的绝对路径拼接解析 → run.md/journal.md/protocol.json 全部 restricted=false 变红。
+test('BUG-776 guards：cwd 切入 drt_<slug>/、review/ 或 archive/drt_<slug>/ 后 Critic 与 Method Editor 相对路径仍受严格约束', async () => {
+  const cwd = makeWorkspace()
+  const bundleCwd = join(cwd, 'drt_demo')
+  const reviewCwd = join(bundleCwd, 'review')
+  const archivedCwd = join(cwd, 'archive', 'drt_demo')
+  mkdirSync(reviewCwd, { recursive: true })
+  mkdirSync(archivedCwd, { recursive: true })
+
+  for (const rel of ['run.md', 'journal.md', 'manifest.json', 'audit.md', 'acceptance.md', 'review/verdicts-r1.json']) {
+    assert.equal(isCriticRestrictedTarget(rel, bundleCwd), true, `Critic cwd=drt_demo 写 ${rel} 必须受限`)
+  }
+  assert.equal(isCriticRestrictedTarget('review.md', bundleCwd), false)
+  assert.equal(isCriticRestrictedTarget('review/readiness.json', bundleCwd), false)
+
+  assert.equal(isCriticRestrictedTarget('verdicts-r1.json', reviewCwd), true, 'cwd=drt_demo/review 下写 verdicts-r1.json 必须受限')
+  assert.equal(isCriticRestrictedTarget('../run.md', reviewCwd), true)
+  assert.equal(isCriticRestrictedTarget('readiness.json', reviewCwd), false, 'cwd=drt_demo/review 下写 readiness.json (= review/readiness.json) 必须放行')
+  assert.equal(isCriticRestrictedTarget('final.md', archivedCwd), true)
+
+  for (const rel of ['protocol.json', 'final.md', 'run.md', 'evidence/e1.md', 'review.md']) {
+    assert.equal(isMethodEditorRestrictedTarget(rel, bundleCwd), true, `Method Editor cwd=drt_demo 写 ${rel} 必须受限`)
+  }
+  assert.equal(isMethodEditorRestrictedTarget('notes.md', cwd), false, '普通 workspace 目录非 bundle 文件不应误伤 Method Editor')
+
+  const h = await createRuntimeHarness(cwd)
+  try {
+    const critic = h.makeAgent('a-776-critic', { preset: 'critic' })
+    const editor = h.makeAgent('a-776-me', { preset: 'method-editor' })
+    h.setWorkingDir(critic, bundleCwd)
+    h.setWorkingDir(editor, bundleCwd)
+
+    assert.equal((await h.runTool('write', { file_path: 'run.md', content: 'tamper' }, critic)).isError, true)
+    assert.equal((await h.runTool('write', { file_path: 'review.md', content: 'ok' }, critic)).isError, false)
+    assert.equal((await h.runTool('write', { file_path: 'protocol.json', content: '{}' }, editor)).isError, true)
+    assert.equal(h.counts.write, 1)
   } finally {
     await h.ctx.fiber.dispose()
   }

@@ -7,7 +7,7 @@
  * Browser 侧 `useSessions` 经 `selectSessionResearchProjection` 直接读取，零 N+1 follow 风暴。
  */
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import { argsObjectOf, extractSlugFromToolArgs, primaryPathOfToolArgs, resultBlockText, WRITE_TOOLS } from './journal-wire.ts'
+import { argsObjectOf, extractSlugFromToolArgs, resultBlockText, toolWritePathsOf, WRITE_TOOLS } from './journal-wire.ts'
 
 export const RESEARCH_RUN_PROJECTION_KEY = 'researchRun' as const
 
@@ -221,13 +221,13 @@ export function applyResearchRunEvent(
     // BUG-771：交付后同一 bundle 的「更晚回合」写 = 重跑重开；记账写（journal/run/ops 回执）不算，
     // 新 present 才清空。回合号缺省（旧日志/合成事件）时保守不判重开，绝不伪造进行态。
     const callTurn = turnNumberOf(data)
-    const writtenPath = WRITE_TOOLS.has(name) ? primaryPathOfToolArgs(args) : null
+    const writtenPaths = WRITE_TOOLS.has(name) ? toolWritePathsOf(name, args) : []
+    const hasSubstantiveWrite = writtenPaths.some(p => !BOOKKEEPING_WRITE_PATH_RE.test(p.replace(/\\/g, '/')))
     const reopenedEvidence = deliveredPath !== null
       && !switchedWriteSlug
       && writeSlug !== null
       && writeSlug === state.writeSlug
-      && writtenPath !== null
-      && !BOOKKEEPING_WRITE_PATH_RE.test(writtenPath.replace(/\\/g, '/'))
+      && hasSubstantiveWrite
       && callTurn !== null
       && state.deliveredTurn !== null
       && callTurn > state.deliveredTurn

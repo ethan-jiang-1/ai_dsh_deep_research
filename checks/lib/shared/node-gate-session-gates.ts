@@ -10,7 +10,7 @@ import { slugInArgs } from '../../../packages/deep-research-pack/src/lib/run/bun
 import { askKindOf } from '../../../packages/deep-research-pack/src/lib/events/hitl-fold.ts'
 import { bareBundleSlugOf, briefVersionOf, bundleDirOf, finalPathOf, finalVersionOf, readableVersionOf } from '../../../packages/deep-research-pack/src/lib/run/final-target.ts'
 import { isHitl2Mention } from '../../../packages/deep-research-pack/src/lib/review/review-readiness.ts'
-import { argsObjectOf } from '../../../packages/deep-research-pack/src/lib/events/journal-wire.ts'
+import { argsObjectOf, WRITE_TOOLS } from '../../../packages/deep-research-pack/src/lib/events/journal-wire.ts'
 import { isRecord, textOf } from './unknown-readers.ts'
 
 /** 会话日志读取器（zstd 解压由驱动壳注入；返回 null = 不可读）。 */
@@ -197,8 +197,7 @@ const hasLogFiles = (root: string): boolean => {
 
 const escapeRe = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
-/** 变更类工具（写强绑定信号；正本口径 = pack `bundle-bind.ts` 的 WRITE_TOOLS）。 */
-const WRITE_TOOLS = new Set(['write', 'edit', 'multiedit'])
+/** 变更类工具正本直接复用 pack `journal-wire.ts#WRITE_TOOLS`（BUG-774）。 */
 
 /** 事件的本地日期；时间戳缺失/非法 → null（不猜）。 */
 const eventDateOf = (e: unknown): string | null => (isRecord(e) && typeof e.time === 'number' && Number.isFinite(e.time) ? toDateStr(new Date(e.time)) : null)

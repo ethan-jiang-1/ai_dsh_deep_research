@@ -9,6 +9,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import ts from 'typescript'
 import { localImportPath, parseKeylessImports } from './keyless-imports.ts'
+export { BUG_ID_EXACT_RE, BUG_ID_GLOBAL_RE } from '../repo/backlog-archive-ledger.ts'
 
 export const ORACLE_TYPES = ['external', 'canonical', 'structured', 'self-referential']
 export const ASSET_CLASSES = ['check-gate', 'vendor-compat', 'contract', 'unit-pure']

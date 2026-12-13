@@ -7,7 +7,7 @@
 import type {
   ConversationNodeDefinition, TurnLocation,
 } from '@deepseek-ai/dsh-client-ui-conversation/client'
-import { primaryPathOfToolArgs, WRITE_TOOLS } from '../../lib/events/journal-wire.ts'
+import { toolWritePathsOf, WRITE_TOOLS } from '../../lib/events/journal-wire.ts'
 import { finalPathOf } from '../../lib/run/final-target.ts'
 import { asRecord } from '../../lib/shared/text-fold.ts'
 import { isBundleTopLevelFile } from '../../lib/run/run-context.ts'
@@ -141,18 +141,21 @@ export const researchTurnDefinition: ConversationNodeDefinition<ResearchTurnStat
     }
 
     if (rec.type === 'tool/call' && typeof data?.name === 'string' && WRITE_TOOLS.has(data.name)) {
-      const path = primaryPathOfToolArgs(data.arguments)
-      if (path === null) return context.state
+      const paths = toolWritePathsOf(data.name, data.arguments)
+      if (paths.length === 0) return context.state
       const callId = typeof data.callId === 'string' && data.callId !== '' ? data.callId : undefined
       if (callId !== undefined && prevFailed.includes(callId)) return context.state
-      let nextKind: ResearchMilestoneKind | null = null
-      if (isBundleTopLevelFile(path, 'protocol.json')) nextKind = 'protocol'
-      else if (isBundleTopLevelFile(path, 'review.md')) nextKind = 'review'
-      if (nextKind === null) return context.state
-      const tracked = addTrackedMilestone(prevTracked, {
-        milestone: { kind: nextKind, path, seq },
-        ...(callId === undefined ? {} : { callId }),
-      }, prevFailed)
+      let tracked = prevTracked
+      for (const path of paths) {
+        let nextKind: ResearchMilestoneKind | null = null
+        if (isBundleTopLevelFile(path, 'protocol.json')) nextKind = 'protocol'
+        else if (isBundleTopLevelFile(path, 'review.md')) nextKind = 'review'
+        if (nextKind === null) continue
+        tracked = addTrackedMilestone(tracked, {
+          milestone: { kind: nextKind, path, seq },
+          ...(callId === undefined ? {} : { callId }),
+        }, prevFailed)
+      }
       if (tracked === prevTracked) return context.state
       return {
         ...context.state,

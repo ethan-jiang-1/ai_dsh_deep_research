@@ -1,12 +1,12 @@
 ---
-status: 排查中
+status: 已修
 severity: P0
 opened: 2026-12-13
 ---
 
 # BUG-773：apply_patch 首行空白允许 DSH parsePatch 落盘，但 guards 正则未剪枝致三项单调写守卫全绕过
 
-> 严重级别：P0｜发现：2026-12-13｜状态：排查中
+> 严重级别：P0｜发现：2026-12-13｜状态：已修（2026-12-13；等人拍板（用户 2026-12-13 放行）；去向：implemented — 批 Note [2026-12-13-apply-patch-and-write-guards-closure](../../../notes/implemented/bug-fix/2026-12-13-apply-patch-and-write-guards-closure.md)）
 
 ## 症状
 
@@ -76,3 +76,34 @@ DSH 不变量：pack 手抄上游语法影子正则导致契约漂移；安全�
 1. 报告例：`" *** Update File: method-library.md"`、`" *** Update File: drt_demo/final.md"`、`"\t*** Update File: drt_demo/protocol.json"` 对 `lead` / `critic` / `method-editor` 均被 `deep-research-guards` 稳定拦截（`executed === false`）。
 2. 邻接变体：`Add File` / `Delete File` / `Move to:`（例如合法更新安全文件再 `*** Move to: ../method-library.md`）、`\r\n` 换行、全角或混合空格缩进、`<<'EOF'` heredoc 包裹的 patch 均能正确命中并拦截。
 3. 负控：Lead 对 `drt_demo/findings.md`、Critic 对 `drt_demo/review.md` / `drt_demo/review/readiness.json`、Method Editor 对工作区根或无 `drt_` 路径带前导空格的合规 `apply_patch` 仍正常放行。
+
+## 修复落地
+
+```json fix-evidence
+{
+  "changes": [
+    "packages/deep-research-pack/src/lib/events/patch-targets.ts",
+    "packages/deep-research-pack/src/lib/faces.json",
+    "packages/deep-research-pack/src/guards/policy.ts",
+    "packages/deep-research-pack/tsconfig.host.json",
+    "tests/pack/guards/guards-effect.spec.ts",
+    "tests/vendor/patch-targets-parity.vendor.spec.ts",
+    "tests/run/shared/journal-wire.spec.ts",
+    "tests/fixtures/guard-ledger/ledger.json",
+    "notes/implemented/bug-fix/2026-12-13-apply-patch-and-write-guards-closure.md",
+    "docs/contracts/presets.md"
+  ],
+  "red": {
+    "command": "pnpm exec vitest run tests/pack/guards/guards-effect.spec.ts tests/cockpit/lib/events/research-projection.spec.ts tests/cockpit/client/research-turn.spec.ts tests/run/gates/bundle-bind.spec.ts tests/run/gates/verdict-audit.spec.ts",
+    "exit": 1,
+    "output": "BUG-773 guards: assert.equal(indentedLead.isError, true) received false"
+  },
+  "green": {
+    "command": "pnpm exec vitest run tests/pack/guards/guards-effect.spec.ts tests/cockpit/lib/events/research-projection.spec.ts tests/cockpit/client/research-turn.spec.ts tests/run/gates/bundle-bind.spec.ts tests/run/gates/verdict-audit.spec.ts && pnpm exec vitest run --project vendor tests/vendor/patch-targets-parity.vendor.spec.ts",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/pack/guards/guards-effect.spec.ts"
+  }
+}
+```

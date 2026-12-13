@@ -25,8 +25,8 @@ export const CONCLUSIVE_VERDICTS = new Set(['supported', 'partially_supported', 
 export const MAX_ROUNDS = 2
 /** 新契约 run 的 claim 覆盖强制日（epoch 豁免：此日前的 bundle 与 quick_factual 不判）。 */
 export const CLAIMS_CONTRACT_DATE = '2026-11-11'
-/** 验证者不该有的手（critic 有 fs 写能力，靠审计事后核）。 */
-export const WRITE_TOOLS = /^(write|edit|bash)$/
+/** 验证者不该有的手（critic 有 fs 写能力，靠审计事后核；与 DSH write/edit/apply_patch 对齐）。 */
+export const WRITE_TOOLS = /^(write|edit|apply_patch|bash|pwsh)$/
 
 /** 一条诊断（code = 机器可判的点名；detail = 人可读原因）。 */
 export interface AuditProblem {

@@ -11,8 +11,10 @@
  * 字段的局部契约，非逻辑重复）。
  */
 
-/** 真实 DSH 写文件 wire 工具名闭集（DSH 上游 wire 契约；供 bundle-bind / research-projection / research-turn 共用）。 */
-export const WRITE_TOOLS: ReadonlySet<string> = new Set(['write', 'edit', 'multiedit'])
+import { extractApplyPatchPaths } from './patch-targets.ts'
+
+/** 真实 DSH 写文件 wire 工具名闭集（DSH 上游 wire 契约；供 bundle-bind / research-projection / research-turn / node-gate 共用）。 */
+export const WRITE_TOOLS: ReadonlySet<string> = new Set(['write', 'edit', 'apply_patch', 'multiedit'])
 
 /** 真实 DSH 工具参数路径字段闭集（排除 content/pattern 等正文）。 */
 export const TOOL_PATH_FIELDS = ['file_path', 'path', 'paths', 'filePath', 'file'] as const
@@ -29,7 +31,35 @@ export function argsObjectOf(args: unknown): Record<string, unknown> | null {
   return obj as Record<string, unknown>
 }
 
-/** 从工具调用参数（JSON 字符串或对象）提取首个非空真实路径字段（BUG-474）。 */
+/** 从写文件工具调用提取受影响的全部非空目标路径列表（`apply_patch` 返回补丁声明的所有目标路径，去重保序）。 */
+export function toolWritePathsOf(toolName: string, argsRaw: unknown): readonly string[] {
+  const args = argsObjectOf(argsRaw)
+  if (args === null) return []
+  if (toolName === 'apply_patch') {
+    const patchRaw = typeof args.input === 'string'
+      ? args.input
+      : typeof args.patch === 'string'
+        ? args.patch
+        : ''
+    return extractApplyPatchPaths(patchRaw)
+  }
+  const seen = new Set<string>()
+  const out: string[] = []
+  const collected: string[] = []
+  for (const field of TOOL_PATH_FIELDS) {
+    if (field in args) toolArgPathsOf(args[field], collected)
+  }
+  for (const item of collected) {
+    const trimmed = item.trim()
+    if (trimmed !== '' && !seen.has(trimmed)) {
+      seen.add(trimmed)
+      out.push(trimmed)
+    }
+  }
+  return out
+}
+
+/** 从工具调用参数（JSON 字符串或对象）提取首个非空真实路径字段（BUG-474 / BUG-774 兼容 apply_patch）。 */
 export function primaryPathOfToolArgs(argsRaw: unknown): string | null {
   const args = argsObjectOf(argsRaw)
   if (args === null) return null
@@ -40,6 +70,15 @@ export function primaryPathOfToolArgs(argsRaw: unknown): string | null {
       const first = val.find((item): item is string => typeof item === 'string' && item.trim() !== '')
       if (first !== undefined) return first.trim()
     }
+  }
+  const patchRaw = typeof args.input === 'string'
+    ? args.input
+    : typeof args.patch === 'string'
+      ? args.patch
+      : ''
+  if (patchRaw !== '') {
+    const patchPaths = extractApplyPatchPaths(patchRaw)
+    if (patchPaths[0] !== undefined) return patchPaths[0]
   }
   return null
 }
@@ -80,8 +119,12 @@ export function resultBlockText(block: unknown): string {
 export function extractSlugFromToolArgs(name: string, args: unknown, slugRe: RegExp): string | null {
   const obj = argsObjectOf(args)
   if (obj === null) return null
-  const paths: string[] = []
-  for (const field of TOOL_PATH_FIELDS) if (field in obj) toolArgPathsOf(obj[field], paths)
+  const paths: string[] = name === 'apply_patch'
+    ? [...toolWritePathsOf(name, obj)]
+    : []
+  if (name !== 'apply_patch') {
+    for (const field of TOOL_PATH_FIELDS) if (field in obj) toolArgPathsOf(obj[field], paths)
+  }
   if (name === 'glob' && typeof obj.pattern === 'string') paths.push(obj.pattern)
   for (const raw of paths) {
     const match = /(?:^|[\\/])drt_([^\\/\s]+)[\\/]/.exec(raw.replace(/\\/g, '/'))

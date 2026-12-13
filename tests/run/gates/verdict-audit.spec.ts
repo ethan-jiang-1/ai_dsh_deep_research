@@ -365,9 +365,11 @@ test('child 会话 preset 不符 → session-preset；不是独立 child → ses
   assert.ok(codes(noParent).includes('session-depth'))
 })
 
-test('验证者调过 write/edit/bash → verifier-wrote', () => {
+test('验证者调过 write/edit/apply_patch/bash → verifier-wrote', () => {
   const result = auditClaimVerdicts(fixture({ toolNames: ['read', 'write'] }))
   assert.ok(codes(result).includes('verifier-wrote'))
+  const apResult = auditClaimVerdicts(fixture({ toolNames: ['read', 'apply_patch'] }))
+  assert.ok(codes(apResult).includes('verifier-wrote'))
 })
 
 test('裁决正文不是 child 原文 → not-verbatim', () => {

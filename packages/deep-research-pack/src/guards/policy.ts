@@ -9,6 +9,7 @@
  */
 import { lstatSync, readlinkSync, realpathSync } from 'node:fs'
 import { basename, isAbsolute, dirname, join, posix, relative, resolve } from 'node:path'
+import { extractApplyPatchPaths } from '../lib/events/patch-targets.ts'
 import { hasBodyText, isEvidenceCardName } from '../lib/run/artifact-content.ts'
 import { decodeClaims } from '../lib/run/claims-verdicts.ts'
 import { parseEvidenceMeta } from '../lib/run/evidence-matrix.ts'
@@ -140,19 +141,31 @@ const CRITIC_RESTRICTED_BARE_REL_RE = new RegExp(
   'i',
 )
 
+function resolvedGuardCandidates(norm: string, cwd?: string): readonly string[] {
+  if (isAbsolute(norm) || typeof cwd !== 'string' || cwd.trim() === '') return [norm]
+  const lexicalAbs = posix.normalize(resolve(cwd, norm).replaceAll('\\', '/')).replace(/\/+$/, '')
+  const realAbs = resolveRealThroughAncestors(lexicalAbs)
+  return realAbs !== lexicalAbs ? [norm, lexicalAbs, realAbs] : [norm, lexicalAbs]
+}
+
 /**
  * Critic / claim-verdict 在 run bundle 内实行白名单写护栏：
  * 只允许写 `review.md` 与 `review/readiness.json`，阻止修改 `question.md` / `protocol.json` /
  * `delivered.json` / `plan*` / `findings.md` / `leads.md` / `topics.md` / `review/claims.json` /
- * `final*` / `evidence/*` 等上游生产工件与证据（BUG-569）。
+ * `final*` / `evidence/*` 等上游生产工件与证据（BUG-569 / BUG-776）。
  */
 export function isCriticRestrictedTarget(pathStr: string, cwd?: string): boolean {
   const norm = normalizeGuardPath(pathStr, cwd)
   if (norm === null || isRepoScaffoldPath(norm, cwd)) return false
-  const inBundle = /(?:^|\/)(?:archive\/|_abandoned\/)?drt_[\w.-]+\/(.+)$/i.exec(norm)
-  if (inBundle?.[1] !== undefined) {
-    return !CRITIC_ALLOWED_BUNDLE_REL_RE.test(inBundle[1])
+  let matchedBundle = false
+  for (const candidate of resolvedGuardCandidates(norm, cwd)) {
+    const inBundle = /(?:^|\/)(?:archive\/|_abandoned\/)?drt_[\w.-]+\/(.+)$/i.exec(candidate)
+    if (inBundle?.[1] !== undefined) {
+      matchedBundle = true
+      if (!CRITIC_ALLOWED_BUNDLE_REL_RE.test(inBundle[1])) return true
+    }
   }
+  if (matchedBundle) return false
   return CRITIC_RESTRICTED_BARE_REL_RE.test(norm)
 }
 
@@ -193,22 +206,9 @@ export function validateTeamToolGuard(input: {
 /** 带 `sandbox_permissions` 升级字段的工具体（vendor 只在 confining 后端下广告该字段）。 */
 const SANDBOX_ESCALATION_TOOLS = new Set(['write', 'edit', 'apply_patch', 'bash', 'pwsh'])
 
-const APPLY_PATCH_TARGET_RE = /^\*\*\*\s+(?:Add File|Update File|Delete File|Move to):\s*(.+?)\s*$/
-
-/** 提取 `apply_patch` patch 文本中声明的全部目标文件路径（去重保序，keyless 纯函数）。 */
+/** 提取 `apply_patch` patch 文本中声明的全部目标文件路径（复用 `lib/events/patch-targets.ts` 单一正本，keyless 纯函数）。 */
 export function extractApplyPatchTargets(patchText: unknown): string[] {
-  if (typeof patchText !== 'string' || patchText === '') return []
-  const seen = new Set<string>()
-  const targets: string[] = []
-  for (const rawLine of patchText.split(/\r?\n/)) {
-    const match = APPLY_PATCH_TARGET_RE.exec(rawLine)
-    const candidate = match?.[1]?.trim()
-    if (candidate !== undefined && candidate !== '' && !seen.has(candidate)) {
-      seen.add(candidate)
-      targets.push(candidate)
-    }
-  }
-  return targets
+  return extractApplyPatchPaths(patchText)
 }
 
 /**
@@ -230,29 +230,31 @@ export function validateSandboxEscalationGuard(toolName: string, args: Record<st
     + '请把目标路径改到工作区内；确实被沙箱拒绝时，如实记录并报告给派发者，不要升级权限。'
 }
 
-/** Method Editor 禁止直接写入任何 `drt_<slug>/` 研究 bundle 路径。 */
+/** Method Editor 禁止直接写入任何 `drt_<slug>/` 研究 bundle 路径（BUG-776：结合 cwd 解析相对路径）。 */
 export function isMethodEditorRestrictedTarget(pathStr: string, cwd?: string): boolean {
   const norm = normalizeGuardPath(pathStr, cwd)
   if (norm === null || isRepoScaffoldPath(norm, cwd)) return false
-  return DRT_BUNDLE_RE.test(norm)
+  return resolvedGuardCandidates(norm, cwd).some(candidate => DRT_BUNDLE_RE.test(candidate))
 }
 
 /**
- * 判别写入目标是否指向工作区根目录下的 `method-library.md`（Goal A / D6）。
+ * 判别写入目标是否指向工作区根目录下的受控配置文件（如 `method-library.md` / `research-defaults.json`）。
  * 解析相对路径时优先按工具实际 `workingDir`（受 `working_directory cd` 影响）落到真实路径，
  * 再严格对照不可变工作区根 `workspaceRoot`（`session.header.cwd`）判定，防止 `cd drt_demo` 后
- * 用 `../method-library.md` 或绝对路径绕过，也防止把 `drt_demo/method-library.md` 误判成工作区根。
+ * 用 `../<file>` 或绝对路径/symlink 绕过，也防止把 `drt_demo/<file>` 误判成工作区根（BUG-775）。
  */
-export function isWorkspaceMethodLibraryTarget(
+export function isWorkspaceConfigTarget(
   pathStr: string,
+  fileName: string,
   workspaceRoot?: string,
   workingDir: string | undefined = workspaceRoot,
 ): boolean {
+  const expected = fileName.toLowerCase()
   const resolveBase = typeof workingDir === 'string' && workingDir.trim() !== '' ? workingDir : workspaceRoot
   const norm = normalizeGuardPath(pathStr, resolveBase)
   if (norm === null || isRepoScaffoldPath(norm, workspaceRoot ?? resolveBase)) return false
   if (typeof workspaceRoot !== 'string' || workspaceRoot.trim() === '') {
-    return !isAbsolute(norm) && norm.toLowerCase() === 'method-library.md'
+    return !isAbsolute(norm) && norm.toLowerCase() === expected
   }
   const absTarget = isAbsolute(norm)
     ? norm
@@ -263,11 +265,29 @@ export function isWorkspaceMethodLibraryTarget(
     for (const target of candidateTargets) {
       const computed = relative(cwdNorm, target).replaceAll('\\', '/')
       if (computed !== '' && !computed.startsWith('..') && !isAbsolute(computed)) {
-        if (computed.toLowerCase() === 'method-library.md') return true
+        if (computed.toLowerCase() === expected) return true
       }
     }
   }
   return false
+}
+
+/** 判别写入目标是否指向工作区根目录下的 `method-library.md`（Goal A / D6）。 */
+export function isWorkspaceMethodLibraryTarget(
+  pathStr: string,
+  workspaceRoot?: string,
+  workingDir: string | undefined = workspaceRoot,
+): boolean {
+  return isWorkspaceConfigTarget(pathStr, 'method-library.md', workspaceRoot, workingDir)
+}
+
+/** 判别写入目标是否指向工作区根目录下的 `research-defaults.json`（BUG-775）。 */
+export function isWorkspaceDefaultsTarget(
+  pathStr: string,
+  workspaceRoot?: string,
+  workingDir: string | undefined = workspaceRoot,
+): boolean {
+  return isWorkspaceConfigTarget(pathStr, 'research-defaults.json', workspaceRoot, workingDir)
 }
 
 function extractPresentPaths(args: Record<string, unknown> | undefined, cwd?: string): string[] {

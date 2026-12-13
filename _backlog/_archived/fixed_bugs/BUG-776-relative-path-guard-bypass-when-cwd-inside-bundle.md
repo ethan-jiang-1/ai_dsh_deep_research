@@ -1,12 +1,12 @@
 ---
-status: 排查中
+status: 已修
 severity: P1
 opened: 2026-12-13
 ---
 
 # BUG-776：workingDirectory 切入 drt_<slug>/ 后 Critic 与 Method Editor 相对路径写守卫失效放行
 
-> 严重级别：P1｜发现：2026-12-13｜状态：排查中
+> 严重级别：P1｜发现：2026-12-13｜状态：已修（2026-12-13；P1 修理型自授权 + 去向：implemented — 批 Note [2026-12-13-apply-patch-and-write-guards-closure](../../../notes/implemented/bug-fix/2026-12-13-apply-patch-and-write-guards-closure.md)）
 
 ## 症状
 
@@ -74,3 +74,28 @@ DSH 不变量：同一会话可通过 `working_directory` 移动当前目录；�
 1. 报告例：`cwd = /ws/drt_demo` 时，Critic 写 `run.md` / `journal.md` / `manifest.json` / `audit.md` / `acceptance.md` / `review/verdicts-r1.json` 与 Method Editor 写 `protocol.json` / `final.md` / `run.md` / `evidence/e1.md` 均返回 `restricted = true` 且执行被拦截（`executed === false`）。
 2. 邻接变体：`cwd = /ws/drt_demo/review`（更深层子目录）下 Critic 写 `verdicts-r1.json` 或 `../run.md` 被拦截，写 `readiness.json`（即 `review/readiness.json`）仍放行；`cwd = /ws/archive/drt_demo` 同理。
 3. 负控：`cwd = /ws/drt_demo` 时 Critic 写 `review.md` 与 `review/readiness.json` 放行；无 `drt_` 的普通工作目录写 `run.md`（若非 bundle）不误伤 Method Editor。
+
+## 修复落地
+
+```json fix-evidence
+{
+  "changes": [
+    "packages/deep-research-pack/src/guards/policy.ts",
+    "tests/pack/guards/guards-effect.spec.ts",
+    "tests/fixtures/guard-ledger/ledger.json",
+    "notes/implemented/bug-fix/2026-12-13-apply-patch-and-write-guards-closure.md"
+  ],
+  "red": {
+    "command": "pnpm exec vitest run tests/pack/guards/guards-effect.spec.ts",
+    "exit": 1,
+    "output": "BUG-776 guards: Critic cwd=drt_demo 写 run.md 必须受限 (received false)"
+  },
+  "green": {
+    "command": "pnpm exec vitest run tests/pack/guards/guards-effect.spec.ts",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/pack/guards/guards-effect.spec.ts"
+  }
+}
+```

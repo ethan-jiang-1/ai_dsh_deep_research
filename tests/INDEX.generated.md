@@ -139,7 +139,7 @@
 | shared | `checks/lib/shared/replay-pins` | `tests/run/harness/replay-fixtures.spec.ts`<br>`tests/run/harness/replay-pins.spec.ts`<br>`tests/run/harness/replay-request.spec.ts` |
 | shared | `checks/lib/shared/replay-project` | `tests/run/harness/replay-project.spec.ts`<br>`tests/run/harness/replay-request.spec.ts` |
 | shared | `checks/lib/shared/replay-request` | `tests/run/harness/replay-request.spec.ts` |
-| shared | `checks/lib/shared/roles` | `tests/pack/contract/content-disclosure.spec.ts`<br>`tests/pack/contract/role-consumer-matrix.spec.ts`<br>`tests/pack/contract/subagent-team-orchestration.spec.ts`<br>`tests/pack/fetch-fallback/fetch-fallback-orchestration.spec.ts`<br>`tests/pack/scripts/presets.spec.ts`<br>`tests/run/gates/strategy-core.spec.ts`<br>`tests/run/harness/replay-fixtures.spec.ts`<br>`tests/run/harness/replay-pins.spec.ts`<br>`tests/run/harness/replay-project.spec.ts`<br>`tests/run/harness/replay-scene.spec.ts` |
+| shared | `checks/lib/shared/roles` | `tests/pack/contract/content-disclosure.spec.ts`<br>`tests/pack/contract/role-consumer-matrix.spec.ts`<br>`tests/pack/contract/subagent-team-orchestration.spec.ts`<br>`tests/pack/fetch-fallback/fetch-fallback-orchestration.spec.ts`<br>`tests/pack/guards/guards-effect.spec.ts`<br>`tests/pack/scripts/presets.spec.ts`<br>`tests/run/gates/strategy-core.spec.ts`<br>`tests/run/harness/replay-fixtures.spec.ts`<br>`tests/run/harness/replay-pins.spec.ts`<br>`tests/run/harness/replay-project.spec.ts`<br>`tests/run/harness/replay-scene.spec.ts` |
 | shared | `checks/lib/shared/run-receipt` | `tests/contracts/run-bundle-charter.spec.ts`<br>`tests/run/gates/run-receipt.spec.ts`<br>`tests/run/gates/text-encoding-equivalence.spec.ts` |
 | shared | `checks/lib/shared/run-state` | `tests/run/harness/crash-recovery-replay.spec.ts`<br>`tests/run/shared/run-state.spec.ts` |
 | shared | `checks/lib/shared/sandbox-capability` | `tests/run/shared/sandbox-capability.spec.ts` |
@@ -172,6 +172,7 @@
 | events | `events/hitl-fold` | `tests/cockpit/lib/events/status-feed.spec.ts`<br>`tests/cockpit/shared/i18n.spec.ts`<br>`tests/run/channel/hitl-fold.spec.ts`<br>`tests/run/gates/node-gate-witness.spec.ts` |
 | events | `events/journal-wire` | `tests/run/shared/journal-wire.spec.ts` |
 | events | `events/member-activity` | `tests/cockpit/client/research-status/status-feed-behavior.spec.ts`<br>`tests/cockpit/shared/i18n.spec.ts`<br>`tests/run/shared/member-activity-fold.spec.ts` |
+| events | `events/patch-targets` | `tests/run/shared/journal-wire.spec.ts`<br>`tests/vendor/patch-targets-parity.vendor.spec.ts` |
 | events | `events/research-projection` | `tests/cockpit/client/research-session-row.spec.ts`<br>`tests/cockpit/lib/events/research-projection.spec.ts`<br>`tests/cockpit/lib/run/showcase-fixture.spec.ts`<br>`tests/cockpit/lib/workspace/sidebar-partition.spec.ts`<br>`tests/pack/contract/host-projection-plugin.spec.ts`<br>`tests/run/harness/crash-recovery-replay.spec.ts` |
 | events | `events/research-references` | `tests/cockpit/lib/events/research-references.spec.ts` |
 | events | `events/stream-failure` | `tests/run/shared/stream-failure.spec.ts` |

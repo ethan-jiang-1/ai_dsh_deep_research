@@ -14,12 +14,14 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { Session, UserMessage } from '@deepseek-ai/dsh-session'
 import type { PostToolDecision, ToolExecution, ToolExecutionResult, ToolGuardDenial } from '@deepseek-ai/dsh-tools'
 import { getOptionalHostService } from '../host/dsh-seam.ts'
+import { extractApplyPatchOps } from '../lib/events/patch-targets.ts'
 import {
   extractApplyPatchTargets,
   inspectWrittenArtifact,
   isCriticRestrictedTarget,
   isCriticRole,
   isMethodEditorRestrictedTarget,
+  isWorkspaceDefaultsTarget,
   isWorkspaceMethodLibraryTarget,
   normalizeGuardPath,
   validatePresentGuard,
@@ -80,6 +82,8 @@ type GuardErrorCode =
   | 'TEAM_TOOL_FORBIDDEN'
   | 'SANDBOX_ESCALATION_FORBIDDEN'
   | 'LEAD_METHOD_LIBRARY_BARE_WRITE'
+  | 'METHOD_LIBRARY_BARE_WRITE'
+  | 'WORKSPACE_DEFAULTS_BARE_WRITE'
   | 'METHOD_EDITOR_READONLY'
   | 'CRITIC_READONLY'
   | 'PRESENT_PREREQ_UNMET'
@@ -222,6 +226,58 @@ function makeRemediationContext(text: string): UserMessage {
   }
 }
 
+function methodLibraryBareWriteMessage(preset: string | null | undefined): string {
+  if (preset === 'lead') {
+    return '[guard:method-library-tool-only] Lead 禁止用 write/edit/apply_patch 直接修改工作区根 method-library.md；请改用专用窄工具 lead_method_library_save / lead_method_library_set_default / lead_method_library_remove。'
+  }
+  if (preset === 'method-editor') {
+    return '[guard:method-library-tool-only] Method Editor 禁止用 write/edit/apply_patch 直接修改工作区根 method-library.md；请改用专用工具 method_library_save / method_library_update / method_library_delete。'
+  }
+  return '[guard:method-library-tool-only] 禁止用 write/edit/apply_patch 直接修改工作区根 method-library.md；研究角色与 worker 无权改动用户方法库，请保持其由专用方法管理工具受控写入。'
+}
+
+function collectPostExecuteNotices(
+  exec: Readonly<ToolExecution>,
+  result: Readonly<ToolExecutionResult>,
+  cwd: string | undefined,
+  io: GuardDiskIo,
+): string[] {
+  const args = exec.arguments as Record<string, unknown> | undefined
+  if (exec.name === 'apply_patch') {
+    const ops = extractApplyPatchOps(args?.input ?? args?.patch)
+    const seen = new Set<string>()
+    const notices: string[] = []
+    for (const op of ops) {
+      if (op.kind === 'delete') continue
+      const target = normalizeGuardPath(op.moveTo ?? op.path, cwd)
+      if (target === null || seen.has(target)) continue
+      seen.add(target)
+      const abs = target.startsWith('/') ? target : resolve(cwd ?? '.', target)
+      const written = io.readTextSync(abs)
+      if (written === null) continue
+      const notice = inspectWrittenArtifact(target, written, cwd)
+      if (notice !== null) notices.push(notice)
+    }
+    return notices
+  }
+
+  const target = normalizeGuardPath(args?.file_path, cwd)
+  if (target === null) return []
+  const valueAfter = (result.value as { after?: unknown } | undefined)?.after
+  let written: string | null = typeof valueAfter === 'string'
+    ? valueAfter
+    : typeof args?.content === 'string'
+      ? args.content
+      : null
+  if (written === null && exec.name === 'edit') {
+    const abs = target.startsWith('/') ? target : resolve(cwd ?? '.', target)
+    written = io.readTextSync(abs)
+  }
+  if (written === null) return []
+  const notice = inspectWrittenArtifact(target, written, cwd)
+  return notice === null ? [] : [notice]
+}
+
 export function apply(ctx: Context, deps: { io?: GuardDiskIo } = {}): void {
   const io = deps.io ?? NODE_DISK_IO
   const tools = (ctx as unknown as { tools?: ToolRuntimeLike }).tools
@@ -252,14 +308,24 @@ export function apply(ctx: Context, deps: { io?: GuardDiskIo } = {}): void {
       const workspaceRoot = sessionHeaderCwdOf(exec, cwd)
       const writeTargets = writeTargetsForExec(exec, cwd)
       if (writeTargets.length > 0) {
-        if (id.preset === 'lead' && writeTargets.some(t => isWorkspaceMethodLibraryTarget(t, workspaceRoot, cwd))) {
+        if (writeTargets.some(t => isWorkspaceMethodLibraryTarget(t, workspaceRoot, cwd))) {
           return denyGuard(
             ctx,
-            'LEAD_METHOD_LIBRARY_BARE_WRITE',
-            'lead-method-library-bare-write',
+            id.preset === 'lead' ? 'LEAD_METHOD_LIBRARY_BARE_WRITE' : 'METHOD_LIBRARY_BARE_WRITE',
+            'method-library-bare-write',
             exec,
             id,
-            '[guard:method-library-tool-only] Lead 禁止用 write/edit/apply_patch 直接修改工作区根 method-library.md；请改用专用窄工具 lead_method_library_save / lead_method_library_set_default / lead_method_library_remove。',
+            methodLibraryBareWriteMessage(id.preset),
+          )
+        }
+        if (writeTargets.some(t => isWorkspaceDefaultsTarget(t, workspaceRoot, cwd))) {
+          return denyGuard(
+            ctx,
+            'WORKSPACE_DEFAULTS_BARE_WRITE',
+            'workspace-defaults-bare-write',
+            exec,
+            id,
+            '[guard:research-defaults-command-only] 禁止用 write/edit/apply_patch 直接修改工作区根 research-defaults.json；项目研究默认文件仅限 /research-defaults 命令或研究默认面板加锁写入。',
           )
         }
         if (id.preset === 'method-editor' && writeTargets.some(t => isMethodEditorRestrictedTarget(t, cwd))) {
@@ -306,30 +372,13 @@ export function apply(ctx: Context, deps: { io?: GuardDiskIo } = {}): void {
       ): Promise<PostToolDecision> => {
         const downstream = await next()
         if (result.isError || downstream.kind === 'block') return downstream
-        if (exec.name !== 'write' && exec.name !== 'edit') return downstream
+        if (exec.name !== 'write' && exec.name !== 'edit' && exec.name !== 'apply_patch') return downstream
         const cwd = sessionCwdOf(ctx, exec)
-        const args = exec.arguments as Record<string, unknown> | undefined
-        const target = normalizeGuardPath(args?.file_path, cwd)
-        if (target === null) return downstream
-
-        const valueAfter = (result.value as { after?: unknown } | undefined)?.after
-        let written: string | null = typeof valueAfter === 'string'
-          ? valueAfter
-          : typeof args?.content === 'string'
-            ? args.content
-            : null
-        if (written === null && exec.name === 'edit') {
-          const abs = target.startsWith('/') ? target : resolve(cwd ?? '.', target)
-          written = io.readTextSync(abs)
-        }
-        if (written === null) return downstream
-
-        const notice = inspectWrittenArtifact(target, written, cwd)
-        if (notice === null) return downstream
-        const extra = makeRemediationContext(notice)
+        const notices = collectPostExecuteNotices(exec, result, cwd, io)
+        if (notices.length === 0) return downstream
         return {
           ...downstream,
-          additionalContexts: [extra, ...(downstream.additionalContexts ?? [])],
+          additionalContexts: [...notices.map(makeRemediationContext), ...(downstream.additionalContexts ?? [])],
         }
       }) as never,
     )

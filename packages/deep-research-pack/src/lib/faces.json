@@ -16,6 +16,7 @@
     "library-fold.ts",
     "markdown-mask.ts",
     "method-library-operation.ts",
+    "patch-targets.ts",
     "research-defaults.ts",
     "research-projection.ts",
     "review-readiness.ts",

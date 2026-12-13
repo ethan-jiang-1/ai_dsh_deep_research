@@ -5,7 +5,8 @@ import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import fc from 'fast-check'
 import { toolCall, toolResult } from '../../fixtures/events.ts'
-import { argsObjectOf, argValueOf, normalizeQueries, contentTextParts } from '../../../packages/deep-research-pack/src/lib/events/journal-wire.ts'
+import { argsObjectOf, argValueOf, normalizeQueries, contentTextParts, toolWritePathsOf, WRITE_TOOLS } from '../../../packages/deep-research-pack/src/lib/events/journal-wire.ts'
+import { extractApplyPatchOps, extractApplyPatchPaths } from '../../../packages/deep-research-pack/src/lib/events/patch-targets.ts'
 
 test('argsObjectOf / argValueOf：对象直通 / 真实 toolCall JSON 串解析 / 截断前缀永不抛错', () => {
   assert.deepEqual(argsObjectOf({ a: 1 }), { a: 1 })
@@ -51,4 +52,18 @@ test('normalizeQueries / contentTextParts 与任意截断 JSON PBT 不崩溃', (
     }),
     { numRuns: 50 },
   )
+})
+
+// 负例留证 2026-12-13：BUG-773 / BUG-774——WRITE_TOOLS 曾缺失 apply_patch 且手抄正则漏掉前导空白；
+// 红配方：从 WRITE_TOOLS 删去 apply_patch 或退回旧正则 → 下方两项断言红。
+test('toolWritePathsOf / extractApplyPatchOps：统一提取 write/edit/apply_patch 目标列表（BUG-773 / BUG-774）', () => {
+  assert.equal(WRITE_TOOLS.has('apply_patch'), true)
+  const patch = '<<\'EOF\'\n*** Begin Patch\n *** Update File: drt_demo/notes.md\n*** Move to: drt_demo/review.md\n@@\n-a\n+b\n*** Add File: drt_demo/evidence/e1.md\n+hi\n*** End Patch\nEOF'
+  assert.deepEqual(extractApplyPatchOps(patch), [
+    { kind: 'update', path: 'drt_demo/notes.md', moveTo: 'drt_demo/review.md' },
+    { kind: 'add', path: 'drt_demo/evidence/e1.md' },
+  ])
+  assert.deepEqual(extractApplyPatchPaths(patch), ['drt_demo/notes.md', 'drt_demo/review.md', 'drt_demo/evidence/e1.md'])
+  assert.deepEqual(toolWritePathsOf('apply_patch', JSON.stringify({ input: patch })), ['drt_demo/notes.md', 'drt_demo/review.md', 'drt_demo/evidence/e1.md'])
+  assert.deepEqual(toolWritePathsOf('write', { file_path: 'drt_demo/a.md' }), ['drt_demo/a.md'])
 })

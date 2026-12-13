@@ -389,3 +389,57 @@ test('BUG-516 & BUG-527：resolveRunSessionMatch 排除 archivedIds，resolveSes
   assert.equal(resolveSessionDotState({ phase: 'running' }, false), 'idle', '非活跃运行的历史 running 会话不得显示 ongoing 旋转蓝点')
   assert.equal(resolveSessionDotState(null, false), 'idle')
 })
+
+// 负例留证 2026-12-13：BUG-774——WRITE_TOOLS 漏掉 apply_patch 且 primaryPathOfToolArgs 不解析 patch.input，
+// 导致交付后模型按 DSH 推荐改用 apply_patch 修改 drt_<slug>/final.md 时 reopenedAt 永远为 null（BUG-771 回归）。
+// 红配方：从 journal-wire.WRITE_TOOLS 移除 apply_patch → 下方 reopened.reopenedAt 变 null。
+test('BUG-774 researchProjection：apply_patch（单文件/多文件/前导空白/Move to）在交付后更晚回合写入触发 reopenedAt，纯记账补丁不误触发', () => {
+  const t = 1_800_000_000_000
+  const writeCall = (time: number, turn: number, path: string) => ({
+    type: 'tool/call',
+    time,
+    data: { turn, step: 1, callId: `w-${turn}-${time}`, name: 'write', arguments: JSON.stringify({ file_path: path }) },
+  })
+  const patchCall = (time: number, turn: number, input: string) => ({
+    type: 'tool/call',
+    time,
+    data: { turn, step: 1, callId: `ap-${turn}-${time}`, name: 'apply_patch', arguments: JSON.stringify({ input }) },
+  })
+
+  // 纯 apply_patch 起手同样强绑定 writeSlug
+  const initPatch = foldResearchRunEvents([
+    patchCall(t, 1, '*** Begin Patch\n *** Add File: drt_ap_demo/question.md\n+# q\n*** End Patch'),
+  ])
+  assert.equal(initPatch.slug, 'ap_demo')
+  assert.equal(initPatch.phase, 'running')
+
+  const base = [
+    writeCall(t, 1, 'drt_ap_demo/question.md'),
+    { type: 'deliverables/presented', time: t + 1, data: { turn: 2, callId: `p-${t + 1}`, files: [{ path: 'drt_ap_demo/final/v1.md' }] } },
+  ]
+
+  // 交付后用 apply_patch（含 journal.md 记账文件 + 实质修改 final.md）→ 必须识别第二目标并置位 reopenedAt
+  const reopened = foldResearchRunEvents([
+    ...base,
+    patchCall(t + 2, 3, [
+      '*** Begin Patch',
+      '*** Update File: drt_ap_demo/journal.md',
+      '@@',
+      '-a',
+      '+b',
+      '*** Update File: drt_ap_demo/final.md',
+      '@@',
+      '-old',
+      '+new',
+      '*** End Patch',
+    ].join('\n')),
+  ])
+  assert.equal(reopened.reopenedAt, t + 2)
+
+  // 负控：纯记账文件 apply_patch 不翻成重开
+  const bookkeepingOnly = foldResearchRunEvents([
+    ...base,
+    patchCall(t + 3, 4, '*** Begin Patch\n*** Update File: drt_ap_demo/run.md\n@@\n-a\n+b\n*** End Patch'),
+  ])
+  assert.equal(bookkeepingOnly.reopenedAt, null)
+})

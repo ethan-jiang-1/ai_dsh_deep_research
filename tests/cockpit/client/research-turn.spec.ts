@@ -316,3 +316,43 @@ test('BUG-726 ResearchMilestoneCard：队员子会话点击「阅读终稿」回
     rtl.cleanup()
   }
 })
+
+// 负例留证 2026-12-13：BUG-774——researchTurnDefinition 只看 WRITE_TOOLS(不含 apply_patch) 且只取单路径 primaryPathOfToolArgs，
+// 导致 apply_patch 写入 protocol.json / review.md 时漏发 Turn 里程碑卡片。
+// 红配方：research-turn.ts 退回单数 primaryPathOfToolArgs 或 WRITE_TOOLS 缺 apply_patch → 下方 protocol+review 里程碑缺席变红。
+test('BUG-774 researchTurnDefinition：单次多文件 apply_patch 同时修改 protocol.json 与 review.md 产生双里程碑', () => {
+  const turnStart = asEvent({ type: 'turn/start', seq: 1, data: { turn: 2 } })
+  let state = researchTurnDefinition.start(stubAs<StartCtx>({}), stubAs<StartMatch>({ event: turnStart, role: 'start', location: sessionLoc }), emptyReader)
+  const patchCall = asEvent({
+    type: 'tool/call',
+    seq: 3,
+    data: {
+      turn: 2,
+      callId: 'ap-1',
+      name: 'apply_patch',
+      arguments: JSON.stringify({
+        input: [
+          '*** Begin Patch',
+          '*** Add File: drt_x/protocol.json',
+          '+{}',
+          ' *** Update File: drt_x/old-review.md',
+          '*** Move to: drt_x/review.md',
+          '@@',
+          '-a',
+          '+b',
+          '*** End Patch',
+        ].join('\n'),
+      }),
+    },
+  })
+  state = researchTurnDefinition.update(stubAs<UpdateCtx>({ state }), stubAs<UpdateMatch>({ event: patchCall, role: 'update', location: sessionLoc }))
+  const data = researchTurnDefinition.buildLocationData!(stubAs<BuildCtx>({ state }), 'turn', null)
+  assert.ok(data !== null && data.key === 'deep-research-milestone')
+  assert.deepEqual(
+    data.value.milestones.map(m => [m.kind, m.path]),
+    [
+      ['protocol', 'drt_x/protocol.json'],
+      ['review', 'drt_x/review.md'],
+    ],
+  )
+})

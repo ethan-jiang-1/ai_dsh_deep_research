@@ -1,12 +1,12 @@
 ---
-status: 排查中
+status: 已修
 severity: P1
 opened: 2026-12-13
 ---
 
 # BUG-774：WRITE_TOOLS 与 tools/post-execute 遗漏 apply_patch 致会话绑定、重跑标识（BUG-771）、里程碑与写后自愈全盲
 
-> 严重级别：P1｜发现：2026-12-13｜状态：排查中
+> 严重级别：P1｜发现：2026-12-13｜状态：已修（2026-12-13；P1 修理型自授权 + 去向：implemented — 批 Note [2026-12-13-apply-patch-and-write-guards-closure](../../../notes/implemented/bug-fix/2026-12-13-apply-patch-and-write-guards-closure.md)）
 
 ## 症状
 
@@ -70,3 +70,37 @@ DSH 不变量：`vendor/dsh/packages/fs/tool-fs/src/apply-patch.ts:21` 已默认
 1. 报告例：`apply_patch` 写入 `drt_demo/final.md`（交付后更晚回合）、`drt_demo/protocol.json`、`drt_demo/evidence/e2.md` 均分别触发 `reopenedAt` 置位、`protocol` turn 里程碑、以及 `additionalContexts` 写后修法提示。
 2. 邻接变体：单次 `apply_patch` 同时修改 `drt_demo/review.md` 与 `drt_demo/evidence/e3.md` 时同时命中 `review` 里程碑与 `evidence` 修法提示；前导空白缩进的目标行与 `Move to:` 改名目标同样命中。
 3. 负控：`apply_patch` 在交付后仅更新 `journal.md` / `run.md` / `delivered.json`（记账写）不触发 `reopenedAt`；`Delete File` 删除不存在/已删文件不误触发 `inspectWrittenArtifact`。
+
+## 修复落地
+
+```json fix-evidence
+{
+  "changes": [
+    "packages/deep-research-pack/src/lib/events/journal-wire.ts",
+    "packages/deep-research-pack/src/lib/events/research-projection.ts",
+    "packages/deep-research-pack/src/client/research-status/research-turn.ts",
+    "packages/deep-research-pack/src/guards/index.ts",
+    "checks/lib/shared/node-gate-session-gates.ts",
+    "checks/lib/gates/verdict-audit-core.ts",
+    "tests/pack/guards/guards-effect.spec.ts",
+    "tests/cockpit/lib/events/research-projection.spec.ts",
+    "tests/cockpit/client/research-turn.spec.ts",
+    "tests/run/gates/bundle-bind.spec.ts",
+    "tests/run/gates/verdict-audit.spec.ts",
+    "tests/fixtures/guard-ledger/ledger.json",
+    "notes/implemented/bug-fix/2026-12-13-apply-patch-and-write-guards-closure.md"
+  ],
+  "red": {
+    "command": "pnpm exec vitest run tests/pack/guards/guards-effect.spec.ts tests/cockpit/lib/events/research-projection.spec.ts tests/cockpit/client/research-turn.spec.ts tests/run/gates/bundle-bind.spec.ts tests/run/gates/verdict-audit.spec.ts",
+    "exit": 1,
+    "output": "research-turn=[] ; bundle-bind boundBy='read'; research-projection initPatch.slug=null; verdict-audit=false; post-execute additionalContexts=[]"
+  },
+  "green": {
+    "command": "pnpm exec vitest run tests/pack/guards/guards-effect.spec.ts tests/cockpit/lib/events/research-projection.spec.ts tests/cockpit/client/research-turn.spec.ts tests/run/gates/bundle-bind.spec.ts tests/run/gates/verdict-audit.spec.ts",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/pack/guards/guards-effect.spec.ts"
+  }
+}
+```
