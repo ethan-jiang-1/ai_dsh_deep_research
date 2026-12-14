@@ -6,6 +6,11 @@
 
 | 卡 | 状态 | 一句话 |
 |---|---|---|
+| [现行 HEAD 交付守卫止血、pre-commit 路由修补与 test:vendor 合流（Issue 1）](2026-12-14-harness-p0-guard-routing-vendor-merge.md) | `待落地` | `[P0]` 修 `validatePresentGuard` symlink `cwd` 与 `claims.finalRef` 绑定，补杀 Exp 1 存活体，打通 `pre-commit` 子域路由并单进程合流 `test:vendor` |
+| [冒烟槽位重构与减负、channel-start 升格与 escape-rate-ledger 生成（Issue 2）](2026-12-14-harness-smoke-slot-rebalance-and-escape-gen.md) | `待落地` | `[P0]` 退役 `cold-start.entry`，合并 `model-experience` 与 `gates-git-env`，删 `nightly.yml` 冗余 step，升格 `channel-start.e2e`，`escape-rate-ledger.md` 接入 `docs:gen` |
+| [DSH 原生差分家族、跨面完备矩阵、XSS AST 守卫与策展变异器（Issue 3）](2026-12-14-harness-vendor-diff-matrices-and-inproc-mutator.md) | `待落地` | `[P0]` `guards/index` 收口 `WRITE_TOOLS`，补 3 组 `tests/vendor/` 差分 + 3 张跨面矩阵 + XSS AST 守卫 + Nightly 零 Stryker 策展内存变异器 |
+| [运行态原生挖潜：Preset compaction 组补挂、run-anchor 与硬边界（Issue 4）](2026-12-14-runtime-compaction-anchor-and-hard-guards.md) | `待落地` | `[P0/P1]` 补挂 7 预设/Worker 隔离 `compaction` 组（`0.6`），加离散 `research:run-anchor`、`workflow` 超时包装、防自锁连败熔断与 `200 OK` 空壳只报不绕 |
+| [异步 Store PBT 补全 × 种盘探针 collateral-check × 校准与 Cut-Point（Issue 5）](2026-12-14-async-pbt-collateral-and-cutpoint-replay.md) | `待落地` | `[P1/P2]` 5 高危异步模块补 `fast-check` + 静默销毁，3 种盘探针接 `collateral-check`，评委反转/退化门 + 2 组 `$0` Cut-Point 重放夹具 |
 
 已结卡见 [_archived/settled_issues](../_archived/settled_issues/README.md)。
 

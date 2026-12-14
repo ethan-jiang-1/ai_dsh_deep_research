@@ -16,17 +16,16 @@ intent: 深度剖析系统二（插件运行态 Harness）的 R1–R6 改进方�
 - 据 `ai_dev_harness_testing` `RE-12 Ch.02` 与 `MODEL.md`，摘要压缩最危险的退化并非“找不到上下文”，而是**宣告式约束在摘要后出现 `38–48pp` 遗忘跌落**，以及模型在压缩后丢失“当前 run 节点状态、已确认 HITL1 边界与禁越权前提”。
 
 ### 2. DSH 原生能力深挖（精确源码锚点）
-1. **`ctx.systemPrompt.context({ required: true })` 原生自动重锚**（`vendor/dsh/docs/subsystems/system-prompt.md:78`）：
-   - 官方文档明文写明：系统提示词组装会解析注册贡献，而 `agent-loop` 会在“内容变化**或压缩（compaction）移除了它**”时，**在保留的近期模型历史之后自动重新发出并向会话日志写入完整快照**；稳定阶段则完全不动前缀，KV Cache 零损失。
-   - 本仓 [content/index.ts](../../../packages/deep-research-pack/src/content/index.ts) 与 [defaults/index.ts](../../../packages/deep-research-pack/src/defaults/index.ts) 已使用该机制，只是尚未用它锚定**活跃 `drt_<slug>` 的关键运行态约束**。
-2. **`dsh-compaction-basic` 的 CJK 偏差与配置调参**（`vendor/dsh/packages/compaction/compaction-basic/README.md:62-80, 117, 270`）：
-   - `compaction-basic` 已随 `dsh-base` 默认挂载；其 Dev Note 第 270 行公开警示：**`token-meter` 的 4 chars/token 启发式估算会低估 CJK 中文文本与 JSON Schema 体积**。
-   - 中文研究单字符约 `0.6–0.8` token（相当于 4 chars/token 估算值的 `2.5–3×`），若沿用默认 `thresholdRatio: 0.8`，实际窗口可能已近满载甚至先触发 `CONTEXT_WINDOW_EXCEEDED` 溢出；且 `BasicCompactionConfig` 原生提供 `modelPolicies`（按 `provider/model` 覆写 `thresholdRatio`、`headroomTokens`、`retainRatio`、`retainTokens`），同仓挂载的 `dsh-compaction-tool-result-pruner` 也支持配置 `thresholdChars`/`headChars`/`tailChars`。
+1. **`RuntimeContextProjection` 自动重发机制与 `required: true` 真实语义**（`vendor/dsh/docs/subsystems/system-prompt.md` & `vendor/dsh/packages/core/system-prompt/src/index.ts:593-694` & `vendor/dsh/packages/core/agent-loop/src/runtime-context.ts`）：
+   - 复审 B2 核正：`RuntimeContextProjection` 对**所有**已汇编的 runtime context 在压缩替换事件后均会自动重发（与 `required: true` 无关），稳态步返回 `undefined` 保持 KV 缓存。`required: true` 的唯一作用是穿透 `includeRuntimeContext: false`（如 `minimal` 预设）；因 `manual-filter.ts` 为黑名单（未排除 `minimal`/`standard`），[content/index.ts](../../../packages/deep-research-pack/src/content/index.ts) 与 [defaults/index.ts](../../../packages/deep-research-pack/src/defaults/index.ts) **不应盲目加 `required: true`**（以免 ~3,200 token 手册污染 `minimal` 预设）。
+2. **`dsh-compaction-basic` 的 0.2.2 归属层与 CJK 调参（复审 B1 纠偏）**：
+   - `vendor/dsh/packages/bundle/web-app/cordis.patch.yml:576-583` 在 Host 层已把 `compaction-basic` / `command-compact` / `tool-result-pruner` 设为 **`disabled: true`**，改为像 `standard.patch.yml` 在各 preset 内挂载隔离的 `compaction` `cordis:group`。当前本包 7 个 preset/worker 全部未挂载该组，属于线上真缺口；
+   - Exp 5A 实测 `token-meter` 对本包中文资产低估 `1.49×–2.56×`；DSH 官方 provider/model 真名为 `deepseek-official` / `deepseek-account` 与 `deepseek-flash` / `deepseek-v4-pro`（非 `deepseek-chat`）。正确方案是在各预设/worker 内挂隔离 `compaction` 组（同 diff 补 3 个 optional `peerDependencies`），顶层下调 `thresholdRatio: 0.6`，并保持 `tool-result-pruner` 原生默认 `8192/4096/1024`。
 3. **官方唯一子类钩子 `BasicCompactionEngine.summarize()`**（`vendor/dsh/packages/compaction/compaction-basic/src/index.ts:108-112` & `src/summarizer.ts:33`）：
-   - 原生汇总器默认使用英文通用 `"AI coding assistant"` 汇总提示词；若仅凭 `required: true` 锚点 + 阈值下调仍发现中文论证限定词在压缩后损失，可在不碰锁与事务队列的前提下子类化 `summarize()`，注入深研领域保留指令（如“严禁丢失 `claims`/`verdicts`/限定词与未完成验证队列”）。
+   - 原生汇总器默认使用英文通用 `"AI coding assistant"` 汇总提示词；若仅凭隔离 `compaction` 组 + `research:run-anchor` 仍发现中文论证限定词损失，可在不碰锁与事务队列的前提下子类化 `summarize()`。
 
 ### 3. 本仓零改 vendor 方案
-- **一级手段（零新基础设施）**：在 [cordis.patch.yml](../../../packages/deep-research-pack/cordis.patch.yml) 为 `compaction-basic` 配置偏保守的中文 `modelPolicies`（同时调低 `compaction-tool-result-pruner` 的单工具结果保留预算，避免单条超长网页提前逼近压缩）；并在 Host 注册一条只读、极简（`≤ 450` tokens）且 `required: true`、`interpolate: false` 的 **`research:run-anchor`** context，**仅基于离散粗粒度状态**生成文本（当前绑定 `drt_<slug>`、`question` 判型、当前激活波次、`HITL1/HITL2` 阶段切换、是否已通过 `review/readiness`）。
+- **一级手段**：① 按 DSH 0.2.2 规范在 `presets/*.patch.yml` 与 `workers/*.patch.yml` 补挂隔离 `compaction` `cordis:group`（`thresholdRatio: 0.6` + pruner 原生默认 `8192/4096/1024`）；② 在 [src/index.ts](../../../packages/deep-research-pack/src/index.ts) 注册基于已有 `researchRun` 投影（绝不扫盘猜最新 `drt_*`）的只读离散 **`research:run-anchor`** `{ required: true, interpolate: false }`——仅当调用方属于深研 preset/worker 且已绑定 `slug` 时输出 `slug`/`phase`/`hitlKind`/`deliveredPath`/`readiness`，非研究预设或未绑定返回 `''`（0 token 增量）。
 - **二级升级开关**：仅当压测实证英文摘要指令仍造成高风险遗忘时，再启用极薄 `BasicCompactionEngine.summarize()` 子类插件替换汇总提示。
 
 ### 4. 先红后绿验收方案（Keyless）
@@ -42,6 +41,7 @@ intent: 深度剖析系统二（插件运行态 Harness）的 R1–R6 改进方�
 
 ### 1. Git 历史实证与底层原因
 - Git 第 5 代实案集中打穿写守卫：`BUG-773 [P0]`（`apply_patch` 首行空白绕过 3 项守卫）、`BUG-774`（`WRITE_TOOLS` & `tools/post-execute` 漏 `apply_patch`）、`BUG-775`（工作区配置守卫仅拦 Lead 写方法库、漏非 Lead 与 `research-defaults.json`）、`BUG-776`（`cwd` 迁入 `drt_<slug>/` 后 Critic/Method-Editor 相对路径守卫失灵）、`BUG-791 [P0]` & `BUG-792 [P0]`（`normalizeGuardPath` 缺 `~/` 展开且先 `posix.normalize` 再 `realpath` 导致 `symlink/../` 穿透全部只读守卫）、`BUG-805`（`hitlAskGate` 也漏了 `apply_patch`）。
+- **Exp 4D 直接在当前 `HEAD` 复现两处现行缺陷**：① 当 `cwd` 经符号链接进入（例如 macOS `/var -> /private/var` 或软链工作区）且 Lead 传绝对路径调 `present` 时，`finalPathOfWithin` 用未物理解析的 `cwd` 词法前缀比对，**误拒合法交付**；② 当 `v1` 已有合法 v2 `review/readiness.json`（`PASS`）后，Lead 重写未审 `final/v2.md` + `final/readable-v2.md` 直接 `present`，`validatePresentGuard` 在 `HEAD` **直接返回 `null` 放行**！同时 Exp 4A 实测 `journal-wire.ts#WRITE_TOOLS` 含 DSH `tool-fs` 不存在的幽灵 `'multiedit'`，且 [guards/index.ts](../../../packages/deep-research-pack/src/guards/index.ts) 仍未导入该单源。
 - 仅靠 `tools/post-execute` 注入 `additionalContexts` 纠偏在架构上也不够硬——因为 `vendor/dsh/docs/tool-execution-pipeline.md:64` 明示 **PTC 内部子调用会省略 `additionalContexts`，只保留 `ctx.tools.guard` 的拒绝**！
 
 ### 2. DSH 原生能力与 `single-agent-engineering` 对照
@@ -49,8 +49,8 @@ intent: 深度剖析系统二（插件运行态 Harness）的 R1–R6 改进方�
 - **外部启发（`RE-12 Ch.05` 不可绕过过程监控）**：四拦截点里唯一对模型和 PTC 均不可协商的是**同步工具执行前守卫**；交付前置门除了检查 `review/readiness.json` / `verdicts-rN` **在场与字段值**，还必须校对**时间戳 / 目标内容哈希新鲜度**（防止模型重写终稿却沿用上一轮已过时 `PASS` 回执偷跑 `present`）。
 
 ### 3. 本仓极薄补位方案
-1. **单源动盘工具闭集**：在 `src/guards/` 定义唯一导出常量 `ALL_MUTATING_FS_TOOLS`（当前 `['write', 'edit', 'apply_patch']`），写目标抽取、写守卫与写后提示全部消费此集合（系统一 `D3` 以静态矩阵核对其完备性）。
-2. **`present` 交付新鲜度与证据闭环校对**：在 `validatePresentGuard`（[policy.ts](../../../packages/deep-research-pack/src/guards/policy.ts)）除校验 `final/vN`、`final/readable-vN`、`review/readiness.json (PASS)` 与 `§Decisions` 外，核验 `readiness` 记录的交付版本号/时间戳不早于当前 `final/vN`（或最新编辑记录），否则在 `ctx.tools.guard` 同步拒绝并附精确重审提示。
+1. **单源动盘工具闭集**：保留 `WRITE_TOOLS` 中历史 `'multiedit'` 作兼容超集（`tests/vendor/` 断言 `tool-fs ⊆ WRITE_TOOLS`），并让 `guards/index.ts` 与 `guards/policy.ts` 统一消费 `WRITE_TOOLS`，删除 `guards/policy.ts:486` 死分支。
+2. **`present` 工作区物理 `cwd` 对齐与 `claims.finalRef` 绑定（复审 B5 正解）**：仅在 `guards/policy.ts` 侧将 `resolvePhysicalAbsolute(cwd)` 传给 `finalPathOfWithin`（保持 `src/lib/run/final-target.ts` 零 Node 内置依赖，不破坏浏览器打包）；在 `validateSingleBundlePresent` 中不破坏封闭的 `readiness.json` v2 Schema，而是当在盘存在 `review/claims.json` 时强制校对 `claims.finalRef === versionNumber`（拦住旧审 `finalRef: 1` 放行未审 `v2`）。
 3. **跨恢复门态兜底**：因 `fs-observation-policy` 恢复后清空缓存，重要产物（`final/`、`review/readiness.json`）跨轮改写后的重审校对不可指望原生观察锁，由本包 `guards` 直接核盘上真实哈希与状态。
 
 ### 4. 先红后绿验收方案（Keyless）
@@ -77,10 +77,9 @@ intent: 深度剖析系统二（插件运行态 Harness）的 R1–R6 改进方�
   2. `agent-loop` 不提供按工具语义类别（如“连续无命中 `web_search`/`web_fetch`”或“同一工具连续出错 N 次”）的步数/失败熔断；
   3. `vendor/dsh/packages/workflow/workflow-ptc/README.md:156` 明示调用 PTC 时 `timeoutMs: null`，无总体 wall-clock 预算上限。
 
-### 3. 本仓极薄补位方案
-- 在 [guards/index.ts](../../../packages/deep-research-pack/src/guards/index.ts) 挂接 DSH 原生只读 `tools/result` 通知（维护轻量按 sessionId 隔离的状态桶）：
-  - **两类计数熔断**：① 同一工具在未产生成果增量（或均返回空/错误）前提下连续调用 ≥ 阈值 `K1` 时，先在 `tools/post-execute` 提示收手或改换策略；达硬上限 `K2` 时由 `ctx.tools.guard` 单调拒绝并指令切换分支或向 Lead 报告 `UNVERIFIED`（绝不触发 `present`）；② 对只读检索/抓取结合 `ctx.tokenMeter.contextPressure(session)`（预扣 CJK 系数）在逼近高压区时提前拒绝无上限扩搜。
-  - **Wave 耗时守卫**：在发起 `workflow` / `research-wave` 宿主调用处注入显式总体 `AbortSignal.timeout(maxWaveMs)`（依据 `workflow-ptc` README 声明 caller deadline 依然生效），防单个慢子流拖死整场。
+### 3. 本仓极薄补位方案（复审 B4 / M9 纠偏）
+- **防自锁非同参连败熔断**：在 [guards/index.ts](../../../packages/deep-research-pack/src/guards/index.ts) 以 `WeakMap<Agent, ...>` 按会话隔离追踪工具连败/空结果次数（仅统计业务工具，**排除 `DeepResearchGuardError` 防止自锁**，在任意成功结果或 `agent/pre-step` 人类消息后清零）：达警示阈值 `K1`（如 `4`）时在 `tools/post-execute` 提示换策，达硬上限 `K2`（如 `8`）时由 `ctx.tools.guard` 单调拒绝。
+- **Wave 耗时守卫（`tools/execute` 包装，复审 B4 正解）**：本仓无自写 `workflowEngine.start` 调用点；在 [guards/index.ts](../../../packages/deep-research-pack/src/guards/index.ts) 参照上游 `vendor/dsh/packages/guard/timeout-policy/src/index.ts` 注册 `ctx.on('tools/execute', ...)`，仅对 `exec.name === 'workflow'` 挂载 `AbortSignal.any([upstream, AbortSignal.timeout(ms)])` 并在 `finally` 还原，到期返回结构化超时 `isError` 结果。
 
 ### 4. 先红后绿验收方案（Keyless）
 - 驱动真实 `guards` 钩子：连续喂入 4 组参数略微不同但均返回 0 条命中或 HTTP 403/500 的检索结果 → 第 `K1` 次透传提示、第 `K2` 次 `ctx.tools.guard` 返回结构化熔断 code（红）；换用新工具或产出落盘增量即清零计数器（绿）。
@@ -101,13 +100,13 @@ intent: 深度剖析系统二（插件运行态 Harness）的 R1–R6 改进方�
 - 仓内已有 [fetch-fallback.e2e.ts](../../../checks/smoke/fetch-fallback.e2e.ts) 与 [stream-fault.e2e.ts](../../../checks/smoke/stream-fault.e2e.ts)（消费 DSH `dsh-llm-mock-server`），但后者目前仅覆盖了服务端 24 种预设故障里的 **`8/24`**（`malformed_event`/`malformed_json`/`rate_limit`/`server_error`/`partial_disconnect`/`stream_eof`/`context_overflow`/`max_tokens`），尚未覆盖 `stall`、`partial_eof`、`wrong_content_type`、`connection_reset`、`empty` 等其余故障形态，且两者均未全量覆盖 SSRF 重定向与 `200 OK` 空壳回退路径。
 - 依据 `RE-21 Ch.03` 与 `RE-12 Ch.01`（协议契约 & 混沌注入）：必须识别“软失败 HTTP 200”并禁止静默吞错或匿名降级。
 
-### 3. 本仓极薄补位方案
+### 3. 本仓极薄补位方案（复审 M9 边界）
 - 在 [policy.ts](../../../packages/deep-research-pack/src/fetch-fallback/policy.ts) 与 [orchestrate.ts](../../../packages/deep-research-pack/src/fetch-fallback/orchestrate.ts) 补齐：
-  1. **`200 OK` 反爬/登录墙/空壳启发式识别**：针对明确的特征（如仅包含 Turnstile/JS challenge、极端正文信噪比过低且无实文）按“本地读取失效”触发受控 API 救援；若 API 腿仍失败或因非公网被拦截，必须在工具返回头显式标注 `soft_blocked / empty_shell` 来源降级原因，严禁输出可被误读成“官网已确认无此信息”的正文。
-  2. **扩充本地 loopback 混沌测试面**：把 `stream-fault.e2e.ts` 补齐 `dsh-llm-mock-server` 的主要故障谱（`stall`、`partial_eof`、`wrong_content_type`、`empty` 等），并在 `fetch-fallback.e2e.ts` 固定测试私有 IP 重定向拒回退。
+  1. **`200 OK` 反爬/登录墙/空壳启发式识别（只报不绕）**：针对明确的特征（如仅包含 Turnstile/reCAPTCHA/hCaptcha 挑战、JS challenge 骨架或空正文，同时严保 >1500 字正常技术文章零误杀）**绝不调用第三方 `deps.api` 绕过反爬/验证码**，而是在本地结果头部显式注入 `soft_blocked` fail-loud 警示并写 `warn` 级运行 trace，让模型诚实报告源受阻而非误当正文或企图绕过。
+  2. **扩充本地 loopback 混沌测试面**：把 `stream-fault.e2e.ts` 补齐 `dsh-llm-mock-server` 的常见断连/空响应故障谱（`connection_reset`、`stream_disconnect`、`empty`、`service_unavailable`）。
 
 ### 4. 先红后绿验收方案（Keyless）
-- 使用本地 HTTP 桩返回“HTTP 200 + `<title>Just a moment...</title>` JS 质询页”与“公网 302 跳转至 `169.254.169.254`”：旧 `policy` 误放行或转交 API 均须判红；补全后分别准确触发受控降级标识与硬拦截 `FallbackUnsafeUrlError`（绿）。
+- 使用本地桩返回“HTTP 200 + `<title>Just a moment...</title>` JS 质询页”：旧 `policy` 无声放行；补全后注入 `soft_blocked` 警示且断言 `apiCalled === 0`（绿），正常长文包含 Cloudflare 讨论字样不误伤（绿）。
 
 ### 5. 不适用红线
 - **严禁**把反爬识别做成重型 headless 浏览器抓拍或在运行中自动绕过验证码（违反规则红线且剧增延迟）；仅做零依赖纯响应形态判别与诚实 `unverifiable` 降级标注。
@@ -141,14 +140,12 @@ intent: 深度剖析系统二（插件运行态 Harness）的 R1–R6 改进方�
 ### 1. 现状盘点与缺口
 - 本仓在 D61 已非常超前地建有：24 题真实历史切片 `critic-calibration`（[judge-calibration.ts](../../../checks/lib/probes/judge-calibration.ts) + [critic-calibration-probe.ts](../../../probes/behavior/critic-calibration-probe.ts)）、`agent-eval`（[agent-eval.spec.ts](../../../tests/run/probes/agent-eval.spec.ts)）以及消费 DSH `dsh-workspace-changes` 的 `Mb=0` 纯核 [collateral-check.ts](../../../checks/lib/probes/collateral-check.ts)。
 - 但对比 `RE-11 Ch.02/03`、`RE-12 Ch.03/04` 与真实盘面，仍有三块低成本即可填平的裂缝：
-  1. **`dsh-workspace-changes` 覆盖度仅 `1/7`**：7 支行为探针里仅 [wave-execution-probe.ts](../../../probes/behavior/wave-execution-probe.ts) 接入了 `collateral-check.ts`（`Mb=0` 检查工作区意外改动），`defaults` / `discipline` / `entry-chain` / `method-library` / `rerun-triage` 仍只验目标结论而未验“是否在目标目录外偷偷写坏文件”；
-  2. **Critic 校准缺 Rubric 反转盲测与条件 NFR 门**：当前 24 题只看总体混淆矩阵与 ΔTPR/ΔTNR 防抵消；缺少将支持/驳回判据对调或扰动证据排序后重测 Critic 的**顺从/位置偏置检验**，也缺同基线相比“逐样本从 Pass 退化成 Fail（`Pass→Fail` 回归率）”的条件 NFR 拦截，且 24 题均在公开仓内易被开发模型“见过题”；
-  3. **HITL 代答偏温顺**：[hitl-answer.ts](../../../tools/channel/hitl-answer.ts) 与行为探针在多轮里偏向配合式放行，缺“拒签回退”“中途缩小问题域”“否定推荐方案”三类对抗剧本（`RE-12 Ch.04`）。
+  1. **`dsh-workspace-changes` 种盘覆盖度补齐（M9 修正）**：7 支行为探针中只有 4 支属于修改磁盘工作区的探针（[wave-execution-probe.ts](../../../probes/behavior/wave-execution-probe.ts) 已接，其余 3 支为 `rerun-triage` / `defaults` / `method-library`；`critic-calibration` / `discipline` / `entry-chain` 为纯对话探针，不硬套 `collateral-check`）；
+  2. **Critic 校准缺 Rubric 反转盲测与条件 NFR 门**：当前 24 题只看总体混淆矩阵与 ΔTPR/ΔTNR 防抵消；缺少将支持/驳回判据对调重测 Critic 的**顺从/位置偏置检验**，也缺同基线相比“逐样本从 Pass 退化成 Fail（`Pass→Fail` 回归率）”的条件 NFR 拦截，且 24 题均在公开仓内易被开发模型“见过题”。
 
 ### 2. 本仓极薄补位方案
-- **全探针接入 `Mb=0`（纯静态复用 `dsh-workspace-changes`）**：让其余 6 支 `probes/behavior/` 统一挂载 `snapshotDirectoryHashes` + `extractWorkspaceChangePathsFromLog` + `runCollateralEvaluatorSelfCheck()`，发现越权落盘直接判失败；
-- **`critic-calibration` 三增强**：① 增加一套独立仓外私密 Holdout 样本路由参数（仅升级模型时显式指向），与公开 24 题并排报分；② 在 `critic-calibration-probe.ts` 增加“Rubric 顺序/正反表述扰动”对照臂检验一致性；③ 增加对上次基线的逐题 `Pass→Fail` 条件负回归门槛（总分涨但已对题目倒退超过阈即警示/拦截）；
-- **HITL 对抗剧本**：为 `hitl-answer.ts` 增加 2 个 opt-in 对抗测试场景（HITL1 拒选并改约束、HITL2 要求补一轮后放行），验证 `protocol.json`、`§Decisions` 与 `drt_` 状态机不崩。
+- **种盘行为探针全接 `Mb=0`**：让 `rerun-triage`、`defaults`、`method-library` 3 支种盘行为探针统一挂载 `snapshotWorkspace` + `evaluateCollateralDamage`，发现允许列表外落盘即红；
+- **`critic-calibration` 三增强**：① 增加独立仓外 `--holdout-dir` 样本路由参数；② 在 [judge-calibration.ts](../../../checks/lib/probes/judge-calibration.ts) 增加 Rubric 反转一致性评估与逐题 `Pass→Fail` 退化门槛纯函数并补齐测试。
 
 ### 3. 先红后绿验收方案
 - 用 `collateral-check.ts` 对任意行为探针允许清单外篡改 1 个字节 → `Mb > 0` 立即红；向 `judge-calibration.ts` 喂入“旧版 PASS 新版 FAIL 的退化样本表” → 新增条件 NFR 门槛判红。

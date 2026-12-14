@@ -20,13 +20,13 @@ intent: 深入拆解系统一（生产态开发 Harness）的 D1–D6 手术式�
 
 **教训**：`gates.e2e` 的 **`236`** 个注入案例证明不了门禁“没写错条件分支”，因为它测的只是测试作者**记得住的错法**。如果某个 `&&` / `||` / 边界正则或前置早退分支本身就是错的或不可达的，案例与生产代码就会携手全绿。
 
-### 2. `single-agent-engineering` 启发与仓内 ADR 边界协调
+### 2. 零 Stryker 方案（Exp 1 实测已通）与仓内 ADR 边界协调
 - `_backlog/_archived/research/gate-network-benchmark/2026-12-09-gate-network-benchmark.md` §5 明确否决**全仓启用 Stryker**（对 **`48,938`** 产品 LOC 跑全仓变异时间不可承受，且大量为 React UI）。
-- **突破口（`RE-31 Ch.01` + `Ch.06` 增量分诊工厂）**：**只对决定全仓证明力上限的 ~15 个高杠杆“裁判/守卫/边界政策核”文件按 Git Diff 增量跑变异测试**（如 `src/guards/policy.ts`、`src/fetch-fallback/policy.ts`、`src/fetch-fallback/orchestrate.ts`、`checks/lib/gates/{protocol-audit-core,schema-scan-core,verdict-audit-core,silent-zone-core}.ts`、`checks/lib/repo/{backlog-liveness,backlog-archive-ledger,staged-change-pairing}.ts`、`checks/lib/shared/node-gate-session-gates.ts`），并将执行时机限制在 **Nightly 与改动上述文件时按需触发**，绝不拖慢日常 UI `pre-commit` 与 push `ci.yml`。
+- **突破口（`RE-31 Ch.01` + `Ch.06` × Exp 1 内存 Vitest 插件 × 复审 B6 方案 A）**：**不引入 Stryker**，复用仓内已有的 `Vitest 4` + Vite `enforce: 'pre'` 内存替换插件（Exp 1 对 4 个核注入 `28` 题全跑仅 **`31.89s`**、中位 **`677ms`/变异体**），只对决定全仓证明力上限的 ~10–15 个高杠杆裁判/守卫/边界核跑**确定性策展变异集**（避免 `nightly.yml` `fetch-depth: 1` 浅克隆定时任务导致 Diff 扫描空跑），并写入 Note 局部更新 `2026-12-09` 的不引入声明。
 
-### 3. 本仓落地形状与红绿验证
-- 在 `.github/workflows/nightly.yml` 新增轻量受限变异任务（仅覆盖白名单文件的 Git 变更行/对应测试块），统计等价存活变异体并设硬阈值：若某个本应拦截的比较符反转、早退条件取反或分支删改被注入后，现有 `tests/checks/` 与 `tests/pack/guards/` 却全绿逃过，直接报错阻断。
-- **先红后绿实证目标**：拿 `BUG-811` 的 `EF BF BD` 条件或 `BUG-808` 的 `verdict-audit` 单条分支作为黄金历史变异体，实测常规 `vitest` + `gates.e2e` 全绿，而增量变异检查 100% 捕获存活变异体并报红。
+### 3. 本仓落地形状与红绿验证（含 Exp 1 实测逃逸名单）
+- Exp 1 在 `HEAD` 注入 28 题已直接抓出 **7 个非等价存活盲区/死代码**：`guards/policy.ts:486` 死分支、`bash` sandbox escalation 未测、`archive/_abandoned` 保护未测、`fetch-fallback` 99.08% 行覆盖下漏 `172.16–31` 上界与 `nat64`、`verdict-audit.spec.ts:375` 标题写测 `bash` 实未传参（跨 `37` 文件 `596` 测全绿存活）、以及 `protocol-audit` 多版本循环差一错；另实证 `M-PA5` 属断言等价变异体。
+- 在 `.github/workflows/nightly.yml` 接入 `checks/smoke/mutation.e2e.ts`：先立即补杀上述 7 处历史逃逸点，且对白名单策展变异体要求 100% 击杀（任何存活或未注入即红）。
 
 ---
 
@@ -46,8 +46,8 @@ intent: 深入拆解系统一（生产态开发 Harness）的 D1–D6 手术式�
      4. **网络回退策略差分（打 `BUG-794` & DSH 代理规范）**：结合 `vendor/dsh/packages/web/web-fetch-http` 边界，在 `fetch-fallback` 注入本地回环/私网 IP 字面量、IPv6 映射地址及 DNS 还原回内网的场景对拍拒转结论。
    - 同时扩展 `dsh-tool-testkit`（`executeModelToolFixture`）与 `dsh-remote-mock`（强制 `assertNoUnmatched()` + `RemoteError` `code` 判别），从源头杜绝手工假 stub 幻觉。
 
-2. **路 2 · 新异步状态组件强制入驻 `fast-check` + `dsh-ci-test-reliability` 静默销毁线**（`RE-31 Ch.03`）：
-   - 对 `src/client/**`（如 `defaults/store.ts`、`watch-method-mutations.ts`、`session-stream-store.ts`）与 `src/method-library-io.ts` 等所有带并发刷新、订阅流或文件锁事务的新增/重改组件，立下测试准入硬约定：必须附带 `fast-check` **随机交错动作序列属性测试**（并发 `refresh`/`write`/`stream-history`/`reconnect`/`abort`/`dispose`），且按 `vendor/dsh/.agents/skills/dsh-ci-test-reliability/SKILL.md` 用 **explicit barrier 重叠竞态**并断言 `dispose()` 进入静默期（quiescence）后绝不吐出任何晚到帧或保留活跃 listener（直接封死 `BUG-780/795/797/798`）。
+2. **路 2 · 为 `27/41`（`65.9%`）未覆盖异步状态组件补齐 `fast-check` + `dsh-ci-test-reliability` 静默销毁线**（`RE-31 Ch.03` + Exp 6A 实测）：
+   - Exp 6A 盘点 `packages/deep-research-pack/src/` `41` 个含异步订阅/定时器/文件锁/事务的组件中仍有 **`27` 个（`65.9%`）** 缺 `fast-check` 状态机保护；必须把高危断点 [watch-method-mutations.ts](../../../packages/deep-research-pack/src/client/defaults/watch-method-mutations.ts)（`BUG-795`）、[session-stream-store.ts](../../../packages/deep-research-pack/src/client/contract/session-stream-store.ts)（`BUG-798`）、[method-library-io.ts](../../../packages/deep-research-pack/src/method-library-io.ts)（`BUG-780`）、[settings.ts](../../../packages/deep-research-pack/src/startup/settings.ts)（`BUG-802`）及 `session-follow.ts` / `final-availability-store.ts` / `delivery-watch.ts` 纳入强制交错动作序列 PBT + barrier 重叠竞态 + `dispose()` 静默期断言。
 
 3. **路 3 · 全仓共享「对抗输入 Fuzz 种子库」+ 安全静态护栏**（`RE-31 Ch.03/04`）：
    - 在 `tests/` 抽象一份**零网络轻量级对抗种子集**，统一喂给正则/路径/Frontmatter/Markdown 折算与渲染输入器：`UTF-8 BOM`、原始非法字节、`中文全角括号（示范）`、`带点号 slug`、`多层含 drt_ 的父路径`、`symlink/..`、`~/`、`悬空软链`、`超长 YAML 列表`、含 `<script>`/`onerror` 的恶意报告 HTML（直防 `BUG-782/789/796/805/807`）；
@@ -63,8 +63,10 @@ intent: 深入拆解系统一（生产态开发 Harness）的 D1–D6 手术式�
 ### 2. 三张高杠杆闭集矩阵 + DSH 脚本模式吸收
 1. **闭集矩阵 ① · 动盘工具全消费者对账**：自动从 `guards` 单源读取 `ALL_MUTATING_FS_TOOLS`，强制校验 `extractWriteTargets`、`writeGuards`、`tools/post-execute`、`hitlAskGate`（`node-gates`）、`research-turn` 里程碑捕获全部命中每一项工具（补回遗漏即可一次根除 `BUG-774` + `BUG-805` 兄弟错）；
 2. **闭集矩阵 ② · 受保护工作区文件 × 全 7 预设/Worker 矩阵**：把 `method-library.md`、`research-defaults.json`、`final/`、`evidence/`、`review/` × `5 preset + 2 worker` 组成显式可读可写权责表并在 `tests/pack/guards/` 逐格断言（连同系统提示词 `research:defaults` 是否泄露 `HITL1`，一举封死 `BUG-775/784/786`）；
-3. **闭集矩阵 ③ · 自研模型工具 × Client ToolView / 英文翻译 / Prompt 契约矩阵**：每注册一个 pack 自有工具（如 `lead_method_library_*`），测试自动验证其在 Client `toolview` 注册表与多语言词典均有对应条目且无裸英文/中文硬编码串栏（封死 `BUG-787`）；
-4. **吸收 `vendor/dsh/scripts/` 三项现成设计哲学**：
+3. **闭集矩阵 ③ · 自研模型工具 × Client ToolView / 英文翻译 / Prompt 契约矩阵**：以 `METHOD_LIBRARY_TOOL_KEYS` 动态导出枚举而非源码字符串 grep（Exp 6B 实测 `MethodLibraryToolCard.tsx` 与 `apply.ts` 已通过常量接入 6/6 工具，`BUG-787` 已闭合），强制后续新增包工具在 Client `toolview` 注册表与 `locales.ts`（`zh/en`）均有对应条目。
+4. **修补 `change-scope-route.ts` 路由黑洞 + `test:vendor` 合流（Exp 2 实测最高 ROI × M5/M6 修正）**：
+   - 拆掉 `hasPackGuards`/`hasPackCode` 互斥 `else if`，按子域精细补齐 `guards/lib/gates/channel/analyze/harness/probes/shared` 与 `tests/vendor/` 映射，消除对 staged `tests/vendor/` 的旧过滤，`run-silent.ts` 窄跑直调 `node_modules/.bin/vitest` 去起壳税；将 `package.json` `test` 合流为单进程 `vitest run --project spec --project checks --project vendor`（同步 `layering.test.ts`、`ci.yml` 与文档）。
+5. **吸收 `vendor/dsh/scripts/` 三项现成设计哲学**：
    - 借鉴 `verify-no-bare-dispatcher.ts` AST 守卫思路保护所有跨网络 fetch 调用不被绕过全局隔离/代理规则，并为 [llm-socket-isolation.cjs](../../../tools/channel/llm-socket-isolation.cjs) 补齐 `Request` / `URL` / 大小写 HTTP verb / 含空格 cwd 四联对账（封死 `BUG-810`）；
    - 借鉴 `verify-config-source-ownership.ts` 锁定配置唯一写入者与优先级（环境变量临时覆盖绝不回写覆坏持久化 `settings.json`，封死 `BUG-802`）；
    - 借鉴 `verify-v3-event-vocabulary.ts` 保护事件词表，防止再次合成出缺 `data.turn` / `messageSeqs` 的非法事件（`BUG-790/800`）。
@@ -84,7 +86,7 @@ intent: 深入拆解系统一（生产态开发 Harness）的 D1–D6 手术式�
 ## `D5 [P1]` 物理神谕反退化锁与逃逸台账自动化/月内脉冲
 
 1. **封堵物理神谕降级退化（针对第 4 代教训）**：在 UI/UX 修复自审单与相关检查门中立下防退化契约——凡归因涉及布局、溢出、对比度、窗口拖拽或跨栏状态流（即第 4 代 `C1/C2/C3/C5` 类，如 `BUG-720/723/724`）的缺陷修复，**严禁仅提交 CSS/字符串正则测试代替真 Chromium [client-load.entry.ts](../../../checks/smoke/client-load.entry.ts) 或真 `webApp` 装配检验**。
-2. **补齐 [2026-12-09-gate-entry-exit-scale](../../../notes/implemented/testing/2026-12-09-gate-entry-exit-scale.md) 明示“未做”的逃逸台账生成器**：虽然 [escape-ledger.ts](../../../checks/lib/repo/escape-ledger.ts) 已落地 45 天新鲜度门，但该 Note 第 38 行明确记着“无生成器、需手工同步 `docs/reference/escape-rate-ledger.md`”；且今年 12 月前半月即爆发 `320+` 缺陷卡（`BUG-515..BUG-812`）却要到下月跨 45 天窗口才会拉红。应把 [escape-rate-ledger.md](../../../docs/reference/escape-rate-ledger.md) 并入 `pnpm docs:gen` / `docs-reference-fresh` 同构自动生成，并支持半月/当月进展窗口自动渲染。
+2. **补齐 [2026-12-09-gate-entry-exit-scale](../../../notes/implemented/testing/2026-12-09-gate-entry-exit-scale.md) 明示“未做”的逃逸台账生成器（M8 修正）**：将 [escape-rate-ledger.md](../../../docs/reference/escape-rate-ledger.md) 纯函数渲染（仅消费 `tests/fixtures/escape-ledger/ledger.json`）并入 `pnpm docs:gen` / `docs:check`，绝不在受字节对账的 Markdown 中混入动态 `_backlog/` 盘面张数以防误红。
 
 ---
 

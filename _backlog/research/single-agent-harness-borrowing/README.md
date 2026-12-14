@@ -1,15 +1,16 @@
 ---
-status: 调研中
+status: 已定性
 opened: 2026-12-14
 ---
 
 # 单代理工程质量 Harness 双系统借鉴调研：Testing 策略启发 × DSH 原生深挖 × Git 缺陷考古
 
-> 状态：调研中
+> 状态：已定性
 > 问题：以（1）`ai_dev_harness_testing/40-for-coding-agents/single-agent-engineering` 及其上游 9 卷一手实证的 Testing/Harness 策略启发、（2）`vendor/dsh/` 原生组件与测试/校验机制深挖、（3）本仓 Git 历史 799 张已归档缺陷卡（重点解剖最新穿透 `BUG-773..BUG-812` 共 40 张）为三大输入，系统梳理「生产态（开发态 Harness）」与「运行态（插件运行态 Harness）」两个质量把控系统的真实基线、先吃干原生后的极薄补位方案，以及明确不采纳边界。
-> 消费者：用户 2026-12-14 直派调研 + 下游独立 Reviewer Agent 复核（结案并经人工定案后再按范围转立 `_backlog/issues/`）
-> 产出的卡：—
-> 结论：—
+> **交付定位**：本卷及配套 4 份论证文档已完成**6 组对 `HEAD` (`e34432f9`) 与 `vendor/dsh` (`dsh-v0.2.2-rc.5`) 的只读实证实验**及两轮对抗复审（消解 6 处 Blocker 与 9 处 Major 耦合/误读），已转立为 5 张 `_backlog/issues/` 实施卡。
+> 消费者：用户 2026-12-14 拍板立卡并设定 Goal 自动落地（Issue 1–5 全部收口后整目录归档）
+> 产出的卡：[Issue 1（止血/路由/合流）](../../issues/2026-12-14-harness-p0-guard-routing-vendor-merge.md) · [Issue 2（槽位减负与台账生成）](../../issues/2026-12-14-harness-smoke-slot-rebalance-and-escape-gen.md) · [Issue 3（差分/矩阵/XSS/策展变异）](../../issues/2026-12-14-harness-vendor-diff-matrices-and-inproc-mutator.md) · [Issue 4（压缩补挂/锚点/熔断）](../../issues/2026-12-14-runtime-compaction-anchor-and-hard-guards.md) · [Issue 5（异步 PBT/探针/校准/重放）](../../issues/2026-12-14-async-pbt-collateral-and-cutpoint-replay.md)
+> 结论：已定性（v2 复审修正后按 5 张垂直切片 Issue 卡落地：[实证深挖与落地蓝图](2026-12-14-empirical-experiments-and-landing-plan.md)）
 
 ## 1. 调研边界与阅读前提（给接手 Reviewer 的前置约定）
 
@@ -88,13 +89,22 @@ Reviewer 可直接执行下列只读命令复核本目录全部量化数字：
   - 产品包源码（`packages/deep-research-pack/{src,scripts}`）：`234` 文件 / `48,938` LOC；
   - 测试与验证基建（`tests/` `382` 文件 `85,441` LOC + `checks/` `214` 文件 `50,063` LOC）：`596` 文件 / `135,504` LOC（产品代码的 **`2.77×`**）；
   - L0 门禁 `66` 道、`gates.e2e` 自测条目 `236` 条、`asset-ledger` `375` 条（`SELF_REFERENTIAL_BUDGET = 47`）、`guard-ledger` `660` 条、`semantic-guardrails.test.ts` `18` 条 TypeChecker 规则、`stream-fault.e2e.ts` 覆 `8/24` 种故障行为、行为探针 `7` 支仅 `1/7`（`wave-execution-probe`）接 `collateral-check`；
-  - 第 5 代后 v2/v3 穿透样本 `BUG-773..812`（`40` 张 = **`7 P0 + 33 P1`**）：Shadow 漂移 `12`（30.0%）· 跨面遗漏 `10`（25.0%）· 异步竞态 `5`（12.5%）· 门禁/审计器自身 `10`（25.0%）· 对抗输入/安全独立主因 `3`（7.5%，横切 `11+` 卡）。
+  - 第 5 代后 v2/v3 穿透样本 `BUG-773..812`（`40` 张 = **`7 P0 + 33 P1`**）：Shadow 漂移 `12`（30.0%）· 跨面遗漏 `10`（25.0%）· 异步竞态 `5`（12.5%）· 门禁/审计器自身 `10`（25.0%）· 对抗输入/安全独立主因 `3`（7.5%，横切 `11+` 卡）；
+  - **6 组只读实证实验实测（`HEAD e34432f9`，详见卷 5）**：
+    - `src-coverage` 均值 line `91.75%` / branch `82.27%`，但内存 Vitest 变异 `28` 题仅杀 **`20/28`（`71.4%`，中位 `677ms`）**，抓出 `verdict-audit.spec.ts:375` 标题写 `bash` 实未传参、`fetch-fallback` 99.08% 行覆盖下仍漏 `172.16–31` 上界与 `nat64`、`guards/policy.ts:486` 死分支；
+    - `pre-commit` 路由黑洞导致 **`186/375`（`49.6%`）** 测试从未被改动触发，`BUG-773..812` 期 `23` 笔修补提交仅 **`9/23`（`39.1%`）** 全命中（`5/23` 零命中），而 `pnpm test:vendor` 实测仅耗 **`5.01s`**（Vitest `1.22s`）；
+    - `verify.ts` 直调 66 门全量仅 **`1.86s`**；元治理占验证总行 **`22.0%`（`30,008` LOC）**；`asset-ledger` **`25/47`（`53.2%`）** 自指测试实为真测 `src/`；`CAP.nightly = 13/13` 锁死；
+    - `vendor/dsh` 对拍在 **`HEAD` 直接抓出 2 个活缺陷**：`validatePresentGuard` 在 symlink 工作区（如 macOS `/var -> /private/var`）误杀合法绝对路径交付，且合法 v2 `readiness.json`（`PASS`）放行未审 `v2`；同时确认 `isFallbackSafePublicUrl` 已拦截 `27/27` 非公网 SSRF 字面量向量；
+    - `token-meter` 低估本包中文文本 **`1.49×–2.01×`**（纯中文 `2.56×`），实测原生 `RuntimeContextProjection` 压缩后自动重发且稳态 `0` 字节增量，并验过 `compaction-basic` (`0.58`) + `pruner` (`4096/1536/1536`) 配置合并 `0` 跳过；
+    - **`27/41`（`65.9%`）** 含异步/订阅/落盘锁源码文件尚无 `fast-check` 交错状态机测试。
 
 ```sh
 git log --oneline 6cf96da2..b6d0f480                                        # 复核 BUG-773..812 提交史
 ls _backlog/_archived/fixed_bugs/BUG-{773..812}*.md | wc -l                 # 复核 40 张实案卡
 rg -n "^severity:" _backlog/_archived/fixed_bugs/BUG-{773..812}*.md        # 复核 7 P0 + 33 P1 分布
 rg -n "collateral-check" probes/behavior/                                   # 复核 1/7 行为探针覆盖现状
+source tools/env.sh && node tools/test/src-coverage.ts --top=15             # 复核 91.75% / 82.27% 与 0% 覆盖热点
+pnpm test:vendor                                                            # 复核 8 件 vendor 契约仅 ~5s
 ```
 
 ---
@@ -104,8 +114,8 @@ rg -n "collateral-check" probes/behavior/                                   # �
 1. **防过时 / 防重复造轮子核查**：核验 [2026-12-14-dual-system-gap-and-borrowing-map.md](2026-12-14-dual-system-gap-and-borrowing-map.md) 与 [2026-12-14-dev-harness-deep-dive.md](2026-12-14-dev-harness-deep-dive.md) 是否严格区分了 `2026-12-09`（`dfae1dd2`）**已落地机制**与**真实剩余缺口**，无一处把已落地能力误报成“待建”。
 2. **DSH 原生穷尽度审视**：核对 `R1–R6` 与 `D1–D6` 中每一处建议的自写代码（尤其是 `R1` `research:run-anchor`、`R2` 交付新鲜度、`R3` 非同参连败熔断、`R4` `200 OK` 空壳检测、`D2` 4 条差分家族），是否存在 `vendor/dsh` 原生已能配置解决或扩写反而带来新的 Shadow 风险。
 3. **对第 5 代 40 卡（`7 P0 + 33 P1`）的实际拦截力**：抽查具体的 `BUG-773`、`BUG-789`、`BUG-790`、`BUG-791`、`BUG-792`、`BUG-793`、`BUG-794`（7 个 P0）及代表性 P1（`BUG-780/795/797/798/805/806/808/810/811/812`），审视 `D1/D2/D3/R2/R4/R5` 能否**真正在合入前拦截**，而非事后解释。
-4. **ROI 与性能边界挑战**：重点拷问两处工程权衡——① `D1` 限定 ~15 个裁判核文件的 Nightly Diff 增量变异是否值得突破 `_backlog/_archived/research/gate-network-benchmark/2026-12-09-gate-network-benchmark.md`（请回查其第 5 节暂不引入变异的理由）；② `R1` `research:run-anchor` 如何把状态变化离散化，确保不会每次读写都刷新 `required` context 文本而频繁击穿 KV 前缀缓存。
-5. **门禁自洽与单/多代理边界**：检查 `node checks/verify/verify.ts` 在暂存/跟踪本目录后是否 66/66 全绿，以及 `multi-agent-system` 边界切口是否清晰不越界。
+4. **ROI 与性能边界挑战**：重点拷问三处工程权衡——① `D1` 改为**零 Stryker 依赖的 Vitest 内存 Diff 变异**（Exp 1 实测中位 `677ms`/变异体）是否彻底绕开了 `2026-12-09-gate-network-benchmark.md` §5 对全仓 Stryker 的否决前提；② `R1` `research:run-anchor` 的离散化是否守住 `RuntimeContextProjection` KV 缓存；③ Exp 3 提出的 `T1/T2` Smoke 合并腾出 `CAP.nightly = 13` 名额后，优先晋升 `gates-git-env` 与浏览器几何断言的顺序。
+5. **门禁自洽与可落地切片审查**：核验 [2026-12-14-empirical-experiments-and-landing-plan.md](2026-12-14-empirical-experiments-and-landing-plan.md) 的「剔除 / 更新 / 补充」三表与 5 张候选 Issue 草案是否已具备直接转立 `_backlog/issues/` 的颗粒度（85–95% 可行），以及 `node checks/verify/verify.ts` 除预期的 `release-version`（HEAD 领先 `0.4.16` tag）外是否无新门禁错误。
 
 ---
 
@@ -116,4 +126,5 @@ rg -n "collateral-check" probes/behavior/                                   # �
 | **1** | [2026-12-14-git-bug-archaeology-and-dsh-native-audit.md](2026-12-14-git-bug-archaeology-and-dsh-native-audit.md) | 实证与宿主底座卷（输入二+三）：5 代 ~800 缺陷考古（重点 `BUG-773..812` `7 P0 + 33 P1` 五大逃逸机理）与 `vendor/dsh/` 运行态/开发态原生能力全盘审计及三元交叉矩阵 | 2026-12-14 |
 | **2** | [2026-12-14-dual-system-gap-and-borrowing-map.md](2026-12-14-dual-system-gap-and-borrowing-map.md) | 总控决策卷（三源合一）：双系统精准基线（含 `dfae1dd2` 已落地机制纠偏）、DSH 原生优先三阶判据、`R1–R6` × `D1–D6` 映射矩阵、7 项明确不采纳清单与 Pilot 路线 | 2026-12-14 |
 | **3** | [2026-12-14-runtime-harness-deep-dive.md](2026-12-14-runtime-harness-deep-dive.md) | 系统二（插件运行态 Harness）深潜卷：`R1–R6` 历史实证、`vendor/dsh` 原生最大化方案（`systemPrompt.context` 离散态重锚、CJK 阈值调优、`dsh-workspace-changes`/`token-meter`/`llm-mock-server`）与极薄自研补位 | 2026-12-14 |
-| **4** | [2026-12-14-dev-harness-deep-dive.md](2026-12-14-dev-harness-deep-dive.md) | 系统一（生产态开发 Harness）深潜卷：`D1–D6` 手术式借鉴设计，以 Diff 增量变异、DSH 真源差分家族、闭集完备矩阵、三域高亮审验、物理神谕反退化锁与 `$0` Cut-Point 重放直击五大逃逸机理 | 2026-12-14 |
+| **4** | [2026-12-14-dev-harness-deep-dive.md](2026-12-14-dev-harness-deep-dive.md) | 系统一（生产态开发 Harness）深潜卷：`D1–D6` 手术式借鉴设计，以零 Stryker 内存 Diff 变异、DSH 真源差分家族、闭集完备矩阵、三域高亮审验、物理神谕反退化锁与 `$0` Cut-Point 重放直击五大逃逸机理 | 2026-12-14 |
+| **5** | [2026-12-14-empirical-experiments-and-landing-plan.md](2026-12-14-empirical-experiments-and-landing-plan.md) | **实证总收口与落地蓝图（先看此卷拍板）**：6 组只读实验（Exp 1–6）一手实测数据、现行 `HEAD` 新抓 2 个活 Bug、「剔除 / 更新 / 补充」三张落地决策表与 5 张候选 Issue 拆分草案 | 2026-12-14 |
