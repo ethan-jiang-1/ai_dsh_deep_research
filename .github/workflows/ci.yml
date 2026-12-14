@@ -13,7 +13,7 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
-# 快慢分层：push 门禁 = keyless（verify + lint + test + test:vendor）与 typecheck（pack 双半 + scripts + tests 双面 + lint:type-aware + L2 干净室安装）；
+# 快慢分层：push 门禁 = keyless（verify + lint + test[spec+checks+vendor]）与 typecheck（pack 双半 + scripts + tests 双面 + lint:type-aware + L2 干净室安装）；
 # client-load（真浏览器，路径触发见 client-ui.yml）、snapshot-replay（回放 A/B）等重档在 nightly.yml 每日/按需跑。
 jobs:
   keyless:
@@ -53,9 +53,6 @@ jobs:
       # 不在此重复起一遍 tsc 进程（省 ~10s 重复编译）。
       - name: Test (keyless regression)
         run: source tools/env.sh && pnpm test
-
-      - name: Test vendor contracts (keyless)
-        run: source tools/env.sh && pnpm test:vendor
 
   typecheck:
     name: typecheck (pack + scripts + tests + lint:type-aware)

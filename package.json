@@ -20,7 +20,7 @@
   },
   "scripts": {
     "verify": "node checks/verify/verify.ts",
-    "test": "pnpm test:spec && pnpm test:checks",
+    "test": "vitest run --project spec --project checks --project vendor",
     "test:vendor": "vitest run --project vendor",
     "build": "node checks/lib/harness/vendor-artifacts.ts && pnpm --filter dsh-deep-research-pack build",
     "lint": "pnpm lint:staged",

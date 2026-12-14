@@ -418,6 +418,31 @@ function validateSingleBundlePresent(input: {
         missing.push(`Critic 审查未通过 PASS（${reading.detail ?? reading.source}）`)
       }
     }
+    const claimsPath = join(input.bundleAbs, 'review', 'claims.json')
+    if (input.io.existsSync(claimsPath)) {
+      const claimsText = input.io.readTextSync(claimsPath)
+      if (claimsText === null) {
+        missing.push('review/claims.json 不可读')
+      } else {
+        let parsed: unknown
+        let parseOk = true
+        try {
+          parsed = JSON.parse(claimsText.charCodeAt(0) === 0xfeff ? claimsText.slice(1) : claimsText)
+        } catch {
+          parseOk = false
+        }
+        if (!parseOk) {
+          missing.push('review/claims.json 不是合法 JSON')
+        } else {
+          const decoded = decodeClaims(parsed)
+          if (!decoded.ok) {
+            missing.push(`review/claims.json 不合法（${decoded.detail}）`)
+          } else if (decoded.value.finalRef !== versionNumber) {
+            missing.push(`review/claims.json 的 finalRef=${decoded.value.finalRef === null ? 'null' : `v${decoded.value.finalRef}`} 与交付版本 v${versionNumber} 不一致（须 Critic 重审当前版本并更新 review/claims.json）`)
+          }
+        }
+      }
+    }
   }
 
   if (qText === null) {
@@ -433,12 +458,26 @@ function validateSingleBundlePresent(input: {
   return `[guard:present-prereq] 交付前置未满足，拒绝 present：${missing.join('；')}。请逐项补齐后再调 present。`
 }
 
+function resolveFinalWithinCwd(
+  pathStr: string,
+  cwd: string | undefined,
+): { readonly normFinal: string; readonly baseDir: string } | null {
+  if (typeof cwd !== 'string' || cwd.trim() === '') return null
+  const direct = finalPathOfWithin(pathStr, cwd)
+  if (direct !== null) return { normFinal: direct, baseDir: cwd }
+  const trimmed = cwd.trim().replaceAll('\\', '/')
+  const baseAbs = isAbsolute(trimmed) ? trimmed : resolve(trimmed).replaceAll('\\', '/')
+  const physicalCwd = resolvePhysicalAbsolute(baseAbs)
+  const physical = finalPathOfWithin(pathStr, physicalCwd)
+  return physical !== null ? { normFinal: physical, baseDir: physicalCwd } : null
+}
+
 /**
  * `present` 工具的同步单调前置守卫：
  * 凡声明对象指向研究终稿 / `drt_*` bundle，逐个核验涉及的每个 bundle：
  *   ① 不得直接 present 工作稿 `final.md`；必须 present `final/vN.md`（非 quick_factual 须带 `final/readable-vN.md`）；
  *   ② 对应副本真实在盘；
- *   ③ 非 quick_factual 须 `review/readiness.json` + `review.md` 终局均为 PASS；
+ *   ③ 非 quick_factual 须 `review/readiness.json` + `review.md` 终局均为 PASS（若 `review/claims.json` 在盘则 `finalRef` 须对齐）；
  *   ④ `question.md §Decisions` 须已有 HITL2 拍板记录行。
  */
 export function validatePresentGuard(input: {
@@ -449,7 +488,9 @@ export function validatePresentGuard(input: {
   const paths = extractPresentPaths(input.args, input.cwd)
   if (paths.length === 0) return null
 
-  const targets = paths.filter(p => finalPathOfWithin(p, input.cwd) !== null || /(?:^|\/)(?:drt_[\w.-]+\/|final\.md$|final\/)/i.test(p))
+  const targets = paths.filter(
+    p => resolveFinalWithinCwd(p, input.cwd) !== null || /(?:^|\/)(?:drt_[\w.-]+\/|final\.md$|final\/)/i.test(p),
+  )
   if (targets.length === 0) return null
 
   if (targets.some(p => /(?:^|\/)final\.md$/i.test(p))) {
@@ -458,16 +499,16 @@ export function validatePresentGuard(input: {
 
   const byBundle = new Map<string, { finalVersions: number[]; readerVersions: number[] }>()
   for (const p of targets) {
-    const normFinal = finalPathOfWithin(p, input.cwd)
+    const resolved = resolveFinalWithinCwd(p, input.cwd)
     // 交付副本必须落在当前工作区内的 drt_<slug>/final 族；绝对外部/../symlink 逃逸一律拒收。
-    if (normFinal === null || input.cwd === undefined) {
+    if (resolved === null) {
       return '[guard:present-prereq] 交付副本必须在当前研究工作区内且属于 drt_<slug>/final 族（绝对外部路径、../ 与 symlink 逃逸均不接受）。'
     }
-    const canonicalRel = bundleDirOf(normFinal)
+    const canonicalRel = bundleDirOf(resolved.normFinal)
     if (canonicalRel === null) {
       return '[guard:present-prereq] 交付副本必须在当前研究工作区内且属于 drt_<slug>/final 族。'
     }
-    const bundleAbs = resolve(input.cwd, canonicalRel).replaceAll('\\', '/')
+    const bundleAbs = resolve(resolved.baseDir, canonicalRel).replaceAll('\\', '/')
     const key = bundleAbs
     let entry = byBundle.get(key)
     if (entry === undefined) {
@@ -483,9 +524,6 @@ export function validatePresentGuard(input: {
   }
 
   for (const [bundleAbs, entry] of byBundle.entries()) {
-    if (bundleAbs === '<unresolved>') {
-      return '[guard:present-prereq] 无法定位在盘的 drt_<slug> bundle 目录；请确认交付副本路径处于当前研究工作区 bundle 内。'
-    }
     if (entry.finalVersions.length === 0) {
       return '[guard:present-prereq] 研究交付 present 必须包含不可变副本 final/vN.md（如 drt_<slug>/final/v1.md）。'
     }

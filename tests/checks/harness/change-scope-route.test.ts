@@ -130,16 +130,30 @@ test('change-scope-route: 空暂存区或未知路径回退仍保有完整 BASE_
   assert.ok(vendorFixPlan.testPatterns.includes('tests/run/harness/vendor-artifacts.spec.ts'))
 })
 
-test('change-scope-route: tests/vendor/** 不进 spec 车道（平面不同：它跑根 tsconfig，由 test:vendor 拥有）', () => {
-  const plan = planOf(['tests/vendor/loader-composition.vendor.spec.ts'])
-  assert.equal(
-    plan.testPatterns.some(p => p.startsWith('tests/vendor/')),
-    false,
-    'vendor 源面件被排进 spec 车道——该车道用 pack client tsconfig，会把 Cordis/Loader 解析成另一份而必红',
+test('change-scope-route: staged tests/vendor/** 与 subdomain 生产源码精准路由入 pre-commit（Issue 1）', () => {
+  const plan = planOf(['tests/vendor/bundle-composition.vendor.spec.ts'])
+  assert.ok(
+    plan.testPatterns.includes('tests/vendor/bundle-composition.vendor.spec.ts'),
+    'vitest.config.ts 已共享 tsconfigPaths，staged tests/vendor/** 必须进 pre-commit 实跑',
   )
-  // 对照：同批的普通 spec 仍照常入选（排除面不能顺手把别的测试也吞掉）
   const mixed = planOf(['tests/run/harness/replay-request.spec.ts', 'tests/vendor/export-shape.vendor.spec.ts'])
-  assert.ok(mixed.testPatterns.includes('tests/run/harness/replay-request.spec.ts'), '普通 spec 被误排除')
+  assert.ok(mixed.testPatterns.includes('tests/run/harness/replay-request.spec.ts'), '普通 spec 不被影响')
+  assert.ok(mixed.testPatterns.includes('tests/vendor/export-shape.vendor.spec.ts'), 'vendor spec 同步入列')
+
+  const guardsPlan = planOf(['packages/deep-research-pack/src/guards/policy.ts'])
+  assert.ok(guardsPlan.testPatterns.includes('tests/pack/guards/*.spec.{mjs,ts,tsx}'))
+  assert.ok(guardsPlan.testPatterns.includes('tests/run/gates/verdict-audit.spec.ts'))
+  assert.ok(guardsPlan.testPatterns.includes('tests/vendor/patch-targets-parity.vendor.spec.ts'))
+  assert.ok(guardsPlan.testPatterns.includes('tests/pack/contract/host-tool-pipeline.spec.ts'))
+
+  const gatesPlan = planOf(['checks/lib/gates/verdict-audit-core.ts'])
+  assert.ok(gatesPlan.testPatterns.includes('tests/run/gates/*.spec.{mjs,ts,tsx}'))
+
+  const channelPlan = planOf(['checks/lib/channel/run-driver-core.ts'])
+  assert.ok(channelPlan.testPatterns.includes('tests/run/channel/*.spec.{mjs,ts,tsx}'))
+
+  const presetPlan = planOf(['packages/deep-research-pack/presets/lead.patch.yml'])
+  assert.ok(presetPlan.testPatterns.includes('tests/vendor/*.vendor.spec.{mjs,ts}'))
 })
 
 test('EXP-003 change-scope-route: notes/** 带齐 note-owner 与 note-seal；pack scripts/** 路由 tests/pack/scripts/*.spec.mjs', () => {
@@ -269,7 +283,7 @@ test('change-scope-route: 过渡期 existingFiles 含 .ts/.tsx 时自动解析�
   assert.ok(docPlan.testPatterns.includes('tests/checks/repo/docs-consistency.test.ts'))
   const mixed = planOf(['tests/pack/doctor.spec.ts', 'tests/vendor/export-shape.vendor.spec.ts'], { existingFiles: existing })
   assert.ok(mixed.testPatterns.includes('tests/pack/doctor.spec.ts'))
-  assert.equal(mixed.testPatterns.some(p => p.startsWith('tests/vendor/')), false)
+  assert.ok(mixed.testPatterns.includes('tests/vendor/export-shape.vendor.spec.ts'))
 })
 
 test('change-scope-route: 改非 TS 脚本/停血清单路由 language-discipline；改 tests/** 或基线路由 no-unknown-casts 与 pack-lint；改 src/** 路由 export-jsdoc', () => {

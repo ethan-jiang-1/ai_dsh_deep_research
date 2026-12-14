@@ -115,7 +115,7 @@ test('Chromium 缓存根可被 PLAYWRIGHT_BROWSERS_PATH 覆盖（离线机的唯
 test('盘面对账：④ 行的 tgz 名 = 真实 package.json 版本拼出的 _dist 文件名', () => {
   const pkgPath = join(ROOT, 'packages', 'deep-research-pack', 'package.json')
   const parsed: unknown = JSON.parse(readFileSync(pkgPath, 'utf8'))
-  const version = parsed !== null && typeof parsed === 'object' ? Reflect.get(parsed, 'version') : undefined
+  const version: unknown = parsed !== null && typeof parsed === 'object' ? Reflect.get(parsed, 'version') : undefined
   assert.equal(typeof version, 'string', '包清单缺 version——install 行无法派生 tgz 名')
   const expected = `_dist/dsh-deep-research-pack-${String(version)}.tgz`
   const onDisk = existsSync(join(ROOT, expected))

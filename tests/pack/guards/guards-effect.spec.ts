@@ -1310,3 +1310,106 @@ test('BUG-791 BUG-792：~/ 展开与 symlink/.. 逐段物理解析命中受保�
     else process.env.HOME = origHome
   }
 })
+
+test('guards：symlink 工作区合法绝对终稿放行、claims.finalRef 失配与损坏阻断、bash/pwsh 沙箱升级阻断、归档/废弃前缀守卫', async () => {
+  const base = mkdtempSync(join(tmpdir(), 'present-sym-claims-'))
+  try {
+    const realWs = join(base, 'real-ws')
+    const linkWs = join(base, 'link-ws')
+    const outer = join(base, 'outer')
+    mkdirSync(realWs, { recursive: true })
+    mkdirSync(outer, { recursive: true })
+    symlinkSync(realWs, linkWs)
+
+    const bundle = seedValidBundle(realWs, 'drt_demo')
+    writeFileSync(join(bundle, 'final', 'v2.md'), '# Final v2\n')
+    writeFileSync(join(bundle, 'final', 'readable-v2.md'), '# Readable v2\n')
+    seedValidBundle(outer, 'drt_outer', { quickFactual: true })
+    symlinkSync(join(outer, 'drt_outer'), join(realWs, 'alias-outer'))
+
+    const hSym = await createRuntimeHarness(linkWs)
+    try {
+      const lead = hSym.makeAgent('a-sym-lead', { preset: 'lead' })
+      // symlink cwd（类 macOS /var -> /private/var）下的工作区内绝对路径必须放行
+      const okAbs = await hSym.runTool('present', {
+        files: [
+          { path: join(linkWs, 'drt_demo', 'final', 'readable-v1.md') },
+          { path: join(linkWs, 'drt_demo', 'final', 'v1.md') },
+        ],
+      }, lead)
+      assert.equal(okAbs.isError, false, `symlink cwd 内合法绝对终稿不得误拒: ${String(okAbs.error?.message)}`)
+
+      // 同 cwd 下指向工作区外的 symlink 逃逸仍须被拦
+      const outerEsc = await hSym.runTool('present', { files: [{ path: 'alias-outer/final/v1.md' }] }, lead)
+      assert.equal(outerEsc.isError, true, 'symlink cwd 内外部 alias-outer 仍须被拦')
+    } finally {
+      await hSym.ctx.fiber.dispose()
+    }
+
+    const hClaims = await createRuntimeHarness(realWs)
+    try {
+      const lead = hClaims.makeAgent('a-claims-lead', { preset: 'lead' })
+      const critic = hClaims.makeAgent('a-claims-critic', { preset: 'critic' })
+      const editor = hClaims.makeAgent('a-claims-editor', { preset: 'method-editor' })
+
+      // review/claims.json finalRef=1 不可放行 final/v2.md
+      writeFileSync(join(bundle, 'review', 'claims.json'), JSON.stringify({
+        version: 2,
+        finalRef: 1,
+        claims: [{ id: 'C1', text: 'x', critical: true, topics: ['T1'], evidence: ['evidence/e1.md'], urls: [] }],
+      }))
+      const staleV2 = await hClaims.runTool('present', {
+        files: [
+          { path: 'drt_demo/final/readable-v2.md' },
+          { path: 'drt_demo/final/v2.md' },
+        ],
+      }, lead)
+      assert.equal(staleV2.isError, true, 'claims.json finalRef=1 时不得放行 v2')
+      assert.match(staleV2.error?.message ?? '', /finalRef=v1.*v2/)
+
+      // 损坏的 review/claims.json 同样阻断
+      writeFileSync(join(bundle, 'review', 'claims.json'), '{bad json')
+      const badClaims = await hClaims.runTool('present', {
+        files: [
+          { path: 'drt_demo/final/readable-v2.md' },
+          { path: 'drt_demo/final/v2.md' },
+        ],
+      }, lead)
+      assert.equal(badClaims.isError, true, '损坏的 claims.json 须阻断 present')
+
+      // 更新 claims.finalRef=2 后放行 v2
+      writeFileSync(join(bundle, 'review', 'claims.json'), JSON.stringify({
+        version: 2,
+        finalRef: 2,
+        claims: [{ id: 'C1', text: 'x', critical: true, topics: ['T1'], evidence: ['evidence/e1.md'], urls: [] }],
+      }))
+      const okV2 = await hClaims.runTool('present', {
+        files: [
+          { path: 'drt_demo/final/readable-v2.md' },
+          { path: 'drt_demo/final/v2.md' },
+        ],
+      }, lead)
+      assert.equal(okV2.isError, false, String(okV2.error?.message))
+
+      // bash / pwsh sandbox_permissions 单调阻断
+      for (const tool of ['bash', 'pwsh'] as const) {
+        const esc = await hClaims.runTool(tool, { command: 'ls', sandbox_permissions: 'danger-full-access' }, lead)
+        assert.equal(esc.isError, true, `${tool} sandbox_permissions 必须阻断`)
+        assert.match(esc.error?.message ?? '', /\[guard:no-sandbox-escalation\]/)
+      }
+
+      // archive/ 与 _abandoned/ 前缀下的 Critic 白名单与 Method Editor 只读守卫
+      assert.equal(isCriticRestrictedTarget('archive/drt_demo/final.md', realWs), true)
+      assert.equal(isCriticRestrictedTarget('_abandoned/drt_demo/notes.md', realWs), true)
+      assert.equal(isCriticRestrictedTarget('archive/drt_demo/review.md', realWs), false)
+      assert.equal(isCriticRestrictedTarget('_abandoned/drt_demo/review.md', realWs), false)
+      assert.equal(isMethodEditorRestrictedTarget('_abandoned/drt_demo/notes.md', realWs), true)
+      assert.equal((await hClaims.runTool('write', { file_path: '_abandoned/drt_demo/notes.md', content: 'x' }, critic)).isError, true)
+      assert.equal((await hClaims.runTool('write', { file_path: '_abandoned/drt_demo/notes.md', content: 'x' }, editor)).isError, true)
+    } finally {
+      await hClaims.ctx.fiber.dispose()
+    }
+  } finally {
+    rmSync(base, { recursive: true, force: true })
+  }
+})

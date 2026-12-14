@@ -4,8 +4,8 @@
 
 ## 分域（2026-10-20 用户指令：目录映射源代码）
 
-`pnpm test` 聚合两条 keyless 车道：`tests/**/*.spec.{ts,tsx}`（进程内 spec）+ `tests/checks/*/*.test.ts`（门禁自身）。
-`fixtures/` 与 `_tmp/` 不在两条发现面内；新测试按**被测面**入域，不放在 `tests/` 顶层：
+`pnpm test` 单进程聚合三条 keyless 面：`tests/**/*.spec.{ts,tsx}`（进程内 spec）+ `tests/checks/*/*.test.ts`（门禁自身）+ `tests/vendor/*.vendor.spec.ts`（vendor 源契约）。
+`fixtures/` 与 `_tmp/` 不在三条发现面内；新测试按**被测面**入域，不放在 `tests/` 顶层：
 
 | 目录 | 映射的源代码/面 | 放什么 |
 |---|---|---|
@@ -14,7 +14,7 @@
 | `pack/` | pack 结构、preset、导出与部署 | `content/` `startup/` `defaults/` `fetch-fallback/` = 同名 surface；`scripts/` = pack 脚本；`contract/` = 包级产品合同（subject 只涉及本包）；presets/export/deploy 形状 |
 | `contracts/` | **产品级合同**：断言同时钉 ≥2 个面（pack × run bundle × vendor/DSH 惯例 × 方法映射） | `*.spec.ts` 平铺；与 `pack/contract/`（只涉及本包）二选一，判据看断言对象不看 import |
 | `checks/` | **门禁自身**与测试基础设施 | `<owner>/*.test.ts`；owner 与 `checks/lib/<owner>/` 同名（`analyze/` `channel/` `harness/` `repo/` `shared/` `test-infra/`）；根层零平铺；`pnpm test:checks` 只收这一层 |
-| `vendor/` | vendor **源码**契约（组合层 Loader、设置 schema） | 不在默认 glob；跑 `pnpm test:vendor`（根 tsconfig 源映射，fresh clone 无 vendor 构建可跑） |
+| `vendor/` | vendor **源码**契约（组合层 Loader、设置 schema） | 已含在 `pnpm test` 单进程聚合中（也可单跑 `pnpm test:vendor`；根 tsconfig 源映射，fresh clone 无 vendor 构建可跑） |
 | `fixtures/` | 构造样本与冻结录制语料 | 测试/smoke 消费；taxonomy = [fixtures/README](fixtures/README.md) |
 
 - **命名与归域**：域内文件名 = 被测模块名 + `.spec.ts`（如 `run/shared/run-state.spec.ts` ↔ `checks/lib/shared/run-state.ts`）；checks 用 `<owner>/<check>.test.ts`。

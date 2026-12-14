@@ -94,7 +94,7 @@
 
 | 面 | 什么时候跑 | 命令 |
 |---|---|---|
-| L0 结构 | 每次收尾必跑；实施期随手 | `pnpm verify` + `pnpm test`（= `test:spec` + `test:checks`；正本 = `package.json`；fresh clone 首次先 source，见下） |
+| L0 结构 | 每次收尾必跑；实施期随手 | `pnpm verify` + `pnpm test`（=`test:spec`+`test:checks`+`test:vendor` 单进程；正本=`package.json`；fresh clone 首次先 source，见下） |
 | L1 挂载 | preset 内容/结构改动（其完成定义） | `source tools/env.sh && DSH_SMOKE_REAL=1 node checks/smoke/preset.e2e.ts`（源码域，keyless；未 source 自拒）；安装域加 `--profile <p> --no-patch` |
 | L2 安装 | 包结构/release 相关改动 | `source tools/env.sh && node checks/smoke/release.entry.ts`（pack→干净 profile→plugin add→安装域冒烟；无模型调用，安装验收使用 `--install-only`，默认 doctor 仍检查凭据；未 source 自拒） |
 | L2 冷启动 | 独立环境/bootstrap 改动 | `source tools/env.sh && node checks/smoke/cold-start.entry.ts`（独立 home/profile/端口/state；MCP 关闭；DSH 0.2.2 内置原生 Agent Teams） |
@@ -145,7 +145,7 @@
 | 层 | 何时 | 跑什么 | 量级 |
 |---|---|---|---|
 | 日常 commit | 每次 commit（pre-commit hook） | `git diff --cached --check` + `tools/test/pre-commit-scope.ts` 按暂存改动面路由 `verify.ts --only` 与 `tools/test/run-silent.ts`（`executed_tests > 0` / `skipped == 0`）；`PRE_COMMIT_FULL=1` 可强制全量 | `<15s`（日常窄路由） |
-| Push CI | 每次 push / PR（`.github/workflows/ci.yml`） | 全量 `pnpm verify` + `pnpm lint` + `pnpm test` + `pnpm test:vendor` + `pnpm typecheck` + `pnpm lint:type-aware` + `release.entry --install-only`（L2 安装，keyless） | 分钟级 |
+| Push CI | 每次 push / PR（`.github/workflows/ci.yml`） | 全量 `pnpm verify` + `pnpm lint` + `pnpm test`（含 spec + checks + vendor）+ `pnpm typecheck` + `pnpm lint:type-aware` + `release.entry --install-only`（L2 安装，keyless） | 分钟级 |
 | 日常改门禁 | 动了 `checks/verify/gates/**`、`context.ts`、`gates-cases.ts` | `node checks/smoke/gates.e2e.ts --gate=<改的门禁>`（只跑该门禁的案例；`--case` 可再收窄） | 十几秒 |
 | 发布 / nightly | 发布候选、nightly CI | 全量门禁自测 + 干净室入口（pack.e2e / cold-start / lifecycle / release）+ `release-check` | 分钟级，可接受 |
 
@@ -171,7 +171,7 @@ bash tools/build/bootstrap.sh --check          # 独立环境前置预检（不�
 bash tools/build/bootstrap.sh                  # 同上，缺件时执行 submodule/install/vendor 构建（幂等）
 bash tools/build/vendor-build.sh              # vendor 树构建（换 pin 后必做：--clean 清陈旧产物；tsc host/client + typert 产物 + client bundle + host 半补建 + 前端壳重建——0.1.7 起启动依赖构建产物）
 pnpm verify                           # L0 结构门禁（keyless，收尾必跑）
-pnpm test                             # L0 keyless 聚合 = test:spec + test:checks（layering ④ 钉形状）
+pnpm test                             # L0 keyless 聚合 = spec + checks + vendor（单进程；layering ④ 钉形状）
 pnpm test:spec                        # 进程内 spec（tests/{run,cockpit,pack,contracts}/**/*.spec.{ts,tsx}）
 pnpm test:checks                      # 门禁自身（tests/checks/*/*.test.ts）
 pnpm test:e2e                         # 真进程车道（registry lane=e2e，默认 tier=ci；--all 带 dev-only）
@@ -183,7 +183,7 @@ node checks/smoke/gates.e2e.ts --gate=<改的门禁>    # 门禁自测（keyless
 node tools/record/render-overlay.ts            # 生成物：从 pack 渲染 tools/record/research.overlay.yml（改 pack 后必跑，且**必须先于 L1**）
 ```
 
-> **入口成本口径（2026-12-09 实测）**：`pnpm` 在本仓（`pnpm-workspace.yaml` 挂了 `vendor/dsh` 数百个 workspace 包）每次调用附 ≈5 秒起价（`pnpm --version` 自身 5–8 秒），`pnpm test` 还内嵌三层——本机直调 verify 5 秒 / `pnpm verify` 10 秒，两段 vitest 直调 25–44 秒 / `pnpm test` 62 秒。**分工：`pnpm` = CI 口径（与 `.github/workflows/ci.yml` 逐字一致）；日常收尾 = 直调**（`node checks/verify/verify.ts` / `node_modules/.bin/vitest run --project spec|checks`；`pre-commit` 早已直调）。两套口径必须同步改，不许让文档只教慢的那一套（决定与基线 = [日常验证入口成本口径 Note](../../notes/implemented/testing/2026-12-09-daily-entry-cost-caliber.md)）。
+> **入口成本口径（2026-12-14 实测）**：`pnpm` 在本仓（`pnpm-workspace.yaml` 挂了 `vendor/dsh` 数百个 workspace 包）每次调用附 ≈5 秒起价（`pnpm --version` 自身 5–8 秒）。**分工：`pnpm` = CI 口径（与 `.github/workflows/ci.yml` 逐字一致）；日常收尾 = 直调**（`node checks/verify/verify.ts` / `node_modules/.bin/vitest run --project spec --project checks --project vendor`；`pre-commit` 早已直调）。两套口径必须同步改，不许让文档只教慢的那一套（决定与基线 = [日常验证入口成本口径 Note](../../notes/implemented/testing/2026-12-09-daily-entry-cost-caliber.md)）。
 
 > 门禁预算余量 = [doc-budgets 5% 余量 Note](../../notes/implemented/process/2026-12-12-doc-budget-margin.md)；doc-budgets 只防常驻入口膨胀。
 

@@ -779,6 +779,10 @@ test('BUG-171 协议版本链：v3 逐份校验 v1/v2；v1={} / 缺 v1 → 红',
     { version: 2, present: true, value: baseProtocol({ version: 2 }) },
   ] })
   assert.ok(has(missing, 'protocol-snapshot'), '缺 v1 必须红')
+  const missingV2 = evaluateBundle({ ...base, snapshots: [
+    { version: 1, present: true, value: baseProtocol() },
+  ] })
+  assert.ok(has(missingV2, 'protocol-snapshot'), 'v3 缺上一版 v2 快照同样必须红')
   const good = evaluateBundle({ ...base, snapshots: [
     { version: 1, present: true, value: baseProtocol() },
     { version: 2, present: true, value: baseProtocol({ version: 2 }) },

@@ -8,7 +8,7 @@
 | 命令 | 档位 / 前置 | 做什么 |
 |---|---|---|
 | `pnpm verify` | keyless（首次先 `source tools/env.sh` 激活 hooks） | 运行全量 L0 结构门禁（`node checks/verify/verify.ts`；支持 `--only=<gate>`） |
-| `pnpm test` | keyless（默认回归） | 聚合跑 `pnpm test:spec && pnpm test:checks`（pre-commit 与 CI keyless 必跑） |
+| `pnpm test` | keyless（默认回归） | 单进程聚合跑 `vitest run --project spec --project checks --project vendor`（pre-commit 与 CI keyless 必跑） |
 | `pnpm test:spec` | keyless（进程内） | 通过 Vitest `--project spec` 跑 `tests/{run,cockpit,pack,contracts}/**/*.spec.{ts,tsx}` 行为与契约 spec |
 | `pnpm test:checks` | keyless（进程内） | 通过 Vitest `--project checks` 跑 `tests/checks/*/*.test.ts` 门禁自身与仓库守卫测试 |
 | `pnpm test:silent` | keyless（进程内） | 跑静默背压测试包装（`tools/test/run-silent.ts`：绿灯单行汇总、失败倾倒完整日志并写盘、强判 `executed_tests > 0` 且 `skipped == 0`） |

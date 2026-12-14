@@ -372,11 +372,11 @@ test('验证者调过 multiedit → verifier-wrote（与 pack WRITE_TOOLS 单一
   assert.ok((result.problems as readonly AuditProblem[]).some(problem => problem.code === 'verifier-wrote'), JSON.stringify(result.problems))
 })
 
-test('验证者调过 write/edit/apply_patch/bash → verifier-wrote', () => {
-  const result = auditClaimVerdicts(fixture({ toolNames: ['read', 'write'] }))
-  assert.ok(codes(result).includes('verifier-wrote'))
-  const apResult = auditClaimVerdicts(fixture({ toolNames: ['read', 'apply_patch'] }))
-  assert.ok(codes(apResult).includes('verifier-wrote'))
+test('验证者调过 write/edit/apply_patch/bash/pwsh → verifier-wrote', () => {
+  for (const tool of ['write', 'edit', 'apply_patch', 'bash', 'pwsh']) {
+    const result = auditClaimVerdicts(fixture({ toolNames: ['read', tool] }))
+    assert.ok(codes(result).includes('verifier-wrote'), `tool=${tool} 必须命中 verifier-wrote`)
+  }
 })
 
 test('裁决正文不是 child 原文 → not-verbatim', () => {

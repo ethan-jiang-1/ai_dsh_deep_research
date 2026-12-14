@@ -113,6 +113,7 @@ function readPackageScripts(): {
   readonly test?: unknown
   readonly 'test:spec'?: unknown
   readonly 'test:checks'?: unknown
+  readonly 'test:vendor'?: unknown
   readonly 'test:coverage'?: unknown
 } {
   const pkg: unknown = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'))
@@ -123,15 +124,17 @@ function readPackageScripts(): {
     test: 'test' in scripts ? scripts.test : undefined,
     'test:spec': 'test:spec' in scripts ? scripts['test:spec'] : undefined,
     'test:checks': 'test:checks' in scripts ? scripts['test:checks'] : undefined,
+    'test:vendor': 'test:vendor' in scripts ? scripts['test:vendor'] : undefined,
     'test:coverage': 'test:coverage' in scripts ? scripts['test:coverage'] : undefined,
   }
 }
 
-test('④ test 命令钉：spec/checks 两条发现面 + aggregate 形状，改宽/改坏即红', () => {
+test('④ test 命令钉：spec/checks/vendor 三项目单进程聚合 + 独立项目入口，改宽/改坏即红', () => {
   const scripts = readPackageScripts()
-  assert.equal(scripts.test, 'pnpm test:spec && pnpm test:checks', 'pnpm test 必须聚合 spec + checks——慢车道不进默认回归')
+  assert.equal(scripts.test, 'vitest run --project spec --project checks --project vendor', 'pnpm test 必须单进程聚合 spec + checks + vendor——慢车道（e2e/entry）不进默认回归')
   assert.equal(scripts['test:spec'], 'vitest run --project spec', 'pnpm test:spec 必须走 Vitest spec 项目')
   assert.equal(scripts['test:checks'], 'vitest run --project checks', 'pnpm test:checks 必须走 Vitest checks 项目')
+  assert.equal(scripts['test:vendor'], 'vitest run --project vendor', 'pnpm test:vendor 必须走 Vitest vendor 项目')
 })
 
 test('④b test:coverage 与 Vitest V8 覆盖面一致（只改一条即红）', () => {

@@ -79,7 +79,7 @@ export function packVersionOf(root: string): string | null {
   try {
     const parsed: unknown = JSON.parse(readFileSync(p, 'utf8'))
     if (parsed === null || typeof parsed !== 'object') return null
-    const version = Reflect.get(parsed, 'version')
+    const version: unknown = Reflect.get(parsed, 'version')
     return typeof version === 'string' && version !== '' ? version : null
   } catch {
     /* @silent-catch: 包清单缺失/畸形 = install 行无法定位 tgz，落到 missing 行点名而不是抛栈 */

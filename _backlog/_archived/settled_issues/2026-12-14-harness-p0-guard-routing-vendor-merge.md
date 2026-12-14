@@ -1,22 +1,22 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-14
 ---
 
 # 推敲：现行 HEAD 交付守卫止血、pre-commit 路由修补与 test:vendor 合流（Issue 1）
 
-> 立卡：2026-12-14 ｜ 状态：待落地 ｜ 类型：Task ｜ 结论倾向：现在做（2026-12-14 用户授权并设定 Goal 自主推进） ｜ 可关闭：否
-> 去向：implemented — `notes/implemented/testing/2026-12-14-harness-p0-guard-routing-vendor-merge.md`（交付与卡关闭同变更；技术验收与四层证明：agent）
+> 立卡：2026-12-14 ｜ 状态：已结（2026-12-14 交付验证全绿；去向 implemented — [Note](../../../notes/implemented/testing/2026-12-14-harness-p0-guard-routing-vendor-merge.md)） ｜ 类型：Task ｜ 结论倾向：现在做 ｜ 可关闭：是
+> 去向：implemented — [Note](../../../notes/implemented/testing/2026-12-14-harness-p0-guard-routing-vendor-merge.md)（交付与卡关闭同变更；技术验收与四层证明：agent）
 
-**问题与期望结果：** 2026-12-14 实证实验与复审（[研究蓝图](../research/single-agent-harness-borrowing/2026-12-14-empirical-experiments-and-landing-plan.md)）在现行 `HEAD` 确认三处高杠杆 P0 漏洞：① `validatePresentGuard` 在 `cwd` 经 symlink 进入（macOS `/var -> /private/var` 等）时用词法 `cwd` 比对物理绝对路径导致误杀合法交付，且当 `review/claims.json` 为旧 `finalRef: 1` + `readiness.json` `PASS` 时直接放行未重审 `final/v2.md`；② `change-scope-route.ts` 互斥分支与缺漏路由把 `186/375`（`49.6%`）测试文件架空于 `pre-commit` 之外，而 `tests/vendor/`（8 文件仅 ~1.2s Vitest）被排除在 `pnpm test` 之外；③ Exp 1 内存变异抓出 `verdict-audit.spec.ts:375` 标题写测 `bash` 实未传参等 7 处实测存活变异体及 `guards/policy.ts:486` 死分支。期望一次性止血 `HEAD` 交付守卫、修复子域路由并合并单进程 `test:vendor`，同时消灭全部 7 个实测逃逸变异体。
-**当前情况：** 前置调研 [single-agent-harness-borrowing](../research/single-agent-harness-borrowing/README.md) 已完成 6 组只读实证并经两轮对抗复审消雷（B5/M3/M5/M6 已吸收）；版本锚已预升至 `0.4.17`（未打 tag）。
+**问题与期望结果：** 2026-12-14 实证实验与复审（[研究蓝图](../../research/single-agent-harness-borrowing/2026-12-14-empirical-experiments-and-landing-plan.md)）在现行 `HEAD` 确认三处高杠杆 P0 漏洞：① `validatePresentGuard` 在 `cwd` 经 symlink 进入（macOS `/var -> /private/var` 等）时用词法 `cwd` 比对物理绝对路径导致误杀合法交付，且当 `review/claims.json` 为旧 `finalRef: 1` + `readiness.json` `PASS` 时直接放行未重审 `final/v2.md`；② `change-scope-route.ts` 互斥分支与缺漏路由把 `186/375`（`49.6%`）测试文件架空于 `pre-commit` 之外，而 `tests/vendor/`（8 文件仅 ~1.2s Vitest）被排除在 `pnpm test` 之外；③ Exp 1 内存变异抓出 `verdict-audit.spec.ts:375` 标题写测 `bash` 实未传参等 7 处实测存活变异体及 `guards/policy.ts:486` 死分支。期望一次性止血 `HEAD` 交付守卫、修复子域路由并合并单进程 `test:vendor`，同时消灭全部 7 个实测逃逸变异体。
+**当前情况：** 前置调研 [single-agent-harness-borrowing](../../research/single-agent-harness-borrowing/README.md) 已完成 6 组只读实证并经两轮对抗复审消雷（B5/M3/M5/M6 已吸收）；版本锚已预升至 `0.4.17`（未打 tag）。
 **未决问题：** 无设计阻塞项；须按先红后绿严格留证后交付。
 **下一步：** 先立红（复现 2 处 `validatePresentGuard` 漏洞与 7 处存活断言），随后按 `## 方案与取舍` 垂直落地并连同 owning Note 归档结案。
 
 ## 已知与未决
 
 - **历史 ADR 与否决边界核对：**
-  - 已核对 [docs/testing.md](../../docs/testing.md)、[docs/guides/dev-loop.md](../../docs/guides/dev-loop.md)、[2026-12-13-ci-gate-harness-sweep Note](../../notes/implemented/process/2026-12-13-ci-gate-harness-sweep.md)、[2026-12-09-daily-entry-cost-caliber Note](../../notes/implemented/testing/2026-12-09-daily-entry-cost-caliber.md)、[2026-12-13-run-gate-total-boundary-single-source Note](../../notes/implemented/bug-fix/2026-12-13-run-gate-total-boundary-single-source.md) 与 [2026-12-09-gate-entry-exit-scale Note](../../notes/implemented/testing/2026-12-09-gate-entry-exit-scale.md)。
+  - 已核对 [docs/testing.md](../../../docs/testing.md)、[docs/guides/dev-loop.md](../../../docs/guides/dev-loop.md)、[2026-12-13-ci-gate-harness-sweep Note](../../../notes/implemented/process/2026-12-13-ci-gate-harness-sweep.md)、[2026-12-09-daily-entry-cost-caliber Note](../../../notes/implemented/testing/2026-12-09-daily-entry-cost-caliber.md)、[2026-12-13-run-gate-total-boundary-single-source Note](../../../notes/implemented/bug-fix/2026-12-13-run-gate-total-boundary-single-source.md) 与 [2026-12-09-gate-entry-exit-scale Note](../../../notes/implemented/testing/2026-12-09-gate-entry-exit-scale.md)。
   - `B5` 约束：`src/lib/run/final-target.ts` 进浏览器打包，严禁引入 `node:fs`/`node:path`；`review/readiness.json` `DECLARATION_KEYS` 严格封闭，禁止破坏其 Schema。
   - `M5/M6` 约束：`tests/checks/test-infra/layering.test.ts:132` 显式断言 `scripts.test`；`run-silent.ts` 当前用 `pnpm exec vitest` 带 5–8s 起壳税；`ci.yml` 仍有单独 `pnpm test:vendor` step；`.vitest` 单进程跑三 project 可直接消除 `pnpm` 嵌套税。
 
@@ -58,3 +58,5 @@ opened: 2026-12-14
 ## 关闭条件
 
 A1–A5 全绿 + 全部先红后绿实证入 Note + 本卡翻 `已结` 与 Note 同变更归档进 `_backlog/_archived/settled_issues/`。
+
+> 归档：2026-12-14

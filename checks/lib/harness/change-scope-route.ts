@@ -163,10 +163,24 @@ export function routePreCommitScope(
   let hasPack = false
   let hasPackClient = false
   let hasPackContent = false
+  let hasPackWorkers = false
   let hasPackCode = false
   let hasPackGuards = false
+  let hasPackLib = false
+  let hasPackLibRunGates = false
+  let hasPackLibEvents = false
+  let hasPackLibShared = false
+  let hasPackVendor = false
   let hasPackSrc = false
   let hasChecksOrTools = false
+  let hasGatesLib = false
+  let hasChannelCode = false
+  let hasAnalyzeCode = false
+  let hasProbeCode = false
+  let hasHarnessLib = false
+  let hasSharedLib = false
+  let hasTestInfraLib = false
+  let hasIsolationEnv = false
   let hasCiWorkflow = false
   let hasLintConfig = false
   let hasRootConfig = false
@@ -229,15 +243,54 @@ export function routePreCommitScope(
     if (f.startsWith('packages/deep-research-pack/')) {
       hasPack = true
       if (f.startsWith('packages/deep-research-pack/src/')) hasPackSrc = true
+      if (
+        f === 'packages/deep-research-pack/package.json'
+        || f === 'packages/deep-research-pack/cordis.patch.yml'
+        || f.startsWith('packages/deep-research-pack/presets/')
+        || f.startsWith('packages/deep-research-pack/workers/')
+        || f === 'packages/deep-research-pack/src/index.ts'
+        || f.startsWith('packages/deep-research-pack/src/host/')
+      ) {
+        hasPackVendor = true
+      }
       if (f === 'packages/deep-research-pack/package.json') hasExportJsdoc = true
       if (f.startsWith('packages/deep-research-pack/src/client/')) hasPackClient = true
-      else if (f.startsWith('packages/deep-research-pack/src/guards/')) hasPackGuards = true
-      else if (f.startsWith('packages/deep-research-pack/presets/') || f.startsWith('packages/deep-research-pack/content/')) hasPackContent = true
-      else hasPackCode = true
+      if (f.startsWith('packages/deep-research-pack/src/guards/')) hasPackGuards = true
+      if (f.startsWith('packages/deep-research-pack/presets/') || f.startsWith('packages/deep-research-pack/content/')) {
+        hasPackContent = true
+      }
+      if (f.startsWith('packages/deep-research-pack/workers/')) hasPackWorkers = true
+      if (f.startsWith('packages/deep-research-pack/src/lib/')) hasPackLib = true
+      if (
+        f.startsWith('packages/deep-research-pack/src/lib/run/')
+        || f.startsWith('packages/deep-research-pack/src/lib/review/')
+        || f.startsWith('packages/deep-research-pack/src/lib/plan/')
+        || f.startsWith('packages/deep-research-pack/src/lib/events/')
+      ) {
+        hasPackLibRunGates = true
+      }
+      if (f.startsWith('packages/deep-research-pack/src/lib/events/')) hasPackLibEvents = true
+      if (f.startsWith('packages/deep-research-pack/src/lib/shared/')) hasPackLibShared = true
+      if (
+        !f.startsWith('packages/deep-research-pack/src/client/')
+        && !f.startsWith('packages/deep-research-pack/src/guards/')
+        && !f.startsWith('packages/deep-research-pack/presets/')
+        && !f.startsWith('packages/deep-research-pack/content/')
+      ) {
+        hasPackCode = true
+      }
     }
     if (f.startsWith('checks/lib/repo/export-jsdoc')) hasExportJsdoc = true
     if (f.startsWith('checks/') || f.startsWith('tools/') || f.startsWith('probes/')) {
       hasChecksOrTools = true
+      if (f.startsWith('checks/lib/gates/')) hasGatesLib = true
+      if (f.startsWith('checks/lib/channel/') || f.startsWith('tools/channel/')) hasChannelCode = true
+      if (f.startsWith('checks/lib/analyze/') || f.startsWith('probes/analyze/')) hasAnalyzeCode = true
+      if (f.startsWith('checks/lib/probes/') || f.startsWith('probes/behavior/')) hasProbeCode = true
+      if (f.startsWith('checks/lib/harness/')) hasHarnessLib = true
+      if (f.startsWith('checks/lib/shared/')) hasSharedLib = true
+      if (f.startsWith('checks/lib/test-infra/')) hasTestInfraLib = true
+      if (f.startsWith('checks/verify/') || f === 'tools/env.sh' || f.startsWith('tools/hooks/')) hasIsolationEnv = true
     }
     if (f.startsWith('.github/workflows/') || f.startsWith('.github/actions/')) {
       hasCiWorkflow = true
@@ -263,9 +316,9 @@ export function routePreCommitScope(
     }
     if (f.startsWith('tests/') && /\.(?:spec\.(?:mjs|ts|tsx)|test\.(?:mjs|ts))$/.test(f)) {
       hasTests = true
-      // tests/vendor/** 跑在**根 tsconfig**（vendor 源面），spec 车道用 pack client tsconfig 会把
-      // Cordis/Loader 解析成另一份而必红——它们由 `pnpm test:vendor` 与 CI keyless job 拥有。
-      if (!f.startsWith('tests/vendor/') && !HEAVY_TYPECHECKER_TESTS.has(f) && (!existing || existing.has(f))) {
+      // vitest.config.ts 已让 spec/checks/vendor 共享 resolve.tsconfigPaths，staged tests/vendor/** 直接入列 pre-commit 跑真源契约；
+      // 仅跳过 HEAVY_TYPECHECKER_TESTS（几十秒级全仓 checkJs 扫描留给 Push CI）。
+      if (!HEAVY_TYPECHECKER_TESTS.has(f) && (!existing || existing.has(f))) {
         tests.add(f)
       }
     }
@@ -334,8 +387,38 @@ export function routePreCommitScope(
       tests.add(pickTest('tests/contracts/methodology-mapping.spec', existing))
     }
     if (hasPackGuards) {
-      tests.add('tests/pack/contract/*.spec.{mjs,ts,tsx}')
       tests.add('tests/pack/guards/*.spec.{mjs,ts,tsx}')
+      tests.add(pickTest('tests/pack/contract/host-tool-pipeline.spec', existing))
+      tests.add(pickTest('tests/pack/contract/subagent-team-orchestration.spec', existing))
+      tests.add(pickTest('tests/pack/contract/permission-surface.spec', existing))
+      tests.add(pickTest('tests/run/gates/verdict-audit.spec', existing))
+      tests.add(pickTest('tests/run/gates/readiness-declaration.spec', existing))
+      tests.add(pickTest('tests/run/gates/final-target.spec', existing))
+      tests.add(pickTest('tests/vendor/patch-targets-parity.vendor.spec', existing))
+      const pathParityVendor = 'tests/vendor/path-parity.vendor.spec.ts'
+      if (existing ? existing.has(pathParityVendor) : existsSync(join(ROOT, pathParityVendor))) {
+        tests.add(pathParityVendor)
+      }
+    }
+    if (hasPackWorkers) {
+      tests.add('tests/pack/contract/*.spec.{mjs,ts,tsx}')
+      tests.add('tests/pack/content/*.spec.{mjs,ts,tsx}')
+    }
+    if (hasPackVendor) {
+      tests.add('tests/vendor/*.vendor.spec.{mjs,ts}')
+    }
+    if (hasPackLib) {
+      tests.add('tests/cockpit/lib/**/*.spec.{mjs,ts,tsx}')
+      tests.add('tests/contracts/*.spec.{mjs,ts,tsx}')
+    }
+    if (hasPackLibRunGates) {
+      tests.add('tests/run/gates/*.spec.{mjs,ts,tsx}')
+    }
+    if (hasPackLibEvents) {
+      tests.add('tests/run/channel/*.spec.{mjs,ts,tsx}')
+    }
+    if (hasPackLibShared) {
+      tests.add('tests/run/shared/*.spec.{mjs,ts,tsx}')
     }
     if (hasPackSrc) {
       tests.add(pickTest('tests/checks/repo/semantic-guardrails.test', existing))
@@ -363,6 +446,35 @@ export function routePreCommitScope(
     tests.add(pickTest('tests/checks/shared/runtime-layout.test', existing))
     tests.add(pickTest('tests/checks/repo/language-discipline.test', existing))
     tests.add(pickTest('tests/checks/repo/no-unknown-casts.test', existing))
+    if (hasGatesLib) {
+      tests.add('tests/run/gates/*.spec.{mjs,ts,tsx}')
+      tests.add('tests/contracts/*.spec.{mjs,ts,tsx}')
+    }
+    if (hasChannelCode) {
+      tests.add('tests/run/channel/*.spec.{mjs,ts,tsx}')
+      tests.add('tests/checks/channel/*.test.{mjs,ts}')
+    }
+    if (hasAnalyzeCode) {
+      tests.add('tests/run/analyze/*.spec.{mjs,ts,tsx}')
+      tests.add('tests/checks/analyze/*.test.{mjs,ts}')
+    }
+    if (hasProbeCode) {
+      tests.add('tests/run/probes/*.spec.{mjs,ts,tsx}')
+    }
+    if (hasHarnessLib) {
+      tests.add('tests/run/harness/*.spec.{mjs,ts,tsx}')
+      tests.add('tests/checks/harness/*.test.{mjs,ts}')
+    }
+    if (hasSharedLib) {
+      tests.add('tests/run/shared/*.spec.{mjs,ts,tsx}')
+      tests.add('tests/checks/shared/*.test.{mjs,ts}')
+    }
+    if (hasTestInfraLib) {
+      tests.add('tests/checks/test-infra/*.test.{mjs,ts}')
+    }
+    if (hasIsolationEnv) {
+      tests.add(pickTest('tests/checks/repo/isolation-preload.test', existing))
+    }
   }
   if (hasCiWorkflow) {
     gates.add('call-surface')

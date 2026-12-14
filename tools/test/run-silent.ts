@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // run-silent.ts — 测试输出背压包装（绿灯单行汇总、失败全量倾倒 + 日志落盘、0 用例/skipped 强判红）。
-// 消费 checks/lib/test-infra/run-silent-core.ts；支持默认全量（test:spec + test:checks）与按文件列表窄跑。
+// 消费 checks/lib/test-infra/run-silent-core.ts；支持默认全量（spec + checks + vendor）与按文件列表窄跑。
 
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { evaluateSilentRun } from '../../checks/lib/test-infra/run-silent-core.ts'
@@ -12,7 +12,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const LOG_DIR = join(ROOT, 'runtime', 'smoke-workspace')
 const LAST_LOG = join(LOG_DIR, 'run-silent.last.log')
 
-type OnlyMode = 'all' | 'spec' | 'checks' | 'files'
+type OnlyMode = 'all' | 'spec' | 'checks' | 'vendor' | 'files'
 
 interface SilentArgs {
   label: string
@@ -26,7 +26,7 @@ function parseArgs(argv: string[]): SilentArgs {
   let label = 'pnpm test'
   let namePattern: string | null = null
   let logFile = LAST_LOG
-  let onlyMode: OnlyMode = 'all' // 'all' | 'spec' | 'checks' | 'files'
+  let onlyMode: OnlyMode = 'all' // 'all' | 'spec' | 'checks' | 'vendor' | 'files'
   const files: string[] = []
 
   for (let i = 0; i < argv.length; i++) {
@@ -37,6 +37,7 @@ function parseArgs(argv: string[]): SilentArgs {
     const next: string | null = raw === undefined || raw === '' ? null : raw
     if (a === '--spec') onlyMode = 'spec'
     else if (a === '--checks') onlyMode = 'checks'
+    else if (a === '--vendor') onlyMode = 'vendor'
     else if (a.startsWith('--label=')) label = a.slice('--label='.length)
     else if (a === '--label' && next !== null) { label = next; i += 1 }
     else if (a.startsWith('--test-name-pattern=')) namePattern = a.slice('--test-name-pattern='.length)
@@ -55,21 +56,16 @@ function parseArgs(argv: string[]): SilentArgs {
   return { label, namePattern, logFile, onlyMode, files }
 }
 
-function runVitest({ files, project, namePattern }: { files: string[], project: string | undefined, namePattern: string | null }) {
-  const args = ['exec', 'vitest', 'run']
-  if (project) args.push('--project', project)
-  if (namePattern) args.push('-t', namePattern)
-  args.push(...files)
-  return spawnSync('pnpm', args, {
-    cwd: ROOT,
-    env: { ...process.env, NO_COLOR: '1' },
-    encoding: 'utf8',
-    maxBuffer: 64 * 1024 * 1024,
-  })
-}
-
-function runPnpmStep(script: string) {
-  return spawnSync('pnpm', [script], {
+function runVitest({ files, projects, namePattern }: { files: string[], projects: readonly string[] | undefined, namePattern: string | null }) {
+  const localVitest = join(ROOT, 'node_modules', '.bin', 'vitest')
+  const useLocalBin = existsSync(localVitest)
+  const vitestArgs = ['run']
+  for (const project of projects ?? []) vitestArgs.push('--project', project)
+  if (namePattern) vitestArgs.push('-t', namePattern)
+  vitestArgs.push(...files)
+  const command = useLocalBin ? localVitest : 'pnpm'
+  const args = useLocalBin ? vitestArgs : ['exec', 'vitest', ...vitestArgs]
+  return spawnSync(command, args, {
     cwd: ROOT,
     env: { ...process.env, NO_COLOR: '1' },
     encoding: 'utf8',
@@ -89,23 +85,20 @@ function main() {
       console.error('run-silent: 未传入测试文件路径')
       process.exit(2)
     }
-    const r = runVitest({ files: args.files, project: undefined, namePattern: args.namePattern })
+    const r = runVitest({ files: args.files, projects: undefined, namePattern: args.namePattern })
     chunks.push(r.stdout || '', r.stderr || '')
     if ((r.status ?? 1) !== 0) finalExit = r.status ?? 1
   } else {
-    const steps = args.onlyMode === 'spec' ? ['test:spec'] : args.onlyMode === 'checks' ? ['test:checks'] : ['test:spec', 'test:checks']
-    for (const step of steps) {
-      if (args.namePattern) {
-        const project = step === 'test:spec' ? 'spec' : 'checks'
-        const r = runVitest({ files: [], project, namePattern: args.namePattern })
-        chunks.push(r.stdout || '', r.stderr || '')
-        if ((r.status ?? 1) !== 0) { finalExit = r.status ?? 1; break }
-      } else {
-        const r = runPnpmStep(step)
-        chunks.push(r.stdout || '', r.stderr || '')
-        if ((r.status ?? 1) !== 0) { finalExit = r.status ?? 1; break }
-      }
-    }
+    const projects = args.onlyMode === 'spec'
+      ? ['spec']
+      : args.onlyMode === 'checks'
+        ? ['checks']
+        : args.onlyMode === 'vendor'
+          ? ['vendor']
+          : ['spec', 'checks', 'vendor']
+    const r = runVitest({ files: [], projects, namePattern: args.namePattern })
+    chunks.push(r.stdout || '', r.stderr || '')
+    if ((r.status ?? 1) !== 0) finalExit = r.status ?? 1
   }
 
   const output = chunks.join('\n')

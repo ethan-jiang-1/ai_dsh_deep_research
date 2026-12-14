@@ -53,7 +53,7 @@
 - 投影类脚本（`run-dashboard.ts`）只读 canonical 会话日志与 bundle 文件，但会写抛弃型 HTML 投影；
   HTML 永不入库、永不手改。
 - **命名即层**（DSH 后缀选层；新增检查先命名）：`tests/**/*.spec.{ts,tsx}` = 进程内 keyless（`pnpm test:spec`）、
-  `tests/checks/*/*.test.ts` = 门禁（`pnpm test:checks`）、`checks/smoke/*.e2e.ts` = 真进程（`pnpm test:e2e`）、
+  `tests/checks/*/*.test.ts` = 门禁（`pnpm test:checks`）、`tests/vendor/*.vendor.spec.ts` = vendor 源契约（`pnpm test` 单进程含）、`checks/smoke/*.e2e.ts` = 真进程（`pnpm test:e2e`）、
   `*.entry.ts` = 真浏览器/profile/tarball（`pnpm test:entry`）、`*.support.ts` = 支援件不进车道；`*-probe` = 探针
   （`probes/`，guides/probe-playbook.md）、`*-gate`/`*-audit`/`*-scan` = run 门；`checks/lib/`、`tests/fixtures/` 在 glob 外由 consumer 消费。
   独立真模型档 = closed set：要求凭据（`requireCredentials`）的 `checks/` 与 `probes/` 入口必须恰为名单
