@@ -737,6 +737,17 @@ export function methodLibraryEntryOf({
   return Object.keys(fields).length > 0 ? { name, fields } : null
 }
 
+/** 明文 method.fields 的四字段归一；非对象/缺席 = null（错误文案由调用方按分支给）。 */
+function normalizedLibraryFieldsOf(value: unknown): Record<string, string> | null {
+  if (!isRecord(value)) return null
+  const normalized: Record<string, string> = {}
+  for (const key of ['source', 'verify', 'report', 'limit'] as const) {
+    const field = value[key]
+    if (typeof field === 'string' && field.trim() !== '') normalized[key] = field.trim()
+  }
+  return normalized
+}
+
 export function checkMethodLibrary(
   protocol: ProtocolDoc,
   entry: MethodLibraryEntry | null | undefined,
@@ -772,14 +783,9 @@ export function checkMethodLibrary(
     }
     // BUG-806：有哈希时若同时带明文 method.fields，仍需与库条目四字段一致——哈希真不代表明文未被篡改。
     if (method.fields !== undefined) {
-      const protoFields = method.fields
-      if (!isRecord(protoFields)) {
+      const normalizedProto = normalizedLibraryFieldsOf(method.fields)
+      if (normalizedProto === null) {
         return [red('method-library', `method.fields 必须是对象（library=${method.library_name}；BUG-806）`)]
-      }
-      const normalizedProto: Record<string, string> = {}
-      for (const key of ['source', 'verify', 'report', 'limit'] as const) {
-        const val = protoFields[key]
-        if (typeof val === 'string' && val.trim() !== '') normalizedProto[key] = val.trim()
       }
       if (libraryFieldsSha(normalizedProto) !== actual) {
         return [red('method-library', `method.fields 与工作区方法库「${method.library_name}」不一致（携带哈希时明文仍须一致；BUG-806）`)]
@@ -788,14 +794,9 @@ export function checkMethodLibrary(
     return []
   }
   // Goal A 口径：kind='library' 且 library_fields_sha256=null 时，直接比对 protocol.method.fields 与方法库条目四字段（BUG-786）。
-  const protoFields = method.fields
-  if (!isRecord(protoFields)) {
+  const normalizedProto = normalizedLibraryFieldsOf(method.fields)
+  if (normalizedProto === null) {
     return [red('method-library', `method.kind=library 且 sha256=null 时缺 method.fields（library=${method.library_name}；BUG-786）`)]
-  }
-  const normalizedProto: Record<string, string> = {}
-  for (const key of ['source', 'verify', 'report', 'limit'] as const) {
-    const val = protoFields[key]
-    if (typeof val === 'string' && val.trim() !== '') normalizedProto[key] = val.trim()
   }
   const actualSha = libraryFieldsSha(entry.fields)
   const protoSha = libraryFieldsSha(normalizedProto)

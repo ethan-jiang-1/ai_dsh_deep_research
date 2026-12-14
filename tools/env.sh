@@ -62,11 +62,10 @@ dsh() {
 echo "tools/env.sh: DSH_HOME=${DSH_HOME}（数据面隔离）"
 echo "tools/env.sh: dsh → 本仓 vendor/dsh 钉 tag 源码基线（机制权威；日用全局版用 command dsh）"
 
-# ③ 提交面：pre-commit 钩子（tools/hooks/pre-commit：verify+tests 红灯拦 commit——收尾纪律
-#    "必跑"的机器化，教训实证见 notes/implemented/2026-09-24-agent-friendly-polish.md）。
+# ③ 提交面：pre-commit / pre-push 钩子（commit = verify+tests 红灯拦提交；push = 增量 typecheck）。
 #    git config 幂等；hooksPath 相对路径按仓库顶层解析。
 if git -C "${_repo_root}" config core.hooksPath tools/hooks 2>/dev/null; then
-  echo "tools/env.sh: core.hooksPath=tools/hooks（pre-commit 门禁生效：红灯 commit 被拦）"
+  echo "tools/env.sh: core.hooksPath=tools/hooks（pre-commit/pre-push 门禁生效）"
 else
-  echo "tools/env.sh: ⚠ 无法设置 core.hooksPath——pre-commit 门禁未生效，收尾须按 guides/dev-loop.md §4 手跑 verify+tests" >&2
+  echo "tools/env.sh: ⚠ 无法设置 core.hooksPath——钩子门禁未生效，收尾须按 guides/dev-loop.md §4 手跑 verify+tests" >&2
 fi

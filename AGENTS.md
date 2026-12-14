@@ -15,7 +15,7 @@ DSH Deep Research 插件：唯一自写包 [`packages/deep-research-pack`](packa
 3. **按改动面选验证与收尾**：[docs/testing.md](docs/testing.md)（L0–L4 五面与三环四账五关）· [docs/guides/dev-loop.md](docs/guides/dev-loop.md)（任务型路由表、门禁分层与收尾五件；持久决定需显式评审才在 [notes/proposed/](notes/proposed/) 建立 RFC）。
 
 **工作流速览**：`_backlog` 推敲 → 定性（`待落地` 不是授权；`修复就绪` = P1/P2 修复授权，P0/触面走等人拍板）→ 落地（[dev-loop.md](docs/guides/dev-loop.md)）→ 机械不跳 + 按风险对抗自审（[reviewing-a-delivery](.agents/skills/reviewing-a-delivery/SKILL.md)）→ 归档与载体同变更。
-日常 commit 链 = `pnpm verify` + `pnpm test`；改门禁只跑 `gates.e2e --gate=<name>`；bug 翻 `修复落地/已修` 须同变更写 `json fix-evidence`（规则 = [_backlog/AGENTS.md](_backlog/AGENTS.md)）。
+日常 commit 链 = `pnpm verify` + `pnpm test`；push 前由 `pre-push` 自动跑增量 `pnpm typecheck`（CI 仍拥有全量面）；改门禁只跑 `gates.e2e --gate=<name>`；bug 翻 `修复落地/已修` 须同变更写 `json fix-evidence`（规则 = [_backlog/AGENTS.md](_backlog/AGENTS.md)）。
 
 ## 布局
 
@@ -29,7 +29,7 @@ DSH Deep Research 插件：唯一自写包 [`packages/deep-research-pack`](packa
 | [`.agents/skills/`](.agents/skills/) | 仓级开发技能（换 pin / 加角色 / 写门禁 / 跑 run / 改轨道 / 交付自审 / 用探针 / 复现故障），命中 description 先读 `SKILL.md` 全文 |
 | [`checks/`](checks/AGENTS.md) | **judge** 裁决面：`verify/`、`smoke/`（`*.e2e.ts` / `*.entry.ts`）、`run-gates/`、`release/`（`release-check`）；非面支撑 = `lib/`、`test/`、配置 JSON（索引 = [checks/README.md](checks/README.md)） |
 | [`probes/`](probes/README.md) | **show** 证据面：`behavior/`、`browser/`、`analyze/` 与 `stream/` 预载仪器（索引 = [`probes/INDEX.generated.md`](probes/INDEX.generated.md)，指南 = [probe-playbook.md](docs/guides/probe-playbook.md)） |
-| [`tools/`](tools/README.md) | **operate** 运维面：`channel/`、`build/`、`record/`、`release/`、`clean/`、`hooks/`（`pre-commit` = judge 例外）与 `env.sh` |
+| [`tools/`](tools/README.md) | **operate** 运维面：`channel/`、`build/`、`record/`、`release/`、`clean/`、`hooks/`（`pre-commit` / `pre-push` = judge 例外）与 `env.sh` |
 | [`tests/`](tests/AGENTS.md) | **oracle** 回归层（keyless Vitest 4：`*.spec.{ts,tsx}` + `tests/checks/*/*.test.ts`；layering 五件套守卫；索引 = [`tests/INDEX.generated.md`](tests/INDEX.generated.md)） |
 | [`snapshots/`](snapshots/README.md) | 场景证据层：录制会话与 `snapshot.json`（消费 = `snapshot-replay.entry`） |
 | `research-workspace/` | dev 工作区实例（角色会话 cwd；用户工作区 = 任意目录；gitignored 整树占位，不入库——边界 = [git-boundary.md](docs/contracts/git-boundary.md)）：`method-library.md`、`drt_<slug>/`、`archive/`、`_abandoned/`、`drafts/` |
@@ -42,10 +42,11 @@ DSH Deep Research 插件：唯一自写包 [`packages/deep-research-pack`](packa
 
 | 场景 | 命令 | 口径与前置 |
 |---|---|---|
-| Fresh clone 首跑 | `nvm use && git submodule update --init vendor/dsh && pnpm install && source tools/env.sh` | 切 Node `>=24.9.0`（`.nvmrc`）+ 装依赖 + 隔离 `DSH_HOME` + 激活 `pre-commit`（`hooks-active` 前置；口径 = guides/dev-loop.md §2） |
+| Fresh clone 首跑 | `nvm use && git submodule update --init vendor/dsh && pnpm install && source tools/env.sh` | 切 Node `>=24.9.0`（`.nvmrc`）+ 装依赖 + 隔离 `DSH_HOME` + 激活 `pre-commit` / `pre-push`（`hooks-active` 前置；口径 = guides/dev-loop.md §2） |
 | 构建 vendor 产物 | `bash tools/build/vendor-build.sh` | L1 / L2 / `pnpm typecheck` / `pnpm dsh` / run 通道前置（L0 不需要；换 pin 加 `--clean`） |
+| 安装真浏览器前置 | `pnpm run browser:install` | 首次/换机跑 `client-load`/`product-boot` 前；与 harness 同源的 Playwright CLI，装 Chromium（缺浏览器 = exit 2） |
 | L0 结构与回归 | `source tools/env.sh && pnpm verify && pnpm test` | keyless，每次收尾必跑（首次须先 `source tools/env.sh`；`test` = `spec + checks + vendor` 单进程；`docs:gen` / `docs:check` 刷新参考生成物） |
-| 类型与静态检查 | `pnpm typecheck && pnpm lint:type-aware && pnpm lint && pnpm release:check` | `typecheck`（只读查跑 `pnpm typecheck:noemit`）与 `lint:type-aware` 需 vendor 产物（CI `typecheck` job 同口径）；`lint` = 极速档别名；`release:check` 验版本/tag 一致性 |
+| 类型与静态检查 | `pnpm typecheck && pnpm lint:type-aware && pnpm lint && pnpm dup && pnpm release:check` | `typecheck`（只读查跑 `pnpm typecheck:noemit`）与 `lint:type-aware` 需 vendor 产物（CI `typecheck` job 同口径）；`lint` = 极速档别名；`dup` = 零克隆门槛；`release:check` 验版本/tag 一致性 |
 | 启动研究 run 通道 | `node tools/channel/run-driver.ts up` | 自 `source`；固定次序 profile → `plugin add` → `dsh --profile` → 工作区；勿手起 `dsh`（操作 = [run-ops.md](docs/guides/run-ops.md)） |
 
 **意图鉴别**：「启动/起一下/给我看看这个插件」= 上表那一行（本仓研究通道，一条命令出 URL，host 漂移自愈），不是 harness 的插件装卸面（`plugin_manager` / Cordis 插件技能管的是当前 profile 的插件条）；加载细节 = [running-a-research-run](.agents/skills/running-a-research-run/SKILL.md) §1。

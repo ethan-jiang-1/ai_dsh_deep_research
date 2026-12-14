@@ -19,7 +19,7 @@ pnpm verify && pnpm test
 - `nvm use` 按根目录 [`.nvmrc`](../../.nvmrc) 对齐 `engines.node >= 24.9.0`（缺席或版本过低时 `bootstrap.sh` 与 `doctor` 会直接拦截）。
 
 - `pnpm install` 以 `link:vendor/dsh/...` 解析工作区依赖（受 `vendor-links` 门禁校验）。
-- `source tools/env.sh` 幂等完成三件事：① 将 `DSH_HOME` 指向 `runtime/harness-home`（数据面隔离，不动日用 `~/.dsh`）；② 拦截裸 `dsh` 指向本仓 `vendor/dsh` 源码（代码面隔离）；③ 激活 `tools/hooks/pre-commit`（`hooks-active` 门禁校验）。
+- `source tools/env.sh` 幂等完成三件事：① 将 `DSH_HOME` 指向 `runtime/harness-home`（数据面隔离，不动日用 `~/.dsh`）；② 拦截裸 `dsh` 指向本仓 `vendor/dsh` 源码（代码面隔离）；③ 激活 `tools/hooks/pre-commit` / `pre-push`（`hooks-active` 门禁校验）。
 - **一键预检**：`bash tools/build/bootstrap.sh --check` 检查 Node/pnpm/git、submodule、依赖、vendor 与本包构建产物、`node-addon-require-builtin` 原生插件、env 与凭据状态；不带 `--check` 时幂等补齐缺件。注意 `bootstrap.sh --check` 检查的是**源码开发态就绪度**（profile 由 `run-driver.ts up` 首次装配），而 `dsh-deep-research-doctor` 检查的是**已装配 profile** 的完整性（源码态验证可运行 `node packages/deep-research-pack/scripts/doctor.mjs --home runtime/harness-home --install-anchor vendor/dsh`）。
 
 ## 2. 构建 vendor 与插件包产物（L1 / L2 / `pnpm typecheck` / `pnpm dsh` / run 通道前置）
@@ -38,7 +38,7 @@ pnpm typecheck && pnpm lint               # 验证全仓严格 TS 类型与极�
 
 ## 3. 配置模型凭据与启动研究通道（按需）
 
-L0 / L1（`preset.e2e`）/ L2（`release.entry`、`lifecycle.entry`、`product-boot.entry`）均无需模型凭据；L2 浏览器档（`client-load`/`product-boot`）另需 Chromium：首次 `pnpm exec playwright install chromium`（或 `PLAYWRIGHT_BROWSERS_PATH` 指向已有缓存），缺浏览器 exit 2、不是通过；L4-lite 与真实研究 run 需要 `DEEPSEEK_API_KEY`（与 web 搜索共用同一把钥匙，见 [architecture.md §4](../architecture.md)）：
+L0 / L1（`preset.e2e`）/ L2（`release.entry`、`lifecycle.entry`、`product-boot.entry`）均无需模型凭据；L2 浏览器档（`client-load`/`product-boot`）另需 Chromium：首次 `pnpm run browser:install`（与 harness 同源的 Playwright CLI；或 `PLAYWRIGHT_BROWSERS_PATH` 指向已有缓存），缺浏览器 exit 2、不是通过；L4-lite 与真实研究 run 需要 `DEEPSEEK_API_KEY`（与 web 搜索共用同一把钥匙，见 [architecture.md §4](../architecture.md)）：
 
 1. 在 `runtime/harness-home/.credentials.yaml` 配置 `DEEPSEEK_API_KEY`（gitignored，永不提交）。
 2. 启动开发通道并验收浏览器面：

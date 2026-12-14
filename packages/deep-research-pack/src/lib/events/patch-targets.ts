@@ -37,8 +37,9 @@ function trimEndUnicode(value: string): string {
   return value.slice(0, end)
 }
 
-function unwrapPatchLines(patchText: string): readonly string[] | null {
-  let lines = trimUnicode(patchText).split(/\r?\n/u)
+/** 统一解包 heredoc 包装；返回的仍是原始行（边界检查由调用方决定）。 */
+function patchLinesOf(patchText: string): string[] {
+  const lines = trimUnicode(patchText).split(/\r?\n/u)
   const first = lines[0]
   const last = lines.at(-1)
   if (
@@ -48,8 +49,13 @@ function unwrapPatchLines(patchText: string): readonly string[] | null {
     && last.endsWith('EOF')
     && lines.length >= 4
   ) {
-    lines = lines.slice(1, -1)
+    return lines.slice(1, -1)
   }
+  return lines
+}
+
+function unwrapPatchLines(patchText: string): readonly string[] | null {
+  const lines = patchLinesOf(patchText)
   const start = lines[0]
   const end = lines.at(-1)
   if (start === undefined || end === undefined) return null
@@ -73,18 +79,7 @@ function finalizeUpdateCheck(op: MutableOp | undefined): boolean {
 
 function fallbackScanOps(patchText: string): ApplyPatchTargetOp[] {
   const ops: MutableOp[] = []
-  let lines = trimUnicode(patchText).split(/\r?\n/u)
-  const first = lines[0]
-  const last = lines.at(-1)
-  if (
-    first !== undefined
-    && last !== undefined
-    && (first === '<<EOF' || first === "<<'EOF'" || first === '<<"EOF"')
-    && last.endsWith('EOF')
-    && lines.length >= 4
-  ) {
-    lines = lines.slice(1, -1)
-  }
+  const lines = patchLinesOf(patchText)
   for (const rawLine of lines) {
     const trimmed = trimUnicode(rawLine)
     if (trimmed === '' || trimmed === BEGIN || trimmed === END) continue

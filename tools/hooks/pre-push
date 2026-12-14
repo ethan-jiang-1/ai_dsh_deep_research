@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# pre-push hook（由 tools/env.sh 配进 core.hooksPath）：
+# 采用 DSH 上游 dsh-pre-push-checks 的分层：push 前只窄跑增量仓库 typecheck；
+# 全量 tests / 构建 / L2 干净室安装由 Push CI 拥有，不在这里复制。
+# 紧急跳过用 git push --no-verify，并在交付说明里写明失败面与补跑证据。
+
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)" || { echo "pre-push: 不在 git 仓库内？" >&2; exit 1; }
+
+pnpm typecheck || {
+  echo >&2
+  echo "pre-push: pnpm typecheck 红灯——先修类型或补齐 vendor 构建前置再推。" >&2
+  echo "pre-push: CI required 全量面与本地路由 = docs/guides/dev-loop.md §2；跳过须在交付说明写明原因。" >&2
+  exit 1
+}
+
+echo "pre-push: pnpm typecheck 绿（本地类型门；全量 tests/构建/L2 归 Push CI）"

@@ -111,7 +111,7 @@ freshness). Do not pair an older tag with a newer `_dist`.
 Keyless checks (no model key, no network calls):
 
 ```sh
-source tools/env.sh   # fresh clone：激活 pre-commit；之后幂等
+source tools/env.sh   # fresh clone：激活 pre-commit / pre-push；之后幂等
 pnpm verify
 pnpm test
 ```
@@ -121,12 +121,15 @@ pnpm test
 Install/first-screen checks (real install / browser; no model calls):
 
 ```sh
+pnpm run browser:install   # first time on this machine; uses the same vendored Playwright as the harness
 node checks/smoke/lifecycle.entry.ts
 node checks/smoke/product-boot.entry.ts
 ```
 
 They need pnpm, the team-layer registry/cache, and Playwright chromium (the repo's `.pnpm` store);
-missing prerequisites exit 2, not green.
+missing prerequisites exit 2, not green. The exact push-CI inventory and local task routes live in
+[docs/guides/dev-loop.md](docs/guides/dev-loop.md); `pre-push` runs the incremental typecheck
+automatically, while the full build and clean-profile install remain CI-owned.
 
 `product-boot.entry` and the display-meta item of `lifecycle.entry` additionally need the
 `node-addon-require-builtin` native addon (`bash tools/build/bootstrap.sh` checks and rebuilds it

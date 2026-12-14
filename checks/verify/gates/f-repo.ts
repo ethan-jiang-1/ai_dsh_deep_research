@@ -471,7 +471,7 @@ export function runF() {
   const r = gitSpawn(['config', 'core.hooksPath'], 'worktree')
   const v = (r.stdout || '').trim().replace(/\/+$/, '')
   if (r.status !== 0 || !v || !v.replace(/\\/g, '/').endsWith('tools/hooks'))
-      fail(gate, `pre-commit 门禁未激活（core.hooksPath = ${v || '未设置'}）——本仓提交纪律 = 红灯拦 commit，未激活 = 裸奔；修正 = source tools/env.sh（幂等 git config core.hooksPath tools/hooks）`)
+      fail(gate, `pre-commit / pre-push 门禁未激活（core.hooksPath = ${v || '未设置'}）——本仓提交/push 纪律 = 红灯拦门，未激活 = 裸奔；修正 = source tools/env.sh（幂等 git config core.hooksPath tools/hooks）`)
 }
   // ── dev-parity（dev 通道 = 用户路径的同机制子集，差异有界且登记）──
   // 依据（用户意图 2026-11-02）：dev 只为调试而与用户安装路径不同，不能是"另一条载入路"。可机械判的

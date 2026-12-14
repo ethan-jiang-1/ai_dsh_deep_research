@@ -407,6 +407,11 @@ export function runD() {
     const hook = read('tools/hooks/pre-commit')
   if (hook === null) fail(gate, 'tools/hooks/pre-commit 缺席')
   else if (!hook.includes('git diff --cached --check')) fail(gate, 'pre-commit 缺 git diff --cached --check（暂存面空白/冲突标记检查，vendor lefthook whitespace 作业）')
+  // D9：push 前只跑增量仓库 typecheck（DSH 上游 dsh-pre-push-checks）。缺文件或把类型门删掉，
+  // 都会让「本地 verify+test 绿」再次在 CI typecheck job 前假绿——这是本轮 L1 体检已实测的缺口。
+    const prePush = read('tools/hooks/pre-push')
+  if (prePush === null) fail(gate, 'tools/hooks/pre-push 缺席——D9 本地类型门缺席（push 前不跑 typecheck）；修正 = 恢复文件并保持可执行')
+  else if (!/^\s*pnpm typecheck\b/m.test(prePush)) fail(gate, 'tools/hooks/pre-push 缺 `pnpm typecheck` 调用——push 前只跑增量仓库 typecheck（DSH 上游 dsh-pre-push-checks）；修正 = 恢复该行，不复制全量 CI')
   // dev shell 入口（*.sh + hooks 脚本）里的 `checks/*.(ts|mjs)` 字面量必须可解析。2026-11-15
   // owner 镜像重构把 vendor-artifacts / channel-cache 搬进 owner 子目录，bootstrap --check 与
   // boot-run 的 node 调用未跟：命令静默失败、bootstrap 永远误报“vendor 产物缺席”（真因 =

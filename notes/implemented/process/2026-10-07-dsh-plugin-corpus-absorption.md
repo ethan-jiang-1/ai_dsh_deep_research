@@ -75,8 +75,7 @@ discipline-map + project-map + guides/60–62 + tests·scripts·notes 三份子�
   检查的假绿灯。改为技能。
 - **全量门禁自测**（逐条 fixture）：成本收益倒挂（语料也只测八类 invalid case）。取承重抽样 +
   注入回归反证；全量版引入条件 = 出现第一条"门禁失效未被自测抓住"的实例。
-- **移植 dsh-pre-push-checks 技能**：本仓无远端 PR 流，等价物 = 收尾程序 + 任务型路由表（一代
-  已登记不适用）；其证据选择判断面已被 A 吸收。
+- **移植 dsh-pre-push-checks 技能（2026-12-14 部分更新）**：原先本仓无远端 PR 流，等价物 = 收尾程序 + 任务型路由表（其证据选择判断面已被 A 吸收）；现采用其「pre-push 只跑增量 typecheck、CI 拥有全量覆盖」的本地部分（见 [D9/D10 补口 Note](2026-12-14-handover-pre-push-and-browser-evidence.md)），PR/stack 证据选择仍不适用。
 - **六误区整体搬进 evaluation §2 负面判据**：两表判据对象不同（完成判断误区 vs 框架设计缺陷
   信号），混排稀释两表；维持分立（六误区逐条散落既有登记：D6 / L1 / tests·AGENTS / 源 1 / 不
   适用登记）。

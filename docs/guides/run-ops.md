@@ -418,7 +418,7 @@ flowchart TD
 
 | 症状 | 最小证据 | 失败时看什么 |
 |---|---|---|
-| 页面空白 / 插件横幅报错 | [client-load.entry](../../checks/smoke/client-load.entry.ts) | `runtime/smoke-workspace/client-load-*/{page.png,page.html,console.txt,meta.json}`；**最近一次 = `client-load-latest.json`** |
+| 页面空白 / 插件横幅报错 | [client-load.entry](../../checks/smoke/client-load.entry.ts) | `runtime/smoke-workspace/client-load-*/{page.png,page.html,console.txt,meta.json}`；**最近一次 = `client-load-latest.json`**（含 `commit` / `dirty`，用于把证据锚定到源提交） |
 | 页签不出现 / keyed 槽空白 | 同上 + `client-keys` 门禁 | `keys.ts` 字面量与 [client-ui §2](../contracts/client-ui.md) 登记 |
 | 状态页显示“未绑定” | [client-load.entry](../../checks/smoke/client-load.entry.ts) 绑定断言；run 通道用 `run-driver probe --require-data` | [bundle-sessions](../../probes/analyze/bundle-sessions.ts) 反查会话 id + 状态摘要 |
 | run 卡住 / HITL 不弹 | [watch-run](../../probes/analyze/watch-run.ts) + [bundle-sessions](../../probes/analyze/bundle-sessions.ts) | 挂起谓词与日志回退检测；语义 = 本页 §3 |

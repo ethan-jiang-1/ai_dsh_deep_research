@@ -94,7 +94,7 @@ fi
 
 # ④d 四底线可跑性（② 真挂载 / ③ 真浏览器 / ④ 干净室安装——前置是什么、缺什么、用哪条命令补）
 # 判定正本 = checks/lib/harness/baseline-preflight.ts（纯只读：不启服务/不联网/不写盘）。
-# 缺件是 warn 不是 FAIL：③ 缺 Chromium 属机器态（`pnpm exec playwright install chromium` 补），
+# 缺件是 warn 不是 FAIL：③ 缺 Chromium 属机器态（`pnpm run browser:install` 补），
 # 不拦 prepare；四底线本身是否真绿仍由各入口的 exit 0/1/2 说话（未跑 ≠ 通过）。
 _baselines_rc=0
 _baselines="$(node "$ROOT/checks/lib/harness/baseline-preflight.ts" 2>&1)" || _baselines_rc=$?
@@ -115,7 +115,7 @@ if [ "$MODE" = check ]; then
   fi
   _hooks_path="$(git -C "$ROOT" config --get core.hooksPath 2>/dev/null || true)"
   if [ "$_hooks_path" = "tools/hooks" ]; then
-    ok "core.hooksPath=tools/hooks（pre-commit 门禁已生效）"
+    ok "core.hooksPath=tools/hooks（pre-commit / pre-push 门禁已生效）"
   else
     would "source tools/env.sh（当前 core.hooksPath=${_hooks_path:-未设}，期望 tools/hooks）"
   fi

@@ -49,7 +49,7 @@
 | `align-ledger` | — | — | `align-ledger-na-liveness-appears`、`align-ledger-na-liveness-decorative`、`align-ledger-na-liveness-glob`、`align-ledger-na-capability-undefended` 等 |
 | `discipline-na-trigger` | — | — | `discipline-na-trigger-missing`、`discipline-na-trigger-rows-vanished` |
 | `discipline-state-vocab` | — | — | `discipline-state-vocab-out-of-domain`、`discipline-state-vocab-rows-vanished` |
-| `repo-conventions` | — | — | `repo-conventions-editorconfig-root-missing`、`repo-conventions-dev-script-path`、`repo-conventions-dev-hook-path` |
+| `repo-conventions` | — | — | `repo-conventions-editorconfig-root-missing`、`repo-conventions-dev-script-path`、`repo-conventions-dev-hook-path`、`repo-conventions-pre-push-missing` 等 |
 | `vendor-links` | — | — | `vendor-links-registry-version` |
 | `content-shape` | `checks/verify/gates/e-workspace.ts` | D40：研究内容在包内，不在工作区 | `content-shape-seed-return`、`content-shape-manual-over-budget` |
 | `dev-runtime-clean` | — | — | `dev-runtime-clean-stray`、`dev-runtime-clean-corpus-shrunk` |

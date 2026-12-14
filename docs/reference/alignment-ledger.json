@@ -293,9 +293,10 @@
       "verdict": "adapted",
       "landing": [
         ".agents/skills/",
-        "checks/verify/verify.ts"
+        "checks/verify/verify.ts",
+        "tools/hooks/pre-push"
       ],
-      "reason": "技能形式约定（frontmatter/正文结构/references 分层）落在本仓 .agents/skills/ 四技能 + dev-skill-format 门禁"
+      "reason": "技能形式约定（frontmatter/正文结构/references 分层）落在本仓 .agents/skills/ + dev-skill-format 门禁；本地 push 窄门落 tools/hooks/pre-push（2026-12-14，只跑 pnpm typecheck，全量 CI 覆盖不变）"
     },
     {
       "source": ".agents/skills/dsh-prose-standard/SKILL.md",

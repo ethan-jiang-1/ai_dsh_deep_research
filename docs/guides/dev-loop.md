@@ -102,7 +102,7 @@
 | L3 领域 | 方法论/preset 内容改动 | 映射表审查（contracts/methodology-mapping.md 对账）+ `pnpm exec vitest run tests/checks/analyze/evaluation-contract.test.ts` |
 | L4 交付 | 里程碑级 | `source tools/env.sh && node checks/smoke/l4-lite.e2e.ts`（真模型档：需 `DEEPSEEK_API_KEY`，未 source 自拒）/ 完整 run（授权范围） |
 
-**source 口径**：fresh clone 首次跑 L0 前先 `source tools/env.sh`（激活 pre-commit；此后幂等）。表中标 source 的命令必须 source；`lifecycle.entry` / `product-boot.entry` 自行设定 home、不依赖 source；`checks/run-gates/` 的 `evidence-audit` / `run-accept` 与 `probes/analyze/` 的 `plan-card-stats` / `provider-error-stats` 需要 source（见命令块注记）。
+**source 口径**：fresh clone 首次跑 L0 前先 `source tools/env.sh`（激活 pre-commit / pre-push；此后幂等）。表中标 source 的命令必须 source；`lifecycle.entry` / `product-boot.entry` 自行设定 home、不依赖 source；`checks/run-gates/` 的 `evidence-audit` / `run-accept` 与 `probes/analyze/` 的 `plan-card-stats` / `provider-error-stats` 需要 source（见命令块注记）。
 
 判据与负面判据（什么算"框架不合理"）见 [testing.md](../testing.md)——面与面不互抵。
 
@@ -144,11 +144,14 @@
 | 层 | 何时 | 跑什么 | 量级 |
 |---|---|---|---|
 | 日常 commit | 每次 commit（pre-commit hook） | `git diff --cached --check` + `tools/test/pre-commit-scope.ts` 按暂存改动面路由 `verify.ts --only` 与 `tools/test/run-silent.ts`（`executed_tests > 0` / `skipped == 0`）；`PRE_COMMIT_FULL=1` 可强制全量 | `<15s`（日常窄路由） |
-| Push CI | 每次 push / PR（`.github/workflows/ci.yml`） | 全量 `pnpm verify` + `pnpm lint` + `pnpm test`（含 spec + checks + vendor）+ `pnpm typecheck` + `pnpm lint:type-aware` + `release.entry --install-only`（L2 安装，keyless） | 分钟级 |
+| push 前 | 每次 push（pre-push hook） | 只跑增量仓库类型门 `pnpm typecheck`；全量 tests / 构建 / L2 仍归 Push CI，不复制到 hook（DSH 上游 `dsh-pre-push-checks` 的分层） | 类型检查成本 |
+| Push CI | 每次 push / PR（`.github/workflows/ci.yml`） | keyless job = `pnpm verify` + `release:check` + `docs:check` + `lint` + `test`；typecheck job = `pnpm typecheck` + `lint:type-aware` + `dup` + `build` + `verify --only=pack-deps` + `pack.e2e` + `preset.e2e` + `export-dist` + `release.entry --install-only`（L2 安装，keyless） | 分钟级 |
 | 日常改门禁 | 动了 `checks/verify/gates/**`、`context.ts`、`gates-cases.ts` | `node checks/smoke/gates.e2e.ts --gate=<改的门禁>`（只跑该门禁的案例；`--case` 可再收窄） | 十几秒 |
 | 发布 / nightly | 发布候选、nightly CI | 全量门禁自测 + 策展内存变异（`mutation.e2e`）+ 干净室入口（pack.e2e / lifecycle / release）+ `release-check` | 分钟级，可接受 |
 
 静默输出包装入口为 `pnpm test:silent`（`tools/test/run-silent.ts`）：全绿仅打印含实测 `executed_tests` 的单行摘要，失败则把完整日志写入 `runtime/smoke-workspace/run-silent.last.log` 并回显错误详情；过滤零命中（含 Node 空文件包装）或存在 `skipped` 用例时一律判红。
+
+`pre-push` 的类型门是 **D9 本地/CI 口径缺口的补口**：它把 TypeChecker 放回 push 前，pre-commit 仍保持秒级；全量构建与干净室安装继续由 Push CI 拥有。取舍与反证 = [接手体检 D9/D10 补口 Note](../../notes/implemented/process/2026-12-14-handover-pre-push-and-browser-evidence.md)。
 
 - **日常不跑发布档**：不跑全量 `gates.e2e`、不跑 `*.entry.ts`、不为一次 commit 等 CI；重档不是"更彻底的自审"，
   是证据面换档——日常证"改动面没破"，发布证"全量面仍绿"。
@@ -190,7 +193,7 @@ node tools/record/render-overlay.ts            # 生成物：从 pack 渲染 too
 source tools/env.sh                     # ⚠ 双 home + 裸 dsh 拦截（DSH_HOME=runtime/harness-home）；下列 L1/L2 必须先 source，否则脚本自拒 exit 2
 node checks/smoke/preset.e2e.ts         # L1 预检（keyless）；DSH_SMOKE_REAL=1 真挂载档（keyless：roster+逐角色建会话+skills 隔离；--profile <p> --no-patch 切安装域通道）
 cd packages/deep-research-pack && pnpm build   # pack 双半构建（tsc -b . + tsdown → lib/index.js + lib/client.js——观察面 client 面，D18）
-# 首次/换机先装 Chromium：pnpm exec playwright install chromium；已有缓存可设 PLAYWRIGHT_BROWSERS_PATH=<dir>
+# 首次/换机先装 Chromium：pnpm run browser:install（与 harness 同源的 Playwright CLI）；已有缓存可设 PLAYWRIGHT_BROWSERS_PATH=<dir>
 node --import tsx/esm checks/smoke/client-load.entry.ts    # 观察面 client 面真浏览器加载（keyless：boot web + headless chromium——插件零失败 + 页签与渐进面硬断言；渐进面断言 = 磁盘侧绑定会话的真值对账；失败留 png/html/console/meta 现场；无窗口内交付目标 = exit 2 SKIP；主机不健康 = exit 2 NOT-RUN（预检；失败时连接死亡同判，判据 = lib/host-health））
 node --import tsx/esm checks/smoke/client-load.entry.ts --seed tests/fixtures/client-load-home --port 3109   # 干净机器/CI：用种子夹具自建 home（会话 + 已交付 bundle；不依赖 dev home/凭据），CI job `client-load` 跑的就是这条
 node --import tsx/esm checks/smoke/cockpit-locale.entry.ts   # 观察面英文真实 CSS 宽度截断验证（S30 主 tab 完整可读，scrollWidth ≤ clientWidth）；en locale overlay，dev-only；先 build；exit 1（原 S1–S29 已下沉进 pnpm test 的 cockpit-truth-matrix.spec.ts）
@@ -258,7 +261,7 @@ fresh clone 一次性准备（submodule / `pnpm install` / `source tools/env.sh`
 - **双 home + 裸 `dsh` 拦截**：`source tools/env.sh` 将 `DSH_HOME` 重定向到 `runtime/harness-home/` 并拦截全局 `dsh` 指向本仓 `vendor/dsh` 源码。
 - **换 pin 后先构建**：`bash tools/build/vendor-build.sh --clean`（全流程 = [bumping-vendor-pin 技能](../../.agents/skills/bumping-vendor-pin/SKILL.md) §2/§4）。
 - **run 通道**：`node tools/channel/run-driver.ts up`（底层 = `bash tools/channel/boot-run.sh`），用法见 [run-ops.md](./run-ops.md)。
-- **提交门禁**：`source tools/env.sh` 幂等启用 `tools/hooks/pre-commit`（`set -euo pipefail` + 暂存面改动路由与静默背压——改 `packages/deep-research-pack/src/**` 自动带上 `semantic-guardrails`，红灯或 `executed_tests == 0` 即拦 commit，`PRE_COMMIT_FULL=1` 可跑全量，教训见 [agent-friendly-polish Note 教训 4](../../notes/archived/process/2026-09-24-agent-friendly-polish.md)）；应急 `--no-verify` 须在 commit message 说明跳过的面与理由。
+- **提交门禁**：`source tools/env.sh` 幂等启用 `tools/hooks/pre-commit` 与 `tools/hooks/pre-push`（commit = `set -euo pipefail` + 暂存面改动路由与静默背压——改 `packages/deep-research-pack/src/**` 自动带上 `semantic-guardrails`，红灯或 `executed_tests == 0` 即拦 commit，`PRE_COMMIT_FULL=1` 可跑全量；push 前只跑增量 `pnpm typecheck`，全量归 Push CI，教训见 [agent-friendly-polish Note 教训 4](../../notes/archived/process/2026-09-24-agent-friendly-polish.md)）；应急 `--no-verify` 须在 commit message 说明跳过的面与理由。
 
 ## 4. 收尾程序（同 diff，五件）
 
@@ -268,7 +271,7 @@ fresh clone 一次性准备（submodule / `pnpm install` / `source tools/env.sh`
 2. 若本次交付承载持久决定理由（直接落盘，或由 `proposed/` RFC 毕业改写为已交付事实），同变更写/迁 `notes/implemented/<class>/`。骨架遵循 [notes/README §文件格式](../../notes/README.md#文件格式)（`# Agent Note:` / `Status: implemented` / `## Problem` / `## Decision` / `## Alternatives considered` / `## Consequences`，按需附现在时 `## Verification`），取代与复活核销见 [notes/AGENTS](../../notes/AGENTS.md)；并非每项交付都要求 Note；
 3. `pnpm verify` + `pnpm test` 全绿（涉及面按 §2 加跑；跨面、门禁或发布锚改动按 `reviewing-a-delivery` 独立复核并反向验证「打完本版 tag 后下一轮升版是否死锁」）；
 4. 入口链探针（条目改动面含根/子树 AGENTS 或入口链时必跑，否则按节奏）——机械版：`source tools/env.sh && node probes/behavior/entry-chain-probe.ts`（真模型档；真值机械抽取 + 软断言；无凭据时退化为语义版人工）；
-5. commit（窄证据切片：只提交本条目相关改动；pre-commit 钩子自动复跑 verify+tests 拦红灯——§3）。
+5. commit（窄证据切片：只提交本条目相关改动；pre-commit 钩子自动复跑 verify+tests 拦红灯——§3）；push 前由 pre-push 自动跑增量 typecheck，全量 CI 仍是最终裁决。
 
 ## 5. 密钥
 

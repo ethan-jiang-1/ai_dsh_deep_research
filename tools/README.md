@@ -3,7 +3,7 @@
 > 维护面：**operate**（run = 起/复用进程；act = 持久改动，失败可能半途、需 converge/repair）。
 > 装：`channel/` run 通道与驱动、`build/` 环境冷启动与 vendor 构建、`record/` 录制与生成器、
 > `release/` 分发与移交、`clean/` 运行区与归档代谢清理。不装：裁决（→ `checks/`）、只读投影（→ `probes/`）。
-> 例外：`hooks/pre-commit` 是 judge；`env.sh`、私有 body 库、预载驱动、vendor 构建配置、手册源是非面。
+> 例外：`hooks/pre-commit` 与 `hooks/pre-push` 是 judge；`env.sh`、私有 body 库、预载驱动、vendor 构建配置、手册源是非面。
 > 规则 = [surface-contract](../docs/policy.md)。
 >
 > 命令与前置正本 = [guides/dev-loop.md §2](../docs/guides/dev-loop.md)（含 `source tools/env.sh` 前置说明）；run 通道用法 = [Run 指南](../docs/guides/run-ops.md)。本页 = tools/ 每个盘上入口的职责与状态（逐件一行，子组/件 全路径点名）。
@@ -18,7 +18,7 @@
 | [`release/`](release/README.md) | act | tarball/手册/市场索引导出、源码移交包 |
 | [`clean/`](clean/README.md) | act | 运行区保留期清理与归档热窗代谢清理（默认 dry-run） |
 | `test/` | 非面（管道件） | 静默测试背压包装（`run-silent`）与 `pre-commit` 暂存改动面路由（`pre-commit-scope`） |
-| [`hooks/`](hooks/README.md) | judge（例外） | pre-commit 红灯拦 commit |
+| [`hooks/`](hooks/README.md) | judge（例外） | pre-commit 红灯拦 commit；pre-push 红灯拦 push（增量 typecheck） |
 | 根级 | 非面 | `env.sh` 配置入口（sourced） |
 
 ## channel/（run 通道与驱动）
@@ -43,6 +43,7 @@
 | 件 | 职责 |
 |---|---|
 | build/bootstrap.sh | 独立环境冷启动前置（幂等）：Node/pnpm/git → submodule → install → vendor 构建 → env → 凭据/端口工具；`--check` 预检（不安装/不构建，仍会确保隔离 home 与 hooks 配置） |
+| build/install-browser.ts | 安装与 harness 同源的 Playwright Chromium：从 root `.pnpm` 中按 `playwright.ts` 的优先级找 CLI，供 `pnpm run browser:install`（`--dry-run` 可预览）；不新增依赖 |
 | build/vendor-build.sh | vendor 树构建：tsc host/client + typert 产物 + client bundle + host 半补建 + 前端壳 |
 | build/vendor-host-bundle.config.ts | host 半补建配置（逐包 tsdown，给缺 lib/index.js 的包补产物；非面管道件） |
 | build/vendor-typert-emit.ts | typert 产物生成器（非面管道件） |
@@ -84,6 +85,7 @@
 | 件 | 职责 |
 |---|---|
 | hooks/pre-commit | 提交门禁（`set -euo pipefail`）：`git diff --cached --check` + `hooks/write-boundary-check.ts` + 暂存改动面路由（`test/pre-commit-scope.ts`）跑 `--only` 门禁与静默测试（`test/run-silent.ts`；`PRE_COMMIT_FULL=1` 可强制全量）；`tools/env.sh` 幂等挂载 `core.hooksPath tools/hooks` |
+| hooks/pre-push | push 前增量类型门：只跑 `pnpm typecheck`（DSH 上游 `dsh-pre-push-checks` 分层）；全量 tests/构建/L2 留给 Push CI，不复制聚合检查；`repo-conventions` 门禁 + 注入案例把守其存在与内容 |
 | hooks/write-boundary-check.ts | `hooks/pre-commit` 的暂存区写边界检查薄壳（delegate → `checks/lib/harness/write-boundary.ts`）：拦截 `vendor/dsh/` 脏改、`notes/archived/` 冻结史改写、凭据文件及 `.claude/` / `CLAUDE.md` |
 
 ## test/（非面测试管道件）

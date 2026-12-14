@@ -18,6 +18,7 @@
 | `pnpm test:e2e` | 慢车道（真进程，经 `checks/test/run-lane.ts e2e`） | 按 `checks/smoke/registry.json` 跑 `*.e2e.ts`（默认 `ci ∪ nightly`；`--all` 含 dev-only） |
 | `pnpm test:entry` | 慢车道（真浏览器/profile/tarball） | 按 `checks/smoke/registry.json` 跑 `*.entry.ts`（支持 `--only <substr>`、`--list`） |
 | `pnpm build` | 需 vendor 构建产物 | 构建 `packages/deep-research-pack` 双半产物（`tsc -b . && tsdown` → `lib/`） |
+| `pnpm browser:install` | 需 `pnpm install`（Playwright 来自 vendor 全树安装）与网络 | 用与 harness 同源的 Playwright CLI 安装 Chromium（`tools/build/install-browser.ts`；支持 `--dry-run`） |
 | `pnpm lint` | keyless | `pnpm lint:staged` 的别名（本地/CI 同入口） |
 | `pnpm lint:staged` | keyless | 极速档 oxlint（`typeAware: false`）正本：`packages/deep-research-pack/src`、`checks`、`tools`、`probes`、`tests`，并对后四者启用 `--report-unused-disable-directives-severity=error`；CI `keyless` job 与 `pre-commit` 的 `pack-lint` 同口径 |
 | `pnpm lint:type-aware` | keyless（需 vendor 产物解析类型） | 全量严格档 oxlint（`typeAware: true` + `sonarjs`）：`packages/deep-research-pack/src`、`tests`，以及 `checks`/`tools`/`probes` 脚本面（脚本面按 R5 关闭 10 条 `@stylistic/*` 格式规则，保留全部类型感知与 `sonarjs` 判据）；CI `typecheck` job 必跑 |

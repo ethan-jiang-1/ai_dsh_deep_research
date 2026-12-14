@@ -1,6 +1,7 @@
 // playwright/chromium 定位的共享工具（本仓所有"真浏览器"检查的唯一实现）。
 // 来源：company checks/lib/harness/playwright.ts 原样引入（它也是我们 client-load.entry 机制的范本）；
-// 根 .pnpm store 有 playwright@1.63.x（vendor 全树 install 的传递产物），chromium 走 ms-playwright 缓存。
+// 根 .pnpm store 有 playwright@1.63.x（vendor 全树 install 的传递产物），chromium 走 ms-playwright 缓存；
+// 安装入口 = `pnpm run browser:install`（同源 resolver：tools/build/install-browser.ts）。
 //
 // 为什么抽出来：从 .pnpm store 里找 playwright、并在 playwright 期望的 chromium 版本缺席时
 // 回退到缓存里最新一份可执行文件——这段逻辑有真实的坑（`Executable doesn't exist` 的形态、
@@ -95,7 +96,25 @@ export function isBrowserPrerequisiteError(error: unknown): error is BrowserPrer
 }
 
 const MISSING_BROWSER_RE = /Executable doesn't exist|Please run the following command to download new browsers/i
-const CHROMIUM_INSTALL_HINT = 'Chromium 未安装：先 `pnpm exec playwright install chromium`，或设置 `PLAYWRIGHT_BROWSERS_PATH` 指向已有缓存（guides/dev-loop §2）'
+const CHROMIUM_INSTALL_HINT = 'Chromium 未安装：先 `pnpm run browser:install`（与 harness 同版本的 Playwright CLI），或设置 `PLAYWRIGHT_BROWSERS_PATH` 指向已有缓存（guides/dev-loop §2）'
+
+/**
+ * Playwright 包目录候选，按 harness 的解析优先级排序：根 node_modules → .pnpm store（版本降序）。
+ * 只保证顺序，不过滤存在性；调用方按自己的入口（index.mjs / cli.js）再判。安装脚本与 import
+ * 共用这一个单源，避免“浏览器按 A 版本装、harness 按 B 版本起”的假绿。
+ * @param root - 仓库根（含 node_modules）。
+ * @returns 候选包目录（含不存在的候选）。
+ */
+export function playwrightPackageDirs(root: string): string[] {
+  const candidates = [join(root, 'node_modules', 'playwright')]
+  const pnpmDir = join(root, 'node_modules', '.pnpm')
+  if (existsSync(pnpmDir)) {
+    for (const name of sortVersionsDesc(readdirSync(pnpmDir))) {
+      if (name.startsWith('playwright@')) candidates.push(join(pnpmDir, name, 'node_modules', 'playwright'))
+    }
+  }
+  return candidates
+}
 
 /**
  * 定位 playwright 的 chromium API：根 node_modules → .pnpm store（vendor 全树安装后存在）。
@@ -103,14 +122,8 @@ const CHROMIUM_INSTALL_HINT = 'Chromium 未安装：先 `pnpm exec playwright in
  * @returns playwright 的 `chromium` 导出。
  */
 export async function loadChromium(root: string): Promise<ChromiumLauncher<never>> {
-  const candidates = [join(root, 'node_modules/playwright/index.mjs')]
-  const pnpmDir = join(root, 'node_modules/.pnpm')
-  if (existsSync(pnpmDir)) {
-    for (const name of sortVersionsDesc(readdirSync(pnpmDir))) {
-      if (name.startsWith('playwright@')) candidates.push(join(pnpmDir, name, 'node_modules/playwright/index.mjs'))
-    }
-  }
-  for (const candidate of candidates) {
+  for (const packageDir of playwrightPackageDirs(root)) {
+    const candidate = join(packageDir, 'index.mjs')
     if (!existsSync(candidate)) continue
     const mod: unknown = await import(pathToFileURL(candidate).href)
     if (isChromiumModule(mod)) return mod.chromium

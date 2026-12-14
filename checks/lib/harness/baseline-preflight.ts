@@ -125,7 +125,7 @@ export function baselinePreflight(root: string, options: BaselinePreflightOption
     : !fileExists(PACK_LIB)
       ? 'pnpm build（构建 packages/deep-research-pack/lib）'
       : !chromium
-        ? 'pnpm exec playwright install chromium（或把 PLAYWRIGHT_BROWSERS_PATH 指向已有缓存）'
+        ? 'pnpm run browser:install（或把 PLAYWRIGHT_BROWSERS_PATH 指向已有缓存）'
         : mountRemedy
 
   // ④ 干净室安装：发布 tgz（版本对得上本包）+ 机制基线 + 隔离 home。

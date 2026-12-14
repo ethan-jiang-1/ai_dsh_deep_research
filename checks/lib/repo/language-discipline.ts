@@ -23,6 +23,7 @@ export const PERMANENT_EXCEPTIONS = new Set([
   'tools/channel/boot-run.sh',
   'tools/env.sh',
   'tools/hooks/pre-commit',
+  'tools/hooks/pre-push',
 ]);
 
 /** 已退役的两份过渡清单：盘上重现即红（防复活）。 */

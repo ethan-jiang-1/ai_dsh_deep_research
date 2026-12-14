@@ -1271,6 +1271,18 @@ export const CASES = [
     mutate: appendTo(join('tools', 'hooks', 'pre-commit'), '\nnode "$ROOT/checks/lib/__moved-probe__.mjs"\n'),
     expect: '引用不存在的 checks/lib/__moved-probe__.mjs' },
 
+  // D9（2026-12-14）：L1 接手体检实测默认提交链不含 TypeChecker，本地绿灯可在 CI typecheck job 前假绿。
+  // 守卫落在 repo-conventions（既有钩子/仓规域），两个注入分别覆盖「文件被删」与「typecheck 调用被换掉」。
+  { id: 'repo-conventions-pre-push-missing', gate: 'repo-conventions',
+    mutate: (dir: string) => { rmSync(join(dir, 'tools', 'hooks', 'pre-push')) },
+    expect: 'tools/hooks/pre-push 缺席' },
+  { id: 'repo-conventions-pre-push-typecheck-missing', gate: 'repo-conventions',
+    mutate: (dir: string) => {
+      const p = join(dir, 'tools', 'hooks', 'pre-push')
+      writeFileSync(p, readFileSync(p, 'utf8').replace('pnpm typecheck', 'true'))
+    },
+    expect: 'pre-push 缺 `pnpm typecheck` 调用' },
+
   // test-placement（BUG-191）：未知落点曾 + 重生成资产账 = 全绿（生成器把错落点吸收成
   // 「当前状态」）。注入 = 在没有位置规则命名过的 tests/cockpit/misc/ 放一个 spec；
   // 门禁必须点名「未知落点」，而不是靠 asset-ledger 的账盘漂移。

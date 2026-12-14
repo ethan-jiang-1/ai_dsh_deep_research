@@ -16,6 +16,7 @@ import {
   formatVerdict,
   type BaselineVerdict,
 } from '../../../checks/lib/harness/baseline-preflight.ts'
+import { sourceIdentityOf, type SourceIdentityGit } from '../../../checks/lib/harness/source-identity.ts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const IDS = ['static', 'mount', 'browser', 'install']
@@ -80,6 +81,44 @@ test('全齐：四行全放行（预检不得对健康树误报）', () => {
   })
   for (const row of rows) assert.equal(row.runnable, true, `${row.id} 在齐备树上被误判 blocked：${row.missing.join('、')}`)
   assert.equal(rowOf(rows, 'install').missing.length, 0)
+})
+
+test('缺 Chromium 的 remedy 指向本仓可用的同源安装入口（不是根 bin 不存在的安装命令）', () => {
+  const rows = baselinePreflight(ROOT, {
+    fileExists: () => true,
+    dshHome: '/tmp/dsh-home',
+    chromium: false,
+    vendorArtifacts: { ok: true, missing: [] },
+    packVersion: '9.9.9',
+  })
+  const browser = rowOf(rows, 'browser')
+  assert.equal(browser.runnable, false)
+  assert.match(browser.remedy, /pnpm run browser:install/, '缺浏览器的 remedy 必须指向同源浏览器安装脚本')
+})
+
+// 证据源身份纯核：git runner 注入；commit/dirty 失败显式 null，绝不伪装成旧提交或干净树。
+const okGit = (head: string, status: string): SourceIdentityGit => (args) => {
+  if (args[0] === 'rev-parse') return `${head}\n`
+  if (args[0] === 'status') return status
+  throw new Error(`unexpected git args: ${args.join(' ')}`)
+}
+
+test('source-identity：commit 取 HEAD 且 trim；dirty 按 porcelain 是否为空判定', () => {
+  assert.deepEqual(sourceIdentityOf(okGit('a'.repeat(40), '')), { commit: 'a'.repeat(40), dirty: false })
+  assert.deepEqual(
+    sourceIdentityOf(okGit('b'.repeat(40), ' M checks/smoke/client-load.entry.ts\n')),
+    { commit: 'b'.repeat(40), dirty: true },
+  )
+})
+
+test('source-identity：非 git / 空 HEAD / status 读失败都显式 null，不伪装干净或旧提交', () => {
+  assert.deepEqual(sourceIdentityOf(() => null), { commit: null, dirty: null })
+
+  const emptyHead = sourceIdentityOf(args => args[0] === 'rev-parse' ? '  \n' : 'M x\n')
+  assert.deepEqual(emptyHead, { commit: null, dirty: true })
+
+  const noStatus = sourceIdentityOf(args => args[0] === 'rev-parse' ? `${'c'.repeat(40)}\n` : null)
+  assert.deepEqual(noStatus, { commit: 'c'.repeat(40), dirty: null })
 })
 
 test('install 行的 tgz 名由 pack 版本派生（写死版本 = 换版本后假绿）', () => {

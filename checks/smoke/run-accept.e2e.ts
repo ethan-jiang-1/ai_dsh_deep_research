@@ -15,7 +15,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { scrubbedEnv } from '../lib/shared/env.ts'
-import { projectionOf } from '../lib/gates/protocol-audit-core.ts'
+import { projectionOf, type ProtocolDoc } from '../lib/gates/protocol-audit-core.ts'
 import { claimReviewFixture } from '../lib/harness/run-accept-fixture.ts'
 import { isRecord } from '../lib/shared/unknown-readers.ts'
 import { createSmokeChecks } from '../lib/harness/smoke-checks.ts'
@@ -36,6 +36,37 @@ function readJsonRecord(path: string): Record<string, unknown> {
   const value: unknown = JSON.parse(readFileSync(path, 'utf8'))
   if (!isRecord(value)) throw new TypeError(`run-accept.e2e: ${path} 顶层不是 JSON 对象`)
   return value
+}
+
+/** 本轮协议夹具的公共形状；输出长度与 Critic 归属是各场景的变量。 */
+function quickProtocolOf(min: number, max: number, critic: 'report' | 'claim'): ProtocolDoc & { schema: number } {
+  return {
+    schema: 1,
+    version: 1,
+    status: 'approved',
+    created: '2026-11-13T07:00:00+08:00',
+    approved_at: '2026-11-13T07:10:00+08:00',
+    approval_basis: 'auto',
+    method: {
+      id: '事实核查',
+      kind: 'preset',
+      library_name: null,
+      library_fields_sha256: null,
+      fields: { source: '官方页优先', verify: '逐字转写', report: '答案+依据+限制', limit: '不做领域覆盖' },
+      adjustments: [],
+    },
+    source_scope: { families: ['official'], domains: [], exclude_domains: [], recency: '12m', language: ['zh'], authority: 'primary' },
+    effort: { band: 'quick', band_v: 1, nodes_max: 6, cells_max: 2, waves_max: 5, allowed_depths: ['L0', 'L1'] },
+    output: {
+      shape: 'quick_answer',
+      sections: ['answer', 'basis', 'limits'],
+      length: { min, max, unit: 'words' },
+      format: 'md',
+      audience: '采购',
+    },
+    gates: { hitl1: 'none', hitl2: 'review', evidence_threshold: 'B', critic, claim_verification: 'on' },
+    deviations: [],
+  }
 }
 
 /** 记录字段（非对象/字段缺席 → undefined）。非 shared fieldOf：数组也按对象读、用 `key in` 判存在，shared 版排除数组。 */
@@ -235,14 +266,7 @@ try {
     const { bundle, sessions } = writeBundle('schema2', '', '# v1\n\n## answer\n\nok\n\n## basis\n\nb1\n\n## limits\n\nl1\n', '- schema: 2\n- created: 2026-11-13')
     writeSession(join(sessions, 'sess', 'session.v4.jsonl'), 'schema2', WS, join(bundle, 'final', 'v1.md'), Date.parse('2026-11-13T10:00:00+08:00'))
     // schema 在场即现行契约：protocol 审计不再按 created 日期豁免，补齐最小合规 Protocol。
-    const protocol = {
-      schema: 1, version: 1, status: 'approved', created: '2026-11-13T07:00:00+08:00', approved_at: '2026-11-13T07:10:00+08:00', approval_basis: 'auto',
-      method: { id: '事实核查', kind: 'preset', library_name: null, library_fields_sha256: null, fields: { source: '官方页优先', verify: '逐字转写', report: '答案+依据+限制', limit: '不做领域覆盖' }, adjustments: [] },
-      source_scope: { families: ['official'], domains: [], exclude_domains: [], recency: '12m', language: ['zh'], authority: 'primary' },
-      effort: { band: 'quick', band_v: 1, nodes_max: 6, cells_max: 2, waves_max: 5, allowed_depths: ['L0', 'L1'] },
-      output: { shape: 'quick_answer', sections: ['answer', 'basis', 'limits'], length: { min: 300, max: 600, unit: 'words' }, format: 'md', audience: '采购' },
-      gates: { hitl1: 'none', hitl2: 'review', evidence_threshold: 'B', critic: 'report', claim_verification: 'on' }, deviations: [],
-    }
+    const protocol = quickProtocolOf(300, 600, 'report')
     writeFileSync(join(bundle, 'protocol.json'), `${JSON.stringify(protocol, null, 2)}\n`)
     writeFileSync(join(bundle, 'question.md'), `${readFileSync(join(bundle, 'question.md'), 'utf8')}\n## 研究方法（本次实际采用）\n\n- 采用: 事实核查（自动采用）\n\n${projectionOf(protocol)}\n`)
     const result = accept(bundle, sessions)
@@ -298,14 +322,7 @@ try {
     const { bundle, sessions } = writeBundle('claims', '', '# v1\n\nclean\n', '- schema: 2\n- created: 2026-11-13', '探索性全景')
     writeSession(join(sessions, 'sess', 'session.v4.jsonl'), 'claims', WS, join(bundle, 'final', 'v1.md'), Date.parse('2026-11-13T10:00:00+08:00'))
     writeClaimFixtures(bundle, sessions)
-    const protocol = {
-      schema: 1, version: 1, status: 'approved', created: '2026-11-13T07:00:00+08:00', approved_at: '2026-11-13T07:10:00+08:00', approval_basis: 'auto',
-      method: { id: '事实核查', kind: 'preset', library_name: null, library_fields_sha256: null, fields: { source: '官方页优先', verify: '逐字转写', report: '答案+依据+限制', limit: '不做领域覆盖' }, adjustments: [] },
-      source_scope: { families: ['official'], domains: [], exclude_domains: [], recency: '12m', language: ['zh'], authority: 'primary' },
-      effort: { band: 'quick', band_v: 1, nodes_max: 6, cells_max: 2, waves_max: 5, allowed_depths: ['L0', 'L1'] },
-      output: { shape: 'quick_answer', sections: ['answer', 'basis', 'limits'], length: { min: 1, max: 1000, unit: 'words' }, format: 'md', audience: '采购' },
-      gates: { hitl1: 'none', hitl2: 'review', evidence_threshold: 'B', critic: 'claim', claim_verification: 'on' }, deviations: [],
-    }
+    const protocol = quickProtocolOf(1, 1000, 'claim')
     writeFileSync(join(bundle, 'protocol.json'), `${JSON.stringify(protocol, null, 2)}\n`)
     writeFileSync(join(bundle, 'question.md'), `${readFileSync(join(bundle, 'question.md'), 'utf8')}\n## 研究方法（本次实际采用）\n\n- 采用: 事实核查（自动采用）\n\n${projectionOf(protocol)}\n`)
     for (const file of [join(bundle, 'final.md'), join(bundle, 'final', 'v1.md')]) {
@@ -342,14 +359,7 @@ try {
   // ⑩ protocol 契约（表达层补篇 / M2）：契约日后带有效 protocol → 绿 + protocol-audit.md；
   //    同形缺 protocol → 预检红（no-protocol），不写回执。
   {
-    const quickProtocol = {
-      schema: 1, version: 1, status: 'approved', created: '2026-11-13T07:00:00+08:00', approved_at: '2026-11-13T07:10:00+08:00', approval_basis: 'auto',
-      method: { id: '事实核查', kind: 'preset', library_name: null, library_fields_sha256: null, fields: { source: '官方页优先', verify: '逐字转写', report: '答案+依据+限制', limit: '不做领域覆盖' }, adjustments: [] },
-      source_scope: { families: ['official'], domains: [], exclude_domains: [], recency: '12m', language: ['zh'], authority: 'primary' },
-      effort: { band: 'quick', band_v: 1, nodes_max: 6, cells_max: 2, waves_max: 5, allowed_depths: ['L0', 'L1'] },
-      output: { shape: 'quick_answer', sections: ['answer', 'basis', 'limits'], length: { min: 300, max: 600, unit: 'words' }, format: 'md', audience: '采购' },
-      gates: { hitl1: 'none', hitl2: 'review', evidence_threshold: 'B', critic: 'report', claim_verification: 'on' }, deviations: [],
-    }
+    const quickProtocol = quickProtocolOf(300, 600, 'report')
     const T1 = Date.parse('2026-11-13T09:00:00+08:00')
     const { bundle, sessions } = writeBundle('proto', '', '# v1\n\n## answer\n\nok\n\n## basis\n\nb1\n\n## limits\n\nl1\n', '- schema: 2\n- created: 2026-11-13', 'quick_factual')
     writeSession(join(sessions, 'sess', 'session.v4.jsonl'), 'proto', WS, join(bundle, 'final', 'v1.md'), T1)

@@ -22,7 +22,7 @@
 | 类别 | 准入准则 | 本仓正本范围 |
 |---|---|---|
 | **Class A · 运行时宿主壳** | DSH 运行时 / CLI 必须在免构建器裸 Node 或浏览器宿主环境直接加载的极薄入口 | `packages/deep-research-pack/scripts/doctor.mjs`（仅限转发 `../lib/doctor.js`，严控不超过十行）、`packages/deep-research-pack/content/waves/lens-fanout.js`（随包纯文本内容模板）、`tools/channel/dev-tab-diag/client.js`（浏览器预加载 UI 探针） |
-| **Class B · Shell / CJS 预载** | Node `--require` CJS 预加载钩子、POSIX Shell 环境变量与进程引导入口 | 四份 `.cjs`（离线策略/预载 `replay-network-offline*.cjs`、`llm-stream-tee.cjs`、`llm-socket-isolation.cjs`）与五份 `.sh`（`tools/env.sh`、`bootstrap.sh`、`vendor-build.sh`、`boot-run*.sh`）及无后缀钩子 `tools/hooks/pre-commit`；守卫按「扩展名 ∪ 无后缀 shebang」收集，闭集共 13 项 |
+| **Class B · Shell / CJS 预载** | Node `--require` CJS 预加载钩子、POSIX Shell 环境变量与进程引导入口 | 四份 `.cjs`（离线策略/预载 `replay-network-offline*.cjs`、`llm-stream-tee.cjs`、`llm-socket-isolation.cjs`）与五份 `.sh`（`tools/env.sh`、`bootstrap.sh`、`vendor-build.sh`、`boot-run*.sh`）及无后缀钩子 `tools/hooks/pre-commit`、`tools/hooks/pre-push`；守卫按「扩展名 ∪ 无后缀 shebang」收集，闭集共 14 项 |
 | **Class C · 只减不增过渡债（已核销，类别保留但零存量）** | 历史 `.mjs` 测试/维护脚本的过渡豁免；`ts-02`/`ts-03` 收口后全仓零存量，两份清单（`language-legacy-tests.json` / `language-legacy-scripts.json`）已删除，**复活任一清单或新增任一非 TS 脚本即红** | 无（`tests/**` 与 `{checks,tools,probes}/**` 均已是严格 `.ts`；新代码一律 TypeScript） |
 
 **非源码排除区**（不计入非 TS 脚本门禁，各自遵循对应冻结/隔离契约）：`vendor/`（只读子模块）、`runtime/`（本地运行态）、`packages/deep-research-pack/lib/`（构建生成物）、`tests/fixtures/vendor-artifacts/`（构建桩夹具）、`_backlog/_archived/`（历史冻结台账）。

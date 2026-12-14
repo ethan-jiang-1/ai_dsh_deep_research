@@ -14,7 +14,7 @@ Status: implemented
 |---|---|---|
 | `probes/` | show | `behavior/` `browser/` 探针（给 PASS/FAIL 但不被 hook/CI/验收消费）+ `run/` 只读取证投影 + `stream/` 预载仪器 |
 | `scripts/` | judge（+ 非面支撑） | `verify/`、`smoke/`、`run-gates/`（含 run-accept / acceptance-check）、`dist/`（release-check）；非面 = `test/` runner、`lib/`、support、配置 JSON |
-| `dev/` | operate（run + act） | run 通道与构建、`release/`（export-dist / market / export-handoff / 手册源）、`runtime-clean`；`hooks/pre-commit` 是 judge |
+| `dev/` | operate（run + act） | run 通道与构建、`release/`（export-dist / market / export-handoff / 手册源）、`runtime-clean`；`hooks/pre-commit` / `pre-push` 是 judge |
 | `tests/` | test 层（不是面） | 由 `pnpm test` 的 runner 跑，不进面计数 |
 
 - 三面：judge（裁决，被 hook/CI/验收消费）/ show（证据，红了只让人来看）/ operate（持久状态：

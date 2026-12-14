@@ -25,7 +25,7 @@ Status: implemented
   （骨架推荐名；上一轮的中间态 `probes/run/` 退役）。内部子组名本仓自定，动词纯度不许破。
 - 每个根的定位（面 + 装什么/不装什么 + 例外）写进 [guides/68](../../../docs/policy.md)
   与该根 README 首屏——共识随 handoff 携带，不依赖宿主仓对话。
-- 例外登记一次：guides/68 §5（hooks/pre-commit = judge、手册源/配置/预载驱动 = 非面、stream tee 口径差）。
+- 例外登记一次：guides/68 §5（hooks/pre-commit / pre-push = judge、手册源/配置/预载驱动 = 非面、stream tee 口径差）。
 - **tools/ 内部子组化**（根名统一后的同批整理）：`channel/`（run 通道与驱动）、`build/`（环境冷启动与
   vendor 构建）、`record/`（录制与生成器）、`release/`（分发与移交）、`clean/`（运行区清理）、
   `hooks/`（judge 例外）；`env.sh` 留根 = sourced 配置入口（非面）。逐件索引单一 home =

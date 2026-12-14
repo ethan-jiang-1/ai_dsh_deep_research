@@ -79,6 +79,7 @@
 | harness | `checks/lib/harness/session-lock-probe` | — |
 | harness | `checks/lib/harness/smoke-checks` | — |
 | harness | `checks/lib/harness/snapshot-mode` | `tests/checks/harness/snapshot-readonly.test.ts` |
+| harness | `checks/lib/harness/source-identity` | `tests/checks/harness/baseline-preflight.test.ts` |
 | harness | `checks/lib/harness/vendor-artifacts` | `tests/run/harness/vendor-artifacts.spec.ts` |
 | harness | `checks/lib/harness/viewport-geometry` | `tests/run/harness/viewport-geometry.spec.ts` |
 | harness | `checks/lib/harness/write-boundary` | `tests/checks/harness/write-boundary.test.ts` |

@@ -5,7 +5,7 @@
 //   ③ 绑定会话/状态轨/终稿宽幕精读/核查清单/ContextMeter C1；④ 未绑定负例/研究工作台/WS 断连保草稿。
 // 用法：node --import tsx/esm checks/smoke/client-load.entry.ts [--port <free>] [--session <标题>] [--seed <dir|name>]
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { cpus, freemem, loadavg } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -36,6 +36,8 @@ import type { ElementHandleLike, RequestLike, RouteWebSocketLike, SupportPage } 
 import type { SmokePage } from './client-load-seed.support.ts'
 import { argvValue } from '../lib/shared/cli-entry.ts'
 import { errorMessageOf, objectOf } from '../lib/shared/unknown-readers.ts'
+import { gitEnv } from '../lib/repo/git-env.ts'
+import { sourceIdentityOf } from '../lib/harness/source-identity.ts'
 
 /** 本入口用到的定位器面（同时满足 AuditLocator / SmokeLocator / NavLocator / LocatorLike）。 */
 interface ClientLoadLocator {
@@ -121,6 +123,12 @@ const wait = (ms: number): Promise<void> => new Promise(r => setTimeout(r, ms))
 const LATEST = join(ROOT, 'runtime', 'smoke-workspace', 'client-load-latest.json')
 const LOCK_DIR = join(ROOT, 'runtime', 'smoke-workspace', 'client-load.lock')
 
+/** 证据绑定的源码身份：每次运行开头读一次，写入 latest 与失败现场 meta.json。 */
+const sourceIdentity = sourceIdentityOf((args) => {
+  const result = spawnSync('git', ['-C', ROOT, ...args], { encoding: 'utf8', env: gitEnv('worktree') })
+  return result.status === 0 && typeof result.stdout === 'string' ? result.stdout : null
+})
+
 const SEED_ARG = argvValue('seed', null)
 const seed = SEED_ARG === null ? null : (() => {
   try {
@@ -189,7 +197,7 @@ function hostFreeMB(): number | null {
     console.error(`client-load.entry: NOT-RUN — 主机内存不足或未知（${startupHealth.reasons.join('；')}）\n${HOST_HEALTH_HINT}`)
     try {
       mkdirSync(dirname(LATEST), { recursive: true })
-      writeFileSync(LATEST, JSON.stringify({ at: new Date().toISOString(), status: 'NOT-RUN', dir: null, failures: [], skipped: [], host: { ...startupHost, ...startupHealth } }, null, 2))
+      writeFileSync(LATEST, JSON.stringify({ at: new Date().toISOString(), status: 'NOT-RUN', dir: null, failures: [], skipped: [], commit: sourceIdentity.commit, dirty: sourceIdentity.dirty, host: { ...startupHost, ...startupHealth } }, null, 2))
     } catch { /* ignore */ }
     process.exit(2)
   }
@@ -301,7 +309,7 @@ let artifactsSaved: string | null = null
 let lastHostHealth: (HostHealthVerdict & HostHealthMetrics) | null = null
 
 const writeLatest = (status: string, dir: string | null = null): void => {
-  try { mkdirSync(dirname(LATEST), { recursive: true }); writeFileSync(LATEST, JSON.stringify({ at: new Date().toISOString(), status, dir, failures: failures.slice(0, 8), skipped: skipped.slice(0, 8) }, null, 2)) } catch { /* ignore */ }
+  try { mkdirSync(dirname(LATEST), { recursive: true }); writeFileSync(LATEST, JSON.stringify({ at: new Date().toISOString(), status, dir, failures: failures.slice(0, 8), skipped: skipped.slice(0, 8), commit: sourceIdentity.commit, dirty: sourceIdentity.dirty }, null, 2)) } catch { /* ignore */ }
 }
 
 if (!acquireRunLock({ lockDir: LOCK_DIR, onBusy: (pid) => { console.error(`client-load.entry: 运行锁占用（pid=${pid}）`); process.exit(2) } })) process.exit(2)
@@ -347,7 +355,7 @@ const saveArtifacts = async (reason: string, extra: Record<string, unknown> = {}
     writeFileSync(join(dir, 'console.txt'), consoleErrors.join('\n'))
     const host = { load1: Number((loadavg()[0] ?? 0).toFixed(2)), freeMB: hostFreeMB() ?? undefined, cpuCount: cpus().length }
     lastHostHealth = { ...host, ...classifyHostHealth(host) }
-    writeFileSync(join(dir, 'meta.json'), JSON.stringify({ reason, at: new Date().toISOString(), failures, skipped, url: page.url(), lastStep, httpFailures, extra, consoleErrors, pageErrors, host: lastHostHealth }, null, 2))
+    writeFileSync(join(dir, 'meta.json'), JSON.stringify({ reason, at: new Date().toISOString(), failures, skipped, commit: sourceIdentity.commit, dirty: sourceIdentity.dirty, url: page.url(), lastStep, httpFailures, extra, consoleErrors, pageErrors, host: lastHostHealth }, null, 2))
     artifactsSaved = dir
     writeLatest('FAIL', dir)
     console.error(`client-load.entry: 失败现场 ${dir}`)

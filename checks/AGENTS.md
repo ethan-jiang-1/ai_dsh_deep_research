@@ -38,7 +38,7 @@
 
 - **薄装配准入与下沉即退役（[E2E 雷达宪章](../docs/testing.md#e2e-radar-charter)）**：新增 `*.entry`/`*.e2e` 必须证明无法用 `vendor/dsh` 生产原语进程内观测（仅限真 CSS 几何 / 真打包连线 / 干净室安装 / 真模型）；其 `uniqueClaim` 一旦被 `tests/` 吸收，同 diff 删除慢脚本并登记 [test-path-redirects.json](test-path-redirects.json)。
 - **Chromium 入口零 `pageerror` 底线**：所有启浏览器的 `*.entry.ts` 必须挂 `.on('pageerror', ...)` 并在收尾断言零未捕获异常（`test-lanes` 机械把守）。
-- **Chromium 前置**：首次/换机跑 `client-load`/`product-boot` 前先 `pnpm exec playwright install chromium`（或设 `PLAYWRIGHT_BROWSERS_PATH` 指向已有缓存）；缺浏览器是 exit 2 前置，不是通过。
+- **Chromium 前置**：首次/换机跑 `client-load`/`product-boot` 前先 `pnpm run browser:install`（或设 `PLAYWRIGHT_BROWSERS_PATH` 指向已有缓存）；缺浏览器是 exit 2 前置，不是通过。
 - **verdict 契约**：exit 0=全绿 / 1=断言红 / 2=未跑（前置缺席）；未跑 ≠ 通过，交付报告分列。
 - **retry 白名单**：重试只许在真模型/浏览器等外部边界且带理由注释；确定性检查加重试 = 掩盖竞态。
 - **等待显式状态**：等就绪信号/状态迁移/谓词（范本 = watch-run 事件形状判定）；固定 sleep 不是证据。

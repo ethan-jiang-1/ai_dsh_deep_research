@@ -147,6 +147,7 @@ Backlog 不是实施前置门，RFC 不是普遍实施要求；未裁决的推�
 | `tools/channel/boot-run.sh`、`tools/channel/run-driver.ts` | operate（run） | 起/复用 run 通道 |
 | `tools/channel/run-kickoff.ts`、`tools/channel/hitl-answer.ts`、`tools/build/bootstrap.sh`、`tools/build/vendor-build.sh`、`tools/record/record-asset-ledger.ts`、`tools/record/record-ci-oracle.ts`、`tools/record/record-role-fixture.ts`、`tools/record/render-overlay.ts`、`tools/record/render-test-index.ts`、`tools/record/render-docs-reference.ts` | operate（act） | 对活通道或仓库做持久改动：建会话发 kickoff、写 HITL provenance、装环境、产 fixture/索引/overlay/参考文档 |
 | `tools/hooks/pre-commit` | judge | git hook 的产物是裁决：红则拦 commit |
+| `tools/hooks/pre-push` | judge | git hook 的产物是裁决：push 前只跑增量 typecheck，红则拦 push；全量面归 Push CI |
 
 ## 已知限制与延后工作
 
