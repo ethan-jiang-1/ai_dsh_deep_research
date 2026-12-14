@@ -513,9 +513,18 @@ export async function dismissPreviewNotice(page: NavPage): Promise<'absent' | 'u
     return leaves.some(el => el.children.length === 0 && heading.test(el.textContent.trim()) && visible(el))
   }, PREVIEW_NOTICE_HEADING).catch(() => false)
   const cont = page.getByRole('button', { name: new RegExp(`^(${PREVIEW_NOTICE_CONTINUE.join('|')})$`) }).first()
-  if (!(await present())) {
-    // 标题认不出但 Continue 候选在场：不猜点（可能误点 HITL 卡），显式报 unknown 交给调用方。
-    return await cont.isVisible().catch(() => false) ? 'unknown' : 'absent'
+  let visible = await present()
+  if (!visible) {
+    // 宿主在壳层首屏之后才挂 Preview Notice；高负载下它可能晚于调用方到达。给显式标题/Continue
+    // 一个有界等待窗口，避免把“还没出现”当成 absent，随后它弹出的 mask 拦截所有点击（2026-12-14
+    // 高负载 client-load 实录）。认出 Continue 但标题不在场仍返回 unknown，不猜点击。
+    const deadline = Date.now() + 5_000
+    while (!visible && Date.now() < deadline) {
+      if (await cont.isVisible().catch(() => false)) return 'unknown'
+      await page.waitForTimeout(100)
+      visible = await present()
+    }
+    if (!visible) return await cont.isVisible().catch(() => false) ? 'unknown' : 'absent'
   }
   if (await cont.isVisible().catch(() => false)) {
     await cont.click({ timeout: 6_000 }).catch(() => {})

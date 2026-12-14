@@ -5,6 +5,16 @@
 // 处以 ERR_PNPM_OUTDATED_LOCKFILE 整片失败。这个契约测试在 keyless 回归里提前拦住同类漂移：
 // 每个直接依赖必须在 lockfile 的对应 importer 中有条目（specifier 精确性由 CI frozen-lockfile 裁决；
 // workspace override 会合法改写 lockfile 的 specifier，不能在这里做等式）。
+//
+// 负例留证 2026-12-14：用 `git apply -R` 去掉三条 compaction peer 的 importer 条目后，
+// `node_modules/.bin/vitest run tests/checks/repo/lockfile-sync.test.ts` 退出 1，原样点名：
+//   packages/deep-research-pack: peerDependencies.@deepseek-ai/dsh-command-compact
+//     未写入 pnpm-lock.yaml importer——先 pnpm install --lockfile-only
+//   packages/deep-research-pack: peerDependencies.@deepseek-ai/dsh-compaction-basic
+//     未写入 pnpm-lock.yaml importer——先 pnpm install --lockfile-only
+//   packages/deep-research-pack: peerDependencies.@deepseek-ai/dsh-compaction-tool-result-pruner
+//     未写入 pnpm-lock.yaml importer——先 pnpm install --lockfile-only
+// 恢复后退出 0；远端同一缺口在 setup-vendor 处时报 ERR_PNPM_OUTDATED_LOCKFILE。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
