@@ -31,6 +31,8 @@
 
 每面 = 一个可独立判定的检查域。**面与面不互抵**：L4 绿不能补 L0 红。探针（根 `probes/`）**不是第六个评估面**：它是 L1/L4 的证据工具，定义与操作 = [guides/probe-playbook.md](./guides/probe-playbook.md)。
 
+**本地可跑性单独的判定面**：四条承重证据（① 静态 / ② 真挂载 / ③ 真浏览器 / ④ 干净室安装）的前置齐备度由 `node checks/lib/harness/baseline-preflight.ts` 只读判定（每行给「能不能跑 + 缺什么 + 用哪条命令补」；`bash tools/build/bootstrap.sh --check` 已内嵌全表）。预检只证明「能开始跑」——绿仍由各入口的 `exit 0/1/2` 说话，未跑 ≠ 通过；`preset.e2e` 的 keyless 档拿 ② 行当前置，缺件即 `exit 2` 而非断言红。决定理由 = [接管体检的三处补口](../notes/implemented/process/2026-12-14-handover-baseline-preflight.md)。
+
 ### L0 结构面（机械门禁，keyless）
 
 - **定义**：仓库结构、文件卫生、preset 声明完整性、vendor 铁律与静态契约等机械可查的不变量。

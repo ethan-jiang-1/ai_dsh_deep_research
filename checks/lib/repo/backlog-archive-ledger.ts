@@ -23,6 +23,15 @@ export const SOFT_CAPACITY_LIMITS = {
   fixedBugs: 120,
 } as const
 
+/** 硬顶 = 软窗 × 1.1（向上取整）：软窗只 note，越硬顶即红（2026-12-14 L1 体检 D8）。
+ *  为什么需要硬顶：软窗只打印 note，没人读就一直绿——归档区会无界增长，检索噪声反噬
+ *  「历史可查」本身。硬顶把「该跑 GC 了」从建议变成不可忽略的闸：就地 `pnpm backlog:gc --apply`
+ *  （先 --dry-run 核对出树清单与 fail-closed 跳过项），而不是抬顶或沉默。 */
+export const HARD_CAPACITY_LIMITS = {
+  totalArchivedFiles: Math.ceil(SOFT_CAPACITY_LIMITS.totalArchivedFiles * 1.1),
+  fixedBugs: Math.ceil(SOFT_CAPACITY_LIMITS.fixedBugs * 1.1),
+} as const
+
 /** 单次 GC 切分批次记录（唯一 L1 历史来源：派生出全部已出树 ID，零冗余顶层副本）。 */
 export interface BacklogArchiveEpoch {
   id: string
@@ -166,10 +175,29 @@ export function prunedResearchOf(ledger: BacklogArchiveLedger): string[] {
   return [...out].sort()
 }
 
-/** 将瘦身冷账本格式化为紧凑 JSON（保持 `fixed_bugs` 闭区间 `[start, end]` 单行紧凑输出）。 */
+/** 将瘦身冷账本格式化为「按批一行」的紧凑 JSON。
+ *
+ * 形状（2026-12-14 体积治理）：顶层四键各一行；`permanentGuards` 每条一行（可逐条 grep 存活面）；
+ * **每个 epoch 恰好一行**（`fixed_bugs` 区间 / `fixed_bug_hashes` / `settled_issues` / `research` 全内联）。
+ *
+ * 为什么不是 `JSON.stringify(x, null, 2)`：逐 hash 缩进会把 700+ 条 8 位指纹展开成 700+ 行——
+ * 实测 35,650 B / 1,096 行里约 10 KB 是缩进与换行；改成按批一行后同内容 ≈26.5 KB / 155 行，
+ * 且「哪一批出树了什么」仍可一行读完、`grep '"712"'` 仍可定位。机器账本不放宽语义，只换排版。 */
 export function formatBacklogLedger(ledger: BacklogArchiveLedger): string {
-  const pretty = JSON.stringify(ledger, null, 2)
-  return `${pretty.replace(/\[\n\s+(\d+),\n\s+(\d+)\n\s+\]/g, '[$1, $2]')}\n`
+  const block = (items: readonly string[], indent: string): string => items.length === 0
+    ? '[]'
+    : `[\n${items.map(item => `${indent}${item}`).join(',\n')}\n  ]`
+  const guards = block(ledger.permanentGuards.map(path => JSON.stringify(path)), '    ')
+  const epochs = block(ledger.epochs.map(epoch => JSON.stringify(epoch)), '    ')
+  return [
+    '{',
+    `  "schema": ${ledger.schema},`,
+    `  "watermark": ${JSON.stringify(ledger.watermark)},`,
+    `  "permanentGuards": ${guards},`,
+    `  "epochs": ${epochs}`,
+    '}',
+    '',
+  ].join('\n')
 }
 
 /** 从 `BUG-NNN`、`BUG-NNN-slug.md`、路径或数字中抽取正整数 BUG 编号（非法或 0 返回 null）。 */

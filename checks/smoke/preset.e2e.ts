@@ -22,6 +22,7 @@ import { fileURLToPath } from 'node:url'
 import { presetRoles, workerPresets } from '../lib/shared/roles.ts'
 import { reclaimPort } from '../lib/harness/port-reclaim.ts'
 import { assertVendorArtifacts, ARTIFACT_REMEDY } from '../lib/harness/vendor-artifacts.ts'
+import { baselinePreflight } from '../lib/harness/baseline-preflight.ts'
 import { arrayOf } from '../lib/shared/unknown-readers.ts'
 import { argvValue } from '../lib/shared/cli-entry.ts'
 
@@ -98,6 +99,20 @@ if (!home) {
 
 const dshSrc = process.env.DSH_SRC ?? ROOT // 本仓根 = 安装锚（vendor/dsh submodule 在 workspace）
 const bin = join(dshSrc, 'vendor', 'dsh', 'apps', 'cli', 'src', 'bin.ts')
+
+// 挂载前置（2026-12-14 L1 接手体检 D3）：预检必须能判「这台机器能不能挂」。只断言包内文件形状时，
+// 未构建的树同样全绿——真会话档的 boot 前自检不跑就看不见，预检的绿被读成「可挂载」。
+// 缺件 = 未跑（exit 2，与「没 source tools/env.sh」同档，verdict 契约），不是断言红；
+// 四底线全景（②③④ + 缺件 remedy）= 同一模块的 CLI：node checks/lib/harness/baseline-preflight.ts。
+{
+  const mount = baselinePreflight(ROOT).find(row => row.id === 'mount')
+  if (mount === undefined || !mount.runnable) {
+    console.error(`preset.e2e: 挂载前置未齐——缺 ${mount?.missing.join('、') ?? '（mount 预检行缺失）'}`)
+    if (mount !== undefined && mount.remedy !== '') console.error(mount.remedy)
+    process.exit(2)
+  }
+  step(true, 'env: 挂载前置齐（vendor 产物 + native addon + CLI 基线 + DSH_HOME）')
+}
 
 if (process.env.DSH_SMOKE_REAL !== '1') {
   console.log(status.failed ? '\npreset.e2e: 预检未全绿（见上）' : '\npreset.e2e: 预检绿（真挂载档：DSH_SMOKE_REAL=1）')

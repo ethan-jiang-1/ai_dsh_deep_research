@@ -56,14 +56,7 @@
 | [BUG-765](BUG-765-plan-invalid-detail-missing.md) | plan invalid/empty 明细 | （BUG-727…767 第五轮探索收口） | 2026-12-09 |
 | [BUG-766](BUG-766-plan-invalid-contradictory-version-unknown.md) | plan 非法时移除矛盾「版本未知」 | （BUG-727…767 第五轮探索收口） | 2026-12-09 |
 | [BUG-767](BUG-767-native-status-tab-clipped-390.md) | 390 EN 原生 Status 页签短标题 | （BUG-727…767 第五轮探索收口） | 2026-12-09 |
-| [BUG-735](BUG-735-duplicate-final-tab-from-file-tree.md) | 文件树 final.md 重复终稿页签（按 session+run 去重） | （BUG-727…762 第五轮探索 P1 批·收口） | 2026-12-09 |
-| [BUG-742](BUG-742-escape-discards-dirty-method-draft.md) | 方法编辑脏草稿 Escape 守卫 | （BUG-727…762 第五轮探索 P1 批·收口） | 2026-12-09 |
-| [BUG-743](BUG-743-cold-start-projection-misfiles-delivered-reports.md) | 无投影 lead 会话进入 pending 识别区 | （BUG-727…762 第五轮探索 P1 批·收口） | 2026-12-09 |
 | [BUG-756](BUG-756-citation-open-resplits-report-to-287px.md) | 分屏引用同 pane 打开证据，不再压窄报告 | （BUG-727…762 第五轮探索 P1 批·收口） | 2026-12-09 |
-| [BUG-741](BUG-741-hub-empty-on-default-workspace-no-affordance.md) | Hub 显式标出当前工作区并提供切换入口 | （BUG-727…762 第五轮探索 P1 批·续） | 2026-12-09 |
-| [BUG-749](BUG-749-status-member-counters-clipped-1024.md) | 窄分屏队员标题让位、计数器可达 | （BUG-727…762 第五轮探索 P1 批·续） | 2026-12-09 |
-| [BUG-750](BUG-750-status-matrix-hidden-columns-1024.md) | 窄容器议题矩阵显示横向滚动提示 | （BUG-727…762 第五轮探索 P1 批·续） | 2026-12-09 |
-| [BUG-751](BUG-751-status-unbound-contradictory-empty-state.md) | 未绑定状态空态写「尚未开始」 | （BUG-727…762 第五轮探索 P1 批·续） | 2026-12-09 |
 | [BUG-753](BUG-753-header-pill-hover-promises-brief-opens-final.md) | 交付胶囊 hover 文案与点击目标一致 | （BUG-727…762 第五轮探索 P1 批·续） | 2026-12-09 |
 | [BUG-755](BUG-755-readiness-invalid-v1-shown-as-missing.md) | readiness invalid 显示 parser 明细 | （BUG-727…762 第五轮探索 P1 批·续） | 2026-12-09 |
 | [BUG-758](BUG-758-final-toolbar-en-tab-clipping-1024.md) | 终稿工具栏 1024 分屏用短标签 | （BUG-727…762 第五轮探索 P1 批·续） | 2026-12-09 |
@@ -71,38 +64,5 @@
 | [BUG-760](BUG-760-mobile-sidebar-last-row-under-footer.md) | 移动抽屉末行为 footer 留出空间 | （BUG-727…762 第五轮探索 P1 批·续） | 2026-12-09 |
 | [BUG-761](BUG-761-hub-copy-path-clipped-390.md) | Hub「复制路径」按钮 390 不裁字 | （BUG-727…762 第五轮探索 P1 批·续） | 2026-12-09 |
 | [BUG-762](BUG-762-status-root-horizontal-scroll-no-affordance.md) | 窄分屏状态根显示横向滚动条 | （BUG-727…762 第五轮探索 P1 批·续） | 2026-12-09 |
-| [BUG-727](BUG-727-client-load-pinbrowserclock-name-reference.md) | `pinBrowserClock` 页面注入字符串化 + `__name` 垫片 | （BUG-727…757 第五轮探索 P1 批） | 2026-12-09 |
-| [BUG-728](BUG-728-status-first-paint-false-unconfirmed.md) | 研究状态首帧 loading 不再谎报「尚未确认」 | （BUG-727…757 第五轮探索 P1 批） | 2026-12-09 |
-| [BUG-729](BUG-729-delivered-run-graph-shows-live-stuck.md) | 已交付 run 的 graph attention 抑制 | （BUG-727…757 第五轮探索 P1 批） | 2026-12-09 |
-| [BUG-730](BUG-730-dagmap-clips-root-and-parallel-nodes.md) | compact DAG 按栏宽缩放 | （BUG-727…757 第五轮探索 P1 批） | 2026-12-09 |
-| [BUG-731](BUG-731-trackrail-evidence-reentry-ring-constant.md) | evidence 回边环仅真实 rerun | （BUG-727…757 第五轮探索 P1 批） | 2026-12-09 |
-| [BUG-732](BUG-732-gap-cards-counted-as-evidence-inflate-primary.md) | 缺口卡不计证据/占比 | （BUG-727…757 第五轮探索 P1 批） | 2026-12-09 |
-| [BUG-733](BUG-733-final-print-single-page-chrome-and-lost-body.md) | 终稿打印只印正文且全量分页 | （BUG-727…757 第五轮探索 P1 批） | 2026-12-09 |
-| [BUG-734](BUG-734-final-split-status-destroys-studio.md) | 分屏看状态先退出 fullscreen | （BUG-727…757 第五轮探索 P1 批） | 2026-12-09 |
-| [BUG-736](BUG-736-sidebar-title-truncation-no-recovery.md) | 侧栏标题 title 全文可恢复 | （BUG-727…757 第五轮探索 P1 批） | 2026-12-09 |
-| [BUG-737](BUG-737-new-research-reuses-method-coach-session.md) | 新研究不复用 method-coach | （BUG-727…757 第五轮探索 P1 批） | 2026-12-09 |
-| [BUG-738](BUG-738-add-research-folder-hangs-no-feedback.md) | 目录选择有界超时 + browse 回落 | （BUG-727…757 第五轮探索 P1 批） | 2026-12-09 |
-| [BUG-739](BUG-739-orphan-run-mislabeled-readonly-archived.md) | active orphan 不再标「只读归档」 | （BUG-727…757 第五轮探索 P1 批） | 2026-12-09 |
-| [BUG-740](BUG-740-defaults-clear-stale-saved-receipt.md) | clear 回执 revision 刷新后取值 | （BUG-727…757 第五轮探索 P1 批） | 2026-12-09 |
-| [BUG-744](BUG-744-protocol-card-question-fallback-shows-method-name.md) | 问题缺失不显示方法库名 | （BUG-727…757 第五轮探索 P1 批） | 2026-12-09 |
-| [BUG-745](BUG-745-claims-quote-raw-markdown.md) | claim 引文剥 inline markdown | （BUG-727…757 第五轮探索 P1 批） | 2026-12-09 |
-| [BUG-746](BUG-746-method-preview-raw-markdown.md) | 方法库预览剥 inline markdown | （BUG-727…757 第五轮探索 P1 批） | 2026-12-09 |
-| [BUG-747](BUG-747-en-tab-label-clipped-by-close-button.md) | EN tab 标签缩短 + compact claims | （BUG-727…757 第五轮探索 P1 批） | 2026-12-09 |
-| [BUG-752](BUG-752-activity-stream-raw-markdown-and-empty-delivery-rows.md) | 活动流剥 markdown 链接 + 交付对象 | （BUG-727…757 第五轮探索 P1 批） | 2026-12-09 |
 | [BUG-754](BUG-754-lens-drawer-buttons-same-accessible-name.md) | 透镜按钮 aria-label 带透镜名 | （BUG-727…757 第五轮探索 P1 批） | 2026-12-09 |
 | [BUG-757](BUG-757-en-cockpit-locale-gate-red.md) | EN cockpit-locale 门禁 3/8→8/8 | （BUG-727…757 第五轮探索 P1 批） | 2026-12-09 |
-| [BUG-726](BUG-726-milestone-card-subagent-session-open-final-uses-raw-child-id.md) | `dsh-seam` 导出 `sessionHookOf`，`ResearchMilestoneCard` 经 `useObservedSessionId` 解析父 Lead ID 打开终稿 | （BUG-714…726 第四轮 UI/UX 探索批） | 2026-12-07 |
-| [BUG-725](BUG-725-method-coach-portal-missing-drag-exclude-and-context-activity-rule.md) | `MethodCoachPortal` 补 `data-window-drag-exclude` 并在 `styles.ts` 隐藏 0.2.2 `data-process-activity="context"` 行 | （BUG-714…726 第四轮 UI/UX 探索批） | 2026-12-07 |
-| [BUG-724](BUG-724-light-mode-wcag-contrast-collapse-on-pack-semantic-text.md) | `styles.ts` 新增 `html[data-dsh-deep-research] body` 自适应 `--drp-text-*` 并收口 8 个 CSS Module 前景色 | （BUG-714…726 第四轮 UI/UX 探索批） | 2026-12-07 |
-| [BUG-723](BUG-723-final-and-status-inline-controls-below-18px-hit-target.md) | `Final` 与 `Status` `.linkButton` / `.versionBtn` / `.retryLink` 统一 `inline-flex` + `>= 22px` 最小热区 | （BUG-714…726 第四轮 UI/UX 探索批） | 2026-12-07 |
-| [BUG-722](BUG-722-slash-research-defaults-throws-raw-wire-error-on-locked-config.md) | `research-commands` 导出 `formatDefaultsCommandError` 并在写锁/不可读下提供 `action:open-config` 恢复直达 Hub | （BUG-714…726 第四轮 UI/UX 探索批） | 2026-12-07 |
-| [BUG-721](BUG-721-sidebar-shell-missing-dsh-022-panel-icon-and-session-action-slots.md) | `ResearchSidebarShell` 对齐 0.2.2 `sidebar.panel.icon` factory、`sidebar.session.action` HOC 与 `session/create` 权限门 | （BUG-714…726 第四轮 UI/UX 探索批） | 2026-12-07 |
-| [BUG-720](BUG-720-sidebar-mobile-drawer-new-research-mask-overflow.md) | `ResearchSidebarShell.module.css` `.newResearchLabelMask` 常驻 `overflow: hidden`、`100%` 宽与绝对定位快捷键 | （BUG-714…726 第四轮 UI/UX 探索批） | 2026-12-07 |
-| [BUG-719](BUG-719-status-graph-shortcuts-dead-in-research-hub.md) | 新增 `resolveShortcutTargetSessionId`，Research Hub 下按 `Primary+Shift+U/G` 经离场守卫切回并打开右栏 | （BUG-714…726 第四轮 UI/UX 探索批） | 2026-12-07 |
-| [BUG-718](BUG-718-sidebar-row-context-menu-missing-anchor-point-autofocus-and-archived-treeitem.md) | 左侧栏右键菜单接入 `anchorPoint` / `contextual` / `autoFocus` 键盘导航，已归档行补齐 `role="treeitem"` | （BUG-714…726 第四轮 UI/UX 探索批） | 2026-12-07 |
-| [BUG-717](BUG-717-final-version-switch-resets-user-selected-view.md) | `brief-status` 导出 `shouldResetFinalViewOnReload`，`ResearchFinalTab` 切 `v1 ↔ v2` 保留已选「审计版 / 核查清单」 | （BUG-714…726 第四轮 UI/UX 探索批） | 2026-12-07 |
-| [BUG-716](BUG-716-dockkit-floating-tab-fullscreen-hijacks-docked-sidebar.md) | `rightbar-nav` 按 `panel?.isFloating` 导出 `isFloatingTabInfo` / `isDockedFullscreenTabInfo` 防止浮窗劫持停靠侧栏 | （BUG-714…726 第四轮 UI/UX 探索批） | 2026-12-07 |
-| [BUG-715](BUG-715-final-split-review-destroys-final-when-status-tab-in-same-pane.md) | `focusOrOpenStatusTab` 在同窗格 `preferNewPane` 下先 `split()` 建新窗格再迁移状态标签并关闭旧副本 | （BUG-714…726 第四轮 UI/UX 探索批） | 2026-12-07 |
-| [BUG-714](BUG-714-final-tab-compact-viewport-uses-container-width-hides-split-review.md) | `useContainerWidth` 导出 `useViewportWidth()` 接管 `isCompactViewport`，1440px 桌面分屏工具栏恢复「分屏看状态」 | （BUG-714…726 第四轮 UI/UX 探索批） | 2026-12-07 |
-| [BUG-713](BUG-713-sidebar-shell-noop-section-scroller-breaks-wheel-handoff.md) | 新增 sidebar-scroll-handoff.ts 替换 NOOP_SECTION_SCROLLER，对齐 0.2.2 侧栏 SectionScroller 滚轮接力 | （BUG-703…713 第三轮 UI/UX 探索批） | 2026-12-07 |
-| [BUG-712](BUG-712-status-graph-evidence-draft-insert-glues-onto-existing-text.md) | prefill 导出 inlineMentionPayloadOf/useOptionalDraft 收口状态自救、推理图与证据卡的非空草稿分隔 | （BUG-703…713 第三轮 UI/UX 探索批） | 2026-12-07 |

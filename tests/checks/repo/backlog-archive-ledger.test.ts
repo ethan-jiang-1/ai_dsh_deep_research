@@ -82,7 +82,16 @@ test('BUG 区间压缩 / 展开 / 查询与瘦身账本派生读取一致', () =
   assert.equal(isPrunedArchivePath(ledger, '_backlog/_archived/settled_issues/2026-12-01-hot.md'), false)
   assert.equal(isPrunedArchivePath(ledger, '_backlog/_archived/research/old-topic/report.md'), true)
   assert.equal(isPrunedArchivePath(ledger, '_backlog/_archived/research/hot-topic/report.md'), false)
-  assert.ok(formatBacklogLedger(ledger).includes('[1, 10]'))
+  assert.ok(formatBacklogLedger(ledger).includes('[1,10]'))
+  // 体积形状（2026-12-14）：每个 epoch 恰好一行——逐 hash 缩进会把 700+ 条指纹铺成 700+ 行，
+  // 实测占文件的 ~28%。回归 = 「批」不再成行（读者要 grep 一批出树了什么时会退化成翻千行）。
+  const formatted = formatBacklogLedger(ledger)
+  const lines = formatted.split('\n')
+  assert.equal(lines.filter(l => l.startsWith('    {"id":"epoch-')).length, ledger.epochs.length,
+    'formatBacklogLedger 必须一个 epoch 一行（批量出树记录仍可一行读完）')
+  assert.ok(formatted.split('\n').length <= ledger.epochs.length + ledger.permanentGuards.length + 10,
+    'formatBacklogLedger 行数爆炸——不得按 hash/slug 逐条换行')
+  assert.deepEqual(parseBacklogLedger(JSON.parse(formatted)).ledger, ledger, 'format → parse 必须无损往返')
 })
 
 test('parseBacklogLedger：瘦身 schema 1 合法；未知字段/错版本/跨批重复/非有序守卫/水位倒挂/坏 epoch 必红', () => {

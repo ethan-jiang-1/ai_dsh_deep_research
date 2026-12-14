@@ -909,6 +909,17 @@ export const CASES = [
   { id: 'backlog-issue-graduation-open', gate: 'backlog-liveness', mutate: backlogIssue(text => text.replace('结论倾向：未定', '结论倾向：尽快给个说法')) },
   { id: 'backlog-issue-mirror-drift', gate: 'backlog-liveness', mutate: backlogIssue(text => text.replace('> 状态：推敲中｜', '> 状态：等人拍板｜')) },
   { id: 'backlog-bug-enum-invalid', gate: 'backlog-liveness', mutate: (dir: string) => { fixtureFile(dir, '_backlog/bugs/BUG-998-probe.md', '---\nstatus: 修复中\nseverity: P1\nopened: 2099-01-01\n---\n\n# Probe\n> 严重级别：P1｜发现：2099-01-01｜状态：修复中\n') } },
+  // backlog-liveness：归档区越硬顶即红（2026-12-14 L1 体检 D8）——软窗只 note 时没人读，归档无界增长。
+  // 注入手法 = 把容量常量压到 1（硬顶随之为 2），真归档区必然越顶；不伪造几十个归档文件。
+  { id: 'backlog-liveness-hard-cap', gate: 'backlog-liveness', mutate: (dir: string) => {
+    const p = join(dir, 'checks', 'lib', 'repo', 'backlog-archive-ledger.ts')
+    const text = readFileSync(p, 'utf8')
+    const patched = text
+      .replace('totalArchivedFiles: 260', 'totalArchivedFiles: 1')
+      .replace('fixedBugs: 120', 'fixedBugs: 1')
+    if (patched === text) throw new Error('backlog-liveness-hard-cap: 未命中容量常量——常量改名须同步本注入')
+    writeFileSync(p, patched)
+  } },
   // 活跃索引幽灵 / 归档退出值（2026-10-20 P0-3 扩）：两形态各一条。
   // `_` 前缀真实路径也受 doc-budgets（2026-10-20 P1；2026-11-27 切 UTF-8 字节上限）：给 `_backlog/AGENTS.md` 追加超字节预算正文。
   { id: 'doc-budgets-underscore-file', gate: 'doc-budgets', mutate: (dir: string) => {

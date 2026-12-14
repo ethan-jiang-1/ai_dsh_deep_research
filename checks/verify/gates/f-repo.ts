@@ -5,7 +5,7 @@
 
 import { readFileSync, readdirSync, existsSync, readlinkSync } from 'node:fs'
 import { join, relative, sep, dirname } from 'node:path'
-import { BACKLOG_LEDGER_REL, BUG_ID_GLOBAL_RE, coldBacklogPointerProblems, isBugIdPruned, loadBacklogLedger, SOFT_CAPACITY_LIMITS } from '../../lib/repo/backlog-archive-ledger.ts'
+import { BACKLOG_LEDGER_REL, BUG_ID_GLOBAL_RE, coldBacklogPointerProblems, HARD_CAPACITY_LIMITS, isBugIdPruned, loadBacklogLedger, SOFT_CAPACITY_LIMITS } from '../../lib/repo/backlog-archive-ledger.ts'
 import { backlogLivenessProblems } from '../../lib/repo/backlog-liveness.ts'
 import { loadRedirectMap } from '../../lib/repo/note-paths.ts'
 import { parseStagedChanges, stagedChangePairingProblems } from '../../lib/repo/staged-change-pairing.ts'
@@ -414,8 +414,10 @@ export function runF() {
     }
     const archivedFiles = trackedBacklog.filter(f => f.startsWith('_backlog/_archived/') && f !== BACKLOG_LEDGER_REL && f !== '_backlog/_archived/AGENTS.md').length
     const archivedBugs = trackedBacklog.filter(f => f.startsWith('_backlog/_archived/fixed_bugs/') && f.endsWith('.md') && !f.endsWith('/README.md')).length
-    if (archivedFiles > SOFT_CAPACITY_LIMITS.totalArchivedFiles || archivedBugs > SOFT_CAPACITY_LIMITS.fixedBugs) {
-      note(gate, `_backlog/_archived/ 规模 ${archivedFiles} 文件（fixed_bugs ${archivedBugs} 张）超出软窗口（${SOFT_CAPACITY_LIMITS.totalArchivedFiles} / ${SOFT_CAPACITY_LIMITS.fixedBugs}）——建议运行 pnpm backlog:gc --dry-run`)
+    if (archivedFiles > HARD_CAPACITY_LIMITS.totalArchivedFiles || archivedBugs > HARD_CAPACITY_LIMITS.fixedBugs) {
+      fail(gate, `_backlog/_archived/ 规模 ${archivedFiles} 文件（fixed_bugs ${archivedBugs} 张）越过硬顶（${HARD_CAPACITY_LIMITS.totalArchivedFiles} / ${HARD_CAPACITY_LIMITS.fixedBugs}）——归档区已无界增长；就地运行 pnpm backlog:gc --apply（先 --dry-run 核对出树清单与 fail-closed 跳过项；不抬顶）`)
+    } else if (archivedFiles > SOFT_CAPACITY_LIMITS.totalArchivedFiles || archivedBugs > SOFT_CAPACITY_LIMITS.fixedBugs) {
+      note(gate, `_backlog/_archived/ 规模 ${archivedFiles} 文件（fixed_bugs ${archivedBugs} 张）超出软窗口（${SOFT_CAPACITY_LIMITS.totalArchivedFiles} / ${SOFT_CAPACITY_LIMITS.fixedBugs}）——建议运行 pnpm backlog:gc --apply（越硬顶 ${HARD_CAPACITY_LIMITS.totalArchivedFiles} / ${HARD_CAPACITY_LIMITS.fixedBugs} 即红）`)
     }
   }
 }

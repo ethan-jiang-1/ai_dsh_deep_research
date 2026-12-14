@@ -92,6 +92,19 @@ else
   (cd "$ROOT" && pnpm rebuild node-addon-require-builtin) || bad "node-addon-require-builtin 构建失败"
 fi
 
+# ④d 四底线可跑性（② 真挂载 / ③ 真浏览器 / ④ 干净室安装——前置是什么、缺什么、用哪条命令补）
+# 判定正本 = checks/lib/harness/baseline-preflight.ts（纯只读：不启服务/不联网/不写盘）。
+# 缺件是 warn 不是 FAIL：③ 缺 Chromium 属机器态（`pnpm exec playwright install chromium` 补），
+# 不拦 prepare；四底线本身是否真绿仍由各入口的 exit 0/1/2 说话（未跑 ≠ 通过）。
+_baselines_rc=0
+_baselines="$(node "$ROOT/checks/lib/harness/baseline-preflight.ts" 2>&1)" || _baselines_rc=$?
+if [ "$_baselines_rc" -eq 0 ]; then
+  ok "四底线全可跑（②真挂载 / ③真浏览器 / ④干净室安装）"
+else
+  printf '%s\n' "$_baselines" | sed 's/^/     /'
+  warn "四底线：有承重证据当前不可跑（见上；按 → 补齐后重跑本预检）"
+fi
+
 # ⑤ 数据面隔离 + 凭据/端口工具
 if [ "$MODE" = check ]; then
   _check_home="${DSH_DEV_HOME:-$ROOT/runtime/harness-home}"

@@ -43,6 +43,16 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
+      "path": "tests/checks/harness/baseline-preflight.test.ts",
+      "domain": "checks",
+      "lane": "checks",
+      "class": "check-gate",
+      "cost": "fast-inproc",
+      "uniqueClaim": "baseline-preflight.test.ts — 四底线可跑性预检的判定矩阵（2026-12-14 L1 接手体检 D3/D10）。",
+      "oracleType": "canonical",
+      "sunset": "随门禁/台账合同退役"
+    },
+    {
       "path": "tests/checks/harness/change-scope-route.test.ts",
       "domain": "checks",
       "lane": "checks",

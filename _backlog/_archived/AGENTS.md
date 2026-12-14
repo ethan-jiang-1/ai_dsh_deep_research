@@ -29,7 +29,7 @@
 |---|---|---|
 | 盘上搜不到某张旧 BUG / Issue / Research | 已按热窗正常出树，原文在 L2 Git 历史 | 运行 `pnpm backlog:history <id 或完整冷路径>` 或 `--list` 定位还原；浅克隆先 `git fetch --unshallow` |
 | 需要开新 BUG 卡但不想翻长账本 | 日常算号本就不需要读 JSON | 热窗非空时直接按盘上最大号 + 1，或运行 `pnpm backlog:gc --next-bug-id` |
-| `pnpm verify` 出现 `backlog-liveness` 软容量 `note` | 热窗超出建议规模上限（非红灯、不阻断） | 空闲时运行 `pnpm backlog:gc --dry-run` 预览；确认无误后按需加 `--apply` |
+| `pnpm verify` 出现 `backlog-liveness` 软容量 `note` | 热窗超出建议规模上限（非红灯、不阻断；越硬顶 = 软窗 × 1.1 即红） | 空闲时运行 `pnpm backlog:gc --dry-run` 预览；确认无误后按需加 `--apply` |
 | `backlog-gc --apply` 拒绝执行（存在未提交改动） | 防止 `parentSha` 漏掉原文或覆盖工作树修改 | 先提交或暂存清理待改写目标后再重跑 `--apply` |
 | `backlog-gc` 报告 `Fail-Closed 跳过 (hard-linked)` | 目标正被 `docs/`、`packages/`、`.agents/`、`tests/` 等硬保护面链接 | 默认保命机制：先迁走或解耦活面硬链接再清理，勿强行绕过 |
 | 仅清理 `research/` 时报缺少 `--include-research` | 防止未核对常青沉淀误删调研正文 | 确认研究结论已按需沉淀进 `docs/` 或 `notes/` 后，显式追加 `--include-research` |

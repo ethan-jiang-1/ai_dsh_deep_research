@@ -2,7 +2,7 @@
  * manual-filter — 按角色 preset 裁切研究手册（不破坏单 preset 内 KV cache 常量前缀）。
  */
 
-/** 不做研究、不读 run bundle 的角色无需注入 17 KB 研究手册。 */
+/** 不做研究、不读 run bundle 的角色无需注入研究手册（省掉每轮常驻的 T0 段）。 */
 const MANUAL_EXCLUDED_PRESETS: ReadonlySet<string> = new Set(['method-editor'])
 
 /** 一次性执行 worker（不立项、不 HITL、不交付、不做跨轮恢复）只注入共享文件/证据/owner 核，省去 Lead 专有段。 */

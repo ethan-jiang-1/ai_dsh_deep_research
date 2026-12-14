@@ -54,6 +54,7 @@
 | gates | `checks/lib/gates/silent-zone-core` | `tests/run/gates/bundle-scale-cross-check.spec.ts`<br>`tests/run/gates/silent-zone-core.spec.ts` |
 | gates | `checks/lib/gates/strategy-core` | `tests/run/gates/strategy-core.spec.ts` |
 | gates | `checks/lib/gates/verdict-audit-core` | `tests/contracts/skill-parser-contract.spec.ts`<br>`tests/run/gates/bundle-scale-cross-check.spec.ts`<br>`tests/run/gates/text-encoding-equivalence.spec.ts`<br>`tests/run/gates/verdict-audit-fixture.spec.ts`<br>`tests/run/gates/verdict-audit.spec.ts` |
+| harness | `checks/lib/harness/baseline-preflight` | `tests/checks/harness/baseline-preflight.test.ts` |
 | harness | `checks/lib/harness/browser-cache` | `tests/run/harness/browser-cache.spec.ts` |
 | harness | `checks/lib/harness/browser-tripwire` | `tests/run/harness/browser-tripwire.spec.ts` |
 | harness | `checks/lib/harness/change-scope-route` | `tests/checks/harness/change-scope-route.test.ts` |

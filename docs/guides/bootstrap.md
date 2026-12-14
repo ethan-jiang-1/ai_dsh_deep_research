@@ -34,6 +34,8 @@ pnpm typecheck && pnpm lint               # 验证全仓严格 TS 类型与极�
 
 构建细节与换 pin 全流程由 [bumping-vendor-pin 技能](../../.agents/skills/bumping-vendor-pin/SKILL.md) 拥有。
 
+**四底线可跑性预检**：`node checks/lib/harness/baseline-preflight.ts` 只读判定 ② 真挂载 / ③ 真浏览器 / ④ 干净室安装的前置，逐条给「缺什么 + 用哪条命令补」（`bash tools/build/bootstrap.sh --check` 的 ④d 段同源）。缺 Chromium 只拦 ③，按 remedy 装即可；预检绿只代表「能开始跑」，证据绿仍由各入口 `exit 0` 说话（未跑 ≠ 通过，判据 = [testing.md §1](../testing.md)）。
+
 ## 3. 配置模型凭据与启动研究通道（按需）
 
 L0 / L1（`preset.e2e`）/ L2（`release.entry`、`lifecycle.entry`、`product-boot.entry`）均无需模型凭据；L2 浏览器档（`client-load`/`product-boot`）另需 Chromium：首次 `pnpm exec playwright install chromium`（或 `PLAYWRIGHT_BROWSERS_PATH` 指向已有缓存），缺浏览器 exit 2、不是通过；L4-lite 与真实研究 run 需要 `DEEPSEEK_API_KEY`（与 web 搜索共用同一把钥匙，见 [architecture.md §4](../architecture.md)）：
