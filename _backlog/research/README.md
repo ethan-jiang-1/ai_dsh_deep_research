@@ -184,6 +184,7 @@ status——材料的状态就是题的状态。
 
 | 研究题 | 一句话 |
 |---|---|
+| [single-agent-harness-borrowing](single-agent-harness-borrowing/README.md) | 联合 Testing 策略启发（`ai_dev_harness_testing/40-for-coding-agents/single-agent-engineering`）、`vendor/dsh/` 原生深挖与 Git ~800 缺陷逃逸考古，盘点双系统质量基线与原生优先借鉴方案 |
 
 最近归档 = [两个目标：运行态极简定制，开发态把研究思路写明](../_archived/research/customization-two-goals/README.md)（2026-12-13，下游 Goal B 与 Goal A 两张 Issue 卡均已落地结案）。
 
