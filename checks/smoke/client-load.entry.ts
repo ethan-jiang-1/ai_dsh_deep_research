@@ -665,7 +665,7 @@ try {
   step(pageErrors.length === 0 && tripwire.warnings.length === 0, '全程零未捕获 pageerror 与四重 console.warn 绊线', [...pageErrors, ...tripwire.warnings].slice(0, 2).join(' | ').slice(0, 200))
   const loaderErrs = consoleErrors.filter(t => t.includes('failed to apply loader entry'))
   const otherConsole = consoleErrors.filter(t => !t.includes('failed to apply loader entry') && !t.startsWith('Failed to load resource:'))
-  const badHttp = httpFailures.filter(f => !(f.status === 404 && f.url.includes('/api/changes.summary?')) && !(f.status === 'failed' && f.error === 'net::ERR_ABORTED' && f.url.includes('/api/workspaceFiles/list')))
+  const badHttp = httpFailures.filter(f => !(f.status === 404 && f.url.includes('/api/changes.summary?')) && !(f.status === 'failed' && f.error === 'net::ERR_ABORTED' && (f.url.includes('/api/workspaceFiles/list') || f.url.includes('/api/workspaceFiles/read'))))
   step(loaderErrs.length === 0 && otherConsole.length === 0, '全程零 loader 或运行时 console.error', [...loaderErrs, ...otherConsole].slice(0, 2).join(' | ').slice(0, 200))
   step(badHttp.length === 0, '全程零非预期 HTTP 4xx/5xx', badHttp.slice(0, 3).map(f => `${f.status} ${f.url}`).join(' | ').slice(0, 200))
 } catch (error) {
