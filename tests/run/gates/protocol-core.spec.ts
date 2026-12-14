@@ -826,6 +826,15 @@ test('evidence_threshold：evidence quality 低于门槛 → 红（BUG-271）', 
   assert.ok(!has(ok, 'evidence-threshold'))
 })
 
+test('evidence_threshold：非 A-D 的非法质量等级必须点名（不得被当成低质静默）', () => {
+  const protocol = baseProtocol({ gates: { ...baseProtocol().gates, evidence_threshold: 'A' } })
+  const findings = evaluateBundle({
+    protocol, questionText: questionOf(protocol), planText: planOf(6), topicsText: topicsOf(6), auditText: '', hasSnapshot: false,
+    evidences: [{ file: 'evidence/e.md', quality: 'Z' }], criticalEvidence: ['evidence/e.md'],
+  })
+  assert.ok(findings.some(f => f.code === 'evidence-threshold' && f.message.includes('不是 A-D')), JSON.stringify(findings))
+})
+
 test('output.length：final 低于 min → 红；区间内 → 绿（BUG-272）', () => {
   const protocol = baseProtocol({ output: { ...baseProtocol().output, length: { min: 50, max: 120, unit: 'words' } } })
   const short = '# Final\n\n## 决策摘要\n\n## 备选与取舍\n\n## 关键依据\n\n## 目前不能判断\n\n短。\n'

@@ -210,6 +210,17 @@
     "sunset": "method-library-tool.e2e 退役、或 runLoaderSmoke 上游提供本仓装配原语时退役",
     "lane": "support"
   },
+  "mutation.e2e.ts": {
+    "tier": "nightly",
+    "job": "keyless",
+    "cost": "medium",
+    "uniqueClaim": "10 个核心裁判/守卫文件 32 个策展变异体经 Vite enforce:pre 内存注入，100% 击杀、0 存活、0 未注入（零 Stryker，不依赖 git diff）",
+    "oracle": [
+      "tests/checks/test-infra/mutation-core.test.ts"
+    ],
+    "sunset": "当关键裁判核迁出或全部由默认回归覆盖时退役",
+    "lane": "e2e"
+  },
   "method-library-tool.e2e.ts": {
     "tier": "nightly",
     "job": "deploy",

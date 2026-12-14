@@ -9,7 +9,7 @@ opened: 2026-12-14
 > 问题：以（1）`ai_dev_harness_testing/40-for-coding-agents/single-agent-engineering` 及其上游 9 卷一手实证的 Testing/Harness 策略启发、（2）`vendor/dsh/` 原生组件与测试/校验机制深挖、（3）本仓 Git 历史 799 张已归档缺陷卡（重点解剖最新穿透 `BUG-773..BUG-812` 共 40 张）为三大输入，系统梳理「生产态（开发态 Harness）」与「运行态（插件运行态 Harness）」两个质量把控系统的真实基线、先吃干原生后的极薄补位方案，以及明确不采纳边界。
 > **交付定位**：本卷及配套 4 份论证文档已完成**6 组对 `HEAD` (`e34432f9`) 与 `vendor/dsh` (`dsh-v0.2.2-rc.5`) 的只读实证实验**及两轮对抗复审（消解 6 处 Blocker 与 9 处 Major 耦合/误读），已转立为 5 张 `_backlog/issues/` 实施卡。
 > 消费者：用户 2026-12-14 拍板立卡并设定 Goal 自动落地（Issue 1–5 全部收口后整目录归档）
-> 产出的卡：[Issue 1（止血/路由/合流）](../../_archived/settled_issues/2026-12-14-harness-p0-guard-routing-vendor-merge.md) · [Issue 2（槽位减负与台账生成）](../../_archived/settled_issues/2026-12-14-harness-smoke-slot-rebalance-and-escape-gen.md) · [Issue 3（差分/矩阵/XSS/策展变异）](../../issues/2026-12-14-harness-vendor-diff-matrices-and-inproc-mutator.md) · [Issue 4（压缩补挂/锚点/熔断）](../../issues/2026-12-14-runtime-compaction-anchor-and-hard-guards.md) · [Issue 5（异步 PBT/探针/校准/重放）](../../issues/2026-12-14-async-pbt-collateral-and-cutpoint-replay.md)
+> 产出的卡：[Issue 1（止血/路由/合流）](../../_archived/settled_issues/2026-12-14-harness-p0-guard-routing-vendor-merge.md) · [Issue 2（槽位减负与台账生成）](../../_archived/settled_issues/2026-12-14-harness-smoke-slot-rebalance-and-escape-gen.md) · [Issue 3（差分/矩阵/XSS/策展变异）](../../_archived/settled_issues/2026-12-14-harness-vendor-diff-matrices-and-inproc-mutator.md) · [Issue 4（压缩补挂/锚点/熔断）](../../issues/2026-12-14-runtime-compaction-anchor-and-hard-guards.md) · [Issue 5（异步 PBT/探针/校准/重放）](../../issues/2026-12-14-async-pbt-collateral-and-cutpoint-replay.md)
 > 结论：已定性（v2 复审修正后按 5 张垂直切片 Issue 卡落地：[实证深挖与落地蓝图](2026-12-14-empirical-experiments-and-landing-plan.md)）
 
 ## 1. 调研边界与阅读前提（给接手 Reviewer 的前置约定）

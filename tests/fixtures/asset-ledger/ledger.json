@@ -783,6 +783,16 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
+      "path": "tests/checks/test-infra/mutation-core.test.ts",
+      "domain": "checks",
+      "lane": "checks",
+      "class": "check-gate",
+      "cost": "fast-inproc",
+      "uniqueClaim": "mutation-core.test.ts — 策展变异目录的防空跑/防过时锚点校验核回归（Issue 3）。",
+      "oracleType": "structured",
+      "sunset": "随门禁/台账合同退役"
+    },
+    {
       "path": "tests/checks/test-infra/run-silent-core.test.ts",
       "domain": "checks",
       "lane": "checks",
@@ -2159,6 +2169,16 @@
       "class": "unit-pure",
       "cost": "fast-inproc",
       "uniqueClaim": "content-injection 回归 — D40：研究内容在包内，由 src/content 以 runtime context 注入。",
+      "oracleType": "canonical",
+      "sunset": "随被测模块删除"
+    },
+    {
+      "path": "tests/pack/contract/cross-surface-matrices.spec.ts",
+      "domain": "pack",
+      "lane": "spec",
+      "class": "unit-pure",
+      "cost": "fast-inproc",
+      "uniqueClaim": "cross-surface-matrices.spec.ts — 3 张跨面完备闭集矩阵（Issue 3 / A2）。",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
@@ -3729,6 +3749,36 @@
       "class": "vendor-compat",
       "cost": "fast-inproc",
       "uniqueClaim": "patch-targets-parity.vendor.spec.ts — 差分契约守卫（BUG-773）：",
+      "oracleType": "canonical",
+      "sunset": "随 vendor 换 pin 重校"
+    },
+    {
+      "path": "tests/vendor/path-parity.vendor.spec.ts",
+      "domain": "vendor",
+      "lane": "vendor",
+      "class": "vendor-compat",
+      "cost": "fast-inproc",
+      "uniqueClaim": "path-parity.vendor.spec.ts — DSH fs-local 物理路径差分 + tool-fs 写工具集守卫（Issue 3 / A1）。",
+      "oracleType": "canonical",
+      "sunset": "随 vendor 换 pin 重校"
+    },
+    {
+      "path": "tests/vendor/preset-switch.vendor.spec.ts",
+      "domain": "vendor",
+      "lane": "vendor",
+      "class": "vendor-compat",
+      "cost": "fast-inproc",
+      "uniqueClaim": "preset-switch.vendor.spec.ts — DSH 原生 AgentPreset 切换/隔离真源差分（Issue 3 / A1）。",
+      "oracleType": "canonical",
+      "sunset": "随 vendor 换 pin 重校"
+    },
+    {
+      "path": "tests/vendor/session-v4-parity.vendor.spec.ts",
+      "domain": "vendor",
+      "lane": "vendor",
+      "class": "vendor-compat",
+      "cost": "fast-inproc",
+      "uniqueClaim": "session-v4-parity.vendor.spec.ts — DSH V4 会话格式真源差分（Issue 3 / A1）。",
       "oracleType": "canonical",
       "sunset": "随 vendor 换 pin 重校"
     },

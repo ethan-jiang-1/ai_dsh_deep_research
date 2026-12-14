@@ -146,7 +146,7 @@
 | 日常 commit | 每次 commit（pre-commit hook） | `git diff --cached --check` + `tools/test/pre-commit-scope.ts` 按暂存改动面路由 `verify.ts --only` 与 `tools/test/run-silent.ts`（`executed_tests > 0` / `skipped == 0`）；`PRE_COMMIT_FULL=1` 可强制全量 | `<15s`（日常窄路由） |
 | Push CI | 每次 push / PR（`.github/workflows/ci.yml`） | 全量 `pnpm verify` + `pnpm lint` + `pnpm test`（含 spec + checks + vendor）+ `pnpm typecheck` + `pnpm lint:type-aware` + `release.entry --install-only`（L2 安装，keyless） | 分钟级 |
 | 日常改门禁 | 动了 `checks/verify/gates/**`、`context.ts`、`gates-cases.ts` | `node checks/smoke/gates.e2e.ts --gate=<改的门禁>`（只跑该门禁的案例；`--case` 可再收窄） | 十几秒 |
-| 发布 / nightly | 发布候选、nightly CI | 全量门禁自测 + 干净室入口（pack.e2e / lifecycle / release）+ `release-check` | 分钟级，可接受 |
+| 发布 / nightly | 发布候选、nightly CI | 全量门禁自测 + 策展内存变异（`mutation.e2e`）+ 干净室入口（pack.e2e / lifecycle / release）+ `release-check` | 分钟级，可接受 |
 
 静默输出包装入口为 `pnpm test:silent`（`tools/test/run-silent.ts`）：全绿仅打印含实测 `executed_tests` 的单行摘要，失败则把完整日志写入 `runtime/smoke-workspace/run-silent.last.log` 并回显错误详情；过滤零命中（含 Node 空文件包装）或存在 `skipped` 用例时一律判红。
 

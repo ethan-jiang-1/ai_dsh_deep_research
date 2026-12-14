@@ -35,7 +35,7 @@ Status: implemented
   - ④ 以 `now = 2027-02-01` 判读真仓台账 → 「最新窗口 2026-11 的月末距今 62 天（上限 45）——过期分母会骗人」红；`maxAgeDays: 90` 回绿。
 - **代价与摩擦**：改规则集从此是两处改动（配置 + 指纹常量）。这是有意的准入点，与 `pnpm docs:gen` 的形态同构——不是校验和装饰。任何 `error` 降级都会在 `pnpm verify` 与 pre-commit 路由里立刻现形。
 - **按月变红是特性**：逃逸率台账若不按月续记，`pnpm test` 会在第 45 天后变红，失败信息直接给出补记步骤（追加窗口 → 按 `renderEscapeLedgerMarkdown` 同步 `docs/reference/escape-rate-ledger.md`）。
-- **未做（显式记录，避免假装覆盖）**：`docs/reference/escape-rate-ledger.md` **没有生成器**（`pnpm docs:gen` 的三份目标不含它），按月更新需要手工对齐渲染结果——这是下一轮的候选；抑制面没有做 Diff 级审计器（零存量 = 装了空转）；变异测试仍不引入（与门禁注入案例 + judge 埋雷校准在两个窄面重叠）。
+- **未做（显式记录，避免假装覆盖）**：抑制面没有做 Diff 级审计器（零存量 = 装了空转）；全仓 Stryker 与覆盖率红线仍不引入——2026-12-14 起仅启用窄核策展内存变异（见 [2026-12-14 策展内存变异器 Note](./2026-12-14-harness-vendor-diff-matrices-and-inproc-mutator.md)）。`escape-rate-ledger.md` 已于 2026-12-14 接入 `pnpm docs:gen` / `docs:check`（见 [冒烟槽位 Note](../process/2026-12-14-harness-smoke-slot-rebalance-and-escape-gen.md)）。
 - **不证明**：指纹不证明规则集「足够严」，只证明「没有被悄悄改松」；理由强制不证明理由是真的，只证明「有人必须写」；自证预算不证明那 48 条都没价值，只证明「不许无声变多」。
 
 ## Alternatives considered

@@ -6,6 +6,7 @@
 
 | 卡 | 结论与去向 | 日期 |
 |---|---|---|
+| [2026-12-14-harness-vendor-diff-matrices-and-inproc-mutator](2026-12-14-harness-vendor-diff-matrices-and-inproc-mutator.md) | DSH 真源差分（fs-local/session-v4/preset-switch）+ 3 张跨面闭集矩阵 + 客户端 XSS AST 守卫 + 零 Stryker 32/32 击杀策展内存变异器：[Note](../../../notes/implemented/testing/2026-12-14-harness-vendor-diff-matrices-and-inproc-mutator.md) | 2026-12-14 |
 | [2026-12-14-harness-smoke-slot-rebalance-and-escape-gen](2026-12-14-harness-smoke-slot-rebalance-and-escape-gen.md) | 冒烟槽位减负、`channel-start` 升格 `nightly` 与 `escape-rate-ledger.md` 接入纯函数 `docs:gen`（退役 cold-start、model-experience 并入 method-library-tool、gates-git-env 并入 gates.e2e）：[Note](../../../notes/implemented/process/2026-12-14-harness-smoke-slot-rebalance-and-escape-gen.md) | 2026-12-14 |
 | [2026-12-14-harness-p0-guard-routing-vendor-merge](2026-12-14-harness-p0-guard-routing-vendor-merge.md) | 现行 HEAD 交付守卫止血、pre-commit 子域路由修补与 test:vendor 合流（symlink cwd present、claims.finalRef 阻断、Exp 1 存活变异体补杀、单进程 spec+checks+vendor）：[Note](../../../notes/implemented/testing/2026-12-14-harness-p0-guard-routing-vendor-merge.md) | 2026-12-14 |
 | [2026-12-13-runtime-customization-closure](2026-12-13-runtime-customization-closure.md) | Goal A 运行态极简定制闭环（同轮正文回读、`method.kind=library`、`method-library-tool` 双模式 + Lead 独占窄写库工具、抗 `working_directory` `cd` 漂移 R1 守卫、`method-library.md` 读错显性告警、Method Editor 内置起步只改差异）：[Note](../../../notes/implemented/feature/2026-12-13-runtime-customization-closure.md) | 2026-12-13 |

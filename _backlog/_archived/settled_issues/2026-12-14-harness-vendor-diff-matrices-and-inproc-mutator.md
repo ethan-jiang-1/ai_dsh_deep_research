@@ -1,22 +1,22 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-14
 ---
 
 # 推敲：DSH 原生差分家族、跨面完备矩阵、XSS AST 守卫与 Nightly 策展内存变异器（Issue 3）
 
-> 立卡：2026-12-14 ｜ 状态：待落地 ｜ 类型：Task ｜ 结论倾向：现在做（2026-12-14 用户授权并设定 Goal 自主推进） ｜ 可关闭：否
-> 去向：implemented — `notes/implemented/testing/2026-12-14-harness-vendor-diff-matrices-and-inproc-mutator.md`（交付与卡关闭同变更；技术验收与四层证明：agent）
+> 立卡：2026-12-14 ｜ 状态：已结（2026-12-14 交付验证全绿；去向 implemented — [Note](../../../notes/implemented/testing/2026-12-14-harness-vendor-diff-matrices-and-inproc-mutator.md)） ｜ 类型：Task ｜ 结论倾向：现在做 ｜ 可关闭：是
+> 去向：implemented — [Note](../../../notes/implemented/testing/2026-12-14-harness-vendor-diff-matrices-and-inproc-mutator.md)（交付与卡关闭同变更；技术验收与四层证明：agent）
 
 **问题与期望结果：** 考古 `BUG-773..812` 显示 **`30%`（12/40）** 来自 `vendor/dsh` 差分漂移、**`25%`（10/40）** 来自跨面漏改、**`25%`（10/40）** 来自门禁/守卫自身盲区、另有静态安全与前端 XSS 缺口（`BUG-789`）及 `guards/index.ts` 未与 `journal-wire.ts#WRITE_TOOLS` 同源的问题。期望：收口 `WRITE_TOOLS` 单源（保留 `'multiedit'` 历史超集）、补齐 3 条 `tests/vendor/` 真源差分家族、建 3 张跨面完备闭集矩阵、在 `semantic-guardrails.test.ts` 增加 XSS/unsafe sink AST 守卫，并落地零 Stryker 的 Nightly 策展确定性内存变异冒烟（占用 Issue 2 预留的 1 个 `nightly` 槽位）。
-**当前情况：** 前置调研 [single-agent-harness-borrowing](../research/single-agent-harness-borrowing/README.md) 与 Exp 1/4/6 实证可行性已验证；v2 复审已用方案 A（确定性策展核白名单，不依赖 `git diff`）规避 `.github/workflows/nightly.yml` `fetch-depth: 1` 浅克隆空跑陷阱（B6），并明确需局部更新 `2026-12-09-gate-entry-exit-scale Note` 中关于“不引入变异测试”的裁决。
+**当前情况：** 前置调研 [single-agent-harness-borrowing](../../research/single-agent-harness-borrowing/README.md) 与 Exp 1/4/6 实证可行性已验证；v2 复审已用方案 A（确定性策展核白名单，不依赖 `git diff`）规避 `.github/workflows/nightly.yml` `fetch-depth: 1` 浅克隆空跑陷阱（B6），并明确需局部更新 `2026-12-09-gate-entry-exit-scale Note` 中关于“不引入变异测试”的裁决。
 **未决问题：** 无设计阻塞项；须确保全部新测试与 `mutation.e2e.ts` 带反证留证并保持 `asset-ledger` 棘轮绿。
 **下一步：** 按先红后绿落齐单源收口、3 条 `vendor` 差分、3 张矩阵、XSS AST 守卫与 `mutation.e2e.ts`（100% 击杀率），收尾并同变更归档。
 
 ## 已知与未决
 
 - **历史 ADR 与否决边界核对：**
-  - 已核对 [docs/testing.md](../../docs/testing.md)、[docs/contracts/code-discipline.md](../../docs/contracts/code-discipline.md)、[2026-12-09-gate-entry-exit-scale Note](../../notes/implemented/testing/2026-12-09-gate-entry-exit-scale.md)、[2026-12-13-run-gate-total-boundary-single-source Note](../../notes/implemented/bug-fix/2026-12-13-run-gate-total-boundary-single-source.md) 与 `notes/rejected/process/`（全数不触及）。
+  - 已核对 [docs/testing.md](../../../docs/testing.md)、[docs/contracts/code-discipline.md](../../../docs/contracts/code-discipline.md)、[2026-12-09-gate-entry-exit-scale Note](../../../notes/implemented/testing/2026-12-09-gate-entry-exit-scale.md)、[2026-12-13-run-gate-total-boundary-single-source Note](../../../notes/implemented/bug-fix/2026-12-13-run-gate-total-boundary-single-source.md) 与 `notes/rejected/process/`（全数不触及）。
   - **局部取代核销（notes/AGENTS.md）**：`2026-12-09-gate-entry-exit-scale.md` 第 38 行写「变异测试仍不引入」，本 Issue 的 Nightly 策展内存变异器构成局部取代——仍**拒绝**全仓 Stryker 与覆盖率红线，但针对 ~10–15 个核心裁判核启用零重包 Vite 内存变异；落地时须在 `2026-12-09` Note 与本 Issue owning Note 互链。
   - **B6 约束**：`nightly.yml` 为 `fetch-depth: 1` 定时运行，因此变异器采用确定性策展目录（不依赖 PR diff），且保证全跑耗时可控（~45–90s）与防空注/防零命中。
   - **M3 约束**：保留 `journal-wire.ts#WRITE_TOOLS` 含 `'multiedit'` 以兼容历史回放及 `verdict-audit.spec.ts:370` / `research-turn.spec.ts:111`，同时在 `tests/vendor/` 断言 `tool-fs ⊆ WRITE_TOOLS`。
@@ -60,3 +60,5 @@ opened: 2026-12-14
 ## 关闭条件
 
 A1–A5 全绿 + 全部先红后绿实证与局部取代互链入 Note + 本卡翻 `已结` 同变更归档进 `_backlog/_archived/settled_issues/`。
+
+> 归档：2026-12-14

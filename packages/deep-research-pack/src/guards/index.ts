@@ -15,8 +15,8 @@ import type { Session, UserMessage } from '@deepseek-ai/dsh-session'
 import type { PostToolDecision, ToolExecution, ToolExecutionResult, ToolGuardDenial } from '@deepseek-ai/dsh-tools'
 import { getOptionalHostService } from '../host/dsh-seam.ts'
 import { extractApplyPatchOps } from '../lib/events/patch-targets.ts'
+import { WRITE_TOOLS, toolWritePathsOf } from '../lib/events/journal-wire.ts'
 import {
-  extractApplyPatchTargets,
   inspectWrittenArtifact,
   isCriticRestrictedTarget,
   isCriticRole,
@@ -107,16 +107,10 @@ function denyGuard(
 }
 
 function writeTargetsForExec(exec: Readonly<ToolExecution>): string[] {
-  const args = exec.arguments as Record<string, unknown> | undefined
-  if (exec.name === 'write' || exec.name === 'edit') {
-    const target = args?.file_path
-    return typeof target === 'string' && target.trim() !== '' ? [target] : []
-  }
-  if (exec.name === 'apply_patch') {
-    // 保留原始拼写：守卫要同时看 `drt_` 词法身份与物理落点（目录 symlink 双向）。
-    return extractApplyPatchTargets(args?.input ?? args?.patch)
-  }
-  return []
+  if (!WRITE_TOOLS.has(exec.name)) return []
+  // 用 WRITE_TOOLS 单一正本决定「哪些工具算写」，再用 journal-wire 的路径提取正本
+  // 保留原始拼写（守卫要同时看 `drt_` 词法身份与物理落点，目录 symlink 双向）。
+  return [...toolWritePathsOf(exec.name, exec.arguments)]
 }
 
 const NODE_DISK_IO: GuardDiskIo = {

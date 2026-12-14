@@ -147,6 +147,10 @@ jobs:
       - name: Coverage command (observational)
         run: source tools/env.sh && pnpm test:coverage
 
+      # 策展内存变异器（零 Stryker、确定性目录；不依赖 shallow clone diff）。
+      - name: Curated in-memory mutation (keyless)
+        run: source tools/env.sh && node checks/smoke/mutation.e2e.ts
+
       # 门禁自测：注入案例 + 对照，经真实 verify 入口判红/判绿。此前只住在
       # "改 verify 必跑"的散文里——CI 上永不执行，门禁钝化只能在本地被发现。
       - name: Gate self-tests (injected regressions must be named red)

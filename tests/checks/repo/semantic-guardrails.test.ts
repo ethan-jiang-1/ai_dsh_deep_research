@@ -43,6 +43,7 @@ interface ScanIssues {
   clientAbsoluteApiPath: string[]
   optionalPeerTopLevelImport: string[]
   rawOpenSessionIdBypass: string[]
+  unsafeClientHtmlSink: string[]
 }
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
@@ -247,6 +248,79 @@ function atModuleScope(node: ts.Node): boolean {
   return true
 }
 
+function unwrapExpr(expr: ts.Expression): ts.Expression {
+  let current = expr
+  while (ts.isParenthesizedExpression(current) || ts.isAsExpression(current) || ts.isNonNullExpression(current)) {
+    current = current.expression
+  }
+  return current
+}
+
+/** 识别 `new Blob([...], { type: 'text/html...' })`（HTML 文档 Blob 的直接构造）。 */
+function isHtmlBlobConstructor(expr: ts.Expression, sf: ts.SourceFile): boolean {
+  const node = unwrapExpr(expr)
+  if (!ts.isNewExpression(node)) return false
+  const ctor = node.expression
+  if (!(ts.isIdentifier(ctor) && ctor.text === 'Blob')) return false
+  return /text\/html/i.test(node.getText(sf))
+}
+
+/** 收集本文件里的 HTML Blob 变量与 createObjectURL(HTML Blob) 结果变量。 */
+function htmlBlobVariablesOf(sf: ts.SourceFile): { readonly blobVars: ReadonlySet<string>; readonly urlVars: ReadonlySet<string> } {
+  const blobVars = new Set<string>()
+  const urlVars = new Set<string>()
+  const isUrlOfHtmlBlob = (init: ts.Expression): boolean => {
+    const node = unwrapExpr(init)
+    if (!ts.isCallExpression(node)) return false
+    const callee = node.expression
+    if (!(ts.isPropertyAccessExpression(callee) && callee.name.text === 'createObjectURL')) return false
+    const arg = node.arguments[0]
+    if (arg === undefined) return false
+    const value = unwrapExpr(arg)
+    if (isHtmlBlobConstructor(value, sf)) return true
+    return ts.isIdentifier(value) && blobVars.has(value.text)
+  }
+  const visit = (node: ts.Node): void => {
+    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer !== undefined) {
+      const init = unwrapExpr(node.initializer)
+      if (isHtmlBlobConstructor(init, sf)) blobVars.add(node.name.text)
+      else if (isUrlOfHtmlBlob(init)) urlVars.add(node.name.text)
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(sf)
+  return { blobVars, urlVars }
+}
+
+/** 表达式是否直接引用了 HTML Blob URL（变量或直接 createObjectURL(new Blob(..., text/html))）。 */
+function referencesHtmlBlobUrl(
+  expr: ts.Expression,
+  sf: ts.SourceFile,
+  vars: { readonly blobVars: ReadonlySet<string>; readonly urlVars: ReadonlySet<string> },
+): boolean {
+  let found = false
+  const visit = (node: ts.Node): void => {
+    if (found) return
+    if (ts.isIdentifier(node) && vars.urlVars.has(node.text)) { found = true; return }
+    if (ts.isCallExpression(node)) {
+      const callee = node.expression
+      if (ts.isPropertyAccessExpression(callee) && callee.name.text === 'createObjectURL') {
+        const arg = node.arguments[0]
+        if (arg !== undefined) {
+          const value = unwrapExpr(arg)
+          if (isHtmlBlobConstructor(value, sf) || (ts.isIdentifier(value) && vars.blobVars.has(value.text))) {
+            found = true
+            return
+          }
+        }
+      }
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(expr)
+  return found
+}
+
 export function scanPrograms(programs: readonly ts.Program[], packRoot = PACK): { fileCount: number; issues: ScanIssues } {
   const seenFiles = new Set<string>()
   const issues: ScanIssues = {
@@ -268,6 +342,7 @@ export function scanPrograms(programs: readonly ts.Program[], packRoot = PACK): 
     clientAbsoluteApiPath: [],
     optionalPeerTopLevelImport: [],
     rawOpenSessionIdBypass: [],
+    unsafeClientHtmlSink: [],
   }
   const legacyCounts = new Map<string, number>()
   const typeEscapeCounts = new Map<string, number>()
@@ -287,6 +362,7 @@ export function scanPrograms(programs: readonly ts.Program[], packRoot = PACK): 
       let hasHomedirCall = false
       let hasDshPathLiteral = false
       const rawReadVars = new Set<string>()
+      const htmlBlobVars = htmlBlobVariablesOf(sf)
       const visit = (node: ts.Node): void => {
         // 1. RunView.read / RunView.hasFile boundary
         if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
@@ -657,6 +733,65 @@ export function scanPrograms(programs: readonly ts.Program[], packRoot = PACK): 
           issues.topLevelAwait.push(`${rel}:${lc.line + 1} 禁止模块顶层 await using 声明`)
         }
 
+        // 19. 客户端 XSS / unsafe sink 静态守卫（BUG-789）：禁 dangerouslySetInnerHTML / innerHTML /
+        // outerHTML / document.write，禁无 noopener 的 window.open，禁 HTML Blob URL 进 window.open /
+        // location.href / <iframe src>（合法 <a download> 与 sandbox="" srcDoc 预览放行）。
+        if (rel.startsWith('src/client/')) {
+          const lineOf = (n: ts.Node): number => sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1
+          if (ts.isPropertyAccessExpression(node) && (node.name.text === 'innerHTML' || node.name.text === 'outerHTML')) {
+            issues.unsafeClientHtmlSink.push(`${rel}:${lineOf(node)} 禁止直接访问/赋值 ${node.name.text}——改用 React 文本子节点或安全 DOM 构造`)
+          } else if (ts.isPropertyAssignment(node) && ts.isIdentifier(node.name) && node.name.text === 'dangerouslySetInnerHTML') {
+            issues.unsafeClientHtmlSink.push(`${rel}:${lineOf(node)} 禁止 dangerouslySetInnerHTML——改用 React 文本节点`)
+          } else if (ts.isJsxAttribute(node) && node.name.getText(sf) === 'dangerouslySetInnerHTML') {
+            issues.unsafeClientHtmlSink.push(`${rel}:${lineOf(node)} 禁止 dangerouslySetInnerHTML——改用 React 文本节点`)
+          } else if (
+            ts.isCallExpression(node)
+            && ts.isPropertyAccessExpression(node.expression)
+            && ts.isIdentifier(node.expression.expression)
+            && node.expression.expression.text === 'document'
+            && (node.expression.name.text === 'write' || node.expression.name.text === 'writeln')
+          ) {
+            issues.unsafeClientHtmlSink.push(`${rel}:${lineOf(node)} 禁止 document.${node.expression.name.text}——会注入不可信 HTML`)
+          } else if (
+            ts.isCallExpression(node)
+            && ts.isPropertyAccessExpression(node.expression)
+            && ts.isIdentifier(node.expression.expression)
+            && node.expression.expression.text === 'window'
+            && node.expression.name.text === 'open'
+          ) {
+            const argsText = node.arguments.map(arg => arg.getText(sf)).join(', ')
+            const hasNoopener = node.arguments.some(arg => /noopener/i.test(arg.getText(sf)))
+            if (!hasNoopener) {
+              issues.unsafeClientHtmlSink.push(`${rel}:${lineOf(node)} window.open 缺 noopener（${argsText}）——反向标签页可接管 opener`)
+            }
+            if (node.arguments.some(arg => referencesHtmlBlobUrl(arg, sf, htmlBlobVars))) {
+              issues.unsafeClientHtmlSink.push(`${rel}:${lineOf(node)} 禁止把 HTML Blob URL 直接交给 window.open——同源执行不可信脚本（只允许 <a download>）`)
+            }
+          } else if (
+            ts.isBinaryExpression(node)
+            && node.operatorToken.kind === ts.SyntaxKind.EqualsToken
+            && ts.isPropertyAccessExpression(node.left)
+            && node.left.name.text === 'href'
+            && /^(?:window\.)?location$/.test(node.left.expression.getText(sf))
+            && referencesHtmlBlobUrl(node.right, sf, htmlBlobVars)
+          ) {
+            issues.unsafeClientHtmlSink.push(`${rel}:${lineOf(node)} 禁止把 HTML Blob URL 赋给 location.href——同源执行不可信脚本（只允许 <a download>）`)
+          } else if (
+            ts.isJsxAttribute(node)
+            && node.name.getText(sf) === 'src'
+            && node.parent !== undefined
+            && node.parent.parent !== undefined
+            && (ts.isJsxOpeningElement(node.parent.parent) || ts.isJsxSelfClosingElement(node.parent.parent))
+            && node.parent.parent.tagName.getText(sf) === 'iframe'
+            && node.initializer !== undefined
+            && ts.isJsxExpression(node.initializer)
+            && node.initializer.expression !== undefined
+            && referencesHtmlBlobUrl(node.initializer.expression, sf, htmlBlobVars)
+          ) {
+            issues.unsafeClientHtmlSink.push(`${rel}:${lineOf(node)} 禁止把 HTML Blob URL 直接塞进 <iframe src>——改用 sandbox="" + srcDoc 文本预览或 <a download>`)
+          }
+        }
+
         ts.forEachChild(node, visit)
       }
       visit(sf)
@@ -821,6 +956,7 @@ test('semantic-guardrails：packages/deep-research-pack/src 领域语义门禁�
     ...result.issues.clientAbsoluteApiPath,
     ...result.issues.optionalPeerTopLevelImport,
     ...result.issues.rawOpenSessionIdBypass,
+    ...result.issues.unsafeClientHtmlSink,
   ]
   assert.equal(all.length, 0, `领域语义守卫发现 ${all.length} 处违约：\n${all.join('\n')}`)
 })
@@ -1003,6 +1139,32 @@ test('semantic-guardrails 反证：四类变异注入必须各自转红（虚拟
   assert.equal(v18a.issues.optionalPeerTopLevelImport.length, 1, '未审计面顶层值 import optional peer 必须红')
   assert.equal(v18b.issues.optionalPeerTopLevelImport.length, 1, '副作用 import optional peer 必须红')
   assert.equal(v18ok.issues.optionalPeerTopLevelImport.length, 0, '纯 import type optional peer 不得误伤')
+})
+
+// 负例留证 2026-12-14：BUG-789——客户端 HTML 结果只可安全下载（<a download>）或 sandbox="" srcDoc 预览。
+// XSS / unsafe sink 规则用合成坏切片自证：无 noopener window.open、dangerouslySetInnerHTML/innerHTML、
+// document.write、HTML blob 进 window.open/location.href/<iframe src> 必红；合法 <a download> 必须放行。
+test('semantic-guardrails 负例：客户端 XSS / unsafe sink AST 规则（BUG-789）', () => {
+  const openNoNoopener = scanVirtualSource('src/client/Xss.ts', 'declare const window: { open(url: string): void }; window.open("https://example.com")', { prelude: false })
+  const openWithNoopener = scanVirtualSource('src/client/Xss.ts', 'declare const window: { open(url: string, target: string, features: string): void }; window.open("https://example.com", "_blank", "noopener")', { prelude: false })
+  const innerHtml = scanVirtualSource('src/client/Xss.ts', 'declare const el: { innerHTML: string }; el.innerHTML = "<img src=x onerror=alert(1)>"', { prelude: false })
+  const documentWrite = scanVirtualSource('src/client/Xss.ts', 'declare const document: { write(s: string): void }; document.write("<b>x</b>")', { prelude: false })
+  const dangerProp = scanVirtualSource('src/client/Xss.ts', 'export const props = { dangerouslySetInnerHTML: { __html: "<b>x</b>" } }', { prelude: false })
+  const htmlBlobOpen = scanVirtualSource('src/client/Xss.tsx', 'const url = URL.createObjectURL(new Blob(["<h1>x</h1>"], { type: "text/html" })); declare const window: { open(url: string, target: string, features: string): void }; window.open(url, "_blank", "noopener")', { prelude: false })
+  const htmlBlobLocation = scanVirtualSource('src/client/Xss.ts', 'const url = URL.createObjectURL(new Blob(["<h1>x</h1>"], { type: "text/html" })); declare const location: { href: string }; location.href = url', { prelude: false })
+  const htmlBlobIframe = scanVirtualSource('src/client/Xss.tsx', 'const url = URL.createObjectURL(new Blob(["<h1>x</h1>"], { type: "text/html" })); export function C() { return <iframe src={url} /> }', { prelude: true })
+  const safeDownload = scanVirtualSource('src/client/Safe.ts', 'const url = URL.createObjectURL(new Blob(["<h1>x</h1>"], { type: "text/html" })); declare const document: { createElement(tag: string): { href: string; download: string; click(): void; remove(): void }; body: { appendChild(n: unknown): void } }; const a = document.createElement("a"); a.href = url; a.download = "x.html"; document.body.appendChild(a); a.click(); a.remove()', { prelude: false })
+  const safeIframe = scanVirtualSource('src/client/Safe.tsx', 'declare const html: string; export function C() { return <iframe sandbox="" srcDoc={html} /> }', { prelude: true })
+  assert.equal(openNoNoopener.issues.unsafeClientHtmlSink.length, 1, '无 noopener 的 window.open 必须红')
+  assert.equal(openWithNoopener.issues.unsafeClientHtmlSink.length, 0, '带 noopener 的 window.open 不得误伤')
+  assert.equal(innerHtml.issues.unsafeClientHtmlSink.length, 1, 'innerHTML 赋值必须红')
+  assert.equal(documentWrite.issues.unsafeClientHtmlSink.length, 1, 'document.write 必须红')
+  assert.equal(dangerProp.issues.unsafeClientHtmlSink.length, 1, 'dangerouslySetInnerHTML 必须红')
+  assert.ok(htmlBlobOpen.issues.unsafeClientHtmlSink.length >= 1, 'HTML Blob URL 进 window.open 必须红')
+  assert.equal(htmlBlobLocation.issues.unsafeClientHtmlSink.length, 1, 'HTML Blob URL 赋 location.href 必须红')
+  assert.equal(htmlBlobIframe.issues.unsafeClientHtmlSink.length, 1, 'HTML Blob URL 进 iframe src 必须红')
+  assert.equal(safeDownload.issues.unsafeClientHtmlSink.length, 0, '合法 <a download> 必须放行')
+  assert.equal(safeIframe.issues.unsafeClientHtmlSink.length, 0, '合法 sandbox="" + srcDoc 预览必须放行')
 })
 
 test('semantic-guardrails 负例：readArtifact/deriveSteps/deriveBusinessBrief 非法组合编译期即红', { timeout: 120_000 }, () => {
