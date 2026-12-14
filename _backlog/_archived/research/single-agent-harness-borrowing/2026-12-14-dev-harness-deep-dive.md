@@ -5,7 +5,7 @@ intent: 深入拆解系统一（生产态开发 Harness）的 D1–D6 手术式�
 
 # 系统一（生产态开发 Harness）深度借鉴：`D1–D6` 精准狙击五大逃逸机理
 
-> **前置纠偏（避免虚荣复造）**：截至 `2026-12-14`，本仓已具备 `.oxlintrc.json` SHA-256 指纹（[b-pack-lint.ts](../../../checks/verify/gates/b-pack-lint.ts)）、[wide-suppress.ts](../../../checks/lib/repo/wide-suppress.ts) 具名且 ≥12 字理由强制、[asset-ledger.test.ts](../../../tests/checks/test-infra/asset-ledger.test.ts) `SELF_REFERENTIAL_BUDGET = 47` 双向精确棘轮、[escape-ledger.ts](../../../checks/lib/repo/escape-ledger.ts) 45 天新鲜度门、`e-workspace` 扫描分母与空语料守卫、`pnpm` vs 直调入口分层（见 [2026-12-09-gate-entry-exit-scale](../../../notes/implemented/testing/2026-12-09-gate-entry-exit-scale.md)、[2026-12-09-gate-observability](../../../notes/implemented/testing/2026-12-09-gate-observability-and-attribution.md) 与 [2026-12-09-daily-entry-cost-caliber](../../../notes/implemented/testing/2026-12-09-daily-entry-cost-caliber.md)），以及 `fast-check` 状态机套件和首个 DSH 差分用例（[patch-targets-parity.vendor.spec.ts](../../../tests/vendor/patch-targets-parity.vendor.spec.ts)）。
+> **前置纠偏（避免虚荣复造）**：截至 `2026-12-14`，本仓已具备 `.oxlintrc.json` SHA-256 指纹（[b-pack-lint.ts](../../../../checks/verify/gates/b-pack-lint.ts)）、[wide-suppress.ts](../../../../checks/lib/repo/wide-suppress.ts) 具名且 ≥12 字理由强制、[asset-ledger.test.ts](../../../../tests/checks/test-infra/asset-ledger.test.ts) `SELF_REFERENTIAL_BUDGET = 47` 双向精确棘轮、[escape-ledger.ts](../../../../checks/lib/repo/escape-ledger.ts) 45 天新鲜度门、`e-workspace` 扫描分母与空语料守卫、`pnpm` vs 直调入口分层（见 [2026-12-09-gate-entry-exit-scale](../../../../notes/implemented/testing/2026-12-09-gate-entry-exit-scale.md)、[2026-12-09-gate-observability](../../../../notes/implemented/testing/2026-12-09-gate-observability-and-attribution.md) 与 [2026-12-09-daily-entry-cost-caliber](../../../../notes/implemented/testing/2026-12-09-daily-entry-cost-caliber.md)），以及 `fast-check` 状态机套件和首个 DSH 差分用例（[patch-targets-parity.vendor.spec.ts](../../../../tests/vendor/patch-targets-parity.vendor.spec.ts)）。
 > 本卷 `D1–D6` 不重谈已落地的能力，只聚焦**为什么 `BUG-773..812`（`7 P0 + 33 P1`）依然穿透上述防线**，以及如何用最小工程成本借力 `single-agent-engineering` 与 `vendor/dsh/` 原生能力一一封口。
 
 ---
@@ -38,7 +38,7 @@ intent: 深入拆解系统一（生产态开发 Harness）的 D1–D6 手术式�
 ### 2. DSH 原生支撑 × `single-agent-engineering` 三路并进
 
 1. **路 1 · 把单个成功范本扩展为「DSH 真源差分测试家族」**（`RE-31 Ch.02` + `tests/vendor/`）：
-   - 2026-12-13 修复 `BUG-773/804` 后，仓库已在 [patch-targets-parity.vendor.spec.ts](../../../tests/vendor/patch-targets-parity.vendor.spec.ts) 用 `vendor/dsh/packages/fs/fs-patch/src/parse.ts#parsePatch` 成功钉死了 `extractApplyPatchOps`；
+   - 2026-12-13 修复 `BUG-773/804` 后，仓库已在 [patch-targets-parity.vendor.spec.ts](../../../../tests/vendor/patch-targets-parity.vendor.spec.ts) 用 `vendor/dsh/packages/fs/fs-patch/src/parse.ts#parsePatch` 成功钉死了 `extractApplyPatchOps`；
    - 同理必须立刻补齐**其余 4 条已被第 5 代 P0/P1 反复咬出的 DSH 差分家族**（全部跑在无密钥 `tests/vendor/*.vendor.spec.ts` 中）：
      1. **路径解析与隔离差分（打 `BUG-791/792/802/809`）**：将本包 `normalizeGuardPath` / `expandGuardHome` / `safeTarget` 与 DSH `fs-local` 真实路径展开及权限解析引擎对同一组对抗路径样本（`~/`、`symlink/../目标`、悬空 symlink、嵌套 `cwd`、Windows/POSIX 分隔符）跑差分断言；
      2. **V4 会话关系与载荷差分（打 `BUG-790/800/803`）**：将 `session-title-fallback`、`buildProjectionSafeEvents` 与 `research-turn` 所有合成/解析事件直接送入 DSH `session` V4 `assertReleasedV4Relationships` 与真实校验器，替代静态 mock event；
@@ -47,11 +47,11 @@ intent: 深入拆解系统一（生产态开发 Harness）的 D1–D6 手术式�
    - 同时扩展 `dsh-tool-testkit`（`executeModelToolFixture`）与 `dsh-remote-mock`（强制 `assertNoUnmatched()` + `RemoteError` `code` 判别），从源头杜绝手工假 stub 幻觉。
 
 2. **路 2 · 为 `27/41`（`65.9%`）未覆盖异步状态组件补齐 `fast-check` + `dsh-ci-test-reliability` 静默销毁线**（`RE-31 Ch.03` + Exp 6A 实测）：
-   - Exp 6A 盘点 `packages/deep-research-pack/src/` `41` 个含异步订阅/定时器/文件锁/事务的组件中仍有 **`27` 个（`65.9%`）** 缺 `fast-check` 状态机保护；必须把高危断点 [watch-method-mutations.ts](../../../packages/deep-research-pack/src/client/defaults/watch-method-mutations.ts)（`BUG-795`）、[session-stream-store.ts](../../../packages/deep-research-pack/src/client/contract/session-stream-store.ts)（`BUG-798`）、[method-library-io.ts](../../../packages/deep-research-pack/src/method-library-io.ts)（`BUG-780`）、[settings.ts](../../../packages/deep-research-pack/src/startup/settings.ts)（`BUG-802`）及 `session-follow.ts` / `final-availability-store.ts` / `delivery-watch.ts` 纳入强制交错动作序列 PBT + barrier 重叠竞态 + `dispose()` 静默期断言。
+   - Exp 6A 盘点 `packages/deep-research-pack/src/` `41` 个含异步订阅/定时器/文件锁/事务的组件中仍有 **`27` 个（`65.9%`）** 缺 `fast-check` 状态机保护；必须把高危断点 [watch-method-mutations.ts](../../../../packages/deep-research-pack/src/client/defaults/watch-method-mutations.ts)（`BUG-795`）、[session-stream-store.ts](../../../../packages/deep-research-pack/src/client/contract/session-stream-store.ts)（`BUG-798`）、[method-library-io.ts](../../../../packages/deep-research-pack/src/method-library-io.ts)（`BUG-780`）、[settings.ts](../../../../packages/deep-research-pack/src/startup/settings.ts)（`BUG-802`）及 `session-follow.ts` / `final-availability-store.ts` / `delivery-watch.ts` 纳入强制交错动作序列 PBT + barrier 重叠竞态 + `dispose()` 静默期断言。
 
 3. **路 3 · 全仓共享「对抗输入 Fuzz 种子库」+ 安全静态护栏**（`RE-31 Ch.03/04`）：
    - 在 `tests/` 抽象一份**零网络轻量级对抗种子集**，统一喂给正则/路径/Frontmatter/Markdown 折算与渲染输入器：`UTF-8 BOM`、原始非法字节、`中文全角括号（示范）`、`带点号 slug`、`多层含 drt_ 的父路径`、`symlink/..`、`~/`、`悬空软链`、`超长 YAML 列表`、含 `<script>`/`onerror` 的恶意报告 HTML（直防 `BUG-782/789/796/805/807`）；
-   - 在 [semantic-guardrails.test.ts](../../../tests/checks/repo/semantic-guardrails.test.ts) 新增 **2 条轻量 AST 安全规则**：禁止客户端 `window.open` 缺少 `'noopener'` 与禁止直渲染未经消毒或同源 `blob:` 执行未经隔离的外部/AI 报告 HTML（直狙 `BUG-789 [P0]`）。
+   - 在 [semantic-guardrails.test.ts](../../../../tests/checks/repo/semantic-guardrails.test.ts) 新增 **2 条轻量 AST 安全规则**：禁止客户端 `window.open` 缺少 `'noopener'` 与禁止直渲染未经消毒或同源 `blob:` 执行未经隔离的外部/AI 报告 HTML（直狙 `BUG-789 [P0]`）。
 
 ---
 
@@ -67,7 +67,7 @@ intent: 深入拆解系统一（生产态开发 Harness）的 D1–D6 手术式�
 4. **修补 `change-scope-route.ts` 路由黑洞 + `test:vendor` 合流（Exp 2 实测最高 ROI × M5/M6 修正）**：
    - 拆掉 `hasPackGuards`/`hasPackCode` 互斥 `else if`，按子域精细补齐 `guards/lib/gates/channel/analyze/harness/probes/shared` 与 `tests/vendor/` 映射，消除对 staged `tests/vendor/` 的旧过滤，`run-silent.ts` 窄跑直调 `node_modules/.bin/vitest` 去起壳税；将 `package.json` `test` 合流为单进程 `vitest run --project spec --project checks --project vendor`（同步 `layering.test.ts`、`ci.yml` 与文档）。
 5. **吸收 `vendor/dsh/scripts/` 三项现成设计哲学**：
-   - 借鉴 `verify-no-bare-dispatcher.ts` AST 守卫思路保护所有跨网络 fetch 调用不被绕过全局隔离/代理规则，并为 [llm-socket-isolation.cjs](../../../tools/channel/llm-socket-isolation.cjs) 补齐 `Request` / `URL` / 大小写 HTTP verb / 含空格 cwd 四联对账（封死 `BUG-810`）；
+   - 借鉴 `verify-no-bare-dispatcher.ts` AST 守卫思路保护所有跨网络 fetch 调用不被绕过全局隔离/代理规则，并为 [llm-socket-isolation.cjs](../../../../tools/channel/llm-socket-isolation.cjs) 补齐 `Request` / `URL` / 大小写 HTTP verb / 含空格 cwd 四联对账（封死 `BUG-810`）；
    - 借鉴 `verify-config-source-ownership.ts` 锁定配置唯一写入者与优先级（环境变量临时覆盖绝不回写覆坏持久化 `settings.json`，封死 `BUG-802`）；
    - 借鉴 `verify-v3-event-vocabulary.ts` 保护事件词表，防止再次合成出缺 `data.turn` / `messageSeqs` 的非法事件（`BUG-790/800`）。
 
@@ -85,8 +85,8 @@ intent: 深入拆解系统一（生产态开发 Harness）的 D1–D6 手术式�
 
 ## `D5 [P1]` 物理神谕反退化锁与逃逸台账自动化/月内脉冲
 
-1. **封堵物理神谕降级退化（针对第 4 代教训）**：在 UI/UX 修复自审单与相关检查门中立下防退化契约——凡归因涉及布局、溢出、对比度、窗口拖拽或跨栏状态流（即第 4 代 `C1/C2/C3/C5` 类，如 `BUG-720/723/724`）的缺陷修复，**严禁仅提交 CSS/字符串正则测试代替真 Chromium [client-load.entry.ts](../../../checks/smoke/client-load.entry.ts) 或真 `webApp` 装配检验**。
-2. **补齐 [2026-12-09-gate-entry-exit-scale](../../../notes/implemented/testing/2026-12-09-gate-entry-exit-scale.md) 明示“未做”的逃逸台账生成器（M8 修正）**：将 [escape-rate-ledger.md](../../../docs/reference/escape-rate-ledger.md) 纯函数渲染（仅消费 `tests/fixtures/escape-ledger/ledger.json`）并入 `pnpm docs:gen` / `docs:check`，绝不在受字节对账的 Markdown 中混入动态 `_backlog/` 盘面张数以防误红。
+1. **封堵物理神谕降级退化（针对第 4 代教训）**：在 UI/UX 修复自审单与相关检查门中立下防退化契约——凡归因涉及布局、溢出、对比度、窗口拖拽或跨栏状态流（即第 4 代 `C1/C2/C3/C5` 类，如 `BUG-720/723/724`）的缺陷修复，**严禁仅提交 CSS/字符串正则测试代替真 Chromium [client-load.entry.ts](../../../../checks/smoke/client-load.entry.ts) 或真 `webApp` 装配检验**。
+2. **补齐 [2026-12-09-gate-entry-exit-scale](../../../../notes/implemented/testing/2026-12-09-gate-entry-exit-scale.md) 明示“未做”的逃逸台账生成器（M8 修正）**：将 [escape-rate-ledger.md](../../../../docs/reference/escape-rate-ledger.md) 纯函数渲染（仅消费 `tests/fixtures/escape-ledger/ledger.json`）并入 `pnpm docs:gen` / `docs:check`，绝不在受字节对账的 Markdown 中混入动态 `_backlog/` 盘面张数以防误红。
 
 ---
 

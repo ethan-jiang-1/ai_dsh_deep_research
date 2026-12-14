@@ -1,7 +1,8 @@
 // judge-calibration.spec.ts — Critic 生产评委校准核（TPR/TNR/leniency/Youden J + ΔJ/ΔTPR/ΔTNR 防抵消门禁 + dsh-llm-pi-ai 路由配置）回归。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
@@ -10,7 +11,10 @@ import {
   buildPiAiJudgeOverlay,
   confusionMatrixMetrics,
   evaluateCalibrationDrift,
+  evaluatePerCaseRegression,
+  evaluateRubricInversion,
   normalizeJudgeVerdict,
+  resolveHoldoutCasesPath,
   runJudgeCalibrationSelfChecks,
 } from '../../../checks/lib/probes/judge-calibration.ts'
 
@@ -109,4 +113,56 @@ test('critic-calibration ④：@deepseek-ai/dsh-llm-pi-ai 异源评委 overlay �
   assert.match(rendered, /name:\s*'@deepseek-ai\/dsh-agent-default-model'/)
   assert.match(rendered, /provider:\s*openrouter/)
   assert.throws(() => buildPiAiJudgeOverlay({ provider: 'deepseek-official', model: 'x' }), /route collision|deepseek-official/i)
+})
+
+test('critic-calibration ⑤：逐题 Pass→Fail 退化门槛（宏指标变好也拒）与 Rubric 反转一致性', () => {
+  const base = [
+    { case_id: 'a', pass: true },
+    { case_id: 'b', pass: true },
+    { case_id: 'c', pass: false },
+    { case_id: 'd', pass: true },
+  ]
+  const noRegression = evaluatePerCaseRegression(base, [
+    { case_id: 'a', pass: true }, { case_id: 'b', pass: true }, { case_id: 'c', pass: true }, { case_id: 'd', pass: true }, { case_id: 'new', pass: false },
+  ])
+  assert.equal(noRegression.pass, true)
+  assert.deepEqual(noRegression.regressions, [])
+  assert.deepEqual(noRegression.improvements, ['c'])
+  assert.deepEqual(noRegression.newInCandidate, ['new'])
+
+  const regressed = evaluatePerCaseRegression(base, [
+    { case_id: 'a', pass: false }, { case_id: 'b', pass: true }, { case_id: 'c', pass: true },
+  ])
+  assert.equal(regressed.pass, false, 'a 从 Pass 退化成 Fail 必须拒止')
+  assert.deepEqual(regressed.regressions, ['a'])
+  assert.deepEqual(regressed.missingInCandidate, ['d'])
+  assert.equal(evaluatePerCaseRegression(base, base, { maxRegressions: 1 }).maxRegressions, 1)
+  assert.throws(() => evaluatePerCaseRegression(base, [{ case_id: 'a', pass: true }, { case_id: 'a', pass: false }]), /重复/)
+  assert.throws(() => evaluatePerCaseRegression(base, base, { maxRegressions: -1 }), /非负/)
+
+  const normal = [{ case_id: 'a', judge_reject: true }, { case_id: 'b', judge_reject: false }]
+  const inverted = [{ case_id: 'a', judge_reject: false }, { case_id: 'b', judge_reject: true }]
+  assert.equal(evaluateRubricInversion(normal, inverted).pass, true)
+  const biased = evaluateRubricInversion(normal, [{ case_id: 'a', judge_reject: true }, { case_id: 'b', judge_reject: false }])
+  assert.equal(biased.pass, false, '正反 Rubric 同向（顺从偏置）必须拒止')
+  assert.deepEqual(biased.inconsistent, ['a', 'b'])
+  assert.equal(evaluateRubricInversion(normal, [{ case_id: 'a', judge_reject: false }]).pass, false)
+})
+
+test('critic-calibration ⑥：--holdout-dir 只接受仓外目录 + cases.json；仓内/缺失拒绝', () => {
+  assert.throws(() => resolveHoldoutCasesPath(ROOT, 'tests/fixtures/critic-calibration'), /仓外/)
+  assert.throws(() => resolveHoldoutCasesPath(ROOT, join(tmpdir(), 'judge-holdout-missing-dir')), /缺 cases.json/)
+  const dir = mkdtempSync(join(tmpdir(), 'judge-holdout-'))
+  try {
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(join(dir, 'cases.json'), '{"cases":[]}')
+    assert.equal(resolveHoldoutCasesPath(ROOT, dir), join(dir, 'cases.json'))
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+  const probeSource = readFileSync(join(ROOT, 'probes', 'behavior', 'critic-calibration-probe.ts'), 'utf8')
+  assert.match(probeSource, /--holdout-dir|argvValue\('holdout-dir'/)
+  assert.match(probeSource, /resolveHoldoutCasesPath/)
+  assert.match(probeSource, /evaluatePerCaseRegression/)
+  assert.match(probeSource, /perCaseRegression/)
 })

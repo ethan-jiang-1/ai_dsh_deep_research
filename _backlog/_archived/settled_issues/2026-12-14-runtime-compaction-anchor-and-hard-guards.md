@@ -9,7 +9,7 @@ opened: 2026-12-14
 > 去向：implemented — [Note](../../../notes/implemented/feature/2026-12-14-runtime-compaction-anchor-and-hard-guards.md)（交付与卡关闭同变更；技术验收与四层证明：agent）
 
 **问题与期望结果：** 经 Exp 5 实证与 v2 对抗复审（B1/B2/B4/M9）发现当前运行态存在四项真缺口：① 升至 DSH 0.2.2 后，上游 `web-app/cordis.patch.yml` 在 Host 禁用了 `compaction-basic` / `command-compact` / `tool-result-pruner` 并下放到各 preset 的隔离 `compaction` `cordis:group`，而本包全部 7 个 preset/worker 当前未挂载该组（相当于目前完全没有自动压缩与 `/compact`），且 `token-meter` 对本包中文资产低估 `1.49×–2.56×`；② 缺少压缩后不漂移、保 KV 缓存的离散态 `research:run-anchor`；③ `research-wave` 使用的 `workflow` 工具原生无总体超时，且非同参连续工具失败缺防自锁硬熔断；④ `fetch-fallback` 对 `200 OK` 反爬/挑战页空壳缺少 fail-loud 标识，`stream-fault.e2e.ts` 仅覆 `8/24` 种 `llm-mock-server` 故障。期望全部复用 DSH 原生边界实现补位（严禁绕过反爬/验证码、严禁污染 `minimal` 预设、严禁动 `vendor/dsh/`）。
-**当前情况：** 前置调研 [single-agent-harness-borrowing](../../research/single-agent-harness-borrowing/README.md) 已完成并经复审修清全部 Blocker（B1/B2/B4/M9）。
+**当前情况：** 前置调研 [single-agent-harness-borrowing](../research/single-agent-harness-borrowing/README.md) 已完成并经复审修清全部 Blocker（B1/B2/B4/M9）。
 **未决问题：** 压缩阈值 `thresholdRatio: 0.6` 属于值级调参，其加载配置与重发行为可无密钥证明，长程真模型防溢出效果需如实标注「值级调参由挂载/配置/回放证明结构与机制，真实长程溢出减降待真模型 run 观测」。
 **下一步：** 按 `## 方案与取舍` 实施、双端构建重渲染、通过全部 L1/Loader/Stream/Install/Snapshot 真实边界验证，并连同 owning Note 归档。
 

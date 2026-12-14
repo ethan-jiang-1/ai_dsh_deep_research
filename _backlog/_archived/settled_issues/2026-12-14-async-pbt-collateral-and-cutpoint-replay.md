@@ -1,12 +1,12 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-14
 ---
 
 # 推敲：高危异步 Store PBT 补全 × 种盘探针 collateral-check × 评委退化门与 $0 Cut-Point（Issue 5）
 
-> 立卡：2026-12-14 ｜ 状态：待落地 ｜ 类型：Task ｜ 结论倾向：现在做（2026-12-14 用户授权并设定 Goal 自主推进） ｜ 可关闭：否
-> 去向：implemented — `notes/implemented/testing/2026-12-14-async-pbt-collateral-and-cutpoint-replay.md`（交付与卡关闭同变更；技术验收与四层证明：agent）
+> 立卡：2026-12-14 ｜ 状态：已结（2026-12-14 交付验证全绿；去向 implemented — [Note](../../../notes/implemented/testing/2026-12-14-async-pbt-collateral-and-cutpoint-replay.md)） ｜ 类型：Task ｜ 结论倾向：现在做 ｜ 可关闭：是
+> 去向：implemented — [Note](../../../notes/implemented/testing/2026-12-14-async-pbt-collateral-and-cutpoint-replay.md)（交付与卡关闭同变更；技术验收与四层证明：agent）
 
 **问题与期望结果：** Exp 6 盘点揭示：① 全包 `41` 个含异步/订阅/锁事务的源码文件中仍有 `27` 个（`65.9%`）无 `fast-check` 状态机保护（包括曾多次出 BUG 的 `watch-method-mutations.ts`、`session-stream-store.ts`、`session-follow.ts`、`method-library-io.ts`、`startup/settings.ts`）；② `7` 支行为探针中除 `wave-execution-probe.ts` 外，其余 3 支会写盘种工作区的探针（`rerun-triage-probe.ts`、`defaults-probe.ts`、`method-library-probe.ts`）尚未接 `collateral-check.ts`（`Mb=0`）；③ `judge-calibration.ts` 缺少 Rubric 反转一致性检验、逐题 `Pass→Fail` 退化门槛与 `--holdout-dir` 仓外校验协议；④ 缺少基于 DSH 原生 `dsh-llm-replay` 的 `$0` Cut-Point 定点故障重放夹具。期望补齐上述 4 项验证纵深资产，并将本轮全部调研目录规范归档。
 **当前情况：** 前置调研 [single-agent-harness-borrowing](../research/single-agent-harness-borrowing/README.md) 已完成并经 v2 复审（M9④ 已明确仅对种盘 3 支探针接 `collateral-check.ts`，不对纯对话探针强行接入）。
@@ -16,7 +16,7 @@ opened: 2026-12-14
 ## 已知与未决
 
 - **历史 ADR 与否决边界核对：**
-  - 已核对 [docs/testing.md](../../docs/testing.md)、[2026-11-29-agent-eval-and-harness-evolution Note](../../notes/implemented/testing/2026-11-29-agent-eval-and-harness-evolution.md)、[2026-11-30-snapshots-vendor-alignment Note](../../notes/implemented/testing/2026-11-30-snapshots-vendor-alignment.md) 与 [2026-12-05-quality-architecture-v2 Note](../../notes/implemented/testing/2026-12-05-quality-architecture-v2.md)。
+  - 已核对 [docs/testing.md](../../../docs/testing.md)、[2026-11-29-agent-eval-and-harness-evolution Note](../../../notes/implemented/testing/2026-11-29-agent-eval-and-harness-evolution.md)、[2026-11-30-snapshots-vendor-alignment Note](../../../notes/implemented/testing/2026-11-30-snapshots-vendor-alignment.md) 与 [2026-12-05-quality-architecture-v2 Note](../../../notes/implemented/testing/2026-12-05-quality-architecture-v2.md)。
   - **M9④ 规则**：`critic-calibration-probe.ts`、`discipline-probe.ts`、`entry-chain-probe.ts` 为纯对话/评测集探针，不硬套 `collateral-check.ts`；只接入会种工作区写盘的 `rerun-triage-probe.ts`、`defaults-probe.ts`、`method-library-probe.ts`。
   - **归档规则（_backlog/AGENTS）**：Issue 5 结算关闭时，[single-agent-harness-borrowing](../research/single-agent-harness-borrowing/README.md) 的全部 5 个活跃消费者均已完结，须同变更（或收尾同链）将研究题整目录 `git mv` 进 `_backlog/_archived/research/`，修正其内部全部相对链接深度与 `issues/ -> settled_issues/` 指针，并补齐 `> 归档：2026-12-14`。
 
@@ -57,3 +57,5 @@ opened: 2026-12-14
 ## 关闭条件
 
 A1–A5 全绿 + Owning Note 成立并挂链 `docs/testing.md` + 本卡与研究题目录同变更完成归档。
+
+> 归档：2026-12-14

@@ -9,7 +9,7 @@ opened: 2026-12-14
 > 去向：implemented — [Note](../../../notes/implemented/testing/2026-12-14-harness-vendor-diff-matrices-and-inproc-mutator.md)（交付与卡关闭同变更；技术验收与四层证明：agent）
 
 **问题与期望结果：** 考古 `BUG-773..812` 显示 **`30%`（12/40）** 来自 `vendor/dsh` 差分漂移、**`25%`（10/40）** 来自跨面漏改、**`25%`（10/40）** 来自门禁/守卫自身盲区、另有静态安全与前端 XSS 缺口（`BUG-789`）及 `guards/index.ts` 未与 `journal-wire.ts#WRITE_TOOLS` 同源的问题。期望：收口 `WRITE_TOOLS` 单源（保留 `'multiedit'` 历史超集）、补齐 3 条 `tests/vendor/` 真源差分家族、建 3 张跨面完备闭集矩阵、在 `semantic-guardrails.test.ts` 增加 XSS/unsafe sink AST 守卫，并落地零 Stryker 的 Nightly 策展确定性内存变异冒烟（占用 Issue 2 预留的 1 个 `nightly` 槽位）。
-**当前情况：** 前置调研 [single-agent-harness-borrowing](../../research/single-agent-harness-borrowing/README.md) 与 Exp 1/4/6 实证可行性已验证；v2 复审已用方案 A（确定性策展核白名单，不依赖 `git diff`）规避 `.github/workflows/nightly.yml` `fetch-depth: 1` 浅克隆空跑陷阱（B6），并明确需局部更新 `2026-12-09-gate-entry-exit-scale Note` 中关于“不引入变异测试”的裁决。
+**当前情况：** 前置调研 [single-agent-harness-borrowing](../research/single-agent-harness-borrowing/README.md) 与 Exp 1/4/6 实证可行性已验证；v2 复审已用方案 A（确定性策展核白名单，不依赖 `git diff`）规避 `.github/workflows/nightly.yml` `fetch-depth: 1` 浅克隆空跑陷阱（B6），并明确需局部更新 `2026-12-09-gate-entry-exit-scale Note` 中关于“不引入变异测试”的裁决。
 **未决问题：** 无设计阻塞项；须确保全部新测试与 `mutation.e2e.ts` 带反证留证并保持 `asset-ledger` 棘轮绿。
 **下一步：** 按先红后绿落齐单源收口、3 条 `vendor` 差分、3 张矩阵、XSS AST 守卫与 `mutation.e2e.ts`（100% 击杀率），收尾并同变更归档。
 

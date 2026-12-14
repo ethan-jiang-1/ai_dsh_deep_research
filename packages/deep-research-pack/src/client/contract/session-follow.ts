@@ -66,6 +66,8 @@ export async function watchCoach(
 ): Promise<void> {
   let ready = false
   for await (const frame of follow(sessionId, signal)) {
+    // 上游 follow 可能忽略 signal 继续吐帧：消费者侧再守一次，abort 后绝不触发回调。
+    if (signal.aborted) return
     if (frame.kind === 'history') {
       if (!ready) {
         ready = true

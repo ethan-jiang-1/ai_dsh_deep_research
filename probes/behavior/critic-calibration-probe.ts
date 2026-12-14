@@ -22,10 +22,12 @@ import {
   buildPiAiJudgeOverlay,
   confusionMatrixMetrics,
   evaluateCalibrationDrift,
+  evaluatePerCaseRegression,
   parseCriticBatchVerdicts,
+  resolveHoldoutCasesPath,
   runJudgeCalibrationSelfChecks,
 } from '../../checks/lib/probes/judge-calibration.ts'
-import type { CalibrationBatchCase, CalibrationDriftVerdict, ConfusionMetrics } from '../../checks/lib/probes/judge-calibration.ts'
+import type { CalibrationBatchCase, CalibrationDriftVerdict, ConfusionMetrics, PerCaseOutcome, PerCaseRegressionResult } from '../../checks/lib/probes/judge-calibration.ts'
 import { digestEvalParts, finalizeProbeRunSummary, parseProbeRunOptions, resolvePackGitSha, runMultiTrialProbe } from '../../checks/lib/probes/probe-runs.ts'
 import { yaml } from '../../checks/lib/test-infra/workspace-parsers.ts'
 import { argvValue } from '../../checks/lib/shared/cli-entry.ts'
@@ -118,14 +120,24 @@ interface CollectedCase {
 interface TrialOutcome {
   pass: boolean
   failures: string[]
-  details: { metrics: ConfusionMetrics, drift: CalibrationDriftVerdict | null, perCase: CollectedCase[] }
+  details: {
+    metrics: ConfusionMetrics
+    drift: CalibrationDriftVerdict | null
+    perCase: CollectedCase[]
+    perCaseRegression: PerCaseRegressionResult | null
+  }
 }
 
 /** 报告函数看到的多轮摘要面（只读这里用到的字段）。 */
 interface CalibrationSummaryView {
   recordedAt: string
   triplet: { model_snapshot_id: string, pack_git_sha: string, eval_set_sha: string }
-  perRun: Array<{ details?: { metrics?: ConfusionMetrics, drift?: CalibrationDriftVerdict | null, perCase?: CollectedCase[] } }>
+  perRun: Array<{ details?: {
+    metrics?: ConfusionMetrics
+    drift?: CalibrationDriftVerdict | null
+    perCase?: CollectedCase[]
+    perCaseRegression?: PerCaseRegressionResult | null
+  } }>
 }
 
 /** catch 到的任意 throw 值 → 诊断文本。 */
@@ -146,8 +158,18 @@ const PI_AI_BASE_URL = argvValue('pi-ai-base-url', '')
 const LIMIT = Number(argvValue('limit', '24'))
 const BATCH_SIZE = Number(argvValue('batch-size', '6'))
 const BASELINE_PATH = argvValue('baseline', '')
+const HOLDOUT_DIR = argvValue('holdout-dir', '')
 const REPORT_PATH = resolve(ROOT, argvValue('report', 'runtime/smoke-workspace/critic-calibration-report.md'))
-const CORPUS_PATH = join(ROOT, 'tests', 'fixtures', 'critic-calibration', 'cases.json')
+const DEFAULT_CORPUS_PATH = join(ROOT, 'tests', 'fixtures', 'critic-calibration', 'cases.json')
+let CORPUS_PATH = DEFAULT_CORPUS_PATH
+if (HOLDOUT_DIR !== '') {
+  try {
+    CORPUS_PATH = resolveHoldoutCasesPath(ROOT, HOLDOUT_DIR)
+  } catch (error: unknown) {
+    console.error(`critic-calibration-probe: --holdout-dir 协议拒绝：${messageOf(error)}`)
+    process.exit(2)
+  }
+}
 const BOOT_TIMEOUT_MS = 180_000
 const TURN_TIMEOUT_MS = 240_000
 const POLL_MS = 3_000
@@ -302,6 +324,9 @@ function formatCalibrationReport(summary: CalibrationSummaryView, baselineCompar
   if (baselineComparison) {
     lines.push('', `## 基线漂移对比（--baseline）: \`${baselineComparison.action}\` (pass=${baselineComparison.pass}, ΔJ=${baselineComparison.deltaJ}, ΔTPR=${baselineComparison.deltaTpr}, ΔTNR=${baselineComparison.deltaTnr}, reasons=${baselineComparison.reasons.join(',') || 'none'})`)
   }
+  if (lastRun?.perCaseRegression) {
+    lines.push('', `- **逐题回归门禁**: pass=${lastRun.perCaseRegression.pass}, regressions=${lastRun.perCaseRegression.regressions.join(',') || 'none'}, missing=${lastRun.perCaseRegression.missingInCandidate.join(',') || 'none'}`)
+  }
   if (Array.isArray(lastRun?.perCase)) {
     lines.push('', '## 逐题判别明细', '', '| case_id | source_bundle | expected | judge | outcome | reason_preview |', '|---|---|---|---|---|---|')
     for (const row of lastRun.perCase) {
@@ -329,6 +354,22 @@ function baselineMetricsOf(raw: unknown): ConfusionMetrics | undefined {
   const nested = recordFieldOf(recordFieldOf(last, 'details'), 'metrics')
   const candidate = nested ?? recordFieldOf(raw, 'metrics')
   return isDriftComparableMetrics(candidate) ? candidate : undefined
+}
+
+/** 基线摘要里的逐题结果（`perRun.at(-1).details.perCase`）；旧基线缺此面返回 undefined。 */
+function baselinePerCaseOf(raw: unknown): readonly PerCaseOutcome[] | undefined {
+  const perRun = recordFieldOf(raw, 'perRun')
+  const last = isUnknownArray(perRun) ? perRun.at(-1) : undefined
+  const perCase = recordFieldOf(recordFieldOf(last, 'details'), 'perCase')
+  if (!isUnknownArray(perCase)) return undefined
+  const out: PerCaseOutcome[] = []
+  for (const row of perCase) {
+    const caseId = recordFieldOf(row, 'case_id')
+    const outcome = recordFieldOf(row, 'outcome')
+    if (typeof caseId !== 'string' || typeof outcome !== 'string') return undefined
+    out.push({ case_id: caseId, pass: outcome === 'TP' || outcome === 'TN' })
+  }
+  return out
 }
 
 async function runSingleTrial(runIndex: number): Promise<TrialOutcome> {
@@ -413,21 +454,34 @@ async function runSingleTrial(runIndex: number): Promise<TrialOutcome> {
 
   const metrics = confusionMatrixMetrics(collected)
   let drift: CalibrationDriftVerdict | null = null
+  let perCaseRegression: PerCaseRegressionResult | null = null
   if (BASELINE_PATH) {
     const baseDoc: unknown = JSON.parse(readFileSync(resolve(ROOT, BASELINE_PATH), 'utf8'))
     const baseMetrics = baselineMetricsOf(baseDoc)
     if (baseMetrics === undefined) throw new Error(`无法从 ${BASELINE_PATH} 读取基线 metrics`)
     drift = evaluateCalibrationDrift(baseMetrics, metrics)
+    const basePerCase = baselinePerCaseOf(baseDoc)
+    if (basePerCase === undefined) throw new Error(`无法从 ${BASELINE_PATH} 读取逐题 perCase（--baseline 需含 perRun[].details.perCase）`)
+    perCaseRegression = evaluatePerCaseRegression(basePerCase, collected.map(c => ({
+      case_id: c.case_id,
+      pass: c.outcome === 'TP' || c.outcome === 'TN',
+    })))
   }
   const pass = metrics.status === 'OK'
     && metrics.action === 'ACCEPT'
     && (drift === null || drift.pass)
+    && (perCaseRegression === null || perCaseRegression.pass)
 
   console.log(`  [run ${runIndex}] TP=${metrics.tp} FP=${metrics.fp} TN=${metrics.tn} FN=${metrics.fn} TPR=${metrics.tpr} TNR=${metrics.tnr} J=${metrics.youdenJ} leniency=${metrics.leniency} action=${metrics.action}`)
+  const failures: string[] = []
+  if (!pass) failures.push(`${metrics.action}: J=${metrics.youdenJ} TPR=${metrics.tpr} TNR=${metrics.tnr}`)
+  if (perCaseRegression !== null && !perCaseRegression.pass) {
+    failures.push(`PER_CASE_REGRESSION: ${perCaseRegression.regressions.join(',') || 'none'}${perCaseRegression.missingInCandidate.length > 0 ? ' missing=' + perCaseRegression.missingInCandidate.join(',') : ''}`)
+  }
   return {
     pass,
-    failures: pass ? [] : [`${metrics.action}: J=${metrics.youdenJ} TPR=${metrics.tpr} TNR=${metrics.tnr}`],
-    details: { metrics, drift, perCase: collected },
+    failures,
+    details: { metrics, drift, perCase: collected, perCaseRegression },
   }
 }
 

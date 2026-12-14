@@ -33,6 +33,10 @@ const CORPUS_ROOTS = ['snapshots/']
 const CORPUS_EXTRA = new Map([
   ['tests/fixtures/agent-eval/replay/retry-masking-session.v4.jsonl',
     'agent-eval 的 Retry-Masking 回放件：由 `@deepseek-ai/dsh-llm-replay` 的 deriveReplayScript 派生脚本，消费 = agent-eval 判据测试'],
+  ['tests/fixtures/cutpoint-replay/critic-write-guard.v4.jsonl',
+    'Cut-Point 夹具：Critic 越权 write 的坏工具调用切点；消费 = tests/vendor/cutpoint-replay.vendor.spec.ts'],
+  ['tests/fixtures/cutpoint-replay/present-prereq.v4.jsonl',
+    'Cut-Point 夹具：present 前置守卫的坏工具调用切点；消费 = tests/vendor/cutpoint-replay.vendor.spec.ts'],
 ])
 
 /** 非语料件：种子 home（Session header 但 cwd 相对化）或手写事件流。 */

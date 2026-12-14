@@ -1423,12 +1423,32 @@
       "sunset": "随被测模块删除"
     },
     {
+      "path": "tests/cockpit/client/session-follow-pbt.spec.ts",
+      "domain": "cockpit",
+      "lane": "spec",
+      "class": "unit-pure",
+      "cost": "fast-inproc",
+      "uniqueClaim": "session-follow-pbt.spec.ts — journal 帧装配、一次性探测与 coach 订阅的 fast-check + abort 静默屏障（Issue 5 / A1）。",
+      "oracleType": "structured",
+      "sunset": "随被测模块删除"
+    },
+    {
       "path": "tests/cockpit/client/session-follow.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
       "uniqueClaim": "session-follow.spec.ts — journal 流装配的纯函数契约（2026-11-03 P4 拆分）。",
+      "oracleType": "structured",
+      "sunset": "随被测模块删除"
+    },
+    {
+      "path": "tests/cockpit/client/session-stream-store-pbt.spec.ts",
+      "domain": "cockpit",
+      "lane": "spec",
+      "class": "unit-pure",
+      "cost": "fast-inproc",
+      "uniqueClaim": "session-stream-store-pbt.spec.ts — 按 session 合流 Store 的 fast-check 随机事件序列与 dispose 静默屏障（Issue 5 / A1）。",
       "oracleType": "structured",
       "sunset": "随被测模块删除"
     },
@@ -1490,6 +1510,16 @@
       "cost": "fast-inproc",
       "uniqueClaim": "v61-final-html.spec.ts — V6.1 R2/R3：交付后补进 final/ 的 HTML 版要在终稿呈现；刷新语义两级。",
       "oracleType": "canonical",
+      "sunset": "随被测模块删除"
+    },
+    {
+      "path": "tests/cockpit/client/watch-method-mutations-pbt.spec.ts",
+      "domain": "cockpit",
+      "lane": "spec",
+      "class": "unit-pure",
+      "cost": "fast-inproc",
+      "uniqueClaim": "watch-method-mutations-pbt.spec.ts — live 方法库写事件 watch 的 fast-check 交错状态机 + dispose 静默屏障（Issue 5 / A1）。",
+      "oracleType": "structured",
       "sunset": "随被测模块删除"
     },
     {
@@ -2263,6 +2293,16 @@
       "sunset": "随被测模块删除"
     },
     {
+      "path": "tests/pack/contract/method-library-io-pbt.spec.ts",
+      "domain": "pack",
+      "lane": "spec",
+      "class": "unit-pure",
+      "cost": "fast-inproc",
+      "uniqueClaim": "method-library-io-pbt.spec.ts — 方法库安全写接缝的 fast-check 事务属性（Issue 5 / A1）。",
+      "oracleType": "structured",
+      "sunset": "随被测模块删除"
+    },
+    {
       "path": "tests/pack/contract/method-library-io.spec.ts",
       "domain": "pack",
       "lane": "spec",
@@ -2590,6 +2630,16 @@
       "cost": "fast-inproc",
       "uniqueClaim": "startup-effect.spec.ts — Host 启动行的 effect 生命周期（2026-11-03 审计 P2/⑦）。",
       "oracleType": "canonical",
+      "sunset": "随被测模块删除"
+    },
+    {
+      "path": "tests/pack/startup/startup-settings-pbt.spec.ts",
+      "domain": "pack",
+      "lane": "spec",
+      "class": "unit-pure",
+      "cost": "fast-inproc",
+      "uniqueClaim": "startup-settings-pbt.spec.ts — home 级产品设置的 fast-check 合并/恢复/隔离属性（Issue 5 / A1）。",
+      "oracleType": "structured",
       "sunset": "随被测模块删除"
     },
     {
@@ -3513,6 +3563,16 @@
       "sunset": "随被测模块删除"
     },
     {
+      "path": "tests/run/probes/probe-collateral-wiring.spec.ts",
+      "domain": "run",
+      "lane": "spec",
+      "class": "unit-pure",
+      "cost": "fast-inproc",
+      "uniqueClaim": "probe-collateral-wiring.spec.ts — 3 支种盘行为探针必须接入 collateral-check.ts（Issue 5 / A2）。",
+      "oracleType": "canonical",
+      "sunset": "随被测模块删除"
+    },
+    {
       "path": "tests/run/probes/probe-index.spec.ts",
       "domain": "run",
       "lane": "spec",
@@ -3739,6 +3799,16 @@
       "class": "vendor-compat",
       "cost": "fast-inproc",
       "uniqueClaim": "config-volatile — 本包的 Settings 面（P3）：`enabled` 是唯一的 volatile 字段。",
+      "oracleType": "canonical",
+      "sunset": "随 vendor 换 pin 重校"
+    },
+    {
+      "path": "tests/vendor/cutpoint-replay.vendor.spec.ts",
+      "domain": "vendor",
+      "lane": "vendor",
+      "class": "vendor-compat",
+      "cost": "fast-inproc",
+      "uniqueClaim": "cutpoint-replay.vendor.spec.ts — 2 组 $0 Cut-Point：真实 dsh-llm-replay + AgentLoop + guards 的定点故障重放（Issue 5 / A4）。",
       "oracleType": "canonical",
       "sunset": "随 vendor 换 pin 重校"
     },

@@ -47,5 +47,5 @@ Exp 5 与 v2 对抗复审（B1/B2/B4/M9）确认 DSH 0.2.2 升级后本包运行
 - [Issue 4 结算卡](../../../_backlog/_archived/settled_issues/2026-12-14-runtime-compaction-anchor-and-hard-guards.md)
 - [Presets 合同 §8.6](../../../docs/contracts/presets.md)
 - [架构合同](../../../docs/architecture.md)
-- [运行态 deep-dive 调研](../../../_backlog/research/single-agent-harness-borrowing/2026-12-14-runtime-harness-deep-dive.md)
+- [运行态 deep-dive 调研](../../../_backlog/_archived/research/single-agent-harness-borrowing/2026-12-14-runtime-harness-deep-dive.md)
 - [验证宪法](../../../docs/testing.md)

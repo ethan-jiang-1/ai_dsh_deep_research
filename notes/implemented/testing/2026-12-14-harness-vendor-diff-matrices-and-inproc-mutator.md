@@ -50,7 +50,7 @@ Status: implemented
 ## Related
 
 - [Issue 3 结算卡](../../../_backlog/_archived/settled_issues/2026-12-14-harness-vendor-diff-matrices-and-inproc-mutator.md)
-- [单代理 Harness 双系统借调研](../../../_backlog/research/single-agent-harness-borrowing/README.md)
+- [单代理 Harness 双系统借调研](../../../_backlog/_archived/research/single-agent-harness-borrowing/README.md)
 - [验证宪法](../../../docs/testing.md)
 - [2026-12-09 门禁入口刻度 Note](./2026-12-09-gate-entry-exit-scale.md)（局部取代变异测试裁决）
 - [跨面矩阵与真源差分测试](../../../tests/pack/contract/cross-surface-matrices.spec.ts)

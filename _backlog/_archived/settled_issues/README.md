@@ -6,6 +6,7 @@
 
 | 卡 | 结论与去向 | 日期 |
 |---|---|---|
+| [2026-12-14-async-pbt-collateral-and-cutpoint-replay](2026-12-14-async-pbt-collateral-and-cutpoint-replay.md) | 5 个高危异步/事务模块 PBT + 3 支种盘探针 collateral + 逐题退化/Rubric 反转/`--holdout-dir` + 2 组 `$0` Cut-Point 重放：[Note](../../../notes/implemented/testing/2026-12-14-async-pbt-collateral-and-cutpoint-replay.md) | 2026-12-14 |
 | [2026-12-14-runtime-compaction-anchor-and-hard-guards](2026-12-14-runtime-compaction-anchor-and-hard-guards.md) | 7 preset/worker 隔离 compaction 组 + 离散 run-anchor（真投影重发）+ workflow 超时/连败熔断 + 200 OK soft_blocked 只报不绕 + stream-fault 12 类：[Note](../../../notes/implemented/feature/2026-12-14-runtime-compaction-anchor-and-hard-guards.md) | 2026-12-14 |
 | [2026-12-14-harness-vendor-diff-matrices-and-inproc-mutator](2026-12-14-harness-vendor-diff-matrices-and-inproc-mutator.md) | DSH 真源差分（fs-local/session-v4/preset-switch）+ 3 张跨面闭集矩阵 + 客户端 XSS AST 守卫 + 零 Stryker 32/32 击杀策展内存变异器：[Note](../../../notes/implemented/testing/2026-12-14-harness-vendor-diff-matrices-and-inproc-mutator.md) | 2026-12-14 |
 | [2026-12-14-harness-smoke-slot-rebalance-and-escape-gen](2026-12-14-harness-smoke-slot-rebalance-and-escape-gen.md) | 冒烟槽位减负、`channel-start` 升格 `nightly` 与 `escape-rate-ledger.md` 接入纯函数 `docs:gen`（退役 cold-start、model-experience 并入 method-library-tool、gates-git-env 并入 gates.e2e）：[Note](../../../notes/implemented/process/2026-12-14-harness-smoke-slot-rebalance-and-escape-gen.md) | 2026-12-14 |

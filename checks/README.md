@@ -271,7 +271,7 @@
 | lib/harness/viewport-geometry.ts | client-load-audit.support、viewport-geometry.spec | 真浏览器物理几何（水平溢出/右缘裁切/压扁/`elementFromPoint` 遮挡）、活 DOM 选择器命中率与 `@media print`/活 DOM 对比度（`rgb`/`rgba` 与 `color-mix` 序列化 `color(srgb ...)`、不可解析色 fail-loud）纯裁决核 |
 | lib/analyze/first-attempt.ts | agent-eval.spec、first-attempt.spec、run-trajectory-core | 穿透 Retry-Masking 的首次尝试成功率核（工件一次成型/URL 首访/Critic r1→终态/aligned timings） |
 | lib/probes/eval-stats.ts | agent-eval.spec、eval-stats.spec、probe-runs | 无偏 pass@k / pass^k U-statistic、Wilson 95% CI、版本三元组锁与定分母 M_old 条件 NFR 纯核 |
-| lib/probes/collateral-check.ts | eval-stats.spec、wave-execution-probe | 目标外工作区文件附带损伤检查（before/after 哈希 + dsh-workspace-changes 日志对账，`Mb = 0`） |
+| lib/probes/collateral-check.ts | defaults-probe、eval-stats.spec、method-library-probe、rerun-triage-probe、wave-execution-probe | 目标外工作区文件附带损伤检查（before/after 哈希 + dsh-workspace-changes 日志对账，`Mb = 0`） |
 | lib/probes/judge-calibration.ts | bundle-composition.vendor.spec、critic-calibration-probe、judge-calibration.spec | Critic 评委混淆矩阵（TPR/TNR/leniency/Youden J）、Agresti-Coull 95% CI、防抵消漂移门禁与 `@deepseek-ai/dsh-llm-pi-ai` 异源路由构造纯核 |
 | lib/probes/probe-runs.ts | critic-calibration-probe、defaults-probe、discipline-probe、entry-chain-probe、eval-stats.spec、method-library-probe、rerun-triage-probe、wave-execution-probe | 行为探针多轮采样（`--runs` / `--json`）与三元组聚合汇总壳 |
 | lib/harness/write-boundary.ts | write-boundary.test、write-boundary-check | Git `pre-commit` 写边界裁决纯核（禁提交脏 `vendor/dsh/`、`notes/archived/` 冻结历史改动、凭据及 `.claude/` / `CLAUDE.md`） |

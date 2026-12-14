@@ -9,7 +9,7 @@ opened: 2026-12-14
 > 去向：implemented — [Note](../../../notes/implemented/process/2026-12-14-harness-smoke-slot-rebalance-and-escape-gen.md)（交付与卡关闭同变更；技术验收与四层证明：agent）
 
 **问题与期望结果：** Exp 3 实证 `CAP.nightly = 13/13` 与 `CAP.slow = 11/11` 已满格锁死，重叠 L2 安装（`cold-start.entry.ts`）与独立计价（`model-experience.e2e.ts`）占住夜间名额，导致真正抓到启动锁竞态的 `channel-start.e2e.ts` 与真 CLI git-env 证据 `gates-git-env.e2e.ts` 长期困在 `dev-only`；同时 `nightly.yml` `deploy` 作业重复执行 `ci.yml` 已有的 `typecheck` 与 `test:vendor`，且 `docs/reference/escape-rate-ledger.md` 尚未接入 `pnpm docs:gen` / `docs:check`。期望在不突破 `CAP.nightly <= 13` / `CAP.slow <= 11` 预算且不破坏既有 ADR（明确撤回对 `asset-ledger` 与 `run-inventory`/`stream-diagnostics` 的误删提议）的前提下释放名额、消除重复、升格 `channel-start.e2e.ts` 并打通逃逸台账自动渲染。
-**当前情况：** 前置调研 [single-agent-harness-borrowing](../../research/single-agent-harness-borrowing/README.md) 已完成并经 v2 复审纠正 M1/M2/M4/M7/M8 与 B3。
+**当前情况：** 前置调研 [single-agent-harness-borrowing](../research/single-agent-harness-borrowing/README.md) 已完成并经 v2 复审纠正 M1/M2/M4/M7/M8 与 B3。
 **未决问题：** 无设计阻塞项；合并前须逐条确认 `cold-start` 唯一断言、`model-experience` 计价断言与 `gates-git-env` CLI 断言零丢失。
 **下一步：** 按 `## 方案与取舍` 实施合并、退役、升格与 `docs:gen` 接入，跑通全部真实冒烟入口后连同 owning Note 归档。
 

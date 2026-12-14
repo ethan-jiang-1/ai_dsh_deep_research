@@ -6,7 +6,6 @@
 
 | 卡 | 状态 | 一句话 |
 |---|---|---|
-| [异步 Store PBT 补全 × 种盘探针 collateral-check × 校准与 Cut-Point（Issue 5）](2026-12-14-async-pbt-collateral-and-cutpoint-replay.md) | `待落地` | `[P1/P2]` 5 高危异步模块补 `fast-check` + 静默销毁，3 种盘探针接 `collateral-check`，评委反转/退化门 + 2 组 `$0` Cut-Point 重放夹具 |
 
 已结卡见 [_archived/settled_issues](../_archived/settled_issues/README.md)。
 

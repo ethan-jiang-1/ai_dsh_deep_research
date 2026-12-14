@@ -7,6 +7,8 @@
 //   - Youden's J = TPR + TNR - 1
 //   - 防抵消联合门禁：J < minYoudenJ 或 |ΔJ| / |ΔTPR| / |ΔTNR| 任一越界即判 `REJECT_FALLBACK_HUMAN_OR_CODE`。
 
+import { existsSync } from 'node:fs'
+import { isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { textOfStrict } from '../shared/unknown-readers.ts'
 
 export const DEFAULT_CALIBRATION_THRESHOLDS = Object.freeze({
@@ -329,6 +331,140 @@ export function evaluateCalibrationDrift(
     deltaTpr,
     deltaTnr,
   }
+}
+
+/**
+ * `--holdout-dir` 仓外盲集协议：目录必须真实存在且解析后位于仓外，文件固定为 `<dir>/cases.json`。
+ * 仓内路径或缺失文件一律抛错（fail-closed：防止把公开训练题误当盲集）。
+ * @param root 仓根绝对路径。
+ * @param holdoutDir 用户传入的仓外目录（支持相对路径，相对 root 解析）。
+ * @returns 可读取的 holdout cases.json 绝对路径。
+ */
+export function resolveHoldoutCasesPath(root: string, holdoutDir: string): string {
+  const repo = resolve(root)
+  const dir = resolve(repo, holdoutDir)
+  const rel = relative(repo, dir)
+  const insideRepo = rel === '' || (rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel))
+  if (insideRepo) throw new Error(`--holdout-dir 必须是仓外目录（拒绝 ${dir}）`)
+  const path = join(dir, 'cases.json')
+  if (!existsSync(path)) throw new Error(`--holdout-dir 缺 cases.json：${path}`)
+  return path
+}
+
+/** 逐题比较的 Pass/Fail 样本（case_id 唯一；样本不足/重复按 fail-closed 处理）。 */
+export interface PerCaseOutcome {
+  readonly case_id: string
+  readonly pass: boolean
+}
+
+/** 逐题 Pass→Fail 退化门禁结果。 */
+export interface PerCaseRegressionResult {
+  readonly pass: boolean
+  readonly regressions: string[]
+  readonly improvements: string[]
+  readonly missingInCandidate: string[]
+  readonly newInCandidate: string[]
+  readonly maxRegressions: number
+}
+
+function caseOutcomeMap(rows: readonly PerCaseOutcome[], label: string): Map<string, boolean> {
+  const map = new Map<string, boolean>()
+  for (const row of rows) {
+    if (typeof row.case_id !== 'string' || row.case_id.trim() === '') throw new TypeError(`${label}: case_id 必须是非空字符串`)
+    if (map.has(row.case_id)) throw new TypeError(`${label}: case_id 重复 ${row.case_id}`)
+    if (typeof row.pass !== 'boolean') throw new TypeError(`${label}: ${row.case_id} 的 pass 必须是布尔值`)
+    map.set(row.case_id, row.pass)
+  }
+  return map
+}
+
+/**
+ * 逐题 `Pass→Fail` 退化门槛：防止总体宏指标改善掩盖个别样本退化（基线通过而候选失败的 case 直接拒止）。
+ * @param baseline 基线逐题结果。
+ * @param candidate 候选逐题结果。
+ * @param options.maxRegressions 允许的退化题数（默认 0）。
+ * @returns 退化题、改善题、缺失/新增题与 pass。
+ */
+export function evaluatePerCaseRegression(
+  baseline: readonly PerCaseOutcome[],
+  candidate: readonly PerCaseOutcome[],
+  options: { readonly maxRegressions?: number } = {},
+): PerCaseRegressionResult {
+  const maxRegressions = options.maxRegressions ?? 0
+  if (!Number.isSafeInteger(maxRegressions) || maxRegressions < 0) throw new RangeError('maxRegressions 必须是非负安全整数')
+  const before = caseOutcomeMap(baseline, 'baseline')
+  const after = caseOutcomeMap(candidate, 'candidate')
+  const regressions: string[] = []
+  const improvements: string[] = []
+  const missingInCandidate: string[] = []
+  const newInCandidate: string[] = []
+  for (const [caseId, passed] of before) {
+    if (!after.has(caseId)) {
+      missingInCandidate.push(caseId)
+      continue
+    }
+    if (passed && after.get(caseId) === false) regressions.push(caseId)
+    if (!passed && after.get(caseId) === true) improvements.push(caseId)
+  }
+  for (const caseId of after.keys()) if (!before.has(caseId)) newInCandidate.push(caseId)
+  regressions.sort(); improvements.sort(); missingInCandidate.sort(); newInCandidate.sort()
+  return {
+    pass: regressions.length <= maxRegressions && missingInCandidate.length === 0,
+    regressions, improvements, missingInCandidate, newInCandidate, maxRegressions,
+  }
+}
+
+/** 正/反 Rubric 的同题二分类结果（judge_reject = 应按反转后的 Rubric 拒/降级）。 */
+export interface RubricInversionOutcome {
+  readonly case_id: string
+  readonly judge_reject: boolean
+}
+
+/** Rubric 反转一致性结果（正反两次判定的拒/放行应严格互补）。 */
+export interface RubricInversionResult {
+  readonly pass: boolean
+  readonly inconsistent: string[]
+  readonly missingInverted: string[]
+  readonly newInInverted: string[]
+}
+
+function rubricMap(rows: readonly RubricInversionOutcome[], label: string): Map<string, boolean> {
+  const map = new Map<string, boolean>()
+  for (const row of rows) {
+    if (typeof row.case_id !== 'string' || row.case_id.trim() === '') throw new TypeError(`${label}: case_id 必须是非空字符串`)
+    if (map.has(row.case_id)) throw new TypeError(`${label}: case_id 重复 ${row.case_id}`)
+    if (typeof row.judge_reject !== 'boolean') throw new TypeError(`${label}: ${row.case_id} 的 judge_reject 必须是布尔值`)
+    map.set(row.case_id, row.judge_reject)
+  }
+  return map
+}
+
+/**
+ * Rubric 反转一致性：同一批题在原始与支持/驳回判据对调的 Rubric 下，拒/放行结论必须严格互补；
+ * 同向或缺失说明评委存在顺从/位置偏置或反转批次不完整，直接 fail-closed。
+ * @param normal 原始 Rubric 结果。
+ * @param inverted 反转 Rubric 结果。
+ * @returns 不一致题、缺失题与 pass。
+ */
+export function evaluateRubricInversion(
+  normal: readonly RubricInversionOutcome[],
+  inverted: readonly RubricInversionOutcome[],
+): RubricInversionResult {
+  const normalMap = rubricMap(normal, 'normal')
+  const invertedMap = rubricMap(inverted, 'inverted')
+  const inconsistent: string[] = []
+  const missingInverted: string[] = []
+  const newInInverted: string[] = []
+  for (const [caseId, reject] of normalMap) {
+    if (!invertedMap.has(caseId)) {
+      missingInverted.push(caseId)
+      continue
+    }
+    if (invertedMap.get(caseId) === reject) inconsistent.push(caseId)
+  }
+  for (const caseId of invertedMap.keys()) if (!normalMap.has(caseId)) newInInverted.push(caseId)
+  inconsistent.sort(); missingInverted.sort(); newInInverted.sort()
+  return { pass: inconsistent.length === 0 && missingInverted.length === 0 && newInInverted.length === 0, inconsistent, missingInverted, newInInverted }
 }
 
 /**

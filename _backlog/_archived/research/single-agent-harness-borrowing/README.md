@@ -6,17 +6,18 @@ opened: 2026-12-14
 # 单代理工程质量 Harness 双系统借鉴调研：Testing 策略启发 × DSH 原生深挖 × Git 缺陷考古
 
 > 状态：已定性
+> 归档：2026-12-14
 > 问题：以（1）`ai_dev_harness_testing/40-for-coding-agents/single-agent-engineering` 及其上游 9 卷一手实证的 Testing/Harness 策略启发、（2）`vendor/dsh/` 原生组件与测试/校验机制深挖、（3）本仓 Git 历史 799 张已归档缺陷卡（重点解剖最新穿透 `BUG-773..BUG-812` 共 40 张）为三大输入，系统梳理「生产态（开发态 Harness）」与「运行态（插件运行态 Harness）」两个质量把控系统的真实基线、先吃干原生后的极薄补位方案，以及明确不采纳边界。
 > **交付定位**：本卷及配套 4 份论证文档已完成**6 组对 `HEAD` (`e34432f9`) 与 `vendor/dsh` (`dsh-v0.2.2-rc.5`) 的只读实证实验**及两轮对抗复审（消解 6 处 Blocker 与 9 处 Major 耦合/误读），已转立为 5 张 `_backlog/issues/` 实施卡。
 > 消费者：用户 2026-12-14 拍板立卡并设定 Goal 自动落地（Issue 1–5 全部收口后整目录归档）
-> 产出的卡：[Issue 1（止血/路由/合流）](../../_archived/settled_issues/2026-12-14-harness-p0-guard-routing-vendor-merge.md) · [Issue 2（槽位减负与台账生成）](../../_archived/settled_issues/2026-12-14-harness-smoke-slot-rebalance-and-escape-gen.md) · [Issue 3（差分/矩阵/XSS/策展变异）](../../_archived/settled_issues/2026-12-14-harness-vendor-diff-matrices-and-inproc-mutator.md) · [Issue 4（压缩补挂/锚点/熔断）](../../_archived/settled_issues/2026-12-14-runtime-compaction-anchor-and-hard-guards.md) · [Issue 5（异步 PBT/探针/校准/重放）](../../issues/2026-12-14-async-pbt-collateral-and-cutpoint-replay.md)
+> 产出的卡：[Issue 1（止血/路由/合流）](../../settled_issues/2026-12-14-harness-p0-guard-routing-vendor-merge.md) · [Issue 2（槽位减负与台账生成）](../../settled_issues/2026-12-14-harness-smoke-slot-rebalance-and-escape-gen.md) · [Issue 3（差分/矩阵/XSS/策展变异）](../../settled_issues/2026-12-14-harness-vendor-diff-matrices-and-inproc-mutator.md) · [Issue 4（压缩补挂/锚点/熔断）](../../settled_issues/2026-12-14-runtime-compaction-anchor-and-hard-guards.md) · [Issue 5（异步 PBT/探针/校准/重放）](../../settled_issues/2026-12-14-async-pbt-collateral-and-cutpoint-replay.md)
 > 结论：已定性（v2 复审修正后按 5 张垂直切片 Issue 卡落地：[实证深挖与落地蓝图](2026-12-14-empirical-experiments-and-landing-plan.md)）
 
 ## 1. 调研边界与阅读前提（给接手 Reviewer 的前置约定）
 
 - **双系统划分**：
-  1. **系统一 · 生产态（开发态 Harness）**：维护本仓代码的 Coding Agent + `checks/` + `tests/` + `probes/` + `tools/` + `notes/` + `_backlog/`；正本见 [testing.md](../../../docs/testing.md)、[policy.md](../../../docs/policy.md)、[code-discipline.md](../../../docs/contracts/code-discipline.md) 与 [dev-loop.md](../../../docs/guides/dev-loop.md)。
-  2. **系统二 · 运行态（插件运行态 Harness）**：`packages/deep-research-pack` 在 DSH 会话中执行 `研究报告 = harness(bundle)` 的运行时质量把控；正本见 [architecture.md](../../../docs/architecture.md)、[roles.md](../../../docs/contracts/roles.md)、[presets.md](../../../docs/contracts/presets.md)、[data-model.md](../../../docs/contracts/data-model.md)。
+  1. **系统一 · 生产态（开发态 Harness）**：维护本仓代码的 Coding Agent + `checks/` + `tests/` + `probes/` + `tools/` + `notes/` + `_backlog/`；正本见 [testing.md](../../../../docs/testing.md)、[policy.md](../../../../docs/policy.md)、[code-discipline.md](../../../../docs/contracts/code-discipline.md) 与 [dev-loop.md](../../../../docs/guides/dev-loop.md)。
+  2. **系统二 · 运行态（插件运行态 Harness）**：`packages/deep-research-pack` 在 DSH 会话中执行 `研究报告 = harness(bundle)` 的运行时质量把控；正本见 [architecture.md](../../../../docs/architecture.md)、[roles.md](../../../../docs/contracts/roles.md)、[presets.md](../../../../docs/contracts/presets.md)、[data-model.md](../../../../docs/contracts/data-model.md)。
 - **写范围与状态约束**：本轮研究**仅停留在 `_backlog/research/` 调研层**，零改动业务源码、`checks/`、`tests/`、`probes/`、`tools/`、`docs/`、`notes/` 与 `vendor/dsh/`。
 - **多代理系统切口**：多写者并行写工作树隔离、队友防串通与跨代理 Trace 归因归 `ai_dev_harness_testing/40-for-coding-agents/multi-agent-system/` 与 `re-22-*`；本研究停在单代理工程态与编排器插件接口层。
 
@@ -24,7 +25,7 @@ opened: 2026-12-14
 
 ## 2. 三大信息源头总账（每条结论均可独立溯源核验）
 
-> 下方列出本套调研全部真实读取并交叉核对过的一手源路径与钉版锚点。遵循 [external.md](../../../docs/reference/external.md) 与跨仓/归档链接门禁规则，外部仓、`vendor/dsh/` 子模块内路径与冷归档路径一律使用反引号（不用 Markdown 相对链接）。
+> 下方列出本套调研全部真实读取并交叉核对过的一手源路径与钉版锚点。遵循 [external.md](../../../../docs/reference/external.md) 与跨仓/归档链接门禁规则，外部仓、`vendor/dsh/` 子模块内路径与冷归档路径一律使用反引号（不用 Markdown 相对链接）。
 
 ### 源头一 · 外部 Testing 与全 Harness 策略参考语料
 
@@ -64,16 +65,16 @@ opened: 2026-12-14
 - **仓库基线**：`ai_dsh_deep_research` `v0.4.16`，`HEAD = b6d0f480`（`1,425` 次 Git 提交，统计基线日期 `2026-12-14`）。
 - **核心契约与生产/检查入口**：
   - 合同与参考：`docs/{architecture,testing,policy}.md`、`docs/contracts/{roles,presets,data-model,client-ui,run-forms,code-discipline}.md`、`docs/guides/dev-loop.md`、`docs/reference/{external,discipline-matrix,escape-rate-ledger}.md`
-  - 包运行边界：[cordis.patch.yml](../../../packages/deep-research-pack/cordis.patch.yml)、[content/index.ts](../../../packages/deep-research-pack/src/content/index.ts)、[defaults/index.ts](../../../packages/deep-research-pack/src/defaults/index.ts)、[guards/index.ts](../../../packages/deep-research-pack/src/guards/index.ts)、[guards/policy.ts](../../../packages/deep-research-pack/src/guards/policy.ts)、[fetch-fallback/orchestrate.ts](../../../packages/deep-research-pack/src/fetch-fallback/orchestrate.ts)、[fetch-fallback/policy.ts](../../../packages/deep-research-pack/src/fetch-fallback/policy.ts)
-  - 验证、门禁与探针：[context.ts](../../../checks/verify/context.ts)、[b-pack-lint.ts](../../../checks/verify/gates/b-pack-lint.ts)、[wide-suppress.ts](../../../checks/lib/repo/wide-suppress.ts)、[escape-ledger.ts](../../../checks/lib/repo/escape-ledger.ts)、[collateral-check.ts](../../../checks/lib/probes/collateral-check.ts)、[judge-calibration.ts](../../../checks/lib/probes/judge-calibration.ts)、[semantic-guardrails.test.ts](../../../tests/checks/repo/semantic-guardrails.test.ts)、[asset-ledger.test.ts](../../../tests/checks/test-infra/asset-ledger.test.ts)、[patch-targets-parity.vendor.spec.ts](../../../tests/vendor/patch-targets-parity.vendor.spec.ts)、[bundle-composition.vendor.spec.ts](../../../tests/vendor/bundle-composition.vendor.spec.ts)、[stream-fault.e2e.ts](../../../checks/smoke/stream-fault.e2e.ts)、[fetch-fallback.e2e.ts](../../../checks/smoke/fetch-fallback.e2e.ts)、[method-library-tool.e2e.ts](../../../checks/smoke/method-library-tool.e2e.ts)
+  - 包运行边界：[cordis.patch.yml](../../../../packages/deep-research-pack/cordis.patch.yml)、[content/index.ts](../../../../packages/deep-research-pack/src/content/index.ts)、[defaults/index.ts](../../../../packages/deep-research-pack/src/defaults/index.ts)、[guards/index.ts](../../../../packages/deep-research-pack/src/guards/index.ts)、[guards/policy.ts](../../../../packages/deep-research-pack/src/guards/policy.ts)、[fetch-fallback/orchestrate.ts](../../../../packages/deep-research-pack/src/fetch-fallback/orchestrate.ts)、[fetch-fallback/policy.ts](../../../../packages/deep-research-pack/src/fetch-fallback/policy.ts)
+  - 验证、门禁与探针：[context.ts](../../../../checks/verify/context.ts)、[b-pack-lint.ts](../../../../checks/verify/gates/b-pack-lint.ts)、[wide-suppress.ts](../../../../checks/lib/repo/wide-suppress.ts)、[escape-ledger.ts](../../../../checks/lib/repo/escape-ledger.ts)、[collateral-check.ts](../../../../checks/lib/probes/collateral-check.ts)、[judge-calibration.ts](../../../../checks/lib/probes/judge-calibration.ts)、[semantic-guardrails.test.ts](../../../../tests/checks/repo/semantic-guardrails.test.ts)、[asset-ledger.test.ts](../../../../tests/checks/test-infra/asset-ledger.test.ts)、[patch-targets-parity.vendor.spec.ts](../../../../tests/vendor/patch-targets-parity.vendor.spec.ts)、[bundle-composition.vendor.spec.ts](../../../../tests/vendor/bundle-composition.vendor.spec.ts)、[stream-fault.e2e.ts](../../../../checks/smoke/stream-fault.e2e.ts)、[fetch-fallback.e2e.ts](../../../../checks/smoke/fetch-fallback.e2e.ts)、[method-library-tool.e2e.ts](../../../../checks/smoke/method-library-tool.e2e.ts)
 - **已落地演进决策 Note（防重复造轮子 / 防误判缺口）**：
-  - [2026-11-29-agent-eval-and-harness-evolution](../../../notes/implemented/testing/2026-11-29-agent-eval-and-harness-evolution.md)（D61 `R0–R4`）
-  - [2026-12-05-quality-architecture-v2](../../../notes/implemented/testing/2026-12-05-quality-architecture-v2.md) 与 [2026-12-05-ui-ux-invariant-defense-v3](../../../notes/implemented/testing/2026-12-05-ui-ux-invariant-defense-v3.md)
-  - [2026-12-07-dsh-022-dev-tooling-adoption](../../../notes/implemented/testing/2026-12-07-dsh-022-dev-tooling-adoption.md) 与 [2026-12-07-dsh-022-dev-tooling-round2](../../../notes/implemented/testing/2026-12-07-dsh-022-dev-tooling-round2.md)
-  - [2026-12-09-gate-entry-exit-scale](../../../notes/implemented/testing/2026-12-09-gate-entry-exit-scale.md)（`dfae1dd2`：已落地 `.oxlintrc.json` 指纹、窄抑制 ≥12 字符理由、`SELF_REFERENTIAL_BUDGET = 47` 双向棘轮、`escape-ledger` 45 天新鲜度）
-  - [2026-12-09-gate-observability-and-attribution](../../../notes/implemented/testing/2026-12-09-gate-observability-and-attribution.md) 与 [2026-12-09-daily-entry-cost-caliber](../../../notes/implemented/testing/2026-12-09-daily-entry-cost-caliber.md)
+  - [2026-11-29-agent-eval-and-harness-evolution](../../../../notes/implemented/testing/2026-11-29-agent-eval-and-harness-evolution.md)（D61 `R0–R4`）
+  - [2026-12-05-quality-architecture-v2](../../../../notes/implemented/testing/2026-12-05-quality-architecture-v2.md) 与 [2026-12-05-ui-ux-invariant-defense-v3](../../../../notes/implemented/testing/2026-12-05-ui-ux-invariant-defense-v3.md)
+  - [2026-12-07-dsh-022-dev-tooling-adoption](../../../../notes/implemented/testing/2026-12-07-dsh-022-dev-tooling-adoption.md) 与 [2026-12-07-dsh-022-dev-tooling-round2](../../../../notes/implemented/testing/2026-12-07-dsh-022-dev-tooling-round2.md)
+  - [2026-12-09-gate-entry-exit-scale](../../../../notes/implemented/testing/2026-12-09-gate-entry-exit-scale.md)（`dfae1dd2`：已落地 `.oxlintrc.json` 指纹、窄抑制 ≥12 字符理由、`SELF_REFERENTIAL_BUDGET = 47` 双向棘轮、`escape-ledger` 45 天新鲜度）
+  - [2026-12-09-gate-observability-and-attribution](../../../../notes/implemented/testing/2026-12-09-gate-observability-and-attribution.md) 与 [2026-12-09-daily-entry-cost-caliber](../../../../notes/implemented/testing/2026-12-09-daily-entry-cost-caliber.md)
 - **不可静默推翻的 4 份既有否决件**：
-  - [floor-gates](../../../notes/rejected/process/2026-09-24-floor-gates.md) · [gate-registry](../../../notes/rejected/process/2026-10-23-gate-registry.md) · [guard-ledger-mechanism-key](../../../notes/rejected/process/2026-12-09-guard-ledger-mechanism-key.md) · [workflow-adoption](../../../notes/rejected/architecture/2026-09-30-workflow-adoption.md)
+  - [floor-gates](../../../../notes/rejected/process/2026-09-24-floor-gates.md) · [gate-registry](../../../../notes/rejected/process/2026-10-23-gate-registry.md) · [guard-ledger-mechanism-key](../../../../notes/rejected/process/2026-12-09-guard-ledger-mechanism-key.md) · [workflow-adoption](../../../../notes/rejected/architecture/2026-09-30-workflow-adoption.md)
 - **Git 缺陷考古数据与历史复盘冷指针**：
   - `_backlog/_archived/ledger.json`（`epoch-001-2026-12-13` `699` + `epoch-002-2026-12-14` `40`）+ `_backlog/_archived/fixed_bugs/`（树内 `BUG-753..812` 共 `60` 张），累计去重 **`799` 张已归档有效缺陷卡**（另有 `BUG-748` P2 挂起与 `12` 个历史空号）。
   - 前四轮历史复盘：`_backlog/_archived/research/exploratory-bug-escape-postmortem/2026-12-05-escape-anatomy-and-data.md`、`_backlog/_archived/research/dsh-022-dev-tooling-round2/2026-12-07-escaped-bugs-forensics-714.md`、`_backlog/_archived/research/gate-network-benchmark/2026-12-09-gate-network-benchmark.md`、`_backlog/_archived/research/post-pilot-bug-prevention-and-discovery/README.md`。
