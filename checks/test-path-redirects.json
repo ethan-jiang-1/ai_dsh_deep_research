@@ -668,8 +668,8 @@
     },
     {
       "from": "scripts/smoke/model-experience.e2e.mjs",
-      "to": "checks/smoke/model-experience.e2e.ts",
-      "reason": "2026-11-16 根名统一 D64（scripts→checks、dev→tools、probes/run→probes/analyze）"
+      "to": "checks/smoke/method-library-tool.e2e.ts",
+      "reason": "2026-12-14 model-experience 并入 method-library-tool.e2e（Issue 2）"
     },
     {
       "from": "scripts/smoke/registry.json",
@@ -2391,8 +2391,8 @@
     },
     {
       "from": "checks/smoke/cold-start.entry.mjs",
-      "to": "checks/smoke/cold-start.entry.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
+      "to": "checks/smoke/release.entry.ts",
+      "reason": "2026-12-14 cold-start 退役并并入 release/lifecycle 干净室 L2（Issue 2）"
     },
     {
       "from": "checks/smoke/doctor.e2e.mjs",
@@ -2426,8 +2426,8 @@
     },
     {
       "from": "checks/smoke/model-experience.e2e.mjs",
-      "to": "checks/smoke/model-experience.e2e.ts",
-      "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
+      "to": "checks/smoke/method-library-tool.e2e.ts",
+      "reason": "2026-12-14 model-experience 并入 method-library-tool.e2e（Issue 2）"
     },
     {
       "from": "checks/smoke/pack.e2e.mjs",
@@ -2628,6 +2628,21 @@
       "from": "tools/test/src-coverage.mjs",
       "to": "tools/test/src-coverage.ts",
       "reason": "2026-12-08 ts-03 维护脚本收敛严格 TS"
+    },
+    {
+      "from": "checks/smoke/cold-start.entry.ts",
+      "to": "checks/smoke/release.entry.ts",
+      "reason": "2026-12-14 cold-start 退役并并入 release/lifecycle 干净室 L2（Issue 2）"
+    },
+    {
+      "from": "checks/smoke/model-experience.e2e.ts",
+      "to": "checks/smoke/method-library-tool.e2e.ts",
+      "reason": "2026-12-14 model-experience 并入 method-library-tool.e2e（Issue 2）"
+    },
+    {
+      "from": "checks/smoke/gates-git-env.e2e.ts",
+      "to": "checks/smoke/gates.e2e.ts",
+      "reason": "2026-12-14 gates-git-env 并入 gates.e2e runGitEnvChecks（Issue 2）"
     }
   ]
 }

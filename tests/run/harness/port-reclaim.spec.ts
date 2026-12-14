@@ -35,7 +35,7 @@ test('BUG-104 / BUG-113 只认本仓 DSH web 命令行；仓内无关 listener �
 
 // 负例留证 2026-11-19：BUG-315 / BUG-316 / BUG-317——三个入口缺省必须取空闲端口（静态契约）。
 test('入口端口缺省 = pickFreePort，不再有 3129/3103/3109 固定缺省（BUG-315 / BUG-316 / BUG-317）', () => {
-  const files = ['checks/smoke/cold-start.entry.ts', 'checks/smoke/snapshot-replay.entry.ts', 'checks/smoke/client-load.entry.ts']
+  const files = ['checks/smoke/snapshot-replay.entry.ts', 'checks/smoke/client-load.entry.ts']
   for (const rel of files) {
     const text = readFileSync(join(ROOT, rel), 'utf8')
     assert.match(text, /pickFreePort/, `${rel} 必须用 pickFreePort`)
@@ -73,8 +73,8 @@ test('BUG-338：bootOnFreePort 有界重选；显式端口不重试；非占用�
 })
 
 // 静态契约：三个自动端口入口都必须经 bootOnFreePort（显式端口传 EXPLICIT_PORT，不重选）。
-test('BUG-338：自动端口入口接线（client-load / snapshot-replay / cold-start）', () => {
-  for (const rel of ['checks/smoke/client-load.entry.ts', 'checks/smoke/snapshot-replay.entry.ts', 'checks/smoke/cold-start.entry.ts']) {
+test('BUG-338：自动端口入口接线（client-load / snapshot-replay）', () => {
+  for (const rel of ['checks/smoke/client-load.entry.ts', 'checks/smoke/snapshot-replay.entry.ts']) {
     const source = readFileSync(join(ROOT, rel), 'utf8')
     assert.match(source, /bootOnFreePort(?:<[^>]*>)?\(/, `${rel} 未接 bootOnFreePort`)
     assert.match(source, /explicitPort(?::\s*|\s*=\s*)EXPLICIT_PORT/, `${rel} 未区分显式端口`)
@@ -93,9 +93,6 @@ test('EXP-058/060/061/062/067/070 harness 与入口边界守卫', () => {
   const releaseSrc = readFileSync(join(ROOT, 'checks/smoke/release.entry.ts'), 'utf8')
   assert.match(releaseSrc, /acquireRunLock|existsSync\(distTarball\)[\s\S]*acquireRunLock|rmSync\(lockDir/, 'release.entry tarball 缺失不得泄漏 lockDir')
   assert.match(releaseSrc, /acquireRunLock/, 'release.entry 应复用 acquireRunLock 防 SIGKILL 死锁')
-
-  const coldSrc = readFileSync(join(ROOT, 'checks/smoke/cold-start.entry.ts'), 'utf8')
-  assert.doesNotMatch(coldSrc, /const fail = .*process\.exit\(1\)/, 'cold-start try 内 fail() 不得直接 process.exit(1) 跳过 finally 清理')
 
   const cleanSrc = readFileSync(join(ROOT, 'tools/clean/runtime-clean.ts'), 'utf8')
   assert.match(cleanSrc, /raw\.trim\(\)\s*!==\s*''/, 'runtime-clean 必须拦截空 --older-than=""（防 Number("")=0 误删当期）')

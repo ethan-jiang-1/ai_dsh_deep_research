@@ -20,9 +20,9 @@ test('verdict 三态：全 SKIP = 2；混合 PASS+SKIP = 0；有 FAIL = 1（BUG-
 })
 
 test('无匹配条目的失败信息给出对象 + 规则 + 修正入口（--all / --list；BUG-217）', () => {
-  const withOnly = noMatchMessage({ lane: 'entry', only: 'cold-start' })
+  const withOnly = noMatchMessage({ lane: 'entry', only: 'client-load' })
   assert.match(withOnly, /entry/, '点名车道')
-  assert.match(withOnly, /cold-start/, '回显过滤词')
+  assert.match(withOnly, /client-load/, '回显过滤词')
   assert.match(withOnly, /--all/, '修正入口：dev-only 件要 --all')
   assert.match(withOnly, /--list/, '如何看 tier')
   assert.match(noMatchMessage({ lane: 'e2e' }), /--all/, '不过滤时同样要给修正入口')

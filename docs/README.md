@@ -83,7 +83,7 @@
 | [cockpit-registry.generated.md](./reference/cockpit-registry.generated.md) | 驾驶舱注册表（生成）：`src/{client,lib}/` |
 | [gates-ledger.generated.md](./reference/gates-ledger.generated.md) | 门禁台账（生成）：L0 门禁域与覆盖 |
 | [discipline-matrix.md](./reference/discipline-matrix.md) | 纪律矩阵：逐源三态与重审清单 |
-| [escape-rate-ledger.md](./reference/escape-rate-ledger.md) | 月度逃逸率台账（分母与归因） |
+| [escape-rate-ledger.md](./reference/escape-rate-ledger.md) | 月度逃逸率台账（生成；分母与归因） |
 | [external.md](./reference/external.md) | 外部参考仓钉版与吸收落点 |
 | [alignment-ledger.json](./reference/alignment-ledger.json) | `vendor/dsh` 源面对账 |
 | [_backlog/](../_backlog/README.md) · [snapshots/](../snapshots/README.md) | 探索池与场景回放金样 |

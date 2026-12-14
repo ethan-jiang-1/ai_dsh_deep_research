@@ -123,7 +123,7 @@ intent: 深度剖析系统二（插件运行态 Harness）的 R1–R6 改进方�
 - `BUG-786`：Goal A 让 Lead 写 `library_fields_sha256: null`，结果 `protocol-audit` 在 `null` 时整段跳过方法库核对。
 
 ### 2. DSH 原生借鉴与 `single-agent-engineering` 启发
-- 借鉴 `vendor/dsh/scripts/verify-skill-invocation-metadata.ts` 与本仓 [model-experience.e2e.ts](../../../checks/smoke/model-experience.e2e.ts)（复用真 Loader 捕获组装后首请求并计价 `toolTokens` / `manualTokens`），结合 `RE-12 Ch.07`（工件事先体检）与 `RE-12 Ch.06`（动态 Skill 回归与预算门）。
+- 借鉴 `vendor/dsh/scripts/verify-skill-invocation-metadata.ts` 与本仓 [method-library-tool.e2e.ts](../../../checks/smoke/method-library-tool.e2e.ts)（复用真 Loader 捕获组装后首请求并计价 `toolTokens` / `manualTokens`），结合 `RE-12 Ch.07`（工件事先体检）与 `RE-12 Ch.06`（动态 Skill 回归与预算门）。
 
 ### 3. 本仓极薄补位方案（全在 Keyless 静检与真 Loader 冒烟层）
 1. **Prompt 跨预设隔离校验**：在现有 [bundle-composition.vendor.spec.ts](../../../tests/vendor/bundle-composition.vendor.spec.ts) 或新增校验中，验证非 Lead preset（尤其 `method-editor`、`critic`、`research-worker`/`research-wave`）组装后的系统提示词**不含 Lead 独占控制指令（如 `HITL1`、`tool-goal` 操作词）**，直防 `BUG-784` 重演；

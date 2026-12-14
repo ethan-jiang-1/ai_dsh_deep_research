@@ -1,5 +1,5 @@
-// loader-smoke.support.ts — 两个真 Loader 冒烟（method-library-tool.e2e / model-experience.e2e）的共享装配。
-// 被谁消费：checks/smoke/method-library-tool.e2e.ts、checks/smoke/model-experience.e2e.ts（唯二）。
+// loader-smoke.support.ts — method-library-tool.e2e 的真 Loader 共享装配。
+// 被谁消费：checks/smoke/method-library-tool.e2e.ts（唯一）。
 //
 // 为什么存在（jscpd 实测 1 处克隆）：两个冒烟曾各抄同一段 runLoaderSmoke 装配——src 启动模式、
 // tsconfig paths、`binArgs = [configPath]`，以及「在隔离 cwd 的 headless profile node_modules 里
@@ -19,7 +19,7 @@ export interface PackLoaderSmokeOutput {
   readonly stderr: string
 }
 
-/** `runPackLoaderSmoke` 的入参：夹具位置 + 成本预算（两个冒烟的时间预算不同，由调用方声明）。 */
+/** `runPackLoaderSmoke` 的入参：夹具位置 + 成本预算（由调用方声明）。 */
 export interface PackLoaderSmokeOptions {
   /** 仓根（调用方按 `import.meta.url` 解析）。 */
   readonly root: string

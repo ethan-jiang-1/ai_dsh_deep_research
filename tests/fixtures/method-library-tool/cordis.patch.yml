@@ -14,6 +14,8 @@
     workspaceRoot: !!js process.cwd()
 
 - insert:
+    - id: research-content
+      name: 'dsh-deep-research-pack/content'
     - id: method-library-tool-package-resolution
       name: 'dsh-deep-research-pack/method-library-tool'
       disabled: true

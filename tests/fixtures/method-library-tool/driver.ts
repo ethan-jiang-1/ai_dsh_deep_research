@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { Context } from '@deepseek-ai/cordis'
@@ -10,12 +10,14 @@ import { createUserMessage } from '@deepseek-ai/dsh-llm'
 import type { SessionEvent } from '@deepseek-ai/dsh-session'
 import type {} from '@deepseek-ai/dsh-api-session-controller/types'
 import type {} from '@deepseek-ai/dsh-agent-preset-registry'
-import { estimateToolsTokens } from '@deepseek-ai/dsh-token-meter/estimate'
-import { firstTurnInputEstimate } from './method-library-mock-llm.ts'
+import { estimateMessage, estimateToolsTokens } from '@deepseek-ai/dsh-token-meter/estimate'
+import { firstTurnInputEstimate, firstTurnRequestJson, resetCapture } from './method-library-mock-llm.ts'
 import { bootProductionProfile } from '../../../vendor/dsh/packages/test-support/loader-smoke/tests/fixtures/production-profile.ts'
 import { methodLibraryCommandText } from '../../../packages/deep-research-pack/src/lib/method-library/method-library-operation.ts'
 
 const NAME = 'method-library-tool-loader-smoke'
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
+const PACK = join(ROOT, 'packages', 'deep-research-pack')
 const [rawPatchPath] = process.argv.slice(2)
 if (rawPatchPath === undefined) throw new Error(`${NAME}: expected test patch path`)
 const patchPath = resolveConfigPath(rawPatchPath, undefined)
@@ -92,6 +94,58 @@ async function runAgent(ctx: Context, input: {
   } finally {
     stop()
     await dispose()
+  }
+}
+
+interface RolePricing {
+  readonly role: string
+  readonly messageTokens: number
+  readonly toolTokens: number
+  readonly total: number
+  readonly toolNames: readonly string[]
+  readonly requestJson: string
+}
+
+/** 价格一个 preset 的真实组装首请求（吸收 model-experience.e2e 的唯一断言）。 */
+async function priceRole(ctx: Context, role: string): Promise<RolePricing> {
+  resetCapture()
+  const { agent, dispose } = await ctx.agents.create({
+    sessionId: brandString<SessionId>(`model-experience-${role}-${randomUUID()}`),
+    meta: { cwd: process.cwd(), agentPreset: role },
+    agentOptions: { provider: 'method-library-test', model: 'method-library-test' },
+    setup: async (agentCtx) => { await ctx.agentPresets.mount(agentCtx, role) },
+  })
+  const events: SessionEvent[] = []
+  const stop = ctx.on('session/event', (session, event) => {
+    if (session === agent.session) events.push(event)
+  })
+  const message = createUserMessage({
+    content: [{ type: 'text', text: `【model-experience-pricing】探针首请求计价（preset=${role}）。` }],
+    source: { kind: 'user' },
+  })
+  try {
+    agent.followup(message)
+    await agent.whenIdle()
+    await ctx.sessions.flush(agent.session)
+  } finally {
+    stop()
+    await dispose()
+  }
+  const captured = firstTurnInputEstimate()
+  assert(captured !== null, `mock LLM did not capture the first ${role} request`)
+  const requestJson = firstTurnRequestJson()
+  assert(requestJson !== null, `mock LLM did not capture the first ${role} request messages`)
+  const header = events.find((event) => event.type === 'request/header')
+  const tools = header?.type === 'request/header' ? header.data.header.tools ?? [] : []
+  const headerToolTokens = estimateToolsTokens({ tools })
+  assert(headerToolTokens === captured.toolTokens, `${role}: captured tool tokens disagree with request/header tools`)
+  return {
+    role,
+    messageTokens: captured.messageTokens,
+    toolTokens: captured.toolTokens,
+    total: captured.messageTokens + captured.toolTokens,
+    toolNames: tools.map((tool) => tool.name),
+    requestJson,
   }
 }
 
@@ -175,10 +229,21 @@ async function main(): Promise<void> {
   try {
     loadEnv(NAME)
     writeFileSync(LIBRARY_PATH, initialLibrary, 'utf8')
-    const packDir = resolve(dirname(fileURLToPath(import.meta.url)), '../../../packages/deep-research-pack')
-    const presetPatch = join(packDir, 'presets/method-editor.patch.yml')
-    const leadPresetPatch = join(packDir, 'presets/lead.patch.yml')
-    ctx = await bootProductionProfile({ binName: NAME, profile: 'headless', overlayPaths: [patchPath, presetPatch, leadPresetPatch] })
+    const roleIds = readdirSync(join(PACK, 'presets'))
+      .filter((file) => file.endsWith('.patch.yml'))
+      .map((file) => file.replace(/\.patch\.yml$/, ''))
+      .sort()
+    const workerIds = readdirSync(join(PACK, 'workers'))
+      .filter((file) => file.endsWith('.patch.yml'))
+      .map((file) => file.replace(/\.patch\.yml$/, ''))
+      .sort()
+    const presetPatch = (role: string) => join(PACK, 'presets', `${role}.patch.yml`)
+    const workerPatch = (name: string) => join(PACK, 'workers', `${name}.patch.yml`)
+    ctx = await bootProductionProfile({
+      binName: NAME,
+      profile: 'headless',
+      overlayPaths: [patchPath, ...roleIds.map(presetPatch), ...workerIds.map(workerPatch)],
+    })
     const entry = [
       '## New Method（2026-10-29，对话）',
       '- 找来源: new-source',
@@ -254,14 +319,43 @@ async function main(): Promise<void> {
 
     const editorChecks = checkCount
     await runLeadSequence(ctx)
+    const leadChecks = checkCount - editorChecks
+
+    // 吸收原 model-experience.e2e：对全部 preset 逐角色捕获真实组装首请求并计价。
+    const allRoles: RolePricing[] = []
+    for (const id of roleIds) {
+      allRoles.push(await priceRole(ctx, id))
+    }
+    for (const pricing of allRoles) {
+      assert(pricing.total > 0, `${pricing.role}: first-request estimate must be positive`)
+      assert(pricing.toolNames.length > 0, `${pricing.role}: role request carried no tools`)
+    }
+    const manual = readFileSync(join(PACK, 'content/manual.md'), 'utf8')
+    const manualTokens = estimateMessage({ role: 'user', content: [{ type: 'text', text: manual }] })
+    assert(manualTokens > 0, 'manual.md token estimate must be positive')
+    const manualMarker = manual.split('\n')[0]
+    for (const pricing of allRoles) {
+      if (pricing.role === 'method-editor') {
+        assert(!pricing.requestJson.includes(manualMarker), `${pricing.role} first request must not inject the 17 KB research manual`)
+      } else {
+        assert(pricing.requestJson.includes(manualMarker), `${pricing.role} first request did not actually inject the research manual (D40)`)
+      }
+    }
+    const leadPricing = allRoles.find((pricing) => pricing.role === 'lead')
+    assert(leadPricing !== undefined, 'lead role missing from presets/')
 
     process.stdout.write(`${JSON.stringify({
       type: 'method-library-tool.e2e',
       checks: checkCount,
       editorChecks,
-      leadChecks: checkCount - editorChecks,
+      leadChecks,
       methodToolSchemaTokenEstimate: { before: previousToolTokens, after: currentToolTokens, delta: currentToolTokens - previousToolTokens },
       firstTurnInputTokenEstimate: { before: previousSchemaFirstTurnTokens, after: currentFirstTurnTokens, messageTokens: firstTurn.messageTokens, delta: currentFirstTurnTokens - previousSchemaFirstTurnTokens },
+      modelExperience: {
+        roles: allRoles.map(({ requestJson: _omit, ...summary }) => summary),
+        manualTokens,
+        manualShareOfLeadMessages: Number((manualTokens / leadPricing.messageTokens).toFixed(3)),
+      },
       finalLibrary: readLibrary(),
     })}\n`)
   } finally {

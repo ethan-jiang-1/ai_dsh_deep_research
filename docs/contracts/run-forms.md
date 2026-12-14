@@ -156,7 +156,7 @@ node tools/channel/run-driver.ts up --bootstrap # 准备 + 起通道 + 浏览器
 
 证据档位、命令与选择规则 = [guides/dev-loop.md §2](../guides/dev-loop.md)（唯一 owner，本页不复述）。本合同的增量证据：
 
-- `cold-start.entry` / `release.entry`：仓外干净 home + 钉版 DSH + tarball → 真启动 / 安装域挂载。
+- `release.entry` / `lifecycle.entry`：仓外干净 home + 钉版 DSH + tarball → 安装域挂载 / 真启动（含 token 换 cookie 首页 200）→ remove 回落。
 - `product-boot.entry`：纯 `dsh --profile deep-research` + 真 Web + 浏览器；工作区会话、首屏、目录按钮。
 - `lifecycle.entry`：staged market 索引（plugins 空）→ tarball → dump → 真启动 → `readPluginMeta` → T5 数据面真 IO（包目录零写入、假 token 零泄漏）→ remove 回落且工作区用户文件保留（`$DSH_HOME` 只写设置，无 storage domain / 新 session event）。
 - `checks/smoke/handoff.e2e.ts`：源码移交包边界 + HANDOFF 接收指令（CI keyless job）。

@@ -1,4 +1,4 @@
-// render-docs-reference.ts — 生成并校验 docs/reference/*.generated.md 三份参考物。
+// render-docs-reference.ts — 生成并校验 docs/reference 三份 .generated.md 与 escape-rate-ledger.md。
 // 用法：node tools/record/render-docs-reference.ts [--check]
 // --check：重算并与盘上逐字节比对；漂移或 commands.md 失配 exit 1，不写盘。
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url'
 import {
   commandsDocProblems,
   renderCockpitRegistry,
+  renderEscapeLedger,
   renderGatesLedger,
   renderPackageCatalog,
 } from '../../checks/lib/repo/docs-reference.ts'
@@ -16,6 +17,7 @@ const TARGETS = [
   { rel: 'docs/reference/package-catalog.generated.md', render: renderPackageCatalog },
   { rel: 'docs/reference/cockpit-registry.generated.md', render: renderCockpitRegistry },
   { rel: 'docs/reference/gates-ledger.generated.md', render: renderGatesLedger },
+  { rel: 'docs/reference/escape-rate-ledger.md', render: renderEscapeLedger },
 ]
 
 const checkOnly = process.argv.includes('--check')

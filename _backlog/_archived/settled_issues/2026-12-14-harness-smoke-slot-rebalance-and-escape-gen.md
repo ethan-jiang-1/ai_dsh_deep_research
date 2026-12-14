@@ -1,24 +1,24 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-14
 ---
 
 # 推敲：冒烟槽位重构与减负、channel-start 升格与 escape-rate-ledger 纯函数生成（Issue 2）
 
-> 立卡：2026-12-14 ｜ 状态：待落地 ｜ 类型：Task ｜ 结论倾向：现在做（2026-12-14 用户授权并设定 Goal 自主推进） ｜ 可关闭：否
-> 去向：implemented — `notes/implemented/process/2026-12-14-harness-smoke-slot-rebalance-and-escape-gen.md`（交付与卡关闭同变更；技术验收与四层证明：agent）
+> 立卡：2026-12-14 ｜ 状态：已结（2026-12-14 交付验证全绿；去向 implemented — [Note](../../../notes/implemented/process/2026-12-14-harness-smoke-slot-rebalance-and-escape-gen.md)） ｜ 类型：Task ｜ 结论倾向：现在做 ｜ 可关闭：是
+> 去向：implemented — [Note](../../../notes/implemented/process/2026-12-14-harness-smoke-slot-rebalance-and-escape-gen.md)（交付与卡关闭同变更；技术验收与四层证明：agent）
 
 **问题与期望结果：** Exp 3 实证 `CAP.nightly = 13/13` 与 `CAP.slow = 11/11` 已满格锁死，重叠 L2 安装（`cold-start.entry.ts`）与独立计价（`model-experience.e2e.ts`）占住夜间名额，导致真正抓到启动锁竞态的 `channel-start.e2e.ts` 与真 CLI git-env 证据 `gates-git-env.e2e.ts` 长期困在 `dev-only`；同时 `nightly.yml` `deploy` 作业重复执行 `ci.yml` 已有的 `typecheck` 与 `test:vendor`，且 `docs/reference/escape-rate-ledger.md` 尚未接入 `pnpm docs:gen` / `docs:check`。期望在不突破 `CAP.nightly <= 13` / `CAP.slow <= 11` 预算且不破坏既有 ADR（明确撤回对 `asset-ledger` 与 `run-inventory`/`stream-diagnostics` 的误删提议）的前提下释放名额、消除重复、升格 `channel-start.e2e.ts` 并打通逃逸台账自动渲染。
-**当前情况：** 前置调研 [single-agent-harness-borrowing](../research/single-agent-harness-borrowing/README.md) 已完成并经 v2 复审纠正 M1/M2/M4/M7/M8 与 B3。
+**当前情况：** 前置调研 [single-agent-harness-borrowing](../../research/single-agent-harness-borrowing/README.md) 已完成并经 v2 复审纠正 M1/M2/M4/M7/M8 与 B3。
 **未决问题：** 无设计阻塞项；合并前须逐条确认 `cold-start` 唯一断言、`model-experience` 计价断言与 `gates-git-env` CLI 断言零丢失。
 **下一步：** 按 `## 方案与取舍` 实施合并、退役、升格与 `docs:gen` 接入，跑通全部真实冒烟入口后连同 owning Note 归档。
 
 ## 已知与未决
 
 - **历史 ADR 与否决边界核对：**
-  - 已核对 [docs/testing.md](../../docs/testing.md)、[2026-12-05-quality-architecture-v2 Note](../../notes/implemented/testing/2026-12-05-quality-architecture-v2.md) 与 [2026-12-09-gate-entry-exit-scale Note](../../notes/implemented/testing/2026-12-09-gate-entry-exit-scale.md)。
+  - 已核对 [docs/testing.md](../../../docs/testing.md)、[2026-12-05-quality-architecture-v2 Note](../../../notes/implemented/testing/2026-12-05-quality-architecture-v2.md) 与 [2026-12-09-gate-entry-exit-scale Note](../../../notes/implemented/testing/2026-12-09-gate-entry-exit-scale.md)。
   - **B3 撤回边界**：保留 `checks/lib/test-infra/asset-ledger.ts` 现有 `oracleType` 分类口径与 `SELF_REFERENTIAL_BUDGET = 47` 双向棘轮，严禁通过改宽分类洗白预算。
-  - **M4 撤回边界**：保留 `probes/analyze/run-inventory.ts` 与 `probes/analyze/stream-diagnostics.ts`（[docs/guides/dev-loop.md](../../docs/guides/dev-loop.md) 与 [docs/guides/run-ops.md](../../docs/guides/run-ops.md) 明文排障 CLI）。
+  - **M4 撤回边界**：保留 `probes/analyze/run-inventory.ts` 与 `probes/analyze/stream-diagnostics.ts`（[docs/guides/dev-loop.md](../../../docs/guides/dev-loop.md) 与 [docs/guides/run-ops.md](../../../docs/guides/run-ops.md) 明文排障 CLI）。
   - **M1 / M2 / M7 / M8 修正**：`model-experience` 并入同住 `nightly` `deploy` 且同用 `loader-smoke.support.ts` 的 `method-library-tool.e2e.ts`（不拖慢 Push `preset.e2e.ts`）；仅退役 `cold-start.entry.ts`（清 `port-reclaim.spec.ts` / `port.spec.ts` / `checks/test-path-redirects.json` 等 5 处耦合）；`gates-git-env` 并入 `gates.e2e.ts`；保持 `cockpit-locale.entry.ts` 为 `dev-only` 不拖慢 `client-ui.yml`；`escape-rate-ledger.md` 渲染保持纯函数，不注入动态 `_backlog/` 盘面数字。
 
 ## 方案与取舍
@@ -57,3 +57,5 @@ opened: 2026-12-14
 ## 关闭条件
 
 A1–A5 全绿 + Owning Note 成立且挂链 `docs/testing.md` + 本卡翻 `已结` 同变更归档进 `_backlog/_archived/settled_issues/`。
+
+> 归档：2026-12-14

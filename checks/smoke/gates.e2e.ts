@@ -27,15 +27,17 @@
 //   为什么必须 commit：无 commit 时 HEAD 是 unborn，`git reset --hard` 清空索引，随后的
 //   `git clean -fdx` 会把整棵树当未跟踪文件删掉（2026-11-18 实测）。
 
-import { spawn, spawnSync } from 'node:child_process'
+import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import type { SpawnSyncReturns } from 'node:child_process'
-import { cpSync, lstatSync, mkdirSync, mkdtempSync, readlinkSync, rmSync, symlinkSync } from 'node:fs'
+import { copyFileSync, cpSync, lstatSync, mkdirSync, mkdtempSync, readlinkSync, rmSync, symlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { cpus } from 'node:os'
 import { CASES, CONTROLS, NO_CASE_GATES } from '../lib/harness/gates-cases.ts'
 import { boundedMap, parseE2eArgs } from '../lib/harness/gates-cli.ts'
+import { gitEnv } from '../lib/repo/git-env.ts'
+import { scrubbedEnv } from '../lib/shared/env.ts'
 import { isMain } from '../lib/shared/cli-entry.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
@@ -196,6 +198,82 @@ function gateVerdict(out: string, verdict: string, gate: string): boolean {
   return new RegExp(`^${verdict}  ${gate.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'm').test(out)
 }
 
+/**
+ * verify 子进程 Git 环境两态的真 CLI 证据（吸收自 gates-git-env.e2e.ts，BUG-793 / BUG-811）：
+ *   ① index 面保留 GIT_INDEX_FILE、剥 GIT_DIR/GIT_WORK_TREE/GIT_NAMESPACE；worktree 面四者全剥；
+ *   ② 隔离 GIT_INDEX_FILE 中的未配对归档卡被 staged-change-pairing 点名；
+ *   ③ 继承 GIT_DIR/GIT_WORK_TREE/GIT_INDEX_FILE 时 pin-agreement 仍读本仓 submodule。
+ * 仅在无过滤（全量）或过滤 staged-change-pairing / pin-agreement 时运行；git 不在位 → 抛给外层 exit 2。
+ */
+function runGitEnvChecks(failures: string[]): void {
+  const check = (label: string, condition: boolean, detail = ''): void => {
+    if (!condition) failures.push(detail === '' ? label : `${label}：${detail}`)
+  }
+  const base: NodeJS.ProcessEnv = {
+    HOME: '/tmp/home',
+    GIT_DIR: '/outer/.git',
+    GIT_INDEX_FILE: '/tmp/partial-index',
+    GIT_WORK_TREE: '/outer/worktree',
+    GIT_NAMESPACE: 'outer-namespace',
+  }
+  const indexEnv = gitEnv('index', base)
+  check('git-env index 面保留 GIT_INDEX_FILE', indexEnv.GIT_INDEX_FILE === '/tmp/partial-index', String(indexEnv.GIT_INDEX_FILE))
+  check('git-env index 面剥 GIT_DIR', indexEnv.GIT_DIR === undefined, String(indexEnv.GIT_DIR))
+  check('git-env index 面剥 GIT_WORK_TREE', indexEnv.GIT_WORK_TREE === undefined, String(indexEnv.GIT_WORK_TREE))
+  check('git-env index 面剥 GIT_NAMESPACE', indexEnv.GIT_NAMESPACE === undefined, String(indexEnv.GIT_NAMESPACE))
+  const worktreeEnv = gitEnv('worktree', base)
+  for (const key of ['GIT_DIR', 'GIT_INDEX_FILE', 'GIT_WORK_TREE', 'GIT_NAMESPACE']) {
+    check(`git-env worktree 面剥 ${key}`, worktreeEnv[key] === undefined, String(worktreeEnv[key]))
+  }
+  check('git-env 不修改源 env', base.GIT_INDEX_FILE === '/tmp/partial-index' && base.GIT_DIR === '/outer/.git')
+
+  const FAKE_CARD = '_backlog/_archived/fixed_bugs/BUG-999-fake.md'
+  let gitDir = ''
+  try {
+    gitDir = execFileSync('git', ['rev-parse', '--absolute-git-dir'], {
+      cwd: ROOT,
+      encoding: 'utf8',
+      env: scrubbedEnv(),
+    }).trim()
+  } catch (error) {
+    throw new Error(`git 不可用或不在仓库内（${error instanceof Error ? error.message : String(error)}）`)
+  }
+  const sandbox = mkdtempSync(join(tmpdir(), 'gates-git-env-'))
+  try {
+    const isolatedIndex = join(sandbox, 'index')
+    copyFileSync(join(gitDir, 'index'), isolatedIndex)
+    const blob = execFileSync('git', ['rev-parse', 'HEAD:README.md'], {
+      cwd: ROOT,
+      encoding: 'utf8',
+      env: scrubbedEnv(),
+    }).trim()
+    execFileSync('git', ['update-index', '--add', '--cacheinfo', `100644,${blob},${FAKE_CARD}`], {
+      cwd: ROOT,
+      env: scrubbedEnv({ GIT_INDEX_FILE: isolatedIndex }),
+    })
+    const staged = spawnSync(process.execPath, ['checks/verify/verify.ts', '--only=staged-change-pairing'], {
+      cwd: ROOT,
+      encoding: 'utf8',
+      env: scrubbedEnv({ GIT_INDEX_FILE: isolatedIndex }),
+    })
+    const stagedOut = `${staged.stdout}${staged.stderr}`
+    check('BUG-793 隔离索引未配对卡必须 exit 1', staged.status === 1, `exit=${String(staged.status)}\n${stagedOut}`)
+    check('BUG-793 必须点名 staged-change-pairing', /staged-change-pairing/.test(stagedOut), stagedOut)
+    check('BUG-793 必须点名隔离索引里的卡', stagedOut.includes(FAKE_CARD), stagedOut)
+
+    const pin = spawnSync(process.execPath, ['checks/verify/verify.ts', '--only=pin-agreement'], {
+      cwd: ROOT,
+      encoding: 'utf8',
+      env: scrubbedEnv({ GIT_DIR: gitDir, GIT_WORK_TREE: ROOT, GIT_INDEX_FILE: isolatedIndex }),
+    })
+    const pinOut = `${pin.stdout}${pin.stderr}`
+    check('BUG-811 继承 GIT_* 时 pin-agreement 必须 exit 0', pin.status === 0, `exit=${String(pin.status)}\n${pinOut}`)
+    check('BUG-811 必须输出 PASS pin-agreement', /PASS\s+pin-agreement/.test(pinOut), pinOut)
+  } finally {
+    rmSync(sandbox, { recursive: true, force: true })
+  }
+}
+
 // ── 主流程 ──
 
 async function main() {
@@ -213,16 +291,18 @@ async function main() {
     if (gateFilter !== null) {
       const withCases = new Set([...CASES, ...CONTROLS].map(c => c.gate))
       const noCase = new Map(NO_CASE_GATES.map(entry => [entry.gate, entry.reason]))
+      // 两道 NO_CASE 门禁的真 CLI 两态证据现由 gates.e2e 自身 runGitEnvChecks 覆盖（吸收 gates-git-env.e2e）。
+      const gitEnvGates = new Set(['staged-change-pairing', 'pin-agreement'])
       const unknown = [...gateFilter].filter(g => !withCases.has(g) && !noCase.has(g))
       if (unknown.length > 0) {
         console.error(`gates.e2e: --gate 里有未登记的门禁：${unknown.join(', ')}（门禁名单正本 = checks/verify/context.ts 的 gates；案例表 = checks/lib/harness/gates-cases.ts）`)
         process.exit(2)
       }
-      const withoutCases = [...gateFilter].filter(g => !withCases.has(g))
+      const withoutCases = [...gateFilter].filter(g => !withCases.has(g) && !gitEnvGates.has(g))
       if (withoutCases.length > 0) {
         // 结构性不适的门禁（submodule / 本机 git config / gitignored 制品）没有常驻案例：
         // 反证 = 一次性红录（docs/testing.md §L0 反证列），不是本入口能跑的。
-        console.error(`gates.e2e: --gate 选中的门禁没有注入案例：${withoutCases.map(g => `${g}（${noCase.get(g)}）`).join('；')}——反证 = 一次性红录（docs/testing.md §L0）`)
+        console.error(`gates.e2e: --gate 选中的门禁没有注入案例：${withoutCases.map(g => `${g}（${noCase.get(g) ?? '未登记'}）`).join('；')}——反证 = 一次性红录（docs/testing.md §L0）`)
         process.exit(2)
       }
     }
@@ -230,7 +310,9 @@ async function main() {
     const byCase = (id: string): boolean => caseFilter === null || caseFilter.has(id)
     const cases = CASES.filter(c => byCase(c.id) && byGate(c.gate))
     const controls = CONTROLS.filter(c => byCase(c.id) && byGate(c.gate))
-    if (cases.length === 0 && controls.length === 0) {
+    const gitEnvSelected = gateFilter !== null
+      && (gateFilter.has('staged-change-pairing') || gateFilter.has('pin-agreement'))
+    if (cases.length === 0 && controls.length === 0 && !gitEnvSelected) {
       console.error('gates.e2e: --case 与 --gate 组合没有选中任何案例（两个过滤器取交集）')
       process.exit(2)
     }
@@ -312,6 +394,11 @@ async function main() {
     })
     for (const failure of caseResults) if (typeof failure === 'string') failures.push(failure)
 
+    // 真 CLI git-env 两态：全量或过滤到相关门禁时并入（吸收 gates-git-env.e2e.ts）。
+    const runGitEnv = (caseFilter === null && gateFilter === null)
+      || (gateFilter !== null && (gateFilter.has('staged-change-pairing') || gateFilter.has('pin-agreement')))
+    if (runGitEnv) runGitEnvChecks(failures)
+
     // 真进程外部 oracle 对账：全量跑时同步核验 CI 执行面与真 bash -eo pipefail 录制件一致（D55 AC2）
     if (caseFilter === null && gateFilter === null) {
       const ciOracle = spawnSync(process.execPath, [join(ROOT, 'tools', 'record', 'record-ci-oracle.ts'), '--check'], {
@@ -331,8 +418,8 @@ async function main() {
     }
     const selected = caseFilter !== null || gateFilter !== null
     console.log(selected
-      ? `gates.e2e: 全绿（--case/--gate 仅跑 ${cases.length} 个注入案例 + ${controls.length} 个对照；其余未计）`
-      : `gates.e2e: 全绿（对照组零注入全 PASS + ${CASES.length} 个注入案例均被点名报红）`)
+      ? `gates.e2e: 全绿（--case/--gate 仅跑 ${cases.length} 个注入案例 + ${controls.length} 个对照${runGitEnv ? ' + git-env 两态真 CLI' : ''}；其余未计）`
+      : `gates.e2e: 全绿（对照组零注入全 PASS + ${CASES.length} 个注入案例均被点名报红${runGitEnv ? ' + git-env 两态真 CLI' : ''}）`)
     for (const d of kept) rmSync(d, { recursive: true, force: true })
     rmSync(workDir, { recursive: true, force: true })
     process.exit(0)

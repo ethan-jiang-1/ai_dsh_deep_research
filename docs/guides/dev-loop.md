@@ -97,8 +97,7 @@
 | L0 结构 | 每次收尾必跑；实施期随手 | `pnpm verify` + `pnpm test`（=`test:spec`+`test:checks`+`test:vendor` 单进程；正本=`package.json`；fresh clone 首次先 source，见下） |
 | L1 挂载 | preset 内容/结构改动（其完成定义） | `source tools/env.sh && DSH_SMOKE_REAL=1 node checks/smoke/preset.e2e.ts`（源码域，keyless；未 source 自拒）；安装域加 `--profile <p> --no-patch` |
 | L2 安装 | 包结构/release 相关改动 | `source tools/env.sh && node checks/smoke/release.entry.ts`（pack→干净 profile→plugin add→安装域冒烟；无模型调用，安装验收使用 `--install-only`，默认 doctor 仍检查凭据；未 source 自拒） |
-| L2 冷启动 | 独立环境/bootstrap 改动 | `source tools/env.sh && node checks/smoke/cold-start.entry.ts`（独立 home/profile/端口/state；MCP 关闭；DSH 0.2.2 内置原生 Agent Teams） |
-| L2 发布面/显示面 | 清单字段、locale/icon、市场索引、安装文档取向 | `node checks/smoke/lifecycle.entry.ts`（market.json 过 DSH 校验器 → 装 tarball → 本包行 dump → 真启动 → `readPluginMeta` 四行显示面 → remove 回落；缺 `_dist` 产物 exit 2） |
+| L2 发布面/显示面 | 清单字段、locale/icon、市场索引、安装文档取向 | `node checks/smoke/lifecycle.entry.ts`（market.json 过 DSH 校验器 → 装 tarball → 本包行 dump → 真启动 + token 换 cookie 首页 200 → `readPluginMeta` 四行显示面 → remove 回落；缺 `_dist` 产物 exit 2） |
 | L2 首启 | startup/client 恢复/首屏/StartCard/`cordis.patch.yml` 改动 | `node checks/smoke/product-boot.entry.ts`（纯 `dsh --profile deep-research` + 真 Web + 浏览器；工作区会话、首屏、目录按钮；无模型；缺前置 exit 2） |
 | L3 领域 | 方法论/preset 内容改动 | 映射表审查（contracts/methodology-mapping.md 对账）+ `pnpm exec vitest run tests/checks/analyze/evaluation-contract.test.ts` |
 | L4 交付 | 里程碑级 | `source tools/env.sh && node checks/smoke/l4-lite.e2e.ts`（真模型档：需 `DEEPSEEK_API_KEY`，未 source 自拒）/ 完整 run（授权范围） |
@@ -147,7 +146,7 @@
 | 日常 commit | 每次 commit（pre-commit hook） | `git diff --cached --check` + `tools/test/pre-commit-scope.ts` 按暂存改动面路由 `verify.ts --only` 与 `tools/test/run-silent.ts`（`executed_tests > 0` / `skipped == 0`）；`PRE_COMMIT_FULL=1` 可强制全量 | `<15s`（日常窄路由） |
 | Push CI | 每次 push / PR（`.github/workflows/ci.yml`） | 全量 `pnpm verify` + `pnpm lint` + `pnpm test`（含 spec + checks + vendor）+ `pnpm typecheck` + `pnpm lint:type-aware` + `release.entry --install-only`（L2 安装，keyless） | 分钟级 |
 | 日常改门禁 | 动了 `checks/verify/gates/**`、`context.ts`、`gates-cases.ts` | `node checks/smoke/gates.e2e.ts --gate=<改的门禁>`（只跑该门禁的案例；`--case` 可再收窄） | 十几秒 |
-| 发布 / nightly | 发布候选、nightly CI | 全量门禁自测 + 干净室入口（pack.e2e / cold-start / lifecycle / release）+ `release-check` | 分钟级，可接受 |
+| 发布 / nightly | 发布候选、nightly CI | 全量门禁自测 + 干净室入口（pack.e2e / lifecycle / release）+ `release-check` | 分钟级，可接受 |
 
 静默输出包装入口为 `pnpm test:silent`（`tools/test/run-silent.ts`）：全绿仅打印含实测 `executed_tests` 的单行摘要，失败则把完整日志写入 `runtime/smoke-workspace/run-silent.last.log` 并回显错误详情；过滤零命中（含 Node 空文件包装）或存在 `skipped` 用例时一律判红。
 
@@ -197,7 +196,6 @@ node --import tsx/esm checks/smoke/client-load.entry.ts --seed tests/fixtures/cl
 node --import tsx/esm checks/smoke/cockpit-locale.entry.ts   # 观察面英文真实 CSS 宽度截断验证（S30 主 tab 完整可读，scrollWidth ≤ clientWidth）；en locale overlay，dev-only；先 build；exit 1（原 S1–S29 已下沉进 pnpm test 的 cockpit-truth-matrix.spec.ts）
 node probes/browser/cdp-probe.ts '<gui-url>' --open-session '<标题>' --open-status --expect-face '<文本>' [--expect-no-leak '<文本>'] [--ask '<消息>'] [--screenshot <path>]   # 交互探针（裸 CDP，借鉴 ai_dsh_loop_advisor）：Playwright actionability 被 DSH UI 挡死时的交互驱动工具——JS 派发点击/输入，JSON 判决；--ask = 完整交互环（输入→发送→等回复）。老会话可能要先在 GUI 里让它进侧栏近列表
 node checks/smoke/release.entry.ts        # L2 真实安装形状：pack→干净 profile→plugin add→安装域冒烟；无模型调用，安装模式跳过模型就绪检查
-node checks/smoke/cold-start.entry.ts     # L2 冷启动：独立 DSH_DEV_HOME/profile/端口/state；MCP 关闭；到浏览器面 GREEN
 node probes/behavior/method-library-probe.ts  # 偏好库可发现性三问（真模型档；BUG-042 修复判据）
 node checks/smoke/l4-lite.e2e.ts        # L4-lite 真模型冒烟（真模型档，需凭据：全角色响应 + scout web_search 调用）
 node checks/smoke/team-preflight.e2e.ts # team 机制预检（真模型档，需凭据：0.2.2 具名 subagent(agent_preset=scout/analyst) 组队 + send_message 回报 lead + list_agents + research-worker 探针）

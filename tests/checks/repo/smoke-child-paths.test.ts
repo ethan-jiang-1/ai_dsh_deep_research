@@ -125,7 +125,7 @@ test('BUG-685 cdp-probe：clickRowByText 禁止未 await 的 evaluate() 布尔�
 })
 
 // 负例留证 2026-12-07：BUG-680——0.2.2 headless loader-smoke 夹具禁用 headless-startup 后漏掉 sandbox-policy 覆盖行，
-// method-library-tool.e2e 与 model-experience.e2e 均先红报
+// method-library-tool.e2e 先红报（model-experience 已并入）
 // `warning: 22 entries did not activate (sandbox-policy waiting for service: headlessStartup)`；
 // 红配方：删掉任一夹具的 `- id: sandbox-policy` 覆盖行 → 本用例红。
 test('BUG-680：禁用 headless-startup 的测试夹具 cordis.patch.yml 必须显式覆盖 sandbox-policy（inject: []）', () => {
@@ -136,10 +136,13 @@ test('BUG-680：禁用 headless-startup 的测试夹具 cordis.patch.yml 必须�
     const p = join(fixtureDir, ent.name, 'cordis.patch.yml')
     if (existsSync(p)) patches.push([`tests/fixtures/${ent.name}/cordis.patch.yml`, readFileSync(p, 'utf8')])
   }
-  assert.ok(patches.length >= 2, `防空语料：headless 测试夹具数过少（${patches.length}）`)
+  assert.ok(patches.length >= 1, '防空语料：headless 测试夹具缺席')
+  let checked = 0
   for (const [rel, text] of patches) {
     if (!/id:\s*headless-startup[\s\S]{0,80}disabled:\s*true/.test(text)) continue
+    checked += 1
     assert.match(text, /id:\s*sandbox-policy[\s\S]{0,120}inject:\s*\[\]/,
       `${rel} 禁用了 headless-startup，必须同步覆盖 sandbox-policy（inject: []）`)
   }
+  assert.ok(checked >= 1, '防空语料：未发现禁用 headless-startup 的测试夹具')
 })

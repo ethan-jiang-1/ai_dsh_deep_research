@@ -25,16 +25,15 @@ test('非法端口：0/负数/小数/科学计数/空/非数字/越界', () => {
   }
 })
 
-test('入口接线：四个入口都经 parsePort，不再直接 Number(端口参数)', () => {
+test('入口接线：三个入口都经 parsePort，不再直接 Number(端口参数)', () => {
   const entries = [
     'tools/channel/run-driver.ts',
-    'checks/smoke/cold-start.entry.ts',
     'checks/smoke/snapshot-replay.entry.ts',
     'checks/smoke/client-load.entry.ts',
   ]
   for (const rel of entries) {
     const text = readFileSync(join(ROOT, rel), 'utf8')
     assert.match(text, /parsePort\(/, `${rel} 未接 parsePort`)
-    assert.doesNotMatch(text, /Number\((?:PORT_ARG|process\.env\.COLD_START_PORT|arg\('port')\)/, `${rel} 又直接 Number 端口参数`)
+    assert.doesNotMatch(text, /Number\((?:PORT_ARG|arg\('port')\)/, `${rel} 又直接 Number 端口参数`)
   }
 })

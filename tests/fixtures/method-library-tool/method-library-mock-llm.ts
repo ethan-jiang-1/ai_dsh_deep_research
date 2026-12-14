@@ -5,11 +5,24 @@ import { estimateMessage, estimateToolsTokens } from '@deepseek-ai/dsh-token-met
 let callNumber = 0
 let firstTurnMessageTokens: number | null = null
 let firstTurnToolTokens: number | null = null
+let capturedFirstTurnRequestJson: string | null = null
+
+/** Drop the captured first request so the next pricing run is measured independently. */
+export function resetCapture(): void {
+  firstTurnMessageTokens = null
+  firstTurnToolTokens = null
+  capturedFirstTurnRequestJson = null
+}
 
 export function firstTurnInputEstimate(): { readonly messageTokens: number; readonly toolTokens: number } | null {
   return firstTurnMessageTokens === null || firstTurnToolTokens === null
     ? null
     : { messageTokens: firstTurnMessageTokens, toolTokens: firstTurnToolTokens }
+}
+
+/** Captured first-request messages serialized (manual-injection evidence). */
+export function firstTurnRequestJson(): string | null {
+  return capturedFirstTurnRequestJson
 }
 
 function textOf(message: GenerateOptions['messages'][number]): string {
@@ -58,6 +71,7 @@ class MethodLibraryMockAdapter extends LlmAdapter {
     if (firstTurnMessageTokens === null) {
       firstTurnMessageTokens = options.messages.reduce((total, message) => total + estimateMessage(message), 0)
       firstTurnToolTokens = estimateToolsTokens({ tools: options.tools })
+      capturedFirstTurnRequestJson = JSON.stringify(options.messages)
     }
     const last = options.messages.at(-1)
     if (last?.role === 'tool') {
@@ -69,6 +83,14 @@ class MethodLibraryMockAdapter extends LlmAdapter {
       return
     }
     const prompt = options.messages.map(textOf).join('\n')
+    if (prompt.includes('【model-experience-pricing】')) {
+      const text = '已收到研究请求。'
+      yield { type: 'block-start', index: 0, blockType: 'text' }
+      yield { type: 'text-delta', index: 0, text }
+      yield { type: 'block-end', index: 0, block: { type: 'text', text } }
+      yield { type: 'finish', reason: { kind: 'stop' } }
+      return
+    }
     const latestLeadUser = [...options.messages].reverse().find((m) => m.role === 'user' && /【lead-smoke:([a-z-]+)】/.test(textOf(m)))
     const leadMatch = latestLeadUser === undefined ? null : /【lead-smoke:([a-z-]+)】/.exec(textOf(latestLeadUser))
     let name: string

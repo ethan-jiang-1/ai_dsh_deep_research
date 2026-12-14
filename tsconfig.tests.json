@@ -33,8 +33,7 @@
     "checks/smoke/stream-fault.e2e.ts",
     "checks/smoke/client-load-resilience.support.ts",
     "tests/fixtures/vendor-artifacts/**",
-    "tests/fixtures/method-library-tool/**",
-    "tests/fixtures/model-experience/**"
+    "tests/fixtures/method-library-tool/**"
   ],
   "references": [
     {

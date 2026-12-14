@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // lifecycle.entry — L2：发布物 → 安装 → 组合 → 显示面 → 数据面零写入/防泄漏 → 卸载保留 的整条生命周期。
 //
-// 与 release.entry / cold-start.entry 的分工：本条证**发布面、显示面与 T5 数据面真 IO**（已吸收原 data.entry）：
+// 与 release.entry 的分工：本条证**发布面、显示面与 T5 数据面真 IO**（已吸收原 data.entry）：
 //   ① `_dist/market.json` 过 DSH 自己的 `parseMarketIndex`，且版本/兼容范围与包清单一致
 //   ② tarball 带 locale/icon、不带 sourcemap（DSH 包约定）
 //   ③ 干净 profile 装 tarball → dump 出本包 10 个 entry id、无 `entry "…" not found`
@@ -22,7 +22,7 @@ import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseMarketIndex } from '@deepseek-ai/dsh-plugin-market-index'
 import { scrubbedEnv } from '../lib/shared/env.ts'
-import { readLatestStartupLogTail } from '../lib/shared/web-harness.ts'
+import { authenticate, readLatestStartupLogTail } from '../lib/shared/web-harness.ts'
 import { artifactFreshness, packInputRoots, packagedInputEntries } from '../lib/shared/artifact-freshness.ts'
 import { engineIssues, moduleLeakOf, pinnedDshBin } from '../lib/harness/clean-room.ts'
 import { peerNamesOf } from '../lib/harness/clean-room-policy.ts'
@@ -390,6 +390,30 @@ try {
       : null
     const withStartupTail = (detail: string): string => (startupTailOnFail ? `${detail}\n${startupTailOnFail}` : detail)
     check('④ 真启动出 token URL', started, withStartupTail(output.slice(-1500)))
+    // 吸收自 cold-start.entry：token URL 必须真能换 cookie 并打开首页（HTTP 200），
+    // 而不只是打印一行 token；这是用户从安装包到可用界面的最后一跳。
+    if (started) {
+      const tokenUrl = /dsh web: (https?:\/\/[^\s]+\?token=[^\s]+)/.exec(output)?.[1]
+      let cookieCheck = false
+      let cookieDetail = 'token URL 未出现在启动输出'
+      if (tokenUrl !== undefined) {
+        try {
+          const url = new URL(tokenUrl)
+          const token = url.searchParams.get('token')
+          if (token === null) {
+            cookieDetail = 'token URL 缺 token 参数'
+          } else {
+            const cookie = await authenticate(url.origin, token)
+            const response = await fetch(url.origin, { headers: { cookie }, signal: AbortSignal.timeout(5000) })
+            cookieCheck = response.ok
+            cookieDetail = `HTTP ${response.status}`
+          }
+        } catch (error) {
+          cookieDetail = error instanceof Error ? error.message : String(error)
+        }
+      }
+      check('④b token 换 cookie 后首页 HTTP 200', cookieCheck, cookieDetail)
+    }
 
     // ⑤ 显示面：等探针落盘（显式状态），再断言四个 specifier。
     const deadline = Date.now() + 30_000

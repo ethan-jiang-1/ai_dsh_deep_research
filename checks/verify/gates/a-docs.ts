@@ -10,7 +10,7 @@ import { ROOT, fail, gitOnce, isGateActive, note, readTextCached, trackedFiles }
 import { isRetiredRoot, retiredRootHint, scanDocument } from '../../lib/repo/doc-surface.ts'
 import { loadRedirectMap, notePathProblems, pathExistsForDoc } from '../../lib/repo/note-paths.ts'
 import { COUNT_NOUNS, countFraudTokens } from '../../lib/repo/doc-counts.ts'
-import { commandsDocProblems, packageCatalogProblems } from '../../lib/repo/docs-reference.ts'
+import { commandsDocProblems, escapeRateLedgerProblems, packageCatalogProblems } from '../../lib/repo/docs-reference.ts'
 import { MAX_REDIRECT_DEPTH, indexRedirects, resolveRedirect } from '../../lib/repo/redirect-ledger.ts'
 import { isPrunedArchivePath, loadBacklogLedger } from '../../lib/repo/backlog-archive-ledger.ts'
 import { scanMarkdownFences } from '../../../packages/deep-research-pack/src/lib/shared/markdown-mask.ts'
@@ -566,10 +566,10 @@ export function runA() {
     }
   }
 
-  // ── docs-reference-fresh（参考生成物 package-catalog.generated.md 新鲜度与 commands.md ↔ package.json 双向校验）──
+  // ── docs-reference-fresh（参考生成物（三份 generated + escape-rate-ledger）新鲜度与 commands.md ↔ package.json 双向校验）──
   if (isGateActive('docs-reference-fresh')) {
     const gate = 'docs-reference-fresh'
-  for (const problem of [...packageCatalogProblems(ROOT), ...commandsDocProblems(ROOT)]) fail(gate, problem)
+  for (const problem of [...packageCatalogProblems(ROOT), ...commandsDocProblems(ROOT), ...escapeRateLedgerProblems(ROOT)]) fail(gate, problem)
 }
 
 // ══ 域 B · pack 与驾驶舱（preset 形状/pack 声明/client 半/槽与登记合同） ══
