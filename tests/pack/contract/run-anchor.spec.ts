@@ -14,6 +14,7 @@ import { RuntimeContextProjection } from '../../../vendor/dsh/packages/core/agen
 import { runAnchorForCaller, runAnchorTextOf } from '../../../packages/deep-research-pack/src/lib/events/run-anchor.ts'
 import type { ResearchRunProjection } from '../../../packages/deep-research-pack/src/lib/events/research-projection.ts'
 import { presetRoles, workerPresets } from '../../../checks/lib/shared/roles.ts'
+import { apply as applyPack } from '../../../packages/deep-research-pack/src/index.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const PACK = join(ROOT, 'packages', 'deep-research-pack')
@@ -45,6 +46,7 @@ test('run-anchor 调用者门：非深研 preset（minimal/standard/未知）与
   assert.notEqual(runAnchorForCaller({ preset: 'lead', researchPresets: presets, view: VIEW }), '')
   assert.equal(runAnchorForCaller({ preset: 'minimal', researchPresets: presets, view: VIEW }), '')
   assert.equal(runAnchorForCaller({ preset: 'standard', researchPresets: presets, view: VIEW }), '')
+  assert.equal(runAnchorForCaller({ preset: 'method-editor', researchPresets: presets, view: VIEW }), '', 'method-editor 属非研究角色，必须排除')
   assert.equal(runAnchorForCaller({ preset: undefined, researchPresets: presets, view: VIEW }), '')
   assert.equal(runAnchorForCaller({ preset: 'lead', researchPresets: presets, view: { ...VIEW, slug: null } }), '')
   for (const rel of ['src/content/index.ts', 'src/defaults/index.ts']) {
@@ -79,6 +81,28 @@ test('真 DSH RuntimeContextProjection：稳定步 undefined，压缩替换旧�
     const resent = projection.project(sections)
     assert.ok(resent !== null && resent !== undefined, '压缩替换旧快照后必须重发 run-anchor 快照')
     assert.match(JSON.stringify(resent.content), /research:run-anchor/)
+  } finally {
+    await ctx.fiber.dispose()
+  }
+})
+
+test('生产入口 apply 注册 research:run-anchor：order 207 / required true / interpolate false', async () => {
+  const ctx = new Context()
+  try {
+    let captured: { name?: unknown; order?: unknown; required?: unknown; interpolate?: unknown; text?: unknown } | undefined
+    ctx.provide('systemPrompt', {
+      context(input: { name?: unknown; order?: unknown; required?: unknown; interpolate?: unknown; text?: unknown }) {
+        captured = input
+        return () => {}
+      },
+    })
+    applyPack(ctx)
+    assert.ok(captured !== undefined, 'pack apply 必须向 systemPrompt 注册 run-anchor context')
+    assert.equal(captured.name, 'research:run-anchor')
+    assert.equal(captured.order, 207)
+    assert.equal(captured.required, true)
+    assert.equal(captured.interpolate, false)
+    assert.equal(typeof captured.text, 'function')
   } finally {
     await ctx.fiber.dispose()
   }

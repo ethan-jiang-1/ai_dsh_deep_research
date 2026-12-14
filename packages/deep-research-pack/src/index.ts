@@ -481,7 +481,8 @@ export function apply(ctx: Context): void {
     }, 'deep-research-pack: researchRun session projection')
   })
 
-  // 离散 run-anchor（Issue 4 / B2）：required:true 让压缩后的历史仍能重发锚点；非深研 preset 或未绑定 slug 返回空串。
+  // 离散 run-anchor（Issue 4 / B2）：压缩后重发由 DSH RuntimeContextProjection 自动完成；
+  // required:true 只保证 includeRuntimeContext:false 抑制时仍保留锚点；非深研 preset（含 method-editor）或未绑定 slug 返回空串。
   const systemPromptService = getOptionalHostService(ctx, 'systemPrompt')
   if (isSystemPromptContextService(systemPromptService)) {
     const researchPresets = loadResearchPresetIds()

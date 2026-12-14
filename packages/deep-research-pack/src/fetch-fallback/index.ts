@@ -34,13 +34,23 @@ export const name = 'fetch-fallback'
 export const inject = ['web']
 
 /**
+ * 可选测试注入：本地腿与 DNS 解析面（生产默认用 HttpFetchProvider + Node dns.lookup）。
+ * 仅用于在 SSRF 公网边界不破的前提下做 keyless 真接线测试。
+ */
+export interface FetchFallbackApplyDeps {
+  readonly local?: WebFetchProvider
+  readonly resolveHost?: (hostname: string) => Promise<readonly string[]>
+}
+
+/**
  * Register the local-first fetch provider; the seam selects it through
  * `web.fetchProvider: deepseek-fallback-fetch`.
  * @param ctx - plugin context owning the web seam and credentials service.
  * @param config - resolved plugin config.
+ * @param deps - 可选测试注入（本地腿 / DNS 解析面）；生产不传。
  */
-export function apply(ctx: Context, config: ConfigShape): void {
-  const local = new HttpFetchProvider({
+export function apply(ctx: Context, config: ConfigShape, deps: FetchFallbackApplyDeps = {}): void {
+  const local = deps.local ?? new HttpFetchProvider({
     maxResponseBytes: 5_000_000,
     maxBodyChars: 100_000,
     timeoutMs: config.localTimeoutMs,
@@ -104,7 +114,7 @@ export function apply(ctx: Context, config: ConfigShape): void {
           message, code, cause === undefined ? undefined : { cause },
         ),
         now: () => Date.now(),
-        resolveHost: async hostname => (await lookup(hostname, { all: true })).map(entry => entry.address),
+        resolveHost: deps.resolveHost ?? (async hostname => (await lookup(hostname, { all: true })).map(entry => entry.address)),
         log: ctx.logger,
       }, settings(), request, signal)
     },

@@ -22,8 +22,8 @@ Exp 6 盘点确认实验资产面上仍有四个缺口：
 - **3 支种盘探针接 `collateral-check.ts`**：`rerun-triage-probe.ts` / `defaults-probe.ts` / `method-library-probe.ts` 增加 `runCollateralEvaluatorSelfCheck()`、`snapshotDirectoryHashes` 前后快照、`evaluateWorkspaceCollateral` 与 `Mb=0` 断言；`allowedPaths` 分别显式为 `[]`、`['seeded/research-defaults.json','seeded/method-library.md']`、`[]`（允许集外新增/修改/删除即 `Mb>0` fail-loud）；`tests/run/probes/probe-collateral-wiring.spec.ts` 钉住 3 支的接线与 `allowedPaths` 存在。纯对话/评测集探针不硬套。
 - **`judge-calibration.ts` 三增强**：
   - `evaluatePerCaseRegression(baseline,candidate,{maxRegressions=0})`：按 `case_id` 捕获基线 Pass→候选 Fail、缺失题，默认零容忍；probe 的 `--baseline` 同时读取 `perRun[].details.perCase` 并在回归时 fail。
-  - `evaluateRubricInversion(normal,inverted)`：正/反 Rubric 的 `judge_reject` 必须严格互补（同向、缺失或新增即拒止）；纯函数单测覆盖顺从偏置反例。
-  - `resolveHoldoutCasesPath(root,dir)` 与 `critic-calibration-probe.ts --holdout-dir <dir>`：只接受解析后位于仓外且含 `cases.json` 的目录，仓内/缺失 fail-closed；报告与 eval_set_sha 标记仓外盲集。
+  - `evaluateRubricInversion(normal,inverted)`：正/反 Rubric 的 `judge_reject` 必须严格互补（同向、缺失或新增即拒止）；当前为纯函数 + 单测，尚未在真模型 probe 中双跑正/反 Rubric。
+  - `resolveHoldoutCasesPath(root,dir)` 与 `critic-calibration-probe.ts --holdout-dir <dir>`：realpath 后必须位于仓外且含 `cases.json`（symlink 绕过也拒绝），仓内/缺失 fail-closed；报告与 eval_set_sha 标记仓外盲集。
 - **2 组 `$0` Cut-Point 夹具**：`tests/fixtures/cutpoint-replay/{critic-write-guard,present-prereq}.v4.jsonl`（V4 录制线形，含 tool/call + tool/result 以满足关系校验，第一调为坏工具调用、第二调为收尾文本）；`tests/vendor/cutpoint-replay.vendor.spec.ts` 用真实 `installLlmReplay` + 真 `AgentLoop` + 真 `guards` 重放 Critic 越权 `write` 与 `present` 前置守卫，断言守卫文案、tool body 零执行与 `assertConsumed()` 双条目全消费。
 - **研究题目录归档**：`_backlog/research/single-agent-harness-borrowing/` → `_backlog/_archived/research/`（同一收尾变更）；内部 `../../../` 链接升一级、`_archived/settled_issues` 指针修正、README 加 `> 归档：2026-12-14`，活跃/归档索引与 Issue 1–4 Note 的活跃路径同步更新。
 
@@ -44,11 +44,11 @@ Exp 6 盘点确认实验资产面上仍有四个缺口：
 
 ## Verification
 
-- **PBT**：`vitest run --project spec` 新 5 支 → 12 tests passed（含 dispose/abort 静默屏障）；`tests/run/probes/probe-collateral-wiring.spec.ts` → 1 passed。
-- **评委**：`tests/run/probes/judge-calibration.spec.ts` → 6 tests passed（新增 `evaluatePerCaseRegression` 红/绿、`evaluateRubricInversion` 同向偏置红例、`--holdout-dir` 仓内/缺失拒绝与仓外接受、probe 源码接线）。
+- **PBT**：`vitest run --project spec` 新 5 支 → 12 tests passed（含 dispose/abort 静默屏障）；删掉 `watchCoach` 的 `signal.aborted` 守卫时该用例实跑转红、恢复后绿（真实反证）；`tests/run/probes/probe-collateral-wiring.spec.ts` → 1 passed。
+- **评委**：`tests/run/probes/judge-calibration.spec.ts` → 6 tests passed（新增 `evaluatePerCaseRegression` 红/绿、`evaluateRubricInversion` 同向偏置红例、`--holdout-dir` 仓内/缺失/symlink 仓内拒绝与仓外接受、probe 源码接线）。
 - **Cut-Point**：`vitest run --project vendor tests/vendor/cutpoint-replay.vendor.spec.ts` → 2 passed（真实 `llm-replay`/`AgentLoop`/`guards`，双条目 `assertConsumed`，tool body 零执行）。
-- **真实模型边界（未跑，不等于通过）**：3 支种盘探针与 `critic-calibration-probe --holdout-dir` 需真模型凭据/仓外语料，本次未运行；只证明 keyless 接线、协议与自检。
-- **L0**：`pnpm test` 389 files / 2963 tests passed；`pnpm typecheck`、`pnpm lint:type-aware`、`pnpm docs:check` 绿；`node checks/smoke/mutation.e2e.ts` PASS — 32/32 mutants killed、0 survived、0 unapplied（本机负载下 96.9s）；`node checks/verify/verify.ts` 全绿。
+- **真实模型边界（未跑，不等于通过）**：3 支种盘探针与 `critic-calibration-probe --holdout-dir` 需真模型凭据/仓外语料，本次未运行；Run-anchor 的 `required` 重发由 `RuntimeContextProjection` 完成，`evaluateRubricInversion` 仅纯函数；只证明 keyless 接线、协议与自检。
+- **L0**：`pnpm test` 389 files / 2965 tests passed；`pnpm typecheck`、`pnpm lint:type-aware`、`pnpm docs:check` 绿；`node checks/smoke/mutation.e2e.ts` PASS — 32/32 mutants killed、0 survived、0 unapplied（本机负载下 96.9s）；`node checks/verify/verify.ts` 全绿。
 
 ## Related
 

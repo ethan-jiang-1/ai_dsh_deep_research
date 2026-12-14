@@ -144,6 +144,19 @@ function classifyApiError(
   return { apiCode, normalizedApiError }
 }
 
+/** 200 OK 反爬/挑战页或空壳 → 只写 soft_blocked 警示；未命中返回 null（不调用 API、不绕过反爬）。 */
+function softBlockedOutcome(deps: FallbackDeps, safeUrl: string, localOutcome: FetchOutcome): FetchOutcome | null {
+  const blockedShell = detectBlockedShell(localOutcome)
+  if (!blockedShell.blocked) return null
+  emitTrace(deps.log, 'warn', 'soft_blocked', {
+    url: safeUrl, localStatus: localOutcome.statusCode, reason: blockedShell.kind ?? 'unknown',
+  })
+  return {
+    ...localOutcome,
+    body: { ...localOutcome.body, content: softBlockedNotice(blockedShell) + localOutcome.body.content },
+  }
+}
+
 /**
  * Run one fetch with the local-first fallback policy.
  * @param deps - injected legs, clock, deadline, and error factory.
@@ -155,7 +168,10 @@ function classifyApiError(
 export async function fetchWithFallback(
   deps: FallbackDeps, settings: FallbackSettings, request: FetchRequest, signal?: AbortSignal,
 ): Promise<FetchOutcome> {
-  if (!settings.enabled) return deps.local(request, signal)
+  if (!settings.enabled) {
+    const localOutcome = await deps.local(request, signal)
+    return softBlockedOutcome(deps, sanitizeUrlForLog(request.url), localOutcome) ?? localOutcome
+  }
 
   const callerAborted = (): boolean => signal !== undefined && signal.aborted
   const startedAt = deps.now()
@@ -231,16 +247,8 @@ export async function fetchWithFallback(
   }
 
   // 200 OK 反爬/挑战页或空壳：只 fail-loud 标记 soft_blocked，绝不调用 API 绕过反爬。
-  const blockedShell = detectBlockedShell(localOutcome)
-  if (blockedShell.blocked) {
-    emitTrace(deps.log, 'warn', 'soft_blocked', {
-      url: safeUrl, localStatus: localOutcome.statusCode, reason: blockedShell.kind ?? 'unknown',
-    })
-    return {
-      ...localOutcome,
-      body: { ...localOutcome.body, content: softBlockedNotice(blockedShell) + localOutcome.body.content },
-    }
-  }
+  const blockedOutcome = softBlockedOutcome(deps, safeUrl, localOutcome)
+  if (blockedOutcome !== null) return blockedOutcome
 
   // A returned response exists; only configured server statuses buy one rescue.
   if (!fallbackStatusMatches(localOutcome.statusCode, settings.fallbackOnStatus)) return localOutcome

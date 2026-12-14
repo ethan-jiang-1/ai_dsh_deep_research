@@ -17,7 +17,7 @@ import { createHash } from 'node:crypto'
  * 当前规则集指纹（`.oxlintrc.json` 的规范化 sha256）。
  * 改规则集 → 必须同 diff 改本常量并在交付说明里写清增删原因；本常量是「准入点」，不是「校验和装饰」。
  */
-export const EXPECTED_LINT_RULE_FINGERPRINT = '11961248c8698c4e3ddefabec70c2ced2505d056dc1289b615a0271118b1e45c'
+export const EXPECTED_LINT_RULE_FINGERPRINT = '819591c1b867bd692df1a23541b8be6f43ef32b15991d5f32cb0c491fb4dd1c9'
 
 /** 一条规则在指纹里的归一化严重度（`off`/`warn`/`error` → 0/1/2；数组形态取首元素）。 */
 const SEVERITY_TOKENS: ReadonlyMap<string, string> = new Map([

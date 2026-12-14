@@ -163,7 +163,8 @@ async function run() {
     console.log('PASS  fetch-fallback.e2e #3: provider 注册是 effect 域的——dispose 撤回、重挂洁净、服务不被连带拆除')
   }
 
-  // 4) 0.2.2 DeepSeekFetchApiOptions（auth/guidance）真接线：本地 HTTP 403 → 回退打 mock /fetch 带 Bearer → 救回正文；缺 key 显式 fallback unavailable
+  // 4) 0.2.2 DeepSeekFetchApiOptions（auth/guidance）真接线：公网 URL 本地 403 → 回退打 mock /fetch 带 Bearer → 救回正文；缺 key 显式 fallback unavailable
+  // 用 deps.local 注入 403 本地腿 + resolveHost 公网解析，保持 BUG-794 的 SSRF 边界不被测试绕过。
   {
     const seenAuth = []
     const server = createServer((req, res) => {
@@ -192,6 +193,16 @@ async function run() {
       ctx.provide('credentials', {
         resolve: () => Promise.resolve(currentKey === undefined ? undefined : { value: currentKey }),
       })
+      const fakeLocal = {
+        id: 'cutpoint-local-403',
+        available: () => true,
+        fetch: (_request: unknown) => Promise.resolve({
+          url: 'https://example.com/page',
+          statusCode: 403,
+          body: { kind: 'text' as const, content: 'blocked' },
+          truncated: false,
+        }),
+      }
       const fiber = ctx.plugin({
         name: 'fetch-fallback',
         inject: ['web'],
@@ -202,18 +213,18 @@ async function run() {
           fallbackOnStatus: [403, 429, 500, 502, 503, 504],
           apiKeyEnv: 'TEST_FETCH_FALLBACK_KEY_022',
           baseURL: `${base}/v1/tools`,
-        }) },
+        }, { local: fakeLocal, resolveHost: () => Promise.resolve(['93.184.216.34']) }) },
       })
       await fiber.await()
       const provider = ctx.web.fetchProviders.get('deepseek-fallback-fetch')
       assert.ok(provider, 'applyFetchFallback 必须注册 deepseek-fallback-fetch')
-      const rescued = await provider.fetch({ url: `${base}/page` })
+      const rescued = await provider.fetch({ url: 'https://example.com/page' })
       assert.deepEqual(seenAuth, ['Bearer test-secret-022'], '0.2.2 DeepSeekFetchApiProvider 必须用 Bearer 发送凭据')
       assert.match(rescued.body.content, /rescued-via-022-auth/)
 
       // 负控：缺凭据时不调用 API，原样返回本地 403 响应
       currentKey = undefined
-      const noKey = await provider.fetch({ url: `${base}/page` })
+      const noKey = await provider.fetch({ url: 'https://example.com/page' })
       assert.equal(noKey.statusCode, 403, '缺凭据时应返回原本地 403 响应')
       assert.equal(seenAuth.length, 1, '缺凭据不得发起 API 请求')
       await fiber.dispose()

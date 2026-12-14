@@ -79,7 +79,7 @@ test('abort 静默屏障：watchCoach 在 abort 后即使上游继续吐帧也�
   const follow = async function* (_target: unknown, _signal: AbortSignal) {
     yield { kind: 'history' as const, events: [] }
     await gate
-    yield { kind: 'event' as const, event: { type: 'user/message' } }
+    yield { kind: 'event' as const, event: { type: 'turn/start', data: { turn: 1 } } }
   }
   const controller = new AbortController()
   const finished = watchCoach(

@@ -210,3 +210,25 @@ test('fetchWithFallback：200 挑战页命中 soft_blocked → 正文警示、ap
   assert.match(result.body.content, /soft_blocked/)
   assert.match(result.body.content, /不会调用 DeepSeek Fetch API/)
 })
+
+test('fetchWithFallback：fallback 关闭时仍执行 200 挑战页 soft_blocked 检测（不因 disabled 绕过）', async () => {
+  let apiCalled = 0
+  const result = await fetchWithFallback(
+    {
+      now: () => 0,
+      local: async () => ({
+        url: 'https://example.com',
+        statusCode: 200,
+        body: { kind: 'html', content: '<html><title>Just a moment...</title><body>Checking your browser</body></html>' },
+        truncated: false,
+      }),
+      api: async () => { apiCalled += 1; return undefined },
+      deadline: (_signal, ms) => AbortSignal.timeout(ms),
+      makeError: (message, code, cause) => Object.assign(new Error(message), { code, cause }),
+    },
+    { enabled: false, totalBudgetMs: 10_000, localTimeoutMs: 5_000, fallbackOnStatus: [500], apiKeyEnv: 'X' },
+    { url: 'https://example.com' },
+  )
+  assert.equal(apiCalled, 0)
+  assert.match(result.body.content, /soft_blocked/)
+})

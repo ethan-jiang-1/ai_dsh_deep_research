@@ -22,7 +22,6 @@
     "vendor/**",
     "tests/fixtures/vendor-artifacts/**",
     "tests/fixtures/method-library-tool/**",
-    "tests/fixtures/model-experience/**",
     "checks/smoke/fetch-fallback.e2e.ts",
     "checks/smoke/stream-fault.e2e.ts",
     "checks/smoke/client-load-resilience.support.ts"

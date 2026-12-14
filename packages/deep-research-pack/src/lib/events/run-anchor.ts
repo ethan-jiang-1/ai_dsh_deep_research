@@ -6,6 +6,9 @@
  */
 import type { ResearchRunHitlKind, ResearchRunPhase, ResearchRunProjection } from './research-projection.ts'
 
+/** 非研究角色：方法库共创角色不读 run bundle，run-anchor 对其必须返回空串。 */
+const NON_RESEARCH_PRESET_IDS: ReadonlySet<string> = new Set(['method-editor'])
+
 /** 离散锚点渲染所需的投影切片（不含 updatedAt 等易变字段）。 */
 export interface RunAnchorView {
   readonly slug: string
@@ -27,7 +30,7 @@ export function runAnchorTextOf(view: ResearchRunProjection | null): string {
 }
 
 /**
- * 按调用者 preset 与研究 run 投影决定锚点：非深研 preset/worker 或未绑定 slug 返回 `''`。
+ * 按调用者 preset 与研究 run 投影决定锚点：非深研 preset/worker（含 method-editor）或未绑定 slug 返回 `''`。
  * @param input preset（可能缺失）、当前盘上深研 preset/worker 集合、researchRun 投影。
  * @returns 稳定锚点文本或空串。
  */
@@ -36,6 +39,6 @@ export function runAnchorForCaller(input: {
   readonly researchPresets: ReadonlySet<string>
   readonly view: ResearchRunProjection | null
 }): string {
-  if (input.preset === undefined || !input.researchPresets.has(input.preset)) return ''
+  if (input.preset === undefined || NON_RESEARCH_PRESET_IDS.has(input.preset) || !input.researchPresets.has(input.preset)) return ''
   return runAnchorTextOf(input.view)
 }

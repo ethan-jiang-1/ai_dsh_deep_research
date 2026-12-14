@@ -1,7 +1,7 @@
 // judge-calibration.spec.ts — Critic 生产评委校准核（TPR/TNR/leniency/Youden J + ΔJ/ΔTPR/ΔTNR 防抵消门禁 + dsh-llm-pi-ai 路由配置）回归。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -156,7 +156,10 @@ test('critic-calibration ⑥：--holdout-dir 只接受仓外目录 + cases.json�
   try {
     mkdirSync(dir, { recursive: true })
     writeFileSync(join(dir, 'cases.json'), '{"cases":[]}')
-    assert.equal(resolveHoldoutCasesPath(ROOT, dir), join(dir, 'cases.json'))
+    assert.equal(resolveHoldoutCasesPath(ROOT, dir), join(realpathSync(dir), 'cases.json'))
+    const link = join(dir, 'repo-link')
+    symlinkSync(ROOT, link)
+    assert.throws(() => resolveHoldoutCasesPath(ROOT, link), /仓外/, 'symlink 指向仓内也必须拒绝')
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

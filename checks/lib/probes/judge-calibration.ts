@@ -7,7 +7,7 @@
 //   - Youden's J = TPR + TNR - 1
 //   - 防抵消联合门禁：J < minYoudenJ 或 |ΔJ| / |ΔTPR| / |ΔTNR| 任一越界即判 `REJECT_FALLBACK_HUMAN_OR_CODE`。
 
-import { existsSync } from 'node:fs'
+import { existsSync, realpathSync } from 'node:fs'
 import { isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { textOfStrict } from '../shared/unknown-readers.ts'
 
@@ -341,8 +341,10 @@ export function evaluateCalibrationDrift(
  * @returns 可读取的 holdout cases.json 绝对路径。
  */
 export function resolveHoldoutCasesPath(root: string, holdoutDir: string): string {
-  const repo = resolve(root)
-  const dir = resolve(repo, holdoutDir)
+  const repo = realpathSync(resolve(root))
+  const requested = resolve(repo, holdoutDir)
+  if (!existsSync(requested)) throw new Error(`--holdout-dir 缺 cases.json：${join(requested, 'cases.json')}`)
+  const dir = realpathSync(requested)
   const rel = relative(repo, dir)
   const insideRepo = rel === '' || (rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel))
   if (insideRepo) throw new Error(`--holdout-dir 必须是仓外目录（拒绝 ${dir}）`)

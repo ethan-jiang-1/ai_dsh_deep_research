@@ -11,6 +11,5 @@
     "vendor/**",
     "tests/fixtures/vendor-artifacts/**",
     "tests/fixtures/method-library-tool/**",
-    "tests/fixtures/model-experience/**"
   ]
 }
