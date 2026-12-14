@@ -323,6 +323,16 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
+      "path": "tests/checks/repo/lockfile-sync.test.ts",
+      "domain": "checks",
+      "lane": "checks",
+      "class": "check-gate",
+      "cost": "fast-inproc",
+      "uniqueClaim": "lockfile-sync.test.ts — 直接依赖（含 peer）与 pnpm-lock importer 的本地对账。",
+      "oracleType": "external",
+      "sunset": "随门禁/台账合同退役"
+    },
+    {
       "path": "tests/checks/repo/navigability-contract.test.ts",
       "domain": "checks",
       "lane": "checks",

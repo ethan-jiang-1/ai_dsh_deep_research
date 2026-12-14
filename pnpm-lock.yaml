@@ -192,6 +192,15 @@ importers:
       '@deepseek-ai/dsh-client-ui-agent-team':
         specifier: '>=0.2.2-rc.5 <=0.2.2'
         version: link:../../vendor/dsh/packages/client/ui-agent-team
+      '@deepseek-ai/dsh-command-compact':
+        specifier: '>=0.2.2-rc.5 <=0.2.2'
+        version: link:../../vendor/dsh/packages/compaction/command-compact
+      '@deepseek-ai/dsh-compaction-basic':
+        specifier: '>=0.2.2-rc.5 <=0.2.2'
+        version: link:../../vendor/dsh/packages/compaction/compaction-basic
+      '@deepseek-ai/dsh-compaction-tool-result-pruner':
+        specifier: '>=0.2.2-rc.5 <=0.2.2'
+        version: link:../../vendor/dsh/packages/compaction/compaction-tool-result-pruner
       '@deepseek-ai/dsh-persona':
         specifier: '>=0.2.2-rc.5 <=0.2.2'
         version: link:../../vendor/dsh/packages/preset/persona
