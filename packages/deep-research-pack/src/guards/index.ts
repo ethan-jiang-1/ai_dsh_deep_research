@@ -27,6 +27,10 @@ import {
   validatePresentGuard,
   validateSandboxEscalationGuard,
   validateTeamToolGuard,
+  DEFAULT_WORKFLOW_TIMEOUT_MS,
+  FAILURE_STREAK_BLOCK_AT,
+  FAILURE_STREAK_WARN_AT,
+  ToolFailureStreakTracker,
   type GuardDiskIo,
 } from './policy.ts'
 
@@ -87,6 +91,7 @@ type GuardErrorCode =
   | 'METHOD_EDITOR_READONLY'
   | 'CRITIC_READONLY'
   | 'PRESENT_PREREQ_UNMET'
+  | 'TOOL_FAILURE_CIRCUIT_OPEN'
 
 function denyGuard(
   ctx: Context,
@@ -267,8 +272,10 @@ function collectPostExecuteNotices(
   return notice === null ? [] : [notice]
 }
 
-export function apply(ctx: Context, deps: { io?: GuardDiskIo } = {}): void {
+export function apply(ctx: Context, deps: { io?: GuardDiskIo; workflowTimeoutMs?: number } = {}): void {
   const io = deps.io ?? NODE_DISK_IO
+  const workflowTimeoutMs = deps.workflowTimeoutMs ?? DEFAULT_WORKFLOW_TIMEOUT_MS
+  const failureStreak = new ToolFailureStreakTracker()
   const tools = (ctx as unknown as { tools?: ToolRuntimeLike }).tools
   if (tools === undefined) {
     ctx.logger.warn('deep-research-guards: ctx.tools 不在组合中；跳过运行态工具守卫注册')
@@ -278,6 +285,16 @@ export function apply(ctx: Context, deps: { io?: GuardDiskIo } = {}): void {
   ctx.effect(() => {
     const disposeGuard = tools.guard((exec) => {
       const id = callerIdentity(ctx, exec)
+      if (exec.agent !== undefined && failureStreak.countOf(exec.agent) >= FAILURE_STREAK_BLOCK_AT) {
+        return denyGuard(
+          ctx,
+          'TOOL_FAILURE_CIRCUIT_OPEN',
+          'failure-streak',
+          exec,
+          id,
+          `[guard:failure-streak] 连续工具失败已达到 ${failureStreak.countOf(exec.agent)} 次（阈值 ${FAILURE_STREAK_BLOCK_AT}）；请停止重试，向用户说明阻塞或检查环境后再继续。`,
+        )
+      }
       const teamBlock = validateTeamToolGuard({
         toolName: exec.name,
         ...(id.preset === undefined ? {} : { preset: id.preset }),
@@ -361,7 +378,18 @@ export function apply(ctx: Context, deps: { io?: GuardDiskIo } = {}): void {
         next: () => Promise<PostToolDecision>,
       ): Promise<PostToolDecision> => {
         const downstream = await next()
-        if (result.isError || downstream.kind === 'block') return downstream
+        let failureSnapshot: ReturnType<typeof failureStreak.recordFailure> | null = null
+        if (result.isError) {
+          failureSnapshot = failureStreak.recordFailure(exec.agent, result.error)
+        } else {
+          failureStreak.recordSuccess(exec.agent)
+        }
+        if (result.isError || downstream.kind === 'block') {
+          if (failureSnapshot !== null && failureSnapshot.count === FAILURE_STREAK_WARN_AT) {
+            ctx.logger.warn(`deep-research-guards: failure streak ${failureSnapshot.count} (warn=${FAILURE_STREAK_WARN_AT}, block=${FAILURE_STREAK_BLOCK_AT}); next failures may open the circuit`)
+          }
+          return downstream
+        }
         if (exec.name !== 'write' && exec.name !== 'edit' && exec.name !== 'apply_patch') return downstream
         const cwd = sessionCwdOf(ctx, exec)
         const notices = collectPostExecuteNotices(exec, result, cwd, io)
@@ -373,7 +401,49 @@ export function apply(ctx: Context, deps: { io?: GuardDiskIo } = {}): void {
       }) as never,
     )
 
+    const disposePreStep = ctx.on('agent/pre-step' as never, (async (
+      payload: { readonly agent?: unknown; readonly messages?: readonly unknown[] },
+      next: () => Promise<unknown>,
+    ) => {
+      const agent = payload.agent
+      if (typeof agent === 'object' && agent !== null && Array.isArray(payload.messages)) {
+        const humanSpoke = payload.messages.some((message) => {
+          if (typeof message !== 'object' || message === null) return false
+          const source: unknown = Reflect.get(message, 'source')
+          return typeof source === 'object' && source !== null && Reflect.get(source, 'kind') === 'user'
+        })
+        if (humanSpoke) failureStreak.reset(agent)
+      }
+      return next()
+    }) as never)
+
+    const disposeExecute = ctx.on('tools/execute' as never, (async (
+      exec: Readonly<ToolExecution> & { readonly name: string },
+      next: () => Promise<ToolExecutionResult>,
+    ) => {
+      if (exec.name !== 'workflow' || workflowTimeoutMs <= 0) return next()
+      const upstream = exec.signal
+      const timeoutSignal = AbortSignal.timeout(workflowTimeoutMs)
+      Reflect.set(exec, 'signal', AbortSignal.any([upstream, timeoutSignal]))
+      try {
+        const result = await next()
+        if (timeoutSignal.aborted && !upstream.aborted) {
+          const message = `workflow timed out after ${workflowTimeoutMs}ms`
+          return {
+            content: [{ type: 'text', text: `Error: ${message}` }],
+            isError: true,
+            error: { message, info: { name: 'WorkflowTimeoutError', code: 'WORKFLOW_TIMEOUT' } },
+          }
+        }
+        return result
+      } finally {
+        Reflect.set(exec, 'signal', upstream)
+      }
+    }) as never)
+
     return () => {
+      if (typeof disposeExecute === 'function') disposeExecute()
+      if (typeof disposePreStep === 'function') disposePreStep()
       if (typeof disposePost === 'function') disposePost()
       if (typeof disposeGuard === 'function') disposeGuard()
     }

@@ -1,7 +1,8 @@
 {
   "host": [
     "method-library-commands.ts",
-    "method-library-write.ts"
+    "method-library-write.ts",
+    "run-anchor.ts"
   ],
   "shared": [
     "artifact-content.ts",

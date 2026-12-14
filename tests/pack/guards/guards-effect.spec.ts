@@ -112,7 +112,7 @@ function seedValidBundle(cwd: string, slug = 'drt_demo', {
   return bundle
 }
 
-async function createRuntimeHarness(cwd: string) {
+async function createRuntimeHarness(cwd: string, options: { workflowTimeoutMs?: number } = {}) {
   const ctx = new Context()
   await ctx.plugin(SystemPrompt, {})
   await ctx.plugin(ToolRuntime)
@@ -256,7 +256,29 @@ async function createRuntimeHarness(cwd: string) {
     namesOf: (agent: object) => nameMap.get(agent) ?? { self: 'lead', parent: undefined },
   })
 
-  const fiber = ctx.plugin({ name: guardsPluginName, inject: [...inject], apply })
+  ctx.tools.register(defineTool({
+    name: 'boom',
+    description: 'always fail',
+    parameters: {},
+    output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: value }] },
+    async execute() { throw new Error('boom') },
+  }))
+
+  ctx.tools.register(defineTool({
+    name: 'workflow',
+    description: 'wait until aborted',
+    parameters: {},
+    output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: value }] },
+    async execute(_args, exec) {
+      await new Promise<void>((done) => {
+        if (exec.signal.aborted) { done(); return }
+        exec.signal.addEventListener('abort', () => { done() }, { once: true })
+      })
+      return 'aborted'
+    },
+  }))
+
+  const fiber = ctx.plugin({ name: guardsPluginName, inject: [...inject], apply: (c: Context) => { apply(c, options) } })
   await fiber.await()
 
   function makeAgent(id: string, {
@@ -1411,5 +1433,65 @@ test('guards：symlink 工作区合法绝对终稿放行、claims.finalRef 失�
     }
   } finally {
     rmSync(base, { recursive: true, force: true })
+  }
+})
+
+test('guards：workflow 超时包装 + 连败熔断（warn/block/成功清零）', async () => {
+  const cwd = makeWorkspace()
+  const h = await createRuntimeHarness(cwd, { workflowTimeoutMs: 30 })
+  try {
+    const lead = h.makeAgent('a-workflow-lead', { preset: 'lead' })
+    const started = Date.now()
+    const timedOut = await h.runTool('workflow', {}, lead)
+    assert.equal(timedOut.isError, true, 'workflow 超时必须返回 isError')
+    assert.match(timedOut.error?.message ?? '', /workflow timed out after 30ms/)
+    assert.deepEqual(timedOut.error?.info, { name: 'WorkflowTimeoutError', code: 'WORKFLOW_TIMEOUT' })
+    assert.ok(Date.now() - started < 5000, '超时包装必须有界返回')
+
+    const agent = h.makeAgent('a-streak', { preset: 'lead' })
+    for (let i = 0; i < 8; i += 1) {
+      const failed = await h.runTool('boom', {}, agent)
+      assert.equal(failed.isError, true)
+    }
+    const blocked = await h.runTool('write', { file_path: 'blocked.md', content: 'x' }, agent)
+    assert.equal(blocked.isError, true, '达到连败阈值后必须熔断')
+    assert.match(blocked.error?.message ?? '', /\[guard:failure-streak\]/)
+    assert.deepEqual(blocked.error?.info, { name: 'DeepResearchGuardError', code: 'TOOL_FAILURE_CIRCUIT_OPEN' })
+
+    // 人类消息（agent/pre-step 的 user source）必须清零熔断，允许模型恢复。
+    await h.ctx.waterfall('agent/pre-step', {
+      agent,
+      messages: [createMessage({ role: 'user', content: [{ type: 'text', text: 'human reset' }], source: { kind: 'user' } })],
+      turn: 1,
+      step: 1,
+      signal: new AbortController().signal,
+      modelSelection: { provider: 'mock', model: 'mock' },
+    }, async () => ({ kind: 'enter', messages: [] }))
+    const afterHuman = await h.runTool('write', { file_path: 'after-human.md', content: 'x' }, agent)
+    assert.equal(afterHuman.isError, false, '人类消息必须清零连败熔断')
+
+    const resetAgent = h.makeAgent('a-streak-reset', { preset: 'lead' })
+    for (let i = 0; i < 7; i += 1) await h.runTool('boom', {}, resetAgent)
+    const ok = await h.runTool('write', { file_path: 'ok.md', content: 'x' }, resetAgent)
+    assert.equal(ok.isError, false, '未达阈值且成功调用应放行')
+    for (let i = 0; i < 7; i += 1) await h.runTool('boom', {}, resetAgent)
+    const stillOk = await h.runTool('write', { file_path: 'ok2.md', content: 'x' }, resetAgent)
+    assert.equal(stillOk.isError, false, '成功调用必须清零连败计数')
+  } finally {
+    await h.ctx.fiber.dispose()
+  }
+})
+
+test('guards HMR dispose：插件 fiber 回收后 guard/post-execute/pre-step/tools/execute 监听全部释放', async () => {
+  const cwd = makeWorkspace()
+  const h = await createRuntimeHarness(cwd)
+  try {
+    await h.fiber.dispose()
+    const agent = h.makeAgent('a-disposed', { preset: 'lead' })
+    for (let i = 0; i < 8; i += 1) await h.runTool('boom', {}, agent)
+    const after = await h.runTool('write', { file_path: 'after-dispose.md', content: 'x' }, agent)
+    assert.equal(after.isError, false, 'dispose 后连败熔断 listener 必须已释放')
+  } finally {
+    await h.ctx.fiber.dispose()
   }
 })

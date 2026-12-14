@@ -28,6 +28,73 @@ export interface GuardDiskIo {
   readTextSync(path: string): string | null
 }
 
+/** 默认 workflow 总 wall-clock 预算（`tools/execute` 包装；可由调用方注入更小值用于测试）。 */
+export const DEFAULT_WORKFLOW_TIMEOUT_MS = 600_000
+
+/** 连续工具失败的告警/熔断阈值（非同参失败统一计数；guard 自身拒绝不计数）。 */
+export const FAILURE_STREAK_WARN_AT = 4
+export const FAILURE_STREAK_BLOCK_AT = 8
+
+/** 工具失败熔断状态快照。 */
+export interface ToolFailureStreakSnapshot {
+  readonly count: number
+  readonly level: 'none' | 'warn' | 'block'
+  readonly blocked: boolean
+}
+
+/** 识别本包自己的单调守卫错误（不得把守卫拒绝计入连败，避免自锁）。 */
+export function isDeepResearchGuardError(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null) return false
+  const name: unknown = Reflect.get(error, 'name')
+  if (name === 'DeepResearchGuardError') return true
+  const info: unknown = Reflect.get(error, 'info')
+  if (typeof info !== 'object' || info === null) return false
+  return Reflect.get(info, 'name') === 'DeepResearchGuardError'
+}
+
+/**
+ * 按 Agent（WeakMap）隔离的连续工具失败追踪器：成功/人类消息清零，warn=4/block=8。
+ * 仅统计非 `DeepResearchGuardError` 失败；不持有 agent 的强引用。
+ */
+export class ToolFailureStreakTracker {
+  private readonly streaks = new WeakMap<object, number>()
+
+  constructor(
+    private readonly warnAt: number = FAILURE_STREAK_WARN_AT,
+    private readonly blockAt: number = FAILURE_STREAK_BLOCK_AT,
+  ) {}
+
+  /** 当前计数（无记录 = 0）。 */
+  countOf(agent: object | undefined): number {
+    if (agent === undefined) return 0
+    return this.streaks.get(agent) ?? 0
+  }
+
+  /** 记录一次工具失败；guard 自身错误原样返回当前状态、不递增。 */
+  recordFailure(agent: object | undefined, error: unknown): ToolFailureStreakSnapshot {
+    if (agent === undefined) return this.snapshotOf(0)
+    if (isDeepResearchGuardError(error)) return this.snapshotOf(this.countOf(agent))
+    const next = this.countOf(agent) + 1
+    this.streaks.set(agent, next)
+    return this.snapshotOf(next)
+  }
+
+  /** 成功调用清零。 */
+  recordSuccess(agent: object | undefined): void {
+    this.reset(agent)
+  }
+
+  /** 人类消息/会话重置清零。 */
+  reset(agent: object | undefined): void {
+    if (agent !== undefined) this.streaks.delete(agent)
+  }
+
+  private snapshotOf(count: number): ToolFailureStreakSnapshot {
+    const level = count >= this.blockAt ? 'block' : count >= this.warnAt ? 'warn' : 'none'
+    return { count, level, blocked: count >= this.blockAt }
+  }
+}
+
 const GAP_ENUM = new Set(['supported', 'needs_search', 'contradicted', 'insufficient'])
 const EVIDENCE_RE = /(?:^|\/)evidence\/([^/]+\.md)$/i
 const LEADS_RE = /(?:^|\/)leads\.md$/i

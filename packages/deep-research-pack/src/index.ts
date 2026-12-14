@@ -29,6 +29,7 @@ import {
 import {
   RESEARCH_RUN_PROJECTION_KEY,
   applyResearchRunEvent,
+  foldResearchRunEvents,
   initialResearchRunState,
   projectResearchRunView,
   type ResearchRunHitlKind,
@@ -49,6 +50,8 @@ import {
   buildProjectionSafeEvents,
   readRawSessionFallback,
 } from './session-log-fallback.ts'
+import { runAnchorForCaller } from './lib/events/run-anchor.ts'
+import { resolveAssemblyCaller } from './host/assembly-preset.ts'
 
 const PACK_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 
@@ -394,6 +397,57 @@ const researchRunProjectionDefinition = {
 export const inject: readonly string[] = []
 
 /** Host plugin body：惰性注册 `researchRun` 投影单元及 BUG-514 冷/热无「未命名」兜底。 */
+interface SystemPromptContextService {
+  context(input: {
+    readonly name: string
+    readonly order: number
+    readonly interpolate?: boolean
+    readonly required?: boolean
+    readonly text: (context: unknown) => string
+  }): (() => void) | undefined
+}
+
+function isSystemPromptContextService(value: unknown): value is SystemPromptContextService {
+  return typeof value === 'object' && value !== null && typeof Reflect.get(value, 'context') === 'function'
+}
+
+interface AnchorSessionLike {
+  readonly header?: { readonly createdAt?: unknown; readonly cwd?: unknown }
+  snapshotEvents(): readonly unknown[]
+}
+
+function isAnchorSessionLike(value: unknown): value is AnchorSessionLike {
+  if (typeof value !== 'object' || value === null) return false
+  const header: unknown = Reflect.get(value, 'header')
+  return typeof Reflect.get(value, 'snapshotEvents') === 'function'
+    && (header === undefined || (typeof header === 'object' && header !== null))
+}
+
+function propOfUnknown(value: unknown, key: string): unknown {
+  if (typeof value !== 'object' || value === null) return undefined
+  return Reflect.get(value, key)
+}
+
+function anchorSessionOf(context: unknown): AnchorSessionLike | null {
+  const session = propOfUnknown(propOfUnknown(context, 'agent'), 'session')
+  return isAnchorSessionLike(session) ? session : null
+}
+
+/** 盘上全部研究 preset/worker 的 id（用于锚点的非深研哨兵；不硬编码角色清单）。 */
+function loadResearchPresetIds(packRoot: string = PACK_ROOT): ReadonlySet<string> {
+  const ids = new Set<string>()
+  for (const root of [packRoot, join(packRoot, '..')]) {
+    for (const sub of ['presets', 'workers']) {
+      const dir = join(root, sub)
+      if (!existsSync(dir)) continue
+      for (const file of readdirSync(dir)) {
+        if (file.endsWith('.patch.yml')) ids.add(file.slice(0, -'.patch.yml'.length))
+      }
+    }
+  }
+  return ids
+}
+
 export function apply(ctx: Context): void {
   const titleOptions: DeriveFallbackTitleOptions = { presetLabels: loadPresetDisplayLabels() }
 
@@ -426,6 +480,30 @@ export function apply(ctx: Context): void {
       }
     }, 'deep-research-pack: researchRun session projection')
   })
+
+  // 离散 run-anchor（Issue 4 / B2）：required:true 让压缩后的历史仍能重发锚点；非深研 preset 或未绑定 slug 返回空串。
+  const systemPromptService = getOptionalHostService(ctx, 'systemPrompt')
+  if (isSystemPromptContextService(systemPromptService)) {
+    const researchPresets = loadResearchPresetIds()
+    ctx.effect(() => {
+      const dispose = systemPromptService.context({
+        name: 'research:run-anchor',
+        order: 207,
+        interpolate: false,
+        required: true,
+        text: (context: unknown) => {
+          const session = anchorSessionOf(context)
+          if (session === null) return ''
+          const view = foldResearchRunEvents(session.snapshotEvents(), session.header)
+          const caller = resolveAssemblyCaller(ctx, context)
+          return runAnchorForCaller({ preset: caller.preset, researchPresets, view })
+        },
+      })
+      return () => {
+        if (typeof dispose === 'function') dispose()
+      }
+    }, 'deep-research-pack: research run anchor context')
+  }
 
   // 仅对 Lead 根会话自动开启 Agent Teams（避免 defaultEnabled: true 污染 method-editor 等独立会话；
   // 历史 0.2.1 Lead 会话若无 team/mode 事件也无缝自动开启，已显式关过 team/mode: false 的会话则尊重用户选择）。

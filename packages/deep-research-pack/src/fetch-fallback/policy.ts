@@ -79,6 +79,71 @@ export function fallbackNotice(detail: string): string {
   return `> 回退：本地抓取失败（${detail}），以下内容经 DeepSeek Fetch API 取得。\n\n`
 }
 
+/** 反爬/挑战页或空壳的检测结果（只用于 200 OK 本地结果；绝不触发 API 绕过）。 */
+export interface BlockedShellDetection {
+  readonly blocked: boolean
+  readonly kind: 'cloudflare-challenge' | 'captcha-challenge' | 'empty-shell' | null
+  readonly detail: string
+}
+
+/** 本地 200 响应的最小结构（与 orchestrate FetchOutcome 同形）。 */
+export interface ShellOutcome {
+  readonly statusCode: number
+  readonly body: { readonly kind: string; readonly content: string }
+}
+
+function visibleTextOf(content: string): string {
+  return content
+    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&(?:nbsp|#160);/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+/**
+ * 识别 200 OK 的 Cloudflare/CAPTCHA 挑战页与 HTML 空壳；长文正文即使提到 Cloudflare 也不误杀。
+ * @param outcome 本地抓取结果（只看 200 OK）。
+ * @returns 检测结果；非 200 或正常正文 blocked=false。
+ */
+export function detectBlockedShell(outcome: ShellOutcome): BlockedShellDetection {
+  if (outcome.statusCode !== 200) return { blocked: false, kind: null, detail: `HTTP ${outcome.statusCode}` }
+  const content = outcome.body.content
+  const visible = visibleTextOf(content)
+  const lower = content.toLowerCase()
+  const cloudflare = new RegExp(
+    'just a moment|checking your browser|cf-browser-verification|cf-challenge|challenge-platform|'
+    + '__cf_chl|attention required|ray id',
+    'i',
+  ).test(lower)
+  const captcha = /captcha|turnstile|verify you are human|press and hold|i['’]m not a robot|are you a robot|security check/i.test(
+    lower,
+  )
+  if (visible.length < 800) {
+    if (cloudflare) return { blocked: true, kind: 'cloudflare-challenge', detail: 'Cloudflare challenge page under HTTP 200' }
+    if (captcha) return { blocked: true, kind: 'captcha-challenge', detail: 'CAPTCHA/Turnstile challenge page under HTTP 200' }
+  }
+  if (outcome.body.kind === 'html' && visible.length === 0) {
+    return { blocked: true, kind: 'empty-shell', detail: 'HTTP 200 HTML shell has no visible text' }
+  }
+  return { blocked: false, kind: null, detail: 'not a blocked shell' }
+}
+
+/**
+ * 命中 `detectBlockedShell` 时给正文前注入的 fail-loud 警示（不调用 API、不绕过反爬/验证码）。
+ * @param detection detectBlockedShell 的结果。
+ * @returns 模型可见的 soft_blocked 说明。
+ */
+export function softBlockedNotice(detection: BlockedShellDetection): string {
+  const detail = detection.kind === null
+    ? detection.detail
+    : `${detection.kind}: ${detection.detail}`
+  return `> soft_blocked：本地返回 200 OK 但内容疑似反爬/挑战页或空壳（${detail}）。本插件不会调用 DeepSeek Fetch API 或第三方服务绕过反爬/验证码；请改从官方来源或授权渠道获取。
+
+`
+}
+
 /** IPv4 点分十进制解析（拒绝前导零/越界/非数字）。 */
 function parseIpv4(raw: string): readonly [number, number, number, number] | null {
   const parts = raw.split('.')

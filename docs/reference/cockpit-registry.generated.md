@@ -143,6 +143,7 @@
 | `src/lib/events/patch-targets.ts` | patch-targets.ts — Codex/DSH apply_patch 补丁目标提取纯核（零 Node / browser-safe，零依赖）。 |
 | `src/lib/events/research-projection.ts` | research-projection.ts —— Host sessionProjections 与 Browser 消费方共用的纯增量研究态势投影。 |
 | `src/lib/events/research-references.ts` | research-references.ts —— Composer / 命令参数模型与 @ 研究引用编解码/匹配纯函数。 |
+| `src/lib/events/run-anchor.ts` | run-anchor.ts — 研究 run 的离散上下锚点（Issue 4 / R1）。 |
 | `src/lib/events/stream-failure.ts` | 流畸形死亡折算（BUG-023 修复①）：journal 事件 → 「上一回合死于上游流畸形」谓词。 |
 | `src/lib/events/team-members.ts` | team-members.ts — 0.2.2 驾驶舱共享成员折算核（零 React / 零运行时 vendor 依赖，keyless 可直测）。 |
 | `src/lib/events/tool-card.ts` | 工具卡的共享纯逻辑（研究语义工具卡 S2 + R2.3 富语义结果折算）。 |

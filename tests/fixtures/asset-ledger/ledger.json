@@ -2363,6 +2363,16 @@
       "sunset": "随被测模块删除"
     },
     {
+      "path": "tests/pack/contract/run-anchor.spec.ts",
+      "domain": "pack",
+      "lane": "spec",
+      "class": "unit-pure",
+      "cost": "fast-inproc",
+      "uniqueClaim": "run-anchor.spec.ts — 离散 run-anchor 的稳定文本与真实 RuntimeContextProjection 重发（Issue 4 / A2）。",
+      "oracleType": "canonical",
+      "sunset": "随被测模块删除"
+    },
+    {
       "path": "tests/pack/contract/session-title-fallback.spec.ts",
       "domain": "pack",
       "lane": "spec",
@@ -2500,6 +2510,16 @@
       "cost": "fast-inproc",
       "uniqueClaim": "guards-effect.spec.ts — DSH 原生 ToolRuntime 进程内合同：ctx.tools.guard 单调守卫 + tools/post-execute 写后修法 + HMR dispose。",
       "oracleType": "canonical",
+      "sunset": "随被测模块删除"
+    },
+    {
+      "path": "tests/pack/guards/tool-failure-streak.spec.ts",
+      "domain": "pack",
+      "lane": "spec",
+      "class": "unit-pure",
+      "cost": "fast-inproc",
+      "uniqueClaim": "tool-failure-streak.spec.ts — 连续工具失败追踪器的 warn/block、guard 错误豁免与隔离（Issue 4 / A3）。",
+      "oracleType": "structured",
       "sunset": "随被测模块删除"
     },
     {

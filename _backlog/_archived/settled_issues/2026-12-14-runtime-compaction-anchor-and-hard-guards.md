@@ -1,22 +1,22 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-14
 ---
 
 # 推敲：运行态原生挖潜——Preset 隔离 compaction 组补挂、离散 run-anchor 与硬边界补位（Issue 4）
 
-> 立卡：2026-12-14 ｜ 状态：待落地 ｜ 类型：Feature ｜ 结论倾向：现在做（2026-12-14 用户授权并设定 Goal 自主推进） ｜ 可关闭：否
-> 去向：implemented — `notes/implemented/feature/2026-12-14-runtime-compaction-anchor-and-hard-guards.md`（交付与卡关闭同变更；技术验收与四层证明：agent）
+> 立卡：2026-12-14 ｜ 状态：已结（2026-12-14 交付验证全绿；去向 implemented — [Note](../../../notes/implemented/feature/2026-12-14-runtime-compaction-anchor-and-hard-guards.md)） ｜ 类型：Feature ｜ 结论倾向：现在做 ｜ 可关闭：是
+> 去向：implemented — [Note](../../../notes/implemented/feature/2026-12-14-runtime-compaction-anchor-and-hard-guards.md)（交付与卡关闭同变更；技术验收与四层证明：agent）
 
 **问题与期望结果：** 经 Exp 5 实证与 v2 对抗复审（B1/B2/B4/M9）发现当前运行态存在四项真缺口：① 升至 DSH 0.2.2 后，上游 `web-app/cordis.patch.yml` 在 Host 禁用了 `compaction-basic` / `command-compact` / `tool-result-pruner` 并下放到各 preset 的隔离 `compaction` `cordis:group`，而本包全部 7 个 preset/worker 当前未挂载该组（相当于目前完全没有自动压缩与 `/compact`），且 `token-meter` 对本包中文资产低估 `1.49×–2.56×`；② 缺少压缩后不漂移、保 KV 缓存的离散态 `research:run-anchor`；③ `research-wave` 使用的 `workflow` 工具原生无总体超时，且非同参连续工具失败缺防自锁硬熔断；④ `fetch-fallback` 对 `200 OK` 反爬/挑战页空壳缺少 fail-loud 标识，`stream-fault.e2e.ts` 仅覆 `8/24` 种 `llm-mock-server` 故障。期望全部复用 DSH 原生边界实现补位（严禁绕过反爬/验证码、严禁污染 `minimal` 预设、严禁动 `vendor/dsh/`）。
-**当前情况：** 前置调研 [single-agent-harness-borrowing](../research/single-agent-harness-borrowing/README.md) 已完成并经复审修清全部 Blocker（B1/B2/B4/M9）。
+**当前情况：** 前置调研 [single-agent-harness-borrowing](../../research/single-agent-harness-borrowing/README.md) 已完成并经复审修清全部 Blocker（B1/B2/B4/M9）。
 **未决问题：** 压缩阈值 `thresholdRatio: 0.6` 属于值级调参，其加载配置与重发行为可无密钥证明，长程真模型防溢出效果需如实标注「值级调参由挂载/配置/回放证明结构与机制，真实长程溢出减降待真模型 run 观测」。
 **下一步：** 按 `## 方案与取舍` 实施、双端构建重渲染、通过全部 L1/Loader/Stream/Install/Snapshot 真实边界验证，并连同 owning Note 归档。
 
 ## 已知与未决
 
 - **历史 ADR 与否决边界核对：**
-  - 已核对 [docs/architecture.md](../../docs/architecture.md)、[docs/contracts/presets.md](../../docs/contracts/presets.md)、[docs/contracts/data-model.md](../../docs/contracts/data-model.md)、[2026-12-06-vendor-pin-bump-022rc5 Note](../../notes/implemented/process/2026-12-06-vendor-pin-bump-022rc5.md) 与 [workflow-adoption 否决 Note](../../notes/rejected/architecture/2026-09-30-workflow-adoption.md)。
+  - 已核对 [docs/architecture.md](../../../docs/architecture.md)、[docs/contracts/presets.md](../../../docs/contracts/presets.md)、[docs/contracts/data-model.md](../../../docs/contracts/data-model.md)、[2026-12-06-vendor-pin-bump-022rc5 Note](../../../notes/implemented/process/2026-12-06-vendor-pin-bump-022rc5.md) 与 [workflow-adoption 否决 Note](../../../notes/rejected/architecture/2026-09-30-workflow-adoption.md)。
   - **B1 规则**：必须按照 DSH 0.2.2 `standard.patch.yml` 规范在 5 preset + 2 worker 内挂隔离 `compaction` `cordis:group`，同 diff 补 `packages/deep-research-pack/package.json` 3 个 optional `peerDependencies`；顶层设 `thresholdRatio: 0.6`（不硬编码错误的 `deepseek-chat`/`deepseek-reasoner`），`tool-result-pruner` 维持 `8192/4096/1024`。
   - **B2 规则**：`research:manual`（`src/content/index.ts`）与 `research:defaults`（`src/defaults/index.ts`）**保持不加 `required: true`**（防止 ~3,200 token 研究手册泄露进 `minimal`）；只有 `research:run-anchor` 带 `required: true` 且非深研 preset 或未绑定 `slug` 严格返回 `''`。
   - **B4 / M9 规则**：`workflow` 超时经 `guards/index.ts` `ctx.on('tools/execute')` 包装 `exec.signal` 实现；连败熔断用 `WeakMap<Agent>` 隔离并跳过自身 `DeepResearchGuardError`、成功/人类消息清零；`200 OK` Turnstile/CAPTCHA 挑战页**绝不调用第三方 API 绕过反爬**，只写 `soft_blocked` fail-loud 警告。
@@ -58,3 +58,5 @@ opened: 2026-12-14
 ## 关闭条件
 
 A1–A5 全绿 + 真实边界全跑通过 + Owning Note 成立并原地挂链 + 本卡翻 `已结` 同变更归档进 `_backlog/_archived/settled_issues/`。
+
+> 归档：2026-12-14

@@ -8,8 +8,8 @@ import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import {
   FALLBACK_ERROR_CODES, NEVER_FALLBACK_ERROR_CODES, errorCodeOf, fallbackForError,
-  fallbackNotice, fallbackStatusMatches, fallbackUrlCheck, isFallbackSafePublicHost,
-  isFallbackSafePublicIp, isFallbackSafePublicUrl, legBudget, remainingAfterLocal,
+  detectBlockedShell, fallbackNotice, fallbackStatusMatches, fallbackUrlCheck, isFallbackSafePublicHost,
+  isFallbackSafePublicIp, isFallbackSafePublicUrl, legBudget, remainingAfterLocal, softBlockedNotice,
 } from '../../../packages/deep-research-pack/src/fetch-fallback/policy.ts'
 import { fetchWithFallback } from '../../../packages/deep-research-pack/src/fetch-fallback/orchestrate.ts'
 
@@ -165,4 +165,48 @@ test('BUG-794：非公网 URL/IP 绝不作为回退目标；公网目标仍放�
   assert.deepEqual(fallbackUrlCheck('http://127.0.0.1/'), {
     safe: false, hostname: '127.0.0.1', literal: true, reason: 'non_public_host',
   })
+})
+
+// Issue 4 / R4：200 OK 反爬/挑战页与空壳只 fail-loud（soft_blocked），绝不调用 API 绕过反爬。
+test('detectBlockedShell：Turnstile/Cloudflare/空 HTML 壳 → soft_blocked；长文谈 Cloudflare 零误杀', () => {
+  const challenge = { statusCode: 200, body: { kind: 'html' as const, content: '<html><head><title>Just a moment...</title></head><body>Checking your browser before accessing. Cloudflare Ray ID</body></html>' } }
+  const detected = detectBlockedShell(challenge)
+  assert.equal(detected.blocked, true)
+  assert.equal(detected.kind, 'cloudflare-challenge')
+  assert.match(softBlockedNotice(detected), /soft_blocked/)
+  const turnstile = detectBlockedShell({ statusCode: 200, body: { kind: 'html', content: '<html><body><div class="cf-turnstile">Verify you are human</div></body></html>' } })
+  assert.equal(turnstile.blocked, true)
+  assert.equal(turnstile.kind, 'captcha-challenge')
+  assert.equal(detectBlockedShell({ statusCode: 200, body: { kind: 'html', content: '<html><body></body></html>' } }).kind, 'empty-shell')
+  const article = `Cloudflare Turnstile is discussed here. ${'This long technical article explains edge routing and cache invalidation in detail. '.repeat(30)}`
+  assert.ok(article.length > 1500)
+  assert.equal(detectBlockedShell({ statusCode: 200, body: { kind: 'text', content: article } }).blocked, false, '长篇技术文章不得误杀')
+  assert.equal(detectBlockedShell({ statusCode: 404, body: { kind: 'text', content: 'Just a moment' } }).blocked, false)
+  assert.equal(detectBlockedShell({ statusCode: 200, body: { kind: 'text', content: 'ok' } }).blocked, false, '正常短文本不得当空壳')
+})
+
+test('fetchWithFallback：200 挑战页命中 soft_blocked → 正文警示、apiCalled === 0（即使 fallbackOnStatus 含 200）', async () => {
+  let apiCalled = 0
+  const result = await fetchWithFallback(
+    {
+      now: () => 0,
+      local: async () => ({
+        url: 'https://example.com',
+        statusCode: 200,
+        body: { kind: 'html', content: '<html><title>Just a moment...</title><body>Checking your browser before accessing</body></html>' },
+        truncated: false,
+      }),
+      api: async () => {
+        apiCalled += 1
+        return { url: 'https://example.com', statusCode: 200, body: { kind: 'text', content: 'bypassed' }, truncated: false }
+      },
+      deadline: (_signal, ms) => AbortSignal.timeout(ms),
+      makeError: (message, code, cause) => Object.assign(new Error(message), { code, cause }),
+    },
+    { enabled: true, totalBudgetMs: 10_000, localTimeoutMs: 5_000, fallbackOnStatus: [200], apiKeyEnv: 'X' },
+    { url: 'https://example.com' },
+  )
+  assert.equal(apiCalled, 0, '反爬/挑战页绝不调用 API 绕过')
+  assert.match(result.body.content, /soft_blocked/)
+  assert.match(result.body.content, /不会调用 DeepSeek Fetch API/)
 })

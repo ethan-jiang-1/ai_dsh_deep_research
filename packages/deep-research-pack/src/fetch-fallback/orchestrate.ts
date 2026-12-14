@@ -8,8 +8,8 @@
 
 import { errorDetailOf } from '../lib/shared/error-detail.ts'
 import {
-  NEVER_FALLBACK_ERROR_CODES, errorCodeOf, fallbackForError, fallbackNotice, fallbackStatusMatches,
-  fallbackUrlCheck, isFallbackSafePublicIp, legBudget, remainingAfterLocal,
+  NEVER_FALLBACK_ERROR_CODES, detectBlockedShell, errorCodeOf, fallbackForError, fallbackNotice, fallbackStatusMatches,
+  fallbackUrlCheck, isFallbackSafePublicIp, legBudget, remainingAfterLocal, softBlockedNotice,
 } from './policy.ts'
 
 /** Structural subset of `WebFetchResult` the orchestration needs (no vendor import). */
@@ -228,6 +228,18 @@ export async function fetchWithFallback(
       code ?? 'WEB_PROVIDER_ERROR',
       normalizedLocalError,
     )
+  }
+
+  // 200 OK 反爬/挑战页或空壳：只 fail-loud 标记 soft_blocked，绝不调用 API 绕过反爬。
+  const blockedShell = detectBlockedShell(localOutcome)
+  if (blockedShell.blocked) {
+    emitTrace(deps.log, 'warn', 'soft_blocked', {
+      url: safeUrl, localStatus: localOutcome.statusCode, reason: blockedShell.kind ?? 'unknown',
+    })
+    return {
+      ...localOutcome,
+      body: { ...localOutcome.body, content: softBlockedNotice(blockedShell) + localOutcome.body.content },
+    }
   }
 
   // A returned response exists; only configured server statuses buy one rescue.

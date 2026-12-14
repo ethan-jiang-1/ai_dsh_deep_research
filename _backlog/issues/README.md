@@ -6,7 +6,6 @@
 
 | 卡 | 状态 | 一句话 |
 |---|---|---|
-| [运行态原生挖潜：Preset compaction 组补挂、run-anchor 与硬边界（Issue 4）](2026-12-14-runtime-compaction-anchor-and-hard-guards.md) | `待落地` | `[P0/P1]` 补挂 7 预设/Worker 隔离 `compaction` 组（`0.6`），加离散 `research:run-anchor`、`workflow` 超时包装、防自锁连败熔断与 `200 OK` 空壳只报不绕 |
 | [异步 Store PBT 补全 × 种盘探针 collateral-check × 校准与 Cut-Point（Issue 5）](2026-12-14-async-pbt-collateral-and-cutpoint-replay.md) | `待落地` | `[P1/P2]` 5 高危异步模块补 `fast-check` + 静默销毁，3 种盘探针接 `collateral-check`，评委反转/退化门 + 2 组 `$0` Cut-Point 重放夹具 |
 
 已结卡见 [_archived/settled_issues](../_archived/settled_issues/README.md)。

@@ -1,0 +1,41 @@
+/**
+ * run-anchor.ts — 研究 run 的离散上下锚点（Issue 4 / R1）。
+ *
+ * 只从 `researchRun` 投影的离散字段生成稳定文本：绝不包含时间戳、字节数、行号、
+ * 文件 mtime 或证据原文。文本不变时 `RuntimeContextProjection` 不重发，保持 KV 前缀。
+ */
+import type { ResearchRunHitlKind, ResearchRunPhase, ResearchRunProjection } from './research-projection.ts'
+
+/** 离散锚点渲染所需的投影切片（不含 updatedAt 等易变字段）。 */
+export interface RunAnchorView {
+  readonly slug: string
+  readonly phase: ResearchRunPhase
+  readonly hitlKind: ResearchRunHitlKind | null
+  readonly deliveredPath: string | null
+}
+
+/**
+ * 将 `researchRun` 投影渲染成一行离散锚点；`slug` 为 null（未绑定）返回空串。
+ * `readiness` 是离散的交付就绪位（delivered/not-delivered），不是 Critic readiness PASS/FAIL。
+ * @param view 研究 run 投影（或 null）。
+ * @returns 稳定锚点文本；未绑定返回 `''`。
+ */
+export function runAnchorTextOf(view: ResearchRunProjection | null): string {
+  if (view === null || view.slug === null) return ''
+  const readiness = view.deliveredPath === null ? 'not-delivered' : 'delivered'
+  return `research:run-anchor | slug=${view.slug} | phase=${view.phase} | hitl=${view.hitlKind ?? 'none'} | delivered=${view.deliveredPath ?? 'none'} | readiness=${readiness}`
+}
+
+/**
+ * 按调用者 preset 与研究 run 投影决定锚点：非深研 preset/worker 或未绑定 slug 返回 `''`。
+ * @param input preset（可能缺失）、当前盘上深研 preset/worker 集合、researchRun 投影。
+ * @returns 稳定锚点文本或空串。
+ */
+export function runAnchorForCaller(input: {
+  readonly preset: string | undefined
+  readonly researchPresets: ReadonlySet<string>
+  readonly view: ResearchRunProjection | null
+}): string {
+  if (input.preset === undefined || !input.researchPresets.has(input.preset)) return ''
+  return runAnchorTextOf(input.view)
+}

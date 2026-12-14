@@ -144,7 +144,25 @@ try {
   })
   console.log('PASS  ⑧ max_tokens：reason.kind=max-tokens，零 error 零误报流死亡')
 
-  console.log('\nstream-fault.e2e: ALL PASS（W5 DSH llm-mock-server 8 类协议级 SSE 故障/边界契约全绿）')
+  // ⑨–⑫ 真实 SSE/HTTP 故障 + 真 llm-retry 恢复：连接重置 / 流中断 / 空响应 / 503 都必须在同一回合重试成功后零 error、dead=false。
+  for (const [label, fault, code] of [
+    ['⑨', 'connection_reset', 'TRANSPORT'],
+    ['⑩', 'stream_disconnect', 'TRANSPORT'],
+    ['⑪', 'empty', 'EMPTY_RESPONSE'],
+    ['⑫', 'service_unavailable', 'SERVER'],
+  ] as const) {
+    await withLoopbackAgent({ sequence: [fault, 'success'], maxRetries: 1, withRetryPlugin: true }, async ({ events, sendTurn, jsonl }) => {
+      await sendTurn(`trigger ${fault} + retry recovery`)
+      const retries = retryEventsOf(jsonl())
+      assert.equal(retries.length, 1, `${fault} 必须产出 1 条 llm/retry（实际 ${retries.length}）`)
+      assert.equal(retries[0].code, code, `${fault} 的重试码应为 ${code}`)
+      assert.equal(turnEndErrorsOf(jsonl()).length, 0, `${fault} 重试成功后回合不得计入 turn/end error`)
+      assert.equal(streamFailureOf(events).dead, false, `${fault} 重试恢复后不得残留流死亡态`)
+    })
+    console.log(`PASS  ${label} ${fault}：真 llm-retry 以 ${code} 重试成功，零 turn/end error、dead=false`)
+  }
+
+  console.log('\nstream-fault.e2e: ALL PASS（W5 DSH llm-mock-server 12 类协议级 SSE/HTTP 故障/边界契约全绿）')
 } finally {
   if (PREV_KEY === undefined) delete process.env.DEEPSEEK_API_KEY
   else process.env.DEEPSEEK_API_KEY = PREV_KEY
