@@ -475,7 +475,7 @@ export async function auditZeroPresetSurface(page: AuditPage, opts: ZeroPresetAu
     const hasTeamCopy = /智能体团队协作|agent teamwork/i.test(modelMenuText)
     step(
       modelMenuOpen && !hasTeamCopy && teamToggleCount === 0,
-      'DSH 0.2.2 模型菜单零智能体团队协作开关暴露（SlotCore priority:-1 遮蔽生效）',
+      'DSH 0.3.0 模型菜单零智能体团队协作开关暴露（SlotCore priority:-1 遮蔽生效）',
       `open=${modelMenuOpen} role=${modelMenuRole} hasTeamCopy=${hasTeamCopy} switches=${teamToggleCount}`,
     )
     if (modelMenuOpen) {
@@ -483,7 +483,7 @@ export async function auditZeroPresetSurface(page: AuditPage, opts: ZeroPresetAu
       await modelMenu.waitFor({ state: 'hidden', timeout: 5_000 }).catch(() => {})
     }
   } else {
-    step(false, 'DSH 0.2.2 模型菜单触发器可见（验证 Team 开关遮蔽）', 'model selector trigger not visible')
+    step(false, 'DSH 0.3.0 模型菜单触发器可见（验证 Team 开关遮蔽）', 'model selector trigger not visible')
   }
 
   const { opened: settingsOpen, dialog: settingsDialog, text: settingsText } = await openSettingsDialog(page)

@@ -1,6 +1,6 @@
 /**
- * doctor-core — `dsh-deep-research-doctor` 只读诊断的纯判据核（零子进程）。
- * 集中管理安装副本完整性清单、effective config 挂载行判读与 `settings.json` 校验。
+ * doctor-core — `dsh-deep-research-doctor` 安装形状/配置诊断的纯判据核（零子进程）。
+ * 集中管理安装副本完整性清单、effective config 配置行判读与 `settings.json` 校验。
  */
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
@@ -68,7 +68,7 @@ export function missingInstalledFiles(
 }
 
 /**
- * 从 `cordis.patch.yml` 文本抽取所有本包期望挂载行名。
+ * 从 `cordis.patch.yml` 文本抽取所有本包期望配置行名。
  * @param patchText - `cordis.patch.yml` 原文。
  * @returns 行名称列表。
  */

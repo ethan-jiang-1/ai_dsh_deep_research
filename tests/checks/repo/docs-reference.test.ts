@@ -40,6 +40,20 @@ test('真仓合同：三份参考生成物与 commands.md 均与源码/package.j
   assert.deepEqual(escapeRateLedgerProblems(ROOT), [])
 })
 
+test('package catalog 的 Node 范围在 GFM 表格中只做单次竖线转义', () => {
+  const line = renderPackageCatalog(ROOT).split('\n').find(item => item.startsWith('| Node 范围'))
+  assert.ok(line !== undefined, 'package catalog 缺 Node 范围行')
+  assert.ok(line.includes('^24.22.3 \\|\\| >=26.13.1'), 'Node 范围应保留单次竖线转义')
+  assert.ok(!line.includes('\\\\|'), 'Node 范围被重复转义——GFM 仍会拆开单元格')
+})
+
+test('gates-ledger 每个门禁都有实现归属与断言摘要（头注缩进/格式漂移 = 红）', () => {
+  const missing = renderGatesLedger(ROOT).split('\n')
+    .filter(line => line.startsWith('| `') && line.includes('| — | — |'))
+  assert.deepEqual(missing, [],
+    '至少一道门禁的源码头注没被识别（实现/摘要为 —）——修正 `// ── <gate>（摘要）──` 头注或解析器缩进规则')
+})
+
 test('escape-rate-ledger 生成物反证：JSON 漂移 / 文档漂移 / 坏 JSON / 缺件均判红', () => {
   const dir = mkdtempSync(join(tmpdir(), 'docs-ref-escape-'))
   try {

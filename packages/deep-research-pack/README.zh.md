@@ -44,7 +44,7 @@ Analyst、Critic、Method Editor）、两个非角色 worker profile（Research 
 patch 文件。它装进名为 `deep-research` 的 **custom profile**；profile 是用户自己的具名组装，不是本包
 发布的东西。安装后，该 profile 的 `dsh.profile.bundles` 含有 `dsh-deep-research-pack`，该组合包插入
 `preset-{lead,scout,analyst,critic,method-editor}`、`preset-{research-worker,research-wave}`、`research-content`、`research-defaults`、`research-guards`、`research-client`、
-`research-startup`、`research-fetch-fallback` 与 `tool-present`。Agent Teams（`agent-team`、`tool-agent-team` 与 `ui-agent-team`）已由 DSH 0.2.2 原生内置在 `dsh-base` 与 `dsh-web-app` 中，本包不重复插入，也不再需要单独安装实验团队层。
+`research-startup`、`research-fetch-fallback` 与 `tool-present`。Agent Teams（`agent-team`、`tool-agent-team` 与 `ui-agent-team`）已由 DSH 0.3.0 原生内置在 `dsh-base` 与 `dsh-web-app` 中，本包不重复插入，也不再需要单独安装实验团队层。
 
 **2. 先创建 custom profile（仅当它不存在时）。** DSH 没有创建 custom profile 的 UI；CLI 是文档化的
 路径。`--from-default-profile` 是**破坏性替换**，不是升级：
@@ -62,8 +62,8 @@ dsh --profile deep-research --from-default-profile web --dump-default-config
 dsh plugin --profile deep-research add file:/path/to/dsh-deep-research-pack-<version>.tgz
 ```
 
-本包在 `deep-research` profile 中默认禁用 `ui-plugin-manager` 以保持纯研究导航，安装验收请跑
-`dsh-deep-research-doctor` 或 `dsh --profile deep-research --dump-config`。在保留插件管理页的 profile
+本包在 `deep-research` profile 中默认禁用 `ui-plugin-manager` 以保持纯研究导航；安装形状可用
+`dsh-deep-research-doctor` 或 `dsh --profile deep-research --dump-config` 检查，运行时验收以真启动为准。在保留插件管理页的 profile
 （如 Desktop 管理其应用自有 `desktop` profile 的互操作形态）中，已安装的组合包出现在 Plugins 页的
 **Installed plugins**，市场入口在 npm 发布后可用。本包是针对 Web surface 开发和验证的。完整安装/升级/卸载序列的
 owner = 安装手册；本节只是包级摘要。
@@ -80,10 +80,10 @@ dsh plugin --profile deep-research add dsh-deep-research-pack@<version>
 对 headless、SDK 与 ACP profile 没有 Plugins 页；用同样的 `dsh plugin --profile` 形式并写明该
 profile。离线时，把包 spec 换成 `file:/path/to/dsh-deep-research-pack-<version>.tgz`。
 
-**5. 原生 Agent Teams（DSH 0.2.2）。** DSH 0.2.2 已在 `dsh-base` 与 `dsh-web-app` 中原生内置
+**5. 原生 Agent Teams（DSH 0.3.0）。** DSH 0.3.0 已在 `dsh-base` 与 `dsh-web-app` 中原生内置
 Agent Teams（`agent-team` / `tool-agent-team` / `ui-agent-team`），不再需要安装独立实验团队层。
-本包仅对 `lead` 根会话自动开启 `team/mode`，保持 `method-editor` 与非 Lead 根会话干净；若从 0.2.1
-旧 profile 升级，建议卸载已退役的 `@deepseek-ai/dsh-experimental-agent-team-profile`。
+本包仅对 `lead` 根会话自动开启 `team/mode`，保持 `method-editor` 与非 Lead 根会话干净；若旧 profile
+仍列着已退役的 `@deepseek-ai/dsh-experimental-agent-team-profile`，请移除它。
 
 **6. “已安装”意味着什么。** 有三个相互独立的状态：pnpm 退出码 0、依赖已写入、包出现在
 `dsh.profile.bundles` 中。只有第三个状态才会激活该层。没有 `dsh.bundle.patch` 的包只是一个依赖：
@@ -108,7 +108,7 @@ dsh --profile deep-research --no-open --port 0
 ```
 
 `--dump-config` 必须显示上面列出的行 id，且 stderr 不得含有
-`patch: entry "…" not found`。真实启动必须打印一个 `dsh web:` token URL，且不含
+`patch: entry "…" not found`。doctor 与 `--dump-config` 只校验安装形状与配置，不装载插件，不替代真启动。真实启动必须打印一个 `dsh web:` token URL，且不含
 `did not activate` 或 `ERR_MODULE_NOT_FOUND`。在 UI 中，本包以“深度研究”出现并带图标；
 左侧会话列表自带 Host `researchRun` 投影状态标，空白首屏提供意图起题卡与前协议期轻量开题默认弹窗；
 顶栏提供状态胶囊，右侧栏提供研究状态（阶段自适应焦点卡、可下钻质量雷达与内置推理脉络切换）、
@@ -157,7 +157,7 @@ dsh plugin --profile deep-research remove dsh-deep-research-pack
 |---|---|
 | `engines.dsh` | `>=0.3.0-rc.2 <0.4.0-0`（host 权威；DSH 0.3.0 基线） |
 | 已测基线 | `0.3.0-rc.2`（开发 pin，数据面 + 原生具名 subagent Agent Teams + 客户端驾驶舱 + 安装形状）。 |
-| Node | `>=24.9.0` |
+| Node | `^24.22.3 \|\| >=26.13.1` |
 | Surface | Web；Desktop 仅互操作；headless/SDK/ACP 不受本包支持 |
 
 依赖档位：`remote.workspaceFiles` 与 `session.follow` 是 N0 core；`tool-present`、
@@ -182,7 +182,7 @@ dsh plugin --profile deep-research remove dsh-deep-research-pack
 | 交付与审计回执 | run / ops | 文件 + 会话日志 | `present`、ops | `delivered.json`, `manifest.json`, `acceptance.md`, `audit.md`, `node-gate.md` | run | 用户、ops | ops | ops 重跑 | 随 run bundle 走；审计需要本地会话 |
 | 会话日志 | DSH | DSH 会话日志 | 会话 | `$DSH_HOME/sessions/` | 会话 | 模型、用户 | DSH | 否 | DSH 管理；卸载本包会保留 |
 | 凭据 | DSH / provider | provider | 用户 | `$DSH_HOME/.credentials.yaml`、环境变量 | home | provider、按引用取用的插件 | 用户、DSH | 重新录入 | DSH 管理；永不导出 |
-| 原生 Agent Teams（`agent-team`） | DSH 内置 | `dsh-base` / `dsh-web-app` | 随 DSH 0.2.2+ 内置 | 内置组合行（本包 Host 入口仅对 Lead 根会话自动开启 `team/mode`） | profile / 会话 | 用户、插件 | DSH、Host 入口 | 内置 | 随 DSH 内置；卸载本包不影响 base |
+| 原生 Agent Teams（`agent-team`） | DSH 内置 | `dsh-base` / `dsh-web-app` | 随 DSH 0.3.0+ 内置 | 内置组合行（本包 Host 入口仅对 Lead 根会话自动开启 `team/mode`） | profile / 会话 | 用户、插件 | DSH、Host 入口 | 内置 | 随 DSH 内置；卸载本包不影响 base |
 | 侧栏布局 | vendor / 浏览器 | 浏览器 | client | `localStorage['dsh.sidebar-right.v1.<sessionId>']` | 设备 | client | client | 重置 | 清除站点数据 |
 
 **秘密与可迁移性。** 秘密只存在于 DSH 凭据中；本包既不存也不转发任何秘密。run bundle 与方法库随
@@ -210,7 +210,7 @@ client 行。团队可视化行（`ui-agent-team`）归团队机制层，不在�
 | `presets/*/skills/` | 按角色硬隔离的方法论 skill |
 | `content/manual.md`, `content/templates/run/` | 注入的手册与 run 模板 |
 | 源码半（构建为 `lib/`） | 注入内容、启动行、驾驶舱与抓取 provider |
-| `scripts/doctor.mjs` | 只读 `dsh-deep-research-doctor` |
+| `scripts/doctor.mjs` | `dsh-deep-research-doctor` 安装形状/配置诊断（不装载插件） |
 
 </details>
 
@@ -246,7 +246,7 @@ client 行。团队可视化行（`ui-agent-team`）归团队机制层，不在�
   onboarding。
 - **方法库范围**：它是工作区本地的用户数据；不跟随其他工作区，也没有版本历史或跨设备同步。它只通过
   Method Editor 的 Host 工具（`method_library_*`）或 Lead 专用窄工具（`lead_method_library_*`）写入；Lead 用通用 `write`/`edit`/`apply_patch` 裸改工作区根 `method-library.md` 会被 R1 守卫拒绝。
-- **Agent Teams**：DSH 0.2.2 已原生内置 Agent Teams（`agent-team`、`tool-agent-team`、`ui-agent-team`）；本包仅对 `lead` 根会话自动开启 `team/mode`，并要求运行中的 DSH 满足 `engines.dsh`。
+- **Agent Teams**：DSH 0.3.0 已原生内置 Agent Teams（`agent-team`、`tool-agent-team`、`ui-agent-team`）；本包仅对 `lead` 根会话自动开启 `team/mode`，并要求运行中的 DSH 满足 `engines.dsh`。
 - **抓取回退**：它只救援本地失败（超时、跨源重定向、不支持的内容类型、传输错误、5xx）；不救援 4xx、
   被阻断的 URL、非法 URL 或用户取消。API 回退文本携带来源标记，并隐藏最终 URL。
 - **凭据**：回退只读取 API-key ref；DeepSeek 账号会话可以驱动 chat 与搜索，但不能驱动回退。
@@ -260,7 +260,7 @@ client 行。团队可视化行（`ui-agent-team`）归团队机制层，不在�
 以下是仓内文档，不是本包说明：[插件作者入口](https://github.com/ethan-jiang-1/ai_dsh_deep_research/blob/master/docs/guides/plugin-authoring.md)、
 [新增一个研究角色](https://github.com/ethan-jiang-1/ai_dsh_deep_research/blob/master/.agents/skills/adding-a-research-role/SKILL.md)、
 [发布与版本](https://github.com/ethan-jiang-1/ai_dsh_deep_research/blob/master/docs/contracts/release.md)。
-上面的安装步骤才是已验证的路径；包内容由 `pnpm build` 与 `npm pack` 生成。
+上面的安装步骤才是已验证的路径；发布制品由仓库的构建与发布导出流程生成（裸 `npm pack` 不是发布路径）。
 
 </details>
 

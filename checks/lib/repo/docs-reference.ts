@@ -131,10 +131,10 @@ export function renderPackageCatalog(root: string): string {
     '|---|---|',
     `| 包名 | \`${cellText(pkg.name)}\` |`,
     `| 版本 | \`${cellText(pkg.version)}\` |`,
-    `| DSH 兼容范围（\`engines.dsh\`） | \`${cellText(engines?.dsh).replace(/\|/g, '\\|')}\` |`,
-    `| Node 范围（\`engines.node\`） | \`${cellText(engines?.node).replace(/\|/g, '\\|')}\` |`,
+    `| DSH 兼容范围（\`engines.dsh\`） | \`${cellText(engines?.dsh)}\` |`,
+    `| Node 范围（\`engines.node\`） | \`${cellText(engines?.node)}\` |`,
     `| Client 平台 | \`${cellText(dshClient?.platform)}\` |`,
-    `| 只读诊断 CLI（\`bin\`） | ${Object.entries(bin ?? {}).map(([k, v]) => `\`${k}\` → \`packages/deep-research-pack/${textOfStrict(v).replace(/^\.\//, '')}\``).join('、') || '—'} |`,
+    `| 安装形状诊断 CLI（\`bin\`；不装载插件） | ${Object.entries(bin ?? {}).map(([k, v]) => `\`${k}\` → \`packages/deep-research-pack/${textOfStrict(v).replace(/^\.\//, '')}\``).join('、') || '—'} |`,
     '',
     '## Exports',
     '',
@@ -290,7 +290,9 @@ function parseGateSources(root: string): GateSourceIndex {
   const gatesDir = join(root, 'checks', 'verify', 'gates')
   for (const f of readdirSync(gatesDir).filter(x => x.endsWith('.ts')).sort()) {
     const txt = readFileSync(join(gatesDir, f), 'utf8')
-    for (const m of txt.matchAll(/^(?:\/\/|\s*\*)\s*──\s*([a-z0-9-]+)（([^\n]+)/gm)) {
+    // Gate headers live at the gate block's indentation in some domain files; accept leading
+    // whitespace so the auto ledger keeps their owner + summary instead of rendering them as "—".
+    for (const m of txt.matchAll(/^\s*(?:\/\/|\*)\s*──\s*([a-z0-9-]+)（([^\n]+)/gm)) {
       const summary = (m[2] ?? '')
         .replace(/）\s*──\s*$/, '')
         .replace(/──\s*$/, '')

@@ -100,6 +100,14 @@ function enginesRangeOf(packageJsonPath: string): string {
   return range
 }
 
+/** 取夹具包 package.json 的 engines.node 字符串（缺席/非字符串 → 抛错：案例前提失效）。 */
+function nodeRangeOf(dir: string): string {
+  const pkg = readJsonObject(join(dir, 'packages', 'deep-research-pack', 'package.json'))
+  const range = jsonObjectAt(pkg, ['engines']).node
+  if (typeof range !== 'string') throw new Error('夹具缺 engines.node——案例失效')
+  return range
+}
+
 /** checks/archived-note-pointers.json 的登记簿视图。 */
 interface ArchivedPointerBook {
   pointers: Array<{ source: string; target: string }>
@@ -1054,6 +1062,47 @@ export const CASES = [
     const text = readFileSync(p, 'utf8')
     if (!text.includes(expected)) throw new Error('夹具中文 README 无 engines 范围——案例失效')
     writeFileSync(p, text.replace(expected, '>=0.2.1-rc.2 <=0.2.1-rc.3'))
+  } },
+  // prereq-sync：Node 下限的人类副本与 manifest 分叉（接手指南/README/手册共用副本）。
+  { id: 'prereq-sync-node-copy-drift', gate: 'prereq-sync', mutate: (dir: string) => {
+    const p = join(dir, 'packages', 'deep-research-pack', 'README.md')
+    const range = nodeRangeOf(dir)
+    const text = readFileSync(p, 'utf8')
+    const escaped = range.replaceAll('|', '\\|')
+    const needle = text.includes(escaped) ? escaped : range
+    if (!text.includes(needle)) throw new Error('夹具包 README 无 Node 下限——案例失效')
+    writeFileSync(p, text.replace(needle, '>=24.9.0'))
+  } },
+  // prereq-sync：Markdown 表格里 Node 范围的竖线不转义 → 文档单元格被 GFM 拆开。
+  { id: 'prereq-sync-node-table-unescaped', gate: 'prereq-sync', mutate: (dir: string) => {
+    const p = join(dir, 'packages', 'deep-research-pack', 'README.md')
+    const range = nodeRangeOf(dir)
+    const text = readFileSync(p, 'utf8')
+    const cell = `| Node | \`${range.replaceAll('|', '\\|')}\` |`
+    if (!text.includes(cell)) throw new Error('夹具包 README 无已转义的 Node 表格行——案例失效')
+    writeFileSync(p, text.replace(cell, `| Node | \`${range}\` |`))
+  } },
+  // prereq-sync：bootstrap 退回硬编码 / 不再复用 shared version-range。
+  { id: 'prereq-sync-bootstrap-hardcoded', gate: 'prereq-sync', mutate: (dir: string) => {
+    const p = join(dir, 'tools', 'build', 'bootstrap.sh')
+    const text = readFileSync(p, 'utf8')
+    const call = 'if (!satisfiesVersion(process.versions.node, pkg.engines.node)) process.exit(1);'
+    if (!text.includes(call)) throw new Error('夹具 bootstrap 无实际 SemVer 调用——案例失效')
+    writeFileSync(p, text.replace(call, 'if (Number(process.versions.node.split(".")[0]) < 24) process.exit(1);'))
+  } },
+  // prereq-sync：手册模板删 Node 占位 → 生成物会失去当前下限。
+  { id: 'prereq-sync-manual-placeholder', gate: 'prereq-sync', mutate: (dir: string) => {
+    const p = join(dir, 'tools', 'release', 'product-manual.md')
+    const text = readFileSync(p, 'utf8')
+    if (!text.includes('{{nodeEngineTable}}')) throw new Error('夹具手册源无 {{nodeEngineTable}}——案例失效')
+    writeFileSync(p, text.replaceAll('{{nodeEngineTable}}', ''))
+  } },
+  // prereq-sync：人类副本仍写旧 DSH 基线（0.3.0 正在使用的当前主线，旧 0.2.2 是兼容声明）。
+  { id: 'prereq-sync-dsh-baseline-drift', gate: 'prereq-sync', mutate: (dir: string) => {
+    const p = join(dir, 'packages', 'deep-research-pack', 'README.md')
+    const text = readFileSync(p, 'utf8')
+    if (!text.includes('DSH 0.3.0')) throw new Error('夹具包 README 无 DSH 0.3.0 基线文本——案例失效')
+    writeFileSync(p, text.replace('DSH 0.3.0', 'DSH 0.2.2'))
   } },
   // guard-red-record（tests 面反证义务机械化）：标题声明无留证 / 悬空编号双形态。
   { id: 'guard-red-record-no-record', gate: 'guard-red-record', mutate: (dir: string) => {

@@ -22,7 +22,7 @@ DSH Deep Research 插件：唯一自写包 [`packages/deep-research-pack`](packa
 | 路径 | 职责与直达入口 |
 |---|---|
 | [`README.md`](README.md) · [`CONTRIBUTING.md`](CONTRIBUTING.md) | 人类门面与开源贡献指南（完整安装合同 = [`_dist/安装手册.md`](_dist/安装手册.md)） |
-| [`packages/deep-research-pack/`](packages/deep-research-pack/AGENTS.md) | 唯一自写包：`presets/` + `workers/` + `content/`（随包只读研究手册与 run 模板）+ `cordis.patch.yml` + `src/{index.ts,host,content,startup,defaults,fetch-fallback,guards,client,lib,doctor,method-library-tool.ts,method-library-io.ts,session-log-fallback.ts,session-title-fallback.ts}`（驾驶舱正本 = [client-ui.md](docs/contracts/client-ui.md)）+ `scripts/doctor.mjs`（只读转发壳） |
+| [`packages/deep-research-pack/`](packages/deep-research-pack/AGENTS.md) | 唯一自写包：`presets/` + `workers/` + `content/`（随包只读研究手册与 run 模板）+ `cordis.patch.yml` + `src/{index.ts,host,content,startup,defaults,fetch-fallback,guards,client,lib,doctor,method-library-tool.ts,method-library-io.ts,session-log-fallback.ts,session-title-fallback.ts}`（驾驶舱正本 = [client-ui.md](docs/contracts/client-ui.md)）+ `scripts/doctor.mjs`（诊断转发壳） |
 | [`docs/`](docs/README.md) | 现行架构与合同（最大 2 层、零数字前缀）：顶层 5 锚点（`README` / `AGENTS` / `architecture` / `testing` / `policy`）+ `contracts/` + `guides/` + `reference/`（含 3 份 `.generated.md` 自动参考） |
 | [`notes/`](notes/AGENTS.md) | 开发记忆与决策理由：`proposed/`（需评审 RFC）→ `implemented/`（活决定）→ `archived/`（冻结，含事故复盘）；`rejected/`（否决+重启条件） |
 | [`_backlog/`](_backlog/AGENTS.md) | 问题澄清与证据池：`issues/`、`bugs/`、`research/`、`methods/`、[`triggers.md`](_backlog/triggers.md)、`_archived/`（手册 = [_backlog/README.md](_backlog/README.md)） |
@@ -42,10 +42,10 @@ DSH Deep Research 插件：唯一自写包 [`packages/deep-research-pack`](packa
 
 | 场景 | 命令 | 口径与前置 |
 |---|---|---|
-| Fresh clone 首跑 | `nvm use && git submodule update --init vendor/dsh && pnpm install && source tools/env.sh` | 切 Node `>=24.9.0`（`.nvmrc`）+ 装依赖 + 隔离 `DSH_HOME` + 激活 `pre-commit` / `pre-push`（`hooks-active` 前置；口径 = guides/dev-loop.md §2） |
-| 构建 vendor 产物 | `bash tools/build/vendor-build.sh` | L1 / L2 / `pnpm typecheck` / `pnpm dsh` / run 通道前置（L0 不需要；换 pin 加 `--clean`） |
+| Fresh clone 首跑 | `nvm use && git submodule update --init vendor/dsh && pnpm install && source tools/env.sh && mkdir -p research-workspace` | 切 Node `^24.22.3 \|\| >=26.13.1`（`.nvmrc`）+ 装依赖 + 隔离 `DSH_HOME` + 激活 `pre-commit` / `pre-push` + 建 gitignored replay 工作区占位（`hooks-active` 前置；口径 = guides/dev-loop.md §2） |
+| 构建 vendor 产物 | `bash tools/build/vendor-build.sh` | L0 回归（`pnpm test`）/ L1 / L2 / `pnpm typecheck` / `pnpm dsh` / run 通道前置（单纯 `pnpm verify` 可无构建；换 pin 加 `--clean`） |
 | 安装真浏览器前置 | `pnpm run browser:install` | 首次/换机跑 `client-load`/`product-boot` 前；与 harness 同源的 Playwright CLI，装 Chromium（缺浏览器 = exit 2） |
-| L0 结构与回归 | `source tools/env.sh && pnpm verify && pnpm test` | keyless，每次收尾必跑（首次须先 `source tools/env.sh`；`test` = `spec + checks + vendor` 单进程；`docs:gen` / `docs:check` 刷新参考生成物） |
+| L0 结构与回归 | `source tools/env.sh && pnpm verify && pnpm test` | keyless，每次收尾必跑（首次须先 `source tools/env.sh`、建空 `research-workspace` 并按上行构建 vendor；`test` = `spec + checks + vendor` 单进程；`docs:gen` / `docs:check` 刷新参考生成物） |
 | 类型与静态检查 | `pnpm typecheck && pnpm lint:type-aware && pnpm lint && pnpm dup && pnpm release:check` | `typecheck`（只读查跑 `pnpm typecheck:noemit`）与 `lint:type-aware` 需 vendor 产物（CI `typecheck` job 同口径）；`lint` = 极速档别名；`dup` = 零克隆门槛；`release:check` 验版本/tag 一致性 |
 | 启动研究 run 通道 | `node tools/channel/run-driver.ts up` | 自 `source`；固定次序 profile → `plugin add` → `dsh --profile` → 工作区；勿手起 `dsh`（操作 = [run-ops.md](docs/guides/run-ops.md)） |
 

@@ -231,7 +231,7 @@ if (isolatedHome !== null) {
   }
 }
 
-// 0.2.2 起 agent-team / ui-agent-team 由 dsh-base 与 dsh-web-app 原生内置，无需再手拼 TEAM_ROW。
+// agent-team / ui-agent-team 由 dsh-base 与 dsh-web-app 原生内置，无需再手拼 TEAM_ROW。
 const teamPatchPath = join(ROOT, 'runtime', 'smoke-workspace', 'client-load-team.overlay.yml')
 mkdirSync(dirname(teamPatchPath), { recursive: true })
 writeFileSync(teamPatchPath, readFileSync(join(ROOT, 'tools', 'record', 'research.overlay.yml'), 'utf8'), 'utf8')
@@ -456,8 +456,8 @@ try {
   step(urls.some(u => u.includes('/plugins/??') && u.includes('dsh-deep-research-pack/client.js')), '/plugins/ 批次实载 dsh-deep-research-pack/client.js')
 
   let overlay = await dismissPreviewNotice(page)
-  if (overlay === 'stuck') { await wait(1_000); overlay = await dismissPreviewNotice(page) }
-  step(overlay !== 'stuck', '首屏 Preview Notice 可关闭', `overlay=${overlay}`)
+  if (overlay === 'unknown' || overlay === 'stuck') { await wait(1_000); overlay = await dismissPreviewNotice(page) }
+  step(overlay === 'dismissed' || overlay === 'absent', '首屏 Preview Notice 可关闭（未见或已关闭）', `overlay=${overlay}`)
   // 凭据引导与 seed 无关：无凭据的新 home 也会弹「开始使用」；不关掉它的 mask 会拦截后续所有点击（BUG-757）。
   await dismissCredentialOnboarding(page, 2_000)
 
@@ -689,7 +689,12 @@ try {
   step(pageErrors.length === 0 && tripwire.warnings.length === 0, '全程零未捕获 pageerror 与四重 console.warn 绊线', [...pageErrors, ...tripwire.warnings].slice(0, 2).join(' | ').slice(0, 200))
   const loaderErrs = consoleErrors.filter(t => t.includes('failed to apply loader entry'))
   const otherConsole = consoleErrors.filter(t => !t.includes('failed to apply loader entry') && !t.startsWith('Failed to load resource:'))
-  const badHttp = httpFailures.filter(f => !(f.status === 404 && f.url.includes('/api/changes.summary?')) && !(f.status === 'failed' && f.error === 'net::ERR_ABORTED' && (f.url.includes('/api/workspaceFiles/list') || f.url.includes('/api/workspaceFiles/read'))))
+  // deviceHub 的两条在线状态回报是 housekeeping：故意断连重连的测试会 cancel 它们，
+  // ERR_ABORTED 是客户端取消（不是服务失败）；连接真失败会是 ERR_CONNECTION_REFUSED 等。
+  const benignAbort = (f: HttpFailure) => f.status === 'failed' && f.error === 'net::ERR_ABORTED'
+    && (f.url.includes('/api/workspaceFiles/list') || f.url.includes('/api/workspaceFiles/read')
+      || f.url.includes('/api/deviceHub/reportRecognition') || f.url.includes('/api/deviceHub/reportBrowserDetails'))
+  const badHttp = httpFailures.filter(f => !(f.status === 404 && f.url.includes('/api/changes.summary?')) && !benignAbort(f))
   step(loaderErrs.length === 0 && otherConsole.length === 0, '全程零 loader 或运行时 console.error', [...loaderErrs, ...otherConsole].slice(0, 2).join(' | ').slice(0, 200))
   step(badHttp.length === 0, '全程零非预期 HTTP 4xx/5xx', badHttp.slice(0, 3).map(f => `${f.status} ${f.url}`).join(' | ').slice(0, 200))
 } catch (error) {

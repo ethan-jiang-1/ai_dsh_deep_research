@@ -1,6 +1,6 @@
 # AGENTS.md — deep-research-pack（插件内容子树）
 
-本包以**配置为主**，含三处有界代码例外（研究驾驶舱 `src/client/` → `lib/client.js`、[构成正本](../../docs/contracts/client-ui.md)；D31 `src/fetch-fallback/`；D40 `src/content/`·`src/startup/`·`src/defaults/`·`src/guards/`）：包含 `cordis.patch.yml`、`presets/<role>.patch.yml`、`presets/<role>/skills/`、`workers/`、`content/`（runtime context 注入，**不落工作区**）与 `src/doctor/`（只读 `scripts/doctor.mjs` 转发壳，bin `dsh-deep-research-doctor`）。交付形态 = bundle + 用户自建 custom profile `deep-research`（D41）；**无 launcher/scaffold/自定义安装器**。包级合同 = [README.md](README.md)，本文件只放子树指令。
+本包以**配置为主**，含三处有界代码例外（研究驾驶舱 `src/client/` → `lib/client.js`、[构成正本](../../docs/contracts/client-ui.md)；D31 `src/fetch-fallback/`；D40 `src/content/`·`src/startup/`·`src/defaults/`·`src/guards/`）：包含 `cordis.patch.yml`、`presets/<role>.patch.yml`、`presets/<role>/skills/`、`workers/`、`content/`（runtime context 注入，**不落工作区**）与 `src/doctor/`（安装形状诊断 `scripts/doctor.mjs` 转发壳，bin `dsh-deep-research-doctor`）。交付形态 = bundle + 用户自建 custom profile `deep-research`（D41）；**无 launcher/scaffold/自定义安装器**。包级合同 = [README.md](README.md)，本文件只放子树指令。
 
 ## 改这个包时
 

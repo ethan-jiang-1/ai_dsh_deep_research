@@ -44,7 +44,7 @@ user's named assembly, not something this package ships. After installation the 
 `dsh.profile.bundles` contains `dsh-deep-research-pack`, and the bundle inserts
 `preset-{lead,scout,analyst,critic,method-editor}`, `preset-{research-worker,research-wave}`,
 `research-content`, `research-defaults`, `research-guards`, `research-client`, `research-startup`, `research-fetch-fallback`, and
-`tool-present`. Agent Teams (`agent-team`, `tool-agent-team`, and `ui-agent-team`) are built into DSH 0.2.2 (`dsh-base` / `dsh-web-app`); this bundle does not insert them and requires no separate experimental team layer.
+`tool-present`. Agent Teams (`agent-team`, `tool-agent-team`, and `ui-agent-team`) are built into DSH 0.3.0 (`dsh-base` / `dsh-web-app`); this bundle does not insert them and requires no separate experimental team layer.
 
 **2. Create the custom profile first (only if it does not exist).** DSH has no UI for creating a
 custom profile; the CLI is the documented path. `--from-default-profile` is a **destructive
@@ -66,7 +66,8 @@ dsh plugin --profile deep-research add file:/path/to/dsh-deep-research-pack-<ver
 ```
 
 Because this bundle disables `ui-plugin-manager` (`cordis.patch.yml`) to keep the `deep-research`
-sidebar focused, verify installation with `dsh-deep-research-doctor` or `dsh --profile deep-research --dump-config`.
+sidebar focused, check the installation shape with `dsh-deep-research-doctor` or
+`dsh --profile deep-research --dump-config`, then start the profile for runtime acceptance.
 On profiles where `ui-plugin-manager` remains enabled (such as Desktop interop managing the application-owned
 `desktop` profile), the installed bundle appears under **Installed plugins** immediately, and the Plugins page
 **market entry** becomes available after npm publication. This package is developed and verified against the Web surface.
@@ -86,7 +87,7 @@ For headless, SDK, and ACP profiles there is no Plugins page; use the same `dsh 
 form with that explicit profile. Offline, replace the package spec with
 `file:/path/to/dsh-deep-research-pack-<version>.tgz`.
 
-**5. Built-in Agent Teams (DSH 0.2.2).** DSH 0.2.2 includes native Agent Teams (`agent-team`, `tool-agent-team`, `ui-agent-team`) in `dsh-base` and `dsh-web-app`. No separate experimental team bundle is needed. This bundle automatically enables `team/mode` only for root `lead` sessions so `method-editor` and standalone non-lead sessions remain clean. If upgrading from a 0.2.1 profile, remove any retired `@deepseek-ai/dsh-experimental-agent-team-profile` entry.
+**5. Built-in Agent Teams (DSH 0.3.0).** DSH 0.3.0 includes native Agent Teams (`agent-team`, `tool-agent-team`, `ui-agent-team`) in `dsh-base` and `dsh-web-app`. No separate experimental team bundle is needed. This bundle automatically enables `team/mode` only for root `lead` sessions so `method-editor` and standalone non-lead sessions remain clean. If an older profile still lists the retired `@deepseek-ai/dsh-experimental-agent-team-profile`, remove it.
 
 **6. What “installed” means.** There are three independent states: pnpm exits 0, the dependency is
 written, and the package appears in `dsh.profile.bundles`. Only the third activates the layer.
@@ -114,7 +115,8 @@ dsh --profile deep-research --no-open --port 0
 ```
 
 `--dump-config` must show the row ids listed above, and stderr must not contain
-`patch: entry "…" not found`. A real start must print a `dsh web:` token URL without
+`patch: entry "…" not found`. The doctor and `--dump-config` validate installation shape and
+configuration only; neither loads the plugin, and neither replaces a real start. A real start must print a `dsh web:` token URL without
 `did not activate` or `ERR_MODULE_NOT_FOUND`. In the UI, the package appears as “Deep Research” with
 left-sidebar live badges (Host `researchRun` projection), header pill, intent-first start cards, right-sidebar Status (focus hero, interactive quality radar, and embedded Reasoning Graph switch), Final Report (3-column studio, 150ms citation hover, risk-first claim audit, version switcher), Evidence Card, research Guide replacement, Composer `/` & `@` flows, rich tool cards, and the global Methods & Archive (Research archive + Method library + Kickoff defaults).
 
@@ -162,7 +164,7 @@ them gone. The full per-fact table is [Data](#data).
 |---|---|
 | `engines.dsh` | `>=0.3.0-rc.2 <0.4.0-0` (host authority; DSH 0.3.0 baseline) |
 | Tested baseline | `0.3.0-rc.2` (development pin, data plane + native named subagent Agent Teams + client cockpit + install shape). |
-| Node | `>=24.9.0` |
+| Node | `^24.22.3 \|\| >=26.13.1` |
 | Surface | Web; Desktop is interoperability only; headless/SDK/ACP are not supported by this package |
 
 Dependency tiers: `remote.workspaceFiles` and `session.follow` are N0 core; `tool-present`,
@@ -189,7 +191,7 @@ them into one label.
 | Delivery and audit receipts | Run / ops | Files + session log | `present`, ops | `delivered.json`, `manifest.json`, `acceptance.md`, `audit.md`, `node-gate.md` | Run | User, ops | Ops | Ops re-run | Follows bundle; audit needs local sessions |
 | Session logs | DSH | DSH session log | Session | `$DSH_HOME/sessions/` | Session | Model, user | DSH | No | DSH manages; package removal keeps it |
 | Credentials | DSH / provider | Provider | User | `$DSH_HOME/.credentials.yaml`, environment | Home | Provider, plugin by reference | User, DSH | Re-enter | DSH manages; never exported |
-| Native Agent Teams (`agent-team`) | DSH built-in | `dsh-base` / `dsh-web-app` | Shipped with DSH 0.2.2+ | Built-in bundle rows (Lead `team/mode` auto-enabled by host entry) | Profile / session | User, plugin | DSH, host entry | Built-in | Shipped with DSH; package removal leaves base intact |
+| Native Agent Teams (`agent-team`) | DSH built-in | `dsh-base` / `dsh-web-app` | Shipped with DSH 0.3.0+ | Built-in bundle rows (Lead `team/mode` auto-enabled by host entry) | Profile / session | User, plugin | DSH, host entry | Built-in | Shipped with DSH; package removal leaves base intact |
 | Sidebar layout | Vendor / browser | Browser | Client | `localStorage['dsh.sidebar-right.v1.<sessionId>']` | Device | Client | Client | Reset | Clear site data |
 
 **Secrets and portability.** Secrets exist only in DSH credentials; the package stores none and
@@ -218,7 +220,7 @@ non-role worker row; `presets/<role>/skills/` holds the role's methodology skill
 | `presets/*/skills/` | Role-scoped methodology skills |
 | `content/manual.md`, `content/templates/run/`（含 `protocol.json` 写者契约）, `content/lenses/` | Injected manual, run templates, and on-demand lens entries |
 | Source halves (built into `lib/`) | Injected content, startup row, cockpit, and fetch provider |
-| `scripts/doctor.mjs` | Read-only `dsh-deep-research-doctor` |
+| `scripts/doctor.mjs` | `dsh-deep-research-doctor` installation-shape/config diagnostic (does not load plugins) |
 
 </details>
 
@@ -255,7 +257,7 @@ Each role's first request carries its persona, role-scoped skill descriptions, t
 - **Method library scope**: it is workspace-local user data; it does not follow a different
   workspace and has no version history or cross-device sync. It is written only through the
   Method Editor Host tools (`method_library_*`) or Lead's narrow Host tools (`lead_method_library_*`), never by Lead bare `write`/`edit`/`apply_patch`.
-- **Agent Teams**: DSH 0.2.2 ships native Agent Teams (`agent-team`, `tool-agent-team`, `ui-agent-team`);
+- **Agent Teams**: DSH 0.3.0 ships native Agent Teams (`agent-team`, `tool-agent-team`, `ui-agent-team`);
   this bundle auto-enables `team/mode` only for root `lead` sessions and requires DSH matching `engines.dsh`.
 - **Wave execution**: only deep-dive lens×topic is scripted (`content/waves/lens-fanout.js` + analyst workflow mount, D45); reports use `run_id: null`/derived `stop_reason` because rendered results omit both; PTC needs OS `sandbox-exec` (nested DSH sandboxes fail; pilot used full access); a full HITL run is deferred.
 - **Fetch fallback**: it rescues only local failures (timeout, cross-origin redirect, unsupported
@@ -274,8 +276,8 @@ Each role's first request carries its persona, role-scoped skill descriptions, t
 Repository docs, not package instructions: [plugin-author entry](https://github.com/ethan-jiang-1/ai_dsh_deep_research/blob/master/docs/guides/plugin-authoring.md),
 [addition of a research role](https://github.com/ethan-jiang-1/ai_dsh_deep_research/blob/master/.agents/skills/adding-a-research-role/SKILL.md),
 [release and versioning](https://github.com/ethan-jiang-1/ai_dsh_deep_research/blob/master/docs/contracts/release.md).
-The install steps above are the verified path; package contents are generated by `pnpm build` and
-`npm pack`.
+The install steps above are the verified path; the release artifact is generated by the repository
+build and release-export flow (`npm pack` alone is not the release path).
 
 </details>
 

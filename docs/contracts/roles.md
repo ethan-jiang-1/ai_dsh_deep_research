@@ -23,7 +23,7 @@ subagent 派活），角色分工天然对齐研究波的语义。第 5 个 pres
 **事实的 owner 全表**住[研究手册](../../packages/deep-research-pack/content/manual.md)——一处事实一个家，
 L3 判据 2 的载体；任何两类事实不得双 owner 或无 owner。
 
-**0.2.2 具名队友的独立 preset 组合语义**（[022rc5 Note](../../notes/implemented/process/2026-12-06-vendor-pin-bump-022rc5.md)）：
+**DSH 0.3.0 具名队友的独立 preset 组合语义**（[022rc5 Note](../../notes/implemented/process/2026-12-06-vendor-pin-bump-022rc5.md) · [030rc2 Note](../../notes/implemented/process/2026-12-15-vendor-pin-bump-030rc2.md)）：
 Lead 通过 `subagent({ name, description, prompt, agent_preset })` 派生 `scout`/`analyst`/`critic` 具名队友，每个队友原生运行**对应角色自己的独立 preset 组合**与 `presets/<role>/skills`（直接用 `skill` 工具加载，不再克隆 Lead 组合或手工 `read SKILL.md`），挂载 `tool-subagent-control`（`interrupt: false`）通过 `send_message({ agent: "lead", message })` 回报主编，并共享 `team_task_*` 任务板。角色边界由**组合层物理隔离**（非 Lead 角色无 `tool-ask-user`/`tool-goal`/`tool-present`/`interrupt_agent`）与 **Host `guards` 结构化守卫**双重把守；仅 `lead` 根会话自动开启 `team/mode`，非 `lead` 独立根会话与 `method-editor` 默认不开 Team。
 
 ## 0.1 worker profiles（非研究角色，[worker-profiles Note](../../notes/implemented/architecture/2026-11-11-worker-profiles.md)）

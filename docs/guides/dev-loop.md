@@ -102,7 +102,7 @@
 | L3 领域 | 方法论/preset 内容改动 | 映射表审查（contracts/methodology-mapping.md 对账）+ `pnpm exec vitest run tests/checks/analyze/evaluation-contract.test.ts` |
 | L4 交付 | 里程碑级 | `source tools/env.sh && node checks/smoke/l4-lite.e2e.ts`（真模型档：需 `DEEPSEEK_API_KEY`，未 source 自拒）/ 完整 run（授权范围） |
 
-**source 口径**：fresh clone 首次跑 L0 前先 `source tools/env.sh`（激活 pre-commit / pre-push；此后幂等）。表中标 source 的命令必须 source；`lifecycle.entry` / `product-boot.entry` 自行设定 home、不依赖 source；`checks/run-gates/` 的 `evidence-audit` / `run-accept` 与 `probes/analyze/` 的 `plan-card-stats` / `provider-error-stats` 需要 source（见命令块注记）。
+**source 口径**：fresh clone 首次跑 L0 前先 `source tools/env.sh`（激活 pre-commit / pre-push；此后幂等），建 gitignored 空目录 `research-workspace/`，并按 [bootstrap §2](./bootstrap.md) 构建 vendor 产物（`pnpm test` 的 spec/checks 面会解析 vendor peer 包与原生 addon；`pnpm verify` 本身不需要构建；CI 由 setup-vendor 完成同名准备/构建）。表中标 source 的命令必须 source；`lifecycle.entry` / `product-boot.entry` 自行设定 home、不依赖 source；`checks/run-gates/` 的 `evidence-audit` / `run-accept` 与 `probes/analyze/` 的 `plan-card-stats` / `provider-error-stats` 需要 source（见命令块注记）。
 
 判据与负面判据（什么算"框架不合理"）见 [testing.md](../testing.md)——面与面不互抵。
 
@@ -201,7 +201,7 @@ node probes/browser/cdp-probe.ts '<gui-url>' --open-session '<标题>' --open-st
 node checks/smoke/release.entry.ts        # L2 真实安装形状：pack→干净 profile→plugin add→安装域冒烟；无模型调用，安装模式跳过模型就绪检查
 node probes/behavior/method-library-probe.ts  # 偏好库可发现性三问（真模型档；BUG-042 修复判据）
 node checks/smoke/l4-lite.e2e.ts        # L4-lite 真模型冒烟（真模型档，需凭据：全角色响应 + scout web_search 调用）
-node checks/smoke/team-preflight.e2e.ts # team 机制预检（真模型档，需凭据：0.2.2 具名 subagent(agent_preset=scout/analyst) 组队 + send_message 回报 lead + list_agents + research-worker 探针）
+node checks/smoke/team-preflight.e2e.ts # team 机制预检（真模型档，需凭据：0.3.0 具名 subagent(agent_preset=scout/analyst) 组队 + send_message 回报 lead + list_agents + research-worker 探针）
 node tools/channel/run-driver.ts up          # **run 通道驱动入口（常用）**：起/复用通道（复用先验安装镜像=当前 pack 源）+ 验浏览器面 + 呈交块（exit 0 可呈交/1 红/2 未跑；镜像漂移/未取证 = 2）；--bootstrap 先跑冷启动前置；--profile/DSH_RUN_STATE_DIR 支持多实例；probe = 只验已起通道（同样先验镜像）；url = 打印当前 URL
 node tools/channel/run-e2e.ts --prompt "<研究问题>"   # 无人值守跑完一次 run（隔离实例；盯场 + HITL 代答 + 收口跑门；exit 0/1/2 = 收口且门绿/未收口或需人/未跑）
 bash tools/channel/boot-run.sh                  # run 通道底层启动面：自检→组合检查/必要补装→漂移门；仪表盘后台观察、web 前台 3083；用法 = guides/run-ops.md（驱动入口内部调它）
@@ -230,7 +230,7 @@ node checks/run-gates/node-gate.ts <bundle>|--latest [--sessions <dir>] [--write
 node checks/run-gates/schema-scan.ts [<bundle-dir>…]     # schema 保真度扫描（keyless：八节点输出件在场断言；断代定红——新 run 按 `schema` 整数（低/高版本都判红），旧场按 contract 日期（契约日 2026-09-29）；现行形态违约 = exit 1，契约前/旧场如实报告不计红；默认扫 archive 全量）
 source tools/env.sh && node probes/behavior/entry-chain-probe.ts    # 入口链探针（真模型档：授权范围、RFC 条件、开发环路径三问；词面断言与原文留档人工复核）
 source tools/env.sh && node probes/behavior/discipline-probe.ts     # 纪律行为探针（真模型档：A2 超界 / B1 差集 / 收活缺件·UNVERIFIED / 计划确认卡·quick_factual 免发互补对五场景标记断言——先读技能正本再作答；--scenario <id> 定向；留档人工复核）
-node packages/deep-research-pack/scripts/doctor.mjs --workspace <dir>   # 只读诊断（pack 自带 bin：DSH 版本/profile roster/安装副本/原生团队状态/工作区/凭据；不安装、不启动、不写 profile）
+node packages/deep-research-pack/scripts/doctor.mjs --workspace <dir>   # 安装形状诊断（pack 自带 bin：引擎/profile/安装副本/配置行/工作区/凭据；不安装、不启动、不装载插件）
 ```
 
 CI 另跑 `run-accept.e2e` / `pack.e2e` / `doctor.e2e`；逐件命令索引 = [checks/README](../../checks/README.md)（本块是操作入口，不是全量清单）。

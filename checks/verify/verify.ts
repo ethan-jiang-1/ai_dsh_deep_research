@@ -46,7 +46,7 @@ if (only !== null) {
 
 const DOMAIN_RUNNERS: Array<[() => void, string[]]> = [
   [runA, ['md-utf8-newline', 'md-links', 'md-anchors', 'doc-paths', 'archived-note-pointer', 'count-free', 'doc-now-only', 'doc-budgets', 'surface-claims', 'docs-reference-fresh']],
-  [runB, ['preset-structure', 'pack-bundle-compat', 'client-half', 'row-deps', 'pack-deps', 'pack-contract-sync', 'role-list-sync', 'client-keys', 'client-effect-wrap', 'cockpit-doc-registry', 'run-context-single-source', 'pack-manifest', 'market-index', 'readme-shape', 'release-vocab']],
+  [runB, ['preset-structure', 'pack-bundle-compat', 'prereq-sync', 'client-half', 'row-deps', 'pack-deps', 'pack-contract-sync', 'role-list-sync', 'client-keys', 'client-effect-wrap', 'cockpit-doc-registry', 'run-context-single-source', 'pack-manifest', 'market-index', 'readme-shape', 'release-vocab']],
   [runLintRuleFingerprint, ['lint-rule-fingerprint']],
   [runPackSurface, ['surface-disabled-sync']],
   [runClientTokens, ['client-tokens']],

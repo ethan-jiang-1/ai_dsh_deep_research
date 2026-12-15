@@ -6,7 +6,7 @@
 # `node tools/channel/run-driver.ts up --bootstrap`（或 `bash tools/channel/boot-run.sh`）。
 #
 # 多实例：DSH_DEV_HOME（隔离 home）、DSH_RUN_PROFILE、DSH_RUN_PORT、DSH_RUN_STATE_DIR。
-# 离线：Playwright MCP 需 npx 首次拉取（DSH 0.2.2 已原生内置 Agent Teams，无需额外团队层）；本脚本不伪装离线可用。
+# 离线：Playwright MCP 需 npx 首次拉取（DSH 0.3.0 已原生内置 Agent Teams，无需额外团队层）；本脚本不伪装离线可用。
 #
 # 用法：bash tools/build/bootstrap.sh [--check]
 # --check 严格只读预检：不安装、不构建、不创建目录、不改写 git config。
@@ -28,11 +28,23 @@ warn() { echo "warn $*"; }
 bad() { echo "FAIL $*" >&2; missing=$((missing + 1)); }
 would() { echo "todo $*（--check 只读；去掉 --check 执行）"; missing=$((missing + 1)); }
 
-# ① 解释器与包管理器
-if command -v node >/dev/null 2>&1 && node -e 'const [m,n]=process.versions.node.split(".").map(Number); process.exit(m>24||(m===24&&n>=9)?0:1)' 2>/dev/null; then
-  ok "Node $(node --version)（满足 >=24.9.0）"
+# ① 解释器与包管理器（Node 下限只读 package.json engines.node；判定复用 pack 的 SemVer 核）
+if command -v node >/dev/null 2>&1; then
+  node_engine="$(node --no-warnings -e 'const fs=require("node:fs"); const p=JSON.parse(fs.readFileSync(process.argv[1]+"/package.json","utf8")); process.stdout.write(p.engines?.node ?? "")' "$ROOT" 2>/dev/null || true)"
+  if node --no-warnings --input-type=module -e '
+    import { readFileSync } from "node:fs";
+    import { pathToFileURL } from "node:url";
+    const root = process.argv[1];
+    const pkg = JSON.parse(readFileSync(root + "/package.json", "utf8"));
+    const { satisfiesVersion } = await import(pathToFileURL(root + "/packages/deep-research-pack/src/lib/shared/version-range.ts").href);
+    if (!satisfiesVersion(process.versions.node, pkg.engines.node)) process.exit(1);
+  ' "$ROOT" 2>/dev/null; then
+    ok "Node $(node --version)（满足 engines.node ${node_engine:-见 package.json}）"
+  else
+    bad "Node 不满足 engines.node ${node_engine:-（见 package.json）}（当前 $(node --version 2>/dev/null || echo '不可用')）——升级 Node"
+  fi
 else
-  bad "Node 不满足 >=24.9.0（当前 $(node --version 2>/dev/null || echo '不可用')）——升级 Node"
+  bad "Node 不可用（满足 package.json engines.node）——先安装 Node"
 fi
 if command -v pnpm >/dev/null 2>&1; then
   ok "pnpm $(pnpm --version)"
@@ -140,7 +152,7 @@ if [ -f "$DSH_HOME/profiles/${_check_profile}/package.json" ]; then
 else
   echo "note profile ${_check_profile} 尚未装配（源码通道由 run-driver.ts up 自动补装；直接运行 doctor.mjs 前需先装配）"
 fi
-echo "note DSH 0.2.2 已原生内置 Agent Teams（无需额外团队层）；Playwright MCP 首次需 npx 拉取——离线环境先预置"
+echo "note DSH 0.3.0 已原生内置 Agent Teams（无需额外团队层）；Playwright MCP 首次需 npx 拉取——离线环境先预置"
 if [ "$missing" -gt 0 ]; then
   echo "bootstrap: $missing 项未就绪（见上）" >&2
   exit 1

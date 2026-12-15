@@ -61,3 +61,31 @@ test('live install/release docs carry only current tarball & release-line versio
     }
   }
 })
+
+test('root pnpm-workspace allowBuilds mirrors vendor build-script policy (cold install stays green)', () => {
+  // pnpm-workspace 的 allowBuilds 是简单键→布尔的扁平块；不引外部 YAML 解析器（那会把本测试的
+  // owner 从 repo 改成 test-infra，并让 tests/INDEX 消费边与资产账漂移）。
+  const allowBuildsOf = (rel: string): Map<string, boolean> => {
+    const out = new Map<string, boolean>()
+    let inSection = false
+    for (const line of readFileSync(join(ROOT, rel), 'utf8').split('\n')) {
+      if (/^allowBuilds:\s*$/.test(line)) { inSection = true; continue }
+      if (!inSection) continue
+      if (/^\S/.test(line)) break
+      const m = /^\s{2}(?:'([^']+)'|"([^"]+)"|([^:\s#]+)):\s*(true|false)\s*(?:#.*)?$/.exec(line)
+      if (m !== null) out.set(m[1] ?? m[2] ?? m[3] ?? '', m[4] === 'true')
+    }
+    return out
+  }
+  const rootBuilds = allowBuildsOf('pnpm-workspace.yaml')
+  const vendorBuilds = allowBuildsOf('vendor/dsh/pnpm-workspace.yaml')
+  assert.ok(vendorBuilds.size > 0, 'vendor allowBuilds 映射为空——冷安装策略对照失去语料')
+  for (const [name, value] of vendorBuilds) {
+    assert.ok(rootBuilds.has(name), `根 pnpm-workspace.yaml allowBuilds 缺 vendor 镜像项 ${name}（${String(value)}）——冷安装会被 ERR_PNPM_IGNORED_BUILDS 拦`)
+    assert.equal(rootBuilds.get(name), value, `根 pnpm-workspace.yaml allowBuilds[${name}] 与 vendor 不一致——必须同值镜像`)
+  }
+  for (const [name, value] of rootBuilds) {
+    assert.ok(vendorBuilds.has(name), `根 pnpm-workspace.yaml allowBuilds 多出 vendor 没有的 ${name}（${String(value)}）——镜像表漂移`)
+    assert.equal(vendorBuilds.get(name), value, `vendor allowBuilds[${name}] 与根不一致——必须同值镜像`)
+  }
+})

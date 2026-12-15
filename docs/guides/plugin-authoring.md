@@ -21,7 +21,7 @@
 | preset | 一个 agent 形态：persona 行 + 时钟行 + skills + 工具行 | `presets/<role>.patch.yml`（preset 行）+ `presets/<role>/skills/`（角色清单 = 盘上 presets/） |
 | patch / overlay | 层叠覆盖条目（id 定向的 config 覆盖、禁用、插入） | `tools/record/research.overlay.yml`（源码域通道的镜像源） |
 
-**Nothing is both**：bundle 与 profile 是两个 manifest 的两种东西，别把本包写成 profile。M1 安装形态（[contracts/run-forms.md](../contracts/run-forms.md)）不改变这条：包仍是 bundle；profile 由用户在 DSH 里创建/启动（`--from-default-profile web` + 本地 tarball 装包；npm/Plugins 为 staged），不是第二种分发单位。本包没有 launcher/scaffold，只有 bundle 内的启动行与只读 doctor。
+**Nothing is both**：bundle 与 profile 是两个 manifest 的两种东西，别把本包写成 profile。M1 安装形态（[contracts/run-forms.md](../contracts/run-forms.md)）不改变这条：包仍是 bundle；profile 由用户在 DSH 里创建/启动（`--from-default-profile web` + 本地 tarball 装包；npm/Plugins 为 staged），不是第二种分发单位。本包没有 launcher/scaffold，只有 bundle 内的启动行与安装形状诊断 doctor。
 
 ## 参与阶梯（本仓版本；DSH 原表见仓外语料 `repo-harness/04`——登记处同上）
 
@@ -98,11 +98,11 @@ DSH 的规则（上游正本 = `vendor/dsh/docs/user/develop/basic/publish.md`�
 |---|---|---|
 | DSH 本体 | 平台（`@deepseek-ai/dsh-base` + `dsh-web-app` 两个 bundle） | 用户装 DSH |
 | 本包 | 一个 bundle（`dsh-deep-research-pack`） | 本仓 |
-| 团队机制层 | DSH 0.2.2 原生内置（`agent-team` / `tool-agent-team` / `ui-agent-team`，**N1 原生插件**，原实验层已合流退役） | vendor（本包**故意不重复 insert** 团队行——Host 仅对 `lead` 根会话开启 `team/mode`） |
+| 团队机制层 | DSH 0.3.0 原生内置（`agent-team` / `tool-agent-team` / `ui-agent-team`，**N1 原生插件**，原实验层已合流退役） | vendor（本包**故意不重复 insert** 团队行——Host 仅对 `lead` 根会话开启 `team/mode`） |
 | 研究工作区 | 会话 cwd 的目录；只承载研究产物（`drt_*`/`archive/`/`_abandoned/`/`method-library.md`）；用户任意目录，开发实例 = `research-workspace/` | 用户目录（首屏选择/`DEEP_RESEARCH_WORKSPACE`） |
 | 内容注入 + 启动行 | `src/content`：把 `content/manual.md` 以 runtime context 注入；`src/startup`：读 `$DSH_HOME/deep-research/settings.json`/登记工作区/best-effort 会话 | 本包（D40） |
 | 项目研究默认 | `src/defaults`：`research:defaults` runtime context + `/research-defaults` host command；`research-defaults.json` 住 workspace | 本包（D50） |
-| 只读 doctor | `dsh-deep-research-doctor`：profile roster/版本/原生团队状态/工作区/凭据；不安装、不启动 | 本包 `packages/deep-research-pack/scripts/doctor.mjs` |
+| 安装形状诊断 doctor | `dsh-deep-research-doctor`：profile roster/版本/原生团队状态/工作区/凭据；不安装、不启动、不装载插件 | 本包 `packages/deep-research-pack/scripts/doctor.mjs` |
 
 **内容不落工作区**：研究手册由 `src/content` 以 runtime context 注入每个角色；NODES/判型库是
 Lead 的 skills；模板在包内 `content/templates/run/`。用户项目自己的 `AGENTS.md` 仍由
@@ -128,7 +128,7 @@ agent-instructions 注入，冲突时项目优先。安装步骤（用户视角�
 | 加一个研究角色 | 按 [`adding-a-research-role`](../../.agents/skills/adding-a-research-role/SKILL.md) §2 的同步面逐项做（清单以技能为准） | `preset.e2e` 真挂载（L1）+ `preset-structure` / `role-list-sync` |
 | 加一个方法论 skill | `presets/<role>/skills/<n>/SKILL.md`（frontmatter `name` 逐字等于目录名）；persona 若点名 skill 名须同 diff 对账（各 preset 的 persona 均有硬引用） | `preset-structure` + L1 的 skills 隔离断言 |
 | 改研究手册 / 模板 | 改 `packages/deep-research-pack/content/`（手册/模板）；模板路径由 `research_pack_root` 插值 | `content-shape` 门禁 + `snapshot-replay` B 层 + `l4-lite` 真模型 |
-| 加部署脚本 / bin | `package.json` 的 `files` + `bin`（当前只有只读 doctor） | `release.entry`（L2：真装一次，装完能跑） |
+| 加部署脚本 / bin | `package.json` 的 `files` + `bin`（当前只有诊断 doctor） | `release.entry`（L2：真装一次，装完能跑） |
 | 加观察面 client 面能力 | `src/client/` + `tsconfig.client.json` 的 include + `dsh.client.inject` + keyed 字面量进 `keys.ts` | `client-load.entry`（真浏览器）+ `client-keys` 门禁 |
 | 改**现有**观察面页签（最频改动） | 页签 → 文件 → 职责的构成正本 = [contracts/client-ui.md §2](../contracts/client-ui.md)；折算住 `src/lib/`（纯函数，别在组件里堆逻辑）；新路径进 contracts/client-ui.md 登记 | `client-load.entry`（页签可点可读；失败留 png/html/console/meta）+ `cockpit-doc-registry` / `client-keys` 门禁 |
 | 改 persona / skill / 手册文本（模型可见） | 同 diff 跑真模型档；运行中的 web 缓存 boot 文本，须重启通道 | `l4-lite.e2e`（真模型档） |

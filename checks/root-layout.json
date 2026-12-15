@@ -101,7 +101,7 @@
     {
       "path": ".nvmrc",
       "kind": "file",
-      "role": "仓级 Node 版本基线（按 engines.node >=24.9.0 钉在 Node 24）",
+      "role": "仓级 Node 版本基线（.nvmrc 24；范围以 package.json engines.node 为准）",
       "approved": "2026-12-13",
       "note": "notes/implemented/process/2026-12-13-nvmrc-and-bootstrap-node-floor.md"
     },

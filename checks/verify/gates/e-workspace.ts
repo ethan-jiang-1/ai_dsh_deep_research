@@ -17,7 +17,7 @@ import { fieldOf, isRecord } from '../../lib/shared/unknown-readers.ts'
 interface GatePackageManifest {
   version: string
   files?: string[]
-  engines?: { dsh?: string }
+  engines?: { dsh?: string; node?: string }
   dsh?: { bundle?: { patch?: string[] } }
   exports?: Record<string, unknown>
 }
@@ -36,13 +36,19 @@ const packageManifestOf = (value: unknown): GatePackageManifest | null => {
   const filesRaw = fieldOf(value, 'files')
   const exportsRaw = fieldOf(value, 'exports')
   const enginesDsh = fieldOf(fieldOf(value, 'engines'), 'dsh')
+  const enginesNode = fieldOf(fieldOf(value, 'engines'), 'node')
   const patchRaw = fieldOf(fieldOf(fieldOf(value, 'dsh'), 'bundle'), 'patch')
   const manifest: GatePackageManifest = {
     version,
     files: Array.isArray(filesRaw) ? filesRaw.filter((f): f is string => typeof f === 'string') : [],
   }
   if (isRecord(exportsRaw)) manifest.exports = exportsRaw
-  if (typeof enginesDsh === 'string') manifest.engines = { dsh: enginesDsh }
+  if (typeof enginesDsh === 'string' || typeof enginesNode === 'string') {
+    manifest.engines = {
+      ...(typeof enginesDsh === 'string' ? { dsh: enginesDsh } : {}),
+      ...(typeof enginesNode === 'string' ? { node: enginesNode } : {}),
+    }
+  }
   if (Array.isArray(patchRaw)) manifest.dsh = { bundle: { patch: patchRaw.filter((p): p is string => typeof p === 'string') } }
   return manifest
 }
@@ -218,8 +224,10 @@ export function runE() {
         const marker = '## 一、'
       const expectedBody = readFileSync(sourcePath, 'utf8').slice(readFileSync(sourcePath, 'utf8').indexOf(marker))
           .replaceAll('{{version}}', packVersion)
-          .replaceAll('{{tarballName}}', `dsh-deep-research-pack-${packVersion}.tgz`)
-          .replaceAll('{{dshEngine}}', pack.engines?.dsh ?? '')
+        .replaceAll('{{tarballName}}', `dsh-deep-research-pack-${packVersion}.tgz`)
+        .replaceAll('{{dshEngine}}', pack.engines?.dsh ?? '')
+        .replaceAll('{{nodeEngine}}', pack.engines?.node ?? '')
+        .replaceAll('{{nodeEngineTable}}', (pack.engines?.node ?? '').replaceAll('|', '\\|'))
       if (expectedBody !== manual.slice(manual.indexOf(marker))) {
           fail(gate, '源手册正文与 _dist/安装手册.md 不一致——改源后跑 node tools/release/export-dist.ts')
       }

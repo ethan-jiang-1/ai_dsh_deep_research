@@ -52,12 +52,14 @@ const stringsOf = (value: unknown, label: string): readonly string[] => {
   }
   return out
 }
-/** package.json engines 面：本脚本只读 `dsh` 版本声明（缺席 = 未声明，交给展示层写「缺」）。 */
-const enginesOf = (value: unknown): { dsh: string } | undefined => {
+/** package.json engines 面：本脚本读取 `dsh` 与 `node` 版本声明（缺席 = 未声明，交给展示层写「缺」）。 */
+const enginesOf = (value: unknown): { dsh?: string; node?: string } | undefined => {
   if (value === undefined) return undefined
   const engines = jsonRecordOf(value, 'package.json engines')
-  if (engines.dsh === undefined) return undefined
-  return { dsh: textOf(engines.dsh, 'package.json engines.dsh') }
+  const out: { dsh?: string; node?: string } = {}
+  if (engines.dsh !== undefined) out.dsh = textOf(engines.dsh, 'package.json engines.dsh')
+  if (engines.node !== undefined) out.node = textOf(engines.node, 'package.json engines.node')
+  return Object.keys(out).length === 0 ? undefined : out
 }
 /** 本脚本消费的 `dsh` 面：`bundle.patch` 指向随包挂载的 patch YAML。 */
 const dshOf = (value: unknown): ExportPackageManifest['dsh'] => {
@@ -79,7 +81,7 @@ const report = (name: string, ok: boolean, detail: string): void => {
 interface ExportPackageManifest extends PackManifest {
   name?: string
   version: string
-  engines?: { dsh?: string }
+  engines?: { dsh?: string; node?: string }
   dsh?: { bundle?: { patch?: readonly string[] } }
 }
 
@@ -99,6 +101,9 @@ try {
     ...(packDsh === undefined ? {} : { dsh: packDsh }),
   }
   const dshEngine = pkg.engines?.dsh ?? '（缺）'
+  const nodeEngine = pkg.engines?.node ?? '（缺）'
+  // Markdown 表格的单元格里必须转义竖线；表格注入与本仓引擎范围副本共用这个安全形态。
+  const nodeEngineTable = nodeEngine.replaceAll('|', '\\|')
   const version = pkg.version
   const tarballName = `dsh-deep-research-pack-${version}.tgz`
 
@@ -150,7 +155,7 @@ try {
     `exit ${packed.status}, ${packedName ?? '无 tarball'}${packed.stderr.trim() ? `：${packed.stderr.trim().split('\n')[0]}` : ''}`)
 
   // 2. inventory——发布边界在导出的产物本体上重申：必备条目在场、全部 preset 随包、
-  //    content 与只读 doctor 随包、tarball 里没有 package/ 之外的东西
+  //    content 与诊断 doctor 随包、tarball 里没有 package/ 之外的东西
   const tarball = join(DIST, tarballName)
   const tarballSha = createHash('sha256').update(readFileSync(tarball)).digest('hex')
   const listed = spawnSync('tar', ['-tzf', tarball], { encoding: 'utf8' })
@@ -198,6 +203,8 @@ try {
     .replaceAll('{{date}}', date)
     .replaceAll('{{sha256}}', tarballSha)
     .replaceAll('{{dshEngine}}', dshEngine)
+    .replaceAll('{{nodeEngine}}', nodeEngine)
+    .replaceAll('{{nodeEngineTable}}', nodeEngineTable)
     .replaceAll('{{entryCount}}', String(entries.length))
 
   writeFileSync(join(DIST, MANUAL), manual)

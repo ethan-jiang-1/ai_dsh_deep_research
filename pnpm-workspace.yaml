@@ -58,6 +58,12 @@ allowBuilds:
   '@deepseek-ai/dsh-subprocess-local@file:packages/subprocess/subprocess-local': true
   electron-winstaller: false
   msgpackr-extract: false
+  # Feishu plugin CLI downloads its native binary from GitHub Releases or npmmirror.
+  # Repository installs skip it; profiles that install the plugin approve it separately.
+  '@larksuite/cli@1.0.100': false
+  # Tencent Meeting plugin CLI ships executable binaries; its install script only
+  # restores their mode and stops tmeet's event daemon, so repository installs skip it.
+  '@tencentcloud/tmeet@1.1.3': false
 
 patchedDependencies:
   # 只镜像闭包内实际命中的补丁；@yao-pkg/pkg（vendor 打单文件 exe 用）不在本 repo

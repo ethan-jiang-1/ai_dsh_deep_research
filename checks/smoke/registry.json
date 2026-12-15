@@ -136,7 +136,7 @@
     "tier": "nightly",
     "job": "deploy",
     "cost": "medium",
-    "uniqueClaim": "doctor 只读判据：缺 pack/engines 不匹配/坏设置/不写 profile",
+    "uniqueClaim": "doctor 安装形状判据：缺 pack/engines 不匹配/坏设置/不改写 profile 依赖，且明确运行时装载未验证",
     "oracle": [
       "tests/pack/scripts/doctor-core.spec.ts"
     ],
@@ -319,7 +319,7 @@
     "tier": "dev-only",
     "reason": "真模型档：需要 DEEPSEEK_API_KEY；CI keyless 不跑",
     "cost": "slow",
-    "uniqueClaim": "0.2.2 具名 subagent(agent_preset=...) 组队 + 角色 preset 组合画像 + send_message 回报",
+    "uniqueClaim": "0.3.0 具名 subagent(agent_preset=...) 组队 + 角色 preset 组合画像 + send_message 回报",
     "oracle": [
       "none: 真模型行为，无 keyless oracle"
     ],

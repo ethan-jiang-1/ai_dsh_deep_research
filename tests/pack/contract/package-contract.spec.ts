@@ -115,7 +115,7 @@ test('T0 源码依赖与发布命令合同：src 全部外部 import 镜像进 p
   assert.match(releaseCheck, /npm publish "_dist\/dsh-deep-research-pack-\$\{version\}\.tgz"/, 'release-check.mjs 提示必须指向 _dist tarball')
 })
 
-test('D40 分发：只有只读 doctor；无 launcher/scaffold；startup/content 入口声明在场', () => {
+test('D40 分发：只有安装形状诊断 doctor；无 launcher/scaffold；startup/content 入口声明在场', () => {
   assert.deepEqual(Object.keys(pkg.bin ?? {}), ['dsh-deep-research-doctor'])
   assert.equal(pkg.bin?.['dsh-deep-research-doctor'], './scripts/doctor.mjs')
   assert.equal(pkg.bin?.['dsh-deep-research'], undefined)

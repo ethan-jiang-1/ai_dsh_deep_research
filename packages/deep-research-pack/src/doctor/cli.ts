@@ -1,6 +1,7 @@
 /**
- * cli — `dsh-deep-research-doctor` 只读诊断命令实现（D40）。
- * 检查 engines、profile roster、安装副本完整性、挂载行、团队层、设置文件与凭据。
+ * cli — `dsh-deep-research-doctor` 诊断命令实现（D40）。
+ * 检查 engines、profile roster、安装副本完整性、配置行、团队层、设置文件与凭据。
+ * 运行态装载不在检查范围；真启动验收由 `dsh --profile <name> --no-open --port 0` 承担。
  */
 import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
@@ -47,14 +48,14 @@ function readArgValue(argv: readonly string[], name: string): string | null {
 }
 
 /**
- * 执行 `dsh-deep-research-doctor` 只读诊断并将退出码写回当前进程。
+ * 执行 `dsh-deep-research-doctor` 安装形状/配置诊断并将退出码写回当前进程。
  * @param argv - 命令行参数列表（默认 `process.argv.slice(2)`）。
  */
 export function runDoctorCli(argv: readonly string[] = process.argv.slice(2)): void {
   if (argv.includes('--help') || argv.includes('-h')) {
     console.log(
       '用法：dsh-deep-research-doctor [--profile <name>] [--home <dir>] [--workspace <dir>] [--install-only]'
-      + ' [--install-anchor <dir|package.json>]',
+      + ' [--install-anchor <dir|package.json>]（安装形状/配置诊断；不装载插件）',
     )
     process.exit(0)
   }
@@ -128,10 +129,10 @@ export function runDoctorCli(argv: readonly string[] = process.argv.slice(2)): v
     if (bundles.includes(LEGACY_TEAM_LAYER) || legacyTeam !== null) {
       warn(
         '遗留团队层',
-        `检测到已退役的 ${LEGACY_TEAM_LAYER}${legacyTeam === null ? '' : `@${legacyTeam}`}；DSH 0.2.2 已原生内置 Agent Teams，建议执行 \`dsh plugin --profile ${profile} remove ${LEGACY_TEAM_LAYER}\``,
+        `检测到已退役的 ${LEGACY_TEAM_LAYER}${legacyTeam === null ? '' : `@${legacyTeam}`}；DSH 0.3.0 已原生内置 Agent Teams，建议执行 \`dsh plugin --profile ${profile} remove ${LEGACY_TEAM_LAYER}\``,
       )
     } else {
-      record(true, '原生团队能力', 'DSH 0.2.2 内置 Agent Teams（无需额外团队层）')
+      record(true, '原生团队能力', 'DSH 0.3.0 内置 Agent Teams（无需额外团队层）')
     }
     const installed = installedPackVersion(profileDir)
     record(installed === pack.version, '安装副本版本', `${installed ?? '未安装'}（pack ${pack.version}）`)
@@ -142,7 +143,7 @@ export function runDoctorCli(argv: readonly string[] = process.argv.slice(2)): v
     }
   }
 
-  // 2b) 挂载行对账（--dump-config，只读）
+  // 2b) 配置行对账（--dump-config 不装载插件；DSH 会重写固定根 cordis.yml，配置语义不变）
   if (manifest !== null && existsSync(join(profileDir, 'cordis.yml'))) {
     const bin = findDshExecutableForAnchor({
       anchorPath: anchor?.path ?? null,
@@ -151,7 +152,7 @@ export function runDoctorCli(argv: readonly string[] = process.argv.slice(2)): v
       env: process.env,
     })
     if (bin === null) {
-      warn('挂载行', 'PATH 上找不到 dsh 可执行文件——跳过 --dump-config 对账（未验证 ≠ 通过）')
+      warn('配置行', 'PATH 上找不到 dsh 可执行文件——跳过 --dump-config 对账（未验证 ≠ 通过）')
     } else {
       const expected = expectedPackRowsOf(readFileSync(join(packRoot, 'cordis.patch.yml'), 'utf8'))
       const child = spawnSync(bin, ['--profile', profile, '--dump-config'], {
@@ -166,8 +167,8 @@ export function runDoctorCli(argv: readonly string[] = process.argv.slice(2)): v
         stderr: child.stderr,
         expectedRows: expected,
       })
-      if (dumpVerdict.level === 'warn') warn('挂载行', dumpVerdict.detail)
-      else record(dumpVerdict.level === 'ok', '挂载行', dumpVerdict.detail)
+      if (dumpVerdict.level === 'warn') warn('配置行', dumpVerdict.detail)
+      else record(dumpVerdict.level === 'ok', '配置行', dumpVerdict.detail)
     }
   }
 
@@ -202,6 +203,7 @@ export function runDoctorCli(argv: readonly string[] = process.argv.slice(2)): v
     console.log('ok   模型凭据 — --install-only 跳过')
   }
 
+  console.log(`note 运行时装载 — doctor 只校验安装形状与配置行，不装载插件、不替代真启动；真启动验收 = dsh --profile ${profile} --no-open --port 0`)
   console.log(`\ndoctor: ${failures.length === 0 ? '通过' : `${failures.length} 项失败`}${warnings.length === 0 ? '' : `，${warnings.length} 项警告`}`)
   process.exit(failures.length === 0 ? 0 : 1)
 }

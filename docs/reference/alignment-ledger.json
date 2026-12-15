@@ -718,7 +718,7 @@
     },
     {
       "source": "docs/development.md",
-      "owns": "Node.js 要求 >=24.9.0（不再支持 Node 22）；CI 覆盖 Node 24+。",
+      "owns": "Node.js 24.22.3+（24.x）或 26.13.1+；CI 覆盖 24.22.3、最新 24 与 26。",
       "verdict": "adapted",
       "landing": [
         "docs/guides/dev-loop.md"

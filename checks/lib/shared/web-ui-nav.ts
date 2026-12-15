@@ -532,8 +532,10 @@ export async function dismissPreviewNotice(page: NavPage): Promise<'absent' | 'u
     // 一个有界等待窗口，避免把“还没出现”当成 absent，随后它弹出的 mask 拦截所有点击（2026-12-14
     // 高负载 client-load 实录）。认出 Continue 但标题不在场仍返回 unknown，不猜点击。
     const deadline = Date.now() + 5_000
+    // 标题先于按钮可见是常态；高负载下相反（按钮已可点、标题尚未挂上）也已实测。
+    // 因此按钮可见只作为最终兜底信号，不能中断等待——否则会提前返回 unknown，
+    // 留给后续所有点击一个未被关闭的 mask（2026-12-15 client-load 实测）。
     while (!visible && Date.now() < deadline) {
-      if (await cont.isVisible().catch(() => false)) return 'unknown'
       await page.waitForTimeout(100)
       visible = await present()
     }

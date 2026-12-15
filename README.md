@@ -22,7 +22,7 @@
 #    注意：--from-default-profile 是替换，会删掉该配置原有的依赖与你加的配置
 dsh --profile deep-research --from-default-profile web --dump-default-config
 
-# 2) 装插件（单包即可，DSH 0.2.2 原生内置 Agent Teams）
+# 2) 装插件（单包即可，DSH 0.3.0 原生内置 Agent Teams）
 dsh plugin --profile deep-research add file:/path/to/dsh-deep-research-pack-0.4.18.tgz
 
 # 3) 启动
@@ -35,7 +35,7 @@ dsh --profile deep-research
 > `bash tools/build/vendor-build.sh` → `node tools/release/export-dist.ts`，再按手册装 `_dist/` 新生成的 tgz；
 > 完整源码首跑与 profile 说明 = [CONTRIBUTING §From source to first run](CONTRIBUTING.md#from-source-to-first-run)。
 
-装好的标志：运行 `dsh-deep-research-doctor` 全绿（或 `dsh --profile deep-research --dump-config` 出现 `research-*` 与 `preset-*` 行；本包已禁用左栏插件管理页以保持纯研究导航）。打开一个会话后，左栏会话带实时研究状态标、左侧有全局「方法与档案」（研究档案 / 方法库 / 开题默认），右栏有「研究状态」（顶部可切推理脉络，终稿与证据卡按需自动打开）。更新插件后要重启 profile（Ctrl-C 停掉，再跑 `dsh --profile deep-research`）。
+装好的标志：`dsh --profile deep-research --no-open --port 0` 能打印 `dsh web:` 地址，且 stderr 无 `did not activate` / `ERR_MODULE_NOT_FOUND`。`dsh --profile deep-research --dump-config` 出现 `research-*` 与 `preset-*` 行、`dsh-deep-research-doctor` 通过，只证明安装形状与配置就绪；doctor 不装载插件，不替代真启动（本包已禁用左栏插件管理页以保持纯研究导航）。打开一个会话后，左栏会话带实时研究状态标、左侧有全局「方法与档案」（研究档案 / 方法库 / 开题默认），右栏有「研究状态」（顶部可切推理脉络，终稿与证据卡按需自动打开）。更新插件后要重启 profile（Ctrl-C 停掉，再跑 `dsh --profile deep-research`）。
 
 ![Plugins 页里的 Deep Research](docs/assets/readme-plugins.png)
 

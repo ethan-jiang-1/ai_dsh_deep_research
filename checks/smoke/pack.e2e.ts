@@ -116,6 +116,14 @@ const packedFilePathsOf = (value: unknown): string[] => {
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const PACK = join(ROOT, 'packages', 'deep-research-pack')
+// publint internally spawns `npm pack` using the process environment; route that npm state into
+// the gitignored smoke workspace too, so a machine with a root-owned ~/.npm cache can still run
+// this keyless smoke. (The explicit `npm pack` below already sets cache; this covers publint.)
+const npmCache = join(ROOT, 'runtime', 'smoke-workspace', 'npm-cache')
+const npmLogs = join(npmCache, 'logs')
+mkdirSync(npmLogs, { recursive: true })
+process.env.npm_config_cache = npmCache
+process.env.npm_config_logs_dir = npmLogs
 const pkgJson: unknown = JSON.parse(readFileSync(join(PACK, 'package.json'), 'utf8'))
 if (!isPackE2eManifest(pkgJson)) {
   console.error('pack.e2e: packages/deep-research-pack/package.json 形态不符（name/version/exports/files/peerDependencies/scripts/dsh）')
@@ -132,7 +140,7 @@ for (const rel of ['lib/index.js', 'lib/client.js', 'lib/types/index.d.ts', 'lib
 }
 const run = spawnSync('npm', ['pack', '--dry-run', '--json', '--ignore-scripts'], {
   cwd: PACK, encoding: 'utf8',
-  env: scrubbedEnv({ npm_config_cache: join(ROOT, 'runtime', 'smoke-workspace', 'npm-cache') }),
+  env: scrubbedEnv({ npm_config_cache: npmCache, npm_config_logs_dir: npmLogs }),
 })
 let listed: string[] = []
 try { listed = packedFilePathsOf(JSON.parse(run.stdout)) } catch {}
@@ -219,8 +227,13 @@ const clientRequires = [...new Set([...clientBundle.matchAll(/require\("(@deepse
 const inject = new Set(pkg.dsh?.client?.inject ?? [])
 check(clientRequires.length > 0, 'client 模块表：构建产物含可检查的 @deepseek-ai require')
 // BUG-608：所有 client 运行时 require 的 @deepseek-ai/* 宿主模块须同时声明在 dsh.client.inject 与 peerDependencies。
-for (const name of clientRequires) {
-  check(inject.has(name), `client 运行时 require ${name} 已在 dsh.client.inject（BUG-608）`)
+// 0.3.0 的浏览器模块表要求运行时走 `<pkg>/client` 子路径，但 package identity（inject / peer）仍是
+// 包名本身；vendor 官方 client 包同样按包名声明 inject。断言必须按同一身份归一，否则会把
+// 正确的 `/client` 运行时导入误报成未声明。
+const hostPackageOf = (specifier: string): string => specifier.replace(/\/client$/, '')
+for (const specifier of clientRequires) {
+  const name = hostPackageOf(specifier)
+  check(inject.has(name), `client 运行时 require ${specifier} 的包名 ${name} 已在 dsh.client.inject（BUG-608）`)
   check(Object.hasOwn(pkg.peerDependencies ?? {}, name), `client inject ${name} 已在 peerDependencies（BUG-608）`)
 }
 const manual = join(ROOT, '_dist', '安装手册.md')

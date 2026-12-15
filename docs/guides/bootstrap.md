@@ -3,32 +3,37 @@
 > 层：指南（tutorial）。回答「刚 clone 完本仓，按什么顺序把 L0 回归、vendor 产物、开发通道与提交钩子全部跑通」。
 > 日常开发闭环与按改动面选测试见 [dev-loop.md](./dev-loop.md)；启动研究 run 与排障见 [run-ops.md](./run-ops.md)；Node 基线决策见 [nvmrc Note](../../notes/implemented/process/2026-12-13-nvmrc-and-bootstrap-node-floor.md)。
 
-## 1. 最小 L0 路径（keyless，无需 vendor 构建与 API Key）
+## 1. 环境接管与最小 keyless 预检（无需 vendor 构建）
 
 ```sh
 git clone --recurse-submodules <repo-url>
 # 若克隆时漏了子模块：
 git submodule update --init vendor/dsh
 
-nvm use                    # 按根 .nvmrc 切到 Node >= 24.9.0（package.json engines.node）
+nvm use                    # 按根 .nvmrc 切到 Node（package.json engines.node = ^24.22.3 || >=26.13.1）
 pnpm install
 source tools/env.sh
-pnpm verify && pnpm test
+mkdir -p research-workspace  # replay 场景声明的仓内相对工作区；整树 gitignored
+pnpm verify
 ```
 
-- `nvm use` 按根目录 [`.nvmrc`](../../.nvmrc) 对齐 `engines.node >= 24.9.0`（缺席或版本过低时 `bootstrap.sh` 与 `doctor` 会直接拦截）。
+- `nvm use` 按根目录 [`.nvmrc`](../../.nvmrc) 对齐 `engines.node`（`^24.22.3 || >=26.13.1`；缺席或版本过低时 `bootstrap.sh` 与 `doctor` 会直接拦截）。
+- 版本下限的人类副本、bootstrap 判定与发布手册同源由 `prereq-sync` 门禁把守；决定与反证见 [接手体检 GAP 收口 Note](../../notes/implemented/process/2026-12-16-handover-prereq-sync-doctor-scope.md)。
 
 - `pnpm install` 以 `link:vendor/dsh/...` 解析工作区依赖（受 `vendor-links` 门禁校验）。
 - `source tools/env.sh` 幂等完成三件事：① 将 `DSH_HOME` 指向 `runtime/harness-home`（数据面隔离，不动日用 `~/.dsh`）；② 拦截裸 `dsh` 指向本仓 `vendor/dsh` 源码（代码面隔离）；③ 激活 `tools/hooks/pre-commit` / `pre-push`（`hooks-active` 门禁校验）。
+- `research-workspace/` 是 gitignored 的本地工作区占位；`snapshots/replay/research-face` 的 `workspace` 声明会校验它在仓内存在，因此 clean clone 跑 L0 前必须建空目录（CI 由 `setup-vendor` 的 `prepare-replay-workspace` 建同一目录；运行通道仍按需补登真实会话/工作区）。
+- `pnpm test` 的 spec/checks 面会解析 pack 的 vendor peer 包与原生 addon，需要 §2 的 vendor 构建产物；`pnpm verify` 不依赖它。CI 的 `setup-vendor` 也先恢复/构建 vendor 再跑 test。
 - **一键预检**：`bash tools/build/bootstrap.sh --check` 检查 Node/pnpm/git、submodule、依赖、vendor 与本包构建产物、`node-addon-require-builtin` 原生插件、env 与凭据状态；不带 `--check` 时幂等补齐缺件。注意 `bootstrap.sh --check` 检查的是**源码开发态就绪度**（profile 由 `run-driver.ts up` 首次装配），而 `dsh-deep-research-doctor` 检查的是**已装配 profile** 的完整性（源码态验证可运行 `node packages/deep-research-pack/scripts/doctor.mjs --home runtime/harness-home --install-anchor vendor/dsh`）。
 
-## 2. 构建 vendor 与插件包产物（L1 / L2 / `pnpm typecheck` / `pnpm dsh` / run 通道前置）
+## 2. 构建 vendor 与插件包产物（L0 回归 / L1 / L2 / `pnpm typecheck` / `pnpm dsh` / run 通道前置）
 
-DSH 0.1.7+ 启动与双半类型检查依赖 vendor 构建产物（逐包 `lib/types`、`lib/typert.<face>.js`、`lib/client.js` 与前端壳），浏览器与打包冒烟另依赖本包 `packages/deep-research-pack/lib/`。fresh clone 首次跑 L1/L2/typecheck/run 通道，或每次换 `vendor/dsh` pin 后，执行：
+DSH 0.1.7+ 启动与双半类型检查依赖 vendor 构建产物（逐包 `lib/types`、`lib/typert.<face>.js`、`lib/client.js` 与前端壳），浏览器与打包冒烟另依赖本包 `packages/deep-research-pack/lib/`。fresh clone 首次跑 L0 回归（`pnpm test`）、L1/L2/typecheck/run 通道，或每次换 `vendor/dsh` pin 后，执行：
 
 ```sh
 bash tools/build/vendor-build.sh          # 首次构建 vendor（换 pin 后加 --clean 清旧产物）
 pnpm build                                # 构建 packages/deep-research-pack/lib/（host + client + types）
+pnpm test                                 # L0 回归（spec + checks + vendor）；先有上一行的构建产物
 pnpm typecheck && pnpm lint               # 验证全仓严格 TS 类型与极速档 oxlint
 ```
 

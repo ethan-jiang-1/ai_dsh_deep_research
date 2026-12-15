@@ -11,9 +11,9 @@
 | 包名 | `dsh-deep-research-pack` |
 | 版本 | `0.4.18` |
 | DSH 兼容范围（`engines.dsh`） | `>=0.3.0-rc.2 <0.4.0-0` |
-| Node 范围（`engines.node`） | `^24.22.3 \\|\\| >=26.13.1` |
+| Node 范围（`engines.node`） | `^24.22.3 \|\| >=26.13.1` |
 | Client 平台 | `web` |
-| 只读诊断 CLI（`bin`） | `dsh-deep-research-doctor` → `packages/deep-research-pack/scripts/doctor.mjs` |
+| 安装形状诊断 CLI（`bin`；不装载插件） | `dsh-deep-research-doctor` → `packages/deep-research-pack/scripts/doctor.mjs` |
 
 ## Exports
 

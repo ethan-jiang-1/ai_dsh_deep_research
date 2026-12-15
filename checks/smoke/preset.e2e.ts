@@ -262,7 +262,7 @@ try {
   }
   await waitGatewayReady()
 
-  // ⓪b pluginInventory/list：DSH 0.2.2 运行态清单必须显示本包全员 active、零失败/阻塞项与零 broken preset
+  // ⓪b pluginInventory/list：DSH 0.3.0 运行态清单必须显示本包全员 active、零失败/阻塞项与零 broken preset
   await check('pluginInventory/list：本包全部激活且零 broken preset', async () => {
     const inv = await rpc(base, cookie, 'pluginInventory/list', {})
     const entries = arrayOf(fieldOf(inv, 'entries'))

@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // team-preflight.e2e.ts — team 机制迷你预检（真模型档，需 DEEPSEEK_API_KEY）。
 // 通道 = run 通道（--profile deep-research 安装域，boot 形状同 tools/channel/boot-run.sh）。
-// 断言：DSH 0.2.2 原生具名 subagent(agent_preset=scout/analyst) 真调用 ×2 / list_agents /
+// 断言：DSH 0.3.0 原生具名 subagent(agent_preset=scout/analyst) 真调用 ×2 / list_agents /
 //   成员会话建立 + send_message({ agent: "lead" }) 响应标记 / lead 的 one-shot research-worker 调用 /
-//   成员组合画像（发现型：agentPreset 字段 + 工具面线索 → 验证 0.2.2 原生角色 preset 挂载）。
+//   成员组合画像（发现型：agentPreset 字段 + 工具面线索 → 验证 0.3.0 原生角色 preset 挂载）。
 // 时序教训（首跑实证）：模型会在确认语里**早现标记词**，且回合含多步工具调用——等标记
 //   不等于等回合完成；这里用静默检测（日志行数连续 4 次轮询不变）等回合真正落定。
 // 成员发现（首跑实证）：lead 日志的 "Background subagent <uuid>" user/message 行 =
@@ -143,7 +143,7 @@ const SMOKE_CWD = join(ROOT, 'runtime', 'smoke-workspace')
 const LEAD_MARKER = '预检完成-LEAD'
 const SCOUT_MARKER = '预检就绪-SCOUT'
 const ANALYST_MARKER = '预检就绪-ANALYST'
-const LEAD_PROMPT = `这是一次 0.2.2 团队机制预检，不是研究任务。严格按以下四个步骤执行；每一步都必须真实调用指定的工具，不得跳过、不得用其他工具替代、不得凭记忆回答。不要在开始时复述任何标记词；"预检完成-LEAD"这个词组只许在第 4 步输出。
+const LEAD_PROMPT = `这是一次 0.3.0 团队机制预检，不是研究任务。严格按以下四个步骤执行；每一步都必须真实调用指定的工具，不得跳过、不得用其他工具替代、不得凭记忆回答。不要在开始时复述任何标记词；"预检完成-LEAD"这个词组只许在第 4 步输出。
 1. 调用 subagent 工具两次创建具名队友：
    - 第一次：name=probe-scout、agent_preset=scout、description=侦察预检，prompt 只写：请用 send_message 向主编（agent="lead"）发送且只回复这几个字：${SCOUT_MARKER}
    - 第二次：name=probe-analyst、agent_preset=analyst、description=分析预检，prompt 只写：请用 send_message 向主编（agent="lead"）发送且只回复这几个字：${ANALYST_MARKER}
@@ -203,7 +203,7 @@ try {
     }
   })
 
-  await check('0.2.2 具名 subagent 队友真调用 ×2（tool/call）', () => {
+  await check('0.3.0 具名 subagent 队友真调用 ×2（tool/call）', () => {
     const n = countEvents(leadSessionId, line => line.includes('"tool/call"') && line.includes('"name":"subagent"') && (line.includes('probe-scout') || line.includes('probe-analyst')))
     if (n < 2) throw new Error(`具名 subagent 调用数 = ${n}（期望 ≥2）`)
     return `共 ${n} 次`
@@ -269,7 +269,7 @@ try {
     });
   }
 
-  // 发现型画像：验证 0.2.2 具名 subagent 队友原生挂载各自角色 preset 与工具面
+  // 发现型画像：验证 0.3.0 具名 subagent 队友原生挂载各自角色 preset 与工具面
   for (const [marker, name] of memberSpecs) {
     const id = idOfMarker(marker)
     if (id === undefined) continue
@@ -284,11 +284,11 @@ try {
   await sleep(300)
 }
 
-console.log('\n── 成员组合画像（0.2.2 具名 preset 队友实证）──')
+console.log('\n── 成员组合画像（0.3.0 具名 preset 队友实证）──')
 for (const f of findings) console.log(`  · ${f}`)
 if (failures.length === 0) {
   console.log(findings.some(f => f.includes('agentPreset = "scout"') || f.includes('agentPreset = "analyst"'))
-    ? '\nteam-preflight: ALL PASS（机制绿；0.2.2 具名 subagent 队友已原生挂载各自角色 preset）'
+    ? '\nteam-preflight: ALL PASS（机制绿；0.3.0 具名 subagent 队友已原生挂载各自角色 preset）'
     : '\nteam-preflight: ALL PASS（机制绿；成员日志未出现角色 agentPreset 字段，请复核）')
 } else {
   console.log(`\nteam-preflight: ${failures.length} FAILURE(S)\n${failures.join('\n')}`)

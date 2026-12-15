@@ -360,11 +360,11 @@ try {
 
   const dump = run(['--profile', PROFILE, '--dump-config'])
   const dumpText = dump.stdout
-  // 本包自己的行由随包 YAML 单一正本派生；0.2.2 起 `ui-agent-team` 归 dsh-web-app 原生内置。
+  // 本包自己的行由随包 YAML 单一正本派生；`ui-agent-team` 归 dsh-web-app 原生内置。
   const ours = EXPECTED_ROWS
   const missing = ours.filter(id => !dumpText.includes(id))
   check(`③ dump 有本包 ${ours.length} 行`, missing.length === 0, `缺：${missing.join(', ')}`)
-  check('③ 0.2.2 单包即含原生 ui-agent-team（归 dsh-web-app 内置）', dumpText.includes('ui-agent-team'), '0.2.2 web-app 组合缺少原生 ui-agent-team 行')
+  check('③ 0.3.0 单包即含原生 ui-agent-team（归 dsh-web-app 内置）', dumpText.includes('ui-agent-team'), '0.3.0 web-app 组合缺少原生 ui-agent-team 行')
   check('③ dump 无 entry not found', !/patch: entry ".*" not found/.test(`${dumpText}${dump.stderr}`), tail(dump))
 
   const installedPack = join(home, 'profiles', PROFILE, 'node_modules', 'dsh-deep-research-pack')

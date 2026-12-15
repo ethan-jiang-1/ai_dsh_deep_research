@@ -52,9 +52,12 @@ function cssModulesInlinePlugin(): TsdownPlugin {
       const fileId = virtualToFile.get(virtualId)
       if (fileId === undefined) return null
       this.addWatchFile(fileId)
+      // Lightning CSS 把 filename 也算进 `[hash]` 的输入；传绝对路径会让同一份源在不同
+      // clone 路径下产出不同的 class 名，以及不同的 client.js / tarball sha。用包内相对路径固定它。
+      const stableFilename = relative(PACKAGE_DIR, fileId).split(sep).join('/')
       const source = await readFile(fileId)
       const { code, exports: cssExports } = transformCss({
-        filename: fileId,
+        filename: stableFilename,
         code: source,
         cssModules: { pattern: '[hash]_[local]' },
         minify: true,
@@ -120,6 +123,13 @@ export default defineConfig([
     // 0.3.0：TextSearchIndex 的可选 peer 声明（供源码 peer 契约）会让 tsdown 默认把 peer 外置；
     // 浏览器模块表不提供它，强制内联（与上一条「其余必须内联」同口径）。
     deps: { alwaysBundle: [/^@deepseek-ai\/dsh-util-text-search$/] },
+    // 0.3.0 TextSearchIndex 被强制内联；Rolldown 默认会在模块边界写
+    // `//#region ../../vendor/dsh/...`，把本仓 dev 路径带进随包文本（pack.e2e 的
+    // dev-reference 门禁红）。关闭 debug region 头，保留 JSDoc/legal 注释。
+    inputOptions: options => ({
+      ...options,
+      experimental: { ...options.experimental, attachDebugInfo: 'none' },
+    }),
     outputOptions: {
       entryFileNames: 'client.js',
       banner: `window.__ModuleLoader__.load({ id: ${JSON.stringify(PACKAGE_ID)}, factory: (require) => {`,

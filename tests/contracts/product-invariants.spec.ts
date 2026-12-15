@@ -27,7 +27,7 @@ test('I1 安装形态：custom profile + DSH 原生安装，无 launcher/scaffol
     && typeof rawPkg.bin === 'object' && rawPkg.bin !== null
     ? rawPkg.bin
     : {}
-  assert.deepEqual(Object.keys(binObj), ['dsh-deep-research-doctor'], 'bin 只允许只读 doctor')
+  assert.deepEqual(Object.keys(binObj), ['dsh-deep-research-doctor'], 'bin 只允许安装形状诊断 doctor')
   assert.equal(existsSync(join(PACK, 'scripts', 'launch.mjs')), false, 'launcher 必须已删除')
   assert.equal(existsSync(join(PACK, 'scripts', 'scaffold.mjs')), false, 'scaffold 必须已删除')
   const patch = read('packages/deep-research-pack/cordis.patch.yml')

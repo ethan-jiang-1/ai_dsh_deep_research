@@ -8,7 +8,7 @@ is `packages/deep-research-pack`.
 
 The package is a DSH bundle installed into a user-created custom profile (`deep-research`). Create
 the profile from the shipped web template, then install the current local tarball with
-`dsh plugin --profile deep-research add …` (DSH 0.2.2 includes native Agent Teams; no separate experimental team layer is needed; commands =
+`dsh plugin --profile deep-research add …` (DSH 0.3.0 includes native Agent Teams; no separate experimental team layer is needed; commands =
 [`_dist/安装手册.md`](_dist/安装手册.md)); the Plugins page becomes the primary install path after
 npm publication. There is no custom installer and no launcher. Development
 in this repository uses the isolated `deep-research` profile, `research-workspace/` and
@@ -33,7 +33,7 @@ Four principles govern extension and mechanism choices:
 
 ## Prerequisites
 
-- Node.js `>=24.9.0` (the range is pinned in `package.json`)
+- Node.js `^24.22.3 || >=26.13.1` (the range is pinned in `package.json`)
 - pnpm `11.7.0` (`corepack enable` is the simplest way to get it)
 - Git, with submodule support
 
@@ -78,7 +78,7 @@ dsh plugin --profile deep-research add "file:$PWD/$TGZ"
 dsh --profile deep-research
 ```
 
-`--from-default-profile` is destructive: use it only for a new profile. DSH 0.2.2 includes native
+`--from-default-profile` is destructive: use it only for a new profile. DSH 0.3.0 includes native
 Agent Teams, so installing `dsh-deep-research-pack` alone is sufficient. The install/upgrade/uninstall
 contract is owned by [`_dist/安装手册.md`](_dist/安装手册.md).
 
@@ -112,11 +112,13 @@ Keyless checks (no model key, no network calls):
 
 ```sh
 source tools/env.sh   # fresh clone：激活 pre-commit / pre-push；之后幂等
+mkdir -p research-workspace   # replay 场景的仓内相对工作区；整树 gitignored
 pnpm verify
+bash tools/build/vendor-build.sh   # pnpm test 的 spec/checks 面解析 vendor 构建产物
 pnpm test
 ```
 
-`pnpm test:vendor` 是 vendor 源码契约的补充检查（fresh clone 可跑，不计入最小集）。`pnpm typecheck` 依赖 vendor 构建产物（`bash tools/build/vendor-build.sh`，Push CI 的 `typecheck` job 与 deploy job 均会执行），不属于 fresh clone 的无构建最小集。
+`pnpm test:vendor` 是 vendor 源码契约的补充检查（fresh clone 可跑，不计入最小集）。`pnpm test` 与 `pnpm typecheck` 都依赖 vendor 构建产物（`bash tools/build/vendor-build.sh`；Push CI 的 `typecheck` job、keyless test job 与 deploy job 均会构建/恢复），fresh clone 的无构建最小集只有 `pnpm verify`。
 
 Install/first-screen checks (real install / browser; no model calls):
 

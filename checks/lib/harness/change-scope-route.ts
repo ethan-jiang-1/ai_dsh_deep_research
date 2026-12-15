@@ -10,6 +10,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
 export const ALWAYS_VERIFY_GATES = [
   'vendor-pin',
   'vendor-clean',
+  'prereq-sync',
   'secrets-untracked',
   'root-layout',
   'host-paths',

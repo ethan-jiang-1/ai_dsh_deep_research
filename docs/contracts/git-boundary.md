@@ -67,7 +67,8 @@
 - **生成配置**：`research.overlay.yml` 等由生成器产出；贡献者不手改生成物，
   改源后跑生成器与新鲜度门禁。
 - **干净 clone 是底线**：`git worktree`/fresh clone + `pnpm install --frozen-lockfile` +
-  `source tools/env.sh && pnpm verify && pnpm test` 必须绿。只在作者机器上绿不算绿。
+  `source tools/env.sh` + `mkdir -p research-workspace` + `bash tools/build/vendor-build.sh` +
+  `pnpm verify && pnpm test` 必须绿。只在作者机器上绿不算绿。
 - **移交不是复制工作树**：源码移交 = `node tools/release/export-handoff.ts`（只含 tracked 源，不含运行态/凭据/run 数据/依赖；包内 HANDOFF.md 给接收命令，tar 路径用 cacheinfo 写 gitlink，未 push 也成立）；插件移交 = `export-dist.ts` 的 tarball；run bundle 单独按研究数据移交。`tools/` 只住源码驱动，门禁 `dev-runtime-clean` 直接看盘。
 
 ## 新文件怎么判

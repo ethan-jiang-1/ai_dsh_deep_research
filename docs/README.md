@@ -4,14 +4,14 @@
 
 ## 先分流：用它还是改它
 
-**运行模型**：DSH bundle 插件 + custom profile `deep-research`（[run-forms.md](./contracts/run-forms.md)）；**本地 tarball（`file:`）**，npm / Discover 为 staged；启动 `dsh --profile deep-research`（只留只读 doctor）。安装合同 = [`product-manual.md`](../tools/release/product-manual.md) → [`_dist/安装手册.md`](../_dist/安装手册.md)。
+**运行模型**：DSH bundle 插件 + custom profile `deep-research`（[run-forms.md](./contracts/run-forms.md)）；**本地 tarball（`file:`）**，npm / Discover 为 staged；启动 `dsh --profile deep-research`（只留安装形状诊断 doctor）。安装合同 = [`product-manual.md`](../tools/release/product-manual.md) → [`_dist/安装手册.md`](../_dist/安装手册.md)。
 
 | 意图 | owner | 首个动作 |
 |---|---|---|
 | "用它/装到 DSH"（安装用户） | [`安装手册`](../_dist/安装手册.md) · [pack README](../packages/deep-research-pack/README.md) · [run-forms](./contracts/run-forms.md) | 建 profile（首次）→ `dsh plugin --profile deep-research add file:<tgz>` |
 | "本仓启动/开跑/续跑" | [run-ops](./guides/run-ops.md) | `node tools/channel/run-driver.ts up`（起/复用 + 验面 + 交 URL） |
 | "换 profile/装现有 web/诊断" | [run-forms](./contracts/run-forms.md) · [`安装手册`](../_dist/安装手册.md) | 新名建 profile（勿重 `--from-default-profile`）；`dsh-deep-research-doctor` |
-| "首次克隆跑起来" | [bootstrap](./guides/bootstrap.md) | `git submodule update --init` → `pnpm install` → `source tools/env.sh && pnpm verify && pnpm test` |
+| "首次克隆跑起来" | [bootstrap](./guides/bootstrap.md) | §1 装依赖/env/空 `research-workspace` → §2 构建 vendor → `pnpm verify && pnpm test` |
 | "验挂载/安装/单点机制" | [dev-loop](./guides/dev-loop.md) · [probe-playbook](./guides/probe-playbook.md) | `checks/smoke/*.entry.ts` / `preset.e2e.ts`；单点先看 [探针索引](../probes/INDEX.generated.md) |
 | "改插件/文档/选测试" | [plugin-authoring](./guides/plugin-authoring.md) · [dev-loop](./guides/dev-loop.md) · [testing](./testing.md) | 查影响面、入口链与最低可见层；目录归属见 [policy](./policy.md) |
 

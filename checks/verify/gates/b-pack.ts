@@ -160,6 +160,99 @@ export function runB() {
     }
   }
 
+  // ── prereq-sync（Node/DSH 兼容下限与人类副本/启动预检/发布模板同源——接手体检 GAP 收口）──
+  // 唯一正本 = 根与包的 package.json engines；人类副本可以写当前值，但不得与 manifest 分叉。
+  // 反证：把任一人类副本的 Node 下限换回旧值、把 DSH 基线写成旧值、删手册占位或让 bootstrap
+  // 退回硬编码，本门禁必须点名；纯静态读，不依赖构建产物。
+  if (isGateActive('prereq-sync')) {
+    const gate = 'prereq-sync'
+    const rootPkgSync = readJsonRecord(join(ROOT, 'package.json'))
+    const packPkgSync = readJsonRecord(join(PACK, 'package.json'))
+    const rootNodeRaw = fieldOf(fieldOf(rootPkgSync, 'engines'), 'node')
+    const packNodeRaw = fieldOf(fieldOf(packPkgSync, 'engines'), 'node')
+    const packDshRaw = fieldOf(fieldOf(packPkgSync, 'engines'), 'dsh')
+    const rootNode = typeof rootNodeRaw === 'string' ? rootNodeRaw.trim() : ''
+    const packNode = typeof packNodeRaw === 'string' ? packNodeRaw.trim() : ''
+    const packDsh = typeof packDshRaw === 'string' ? packDshRaw.trim() : ''
+    if (rootNode === '') fail(gate, '根 package.json 缺 engines.node——Node 下限无法对账')
+    if (packNode === '') fail(gate, 'packages/deep-research-pack/package.json 缺 engines.node——Node 下限无法对账')
+    else if (rootNode !== '' && packNode !== rootNode) {
+      fail(gate, `packages/deep-research-pack/package.json engines.node = ${packNode} ≠ 根 package.json ${rootNode}——同一运行时下限两处必须同值`)
+    }
+    if (packDsh === '') fail(gate, 'packages/deep-research-pack/package.json 缺 engines.dsh——DSH 基线无法对账')
+    const nodeCopies: ReadonlyArray<[string, string]> = [
+      ['AGENTS.md', '根 AGENTS 首跑口径'],
+      ['README.md', '根 README 安装前置'],
+      ['CONTRIBUTING.md', 'CONTRIBUTING 前置'],
+      ['docs/guides/bootstrap.md', 'bootstrap 指南'],
+      ['packages/deep-research-pack/README.md', 'pack README'],
+      ['packages/deep-research-pack/README.zh.md', 'pack README.zh'],
+      ['_dist/安装手册.md', '生成安装手册'],
+    ]
+    if (rootNode !== '') {
+      for (const [rel, label] of nodeCopies) {
+        const path = join(ROOT, rel)
+        if (!existsSync(path)) {
+          fail(gate, `${rel} 缺席——${label}的 Node 下限副本无法对账`)
+          continue
+        }
+        const text = readFileSync(path, 'utf8')
+        const normalized = text.replaceAll('\\|', '|')
+        if (!normalized.includes(rootNode)) {
+          fail(gate, `${rel} 的 Node 下限副本与 package.json engines.node 不一致（应为 ${rootNode}）——同一事实多副本必须同步`)
+        }
+        if (text.split('\n').some(line => /^\s*\|/.test(line) && line.includes(rootNode))) {
+          fail(gate, `${rel} 的 Markdown 表格里 Node 下限未转义竖线——写成 ${rootNode.replaceAll('|', '\\|')}（GFM 会把单元格拆开）`)
+        }
+      }
+    }
+    const manualSource = readFileSync(join(ROOT, 'tools/release/product-manual.md'), 'utf8')
+    if (!manualSource.includes('{{nodeEngineTable}}')) {
+      fail(gate, 'tools/release/product-manual.md 缺 {{nodeEngineTable}} 占位——手册生成物拿不到可放进 Markdown 表格的 engines.node')
+    }
+    const exporter = readFileSync(join(ROOT, 'tools/release/export-dist.ts'), 'utf8')
+    if (!exporter.includes('.replaceAll(\'{{nodeEngineTable}}\'')) {
+      fail(gate, 'tools/release/export-dist.ts 未注入 {{nodeEngineTable}}——安装手册会写出未替换占位或未转义竖线')
+    }
+    const bootstrap = readFileSync(join(ROOT, 'tools/build/bootstrap.sh'), 'utf8')
+    const bootstrapChecks: ReadonlyArray<[boolean, string]> = [
+      [/import\(pathToFileURL\(root \+ "\/packages\/deep-research-pack\/src\/lib\/shared\/version-range\.ts"\)\.href\)/.test(bootstrap),
+        'tools/build/bootstrap.sh 必须实际 import packages/deep-research-pack/src/lib/shared/version-range.ts（仅留路径字符串/注释不算复用）'],
+      [/readFileSync\(root \+ "\/package\.json", "utf8"\)/.test(bootstrap),
+        'tools/build/bootstrap.sh 必须实际读取 package.json 的 engines.node'],
+      [/satisfiesVersion\(process\.versions\.node, pkg\.engines\.node\)/.test(bootstrap),
+        'tools/build/bootstrap.sh 必须实际调用 satisfiesVersion(process.versions.node, pkg.engines.node)——禁止改回硬编码 Node 下限'],
+    ]
+    for (const [okBootstrap, message] of bootstrapChecks) {
+      if (!okBootstrap) fail(gate, message)
+    }
+    const description = fieldOf(packPkgSync, 'description')
+    if (typeof description === 'string' && /DSH\s+`?\d+\.\d+\.\d+/.test(description)) {
+      fail(gate, 'packages/deep-research-pack/package.json 的 description 不得写死 DSH 版本——兼容范围唯一源 = engines.dsh')
+    }
+    if (packDsh !== '') {
+      const baseline = /(\d+\.\d+\.\d+)/.exec(packDsh)?.[1] ?? ''
+      const dshDocs: ReadonlyArray<[string, string]> = [
+        ['README.md', '根 README'],
+        ['CONTRIBUTING.md', 'CONTRIBUTING'],
+        ['packages/deep-research-pack/README.md', 'pack README'],
+        ['packages/deep-research-pack/README.zh.md', 'pack README.zh'],
+        ['tools/release/product-manual.md', '安装手册源'],
+        ['_dist/安装手册.md', '生成安装手册'],
+      ]
+      for (const [rel, label] of dshDocs) {
+        const path = join(ROOT, rel)
+        if (!existsSync(path)) continue
+        const text = readFileSync(path, 'utf8')
+        for (const match of text.matchAll(/DSH\s+`?(\d+\.\d+\.\d+)/g)) {
+          if (baseline !== '' && match[1] !== baseline) {
+            fail(gate, `${rel} 仍写 DSH ${match[1]}——${label}当前基线 = DSH ${baseline}（以 engines.dsh 为准）`)
+          }
+        }
+      }
+    }
+  }
+
   // ── client-half（pack 的 client 半声明闭环——release.entry-hardening 件⑤a）──
   // 为什么：vendor 的 validateClientHalvesDeclared() 只 glob vendor 树内 packages/client/*，仓外
   // pack 的 client 半在它射程外（company postmortem 0002 §Why every safety net missed it：上游

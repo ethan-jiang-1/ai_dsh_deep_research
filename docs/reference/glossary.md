@@ -9,7 +9,7 @@
 | 本项目 | DSH 官方 | vendor/dsh 落点 |
 |---|---|---|
 | 研究角色（Lead/Scout/Analyst/Critic） | agent preset（0.1.7 起：`@deepseek-ai/dsh-agent-preset` 一条行，config.plugins 内声明 persona/skills/工具行；行文件 = `presets/<id>.patch.yml`） | `packages/preset/agent-preset` + `packages/preset/persona` |
-| 研究团队 / 组队 | Agent Teams（0.2.2 原生具名 `subagent(agent_preset=...)` + 共享任务板；`dsh-base`/`dsh-web-app` 内置） | `packages/team/agent-team` + `packages/team/tool-agent-team` + `packages/client/ui-agent-team` + `docs/subsystems/agent-team.md` |
+| 研究团队 / 组队 | Agent Teams（DSH 0.3.0 原生具名 `subagent(agent_preset=...)` + 共享任务板；`dsh-base`/`dsh-web-app` 内置） | `packages/team/agent-team` + `packages/team/tool-agent-team` + `packages/client/ui-agent-team` + `docs/subsystems/agent-team.md` |
 | 研究工人（一次性查证） | one-shot/continuable subagent（`dsh-tool-subagent`, spawn provider） | `packages/subagent/tool-subagent/README.md` |
 | 研究方法论的载体 | skill（`presets/<role>/skills/<n>/SKILL.md`，硬隔离） | `packages/skill/skill-filesystem` |
 | 研究执行图 / Wave | plan.md 的 **W<wave>.<index>**（W2 = Wave 2 分组，W2.1 = 层内节点，W2.1.1 = 内部拆解）；Wave 按 deps 计算；stage 由节点 kind 派生；旧 N/旧 flat W 只读 | `packages/deep-research-pack/content/templates/run/plan.md` + `src/lib/plan/plan-index.ts`（解析/问题提示）+ `src/lib/plan/plan-graph.ts`（Team 任务图）；[Note](../../notes/implemented/architecture/2026-10-22-w-wave-node-identity.md) |
@@ -19,7 +19,7 @@
 | 读者版终稿 | reader-facing final（本仓原生；canonical 的派生压缩，不是第二份事实） | `final/readable.md` → `final/readable-vN.md`（同版交付件）+ lead 的 `reader-final` skill + node-gate 门C + [contracts/client-ui.md](../contracts/client-ui.md) 终稿页签双视图 |
 | 研究工作区 | workspace / Session `cwd` | 用户目录；run bundle/方法库/归档在此；[contracts/run-forms.md](../contracts/run-forms.md) |
 | 研究手册注入（content） | `ctx.systemPrompt.context()` 的 runtime context（包内文本） | `packages/deep-research-pack/src/content/` → `content/manual.md`；用户项目自己的 `AGENTS.md` 仍走 `agent-instructions`（冲突时项目优先） |
-| custom profile | 用户自建的具名组装（`dsh.profile`） | `deep-research`：`--from-default-profile web` → 本包（DSH 0.2.2 已内置原生 Agent Teams）；不发布 profile 目录；D40/D41 |
+| custom profile | 用户自建的具名组装（`dsh.profile`） | `deep-research`：`--from-default-profile web` → 本包（DSH 0.3.0 已内置原生 Agent Teams）；不发布 profile 目录；D40/D41 |
 | shipped template / application-owned profile | DSH profile 归属 | `web`/`headless`/`sdk` 等随 DSH 提供；`desktop` 归官方 Desktop；本包只用 custom profile |
 | app surface | profile 起的 surface | 本包 = Web（`dsh.client.platform: web`）；Desktop 仅互操作；headless/SDK/ACP 不支持 |
 | 启动行（startup row） | Host 插件行（bundle insert） | `packages/deep-research-pack/src/startup/`：读 `DEEP_RESEARCH_WORKSPACE`/设置文件 → 登记 Workspace → best-effort Lead 会话；D40 |

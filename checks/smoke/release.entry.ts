@@ -8,7 +8,7 @@
 //   ③ dsh plugin --profile release-check add file:<tarball>（⚠ --profile 挂在 plugin 子命令上）
 //   ④ manifest 断言：bundles reconcile / 安装副本带 presets + lib/client.js / peers 在 manifest
 //      且 dependencies 缺席（peers-only 发布形状）/ engines.dsh 与兼容矩阵同源
-//   ④b 只读 doctor（安装副本 roster/版本/团队层）
+//   ④b 安装形状诊断 doctor（安装副本 roster/版本/团队层）
 //   ⑤ preset.e2e 断言（安装域通道：--profile release-check --no-patch，含 boot 页模块表行断言）
 //      → 端口释放验证（释放到静默）
 // 进程卫生（company tools/drivers/release-process.mjs 的移植收窄）：run() 有界进程组（超时 →
@@ -356,7 +356,7 @@ try {
     )
   }
 
-  // ③b 0.2.2 单包自足：Agent Teams 已由 dsh-base/web-app 原生内置，不再单独装实验团队层。
+  // ③b 单包自足：Agent Teams 已由 dsh-base/web-app 原生内置，不再单独装实验团队层。
   const anchorVersion = packageVersionOf(join(dshSrc, 'vendor', 'dsh', 'apps', 'cli', 'package.json'), 'vendor dsh cli')
 
   // ④ manifest 断言（安装副本 = 真实安装形状的 manifest 事实源——npm pack 原样带入）
@@ -389,7 +389,7 @@ try {
     'engines.dsh 覆盖本次安装的 DSH 版本',
     `engines.dsh=${installedEngine ?? '（缺）'}；dsh=${anchorVersion}`)
 
-  // ④b 安装形状证据（pack 自带只读 doctor）
+  // ④b 安装形状证据（pack 自带诊断 doctor）
   console.log('④b doctor（安装副本）…')
   const doctor = await run(process.execPath, [join(installed, 'scripts', 'doctor.mjs'),
     '--profile', PROFILE, '--home', home,

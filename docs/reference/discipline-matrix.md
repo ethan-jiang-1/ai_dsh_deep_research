@@ -251,7 +251,7 @@ vendor 根部其余结构面的处置（二轮逐项登记，避免"没抄=遗�
 - `snapshots/AGENTS.md`、`vendor/dsh/README.md`、`.github/AGENTS.md`；
 - `packages/team/` 的原生 agent-team 三包（`agent-team` · `tool-agent-team` · `ui-agent-team`）与
   `packages/subagent/`（`subagent` · `tool-subagent` · `tool-subagent-control`）src 与 README——
-  0.2.2 起协作主通道已从原 `packages/experimental/` 合流为官方 N1 原生能力，换 pin 时逐 tag 复核
+  协作主通道已从原 `packages/experimental/` 合流为官方 N1 原生能力，换 pin 时逐 tag 复核
   `team/mode`、`subagentCatalog` 与 `ROOT_AGENT_NAME` 合同；
 - 上游 `packages/` 组清单（`packages/README.md` + 组目录）逐 tag diff——**新增包/组对照研究
   场景做增量货架收口**，结论进该轮升 pin Note（2026-10-02 教训：mcp-client 漏出 2026-09-30

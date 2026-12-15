@@ -36,7 +36,7 @@
 ### L0 结构面（机械门禁，keyless）
 
 - **定义**：仓库结构、文件卫生、preset 声明完整性、vendor 铁律与静态契约等机械可查的不变量。
-- **最小真检查（fresh clone 可跑）**：`pnpm verify`（= `node checks/verify/verify.ts`，含 `pack-lint` 与 `client-vocab` L0 禁词门禁）+ `pnpm test`（Vitest 4 默认回归，含领域语义扫描）——两件均 keyless、无 vendor 构建产物。
+- **最小真检查**：`pnpm verify`（= `node checks/verify/verify.ts`，含 `pack-lint` 与 `client-vocab` L0 禁词门禁）+ `pnpm test`（Vitest 4 默认回归，含领域语义扫描）——两件均 keyless；`pnpm verify` 无构建，`pnpm test` 的 spec/checks 面解析 vendor peer 包与原生 addon，clean clone 先按 [bootstrap §1–§2](./guides/bootstrap.md) 建空 `research-workspace/` 并构建 vendor 产物。
   - **入口成本口径**：两条命令都有等价**直调形**（`node checks/verify/verify.ts` / `node_modules/.bin/vitest run --project spec --project checks --project vendor`）。`pnpm` 在本仓的巨型 vendor workspace 上每次调用附 ≈5 秒起价（`pnpm --version` 实测 5–8 秒），`pnpm test` 现在以单进程直接跑三项目、不再嵌套三层。**分工：CI 口径 = `pnpm`（与 `ci.yml` 逐字一致，不许在日常改动里漂移）；日常收尾口径 = 直调**（`pre-commit` 早已是直调）。本机实测（2026-12-09，同会话 warm）：直调 verify 5 秒 / `pnpm verify` 10 秒。绝对值随机器与负载漂移，可比的是**同机相对差**——不要把绝对秒数当 CI 基线。
 - **加跑面**：
   - `pnpm lint`（standalone oxlint 快速无类型档检查 pack `src/`、`checks/`、`tools/`、`probes/` 与 `tests/`，并对 `checks/`/`tools/`/`probes/`/`tests/` 严禁无用禁用指令（pack `src/` 的无用禁用由 `lint:type-aware` 承担）；完整 `typeAware` 与 `src/` 无用禁用由 `pnpm lint:type-aware` 承担 `packages/deep-research-pack/src`、`tests` 与维护脚本面 `{checks,probes,tools}`）、`pnpm test:silent`（单行绿灯与防空跑包装）与 `pnpm test:vendor`（vendor 源码契约，fresh clone 可跑）；
@@ -64,7 +64,7 @@
 - **最小真检查族**（命令正本 = [guides/dev-loop.md §2](./guides/dev-loop.md)）：
   - **发布面/显示面**：`node checks/smoke/lifecycle.entry.ts`（`market.json` 校验 → 装 tarball → dump → 真启动 + token 换 cookie 首页 200 → `readPluginMeta` 中英元数据 → `remove` 回落）；
   - **安装与首启（[contracts/run-forms.md](./contracts/run-forms.md)）**：`release.entry.ts`（`npm pack` → 重建 profile → `plugin add` → doctor `--install-only` → 安装域会话断言）+ `product-boot.entry.ts`；
-  - **诊断**：`doctor.e2e.ts`（只读判据：缺 pack/engines 不匹配/坏设置/不写 profile）。
+  - **诊断**：`doctor.e2e.ts`（安装形状判据：缺 pack/engines 不匹配/坏设置/不改写 profile 依赖；运行时装载另由真启动证据承担）。
 - **通过判据**：pack 清单与 `files` 一致、安装零缺失警告、roster 三态正确、首屏可达、`lib/client.js` 在场、端口释放无残留。**何时跑**：包结构、startup/client 恢复、release 改动及里程碑必跑。
 
 ### L3 领域面（Deep Research 方法论完整性）
@@ -238,7 +238,7 @@
 3. **永恒 UI 扰动契约（[`ui-perturbation-contract.spec.ts`](../tests/cockpit/shared/ui-perturbation-contract.spec.ts)）与 7 维宿主能力矩阵（[`host-capability-matrix.spec.ts`](../tests/cockpit/client/host-capability-matrix.spec.ts)）**：固定检验切语言保草稿、布局切换保页码与即时 Toast、非破坏性预填、并发兄弟隔离、全离场门卫与 `{web, desktop} × {macos, windows} × {blank, active-lead, panel-open}`、wrapper 重入隔离。
 4. **抑制按 `BUG-*` 编号堆叠回归**：新 UI 缺陷优先补充到通用不变量或正交能力矩阵，而非单开散装回归脚本拉高 `LOC(tests+checks)/LOC(src)`。
 
-### 2.8 DSH 0.2.2 原生开发、观测与测试「五件套」
+### 2.8 DSH 0.3.0 原生开发、观测与测试「五件套」
 
 在既有 v2/v3 防线之上，紧贴 `dsh-v0.3.0-rc.2` 新增原生能力补齐五类不涨慢冒烟的工程件（决定与取舍见 [DSH 0.2.2 五件套 Note](../notes/implemented/testing/2026-12-07-dsh-022-dev-tooling-adoption.md)，测试运行器已由 Vitest 4 收口接管）：
 
@@ -266,7 +266,7 @@
 - **异步 PBT、种盘 collateral、评委退化与 $0 Cut-Point（2026-12-14）**：`tests/cockpit/client/*pbt.spec.ts` 与 `tests/pack/{contract/method-library-io,startup/startup-settings}-pbt.spec.ts` 以 `fast-check` 覆盖 5 个高危异步/事务模块（含 dispose/abort 静默屏障）；3 支种盘探针接 `collateral-check.ts`（`allowedPaths` 外 `Mb>0` fail-loud）；`judge-calibration.ts` 增逐题 `Pass→Fail` 与 Rubric 反转一致性、`--holdout-dir` 仓外协议；2 组 `dsh-llm-replay` Cut-Point 夹具由 `cutpoint-replay.vendor.spec.ts` 用真 `AgentLoop` + `guards` 重放。判据与边界见 [Issue 5 Note](../notes/implemented/testing/2026-12-14-async-pbt-collateral-and-cutpoint-replay.md)。
 - **运行态原生补位（2026-12-14）**：7 个 preset/worker 挂隔离 `compaction` 组（`thresholdRatio: 0.6` + pruner `8192/4096/1024`），`research:run-anchor` 以真 `RuntimeContextProjection` 证明稳定步不重发、压缩替换后自动重发且非深研/未绑定返回空串；`guards` 连败熔断与 `workflow` 超时包装、`fetch-fallback` 的 `200 OK` 挑战页只报 `soft_blocked` 不调 API；`stream-fault.e2e` 扩至 12 类真实故障 + 真 `llm-retry` 恢复；判据与决策见 [Issue 4 Note](../notes/implemented/feature/2026-12-14-runtime-compaction-anchor-and-hard-guards.md)。
 
-### 2.9 DSH 0.2.2 纵深测试与现场观测「六件套」
+### 2.9 DSH 0.3.0 纵深测试与现场观测「六件套」
 
 围绕零新增慢冒烟边界，当前测试与诊断底座常态维持以下六道防线（历史基线见 [第二轮六件套 Note](../notes/implemented/testing/2026-12-07-dsh-022-dev-tooling-round2.md)）：
 
