@@ -15,7 +15,8 @@ Status: implemented
 3. **补跑完整证据面时还出现**：内联后的 `@deepseek-ai/dsh-util-text-search` 在 `lib/client.js`
    留下 `//#region ../../vendor/dsh/...` 开发路径；`pack.e2e` 仍按旧根导入断言 `/client` 子路径必须
    作为 inject/peer 身份；`client-load` 在宿主迟挂 Preview Notice 时把 `unknown` 当通过，随后 mask
-   拦截点击；doctor 冒烟仍用 0.2.2-rc.5 fake anchor。
+   拦截点击；方法库「内置参考」按钮曾用即时 `isVisible` 判值，数据晚到即偶发红；doctor 冒烟
+   仍用 0.2.2-rc.5 fake anchor。
 4. **冷源安装被 strictDepBuilds 拦**。根 `pnpm-workspace.yaml` 自称镜像 vendor 的 `allowBuilds`，
    却漏了 vendor 0.3.0 新增的飞书 CLI 与腾讯会议 CLI 两项；fresh clone 的 `pnpm install` 自动改写
    tracked 文件（本机 pnpm 11.7.0 写下两枚 placeholder 键）并以 `ERR_PNPM_IGNORED_BUILDS` 退出 1；
@@ -63,7 +64,8 @@ Status: implemented
   §1→§2 阶段摘要 + owner 链接，不复制完整命令（hub 预算约束下的下放）。
 - **门禁只对真实阻断报绿**：`dismissPreviewNotice` 等标题真实可见后再判定，按钮先出现只作兜底；
   `client-load` 要求 overlay 为 `absent`/`dismissed`，允许该冒烟在故意 WS 断连中取消的
-  deviceHub housekeeping `ERR_ABORTED`；`doctor.e2e` 的 fake anchor 从 vendor CLI manifest 派生。
+  deviceHub housekeeping `ERR_ABORTED`，方法库「内置参考」按钮也按显式可见等待；`doctor.e2e`
+  的 fake anchor 从 vendor CLI manifest 派生。
 - 新门禁的回归由注入案例承担，既有纯函数测试与真机入口各自补证据；不新增 runtime 门禁的 mock 面。
 
 ## Consequences
