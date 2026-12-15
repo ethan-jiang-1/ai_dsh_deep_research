@@ -184,6 +184,7 @@ status——材料的状态就是题的状态。
 
 | 研究题 | 一句话 |
 |---|---|
+| [preference-entry-and-hub/](preference-entry-and-hub/README.md) · 方法与档案：两对象心智、统一方法推荐与 V7 驾驶舱定稿 | 已定性（消费者 [V7 UX 与状态容错收口卡](../issues/2026-12-15-v7-final-ux-architecture-closure.md) 已同步至 `待落地`）：唯一 V7 架构（两对象心智、视角退位、6 字段方法 Meta + HITL1 Top-3 动态推荐、协议快照边界、M1–M13 状态与断续容错、平铺 3 单职页签与双语词表门禁） |
 
 最近归档 = [单代理 Harness 双系统借调研](../_archived/research/single-agent-harness-borrowing/README.md)（2026-12-14，Issue 1–5 全部结案）。
 

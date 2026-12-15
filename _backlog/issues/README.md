@@ -6,6 +6,7 @@
 
 | 卡 | 状态 | 一句话 |
 |---|---|---|
+| [2026-12-15-v7-final-ux-architecture-closure.md](2026-12-15-v7-final-ux-architecture-closure.md) | 待落地 | Feature — V7 驾驶舱 UX、统一 6 字段方法 Meta/Top-3 推荐与状态容错收口（两对象 IA、去只读方法行与 `defaultsButtonState` 退役 `method`、协议快照隔离、M1–M13 断续容错、平铺 3 单职页签、锁定双语词表与 L0 禁词门禁） |
 
 已结卡见 [_archived/settled_issues](../_archived/settled_issues/README.md)。
 
