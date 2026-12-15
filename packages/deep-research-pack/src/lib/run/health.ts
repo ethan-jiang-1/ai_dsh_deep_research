@@ -7,6 +7,8 @@ export interface RunHealth {
   readonly lastTurnError: string | null
   readonly quietMs: number | null
   readonly stalled: boolean
+  readonly blockedByGuard?: 'circuit_open' | 'present_prereq' | null
+  readonly guardMessage?: string | null
 }
 
 export const DEFAULT_STALL_MS = 30 * 60_000
@@ -99,6 +101,30 @@ const isAgentActivity = (event: unknown): boolean => {
 
 const INTERRUPTED_TURN_REASONS = new Set(['interrupted', 'aborted', 'cancelled', 'canceled'])
 
+function guardBlockOf(event: unknown, extractedFailure: string | null): {
+  readonly kind: 'circuit_open' | 'present_prereq'
+  readonly message: string
+} | null {
+  const record = asRecord(event)
+  if (record === null) return null
+  const data = asRecord(record.data)
+  const errObj = asRecord(data?.error)
+  const reasonErr = asRecord(asRecord(data?.reason)?.error)
+  const code = typeof errObj?.code === 'string'
+    ? errObj.code
+    : typeof reasonErr?.code === 'string'
+      ? reasonErr.code
+      : ''
+  const raw = extractedFailure ?? ''
+  if (code === 'TOOL_FAILURE_CIRCUIT_OPEN' || /TOOL_FAILURE_CIRCUIT_OPEN|\[guard:failure-streak\]/.test(raw)) {
+    return { kind: 'circuit_open', message: raw !== '' ? raw : 'TOOL_FAILURE_CIRCUIT_OPEN' }
+  }
+  if (code === 'PRESENT_PREREQ_UNMET' || /PRESENT_PREREQ_UNMET|\[guard:present-prereq\]/.test(raw)) {
+    return { kind: 'present_prereq', message: raw !== '' ? raw : 'PRESENT_PREREQ_UNMET' }
+  }
+  return null
+}
+
 /** `turn/end` 是否以中断/取消收口（无嵌字 error 也算未成功；BUG-803）。 */
 function isInterruptedTurnEnd(event: unknown): boolean {
   const data = asRecord(asRecord(event)?.data)
@@ -112,20 +138,42 @@ export function runHealthOf(events: readonly unknown[], { now = Date.now(), stal
   let lastTurnError: string | null = null
   let turnOpen = false
   let lastEventType: string | null = null
+  let blockedByGuard: 'circuit_open' | 'present_prereq' | null = null
+  let guardMessage: string | null = null
   for (const event of events) {
     const record = asRecord(event)
     const type = typeof record?.type === 'string' ? record.type : null
     const time = timeOf(event)
     if (time !== null && isAgentActivity(event) && (lastActivityAt === null || time > lastActivityAt)) lastActivityAt = time
     if (type !== null && isAgentActivity(event)) lastEventType = type
-    if (type === 'turn/start') { turnOpen = true; lastTurnError = null }
-    // 只认**最后一回合**的错误：新回合开始清空；本回合正常收口（turn/end 且无 error）同样清空已恢复的 retry。
+    if (type === 'turn/start' || type === 'user/message') {
+      if (type === 'turn/start') turnOpen = true
+      lastTurnError = null
+      blockedByGuard = null
+      guardMessage = null
+      if (type === 'turn/start') continue
+    }
+    if (type === 'deliverables/presented' && blockedByGuard === 'present_prereq') {
+      blockedByGuard = null
+      guardMessage = null
+    }
+    // 只认**最后一回合**的错误：新回合/人类新输入清空；本回合正常收口（turn/end 且无 error）清空普通 retry，
+    // 但守卫触发的连败熔断 / 交付前置阻塞跨越正常收口的说明回合保留，直到人类发消息复位（M9）。
     const failure = failureOf(event)
+    const guardBlock = guardBlockOf(event, failure)
+    if (guardBlock !== null) {
+      blockedByGuard = guardBlock.kind
+      guardMessage = guardBlock.message
+    }
     if (type === 'turn/end') {
       turnOpen = false
       if (failure === null) {
         // 中断/取消不是成功收口：保留本回合已记录的 retry/工具失败，至少标出中断（BUG-803）。
-        lastTurnError = isInterruptedTurnEnd(event) ? (lastTurnError ?? 'turn interrupted') : null
+        lastTurnError = isInterruptedTurnEnd(event)
+          ? (lastTurnError ?? 'turn interrupted')
+          : blockedByGuard !== null
+            ? (guardMessage ?? lastTurnError)
+            : null
       } else {
         lastTurnError = failure
       }
@@ -143,6 +191,8 @@ export function runHealthOf(events: readonly unknown[], { now = Date.now(), stal
     lastTurnError,
     quietMs,
     stalled: quietMs !== null && quietMs >= stallMs && (lastTurnError !== null || dangling),
+    blockedByGuard,
+    guardMessage,
   }
 }
 

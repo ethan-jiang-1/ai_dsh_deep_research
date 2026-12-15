@@ -103,7 +103,7 @@ test('coach-prompts：上下文带库/草稿/内置/研究来源；来源类型�
   const base = { text: null, draft: null, draftRevision: 0, selectedBuiltinSource: null, selectedRunSource: null }
   const empty = coachContextOf(base)
   assert.match(empty, /当前方法库（method-library\.md）：\n（未加载）/)
-  assert.match(empty, /当前草稿（版本 0）：\n（新建：四字段为空）/)
+  assert.match(empty, /当前草稿（版本 0）：\n（新建：六字段为空）/)
   assert.match(empty, /内置参考/)
   assert.doesNotMatch(empty, /用户选择的/)
 

@@ -61,7 +61,7 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
   const inputActions = props.inputActions
   const currentDraft = useOptionalDraft(props)
   const {
-    rows, hitl, face, unbound, trust, kickoffHold, error, reads, reviewVerdict, reviewDetail, scanSettled,
+    rows, hitl, face, unbound, trust, sessionRunning, kickoffHold, error, reads, reviewVerdict, reviewDetail, scanSettled,
     scanStarted, retrying, retryFeedback, retry,
     memberSummaries, members, delivery, streamFailure, anchors, health, versionFace, receiptDangling,
   } = useStatusFeed(props)
@@ -182,7 +182,14 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
     return 'idle'
   })()
 
-  const criticHealing = criticHealingStateOf({ focusPhase, reviewVerdict, delivered: delivery !== null })
+  const activeMembers = members.filter(m => m.phase === 'active')
+  const criticHealing = criticHealingStateOf({
+    focusPhase,
+    reviewVerdict,
+    delivered: delivery !== null,
+    sessionRunning,
+    activeMembers: activeMembers.length,
+  })
 
   const phaseBadge: { readonly label: string; readonly tone: TagTone } = (() => {
     if (criticHealing === 'healing') return { label: props.t('statusCriticHealingTag'), tone: 'warning' }
@@ -202,16 +209,32 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
   const planIssueKey = planIssueKeyOf(reads.plan, face?.planText)
   const statusNotices = collectStatusNotices({ face, reads, reviewVerdict, reviewDetail })
   const hasEvidenceNotice = statusNotices.some(n => n.id === 'evidence')
+  const guardBlock = health?.blockedByGuard ?? null
   const stalledBanner = stalledBannerOf(
     { health, bound: trust.kind === 'bound', delivered: delivery !== null, hitlPending: hitl.pending },
     props.t,
   )
-  const activityRunning = focusPhase === 'running' && !streamFailure.dead && stalledBanner === null && error === null && !unbound
+  const activityRunning = focusPhase === 'running'
+    && (sessionRunning || activeMembers.length > 0)
+    && !streamFailure.dead
+    && stalledBanner === null
+    && error === null
+    && !unbound
+    && guardBlock === null
+  const pausedIdle = focusPhase === 'running'
+    && !sessionRunning
+    && activeMembers.length === 0
+    && !streamFailure.dead
+    && stalledBanner === null
+    && error === null
+    && !unbound
+    && guardBlock === null
+    && criticHealing === 'none'
   const activityDotState = finalMissing
     ? 'warning'
     : delivery !== null
       ? 'done'
-      : (hitl.pending || streamFailure.dead || stalledBanner !== null || error !== null || criticHealing === 'healing')
+      : (hitl.pending || streamFailure.dead || stalledBanner !== null || error !== null || criticHealing === 'healing' || guardBlock !== null)
         ? 'warning'
         : activityRunning
           ? 'ongoing'
@@ -225,7 +248,6 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
     if (delivery !== null) return props.t('statusRetryDelivered')
     return props.t('statusRetryRecovered')
   })()
-  const activeMembers = members.filter(m => m.phase === 'active')
   const runDir = face?.runDir ?? (trust.kind === 'bound' ? `drt_${trust.slug}` : null)
   const reviewDraftPath = face !== null && face.hasFinal && runDir !== null ? `${runDir}/final.md` : null
   const showReviewFinal = focusPhase === 'hitl2' && reviewDraftPath !== null && observedSessionId !== undefined
@@ -262,6 +284,16 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
     if (!insertDraftText(inputActions, appendPayloadOf(currentDraft, props.t('statusRecoveryAskPrompt')))) return
     if (isFullscreen) props.toggleFullscreen?.()
   }, [currentDraft, inputActions, isFullscreen, props])
+
+  const continueResearchDraft = useCallback((): void => {
+    const promptKey = guardBlock === 'circuit_open'
+      ? 'statusGuardUnlockPrompt'
+      : guardBlock === 'present_prereq'
+        ? 'statusGuardPresentPrompt'
+        : 'statusPausedContinuePrompt'
+    if (!insertDraftText(inputActions, appendPayloadOf(currentDraft, props.t(promptKey)))) return
+    if (isFullscreen) props.toggleFullscreen?.()
+  }, [guardBlock, currentDraft, inputActions, isFullscreen, props])
 
   const showViewToggle = trust.kind === 'bound' || subView === 'graph'
 
@@ -313,6 +345,10 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
             retryFeedbackText={retryFeedbackText}
             onRetry={retry}
             onAskLead={askLeadForStatus}
+            guardBlock={guardBlock}
+            guardMessage={health?.guardMessage ?? null}
+            pausedIdle={pausedIdle}
+            onContinueResearch={continueResearchDraft}
             finalMissing={finalMissing}
             onRecheckFinal={props.finalAvailability === undefined || observedSessionId === undefined || deliveredPath === null
               ? undefined
@@ -396,12 +432,18 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
           </section>
 
           {props.defaultsStore !== undefined && observedSessionId !== undefined && delivery === null && (face === null || face.protocol === undefined || face.protocol.state === 'absent') && (
-            <InheritedBaselineCard store={props.defaultsStore} sessionId={observedSessionId} t={props.t} />
+            <InheritedBaselineCard
+              store={props.defaultsStore}
+              sessionId={observedSessionId}
+              onOpenDefaults={props.openDefaults !== undefined ? () => { props.openDefaults?.(observedSessionId) } : undefined}
+              t={props.t}
+            />
           )}
 
           {focusPhase === 'hitl1' && face?.protocol !== undefined && (
             <ProtocolCard
-              protocol={face.protocol} hitlPending questionLine={face.questionLine} tracks={blueprintTracks} onRetry={retry} t={props.t}
+              protocol={face.protocol} hitlPending questionLine={face.questionLine} tracks={blueprintTracks}
+              resolvedLenses={face.resolvedLenses} onRetry={retry} t={props.t}
             />
           )}
 
@@ -411,7 +453,7 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
           {focusPhase !== 'hitl1' && face?.protocol !== undefined && (
             <ProtocolCard
               protocol={face.protocol} hitlPending={false} questionLine={face.questionLine}
-              tracks={blueprintTracks} onRetry={retry} t={props.t}
+              tracks={blueprintTracks} resolvedLenses={face.resolvedLenses} onRetry={retry} t={props.t}
             />
           )}
 

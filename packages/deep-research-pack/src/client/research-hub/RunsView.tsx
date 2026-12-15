@@ -1,3 +1,4 @@
+/** 工作区 `drt_*` 研究档案列表视图（三位置聚合：当前 / archive / _abandoned），支持孤儿 Run 预填续跑。 */
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Button, Pill, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
@@ -23,6 +24,7 @@ export interface RunsViewProps extends PropsLocale<'deepResearchPack'> {
   readonly onRefresh: () => void
   readonly onEnterSession?: (sessionId: SessionId) => void
   readonly onOpenFinal: (finalPath: string, ownerSessionId: SessionId | null) => void
+  readonly onResumeOrphan?: ((run: RunCatalogEntry) => void) | undefined
   readonly onStartResearch: () => void
 }
 
@@ -56,7 +58,6 @@ function statusToneOf(status: RunCatalogEntry['status']): 'success' | 'danger' |
   }
 }
 
-/** 工作区 `drt_*` 研究档案列表视图（三位置聚合：当前 / archive / _abandoned）。 */
 export function RunsView({
   hasSession,
   loading,
@@ -65,6 +66,7 @@ export function RunsView({
   onRefresh,
   onEnterSession,
   onOpenFinal,
+  onResumeOrphan,
   onStartResearch,
   t,
 }: RunsViewProps): ReactNode {
@@ -220,9 +222,19 @@ export function RunsView({
                       {t('hubEnterSession')}
                     </Button>
                   )}
+                  {isOrphan && isLiveLocation && run.status !== 'delivered' && onResumeOrphan !== undefined && (
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      data-testid="run-resume-orphan-btn"
+                      onClick={() => { onResumeOrphan(run) }}
+                    >
+                      {t('hubResumeOrphan')}
+                    </Button>
+                  )}
                   {finalPath !== null && (
                     <Button
-                      variant={preferEnterSession && ownedSessionId !== null && onEnterSession !== undefined ? 'outline' : 'primary'}
+                      variant={(preferEnterSession && ownedSessionId !== null && onEnterSession !== undefined) || (isOrphan && isLiveLocation && run.status !== 'delivered' && onResumeOrphan !== undefined) ? 'outline' : 'primary'}
                       size="sm"
                       data-testid="hub-open-final"
                       onClick={() => { onOpenFinal(finalPath, ownedSessionId) }}

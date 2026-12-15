@@ -98,6 +98,9 @@ test('S2 判据①：sourceTierBreakdownOf 精确计算一手占比并忽略 0 �
 
 test('S2 判据②：criticHealingStateOf 仅在推进期未交付且 reviewVerdict=fail 时返回 healing（其余互斥与坏输入均为 none）', () => {
   assert.equal(statusState.criticHealingStateOf({ focusPhase: 'running', reviewVerdict: 'fail', delivered: false }), 'healing')
+  assert.equal(statusState.criticHealingStateOf({ focusPhase: 'running', reviewVerdict: 'fail', delivered: false, sessionRunning: true, activeMembers: 0 }), 'healing')
+  assert.equal(statusState.criticHealingStateOf({ focusPhase: 'running', reviewVerdict: 'fail', delivered: false, sessionRunning: false, activeMembers: 0 }), 'none', 'V7 M9：主会话与队员均静止时必须退回 pausedIdle 恢复卡，不得假报自愈中')
+  assert.equal(statusState.criticHealingStateOf({ focusPhase: 'running', reviewVerdict: 'fail', delivered: false, sessionRunning: false, activeMembers: 1 }), 'healing')
   const badCases: readonly Parameters<typeof statusState.criticHealingStateOf>[0][] = [
     { focusPhase: 'hitl2', reviewVerdict: 'fail', delivered: false },
     { focusPhase: 'delivered', reviewVerdict: 'fail', delivered: true },
@@ -351,7 +354,6 @@ test('S2 终稿闭环：ClaimsAuditView 隐藏原始 ID + 缺口补查按钮；F
 test('S3 判据：DefaultsButton 纯自动静默判定与 createRightbarNav 单次宽幕全屏主权守卫', () => {
   assert.equal(shouldShowDefaultsButton({ phase: 'ready', buttonKind: 'auto', invalid: false }), false)
   assert.equal(shouldShowDefaultsButton({ phase: 'loading', buttonKind: 'auto', invalid: false }), false)
-  assert.equal(shouldShowDefaultsButton({ phase: 'ready', buttonKind: 'method', invalid: false }), true)
   assert.equal(shouldShowDefaultsButton({ phase: 'ready', buttonKind: 'count', invalid: false }), true)
   assert.equal(shouldShowDefaultsButton({ phase: 'unreadable', buttonKind: 'auto', invalid: true }), true)
 
@@ -518,6 +520,17 @@ test('S2 真组件集成：ResearchStatusTab 嵌入推理脉络切回后不丢�
   assert.ok(boundRefresh !== null, '切回进度与覆盖视图后，子组件卸载不得清空父页签的 refresh 命令绑定')
 })
 
+const makeBaselineDefaultsStore = (snap: DefaultsSnapshot): DefaultsStore => ({
+  subscribe: () => () => {},
+  getSnapshot: () => snap,
+  cachedSessionIds: () => [],
+  refresh: async () => {},
+  setPatch: async () => {},
+  unset: async () => {},
+  clear: async () => {},
+  dispose: () => {},
+})
+
 test('S2 Act 2A 继承研究基线：纯自动态静默返回 null，有生效默认/方法时淡雅展示真实基线', () => {
   const autoSnap: DefaultsSnapshot = {
     phase: 'ready', value: { schema: 1, revision: 0 }, problems: [], warnings: [],
@@ -535,19 +548,8 @@ test('S2 Act 2A 继承研究基线：纯自动态静默返回 null，有生效�
   const items = inheritedBaselineItemsOf(configuredSnap, tUiZh)
   assert.ok(items.includes('方案比较') && items.includes('深度档') && items.includes('管理层'))
 
-  const makeStore = (snap: DefaultsSnapshot): DefaultsStore => ({
-    subscribe: () => () => {},
-    getSnapshot: () => snap,
-    cachedSessionIds: () => [],
-    refresh: async () => {},
-    setPatch: async () => {},
-    unset: async () => {},
-    clear: async () => {},
-    dispose: () => {},
-  })
-
   const quietView = render(createElement(InheritedBaselineCard, {
-    store: makeStore(autoSnap),
+    store: makeBaselineDefaultsStore(autoSnap),
     sessionId: SessionId('s-2a-auto'),
     t: tUiZh,
   }))
@@ -555,7 +557,7 @@ test('S2 Act 2A 继承研究基线：纯自动态静默返回 null，有生效�
   cleanup()
 
   const activeView = render(createElement(InheritedBaselineCard, {
-    store: makeStore(configuredSnap),
+    store: makeBaselineDefaultsStore(configuredSnap),
     sessionId: SessionId('s-2a-active'),
     t: tUiZh,
   }))
@@ -852,4 +854,118 @@ test('BUG-716 DockKit 浮动窗：状态与证据页签均不受 tab.sidebar.ful
   } finally {
     cleanup()
   }
+})
+
+test('V7 M7/M8 InheritedBaselineCard 与 ProtocolCard：异常告警+索引提示、表层方法+点击展开视角与读错重试', async () => {
+  const brokenSnap: DefaultsSnapshot = {
+    phase: 'unreadable',
+    value: { schema: 1, revision: 0 },
+    problems: [{ field: 'file', code: 'parse', detail: 'defaults parse failed' }],
+    warnings: [],
+    methodDefault: null,
+    methodConflict: true,
+    methodRead: 'error',
+    methodCount: 2,
+    revision: 0,
+    pending: false,
+    outcome: null,
+  }
+  let fixClicked = 0
+  const alertView = render(createElement(InheritedBaselineCard, {
+    store: makeBaselineDefaultsStore(brokenSnap),
+    sessionId: SessionId('s-broken'),
+    onOpenDefaults: () => { fixClicked += 1 },
+    t: wrapTranslator(zh),
+  }))
+  const alertEl = alertView.container.querySelector('[data-testid="status-inherited-baseline-alert"]')
+  assert.ok(alertEl !== null, '损坏默认或方法库异常时 2A 必须显性展示告警')
+  const fixBtn = alertView.container.querySelector('[data-testid="status-baseline-fix-btn"]')
+  assert.ok(fixBtn !== null)
+  await act(async () => { fireEvent.click(fixBtn) })
+  assert.equal(fixClicked, 1)
+  cleanup()
+
+  const healthyView = render(createElement(InheritedBaselineCard, {
+    store: makeBaselineDefaultsStore({
+      phase: 'ready',
+      value: { schema: 1, revision: 0 },
+      problems: [],
+      warnings: [],
+      methodDefault: null,
+      methodConflict: false,
+      methodRead: 'ok',
+      methodCount: 3,
+      revision: 0,
+      pending: false,
+      outcome: null,
+    }),
+    sessionId: SessionId('s-healthy'),
+    t: wrapTranslator(zh),
+  }))
+  const hint = healthyView.container.querySelector('[data-testid="status-method-index-hint"]')
+  assert.ok(hint !== null)
+  assert.match(hint.textContent ?? '', /共 8 条/)
+  cleanup()
+
+  let retryCalls = 0
+  const protoView = render(createElement(ProtocolCard, {
+    protocol: {
+      state: 'ok',
+      contract: {
+        schema: 1,
+        version: 1,
+        status: 'draft',
+        created: null,
+        approvedAt: null,
+        method: { id: 'custom-pricing', kind: 'custom', libraryName: '云定价对比', adjustments: ['加盲区'] },
+        sourceScope: null,
+        effort: { band: 'standard', nodesMax: 6, cellsMax: null, wavesMax: null },
+        output: null,
+        gates: null,
+        deviations: [],
+      },
+    },
+    hitlPending: true,
+    questionLine: '对比三家公有云报价',
+    resolvedLenses: { state: 'fallback_question', source: 'question', lenses: ['official', 'quant'] },
+    onRetry: () => { retryCalls += 1 },
+    t: wrapTranslator(zh),
+  }))
+  const surfaceMethod = protoView.container.querySelector('[data-testid="protocol-method-surface"]')
+  assert.match(surfaceMethod?.textContent ?? '', /云定价对比/)
+  const lensChip = protoView.container.querySelector('[data-testid="protocol-lenses"] button[data-lens-id="official"]')
+  assert.ok(lensChip !== null)
+  await act(async () => { fireEvent.click(lensChip) })
+  const detail = protoView.container.querySelector('[data-testid="protocol-lens-detail"]')
+  assert.match(detail?.textContent ?? '', /官方口径/)
+  assert.match(detail?.textContent ?? '', /盲区边界/)
+  cleanup()
+
+  const unreadableLensesView = render(createElement(ProtocolCard, {
+    protocol: {
+      state: 'ok',
+      contract: {
+        schema: 1,
+        version: 1,
+        status: 'draft',
+        created: null,
+        approvedAt: null,
+        method: null,
+        sourceScope: null,
+        effort: null,
+        output: null,
+        gates: null,
+        deviations: [],
+      },
+    },
+    hitlPending: false,
+    resolvedLenses: { state: 'unreadable', source: 'none', lenses: [] },
+    onRetry: () => { retryCalls += 1 },
+    t: wrapTranslator(zh),
+  }))
+  const unreadableBtn = unreadableLensesView.container.querySelector('[data-testid="protocol-lenses-unreadable"] button')
+  assert.ok(unreadableBtn !== null)
+  await act(async () => { fireEvent.click(unreadableBtn) })
+  assert.equal(retryCalls, 1)
+  cleanup()
 })

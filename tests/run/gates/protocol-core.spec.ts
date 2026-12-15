@@ -854,6 +854,16 @@ test('method.library_fields_sha256：从方法库字段重算；漂移 → 红�
   assert.ok(!has(ok, 'method-library'))
   const drift = evaluateBundle({ protocol, questionText: questionOf(protocol), planText: planOf(6), topicsText: topicsOf(6), auditText: '', hasSnapshot: false, methodLibraryEntry: { name: '格局调研', fields: { ...fields, source: '改过' } } })
   assert.ok(has(drift, 'method-library'))
+
+  // V7 硬边界：6 字段路由头（一句话/何时用）加入 method-library.md 后，4 字段 sha256 必须保持逐比特相同
+  const { methodLibraryEntryOf } = await import('../../../checks/lib/gates/protocol-audit-core.ts')
+  const lib4 = '## 格局调研\n- 找来源: 官方页\n- 怎么核实: 交叉\n- 报告怎么写: 对比表\n- 不承诺: 不替用户决定\n'
+  const lib6 = '## 格局调研\n- 一句话: 定位竞争格局\n- 何时用: 赛道扫描\n- 找来源: 官方页\n- 怎么核实: 交叉\n- 报告怎么写: 对比表\n- 不承诺: 不替用户决定\n'
+  const e4 = methodLibraryEntryOf({ protocol, libraryText: lib4, found: true })
+  const e6 = methodLibraryEntryOf({ protocol, libraryText: lib6, found: true })
+  assert.ok(e4 !== null && e4 !== undefined && e6 !== null && e6 !== undefined)
+  assert.equal(libraryFieldsSha(e6.fields), sha)
+  assert.equal(libraryFieldsSha(e6.fields), libraryFieldsSha(e4.fields))
 })
 
 test('waves 超预算 → 红；deviations 显式批准 → 不拦（BUG-278）', () => {

@@ -176,12 +176,12 @@ export function askKindOf(args: unknown): AskKind {
   if (obj === null) return 'unknown'
   const questions = Array.isArray(obj.questions) ? obj.questions : []
   const texts = questions.map(q => JSON.stringify(q ?? {})).join('\n') + '\n' + JSON.stringify(obj)
-  // 结构化 id 优先（语言无关）：HITL1 首问 research_type；HITL2 卡 hitl2_delivery（BUG-146）。
+  // 结构化 id 优先（语言无关）：HITL1 首问 research_type / hitl1_plan；HITL2 卡 hitl2_delivery（BUG-146）。
   if (questions.some(q => (q as { id?: unknown } | null)?.id === 'hitl2_delivery')) return 'hitl2'
-  if (questions.some(q => (q as { id?: unknown } | null)?.id === 'research_type')) return 'hitl1'
+  if (questions.some(q => (q as { id?: unknown } | null)?.id === 'research_type' || (q as { id?: unknown } | null)?.id === 'hitl1_plan')) return 'hitl1'
   // 文案签名只作历史兼容兜底（中文旧卡 + 英文新卡）。
   if (/定稿（按现稿交付）|按现稿定稿|finalize|deliver as[- ]is/i.test(texts)) return 'hitl2'
-  if (/研究类型|research type/i.test(texts)) return 'hitl1'
+  if (/研究类型|research type|按计划开跑|修订计划|run as planned|revise plan/i.test(texts)) return 'hitl1'
   return 'unknown'
 }
 

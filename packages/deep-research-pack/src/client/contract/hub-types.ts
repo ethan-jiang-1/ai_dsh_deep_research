@@ -4,7 +4,7 @@
  * 供 contract/rightbar-nav、start-and-chrome 与 research-hub 共享，切断跨域直接 import。
  */
 
-export type HubTab = 'runs' | 'methods' | 'lenses'
+export type HubTab = 'runs' | 'methods' | 'defaults'
 
 export interface HubTabRequest {
   readonly get: () => HubTab | null

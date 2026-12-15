@@ -244,7 +244,7 @@ export async function auditDeckPrintContrast(activeBrowser: AuditBrowser, step: 
 }
 
 /**
- * 审计空白首屏 Hero 偏好入口在 390px 与 350px 窄视口下的无右裁切与点击可达性（BUG-642/657）。
+ * 审计空白首屏在 390px 与 350px 窄视口下的 V7 退场（零混合偏好条）与 Hero/起题卡物理几何可达性（V7 / BUG-642/657）。
  */
 export async function auditBlankHeroNarrowViewports(page: AuditPage, step: AuditStep, wait: AuditWait): Promise<void> {
   const initBlankVp = page.viewportSize() ?? { width: 1280, height: 720 }
@@ -253,16 +253,38 @@ export async function auditBlankHeroNarrowViewports(page: AuditPage, step: Audit
       await page.setViewportSize(narrowVp)
       await wait(300)
       const heroNarrow = await page.evaluate(() => {
-        const el = document.querySelector('[data-testid="deep-research-hero-options"]')
-        if (el === null) return { ok: false, why: 'hero-options missing' }
-        const r = el.getBoundingClientRect()
-        const cx = Math.min(window.innerWidth - 1, Math.max(0, r.left + r.width / 2))
-        const cy = Math.min(window.innerHeight - 1, Math.max(0, r.top + r.height / 2))
+        if (document.querySelector('[data-testid="deep-research-hero-options"]') !== null) {
+          return { ok: false, why: 'retired hero-options leaked' }
+        }
+        if (document.documentElement.scrollWidth > window.innerWidth + 2) {
+          return { ok: false, why: `docOverflow=${Math.round(document.documentElement.scrollWidth)}/${window.innerWidth}` }
+        }
+        const brandEl = document.querySelector('[data-testid="deep-research-hero-brand"]')
+        const startEl = document.querySelector('[data-testid="deep-research-start"]')
+        const firstTplBtn = document.querySelector('[data-testid^="deep-research-start-template-"]')
+        if (brandEl === null || startEl === null || firstTplBtn === null) {
+          return {
+            ok: false,
+            why: `missing hero elements (brand=${brandEl !== null}, start=${startEl !== null}, tpl=${firstTplBtn !== null})`,
+          }
+        }
+        for (const [label, el] of [['brand', brandEl], ['start', startEl]] as const) {
+          const r = el.getBoundingClientRect()
+          if (r.width <= 0 || r.right > window.innerWidth + 2) {
+            return { ok: false, why: `${label} clipped right=${Math.round(r.right)}/${window.innerWidth} w=${Math.round(r.width)}` }
+          }
+        }
+        const tplRect = firstTplBtn.getBoundingClientRect()
+        const cx = Math.min(window.innerWidth - 1, Math.max(0, tplRect.left + tplRect.width / 2))
+        const cy = Math.min(window.innerHeight - 1, Math.max(0, tplRect.top + tplRect.height / 2))
         const hit = document.elementFromPoint(cx, cy)
-        const hitOk = hit !== null && (el.contains(hit) || hit.contains(el))
-        return { ok: r.width > 20 && r.right <= window.innerWidth + 2 && hitOk, why: `right=${Math.round(r.right)}/${window.innerWidth} hit=${hitOk}` }
+        const hitOk = hit !== null && (firstTplBtn.contains(hit) || hit.contains(firstTplBtn))
+        return {
+          ok: tplRect.width > 20 && tplRect.right <= window.innerWidth + 2 && hitOk,
+          why: `startRight=${Math.round(startEl.getBoundingClientRect().right)}/${window.innerWidth} tplHit=${hitOk}`,
+        }
       })
-      step(heroNarrow.ok, `空白首屏 ${narrowVp.width}×${narrowVp.height} 窄视口 Hero 偏好入口无右裁切且可达（BUG-642/657）`, heroNarrow.why)
+      step(heroNarrow.ok, `空白首屏 ${narrowVp.width}×${narrowVp.height} 窄视口 Hero 洁净无右裁切且已退役混合菜单（V7/BUG-642/657）`, heroNarrow.why)
     }
   } finally {
     await page.setViewportSize(initBlankVp)
@@ -522,17 +544,37 @@ export interface HubMethodsAuditOptions {
 }
 
 /**
- * 审计 V5.5 两段式工作台「研究打法与偏好」内的项目默认真实写盘往返、方法库三视口几何与 8 视角抽屉。
+ * 审计 V7 三分单责「方法与档案」（方法库 + 8 种分析视角弹窗、开题默认写盘往返与方法库三视口几何）。
  */
 export async function auditHubMethodsTab(
   page: AuditPage,
   { workspacePath, seed, methodSelectors, waitForJsonFile, step, wait }: HubMethodsAuditOptions,
 ): Promise<void> {
   const nodePath = await import('node:path')
-  await page.getByRole('tab', { name: /研究打法与偏好|Methods & Preferences/ }).first().click({ timeout: 5_000 }).catch(() => {})
-  const methodsDefaults = await page.locator('[data-testid="hub-methods-defaults"]').first().waitFor({ state: 'visible', timeout: 6_000 }).then(() => true).catch(() => false)
-  step(methodsDefaults, '工作台「研究打法与偏好」顶部展示工作区项目默认面板')
-  if (methodsDefaults) {
+  await page.getByRole('tab', { name: /方法库|Method library/ }).first().click({ timeout: 5_000 }).catch(() => {})
+  const libRoot = page.locator('[data-method-library]').first()
+  const libVisible = await libRoot.waitFor({ state: 'visible', timeout: 6_000 }).then(() => true).catch(() => false)
+  const builtinVisible = await page.getByRole('button', { name: /^(内置参考|Built-in references)$/ }).first().isVisible().catch(() => false)
+  step(libVisible && builtinVisible, '方法与档案「方法库」聚焦方法库并渲染内置参考')
+  if (libVisible) await auditMethodLibraryViewports(page, methodSelectors, step, wait)
+  const openLensesBtn = page.locator('[data-testid="methods-open-lenses-ref"]').first()
+  if (await openLensesBtn.isVisible().catch(() => false)) {
+    await openLensesBtn.click({ timeout: 4_000 }).catch(() => {})
+    const lensesModal = page.locator('[data-testid="hub-lenses-modal"]').first()
+    const modalVisible = await lensesModal.waitFor({ state: 'visible', timeout: 4_000 }).then(() => true).catch(() => false)
+    const lensArticles = modalVisible ? await lensesModal.locator('article').count().catch(() => 0) : 0
+    step(lensArticles === 8, '点击「查看 8 种分析视角参考」打开原生弹窗并渲染 8 条分析视角', `count=${lensArticles}`)
+    const closeBtn = page.locator('[role="dialog"] button[aria-label="关闭"], [role="dialog"] button[aria-label="Close"]').first()
+    if (await closeBtn.isVisible().catch(() => false)) {
+      await closeBtn.click({ timeout: 3_000 }).catch(() => {})
+      await lensesModal.waitFor({ state: 'hidden', timeout: 3_000 }).catch(() => {})
+    }
+  }
+
+  await page.getByRole('tab', { name: /开题默认|Kickoff Defaults/ }).first().click({ timeout: 5_000 }).catch(() => {})
+  const defaultsPanel = await page.locator('[data-testid="hub-defaults-panel"]').first().waitFor({ state: 'visible', timeout: 6_000 }).then(() => true).catch(() => false)
+  step(defaultsPanel, '方法与档案「开题默认」独立页签展示工作区开题默认面板')
+  if (defaultsPanel) {
     await auditDomGeometry(page, '[data-testid="defaults-panel"]', 'defaults-panel', step)
     if (seed !== null) {
       const defaultsFile = nodePath.join(workspacePath, 'research-defaults.json')
@@ -544,22 +586,11 @@ export async function auditHubMethodsTab(
       }
       const depth = page.getByTestId('defaults-depth').first()
       await pickOpt(depth, /^深度档$|^Deep$/)
-      step((await waitForJsonFile(defaultsFile, v => v.effort === 'deep' && v.revision === 1)) !== null, '项目默认 UI → Host /research-defaults 真实写盘（effort=deep）')
+      step((await waitForJsonFile(defaultsFile, v => v.effort === 'deep' && v.revision === 1)) !== null, '开题默认 UI → Host /research-defaults 真实写盘（effort=deep）')
       await pickOpt(depth, /^自动|^Auto/)
       const cleared = await waitForJsonFile(defaultsFile, v => v.effort === undefined && v.revision === 2)
-      step(cleared !== null && !JSON.stringify(cleared).includes('"auto"'), '项目默认 unset 恢复自动且无 auto sentinel')
+      step(cleared !== null && !JSON.stringify(cleared).includes('"auto"'), '开题默认 unset 恢复自动且无 auto sentinel')
     }
-  }
-  const libRoot = page.locator('[data-method-library]').first()
-  const libVisible = await libRoot.waitFor({ state: 'visible', timeout: 6_000 }).then(() => true).catch(() => false)
-  const builtinVisible = await page.getByRole('button', { name: /^(内置参考|Built-in references)$/ }).first().isVisible().catch(() => false)
-  step(libVisible && builtinVisible, '工作台「研究打法与偏好」内嵌方法库并渲染内置参考')
-  if (libVisible) await auditMethodLibraryViewports(page, methodSelectors, step, wait)
-  const lensesSummary = page.locator('[data-testid="hub-lenses-drawer-summary"]').first()
-  if (await lensesSummary.isVisible().catch(() => false)) {
-    await lensesSummary.click({ timeout: 4_000 }).catch(() => {})
-    const lensArticles = await page.locator('[data-testid="hub-lenses-drawer"] article').count().catch(() => 0)
-    step(lensArticles === 8, '工作台折叠抽屉展开 8 种专业分析视角参考', `count=${lensArticles}`)
   }
 }
 

@@ -77,6 +77,7 @@ const PACK_GATES = [
   'client-effect-wrap',
   'pack-lint',
   'client-tokens',
+  'client-vocab',
   'cockpit-doc-registry',
   'run-context-single-source',
   'pack-manifest',

@@ -12,7 +12,9 @@ export function shouldStartFreshDraftContext(input: {
 }
 
 /** Parsed library value with stable fields for operation verification. */
-export type MethodLibrarySnapshot = readonly Pick<LibraryEntry, 'name' | 'provenance' | 'isDefault' | 'sections' | 'legacyText'>[]
+export type MethodLibrarySnapshot = readonly (Pick<LibraryEntry, 'name' | 'provenance' | 'isDefault' | 'sections' | 'legacyText'> & {
+  readonly meta: { readonly summary: string | null; readonly whenToUse: string | null }
+})[]
 
 /** Return the semantic library contents without Markdown whitespace differences. */
 export function methodLibrarySnapshot(text: string | null): MethodLibrarySnapshot {
@@ -20,6 +22,10 @@ export function methodLibrarySnapshot(text: string | null): MethodLibrarySnapsho
     name: entry.name,
     provenance: entry.provenance,
     isDefault: entry.isDefault,
+    meta: {
+      summary: entry.meta?.summary ?? null,
+      whenToUse: entry.meta?.whenToUse ?? null,
+    },
     sections: { ...entry.sections },
     legacyText: entry.legacyText,
   }))
@@ -44,7 +50,14 @@ export function expectedMethodLibrarySnapshot(input: {
     if (parsed === undefined) return null
     const existingIndex = matches[0]
     const isDefault = input.action === 'save-and-set-default' || (existingIndex !== undefined && before[existingIndex]?.isDefault === true)
-    const nextEntry: MethodLibrarySnapshot[number] = { ...parsed, isDefault }
+    const nextEntry: MethodLibrarySnapshot[number] = {
+      ...parsed,
+      meta: {
+        summary: parsed.meta?.summary ?? null,
+        whenToUse: parsed.meta?.whenToUse ?? null,
+      },
+      isDefault,
+    }
     if (input.action === 'save-and-set-default') {
       for (let index = 0; index < before.length; index += 1) {
         const entry = before[index]

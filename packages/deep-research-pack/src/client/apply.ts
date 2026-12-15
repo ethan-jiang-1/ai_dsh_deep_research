@@ -26,6 +26,7 @@ import {
   METHOD_LIBRARY_TOOL_KEYS,
   RESEARCH_BRAND_MARK_SLOT, RESEARCH_BRAND_NAME_SLOT, RESEARCH_HERO_BRAND_MARK_SLOT, RESEARCH_START_DOCK_SLOT,
   METHOD_COACH_PORTAL, METHOD_COACH_PORTAL_ID, METHOD_COACH_CHAT,
+  RESEARCH_SHELL_OVERLAY_SLOT, RESEARCH_DEFAULTS_MODAL_ID,
   RESEARCH_DEFAULTS_SLOT, RESEARCH_DEFAULTS_BUTTON_ID,
   RESEARCH_HEADER_PILL_SLOT, RESEARCH_HEADER_PILL_ID,
   RESEARCH_TURN_TAIL_SLOT, RESEARCH_TURN_TAIL_ID,
@@ -34,7 +35,6 @@ import {
   RESEARCH_SESSION_ROW_LEADING_SLOT, RESEARCH_SESSION_ROW_LEADING_ID,
   RESEARCH_SESSION_ROW_HOVER_SLOT, RESEARCH_SESSION_ROW_HOVER_ID,
   RESEARCH_SESSION_MENU_ITEM_SLOT, RESEARCH_SESSION_MENU_OPEN_FINAL_ID,
-  RESEARCH_HERO_OPTIONS_SLOT, RESEARCH_HERO_OPTIONS_ID,
   RESEARCH_USER_TEXT_NODE_SLOT, RESEARCH_USER_TEXT_NODE_KEY,
 } from './contract/keys.ts'
 import { ResearchToolCard } from './research-status/ResearchToolCard.tsx'
@@ -52,7 +52,6 @@ import { ResearchEvidenceTab } from './research-evidence/ResearchEvidenceTab.tsx
 import { ResearchTabMenuItem } from './sidebar/ResearchTabMenuItem.tsx'
 import { ResearchSessionHover, ResearchSessionLeading, ResearchSessionOpenFinalMenuItem } from './sidebar/ResearchSessionRow.tsx'
 import { registerResearchSidebar } from './sidebar/research-sidebar-wiring.ts'
-import { HeroResearchOptions } from './start-and-chrome/HeroResearchOptions.tsx'
 import { registerPresetSurface } from './start-and-chrome/preset-surface.ts'
 import { registerResearchCommands } from './start-and-chrome/research-commands.ts'
 import { ResearchRefChip, registerResearchTriggers, researchReferenceRule } from './start-and-chrome/research-triggers.tsx'
@@ -61,7 +60,9 @@ import { createDirectoryBrowse } from './start-and-chrome/directory-browse-wirin
 import { StartCard, type StartCardInjected } from './start-and-chrome/StartCard.tsx'
 import { ResearchInboxCard, type ResearchInboxCardInjected } from './start-and-chrome/ResearchInboxCard.tsx'
 import { DefaultsButton, type DefaultsButtonInjected } from './defaults/DefaultsButton.tsx'
+import { DefaultsModal } from './defaults/DefaultsModal.tsx'
 import { DefaultsPanel } from './defaults/DefaultsPanel.tsx'
+import { createDefaultsModalStore } from './contract/defaults-contract.ts'
 import { createDefaultsStore } from './defaults/store.ts'
 import { watchMethodLibraryMutations } from './defaults/watch-method-mutations.ts'
 import {
@@ -99,7 +100,9 @@ import { createHubNavControl, createRightbarNav } from './contract/rightbar-nav.
 import { isFinalAddress } from '../lib/run/final-target.ts'
 import { interpretDefaultsCommandResult } from '../lib/events/research-references.ts'
 import { isEvidenceAddress } from '../lib/run/evidence-card.ts'
-import { foldLibrary } from '../lib/method-library/library-fold.ts'
+import { foldLibrary, summaryOfEntry } from '../lib/method-library/library-fold.ts'
+import { selectSessionResearchProjection } from '../lib/events/research-projection.ts'
+import { isDefaultsEditableBeforeCommit } from '../lib/workspace/research-defaults.ts'
 
 /**
  * Client plugin 装配体：全量以 `scoped.effect` 注册驾驶舱页签、槽位、工具卡与监听器。
@@ -297,6 +300,7 @@ export function applyClient(ctx: ClientContext, inject: readonly string[]): void
       chooseWorkspace,
       canLeaveActivePanel: () => canLeaveActivePanel(),
       finalAvailability,
+      onOpenAllArchives: () => { openHubTab('runs') },
       t,
     })
     const getSidebarWorkspacePath = (): string | null => sidebarWiring.selectedWorkspacePath.getSnapshot()
@@ -305,6 +309,24 @@ export function applyClient(ctx: ClientContext, inject: readonly string[]): void
     scoped.effect(() => installSessionNewOwnership(clientUiWorkspaceOf(scoped), () => {
       void startResearch(undefined, getSidebarWorkspacePath() ?? undefined)
     }), 'deep-research-pack: native session.new ownership')
+    const defaultsModal = createDefaultsModalStore()
+    scoped.effect(() => scoped.slots.inject(RESEARCH_SHELL_OVERLAY_SLOT, () => scoped.slots.register({
+      name: RESEARCH_SHELL_OVERLAY_SLOT,
+      id: RESEARCH_DEFAULTS_MODAL_ID,
+      order: 35,
+      locale: 'deepResearchPack',
+      inject: () => ({
+        modalStore: defaultsModal,
+        defaultsStore,
+        sessions: sessionsController.list,
+        onOpenMethodLibrary: (targetSessionId: SessionId) => {
+          const targetCwd = workspaceOf(targetSessionId)?.path ?? null
+          if (targetCwd !== null) sidebarWiring.setSelectedWorkspacePath(targetCwd)
+          openHubTab('methods')
+        },
+      }),
+    }, DefaultsModal)), 'deep-research-pack: kickoff defaults modal')
+
     // ── Composer / 首屏 / 左栏会话行槽位 ──
     scoped.effect(() => scoped.slots.inject(RESEARCH_DEFAULTS_SLOT, () => scoped.slots.register({
       name: RESEARCH_DEFAULTS_SLOT,
@@ -314,7 +336,8 @@ export function applyClient(ctx: ClientContext, inject: readonly string[]): void
       inject: (sessionId: SessionId): DefaultsButtonInjected => ({
         sessionId,
         store: defaultsStore,
-        openConfig: () => { openHubTab('methods') },
+        sessions: sessionsController.list,
+        openConfig: () => { defaultsModal.open(sessionId) },
       }),
     }, DefaultsButton)), 'deep-research-pack: project defaults button')
 
@@ -352,14 +375,6 @@ export function applyClient(ctx: ClientContext, inject: readonly string[]): void
         }
       },
     }, StartCard)), 'deep-research-pack: start card')
-
-    scoped.effect(() => scoped.slots.inject(RESEARCH_HERO_OPTIONS_SLOT, () => scoped.slots.register({
-      name: RESEARCH_HERO_OPTIONS_SLOT,
-      id: RESEARCH_HERO_OPTIONS_ID,
-      order: 10,
-      locale: 'deepResearchPack',
-      inject: () => ({ openHubTab }),
-    }, HeroResearchOptions)), 'deep-research-pack: hero quick options')
 
     scoped.effect(() => scoped.slots.inject(RESEARCH_SESSION_ROW_LEADING_SLOT, () => scoped.slots.register({
       name: RESEARCH_SESSION_ROW_LEADING_SLOT,
@@ -418,6 +433,7 @@ export function applyClient(ctx: ClientContext, inject: readonly string[]): void
             toggleFullscreen: toggleRightFullscreen,
             requestedView: requestedStatusView,
             defaultsStore,
+            openDefaults: (sid: SessionId) => { defaultsModal.open(sid) },
             finalAvailability,
             renderGraphTab,
           }),
@@ -486,8 +502,8 @@ export function applyClient(ctx: ClientContext, inject: readonly string[]): void
     const renderDefaultsPanel = ({ sessionId, t: slotT }: HubDefaultsSlotProps) =>
       createElement(DefaultsPanel, { sessionId, store: defaultsStore, t: slotT, layout: 'compact' })
 
-    const renderMethodLibrary = ({ sessionId, t: slotT, registerLeaveGuard }: HubMethodLibrarySlotProps) =>
-      createElement(MethodLibraryView, { sessionId, t: slotT, ...methodLibrary, registerLeaveGuard })
+    const renderMethodLibrary = ({ sessionId, t: slotT, registerLeaveGuard, onOpenLensesReference }: HubMethodLibrarySlotProps) =>
+      createElement(MethodLibraryView, { sessionId, t: slotT, ...methodLibrary, registerLeaveGuard, onOpenLensesReference })
 
     scoped.effect(() => scoped.slots.inject(RESEARCH_HUB_PANEL_SLOT, () => scoped.slots.register({
       name: RESEARCH_HUB_PANEL_SLOT,
@@ -514,7 +530,7 @@ export function applyClient(ctx: ClientContext, inject: readonly string[]): void
           openFinal(targetSessionId, path, targetSessionId)
         },
         backToChat: closePanelUnchecked,
-        startResearch: (prompt?: string) => { void startResearch(prompt) },
+        startResearch: (prompt?: string, preferredCwd?: string) => { void startResearch(prompt, preferredCwd) },
         chooseWorkspace,
         readStoredSessionId: () => readCurrentSessionId(localStorage.getItem(CURRENT_SESSION_KEY)),
         registerLeaveGuard: registerHubLeaveGuard,
@@ -567,6 +583,12 @@ export function applyClient(ctx: ClientContext, inject: readonly string[]): void
       t,
       defaultsStore,
       openHubTab,
+      openDefaults: (sessionId) => {
+        const snap = sessionsController.list.getSnapshot()
+        const projection = selectSessionResearchProjection(snap, sessionId)
+        if (isDefaultsEditableBeforeCommit(projection)) defaultsModal.open(sessionId)
+        else openHubTab('defaults')
+      },
       readLibrary: async (sessionId, signal) => {
         const res = await readLibrary(sessionId, 'method-library.md', signal)
         if (res.kind !== 'ok') return { state: res.kind }
@@ -574,7 +596,7 @@ export function applyClient(ctx: ClientContext, inject: readonly string[]): void
           state: 'ok',
           entries: foldLibrary(res.text).map(entry => ({
             name: entry.name,
-            summary: (entry.sections.source ?? entry.sections.report ?? entry.legacyText ?? '').slice(0, 80),
+            summary: summaryOfEntry(entry, 80) ?? '',
           })),
         }
       },

@@ -55,7 +55,7 @@ dsh --profile deep-research --from-default-profile web --dump-default-config
 
 不要在已存在的 profile 上执行它：它会替换依赖与用户 patch。下一步把当前本地 tarball 装进该 profile。
 
-**3. 怎么装（当前）。** 0.4.17 以本地 tarball 交付；npm/Plugins 页路径为 **staged**（尚未发布 npm）。
+**3. 怎么装（当前）。** 0.4.18 以本地 tarball 交付；npm/Plugins 页路径为 **staged**（尚未发布 npm）。
 把 tarball 装进 profile：
 
 ```sh
@@ -69,7 +69,7 @@ dsh plugin --profile deep-research add file:/path/to/dsh-deep-research-pack-<ver
 owner = 安装手册；本节只是包级摘要。
 
 **4. CLI 安装（包名形式，发布后；也用于 Web 自动化或离线）。** `dsh plugin --profile` 转发给 pnpm；
-0.4.17 当前安装走第 3 步的本地 tarball，下面的包名形式在 npm 发布后以及 Web 自动化/离线时使用。
+0.4.18 当前安装走第 3 步的本地 tarball，下面的包名形式在 npm 发布后以及 Web 自动化/离线时使用。
 npm/源码版 `dsh` 拒绝 `desktop` profile；Desktop 应用自有的载体可以管理它，但第三方说明应
 停留在显式的非 `desktop` profile 上：
 
@@ -110,10 +110,10 @@ dsh --profile deep-research --no-open --port 0
 `--dump-config` 必须显示上面列出的行 id，且 stderr 不得含有
 `patch: entry "…" not found`。真实启动必须打印一个 `dsh web:` token URL，且不含
 `did not activate` 或 `ERR_MODULE_NOT_FOUND`。在 UI 中，本包以“深度研究”出现并带图标；
-左侧会话列表自带 Host `researchRun` 投影状态标，空白首屏提供意图起题卡与 Hero 轻选配；
+左侧会话列表自带 Host `researchRun` 投影状态标，空白首屏提供意图起题卡与前协议期轻量开题默认弹窗；
 顶栏提供状态胶囊，右侧栏提供研究状态（阶段自适应焦点卡、可下钻质量雷达与内置推理脉络切换）、
 终稿（全屏三栏精读、150ms 悬停证据溯源、风险前置核查清单与版本切换）、证据卡阅读页签及研究引导页；输入框支持 `/lens`、
-`/method`、`/research-defaults`、`/hub` 与 `@` 证据/计划引用胶囊及快捷键；全局研究工作台提供全部研究智库与研究打法偏好。
+`/method`、`/research-defaults`、`/hub` 与 `@` 证据/计划引用胶囊及快捷键；全局「方法与档案」提供研究档案、方法库与开题默认三页签。
 
 ### 配置
 
@@ -126,8 +126,8 @@ dsh --profile deep-research --no-open --port 0
   的唯一字段，且立即生效。超时与其他字段需要 profile patch 或 `--patch`。
 - **工作区与上次会话**位于 `$DSH_HOME/deep-research/settings.json`，这是包自有的 home 文件，不是
   DSH 全局设置。解析顺序：`DEEP_RESEARCH_WORKSPACE` → 该文件 → 首屏选择器。
-- **项目研究默认**在 `<workspace>/research-defaults.json`，只影响下一场研究的 HITL1 推荐。入口 =
-  composer 的「研究默认」按钮（仅非自动或异常时显示）、全局工作台「研究打法与偏好」，或 `/research-defaults`。字段缺席 = 自动：由 Lead
+- **开题默认**在 `<workspace>/research-defaults.json`，只影响下一场研究的 HITL1 推荐。入口 =
+  composer 的「开题默认」按钮与轻量弹窗（仅协议未锁且非自动或异常时显示）、「方法与档案 → 开题默认」，或 `/research-defaults`。字段缺席 = 自动：由 Lead
   按题型判断；文件不写 `auto`。方法默认仍住 `method-library.md`。
 - **凭据**来自 DSH：Models 页、凭据服务、环境变量，或 `$DSH_HOME/.credentials.yaml`。本包从不打包
   或转发 key。搜索使用 `DEEPSEEK_API_KEY`；抓取回退解析同一个 ref，缺失时报告
@@ -136,7 +136,7 @@ dsh --profile deep-research --no-open --port 0
 
 ### 升级与回退
 
-0.4.17 升级用新版本的 tarball 重走第 3 步；npm 发布后也可用 Plugins 页更新或包名形式。
+0.4.18 升级用新版本的 tarball 重走第 3 步；npm 发布后也可用 Plugins 页更新或包名形式。
 然后在组合包成员关系变化时**重启该 profile**。仅配置的修改在启用 HMR
 时可以热重载。DSH 没有命令级回退：回退就是重装旧的确切版本，且旧包必须满足正在运行的 DSH 的
 `engines.dsh`。工作区数据不会回退。

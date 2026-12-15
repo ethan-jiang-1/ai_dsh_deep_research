@@ -798,7 +798,26 @@ test('BUG-722 registerResearchCommands：/research-defaults 感知写锁状态�
   assert.equal(lockedOpts.some(o => o.id.startsWith('depth:')), false, 'BUG-722：写锁态不得再列出点击必失败的 depth/output/source 写选项')
 
   await ui.onSelect({ id: 'action:open-config', label: '打开默认配置面板' }, { sessionId: S_LOCKED })
-  assert.deepEqual(openedTabs, ['methods'], '选择前往默认配置面板应直接打开 Hub methods 页签')
+  assert.deepEqual(openedTabs, ['defaults'], '缺省 openDefaults 时选择前往默认配置面板应直接打开 Hub defaults 页签，不再错跳 methods')
+
+  // 显式传 openDefaults 时，优先由 openDefaults 决策开题默认弹窗或 Hub defaults 页签
+  const routedDefaults: SessionId[] = []
+  openedTabs.length = 0
+  decorated.clear()
+  mod.registerResearchCommands(ctx, {
+    t: tZh,
+    defaultsStore: defaultsStoreStub(() => snap),
+    readLibrary: async () => ({ state: 'absent' }),
+    executeDefaultsCommand: async () => ({ ok: false, error: 'error unknown-keys rogueKey=unknown' }),
+    openHubTab: (tab) => { openedTabs.push(tab) },
+    openDefaults: (sid) => { routedDefaults.push(sid) },
+  })
+  await asPopupUi(decorated.get('research-defaults')).onSelect(
+    { id: 'action:open-config', label: '打开默认配置面板' },
+    { sessionId: S_LOCKED },
+  )
+  assert.deepEqual(routedDefaults, [S_LOCKED])
+  assert.deepEqual(openedTabs, [])
 
   await assert.rejects(
     async () => { await ui.onSelect({ id: 'depth:deep', label: '深度档' }, { sessionId: S_LOCKED }) },

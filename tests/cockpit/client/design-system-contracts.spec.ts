@@ -158,7 +158,6 @@ export function scanStylesheetContracts(relPath: string, cssText: string) {
 // 只降不升存量棘轮（精确计数字典：缩减后须同 diff 调低或归零；新增 = 红）。
 const CSS_LEGACY_RATCHET: Readonly<Record<string, { readonly hover: number; readonly border1px: number; readonly badRadius: number }>> = {
   'src/client/start-and-chrome/DirectoryBrowseDialog.module.css': { hover: 2, border1px: 0, badRadius: 0 },
-  'src/client/start-and-chrome/HeroResearchOptions.module.css': { hover: 1, border1px: 0, badRadius: 0 },
   'src/client/start-and-chrome/NonLeadHeaderBadge.module.css': { hover: 0, border1px: 0, badRadius: 1 },
   'src/client/research-final/ResearchFinalTab.module.css': { hover: 2, border1px: 0, badRadius: 0 },
   'src/client/research-status/ResearchGuideTab.module.css': { hover: 1, border1px: 0, badRadius: 0 },

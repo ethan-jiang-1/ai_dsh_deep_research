@@ -102,3 +102,31 @@ test('BUG-598 merge：lockName=true 时忽略 coach 草稿新名称并保持原�
   assert.equal(merged.coachFields.has('name'), false)
   assert.equal(merged.activeField, 'source')
 })
+
+test('V7 6 字段 method-draft：解析并合入 summary 与 whenToUse', () => {
+  const sixFieldDraft = [
+    '```method-draft',
+    '## 定价尽调（2026-12-15，对话）',
+    '- 一句话: 拆解多款 SaaS 公开报价与隐性附加费',
+    '- 何时用: 2+ 供应商定价选型；跳过宏观战略',
+    '- 找来源: 官方定价页与客户 SLA',
+    '- 怎么核实: 币种与档位齐平复算',
+    '- 报告怎么写: 第一屏定价对比表',
+    '- 不承诺: 不预测后续涨价',
+    '```',
+  ].join('\n')
+  const parsed = parseMethodDraft(sixFieldDraft)
+  assert.ok(parsed !== null)
+  assert.equal(parsed.meta?.summary, '拆解多款 SaaS 公开报价与隐性附加费')
+  assert.equal(parsed.meta?.whenToUse, '2+ 供应商定价选型；跳过宏观战略')
+  const merged = mergeCoachDraft({
+    name: '',
+    meta: { summary: null, whenToUse: null },
+    sections: { source: null, verify: null, report: null, limit: null },
+    manual: new Set<DraftField>(),
+    base: null,
+  }, parsed)
+  assert.equal(merged.meta.summary, '拆解多款 SaaS 公开报价与隐性附加费')
+  assert.equal(merged.meta.whenToUse, '2+ 供应商定价选型；跳过宏观战略')
+  assert.equal(merged.activeField, 'summary')
+})

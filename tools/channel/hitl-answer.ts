@@ -66,6 +66,7 @@ interface LocatorLike {
 
 /** 页面最小结构（真实 Playwright `Page` 满足；`evaluate` 的返回形状由调用点声明）。 */
 interface PageLike {
+  addInitScript(script: string): Promise<unknown>
   goto(url: string, options?: { waitUntil?: string }): Promise<unknown>
   waitForTimeout(ms: number): Promise<void>
   locator(selector: string): LocatorLike
@@ -281,6 +282,9 @@ const browser = await launchChromium<BrowserLike>(chromium)
 // catch 吞掉 → Submit 一直 disabled、答了 8 次全没提交。2600 覆盖至今见过的最长卡。
 try {
   const page = await browser.newPage({ viewport: { width: 1600, height: 2600 } })
+  // tsx/esbuild keepNames 兼容垫片：operateOnTargetCard 含内嵌 helper，tsx 转译会注入 `__name(...)`，
+  // 页面侧缺少该 helper 时首次 inspectUi('session') 会直接 ReferenceError 退出 1（同 BUG-727）。
+  await page.addInitScript('globalThis.__name = globalThis.__name || ((fn) => fn)')
   await page.goto(`http://127.0.0.1:${PORT}/?token=${TOKEN}`, { waitUntil: 'domcontentloaded' })
   await page.waitForTimeout(6000)
 

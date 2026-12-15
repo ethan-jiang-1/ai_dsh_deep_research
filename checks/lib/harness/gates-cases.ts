@@ -1557,6 +1557,11 @@ export const CASES = [
     const p = join(dir, 'packages/deep-research-pack/src/client/start-and-chrome/StartCard.module.css')
     writeFileSync(p, `${readFileSync(p, 'utf8')}\n.badVar { border-color: var(--dsh-border); }\n`)
   } },
+  // client-vocab：向客户端中文词典注入 V7 已退役禁用词 → 门禁必须报红。
+  { id: 'client-vocab-banned-zh', gate: 'client-vocab', mutate: (dir: string) => {
+    const p = join(dir, 'packages/deep-research-pack/src/client/locales/zh-cockpit.ts')
+    writeFileSync(p, readFileSync(p, 'utf8').replace("hubPanelLabel: '方法与档案'", "hubPanelLabel: '研究工作台'"))
+  } },
   // no-wide-suppress：注入文件级 oxlint 禁用块注释或 @ts-nocheck → 门禁必须点名报红。
   { id: 'no-wide-suppress-lint', gate: 'no-wide-suppress', mutate: (dir: string) => {
     const p = join(dir, 'packages/deep-research-pack/src/index.ts')
@@ -1664,5 +1669,9 @@ export const CONTROLS = [
     const registry = readJsonObject(registryPath)
     jsonArrayOf(registry, 'entries').push({ path: 'PROBE-ROOT.md', kind: 'file', role: 'probe', approved: '2026-12-10', note: noteRel })
     writeJsonObject(registryPath, registry)
+  } },
+  { id: 'client-vocab-comment-and-allowed', gate: 'client-vocab', mutate: (dir: string) => {
+    const p = join(dir, 'packages/deep-research-pack/src/client/locales/zh-cockpit.ts')
+    writeFileSync(p, `// 注释允许说明历史禁用词「研究工作台」曾被淘汰\n${readFileSync(p, 'utf8')}`)
   } },
 ]

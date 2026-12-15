@@ -4,14 +4,13 @@
 
 ## 活跃清单
 
-| 卡 | 状态 | 一句话 |
-|---|---|---|
-| [2026-12-15-v7-final-ux-architecture-closure.md](2026-12-15-v7-final-ux-architecture-closure.md) | 待落地 | Feature — V7 驾驶舱 UX、统一 6 字段方法 Meta/Top-3 推荐与状态容错收口（两对象 IA、去只读方法行与 `defaultsButtonState` 退役 `method`、协议快照隔离、M1–M13 断续容错、平铺 3 单职页签、锁定双语词表与 L0 禁词门禁） |
+（暂无活跃 issue）
 
 已结卡见 [_archived/settled_issues](../_archived/settled_issues/README.md)。
 
 ## 最近归档
 
+- 2026-12-15：[V7 驾驶舱交互架构、统一方法 Top-3 推荐与状态容错收口](../_archived/settled_issues/2026-12-15-v7-final-ux-architecture-closure.md)（Feature — 方法与档案三分页签、协议未锁弹窗与快照隔离、6 字段方法 Meta/Top-3、M1–M13 断续容错与 `client-vocab` 禁词门禁；去向 implemented — [V7 Note](../../notes/implemented/feature/2026-12-15-v7-final-ux-architecture-closure.md)）
 - 2026-12-13：[运行态极简定制闭环（Goal A）](../_archived/settled_issues/2026-12-13-runtime-customization-closure.md)（Feature — 同轮 `≤6` 行回读 + `method.kind=library`、Lead 独占安全窄写库工具 + 抗 `cd` 漂移 R1 守卫、`method-library.md` 读错显性告警与内置起步只改差异；去向 implemented — [Goal A Note](../../notes/implemented/feature/2026-12-13-runtime-customization-closure.md)）
 - 2026-12-13：[开发态研究思路显性化与大技能渐进披露（Goal B）](../_archived/settled_issues/2026-12-13-research-thinking-explicitness.md)（Task — 权威定制地图、`SKILL.md ≤ 8,192` + `references/` 双向接线、内置打法三方对钉与第 0 层实测；去向 implemented — [Goal B Note](../../notes/implemented/architecture/2026-12-13-research-thinking-explicitness.md)）
 - 2026-12-10：[V6.1 终稿文件面健壮化](../_archived/settled_issues/2026-12-10-v61-final-file-surfacing.md)（Feature — final/ 文件全集即事实，补 HTML 自动呈现 + 刷新两级；去向 implemented — [V6.1 Note](../../notes/implemented/feature/2026-12-10-v61-final-file-surfacing.md)）

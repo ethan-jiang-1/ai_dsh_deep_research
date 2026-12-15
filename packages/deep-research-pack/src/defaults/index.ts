@@ -9,9 +9,11 @@
  * method-library.md；方法默认仍归方法库（D25/D37）。命令是唯一写路径，结果 code-like。
  */
 import type { Context } from '@deepseek-ai/cordis'
+import { isSessionProtocolLocked } from '../lib/events/research-projection.ts'
+import { asRecord } from '../lib/shared/text-fold.ts'
 import { resolveAssemblyCaller } from '../host/assembly-preset.ts'
 import { formatDefaultsCommandLog, runDefaultsCommand, type CommandResultLike } from './command.ts'
-import { defaultsSectionFor } from './context.ts'
+import { defaultsSectionFor, methodIndexSectionFor } from './context.ts'
 
 /** Cordis 插件名。 */
 export const name = 'deep-research-defaults'
@@ -30,7 +32,8 @@ interface SystemPromptLike {
 
 interface AgentLike {
   readonly session?: {
-    readonly header?: { readonly cwd?: string }
+    readonly header?: { readonly cwd?: string; readonly createdAt?: unknown }
+    readonly snapshotEvents?: () => readonly unknown[]
   }
 }
 
@@ -48,6 +51,22 @@ interface CommandDefinitionLike {
 
 interface CommandsLike {
   register(definition: CommandDefinitionLike): (() => void) | void
+}
+
+function resolvePreCommitCwd(ctx: Context, context: unknown): string | null {
+  const caller = resolveAssemblyCaller(ctx, context)
+  if (caller.preset !== 'lead' || caller.isSubagent) return null
+  const agent = asRecord(asRecord(context)?.agent)
+  const session = asRecord(agent?.session)
+  const header = asRecord(session?.header)
+  const cwd = typeof header?.cwd === 'string' ? header.cwd : undefined
+  if (cwd === undefined || cwd.trim() === '') return null
+  const snapshotEvents = session?.snapshotEvents
+  if (typeof snapshotEvents === 'function') {
+    const events: unknown = Reflect.apply(snapshotEvents, session, [])
+    if (Array.isArray(events) && isSessionProtocolLocked(events, { createdAt: header?.createdAt, cwd })) return null
+  }
+  return cwd
 }
 
 /**
@@ -83,10 +102,8 @@ export function apply(ctx: Context): void {
         order: 206,
         interpolate: false,
         text: (context) => {
-          const caller = resolveAssemblyCaller(ctx, context)
-          if (caller.preset !== 'lead' || caller.isSubagent) return ''
-          const cwd = (context as { agent?: AgentLike }).agent?.session?.header?.cwd
-          if (cwd === undefined || cwd.trim() === '') return ''
+          const cwd = resolvePreCommitCwd(ctx, context)
+          if (cwd === null) return ''
           const section = defaultsSectionFor(cwd)
           if (section.readError !== undefined) warnOnce(section.readError, section.text !== '')
           return section.text
@@ -96,6 +113,23 @@ export function apply(ctx: Context): void {
         if (typeof dispose === 'function') dispose()
       }
     }, 'deep-research-defaults: research defaults context')
+    ctx.effect(() => {
+      const dispose = systemPrompt.context({
+        name: 'research:method-index',
+        order: 207,
+        interpolate: false,
+        text: (context) => {
+          const cwd = resolvePreCommitCwd(ctx, context)
+          if (cwd === null) return ''
+          const section = methodIndexSectionFor(cwd)
+          if (section.readError !== undefined) warnOnce(section.readError, section.text !== '')
+          return section.text
+        },
+      })
+      return () => {
+        if (typeof dispose === 'function') dispose()
+      }
+    }, 'deep-research-defaults: research method-index context')
   }
 
   // 可选命令面：headless/无 UI 组合没有 commands 服务时，只注入、不注册命令。

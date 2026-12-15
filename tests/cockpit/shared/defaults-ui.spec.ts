@@ -55,24 +55,67 @@ const button = (value: DefaultsSnapshot) => renderToStaticMarkup(createElement(D
   sessionId: S1, store: storeOf(value), openConfig: () => {}, t,
 })))
 
-test('按钮四态：纯自动静默隐身 / 方法 X / 已设 N 项 / 需检查', () => {
-  assert.equal(button(snapshot()), '', 'V5.5 零困惑原则：纯默认自动态不在输入框旁挂噪音胶囊')
+test('按钮三态与协议未锁门控（V7 M6/M13）：纯自动（含健康方法默认）隐身 / 3 轴直接摘要 / 需检查 / 锁后隐身', () => {
+  assert.equal(button(snapshot()), '', 'V5.5/V7 零困惑原则：纯默认自动态不在输入框旁挂噪音胶囊')
   assert.equal(button(snapshot({ phase: 'loading' })), '', '加载中无异常时不闪烁展示胶囊')
-  assert.match(button(snapshot({ methodDefault: '格局调研' })), /研究默认：方法 格局调研/)
-  const parsed = parseDefaults(JSON.stringify({ schema: 1, effort: 'deep', output: { shape: 'full_report' } }))
-  assert.match(button(snapshot({ value: parsed.value, revision: 1 })), /研究默认：已设 2 项/)
+  assert.equal(
+    button(snapshot({ methodDefault: '格局调研' })),
+    '',
+    'M13：健康〔默认偏好〕但 3 轴全自动时，不再点亮开题默认胶囊',
+  )
+  const parsed2 = parseDefaults(JSON.stringify({ schema: 1, effort: 'deep', output: { shape: 'full_report' } }))
+  assert.match(button(snapshot({ value: parsed2.value, revision: 1 })), /开题默认：深度档 · 完整报告/)
+  const parsed3 = parseDefaults(JSON.stringify({
+    schema: 1, effort: 'deep', output: { shape: 'full_report', audience: '决策层' }, source: { authority: 'primary' },
+  }))
+  assert.match(button(snapshot({ value: parsed3.value, revision: 1 })), /开题默认：深度档 · 完整报告 \+2/)
   const invalid = snapshot({ problems: [{ field: 'effort', code: 'invalid', detail: 'bad' }] })
-  assert.match(button(invalid), /研究默认：需检查/)
+  assert.match(button(invalid), /开题默认需检查/)
+  const conflict = snapshot({ methodConflict: true, methodRead: 'ok' })
+  assert.match(button(conflict), /开题默认需检查/)
+
+  // 协议已锁或 ask 挂起时返回 null
+  const seeded = snapshot({ value: parsed2.value, revision: 1 })
+  const sessionsWith = (phase: 'idle' | 'intake' | 'hitl_pending' | 'running' | 'delivered', slug: string | null) => ({
+    getSnapshot: () => ({
+      ids: [S1],
+      byId: {
+        [S1]: {
+          id: S1,
+          projectionValues: {
+            researchRun: { schemaVersion: 1 as const, slug, phase, hitlKind: null, deliveredPath: null, updatedAt: 1 },
+          },
+        },
+      },
+    }),
+    subscribe: () => () => {},
+  })
+  const buttonWith = (
+    value: DefaultsSnapshot,
+    sessions: ReturnType<typeof sessionsWith>,
+  ) => renderToStaticMarkup(createElement(DefaultsButton, stubAs<DefaultsButtonProps>({
+    sessionId: S1, store: storeOf(value), sessions, openConfig: () => {}, t,
+  })))
+  assert.match(buttonWith(seeded, sessionsWith('intake', null)), /开题默认：深度档 · 完整报告/)
+  assert.equal(buttonWith(seeded, sessionsWith('hitl_pending', null)), '', 'ask 挂起期退场交给 2A 右栏')
+  assert.equal(buttonWith(seeded, sessionsWith('running', 'topic-a')), '', '协议锁定推进期永久退场')
+  assert.equal(buttonWith(seeded, sessionsWith('delivered', 'topic-a')), '', '已交付阶段不得显示下一场默认胶囊')
 })
 
-test('面板渲染：自动态、方法/深度/输出/读者/来源/清除/自动说明都在', () => {
+test('面板渲染：自动态、引导条、深度/输出/读者/来源/清除/自动说明都在且无只读方法行', () => {
   const html = renderToStaticMarkup(createElement(DefaultsPanel, {
     sessionId: S1, store: storeOf(snapshot()), t,
   }))
-  for (const marker of ['项目默认', '方法', '自动（按题型推荐）', 'defaults-depth', 'defaults-output-shape', 'defaults-audience', 'defaults-source-official', 'defaults-authority', 'defaults-recency', '清除本项目默认', '自动 = 字段省略']) {
+  assert.equal(html.includes('data-testid="defaults-method"'), false, 'M13：不得再在开题默认保留只读方法行')
+  for (const marker of ['本项目开题默认', 'defaults-method-guidance', 'defaults-depth', 'defaults-output-shape', 'defaults-audience', 'defaults-source-official', 'defaults-authority', 'defaults-recency', '清除开题默认', '自动 = 字段省略']) {
     assert.ok(html.includes(marker), `面板缺 ${marker}`)
   }
   assert.match(html, /由 Lead 按题型判断/)
+  const conflictHtml = renderToStaticMarkup(createElement(DefaultsPanel, {
+    sessionId: S1, store: storeOf(snapshot({ methodConflict: true, methodRead: 'ok' })), onOpenMethodLibrary: () => {}, t,
+  }))
+  assert.match(conflictHtml, /data-testid="defaults-method-conflict"/)
+  assert.match(conflictHtml, /管理方法库/)
 })
 
 test('面板渲染：显式值进入控件（depth/shape/audience/families）', () => {
@@ -97,6 +140,6 @@ test('BUG-462 DefaultsButton：渲染按钮不带原生 title 属性（保留 ar
   const parsed = parseDefaults(JSON.stringify({ schema: 1, effort: 'deep' }))
   const html = button(snapshot({ value: parsed.value, methodDefault: '格局调研', revision: 1 }))
   assert.match(html, /data-testid="deep-research-defaults"/)
-  assert.match(html, /aria-label="[^"]+格局调研/)
+  assert.match(html, /aria-label="[^"]+深度档/)
   assert.doesNotMatch(html, /\stitle="/, 'DefaultsButton <button> 不得再带重复的原生 title 属性')
 })

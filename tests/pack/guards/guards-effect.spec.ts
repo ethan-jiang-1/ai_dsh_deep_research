@@ -16,6 +16,7 @@ import { createMessage, ToolCallId } from '../../../vendor/dsh/packages/llm/llm/
 import { apply, inject, name as guardsPluginName } from '../../../packages/deep-research-pack/src/guards/index.ts'
 import {
   extractApplyPatchTargets,
+  inspectWrittenArtifact,
   isCriticRestrictedTarget,
   isMethodEditorRestrictedTarget,
   isWorkspaceDefaultsTarget,
@@ -1494,4 +1495,25 @@ test('guards HMR dispose：插件 fiber 回收后 guard/post-execute/pre-step/to
   } finally {
     await h.ctx.fiber.dispose()
   }
+})
+
+test('V7 M11 guards/policy inspectWrittenArtifact：protocol.json 与 review/readiness.json 写后即时校验自修', () => {
+  const badProtocolJson = inspectWrittenArtifact('drt_demo/protocol.json', '{not json')
+  assert.match(badProtocolJson ?? '', /\[guard:protocol-schema\]/)
+
+  const badProtocolFields = inspectWrittenArtifact('drt_demo/protocol.json', JSON.stringify({ status: 'approved' }))
+  assert.match(badProtocolFields ?? '', /\[guard:protocol-schema\]/)
+
+  const goodProtocol = inspectWrittenArtifact('drt_demo/protocol.json', JSON.stringify({ schema: 1, version: 1, status: 'draft' }))
+  assert.equal(goodProtocol, null)
+
+  const badReadiness = inspectWrittenArtifact('drt_demo/review/readiness.json', JSON.stringify({ version: 1, readiness: 'PASS' }))
+  assert.match(badReadiness ?? '', /\[guard:readiness-schema\]/)
+
+  const goodReadiness = inspectWrittenArtifact('drt_demo/review/readiness.json', JSON.stringify({
+    version: 2,
+    readiness: 'PASS',
+    counts: { critical: 0, major: 0, minor: 0, unverified: 0, rechecked_urls: 0 },
+  }))
+  assert.equal(goodReadiness, null)
 })

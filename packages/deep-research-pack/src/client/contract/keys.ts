@@ -127,6 +127,8 @@ export const RESEARCH_HUB_MAIN_SLOT = 'main'
 export const RESEARCH_SHELL_OVERLAY_SLOT = 'shell.overlay'
 /** 包内目录浏览弹窗在覆盖层里的条目 id（`browse` 能力下选择工作区目录，BUG-644）。 */
 export const RESEARCH_DIRECTORY_BROWSE_ID = 'deep-research-directory-browse'
+/** 开题默认配置弹窗在覆盖层里的条目 id（M2 轻弹窗）。 */
+export const RESEARCH_DEFAULTS_MODAL_ID = 'deep-research-defaults-modal'
 export const RESEARCH_HUB_PANEL_SLOT = 'sidebar.panellist'
 export const RESEARCH_HUB_PANEL_ID = 'deep-research-hub'
 
@@ -142,9 +144,6 @@ export const RESEARCH_SESSION_ROW_HOVER_ID = 'deep-research-pack/session-row-hov
 export const RESEARCH_SESSION_MENU_ITEM_SLOT = 'sidebar.workspaces.session.menu.item'
 export const RESEARCH_SESSION_MENU_OPEN_FINAL_ID = 'deep-research-pack/session-open-final'
 
-/** 空白会话 Hero 控件行右侧快捷选配胶囊槽位。 */
-export const RESEARCH_HERO_OPTIONS_SLOT = 'conversation.hero.options'
-export const RESEARCH_HERO_OPTIONS_ID = 'deep-research-pack/hero-options'
 
 /** Composer `/` 研究命令名（装饰 Host `research-defaults` + 三个客户端研究指令）。 */
 export const RESEARCH_CMD_DEFAULTS = 'research-defaults'

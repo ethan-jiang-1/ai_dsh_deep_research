@@ -8,19 +8,16 @@ import type {} from '@deepseek-ai/dsh-client-ui-workspace/client'
 import type {} from '../../../packages/deep-research-pack/src/client/index.ts'
 import { loadRtl, makeTranslator } from '../client-dom-helpers.ts'
 import { zh, en } from '../../../packages/deep-research-pack/src/client/locales.ts'
-import type { HubTab } from '../../../packages/deep-research-pack/src/client/contract/hub-types.ts'
 import type { ResearchRunProjection } from '../../../packages/deep-research-pack/src/lib/events/research-projection.ts'
 import {
   ResearchSessionHover,
   ResearchSessionLeading,
   ResearchSessionOpenFinalMenuItem,
 } from '../../../packages/deep-research-pack/src/client/sidebar/ResearchSessionRow.tsx'
-import { HeroResearchOptions } from '../../../packages/deep-research-pack/src/client/start-and-chrome/HeroResearchOptions.tsx'
 
 type LeadingProps = Parameters<typeof ResearchSessionLeading>[0]
 type HoverProps = Parameters<typeof ResearchSessionHover>[0]
 type MenuItemProps = Parameters<typeof ResearchSessionOpenFinalMenuItem>[0]
-type HeroOptionsProps = Parameters<typeof HeroResearchOptions>[0]
 type TranslateFn = LeadingProps['t']
 type UseSessionsFn = LeadingProps['useSessions']
 type SessionListState = Parameters<Parameters<UseSessionsFn>[0]>[0]
@@ -141,27 +138,12 @@ test('ResearchSessionHover 与 ResearchSessionOpenFinalMenuItem：展示 slug/�
   }
 })
 
-test('HeroResearchOptions：单枚「自动托管 · 偏好」菜单收口，点击展开并直达方法 / 视角 / 归档', async () => {
-  const rtl = await loadRtl()
-  const opened: HubTab[] = []
-  try {
-    const { container } = rtl.render(createElement(HeroResearchOptions, stubAs<HeroOptionsProps>({
-      openHubTab: (tab) => { opened.push(tab) },
-      t: tZh,
-    })))
-    const trigger = container.querySelector('[data-testid="hero-opt-preferences"]')
-    assert.ok(trigger, '应渲染单枚克制偏好触发器')
-    assert.match(trigger.textContent ?? '', /自动托管 · 偏好/)
-
-    for (const label of ['研究方法', '分析视角', '方法与归档']) {
-      rtl.fireEvent.click(trigger)
-      const items = [...document.querySelectorAll('[role="menuitem"]')]
-      const target = items.find(node => (node.textContent ?? '').includes(label))
-      assert.ok(target, `偏好菜单应包含「${label}」`)
-      rtl.fireEvent.click(target)
-    }
-    assert.deepEqual(opened, ['methods', 'lenses', 'runs'])
-  } finally {
-    rtl.cleanup()
-  }
+test('V7 首屏减法：HeroResearchOptions 永久退役（不再注入 conversation.hero.options）', async () => {
+  const fsMod = await import('node:fs')
+  const pathMod = await import('node:path')
+  assert.equal(
+    fsMod.existsSync(pathMod.join(process.cwd(), 'packages/deep-research-pack/src/client/start-and-chrome/HeroResearchOptions.tsx')),
+    false,
+    'V7 规定空白首屏右上角干净，HeroResearchOptions 必须保持删除状态',
+  )
 })

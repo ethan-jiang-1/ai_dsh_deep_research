@@ -6,7 +6,7 @@ intent: V7 唯一权威架构规格（已定性）：确立两对象心智、统
 # V7 驾驶舱 UX、方法组织与三栏协同架构定稿
 
 > 所属课题：[preference-entry-and-hub（已定性）](README.md) ｜ 状态与容错底座：[2026-12-15-state-data-and-fault-tolerance.md](2026-12-15-state-data-and-fault-tolerance.md)
-> 交互规范原型：[prototype-v7.html](prototype-v7.html) ｜ 下游执行卡：[2026-12-15-v7-final-ux-architecture-closure.md](../../issues/2026-12-15-v7-final-ux-architecture-closure.md)（`待落地`）
+> 交互规范原型：[prototype-v7.html](prototype-v7.html) ｜ 下游执行卡：[2026-12-15-v7-final-ux-architecture-closure.md](../../settled_issues/2026-12-15-v7-final-ux-architecture-closure.md)（`已结`）
 
 ---
 
@@ -34,18 +34,18 @@ V7 从信息架构、方法组织与底层状态机三个维度一次收口研�
 
 | 旧入口 | `0.4.17` 代码动作 | 实际落点 | 结构问题 |
 |---|---|---|---|
-| 首屏右上 `自动托管 · 偏好 › 研究方法` | `openHubTab('methods')`（[HeroResearchOptions.tsx](../../../packages/deep-research-pack/src/client/start-and-chrome/HeroResearchOptions.tsx)） | 整页切入「研究工作台 › 研究打法与偏好」 | 用户带着问题来却在起跑线被要求懂「方法/偏好」，点击后首先见到「项目默认」+「方法库」+「8 视角抽屉」 |
-| 首屏右上 `自动托管 · 偏好 › 分析视角` | `openHubTab('lenses')`（仅置 `lensesOpen=true`） | 同一页签，抽屉在最底且不滚动定位（[ResearchHubPanel.tsx](../../../packages/deep-research-pack/src/client/research-hub/ResearchHubPanel.tsx)） | 不可编辑的引擎内部视角被包装成首屏独立选项，且跳过去看不见 |
+| 首屏右上 `自动托管 · 偏好 › 研究方法` | `openHubTab('methods')`（原 `HeroResearchOptions.tsx`） | 整页切入「研究工作台 › 研究打法与偏好」 | 用户带着问题来却在起跑线被要求懂「方法/偏好」，点击后首先见到「项目默认」+「方法库」+「8 视角抽屉」 |
+| 首屏右上 `自动托管 · 偏好 › 分析视角` | `openHubTab('lenses')`（仅置 `lensesOpen=true`） | 同一页签，抽屉在最底且不滚动定位（[ResearchHubPanel.tsx](../../../../packages/deep-research-pack/src/client/research-hub/ResearchHubPanel.tsx)） | 不可编辑的引擎内部视角被包装成首屏独立选项，且跳过去看不见 |
 | 首屏右上 `自动托管 · 偏好 › 方法与归档` | `openHubTab('runs')` | 整页切入「研究工作台 › 全部研究智库」 | 标题叫方法与归档，点进去却只有档案没有方法 |
-| 输入框左 `研究默认：已设 N 项` 胶囊 | `openConfig: () => openHubTab('methods')`（[apply.ts](../../../packages/deep-research-pack/src/client/apply.ts)） | 整页替换对话进入「研究打法与偏好」 | 把轻量状态当整页路由器，改一个默认深度要离开对话、再点返回；且运行中会话仍挂着该胶囊，造成「改这次还是改下次」歧义 |
-| `/research-defaults` `action:open-config` | `openHubTab('methods')`（[research-commands.ts](../../../packages/deep-research-pack/src/client/start-and-chrome/research-commands.ts)） | 跳进「研究打法与偏好」 | 配置命令异常恢复仍跳进混合大页且找不到默认行头 |
-| `StartCard` 历史提示 / 右栏菜单 / `Primary+Shift+D` | 调用 `openHub()` / `openHubTab('runs')`（[StartCard.tsx](../../../packages/deep-research-pack/src/client/start-and-chrome/StartCard.tsx)、[ResearchTabMenuItem.tsx](../../../packages/deep-research-pack/src/client/sidebar/ResearchTabMenuItem.tsx)、[research-shortcuts.ts](../../../packages/deep-research-pack/src/client/start-and-chrome/research-shortcuts.ts)） | 打开 `研究工作台 › 全部研究智库` | 入口、菜单与快捷键文案残留旧命名，与左栏新模型未对齐 |
-| 左栏 `方法与归档`（`sidebar.panellist`） | `selectPanel`（[ResearchSidebarShell.tsx](../../../packages/deep-research-pack/src/client/sidebar/ResearchSidebarShell.tsx) L394–L439） | 位于顶部「新研究」正下方，默认进档案页签 | 把报告归档与方法默认混合命名，而左栏「研究报告」分组旁反而缺少直达全量档案的出口 |
-| `DefaultsPanel` 第一行「方法」 | 只读文案 + `去方法库修改 ›`（[DefaultsPanel.tsx](../../../packages/deep-research-pack/src/client/defaults/DefaultsPanel.tsx)） | 在默认表单顶部强制显示只读方法行 | 「方法」不能在这里改却占据首行，被迫让用户再跨页去找 `〔默认偏好〕` |
+| 输入框左 `研究默认：已设 N 项` 胶囊 | `openConfig: () => openHubTab('methods')`（[apply.ts](../../../../packages/deep-research-pack/src/client/apply.ts)） | 整页替换对话进入「研究打法与偏好」 | 把轻量状态当整页路由器，改一个默认深度要离开对话、再点返回；且运行中会话仍挂着该胶囊，造成「改这次还是改下次」歧义 |
+| `/research-defaults` `action:open-config` | `openHubTab('methods')`（[research-commands.ts](../../../../packages/deep-research-pack/src/client/start-and-chrome/research-commands.ts)） | 跳进「研究打法与偏好」 | 配置命令异常恢复仍跳进混合大页且找不到默认行头 |
+| `StartCard` 历史提示 / 右栏菜单 / `Primary+Shift+D` | 调用 `openHub()` / `openHubTab('runs')`（[StartCard.tsx](../../../../packages/deep-research-pack/src/client/start-and-chrome/StartCard.tsx)、[ResearchTabMenuItem.tsx](../../../../packages/deep-research-pack/src/client/sidebar/ResearchTabMenuItem.tsx)、[research-shortcuts.ts](../../../../packages/deep-research-pack/src/client/start-and-chrome/research-shortcuts.ts)） | 打开 `研究工作台 › 全部研究智库` | 入口、菜单与快捷键文案残留旧命名，与左栏新模型未对齐 |
+| 左栏 `方法与归档`（`sidebar.panellist`） | `selectPanel`（[ResearchSidebarShell.tsx](../../../../packages/deep-research-pack/src/client/sidebar/ResearchSidebarShell.tsx) L394–L439） | 位于顶部「新研究」正下方，默认进档案页签 | 把报告归档与方法默认混合命名，而左栏「研究报告」分组旁反而缺少直达全量档案的出口 |
+| `DefaultsPanel` 第一行「方法」 | 只读文案 + `去方法库修改 ›`（[DefaultsPanel.tsx](../../../../packages/deep-research-pack/src/client/defaults/DefaultsPanel.tsx)） | 在默认表单顶部强制显示只读方法行 | 「方法」不能在这里改却占据首行，被迫让用户再跨页去找 `〔默认偏好〕` |
 
 2. **一物多名的词表漂移（`0.4.17` 实查）**：
    - 下一场基线：同时被称为 `研究默认`、`项目默认`、`默认偏好`、`自动托管 · 偏好`；
-   - 方法资产：同时被称为 `研究方法`、`研究打法与偏好`、`方法库`、`内置打法`（[zh-cockpit.ts](../../../packages/deep-research-pack/src/client/locales/zh-cockpit.ts) `/method` 仍写 `内置打法`）；
+   - 方法资产：同时被称为 `研究方法`、`研究打法与偏好`、`方法库`、`内置打法`（[zh-cockpit.ts](../../../../packages/deep-research-pack/src/client/locales/zh-cockpit.ts) `/method` 仍写 `内置打法`）；
    - 证据面：同时被称为 `分析视角`、`研究透镜`、`透镜`（`zh-cockpit.ts` `/lens`、`LensesView.tsx`、`QualityRadar` 仍写 `透镜`）；
    - 档案与工作台：同时被称为 `方法与归档`、`研究工作台`、`全部研究智库`、`研究档案`、`研究报告`。
 
@@ -54,7 +54,7 @@ V7 从信息架构、方法组织与底层状态机三个维度一次收口研�
 | # | 根因 | `0.4.17` 代码表征 | V7 根治手段 |
 |---|---|---|---|
 | 1 | **康威定律泄漏** | 3 份内部载体（`research-defaults.json`、`method-library.md`、`content/lenses/`）直接映射为顶层 UI 入口；`DefaultsPanel` 保留只读「方法」行；不可编辑的 8 视角占一级门面 | 顶层对象封顶 ≤ 2（`我的研究` / `方法与档案`）；`分析视角` 永久退居次级参考；从 `开题默认` 直接移除只读方法行 |
-| 2 | **内置与自建方法不同构** | 内置 5 条在 [config-tables.ts](../../../packages/deep-research-pack/src/lib/shared/config-tables.ts) 与 `question-patterns` 中有适用条件，而自建 `method-library.md` 在 [library-fold.ts](../../../packages/deep-research-pack/src/lib/method-library/library-fold.ts) 只有 4 字段执行体 + 全局布尔 `〔默认偏好〕`，规模增至 10–30 条后既无法按题推荐 Top-3 又易上下文膨胀 | 统一为「2 字段路由头 + 4 字段执行体」Meta Format + Tier 1 轻索引 + HITL1 Q1 按题召回 Top-3 + Tier 2 按需精读 |
+| 2 | **内置与自建方法不同构** | 内置 5 条在 [config-tables.ts](../../../../packages/deep-research-pack/src/lib/shared/config-tables.ts) 与 `question-patterns` 中有适用条件，而自建 `method-library.md` 在 [library-fold.ts](../../../../packages/deep-research-pack/src/lib/method-library/library-fold.ts) 只有 4 字段执行体 + 全局布尔 `〔默认偏好〕`，规模增至 10–30 条后既无法按题推荐 Top-3 又易上下文膨胀 | 统一为「2 字段路由头 + 4 字段执行体」Meta Format + Tier 1 轻索引 + HITL1 Q1 按题召回 Top-3 + Tier 2 按需精读 |
 | 3 | **单栏聊天心智忽略 DSH 三栏约束** | 未把 `QuestionComposer` `overlay: true` 隐藏 `InputBar`（无 `/` 弹窗、无通用子槽）与右栏自动展开纳入首要约束，极易在原型里画出真 DSH 做不到的卡片按钮或全屏重弹窗 | 在架构规则层固化 DSH 0.2.2 三栏真实边界：左栏守原生问卡，右栏自动展开承接 2A/2B 扩展信息 |
 | 4 | **一维快乐路径状态假设** | 界面只认 `blank` 与 `focusPhase === 'running'`，导致 2B 计划卡误入 `hitl_other`、Stop/8 连败熔断后假绿灯 30 分钟、动态默认在压缩后串扰已锁旧场、半截 `orphan` 无续跑入口 | 建立 `Stage × Liveness × Health` 三维正交状态模型（[底座设计 §3](2026-12-15-state-data-and-fault-tolerance.md)）与协议提交快照隔离 |
 | 5 | **无词表与概念门禁** | 同义旧词持续残留在 `/method` `/lens` `/hub` 描述、草稿模板与中英字典中 | 建立锁定双语词表与 L0 用户面禁词门禁，彻底阻断回流 |
@@ -85,7 +85,7 @@ V7 从信息架构、方法组织与底层状态机三个维度一次收口研�
 
 ### 2.2 空白首屏与协议未锁期的轻量闭环（M2 / M4 / M6）
 
-1. **永久移除 `HeroResearchOptions`**：注销并删除 `conversation.hero.options` 槽位插件（[apply.ts](../../../packages/deep-research-pack/src/client/apply.ts)）；空白首屏右上角完全干净，只保留工作区选择器与直接提问流。
+1. **永久移除 `HeroResearchOptions`**：注销并删除 `conversation.hero.options` 槽位插件（[apply.ts](../../../../packages/deep-research-pack/src/client/apply.ts)）；空白首屏右上角完全干净，只保留工作区选择器与直接提问流。
 2. **协议未锁前 `DefaultsButton` 条件门控（`writeSlug === null && !hitl.pending`）**：
    - 在空白首屏（`S0`）以及“首问发出后因断网/Stop/Key 错尚未建成 `drt_*` 且无挂起问卡”的期间，只要输入栏处于活跃可见状态，`DefaultsButton` 遵循三态可见规则：
      - **纯自动且无异常（90% 场景）**：返回 `null`，彻底隐身，起跑线上零配置噪音；
@@ -96,8 +96,8 @@ V7 从信息架构、方法组织与底层状态机三个维度一次收口研�
    - 点击首屏 `DefaultsButton`、HITL1 2A 右栏 `修改下场默认 / 就地检查` 按钮、或 `/research-defaults` 异常恢复项 `action:open-config`，统一打开挂载在 `shell.overlay` 的原生 `DefaultsModal`（通过 `contract/` 轻量状态触发，严格遵守 `client-domain-graph` 零兄弟域直调），底层与 `方法与档案 › 开题默认` 共用同一份 `DefaultsPanel` + `DefaultsStore`。
    - **D7 作用域防串台规则**：`DefaultsModal` 绑定当前会话 `sessionId` 所属工作区；弹窗内的 `管理方法库 ›` 链接跳转至 `方法与档案 › 方法库` 前，必须先同步将 `selectedWorkspacePath` 对齐为当前会话工作区。
 4. **修补 Host 与 2A 异常静默漏洞（M2）**：
-   - 修复 [defaults/context.ts](../../../packages/deep-research-pack/src/defaults/context.ts)：遇到 `fatal` 损坏、`libraryReadError` 或 `parsed.warnings`（未知字段锁定写入）时，绝不返回空串 `''`，而是注入 1 行可读诊断提示给 Lead；
-   - 修复 2A [InheritedBaselineCard.tsx](../../../packages/deep-research-pack/src/client/research-status/InheritedBaselineCard.tsx)：当配置处于 `invalid` / 读取异常 / 多默认冲突态时，在自动展开的右栏渲染显性告警卡与就地拉起 `DefaultsModal` 的修复按钮。
+   - 修复 [defaults/context.ts](../../../../packages/deep-research-pack/src/defaults/context.ts)：遇到 `fatal` 损坏、`libraryReadError` 或 `parsed.warnings`（未知字段锁定写入）时，绝不返回空串 `''`，而是注入 1 行可读诊断提示给 Lead；
+   - 修复 2A [InheritedBaselineCard.tsx](../../../../packages/deep-research-pack/src/client/research-status/InheritedBaselineCard.tsx)：当配置处于 `invalid` / 读取异常 / 多默认冲突态时，在自动展开的右栏渲染显性告警卡与就地拉起 `DefaultsModal` 的修复按钮。
 
 ### 2.3 DSH 0.2.2 `QuestionComposer` × 自动展开右栏真实分工（M1 / M3 / M7 / M8）
 
@@ -139,11 +139,11 @@ V7 从信息架构、方法组织与底层状态机三个维度一次收口研�
 ```
 
 - **代码契约劈分（零破坏保护 `protocol.json` 与 `protocol-audit`）**：
-  - 在 [library-fold.ts](../../../packages/deep-research-pack/src/lib/method-library/library-fold.ts) 中，`LibraryEntry.sections` **继续保持为纯 4 字段执行体**（`source` / `verify` / `report` / `limit`），从而确保 `protocol.json`（`method.fields`）与 [protocol-audit-core.ts](../../../checks/lib/gates/protocol-audit-core.ts) 的 `library_fields_sha256` 校验保持 100% 不变；
+  - 在 [library-fold.ts](../../../../packages/deep-research-pack/src/lib/method-library/library-fold.ts) 中，`LibraryEntry.sections` **继续保持为纯 4 字段执行体**（`source` / `verify` / `report` / `limit`），从而确保 `protocol.json`（`method.fields`）与 [protocol-audit-core.ts](../../../../checks/lib/gates/protocol-audit-core.ts) 的 `library_fields_sha256` 校验保持 100% 不变；
   - 新增 `LibraryEntry.meta: { readonly summary: string | null; readonly whenToUse: string | null }` 承载 2 字段路由头（`- 一句话:` 限 `≤ 36` 字定位用途；`- 何时用:` 声明触发条件与排除边界）；
   - **100% 向后兼容存量 4 字段老条目**：老条目缺省 `- 一句话:` 时 `summary` 回退既有 `summaryOfEntry(entry)`，缺省 `- 何时用:` 时 `whenToUse` 为 `null`（标注缺失路由头但仍合法、可按名/关键词召回、不触发损坏报错）。
 - **双路径写库与 Method Editor 同步演进**：
-  - Host `lead_method_library_save` 与 `method_library_upsert`（[method-library-tool.ts](../../../packages/deep-research-pack/src/method-library-tool.ts)）、`method-draft.ts` 解析/渲染、方法库两列 UI（`MethodLibraryView.tsx` / `useDraftState.ts` / `views.tsx` / `coach-prompts.ts`）以及 `presets/method-editor/skills/method-interview/SKILL.md`、`method-from-run/SKILL.md` 同步支持「2 字段路由头 + 4 字段执行体」生成与编辑（`MethodLibraryToolCard` 详情页在 4 字段方格上方独立展示 `Tier 1 · 开题路由头` 卡片）。
+  - Host `lead_method_library_save` 与 `method_library_upsert`（[method-library-tool.ts](../../../../packages/deep-research-pack/src/method-library-tool.ts)）、`method-draft.ts` 解析/渲染、方法库两列 UI（`MethodLibraryView.tsx` / `useDraftState.ts` / `views.tsx` / `coach-prompts.ts`）以及 `presets/method-editor/skills/method-interview/SKILL.md`、`method-from-run/SKILL.md` 同步支持「2 字段路由头 + 4 字段执行体」生成与编辑（`MethodLibraryToolCard` 详情页在 4 字段方格上方独立展示 `Tier 1 · 开题路由头` 卡片）。
 
 ### 3.3 两级渐进披露、Top-3 召回与移除 `开题默认` 只读方法行
 
@@ -153,13 +153,13 @@ V7 从信息架构、方法组织与底层状态机三个维度一次收口研�
    - 将「5 条内置方法 + 工作区 `method-library.md` 自建方法」合并折算为紧凑统一索引，每条只含 `{ name, kind, summary, whenToUse, isDefault }`；按 30 条估算总长仅约 1,200–1,500 字（`< 1,000 tokens`），开题阶段全量可见、绝不漏条。
 2. **HITL1 Q1 动态召回 Top-3（内置与自建同台竞争）**：
    - Lead 收到用户问题后，结合 `question-patterns` 判型对照统一索引的 `whenToUse`，只挑选最匹配的 **Top-3** 放入 HITL1 Q1 `QuestionComposer` 选项（每条直接带 `一句定位` 与来源标识 `同题默认偏好 / 本工作区 / 内置通用`）；
-   - 用户直接点选或补充；若在底部纯文本栏点名 Top-3 之外的库条目或自定新规则，Lead 按 [method-library-guide.md](../../../packages/deep-research-pack/presets/lead/skills/research-brief/references/method-library-guide.md) 诚实复核或提示库中差异，绝不假装命中。
+   - 用户直接点选或补充；若在底部纯文本栏点名 Top-3 之外的库条目或自定新规则，Lead 按 [method-library-guide.md](../../../../packages/deep-research-pack/presets/lead/skills/research-brief/references/method-library-guide.md) 诚实复核或提示库中差异，绝不假装命中。
 3. **Tier 2 · 拍板后按需读体**：
    - Q1 确认选定方法后，Lead 再按需精读该条目的 4 字段执行体写入 `protocol.json`（`method.fields`）与 `question.md §研究方法`，随后锁定协议并派工。
 4. **`〔默认偏好〕` 收紧与移除只读「方法」行**：
    - **`〔默认偏好〕` 降为同题排序加权**：仅当某条工作区自建方法命中当前题型且适配度相当时，凭借 `〔默认偏好〕` 优先排到 Top-3 第 1 位（UI 标签 `同题默认偏好`）；题型不匹配时绝不跨题硬塞；
    - **`开题默认`（`DefaultsPanel` / `DefaultsModal`）彻底移除只读「方法」行**：表单专注 3 条真正跨题型正交基线（`深度 / 输出形态与读者 / 信源范围`），顶部给温和引导条：`研究方法按每次问题从统一方法库自动推荐 Top-3 · 管理方法库 ›`；
-   - **`defaultsButtonState` 退役 `kind: 'method'`**：[research-defaults.ts](../../../packages/deep-research-pack/src/lib/workspace/research-defaults.ts) 中，健康的 `〔默认偏好〕` 不再在 3 轴全为 `auto` 时点亮 `开题默认` 胶囊；但 `method-library.md` 的读取错误与多 `〔默认偏好〕` 冲突仍进入 `problems` 并点亮 `kind: 'invalid'`（`开题默认需检查`）告警；
+   - **`defaultsButtonState` 退役 `kind: 'method'`**：[research-defaults.ts](../../../../packages/deep-research-pack/src/lib/workspace/research-defaults.ts) 中，健康的 `〔默认偏好〕` 不再在 3 轴全为 `auto` 时点亮 `开题默认` 胶囊；但 `method-library.md` 的读取错误与多 `〔默认偏好〕` 冲突仍进入 `problems` 并点亮 `kind: 'invalid'`（`开题默认需检查`）告警；
    - **2A 右栏 `InheritedBaselineCard` 克制计数**：只显示 `统一方法索引：已就绪（共 N 条 · 已按本题在左卡推荐前 3 项）`，不尝试在 30 条规模下穷举长名单。
 
 ---
@@ -172,15 +172,15 @@ V7 从信息架构、方法组织与底层状态机三个维度一次收口研�
 |---|---|---|---|
 | **M1** | DSH 三栏 HITL1 | 不可在通用 `QuestionComposer` 画卡内注入按钮或假设 `InputBar`/`/` 在场（`ui-user-questions` `overlay: true`，`vendor/dsh/packages/client/ui-user-questions/src/client/QuestionComposer.tsx`） | 左栏守原生 Q1–Q3（Q1 呈 Top-3 方法）+ ≤200 字计划瘦卡 + 一轮制纯文本修订；右栏 2A/2B 承接基线、索引条数与视角解释；`/method` `/lens` 归位发题前 `+` 菜单 |
 | **M2** | 默认显性 + `fail-loud` | `defaults/context.ts` `fatal` 且无库默认时返 `''`；`InheritedBaselineCard` 异常返 `null`；缺无噪声的轻编辑入口 | `DefaultsButton` 仅协议未锁且非 `hitl.pending` 时条件显性（摘要或 `开题默认需检查`）→ 拉起 `shell.overlay` `DefaultsModal`；修复 `defaults/context.ts` 与 2A 右栏异常告警 |
-| **M3** | 两对象 IA 与单职页签 | 首屏三项目混合菜单、混合大页（默认+方法+页底视角抽屉）、左栏报告缺全量直达链（[ResearchSidebarShell.tsx](../../../packages/deep-research-pack/src/client/sidebar/ResearchSidebarShell.tsx)） | 删 `HeroResearchOptions`；左栏顶部保留 `sidebar.panellist`「方法与档案」→ 平铺 3 单职 `SegmentedTabs`（`研究档案 \| 方法库 \| 开题默认`）；左栏「研究报告」旁补 `全部档案 ›`；8 视角退为方法库次级弹窗 |
-| **M4** | 多工作区防串台（D7） | [ResearchHubPanel.tsx](../../../packages/deep-research-pack/src/client/research-hub/ResearchHubPanel.tsx) 依赖 `selectedWorkspacePath` 与 `activeSessionId`，对话与管理工作区可不一致 | `DefaultsModal` 严格绑定当前 `sessionId` 工作区；从弹窗跳 `方法库` 前强制对齐 `selectedWorkspacePath`；Hub 页头常驻工作区路径、切换与 `← 返回对话` |
+| **M3** | 两对象 IA 与单职页签 | 首屏三项目混合菜单、混合大页（默认+方法+页底视角抽屉）、左栏报告缺全量直达链（[ResearchSidebarShell.tsx](../../../../packages/deep-research-pack/src/client/sidebar/ResearchSidebarShell.tsx)） | 删 `HeroResearchOptions`；左栏顶部保留 `sidebar.panellist`「方法与档案」→ 平铺 3 单职 `SegmentedTabs`（`研究档案 \| 方法库 \| 开题默认`）；左栏「研究报告」旁补 `全部档案 ›`；8 视角退为方法库次级弹窗 |
+| **M4** | 多工作区防串台（D7） | [ResearchHubPanel.tsx](../../../../packages/deep-research-pack/src/client/research-hub/ResearchHubPanel.tsx) 依赖 `selectedWorkspacePath` 与 `activeSessionId`，对话与管理工作区可不一致 | `DefaultsModal` 严格绑定当前 `sessionId` 工作区；从弹窗跳 `方法库` 前强制对齐 `selectedWorkspacePath`；Hub 页头常驻工作区路径、切换与 `← 返回对话` |
 | **M5** | 入口路由、词表与 L0 门禁 | `/research-defaults` `action:open-config` 仍调 `openHubTab('methods')`；`StartCard` / `ResearchTabMenuItem` / `research-shortcuts` / `zh-cockpit.ts` / `en-cockpit.ts` 残留旧词 | 修正 4 处漏盘调用路由；全量清扫双语词表；新增 L0 用户面禁词门禁（先红后绿）防回归；同步 19 处测试/合同锚点 |
 | **M6** | 协议快照隔离 | `defaults/index.ts` 每回合按 `cwd` 动态读盘重注 `research:defaults`，运行中（尤其 0.6 压缩后）修改下场默认会串扰旧场 | 以协议提交点切分：未锁前 `DefaultsButton`（非挂起期）与 Host 注入生效；协议锁定后（`writeSlug !== null` 离开 `intake/hitl1`）客户端隐身且 Host 停注动态默认 |
-| **M7** | 2B 归属与即时补扫 | [hitl-fold.ts](../../../packages/deep-research-pack/src/lib/events/hitl-fold.ts) 与 [research-projection.ts](../../../packages/deep-research-pack/src/lib/events/research-projection.ts) 把 2B 计划卡误判 `hitl_other`；[useStatusFeed.ts](../../../packages/deep-research-pack/src/client/research-status/useStatusFeed.ts) 最长干等 30s 扫出 `protocol.json` | 约定结构化 `id: "hitl1_plan"`（兼容文案识别）归入 `'hitl1'`；`hitl.pending` 翻转或控制文件写 `tool/result` 完成时立即防抖补扫 |
-| **M8** | 2B 视角安全折算 | [protocol.json](../../../packages/deep-research-pack/content/templates/run/protocol.json) 无 `lenses` 字段；视角实际在 `topics.md` / `question.md` | 新增纯折算 `resolveRunLenses`（优先 `topics.md`，回退 `question.md`，`unreadable` 显性报障），驱动 2B `ProtocolCard` 表面展示与就地解释 |
-| **M9** | 停机/熔断熄灭假绿灯 | [ResearchStatusTab.tsx](../../../packages/deep-research-pack/src/client/research-status/ResearchStatusTab.tsx) `activityRunning` 未检查 `useSessionStatus` 运行布尔；[health.ts](../../../packages/deep-research-pack/src/lib/run/health.ts) 正常 `turn/end` 擦除 `TOOL_FAILURE_CIRCUIT_OPEN` | `activityRunning` 硬绑定 `sessionRunning \|\| activeMembers.length > 0`；停机立即切「已暂停/工具熔断」自救卡 + 一键预填续接/解锁；`health.ts` 保留熔断记忆 |
-| **M10** | 孤儿半截档案跨会话续跑 | [RunsView.tsx](../../../packages/deep-research-pack/src/client/research-hub/RunsView.tsx) 对 `orphan + in_progress` 只给「复制路径」；[binding-trust.ts](../../../packages/deep-research-pack/src/lib/run/binding-trust.ts) 挂起期无差别抑制 `read` 绑定 | `RunsView` 为未完结孤儿档案提供 **`在新会话中续跑 →`**（预填不代发）；`bindingTrust` 仅在 `kickoffSeen === true` 时抑制挂起期 `read` 绑定 |
-| **M11** | 控制工件写后自修 | [guards/policy.ts](../../../packages/deep-research-pack/src/guards/policy.ts) `inspectWrittenArtifact` 漏检 `protocol.json` 与 `review/readiness.json` | 复用同源 `decodeProtocol` 与 `parseReadinessDeclaration`，写坏控制 JSON 当步触发 `additionalContexts` 模型自修 |
+| **M7** | 2B 归属与即时补扫 | [hitl-fold.ts](../../../../packages/deep-research-pack/src/lib/events/hitl-fold.ts) 与 [research-projection.ts](../../../../packages/deep-research-pack/src/lib/events/research-projection.ts) 把 2B 计划卡误判 `hitl_other`；[useStatusFeed.ts](../../../../packages/deep-research-pack/src/client/research-status/useStatusFeed.ts) 最长干等 30s 扫出 `protocol.json` | 约定结构化 `id: "hitl1_plan"`（兼容文案识别）归入 `'hitl1'`；`hitl.pending` 翻转或控制文件写 `tool/result` 完成时立即防抖补扫 |
+| **M8** | 2B 视角安全折算 | [protocol.json](../../../../packages/deep-research-pack/content/templates/run/protocol.json) 无 `lenses` 字段；视角实际在 `topics.md` / `question.md` | 新增纯折算 `resolveRunLenses`（优先 `topics.md`，回退 `question.md`，`unreadable` 显性报障），驱动 2B `ProtocolCard` 表面展示与就地解释 |
+| **M9** | 停机/熔断熄灭假绿灯 | [ResearchStatusTab.tsx](../../../../packages/deep-research-pack/src/client/research-status/ResearchStatusTab.tsx) `activityRunning` 未检查 `useSessionStatus` 运行布尔；[health.ts](../../../../packages/deep-research-pack/src/lib/run/health.ts) 正常 `turn/end` 擦除 `TOOL_FAILURE_CIRCUIT_OPEN` | `activityRunning` 硬绑定 `sessionRunning \|\| activeMembers.length > 0`；停机立即切「已暂停/工具熔断」自救卡 + 一键预填续接/解锁；`health.ts` 保留熔断记忆 |
+| **M10** | 孤儿半截档案跨会话续跑 | [RunsView.tsx](../../../../packages/deep-research-pack/src/client/research-hub/RunsView.tsx) 对 `orphan + in_progress` 只给「复制路径」；[binding-trust.ts](../../../../packages/deep-research-pack/src/lib/run/binding-trust.ts) 挂起期无差别抑制 `read` 绑定 | `RunsView` 为未完结孤儿档案提供 **`在新会话中续跑 →`**（预填不代发）；`bindingTrust` 仅在 `kickoffSeen === true` 时抑制挂起期 `read` 绑定 |
+| **M11** | 控制工件写后自修 | [guards/policy.ts](../../../../packages/deep-research-pack/src/guards/policy.ts) `inspectWrittenArtifact` 漏检 `protocol.json` 与 `review/readiness.json` | 复用同源 `decodeProtocol` 与 `parseReadinessDeclaration`，写坏控制 JSON 当步触发 `additionalContexts` 模型自修 |
 | **M12** | 误操作与交付后逃生闭环 | 本场 Steer、下场默认、误删终稿、误归档与重跑之间界线与恢复提示不够显性 | 锁后 Steer 走对话与图谱节点预填，管理面专管下场；联动 `FinalAvailabilityStore` 降级、已归档恢复、重跑分诊与 `canLeaveMethods` |
 | **M13** | 统一方法 Meta 与 Top-3 | 内置与自建方法不同构、缺路由头致长到 10–30 条无法按题选 Top-3；`DefaultsPanel` 首行「方法」只读 | 统一 `meta (一句话/何时用) + sections (4 字段)`；Tier 1 轻索引 → HITL1 Q1 Top-3 → Tier 2 按需读体；`〔默认偏好〕` 降为同题优先；移除只读方法行与 `defaultsButtonState` `kind: 'method'` |
 
@@ -257,4 +257,4 @@ V7 从信息架构、方法组织与底层状态机三个维度一次收口研�
 
 - 交互规范原型：[prototype-v7.html](prototype-v7.html)
 - 底层数据、三维状态与容错设计：[2026-12-15-state-data-and-fault-tolerance.md](2026-12-15-state-data-and-fault-tolerance.md)
-- 已晋升下游执行卡：[2026-12-15-v7-final-ux-architecture-closure.md](../../issues/2026-12-15-v7-final-ux-architecture-closure.md)（`待落地`）
+- 已晋升下游执行卡：[2026-12-15-v7-final-ux-architecture-closure.md](../../settled_issues/2026-12-15-v7-final-ux-architecture-closure.md)（`已结`）

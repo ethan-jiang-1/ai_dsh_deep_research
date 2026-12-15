@@ -48,7 +48,13 @@ export function upsertMethodEntry(
   const makeDefault = options.defaultAction !== 'set' && target[0] !== undefined && parseMethodHeading(target[0].line)?.isDefault === true
   const legacy = entry.legacyText !== null && entry.legacyText.trim() !== '' ? entry.legacyText.trim() : null
   const block = [
-    renderLibraryEntry({ name, sections: entry.sections, provenance: entry.provenance, isDefault: makeDefault }),
+    renderLibraryEntry({
+      name,
+      ...(entry.meta === undefined ? {} : { meta: entry.meta }),
+      sections: entry.sections,
+      provenance: entry.provenance,
+      isDefault: makeDefault,
+    }),
     ...(legacy === null ? [] : [legacy]),
   ].join('\n')
   let next: string

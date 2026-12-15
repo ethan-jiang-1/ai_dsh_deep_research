@@ -401,48 +401,72 @@ test('BUG-583 / BUG-588 DefaultsPanel：未知键存在时禁用 3 轴控件但�
   }
 })
 
-// 负例留证 2026-12-07：BUG-694——英文界面下 DefaultsButton / DefaultsPanel 直接展示原始中文内置打法名；红配方：去掉 displayNameOf → BUG-694 用例红。
-test('BUG-694 DefaultsButton & DefaultsPanel：英文界面本地化内置默认打法名并透传自定义名', async () => {
+// 负例留证 2026-12-07：BUG-694（V7 更新）——英文界面下 DefaultsButton / DefaultsPanel / DefaultsModal 本地化直读摘要与引导条（健康库默认不点亮胶囊，三轴默认显示英文摘要，冲突显性告警）；
+// 红配方：DefaultsButton 或 DefaultsPanel 泄漏未本地化中文标签 → 本例红。
+test('BUG-694 DefaultsButton & DefaultsPanel & DefaultsModal：英文界面本地化直读摘要、冲突告警与弹窗跳方法库', async () => {
   const rtl = await loadRtl()
   const { en } = await import('../../../../packages/deep-research-pack/src/client/locales.ts')
   const { DefaultsButton } = await import('../../../../packages/deep-research-pack/src/client/defaults/DefaultsButton.tsx')
-  const { displayNameOf } = await import('../../../../packages/deep-research-pack/src/client/contract/builtin-display.ts')
+  const { DefaultsModal } = await import('../../../../packages/deep-research-pack/src/client/defaults/DefaultsModal.tsx')
+  const { createDefaultsModalStore } = await import('../../../../packages/deep-research-pack/src/client/contract/defaults-contract.ts')
   const S_EN_DEF = SessionId('s-en-def')
   const tEn = makePackTranslator(en)
-  const expectedEnName = displayNameOf('领域地图', tEn)
-  assert.doesNotMatch(expectedEnName, /[\u4e00-\u9fa5]/, '基线：领域地图在英文下应有英文显示名')
 
   const store = createDefaultsStore({
-    readText: async () => null,
-    listDir: async () => [],
+    readText: async () => JSON.stringify({ schema: 1, revision: 2, effort: 'deep', output: { shape: 'comparison_table' } }),
+    listDir: async () => [{ type: 'file', name: 'research-defaults.json' }],
     readLibrary: async () => ({
       kind: 'ok',
       path: 'method-library.md',
-      text: '# Method Library\n\n## 领域地图〔默认偏好〕\n- 找来源：Official docs\n',
+      text: '# Method Library\n\n## 领域地图〔默认偏好〕\n- 找来源: Official docs\n',
     }),
-    execute: async () => ({ ok: true, value: { result: { kind: 'success', text: 'ok revision=1' } } }),
+    execute: async () => ({ ok: true, value: { result: { kind: 'success', text: 'ok revision=2' } } }),
   })
+  const modalStore = createDefaultsModalStore()
+  const openedMethodsFor: SessionId[] = []
   try {
-    const panelView = rtl.render(createElement(DefaultsPanel, { sessionId: S_EN_DEF, store, t: tEn }))
+    const panelView = rtl.render(createElement(DefaultsPanel, {
+      sessionId: S_EN_DEF,
+      store,
+      t: tEn,
+      onOpenMethodLibrary: () => { openedMethodsFor.push(S_EN_DEF) },
+    }))
     await rtl.waitFor(() => {
-      const text = panelView.container.querySelector('[data-testid="defaults-method"]')?.textContent ?? ''
-      if (!text.includes('library default')) throw new Error('wait method default')
+      assert.equal(panelView.container.querySelector('[data-testid="defaults-method"]'), null)
+      const guidance = panelView.container.querySelector('[data-testid="defaults-method-guidance"]')?.textContent ?? ''
+      if (!guidance.includes('top 3')) throw new Error('wait guidance')
     })
-    const methodText = panelView.container.querySelector('[data-testid="defaults-method"]')?.textContent ?? ''
-    assert.ok(methodText.includes(expectedEnName), `BUG-694：英文 DefaultsPanel 应展示本地化名 ${expectedEnName}，实际=${methodText}`)
-    assert.doesNotMatch(methodText, /领域地图/, 'BUG-694：英文 DefaultsPanel 不得泄漏原始中文内置名')
+    const panelText = panelView.container.textContent ?? ''
+    assert.doesNotMatch(panelText, /[\u4e00-\u9fa5]/, 'BUG-694：英文 DefaultsPanel 不得泄漏中文')
 
     const btnView = rtl.render(createElement(DefaultsButton, stubAs<DefaultsButtonProps>({
       sessionId: S_EN_DEF,
       store,
-      openConfig: () => {},
+      openConfig: () => { modalStore.open(S_EN_DEF) },
       t: tEn,
     })))
     const btn = btnView.container.querySelector('[data-testid="deep-research-defaults"]')
-    assert.ok(btn, '应渲染 DefaultsButton')
+    assert.ok(btn, '有显式 3 轴默认时应渲染 DefaultsButton')
     const btnCombined = `${btn.textContent ?? ''} ${btn.getAttribute('aria-label') ?? ''}`
-    assert.ok(btnCombined.includes(expectedEnName), `BUG-694：英文 DefaultsButton 应展示本地化名 ${expectedEnName}，实际=${btnCombined}`)
-    assert.doesNotMatch(btnCombined, /领域地图/, 'BUG-694：英文 DefaultsButton 按钮与 tooltip 不得泄漏原始中文内置名')
+    assert.match(btnCombined, /Kickoff defaults: Deep · Comparison table/, '应渲染英文直读摘要')
+    assert.doesNotMatch(btnCombined, /[\u4e00-\u9fa5]/, 'BUG-694：英文 DefaultsButton 与 tooltip 不得泄漏中文')
+
+    rtl.render(createElement(DefaultsModal, stubAs<Parameters<typeof DefaultsModal>[0]>({
+      modalStore,
+      defaultsStore: store,
+      onOpenMethodLibrary: (sid: SessionId) => { openedMethodsFor.push(sid) },
+      t: tEn,
+    })))
+    assert.equal(document.querySelector('[data-testid="defaults-modal"]'), null, '关闭态不渲染弹窗')
+    rtl.fireEvent.click(btn)
+    await rtl.waitFor(() => {
+      assert.ok(document.querySelector('[data-testid="defaults-modal"]'), '点击胶囊应打开 DefaultsModal')
+    })
+    const link = document.querySelector('[data-testid="defaults-modal"] [data-testid="defaults-method-library-link"]')
+    assert.ok(link instanceof HTMLButtonElement)
+    rtl.fireEvent.click(link)
+    assert.equal(document.querySelector('[data-testid="defaults-modal"]'), null, '跳转方法库后弹窗关闭')
+    assert.deepEqual(openedMethodsFor, [S_EN_DEF], '应回传触发会话 id 以供 D7 对齐工作区')
   } finally {
     rtl.cleanup()
     store.dispose()
@@ -491,6 +515,75 @@ test('BUG-709 DefaultsButton：research-defaults.json 含未知字段锁死写�
     })
     assert.equal(btn.getAttribute('data-defaults-state'), 'invalid', 'BUG-709：未知字段锁写态胶囊应标 data-defaults-state="invalid"')
     assert.match(btn.getAttribute('aria-label') ?? '', /unknownFutureField/, 'BUG-709：胶囊提示必须点出导致锁定的未知字段')
+  } finally {
+    rtl.cleanup()
+    store.dispose()
+  }
+})
+
+test('DefaultsModal：打开后若会话协议锁定（writeSlug 非空），自动关闭并阻止再写入', async () => {
+  const rtl = await loadRtl()
+  const { DefaultsModal } = await import('../../../../packages/deep-research-pack/src/client/defaults/DefaultsModal.tsx')
+  const { createDefaultsModalStore } = await import('../../../../packages/deep-research-pack/src/client/contract/defaults-contract.ts')
+  const S_LOCK = SessionId('s-lock-transition')
+  let snap: {
+    readonly ids: readonly SessionId[]
+    readonly byId: Record<string, { readonly id: SessionId; readonly projectionValues?: Record<string, unknown> }>
+  } = {
+    ids: [S_LOCK],
+    byId: {
+      [S_LOCK]: {
+        id: S_LOCK,
+        projectionValues: {
+          researchRun: { schemaVersion: 1, slug: null, phase: 'intake', hitlKind: null, deliveredPath: null, updatedAt: 1 },
+        },
+      },
+    },
+  }
+  const listeners = new Set<() => void>()
+  const sessions = {
+    getSnapshot: () => snap,
+    subscribe: (fn: () => void) => { listeners.add(fn); return () => { listeners.delete(fn) } },
+  }
+  const store = createDefaultsStore({
+    readText: async () => JSON.stringify({ schema: 1, revision: 1, effort: 'deep' }),
+    listDir: async () => [{ type: 'file', name: 'research-defaults.json' }],
+    readLibrary: async () => ({ kind: 'absent', path: 'method-library.md' }),
+    execute: async () => ({ ok: true, value: { result: { kind: 'success', text: 'ok revision=1' } } }),
+  })
+  const modalStore = createDefaultsModalStore()
+  modalStore.open(S_LOCK)
+  try {
+    rtl.render(createElement(DefaultsModal, stubAs<Parameters<typeof DefaultsModal>[0]>({
+      modalStore,
+      defaultsStore: store,
+      sessions,
+      onOpenMethodLibrary: () => {},
+      t,
+    })))
+    await rtl.waitFor(() => {
+      assert.ok(document.querySelector('[data-testid="defaults-modal"]'), '未锁前应打开 DefaultsModal')
+    })
+
+    snap = {
+      ids: [S_LOCK],
+      byId: {
+        [S_LOCK]: {
+          id: S_LOCK,
+          projectionValues: {
+            researchRun: {
+              schemaVersion: 1, slug: 'drt_locked', phase: 'running', hitlKind: null, deliveredPath: null, updatedAt: 2,
+            },
+          },
+        },
+      },
+    }
+    await rtl.act(async () => {
+      for (const fn of listeners) fn()
+      await Promise.resolve()
+    })
+    assert.equal(document.querySelector('[data-testid="defaults-modal"]'), null, '协议锁定后 DefaultsModal 必须立即卸载')
+    assert.equal(modalStore.getSnapshot().open, false, '协议锁定后 modalStore 状态应复位关闭')
   } finally {
     rtl.cleanup()
     store.dispose()

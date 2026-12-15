@@ -500,3 +500,16 @@ test('BUG-804：跨 bundle apply_patch 不用其它 bundle 的实质写触发本
   ])
   assert.equal(same.reopenedAt, t + 3, '同一 bundle 的实质写仍应判重开')
 })
+
+test('V7 M8：hitl1_plan 2B 确认卡在 research-projection 折叠为 hitlKind=hitl1（含中英兜底）', () => {
+  const projById = foldResearchRunEvents([
+    { type: 'tool/call', data: { callId: 'c-plan-1', name: 'ask_user_question', arguments: { questions: [{ id: 'hitl1_plan', options: [{ label: 'confirm' }] }] } } },
+  ])
+  assert.equal(projById.phase, 'hitl_pending')
+  assert.equal(projById.hitlKind, 'hitl1')
+
+  const projByEn = foldResearchRunEvents([
+    { type: 'tool/call', data: { callId: 'c-plan-2', name: 'ask_user_question', arguments: { questions: [{ id: 'q', options: [{ label: 'Run as planned' }] }] } } },
+  ])
+  assert.equal(projByEn.hitlKind, 'hitl1')
+})

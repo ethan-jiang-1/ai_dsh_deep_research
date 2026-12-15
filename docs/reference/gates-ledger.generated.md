@@ -29,6 +29,7 @@
 | `pack-lint` | `checks/verify/gates/b-pack-lint.ts` | 双速 oxlint 快速无类型档：correctness + react-hooks + sonarjs + @stylistic，覆 pack src + checks + tools + tests | `pack-lint-missing-config` |
 | `lint-rule-fingerprint` | `checks/verify/gates/b-pack-lint.ts` | 规则集指纹：L0 网络的证明力上限焊在入口 | `lint-rule-fingerprint-downgrade`、`lint-rule-fingerprint-rule-removed`、`lint-rule-fingerprint-rule-added` |
 | `client-tokens` | `checks/verify/gates/b-pack-tokens.ts` | 禁止裸 hex 颜色、幽灵 --dsh-* 变量与未声明的 --dsw-* 变量 | `client-tokens-raw-hex`、`client-tokens-phantom-dsh-var` |
+| `client-vocab` | `checks/verify/gates/b-pack-vocab.ts` | 禁止用户可见客户端中文词典出现 V7 已退役禁用词 | `client-vocab-banned-zh` |
 | `cockpit-doc-registry` | `checks/verify/gates/b-pack.ts` | 驾驶舱模块注册表 docs/reference/cockpit-registry.generated.md 完整性与新鲜度 | `cockpit-doc-registry-unregistered-module`、`cockpit-doc-registry-unregistered-nested-client-module`、`cockpit-doc-registry-duplicate-basename`、`cockpit-doc-registry-unregistered-nested-lib-module` 等 |
 | `run-context-single-source` | — | — | `run-context-single-source-client-chain` |
 | `pack-manifest` | — | — | `pack-manifest-invented-key`、`pack-manifest-subpath-display-missing` |

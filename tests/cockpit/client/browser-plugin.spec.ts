@@ -35,23 +35,24 @@ import { SessionId } from '@deepseek-ai/dsh-session/types'
 import { apply, inject } from '../../../packages/deep-research-pack/src/client/index.ts'
 import { applyClient } from '../../../packages/deep-research-pack/src/client/apply.ts'
 import type { ResearchHubInjected } from '../../../packages/deep-research-pack/src/client/research-hub/ResearchHubPanel.tsx'
-import type { HeroResearchOptionsInjected } from '../../../packages/deep-research-pack/src/client/start-and-chrome/HeroResearchOptions.tsx'
 import type { DefaultsButtonInjected } from '../../../packages/deep-research-pack/src/client/defaults/DefaultsButton.tsx'
+import type { DefaultsModalInjected } from '../../../packages/deep-research-pack/src/client/defaults/DefaultsModal.tsx'
 import {
   METHOD_COACH_CHAT, METHOD_COACH_PORTAL, METHOD_COACH_PORTAL_ID,
   METHOD_LIBRARY_TOOL_KEYS,
   RESEARCH_BRAND_MARK_SLOT, RESEARCH_BRAND_NAME_SLOT,
   RESEARCH_CMD_DEFAULTS, RESEARCH_CMD_HUB, RESEARCH_CMD_LENS, RESEARCH_CMD_METHOD,
-  RESEARCH_DEFAULTS_BUTTON_ID, RESEARCH_DEFAULTS_SLOT,
+  RESEARCH_DEFAULTS_BUTTON_ID, RESEARCH_DEFAULTS_MODAL_ID, RESEARCH_DEFAULTS_SLOT,
   RESEARCH_EVIDENCE_KIND, RESEARCH_EVIDENCE_TAB_KEY, RESEARCH_FINAL_KIND, RESEARCH_FINAL_TAB_KEY,
   RESEARCH_GUIDE_SLOT,
   RESEARCH_HEADER_PILL_ID, RESEARCH_HEADER_PILL_SLOT,
-  RESEARCH_HERO_BRAND_MARK_SLOT, RESEARCH_HERO_OPTIONS_ID, RESEARCH_HERO_OPTIONS_SLOT,
+  RESEARCH_HERO_BRAND_MARK_SLOT,
   RESEARCH_HUB_MAIN_SLOT, RESEARCH_HUB_PANEL_ID, RESEARCH_HUB_PANEL_SLOT,
   RESEARCH_NON_LEAD_BADGE_ID,
   RESEARCH_PANE_SLOT, RESEARCH_SESSION_MENU_ITEM_SLOT, RESEARCH_SESSION_MENU_OPEN_FINAL_ID,
   RESEARCH_SESSION_ROW_HOVER_ID, RESEARCH_SESSION_ROW_HOVER_SLOT,
   RESEARCH_SESSION_ROW_LEADING_ID, RESEARCH_SESSION_ROW_LEADING_SLOT,
+  RESEARCH_SHELL_OVERLAY_SLOT,
   RESEARCH_SHORTCUT_GRAPH, RESEARCH_SHORTCUT_HUB, RESEARCH_SHORTCUT_STATUS,
   RESEARCH_START_DOCK_SLOT, RESEARCH_STATUS_TAB_KIND, RESEARCH_TAB_KEY, RESEARCH_TAB_MENU_HUB_ID, RESEARCH_TAB_MENU_ITEM_SLOT,
   RESEARCH_TITLE_SLOT, RESEARCH_TOOL_KEYS, RESEARCH_TOOLVIEW_SLOT,
@@ -86,8 +87,8 @@ function isHubInjected(raw: Record<string, unknown>): raw is Record<string, unkn
   return typeof raw['startResearch'] === 'function' && typeof raw['backToChat'] === 'function'
 }
 
-function isHeroInjected(raw: Record<string, unknown>): raw is Record<string, unknown> & HeroResearchOptionsInjected {
-  return typeof raw['openHubTab'] === 'function'
+function isDefaultsModalInjected(raw: Record<string, unknown>): raw is Record<string, unknown> & DefaultsModalInjected {
+  return typeof raw['modalStore'] === 'object' && raw['modalStore'] !== null && typeof raw['onOpenMethodLibrary'] === 'function'
 }
 
 function isDefaultsInjected(raw: Record<string, unknown>): raw is Record<string, unknown> & DefaultsButtonInjected {
@@ -113,7 +114,6 @@ const HOST_SLOT_CHILDREN = {
   [RESEARCH_HERO_BRAND_MARK_SLOT]: { kind: 'single', scope: 'root' },
   [RESEARCH_START_DOCK_SLOT]: { kind: 'list', scope: 'session' },
   [RESEARCH_DEFAULTS_SLOT]: { kind: 'list', scope: 'session' },
-  [RESEARCH_HERO_OPTIONS_SLOT]: { kind: 'list', scope: 'session' },
   [RESEARCH_SESSION_ROW_LEADING_SLOT]: { kind: 'list', scope: 'root' },
   [RESEARCH_SESSION_ROW_HOVER_SLOT]: { kind: 'list', scope: 'root' },
   [RESEARCH_SESSION_MENU_ITEM_SLOT]: {
@@ -452,7 +452,7 @@ test('browser-plugin ①：在真实 DSH SlotRegistry / LocaleRuntime / SidebarR
   assert.equal(b.slots.entries(RESEARCH_DEFAULTS_SLOT).filter(e => e.options?.id === RESEARCH_DEFAULTS_BUTTON_ID).length, 1)
   // V6.0 S2：起题槽 = 收件台（order 4）+ 起题卡（order 5）两条
   assert.equal(b.slots.entries(RESEARCH_START_DOCK_SLOT).length, 2)
-  assert.equal(b.slots.entries(RESEARCH_HERO_OPTIONS_SLOT).filter(e => e.options?.id === RESEARCH_HERO_OPTIONS_ID).length, 1)
+  assert.equal(b.slots.entries(RESEARCH_SHELL_OVERLAY_SLOT).filter(e => e.options?.id === RESEARCH_DEFAULTS_MODAL_ID).length, 1)
   assert.equal(b.slots.entries(RESEARCH_SESSION_ROW_LEADING_SLOT).filter(e => e.options?.id === RESEARCH_SESSION_ROW_LEADING_ID).length, 1)
   assert.equal(b.slots.entries(RESEARCH_SESSION_ROW_HOVER_SLOT).filter(e => e.options?.id === RESEARCH_SESSION_ROW_HOVER_ID).length, 1)
   assert.equal(
@@ -502,8 +502,8 @@ test('browser-plugin ①：在真实 DSH SlotRegistry / LocaleRuntime / SidebarR
     b.activeShortcuts.map(s => s.id).sort(compareStrings),
     [RESEARCH_SHORTCUT_GRAPH, RESEARCH_SHORTCUT_HUB, RESEARCH_SHORTCUT_STATUS].sort(compareStrings),
   )
-  // 7 = 问卡窄列 / 方法编辑 portal / 方法库行态 / hero 标题组 / hero 控件行窄视口（BUG-642）/ ContextMeter（BUG-689）/ 语义文本对比度（BUG-724）
-  assert.equal(document.head.querySelectorAll('style[data-dsh-deep-research]').length, 9)
+  // 8 = 问卡窄列 / 方法编辑 portal / 方法库行态 / hero 标题组 / ContextMeter（BUG-689）/ 语义文本对比度（BUG-724）/ 终稿打印 / 窄屏 hero 顶部对齐
+  assert.equal(document.head.querySelectorAll('style[data-dsh-deep-research]').length, 8)
   assert.equal(document.documentElement.hasAttribute('data-dsh-deep-research'), true)
 })
 
@@ -550,7 +550,7 @@ test('browser-plugin ③：Cordis 依赖服务重载（含内层 scoped 销毁�
   assert.equal(b.activeCommands.length, 3, 'layout 重载后 commandUi.register 必须仍为 3（不可叠加重复）')
   assert.equal(b.activeTriggers.length, 1, 'layout 重载后 inputTriggers 必须仍为 1（不可叠加重复）')
   assert.equal(b.activeShortcuts.length, 3, 'layout 重载后 shortcuts 必须仍为 3（不可叠加重复）')
-  assert.equal(document.head.querySelectorAll('style[data-dsh-deep-research]').length, 9, '重载后 <style> 不可叠加')
+  assert.equal(document.head.querySelectorAll('style[data-dsh-deep-research]').length, 8, '重载后 <style> 不可叠加')
 })
 
 test('browser-plugin ④：宿主槽位坍塌与重声明（slots.inject 合同）自动撤回并洁净重挂', async () => {
@@ -572,21 +572,14 @@ test('browser-plugin ④：宿主槽位坍塌与重声明（slots.inject 合同�
 test('browser-plugin ⑤：真实 inject() 工厂与导航/默认写盘/快捷键守卫接线', async () => {
   const b = await createBench()
 
-  // ResearchHubPanel 注入面：openHubTab 切换主面板并通知 requestedTab；startResearch 切回对话并传 prompt（非 initialPrompt）
+  // ResearchHubPanel 注入面：startResearch 切回对话并传 prompt（非 initialPrompt）；DefaultsModal 跳方法库同步请求 methods 页签
   const hubEntry = b.slots.entries(RESEARCH_HUB_MAIN_SLOT).find(e => e.options?.key === RESEARCH_HUB_PANEL_ID)
   const hubInjected = callInject(hubEntry)
   assert.ok(isHubInjected(hubInjected))
   assert.ok(hubInjected.requestedTab !== undefined)
-  const heroEntry = b.slots.entries(RESEARCH_HERO_OPTIONS_SLOT).find(e => e.options?.id === RESEARCH_HERO_OPTIONS_ID)
-  const heroInjected = callInject(heroEntry)
-  assert.ok(isHeroInjected(heroInjected))
-  let notified = 0
-  const unsub = hubInjected.requestedTab.subscribe(() => { notified += 1 })
-  heroInjected.openHubTab('methods')
-  assert.equal(hubInjected.requestedTab.get(), 'methods')
-  assert.equal(notified, 1)
-  assert.equal(b.selectedPanels.at(-1), RESEARCH_HUB_PANEL_ID)
-  unsub()
+  const modalEntry = b.slots.entries(RESEARCH_SHELL_OVERLAY_SLOT).find(e => e.options?.id === RESEARCH_DEFAULTS_MODAL_ID)
+  const modalInjected = callInject(modalEntry)
+  assert.ok(isDefaultsModalInjected(modalInjected))
 
   hubInjected.startResearch('比较三家向量数据库')
   assert.equal(b.selectedPanels.at(-1), null, 'startResearch 必须先切回对话')
@@ -597,14 +590,22 @@ test('browser-plugin ⑤：真实 inject() 工厂与导航/默认写盘/快捷�
   assert.equal(started.opts?.prompt, '比较三家向量数据库')
   assert.equal(started.opts !== undefined && 'initialPrompt' in started.opts, false)
 
-  // DefaultsButton 注入面：openConfig 打开全局工作台「研究打法与偏好」；命令返回 ok:true 但 value:undefined 须显性报错不崩溃
+  // DefaultsButton 注入面：openConfig 打开原生 DefaultsModal（不再直接整页跳 Hub）；Modal 内跳方法库才切 Hub；命令返回 ok:true 但 value:undefined 须显性报错不崩溃
   const defaultsEntry = b.slots.entries(RESEARCH_DEFAULTS_SLOT).find(e => e.options?.id === RESEARCH_DEFAULTS_BUTTON_ID)
   const defaultsInjected = callInject(defaultsEntry, SessionId('s-lead'))
   assert.ok(isDefaultsInjected(defaultsInjected))
   hubInjected.requestedTab.clear()
   defaultsInjected.openConfig()
-  assert.equal(b.selectedPanels.at(-1), RESEARCH_HUB_PANEL_ID)
+  assert.equal(modalInjected.modalStore.getSnapshot().open, true)
+  assert.equal(modalInjected.modalStore.getSnapshot().sessionId, SessionId('s-lead'))
+  assert.notEqual(b.selectedPanels.at(-1), RESEARCH_HUB_PANEL_ID)
+  let notified = 0
+  const unsub = hubInjected.requestedTab.subscribe(() => { notified += 1 })
+  modalInjected.onOpenMethodLibrary(SessionId('s-lead'))
   assert.equal(hubInjected.requestedTab.get(), 'methods')
+  assert.equal(notified, 1)
+  assert.equal(b.selectedPanels.at(-1), RESEARCH_HUB_PANEL_ID)
+  unsub()
 
   await defaultsInjected.store.refresh(SessionId('s-lead'))
   b.setCommandResult({ ok: true, value: undefined })

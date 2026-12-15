@@ -9,7 +9,7 @@
 | 字段 | 值 |
 |---|---|
 | 包名 | `dsh-deep-research-pack` |
-| 版本 | `0.4.17` |
+| 版本 | `0.4.18` |
 | DSH 兼容范围（`engines.dsh`） | `>=0.2.2-rc.5 <=0.2.2` |
 | Node 范围（`engines.node`） | `>=24.9.0` |
 | Client 平台 | `web` |
@@ -141,6 +141,7 @@
 | `RESEARCH_HUB_MAIN_SLOT` | `'main'` |
 | `RESEARCH_SHELL_OVERLAY_SLOT` | `'shell.overlay'` |
 | `RESEARCH_DIRECTORY_BROWSE_ID` | `'deep-research-directory-browse'` |
+| `RESEARCH_DEFAULTS_MODAL_ID` | `'deep-research-defaults-modal'` |
 | `RESEARCH_HUB_PANEL_SLOT` | `'sidebar.panellist'` |
 | `RESEARCH_HUB_PANEL_ID` | `'deep-research-hub'` |
 | `RESEARCH_TAB_MENU_ITEM_SLOT` | `'sidebar.right.tab.menu.item'` |
@@ -151,8 +152,6 @@
 | `RESEARCH_SESSION_ROW_HOVER_ID` | `'deep-research-pack/session-row-hover'` |
 | `RESEARCH_SESSION_MENU_ITEM_SLOT` | `'sidebar.workspaces.session.menu.item'` |
 | `RESEARCH_SESSION_MENU_OPEN_FINAL_ID` | `'deep-research-pack/session-open-final'` |
-| `RESEARCH_HERO_OPTIONS_SLOT` | `'conversation.hero.options'` |
-| `RESEARCH_HERO_OPTIONS_ID` | `'deep-research-pack/hero-options'` |
 | `RESEARCH_CMD_DEFAULTS` | `'research-defaults'` |
 | `RESEARCH_CMD_LENS` | `'lens'` |
 | `RESEARCH_CMD_METHOD` | `'method'` |

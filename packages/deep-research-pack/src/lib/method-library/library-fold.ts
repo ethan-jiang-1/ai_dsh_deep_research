@@ -6,6 +6,12 @@
  */
 import { flattenMarkdownInline, linesOf, truncateWithEllipsis } from '../shared/text-fold.ts'
 
+/** 路由头两字段（Tier 1 开题索引与 Top-3 推荐元数据；兼容存量四字段老条目缺省为 null）。 */
+export interface LibraryMeta {
+  readonly summary: string | null
+  readonly whenToUse: string | null
+}
+
 /** 偏好四分区（用户语言键；skill 格式正本同名）。 */
 export interface LibrarySections {
   readonly source: string | null
@@ -14,7 +20,7 @@ export interface LibrarySections {
   readonly limit: string | null
 }
 
-/** 偏好库条目的最小投影。 */
+/** 偏好库条目的最小投影（sections 严格维持四执行字段，保护 protocol.json sha256 不变）。 */
 export interface LibraryEntry {
   /** 条目名（标题行剥括号与〔〕标注）。 */
   readonly name: string
@@ -22,10 +28,18 @@ export interface LibraryEntry {
   readonly provenance: string | null
   /** 是否标注「默认偏好」。 */
   readonly isDefault: boolean
+  /** Tier 1 路由头两字段（一句话 / 何时用）；旧四字段条目可缺省。 */
+  readonly meta?: LibraryMeta
   /** 四分区内容（新格式；缺席为 null）。 */
   readonly sections: LibrarySections
   /** 旧格式整段文本（调查要求/适用说明），仅旧条目非 null。 */
   readonly legacyText: string | null
+}
+
+const META_KEYS: readonly (keyof LibraryMeta)[] = ['summary', 'whenToUse']
+const META_LINE: Record<keyof LibraryMeta, RegExp> = {
+  summary: /^\s*[-*+]\s*一句话\s*[:：]\s*(.*)$/,
+  whenToUse: /^\s*[-*+]\s*何时用\s*[:：]\s*(.*)$/,
 }
 
 const SECTION_KEYS: readonly (keyof LibrarySections)[] = ['source', 'verify', 'report', 'limit']
@@ -149,6 +163,7 @@ export function foldLibrary(text: string | null): readonly LibraryEntry[] {
     name: string
     provenance: string | null
     isDefault: boolean
+    meta: { summary: string | null; whenToUse: string | null }
     sections: { source: string | null; verify: string | null; report: string | null; limit: string | null }
     legacy: string[]
   } | null = null
@@ -159,6 +174,7 @@ export function foldLibrary(text: string | null): readonly LibraryEntry[] {
       name: current.name,
       provenance: current.provenance,
       isDefault: current.isDefault,
+      meta: current.meta,
       sections: current.sections,
       legacyText,
     })
@@ -172,6 +188,7 @@ export function foldLibrary(text: string | null): readonly LibraryEntry[] {
         name: heading.name,
         provenance: heading.provenance,
         isDefault: heading.isDefault,
+        meta: { summary: null, whenToUse: null },
         sections: { source: null, verify: null, report: null, limit: null },
         legacy: [],
       }
@@ -179,6 +196,15 @@ export function foldLibrary(text: string | null): readonly LibraryEntry[] {
     }
     if (current === null) continue
     let matched = false
+    for (const key of META_KEYS) {
+      const match = META_LINE[key].exec(line)
+      if (match !== null) {
+        current.meta[key] = (match[1] ?? '').trim() || null
+        matched = true
+        break
+      }
+    }
+    if (matched) continue
     for (const key of SECTION_KEYS) {
       const match = SECTION_LINE[key].exec(line)
       if (match !== null) {
@@ -197,6 +223,12 @@ export function foldLibrary(text: string | null): readonly LibraryEntry[] {
   flush()
   return entries
 }
+
+/** Tier 1 路由头两字段的用户语言标签。 */
+export const META_LABELS: readonly { key: keyof LibraryMeta; label: string }[] = [
+  { key: 'summary', label: '一句话' },
+  { key: 'whenToUse', label: '何时用' },
+]
 
 /** 分区键的用户语言名（指令拼装序 = 呈现序）。**显示标签正本**——客户端 `SECTIONS` 是它的
  *  呈现副本（同一序、同一逐字标签；由"显示名一致性"回归对钉，2026-10-18
@@ -258,6 +290,7 @@ export function flattenSectionValue(value: string): string {
 
 /** 预览词表（UI 层按语言注入；缺省中文 = 旧行为）。 */
 export interface LibraryPreviewLabels {
+  readonly meta?: Partial<Record<keyof LibraryMeta, string>>
   readonly sections?: Partial<Record<keyof LibrarySections, string>>
   readonly provenance?: (value: string) => string
   readonly defaultMark?: string
@@ -267,12 +300,19 @@ export interface LibraryPreviewLabels {
 export function renderLibraryEntry(entry: Pick<LibraryEntry, 'name' | 'sections'> & {
   readonly provenance?: string | null
   readonly isDefault?: boolean
+  readonly meta?: LibraryMeta | undefined
 }, labels?: LibraryPreviewLabels): string {
   const provenance = entry.provenance !== null && entry.provenance !== undefined
     ? (labels?.provenance?.(entry.provenance) ?? `（${entry.provenance}）`)
     : ''
   const defaultMark = entry.isDefault === true ? (labels?.defaultMark ?? '〔默认偏好〕') : ''
   const lines = [`## ${entry.name}${provenance}${defaultMark}`]
+  if (entry.meta !== undefined) {
+    for (const { key, label } of META_LABELS) {
+      const value = entry.meta[key]
+      if (value !== null && value.trim() !== '') lines.push(`- ${labels?.meta?.[key] ?? label}: ${flattenSectionValue(value)}`)
+    }
+  }
   for (const { key, label } of SECTION_LABELS) {
     const value = entry.sections[key]
     if (value !== null && value.trim() !== '') lines.push(`- ${labels?.sections?.[key] ?? label}: ${flattenSectionValue(value)}`)
@@ -289,14 +329,17 @@ type SimpleAction = 'use-now' | 'set-default' | 'remove'
 export const SUMMARY_MAX_LENGTH = 72
 
 /**
- * 条目卡面摘要：分区在场优先（source → verify → report），纯旧格式条目退回旧文首行。
+ * 条目卡面摘要：优先读路由头 `一句话`，缺省再回退分区（source → verify → report），纯旧格式条目退回旧文首行。
  * @param entry - 库条目投影。
  * @param maxLength - 截断长度（默认 SUMMARY_MAX_LENGTH）。
  * @returns 可直接渲染进纯文本节点的摘要；无内容 → null（不编造）。
  */
 export function summaryOfEntry(entry: LibraryEntry, maxLength: number = SUMMARY_MAX_LENGTH): string | null {
+  const metaSummary = entry.meta?.summary !== undefined && entry.meta.summary !== null && entry.meta.summary.trim() !== ''
+    ? entry.meta.summary
+    : null
   const section = entry.sections.source ?? entry.sections.verify ?? entry.sections.report
-  const raw = section ?? (entry.legacyText === null ? null : legacyLinesOf(entry.legacyText)[0] ?? null)
+  const raw = metaSummary ?? section ?? (entry.legacyText === null ? null : legacyLinesOf(entry.legacyText)[0] ?? null)
   if (raw === null) return null
   const flat = flattenMarkdownInline(raw)
   if (flat === '') return null

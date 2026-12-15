@@ -18,6 +18,7 @@ import {
   sanitizePatch,
   type DefaultsProblem,
 } from '../../lib/workspace/research-defaults.ts'
+import { foldLibrary } from '../../lib/method-library/library-fold.ts'
 import type {
   CommandRemoteResult,
   DefaultsOutcome,
@@ -47,6 +48,7 @@ const initialSnapshot = (): DefaultsSnapshot => ({
   methodDefault: null,
   methodConflict: false,
   methodRead: 'absent',
+  methodCount: 0,
   revision: 0,
   pending: false,
   outcome: null,
@@ -139,6 +141,7 @@ export function createDefaultsStore(deps: DefaultsStoreDeps): DefaultsStore {
           ? [{ field: 'file', code: 'io', detail: channelDown ? 'workspace unreachable' : `${DEFAULTS_FILE} exists but could not be read` }]
           : parsed.problems
         const methodRead: 'ok' | 'absent' | 'error' = library.kind === 'ok' ? 'ok' : library.kind
+        const methodEntries = library.kind === 'ok' ? foldLibrary(library.text) : []
         const methodState = library.kind === 'ok'
           ? resolveMethodDefaultState(library.text)
           : { methodDefault: null, methodDefaults: [], conflict: false }
@@ -159,6 +162,7 @@ export function createDefaultsStore(deps: DefaultsStoreDeps): DefaultsStore {
           methodDefault: methodState.methodDefault,
           methodConflict: methodState.conflict,
           methodRead,
+          methodCount: methodEntries.length,
           revision: parsed.value.revision,
           pending: (pendingWrites.get(sessionId) ?? 0) > 0,
           outcome: nextOutcome,

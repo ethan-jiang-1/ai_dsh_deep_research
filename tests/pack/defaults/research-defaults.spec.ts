@@ -156,9 +156,9 @@ test('sanitizePatch：只接受三轴；method/gates/未知键拒绝；audience 
   }
 })
 
-test('按钮状态：auto / method / count / invalid', () => {
+test('按钮状态（M13）：auto / count / invalid 且不再包含 method 态', () => {
   assert.equal(defaultsButtonState({ value: emptyDefaults(), methodDefault: null }).kind, 'auto')
-  assert.equal(defaultsButtonState({ value: emptyDefaults(), methodDefault: '格局调研' }).kind, 'method')
+  assert.equal(defaultsButtonState({ value: emptyDefaults(), methodDefault: '格局调研' }).kind, 'auto')
   const parsed = parseDefaults(JSON.stringify(valid))
   const counted = defaultsButtonState({ value: parsed.value, methodDefault: null })
   assert.equal(counted.kind, 'count')

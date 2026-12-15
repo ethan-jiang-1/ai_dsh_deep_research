@@ -104,6 +104,8 @@ export interface RegisterResearchSidebarDeps {
   readonly canLeaveActivePanel?: () => boolean
   /** 终稿可用性单一事实（BUG-772，apply.ts 单点装配）。 */
   readonly finalAvailability?: FinalAvailabilityStore | undefined
+  /** V7 Slice 4：「研究报告」节标题右端直达 Hub 档案。 */
+  readonly onOpenAllArchives?: () => void
   readonly t: (key: DeepResearchPackLocaleKey, params?: Record<string, string>) => string
 }
 
@@ -121,7 +123,10 @@ interface SidebarSessionRecordLike {
 export function registerResearchSidebar(
   scoped: ClientContext,
   deps: RegisterResearchSidebarDeps,
-): { readonly selectedWorkspacePath: HostObservable<string | null> } {
+): {
+  readonly selectedWorkspacePath: HostObservable<string | null>
+  readonly setSelectedWorkspacePath: (next: string | null) => void
+} {
   const layout = scoped.layout
   const sidebarPanels = createLocalSnapshot<readonly SidebarPanelMetadata[]>([])
   const unpinnedPanels = createLocalSnapshot<readonly string[]>([])
@@ -379,11 +384,15 @@ export function registerResearchSidebar(
       onReconcileWorkspacePath: (next: string | null) => {
         selectedWorkspacePath.set(next)
       },
+      onOpenAllArchives: deps.onOpenAllArchives,
       hooks: { searchRequests, renameRequests, archiveRequests, actionNotices, selectedWorkspacePath },
     }),
   }, ResearchSidebarBrowser)), 'deep-research-pack: research sidebar browser')
 
   syncSidebarPanels()
   syncEntryActions()
-  return { selectedWorkspacePath }
+  return {
+    selectedWorkspacePath,
+    setSelectedWorkspacePath: (next: string | null) => { selectedWorkspacePath.set(next) },
+  }
 }

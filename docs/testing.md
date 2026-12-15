@@ -36,7 +36,7 @@
 ### L0 结构面（机械门禁，keyless）
 
 - **定义**：仓库结构、文件卫生、preset 声明完整性、vendor 铁律与静态契约等机械可查的不变量。
-- **最小真检查（fresh clone 可跑）**：`pnpm verify`（= `node checks/verify/verify.ts`，含 `pack-lint`）+ `pnpm test`（Vitest 4 默认回归，含领域语义扫描）——两件均 keyless、无 vendor 构建产物。
+- **最小真检查（fresh clone 可跑）**：`pnpm verify`（= `node checks/verify/verify.ts`，含 `pack-lint` 与 `client-vocab` L0 禁词门禁）+ `pnpm test`（Vitest 4 默认回归，含领域语义扫描）——两件均 keyless、无 vendor 构建产物。
   - **入口成本口径**：两条命令都有等价**直调形**（`node checks/verify/verify.ts` / `node_modules/.bin/vitest run --project spec --project checks --project vendor`）。`pnpm` 在本仓的巨型 vendor workspace 上每次调用附 ≈5 秒起价（`pnpm --version` 实测 5–8 秒），`pnpm test` 现在以单进程直接跑三项目、不再嵌套三层。**分工：CI 口径 = `pnpm`（与 `ci.yml` 逐字一致，不许在日常改动里漂移）；日常收尾口径 = 直调**（`pre-commit` 早已是直调）。本机实测（2026-12-09，同会话 warm）：直调 verify 5 秒 / `pnpm verify` 10 秒。绝对值随机器与负载漂移，可比的是**同机相对差**——不要把绝对秒数当 CI 基线。
 - **加跑面**：
   - `pnpm lint`（standalone oxlint 快速无类型档检查 pack `src/`、`checks/`、`tools/`、`probes/` 与 `tests/`，并对 `checks/`/`tools/`/`probes/`/`tests/` 严禁无用禁用指令（pack `src/` 的无用禁用由 `lint:type-aware` 承担）；完整 `typeAware` 与 `src/` 无用禁用由 `pnpm lint:type-aware` 承担 `packages/deep-research-pack/src`、`tests` 与维护脚本面 `{checks,probes,tools}`）、`pnpm test:silent`（单行绿灯与防空跑包装）与 `pnpm test:vendor`（vendor 源码契约，fresh clone 可跑）；

@@ -88,7 +88,7 @@ export interface ParsedDefaults {
 
 /** 按钮/面板用的粗状态；文案由 client 字典映射。 */
 export interface DefaultsButtonState {
-  readonly kind: 'auto' | 'method' | 'count' | 'invalid'
+  readonly kind: 'auto' | 'count' | 'invalid'
   readonly count: number
   readonly methodDefault: string | null
 }
@@ -394,7 +394,21 @@ export function sanitizePatch(patch: unknown): { patch: DefaultsPatch; problems:
   }
 }
 
-/** 按钮粗状态：invalid > count > method > auto；count 只数三轴。 */
+/**
+ * 协议提交前的默认编辑/显性门控谓词（M6）：
+ * 仅在 `writeSlug === null` 且未处于 `hitl_pending` / `running` / `delivered` 时允许编辑并呈露入口。
+ */
+export function isDefaultsEditableBeforeCommit(
+  projection: { readonly slug?: string | null; readonly phase?: string } | null | undefined,
+): boolean {
+  if (projection === null || projection === undefined) return true
+  if ((projection.slug ?? null) !== null) return false
+  return projection.phase !== 'hitl_pending'
+    && projection.phase !== 'running'
+    && projection.phase !== 'delivered'
+}
+
+/** 按钮粗状态：invalid > count > auto；count 只数三轴（健康方法默认不再点亮开题默认胶囊，M13）。 */
 export function defaultsButtonState(input: {
   readonly value: DefaultsValue
   readonly methodDefault: string | null
@@ -403,8 +417,7 @@ export function defaultsButtonState(input: {
   const count = countSetAxes(input.value)
   if ((input.problems?.length ?? 0) > 0) return { kind: 'invalid', count, methodDefault: input.methodDefault }
   if (count > 0) return { kind: 'count', count, methodDefault: input.methodDefault }
-  if (input.methodDefault !== null) return { kind: 'method', count: 0, methodDefault: input.methodDefault }
-  return { kind: 'auto', count: 0, methodDefault: null }
+  return { kind: 'auto', count: 0, methodDefault: input.methodDefault }
 }
 
 /** 方法库默认解析状态（供 Host context 与 Client store 同源消费，BUG-785）。 */

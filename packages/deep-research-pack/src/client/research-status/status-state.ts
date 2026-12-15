@@ -281,9 +281,12 @@ export function criticHealingStateOf(input: {
   readonly focusPhase: string
   readonly reviewVerdict: ReviewVerdict
   readonly delivered: boolean
+  readonly sessionRunning?: boolean
+  readonly activeMembers?: number
 }): CriticHealingState {
-  if (input.focusPhase === 'running' && !input.delivered && input.reviewVerdict === 'fail') return 'healing'
-  return 'none'
+  if (input.focusPhase !== 'running' || input.delivered || input.reviewVerdict !== 'fail') return 'none'
+  if (input.sessionRunning === false && (input.activeMembers ?? 0) === 0) return 'none'
+  return 'healing'
 }
 
 export interface BlueprintTrack {

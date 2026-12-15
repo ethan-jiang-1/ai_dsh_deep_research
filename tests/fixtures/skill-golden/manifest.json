@@ -83,7 +83,7 @@
     },
     {
       "path": "packages/deep-research-pack/presets/lead/skills/research-brief/SKILL.md",
-      "sha256": "ea6964f9658504e9212fba0e7a0403a5efbc8af281ea79d22a020c3d5e9e8819"
+      "sha256": "f0b2f0c4f5c9de74e390eafc34673a4fee01f9649b0098df0e29ad6b711332d3"
     },
     {
       "path": "packages/deep-research-pack/presets/lead/skills/research-planning/SKILL.md",
@@ -99,11 +99,11 @@
     },
     {
       "path": "packages/deep-research-pack/presets/method-editor/skills/method-from-run/SKILL.md",
-      "sha256": "11885fcfa7961f8b69e94bc19ac9ca6664ac010e6795a9530cbe2c24f43a2a0e"
+      "sha256": "f0322ead902f0525ff6d8da565af7347b0c31166efdbbd6019c05a470fa5df60"
     },
     {
       "path": "packages/deep-research-pack/presets/method-editor/skills/method-interview/SKILL.md",
-      "sha256": "716d85d04fd90952f4ffd73096f23646f09bbe7a7f1fd626d880e80ab41fe4c1"
+      "sha256": "382f91e4362f0a092cb3e7cabc86664524717b6caeb0fddd2132cf16434bdc39"
     },
     {
       "path": "packages/deep-research-pack/presets/scout/skills/lead-mapping/SKILL.md",

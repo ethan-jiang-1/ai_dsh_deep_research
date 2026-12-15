@@ -383,3 +383,93 @@ test('BUG-615 ResearchHubPanel：跨工作区 orphan 终稿当 mainView 停留�
     rtl.cleanup()
   }
 })
+
+test('V7 M10 ResearchHubPanel / RunsView：未完成活跃孤儿 Run 显性提供「基于此工作区继续研究」，仅通过 startResearch 预填续研草稿（D18 不自动发送）', async () => {
+  const rtl = await loadRtl()
+  const drafts: Array<{ readonly prompt: string | undefined; readonly cwd: string | undefined }> = []
+  const byId: Record<string, SessionSummary> = {
+    's-cur': stubAs<SessionSummary>({ id: SessionId('s-cur'), cwd: '/ws/research', updatedAt: 500 }),
+  }
+  const sessionsState = stubAs<SessionListState>({
+    ids: [SessionId('s-cur')],
+    byId,
+    projectionsBySession: {},
+  })
+  const orphanSource = makeRunSource({
+    'drt_orphan-wip': {
+      'question.md': '# Orphan WIP\n\n未完成的活跃孤儿课题\n',
+    },
+  })
+  try {
+    const { container } = rtl.render(createElement(ResearchHubPanel, stubAs<ResearchHubPanelProps>({
+      t,
+      useSessions: sel => sel(sessionsState),
+      runSource: () => orphanSource,
+      openSession: () => {},
+      openStatus: () => {},
+      openFinal: () => {},
+      backToChat: () => {},
+      startResearch: (prompt, cwd) => {
+        drafts.push({ prompt, cwd })
+      },
+      readStoredSessionId: () => 's-cur',
+    })))
+    await rtl.waitFor(() => {
+      if (container.querySelector('[data-hub-run-slug="orphan-wip"]') === null) throw new Error('wait orphan-wip')
+    })
+    const card = container.querySelector('[data-hub-run-slug="orphan-wip"]')
+    assert.ok(card !== null)
+    const resumeBtn = card.querySelector('[data-testid="run-resume-orphan-btn"]')
+    assert.ok(resumeBtn !== null, '活跃未交付孤儿 Run 必须渲染继续研究按钮')
+    rtl.fireEvent.click(resumeBtn)
+    assert.equal(drafts.length, 1)
+    assert.equal(drafts[0]?.cwd, '/ws/research')
+    assert.match(drafts[0]?.prompt ?? '', /drt_orphan-wip/)
+  } finally {
+    rtl.cleanup()
+  }
+})
+
+test('V7 M10 RunsView：activeWorkspaceCwd 缺失时续跑孤儿 Run 仍安全预填草稿且 cwd 透传 undefined 不抛错', async () => {
+  const rtl = await loadRtl()
+  const drafts: Array<{ readonly prompt: string | undefined; readonly cwd: string | undefined }> = []
+  const byId: Record<string, SessionSummary> = {
+    's-no-cwd': stubAs<SessionSummary>({ id: SessionId('s-no-cwd'), updatedAt: 500 }),
+  }
+  const sessionsState = stubAs<SessionListState>({
+    ids: [SessionId('s-no-cwd')],
+    byId,
+    projectionsBySession: {},
+  })
+  const orphanSource = makeRunSource({
+    'drt_orphan-nocwd': {
+      'question.md': '# Orphan No CWD\n\n缺 cwd 的孤儿课题\n',
+    },
+  })
+  try {
+    const { container } = rtl.render(createElement(ResearchHubPanel, stubAs<ResearchHubPanelProps>({
+      t,
+      useSessions: sel => sel(sessionsState),
+      runSource: () => orphanSource,
+      openSession: () => {},
+      openStatus: () => {},
+      openFinal: () => {},
+      backToChat: () => {},
+      startResearch: (prompt, cwd) => {
+        drafts.push({ prompt, cwd })
+      },
+      readStoredSessionId: () => 's-no-cwd',
+    })))
+    await rtl.waitFor(() => {
+      if (container.querySelector('[data-hub-run-slug="orphan-nocwd"]') === null) throw new Error('wait orphan-nocwd')
+    })
+    const resumeBtn = container.querySelector('[data-hub-run-slug="orphan-nocwd"] [data-testid="run-resume-orphan-btn"]')
+    assert.ok(resumeBtn !== null)
+    assert.doesNotThrow(() => { rtl.fireEvent.click(resumeBtn) })
+    assert.equal(drafts.length, 1)
+    assert.equal(drafts[0]?.cwd, undefined)
+    assert.match(drafts[0]?.prompt ?? '', /drt_orphan-nocwd/)
+  } finally {
+    rtl.cleanup()
+  }
+})

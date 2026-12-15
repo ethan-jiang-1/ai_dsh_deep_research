@@ -774,3 +774,145 @@ test('BUG-622 ResearchGraphTab / GraphVersionRail：仅有同版本或超前快�
   assert.equal(buttons.some(b => b.includes('vnull')), false, `不得渲染「vnull」按钮: ${JSON.stringify(buttons)}`)
   assert.equal(buttons.includes(zh.graphShowDiff), false, 'latestSnapshot=null 时不得渲染空转「看差异」按钮')
 })
+
+test('V7 M9 ResearchStatusTab：静止未交付隐藏脉冲绿点并显性给续跑横幅；恢复 running 恢复安心指示；熔断守卫跨 turn/end 提供一键解锁（D18 只填草稿）', async () => {
+  const inserted: string[] = []
+  const inputActions = stubAs<NonNullable<ResearchStatusTabProps['inputActions']>>({
+    captureInsertion: () => ({ start: 0, end: 0, draftRev: 0 }),
+    insertText: (text: string) => {
+      inserted.push(text)
+      return true
+    },
+    setDraft: () => {},
+  })
+  const makeStatusRun = (sid: string, events: readonly unknown[], running: boolean) => {
+    const run = makeMaliciousRunSource({
+      tree: {
+        drt_m9: {
+          'question.md': '# M9 课题\n\n研究运行状态收口\n',
+        },
+      },
+    })
+    const statuses: SessionStatusSnapshot = running
+      ? new Map([[SessionId(sid), stubAs<SessionStatus>({ running: true })]])
+      : new Map()
+    return render(createElement(ResearchStatusTab, stubAs<ResearchStatusTabProps>({
+      sessionId: SessionId(sid),
+      t: tZh,
+      useTabInfo: () => makeTabInfo('sidebar://research-status'),
+      useSession: selectorHookOf(emptySession),
+      useSessions: selectorHookOf(emptySessions),
+      useSessionStatus: selectorHookOf(statuses),
+      inputActions,
+      openFinal: () => {},
+      revealStatusTab: () => {},
+      follow: async function* (_target, signal): AsyncGenerator<JournalFrame> {
+        yield { kind: 'history', events }
+        await new Promise<void>((resolve) => { signal.addEventListener('abort', () => { resolve() }, { once: true }) })
+      },
+      runSource: () => run.source,
+    })))
+  }
+
+  // ① 主会话与队员都静止且未交付：关掉 quietReassurance，渲染 status-paused-banner，点按只预填草稿
+  const idleView = makeStatusRun(
+    's-m9-idle',
+    [toolCall({ name: 'write', callId: 'w-idle', arguments: { file_path: 'drt_m9/question.md' } })],
+    false,
+  )
+  try {
+    await flushUi(act)
+    assert.equal(idleView.container.querySelector('[data-testid="status-quiet-reassurance"]'), null)
+    assert.ok(idleView.container.querySelector('[data-testid="status-paused-banner"]') !== null)
+    const continueBtn = idleView.container.querySelector('[data-testid="status-paused-continue-btn"]')
+    assert.ok(continueBtn !== null)
+    fireEvent.click(continueBtn)
+    assert.equal(inserted.length, 1)
+    assert.equal(inserted[0], zh.statusPausedContinuePrompt)
+  } finally {
+    idleView.unmount()
+  }
+
+  // ② 主会话恢复 running：恢复 status-quiet-reassurance 并撤掉 paused-banner
+  const liveView = makeStatusRun(
+    's-m9-live',
+    [toolCall({ name: 'write', callId: 'w-live', arguments: { file_path: 'drt_m9/question.md' } })],
+    true,
+  )
+  try {
+    await flushUi(act)
+    assert.ok(liveView.container.querySelector('[data-testid="status-quiet-reassurance"]') !== null)
+    assert.equal(liveView.container.querySelector('[data-testid="status-paused-banner"]'), null)
+  } finally {
+    liveView.unmount()
+  }
+
+  // ③ TOOL_FAILURE_CIRCUIT_OPEN 跨正常 turn/end：保持阻断条并给一键解锁恢复钮（D18 只填草稿）
+  inserted.length = 0
+  const guardView = makeStatusRun(
+    's-m9-guard',
+    [
+      toolCall({ name: 'write', callId: 'w-guard', arguments: { file_path: 'drt_m9/question.md' } }),
+      { type: 'turn/start', seq: 2, time: 1_000, data: { turn: 1 } },
+      {
+        type: 'tool/result',
+        seq: 3,
+        time: 2_000,
+        data: {
+          callId: 'c-fail',
+          isError: true,
+          message: { role: 'tool', isError: true, content: [{ type: 'text', text: '[TOOL_FAILURE_CIRCUIT_OPEN] web_fetch blocked' }] },
+        },
+      },
+      { type: 'turn/end', seq: 4, time: 3_000, data: { turn: 1, reason: { kind: 'completed' } } },
+    ],
+    false,
+  )
+  try {
+    await flushUi(act)
+    assert.equal(guardView.container.querySelector('[data-testid="status-quiet-reassurance"]'), null)
+    assert.ok(guardView.container.querySelector('[data-testid="status-guard-recovery"]') !== null)
+    const unlockBtn = guardView.container.querySelector('[data-testid="status-guard-continue-btn"]')
+    assert.ok(unlockBtn !== null)
+    assert.equal(unlockBtn?.textContent, zh.statusGuardUnlockBtn)
+    fireEvent.click(unlockBtn)
+    assert.equal(inserted.length, 1)
+    assert.equal(inserted[0], zh.statusGuardUnlockPrompt)
+  } finally {
+    guardView.unmount()
+  }
+
+  // ④ PRESENT_PREREQ_UNMET：提交前置未齐应显示专门文案与「补齐后继续推进 →」按钮
+  inserted.length = 0
+  const prereqView = makeStatusRun(
+    's-m9-prereq',
+    [
+      toolCall({ name: 'write', callId: 'w-prereq', arguments: { file_path: 'drt_m9/question.md' } }),
+      {
+        type: 'tool/result',
+        seq: 2,
+        time: 2_000,
+        data: {
+          callId: 'c-present',
+          isError: true,
+          message: { role: 'tool', isError: true, content: [{ type: 'text', text: '[PRESENT_PREREQ_UNMET] missing review PASS' }] },
+        },
+      },
+    ],
+    false,
+  )
+  try {
+    await flushUi(act)
+    const guardEl = prereqView.container.querySelector('[data-testid="status-guard-recovery"]')
+    assert.ok(guardEl !== null)
+    assert.match(guardEl?.textContent ?? '', new RegExp(zh.statusGuardPresentTitle))
+    const continueBtn = prereqView.container.querySelector('[data-testid="status-guard-continue-btn"]')
+    assert.ok(continueBtn !== null)
+    assert.equal(continueBtn?.textContent, zh.statusGuardPresentBtn)
+    fireEvent.click(continueBtn)
+    assert.equal(inserted.length, 1)
+    assert.equal(inserted[0], zh.statusGuardPresentPrompt)
+  } finally {
+    prereqView.unmount()
+  }
+})

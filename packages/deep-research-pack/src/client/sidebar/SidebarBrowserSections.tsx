@@ -100,6 +100,7 @@ export interface SidebarBrowserSectionsProps {
   readonly onRunPromote: (id: SessionId) => void
   readonly onToggleArchived: () => void
   readonly onRestoreArchived: (id: SessionId) => void
+  readonly onOpenAllArchives?: (() => void) | undefined
 }
 
 /** 渲染参谋台滚动区内的分组列表（进行中、研究报告、折叠其他对话、已归档恢复）。 */
@@ -127,6 +128,7 @@ export function SidebarBrowserSections({
   onRunPromote,
   onToggleArchived,
   onRestoreArchived,
+  onOpenAllArchives,
 }: SidebarBrowserSectionsProps): ReactNode {
   const totalVisibleMatches = partitioned.active.length + partitioned.delivered.length
     + partitioned.pending.length + partitioned.other.length
@@ -242,7 +244,19 @@ export function SidebarBrowserSections({
                   <span>{t('sidebarSectionReports')}</span>
                   <span className={css.countPill}>{partitioned.delivered.length}</span>
                 </span>
-                {searchTogglePlacedInDelivered && searchToggleButton}
+                <span className={css.sectionHeaderRight}>
+                  {onOpenAllArchives !== undefined && (
+                    <button
+                      type="button"
+                      className={css.allArchivesBtn}
+                      data-testid="sidebar-all-archives-link"
+                      onClick={onOpenAllArchives}
+                    >
+                      {t('sidebarAllArchives')}
+                    </button>
+                  )}
+                  {searchTogglePlacedInDelivered && searchToggleButton}
+                </span>
               </div>
               {partitioned.delivered.length === 0 ? (
                 <div className={css.emptyHint}>{t('sidebarReportsEmpty')}</div>

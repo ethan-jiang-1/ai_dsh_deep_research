@@ -19,7 +19,7 @@ import { fieldOf, isRecord, textOfString } from '../lib/shared/unknown-readers.t
 import { authenticate, bootWeb, postClientRequest } from '../lib/shared/web-harness.ts'
 import { presetRoles } from '../lib/shared/roles.ts'
 import { loadReplayScene, discoverReplayFaces } from '../lib/harness/replay-scene.ts'
-import { researchWorkspaceGroup, projectKey } from '../lib/shared/session-log.ts'
+import { projectKey } from '../lib/shared/session-log.ts'
 import { compareWorkspaceTrees, isolatedCwd, prepareIsolatedCwd, readExpectedTree, snapshotTree, writeExpectedTree } from '../lib/harness/replay-workspace.ts'
 import { captureReadyOf, compareLoopSpine, compareReplayRequests, compareReplaySettlements, unjudgedInjectionKinds, unexpectedInjectionKinds, sentinelInAssistantText, turnCompleted } from '../lib/shared/replay-request.ts'
 import { PIN_FILES, pinEvents, pinLog, restoreEvents, serializeEvents, serializeSystemPin, serializeToolsPin } from '../lib/shared/replay-pins.ts'
@@ -272,12 +272,13 @@ for (const { face, scene } of SCENES) {
     continue;
     }
 
-    // ── 回放 cwd：声明 workspaceFinal 的 case 跑在**隔离目录**（runtime/smoke-workspace/…，锁内确定性路径，开跑前清空；
-    //    <caseDir>/workspace/ 在场则作种子——vendor「scenario-local seed」），回合后对它做完整树快照比 workspace.expected/。
-    //    未声明的 case 仍跑活的 research-workspace（历史形态；它的世界树无法绝对比对也无法入库）。
+    // ── 回放 cwd：所有场景一律跑在**隔离目录**（runtime/smoke-workspace/…，锁内确定性路径，开跑前清空；
+    //    <caseDir>/workspace/ 在场则作种子——vendor「scenario-local seed」），避免开发者本地
+    //    research-workspace/ 残留的 research-defaults.json 或 method-library.md 污染回放；
+    //    仅当 sc.workspaceFinal 非空时在回合后比对完整树 workspace.expected/。
     //    cwd 对 B 层透明：两侧都投影成 `{{cwd}}`（shared/replay-project）。
     const WS = sc.workspaceFinal
-  const CWD = WS === null ? join(ROOT, 'research-workspace') : prepareIsolatedCwd(isolatedCwd({ repoRoot: ROOT, face, caseId: sc.id }), WS.seedDir)
+  const CWD = prepareIsolatedCwd(isolatedCwd({ repoRoot: ROOT, face, caseId: sc.id }), WS?.seedDir ?? null)
 
   // ── 回放 patch：禁真 LLM → 插 llm-replay（接线模板 = vendor web-search-endpoint-guidance）──
   const tmp = mkdtempSync(join(tmpdir(), 'snapshot-replay-'))
@@ -375,8 +376,7 @@ for (const { face, scene } of SCENES) {
     // ── A 层：轮询**本场景本次创建的会话 id** 的日志（mtime ≥ BOOT_START——旧回放会话不算数）──
     // 不扫同组其他会话目录：四角色共用同一 session 组，跨目录扫描会把上一场景的日志当成本场景的
     // （实测假红：某场景比到了前一场景的 persona 与 skill catalog）。
-    const group = WS === null ? researchWorkspaceGroup(SESSIONS) : projectKey(CWD)
-    if (group === undefined) throw new Error(`未找到 research-workspace 会话组（${SESSIONS}）`)
+    const group = projectKey(CWD)
     const ownLog = join(SESSIONS, group, sessionId, 'session.v4.jsonl.zstd')
     const readLog = (log: string): string | null => {
         try { return execSync(`zstd -dc "${log}" 2>/dev/null`, { maxBuffer: 64 * 1024 * 1024 }).toString('utf8') }

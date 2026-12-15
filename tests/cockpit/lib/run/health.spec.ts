@@ -326,3 +326,79 @@ test('BUG-803：retry 失败 + interrupted turn/end 保留错误并进入 stalle
   assert.equal(completed.lastTurnError, null, '正常 completed 收口仍应清空旧错误')
   assert.equal(completed.stalled, false)
 })
+
+test('V7 M9：TOOL_FAILURE_CIRCUIT_OPEN 与 PRESENT_PREREQ_UNMET 跨正常 turn/end 保持阻塞，由 user/message、turn/start 或 deliverables/presented 复位', () => {
+  const circuitBlocked = runHealthOf([
+    canonicalTurnStart({ seq: 1, time: T - 60_000, turn: 1 }),
+    canonicalToolResult({
+      seq: 2,
+      time: T - 45_000,
+      callId: 'c-circuit',
+      text: '[TOOL_FAILURE_CIRCUIT_OPEN] web_fetch failed 3 times consecutively',
+      isError: true,
+    }),
+    canonicalTurnEnd({ seq: 3, time: T - 30_000, turn: 1, reason: { kind: 'completed' } }),
+  ], { now: T })
+  assert.equal(circuitBlocked.blockedByGuard, 'circuit_open')
+  assert.match(circuitBlocked.guardMessage ?? '', /TOOL_FAILURE_CIRCUIT_OPEN/)
+  assert.match(circuitBlocked.lastTurnError ?? '', /TOOL_FAILURE_CIRCUIT_OPEN/)
+
+  const clearedByUser = runHealthOf([
+    canonicalTurnStart({ seq: 1, time: T - 60_000, turn: 1 }),
+    canonicalToolResult({
+      seq: 2,
+      time: T - 45_000,
+      callId: 'c-circuit',
+      text: '[TOOL_FAILURE_CIRCUIT_OPEN] web_fetch failed 3 times consecutively',
+      isError: true,
+    }),
+    canonicalTurnEnd({ seq: 3, time: T - 30_000, turn: 1, reason: { kind: 'completed' } }),
+    event('user/message', T - 10_000, { text: '请换检索工具继续' }),
+  ], { now: T })
+  assert.equal(clearedByUser.blockedByGuard, null)
+  assert.equal(clearedByUser.guardMessage, null)
+  assert.equal(clearedByUser.lastTurnError, null)
+
+  const clearedByTurnStart = runHealthOf([
+    canonicalToolResult({
+      seq: 2,
+      time: T - 45_000,
+      callId: 'c-circuit',
+      text: '[TOOL_FAILURE_CIRCUIT_OPEN] blocked',
+      isError: true,
+    }),
+    canonicalTurnEnd({ seq: 3, time: T - 30_000, turn: 1, reason: { kind: 'completed' } }),
+    canonicalTurnStart({ seq: 4, time: T - 10_000, turn: 2 }),
+  ], { now: T })
+  assert.equal(clearedByTurnStart.blockedByGuard, null)
+  assert.equal(clearedByTurnStart.guardMessage, null)
+
+  const presentBlocked = runHealthOf([
+    canonicalTurnStart({ seq: 1, time: T - 60_000, turn: 1 }),
+    canonicalToolResult({
+      seq: 2,
+      time: T - 45_000,
+      callId: 'c-present',
+      text: '[PRESENT_PREREQ_UNMET] missing critic APPROVED readiness',
+      isError: true,
+    }),
+    canonicalTurnEnd({ seq: 3, time: T - 30_000, turn: 1, reason: { kind: 'completed' } }),
+  ], { now: T })
+  assert.equal(presentBlocked.blockedByGuard, 'present_prereq')
+  assert.match(presentBlocked.guardMessage ?? '', /PRESENT_PREREQ_UNMET/)
+
+  const clearedByPresented = runHealthOf([
+    canonicalTurnStart({ seq: 1, time: T - 60_000, turn: 1 }),
+    canonicalToolResult({
+      seq: 2,
+      time: T - 45_000,
+      callId: 'c-present',
+      text: '[PRESENT_PREREQ_UNMET] missing critic APPROVED readiness',
+      isError: true,
+    }),
+    canonicalTurnEnd({ seq: 3, time: T - 30_000, turn: 1, reason: { kind: 'completed' } }),
+    event('deliverables/presented', T - 5_000, {}),
+  ], { now: T })
+  assert.equal(clearedByPresented.blockedByGuard, null)
+  assert.equal(clearedByPresented.guardMessage, null)
+})

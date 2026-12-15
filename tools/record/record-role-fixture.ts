@@ -19,7 +19,7 @@
 // 有界重试，连续落败 fail-loud；mirror 无 mcp 行（MCP_PLAYWRIGHT=0 形态）时谓词不适用。
 // 等待/重试替代时序运气（checks/AGENTS「等待显式状态」——此处显式状态 = 产出件谓词）。
 import { spawn, execSync } from 'node:child_process'
-import { writeFileSync, readFileSync, existsSync, mkdirSync, readdirSync, statSync } from 'node:fs'
+import { writeFileSync, readFileSync, existsSync, mkdirSync, rmSync, statSync } from 'node:fs'
 import { join, resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { randomUUID } from 'node:crypto'
@@ -30,6 +30,7 @@ import { PIN_FILES, pinLog, serializeSystemPin, serializeToolsPin } from '../../
 import { fixedPointViolations, positionRoots, projectLog } from '../../checks/lib/shared/replay-project.ts'
 import { fieldOf, textOfStrict } from '../../checks/lib/shared/unknown-readers.ts'
 import { argvValue } from '../../checks/lib/shared/cli-entry.ts'
+import { projectKey } from '../../checks/lib/shared/session-log.ts'
 import { postClientRequest } from '../../checks/lib/shared/web-harness.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
@@ -87,8 +88,11 @@ const expectMcp = existsSync(mirrorPatch) && /mcp|playwright/i.test(readFileSync
 //    process.exit 跳过 finally，故 fatal 一律 throw，由顶层统一打印并退出）。──
 const VENDOR = join(ROOT, 'vendor', 'dsh')
 const bin = join(VENDOR, 'apps', 'cli', 'src', 'bin.ts')
+const RECORD_CWD = join(ROOT, 'runtime', 'smoke-workspace', 'record-role-fixture', ROLE)
 
 const recordOnce = async () => {
+  rmSync(RECORD_CWD, { recursive: true, force: true })
+  mkdirSync(RECORD_CWD, { recursive: true })
   // LLM 流 socket 隔离预载（用户指令 2026-10-13：一次性连接不复用——postmortem 2026-10-13）
   const iso = join(ROOT, 'tools', 'channel', 'llm-socket-isolation.cjs')
   const child = spawn(process.execPath, ['--import', 'tsx/esm', bin, '--profile', 'deep-research', '--', '--port', String(PORT), '--no-open'], { cwd: VENDOR, env: withModelKey(scrubbedEnv({ DSH_HOME, PATH: process.env.PATH, NODE_OPTIONS: `--require ${iso}` })), stdio: ['ignore', 'pipe', 'pipe'], detached: true })
@@ -132,7 +136,7 @@ const recordOnce = async () => {
       return fieldOf(result, 'value')
     }
 
-    const ws = await rpc('workspace/create', { request: { path: join(ROOT, 'research-workspace') } })
+    const ws = await rpc('workspace/create', { request: { path: RECORD_CWD } })
     const workspaceId = fieldOf(fieldOf(ws, 'workspace'), 'workspaceId') ?? fieldOf(ws, 'workspaceId')
     const created = await rpc('session/create', { request: { workspaceId, agentPreset: ROLE } })
     const sessionId = textOfStrict(fieldOf(created, 'id') ?? fieldOf(created, 'sessionId'))
@@ -142,8 +146,7 @@ const recordOnce = async () => {
     // ── 等回合落定：本会话日志出现哨兵 + 日志静默（连续 3 次轮询字节数不变——team-preflight
     //    时序教训：标记早现 ≠ 回合完成）──
     const SESSIONS = join(DSH_HOME, 'sessions')
-    const group = readdirSync(SESSIONS).find(d => d.includes('research-workspace'))
-    if (group === undefined) throw new Error('sessions 根下未发现 research-workspace 会话组（先 source tools/env.sh 并起过 web）')
+    const group = projectKey(RECORD_CWD)
     const logOf = (sid: string): string => join(SESSIONS, group, sid, 'session.v4.jsonl.zstd')
     const readLog = (log: string): string | null => { try { return execSync(`zstd -dc "${log}" 2>/dev/null`, { maxBuffer: 64 * 1024 * 1024 }).toString('utf8') } catch { return null } }
     // 哨兵只认 assistant 文本 + 等日志静默（死回合防误收，2026-10-13）。判据正本 =
@@ -173,6 +176,7 @@ const recordOnce = async () => {
     return logText
   } finally {
     cleanup()
+    rmSync(RECORD_CWD, { recursive: true, force: true })
   }
 }
 
@@ -204,7 +208,7 @@ mkdirSync(OUT_DIR, { recursive: true })
 // header 身份 → `{{session:1}}`/`{{cwd}}`/createdAt 0、uuid 身份首见令牌、位置根（本次 cwd / DSH_HOME / 仓根 /
 // 端口）→ 带类型令牌、time-context → 结构。回放器接受投影态并自补稠密 seq（vendor parseSessionFixture）。
 // 入口对 live 日志用同一函数投影后逐字比，故比对侧不再需要句式正则。
-const roots = positionRoots({ cwd: join(ROOT, 'research-workspace'), dshHome: DSH_HOME, repoRoot: ROOT, guiPort: PORT })
+const roots = positionRoots({ cwd: RECORD_CWD, dshHome: DSH_HOME, repoRoot: ROOT, guiPort: PORT })
 const projected = projectLog(logText, roots)
 // 请求面 pin（形态 = checks/lib/shared/replay-pins）：`request/header.tools` 与 system-prompt 正文
 // 抽成可读 sidecar，日志里只留 `{{tools}}`/`{{system}}`。理由：工具 schema 内联时改一个工具描述

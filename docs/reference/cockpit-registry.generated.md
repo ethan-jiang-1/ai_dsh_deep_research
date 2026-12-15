@@ -36,8 +36,9 @@
 | `src/client/contract/useContainerWidth.ts` | useContainerWidth.ts — 追踪容器元素实测宽度的共享 hook（BUG-472 / BUG-477 / BUG-482）。 |
 | `src/client/contract/workspace-boot.ts` | workspace-boot.ts — 启动期工作区选择/恢复（首屏 onboarding + 记忆恢复）。 |
 | `src/client/contract/workspace-files.ts` | workspace-files.ts — workspaceFiles 读面闭包（bundle 渐进面数据通道）。 |
-| `src/client/defaults/DefaultsButton.tsx` | client/defaults/DefaultsButton — composer 左侧的「研究默认」状态按钮（D50 / V5.5 零困惑显性条件）。 |
-| `src/client/defaults/DefaultsPanel.tsx` | client/defaults/DefaultsPanel — 全局「研究工作台 › 研究打法与偏好」顶部的「项目默认」块（D50 / V5.5）。 |
+| `src/client/defaults/DefaultsButton.tsx` | client/defaults/DefaultsButton — composer 左侧的「开题默认」条件门控胶囊（M2 / M6 / M13）。 |
+| `src/client/defaults/DefaultsModal.tsx` | client/defaults/DefaultsModal — shell.overlay 轻量开题默认弹窗（V7 换面不换页）。 |
+| `src/client/defaults/DefaultsPanel.tsx` | client/defaults/DefaultsPanel — 「方法与档案 › 开题默认」与轻量弹窗共用的「开题默认」面板（D50 / V7）。 |
 | `src/client/defaults/labels.ts` | client/defaults/labels — 项目默认 id → 字典 key 的显示投影（正本住 contract/defaults-contract.ts，本文件保留同面再导出）。 |
 | `src/client/defaults/SelectMenu.tsx` | SelectMenu.tsx — 项目默认面板下拉控件，使用 DSH 原生 Menu 原语替换原生 <select>。 |
 | `src/client/defaults/store.ts` | client/defaults/store — 项目研究默认的按 session 读/写状态（按钮与面板共用同一份）。 |
@@ -93,12 +94,12 @@
 | `src/client/research-graph/useGraphFeed.ts` | useGraphFeed.ts — 「研究图谱」页签的**数据装配**（journal 绑定 / plan.md 与快照读取）， |
 | `src/client/research-graph/WorkerChips.tsx` | WorkerChips.tsx — 一个队员的 worker chips（subagentCatalog 投影 → 二层 worker 的 label/mode/忙闲）。 |
 | `src/client/research-hub/HubSearchInput.tsx` | 工作台页内共用搜索框，消除 RunsView / LensesView 重复输入栏。 |
-| `src/client/research-hub/LensesView.tsx` | — |
-| `src/client/research-hub/ResearchHubPanel.tsx` | — |
-| `src/client/research-hub/RunsView.tsx` | — |
-| `src/client/research-status/InheritedBaselineCard.tsx` | InheritedBaselineCard.tsx —— Act 2A 立项对齐期的「继承研究基线」淡雅卡片（V5.5）。 |
+| `src/client/research-hub/LensesView.tsx` | 8 种内置分析视角只读参考目录（支持检索与一键复制使用提示，不自动起会话）。 |
+| `src/client/research-hub/ResearchHubPanel.tsx` | 全局「方法与档案（Research Hub）」main keyed 面板： |
+| `src/client/research-hub/RunsView.tsx` | 工作区 drt_* 研究档案列表视图（三位置聚合：当前 / archive / _abandoned），支持孤儿 Run 预填续跑。 |
+| `src/client/research-status/InheritedBaselineCard.tsx` | InheritedBaselineCard.tsx —— Act 2A 立项对齐期的「继承研究基线」淡雅卡片（V5.5 / V7）。 |
 | `src/client/research-status/ProtocolCard.tsx` | — |
-| `src/client/research-status/QualityRadar.tsx` | — |
+| `src/client/research-status/QualityRadar.tsx` | 交互式信源含金量比例条与议题覆盖矩阵（V5.5 / V7）： |
 | `src/client/research-status/research-turn.ts` | research-turn.ts —— Turn 级研究里程碑投影（uiConversation.events Definition + selector）。 |
 | `src/client/research-status/ResearchGuideTab.tsx` | ResearchGuideTab — 右栏官方空白引导页替代实现（sidebar.right.tab.guide chain 槽；V5.5）。 |
 | `src/client/research-status/ResearchHeaderPill.tsx` | ResearchHeaderPill — 会话顶栏研究状态胶囊（conversation.session.header.actions）。 |
@@ -122,7 +123,6 @@
 | `src/client/sidebar/useSidebarSessionActions.ts` | useSidebarSessionActions.ts —— 参谋台行操作状态与异步突变编排（pin / archive / sweep / rename / promote）。 |
 | `src/client/start-and-chrome/directory-browse-wiring.ts` | directory-browse-wiring.ts —— browse 能力目录选择弹窗的装配（BUG-644）。 |
 | `src/client/start-and-chrome/DirectoryBrowseDialog.tsx` | DirectoryBrowseDialog.tsx —— browse 能力下的包内目录浏览弹窗（BUG-644，shell.overlay 列表槽）。 |
-| `src/client/start-and-chrome/HeroResearchOptions.tsx` | HeroResearchOptions.tsx —— 空白会话 Hero 控件行右侧单枚克制偏好入口（conversation.hero.options）。 |
 | `src/client/start-and-chrome/inbox-model.ts` | inbox-model.ts —— V6.0 S2 首屏收件台的纯分区（回来先看「你不在的这几天」）。 |
 | `src/client/start-and-chrome/NonLeadHeaderBadge.tsx` | NonLeadHeaderBadge.tsx —— 会话顶栏异常态预设提示标（conversation.session.header.actions）。 |
 | `src/client/start-and-chrome/preset-surface.ts` | preset-surface.ts —— 单用户入口（Lead）零选择器架构的三处极小客户端收口： |
@@ -149,6 +149,7 @@
 | `src/lib/events/tool-card.ts` | 工具卡的共享纯逻辑（研究语义工具卡 S2 + R2.3 富语义结果折算）。 |
 | `src/lib/method-library/library-fold.ts` | 方法库折算（D25 期 1 + detail-ux 期 1.5）：method-library.md 文本 → 偏好条目 + 管理指令文本。 |
 | `src/lib/method-library/method-draft.ts` | method-draft 解析（D37 阶段 3）：从方法编辑的 assistant 消息里取**最后一个** method-draft |
+| `src/lib/method-library/method-index.ts` | method-index.ts — 统一 Tier 1 开题轻索引（内置 5 条 + 工作区 method-library.md 自建方法）。 |
 | `src/lib/method-library/method-library-commands.ts` | — |
 | `src/lib/method-library/method-library-events.ts` | Decode the live Session events used by Method Library draft and operation watchers. |
 | `src/lib/method-library/method-library-hash.ts` | Return the lowercase SHA-256 digest used to bind a save command to its entry text. |

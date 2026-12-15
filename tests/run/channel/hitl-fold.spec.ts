@@ -6,7 +6,7 @@
 //   「交付审阅」pending——即 BUG-002 原始误标形态）→ 本文件两条 BUG-002 测齐红；还原 → 绿。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { deriveAnchors, foldHitlPending } from '../../../packages/deep-research-pack/src/lib/events/hitl-fold.ts'
+import { askKindOf, deriveAnchors, foldHitlPending } from '../../../packages/deep-research-pack/src/lib/events/hitl-fold.ts'
 import { toolCall, toolResult } from '../../fixtures/events.ts'
 
 // 事件构造走 tests/fixtures/events.ts（wire 正本）；本文件的语义包装（v5 谓词的形态 defaults）留下。
@@ -151,4 +151,19 @@ test('deriveAnchors 畸形输入 fail-soft（截断 JSON 问数 = 0、永不 thr
   assert.equal(deriveAnchors([]).length, 2)
   assert.equal(deriveAnchors([null, 42, { type: 'tool/call' }]).length, 2)
   assert.equal(anchorAt(deriveAnchors([{ type: 'tool/call', data: { name: 'ask_user_question', arguments: '{"questions": [截断' } }]), 0).state, 'pending')
+})
+
+test('V7 M8 hitl1_plan（2B 计划确认卡）与中英文文案变体统一归属 hitl1', () => {
+  const byId = toolCall({
+    name: 'ask_user_question',
+    arguments: { questions: [{ id: 'hitl1_plan', header: '确认计划', options: [{ label: '继续' }] }] },
+  })
+  assert.equal(askKindOf(byId.data.arguments), 'hitl1')
+  assert.deepEqual(deriveAnchors([byId], { question: true, delivered: false }).map(a => [a.label, a.state]), [['立项确认', 'pending'], ['交付审阅', 'upcoming']])
+
+  const byZhOption = { questions: [{ id: 'confirm', options: [{ label: '按计划开跑（Recommended）' }, { label: '修订计划' }] }] }
+  assert.equal(askKindOf(byZhOption), 'hitl1')
+
+  const byEnOption = { questions: [{ id: 'confirm', options: [{ label: 'Run as planned (Recommended)' }, { label: 'Revise plan' }] }] }
+  assert.equal(askKindOf(byEnOption), 'hitl1')
 })

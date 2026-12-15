@@ -457,7 +457,12 @@ export function useOperationQueue(deps: OperationQueueDeps) {
       if (!confirmed) { setReceipt({ ok: false, detail: t('unsavedDuplicate', { name }) }); return }
     }
     const entryText = [
-      renderLibraryEntry({ name, sections: draft.sections, provenance: draft.provenance }),
+      renderLibraryEntry({
+        name,
+        ...(draft.meta === undefined ? {} : { meta: draft.meta }),
+        sections: draft.sections,
+        provenance: draft.provenance,
+      }),
       ...(draft.legacyText !== null && draft.legacyText.trim() !== '' ? [draft.legacyText.trim()] : []),
     ].join('\n')
     const saveAction = setDefault ? 'save-and-set-default' : 'save'

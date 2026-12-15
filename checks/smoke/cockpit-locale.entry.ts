@@ -333,7 +333,7 @@ async function main(): Promise<void> {
         await exitFullscreenIfNeeded(page)
         await auditContextMeterAndAutoDefaults(page, COCKPIT_HOST_OVERRIDE_SELECTORS['context-meter'], (ok: boolean, label: string, info = '') => { check(`S30 en ${label}`, ok, info) }, true)
 
-        const hubBtn = page.getByRole('button', { name: /Methods & Archive|Research Hub|方法与归档|研究工作台/ }).first()
+        const hubBtn = page.getByRole('button', { name: /Methods & Archive|方法与档案/ }).first()
         if (await hubBtn.isVisible({ timeout: 5_000 }).catch(() => false)) {
           await hubBtn.click({ force: true }).catch(() => {})
           await page.waitForTimeout(1_200)
@@ -345,10 +345,10 @@ async function main(): Promise<void> {
             const cs = getComputedStyle(el)
             return { text, scrollWidth: el.scrollWidth, clientWidth: el.clientWidth, overflow: cs.overflow, textOverflow: cs.textOverflow, title: el.getAttribute('title') ?? '' }
           })
-          .filter(x => /^(Methods & Preferences|Method library|Method Library|Methods|研究打法与偏好|方法库)$/i.test(x.text)))
-        const full = data.some(x => /^(Methods & Preferences|Method library|Method Library|Methods|研究打法与偏好|方法库)$/i.test(x.text))
+          .filter(x => /^(Method library|Methods & Archive|Method Library|Methods|方法库)$/i.test(x.text)))
+        const full = data.some(x => /^(Method library|Methods & Archive|Method Library|Methods|方法库)$/i.test(x.text))
         const clipped = data.some(x => x.clientWidth > 0 && x.scrollWidth > x.clientWidth + 1 && /hidden|clip/.test(x.overflow + x.textOverflow))
-        check('S30 en 工作台 Methods & Preferences tab 完整可读', full && !clipped, JSON.stringify(data.slice(0, 3)))
+        check('S30 en 方法与档案 Method library tab 完整可读', full && !clipped, JSON.stringify(data.slice(0, 3)))
         check('S30 无未捕获 pageerror 与四重 console.warn 绊线', page._pageErrors.length === 0 && (page._tripwire?.warnings.length ?? 0) === 0, [...page._pageErrors, ...(page._tripwire?.warnings ?? [])].join(' | ').slice(0, 200))
       } finally { await page.context().close().catch(() => {}) }
     }

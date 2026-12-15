@@ -2,7 +2,7 @@
 // evidence-matrix 回归 — topics.md × evidence/*.md 解析、矩阵统计与五态降级。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { foldEvidenceMatrix, isGapCardText, parseEvidenceMeta, parseTopicsLenses } from '../../../../packages/deep-research-pack/src/lib/run/evidence-matrix.ts'
+import { foldEvidenceMatrix, isGapCardText, parseEvidenceMeta, parseTopicsLenses, resolveRunLenses } from '../../../../packages/deep-research-pack/src/lib/run/evidence-matrix.ts'
 
 const SAMPLE_TOPICS = `# Topics — demo
 
@@ -251,4 +251,38 @@ test('BUG-565 / BUG-591 evidence-matrix：lens 大小写归一与 YAML 多行 su
   assert.deepEqual(matrix.lenses, ['official', 'quant'], 'BUG-565：Official 与 official 必须合并为单个 official 列')
   assert.equal(matrix.cells.T1?.official, 2, 'BUG-565/591：T1×official 应累计两张卡')
   assert.equal(matrix.cells.T2?.official, 1, 'BUG-591：T2×official 应计入多行 supports 卡')
+})
+
+test('V7 M8 resolveRunLenses：topics.md 优先，缺席回退 question.md，不可读 fail-loud', () => {
+  const fromTopics = resolveRunLenses({
+    topicsState: 'ok',
+    topicsText: '## T1: 核心\n- lenses: [官方口径, quant]\n## T2: 风险\n- lenses: [adversarial, quant]\n',
+    questionState: 'ok',
+    questionText: '- 本次视角: [historical]\n',
+  })
+  assert.deepEqual(fromTopics, { state: 'ok', source: 'topics', lenses: ['official', 'quant', 'adversarial'] })
+
+  const unreadableTopics = resolveRunLenses({
+    topicsState: 'unreadable',
+    topicsText: null,
+    questionState: 'ok',
+    questionText: '- 本次视角: [official]\n',
+  })
+  assert.deepEqual(unreadableTopics, { state: 'unreadable', source: 'none', lenses: [] })
+
+  const fromQuestion = resolveRunLenses({
+    topicsState: 'absent',
+    topicsText: null,
+    questionState: 'ok',
+    questionText: '# Snapshot\n- 本次视角: 官方口径、反例与证伪、时间与演化\n',
+  })
+  assert.deepEqual(fromQuestion, { state: 'fallback_question', source: 'question', lenses: ['official', 'adversarial', 'historical'] })
+
+  const absentBoth = resolveRunLenses({
+    topicsState: 'absent',
+    topicsText: null,
+    questionState: 'absent',
+    questionText: null,
+  })
+  assert.deepEqual(absentBoth, { state: 'absent', source: 'none', lenses: [] })
 })

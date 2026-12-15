@@ -4,9 +4,10 @@
 // 组件负责读盘/会话/布局；纯判据可 keyless 单测（operationMetadataMatches / draftOf 等）。
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { MethodLibraryAction } from '../../lib/method-library/method-library-operation.ts'
-import { SECTION_LABELS, summaryOfEntry, type LibraryEntry, type LibrarySections } from '../../lib/method-library/library-fold.ts'
+import { META_LABELS, SECTION_LABELS, summaryOfEntry, type LibraryEntry, type LibraryMeta, type LibrarySections } from '../../lib/method-library/library-fold.ts'
 import type { MethodLibrarySnapshot } from '../../lib/method-library/method-library-operation-state.ts'
-import type { BUILTIN_PREFERENCES } from '../../lib/shared/config-tables.ts'
+import { BUILTIN_PREFERENCES } from '../../lib/shared/config-tables.ts'
+import { builtinWhenToUse } from '../../lib/method-library/method-index.ts'
 import type { Draft } from './views.tsx'
 
 import type { MethodLibraryLeaveStatus } from '../contract/hub-types.ts'
@@ -92,6 +93,11 @@ export function operationMetadataMatches(operation: PendingMethodOperation, valu
   }
 }
 
+/** 空路由头两字段。 */
+export function emptyMeta(): LibraryMeta {
+  return { summary: null, whenToUse: null }
+}
+
 /** 空四字段草稿。 */
 export function emptySections(): LibrarySections {
   return { source: null, verify: null, report: null, limit: null }
@@ -99,13 +105,24 @@ export function emptySections(): LibrarySections {
 
 /** Built-in read-only preference projected as a user-library source. */
 export function builtinLibraryEntry(entry: (typeof BUILTIN_PREFERENCES)[number], provenanceLabel: string): LibraryEntry {
-  return { name: entry.name, provenance: provenanceLabel, sections: entry.sections, legacyText: null, isDefault: false }
+  return {
+    name: entry.name,
+    provenance: provenanceLabel,
+    meta: { summary: entry.summary, whenToUse: builtinWhenToUse(entry.name) },
+    sections: entry.sections,
+    legacyText: null,
+    isDefault: false,
+  }
 }
 
 /** 草稿是否与源条目一致（粗糙但够用的 dirty 判据：用于离开确认，不用于保存）。 */
 export function draftOf(entry: LibraryEntry): Draft {
   return {
     name: entry.name,
+    meta: {
+      summary: entry.meta?.summary ?? null,
+      whenToUse: entry.meta?.whenToUse ?? null,
+    },
     sections: entry.sections,
     currentName: entry.name,
     provenance: entry.provenance,
@@ -139,10 +156,13 @@ export function draftDirty(input: {
   if (draft === null || mode === 'read') return false
   if (mode === 'new') {
     return selectedBuiltinSource !== null || selectedRunSource !== null
-      || draft.name.trim() !== '' || SECTION_LABELS.some(({ key }) => draft.sections[key] !== null)
+      || draft.name.trim() !== ''
+      || META_LABELS.some(({ key }) => (draft.meta?.[key] ?? null) !== null)
+      || SECTION_LABELS.some(({ key }) => draft.sections[key] !== null)
   }
   if (selected === null) return true
   return draft.name !== selected.name
+    || META_LABELS.some(({ key }) => (draft.meta?.[key] ?? '') !== (selected.meta?.[key] ?? ''))
     || SECTION_LABELS.some(({ key }) => (draft.sections[key] ?? '') !== (selected.sections[key] ?? ''))
 }
 

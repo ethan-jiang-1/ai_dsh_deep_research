@@ -10,13 +10,13 @@ import { useRef, useState } from 'react'
 import type { MutableRefObject } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
-import { SECTION_LABELS, type LibraryEntry, type LibrarySections } from '../../lib/method-library/library-fold.ts'
+import { META_LABELS, SECTION_LABELS, type LibraryEntry, type LibraryMeta, type LibrarySections } from '../../lib/method-library/library-fold.ts'
 import { BUILTIN_PREFERENCES } from '../../lib/shared/config-tables.ts'
 import { mintUuid } from '../../lib/shared/uuid.ts'
-import { displayBuiltinOf } from '../contract/builtin-display.ts'
+import { displayBuiltinOf, displayPatternsOf } from '../contract/builtin-display.ts'
 import type { DraftField } from '../../lib/method-library/method-draft.ts'
 import {
-  builtinLibraryEntry, draftDirty, draftOf, emptySections,
+  builtinLibraryEntry, draftDirty, draftOf, emptyMeta, emptySections,
   type MethodLibraryOperationRequest, type Mode, type PendingMethodOperation,
   type Receipt, type Segment,
 } from './model.ts'
@@ -175,7 +175,7 @@ export function useDraftState(deps: DraftStateDeps) {
     const draftKey = mintUuid()
     activeDraftKeyRef.current = draftKey
     setActiveDraftKey(draftKey)
-    setDraft({ name: '', sections: emptySections(), provenance: null, legacyText: null })
+    setDraft({ name: '', meta: emptyMeta(), sections: emptySections(), provenance: null, legacyText: null })
     setSourceFields(new Set())
     setMode('new')
     setWorkbenchStage('source')
@@ -202,7 +202,10 @@ export function useDraftState(deps: DraftStateDeps) {
     setSelectedRunSource(null)
     setMode('edit')
     setWorkbenchStage('interview')
-    setSourceFields(new Set(SECTION_LABELS.filter(({ key }) => entry.sections[key] !== null).map(({ key }) => key)))
+    setSourceFields(new Set([
+      ...META_LABELS.filter(({ key }) => (entry.meta?.[key] ?? null) !== null).map(({ key }) => key),
+      ...SECTION_LABELS.filter(({ key }) => entry.sections[key] !== null).map(({ key }) => key),
+    ]))
     setReceipt(null)
     setPendingDelete(null)
     clearCoachFill()
@@ -244,7 +247,7 @@ export function useDraftState(deps: DraftStateDeps) {
     setActiveDraftKey(draftKey)
     releaseCoachIfIdle(true)
     setMode('new')
-    setDraft({ name: '', sections: emptySections(), provenance: null, legacyText: null })
+    setDraft({ name: '', meta: emptyMeta(), sections: emptySections(), provenance: null, legacyText: null })
     setSourceFields(new Set())
     setSelectedBuiltinSource(null)
     setSelectedRunSource(null)
@@ -277,7 +280,7 @@ export function useDraftState(deps: DraftStateDeps) {
   const startBlank = (): void => {
     setSelectedBuiltinSource(null)
     setSelectedRunSource(null)
-    setDraft({ name: '', sections: emptySections(), provenance: null, legacyText: null })
+    setDraft({ name: '', meta: emptyMeta(), sections: emptySections(), provenance: null, legacyText: null })
     bumpDraftRevision()
     setWorkbenchStage('interview')
     setSourceFields(new Set())
@@ -288,8 +291,14 @@ export function useDraftState(deps: DraftStateDeps) {
     // 预填 = 显示副本（英文界面下草稿即英文；保存的是新用户条目，不是内置条目）。
     // 选择留 canonical `entry`：它要喂 coach 上下文/动作句（模型面保持 canonical，BUG-069）。
     const display = displayBuiltinOf(entry, t)
+    const whenText = displayPatternsOf(entry.name, t)
+    const meta: LibraryMeta = {
+      summary: display.summary.trim() === '' ? null : display.summary,
+      whenToUse: whenText.trim() === '' ? null : whenText,
+    }
     setDraft({
       name: '',
+      meta,
       sections: { ...display.sections },
       provenance: t('provenanceBuiltin', { name: display.name }),
       legacyText: null,
@@ -299,13 +308,16 @@ export function useDraftState(deps: DraftStateDeps) {
     bumpDraftRevision()
     setWorkbenchStage('interview')
     clearCoachFill()
-    setSourceFields(new Set(SECTION_LABELS.filter(({ key }) => display.sections[key] !== null).map(({ key }) => key)))
+    setSourceFields(new Set([
+      ...META_LABELS.filter(({ key }) => meta[key] !== null).map(({ key }) => key),
+      ...SECTION_LABELS.filter(({ key }) => display.sections[key] !== null).map(({ key }) => key),
+    ]))
   }
 
   const startRunSource = (run: RunSourceCandidate): void => {
     if (!run.eligible || run.question.kind !== 'ok' || run.question.text.trim() === ''
       || run.deliverable.kind !== 'ok' || run.deliverable.text.trim() === '') return
-    setDraft({ name: '', sections: emptySections(), provenance: t('provenanceRun', { name: run.name }), legacyText: null })
+    setDraft({ name: '', meta: emptyMeta(), sections: emptySections(), provenance: t('provenanceRun', { name: run.name }), legacyText: null })
     setSelectedRunSource(run)
     setSelectedBuiltinSource(null)
     bumpDraftRevision()
@@ -323,6 +335,14 @@ export function useDraftState(deps: DraftStateDeps) {
     clearCoachFill()
     abortRunRead()
     releaseCoachIfIdle()
+  }
+
+  const updateMeta = (key: keyof LibraryMeta, value: string): void => {
+    if (draft === null) return
+    markManual(key)
+    bumpDraftRevision()
+    const baseMeta = draft.meta ?? emptyMeta()
+    setDraft({ ...draft, meta: { ...baseMeta, [key]: value === '' ? null : value } })
   }
 
   const updateSection = (key: keyof LibrarySections, value: string): void => {
@@ -378,6 +398,6 @@ export function useDraftState(deps: DraftStateDeps) {
     bumpDraftRevision, resetDraftRevision, dirty, confirmDiscard, operationLocked,
     switchSegment, releaseCoachIfIdle, beginNew, beginEdit, selectMine, selectBuiltin,
     restartSource, applyBuiltinReference, startBlank, startBuiltinSource, startRunSource,
-    cancel, updateSection, markManual, onNameChange, undoCoach,
+    cancel, updateMeta, updateSection, markManual, onNameChange, undoCoach,
   }
 }

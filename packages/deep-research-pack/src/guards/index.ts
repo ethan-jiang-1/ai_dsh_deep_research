@@ -225,7 +225,7 @@ function methodLibraryBareWriteMessage(preset: string | null | undefined): strin
     return '[guard:method-library-tool-only] Lead 禁止用 write/edit/apply_patch 直接修改工作区根 method-library.md；请改用专用窄工具 lead_method_library_save / lead_method_library_set_default / lead_method_library_remove。'
   }
   if (preset === 'method-editor') {
-    return '[guard:method-library-tool-only] Method Editor 禁止用 write/edit/apply_patch 直接修改工作区根 method-library.md；请改用专用工具 method_library_save / method_library_update / method_library_delete。'
+    return '[guard:method-library-tool-only] Method Editor 禁止用 write/edit/apply_patch 直接修改工作区根 method-library.md；请改用专用工具 method_library_upsert / method_library_set_default / method_library_remove。'
   }
   return '[guard:method-library-tool-only] 禁止用 write/edit/apply_patch 直接修改工作区根 method-library.md；研究角色与 worker 无权改动用户方法库，请保持其由专用方法管理工具受控写入。'
 }

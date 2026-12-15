@@ -12,7 +12,7 @@ import type { RunSource } from '../../lib/run/run-context.ts'
 import type { FinalAvailabilityStore } from './final-availability-store.ts'
 import type { RunStep, RunStepInputs } from '../../lib/run/run-fold.ts'
 import type { ProtocolFace } from '../../lib/run/protocol-fold.ts'
-import type { EvidenceMatrix } from '../../lib/run/evidence-matrix.ts'
+import type { EvidenceMatrix, RunLensesResolution } from '../../lib/run/evidence-matrix.ts'
 
 /** journal 帧的最小投影（wire 形状 → 领域形状）。 */
 export type JournalFrame =
@@ -67,6 +67,8 @@ export interface ResearchStatusTabInjected {
   readonly renderGraphTab?: (slot: EmbeddedGraphTabSlotProps) => ReactNode
   /** 终稿可用性单一事实（BUG-772）：交付焦点徽标/入口只据它判「此刻打不打得开」。 */
   readonly finalAvailability?: FinalAvailabilityStore | undefined
+  /** 从态势台异常引导直达当前工作区项目默认弹窗（V7 Slice 2）。 */
+  readonly openDefaults?: (sessionId: SessionId) => void
 }
 
 /** 态势台嵌入式推理脉络插槽入参。 */
@@ -122,4 +124,5 @@ export interface BundleFace {
   readonly runDir?: string | null
   readonly protocol?: ProtocolFace
   readonly evidenceMatrix?: EvidenceMatrix
+  readonly resolvedLenses?: RunLensesResolution
 }

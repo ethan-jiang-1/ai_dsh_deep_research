@@ -6,13 +6,13 @@ import { useEffect, useRef } from 'react'
 import type { ReactNode } from 'react'
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
 import {
-  SECTION_LABELS, methodNameIssueKind, renderLibraryEntry,
-  type LibraryEntry, type LibrarySections, type MethodNameIssueKind,
+  META_LABELS, SECTION_LABELS, methodNameIssueKind, renderLibraryEntry,
+  type LibraryEntry, type LibraryMeta, type LibrarySections, type MethodNameIssueKind,
 } from '../../lib/method-library/library-fold.ts'
 import type { DraftField } from '../../lib/method-library/method-draft.ts'
 import type { SourcePreview } from '../../lib/method-library/method-library-source.ts'
 import { libraryRowStyle } from './styles.ts'
-import { displayBuiltinOf, displayNameOf } from '../contract/builtin-display.ts'
+import { displayBuiltinOf, displayNameOf, displayPatternsOf } from '../contract/builtin-display.ts'
 import type { DeepResearchPackLocaleKey } from '../locales.ts'
 import css from './library.module.css'
 import { stripInlineMarkdown } from '../../lib/shared/text-fold.ts'
@@ -20,6 +20,7 @@ import { stripInlineMarkdown } from '../../lib/shared/text-fold.ts'
 /** 编辑态草稿（父级持有；`currentName` = 编辑目标原名，新建时省略）。 */
 export interface Draft {
   readonly name: string
+  readonly meta?: LibraryMeta | undefined
   readonly sections: LibrarySections
   readonly currentName?: string
   readonly provenance: string | null
@@ -117,6 +118,8 @@ export function SourceSelectionView(props: {
         <div aria-live="polite" data-method-source-preview="">
           {selectedBuiltinDisplay === null ? <span className={css.muted}>{t('chooseBuiltin')}</span> : <>
             <strong>{selectedBuiltinDisplay.name}</strong>
+            <div className={css.mt6}><span className={css.muted}>{t('metaSummary')}</span><div className={css.previewText}>{selectedBuiltinDisplay.summary || '—'}</div></div>
+            <div className={css.mt6}><span className={css.muted}>{t('metaWhenToUse')}</span><div className={css.previewText}>{displayPatternsOf(selectedBuiltin?.name ?? '', t) || '—'}</div></div>
             {SECTION_LABELS.map(({ key }) => <div key={key} className={css.mt6}><span className={css.muted}>{sectionLabel(t, key)}</span><div className={css.previewText}>{selectedBuiltinDisplay.sections[key] ?? '—'}</div></div>)}
             <button type="button" data-method-source-use-builtin="" className={`${css.primaryButton} ${css.mt8}`} onClick={() => { if (selectedBuiltin !== null) onStartBuiltin(selectedBuiltin) }}>{t('useBuiltin')}</button>
           </>}
@@ -275,15 +278,16 @@ export function MethodSummaryView(props: {
   )
 }
 
-/** 内置打法的只读视图（summary + 四字段；可直接作为新方法来源）。 */
+/** 内置方法的只读视图（Tier 1 路由头 + 四执行字段；可直接作为新方法来源）。 */
 export function BuiltinView({ entry, onUse, useLabel, t }: {
   readonly entry: { readonly name: string; readonly summary: string; readonly sections: LibrarySections }
   readonly onUse?: () => void
   readonly useLabel?: string
   readonly t: TranslateNS<'deepResearchPack'>
 }): ReactNode {
-  // 只读详情 = 显示位：名称/摘要/四字段走当前 locale 的投影（canonical 仍是库与指令的键）。
+  // 只读详情 = 显示位：名称/摘要/何时用/四字段走当前 locale 的投影（canonical 仍是库与指令的键）。
   const display = displayBuiltinOf(entry, t)
+  const whenText = displayPatternsOf(entry.name, t)
   return (
     <div>
       <div className={css.viewTitleRow}>
@@ -291,7 +295,11 @@ export function BuiltinView({ entry, onUse, useLabel, t }: {
         <span className={css.muted}>{t('builtinReadOnly')}</span>
         {onUse !== undefined && <button type="button" data-method-builtin-use="" className={`${css.primaryButton} ${css.mlAuto}`} onClick={onUse}>{useLabel ?? t('startFromThis')}</button>}
       </div>
-      <div className={`${css.muted} ${css.mb8}`}>{display.summary}</div>
+      <div data-testid="method-tier1-meta" className={`${css.legacyNotice} ${css.mb8}`}>
+        <div className={css.sectionEyebrow}>{t('methodTier1Header')}</div>
+        <div className={css.mb6}><span className={css.muted}>{t('metaSummary')}{t('labelSeparator')}</span>{display.summary}</div>
+        {whenText !== '' && <div><span className={css.muted}>{t('metaWhenToUse')}{t('labelSeparator')}</span>{whenText}</div>}
+      </div>
       <div className={css.viewBody}>
         {SECTION_LABELS.map(({ key }) => (
           <div key={key} className={css.mb6}>
@@ -304,7 +312,7 @@ export function BuiltinView({ entry, onUse, useLabel, t }: {
   )
 }
 
-/** 我的库条目的只读视图：四字段 + 编辑/删除入口（删除有二次确认）。 */
+/** 我的库条目的只读视图：Tier 1 路由头 + 四字段 + 编辑/删除入口（删除有二次确认）。 */
 export function ReadMineView(props: {
   readonly entry: LibraryEntry
   readonly pendingDelete: string | null
@@ -317,6 +325,8 @@ export function ReadMineView(props: {
   readonly t: TranslateNS<'deepResearchPack'>
 }): ReactNode {
   const { entry, pendingDelete, sending, onEdit, onPendingDelete, onRemove, onSetDefault, onClearDefault, t } = props
+  const metaSummary = entry.meta?.summary ?? null
+  const metaWhen = entry.meta?.whenToUse ?? null
   return (
     <div>
       <div className={css.viewTitleRow}>
@@ -337,6 +347,17 @@ export function ReadMineView(props: {
           <button type="button" className={`${css.button} ${css.mt6}`} onClick={() => { onPendingDelete(null) }}>{t('cancel')}</button>
         </div>
       )}
+      <div data-testid="method-tier1-meta" className={`${css.legacyNotice} ${css.mb8}`}>
+        <div className={css.sectionEyebrow}>{t('methodTier1Header')}</div>
+        <div className={css.mb6}>
+          <span className={css.muted}>{t('metaSummary')}{t('labelSeparator')}</span>
+          {metaSummary ?? <span className={css.notFilled}>{t('notFilled')}</span>}
+        </div>
+        <div>
+          <span className={css.muted}>{t('metaWhenToUse')}{t('labelSeparator')}</span>
+          {metaWhen ?? <span className={css.muted}>{t('metaLegacyMissingHint')}</span>}
+        </div>
+      </div>
       <div className={css.viewBody}>
         {SECTION_LABELS.map(({ key }) => {
           const value = entry.sections[key]
@@ -375,6 +396,25 @@ const SECTION_HINT_KEYS: Record<keyof LibrarySections, DeepResearchPackLocaleKey
   limit: 'sectionHintLimit',
 }
 
+const META_LABEL_KEYS: Record<keyof LibraryMeta, DeepResearchPackLocaleKey> = {
+  summary: 'metaSummary',
+  whenToUse: 'metaWhenToUse',
+}
+
+const META_HINT_KEYS: Record<keyof LibraryMeta, DeepResearchPackLocaleKey> = {
+  summary: 'metaHintSummary',
+  whenToUse: 'metaHintWhenToUse',
+}
+
+const META_PLACEHOLDER_KEYS: Record<keyof LibraryMeta, DeepResearchPackLocaleKey> = {
+  summary: 'metaSummaryPlaceholder',
+  whenToUse: 'metaWhenToUsePlaceholder',
+}
+
+function metaLabel(t: TranslateNS<'deepResearchPack'>, key: keyof LibraryMeta): string {
+  return t(META_LABEL_KEYS[key])
+}
+
 export function EditorView(props: {
   readonly draft: Draft | null
   readonly t: TranslateNS<'deepResearchPack'>
@@ -382,6 +422,7 @@ export function EditorView(props: {
   readonly existingNames?: readonly string[]
   readonly sending: boolean
   readonly onNameChange: (name: string) => void
+  readonly onMetaChange?: (key: keyof LibraryMeta, value: string) => void
   readonly onSectionChange: (key: keyof LibrarySections, value: string) => void
   readonly onSave: (setDefault: boolean) => void
   readonly onCancel: () => void
@@ -392,7 +433,7 @@ export function EditorView(props: {
   readonly onUndoCoach?: () => void
 }): ReactNode {
   const {
-    draft, mode, existingNames, sending, onNameChange, onSectionChange, onSave, onCancel, t,
+    draft, mode, existingNames, sending, onNameChange, onMetaChange, onSectionChange, onSave, onCancel, t,
     coachFields, manualFields, activeField, coachUpdated, onUndoCoach,
   } = props
   const rootRef = useRef<HTMLDivElement | null>(null)
@@ -455,6 +496,28 @@ export function EditorView(props: {
           onChange={(event) => { onNameChange(event.target.value) }}
         />
       </label>
+      <div data-testid="method-tier1-meta">
+        <div className={css.sectionEyebrow}>{t('methodTier1Header')}</div>
+        {META_LABELS.map(item => (
+          <label
+            key={item.key}
+            data-field={item.key}
+            className={`${css.fieldBlock}${activeField === item.key ? ` ${css.fieldBlockActive}` : ''}`}
+          >
+            <div className={css.fieldLabelRow}>
+              <span className={css.fieldLabel}>{metaLabel(t, item.key)}</span>
+              {marker(item.key)}
+            </div>
+            <div className={css.fieldHint}>{t(META_HINT_KEYS[item.key])}</div>
+            <input
+              className={`${css.input}${activeField === item.key ? ` ${css.fieldActiveInput}` : ''}`}
+              value={draft.meta?.[item.key] ?? ''}
+              placeholder={t(META_PLACEHOLDER_KEYS[item.key])}
+              onChange={(event) => { onMetaChange?.(item.key, event.target.value) }}
+            />
+          </label>
+        ))}
+      </div>
       {SECTION_LABELS.map(section => (
         <label
           key={section.key}
@@ -478,7 +541,13 @@ export function EditorView(props: {
       {status.duplicateWarning !== null && <div role="status" className={css.incompleteMsg}>{status.duplicateWarning}</div>}
       <details className={css.previewDetails}>
         <summary className={css.previewSummary}>{t('markdownPreview')}</summary>
-        <pre className={css.markdownPre}>{renderLibraryEntry({ name: draft.name.trim() === '' ? t('unnamed') : draft.name.trim(), sections: draft.sections, provenance: draft.provenance }, {
+        <pre className={css.markdownPre}>{renderLibraryEntry({
+          name: draft.name.trim() === '' ? t('unnamed') : draft.name.trim(),
+          ...(draft.meta === undefined ? {} : { meta: draft.meta }),
+          sections: draft.sections,
+          provenance: draft.provenance,
+        }, {
+          meta: Object.fromEntries(META_LABELS.map(({ key }) => [key, metaLabel(t, key)])),
           sections: Object.fromEntries(SECTION_LABELS.map(({ key }) => [key, sectionLabel(t, key)])),
           provenance: value => t('provenancePrefix', { provenance: value }),
           defaultMark: t('defaultPreference'),

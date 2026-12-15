@@ -52,3 +52,4 @@ run 观察投影（`health` / `research-turn` / `research-projection`）必须�
 
 - 宪章与数据面收口：[run-bundle-charter](../../notes/implemented/architecture/2026-10-23-run-bundle-charter.md) · [data-plane-hardening](../../notes/implemented/architecture/2026-10-28-data-plane-hardening.md) · [release-data-contract](../../notes/implemented/architecture/2026-10-27-release-data-contract.md)
 - Schema、计划表解码、版本面与哈希归属：[schema-debt-clearance](../../notes/implemented/architecture/2026-09-29-schema-debt-clearance.md) · [rerun-version-face](../../notes/implemented/feature/2026-10-23-rerun-version-face.md) · [provenance-hash-contract](../../notes/implemented/architecture/2026-11-11-provenance-hash-contract.md) · [pack-production-prevention](../../notes/implemented/architecture/2026-11-20-pack-production-prevention.md)
+- V7 统一方法元数据、协议提交快照隔离与状态容错：[V7 终局 UX 架构收口](../../notes/implemented/feature/2026-12-15-v7-final-ux-architecture-closure.md)

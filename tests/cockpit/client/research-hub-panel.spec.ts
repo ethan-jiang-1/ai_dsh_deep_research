@@ -16,12 +16,12 @@ import type { ResearchHubPanelProps } from '../../../packages/deep-research-pack
 import type { MethodLibraryInjected } from '../../../packages/deep-research-pack/src/client/method-library/MethodLibraryView.tsx'
 import { flushUi, loadRtl, makeMaliciousRunSource, makeTranslator } from '../client-dom-helpers.ts'
 
+const { render, fireEvent, cleanup, act, screen } = await loadRtl()
+
 const { ResearchHubIcon, ResearchHubPanel } = await import('../../../packages/deep-research-pack/src/client/research-hub/ResearchHubPanel.tsx')
 const { DefaultsPanel } = await import('../../../packages/deep-research-pack/src/client/defaults/DefaultsPanel.tsx')
 const { MethodLibraryView } = await import('../../../packages/deep-research-pack/src/client/method-library/MethodLibraryView.tsx')
 const { LensesView } = await import('../../../packages/deep-research-pack/src/client/research-hub/LensesView.tsx')
-
-const { render, fireEvent, cleanup, act } = await loadRtl()
 
 function stubAs<T>(partial: Partial<T>): T {
   return partial as T
@@ -152,62 +152,120 @@ test('ResearchHubIcon 与 ResearchHubPanel：无会话空态、有会话扫描�
   assert.equal(backCount, 1)
 })
 
-test('ResearchHubPanel：研究透镜中英文切换、过滤与起草预填', async () => {
+const noopMethodLibrary: MethodLibraryInjected = {
+  readLibrary: async () => ({ kind: 'absent' }),
+  ensureCoach: async () => ({ id: SessionId('coach-1'), reference: { release() {} } }),
+  sendCoach: async () => ({ ok: true }),
+  watchCoach: async () => {},
+  listDir: async () => [],
+  readPreview: async () => ({ kind: 'absent' }),
+}
+
+test('V7 ResearchHubPanel：三分单责页签（研究档案 / 方法库 / 开题默认）与原生分析视角参考弹窗（复制使用提示，不自动起会话）', async () => {
   const started: string[] = []
+  const copied: string[] = []
+  const origClipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
+  Object.defineProperty(navigator, 'clipboard', {
+    configurable: true,
+    value: {
+      writeText: async (text: string) => { copied.push(text) },
+    },
+  })
   const run = makeMaliciousRunSource({ tree: {} })
   const defaultsStore = makeReadyDefaultsStore()
-  const zhPanel = render(createElement(ResearchHubPanel, stubAs<ResearchHubPanelProps>({
-    t: tZh,
-    useSessions: ONE_SESSION,
-    runSource: () => run.source,
-    renderDefaultsPanel: ({ sessionId, t: slotT }) => createElement(
-      DefaultsPanel,
-      { sessionId, store: defaultsStore, t: slotT, layout: 'compact' },
-    ),
-    openFinal: () => {},
-    backToChat: () => {},
-    startResearch: (prompt) => { started.push(prompt ?? '') },
-  })))
-  await flushUi(act)
+  try {
+    const zhPanel = render(createElement(ResearchHubPanel, stubAs<ResearchHubPanelProps>({
+      t: tZh,
+      useSessions: ONE_SESSION,
+      runSource: () => run.source,
+      renderDefaultsPanel: ({ sessionId, t: slotT }) => createElement(
+        DefaultsPanel,
+        { sessionId, store: defaultsStore, t: slotT, layout: 'compact' },
+      ),
+      renderMethodLibrary: ({ sessionId, t: slotT, registerLeaveGuard, onOpenLensesReference }) => createElement(
+        MethodLibraryView,
+        { sessionId, t: slotT, ...noopMethodLibrary, registerLeaveGuard, onOpenLensesReference },
+      ),
+      openFinal: () => {},
+      backToChat: () => {},
+      startResearch: (prompt) => { started.push(prompt ?? '') },
+    })))
+    await flushUi(act)
 
-  fireEvent.click(zhPanel.getByRole('tab', { name: zh.hubTabMethods }))
-  assert.ok(zhPanel.getByTestId('hub-methods-defaults'))
-  assert.ok(zhPanel.getByTestId('defaults-panel'))
-  const zhDrawer = zhPanel.getByTestId('hub-lenses-drawer')
-  fireEvent.click(zhPanel.getByTestId('hub-lenses-drawer-summary'))
-  assert.equal(zhDrawer.querySelectorAll('article').length, 8)
-  defaultsStore.dispose()
-  fireEvent.change(zhPanel.getByPlaceholderText(zh.hubSearchLenses), { target: { value: '监管' } })
-  assert.equal(zhDrawer.querySelectorAll('article').length, 1)
-  fireEvent.click(zhPanel.getByText(zh.hubLensApply))
-  assert.equal(started.length, 1)
-  assert.match(started[0]!, /监管与合规/)
-  cleanup()
+    // 3 tabs present: 研究档案 / 方法库 / 开题默认
+    const tabs = zhPanel.getAllByRole('tab')
+    assert.deepEqual(tabs.map(el => el.textContent), [zh.hubTabRuns, zh.hubTabMethods, zh.hubTabDefaults])
 
-  const enPanel = render(createElement(ResearchHubPanel, stubAs<ResearchHubPanelProps>({
-    t: tEn,
-    useSessions: ONE_SESSION,
-    runSource: () => run.source,
-    openFinal: () => {},
-    backToChat: () => {},
-    startResearch: (prompt) => { started.push(prompt ?? '') },
-  })))
-  await flushUi(act)
-  fireEvent.click(enPanel.getByRole('tab', { name: en.hubTabMethods }))
-  fireEvent.click(enPanel.getByTestId('hub-lenses-drawer-summary'))
-  assert.equal(enPanel.getByTestId('hub-lenses-drawer').querySelectorAll('article').length, 8)
-  assert.match(enPanel.container.textContent ?? '', /Adversarial/)
+    // methods tab only shows MethodLibrary + header lens button (no embedded defaults, no <details> drawer)
+    fireEvent.click(zhPanel.getByRole('tab', { name: zh.hubTabMethods }))
+    await flushUi(act)
+    assert.equal(zhPanel.container.querySelector('[data-testid="hub-methods-defaults"]'), null)
+    assert.equal(zhPanel.container.querySelector('[data-testid="hub-lenses-drawer"]'), null)
+    const openLensesBtn = zhPanel.getByTestId('methods-open-lenses-ref')
+    assert.equal(openLensesBtn.textContent, zh.methodsOpenLensesRef)
+
+    // clicking button opens native <Modal> with 8 analysis lenses and clipboard copy CTA
+    fireEvent.click(openLensesBtn)
+    await flushUi(act)
+    const modalBody = screen.getByTestId('hub-lenses-modal')
+    assert.equal(modalBody.querySelectorAll('article').length, 8)
+    fireEvent.change(screen.getByPlaceholderText(zh.hubSearchLenses), { target: { value: '监管' } })
+    assert.equal(modalBody.querySelectorAll('article').length, 1)
+    fireEvent.click(screen.getByTestId('lens-copy-prompt-btn'))
+    await flushUi(act)
+    assert.equal(copied.length, 1)
+    assert.match(copied[0] ?? '', /监管与合规/)
+    assert.equal(started.length, 0, '分析视角参考卡仅复制提示词，不自动发起研究会话')
+    assert.equal(screen.getByTestId('lens-copy-prompt-btn').textContent, zh.hubLensCopied)
+
+    // switch to dedicated defaults tab -> renders DefaultsPanel
+    fireEvent.click(zhPanel.getByRole('tab', { name: zh.hubTabDefaults }))
+    await flushUi(act)
+    assert.equal(document.querySelector('[data-testid="hub-lenses-modal"]'), null)
+    assert.ok(zhPanel.getByTestId('hub-defaults-panel'))
+    assert.ok(zhPanel.getByTestId('defaults-panel'))
+    cleanup()
+
+    const enPanel = render(createElement(ResearchHubPanel, stubAs<ResearchHubPanelProps>({
+      t: tEn,
+      useSessions: ONE_SESSION,
+      runSource: () => run.source,
+      renderDefaultsPanel: ({ sessionId, t: slotT }) => createElement(
+        DefaultsPanel,
+        { sessionId, store: defaultsStore, t: slotT, layout: 'compact' },
+      ),
+      renderMethodLibrary: ({ sessionId, t: slotT, registerLeaveGuard, onOpenLensesReference }) => createElement(
+        MethodLibraryView,
+        { sessionId, t: slotT, ...noopMethodLibrary, registerLeaveGuard, onOpenLensesReference },
+      ),
+      openFinal: () => {},
+      backToChat: () => {},
+      startResearch: (prompt) => { started.push(prompt ?? '') },
+    })))
+    await flushUi(act)
+    fireEvent.click(enPanel.getByRole('tab', { name: en.hubTabMethods }))
+    await flushUi(act)
+    fireEvent.click(enPanel.getByTestId('methods-open-lenses-ref'))
+    await flushUi(act)
+    const enModal = screen.getByTestId('hub-lenses-modal')
+    assert.equal(enModal.querySelectorAll('article').length, 8)
+    assert.match(enModal.textContent ?? '', /Adversarial/)
+  } finally {
+    defaultsStore.dispose()
+    if (origClipboard !== undefined) Object.defineProperty(navigator, 'clipboard', origClipboard)
+    cleanup()
+  }
 })
 
-// BUG-753：8 个透镜按钮必须各自带透镜名，否则读屏听到 8 个同名按钮。
-test('BUG-754 LensesView：每个「以此透镜发起研究」的 aria-label 含透镜名且两两不同', () => {
-  const { container } = render(createElement(LensesView, { t: tZh, onDraftWithLens: () => {} }))
+// BUG-754：8 个分析视角复制按钮必须各自带视角名，否则读屏听到 8 个同名按钮。
+test('BUG-754 LensesView：每个「复制使用提示」的 aria-label 含视角名且两两不同', () => {
+  const { container } = render(createElement(LensesView, { t: tZh }))
   try {
-    const labels = [...container.querySelectorAll('button')]
+    const labels = [...container.querySelectorAll('button[data-testid="lens-copy-prompt-btn"]')]
       .map(b => b.getAttribute('aria-label'))
-      .filter((label): label is string => label !== null && label.includes(zh.hubLensApply))
-    assert.equal(labels.length, 8, `应渲染 8 个透镜按钮，实际 ${labels.length}`)
-    assert.equal(new Set(labels).size, 8, '透镜按钮的 accessible name 必须两两不同')
+      .filter((label): label is string => label !== null && label.includes(zh.hubLensCopyPrompt))
+    assert.equal(labels.length, 8, `应渲染 8 个视角按钮，实际 ${labels.length}`)
+    assert.equal(new Set(labels).size, 8, '视角按钮的 accessible name 必须两两不同')
   } finally { cleanup() }
 })
 
@@ -228,6 +286,10 @@ test('BUG-446 ResearchHubPanel：RunsView 与 LensesView 搜索 Input 必须挂�
     t: tZh,
     useSessions: ONE_SESSION,
     runSource: () => run.source,
+    renderMethodLibrary: ({ sessionId, t: slotT, registerLeaveGuard, onOpenLensesReference }) => createElement(
+      MethodLibraryView,
+      { sessionId, t: slotT, ...noopMethodLibrary, registerLeaveGuard, onOpenLensesReference },
+    ),
     openFinal: () => {},
     backToChat: () => {},
     startResearch: () => {},
@@ -237,8 +299,10 @@ test('BUG-446 ResearchHubPanel：RunsView 与 LensesView 搜索 Input 必须挂�
   assert.ok(runsInputWrap !== null && /\bsearchInput\b/.test(runsInputWrap.className), `RunsView 搜索框缺少 searchInput 类：${runsInputWrap?.className}`)
 
   fireEvent.click(panel.getByRole('tab', { name: zh.hubTabMethods }))
-  fireEvent.click(panel.getByTestId('hub-lenses-drawer-summary'))
-  const lensesInputWrap = panel.getByPlaceholderText(zh.hubSearchLenses).parentElement
+  await flushUi(act)
+  fireEvent.click(panel.getByTestId('methods-open-lenses-ref'))
+  await flushUi(act)
+  const lensesInputWrap = screen.getByPlaceholderText(zh.hubSearchLenses).parentElement
   assert.ok(lensesInputWrap !== null && /\bsearchInput\b/.test(lensesInputWrap.className), `LensesView 搜索框缺少 searchInput 类：${lensesInputWrap?.className}`)
 })
 
@@ -260,11 +324,11 @@ test('BUG-451 apply.ts startResearch：通过 buildStartResearchOptions 传递 p
   assert.match(indexSrc, /export const inject = \[[^\]]*'layout'/, 'export const inject 必须声明 layout 服务依赖')
 })
 
-// 负例留证 2026-11-27：BUG-452——ResearchHubPanel Lenses 页内点击 DefaultsPanel 的「方法库 ›」必须切到 methods 页签。
-test('BUG-452 ResearchHubPanel：Lenses 内点击「方法库 ›」按钮切换到方法库页签，且支持 requestedTab 初始化', async () => {
+// 负例留证 2026-11-27：BUG-452——requestedTab='defaults' 直达开题默认页签（V7 拆出独立 defaults tab，不与方法库混放）。
+test('BUG-452 ResearchHubPanel：支持 requestedTab=defaults 直达开题默认页签，空会话给出提示与发起新研究入口', async () => {
   const run = makeMaliciousRunSource({ tree: {} })
   const defaultsStore = makeReadyDefaultsStore()
-  let pendingReq: HubTab | null = 'lenses'
+  let pendingReq: HubTab | null = 'defaults'
   const requestedTab: HubTabRequest = {
     get: () => pendingReq,
     clear: () => { pendingReq = null },
@@ -285,10 +349,31 @@ test('BUG-452 ResearchHubPanel：Lenses 内点击「方法库 ›」按钮切换
   })))
   await flushUi(act)
 
-  assert.ok(panel.container.querySelector('#hub-panel-methods') !== null, 'requestedTab=lenses 应直达两段式 Hub「研究打法与偏好」页签')
-  assert.ok(panel.getByTestId('hub-methods-defaults') !== null, '项目默认面板应收归「研究打法与偏好」页签顶部')
-  assert.equal(panel.getByTestId('hub-lenses-drawer').hasAttribute('open'), true, 'requestedTab=lenses 应自动展开 8 种专业分析视角参考抽屉')
-  assert.equal(panel.container.querySelector('[data-testid="defaults-method-library-link"]'), null, 'BUG-452：同页已内嵌方法库，不再渲染多余跳转伪链')
+  assert.ok(panel.container.querySelector('#hub-panel-defaults') !== null, 'requestedTab=defaults 应直达「开题默认」页签')
+  assert.ok(panel.getByTestId('hub-defaults-panel') !== null)
+  assert.ok(panel.getByTestId('defaults-panel') !== null)
+  assert.equal(panel.container.querySelector('[data-testid="defaults-method-library-link"]'), null, 'Hub 开题默认面板不渲染回跳弹窗伪链')
+  cleanup()
+
+  // 无活动会话时也明确提示并给发起新研究按钮
+  const emptySessions: SessionListState = { ids: [], byId: {}, phase: 'ready', projectionsBySession: {} }
+  pendingReq = 'defaults'
+  const emptyPanel = render(createElement(ResearchHubPanel, stubAs<ResearchHubPanelProps>({
+    t: tZh,
+    useSessions: selectorHook => selectorHook(emptySessions),
+    runSource: () => run.source,
+    renderDefaultsPanel: ({ sessionId, t: slotT }) => createElement(
+      DefaultsPanel,
+      { sessionId, store: defaultsStore, t: slotT, layout: 'compact' },
+    ),
+    requestedTab,
+    openFinal: () => {},
+    backToChat: () => {},
+    startResearch: () => {},
+  })))
+  await flushUi(act)
+  assert.match(emptyPanel.container.textContent ?? '', new RegExp(zh.hubDefaultsNeedSession))
+  defaultsStore.dispose()
 })
 
 // 负例留证 2026-11-27：BUG-459——ResearchHub 点击归档 run「打开终稿」时曾先调 openFinal（此时 Hub 未关闭、
@@ -740,5 +825,90 @@ test('BUG-691 hub.module.css：.header 必须消费 --dsh-frame-top-clearance �
   for (const body of headerBlocks) {
     assert.match(body, /--dsh-frame-top-clearance/, 'BUG-691：.header 必须通过 --dsh-frame-top-clearance 避让 macOS/桌面顶栏')
     assert.doesNotMatch(body, /--dsh-frame-leading-clearance/, 'BUG-691：.header 不得叠加水平 --dsh-frame-leading-clearance 造成移动端双重左偏')
+  }
+})
+
+test('V7 Methods 页签与视角参考弹窗：开启并关闭 8 视角弹窗保留未保存草稿、离场守卫仍生效，且剪贴板不可用/被拒静默降级', async () => {
+  const LIB = '## Alpha（2026-12-15，用户）\n- 一句话: 示例\n- 何时用: 适用对比\n- 找来源: a\n- 怎么核实: b\n- 报告怎么写: c\n- 不承诺: d\n'
+  const run = makeMaliciousRunSource({ tree: {} })
+  const methodLibrary: MethodLibraryInjected = {
+    readLibrary: async () => ({ kind: 'ok', text: LIB }),
+    ensureCoach: async () => ({ id: SessionId('coach-lenses-modal'), reference: { ready: Promise.resolve(), release: () => {} } }),
+    sendCoach: async () => ({ ok: true }),
+    watchCoach: async (_id, signal, _onEvent, onReady) => {
+      onReady()
+      await new Promise<void>((resolve) => { signal.addEventListener('abort', () => { resolve() }, { once: true }) })
+    },
+    listDir: async () => [],
+    readPreview: async () => ({ kind: 'absent' }),
+  }
+  const origConfirm = window.confirm
+  const origClipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
+  let confirmCalls = 0
+  window.confirm = () => { confirmCalls += 1; return false }
+  try {
+    const panel = render(createElement(ResearchHubPanel, stubAs<ResearchHubPanelProps>({
+      t: tZh,
+      useSessions: ONE_SESSION,
+      runSource: () => run.source,
+      renderMethodLibrary: ({ sessionId, t: slotT, registerLeaveGuard, onOpenLensesReference }) => createElement(
+        MethodLibraryView,
+        { sessionId, t: slotT, ...methodLibrary, registerLeaveGuard, onOpenLensesReference },
+      ),
+      openFinal: () => {},
+      backToChat: () => {},
+      startResearch: () => {},
+    })))
+    await flushUi(act)
+
+    fireEvent.click(panel.getByRole('tab', { name: zh.hubTabMethods }))
+    await flushUi(act)
+    fireEvent.click(panel.container.querySelector('[data-method-new]')!)
+    await flushUi(act)
+    fireEvent.click(panel.getByRole('button', { name: zh.startFromScratch }))
+    await flushUi(act)
+    fireEvent.click(panel.getByRole('tab', { name: zh.formCheck }))
+    await flushUi(act)
+    const nameInput = panel.container.querySelector('[data-field="name"] input') as HTMLInputElement
+    fireEvent.change(nameInput, { target: { value: 'PreservedDraft' } })
+    await flushUi(act)
+
+    fireEvent.click(panel.getByTestId('methods-open-lenses-ref'))
+    await flushUi(act)
+    assert.ok(document.querySelector('[data-testid="hub-lenses-modal"]'), '点击右上角参考入口应打开 8 视角只读 Modal')
+
+    // navigator.clipboard 缺失时复制不抛未捕获异常，按钮态切为 failed
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: undefined })
+    const copyBtns = [...document.querySelectorAll('[data-testid="lens-copy-prompt-btn"]')]
+    const firstCopyBtn = copyBtns[0]
+    assert.ok(firstCopyBtn !== undefined)
+    fireEvent.click(firstCopyBtn)
+    await flushUi(act)
+    assert.equal(firstCopyBtn.getAttribute('data-copy-state'), 'failed')
+
+    // navigator.clipboard.writeText reject 时同样切 failed
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: async () => { throw new Error('Denied') } },
+    })
+    fireEvent.click(firstCopyBtn)
+    await flushUi(act)
+    assert.equal(firstCopyBtn.getAttribute('data-copy-state'), 'failed')
+
+    // 关闭弹窗后未保存草稿仍在，切换页签仍受 canLeaveMethods 拦截
+    const closeBtn = document.querySelector('[data-testid="hub-lenses-modal-close"]') as HTMLButtonElement
+    fireEvent.click(closeBtn)
+    await flushUi(act)
+    assert.equal(document.querySelector('[data-testid="hub-lenses-modal"]'), null)
+    const afterNameInput = panel.container.querySelector('[data-field="name"] input') as HTMLInputElement
+    assert.equal(afterNameInput.value, 'PreservedDraft', '关闭只读视角参考 Modal 后未保存表单草稿必须完整保留')
+
+    fireEvent.click(panel.getByRole('tab', { name: zh.hubTabRuns }))
+    assert.equal(confirmCalls, 1, '关闭 Modal 后切页签仍触发 canLeaveMethods 离开拦截')
+    assert.ok(panel.container.querySelector('#hub-panel-methods') !== null)
+  } finally {
+    window.confirm = origConfirm
+    if (origClipboard !== undefined) Object.defineProperty(navigator, 'clipboard', origClipboard)
+    else Reflect.deleteProperty(navigator, 'clipboard')
   }
 })

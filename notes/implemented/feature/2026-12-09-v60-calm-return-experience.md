@@ -42,4 +42,5 @@ Status: implemented
 - 后续：[v61-final-file-surfacing](./2026-12-10-v61-final-file-surfacing.md)（终稿文件面健壮化；收件台在本变更中收敛为摘要形态并退役 openGraph 直达）
 - 被修订的决定：[v55-zero-confusion-native-research-ux](./2026-12-06-v55-zero-confusion-native-research-ux.md)（铁律 1/3 的自动整屏默认由本篇取代；三栏精读台、铁律 2 让路、四幕其余成果保留）
 - 现行合同：[client-ui.md](../../../docs/contracts/client-ui.md)
+- 后续收口：[V7 终局 UX 架构收口](./2026-12-15-v7-final-ux-architecture-closure.md)（保持 V6.0 S4 挂起不抢跳，新增顶栏胶囊与状态恢复横幅）
 - 卡与调研：[2026-12-09-v60-calm-return-experience](../../../_backlog/_archived/settled_issues/2026-12-09-v60-calm-return-experience.md) · [calm-report-reading 调研](../../../_backlog/_archived/research/calm-report-reading/README.md)

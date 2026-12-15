@@ -94,6 +94,7 @@
 | repo | `checks/lib/repo/backlog-gc-core` | `tests/checks/repo/backlog-gc-core.test.ts` |
 | repo | `checks/lib/repo/backlog-liveness` | `tests/checks/repo/backlog-liveness.test.ts` |
 | repo | `checks/lib/repo/client-domain-graph` | `tests/checks/repo/client-domain-graph.test.ts` |
+| repo | `checks/lib/repo/client-vocab` | `tests/checks/repo/client-vocab.test.ts` |
 | repo | `checks/lib/repo/content-budget` | `tests/pack/contract/content-disclosure.spec.ts` |
 | repo | `checks/lib/repo/doc-counts` | `tests/checks/repo/doc-counts.test.ts` |
 | repo | `checks/lib/repo/doc-prose-paths` | `tests/checks/repo/doc-prose-paths.test.ts` |
@@ -161,7 +162,7 @@
 | test-infra | `checks/lib/test-infra/asset-ledger` | `tests/checks/test-infra/asset-ledger.test.ts`<br>`tests/checks/test-infra/guard-ledger.test.ts` |
 | test-infra | `checks/lib/test-infra/ci-workflow` | `tests/checks/test-infra/ci-jobs.test.ts`<br>`tests/checks/test-infra/ci-routing.test.ts`<br>`tests/checks/test-infra/ci-workflow-oracle.test.ts`<br>`tests/checks/test-infra/ci-workflow.test.ts`<br>`tests/checks/test-infra/model-workflow.test.ts`<br>`tests/checks/test-infra/smoke-registry.test.ts` |
 | test-infra | `checks/lib/test-infra/keyless-imports` | `tests/checks/shared/boot-timer.test.ts`<br>`tests/checks/shared/pack-mirror.test.ts`<br>`tests/checks/shared/test-lanes.test.ts`<br>`tests/checks/shared/test-owner-mirror.test.ts`<br>`tests/checks/test-infra/client-surface.test.ts`<br>`tests/checks/test-infra/layering.test.ts`<br>`tests/checks/test-infra/smoke-imports.test.ts`<br>`tests/checks/test-infra/test-index.test.ts`<br>`tests/checks/test-infra/test-surface.test.ts` |
-| test-infra | `checks/lib/test-infra/method-presets` | `tests/cockpit/lib/method-library/library-fold.spec.ts`<br>`tests/cockpit/lib/shared/method-presets.spec.ts`<br>`tests/pack/contract/method-presets-contract.spec.ts` |
+| test-infra | `checks/lib/test-infra/method-presets` | `tests/cockpit/lib/method-library/library-fold.spec.ts`<br>`tests/cockpit/lib/method-library/method-index.spec.ts`<br>`tests/cockpit/lib/shared/method-presets.spec.ts`<br>`tests/pack/contract/method-presets-contract.spec.ts` |
 | test-infra | `checks/lib/test-infra/mutation-core` | `tests/checks/test-infra/mutation-core.test.ts` |
 | test-infra | `checks/lib/test-infra/run-silent-core` | `tests/checks/test-infra/run-silent-core.test.ts` |
 | test-infra | `checks/lib/test-infra/selftest-library` | `tests/cockpit/lib/method-library/library-fold.spec.ts` |
@@ -186,6 +187,7 @@
 | events | `events/tool-card` | `tests/cockpit/client/final-studio-r2.spec.ts`<br>`tests/cockpit/shared/i18n.spec.ts`<br>`tests/run/harness/replay-fixtures.spec.ts`<br>`tests/run/shared/tool-card.spec.ts` |
 | method-library | `method-library/library-fold` | `tests/cockpit/client/builtin-display.spec.ts`<br>`tests/cockpit/client/method-library/locales.spec.ts`<br>`tests/cockpit/client/method-library/method-library-hooks.spec.ts`<br>`tests/cockpit/client/method-library/method-library-model.spec.ts`<br>`tests/cockpit/client/method-library/method-library-state-machine.spec.ts`<br>`tests/cockpit/client/method-library/method-library-views.spec.ts`<br>`tests/cockpit/lib/method-library/library-fold.spec.ts`<br>`tests/cockpit/lib/method-library/library-heading-codec.spec.ts`<br>`tests/cockpit/lib/method-library/library-heading-consistency.spec.ts`<br>`tests/cockpit/lib/method-library/method-library-write.spec.ts`<br>`tests/cockpit/lib/run/receipt-fold.spec.ts`<br>`tests/cockpit/shared/client-pure-logic.spec.ts`<br>`tests/contracts/skill-parser-contract.spec.ts`<br>`tests/pack/contract/method-library-tool-defaults.spec.ts`<br>`tests/run/gates/text-encoding-equivalence.spec.ts` |
 | method-library | `method-library/method-draft` | `tests/cockpit/client/method-library/method-library-state-machine.spec.ts`<br>`tests/cockpit/client/method-library/method-library-views.spec.ts`<br>`tests/cockpit/lib/method-library/method-draft.spec.ts` |
+| method-library | `method-library/method-index` | `tests/cockpit/lib/method-library/method-index.spec.ts` |
 | method-library | `method-library/method-library-commands` | `tests/cockpit/lib/method-library/method-library-commands.spec.ts`<br>`tests/pack/contract/host-title-state-machine.spec.ts` |
 | method-library | `method-library/method-library-events` | `tests/cockpit/client/method-library/method-library-queue.spec.ts`<br>`tests/cockpit/lib/method-library/method-library-events.spec.ts` |
 | method-library | `method-library/method-library-hash` | `tests/cockpit/lib/method-library/method-library-read.spec.ts` |
@@ -240,17 +242,17 @@
 |---|---|---|
 | (root) | `apply` | `tests/cockpit/client/browser-plugin.spec.ts` |
 | contract | `contract/BrandMark` | `tests/cockpit/client/method-library/locales.spec.ts` |
-| contract | `contract/builtin-display` | `tests/cockpit/client/builtin-display.spec.ts`<br>`tests/cockpit/client/defaults/defaults-panel-confirm.spec.ts`<br>`tests/cockpit/client/research-status/protocol-radar.spec.ts` |
+| contract | `contract/builtin-display` | `tests/cockpit/client/builtin-display.spec.ts`<br>`tests/cockpit/client/research-status/protocol-radar.spec.ts` |
 | contract | `contract/coach-sessions` | `tests/cockpit/client/coach-sessions.spec.ts` |
 | contract | `contract/cross-panel-state` | `tests/cockpit/client/cross-panel-state-machine.spec.ts` |
 | contract | `contract/css-modules.d` | — |
-| contract | `contract/defaults-contract` | `tests/cockpit/client/research-commands-shortcuts.spec.ts`<br>`tests/cockpit/client/research-hub-panel.spec.ts`<br>`tests/cockpit/shared/i18n.spec.ts` |
+| contract | `contract/defaults-contract` | `tests/cockpit/client/defaults/defaults-panel-confirm.spec.ts`<br>`tests/cockpit/client/research-commands-shortcuts.spec.ts`<br>`tests/cockpit/client/research-hub-panel.spec.ts`<br>`tests/cockpit/shared/i18n.spec.ts` |
 | contract | `contract/delivery-watch` | `tests/cockpit/client/delivery-watch.spec.ts`<br>`tests/cockpit/client/research-bugs-640-656.spec.ts` |
 | contract | `contract/directory-browse` | `tests/cockpit/client/host-capability-matrix.spec.ts`<br>`tests/cockpit/client/research-bugs-640-656.spec.ts`<br>`tests/cockpit/shared/research-bugs-657-679.spec.ts` |
 | contract | `contract/dsh-seam` | `tests/cockpit/client/cross-panel-state-machine.spec.ts`<br>`tests/cockpit/client/research-bugs-640-656.spec.ts`<br>`tests/cockpit/shared/research-bugs-657-679.spec.ts`<br>`tests/cockpit/shared/ui-perturbation-contract.spec.ts` |
 | contract | `contract/final-availability-store` | `tests/cockpit/client/final-availability-store.spec.ts`<br>`tests/cockpit/client/research-bugs-772.spec.ts` |
 | contract | `contract/final-tab-dedupe` | `tests/cockpit/client/exploratory-round5-ui-contracts.spec.ts` |
-| contract | `contract/hub-types` | `tests/cockpit/client/research-commands-shortcuts.spec.ts`<br>`tests/cockpit/client/research-hub-panel.spec.ts`<br>`tests/cockpit/client/research-session-row.spec.ts` |
+| contract | `contract/hub-types` | `tests/cockpit/client/research-commands-shortcuts.spec.ts`<br>`tests/cockpit/client/research-hub-panel.spec.ts` |
 | contract | `contract/keys` | `tests/cockpit/client/assembled-client-boot.spec.ts`<br>`tests/cockpit/client/browser-plugin.spec.ts`<br>`tests/cockpit/client/cross-panel-state-machine.spec.ts`<br>`tests/cockpit/client/final-tab-patterns.spec.ts`<br>`tests/cockpit/client/host-capability-matrix.spec.ts`<br>`tests/cockpit/client/preset-surface.spec.ts`<br>`tests/cockpit/client/research-bugs-640-656.spec.ts`<br>`tests/cockpit/client/research-sidebar.spec.ts`<br>`tests/cockpit/client/research-tabs.spec.ts`<br>`tests/cockpit/client/session-stream-store.spec.ts`<br>`tests/cockpit/client/watch-method-mutations-pbt.spec.ts`<br>`tests/cockpit/shared/research-bugs-657-679.spec.ts`<br>`tests/cockpit/shared/ui-perturbation-contract.spec.ts`<br>`tests/pack/contract/cross-surface-matrices.spec.ts`<br>`tests/vendor/slot-parity.vendor.spec.ts` |
 | contract | `contract/lead-prompt` | `tests/cockpit/shared/client-pure-logic.spec.ts` |
 | contract | `contract/prefill` | `tests/cockpit/client/research-final/prefill.spec.ts`<br>`tests/cockpit/shared/research-bugs-657-679.spec.ts`<br>`tests/cockpit/shared/ui-perturbation-contract.spec.ts` |
@@ -267,6 +269,7 @@
 | contract | `contract/workspace-boot` | `tests/cockpit/client/research-bugs-640-656.spec.ts`<br>`tests/cockpit/client/workspace-boot.spec.ts` |
 | contract | `contract/workspace-files` | `tests/cockpit/client/workspace-files.spec.ts` |
 | defaults | `defaults/DefaultsButton` | `tests/cockpit/client/browser-plugin.spec.ts`<br>`tests/cockpit/client/defaults/defaults-panel-confirm.spec.ts`<br>`tests/cockpit/shared/defaults-ui.spec.ts`<br>`tests/cockpit/shared/v55-studio-contracts.spec.ts` |
+| defaults | `defaults/DefaultsModal` | `tests/cockpit/client/browser-plugin.spec.ts`<br>`tests/cockpit/client/defaults/defaults-panel-confirm.spec.ts` |
 | defaults | `defaults/DefaultsPanel` | `tests/cockpit/client/defaults/defaults-panel-confirm.spec.ts`<br>`tests/cockpit/client/research-hub-panel.spec.ts`<br>`tests/cockpit/shared/defaults-ui.spec.ts`<br>`tests/cockpit/shared/research-bugs-657-679.spec.ts`<br>`tests/cockpit/shared/ui-perturbation-contract.spec.ts` |
 | defaults | `defaults/labels` | `tests/cockpit/shared/client-pure-logic.spec.ts` |
 | defaults | `defaults/SelectMenu` | — |
@@ -352,7 +355,6 @@
 | sidebar | `sidebar/useSidebarSessionActions` | `tests/cockpit/client/research-sidebar.spec.ts` |
 | start-and-chrome | `start-and-chrome/directory-browse-wiring` | — |
 | start-and-chrome | `start-and-chrome/DirectoryBrowseDialog` | `tests/cockpit/client/research-bugs-640-656.spec.ts`<br>`tests/cockpit/shared/research-bugs-657-679.spec.ts` |
-| start-and-chrome | `start-and-chrome/HeroResearchOptions` | `tests/cockpit/client/browser-plugin.spec.ts`<br>`tests/cockpit/client/research-session-row.spec.ts` |
 | start-and-chrome | `start-and-chrome/inbox-model` | `tests/cockpit/client/v60-inbox-contracts.spec.ts` |
 | start-and-chrome | `start-and-chrome/NonLeadHeaderBadge` | `tests/cockpit/client/preset-surface.spec.ts` |
 | start-and-chrome | `start-and-chrome/preset-surface` | `tests/cockpit/client/preset-surface.spec.ts` |

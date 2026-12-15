@@ -238,7 +238,7 @@ try {
     await page.locator('[data-composer-input][contenteditable="true"]').first().waitFor({ timeout: 60_000 })
     // 起步卡判据是异步的（hasUserMessage + listDir）；等显式 testid，不抢读 body。
     await page.locator('[data-testid="deep-research-start"]').waitFor({ timeout: 30_000 })
-    const heroOptionsVisible = await page.locator('[data-testid="deep-research-hero-options"]').isVisible().catch(() => false)
+    const heroOptionsCount = await page.locator('[data-testid="deep-research-hero-options"]').count().catch(() => 0)
     const templateCount = await page.locator('[data-testid^="deep-research-start-template-"]').count().catch(() => 0)
     const outcomeCount = await page.locator('[data-testid^="start-card-outcome-"]').count().catch(() => 0)
     const redundantWsPrompt = await page.locator('[data-testid="deep-research-workspace-prompt"]').count().catch(() => 0)
@@ -247,8 +247,8 @@ try {
     const defaultsBtnCount = await page.locator('[data-testid="deep-research-defaults"]').count().catch(() => 0)
     heroCheck = await assertBlankHeroBrand(page, { title: 'Orca 深度研究', badge: '研究助手' })
     body = (await page.locator('body').innerText()).replace(/\n+/g, ' | ')
-    check('首屏 Hero 右侧选配胶囊在场（conversation.hero.options）', heroOptionsVisible)
-    check('首屏零角色选择器与零 GoalBar 且纯自动态隐藏项目默认胶囊（V5.1/V5.5）', heroPresetText.trim() === '' && goalBarCount === 0 && defaultsBtnCount === 0, `preset=${JSON.stringify(heroPresetText)} goal=${goalBarCount} defaults=${defaultsBtnCount}`)
+    check('首屏零旧版 Hero 选配条（V7 已彻底移除 conversation.hero.options）', heroOptionsCount === 0, `heroOptions=${heroOptionsCount}`)
+    check('首屏零角色选择器与零 GoalBar 且纯自动态隐藏开题默认胶囊（V5.1/V7）', heroPresetText.trim() === '' && goalBarCount === 0 && defaultsBtnCount === 0, `preset=${JSON.stringify(heroPresetText)} goal=${goalBarCount} defaults=${defaultsBtnCount}`)
     check('首屏意图起步卡展示 4 张带预期产出微标的灵感卡且已绑定工作区无冗余路径框', templateCount >= 4 && outcomeCount === 4 && redundantWsPrompt === 0, `templates=${templateCount} outcomes=${outcomeCount} redundantWs=${redundantWsPrompt}`)
     tripwireWarnings = [...tripwire.warnings]
   } finally {

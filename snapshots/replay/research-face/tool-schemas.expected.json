@@ -215,13 +215,21 @@
     },
     {
       "name": "lead_method_library_save",
-      "description": "由 Lead 在用户显式要求「记住/保存/更新/另存为」方法时调用：以文件锁与四字段校验安全写入当前工作区根 method-library.md（同名覆盖）。禁止用通用 write/edit/apply_patch 裸改工作区根 method-library.md；四字段（source/verify/report/limit）必须全部非空具体。",
+      "description": "由 Lead 在用户显式要求「记住/保存/更新/另存为」方法时调用：以文件锁写入当前工作区根 method-library.md（同名覆盖）。禁止用通用 write/edit/apply_patch 裸改工作区根 method-library.md；请一并填写 Tier 1 路由头（summary 一句话 ≤36 字与 whenToUse 何时用触发/排除条件）及必填四字段（source/verify/report/limit）。",
       "parameters": {
         "type": "object",
         "properties": {
           "name": {
             "type": "string",
             "description": "方法名称（不含括号、〔〕或 # 开头）"
+          },
+          "summary": {
+            "type": "string",
+            "description": "一句话（建议 ≤36 字）：定位这种方法干什么（勿重复字段名前缀）"
+          },
+          "whenToUse": {
+            "type": "string",
+            "description": "何时用：触发题型/场景与不适用边界，供开题 Top-3 动态召回（勿重复字段名前缀）"
           },
           "source": {
             "type": "string",

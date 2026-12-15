@@ -324,7 +324,7 @@ test('电池·指令族与容错：部分字段 createInstruction 只载非 null
 // 影响（见 BUG-035）会整块静默跳过——静态钉保证这几句无论环境如何都在。
 // 边界：它证"文案在场且没被删"，不证"渲染出来长什么样"（渲染面归 client-load.entry）。
 const COPY_PINS = [
-  '一条「研究偏好」＝一条打法', // 术语一句话表（打法/偏好/条目 收敛）
+  '一条「同题默认偏好」＝一套方法', // 术语一句话表（V7 M5 锁定词表收敛）
   '都是给 Lead 发一条指令', // 指令 vs 回执 的机制一句
   '改动影响的是', // 影响范围：之后的研究 vs 正在跑的这场
   '交给 Lead 新建', // 「保存」类按钮必须写明是发给 Lead（最危险一条）
@@ -537,4 +537,41 @@ test('BUG-782 官方示例方法名与示范标题遵守 method-library heading 
   const badParsed = parseMethodHeading('## 投研尽调（示范）（2026-10-18，源自外部核实）')
   assert.equal(badParsed?.wellFormed, false, '双括号旧示范 heading 必须仍被判 wellFormed=false')
   assert.ok(methodNameIssue('投研尽调（示范）') !== null, '含中文括号的方法名必须继续拦截')
+})
+
+test('V7 6 字段 Meta Format 解析、渲染与老 4 字段 100% 兼容', () => {
+  const md = [
+    '# 方法库',
+    '',
+    '## 云服务竞品定价对比（2026-12-15，对话）〔默认偏好〕',
+    '- 一句话：横向比对多家云厂商的公开定价与隐藏费用',
+    '- 何时用：适用 2+ 供应商竞品对比或选型采购；不用于单一企业财报尽调',
+    '- 找来源：官方价目表与 SLA 公告优先',
+    '- 怎么核实：单位/币种/计费口径对齐后重算',
+    '- 报告怎么写：对比矩阵 + 适用情境 + 避坑清单',
+    '- 不承诺：不做价格走势预测',
+    '',
+    '## 老四字段兼容条目（2026-10-18，用户）',
+    '- 找来源: 官方文档优先',
+    '- 怎么核实: 双源互证',
+    '- 报告怎么写: 结论先行',
+    '- 不承诺: 不猜测未披露数据',
+  ].join('\r\n')
+
+  const entries = foldLibrary(md)
+  assert.equal(entries.length, 2)
+  assert.equal(entries[0]?.meta?.summary, '横向比对多家云厂商的公开定价与隐藏费用')
+  assert.equal(entries[0]?.meta?.whenToUse, '适用 2+ 供应商竞品对比或选型采购；不用于单一企业财报尽调')
+  assert.equal(entries[0]?.sections.source, '官方价目表与 SLA 公告优先')
+  assert.equal(summaryOfEntry(entries[0], 36), '横向比对多家云厂商的公开定价与隐藏费用')
+
+  const rendered = renderLibraryEntry(entries[0])
+  assert.match(rendered, /- 一句话: 横向比对多家云厂商的公开定价与隐藏费用/)
+  assert.match(rendered, /- 何时用: 适用 2\+ 供应商竞品对比或选型采购；不用于单一企业财报尽调/)
+  assert.match(rendered, /- 找来源: 官方价目表与 SLA 公告优先/)
+
+  assert.equal(entries[1]?.meta?.summary ?? null, null)
+  assert.equal(entries[1]?.meta?.whenToUse ?? null, null)
+  assert.equal(entries[1]?.sections.source, '官方文档优先')
+  assert.equal(summaryOfEntry(entries[1]), '官方文档优先')
 })

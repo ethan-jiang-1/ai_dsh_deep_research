@@ -875,7 +875,7 @@ test('BUG-525 & BUG-529 & BUG-530：唯一品牌 aria-label、sidebar.panellist.
       selectPanel: shellInjected.selectPanel,
       setPinned: shellInjected.setPinned,
       usePanels: selectorHookOf<readonly SidebarPanelMetadata[]>([
-        { id: brandString<MainPanelId>('deep-research-hub'), order: 15, label: '方法与归档' },
+        { id: brandString<MainPanelId>('deep-research-hub'), order: 15, label: '方法与档案' },
       ]),
       useShortcuts: sel => sel(shellInjected.hooks.shortcuts.getSnapshot()),
       usePanelInfo: selectorHookOf<PanelInfo>({ activePanelId: null }),
@@ -1872,7 +1872,7 @@ test('BUG-721 registerResearchSidebar & ResearchSidebarShell：对齐 DSH 0.2.2 
       selectPanel: () => {},
       setPinned: () => {},
       usePanels: selectorHookOf<readonly SidebarPanelMetadata[]>([
-        { id: brandString<MainPanelId>('deep-research-hub'), order: 15, label: '方法与归档' },
+        { id: brandString<MainPanelId>('deep-research-hub'), order: 15, label: '方法与档案' },
       ]),
       useShortcuts: selectorHookOf<readonly ShortcutCatalogEntry[]>([]),
       usePanelInfo: selectorHookOf<PanelInfo>({ activePanelId: null }),
@@ -1904,7 +1904,7 @@ test('BUG-721 registerResearchSidebar & ResearchSidebarShell：对齐 DSH 0.2.2 
       selectPanel: () => {},
       setPinned: () => {},
       usePanels: selectorHookOf<readonly SidebarPanelMetadata[]>([
-        { id: brandString<MainPanelId>('deep-research-hub'), order: 15, label: '方法与归档' },
+        { id: brandString<MainPanelId>('deep-research-hub'), order: 15, label: '方法与档案' },
       ]),
       useShortcuts: selectorHookOf<readonly ShortcutCatalogEntry[]>([]),
       usePanelInfo: selectorHookOf<PanelInfo>({ activePanelId: null }),
@@ -1915,6 +1915,57 @@ test('BUG-721 registerResearchSidebar & ResearchSidebarShell：对齐 DSH 0.2.2 
     assert.equal(view.container.querySelector('[data-testid="research-sidebar-new"]'), null, 'BUG-721：session/create 被拒绝时不得渲染「新研究」主按钮')
   } finally {
     rtl.cleanup()
+    await bench.dispose()
+  }
+})
+
+test('V7 ResearchSidebarBrowser：「研究报告」右端渲染「全部档案 ›」，受离场守卫保护且由 registerResearchSidebar 接线', async () => {
+  const rtl = await loadRtl()
+  let openCalls = 0
+  let allowLeave = true
+  const view = rtl.render(createElement(ResearchSidebarBrowser, makeBrowserProps({
+    guardLeave: () => allowLeave,
+    onOpenAllArchives: () => { openCalls += 1 },
+  })))
+  try {
+    const deliveredSection = view.container.querySelector('[data-sidebar-section="delivered"]')
+    assert.ok(deliveredSection !== null)
+    const link = deliveredSection.querySelector('[data-testid="sidebar-all-archives-link"]')
+    assert.ok(link !== null, '研究报告节标题右端必须渲染全部档案链接')
+    assert.equal(link.textContent, zh.sidebarAllArchives)
+
+    allowLeave = false
+    rtl.fireEvent.click(link)
+    assert.equal(openCalls, 0, '离场守卫拦截时不得触发 onOpenAllArchives')
+
+    allowLeave = true
+    rtl.fireEvent.click(link)
+    assert.equal(openCalls, 1)
+  } finally {
+    rtl.cleanup()
+  }
+
+  const bench = await createDshClientBench()
+  let wiredCalls = 0
+  try {
+    const { ctx, slots } = bench
+    registerResearchSidebar(ctx, {
+      startResearch: () => {},
+      openSession: () => {},
+      openSessionFinal: () => {},
+      backToChat: () => true,
+      renameSession: async () => {},
+      sendInstruction: async () => ({ ok: true }),
+      chooseWorkspace: async () => {},
+      onOpenAllArchives: () => { wiredCalls += 1 },
+      t: tZh,
+    })
+    const entry = slots.entries(RESEARCH_SIDEBAR_WORKSPACES_SLOT)[0]
+    const injected = mergeSlotInjected(stubAs<SidebarWorkspaceInjectedFace>({}), entry)
+    assert.equal(typeof injected.onOpenAllArchives, 'function')
+    injected.onOpenAllArchives?.()
+    assert.equal(wiredCalls, 1)
+  } finally {
     await bench.dispose()
   }
 })

@@ -623,23 +623,37 @@ try {
     }
   }
 
-  // ── ⑦ 全局「研究工作台」+ 方法库真 Chromium 宽/窄屏零横向溢出 ──────────────────
+  const allArchivesLink = page.locator('[data-testid="sidebar-all-archives-link"]').first()
+  const allArchivesVisible = await allArchivesLink.isVisible({ timeout: 4_000 }).catch(() => false)
+  step(allArchivesVisible, '左栏「研究报告」旁「全部档案 ›」直达链在场')
+  if (allArchivesVisible) {
+    await allArchivesLink.click({ timeout: 5_000 }).catch(() => {})
+    const hubByLink = await page.locator('[data-testid="deep-research-hub"]').first().waitFor({ state: 'visible', timeout: 6_000 }).then(() => true).catch(() => false)
+    step(hubByLink, '点击「全部档案 ›」直达方法与档案研究档案页签')
+    if (hubByLink) {
+      await page.getByRole('button', { name: /返回对话|Back to chat/i }).first().click({ timeout: 5_000 }).catch(() => {})
+      await page.locator('[data-testid="deep-research-hub"]').first().waitFor({ state: 'hidden', timeout: 5_000 }).catch(() => {})
+      await wait(500)
+    }
+  }
+
+  // ── ⑦ 全局「方法与档案」+ 方法库真 Chromium 宽/窄屏零横向溢出 ──────────────────
   const dupTab = await page.getByRole('tab', { name: /^(方法库|Method library|Methods)$/i }).count().catch(() => 0)
   step(dupTab === 0, '会话级主 tab 不重复出现「方法库」')
-  const hubBtn = page.getByRole('button', { name: /方法与归档|Methods & Archive|研究工作台|Research Hub/ }).first()
+  const hubBtn = page.getByRole('button', { name: /方法与档案|Methods & Archive/ }).first()
   const hubBtnOk = await hubBtn.isVisible({ timeout: 6_000 }).catch(() => false)
-  step(hubBtnOk, '左栏全局「方法与归档」入口按钮在场')
+  step(hubBtnOk, '左栏全局「方法与档案」入口按钮在场')
   if (hubBtnOk) {
     await hubBtn.click({ timeout: 5_000 }).catch(() => {})
     const hub = page.locator('[data-testid="deep-research-hub"]').first()
     const hubVisible = await hub.waitFor({ state: 'visible', timeout: 8_000 }).then(() => true).catch(() => false)
-    step(hubVisible, '全局「研究工作台」主面板打开')
+    step(hubVisible, '全局「方法与档案」主面板打开')
     if (hubVisible) {
       await hub.locator('[data-hub-run-ownership="owned"]').first().waitFor({ state: 'visible', timeout: 8_000 }).catch(() => {})
       const ownedCards = await hub.locator('[data-hub-run-ownership="owned"]').count().catch(() => 0)
-      step(ownedCards >= 1, '工作台「全部研究智库」档案卡经 Host researchRun 精确归属', `owned=${ownedCards}`)
-      const hubTabCount = await hub.locator('#hub-tab-runs, #hub-tab-methods').count().catch(() => 0)
-      step(hubTabCount === 2, 'V5.5 全局研究工作台收口为两段（全部研究智库 / 研究打法与偏好）', `tabs=${hubTabCount}`)
+      step(ownedCards >= 1, '方法与档案「研究档案」卡片经 Host researchRun 精确归属', `owned=${ownedCards}`)
+      const hubTabCount = await hub.locator('#hub-tab-runs, #hub-tab-methods, #hub-tab-defaults').count().catch(() => 0)
+      step(hubTabCount === 3, 'V7 方法与档案收口为三分单责页签（研究档案 / 方法库 / 开题默认）', `tabs=${hubTabCount}`)
       await auditHubMethodsTab(page, {
         workspacePath,
         seed: seed !== null ? seed.fixtureDir : null,
@@ -648,6 +662,16 @@ try {
         step,
         wait,
       })
+      const runsTabBtn = hub.locator('#hub-tab-runs').first()
+      if (await runsTabBtn.isVisible({ timeout: 3_000 }).catch(() => false)) {
+        await runsTabBtn.click({ timeout: 4_000 }).catch(() => {})
+        await wait(400)
+        const orphanResumeBtn = hub.locator('[data-testid="run-resume-orphan-btn"]').first()
+        const orphanResumePresent = await orphanResumeBtn.isVisible({ timeout: 4_000 }).catch(() => false)
+        if (orphanResumePresent) {
+          step(true, '未完成孤儿 Run 卡片提供「在新会话中续跑 →」预填草稿入口')
+        }
+      }
       await auditWindowDragRegions(page, 'research-hub', step)
       const backBtn = hub.getByRole('button', { name: /返回对话|Back to chat/i }).first()
       const backBtnVisible = await backBtn.isVisible({ timeout: 5_000 }).catch(() => false)

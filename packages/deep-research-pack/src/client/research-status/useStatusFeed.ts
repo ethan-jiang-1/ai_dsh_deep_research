@@ -12,7 +12,8 @@ import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { deriveAnchors, foldHitlPending, type HitlState } from '../../lib/events/hitl-fold.ts'
 import { deriveSteps, latestRunVersion, type RunStepInputs } from '../../lib/run/run-fold.ts'
 import { assertNever, artifactBodyIssueOf, readArtifact, readStateOf, type StatusReads } from '../../lib/run/artifact-read.ts'
-import { foldEvidenceMatrix, isGapCardText, type EvidenceCardSample } from '../../lib/run/evidence-matrix.ts'
+import { foldEvidenceMatrix, isGapCardText, resolveRunLenses, type EvidenceCardSample } from '../../lib/run/evidence-matrix.ts'
+import { argsObjectOf, toolWritePathsOf, WRITE_TOOLS } from '../../lib/events/journal-wire.ts'
 import { readProtocolContract } from '../../lib/run/protocol-fold.ts'
 import { hasBodyText, isEvidenceCard, isEvidenceCardName, questionBodyLineOf } from '../../lib/run/artifact-content.ts'
 import { foldActivityRows, type ActivityRow } from '../../lib/events/activity-fold.ts'
@@ -33,6 +34,21 @@ import type { BundleFace, ResearchStatusTabProps } from '../contract/status-type
 
 /** 30s 重扫间隔（bundle 文件变化不高频；团队面板同款节奏）。 */
 const REFRESH_MS = 30_000
+const CONTROL_RESCAN_DEBOUNCE_MS = 150
+const CONTROL_FILE_RE = new RegExp(
+  '(?:^|/)(?:protocol\\.json|topics\\.md|plan\\.md|question\\.md|review\\.md|'
+  + 'delivered\\.json|review/readiness\\.json|final(?:/[^/]+)?\\.md)$',
+  'i',
+)
+
+function resultCallIdOf(data: Record<string, unknown> | undefined): string | null {
+  if (data === undefined) return null
+  const msg = argsObjectOf(data.message)
+  if (typeof msg?.toolCallId === 'string' && msg.toolCallId !== '') return msg.toolCallId
+  const src = argsObjectOf(msg?.source)
+  if (typeof src?.callId === 'string' && src.callId !== '') return src.callId
+  return typeof data.callId === 'string' && data.callId !== '' ? data.callId : null
+}
 
 export interface StatusFeed {
   readonly rows: readonly ActivityRow[]
@@ -42,6 +58,7 @@ export interface StatusFeed {
   readonly unbound: boolean
   readonly trust: BindingTrust
   readonly journalSeen: boolean
+  readonly sessionRunning: boolean
   readonly kickoffHold: boolean
   readonly error: string | null
   /** 六个显示事实的读取态（bundle/question/review/readiness/evidence/receipt）。 */
@@ -76,6 +93,13 @@ function useEmptyStatuses<U>(selector: (state: ReadonlyMap<string, { readonly ru
   return selector(EMPTY_STATUSES)
 }
 
+function summaryRunningOf(
+  byId: Readonly<Record<string, { readonly running?: boolean } | undefined>> | undefined,
+  sessionId: SessionId,
+): boolean | undefined {
+  return byId?.[sessionId]?.running
+}
+
 export function useStatusFeed(props: ResearchStatusTabProps): StatusFeed {
   const { sessionId: ownSessionId, follow, runSource, revealStatusTab, t, useSessions } = props
   // BUG-653：队员子会话没有自己的 journal / run bundle；观察面统一回溯持久父 Lead 会话，
@@ -91,6 +115,7 @@ export function useStatusFeed(props: ResearchStatusTabProps): StatusFeed {
   const [trustOwner, setTrustOwner] = useState<SessionId | undefined>(sessionId)
   const activeTrust = useMemo<BindingTrust>(() => (trustOwner === sessionId ? trust : { kind: 'unbound' }), [trustOwner, sessionId, trust])
   const [retryNonce, setRetryNonce] = useState(0)
+  const [rescanNonce, setRescanNonce] = useState(0)
   const retry = useCallback(() => {
     dispatch({ kind: 'retry-requested' })
     setRetryNonce(n => n + 1)
@@ -116,6 +141,8 @@ export function useStatusFeed(props: ResearchStatusTabProps): StatusFeed {
   const summaries = useSessions(sessionsState => sessionsState.byId)
   const useSessionStatusHook = typeof props.useSessionStatus === 'function' ? props.useSessionStatus : useEmptyStatuses
   const statuses = useSessionStatusHook(statusState => statusState)
+  const sessionRunning = sessionId !== undefined
+    && ((statuses.get(sessionId)?.running ?? summaryRunningOf(summaries, sessionId)) === true)
   const members = useMemo(
     () => deriveTeamMembers(subagentCatalog, statuses, summaries),
     [subagentCatalog, statuses, summaries],
@@ -131,6 +158,36 @@ export function useStatusFeed(props: ResearchStatusTabProps): StatusFeed {
   useEffect(() => {
     if (sessionId === undefined) return
     const controller = new AbortController()
+    const controlWriteCalls = new Set<string>()
+    let debounceTimer: ReturnType<typeof setTimeout> | null = null
+    const scheduleControlRescan = (): void => {
+      if (debounceTimer !== null) clearTimeout(debounceTimer)
+      debounceTimer = setTimeout(() => {
+        debounceTimer = null
+        setRescanNonce(n => n + 1)
+      }, CONTROL_RESCAN_DEBOUNCE_MS)
+    }
+    const inspectEventForControl = (ev: unknown, triggerOnResult: boolean): void => {
+      const rec = argsObjectOf(ev)
+      if (rec === null) return
+      const data = argsObjectOf(rec.data) ?? undefined
+      if (rec.type === 'tool/call' && data !== undefined) {
+        const name = typeof data.name === 'string' ? data.name : ''
+        if (WRITE_TOOLS.has(name) && toolWritePathsOf(name, data.arguments).some(p => CONTROL_FILE_RE.test(p.replace(/\\/g, '/')))) {
+          const cid = typeof data.callId === 'string' && data.callId !== '' ? data.callId : null
+          if (cid !== null) controlWriteCalls.add(cid)
+          else if (triggerOnResult) scheduleControlRescan()
+        }
+        return
+      }
+      if (rec.type === 'tool/result') {
+        const cid = resultCallIdOf(data)
+        if (cid !== null && controlWriteCalls.has(cid)) {
+          controlWriteCalls.delete(cid)
+          if (triggerOnResult) scheduleControlRescan()
+        }
+      }
+    }
     prevPending.current = false
     // 切换会话同步复位 journal 与 policy state（BUG-087/117）：旧 trust 会驱动新 session 的 bundle 扫描。
     setTrustOwner(sessionId)
@@ -139,12 +196,22 @@ export function useStatusFeed(props: ResearchStatusTabProps): StatusFeed {
       try {
         let events: unknown[] = []
         for await (const frame of follow(sessionId, controller.signal)) {
-          if (frame.kind === 'history') events = [...frame.events]
-          else events = [...events, frame.event]
+          const wasPending = prevPending.current
+          if (frame.kind === 'history') {
+            events = [...frame.events]
+            controlWriteCalls.clear()
+            for (const ev of events) inspectEventForControl(ev, false)
+          } else {
+            events = [...events, frame.event]
+            inspectEventForControl(frame.event, true)
+          }
           const next = foldHitlPending(events)
           // V6.0 S4：挂起到达不再自动抢跳（用户在读什么就留在哪里）——
           // 信号 = 侧栏 HITL 卡置顶 + 右栏胶囊「等你确认」+ 全屏阅读时的终稿顶部提示；问卡本身在对话里。
           prevPending.current = next.pending
+          if (frame.kind === 'event' && wasPending !== next.pending) {
+            scheduleControlRescan()
+          }
           const nextTrust = bindingTrust(events)
           dispatch({
             kind: 'journal-frame',
@@ -159,7 +226,10 @@ export function useStatusFeed(props: ResearchStatusTabProps): StatusFeed {
         if (!controller.signal.aborted) dispatch({ kind: 'journal-error', message: String(cause) })
       }
     })()
-    return () => { controller.abort() }
+    return () => {
+      controller.abort()
+      if (debounceTimer !== null) clearTimeout(debounceTimer)
+    }
   }, [sessionId, follow, revealStatusTab])
 
   // 切换会话时重开状态页签（F1）：仅在"上一个会话正被观察"时触发；初始挂载与
@@ -275,6 +345,12 @@ export function useStatusFeed(props: ResearchStatusTabProps): StatusFeed {
           evidenceState,
           cards: evidenceSamples,
         })
+        const resolvedLenses = resolveRunLenses({
+          topicsState: topicsArt.state,
+          topicsText: topicsArt.text,
+          questionState: questionArt.state,
+          questionText: questionArt.text,
+        })
         const finalState = readStateOf(finalDir)
         const finalFileNames = finalDir !== null && finalDir.ok
           ? finalDir.value.filter(entry => entry.type === 'file').map(entry => entry.name)
@@ -382,6 +458,7 @@ export function useStatusFeed(props: ResearchStatusTabProps): StatusFeed {
             runDir: view.dir,
             protocol: { state: protocolArt.state, contract: protocolArt.value },
             evidenceMatrix,
+            resolvedLenses,
           },
         })
       } catch (cause) {
@@ -393,7 +470,7 @@ export function useStatusFeed(props: ResearchStatusTabProps): StatusFeed {
     void scan()
     const timer = setInterval(() => { void scan() }, REFRESH_MS)
     return () => { stopped = true; clearInterval(timer); scanController?.abort() }
-  }, [sessionId, activeTrust, journalSeen, runSource, retryNonce])
+  }, [sessionId, activeTrust, journalSeen, runSource, retryNonce, rescanNonce])
 
   // 交付事实（issue 2026-10-19）：`present` 声明 = 交付的机械判据（node-gate 门②）；`final.md`
   // 在场只说明"有终稿可审"（综合步就落盘），两者不可互相顶替——⑤ 的措辞与门都由此分流。
@@ -461,7 +538,7 @@ export function useStatusFeed(props: ResearchStatusTabProps): StatusFeed {
   )
 
   return {
-    rows, hitl, journalEvents, face, unbound, trust, journalSeen, kickoffHold, error, reads,
+    rows, hitl, journalEvents, face, unbound, trust, journalSeen, sessionRunning, kickoffHold, error, reads,
     reviewVerdict, reviewDetail, scanSettled, scanStarted, retrying, retryFeedback, retry,
     memberSummaries, team, members, delivery, streamFailure, anchors, health, versionFace, receiptDangling,
   }

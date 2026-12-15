@@ -1,12 +1,30 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Button, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
+import type { RunLensesResolution } from '../../lib/run/evidence-matrix.ts'
 import type { ProtocolFace } from '../../lib/run/protocol-fold.ts'
 import type { Authority, EffortBand, OutputShape, Recency, SourceFamily } from '../../lib/workspace/research-defaults.ts'
 import { displayNameOf } from '../contract/builtin-display.ts'
 import { AUTHORITY_LABEL, DEPTH_LABEL, FAMILY_LABEL, RECENCY_LABEL, SHAPE_LABEL } from '../contract/defaults-contract.ts'
 import type { BlueprintTrack } from './status-state.ts'
 import css from './status.module.css'
+
+const LENS_LOCALE_KEYS = {
+  official: { name: 'lens_official_name', when: 'lens_official_when', verify: 'lens_official_verify', blindSpots: 'lens_official_blindSpots' },
+  academic: { name: 'lens_academic_name', when: 'lens_academic_when', verify: 'lens_academic_verify', blindSpots: 'lens_academic_blindSpots' },
+  adversarial: { name: 'lens_adversarial_name', when: 'lens_adversarial_when', verify: 'lens_adversarial_verify', blindSpots: 'lens_adversarial_blindSpots' },
+  quant: { name: 'lens_quant_name', when: 'lens_quant_when', verify: 'lens_quant_verify', blindSpots: 'lens_quant_blindSpots' },
+  practitioner: { name: 'lens_practitioner_name', when: 'lens_practitioner_when', verify: 'lens_practitioner_verify', blindSpots: 'lens_practitioner_blindSpots' },
+  historical: { name: 'lens_historical_name', when: 'lens_historical_when', verify: 'lens_historical_verify', blindSpots: 'lens_historical_blindSpots' },
+  structural: { name: 'lens_structural_name', when: 'lens_structural_when', verify: 'lens_structural_verify', blindSpots: 'lens_structural_blindSpots' },
+  regulatory: { name: 'lens_regulatory_name', when: 'lens_regulatory_when', verify: 'lens_regulatory_verify', blindSpots: 'lens_regulatory_blindSpots' },
+} as const
+
+function lensLocaleRowOf(id: string) {
+  return Object.prototype.hasOwnProperty.call(LENS_LOCALE_KEYS, id)
+    ? LENS_LOCALE_KEYS[id as keyof typeof LENS_LOCALE_KEYS]
+    : null
+}
 
 function protocolStatusText(status: string, t: TranslateNS<'deepResearchPack'>): string {
   if (status === 'approved') return t('statusProtocolApproved')
@@ -92,12 +110,14 @@ function protocolCriticText(critic: string, t: TranslateNS<'deepResearchPack'>):
 export function ProtocolCard(props: {
   readonly protocol: ProtocolFace
   readonly hitlPending: boolean
-  readonly questionLine?: string | null
-  readonly tracks?: readonly BlueprintTrack[]
+  readonly questionLine?: string | null | undefined
+  readonly tracks?: readonly BlueprintTrack[] | undefined
+  readonly resolvedLenses?: RunLensesResolution | undefined
   readonly onRetry: () => void
   readonly t: TranslateNS<'deepResearchPack'>
 }): ReactNode {
-  const { protocol, hitlPending, questionLine = null, tracks = [], onRetry, t } = props
+  const { protocol, hitlPending, questionLine = null, tracks = [], resolvedLenses, onRetry, t } = props
+  const [selectedLens, setSelectedLens] = useState<string | null>(null)
   if (protocol.state === 'absent') {
     if (!hitlPending) return null
     return (
@@ -164,6 +184,15 @@ export function ProtocolCard(props: {
   const verifyPromise = humanVerifyParts.length > 0 ? humanVerifyParts.join(' · ') : t('statusBlueprintVerifyAuto')
   const deliverPromise = [outputText, effortBandOnly].filter((item): item is string => item !== null && item !== '').join(' · ')
     || t('statusBlueprintDeliverAuto')
+  const surfaceMethodText = methodLabel === null
+    ? null
+    : c.method !== null && c.method.adjustments.length > 0
+      ? `${methodLabel}（${c.method.adjustments.join(' · ')}）`
+      : methodLabel
+  const activeLens = selectedLens !== null && resolvedLenses !== undefined && resolvedLenses.lenses.includes(selectedLens)
+    ? selectedLens
+    : null
+  const activeLensKeys = activeLens !== null ? lensLocaleRowOf(activeLens) : null
 
   return (
     <div className={css.protocolCard} data-testid="research-protocol-card" data-protocol-state="ok">
@@ -173,12 +202,18 @@ export function ProtocolCard(props: {
         {c.version !== null && <span className={css.versionTag}>v{String(c.version)}</span>}
       </div>
 
-      {/* 表层：3 句高管立项承诺 */}
+      {/* 表层：3 句高管立项承诺 + 已定方法 + 可解释分析视角 */}
       <div className={css.blueprintPromises} data-testid="protocol-promises">
         <div className={css.promiseRow}>
           <span className={css.promiseLabel}>{t('statusBlueprintPromiseScope')}</span>
           <span className={css.promiseText}>{scopePromise}</span>
         </div>
+        {surfaceMethodText !== null && (
+          <div className={css.promiseRow} data-testid="protocol-method-surface">
+            <span className={css.promiseLabel}>{t('statusProtocolMethod')}</span>
+            <span className={css.promiseText}>{surfaceMethodText}</span>
+          </div>
+        )}
         <div className={css.promiseRow}>
           <span className={css.promiseLabel}>{t('statusBlueprintPromiseVerify')}</span>
           <span className={css.promiseText}>{verifyPromise}</span>
@@ -188,6 +223,56 @@ export function ProtocolCard(props: {
           <span className={css.promiseText}>{deliverPromise}</span>
         </div>
       </div>
+
+      {resolvedLenses?.state === 'unreadable' && (
+        <div className={css.protocolLensesAlert} data-testid="protocol-lenses-unreadable">
+          <span className={css.warnText}>{t('statusProtocolLensesUnreadable')}</span>
+          <Button variant="ghost" size="sm" onClick={onRetry}>{t('retry')}</Button>
+        </div>
+      )}
+
+      {resolvedLenses !== undefined && resolvedLenses.state !== 'unreadable' && resolvedLenses.lenses.length > 0 && (
+        <div className={css.protocolLenses} data-testid="protocol-lenses">
+          <div className={css.protocolLensesHead}>
+            <span className={css.blueprintTracksTitle}>{t('statusProtocolLensesTitle')}</span>
+            {resolvedLenses.source === 'question' && (
+              <span className={css.mutedInline}>{t('statusProtocolLensesFallback')}</span>
+            )}
+          </div>
+          <div className={css.protocolLensList}>
+            {resolvedLenses.lenses.map((lensId) => {
+              const row = lensLocaleRowOf(lensId)
+              const label = row !== null ? t(row.name) : lensId
+              const isSelected = activeLens === lensId
+              return (
+                <button
+                  key={lensId}
+                  type="button"
+                  data-lens-id={lensId}
+                  aria-expanded={isSelected}
+                  title={row !== null ? t(row.when) : lensId}
+                  className={isSelected ? css.protocolLensChipActive : css.protocolLensChip}
+                  onClick={() => { setSelectedLens(prev => (prev === lensId ? null : lensId)) }}
+                >
+                  {label}
+                </button>
+              )
+            })}
+          </div>
+          {activeLens !== null && (
+            <div className={css.protocolLensDetail} data-testid="protocol-lens-detail">
+              <strong className={css.protocolTitle}>{activeLensKeys !== null ? t(activeLensKeys.name) : activeLens}</strong>
+              {activeLensKeys !== null && (
+                <>
+                  <div><span className={css.protocolKey}>{t('statusProtocolLensWhen')}{t('labelSeparator')}</span>{t(activeLensKeys.when)}</div>
+                  <div><span className={css.protocolKey}>{t('statusProtocolLensVerify')}{t('labelSeparator')}</span>{t(activeLensKeys.verify)}</div>
+                  <div><span className={css.protocolKey}>{t('statusProtocolLensBlindSpots')}{t('labelSeparator')}</span>{t(activeLensKeys.blindSpots)}</div>
+                </>
+              )}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* 真实读盘解析的并行调研支线（plan.md / topics.md；缺失时不虚构） */}
       {tracks.length > 0 && (

@@ -107,7 +107,7 @@ test('研究图谱：有依赖边时画 DAG 并折叠全量节点列表，仅点
   assert.doesNotMatch(html, /\btop-level\b/, '中文界面不得残留硬编码 top-level')
 })
 
-test('ResearchTabMenuItem：仅研究类页签渲染「打开研究工作台」，点击调用 openHub 与 dismiss', async () => {
+test('ResearchTabMenuItem：仅研究类页签渲染「打开方法与档案」，点击调用 openHub 与 dismiss', async () => {
   type MenuTab = ResearchTabMenuItemProps['tab']
   const nonResearch = renderToStaticMarkup(createElement(ResearchTabMenuItem, stubAs<ResearchTabMenuItemProps>({
     tab: stubAs<MenuTab>({ id: 't1' as MenuTab['id'], kind: 'file-preview', contentId: 'README.md', title: 'README.md' }),

@@ -291,13 +291,6 @@
   max-width: 100%;
 }
 
-.methodText {
-  font-size: 12.5px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .methodLink {
   margin-left: auto;
   padding: 0;
@@ -318,6 +311,19 @@
   outline: 2px solid var(--dsw-focus-ring-color, var(--dsw-alias-link));
   outline-offset: 2px;
   border-radius: 3px;
+}
+
+.guidanceBar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: var(--dsw-radius-xs);
+  border: 0.5px solid var(--dsw-alias-border-l1);
+  background: var(--dsw-alias-bg-layer-2);
+  font-size: 11px;
+  color: var(--dsw-alias-label-secondary);
 }
 
 .footerActions {

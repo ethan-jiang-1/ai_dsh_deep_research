@@ -1,5 +1,5 @@
 /**
- * client/defaults/DefaultsPanel — 全局「研究工作台 › 研究打法与偏好」顶部的「项目默认」块（D50 / V5.5）。
+ * client/defaults/DefaultsPanel — 「方法与档案 › 开题默认」与轻量弹窗共用的「开题默认」面板（D50 / V7）。
  *
  * 方法行只读（默认住方法库）；深度/输出/来源可改；无保存按钮：select 变更即发 host command，
  * 文本框 blur/Enter 发送；按钮与面板共用 `DefaultsStore`。自动 = 字段省略 = Lead 判断。
@@ -13,7 +13,6 @@ import {
   type OutputShape, type Recency, type SourceFamily,
 } from '../../lib/workspace/research-defaults.ts'
 import type { PackTranslate } from '../../lib/shared/i18n.ts'
-import { displayNameOf } from '../contract/builtin-display.ts'
 import { useDefaults, type DefaultsSnapshot, type DefaultsStore } from './store.ts'
 import { AUTHORITY_LABEL, FAMILY_LABEL, RECENCY_LABEL, SHAPE_LABEL } from './labels.ts'
 import { SelectMenu } from './SelectMenu.tsx'
@@ -24,9 +23,9 @@ export interface DefaultsPanelProps {
   readonly sessionId: SessionId
   readonly store: DefaultsStore
   readonly t: PackTranslate
-  /** 点击「方法库 ›」跳转到研究工作台方法库页签；缺席时不渲染可点入口（BUG-452）。 */
+  /** 点击「管理方法库 ›」跳转到方法与档案的方法库页签；缺席时不渲染可点入口（BUG-452）。 */
   readonly onOpenMethodLibrary?: () => void
-  /** 宽屏双列紧凑排版（供全局研究工作台顶部使用）。 */
+  /** 宽屏双列紧凑排版（供方法与档案页签使用）。 */
   readonly layout?: 'vertical' | 'compact'
 }
 
@@ -118,13 +117,6 @@ export function DefaultsPanel({ sessionId, store, t, onOpenMethodLibrary, layout
     const next = families.includes(family) ? families.filter(item => item !== family) : [...families, family]
     applySource(next.length === 0 ? undefined : next, authority, recency)
   }
-  const methodText = state.methodConflict
-    ? t('defaultsMethodConflict')
-    : state.methodRead === 'error'
-      ? t('defaultsMethodUnreadable')
-      : state.methodDefault === null
-        ? t('defaultsMethodAuto')
-        : t('defaultsMethodFollow', { name: displayNameOf(state.methodDefault, t) })
 
   return (
     <section
@@ -156,27 +148,35 @@ export function DefaultsPanel({ sessionId, store, t, onOpenMethodLibrary, layout
           {t('defaultsWarnings', { detail: warnings.map(item => `${item.field}:${item.code}`).join('; ') })}
         </div>
       ) : null}
+      {state.methodConflict ? (
+        <div role="alert" data-testid="defaults-method-conflict" className={`${css.bannerError} ${css.bannerRow}`}>
+          <span>{t('defaultsMethodConflict')}</span>
+          {onOpenMethodLibrary !== undefined && (
+            <Button variant="ghost" size="sm" onClick={onOpenMethodLibrary}>{t('defaultsMethodLibraryLink')}</Button>
+          )}
+        </div>
+      ) : state.methodRead === 'error' ? (
+        <div role="alert" data-testid="defaults-method-unreadable" className={`${css.bannerError} ${css.bannerRow}`}>
+          <span>{t('defaultsMethodUnreadable')}</span>
+          <Button variant="ghost" size="sm" onClick={() => { void store.refresh(sessionId) }}>{t('retry')}</Button>
+        </div>
+      ) : null}
+
+      <div className={css.guidanceBar} data-testid="defaults-method-guidance">
+        <span>{t('defaultsMethodGuidance')}</span>
+        {onOpenMethodLibrary !== undefined && (
+          <button
+            type="button"
+            data-testid="defaults-method-library-link"
+            className={css.methodLink}
+            onClick={onOpenMethodLibrary}
+          >
+            {t('defaultsMethodLibraryLink')}
+          </button>
+        )}
+      </div>
 
       <div className={compact ? css.compactGrid : css.verticalStack}>
-        <div className={css.row}>
-          <span className={css.label}>{t('defaultsMethod')}</span>
-          <div className={css.rowFlex}>
-            <span data-testid="defaults-method" className={css.methodText}>{methodText}</span>
-            {onOpenMethodLibrary !== undefined && (
-              <button
-                type="button"
-                data-testid="defaults-method-library-link"
-                className={css.methodLink}
-                title={t('defaultsMethodHint')}
-                onClick={onOpenMethodLibrary}
-              >
-                {t('defaultsMethodLibraryLink')}
-              </button>
-            )}
-          </div>
-          {!compact && <><span /><span className={css.hint}>{t('defaultsMethodHint')}</span></>}
-        </div>
-
         <div className={css.row}>
           <span className={css.label}>{t('defaultsDepth')}</span>
           <SelectMenu

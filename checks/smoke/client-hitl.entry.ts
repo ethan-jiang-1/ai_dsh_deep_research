@@ -1,28 +1,26 @@
 #!/usr/bin/env node
-// client-hitl.entry —— 活标题触发 + 挂起显性化验证（真模型档；RFC observability-gui Stage 3
-// 与 RFC right-pane-ux-debt ⑤ 段）。
+// client-hitl.entry —— 活标题触发 + V6.0 S4 挂起不抢跳验证（真模型档；RFC observability-gui Stage 3
+// 与 V6.0 S4 稳态阅读不打断契约）。
 //
 // 验证什么：①「研究状态」页签的**活标题**真的会翻转——真模型会话里让 lead 调一次
-// ask_user_question 并停在那里（HITL 挂起），页签 chip 应变"研究状态 · ⏳ 等你拍板"、
+// ask_user_question 并停在那里（HITL 挂起），页签 chip 应变"状态 · 待拍板"、
 // 页签体应出横幅行。谓词 = src/lib/hitl-fold.ts（末位回合事件 = 未答的 ask_user_question，
 // 从尾扫跳过 session/* 元数据；keyless 单测已绿）——本脚本与页签共用同一 fold（单一正本）。
-// ② **挂起显性化**（right-pane-ux-debt fix①）：挂起迁移（false→true）时页签体经
-// revealStatusTab → openTab——右栏**同步骤自动展开**（vendor sidebar-right 契约），
-// 页签 dock 在折叠态保持挂载（观察者常在）。
+// ② **不打断 + 显性双入口**（V6.0 S4 + BUG-673）：挂起迁移（false→true）时右栏保持用户折叠态零抢跳，
+// 顶栏胶囊 `[data-testid="research-header-pill"]` 立即亮起「等你确认」，点击后按需展开右栏可见
+// 挂起横幅与翻转的活标题（observer dock 在折叠态保持挂载）。
 //
 // 代理模拟标注：⑤ 段答卡走 hitl-answer 子进程（代理模拟的唯一实现，如实标注）；挂起态
 // 本身即验证对象。真模型花销 ≈ 两条消息（L4-lite 档同量级）。
 //
-// 流程（2026-09-28 实测打通）：
-//   ⓪ boot web（源码域 overlay）+ 浏览器就位 + 关测试须知模态（全屏 _mask_ 盖住一切控件）；
-//   ① RPC 建**新鲜**会话（旧会话复用会撞跨进程写锁——"active write handle" 连拒三跑实录）
-//      + rename + followup prompt（盘侧已实证 ask 真调且挂起）；
-//   ② 盘侧轮询（zstd CLI 全帧解——node:zlib 只解第一帧，实测骗了整轮调试）到挂起态，
-//      顺带从 session/title 事件提取自动标题；
-//   ③ **reload**（侧栏会话列表懒刷新——RPC 建的会话 reload 后才进列表）→ 按标题点行；
-//   ④ 展右栏 → 点「研究状态」guide 胶囊 → 等活标题翻转 + 横幅行；
-//   ⑤ fix① 闭环：收起右栏（dock 不卸载）→ hitl-answer 答卡 → 回合闭合 → 二次触发挂起
-//      → 断言右栏**自动展开** + 横幅在场。
+// 流程：
+//   ⓪ boot web（源码域 overlay）+ 浏览器就位 + 关 Preview Notice 模态；
+//   ① RPC 建**新鲜**会话（旧会话复用会撞跨进程写锁）+ rename + followup prompt；
+//   ② 盘侧轮询到挂起态（共用 fold 谓词），顺带从 session/title 事件提取自动标题；
+//   ③ reload → openSessionById 打开目标会话；
+//   ④ 展右栏 → 打开「研究状态」页签 → 等活标题翻转 + 横幅行；
+//   ⑤ V6.0 S4 闭环：收起右栏（dock 不卸载）→ hitl-answer 答卡 → 回合闭合 → 二次触发挂起
+//      → 断言右栏保持折叠（零抢跳）且顶栏胶囊亮起「等你确认」→ 点击胶囊展开状态页见横幅与活标题。
 //
 // 前置：source tools/env.sh；DEEPSEEK_API_KEY 已配；pack 已构建；zstd CLI 在 PATH。
 // 用法：source tools/env.sh && node --import tsx/esm checks/smoke/client-hitl.entry.ts [--port 3113]
@@ -39,7 +37,7 @@ import { assertVendorArtifacts, ARTIFACT_REMEDY } from '../lib/harness/vendor-ar
 import type { ChromiumLauncher } from '../lib/harness/playwright.ts'
 import { SMOKE_LOCALE, attachConsoleTripwire, isBrowserPrerequisiteError, launchChromium, loadChromium } from '../lib/harness/playwright.ts'
 import type { NavPage } from '../lib/shared/web-ui-nav.ts'
-import { openSessionById, TAB_TEXT } from '../lib/shared/web-ui-nav.ts'
+import { dismissPreviewNotice, openSessionById, TAB_TEXT } from '../lib/shared/web-ui-nav.ts'
 import { foldHitlPending } from '../../packages/deep-research-pack/src/lib/events/hitl-fold.ts'
 import { argvValue } from '../lib/shared/cli-entry.ts'
 
@@ -210,11 +208,8 @@ try {
   const tripwire = attachConsoleTripwire(page)
   page.on('pageerror', (err: unknown) => { pageErrors.push(String(err)) })
   const settle = async () => {
-    await page.waitForFunction(() => document.body.innerText.includes('New Session'), null, { timeout: 60_000 }).catch(() => {})
-    await sleep(3_000)
-    const cont = page.getByRole('button', { name: /continue/i }).first()
-    if (await cont.isVisible().catch(() => false)) await cont.click({ timeout: 6_000 }).catch(() => {})
-    await sleep(1_500)
+    await page.waitForFunction(() => /New Research|新研究|New Session|新会话/.test(document.body.innerText), null, { timeout: 60_000 }).catch(() => {})
+    await dismissPreviewNotice(page)
   }
   await page.goto(`${base}/?token=${token}`, { waitUntil: 'domcontentloaded' })
   await settle()
@@ -233,15 +228,29 @@ try {
     await sleep(4_000)
   }
 
-  // ④ 展右栏 → 打开「研究状态」页签（V5.5 引导页主按钮 data-testid="guide-open-status"；
+  // ④ 展右栏 → 打开「研究状态」页签（已有 tab / guide-open-status / +新标签页；
   //    若 HITL 挂起已自动拉起状态页签则直接认领）→ 等活标题翻转 + 横幅行。
   const expand = page.getByRole('button', { name: /Open right sidebar|打开右侧边栏/i })
   if (await expand.count() > 0) await expand.first().click({ timeout: 8_000 }).catch(() => {})
   await sleep(1_500)
-  const statusAlreadyOpen = await page.locator('[data-research-face]').first().isVisible({ timeout: 2_000 }).catch(() => false)
+  let statusAlreadyOpen = await page.locator('[data-research-face]').first().isVisible({ timeout: 2_000 }).catch(() => false)
+  const statusTab = page.getByRole('tab', { name: tabTextOf('status') }).first()
+  if (!statusAlreadyOpen && await statusTab.isVisible({ timeout: 3_000 }).catch(() => false)) {
+    await statusTab.click({ timeout: 5_000 }).catch(() => {})
+    await sleep(600)
+    statusAlreadyOpen = await page.locator('[data-research-face]').first().isVisible({ timeout: 2_000 }).catch(() => false)
+  }
   const guideStatusBtn = page.locator('[data-testid="guide-open-status"]').first()
   const legacyCapsule = page.getByRole('button', { name: tabTextOf('status') }).first()
-  const guideBtnOk = !statusAlreadyOpen && await guideStatusBtn.isVisible({ timeout: 10_000 }).catch(() => false)
+  let guideBtnOk = !statusAlreadyOpen && await guideStatusBtn.isVisible({ timeout: 5_000 }).catch(() => false)
+  if (!statusAlreadyOpen && !guideBtnOk) {
+    const addTab = page.getByRole('button', { name: /New tab|新标签页/i }).first()
+    if (await addTab.isVisible({ timeout: 2_000 }).catch(() => false)) {
+      await addTab.click({ timeout: 5_000 }).catch(() => {})
+      await sleep(1_000)
+      guideBtnOk = await guideStatusBtn.isVisible({ timeout: 5_000 }).catch(() => false)
+    }
+  }
   const legacyCapOk = !statusAlreadyOpen && !guideBtnOk && await legacyCapsule.isVisible({ timeout: 4_000 }).catch(() => false)
   const capOk = statusAlreadyOpen || guideBtnOk || legacyCapOk
   step(capOk, '「研究状态」页签入口在场（自动拉起或 guide-open-status）', statusAlreadyOpen ? 'already-open' : (guideBtnOk ? 'guide-open-status' : 'legacy-capsule'))
@@ -293,7 +302,8 @@ try {
       // 判据 = 盘侧 answer 批 selected 非空（点击计数只作诊断：Recommended 预选卡 0 点击也合法）。
       const answeredOk = answeredRun.status === 0 && landed !== null
       const detail = landed === null
-        ? answeredRun.stdout.split('\n').filter(l => l.includes('共作答') || l.includes('第 1 题'))[0]?.trim() ?? String(answeredRun.status)
+        ? answeredRun.stdout.split('\n').filter(l => l.includes('共作答') || l.includes('第 1 题'))[0]?.trim()
+          ?? `${answeredRun.status}: ${answeredRun.stderr.trim().slice(0, 160) || 'no output'}`
         : `盘侧 selected=${landed.selected.join(',')}；${answeredCount ?? 0} 次点击（预选卡可 0）`
       step(answeredOk, '⑤b 挂起卡已答（盘侧 answer 批 selected 非空）', detail)
       // 等回合闭合（lead 处理完答案落 turn/end；若再追问则再答一轮——最多两轮）
@@ -324,18 +334,41 @@ try {
         }
         step(rePended, '⑤d 二次挂起到位（false→true 迁移已发生）')
         if (rePended) {
-          // 断言：右栏自动展开（expand 按钮消失 = 面板在场）+ 横幅可见
-          let autoExpanded = false
-          let banner2 = false
+          // 断言 V6.0 S4 + V7：挂起迁移时不自动抢跳右栏（expandStill=true），由顶栏胶囊亮起「等你确认」，
+          // 点击胶囊或展开右栏后可见「在会话里的问题卡上点选项」横幅与翻转的活标题（tabTextOf('statusPending')）。
+          const pill = page.locator('[data-testid="research-header-pill"]').first()
+          let pillPending = false
+          let expandStill = true
           const deadline2 = Date.now() + 30_000
-          while (Date.now() < deadline2 && !(autoExpanded && banner2)) {
-            await sleep(2_500)
-            const expandStill = await page.getByRole('button', { name: /Open right sidebar|打开右侧边栏/i }).isVisible().catch(() => false)
-            autoExpanded = !expandStill
-            banner2 = (await page.evaluate(() => document.body.innerText)).includes('在会话里的问题卡上点选项')
+          while (Date.now() < deadline2) {
+            expandStill = await page.getByRole('button', { name: /Open right sidebar|打开右侧边栏/i }).isVisible().catch(() => false)
+            const pillText = (await pill.textContent().catch(() => '')) ?? ''
+            pillPending = /等你确认|Needs your confirmation|Waiting for you|Needs input/i.test(pillText)
+            if (pillPending) break
+            await sleep(1_500)
           }
-          step(autoExpanded, '⑤e 右栏**自动展开**（挂起迁移 → revealStatusTab → openTab 同步骤展开——fix① 闭环）')
-          step(banner2, '⑤f 横幅（点名锚点 + 参与指引）在场（自动展开后信号可见）')
+          step(pillPending && expandStill, '⑤e V6.0 S4：二次挂起右栏保持折叠（零抢跳）且顶栏胶囊亮起「等你确认」', `pill=${pillPending} collapsed=${expandStill}`)
+          if (pillPending) {
+            await pill.click({ timeout: 5_000 }).catch(() => {})
+            await sleep(800)
+          }
+          const expandBtnAfter = page.getByRole('button', { name: /Open right sidebar|打开右侧边栏/i }).first()
+          if (await expandBtnAfter.isVisible({ timeout: 1_500 }).catch(() => false)) {
+            await expandBtnAfter.click({ timeout: 5_000 }).catch(() => {})
+            await sleep(800)
+          }
+          let banner2 = false
+          let pendingTitle2 = false
+          const deadline3 = Date.now() + 15_000
+          while (Date.now() < deadline3 && !(banner2 && pendingTitle2)) {
+            const faceVisible = await page.locator('[data-research-face]').first().isVisible().catch(() => false)
+            const body2 = await page.evaluate(() => document.body.innerText)
+            banner2 = faceVisible && body2.includes('在会话里的问题卡上点选项')
+            pendingTitle2 = tabTextOf('statusPending').test(body2)
+            if (banner2 && pendingTitle2) break
+            await sleep(1_000)
+          }
+          step(banner2 && pendingTitle2, '⑤f 点击顶栏胶囊展开状态页，横幅与「状态 · 待拍板」活标题在场', `banner=${banner2} title=${pendingTitle2}`)
         }
       }
     } else {

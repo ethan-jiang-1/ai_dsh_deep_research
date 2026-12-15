@@ -21,6 +21,7 @@ import { runB } from './gates/b-pack.ts'
 import { runLintRuleFingerprint, runPackLint } from './gates/b-pack-lint.ts'
 import { runPackSurface } from './gates/b-pack-surface.ts'
 import { runClientTokens } from './gates/b-pack-tokens.ts'
+import { runClientVocab } from './gates/b-pack-vocab.ts'
 import { runC } from './gates/c-notes.ts'
 import { runD } from './gates/d-vendor.ts'
 import { runE } from './gates/e-workspace.ts'
@@ -49,6 +50,7 @@ const DOMAIN_RUNNERS: Array<[() => void, string[]]> = [
   [runLintRuleFingerprint, ['lint-rule-fingerprint']],
   [runPackSurface, ['surface-disabled-sync']],
   [runClientTokens, ['client-tokens']],
+  [runClientVocab, ['client-vocab']],
   [runC, ['note-tree', 'note-format', 'note-status', 'note-seal', 'note-graduation-rewrite', 'note-owner', 'dev-skill-format', 'proposed-pointer-live']],
   [runD, ['vendor-pin', 'vendor-clean', 'pin-agreement', 'align-ledger', 'discipline-na-trigger', 'discipline-state-vocab', 'repo-conventions', 'vendor-links']],
   [runE, ['content-shape', 'dev-runtime-clean', 'overlay-fresh', 'release-version', 'dist-manual-version', 'dist-tarball']],

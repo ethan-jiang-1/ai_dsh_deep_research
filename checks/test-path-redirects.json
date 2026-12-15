@@ -2643,6 +2643,11 @@
       "from": "checks/smoke/gates-git-env.e2e.ts",
       "to": "checks/smoke/gates.e2e.ts",
       "reason": "2026-12-14 gates-git-env 并入 gates.e2e runGitEnvChecks（Issue 2）"
+    },
+    {
+      "from": "packages/deep-research-pack/src/client/start-and-chrome/HeroResearchOptions.tsx",
+      "to": "packages/deep-research-pack/src/client/defaults/DefaultsModal.tsx",
+      "reason": "2026-12-15 V7 Slice 1 退役首屏右上角混合菜单，由未锁协议期 DefaultsModal 与方法与档案三页签承接"
     }
   ]
 }

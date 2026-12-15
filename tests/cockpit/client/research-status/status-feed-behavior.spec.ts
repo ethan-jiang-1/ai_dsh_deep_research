@@ -31,7 +31,7 @@ import { useMemberActivity } from '../../../../packages/deep-research-pack/src/c
 import type { MemberActivitySummary } from '../../../../packages/deep-research-pack/src/lib/events/member-activity.ts'
 import type { Entry, Outcome, Page, RunSource } from '../../../../packages/deep-research-pack/src/lib/run/run-context.ts'
 import { interpolate } from '../../../../packages/deep-research-pack/src/lib/shared/i18n.ts'
-import { toolCall } from '../../../fixtures/events.ts'
+import { toolCall, toolResult } from '../../../fixtures/events.ts'
 import { createDeferred, flushMicrotasks, flushUi, loadRtl, makeMaliciousRunSource } from '../../client-dom-helpers.ts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..')
@@ -982,5 +982,122 @@ test('BUG-711 StatusActivitySection：外部子代理（mode="external"）不得
     assert.match(jumpBtns[0]?.getAttribute('aria-label') ?? '', /local-scout/)
   } finally {
     statusView.unmount()
+  }
+})
+
+test('V7 M8 useStatusFeed：控制文件写入完成（tool/result）与 hitl.pending 边沿触发 150ms 防抖立即重扫，无需等 30s', async () => {
+  vi.useFakeTimers()
+  const ctrl = makeStreamController()
+  let currentSource = makeMaliciousRunSource({
+    tree: {
+      drt_fast: {
+        'question.md': '# 研究主题\n\n即时补扫验证\n',
+      },
+    },
+  }).source
+  const feedState: { current: StatusFeed | undefined } = { current: undefined }
+  const view = render(createElement(Harness, {
+    props: makeBaseProps({
+      sessionId: SessionId('s1'),
+      follow: (target: FollowTarget, signal: AbortSignal) => ctrl.follow(target, signal),
+      runSource: () => currentSource,
+    }),
+    onFeed: (f: StatusFeed) => { feedState.current = f },
+  }))
+  try {
+    await act(async () => {
+      ctrl.emitHistory('s1', [toolCall({ name: 'write', callId: 'c-q', arguments: { file_path: 'drt_fast/question.md' } })])
+      await flushMicrotasks()
+    })
+    assert.equal(feedState.current?.face?.protocol?.state, 'absent')
+
+    currentSource = makeMaliciousRunSource({
+      tree: {
+        drt_fast: {
+          'question.md': '# 研究主题\n\n即时补扫验证\n',
+          'protocol.json': JSON.stringify({ schema: 1, version: 1, status: 'draft', method: { id: 'fact-check', kind: 'builtin', libraryName: '事实核查', adjustments: [] } }),
+          'topics.md': '## T1: 核心\n- lenses: [official, adversarial]\n',
+        },
+      },
+    }).source
+
+    const rec = ctrl.recordOf('s1')
+    assert.ok(rec !== undefined)
+    await act(async () => {
+      rec.onFrame({ kind: 'event', event: toolCall({ name: 'write', callId: 'c-proto', arguments: { file_path: 'drt_fast/protocol.json' } }) })
+      rec.onFrame({ kind: 'event', event: toolResult({ callId: 'c-proto', text: 'wrote protocol.json' }) })
+      await flushMicrotasks()
+    })
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(200)
+      await flushMicrotasks()
+    })
+    assert.equal(feedState.current?.face?.protocol?.state, 'ok')
+    assert.deepEqual(feedState.current?.face?.resolvedLenses?.lenses, ['official', 'adversarial'])
+  } finally {
+    vi.useRealTimers()
+    view.unmount()
+  }
+})
+
+test('V7 M9 useStatusFeed：sessionRunning 仅在主会话 running 为真时为 true；read 后非立项 ask 仍保持绑定态', async () => {
+  const ctrl = makeStreamController()
+  const runningSource = makeMaliciousRunSource({
+    tree: {
+      drt_live: {
+        'question.md': '# 运行态校验\n\n核实运行信号\n',
+      },
+    },
+  }).source
+  const feedIdle: { current: StatusFeed | undefined } = { current: undefined }
+  const idleView = render(createElement(Harness, {
+    props: makeBaseProps({
+      sessionId: SessionId('s-idle'),
+      follow: (target: FollowTarget, signal: AbortSignal) => ctrl.follow(target, signal),
+      runSource: () => runningSource,
+    }),
+    onFeed: (f: StatusFeed) => { feedIdle.current = f },
+  }))
+  try {
+    await act(async () => {
+      ctrl.emitHistory('s-idle', [
+        toolCall({ name: 'read', callId: 'c-r', arguments: { path: 'drt_live/question.md' } }),
+        toolCall({
+          name: 'ask_user_question',
+          callId: 'c-resume',
+          arguments: { questions: [{ id: 'resume_confirm', header: '确认恢复范围' }] },
+        }),
+      ])
+      await flushMicrotasks()
+    })
+    assert.equal(feedIdle.current?.sessionRunning, false)
+    assert.equal(feedIdle.current?.trust.kind, 'bound')
+    assert.equal(feedIdle.current?.face?.questionLine, '核实运行信号')
+  } finally {
+    idleView.unmount()
+  }
+
+  const feedRunning: { current: StatusFeed | undefined } = { current: undefined }
+  const runningStatuses: SessionStatusSnapshot = new Map([
+    [SessionId('s-active'), stubAs<SessionStatus>({ running: true })],
+  ])
+  const runningView = render(createElement(Harness, {
+    props: makeBaseProps({
+      sessionId: SessionId('s-active'),
+      useSessionStatus: selectorHookOf(runningStatuses),
+      follow: (target: FollowTarget, signal: AbortSignal) => ctrl.follow(target, signal),
+      runSource: () => runningSource,
+    }),
+    onFeed: (f: StatusFeed) => { feedRunning.current = f },
+  }))
+  try {
+    await act(async () => {
+      ctrl.emitHistory('s-active', [toolCall({ name: 'write', callId: 'c-w', arguments: { file_path: 'drt_live/question.md' } })])
+      await flushMicrotasks()
+    })
+    assert.equal(feedRunning.current?.sessionRunning, true)
+  } finally {
+    runningView.unmount()
   }
 })

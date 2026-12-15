@@ -72,6 +72,8 @@ export interface ResearchSidebarBrowserInjected {
   readonly guardLeave?: (() => boolean) | undefined
   /** 终稿可用性单一事实（BUG-772）：书架只陈列此刻真的打得开的成品。 */
   readonly finalAvailability?: FinalAvailabilityStore | undefined
+  /** V7 Slice 4：「研究报告」右端直达 Hub 档案总览（全部档案 ›）。 */
+  readonly onOpenAllArchives?: (() => void) | undefined
 }
 
 const useZeroRequests = <T,>(selector: (count: number) => T): T => selector(0)
@@ -101,6 +103,7 @@ export function ResearchSidebarBrowser({
   onReconcileWorkspacePath,
   guardLeave,
   finalAvailability,
+  onOpenAllArchives,
   t,
 }: ResearchSidebarBrowserProps): ReactNode {
   // BUG-772：终稿可用性与胶囊/状态页共用同一条事实（唯一探测点 = contract store），
@@ -439,6 +442,12 @@ export function ResearchSidebarBrowser({
             onRunPromote={actions.runPromote}
             onToggleArchived={() => { setArchivedExpanded(prev => !prev) }}
             onRestoreArchived={(id) => { actions.restoreArchived(id) }}
+            onOpenAllArchives={onOpenAllArchives === undefined
+              ? undefined
+              : () => {
+                if (guardLeave !== undefined && !guardLeave()) return
+                onOpenAllArchives()
+              }}
           />
         </div>
       )}

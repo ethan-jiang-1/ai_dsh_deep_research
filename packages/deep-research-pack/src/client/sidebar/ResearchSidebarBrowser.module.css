@@ -171,6 +171,33 @@
   min-width: 0;
 }
 
+.sectionHeaderRight {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.allArchivesBtn {
+  border: none;
+  background: transparent;
+  padding: 2px 4px;
+  border-radius: var(--dsw-radius-xs);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--dsw-alias-label-secondary);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+@media (hover: hover) {
+  .allArchivesBtn:hover {
+    color: var(--dsw-alias-label-primary);
+    background: var(--dsw-alias-interactive-bg-hover);
+  }
+}
+
 .countPill {
   font-size: 10.5px;
   font-weight: 500;

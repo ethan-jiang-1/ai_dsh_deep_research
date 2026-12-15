@@ -193,6 +193,16 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
+      "path": "tests/checks/repo/client-vocab.test.ts",
+      "domain": "checks",
+      "lane": "checks",
+      "class": "check-gate",
+      "cost": "fast-inproc",
+      "uniqueClaim": "client-vocab.test.ts — V7 客户端中文词典禁止词门禁的判据矩阵与真仓不变量（keyless）。",
+      "oracleType": "canonical",
+      "sunset": "随门禁/台账合同退役"
+    },
+    {
       "path": "tests/checks/repo/doc-counts.test.ts",
       "domain": "checks",
       "lane": "checks",
@@ -1630,6 +1640,16 @@
       "cost": "fast-inproc",
       "uniqueClaim": "method-draft 解析回归（keyless）：方法编辑输出契约 → 页面回填的唯一入口。",
       "oracleType": "self-referential",
+      "sunset": "随被测模块删除"
+    },
+    {
+      "path": "tests/cockpit/lib/method-library/method-index.spec.ts",
+      "domain": "cockpit",
+      "lane": "spec",
+      "class": "unit-pure",
+      "cost": "fast-inproc",
+      "uniqueClaim": "method-index.spec.ts — 统一 Tier 1 开题轻索引（内置 5 + 自建方法）与 canonical skill presets 对齐及 token 预算回归。",
+      "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
     {

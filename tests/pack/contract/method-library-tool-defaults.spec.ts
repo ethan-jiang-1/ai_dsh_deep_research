@@ -529,3 +529,29 @@ test('BUG-801：运行期 presetForSession 覆盖 header 授权，切离后立�
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('V7 M13：lead_method_library_save 支持 6 字段 Meta 写入（summary / whenToUse）并落盘回读验证', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ml-6field-save-'))
+  try {
+    writeFileSync(join(dir, 'method-library.md'), LIBRARY, 'utf8')
+    const defs = await toolDefs({ mode: 'lead' }, { presetForSession: () => 'lead' })
+    const saveTool = defs.get('lead_method_library_save')
+    assert.ok(saveTool !== undefined)
+    await saveTool.execute({
+      name: '定价对比六字段',
+      summary: '横向拆解云厂商公开报价与附加费',
+      whenToUse: '适用 2+ 供应商选型对比；跳过单公司财务审计',
+      source: '官网价目表与 SLA 公告',
+      verify: '币种、计费单位对齐后复算',
+      report: '对比矩阵 + 适用边界',
+      limit: '不做价格走势预测',
+    }, fakeExec(dir, 'c-six-field', { agentPreset: 'lead' }))
+    const folded = foldLibrary(readFileSync(join(dir, 'method-library.md'), 'utf8'))
+    const saved = folded.find(item => item.name === '定价对比六字段')
+    assert.ok(saved !== undefined)
+    assert.equal(saved.meta?.summary, '横向拆解云厂商公开报价与附加费')
+    assert.equal(saved.meta?.whenToUse, '适用 2+ 供应商选型对比；跳过单公司财务审计')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

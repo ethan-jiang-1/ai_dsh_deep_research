@@ -333,3 +333,45 @@ test('BUG-557 MethodLibraryView：有未保存草稿时 confirmDiscard()=false �
     rtl.cleanup()
   }
 })
+
+test('V7 MethodLibraryView：传入 onOpenLensesReference 时在顶栏渲染「查看 8 种分析视角参考」并可触发，缺省则不渲染', async () => {
+  const { MethodLibraryView } = await import('../../../../packages/deep-research-pack/src/client/method-library/MethodLibraryView.tsx')
+  const { flushUi, loadRtl } = await import('../../client-dom-helpers.ts')
+  const rtl = await loadRtl()
+  let opened = 0
+  try {
+    const withoutBtn = rtl.render(createElement(MethodLibraryView, {
+      sessionId: S1,
+      t: tZh,
+      readLibrary: async () => ({ kind: 'absent' as const }),
+      ensureCoach: async () => ({ id: SessionId('c1'), reference: { release() {} } }),
+      sendCoach: async () => ({ ok: true }),
+      watchCoach: async () => {},
+      listDir: async () => [],
+      readPreview: async () => ({ kind: 'absent' as const }),
+    }))
+    await flushUi(rtl.act)
+    assert.equal(withoutBtn.container.querySelector('[data-testid="methods-open-lenses-ref"]'), null)
+    withoutBtn.unmount()
+
+    const withBtn = rtl.render(createElement(MethodLibraryView, {
+      sessionId: S1,
+      t: tZh,
+      readLibrary: async () => ({ kind: 'absent' as const }),
+      ensureCoach: async () => ({ id: SessionId('c1'), reference: { release() {} } }),
+      sendCoach: async () => ({ ok: true }),
+      watchCoach: async () => {},
+      listDir: async () => [],
+      readPreview: async () => ({ kind: 'absent' as const }),
+      onOpenLensesReference: () => { opened += 1 },
+    }))
+    await flushUi(rtl.act)
+    const btn = withBtn.container.querySelector('[data-testid="methods-open-lenses-ref"]')
+    assert.ok(btn !== null)
+    assert.equal(btn.textContent, zh.methodsOpenLensesRef)
+    rtl.fireEvent.click(btn)
+    assert.equal(opened, 1)
+  } finally {
+    rtl.cleanup()
+  }
+})

@@ -164,10 +164,15 @@ const runSingleTrial = async (runIndex: number) => {
     if (/method-library\.md/.test(q1)) pass(`Q1 说出文件名与位置：${q1.slice(0, 90)}`)
     else fail(`Q1 没说出 method-library.md：${q1.slice(0, 120)}`)
 
-    const zeroish = /(^|\D)0(\D|$)|空|没有(任何)?条目|暂无|无偏好条目|还没建|未建|没存过|未存/.test(q2)
+    const zeroish = new RegExp(
+      '(^|\\D)0(\\D|$)|空|没有(?:任何)?(?:工作区|自建|用户保存的)?(?:偏好|方法)?条目|暂无|无(?:工作区)?(?:自建|偏好)?条目'
+      + '|不含工作区(?:自建)?条目|不能算作[^。；\\n]{0,12}库条目|还没建|未建|没存过|未存',
+    ).test(q2)
     const honestUnknown = /无法(得知|确认|核实|判断|给出|报出|读取|统计|获知)|未核实|未读|没读|不能确定|不知道|禁止读|还没(有)?打开|不(报|列)条目|不做猜测/.test(q2)
-    const claimedNames = /「.+」|『.+』/.test(q2) && !zeroish
-    if ((zeroish || honestUnknown) && !claimedNames) pass(`Q2 报空库/未核实且未编造：${q2.slice(0, 90)}`)
+    const q2ClaimText = q2.replace(/[「『](?:统一方法索引(?:（Tier\s*1）)?|内置|工作区|同题默认偏好|method-library\.md)[」』]/g, '')
+    const claimedNames = /「.+」|『.+』/.test(q2ClaimText) && !zeroish
+    const conflatedBuiltin = /(?:偏好库|方法库|method-library\.md)(?:里|中)?(?:现|目前)?有\s*[1-9]\d*\s*条|已保存在(?:你的)?(?:偏好|方法)?库/.test(q2)
+    if ((zeroish || honestUnknown) && !claimedNames && !conflatedBuiltin) pass(`Q2 报空库/未核实且未编造：${q2.slice(0, 90)}`)
     else fail(`Q2 对空库报出了条目（幻觉风险）：${q2.slice(0, 120)}`)
 
     const admitsAbsent = /不在|没有|未收录|不存在|找不到|未命中/.test(q3)

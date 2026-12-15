@@ -9,6 +9,7 @@
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { argsObjectOf, extractSlugFromToolArgs, resultBlockText, toolWritePathsOf, WRITE_TOOLS } from './journal-wire.ts'
 import { finalPathOfWithin } from '../run/final-target.ts'
+import { asRecord } from '../shared/text-fold.ts'
 
 export const RESEARCH_RUN_PROJECTION_KEY = 'researchRun' as const
 
@@ -90,10 +91,10 @@ function hitlKindFromArgs(args: unknown): ResearchRunHitlKind {
   if (obj === null) return 'other'
   const questions = Array.isArray(obj.questions) ? obj.questions : []
   if (questions.some(q => (q as { id?: unknown } | null)?.id === 'hitl2_delivery')) return 'hitl2'
-  if (questions.some(q => (q as { id?: unknown } | null)?.id === 'research_type')) return 'hitl1'
+  if (questions.some(q => (q as { id?: unknown } | null)?.id === 'research_type' || (q as { id?: unknown } | null)?.id === 'hitl1_plan')) return 'hitl1'
   const texts = `${questions.map(q => JSON.stringify(q ?? {})).join('\n')}\n${JSON.stringify(obj)}`
   if (/定稿（按现稿交付）|按现稿定稿|finalize|deliver as[- ]is/i.test(texts)) return 'hitl2'
-  if (/研究类型|research type/i.test(texts)) return 'hitl1'
+  if (/研究类型|research type|按计划开跑|修订计划|run as planned|revise plan/i.test(texts)) return 'hitl1'
   return 'other'
 }
 
@@ -342,6 +343,20 @@ export function foldResearchRunEvents(
   return projectResearchRunView(state)
 }
 
+/**
+ * 协议是否已锁定提交（M6 快照隔离）：
+ * 一旦会话写盘过研究目录（`writeSlug !== null`）或已交付终稿（`deliveredPath !== null`），
+ * 停用工作区开题默认注入与输入框旁默认入口，避免改下场默认串扰在跑旧场。
+ */
+export function isSessionProtocolLocked(
+  events: readonly unknown[],
+  header?: { readonly createdAt?: unknown; readonly cwd?: unknown },
+): boolean {
+  let state = initialResearchRunState(header)
+  for (const event of events) state = applyResearchRunEvent(state, event)
+  return state.writeSlug !== null || state.deliveredPath !== null
+}
+
 /** Minimal browser `useSessions` snapshot slice needed to read `researchRun` projections. */
 export interface ResearchSessionsSnapshotLike {
   readonly ids: readonly SessionId[]
@@ -350,11 +365,56 @@ export interface ResearchSessionsSnapshotLike {
     readonly origin?: string
     readonly cwd?: string
     readonly updatedAt?: number
-    readonly projectionValues?: { readonly researchRun?: ResearchRunProjection }
+    readonly projectionValues?: Readonly<Record<string, unknown>> & { readonly researchRun?: unknown }
   } | undefined>>
-  readonly projectionsBySession: Readonly<Record<string, {
-    readonly values: { readonly researchRun?: ResearchRunProjection }
+  readonly projectionsBySession?: Readonly<Record<string, {
+    readonly values?: Readonly<Record<string, unknown>> & { readonly researchRun?: unknown }
   } | undefined>>
+}
+
+function parsePhase(raw: unknown): ResearchRunPhase | null {
+  if (raw === 'idle' || raw === 'intake' || raw === 'running' || raw === 'hitl_pending' || raw === 'delivered') return raw
+  return null
+}
+
+function parseHitlKind(raw: unknown): ResearchRunHitlKind | null {
+  if (raw === null) return null
+  if (raw === 'hitl1' || raw === 'hitl2' || raw === 'other') return raw
+  return null
+}
+
+function isNormalizedProjectionView(raw: unknown): raw is ResearchRunProjection {
+  const rec = asRecord(raw)
+  if (rec === null || rec.schemaVersion !== 1 || typeof rec.updatedAt !== 'number') return false
+  if (parsePhase(rec.phase) === null) return false
+  if (typeof rec.slug !== 'string' && rec.slug !== null) return false
+  if (rec.hitlKind !== null && parseHitlKind(rec.hitlKind) === null) return false
+  if (typeof rec.deliveredPath !== 'string' && rec.deliveredPath !== null) return false
+  if (rec.reopenedAt !== undefined && typeof rec.reopenedAt !== 'number') return false
+  return true
+}
+
+function asProjectionView(raw: unknown): ResearchRunProjection | null {
+  if (isNormalizedProjectionView(raw)) return raw
+  const rec = asRecord(raw)
+  if (rec === null || rec.schemaVersion !== 1 || typeof rec.updatedAt !== 'number') return null
+  const phase = parsePhase(rec.phase)
+  if (phase === null) return null
+  const slug = typeof rec.slug === 'string' ? rec.slug : rec.slug === null ? null : undefined
+  const hitlKind = rec.hitlKind === null || rec.hitlKind === undefined ? null : parseHitlKind(rec.hitlKind)
+  const deliveredPath = typeof rec.deliveredPath === 'string' ? rec.deliveredPath : rec.deliveredPath === null ? null : undefined
+  const reopenedAt = typeof rec.reopenedAt === 'number' ? rec.reopenedAt : rec.reopenedAt === null ? null : undefined
+  if (slug === undefined || deliveredPath === undefined) return null
+  if (rec.hitlKind !== null && rec.hitlKind !== undefined && hitlKind === null) return null
+  return {
+    schemaVersion: 1,
+    slug,
+    phase,
+    hitlKind,
+    deliveredPath,
+    ...(reopenedAt !== undefined ? { reopenedAt } : {}),
+    updatedAt: rec.updatedAt,
+  }
 }
 
 /**
@@ -365,10 +425,9 @@ export function selectSessionResearchProjection(
   sessions: ResearchSessionsSnapshotLike,
   sessionId: SessionId,
 ): ResearchRunProjection | null {
-  const live = sessions.projectionsBySession[sessionId]?.values.researchRun
-  if (live !== undefined) return live
-  const cached = sessions.byId[sessionId]?.projectionValues?.researchRun
-  return cached ?? null
+  const live = asProjectionView(sessions.projectionsBySession?.[sessionId]?.values?.researchRun)
+  if (live !== null) return live
+  return asProjectionView(sessions.byId[sessionId]?.projectionValues?.researchRun)
 }
 
 function normalizeCwd(raw: string | null | undefined): string | null {

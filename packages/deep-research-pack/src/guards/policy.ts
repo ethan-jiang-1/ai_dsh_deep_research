@@ -16,9 +16,11 @@ import { decodeClaims } from '../lib/run/claims-verdicts.ts'
 import { parseEvidenceMeta } from '../lib/run/evidence-matrix.ts'
 import { bundleDirOf, finalPathOfWithin, finalVersionOf, readableVersionOf } from '../lib/run/final-target.ts'
 import { parseBriefDocument } from '../lib/run/brief-schema.ts'
+import { decodeProtocol } from '../lib/run/protocol-fold.ts'
 import {
   decisionsLines,
   isHitl2Mention,
+  parseReadinessDeclaration,
   readinessOfSources,
   runTypeFromQuestionText,
 } from '../lib/review/review-readiness.ts'
@@ -100,6 +102,8 @@ const EVIDENCE_RE = /(?:^|\/)evidence\/([^/]+\.md)$/i
 const LEADS_RE = /(?:^|\/)leads\.md$/i
 const FINDINGS_RE = /(?:^|\/)findings\.md$/i
 const CLAIMS_RE = /(?:^|\/)review\/claims\.json$/i
+const PROTOCOL_RE = /(?:^|\/)drt_[^/]+\/protocol\.json$/i
+const READINESS_RE = /(?:^|\/)drt_[^/]+\/review\/readiness\.json$/i
 const BRIEF_RE = /(?:^|\/)final\/brief(?:-v[1-9]\d{0,5})?\.json$/i
 const TEMPLATE_DIR_RE = /(?:^|\/)content\/templates\//i
 const REPO_SCAFFOLD_REL_RE = /^(?:docs|notes|tests|packages)\//i
@@ -695,6 +699,28 @@ export function inspectWrittenArtifact(pathStr: string, content: string, cwd?: s
     const noEvidence = decoded.value.claims.filter(c => c.evidence.length === 0).map(c => c.id)
     if (noEvidence.length > 0) {
       return `[guard:claims-schema] review/claims.json 中 ${noEvidence.join(', ')} 缺 evidence/*.md 引用路径；请补齐后再派发 Critic。`
+    }
+    return null
+  }
+
+  if (PROTOCOL_RE.test(norm)) {
+    let parsed: unknown
+    try {
+      parsed = JSON.parse(content.charCodeAt(0) === 0xfeff ? content.slice(1) : content)
+    } catch {
+      return '[guard:protocol-schema] protocol.json 不是合法 JSON；请按 content/templates/run/protocol.json 补齐 schema 与 status 后重写。'
+    }
+    const decoded = decodeProtocol(parsed)
+    if (!decoded.ok) {
+      return `[guard:protocol-schema] protocol.json 校验失败（${decoded.detail}）；请按 content/templates/run/protocol.json 补齐字段。`
+    }
+    return null
+  }
+
+  if (READINESS_RE.test(norm)) {
+    const decoded = parseReadinessDeclaration(content)
+    if (!decoded.ok) {
+      return `[guard:readiness-schema] ${decoded.detail}；请按 adversarial-review skill 补齐 v2 readiness.json（version=2, readiness, counts）。`
     }
     return null
   }

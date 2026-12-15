@@ -1,8 +1,12 @@
+/**
+ * 全局「方法与档案（Research Hub）」main keyed 面板：
+ * 平铺三分单责页签（研究档案 | 方法库 | 开题默认），并以 Host `researchRun` 投影精确关联所属会话。
+ */
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar/client'
 import type {} from '@deepseek-ai/dsh-client-ui-session/client'
 import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
-import { Button, IconBrowseOutlineRegular, SegmentedTabs } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, IconBrowseOutlineRegular, Modal, SegmentedTabs } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { scanRunsCatalog, type RunCatalogResult } from '../../lib/workspace/runs-catalog.ts'
 import type { RunSource } from '../../lib/run/run-context.ts'
@@ -30,8 +34,6 @@ import css from './hub.module.css'
 
 export type { HubTab, HubTabRequest }
 
-type VisualHubTab = 'runs' | 'methods'
-
 export interface HubDefaultsSlotProps {
   readonly sessionId: SessionId
   readonly t: PropsLocale<'deepResearchPack'>['t']
@@ -41,6 +43,7 @@ export interface HubMethodLibrarySlotProps {
   readonly sessionId: SessionId
   readonly t: PropsLocale<'deepResearchPack'>['t']
   readonly registerLeaveGuard: (guard: (() => MethodLibraryLeaveStatus) | null) => void
+  readonly onOpenLensesReference?: () => void
 }
 
 export interface ResearchHubInjected {
@@ -52,7 +55,7 @@ export interface ResearchHubInjected {
   readonly openStatus?: (expectedSessionId?: SessionId) => void
   readonly openFinal: (sessionId: SessionId, path: string) => void
   readonly backToChat: () => void
-  readonly startResearch: (prompt?: string) => void
+  readonly startResearch: (prompt?: string, preferredCwd?: string) => void
   readonly chooseWorkspace?: () => Promise<void>
   readonly readStoredSessionId?: () => string | null
   readonly registerLeaveGuard?: (guard: (() => boolean) | null) => void
@@ -69,11 +72,6 @@ export function ResearchHubIcon({ size }: PropsRuntime<'sidebar.panellist'>): Re
   return <IconBrowseOutlineRegular size={size} />
 }
 
-/**
- * 全局「研究工作台（Research Hub）」main keyed 面板：
- * 聚合当前工作区 `drt_*` 研究档案、方法库与 8 条研究透镜；
- * 档案卡通过 Host `researchRun` 投影精确关联所属会话，彻底避免跨会话打开终稿串台。
- */
 export function ResearchHubPanel(props: ResearchHubPanelProps): ReactNode {
   const {
     t, useSessions, runSource, renderDefaultsPanel, renderMethodLibrary, requestedTab,
@@ -150,10 +148,12 @@ export function ResearchHubPanel(props: ResearchHubPanelProps): ReactNode {
     if (req !== null) requestedTab?.clear()
     initialReqRef.current = req
   }
-  const [tab, setTab] = useState<VisualHubTab>(() => (
-    initialReqRef.current === 'methods' || initialReqRef.current === 'lenses' ? 'methods' : 'runs'
+  const [tab, setTab] = useState<HubTab>(() => (
+    initialReqRef.current === 'methods' || initialReqRef.current === 'defaults'
+      ? initialReqRef.current
+      : 'runs'
   ))
-  const [lensesOpen, setLensesOpen] = useState<boolean>(() => initialReqRef.current === 'lenses')
+  const [lensesModalOpen, setLensesModalOpen] = useState(false)
   const [loading, setLoading] = useState(false)
   const [catalog, setCatalog] = useState<RunCatalogResult>({ runs: [], dirErrors: [] })
   const [refreshTick, setRefreshTick] = useState(0)
@@ -183,18 +183,21 @@ export function ResearchHubPanel(props: ResearchHubPanelProps): ReactNode {
     registerLeaveGuard(() => canLeaveMethodsRef.current())
     return () => { registerLeaveGuard(null) }
   }, [registerLeaveGuard])
-  const handleTabChange = useCallback((next: VisualHubTab): void => {
+  const handleTabChange = useCallback((next: HubTab): void => {
     if (next === tab) return
     if (!canLeaveMethods()) return
+    setLensesModalOpen(false)
     setTab(next)
   }, [tab, canLeaveMethods])
   const handleBackToChat = useCallback((): void => {
     if (!canLeaveMethods()) return
+    setLensesModalOpen(false)
     backToChat()
   }, [canLeaveMethods, backToChat])
-  const handleStartResearch = useCallback((prompt?: string): void => {
+  const handleStartResearch = useCallback((prompt?: string, preferredCwd?: string): void => {
     if (!canLeaveMethods()) return
-    startResearch(prompt)
+    setLensesModalOpen(false)
+    startResearch(prompt, preferredCwd)
   }, [canLeaveMethods, startResearch])
 
   useEffect(() => {
@@ -203,13 +206,11 @@ export function ResearchHubPanel(props: ResearchHubPanelProps): ReactNode {
       const next = requestedTab.get()
       if (next !== null) {
         requestedTab.clear()
-        if (next === 'lenses') {
-          setTab('methods')
-          setLensesOpen(true)
-        } else if (next === 'methods') {
+        if (next === 'methods') {
           setTab('methods')
         } else if (canLeaveMethodsRef.current()) {
-          setTab('runs')
+          setLensesModalOpen(false)
+          setTab(next)
         }
       }
     }
@@ -266,11 +267,12 @@ export function ResearchHubPanel(props: ResearchHubPanelProps): ReactNode {
   }, [catalog.runs, sessions, activeWorkspaceCwd, activeSessionId, archivedSet])
 
   const tabItems: [
-    { value: VisualHubTab; label: string; id: string; panelId: string },
-    ...{ value: VisualHubTab; label: string; id: string; panelId: string }[],
+    { value: HubTab; label: string; id: string; panelId: string },
+    ...{ value: HubTab; label: string; id: string; panelId: string }[],
   ] = [
     { value: 'runs', label: t('hubTabRuns'), id: 'hub-tab-runs', panelId: 'hub-panel-runs' },
     { value: 'methods', label: t('hubTabMethods'), id: 'hub-tab-methods', panelId: 'hub-panel-methods' },
+    { value: 'defaults', label: t('hubTabDefaults'), id: 'hub-tab-defaults', panelId: 'hub-panel-defaults' },
   ]
 
   return (
@@ -315,17 +317,13 @@ export function ResearchHubPanel(props: ResearchHubPanelProps): ReactNode {
 
       {tab === 'methods' ? (
         <div id="hub-panel-methods" role="tabpanel" aria-labelledby="hub-tab-methods" className={css.methodsBody}>
-          {activeSessionId !== null && renderDefaultsPanel !== undefined && (
-            <section className={css.defaultsSection} data-testid="hub-methods-defaults" aria-label={t('hubDefaultsSectionTitle')}>
-              {renderDefaultsPanel({ sessionId: activeSessionId, t })}
-            </section>
-          )}
           <div className={css.methodLibrarySlot}>
             {activeSessionId !== null && renderMethodLibrary !== undefined ? (
               renderMethodLibrary({
                 sessionId: activeSessionId,
                 t,
                 registerLeaveGuard: registerMethodLeaveGuard,
+                onOpenLensesReference: () => { setLensesModalOpen(true) },
               })
             ) : (
               <div className={css.panelBody}>
@@ -336,23 +334,24 @@ export function ResearchHubPanel(props: ResearchHubPanelProps): ReactNode {
               </div>
             )}
           </div>
-          <details
-            className={css.lensesDrawer}
-            data-testid="hub-lenses-drawer"
-            open={lensesOpen}
-            onToggle={(event) => { setLensesOpen(event.currentTarget.open) }}
-          >
-            <summary className={css.lensesSummary} data-testid="hub-lenses-drawer-summary">
-              <span className={css.lensesSummaryTitle}>{t('hubLensesDrawerTitle')}</span>
-              <span className={css.lensesSummaryHint}>{t('hubLensesDrawerHint')}</span>
-            </summary>
-            <div className={css.lensesDrawerBody}>
-              <LensesView
-                onDraftWithLens={(prompt) => { handleStartResearch(prompt) }}
-                t={t}
-              />
+        </div>
+      ) : tab === 'defaults' ? (
+        <div
+          id="hub-panel-defaults"
+          role="tabpanel"
+          aria-labelledby="hub-tab-defaults"
+          className={css.panelBody}
+        >
+          {activeSessionId !== null && renderDefaultsPanel !== undefined ? (
+            <section className={css.defaultsSection} data-testid="hub-defaults-panel" aria-label={t('hubDefaultsSectionTitle')}>
+              {renderDefaultsPanel({ sessionId: activeSessionId, t })}
+            </section>
+          ) : (
+            <div className={css.emptyState}>
+              <div>{t('hubDefaultsNeedSession')}</div>
+              <Button variant="primary" size="sm" onClick={() => { handleStartResearch() }}>{t('hubNewResearch')}</Button>
             </div>
-          </details>
+          )}
         </div>
       ) : (
         <div
@@ -383,10 +382,34 @@ export function ResearchHubPanel(props: ResearchHubPanelProps): ReactNode {
               backToChat()
               openFinal(targetSessionId, finalPath)
             }}
-            onStartResearch={() => { startResearch() }}
+            onResumeOrphan={(orphanRun) => {
+              handleStartResearch(
+                t('hubResumeOrphanPrompt', { rootPath: orphanRun.rootPath, title: orphanRun.title }),
+                activeWorkspaceCwd ?? undefined,
+              )
+            }}
+            onStartResearch={() => { handleStartResearch(undefined, activeWorkspaceCwd ?? undefined) }}
             t={t}
           />
         </div>
+      )}
+
+      {lensesModalOpen && (
+        <Modal
+          open
+          onClose={() => { setLensesModalOpen(false) }}
+          title={t('hubLensesModalTitle')}
+          closeLabel={t('close')}
+          footer={(
+            <Button variant="outline" size="sm" data-testid="hub-lenses-modal-close" onClick={() => { setLensesModalOpen(false) }}>
+              {t('close')}
+            </Button>
+          )}
+        >
+          <div className={css.lensesModalBody} data-testid="hub-lenses-modal">
+            <LensesView t={t} />
+          </div>
+        </Modal>
       )}
     </section>
   )

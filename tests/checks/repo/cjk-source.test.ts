@@ -34,6 +34,7 @@ const ALLOWED = new Map([
   ['lib/method-library/method-of-question.ts', 'question.md 方法节的解析标签（磁盘格式）'],
   ['lib/method-library/method-library-operation.ts', 'wire 命令标记（非 UI）'],
   ['lib/method-library/method-library-write.ts', 'Host 工具回执/校验消息（模型面）'],
+  ['lib/method-library/method-index.ts', '注入 Lead research:method-index 系统的 Tier 1 轻索引格式文本（模型面，非 UI）'],
   ['lib/events/hitl-fold.ts', 'ask_user_question 签名匹配串（数据谓词，非 UI）'],
   ['lib/review/review-readiness.ts', '门禁/驾驶舱共用的 readiness 判据诊断（Node 门禁消费 detail；client 只读 pass/source，非 UI）'],
   ['client/contract/delivery-watch.ts', '交付监听失败的 console 诊断（运行日志，非 UI）'],

@@ -23,9 +23,11 @@ import {
   flattenSectionValue,
   foldLibrary,
   methodNameIssue,
+  META_LABELS,
   SECTION_LABELS,
   stripFormatChars,
   type LibraryEntry,
+  type LibraryMeta,
   type LibrarySections,
 } from './lib/method-library/library-fold.ts'
 import {
@@ -178,6 +180,8 @@ function executeUpsertEntry(
         || (result.action === 'created' && priorNames.some(priorName => !actualNames.includes(priorName)))
         || JSON.stringify(defaults.map(entry => entry.name)) !== JSON.stringify(expectedDefaults)
         || saved.provenance !== parsed.provenance
+        || (saved.meta?.summary ?? null) !== expectedSection(parsed.meta?.summary ?? null)
+        || (saved.meta?.whenToUse ?? null) !== expectedSection(parsed.meta?.whenToUse ?? null)
         || saved.sections.source !== expectedSection(parsed.sections.source)
         || saved.sections.verify !== expectedSection(parsed.sections.verify)
         || saved.sections.report !== expectedSection(parsed.sections.report)
@@ -287,6 +291,8 @@ function formatLocalYmd(now: Date = new Date()): string {
 
 function buildLeadEntry(args: {
   readonly name: string
+  readonly summary?: string | undefined
+  readonly whenToUse?: string | undefined
   readonly source: string
   readonly verify: string
   readonly report: string
@@ -297,6 +303,15 @@ function buildLeadEntry(args: {
   if (trimmedName === '') throw new Error('[ML_MISSING_NAME] 方法保存需要名称')
   const nameErr = methodNameIssue(trimmedName)
   if (nameErr !== null) throw new Error(`[ML_INVALID_NAME] ${nameErr}`)
+  const normalizeOptionalMeta = (label: string, raw: string | undefined): string | null => {
+    if (raw === undefined) return null
+    const stripped = stripSectionLabelPrefix(label, raw)
+    return stripped === '' || stripped === '（待定）' || stripped === '(待定)' ? null : stripped
+  }
+  const meta: LibraryMeta = {
+    summary: normalizeOptionalMeta(META_LABELS[0]?.label ?? '一句话', args.summary),
+    whenToUse: normalizeOptionalMeta(META_LABELS[1]?.label ?? '何时用', args.whenToUse),
+  }
   const normalizedSections: LibrarySections = {
     source: stripSectionLabelPrefix('找来源', args.source),
     verify: stripSectionLabelPrefix('怎么核实', args.verify),
@@ -322,6 +337,7 @@ function buildLeadEntry(args: {
     name: trimmedName,
     provenance,
     isDefault: false,
+    meta,
     sections: normalizedSections,
     legacyText: null,
   }
@@ -381,9 +397,9 @@ async function registerMethodEditorTools(ctx: Context): Promise<void> {
   ctx.effect(() => () => operationProjection.dispose(), 'method-library-tool: operation projection lifecycle')
   ctx.tools.register(defineTool({
     name: 'method_library_upsert',
-    description: '把一条研究方法条目写入当前工作区的 method-library.md（同名覆盖；新建或更新）。只在方法库页的保存动作里调用。entry 必须是完整库条目 Markdown：`## 名称（日期，来源）` + 四行（- 找来源: / - 怎么核实: / - 报告怎么写: / - 不承诺:）；四行都必须有内容。',
+    description: '把一条研究方法条目写入当前工作区的 method-library.md（同名覆盖；新建或更新）。只在方法库页的保存动作里调用。entry 必须是完整库条目 Markdown：`## 名称（日期，来源）` + 路由头两行（- 一句话: / - 何时用:，新条目建议齐全）+ 四行执行体（- 找来源: / - 怎么核实: / - 报告怎么写: / - 不承诺:）；四执行行都必须有内容。',
     parameters: {
-      entry: { type: 'string', required: true, description: '完整库条目 Markdown（标题 + 四行）；其中的〔默认偏好〕不会授权改变默认状态' },
+      entry: { type: 'string', required: true, description: '完整库条目 Markdown（标题 + 可选路由头 + 四执行行）；其中的〔默认偏好〕不会授权改变默认状态' },
       operationId: { type: 'string', required: true, description: '当前方法库 UI 命令 id' },
       operationHash: { type: 'string', required: true, description: '对应完整 entry 文本的 SHA-256 十六进制摘要' },
       defaultAction: { type: 'string', required: true, enum: ['preserve', 'set'], description: 'preserve（普通保存）保持库级默认状态；set（仅「保存并设为默认」）切换全库唯一默认' },
@@ -494,9 +510,11 @@ async function registerMethodEditorTools(ctx: Context): Promise<void> {
 function registerLeadTools(ctx: Context): void {
   ctx.tools.register(defineTool({
     name: 'lead_method_library_save',
-    description: '由 Lead 在用户显式要求「记住/保存/更新/另存为」方法时调用：以文件锁与四字段校验安全写入当前工作区根 method-library.md（同名覆盖）。禁止用通用 write/edit/apply_patch 裸改工作区根 method-library.md；四字段（source/verify/report/limit）必须全部非空具体。',
+    description: '由 Lead 在用户显式要求「记住/保存/更新/另存为」方法时调用：以文件锁写入当前工作区根 method-library.md（同名覆盖）。禁止用通用 write/edit/apply_patch 裸改工作区根 method-library.md；请一并填写 Tier 1 路由头（summary 一句话 ≤36 字与 whenToUse 何时用触发/排除条件）及必填四字段（source/verify/report/limit）。',
     parameters: {
       name: { type: 'string', required: true, description: '方法名称（不含括号、〔〕或 # 开头）' },
+      summary: { type: 'string', description: '一句话（建议 ≤36 字）：定位这种方法干什么（勿重复字段名前缀）' },
+      whenToUse: { type: 'string', description: '何时用：触发题型/场景与不适用边界，供开题 Top-3 动态召回（勿重复字段名前缀）' },
       source: { type: 'string', required: true, description: '找来源：一手源顺位、排查渠道与禁单独支撑来源（仅填策略正文，勿重复字段名前缀）' },
       verify: { type: 'string', required: true, description: '怎么核实：交叉验证、冲突裁决与复算规则（仅填策略正文，勿重复字段名前缀）' },
       report: { type: 'string', required: true, description: '报告怎么写：目标读者、结构骨架与篇幅形态（仅填策略正文，勿重复字段名前缀）' },
@@ -518,6 +536,8 @@ function registerLeadTools(ctx: Context): void {
         const { cwd } = requireAuthorizedSession(ctx, exec, 'lead', 'lead_method_library_save')
         const entry = buildLeadEntry({
           name: args.name,
+          ...(args.summary === undefined ? {} : { summary: args.summary }),
+          ...(args.whenToUse === undefined ? {} : { whenToUse: args.whenToUse }),
           source: args.source,
           verify: args.verify,
           report: args.report,

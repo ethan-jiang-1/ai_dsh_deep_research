@@ -6,8 +6,8 @@
   "sessionFormat": 4,
   "mcp": false,
   "lastRewrite": {
-    "why": "notes/implemented/feature/2026-12-13-runtime-customization-closure.md",
-    "at": "2026-12-13T11:02:10.342Z"
+    "why": "notes/implemented/feature/2026-12-15-v7-final-ux-architecture-closure.md",
+    "at": "2026-12-15T14:05:00.000Z"
   },
   "roleFace": [
     "lead",
@@ -26,12 +26,12 @@
         "tools": "tool-schemas.expected.json"
       },
       "source": {
-        "codeAnchor": "3780d7b45f57a51255ebcfe91f5756e7eb7b692d",
+        "codeAnchor": "924f8f370247be7382213476b2eef5f98038b994",
         "vendor": "9c2670d3bce5275e0d1610272958121af87787bb",
-        "recordedAt": "2026-12-06T15:51:00Z",
+        "recordedAt": "2026-12-15T12:25:50Z",
         "recording": "live",
         "locale": "zh-CN",
-        "note": "2026-12-06 0.2.2-rc.5 re-record: native Lead-only Agent Teams + tool-subagent-control(interrupt=true) + 0.4.0 pack."
+        "note": "2026-12-15 V7 0.4.18 isolated re-record: research:method-index Tier 1 injection + lead_method_library_save 6-field schema."
       }
     },
     {
@@ -96,12 +96,12 @@
         "tools": "method-editor/tool-schemas.expected.json"
       },
       "source": {
-        "codeAnchor": "3780d7b45f57a51255ebcfe91f5756e7eb7b692d",
+        "codeAnchor": "924f8f370247be7382213476b2eef5f98038b994",
         "vendor": "9c2670d3bce5275e0d1610272958121af87787bb",
-        "recordedAt": "2026-12-06T15:51:00Z",
+        "recordedAt": "2026-12-15T12:26:20Z",
         "recording": "live",
         "locale": "zh-CN",
-        "note": "2026-12-06 0.2.2-rc.5 re-record: zero team tools / zero subagent pollution + 0.4.0 pack."
+        "note": "2026-12-15 V7 0.4.18 isolated re-record: method-interview 6-field skill-catalog + method_library_upsert 6-field schema."
       }
     }
   ]

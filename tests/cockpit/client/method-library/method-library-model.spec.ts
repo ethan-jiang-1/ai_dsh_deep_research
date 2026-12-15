@@ -28,6 +28,7 @@ const snapshot = (entries: readonly { readonly name: string; readonly isDefault:
     name: entry.name,
     provenance: null,
     isDefault: entry.isDefault,
+    meta: { summary: null, whenToUse: null },
     sections: emptySections(),
     legacyText: null,
   }))

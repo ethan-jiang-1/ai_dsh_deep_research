@@ -346,3 +346,82 @@ export function sourceTierBreakdownOf(byTier: Readonly<Record<EvidenceTier, numb
   const primaryPct = Math.round((Math.max(0, byTier.primary) / total) * 100)
   return { total, primaryPct, segments }
 }
+
+const CANONICAL_LENS_ALIASES: Readonly<Record<string, string>> = {
+  official: 'official',
+  官方口径: 'official',
+  academic: 'academic',
+  学术与方法: 'academic',
+  adversarial: 'adversarial',
+  反例与证伪: 'adversarial',
+  quant: 'quant',
+  quantitative: 'quant',
+  数字与口径: 'quant',
+  practitioner: 'practitioner',
+  一线实践: 'practitioner',
+  historical: 'historical',
+  时间与演化: 'historical',
+  structural: 'structural',
+  结构与格局: 'structural',
+  regulatory: 'regulatory',
+  监管与合规: 'regulatory',
+}
+
+function canonicalizeLens(raw: string): string {
+  const trimmed = stripInlineComment(raw).trim()
+  if (trimmed === '') return ''
+  const unquoted = trimmed.replace(/^[`*_]+|[`*_]+$/g, '').trim()
+  const core = unquoted.replace(/\s*[（(][^）)]*[）)]\s*$/, '').trim()
+  if (core === '') return ''
+  const normalized = core.toLowerCase()
+  return CANONICAL_LENS_ALIASES[normalized] ?? CANONICAL_LENS_ALIASES[core] ?? normalized
+}
+
+export interface RunLensesResolution {
+  readonly state: 'ok' | 'absent' | 'unreadable' | 'fallback_question'
+  readonly source: 'topics' | 'question' | 'none'
+  readonly lenses: readonly string[]
+}
+
+const QUESTION_LENS_LINE_RE = /^[-*+]\s*(?:\*\*|__)?(?:本次视角|分析视角|视角|lenses|analytical\s+lenses)(?:\*\*|__)?\s*[:：]\s*(.+)$/i
+
+/**
+ * 解析当前运行的分析视角列表（topics.md 优先，缺席时回退 question.md `- 本次视角:`；
+ * topics.md 不可读时 fail-loud 返回 unreadable 而不静默降级）。
+ */
+export function resolveRunLenses(input: {
+  readonly topicsState: ArtifactState
+  readonly topicsText: string | null | undefined
+  readonly questionState?: ArtifactState
+  readonly questionText?: string | null | undefined
+}): RunLensesResolution {
+  if (input.topicsState === 'unreadable' || input.topicsState === 'invalid') {
+    return { state: 'unreadable', source: 'none', lenses: [] }
+  }
+  const seen = new Set<string>()
+  const pushUnique = (target: string[], raw: string): void => {
+    const id = canonicalizeLens(raw)
+    if (id !== '' && !seen.has(id)) {
+      seen.add(id)
+      target.push(id)
+    }
+  }
+  if (input.topicsState === 'ok') {
+    const lenses: string[] = []
+    for (const topic of parseTopicsLenses(input.topicsText)) {
+      for (const lens of topic.lenses) pushUnique(lenses, lens)
+    }
+    if (lenses.length > 0) return { state: 'ok', source: 'topics', lenses }
+  }
+  if (input.questionState !== 'unreadable' && input.questionState !== 'invalid' && typeof input.questionText === 'string' && input.questionText.trim() !== '') {
+    const lenses: string[] = []
+    for (const line of maskMarkdownLines(input.questionText.replace(/^\uFEFF/, ''))) {
+      const m = QUESTION_LENS_LINE_RE.exec(line.trim())
+      if (m?.[1] === undefined) continue
+      const parts = m[1].split(/[、/]/).flatMap(seg => parseInlineArray(seg))
+      for (const item of parts) pushUnique(lenses, item)
+    }
+    if (lenses.length > 0) return { state: 'fallback_question', source: 'question', lenses }
+  }
+  return { state: 'absent', source: 'none', lenses: [] }
+}

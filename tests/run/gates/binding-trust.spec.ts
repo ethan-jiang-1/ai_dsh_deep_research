@@ -29,6 +29,16 @@ test('只读绑定 + HITL 挂起 → suppressed pending（不被预检读旧 bun
   assert.deepEqual(bindingTrust([read(), ask(), read()]), { kind: 'suppressed', slug: 'x', reason: 'pending' })
 })
 
+test('V7 M9：非立项挂起（resume_confirm / 恢复确认）在 read 绑定后保持 bound(read)，不被 kickoff 抑制', () => {
+  const resumeAsk = toolCall({
+    name: 'ask_user_question',
+    callId: 'call-resume-1',
+    arguments: { questions: [{ id: 'resume_confirm', header: '确认恢复范围', question: '是否从 W2 继续？' }] },
+    time: '2026-10-23T10:02:00Z',
+  })
+  assert.deepEqual(bindingTrust([read(), resumeAsk]), { kind: 'bound', slug: 'x', boundBy: 'read' })
+})
+
 test('只读绑定 + 立项信号（ask 已答）→ suppressed kickoff（立项轨道整段抑制）', () => {
   assert.deepEqual(bindingTrust([read(), ask(), answered()]), { kind: 'suppressed', slug: 'x', reason: 'kickoff' })
   // research-brief skill 加载同样算立项信号。

@@ -170,18 +170,13 @@ test('BUG-641 SidebarWorkspaceBar：Menu 包裹层与工作区名参与 flex 收
   assert.match(rowMenu, /<Menu\s+className=\{css\.wsPickerRoot\}/, 'SidebarWorkspaceBar 必须把收缩类交给 Menu')
 })
 
-test('BUG-642 空白首屏 hero 偏好入口：窄视口允许换行 + 槽位可收缩 + 文案省略号', () => {
-  // 红配方：删掉 installHeroOptionsNarrowStyles 或 apply.ts 的注册行 → 本例如实红。
+test('BUG-642 演进（V7 M3）：空白首屏移除 hero 偏好菜单与遗留 CSS，保留 hero 窄视口防溢出', () => {
   const styles = readClient('contract/styles.ts')
-  assert.match(styles, /export function installHeroOptionsNarrowStyles/, '缺少 hero 窄视口收口补丁')
-  assert.match(styles, /:has\(> \* > \[data-slot="\$\{RESEARCH_HERO_OPTIONS_SLOT\}"\]\)\{[^}]*flex-wrap:wrap/, '必须允许 hero 控件行换行')
-  assert.match(styles, /\[data-slot="\$\{RESEARCH_HERO_OPTIONS_SLOT\}"\]\{[^}]*min-width:0/, 'options 槽位必须可收缩')
+  assert.doesNotMatch(styles, /installHeroOptionsNarrowStyles/, 'V7 移除 HeroResearchOptions 后不得残留 dead CSS 补丁')
+  assert.match(styles, /export function installHeroHeadlineOverrideStyles/, 'hero 标题防溢出补丁仍须保留')
   const index = readClient('apply.ts')
   assert.match(index, /installCockpitStylePatches\(\)/, 'apply.ts 必须挂载驾驶舱样式补丁')
-  assert.match(styles, /installHeroOptionsNarrowStyles\(\),/, '组合补丁必须包含 hero 窄视口收口')
-  const heroCss = readClient('start-and-chrome/HeroResearchOptions.module.css')
-  assert.match(heroCss, /\.chipLabel\s*\{[^}]*text-overflow:\s*ellipsis/, '偏好按钮文案必须走省略号裁剪')
-  assert.match(heroCss, /\.chip\s*\{[^}]*max-width:\s*100%/, '偏好按钮必须 max-width:100%')
+  assert.doesNotMatch(index, /HeroResearchOptions/, 'apply.ts 不得再挂载空白首屏右上角混合菜单')
 })
 
 test('BUG-645 ResearchSidebarShell：完整继承 ui-sidebar 的 data-windows-titlebar 收起态固定定位规则', () => {

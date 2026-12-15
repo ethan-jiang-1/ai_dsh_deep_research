@@ -5,7 +5,7 @@
 // 选择器仍在页面上生效。作用域仍是"整页匹配 vendor 稳定钩子 / 契约锚点"；fail-soft：vendor 删钩子时规则只是不再命中。
 // 移除条件：vendor 卡头自带换行/最小宽后移除问卡补丁；上游 ui-conversation 暴露 conversation.hero.brand.name / headline 后移除 Hero 补丁。
 
-import { RESEARCH_HERO_BRAND_MARK_SLOT, RESEARCH_HERO_OPTIONS_SLOT } from './keys.ts'
+import { RESEARCH_HERO_BRAND_MARK_SLOT } from './keys.ts'
 
 const MARKER = 'data-dsh-deep-research'
 let installed = 0
@@ -65,12 +65,6 @@ const HERO_TOP_ALIGN_RULES = [
   `html[${MARKER}] [data-slot="conversation.hero.frame"]{align-self:flex-start;flex:0 0 auto}`,
 ] as const
 
-const HERO_OPTIONS_NARROW_RULES = [
-  `html[${MARKER}] :has(> * > [data-slot="${RESEARCH_HERO_OPTIONS_SLOT}"]){flex-wrap:wrap;row-gap:6px;min-width:0;max-width:100%}`,
-  `html[${MARKER}] :has(> [data-slot="${RESEARCH_HERO_OPTIONS_SLOT}"]){flex:0 1 auto;min-width:0;max-width:100%}`,
-  `html[${MARKER}] [data-slot="${RESEARCH_HERO_OPTIONS_SLOT}"]{flex:0 1 auto;min-width:0;max-width:100%}`,
-] as const
-
 // BUG-689：利用 ui-conversation InputBar 的语言无关结构锚点（ContextMeter 作为 [data-composer-dock] 的直接子 span，
 // 与位于 [data-slot="conversation.composer.dock"] 内的 StartCard/StatsPills 物理隔离），覆盖 0.2.2 全部 8 种及未来所有内置语言。
 const CONTEXT_METER_HIDE_RULES = [
@@ -86,9 +80,6 @@ export const COCKPIT_HOST_OVERRIDE_SELECTORS = {
   'blank-hero': [
     selectorOfRule(HERO_HEADLINE_OVERRIDE_RULES[0]),
     selectorOfRule(HERO_HEADLINE_OVERRIDE_RULES[1]),
-    selectorOfRule(HERO_OPTIONS_NARROW_RULES[0]),
-    selectorOfRule(HERO_OPTIONS_NARROW_RULES[1]),
-    selectorOfRule(HERO_OPTIONS_NARROW_RULES[2]),
     selectorOfRule(HERO_TOP_ALIGN_RULES[0]),
     selectorOfRule(HERO_TOP_ALIGN_RULES[1]),
   ],
@@ -150,26 +141,6 @@ export function installHeroHeadlineOverrideStyles(): () => void {
   const style = document.createElement('style')
   style.setAttribute(MARKER, 'hero-headline-override')
   style.textContent = HERO_HEADLINE_OVERRIDE_RULES.join('\n')
-  acquire()
-  document.head.appendChild(style)
-  return () => { style.remove(); release() }
-}
-
-/**
- * 空白会话 Hero 控件行的窄视口收口（BUG-642）。
- *
- * 上游 `ConversationRoot.module.css` 把 `.heroWorkspaceRow` 钉为不换行的 `display:flex`、`.heroOptions`
- * 为 `flex:none;margin-left:auto`——390px 窄视口扣掉 55px rail 后中间列仅约 335px，
- * WorkspaceChip + AgentPresetChip + 完整文案的「自动托管 · 偏好」之和超出该宽度，
- * 偏好入口被右边界裁掉且 `elementFromPoint` 落空。包内以契约锚点
- * `[data-slot="conversation.hero.options"]` 收口：允许该行换行、允许槽位自身收缩，
- * 具体按钮的省略号裁剪住 `HeroResearchOptions.module.css`（`.chip` / `.chipLabel`）。
- * 移除条件：上游 ui-conversation 为 hero 控件行提供有界换行/压缩策略后删除本函数。
- */
-export function installHeroOptionsNarrowStyles(): () => void {
-  const style = document.createElement('style')
-  style.setAttribute(MARKER, 'hero-options-narrow')
-  style.textContent = HERO_OPTIONS_NARROW_RULES.join('\n')
   acquire()
   document.head.appendChild(style)
   return () => { style.remove(); release() }
@@ -248,7 +219,6 @@ export function installCockpitStylePatches(): () => void {
     installMethodCoachPortalStyles(),
     installMethodLibrarySelectionStyles(),
     installHeroHeadlineOverrideStyles(),
-    installHeroOptionsNarrowStyles(),
     installContextMeterHideStyles(),
     installSemanticTextTokenStyles(),
     installFinalPrintStyles(),

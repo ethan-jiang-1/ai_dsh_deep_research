@@ -735,6 +735,15 @@
   color: var(--dsw-alias-label-primary);
 }
 
+.pausedCard {
+  padding: 9px 12px;
+  border-radius: var(--dsw-radius-sm);
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  background: var(--dsw-alias-bg-layer-1);
+  display: grid;
+  gap: 4px;
+}
+
 .recoveryHead {
   font-weight: 600;
   color: var(--dsw-alias-label-primary);
@@ -940,6 +949,90 @@
   display: flex;
   flex-wrap: wrap;
   gap: 5px;
+}
+
+.inheritedBaselineAlert {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: var(--dsw-radius-md);
+  border: 0.5px solid color-mix(in srgb, var(--dsw-alias-state-warn-primary) 45%, transparent);
+  background: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 10%, transparent);
+}
+
+.methodIndexHint {
+  padding-top: 4px;
+  border-top: 0.5px solid var(--dsw-alias-border-l1);
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.protocolLenses {
+  display: grid;
+  gap: 6px;
+  padding-top: 6px;
+  border-top: 0.5px solid var(--dsw-alias-border-l1);
+}
+
+.protocolLensesHead {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.protocolLensList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.protocolLensChip,
+.protocolLensChipActive {
+  padding: 2px 8px;
+  border-radius: 999px;
+  corner-shape: round;
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-secondary);
+  font-size: 11px;
+  line-height: 1.5;
+  cursor: pointer;
+}
+
+.protocolLensChipActive {
+  border-color: var(--dsw-alias-brand-primary);
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 12%, transparent);
+  color: var(--dsw-alias-label-primary);
+}
+
+@media (hover: hover) {
+  .protocolLensChip:hover {
+    border-color: var(--dsw-alias-brand-primary);
+    color: var(--dsw-alias-label-primary);
+  }
+}
+
+.protocolLensDetail {
+  display: grid;
+  gap: 4px;
+  padding: 7px 9px;
+  border-radius: var(--dsw-radius-sm);
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  background: var(--dsw-alias-bg-layer-1);
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.protocolLensesAlert {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 0.5px solid var(--dsw-alias-border-l1);
 }
 
 /* BUG-755：readiness invalid 的 parser 明细，避免与 missing/unreadable 混为一谈。 */

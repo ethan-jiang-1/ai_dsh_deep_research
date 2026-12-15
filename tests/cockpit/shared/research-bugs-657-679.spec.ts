@@ -243,23 +243,11 @@ test('installSessionNewOwnership：非 LIFO 卸载后不得再拦截后续原生
 
 // ── 簇 1：首屏、目录浏览与默认设置（657 / 665 / 666 / 667） ─────────────────────────────
 
-test('BUG-657 styles.ts：Hero 控件行补丁精确命中 .heroWorkspaceRow（> * > [data-slot]）并保留桌面右对齐', () => {
+test('BUG-657 演进（V7 M3）：styles.ts 清理已退役 hero-options 补丁，保留 hero 顶部对齐与标题换行', () => {
   const styles = readClient('contract/styles.ts')
-  assert.match(
-    styles,
-    /:has\(> \* > \[data-slot="\$\{RESEARCH_HERO_OPTIONS_SLOT\}"\]\)\{[^}]*flex-wrap:wrap/,
-    '必须命中 .heroWorkspaceRow（slot 的祖父级），否则窄视口不换行',
-  )
-  assert.match(
-    styles,
-    /:has\(> \[data-slot="\$\{RESEARCH_HERO_OPTIONS_SLOT\}"\]\)\{[^}]*flex:0 1 auto/,
-    '必须放开 .heroOptions 的 flex: none',
-  )
-  assert.doesNotMatch(
-    styles,
-    /:has\(> \[data-slot="\$\{RESEARCH_HERO_OPTIONS_SLOT\}"\]\)\{[^}]*margin-left:\s*0/,
-    '不得无条件覆盖 .heroOptions margin-left: auto（否则破坏桌面右对齐）',
-  )
+  assert.doesNotMatch(styles, /HERO_OPTIONS_NARROW_RULES/, 'HeroResearchOptions 退役后不得残留失效 CSS 选择器')
+  assert.match(styles, /HERO_HEADLINE_OVERRIDE_RULES/, '保留 hero 标题覆盖样式')
+  assert.match(styles, /HERO_TOP_ALIGN_RULES/, '保留窄屏 hero 顶部对齐样式')
 })
 
 test('BUG-665 DirectoryBrowseDialog：渲染 crumbs 面包屑脱离 $HOME，首载失败展示不可用与重试钮', async () => {
@@ -812,8 +800,8 @@ test('BUG-679 /research-defaults：非空查询按本地化显示标题（/研�
   const { rankByName } = await import('@deepseek-ai/dsh-client-ui-primitives')
 
   const cases: ReadonlyArray<readonly [TranslateNS<'deepResearchPack'>, string, readonly string[]]> = [
-    [tZh, '研究默认值', ['研究', '默认', 'research-defaults']],
-    [tEn, 'Project defaults', ['project', 'defaults', 'research-defaults']],
+    [tZh, '开题默认', ['开题', '默认', 'research-defaults']],
+    [tEn, 'Kickoff defaults', ['kickoff', 'defaults', 'research-defaults']],
   ]
   for (const [localeT, expectedLabel, queries] of cases) {
     const disposers: Array<() => void> = []

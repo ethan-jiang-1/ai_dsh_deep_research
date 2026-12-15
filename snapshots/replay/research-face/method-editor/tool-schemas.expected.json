@@ -115,13 +115,13 @@
     },
     {
       "name": "method_library_upsert",
-      "description": "把一条研究方法条目写入当前工作区的 method-library.md（同名覆盖；新建或更新）。只在方法库页的保存动作里调用。entry 必须是完整库条目 Markdown：`## 名称（日期，来源）` + 四行（- 找来源: / - 怎么核实: / - 报告怎么写: / - 不承诺:）；四行都必须有内容。",
+      "description": "把一条研究方法条目写入当前工作区的 method-library.md（同名覆盖；新建或更新）。只在方法库页的保存动作里调用。entry 必须是完整库条目 Markdown：`## 名称（日期，来源）` + 路由头两行（- 一句话: / - 何时用:，新条目建议齐全）+ 四行执行体（- 找来源: / - 怎么核实: / - 报告怎么写: / - 不承诺:）；四执行行都必须有内容。",
       "parameters": {
         "type": "object",
         "properties": {
           "entry": {
             "type": "string",
-            "description": "完整库条目 Markdown（标题 + 四行）；其中的〔默认偏好〕不会授权改变默认状态"
+            "description": "完整库条目 Markdown（标题 + 可选路由头 + 四执行行）；其中的〔默认偏好〕不会授权改变默认状态"
           },
           "operationId": {
             "type": "string",

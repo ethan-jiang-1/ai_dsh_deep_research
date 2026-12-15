@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Button, DisclosureRow, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
 import { BUILT_IN_LENSES, filterLenses, type LensSpec } from '../../lib/workspace/runs-catalog.ts'
@@ -6,18 +6,44 @@ import type { CockpitLocaleKey } from '../locales/zh-cockpit.ts'
 import { HubSearchInput } from './HubSearchInput.tsx'
 import css from './hub.module.css'
 
-export interface LensesViewProps extends PropsLocale<'deepResearchPack'> {
-  readonly onDraftWithLens: (prompt: string) => void
-}
+export type LensesViewProps = PropsLocale<'deepResearchPack'>
 
 function lensField(t: PropsLocale<'deepResearchPack'>['t'], id: string, field: string): string {
   return t(`lens_${id}_${field}` as CockpitLocaleKey)
 }
 
-/** 8 条内置研究透镜目录视图（按 locale 切换中英文，支持一键填入研究草稿）。 */
-export function LensesView({ onDraftWithLens, t }: LensesViewProps): ReactNode {
+/** 8 种内置分析视角只读参考目录（支持检索与一键复制使用提示，不自动起会话）。 */
+export function LensesView({ t }: LensesViewProps): ReactNode {
   const [query, setQuery] = useState('')
   const [expanded, setExpanded] = useState<Readonly<Record<string, boolean>>>({})
+  const [copyFeedback, setCopyFeedback] = useState<{ readonly id: string; readonly state: 'copied' | 'failed' } | null>(null)
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  useEffect(() => () => {
+    if (copyTimerRef.current !== null) clearTimeout(copyTimerRef.current)
+  }, [])
+
+  const setTimedFeedback = (id: string, state: 'copied' | 'failed'): void => {
+    if (copyTimerRef.current !== null) clearTimeout(copyTimerRef.current)
+    setCopyFeedback({ id, state })
+    copyTimerRef.current = setTimeout(() => {
+      setCopyFeedback(current => (current?.id === id && current.state === state ? null : current))
+      copyTimerRef.current = null
+    }, 2000)
+  }
+
+  const copyPrompt = (id: string, prompt: string): void => {
+    const clipboard = typeof navigator === 'undefined' ? undefined : navigator.clipboard
+    if (clipboard === undefined || typeof clipboard.writeText !== 'function') {
+      setTimedFeedback(id, 'failed')
+      return
+    }
+    void clipboard.writeText(prompt).then(
+      () => { setTimedFeedback(id, 'copied') },
+      () => { setTimedFeedback(id, 'failed') },
+    )
+  }
+
   const textOf = (lens: LensSpec): string => [
     lensField(t, lens.id, 'name'),
     lensField(t, lens.id, 'when'),
@@ -51,6 +77,8 @@ export function LensesView({ onDraftWithLens, t }: LensesViewProps): ReactNode {
             const isOpen = expanded[lens.id] === true
             const sep = t('labelSeparator')
             const pairedNames = lens.pairsWith.map(pairId => lensField(t, pairId, 'name')).join(' / ')
+            const copyState = copyFeedback?.id === lens.id ? copyFeedback.state : 'idle'
+            const prompt = t('hubLensPrompt', { name, id: lens.id })
             return (
               <article key={lens.id} className={css.card}>
                 <div className={css.cardTop}>
@@ -84,10 +112,16 @@ export function LensesView({ onDraftWithLens, t }: LensesViewProps): ReactNode {
                   <Button
                     variant="outline"
                     size="sm"
-                    aria-label={`${t('hubLensApply')}: ${name}`}
-                    onClick={() => { onDraftWithLens(t('hubLensPrompt', { name, id: lens.id })) }}
+                    data-testid="lens-copy-prompt-btn"
+                    data-copy-state={copyState}
+                    aria-label={`${t('hubLensCopyPrompt')}: ${name}`}
+                    onClick={() => { copyPrompt(lens.id, prompt) }}
                   >
-                    {t('hubLensApply')}
+                    {copyState === 'copied'
+                      ? t('hubLensCopied')
+                      : copyState === 'failed'
+                        ? t('hubLensCopyFailed')
+                        : t('hubLensCopyPrompt')}
                   </Button>
                 </div>
               </article>

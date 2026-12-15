@@ -44,6 +44,7 @@ export interface ResearchCommandsDeps {
   }>
   readonly executeDefaultsCommand: (sessionId: SessionId, line: string) => Promise<{ readonly ok: boolean; readonly error?: string }>
   readonly openHubTab: (tab: HubTab) => void
+  readonly openDefaults?: (sessionId: SessionId) => void
 }
 
 function appendDraftAfterTokenConsume(ctx: ClientContext, sessionId: SessionId, prompt: string): void {
@@ -131,7 +132,7 @@ function buildDefaultsOptions(
 
 /** 惰性注入 `commandUi` 并以 `scoped.effect` 注册全部 `/` 研究指令（无 `commandUi` 的环境静默跳过）。 */
 export function registerResearchCommands(ctx: ClientContext, deps: ResearchCommandsDeps): void {
-  const { t, defaultsStore, readLibrary, executeDefaultsCommand, openHubTab } = deps
+  const { t, defaultsStore, readLibrary, executeDefaultsCommand, openHubTab, openDefaults } = deps
   ;(ctx as unknown as {
     inject(names: readonly string[], callback: (scoped: ClientContext & { readonly commandUi: CommandUiContract }) => void): void
   }).inject(['commandUi'], (scoped) => {
@@ -210,7 +211,8 @@ export function registerResearchCommands(ctx: ClientContext, deps: ResearchComma
         },
         onSelect: async (option, session) => {
           if (option.id === 'action:open-config') {
-            openHubTab('methods')
+            if (openDefaults !== undefined) openDefaults(session.sessionId)
+            else openHubTab('defaults')
             return
           }
           let snap = defaultsStore.getSnapshot(session.sessionId)

@@ -112,6 +112,7 @@
 
 - **隔离 compaction**：DSH 0.2.2 的 `web-app` 在 Host 禁用 `compaction-basic` / `command-compact` / `tool-result-pruner` 后，本包 5 个研究 preset + 2 个 worker 各自在 `config.plugins` 内挂 `cordis:group`（`isolate.compaction` / `isolate.toolResultPruner`，`thresholdRatio: 0.6`，pruner 保持 `8192/4096/1024`）；`package.json` 三个对应包为 optional peer。
 - **离散 `research:run-anchor`**：只由 `researchRun` 投影离散渲染 `slug/phase/hitlKind/deliveredPath/readiness`（不含时间戳/字节数）；`required: true` 只给该 context（重发由 DSH `RuntimeContextProjection` 自动完成，`required` 只用于穿透 `includeRuntimeContext: false` 抑制），且非深研 preset/worker（`method-editor` 明确排除）或未绑定 `slug` 返回 `''`。`research:manual` / `research:defaults` **不加** `required`，避免穿透 `minimal` 的 `includeRuntimeContext: false`。
+- **统一 Tier 1 方法索引与 2B 协议能力（V7）**：`research:method-index`（`order: 207`）公开内置 5 条与工作区 `method-library.md` 的紧凑索引（30 条 < 1,000 tokens；`〔默认偏好〕` 收紧为同题排序加权），并在协议锁定后停注；`hitl1_plan` 计划确认卡归入 `hitl1`；`protocol.json` 仍保持 `method.fields` 四字段与 `library_fields_sha256` 口径不变，`defaults/context.ts` 对损坏/读错/未知键/多默认冲突显性注入诊断。决定依据 = [V7 终局 UX 架构收口](../../notes/implemented/feature/2026-12-15-v7-final-ux-architecture-closure.md)。
 - **运行态硬边界**：`guards` 的 `workflow` tools/execute 事件总超时包装（默认 600s）+ 按 Agent 隔离的连败告警/熔断（4/8，guard 错误豁免，成功/人类消息清零）；`fetch-fallback` 对 `200 OK` Cloudflare/CAPTCHA 空壳只写 `soft_blocked` fail-loud 警示，绝不调用 API 或绕过反爬。
 - 证据与边界（含值级调参边界）= [Issue 4 Note](../../notes/implemented/feature/2026-12-14-runtime-compaction-anchor-and-hard-guards.md)；真挂载 = `preset.e2e`，投影重发 = [run-anchor.spec.ts](../../tests/pack/contract/run-anchor.spec.ts)，故障谱 = [stream-fault.e2e.ts](../../checks/smoke/stream-fault.e2e.ts)。
 
@@ -123,4 +124,5 @@
 - 权限与沙箱边界 = [permission-surface.spec.ts](../../tests/pack/contract/permission-surface.spec.ts) · [apply_patch 与写守卫闭环](../../notes/implemented/bug-fix/2026-12-13-apply-patch-and-write-guards-closure.md) · [写守卫物理路径解析](../../notes/implemented/bug-fix/2026-12-13-guard-physical-path-resolution.md)
 - 换行业与研究思路定制指南 = [research-customization.md](../guides/research-customization.md)
 - 测试落家与证据分层 = [testing.md §3 测试词汇与落家序](../testing.md) · [testing.md §L0/L3](../testing.md)
+- V7 统一方法元数据与驾驶舱收口 = [V7 终局 UX 架构收口](../../notes/implemented/feature/2026-12-15-v7-final-ux-architecture-closure.md)
 - 参照仓内容宪章（只读） = `ai_dsh_company/docs/content-charter.md`

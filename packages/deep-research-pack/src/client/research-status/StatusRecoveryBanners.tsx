@@ -29,6 +29,13 @@ export interface StatusRecoveryBannersProps {
   readonly finalMissing?: boolean | undefined
   /** 终稿可用性「重新检查」（强制重探一次）。 */
   readonly onRecheckFinal?: (() => void) | undefined
+  /** V7 M9：工具连续失败熔断或交付前置未满足（turn/end 后跨回合保持记忆）。 */
+  readonly guardBlock?: 'circuit_open' | 'present_prereq' | null | undefined
+  readonly guardMessage?: string | null | undefined
+  /** V7 M9：主会话与队员均静止且尚未交付——绝不亮脉冲假绿灯，显性提示可续跑。 */
+  readonly pausedIdle?: boolean | undefined
+  /** V7 M9：D18 只填草稿不代发的一键续跑/解锁闭合。 */
+  readonly onContinueResearch?: (() => void) | undefined
   readonly t: TranslateNS<'deepResearchPack'>
 }
 
@@ -36,9 +43,12 @@ export function StatusRecoveryBanners(props: StatusRecoveryBannersProps): ReactN
   const {
     hitlPending, pendingLabel, pendingQuestions, isFullscreen, toggleFullscreen,
     criticHealing, streamDead, stalledBanner, bundleReadFailed,
-    retrying, retryLabel, retryFeedbackText, onRetry, onAskLead, finalMissing, onRecheckFinal, t,
+    retrying, retryLabel, retryFeedbackText, onRetry, onAskLead, finalMissing, onRecheckFinal,
+    guardBlock = null, guardMessage = null, pausedIdle = false, onContinueResearch, t,
   } = props
   const showCalmRecovery = (streamDead && !hitlPending) || stalledBanner !== null
+  const showGuardRecovery = guardBlock !== null && !hitlPending
+  const showPausedBanner = pausedIdle && !hitlPending && !showCalmRecovery && !showGuardRecovery
   return (
     <>
       {hitlPending && (
@@ -102,6 +112,47 @@ export function StatusRecoveryBanners(props: StatusRecoveryBannersProps): ReactN
                 onClick={onAskLead}
               >
                 {t('statusRecoveryAskLead')}
+              </Button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {showGuardRecovery && (
+        <div className={css.bannerError} data-testid="status-guard-recovery" role="alert">
+          <div className={css.recoveryHead}>
+            {t(guardBlock === 'circuit_open' ? 'statusGuardCircuitTitle' : 'statusGuardPresentTitle')}
+          </div>
+          {guardMessage !== null && <div className={css.warnDetail}>{guardMessage}</div>}
+          <div className={css.recoverySafeNote}>{t('statusRecoverySafeNote')}</div>
+          <div className={css.recoveryActions}>
+            {onContinueResearch !== undefined && (
+              <Button
+                variant="primary"
+                size="sm"
+                data-testid="status-guard-continue-btn"
+                onClick={onContinueResearch}
+              >
+                {t(guardBlock === 'circuit_open' ? 'statusGuardUnlockBtn' : 'statusGuardPresentBtn')}
+              </Button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {showPausedBanner && (
+        <div className={css.pausedCard} data-testid="status-paused-banner" role="status">
+          <div className={css.recoveryHead}>{t('statusPausedTitle')}</div>
+          <div className={css.recoverySafeNote}>{t('statusPausedBody')}</div>
+          <div className={css.recoveryActions}>
+            {onContinueResearch !== undefined && (
+              <Button
+                variant="outline"
+                size="sm"
+                data-testid="status-paused-continue-btn"
+                onClick={onContinueResearch}
+              >
+                {t('statusPausedContinueBtn')}
               </Button>
             )}
           </div>

@@ -84,6 +84,8 @@ export type MethodLibraryViewProps = { readonly sessionId: SessionId } & PropsLo
   readonly registerLeaveGuard?: (guard: (() => MethodLibraryLeaveStatus) | null) => void
   /** 方法库写操作 verified 落盘后通知同工作区缓存刷新（如 defaultsStore，BUG-781）。 */
   readonly onLibraryMutated?: (sessionId: SessionId) => void
+  /** 打开只读「8 种内置分析视角参考」弹窗（V7 Slice 4）。 */
+  readonly onOpenLensesReference?: (() => void) | undefined
 }
 
 /**
@@ -157,7 +159,7 @@ export function MethodLibraryView(props: MethodLibraryViewProps): ReactNode {
     coachBase, setCoachBase, coachBaseRef, previousRef, dirty,
     bumpDraftRevision, releaseCoachIfIdle, switchSegment, beginNew, beginEdit,
     selectMine, selectBuiltin, restartSource, applyBuiltinReference, startBlank,
-    startBuiltinSource, startRunSource, cancel, updateSection, onNameChange, undoCoach,
+    startBuiltinSource, startRunSource, cancel, updateMeta, updateSection, onNameChange, undoCoach,
   } = useDraftState({
     t, mode, setMode, segment, entries, selected, setSegment, setSelectedName,
     selectedBuiltinSource, setSelectedBuiltinSource,
@@ -342,6 +344,7 @@ export function MethodLibraryView(props: MethodLibraryViewProps): ReactNode {
         {
           name: current.name,
           lockName: modeRef.current === 'edit',
+          meta: current.meta,
           sections: current.sections,
           manual: manualRef.current,
           base: coachBaseRef.current,
@@ -358,6 +361,7 @@ export function MethodLibraryView(props: MethodLibraryViewProps): ReactNode {
       setDraft({
         ...current,
         name: merged.name,
+        meta: merged.meta,
         sections: merged.sections,
         provenance: entry.provenance ?? current.provenance,
         legacyText: entry.legacyText ?? current.legacyText,
@@ -410,6 +414,16 @@ export function MethodLibraryView(props: MethodLibraryViewProps): ReactNode {
         {narrowPane && (
           <button type="button" data-method-library-toggle="" aria-expanded={libraryOpen} aria-controls="method-library-library-pane" className={css.button} onClick={() => { setLibraryOpen(open => !open) }}>
             {libraryOpen ? props.t('workbenchPane') : props.t('libraryPane')}
+          </button>
+        )}
+        {props.onOpenLensesReference !== undefined && (
+          <button
+            type="button"
+            data-testid="methods-open-lenses-ref"
+            className={css.button}
+            onClick={props.onOpenLensesReference}
+          >
+            {props.t('methodsOpenLensesRef')}
           </button>
         )}
         <button type="button" className={css.button} onClick={refresh}>{props.t('refresh')}</button>
@@ -506,7 +520,7 @@ export function MethodLibraryView(props: MethodLibraryViewProps): ReactNode {
               onSelectBuiltin={setSelectedBuiltinSource} onSelectRun={selectRunSource} onLoadRuns={loadRunNames}
               onStartBlank={startBlank} onStartBuiltin={startBuiltinSource} onStartRun={startRunSource} onCancel={cancel} t={props.t}
             />}
-            {(mode === 'edit' || mode === 'new') && workbenchStage === 'form-check' && <EditorView draft={draft} mode={mode} existingNames={entries.map(entry => entry.name)} sending={sending || operationUnknown} t={props.t} onNameChange={onNameChange} onSectionChange={updateSection} onSave={(asDefault) => { void save(asDefault) }} onCancel={cancel} coachFields={coachFields} manualFields={manual} activeField={activeField} coachUpdated={coachBase !== null} onUndoCoach={undoCoach} />}
+            {(mode === 'edit' || mode === 'new') && workbenchStage === 'form-check' && <EditorView draft={draft} mode={mode} existingNames={entries.map(entry => entry.name)} sending={sending || operationUnknown} t={props.t} onNameChange={onNameChange} onMetaChange={updateMeta} onSectionChange={updateSection} onSave={(asDefault) => { void save(asDefault) }} onCancel={cancel} coachFields={coachFields} manualFields={manual} activeField={activeField} coachUpdated={coachBase !== null} onUndoCoach={undoCoach} />}
             {(coachVisible || (mode !== 'read' && workbenchStage !== 'source')) && (
               <MethodCoachPanel key={`${sessionId}:${coachEpoch}:${activeDraftKey}`} sessionId={sessionId} draftKey={activeDraftKey ?? 'pending'} visible={(mode === 'edit' || mode === 'new') && workbenchStage === 'interview'} ensure={props.ensureCoach} onCoach={onCoachReady} onError={onCoachError} onStartInterview={startInterview} onInterviewStarted={setInterviewStarted} title={props.t('methodEditorTitle')} startLabel={props.t('startInterview')} readyLabel={props.t('interviewReady')} pendingLabel={props.t('startingInterview')} startedLabel={props.t('interviewStarted')} t={props.t} />
             )}

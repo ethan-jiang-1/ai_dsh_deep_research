@@ -10,7 +10,7 @@ description: 立项对齐（HITL1）方法论：判型模式库对照、研究�
 ## 流程
 
 1. **先加载 `question-patterns` skill（判型模式库）**：通读各条目"识别特征"，对照题面找**命中条目**。命中 → 该条目就是本次立项的操作单：类型问卡选项与推荐、深度、topic 骨架、花名册按其"分派结论"填；动笔前过一遍其"陷阱"；其"困惑信号"命中几个，就把对应"澄清问法"作为**第四问叠加**。**无论命中与否**，都在 `drt_<slug>/journal.md` 的立项行落判型痕：命中标 `判型命中=P<#>`；未命中标 `判型未命中：<题面特征一句话>；兜底=<三分法哪类/怎么派>`。未命中时用三分法兜底 + 模型自身能力。
-2. **判定研究类型与推荐方法**（给用户推荐，不让用户裸选；方法名取值 = 下节「判型 → 打法映射」）：
+2. **判定研究类型与推荐方法**（结合 `research:method-index` Tier 1 统一索引 + `question-patterns` 判型，从「内置 5 条 + 工作区自建方法」同台动态挑选最匹配的 **Top-3** 放入 HITL1 Q1 选项，附 `一句定位` 与来源标记 `同题默认偏好 / 本工作区 / 内置通用`；`〔默认偏好〕` 仅作同题优先排序加权，绝不跨题硬推；Q1 拍板后再按需 Tier 2 精读该条 4 字段正文；若用户底部自由框点名 Top-3 之外的库条目或自定新规矩，按 `references/method-library-guide.md` 诚实核对差异）：
    - `quick_factual`：单一事实/数字/状态 → 通常 1 个 topic，跳过组队，subagent 直接查；
    - `exploratory_map`：领域全景/现状梳理 → scout+analyst 全流程，topic 按子领域拆；
    - `claim_verification`：验证一个说法/断言 → topic 按主张-反主张拆，反例搜索权重最高；
@@ -31,7 +31,8 @@ description: 立项对齐（HITL1）方法论：判型模式库对照、研究�
    两文件 + `plan.md` 定稿后、开工前写 `protocol.json`（模板 = `content/templates/run/protocol.json`），再抄卡与 `question.md §Protocol`（字段/修订细节按需读 `references/protocol-guide.md`）。选用内置打法写 `method.kind: "preset"`（`library_name: null`）；选用工作区 `method-library.md` 条目（含刚保存的条目）写 `method.kind: "library"`、`method.id: "<条目名>"`、`library_name: "<条目名>"`、`library_fields_sha256: null`（不手算 sha256）；自由组合写 `method.kind: "custom"`；单次口头微调写入 `method.adjustments`（角色/补充动作）。`output.sections` 仅用 6 个内置标准键（`decision` / `options` / `criteria` / `tradeoffs` / `risks` / `coverage`）或直接写交付语言 H2 节名（与 `final.md` 的 `##` 标题对齐）。
    - **同轮正文回读 + 紧凑卡**：
      - 用户**未加**口头规矩 → 维持现行零废话紧凑确认卡。
-     - 用户**加了**口头规矩 → 在调 `ask_user_question` 发计划确认卡的**这一步 assistant 响应里，必须在 `text` 正文块实际输出 ≤6 行回读**（**切勿**只留在思考过程而空正文直接调工具：命中哪条内置或库打法骨架 + 只列被改到的角色动作 `找来源→scout` / `怎么核实→analyst` / `报告→lead` / `禁忌→critic` + 收尾「其余沿用默认，六条底线不变」），下方紧跟 `≤200` 字的 `ask_user_question` 计划确认卡；同时在 `按计划开跑(Recommended)` 选项的 `description` 开头附 1 行兜底摘要（`已挂：<受影响角色=规矩>；六条底线不变。`——不把摘句塞进 `question` 撑爆 200 字硬门禁，也不新增交互按钮或第三道人工停靠）。
+     - 用户**加了**口头规矩 → 在调 `ask_user_question`（本卡问题须带结构化 `id: "hitl1_plan"`）发计划确认卡的**这一步 assistant 响应里，必须在 `text` 正文块实际输出 ≤6 行回读**（**切勿**只留在思考过程而空正文直接调工具：命中哪条内置或库方法骨架 + 只列被改到的角色动作 `找来源→scout` / `怎么核实→analyst` / `报告→lead` / `禁忌→critic` + 收尾「其余沿用默认，六条底线不变」），下方紧跟 `≤200` 字、结构化 `id: "hitl1_plan"` 的 `ask_user_question` 计划确认卡（选项固定为 `按计划开跑` / `修订计划` / `放弃`）；同时在 `按计划开跑(Recommended)` 选项的 `description` 开头附 1 行兜底摘要（`已挂：<受影响角色=规矩>；六条底线不变。`——不把摘句塞进 `question` 撑爆 200 字硬门禁，也不新增交互按钮或第三道人工停靠）。
+    - 用户**未加**额外规矩发计划确认卡时，也必须为该问题设置结构化 `id: "hitl1_plan"`。
      - `quick_factual`（免计划确认卡）若带口头规矩 → 在调用 `subagent` 派 `research-worker` 的**这一步或前一步 `text` 正文块里实际输出 3 行回读**（勿空正文直接调工具：命中骨架 + 你的规矩挂到哪 + 底线不变）。
      - **显式入库**：「按计划开跑」不自动写 `method-library.md`；仅当用户显式说记住/存成某名时，调 `lead_method_library_save` 入库。
    `ask_user_question` 瘦卡（**5 维 ≤200 字**，口径 = `question` 字段**全部字符**）：
@@ -77,7 +78,7 @@ description: 立项对齐（HITL1）方法论：判型模式库对照、研究�
 
 **确认与落格**：普通 run 卡面写方法行（`方法：<名称>——<一句话>；要调整在修订里用自己的话说`）；`- 本次视角:` 落 `question.md`，`lenses:` 落 `topics.md`，偏离默认才上卡。`quick_factual` 自动采用事实核查并记理由（带口头规矩则派工前先发 3 行回读）。用户要求与预设冲突时用户优先并显式说明；定稿落 `question.md`「研究方法（本次实际采用）」节与 `protocol.json` `method`（采用库条目必写 `kind: "library"` + `library_name`；恢复、重派、续跑只认 `§研究方法`）。
 
-**用户方法库（按需读 `references/method-library-guide.md`）**：立项读 cwd 根 `method-library.md`，按「在场（`〔默认偏好〕` 首推）/ 缺席（非静默提示）/ 读不回（如实报故障）」三态处理；显式写库动词必须走 `lead_method_library_save` / `lead_method_library_set_default` / `lead_method_library_remove`（禁裸用 `write`/`edit`/`apply_patch` 写库），细则与示范条目见 `references/method-library-guide.md`。
+**用户方法库（按需读 `references/method-library-guide.md`）**：立项按 `research:method-index` Tier 1 索引同台匹配 Top-3（`〔默认偏好〕` 仅作同题优先），按「在场 / 缺席 / 读不回」三态诚实处理；显式写库动词须走 `lead_method_library_save`（带 `summary`/`whenToUse` 路由头与四执行字段）/ `lead_method_library_set_default` / `lead_method_library_remove`（禁裸用 `write`/`edit`/`apply_patch` 写库），细则见 `references/method-library-guide.md`。
 
 ## 判据与反模式
 

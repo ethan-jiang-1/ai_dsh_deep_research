@@ -34,8 +34,9 @@ export function bindingTrust(events: readonly unknown[]): BindingTrust {
   if (binding.slug === undefined) return { kind: 'unbound' }
   if (binding.boundBy === 'write') return { kind: 'bound', slug: binding.slug, boundBy: 'write' }
   const hitl = foldHitlPending(events)
-  if (hitl.pending) return { kind: 'suppressed', slug: binding.slug, reason: 'pending' }
-  if (binding.kickoffSeen) return { kind: 'suppressed', slug: binding.slug, reason: 'kickoff' }
+  if (binding.kickoffSeen) {
+    return { kind: 'suppressed', slug: binding.slug, reason: hitl.pending ? 'pending' : 'kickoff' }
+  }
   return { kind: 'bound', slug: binding.slug, boundBy: 'read' }
 }
 

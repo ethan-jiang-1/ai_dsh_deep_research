@@ -58,7 +58,7 @@ Do not run it on an existing profile: it replaces dependencies and the user patc
 installs the current local tarball into that profile (npm/Plugins are staged); the full
 install/upgrade/uninstall sequence is owned by the installation manual.
 
-**3. How to install (current).** 0.4.17 is delivered as a local tarball; the npm/Plugins page path is
+**3. How to install (current).** 0.4.18 is delivered as a local tarball; the npm/Plugins page path is
 **staged** (no npm publication yet). Install the tarball into the profile:
 
 ```sh
@@ -72,7 +72,7 @@ On profiles where `ui-plugin-manager` remains enabled (such as Desktop interop m
 **market entry** becomes available after npm publication. This package is developed and verified against the Web surface.
 
 **4. CLI installation (package-name form, post-publish; also Web automation or offline).**
-`dsh plugin --profile` forwards to pnpm. For 0.4.17 the current install is the local tarball in
+`dsh plugin --profile` forwards to pnpm. For 0.4.18 the current install is the local tarball in
 step 3; the package-name form below applies after npm publication and to Web automation/offline.
 npm/source `dsh` refuses the `desktop` profile; the
 Desktop application's own carrier can manage it, but third-party instructions should stay on
@@ -116,7 +116,7 @@ dsh --profile deep-research --no-open --port 0
 `--dump-config` must show the row ids listed above, and stderr must not contain
 `patch: entry "…" not found`. A real start must print a `dsh web:` token URL without
 `did not activate` or `ERR_MODULE_NOT_FOUND`. In the UI, the package appears as “Deep Research” with
-left-sidebar live badges (Host `researchRun` projection), header pill, intent-first start cards, right-sidebar Status (focus hero, interactive quality radar, and embedded Reasoning Graph switch), Final Report (3-column studio, 150ms citation hover, risk-first claim audit, version switcher), Evidence Card, research Guide replacement, Composer `/` & `@` flows, rich tool cards, and the global Research Hub (Research Library + Methods & Preferences).
+left-sidebar live badges (Host `researchRun` projection), header pill, intent-first start cards, right-sidebar Status (focus hero, interactive quality radar, and embedded Reasoning Graph switch), Final Report (3-column studio, 150ms citation hover, risk-first claim audit, version switcher), Evidence Card, research Guide replacement, Composer `/` & `@` flows, rich tool cards, and the global Methods & Archive (Research archive + Method library + Kickoff defaults).
 
 ### Configure
 
@@ -130,7 +130,7 @@ left-sidebar live badges (Host `researchRun` projection), header pill, intent-fi
   a profile patch or `--patch`.
 - **Workspace and last session** live in `$DSH_HOME/deep-research/settings.json` (package-owned, not
   DSH global): `DEEP_RESEARCH_WORKSPACE` → that file → first-screen chooser.
-- **Project research defaults** (`<workspace>/research-defaults.json`) feed the next run's HITL1 recommendations; absent fields mean auto (Lead decides). Edit via the composer defaults pill (shown when non-auto or invalid), Research Hub → Methods & Preferences, or `/research-defaults`; method defaults stay in `method-library.md`.
+- **Project research defaults** (`<workspace>/research-defaults.json`) feed the next run's HITL1 recommendations; absent fields mean auto (Lead decides). Edit via the composer kickoff-defaults pill/modal before the protocol locks, Methods & Archive → Kickoff defaults, or `/research-defaults`; method defaults stay in `method-library.md`.
 - **Credentials** come from DSH (Models page, credentials service, environment, or
   `$DSH_HOME/.credentials.yaml`); the package never bundles one. Search uses `DEEPSEEK_API_KEY`;
   the fetch fallback resolves the same ref and reports `fallback unavailable` when missing.
@@ -138,7 +138,7 @@ left-sidebar live badges (Host `researchRun` projection), header pill, intent-fi
 
 ### Upgrade and rollback
 
-For 0.4.17, update by installing the new tarball (the same command as step 3, pointing at the
+For 0.4.18, update by installing the new tarball (the same command as step 3, pointing at the
 new file); after npm publication the Plugins page Update or the package-name form also work.
 Then **restart the profile** when bundle membership changes.
 Configuration-only edits can hot-reload when HMR is enabled. DSH has no command-level rollback:

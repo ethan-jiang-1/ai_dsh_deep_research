@@ -5,18 +5,24 @@
  * 与 contract/status-types 共享，切断跨业务域直接 import。
  */
 import { useCallback, useEffect, useSyncExternalStore } from 'react'
+import type { HostObservable } from '@deepseek-ai/dsh-client-ui-slots'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
+import {
+  selectSessionResearchProjection,
+  type ResearchSessionsSnapshotLike,
+} from '../../lib/events/research-projection.ts'
 import type { MethodLibraryReadResult } from '../../lib/method-library/method-library-read.ts'
-import type {
-  Authority,
-  DefaultsAxis,
-  DefaultsPatch,
-  DefaultsProblem,
-  DefaultsValue,
-  EffortBand,
-  OutputShape,
-  Recency,
-  SourceFamily,
+import {
+  isDefaultsEditableBeforeCommit,
+  type Authority,
+  type DefaultsAxis,
+  type DefaultsPatch,
+  type DefaultsProblem,
+  type DefaultsValue,
+  type EffortBand,
+  type OutputShape,
+  type Recency,
+  type SourceFamily,
 } from '../../lib/workspace/research-defaults.ts'
 
 /** `remote.workspaceFiles.read` 的 client 闭包（apply.ts 的 readText 形态）。 */
@@ -73,6 +79,7 @@ export interface DefaultsSnapshot {
   readonly methodDefault: string | null
   readonly methodConflict: boolean
   readonly methodRead: 'ok' | 'absent' | 'error'
+  readonly methodCount?: number
   readonly revision: number
   readonly pending: boolean
   readonly outcome: DefaultsOutcome | null
@@ -165,4 +172,72 @@ export function useDefaults(store: DefaultsStore, sessionId: SessionId | undefin
     if (sessionId !== undefined) void store.refresh(sessionId)
   }, [store, sessionId])
   return snapshot
+}
+
+/** 轻量开题默认弹窗状态（`shell.overlay` 触发，不直连兄弟域）。 */
+export interface DefaultsModalState {
+  readonly open: boolean
+  readonly sessionId: SessionId | null
+}
+
+export interface DefaultsModalStore {
+  subscribe(listener: () => void): () => void
+  getSnapshot(): DefaultsModalState
+  open(sessionId: SessionId): void
+  close(): void
+}
+
+const CLOSED_MODAL_STATE: DefaultsModalState = { open: false, sessionId: null }
+
+/** 创建会话scoped 开题默认弹窗控制器。 */
+export function createDefaultsModalStore(): DefaultsModalStore {
+  let state: DefaultsModalState = CLOSED_MODAL_STATE
+  const listeners = new Set<() => void>()
+  const emit = (): void => {
+    for (const listener of [...listeners]) {
+      try { listener() } catch { /* @silent-catch: listener error must not break siblings */ }
+    }
+  }
+  return {
+    subscribe(listener) {
+      listeners.add(listener)
+      return () => { listeners.delete(listener) }
+    },
+    getSnapshot: () => state,
+    open(sessionId) {
+      if (state.open && state.sessionId === sessionId) return
+      state = { open: true, sessionId }
+      emit()
+    },
+    close() {
+      if (!state.open) return
+      state = CLOSED_MODAL_STATE
+      emit()
+    },
+  }
+}
+
+/** 订阅开题默认弹窗状态。 */
+export function useDefaultsModal(store: DefaultsModalStore): DefaultsModalState {
+  const subscribe = useCallback((listener: () => void) => store.subscribe(listener), [store])
+  const getSnapshot = useCallback(() => store.getSnapshot(), [store])
+  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
+}
+
+const EMPTY_SESSIONS_OBSERVABLE: HostObservable<ResearchSessionsSnapshotLike | null> = {
+  getSnapshot: () => null,
+  subscribe: () => () => {},
+}
+
+/** 订阅当前会话是否仍处于协议未锁前、可编辑开题默认的窗口。 */
+export function useSessionDefaultsEditable(
+  sessions: HostObservable<ResearchSessionsSnapshotLike> | undefined,
+  sessionId: SessionId | null | undefined,
+): boolean {
+  const source = sessions ?? EMPTY_SESSIONS_OBSERVABLE
+  const subscribe = useCallback((listener: () => void) => source.subscribe(listener), [source])
+  const getSnapshot = useCallback(() => source.getSnapshot(), [source])
+  const snapshot = useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
+  if (snapshot === null || sessionId === null || sessionId === undefined) return true
+  return isDefaultsEditableBeforeCommit(selectSessionResearchProjection(snapshot, sessionId))
 }

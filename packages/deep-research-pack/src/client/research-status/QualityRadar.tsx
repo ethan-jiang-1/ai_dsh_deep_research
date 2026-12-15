@@ -1,3 +1,7 @@
+/**
+ * 交互式信源含金量比例条与议题覆盖矩阵（V5.5 / V7）：
+ * 可视化信源比例条 + 可读议题短名矩阵，点击命中格展开证据摘录、悬停缺口格说明盲区。
+ */
 import { useEffect, useState, type ReactNode } from 'react'
 import { Button, IconCloseOutlineRegular, LinkIconMedium, Tag, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
@@ -45,12 +49,6 @@ function tierDotClassOf(tier: Exclude<EvidenceTier, 'unknown'>): string {
   }
 }
 
-/**
- * 交互式信源含金量比例条与议题覆盖矩阵（V5.5）：
- * - 用可视化信源比例条与人话图例取代 `P:5 S:3` 工程密码；
- * - 矩阵左侧直接展示可读议题短名（悬停保留完整 ID 与标题）；
- * - 点击命中格就地展开证据摘录直开证据卡，悬停缺口格（0）经 Tooltip 说明盲区。
- */
 export function QualityRadar(props: {
   readonly matrix: EvidenceMatrix
   readonly onRetry: () => void

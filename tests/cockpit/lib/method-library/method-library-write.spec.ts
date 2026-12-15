@@ -175,3 +175,52 @@ test('BUG-619 setDefault/clearDefault：旧默认标题含非规范尾段时仍�
   assert.equal(cleared.changed, true)
   assert.deepEqual(foldLibrary(cleared.text).filter(item => item.isDefault), [], '清除默认必须一并清掉非规范标题上的默认标记')
 })
+
+test('V7 6 字段 upsertMethodEntry 写入 - 一句话 与 - 何时用 且折叠完整回读', () => {
+  const res = upsertMethodEntry('', {
+    ...entry('定价拆解'),
+    meta: { summary: '核准产品报价与隐藏约束', whenToUse: '适用多厂商比价；不用于宏观预测' },
+  })
+  assert.match(res.text, /- 一句话: 核准产品报价与隐藏约束/)
+  assert.match(res.text, /- 何时用: 适用多厂商比价；不用于宏观预测/)
+  const folded = foldLibrary(res.text)
+  assert.equal(folded[0]?.meta?.summary, '核准产品报价与隐藏约束')
+  assert.equal(folded[0]?.meta?.whenToUse, '适用多厂商比价；不用于宏观预测')
+})
+
+test('V7 新老混居方法库往返：更新老 4 字段条目或删除兄弟条目时保留其他条目的 Tier 1 路由头', async () => {
+  const { removeMethodEntry } = await import('../../../../packages/deep-research-pack/src/lib/method-library/method-library-write.ts')
+  const mixed = [
+    '## 新六字段法（2026-12-15，对话）〔默认偏好〕',
+    '- 一句话: 快速核查厂商定价',
+    '- 何时用: 多厂商选型；不用于单源传闻',
+    '- 找来源: 官方价目页',
+    '- 怎么核实: 同单位折算',
+    '- 报告怎么写: 对比表',
+    '- 不承诺: 不预测折扣',
+    '',
+    '## 老四字段法（2026-10-18，用户）',
+    '- 找来源: 官网公告',
+    '- 怎么核实: 双源核对',
+    '- 报告怎么写: 结论简报',
+    '- 不承诺: 不猜测未公开数据',
+    '',
+    '## 待删条目（2026-11-01，用户）',
+    '- 找来源: 公开年报',
+    '- 怎么核实: 原文对照',
+    '- 报告怎么写: 要点列表',
+    '- 不承诺: 不估算未披露拆分',
+  ].join('\n')
+
+  const afterUpsert = upsertMethodEntry(mixed, {
+    ...entry('老四字段法', { provenance: '2026-10-18，用户' }),
+  })
+  const afterDelete = removeMethodEntry(afterUpsert.text, '待删条目').text
+  const items = foldLibrary(afterDelete)
+  assert.equal(items.length, 2)
+  assert.equal(items[0]?.name, '新六字段法')
+  assert.equal(items[0]?.meta?.summary, '快速核查厂商定价')
+  assert.equal(items[0]?.meta?.whenToUse, '多厂商选型；不用于单源传闻')
+  assert.equal(items[1]?.name, '老四字段法')
+  assert.equal(items[1]?.sections.source, '老四字段法 的找来源')
+})
