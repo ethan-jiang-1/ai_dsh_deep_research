@@ -8,7 +8,7 @@
  */
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { ResearchSessionsSnapshotLike } from '../../lib/events/research-projection.ts'
 import { FINAL_BRIEF_NAME, parseBriefDocument } from '../../lib/run/brief-schema.ts'
 import { openRun, type RunSource } from '../../lib/run/run-context.ts'

@@ -373,6 +373,8 @@ try {
       env: withModelKey({ DSH_HOME: bootHome }),
       encoding: 'utf8',
       timeout: 60_000,
+      // 0.3.0 的 --dump-config-schema 输出超过 spawnSync 默认 1MB，ENOBUFS 会伪装成启动失败。
+      maxBuffer: 16 * 1024 * 1024,
     })
     if (res.error) throw res.error
     if (res.status !== 0 && res.status !== 1) {
@@ -410,8 +412,10 @@ try {
     if (fieldOf(entryById.get('research-fetch-fallback'), 'status') !== 'schema') {
       throw new Error(`research-fetch-fallback schema status=${textOf(fieldOf(entryById.get('research-fetch-fallback'), 'status'))}`)
     }
-    // DSH 0.2.2-rc.5 对所有 @deepseek-ai/dsh-agent-preset（含 web-app 自带 preset-standard 等）固定报
-    // `unrecognized Loader tree carrier`，导致 complete=false / exit=1；其余诊断与本包条目必须严格为零。
+    // 上游已知 schema 收集器误报（与本包行无关）：
+    //   - 0.2.2-rc.5 起对所有 @deepseek-ai/dsh-agent-preset 报 `unrecognized Loader tree carrier`；
+    //   - 0.3.0 起对 web-app 的 `cua-runtime`（@deepseek-ai/dsh-cua/runtime-group，Group 子类）报同一条。
+    // 只精确豁免这两类已知行/消息组合；本包条目与其余 error 诊断仍必须严格为零。
     const diags = arrayOf(fieldOf(xCordis, 'diagnostics')).map(d => asRecord(d))
     if (diags.some(d => d === null)) throw new Error('--dump-config-schema diagnostics 含非对象条目')
     const badDiags = diags.filter((d) => {
@@ -421,10 +425,10 @@ try {
       if (typeof targetName === 'string' && targetName.startsWith('dsh-deep-research-pack')) return true
       if (fieldOf(d, 'level') !== 'error') return false
       const message = fieldOf(d, 'message')
-      const isKnownPresetTreeQuirk = targetName === '@deepseek-ai/dsh-agent-preset'
-        && typeof message === 'string'
-        && message.includes('unrecognized Loader tree carrier')
-      return !isKnownPresetTreeQuirk
+      const isCarrierQuirk = typeof message === 'string' && message.includes('unrecognized Loader tree carrier')
+      const isKnownPresetTreeQuirk = targetName === '@deepseek-ai/dsh-agent-preset' && isCarrierQuirk
+      const isKnownCuaTreeQuirk = targetName === '@deepseek-ai/dsh-cua/runtime-group' && isCarrierQuirk
+      return !(isKnownPresetTreeQuirk || isKnownCuaTreeQuirk)
     })
     if (badDiags.length > 0) {
       const describe = (d: Record<string, unknown> | null): string => {

@@ -7,6 +7,7 @@
 //   ③ fail-closed schema 边界矩阵：未知字段、错版本、非法 phase/hitlKind、空串 slug/deliveredPath、负数/小数 updatedAt、非对象一律 throw；
 //   ④ DSH HMR-safety：`fiber.dispose()` 彻底撤回 `researchRun` 注册并支持无冲突重挂。
 import { test } from 'vitest'
+import { createDetachedSession } from '../detached-session-helpers.ts'
 import assert from 'node:assert/strict'
 import { Context } from '../../../vendor/dsh/vendor/cordis/src/index.ts'
 import type { Agent } from '../../../vendor/dsh/packages/core/agent/src/index.ts'
@@ -15,6 +16,7 @@ import type {} from '../../../vendor/dsh/packages/team/agent-team/src/types.ts'
 import { ToolCallId } from '../../../vendor/dsh/packages/llm/llm/src/index.ts'
 import type {} from '../../../vendor/dsh/packages/deliverables/tool-present/src/types.ts'
 import { SessionProjectionRegistry } from '../../../vendor/dsh/packages/session/session-projection/src/index.ts'
+import { MemorySessionDataService } from '../../../vendor/dsh/packages/test-support/agent-loop-testkit/src/index.ts'
 import type { ProjectionDefinition } from '../../../vendor/dsh/packages/session/session-projection/src/index.ts'
 import { apply, inject } from '../../../packages/deep-research-pack/src/index.ts'
 import { RESEARCH_RUN_PROJECTION_KEY } from '../../../packages/deep-research-pack/src/lib/events/research-projection.ts'
@@ -24,18 +26,9 @@ function stubAs<T>(partial: Partial<T>): T {
   return partial as T
 }
 
-const PROBE_HEADER: Parameters<SessionProjectionRegistry['restore']>[3] = {
-  version: 4,
-  id: SessionId('host-proj-probe'),
-  createdAt: 0,
-  cwd: '/tmp/ws',
-  isSeeded: false,
-  delegationDepth: 0,
-}
-
 function isProjectionActive(registry: SessionProjectionRegistry, key: string): boolean {
-  const { checkpoint } = registry.restore({}, [], SessionLogOffset(0), PROBE_HEADER, SessionLogOffset(0))
-  return key in checkpoint
+  // 0.3.0：registration 探测走 summaryKeys（wire unit 的在册键集），restore/checkpoint 已删。
+  return (registry.summaryKeys() as ReadonlySet<string>).has(key)
 }
 
 function makeFakeSession(events: unknown[]) {
@@ -79,6 +72,7 @@ test('host-projection ①：headless（无 sessionProjections）时 apply 优雅
 test('host-projection ②：在真实 DSH SessionProjectionRegistry 上注册、折叠事件流并支持 HMR dispose/重挂', async () => {
   const ctx = new Context()
   try {
+    await ctx.plugin(MemorySessionDataService).await()
     const regFiber = ctx.plugin(SessionProjectionRegistry)
     await regFiber.await()
     const registry = ctx.get('sessionProjections')
@@ -302,7 +296,7 @@ test('host-projection ⑤：仅 Lead 根会话自动启用 Agent Teams（method-
       seed?: (session: Session) => void
     }): Agent => {
       if (preset !== undefined) presetBySession.set(id, preset)
-      const session = Session.create(SessionId(id), [], {
+      const session = createDetachedSession(id, [], {
         version: SESSION_FORMAT_VERSION,
         id: SessionId(id),
         createdAt: 0,

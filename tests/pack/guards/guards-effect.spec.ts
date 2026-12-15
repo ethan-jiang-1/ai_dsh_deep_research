@@ -9,10 +9,12 @@ import { presetRoles, workerPresets } from '../../../checks/lib/shared/roles.ts'
 import { Context } from '../../../vendor/dsh/vendor/cordis/src/index.ts'
 import SystemPrompt from '../../../vendor/dsh/packages/core/system-prompt/src/index.ts'
 import ToolRuntime, { defineTool } from '../../../vendor/dsh/packages/core/tools/src/index.ts'
-import * as NativeToolExecutor from '../../../vendor/dsh/packages/core/tool-executor-native/src/index.ts'
+import * as NativeToolExecutor from '../../../vendor/dsh/packages/core/tool-registry-native/src/index.ts'
 import { SESSION_FORMAT_VERSION, Session, SessionId } from '../../../vendor/dsh/packages/core/session/src/index.ts'
 import type { Agent } from '../../../vendor/dsh/packages/core/agent/src/index.ts'
 import { createMessage, ToolCallId } from '../../../vendor/dsh/packages/llm/llm/src/index.ts'
+import { createDetachedSession } from '../detached-session-helpers.ts'
+import { mountToolHostBase } from '../dsh-host-bench-helpers.ts'
 import { apply, inject, name as guardsPluginName } from '../../../packages/deep-research-pack/src/guards/index.ts'
 import {
   extractApplyPatchTargets,
@@ -115,9 +117,7 @@ function seedValidBundle(cwd: string, slug = 'drt_demo', {
 
 async function createRuntimeHarness(cwd: string, options: { workflowTimeoutMs?: number } = {}) {
   const ctx = new Context()
-  await ctx.plugin(SystemPrompt, {})
-  await ctx.plugin(ToolRuntime)
-  await ctx.plugin(NativeToolExecutor as Parameters<typeof ctx.plugin>[0])
+  await mountToolHostBase(ctx)
 
   const counts = {
     write: 0,
@@ -289,7 +289,7 @@ async function createRuntimeHarness(cwd: string, options: { workflowTimeoutMs?: 
     loadedSkill,
   }: { preset?: string; teamMemberName?: string; parentAgent?: object; loadedSkill?: string } = {}): Agent {
     const isChild = parentAgent !== undefined || teamMemberName !== undefined
-    const session = Session.create(SessionId(id), [], {
+    const session = createDetachedSession(id, [], {
       version: SESSION_FORMAT_VERSION,
       id: SessionId(id),
       createdAt: Date.now(),
@@ -836,23 +836,28 @@ test('EXP-018/019/020/021 guards：symlink / 大小写变体 / 加粗研究类�
 // 污染 DSH 会话标题与 sessionListMetadata.lastPromptAt。
 // 红配方：把 makeRemediationContext 的 source 改回 { kind: 'user' } → 本例红。
 test('BUG-632 guards：post-execute 纠偏注入不得伪装 source.kind="user" 污染会话标题与 lastPromptAt', async () => {
-  const { default: SessionStore } = await import('../../../vendor/dsh/packages/core/session/src/index.ts')
+  const { default: SessionStore } = await import('../../../vendor/dsh/packages/core/session-store/src/index.ts')
   const { AgentRegistry } = await import('../../../vendor/dsh/packages/core/agent/src/index.ts')
   const { default: SessionProjectionRegistry } = await import('../../../vendor/dsh/packages/session/session-projection/src/index.ts')
   const { default: SessionTitleService } = await import('../../../vendor/dsh/packages/session/session-title/src/index.ts')
   const { ApiSessionList } = await import('../../../vendor/dsh/packages/api/session-controller/src/list.ts')
+  const { MemorySessionDataService, createLiveSession } = await import('../../../vendor/dsh/packages/test-support/agent-loop-testkit/src/index.ts')
   await import('../../../vendor/dsh/packages/attachment/attachment/src/index.ts')
 
   const cwd = makeWorkspace()
   const ctx = new Context()
   try {
+    await ctx.plugin(MemorySessionDataService).await()
     await ctx.plugin(SessionStore).await()
     await ctx.plugin(AgentRegistry).await()
+    await ctx.plugin(SessionProjectionRegistry).await()
     await ctx.plugin(SystemPrompt, {}).await()
     await ctx.plugin(ToolRuntime).await()
-    await ctx.plugin(NativeToolExecutor as Parameters<typeof ctx.plugin>[0]).await()
-    await ctx.plugin(SessionProjectionRegistry).await()
+    await ctx.plugin({ name: NativeToolExecutor.name, inject: ['tools'], apply: NativeToolExecutor.apply }).await()
     await ctx.plugin(SessionTitleService, { fallbackMaxWords: 5, fallbackMaxBytes: 40, maxTitleBytes: 80 }).await()
+    // 0.3.0: sessionListMetadata 投影由 session-query 拥有（0.2.2 由 ApiSessionList 注册），此处显式注册以观察 lastPromptAt。
+    const { sessionListMetadataDefinition } = await import('../../../vendor/dsh/packages/session-query/session-query/src/list-metadata.ts')
+    await ctx.sessionProjections.register(sessionListMetadataDefinition)
     ctx.provide('attachments', stubAs<Context['attachments']>({
       imageLimits: { maxImageBytes: 1, maxImagesPerMessage: 1, maxMessageImageBytes: 1, maxImagePixels: 1, maxImageDimension: 1, mediaTypes: ['image/png'] },
     }))
@@ -869,7 +874,7 @@ test('BUG-632 guards：post-execute 纠偏注入不得伪装 source.kind="user" 
     }))
     apply(ctx)
 
-    const session = ctx.sessions.create(SessionId('s-bug632'), { meta: { cwd, agentPreset: 'lead' } })
+    const session = await createLiveSession(ctx, { id: SessionId('s-bug632'), meta: { cwd, agentPreset: 'lead' } })
     session.append('turn/start', { turn: 1 })
     const res = await ctx.tools.execute({
       calls: [{
@@ -888,7 +893,7 @@ test('BUG-632 guards：post-execute 纠偏注入不得伪装 source.kind="user" 
     }
     await new Promise(r => setTimeout(r, 25))
     assert.equal(ctx.sessionTitle.get(session)?.title, undefined, '纠偏消息不得触发 fallback 标题生成')
-    assert.equal(ctx.sessionProjections.snapshot(session, ['sessionListMetadata']).values.sessionListMetadata?.lastPromptAt, null, '纠偏消息不得污染 lastPromptAt')
+    assert.equal(ctx.sessionProjections.getProjections(session, ['sessionListMetadata']).values.sessionListMetadata?.lastPromptAt, null, '纠偏消息不得污染 lastPromptAt')
   } finally {
     await ctx.fiber.dispose()
   }

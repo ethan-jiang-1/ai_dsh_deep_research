@@ -4,8 +4,9 @@
 // GraphNodeView + 几个回调/上下文），此前以闭包形式埋在 400 行组件里。切出后改"卡片长什么样"
 // 只读本件；父级只负责图数据与选中态。
 import type { ReactNode } from 'react'
-import type { UseSessions, UseSessionStatus } from '@deepseek-ai/dsh-client-ui-session/client'
-import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
+import type { UseSessions } from '@deepseek-ai/dsh-client-ui-session/client'
+import type { UseSessionStatus } from '@deepseek-ai/dsh-client-ui-session-status/client'
+import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { PlanNode } from '../../lib/plan/plan-index.ts'
 import type { GraphNodeState } from '../../lib/plan/graph-model.ts'
 import type { GraphNodeView } from './types.ts'

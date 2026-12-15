@@ -41,15 +41,15 @@ export type ReplayEventData = {
   } & Record<string, unknown>
 } & Record<string, unknown>
 
-/** 一份录制的 pin：system 正文 + 按 header reason 分键的工具表。 */
+/** 一份录制的 pin：system 的每个 text 块正文（按块序）+ 按 header reason 分键的工具表。 */
 export interface ReplayPins {
-  system: string
+  system: string[]
   tools: Record<string, unknown[]>
 }
 
 /** restoreEvents 的声明入参（场景声明解析产物；两侧都可缺席）。 */
 export interface ReplayPinsInput {
-  system?: string | null
+  system?: readonly string[] | null
   tools?: Record<string, unknown[]>
 }
 
@@ -83,19 +83,23 @@ function parseEventLine(line: string, label: string): ReplayEvent {
   if (!isEventObject(parsed)) fail(`${label}: event must be a JSON object`)
   return parsed
 }
-/** system-prompt 正文的 text 块：content 形状不可信，验形后才读 `.text`。 */
-type TextBlock = { type?: unknown; text: string }
-const isSingleTextBlock = (value: unknown): value is [TextBlock] => {
-  if (!isUnknownArray(value) || value.length !== 1) return false
-  const block = value[0]
-  return isRecord(block) && block.type === 'text' && typeof block.text === 'string'
+/** system-prompt 的 text 块列表：0.3.0 起一条 system/message 可携多个 section text 块，逐块验形。 */
+const textBlocksOf = (value: unknown): Record<string, unknown>[] | null => {
+  if (!isUnknownArray(value) || value.length === 0) return null
+  const out: Record<string, unknown>[] = []
+  for (const block of value) {
+    if (!isRecord(block) || block.type !== 'text' || typeof block.text !== 'string') return null
+    out.push(block)
+  }
+  return out
 }
-/** 还原侧的令牌块：pinEvents 写出的形态（`text` 恰为 `{{system}}`），其余字段原样透传。 */
-const isTokenizedTextBlock = (value: unknown): value is [TextBlock] => {
-  if (!isUnknownArray(value) || value.length !== 1) return false
-  const block = value[0]
-  return isRecord(block) && block.text === SYSTEM_TOKEN
-}
+/** 还原侧的令牌块：pinEvents 写出的形态（每个块 `text` 恰为 `{{system}}`），其余字段原样透传。 */
+const isTokenizedTextBlocks = (value: unknown): value is Record<string, unknown>[] =>
+  isUnknownArray(value) && value.length > 0
+  && value.every(block => isRecord(block) && block.type === 'text' && block.text === SYSTEM_TOKEN)
+/** 多块 sidecar 的块间标记：`<!-- system/message block N -->`（N 从 2 起，块序即序）。 */
+const SYSTEM_BLOCK_MARKER = '<!-- system/message block '
+const SYSTEM_BLOCK_RE = /\n<!-- system\/message block (\d+) -->\n\n/g
 
 const isSystemPrompt = (event: ReplayEvent | null | undefined) => event?.type === 'system/message'
   && event.data?.message?.source?.kind === 'system-prompt'
@@ -119,7 +123,7 @@ const reasonOf = (event: ReplayEvent | null | undefined) => {
 export function pinEvents(events: readonly ReplayEvent[]): { events: ReplayEvent[], pins: ReplayPins } {
   if (!isArrayLike(events) || events.length === 0) fail('events must be a nonempty array')
   const tools: Record<string, unknown[]> = {}
-  let system: string | undefined
+  let system: string[] | undefined
   const pinned = events.map((event): ReplayEvent => {
     if (isHeader(event)) {
       const reason = reasonOf(event)
@@ -135,14 +139,22 @@ export function pinEvents(events: readonly ReplayEvent[]): { events: ReplayEvent
     }
     if (isSystemPrompt(event)) {
       const parts = event.data?.message?.content
-      if (!isSingleTextBlock(parts)) {
-        fail('system-prompt 必须是单个 text 块——多块/非文本形态尚无侧车约定，先扩展形态再录制')
+      const blocks = textBlocksOf(parts)
+      if (blocks === null) {
+        fail('system-prompt 必须是 text 块数组——多块按块序存 sidecar，非文本块尚无约定，先扩展形态再录制')
       }
-      const text = parts[0].text
-      if (text === SYSTEM_TOKEN) fail(`system-prompt 已是 ${SYSTEM_TOKEN} 令牌——pinEvents 只吃未令牌化的原始录制`)
-      if (system === undefined) system = text
-      else if (system !== text) fail('同一次录制出现两条内容不同的 system-prompt——本仓侧车只支持单条，先扩展形态再录制')
-      return { ...event, data: { ...event.data, message: { ...event.data?.message, content: [{ ...parts[0], text: SYSTEM_TOKEN }] } } }
+      const texts = blocks.map(block => block.text as string)
+      if (texts.some(text => text === SYSTEM_TOKEN)) fail(`system-prompt 已是 ${SYSTEM_TOKEN} 令牌——pinEvents 只吃未令牌化的原始录制`)
+      if (texts.join('').trim() === '') fail('system-prompt 正文为空，无可 pin 的 persona')
+      if (system === undefined) system = texts
+      else if (JSON.stringify(system) !== JSON.stringify(texts)) fail('同一次录制出现两条内容不同的 system-prompt——本仓侧车只支持单条，先扩展形态再录制')
+      return {
+        ...event,
+        data: {
+          ...event.data,
+          message: { ...event.data?.message, content: blocks.map(block => ({ ...block, text: SYSTEM_TOKEN })) },
+        },
+      }
     }
     return event
   });
@@ -209,19 +221,45 @@ export function parseToolsPin(text: unknown, label = 'tools pin'): Record<string
   return catalogs
 }
 
-/** system 侧车文本：正文 + **恰一个**尾换行（编辑器补的换行不算正文；正文自带尾换行则文件里是两个）。 */
+/**
+ * system 侧车文本：单块 = 正文 + **恰一个**尾换行（旧形态，仍可读）；多块 = 第 1 块正文 +
+ * 每后续块前插 `\n<!-- system/message block N -->\n\n` 标记 + 整篇尾换行（N 从 2 起）。
+ * 标记不可出现在块正文中（fail-loud，不猜边界）；每块正文逐字节保留，restore 才能回原块序。
+ */
 export function serializeSystemPin(system: unknown): string {
-  if (typeof system !== 'string' || system.trim() === '') fail('system pin must be a nonempty string')
-  return `${system}\n`
+  if (!isUnknownArray(system) || system.length === 0) fail('system pin must be a nonempty string array (one entry per system-prompt text block)')
+  const blocks: string[] = []
+  for (const block of system) {
+    if (typeof block !== 'string') fail('system pin blocks must be strings')
+    if (block.includes(SYSTEM_BLOCK_MARKER)) fail('system pin block contains the sidecar block-marker syntax; extend the sidecar format before recording')
+    blocks.push(block)
+  }
+  if (blocks.join('').trim() === '') fail('system pin must contain the system prompt text')
+  const first = blocks[0]
+  if (first === undefined) fail('system pin must contain at least one block')
+  const body = first + blocks.slice(1).map((text, index) => `\n<!-- system/message block ${index + 2} -->\n\n${text}`).join('')
+  return `${body}\n`
 }
 
-/** system 侧车解析：尾换行缺失 = "可能被编辑器改写"，fail-loud 而不是猜正文边界。 */
-export function parseSystemPin(text: unknown, label = 'system pin'): string {
+/** system 侧车解析：尾换行缺失 = "可能被编辑器改写"，fail-loud 而不是猜正文边界；块标记必须连续。 */
+export function parseSystemPin(text: unknown, label = 'system pin'): string[] {
   const body = textOf(text, `${label}: must be text`)
   if (!body.endsWith('\n')) fail(`${label}: must end with exactly one trailing newline (the prompt text itself does not)`)
-  const system = body.slice(0, -1)
-  if (system.trim() === '') fail(`${label}: must contain the system prompt text`)
-  return system
+  const content = body.slice(0, -1)
+  const blocks: string[] = []
+  let last = 0
+  let expected = 2
+  for (const match of content.matchAll(SYSTEM_BLOCK_RE)) {
+    const index = match.index
+    const number = Number(match[1])
+    if (number !== expected) fail(`${label}: system block marker out of order (expected ${expected}, got ${String(match[1])})`)
+    blocks.push(content.slice(last, index))
+    last = index + match[0].length
+    expected += 1
+  }
+  blocks.push(content.slice(last))
+  if (blocks.join('').trim() === '') fail(`${label}: must contain the system prompt text`)
+  return blocks
 }
 
 /**
@@ -258,10 +296,26 @@ export function restoreEvents<T extends ReplayEvent>(events: readonly T[], pins:
     }
     if (isSystemPrompt(event)) {
       const parts = event.data?.message?.content
-      if (!isTokenizedTextBlock(parts)) return event
+      if (!isTokenizedTextBlocks(parts)) return event
       if (declaredSystem === null) fail(`${SYSTEM_TOKEN} 令牌缺 system pin——场景声明必须提供 ${PIN_FILES.system}`)
+      if (parts.length !== declaredSystem.length) {
+        fail(`system-prompt 令牌块数 ${parts.length} 与 ${PIN_FILES.system} 块数 ${declaredSystem.length} 不一致——侧车陈旧，重录或补侧车`)
+      }
       usedSystem += 1
-      return { ...event, data: { ...event.data, message: { ...event.data?.message, content: [{ ...parts[0], text: declaredSystem }] } } }
+      return {
+        ...event,
+        data: {
+          ...event.data,
+          message: {
+            ...event.data?.message,
+            content: parts.map((block, index) => {
+              const text = declaredSystem[index]
+              if (text === undefined) fail(`system-prompt 第 ${index + 1} 块缺 sidecar 正文——侧车陈旧，重录或补侧车`)
+              return { ...block, text }
+            }),
+          },
+        },
+      }
     }
     return event
   });

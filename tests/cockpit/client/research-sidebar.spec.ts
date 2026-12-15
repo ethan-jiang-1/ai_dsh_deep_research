@@ -18,7 +18,7 @@ import type { MainPanelId, PanelInfo } from '@deepseek-ai/dsh-client-ui-layout/c
 import type { ShortcutCatalogEntry, ShortcutCommandId } from '@deepseek-ai/dsh-client-shortcuts/client'
 import type { SidebarPanelMetadata, SidebarSectionHookContext } from '@deepseek-ai/dsh-client-ui-sidebar/client'
 import type { MenuOpenState, UseMenuOpenState } from '@deepseek-ai/dsh-client-ui-workspace/client'
-import type { HostObservable, PropsLocale, SnapshotSelectorHook, StoredEntry } from '@deepseek-ai/dsh-client-ui-slots'
+import type { HostObservable, PropsLocale, SnapshotSelectorHook, StoredEntry } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { loadRtl, makeTranslator } from '../client-dom-helpers.ts'
 import { createDshClientBench, makeObservable, type ClientSessionRowSeam, type SessionsListState, type ShortcutModifierName } from '../dsh-client-bench-helpers.ts'
 import { zh, en } from '../../../packages/deep-research-pack/src/client/locales.ts'

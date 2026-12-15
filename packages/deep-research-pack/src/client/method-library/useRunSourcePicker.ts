@@ -9,7 +9,7 @@
 // 旧 controller 在每次新读取/复位前 abort，被 abort 的那次只允许写取消态。
 import { useEffect, useRef, useState } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
+import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { isCompletedMethodSourceRun, latestFinalVersion, type SourcePreview } from '../../lib/method-library/method-library-source.ts'
 import type { MethodLibraryReadResult } from '../../lib/method-library/method-library-read.ts'
 import type { RunSourceCandidate } from './views.tsx'

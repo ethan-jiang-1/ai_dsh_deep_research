@@ -11,7 +11,7 @@ import { createElement } from 'react'
 import { SessionId } from '@deepseek-ai/dsh-session/types'
 import { zh } from '../../../packages/deep-research-pack/src/client/locales.ts'
 import { interpolate } from '../../../packages/deep-research-pack/src/lib/shared/i18n.ts'
-import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
+import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { SidebarRightTabInfo } from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
 import { loadRtl, makeMaliciousRunSource } from '../client-dom-helpers.ts'
 

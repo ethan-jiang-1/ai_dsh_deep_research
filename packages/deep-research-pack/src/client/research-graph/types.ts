@@ -5,7 +5,7 @@
 //   · listDir   = remote.workspaceFiles.list 的会话级闭包（列 `plan/` 快照；不可达 → null）；
 //   · openOwner = 可选：打开队员会话（vendor `ui-agent-team` 的 openTeammate 同款接线；
 //                 本页签只在提供时渲染「打开负责人」）。
-import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { RunSource } from '../../lib/run/run-context.ts'
 import type { TeamTaskView } from '@deepseek-ai/dsh-agent-team/client'

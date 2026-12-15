@@ -8,7 +8,7 @@
         id: analyst
         name: Deep Research Analyst
         description: 深度挖掘——question-list 驱动的证据抽取、交叉验证与反例搜索；证据链可回溯
-        order: 7
+        order: 8
         plugins:
           - id: persona
             name: '@deepseek-ai/dsh-persona'
@@ -39,6 +39,8 @@
               sampleOverCapGlobResults: false
           - id: tool-skill
             name: '@deepseek-ai/dsh-tool-skill'
+            config:
+              excludedSkills: [official-plugins, personalized-pages]
           - id: tool-todo
             name: '@deepseek-ai/dsh-tool-todo'
             config:

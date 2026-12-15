@@ -58,7 +58,22 @@ const loadScene = loadReplayScene as (
 const parsePinEvents = parseEvents as (logText: string) => PinReplayEvent[]
 
 const header = (tools: ToolEntry[] | string, reason = 'initial'): PinReplayEvent => ({ type: 'request/header', seq: 3, data: { header: { config: { provider: 'p', model: 'm' }, tools }, reason } })
-const systemMessage = (text: string): PinReplayEvent => ({ type: 'system/message', seq: 1, data: { turn: 1, step: 1, message: { role: 'system', source: { kind: 'system-prompt' }, content: [{ type: 'text', text }] } } })
+const systemMessage = (text: string | readonly string[]): PinReplayEvent => {
+  const blocks: readonly string[] = typeof text === 'string' ? [text] : text
+  return {
+    type: 'system/message',
+    seq: 1,
+    data: {
+      turn: 1,
+      step: 1,
+      message: {
+        role: 'system',
+        source: { kind: 'system-prompt' },
+        content: blocks.map(item => ({ type: 'text', text: item })),
+      },
+    },
+  }
+}
 const TOOLS: ToolEntry[] = [{ name: 'read', description: 'read a file' }, { name: 'write', description: 'write a file' }]
 
 test('pinEvents 抽令牌 + 全文；restoreEvents 还原回逐字同一份事件', () => {
@@ -69,7 +84,7 @@ test('pinEvents 抽令牌 + 全文；restoreEvents 还原回逐字同一份事�
   assert.equal(pinnedEvents[2]?.data?.header?.tools, TOOLS_TOKEN)
   // user/message 里出现的令牌字样不是 pin 面（模型可见文本可以合法包含它）——pin 只动两个登记面。
   assert.equal(pinnedEvents[1]?.data?.content?.[0]?.text, TOOLS_TOKEN)
-  assert.deepEqual(pins, { system: 'You are Lead.\nSecond line.', tools: { initial: TOOLS } })
+  assert.deepEqual(pins, { system: ['You are Lead.\nSecond line.'], tools: { initial: TOOLS } })
   assert.deepEqual(restoreEvents(events, pins), original)
 })
 
@@ -84,7 +99,7 @@ test('pinLog 只重写被 pin 的两类行，其余行逐字保留（diff 才收
   assert.ok(line0 !== undefined && line2 !== undefined)
   assert.match(line0, new RegExp(`"text":"${SYSTEM_TOKEN.replace(/[{}/]/g, '\\$&')}"`))
   assert.match(line2, new RegExp(`"tools":"${TOOLS_TOKEN.replace(/[{}/]/g, '\\$&')}"`))
-  assert.equal(pins.system, 'persona')
+  assert.deepEqual(pins.system, ['persona'])
   assert.deepEqual(pins.tools.initial, TOOLS)
 })
 
@@ -102,21 +117,38 @@ test('侧车序列化 = 人审形态：tools 2 空格缩进 + 尾换行；system
   assert.match(toolsText, /^\{\n {2}"initial": \[\n {4}\{\n {6}"name": "read",/)
   assert.ok(toolsText.endsWith('}\n'))
   assert.deepEqual(parseToolsPin(toolsText), { initial: TOOLS })
-  const systemText = serializeSystemPin('line1\nline2')
+  const systemText = serializeSystemPin(['line1\nline2'])
   assert.equal(systemText, 'line1\nline2\n')
-  assert.equal(parseSystemPin(systemText), 'line1\nline2')
+  assert.deepEqual(parseSystemPin(systemText), ['line1\nline2'])
   // 正文自带尾换行 = 文件里两个（无损：解析只吃恰一个）
-  assert.equal(parseSystemPin(serializeSystemPin('line1\n')), 'line1\n')
+  assert.deepEqual(parseSystemPin(serializeSystemPin(['line1\n'])), ['line1\n'])
   assert.throws(() => parseSystemPin('no trailing newline'), /trailing newline/)
   assert.throws(() => parseToolsPin('{"initial": []}'), /nonempty tool array/)
   assert.throws(() => parseToolsPin('{"initial": [{"description": "no name"}]}'), /with a name/)
   assert.throws(() => parseToolsPin('[]'), /nonempty object/)
 })
 
+test('system-prompt 多 text 块：pinEvents 逐块令牌化、sidecar 块序保真、restore 回原形态', () => {
+  const original = [systemMessage(['You are an AI agent powered by DeepSeek Harness.', '你是 Lead。\n\n第二段']), header(TOOLS)]
+  const { events, pins } = pinEvents(original)
+  const pinned = toEvents(events)
+  assert.deepEqual(pinned[0]?.data?.message?.content?.map(block => block.text), [SYSTEM_TOKEN, SYSTEM_TOKEN])
+  assert.deepEqual(pins.system, ['You are an AI agent powered by DeepSeek Harness.', '你是 Lead。\n\n第二段'])
+  const sidecar = serializeSystemPin(pins.system)
+  assert.match(sidecar, /\n<!-- system\/message block 2 -->\n\n/)
+  assert.deepEqual(parseSystemPin(sidecar), pins.system)
+  assert.deepEqual(restoreEvents(events, pins), original)
+  assert.throws(() => serializeSystemPin(['a', 'b <!-- system/message block 2 --> c']), /block-marker/)
+  assert.throws(
+    () => restoreEvents(events, { system: ['only one block'], tools: pins.tools }),
+    /令牌块数 2 与 .* 块数 1 不一致/,
+  )
+})
+
 test('restoreEvents 拒绝令牌无 pin / pin 声明了却没人用 / 非数组工具表（少比一块必须响）', () => {
   const { events, pins } = pinEvents([systemMessage('p'), header(TOOLS)])
   assert.throws(() => restoreEvents(events, null), /缺 system pin/)
-  assert.throws(() => restoreEvents(events, { system: 'p', tools: {} }), /没有该 reason 的 tools pin/)
+  assert.throws(() => restoreEvents(events, { system: ['p'], tools: {} }), /没有该 reason 的 tools pin/)
   // 陈旧侧车：声明了但日志里没有令牌 = 这一块实际没进比对面
   const plain = [systemMessage('p'), header(TOOLS)]
   assert.throws(() => restoreEvents(plain, pins), /侧车陈旧/)

@@ -8,7 +8,7 @@
         id: lead
         name: Deep Research Lead
         description: 研究请求的唯一入口与出口——立项对齐、拆解组队、综合定稿与交付；对报告质量负全责
-        order: 5
+        order: 6
         plugins:
           - id: persona
             name: '@deepseek-ai/dsh-persona'
@@ -48,6 +48,8 @@
               sampleOverCapGlobResults: false
           - id: tool-skill
             name: '@deepseek-ai/dsh-tool-skill'
+            config:
+              excludedSkills: [official-plugins, personalized-pages]
           - id: tool-todo
             name: '@deepseek-ai/dsh-tool-todo'
             config:

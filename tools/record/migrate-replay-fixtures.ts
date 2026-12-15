@@ -108,12 +108,12 @@ for (const face of faces) {
     const toolsPath = join(dirname(item.fixture), PIN_FILES.tools)
     const systemBefore = readFileSync(systemPath, 'utf8')
     const toolsBefore = readFileSync(toolsPath, 'utf8')
-    const systemText = projectText(parseSystemPin(systemBefore, 'system pin'), roots)
+    const systemBlocks = parseSystemPin(systemBefore, 'system pin').map(block => projectText(block, roots))
     const toolsObj = mapToolsPin(parseToolsPin(toolsBefore, 'tools pin'), t => projectText(t, roots))
-    const systemAfter = serializeSystemPin(systemText)
+    const systemAfter = serializeSystemPin(systemBlocks)
     const toolsAfter = serializeToolsPin(toolsObj)
     // 同代校验：还原 → 再 pin 必须逐字节等于投影后 fixture。
-    const pins = { system: systemText, tools: toolsObj }
+    const pins = { system: systemBlocks, tools: toolsObj }
     const rePinned = pinLog(serializeEvents(restoreEvents(parseEvents(projected), pins))).log
     if (rePinned !== projected) fail(`[${face}/${item.id}] 侧车与投影后 fixture 不同代（restore→pin ≠ fixture）`)
     planned.push({ face, id: item.id, fixture: item.fixture, before, after: projected, system: [systemPath, systemBefore, systemAfter], tools: [toolsPath, toolsBefore, toolsAfter], wasFixed: alreadyProjectedExceptions.length === 0 })

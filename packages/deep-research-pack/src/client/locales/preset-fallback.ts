@@ -1,7 +1,7 @@
 /**
  * preset-fallback.ts —— `settings.agentPreset` 兜底字典（zh / en）。
  *
- * `cordis.patch.yml` 禁用 `ui-agent-preset` 后，`ui-settings-plugin-inventory` 仍会在
+ * `cordis.patch.yml` 禁用 `ui-agent-preset` 后，settings 通用设置面仍会在
  * Settings →「内置插件 → 全部」中通过 `ctx.locale.bind('settings.agentPreset')` +
  * `presetDisplayText()` 翻译 DSH 出厂 4 个预设名。此处仅补这 8 条必需词条，零新增依赖，
  * 放在 `locales/` 下受 `client-locale` / `cjk-source` 一致性约束。

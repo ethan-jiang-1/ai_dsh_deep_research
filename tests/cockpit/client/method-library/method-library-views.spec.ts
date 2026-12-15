@@ -58,7 +58,7 @@ test('EditorView：编辑态名称只读，改名走新建', () => {
     onCancel() {},
   }))
   const nameInput = (html.match(/<input[^>]*>/g) ?? [])[0] ?? ''
-  assert.match(nameInput, /\sreadonly(?:="")?/, '编辑态名称 input 必须只读，避免“改名变另存”')
+  assert.match(nameInput, /\sreadonly(?:="")?/i, '编辑态名称 input 必须只读，避免“改名变另存”')
   assert.match(html, /编辑态名称固定/)
 })
 

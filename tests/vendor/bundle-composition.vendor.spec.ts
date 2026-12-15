@@ -20,11 +20,10 @@
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
-import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { Script } from 'node:vm'
-import { applyEntryPatches, entryListSchema } from '../../vendor/dsh/vendor/include/src/index.ts'
+import { applyEntryPatches, parseEntryYaml } from '../../vendor/dsh/vendor/include/src/index.ts'
 import type { EntryOptions } from '../../vendor/dsh/vendor/loader/src/index.ts'
 import { resolveProfiles } from '../../vendor/dsh/packages/llm/llm-pi-ai/src/config.ts'
 import { isBrowserBundleFormatFalsePositive } from '../../vendor/dsh/scripts/publint-browser-format.ts'
@@ -34,14 +33,9 @@ import { isBrowserBundleFormatFalsePositive as localBrowserBundleFilter } from '
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const PACK = join(ROOT, 'packages', 'deep-research-pack')
 
-// 解析器取**加载器自己的** js-yaml（vendor 树内那份）：方言必须与 `dsh --dump-config` 同源，
-// 不能用仓里另一份 YAML 实现——方言漂移会让本测试证明的东西悄悄变样。
-interface YamlLoader {
-  load(input: string, opts?: { readonly schema?: unknown }): unknown
-}
-
-const includeRequire = createRequire(join(ROOT, 'vendor', 'dsh', 'vendor', 'include', 'package.json'))
-const yaml = includeRequire('js-yaml') as YamlLoader
+// 解析器取**加载器自己的** parseEntryYaml（vendor 树内那份）：方言必须与 `dsh --dump-config` 同源，
+// 不能用仓里另一份 YAML 实现——方言漂移会让本测试证明的东西悄悄变样（0.3.0 起 YAML 1.2 + !!js custom tag）。
+const yaml = { load: (text: string): unknown => parseEntryYaml(text) }
 
 /** 出厂面契约：DSH 出厂面里，研究产品明确不提供的入口（每一条都必须在组合树里"在场且 disabled"）。 */
 const SURFACE_HIDDEN = [
@@ -80,8 +74,6 @@ const SURFACE_HIDDEN = [
   // 会话顶栏「在 VS Code 等外部应用打开」（V5.5 D1）：保持顶栏仅留极简研究态势胶囊。
   'ui-open-in-app',
   // ── V5.5 开发者设置全家桶净化（设置弹窗收口为「通用设置 + 模型」消费级双栏）──
-  'ui-settings-plugins',
-  'ui-settings-plugin-inventory',
   'ui-settings-shell',
   'ui-settings-agent-loop',
   'ui-settings-subagent',
@@ -114,7 +106,7 @@ const SURFACE_REQUIRED = [
 type PatchList = NonNullable<Parameters<typeof applyEntryPatches>[1]>
 
 function loadPatchList(rel: string): PatchList {
-  const doc = yaml.load(readFileSync(join(ROOT, rel), 'utf8'), { schema: entryListSchema })
+  const doc = yaml.load(readFileSync(join(ROOT, rel), 'utf8'))
   assert.ok(Array.isArray(doc), `${rel}: 顶层不是 patch 列表（Loader 方言要求列表）`)
   return doc as PatchList
 }
@@ -149,7 +141,7 @@ function composeLayers(): { tree: EntryOptions[]; skipped: string[] } {
   const warn = (message: string, ...rest: unknown[]) => { skipped.push([message, ...rest].join(' ')) }
   let tree: EntryOptions[] = []
   for (const files of layers) {
-    for (const rel of files) tree = applyEntryPatches(tree, loadPatchList(rel), warn)
+    for (const rel of files) tree = applyEntryPatches(tree, loadPatchList(rel), warn).data
   }
   return { tree, skipped }
 }
@@ -214,14 +206,14 @@ test('③ 异源评委路由（@deepseek-ai/dsh-llm-pi-ai）：叠加后零跳�
     model: 'anthropic/claude-sonnet-4.5',
     apiKeyEnv: 'OPENROUTER_API_KEY',
   })
-  const parsedOverlay = yaml.load(overlayYml, { schema: entryListSchema })
+  const parsedOverlay = yaml.load(overlayYml)
   assert.ok(Array.isArray(parsedOverlay))
   const skipped: string[] = []
   const composed = applyEntryPatches(
     tree,
     parsedOverlay as PatchList,
     (msg: string, ...rest: unknown[]) => { skipped.push([msg, ...rest].join(' ')) },
-  ) as ComposedEntry[]
+  ).data as ComposedEntry[]
   assert.deepEqual(skipped, [], `pi-ai judge overlay 不得有任何落空 patch：${skipped.join('; ')}`)
 
   const piAiRow = composed.find(e => e.id === 'llm-pi-ai')
@@ -240,9 +232,9 @@ test('③ 异源评委路由（@deepseek-ai/dsh-llm-pi-ai）：叠加后零跳�
     provider: 'acme-unregistered-judge',
     model: 'missing-model',
     apiKeyEnv: 'OPENROUTER_API_KEY',
-  }), { schema: entryListSchema })
+  }))
   assert.ok(Array.isArray(badOverlay))
-  const badTree = applyEntryPatches(tree, badOverlay as PatchList, () => {}) as ComposedEntry[]
+  const badTree = applyEntryPatches(tree, badOverlay as PatchList, () => {}).data as ComposedEntry[]
   const badRow = badTree.find(e => e.id === 'llm-pi-ai')
   assert.throws(() => resolveProfiles(badRow?.config?.providers as Parameters<typeof resolveProfiles>[0], 'strict'), /api|baseURL|catalog|protocol/i)
 })
@@ -263,15 +255,17 @@ test('④ 上游补偿退出契约（vendor 升级复核）：三处运行时补
   assert.doesNotMatch(convApply, /'conversation\.hero\.brand\.(?:name|headline)'/)
   assert.match(emptyHero, /renderSlot\('conversation\.hero\.brand\.mark'/)
 
-  // 3) session-projection-cache 仍暴露 cachedSnapshot / coldSnapshot 供冷会话标题/投影补偿
-  const projCache = readFileSync(join(ROOT, 'vendor/dsh/packages/session/session-projection-cache/src/index.ts'), 'utf8')
-  assert.match(projCache, /\bcachedSnapshot\s*\(/)
-  assert.match(projCache, /\bcoldSnapshot\s*\(/)
+  // 3) 0.3.0 冷会话投影读面：sessionProjections.getProjectionsFromCache + sessionData 读模式 open
+  const projSrc = readFileSync(join(ROOT, 'vendor/dsh/packages/session/session-projection/src/index.ts'), 'utf8')
+  assert.match(projSrc, /\bgetProjectionsFromCache\s*\(/, 'sessionProjections.getProjectionsFromCache 缺席——冷会话标题补偿的零 I/O 读面失效')
+  const dataSrc = readFileSync(join(ROOT, 'vendor/dsh/packages/session/session-data-persisted/src/index.ts'), 'utf8')
+  assert.match(dataSrc, /\bgetStatesFromCache\s*\(/, 'sessionData.getStatesFromCache 缺席——投影缓存行解码面失效')
 
-  // 4) ui-settings-general 仍注册 settings.action/open-document 与 settings.general.item/developer-tools（供 preset-surface 原生 SlotCore 遮蔽）
+  // 4) ui-settings-general 仍注册 settings.action/open-document 与
+  //    settings.general.group.display.item/developer-tools（供 preset-surface 原生 SlotCore 遮蔽）
   const settingsIdx = readFileSync(join(ROOT, 'vendor/dsh/packages/client/ui-settings-general/src/client/index.ts'), 'utf8')
   assert.match(settingsIdx, /name:\s*'settings\.action'[\s\S]*?id:\s*'open-document'/)
-  assert.match(settingsIdx, /name:\s*'settings\.general\.item'[\s\S]*?id:\s*'developer-tools'/)
+  assert.match(settingsIdx, /name:\s*'settings\.general\.group\.display\.item'[\s\S]*?id:\s*'developer-tools'/)
 
   // 5) ui-conversation InputBar 的 ContextMeter 结构锚点（BUG-689 语言无关隐身契约：零文案硬编码，覆盖 0.2.2 全部 8 种语言）
   const inputBarSrc = readFileSync(join(ROOT, 'vendor/dsh/packages/client/ui-conversation/src/client/skeleton/InputBar.tsx'), 'utf8')

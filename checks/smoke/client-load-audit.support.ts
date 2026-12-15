@@ -489,14 +489,21 @@ export async function auditZeroPresetSurface(page: AuditPage, opts: ZeroPresetAu
   const { opened: settingsOpen, dialog: settingsDialog, text: settingsText } = await openSettingsDialog(page)
   step(settingsOpen, 'Settings 弹窗可打开（验证 V5.5 消费级双项设置与开发者条目遮蔽）')
   if (!settingsOpen) return
+  // 0.3.0：快捷键编辑并入通用设置的「交互与快捷键」分组，ui-shortcuts 禁用后该分组标题仍由
+  // ui-settings-general 渲染。标题不是设置页/遮蔽条目：先从文案里剔除这个已知分组标题，
+  // 仍禁止任何残留的快捷键设置页或快捷键编辑控件（如 Restore all defaults / Edit shortcut for）。
+  const settingsTextForLeak = settingsText
+    .replace(/交互与快捷键/g, '')
+    .replace(/Interaction and shortcuts/gi, '')
   const forbiddenNavs = [
     /Agent 预设|Agent presets/i,
     /内置插件|Built-in plugins/i,
     /快捷键|Shortcuts/i,
+    /Edit shortcut for|修改.*快捷键|Restore all defaults|恢复全部默认/i,
     /Session Log|会话日志/i,
     /打开配置文件|Open configuration/i,
     /显示代码工作视图|Show coding view|Developer tools/i,
-  ].filter(re => re.test(settingsText))
+  ].filter(re => re.test(settingsTextForLeak))
   const hasGeneral = /通用设置|General/i.test(settingsText)
   const hasModels = /模型|Models/i.test(settingsText)
   step(

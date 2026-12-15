@@ -31,6 +31,7 @@ const WIRING_PATH = join(ROOT, 'packages', 'deep-research-pack', 'src', 'client'
 const NON_CATALOG_SLOT_ALLOWLIST = new Set([
   'METHOD_COACH_CHAT',
   'RESEARCH_SIDEBAR_PANEL_ICON_SLOT',
+  'RESEARCH_SIDEBAR_PANEL_TRAILING_SLOT',
 ])
 
 interface DeclaredChildSlot {
@@ -47,7 +48,7 @@ export function extractSidebarChildrenFromAst(
   keyExports: Record<string, unknown>,
 ): {
   sidebarChildren: Record<string, DeclaredChildSlot>
-  sidebarFactoryChildren: Record<string, DeclaredChildSlot>
+  sidebarFactories: Record<string, Record<string, DeclaredChildSlot>>
 } {
   const sf = ts.createSourceFile(WIRING_PATH, sourceText, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS)
 
@@ -89,7 +90,11 @@ export function extractSidebarChildrenFromAst(
   }
 
   let sidebarChildren: Record<string, DeclaredChildSlot> | undefined
-  let sidebarFactoryChildren: Record<string, DeclaredChildSlot> | undefined
+  const sidebarFactories: Record<string, Record<string, DeclaredChildSlot>> = {}
+  const factoryNames = new Set<string>([
+    String(keyExports['RESEARCH_SIDEBAR_PANEL_ICON_SLOT']),
+    String(keyExports['RESEARCH_SIDEBAR_PANEL_TRAILING_SLOT']),
+  ])
 
   const visit = (node: ts.Node): void => {
     if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
@@ -111,8 +116,8 @@ export function extractSidebarChildrenFromAst(
           const slotName = resolveStringExpr(nameExpr)
           if (method === 'register' && slotName === clientKeys.RESEARCH_SIDEBAR_SLOT) {
             sidebarChildren = readChildrenMap(childrenObj)
-          } else if (method === 'registerFactory' && slotName === clientKeys.RESEARCH_SIDEBAR_PANEL_ICON_SLOT) {
-            sidebarFactoryChildren = readChildrenMap(childrenObj)
+          } else if (method === 'registerFactory' && factoryNames.has(slotName)) {
+            sidebarFactories[slotName] = readChildrenMap(childrenObj)
           }
         }
       }
@@ -124,20 +129,22 @@ export function extractSidebarChildrenFromAst(
   if (sidebarChildren === undefined) {
     throw new Error('slot-parity: failed to locate register({ name: RESEARCH_SIDEBAR_SLOT, children }) in research-sidebar-wiring.ts')
   }
-  if (sidebarFactoryChildren === undefined) {
-    throw new Error('slot-parity: failed to locate registerFactory({ name: RESEARCH_SIDEBAR_PANEL_ICON_SLOT, children }) in research-sidebar-wiring.ts')
+  for (const factoryName of factoryNames) {
+    if (sidebarFactories[factoryName] === undefined) {
+      throw new Error(`slot-parity: failed to locate registerFactory({ name: ${factoryName}, children }) in research-sidebar-wiring.ts`)
+    }
   }
-  return { sidebarChildren, sidebarFactoryChildren }
+  return { sidebarChildren, sidebarFactories }
 }
 
 /**
  * 纯核对账函数：校对包内 slot 常量清单与 `ui-sidebar` 被取代子槽位列表。
  */
-export function auditSlotParity({ catalog, packKeys, sidebarChildren, sidebarFactoryChildren }: {
+export function auditSlotParity({ catalog, packKeys, sidebarChildren, sidebarFactories }: {
   catalog: ReadonlyArray<{ key: string; kind: string; scope: string; declaredBy: string }>
   packKeys: Record<string, unknown>
   sidebarChildren: Record<string, DeclaredChildSlot>
-  sidebarFactoryChildren: Record<string, DeclaredChildSlot>
+  sidebarFactories: Record<string, Record<string, DeclaredChildSlot>>
 }): {
   missingCatalogKeys: Array<{ exportName: string; slotKey: string }>
   factoryMissingFromCatalog: string[]
@@ -159,9 +166,12 @@ export function auditSlotParity({ catalog, packKeys, sidebarChildren, sidebarFac
   }
 
   const factoryMissingFromCatalog: string[] = []
-  const factorySlot = packKeys.RESEARCH_SIDEBAR_PANEL_ICON_SLOT
-  if (typeof factorySlot !== 'string' || !catalog.some(entry => entry.declaredBy.includes(`factory '${factorySlot}'`))) {
-    factoryMissingFromCatalog.push(String(factorySlot))
+  const factoryNames = ['RESEARCH_SIDEBAR_PANEL_ICON_SLOT', 'RESEARCH_SIDEBAR_PANEL_TRAILING_SLOT']
+  for (const keyName of factoryNames) {
+    const factorySlot = packKeys[keyName]
+    if (typeof factorySlot !== 'string' || !catalog.some(entry => entry.declaredBy.includes(`factory '${factorySlot}'`))) {
+      factoryMissingFromCatalog.push(String(factorySlot))
+    }
   }
 
   const childMismatches: string[] = []
@@ -170,17 +180,34 @@ export function auditSlotParity({ catalog, packKeys, sidebarChildren, sidebarFac
     childMismatches.push('CLIENT_SLOT_API returned zero (client-ui-sidebar) declarations')
   }
   for (const upstream of upstreamSidebarChildren) {
-    const isFactoryChild = typeof factorySlot === 'string' && upstream.declaredBy.includes(`factory '${factorySlot}'`)
-    const targetMap = isFactoryChild ? sidebarFactoryChildren : sidebarChildren
-    const targetLabel = isFactoryChild ? 'registerFactory(sidebar.panel.icon)' : 'register(sidebar)'
-    const actual = targetMap[upstream.key]
+    const factoryMatch = /factory '([^']+)'/.exec(upstream.declaredBy)
+    const factoryName = factoryMatch?.[1]
+    if (factoryName !== undefined) {
+      const factoryChildren = sidebarFactories[factoryName]
+      if (factoryChildren === undefined) {
+        childMismatches.push(`missing factory '${factoryName}' (expected child '${upstream.key}' kind=${upstream.kind}, scope=${upstream.scope})`)
+        continue
+      }
+      const actual = factoryChildren[upstream.key]
+      if (actual === undefined) {
+        childMismatches.push(`missing child slot '${upstream.key}' in registerFactory(${factoryName}) (expected kind=${upstream.kind}, scope=${upstream.scope})`)
+        continue
+      }
+      if (actual.kind !== upstream.kind || actual.scope !== upstream.scope) {
+        childMismatches.push(
+          `child slot '${upstream.key}' mismatch in registerFactory(${factoryName}): actual=${actual.kind}/${actual.scope}, upstream=${upstream.kind}/${upstream.scope}`,
+        )
+      }
+      continue
+    }
+    const actual = sidebarChildren[upstream.key]
     if (actual === undefined) {
-      childMismatches.push(`missing child slot '${upstream.key}' in ${targetLabel} (expected kind=${upstream.kind}, scope=${upstream.scope})`)
+      childMismatches.push(`missing child slot '${upstream.key}' in register(sidebar) (expected kind=${upstream.kind}, scope=${upstream.scope})`)
       continue
     }
     if (actual.kind !== upstream.kind || actual.scope !== upstream.scope) {
       childMismatches.push(
-        `child slot '${upstream.key}' mismatch in ${targetLabel}: actual=${actual.kind}/${actual.scope}, upstream=${upstream.kind}/${upstream.scope}`,
+        `child slot '${upstream.key}' mismatch in register(sidebar): actual=${actual.kind}/${actual.scope}, upstream=${upstream.kind}/${upstream.scope}`,
       )
     }
   }
@@ -209,7 +236,9 @@ test('slot-parity ②：取代 ui-sidebar 的 research-sidebar-wiring 100% 对�
   })
   assert.deepEqual(result.childMismatches, [], 'research-sidebar-wiring.ts 与上游 ui-sidebar 子槽位契约存在漂移（BUG-721 类）')
   assert.equal(Object.keys(extractedWiring.sidebarChildren).length, 8, 'sidebar 应声明全部 8 个标准子槽')
-  assert.equal(Object.keys(extractedWiring.sidebarFactoryChildren).length, 1, 'sidebar.panel.icon 工厂应声明 sidebar.panellist')
+  assert.deepEqual(Object.keys(extractedWiring.sidebarFactories).sort(), ['sidebar.panel.icon', 'sidebar.panel.trailing'], 'sidebar 工厂集合须与上游 ui-sidebar 对等')
+  assert.equal(Object.keys(extractedWiring.sidebarFactories['sidebar.panel.icon'] ?? {}).length, 1, 'sidebar.panel.icon 工厂应声明 sidebar.panellist')
+  assert.equal(Object.keys(extractedWiring.sidebarFactories['sidebar.panel.trailing'] ?? {}).length, 1, 'sidebar.panel.trailing 工厂应声明 sidebar.panellist.trailing')
 })
 
 test('slot-parity ③（负控）：虚构槽位名、缺子槽或篡改 kind 立即报红', () => {
@@ -228,7 +257,7 @@ test('slot-parity ③（负控）：虚构槽位名、缺子槽或篡改 kind �
     catalog: CLIENT_SLOT_API,
     packKeys: clientKeys,
     sidebarChildren: missingBadge,
-    sidebarFactoryChildren: extractedWiring.sidebarFactoryChildren,
+    sidebarFactories: extractedWiring.sidebarFactories,
   })
   assert.ok(
     resMissing.childMismatches.some(msg => msg.includes(clientKeys.RESEARCH_SIDEBAR_TOGGLE_BADGE_SLOT) && msg.includes('missing child slot')),
@@ -243,7 +272,7 @@ test('slot-parity ③（负控）：虚构槽位名、缺子槽或篡改 kind �
     catalog: CLIENT_SLOT_API,
     packKeys: clientKeys,
     sidebarChildren: mutatedKind,
-    sidebarFactoryChildren: extractedWiring.sidebarFactoryChildren,
+    sidebarFactories: extractedWiring.sidebarFactories,
   })
   assert.ok(
     resMutated.childMismatches.some(msg => msg.includes(clientKeys.RESEARCH_BRAND_MARK_SLOT) && msg.includes('mismatch')),

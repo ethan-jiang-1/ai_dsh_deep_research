@@ -8,9 +8,9 @@
 //   5. sendCoach 断流/抛错/拒收后释放队列并保留编辑态 coach 句柄可重试（BUG-397 / BUG-596）。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { createElement, useRef, type MutableRefObject } from 'react'
+import { createElement, useRef, type RefObject } from 'react'
 import fc from 'fast-check'
-import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
+import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { SessionId } from '@deepseek-ai/dsh-session/types'
 import { loadRtl, makeTranslator } from '../../client-dom-helpers.ts'
 import { zh } from '../../../../packages/deep-research-pack/src/client/locales.ts'
@@ -141,8 +141,8 @@ test('M3 ① MethodLibrary 状态机：fast-check 随机交错 edit/save/cancel/
     readonly queueState: ReturnType<typeof useOperationQueueState>
     readonly draftApi: ReturnType<typeof useDraftState>
     readonly queueApi: ReturnType<typeof useOperationQueue>
-    readonly coachIdRef: MutableRefObject<SessionId | null>
-    readonly coachReadyRef: MutableRefObject<boolean>
+    readonly coachIdRef: RefObject<SessionId | null>
+    readonly coachReadyRef: RefObject<boolean>
   }
 
   try {

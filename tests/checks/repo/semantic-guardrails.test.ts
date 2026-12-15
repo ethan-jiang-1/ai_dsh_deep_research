@@ -55,7 +55,9 @@ const OPTIONAL_PEERS = new Set(
     .map(([name]) => name),
 )
 const RUNTIME_OPTIONAL_PEER_ALLOWLIST = [
-  { prefix: 'src/client/', pkgs: new Set(['react', 'react-dom', '@deepseek-ai/dsh-client-ui-primitives', '@deepseek-ai/dsh-client-ui-slots']) },
+  // 0.3.0：TextSearchIndex 来自可选 peer @deepseek-ai/dsh-util-text-search；client 打包把非 locale/api 的
+  // @deepseek-ai/* 内联进 lib/client.js（tsdown 外置契约），运行时不需要宿主提供该模块，顶层值 import 安全。
+  { prefix: 'src/client/', pkgs: new Set(['react', 'react-dom', '@deepseek-ai/dsh-client-ui-primitives', '@deepseek-ai/dsh-client-ui-slots', '@deepseek-ai/dsh-util-text-search']) },
   { prefix: 'src/method-library-tool.ts', pkgs: new Set(['@deepseek-ai/dsh-tools', '@deepseek-ai/schemastery']) },
   { prefix: 'src/fetch-fallback/', pkgs: new Set(['@deepseek-ai/dsh-web', '@deepseek-ai/dsh-web-deepseek-api', '@deepseek-ai/dsh-web-fetch-http', '@deepseek-ai/schemastery']) },
 ]

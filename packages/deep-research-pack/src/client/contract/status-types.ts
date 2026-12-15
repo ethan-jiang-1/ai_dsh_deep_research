@@ -4,7 +4,7 @@
 // 实测），改形状须连 follow 调用方与 vendor sessionAddress() 语义一起重校。
 import type { ReactNode } from 'react'
 import type { InputActions } from '@deepseek-ai/dsh-client-ui-conversation/client'
-import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { SUBAGENT_ORIGIN_KEY } from './keys.ts'
 import type { DefaultsStore } from './defaults-contract.ts'

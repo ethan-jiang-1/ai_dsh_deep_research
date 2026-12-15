@@ -130,6 +130,7 @@ export const RESEARCH_DIRECTORY_BROWSE_ID = 'deep-research-directory-browse'
 /** 开题默认配置弹窗在覆盖层里的条目 id（M2 轻弹窗）。 */
 export const RESEARCH_DEFAULTS_MODAL_ID = 'deep-research-defaults-modal'
 export const RESEARCH_HUB_PANEL_SLOT = 'sidebar.panellist'
+export const RESEARCH_HUB_PANEL_TRAILING_SLOT = 'sidebar.panellist.trailing'
 export const RESEARCH_HUB_PANEL_ID = 'deep-research-hub'
 
 /** 右栏页签更多菜单项槽位与入口 id。 */
@@ -165,6 +166,7 @@ export const RESEARCH_SIDEBAR_WORKSPACES_SLOT = 'sidebar.workspaces'
 export const RESEARCH_SIDEBAR_SETTINGS_SLOT = 'sidebar.settings'
 export const RESEARCH_SIDEBAR_FOOTER_ACTION_SLOT = 'sidebar.footer.action'
 export const RESEARCH_SIDEBAR_PANEL_ICON_SLOT = 'sidebar.panel.icon'
+export const RESEARCH_SIDEBAR_PANEL_TRAILING_SLOT = 'sidebar.panel.trailing'
 export const RESEARCH_SIDEBAR_SESSION_ACTION_SLOT = 'sidebar.session.action'
 
 /** 0.2.2 模型菜单扩展项槽位与原生 Agent Teams 开关 id（由 preset-surface 以 priority: -1 遮蔽防误关）。 */
@@ -180,4 +182,6 @@ export const RESEARCH_SHORTCUT_HUB = 'deepResearch.hub'
 export const SETTINGS_ACTION_SLOT = 'settings.action'
 export const SETTINGS_OPEN_DOCUMENT_ID = 'open-document'
 export const SETTINGS_GENERAL_ITEM_SLOT = 'settings.general.item'
+/** 0.3.0：通用设置内置「显示」分组的行槽（ui-settings-general 的 developer-tools 行迁入此槽）。 */
+export const SETTINGS_GENERAL_GROUP_DISPLAY_ITEM_SLOT = 'settings.general.group.display.item'
 export const SETTINGS_DEVELOPER_TOOLS_ID = 'developer-tools'

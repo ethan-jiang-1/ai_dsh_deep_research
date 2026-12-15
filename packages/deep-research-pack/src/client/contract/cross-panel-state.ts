@@ -8,7 +8,7 @@
  *   3. `deliveredPath`：统一终稿交付路径判定（Host `researchRun` 投影 / 显式回执）；
  *   4. `hubLeaveGuard`：委托 `createHubNavControl`（`rightbar-nav.ts`）唯一持有，本模块导出只读辅助契约。
  */
-import type { HostObservable } from '@deepseek-ai/dsh-client-ui-slots'
+import type { HostObservable } from '@deepseek-ai/dsh-client-ui-slots/client'
 
 export interface SharedWorkspaceItemLike {
   readonly workspaceId?: string

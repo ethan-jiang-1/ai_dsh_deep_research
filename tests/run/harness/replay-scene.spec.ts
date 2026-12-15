@@ -44,7 +44,7 @@ interface LoadedReplayCase {
   preset: string
   fixture: string
   renderExpected: string | null
-  pins: { system: string | null; tools: Record<string, Array<Record<string, unknown>>> } | null
+  pins: { system: string[] | null; tools: Record<string, Array<Record<string, unknown>>> } | null
   judges: string[]
   source: Record<string, string>
   workspaceFinal: { expectedDir: string; seedDir: string | null } | null
@@ -266,7 +266,7 @@ test('case.pins：声明的侧车必须是场景内普通文件；形状/键/越
   assert.ok(firstCase !== undefined)
   firstCase.pins = { system: 'system-prompt.expected.txt', tools: 'tool-schemas.expected.json' }
   save()
-  assert.deepEqual(loadScene(dir, ROLES).cases[0]?.pins, { system: 'persona line', tools: { initial: [{ name: 'read' }] } })
+  assert.deepEqual(loadScene(dir, ROLES).cases[0]?.pins, { system: ['persona line'], tools: { initial: [{ name: 'read' }] } })
 
   const mutations: Array<(m: ReplayManifest) => void> = [
     (m) => { const c0 = m.cases[0]; assert.ok(c0 !== undefined); c0.pins = [] },

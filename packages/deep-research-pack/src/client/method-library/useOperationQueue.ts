@@ -14,9 +14,9 @@ import { mintUuid } from '../../lib/shared/uuid.ts'
 // 仍由组件在 hook 返回后赋值。coach 事件流 effect、`startInterview`、首问上下文与复位 effect
 // 仍留组件（时序敏感）。
 import { useEffect, useRef, useState } from 'react'
-import type { MutableRefObject } from 'react'
+import type { RefObject } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
+import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { foldLibrary, renderLibraryEntry, type LibraryEntry } from '../../lib/method-library/library-fold.ts'
 import { methodLibraryCommandText } from '../../lib/method-library/method-library-operation.ts'
 import { methodLibraryEntryHash } from '../../lib/method-library/method-library-hash.ts'
@@ -45,12 +45,12 @@ const SECTION_LABEL_KEYS = {
 
 /** 写操作队列的状态面；`useOperationQueue` 借用同一批 ref/setter（不复制、不重建）。 */
 export interface OperationQueueState {
-  readonly pendingOperationRef: MutableRefObject<PendingMethodOperation | null>
-  readonly queuedOperationRef: MutableRefObject<MethodLibraryOperationRequest | null>
-  readonly queuedOperationTimeoutRef: MutableRefObject<ReturnType<typeof setTimeout> | null>
+  readonly pendingOperationRef: RefObject<PendingMethodOperation | null>
+  readonly queuedOperationRef: RefObject<MethodLibraryOperationRequest | null>
+  readonly queuedOperationTimeoutRef: RefObject<ReturnType<typeof setTimeout> | null>
   readonly operationUnknown: boolean
   readonly setOperationUnknown: (unknown: boolean) => void
-  readonly operationUnknownRef: MutableRefObject<boolean>
+  readonly operationUnknownRef: RefObject<boolean>
   readonly receipt: Receipt | null
   readonly setReceipt: (receipt: Receipt | null) => void
   readonly sending: boolean
@@ -96,22 +96,22 @@ export interface OperationQueueDeps {
   readonly setMode: (mode: Mode) => void
   readonly setDraft: (draft: Draft | null) => void
   readonly setSelectedName: (name: string | null) => void
-  readonly modeRef: MutableRefObject<Mode>
-  readonly draftRef: MutableRefObject<Draft | null>
-  readonly activeDraftKeyRef: MutableRefObject<string | null>
+  readonly modeRef: RefObject<Mode>
+  readonly draftRef: RefObject<Draft | null>
+  readonly activeDraftKeyRef: RefObject<string | null>
   readonly setActiveDraftKey: (key: string | null) => void
   readonly releaseCoachIfIdle: () => void
-  readonly coachIdRef: MutableRefObject<SessionId | null>
+  readonly coachIdRef: RefObject<SessionId | null>
   readonly setCoachId: (id: SessionId | null) => void
-  readonly coachReadyRef: MutableRefObject<boolean>
+  readonly coachReadyRef: RefObject<boolean>
   readonly setCoachReady: (ready: boolean) => void
   readonly setCoachVisible: (visible: boolean) => void
-  readonly coachRetryRef: MutableRefObject<boolean>
+  readonly coachRetryRef: RefObject<boolean>
   readonly setCoachEpoch: (update: (epoch: number) => number) => void
-  readonly pendingOperationRef: MutableRefObject<PendingMethodOperation | null>
-  readonly queuedOperationRef: MutableRefObject<MethodLibraryOperationRequest | null>
-  readonly queuedOperationTimeoutRef: MutableRefObject<ReturnType<typeof setTimeout> | null>
-  readonly operationUnknownRef: MutableRefObject<boolean>
+  readonly pendingOperationRef: RefObject<PendingMethodOperation | null>
+  readonly queuedOperationRef: RefObject<MethodLibraryOperationRequest | null>
+  readonly queuedOperationTimeoutRef: RefObject<ReturnType<typeof setTimeout> | null>
+  readonly operationUnknownRef: RefObject<boolean>
   readonly setOperationUnknown: (unknown: boolean) => void
   readonly setReceipt: (receipt: Receipt | null) => void
   readonly setSending: (sending: boolean) => void

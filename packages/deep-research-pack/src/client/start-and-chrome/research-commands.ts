@@ -8,13 +8,13 @@
  */
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
 import type { CommandUiContract, SelectOption } from '@deepseek-ai/dsh-client-ui-commands/client'
-import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
+import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client'
 import {
   IconBrowseOutlineRegular,
   IconInspectOutlineRegular,
   IconSkillOutlineRegular,
-  rankByName,
-} from '@deepseek-ai/dsh-client-ui-primitives'
+} from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { TextSearchIndex } from '@deepseek-ai/dsh-util-text-search'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { BUILTIN_PREFERENCES } from '../../lib/shared/config-tables.ts'
 import { BUILT_IN_LENSES } from '../../lib/workspace/runs-catalog.ts'
@@ -180,11 +180,13 @@ export function registerResearchCommands(ctx: ClientContext, deps: ResearchComma
             const rows = await baseFn.call(this, session, req)
             return rows.filter(isVisibleRow).map(localizeRow)
           }
-          // BUG-679：CommandUiRuntime.candidates 会先用英文内部名跑 rankByName，因此非空查询先取全量可见项，
-          // 剥除空查询 section 并在本地化后再用同源 rankByName 排序筛选，确保 `/研究`、`/project` 等可命中。
+          // BUG-679：CommandUiRuntime.candidates 会先用英文内部名过滤，因此非空查询先取全量可见项，
+          // 剥除空查询 section 并在本地化后用共享 TextSearchIndex（0.3.0 取代已删 rankByName）排序筛选，
+          // 确保 `/研究`、`/project` 等可命中。
           const allRows = await baseFn.call(this, session, { ...req, query: '' })
           const localized = allRows.filter(isVisibleRow).map(row => stripSection(localizeRow(row)))
-          return rankByName(localized, query)
+          // 每查询重建索引：列表随命令/语言变化，值级开销仅在非空输入路径触发。
+          return new TextSearchIndex(localized, item => ({ fuzzy: [item.name, item.label] })).search(query)
         },
       })
       return () => {
@@ -198,7 +200,6 @@ export function registerResearchCommands(ctx: ClientContext, deps: ResearchComma
       available: () => true,
       ui: {
         kind: 'popupSelect',
-        searchMode: 'substring',
         searchLabels: () => ({
           placeholder: t('cmdDefaultsSearchPlaceholder'),
           empty: t('cmdDefaultsEmpty'),
@@ -244,7 +245,6 @@ export function registerResearchCommands(ctx: ClientContext, deps: ResearchComma
       available: () => true,
       ui: {
         kind: 'popupSelect',
-        searchMode: 'fuzzy-label',
         searchLabels: () => ({
           placeholder: t('cmdLensSearchPlaceholder'),
           empty: t('hubLensesEmpty'),
@@ -276,7 +276,6 @@ export function registerResearchCommands(ctx: ClientContext, deps: ResearchComma
       available: () => true,
       ui: {
         kind: 'popupSelect',
-        searchMode: 'fuzzy-label',
         searchLabels: () => ({
           placeholder: t('cmdMethodSearchPlaceholder'),
           empty: t('noMatchingMethods'),

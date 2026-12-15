@@ -1,6 +1,7 @@
 import { createRequire } from 'node:module'
 import { availableParallelism } from 'node:os'
 import { dirname } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vitest/config'
 import { standardDecoratorPlugin, vitestExecArgv } from './vendor/dsh/vitest.shared.ts'
 
@@ -17,6 +18,7 @@ const webStorageExecArgv = [
 
 // 强制单实例 React：将 react / react-dom 及其全部子路径精确锚定到仓库根 node_modules，
 // 防止加载 vendor/dsh 客户端组件源码时解析出第二份 React 引起 Hooks 崩溃。
+const vendorClientSrc = (rel: string): string => fileURLToPath(new URL(`./vendor/dsh/packages/client/${rel}`, import.meta.url))
 const reactDir = dirname(require.resolve('react/package.json'))
 const reactDomDir = dirname(require.resolve('react-dom/package.json'))
 const reactResolve = {
@@ -29,6 +31,16 @@ const reactResolve = {
     { find: /^react-dom$/, replacement: require.resolve('react-dom') },
     { find: /^react\/(.+)$/, replacement: `${reactDir}/$1` },
     { find: /^react-dom\/(.+)$/, replacement: `${reactDomDir}/$1` },
+    // 0.3.0：客户端包变成动态插件包，`/client` 的 lib/client.js 带 window.__ModuleLoader__ 外壳，
+    // Node 测试不能加载；把本仓源码运行时引用的两个 client 入口显式解析回 vendor 源码。
+    { find: /^@deepseek-ai\/dsh-client-ui-primitives\/client$/, replacement: vendorClientSrc('ui-primitives/src/client/index.ts') },
+    { find: /^@deepseek-ai\/dsh-client-ui-slots\/client$/, replacement: vendorClientSrc('ui-slots/src/client/index.ts') },
+    // 0.3.0：ui-renderer 经 use-sync-external-store/shim/with-selector 这道 CJS 间接 require('react')；
+    // 该包只装在 vendor 侧时 Node 会解析出 vendor 的 React 副本，与根 node_modules 的 React 双实例。
+    // 根 devDependencies 同版本安装后，把三个子路径锚回根副本，其 require('react') 才落回同一 React。
+    { find: /^use-sync-external-store\/shim\/with-selector(\.js)?$/, replacement: require.resolve('use-sync-external-store/shim/with-selector.js') },
+    { find: /^use-sync-external-store\/shim(\.js)?$/, replacement: require.resolve('use-sync-external-store/shim/index.js') },
+    { find: /^use-sync-external-store$/, replacement: require.resolve('use-sync-external-store') },
   ],
   dedupe: ['react', 'react-dom'],
 }
@@ -63,7 +75,7 @@ export default defineConfig({
         test: {
           name: 'spec',
           pool: 'forks',
-          execArgv: webStorageExecArgv,
+                execArgv: webStorageExecArgv,
           ...projectTimeouts,
           css: sharedTestCss,
           include: [
@@ -80,7 +92,7 @@ export default defineConfig({
         test: {
           name: 'checks',
           pool: 'forks',
-          execArgv: webStorageExecArgv,
+                execArgv: webStorageExecArgv,
           ...projectTimeouts,
           css: sharedTestCss,
           include: ['tests/checks/*/*.test.ts'],
@@ -92,7 +104,7 @@ export default defineConfig({
         test: {
           name: 'vendor',
           pool: 'forks',
-          execArgv: webStorageExecArgv,
+                execArgv: webStorageExecArgv,
           ...projectTimeouts,
           css: sharedTestCss,
           include: ['tests/vendor/*.vendor.spec.ts'],

@@ -1,8 +1,8 @@
 // ResearchTabMenuItem.tsx — 右栏研究页签动作菜单尾部项（sidebar.right.tab.menu.item）：
 // 仅在三类研究页签（状态 / 终稿 / 证据卡）上显示「打开研究工作台」，其它页签（Files/Diff 等）返回 null。
 import type { ReactNode } from 'react'
-import { IconSearchOutlineRegular, MenuItemButton } from '@deepseek-ai/dsh-client-ui-primitives'
-import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+import { IconSearchOutlineRegular, MenuItemButton } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import {
   RESEARCH_EVIDENCE_KIND,
   RESEARCH_FINAL_KIND,

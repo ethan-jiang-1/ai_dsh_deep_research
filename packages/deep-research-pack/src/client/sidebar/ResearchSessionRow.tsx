@@ -8,8 +8,8 @@
  * 零 N+1 follow：三处均直接读 `useSessions` 投影快照；非研究或 idle 会话零渲染不添噪音。
  */
 import { useEffect, type ReactNode } from 'react'
-import { IconBrowseOutlineRegular, MenuItemButton, StateDot, type StateDotState } from '@deepseek-ai/dsh-client-ui-primitives'
-import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+import { IconBrowseOutlineRegular, MenuItemButton, StateDot, type StateDotState } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type {} from '@deepseek-ai/dsh-client-ui-workspace/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import {

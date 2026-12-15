@@ -42,9 +42,15 @@ test('两文件节结构同构（## 数与标题层级分布一致），中文�
 })
 
 test('双语 README 都带当前版本，且不残留旧版本号', () => {
+  // DSH 引擎基线（0.3.0 / <0.4.0-0）属于宿主版本，不是本包旧版本号——断言前剔除此类宿主版本串。
+  const dshRange = (pkg as { engines?: { dsh?: string } }).engines?.dsh ?? ''
   for (const [name, text] of [['README.md', en], ['README.zh.md', zh]] as const) {
     assert.ok(text.includes(pkg.version), `${name} 缺当前版本 ${pkg.version}`)
-    assert.doesNotMatch(text, /\b0\.3\.0\b/, `${name} 仍含旧版本 0.3.0`)
+    const withoutDsh = text
+      .replaceAll(dshRange, '')
+      .replace(/DSH 0\.3\.0/g, '')
+      .replace(/0\.3\.0-rc\.2/g, '')
+    assert.doesNotMatch(withoutDsh, /\b0\.3\.0\b/, `${name} 仍含旧版本 0.3.0`)
   }
 })
 

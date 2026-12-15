@@ -30,9 +30,11 @@ import { pathToFileURL } from 'node:url'
 import { Context } from '../../vendor/dsh/vendor/cordis/src/index.ts'
 import { Loader } from '../../vendor/dsh/vendor/loader/src/index.ts'
 import { Include } from '../../vendor/dsh/vendor/include/src/index.ts'
+import { SessionId } from '../../vendor/dsh/packages/core/session/src/index.ts'
 import SystemPrompt from '../../vendor/dsh/packages/core/system-prompt/src/index.ts'
 import ToolRuntime from '../../vendor/dsh/packages/core/tools/src/index.ts'
-import { SessionId, SessionLogOffset } from '../../vendor/dsh/packages/core/session/src/index.ts'
+import * as ToolRegistryNative from '../../vendor/dsh/packages/core/tool-registry-native/src/index.ts'
+import PersistedSessionDataService from '../../vendor/dsh/packages/session/session-data-persisted/src/index.ts'
 import { SessionProjectionRegistry } from '../../vendor/dsh/packages/session/session-projection/src/index.ts'
 import * as MethodLibraryTool from '../../packages/deep-research-pack/src/method-library-tool.ts'
 
@@ -41,9 +43,11 @@ const PROJECTION_KEY = 'method-library-operation'
 
 /** 白名单 import 面：Loader 只许解析这些 specifier，顺带钉住"没被偷偷多拉了别的包"。 */
 const MODULES = new Map<string, unknown>([
+  ['@deepseek-ai/dsh-session-data-persisted', PersistedSessionDataService],
+  ['@deepseek-ai/dsh-session-projection', SessionProjectionRegistry],
   ['@deepseek-ai/dsh-system-prompt', SystemPrompt],
   ['@deepseek-ai/dsh-tools', ToolRuntime],
-  ['@deepseek-ai/dsh-session-projection', SessionProjectionRegistry],
+  ['@deepseek-ai/dsh-tool-registry-native', ToolRegistryNative],
   ['dsh-deep-research-pack/method-library-tool', MethodLibraryTool],
 ])
 
@@ -58,10 +62,14 @@ async function boot(entryLines: string[]) {
   const dir = mkdtempSync(join(tmpdir(), 'dr-loader-composition-'))
   dirs.push(dir)
   const configPath = join(dir, 'cordis.yml')
+  // 0.3.0 依赖链：sessionData 提供者 → sessionProjections（注入 sessionData）→ systemPrompt（注入 sessionProjections）
+  // → tools（注入 systemPrompt）→ native root（注入 tools）。
   const lines = [
+    "- name: '@deepseek-ai/dsh-session-data-persisted'",
+    "- name: '@deepseek-ai/dsh-session-projection'",
     "- name: '@deepseek-ai/dsh-system-prompt'",
     "- name: '@deepseek-ai/dsh-tools'",
-    "- name: '@deepseek-ai/dsh-session-projection'",
+    "- name: '@deepseek-ai/dsh-tool-registry-native'",
     ...entryLines,
     '',
   ]
@@ -84,18 +92,15 @@ async function boot(entryLines: string[]) {
   return { ctx, entries: () => [...ctx.loader.entries()] }
 }
 
-const PROBE_HEADER: Parameters<SessionProjectionRegistry['restore']>[3] = {
-  version: 4,
-  id: SessionId('probe'),
-  createdAt: 0,
-  cwd: '/tmp',
-  isSeeded: false,
-  delegationDepth: 0,
-}
-
-function isProjectionActive(registry: SessionProjectionRegistry, key: string): boolean {
-  const { checkpoint } = registry.restore({}, [], SessionLogOffset(0), PROBE_HEADER, SessionLogOffset(0))
-  return key in checkpoint
+async function isProjectionActive(ctx: Context, key: string): Promise<boolean> {
+  // 0.3.0：host-only 单元不在 summaryKeys()，用 getProjections 的 meta 键集探注册活性。
+  const data = await ctx.sessionData.create(SessionId(`loader-probe-${key}`))
+  try {
+    const snapshot = ctx.sessionProjections.getProjections(data)
+    return Object.hasOwn(snapshot.meta, key)
+  } finally {
+    await data.close()
+  }
 }
 
 const ENTRY = ['- id: method-library-tool', "  name: 'dsh-deep-research-pack/method-library-tool'"]
@@ -108,7 +113,7 @@ test('loader-composition ①：真 Loader 按 cordis.yml 装配后，3 工具 + 
     assert.equal(ctx.tools.get(toolName)?.name, toolName,
       `工具 ${toolName} 未经 Loader 装配（YAML → unwrapExports → apply 这条链断了）`)
   }
-  assert.equal(isProjectionActive(ctx.get('sessionProjections')!, PROJECTION_KEY), true,
+  assert.equal(await isProjectionActive(ctx, PROJECTION_KEY), true,
     `投影 ${PROJECTION_KEY} 未经 Loader 装配`)
 })
 
@@ -120,7 +125,7 @@ test('loader-composition ②：`disabled: true` 真的阻断挂载（出厂面�
   assert.deepEqual(mounted, [],
     `被 disabled 的行仍挂载了贡献：${mounted.join(', ')}——`
     + 'bundle-composition 只证 patch 落到树上，本用例证「落上去的 disabled 真的阻断挂载」；两条都绿才算收窄有效')
-  assert.equal(isProjectionActive(ctx.get('sessionProjections')!, PROJECTION_KEY), false,
+  assert.equal(await isProjectionActive(ctx, PROJECTION_KEY), false,
     '被 disabled 的行仍注册了投影')
   // 服务行不受影响：关掉一个插件不等于关掉它依赖的服务。
   assert.ok(ctx.tools, 'disabled 条目不得连带拆掉 ToolRuntime')
@@ -139,7 +144,7 @@ test('loader-composition ③：条目 fiber 生命周期——dispose 该条目�
 
   const leaked = TOOL_NAMES.filter(toolName => ctx.tools.get(toolName) !== undefined)
   assert.deepEqual(leaked, [], `dispose 条目 fiber 后仍有工具残留：${leaked.join(', ')}`)
-  assert.equal(isProjectionActive(ctx.get('sessionProjections')!, PROJECTION_KEY), false,
+  assert.equal(await isProjectionActive(ctx, PROJECTION_KEY), false,
     'dispose 条目 fiber 后投影仍处于活跃注册（refs > 0）')
   assert.ok(ctx.tools, 'dispose 条目 fiber 不得连带拆掉 ToolRuntime')
 })
@@ -161,7 +166,7 @@ test('loader-composition ④：真 Loader 解析 config.mode=lead 后只装 lead
   for (const editorTool of TOOL_NAMES) {
     assert.equal(ctx.tools.get(editorTool), undefined, `config.mode=lead 不得泄露 ${editorTool}`)
   }
-  assert.equal(isProjectionActive(ctx.get('sessionProjections')!, PROJECTION_KEY), false,
+  assert.equal(await isProjectionActive(ctx, PROJECTION_KEY), false,
     'config.mode=lead 不得注册 Method Editor 投影')
 
   const target = entries().find(entry => entry.options?.id === 'lead-method-library-tool')

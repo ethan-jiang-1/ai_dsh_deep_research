@@ -12,11 +12,16 @@
  */
 import { Context } from '../../vendor/dsh/vendor/cordis/src/index.ts'
 import { AgentRegistry } from '../../vendor/dsh/packages/core/agent/src/index.ts'
-import SessionStore, { SessionId, type Session } from '../../vendor/dsh/packages/core/session/src/index.ts'
+import SessionStore, { Session } from '../../vendor/dsh/packages/core/session-store/src/index.ts'
+import { SessionId } from '../../vendor/dsh/packages/core/session/src/index.ts'
 import SessionProjectionRegistry from '../../vendor/dsh/packages/session/session-projection/src/index.ts'
 import SessionTitleService, { SessionTitleProviderId } from '../../vendor/dsh/packages/session/session-title/src/index.ts'
 import type SessionTitleServiceType from '../../vendor/dsh/packages/session/session-title/src/index.ts'
 import { createUserMessage } from '../../vendor/dsh/packages/llm/llm/src/index.ts'
+import { MemorySessionDataService } from '../../vendor/dsh/packages/test-support/agent-loop-testkit/src/index.ts'
+import SystemPrompt from '../../vendor/dsh/packages/core/system-prompt/src/index.ts'
+import ToolsService from '../../vendor/dsh/packages/core/tools/src/index.ts'
+import * as NativeToolRegistry from '../../vendor/dsh/packages/core/tool-registry-native/src/index.ts'
 import { apply as packApply, inject as packInject } from '../../packages/deep-research-pack/src/index.ts'
 import {
   assertCanonicalEvent,
@@ -67,6 +72,27 @@ export function canonicalUserMessage(opts: {
   })
 }
 
+/** 0.3.0 工具宿主底座：sessionData → sessionProjections → systemPrompt → tools → native root（缺一环则 ctx.tools 不激活）。 */
+export async function mountToolHostBase(ctx: Context): Promise<void> {
+  await ctx.plugin(MemorySessionDataService).await()
+  await ctx.plugin(SessionProjectionRegistry).await()
+  await ctx.plugin(SystemPrompt, {}).await()
+  await ctx.plugin(ToolsService).await()
+  await ctx.plugin({ name: NativeToolRegistry.name, inject: ['tools'], apply: NativeToolRegistry.apply }).await()
+}
+
+
+/** 0.3.0 投影注册活性探测：host-only 单元不在 summaryKeys()，用 getProjections 的 meta 键集判定。 */
+export async function isProjectionRegistered(ctx: Context, key: string): Promise<boolean> {
+  const data = await ctx.sessionData.create(SessionId(`proj-probe-${key}`))
+  try {
+    const snapshot = ctx.sessionProjections.getProjections(data)
+    return Object.hasOwn(snapshot.meta, key)
+  } finally {
+    await data.close()
+  }
+}
+
 export interface DshHostBenchOptions {
   /** 是否自动挂载 `deep-research-pack` Host 插件（默认 true）。 */
   readonly mountPack?: boolean
@@ -106,6 +132,8 @@ export interface DshHostBench {
   readonly registerControlledLlmTitleProvider: (id?: string) => ControlledLlmTitleProvider
   readonly flush: (ms?: number) => Promise<void>
   readonly dispose: () => Promise<void>
+  /** 建一个活 Session 并发布（0.3.0：sessionData.create → sessions.prepare/enter/announce；0.2.2 `sessions.create` 的替代）。 */
+  readonly createSession: (id: string, options?: { readonly meta?: Record<string, unknown> }) => Promise<Session>
 }
 
 /**
@@ -118,6 +146,7 @@ export async function createDshHostBench(options: DshHostBenchOptions = {}): Pro
   const rawCtx = ctx as unknown as Record<string, unknown> & {
     plugin: (p: unknown, cfg?: unknown) => { await(): Promise<unknown> }
     sessions: SessionStore
+    sessionData: Context['sessionData']
     sessionProjections: SessionProjectionRegistry
     sessionTitle: SessionTitleServiceType
   }
@@ -126,6 +155,7 @@ export async function createDshHostBench(options: DshHostBenchOptions = {}): Pro
     info: (m: unknown) => { infos.push(String(m)) },
   })
 
+  await rawCtx.plugin(MemorySessionDataService).await()
   await rawCtx.plugin(SessionStore).await()
   await rawCtx.plugin(AgentRegistry).await()
   await rawCtx.plugin(SessionProjectionRegistry).await()
@@ -210,6 +240,19 @@ export async function createDshHostBench(options: DshHostBenchOptions = {}): Pro
       ;(session as unknown as { append(t: string, d: unknown): void }).append(type, data)
     },
     registerControlledLlmTitleProvider,
+    createSession: async (id: string, createOptions?: { readonly meta?: Record<string, unknown> }): Promise<Session> => {
+      const data = await rawCtx.sessionData.create(SessionId(id), createOptions?.meta ?? {})
+      try {
+        const session = rawCtx.sessions.prepare(data, { mode: 'create' } as never)
+        await data.flush()
+        rawCtx.sessions.enter(session)
+        rawCtx.sessions.announce(session)
+        return session
+      } catch (error) {
+        await data.close().catch(() => {})
+        throw error
+      }
+    },
     flush: (ms = 25) => new Promise(resolve => setTimeout(resolve, ms)),
     async dispose(): Promise<void> {
       for (const disposeProvider of providerDisposers.splice(0)) {

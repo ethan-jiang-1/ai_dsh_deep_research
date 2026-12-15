@@ -2,8 +2,8 @@
 // ① 若正文含「下一版优先项」条目，列出每条的一键预填按钮；② 三种改法只读折叠块。
 // 严守 D18 只读边界：所有按钮仅调用 inputActions 预填草稿，绝不自动发送。
 import type { ReactNode } from 'react'
-import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
-import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
+import { Button } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { rerunTriageRowsOf } from '../../lib/run/rerun-triage.ts'
 import css from './ResearchFinalTab.module.css'
 

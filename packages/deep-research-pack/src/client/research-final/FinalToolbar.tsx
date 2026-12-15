@@ -10,8 +10,8 @@ import {
   IconFullscreenOutlineRegular,
   SegmentedControl,
   Tooltip,
-} from '@deepseek-ai/dsh-client-ui-primitives'
-import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
+} from '@deepseek-ai/dsh-client-ui-primitives/client'
+import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { ReviewVerdict } from '../../lib/review/review-readiness.ts'
 import type { FinalNotice } from '../../lib/run/final-target.ts'
 import css from './ResearchFinalTab.module.css'

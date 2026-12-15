@@ -2,7 +2,7 @@
  * FinalStatusBanners.tsx —— 终稿顶部横幅、独立核查背书带与 Markdown 本地化标签工厂（从 ResearchFinalTab 拆出）。
  */
 import type { ReactNode } from 'react'
-import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
+import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { AuditEndorsementSummary } from '../../lib/run/evidence-preview.ts'
 import css from './ResearchFinalTab.module.css'
 

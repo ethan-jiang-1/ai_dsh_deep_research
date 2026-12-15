@@ -77,7 +77,10 @@ interface SceneCase {
 function parsePins(raw: unknown): Parameters<typeof restoreEvents>[1] {
   if (raw === null || raw === undefined) return null
   assert.ok(typeof raw === 'object' && !Array.isArray(raw))
-  const system = 'system' in raw && typeof raw.system === 'string' ? raw.system : null
+  const rawSystem = 'system' in raw ? raw.system : null
+  const system = Array.isArray(rawSystem) && rawSystem.every((block): block is string => typeof block === 'string')
+    ? rawSystem
+    : null
   const tools: Record<string, Array<object>> = {}
   if ('tools' in raw && raw.tools !== null && typeof raw.tools === 'object') {
     for (const [k, v] of Object.entries(raw.tools)) {
@@ -294,13 +297,16 @@ test('persona carries no boot-generated identity and is compared verbatim', () =
   const expected = fixture()
   const actual = structuredClone(expected)
   const persona = messageOf(mustByKind(actual, 'system-prompt'))
-  const personaPart = persona.content?.[0]
+  const personaParts = persona.content
+  assert.ok(Array.isArray(personaParts) && personaParts.length >= 2, '0.3.0 system prompt 是多 section 文本块（identity 0 + persona 1 + 工具说明…）')
+  const allText = personaParts.flatMap(part => part.text ?? []).join('\n')
+  const personaPart = personaParts[1]
   assert.ok(personaPart?.text !== undefined)
   const original = personaPart.text
-  assert.doesNotMatch(original, /127\.0\.0\.1/, 'boot identity values moved out of persona at 0.2.1')
-  assert.doesNotMatch(original, /implementation checkout: "/, 'boot identity values moved out of persona at 0.2.1')
+  assert.doesNotMatch(allText, /127\.0\.0\.1/, 'boot identity values moved out of persona at 0.2.1')
+  assert.doesNotMatch(allText, /implementation checkout: "/, 'boot identity values moved out of persona at 0.2.1')
   // 零归一化 = 逐字比较：persona 正文任何改动都必须红（含「看起来可变」的 URL/路径字样）。
-  personaPart.text = original.replace(/Web GUI/, 'Web GUi')
+  personaPart.text = original.replace(/Deep Research/, 'Deep ResearcH')
   assert.equal(mustVerdict(expected, actual, 'persona').ok, false)
   personaPart.text = original + '\nhttp://127.0.0.1:3999 /tmp/dsh.checkout'
   assert.equal(mustVerdict(expected, actual, 'persona').ok, false)
@@ -428,7 +434,7 @@ test('source identities, digests, event times and session cwd do not replace mod
   rtActual.data.source.sections[0].text = 'source bookkeeping changed'
   // time-context 是已登记判据面：两侧都要有注入，且只比 turn/step（墙钟不可复现）。
   const timeContext = (step: number, stamp: string): ReplayEvent => ({ type: 'user/message', time: 1, data: { source: { kind: 'time-context' },
-    content: [{ type: 'text', text: `Time sampled while preparing turn 1, step ${step}: ${stamp}\nElapsed: 1s.` }] } })
+    content: [{ type: 'text', text: `<system-reminder>\nTime sampled while preparing turn 1, step ${step}: ${stamp}\nBrowser time zone for this request: unavailable. Ask the user to clarify otherwise-unqualified dates and times.\nElapsed since the preceding model-visible message: 1s.\n</system-reminder>` }] } })
   expected.push(timeContext(1, '2026-10-28T00:00:00+08:00'))
   actual.push(timeContext(1, '2030-01-01T00:00:00+08:00'))
   assert.ok(compareReplayRequests(expected, actual).every(({ ok }) => ok))
@@ -584,12 +590,14 @@ test('回合结束显式态：turn/end 缺席或非 completed → 未结束（fa
   assert.equal(turnCompleted([assistant, line({ type: 'turn/end', data: { turn: 1, reason: { kind: 'completed' } } })].join('\n')), true)
 })
 
-test('time-context 只比 turn/step：墙钟不同不红，步序不同红', () => {
+test('time-context 只比结构：墙钟/时长不同不红，步序不同红', () => {
   const mk = (step: number, stamp: string): ReplayEvent => ({ type: 'user/message', time: 1, data: { source: { kind: 'time-context' },
-    content: [{ type: 'text', text: `Time sampled while preparing turn 2, step ${step}: ${stamp}` }] } })
+    content: [{ type: 'text', text: `<system-reminder>\nTime sampled while preparing turn 2, step ${step}: ${stamp}\nBrowser time zone for this request: unavailable. Ask the user to clarify otherwise-unqualified dates and times.\nElapsed since the preceding step context: 2m 1s.\n</system-reminder>` }] } })
   const base = fixture()
   const expected = [...base, mk(1, '2026-10-28T00:00:00+08:00')]
   const sameClockDiff = [...base, mk(1, '2031-05-05T11:11:11+08:00')]
+  const sameStructure = [...base, mk(1, '2031-05-05T11:11:11+08:00')]
+  assert.ok(compareReplayRequests(expected, sameStructure).every(({ ok }) => ok))
   const diffStep = [...base, mk(2, '2026-10-28T00:00:00+08:00')]
   assert.ok(compareReplayRequests(expected, sameClockDiff).every(({ ok }) => ok), '墙钟差异不参与比较')
   const found = compareReplayRequests(expected, diffStep).find(({ id }) => id === 'time-context')

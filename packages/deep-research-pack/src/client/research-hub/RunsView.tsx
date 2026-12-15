@@ -1,7 +1,7 @@
 /** 工作区 `drt_*` 研究档案列表视图（三位置聚合：当前 / archive / _abandoned），支持孤儿 Run 预填续跑。 */
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Button, Pill, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
-import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
+import { Button, Pill, Tag } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import {
   filterRunsCatalog,

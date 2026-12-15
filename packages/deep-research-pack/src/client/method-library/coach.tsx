@@ -14,7 +14,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import type { PropsRenderFactories, PropsRenderSlots, PropsRuntime, TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
+import type { PropsRenderFactories, PropsRenderSlots, PropsRuntime, TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { ConversationViewsProps } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import { METHOD_COACH_CHAT } from '../contract/keys.ts'
 import css from './library.module.css'
@@ -61,12 +61,14 @@ function FixedChat(props: ConversationViewsProps): ReactNode {
 }
 
 /** 私有子槽：把绑定的 coach session 渲染成原生 conversation.content。 */
+const ignoreWorkspacePick = (): Promise<void> => Promise.resolve()
+
 export function CoachChat(props: PropsRenderFactories): ReactNode {
   return (
     <>
       {props.renderFactorySlot(
         'conversation.content',
-        { variant: 'embedded', phase: 'active', hero: false },
+        { variant: 'embedded', phase: 'active', hero: false, onWorkspaceSelected: ignoreWorkspacePick },
         { slots: { views: FixedChat } },
       )}
     </>

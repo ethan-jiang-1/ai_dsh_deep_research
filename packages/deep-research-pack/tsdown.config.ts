@@ -117,6 +117,9 @@ export default defineConfig([
     // 动态行）。其余（如 zod）必须内联——留成 require 会在浏览器里抛错（tsdown 默认会把
     // package.json 的 dependencies 当 external，所以要显式拉回来）。
     external: ['react', 'react-dom', 'react/jsx-runtime', /^@deepseek-ai\/dsh-client-/, /^@deepseek-ai\/dsh-api-/],
+    // 0.3.0：TextSearchIndex 的可选 peer 声明（供源码 peer 契约）会让 tsdown 默认把 peer 外置；
+    // 浏览器模块表不提供它，强制内联（与上一条「其余必须内联」同口径）。
+    deps: { alwaysBundle: [/^@deepseek-ai\/dsh-util-text-search$/] },
     outputOptions: {
       entryFileNames: 'client.js',
       banner: `window.__ModuleLoader__.load({ id: ${JSON.stringify(PACKAGE_ID)}, factory: (require) => {`,

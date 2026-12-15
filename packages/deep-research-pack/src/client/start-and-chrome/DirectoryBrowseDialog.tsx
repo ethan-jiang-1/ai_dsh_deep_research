@@ -5,8 +5,8 @@
  * 全走宿主 `listDirectory` / `createDirectory` 公开原语，不猜路径、不拼分隔符。
  */
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
-import { Button, IconFolderCloseRegular, Modal } from '@deepseek-ai/dsh-client-ui-primitives'
-import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+import { Button, IconFolderCloseRegular, Modal } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { DirectoryBrowseFace, DirectoryBrowseStore, DirectoryListingLike } from '../contract/directory-browse.ts'
 import css from './DirectoryBrowseDialog.module.css'
 

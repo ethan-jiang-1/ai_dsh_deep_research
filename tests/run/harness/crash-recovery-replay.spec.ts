@@ -272,7 +272,7 @@ test('① JsonlSessionPersistence 崩溃种盘：中断的 tool/call 经真实 a
     await mountAgentLoopTestHarness(resumeCtx)
     resumeCtx.llm.registerAdapter(['mock'], new StaticTextAdapter(['Recovered cleanly after crash.']))
 
-    const resumed = await resumeCtx.agentLoop.resume(resumeCtx, {
+    const resumed = await resumeCtx.agents.resume({
       resumeSessionId: sessionId,
       agentOptions: { provider: 'mock', model: 'mock' },
     })

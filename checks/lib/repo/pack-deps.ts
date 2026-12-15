@@ -134,6 +134,9 @@ export const HOST_ROW_PEERS = Object.freeze({
   '@deepseek-ai/dsh-web': 'web 行（cordis.patch.yml 按 id 重述 search/fetch provider）',
   '@deepseek-ai/dsh-web-deepseek-api': '搜索 provider 行（web 行 searchProvider 按 id 指向它）',
   '@deepseek-ai/dsh-web-fetch-http': '本地抓取 provider 行（fetch 回退链第一腿，按 id 组合）',
+  // 0.3.0：client 搜索过滤改为 TextSearchIndex（可从宿主取，但本包 tsdown 把 @deepseek-ai/dsh-util-text-search
+  // 内联进 lib/client.js），发布物不 require 它；仍声明 optional peer 以满足 client 源码全 @deepseek-ai/* peer 契约。
+  '@deepseek-ai/dsh-util-text-search': 'client 源码 TextSearchIndex 的可选 peer（打包内联，发布物无需宿主提供）',
 })
 
 /** allowlist 自身的守卫：键必须仍是 peer，理由非空（防止 allowlist 腐烂成第二份死名单）。 */

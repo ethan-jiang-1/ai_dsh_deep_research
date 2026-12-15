@@ -34,9 +34,9 @@ export type ReplaySceneSource = Record<string, string> & {
   recording?: string
 }
 
-/** 加载后的 pins（system = 系统提示正文；tools = 按 reason 分键的工具 schema 表）。 */
+/** 加载后的 pins（system = 系统提示各 text 块正文，按块序；tools = 按 reason 分键的工具 schema 表）。 */
 export interface LoadedReplayPins {
-  system: string | null
+  system: string[] | null
   tools: Record<string, Array<Record<string, unknown>>>
 }
 

@@ -6,16 +6,16 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { Context } from '../../../vendor/dsh/vendor/cordis/src/index.ts'
-import SystemPrompt from '../../../vendor/dsh/packages/core/system-prompt/src/index.ts'
-import ToolRuntime, { defineTool } from '../../../vendor/dsh/packages/core/tools/src/index.ts'
-import * as NativeToolExecutor from '../../../vendor/dsh/packages/core/tool-executor-native/src/index.ts'
-import { Session, SessionId, SESSION_FORMAT_VERSION } from '../../../vendor/dsh/packages/core/session/src/index.ts'
+import { defineTool } from '../../../vendor/dsh/packages/core/tools/src/index.ts'
+import { SessionId, SESSION_FORMAT_VERSION } from '../../../vendor/dsh/packages/core/session/src/index.ts'
 import { ToolCallId } from '../../../vendor/dsh/packages/llm/llm/src/index.ts'
 import { deriveReplayScript, parseSessionLog } from '../../../vendor/dsh/packages/test-support/llm-replay/src/index.ts'
 import { apply as applyGuards, inject as guardsInject } from '../../../packages/deep-research-pack/src/guards/index.ts'
 import { readinessOfSources } from '../../../packages/deep-research-pack/src/lib/review/review-readiness.ts'
 import { summarizeFirstAttempt } from '../../../checks/lib/analyze/first-attempt.ts'
 import { validateVersionTriplet } from '../../../checks/lib/probes/eval-stats.ts'
+import { mountToolHostBase } from '../../pack/dsh-host-bench-helpers.ts'
+import { createDetachedSession } from '../../pack/detached-session-helpers.ts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const CORPUS_PATH = join(ROOT, 'tests', 'fixtures', 'agent-eval', 'cases.json')
@@ -92,13 +92,7 @@ test('agent-eval ②：高频接缝 regression 集（>=7 条真实失效切片 v
   }))
 
   const ctx = new Context()
-  await ctx.plugin(SystemPrompt, {})
-  await ctx.plugin(ToolRuntime)
-  await ctx.plugin({
-    name: NativeToolExecutor.name,
-    inject: ['tools'],
-    apply: NativeToolExecutor.apply,
-  })
+  await mountToolHostBase(ctx)
   ctx.tools.register(defineTool({
     name: 'write',
     description: 'write',
@@ -127,7 +121,7 @@ test('agent-eval ②：高频接缝 regression 集（>=7 条真实失效切片 v
       return stubAs<EvalAgent>({
         id: SessionId(id),
         ctx: c,
-        session: Session.create(SessionId(id), [], {
+        session: createDetachedSession(id, [], {
           version: SESSION_FORMAT_VERSION,
           id: SessionId(id),
           createdAt: Date.now(),

@@ -54,7 +54,7 @@ test('pack presets/workers 与 builtin minimal/standard 全量注册；真实 Ag
         })
         agents.push(handle)
         assert.equal(ctx.agentPresets.composedPreset(handle.agent.ctx), id, `${id}: composedPreset 错位`)
-        assert.deepEqual(ctx.tools.schemas(handle.agent).map(row => row.name), [toolNameOf(id)], `${id}: 工具作用域串台`)
+        assert.deepEqual(ctx.tools.getAll(handle.agent).map(row => row.name), [toolNameOf(id)], `${id}: 工具作用域串台`)
         const prompt = await ctx.systemPrompt.assemble(assembleContextFor(handle.agent))
         const sections = prompt.sections.map(row => row.name)
         assert.ok(sections.includes(`preset:${toolNameOf(id)}`), `${id}: 缺少自己的 preset prompt 段`)
@@ -63,7 +63,7 @@ test('pack presets/workers 与 builtin minimal/standard 全量注册；真实 Ag
           assert.equal(sections.includes(`preset:${toolNameOf(other)}`), false, `${id}: 泄漏了 ${other} 的 prompt 段`)
         }
       }
-      assert.deepEqual(ctx.tools.schemas(), [], 'Host 根作用域不得出现 preset 工具')
+      assert.deepEqual(ctx.tools.getAll(), [], 'Host 根作用域不得出现 preset 工具')
       // 切换：未开轮前 select 必须追加 agent-preset/selected，且工具/prompt 指向新预设。
       const mutable = await ctx.agents.create({
         sessionId: SessionId('preset-switch-select'),
@@ -75,7 +75,7 @@ test('pack presets/workers 与 builtin minimal/standard 全量注册；真实 Ag
       assert.ok(selected !== undefined, 'select 必须写入 agent-preset/selected 会话事件')
       assert.deepEqual((selected.data as { agentPreset?: string }).agentPreset, 'scout')
       assert.equal(ctx.agentPresets.composedPreset(mutable.agent.ctx), 'scout')
-      assert.deepEqual(ctx.tools.schemas(mutable.agent).map(row => row.name), [toolNameOf('scout')])
+      assert.deepEqual(ctx.tools.getAll(mutable.agent).map(row => row.name), [toolNameOf('scout')])
       const prompt = await ctx.systemPrompt.assemble(assembleContextFor(mutable.agent))
       assert.ok(prompt.sections.map(row => row.name).includes(`preset:${toolNameOf('scout')}`))
       assert.equal(prompt.sections.map(row => row.name).includes(`preset:${toolNameOf('lead')}`), false)

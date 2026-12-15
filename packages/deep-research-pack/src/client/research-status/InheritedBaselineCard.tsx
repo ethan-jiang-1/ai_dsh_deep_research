@@ -6,8 +6,8 @@
  * 纯自动（零生效默认）或异常/加载态均静默返回 `null`（异常告警仍归 `DefaultsButton`）。
  */
 import type { ReactNode } from 'react'
-import { Button, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
-import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
+import { Button, Tag } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { BUILTIN_PREFERENCES } from '../../lib/shared/config-tables.ts'
 import { displayNameOf } from '../contract/builtin-display.ts'

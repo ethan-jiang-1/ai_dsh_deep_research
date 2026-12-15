@@ -36,6 +36,8 @@
               sampleOverCapGlobResults: false
           - id: tool-skill
             name: '@deepseek-ai/dsh-tool-skill'
+            config:
+              excludedSkills: [official-plugins, personalized-pages]
           - id: tool-todo
             name: '@deepseek-ai/dsh-tool-todo'
             config:

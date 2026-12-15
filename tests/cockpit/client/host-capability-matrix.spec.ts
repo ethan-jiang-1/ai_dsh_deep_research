@@ -12,7 +12,7 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import { SessionId } from '@deepseek-ai/dsh-session/types'
-import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
+import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { MainPanelId } from '../../../vendor/dsh/packages/client/ui-layout/src/client/service.ts'
 import type { ShortcutCatalogEntry, ShortcutCommandId } from '../../../vendor/dsh/packages/client/shortcuts/src/client/index.ts'
 import {

@@ -13,7 +13,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
+import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { MethodLibraryCoachEvent } from '../../lib/method-library/method-library-events.ts'
 import type { SourcePreview } from '../../lib/method-library/method-library-source.ts'
 import type { MethodLibraryReadResult } from '../../lib/method-library/method-library-read.ts'

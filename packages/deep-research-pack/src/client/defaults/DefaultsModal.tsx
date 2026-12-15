@@ -5,8 +5,8 @@
  * `sessionId` 所属工作区；经 `onOpenMethodLibrary(sessionId)` 跳去方法库前按 D7 同步对齐工作区。
  */
 import { useEffect, type ReactNode } from 'react'
-import { Button, Modal } from '@deepseek-ai/dsh-client-ui-primitives'
-import type { HostObservable, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+import { Button, Modal } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import type { HostObservable, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { ResearchSessionsSnapshotLike } from '../../lib/events/research-projection.ts'
 import {

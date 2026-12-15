@@ -1,17 +1,17 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-15
 ---
 
 # 推敲：vendor/dsh 升 0.3.0-rc.2 — deep-research-pack 迁移适配
 
-> 立卡：2026-12-15 ｜ 状态：待落地 ｜ 类型：Task ｜ 结论倾向：现在做 ｜ 可关闭：否
-> 去向：implemented — 上车 `notes/implemented/process/2026-12-15-vendor-pin-bump-030rc2.md`（交付时写）
-> 研究：[_backlog/research/dsh-vendor-030-migration](../research/dsh-vendor-030-migration/README.md)
+> 立卡：2026-12-15 ｜ 状态：已结 ｜ 类型：Task ｜ 结论倾向：现在做 ｜ 可关闭：是
+> 去向：implemented — [2026-12-15-vendor-pin-bump-030rc2.md](../../../notes/implemented/process/2026-12-15-vendor-pin-bump-030rc2.md)（交付同变更落毕业 Note 并归档本卡）
+> 研究：[dsh-vendor-030-migration](../research/dsh-vendor-030-migration/README.md)
 
-**问题与期望结果：** `vendor/dsh` 从 `dsh-v0.2.2-rc.5`（`"9c2670d3bc"`）升到 `$V030_REF`（`"dsh-v"0.3.0-rc.2`，commit `3c8592f541`）。
+**问题与期望结果：** `vendor/dsh` 从 `0.2.2-rc.5` 轮（旧 pin commit `"9c2670d3bc"`）升到 `dsh-v0.3.0-rc.2`（commit `3c8592f541`）。
 本包（`engines.dsh: ">=0.2.2-rc.5 <=0.2.2"`）会被 0.3.0 启动预检判不兼容而**整包禁用**；另有 0.3.0 删掉的 Host 投影读面与迁移的设置页槽位。
-期望：本包在 `$V030_REF` 上**能安装、能挂载、驾驶舱与冷会话标题/广播不退化**，证据落在全档实跑。
+期望：本包在 `dsh-v0.3.0-rc.2` 上**能安装、能挂载、驾驶舱与冷会话标题/广播不退化**，证据落在全档实跑。
 
 **当前情况（研究已证，详见研究正文 §3–§7）：**
 
@@ -29,12 +29,12 @@ opened: 2026-12-15
 
 ## 已知与未决
 
-- **历史 ADR 与否决边界核对：** 合同页 = [docs/contracts/release.md](../../docs/contracts/release.md)（版本合同只有 `engines.dsh`）、[docs/contracts/client-ui.md](../../docs/contracts/client-ui.md)（client 面构成）、[docs/reference/discipline-matrix.md](../../docs/reference/discipline-matrix.md)（§重审触发路径）、[docs/reference/alignment-ledger.json](../../docs/reference/alignment-ledger.json)；`notes/rejected/` 无与升 pin 冲突的否决；活跃 `notes/implemented/process/2026-12-06-vendor-pin-bump-022rc5.md` 是上一轮 pin 流程（本卡的毕业 Note 将取代其「现行」身份，不重写其正文）。
+- **历史 ADR 与否决边界核对：** 合同页 = [docs/contracts/release.md](../../../docs/contracts/release.md)（版本合同只有 `engines.dsh`）、[docs/contracts/client-ui.md](../../../docs/contracts/client-ui.md)（client 面构成）、[docs/reference/discipline-matrix.md](../../../docs/reference/discipline-matrix.md)（§重审触发路径）、[docs/reference/alignment-ledger.json](../../../docs/reference/alignment-ledger.json)；`notes/rejected/` 无与升 pin 冲突的否决；活跃 `notes/implemented/process/2026-12-06-vendor-pin-bump-022rc5.md` 是上一轮 pin 流程（本卡的毕业 Note 将取代其「现行」身份，不重写其正文）。
 - **研究 v1 的漏报**：`rankByName`/`searchMode` 由本轮补充挖掘发现（v1 只扫手册自检 pattern，未扫 `ui-primitives` 导出面）——已补进研究正文并纳入本卡验收。
 
 ## 方案与取舍
 
-1. **换 pin（human 显性授权已给）**：`git -C vendor/dsh checkout $V030_REF`（=`"dsh-v"0.3.0-rc.2`，submodule 指新 commit；只走上游官方 tag）；四处身份同 diff：`.gitmodules` checkout、[AGENTS.md](../../AGENTS.md) 复述、`checks/verify/gates/d-vendor.ts` 的 `PIN` + 注释标签、`checks/verify/context.ts` 的 `VENDOR_TAG`；`docs/reference/*.generated.md` 由 `pnpm docs:gen` 刷新。**取 `$V030_REF` tag 而非 master。**
+1. **换 pin（human 显性授权已给）**：`git -C vendor/dsh checkout dsh-v0.3.0-rc.2`（submodule 指新 commit；只走上游官方 tag）；四处身份同 diff：`.gitmodules` checkout、[AGENTS.md](../../../AGENTS.md) 复述、`checks/verify/gates/d-vendor.ts` 的 `PIN` + 注释标签、`checks/verify/context.ts` 的 `VENDOR_TAG`；`docs/reference/*.generated.md` 由 `pnpm docs:gen` 刷新。**取 `dsh-v0.3.0-rc.2` tag 而非 master。**
 2. **版本/声明面**：`packages/deep-research-pack/package.json` 的 `engines.dsh` 与全部 `@deepseek-ai/dsh-*` peer 同串改 `>=0.3.0-rc.2 <0.4.0-0`；`engines.node` 改 `^24.22.3 || >=26.13.1`（pack 与根两处）；`react`/`react-dom` 改 `^19.3.1`（pack peer + 根 dev），根 `@types/react` `~19.3`；新增 peer `@deepseek-ai/dsh-util-text-search`（client 源码将 import 它 → `pack-deps` 正向要求）；人类副本（README ×2、根 README、`docs/contracts/client-ui.md`、`_dist/安装手册.md`、`tools/release/product-manual.md` 的 `{{dshEngine}}` 模板只查占位）同步。
 3. **P1 重写 `reconcileColdSessions`**：`cachedSnapshot(header)` → `sessionProjections.getProjectionsFromCache(header, undefined, {})`（先当前格式，`undefined` 即全键；等价 0.2.2 默认 keys 行为——实现时以 0.3.0 类型为准）；`coldSnapshot(meta, inherited, events)` → `sessionData.open(header.id, { mode: 'read' })` → `sessionProjections.getProjections(data)`，`finally { data.close() }`；注入依赖 `ctx.inject(['sessionQuery','sessionProjectionCache','sessionController'], …)` 改为 `['sessionQuery','sessionProjections','sessionData','sessionController']`（`sessionProjectionCache` 不再被 Host 半读）；`ProjectionSnapshotLike` 收窄为 `{ asOfSeq, values }` 以兼容 `ProjectionSnapshot` 新 `meta`/`error?` 字段；BUG-514 的三条 fallback 路径（safe event prefix 重折 / raw fallback / 继续跳过）语义逐条保留并测试。
 4. **P1′ 搜索面**：`research-commands.ts` 删 `rankByName` 导入与 `searchMode` 字段，非空查询分支改 `new TextSearchIndex(localized, item => ({ fuzzy: [item.name, item.label] })).search(query)`（`label/name` 缺失按指南给 `substring: [item.description]` 可选，按行为断言定）；测试替身 `research-bugs-657-679.spec.ts` 的 `rankByName` 同样迁走。
@@ -55,7 +55,7 @@ opened: 2026-12-15
 
 ## 验收标准
 
-1. `vendor/dsh` = `$V030_REF`（commit 以 `git -C vendor/dsh rev-parse $V030_REF` 为准），工作树零改动；`vendor-pin`、`vendor-clean`、`pin-agreement` 绿；四处身份与人类副本一致。
+1. `vendor/dsh` = `dsh-v0.3.0-rc.2`（commit `3c8592f541`，以 `git -C vendor/dsh rev-parse dsh-v0.3.0-rc.2` 为准），工作树零改动；`vendor-pin`、`vendor-clean`、`pin-agreement` 绿；四处身份与人类副本一致。
 2. `packages/deep-research-pack/package.json`：`engines.dsh` 与全部 `@deepseek-ai/dsh-*` peer = `>=0.3.0-rc.2 <0.4.0-0`；`engines.node` = `^24.22.3 || >=26.13.1`；`react`/`react-dom` `^19.3.1`；根 `package.json` 与人类副本同步。
 3. `src/index.ts` 的 `reconcileColdSessions` 走 0.3.0 投影/会话数据 API（无 `cachedSnapshot`/`coldSnapshot` 调用）；`host-session-titles` 等对应测试全绿且覆盖三条 fallback 路径。
 4. `src/client/start-and-chrome/research-commands.ts` 无 `rankByName`/`searchMode`；非空查询按 `TextSearchIndex` 行为有测试（含 `/研究` 等非 ASCII 命中）；`research-bugs-657-679` 测试同步。

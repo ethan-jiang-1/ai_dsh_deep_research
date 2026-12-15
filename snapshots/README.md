@@ -20,7 +20,7 @@
 **请求面 pin（2026-11-30 起）：大段模型可见输入住可读 sidecar，日志只留令牌。** `request/header.tools`
 存 `"{{tools}}"`、`system/message` 存 `"{{system}}"`（形态对齐 vendor `@deepseek-ai/dsh-session-snapshot`），
 全文分别在 `tool-schemas.expected.json`（按 `request/header` 的 `reason` 分键，2 空格缩进）与
-`system-prompt.expected.txt`（正文 + 恰一个尾换行）——五份 fixture 合计 388 KB 中约三成（115 KB）就是这两块。
+`system-prompt.expected.txt`（0.3.0 起一条 `system/message` 可携多 section text 块：每块在 fixture 里换成一个 `{{system}}` 令牌，侧车首块正文后按 `\n<!-- system/message block N -->\n\n` 连接后续块 + 恰一个尾换行；单块仍为正文 + 一个尾换行）——五份 fixture 合计 388 KB 中约三成（115 KB）就是这两块。
 
 - **为什么**：内联时改一个工具描述 = 一整行 20 KB 的 JSONL diff，"刷新后每个 diff 人工过目"这条纪律
   事实上执行不了；抽出去后 diff 落到具体工具/字段，persona 改动也变成逐行 markdown。
@@ -46,7 +46,7 @@ fixed points … Fix fixtures, not normalizers」；实现 = [replay-project](..
 - 位置根 → **精确串**替换为带类型令牌：`{{cwd}}`（会话目录）、`{{dsh-home}}`（CI temp home 不在仓根下，故独立于
   `{{repo-root}}`）、`{{repo-root}}`（覆盖 harness checkout）、`{{gui-port}}`（runtime-context「Web GUI URL」句是
   唯一位置端口槽——实录 method-editor 录于 3106、其余录于 3105，迁移器按每份 fixture 自己的录制事实取端口）；
-- `time-context` 正文 → `time-context:turn=N;step=M`（墙钟物理上不可复现，只比结构；整体替换、幂等）。
+- `time-context` 正文：0.3.0 起 `<system-reminder>` 包裹，墙钟替换为 `{{time}}`、时长替换为 `{{elapsed}}`，保留 turn/step 与「浏览器时区 / 距上一模型可见消息」静态行（旧 `time-context:turn=N;step=M` 形态原样保留；投影幂等）。
 
 守卫 = [replay-project.spec](../tests/run/harness/replay-project.spec.ts)：入库 fixture 必须满足 `project(x) === x`
 （迁移前对 5 份全红、迁移后全绿；塞回一个 `seq` 即红）。**此前 B 层的 5 条句式正则因此退役**——它们存在的

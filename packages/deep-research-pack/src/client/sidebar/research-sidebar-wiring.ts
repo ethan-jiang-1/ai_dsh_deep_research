@@ -11,23 +11,25 @@ import type { SidebarPanelMetadata, SidebarSectionInjected } from '@deepseek-ai/
 import type { ShortcutCatalogEntry, ShortcutFixedInput, ShortcutGesture } from '@deepseek-ai/dsh-client-shortcuts/client'
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type {} from '@deepseek-ai/dsh-client-locale/client'
-import { resolveSlotLabel, type HostObservable } from '@deepseek-ai/dsh-client-ui-slots'
+import { resolveSlotLabel, type HostObservable } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { errorDetailOf } from '../../lib/shared/error-detail.ts'
 import {
   RESEARCH_BRAND_MARK_SLOT,
   RESEARCH_BRAND_NAME_SLOT,
   RESEARCH_HUB_PANEL_SLOT,
+  RESEARCH_HUB_PANEL_TRAILING_SLOT,
   RESEARCH_SHELL_LEADING_SLOT,
   RESEARCH_SIDEBAR_FOOTER_ACTION_SLOT,
   RESEARCH_SIDEBAR_PANEL_ACTIONS_SLOT,
   RESEARCH_SIDEBAR_PANEL_ICON_SLOT,
+  RESEARCH_SIDEBAR_PANEL_TRAILING_SLOT,
   RESEARCH_SIDEBAR_SESSION_ACTION_SLOT,
   RESEARCH_SIDEBAR_SETTINGS_SLOT,
   RESEARCH_SIDEBAR_SLOT,
   RESEARCH_SIDEBAR_TOGGLE_BADGE_SLOT,
   RESEARCH_SIDEBAR_WORKSPACES_SLOT,
 } from '../contract/keys.ts'
-import { ResearchHeaderLeading, ResearchSidebarPanelIcon, ResearchSidebarShell } from './ResearchSidebarShell.tsx'
+import { ResearchHeaderLeading, ResearchSidebarPanelIcon, ResearchSidebarPanelTrailing, ResearchSidebarShell } from './ResearchSidebarShell.tsx'
 import { ResearchSidebarBrowser } from './ResearchSidebarBrowser.tsx'
 import {
   clientUiWorkspaceOf,
@@ -277,6 +279,12 @@ export function registerResearchSidebar(
       scope: 'root',
       children: { [RESEARCH_HUB_PANEL_SLOT]: { kind: 'list', scope: 'root' } },
     }, ResearchSidebarPanelIcon)
+    yield scoped.slots.registerFactory({
+      name: RESEARCH_SIDEBAR_PANEL_TRAILING_SLOT,
+      scope: 'root',
+      inline: true,
+      children: { [RESEARCH_HUB_PANEL_TRAILING_SLOT]: { kind: 'list', scope: 'root', inline: true } },
+    }, ResearchSidebarPanelTrailing)
     yield scoped.slots.register({
       name: RESEARCH_SIDEBAR_SLOT,
       locale: 'deepResearchPack',

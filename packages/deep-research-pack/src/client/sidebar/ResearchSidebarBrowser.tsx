@@ -15,8 +15,8 @@ import {
   IconSearchOutlineRegular,
   Toast,
   Tooltip,
-} from '@deepseek-ai/dsh-client-ui-primitives'
-import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+} from '@deepseek-ai/dsh-client-ui-primitives/client'
+import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar/client'
 import type {} from '@deepseek-ai/dsh-client-ui-workspace/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
@@ -428,7 +428,7 @@ export function ResearchSidebarBrowser({
             promotingId={actions.promotingId}
             canRestore={unarchiveSession !== undefined}
             searchToggleButton={singleWsTools}
-            scrollerRef={sectionScroller.bindScrollerRef}
+            scrollerRef={(element) => { sectionScroller.bindScrollerRef(element) }}
             t={t}
             renderMenu={renderMenu}
             onRowContextMenu={(id, point) => { setOpenMenu({ id, point }) }}

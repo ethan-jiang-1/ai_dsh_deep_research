@@ -35,7 +35,7 @@
 | 官方品牌装饰画布 | `ui-brand-official` | 关 | 关闭 0.2.2 注入 `conversation.hero.frame` 的 `PixelWhale` 画布，保持 Orca 深度研究空白首页纯净（全部品牌槽位由本包 `BrandMark.tsx` 独立接管） |
 | 目标条 / 联网设置 / 权限切换（P0 护栏） | `ui-goal`、`ui-settings-web-search`、`ui-permission` | 关 | 保留 Host `tool-goal`、D31 `deepseek-fallback-fetch` 与 `workspace-write`，堵死前端暂停击穿状态机、保存覆写抓取回退与误切只读三条 P0 暗门 |
 | 内部 SOP 技能、工程画布与顶栏外链 | `ui-skill`、`skill-office`、`ui-plan`、`ui-cordis`、`ui-jobs`、`ui-workflow-run`、`session-log-download`、`command-feedback`、`ui-message-feedback`、`ui-open-in-app` | 关 | 隐藏内部英文 SOP 技能与全局 Office 技能（保留 Host `tool-skill` 与右栏 `office-kit` 预览；详见 [0.2.2 升 pin Note](../../notes/implemented/process/2026-12-06-vendor-pin-bump-022rc5.md)）、开发者命令与会话顶栏外部应用入口，使 `/` 与技能目录收口于纯研究面 |
-| 开发者与系统设置页 | `ui-settings-plugins`、`ui-settings-plugin-inventory`、`ui-settings-shell`、`ui-settings-agent-loop`、`ui-settings-subagent`、`ui-shortcuts`、`ui-settings-session-log` | 关 | 设置弹窗收敛为「通用设置 + 模型」消费级双栏（保留底层 `shortcuts` 服务与 `preset-fallback.ts` 零副作用兜底字典）；通用设置内 `open-document` 与 `developer-tools` 由 `preset-surface.ts` 借原生 `SlotCore priority: -1` 遮蔽 |
+| 开发者与系统设置页 | `ui-settings-shell`、`ui-settings-agent-loop`、`ui-settings-subagent`、`ui-shortcuts`、`ui-settings-session-log`（0.3.0 起 `ui-settings-plugins` / `ui-settings-plugin-inventory` 两个包已从上游移除，Plugins 页并入 settings section） | 关 | 设置弹窗收敛为「通用设置 + 模型」消费级双栏（保留底层 `shortcuts` 服务与 `preset-fallback.ts` 零副作用兜底字典）；通用设置内 `open-document` 与 `developer-tools` 由 `preset-surface.ts` 借原生 `SlotCore priority: -1` 遮蔽 |
 | 主区 对话 | `ui-chat` | 留（`compact`） | 研究的入口与出口；bundle patch 声明 `transcriptView: compact` 与 `performanceUsage: compact`，静默研究期避免工具瀑布刷屏 |
 | 右栏 文件树 | `ui-sidebar-files` | 留 | 终稿页签读 `workspaceFiles`；保留盘上可见性 |
 | 右栏 浏览器 | `ui-sidebar-browser` | 上游关（非 desktop） | 沿用 DSH profile 关面机制 |
@@ -130,7 +130,7 @@
 ### 2.8 意图首屏与启动工作区恢复（[run-forms.md §6](./run-forms.md)）
 
 - `conversation.hero.options` 保持空槽（零前置「研究偏好」菜单）；因 `ui-agent-preset` 已通过 Loader `disabled: true` 关闭，`conversation.hero.agentPreset` 空槽静默退场。
-- `preset-surface.ts`、`NonLeadHeaderBadge.tsx` 与 `locales/preset-fallback.ts` 承担单入口与消费设置的边界收口：① 以原生 `SlotCore` 列表槽 `priority: -1` 空占位遮蔽通用设置中的 `open-document`（`settings.action`）与 `developer-tools`（`settings.general.item`），使设置弹窗无需 CSS hack 即纯净收敛为「通用设置 + 模型」；② 注册 `'settings.agentPreset'` 兜底字典，兼容自定义 profile 启用 `ui-settings-plugin-inventory` 时不现裸 key；③ 监听 `remote.settings`（`agent-preset-registry`）与 `connection/reset`，仅当 `writable === true` 且 `selectedDefault` 明确存在且非 `'lead'` 时幂等写回 `'lead'`（新安装零写入，遇 `settings/conflict` 至多重试 1 次）；④ `NonLeadHeaderBadge` 挂入 `conversation.session.header.actions`（`order: -10`），仅对顶层非 `lead` 会话显示只读双语提示标，`lead` / `undefined` / `subagent` 观测会话均返回 `null`。
+- `preset-surface.ts`、`NonLeadHeaderBadge.tsx` 与 `locales/preset-fallback.ts` 承担单入口与消费设置的边界收口：① 以原生 `SlotCore` 列表槽 `priority: -1` 空占位遮蔽通用设置中的 `open-document`（`settings.action`）与 `developer-tools`（0.3.0 起为 `settings.general.group.display.item`），使设置弹窗无需 CSS hack 即纯净收敛为「通用设置 + 模型」；② 注册 `'settings.agentPreset'` 兜底字典，供 settings 通用设置展示 preset 名称时不现裸 key（0.3.0 起 settings 插件清单并入 Plugins 页，不再依赖 `ui-settings-plugin-inventory`）；③ 监听 `remote.settings`（`agent-preset-registry`）与 `connection/reset`，仅当 `writable === true` 且 `selectedDefault` 明确存在且非 `'lead'` 时幂等写回 `'lead'`（新安装零写入，遇 `settings/conflict` 至多重试 1 次）；④ `NonLeadHeaderBadge` 挂入 `conversation.session.header.actions`（`order: -10`），仅对顶层非 `lead` 会话显示只读双语提示标，`lead` / `undefined` / `subagent` 观测会话均返回 `null`。
 - `StartCard.tsx` 挂在 `conversation.input.dock`，响应 DSH 原生 `session` / `useConversation` / `useSessions` 空白会话生命周期：仅在空白新会话展示极简副标题、带预期产出形态微标的起题灵感卡（点击 `inputActions.insertText`）与最近 Run 快捷续接条，首条发送/进入对话即同步收起；会话已绑定有效研究工作区时不再重复渲染大号工作区路径框，未绑定时突出引导目录选择。
 - `startup.ts` 在挂载后按「已保存 `workspaceId` → 唯一 `Deep Research — ` 标题」恢复研究工作区并切到对应 Lead 会话。
 
@@ -191,7 +191,7 @@
 - **失败态与空态严格分流**：新增观察面读取路径必须沿用 `ArtifactState` 五态，严禁 `catch` 后落回空态；终稿版本账（`final/vN`）≠ 交付凭证（`present`）；`task_id` 空白的 plan 节点固定显式报「状态未知」。
 - **右栏会话绑定与范围**：会话须建在研究工作区才有渐进面；vendor 切会话后右栏偶发滞留上一会话需收起重开；`present` 见证仅覆盖最近 journal 窗口；G6 跨会话串联归 vendor UI（历史链 = [cockpit-flow-face](../../notes/archived/feature/2026-09-28-cockpit-flow-face.md)）。
 - **归档指针说明**：队员动态折叠区首验记录见 [member-activity-first-validation](../../notes/archived/architecture/2026-10-11-member-activity-first-validation.md)。
-- **版本兼容**：`engines.dsh` = `>=0.2.2-rc.5 <=0.2.2`（已测基线 `0.2.2-rc.5`）。
+- **版本兼容**：`engines.dsh` = `>=0.3.0-rc.2 <0.4.0-0`（已测基线 `0.3.0-rc.2`）。
 
 ## 7. 演进链（指针，不是设计合同）
 

@@ -4,7 +4,7 @@
 // 本层只转发动作，不新增写权限、不直写文件。
 import { useEffect, useRef } from 'react'
 import type { ReactNode } from 'react'
-import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
+import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client'
 import {
   META_LABELS, SECTION_LABELS, methodNameIssueKind, renderLibraryEntry,
   type LibraryEntry, type LibraryMeta, type LibrarySections, type MethodNameIssueKind,

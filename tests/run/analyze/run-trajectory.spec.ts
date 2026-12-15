@@ -242,7 +242,7 @@ test('EXP-051 run-trajectory：并行 analyst Wave 派发描述含 "claim" 不�
 test('DSH 0.2.2 formatSessionMarkdown：纯函数把会话事件渲染为带标题与可读引用的复盘 Markdown', async () => {
   const { formatSessionMarkdown } = await import('../../../vendor/dsh/packages/session-query/session-log-export/src/markdown.ts')
   const { SessionSeq } = await import('@deepseek-ai/dsh-session/types')
-  const { MessageId } = await import('@deepseek-ai/dsh-llm/brand')
+  const { MessageId } = await import('@deepseek-ai/dsh-llm')
   const md = formatSessionMarkdown([
     { type: 'session/title', seq: SessionSeq(0), time: 1000, data: { title: 'Deep Research 复盘样张', messageSeqs: [], source: { kind: 'fallback' } } },
     { type: 'turn/start', seq: SessionSeq(1), time: 1001, data: { turn: 1 } },

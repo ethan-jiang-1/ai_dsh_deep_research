@@ -16,7 +16,7 @@ import { LayoutController } from '../../vendor/dsh/packages/client/ui-layout/src
 import type { ILayout, MainPanelId, PanelInfo } from '../../vendor/dsh/packages/client/ui-layout/src/client/service.ts'
 import { createLayoutStore } from '../../vendor/dsh/packages/client/ui-layout/src/client/stores.ts'
 import { SidebarRightTabRegistry } from '../../vendor/dsh/packages/client/ui-sidebar-right/src/client/tab-registry.ts'
-import type { HostObservable } from '../../vendor/dsh/packages/client/ui-slots/src/index.ts'
+import type { HostObservable } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type {
   ShortcutCatalogEntry,
   ShortcutFixedInput,

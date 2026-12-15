@@ -5,8 +5,8 @@
  * 用克制的三步研究节奏承接用户，并提供一步打开「研究状态」的主入口，以及底部弱化的「底层研究文件」回退链。
  */
 import type { ReactNode } from 'react'
-import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
-import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+import { Button } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { DSH_FILES_TAB_KIND, RESEARCH_STATUS_TAB_KIND } from '../contract/keys.ts'
 import { openGuideReplacementTab } from '../contract/rightbar-nav.ts'
 import css from './ResearchGuideTab.module.css'

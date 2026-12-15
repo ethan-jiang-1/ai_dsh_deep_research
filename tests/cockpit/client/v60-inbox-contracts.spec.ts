@@ -10,7 +10,7 @@ import assert from 'node:assert/strict'
 import { SessionId } from '@deepseek-ai/dsh-session/types'
 import { zh } from '../../../packages/deep-research-pack/src/client/locales.ts'
 import { interpolate } from '../../../packages/deep-research-pack/src/lib/shared/i18n.ts'
-import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
+import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { SessionListState } from '@deepseek-ai/dsh-api-session-controller/client'
 import { loadRtl, type TreeDir } from '../client-dom-helpers.ts'
 

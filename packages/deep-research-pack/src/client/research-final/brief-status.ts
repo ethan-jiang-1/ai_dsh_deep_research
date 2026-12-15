@@ -3,7 +3,7 @@
  *
  * 从 `ResearchFinalTab.tsx` 拆出，保持主视图在 500 行预算内，并用完备 `switch` 覆盖 `ArtifactState`。
  */
-import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
+import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { parseBriefDocument, type BriefDocument } from '../../lib/run/brief-schema.ts'
 import { readArtifact, readStateOf, type ArtifactState } from '../../lib/run/artifact-read.ts'
 import { extractTocHeadings } from '../../lib/run/evidence-preview.ts'

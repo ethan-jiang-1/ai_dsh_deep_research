@@ -7,7 +7,7 @@
  *   `Shortcuts` / `DraftInitializationOptions`），业务文件严禁私自发明宿主服务字段。
  */
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
-import type { HostObservable } from '@deepseek-ai/dsh-client-ui-slots'
+import type { HostObservable } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { ILayout, MainPanelId } from '@deepseek-ai/dsh-client-ui-layout/client'
 import type { Shortcuts } from '@deepseek-ai/dsh-client-shortcuts/client'
 import type { DraftInitializationOptions } from '@deepseek-ai/dsh-client-ui-conversation/client'

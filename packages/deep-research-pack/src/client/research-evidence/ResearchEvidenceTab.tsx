@@ -3,9 +3,9 @@
  * 支持元数据胶囊条、安全外部信源链接、Markdown 原文与摘录渲染、Question List 核对清单。
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Button, MarkdownDelegateProvider, MarkdownText, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, MarkdownDelegateProvider, MarkdownText, Tag } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { InputActions } from '@deepseek-ai/dsh-client-ui-conversation/client'
-import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { readArtifact, type ArtifactState } from '../../lib/run/artifact-read.ts'
 import { openRun, type RunSource } from '../../lib/run/run-context.ts'

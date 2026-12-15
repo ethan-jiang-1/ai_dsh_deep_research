@@ -4,8 +4,9 @@
 // 从 ResearchGraphTab.tsx 原样切出（2026-10-27 卫生轮 维度2）。
 import type { ReactNode } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import type { UseSessions, UseSessionStatus } from '@deepseek-ai/dsh-client-ui-session/client'
-import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
+import type { UseSessions } from '@deepseek-ai/dsh-client-ui-session/client'
+import type { UseSessionStatus } from '@deepseek-ai/dsh-client-ui-session-status/client'
+import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { workerChipsOf, type WorkerChip } from '../../lib/plan/plan-graph.ts'
 import styles from './graph.module.css'
 

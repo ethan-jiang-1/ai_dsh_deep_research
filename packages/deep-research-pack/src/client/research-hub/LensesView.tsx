@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Button, DisclosureRow, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
-import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
+import { Button, DisclosureRow, Tag } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { BUILT_IN_LENSES, filterLenses, type LensSpec } from '../../lib/workspace/runs-catalog.ts'
 import type { CockpitLocaleKey } from '../locales/zh-cockpit.ts'
 import { HubSearchInput } from './HubSearchInput.tsx'

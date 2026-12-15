@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { IconSearchOutlineRegular, Input } from '@deepseek-ai/dsh-client-ui-primitives'
+import { IconSearchOutlineRegular, Input } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import css from './hub.module.css'
 
 export interface HubSearchInputProps {

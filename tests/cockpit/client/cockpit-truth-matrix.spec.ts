@@ -43,15 +43,11 @@ import assert from 'node:assert/strict'
 import { createElement, type ComponentProps } from 'react'
 import { Context } from '../../../vendor/dsh/vendor/cordis/src/index.ts'
 import { LocaleRuntime } from '../../../vendor/dsh/packages/client/locale/src/client/index.ts'
-import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
+import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { SidebarRightTabActions, SidebarRightTabInfo } from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
 import type { SessionListState, SessionSnapshot } from '@deepseek-ai/dsh-api-session-controller/client'
-import type {
-  SessionStatusSnapshot,
-  UseSession,
-  UseSessions,
-  UseSessionStatus,
-} from '@deepseek-ai/dsh-client-ui-session/client'
+import type { UseSession, UseSessions } from '@deepseek-ai/dsh-client-ui-session/client'
+import type { SessionStatusSnapshot, UseSessionStatus } from '@deepseek-ai/dsh-client-ui-session-status/client'
 import { SessionId } from '@deepseek-ai/dsh-session/types'
 import {
   ResearchStatusTab,

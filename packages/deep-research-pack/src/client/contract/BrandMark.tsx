@@ -6,7 +6,7 @@
  * 钝圆头 + 高背鳍 + 双叶尾 + 后掠胸鳍在 24px 下仍可辨（2026-12 换形：旧版四块拼接过简）。
  */
 import type { ReactNode } from 'react'
-import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
+import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots/client'
 import css from './BrandMark.module.css'
 
 /** 虎鲸标的几何（viewBox 24；供 size 缩放；面朝右）。 */

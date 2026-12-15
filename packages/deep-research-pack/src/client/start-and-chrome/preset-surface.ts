@@ -1,6 +1,6 @@
 /**
  * preset-surface.ts —— 单用户入口（Lead）零选择器架构的三处极小客户端收口：
- *   1. 为仍启用的 `ui-settings-plugin-inventory` 补齐 `settings.agentPreset` 8 条 zh/en 兜底字典；
+ *   1. 为 `settings.agentPreset` 补齐 8 条 zh/en 兜底字典（0.3.0 起 settings 插件清单并入 Plugins 页）；
  *   2. 顶栏异常态只读提示 `NonLeadHeaderBadge`（仅非 `lead` 顶层会话渲染）；
  *   3. 历史脏 `selectedDefault` 幂等自愈（仅当明确写入了非 `'lead'` 值时写回 `'lead'`，全新用户零写入）。
  */
@@ -19,7 +19,7 @@ import {
   RESEARCH_NON_LEAD_BADGE_ID,
   SETTINGS_ACTION_SLOT,
   SETTINGS_DEVELOPER_TOOLS_ID,
-  SETTINGS_GENERAL_ITEM_SLOT,
+  SETTINGS_GENERAL_GROUP_DISPLAY_ITEM_SLOT,
   SETTINGS_OPEN_DOCUMENT_ID,
 } from '../contract/keys.ts'
 import {
@@ -145,8 +145,8 @@ export function registerPresetSurface(scoped: ClientContext): void {
     priority: -1,
     order: 0,
   }, NullSlotOccupant)), 'deep-research-pack: shadow settings open-document action')
-  scoped.effect(() => scoped.slots.inject(SETTINGS_GENERAL_ITEM_SLOT, () => scoped.slots.register({
-    name: SETTINGS_GENERAL_ITEM_SLOT,
+  scoped.effect(() => scoped.slots.inject(SETTINGS_GENERAL_GROUP_DISPLAY_ITEM_SLOT, () => scoped.slots.register({
+    name: SETTINGS_GENERAL_GROUP_DISPLAY_ITEM_SLOT,
     id: SETTINGS_DEVELOPER_TOOLS_ID,
     priority: -1,
     order: 15,

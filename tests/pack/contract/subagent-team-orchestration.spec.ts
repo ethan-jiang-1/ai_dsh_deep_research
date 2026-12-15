@@ -228,7 +228,7 @@ test('③ mode=external + 流中 AbortController 启动取消 & 已接纳运行 
     await startupEntered.promise
     startupAc.abort(new Error('cancel startup'))
     await assert.rejects(() => starting, /cancel startup/)
-    const emptyCatalog = ctx.sessionProjections.snapshot(parent.session, ['subagentCatalog']).values.subagentCatalog
+    const emptyCatalog = ctx.sessionProjections.getProjections(parent.session, ['subagentCatalog']).values.subagentCatalog
     assert.deepEqual(emptyCatalog, [], '启动阶段取消不得污染父 subagentCatalog')
 
     // B. 已接纳运行：写入 subagentCatalog(mode='external')；caller abort 剥离，activation.dispose() 驱动清理
@@ -245,7 +245,7 @@ test('③ mode=external + 流中 AbortController 启动取消 & 已接纳运行 
     acceptedAc.abort(new Error('caller detached'))
     assert.equal(disposedCount, 0, '已接纳外部激活必须脱离 caller signal，不得被 caller abort 误杀')
 
-    const catalog = ctx.sessionProjections.snapshot(parent.session, ['subagentCatalog']).values.subagentCatalog
+    const catalog = ctx.sessionProjections.getProjections(parent.session, ['subagentCatalog']).values.subagentCatalog
     assert.ok(Array.isArray(catalog) && catalog.some(r => r.id === activation.childId && r.mode === 'external'))
 
     await activation.dispose()

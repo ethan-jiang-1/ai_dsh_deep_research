@@ -7,7 +7,7 @@ export interface SessionHeaderLike {
   readonly cwd?: string
   readonly agentPreset?: string
   readonly parentSession?: string
-  readonly origin?: 'subagent'
+  readonly origin?: 'subagent' | 'side' | 'rewind'
 }
 
 export interface SessionEventLike {
@@ -41,7 +41,7 @@ export interface ColdSessionSummary {
   readonly blank: boolean
   readonly cwd?: string
   readonly parentSessionId?: string
-  readonly origin?: 'subagent'
+  readonly origin?: 'subagent' | 'side' | 'rewind'
   readonly projections: {
     readonly kind: 'cached'
     readonly asOfSeq: number

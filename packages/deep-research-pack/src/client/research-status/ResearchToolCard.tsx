@@ -14,8 +14,8 @@ import {
   WebBlock,
   type StateDotState,
   type WebBlockLabels,
-} from '@deepseek-ai/dsh-client-ui-primitives'
-import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
+} from '@deepseek-ai/dsh-client-ui-primitives/client'
+import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { ToolCallViewProps } from '@deepseek-ai/dsh-client-ui-tool/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { cardStateOf, cardTitleOf, parseArgsObject, toolResultBodyOf } from '../../lib/events/tool-card.ts'

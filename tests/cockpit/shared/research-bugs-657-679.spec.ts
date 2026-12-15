@@ -40,7 +40,7 @@ import type { MainPanelId, PanelInfo } from '@deepseek-ai/dsh-client-ui-layout/c
 import type { ShortcutCatalogEntry, ShortcutCommandId } from '@deepseek-ai/dsh-client-shortcuts/client'
 import type { CommandUiContract } from '@deepseek-ai/dsh-client-ui-commands/client'
 import type { PaneId, SidebarRightTabActions, SidebarRightTabInfo, SidebarRightTabNavigation, TabId } from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
-import type { HostObservable, TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
+import type { HostObservable, TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { flushUi, loadRtl, makeTranslator } from '../client-dom-helpers.ts'
 import { en, zh } from '../../../packages/deep-research-pack/src/client/locales.ts'
 import type { ClientSessionRowSeam } from '../../../packages/deep-research-pack/src/client/contract/dsh-seam.ts'
@@ -797,7 +797,7 @@ test('BUG-678 折叠侧栏（!wide）即时通过 Toast 展示提示与错误，
 
 test('BUG-679 /research-defaults：非空查询按本地化显示标题（/研究、/默认、/project）与内部名均可检索命中', async () => {
   const { registerResearchCommands } = await import('../../../packages/deep-research-pack/src/client/start-and-chrome/research-commands.ts')
-  const { rankByName } = await import('@deepseek-ai/dsh-client-ui-primitives')
+  const { TextSearchIndex } = await import('@deepseek-ai/dsh-util-text-search')
 
   const cases: ReadonlyArray<readonly [TranslateNS<'deepResearchPack'>, string, readonly string[]]> = [
     [tZh, '开题默认', ['开题', '默认', 'research-defaults']],
@@ -828,7 +828,7 @@ test('BUG-679 /research-defaults：非空查询按本地化显示标题（/研�
         if (req?.query === '') {
           return catalog.map(c => ({ ...c, section: 'Commands' }))
         }
-        return rankByName(catalog, req?.query ?? '')
+        return new TextSearchIndex(catalog, item => ({ fuzzy: [item.name] })).search(req?.query ?? '')
       },
     })
     const fakeCtx: object = {

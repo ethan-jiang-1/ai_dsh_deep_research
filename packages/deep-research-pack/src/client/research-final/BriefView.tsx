@@ -2,8 +2,8 @@
  * BriefView.tsx —— 结构化视觉简报与 16:9 演示 / 独立 HTML 导出视图。
  */
 import { useEffect, useState, type ReactNode } from 'react'
-import { Button, Pill, Tag, type TagTone } from '@deepseek-ai/dsh-client-ui-primitives'
-import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
+import { Button, Pill, Tag, type TagTone } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type {
   BriefBarTone,
   BriefBlindspotStatus,

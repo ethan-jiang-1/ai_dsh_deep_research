@@ -1,8 +1,8 @@
 // TrackRail.tsx — 「研究状态」页签的紧凑流程轨道：◆立项确认 + 主轨 + ◆交付审阅 + 交付。
 // 使用 ui-primitives StateDot(appearance="step") 与克制中性发丝线；rerun 语义图例收口为按需展开项。
 import type { ReactNode } from 'react'
-import { StateDot, Tag, type StateDotState } from '@deepseek-ai/dsh-client-ui-primitives'
-import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
+import { StateDot, Tag, type StateDotState } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { RunAnchor } from '../../lib/events/hitl-fold.ts'
 import type { RunStep } from '../../lib/run/run-fold.ts'
 import { countText } from '../../lib/shared/i18n.ts'

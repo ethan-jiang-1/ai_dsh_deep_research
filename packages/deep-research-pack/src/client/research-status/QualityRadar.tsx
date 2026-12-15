@@ -3,8 +3,8 @@
  * 可视化信源比例条 + 可读议题短名矩阵，点击命中格展开证据摘录、悬停缺口格说明盲区。
  */
 import { useEffect, useState, type ReactNode } from 'react'
-import { Button, IconCloseOutlineRegular, LinkIconMedium, Tag, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives'
-import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
+import { Button, IconCloseOutlineRegular, LinkIconMedium, Tag, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { sourceTierBreakdownOf, type EvidenceMatrix, type EvidenceMeta, type EvidenceTier } from '../../lib/run/evidence-matrix.ts'
 import { safeExternalUrl } from '../../lib/run/evidence-card.ts'
 import { countText } from '../../lib/shared/i18n.ts'

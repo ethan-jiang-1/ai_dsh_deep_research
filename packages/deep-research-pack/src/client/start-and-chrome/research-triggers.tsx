@@ -16,8 +16,8 @@ import type {
   InputTriggerServiceContract,
   InputTriggerSource,
 } from '@deepseek-ai/dsh-client-ui-input-trigger/client'
-import type { InjectFace, PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
-import { IconBranchOutlineRegular, ReferenceChip } from '@deepseek-ai/dsh-client-ui-primitives'
+import type { InjectFace, PropsLocale } from '@deepseek-ai/dsh-client-ui-slots/client'
+import { IconBranchOutlineRegular, ReferenceChip } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { isEvidenceCardName } from '../../lib/run/artifact-content.ts'
 import { readArtifact } from '../../lib/run/artifact-read.ts'

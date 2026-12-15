@@ -40,6 +40,7 @@ interface FakeLeaf {
   tagName: string
   children: unknown[]
   textContent: string
+  getAttribute?: (name: string) => string | null
   getBoundingClientRect: () => FakeRect
 }
 
@@ -65,8 +66,9 @@ class FakeMouseEvent {
 }
 
 /** 极简假 DOM：只实现探针用到的 querySelectorAll / children / textContent / dispatchEvent。 */
-function fakeDocument({ heading = null, buttons = [], hidden = false }: {
+function fakeDocument({ heading = null, dialogLabel = null, buttons = [], hidden = false }: {
   heading?: string | null
+  dialogLabel?: string | null
   buttons?: string[]
   hidden?: boolean
 } = {}): FakeDom {
@@ -84,12 +86,18 @@ function fakeDocument({ heading = null, buttons = [], hidden = false }: {
     tagName: 'H2', children: [], textContent: heading,
     getBoundingClientRect: () => rect,
   }]
+  const dialog: FakeLeaf[] = dialogLabel === null ? [] : [{
+    tagName: 'DIV', children: [], textContent: '',
+    getAttribute: (name: string) => name === 'aria-label' ? dialogLabel : null,
+    getBoundingClientRect: () => rect,
+  }]
   const els = buttons.map(mkButton)
   return {
     clicks,
     document: {
       querySelectorAll: (selector: string) => {
         if (selector === 'button') return els
+        if (selector === '[role="dialog"][aria-label]') return dialog
         // 探针的叶子候选取并集：返回标题叶 + 按钮（按钮另有 button 查询，这里多给不误伤）
         return selector.includes('button') ? els : leaves
       },
@@ -142,6 +150,11 @@ test('遮罩判据：中英四形态文案都认（Continue / 继续 / 我知道
 
 test('遮罩判据：zh 标题（预览版说明）与「继续」也认', () => {
   const dom = fakeDocument({ heading: '预览版说明', buttons: ['继续'] })
+  assert.deepEqual(runProbe(dom), { present: true, clicked: true })
+})
+
+test('遮罩判据 0.3.0：标题 h2 非叶子时由 role=dialog[aria-label] 兜底（Modal 共享组件）', () => {
+  const dom = fakeDocument({ heading: null, dialogLabel: '预览版说明', buttons: ['继续'] })
   assert.deepEqual(runProbe(dom), { present: true, clicked: true })
 })
 

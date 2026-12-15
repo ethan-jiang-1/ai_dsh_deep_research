@@ -4,8 +4,8 @@
  * 从 ResearchStatusTab 拆出，确保主组件精简且每类逆境均有明确确定性出口（D18 观察面绝不自动发送）。
  */
 import type { ReactNode } from 'react'
-import { Button, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
-import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
+import { Button, Tag } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { countText } from '../../lib/shared/i18n.ts'
 import type { CriticHealingState } from './status-state.ts'
 import css from './status.module.css'

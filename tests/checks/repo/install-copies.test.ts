@@ -49,7 +49,8 @@ test('live install docs: profile bootstrap before pack add, zero legacy agent-te
 
 test('live install/release docs carry only current tarball & release-line version', () => {
   const line = version.split('.').slice(0, 2).join('\\.')
-  const releaseRe = new RegExp(`\\b${line}\\.\\d+\\b`, 'g')
+  // 负向后顾：剔除以引擎范围操作符起始的版本串（如 `<0.4.0-0` 的 0.4.0）——宿主范围不是本包版本号。
+  const releaseRe = new RegExp(`(?<![<>=^])${line}\\.\\d+\\b`, 'g')
   for (const rel of versionDocs) {
     const text = readFileSync(join(ROOT, rel), 'utf8')
     for (const match of text.matchAll(/dsh-deep-research-pack-(\d+\.\d+\.\d+)\.tgz/g)) {

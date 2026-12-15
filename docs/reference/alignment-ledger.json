@@ -1,5 +1,5 @@
 {
-  "_note": "对齐台账（机读正本）：vendor/dsh（钉 @ 9c2670d3bce5275e0d1610272958121af87787bb（0.2.2-rc.5 轮））的 development-harness 源面逐项结论。门禁 align-ledger 强制三件事：① 每条 source 在 vendor/dsh 里真实存在（换 pin 后文件移位/删除即红——这就是重审触发器）；② verdict=adopted/adapted 的每处 landing 在仓内真实存在；③ verdict=na 必须给 reason。人读视图 = docs/reference/discipline-matrix.md 源 1–9。 覆盖规则：结构面逐条登记——vendor 每个 AGENTS.md（不含 snapshots/session 夹具与 node_modules 第三方依赖文件——fresh clone 的 submodule 无依赖树，登记它 = 机器态依赖）、每个开发技能 SKILL.md、顶层 docs/*.md 与 docs/cookbook/*.md（非 .zh.md 副本）、以及根文件（package.json/.editorconfig/.gitattributes/lefthook.yml/vendor/README.md/snapshots/AGENTS.md/.github/AGENTS.md/packages/README.md/scripts/run-gates.ts/scripts/doc-budgets.manifest.json）；双语 .zh.md 副本按类登记（不携带独立约定，配对机制见 docs/i18n/README.md 一条）。门禁 align-ledger 强制该覆盖（缺登记即红）。 landing 粒度 = 该约定的本仓载体（可为类级：例如各 cookbook 篇 → docs/guides/plugin-authoring.md + docs/AGENTS.md；技能形式约定 → .agents/skills/ + dev-skill-format 门禁）。",
+  "_note": "对齐台账（机读正本）：vendor/dsh（钉 @ 3c8592f5417a5cb74e52832ac656260f3a3b58ee（0.3.0-rc.2 轮））的 development-harness 源面逐项结论。门禁 align-ledger 强制三件事：① 每条 source 在 vendor/dsh 里真实存在（换 pin 后文件移位/删除即红——这就是重审触发器）；② verdict=adopted/adapted 的每处 landing 在仓内真实存在；③ verdict=na 必须给 reason。人读视图 = docs/reference/discipline-matrix.md 源 1–9。 覆盖规则：结构面逐条登记——vendor 每个 AGENTS.md（不含 snapshots/session 夹具与 node_modules 第三方依赖文件——fresh clone 的 submodule 无依赖树，登记它 = 机器态依赖）、每个开发技能 SKILL.md、顶层 docs/*.md 与 docs/cookbook/*.md（非 .zh.md 副本）、以及根文件（package.json/.editorconfig/.gitattributes/lefthook.yml/vendor/README.md/snapshots/AGENTS.md/.github/AGENTS.md/packages/README.md/scripts/run-gates.ts/scripts/doc-budgets.manifest.json）；双语 .zh.md 副本按类登记（不携带独立约定，配对机制见 docs/i18n/README.md 一条）。门禁 align-ledger 强制该覆盖（缺登记即红）。 landing 粒度 = 该约定的本仓载体（可为类级：例如各 cookbook 篇 → docs/guides/plugin-authoring.md + docs/AGENTS.md；技能形式约定 → .agents/skills/ + dev-skill-format 门禁）。",
   "_ownsTruncation": "ownsTruncated: true 标记 = 该条 owns 在早期建账时被硬截断在 139–140 字符，末尾常是半截词（如 \"thr\"、\"linkin\"）；完整原文仓内不存在第二份，无法补回。需要该约定的当前措辞时**读 vendor/dsh/<source> 原文**，不要把 owns 字符串当完整依据。（2026-10-19 处置：不放宽字段长度——放宽只保今后，救不回已丢的；改存引用锚点。裁决见 notes/implemented/process/2026-10-19-discipline-map-semantic-drift.md。）",
   "_evidence": "逐条原始行（810 条）在 runtime/smoke-workspace/inventory/{root-packaging,subtree-agents,dev-skills,docs-standards,packages-evidence}.json（gitignored 运行区，可重跑 workflow vendor-inventory-to-files 复现）",
   "sources": [
@@ -423,8 +423,12 @@
       "verdict": "na",
       "reason": "本仓完全没有 Claude Code 参与开发，不建 .claude/ 目录与根目录 CLAUDE.md（由 secrets-untracked 与 pre-commit 写边界守卫禁入）；开发技能唯一正本在 .agents/skills/。",
       "liveness": [
-        { "absent": ".claude" },
-        { "absent": "CLAUDE.md" }
+        {
+          "absent": ".claude"
+        },
+        {
+          "absent": "CLAUDE.md"
+        }
       ]
     },
     {
@@ -721,13 +725,6 @@
       ]
     },
     {
-      "source": "docs/event-producer-consumer.md",
-      "owns": "vendor 运行时/子系统/生成目录参考",
-      "verdict": "na",
-      "reason": "本仓不定义事件类型（消费 base 事件）",
-      "reReviewOn": "本仓开始定义（而非仅消费）事件类型时重估"
-    },
-    {
       "source": "docs/experimental-persistence-catalog.md",
       "owns": "生成物：experimental 包的 PluginRecordMap 记录目录（ignorable/log-only 记录，落在已知事件集与持久化 schema 指纹之外）",
       "verdict": "na",
@@ -743,13 +740,6 @@
       ]
     },
     {
-      "source": "docs/graph-atlas.md",
-      "owns": "vendor 运行时/子系统/生成目录参考",
-      "verdict": "na",
-      "reason": "本仓无生成的关系索引面",
-      "reReviewOn": "本仓出现生成的关系索引/图谱面时重估"
-    },
-    {
       "source": "docs/i18n/README.md",
       "owns": "范围内的每份文档同时以英文与简体中文维护，因为读者含公司内外的人与 agent",
       "verdict": "na",
@@ -759,13 +749,6 @@
           "absent": "docs/i18n"
         }
       ]
-    },
-    {
-      "source": "docs/module-graph.md",
-      "owns": "vendor 运行时/子系统/生成目录参考",
-      "verdict": "na",
-      "reason": "本仓无入库生成物（模块关系图属 from-source 生成目录面）；生成态缺席与引入条件登记在 discipline-map 源 7",
-      "reReviewOn": "本仓出现入库生成物（模块关系图/依赖图生成器）时重估"
     },
     {
       "source": "docs/persistence-catalog.md",
@@ -972,12 +955,15 @@
     },
     {
       "source": "docs/upgrade-guide/v0.2.2-rc.3",
-      "owns": "上游 0.2.2-rc.3 升级指南（deepseek-refusal-code：DeepSeek 400 内容拒答映射为 CONTENT_REFUSED）",
+      "owns": "上游 0.2.2-rc.3 升级指南（deepseek-request-auth：DeepSeek web 凭据改走 ctx.deepseekAuth 候选源；deepseek-refusal-code：DeepSeek 400 内容拒答映射为 CONTENT_REFUSED）",
       "verdict": "adapted",
       "landing": [
+        "packages/deep-research-pack/src/fetch-fallback/index.ts",
         "packages/deep-research-pack/src/lib/events/stream-failure.ts",
-        "tests/run/shared/stream-failure.spec.ts"
-      ]
+        "tests/run/shared/stream-failure.spec.ts",
+        "notes/implemented/process/2026-12-15-vendor-pin-bump-030rc2.md"
+      ],
+      "note": "0.3.0 才把 deepseek-request-auth 指南补进 v0.2.2-rc.3 目录；本轮同步把 fetch-fallback 的 auth.sources 迁到 DeepSeekAuthCandidate（endpoint + configured/resolve 头）"
     },
     {
       "source": "docs/upgrade-guide/v0.2.2-rc.4",
@@ -1261,6 +1247,107 @@
           "absent": "website"
         }
       ]
+    },
+    {
+      "source": "docs/upgrade-guide/v0.2.2-rc.2",
+      "owns": "上游 0.2.2-rc.2 升级指南（shared-search-filter / package-export-cleanup / client-module-metadata / session-status-package 等）；本包命中 rankByName 与 searchMode",
+      "verdict": "adapted",
+      "landing": [
+        "packages/deep-research-pack/src/client/start-and-chrome/research-commands.ts",
+        "tests/cockpit/shared/research-bugs-657-679.spec.ts",
+        "notes/implemented/process/2026-12-15-vendor-pin-bump-030rc2.md"
+      ],
+      "note": "上轮 pin 已消费大部分条目；本轮补做 shared-search-filter 到 TextSearchIndex，并登记缺失的版本目录"
+    },
+    {
+      "source": "docs/upgrade-guide/v0.2.2-rc.5",
+      "owns": "上游 0.2.2-rc.5 升级指南（sessionQuery.inspectSession 移除 / system-prompt integrations / office 单技能等）",
+      "verdict": "adapted",
+      "landing": [
+        "packages/deep-research-pack/cordis.patch.yml",
+        "packages/deep-research-pack/src/index.ts",
+        "notes/implemented/process/2026-12-15-vendor-pin-bump-030rc2.md"
+      ],
+      "note": "上一轮 pin 已按这些要点消费（隐藏 skill-office、冷会话走 observeSession + 原始日志回退）；本轮复查仅补登记"
+    },
+    {
+      "source": "docs/upgrade-guide/v0.2.3-alpha.1",
+      "owns": "上游 0.2.3-alpha.1 升级指南（Node.js 24.22.3 或 26.13.1 要求）",
+      "verdict": "adapted",
+      "landing": [
+        "package.json",
+        "packages/deep-research-pack/package.json",
+        "notes/implemented/process/2026-12-15-vendor-pin-bump-030rc2.md"
+      ]
+    },
+    {
+      "source": "docs/upgrade-guide/v0.2.3-alpha.2",
+      "owns": "上游 0.2.3-alpha.2 升级指南（client-packages-dynamic-plugins / general-settings-group-slots / react-19-client-runtime / apply-patch-default-on / tool-registry-roots 等）",
+      "verdict": "adapted",
+      "landing": [
+        "packages/deep-research-pack/package.json",
+        "packages/deep-research-pack/src/client/start-and-chrome/preset-surface.ts",
+        "packages/deep-research-pack/src/client/sidebar/research-sidebar-wiring.ts",
+        "vitest.config.ts",
+        "notes/implemented/process/2026-12-15-vendor-pin-bump-030rc2.md"
+      ]
+    },
+    {
+      "source": "docs/upgrade-guide/v0.2.3-alpha.3",
+      "owns": "上游 0.2.3-alpha.3 升级指南（session-data-package / session-store-package / session-construction-data / session-empty-seed 等）",
+      "verdict": "adapted",
+      "landing": [
+        "packages/deep-research-pack/src/index.ts",
+        "tests/pack/detached-session-helpers.ts",
+        "tests/pack/dsh-host-bench-helpers.ts",
+        "notes/implemented/process/2026-12-15-vendor-pin-bump-030rc2.md"
+      ]
+    },
+    {
+      "source": "docs/upgrade-guide/v0.2.3-alpha.4",
+      "owns": "上游 0.2.3-alpha.4 升级指南（session-state-map / session-data-service-binding / projection-cache-cached-snapshot-options / pi-ai-1-9-model-catalog 等）",
+      "verdict": "adapted",
+      "landing": [
+        "packages/deep-research-pack/src/index.ts",
+        "tests/pack/contract/host-session-titles.spec.ts",
+        "pnpm-workspace.yaml",
+        "notes/implemented/process/2026-12-15-vendor-pin-bump-030rc2.md"
+      ]
+    },
+    {
+      "source": "docs/upgrade-guide/v0.3.0-alpha.1",
+      "owns": "上游 0.3.0-alpha.1 升级指南（client-ui-rewind 移除）",
+      "verdict": "na",
+      "reason": "本仓驾驶舱只注册自持页签/工具卡槽，未使用 @deepseek-ai/dsh-client-ui-rewind",
+      "reReviewOn": "本仓客户端引入消息回退/rewind UI 时重估"
+    },
+    {
+      "source": "docs/upgrade-guide/v0.3.0-rc.1",
+      "owns": "上游 0.3.0-rc.1 升级指南（Computer Use bundle 退役，改为内建插件设置）",
+      "verdict": "na",
+      "reason": "本仓无 computer-use 工具面或 CUA 驾驶舱面",
+      "reReviewOn": "本仓角色挂 computer-use 工具或客户端接入 CUA 面时重估"
+    },
+    {
+      "source": "docs/upgrade-guide/v0.3.0-rc.2",
+      "owns": "上游 0.3.0-rc.2 升级指南（clean 时移除旧 CUA 构建产物）",
+      "verdict": "na",
+      "reason": "本仓零 CUA 依赖与构建产物",
+      "reReviewOn": "本仓引入 CUA 构建/打包面时重估"
+    },
+    {
+      "source": ".agents/skills/dsh-public-content-check/SKILL.md",
+      "owns": "技能：公开内容准确性/披露检查（用户数据、非公开信息、声明与承诺）",
+      "verdict": "na",
+      "reason": "本仓当前为本地 tarball 交付 + 最小开源治理，未建立公开内容披露审核流程；公开文案由 readme-bilingual/install-copies 等门禁守形而非守披露",
+      "reReviewOn": "本仓对外发布 npm 包/插件市场条目或需撰写公开 PR 时重估"
+    },
+    {
+      "source": "docs/cookbook/contributing-system-messages.md",
+      "owns": "cookbook：以 systemPrompt.section 注册具名系统指令的写法",
+      "verdict": "na",
+      "reason": "本仓模型面语境走 systemPrompt.context/variable（预设角色与手册注入），未注册 systemPrompt.section 具名指令",
+      "reReviewOn": "本仓开始以 systemPrompt.section 注册或更新具名指令时重估"
     }
   ]
 }

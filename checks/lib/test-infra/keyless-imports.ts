@@ -13,7 +13,10 @@ import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 
 const FORBIDDEN_MODULES = new Set(['child_process', 'http', 'https', 'net', 'dgram'])
-const FORBIDDEN_CALLS = new Set(['spawn', 'spawnSync', 'execSync', 'execFile', 'execFileSync', 'fork', 'fetch'])
+// 0.3.0：vendor SessionData 原生有 `fork()` 方法与本地 `fork(state)` 函数；调用名扫描会把它们误判成
+// child_process.fork。child_process 模块本身仍被 FORBIDDEN_MODULES 硬禁（import 级），真 fork 逃不出去，
+// 故不再按调用名拦 `fork`。
+const FORBIDDEN_CALLS = new Set(['spawn', 'spawnSync', 'execSync', 'execFile', 'execFileSync', 'fetch'])
 const FORBIDDEN_DIRECT_CALLS = new Set(['exec'])
 
 /** 可执行 import 的种类（静态 / 动态 `import()` / `require()`）。 */

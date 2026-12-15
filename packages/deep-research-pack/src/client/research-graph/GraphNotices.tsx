@@ -4,7 +4,7 @@
 // 数据由父级算好（planIssues / attention），本件只管排序、截断与点击定位。
 import type { ReactNode } from 'react'
 import type { PlanIssue } from '../../lib/plan/plan-index.ts'
-import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
+import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { AttentionItem } from '../../lib/plan/plan-graph.ts'
 import { ATTENTION_ROW_STYLE, MUTED_STYLE } from './styles.ts'
 import { severityIcon } from './format.ts'

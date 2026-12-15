@@ -3,8 +3,8 @@
  * 在对话流里以 DSH 原生 DisclosureRow + StateDot 显示一句人话，不暴露原始工具参数。
  */
 import { useState, type ReactNode } from 'react'
-import { DisclosureRow, StateDot, type StateDotState } from '@deepseek-ai/dsh-client-ui-primitives'
-import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
+import { DisclosureRow, StateDot, type StateDotState } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { ToolCallViewProps } from '@deepseek-ai/dsh-client-ui-tool/client'
 import { cardStateOf, parseArgsObject, stringFieldOfArgsRaw } from '../../lib/events/tool-card.ts'
 import { foldLibrary, parseMethodHeading } from '../../lib/method-library/library-fold.ts'

@@ -7,7 +7,7 @@ import type { SessionListState, SessionProjectionSnapshot, SessionSummary } from
 import type { ToolResultNode } from '@deepseek-ai/dsh-client-ui-chat/client'
 import type { InputActions } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type { SidebarRightTabActions, SidebarRightTabInfo, UseSidebarRightTabInfo } from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
-import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
+import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { zh } from '../../../packages/deep-research-pack/src/client/locales.ts'
 import type { ResearchFinalTabProps } from '../../../packages/deep-research-pack/src/client/research-final/ResearchFinalTab.tsx'
 import type { RunSource } from '../../../packages/deep-research-pack/src/lib/run/run-context.ts'

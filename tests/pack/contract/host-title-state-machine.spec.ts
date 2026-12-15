@@ -20,6 +20,7 @@ import { restoreReleasedV4Artifact } from '../../../vendor/dsh/packages/session/
 import { turnOutlineProjectionDefinition } from '../../../vendor/dsh/packages/session/session-turn-outline/src/projection.ts'
 import { createDshHostBench, createUserMessage } from '../dsh-host-bench-helpers.ts'
 import { appendFallbackSessionTitle } from '../../../packages/deep-research-pack/src/host/dsh-seam.ts'
+import { createDetachedSession } from '../detached-session-helpers.ts'
 import { buildProjectionSafeEvents } from '../../../packages/deep-research-pack/src/session-log-fallback.ts'
 import { applyMethodLibraryOperationEvent, initialMethodLibraryOperationState } from '../../../packages/deep-research-pack/src/lib/method-library/method-library-commands.ts'
 
@@ -59,7 +60,7 @@ test('M3 ④ Host 标题状态机：真实 SessionStore + SessionTitleService �
             : kind === 'methodPure' || kind === 'methodUpgraded'
               ? { cwd: '/tmp/ws', agentPreset: 'method-editor' }
               : { cwd: '/tmp/ws', agentPreset: 'lead' }
-          const session = bench.sessions.create(sid, { meta })
+          const session = await bench.createSession(sid, { meta })
 
           if (kind === 'methodPure' || kind === 'methodUpgraded') {
             bench.renameTitle(session, '方法编辑')
@@ -240,7 +241,7 @@ test('BUG-790 BUG-800：fallback title 与合成 turn 事件满足 V4 合同且�
   })
 
   // BUG-790：活会话 fallback title 必须引用真实 earlier human user/message。
-  const live = Session.create(SessionId('s-v4-live'), [], { ...header, id: SessionId('s-v4-live') })
+  const live = createDetachedSession('s-v4-live', [], { ...header, id: SessionId('s-v4-live') })
   live.append('user/message', userMessage, { surfaceOp: 'append' })
   const appended = appendFallbackSessionTitle(live, 'AI Compute Supply Chain')
   assert.equal(appended, true, '有 user/message 时 fallback 标题应写入合法事件')
@@ -274,7 +275,7 @@ test('BUG-790 BUG-800：fallback title 与合成 turn 事件满足 V4 合同且�
   })
 
   // 合成事件逐条 append 到真实 Session → V4 全量关系恢复（标题的 messageSeqs 仍指向 seq 0）。
-  const restored = Session.create(SessionId('s-v4-cold'), [], { ...header, id: SessionId('s-v4-cold') })
+  const restored = createDetachedSession('s-v4-cold', [], { ...header, id: SessionId('s-v4-cold') })
   restored.append('user/message', userMessage, { surfaceOp: 'append' })
   restored.append('turn/start', { turn: 1 })
   restored.append('turn/end', { turn: 1, reason: { kind: 'completed' } })
@@ -323,6 +324,6 @@ test('BUG-790 BUG-800：fallback title 与合成 turn 事件满足 V4 合同且�
   assert.deepEqual((broken.at(-1)?.data as { reason?: unknown } | undefined)?.reason, { kind: 'interrupted' }, '中断 reason 保义')
 
   // 负控：无 user/message 时不应写非法 fallback 标题（调用方回退 sessionTitle.rename）。
-  const empty = Session.create(SessionId('s-v4-empty'), [], { ...header, id: SessionId('s-v4-empty') })
+  const empty = createDetachedSession('s-v4-empty', [], { ...header, id: SessionId('s-v4-empty') })
   assert.equal(appendFallbackSessionTitle(empty, 'No User Message'), false)
 })

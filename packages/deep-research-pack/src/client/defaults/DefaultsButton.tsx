@@ -7,8 +7,8 @@
  *   3. 已设显式 3 轴默认 → 显示直读摘要 `开题默认：<前2项>[ +N]`；异常/冲突 → `开题默认需检查`。
  */
 import type { ReactNode } from 'react'
-import { Tooltip } from '@deepseek-ai/dsh-client-ui-primitives'
-import type { HostObservable, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+import { Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import type { HostObservable, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { ResearchSessionsSnapshotLike } from '../../lib/events/research-projection.ts'
 import { defaultsButtonState, type DefaultsValue } from '../../lib/workspace/research-defaults.ts'

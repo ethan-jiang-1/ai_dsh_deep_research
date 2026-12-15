@@ -36,7 +36,7 @@ Lead 通过 `subagent({ name, description, prompt, agent_preset })` 派生 `scou
 | `research-wave` | 同上 + workflow engine/tool（4/8 caps、无后台） | 同质 wave executor；child 继承此薄组合 |
 
 它们**不计入** `presets/` 角色清单，也不进 run 生命周期的角色 owner 表；路由矩阵住
-`team-assembly`：多轮协作队友走具名 `subagent(agent_preset=scout|analyst|critic)`，单点执行用 `research-worker`，同质 wave 用 `research-wave`。Lead 只挂 `presets/lead/skills` 且不挂 `tool-web`；角色 skill 目录留在各自 preset 与 worker profile 中，由对应角色会话直接用 `skill` 工具原生加载；HITL 仍仅由 Lead 发起。
+`team-assembly`：多轮协作队友走具名 `subagent(agent_preset=scout|analyst|critic)`，单点执行用 `research-worker`，同质 wave 用 `research-wave`。Lead 只挂 `presets/lead/skills` 且不挂 `tool-web`；角色 skill 目录留在各自 preset 与 worker profile 中，由对应角色会话直接用 `skill` 工具原生加载（`tool-skill` 的 `excludedSkills` 排除 0.3.0 上游全局技能 `official-plugins` / `personalized-pages`）；HITL 仍仅由 Lead 发起。
 
 ## 1. persona 要素（每角色 prefix 必含）
 

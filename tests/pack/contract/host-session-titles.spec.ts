@@ -150,27 +150,40 @@ test('BUG-514 host-session-titles ①：冷缓存缺失时用 coldSnapshot 恢�
           source: 'prepared',
           header: entry.meta,
           inheritedEventCount: SessionLogOffset(entry.inheritedEventCount),
-          events: entry.events,
+          data: stubAs<Awaited<ReturnType<Context['sessionQuery']['observeSession']>>['data']>({ readEvents: async () => entry.events }),
           cursor: SessionSeq(entry.events.length - 1),
           [Symbol.dispose]() { disposedIds.push(id) },
         })
       },
     }))
-    ctx.provide('sessionProjectionCache', stubAs<Context['sessionProjectionCache']>({
-      cachedSnapshot: header => cacheStore.get(header.id),
-      coldSnapshot: (meta, _inherited, events) => {
-        coldCalls.push(meta.id)
+    ctx.provide('sessionProjections', stubAs<Context['sessionProjections']>({
+      getProjectionsFromCache: header => cacheStore.get(header.id),
+      getProjections: (subject: { readonly header?: { readonly id?: string } }) => {
+        const id = String(subject.header?.id)
+        coldCalls.push(id)
+        const entry = inspectedById[id]
+        assert.ok(entry !== undefined)
+        const events = entry.events
         const hasTurn = events.some(e => e.type === 'turn/start')
         const titleEv = events.findLast((e): e is Extract<(typeof events)[number], { type: 'session/title' }> => e.type === 'session/title')
         const snap: ProjectionSnapshot = {
           asOfSeq: SessionSeq(events.length),
+          meta: {},
           values: {
-            sessionListMetadata: { blank: !hasTurn, lastPromptAt: hasTurn ? meta.createdAt + 10 : null },
+            sessionListMetadata: { blank: !hasTurn, lastPromptAt: hasTurn ? (entry.meta.createdAt + 10) : null },
             ...(titleEv?.data?.title !== undefined ? { title: titleEv.data.title } : {}),
           },
         }
-        cacheStore.set(meta.id, snap)
+        cacheStore.set(id, snap)
         return snap
+      },
+      register: async () => ({ stateOf: () => ({}), readerFor: () => () => ({}), dispose: async () => {} }),
+    }))
+    ctx.provide('sessionData', stubAs<Context['sessionData']>({
+      open: async (id: unknown) => {
+        const entry = inspectedById[String(id)]
+        assert.ok(entry !== undefined)
+        return { header: entry.meta } as never
       },
     }))
     ctx.provide('sessionController', stubAs<Context['sessionController']>({
@@ -180,6 +193,7 @@ test('BUG-514 host-session-titles ①：冷缓存缺失时用 coldSnapshot 恢�
         const seq = SessionSeq((prev?.asOfSeq ?? 0) + 1)
         const nextSnap: ProjectionSnapshot = {
           asOfSeq: seq,
+          meta: {},
           values: { ...prev?.values, title },
         }
         cacheStore.set(sessionId, nextSnap)
@@ -197,7 +211,7 @@ test('BUG-514 host-session-titles ①：冷缓存缺失时用 coldSnapshot 恢�
     await flushAsync()
 
     assert.deepEqual(coldCalls, ['s-cached-miss-titled', 's-blank-shell', 's-untitled-turn'])
-    assert.deepEqual(disposedIds, ['s-cached-miss-titled', 's-blank-shell', 's-untitled-turn'], '每次 observeSession 租约必须经 Symbol.dispose 释放')
+    assert.deepEqual(disposedIds, ['s-untitled-turn'], '只有需要补标题的会话才经 observeSession 取事件；租约必须经 Symbol.dispose 释放')
     assert.deepEqual(renamed, [{ sessionId: 's-untitled-turn', title: '团队任务启动指令' }])
     assert.equal(cacheStore.get('s-blank-shell')?.values?.sessionListMetadata?.blank, true)
     assert.equal(cacheStore.get('s-cached-miss-titled')?.values?.title, 'E2E 审查缺省')
@@ -293,28 +307,20 @@ test('BUG-514 host-session-titles ③：sessionQuery.observeSession 报历史 v4
     ].join('\n') + '\n', 'utf8'))
     writeFileSync(join(sessDir, 'session.v4.jsonl.zstd'), Buffer.concat([frame1, frame2]))
 
-    const cacheStore = new Map<string, ProjectionSnapshot>()
-    const addedEvents: Array<{ sessionId: string }> = []
+    const addedEvents: SessionSummary[] = []
     ctx.on('api-session/added', summary => addedEvents.push(summary))
     ctx.provide('sessionQuery', stubAs<Context['sessionQuery']>({
       listSessions: async () => [{ header, live: false, persisted: true, formatStatus: 'current' }],
       observeSession: async () => { throw new Error('SESSION_QUERY_CORRUPT_SESSION') },
     }))
-    ctx.provide('sessionProjectionCache', stubAs<Context['sessionProjectionCache']>({
-      cachedSnapshot: meta => cacheStore.get(meta.id),
-      coldSnapshot: (meta, _inherited, events) => {
-        const titleEv = events.findLast((e): e is Extract<(typeof events)[number], { type: 'session/title' }> => e.type === 'session/title')
-        const hasTurn = events.some(e => e.type === 'turn/start')
-        const snap: ProjectionSnapshot = {
-          asOfSeq: SessionSeq(events.length),
-          values: {
-            sessionListMetadata: { blank: !hasTurn, lastPromptAt: hasTurn ? 4003 : null },
-            ...(titleEv ? { title: titleEv.data.title } : {}),
-          },
-        }
-        cacheStore.set(meta.id, snap)
-        return snap
-      },
+    // 0.3.0：冷读面是 sessionProjections.getProjectionsFromCache + sessionData.open；损坏日志两路都抛错 → 走 raw fallback。
+    ctx.provide('sessionProjections', stubAs<Context['sessionProjections']>({
+      getProjectionsFromCache: () => undefined,
+      getProjections: () => { throw new Error('SESSION_DATA_CORRUPT') },
+      register: async () => ({ stateOf: () => ({}), readerFor: () => () => ({}), dispose: async () => {} }),
+    }))
+    ctx.provide('sessionData', stubAs<Context['sessionData']>({
+      open: async () => { throw new Error('SESSION_DATA_CORRUPT') },
     }))
     ctx.provide('sessionController', stubAs<Context['sessionController']>({
       rename: async () => { throw new Error('should not call remote rename on corrupt log') },
@@ -324,8 +330,8 @@ test('BUG-514 host-session-titles ③：sessionQuery.observeSession 报历史 v4
     await fiber.await()
     await flushAsync()
 
-    assert.equal(cacheStore.get('s-corrupt-v4')?.values?.title, '历史 v4 恢复标题')
     assert.deepEqual(addedEvents.map(s => s.sessionId), ['s-corrupt-v4'])
+    assert.equal(addedEvents[0]?.projections?.values?.title, '历史 v4 恢复标题')
   } finally {
     await ctx.fiber.dispose()
     if (prevHome === undefined) delete process.env.DSH_HOME
@@ -358,7 +364,8 @@ test('BUG-514 host-session-titles ④：优先使用 Host dshHomePath，缺 home
       JSON.stringify({ type: 'turn/start', seq: 1, time: 5002 }),
     ].join('\n') + '\n')
 
-    const cacheStore = new Map<string, ProjectionSnapshot>()
+    const addedEvents: SessionSummary[] = []
+    ctx.on('api-session/added', summary => addedEvents.push(summary))
     const hostWarns: string[] = []
     let listCalls = 0
     ctx.logger = stubAs<Context['logger']>({ warn: (m: unknown) => { hostWarns.push(String(m)) }, info: () => {} })
@@ -377,20 +384,13 @@ test('BUG-514 host-session-titles ④：优先使用 Host dshHomePath，缺 home
     let queryFiber = provideQuery()
     await queryFiber.await()
     ctx.provide('dshHomePath', (...segments: string[]) => join(customHome, ...segments))
-    ctx.provide('sessionProjectionCache', stubAs<Context['sessionProjectionCache']>({
-      cachedSnapshot: meta => cacheStore.get(meta.id),
-      coldSnapshot: (meta, _inherited, events) => {
-        const titleEv = events.findLast((e): e is Extract<(typeof events)[number], { type: 'session/title' }> => e.type === 'session/title')
-        const snap: ProjectionSnapshot = {
-          asOfSeq: SessionSeq(events.length),
-          values: {
-            sessionListMetadata: { blank: false, lastPromptAt: 5002 },
-            ...(titleEv ? { title: titleEv.data.title } : {}),
-          },
-        }
-        cacheStore.set(meta.id, snap)
-        return snap
-      },
+    ctx.provide('sessionProjections', stubAs<Context['sessionProjections']>({
+      getProjectionsFromCache: () => undefined,
+      getProjections: () => { throw new Error('SESSION_DATA_CORRUPT') },
+      register: async () => ({ stateOf: () => ({}), readerFor: () => () => ({}), dispose: async () => {} }),
+    }))
+    ctx.provide('sessionData', stubAs<Context['sessionData']>({
+      open: async () => { throw new Error('SESSION_DATA_CORRUPT') },
     }))
     ctx.provide('sessionController', stubAs<Context['sessionController']>({
       rename: async () => { throw new Error('should not rename') },
@@ -401,17 +401,18 @@ test('BUG-514 host-session-titles ④：优先使用 Host dshHomePath，缺 home
     await flushAsync()
 
     assert.equal(listCalls, 1)
-    assert.equal(cacheStore.get('s-custom-home')?.values?.title, 'dshHomePath 隔离恢复')
+    assert.equal(addedEvents.length, 1)
+    assert.equal(addedEvents[0]?.projections?.values?.title, 'dshHomePath 隔离恢复')
     assert.ok(hostWarns.some(w => w.includes('malformed JSONL lines')), '损坏 JSONL 行须产生诊断 warn')
 
     // 重载 sessionQuery 服务时，effect 重挂不得被 stale started 锁死
-    cacheStore.clear()
     await queryFiber.dispose()
     queryFiber = provideQuery()
     await queryFiber.await()
     await flushAsync()
     assert.equal(listCalls, 2)
-    assert.equal(cacheStore.get('s-custom-home')?.values?.title, 'dshHomePath 隔离恢复')
+    assert.equal(addedEvents.length, 2)
+    assert.equal(addedEvents[1]?.projections?.values?.title, 'dshHomePath 隔离恢复')
   } finally {
     await ctx.fiber.dispose()
     if (prevHome === undefined) delete process.env.DSH_HOME
@@ -472,7 +473,7 @@ test('BUG-631 host-session-titles：真实 SessionStore + SessionTitleService �
     await bench.flush()
 
     // 场景1：image-only 首问 + turn/end → 不能同步重入崩溃，异步微任务后应落兜底标题
-    const sImg = bench.sessions.create(SessionId('s-bug631-img'), { meta: { cwd: '/tmp/ws', agentPreset: 'lead' } })
+    const sImg = await bench.createSession('s-bug631-img', { meta: { cwd: '/tmp/ws', agentPreset: 'lead' } })
     sImg.append('user/message', createUserMessage({
       content: [{
         type: 'image',
@@ -487,7 +488,7 @@ test('BUG-631 host-session-titles：真实 SessionStore + SessionTitleService �
     assert.ok(bench.getTitle(sImg)?.title?.startsWith('Deep Research Lead'), `图消息 turn/end 后应完成兜底命名: ${bench.getTitle(sImg)?.title}`)
 
     // 场景2：占位「方法编辑」切换成 research 运行中触发自动 LLM 命名，turn/end 兜底不得中止在途 LLM 请求
-    const sInFlight = bench.sessions.create(SessionId('s-bug631-inflight'), { meta: { cwd: '/tmp/ws', agentPreset: 'method-editor' } })
+    const sInFlight = await bench.createSession('s-bug631-inflight', { meta: { cwd: '/tmp/ws', agentPreset: 'method-editor' } })
     bench.appendCustomEvent(sInFlight, 'agent-preset/selected', { agentPreset: 'lead' })
     bench.appendCustomEvent(sInFlight, 'goal/change', { goal: { objective: '完成「量子计算」调研' } })
     sInFlight.append('user/message', createUserMessage({ content: [{ type: 'text', text: '启动研究' }], source: { kind: 'user' } }), { surfaceOp: 'append' })
@@ -502,7 +503,9 @@ test('BUG-631 host-session-titles：真实 SessionStore + SessionTitleService �
     assert.equal(bench.getTitle(sInFlight)?.title, 'LLM 自动归纳标题', 'LLM 命名完成后应顺利生效（未被 fallback 锁死或中止）')
 
     // 场景3：turn/end 同步关闭/注销会话后，延迟微任务不得对已关闭会话写入标题
-    const sClosed = bench.sessions.prepare(SessionId('s-bug631-closed'), { meta: { cwd: '/tmp/ws', agentPreset: 'lead' } })
+    const closedData = await bench.ctx.sessionData.create(SessionId('s-bug631-closed'), { cwd: '/tmp/ws', agentPreset: 'lead' })
+    const sClosed = bench.sessions.prepare(closedData, { mode: 'create' })
+    await closedData.flush()
     const detachClosed = bench.sessions.enter(sClosed)
     bench.sessions.announce(sClosed)
     sClosed.append('user/message', createUserMessage({
@@ -550,29 +553,38 @@ test('BUG-633 session-log-fallback & reconcileColdSessions：补齐缺失 source
       { header: mockHeader({ id: 's-bad-633', createdAt: 1000, cwd: '/ws', agentPreset: 'lead' }), live: false, persisted: true, formatStatus: 'current' },
       { header: mockHeader({ id: 's-good-633', createdAt: 2000, cwd: '/ws', agentPreset: 'lead' }), live: false, persisted: true, formatStatus: 'current' },
     ]
-    const cacheStore = new Map<string, ProjectionSnapshot>()
+    const addedEvents: SessionSummary[] = []
+    ctx.on('api-session/added', summary => addedEvents.push(summary))
     ctx.logger = stubAs<Context['logger']>({ warn: () => {}, info: () => {} })
     ctx.provide('sessionQuery', stubAs<Context['sessionQuery']>({
       listSessions: async () => records,
       observeSession: async (id) => {
+        if (id === 's-bad-633') throw new Error('session bad 633 unreadable')
         const foundHeader = records.find(r => r.header.id === id)?.header
         return stubAs<Awaited<ReturnType<Context['sessionQuery']['observeSession']>>>({
           source: 'prepared',
           ...(foundHeader === undefined ? {} : { header: foundHeader }),
           inheritedEventCount: SessionLogOffset(0),
-          events: toSessionEvents([{ type: 'turn/start', seq: 0 }]),
+          data: stubAs<Awaited<ReturnType<Context['sessionQuery']['observeSession']>>['data']>({ readEvents: async () => toSessionEvents([{ type: 'turn/start', seq: 0 }]) }),
           cursor: SessionSeq(0),
           [Symbol.dispose]() {},
         })
       },
     }))
-    ctx.provide('sessionProjectionCache', stubAs<Context['sessionProjectionCache']>({
-      cachedSnapshot: m => cacheStore.get(m.id),
-      coldSnapshot: (meta) => {
-        if (meta.id === 's-bad-633') throw new Error('fallback coldSnapshot boom')
-        const snap: ProjectionSnapshot = { asOfSeq: SessionSeq(1), values: { sessionListMetadata: { blank: false, lastPromptAt: 2001 }, title: '好会话' } }
-        cacheStore.set(meta.id, snap)
+    ctx.provide('sessionProjections', stubAs<Context['sessionProjections']>({
+      getProjectionsFromCache: () => undefined,
+      getProjections: (subject: { readonly header?: { readonly id?: string } }) => {
+        if (String(subject.header?.id) === 's-bad-633') throw new Error('fallback coldSnapshot boom')
+        const snap: ProjectionSnapshot = { asOfSeq: SessionSeq(1), meta: {}, values: { sessionListMetadata: { blank: false, lastPromptAt: 2001 }, title: '好会话' } }
         return snap
+      },
+      register: async () => ({ stateOf: () => ({}), readerFor: () => () => ({}), dispose: async () => {} }),
+    }))
+    ctx.provide('sessionData', stubAs<Context['sessionData']>({
+      open: async (id: unknown) => {
+        if (String(id) === 's-bad-633') throw new Error('SESSION_DATA_CORRUPT')
+        const foundHeader = records.find(r => r.header.id === id)?.header
+        return { header: foundHeader } as never
       },
     }))
     ctx.provide('sessionController', stubAs<Context['sessionController']>({
@@ -580,7 +592,8 @@ test('BUG-633 session-log-fallback & reconcileColdSessions：补齐缺失 source
     }))
     await ctx.plugin({ inject: [...inject], apply }).await()
     await flushAsync()
-    assert.equal(cacheStore.get('s-good-633')?.values?.title, '好会话', '第一条 fallback coldSnapshot 抛错不得阻断第二条会话对账')
+    assert.ok(addedEvents.some(e => e.sessionId === 's-good-633' && e.projections?.values?.title === '好会话'),
+      '第一条会话对账失败不得阻断第二条会话对账')
   } finally {
     await ctx.fiber.dispose()
   }
@@ -593,7 +606,6 @@ test('BUG-634 reconcileColdSessions：sessionController.rename 唤醒并广播 l
   const ctx = new Context()
   try {
     const header = mockHeader({ id: 's-bug634', createdAt: 1000, cwd: '/ws/proj', agentPreset: 'lead' })
-    const cacheStore = new Map<string, ProjectionSnapshot>()
     const emitted: Array<{ sessionId: string; agentAvailable: boolean; kind: string | undefined }> = []
     ctx.on('api-session/added', summary => emitted.push({ sessionId: summary.sessionId, agentAvailable: summary.agentAvailable, kind: summary.projections?.kind }))
     let disposed634 = 0
@@ -603,21 +615,23 @@ test('BUG-634 reconcileColdSessions：sessionController.rename 唤醒并广播 l
         source: 'prepared',
         header,
         inheritedEventCount: SessionLogOffset(0),
-        events: toSessionEvents([
-          { type: 'user/message', seq: 0, data: { content: [{ type: 'text', text: '调研目标' }], source: { kind: 'user' } } },
-          { type: 'turn/start', seq: 1 },
-        ]),
+        data: stubAs<Awaited<ReturnType<Context['sessionQuery']['observeSession']>>['data']>({
+          readEvents: async () => toSessionEvents([
+            { type: 'user/message', seq: 0, data: { content: [{ type: 'text', text: '调研目标' }], source: { kind: 'user' } } },
+            { type: 'turn/start', seq: 1 },
+          ]),
+        }),
         cursor: SessionSeq(1),
         [Symbol.dispose]() { disposed634 += 1 },
       }),
     }))
-    ctx.provide('sessionProjectionCache', stubAs<Context['sessionProjectionCache']>({
-      cachedSnapshot: m => cacheStore.get(m.id),
-      coldSnapshot: (meta) => {
-        const snap: ProjectionSnapshot = { asOfSeq: SessionSeq(2), values: { sessionListMetadata: { blank: false, lastPromptAt: 1002 } } }
-        cacheStore.set(meta.id, snap)
-        return snap
-      },
+    ctx.provide('sessionProjections', stubAs<Context['sessionProjections']>({
+      getProjectionsFromCache: () => undefined,
+      getProjections: () => ({ asOfSeq: SessionSeq(2), meta: {}, values: { sessionListMetadata: { blank: false, lastPromptAt: 1002 } } }),
+      register: async () => ({ stateOf: () => ({}), readerFor: () => () => ({}), dispose: async () => {} }),
+    }))
+    ctx.provide('sessionData', stubAs<Context['sessionData']>({
+      open: async () => ({ header }) as never,
     }))
     ctx.provide('sessionController', stubAs<Context['sessionController']>({
       rename: async ({ sessionId, title }) => {

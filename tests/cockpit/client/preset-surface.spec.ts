@@ -14,7 +14,7 @@ import type {
   SettingsDescribeValue,
   SettingsNamespaceView,
 } from '@deepseek-ai/dsh-api-remotes/client'
-import type { SlotMap } from '@deepseek-ai/dsh-client-ui-slots'
+import type { SlotMap } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { SessionId } from '@deepseek-ai/dsh-session/types'
 import type {} from '@deepseek-ai/dsh-client-ui-session/client'
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
@@ -43,7 +43,7 @@ import {
   RESEARCH_NON_LEAD_BADGE_ID,
   SETTINGS_ACTION_SLOT,
   SETTINGS_DEVELOPER_TOOLS_ID,
-  SETTINGS_GENERAL_ITEM_SLOT,
+  SETTINGS_GENERAL_GROUP_DISPLAY_ITEM_SLOT,
   SETTINGS_OPEN_DOCUMENT_ID,
 } from '../../../packages/deep-research-pack/src/client/contract/keys.ts'
 
@@ -279,13 +279,13 @@ test('registerPresetSurface：真 Cordis 事件联动与 HMR 卸载（仅目标 
     children: {
       [RESEARCH_HEADER_PILL_SLOT]: { kind: 'list', scope: 'session' },
       [SETTINGS_ACTION_SLOT]: { kind: 'list', scope: 'root' },
-      [SETTINGS_GENERAL_ITEM_SLOT]: { kind: 'list', scope: 'root' },
+      [SETTINGS_GENERAL_GROUP_DISPLAY_ITEM_SLOT]: { kind: 'list', scope: 'root' },
     },
   }, NullRootOccupant)
   const upstreamOpenDoc = () => 'upstream-open-doc'
   const upstreamDevTools = () => 'upstream-dev-tools'
   slots.register({ name: SETTINGS_ACTION_SLOT, id: SETTINGS_OPEN_DOCUMENT_ID, order: 0 }, upstreamOpenDoc)
-  slots.register({ name: SETTINGS_GENERAL_ITEM_SLOT, id: SETTINGS_DEVELOPER_TOOLS_ID, order: 15 }, upstreamDevTools)
+  slots.register({ name: SETTINGS_GENERAL_GROUP_DISPLAY_ITEM_SLOT, id: SETTINGS_DEVELOPER_TOOLS_ID, order: 15 }, upstreamDevTools)
 
   let selectedDefault: string | undefined = 'standard'
   let revision = 1
@@ -339,7 +339,8 @@ test('registerPresetSurface：真 Cordis 事件联动与 HMR 卸载（仅目标 
   assert.equal(selectedDefault, LEAD_PRESET_ID)
   assert.equal(slots.entries(RESEARCH_HEADER_PILL_SLOT).filter(e => e.options?.id === RESEARCH_NON_LEAD_BADGE_ID).length, 1)
   const actionWinner = slots.entriesOfSlot(SETTINGS_ACTION_SLOT).find(e => e.options?.id === SETTINGS_OPEN_DOCUMENT_ID)
-  const devToolsWinner = slots.entriesOfSlot(SETTINGS_GENERAL_ITEM_SLOT).find(e => e.options?.id === SETTINGS_DEVELOPER_TOOLS_ID)
+  const devToolsWinner = slots.entriesOfSlot(SETTINGS_GENERAL_GROUP_DISPLAY_ITEM_SLOT)
+    .find(e => e.options?.id === SETTINGS_DEVELOPER_TOOLS_ID)
   assert.equal(actionWinner?.options?.priority, -1, 'open-document 必须被 priority: -1 遮蔽')
   assert.equal(invokeSlotComponent(actionWinner?.component), null)
   assert.equal(devToolsWinner?.options?.priority, -1, 'developer-tools 必须被 priority: -1 遮蔽')
@@ -365,7 +366,7 @@ test('registerPresetSurface：真 Cordis 事件联动与 HMR 卸载（仅目标 
   assert.equal((listeners.get('settings/document-updated') ?? new Set()).size, 0)
   assert.equal(slots.entries(RESEARCH_HEADER_PILL_SLOT).length, 0)
   assert.equal(slots.entriesOfSlot(SETTINGS_ACTION_SLOT).find(e => e.options?.id === SETTINGS_OPEN_DOCUMENT_ID)?.component, upstreamOpenDoc, 'dispose 后应自动还原上游 open-document')
-  assert.equal(slots.entriesOfSlot(SETTINGS_GENERAL_ITEM_SLOT).find(e => e.options?.id === SETTINGS_DEVELOPER_TOOLS_ID)?.component, upstreamDevTools, 'dispose 后应自动还原上游 developer-tools')
+  assert.equal(slots.entriesOfSlot(SETTINGS_GENERAL_GROUP_DISPLAY_ITEM_SLOT).find(e => e.options?.id === SETTINGS_DEVELOPER_TOOLS_ID)?.component, upstreamDevTools, 'dispose 后应自动还原上游 developer-tools')
 
   // 中途 dispose 取消保护：挂起的 describe 返回后不应继续写入 update，且 dispose 应正常收敛。
   type DescribeResult = RemoteResult<SettingsDescribeValue>
@@ -448,8 +449,8 @@ test('NonLeadHeaderBadge & resolveNonLeadPreset：lead / 缺省 / 子代理静�
     },
     t: makeTranslator(zh),
   })
-  NonLeadHeaderBadge(spyProps)
-  NonLeadHeaderBadge(spyProps)
+  void NonLeadHeaderBadge(spyProps)
+  void NonLeadHeaderBadge(spyProps)
   assert.equal(observedSlices[0], 'standard')
   assert.equal(Object.is(observedSlices[0], observedSlices[1]), true, 'useSessions selector 应返回稳定原始字符串避免无效重渲染')
   assert.equal(readSessionAgentPreset(undefined), undefined)
@@ -519,20 +520,20 @@ test('V5.5 消费级设置原生 SlotCore 遮蔽（阶段③ 生命周期）：p
     children: {
       [RESEARCH_HEADER_PILL_SLOT]: { kind: 'list', scope: 'session' },
       [SETTINGS_ACTION_SLOT]: { kind: 'list', scope: 'root' },
-      [SETTINGS_GENERAL_ITEM_SLOT]: { kind: 'list', scope: 'root' },
+      [SETTINGS_GENERAL_GROUP_DISPLAY_ITEM_SLOT]: { kind: 'list', scope: 'root' },
       'conversation.input.model.options': { kind: 'list', scope: 'session' },
     },
   }, NullRootOccupant)
   slots.register({ name: SETTINGS_ACTION_SLOT, id: SETTINGS_OPEN_DOCUMENT_ID, order: 10 }, NativeOpenDoc)
-  slots.register({ name: SETTINGS_GENERAL_ITEM_SLOT, id: SETTINGS_DEVELOPER_TOOLS_ID, order: 15 }, NativeDevTools)
-  slots.register({ name: SETTINGS_GENERAL_ITEM_SLOT, id: 'current-version', order: 100 }, NativeVersion)
+  slots.register({ name: SETTINGS_GENERAL_GROUP_DISPLAY_ITEM_SLOT, id: SETTINGS_DEVELOPER_TOOLS_ID, order: 15 }, NativeDevTools)
+  slots.register({ name: SETTINGS_GENERAL_GROUP_DISPLAY_ITEM_SLOT, id: 'current-version', order: 100 }, NativeVersion)
   slots.register({ name: 'conversation.input.model.options', id: 'agent-team', order: 10 }, NativeTeamToggle)
 
   const readSlotById = (slotName: keyof SlotMap, id: string) =>
     slots.entries(slotName).find(e => e.options.id === id)
 
   assert.equal(readSlotById(SETTINGS_ACTION_SLOT, SETTINGS_OPEN_DOCUMENT_ID)?.component, NativeOpenDoc)
-  assert.equal(readSlotById(SETTINGS_GENERAL_ITEM_SLOT, SETTINGS_DEVELOPER_TOOLS_ID)?.component, NativeDevTools)
+  assert.equal(readSlotById(SETTINGS_GENERAL_GROUP_DISPLAY_ITEM_SLOT, SETTINGS_DEVELOPER_TOOLS_ID)?.component, NativeDevTools)
   assert.equal(readSlotById('conversation.input.model.options', 'agent-team')?.component, NativeTeamToggle)
 
   const fiber = ctx.plugin({
@@ -544,9 +545,9 @@ test('V5.5 消费级设置原生 SlotCore 遮蔽（阶段③ 生命周期）：p
   await fiber.await()
 
   const shadowedDoc = readSlotById(SETTINGS_ACTION_SLOT, SETTINGS_OPEN_DOCUMENT_ID)
-  const shadowedDev = readSlotById(SETTINGS_GENERAL_ITEM_SLOT, SETTINGS_DEVELOPER_TOOLS_ID)
+  const shadowedDev = readSlotById(SETTINGS_GENERAL_GROUP_DISPLAY_ITEM_SLOT, SETTINGS_DEVELOPER_TOOLS_ID)
   const shadowedTeam = readSlotById('conversation.input.model.options', 'agent-team')
-  const keptVer = readSlotById(SETTINGS_GENERAL_ITEM_SLOT, 'current-version')
+  const keptVer = readSlotById(SETTINGS_GENERAL_GROUP_DISPLAY_ITEM_SLOT, 'current-version')
   assert.ok(shadowedDoc !== undefined && shadowedDev !== undefined && shadowedTeam !== undefined)
   assert.equal(invokeSlotComponent(shadowedDoc.component), null, 'open-document 必须被 priority -1 空占位遮蔽返回 null')
   assert.equal(invokeSlotComponent(shadowedDev.component), null, 'developer-tools 必须被 priority -1 空占位遮蔽返回 null')
@@ -555,6 +556,6 @@ test('V5.5 消费级设置原生 SlotCore 遮蔽（阶段③ 生命周期）：p
 
   await fiber.dispose()
   assert.equal(readSlotById(SETTINGS_ACTION_SLOT, SETTINGS_OPEN_DOCUMENT_ID)?.component, NativeOpenDoc, 'dispose 后原生 open-document 必须洁净复现')
-  assert.equal(readSlotById(SETTINGS_GENERAL_ITEM_SLOT, SETTINGS_DEVELOPER_TOOLS_ID)?.component, NativeDevTools, 'dispose 后原生 developer-tools 必须洁净复现')
+  assert.equal(readSlotById(SETTINGS_GENERAL_GROUP_DISPLAY_ITEM_SLOT, SETTINGS_DEVELOPER_TOOLS_ID)?.component, NativeDevTools, 'dispose 后原生 developer-tools 必须洁净复现')
   assert.equal(readSlotById('conversation.input.model.options', 'agent-team')?.component, NativeTeamToggle, 'dispose 后原生 agent-team 开关必须洁净复现')
 })

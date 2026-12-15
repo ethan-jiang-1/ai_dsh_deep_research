@@ -87,12 +87,8 @@
   disabled: true
 
 # 开发者设置全家桶净化：设置弹窗收口为「通用设置 + 模型」消费级双栏（保留底层 shortcuts 服务）。
-- id: ui-settings-plugins
-  disabled: true
-
-- id: ui-settings-plugin-inventory
-  disabled: true
-
+# 0.3.0：ui-settings-plugins / ui-settings-plugin-inventory 两个包已删除（Plugins 页并入 settings.section），
+# 对应禁用行随 pin 升级移除，避免 Loader 对不存在行 id 的 patch 落空警告。
 - id: ui-settings-shell
   disabled: true
 

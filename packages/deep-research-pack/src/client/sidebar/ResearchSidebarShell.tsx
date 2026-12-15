@@ -12,11 +12,11 @@ import {
   FishLogo, focusWithoutRing, IconAppsAddOutlineRegular, IconPanelLeftOutlineRegular,
   IconSparkleMedium, IconSparkleRegular, isBehindModal, isDarwinDesktop, Menu,
   ShortcutKeys, Tooltip, useModalLayer,
-} from '@deepseek-ai/dsh-client-ui-primitives'
+} from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type {
   FactoryComponentPropsOf, HostObservable, InjectFace, PropsLocale,
   PropsRenderFactories, PropsRenderSlots, PropsRuntime,
-} from '@deepseek-ai/dsh-client-ui-slots'
+} from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { ShortcutCatalogEntry } from '@deepseek-ai/dsh-client-shortcuts/client'
 import type { MainPanelId } from '@deepseek-ai/dsh-client-ui-layout/client'
 import type { SidebarPanelActionEntry, SidebarPanelMetadata } from '@deepseek-ai/dsh-client-ui-sidebar/client'
@@ -26,9 +26,11 @@ import {
   RESEARCH_BRAND_NAME_SLOT,
   RESEARCH_HUB_PANEL_ID,
   RESEARCH_HUB_PANEL_SLOT,
+  RESEARCH_HUB_PANEL_TRAILING_SLOT,
   RESEARCH_SIDEBAR_FOOTER_ACTION_SLOT,
   RESEARCH_SIDEBAR_PANEL_ACTIONS_SLOT,
   RESEARCH_SIDEBAR_PANEL_ICON_SLOT,
+  RESEARCH_SIDEBAR_PANEL_TRAILING_SLOT,
   RESEARCH_SIDEBAR_SESSION_ACTION_SLOT,
   RESEARCH_SIDEBAR_SETTINGS_SLOT,
   RESEARCH_SIDEBAR_TOGGLE_BADGE_SLOT,
@@ -55,6 +57,11 @@ export interface ResearchSidebarShellInjected {
 /** 复用 `sidebar.panel.icon` 工厂槽按需渲染已注册的全局面板图标（对齐 DSH 0.2.2 PanelIcon）。 */
 export function ResearchSidebarPanelIcon({ id, size, active, renderSlot }: FactoryComponentPropsOf<'sidebar.panel.icon'>): ReactNode {
   return renderSlot(RESEARCH_HUB_PANEL_SLOT, { size, active }, { only: id })
+}
+
+/** 复用 `sidebar.panel.trailing` 工厂槽按需渲染面板行尾随内容（对齐 DSH 0.3.0 PanelTrailing）。 */
+export function ResearchSidebarPanelTrailing({ id, wide, active, renderSlot }: FactoryComponentPropsOf<'sidebar.panel.trailing'>): ReactNode {
+  return renderSlot(RESEARCH_HUB_PANEL_TRAILING_SLOT, { wide, active }, { only: id })
 }
 
 export type ResearchSidebarShellProps =
@@ -111,6 +118,7 @@ function PanelRow({
           {renderFactorySlot?.(RESEARCH_SIDEBAR_PANEL_ICON_SLOT, { id, size: wide ? 16 : 18, active }) ?? null}
         </span>
         {wide && <span className={cx(css.panelTitle, css.wide)}>{label}</span>}
+        {renderFactorySlot?.(RESEARCH_SIDEBAR_PANEL_TRAILING_SLOT, { id, wide, active }) ?? null}
       </button>
     </Tooltip>
   )

@@ -81,7 +81,8 @@ test('BUG-686：全部 CI 工作流 setup-node 的 node-version 必须满足根 
   }
   const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as RootPackageManifest
   const nodeRange = pkg.engines?.node ?? ''
-  const minMajor = Number(/>=(\d+)/.exec(nodeRange)?.[1] ?? '0')
+  // engines.node 现在是 `^24.22.3 || >=26.13.1`：取各分支声明的最低主版本，别只抓最后一个 `>=`。
+  const minMajor = Math.min(...[...nodeRange.matchAll(/(?:\^|>=|>)\s*(\d+)/g)].map(m => Number(m[1])))
   assert.ok(minMajor >= 24, `根 package.json engines.node 必须声明 >=24.x，实际：${pkg.engines?.node}`)
   const workflowsDir = join(ROOT, '.github', 'workflows')
   const files = readdirSync(workflowsDir).filter(f => f.endsWith('.yml')).sort()

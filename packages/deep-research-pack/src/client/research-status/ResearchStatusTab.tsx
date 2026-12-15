@@ -4,8 +4,8 @@
  */
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
-import { Button, IconWarningOutlineRegular, SegmentedControl, StateDot, Tag, TextShimmer, type TagTone } from '@deepseek-ai/dsh-client-ui-primitives'
+import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
+import { Button, IconWarningOutlineRegular, SegmentedControl, StateDot, Tag, TextShimmer, type TagTone } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { deriveSteps } from '../../lib/run/run-fold.ts'
 import { assertNever } from '../../lib/run/artifact-read.ts'
 import { foldHitlPending, type HitlState } from '../../lib/events/hitl-fold.ts'

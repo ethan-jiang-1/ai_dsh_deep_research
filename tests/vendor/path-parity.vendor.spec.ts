@@ -1,6 +1,6 @@
 // path-parity.vendor.spec.ts — DSH fs-local 物理路径差分 + tool-fs 写工具集守卫（Issue 3 / A1）。
 //
-// 真源：vendor/dsh/packages/fs/fs-local/src/fsio.ts（expandHomePrefix / resolveLocalTarget）与
+// 真源：vendor/dsh/packages/fs/fs-local/src/fsio.ts（expandHomePrefix / localFileOperation）与
 // vendor/dsh/packages/fs/tool-fs/src/index.ts。pack 侧对应：guards/policy.ts（expandGuardHome /
 // normalizeGuardPath）与 journal-wire.ts#WRITE_TOOLS。用 18 组 symlink / ../ / ~ / cwd / 缺失路径
 // 对账物理 targetKey，防止两边路径语义悄悄漂移；并断言 tool-fs 写工具集 ⊆ WRITE_TOOLS。
@@ -11,7 +11,7 @@ import { homedir, tmpdir } from 'node:os'
 import { isAbsolute, join, posix, resolve } from 'node:path'
 import { Context } from '../../vendor/dsh/vendor/cordis/src/index.ts'
 import * as toolFs from '../../vendor/dsh/packages/fs/tool-fs/src/index.ts'
-import { expandHomePrefix, resolveLocalTarget } from '../../vendor/dsh/packages/fs/fs-local/src/fsio.ts'
+import { expandHomePrefix, localFileOperation } from '../../vendor/dsh/packages/fs/fs-local/src/fsio.ts'
 import { expandGuardHome, normalizeGuardPath } from '../../packages/deep-research-pack/src/guards/policy.ts'
 import { WRITE_TOOLS } from '../../packages/deep-research-pack/src/lib/events/journal-wire.ts'
 
@@ -71,13 +71,13 @@ test('18 组 symlink / ../ / cwd / 缺失路径：pack normalizeGuardPath 与 ve
     ]
     assert.equal(cases.length, 18)
     for (const { raw, cwd } of cases) {
-      const vendor = await resolveLocalTarget(cwd, raw)
+      const vendor = await localFileOperation({ op: 'resolve', path: raw, cwd })
       const normalized = normalizeGuardPath(raw, cwd)
       assert.ok(normalized !== null, `normalizeGuardPath 不应拒绝合法路径：${raw}`)
       const packAbs = isAbsolute(normalized)
         ? normalized
         : resolve(realpathSync(cwd), normalized)
-      const vendorKey = String(vendor.targetKey).replaceAll('\\', '/')
+      const vendorKey = vendor.real.replaceAll('\\', '/')
       assert.equal(posix.normalize(packAbs.replaceAll('\\', '/')), vendorKey, `物理路径差分：cwd=${cwd} raw=${raw}`)
     }
   } finally {

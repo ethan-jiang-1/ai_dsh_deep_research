@@ -10,8 +10,8 @@
 |---|---|
 | 包名 | `dsh-deep-research-pack` |
 | 版本 | `0.4.18` |
-| DSH 兼容范围（`engines.dsh`） | `>=0.2.2-rc.5 <=0.2.2` |
-| Node 范围（`engines.node`） | `>=24.9.0` |
+| DSH 兼容范围（`engines.dsh`） | `>=0.3.0-rc.2 <0.4.0-0` |
+| Node 范围（`engines.node`） | `^24.22.3 \\|\\| >=26.13.1` |
 | Client 平台 | `web` |
 | 只读诊断 CLI（`bin`） | `dsh-deep-research-doctor` → `packages/deep-research-pack/scripts/doctor.mjs` |
 
@@ -63,7 +63,7 @@
 
 | 操作 | 行 ID |
 |---|---|
-| 替换 / 关闭（`- id:`） | `ui-trajectory`、`ui-sidebar-terminal`、`ui-schedule`、`entry-customization`、`ui-plugin-manager`、`ui-sidebar`、`ui-agent-preset`、`ui-brand-official`、`ui-goal`、`ui-settings-web-search`、`ui-permission`、`ui-skill`、`ui-plan`、`ui-cordis`、`ui-jobs`、`ui-workflow-run`、`session-log-download`、`command-feedback`、`ui-message-feedback`、`ui-open-in-app`、`ui-settings-plugins`、`ui-settings-plugin-inventory`、`ui-settings-shell`、`ui-settings-agent-loop`、`ui-settings-subagent`、`ui-shortcuts`、`ui-settings-session-log`、`skill-office`、`fs-observation-policy`、`ui-chat`、`locale`、`agent-preset-registry`、`session-query-sqlite`、`llm-deepseek`、`web`、`permission` |
+| 替换 / 关闭（`- id:`） | `ui-trajectory`、`ui-sidebar-terminal`、`ui-schedule`、`entry-customization`、`ui-plugin-manager`、`ui-sidebar`、`ui-agent-preset`、`ui-brand-official`、`ui-goal`、`ui-settings-web-search`、`ui-permission`、`ui-skill`、`ui-plan`、`ui-cordis`、`ui-jobs`、`ui-workflow-run`、`session-log-download`、`command-feedback`、`ui-message-feedback`、`ui-open-in-app`、`ui-settings-shell`、`ui-settings-agent-loop`、`ui-settings-subagent`、`ui-shortcuts`、`ui-settings-session-log`、`skill-office`、`fs-observation-policy`、`ui-chat`、`locale`、`agent-preset-registry`、`session-query-sqlite`、`llm-deepseek`、`web`、`permission` |
 | 新增（`- insert:`） | `research-fetch-fallback`、`tool-present`、`research-content`、`research-defaults`、`research-client`、`research-startup`、`research-guards` |
 
 ## 角色预设与 Worker Profiles
@@ -143,6 +143,7 @@
 | `RESEARCH_DIRECTORY_BROWSE_ID` | `'deep-research-directory-browse'` |
 | `RESEARCH_DEFAULTS_MODAL_ID` | `'deep-research-defaults-modal'` |
 | `RESEARCH_HUB_PANEL_SLOT` | `'sidebar.panellist'` |
+| `RESEARCH_HUB_PANEL_TRAILING_SLOT` | `'sidebar.panellist.trailing'` |
 | `RESEARCH_HUB_PANEL_ID` | `'deep-research-hub'` |
 | `RESEARCH_TAB_MENU_ITEM_SLOT` | `'sidebar.right.tab.menu.item'` |
 | `RESEARCH_TAB_MENU_HUB_ID` | `'deep-research-open-hub'` |
@@ -167,6 +168,7 @@
 | `RESEARCH_SIDEBAR_SETTINGS_SLOT` | `'sidebar.settings'` |
 | `RESEARCH_SIDEBAR_FOOTER_ACTION_SLOT` | `'sidebar.footer.action'` |
 | `RESEARCH_SIDEBAR_PANEL_ICON_SLOT` | `'sidebar.panel.icon'` |
+| `RESEARCH_SIDEBAR_PANEL_TRAILING_SLOT` | `'sidebar.panel.trailing'` |
 | `RESEARCH_SIDEBAR_SESSION_ACTION_SLOT` | `'sidebar.session.action'` |
 | `MODEL_OPTIONS_SLOT` | `'conversation.input.model.options'` |
 | `MODEL_OPTIONS_AGENT_TEAM_ID` | `'agent-team'` |
@@ -176,4 +178,5 @@
 | `SETTINGS_ACTION_SLOT` | `'settings.action'` |
 | `SETTINGS_OPEN_DOCUMENT_ID` | `'open-document'` |
 | `SETTINGS_GENERAL_ITEM_SLOT` | `'settings.general.item'` |
+| `SETTINGS_GENERAL_GROUP_DISPLAY_ITEM_SLOT` | `'settings.general.group.display.item'` |
 | `SETTINGS_DEVELOPER_TOOLS_ID` | `'developer-tools'` |

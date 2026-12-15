@@ -9,7 +9,9 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { Context } from '../../../vendor/dsh/vendor/cordis/src/index.ts'
 import { createUserMessage } from '../../../vendor/dsh/packages/llm/llm/src/index.ts'
-import SessionStore, { SessionId } from '../../../vendor/dsh/packages/core/session/src/index.ts'
+import { SessionId } from '../../../vendor/dsh/packages/core/session/src/index.ts'
+import SessionStore from '../../../vendor/dsh/packages/core/session-store/src/index.ts'
+import { MemorySessionDataService, createLiveSession } from '../../../vendor/dsh/packages/test-support/agent-loop-testkit/src/index.ts'
 import { RuntimeContextProjection } from '../../../vendor/dsh/packages/core/agent-loop/src/runtime-context.ts'
 import { runAnchorForCaller, runAnchorTextOf } from '../../../packages/deep-research-pack/src/lib/events/run-anchor.ts'
 import type { ResearchRunProjection } from '../../../packages/deep-research-pack/src/lib/events/research-projection.ts'
@@ -61,8 +63,9 @@ test('run-anchor 调用者门：非深研 preset（minimal/standard/未知）与
 test('真 DSH RuntimeContextProjection：稳定步 undefined，压缩替换旧快照后 run-anchor 自动重发', async () => {
   const ctx = new Context()
   try {
+    await ctx.plugin(MemorySessionDataService)
     await ctx.plugin(SessionStore)
-    const session = ctx.sessions.create(SessionId('run-anchor-projection'))
+    const session = await createLiveSession(ctx, { id: SessionId('run-anchor-projection') })
     const sections = [{ name: 'research:run-anchor', text: runAnchorTextOf(VIEW) }]
     const projection = new RuntimeContextProjection(ctx, session)
     const first = projection.project(sections)

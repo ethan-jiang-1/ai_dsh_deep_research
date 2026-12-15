@@ -21,7 +21,6 @@
 import { afterEach, test } from 'vitest'
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
-import { createRequire } from 'node:module'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { runInThisContext } from 'node:vm'
@@ -29,11 +28,11 @@ import * as React from 'react'
 import * as ReactDom from 'react-dom'
 import * as ReactJsxRuntime from 'react/jsx-runtime'
 import { act } from '@testing-library/react'
-import { applyEntryPatches, entryListSchema } from '@deepseek-ai/cordis-plugin-include'
+import { applyEntryPatches, parseEntryYaml } from '@deepseek-ai/cordis-plugin-include'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import { SessionId } from '@deepseek-ai/dsh-session/types'
 import type {} from '@deepseek-ai/dsh-api-remote-access/client'
-import type { ChildrenDecl } from '@deepseek-ai/dsh-client-ui-slots'
+import type { ChildrenDecl } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { ShortcutCatalogEntry } from '@deepseek-ai/dsh-client-shortcuts/client'
 import type { MenuPoint } from '@deepseek-ai/dsh-client-ui-context-menu/client'
 import type { MenuOpenState } from '@deepseek-ai/dsh-client-ui-workspace/client'
@@ -54,8 +53,8 @@ import {
   type ClientModuleLoaderTarget,
   type WebBootGraph,
 } from '../../../vendor/dsh/packages/client/modules/src/client/index.ts'
-import * as UiPrimitives from '@deepseek-ai/dsh-client-ui-primitives'
-import * as UiSlots from '@deepseek-ai/dsh-client-ui-slots'
+import * as UiPrimitives from '@deepseek-ai/dsh-client-ui-primitives/client'
+import * as UiSlots from '@deepseek-ai/dsh-client-ui-slots/client'
 import { RemoteMock, ok as remoteOk, openStream } from '../../../vendor/dsh/packages/test-support/remote-mock/src/index.ts'
 import { webApp } from '../../../vendor/dsh/packages/test-support/client-runtime/src/assembly/bundle-roster.ts'
 import { ClientRoster } from '../../../vendor/dsh/packages/test-support/client-runtime/src/assembly/roster.ts'
@@ -100,19 +99,13 @@ function stubAs<T>(partial: Partial<T>): T {
   return partial as T
 }
 
-function isYamlLoader(value: unknown): value is YamlLoader {
-  return typeof value === 'object' && value !== null && 'load' in value && typeof value.load === 'function'
-}
-
 function isPackPackageJson(value: unknown): value is PackPackageJson {
   return typeof value === 'object' && value !== null && 'name' in value && typeof value.name === 'string'
 }
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
-const includeRequire = createRequire(join(ROOT, 'vendor', 'dsh', 'vendor', 'include', 'package.json'))
-const rawYaml: unknown = includeRequire('js-yaml')
-if (!isYamlLoader(rawYaml)) throw new Error('js-yaml module missing load()')
-const yaml: YamlLoader = rawYaml
+// 0.3.0：YAML 1.2 + !!js 方言由 include 的 parseEntryYaml 提供（js-yaml 的 entryListSchema 已删除）。
+const yaml: YamlLoader = { load: (text: string): unknown => parseEntryYaml(text) }
 const PACK_DIR = join(ROOT, 'packages', 'deep-research-pack')
 const rawPackPkg: unknown = JSON.parse(readFileSync(join(PACK_DIR, 'package.json'), 'utf8'))
 if (!isPackPackageJson(rawPackPkg)) throw new Error('package.json missing name')
@@ -187,13 +180,14 @@ function createAssembledLoader(opts: { readonly bundleCode: string | null; reado
     ],
   }
 
-  const staticModules = {
+  // 0.3.0：staticModules 从「specifier→exports 映射」变为 DshClientModuleManifest 数组。
+  const staticModules = Object.entries({
     react: React,
     'react-dom': ReactDom,
     'react/jsx-runtime': ReactJsxRuntime,
     '@deepseek-ai/dsh-client-ui-primitives': UiPrimitives,
     '@deepseek-ai/dsh-client-ui-slots': UiSlots,
-  }
+  }).map(([moduleId, exports]) => ({ id: moduleId, factory: () => exports }))
 
   const system = createClientModuleSystem(
     facade,
@@ -536,7 +530,13 @@ test('⑤ 真实 ui-sidebar-right 引擎与 createRightbarNav：preferNewPane sp
 
 type PatchList = NonNullable<Parameters<typeof applyEntryPatches>[1]>
 type PatchItem = PatchList[number]
-type EntryList = ReturnType<typeof applyEntryPatches>
+interface ComposedEntryLike {
+  readonly name: string
+  readonly disabled?: boolean | null
+  readonly group?: boolean | null
+  readonly config?: unknown
+}
+type EntryList = readonly ComposedEntryLike[]
 
 function isPatchItem(value: unknown): value is PatchItem {
   return typeof value === 'object' && value !== null
@@ -547,13 +547,13 @@ function isPatchArray(value: unknown): value is PatchList {
 }
 
 function isEntryList(value: unknown): value is EntryList {
-  return Array.isArray(value) && value.every((item): item is EntryList[number] => typeof item === 'object' && item !== null)
+  return Array.isArray(value) && value.every((item): item is ComposedEntryLike => typeof item === 'object' && item !== null)
 }
 
 /** 按包真实 `base + web-app + cordis.patch.yml` 规则筛选活跃浏览器插件行并并入本包。 */
 function composeRealPackBrowserRoster() {
   const loadPatch = (filePath: string): PatchList => {
-    const parsed = yaml.load(readFileSync(filePath, 'utf8'), { schema: entryListSchema })
+    const parsed = yaml.load(readFileSync(filePath, 'utf8'))
     if (!isPatchArray(parsed)) throw new Error(`expected patch array in ${filePath}`)
     return parsed
   }
@@ -561,7 +561,7 @@ function composeRealPackBrowserRoster() {
     ...loadPatch(join(ROOT, 'vendor', 'dsh', 'packages', 'bundle', 'base', 'cordis.patch.yml')),
     ...loadPatch(join(ROOT, 'vendor', 'dsh', 'packages', 'bundle', 'web-app', 'cordis.patch.yml')),
     ...loadPatch(join(PACK_DIR, 'cordis.patch.yml')),
-  ], () => {})
+  ], () => {}).data as EntryList
   const flatten = (
     entries: EntryList,
     inheritedDisabled = false,

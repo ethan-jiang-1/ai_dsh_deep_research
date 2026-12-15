@@ -5,7 +5,7 @@
  * 文本框 blur/Enter 发送；按钮与面板共用 `DefaultsStore`。自动 = 字段省略 = Lead 判断。
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Button, Input, Pill, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, Input, Pill, Tag } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import {
   AUTHORITIES, OUTPUT_SHAPES, RECENCIES, SOURCE_FAMILIES,

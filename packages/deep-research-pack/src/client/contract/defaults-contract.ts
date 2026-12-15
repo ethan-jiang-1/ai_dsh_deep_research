@@ -5,7 +5,7 @@
  * 与 contract/status-types 共享，切断跨业务域直接 import。
  */
 import { useCallback, useEffect, useSyncExternalStore } from 'react'
-import type { HostObservable } from '@deepseek-ai/dsh-client-ui-slots'
+import type { HostObservable } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import {
   selectSessionResearchProjection,

@@ -16,7 +16,7 @@ intent: 以官方迁移手册为导引、以 0.3.0 源码逐面核验，判定�
 4. **React 18 → 19 对本包是「要改版本声明、不用改源码」**（P0 声明 / P1 依赖）：客户端源码无 `ReactDOM.render` / `findDOMNode` / `unmountComponentAtNode` / `defaultProps` / `useRef()` 无参 / `JSX.Element` / `FC`；打包产物把 `react`/`react-dom` 作为 external（由宿主模块表下发）。但 `package.json` 与根 `package.json` 仍写 `react: ^18.2.0`、`@types/react: ^18.0.0`，须升到 `^19.3.1` / `~19.3` 才能与宿主共享 React 19 模块表一致（0.3.0 的 `dsh-client-test-runtime` 以 peer 要求 React 19.3.1）。
 5. **需要适配但本仓目前**没有**直接踩的章节**（逐项核过，见 §3）：`@deepseek-ai/dsh-session` 拆包（我们全是 `import type` + `SessionId` 从 `/types`，值导出只在测试里经 `vendor/dsh/.../src/index.ts` 直引，随 vendor pin 一起走）；`ctx.root`（0 处）；`tool-executor-*` 改名（0 处）；`dsh-session/surface`、`dsh-session/fork`（0 处）；`settings.plugins.tab` 槽与两个被删包（0 处；我们本来禁用旧 `ui-settings-plugins` 行，0.3.0 里这两行已不存在 → 见 §3.4）；`workspace-root` / `remote-ssh`（0 处，仅测试文件名 `workspace-root` 与注释）；PTC bootstrap（本包不写 bootstrapPath）；PTC Python（0 处）；Office 工具改名（只在 persona 文本与 content 提到 `office` 技能名，`skill-office` 行仍在 0.3.0 可禁）；`list_agents` 返回形状（未解析）。
 6. **组合层需要做的改动是一张很短的 ID 对账表**：我们 patch 禁用了 30 余行，这些 ID 在 0.3.0 的 `base` / `web-app` bundle 里**全部仍存在**；两个已不存在（`ui-settings-plugins`、`ui-settings-plugin-inventory`）的禁用行写入 0.3.0 会得到 `patch: entry … not found` 警告（不崩，但噪声）；同时 0.3.0 把多个 we 按 `id` 重述的 base 行（`llm-deepseek`、`web`、`permission`、`ui-chat`、`locale`、`session-query-sqlite`、`fs-observation-policy`）**配置形状未变**，所以替换块照旧有效。
-7. **本仓基础设施（不是 pack 代码）要跟的版本面**：根 `package.json` engines.node（`>=24.9.0` → `^24.22.3 || >=26.13.1`，0.3.0 的 engines.node 与此相同，本机 `v24.23.0` 达标）；`checks/verify/gates/d-vendor.ts` 的 `PIN` 钉值与 `dsh-v0.2.2-rc.5` 标签字面；`tools/build/vendor-build.sh` 的 vendor 构建脚本（0.3.0 构建链改 `tsc-compat`，换 pin 后按 `bumping-vendor-pin` 全套重跑）；`pm` 仍是 `pnpm@11.28.5`（本仓根 `packageManager` 11.7.0 与 vendor 自钉不同，已有 `--pm-on-fail=ignore` 兜底）。
+7. **本仓基础设施（不是 pack 代码）要跟的版本面**：根 `package.json` engines.node（`>=24.9.0` → `^24.22.3 || >=26.13.1`，0.3.0 的 engines.node 与此相同，本机 `v24.23.0` 达标）；`checks/verify/gates/d-vendor.ts` 的 `PIN` 钉值与 `0.2.2-rc.5` 标签字面；`tools/build/vendor-build.sh` 的 vendor 构建脚本（0.3.0 构建链改 `tsc-compat`，换 pin 后按 `bumping-vendor-pin` 全套重跑）；`pm` 仍是 `pnpm@11.28.5`（本仓根 `packageManager` 11.7.0 与 vendor 自钉不同，已有 `--pm-on-fail=ignore` 兜底）。
 8. **不是误报但需要在落地时同步钉死的「隐性契约」**：`tests/vendor/bundle-composition.vendor.spec.ts` 的「上游补偿退出契约」正**断言 0.2.2 的 `cachedSnapshot` / `coldSnapshot` 存在**——换 pin 后这条会红，它的使命是「vendor 升级复核」，应整体改成 0.3.0 的 `getProjectionsFromCache`/`sessionData` 契约或删段。另外 `tests/pack/contract/host-projection-plugin.spec.ts`、`host-session-titles.spec.ts` 等测试用的是 `registry.restore(...)` / `ProjectionDefinition.stateSchema` 的 0.2.2 形状（`restore` 在 0.3.0 已删），换 pin 后类型与运行面都会红（§5）。
 
 **一句话判定**：升 `vendor/dsh` 到 `$V030_REF` 对本仓**是必须适配、且适配面中等**（不是「重写」也不是「零改动」）：P0 一页引擎范围 + 构建/钉值，P1 一处 Host 冷会话对账 API 重写与相关测试的面重写，P2 一处设置槽位遮蔽 + 若干组合/文档/测试对齐。
@@ -25,7 +25,7 @@ intent: 以官方迁移手册为导引、以 0.3.0 源码逐面核验，判定�
 
 ## 1. 基线与方法
 
-- **基线**：`vendor/dsh` 当前 submodule `9c2670d3bce5275e0d1610272958121af87787bb`（tag `dsh-v0.2.2-rc.5`）；目标 `$V030_REF`（commit 以 `git -C vendor/dsh rev-parse "$V030_REF"` 为准，此处不复述 40 位串）。跨度 5,068 commits、374→443 包、110→139 `ctx` 服务、135 篇新升级指南（手册 `00-index.md`）。
+- **基线**：`vendor/dsh` 当前 submodule `9c2670d3bc`（旧 pin）（tag `0.2.2-rc.5`）；目标 `$V030_REF`（commit 以 `git -C vendor/dsh rev-parse "$V030_REF"` 为准，此处不复述 40 位串）。跨度 5,068 commits、374→443 包、110→139 `ctx` 服务、135 篇新升级指南（手册 `00-index.md`）。
 - **方法**：
   1. 读手册目录 `/Users/bowhead/deepseek-harness/_misc/plugin-migration-0.2.2-to-0.3.0/` 的 00-index、01、02、03、07、08（07 只覆盖 `~/.dsh/profiles`，**不覆盖本仓**，§6 有提醒）。
   2. 对 `vendor/dsh` 只读 `git fetch --tags`（已把 `$V030_REF` 拉进 remote-tracking refs；submodule 工作树零改动，`git -C vendor/dsh status` 空）后，用 `git show $V030_REF:<path>` / `git grep` 对 0.2.2 与 0.3.0 的源码逐面比对。
@@ -169,7 +169,7 @@ intent: 以官方迁移手册为导引、以 0.3.0 源码逐面核验，判定�
 
 | 位置 | 为什么红 | 处置方向 |
 |---|---|---|
-| `checks/verify/gates/d-vendor.ts:16,32` 的 `PIN`（`9c2670d3bc...`）与 `dsh-v0.2.2-rc.5` 字面 | vendor-pin 门禁钉的是 0.2.2 rc.5 | 换 pin 同变更改 PIN + 标签（`bumping-vendor-pin` 流程） |
+| `checks/verify/gates/d-vendor.ts:16,32` 的 `PIN`（`9c2670d3bc...`）与 `0.2.2-rc.5` 字面 | vendor-pin 门禁钉的是 0.2.2 rc.5 | 换 pin 同变更改 PIN + 标签（`bumping-vendor-pin` 流程） |
 | `tests/vendor/bundle-composition.vendor.spec.ts:268-269` | 断言 `session-projection-cache/src/index.ts` 含 `cachedSnapshot(` 与 `coldSnapshot(`（上游补偿退出契约） | 改为 0.3.0 契约（`getProjectionsFromCache(` / `checkpointRowsFor(` 或 `sessionData`），或删该段并在 Note 记原因 |
 | `tests/pack/contract/host-projection-plugin.spec.ts:37`、`method-library-tool-hmr.spec.ts:38`、`host-session-titles.spec.ts`（多处） | 用 `registry.restore({}, [], SessionLogOffset(0), PROBE_HEADER, ...)` 探测注册（`restore` 在 0.3.0 已删：`ProjectionRegistry` 无 `restore`）与 `sessionProjectionCache` 替身的 `cachedSnapshot`/`coldSnapshot`（测试替身被 `stubAs<Context['sessionProjectionCache']>` 强转，0.3.0 类型下会红） | 测试面重写：注册探测改成 `sessionData.register`/`getState` 或 `sessionProjections.getProjectionsFromCache`（按 `session-state-map` 指南第 4 条：替身改 `vi.spyOn(ctx.sessionProjections, 'getProjectionsFromCache')`） |
 | `tests/vendor/loader-composition.vendor.spec.ts:97` | `registry.restore(...)` 同上 | 同上 |
@@ -187,7 +187,7 @@ intent: 以官方迁移手册为导引、以 0.3.0 源码逐面核验，判定�
 ## 6. 手册对「本仓」覆盖的提醒（别把 07 当本仓结论）
 
 - `/Users/bowhead/deepseek-harness/_misc/plugin-migration-0.2.2-to-0.3.0/07-local-plugin-compatibility.md` 核查对象是 `~/.dsh/profiles/web`、`~/.dsh/profiles/deckline` 的本机第三方插件（`dsh-better-sidebar`、`dsh-agy-link` 等），**明确说本仓库产品树不在核查范围**（07 §6 原文：「本仓库 `_digested/` … 不对着本仓 tag 核；升级本仓产品树不会改 `~/.dsh/profiles/`」）。本文的结论针对**本仓产品树 + vendor pin**。
-- 08 的 B 段（本仓库升级计划）是给 `deepseek-harness`（上游产品树 / `ethan` 分支）的，不是给本仓；本仓的 pin 升级走本仓 [bumping-vendor-pin](../../../.agents/skills/bumping-vendor-pin/SKILL.md) 流程。
+- 08 的 B 段（本仓库升级计划）是给 `deepseek-harness`（上游产品树 / `ethan` 分支）的，不是给本仓；本仓的 pin 升级走本仓 [bumping-vendor-pin](../../../../.agents/skills/bumping-vendor-pin/SKILL.md) 流程。
 
 ---
 
@@ -255,3 +255,13 @@ rg -n "engines\.dsh|>=0\.2\.2-rc\.5 <=0\.2\.2|react\": \"\\^18|@types/react\": \
 rg -n "sessionProjectionCache\.(cachedSnapshot|coldSnapshot)" packages/deep-research-pack/src/index.ts
 rg -n "SETTINGS_GENERAL_ITEM_SLOT|SETTINGS_DEVELOPER_TOOLS_ID" packages/deep-research-pack/src/client/start-and-chrome/preset-surface.ts
 ```
+
+## 实施补记（2026-12-15 实跑发现的 v1 未报面）
+
+- `DeepSeekFetchApiOptions.auth.sources` 在 0.3.0 改成 `DeepSeekAuthCandidate`（候选绑定完整 `endpoint`，`configured()/resolve()` 返回 headers）；迁移指南 `deepseek-request-auth` 位于 `docs/upgrade-guide/v0.2.2-rc.3/`，但补入时间在旧 pin 之后，旧 pin 编译期未暴露。本仓 `fetch-fallback` 的 Bearer 候选已按新形状重写。
+- 0.3.0 的 `system/message` 拆成多 section text 块（`source.sections` 带 `contentIndex`），time-context 改成 `<system-reminder>` 包裹且多「浏览器时区/距上一模型可见消息」两行；快照 pin 侧车必须按块保真，time-context 只令牌化墙钟与时长。另：`skill-catalog` 新增上游全局技能 `official-plugins` / `personalized-pages`，本仓 7 个角色/worker 的 `tool-skill` 以 `excludedSkills` 排除，保持只看见自己的技能目录。
+- 客户端面：`UseSessionStatus`/`SessionStatus*` 从 `@deepseek-ai/dsh-client-ui-session/client` 迁到 `@deepseek-ai/dsh-client-ui-session-status/client`；`ConversationContentInputProps` 新增必填 `onWorkspaceSelected`；React 19 的 `RefObject<T | null>` 与 ref-cleanup 类型、`@deepseek-ai/dsh-client-ui-slots` 根入口只有 JS（类型要走 `/client`）在本仓测试/类型面产生编译红灯；`sidebar.panel.trailing` 是 0.3.0 新增工厂槽，研究侧栏壳需对等声明。
+- `@deepseek-ai/dsh-client-ui-react` 成为 web-app 的 React 提供 row（生产由它给出 React 模块）；本仓双 node_modules 在测试装配时需把 `use-sync-external-store` 的 CJS `require('react')` 锚回根副本，否则出现双 React 的 hooks 崩溃。
+- `--dump-config-schema` 输出超过 Node `spawnSync` 默认 1MB（ENOBUFS 伪装启动失败），且 0.3.0 的 schema 收集器对 `cua-runtime`（`Group` 子类）误报 `unrecognized Loader tree carrier`；两者都属上游/工具链表现，本仓 smoke 精确提高缓冲并只豁免该已知非本包行。
+- General Settings 在 0.3.0 以分组标题固定渲染（含 `交互与快捷键`）；禁用 `ui-shortcuts` 后它成为空标题。`ui-settings-plugins` / `ui-settings-plugin-inventory` 两个包已删，旧禁用行会触发 `patch: entry … not found`；0.3.0 默认 preset 增加 `chat` 且 `cordis` order=5，与本包 `lead` order=5 撞档，已整体后移。
+- 测试/门禁配套：`tsconfig.tests{,.client}.json` 的 vendor project references 需按 0.3.0 根 `tsconfig.client.json` 重生成；`@deepseek-ai/dsh-util-text-search` 必须声明为 optional peer（由 `semantic-guardrails` 审计后允许 client 顶层值 import，实际 client 打包内联）；`keyless-imports` 的 `fork` 调用名拦截与 0.3.0 `SessionData.fork` 冲突，改由 `child_process` 模块级禁入承担。

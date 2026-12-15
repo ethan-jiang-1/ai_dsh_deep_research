@@ -8,7 +8,7 @@
  */
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
 import type { ShortcutBinding, ShortcutCommandId, Shortcuts } from '@deepseek-ai/dsh-client-shortcuts/client'
-import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
+import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import {
   RESEARCH_SHORTCUT_GRAPH,

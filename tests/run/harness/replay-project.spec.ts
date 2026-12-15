@@ -129,11 +129,14 @@ test('projectText 只做**精确根替换**（长根优先），句式一改不�
   assert.equal(projectText(out, ROOTS), out)
 })
 
-test('projectTimeContext 把墙钟正文整体换成结构令牌（turn/step），无前缀则原样', () => {
-  const a = projectTimeContext('Time sampled while preparing turn 2, step 3: 2026-11-29T17:46:42+08:00[Asia/Shanghai]\nBrowser time zone for this request: Asia/Shanghai.\nElapsed: 1s.')
-  assert.equal(a, 'time-context:turn=2;step=3')
-  assert.equal(projectTimeContext(a), a)
+test('projectTimeContext 只替换墙钟/时长（0.3.0 system-reminder 形态），静态文案保留且幂等', () => {
+  const old = projectTimeContext('Time sampled while preparing turn 2, step 3: 2026-11-29T17:46:42+08:00[Asia/Shanghai]\nBrowser time zone for this request: Asia/Shanghai.\nElapsed: 1s.')
+  assert.equal(old, 'Time sampled while preparing turn 2, step 3: {{time}}\nBrowser time zone for this request: Asia/Shanghai.\nElapsed: 1s.')
+  const current = projectTimeContext('<system-reminder>\nTime sampled while preparing turn 1, step 1: 2026-12-16T00:02:12+08:00[Asia/Shanghai]\nBrowser time zone for this request: unavailable. Ask the user to clarify.\nElapsed since the preceding model-visible message: unavailable.\n</system-reminder>')
+  assert.equal(current, '<system-reminder>\nTime sampled while preparing turn 1, step 1: {{time}}\nBrowser time zone for this request: unavailable. Ask the user to clarify.\nElapsed since the preceding model-visible message: {{elapsed}}.\n</system-reminder>')
+  assert.equal(projectTimeContext(current), current)
   assert.equal(projectTimeContext('plain'), 'plain')
+  assert.equal(projectTimeContext('time-context:turn=2;step=3'), 'time-context:turn=2;step=3', '旧结构令牌已是投影态')
 })
 
 test('projectLog 幂等：再投影逐字节不变（vendor「normalization fixed point」定义）', () => {

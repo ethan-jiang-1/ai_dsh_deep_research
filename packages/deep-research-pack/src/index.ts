@@ -114,6 +114,15 @@ function infoHost(host: LoggerCarrier, message: string): void {
   }
 }
 
+/** 0.3.0 冷会话读面：读模式 open + getProjections（替代 0.2.2 cache.coldSnapshot 的官方等价面）。 */
+async function readColdProjection(
+  host: Context,
+  header: SessionHeader,
+): Promise<ProjectionSnapshotLike> {
+  const data = await host.sessionData.open(header.id, { mode: 'read' })
+  return host.sessionProjections.getProjections(data, undefined)
+}
+
 async function reconcileColdSessions(
   host: Context,
   signal: AbortSignal,
@@ -143,7 +152,8 @@ async function reconcileColdSessions(
     }
 
     try {
-      let snapshot = host.sessionProjectionCache.cachedSnapshot(header) as ProjectionSnapshotLike | undefined
+      // 零 I/O 读：投影缓存行匹配该 header 生命周期时直接给快照。
+      let snapshot = host.sessionProjections.getProjectionsFromCache(header, undefined, {}) as ProjectionSnapshotLike | undefined
       let inspected: {
         readonly meta: SessionHeader
         readonly inheritedEventCount: SessionLogOffset
@@ -162,7 +172,7 @@ async function reconcileColdSessions(
           return {
             meta: observation.header,
             inheritedEventCount: observation.inheritedEventCount,
-            events: observation.events,
+            events: await observation.data.readEvents(),
           }
         } finally {
           observation[Symbol.dispose]()
@@ -171,55 +181,56 @@ async function reconcileColdSessions(
 
       if (snapshot === undefined) {
         try {
-          inspected = await observeCold()
-        } catch (inspectError) {
-          if (aborted()) return
-          inspectFailed = true
-          const fallback = readFallback(header.id)
-          if (fallback === undefined) {
-            throw inspectError
-          }
-          inspected = {
-            meta: header,
-            inheritedEventCount: fallback.inheritedEventCount as SessionLogOffset,
-            events: toSessionEvents(fallback.events),
-          }
-        }
-        if (aborted()) return
-        try {
-          snapshot = host.sessionProjectionCache.coldSnapshot(
-            inspected.meta,
-            inspected.inheritedEventCount,
-            inspected.events,
-          )
-        } catch (coldError) {
-          inspectFailed = true
-          warnHost(host, 'BUG-514 coldSnapshot fell back to safe event prefix', {
-            sessionId: header.id,
-            error: String(coldError),
-          })
-          const safeEvents = buildProjectionSafeEvents(
-            header,
-            toSessionEventLikes(inspected.events),
-            false,
-            titleOptions,
-          )
+          snapshot = await readColdProjection(host, header)
+          warmed += 1
+          touched = true
+        } catch {
+          // 读打开失败（历史 v4 校验错/损坏日志/持久化缺席）：退回 observation / 原始日志安全前缀重建。
           try {
-            snapshot = host.sessionProjectionCache.coldSnapshot(
-              header,
-              0 as SessionLogOffset,
-              toSessionEvents(safeEvents),
-            )
-          } catch (fallbackColdError) {
-            warnHost(host, 'BUG-514 coldSnapshot safe fallback failed', {
+            inspected = await observeCold()
+          } catch (inspectError) {
+            if (aborted()) return
+            inspectFailed = true
+            const fallback = readFallback(header.id)
+            if (fallback === undefined) {
+              throw inspectError
+            }
+            inspected = {
+              meta: header,
+              inheritedEventCount: fallback.inheritedEventCount as SessionLogOffset,
+              events: toSessionEvents(fallback.events),
+            }
+          }
+          if (aborted()) return
+          try {
+            snapshot = coldSnapshotFromEvents(inspected.meta, toSessionEvents(inspected.events))
+            warmed += 1
+            touched = true
+          } catch (foldError) {
+            inspectFailed = true
+            warnHost(host, 'BUG-514 coldSnapshot fell back to safe event prefix', {
               sessionId: header.id,
-              error: String(fallbackColdError),
+              error: String(foldError),
             })
-            continue
+            const safeEvents = buildProjectionSafeEvents(
+              header,
+              toSessionEventLikes(inspected.events),
+              false,
+              titleOptions,
+            )
+            try {
+              snapshot = coldSnapshotFromEvents(header, toSessionEvents(safeEvents))
+              warmed += 1
+              touched = true
+            } catch (fallbackColdError) {
+              warnHost(host, 'BUG-514 coldSnapshot safe fallback failed', {
+                sessionId: header.id,
+                error: String(fallbackColdError),
+              })
+              continue
+            }
           }
         }
-        warmed += 1
-        touched = true
       }
 
       let renamedLive = false
@@ -243,11 +254,7 @@ async function reconcileColdSessions(
             : (readFallback(header.id)?.events ?? [])
           const safeEvents = buildProjectionSafeEvents(header, rawEvents, true, titleOptions)
           try {
-            snapshot = host.sessionProjectionCache.coldSnapshot(
-              header,
-              0 as SessionLogOffset,
-              toSessionEvents(safeEvents),
-            )
+            snapshot = coldSnapshotFromEvents(header, toSessionEvents(safeEvents))
             renamedCount += 1
             touched = true
           } catch (fallbackColdError) {
@@ -269,7 +276,11 @@ async function reconcileColdSessions(
           })) as { readonly seq?: number; readonly title?: string } | undefined
           if (aborted()) return
           renamedLive = true
-          const cachedAfterRename = host.sessionProjectionCache.cachedSnapshot(header) as ProjectionSnapshotLike | undefined
+          const cachedAfterRename = host.sessionProjections.getProjectionsFromCache(
+            header,
+            undefined,
+            {},
+          ) as ProjectionSnapshotLike | undefined
           snapshot = {
             asOfSeq: cachedAfterRename?.asOfSeq ?? renamed?.seq ?? snapshot.asOfSeq,
             values: {
@@ -297,6 +308,33 @@ async function reconcileColdSessions(
     }
   }
   infoHost(host, `deep-research-pack: cold title reconcile checked=${records.length} warmed=${warmed} renamed=${renamedCount}`)
+}
+
+/** 0.3.0 下从一段事件重折最小投影快照（替代已删 coldSnapshot 的安全前缀重建面）：只给标题/blank 判定用。 */
+function coldSnapshotFromEvents(
+  header: SessionHeader,
+  events: readonly SessionEvent[],
+): ProjectionSnapshotLike {
+  const folded = foldResearchRunEvents(events, header)
+  let title: string | null = null
+  let blank = true
+  let lastPromptAt: number | null = null
+  for (const event of events) {
+    if (event.type === 'session/title' && typeof event.data.title === 'string' && event.data.title.trim().length > 0) {
+      title = event.data.title
+    }
+    if (event.type === 'turn/start') blank = false
+    if (event.type === 'user/message') lastPromptAt = event.time
+  }
+  return {
+    asOfSeq: events.length > 0 ? (events[events.length - 1]?.seq ?? -1) : -1,
+    values: {
+      [RESEARCH_RUN_PROJECTION_KEY]: folded,
+      title,
+      agentPreset: header.agentPreset ?? null,
+      sessionListMetadata: { blank, lastPromptAt },
+    },
+  }
 }
 
 const VALID_PHASES: ReadonlySet<string> = new Set<ResearchRunPhase>(['idle', 'intake', 'running', 'hitl_pending', 'delivered'])
@@ -530,7 +568,7 @@ export function apply(ctx: Context): void {
 
   // 启动冷态对账：恢复缺失 session_projcache（保留 blank 空壳判定与日志标题），
   // 并为仍缺标题的非空顶层会话持久化补写可读标题并推送 `api-session/added`。
-  ctx.inject(['sessionQuery', 'sessionProjectionCache', 'sessionController'], (scoped) => {
+  ctx.inject(['sessionQuery', 'sessionProjections', 'sessionData', 'sessionController'], (scoped) => {
     scoped.effect(() => {
       const abort = new AbortController()
       void reconcileColdSessions(scoped, abort.signal, titleOptions).catch((error: unknown) => {

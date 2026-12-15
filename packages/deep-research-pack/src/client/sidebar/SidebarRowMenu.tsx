@@ -21,8 +21,8 @@ import {
   Modal,
   Tooltip,
   type MenuEntry,
-} from '@deepseek-ai/dsh-client-ui-primitives'
-import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
+} from '@deepseek-ai/dsh-client-ui-primitives/client'
+import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { distinguishingWorkspaceLabels } from '../../lib/workspace/sidebar-partition.ts'
 import css from './ResearchSidebarBrowser.module.css'
 
@@ -416,7 +416,7 @@ export function SidebarSearchBox({
   onClear,
   onClose,
 }: {
-  readonly inputRef: RefObject<HTMLInputElement>
+  readonly inputRef: RefObject<HTMLInputElement | null>
   readonly value: string
   readonly placeholder: string
   readonly clearLabel: string

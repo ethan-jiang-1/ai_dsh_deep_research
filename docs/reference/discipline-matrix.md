@@ -1,7 +1,7 @@
 # DSH 纪律全量矩阵（逐源三态表）
 
 > 层：参考查表。治理摘要、载体分工与维护面合同住 [policy.md](../policy.md)；本表是 [AGENTS.md](../../AGENTS.md) §纪律的**全量三态明细**（首轮清点实录 = [dsh-discipline Note](../../notes/archived/process/2026-09-24-dsh-discipline.md)）。
-> 每行三态：**照搬**（原样继承，带本仓落点）/ **带证据适配**（语义保留、载体改造，带证据）/ **不适用**（带可判定重估触发——受 `discipline-na-trigger` 与 `discipline-state-vocab` 门禁把守）。源头 = `vendor/dsh` submodule（tag `dsh-v0.2.2-rc.5`，只读铁律）。
+> 每行三态：**照搬**（原样继承，带本仓落点）/ **带证据适配**（语义保留、载体改造，带证据）/ **不适用**（带可判定重估触发——受 `discipline-na-trigger` 与 `discipline-state-vocab` 门禁把守）。源头 = `vendor/dsh` submodule（tag `dsh-v0.3.0-rc.2`，只读铁律）。
 
 ## 源目录（按需查询入口）
 
@@ -64,9 +64,9 @@
 
 | DSH 做法 | 本仓落点 | 状态 |
 |---|---|---|
-| Tier 分类法：一处事实一个家（docs 只写 now） | `docs/README.md` 文档地图分层原则；docs/notes/_backlog 三层分工 | 照搬 |
+| Tier 分类法：一处事实一个家（docs 只写 now） | `docs/README.md` 文档地图分层原则；docs/notes/_backlog 三层分工。0.3.0 上游新增 `docs/core-guidelines/`（编号设计规则）与 `docs/defensive-patterns/` 必读层；本仓未另建设计规则目录，设计规则仍住 `docs/contracts/` + `docs/AGENTS.md`（重估触发：设计规则量到需要独立层时） | 照搬（层级扩展 = 带证据适配） |
 | Wordcount budgets（入口文件词数顶） | verify 门禁 `doc-budgets`（逐件 UTF-8 字节上限——vendor `verify-doc-budgets` 中文等价；上限正本 = [checks/doc-budgets.json](../../checks/doc-budgets.json)，此处不复制计数；超顶处置序 = 下放>压缩>升顶须同变更登记理由） | 带证据适配 |
-| Cross-reference with machine-checkable links, never free prose | 上游含两个机检面：链接可解析 + 禁 commit id 引用。本仓只落前者（md-links，全 tracked md 的方括号圆括号语法）；后者零对应物——正文写 commit 哈希不会被任何门禁拦。entry-chain 门禁只断言文件存在、不判指针语义，不构成兜底 | 带证据适配（语义被收窄：链接面已机检，禁 commit id 面未落；引入条件 = 出现引用 commit 而非文件/Note 的漂移时补门禁） |
+| Cross-reference with machine-checkable links, never free prose | 上游含两个机检面：链接可解析 + 禁 commit id 引用；0.3.0 再禁链接带行号。本仓只落链接可解析（md-links，全 tracked md 的方括号圆括号语法）；禁 commit id 与禁行号零对应物——正文写 commit 哈希不会被任何门禁拦。entry-chain 门禁只断言文件存在、不判指针语义，不构成兜底 | 带证据适配（语义被收窄：链接面已机检，禁 commit id / 行号面未落；引入条件 = 出现引用 commit 或行号漂移时补门禁） |
 | Slop checklist（文档废话清单） | 上游是 9 条可运行审计。本仓已机械化其中至少两条：`count-free`（禁把易漂移计数写进文档）、`doc-now-only`（只写当前合同、不写历史时态）；其余条目定性吸收进行文规范 | 带证据适配（部分机械化：2 条成门禁，余为规范；不是未机械化） |
 | 一段一行（`verify-md-wrap` 门禁） | 硬折行 ~90 列 | 不适用（登记偏离）：中文优先仓折行是既有惯例，整仓重排会淹没审阅（成本 > 收益）；引入条件 = 转英文或双语文档时 |
 | 双语配对：`*.zh.md` + `.i18n.yaml` hash sidecar | 单语仓 | 不适用（转双语或对外分发时重估） |
@@ -182,7 +182,7 @@ docs 合同 + notes 记忆 + 门禁（清单正本 = [testing.md](../testing.md)
 | 根 AGENTS 的 “Editing these instructions” 节 | 根新增 §编辑这些指令（预算 manifest / 子树归属 / 门禁把守） | 照搬 |
 | `.agents/skills/` 命名带产品前缀（`dsh-`），少数通用技能无前缀 | 开发技能一律无前缀（与 vendor 的 `agent-experience`、`record-browser-gif` 同风格）；本仓没有产品前缀面，因为技能是仓内开发技能而非随包发布的用户技能 | 不适用（本仓无随包发布用户技能面；引入条件 = 本仓开始对外发布技能集时） |
 | **一段一行**（`verify-md-wrap` 门禁） | 本仓用硬折行 ~90 列，是同一规则（控制行宽以利审阅）的不同实现；上游一条一行是为了收窄 diff 噪声，本仓折行同样收窄横向滚动。没有 `verify-md-wrap` 门禁，靠惯例 | 带证据适配（同规则不同实现：无门禁、靠惯例；引入条件 = 折行漂移成审阅负担时补 wrap 门禁） |
-| `docs/defensive-patterns/`（0.2.1 起为五卷目录：general / package-surface / client-components / conversation-and-session / remote-and-api，双语对 + i18n sidecar；高风险缺陷模式供 review 逐条扫） | 主体已按职责本地化并接入机检闭环：观察面与折算层红线（One value states one fact / Honor contracts on BOTH sides / Identity & disposal / Narrow inject / Timing correctness）→ [contracts/client-ui.md §5.1](../contracts/client-ui.md#defensive-redlines) + 机检守卫 [semantic-guardrails](../../tests/checks/repo/semantic-guardrails.test.ts) + [skill-parser-contract](../../tests/contracts/skill-parser-contract.spec.ts)；门禁与子进程陷阱 → [checks/AGENTS.md](../../checks/AGENTS.md)；事故与教训 → notes/archived/ 的事故复盘与各毕业 Note | 带证据适配（重点 TS/契约条目内化至 contracts/client-ui.md 并由语义门禁与双向扫描强制；Cordis host/store-spec 类纯上游骨架按适用面取舍） |
+| `docs/defensive-patterns/`（0.2.1 起为五卷目录：general / package-surface / client-components / conversation-and-session / remote-and-api，双语对 + i18n sidecar；0.3.0 新增 `docs/core-guidelines/` 五卷设计规则并要求 coding 前必读） | 主体已按职责本地化并接入机检闭环：观察面与折算层红线（One value states one fact / Honor contracts on BOTH sides / Identity & disposal / Narrow inject / Timing correctness）→ [contracts/client-ui.md §5.1](../contracts/client-ui.md#defensive-redlines) + 机检守卫 [semantic-guardrails](../../tests/checks/repo/semantic-guardrails.test.ts) + [skill-parser-contract](../../tests/contracts/skill-parser-contract.spec.ts)；门禁与子进程陷阱 → [checks/AGENTS.md](../../checks/AGENTS.md)；事故与教训 → notes/archived/ 的事故复盘与各毕业 Note | 带证据适配（重点 TS/契约条目内化至 contracts/client-ui.md 并由语义门禁与双向扫描强制；Cordis host/store-spec 类纯上游骨架按适用面取舍） |
 
 vendor 根部其余结构面的处置（二轮逐项登记，避免"没抄=遗漏"的误读）：
 

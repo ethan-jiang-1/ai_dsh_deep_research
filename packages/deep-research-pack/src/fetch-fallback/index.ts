@@ -67,15 +67,18 @@ export function apply(ctx: Context, config: ConfigShape, deps: FetchFallbackAppl
     return resolveCredential(credentials, process.env, config.apiKeyEnv)
   }
 
+  // 0.3.0：auth.sources 每项是绑定到完整端点的 DeepSeekAuthCandidate（旧 baseURL + key 形状已删除）。
+  const endpoint = `${config.baseURL.replace(/\/+$/, '')}/fetch`
   const api = new DeepSeekFetchApiProvider((): DeepSeekFetchApiOptions => ({
     auth: {
       sources: [{
         kind: 'api-key',
-        baseURL: config.baseURL,
-        key: {
-          ref: config.apiKeyEnv as unknown as Extract<DeepSeekFetchApiOptions['auth']['sources'][number], { kind: 'api-key' }>['key'] extends string | infer RefKey ? (RefKey extends { ref: infer R } ? R : never) : never,
-          configured: async () => (await resolveApiKey()) !== undefined,
-          resolve: resolveApiKey,
+        endpoint,
+        configured: async () => (await resolveApiKey()) !== undefined,
+        resolve: async () => {
+          const key = await resolveApiKey()
+          if (key === undefined) return undefined
+          return { kind: 'api-key', endpoint, headers: { authorization: `Bearer ${key}` } }
         },
       }],
     },

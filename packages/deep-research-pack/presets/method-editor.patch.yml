@@ -10,7 +10,7 @@
         id: method-editor
         name: Method Editor
         description: 方法库页的方法编辑——一次一问，把研究方法聊成四字段库条目；不做研究、不检索、不组队
-        order: 9
+        order: 10
         plugins:
           - id: persona
             name: '@deepseek-ai/dsh-persona'
@@ -47,6 +47,8 @@
 
           - id: tool-skill
             name: '@deepseek-ai/dsh-tool-skill'
+            config:
+              excludedSkills: [official-plugins, personalized-pages]
 
           # blocking = 默认 legacy 模式：用户不答，回合不落定（方法库页在等这一问）。
           - id: tool-ask-user

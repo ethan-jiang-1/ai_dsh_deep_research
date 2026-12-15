@@ -7,9 +7,9 @@
 // 借用它们的 ref/setter（`operationLocked`/`releaseCoachIfIdle` 必须看见 pending/queued 操作
 // 与会话句柄）。函数体逐字搬自组件，只把 `props.*` 换成 deps。
 import { useRef, useState } from 'react'
-import type { MutableRefObject } from 'react'
+import type { RefObject } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
+import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { META_LABELS, SECTION_LABELS, type LibraryEntry, type LibraryMeta, type LibrarySections } from '../../lib/method-library/library-fold.ts'
 import { BUILTIN_PREFERENCES } from '../../lib/shared/config-tables.ts'
 import { mintUuid } from '../../lib/shared/uuid.ts'
@@ -47,15 +47,15 @@ export interface DraftStateDeps {
   readonly mode?: Mode
   readonly setMode?: (next: Mode) => void
   /** 方法编辑会话与写操作的生命周期仍归组件：这里只借用 ref/setter（时序与内联版一致）。 */
-  readonly pendingOperationRef: MutableRefObject<PendingMethodOperation | null>
-  readonly queuedOperationRef: MutableRefObject<MethodLibraryOperationRequest | null>
-  readonly operationUnknownRef?: MutableRefObject<boolean>
-  readonly coachIdRef: MutableRefObject<SessionId | null>
+  readonly pendingOperationRef: RefObject<PendingMethodOperation | null>
+  readonly queuedOperationRef: RefObject<MethodLibraryOperationRequest | null>
+  readonly operationUnknownRef?: RefObject<boolean>
+  readonly coachIdRef: RefObject<SessionId | null>
   readonly setCoachId: (id: SessionId | null) => void
-  readonly coachReadyRef: MutableRefObject<boolean>
+  readonly coachReadyRef: RefObject<boolean>
   readonly setCoachReady: (ready: boolean) => void
   readonly setCoachVisible: (visible: boolean) => void
-  readonly activeTurnRef: MutableRefObject<number | null>
+  readonly activeTurnRef: RefObject<number | null>
 }
 
 export function useDraftState(deps: DraftStateDeps) {

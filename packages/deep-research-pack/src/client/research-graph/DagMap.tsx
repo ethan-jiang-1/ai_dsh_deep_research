@@ -1,7 +1,7 @@
 // DagMap.tsx — 研究图谱的 DAG 小图（纯展示：吃 GraphNodeView[]，画 SVG，回调选中；支持全屏宽画布舒展）。
 import { useId } from 'react'
 import type { ReactNode } from 'react'
-import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
+import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { wavesOf } from '../../lib/plan/plan-graph.ts'
 import type { GraphNodeView } from './types.ts'
 import { truncateByDisplayWidth } from './format.ts'

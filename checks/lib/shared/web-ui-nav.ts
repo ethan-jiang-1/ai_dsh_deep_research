@@ -491,7 +491,12 @@ export const PREVIEW_NOTICE_PROBE_JS = `(() => {
     return r.width > 0 && r.height > 0 && s.display !== 'none' && s.visibility !== 'hidden';
   };
   const leaves = Array.from(document.querySelectorAll('div,span,h1,h2,strong'));
-  const present = leaves.some((el) => el.children.length === 0 && heading.test((el.textContent ?? '').trim()) && visible(el));
+  const headingLeaf = leaves.some((el) => el.children.length === 0 && heading.test((el.textContent ?? '').trim()) && visible(el));
+  // 0.3.0：Preview Notice 走共享 Modal，标题是带装饰子节点的 h2；只认「叶子文本」会漏，
+  // 但 role=dialog 的 aria-label 仍精确等于标题（zh: 预览版说明 / en: Preview Notice）。
+  const headingDialog = Array.from(document.querySelectorAll('[role="dialog"][aria-label]'))
+    .some((el) => heading.test(el.getAttribute('aria-label') ?? '') && visible(el));
+  const present = headingLeaf || headingDialog;
   if (!present) return { present: false, clicked: false };
   const btn = Array.from(document.querySelectorAll('button')).find((b) => labels.includes((b.textContent ?? '').trim()));
   if (btn === undefined) return { present: true, clicked: false };
@@ -502,15 +507,23 @@ export const PREVIEW_NOTICE_PROBE_JS = `(() => {
 /** Playwright 版：关闭首屏遮罩并判定结果。返回 'absent' | 'unknown' | 'dismissed' | 'stuck'。
  *  调用方把 'stuck' 当红（页面被人挡住 = 人看不到交付面）。 */
 export async function dismissPreviewNotice(page: NavPage): Promise<'absent' | 'unknown' | 'dismissed' | 'stuck'> {
+  // 注意：page.evaluate 的回调会被 Playwright 按函数源码序列化到浏览器。tsx/esbuild 的
+  // keepNames 会给回调内的具名箭头注入 `__name(...)`，浏览器里没有这个 helper → ReferenceError
+  // 被下面的 catch 吞成「无模态」。所以可见性判定必须**内联**（不要定义 const visible = ...）。
   const present = () => page.evaluate((headingSource) => {
     const heading = new RegExp(headingSource)
-    const visible = (el: Element) => {
+    const leaves = Array.from(document.querySelectorAll('div,span,h1,h2,strong'))
+    return leaves.some((el) => {
       const r = el.getBoundingClientRect()
       const s = getComputedStyle(el)
       return r.width > 0 && r.height > 0 && s.display !== 'none' && s.visibility !== 'hidden'
-    }
-    const leaves = Array.from(document.querySelectorAll('div,span,h1,h2,strong'))
-    return leaves.some(el => el.children.length === 0 && heading.test(el.textContent.trim()) && visible(el))
+        && el.children.length === 0 && heading.test(el.textContent.trim())
+    }) || Array.from(document.querySelectorAll('[role="dialog"][aria-label]')).some((el) => {
+      const r = el.getBoundingClientRect()
+      const s = getComputedStyle(el)
+      return r.width > 0 && r.height > 0 && s.display !== 'none' && s.visibility !== 'hidden'
+        && heading.test(el.getAttribute('aria-label') ?? '')
+    })
   }, PREVIEW_NOTICE_HEADING).catch(() => false)
   const cont = page.getByRole('button', { name: new RegExp(`^(${PREVIEW_NOTICE_CONTINUE.join('|')})$`) }).first()
   let visible = await present()

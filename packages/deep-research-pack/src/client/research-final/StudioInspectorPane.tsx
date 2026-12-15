@@ -2,8 +2,8 @@
  * StudioInspectorPane.tsx —— 全屏三栏精读台右侧常驻对照栏（证据卡速览 / Critic 核查清单）。
  */
 import { useId, type ReactNode } from 'react'
-import { Button, LinkIconMedium, SegmentedControl, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
-import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
+import { Button, LinkIconMedium, SegmentedControl, Tag } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { ClaimsAuditSummary } from '../../lib/run/claims-verdicts.ts'
 import type { EvidencePreviewEntry } from '../../lib/run/evidence-preview.ts'
 import { ClaimsAuditView } from './ClaimsAuditView.tsx'

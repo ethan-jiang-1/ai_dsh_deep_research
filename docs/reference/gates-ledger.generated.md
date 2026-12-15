@@ -44,7 +44,7 @@
 | `note-owner` | — | — | `note-owner-orphan`、`note-owner-fenced-ghost`、`note-owner-rejected-orphan` |
 | `dev-skill-format` | — | — | `dev-skill-format-name-mismatch` |
 | `proposed-pointer-live` | — | — | `proposed-pointer-dangling` |
-| `vendor-pin` | `checks/verify/gates/d-vendor.ts` | vendor/dsh submodule 在位且钉住 dsh-v0.2.2-rc.5 = 9c2670d3bc； | NO_CASE：断言对象 = submodule 钉身份（副本不含 submodule 内容，基线即红） |
+| `vendor-pin` | `checks/verify/gates/d-vendor.ts` | vendor/dsh submodule 在位且钉住 dsh-v0.3.0-rc.2 = 3c8592f541； | NO_CASE：断言对象 = submodule 钉身份（副本不含 submodule 内容，基线即红） |
 | `vendor-clean` | — | — | NO_CASE：断言对象 = submodule 的 git status（副本无此仓库） |
 | `pin-agreement` | — | — | NO_CASE：真串读取在 submodule 一步 fail-loud，注入的伪串永不到达扫描步 |
 | `align-ledger` | — | — | `align-ledger-na-liveness-appears`、`align-ledger-na-liveness-decorative`、`align-ledger-na-liveness-glob`、`align-ledger-na-capability-undefended` 等 |

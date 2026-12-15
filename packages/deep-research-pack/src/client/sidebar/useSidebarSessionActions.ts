@@ -4,7 +4,7 @@
  * 将会话突变、活动拒绝二次确认与重名校验从 `ResearchSidebarBrowser` 拆出，保持主视图在单文件预算内。
  */
 import { useEffect, useRef, useState } from 'react'
-import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
+import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { errorDetailOf } from '../../lib/shared/error-detail.ts'
 import type { BrowserSessionRow } from './SidebarBrowserSections.tsx'

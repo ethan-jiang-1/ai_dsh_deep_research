@@ -22,7 +22,7 @@ import { SidebarRightTabRegistry } from '../../../vendor/dsh/packages/client/ui-
 import { RemoteMock, ok as remoteOk, openStream } from '../../../vendor/dsh/packages/test-support/remote-mock/src/index.ts'
 import type {} from '@deepseek-ai/dsh-client-ui-workspace/client'
 import type { UseMenuOpenState } from '@deepseek-ai/dsh-client-ui-workspace/client'
-import { resolveSlotLabel, type ChildrenDecl, type HostObservable, type SlotHookFactory, type StoredEntry } from '@deepseek-ai/dsh-client-ui-slots'
+import { resolveSlotLabel, type ChildrenDecl, type HostObservable, type SlotHookFactory, type StoredEntry } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type {
   SidebarRightTabInfo,
   SidebarRightTabInjected,

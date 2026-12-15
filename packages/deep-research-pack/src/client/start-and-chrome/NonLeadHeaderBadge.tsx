@@ -6,7 +6,7 @@
  * 仅当顶层历史/异常会话运行在非 `lead` 预设时显示人话只读提示标，避免用户对行为差异困惑。
  */
 import type { ReactNode } from 'react'
-import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import { RESEARCH_TOOL_KEYS } from '../contract/keys.ts'
 import type { DeepResearchPackLocaleKey } from '../locales.ts'

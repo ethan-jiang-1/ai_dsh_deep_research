@@ -19,8 +19,9 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const CLIENT_SRC = join(ROOT, 'packages', 'deep-research-pack', 'src', 'client')
 
 const WATCHED_PACKAGES = {
-  '@deepseek-ai/dsh-client-ui-primitives': join(ROOT, 'vendor', 'dsh', 'packages', 'client', 'ui-primitives', 'src', 'index.ts'),
-  '@deepseek-ai/dsh-client-ui-slots': join(ROOT, 'vendor', 'dsh', 'packages', 'client', 'ui-slots', 'src', 'index.ts'),
+  // 0.3.0：客户端包根 src/index.ts 已改为 Host 空壳（只有 apply）；真实值导出在 src/client/index.ts。
+  '@deepseek-ai/dsh-client-ui-primitives': join(ROOT, 'vendor', 'dsh', 'packages', 'client', 'ui-primitives', 'src', 'client', 'index.ts'),
+  '@deepseek-ai/dsh-client-ui-slots': join(ROOT, 'vendor', 'dsh', 'packages', 'client', 'ui-slots', 'src', 'client', 'index.ts'),
 }
 
 function walkTs(dir: string): string[] {
@@ -44,7 +45,9 @@ function extractRuntimeImports(
   for (const stmt of sf.statements) {
     if (!ts.isImportDeclaration(stmt)) continue
     if (!ts.isStringLiteral(stmt.moduleSpecifier)) continue
-    const pkg = stmt.moduleSpecifier.text
+    const rawPkg = stmt.moduleSpecifier.text
+    // 0.3.0：运行时值导入走 `/client` 子路径；归一回包根名与 vendor 值导出表对齐。
+    const pkg = rawPkg.endsWith('/client') ? rawPkg.slice(0, -'/client'.length) : rawPkg
     if (!packageNames.has(pkg)) continue
     const clause = stmt.importClause
     if (clause === undefined || clause.phaseModifier === ts.SyntaxKind.TypeKeyword) continue
@@ -119,7 +122,7 @@ test('client-primitives ②（负控）：导入已移除的 0.2.2 符号 useAnc
   const badImports = extractRuntimeImports(
     'synthetic.tsx',
     [
-      "import { Button, useAnchoredPosition } from '@deepseek-ai/dsh-client-ui-primitives'",
+      "import { Button, useAnchoredPosition } from '@deepseek-ai/dsh-client-ui-primitives/client'",
       "import { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'",
     ].join('\n'),
     pkgSet,

@@ -5,7 +5,8 @@
 // 都必须在 vendor 原生 restoreReleasedV4Artifact 下通过；畸形 header 与缺字段 artifact 必须被拒。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { KNOWN_SESSION_EVENT_TYPES, Session, SessionId } from '../../vendor/dsh/packages/core/session/src/index.ts'
+import { KNOWN_SESSION_EVENT_TYPES, SessionId } from '../../vendor/dsh/packages/core/session/src/index.ts'
+import { createDetachedSession } from '../pack/detached-session-helpers.ts'
 import { createUserMessage } from '../../vendor/dsh/packages/llm/llm/src/index.ts'
 import type { SessionFormatArtifact } from '../../vendor/dsh/packages/session/session-format/src/types.ts'
 import { assertReleasedV4Header, restoreReleasedV4Artifact } from '../../vendor/dsh/packages/session/session-format-v3-to-v4/src/validation.ts'
@@ -27,7 +28,7 @@ function artifactOfJson(header: unknown, events: readonly unknown[], inheritedEv
 }
 
 test('appendFallbackSessionTitle 的 session/title 在 vendor V4 restore 下合法；空会话不写非法标题', () => {
-  const live = Session.create(SessionId('v4-parity-live'), [], { ...HEADER, id: SessionId('v4-parity-live') })
+  const live = createDetachedSession('v4-parity-live', [], { ...HEADER, id: SessionId('v4-parity-live') })
   const message = createUserMessage({
     content: [{ type: 'text', text: 'Parity title' }],
     source: { kind: 'user' },
@@ -42,7 +43,7 @@ test('appendFallbackSessionTitle 的 session/title 在 vendor V4 restore 下合�
   assert.equal(titleData?.source?.kind, 'fallback')
   assert.doesNotThrow(() => restoreReleasedV4Artifact(artifactOfJson(live.header, live.snapshotEvents()), KNOWN_SESSION_EVENT_TYPES))
 
-  const empty = Session.create(SessionId('v4-parity-empty'), [], { ...HEADER, id: SessionId('v4-parity-empty') })
+  const empty = createDetachedSession('v4-parity-empty', [], { ...HEADER, id: SessionId('v4-parity-empty') })
   assert.equal(appendFallbackSessionTitle(empty, 'No user message'), false, '无 user/message 时不得写非法 fallback 标题')
   assert.equal(empty.snapshotEvents().some(event => event.type === 'session/title'), false)
 })

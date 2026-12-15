@@ -21,7 +21,7 @@ import type { SessionListState, SessionProjectionSnapshot, SessionSummary } from
 import type { StartCardProps } from '../../../packages/deep-research-pack/src/client/start-and-chrome/StartCard.tsx'
 import type { WorkspaceSnapshot } from '@deepseek-ai/dsh-api-workspace-controller/client'
 import type { PanelInfo } from '@deepseek-ai/dsh-client-ui-layout/client'
-import type { SnapshotSelectorHook } from '@deepseek-ai/dsh-client-ui-slots'
+import type { SnapshotSelectorHook } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { loadRtl, makeMaliciousRunSource, makeTranslator, type TreeDir } from '../client-dom-helpers.ts'
 import { en, zh } from '../../../packages/deep-research-pack/src/client/locales.ts'
 import { createFinalAvailabilityStore } from '../../../packages/deep-research-pack/src/client/contract/final-availability-store.ts'

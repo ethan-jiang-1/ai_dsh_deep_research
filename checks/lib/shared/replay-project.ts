@@ -98,13 +98,19 @@ export function projectText(text: string, roots: readonly PositionRoot[]): strin
 }
 
 /**
- * time-context 正文 → 结构令牌。整体替换（丢弃墙钟与时区行）；无前缀原样返回。
+ * time-context 正文 → 结构令牌。0.3.0 起正文包在 `<system-reminder>` 里，且新增「浏览器时区」与
+ * 「距上一模型可见消息时长」两行；只把墙钟替换为 `{{time}}`、时长替换为 `{{elapsed}}`，其余措辞
+ * 保真（静态文案变了 B 层照样抓）。旧 `time-context:turn=N;step=M` 形态原样返回（幂等）。
  * @param text
  */
 export function projectTimeContext(text: string): string {
-  const body = text
-  const m = /^Time sampled while preparing turn (\d+), step (\d+):/.exec(body)
-  return m === null ? body : `time-context:turn=${m[1]};step=${m[2]}`
+  const wrapper = /^<system-reminder>\n([\s\S]*?)\n<\/system-reminder>(\n?)$/.exec(text)
+  const body = wrapper?.[1] ?? text
+  const m = /^Time sampled while preparing turn (\d+), step (\d+): [^\n]*\n([\s\S]*)$/.exec(body)
+  if (m === null) return text
+  const rest = (m[3] ?? '').replace(/^(Elapsed since the preceding [^:\n]+: ).*$/m, '$1{{elapsed}}.')
+  const canonical = `Time sampled while preparing turn ${m[1] ?? ''}, step ${m[2] ?? ''}: {{time}}\n${rest}`
+  return wrapper === null ? canonical : `<system-reminder>\n${canonical}\n</system-reminder>${wrapper[2] ?? ''}`
 }
 
 /** 首见序身份令牌化（vendor identity.ts 单日志核心：header session id、message id、`*Id`/`id` 键上的 uuid 片段值）。 */
@@ -230,9 +236,23 @@ export function projectLog(logText: string, roots: readonly PositionRoot[]): { l
     delete rest.time
     if (!isTimeContext(rest)) return rest
     const data = dataOf(rest)
-    return { ...rest, data: { ...data, content: contentOf(rest).map(part => (
-      isRecord(part) && part.type === 'text' && typeof part.text === 'string' ? { ...part, text: projectTimeContext(part.text) } : part
-    )) } }
+    const source = data.source
+    const rawSections = isRecord(source) ? source.sections : undefined
+    const sections = Array.isArray(rawSections)
+      ? (rawSections as readonly unknown[]).map(section => (
+        isRecord(section) && typeof section.text === 'string' ? { ...section, text: projectTimeContext(section.text) } : section
+      ))
+      : null
+    return {
+      ...rest,
+      data: {
+        ...data,
+        ...(sections === null || !isRecord(source) ? {} : { source: { ...source, sections } }),
+        content: contentOf(rest).map(part => (
+          isRecord(part) && part.type === 'text' && typeof part.text === 'string' ? { ...part, text: projectTimeContext(part.text) } : part
+        )),
+      },
+    }
   });
   // 身份令牌化 1:1 保长（逐条映射），首项缺省回落到投影前 header 只为类型收窄——运行时不可达。
   const [projectedHeader = header, ...projectedEvents] = tokenizeIdentities([header, ...events])
@@ -291,7 +311,15 @@ export function fixedPointViolations(logText: string, roots: readonly PositionRo
   };
   body.forEach((event, index) => {
     if ('seq' in event || 'time' in event) issues.push(`正文行 ${index + 2} 残留 seq/time 包络`)
-    if (isTimeContext(event) && !contentOf(event).some(part => isRecord(part) && part.type === 'text' && String(part.text).startsWith('time-context:turn='))) {
+    if (!isTimeContext(event)) return
+    const textParts = [...contentOf(event).map(part => partText(part))]
+    const source = dataOf(event).source
+    if (isRecord(source) && Array.isArray(source.sections)) {
+      for (const section of source.sections) {
+        if (isRecord(section) && typeof section.text === 'string') textParts.push(section.text)
+      }
+    }
+    if (textParts.some(text => projectTimeContext(text) !== text)) {
       issues.push(`正文行 ${index + 2} time-context 正文未结构化`)
     }
   })

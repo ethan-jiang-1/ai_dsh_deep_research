@@ -52,7 +52,7 @@ vendor/dsh/                    pinned submodule（绝对只读铁律：仅人类
 
 ## 4. 工具面（四研究角色共同基座 + 差异；方法编辑见 [roles.md §5](./contracts/roles.md)）
 
-- **工具底座与角色差异**：全角色共持 `tool-fs` / `tool-fs-search` / `tool-skill` / `tool-todo`；**`tool-web`** 随非 Lead 研究角色（Scout/Analyst/Critic）与 workers 挂载（Lead 刻意不挂，不代跑搜索；`fetch: true`、`searchTimeoutMs`、`fetchTimeoutMs: 45000` 为抓取两腿兜底，正本见 preset 源）。
+- **工具底座与角色差异**：全角色共持 `tool-fs` / `tool-fs-search` / `tool-skill` / `tool-todo`（`tool-skill` 以 `excludedSkills` 排除 0.3.0 上游全局技能 `official-plugins` / `personalized-pages`，只暴露角色自己的 skill 目录）；**`tool-web`** 随非 Lead 研究角色（Scout/Analyst/Critic）与 workers 挂载（Lead 刻意不挂，不代跑搜索；`fetch: true`、`searchTimeoutMs`、`fetchTimeoutMs: 45000` 为抓取两腿兜底，正本见 preset 源）。
 - **检索底座与 provider 选择**：web providers 归 dsh-base 的 host 面出厂行，不进本包 bundle；bundle 的 `- id: web` 替换行固定搜索为 `deepseek-search-api`（[deepseek-search Note](../notes/implemented/feature/2026-10-27-deepseek-search-api-retrieval.md)）、抓取为本包回退 provider `deepseek-fallback-fetch`（先本地 http，取不到再走 Fetch API，[fetch-fallback Note](../notes/implemented/architecture/2026-10-27-fetch-fallback-provider.md)；外发前的公网地址边界 = [public-url-boundary](../notes/implemented/bug-fix/2026-12-13-fetch-fallback-public-url-boundary.md)；web seam 为单 provider 语义、pack 层不做搜索降级的负向证明见 [search-fallback-seam](../notes/implemented/architecture/2026-09-27-search-fallback-seam.md)）。Search/Fetch API 与 chat 共用 `DEEPSEEK_API_KEY`；实验性 `browser-use` 族暂不采纳（理由与重启判据见 [browser-use 否决](../notes/rejected/feature/2026-09-30-browser-use-adoption.md)）。
 - **lead 独有**：`tool-ask-user`（HITL 两点交互唯一持有人）+ `tool-present`（成品声明权）。
 - **lead / scout / analyst**：`tool-subagent`（`maxDepth: 2` + `allowedAgentPresets` 见 §3）。

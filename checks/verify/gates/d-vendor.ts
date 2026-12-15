@@ -13,11 +13,11 @@ import { fieldOf, isRecord } from '../../lib/shared/unknown-readers.ts'
 const outTextOf = (value: string | null): string => value ?? ''
 
 export function runD() {
-// ── vendor-pin（vendor/dsh submodule 在位且钉住 dsh-v0.2.2-rc.5 = 9c2670d3bc；
+// ── vendor-pin（vendor/dsh submodule 在位且钉住 dsh-v0.3.0-rc.2 = 3c8592f541；
 //    D10 销账的机械面——机制权威自持）──
   if (isGateActive('vendor-pin')) {
     const gate = 'vendor-pin'
-  const PIN = '9c2670d3bce5275e0d1610272958121af87787bb'
+  const PIN = '3c8592f5417a5cb74e52832ac656260f3a3b58ee'
   if (!existsSync(join(ROOT, '.gitmodules'))) fail(gate, '.gitmodules 缺席')
   else {
       const gm = readFileSync(join(ROOT, '.gitmodules'), 'utf8')
@@ -29,7 +29,7 @@ export function runD() {
   const m = r.stdout ? /^[-+ ]?([0-9a-f]{40})/.exec(r.stdout.trim()) : null
   const pinned = m?.[1]
   if (pinned === undefined) fail(gate, 'submodule status 不可读——检查 git submodule init/update')
-  else if (pinned !== PIN) fail(gate, `vendor/dsh 钉在 ${pinned.slice(0, 8)}——应为 ${PIN.slice(0, 8)}（dsh-v0.2.2-rc.5）`)
+  else if (pinned !== PIN) fail(gate, `vendor/dsh 钉在 ${pinned.slice(0, 8)}——应为 ${PIN.slice(0, 8)}（dsh-v0.3.0-rc.2）`)
 }
 
   // ── vendor-clean（vendor/dsh 只读铁律：零未提交改动——机制权威不许就地改）──

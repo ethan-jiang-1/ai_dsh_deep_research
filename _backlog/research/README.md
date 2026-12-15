@@ -184,9 +184,9 @@ status——材料的状态就是题的状态。
 
 | 研究题 | 一句话 |
 |---|---|
-| [dsh-vendor-030-migration/](dsh-vendor-030-migration/README.md) | DSH `0.2.2-rc.5` → `0.3.0-rc.2` 升 pin 对本仓 `deep-research-pack` 的适配面（2026-12-15） |
+| （暂无活跃研究题） | — |
 
-最近归档 = [V7 方法与档案](../_archived/research/preference-entry-and-hub/README.md)（2026-12-15，Issue 卡已结）；更早 2026-12-14：[单代理 Harness 双系统借调研](../_archived/research/single-agent-harness-borrowing/README.md)。
+最近归档 = [DSH 0.3.0 升 pin 迁移适配](../_archived/research/dsh-vendor-030-migration/README.md)（2026-12-15，Issue 卡已结）；更早 2026-12-15：[V7 方法与档案](../_archived/research/preference-entry-and-hub/README.md)；2026-12-14：[单代理 Harness 双系统借调研](../_archived/research/single-agent-harness-borrowing/README.md)。
 
 归档题名见 [_archived/research/README.md](../_archived/research/README.md)；本页只列活跃题名，不重复逐文件清单，也不抄状态（状态正本 = 题名页）。
 
