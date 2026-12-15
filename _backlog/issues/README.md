@@ -4,7 +4,7 @@
 
 ## 活跃清单
 
-（暂无活跃 issue）
+- 2026-12-15：[vendor/dsh 升 0.3.0-rc.2 — deep-research-pack 迁移适配](2026-12-15-dsh-030-vendor-pin-migration.md)（Task — 待落地；结论倾向：现在做；去向：implemented）
 
 已结卡见 [_archived/settled_issues](../_archived/settled_issues/README.md)。
 
