@@ -224,6 +224,19 @@ test('启动首动作一致：安装行 = 手册（CLI 建 profile + tarball 装
     'guides/run-ops.md §0 仍把 boot-run 写成启动首动作——应先 run-driver，boot-run 只作底层说明')
 })
 
+test('代理起通道：入口链写明 workspace-write、禁止 danger-full-access 误升权', () => {
+  const skill = read('.agents/skills/running-a-research-run/SKILL.md')
+  assert.match(skill, /workspace-write/, 'running-a-research-run 未写明代理起通道用 workspace-write')
+  assert.match(skill, /danger-full-access/, 'running-a-research-run 未写明禁止 danger-full-access 误升权')
+  const agents = read('AGENTS.md')
+  assert.match(agents, /danger-full-access/, 'AGENTS.md 未写明禁止 danger-full-access 起通道')
+  const guide = read('docs/guides/run-ops.md')
+  const runStart = guide.indexOf('## 0. 开跑')
+  const section = guide.slice(runStart, guide.indexOf('\n## 0.05', runStart))
+  assert.match(section, /workspace-write/, 'run-ops §0 未写明代理起通道用 workspace-write')
+  assert.match(section, /danger-full-access/, 'run-ops §0 未写明禁止 danger-full-access 误升权')
+})
+
 test('BUG-327：run-driver 只经共享构造器建 probe 键，不再内联身份', () => {
   const source = read('tools/channel/run-driver.ts')
   assert.ok(!source.includes('probeIdentityOf('), 'run-driver 又内联了 probeIdentityOf——读写键可能再次不对称')

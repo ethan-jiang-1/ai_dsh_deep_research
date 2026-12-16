@@ -37,6 +37,9 @@
   补救，**先看占用者是谁**：若是本仓在飞的 run 通道 → **别另起**，用它（URL/token 见启动横幅或
   `runtime/smoke-workspace/web.log`）；不是 → 换端口，或确认后停掉它（**别盲杀**：在飞会话的
   日志尾部可能丢失——BUG-007 卡）。想守在前台看日志 = `bash tools/channel/boot-run.sh`（底层启动面）；
+- **代理代跑启动**（用户说「起一下/重启插件」）：`source tools/env.sh && node tools/channel/run-driver.ts up`；
+  工具侧保持 **workspace-write**，不申 `danger-full-access`（误弹全权审批，与用户意图无关）。用户请求 = 当轮授权
+  （[dev-loop.md §0](./dev-loop.md)）；沙箱仍拒时才用最窄升权，不得默认把起通道当成须人类点批准的全权操作；
 - **环境不变式（2026-11-05 用户定调）**：启动一律落在**隔离 dev home**（`tools/env.sh` 把 `DSH_HOME`
   指到 `runtime/harness-home`，绝不落到日用 `~/.dsh`；换实例用 `DSH_DEV_HOME`），且载入路径
   **尽量与用户安装同形**：CLI 建 profile → `dsh plugin --profile deep-research add file:<tgz>` →

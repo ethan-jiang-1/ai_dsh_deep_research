@@ -50,6 +50,7 @@ DSH Deep Research 插件：唯一自写包 [`packages/deep-research-pack`](packa
 | 启动研究 run 通道 | `node tools/channel/run-driver.ts up` | 自 `source`；固定次序 profile → `plugin add` → `dsh --profile` → 工作区；勿手起 `dsh`（操作 = [run-ops.md](docs/guides/run-ops.md)） |
 
 **意图鉴别**：「启动/起一下/给我看看这个插件」= 上表那一行（本仓研究通道，一条命令出 URL，host 漂移自愈），不是 harness 的插件装卸面（`plugin_manager` / Cordis 插件技能管的是当前 profile 的插件条）；加载细节 = [running-a-research-run](.agents/skills/running-a-research-run/SKILL.md) §1。
+**代理起通道（DSH/Cursor 工具沙箱）**：`source tools/env.sh && node tools/channel/run-driver.ts up` 只用默认 `workspace-write`（`DSH_HOME` 在仓内 `runtime/`）；**禁止** `sandbox_permissions: danger-full-access`——会误弹全权审批。用户请求本身已是当轮授权（[dev-loop.md §0](docs/guides/dev-loop.md)），不得再「请批启动」。
 
 ## 硬红线（只读、隔离、密钥、Notes 与纪律）
 

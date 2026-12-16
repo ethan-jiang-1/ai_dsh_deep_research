@@ -22,6 +22,11 @@ run 的操作面是**文件 + 会话通道**，不是代码。启动器、观察
   1 = 红不得呈交 / 2 = 未跑）。它内部就是 `bash tools/channel/boot-run.sh`（幂等：组合校验 → 漂移检测 →
   boot web（`DSH_RUN_PORT`，缺省 3083）→ 仪表盘）+ `cdp-probe --open-status`。**呈交纪律 = 先自跑
   自修（红了当场修）+ 验浏览器面全绿，才把 URL 交给用户**（正本 = guides/run-ops.md §0 启动请求的呈交纪律）。
+  **代理在 harness 里代跑** = `source tools/env.sh && node tools/channel/run-driver.ts up`（`bash` 工具，仓根
+  `workdir`）；只用默认 **`workspace-write`**，**禁止** `sandbox_permissions: danger-full-access`——隔离
+  `DSH_HOME` 在仓内 `runtime/harness-home/`，不需要宿主全权；误申会弹出与任务无关的全权审批。用户说
+  「启动/重启/起一下插件」= 当轮已授权（[dev-loop.md §0](../../../docs/guides/dev-loop.md)），**不得**再向用户要
+  「批准启动」；沙箱仍拒时才按 dev-loop §0 用最窄升权，红了自修后重跑同一条。
   通道已在飞时 `up` 直接复用不另起；只想重验面 = `node tools/channel/run-driver.ts probe`。
   **启动加速（边界不变）**：boot-run 默认用 vendor **构建产物** `lib/bin.js`（≈3s；`DSH_RUN_RUNTIME=source`
   退回 tsx 源码 ≈13s），仍是同一条 `dsh --profile` 启动面；`up` 对同一 pack 源 + 同一 runtime 构建的最近
