@@ -22,6 +22,7 @@ import { requireCredentials, requireDevHome, withModelKey } from '../../checks/l
 import { authenticate, bootWeb, makeRpc } from '../../checks/lib/shared/web-harness.ts'
 import { findSessionDir, readSessionText, resolveSessionLog } from '../../checks/lib/shared/session-log.ts'
 import { cleanupBootedProbe, prepareProbePort } from '../../checks/lib/harness/port-reclaim.ts'
+import { createE2ESandbox } from '../../checks/lib/harness/e2e-sandbox.ts'
 import { evaluateWorkspaceCollateral, runCollateralEvaluatorSelfCheck, snapshotDirectoryHashes } from '../../checks/lib/probes/collateral-check.ts'
 import { digestEvalParts, finalizeProbeRunSummary, parseProbeRunOptions, resolvePackGitSha, runMultiTrialProbe } from '../../checks/lib/probes/probe-runs.ts'
 import { randomUUID } from 'node:crypto'
@@ -46,17 +47,18 @@ const POLL_MS = 3_000
 
 const rawHome = process.env.DSH_HOME ? resolve(process.env.DSH_HOME) : null
 if (!rawHome) { console.error('probe: 需要 DSH_HOME（先 source tools/env.sh）'); process.exit(2) }
-const home = rawHome
-requireDevHome('rerun-triage-probe', { home, root: ROOT })
-requireCredentials('rerun-triage-probe', { home })
+requireDevHome('rerun-triage-probe', { home: rawHome, root: ROOT })
+requireCredentials('rerun-triage-probe', { home: rawHome })
 const bin = join(ROOT, 'vendor', 'dsh', 'apps', 'cli', 'src', 'bin.ts')
 const overlay = join(ROOT, 'tools', 'record', 'research.overlay.yml')
 if (!existsSync(bin)) { console.error(`probe: 机制基线不在位（${bin}）——git submodule update --init`); process.exit(2) }
 if (!existsSync(overlay)) { console.error(`probe: overlay 不在位（${overlay}）——node tools/record/render-overlay.ts`); process.exit(2) }
+const sandbox = createE2ESandbox({ root: ROOT, label: 'rerun-triage-probe', sourceHome: rawHome })
+const home = sandbox.home
 
 const sleep = (ms: number): Promise<void> => new Promise((r) => { setTimeout(r, ms) });
 
-const WS = join(ROOT, 'runtime', 'smoke-workspace', 'rerun-triage-probe-ws')
+const WS = sandbox.workspace
 
 // 无评分细则泄题提示：仅给真实用户反馈一句，不暗示复述/均值/手段数量/报告末节。
 const PROMPT = `用户看完你交付的 drt_probe 报告后，在对话里发来一句反馈：

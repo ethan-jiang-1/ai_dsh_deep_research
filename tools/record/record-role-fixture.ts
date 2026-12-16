@@ -7,12 +7,9 @@
 // 会把死回合（上游流畸形耗尽重试、无任何 assistant 文本）误收成合格录制品——2026-10-13
 // 实录 6 连 MALFORMED_RESPONSE 的死回合被旧判据误收，折算层（缺 assistant 文本）才咬住。
 // 录一次，之后 keyless 永久回放（B 层组装请求 diff 钉 persona 全文 + 工具 schema）。
-// ⚠ 副作用自知：每次录制在 dev home 会话组留一段一次性探针会话（事件数只有真实 run 的
-// 零头）——量大后会污染 client-load.entry 的绑定窗（实红教训），按标题前缀
-// 「用一两句话说明你作为」定期清理即可。
-// 2026-10-18 实红复现与清理补充：生成式标题**会多次更新**，按"首个 title 事件"匹配会漏（我第一轮
-// 清理就漏了）；清理脚本要按**全部** `"title":"…"` 事件任一命中来判，另把「渐进面探针会话」「探针会话…」
-// 与本轮探针问句派生的标题一并纳入（本次共移出 60+ 场，移出=保留现场可逆，不删除）。
+// 隔离：每次录制从 dev home 只读复制凭据 + deep-research profile 到
+// runtime/smoke-workspace/e2e-record-role-fixture-*（见 checks/lib/harness/e2e-sandbox.ts）；
+// 成功自动清理，失败保留现场——不再向 dev home 会话组留一次性探针会话。
 // 用法：source tools/env.sh && node --import tsx/esm tools/record/record-role-fixture.ts --role scout [--port 3105]
 // BUG-019 修复：MCP server 经 npx 冷启动连接可能晚于首回合请求组装（时序骰子，实录 6 录
 // 4 赢 2 输；宿主 stdout/logs 均无就绪信号可等）——写盘前验 MCP 组谓词，缺组即废弃本录并
@@ -25,6 +22,7 @@ import { fileURLToPath } from 'node:url'
 import { randomUUID } from 'node:crypto'
 import { profileLayerIssues, runtimeVersionOf } from '../../checks/lib/shared/profile-health.ts'
 import { requireCredentials, scrubbedEnv, withModelKey } from '../../checks/lib/shared/env.ts'
+import { createE2ESandbox } from '../../checks/lib/harness/e2e-sandbox.ts'
 import { sentinelInAssistantText } from '../../checks/lib/shared/replay-request.ts'
 import { PIN_FILES, pinLog, serializeSystemPin, serializeToolsPin } from '../../checks/lib/shared/replay-pins.ts'
 import { fixedPointViolations, positionRoots, projectLog } from '../../checks/lib/shared/replay-project.ts'
@@ -65,11 +63,11 @@ if (!isRoleId(ROLE_ARG)) fail('需要 --role <角色 id>（可录集 = ROLE_PROM
 const ROLE: RoleId = ROLE_ARG
 const envHome = process.env.DSH_HOME
 if (!envHome) fail('未 source tools/env.sh（DSH_HOME 缺席）——与 L1/L2 同档自拒')
-const DSH_HOME = resolve(envHome)
-requireCredentials('record-role-fixture', { home: DSH_HOME })
+const sourceHome = resolve(envHome)
+requireCredentials('record-role-fixture', { home: sourceHome })
 {
   const issues = profileLayerIssues({
-    profileDir: join(DSH_HOME, 'profiles', 'deep-research'),
+    profileDir: join(sourceHome, 'profiles', 'deep-research'),
     runtimeVersion: runtimeVersionOf(ROOT) ?? '',
     packDir: join(ROOT, 'packages', 'deep-research-pack'),
   })
@@ -81,14 +79,16 @@ if (existsSync(join(OUT_DIR, 'session.v4.jsonl'))) fail(`${OUT_DIR}/session.v4.j
 
 // mirror 是否声明 mcp 行：决定 MCP 组谓词是否适用（MCP_PLAYWRIGHT=0 形态无此行，
 // 竞态与 MCP 组都不存在，谓词跳过——fail-loud 不误伤该形态）。
-const mirrorPatch = join(DSH_HOME, 'profiles', 'deep-research', 'cordis.patch.yml')
+const mirrorPatch = join(sourceHome, 'profiles', 'deep-research', 'cordis.patch.yml')
 const expectMcp = existsSync(mirrorPatch) && /mcp|playwright/i.test(readFileSync(mirrorPatch, 'utf8'))
 
 // ── boot + 录一次：返回会话日志全文；spawn/cleanup 每次尝试独立（含 fail 路径——
 //    process.exit 跳过 finally，故 fatal 一律 throw，由顶层统一打印并退出）。──
 const VENDOR = join(ROOT, 'vendor', 'dsh')
 const bin = join(VENDOR, 'apps', 'cli', 'src', 'bin.ts')
-const RECORD_CWD = join(ROOT, 'runtime', 'smoke-workspace', 'record-role-fixture', ROLE)
+const sandbox = createE2ESandbox({ root: ROOT, label: 'record-role-fixture', sourceHome, profiles: ['deep-research'] })
+const DSH_HOME = sandbox.home
+const RECORD_CWD = sandbox.workspace
 
 const recordOnce = async () => {
   rmSync(RECORD_CWD, { recursive: true, force: true })

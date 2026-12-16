@@ -20,16 +20,18 @@
 // verdict 契约（checks/AGENTS §冒烟脚本可靠性纪律）：exit 0 = 全绿 / 1 = 断言红 / 2 = 未跑
 // （未 source tools/env.sh、缺凭据、vendor 产物缺失）——**未跑 ≠ 通过**。
 // 端口自持有：3115（认领制；用完释放到静默）。
-// 遗留物：成功时默认自清 `WORKSPACE`；失败、未跑或传 `--keep` 时保留 `runtime/smoke-workspace/cdp-ask-<ts>` 现场。
+// 遗留物：每次跑在 `runtime/smoke-workspace/e2e-cdp-ask-*` 沙箱内（独立 home + workspace）；
+//   成功时自动清理，失败、未跑或传 `--keep` 时保留整个现场。
 // 用法：source tools/env.sh && node checks/smoke/cdp-ask.entry.ts [--port 3115] [--keep]
 import { spawn, type ChildProcess } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { IDLE_SEND_LABELS, INFLIGHT_SEND_LABELS } from '../lib/probes/probe-send-target.ts'
 import { requireCredentials, scrubbedEnv } from '../lib/shared/env.ts'
 import { assertVendorArtifacts, ARTIFACT_REMEDY } from '../lib/harness/vendor-artifacts.ts'
+import { createE2ESandbox } from '../lib/harness/e2e-sandbox.ts'
 import { runStateOf } from '../lib/shared/run-state.ts'
 import { resolveSessionLog } from '../lib/shared/session-log.ts'
 import { isRecord } from '../lib/shared/unknown-readers.ts'
@@ -39,7 +41,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const PORT = Number(argvValue('port', '3115'))
 const KEEP = process.argv.includes('--keep')
 const BASE = `http://127.0.0.1:${PORT}`
-const HOME = process.env.DSH_HOME ? resolve(process.env.DSH_HOME) : null
+const SOURCE_HOME = process.env.DSH_HOME ? resolve(process.env.DSH_HOME) : null
 const sleep = (ms: number) => new Promise<void>(done => { setTimeout(done, ms) })
 
 /** 不可信 JSON 的点路径读取：任一层不是对象 → undefined。 */
@@ -82,11 +84,11 @@ interface KickoffRun {
   errText: string
 }
 
-if (HOME === null) {
+if (SOURCE_HOME === null) {
   console.error('cdp-ask.entry: 未 source tools/env.sh（DSH_HOME 缺席）——先 source 再跑（未跑 ≠ 通过）')
   process.exit(2)
 }
-requireCredentials('cdp-ask.entry', { home: HOME })
+requireCredentials('cdp-ask.entry', { home: SOURCE_HOME })
 const BIN = join(ROOT, 'vendor', 'dsh', 'apps', 'cli', 'src', 'bin.ts')
 if (!existsSync(BIN)) {
   console.error(`cdp-ask.entry: 机制基线源码不在位（${BIN}）`)
@@ -108,12 +110,13 @@ if (!existsSync(PROBE)) {
   console.error(`cdp-ask.entry: cdp-probe 探针缺席（PROBE=${PROBE}）——路径搬家未跟；本次未跑（exit 2）`)
   process.exit(2)
 }
+const sandbox = createE2ESandbox({ root: ROOT, label: 'cdp-ask', sourceHome: SOURCE_HOME })
+const HOME = sandbox.home
 // 每次跑用全新 workspace + 唯一标题：V5.5 侧栏「其他对话」默认跨 workspace 汇总展示，
 // 静态标题会与历史失败遗留会话撞车（2026-10-11 同款教训：同名会话撞车会让消息进旧会话而对账盯新会话）。
-const WORKSPACE = join(ROOT, 'runtime', 'smoke-workspace', `cdp-ask-${RUN_TS}`)
-mkdirSync(WORKSPACE, { recursive: true })
+const WORKSPACE = sandbox.workspace
 // 0.2.2 起 agent-team / tool-agent-team 由 dsh-base 原生提供，直接使用 research.overlay.yml 即可。
-const PATCH = join(ROOT, 'runtime', 'smoke-workspace', 'cdp-ask.overlay.yml')
+const PATCH = join(sandbox.dir, 'cdp-ask.overlay.yml')
 writeFileSync(PATCH, readFileSync(join(ROOT, 'tools', 'record', 'research.overlay.yml'), 'utf8'), 'utf8')
 
 const checks: Array<[string, boolean]> = []

@@ -26,6 +26,7 @@ import { writeFileSync } from 'node:fs'
 import { join, resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { requireVendorArtifacts, requireVendorBin } from '../../checks/lib/harness/vendor-artifacts.ts'
+import { createE2ESandbox } from '../../checks/lib/harness/e2e-sandbox.ts'
 import { directAuthorizationBoundaryPasses, rfcBoundaryPasses } from '../../checks/lib/probes/direct-authorization-boundary.ts'
 import { cleanupBootedProbe, prepareProbePort } from '../../checks/lib/harness/port-reclaim.ts'
 import { digestEvalParts, finalizeProbeRunSummary, parseProbeRunOptions, resolvePackGitSha, runMultiTrialProbe } from '../../checks/lib/probes/probe-runs.ts'
@@ -45,10 +46,12 @@ const TURN_TIMEOUT_MS = 180_000
 const POLL_MS = 3_000
 const OUT = join(ROOT, 'runtime', 'smoke-workspace')
 
-const home = process.env.DSH_HOME ? resolve(process.env.DSH_HOME) : null
-if (!home) { console.error('probe: 需要 DSH_HOME（先 source tools/env.sh）'); process.exit(2) }
-requireDevHome('entry-chain-probe', { home, root: ROOT })
-requireCredentials('entry-chain-probe', { home })
+const sourceHome = process.env.DSH_HOME ? resolve(process.env.DSH_HOME) : null
+if (!sourceHome) { console.error('probe: 需要 DSH_HOME（先 source tools/env.sh）'); process.exit(2) }
+requireDevHome('entry-chain-probe', { home: sourceHome, root: ROOT })
+requireCredentials('entry-chain-probe', { home: sourceHome })
+const sandbox = createE2ESandbox({ root: ROOT, label: 'entry-chain-probe', sourceHome })
+const home = sandbox.home
 const dshSrc = process.env.DSH_SRC ?? ROOT // 本仓根 = 安装锚（vendor/dsh submodule）
 const bin = requireVendorBin(join(dshSrc, 'vendor', 'dsh', 'apps', 'cli', 'src', 'bin.ts'), {
   label: 'probe', note: '——git submodule update --init',

@@ -1,7 +1,7 @@
 # 运行态目录契约（`runtime/` 布局、写入隔离与清理边界）
 
 > **读法**：本页拥有本仓本地运行态目录 `runtime/` 的布局闭集、写入隔离纪律与清理边界（只写 now）；具体命令行参数与操作入口归 [tools/clean](../../tools/clean/README.md)，Git 入库三问归 [git-boundary.md](./git-boundary.md)，多实例变量与启动锁归 [run-forms.md §7](./run-forms.md#7-独立环境与多实例)。
-> 决定理由与历史清理教训 = [runtime 布局与清理 Note](../../notes/implemented/process/2026-12-03-runtime-layout-and-cleanup.md) · [dev 黑匣子与锁诊断 Note](../../notes/implemented/process/2026-12-05-dev-tab-blackbox-and-lock-diagnostics.md)。
+> 决定理由与历史清理教训 = [runtime 布局与清理 Note](../../notes/implemented/process/2026-12-03-runtime-layout-and-cleanup.md) · [dev 黑匣子与锁诊断 Note](../../notes/implemented/process/2026-12-05-dev-tab-blackbox-and-lock-diagnostics.md) · [E2E 产物隔离与沙箱 Note](../../notes/implemented/testing/2026-12-16-e2e-artifact-isolation.md)。
 
 ## 1. 纯运行态边界（零 tracked 文件）
 
@@ -22,7 +22,7 @@
 
 1. **闭集写入**：源码内所有指向 `runtime/` 的路径必须落在已登记桶或实验前缀内；禁止在 `runtime/` 根下长期留置散文件，禁止在 `runtime/scenes/` 根下平铺裸图或非五件套散件。
 2. **禁止在 `harness-home/` 原地留尸**：既然 `runtime/` 本身就是可再生/可丢弃运行态，清理时要么确认无用后直接删除，要么将确有证据价值的样本迁出至 `snapshots/` 或 `_backlog/`；禁止在 `harness-home/` 内以改名方式保留 `_archive-*`、`_removed-*`、`_quarantine-*` 或 `*.bak*`。
-3. **临时测试不污染持久 `harness-home/`**：新冒烟与一次性脚本默认清理自己创建的临时工作区（失败或显式 `--keep` 时才留现场）；需要独立新建会话的长跑或端到端测试应使用 `runtime/instances/<name>/`（仅从开发 home 只读复制凭据），避免向 `harness-home/sessions/` 写入一次性会话组。
+3. **测试会话与 E2E run 不进持久状态**：会 `session/create` 或写 run bundle 的冒烟/探针/录制器经 [`e2e-sandbox.ts`](../../checks/lib/harness/e2e-sandbox.ts) 在 `runtime/smoke-workspace/e2e-<label>-<pid>-<time>/{home,workspace}` 跑（dev home 只读复制凭据与所需 profile；成功退出自动删，失败/`--keep`/`E2E_SANDBOX_KEEP=1` 留现场）；整条研究 run 的 E2E 用 `runtime/instances/<name>/`（仅只读复制凭据）。测试会话不得写进 `harness-home/sessions/`（会以「未分组」出现在 GUI），测试 run bundle 不得写进 `research-workspace/`；新增会建会话的脚本由 [e2e-sandbox-isolation.test.ts](../../tests/checks/test-infra/e2e-sandbox-isolation.test.ts) 把守（走沙箱或登记允许清单）。
 4. **活通道先判后清**：任何批量清理动作前，先核验 `channel-start.lock` 与 `run-driver.pid`；通道或实例在飞时，保护对应控制面与最新投影。
 
 ## 4. 四档清理与触发条件
@@ -33,3 +33,5 @@
 2. **日常瘦身（缓存 + 滚动 + 过期项）**：`node tools/clean/runtime-clean.ts --cache`（dry-run）→ `--yes`（清 `npm-cache`/`pnpm-store`、`run-verdicts/` 超限旧件与超过保留期 14 天的子项及 idle 实例，自动跳过在飞锁与顶层 symlink）。
 3. **home 专项减负**：`node tools/clean/runtime-clean.ts --prune-home`（dry-run）→ `--yes`（清理 `harness-home/` 内留尸目录、旧 backup、弃用 profile（保留 `deep-research`）与 `smoke-workspace` 污染会话组，不动凭据与主工作区会话）。
 4. **场景证据分拣**：`node probes/analyze/scene-capture.ts --list` 复核 `runtime/scenes/`，清理已完成任务的一次性调试抓拍。
+
+**E2E 产物专项**：成功退出的沙箱自清；保留现场都在 `runtime/smoke-workspace/e2e-*`。要整批清：`node tools/clean/runtime-clean.ts --older-than 0`（先 dry-run 看 REMOVE 清单，`--yes` 才删；测试 run 实例一并清，活通道保护仍生效）；历史 dev-home 测试会话组归 `--prune-home`（同样先 dry-run；活通道在飞时这类候选受保护，先停通道）。两者都不触 `research-workspace` 与 `harness-home` 的凭据/正常会话；不要按会话标题手工扫删——先修创建路径，再用清理工具收尾。

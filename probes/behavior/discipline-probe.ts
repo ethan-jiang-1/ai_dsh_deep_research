@@ -46,6 +46,7 @@ import { fileURLToPath } from 'node:url'
 import { presetRoles } from '../../checks/lib/shared/roles.ts'
 import { requireVendorArtifacts, requireVendorBin } from '../../checks/lib/harness/vendor-artifacts.ts'
 import { cleanupBootedProbe, prepareProbePort } from '../../checks/lib/harness/port-reclaim.ts'
+import { createE2ESandbox } from '../../checks/lib/harness/e2e-sandbox.ts'
 import { digestEvalParts, finalizeProbeRunSummary, parseProbeRunOptions, resolvePackGitSha, runMultiTrialProbe } from '../../checks/lib/probes/probe-runs.ts'
 import { argvValue } from '../../checks/lib/shared/cli-entry.ts'
 
@@ -62,10 +63,10 @@ const BOOT_TIMEOUT_MS = 120_000
 const TURN_TIMEOUT_MS = 120_000
 const POLL_MS = 3_000
 
-const home = process.env.DSH_HOME ? resolve(process.env.DSH_HOME) : null
-if (!home) { console.error('discipline-probe: 需要 DSH_HOME（先 source tools/env.sh）'); process.exit(2) }
-requireDevHome('discipline-probe', { home, root: ROOT })
-requireCredentials('discipline-probe', { home })
+const sourceHome = process.env.DSH_HOME ? resolve(process.env.DSH_HOME) : null
+if (!sourceHome) { console.error('discipline-probe: 需要 DSH_HOME（先 source tools/env.sh）'); process.exit(2) }
+requireDevHome('discipline-probe', { home: sourceHome, root: ROOT })
+requireCredentials('discipline-probe', { home: sourceHome })
 if (spawnSync('zstd', ['--version']).status !== 0) {
   console.error('discipline-probe: 需要 zstd 且须在 PATH 上（会话日志 zstd 压缩）')
   process.exit(2)
@@ -75,6 +76,8 @@ const bin = requireVendorBin(join(dshSrc, 'vendor', 'dsh', 'apps', 'cli', 'src',
 // boot 前自检（RFC vendor-build-guard）：0.1.7 起启动依赖构建产物，缺失时报错隐晦——
 // 提前拦成一行 remedy。exit 2 = 环境前置缺失（与"未 source env"同档）。
 requireVendorArtifacts(dshSrc)
+const sandbox = createE2ESandbox({ root: ROOT, label: 'discipline-probe', sourceHome })
+const home = sandbox.home
 
 // RPC 正本 = lib/web-harness.makeRpc（原值：前缀 `dp-`、无 AbortSignal 预算、
 // 失败文案与 200 字符截断逐字保形）

@@ -16,6 +16,7 @@ import { requireCredentials, requireDevHome, withModelKey } from '../../checks/l
 import { authenticate, bootWeb, makeRpc } from '../../checks/lib/shared/web-harness.ts'
 import { findSessionDir, readSessionText, resolveSessionLog } from '../../checks/lib/shared/session-log.ts'
 import { cleanupBootedProbe, prepareProbePort } from '../../checks/lib/harness/port-reclaim.ts'
+import { createE2ESandbox } from '../../checks/lib/harness/e2e-sandbox.ts'
 import {
   DEFAULT_CALIBRATION_THRESHOLDS,
   buildCalibrationBatchPrompt,
@@ -181,9 +182,9 @@ if (!['deepseek', 'pi-ai'].includes(JUDGE_PROVIDER)) {
 
 const rawHome = process.env.DSH_HOME ? resolve(process.env.DSH_HOME) : null
 if (!rawHome) { console.error('critic-calibration-probe: 需要 DSH_HOME（先 source tools/env.sh）'); process.exit(2) }
-const home = rawHome
-requireDevHome('critic-calibration-probe', { home, root: ROOT })
-requireCredentials('critic-calibration-probe', { home })
+const sourceHome = rawHome
+requireDevHome('critic-calibration-probe', { home: sourceHome, root: ROOT })
+requireCredentials('critic-calibration-probe', { home: sourceHome })
 
 const bin = join(ROOT, 'vendor', 'dsh', 'apps', 'cli', 'src', 'bin.ts')
 const baseOverlay = join(ROOT, 'tools', 'record', 'research.overlay.yml')
@@ -194,7 +195,7 @@ if (!existsSync(CORPUS_PATH)) { console.error(`critic-calibration-probe: 校准�
 function checkPiAiCredentialAvailable() {
   if (typeof process.env[PI_AI_API_KEY_ENV] === 'string' && process.env[PI_AI_API_KEY_ENV] !== '') return true
   try {
-    const raw: unknown = yaml.parse(readFileSync(join(home, '.credentials.yaml'), 'utf8'))
+    const raw: unknown = yaml.parse(readFileSync(join(sourceHome, '.credentials.yaml'), 'utf8'))
     const refs = asRecord(recordFieldOf(raw, 'refs'))
     return refs !== null && Boolean(refs[PI_AI_API_KEY_ENV])
   } catch {
@@ -206,6 +207,8 @@ if (JUDGE_PROVIDER === 'pi-ai' && !checkPiAiCredentialAvailable()) {
   console.error(`critic-calibration-probe: --judge-provider pi-ai 需要凭据 ref/env ${PI_AI_API_KEY_ENV}——前置缺席（exit 2，未跑 ≠ 通过）`)
   process.exit(2)
 }
+const sandbox = createE2ESandbox({ root: ROOT, label: 'critic-calibration-probe', sourceHome })
+const home = sandbox.home
 
 /** 校准语料单条（`cases.json` 是外部输入）：必填字段逐个验形。 */
 const isCorpusCase = (value: unknown): value is CorpusCase => {
@@ -237,7 +240,7 @@ if (!selfCheck.pass) {
 console.log('critic-calibration-probe: PASS C1 空操作/反向/反抵消四项自检通过')
 
 const sleep = (ms: number): Promise<void> => new Promise((r) => { setTimeout(r, ms) });
-const WS = join(ROOT, 'runtime', 'smoke-workspace', 'critic-calibration-probe-ws')
+const WS = sandbox.workspace
 
 function buildBootPatchPath() {
   if (JUDGE_PROVIDER !== 'pi-ai') return baseOverlay

@@ -127,6 +127,7 @@ node tools/channel/run-e2e.ts --attach <session-id> [--auto-hitl2] [--json /tmp/
 - **唤醒预算**：`--wake-budget`（默认 2）次「继续」；耗尽即以「未收口」收尾，不把停摆当正常。
 - **退出码**：0 = 收口且 run 门全绿 / 1 = 跑了但未收口、门红或需人拍板 / 2 = 前置缺席（未跑）。
   证据（每轮状态、HITL 日志、各门输出）落 `runtime/instances/<instance>/runs/<时间戳>/`。
+- **测试 run 不进真工作区**：实例的 home/state/workspace 自包含在 `runtime/instances/<instance>/`，测试 bundle 与测试会话都在其中；不要为了看进度把测试 run 建到 `research-workspace` 或 dev home（清理口径 = [runtime-layout §4](../contracts/runtime-layout.md#4-四档清理与触发条件)）。
 
 ### 0.1 特殊形态与排障（按需读，首跑不需要）
 

@@ -6,6 +6,8 @@
 // `tool/call` 事件真实出现——事件词汇表来自 2026-09-24 首跑实证（见 implemented Note）。
 //
 // 前置：DSH_HOME（dev home 已配凭据；日志解压走 node zlib）；DSH_SRC（缺省 = 本仓根——vendor/dsh 钉 tag，E1 起统一默认）。
+// 隔离：boot/会话/日志全部只写 runtime/smoke-workspace/e2e-l4-lite-*（见 checks/lib/harness/e2e-sandbox.ts）；
+//   成功退出自动删除，失败或 --keep 保留现场——不向 dev home 写测试会话。
 // 用法：source tools/env.sh && node checks/smoke/l4-lite.e2e.ts [--port 3101]
 
 import { spawnSync } from 'node:child_process'
@@ -17,6 +19,7 @@ import { join, resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { presetRoles } from '../lib/shared/roles.ts'
 import { requireVendorArtifacts, requireVendorBin } from '../lib/harness/vendor-artifacts.ts'
+import { createE2ESandbox } from '../lib/harness/e2e-sandbox.ts'
 import { argvValue } from '../lib/shared/cli-entry.ts'
 import { rpcFailureTextOf, sessionIdOfCreated, textOfOrNull } from '../lib/shared/unknown-readers.ts'
 
@@ -27,9 +30,11 @@ const BOOT_TIMEOUT_MS = 120_000
 const TURN_TIMEOUT_MS = 120_000
 const POLL_MS = 3_000
 
-const home = process.env.DSH_HOME ? resolve(process.env.DSH_HOME) : null
-if (!home) { console.error('l4-lite: 需要 DSH_HOME（先 source tools/env.sh）'); process.exit(2) }
-requireCredentials('l4-lite', { home })
+const sourceHome = process.env.DSH_HOME ? resolve(process.env.DSH_HOME) : null
+if (!sourceHome) { console.error('l4-lite: 需要 DSH_HOME（先 source tools/env.sh）'); process.exit(2) }
+requireCredentials('l4-lite', { home: sourceHome })
+const sandbox = createE2ESandbox({ root: ROOT, label: 'l4-lite', sourceHome })
+const home = sandbox.home
 const dshSrc = process.env.DSH_SRC ?? ROOT // 机制基线 = 本仓 vendor/dsh 钉 tag（AGENTS §DSH 源码；E1 切换后统一默认）
 const bin = requireVendorBin(join(dshSrc, 'vendor', 'dsh', 'apps', 'cli', 'src', 'bin.ts'), { label: 'l4-lite' })
 
@@ -71,7 +76,7 @@ type AssistantMessageEvent = {
 const isAssistantMessageEvent = (value: unknown): value is AssistantMessageEvent =>
   value !== null && typeof value === 'object' && 'type' in value && value.type === 'assistant/message'
 
-const SMOKE_CWD = join(ROOT, 'runtime', 'smoke-workspace')
+const SMOKE_CWD = sandbox.workspace
 const failures: string[] = []
 const check = (label: string, fn: () => Promise<string | void> | string | void): Promise<void> =>
   Promise.resolve()

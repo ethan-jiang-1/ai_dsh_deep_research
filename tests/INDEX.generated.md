@@ -62,6 +62,7 @@
 | harness | `checks/lib/harness/clean-room` | — |
 | harness | `checks/lib/harness/clean-room-policy` | `tests/checks/harness/clean-room-policy.test.ts` |
 | harness | `checks/lib/harness/client-load-select` | `tests/run/harness/client-load-select.spec.ts` |
+| harness | `checks/lib/harness/e2e-sandbox` | `tests/checks/harness/e2e-sandbox.test.ts` |
 | harness | `checks/lib/harness/exploratory-overlay` | `tests/run/harness/exploratory-overlay.spec.ts` |
 | harness | `checks/lib/harness/exploratory-session` | — |
 | harness | `checks/lib/harness/gates-cases` | `tests/checks/harness/verify-gates.test.ts`<br>`tests/checks/shared/doc-surface-shapes.test.ts` |
@@ -162,6 +163,7 @@
 | shared | `checks/lib/shared/zstd-read` | — |
 | test-infra | `checks/lib/test-infra/asset-ledger` | `tests/checks/test-infra/asset-ledger.test.ts`<br>`tests/checks/test-infra/guard-ledger.test.ts` |
 | test-infra | `checks/lib/test-infra/ci-workflow` | `tests/checks/test-infra/ci-jobs.test.ts`<br>`tests/checks/test-infra/ci-routing.test.ts`<br>`tests/checks/test-infra/ci-workflow-oracle.test.ts`<br>`tests/checks/test-infra/ci-workflow.test.ts`<br>`tests/checks/test-infra/model-workflow.test.ts`<br>`tests/checks/test-infra/smoke-registry.test.ts` |
+| test-infra | `checks/lib/test-infra/e2e-sandbox-isolation` | `tests/checks/test-infra/e2e-sandbox-isolation.test.ts` |
 | test-infra | `checks/lib/test-infra/keyless-imports` | `tests/checks/shared/boot-timer.test.ts`<br>`tests/checks/shared/pack-mirror.test.ts`<br>`tests/checks/shared/test-lanes.test.ts`<br>`tests/checks/shared/test-owner-mirror.test.ts`<br>`tests/checks/test-infra/client-surface.test.ts`<br>`tests/checks/test-infra/layering.test.ts`<br>`tests/checks/test-infra/smoke-imports.test.ts`<br>`tests/checks/test-infra/test-index.test.ts`<br>`tests/checks/test-infra/test-surface.test.ts` |
 | test-infra | `checks/lib/test-infra/method-presets` | `tests/cockpit/lib/method-library/library-fold.spec.ts`<br>`tests/cockpit/lib/method-library/method-index.spec.ts`<br>`tests/cockpit/lib/shared/method-presets.spec.ts`<br>`tests/pack/contract/method-presets-contract.spec.ts` |
 | test-infra | `checks/lib/test-infra/mutation-core` | `tests/checks/test-infra/mutation-core.test.ts` |

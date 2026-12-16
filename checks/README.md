@@ -229,6 +229,7 @@
 | lib/harness/replay-network-offline-policy.cjs | replay-network-offline.spec | 离线闸纯判据（isLoopback/isDshMain；无 node:net 依赖，测试可直引） |
 | lib/harness/replay-network-offline-policy.d.cts | replay-network-offline.spec | `.cjs` 判据核的类型声明（tests 面关闭 allowJs 后，严格面消费 `.cjs` 的精确签名） |
 | lib/harness/port-reclaim.ts | client-load.entry、cockpit-locale.entry、critic-calibration-probe、defaults-probe、demo-showcase、discipline-probe、entry-chain-probe、exploratory-session、method-library-probe、preset.e2e、product-boot.entry、release.entry、rerun-triage-probe、wave-execution-probe、workspace-isolation.entry、snapshot-replay.entry、run-e2e | 端口收割执行器与探针端口准备/整组清理（按端口杀 + `ps EPERM` 时回退 `lsof` 句柄校验 + 三轮验证释放 + 占口回落空闲端口，BUG-136） |
+| lib/harness/e2e-sandbox.ts | cdp-ask.entry、client-hitl.entry、critic-calibration-probe、defaults-probe、discipline-probe、e2e-sandbox.test、entry-chain-probe、l4-lite.e2e、method-library-probe、preset.e2e、record-role-fixture、rerun-triage-probe、team-preflight.e2e、wave-execution-probe | 端到端/真模型验证隔离沙箱：`runtime/smoke-workspace/e2e-<label>-<pid>-<time>/{home,workspace}`（dev home 只读 seed 凭据/profile；exit 0 自清，失败/`--keep`/`E2E_SANDBOX_KEEP=1` 留现场，owner.json 供审计） |
 | lib/channel/session-lock-scan.ts | check-session-locks、live-incident、live-incident-core、live-incident-core.spec、session-lock-probe、session-lock-scan.spec | 隔离 `DSH_HOME/sessions` `session.lock` 活 FD 持锁解析、端口关联、三态判别与 fail-loud 撞锁格式化纯核（绝不按文件存在判占，零子进程） |
 | lib/harness/session-lock-probe.ts | check-session-locks、live-incident | `session.lock` 活持锁与 TCP LISTEN 扫描薄执行器（调用 `lsof`，消费 `session-lock-scan`） |
 | lib/channel/dev-blackbox.ts | dev-blackbox.spec、index、live-incident、live-incident-core、web-harness | dev-only 黑匣子事件脱敏、归一化、有界环形缓冲、按体积单备轮转 jsonl 与耐损尾读纯核（零子进程/网络） |
@@ -238,6 +239,7 @@
 | lib/test-infra/selftest-library.ts | library-fold.spec | 「研究配置」面板/library-fold 自测例库单一正本：12 形态条目（四字段/部分/空值/旧格式/混居/重名/空条目/杂项行/续行/缩进），两处共用防形态漂移 |
 | lib/test-infra/method-presets.ts | library-fold.spec、method-index.spec、method-presets-contract.spec、method-presets.spec | research-brief skill「方法预设」表的唯一解析入口（表头/行列数/防空集 fail-loud）——内置名单不再各写一份手写副本 |
 | lib/test-infra/keyless-imports.ts | asset-ledger、boot-timer.test、test-index、test-index.test、test-owner-mirror.test、pack-mirror.test、client-surface.test、layering.test、smoke-imports.test、test-lanes.test、test-surface.test | 只读 import 检查（解析器 = typescript 纯函数；company keyless-imports@59551f2 移植）——调用表达式解析 + 本地 import 闭包图 |
+| lib/test-infra/e2e-sandbox-isolation.ts | e2e-sandbox-isolation.test | E2E 产物隔离静态守卫：扫描 `checks/smoke`、`probes`、`tools/record` 中 `session/create` 调用，必须走 e2e-sandbox 或登记允许清单（两份自带隔离入口在白名单） |
 | lib/harness/gates-cases.ts | gates.e2e、verify-gates.test、doc-surface-shapes.test、d-vendor | 门禁自测的注入案例表（纯 fs mutate；git add 由驱动壳统一执行）与 pin-agreement 排除面正本 |
 | lib/harness/gates-cli.ts | gates.e2e、gates-cli.spec | gates.e2e 的 flag/数值输入归一（--case/--jobs 两形状，空值/未知参数 exit 2）与有界并发（BUG-195/203） |
 | lib/repo/fix-evidence.ts | backlog-gc-core、backlog-liveness、fix-evidence.test、staged-change-pairing | bug 修复卡实证合同：改动/红证/绿证 + 可重放红证/测试资产；活跃 修复落地 与归档共用 |

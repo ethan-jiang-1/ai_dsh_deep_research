@@ -30,6 +30,7 @@ import { authenticate, bootWeb, makeRpc } from '../../checks/lib/shared/web-harn
 import { readSessionTextOf } from '../../checks/lib/shared/session-log.ts'
 import { assertVendorArtifacts, ARTIFACT_REMEDY } from '../../checks/lib/harness/vendor-artifacts.ts'
 import { cleanupBootedProbe, prepareProbePort } from '../../checks/lib/harness/port-reclaim.ts'
+import { createE2ESandbox } from '../../checks/lib/harness/e2e-sandbox.ts'
 import {
   evaluateWorkspaceCollateral,
   extractWorkspaceChangePathsFromLog,
@@ -49,16 +50,15 @@ let runOpts: ReturnType<typeof parseProbeRunOptions>
 try { runOpts = parseProbeRunOptions(process.argv) }
 catch (err) { console.error(`wave-execution-probe: ${errorMessageOf(err)}`); process.exit(2) }
 const ROLE = argvValue('role', 'research-wave')
-const KEEP = process.argv.includes('--keep')
 const BOOT_TIMEOUT_MS = 180_000
 const TURN_TIMEOUT_MS = 300_000
 const POLL_MS = 3_000
 const ARCHIVE = join(ROOT, 'runtime', 'smoke-workspace', 'wave-execution-probe-last')
 
-const home = process.env.DSH_HOME ? resolve(process.env.DSH_HOME) : null
-if (!home) { console.error('wave-execution-probe: 需要 DSH_HOME（先 source tools/env.sh）'); process.exit(2) }
-requireDevHome('wave-execution-probe', { home, root: ROOT })
-requireCredentials('wave-execution-probe', { home })
+const sourceHome = process.env.DSH_HOME ? resolve(process.env.DSH_HOME) : null
+if (!sourceHome) { console.error('wave-execution-probe: 需要 DSH_HOME（先 source tools/env.sh）'); process.exit(2) }
+requireDevHome('wave-execution-probe', { home: sourceHome, root: ROOT })
+requireCredentials('wave-execution-probe', { home: sourceHome })
 if (spawnSync('zstd', ['--version']).status !== 0) {
   console.error('wave-execution-probe: 需要 zstd 且在 PATH 上（会话日志 zstd 压缩）')
   process.exit(2)
@@ -75,8 +75,10 @@ if (!existsSync(bin)) { console.error(`wave-execution-probe: 机制基线不在�
   }
 }
 
+const sandbox = createE2ESandbox({ root: ROOT, label: 'wave-execution-probe', sourceHome })
+const home = sandbox.home
 const sleep = (ms: number): Promise<void> => new Promise(r => setTimeout(r, ms))
-const WS = join(ROOT, 'runtime', 'smoke-workspace', 'wave-execution-probe-ws')
+const WS = sandbox.workspace
 const BUNDLE = join(WS, 'drt_wave-probe')
 const EVIDENCE = join(BUNDLE, 'evidence', 't1-official.md')
 const REPORT = join(BUNDLE, 'waves', 'W2.json')
@@ -305,7 +307,6 @@ const runTrial = async (runIndex: number): Promise<WaveTrialOutcome> => {
   } finally {
     const leak = await cleanupBootedProbe(booted, PORT)
     if (leak !== null) console.error(`wave-execution-probe: 端口 ${PORT} 未释放：${leak}`)
-    if (!KEEP) rmSync(WS, { recursive: true, force: true })
   }
   return { pass: failures.length === 0, failures, details: { sessionId, childId } }
 };

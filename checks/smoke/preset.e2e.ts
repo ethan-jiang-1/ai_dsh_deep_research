@@ -11,16 +11,19 @@
 //
 // 前置：DSH_HOME 已设（source tools/env.sh）；DSH_SRC 默认本仓根（vendor/dsh submodule）。
 //   钉 tag 源码基线 + tsx 解析树——机制权威）。
+// 隔离：真会话档只写 runtime/smoke-workspace/e2e-preset-e2e-*（安装域 profile 从 dev home 只读复制）；
+//   成功自动清理，失败保留现场——dev home 不留下一次性测试会话。
 // 用法：source tools/env.sh && DSH_SMOKE_REAL=1 node checks/smoke/preset.e2e.ts [--port 3099]
 
 import { withModelKey } from '../lib/shared/env.ts'
 import { authenticate, bootWeb, makeRpc, readLatestStartupLogTail } from '../lib/shared/web-harness.ts'
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join, resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { presetRoles, workerPresets } from '../lib/shared/roles.ts'
 import { reclaimPort } from '../lib/harness/port-reclaim.ts'
+import { createE2ESandbox } from '../lib/harness/e2e-sandbox.ts'
 import { assertVendorArtifacts, ARTIFACT_REMEDY } from '../lib/harness/vendor-artifacts.ts'
 import { baselinePreflight } from '../lib/harness/baseline-preflight.ts'
 import { arrayOf } from '../lib/shared/unknown-readers.ts'
@@ -170,12 +173,14 @@ const rpc = createRpc({
 
 // boot 正本 = lib/web-harness.bootWeb（端口、boot 环境、超时、失败尾部字符都留本站点）；
 // **失败收割留本站点**（组杀 + 端口回收——各站点判据不同，不进共享件）。
-const isolatedHome = NO_PATCH ? null : join(ROOT, 'runtime', 'smoke-workspace', `preset-e2e-home-${process.pid}`)
-const bootHome = isolatedHome ?? home
-if (isolatedHome !== null) {
-  rmSync(isolatedHome, { recursive: true, force: true })
-  mkdirSync(isolatedHome, { recursive: true })
-}
+const sandbox = createE2ESandbox({
+  root: ROOT,
+  label: 'preset-e2e',
+  sourceHome: home,
+  profiles: NO_PATCH && existsSync(join(home, 'profiles', PROFILE)) ? [PROFILE] : [],
+  credentials: false,
+})
+const bootHome = sandbox.home
 
 const boot = async () => {
   let child = null
@@ -195,9 +200,6 @@ const boot = async () => {
     if (leak !== null) console.error(`[preset.e2e] ${leak}`)
     const startupTail = readLatestStartupLogTail(bootHome)
     if (startupTail !== null) console.error(startupTail)
-    if (isolatedHome !== null) {
-      rmSync(isolatedHome, { recursive: true, force: true })
-    }
     throw e
   }
 }
@@ -212,7 +214,7 @@ const check = (label: string, fn: () => unknown): Promise<void> => Promise.resol
   },
 )
 
-const SMOKE_CWD = join(ROOT, 'runtime', 'smoke-workspace')
+const SMOKE_CWD = sandbox.workspace
 const { child, token } = await boot()
 // 横幅之后启动器不再消费子进程输出；这里挂一个环缓冲，红时把服务端现场带出来
 // （L1 间歇红的网关/插件树诊断只在服务端 stdout/stderr 里，不落在回执日志）。
@@ -455,9 +457,6 @@ try {
     const startupTail = readLatestStartupLogTail(bootHome)
     if (startupTail !== null) console.error(startupTail)
     if (serverOutput.length > 0) console.error(`\n[preset.e2e] web 输出尾部：\n${serverOutput.join('').slice(-6000)}`)
-  }
-  if (isolatedHome !== null) {
-    rmSync(isolatedHome, { recursive: true, force: true })
   }
 }
 

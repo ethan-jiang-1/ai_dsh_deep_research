@@ -31,6 +31,11 @@ description: Use when adding a spec, check, smoke, probe, snapshot scenario, or 
 5. **验世界 + 记账**：断言重读文件 / 重跑命令 / 外部事件，不信"工具返回成功"；
    在 [docs/testing.md](../../../docs/testing.md) 对应面登记，未覆盖的显式写「显式未覆盖」。
 
+**隔离纪律**：新增会 `session/create` 或写 run bundle 的 smoke/probe/录制器必须用
+[e2e-sandbox.ts](../../../checks/lib/harness/e2e-sandbox.ts)（`runtime/smoke-workspace/e2e-*`；
+成功自清、失败/`--keep` 留现场），否则 [e2e-sandbox-isolation 守卫](../../../tests/checks/test-infra/e2e-sandbox-isolation.test.ts) 会红；
+测试会话/home 不进持久 dev home，测试 run bundle 不进 `research-workspace/`。
+
 ## 二、五台阶：按"改的是什么"选台阶
 
 台阶**不是新的测试层**：1–3 落在 `pnpm test` 进程内，4 落在真 Loader / 真产物冒烟，5 落在快照车道。

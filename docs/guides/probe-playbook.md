@@ -120,7 +120,7 @@ probes/
 
 1. **先红**：改坏夹具、去掉保护或加负例，证明判据真的会红；还原后绿。只交付绿 = 不知道它会不会咬人。
    取证件（`analyze/`）没有裁决可红：验证 = 输出与盘上事实一致（同一输入两次同结果、缺件如实报）。
-2. **隔离/端口**：临时目录/临时 home；端口独占；结束清理（`--keep` 才留现场）；拒绝碰日用 home。
+2. **隔离/端口**：会建会话的探针用 [`e2e-sandbox.ts`](../../checks/lib/harness/e2e-sandbox.ts)（`runtime/smoke-workspace/e2e-*`；dev home 只读 seed；成功自清、失败/`--keep` 留现场）；端口独占；拒绝碰日用 home——**不要**把 `runtime/harness-home` 当 DSH_HOME 直接 boot（测试会话会进 GUI「未分组」）。
    **工作区夹具**：D40 后包不再播种 workspace 种子，`scaffold.mjs` 也已移除；探针用
    空工作区或自建 bundle，不要引用已删除的 pack 种子。零工具 prompt 可避免 read/bash 审批把
    探针挂起；此时模型答「未核实」是诚实态，判据应接受它、只拦编造。

@@ -7,7 +7,7 @@
     },
     {
       "path": ".agents/skills/adding-a-test-asset/SKILL.md",
-      "sha256": "4d4d2a04ef29914d26053f3e2dd1becaed2e77af043a7ccca051b17f5b39a3de"
+      "sha256": "3cd221ae5965ea1533ccab45b4287c414bacce1f9550aaaec3dc8e13ac23a1c6"
     },
     {
       "path": ".agents/skills/archiving-a-note/SKILL.md",
@@ -39,11 +39,11 @@
     },
     {
       "path": ".agents/skills/running-a-research-run/SKILL.md",
-      "sha256": "cbd111975639c39dddd35498b0a2dbf5dc2581e8ed97d15da055991f087c00be"
+      "sha256": "7d5f633d442ed92a3aaed920117b0ab5f9ab310c6e52aed99b6631246a93541f"
     },
     {
       "path": ".agents/skills/using-a-probe/SKILL.md",
-      "sha256": "91e4606282f9fd2c1ef5eeaee2777d0cfabfb2a767487c29b20ef79795ee4d6a"
+      "sha256": "7da0f9fd08a43e17c3869de08b1c710c45e0770ecabe75340b737c61313affe9"
     },
     {
       "path": ".agents/skills/writing-a-gate/SKILL.md",

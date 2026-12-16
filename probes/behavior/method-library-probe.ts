@@ -25,6 +25,7 @@ import { authenticate, bootWeb, makeRpc } from '../../checks/lib/shared/web-harn
 import { readSessionTextOf } from '../../checks/lib/shared/session-log.ts'
 import { assertVendorArtifacts, ARTIFACT_REMEDY } from '../../checks/lib/harness/vendor-artifacts.ts'
 import { cleanupBootedProbe, prepareProbePort } from '../../checks/lib/harness/port-reclaim.ts'
+import { createE2ESandbox } from '../../checks/lib/harness/e2e-sandbox.ts'
 import { evaluateWorkspaceCollateral, runCollateralEvaluatorSelfCheck, snapshotDirectoryHashes } from '../../checks/lib/probes/collateral-check.ts'
 import { isRecord } from '../../checks/lib/shared/unknown-readers.ts'
 import { digestEvalParts, finalizeProbeRunSummary, parseProbeRunOptions, resolvePackGitSha, runMultiTrialProbe, type ProbeRunOptions } from '../../checks/lib/probes/probe-runs.ts'
@@ -43,10 +44,10 @@ const BOOT_TIMEOUT_MS = 180_000
 const TURN_TIMEOUT_MS = 240_000
 const POLL_MS = 3_000
 
-const home = process.env.DSH_HOME ? resolve(process.env.DSH_HOME) : null
-if (!home) { console.error('probe: 需要 DSH_HOME（先 source tools/env.sh）'); process.exit(2) }
-requireDevHome('method-library-probe', { home, root: ROOT })
-requireCredentials('method-library-probe', { home })
+const sourceHome = process.env.DSH_HOME ? resolve(process.env.DSH_HOME) : null
+if (!sourceHome) { console.error('probe: 需要 DSH_HOME（先 source tools/env.sh）'); process.exit(2) }
+requireDevHome('method-library-probe', { home: sourceHome, root: ROOT })
+requireCredentials('method-library-probe', { home: sourceHome })
 const bin = join(ROOT, 'vendor', 'dsh', 'apps', 'cli', 'src', 'bin.ts')
 if (!existsSync(bin)) { console.error(`probe: 机制基线不在位（${bin}）——git submodule update --init`); process.exit(2) }
 {
@@ -58,9 +59,11 @@ if (!existsSync(bin)) { console.error(`probe: 机制基线不在位（${bin}）�
   }
 }
 const OVERLAY = join(ROOT, 'tools', 'record', 'research.overlay.yml')
+const sandbox = createE2ESandbox({ root: ROOT, label: 'method-library-probe', sourceHome })
+const home = sandbox.home
 
 const sleep = (ms: number) => new Promise<void>(done => { setTimeout(done, ms) })
-const WS = join(ROOT, 'runtime', 'smoke-workspace', 'method-library-probe-ws')
+const WS = sandbox.workspace
 
 /** RPC 失败文案（`body.result.error.message` 优先，缺省回显 body 尾部 200 字符）。 */
 function rpcFailureOf(body: unknown): string {

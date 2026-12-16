@@ -41,8 +41,10 @@ description: Use when a mechanism's contract needs evidence at a real boundary �
 1. **一个命题**：一支探针只证一个机制；红了能指认层。命题多了就拆。
 2. **先看红**：改坏夹具、去掉保护或加负例，证明判据真的会红；还原后绿。只交付绿 =
    不知道它会不会咬人。
-3. **隔离**：临时目录/临时 home；端口独占；结束清理（`--keep` 才留现场）；
-   拒绝碰日用 home。
+3. **隔离**：会建会话的探针走 [`e2e-sandbox.ts`](../../../checks/lib/harness/e2e-sandbox.ts)
+   （`runtime/smoke-workspace/e2e-*`；dev home 只读复制凭据/profile；成功自动清、失败/`--keep` 留现场）——
+   **禁止**把 `runtime/harness-home` 当 DSH_HOME 直接 boot（测试会话会进 GUI「未分组」）；
+   端口独占；拒绝碰日用 home。清理口径 = [runtime-layout.md](../../../docs/contracts/runtime-layout.md)。
 4. **证据**：`verdict` + 原始日志/页面文本/截图；离线拿同一份证据重扫判据仍得同样结论。
 5. **登记**：补头注六字段（状态 / 一句话 / 何时跑 / 档位 / 判据 / 不证明；为什么存在推荐）
    → `node probes/_index.ts --write` → `pnpm verify` 绿。

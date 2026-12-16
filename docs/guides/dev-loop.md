@@ -235,6 +235,8 @@ node packages/deep-research-pack/scripts/doctor.mjs --workspace <dir>   # 安装
 
 CI 另跑 `run-accept.e2e` / `pack.e2e` / `doctor.e2e`；逐件命令索引 = [checks/README](../../checks/README.md)（本块是操作入口，不是全量清单）。
 
+真模型冒烟/探针/录制器一律在 `runtime/smoke-workspace/e2e-*` 沙箱里建会话（成功自清、失败/`--keep` 留现场；dev home 只读 seed），整条 run 的 E2E 用 `runtime/instances/`；测试 run bundle 不进 `research-workspace/`。口径 = [runtime-layout](../contracts/runtime-layout.md) §3，清理 = 同页 §4。
+
 档位词汇（keyless / 真模型档）与密钥定义 = [AGENTS.md §硬红线](../../AGENTS.md)；脚本头注各带设计依据
 与 RFC 出处。
 

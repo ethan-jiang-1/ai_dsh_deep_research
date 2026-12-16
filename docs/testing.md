@@ -206,6 +206,8 @@
 
 6. **生成物安全与 hostile 变体**：run 门/验收的派生件（audit/node-gate/protocol-audit/verdict-audit/acceptance/delivered）必须经 `checks/lib/shared/safe-write.ts` 写入——symlink/目录/hardlink 拒绝、父目录 realpath 必须在 bundle 内；HITL 标签、schema 行、事件时间、路径族等「文本判据」的新守卫必须带正负矩阵（否定标签、加粗/尾缀、缺 time、symlink 两向），E2E 只做真进程反证。决定理由 = [2026-12-14 端到端补猎 Note](../notes/implemented/bug-fix/2026-12-14-e2e-sweep-and-class-guards.md)。
 
+**E2E 产物隔离（2026-12-16）**：会建会话的冒烟/探针/录制器一律用 [e2e-sandbox.ts](../checks/lib/harness/e2e-sandbox.ts) 的 `runtime/smoke-workspace/e2e-*` 沙箱（dev home 只读 seed；成功自清，失败/`--keep` 留现场），整条 run 的 E2E 用 `runtime/instances/`；测试 run bundle 不得写进 `research-workspace`。静态守卫 = [e2e-sandbox-isolation.test.ts](../tests/checks/test-infra/e2e-sandbox-isolation.test.ts)；决定 = [Note](../notes/implemented/testing/2026-12-16-e2e-artifact-isolation.md)，清理口径 = [runtime-layout.md](./contracts/runtime-layout.md)。
+
 ### 2.5 Agent 本体评测、Judge 校准与规则代谢宪章
 
 <a id="agent-eval-and-metabolism-charter"></a>

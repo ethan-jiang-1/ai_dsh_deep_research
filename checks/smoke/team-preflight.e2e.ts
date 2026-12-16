@@ -9,6 +9,8 @@
 // 成员发现（首跑实证）：lead 日志的 "Background subagent <uuid>" user/message 行 =
 //   成员 session id 的机制原生记录（roster childId）；行级标记扫描作 fallback。
 // 前置：DSH_HOME（dev home 已配凭据）+ research 组合在位（缺则先跑 tools/channel/boot-run.sh）+ zstd。
+// 隔离：启动的会话只写 runtime/smoke-workspace/e2e-team-preflight-*（profile/凭据从 dev home 只读复制）；
+//   成功自动清理，失败或 --keep 保留现场——dev home 的会话与「未分组」不再混入测试内容。
 // 用法：source tools/env.sh && node checks/smoke/team-preflight.e2e.ts [--port 3102]
 
 import { spawnSync } from 'node:child_process'
@@ -21,6 +23,7 @@ import { join, resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { presetRoles } from '../lib/shared/roles.ts'
 import { requireVendorArtifacts, requireVendorBin } from '../lib/harness/vendor-artifacts.ts'
+import { createE2ESandbox } from '../lib/harness/e2e-sandbox.ts'
 import { profileLayerIssues, runtimeVersionOf } from '../lib/shared/profile-health.ts'
 import { fieldOf } from '../lib/shared/unknown-readers.ts'
 import { argvValue } from '../lib/shared/cli-entry.ts'
@@ -35,9 +38,9 @@ const POLL_MS = 3_000
 const QUIET_POLLS = 4
 
 // ── 前置校验 ──
-const home = process.env.DSH_HOME ? resolve(process.env.DSH_HOME) : null
-if (!home) { console.error('team-preflight: 需要 DSH_HOME（先 source tools/env.sh）'); process.exit(2) }
-requireCredentials('team-preflight', { home })
+const sourceHome = process.env.DSH_HOME ? resolve(process.env.DSH_HOME) : null
+if (!sourceHome) { console.error('team-preflight: 需要 DSH_HOME（先 source tools/env.sh）'); process.exit(2) }
+requireCredentials('team-preflight', { home: sourceHome })
 if (spawnSync('zstd', ['--version']).status !== 0) {
   console.error('team-preflight: 需要 zstd 且须在 PATH 上（会话日志为 zstd 压缩）')
   process.exit(2)
@@ -45,7 +48,7 @@ if (spawnSync('zstd', ['--version']).status !== 0) {
 const dshSrc = process.env.DSH_SRC ?? ROOT // 机制基线 = 本仓 vendor/dsh 钉 tag（AGENTS §DSH 源码；E1 切换后统一默认）
 const bin = requireVendorBin(join(dshSrc, 'vendor', 'dsh', 'apps', 'cli', 'src', 'bin.ts'), { label: 'team-preflight' })
 // run 通道组合校验（镜像 boot-run.sh 的 profile_ok；缺则提示先跑 boot-run）
-const profDir = join(home, 'profiles', PROFILE)
+const profDir = join(sourceHome, 'profiles', PROFILE)
 {
   let ok = existsSync(join(profDir, 'package.json'))
   if (ok) {
@@ -63,6 +66,8 @@ const profDir = join(home, 'profiles', PROFILE)
   const issues = profileLayerIssues({ profileDir: profDir, runtimeVersion: runtimeVersionOf(ROOT) ?? '', profileName: PROFILE })
   if (issues.length > 0) { console.error(`team-preflight: ${issues.join('；')}——本次未跑（exit 2）`); process.exit(2) }
 }
+const sandbox = createE2ESandbox({ root: ROOT, label: 'team-preflight', sourceHome, profiles: [PROFILE] })
+const home = sandbox.home
 
 const sleep = (ms: number): Promise<void> => new Promise<void>(done => { setTimeout(() => { done() }, ms) })
 // RPC 正本 = lib/web-harness.makeRpc（原值：前缀 `tp-`、无 AbortSignal 预算、
@@ -143,7 +148,7 @@ const countEvents = (sessionId: string, predicate: (line: string) => boolean): n
   return n
 };
 
-const SMOKE_CWD = join(ROOT, 'runtime', 'smoke-workspace')
+const SMOKE_CWD = sandbox.workspace
 const LEAD_MARKER = '预检完成-LEAD'
 const SCOUT_MARKER = '预检就绪-SCOUT'
 const ANALYST_MARKER = '预检就绪-ANALYST'

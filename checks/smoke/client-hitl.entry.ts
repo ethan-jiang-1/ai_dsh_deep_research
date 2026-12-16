@@ -23,6 +23,8 @@
 //      → 断言右栏保持折叠（零抢跳）且顶栏胶囊亮起「等你确认」→ 点击胶囊展开状态页见横幅与活标题。
 //
 // 前置：source tools/env.sh；DEEPSEEK_API_KEY 已配；pack 已构建；zstd CLI 在 PATH。
+// 隔离：会话只写 runtime/smoke-workspace/e2e-client-hitl-*（dev home 只读复制凭据）；
+//   成功自动清理，失败或 --keep 保留现场——不在 research-workspace 组留下测试会话。
 // 用法：source tools/env.sh && node --import tsx/esm checks/smoke/client-hitl.entry.ts [--port 3113]
 import { spawnSync } from 'node:child_process'
 import { answeredCountOf, landedAnswerOf } from '../lib/shared/hitl-provenance.ts'
@@ -34,6 +36,7 @@ import { requireCredentials, withModelKey } from '../lib/shared/env.ts'
 import { authenticate, bootWeb, makeRpc } from '../lib/shared/web-harness.ts'
 import { readSessionEvents, resolveSessionLog } from '../lib/shared/session-log.ts'
 import { assertVendorArtifacts, ARTIFACT_REMEDY } from '../lib/harness/vendor-artifacts.ts'
+import { createE2ESandbox } from '../lib/harness/e2e-sandbox.ts'
 import type { ChromiumLauncher } from '../lib/harness/playwright.ts'
 import { SMOKE_LOCALE, attachConsoleTripwire, isBrowserPrerequisiteError, launchChromium, loadChromium } from '../lib/harness/playwright.ts'
 import type { NavPage } from '../lib/shared/web-ui-nav.ts'
@@ -80,12 +83,14 @@ const PORT = Number(argvValue('port', '3113'))
 const BOOT_TIMEOUT_MS = 120_000
 const MODEL_WAIT_MS = 240_000
 
-const home = process.env.DSH_HOME ? resolve(process.env.DSH_HOME) : null
-if (home === null) {
+const sourceHome = process.env.DSH_HOME ? resolve(process.env.DSH_HOME) : null
+if (sourceHome === null) {
   console.error('client-hitl.entry: 未 source tools/env.sh（DSH_HOME 缺席）——先 source 再跑')
   process.exit(2)
 }
-requireCredentials('client-hitl.entry', { home })
+requireCredentials('client-hitl.entry', { home: sourceHome })
+const sandbox = createE2ESandbox({ root: ROOT, label: 'client-hitl', sourceHome })
+const home = sandbox.home
 if (spawnSync('zstd', ['--version']).status !== 0) {
   console.error('client-hitl.entry: 需要 zstd CLI（多帧会话日志全帧解——node:zlib 只解第一帧）')
   process.exit(2)
@@ -166,7 +171,7 @@ try {
   // ① 新鲜会话（旧会话复用会撞写锁：活动句柄跨进程持有——2026-09-28 实测同一旧会话连拒
   //    三跑 "active write handle"；新鲜会话 + followup 回合 = 侧栏可见（snapshot-replay 冒烟
   //    的会话即此形态），且零残留态）。
-  const ws = await rpc(base, cookie, 'workspace/create', { request: { path: join(ROOT, 'research-workspace') } })
+  const ws = await rpc(base, cookie, 'workspace/create', { request: { path: sandbox.workspace } })
   const workspaceId = fieldOf(fieldOf(ws, 'workspace'), 'workspaceId') ?? fieldOf(ws, 'workspaceId')
   if (typeof workspaceId !== 'string') throw new Error('workspace/create 失败')
   const created = await rpc(base, cookie, 'session/create', { request: { workspaceId, agentPreset: 'lead' } })

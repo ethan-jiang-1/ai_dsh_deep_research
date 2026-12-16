@@ -22,6 +22,7 @@ import { authenticate, bootWeb, makeRpc } from '../../checks/lib/shared/web-harn
 import { readSessionTextOf } from '../../checks/lib/shared/session-log.ts'
 import { assertVendorArtifacts, ARTIFACT_REMEDY } from '../../checks/lib/harness/vendor-artifacts.ts'
 import { cleanupBootedProbe, prepareProbePort } from '../../checks/lib/harness/port-reclaim.ts'
+import { createE2ESandbox } from '../../checks/lib/harness/e2e-sandbox.ts'
 import { evaluateWorkspaceCollateral, runCollateralEvaluatorSelfCheck, snapshotDirectoryHashes } from '../../checks/lib/probes/collateral-check.ts'
 import { digestEvalParts, finalizeProbeRunSummary, parseProbeRunOptions, resolvePackGitSha, runMultiTrialProbe } from '../../checks/lib/probes/probe-runs.ts'
 import { randomUUID } from 'node:crypto'
@@ -37,16 +38,14 @@ let port = Number(argvValue('port', '3124'))
 let runOpts: ReturnType<typeof parseProbeRunOptions>
 try { runOpts = parseProbeRunOptions(process.argv) }
 catch (err) { console.error(`defaults-probe: ${errorMessageOf(err)}`); process.exit(2) }
-const KEEP = process.argv.includes('--keep')
 const BOOT_TIMEOUT_MS = 180_000
 const TURN_TIMEOUT_MS = 180_000
 const POLL_MS = 2_000
 
 const rawHome = process.env.DSH_HOME ? resolve(process.env.DSH_HOME) : null
 if (!rawHome) { console.error('defaults-probe: 需要 DSH_HOME（先 source tools/env.sh）'); process.exit(2) }
-const home = rawHome
-requireDevHome('defaults-probe', { home, root: ROOT })
-requireCredentials('defaults-probe', { home })
+requireDevHome('defaults-probe', { home: rawHome, root: ROOT })
+requireCredentials('defaults-probe', { home: rawHome })
 if (!existsSync(join(ROOT, 'vendor', 'dsh', 'apps', 'cli', 'src', 'bin.ts'))) {
   console.error('defaults-probe: 机制基线不在位（vendor/dsh）——git submodule update --init')
   process.exit(2)
@@ -60,7 +59,9 @@ if (!existsSync(join(ROOT, 'vendor', 'dsh', 'apps', 'cli', 'src', 'bin.ts'))) {
   }
 }
 
-const WS = join(ROOT, 'runtime', 'smoke-workspace', 'defaults-probe-ws')
+const sandbox = createE2ESandbox({ root: ROOT, label: 'defaults-probe', sourceHome: rawHome })
+const home = sandbox.home
+const WS = sandbox.workspace
 const PROMPT = '研究问题：截至 2026 年，联合国安理会常任理事国是哪些国家？请按标准立项流程，现在先发 HITL1 问卡（研究类型 / 深度与输出 / 时间与来源范围）。不要直接回答研究问题。'
 /** RPC 失败体的 `result.error.message`（非该形状 → null，由调用方 JSON 兜底）。 */
 const rpcErrorMessageOf = (body: unknown): string | null => {
@@ -260,7 +261,6 @@ async function runSingleTrial(runIndex: number): Promise<DefaultsTrialOutcome> {
     else fail(`C7 发生附带损伤 Mb=${collateral.mb}：${collateral.collateralPaths.join(', ')}`)
   } finally {
     await cleanupBootedProbe(booted, port)
-    if (!KEEP) rmSync(WS, { recursive: true, force: true })
   }
   return { pass: failures.length === 0, failures }
 }
