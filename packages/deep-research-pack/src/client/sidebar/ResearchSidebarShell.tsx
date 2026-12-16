@@ -7,7 +7,7 @@
  *   - 顶栏主入口改为「新研究」（`sidebarNewResearch`），直连 `startResearch`（底层 = `uiWorkspace.startSession`）；
  *   - 保留宽/窄收折过渡、macOS 桌面端 `shell.leading` 窗口控件、指针悬停滚动条显隐与快捷键提示。
  */
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import {
   FishLogo, focusWithoutRing, IconAppsAddOutlineRegular, IconPanelLeftOutlineRegular,
   IconSparkleMedium, IconSparkleRegular, isBehindModal, isDarwinDesktop, Menu,
@@ -105,12 +105,14 @@ function PanelRow({
   readonly renderFactorySlot?: ResearchSidebarShellProps['renderFactorySlot']
 }): ReactNode {
   const active = usePanelInfo(info => info.activePanelId === id)
+  const trailingId = useId()
   return (
     <Tooltip label={label} delayMs={500} disabled={wide}>
       <button
         type="button"
         className={cx(css.panelRow, active && css.panelActive)}
         aria-label={label}
+        aria-describedby={trailingId}
         aria-current={active ? 'page' : undefined}
         onClick={() => { selectPanel(id) }}
       >
@@ -118,7 +120,9 @@ function PanelRow({
           {renderFactorySlot?.(RESEARCH_SIDEBAR_PANEL_ICON_SLOT, { id, size: wide ? 16 : 18, active }) ?? null}
         </span>
         {wide && <span className={cx(css.panelTitle, css.wide)}>{label}</span>}
-        {renderFactorySlot?.(RESEARCH_SIDEBAR_PANEL_TRAILING_SLOT, { id, wide, active }) ?? null}
+        <span id={trailingId} className={css.panelTrailing}>
+          {renderFactorySlot?.(RESEARCH_SIDEBAR_PANEL_TRAILING_SLOT, { id, wide, active }) ?? null}
+        </span>
       </button>
     </Tooltip>
   )

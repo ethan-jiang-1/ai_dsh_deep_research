@@ -87,6 +87,9 @@
   红了按序修后重跑同一条：
   ① supervisor 执行 boot 全序（自检 → 组合检查/必要补装 → 漂移检测）红了当场修——漂移 = 按 §0.1
   先停服务、核实后离线重建 profile；vendor 产物缺失 = `bash tools/build/vendor-build.sh`；
+  组合损坏（profile 在场但 bundle/依赖/镜像/preset 缺一）= boot 拒绝静默重建（重建的模板初始化是
+  破坏性 replace，会清空用户层 cordis.patch.yml），确认无需保留后显式 `DSH_RUN_REBUILD=1` 放行
+  （用户层先备份，装好或失败都原样恢复；决策正本 = `checks/lib/channel/profile-rebuild-decision.ts`）；
   ② boot 出横幅后验浏览器面：探针断言宿主就位 / **首屏无遮挡**（DSH 版本升级后的 Preview Notice
   全屏遮罩必须关掉——探针的 JS 派发绕过可点性检查，不关则绿的是 DOM、不是人看得见的页面）/
   零 console 错误（boot 横幅只证宿主侧，观察面可能坏着——0.2.0 轮教训）；

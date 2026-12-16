@@ -143,11 +143,10 @@
     path: ':memory:'
     openAt: first-search
 
-# ── 上游流畸形事件并入有界重试（BUG-022 的本地缓解）：llm-retry 只重试 `retryPolicy.retryableCodes`
-#    里的码，而默认集 = [EMPTY_RESPONSE, RATE_LIMIT, SERVER, TIMEOUT, TRANSPORT] ——
-#    `MALFORMED_RESPONSE` 不在内，故一次畸形流事件即终结回合、不重试（2026-10-11 实测：近 3 天
-#    17 会话 / 46 次，lead 与队员都被打中）。此处把该码并入有界重试（maxRetries 5 + 默认退避，
-#    参数与出厂默认同值），其余码原样重述——Loader 方言：replace 行的 config 整体替换、不深合并。
+# ── 上游流畸形与工具参数畸形并入有界重试（BUG-022 / BUG-832）：llm-retry 只重试 `retryPolicy.retryableCodes`
+#    里的码；0.3.0 默认集（vendor retry-policy.ts）= [EMPTY_RESPONSE, INVALID_TOOL_ARGUMENTS, RATE_LIMIT,
+#    SERVER, TIMEOUT, TRANSPORT] —— `MALFORMED_RESPONSE` 不在内，故保留并入有界重试（maxRetries 5 +
+#    默认退避）。Loader 方言：replace 行的 config 整体替换、不深合并，故必须全量重述 0.3.0 默认集。
 #    该行在 base 里无 config，故重述无副作用；不含 name（避免新增 peerDependency，只按 id 定向）。
 #    判据与分母：开发仓 notes 里的畸形流实测（不随包）；运行期只需知道该码并入有界重试。
 - id: llm-deepseek
@@ -157,6 +156,7 @@
       maxRetries: 5
       retryableCodes:
         - EMPTY_RESPONSE
+        - INVALID_TOOL_ARGUMENTS
         - RATE_LIMIT
         - SERVER
         - TIMEOUT

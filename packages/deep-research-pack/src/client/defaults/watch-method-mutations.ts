@@ -12,7 +12,11 @@ export interface MethodLibraryMutationWatchDeps {
   readonly isObserverOnly?: (sessionId: SessionId) => boolean
   readonly onMutated: (sessionId: SessionId) => void
   readonly onError?: (message: string) => void
+  /** 流优雅关闭后在同会话在屏下自动去抖重订的延迟（ms）；默认 150ms（BUG-823）。 */
+  readonly resubscribeDelayMs?: number
 }
+
+const DEFAULT_RESUBSCRIBE_DELAY_MS = 150
 
 const MUTATING_TOOLS: ReadonlySet<string> = new Set<string>(METHOD_LIBRARY_TOOL_KEYS)
 
@@ -79,11 +83,21 @@ export function watchMethodLibraryMutations({
   isObserverOnly,
   onMutated,
   onError,
+  resubscribeDelayMs = DEFAULT_RESUBSCRIBE_DELAY_MS,
 }: MethodLibraryMutationWatchDeps): () => void {
   let followed: SessionId | undefined
   let controller: AbortController | undefined
+  let resubscribeTimer: ReturnType<typeof setTimeout> | undefined
+  let disposed = false
   const scanBySession = new Map<SessionId, MutationScanState>()
+  const clearResubscribe = (): void => {
+    if (resubscribeTimer !== undefined) {
+      clearTimeout(resubscribeTimer)
+      resubscribeTimer = undefined
+    }
+  }
   const stop = (): void => {
+    clearResubscribe()
     controller?.abort()
     controller = undefined
     followed = undefined
@@ -102,6 +116,7 @@ export function watchMethodLibraryMutations({
     }
     const currentScan = scan
     void (async () => {
+      let cleanEnded = false
       try {
         for await (const frame of follow(sessionId, next.signal)) {
           if (next.signal.aborted) return
@@ -114,6 +129,7 @@ export function watchMethodLibraryMutations({
           }
           if (applyJournalEvent(frame.event, trackedCalls, currentScan, 'live')) onMutated(sessionId)
         }
+        cleanEnded = !next.signal.aborted
       } catch (cause) {
         if (!next.signal.aborted) {
           (onError ?? console.error)('[deep-research:defaults] method-library mutation watcher failed', String(cause))
@@ -123,6 +139,14 @@ export function watchMethodLibraryMutations({
         if (controller === next) {
           controller = undefined
           followed = undefined
+          // BUG-823：clean end 后同会话仍在屏时安排去抖重订，防止外部写库窗口静默丢失。
+          if (cleanEnded && !disposed) {
+            clearResubscribe()
+            resubscribeTimer = setTimeout(() => {
+              resubscribeTimer = undefined
+              if (!disposed && mounted.getSnapshot() === sessionId) sync()
+            }, resubscribeDelayMs)
+          }
         }
       }
     })()
@@ -134,5 +158,9 @@ export function watchMethodLibraryMutations({
   }
   const unsubscribe = mounted.subscribe(sync)
   sync()
-  return () => { unsubscribe(); stop() }
+  return () => {
+    disposed = true
+    unsubscribe()
+    stop()
+  }
 }

@@ -81,6 +81,7 @@ for (const entry of priced) {
   assert.ok(Number.isInteger(entry.total) && entry.total > 0, `${entry.role}: first-request total must be a positive integer`)
   assert.ok(Number.isInteger(entry.toolTokens) && entry.toolTokens > 0, `${entry.role}: tool schema tokens must be positive`)
   assert.ok(entry.toolNames.length > 0, `${entry.role}: request carried no tools`)
+  assert.equal(entry.toolNames.includes('working_directory'), false, `BUG-847：${entry.role} 请求头不得出现 0.3.0 已删工具 working_directory`)
   const cap = entry.role === 'lead' ? 12000 : entry.role === 'method-editor' ? 7500 : 10500
   assert.ok(entry.total <= cap, `${entry.role} first-request token 膨胀 (${entry.total} > ${cap})`)
 }

@@ -1,14 +1,16 @@
-// fetch-fallback credentials — 回退腿凭据解析的 keyless 回归（D31）。
-// 被测 = src/fetch-fallback/credentials.ts：credentials 服务优先、环境变量兜底、都没有 = 不回退。
+// fetch-fallback credentials — 回退腿凭据解析与 endpoint 构造的 keyless 回归（D31 / BUG-828 / BUG-829）。
+// 被测 = src/fetch-fallback/credentials.ts：
+//   - credentials 服务在场即权威（有值用服务，无值/空串绝不回落启动环境；仅无服务时读环境）；
+//   - endpoint 构造复刻 vendor deepseek-auth 守卫（解析失败或含 userinfo → undefined）。
 //
-// 负例留证 2026-10-27：把 resolveCredential 的 credentials 分支删掉 → 「服务优先」测红；
-//   把 env 兜底删掉 → 「服务空值回落环境」测红。
+// 负例留证 2026-12-16：BUG-828——credentials 服务返回 undefined / '' 时回落 env → 「服务在场即权威」红；
+//   BUG-829——endpoint 直接字符串拼接无 URL/userinfo 守卫 → V6/V7 红。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { resolveCredential } from '../../../packages/deep-research-pack/src/fetch-fallback/credentials.ts'
+import { resolveCredential, resolveFetchEndpoint } from '../../../packages/deep-research-pack/src/fetch-fallback/credentials.ts'
 
 const service = (value: string | undefined) => ({ resolve: async () => value === undefined ? undefined : { value } })
 
@@ -16,9 +18,9 @@ test('credentials 服务有值 → 用它（Models 页写入的 ref 优先）', 
   assert.equal(await resolveCredential(service('from-service'), { REF: 'from-env' }, 'REF'), 'from-service')
 })
 
-test('credentials 服务返回空 → 回落启动环境变量（headless/dev 形态）', async () => {
-  assert.equal(await resolveCredential(service(''), { REF: 'from-env' }, 'REF'), 'from-env')
-  assert.equal(await resolveCredential(service(undefined), { REF: 'from-env' }, 'REF'), 'from-env')
+test('BUG-828：credentials 服务在场且无值/空串 → 不回落启动环境变量（服务在场即权威）', async () => {
+  assert.equal(await resolveCredential(service(''), { REF: 'from-env' }, 'REF'), undefined)
+  assert.equal(await resolveCredential(service(undefined), { REF: 'from-env' }, 'REF'), undefined)
 })
 
 test('没有 credentials 服务 → 只读环境变量', async () => {
@@ -40,4 +42,25 @@ test('Config 不提供字面量 apiKey（秘密只走 apiKeyEnv 引用，不进 
   assert.equal(/\bapiKey\s*\?:/.test(impl) || /\bapiKey\s*\?:/.test(schema), false, 'Config 仍暴露 apiKey 字面量字段')
   assert.equal(/apiKey:\s*z\.string\(\)/.test(schema), false, 'Config schema 仍接受 apiKey 字面量')
   assert.ok(schema.includes("apiKeyEnv: z.string().role('credential-ref')"), 'apiKeyEnv 引用字段必须在场')
+})
+
+test('BUG-829：resolveFetchEndpoint 对齐 vendor baseURL 守卫（无效 URL/嵌 userinfo 拒绝，V1–V5 接受集不收窄）', () => {
+  // V6/V7 拒：空串、仅 scheme 缺 host、不可解析、嵌 userinfo（user:pass / user / :pass）
+  for (const bad of [
+    '',
+    'https://',
+    'not-a-url',
+    'http://user:pass@127.0.0.1:8080/',
+    'https://token@api.deepseek.com/v1',
+    'http://:secret@example.com/tools',
+  ]) {
+    assert.equal(resolveFetchEndpoint(bad), undefined, `${JSON.stringify(bad)} 必须被拒绝`)
+  }
+  // V1–V3 负控：正常尾斜杠变体与路径前缀
+  assert.equal(resolveFetchEndpoint('https://api.deepseek.com/tools/'), 'https://api.deepseek.com/tools/fetch')
+  assert.equal(resolveFetchEndpoint('https://api.deepseek.com/tools///'), 'https://api.deepseek.com/tools/fetch')
+  assert.equal(resolveFetchEndpoint('https://api.deepseek.com/v1/tools'), 'https://api.deepseek.com/v1/tools/fetch')
+  // V4/V5 vendor 同形接受集不收窄
+  assert.equal(resolveFetchEndpoint('https://api.deepseek.com/tools/fetch'), 'https://api.deepseek.com/tools/fetch/fetch')
+  assert.equal(resolveFetchEndpoint('https://api.deepseek.com/tools?x=1'), 'https://api.deepseek.com/tools?x=1/fetch')
 })

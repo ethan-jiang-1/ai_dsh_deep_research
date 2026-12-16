@@ -80,8 +80,12 @@ const boot = async () => bootWeb({
   detached: false,
 })
 
-/** `unknown` 数组边界（避免 `Array.isArray` 的 `any[]` 收窄）。 */
-const isUnknownArray = (value: unknown): value is unknown[] => Array.isArray(value)
+/** `unknown` 数组边界（避免 `Array.isArray` 的 `any[]` 收窄）。
+ *  function 声明而非 const：模块顶层（前置校验段）就会调 `bundlesOfManifest` → 本 helper
+ *  必须可提升。BUG-851：const 先用后初始化 = TDZ，车道在模块加载期即死。 */
+function isUnknownArray(value: unknown): value is unknown[] {
+  return Array.isArray(value)
+}
 
 /** profile 清单的 `dsh.profile.bundles` 面（`JSON.parse` 的 any 不外泄，非数组 = 空）。 */
 function bundlesOfManifest(manifest: unknown): readonly unknown[] {

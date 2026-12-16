@@ -41,3 +41,29 @@ test('ToolFailureStreakTracker：warn=4 / block=8，成功归零、agent 隔离�
   tracker.reset(b)
   assert.equal(tracker.countOf(b), 0)
 })
+
+// 负例留证 2026-12-16：BUG-853——把 ToolFailureStreakTracker.recordFailure 的 isAbortToolError 豁免去掉 → abort 错误把计数从 3 抬到 7 红；还原 → 绿。
+test('BUG-853：caller abort 错误不计入连败；WorkflowTimeoutError（真实执行超时）照常计入', () => {
+  const tracker = new ToolFailureStreakTracker()
+  const agent = { id: 'abort-agent' }
+  for (let i = 0; i < 3; i += 1) tracker.recordFailure(agent, new Error('real fail'))
+  assert.equal(tracker.countOf(agent), 3)
+
+  // caller abort 各类形态（mid-exec AbortError / TOOL_ABORTED_BEFORE_DISPATCH / 顶层 AbortError）绝不递增
+  for (const abortErr of [
+    { message: 'tool call aborted', info: { name: 'AbortError', code: 'TOOL_ABORTED_BEFORE_DISPATCH' } },
+    { message: 'resolve aborted', info: { name: 'AbortError', code: 'ABORTED' } },
+    Object.assign(new Error('aborted'), { name: 'AbortError' }),
+    { code: 'TOOL_ABORTED_BEFORE_DISPATCH' },
+  ]) {
+    assert.equal(tracker.recordFailure(agent, abortErr).count, 3, 'abort 类错误不得毒化连败计数')
+  }
+
+  // 负控：WorkflowTimeoutError 属真实工具执行超时（非 caller abort），必须计入连败
+  const afterTimeout = tracker.recordFailure(agent, {
+    message: 'workflow timed out',
+    info: { name: 'WorkflowTimeoutError', code: 'WORKFLOW_TIMEOUT' },
+  })
+  assert.equal(afterTimeout.count, 4)
+  assert.equal(afterTimeout.level, 'warn')
+})

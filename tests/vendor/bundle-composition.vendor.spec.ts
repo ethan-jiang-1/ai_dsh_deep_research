@@ -26,6 +26,7 @@ import { Script } from 'node:vm'
 import { applyEntryPatches, parseEntryYaml } from '../../vendor/dsh/vendor/include/src/index.ts'
 import type { EntryOptions } from '../../vendor/dsh/vendor/loader/src/index.ts'
 import { resolveProfiles } from '../../vendor/dsh/packages/llm/llm-pi-ai/src/config.ts'
+import { resolveRetryPolicy } from '../../vendor/dsh/packages/llm/llm/src/retry-policy.ts'
 import { isBrowserBundleFormatFalsePositive } from '../../vendor/dsh/scripts/publint-browser-format.ts'
 import { buildPiAiJudgeOverlay } from '../../checks/lib/probes/judge-calibration.ts'
 import { isBrowserBundleFormatFalsePositive as localBrowserBundleFilter } from '../../checks/lib/repo/publish-manifest.ts'
@@ -388,4 +389,22 @@ test('⑥ isBrowserBundleFormatFalsePositive 过滤边界与 upstream vendor/dsh
       JSON.stringify(msg),
     )
   }
+})
+
+// 负例留证 2026-12-16：BUG-832——把 packages/deep-research-pack/cordis.patch.yml 的 retryableCodes 删掉 INVALID_TOOL_ARGUMENTS → 本用例（及 H3a）红；还原 → 绿。
+test('⑦ BUG-832：llm-deepseek retryPolicy.retryableCodes ⊇ vendor 默认集且保留 MALFORMED_RESPONSE', () => {
+  const { tree } = composeLayers()
+  const row = tree.find(entry => entry.id === 'llm-deepseek') as { config?: { retryPolicy?: unknown } } | undefined
+  assert.ok(row?.config?.retryPolicy !== undefined, '组合树里 llm-deepseek 应有 retryPolicy 配置')
+  const resolved = resolveRetryPolicy(row.config.retryPolicy as Parameters<typeof resolveRetryPolicy>[0], 'llm-deepseek.retryPolicy')
+  const defaults = resolveRetryPolicy({ mode: 'normal' }, 'default.retryPolicy')
+  assert.equal(resolved.mode, 'normal')
+  assert.equal(defaults.mode, 'normal')
+  for (const code of defaults.retryableCodes) {
+    assert.ok(
+      resolved.retryableCodes.includes(code),
+      `pack retryPolicy.retryableCodes 漏掉 vendor 0.3.0 默认码 ${code}（actual=${JSON.stringify(resolved.retryableCodes)}）`,
+    )
+  }
+  assert.ok(resolved.retryableCodes.includes('MALFORMED_RESPONSE'), 'BUG-022 缓解码 MALFORMED_RESPONSE 不得丢失')
 })

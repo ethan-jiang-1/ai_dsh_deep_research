@@ -90,6 +90,7 @@ async function runAgent(ctx: Context, input: {
     agent.followup(message)
     await agent.whenIdle()
     await ctx.sessions.flush(agent.session)
+    assertAllCalledToolsAreInHeader(events, 'method-editor runAgent')
     return events
   } finally {
     stop()
@@ -159,6 +160,19 @@ function eventToolText(event: SessionEvent): string {
   return event.data.message.content.filter((part) => part.type === 'text').map((part) => part.text).join('\n')
 }
 
+/** 夹具内断言（BUG-847 类守卫）：mock 发出的每个工具名必须出现在组装请求的 tools 头里。
+ *  0.3.0 删/改了模型工具面（如 working_directory）；夹具仍按旧名驱动 = AgentLoop unknown-tool
+ *  假红。这条断言让「已删/改名工具名残留在驱动面」在运行时必红，且红因直指残留清单。 */
+function assertAllCalledToolsAreInHeader(events: readonly SessionEvent[], label: string): void {
+  const headerToolNames = new Set(
+    events.filter((event) => event.type === 'request/header')
+      .flatMap((event) => (event.data.header.tools ?? []).map((tool) => tool.name)),
+  )
+  const calledNames = [...new Set(events.filter((event) => event.type === 'tool/call').map((event) => event.data.name))]
+  const unknown = calledNames.filter((name) => !headerToolNames.has(name))
+  assert(unknown.length === 0, `${label}: mock emitted tool names absent from the assembled request header (0.3.0 removed/renamed tool residue): ${unknown.join(', ')}`)
+}
+
 async function runLeadSequence(ctx: Context): Promise<void> {
   mkdirSync(join(process.cwd(), 'drt_demo'), { recursive: true })
   const { agent, dispose } = await ctx.agents.create({
@@ -196,8 +210,11 @@ async function runLeadSequence(ctx: Context): Promise<void> {
     assert(bareEvents.some((event) => event.type === 'tool/result' && event.data.message.isError && eventToolText(event).includes('[guard:method-library-tool-only]')), 'Lead bare write on workspace root method-library.md was not blocked by R1 guard in AgentLoop')
     assert(readLibrary() === persisted, 'blocked bare write altered root method-library.md')
 
-    const cdEvents = await sendLeadStep('cd-drt')
-    assert(cdEvents.some((event) => event.type === 'tool/result' && !event.data.message.isError), 'Lead working_directory cd drt_demo failed')
+    // 0.3.0 删除了模型可用的 working_directory 工具（vendor tool-fs 零命中）：目录变更只由 Host
+    // 操作走 WorkingDirectoryService.set（commit = workspace-root/change 事件）。cd 进 bundle 改为
+    // Host 侧移动——R1 的 cwd 绕过回归（../method-library.md 必须被拦）在 0.3.0 语义下继续成立。
+    const moved = await ctx.workingDirectory.set(agent, join(process.cwd(), 'drt_demo'))
+    assert(moved.endsWith('drt_demo'), `Host move into drt_demo failed (got ${moved})`)
 
     const bypassEvents = await sendLeadStep('write-parent-ml')
     assert(bypassEvents.some((event) => event.type === 'tool/result' && event.data.message.isError && eventToolText(event).includes('[guard:method-library-tool-only]')), 'Lead ../method-library.md write after cd=drt_demo bypassed R1 guard')
@@ -217,6 +234,7 @@ async function runLeadSequence(ctx: Context): Promise<void> {
     await sendLeadStep('remove')
     persisted = readLibrary()
     assert(!persisted.includes('## SaaS 报价对比') && persisted.includes('## Retained') && persisted.includes('## New Method'), `lead_method_library_remove failed or altered unrelated entries: ${persisted}`)
+    assertAllCalledToolsAreInHeader(events, 'lead sequence')
   } finally {
     stop()
     await dispose()

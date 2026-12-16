@@ -6,6 +6,24 @@
 
 | Bug | 标题 | 修复 commit | 日期 |
 |---|---|---|---|
+| [BUG-822](BUG-822-coach-watch-clean-end-deaf-coach-never-resubscribes.md) | `watchCoach` clean end 复位句柄与在途操作并给出失败回执 | （0.3.0 扫尾 C5 批） | 2026-12-16 |
+| [BUG-823](BUG-823-mutation-watcher-clean-end-no-resubscribe-same-session.md) | `watchMethodLibraryMutations` clean end 在同会话在屏下自动去抖重订 | （0.3.0 扫尾 C5 批） | 2026-12-16 |
+| [BUG-824](BUG-824-sidebar-shell-panel-trailing-row-dom-contract-drift.md) | `ResearchSidebarShell` 面板行补齐 `aria-describedby` 与 `.panelTrailing` DOM/CSS | （0.3.0 扫尾 C5 批） | 2026-12-16 |
+| [BUG-813](BUG-813-cold-reconcile-no-longer-warms-projcache-and-misses-lower-format-rows.md) | 冷对账 miss 回落 `acceptLowerFormatVersion` 并校准 `folded` 日志/注释 | （0.3.0 扫尾 C4 批） | 2026-12-16 |
+| [BUG-814](BUG-814-cold-snapshot-lastpromptat-counts-non-human-messages.md) | `coldSnapshotFromEvents` 过滤 `source.kind === 'user'` 对齐 `lastPromptAt` | （0.3.0 扫尾 C4 批） | 2026-12-16 |
+| [BUG-852](BUG-852-fork-child-inherits-delivery-events-outclaims-and-duplicates-bookshelf-row.md) | `isSeeded`/rewind 继承会话让出认领、退入 `other` 且跳过 Teams | （0.3.0 扫尾 C4 批） | 2026-12-16 |
+| [BUG-827](BUG-827-guards-cwd-get-vs-tool-ensure-drift-on-deleted-dir.md) | deleted `cwd` 时写守卫回退 `header.cwd` 对齐 0.3.0 `ensure()`（P0） | （0.3.0 扫尾 C3 批） | 2026-12-16 |
+| [BUG-853](BUG-853-abort-results-count-into-failure-streak-circuit.md) | `ToolFailureStreakTracker` 排除 caller abort 类错误（`WorkflowTimeoutError` 仍计） | （0.3.0 扫尾 C3 批） | 2026-12-16 |
+| [BUG-854](BUG-854-failure-streak-guard-check-lags-post-execute-in-parallel-dispatch.md) | `pre-execute` 在飞等清 + `execute` `finally` 即时记账，并发批当步触达熔断 | （0.3.0 扫尾 C3 批） | 2026-12-16 |
+| [BUG-855](BUG-855-noncritic-identities-can-write-critic-owned-delivery-artifacts.md) | `[guard:artifact-owner]` 单调守护 critic 审查件与顶层 lead 交付族 | （0.3.0 扫尾 C3 批） | 2026-12-16 |
+| [BUG-828](BUG-828-fetch-fallback-credential-env-fallback-violates-service-authority.md) | `resolveCredential` 对齐 vendor「服务在场即权威」，无值/空串不回落 env | （0.3.0 扫尾 C2 批） | 2026-12-16 |
+| [BUG-829](BUG-829-fetch-fallback-endpoint-construction-skips-vendor-baseurl-guard.md) | `resolveFetchEndpoint` 复刻 `baseURL` parse/origin/userinfo 守卫防凭据外泄 | （0.3.0 扫尾 C2 批） | 2026-12-16 |
+| [BUG-832](BUG-832-retry-closed-set-misses-invalid-tool-arguments.md) | `INVALID_TOOL_ARGUMENTS` 并入 `llm-deepseek` 重试集与 `STREAM_FAILURE_CODES` | （0.3.0 扫尾 C2 批） | 2026-12-16 |
+| [BUG-833](BUG-833-fetch-fallback-closed-set-misses-web-fetch-transport-codes.md) | `fallbackForError` 改开集语义覆盖 `WEB_FETCH_*` 运输码并守住 `NEVER` 黑名单 | （0.3.0 扫尾 C2 批） | 2026-12-16 |
+| [BUG-847](BUG-847-method-library-smoke-still-drives-removed-working-directory-tool.md) | `method-library-tool` 夹具迁移 0.3.0 `workingDirectory.set()` 并禁止已删工具 | （0.3.0 扫尾 C1 批） | 2026-12-16 |
+| [BUG-848](BUG-848-stream-fault-smoke-composition-missing-deepseekauth.md) | `stream-fault.e2e` 补挂 `DeepSeekAuth` 与 `deepseek-official` 前置断言 | （0.3.0 扫尾 C1 批） | 2026-12-16 |
+| [BUG-850](BUG-850-boot-composition-check-wipes-profile-patch-and-vacuous.md) | `boot-run-body.sh` 改 plain `--dump-config`、禁静默重建并备份恢复用户 patch | （0.3.0 扫尾 C1 批） | 2026-12-16 |
+| [BUG-851](BUG-851-team-preflight-tdz-kills-real-model-team-lane.md) | `team-preflight` 消除 `isUnknownArray` 顶层 TDZ + 全 smoke AST TDZ 守卫 | （0.3.0 扫尾 C1 批） | 2026-12-16 |
 | [BUG-810](BUG-810-llm-socket-isolation-misses-request-lowercase-method-and-spaced-root.md) | Request/string/URL 全形态、大小写无关 POST、精确 host/path、纯 fs 扫描 undici | （W13 批） | 2026-12-13 |
 | [BUG-801](BUG-801-method-library-ignores-agent-preset-selected-transitions.md) | 投影消费 `agent-preset/selected`；工具经 `agentPresets.presetForSession` 授权 | （W12 批） | 2026-12-13 |
 | [BUG-802](BUG-802-startup-settings-clobbers-saved-on-env-override-and-misses-tilde.md) | env 覆盖不覆写持久 settings；`~/` 复用 `expandHomePath` | （W11 批） | 2026-12-13 |

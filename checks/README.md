@@ -200,6 +200,7 @@
 | lib/shared/skill-golden.ts | record-skill-golden、skill-golden.test | skill 正文 sha256 清单与漂移判据（快照 B 只比 catalog） |
 | lib/channel/start-lock.ts | start-channel、start-lock.test | 启动互斥：原子 mkdir + 每次取得的独有 owner 文件；release 仅删除本代文件并 rmdir，无在线 stale 接管；两个入口由 start-channel 统一持有 |
 | lib/channel/profile-guard.ts | run-driver、profile-guard.test | run-driver 的非默认 profile 守卫：默认 profile 放行，其余 fail-loud（显式 `--allow-stale-profile` 才继续） |
+| lib/channel/profile-rebuild-decision.ts | profile-rebuild-decision.test | profile 损坏重建放行纯决策（无痕迹=重装；有痕迹未放行=拒；`DSH_RUN_REBUILD=1`=备份→重建→恢复）与 `tools/channel/boot-run-body.sh` 契约检查 |
 | lib/gates/findings-core.ts | evidence-audit-core、node-gate-run-gates、protocol-core、review-contract、findings-contract.spec、template-contract.spec、topics-contract.spec、topics-parsing.spec、skill-parser-contract.spec、text-encoding-equivalence.spec | findings gap 四态 / lenses / lens_gaps 差集 / scope_role 闭集 |
 | lib/gates/review-contract.ts | node-gate-delivery-gate、review-contract.spec | review 覆盖表（topic × lens）+ CRITICAL 与 readiness 交叉 |
 | lib/gates/plan-gate.ts | node-gate-contracts.spec、node-gate-core、plan-gate.spec、skill-parser-contract.spec、template-contract.spec、text-encoding-equivalence.spec | plan 图硬结构（环/悬空/重号/自依赖）+ owner/kind/lifecycle/剩余工作/版本快照 |

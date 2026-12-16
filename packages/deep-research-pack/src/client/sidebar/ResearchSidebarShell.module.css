@@ -376,18 +376,36 @@
   white-space: nowrap;
 }
 
+.panelTrailing {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  margin-left: auto;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+}
+
 .collapsed .panelList {
   gap: 12px;
   margin-bottom: 12px;
 }
 
 .collapsed .panelRow {
+  position: relative;
   width: 36px;
   height: 36px;
   justify-content: center;
   margin: 0;
   padding: 0;
   color: var(--dsw-alias-label-primary);
+}
+
+.collapsed .panelTrailing {
+  position: absolute;
+  right: 5px;
+  top: 5px;
 }
 
 .regionArea {

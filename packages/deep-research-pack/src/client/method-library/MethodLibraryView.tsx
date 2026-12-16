@@ -296,6 +296,21 @@ export function MethodLibraryView(props: MethodLibraryViewProps): ReactNode {
     const controller = new AbortController()
     setCoachReady(false)
     coachReadyRef.current = false
+    // 断流退出（error 或 clean end）共享同一复位通道，清理排队/在途 pending 与 coach 句柄（BUG-401 / BUG-618 / BUG-822）。
+    const resetWatchStream = (failureDetail: string | null): void => {
+      if (controller.signal.aborted) return
+      const hadQueued = clearQueuedOperation()
+      const inFlight = pendingOperationRef.current
+      if (inFlight !== null) { clearTimeout(inFlight.timeout); pendingOperationRef.current = null }
+      coachRetryRef.current = true; coachIdRef.current = null; setCoachId(null)
+      coachReadyRef.current = false; setCoachReady(false)
+      setInterviewStarted(false); setCoachVisible(false); setSending(false)
+      if (failureDetail !== null) {
+        setReceipt({ ok: false, detail: tRef.current('operationFailed', { detail: failureDetail }) })
+      } else if (hadQueued || inFlight !== null) {
+        setReceipt({ ok: false, detail: tRef.current('operationFailed', { detail: 'coach event stream closed' }) })
+      }
+    }
     void watchCoach(coachId, controller.signal, (event) => {
       const pending = pendingOperationRef.current
       if (event.kind === 'user-rpc') {
@@ -379,17 +394,10 @@ export function MethodLibraryView(props: MethodLibraryViewProps): ReactNode {
         clearQueuedOperation()
         void runOperationRef.current(queued, true)
       }
-    }).catch((cause: unknown) => {
-      if (controller.signal.aborted) return
-      // 断流退出必须同时清理排队项与在途 pending，复位 coach 句柄与重连标志，否则写按钮卡死 120s（BUG-401 / BUG-618）。
-      clearQueuedOperation()
-      const inFlight = pendingOperationRef.current
-      if (inFlight !== null) { clearTimeout(inFlight.timeout); pendingOperationRef.current = null }
-      coachRetryRef.current = true; coachIdRef.current = null; setCoachId(null)
-      coachReadyRef.current = false; setCoachReady(false)
-      setInterviewStarted(false); setCoachVisible(false); setSending(false)
-      setReceipt({ ok: false, detail: tRef.current('operationFailed', { detail: errorDetailOf(cause) }) })
-    })
+    }).then(
+      () => { resetWatchStream(null) },
+      (cause: unknown) => { resetWatchStream(errorDetailOf(cause)) },
+    )
     return () => { controller.abort() }
   // oxlint-disable-next-line react-hooks/exhaustive-deps -- sibling-hook refs/setters are stable; rebind only on coachId/watchCoach
   }, [coachId, watchCoach])

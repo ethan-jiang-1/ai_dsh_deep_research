@@ -13,6 +13,7 @@ import assert from 'node:assert/strict'
 import { Context } from '../../vendor/dsh/vendor/cordis/src/index.ts'
 import AgentLoop from '../../vendor/dsh/packages/core/agent-loop/src/index.ts'
 import { SessionId } from '../../vendor/dsh/packages/core/session/src/index.ts'
+import DeepSeekAuth from '../../vendor/dsh/packages/account/deepseek-auth/src/index.ts'
 import { createUserMessage } from '../../vendor/dsh/packages/llm/llm/src/index.ts'
 import * as LlmDeepSeek from '../../vendor/dsh/packages/llm/llm-deepseek-api-key/src/index.ts'
 import * as LlmRetry from '../../vendor/dsh/packages/llm/llm-retry/src/index.ts'
@@ -29,6 +30,10 @@ async function withLoopbackAgent({ sequence, maxRetries = 0, withRetryPlugin = f
   const ctx = new Context()
   try {
     await mountAgentLoopTestDependencies(ctx)
+    // 0.3.0 起 llm-deepseek-api-key inject = ['llm', 'deepseekAuth']（迁移手册 09 §2.2）：组合缺
+    // 认证服务时插件 pending → adapter 永不注册 → 每回合 NO_ADAPTER（BUG-848 的假红形态）。
+    // mock key 经 launch env（无 credentials 服务挂载 → resolveCredentialRef 读环境）。
+    await ctx.plugin(DeepSeekAuth)
     await ctx.plugin(LlmDeepSeek, {
       baseURL: server.baseURL,
       retryPolicy: {
@@ -38,6 +43,12 @@ async function withLoopbackAgent({ sequence, maxRetries = 0, withRetryPlugin = f
       },
     })
     await ctx.plugin(AgentLoop, { agents: [] })
+    // 前置断言（BUG-848 邻接）：adapter 注册必须可观测——组合退化成 NO_ADAPTER 时这里先红，
+    // 不再被折算层误读成「流失败折算失效」。
+    assert.ok(
+      ctx.llm.listProviders().some(provider => provider.id === 'deepseek-official'),
+      `deepseek-official adapter 未注册（组合缺认证面或 llm 面损坏）：${JSON.stringify(ctx.llm.listProviders())}`,
+    )
     if (withRetryPlugin) await ctx.plugin(LlmRetry)
     const events = []
     ctx.on('session/event', (_session, event) => events.push(event))

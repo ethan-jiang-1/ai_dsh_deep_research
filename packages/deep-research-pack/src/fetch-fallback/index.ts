@@ -21,7 +21,7 @@ import { WebError, type WebFetchProvider, type WebFetchRequest, type WebFetchRes
 import { DeepSeekFetchApiProvider, type DeepSeekFetchApiOptions } from '@deepseek-ai/dsh-web-deepseek-api'
 import { HttpFetchProvider } from '@deepseek-ai/dsh-web-fetch-http'
 import type { Config as ConfigShape } from './config.ts'
-import { resolveCredential, type CredentialsSource } from './credentials.ts'
+import { resolveCredential, resolveFetchEndpoint, type CredentialsSource } from './credentials.ts'
 import { fetchWithFallback, withDeadline, type FallbackSettings } from './orchestrate.ts'
 import { PROVIDER_ID } from './policy.ts'
 
@@ -59,28 +59,34 @@ export function apply(ctx: Context, config: ConfigShape, deps: FetchFallbackAppl
   })
 
   /**
-   * Resolve the API key per attempt: mounted credentials service first, launch environment
-   * when it yields nothing (headless/dev; the LLM route reads the environment the same way).
+   * Resolve the API key per attempt: mounted credentials service is authoritative when present
+   * (even if empty/unset); launch environment is read only when no credentials service is mounted.
    */
   async function resolveApiKey(): Promise<string | undefined> {
     const credentials = (ctx as unknown as { get(name: string): CredentialsSource | undefined }).get('credentials')
     return resolveCredential(credentials, process.env, config.apiKeyEnv)
   }
 
-  // 0.3.0：auth.sources 每项是绑定到完整端点的 DeepSeekAuthCandidate（旧 baseURL + key 形状已删除）。
-  const endpoint = `${config.baseURL.replace(/\/+$/, '')}/fetch`
+  // 0.3.0：auth.sources 每项是绑定到完整端点的 DeepSeekAuthCandidate；构造前对齐 vendor deepseek-auth 守卫，
+  // 无效 URL 或嵌有 userinfo 凭据的 baseURL 不建候选，避免晚失败或把凭据回显进模型可见诊断（BUG-829）。
+  const endpoint = resolveFetchEndpoint(config.baseURL)
+  if (endpoint === undefined) {
+    ctx.logger.warn('fetch-fallback: invalid research-fetch-fallback.baseURL (must parse as URL without embedded credentials); DeepSeek Fetch API fallback disabled')
+  }
   const api = new DeepSeekFetchApiProvider((): DeepSeekFetchApiOptions => ({
     auth: {
-      sources: [{
-        kind: 'api-key',
-        endpoint,
-        configured: async () => (await resolveApiKey()) !== undefined,
-        resolve: async () => {
-          const key = await resolveApiKey()
-          if (key === undefined) return undefined
-          return { kind: 'api-key', endpoint, headers: { authorization: `Bearer ${key}` } }
-        },
-      }],
+      sources: endpoint === undefined
+        ? []
+        : [{
+          kind: 'api-key',
+          endpoint,
+          configured: async () => (await resolveApiKey()) !== undefined,
+          resolve: async () => {
+            const key = await resolveApiKey()
+            if (key === undefined) return undefined
+            return { kind: 'api-key', endpoint, headers: { authorization: `Bearer ${key}` } }
+          },
+        }],
     },
     guidance: {
       subject: 'Fetch',
@@ -108,6 +114,7 @@ export function apply(ctx: Context, config: ConfigShape, deps: FetchFallbackAppl
       return fetchWithFallback({
         local: (req, sig) => local.fetch(req, sig),
         api: async (req, sig, _budgetMs, _detail): Promise<WebFetchResult | undefined> => {
+          if (endpoint === undefined) return undefined
           const key = await resolveApiKey()
           if (key === undefined) return undefined
           return api.fetch(req, sig)

@@ -297,3 +297,16 @@ test('BUG-772 终稿缺失的交付退出「研究报告」；available/pending/
   assert.deepEqual(partitioned.other.map(item => item.id).sort(), ['chat-old', 'gone'])
   assert.deepEqual(partitioned.staleOtherIds, ['chat-old'], '终稿缺失的研究行不得被「旧对话整理」扫走（只有真旧对话可扫）')
 })
+
+// 负例留证 2026-12-16：BUG-852——把 partitionSidebarSessions 里 isSeeded fork 退回 other 与 delivered 按 slug
+// 去重删掉 → s-fork 与 s-parent 双双进入 delivered 折成两行（红）；还原 → 绿。
+test('BUG-852：fork 子会话继承交付事件后不把同一 drt_<slug> 折成两行研究报告（保主会话在 delivered，fork 退回 other）', () => {
+  const parentProj = proj({ phase: 'delivered', slug: 'probe', deliveredPath: 'drt_probe/final/v1.md', isSeeded: false })
+  const forkProj = proj({ phase: 'delivered', slug: 'probe', deliveredPath: 'drt_probe/final/v1.md', isSeeded: true })
+  const partitioned = partitionSidebarSessions([
+    { id: 's-parent', title: '原研究', blank: false, updatedAt: 2000, cwd: '/ws', projection: parentProj, finalAvailability: 'available' },
+    { id: 's-fork', title: '原研究 (分支)', blank: false, updatedAt: 9000, cwd: '/ws', projection: forkProj, finalAvailability: 'available' },
+  ], { workspaceCwd: '/ws', nowMs: NOW })
+  assert.deepEqual(partitioned.delivered.map(i => i.id), ['s-parent'], '书架对同一 drt_probe 只能折出一行原研究')
+  assert.deepEqual(partitioned.other.map(i => i.id), ['s-fork'], '继承交付的 fork 子会话应退入其他对话')
+})

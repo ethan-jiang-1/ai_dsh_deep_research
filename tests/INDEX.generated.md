@@ -28,6 +28,7 @@
 | channel | `checks/lib/channel/inject-reconcile` | `tests/run/channel/inject-reconcile.spec.ts` |
 | channel | `checks/lib/channel/mirror-sync` | `tests/run/channel/mirror-sync.spec.ts` |
 | channel | `checks/lib/channel/profile-guard` | `tests/checks/channel/profile-guard.test.ts` |
+| channel | `checks/lib/channel/profile-rebuild-decision` | `tests/checks/channel/profile-rebuild-decision.test.ts` |
 | channel | `checks/lib/channel/rebuild-guard` | `tests/checks/channel/rebuild-guard.test.ts` |
 | channel | `checks/lib/channel/resume-kickoff` | `tests/run/channel/resume-kickoff.spec.ts` |
 | channel | `checks/lib/channel/run-channel` | `tests/run/channel/run-driver-contract.spec.ts` |

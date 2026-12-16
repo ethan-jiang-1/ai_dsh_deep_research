@@ -244,18 +244,69 @@ profile_ok() {
 if profile_ok; then
   echo "boot-run: research profile 组合在位（幂等跳过安装）"
 else
+  # BUG-850：`--from-default-profile web` 是**破坏性 replace**（上游 v0.2.1-alpha.2 起明示：
+  # 清空该 profile 的 dependencies/bundles/cordis.patch.yml 并删除安装镜像；2026-12-16 沙盒
+  # 实证——对带用户层的 profile 执行 exit 0 且用户层被清）。用户层 cordis.patch.yml（安装手册
+  # 附录 A 归属）不可再生——已存在的 profile 拒绝静默重建，显式 DSH_RUN_REBUILD=1 才放行；
+  # 放行后备份用户层，装好或失败都原样恢复。决策正本 = checks/lib/channel/profile-rebuild-decision.ts。
+  REBUILD_ACTION="$(node --input-type=module -e '
+    import { profileRebuildDecision } from "./checks/lib/channel/profile-rebuild-decision.ts";
+    const [profileDir, flag] = process.argv.slice(1);
+    console.log(profileRebuildDecision(profileDir, { rebuildRequested: flag === "1" }).action);
+  ' "$PROFDIR" "${DSH_RUN_REBUILD:-0}")"
+  case "$REBUILD_ACTION" in
+    fresh-install) : ;;
+    rebuild) echo "boot-run: DSH_RUN_REBUILD=1 显式放行重建（用户层 cordis.patch.yml 先备份，装好或失败都原样恢复）" ;;
+    reject)
+      echo "boot-run: research profile 组合损坏（bundle/依赖/镜像/preset 缺一）——拒绝静默重建（BUG-850：重建会清空用户层 cordis.patch.yml 与安装镜像）" >&2
+      echo "          显式放行：DSH_RUN_REBUILD=1 bash tools/channel/boot-run.sh（用户层 patch 先备份、装好或失败都原样恢复）；或按 guides/run-ops.md §0.1 手动重建" >&2
+      exit 1 ;;
+    *) echo "boot-run: 重建决策输出不可读（got: ${REBUILD_ACTION}）——fail-loud" >&2; exit 1 ;;
+  esac
+  # 用户层备份/恢复（唯一不可再生的文件；恢复点覆盖安装成功与失败两条路）
+  USER_PATCH_BACKUP=""
+  restore_user_patch() {
+    if [ -n "$USER_PATCH_BACKUP" ] && [ -f "$USER_PATCH_BACKUP" ]; then
+      cp "$USER_PATCH_BACKUP" "$PROFDIR/cordis.patch.yml"
+      rm -f "$USER_PATCH_BACKUP"
+      USER_PATCH_BACKUP=""
+      echo "boot-run: 用户层 cordis.patch.yml 已原样恢复（重建不丢用户配置）"
+    fi
+  }
+  if [ -f "$PROFDIR/cordis.patch.yml" ]; then
+    USER_PATCH_BACKUP="$(mktemp "${TMPDIR:-/tmp}/boot-run-user-patch.XXXXXX")"
+    cp "$PROFDIR/cordis.patch.yml" "$USER_PATCH_BACKUP"
+  fi
   echo "boot-run: research profile 组合不完整或缺席——重建（web 模板 → pack 单包）…"
-  rm -rf "$PROFDIR" "$RUNTMP"
-  mkdir -p "$RUNTMP"
-  dsh --profile "$PROFILE" --from-default-profile web --dump-config >/dev/null
-  [ -f "$PROFDIR/cordis.yml" ] || { echo "boot-run: profile 初始化失败（fail-loud）" >&2; exit 1; }
+  rm -rf "$PROFDIR" "$RUNTMP" || { restore_user_patch; exit 1; }
+  mkdir -p "$RUNTMP" || { restore_user_patch; exit 1; }
+  # 模板初始化（破坏性 replace 语义在此**有意**使用：profile 已删，无可破坏的用户层）
+  if ! dsh --profile "$PROFILE" --from-default-profile web --dump-config >/dev/null; then
+    echo "boot-run: profile 初始化失败（fail-loud）" >&2; restore_user_patch; exit 1
+  fi
+  [ -f "$PROFDIR/cordis.yml" ] || { echo "boot-run: profile 初始化失败（fail-loud：cordis.yml 缺席）" >&2; restore_user_patch; exit 1; }
   # 工具态纪律：pnpm store / npm cache 钉进本仓 gitignored 区
   printf 'store-dir=%s\ncache-dir=%s\n' \
     "$STATE_DIR/pnpm-store" "$STATE_DIR/npm-cache" > "$PROFDIR/.npmrc"
-  (cd "$PACKDIR" && npm pack --cache "$STATE_DIR/npm-cache" --pack-destination "$RUNTMP" >/dev/null)
+  if ! (cd "$PACKDIR" && npm pack --cache "$STATE_DIR/npm-cache" --pack-destination "$RUNTMP" >/dev/null); then
+    echo "boot-run: npm pack 失败——fail-loud，不静默吃掉失败" >&2; restore_user_patch; exit 1
+  fi
   TGZ="$RUNTMP/$(ls "$RUNTMP")"
-  dsh plugin --profile "$PROFILE" add "file:$TGZ"
+  if ! dsh plugin --profile "$PROFILE" add "file:$TGZ"; then
+    echo "boot-run: plugin add 失败——fail-loud；用户层已恢复，不再留被清残局（BUG-850）" >&2
+    restore_user_patch; exit 1
+  fi
+  restore_user_patch
   profile_ok || { echo "boot-run: 重建后组合校验仍不过——fail-loud，检查上方安装输出" >&2; exit 1; }
+fi
+
+# BUG-850：真组合检查 = plain --dump-config（无副作用装配全组合并输出；非 0 = 组合/用户层
+# patch 不可装载）。旧写法把 `--from-default-profile web --dump-config` 当检查用——exit 0 恒真
+# （dump 的是刚被 replace 出来的 web 默认树），且那个 CLI 形态是破坏性 replace。
+if ! "${DSH_BOOT[@]}" --profile "$PROFILE" --dump-config >/dev/null; then
+  echo "boot-run: 组合装载检查红（plain --dump-config 失败——组合或用户层 patch 不可装配）——fail-loud" >&2
+  echo "          检查 $PROFDIR/cordis.patch.yml 的用户层行与 bundle 面，修复后重跑" >&2
+  exit 1
 fi
 
 # ①½ SPA 抓取通道（mcp-playwright，**默认挂载**——2026-10-03 用户拍板常驻，pilot 终版结论 =

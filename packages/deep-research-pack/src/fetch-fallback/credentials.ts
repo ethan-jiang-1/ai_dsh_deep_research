@@ -1,7 +1,7 @@
 /**
- * credentials.ts —— 回退腿的凭据解析（D31），纯函数 + 注入的环境。
+ * credentials.ts —— 回退腿的凭据解析与 endpoint 守卫（D31 / BUG-828 / BUG-829），纯函数 + 注入的环境。
  *
- * 优先级：mounted credentials 服务（Models 页写入的 ref）→ 启动环境变量。
+ * 优先级：mounted credentials 服务（服务在场即权威：有值用服务，无值/空串绝不回落 env）→ 启动环境变量（仅无服务时读）。
  * 两者都没有 = 不回退（orchestrate 的 api 腿返回 undefined，错误里标 fallback unavailable）。
  * 账号登录 token 不在本解析面（vendor 的 account 解析未从包入口导出；见 D31 输掉的方案）。
  */
@@ -12,11 +12,13 @@ export interface CredentialsSource {
 }
 
 /**
- * Resolve one credential reference.
+ * Resolve one credential reference, matching vendor `resolveCredentialRef`:
+ * a mounted credentials service is authoritative even when it holds no value or empty string;
+ * the launch environment is read only when no credentials service is mounted.
  * @param credentials - mounted credentials service, when the host has one.
  * @param env - launch environment map (production: `process.env`).
  * @param ref - credential reference, e.g. `DEEPSEEK_API_KEY`.
- * @returns the first non-empty value, or undefined when neither source has it.
+ * @returns the non-empty credential value, or undefined when unavailable.
  */
 export async function resolveCredential(
   credentials: CredentialsSource | undefined,
@@ -25,8 +27,38 @@ export async function resolveCredential(
 ): Promise<string | undefined> {
   if (credentials !== undefined) {
     const resolved = await credentials.resolve(ref)
-    if (resolved !== undefined && resolved.value.length > 0) return resolved.value
+    return resolved !== undefined && resolved.value.length > 0 ? resolved.value : undefined
   }
   const ambient = env[ref]
   return ambient !== undefined && ambient.length > 0 ? ambient : undefined
+}
+
+/**
+ * Construct the DeepSeek Fetch API endpoint matching vendor `deepseek-auth` candidate guards:
+ * invalid URLs or URLs embedding credentials (`username`/`password`) yield `undefined` so the
+ * API leg stays unavailable without late dispatch failure or credential echo in diagnostics.
+ * @param baseURL - configured DeepSeek tools base URL.
+ * @returns normalized `/fetch` endpoint URL, or undefined if invalid or credential-bearing.
+ */
+export function resolveFetchEndpoint(baseURL: string): string | undefined {
+  const candidate = `${baseURL.replace(/\/+$/u, '')}/fetch`
+  let deployment: URL
+  let destination: URL
+  try {
+    deployment = new URL(baseURL)
+    destination = new URL(candidate)
+  } catch {
+    /* @silent-catch: invalid URL maps to undefined per vendor candidate contract */
+    return undefined
+  }
+  if (destination.origin !== deployment.origin) return undefined
+  if (
+    deployment.username !== ''
+    || deployment.password !== ''
+    || destination.username !== ''
+    || destination.password !== ''
+  ) {
+    return undefined
+  }
+  return candidate
 }

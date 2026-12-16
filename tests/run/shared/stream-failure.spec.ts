@@ -51,3 +51,16 @@ test('0.2.2 CONTENT_REFUSED 内容拒绝触发显式流失败提示（不静默�
   assert.equal(s.code, 'CONTENT_REFUSED')
   assert.match(s.message ?? '', /refused/)
 })
+
+// 负例留证 2026-12-16：BUG-832——把 STREAM_FAILURE_CODES 里的 INVALID_TOOL_ARGUMENTS 删掉 → 本用例报 dead=false/code=null 红；还原 → 绿。
+test('BUG-832：INVALID_TOOL_ARGUMENTS 重试耗尽的末位 turn/end → dead；后跟新 turn/start → 不打扰', () => {
+  const invalidEnd = {
+    type: 'turn/end',
+    seq: 20,
+    data: { turn: 1, reason: { kind: 'error', error: { code: 'INVALID_TOOL_ARGUMENTS', message: 'tool arguments are not a JSON object' } } },
+  }
+  const dead = streamFailureOf([invalidEnd])
+  assert.equal(dead.dead, true)
+  assert.equal(dead.code, 'INVALID_TOOL_ARGUMENTS')
+  assert.equal(streamFailureOf([invalidEnd, { type: 'turn/start', seq: 30, data: { turn: 2 } }]).dead, false)
+})

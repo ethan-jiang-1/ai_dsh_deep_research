@@ -5306,6 +5306,135 @@
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "恢复旧 `init.method==='POST'` 判定或 execSync 查找 → BUG-810 行为/结构用例红"
+    },
+    {
+      "id": "BUG-813",
+      "mechanism": "reconcileColdSessions 在严格缓存 miss 后回落 acceptLowerFormatVersion: true 读取低格式版本缓存并改日志/注释为 folded",
+      "guard": "tests/pack/contract/host-session-titles.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "删掉 acceptLowerFormatVersion 回落或恢复 warmed 日志 → BUG-813 用例 openCalls/infos 断言红"
+    },
+    {
+      "id": "BUG-814",
+      "mechanism": "coldSnapshotFromEvents 按 source.kind === 'user' 过滤更新 lastPromptAt，与官方 sessionListMetadataDefinition.apply 对齐",
+      "guard": "tests/pack/contract/host-session-titles.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "删掉 source.kind === 'user' 过滤 → BUG-814 用例 updatedAt 被 time-context 抬高红"
+    },
+    {
+      "id": "BUG-822",
+      "mechanism": "MethodLibraryView 的 watchCoach 接入统一 resetWatchStream 完成/异常清理，clean end 时立即复位句柄与排队/在途状态并落失败回执",
+      "guard": "tests/cockpit/client/method-library/method-library-queue.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "去掉 watchCoach .then 完成复位分支 → BUG-822 用例 clean end 回执与按钮解锁断言红"
+    },
+    {
+      "id": "BUG-823",
+      "mechanism": "watchMethodLibraryMutations 在 clean end 的 finally 调度去抖重订（stop/dispose 清理），error 路径仍恰记一次 onError",
+      "guard": "tests/cockpit/client/defaults/defaults-store.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "去掉 finally 里的 cleanEnded 去抖重订定时器 → BUG-823 用例 followCount=1 红"
+    },
+    {
+      "id": "BUG-824",
+      "mechanism": "ResearchSidebarShell PanelRow 补齐 useId() aria-describedby 与 <span className={css.panelTrailing}> 包裹及样式",
+      "guard": "tests/cockpit/client/research-sidebar.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "移除 PanelRow 的 aria-describedby 与 panelTrailing span → BUG-824 用例 DOM 契约红"
+    },
+    {
+      "id": "BUG-827",
+      "mechanism": "Guards sessionCwdOf 与 isWorkspaceConfigTarget 检查目录存在性并在 deleted cwd 下回退 workspaceRoot/header.cwd，对齐 0.3.0 ensure()",
+      "guard": "tests/pack/guards/guards-effect.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "移除 deleted cwd 目录存在性检测与回退 → BUG-827 纯函数与三工具真挂载用例红"
+    },
+    {
+      "id": "BUG-828",
+      "mechanism": "fetch-fallback resolveCredential 在 credentials 服务在场时权威拒读 env（undefined/空串均不回落）",
+      "guard": "tests/pack/fetch-fallback/fetch-fallback-credentials.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "恢复服务无值/空串时回落 env[ref] → BUG-828 单测与 fetch-fallback.e2e #4 红"
+    },
+    {
+      "id": "BUG-829",
+      "mechanism": "fetch-fallback resolveFetchEndpoint 复刻 vendor deepseek-auth baseURL URL/origin/userinfo 守卫，拒接坏配置防凭据外泄",
+      "guard": "tests/pack/fetch-fallback/fetch-fallback-credentials.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "恢复裸字符串拼接构造 endpoint → BUG-829 单测与 fetch-fallback.e2e #5 红"
+    },
+    {
+      "id": "BUG-832",
+      "mechanism": "cordis.patch.yml 重述 0.3.0 默认重试码含 INVALID_TOOL_ARGUMENTS 并保留 MALFORMED_RESPONSE；STREAM_FAILURE_CODES 同步纳入该码",
+      "guard": "tests/vendor/bundle-composition.vendor.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "从 retryableCodes 删掉 INVALID_TOOL_ARGUMENTS → BUG-832 组合契约用例红"
+    },
+    {
+      "id": "BUG-833",
+      "mechanism": "fetch-fallback fallbackForError 改开集语义覆盖 0.3.0 WEB_FETCH_* 传输拆分码并保持 NEVER_FALLBACK_ERROR_CODES 黑名单穷尽",
+      "guard": "tests/pack/fetch-fallback/fetch-fallback.spec.ts",
+      "oracleType": "self-referential",
+      "status": "provisional",
+      "trigger": "checks/smoke/fetch-fallback.e2e.ts 真实 Socket #6 已同步验证 WEB_FETCH_DNS_FAILED 回退",
+      "redRecipe": "还原旧闭集 FALLBACK_ERROR_CODES → BUG-833 矩阵用例与 smoke #6 红"
+    },
+    {
+      "id": "BUG-850",
+      "mechanism": "tools/channel/boot-run-body.sh 改用 plain --dump-config 真检查、调用 profileRebuildDecision 拒绝静默重建并备份恢复用户 cordis.patch.yml",
+      "guard": "tests/checks/channel/profile-rebuild-decision.test.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "把 --from-default-profile web 移回决定之前或放行未授权重建 → BUG-850 契约测试红"
+    },
+    {
+      "id": "BUG-851",
+      "mechanism": "team-preflight.e2e 提升 isUnknownArray 为 function 声明消除模块顶层 TDZ；smoke-entry-load.test 用 TS AST 扫描全部 checks/smoke 入口",
+      "guard": "tests/checks/repo/smoke-entry-load.test.ts",
+      "oracleType": "external",
+      "status": "closed",
+      "redRecipe": "把 isUnknownArray 改回滞后 const 初始化 → BUG-851 AST 守卫与 cli-exit 沙盒加载红"
+    },
+    {
+      "id": "BUG-852",
+      "mechanism": "ResearchRunProjection 带出 isSeeded，resolveRunSessionMatch 非继承胜过 fork/rewind，partitionSidebarSessions 退回 fork 且按 slug 去重，agent/created 跳过 isSeeded Teams",
+      "guard": "tests/cockpit/lib/events/research-projection.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "移除 resolveRunSessionMatch !isInherited 优先与 isSeeded 透传 → BUG-852 三面用例红"
+    },
+    {
+      "id": "BUG-853",
+      "mechanism": "ToolFailureStreakTracker 与 guards 执行钩子通过 isAbortToolError 排除 caller abort 类结果，保留 WorkflowTimeoutError 真实超时计数",
+      "guard": "tests/pack/guards/tool-failure-streak.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "去掉 isAbortToolError 排除臂 → BUG-853 tracker 与并发真挂载用例红"
+    },
+    {
+      "id": "BUG-854",
+      "mechanism": "guards 新增 tools/pre-execute 在飞边界等清与 tools/execute finally 即时计数，并发派发批内第 9/10 次当步触达熔断",
+      "guard": "tests/pack/guards/guards-effect.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "去掉 pre-execute 等待与 execute finally 即时记账 → BUG-854 10 并发用例 blocked=0 红"
+    },
+    {
+      "id": "BUG-855",
+      "mechanism": "guards 新增 artifactOwnerRestriction [guard:artifact-owner]，按角色单调守护 critic 交付区（review.md/readiness.json）与顶层 lead 交付族（final/claims/verdicts）",
+      "guard": "tests/pack/guards/guards-effect.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "撤掉 artifactOwnerRestriction → BUG-855 非 owner 伪造写全部放行红"
     }
   ]
 }

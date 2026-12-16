@@ -7,8 +7,8 @@
 
 import { asRecord } from '../shared/text-fold.ts'
 
-/** 触发恢复指引的流失败码（上游畸形签名 + 0.2.2 DeepSeek 内容拒绝，均不进自动重试集）。 */
-const STREAM_FAILURE_CODES: readonly string[] = ['MALFORMED_RESPONSE', 'CONTENT_REFUSED']
+/** 触发恢复指引的流/模型调用终局失败码（上游畸形签名 + 内容拒绝 + 重试耗尽的畸形工具参数，BUG-023 / BUG-832）。 */
+const STREAM_FAILURE_CODES: readonly string[] = ['MALFORMED_RESPONSE', 'CONTENT_REFUSED', 'INVALID_TOOL_ARGUMENTS']
 
 /** 流畸形死亡状态。 */
 interface StreamFailure {

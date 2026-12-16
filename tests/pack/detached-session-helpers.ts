@@ -7,7 +7,7 @@
  * 只要求一个可 append / snapshotEvents 的 Session 的契约测试用它即可。
  */
 import { Context } from '../../vendor/dsh/vendor/cordis/src/index.ts'
-import { SessionId, buildSessionHeader, checkSessionLog } from '../../vendor/dsh/packages/core/session/src/index.ts'
+import { SessionId, SessionLogOffset, buildSessionHeader, checkSessionLog } from '../../vendor/dsh/packages/core/session/src/index.ts'
 import type { SessionEvent, SessionHeader, SessionHeaderMeta } from '../../vendor/dsh/packages/core/session/src/index.ts'
 import { Session } from '../../vendor/dsh/packages/core/session-store/src/index.ts'
 import { ArraySessionData } from '../../vendor/dsh/packages/core/session-data/src/index.ts'
@@ -31,6 +31,7 @@ export function createDetachedSession(
   id: string,
   seed: readonly SessionEvent[] = [],
   header?: SessionHeader | SessionHeaderMeta,
+  inheritedEventCount?: SessionLogOffset,
 ): Session {
   const sid = SessionId(id)
   const full: SessionHeader = header === undefined
@@ -38,7 +39,7 @@ export function createDetachedSession(
     : ('version' in header
       ? { ...header, id: sid }
       : buildSessionHeader(sid, header))
-  const log = checkSessionLog(sid, full, [...seed], undefined, 'snapshot')
+  const log = checkSessionLog(sid, full, [...seed], inheritedEventCount, 'snapshot')
   const data: SessionData = new ArraySessionData(log, dataService())
   return Session.fromData(data, { mode: 'create' })
 }

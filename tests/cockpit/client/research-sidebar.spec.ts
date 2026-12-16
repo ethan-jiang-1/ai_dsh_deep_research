@@ -1969,3 +1969,50 @@ test('V7 ResearchSidebarBrowser：「研究报告」右端渲染「全部档案 
     await bench.dispose()
   }
 })
+
+// 负例留证 2026-12-16：BUG-824——ResearchSidebarShell PanelRow 裸渲染 sidebar.panel.trailing，缺 aria-describedby 与 .panelTrailing span（红）；还原 → 绿。
+test('BUG-824：ResearchSidebarShell 面板行对齐 vendor sidebar.panel.trailing 行 DOM 契约（aria-describedby + .panelTrailing span）', async () => {
+  const rtl = await loadRtl()
+  try {
+    const panels: SidebarPanelMetadata[] = [
+      { id: 'panel-a' as MainPanelId, order: 0, label: 'Alpha panel' },
+      { id: 'panel-b' as MainPanelId, order: 1, label: 'Beta panel' },
+    ]
+    const view = rtl.render(createElement(ResearchSidebarShell, makeShellProps({
+      collapsed: false,
+      width: 280,
+      usePanels: selectorHookOf<readonly SidebarPanelMetadata[]>(panels),
+      usePanelInfo: selectorHookOf<PanelInfo>({ activePanelId: 'panel-a' as MainPanelId }),
+      renderFactorySlot: (name, owner) => {
+        if (name === 'sidebar.panel.icon') return createElement('span', { 'data-testid': 'panel-icon' })
+        if (name === 'sidebar.panel.trailing' && (owner as { id?: string }).id === 'panel-a') {
+          return createElement('span', { 'data-testid': 'trailing-badge' }, '66 waiting')
+        }
+        return null
+      },
+    })))
+
+    const alpha = view.container.querySelector('button[aria-label="Alpha panel"]')
+    const beta = view.container.querySelector('button[aria-label="Beta panel"]')
+    assert.ok(alpha !== null && alpha.tagName === 'BUTTON')
+    assert.ok(beta !== null && beta.tagName === 'BUTTON')
+
+    const alphaDescId = alpha.getAttribute('aria-describedby')
+    const betaDescId = beta.getAttribute('aria-describedby')
+    assert.ok(typeof alphaDescId === 'string' && alphaDescId !== '', 'BUG-824：行按钮必须通过 aria-describedby 指向 trailing span')
+    assert.ok(typeof betaDescId === 'string' && betaDescId !== '', '无 trailing 内容时行按钮仍保留稳定 describedby id')
+    assert.notEqual(alphaDescId, betaDescId)
+
+    const alphaSpan = document.getElementById(alphaDescId)
+    const betaSpan = document.getElementById(betaDescId)
+    assert.ok(alphaSpan !== null && alphaSpan.tagName === 'SPAN', 'trailing 容器必须是 inline span')
+    assert.ok(alpha.contains(alphaSpan), 'trailing span 必须位于行按钮内部')
+    assert.match(alphaSpan.className, /panelTrailing/, 'trailing span 必须带 panelTrailing 样式类')
+    assert.equal(alphaSpan.textContent, '66 waiting')
+    assert.equal(alphaSpan.previousElementSibling?.textContent, 'Alpha panel')
+    assert.equal(betaSpan?.textContent ?? '', '', '空态时 trailing span 不得产生多余可访问文本')
+    assert.equal(view.container.querySelectorAll('[data-testid="panel-icon"]').length, 2, '负控：sidebar.panel.icon 行为不变')
+  } finally {
+    rtl.cleanup()
+  }
+})

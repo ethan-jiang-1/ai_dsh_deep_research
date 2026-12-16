@@ -22,6 +22,7 @@ import { createServer } from 'node:http'
 import { Context } from '../../vendor/dsh/vendor/cordis/src/index.ts'
 import WebRuntime, { WebError } from '../../vendor/dsh/packages/web/web/src/index.ts'
 import { HttpFetchProvider } from '../../vendor/dsh/packages/web/web-fetch-http/src/provider.ts'
+import { classifyTransportFailure } from '../../vendor/dsh/packages/web/web-fetch-http/src/transport-failure.ts'
 import { apply as applyFetchFallback } from '../../packages/deep-research-pack/src/fetch-fallback/index.ts'
 import { fetchWithFallback, withDeadline } from '../../packages/deep-research-pack/src/fetch-fallback/orchestrate.ts'
 
@@ -227,12 +228,96 @@ async function run() {
       const noKey = await provider.fetch({ url: 'https://example.com/page' })
       assert.equal(noKey.statusCode, 403, '缺凭据时应返回原本地 403 响应')
       assert.equal(seenAuth.length, 1, '缺凭据不得发起 API 请求')
+
+      // BUG-828：credentials 服务挂载且返回 undefined（即使同名环境变量在场）→ 服务在场即权威，不得回落 env
+      const prevEnvKey = process.env.TEST_FETCH_FALLBACK_KEY_022
+      process.env.TEST_FETCH_FALLBACK_KEY_022 = 'ambient-env-should-not-win'
+      try {
+        const authCheck = await provider.fetch({ url: 'https://example.com/page' })
+        assert.equal(authCheck.statusCode, 403, 'BUG-828：credentials 服务在场无值时不得回落环境发 API 请求')
+        assert.equal(seenAuth.length, 1, 'BUG-828：credentials 服务无值时不得携带环境变量打 API')
+      } finally {
+        if (prevEnvKey === undefined) delete process.env.TEST_FETCH_FALLBACK_KEY_022
+        else process.env.TEST_FETCH_FALLBACK_KEY_022 = prevEnvKey
+      }
+
       await fiber.dispose()
-      console.log('PASS  fetch-fallback.e2e #4: 0.3.0 DeepSeekFetchApiOptions(auth/guidance) 真回退与缺凭据降级')
+      console.log('PASS  fetch-fallback.e2e #4: 0.3.0 DeepSeekFetchApiOptions(auth/guidance) 真回退与服务权威降级')
     } finally {
       await ctx.fiber.dispose()
       await new Promise(resolve => server.close(resolve))
     }
+  }
+
+  // 5) BUG-829：坏 baseURL（空串 / 嵌 userinfo）→ API 腿不可用，错误文本绝不含 userinfo 凭据
+  {
+    const prevKey = process.env.TEST_FETCH_FALLBACK_KEY_829
+    process.env.TEST_FETCH_FALLBACK_KEY_829 = 'key-829'
+    try {
+      for (const badBase of ['', 'https://', 'http://secret-user:secret-pass@127.0.0.1:1/v1/tools']) {
+        const ctx = new Context()
+        await ctx.plugin(WebRuntime).await()
+        const failingLocal = {
+          id: 'cutpoint-local-err',
+          available: () => true,
+          fetch: () => Promise.reject(new WebError('connect refused', 'WEB_FETCH_CONNECTION_REFUSED')),
+        }
+        await ctx.plugin({
+          name: 'fetch-fallback-bad-base',
+          inject: ['web'],
+          apply: (inner) => { applyFetchFallback(inner, {
+            enabled: { get: () => true },
+            localTimeoutMs: 2_000,
+            totalBudgetMs: 5_000,
+            fallbackOnStatus: [500],
+            apiKeyEnv: 'TEST_FETCH_FALLBACK_KEY_829',
+            baseURL: badBase,
+          }, { local: failingLocal, resolveHost: () => Promise.resolve(['93.184.216.34']) }) },
+        }).await()
+        const provider = ctx.web.fetchProviders.get('deepseek-fallback-fetch')
+        assert.ok(provider)
+        await assert.rejects(
+          () => provider.fetch({ url: 'https://example.com/page' }),
+          (error: Error & { code?: string }) => {
+            assert.doesNotMatch(error.message, /secret-user|secret-pass/, `BUG-829：错误文本泄漏了 userinfo 凭据：${error.message}`)
+            assert.match(error.message, /fallback unavailable/, `BUG-829：坏 baseURL（${JSON.stringify(badBase)}）应走 explicit fallback unavailable，实得：${error.message}`)
+            return true
+          },
+        )
+        await ctx.fiber.dispose()
+      }
+      console.log('PASS  fetch-fallback.e2e #5: 坏 baseURL（空串/无 host/嵌 userinfo）早拒绝且零凭据回显')
+    } finally {
+      if (prevKey === undefined) delete process.env.TEST_FETCH_FALLBACK_KEY_829
+      else process.env.TEST_FETCH_FALLBACK_KEY_829 = prevKey
+    }
+  }
+
+  // 6) BUG-833：vendor classifyTransportFailure 的 0.3.0 WEB_FETCH_* 拆码必须触发 API 回退
+  {
+    const transportFailure = classifyTransportFailure(Object.assign(new Error('getaddrinfo ENOTFOUND example.com'), { code: 'ENOTFOUND' }))
+    assert.equal(transportFailure.code, 'WEB_FETCH_DNS_FAILED')
+    let apiCalls = 0
+    const rescued = await fetchWithFallback({
+      local: () => Promise.reject(new WebError(transportFailure.message, transportFailure.code)),
+      api: (req) => {
+        apiCalls++
+        return Promise.resolve({ url: req.url, statusCode: 200, body: { kind: 'text', content: 'rescued-dns' }, truncated: false })
+      },
+      deadline: withDeadline,
+      makeError: (message, code, cause) => new WebError(message, code, cause === undefined ? undefined : { cause }),
+      now: () => Date.now(),
+      resolveHost: () => Promise.resolve(['93.184.216.34']),
+    }, {
+      enabled: true,
+      localTimeoutMs: 1_000,
+      totalBudgetMs: 3_000,
+      fallbackOnStatus: [500],
+      apiKeyEnv: 'REF',
+    }, { url: 'https://example.com/dns' })
+    assert.equal(apiCalls, 1)
+    assert.match(rescued.body.content, /WEB_FETCH_DNS_FAILED/)
+    console.log('PASS  fetch-fallback.e2e #6: 0.3.0 classifyTransportFailure(WEB_FETCH_DNS_FAILED) 真触发回退')
   }
 }
 

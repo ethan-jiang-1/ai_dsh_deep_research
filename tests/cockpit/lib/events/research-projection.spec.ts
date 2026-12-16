@@ -3,7 +3,7 @@
 // 交付迁移 / 畸形与截断容错 / 重放幂等 / Hub 同 slug + cwd 归属解析与孤立归档负例。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import type { SessionId } from '@deepseek-ai/dsh-session/types'
+import { SessionId } from '@deepseek-ai/dsh-session/types'
 import {
   RESEARCH_RUN_PROJECTION_KEY,
   applyResearchRunEvent,
@@ -28,6 +28,7 @@ test('空流与非研究事件：严格保持 idle 且无关事件返回原状�
     hitlKind: null,
     deliveredPath: null,
     reopenedAt: null,
+    isSeeded: false,
     updatedAt: 1700000000000,
   })
   assert.equal(projectResearchRunView(s0), v0, '同一 state 引用必须复用 view 引用')
@@ -512,4 +513,66 @@ test('V7 M8：hitl1_plan 2B 确认卡在 research-projection 折叠为 hitlKind=
     { type: 'tool/call', data: { callId: 'c-plan-2', name: 'ask_user_question', arguments: { questions: [{ id: 'q', options: [{ label: 'Run as planned' }] }] } } },
   ])
   assert.equal(projByEn.hitlKind, 'hitl1')
+})
+
+// 负例留证 2026-12-16：BUG-852——把 resolveRunSessionMatch 里 !isInherited 优先臂去掉且 projectResearchRunView
+// 去掉 isSeeded → s-fork (updatedAt=9000) 与 s-rewind 夺走 s-parent 归属（红）；还原 → 绿。
+test('BUG-852：fork（isSeeded）与 rewind 子会话继承交付事件后不夺走原会话的 resolveRunSessionMatch 归属', () => {
+  const ws = '/ws'
+  const parentHeader = { createdAt: 500, cwd: ws, isSeeded: false }
+  const forkHeader = { createdAt: 2500, cwd: ws, isSeeded: true }
+  const events = [
+    { type: 'tool/call', time: 1000, data: { name: 'write', arguments: { file_path: 'drt_probe/plan.md' } } },
+    { type: 'tool/call', time: 2000, data: { name: 'present', arguments: { file_path: 'drt_probe/final/v1.md' } } },
+    { type: 'deliverables/presented', time: 2200, data: { files: [{ path: 'drt_probe/final/v1.md' }], turn: 3 } },
+  ]
+  const parentProj = foldResearchRunEvents(events, parentHeader)
+  const forkProj = foldResearchRunEvents([...events, { type: 'session/end-seed', time: 2500, data: { inherited: true } }], forkHeader)
+  assert.equal(parentProj.isSeeded, false)
+  assert.equal(forkProj.isSeeded, true)
+
+  const matchFork = resolveRunSessionMatch({
+    slug: 'drt_probe',
+    workspaceCwd: ws,
+    activeSessionId: null,
+    sessions: {
+      ids: [SessionId('s-parent'), SessionId('s-fork'), SessionId('s-sub')],
+      byId: {
+        [SessionId('s-parent')]: { id: SessionId('s-parent'), cwd: ws, updatedAt: 2000 },
+        [SessionId('s-fork')]: { id: SessionId('s-fork'), cwd: ws, updatedAt: 9000 },
+        [SessionId('s-sub')]: { id: SessionId('s-sub'), cwd: ws, origin: 'subagent', updatedAt: 9999 },
+      },
+      projectionsBySession: {
+        [SessionId('s-parent')]: { values: { researchRun: parentProj } },
+        [SessionId('s-fork')]: { values: { researchRun: forkProj } },
+        [SessionId('s-sub')]: { values: { researchRun: parentProj } },
+      },
+    },
+  })
+  assert.equal(matchFork.kind, 'owned')
+  if (matchFork.kind === 'owned') {
+    assert.equal(matchFork.sessionId, SessionId('s-parent'), 'fork 子会话即使 updatedAt 更新也不得夺走父会话归属')
+  }
+
+  // 邻接变体：rewind origin 子会话同样不得夺走未归档父会话归属
+  const matchRewind = resolveRunSessionMatch({
+    slug: 'drt_probe',
+    workspaceCwd: ws,
+    activeSessionId: null,
+    sessions: {
+      ids: [SessionId('s-parent'), SessionId('s-rewind')],
+      byId: {
+        [SessionId('s-parent')]: { id: SessionId('s-parent'), cwd: ws, updatedAt: 2000 },
+        [SessionId('s-rewind')]: { id: SessionId('s-rewind'), cwd: ws, origin: 'rewind', updatedAt: 9000 },
+      },
+      projectionsBySession: {
+        [SessionId('s-parent')]: { values: { researchRun: parentProj } },
+        [SessionId('s-rewind')]: { values: { researchRun: parentProj } },
+      },
+    },
+  })
+  assert.equal(matchRewind.kind, 'owned')
+  if (matchRewind.kind === 'owned') {
+    assert.equal(matchRewind.sessionId, SessionId('s-parent'), 'rewind 子会话不得夺走原会话归属')
+  }
 })

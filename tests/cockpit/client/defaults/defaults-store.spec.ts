@@ -539,3 +539,83 @@ test('BUG-795：流结束后可重订；重连 history 的新成功回执触发�
   assert.deepEqual(mutated, [S1], '已见回执与空 history 不重复触发')
   dispose()
 })
+
+// 负例留证 2026-12-16：BUG-823——watchMethodLibraryMutations 在流 clean end 后只在 mounted.subscribe 切换时才重订，
+// 同会话在屏期间从不安排去抖重订，后续外部写库事件丢失（红）；还原 → 绿。
+test('BUG-823：mutation watcher 流优雅关闭后在同会话在屏下自动去抖重订并收后续 live 写回执', async () => {
+  const mutated: SessionId[] = []
+  const errors: string[] = []
+  let followCount = 0
+  let closeFirstStream: (() => void) | undefined
+  const follow = async function* (_target: FollowTarget, signal: AbortSignal): AsyncGenerator<JournalFrame> {
+    const attempt = ++followCount
+    yield { kind: 'history', events: [] }
+    if (attempt === 1) {
+      await new Promise<void>((resolve) => {
+        closeFirstStream = resolve
+        signal.addEventListener('abort', () => { resolve() }, { once: true })
+      })
+      return
+    }
+    yield { kind: 'event', event: { type: 'tool/call', data: { callId: 'live-2', name: 'lead_method_library_save' } } }
+    yield { kind: 'event', event: { type: 'tool/result', data: { message: { isError: false, source: { callId: 'live-2' } } } } }
+    await new Promise<void>((resolve) => {
+      signal.addEventListener('abort', () => { resolve() }, { once: true })
+    })
+  }
+  const dispose = watchMethodLibraryMutations({
+    follow,
+    mounted: { getSnapshot: () => S1, subscribe: () => () => {} },
+    onMutated: (sid) => { mutated.push(sid) },
+    onError: (msg) => { errors.push(msg) },
+    resubscribeDelayMs: 25,
+  })
+  try {
+    await flush()
+    assert.equal(followCount, 1)
+    // 负控：流保持打开超过去抖时间 → 绝不多余重订
+    await new Promise(resolve => setTimeout(resolve, 40))
+    assert.equal(followCount, 1, '负控：流仍打开时不得触发多余重订')
+    // clean end 优雅关闭第一条流
+    closeFirstStream?.()
+    await new Promise(resolve => setTimeout(resolve, 80))
+    assert.equal(followCount, 2, 'BUG-823：clean end 后同会话在屏必须自动去抖重订')
+    assert.deepEqual(mutated, [S1], 'BUG-823：重订后的第 2 条流应能收到后续 live 写回执')
+    assert.deepEqual(errors, [], 'clean end 不应触发 console.error')
+  } finally {
+    dispose()
+  }
+
+  // 负控/邻接：流抛错时只记一次 onError，不陷入紧密自旋重订；session 切换仍可重订
+  let errAttempts = 0
+  const errMsgs: string[] = []
+  const errListeners = new Set<() => void>()
+  let activeSid = S1
+  const errFollow = async function* (_target: FollowTarget, signal: AbortSignal): AsyncGenerator<JournalFrame> {
+    errAttempts += 1
+    yield { kind: 'history', events: [] }
+    if (errAttempts === 1) throw new Error('stream failed')
+    await new Promise<void>((resolve) => { signal.addEventListener('abort', () => { resolve() }, { once: true }) })
+  }
+  const errDispose = watchMethodLibraryMutations({
+    follow: errFollow,
+    mounted: {
+      getSnapshot: () => activeSid,
+      subscribe: (l) => { errListeners.add(l); return () => { errListeners.delete(l) } },
+    },
+    onMutated: () => {},
+    onError: (msg) => { errMsgs.push(msg) },
+    resubscribeDelayMs: 25,
+  })
+  try {
+    await new Promise(resolve => setTimeout(resolve, 60))
+    assert.equal(errAttempts, 1, '负控：error 路径不得无界自动自旋重订')
+    assert.equal(errMsgs.length, 1, '负控：error 路径必须恰记一次 error')
+    activeSid = S2
+    for (const l of errListeners) l()
+    await flush()
+    assert.equal(errAttempts, 2, '会话切换后仍可正常重订')
+  } finally {
+    errDispose()
+  }
+})

@@ -25,6 +25,7 @@ const allowed = new Set(['drop-home-lock', 'bypass-wrapper'])
 const unknown = process.argv.slice(2).filter(arg => !arg.startsWith('--mutate='))
 const CHANNEL_SEEDS = [
   'tools/env.sh', 'tools/channel/boot-run.sh', 'tools/channel/boot-run-body.sh',
+  'checks/lib/channel/profile-rebuild-decision.ts',
   'tools/channel/start-channel.ts', 'tools/channel/run-driver.ts',
   'tools/channel/llm-socket-isolation.cjs',
   'tools/channel/check-session-locks.ts',

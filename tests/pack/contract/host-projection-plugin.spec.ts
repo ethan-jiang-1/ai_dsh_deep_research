@@ -290,9 +290,10 @@ test('host-projection ⑤：仅 Lead 根会话自动启用 Agent Teams（method-
     const fiber = ctx.plugin({ inject: [...inject], apply })
     await fiber.await()
 
-    const makeAgent = (id: string, { preset, origin, seed }: {
+    const makeAgent = (id: string, { preset, origin, isSeeded = false, seed }: {
       preset?: string
       origin?: 'subagent'
+      isSeeded?: boolean
       seed?: (session: Session) => void
     }): Agent => {
       if (preset !== undefined) presetBySession.set(id, preset)
@@ -301,11 +302,11 @@ test('host-projection ⑤：仅 Lead 根会话自动启用 Agent Teams（method-
         id: SessionId(id),
         createdAt: 0,
         cwd: '/tmp/ws',
-        isSeeded: false,
+        isSeeded,
         delegationDepth: 0,
         ...(preset === undefined ? {} : { agentPreset: preset }),
         ...(origin === undefined ? {} : { origin }),
-      })
+      }, isSeeded ? SessionLogOffset(0) : undefined)
       seed?.(session)
       return stubAs<Agent>({
         id: SessionId(id),
@@ -330,6 +331,11 @@ test('host-projection ⑤：仅 Lead 根会话自动启用 Agent Teams（method-
     await ctx.serial('agent/created', {
       agent: makeAgent('s-lead-off', { preset: 'lead', seed: s => s.append('team/mode', { enabled: false }) }),
       source: 'resume',
+    })
+    // 7) BUG-852：fork 子会话（isSeeded=true, origin 缺席, 继承 preset=lead）→ 绝不自动开启 Teams
+    await ctx.serial('agent/created', {
+      agent: makeAgent('s-lead-fork', { preset: 'lead', isSeeded: true }),
+      source: 'startup',
     })
 
     assert.deepEqual(calls, [

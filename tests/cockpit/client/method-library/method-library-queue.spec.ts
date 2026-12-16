@@ -794,3 +794,70 @@ test('BUG-781 MethodLibraryView：verified 落盘结算调用 onLibraryMutated�
     rtl.cleanup()
   }
 })
+
+// 负例留证 2026-12-16：BUG-822——MethodLibraryView 的 watchCoach effect 只挂 .catch 没有完成分支，
+// 流正常 return（clean end）时不做复位：在途 pending 悬挂至 120s unknown，且按钮锁死/无失败回执（红）；还原 → 绿。
+test('BUG-822：watchCoach 流优雅关闭（clean end）后立即复位句柄并给出失败回执，不悬挂 pending', async () => {
+  let endStream: (() => void) | null = null
+  let releases = 0
+  let watchCount = 0
+  let sentCount = 0
+  const { container, fireEvent, cleanup, act, waitFor, t } = await mountView({
+    readLibrary: async () => ({ kind: 'ok' as const, text: LIBRARY }),
+    ensureCoach: async () => ({
+      id: SessionId('coach-822'),
+      reference: { ready: Promise.resolve(), release: () => { releases += 1 } },
+    }),
+    watchCoach: async (_id, signal, _onEvent, onReady) => {
+      watchCount += 1
+      onReady()
+      await new Promise<void>((resolve) => {
+        endStream = resolve
+        signal.addEventListener('abort', () => { resolve() }, { once: true })
+      })
+    },
+    sendCoach: async () => {
+      sentCount += 1
+      return { ok: true }
+    },
+  })
+  try {
+    await waitFor(() => { if (!container.textContent?.includes('Alpha')) throw new Error('wait') })
+    const alphaBtn = [...container.querySelectorAll('button')].find(b => b.textContent?.includes('Alpha'))
+    assert.ok(alphaBtn !== undefined)
+    fireEvent.click(alphaBtn)
+    await waitFor(() => { if (buttonWithText(container, t('setDefault')) === undefined) throw new Error('wait btn') })
+    const setDefaultBtn = buttonWithText(container, t('setDefault'))
+    assert.ok(setDefaultBtn !== undefined)
+    fireEvent.click(setDefaultBtn)
+    await waitFor(() => { if (sentCount < 1 || endStream === null) throw new Error('wait send') })
+
+    await act(async () => {
+      endStream?.()
+      await new Promise(resolve => setTimeout(resolve, 40))
+    })
+    await flushUi(act)
+    const receipt = container.querySelector('[role=status]')?.textContent ?? ''
+    assert.ok(receipt.includes('✕'), `BUG-822：clean end 后在途写操作必须立即给出明确失败回执（实际：${JSON.stringify(receipt)}）`)
+    const newBtn = container.querySelector('[data-method-new]')
+    assert.ok(newBtn instanceof HTMLButtonElement)
+    assert.equal(newBtn.disabled, false, 'BUG-822：clean end 复位后按钮必须立即解锁，不得等 120s unknown')
+    assert.equal(watchCount, 1)
+    assert.ok(releases >= 1, 'clean end 后应能正常重置或释放会话引用')
+
+    // 邻接变体：空闲就绪后流再次 clean end → 下一次点击自动重新 ensureCoach + 重订（不聋化）
+    await act(async () => {
+      fireEvent.click(setDefaultBtn)
+      await new Promise(resolve => setTimeout(resolve, 40))
+    })
+    assert.equal(watchCount, 2, 'BUG-822 邻接：clean end 复位后再次操作必须能重建 coach 流')
+    await act(async () => {
+      endStream?.()
+      await new Promise(resolve => setTimeout(resolve, 30))
+    })
+    await flushUi(act)
+    assert.equal(newBtn.disabled, false, '第二次 clean end 后仍立即解锁')
+  } finally {
+    cleanup()
+  }
+})

@@ -13,16 +13,7 @@
 /** 本包注册的 fetch provider id；bundle 的 `web.fetchProvider` 必须与它一致（单测对账）。 */
 export const PROVIDER_ID = 'deepseek-fallback-fetch'
 
-/** 本地失败里"换一条取回路径可能救回"的码。 */
-export const FALLBACK_ERROR_CODES: ReadonlySet<string> = new Set([
-  'WEB_FETCH_TIMEOUT',
-  'WEB_FETCH_TOO_LARGE',
-  'WEB_UNSUPPORTED_CONTENT_TYPE',
-  'WEB_REDIRECT_BLOCKED',
-  'WEB_PROVIDER_ERROR',
-])
-
-/** 安全策略与取消：任何情况下都不回退。 */
+/** 安全策略与取消：任何情况下都不回退（穷尽黑名单，其余本地取回失败均允许回退；BUG-833）。 */
 export const NEVER_FALLBACK_ERROR_CODES: ReadonlySet<string> = new Set([
   'WEB_ABORTED',
   'WEB_BLOCKED_URL',
@@ -37,13 +28,14 @@ export function errorCodeOf(error: unknown): string | undefined {
 }
 
 /**
- * 本地抛错后是否该试回退。
+ * 本地抛错后是否该试回退（开集语义，BUG-833）：
+ * 仅安全策略拒绝与调用方取消（`NEVER_FALLBACK_ERROR_CODES`）绝不回退；其余结构化/非结构化
+ * 本地取回失败（含 0.3.0 `WEB_FETCH_*` 运输拆分码）均允许尝试 API 回退。
  * @param code - 本地失败码；undefined = 非结构化错误（未知传输失败），按可回退处理。
  */
 export function fallbackForError(code: string | undefined): boolean {
   if (code === undefined) return true
-  if (NEVER_FALLBACK_ERROR_CODES.has(code)) return false
-  return FALLBACK_ERROR_CODES.has(code)
+  return !NEVER_FALLBACK_ERROR_CODES.has(code)
 }
 
 /** 本地 2xx 以外的结果里，哪些状态码值得换路径再取一次（默认只救 5xx）。 */

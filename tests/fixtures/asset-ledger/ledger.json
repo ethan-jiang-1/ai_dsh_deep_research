@@ -23,6 +23,16 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
+      "path": "tests/checks/channel/profile-rebuild-decision.test.ts",
+      "domain": "checks",
+      "lane": "checks",
+      "class": "check-gate",
+      "cost": "fast-inproc",
+      "uniqueClaim": "profile-rebuild-decision.test.ts — BUG-850 重建放行决策的回归车道。",
+      "oracleType": "canonical",
+      "sunset": "随门禁/台账合同退役"
+    },
+    {
       "path": "tests/checks/channel/rebuild-guard.test.ts",
       "domain": "checks",
       "lane": "checks",
@@ -499,6 +509,16 @@
       "class": "check-gate",
       "cost": "fast-inproc",
       "uniqueClaim": "子进程/前置路径的分段字面量守卫（BUG-192 / BUG-193 类级，M3 非 JS 字面量）。",
+      "oracleType": "external",
+      "sunset": "随门禁/台账合同退役"
+    },
+    {
+      "path": "tests/checks/repo/smoke-entry-load.test.ts",
+      "domain": "checks",
+      "lane": "checks",
+      "class": "check-gate",
+      "cost": "fast-inproc",
+      "uniqueClaim": "smoke-entry-load.test.ts — checks/smoke 入口顶层 TDZ 静态守卫（BUG-851 类级守卫，纯 keyless AST）。",
       "oracleType": "external",
       "sunset": "随门禁/台账合同退役"
     },
@@ -2548,7 +2568,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "fetch-fallback credentials — 回退腿凭据解析的 keyless 回归（D31）。",
+      "uniqueClaim": "fetch-fallback credentials — 回退腿凭据解析与 endpoint 构造的 keyless 回归（D31 / BUG-828 / BUG-829）。",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
@@ -2568,7 +2588,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "fetch-fallback policy — 本地抓取失败 → DeepSeek Fetch API 回退的纯判据（D31）。",
+      "uniqueClaim": "fetch-fallback policy — 本地抓取失败 → DeepSeek Fetch API 回退的纯判据（D31 / BUG-833）。",
       "oracleType": "self-referential",
       "sunset": "随被测模块删除"
     },

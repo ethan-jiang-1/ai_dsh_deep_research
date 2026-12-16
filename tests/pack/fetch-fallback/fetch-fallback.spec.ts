@@ -1,29 +1,31 @@
-// fetch-fallback policy — 本地抓取失败 → DeepSeek Fetch API 回退的纯判据（D31）。
+// fetch-fallback policy — 本地抓取失败 → DeepSeek Fetch API 回退的纯判据（D31 / BUG-833）。
 // 判据对象 = packages/deep-research-pack/src/fetch-fallback/policy.ts（零 vendor 运行时依赖，
 // keyless）；真实两腿编排在 src/fetch-fallback/index.ts，由 L1 + live headless 档证明。
 //
+// 负例留证 2026-12-16：BUG-833——旧闭集 FALLBACK_ERROR_CODES 拒掉 0.3.0 WEB_FETCH_* 运输拆码 →
+//   「0.3.0 WEB_FETCH_* 传输失败码全部可回退」测红；改开集（!NEVER_FALLBACK_ERROR_CODES）→ 绿。
 // 负例留证 2026-10-27：把 NEVER_FALLBACK_ERROR_CODES 里的 WEB_BLOCKED_URL 删掉 →
 //   「安全策略拒绝绝不回退」测红；把 legBudget 的 local 改成 total → 「预算两腿」测红。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import {
-  FALLBACK_ERROR_CODES, NEVER_FALLBACK_ERROR_CODES, errorCodeOf, fallbackForError,
+  NEVER_FALLBACK_ERROR_CODES, errorCodeOf, fallbackForError,
   detectBlockedShell, fallbackNotice, fallbackStatusMatches, fallbackUrlCheck, isFallbackSafePublicHost,
   isFallbackSafePublicIp, isFallbackSafePublicUrl, legBudget, remainingAfterLocal, softBlockedNotice,
 } from '../../../packages/deep-research-pack/src/fetch-fallback/policy.ts'
 import { fetchWithFallback } from '../../../packages/deep-research-pack/src/fetch-fallback/orchestrate.ts'
 
-test('回退判据：只救"本地取不到页面"的失败', () => {
-  // 码表硬编码在测试侧（不遍历实现导出的集合）：新增可回退码必须显式评审并改这里，
-  // 否则实现里多一个码会被自动放行（2026-11-03 审计 D5）。
-  const expected = [
+test('BUG-833：回退判据开集化——0.3.0 WEB_FETCH_* 传输拆分码与既有可救码全部可回退', () => {
+  const recoverable = [
     'WEB_FETCH_TIMEOUT', 'WEB_FETCH_TOO_LARGE', 'WEB_UNSUPPORTED_CONTENT_TYPE',
     'WEB_REDIRECT_BLOCKED', 'WEB_PROVIDER_ERROR',
+    'WEB_FETCH_DNS_FAILED', 'WEB_FETCH_CONNECTION_REFUSED', 'WEB_FETCH_CONNECTION_TIMEOUT',
+    'WEB_FETCH_CERTIFICATE_INVALID', 'WEB_FETCH_CONNECTION_INTERRUPTED',
+    'WEB_FETCH_NETWORK_UNREACHABLE', 'WEB_FETCH_NETWORK_ERROR',
   ]
-  assert.deepEqual([...FALLBACK_ERROR_CODES].sort(), [...expected].sort(),
-    '可回退码表变了——新增/删除码必须显式评审并同步本表')
-  for (const code of expected) {
+  for (const code of recoverable) {
     assert.equal(fallbackForError(code), true, `${code} 应可回退`)
+    assert.equal(NEVER_FALLBACK_ERROR_CODES.has(code), false, `${code} 不能在绝不回退黑名单里`)
   }
 })
 
@@ -34,13 +36,10 @@ test('安全策略与取消绝不回退（内网 URL 不外送、用户取消不
   for (const code of expected) {
     assert.equal(fallbackForError(code), false, `${code} 绝不回退`)
   }
-  for (const code of expected) {
-    assert.equal(FALLBACK_ERROR_CODES.has(code), false, `${code} 不能同时在可回退集合里`)
-  }
 })
 
-test('未知码保守不回退；无码（非结构化传输错）按可回退处理', () => {
-  assert.equal(fallbackForError('SOME_FUTURE_CODE'), false)
+test('开集语义：不在 NEVER 黑名单的未来传输码与无码传输错皆允许尝试回退（安全拒绝对外兜底由 NEVER + URL 守卫把关）', () => {
+  assert.equal(fallbackForError('WEB_FETCH_SOME_FUTURE_TRANSPORT_CODE'), true)
   assert.equal(fallbackForError(undefined), true)
 })
 

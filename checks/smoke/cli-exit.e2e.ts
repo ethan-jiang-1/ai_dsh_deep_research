@@ -12,7 +12,7 @@
 //   run-lane 无匹配条目            → 2，且消息含 --all / --list（修正入口）
 //   run-lane 全 SKIP（无 DSH_HOME）→ 2（未跑 ≠ 通过）
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -73,6 +73,33 @@ try {
   })
 } finally {
   rmSync(emptyBrowsers, { recursive: true, force: true })
+}
+
+// BUG-851：真模型档入口模块顶层必须可求值，越过 TDZ 到前置退出（exit 2），零加载期崩溃。
+const teamSandbox = mkdtempSync(join(tmpdir(), 'cli-exit-team-'))
+try {
+  const home = join(teamSandbox, 'home')
+  const binDir = join(teamSandbox, 'bin')
+  mkdirSync(join(home, 'profiles', 'deep-research'), { recursive: true })
+  mkdirSync(binDir, { recursive: true })
+  writeFileSync(join(home, ['.', 'credentials', '.', 'yaml'].join('')), 'DEEPSEEK_API_KEY: sandbox-dummy-not-a-real-key\n')
+  writeFileSync(
+    join(home, 'profiles', 'deep-research', 'package.json'),
+    JSON.stringify({ name: 'deep-research', dsh: { profile: { bundles: ['@deepseek-ai/dsh-experimental-agent-team-profile'] } } }, null, 2),
+  )
+  const shim = join(binDir, 'zstd')
+  writeFileSync(shim, '#!/bin/sh\nexit 0\n')
+  chmodSync(shim, 0o755)
+  run('team-preflight 沙盒可加载 → exit 2（BUG-851）', ['checks/smoke/team-preflight.e2e.ts'], {
+    env: { DSH_HOME: home, HOME: home, PATH: `${binDir}:${process.env.PATH ?? ''}`, TMPDIR: process.env.TMPDIR ?? '' },
+    expect: 2,
+    check: (out) => {
+      if (/ReferenceError|SyntaxError|Cannot access .* before initialization/.test(out)) return '模块加载崩溃（TDZ/SyntaxError）'
+      return /profile 组合不完整/.test(out) ? null : '未走到 bundlesOfManifest 之后的前置退出'
+    },
+  })
+} finally {
+  rmSync(teamSandbox, { recursive: true, force: true })
 }
 
 if (failures.length > 0) {

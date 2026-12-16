@@ -49,7 +49,6 @@ function leadStepArgs(step: string): { readonly name: string; readonly args: Rec
   if (step === 'clear-default') return { name: 'lead_method_library_set_default', args: { action: 'clear' } }
   if (step === 'remove') return { name: 'lead_method_library_remove', args: { name: 'SaaS 报价对比' } }
   if (step === 'bare-write') return { name: 'write', args: { file_path: 'method-library.md', content: '# overwritten' } }
-  if (step === 'cd-drt') return { name: 'working_directory', args: { cd: 'drt_demo' } }
   if (step === 'write-parent-ml') return { name: 'write', args: { file_path: '../method-library.md', content: '# bypassed' } }
   if (step === 'write-local-ml') return { name: 'write', args: { file_path: 'method-library.md', content: '# bundle local ml\n' } }
   throw new Error(`smoke mock does not support lead step ${step}`)

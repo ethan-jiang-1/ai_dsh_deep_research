@@ -11,6 +11,8 @@
 
 ## 活跃列表
 
+（2026-12-16 DSH 0.3.0 升级探索批：`BUG-813/814/822–824/827–829/832–833/847–848/850–855` 共 18 张〔P0×1 + P1×14 + P2×3〕**全部修复归档**。）
+
 （2026-12-13 第七轮探索批：`BUG-789`–`BUG-812` 共 24 张 P0/P1；W1–W13 已收 789–794/796–801/803–812，全部 24 张已归档；待 W14 全量收尾——覆盖 Stored XSS、V4 标题落盘、路径守卫、隔离索引门禁、`fetch-fallback` 外泄、客户端状态机与 `run-gates`/`channel`/仓库门禁。）
 
 
@@ -20,6 +22,24 @@
 
 ## 最近归档
 
+- 2026-12-16：[BUG-822](../_archived/fixed_bugs/BUG-822-coach-watch-clean-end-deaf-coach-never-resubscribes.md)（P1 — `watchCoach` clean end 复位句柄与在途操作并给出失败回执）
+- 2026-12-16：[BUG-823](../_archived/fixed_bugs/BUG-823-mutation-watcher-clean-end-no-resubscribe-same-session.md)（P2 — `watchMethodLibraryMutations` clean end 在同会话在屏下自动去抖重订）
+- 2026-12-16：[BUG-824](../_archived/fixed_bugs/BUG-824-sidebar-shell-panel-trailing-row-dom-contract-drift.md)（P2 — `ResearchSidebarShell` 面板行补齐 `aria-describedby` 与 `.panelTrailing` DOM/CSS）
+- 2026-12-16：[BUG-813](../_archived/fixed_bugs/BUG-813-cold-reconcile-no-longer-warms-projcache-and-misses-lower-format-rows.md)（P1 — 冷对账 miss 回落 `acceptLowerFormatVersion` 并校准 `folded` 日志/注释）
+- 2026-12-16：[BUG-814](../_archived/fixed_bugs/BUG-814-cold-snapshot-lastpromptat-counts-non-human-messages.md)（P1 — `coldSnapshotFromEvents` 过滤 `source.kind === 'user'` 对齐 `lastPromptAt`）
+- 2026-12-16：[BUG-852](../_archived/fixed_bugs/BUG-852-fork-child-inherits-delivery-events-outclaims-and-duplicates-bookshelf-row.md)（P1 — `isSeeded`/rewind 继承会话让出认领、退入 `other` 且跳过 Teams）
+- 2026-12-16：[BUG-827](../_archived/fixed_bugs/BUG-827-guards-cwd-get-vs-tool-ensure-drift-on-deleted-dir.md)（P0 — deleted `cwd` 时写守卫回退 `header.cwd` 对齐 0.3.0 `ensure()`）
+- 2026-12-16：[BUG-853](../_archived/fixed_bugs/BUG-853-abort-results-count-into-failure-streak-circuit.md)（P1 — `ToolFailureStreakTracker` 排除 caller abort 类错误，`WorkflowTimeoutError` 仍计）
+- 2026-12-16：[BUG-854](../_archived/fixed_bugs/BUG-854-failure-streak-guard-check-lags-post-execute-in-parallel-dispatch.md)（P2 — `pre-execute` 在飞等清 + `execute` `finally` 即时记账，并发批当步触达熔断）
+- 2026-12-16：[BUG-855](../_archived/fixed_bugs/BUG-855-noncritic-identities-can-write-critic-owned-delivery-artifacts.md)（P1 — `[guard:artifact-owner]` 单调守护 critic 审查件与顶层 lead 交付族）
+- 2026-12-16：[BUG-828](../_archived/fixed_bugs/BUG-828-fetch-fallback-credential-env-fallback-violates-service-authority.md)（P1 — `resolveCredential` 对齐 vendor「服务在场即权威」，无值/空串不回落 env）
+- 2026-12-16：[BUG-829](../_archived/fixed_bugs/BUG-829-fetch-fallback-endpoint-construction-skips-vendor-baseurl-guard.md)（P1 — `resolveFetchEndpoint` 复刻 `baseURL` parse/origin/userinfo 守卫防凭据外泄）
+- 2026-12-16：[BUG-832](../_archived/fixed_bugs/BUG-832-retry-closed-set-misses-invalid-tool-arguments.md)（P1 — `INVALID_TOOL_ARGUMENTS` 并入 `llm-deepseek` 重试集与 `STREAM_FAILURE_CODES`）
+- 2026-12-16：[BUG-833](../_archived/fixed_bugs/BUG-833-fetch-fallback-closed-set-misses-web-fetch-transport-codes.md)（P1 — `fallbackForError` 改开集语义覆盖 `WEB_FETCH_*` 运输码并守住 `NEVER` 黑名单）
+- 2026-12-16：[BUG-847](../_archived/fixed_bugs/BUG-847-method-library-smoke-still-drives-removed-working-directory-tool.md)（P1 — `method-library-tool` 夹具迁移 0.3.0 `workingDirectory.set()` 并禁止已删工具）
+- 2026-12-16：[BUG-848](../_archived/fixed_bugs/BUG-848-stream-fault-smoke-composition-missing-deepseekauth.md)（P1 — `stream-fault.e2e` 补挂 `DeepSeekAuth` 与 `deepseek-official` 前置断言）
+- 2026-12-16：[BUG-850](../_archived/fixed_bugs/BUG-850-boot-composition-check-wipes-profile-patch-and-vacuous.md)（P1 — `boot-run-body.sh` 改 plain `--dump-config`、禁静默重建并备份恢复用户 patch）
+- 2026-12-16：[BUG-851](../_archived/fixed_bugs/BUG-851-team-preflight-tdz-kills-real-model-team-lane.md)（P1 — `team-preflight` 消除 `isUnknownArray` 顶层 TDZ + 全 smoke AST TDZ 守卫）
 - 2026-12-13：[BUG-810](../_archived/fixed_bugs/BUG-810-llm-socket-isolation-misses-request-lowercase-method-and-spaced-root.md)（P1 — Fetch 全形态 + 精确 URL + 纯 fs 路径 + NODE_OPTIONS 引号）
 - 2026-12-13：[BUG-801](../_archived/fixed_bugs/BUG-801-method-library-ignores-agent-preset-selected-transitions.md)（P1 — 投影与工具统一认运行期预设，header 只回落）
 - 2026-12-13：[BUG-802](../_archived/fixed_bugs/BUG-802-startup-settings-clobbers-saved-on-env-override-and-misses-tilde.md)（P1 — env 试用不覆写持久设置；`~/` 统一展开）

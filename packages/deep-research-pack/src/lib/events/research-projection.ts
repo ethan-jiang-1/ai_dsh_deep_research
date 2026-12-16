@@ -25,6 +25,8 @@ export interface ResearchRunProjection {
   readonly deliveredPath: string | null
   /** 交付之后是否重新开工（同 bundle 重跑）；null = 交付态未被重开（BUG-771）。 */
   readonly reopenedAt?: number | null
+  /** 是否 fork 继承种子会话（`header.isSeeded === true`）：继承交付态不得夺走原会话归属（BUG-852）。 */
+  readonly isSeeded?: boolean
   readonly updatedAt: number
 }
 
@@ -43,6 +45,8 @@ export interface ResearchRunProjectionState {
   readonly deliveredTurn: number | null
   /** 交付后重开时刻（同 bundle 更晚回合的写）；下一次 present 清空。 */
   readonly reopenedAt: number | null
+  /** 是否 fork 继承种子会话（`header.isSeeded === true`）（BUG-852）。 */
+  readonly isSeeded?: boolean
   readonly updatedAt: number
 }
 
@@ -149,7 +153,11 @@ function phaseOf(state: ResearchRunProjectionState): ResearchRunPhase {
 }
 
 /** Build the initial checkpoint-safe state for a Session header. */
-export function initialResearchRunState(header?: { readonly createdAt?: unknown; readonly cwd?: unknown }): ResearchRunProjectionState {
+export function initialResearchRunState(header?: {
+  readonly createdAt?: unknown
+  readonly cwd?: unknown
+  readonly isSeeded?: unknown
+}): ResearchRunProjectionState {
   return {
     schemaVersion: 1,
     writeSlug: null,
@@ -161,6 +169,7 @@ export function initialResearchRunState(header?: { readonly createdAt?: unknown;
     cwd: typeof header?.cwd === 'string' && header.cwd.trim() !== '' ? header.cwd : null,
     deliveredTurn: null,
     reopenedAt: null,
+    isSeeded: header?.isSeeded === true,
     updatedAt: eventTimeMs(header?.createdAt) ?? 0,
   }
 }
@@ -327,6 +336,7 @@ export function projectResearchRunView(state: ResearchRunProjectionState): Resea
     hitlKind: phase === 'hitl_pending' ? state.hitlKind : null,
     deliveredPath: state.deliveredPath,
     reopenedAt: state.reopenedAt,
+    isSeeded: state.isSeeded === true,
     updatedAt: state.updatedAt,
   }
   projectedViewCache.set(state, view)
@@ -336,7 +346,7 @@ export function projectResearchRunView(state: ResearchRunProjectionState): Resea
 /** Convenience pure fold over an ordered event sequence (for tests and offline verification). */
 export function foldResearchRunEvents(
   events: readonly unknown[],
-  header?: { readonly createdAt?: unknown; readonly cwd?: unknown },
+  header?: { readonly createdAt?: unknown; readonly cwd?: unknown; readonly isSeeded?: unknown },
 ): ResearchRunProjection {
   let state = initialResearchRunState(header)
   for (const event of events) state = applyResearchRunEvent(state, event)
@@ -350,7 +360,7 @@ export function foldResearchRunEvents(
  */
 export function isSessionProtocolLocked(
   events: readonly unknown[],
-  header?: { readonly createdAt?: unknown; readonly cwd?: unknown },
+  header?: { readonly createdAt?: unknown; readonly cwd?: unknown; readonly isSeeded?: unknown },
 ): boolean {
   let state = initialResearchRunState(header)
   for (const event of events) state = applyResearchRunEvent(state, event)
@@ -390,7 +400,8 @@ function isNormalizedProjectionView(raw: unknown): raw is ResearchRunProjection 
   if (typeof rec.slug !== 'string' && rec.slug !== null) return false
   if (rec.hitlKind !== null && parseHitlKind(rec.hitlKind) === null) return false
   if (typeof rec.deliveredPath !== 'string' && rec.deliveredPath !== null) return false
-  if (rec.reopenedAt !== undefined && typeof rec.reopenedAt !== 'number') return false
+  if (rec.reopenedAt !== undefined && rec.reopenedAt !== null && typeof rec.reopenedAt !== 'number') return false
+  if (rec.isSeeded !== undefined && typeof rec.isSeeded !== 'boolean') return false
   return true
 }
 
@@ -413,6 +424,7 @@ function asProjectionView(raw: unknown): ResearchRunProjection | null {
     hitlKind,
     deliveredPath,
     ...(reopenedAt !== undefined ? { reopenedAt } : {}),
+    ...(typeof rec.isSeeded === 'boolean' ? { isSeeded: rec.isSeeded } : {}),
     updatedAt: rec.updatedAt,
   }
 }
@@ -479,7 +491,13 @@ export function resolveRunSessionMatch(input: {
   const targetSlug = input.slug.trim().replace(/^drt_/, '')
   if (targetSlug === '') return { kind: 'orphan' }
   const targetCwd = normalizeCwd(input.workspaceCwd)
-  let best: { sessionId: SessionId; projection: ResearchRunProjection; score: number; isActive: boolean } | null = null
+  let best: {
+    sessionId: SessionId
+    projection: ResearchRunProjection
+    score: number
+    isActive: boolean
+    isInherited: boolean
+  } | null = null
 
   for (const id of input.sessions.ids) {
     if (input.archivedIds?.has(id) === true) continue
@@ -489,14 +507,14 @@ export function resolveRunSessionMatch(input: {
     if (projection === null || projection.slug !== targetSlug) continue
     const rowCwd = normalizeCwd(row.cwd)
     if (targetCwd !== null && rowCwd !== null && rowCwd !== targetCwd) continue
+    const isInherited = projection.isSeeded === true || row.origin === 'rewind'
     const isActive = id === input.activeSessionId
     const score = Math.max(projection.updatedAt, row.updatedAt ?? 0)
-    if (
-      best === null
-      || score > best.score
-      || (score === best.score && isActive && !best.isActive)
-    ) {
-      best = { sessionId: id, projection, score, isActive }
+    const beatsBest = best === null
+      || (!isInherited && best.isInherited)
+      || (isInherited === best.isInherited && (score > best.score || (score === best.score && isActive && !best.isActive)))
+    if (beatsBest) {
+      best = { sessionId: id, projection, score, isActive, isInherited }
     }
   }
 

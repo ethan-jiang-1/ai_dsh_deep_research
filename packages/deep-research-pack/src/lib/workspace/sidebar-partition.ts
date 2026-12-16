@@ -17,6 +17,7 @@ export interface SidebarSessionItem {
   readonly updatedAt: number
   readonly cwd?: string | undefined
   readonly origin?: string | undefined
+  readonly isSeeded?: boolean | undefined
   readonly pinned?: boolean | undefined
   readonly archived?: boolean | undefined
   readonly running?: boolean | undefined
@@ -173,9 +174,47 @@ export function partitionSidebarSessions<T extends SidebarSessionItem>(
 
     if (kind === 'draft') drafts.push(item)
     else if (kind === 'active') active.push(item)
-    else if (kind === 'delivered') delivered.push(item)
+    else if (kind === 'delivered') {
+      if (item.isSeeded === true || item.projection?.isSeeded === true) {
+        other.push(item)
+      } else {
+        delivered.push(item)
+      }
+    }
     else if (kind === 'pending') pending.push(item)
     else other.push(item)
+  }
+
+  // BUG-852：同一 drt_<slug> 书架最多保留 1 条已交付报告（非 rewind 优先，再按置顶与时间）；多余继承副本退入 other。
+  const winnerBySlug = new Map<string, T>()
+  for (const item of delivered) {
+    const slug = item.projection?.slug
+    if (typeof slug !== 'string' || slug === '') continue
+    const current = winnerBySlug.get(slug)
+    if (current === undefined) {
+      winnerBySlug.set(slug, item)
+      continue
+    }
+    const itemRewind = item.origin === 'rewind'
+    const currentRewind = current.origin === 'rewind'
+    const beats = (!itemRewind && currentRewind)
+      || (itemRewind === currentRewind && (
+        (isPinned(item) && !isPinned(current))
+        || (isPinned(item) === isPinned(current) && safeTimestamp(item.updatedAt) > safeTimestamp(current.updatedAt))
+      ))
+    if (beats) winnerBySlug.set(slug, item)
+  }
+  if (winnerBySlug.size > 0) {
+    const dedupedDelivered: T[] = []
+    for (const item of delivered) {
+      const slug = item.projection?.slug
+      if (typeof slug === 'string' && slug !== '' && winnerBySlug.get(slug) !== item) {
+        other.push(item)
+      } else {
+        dedupedDelivered.push(item)
+      }
+    }
+    delivered.splice(0, delivered.length, ...dedupedDelivered)
   }
 
   active.sort((a, b) => {

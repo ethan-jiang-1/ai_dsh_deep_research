@@ -137,7 +137,7 @@ async function reconcileColdSessions(
     ...(sessionsRoot === undefined ? {} : { sessionsRoot }),
     onWarn: onFallbackWarn,
   })
-  let warmed = 0
+  let folded = 0
   let renamedCount = 0
   const aborted = (): boolean => signal.aborted
 
@@ -152,8 +152,15 @@ async function reconcileColdSessions(
     }
 
     try {
-      // 零 I/O 读：投影缓存行匹配该 header 生命周期时直接给快照。
+      // 零 I/O 读：先读当前格式缓存；miss 时按官方 session-controller 语义回落 acceptLowerFormatVersion（BUG-813）。
       let snapshot = host.sessionProjections.getProjectionsFromCache(header, undefined, {}) as ProjectionSnapshotLike | undefined
+      if (snapshot === undefined) {
+        snapshot = host.sessionProjections.getProjectionsFromCache(
+          header,
+          undefined,
+          { acceptLowerFormatVersion: true },
+        )
+      }
       let inspected: {
         readonly meta: SessionHeader
         readonly inheritedEventCount: SessionLogOffset
@@ -182,7 +189,7 @@ async function reconcileColdSessions(
       if (snapshot === undefined) {
         try {
           snapshot = await readColdProjection(host, header)
-          warmed += 1
+          folded += 1
           touched = true
         } catch {
           // 读打开失败（历史 v4 校验错/损坏日志/持久化缺席）：退回 observation / 原始日志安全前缀重建。
@@ -204,7 +211,7 @@ async function reconcileColdSessions(
           if (aborted()) return
           try {
             snapshot = coldSnapshotFromEvents(inspected.meta, toSessionEvents(inspected.events))
-            warmed += 1
+            folded += 1
             touched = true
           } catch (foldError) {
             inspectFailed = true
@@ -220,7 +227,7 @@ async function reconcileColdSessions(
             )
             try {
               snapshot = coldSnapshotFromEvents(header, toSessionEvents(safeEvents))
-              warmed += 1
+              folded += 1
               touched = true
             } catch (fallbackColdError) {
               warnHost(host, 'BUG-514 coldSnapshot safe fallback failed', {
@@ -307,7 +314,7 @@ async function reconcileColdSessions(
       })
     }
   }
-  infoHost(host, `deep-research-pack: cold title reconcile checked=${records.length} warmed=${warmed} renamed=${renamedCount}`)
+  infoHost(host, `deep-research-pack: cold title reconcile checked=${records.length} folded=${folded} renamed=${renamedCount}`)
 }
 
 /** 0.3.0 下从一段事件重折最小投影快照（替代已删 coldSnapshot 的安全前缀重建面）：只给标题/blank 判定用。 */
@@ -324,7 +331,13 @@ function coldSnapshotFromEvents(
       title = event.data.title
     }
     if (event.type === 'turn/start') blank = false
-    if (event.type === 'user/message') lastPromptAt = event.time
+    // BUG-814：对齐官方 sessionListMetadataDefinition.apply（仅 source.kind === 'user' 推进 lastPromptAt）。
+    if (event.type === 'user/message') {
+      const msgSource: unknown = event.data.source
+      if (typeof msgSource === 'object' && msgSource !== null && 'kind' in msgSource && msgSource.kind === 'user') {
+        lastPromptAt = event.time
+      }
+    }
   }
   return {
     asOfSeq: events.length > 0 ? (events[events.length - 1]?.seq ?? -1) : -1,
@@ -339,8 +352,8 @@ function coldSnapshotFromEvents(
 
 const VALID_PHASES: ReadonlySet<string> = new Set<ResearchRunPhase>(['idle', 'intake', 'running', 'hitl_pending', 'delivered'])
 const VALID_HITL_KINDS: ReadonlySet<string> = new Set<ResearchRunHitlKind>(['hitl1', 'hitl2', 'other'])
-const STATE_KEYS = new Set(['schemaVersion', 'writeSlug', 'readSlug', 'kickoffSeen', 'pendingAskCallId', 'hitlKind', 'deliveredPath', 'cwd', 'deliveredTurn', 'reopenedAt', 'updatedAt'])
-const VIEW_KEYS = new Set(['schemaVersion', 'slug', 'phase', 'hitlKind', 'deliveredPath', 'reopenedAt', 'updatedAt'])
+const STATE_KEYS = new Set(['schemaVersion', 'writeSlug', 'readSlug', 'kickoffSeen', 'pendingAskCallId', 'hitlKind', 'deliveredPath', 'cwd', 'deliveredTurn', 'reopenedAt', 'isSeeded', 'updatedAt'])
+const VIEW_KEYS = new Set(['schemaVersion', 'slug', 'phase', 'hitlKind', 'deliveredPath', 'reopenedAt', 'isSeeded', 'updatedAt'])
 
 function expectRecord(raw: unknown, allowedKeys: ReadonlySet<string>, label: string): Record<string, unknown> {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
@@ -375,6 +388,12 @@ function expectTimestamp(value: unknown, field: string): number {
   throw new Error(`researchRun.${field}: expected non-negative safe integer`)
 }
 
+function expectOptionalBoolean(value: unknown, field: string): boolean | undefined {
+  if (value === undefined) return undefined
+  if (typeof value === 'boolean') return value
+  throw new Error(`researchRun.${field}: expected boolean`)
+}
+
 function parseResearchRunState(raw: unknown): ResearchRunProjectionState {
   const rec = expectRecord(raw, STATE_KEYS, 'researchRunState')
   if (rec.schemaVersion !== 1) throw new Error('researchRunState.schemaVersion: expected 1')
@@ -383,6 +402,7 @@ function parseResearchRunState(raw: unknown): ResearchRunProjectionState {
     ? null
     : (typeof rec.hitlKind === 'string' && VALID_HITL_KINDS.has(rec.hitlKind) ? (rec.hitlKind as ResearchRunHitlKind) : null)
   if (rec.hitlKind !== null && hitlKind === null) throw new Error('researchRunState.hitlKind: invalid enum')
+  const isSeeded = expectOptionalBoolean(rec.isSeeded, 'isSeeded')
   return {
     schemaVersion: 1,
     writeSlug: expectNullableNonEmptyString(rec.writeSlug, 'writeSlug'),
@@ -394,6 +414,7 @@ function parseResearchRunState(raw: unknown): ResearchRunProjectionState {
     cwd: rec.cwd === undefined ? null : expectNullableNonEmptyString(rec.cwd, 'cwd'),
     deliveredTurn: expectNullableTurn(rec.deliveredTurn, 'deliveredTurn'),
     reopenedAt: expectNullableTurn(rec.reopenedAt, 'reopenedAt'),
+    ...(isSeeded === undefined ? {} : { isSeeded }),
     updatedAt: expectTimestamp(rec.updatedAt, 'updatedAt'),
   }
 }
@@ -408,6 +429,7 @@ function parseResearchRunView(raw: unknown): ResearchRunProjection {
     ? null
     : (typeof rec.hitlKind === 'string' && VALID_HITL_KINDS.has(rec.hitlKind) ? (rec.hitlKind as ResearchRunHitlKind) : null)
   if (rec.hitlKind !== null && hitlKind === null) throw new Error('researchRunView.hitlKind: invalid enum')
+  const isSeeded = expectOptionalBoolean(rec.isSeeded, 'isSeeded')
   return {
     schemaVersion: 1,
     slug: expectNullableNonEmptyString(rec.slug, 'slug'),
@@ -415,6 +437,7 @@ function parseResearchRunView(raw: unknown): ResearchRunProjection {
     hitlKind,
     deliveredPath: expectNullableNonEmptyString(rec.deliveredPath, 'deliveredPath'),
     reopenedAt: expectNullableTurn(rec.reopenedAt, 'reopenedAt'),
+    ...(isSeeded === undefined ? {} : { isSeeded }),
     updatedAt: expectTimestamp(rec.updatedAt, 'updatedAt'),
   }
 }
@@ -549,7 +572,7 @@ export function apply(ctx: Context): void {
   ctx.inject(['agentTeams'], (scoped) => {
     scoped.effect(
       () => scoped.on('agent/created', async ({ agent, source, signal }) => {
-        if (agent.session.header.origin === 'subagent') return
+        if (agent.session.header.origin === 'subagent' || agent.session.header.isSeeded) return
         const presets = getOptionalHostService(scoped, 'agentPresets') as { presetForSession?(session: unknown): string | null } | undefined
         const preset = presets?.presetForSession?.(agent.session) ?? agent.session.header.agentPreset
         if (preset !== 'lead') return
@@ -566,8 +589,8 @@ export function apply(ctx: Context): void {
     )
   })
 
-  // 启动冷态对账：恢复缺失 session_projcache（保留 blank 空壳判定与日志标题），
-  // 并为仍缺标题的非空顶层会话持久化补写可读标题并推送 `api-session/added`。
+  // 启动冷态对账：优先经 acceptLowerFormatVersion 回落读取兼容缓存行（不强写缓存），
+  // 仅真正缺缓存或损坏日志时折算折叠（folded）并按需补写无标题会话。
   ctx.inject(['sessionQuery', 'sessionProjections', 'sessionData', 'sessionController'], (scoped) => {
     scoped.effect(() => {
       const abort = new AbortController()

@@ -387,10 +387,13 @@ test('guards ①：Critic / claim-verdict 单调守卫阻断写 final 与 eviden
     const readinessOk = await runTool('write', { file_path: 'drt_demo/review/readiness.json', content: '{"readiness":"PASS"}' }, criticPreset)
     assert.equal(readinessOk.isError, false)
 
-    // Analyst 可写 final.md 与 evidence/e1.md
-    const analystOk = await runTool('write', { file_path: 'drt_demo/final.md', content: '# Draft' }, analystAgent)
-    assert.equal(analystOk.isError, false)
-    assert.equal(counts.write, 3)
+    // Lead 可写 final.md，Analyst 可写 evidence/e1.md（BUG-855：final 族仅归顶层 Lead）
+    const leadAgent = makeAgent('a-lead-owner', { preset: 'lead' })
+    const leadFinalOk = await runTool('write', { file_path: 'drt_demo/final.md', content: '# Draft' }, leadAgent)
+    assert.equal(leadFinalOk.isError, false)
+    const analystEvOk = await runTool('write', { file_path: 'drt_demo/evidence/e1.md', content: VALID_EVIDENCE }, analystAgent)
+    assert.equal(analystEvOk.isError, false)
+    assert.equal(counts.write, 4)
 
     // 非 bundle 模板/文档目录不被误伤
     const docOk = await runTool('write', { file_path: 'content/templates/run/evidence-entry.md', content: '# tmpl' }, criticPreset)
@@ -568,6 +571,8 @@ test('guards 写守卫：drt_ 目录 symlink 双向与配置 symlink 均不得�
     seedValidBundle(cwd, 'drt_demo')
     const write = await runTool('write', { file_path: 'drt_demo/final.md', content: 'tamper' }, critic)
     assert.equal(write.isError, true, 'drt_demo -> data-v2 时 Critic 仍须被拦')
+    assert.match(write.error?.message ?? '', /\[guard:critic-readonly\]/, 'drt_demo symlink 写 final.md 必须先命中 critic-readonly（M-GP2）')
+    assert.equal(isCriticRestrictedTarget('drt_demo/notes.md', cwd), true, 'drt_demo -> data-v2 时 notes.md 仍命中 critic 白名单守卫')
     const patch = await runTool('apply_patch', { input: '*** Begin Patch\n*** Update File: drt_demo/final.md\n@@\n-a\n+b\n*** End Patch' }, critic)
     assert.equal(patch.isError, true, 'apply_patch 同判')
     const allowed = await runTool('write', { file_path: 'drt_demo/review.md', content: 'ok' }, critic)
@@ -627,11 +632,12 @@ test('guards ③：tools/post-execute 仅对写偏 artifact 追加 additionalCon
     assert.equal(badFindings.additionalContexts?.length, 1)
     assert.match((badFindings.additionalContexts?.[0]?.content?.[0] as { text?: string } | undefined)?.text ?? '', /\[guard:findings-format\]/)
 
-    // 5) malformed review/claims.json -> [guard:claims-schema]
+    // 5) malformed review/claims.json -> [guard:claims-schema]（BUG-855：claims.json 归属 lead）
+    const leadOwner = makeAgent('a-lead-claims', { preset: 'lead' })
     const badClaims = await runTool('write', {
       file_path: 'drt_demo/review/claims.json',
       content: '{not-valid-json',
-    }, analyst)
+    }, leadOwner)
     assert.equal(badClaims.additionalContexts?.length, 1)
     assert.match((badClaims.additionalContexts?.[0]?.content?.[0] as { text?: string } | undefined)?.text ?? '', /\[guard:claims-schema\]/)
 
@@ -1174,7 +1180,7 @@ test('BUG-774 guards：tools/post-execute 支持 apply_patch（含多文件与 M
     const res = await h.runTool('apply_patch', {
       input: [
         '*** Begin Patch',
-        ' *** Update File: drt_demo/review.md',
+        ' *** Update File: drt_demo/notes.md',
         '@@',
         '-a',
         '+b',
@@ -1521,4 +1527,225 @@ test('V7 M11 guards/policy inspectWrittenArtifact：protocol.json 与 review/rea
     counts: { critical: 0, major: 0, minor: 0, unverified: 0, rechecked_urls: 0 },
   }))
   assert.equal(goodReadiness, null)
+})
+
+// 负例留证 2026-12-16：BUG-827——把 sessionCwdOf / isWorkspaceConfigTarget 对已删除 cwd 的回退删掉 →
+// deleted cwd 下 method-library.md / research-defaults.json 返回 false 且真挂载写入放行（红）；还原 → 绿。
+test('BUG-827（P0）：cwd 目录被删后守卫与 0.3.0 ensure() 对齐回退 header.cwd，阻断裸写工作区根受控文件', async () => {
+  const ws = makeWorkspace()
+  const bundle = join(ws, 'drt_deleted')
+  mkdirSync(bundle, { recursive: true })
+  writeFileSync(join(ws, 'method-library.md'), '# Lib\n')
+  writeFileSync(join(ws, 'research-defaults.json'), '{}\n')
+
+  // 1) 纯函数矩阵：cwd 存活时相对路径指向 bundle 内（放行），../ 指向根（拦截）
+  assert.equal(isWorkspaceMethodLibraryTarget('method-library.md', ws, bundle), false)
+  assert.equal(isWorkspaceMethodLibraryTarget('../method-library.md', ws, bundle), true)
+  // 删除 cwd 目录后，纯函数与 0.3.0 ensure() 一致回退到 workspaceRoot
+  rmSync(bundle, { recursive: true, force: true })
+  assert.equal(isWorkspaceMethodLibraryTarget('method-library.md', ws, bundle), true, 'BUG-827：deleted cwd 后裸写 method-library.md 必须被判为根文件')
+  assert.equal(isWorkspaceDefaultsTarget('research-defaults.json', ws, bundle), true, 'BUG-827：deleted cwd 后裸写 research-defaults.json 必须被判为根文件')
+  assert.equal(isCriticRestrictedTarget('final/v1.md', bundle), true, 'BUG-827 负控：critic 白名单在 deleted cwd 下保持 fail-closed')
+
+  // 2) 真 ToolRuntime 挂载：setWorkingDir(drt_deleted) → rmSync(drt_deleted) → write/edit/apply_patch 全拦
+  const aliveBundle = join(ws, 'drt_live_then_del')
+  mkdirSync(aliveBundle, { recursive: true })
+  const h = await createRuntimeHarness(ws)
+  try {
+    const lead = h.makeAgent('a-827-lead', { preset: 'lead' })
+    h.setWorkingDir(lead, aliveBundle)
+    // 存活态负对照：bundle 内同名写放行，../ 根写拦截
+    assert.equal((await h.runTool('write', { file_path: 'method-library.md', content: 'in-bundle' }, lead)).isError, false)
+    assert.equal((await h.runTool('write', { file_path: '../method-library.md', content: 'tamper' }, lead)).isError, true)
+
+    // 删除 cwd 目录：workingDirectory.get() 仍返回陈旧 aliveBundle，但真目录已不存在
+    rmSync(aliveBundle, { recursive: true, force: true })
+    for (const [tool, args] of [
+      ['write', { file_path: 'method-library.md', content: 'tamper' }],
+      ['edit', { file_path: 'research-defaults.json', old_string: '{}', new_string: '{"x":1}' }],
+      ['apply_patch', { input: '*** Begin Patch\n*** Update File: method-library.md\n@@\n-a\n+b\n*** End Patch' }],
+      ['apply_patch', { input: '*** Begin Patch\n*** Update File: research-defaults.json\n@@\n-a\n+b\n*** End Patch' }],
+    ] as const) {
+      const res = await h.runTool(tool, args, lead)
+      assert.equal(res.isError, true, `BUG-827 真挂载：deleted cwd 下 ${tool} 裸写受控根文件必须被拒`)
+    }
+  } finally {
+    await h.ctx.fiber.dispose()
+  }
+})
+
+// 负例留证 2026-12-16：BUG-853——把 ToolFailureStreakTracker 的 isAbortToolError 排除删掉 → abort 错误污染连败使后续第 4 次真实失败提前熔断（红）；还原 → 绿。
+// 负例留证 2026-12-16：BUG-854——把 tools/pre-execute 的在飞等清与 tools/execute 的 settle 记账摘掉，只留 post-execute → 单步 10 并发调用 blocked=0 全部放行（红）；还原 → 绿。
+test('BUG-853 + BUG-854：真并发批派发下当步第 9/10 次触达连败熔断，且 caller abort 绝不计入连败', async () => {
+  const cwd = makeWorkspace()
+  const h = await createRuntimeHarness(cwd)
+  try {
+    // 并发可读的失败工具（isConcurrencySafe: () => true，模拟 0.3.0 read 缺失文件并发批）
+    let parallelExecs = 0
+    h.ctx.tools.register(defineTool({
+      name: 'parallel_read',
+      description: 'concurrency-safe read',
+      parameters: { fail: { type: 'boolean', required: true }, slowMs: { type: 'number' } },
+      isConcurrencySafe: () => true,
+      output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: value }] },
+      async execute(args, exec) {
+        parallelExecs += 1
+        if (typeof args.slowMs === 'number' && args.slowMs > 0) {
+          await new Promise<void>((resolveDelay) => {
+            const t = setTimeout(resolveDelay, args.slowMs)
+            exec.signal.addEventListener('abort', () => { clearTimeout(t); resolveDelay() }, { once: true })
+          })
+        }
+        if (args.fail) throw new Error('ENOENT: missing file')
+        return 'ok'
+      },
+    }))
+
+    // 1) BUG-854：单步 10 个并发调用（前 9 个 fail，第 10 个本来会成功）→ 第 9/10 次必须在当步被 [guard:failure-streak] 拒绝
+    const batchAgent = h.makeAgent('a-854-batch', { preset: 'lead' })
+    const tenCalls = [
+      ...Array.from({ length: 9 }, (_, i) => ({
+        type: 'tool-call' as const,
+        id: ToolCallId(`c854-${i}`),
+        name: 'parallel_read',
+        arguments: JSON.stringify({ fail: true, slowMs: 5 }),
+      })),
+      {
+        type: 'tool-call' as const,
+        id: ToolCallId('c854-9'),
+        name: 'parallel_read',
+        arguments: JSON.stringify({ fail: false, slowMs: 0 }),
+      },
+    ]
+    const batchRes = await h.ctx.tools.execute({
+      signal: new AbortController().signal,
+      calls: tenCalls,
+      agent: batchAgent,
+    })
+    const circuitBlocked = batchRes.results.filter(
+      r => r.result.isError && r.result.error?.info?.code === 'TOOL_FAILURE_CIRCUIT_OPEN',
+    )
+    assert.ok(circuitBlocked.length >= 1, `BUG-854：单步 10 并发调用内第 9/10 次必须当步触达连败熔断（实得 blocked=${circuitBlocked.length}）`)
+    assert.equal(batchRes.results[9]?.result.error?.info?.code, 'TOOL_FAILURE_CIRCUIT_OPEN', '第 10 次调用不得绕过熔断成功执行')
+
+    // 2) BUG-853：caller abort 的 tool/result（含 AbortError 与 aborted-before-dispatch）绝不毒化连败计数
+    const abortAgent = h.makeAgent('a-853-abort', { preset: 'lead' })
+    const ac = new AbortController()
+    let startedCount = 0
+    h.ctx.tools.register(defineTool({
+      name: 'cancel_probe',
+      description: 'aborted batch probe',
+      parameters: {},
+      isConcurrencySafe: () => true,
+      output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: value }] },
+      async execute(_args, exec) {
+        startedCount += 1
+        if (startedCount === 1) {
+          throw new Error('real failure 1')
+        }
+        if (startedCount === 2) {
+          ac.abort(new Error('caller cancelled'))
+        }
+        await new Promise<void>((done) => {
+          if (exec.signal.aborted) { done(); return }
+          exec.signal.addEventListener('abort', () => { done() }, { once: true })
+        })
+        throw Object.assign(new Error('aborted'), { name: 'AbortError' })
+      },
+    }))
+    const abortBatch = await h.ctx.tools.execute({
+      signal: ac.signal,
+      calls: Array.from({ length: 6 }, (_, i) => ({
+        type: 'tool-call' as const,
+        id: ToolCallId(`c853-${i}`),
+        name: 'cancel_probe',
+        arguments: '{}',
+      })),
+      agent: abortAgent,
+    })
+    assert.equal(abortBatch.results.filter(r => r.result.isError).length, 6)
+    // 随后再发生 6 次真实失败（总真实失败仅 1 + 6 = 7 < 8），若 abort 计数污染这里就会提前熔断；必须仍放行第 8 个真实调用！
+    for (let i = 0; i < 6; i += 1) {
+      const f = await h.runTool('boom', {}, abortAgent)
+      assert.equal(f.isError, true)
+      assert.notEqual(f.error?.info?.code, 'TOOL_FAILURE_CIRCUIT_OPEN', `BUG-853：第 ${i + 1} 次后续真实失败不应提前触发熔断`)
+    }
+    const stillAllowed = await h.runTool('write', { file_path: 'after-abort-ok.md', content: 'ok' }, abortAgent)
+    assert.equal(stillAllowed.isError, false, 'BUG-853：caller abort 未污染计数，成功调用仍可放行并清零')
+    assert.ok(parallelExecs >= 8)
+  } finally {
+    await h.ctx.fiber.dispose()
+  }
+})
+
+// 负例留证 2026-12-16：BUG-855——把 guards/policy.ts 的 artifactOwnerRestriction 撤掉 →
+// worker/wave/team-descendant 写 review.md / readiness.json / final.md 全放行（红）；还原 → 绿。
+test('BUG-855：交付/审查工件按 owner 归属单调守护——worker/wave/team-descendant/非 owner 禁写，各角色合法写全放行', async () => {
+  const cwd = makeWorkspace()
+  const h = await createRuntimeHarness(cwd)
+  try {
+    const lead = h.makeAgent('a-855-lead', { preset: 'lead' })
+    const critic = h.makeAgent('a-855-critic', { preset: 'critic' })
+    const worker = h.makeAgent('a-855-worker', { preset: 'research-worker' })
+    const wave = h.makeAgent('a-855-wave', { preset: 'research-wave' })
+    const analyst = h.makeAgent('a-855-analyst', { preset: 'analyst' })
+    const scout = h.makeAgent('a-855-scout', { preset: 'scout' })
+    const subLead = h.makeAgent('a-855-sub-lead', { preset: 'lead', teamMemberName: 'helper', parentAgent: lead })
+    const subAnalyst = h.makeAgent('a-855-sub-analyst', { preset: 'analyst', teamMemberName: 'analyst-1', parentAgent: lead })
+
+    // 1) 非 critic 禁写 critic 专属工件（review.md / review/readiness.json）
+    const nonCritics = [
+      lead,
+      worker,
+      wave,
+      analyst,
+      scout,
+      subLead,
+      subAnalyst,
+    ]
+    for (const actor of nonCritics) {
+      for (const path of ['drt_demo/review.md', 'drt_demo/review/readiness.json']) {
+        const res = await h.runTool('write', { file_path: path, content: 'forged' }, actor)
+        assert.equal(res.isError, true, `BUG-855：${actor.id} 写 ${path} 必须被拒`)
+        assert.match(res.error?.message ?? '', /\[guard:artifact-owner\].*critic/)
+      }
+    }
+
+    // 2) 非顶层 lead 禁写 lead 专属交付族（final.md / final/** / review/claims.json / review/verdicts*.json）
+    const nonTopLeads = [
+      worker,
+      wave,
+      analyst,
+      scout,
+      subLead,
+      subAnalyst,
+    ]
+    for (const actor of nonTopLeads) {
+      for (const path of ['drt_demo/final.md', 'drt_demo/final/v1.md', 'drt_demo/review/claims.json', 'drt_demo/review/verdicts-r1.json']) {
+        const res = await h.runTool('write', { file_path: path, content: 'forged' }, actor)
+        assert.equal(res.isError, true, `BUG-855：${actor.id} 写 ${path} 必须被拒`)
+        assert.match(res.error?.message ?? '', /\[guard:artifact-owner\].*lead/)
+      }
+    }
+    // apply_patch 同样拦截
+    const patchForge = await h.runTool('apply_patch', {
+      input: '*** Begin Patch\n*** Add File: drt_demo/review/readiness.json\n+{"readiness":"PASS"}\n*** End Patch',
+    }, worker)
+    assert.equal(patchForge.isError, true)
+    assert.match(patchForge.error?.message ?? '', /\[guard:artifact-owner\]/)
+
+    // 3) 负控四条全放行：critic 写 review 族、顶层 lead 写 final/claims 族、worker 写 evidence/findings/journal、wave 写 wave 产物
+    assert.equal((await h.runTool('write', { file_path: 'drt_demo/review.md', content: '# Review\n' }, critic)).isError, false)
+    assert.equal((await h.runTool('write', { file_path: 'drt_demo/review/readiness.json', content: '{}' }, critic)).isError, false)
+    assert.equal((await h.runTool('write', { file_path: 'drt_demo/final.md', content: '# Final\n' }, lead)).isError, false)
+    assert.equal((await h.runTool('write', { file_path: 'drt_demo/final/v1.md', content: '# v1\n' }, lead)).isError, false)
+    assert.equal((await h.runTool('write', { file_path: 'drt_demo/review/claims.json', content: '{}' }, lead)).isError, false)
+    assert.equal((await h.runTool('write', { file_path: 'drt_demo/review/verdicts-r1.json', content: '[]' }, lead)).isError, false)
+    assert.equal((await h.runTool('write', { file_path: 'drt_demo/evidence/e1.md', content: VALID_EVIDENCE }, worker)).isError, false)
+    assert.equal((await h.runTool('write', { file_path: 'drt_demo/findings.md', content: '## F1: ok\n' }, worker)).isError, false)
+    assert.equal((await h.runTool('write', { file_path: 'drt_demo/journal.md', content: '# J\n' }, worker)).isError, false)
+    assert.equal((await h.runTool('write', { file_path: 'drt_demo/wave-notes.md', content: '# Wave\n' }, wave)).isError, false)
+  } finally {
+    await h.ctx.fiber.dispose()
+  }
 })

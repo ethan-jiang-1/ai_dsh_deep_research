@@ -12,14 +12,17 @@ import { randomUUID } from 'node:crypto'
 import { resolve } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import type { Session, UserMessage } from '@deepseek-ai/dsh-session'
-import type { PostToolDecision, ToolExecution, ToolExecutionResult, ToolGuardDenial } from '@deepseek-ai/dsh-tools'
+import type { PostToolDecision, PreToolDecision, ToolExecution, ToolExecutionResult, ToolGuardDenial } from '@deepseek-ai/dsh-tools'
 import { getOptionalHostService } from '../host/dsh-seam.ts'
 import { extractApplyPatchOps } from '../lib/events/patch-targets.ts'
 import { WRITE_TOOLS, toolWritePathsOf } from '../lib/events/journal-wire.ts'
 import {
+  artifactOwnerRestriction,
   inspectWrittenArtifact,
+  isAbortToolError,
   isCriticRestrictedTarget,
   isCriticRole,
+  isExistingDirectory,
   isMethodEditorRestrictedTarget,
   isWorkspaceDefaultsTarget,
   isWorkspaceMethodLibraryTarget,
@@ -90,6 +93,7 @@ type GuardErrorCode =
   | 'WORKSPACE_DEFAULTS_BARE_WRITE'
   | 'METHOD_EDITOR_READONLY'
   | 'CRITIC_READONLY'
+  | 'ARTIFACT_OWNER_FORBIDDEN'
   | 'PRESENT_PREREQ_UNMET'
   | 'TOOL_FAILURE_CIRCUIT_OPEN'
 
@@ -156,9 +160,17 @@ function sessionCwdOf(ctx: Context, exec: Readonly<ToolExecution>): string | und
   const wd = getOptionalHostService(ctx, 'workingDirectory') as WorkingDirectoryLike | undefined
   if (exec.agent !== undefined) {
     const syncDir = wd?.get?.(exec.agent.session)
-    if (typeof syncDir === 'string' && syncDir !== '') return syncDir
     const headerCwd: unknown = exec.agent.session.header.cwd
-    if (typeof headerCwd === 'string' && headerCwd !== '') return headerCwd
+    const validHeaderCwd = typeof headerCwd === 'string' && headerCwd !== '' ? headerCwd : undefined
+    if (typeof syncDir === 'string' && syncDir !== '') {
+      // BUG-827：workingDirectory.get() 指向已删目录时，0.3.0 工具 ensure() 回退 header.cwd；
+      // 守卫侧同步检测存在性并按同一语义回退，阻断 deleted cwd 下的相对路径绕过。
+      if (!isExistingDirectory(syncDir) && validHeaderCwd !== undefined && isExistingDirectory(validHeaderCwd)) {
+        return validHeaderCwd
+      }
+      return syncDir
+    }
+    if (validHeaderCwd !== undefined) return validHeaderCwd
   }
   return undefined
 }
@@ -283,6 +295,79 @@ export function apply(ctx: Context, deps: { io?: GuardDiskIo; workflowTimeoutMs?
   }
 
   ctx.effect(() => {
+    let disposed = false
+    const inFlightByAgent = new WeakMap<object, Set<object>>()
+    const waitersByAgent = new WeakMap<object, Set<() => void>>()
+    const allWaiters = new Set<() => void>()
+    const recordedExecutions = new WeakSet<object>()
+    const warnLoggedAt = new WeakMap<object, number>()
+
+    const notifyWaiters = (agent: object | undefined): void => {
+      if (agent === undefined) return
+      const set = waitersByAgent.get(agent)
+      if (set === undefined) return
+      for (const wake of [...set]) wake()
+    }
+
+    const waitOneInFlight = (agent: object, signal: AbortSignal | undefined): Promise<void> => new Promise((done) => {
+      if (disposed || signal?.aborted === true) { done(); return }
+      let set = waitersByAgent.get(agent)
+      if (set === undefined) {
+        set = new Set()
+        waitersByAgent.set(agent, set)
+      }
+      const targetSet = set
+      const cleanup = (): void => {
+        targetSet.delete(onWake)
+        allWaiters.delete(onWake)
+        signal?.removeEventListener('abort', onWake)
+      }
+      const onWake = (): void => {
+        cleanup()
+        done()
+      }
+      targetSet.add(onWake)
+      allWaiters.add(onWake)
+      signal?.addEventListener('abort', onWake, { once: true })
+    })
+
+    const recordOutcome = (exec: Readonly<ToolExecution>, result: Readonly<ToolExecutionResult>): void => {
+      const agent = exec.agent
+      if (agent === undefined) return
+      if (recordedExecutions.has(exec)) return
+      recordedExecutions.add(exec)
+      // BUG-853：caller abort 期间的 tool/result（含 AbortError 与未派发取消）不得计入连败，也不清零既有计数。
+      if (exec.signal.aborted && (!result.isError || isAbortToolError(result.error))) return
+      if (result.isError) {
+        const snap = failureStreak.recordFailure(agent, result.error)
+        if (snap.count === FAILURE_STREAK_WARN_AT && warnLoggedAt.get(agent) !== snap.count) {
+          warnLoggedAt.set(agent, snap.count)
+          ctx.logger.warn(`deep-research-guards: failure streak ${snap.count} (warn=${FAILURE_STREAK_WARN_AT}, block=${FAILURE_STREAK_BLOCK_AT}); next failures may open the circuit`)
+        }
+      } else {
+        failureStreak.recordSuccess(agent)
+        warnLoggedAt.delete(agent)
+      }
+    }
+
+    const isDisposed = (): boolean => disposed
+    const disposePreExecute = ctx.on('tools/pre-execute' as never, (async (
+      exec: Readonly<ToolExecution>,
+      next: () => Promise<PreToolDecision>,
+    ): Promise<PreToolDecision> => {
+      const agent = exec.agent
+      if (!isDisposed() && agent !== undefined && exec.parent === undefined) {
+        // BUG-854：并发批派发下，当 `已记失败 + 在飞根调用 >= 熔断阈值` 时等待在飞调用落地并立即结算计数，
+        // 避免同批第 9/10 个调用在 checkGuards 时读到滞后计数而绕过当步熔断（< 阈值全速并发，零串行化）。
+        while (!isDisposed() && !exec.signal.aborted) {
+          const inFlightCount = inFlightByAgent.get(agent)?.size ?? 0
+          if (inFlightCount === 0 || failureStreak.countOf(agent) + inFlightCount < FAILURE_STREAK_BLOCK_AT) break
+          await waitOneInFlight(agent, exec.signal)
+        }
+      }
+      return next()
+    }) as never)
+
     const disposeGuard = tools.guard((exec) => {
       const id = callerIdentity(ctx, exec)
       if (exec.agent !== undefined && failureStreak.countOf(exec.agent) >= FAILURE_STREAK_BLOCK_AT) {
@@ -344,7 +429,8 @@ export function apply(ctx: Context, deps: { io?: GuardDiskIo; workflowTimeoutMs?
             '[guard:method-editor-readonly] Method Editor 仅维护研究方法库，禁止写入任何 drt_<slug>/ 研究 bundle 文件。',
           )
         }
-        if (callerIsCritic(ctx, exec) && writeTargets.some(t => isCriticRestrictedTarget(t, cwd))) {
+        const isCritic = callerIsCritic(ctx, exec)
+        if (isCritic && writeTargets.some(t => isCriticRestrictedTarget(t, cwd))) {
           return denyGuard(
             ctx,
             'CRITIC_READONLY',
@@ -353,6 +439,22 @@ export function apply(ctx: Context, deps: { io?: GuardDiskIo; workflowTimeoutMs?
             id,
             '[guard:critic-readonly] Critic / claim-verdict 角色在 drt_<slug>/ 内仅允许写入 review.md 或 review/readiness.json（其余 bundle 工件、计划、证据与终稿均只读）。',
           )
+        }
+        const isTopLevelLead = id.preset === 'lead' && !id.isSubagent && !isCritic
+        for (const target of writeTargets) {
+          const violation = artifactOwnerRestriction(target, cwd, { isCritic, isTopLevelLead })
+          if (violation !== null) {
+            return denyGuard(
+              ctx,
+              'ARTIFACT_OWNER_FORBIDDEN',
+              'artifact-owner',
+              exec,
+              id,
+              violation.owner === 'critic'
+                ? `[guard:artifact-owner] ${violation.rel} 归属 owner: critic；非 critic 身份（preset=${id.preset ?? 'unknown'}, subagent=${String(id.isSubagent)}）禁止写入 critic 专属审查/就绪工件。`
+                : `[guard:artifact-owner] ${violation.rel} 归属 owner: lead（顶层主编）；非顶层 Lead 身份（preset=${id.preset ?? 'unknown'}, subagent=${String(id.isSubagent)}）禁止写入终稿与 verdict 工件。`,
+            )
+          }
         }
       }
       if (exec.name === 'present') {
@@ -378,16 +480,8 @@ export function apply(ctx: Context, deps: { io?: GuardDiskIo; workflowTimeoutMs?
         next: () => Promise<PostToolDecision>,
       ): Promise<PostToolDecision> => {
         const downstream = await next()
-        let failureSnapshot: ReturnType<typeof failureStreak.recordFailure> | null = null
-        if (result.isError) {
-          failureSnapshot = failureStreak.recordFailure(exec.agent, result.error)
-        } else {
-          failureStreak.recordSuccess(exec.agent)
-        }
+        recordOutcome(exec, result)
         if (result.isError || downstream.kind === 'block') {
-          if (failureSnapshot !== null && failureSnapshot.count === FAILURE_STREAK_WARN_AT) {
-            ctx.logger.warn(`deep-research-guards: failure streak ${failureSnapshot.count} (warn=${FAILURE_STREAK_WARN_AT}, block=${FAILURE_STREAK_BLOCK_AT}); next failures may open the circuit`)
-          }
           return downstream
         }
         if (exec.name !== 'write' && exec.name !== 'edit' && exec.name !== 'apply_patch') return downstream
@@ -412,7 +506,10 @@ export function apply(ctx: Context, deps: { io?: GuardDiskIo; workflowTimeoutMs?
           const source: unknown = Reflect.get(message, 'source')
           return typeof source === 'object' && source !== null && Reflect.get(source, 'kind') === 'user'
         })
-        if (humanSpoke) failureStreak.reset(agent)
+        if (humanSpoke) {
+          failureStreak.reset(agent)
+          warnLoggedAt.delete(agent)
+        }
       }
       return next()
     }) as never)
@@ -421,31 +518,68 @@ export function apply(ctx: Context, deps: { io?: GuardDiskIo; workflowTimeoutMs?
       exec: Readonly<ToolExecution> & { readonly name: string },
       next: () => Promise<ToolExecutionResult>,
     ) => {
-      if (exec.name !== 'workflow' || workflowTimeoutMs <= 0) return next()
-      const upstream = exec.signal
-      const timeoutSignal = AbortSignal.timeout(workflowTimeoutMs)
-      Reflect.set(exec, 'signal', AbortSignal.any([upstream, timeoutSignal]))
+      const agent = exec.agent
+      let agentSet: Set<object> | undefined
+      if (agent !== undefined && exec.parent === undefined) {
+        agentSet = inFlightByAgent.get(agent)
+        if (agentSet === undefined) {
+          agentSet = new Set()
+          inFlightByAgent.set(agent, agentSet)
+        }
+        agentSet.add(exec)
+      }
       try {
-        const result = await next()
-        if (timeoutSignal.aborted && !upstream.aborted) {
-          const message = `workflow timed out after ${workflowTimeoutMs}ms`
-          return {
-            content: [{ type: 'text', text: `Error: ${message}` }],
-            isError: true,
-            error: { message, info: { name: 'WorkflowTimeoutError', code: 'WORKFLOW_TIMEOUT' } },
+        let result: ToolExecutionResult
+        if (exec.name === 'workflow' && workflowTimeoutMs > 0) {
+          const upstream = exec.signal
+          const timeoutSignal = AbortSignal.timeout(workflowTimeoutMs)
+          Reflect.set(exec, 'signal', AbortSignal.any([upstream, timeoutSignal]))
+          try {
+            result = await next()
+            if (timeoutSignal.aborted && !upstream.aborted) {
+              const message = `workflow timed out after ${workflowTimeoutMs}ms`
+              result = {
+                content: [{ type: 'text', text: `Error: ${message}` }],
+                isError: true,
+                error: { message, info: { name: 'WorkflowTimeoutError', code: 'WORKFLOW_TIMEOUT' } },
+              }
+            }
+          } finally {
+            Reflect.set(exec, 'signal', upstream)
+          }
+        } else {
+          result = await next()
+        }
+        recordOutcome(exec, result)
+        return result
+      } catch (error: unknown) {
+        if (agent !== undefined && !recordedExecutions.has(exec)) {
+          recordedExecutions.add(exec)
+          if (!exec.signal.aborted && !isAbortToolError(error)) {
+            const snap = failureStreak.recordFailure(agent, error)
+            if (snap.count === FAILURE_STREAK_WARN_AT && warnLoggedAt.get(agent) !== snap.count) {
+              warnLoggedAt.set(agent, snap.count)
+              ctx.logger.warn(`deep-research-guards: failure streak ${snap.count} (warn=${FAILURE_STREAK_WARN_AT}, block=${FAILURE_STREAK_BLOCK_AT}); next failures may open the circuit`)
+            }
           }
         }
-        return result
+        throw error
       } finally {
-        Reflect.set(exec, 'signal', upstream)
+        if (agentSet !== undefined) {
+          agentSet.delete(exec)
+          notifyWaiters(agent)
+        }
       }
     }) as never)
 
     return () => {
+      disposed = true
+      for (const wake of [...allWaiters]) wake()
       if (typeof disposeExecute === 'function') disposeExecute()
       if (typeof disposePreStep === 'function') disposePreStep()
       if (typeof disposePost === 'function') disposePost()
       if (typeof disposeGuard === 'function') disposeGuard()
+      if (typeof disposePreExecute === 'function') disposePreExecute()
     }
   }, 'deep-research-guards: monotonic guards and post-execute remediation')
 }

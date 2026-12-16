@@ -22,6 +22,8 @@ import type { SessionRecord } from '../../../vendor/dsh/packages/session-query/s
 import type {} from '../../../vendor/dsh/packages/session/session-projection-cache/src/index.ts'
 import type {} from '../../../vendor/dsh/packages/session/session-title/src/index.ts'
 import { AttachmentId } from '../../../vendor/dsh/packages/attachment/attachment/src/index.ts'
+import { sessionListMetadataDefinition } from '../../../vendor/dsh/packages/session-query/session-query/src/list-metadata.ts'
+import { titleProjectionDefinition } from '../../../vendor/dsh/packages/session/session-title/src/index.ts'
 import { apply, inject } from '../../../packages/deep-research-pack/src/index.ts'
 import { toSessionEvents } from '../../../packages/deep-research-pack/src/host/dsh-seam.ts'
 import type { SessionEventLike, SessionHeaderLike } from '../../../packages/deep-research-pack/src/session-title-fallback.ts'
@@ -647,6 +649,133 @@ test('BUG-634 reconcileColdSessions：sessionController.rename 唤醒并广播 l
     await flushAsync()
     assert.equal(disposed634, 1, 'observeSession 租约必须释放')
     assert.deepEqual(emitted, [{ sessionId: 's-bug634', agentAvailable: true, kind: 'sequenced' }], `rename 后不得被 agentAvailable:false/cached 二次覆写: ${JSON.stringify(emitted)}`)
+  } finally {
+    await ctx.fiber.dispose()
+  }
+})
+
+// 负例留证 2026-12-16：BUG-813——把 reconcileColdSessions 里 acceptLowerFormatVersion 回落删掉且日志仍印 warmed → openCalls 包含 s-lower-fmt（红）；还原 → 绿。
+test('BUG-813：冷对账对低格式版本缓存走 acceptLowerFormatVersion 回落零 open 命中，且日志如实标 folded', async () => {
+  const ctx = new Context()
+  try {
+    const hLower = mockHeader({ id: 's-lower-fmt', createdAt: 1000, cwd: '/ws/proj', agentPreset: 'lead' })
+    const hMiss = mockHeader({ id: 's-miss-fmt', createdAt: 2000, cwd: '/ws/proj', agentPreset: 'lead' })
+    const openCalls: string[] = []
+    const infos: string[] = []
+    Object.assign(ctx, {
+      logger: {
+        info: (m: string) => infos.push(m),
+        warn: () => {},
+      },
+    })
+    ctx.provide('sessionQuery', stubAs<Context['sessionQuery']>({
+      listSessions: async () => [
+        { header: hLower, live: false, persisted: true, formatStatus: 'current' },
+        { header: hMiss, live: false, persisted: true, formatStatus: 'current' },
+      ],
+      observeSession: async id => stubAs<Awaited<ReturnType<Context['sessionQuery']['observeSession']>>>({
+        source: 'prepared',
+        header: id === hLower.id ? hLower : hMiss,
+        inheritedEventCount: SessionLogOffset(0),
+        data: stubAs<Awaited<ReturnType<Context['sessionQuery']['observeSession']>>['data']>({
+          readEvents: async () => toSessionEvents([
+            { type: 'user/message', seq: 0, data: { content: [{ type: 'text', text: '问题' }], source: { kind: 'user' } } },
+            { type: 'session/title', seq: 1, data: { title: '未命中补读标题' } },
+            { type: 'turn/start', seq: 2 },
+          ]),
+        }),
+        cursor: SessionSeq(2),
+        [Symbol.dispose]() {},
+      }),
+    }))
+    ctx.provide('sessionProjections', stubAs<Context['sessionProjections']>({
+      getProjectionsFromCache: (header, _keys, options) => {
+        if (header.id === hLower.id && options?.acceptLowerFormatVersion === true) {
+          return {
+            asOfSeq: SessionSeq(2),
+            meta: {},
+            values: { title: '低格式缓存标题', sessionListMetadata: { blank: false, lastPromptAt: 1001 } },
+          }
+        }
+        return undefined
+      },
+      getProjections: () => ({
+        asOfSeq: SessionSeq(2),
+        meta: {},
+        values: { title: '未命中补读标题', sessionListMetadata: { blank: false, lastPromptAt: 2001 } },
+      }),
+      register: async () => ({ stateOf: () => ({}), readerFor: () => () => ({}), dispose: async () => {} }),
+    }))
+    ctx.provide('sessionData', stubAs<Context['sessionData']>({
+      open: async (id) => {
+        openCalls.push(String(id))
+        return { header: id === hLower.id ? hLower : hMiss } as never
+      },
+    }))
+    ctx.provide('sessionController', stubAs<Context['sessionController']>({
+      rename: async ({ title }) => ({ title, seq: SessionSeq(3) }),
+    }))
+    await ctx.plugin({ inject: [...inject], apply }).await()
+    await flushAsync()
+    assert.deepEqual(openCalls, ['s-miss-fmt'], 'BUG-813：低格式版本缓存命中时不得重复 open（严格 miss 后回落宽松读）')
+    assert.ok(infos.some(line => /folded=1\b/.test(line) && !/warmed=/.test(line)), `BUG-813：冷对账日志应如实报告 folded=1（实际：${JSON.stringify(infos)}）`)
+  } finally {
+    await ctx.fiber.dispose()
+  }
+})
+
+// 负例留证 2026-12-16：BUG-814——把 coldSnapshotFromEvents 里 source.kind === 'user' 过滤去掉 →
+// emitted[0].updatedAt 被 time-context(9500) 抬高而非 4001（红）；还原 → 绿。
+test('BUG-814：coldSnapshotFromEvents 的 lastPromptAt 与官方 sessionListMetadata 一致（忽略非人类 user/message）', async () => {
+  const ctx = new Context()
+  try {
+    const hDrift = mockHeader({ id: 's-drift-814', createdAt: 4000, cwd: '/ws/proj', agentPreset: 'lead' })
+    const rawEvents = toSessionEvents([
+      { type: 'user/message', seq: 0, time: 4001, data: { content: [{ type: 'text', text: '人类问题' }], source: { kind: 'user' } } },
+      { type: 'session/title', seq: 1, time: 4002, data: { title: '真实标题' } },
+      { type: 'turn/start', seq: 2, time: 4003, data: { turn: 1 } },
+      { type: 'turn/end', seq: 3, time: 4004, data: { turn: 1, reason: { kind: 'completed' } } },
+      { type: 'user/message', seq: 4, time: 9000, data: { content: [{ type: 'text', text: 'hook 提醒' }], source: { kind: 'hook' } } },
+      { type: 'user/message', seq: 5, time: 9500, data: { content: [{ type: 'text', text: 'time-context' }], source: { kind: 'time-context' } } },
+    ])
+    // 官方 fold 作为黄金基准
+    let officialMeta: { readonly blank: boolean; readonly lastPromptAt: number | null } = sessionListMetadataDefinition.init()
+    let officialTitle: string | null = titleProjectionDefinition.init()
+    for (const ev of rawEvents) {
+      officialMeta = sessionListMetadataDefinition.apply(officialMeta, ev)
+      officialTitle = titleProjectionDefinition.apply(officialTitle, ev)
+    }
+    assert.equal(officialMeta.lastPromptAt, 4001)
+
+    const emitted: Array<{ sessionId: string; updatedAt: number; title: unknown }> = []
+    ctx.on('api-session/added', s => emitted.push({ sessionId: s.sessionId, updatedAt: s.updatedAt, title: s.projections?.values?.title }))
+    ctx.provide('sessionQuery', stubAs<Context['sessionQuery']>({
+      listSessions: async () => [{ header: hDrift, live: false, persisted: true, formatStatus: 'current' }],
+      observeSession: async () => stubAs<Awaited<ReturnType<Context['sessionQuery']['observeSession']>>>({
+        source: 'prepared',
+        header: hDrift,
+        inheritedEventCount: SessionLogOffset(0),
+        data: stubAs<Awaited<ReturnType<Context['sessionQuery']['observeSession']>>['data']>({
+          readEvents: async () => rawEvents,
+        }),
+        cursor: SessionSeq(5),
+        [Symbol.dispose]() {},
+      }),
+    }))
+    ctx.provide('sessionProjections', stubAs<Context['sessionProjections']>({
+      getProjectionsFromCache: () => undefined,
+      register: async () => ({ stateOf: () => ({}), readerFor: () => () => ({}), dispose: async () => {} }),
+    }))
+    ctx.provide('sessionData', stubAs<Context['sessionData']>({
+      open: async () => { throw new Error('SESSION_DATA_CORRUPT') },
+    }))
+    ctx.provide('sessionController', stubAs<Context['sessionController']>({
+      rename: async ({ title }) => ({ title, seq: SessionSeq(6) }),
+    }))
+    await ctx.plugin({ inject: [...inject], apply }).await()
+    await flushAsync()
+    assert.deepEqual(emitted, [{ sessionId: 's-drift-814', updatedAt: 4001, title: officialTitle }],
+      `BUG-814：fallback 冷摘要 updatedAt 必须对齐官方 lastPromptAt=${officialMeta.lastPromptAt}，不得被非人类 user/message 抬高`)
   } finally {
     await ctx.fiber.dispose()
   }

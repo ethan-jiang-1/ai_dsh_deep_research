@@ -63,6 +63,7 @@ setInterval(() => {}, 1000);
   put(join(archive, 'vendor/dsh/apps/cli/lib/bin.js'), `import { existsSync, writeFileSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
 if (process.argv.includes('--version')) { console.log('1.0.0'); process.exit(0); }
+if (process.argv.includes('--dump-config')) { console.log('{}'); process.exit(0); }
 const dir = process.env.CHANNEL_FIXTURE_DIR;
 const port = process.env.DSH_RUN_PORT;
 const registry = join(process.env.CHANNEL_FIXTURE_REGISTRY, port + '.json');

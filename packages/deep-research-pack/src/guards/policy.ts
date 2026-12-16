@@ -7,7 +7,7 @@
  *   - claim 表结构：decodeClaims（claims-verdicts.ts）
  *   - 终稿版本文法：finalPathOf / bundleDirOf / finalVersionOf / readableVersionOf（final-target.ts）
  */
-import { lstatSync, readlinkSync, realpathSync } from 'node:fs'
+import { lstatSync, readlinkSync, realpathSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, isAbsolute, dirname, join, posix, relative, resolve } from 'node:path'
 import { extractApplyPatchPaths } from '../lib/events/patch-targets.ts'
@@ -54,9 +54,28 @@ export function isDeepResearchGuardError(error: unknown): boolean {
   return Reflect.get(info, 'name') === 'DeepResearchGuardError'
 }
 
+const ABORT_ERROR_CODES = new Set(['ABORTED', 'TOOL_ABORTED_BEFORE_DISPATCH'])
+
+/**
+ * 识别 caller abort / 取消类结果（BUG-853）：
+ * 用户/父代理取消导致的 `AbortError` 或 `TOOL_ABORTED_BEFORE_DISPATCH` 不是工具执行失败，
+ * 绝不得计入连败计数；而 `WorkflowTimeoutError` 属于真实工具超时失败，仍照常计入。
+ */
+export function isAbortToolError(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null) return false
+  const name: unknown = Reflect.get(error, 'name')
+  const code: unknown = Reflect.get(error, 'code')
+  if (name === 'AbortError' || (typeof code === 'string' && ABORT_ERROR_CODES.has(code))) return true
+  const info: unknown = Reflect.get(error, 'info')
+  if (typeof info !== 'object' || info === null) return false
+  const infoName: unknown = Reflect.get(info, 'name')
+  const infoCode: unknown = Reflect.get(info, 'code')
+  return infoName === 'AbortError' || (typeof infoCode === 'string' && ABORT_ERROR_CODES.has(infoCode))
+}
+
 /**
  * 按 Agent（WeakMap）隔离的连续工具失败追踪器：成功/人类消息清零，warn=4/block=8。
- * 仅统计非 `DeepResearchGuardError` 失败；不持有 agent 的强引用。
+ * 仅统计真实工具失败；守卫自身拒绝与 caller abort 类取消（BUG-853）不计数。
  */
 export class ToolFailureStreakTracker {
   private readonly streaks = new WeakMap<object, number>()
@@ -72,10 +91,10 @@ export class ToolFailureStreakTracker {
     return this.streaks.get(agent) ?? 0
   }
 
-  /** 记录一次工具失败；guard 自身错误原样返回当前状态、不递增。 */
+  /** 记录一次工具失败；guard 自身错误与 caller abort 原样返回当前状态、不递增。 */
   recordFailure(agent: object | undefined, error: unknown): ToolFailureStreakSnapshot {
     if (agent === undefined) return this.snapshotOf(0)
-    if (isDeepResearchGuardError(error)) return this.snapshotOf(this.countOf(agent))
+    if (isDeepResearchGuardError(error) || isAbortToolError(error)) return this.snapshotOf(this.countOf(agent))
     const next = this.countOf(agent) + 1
     this.streaks.set(agent, next)
     return this.snapshotOf(next)
@@ -256,6 +275,7 @@ export function isCriticRole(input: {
 }
 
 const CRITIC_ALLOWED_BUNDLE_REL_RE = /^(?:review\.md|review\/readiness\.json)$/i
+const LEAD_OWNED_DELIVERY_REL_RE = /^(?:final\.md|final\/.+|review\/claims\.json|review\/verdicts[^/]*\.json)$/i
 const CRITIC_RESTRICTED_BARE_REL_RE = new RegExp(
   '^(?:question\\.md|protocol\\.json|delivered\\.json|plan\\.md|plan/.*|findings\\.md'
   + '|leads\\.md|topics\\.md|review/claims\\.json|final\\.md|final/.*|evidence/.*)$',
@@ -300,6 +320,35 @@ export function isCriticRestrictedTarget(pathStr: string, cwd?: string): boolean
   }
   if (matchedBundle) return false
   return CRITIC_RESTRICTED_BARE_REL_RE.test(norm)
+}
+
+/**
+ * 交付与审查关键工件的 owner 写护栏（BUG-855，对齐 content/manual.md §事实的 owner）：
+ * - `review.md` 与 `review/readiness.json` 仅 critic 身份可写；
+ * - `final.md`、`final/**`、`review/claims.json`、`review/verdicts*.json` 仅顶层 lead 可写；
+ * worker/wave/team-descendant 等非 owner 写入一律拒绝，保住 `present-prereq` 判据输入可信度。
+ */
+export function artifactOwnerRestriction(
+  pathStr: string,
+  cwd: string | undefined,
+  caller: { readonly isCritic: boolean; readonly isTopLevelLead: boolean },
+): { readonly owner: 'critic' | 'lead'; readonly rel: string } | null {
+  const norm = normalizeGuardPath(pathStr, cwd)
+  if (norm === null || isRepoScaffoldPath(norm, cwd)) return null
+  const candidates = [...resolvedGuardCandidates(norm, cwd), ...rawGuardCandidates(pathStr, cwd)]
+  for (const candidate of candidates) {
+    const inBundle = /(?:^|\/)(?:archive\/|_abandoned\/)?drt_[\w.-]+\/(.+)$/i.exec(candidate)
+    const rel = inBundle?.[1]
+    if (rel === undefined) continue
+    if (CRITIC_ALLOWED_BUNDLE_REL_RE.test(rel)) {
+      if (!caller.isCritic) return { owner: 'critic', rel }
+      continue
+    }
+    if (LEAD_OWNED_DELIVERY_REL_RE.test(rel)) {
+      if (!caller.isTopLevelLead) return { owner: 'lead', rel }
+    }
+  }
+  return null
 }
 
 const TEAM_LEAD_ONLY_TOOLS = new Set(['wait_agent'])
@@ -370,9 +419,19 @@ export function isMethodEditorRestrictedTarget(pathStr: string, cwd?: string): b
   return [...resolvedGuardCandidates(norm, cwd), ...rawGuardCandidates(pathStr, cwd)].some(candidate => DRT_BUNDLE_RE.test(candidate))
 }
 
+/** 检查目录在盘上是否真实存在（遵循符号链接）。 */
+export function isExistingDirectory(dirPath: string): boolean {
+  try {
+    return statSync(dirPath).isDirectory()
+  } catch {
+    return false
+  }
+}
+
 /**
  * 判别写入目标是否指向工作区根目录下的受控配置文件（如 `method-library.md` / `research-defaults.json`）。
  * 解析相对路径时优先按工具实际 `workingDir`（受 `working_directory cd` 影响）落到真实路径，
+ * 若 `workingDir` 目录已被删除且 `workspaceRoot` 存在则与 0.3.0 `ensure()` 对齐回退到 `workspaceRoot`（BUG-827）；
  * 再严格对照不可变工作区根 `workspaceRoot`（`session.header.cwd`）判定，防止 `cd drt_demo` 后
  * 用 `../<file>` 或绝对路径/symlink 绕过，也防止把 `drt_demo/<file>` 误判成工作区根（BUG-775）。
  */
@@ -384,12 +443,21 @@ export function isWorkspaceConfigTarget(
 ): boolean {
   const expected = fileName.toLowerCase()
   const resolveBase = typeof workingDir === 'string' && workingDir.trim() !== '' ? workingDir : workspaceRoot
-  const norm = normalizeGuardPath(pathStr, resolveBase)
-  if (norm === null || isRepoScaffoldPath(norm, workspaceRoot ?? resolveBase)) return false
+  const effectiveBase = (
+    typeof workspaceRoot === 'string' && workspaceRoot.trim() !== ''
+    && typeof workingDir === 'string' && workingDir.trim() !== ''
+    && workingDir !== workspaceRoot
+    && isExistingDirectory(workspaceRoot)
+    && !isExistingDirectory(workingDir)
+  )
+    ? workspaceRoot
+    : resolveBase
+  const norm = normalizeGuardPath(pathStr, effectiveBase)
+  if (norm === null || isRepoScaffoldPath(norm, workspaceRoot ?? effectiveBase)) return false
   if (typeof workspaceRoot !== 'string' || workspaceRoot.trim() === '') {
     return !isAbsolute(norm) && norm.toLowerCase() === expected
   }
-  const absoluteRaw = guardAbsoluteRaw(pathStr, resolveBase ?? workspaceRoot)
+  const absoluteRaw = guardAbsoluteRaw(pathStr, effectiveBase ?? workspaceRoot)
   if (absoluteRaw === null) return false
   const targetAbs = resolvePhysicalAbsolute(absoluteRaw)
   const targetLexical = posix.normalize(absoluteRaw.replaceAll('\\', '/')).replace(/\/+$/, '')
