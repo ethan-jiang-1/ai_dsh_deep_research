@@ -10,6 +10,7 @@
 
 ## 最近归档
 
+- 2026-12-17：[启动与运行正常路径零审批 UX 铁律](../_archived/settled_issues/2026-12-17-approval-free-normal-path-ux.md)（Task — 正常启动/运行不触发 DSH 审批弹窗；权限面与升级守卫保留、极端例外明示、模型可见面与源码契约扫描；去向 implemented — [Note](../../notes/implemented/process/2026-12-17-approval-free-normal-path-ux.md)）
 - 2026-12-15：[vendor/dsh 升 0.3.0-rc.2 — deep-research-pack 迁移适配](../_archived/settled_issues/2026-12-15-dsh-030-vendor-pin-migration.md)（Task — 宿主预检/冷投影读面/凭据-auth 面/客户端 `/client` 与 React 19/设置与组合/快照重录；去向 implemented — [0.3.0 升 pin Note](../../notes/implemented/process/2026-12-15-vendor-pin-bump-030rc2.md)）
 - 2026-12-15：[V7 驾驶舱交互架构、统一方法 Top-3 推荐与状态容错收口](../_archived/settled_issues/2026-12-15-v7-final-ux-architecture-closure.md)（Feature — 方法与档案三分页签、协议未锁弹窗与快照隔离、6 字段方法 Meta/Top-3、M1–M13 断续容错与 `client-vocab` 禁词门禁；去向 implemented — [V7 Note](../../notes/implemented/feature/2026-12-15-v7-final-ux-architecture-closure.md)）
 - 2026-12-13：[运行态极简定制闭环（Goal A）](../_archived/settled_issues/2026-12-13-runtime-customization-closure.md)（Feature — 同轮 `≤6` 行回读 + `method.kind=library`、Lead 独占安全窄写库工具 + 抗 `cd` 漂移 R1 守卫、`method-library.md` 读错显性告警与内置起步只改差异；去向 implemented — [Goal A Note](../../notes/implemented/feature/2026-12-13-runtime-customization-closure.md)）

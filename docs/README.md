@@ -35,7 +35,7 @@
 
 ## 文档地图
 
-最大深度 2 层，零数字前缀；完整 ADR 理由与否决正本住 [notes/](../notes/AGENTS.md)（`.rgignore` 屏蔽 `notes/archived/`）。
+最大深度 2 层，零数字前缀；ADR 理由与否决正本住 [notes/](../notes/AGENTS.md)（`.rgignore` 屏蔽 `notes/archived/`）。
 
 ### 1. 顶层锚点（`docs/`）
 
@@ -43,7 +43,7 @@
 |---|---|
 | [AGENTS.md](./AGENTS.md) | 文档标准：3 分区、写作规则、字节预算与 slop 清单 |
 | [architecture.md](./architecture.md) | 总架构：repo 形态、`harness(bundle)`、组合面与工具面 |
-| [testing.md](./testing.md) | 验证宪法：L0–L4、退出语义、判据形状与三环四账五关 |
+| [testing.md](./testing.md) | 验证宪法：L0–L4、判据形状与三环四账五关 |
 | [policy.md](./policy.md) | 治理合同：DSH 纪律分工、意图载体总图、三面合同 |
 
 ### 2. 系统与领域契约（`contracts/`）
@@ -51,21 +51,22 @@
 | 文档 | 职责 |
 |---|---|
 | [presets.md](./contracts/presets.md) | `presets/` 与 `content/` 按寿命分家、四槽三层 |
-| [client-ui.md](./contracts/client-ui.md) | 驾驶舱架构、白名单、数据通道与红线 |
+| [client-ui.md](./contracts/client-ui.md) | 驾驶舱架构、数据通道与红线 |
 | [data-model.md](./contracts/data-model.md) | Agent Loop 驱动链、四类状态、恢复与交付 |
 | [release.md](./contracts/release.md) | 版本唯一源、tag、handoff 锚与发布序 |
-| [roles.md](./contracts/roles.md) | 四研究角色 + Method Editor + workers（`research-worker`/`research-wave`） |
-| [methodology-mapping.md](./contracts/methodology-mapping.md) | codex harness → DSH 映射与取舍账（L3） |
+| [roles.md](./contracts/roles.md) | 四研究角色 + Method Editor + 2 workers |
+| [methodology-mapping.md](./contracts/methodology-mapping.md) | codex → DSH 映射与取舍账（L3） |
 | [run-forms.md](./contracts/run-forms.md) | M1–M3 形态、六轴 owner 与首屏工作区 |
 | [git-boundary.md](./contracts/git-boundary.md) | Git 入库三问、根目录准入、tracked 生成物与跨环境 |
-| [runtime-layout.md](./contracts/runtime-layout.md) | `runtime/` 四桶契约、写入隔离与清理边界 |
+| [runtime-layout.md](./contracts/runtime-layout.md) | `runtime/` 四桶契约与清理边界 |
 | [code-discipline.md](./contracts/code-discipline.md) | 全仓代码语言宪法、双速 Lint/JSCPD、闭集例外与停血守卫 |
+| [approval-ux.md](./contracts/approval-ux.md) | 启动/运行正常路径零审批 UX 与极端例外 |
 
 ### 3. 操作手册（`guides/`）
 
 | 文档 | 职责 |
 |---|---|
-| [bootstrap.md](./guides/bootstrap.md) | fresh-clone 准备、双 home、vendor 构建与端口 |
+| [bootstrap.md](./guides/bootstrap.md) | fresh-clone 准备、双 home 与 vendor 构建 |
 | [dev-loop.md](./guides/dev-loop.md) | 反馈双门、六步闭环、门禁分层、任务路由与命令 |
 | [run-ops.md](./guides/run-ops.md) | 任务矩阵、run-driver、HITL、恢复与排障 |
 | [plugin-authoring.md](./guides/plugin-authoring.md) | DSH 词汇、S0–S3 阶梯、证据阶梯与影响面 |

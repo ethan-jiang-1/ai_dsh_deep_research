@@ -107,6 +107,7 @@
 [permission-surface.spec.ts](../../tests/pack/contract/permission-surface.spec.ts) +
 [guards-effect.spec.ts](../../tests/pack/guards/guards-effect.spec.ts)（⑥）；
 决策依据 = [permission-surface-and-sandbox-escalation Note](../../notes/implemented/bug-fix/2026-12-01-permission-surface-and-sandbox-escalation.md)。
+面向用户的审批 UX 不变量（正常启动/运行零弹窗；极端例外明示）= [approval-ux.md](./approval-ux.md)。
 
 ### 8.6 运行态压缩、离散锚点与硬边界
 

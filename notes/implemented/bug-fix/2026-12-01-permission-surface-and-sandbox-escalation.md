@@ -24,9 +24,10 @@ Status: implemented
 ## Decision
 
 1. **产品自己声明权限表**（`cordis.patch.yml` 新增 `permission` replace 行）：只保留
-   `read-only` 与 `workspace-write`（两者 `approval: ask`），`defaultPreset: workspace-write`；
-   不提供 `danger-full-access`。部署方仍可显式用 `DSH_PERMISSION_MODE=danger-full-access` 越权，
-   那是显式选择，不属产品默认面。
+   `workspace-write`（`approval: ask`），`defaultPreset: workspace-write`；不提供
+   `danger-full-access`。`read-only` 后续由 BUG-687 移出产品权限表（现行合同 =
+   [presets.md §8.5](../../../docs/contracts/presets.md)）。部署方仍可显式用
+   `DSH_PERMISSION_MODE=danger-full-access` 越权，那是显式选择，不属产品默认面。
 2. **模型侧硬边界**（`src/guards/`）：新增 `validateSandboxEscalationGuard`，`ctx.tools.guard`
    在最先执行的判据位拦下任何带 `sandbox_permissions` 的 `write` / `edit` / `bash` / `pwsh` 调用，
    返回 `[guard:no-sandbox-escalation]` 与可执行修法（写回工作区；被拒就如实报告）。

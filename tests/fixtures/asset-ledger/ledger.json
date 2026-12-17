@@ -2243,6 +2243,16 @@
       "sunset": "随被测模块删除"
     },
     {
+      "path": "tests/pack/contract/approval-ux.spec.ts",
+      "domain": "pack",
+      "lane": "spec",
+      "class": "unit-pure",
+      "cost": "fast-inproc",
+      "uniqueClaim": "approval-ux.spec.ts — 审批 UX 产品面守卫（keyless，纯 fs 扫描）。",
+      "oracleType": "canonical",
+      "sunset": "随被测模块删除"
+    },
+    {
       "path": "tests/pack/contract/content-coverage.spec.ts",
       "domain": "pack",
       "lane": "spec",
