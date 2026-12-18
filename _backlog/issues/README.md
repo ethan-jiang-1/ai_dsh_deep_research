@@ -4,7 +4,7 @@
 
 ## 活跃清单
 
-（暂无活跃卡）
+- [2026-12-18 vendor/dsh 升 0.3.0-rc.4 — deep-research-pack 迁移适配](2026-12-18-dsh-030rc4-vendor-pin-migration.md)（Task — CUA 默认开启的 opt-out、pack/组合/tsconfig 适配与全档证据；去向 implemented — 计划毕业 Note）
 
 已结卡见 [_archived/settled_issues](../_archived/settled_issues/README.md)。
 
