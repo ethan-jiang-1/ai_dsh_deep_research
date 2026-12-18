@@ -58,7 +58,7 @@ Do not run it on an existing profile: it replaces dependencies and the user patc
 installs the current local tarball into that profile (npm/Plugins are staged); the full
 install/upgrade/uninstall sequence is owned by the installation manual.
 
-**3. How to install (current).** 0.4.19 is delivered as a local tarball; the npm/Plugins page path is
+**3. How to install (current).** 0.4.20 is delivered as a local tarball; the npm/Plugins page path is
 **staged** (no npm publication yet). Install the tarball into the profile:
 
 ```sh
@@ -73,7 +73,7 @@ On profiles where `ui-plugin-manager` remains enabled (such as Desktop interop m
 **market entry** becomes available after npm publication. This package is developed and verified against the Web surface.
 
 **4. CLI installation (package-name form, post-publish; also Web automation or offline).**
-`dsh plugin --profile` forwards to pnpm. For 0.4.19 the current install is the local tarball in
+`dsh plugin --profile` forwards to pnpm. For 0.4.20 the current install is the local tarball in
 step 3; the package-name form below applies after npm publication and to Web automation/offline.
 npm/source `dsh` refuses the `desktop` profile; the
 Desktop application's own carrier can manage it, but third-party instructions should stay on
@@ -136,11 +136,11 @@ left-sidebar live badges (Host `researchRun` projection), header pill, intent-fi
 - **Credentials** come from DSH (Models page, credentials service, environment, or
   `$DSH_HOME/.credentials.yaml`); the package never bundles one. Search uses `DEEPSEEK_API_KEY`;
   the fetch fallback resolves the same ref and reports `fallback unavailable` when missing.
-- **Host-level rows this bundle also touches**: it disables the base developer/engineering UI surfaces `ui-trajectory`, `ui-sidebar-terminal`, `ui-schedule`, `entry-customization`, `ui-plugin-manager`, `ui-sidebar`, `ui-agent-preset`, `ui-brand-official`, `ui-goal`, `ui-settings-web-search`, `ui-permission`, `ui-skill`, `skill-office`, `ui-plan`, `ui-cordis`, `ui-jobs`, `ui-workflow-run`, `session-log-download`, `command-feedback`, `ui-message-feedback`, `ui-open-in-app`, `ui-settings-shell`, `ui-settings-agent-loop`, `ui-settings-subagent`, `ui-shortcuts`, and `ui-settings-session-log` (replacing the sidebar with a thin research shell, removing the multi-preset picker for single-entry Lead and the official pixel-whale canvas for Orca branding, keeping host `shortcuts` and `office-kit` preview active while hiding global Office skills, and keeping Settings consumer-focused on General + Models), explicitly keeps `fs-observation-policy` enabled (`disabled: false`) for multi-agent concurrent write safety, sets `ui-chat` to compact transcript/performance display (`transcriptView: compact`, `performanceUsage: compact`), defaults the profile locale to `zh` (`locale`), makes `lead` the registry default preset (`agent-preset-registry`), adds `MALFORMED_RESPONSE` to `llm-deepseek`'s bounded retry, points `web` search/fetch at `deepseek-search-api` / `deepseek-fallback-fetch`, keeps `session-query-sqlite` on `:memory:` with first-search activation, and narrows `permission` exclusively to `workspace-write` as the default preset (both `danger-full-access` and `read-only` are removed, preventing both unapproved host-wide writes and accidental read-only paralysis via `/permission`) — all profile-wide, not scoped to this package's sessions.
+- **Host-level rows this bundle also touches**: it disables the base developer/engineering UI surfaces `ui-trajectory`, `ui-sidebar-terminal`, `ui-schedule`, `entry-customization`, `ui-plugin-manager`, `ui-sidebar`, `ui-agent-preset`, `ui-brand-official`, `ui-goal`, `ui-settings-web-search`, `ui-permission`, `ui-skill`, `skill-office`, `ui-plan`, `ui-cordis`, `ui-jobs`, `ui-workflow-run`, `session-log-download`, `command-feedback`, `ui-message-feedback`, `ui-open-in-app`, `ui-settings-shell`, `ui-settings-agent-loop`, `ui-settings-subagent`, `ui-shortcuts`, and `ui-settings-session-log` (replacing the sidebar with a thin research shell, removing the multi-preset picker for single-entry Lead and the official pixel-whale canvas for Orca branding, keeping host `shortcuts` and `office-kit` preview active while hiding global Office skills, and keeping Settings consumer-focused on General + Models), explicitly keeps `fs-observation-policy` enabled (`disabled: false`) for multi-agent concurrent write safety, sets `ui-chat` to compact transcript/performance display (`transcriptView: compact`, `performanceUsage: compact`), defaults the profile locale to `zh` (`locale`), makes `lead` the registry default preset (`agent-preset-registry`), adds `MALFORMED_RESPONSE` to `llm-deepseek`'s bounded retry, points `web` search/fetch at `deepseek-search-api` / `deepseek-fallback-fetch`, keeps `session-query-sqlite` on `:memory:` with first-search activation, and narrows `permission` exclusively to `workspace-write` as the default preset (both `danger-full-access` and `read-only` are removed, preventing both unapproved host-wide writes and accidental read-only paralysis via `/permission`), and pins Computer Use off with `ui-cua.enabled: false` (0.3.0-rc.4 enables it by default on macOS/Windows, which would expose CUA tools and the `computer-use` skill to every research role) — all profile-wide, not scoped to this package's sessions.
 
 ### Upgrade and rollback
 
-For 0.4.19, update by installing the new tarball (the same command as step 3, pointing at the
+For 0.4.20, update by installing the new tarball (the same command as step 3, pointing at the
 new file); after npm publication the Plugins page Update or the package-name form also work.
 Then **restart the profile** when bundle membership changes.
 Configuration-only edits can hot-reload when HMR is enabled. DSH has no command-level rollback:
@@ -162,8 +162,8 @@ them gone. The full per-fact table is [Data](#data).
 
 | Item | Value |
 |---|---|
-| `engines.dsh` | `>=0.3.0-rc.2 <0.4.0-0` (host authority; DSH 0.3.0 baseline) |
-| Tested baseline | `0.3.0-rc.2` (development pin, data plane + native named subagent Agent Teams + client cockpit + install shape). |
+| `engines.dsh` | `>=0.3.0-rc.4 <0.4.0-0` (host authority; DSH 0.3.0 baseline) |
+| Tested baseline | `0.3.0-rc.4` (development pin, data plane + native named subagent Agent Teams + client cockpit + install shape). |
 | Node | `^24.22.3 \|\| >=26.13.1` |
 | Surface | Web; Desktop is interoperability only; headless/SDK/ACP are not supported by this package |
 

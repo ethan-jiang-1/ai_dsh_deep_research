@@ -7,11 +7,11 @@
 
 ## 对话流 · 研究语义卡（web_search 卡标题，状态符不钉）
 
-检索：DSH harness · DeepSeek Harness DSH agent · DSH harness githu
+检索：DSH harness · DeepSeek Harness · DSH harness deep research a
+检索：DeepSeek Harness github repository README deepseek-ai · site
 
 ## 研究状态页签 · 人性化活动行（icon + 文本）
 
-🔍 检索：DSH harness · DeepSeek Harness DSH agent
-💬 探针完成
-
-我用「DSH harness」「DeepSeek Harness DSH agent」「
+🔍 检索：DSH harness · DeepSeek Harness · DSH har
+🔍 检索：DeepSeek Harness github repository READM
+💬 我在首轮用 3 个 query 进行了检索，查询词是 DSH harness、DeepSeek Ha

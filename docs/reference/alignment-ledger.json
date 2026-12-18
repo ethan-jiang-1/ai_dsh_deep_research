@@ -1,5 +1,5 @@
 {
-  "_note": "对齐台账（机读正本）：vendor/dsh（钉 @ 3c8592f5417a5cb74e52832ac656260f3a3b58ee（0.3.0-rc.2 轮））的 development-harness 源面逐项结论。门禁 align-ledger 强制三件事：① 每条 source 在 vendor/dsh 里真实存在（换 pin 后文件移位/删除即红——这就是重审触发器）；② verdict=adopted/adapted 的每处 landing 在仓内真实存在；③ verdict=na 必须给 reason。人读视图 = docs/reference/discipline-matrix.md 源 1–9。 覆盖规则：结构面逐条登记——vendor 每个 AGENTS.md（不含 snapshots/session 夹具与 node_modules 第三方依赖文件——fresh clone 的 submodule 无依赖树，登记它 = 机器态依赖）、每个开发技能 SKILL.md、顶层 docs/*.md 与 docs/cookbook/*.md（非 .zh.md 副本）、以及根文件（package.json/.editorconfig/.gitattributes/lefthook.yml/vendor/README.md/snapshots/AGENTS.md/.github/AGENTS.md/packages/README.md/scripts/run-gates.ts/scripts/doc-budgets.manifest.json）；双语 .zh.md 副本按类登记（不携带独立约定，配对机制见 docs/i18n/README.md 一条）。门禁 align-ledger 强制该覆盖（缺登记即红）。 landing 粒度 = 该约定的本仓载体（可为类级：例如各 cookbook 篇 → docs/guides/plugin-authoring.md + docs/AGENTS.md；技能形式约定 → .agents/skills/ + dev-skill-format 门禁）。",
+  "_note": "对齐台账（机读正本）：vendor/dsh（钉 @ 22a53e17f6b4c38096bfa655da76c46f2f9887b3（0.3.0-rc.4 轮））的 development-harness 源面逐项结论。门禁 align-ledger 强制三件事：① 每条 source 在 vendor/dsh 里真实存在（换 pin 后文件移位/删除即红——这就是重审触发器）；② verdict=adopted/adapted 的每处 landing 在仓内真实存在；③ verdict=na 必须给 reason。人读视图 = docs/reference/discipline-matrix.md 源 1–9。 覆盖规则：结构面逐条登记——vendor 每个 AGENTS.md（不含 snapshots/session 夹具与 node_modules 第三方依赖文件——fresh clone 的 submodule 无依赖树，登记它 = 机器态依赖）、每个开发技能 SKILL.md、顶层 docs/*.md 与 docs/cookbook/*.md（非 .zh.md 副本）、以及根文件（package.json/.editorconfig/.gitattributes/lefthook.yml/vendor/README.md/snapshots/AGENTS.md/.github/AGENTS.md/packages/README.md/scripts/run-gates.ts/scripts/doc-budgets.manifest.json）；双语 .zh.md 副本按类登记（不携带独立约定，配对机制见 docs/i18n/README.md 一条）。门禁 align-ledger 强制该覆盖（缺登记即红）。 landing 粒度 = 该约定的本仓载体（可为类级：例如各 cookbook 篇 → docs/guides/plugin-authoring.md + docs/AGENTS.md；技能形式约定 → .agents/skills/ + dev-skill-format 门禁）。",
   "_ownsTruncation": "ownsTruncated: true 标记 = 该条 owns 在早期建账时被硬截断在 139–140 字符，末尾常是半截词（如 \"thr\"、\"linkin\"）；完整原文仓内不存在第二份，无法补回。需要该约定的当前措辞时**读 vendor/dsh/<source> 原文**，不要把 owns 字符串当完整依据。（2026-10-19 处置：不放宽字段长度——放宽只保今后，救不回已丢的；改存引用锚点。裁决见 notes/implemented/process/2026-10-19-discipline-map-semantic-drift.md。）",
   "_evidence": "逐条原始行（810 条）在 runtime/smoke-workspace/inventory/{root-packaging,subtree-agents,dev-skills,docs-standards,packages-evidence}.json（gitignored 运行区，可重跑 workflow vendor-inventory-to-files 复现）",
   "sources": [
@@ -1330,10 +1330,33 @@
     },
     {
       "source": "docs/upgrade-guide/v0.3.0-rc.2",
-      "owns": "上游 0.3.0-rc.2 升级指南（clean 时移除旧 CUA 构建产物）",
+      "owns": "上游 0.3.0-rc.2 升级指南目录（原 cua-native-cleanup + 后增 chat-tools / computer-use-skill / cua-default-enabled）",
       "verdict": "na",
       "reason": "本仓零 CUA 依赖与构建产物",
       "reReviewOn": "本仓引入 CUA 构建/打包面时重估"
+    },
+    {
+      "source": "docs/upgrade-guide/v0.3.0-rc.2/cua-default-enabled",
+      "owns": "上游 0.3.0-rc.2 升级指南：CUA 默认开启（ui-cua.enabled 默认 true，macOS/Windows 加载工具与窗口预览）",
+      "verdict": "adapted",
+      "landing": [
+        "packages/deep-research-pack/cordis.patch.yml",
+        "tests/vendor/bundle-composition.vendor.spec.ts"
+      ]
+    },
+    {
+      "source": "docs/upgrade-guide/v0.3.0-rc.2/computer-use-skill",
+      "owns": "上游 0.3.0-rc.2 升级指南：Computer Use 内置 computer-use skill 默认开启（offerSkill）",
+      "verdict": "na",
+      "reason": "本仓未启用 CUA：cordis.patch.yml 的 ui-cua.enabled:false 使 native provider 不运行，故不注册该 skill",
+      "reReviewOn": "本仓启用 ui-cua 或 CUA provider 时重估"
+    },
+    {
+      "source": "docs/upgrade-guide/v0.3.0-rc.2/chat-tools",
+      "owns": "上游 0.3.0-rc.2 升级指南：内置 chat preset 工具收窄为 web_search/web_fetch 并省略工作目录上下文",
+      "verdict": "na",
+      "reason": "本仓不消费也不替换内置 chat preset；自持 5 preset/2 worker，registry default 是 lead，ui-agent-preset 已禁",
+      "reReviewOn": "本仓启用内置 chat preset 或向它注入工具/上下文时重估"
     },
     {
       "source": ".agents/skills/dsh-public-content-check/SKILL.md",

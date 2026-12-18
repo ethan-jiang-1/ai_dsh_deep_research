@@ -271,7 +271,7 @@
       "path": "./vendor/dsh/packages/experimental/timeline/tsconfig.host.json"
     },
     {
-      "path": "./vendor/dsh/packages/computer-use/cua-animations"
+      "path": "./vendor/dsh/packages/computer-use/cua-animations/tsconfig.host.json"
     },
     {
       "path": "./vendor/dsh/packages/computer-use/cua-macos"

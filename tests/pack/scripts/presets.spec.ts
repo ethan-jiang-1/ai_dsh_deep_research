@@ -207,15 +207,15 @@ test('清单只带 DSH 读的 dsh.* 键：bundle 与 client，无自造兼容矩
     'dsh.* 只允许 DSH 消费的 bundle 与 client；版本合同只在 engines.dsh')
 })
 
-test('engines.dsh 覆盖已测基线（0.3.0-rc.2 至 0.3.0 在范围内；0.2.x 与 0.4.0 不在）', () => {
+test('engines.dsh 覆盖已测基线（0.3.0-rc.4 至 0.3.0 在范围内；0.2.x 与 0.4.0 不在）', () => {
   const pkg = readPackPackageJson()
   const engineRange = pkg.engines?.dsh ?? ''
-  assert.match(engineRange, /^>=0\.3\.0-rc\.2 <0\.4\.0-0$/,
-    'engines.dsh 必须钉在 0.3.0-rc.2 至 0.3.0 版本带上')
-  for (const baseline of ['0.3.0-rc.2', '0.3.0-rc.3', '0.3.0']) {
+  assert.match(engineRange, /^>=0\.3\.0-rc\.4 <0\.4\.0-0$/,
+    'engines.dsh 必须钉在 0.3.0-rc.4 至 0.3.0 版本带上')
+  for (const baseline of ['0.3.0-rc.4', '0.3.0']) {
     assert.ok(satisfiesVersion(baseline, engineRange), `已测基线 ${baseline} 不在 engines.dsh 范围内`)
   }
-  for (const out of ['0.2.2-rc.5', '0.2.2', '0.2.3', '0.3.0-rc.1', '0.4.0']) {
+  for (const out of ['0.2.2-rc.5', '0.2.2', '0.2.3', '0.3.0-rc.1', '0.3.0-rc.2', '0.3.0-rc.3', '0.4.0']) {
     assert.equal(satisfiesVersion(out, engineRange), false, `未支持版本 ${out} 不得被声明支持`)
   }
 })

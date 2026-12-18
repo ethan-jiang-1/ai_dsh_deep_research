@@ -1,7 +1,7 @@
 # DSH 纪律全量矩阵（逐源三态表）
 
 > 层：参考查表。治理摘要、载体分工与维护面合同住 [policy.md](../policy.md)；本表是 [AGENTS.md](../../AGENTS.md) §纪律的**全量三态明细**（首轮清点实录 = [dsh-discipline Note](../../notes/archived/process/2026-09-24-dsh-discipline.md)）。
-> 每行三态：**照搬**（原样继承，带本仓落点）/ **带证据适配**（语义保留、载体改造，带证据）/ **不适用**（带可判定重估触发——受 `discipline-na-trigger` 与 `discipline-state-vocab` 门禁把守）。源头 = `vendor/dsh` submodule（tag `dsh-v0.3.0-rc.2`，只读铁律）。
+> 每行三态：**照搬**（原样继承，带本仓落点）/ **带证据适配**（语义保留、载体改造，带证据）/ **不适用**（带可判定重估触发——受 `discipline-na-trigger` 与 `discipline-state-vocab` 门禁把守）。源头 = `vendor/dsh` submodule（tag `dsh-v0.3.0-rc.4`，只读铁律）。
 
 ## 源目录（按需查询入口）
 

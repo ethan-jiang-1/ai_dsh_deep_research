@@ -59,6 +59,9 @@
   disabled: true
 - id: skill-office
   disabled: true
+- id: ui-cua
+  config:
+    enabled: false
 - id: fs-observation-policy
   disabled: false
 - id: ui-chat

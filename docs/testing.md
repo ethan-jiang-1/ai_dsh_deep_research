@@ -242,7 +242,7 @@
 
 ### 2.8 DSH 0.3.0 原生开发、观测与测试「五件套」
 
-在既有 v2/v3 防线之上，紧贴 `dsh-v0.3.0-rc.2` 新增原生能力补齐五类不涨慢冒烟的工程件（决定与取舍见 [DSH 0.2.2 五件套 Note](../notes/implemented/testing/2026-12-07-dsh-022-dev-tooling-adoption.md)，测试运行器已由 Vitest 4 收口接管）：
+在既有 v2/v3 防线之上，紧贴 `dsh-v0.3.0-rc.4` 新增原生能力补齐五类不涨慢冒烟的工程件（决定与取舍见 [DSH 0.2.2 五件套 Note](../notes/implemented/testing/2026-12-07-dsh-022-dev-tooling-adoption.md)，测试运行器已由 Vitest 4 收口接管）：
 
 1. **现场观测三连**：`tools/channel/run-driver.ts up --inspector`（默认关）按需挂载 `@deepseek-ai/dsh-experimental-inspector` / `session-inspector` / `client-ui-stats`；`probes/analyze/live-incident.ts` 自动采集脱敏 `$DSH_HOME/logs/startup-*.log`；`probes/analyze/run-trajectory.ts --markdown` 复用 `@deepseek-ai/dsh-session-log-export` 的 `formatSessionMarkdown`。
 2. **浏览器静默绊线与抗脆韧性**：`checks/lib/harness/browser-tripwire.ts` + `playwright.ts` 为全部 Chromium 冒烟挂接四重 `console.warn` 绊线（`web boot: warning` / `connection lost` / `gap repair` / `discontinuous`，含 reload 窗口豁免）与 `pinBrowserClock`；`checks/smoke/client-load-resilience.support.ts` 引入上游 `window-drag/regions.ts` 的 `isDraggableAt` 拖拽区神谕与 `page.routeWebSocket` 断连恢复校验；`checks/lib/shared/env.ts` 统一清洗大小写 `*_PROXY` 环境变量。

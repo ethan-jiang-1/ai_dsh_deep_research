@@ -6,8 +6,8 @@
   "sessionFormat": 4,
   "mcp": false,
   "lastRewrite": {
-    "why": "notes/implemented/process/2026-12-15-vendor-pin-bump-030rc2.md",
-    "at": "2026-12-15T17:03:37.116Z"
+    "why": "notes/implemented/process/2026-12-18-vendor-pin-bump-030rc4.md",
+    "at": "2026-12-18T16:35:38.301Z"
   },
   "roleFace": [
     "lead",
@@ -26,12 +26,12 @@
         "tools": "tool-schemas.expected.json"
       },
       "source": {
-        "codeAnchor": "bf0a3432224443dfbe58277aac2fa6ed2d6b68bb",
-        "vendor": "3c8592f5417a5cb74e52832ac656260f3a3b58ee",
-        "recordedAt": "2026-12-15T16:09:13Z",
+        "codeAnchor": "18a69e19788422fed8b4158f393f1c240b05288f",
+        "vendor": "22a53e17f6b4c38096bfa655da76c46f2f9887b3",
+        "recordedAt": "2026-12-18T16:18:42Z",
         "recording": "live",
         "locale": "zh-CN",
-        "note": "2026-12-15 DSH 0.3.0-rc.2 re-record: multi-section system prompt, system-reminder time-context, skill-catalog isolation (excludedSkills official-plugins/personalized-pages), 0.3.0 tool schema/order."
+        "note": "2026-12-19 DSH 0.3.0-rc.4 re-record: CUA pinned off (ui-cua.enabled:false), so no model-visible drift; replay A/B verified at rc.4."
       }
     },
     {
@@ -45,12 +45,12 @@
       "renderExpected": "ui.expected.md",
       "workspaceFinal": true,
       "source": {
-        "codeAnchor": "bf0a3432224443dfbe58277aac2fa6ed2d6b68bb",
-        "vendor": "3c8592f5417a5cb74e52832ac656260f3a3b58ee",
-        "recordedAt": "2026-12-15T16:15:09Z",
+        "codeAnchor": "18a69e19788422fed8b4158f393f1c240b05288f",
+        "vendor": "22a53e17f6b4c38096bfa655da76c46f2f9887b3",
+        "recordedAt": "2026-12-18T16:21:20Z",
         "recording": "live",
         "locale": "zh-CN",
-        "note": "2026-12-15 DSH 0.3.0-rc.2 re-record: multi-section system prompt, system-reminder time-context, skill-catalog isolation (excludedSkills official-plugins/personalized-pages), 0.3.0 tool schema/order."
+        "note": "2026-12-19 DSH 0.3.0-rc.4 re-record: CUA pinned off (ui-cua.enabled:false), so no model-visible drift; replay A/B verified at rc.4."
       }
     },
     {
@@ -62,12 +62,12 @@
         "tools": "analyst/tool-schemas.expected.json"
       },
       "source": {
-        "codeAnchor": "bf0a3432224443dfbe58277aac2fa6ed2d6b68bb",
-        "vendor": "3c8592f5417a5cb74e52832ac656260f3a3b58ee",
-        "recordedAt": "2026-12-15T16:06:44Z",
+        "codeAnchor": "18a69e19788422fed8b4158f393f1c240b05288f",
+        "vendor": "22a53e17f6b4c38096bfa655da76c46f2f9887b3",
+        "recordedAt": "2026-12-18T16:22:52Z",
         "recording": "live",
         "locale": "zh-CN",
-        "note": "2026-12-15 DSH 0.3.0-rc.2 re-record: multi-section system prompt, system-reminder time-context, skill-catalog isolation (excludedSkills official-plugins/personalized-pages), 0.3.0 tool schema/order."
+        "note": "2026-12-19 DSH 0.3.0-rc.4 re-record: CUA pinned off (ui-cua.enabled:false), so no model-visible drift; replay A/B verified at rc.4."
       }
     },
     {
@@ -79,12 +79,12 @@
         "tools": "critic/tool-schemas.expected.json"
       },
       "source": {
-        "codeAnchor": "bf0a3432224443dfbe58277aac2fa6ed2d6b68bb",
-        "vendor": "3c8592f5417a5cb74e52832ac656260f3a3b58ee",
-        "recordedAt": "2026-12-15T16:10:59Z",
+        "codeAnchor": "18a69e19788422fed8b4158f393f1c240b05288f",
+        "vendor": "22a53e17f6b4c38096bfa655da76c46f2f9887b3",
+        "recordedAt": "2026-12-18T16:24:50Z",
         "recording": "live",
         "locale": "zh-CN",
-        "note": "2026-12-15 DSH 0.3.0-rc.2 re-record: multi-section system prompt, system-reminder time-context, skill-catalog isolation (excludedSkills official-plugins/personalized-pages), 0.3.0 tool schema/order."
+        "note": "2026-12-19 DSH 0.3.0-rc.4 re-record: CUA pinned off (ui-cua.enabled:false), so no model-visible drift; replay A/B verified at rc.4."
       }
     },
     {
@@ -96,12 +96,12 @@
         "tools": "method-editor/tool-schemas.expected.json"
       },
       "source": {
-        "codeAnchor": "bf0a3432224443dfbe58277aac2fa6ed2d6b68bb",
-        "vendor": "3c8592f5417a5cb74e52832ac656260f3a3b58ee",
-        "recordedAt": "2026-12-15T16:13:11Z",
+        "codeAnchor": "18a69e19788422fed8b4158f393f1c240b05288f",
+        "vendor": "22a53e17f6b4c38096bfa655da76c46f2f9887b3",
+        "recordedAt": "2026-12-18T16:26:58Z",
         "recording": "live",
         "locale": "zh-CN",
-        "note": "2026-12-15 DSH 0.3.0-rc.2 re-record: multi-section system prompt, system-reminder time-context, skill-catalog isolation (excludedSkills official-plugins/personalized-pages), 0.3.0 tool schema/order."
+        "note": "2026-12-19 DSH 0.3.0-rc.4 re-record: CUA pinned off (ui-cua.enabled:false), so no model-visible drift; replay A/B verified at rc.4."
       }
     }
   ]

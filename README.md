@@ -15,7 +15,7 @@
 
 ## 5 分钟装好
 
-需要：已装好的 DSH（`dsh --version` 能打印版本，且落在 `>=0.3.0-rc.2 <0.4.0-0` 范围）、Node `^24.22.3 || >=26.13.1`、`pnpm`。DSH 0.3.0 已原生内置 Agent Teams，只需安装单包即可开箱即用。安装与首启不调用模型；跑研究才需要凭据（DeepSeek API key，或在 Web 界面里登录）。
+需要：已装好的 DSH（`dsh --version` 能打印版本，且落在 `>=0.3.0-rc.4 <0.4.0-0` 范围）、Node `^24.22.3 || >=26.13.1`、`pnpm`。DSH 0.3.0 已原生内置 Agent Teams，只需安装单包即可开箱即用。安装与首启不调用模型；跑研究才需要凭据（DeepSeek API key，或在 Web 界面里登录）。
 
 ```sh
 # 1) 只做一次：建一个专用配置（DSH 里叫 profile——一份独立的插件配置，不动你现有的 DSH；已经有能用的 deep-research 配置就跳过，第一次装就照做）
@@ -23,13 +23,13 @@
 dsh --profile deep-research --from-default-profile web --dump-default-config
 
 # 2) 装插件（单包即可，DSH 0.3.0 原生内置 Agent Teams）
-dsh plugin --profile deep-research add file:/path/to/dsh-deep-research-pack-0.4.19.tgz
+dsh plugin --profile deep-research add file:/path/to/dsh-deep-research-pack-0.4.20.tgz
 
 # 3) 启动
 dsh --profile deep-research
 ```
 
-第 1 步只建配置，不装包。把 `/path/to/dsh-deep-research-pack-0.4.19.tgz` 换成你下载的安装包（发布页或交付目录里的 tgz，与手册同目录；源码 clone 无 tgz 时按下方源码交付路径生成）。npm / Plugins 页装包是发布后路径（当前 staged）；本地安装用上面的 tarball。
+第 1 步只建配置，不装包。把 `/path/to/dsh-deep-research-pack-0.4.20.tgz` 换成你下载的安装包（发布页或交付目录里的 tgz，与手册同目录；源码 clone 无 tgz 时按下方源码交付路径生成）。npm / Plugins 页装包是发布后路径（当前 staged）；本地安装用上面的 tarball。
 
 > 从源码交付（手里没有现成 tgz 时）：`git clone --recurse-submodules` → `pnpm install` →
 > `bash tools/build/vendor-build.sh` → `node tools/release/export-dist.ts`，再按手册装 `_dist/` 新生成的 tgz；

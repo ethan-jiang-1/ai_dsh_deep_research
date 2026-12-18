@@ -184,7 +184,7 @@ status——材料的状态就是题的状态。
 
 | 研究题 | 一句话 |
 |---|---|
-| [vendor/dsh 升 0.3.0-rc.4：安全升级路径研究](dsh-vendor-030rc4-upgrade/README.md) | 只读比对 rc.2→rc.4：唯一确定适配是关闭默认开启的 CUA；其余为钉值/版本范围/文档/tsconfig 的机械更新 |
+| （暂无活跃研究题） | — |
 
 最近归档 = [DSH 0.3.0 升 pin 迁移适配](../_archived/research/dsh-vendor-030-migration/README.md)（2026-12-15，Issue 卡已结）；更早 2026-12-15：[V7 方法与档案](../_archived/research/preference-entry-and-hub/README.md)；2026-12-14：[单代理 Harness 双系统借调研](../_archived/research/single-agent-harness-borrowing/README.md)。
 

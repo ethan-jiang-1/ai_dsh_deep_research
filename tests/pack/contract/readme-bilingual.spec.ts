@@ -49,7 +49,7 @@ test('双语 README 都带当前版本，且不残留旧版本号', () => {
     const withoutDsh = text
       .replaceAll(dshRange, '')
       .replace(/DSH 0\.3\.0/g, '')
-      .replace(/0\.3\.0-rc\.2/g, '')
+      .replace(/0\.3\.0-rc\.4/g, '')
     assert.doesNotMatch(withoutDsh, /\b0\.3\.0\b/, `${name} 仍含旧版本 0.3.0`)
   }
 })

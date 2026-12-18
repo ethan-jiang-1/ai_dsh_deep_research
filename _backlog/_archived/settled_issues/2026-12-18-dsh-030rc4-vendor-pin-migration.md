@@ -1,16 +1,16 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-18
 ---
 
 # 推敲：vendor/dsh 升 0.3.0-rc.4 — deep-research-pack 迁移适配
 
-> 立卡：2026-12-18 ｜ 状态：待落地 ｜ 类型：Task ｜ 结论倾向：现在做 ｜ 可关闭：否
-> 去向：implemented — `notes/implemented/process/2026-12-18-vendor-pin-bump-030rc4.md`
+> 立卡：2026-12-18 ｜ 状态：已结 ｜ 类型：Task ｜ 结论倾向：现在做 ｜ 可关闭：是
+> 去向：implemented — [2026-12-18-vendor-pin-bump-030rc4.md](../../../notes/implemented/process/2026-12-18-vendor-pin-bump-030rc4.md)（交付同变更落毕业 Note 并归档本卡）
 > 研究：[dsh-vendor-030rc4-upgrade](../research/dsh-vendor-030rc4-upgrade/README.md)
 
 **问题与期望结果：** `vendor/dsh` 从 `0.3.0-rc.2` 升到 `0.3.0-rc.4`（官方 tag，用户 2026-12-18 显性授权；
-`0.3.0-rc.4`（短 sha `22a53e17f6`））。期望本包在 rc.4 上仍能安装、挂载，
+短 sha `22a53e17f6`）。期望本包在 rc.4 上仍能安装、挂载，
 CUA 不因新默认值进入研究角色的模型面，全档证据与毕业 Note 落齐。
 
 **当前情况（详见研究正文）：**
@@ -36,15 +36,15 @@ CUA 不因新默认值进入研究角色的模型面，全档证据与毕业 Not
 
 **未决问题：** 无阻塞项。
 
-**下一步：** 按本卡「方案与取舍 + 验收标准」实施；完成写毕业 Note、归档本卡与研究题；最终 commit + tag + push。
+**下一步：** 已按本卡方案实施并交付（见毕业 Note）；本卡与研究题已归档。
 
 ## 已知与未决
 
-- **历史 ADR 与否决边界核对：** 合同页 = [docs/contracts/release.md](../../docs/contracts/release.md)、
-  [docs/contracts/client-ui.md](../../docs/contracts/client-ui.md)、[docs/reference/discipline-matrix.md](../../docs/reference/discipline-matrix.md)
-  （§重审触发路径）、[docs/reference/alignment-ledger.json](../../docs/reference/alignment-ledger.json)；
+- **历史 ADR 与否决边界核对：** 合同页 = [docs/contracts/release.md](../../../docs/contracts/release.md)、
+  [docs/contracts/client-ui.md](../../../docs/contracts/client-ui.md)、[docs/reference/discipline-matrix.md](../../../docs/reference/discipline-matrix.md)
+  （§重审触发路径）、[docs/reference/alignment-ledger.json](../../../docs/reference/alignment-ledger.json)；
   `notes/rejected/` 无与升 pin 冲突的否决（唯一相关条目是 browser-use 采纳，无关）；上一轮
-  [2026-12-15 升 pin Note](../../notes/implemented/process/2026-12-15-vendor-pin-bump-030rc2.md) 是历史流程与理由，
+  [2026-12-15 升 pin Note](../../../notes/implemented/process/2026-12-15-vendor-pin-bump-030rc2.md) 是历史流程与理由，
   本轮新 Note 接替其「现行」身份；研究见 [dsh-vendor-030rc4-upgrade](../research/dsh-vendor-030rc4-upgrade/README.md)。
 
 ## 方案与取舍

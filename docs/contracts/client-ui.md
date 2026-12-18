@@ -191,7 +191,7 @@
 - **失败态与空态严格分流**：新增观察面读取路径必须沿用 `ArtifactState` 五态，严禁 `catch` 后落回空态；终稿版本账（`final/vN`）≠ 交付凭证（`present`）；`task_id` 空白的 plan 节点固定显式报「状态未知」。
 - **右栏会话绑定与范围**：会话须建在研究工作区才有渐进面；vendor 切会话后右栏偶发滞留上一会话需收起重开；`present` 见证仅覆盖最近 journal 窗口；G6 跨会话串联归 vendor UI（历史链 = [cockpit-flow-face](../../notes/archived/feature/2026-09-28-cockpit-flow-face.md)）。
 - **归档指针说明**：队员动态折叠区首验记录见 [member-activity-first-validation](../../notes/archived/architecture/2026-10-11-member-activity-first-validation.md)。
-- **版本兼容**：`engines.dsh` = `>=0.3.0-rc.2 <0.4.0-0`（已测基线 `0.3.0-rc.2`）。
+- **版本兼容**：`engines.dsh` = `>=0.3.0-rc.4 <0.4.0-0`（已测基线 `0.3.0-rc.4`）。
 
 ## 7. 演进链（指针，不是设计合同）
 

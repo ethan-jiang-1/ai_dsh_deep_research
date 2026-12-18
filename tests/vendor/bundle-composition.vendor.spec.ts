@@ -135,6 +135,7 @@ function composeLayers(): { tree: EntryOptions[]; skipped: string[] } {
   const layers = [
     ['vendor/dsh/packages/bundle/base/cordis.patch.yml'],
     ['vendor/dsh/packages/bundle/web-app/cordis.patch.yml'],
+    ['vendor/dsh/packages/bundle/web-app/cua.patch.yml'],
     patchList.map(rel => `packages/deep-research-pack/${rel.replace(/^\.\//, '')}`),
   ]
 
@@ -193,6 +194,13 @@ test('② 出厂面契约（含 BUG-690）：该藏的出厂入口 disabled，�
   const fsObsRow = row('fs-observation-policy')
   assert.ok(fsObsRow !== undefined, 'fs-observation-policy 行必须在组合树里')
   assert.equal(fsObsRow.disabled, false, '0.2.2 须在 cordis.patch.yml 显式启用 fs-observation-policy（disabled: false）')
+  // 0.3.0-rc.4 的 CUA 默认开启（ui-cua.enabled 默认 true）必须被 pack 钉回旧行为；不同时它不是 `disabled`（保留插件/设置面）。
+  const cuaRow = row('ui-cua')
+  assert.ok(cuaRow !== undefined, 'ui-cua 行必须由 web-app cua.patch.yml 提供（composeLayers 需含 cua.patch.yml）')
+  if (process.platform === 'darwin' || process.platform === 'win32') {
+    assert.notEqual(cuaRow.disabled, true, 'ui-cua 不得 disabled——应走 enabled:false 保留插件与设置面')
+  }
+  assert.equal(cuaRow.config?.enabled, false, 'ui-cua 必须显式 enabled:false——rc.4 默认 true 会漏 CUA 工具/技能进研究 preset')
   const leadPreset = row('preset-lead')
   assert.ok(leadPreset !== undefined && leadPreset.disabled !== true, 'Host preset-lead 必须保持启用')
   const leadRaw = readFileSync(join(PACK, 'presets', 'lead.patch.yml'), 'utf8')

@@ -35,6 +35,9 @@
       "path": "./vendor/dsh/packages/computer-use/app-cast/tsconfig.client.json"
     },
     {
+      "path": "./vendor/dsh/packages/computer-use/cua-animations/tsconfig.client.json"
+    },
+    {
       "path": "./vendor/dsh/packages/client/ui-action-cards"
     },
     {

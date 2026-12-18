@@ -109,6 +109,13 @@
 - id: skill-office
   disabled: true
 
+# 0.3.0-rc.4（rc.3 起）：ui-cua 在 macOS/Windows 默认 enabled: true，会把 cua_run_code / CUA prompt 段 /
+# computer-use 技能穿透进全部研究 preset（本包不用 CUA）。按官方 upgrade guide 钉回旧行为；
+# 用 enabled:false（不是 disabled:true）以保留插件与设置面。
+- id: ui-cua
+  config:
+    enabled: false
+
 # 0.2.2 base 默认关闭 fs-observation-policy；深研是多代理并发写同一 drt_<slug>/ bundle，
 # 显式保持启用以守住「先读后写 / 过时版本拦截」防盲写覆盖护栏。
 - id: fs-observation-policy

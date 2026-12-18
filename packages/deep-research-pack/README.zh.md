@@ -55,7 +55,7 @@ dsh --profile deep-research --from-default-profile web --dump-default-config
 
 不要在已存在的 profile 上执行它：它会替换依赖与用户 patch。下一步把当前本地 tarball 装进该 profile。
 
-**3. 怎么装（当前）。** 0.4.19 以本地 tarball 交付；npm/Plugins 页路径为 **staged**（尚未发布 npm）。
+**3. 怎么装（当前）。** 0.4.20 以本地 tarball 交付；npm/Plugins 页路径为 **staged**（尚未发布 npm）。
 把 tarball 装进 profile：
 
 ```sh
@@ -69,7 +69,7 @@ dsh plugin --profile deep-research add file:/path/to/dsh-deep-research-pack-<ver
 owner = 安装手册；本节只是包级摘要。
 
 **4. CLI 安装（包名形式，发布后；也用于 Web 自动化或离线）。** `dsh plugin --profile` 转发给 pnpm；
-0.4.19 当前安装走第 3 步的本地 tarball，下面的包名形式在 npm 发布后以及 Web 自动化/离线时使用。
+0.4.20 当前安装走第 3 步的本地 tarball，下面的包名形式在 npm 发布后以及 Web 自动化/离线时使用。
 npm/源码版 `dsh` 拒绝 `desktop` profile；Desktop 应用自有的载体可以管理它，但第三方说明应
 停留在显式的非 `desktop` profile 上：
 
@@ -132,11 +132,11 @@ dsh --profile deep-research --no-open --port 0
 - **凭据**来自 DSH：Models 页、凭据服务、环境变量，或 `$DSH_HOME/.credentials.yaml`。本包从不打包
   或转发 key。搜索使用 `DEEPSEEK_API_KEY`；抓取回退解析同一个 ref，缺失时报告
   `fallback unavailable`。
-- **本 bundle 还会动到的 host 级行**：关闭 base 侧开发与工程 UI 面 `ui-trajectory`、`ui-sidebar-terminal`、`ui-schedule`、`entry-customization`、`ui-plugin-manager`、`ui-sidebar`、`ui-agent-preset`、`ui-brand-official`、`ui-goal`、`ui-settings-web-search`、`ui-permission`、`ui-skill`、`skill-office`、`ui-plan`、`ui-cordis`、`ui-jobs`、`ui-workflow-run`、`session-log-download`、`command-feedback`、`ui-message-feedback`、`ui-open-in-app`、`ui-settings-shell`、`ui-settings-agent-loop`、`ui-settings-subagent`、`ui-shortcuts` 与 `ui-settings-session-log`（以极薄研究侧栏壳替代通用侧栏、单入口 Lead 零预设选择器、关闭官方鲸鱼画布保 Orca 品牌纯净、隐藏全局 Office 技能但保留右栏 `office-kit` 预览与底层快捷键服务 `shortcuts`、设置页收敛为通用 + 模型），显式保持 `fs-observation-policy` 开启（`disabled: false`）以保护多智能体并发写盘安全，把 `ui-chat` 设为紧凑会话与性能展示（`transcriptView: compact`、`performanceUsage: compact`）、把 profile 缺省语言钉到 `zh`（`locale`）、把 `lead` 设为预设默认（`agent-preset-registry`）、给 `llm-deepseek` 的有界重试并入 `MALFORMED_RESPONSE`、把 `web` 的搜索/抓取钉到 `deepseek-search-api` / `deepseek-fallback-fetch`，让 `session-query-sqlite` 走 `:memory:` + 首次搜索开索引，并把 `permission` 收窄为仅保留 `workspace-write` 单档、缺省 `workspace-write`（同时移除 `danger-full-access` 与 `read-only`——既无一键免审批宿主全权，也防止经 `/permission` 误切只读瘫痪写盘）；这些对**整个 profile** 生效，不只本包的会话。
+- **本 bundle 还会动到的 host 级行**：关闭 base 侧开发与工程 UI 面 `ui-trajectory`、`ui-sidebar-terminal`、`ui-schedule`、`entry-customization`、`ui-plugin-manager`、`ui-sidebar`、`ui-agent-preset`、`ui-brand-official`、`ui-goal`、`ui-settings-web-search`、`ui-permission`、`ui-skill`、`skill-office`、`ui-plan`、`ui-cordis`、`ui-jobs`、`ui-workflow-run`、`session-log-download`、`command-feedback`、`ui-message-feedback`、`ui-open-in-app`、`ui-settings-shell`、`ui-settings-agent-loop`、`ui-settings-subagent`、`ui-shortcuts` 与 `ui-settings-session-log`（以极薄研究侧栏壳替代通用侧栏、单入口 Lead 零预设选择器、关闭官方鲸鱼画布保 Orca 品牌纯净、隐藏全局 Office 技能但保留右栏 `office-kit` 预览与底层快捷键服务 `shortcuts`、设置页收敛为通用 + 模型），显式保持 `fs-observation-policy` 开启（`disabled: false`）以保护多智能体并发写盘安全，把 `ui-chat` 设为紧凑会话与性能展示（`transcriptView: compact`、`performanceUsage: compact`）、把 profile 缺省语言钉到 `zh`（`locale`）、把 `lead` 设为预设默认（`agent-preset-registry`）、给 `llm-deepseek` 的有界重试并入 `MALFORMED_RESPONSE`、把 `web` 的搜索/抓取钉到 `deepseek-search-api` / `deepseek-fallback-fetch`，让 `session-query-sqlite` 走 `:memory:` + 首次搜索开索引，并把 `permission` 收窄为仅保留 `workspace-write` 单档、缺省 `workspace-write`（同时移除 `danger-full-access` 与 `read-only`——既无一键免审批宿主全权，也防止经 `/permission` 误切只读瘫痪写盘），并以 `ui-cua.enabled: false` 钉住 Computer Use 关闭（0.3.0-rc.4 在 macOS/Windows 默认开启它，会把 CUA 工具与 `computer-use` 技能暴露给每个研究角色）；这些对**整个 profile** 生效，不只本包的会话。
 
 ### 升级与回退
 
-0.4.19 升级用新版本的 tarball 重走第 3 步；npm 发布后也可用 Plugins 页更新或包名形式。
+0.4.20 升级用新版本的 tarball 重走第 3 步；npm 发布后也可用 Plugins 页更新或包名形式。
 然后在组合包成员关系变化时**重启该 profile**。仅配置的修改在启用 HMR
 时可以热重载。DSH 没有命令级回退：回退就是重装旧的确切版本，且旧包必须满足正在运行的 DSH 的
 `engines.dsh`。工作区数据不会回退。
@@ -155,8 +155,8 @@ dsh plugin --profile deep-research remove dsh-deep-research-pack
 
 | 项 | 值 |
 |---|---|
-| `engines.dsh` | `>=0.3.0-rc.2 <0.4.0-0`（host 权威；DSH 0.3.0 基线） |
-| 已测基线 | `0.3.0-rc.2`（开发 pin，数据面 + 原生具名 subagent Agent Teams + 客户端驾驶舱 + 安装形状）。 |
+| `engines.dsh` | `>=0.3.0-rc.4 <0.4.0-0`（host 权威；DSH 0.3.0 基线） |
+| 已测基线 | `0.3.0-rc.4`（开发 pin，数据面 + 原生具名 subagent Agent Teams + 客户端驾驶舱 + 安装形状）。 |
 | Node | `^24.22.3 \|\| >=26.13.1` |
 | Surface | Web；Desktop 仅互操作；headless/SDK/ACP 不受本包支持 |
 

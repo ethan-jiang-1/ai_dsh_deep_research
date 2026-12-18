@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url'
 import { satisfiesVersion } from '../../../packages/deep-research-pack/src/lib/shared/version-range.ts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
-const RANGE = '>=0.3.0-rc.2 <0.4.0-0'
+const RANGE = '>=0.3.0-rc.4 <0.4.0-0'
 
 test('真实 pack engines.dsh 与 vendor/dsh 当前版本互相匹配且范围边界清晰', () => {
   const packPkgRaw: unknown = JSON.parse(readFileSync(join(ROOT, 'packages', 'deep-research-pack', 'package.json'), 'utf8'))
@@ -30,11 +30,11 @@ test('真实 pack engines.dsh 与 vendor/dsh 当前版本互相匹配且范围�
   )
 })
 
-test('范围：0.3.0-rc.2 至 0.3.0 稳定版放行；0.2.x 与 0.4.0+ 拒绝', () => {
-  for (const v of ['0.3.0-rc.2', '0.3.0-rc.3', '0.3.0']) {
+test('范围：0.3.0-rc.4 至 0.3.0 稳定版放行；0.3.0-rc.1~3、0.2.x 与 0.4.0+ 拒绝', () => {
+  for (const v of ['0.3.0-rc.4', '0.3.0']) {
     assert.equal(satisfiesVersion(v, RANGE), true, `${v} 应放行`)
   }
-  for (const v of ['0.2.2-rc.5', '0.2.2', '0.2.3', '0.3.0-rc.1', '0.4.0-rc.1', '0.4.0', '1.0.0']) {
+  for (const v of ['0.2.2-rc.5', '0.2.2', '0.2.3', '0.3.0-rc.1', '0.3.0-rc.2', '0.3.0-rc.3', '0.4.0-rc.1', '0.4.0', '1.0.0']) {
     assert.equal(satisfiesVersion(v, RANGE), false, `${v} 应拒绝`)
   }
 })

@@ -18,17 +18,17 @@ interface PackManifest {
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const pkg = JSON.parse(readFileSync(join(ROOT, 'packages', 'deep-research-pack', 'package.json'), 'utf8')) as PackManifest
 
-test('宿主兼容：engines.dsh 范围内的 0.3.0-rc.2 至 0.3.0 放行', () => {
-  for (const version of ['0.3.0-rc.2', '0.3.0-rc.3', '0.3.0']) {
+test('宿主兼容：engines.dsh 范围内的 0.3.0-rc.4 至 0.3.0 放行', () => {
+  for (const version of ['0.3.0-rc.4', '0.3.0']) {
     assert.equal(evaluatePluginCompatibility(pkg, {}, version), undefined, `${version} 应被范围放行`)
   }
 })
 
 test('宿主兼容：范围外版本被拒绝，且要求里点名 engines.dsh', () => {
-  for (const version of ['0.2.2-rc.5', '0.2.2', '0.2.3', '0.3.0-rc.1', '0.4.0', '0.4.0-rc.1']) {
+  for (const version of ['0.2.2-rc.5', '0.2.2', '0.2.3', '0.3.0-rc.1', '0.3.0-rc.2', '0.3.0-rc.3', '0.4.0', '0.4.0-rc.1']) {
     const denied = evaluatePluginCompatibility(pkg, {}, version)
     assert.ok(denied, `${version} 应被拒绝——engines.dsh 范围没有生效`)
-    assert.deepEqual(denied.requirements, { 'engines.dsh': '>=0.3.0-rc.2 <0.4.0-0' })
+    assert.deepEqual(denied.requirements, { 'engines.dsh': '>=0.3.0-rc.4 <0.4.0-0' })
     assert.equal(denied.exempted, false)
     assert.equal(denied.name, pkg.name)
     assert.equal(denied.version, pkg.version)

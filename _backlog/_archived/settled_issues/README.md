@@ -6,6 +6,7 @@
 
 | 卡 | 结论与去向 | 日期 |
 |---|---|---|
+| [2026-12-18-dsh-030rc4-vendor-pin-migration](2026-12-18-dsh-030rc4-vendor-pin-migration.md) | vendor/dsh 升 0.3.0-rc.4：CUA 默认开启 opt-out、pin/版本范围/tsconfig 适配、快照真模型重录：[Note](../../../notes/implemented/process/2026-12-18-vendor-pin-bump-030rc4.md) | 2026-12-19 |
 | [2026-12-17-approval-free-normal-path-ux](2026-12-17-approval-free-normal-path-ux.md) | 启动/运行正常路径零审批 UX 铁律（权限面与升级守卫保留、极端例外明示、模型可见面与源码扫描）：[Note](../../../notes/implemented/process/2026-12-17-approval-free-normal-path-ux.md) | 2026-12-17 |
 | [2026-12-15-dsh-030-vendor-pin-migration](2026-12-15-dsh-030-vendor-pin-migration.md) | vendor/dsh 升 0.3.0-rc.2 的迁移与实跑证据（引擎/冷投影/凭据 auth/客户端 React 19/设置组合/快照真模型重录）：[Note](../../../notes/implemented/process/2026-12-15-vendor-pin-bump-030rc2.md) | 2026-12-15 |
 | [2026-12-15-v7-final-ux-architecture-closure](2026-12-15-v7-final-ux-architecture-closure.md) | V7 驾驶舱 UX、统一 6 字段方法 Meta/Top-3 推荐、协议提交快照隔离与 M1–M13 状态容错收口：[Note](../../../notes/implemented/feature/2026-12-15-v7-final-ux-architecture-closure.md) | 2026-12-15 |

@@ -32,7 +32,7 @@ overrides:
   '@deepseek-ai/cordis': 'link:vendor/dsh/vendor/cordis'
   '@deepseek-ai/cosmokit': 'link:vendor/dsh/vendor/cosmokit'
   '@deepseek-ai/schemastery': 'link:vendor/dsh/vendor/schemastery'
-  # 双层安装对齐：与 vendor/dsh 0.3.0-rc.2 自锁版本对齐（pi-ai 1.9.0 / vitest 4.1.11）；
+  # 双层安装对齐：与 vendor/dsh 0.3.0-rc.4 自锁版本对齐（pi-ai 1.9.0 / vitest 4.1.11）；
   # 根治（单层安装）另立触发；改这里必须同 diff 跑 vendor-build + pnpm test。
   '@earendil-works/pi-ai': '1.9.0'
   'vitest': '4.1.11'

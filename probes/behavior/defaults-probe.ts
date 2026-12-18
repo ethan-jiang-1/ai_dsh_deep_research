@@ -17,6 +17,8 @@
 // 前置：source tools/env.sh（DSH_HOME + 凭据）；pack 已构建。
 // 用法：source tools/env.sh && node probes/behavior/defaults-probe.ts [--port 3124] [--keep]
 // verdict：exit 0=全绿 / 1=断言红 / 2=前置缺席（未跑 ≠ 通过）。
+/* jscpd:ignore-start */
+// 两个行为探针共享同一段 harness helper import 样板，非逻辑克隆。
 import { requireCredentials, requireDevHome, withModelKey } from '../../checks/lib/shared/env.ts'
 import { authenticate, bootWeb, makeRpc } from '../../checks/lib/shared/web-harness.ts'
 import { readSessionTextOf } from '../../checks/lib/shared/session-log.ts'
@@ -25,6 +27,7 @@ import { cleanupBootedProbe, prepareProbePort } from '../../checks/lib/harness/p
 import { createE2ESandbox } from '../../checks/lib/harness/e2e-sandbox.ts'
 import { evaluateWorkspaceCollateral, runCollateralEvaluatorSelfCheck, snapshotDirectoryHashes } from '../../checks/lib/probes/collateral-check.ts'
 import { digestEvalParts, finalizeProbeRunSummary, parseProbeRunOptions, resolvePackGitSha, runMultiTrialProbe } from '../../checks/lib/probes/probe-runs.ts'
+/* jscpd:ignore-end */
 import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
