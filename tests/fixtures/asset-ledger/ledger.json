@@ -1513,6 +1513,16 @@
       "sunset": "随被测模块删除"
     },
     {
+      "path": "tests/cockpit/client/session-stream-store-terminal-matrix.spec.ts",
+      "domain": "cockpit",
+      "lane": "spec",
+      "class": "unit-pure",
+      "cost": "fast-inproc",
+      "uniqueClaim": "session-stream-store-terminal-matrix.spec.ts — 2026-12-20 classics 复盘 C4 的异步终态矩阵。",
+      "oracleType": "structured",
+      "sunset": "随被测模块删除"
+    },
+    {
       "path": "tests/cockpit/client/session-stream-store.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
@@ -3233,6 +3243,26 @@
       "sunset": "随被测模块删除"
     },
     {
+      "path": "tests/run/gates/prevention-negative-corpus.spec.ts",
+      "domain": "run",
+      "lane": "spec",
+      "class": "unit-pure",
+      "cost": "fast-inproc",
+      "uniqueClaim": "prevention-negative-corpus.spec.ts — 一批“合法形状、恶意语义”的 judge 输入样本。",
+      "oracleType": "canonical",
+      "sunset": "随被测模块删除"
+    },
+    {
+      "path": "tests/run/gates/prevention-parsegap-parity.spec.ts",
+      "domain": "run",
+      "lane": "spec",
+      "class": "unit-pure",
+      "cost": "fast-inproc",
+      "uniqueClaim": "prevention-parsegap-parity.spec.ts — 判据同源差分表（2026-12-20 classics 复盘 C2）。",
+      "oracleType": "canonical",
+      "sunset": "随被测模块删除"
+    },
+    {
       "path": "tests/run/gates/protocol-core.spec.ts",
       "domain": "run",
       "lane": "spec",
@@ -3939,6 +3969,16 @@
       "class": "vendor-compat",
       "cost": "fast-inproc",
       "uniqueClaim": "preset-switch.vendor.spec.ts — DSH 原生 AgentPreset 切换/隔离真源差分（Issue 3 / A1）。",
+      "oracleType": "canonical",
+      "sunset": "随 vendor 换 pin 重校"
+    },
+    {
+      "path": "tests/vendor/prevention-seam-parity.vendor.spec.ts",
+      "domain": "vendor",
+      "lane": "vendor",
+      "class": "vendor-compat",
+      "cost": "fast-inproc",
+      "uniqueClaim": "prevention-seam-parity.vendor.spec.ts — 2026-12-20 classics 复盘 C5：vendor 接缝双向差分。",
       "oracleType": "canonical",
       "sunset": "随 vendor 换 pin 重校"
     },

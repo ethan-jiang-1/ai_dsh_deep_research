@@ -55,7 +55,7 @@ export interface ResearchFinalTabInjected {
   /** V6.0 S3：「过程」直达推理脉络（研究状态 › 推理脉络视图）。 */
   readonly openProcess?: () => void
   /** V6.0 S4：终稿页签内观察 HITL 挂起（全屏阅读时的不打断提示）。 */
-  readonly follow?: Follow
+  readonly follow: Follow
   readonly toggleFullscreen?: () => void
   /** 终稿缺失时的退出通道（BUG-772）：失败态不得成为死胡同，回到会话继续干活。 */
   readonly backToChat?: (() => void) | undefined

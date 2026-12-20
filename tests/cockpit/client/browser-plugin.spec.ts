@@ -844,3 +844,33 @@ test('BUG-724 styles & pack CSS：挂载自适应高对比语义文本变量且�
     assert.doesNotMatch(css, /\bcolor:\s*var\(--dsw-alias-label-caption\)/, `BUG-724：${file} 正文前景不得直接使用 2.13:1 浅灰 --dsw-alias-label-caption`)
   }
 })
+
+// prevention assembly wiring：生产装配必须实际调用 slot 的 inject() 并验证关键能力在场。
+// 单个页面手传 props 绿，不代表 apply.ts 没漏注入（follow / finalAvailability 曾各自漏过）。
+test('prevention 装配 wiring：final / status / header pill / inbox 的 inject() 能力表在场', async () => {
+  const b = await createBench()
+  try {
+    type Entry = ReturnType<typeof b.slots.entries>[number]
+    type SlotName = Parameters<typeof b.slots.entries>[0]
+    const check = (slot: SlotName, pick: (entry: Entry) => boolean, fields: readonly string[], label: string): void => {
+      const entry = b.slots.entries(slot).find(pick)
+      assert.ok(entry !== undefined, `${label} 必须注册到真实 slot`)
+      assert.equal(typeof entry.inject, 'function', `${label} 必须声明 inject()`)
+      assert.ok(entry.inject !== undefined)
+      const injected: unknown = entry.inject()
+      assert.ok(injected !== null && typeof injected === 'object', `${label} inject() 必须返回对象`)
+      for (const field of fields) {
+        assert.notEqual(Reflect.get(injected, field), undefined, `${label} inject() 必须提供 ${field}`)
+      }
+    }
+
+    check(RESEARCH_PANE_SLOT, e => e.options?.key === RESEARCH_FINAL_TAB_KEY, ['runSource', 'follow'], '终稿页签')
+    check(RESEARCH_PANE_SLOT, e => e.options?.key === RESEARCH_TAB_KEY, ['runSource', 'follow', 'finalAvailability'], '状态页签')
+    check(RESEARCH_HEADER_PILL_SLOT, e => e.options?.id === RESEARCH_HEADER_PILL_ID, ['follow', 'runSource', 'finalAvailability'], '顶栏胶囊')
+    check(RESEARCH_START_DOCK_SLOT, e => e.options?.id === 'deep-research-inbox', ['runSource', 'openSession', 'openSessionFinal', 'finalAvailability'], '首屏收件台')
+    check(RESEARCH_START_DOCK_SLOT, e => e.options?.id === 'deep-research-start', ['finalAvailability'], '起题卡')
+    check(RESEARCH_TITLE_SLOT, e => e.options?.key === RESEARCH_TAB_KEY, ['follow'], '活标题')
+  } finally {
+    await b.fiber.dispose()
+  }
+})

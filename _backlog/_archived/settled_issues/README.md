@@ -6,6 +6,7 @@
 
 | 卡 | 结论与去向 | 日期 |
 |---|---|---|
+| [2026-12-20-prevention-assets-from-classics-batch](2026-12-20-prevention-assets-from-classics-batch.md) | classics 批复盘 C1–C5 预防资产（judge 负控 / ParseGap / 装配 wiring / 终态矩阵 / vendor parity）与 C7 承接： [Note](../../../notes/implemented/testing/2026-12-20-classics-prevention-assets.md) | 2026-12-20 |
 | [2026-12-18-dsh-030rc4-vendor-pin-migration](2026-12-18-dsh-030rc4-vendor-pin-migration.md) | vendor/dsh 升 0.3.0-rc.4：CUA 默认开启 opt-out、pin/版本范围/tsconfig 适配、快照真模型重录：[Note](../../../notes/implemented/process/2026-12-18-vendor-pin-bump-030rc4.md) | 2026-12-19 |
 | [2026-12-17-approval-free-normal-path-ux](2026-12-17-approval-free-normal-path-ux.md) | 启动/运行正常路径零审批 UX 铁律（权限面与升级守卫保留、极端例外明示、模型可见面与源码扫描）：[Note](../../../notes/implemented/process/2026-12-17-approval-free-normal-path-ux.md) | 2026-12-17 |
 | [2026-12-15-dsh-030-vendor-pin-migration](2026-12-15-dsh-030-vendor-pin-migration.md) | vendor/dsh 升 0.3.0-rc.2 的迁移与实跑证据（引擎/冷投影/凭据 auth/客户端 React 19/设置组合/快照真模型重录）：[Note](../../../notes/implemented/process/2026-12-15-vendor-pin-bump-030rc2.md) | 2026-12-15 |

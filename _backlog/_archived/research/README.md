@@ -14,6 +14,7 @@
 
 | 名头 | 材料 | 历史消费者 | 产出的卡 | 归档 |
 |---|---|---|---|---|
+| [classics-batch-retro/](classics-batch-retro/README.md) · 2026-12-20 classics 探索批复盘：33 个 P0/P1 的「找到」与「防住」 | 2 份（题名页 + 复盘正文） | 用户 2026-12-20 直派复盘 | [2026-12-20 classics 批预防资产](../settled_issues/2026-12-20-prevention-assets-from-classics-batch.md)（已结） | 2026-12-20 |
 | [dsh-vendor-030rc4-upgrade/](dsh-vendor-030rc4-upgrade/README.md) · DSH `0.3.0-rc.4` 升 pin：本仓 `deep-research-pack` 的迁移适配研究 | 2 份（题名页 + 研究正文） | [2026-12-18-dsh-030rc4-vendor-pin-migration](../settled_issues/2026-12-18-dsh-030rc4-vendor-pin-migration.md)（已结） | [0.3.0-rc.4 升 pin Note](../../../notes/implemented/process/2026-12-18-vendor-pin-bump-030rc4.md) | 2026-12-19 |
 | [dsh-vendor-030-migration/](dsh-vendor-030-migration/README.md) · DSH `0.3.0-rc.2` 升 pin：本仓 `deep-research-pack` 的迁移适配研究 | 2 份（题名页 + 研究正文） | [2026-12-15-dsh-030-vendor-pin-migration](../settled_issues/2026-12-15-dsh-030-vendor-pin-migration.md)（已结） | [0.3.0 升 pin Note](../../../notes/implemented/process/2026-12-15-vendor-pin-bump-030rc2.md) | 2026-12-15 |
 | [preference-entry-and-hub/](preference-entry-and-hub/README.md) · 方法与档案：两对象心智、统一方法推荐与 V7 驾驶舱定稿 | 3 份 + 原型与截图 | [V7 UX 与状态容错收口卡](../settled_issues/2026-12-15-v7-final-ux-architecture-closure.md)（已结） | [V7 Note](../../../notes/implemented/feature/2026-12-15-v7-final-ux-architecture-closure.md) | 2026-12-15 |

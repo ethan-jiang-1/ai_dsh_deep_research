@@ -10,6 +10,7 @@
 
 ## 最近归档
 
+- 2026-12-20：[classics 批预防资产](../_archived/settled_issues/2026-12-20-prevention-assets-from-classics-batch.md)（Task — judge 负控语料、ParseGap 差分、装配 wiring、终态矩阵、vendor seam parity 与 retro 承接；去向 implemented — [Note](../../notes/implemented/testing/2026-12-20-classics-prevention-assets.md)）
 - 2026-12-19：[vendor/dsh 升 0.3.0-rc.4 — deep-research-pack 迁移适配](../_archived/settled_issues/2026-12-18-dsh-030rc4-vendor-pin-migration.md)（Task — CUA 默认开启 opt-out、pin/范围/tsconfig 适配与全档证据；去向 implemented — [Note](../../notes/implemented/process/2026-12-18-vendor-pin-bump-030rc4.md)）
 - 2026-12-17：[启动与运行正常路径零审批 UX 铁律](../_archived/settled_issues/2026-12-17-approval-free-normal-path-ux.md)（Task — 正常启动/运行不触发 DSH 审批弹窗；权限面与升级守卫保留、极端例外明示、模型可见面与源码契约扫描；去向 implemented — [Note](../../notes/implemented/process/2026-12-17-approval-free-normal-path-ux.md)）
 - 2026-12-15：[vendor/dsh 升 0.3.0-rc.2 — deep-research-pack 迁移适配](../_archived/settled_issues/2026-12-15-dsh-030-vendor-pin-migration.md)（Task — 宿主预检/冷投影读面/凭据-auth 面/客户端 `/client` 与 React 19/设置与组合/快照重录；去向 implemented — [0.3.0 升 pin Note](../../notes/implemented/process/2026-12-15-vendor-pin-bump-030rc2.md)）

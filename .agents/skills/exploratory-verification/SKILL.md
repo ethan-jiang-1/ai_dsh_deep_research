@@ -72,6 +72,8 @@ ID｜假设（要杀死的命题）｜最低可观察层｜oracle 与变异/场�
 **毕业判据**：每轮结束更新失败类账本（类 → 案例 → 守卫 → 缺口）；发现只落 bug 卡不落守卫 =
 未完成。毕业下沉优先按 [DSH 原生测试武器库](../../../docs/testing.md#dsh-native-test-weapons)（W1 Client 生产原语直挂 / W2 Host 投影注册表 / W3 Bundle·Loader 源契约 / W4 `dsh-remote-mock` 活流 / W5 `agent-loop-testkit`·`llm-mock-server`·`loader-smoke`·Web-Lane `pageerror`）选最低层载体，**禁止把探索发现留在新的慢速 E2E 回归里**；旧慢脚本被吸收后同 diff 退役（[E2E 雷达宪章](../../../docs/testing.md#e2e-radar-charter)）。类级守卫方法见 [class-level-guards](../../../_backlog/methods/class-level-guards.md)。
 
+**预防承接**：同轮 ≥3 条缺陷同类或复盘点名盲区须写 `_backlog/research/<slug>/` 的 prevention candidate（evidence + acceptance）并转 issue 或测试资产；只落 bug 卡/回归不算毕业。例：[classics 复盘](../../../_backlog/_archived/research/classics-batch-retro/README.md)
+
 ## 3. 预算与停止
 
 在既有探索记录中先冻结范围/排除项、代码版本（含未提交 diff）、失败类口径、预算及停止条件；改口径或扩域另记理由，保留原结果。

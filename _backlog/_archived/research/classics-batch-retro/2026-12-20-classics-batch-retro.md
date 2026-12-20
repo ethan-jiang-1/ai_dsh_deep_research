@@ -10,7 +10,7 @@ intent: 解释 33 个 P0/P1 为什么能在既有全绿测试上集中被发现�
 - 这一批共 **33 张（11 P0 + 22 P1）**，来源是 **contract 19 · audit 9 · toolchain 5**，**runtime / e2e / gate 都是 0**。也就是说，原有 397 个测试文件、3,000 多个测试与 `verify` 全部是绿的，没有一个是被现有门禁拦出来的。
 - 发现本身很快：2026-12-19 22:35 → 23:03，约 **28 分钟**，用两份 classics 手册（Tests-as-Data / 动态验证）拆成 8 个 Charter 后直接读源码、写临时 PoC；修复、归档、全量回归与门禁收口则跨了 **10 个 goal round、约 6 小时**。找到便宜，修好和防住才是成本。
 - 33 个不是 33 种独立疏忽，而是反复踩在 5 类结构上：**同一条语义有两份实现**、**门禁相信被审对象的自述**、**状态机只测正常出口**、**测试替身代替生产装配**、**身份/作用域 key 少一维**；外加 0.3.0-rc.4 升 pin 后的 **vendor 接缝漂移**。
-- 这五个方向在上一次质量架构升级（[2026-12-05 Note](../../../notes/implemented/testing/2026-12-05-quality-architecture-v2.md)）与此前的探索里已经被点过名；但上一轮发现报告只停在对话里，没有写进 `_backlog/research/`，也没有变成有 owner 的资产。**这轮最大教训不是「再想几个点子」，而是「把已经知道有用的测试思想变成常备资产」**。
+- 这五个方向在上一次质量架构升级（[2026-12-05 Note](../../../../notes/implemented/testing/2026-12-05-quality-architecture-v2.md)）与此前的探索里已经被点过名；但上一轮发现报告只停在对话里，没有写进 `_backlog/research/`，也没有变成有 owner 的资产。**这轮最大教训不是「再想几个点子」，而是「把已经知道有用的测试思想变成常备资产」**。
 - 修复提交 `161e5008` 新增了 85 个 `test(...)` 断言（59 个既有测试文件），但**没有新增一份通用 harness、没有新增测试文件，唯一新通用 helper 是 `checks/lib/gates/bundle-path.ts`**。现在的守卫都长在具体 bug 上；下一种同类输入仍可能换一个文件重新长出来。
 
 ## 一、这轮发生了什么（可量事实）
@@ -153,7 +153,7 @@ intent: 解释 33 个 P0/P1 为什么能在既有全绿测试上集中被发现�
 
 ## 七、证据锚点
 
-- 归档总账：[fixed_bugs README](../../_archived/fixed_bugs/README.md)；本批卡片 33 张，`BUG-856`–`BUG-888` 的 `## 修复落地`、`json fix-evidence` 与 guard ledger 全量对账。
+- 归档总账：[fixed_bugs README](../../fixed_bugs/README.md)；本批卡片 33 张，`BUG-856`–`BUG-888` 的 `## 修复落地`、`json fix-evidence` 与 guard ledger 全量对账。
 - 发现时的方法与 6 个盲区：本会话 2026-12-19 23:03 的主报告（33 条、8 Charter、2 假阳性已剔除）；本文将其可复用部分收拢为上面的 C1–C7。
-- 既有质量架构：[2026-12-05 quality-architecture v2](../../../notes/implemented/testing/2026-12-05-quality-architecture-v2.md)、[旧 bug escape postmortem](../../_archived/research/exploratory-bug-escape-postmortem/README.md)、[testing 合同](../../../docs/testing.md)。
-- 具体相冲的代码对与最小输入：对应 bug 卡的「抓法 / 根因 / 修复落地」已逐条保存（如 [BUG-886](../../_archived/fixed_bugs/BUG-886-final-html-view-unreachable-in-studio-and-policy-split.md)、[BUG-887](../../_archived/fixed_bugs/BUG-887-inbox-hub-sidebar-status-drift-on-version-and-workspace.md)、[BUG-888](../../_archived/fixed_bugs/BUG-888-method-watcher-clean-end-loop-and-stream-store-subscriber-leak.md)）。
+- 既有质量架构：[2026-12-05 quality-architecture v2](../../../../notes/implemented/testing/2026-12-05-quality-architecture-v2.md)、[旧 bug escape postmortem](../exploratory-bug-escape-postmortem/README.md)、[testing 合同](../../../../docs/testing.md)。
+- 具体相冲的代码对与最小输入：对应 bug 卡的「抓法 / 根因 / 修复落地」已逐条保存（如 [BUG-886](../../fixed_bugs/BUG-886-final-html-view-unreachable-in-studio-and-policy-split.md)、[BUG-887](../../fixed_bugs/BUG-887-inbox-hub-sidebar-status-drift-on-version-and-workspace.md)、[BUG-888](../../fixed_bugs/BUG-888-method-watcher-clean-end-loop-and-stream-store-subscriber-leak.md)）。

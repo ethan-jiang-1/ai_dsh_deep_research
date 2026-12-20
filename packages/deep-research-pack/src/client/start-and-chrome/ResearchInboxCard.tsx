@@ -30,7 +30,7 @@ export interface ResearchInboxCardInjected {
   /** 测试注入；缺省 = window.localStorage。 */
   readonly storage?: Storage
   /** 终稿可用性单源（BUG-887：已删盘 run 不得在收件台继续冒充新报告）；缺省 = EMPTY store。 */
-  readonly finalAvailability?: FinalAvailabilityStore
+  readonly finalAvailability: FinalAvailabilityStore
 }
 
 export type ResearchInboxCardProps = PropsRuntime<'conversation.input.dock'>
