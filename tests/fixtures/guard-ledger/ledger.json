@@ -5435,6 +5435,271 @@
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "撤掉 artifactOwnerRestriction → BUG-855 非 owner 伪造写全部放行红"
+    },
+    {
+      "id": "BUG-857",
+      "mechanism": "isCriticRole 只认 preset（去掉 loadedSkills / teamMemberName 提权），callerIsCritic 不再读 compaction 后丢失的技能视图",
+      "guard": "tests/pack/guards/guards-effect.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "恢复 isCriticRole 的 loadedSkills/teamMemberName 分支（或改回 callerIsCritic 传 loadedSkills）→ BUG-857 三条提权断言红"
+    },
+    {
+      "id": "BUG-858",
+      "mechanism": "validatePresentGuard 按会话 cwd 解析相对 present 路径、以不可变 workspaceRoot 判 bundle 归属，对齐 tool-present 的 workingDirectory.ensure",
+      "guard": "tests/pack/guards/guards-effect.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "把 present 守卫的 cwd 改回 workspaceRoot（或删 workspaceRoot 参数）→ BUG-858 cd 后 v1.md 绕过/合法相对路径误拒红"
+    },
+    {
+      "id": "BUG-859",
+      "mechanism": "bundleRelativeOf 取路径最末 drt_<slug> 段，祖先目录的 drt_* 不再夺权；owner 守卫与 critic 白名单同源",
+      "guard": "tests/pack/guards/guards-effect.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "把 bundleRelativeOf 换回首匹配正则 → BUG-859 /drt_projects/ 祖先下 isCriticRestrictedTarget=true 与 artifactOwnerRestriction=null 红"
+    },
+    {
+      "id": "BUG-861",
+      "mechanism": "run-anchor registration uses ctx.inject(['systemPrompt']) instead of sync get (Cordis async init race); runAnchorTextOf treats reopenedAt as running/not-delivered",
+      "guard": "tests/pack/contract/run-anchor.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "revert ctx.inject to sync getOptionalHostService + drop reopenedAt normalization → BUG-861 两条测试红"
+    },
+    {
+      "id": "BUG-860",
+      "mechanism": "tool-present 只在 lead preset 的 config.plugins 内声明，host 根 bundle 不再 insert（否则全部 preset 继承）；bundle-composition 断言零 bridge",
+      "guard": "tests/vendor/bundle-composition.vendor.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "host bundle 重新 insert tool-present（或 documentedBridges 放回 ['tool-present']）→ 零 bridge / leaks 断言红"
+    },
+    {
+      "id": "BUG-862",
+      "mechanism": "validateApproval/checkProtocolStatus 的 quick 豁免以 question 的 runKind=quick_factual 为准（不再由 protocol.gates 自述）；protocol-audit CLI 在 schema 红前安全读取 method",
+      "guard": "tests/run/gates/protocol-core.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "删 runKind 参数把 quick 判定改回 gates.hitl1==='none'，或撤 protocolMethod 守卫 → BUG-862 两条测试红"
+    },
+    {
+      "id": "BUG-863",
+      "mechanism": "evidence-audit spill 路径限定 dsh-spill 默认 locator 形状；final 引用 resolve+realpath+isFile 且限 evidence/ 内；slug 窗按 token 边界",
+      "guard": "tests/run/gates/evidence-audit.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "去掉 spill 形状过滤、final 引用 containment/isFile 检查或退回 text.includes(slug) → 三条 BUG-863 测试红"
+    },
+    {
+      "id": "BUG-864",
+      "mechanism": "receiptProblems 对 final/readable/audit sha256 必填并逐项比对；decodeDeliveredReceipt 的 placeholder 只放行模板 drt_<slug>/final/vN.md，deliveryFromReceipt 不再原样返回含 <...> 的路径",
+      "guard": "tests/run/gates/run-receipt.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "把 receiptProblems 的 sha 检查退回 typeof===string 条件、恢复 /<[^>]+>/ 全路径豁免 → BUG-864 测试红"
+    },
+    {
+      "id": "BUG-865",
+      "mechanism": "d-vendor 读 submodule status --cached index gitlink 并拒绝 +/-/U 前缀；write-boundary 对 rename/copy oldPath 同样套 vendor/dsh 与 .gitmodules 只读边界",
+      "guard": "tests/checks/harness/write-boundary.test.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "d-vendor 去掉 --cached 并用可选前缀正则、write-boundary 退回只查 item.path → BUG-865 两条测试红"
+    },
+    {
+      "id": "BUG-866",
+      "mechanism": "rebuildChannelFromDrift 不再先删 profileDir；DSH_RUN_REBUILD=1 让 profile_ok 让路由 boot-run-body 的备份→重建→恢复，restore 先 mkdir -p 且 cp 失败保备份",
+      "guard": "tests/checks/channel/profile-rebuild-decision.test.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "run-driver 放回 rmSync(profileDir) 与旧 startOwnedChannel 调用、driverSubprocessEnv 去掉 rebuild、boot-run-body 退回 profile_ok 优先 → BUG-866 两测试红"
+    },
+    {
+      "id": "BUG-856",
+      "mechanism": "guards 对 workflow 调用只放行 content/waves 随包固定配方原文（lens-fanout.js，换行归一+trim）；任意自写 script 在工具体之前 WORKFLOW_RECIPE_FORBIDDEN，关掉 vm realm 逃逸取得 node:fs 的入口",
+      "guard": "tests/pack/guards/guards-effect.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "删掉 guards 的 validateWorkflowRecipeGuard 调用 → BUG-856 任意 script 不再被 [guard:workflow-recipe] 拦（进工具超时）红"
+    },
+    {
+      "id": "BUG-867",
+      "mechanism": "bundle-path.resolveContainedPath：provenance local-file、reader-gate 链接/brief 引用、acceptance-check 判据路径都做 bundle 内 resolve+realpath containment（拒绝 ../ 与 symlink 外逃）",
+      "guard": "tests/run/gates/provenance.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "把三处路径改回 join(bundleDir, rel) 无 containment → BUG-867 三条测试（provenance/reader/acceptance）红"
+    },
+    {
+      "id": "BUG-868",
+      "mechanism": "secret-scan 递归枚举 final/** 全部文件；path-hygiene 提取 collectPathHygieneFiles 扩 html（i 忽略大小写）；schema hygieneOf 扫 final 的 html/json/MD、OPS_ARTIFACTS 改 rel 仅跳根、[来源：] 全角也认",
+      "guard": "tests/run/gates/schema-scan.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "secret-scan 退回 final *md only、path-hygiene 去掉 html、hygieneOf 退回 basename skip/ASCII 冒号 → BUG-868 三条测试红"
+    },
+    {
+      "id": "BUG-869",
+      "mechanism": "fetch-fallback IPv6 补 fec0::/10、2001:0::/32 Teredo、2002::/16 6to4 嵌 IPv4 判定；host 剥全部尾点；URL 拒 userinfo；HTML soft_blocked 改 text body 避免 Markdown 混 HTML",
+      "guard": "tests/pack/fetch-fallback/fetch-fallback.spec.ts",
+      "oracleType": "self-referential",
+      "status": "provisional",
+      "redRecipe": "删掉 IPv6 新保留段/尾点全剥/userinfo 拒绝/HTML 转 text → BUG-869 两测试红",
+      "trigger": "改动 fetch-fallback policy/orchestrate 或测试时复跑；oracleType 由 asset-ledger AST 推导"
+    },
+    {
+      "id": "BUG-870",
+      "mechanism": "llm-socket-isolation wrapper 透传 redirect、隔离 /v1/tools/search|fetch、proxy env 时使用 EnvHttpProxyAgent(connections:1)、close 时 clearTimeout 生命周期",
+      "guard": "tests/checks/repo/isolation-preload.test.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "删 redirect 透传/工具端点匹配/EnvHttpProxyAgent/clearTimeout → BUG-870 vm 测试红"
+    },
+    {
+      "id": "BUG-871",
+      "mechanism": "runtime-clean insideRuntime realpath 双边界 + collectHomeDebris 用 scanLiveSessionLocks 填 hasActiveLock；hitl-provenance 改用 safeReadText/safeWriteFile 拒 symlink；stopChannelForRebuild 只杀 run-driver.pid 的 ppid 子孙（pidDescendsFrom）",
+      "guard": "tests/run/channel/run-driver-contract.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "删 realpath containment / hasActiveLock 生产 / safeWriteFile / pidDescendsFrom 归属筛 → BUG-871 三条测试红"
+    },
+    {
+      "id": "BUG-872",
+      "mechanism": "parseReadinessDeclaration 增加值间一致性：readiness=PASS ⇒ counts.critical=0 且 counts.unverified=0（同一 parser 接到 present 与 deliveryGate）",
+      "guard": "tests/pack/guards/guards-effect.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "删掉 PASS→counts 一致性检查 → BUG-872 parser/present 测试红"
+    },
+    {
+      "id": "BUG-873",
+      "mechanism": "isHitl2Mention 否掉未完成式；deliveryGate escalation 只认 ## Decisions 的 HITL2 行；resolved-critical all 必须整值（不接受散文 token）；approvalLabelOf 扩中文否定/英文 reject",
+      "guard": "tests/pack/guards/guards-effect.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "删否定句排除/把 escalation 扫回整篇 question.md/允许散文 all/撤否定词表 → BUG-873 四条测试红"
+    },
+    {
+      "id": "BUG-874",
+      "mechanism": "runTypeFromQuestionText 只认中英文 structured 字段/节（节内跳空行、认 bullet），去掉全文子串兜底——否定句/代码块不再误判 quick_factual",
+      "guard": "tests/run/gates/schema-scan.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "恢复旧全文子串 fallback 或去掉英文键/跳空行 → BUG-874 测试红"
+    },
+    {
+      "id": "BUG-875",
+      "mechanism": "checkEvidenceThreshold 解析结构化 gates / gates.evidence_threshold 偏差对象的 from/to/why（同时保留直调 strings 兼容），把已记偏差的关键证据降为 warning；异维不豁免",
+      "guard": "tests/run/gates/protocol-core.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "把 deviation 过滤退回 typeof d === 'string' → BUG-875 warning 断言红（合法结构化 deviation 无法豁免）"
+    },
+    {
+      "id": "BUG-876",
+      "mechanism": "stripCitations 同剥 [来源：]/[Source:]；parseSessionFacts 读 agent-preset/selected（header 缺时）与 write 写绑 boundSlugs；audit 对 child.parentSession 要求本 bundle 的 lead 写绑（parentSessions+bundleSlug）",
+      "guard": "tests/run/gates/verdict-audit.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "恢复 ASCII-only 引用 regex/不读 selected/不查 parent Lead 归属 → BUG-876 两条测试红"
+    },
+    {
+      "id": "BUG-877",
+      "mechanism": "hitl-answer 改用 readinessOfBundle（结构化 readiness.json 优先，FAIL 压 prose PASS）；staged-change-pairing 状态过滤纳 R/C；schema-scan 用 cliArgsOf valueFlags 跳 --workspace 值",
+      "guard": "tests/checks/repo/hitl-answer-custom-order.test.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "恢复 prose-only readiness / pairing 仅 [AM] / argv filter → BUG-877 三条测试红"
+    },
+    {
+      "id": "BUG-878",
+      "mechanism": "validateWorkflowRecipeGuard 对 delegationDepth>=2 的 workflow 直接拒绝（阻递归继承 research-wave/tool-workflow）；failureStreak 熔断放行 send_message/structured_output 回话工具",
+      "guard": "tests/pack/guards/guards-effect.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "删深度>=2 判据或把 send_message/structured_output 从熔断逃逸白名单移除 → BUG-878 测试红"
+    },
+    {
+      "id": "BUG-879",
+      "mechanism": "表示层 Windows 路径：先 / 后 expand 使 ~\\ 展开；resolvePhysicalAbsolute 盘符根+自定义 parent；isAnyAbsolutePath 接 guard；finalPathOf/Within + normalizeAbsolute 盘符根",
+      "guard": "tests/pack/guards/guards-effect.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "恢复 expand 先于 /、POSIX 根 resolver 或 finalPathOfWithin 仅 startsWith('/') → BUG-879 两条测试红"
+    },
+    {
+      "id": "BUG-880",
+      "mechanism": "method-library 写路径边界换 parseMethodHeading 同源（跳 `## （补充说明）` 夹层）；stripDefaultMarkerFromHeading 用 stripFormatChars 同判 Cf 默认标记；remove verify 比 foldLibrary 存活条目全等",
+      "guard": "tests/cockpit/lib/method-library/method-library-write.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "退回 /^##\\s/m 边界 / 字面默认替换 / 删掉 survivor 比较 → BUG-880 两条测试红"
+    },
+    {
+      "id": "BUG-881",
+      "mechanism": "boot sessions.create 传 workspace.id → workspaceId（无 id 才 fallback cwd），await 后查 cancelled；startup inject 等 sessionController；冷对账不走 rename（sessionData write 追加 source:fallback 标题、不 resume）、冷 fold 经官方 sessionProjectionCache.write 落行、summary 只按 summaryKeys；agent-preset/selected 离开 lead 清 team/mode 且 composedPreset 优先",
+      "guard": "tests/pack/contract/host-session-titles.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "退回 cwd create/去掉 await 后 cancellation 检查/移 sessionController 依赖/不写 cache 且不过滤 summary/无 preset 监听 → BUG-881 6 测试红"
+    },
+    {
+      "id": "BUG-882",
+      "mechanism": "doctor credentialStatus 对齐 vendor credentials-local：version1 refs-only、version2 invalid、POSIX 0600 权限、cwd 与 $DSH_HOME/.env 链；evaluateSettingsJson stripBom；content PACK_ROOT 源码态两级回退（content/manual.md 判根）",
+      "guard": "tests/pack/scripts/doctor-core.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "退回松散顶层 yamlValue / 无权限检查 / JSON.parse 不剥 BOM / PACK_ROOT 上 1 级 → BUG-882 四测试红"
+    },
+    {
+      "id": "BUG-883",
+      "mechanism": "session-log-fallback hasTitle 只在合法 title push 后置位；findSessionLogFile 走 vendor 式 encodeSegment 会话目录；decodeMultiFrameZstd 逐帧 try/catch 保前缀；sanitizePatch 空 output/source 在 normalizer undefined 时仍报 empty",
+      "guard": "tests/pack/contract/host-title-state-machine.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "hasTitle 早置/裸 id join/无逐帧 catch/删 sanitize 空检证 → BUG-883 四测试红"
+    },
+    {
+      "id": "BUG-884",
+      "mechanism": "两个 HITL 折叠器只认 source.kind=user 的 user/message 且 TOOL_OUTCOME_UNKNOWN 保持 pending；write tool/call 记 pendingWrite 快照、失败 tool/result 回滚 writeSlug/协议锁；resolveSessionDotState 按 isLiveRunning 判定 reopened 会话，停止不永久转圈",
+      "guard": "tests/cockpit/lib/events/research-projection.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "去掉 user source 过滤/unknown 特判、失败 write 无回滚、dot reopenedAt 前置于 isLiveRunning → BUG-884 四测试红"
+    },
+    {
+      "id": "BUG-885",
+      "mechanism": "apply.ts 终稿页签 inject 补 follow（全屏 HITL 提示条订阅）；ResearchHeaderPill 的 foldResearchRunEvents 传 {cwd} 让绝对 present 路径归一、reopenedAt 生效",
+      "guard": "tests/cockpit/client/research-bugs-771.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "去掉终稿页签 inject 的 follow、ResearchHeaderPill fold 不传 cwd → browser-plugin ① 与 BUG-885 绝对路径 pill 测试红"
+    },
+    {
+      "id": "BUG-886",
+      "mechanism": "共享 isHtmlViewFileName（非 ASCII/大写）让发现与 artifactPolicyOf/readPolicyOf 同源；loadFinalBundleArtifacts 按 target.version 选 HTML 且 watchTargetOf 传 htmlName；Studio 分支渲染 HTML iframe（隐藏无关 TOC）",
+      "guard": "tests/cockpit/client/v61-final-html.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "退回 ASCII policy、htmlViews[0] 固定、watchTarget 不传 htmlName、Studio 只渲染 prose → BUG-886 五测试红"
+    },
+    {
+      "id": "BUG-887",
+      "mechanism": "收件台 brief 按版本号排序；过滤归档/seeded/rewind/finalAvailability=missing；sidebar winnerBySlug dedupe key 拼 cwd；Hub preferredFinalPathOf 取更高版本且 deriveStatus 先判 verdict fail/conflict、只认终稿在盘的 delivered；useStatusFeed 悬空回执覆盖缺 final/ 与仅路径；StatusTab 徽章/hero/brief 统一 !finalMissing",
+      "guard": "tests/cockpit/client/tabs-fault-matrix.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "退回 length sort、无归档/seed/rewind/missing过滤、slug-only winner、reader-first、delivered-first、只认 finalState ok/version、不 gate finalMissing → BUG-887 九测试红"
+    },
+    {
+      "id": "BUG-888",
+      "mechanism": "watchMethodLibraryMutations clean-end 重订指数退避 + maxCleanEndResubscribes 上限（耗尽后同会话不再重订、切会话重置）；session-stream-store reject waiting next / activeEntry.error 抛错前 cleanup 释放 SubscriberQueue 与 abort listener",
+      "guard": "tests/cockpit/client/defaults/defaults-store.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "去掉重订 cap 与错误路径 cleanup → BUG-888 watcher 71 次空转/监听器未移除红"
     }
   ]
 }

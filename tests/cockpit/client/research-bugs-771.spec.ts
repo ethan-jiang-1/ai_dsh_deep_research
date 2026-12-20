@@ -98,3 +98,24 @@ test('BUG-771 负控：交付后无更晚回合写 → 仍「报告已就绪」�
     rtl.cleanup()
   }
 })
+
+// 负例留证 2026-12-20：BUG-885——ResearchHeaderPill 折事件没传 { cwd }，绝对 present 路径
+// `/ws/drt_demo/final/v1.md` 归一失败 → deliveredPath/reopenedAt 恒 null，重开态胶囊不显示。
+test('BUG-885 绝对 present 路径带 cwd：重开中的会话 pill 仍显示「重跑中」', async () => {
+  const absoluteReworked = [
+    { type: 'turn/start', seq: 1, time: T - 3, data: { turn: 1 } },
+    { type: 'tool/call', seq: 2, time: T - 2, data: { turn: 1, step: 1, callId: 'c1', name: 'write', arguments: { file_path: 'drt_demo/question.md' } } },
+    { type: 'deliverables/presented', seq: 3, time: T - 1, data: { turn: 2, callId: 'p1', files: [{ path: '/ws/drt_demo/final/v1.md' }] } },
+    { type: 'turn/end', seq: 4, time: T - 1, data: { turn: 2 } },
+    { type: 'turn/start', seq: 5, time: T, data: { turn: 3 } },
+    { type: 'tool/call', seq: 6, time: T + 1, data: { turn: 3, step: 1, callId: 'c2', name: 'edit', arguments: { file_path: 'drt_demo/final/v2.md' } } },
+  ]
+  const { view, rtl } = await renderPill(absoluteReworked, tZh)
+  try {
+    await rtl.waitFor(() => {
+      if (!(pillButton(view.container).textContent ?? '').includes(zh.pillRerunning)) throw new Error('wait rerunning pill (absolute path)')
+    })
+  } finally {
+    rtl.cleanup()
+  }
+})

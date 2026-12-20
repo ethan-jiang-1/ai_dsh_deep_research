@@ -31,6 +31,17 @@ export interface ResearchRunProjection {
 }
 
 /** Host checkpoint-safe plain-JSON fold state (keeps write/read binding separate to prevent pre-check hijack). */
+/** 最近一次 write tool/call 的可撤销快照；失败 tool/result 时回滚（BUG-884）。 */
+export interface PendingWriteRollback {
+  readonly callId: string
+  readonly writeSlug: string | null
+  readonly readSlug: string | null
+  readonly kickoffSeen: boolean
+  readonly deliveredPath: string | null
+  readonly deliveredTurn: number | null
+  readonly reopenedAt: number | null
+}
+
 export interface ResearchRunProjectionState {
   readonly schemaVersion: 1
   readonly writeSlug: string | null
@@ -47,6 +58,8 @@ export interface ResearchRunProjectionState {
   readonly reopenedAt: number | null
   /** 是否 fork 继承种子会话（`header.isSeeded === true`）（BUG-852）。 */
   readonly isSeeded?: boolean
+  /** 最近一次 write tool/call 前的撤销快照（BUG-884）；tool/result 失败时回滚、成功/未知时清除。 */
+  readonly pendingWrite?: PendingWriteRollback | null
   readonly updatedAt: number
 }
 
@@ -121,6 +134,24 @@ function isResultForCall(data: Record<string, unknown> | undefined, callId: stri
   return message?.toolCallId === callId
     || message?.source?.callId === callId
     || data.callId === callId
+}
+
+/** tool/result 的 error.code（DSH 崩溃恢复的 TOOL_OUTCOME_UNKNOWN 即由此出现）。 */
+function resultErrorCode(data: Record<string, unknown> | undefined): string | undefined {
+  const error = asRecord(data?.error)
+  return typeof error?.code === 'string' ? error.code : undefined
+}
+
+function isToolOutcomeUnknown(data: Record<string, unknown> | undefined): boolean {
+  return resultErrorCode(data) === 'TOOL_OUTCOME_UNKNOWN'
+}
+
+/** 写入失败（护栏拒绝等）：message.isError 或带 error 身份；不算成功写入。
+ * TOOL_OUTCOME_UNKNOWN 是崩溃恢复的“不知道有没有写”，不能当失败回滚（写可能已落盘）。 */
+function isFailedToolResult(data: Record<string, unknown> | undefined): boolean {
+  if (isToolOutcomeUnknown(data)) return false
+  const message = asRecord(data?.message)
+  return message?.isError === true || resultErrorCode(data) !== undefined
 }
 
 function normalizeFinalPath(raw: unknown, cwd: string | null): string | null {
@@ -218,6 +249,7 @@ export function applyResearchRunEvent(
     const readSlug = slug !== null && !WRITE_TOOLS.has(name) && state.writeSlug === null ? slug : state.readSlug
     const kickoffSeen = state.kickoffSeen || kickoffAdd
     const switchedWriteSlug = writeSlug !== null && writeSlug !== state.writeSlug
+    const writeCallId = slug !== null && WRITE_TOOLS.has(name) && typeof data?.callId === 'string' ? data.callId : null
     const deliveredPath = switchedWriteSlug ? null : state.deliveredPath
     // BUG-771：交付后同一 bundle 的「更晚回合」写 = 重跑重开；记账写（journal/run/ops 回执）不算，
     // 新 present 才清空。回合号缺省（旧日志/合成事件）时保守不判重开，绝不伪造进行态。
@@ -260,14 +292,44 @@ export function applyResearchRunEvent(
       kickoffSeen,
       deliveredPath,
       reopenedAt,
+      ...(writeCallId === null ? {} : {
+        pendingWrite: {
+          callId: writeCallId,
+          writeSlug: state.writeSlug,
+          readSlug: state.readSlug,
+          kickoffSeen: state.kickoffSeen,
+          deliveredPath: state.deliveredPath,
+          deliveredTurn: state.deliveredTurn,
+          reopenedAt: state.reopenedAt,
+        },
+      }),
       updatedAt: ts,
     }
   }
 
   if (type === 'tool/result') {
+    if (state.pendingWrite !== undefined && state.pendingWrite !== null && isResultForCall(data, state.pendingWrite.callId)) {
+      const pendingWrite = state.pendingWrite
+      if (isFailedToolResult(data)) {
+        // BUG-884：护栏拒绝/错误结果不能留下 writeSlug 与协议锁；恢复调用前快照。
+        return {
+          ...state,
+          writeSlug: pendingWrite.writeSlug,
+          readSlug: pendingWrite.readSlug,
+          kickoffSeen: pendingWrite.kickoffSeen,
+          deliveredPath: pendingWrite.deliveredPath,
+          deliveredTurn: pendingWrite.deliveredTurn,
+          reopenedAt: pendingWrite.reopenedAt,
+          pendingWrite: null,
+          updatedAt: ts,
+        }
+      }
+      return { ...state, pendingWrite: null, updatedAt: ts }
+    }
     if (state.pendingAskCallId === null) return state
     if (!isResultForCall(data, state.pendingAskCallId)) return state
     if (TIMED_PENDING_RE.test(resultTextOf(data))) return state
+    if (isToolOutcomeUnknown(data)) return state
     return {
       ...state,
       pendingAskCallId: null,
@@ -278,6 +340,8 @@ export function applyResearchRunEvent(
 
   if (type === 'user/message') {
     if (state.pendingAskCallId === null) return state
+    // BUG-884：只有真正人类消息才能关闭 pending HITL；time-context / guard / 子代理通知不得清待决。
+    if (asRecord(data?.source)?.kind !== 'user') return state
     return {
       ...state,
       pendingAskCallId: null,
@@ -462,8 +526,8 @@ export function resolveSessionDotState(
   isLiveRunning: boolean,
 ): SessionDotState {
   if (projection?.phase === 'hitl_pending') return 'warning'
-  if ((projection?.reopenedAt ?? null) !== null) return 'ongoing'
-  if (projection?.phase === 'delivered') return 'done'
+  // BUG-884：reopenedAt 只描述“以重开”不是活；先判 running，否则停止的重开会话永久转圈。
+  if (projection?.phase === 'delivered' && (projection.reopenedAt ?? null) === null) return 'done'
   return isLiveRunning ? 'ongoing' : 'idle'
 }
 

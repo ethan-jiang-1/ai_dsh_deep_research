@@ -255,3 +255,30 @@ test('门C（可选简报 brief-vN.json）：合法且 evidenceRef 在盘 → PA
   assert.equal(malformed.status, 'RED')
   assert.match(malformed.detail, /Schema 非法/)
 })
+
+// 负例留证 2026-12-20：BUG-867——修复前 reader 的 `[...](../../outside)` 链接与 brief evidenceRef
+// 直接 join(final/ or bundleDir, txt) 后 existsSync 可解析 bundle 外文件；修复后 resolveContainedPath 逐条 RED。
+test('BUG-867 readerGate：链接与 brief 引用不得 ../ 越出 bundle', () => {
+  const dir = makeBundle()
+  const outside = join(dir, '..', 'outside-867-reader.txt')
+  writeFileSync(outside, 'outside')
+  try {
+    writeReader(dir, validReader(1, '\n[leak](../../outside-867-reader.txt)\n'))
+    const link = readerGate(dir)
+    assert.equal(link.status, 'RED')
+    assert.match(link.detail, /链接不可解析或越出 bundle/)
+
+    writeReader(dir, validReader(1))
+    mkdirSync(join(dir, 'evidence'), { recursive: true })
+    writeFileSync(join(dir, 'evidence', 'e1.md'), '# e1\n')
+    writeFileSync(join(dir, 'final', 'brief-v1.json'), JSON.stringify({
+      schemaVersion: 1, title: '样本', subtitle: '越界测试',
+      thesis: { headline: '核心判断', verdict: '定性结论', stance: 'mixed' },
+      kpis: [{ label: '指标', value: '1', context: '口径', evidenceRef: '../../outside-867-reader.txt' }],
+      tensions: [], comparisons: [], decisions: [], boundaries: { verifiedCount: 1, blindspots: [] },
+    }))
+    const brief = readerGate(dir)
+    assert.equal(brief.status, 'RED')
+    assert.match(brief.detail, /证据文件不在盘或越出 bundle/)
+  } finally { rmSync(outside, { force: true }) }
+})

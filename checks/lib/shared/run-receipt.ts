@@ -236,34 +236,46 @@ export function receiptProblems(bundleDir: string): ReceiptProblems {
     problems.push(`delivered.json 的 slug「${decoded.value.slug}」与 bundle 目录「${basename(bundleDir)}」不符（回执不属于本 bundle）`)
   }
   const receiptRecord: Record<string, unknown> = isRecord(receipt) ? receipt : {}
-  const finalSection = isRecord(receiptRecord.final) ? receiptRecord.final : {}
-  const finalVersion = finalSection.version
-  if (typeof finalVersion === 'number' && Number.isSafeInteger(finalVersion) && finalVersion > 0) {
+  const finalSection = isRecord(receiptRecord.final) ? receiptRecord.final : null
+  const finalVersion = finalSection?.version
+  if (finalSection === null) {
+    problems.push('delivered.json 缺 final 回执段——不能不对账终稿哈希就当作交付完好')
+  } else if (typeof finalVersion !== 'number' || !Number.isSafeInteger(finalVersion) || finalVersion <= 0) {
+    problems.push('delivered.json 的 final.version 非法或缺失——终稿哈希校验没有可对照的版本')
+  } else {
     const finalPath = join(bundleDir, 'final', `v${finalVersion}.md`)
     if (!existsSync(finalPath)) {
       problems.push(`delivered.json 指向 final/v${finalVersion}.md，但该版本账不在场（回执与盘上不符）`)
-    } else if (typeof finalSection.sha256 === 'string' && sha256Of(finalPath) !== finalSection.sha256) {
+    } else if (typeof finalSection.sha256 !== 'string' || finalSection.sha256.trim() === '') {
+      problems.push(`final/v${finalVersion}.md 的回执缺 sha256——无哈希不能当作交付未被篡改`)
+    } else if (sha256Of(finalPath) !== finalSection.sha256) {
       problems.push(`final/v${finalVersion}.md 的 sha256 与回执不符——present 后当前版被改（回执哈希不匹配）`)
     }
   }
   const readableSection = isRecord(receiptRecord.readable) ? receiptRecord.readable : null
-  if (readableSection !== null && typeof readableSection.sha256 === 'string') {
+  if (readableSection !== null) {
     const rel = typeof readableSection.path === 'string' ? readableSection.path : ''
     if (!/^final\/readable-v[1-9]\d*\.md$/.test(rel)) {
       problems.push('delivered.json 的 readable.path 形态非法（应为 final/readable-vN.md）')
     } else {
       const readerPath = join(bundleDir, rel)
       if (!existsSync(readerPath)) problems.push(`delivered.json 记录 ${rel}，但该读者版不在场`)
-      else if (sha256Of(readerPath) !== readableSection.sha256) {
+      else if (typeof readableSection.sha256 !== 'string' || readableSection.sha256.trim() === '') {
+        problems.push(`${rel} 的回执缺 sha256——读者版哈希必填，不能留空跳过防篡改对账`)
+      } else if (sha256Of(readerPath) !== readableSection.sha256) {
         problems.push(`${rel} 的 sha256 与回执不符——交付后读者版被改（回执哈希不匹配）`)
       }
     }
   }
   const auditSection = isRecord(receiptRecord.audit) ? receiptRecord.audit : null
-  if (auditSection !== null && typeof auditSection.sha256 === 'string') {
+  if (auditSection === null) {
+    problems.push('delivered.json 缺 audit 回执段——不能凭空审计回执跳过验收快照哈希对账')
+  } else {
     const auditPath = join(bundleDir, 'audit.md')
     if (!existsSync(auditPath)) {
-      problems.push('delivered.json 记录 audit 哈希，但 audit.md 不在场')
+      problems.push('delivered.json 缺 audit 快照（audit.md 不在场）')
+    } else if (typeof auditSection.sha256 !== 'string' || auditSection.sha256.trim() === '') {
+      problems.push('audit.md 的回执缺 sha256——验收快照哈希必填，不能留空跳过对账')
     } else if (sha256Of(auditPath) !== auditSection.sha256) {
       problems.push('audit.md 的 sha256 与回执不符——验收后审计快照被改（回执哈希不匹配）')
     }

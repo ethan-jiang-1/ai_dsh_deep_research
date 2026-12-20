@@ -6,6 +6,7 @@
 import { createHash } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
+import { resolveContainedPath } from './bundle-path.ts'
 import { recordOf } from '../shared/unknown-readers.ts'
 
 const PROVENANCE_KINDS = ['web', 'local-file', 'command']
@@ -67,10 +68,15 @@ export function provenanceOf(bundleDir: string): ProvenanceScanResult {
       } else if (/^([a-zA-Z]:)?[\\/]/.test(rec.path)) {
         findings.push({ level: 'MAJOR', file: `provenance/${f}`, kind: 'provenance 绝对路径', detail: 'local-file path 必须相对 run 根/仓根' })
       } else {
-        const actual = sha256OfFile(join(bundleDir, rec.path))
-        if (actual === null) findings.push({ level: 'CRITICAL', file: `provenance/${f}`, kind: 'local-file 缺席', detail: `读不到 ${rec.path}` })
-        else if (typeof rec.sha256 !== 'string' || rec.sha256.toLowerCase() !== actual) {
-          findings.push({ level: 'CRITICAL', file: `provenance/${f}`, kind: 'local-file 哈希不符', detail: `声明 ${String(rec.sha256).slice(0, 12)}… / 实际 ${actual.slice(0, 12)}…` })
+        const contained = resolveContainedPath(bundleDir, rec.path)
+        if (contained === null) {
+          findings.push({ level: 'CRITICAL', file: `provenance/${f}`, kind: 'provenance 路径越界', detail: `local-file path 必须留在 run bundle 内（拒绝 ../ 与 symlink 外逃）：${rec.path}` })
+        } else {
+          const actual = sha256OfFile(contained)
+          if (actual === null) findings.push({ level: 'CRITICAL', file: `provenance/${f}`, kind: 'local-file 缺席', detail: `读不到 ${rec.path}` })
+          else if (typeof rec.sha256 !== 'string' || rec.sha256.toLowerCase() !== actual) {
+            findings.push({ level: 'CRITICAL', file: `provenance/${f}`, kind: 'local-file 哈希不符', detail: `声明 ${String(rec.sha256).slice(0, 12)}… / 实际 ${actual.slice(0, 12)}…` })
+          }
         }
       }
     }

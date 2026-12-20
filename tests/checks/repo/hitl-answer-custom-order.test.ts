@@ -20,3 +20,11 @@ test('custom 必须在提交前填卡；填不进去就拒绝提交（不把预�
   assert.match(SOURCE, /拒绝提交/, '填卡失败必须拒绝提交并给处方')
   assert.match(SOURCE, /process\.exitCode = 3/, '填卡失败退出码 = 3（未答 ≠ 已答）')
 })
+
+// 负例留证 2026-12-20：BUG-877——hitl-answer 只看 review.md prose，忽视权威 review/readiness.json：
+// prose PASS + 声明 FAIL/invalid 时仍放行 HITL2 自动推荐的「定稿」。修复后改用 readinessOfBundle
+//（行为回归住 tests/run/channel/ask-drive.spec.ts，本文件只钉接线）。
+test('BUG-877 hitl-answer 接线：用 readinessOfBundle，不再 terminalReadiness prose-only', () => {
+  assert.match(SOURCE, /readinessOfBundle\(dir\)/, 'hitl-answer 必须读权威结构化 readiness')
+  assert.doesNotMatch(SOURCE, /terminalReadiness\(/, 'hitl-answer 不得只读 prose readiness')
+})

@@ -9,7 +9,7 @@
 import { errorDetailOf } from '../lib/shared/error-detail.ts'
 import {
   NEVER_FALLBACK_ERROR_CODES, detectBlockedShell, errorCodeOf, fallbackForError, fallbackNotice, fallbackStatusMatches,
-  fallbackUrlCheck, isFallbackSafePublicIp, legBudget, remainingAfterLocal, softBlockedNotice,
+  fallbackUrlCheck, isFallbackSafePublicIp, legBudget, remainingAfterLocal, softBlockedHtmlBody, softBlockedNotice,
 } from './policy.ts'
 
 /** Structural subset of `WebFetchResult` the orchestration needs (no vendor import). */
@@ -151,6 +151,14 @@ function softBlockedOutcome(deps: FallbackDeps, safeUrl: string, localOutcome: F
   emitTrace(deps.log, 'warn', 'soft_blocked', {
     url: safeUrl, localStatus: localOutcome.statusCode, reason: blockedShell.kind ?? 'unknown',
   })
+  if (localOutcome.body.kind === 'html') {
+    // Don't prepend Markdown to HTML: it gets escaped by turndown or swallowed with the whole
+    // deep document (`[HTML content omitted]`). Flatten to text so the notice always reaches the model.
+    return {
+      ...localOutcome,
+      body: { kind: 'text', content: softBlockedHtmlBody(blockedShell, localOutcome.body.content) },
+    }
+  }
   return {
     ...localOutcome,
     body: { ...localOutcome.body, content: softBlockedNotice(blockedShell) + localOutcome.body.content },

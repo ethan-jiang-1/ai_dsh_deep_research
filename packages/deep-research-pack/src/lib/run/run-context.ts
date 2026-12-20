@@ -20,6 +20,8 @@
  *   final/brief*.json → eof（500 行/页，最多 64 页）；plan.md / plan/vN.md → 800 行；其余 → 40 行
  */
 
+import { isHtmlViewFileName } from './artifact-read.ts'
+
 /** D28 的三种操作桶；发现顺序 = 根 → archive → _abandoned。 */
 type Bucket = 'root' | 'archive' | 'abandoned'
 
@@ -114,6 +116,8 @@ type Failure = { readonly ok: false; readonly reason: 'missing' | 'unreadable'; 
 /** 文件 → 读策略（eof 或行数上限）。 */
 export function readPolicyOf(name: string): 'eof' | number {
   if (EOF_NAME.test(name)) return 'eof'
+  // BUG-886：HTML 发现按大小写不敏感/非 ASCII，读取也要同一语法（本地/大写文件名不能落 40 行截断）。
+  if (name.startsWith('final/') && isHtmlViewFileName(name.slice('final/'.length))) return 'eof'
   if (PLAN_NAME.test(name)) return 800
   return DEFAULT_LINES
 }

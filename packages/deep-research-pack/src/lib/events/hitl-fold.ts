@@ -18,6 +18,7 @@
 
 import { argsObjectOf, resultBlockText } from './journal-wire.ts'
 import { translateZh, type PackTranslate } from '../shared/i18n.ts'
+import { asRecord } from '../shared/text-fold.ts'
 
 /** 一个 journal 事件的最小形状（wire 事件；只取折算要用的字段）。 */
 interface JournalEventLike {
@@ -73,6 +74,19 @@ function isResultFor(event: unknown, callId: string | undefined): boolean {
     || data?.callId === callId
 }
 
+/** 真人 user/message 才关闭 pending：source.kind === 'user'（BUG-884）。 */
+function isHumanUserMessage(event: unknown): boolean {
+  const data = asRecord(asRecord(event)?.data)
+  return asRecord(data?.source)?.kind === 'user'
+}
+
+/** tool/result 的 error.code；DSH 0.3.0 崩溃恢复的 TOOL_OUTCOME_UNKNOWN 保持提问活跃。 */
+function resultErrorCodeOf(event: unknown): string | undefined {
+  const data = asRecord(asRecord(event)?.data)
+  const error = asRecord(data?.error)
+  return typeof error?.code === 'string' ? error.code : undefined
+}
+
 /** 末位 ask 的定位（index / callId / time / 问数）。 */
 interface LastAsk {
   readonly index: number
@@ -117,9 +131,10 @@ function lastAskStateMachine(events: readonly unknown[]): { pending: boolean; as
     const e = event as JournalEventLike
     if (e.type === 'tool/result' && isResultFor(event, ask.callId)) {
       if (TIMED_PENDING.test(resultTextOf(event))) continue // timed 超时落定：仍可答，继续找关闭事件
+      if (resultErrorCodeOf(event) === 'TOOL_OUTCOME_UNKNOWN') continue // 崩溃恢复：仍可答，继续找关闭事件
       return { pending: false, ask: undefined } // answers 形态或错误/取消：已终
     }
-    if (e.type === 'user/message') return { pending: false, ask: undefined } // 真人已应（答案批次/新指令）
+    if (e.type === 'user/message' && isHumanUserMessage(event)) return { pending: false, ask: undefined } // 真人已应（答案批次/新指令）
   }
   return { pending: true, ask }
 }

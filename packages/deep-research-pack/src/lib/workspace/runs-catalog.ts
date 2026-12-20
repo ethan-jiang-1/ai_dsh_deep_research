@@ -92,15 +92,17 @@ function deriveStatus(args: {
   readonly location: RunLocation
   readonly unreadable: boolean
   readonly delivered: boolean
+  readonly finalOnDisk: boolean
   readonly verdict: ReviewVerdict
 }): RunCatalogStatus {
   if (args.unreadable) return 'unreadable'
   if (args.location === 'abandoned') return 'abandoned'
   if (args.location === 'archive') return 'archived'
-  if (args.delivered) return 'delivered'
-  if (args.verdict === 'pass') return 'reviewed_pass'
+  // BUG-887：审查 fail/conflict 必须先于“已交付”告警；回执只有在终稿确实在盘时才算 delivered。
   if (args.verdict === 'fail') return 'reviewed_fail'
   if (args.verdict === 'conflict') return 'reviewed_conflict'
+  if (args.delivered && args.finalOnDisk) return 'delivered'
+  if (args.verdict === 'pass') return 'reviewed_pass'
   return 'in_progress'
 }
 
@@ -248,6 +250,7 @@ export async function scanRunsCatalog(source: RunSource, signal?: AbortSignal): 
           location: bucket.location,
           unreadable: unreadableError !== undefined,
           delivered,
+          finalOnDisk: hasFinalMd || latestFinalVersion !== null || latestReaderVersion !== null,
           verdict,
         }),
         delivered,
@@ -268,7 +271,11 @@ export async function scanRunsCatalog(source: RunSource, signal?: AbortSignal): 
 export function preferredFinalPathOf(
   run: Pick<RunCatalogEntry, 'rootPath' | 'hasFinalMd' | 'latestFinalVersion' | 'latestReaderVersion'>,
 ): string | null {
-  if (run.latestReaderVersion !== null) return `${run.rootPath}/final/readable-v${run.latestReaderVersion}.md`
+  // BUG-887：读者版不是永远优先；它的版本低于审计版时（reader v1 遮 final v2）必须读更高版本。
+  if (run.latestReaderVersion !== null
+    && (run.latestFinalVersion === null || run.latestReaderVersion >= run.latestFinalVersion)) {
+    return `${run.rootPath}/final/readable-v${run.latestReaderVersion}.md`
+  }
   if (run.latestFinalVersion !== null) return `${run.rootPath}/final/v${run.latestFinalVersion}.md`
   if (run.hasFinalMd) return `${run.rootPath}/final.md`
   return null

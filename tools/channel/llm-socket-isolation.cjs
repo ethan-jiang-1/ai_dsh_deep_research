@@ -53,7 +53,28 @@ function requestOf(input) {
 function deepSeekMessagesUrl(url) {
   let parsed;
   try { parsed = new URL(url); } catch { return false; }
-  return parsed.hostname === 'api.deepseek.com' && parsed.pathname.endsWith('/messages');
+  const path = parsed.pathname.replace(/\/+$/, '');
+  return parsed.hostname === 'api.deepseek.com' && (
+    path.endsWith('/messages') || path === '/v1/tools/search' || path === '/v1/tools/fetch'
+  );
+}
+
+// BUG-870：走 DSH 同一套代理环境语义（HTTP(S)_PROXY / ALL_PROXY / NO_PROXY），否则 `new Agent`
+// 会绕开 dsh-http-proxy 装好的全局 dispatcher。单独 per-request agent 仍保证 connections:1。
+function isolationDispatcher(undici) {
+  const env = process.env;
+  const httpProxy = env.HTTP_PROXY ?? env.http_proxy ?? env.ALL_PROXY ?? env.all_proxy;
+  const httpsProxy = env.HTTPS_PROXY ?? env.https_proxy ?? httpProxy;
+  const noProxy = env.NO_PROXY ?? env.no_proxy;
+  if ((httpProxy || httpsProxy) && typeof undici.EnvHttpProxyAgent === 'function') {
+    return new undici.EnvHttpProxyAgent({
+      connections: 1,
+      ...(httpProxy ? { httpProxy } : {}),
+      ...(httpsProxy ? { httpsProxy } : {}),
+      ...(noProxy ? { noProxy } : {}),
+    });
+  }
+  return new undici.Agent({ connections: 1 });
 }
 
 globalThis.fetch = async function llmSocketIsolationFetch(input, init) {
@@ -76,7 +97,7 @@ globalThis.fetch = async function llmSocketIsolationFetch(input, init) {
     rideCount += 1;
     const n = rideCount;
     if (n <= 3) console.warn(`${TAG} 第 ${n} 次骑行一次性连接（此后的不再逐条打印）`);
-    const agent = new undici.Agent({ connections: 1 });
+    const agent = isolationDispatcher(undici);
     const rawHeaders = (init && init.headers) ?? request?.headers ?? {};
     const headers = rawHeaders instanceof Headers ? Object.fromEntries(rawHeaders.entries()) : rawHeaders;
     let body = init !== undefined && 'body' in init ? init.body : request?.body;
@@ -84,11 +105,19 @@ globalThis.fetch = async function llmSocketIsolationFetch(input, init) {
       try { body = Buffer.from(await request.clone().arrayBuffer()); } catch { body = request.body; }
     }
     const signal = (init && init.signal) ?? request?.signal;
+    const redirect = (init && init.redirect) ?? request?.redirect;
     // 生命周期：响应体读尽（tee 旁路跟随到真末尾——vendor 在 message_stop 后弃读也不影响）
     // 或超时兜底 → 关闭 Agent（socket 随之释放，永不回池）。
     let closed = false;
-    const close = () => { if (!closed) { closed = true; agent.close().catch(() => {}); } };
-    setTimeout(close, AGENT_MAX_LIFETIME_MS).unref?.();
+    let lifetimeTimer;
+    const close = () => {
+      if (closed) return;
+      closed = true;
+      if (lifetimeTimer !== undefined) clearTimeout(lifetimeTimer);
+      agent.close().catch(() => {});
+    };
+    lifetimeTimer = setTimeout(close, AGENT_MAX_LIFETIME_MS);
+    lifetimeTimer.unref?.();
     issued = true;
     let res;
     try {
@@ -100,6 +129,7 @@ globalThis.fetch = async function llmSocketIsolationFetch(input, init) {
         ...(body === undefined ? {} : { body }),
         ...(streamBody ? { duplex: 'half' } : {}),
         ...(signal === undefined ? {} : { signal }),
+        ...(redirect === undefined ? {} : { redirect }),
         dispatcher: agent,
       });
     } catch (e) {

@@ -55,3 +55,20 @@ test('boot-run-body.sh 重建契约咬人：摘掉决策/逃生口/备份恢复�
   const relapse = `dsh --profile "$PROFILE" --from-default-profile web --dump-config >/dev/null\n${text}`
   assert.ok(bootRunRebuildContractProblems(relapse).some(p => p.includes('复发形态')), '破坏性 CLI 前置必须红')
 })
+
+// 负例留证 2026-12-20：BUG-866——run-driver 的 rebuildChannelFromDrift 先 rmSync(profileDir) 再交给
+// boot-run-body，用户层已在决策前消失 → fresh-install 跳过 USER_PATCH_BACKUP；且 restore_user_patch
+// 未 mkdir -p、cp 失败仍先 rm 备份。修复后 DSH_RUN_REBUILD=1 让 profile_ok 让路、恢复先建目录且失败保备份。
+test('BUG-866：boot-run-body 的 rebuild 放行必须在 profile_ok 之前仍走备份重建；restore 先 mkdir 且失败保备份', () => {
+  const text = readFileSync(join(ROOT, 'tools/channel/boot-run-body.sh'), 'utf8')
+  assert.ok(text.includes('if profile_ok && [ "${DSH_RUN_REBUILD:-0}" != "1" ]; then'), 'DSH_RUN_REBUILD=1 必须让 profile_ok 也让路进入备份重建分支')
+  const start = text.indexOf('restore_user_patch()')
+  const end = text.indexOf('\n  }', start)
+  assert.ok(start >= 0 && end > start, '缺 restore_user_patch 函数')
+  const body = text.slice(start, end)
+  const mkdirAt = body.indexOf('mkdir -p "$PROFDIR"')
+  const cpAt = body.indexOf('if cp "$USER_PATCH_BACKUP"')
+  assert.ok(mkdirAt >= 0 && cpAt > mkdirAt, 'rm -rf 后必须 mkdir -p "$PROFDIR" 再 cp')
+  assert.ok(body.indexOf('rm -f "$USER_PATCH_BACKUP"') > cpAt, '只能在 cp 成功分支删备份——失败必须保留')
+  assert.ok(body.includes('if cp "$USER_PATCH_BACKUP"'), 'cp 带成功判断，不能无条件删备份')
+})

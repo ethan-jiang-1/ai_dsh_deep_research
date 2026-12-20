@@ -1,6 +1,9 @@
 // content-effect.spec.ts — 内容注入行挂载真实 DSH Cordis Context（D60 / R4 从手写 fake ctx 升级为真原语）。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
+import { existsSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { Context } from '../../../vendor/dsh/vendor/cordis/src/index.ts'
 import { apply } from '../../../packages/deep-research-pack/src/content/index.ts'
 
@@ -145,6 +148,24 @@ test('content.apply：research-worker / research-wave 仅注入共享核，剥�
     const leadRendered = entry({ agent: { session: { header: { agentPreset: 'lead' } } } })
     assert.equal(leadRendered.includes('## 交互纪律'), true, 'lead 必须保留完整手册')
     await fork.dispose()
+  } finally {
+    await ctx.fiber.dispose()
+  }
+})
+
+// 负例留证 2026-12-20：BUG-882——源码态 `src/content/index.ts` 的 PACK_ROOT=上一级 src，
+// `research_pack_root/content/templates` 不存在（12_PACK_ROOT）。修复后按 content/manual.md 存在性认包根。
+test('BUG-882 content.apply 源码态：默认 research_pack_root 指向包根且 content/templates 存在', async () => {
+  const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
+  const { ctx, vars } = mountContentHarness()
+  try {
+    apply(ctx)
+    const provider = vars.get('research_pack_root')
+    assert.equal(typeof provider, 'function')
+    const packRoot = (provider as () => string)()
+    assert.equal(packRoot, join(ROOT, 'packages', 'deep-research-pack'))
+    assert.equal(existsSync(join(packRoot, 'content', 'manual.md')), true)
+    assert.equal(existsSync(join(packRoot, 'content', 'templates')), true)
   } finally {
     await ctx.fiber.dispose()
   }

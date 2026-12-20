@@ -61,6 +61,6 @@
 | [triggers](./triggers.md) | 会自然遇到、可能改变旧决定的具体观察 | 可选短索引，完整理由留 owner |
 | [_archived](./_archived/README.md) | 已离开活跃区的卡片与研究 | 按结果分池维护热窗与 [`ledger.json`](_archived/ledger.json) 冷账本；操作宪章与容错 = [`_archived/AGENTS.md`](_archived/AGENTS.md) |
 
-新 issue frontmatter 顺序为 `status`、`opened`；bug 为 `status`、`severity`、`opened`；research 题名页为 `status`、`opened`（模板 = 各 README），材料为 `topic`、一行 `intent`，不可带 `status`。历史归档可保留旧形态。各 README 是对应文件清单；`pnpm verify` 的结构检查只证明被检查的形状，不证明卡片判断、证据质量、用户授权或实施验收。
+新 issue frontmatter 顺序为 `status`、`opened`；bug 为 `status`、`severity`、`opened`、`source`；research 题名页为 `status`、`opened`（模板 = 各 README），材料为 `topic`、一行 `intent`，不可带 `status`。历史归档可保留旧形态。各 README 是对应文件清单；`pnpm verify` 的结构检查只证明被检查的形状，不证明卡片判断、证据质量、用户授权或实施验收。
 
 状态行标有 🔒 的触发条件只能由用户判定。归档默认不展开阅读；从索引或来源卡片按需进入。

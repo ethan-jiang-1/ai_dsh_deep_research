@@ -101,6 +101,15 @@ export const ARTIFACT_POLICY: Readonly<Record<string, ArtifactPolicy>> = {
 }
 
 /**
+ * final/ 直属 HTML 视图文件名：大小写不敏感、允许非 ASCII；必须是单个路径段（不得含分隔符）。
+ * 这个是发现（htmlViewNamesOf）与读取 policy 共用的命名事实，避免两边正则各写一套再次漂移。
+ * @param name - `final/` 内的直接文件名（不带前缀）。
+ */
+export function isHtmlViewFileName(name: string): boolean {
+  return name.length > 0 && !name.includes('/') && !name.includes('\\') && name.toLowerCase().endsWith('.html')
+}
+
+/**
  * 文件名 → 策略；final/ 下的版本/读者版按正则匹配，其余未知名 → null。
  * @param name - bundle 内的相对文件名。
  * @returns 策略或 null（未登记 = 调用方必须 fail-loud）。
@@ -114,7 +123,7 @@ export function artifactPolicyOf(name: string): ArtifactPolicy | null {
   if (/^final\/v[1-9]\d{0,5}\.md$/.test(name)) return { nonEmpty: true, json: false }
   if (/^final\/readable(?:-v[1-9]\d{0,5})?\.md$/.test(name)) return { nonEmpty: true, json: false }
   if (/^final\/brief(?:-v[1-9]\d{0,5})?\.json$/.test(name)) return { nonEmpty: true, json: true }
-  if (/^final\/[A-Za-z0-9_.-]+\.html$/.test(name)) return { nonEmpty: true, json: false }
+  if (name.startsWith('final/') && isHtmlViewFileName(name.slice('final/'.length))) return { nonEmpty: true, json: false }
   return null
 }
 

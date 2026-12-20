@@ -330,7 +330,14 @@ export function parseReadinessDeclaration(
       if (!Number.isInteger(value) || (value as number) < 0) { problems.push(`counts.${key} 必须是 ≥0 的整数`); continue }
       normalized[key] = value as number
     }
-    if (problems.length === 0) counts = normalized as unknown as ReadinessCounts
+    if (problems.length === 0) {
+      counts = normalized as unknown as ReadinessCounts
+      // BUG-872：PASS 是终局判定（present / deliveryGate 的前置）——带 critical 或 unverified 的
+      // counts 不是 PASS。形状校验与值间一致性都必须在这里拒绝，不能等下游另判。
+      if (record.readiness === 'PASS' && (counts.critical !== 0 || counts.unverified !== 0)) {
+        problems.push(`readiness=PASS 要求 counts.critical=0 且 counts.unverified=0（当前 critical=${counts.critical}, unverified=${counts.unverified}）`)
+      }
+    }
   }
   if (problems.length > 0 || counts === null) return { ok: false, detail: `review/readiness.json 不合法：${problems.join('；')}` }
   return { ok: true, value: { readiness: record.readiness as Readiness, conditional: record.conditional === true, counts } }
@@ -448,7 +455,23 @@ export function decisionsLines(questionText: string): string[] {
  * @returns 是否为 HITL2 记录行。
  */
 export function isHitl2Mention(line: string): boolean {
+  // 记录行只判在场（措辞不参与决策；决策由门③事件链判——BUG-075/BUG-140 钉住）。
   return /HITL2/i.test(line) || (/交付审阅/.test(line) && /代理模拟|hitl-answer/.test(line))
+}
+
+/**
+ * BUG-873：能当「HITL2 拍板记录」用的行（给没有事件链可读的 present 前置 / escalation 豁免用）。
+ * 在 isHitl2Mention 的在场判据上排除明确的「尚未完成/未拍板」否定式；门③的 mention 判据不变。
+ */
+export function isHitl2DecisionMention(line: string): boolean {
+  if (!isHitl2Mention(line)) return false
+  const negated = new RegExp(
+    '(?:尚未|还未|还没|没有)\\s*(?:完成|拍板|确认|通过)'
+    + '|(?:未完成|未拍板|未确认|未通过)'
+    + '|(?:not|never|no)\\s+(?:yet\\s+)?(?:completed|finished|approved|finalized|decided)',
+    'i',
+  )
+  return !negated.test(line)
 }
 
 /**
@@ -460,25 +483,24 @@ export function isHitl2Mention(line: string): boolean {
 export function runTypeFromQuestionText(questionText: string | null | undefined): 'quick_factual' | 'other' | null {
   if (typeof questionText !== 'string' || questionText.trim() === '') return null
   const stripMd = (s: string) => s.replace(/\*\*|__|`/g, '').trim()
-  const quickValue = (value: string) => /^(?:quick_factual|快速事实核查)/.test(stripMd(value))
+  const quickValue = (value: string) => /^(?:quick_factual|快速事实核查)/.test(stripMd(value).replace(/^[-*]\s*/, '').trim())
   const lines = questionText.split('\n')
+  // BUG-874：只认结构化字段（中英文键）；字段说了话就照它判，不再回退到全文子串——否定的
+  // 「无需快速事实核查」/代码块里的 quick_factual 都不是研究类型。
   for (const line of lines) {
     const cleanLine = stripMd(line)
-    const field = /^\s*[-*]?\s*研究类型\s*[:：]\s*(.+)$/.exec(cleanLine)
+    const field = /^\s*[-*]?\s*(?:研究类型|research[ _-]?type)\s*[:：]\s*(.+)$/i.exec(cleanLine)
     if (field?.[1] !== undefined) return quickValue(field[1]) ? 'quick_factual' : 'other'
   }
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]
-    if (line === undefined || !/^#{1,6}\s*研究类型\s*$/.test(stripMd(line))) continue
-    for (let j = i + 1; j < lines.length; j++) {
-      const value = lines[j]?.trim() ?? ''
-      if (value === '' || value.startsWith('#')) break
-      return quickValue(value) ? 'quick_factual' : 'other'
-    }
+    if (line === undefined || !/^#{1,6}\s*(?:研究类型|research[ _-]?type)\s*$/.test(stripMd(line))) continue
+    let j = i + 1
+    while (j < lines.length && (lines[j] ?? '').trim() === '') j += 1
+    const value = lines[j]?.trim() ?? ''
+    // 空章节 / 遇下一标题 = 没有类型声明，按 other 处理（不回落全文猜）。
+    if (value === '' || value.startsWith('#')) return 'other'
+    return quickValue(value) ? 'quick_factual' : 'other'
   }
-  const body = questionText
-    .replace(/^#{1,6}\s*Decisions\b[\s\S]*?(?=^#{1,6}\s|$(?![\s\S]))/im, '')
-    .replace(/<[^>]*\bquick_factual\b[^>]*>/gi, '')
-    .replace(/(?:不是|非|not)\s*(?:\*\*|__|`)?(?:quick_factual|快速事实核查)/gi, '')
-  return /\bquick_factual\b|快速事实核查/.test(body) ? 'quick_factual' : 'other'
+  return 'other'
 }

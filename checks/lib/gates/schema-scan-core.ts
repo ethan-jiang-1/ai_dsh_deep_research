@@ -205,12 +205,15 @@ export function hygieneOf(bundleDir: string): string[] {
       const lower = ent.name.toLowerCase()
       const isMarkdown = lower.slice(-3) === '.md'
       const isEvidenceText = rel.startsWith('evidence/') && /\.(?:json|txt|ya?ml)$/.test(lower)
-      if ((!isMarkdown && !isEvidenceText) || OPS_ARTIFACTS.has(ent.name)) continue
+      // BUG-868：final/ 的 HTML / brief*.json / .MD 都是正式交付物文本面；OPS_ARTIFACTS 只跳过
+      // bundle 根的运维生成物（以前 basename 一票跳过，连 final/audit.md 也漏扫）。
+      const isFinalText = rel.startsWith('final/') && /\.(?:json|txt|ya?ml|html?)$/.test(lower)
+      if ((!isMarkdown && !isEvidenceText && !isFinalText) || OPS_ARTIFACTS.has(rel)) continue
       const text = readFileSync(p, 'utf8')
       const hyText = stripEvidenceVerbatimQuotes(rel, text)
       if (ABS_PATH_RE.test(hyText)) core.push(`${rel} 含绝对路径（D28 新 run 禁）`)
       if (/(?:^|[\\/\s])\.\.[\\/]drt_/mu.test(text)) core.push(`${rel} 含跨 bundle 路径 ../drt_（D28 新 run 禁）`)
-      const cross = text.split('\n').find(l => /\[来源:[^\]]*drt_/.test(l))
+      const cross = text.split('\n').find(l => /\[来源[:：][^\]]*drt_/.test(l))
       if (cross !== undefined) core.push(`${rel} 含跨 bundle [来源:]（D28 新 run 禁）`)
     }
   }

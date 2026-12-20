@@ -62,7 +62,7 @@ export interface ParsedMethodHeading {
 const HEADING_LINE = /^##\s+(.+)$/
 /** 标题段：`（…）` / `(…)` 来源注记，或 `〔…〕` 标注。 */
 const HEADING_SEGMENT = /^(?:[（(][^）)]*[）)]|〔[^〕]*〕)/
-const DEFAULT_MARK = '〔默认偏好〕'
+export const DEFAULT_MARK = '〔默认偏好〕'
 /** Unicode 格式字符（Cf：零宽空格/软连字符/LRM 等）——不可见，不能进 name 身份（BUG-167）。 */
 const FORMAT_CHARS = /\p{Cf}/gu
 const FORMAT_CHAR = /\p{Cf}/u

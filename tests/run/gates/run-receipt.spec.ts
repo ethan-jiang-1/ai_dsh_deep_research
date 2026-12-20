@@ -472,3 +472,53 @@ test('BUG-425：schema 非法回执（version/slug/gate.status）→ RED，且�
     cleanup()
   }
 })
+
+// 负例留证 2026-12-20：BUG-864——修复前 receiptProblems 只在 sha 是 string 时比对：final.sha256:null、
+// 删 readable/audit.sha256、删 final 段都 0 problem（篡改终稿也过），decodeDeliveredReceipt 的
+// placeholderPath 还让 `../../etc/passwd<a>` 原样成为 delivery.path。
+// 修复后 sha 必填并被对账；placeholder 仅限 templates/run/delivered.json 的 drt_<slug>/final/vN.md。
+test('BUG-864：回执 sha256 必填（null/缺字段/缺段）→ 红；合法回执与模板占位仍绿', async () => {
+  const { decodeDeliveredReceipt, deliveryFromReceipt } = await import('../../../packages/deep-research-pack/src/lib/run/final-target.ts')
+  const { dir, cleanup } = makeRoot()
+  try {
+    const b = writeBundle(dir)
+    writeFileSync(join(b, 'final', 'readable-v2.md'), '# Reader v2\n')
+    const base = {
+      version: 1,
+      slug: 'drt_x',
+      acceptedAt: '2026-12-20T00:00:00Z',
+      gate: { status: 'PASS', exit: 0 },
+      final: { version: 2, sha256: sha256Of(join(b, 'final', 'v2.md')) },
+      readable: { path: 'final/readable-v2.md', sha256: sha256Of(join(b, 'final', 'readable-v2.md')) },
+      audit: { critical: 0, sha256: sha256Of(join(b, 'audit.md')) },
+    }
+    const write = (receipt: unknown) => writeFileSync(join(b, 'delivered.json'), JSON.stringify(receipt))
+    write(base)
+    assert.deepEqual(receiptProblems(b).problems, [])
+
+    write({ ...base, final: { ...base.final, sha256: null } })
+    assert.ok(receiptProblems(b).problems.some(p => /final.*sha256|缺 sha256/.test(p)), 'final.sha256=null 必须 red')
+    write({ ...base, readable: { path: 'final/readable-v2.md' } })
+    assert.ok(receiptProblems(b).problems.some(p => /readable.*sha256|缺 sha256/.test(p)), 'readable 缺 sha256 必须 red')
+    write({ ...base, audit: { critical: 0 } })
+    assert.ok(receiptProblems(b).problems.some(p => /audit.*sha256|缺 sha256/.test(p)), 'audit 缺 sha256 必须 red')
+    write({ ...base, final: undefined, present: { path: 'drt_x/final/v2.md', version: 2 } })
+    assert.ok(receiptProblems(b).problems.some(p => /final 回执段/.test(p)), '缺 final 段必须 red（present 仍可定位时也必须报）')
+    write(base)
+    writeFileSync(join(b, 'final', 'v2.md'), '# v2 被改\n')
+    assert.ok(receiptProblems(b).problems.some(p => /final.*哈希|sha256/.test(p)), '篡改 final 必须 red')
+
+    // 占位：非法角括号路径必须被 decode 拒，模板那一枚占位仍可 decode（BUG-512 负控）。
+    const broken = {
+      version: 1, slug: 'drt_x', acceptedAt: '2026-12-20T00:00:00Z', gate: { status: 'PASS' },
+      present: { path: '../../etc/passwd<a>', version: 1 }, final: { version: 1 },
+    }
+    assert.equal(decodeDeliveredReceipt(broken).ok, false, '含 <...> 的越界 present.path 必须被 decode 拒')
+    assert.equal(deliveryFromReceipt(broken), null)
+    const template = JSON.parse(readFileSync(join(process.cwd(), 'packages', 'deep-research-pack', 'content', 'templates', 'run', 'delivered.json'), 'utf8'))
+    assert.equal(decodeDeliveredReceipt(template).ok, true, 'delivered.json 模板占位必须仍可 decode')
+    assert.ok(deliveryFromReceipt(template) !== null, '模板占位必须仍产出 delivery（BUG-512 负控）')
+  } finally {
+    cleanup()
+  }
+})

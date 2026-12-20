@@ -4,7 +4,7 @@
  * 纯函数（keyless）；文本级替换——保留库头（第一个 `## ` 之前）、其它条目（含旧格式正文）与空行；
  * 同名条目整段覆盖。四字段必须都有内容（「（待定）」占位符由 parser 归一为空，不在此放行）。
  */
-import { SECTION_LABELS, methodNameIssue, parseMethodHeading, renderLibraryEntry, renderMethodHeading, type LibraryEntry } from './library-fold.ts'
+import { DEFAULT_MARK, SECTION_LABELS, foldLibrary, methodNameIssue, parseMethodHeading, renderLibraryEntry, renderMethodHeading, stripFormatChars, type LibraryEntry } from './library-fold.ts'
 
 /** upsert 结果：动作 + 名称 + 写入后的全文。 */
 interface UpsertMethodEntryResult {
@@ -14,6 +14,20 @@ interface UpsertMethodEntryResult {
 }
 
 const normalizeLibraryText = (raw: string): string => raw.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n')
+
+/**
+ * BUG-880：从 `from` 起找下一条被 parseMethodHeading 认可的方法标题（同源边界）。
+ * 不能用 `/^##\s/m`——`## （补充说明）` 这类夹层会被 parse 判 null 却会被旧边界当成下一章，
+ * 删除/覆盖时把目标尾部字段嫁接到存活条目上。
+ */
+function nextMethodHeadingOffset(text: string, from: number): number {
+  let offset = from
+  for (const line of text.slice(from).split('\n')) {
+    if (parseMethodHeading(line) !== null) return offset
+    offset += line.length + 1
+  }
+  return -1
+}
 
 /**
  * 写入/覆盖一条方法库条目。
@@ -62,9 +76,8 @@ export function upsertMethodEntry(
   if (target.length === 1) {
     const start = target[0]?.offset ?? 0
     const afterHeading = start + (target[0]?.line.length ?? 0)
-    const rest = text.slice(afterHeading)
-    const nextHeading = rest.search(/^##\s/m)
-    const end = nextHeading === -1 ? text.length : afterHeading + nextHeading
+    const nextHeading = nextMethodHeadingOffset(text, afterHeading)
+    const end = nextHeading === -1 ? text.length : nextHeading
     const tail = text.slice(end).replace(/^\n+/, '')
     next = `${text.slice(0, start)}${block}\n\n${tail}`.replace(/\n{3,}/g, '\n\n').trimEnd() + '\n'
     action = 'updated'
@@ -100,7 +113,11 @@ function stripDefaultMarkerFromHeading(line: string): string {
   const firstSegment = line.search(/[（(〔]/)
   if (firstSegment === -1) return line
   const head = line.slice(0, firstSegment)
-  const tail = line.slice(firstSegment).replace(/\s*〔默认偏好〕/g, '')
+  // BUG-880：parseMethodHeading 先剥 \p{Cf} 再识别 `〔默认偏好〕`（如 `〔默\u200b认偏好〕`），
+  // 这里也必须按同一规范化后比对，不能对原串做字面替换（否则 clear 后仍 default → 抛错锁死）。
+  const tail = line.slice(firstSegment).replace(/\s*〔[^〕]*〕/gu, segment => (
+    stripFormatChars(segment.slice(segment.indexOf('〔'))).trim() === DEFAULT_MARK ? '' : segment
+  ))
   return `${head}${tail}`.trimEnd()
 }
 
@@ -186,11 +203,20 @@ export function removeMethodEntry(rawText: string, name: string): { removed: boo
   if (matches.length > 1) throw new Error(`库里有重名方法「${target}」，拒绝删除`)
   const start = matches[0]?.offset ?? 0
   const afterHeading = start + (matches[0]?.line.length ?? 0)
-  const rest = text.slice(afterHeading)
-  const nextHeading = rest.search(/^##\s/m)
-  const end = nextHeading === -1 ? text.length : afterHeading + nextHeading
+  const nextHeading = nextMethodHeadingOffset(text, afterHeading)
+  const end = nextHeading === -1 ? text.length : nextHeading
   const next = `${text.slice(0, start)}${text.slice(end).replace(/^\n+/, '')}`
     .replace(/\n{3,}/g, '\n\n')
     .trimEnd()
   return { removed: true, text: `${next}${next === '' ? '' : '\n'}` }
+}
+
+/**
+ * BUG-880：删除回读核对——除被删名外，存活条目折叠结果必须逐字段全等（防边界切错把尾部
+ * 字段嫁接到邻项，旧 verify 只看「删掉名不在」会假绿）。
+ */
+export function removePreservesSurvivors(beforeText: string, afterText: string, removedName: string): boolean {
+  const before = foldLibrary(beforeText).filter(entry => entry.name !== removedName)
+  const after = foldLibrary(afterText)
+  return JSON.stringify(before) === JSON.stringify(after)
 }

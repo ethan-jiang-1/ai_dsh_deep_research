@@ -231,3 +231,46 @@ test('fetchWithFallback：fallback 关闭时仍执行 200 挑战页 soft_blocked
   assert.equal(apiCalled, 0)
   assert.match(result.body.content, /soft_blocked/)
 })
+
+// 负例留证 2026-12-20：BUG-869——修复前 IPv6 黑名单漏 fec0::/10 / 2002:: 6to4 嵌 127/169.254 /
+// Teredo；`localhost..` 只剥一个点后 includes('.') 放行；userinfo URL 放行；HTML soft_blocked 拼
+// Markdown 后经 turndown 被转义/深度>512 整段吞掉。修复后这些全部 safe=false 或 body.kind=text。
+test('BUG-869 fetch policy：IPv6 保留/6to4/双尾点/userinfo 不得外发；公网负控放行', () => {
+  for (const ip of ['fec0::1', '2002:7f00:1::', '2002:a9fe:a9fe::1', '2001:0:4136:e378:8000:63bf:3fff:fdd2']) {
+    assert.equal(isFallbackSafePublicIp(ip), false, `${ip} 不得外发`)
+  }
+  assert.equal(isFallbackSafePublicHost('localhost..'), false, '双尾点 localhost 必须被剥全部点后拒')
+  assert.equal(isFallbackSafePublicHost('metadata.internal..'), false, '双尾点 .internal 域必须拒')
+  assert.equal(isFallbackSafePublicHost('example.com..'), true, '正常公网域带尾点仍放行')
+
+  const creds = fallbackUrlCheck('https://user:pass@example.com/')
+  assert.equal(creds.safe, false, 'userinfo URL 不得外发')
+  assert.equal(creds.reason, 'userinfo')
+  assert.equal(fallbackUrlCheck('https://example.com/').safe, true, '正常公网 URL 负控')
+  assert.equal(isFallbackSafePublicIp('2002:5db8:d822::1'), true, '6to4 嵌 93.184.216.34 公网地址仍放行')
+  assert.equal(isFallbackSafePublicIp('2606:4700:4700::1111'), true, '正常公网 IPv6 负控')
+})
+
+test('BUG-869 soft_blocked HTML：不拼 Markdown，body 转 text 让警示不被 turndown 吞掉', async () => {
+  let apiCalled = 0
+  const deepHtml = `<html><head><title>Just a moment...</title></head><body>${'<div>'.repeat(600)}Checking your browser before accessing${'</div>'.repeat(600)}</body></html>`
+  const result = await fetchWithFallback(
+    {
+      now: () => 0,
+      local: async () => ({
+        url: 'https://example.com', statusCode: 200,
+        body: { kind: 'html', content: deepHtml }, truncated: false,
+      }),
+      api: async () => { apiCalled += 1; return undefined },
+      deadline: (_signal, ms) => AbortSignal.timeout(ms),
+      makeError: (message, code, cause) => Object.assign(new Error(message), { code, cause }),
+    },
+    { enabled: true, totalBudgetMs: 10_000, localTimeoutMs: 5_000, fallbackOnStatus: [200], apiKeyEnv: 'X' },
+    { url: 'https://example.com' },
+  )
+  assert.equal(apiCalled, 0)
+  assert.equal(result.body.kind, 'text', 'HTML soft_blocked 必须转 text，避免 turndown 深度/转义吞掉警示')
+  assert.match(result.body.content, /soft_blocked/)
+  assert.match(result.body.content, /不会调用 DeepSeek Fetch API/)
+  assert.doesNotMatch(result.body.content, /<div>/, '转 text 应剥 HTML 标签，警示保持纯文本可见')
+})

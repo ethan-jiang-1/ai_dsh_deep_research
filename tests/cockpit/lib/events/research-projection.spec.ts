@@ -7,6 +7,7 @@ import { SessionId } from '@deepseek-ai/dsh-session/types'
 import {
   RESEARCH_RUN_PROJECTION_KEY,
   applyResearchRunEvent,
+  isSessionProtocolLocked,
   foldResearchRunEvents,
   initialResearchRunState,
   projectResearchRunView,
@@ -88,7 +89,7 @@ test('全生命周期转移：intake → HITL1 挂起(含 timed pending 保持) 
   assert.equal(stillPending.hitlKind, 'hitl1')
 
   // 真人应答 + Lead 落笔写入新 bundle → running + 强绑定新 slug
-  const answered = { type: 'user/message', time: 400, data: {} }
+  const answered = { type: 'user/message', time: 400, data: { source: { kind: 'user' } } }
   const writeQ = {
     type: 'tool/call',
     time: 500,
@@ -575,4 +576,63 @@ test('BUG-852：fork（isSeeded）与 rewind 子会话继承交付事件后不�
   if (matchRewind.kind === 'owned') {
     assert.equal(matchRewind.sessionId, SessionId('s-parent'), 'rewind 子会话不得夺走原会话归属')
   }
+})
+
+// 负例留证 2026-12-20：BUG-884——user/message 分支不查 source.kind（time-context/guard/子代理通知
+// 会清待决 HITL）；TOOL_OUTCOME_UNKNOWN（崩溃恢复）结果被告成已终清 pending。两处都须保留。
+test('BUG-884：非人类 user/message 与 TOOL_OUTCOME_UNKNOWN 不得清除 pending HITL', () => {
+  const ask = {
+    type: 'tool/call', time: 1,
+    data: { name: 'ask_user_question', callId: 'ask-884', arguments: JSON.stringify({ questions: [{ id: 'research_type' }] }) },
+  }
+  assert.equal(foldResearchRunEvents([ask]).phase, 'hitl_pending')
+  const nonHuman = foldResearchRunEvents([ask, { type: 'user/message', time: 2, data: { source: { kind: 'time-context' }, content: [] } }])
+  assert.equal(nonHuman.phase, 'hitl_pending', 'time-context user/message 不得冒充真人应答')
+  const crashed = foldResearchRunEvents([ask, {
+    type: 'tool/result', time: 3,
+    data: {
+      message: { toolCallId: 'ask-884', isError: true, content: [{ type: 'text', text: 'The tool call was interrupted after it was recorded.' }] },
+      error: { name: 'ToolOutcomeUnknownError', code: 'TOOL_OUTCOME_UNKNOWN' },
+    },
+  }])
+  assert.equal(crashed.phase, 'hitl_pending', 'TOOL_OUTCOME_UNKNOWN 保持提问活跃（vendor user-questions）')
+  const human = foldResearchRunEvents([ask, { type: 'user/message', time: 4, data: { source: { kind: 'user' } } }])
+  assert.notEqual(human.phase, 'hitl_pending', '负控：真人消息仍关闭 pending')
+})
+
+// 负例留证 2026-12-20：BUG-884——护栏拒绝的失败 write 的 tool/result 不会撤销 tool/call 已置的
+// writeSlug → isSessionProtocolLocked 永远 true。修复：记录 pendingWrite 快照，失败 result 回滚。
+test('BUG-884：失败 write 不锁协议；先成功后失败的 write 回滚到前一个成功状态', () => {
+  const writeCall884 = (callId: string, slug: string) => ({
+    type: 'tool/call', time: 10,
+    data: { callId, name: 'write', arguments: JSON.stringify({ file_path: `drt_${slug}/question.md` }) },
+  })
+  const result = (callId: string, failed: boolean, time = 20) => ({
+    type: 'tool/result', time,
+    data: {
+      message: { toolCallId: callId, isError: failed, content: [{ type: 'text', text: failed ? 'guard rejected' : 'ok' }] },
+    },
+  })
+  const failed = [writeCall884('w-884-reject', 'rejected'), result('w-884-reject', true)]
+  const failedProjection = foldResearchRunEvents(failed)
+  assert.equal(failedProjection.slug, null, '失败 write 不得建立 writeSlug')
+  assert.equal(failedProjection.phase, 'idle')
+  assert.equal(isSessionProtocolLocked(failed), false, '护栏拒绝不得锁协议')
+
+  const first = [writeCall884('w-884-ok', 'kept'), result('w-884-ok', false)]
+  const afterFirst = foldResearchRunEvents(first)
+  assert.equal(afterFirst.slug, 'kept')
+  const both = [...first, writeCall884('w-884-reject-2', 'rejected2'), result('w-884-reject-2', true, 30)]
+  const afterSecond = foldResearchRunEvents(both)
+  assert.equal(afterSecond.slug, 'kept', '失败 write 必须回滚到前一个成功 write 的状态')
+  assert.equal(isSessionProtocolLocked(both), true, '此前成功 write 的锁仍保留（负控）')
+
+  const unknownOutcome = [writeCall884('w-884-unknown', 'maybe'), {
+    type: 'tool/result', time: 40,
+    data: {
+      message: { toolCallId: 'w-884-unknown', isError: true, content: [{ type: 'text', text: 'interrupted' }] },
+      error: { name: 'ToolOutcomeUnknownError', code: 'TOOL_OUTCOME_UNKNOWN' },
+    },
+  }]
+  assert.equal(foldResearchRunEvents(unknownOutcome).slug, 'maybe', 'TOOL_OUTCOME_UNKNOWN 写可能已落盘，不能当失败回滚')
 })

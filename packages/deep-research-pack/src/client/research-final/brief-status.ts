@@ -17,7 +17,7 @@ import { openRun, type RunSource } from '../../lib/run/run-context.ts'
 import { latestRunVersion } from '../../lib/run/run-fold.ts'
 import type { DeepResearchPackLocaleKey } from '../locales.ts'
 import type { FinalToolbarView } from './FinalToolbar.tsx'
-import { finalViewSetSignatureOf, htmlViewNamesOf } from './html-views.ts'
+import { finalViewSetSignatureOf, htmlViewNamesOf, htmlViewNameForVersion } from './html-views.ts'
 
 function assertNeverState(value: never): never {
   throw new Error(`Unhandled ArtifactState: ${String(value)}`)
@@ -189,7 +189,9 @@ export async function loadFinalBundleArtifacts(input: {
   const resolvedBriefName = briefTargetOf(target, versionNames)
   // V6.1：final/ 内任意 *.html = 一等视图载体（lead 手写的可视化成品），取版本序最新的读取
   const htmlViews = htmlViewNamesOf(versionNames)
-  const latestHtmlPath = htmlViews[0] === undefined ? null : `${FINAL_LEDGER_DIR}/${htmlViews[0]}`
+  // BUG-886：按当前 target.version 选 HTML（v1 选 report-v1.html），无同版本才回退最新。
+  const selectedHtmlName = htmlViewNameForVersion(versionNames, target.version)
+  const latestHtmlPath = selectedHtmlName === null ? null : `${FINAL_LEDGER_DIR}/${selectedHtmlName}`
   const [bodyArt, draftArt, reviewArt, readinessArt, readerArt, briefArt, htmlArt, claimsTuple] = await Promise.all([
     readArtifact(viewIo, target.audit, { signal }),
     readArtifact(viewIo, FINAL_NAME, { signal }),
@@ -219,7 +221,7 @@ export async function loadFinalBundleArtifacts(input: {
   const effectiveView = nextView === 'claims' ? 'audit' : nextView
   const primaryName = watchTargetOf({
     view: effectiveView, body: bodyArt.state, reader: readerState, brief: briefState,
-    audit: target.audit, readerName: target.reader, briefName: resolvedBriefName, draft: FINAL_NAME,
+    audit: target.audit, readerName: target.reader, briefName: resolvedBriefName, htmlName: latestHtmlPath, draft: FINAL_NAME,
   })
   const reading = readinessOfSources({
     reviewText: reviewArt.state === 'ok' ? reviewArt.text : null,

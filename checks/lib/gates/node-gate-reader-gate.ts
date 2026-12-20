@@ -9,6 +9,7 @@
 // run.md 按 epoch 豁免；quick_factual 编制豁免（与 node-gate 其余门同语义）。
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { resolveContainedPath } from './bundle-path.ts'
 import { contractEpochOf, runSchemaOf, runType } from './schema-scan-core.ts'
 import { finalVersionsIn } from '../shared/final-version.ts'
 import { READABLE_CONTRACT_DATE, PRE_CONTRACT_NOTE, isPreContract } from '../shared/node-gate-contracts.ts'
@@ -183,8 +184,9 @@ export function readerGate(bundleDir: string, opts: { asOf?: string | null | und
     if (/^(?:https?:|mailto:|#)/.test(target)) continue
     const clean = (target.split('#')[0] ?? '').split('?')[0] ?? ''
     if (clean === '') continue
-    if (!existsSync(join(bundleDir, 'final', clean))) {
-      problems.push(`${rel} 链接不可解析：${target}（相对 reader 所在 final/ 解析）`)
+    const linked = resolveContainedPath(bundleDir, `final/${clean}`)
+    if (linked === null || !existsSync(linked)) {
+      problems.push(`${rel} 链接不可解析或越出 bundle：${target}（相对 reader 所在 final/ 解析）`)
     }
   }
   const canonicalText = readFileSync(join(bundleDir, 'final', `v${version}.md`), 'utf8')
@@ -198,8 +200,9 @@ export function readerGate(bundleDir: string, opts: { asOf?: string | null | und
     } else {
       for (const ref of collectBriefEvidenceRefs(parsedBrief.value)) {
         const cleanRef = ref.replace(/\\/g, '/').replace(/^\.\//, '').split('#')[0] ?? ''
-        if (!existsSync(join(bundleDir, cleanRef))) {
-          problems.push(`${briefRel} 引用的证据文件不在盘：${ref}`)
+        const refPath = resolveContainedPath(bundleDir, cleanRef)
+        if (refPath === null || !existsSync(refPath)) {
+          problems.push(`${briefRel} 引用的证据文件不在盘或越出 bundle：${ref}`)
         }
       }
     }

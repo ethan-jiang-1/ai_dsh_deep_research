@@ -519,7 +519,7 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
   )
 
   const docKey = sessionIdOrUndefined !== undefined ? `${sessionIdOrUndefined}:${plan.dir}` : undefined
-  const showStudioToc = shouldShowStudioToc(showingBrief, linkifiedMarkdown)
+  const showStudioToc = view !== 'html' && shouldShowStudioToc(showingBrief, linkifiedMarkdown)
   const endorsement = endorsementSummaryOf(claimsSummary)
   const jumpToRiskClaims = (): void => {
     if (studioActive) setStudioTab('claims')
@@ -611,7 +611,17 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
         >
           {showStudioToc && <FinalToc markdown={linkifiedMarkdown} bodyRef={bodyRef} bodyEl={bodyEl} mode="sticky" t={props.t} />}
           <div ref={assignBodyEl} className={`${css.body} ${css.studioBody}`}>
-            <div className={css.studioProse}>{proseContent}</div>
+            {view === 'html' ? (
+              htmlView !== null ? (
+                <iframe
+                  data-testid="final-html-frame"
+                  sandbox=""
+                  srcDoc={htmlView.text}
+                  title={props.t('finalTabHtml')}
+                  className={css.htmlFrame}
+                />
+              ) : <div className={css.message}>{props.t('finalHtmlReadFail')}</div>
+            ) : <div className={css.studioProse}>{proseContent}</div>}
           </div>
           <StudioInspectorPane
             docKey={docKey} mode={studioTab} onChangeMode={setStudioTab} claimsSummary={claimsSummary}

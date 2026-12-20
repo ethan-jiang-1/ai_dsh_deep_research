@@ -90,7 +90,7 @@ export function stagedChangePairingProblems({ staged, read, exists, readHead, re
   // ① 新归档卡（R/A）↔ Note 同暂存集（M 为已归档旧卡的链接/措辞维护，不倒查已冻结 Note）
   const ACTIVE_NOTE_RE = /^notes\/(?:implemented|rejected|proposed)\/.+\.md$/
   for (const entry of staged) {
-    if (!/^[RA]/.test(entry.status)) continue
+    if (!/^[RAC]/.test(entry.status)) continue
     const card = entry.paths.at(-1)
     if (card === undefined || !/^_backlog\/_archived\/settled_issues\/[^/]+\.md$/.test(card)) continue
     if (card.endsWith('/README.md')) continue
@@ -160,7 +160,8 @@ export function stagedChangePairingProblems({ staged, read, exists, readHead, re
     return headChanges.length > 0 && headChanges.every(path => exists(path))
   }
   for (const entry of staged) {
-    if (!/^[AM]/.test(entry.status)) continue
+    // BUG-877：R/C 也是「新翻状态」的入口（仅 A/M 会漏掉改名/复制绕过 fix-evidence 配对）。
+    if (!/^[AMRC]/.test(entry.status)) continue
     const card = entry.paths.at(-1)
     if (card === undefined || !STAGED_ACTIVE_BUG_RE.test(card)) continue
     const text = read(card)
@@ -169,8 +170,8 @@ export function stagedChangePairingProblems({ staged, read, exists, readHead, re
     problems.push(...fixPairProblems(card, text))
   }
   for (const entry of staged) {
-    // 只判**新归档**（R/A）；已归档卡的链接/措辞维护是 M，不应被倒查历史改动。
-    if (!/^[RA]/.test(entry.status)) continue
+    // 只判**新归档**（R/A/C）；已归档卡的链接/措辞维护是 M，不应被倒查历史改动。
+    if (!/^[RAC]/.test(entry.status)) continue
     const card = entry.paths.at(-1)
     if (card === undefined || !STAGED_FIXED_BUG_RE.test(card)) continue
     const text = read(card)

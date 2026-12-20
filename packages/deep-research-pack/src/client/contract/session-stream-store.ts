@@ -85,6 +85,9 @@ function failSub(sub: SubscriberQueue, error: unknown): void {
     sub.waiting = null
     sub.rejectWaiting = null
     reject(error)
+    // BUG-888：rejected `next()` 不会让 for-await 自动调 iterator.return；在此释放订阅与 abort 监听。
+    // 只清当次等待者——有排队帧的订阅保持未关闭，next() 会先 drain 再读 sub.error 并清理。
+    sub.cleanup?.()
   }
 }
 
@@ -315,7 +318,12 @@ export function createSessionStreamStore(
               cleanup()
               return { value: undefined, done: true }
             }
-            if (activeEntry.error !== null) throw toThrownError(activeEntry.error)
+            if (activeEntry.error !== null) {
+              const err = activeEntry.error
+              // BUG-888：直接抛 activeEntry 错误也要先 cleanup，否则死 SubscriberQueue/abort listener 滞留。
+              cleanup()
+              throw toThrownError(err)
+            }
             return await new Promise<IteratorResult<JournalFrame>>((resolve, reject) => {
               sub.waiting = resolve
               sub.rejectWaiting = reject

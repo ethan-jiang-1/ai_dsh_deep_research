@@ -54,12 +54,18 @@ function tabInfo(fullscreen: boolean, address = 'dsh-resource://file/session/s1/
   })
 }
 
-test('V6.1 R1 盘面正本：artifactPolicyOf 的 final/*.html 登记在场（防回退；验证 the world）', () => {
-  const text = readFileSync(fileURLToPath(new URL('../../../packages/deep-research-pack/src/lib/run/artifact-read.ts', import.meta.url)), 'utf8')
-  assert.ok(
-    text.includes('/^final\\/[A-Za-z0-9') && text.includes('\\.html$/.test(name)'),
-    'html 读取策略必须登记在 ARTIFACT_POLICY 正本——移除即红',
-  )
+// 负例留证 2026-12-20：BUG-886——发现与读取 policy 用两套文件名语法，报告-v1.html / Report.HTML 可发现但读 invalid。
+test('BUG-886 R1 盘面正本：artifactPolicyOf / readPolicyOf 接受非 ASCII 与大写 .html', async () => {
+  const { artifactPolicyOf, isHtmlViewFileName } = await import('../../../packages/deep-research-pack/src/lib/run/artifact-read.ts')
+  const { readPolicyOf } = await import('../../../packages/deep-research-pack/src/lib/run/run-context.ts')
+  const { htmlViewNamesOf } = await import('../../../packages/deep-research-pack/src/client/research-final/html-views.ts')
+  assert.equal(isHtmlViewFileName('报告-v1.html'), true)
+  assert.equal(isHtmlViewFileName('Report.HTML'), true)
+  for (const name of ['报告-v1.html', 'Report.HTML']) {
+    assert.deepEqual(artifactPolicyOf(`final/${name}`), { nonEmpty: true, json: false })
+    assert.equal(readPolicyOf(`final/${name}`), 'eof', 'HTML 读全文不落 40 行截断')
+    assert.ok(htmlViewNamesOf([name]).includes(name), '发现同一文件名')
+  }
 })
 
 async function renderFinal(overrides: Record<string, unknown> = {}) {
@@ -174,4 +180,42 @@ test('V6.1 R3 changedWatchedNames：内容修订列出具体文件名（封顶 2
     '封顶 2 个 + 计数',
   )
   assert.deepEqual(changedWatchedNames([]), [])
+})
+
+// 负例留证 2026-12-20：BUG-886——studioActive 分支只走 studio-shell proseContent，HTML view
+// 的 `<iframe data-testid="final-html-frame">` 永远不可达（全屏/宽幕阅读无法呈现 HTML 版）。
+test('BUG-886：全屏 Studio 下点击「HTML」视图仍渲染 final-html-frame', async () => {
+  const { view } = await renderFinal({ useTabInfo: () => tabInfo(true) })
+  try {
+    const seg = [...view.container.querySelectorAll('[data-testid="final-toolbar"] button')]
+      .find(b => (b.textContent ?? '').trim() === zh.finalTabHtml)
+    assert.ok(seg !== undefined, '前置：工具栏有 HTML 入口')
+    fireEvent.click(seg)
+    const frame = view.container.querySelector('iframe[data-testid="final-html-frame"]') as HTMLIFrameElement | null
+    assert.ok(frame !== null, 'Studio 中 HTML iframe 必须可达')
+    assert.equal(view.container.querySelector('[data-testid="final-studio-shell"]') !== null, true, '仍在 Studio shell 内')
+    assert.equal(frame.getAttribute('sandbox'), '', '仍 sandbox 禁脚本')
+  } finally { cleanup() }
+})
+
+// 负例留证 2026-12-20：BUG-886——brief-status 只用 htmlViews[0] 且 watchTargetOf 不传 htmlName，
+// 选 v1 仍读 report-v2.html，监听还盯旧 md 路径；view='html' 时 watch target 必须按 version 选。
+test('BUG-886：loadFinalBundleArtifacts 按 target 版本选 HTML 且 watch target= html', async () => {
+  const { loadFinalBundleArtifacts } = await import('../../../packages/deep-research-pack/src/client/research-final/brief-status.ts')
+  const { finalReadPlan } = await import('../../../packages/deep-research-pack/src/lib/run/final-target.ts')
+  const run = makeMaliciousRunSource({ tree: { drt_demo: { final: {
+    'v1.md': '# v1\n\n正文一\n',
+    'v2.md': '# v2\n\n正文二\n',
+    'report-v1.html': '<h1>v1</h1>',
+    'report-v2.html': '<h1>v2</h1>',
+  } } } })
+  const plan = finalReadPlan('drt_demo/final/v1.md')
+  assert.ok(plan !== null)
+  const result = await loadFinalBundleArtifacts({
+    runSource: run.source, plan, userSelectedView: true, currentView: 'html', signal: new AbortController().signal,
+  })
+  assert.ok(result.ok, 'load 必须成功')
+  assert.equal(result.htmlName, 'final/report-v1.html', 'v1 target 要选 report-v1.html')
+  assert.equal(result.primaryName, 'final/report-v1.html', 'view=html 的 watch target 必须是选中的 HTML')
+  assert.equal(result.nextView, 'html')
 })

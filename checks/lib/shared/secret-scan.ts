@@ -82,9 +82,16 @@ export function collectSecretScanFiles(bundleRoot: string, { all = false }: { al
   const add = (rel: string): void => { if (existsSync(join(bundleRoot, rel))) files.push(rel) }
   for (const rel of DELIVERABLE_FILES) add(rel)
   if (existsSync(join(bundleRoot, 'final'))) {
-    for (const ent of readdirSync(join(bundleRoot, 'final'), { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
-      if (ent.isFile() && ent.name.endsWith('.md')) files.push(`final/${ent.name}`)
+    // BUG-868：正式交付物不只有 .md——final/*.html、final/brief*.json 与大小写 .MD 也要进
+    // secret 扫描面；递归枚举普通文件，符号链接不读穿（与原 hygiene 的边界一致）。
+    const walkFinal = (dir: string, prefix: string): void => {
+      for (const ent of readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+        if (ent.isSymbolicLink()) continue
+        if (ent.isDirectory()) { walkFinal(join(dir, ent.name), `${prefix}${ent.name}/`); continue }
+        if (ent.isFile()) files.push(`final/${prefix}${ent.name}`)
+      }
     }
+    walkFinal(join(bundleRoot, 'final'), '')
   }
   if (all) {
     for (const rel of PROCESS_FILES) add(rel)

@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url'
 import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-agent-team'
 import type {} from '@deepseek-ai/dsh-app-boot'
-import type { SessionEvent, SessionHeader, SessionLogOffset } from '@deepseek-ai/dsh-session'
+import type { SessionEvent, SessionHeader, SessionLogOffset, SessionSeq } from '@deepseek-ai/dsh-session'
 import type { ProjectionDefinition, ProjectionHandle } from '@deepseek-ai/dsh-session-projection'
 import type {} from '@deepseek-ai/dsh-session-projection-cache'
 import type {} from '@deepseek-ai/dsh-session-query'
@@ -36,6 +36,7 @@ import {
   type ResearchRunPhase,
   type ResearchRunProjection,
   type ResearchRunProjectionState,
+  type PendingWriteRollback,
 } from './lib/events/research-projection.ts'
 import {
   buildColdSessionSummary,
@@ -115,12 +116,67 @@ function infoHost(host: LoggerCarrier, message: string): void {
 }
 
 /** 0.3.0 冷会话读面：读模式 open + getProjections（替代 0.2.2 cache.coldSnapshot 的官方等价面）。 */
+/** 冷读 open 的只读数据面（由 Context['sessionData'].open 的真实签名推得，不另 import 未声明的包）。 */
+type ColdSessionData = Awaited<ReturnType<Context['sessionData']['open']>>
+
 async function readColdProjection(
   host: Context,
   header: SessionHeader,
-): Promise<ProjectionSnapshotLike> {
+): Promise<{ data: ColdSessionData; snapshot: ProjectionSnapshotLike }> {
   const data = await host.sessionData.open(header.id, { mode: 'read' })
-  return host.sessionProjections.getProjections(data, undefined)
+  return { data, snapshot: host.sessionProjections.getProjections(data, undefined) as ProjectionSnapshotLike }
+}
+
+/** BUG-881：`sessionProjectionCache.write` 内部只用 id/header/inherited cut/readonlyView——冷读数据
+ * 是同一份 SessionData 的只读视图，包成最小结构面走官方缓存写路径（不 resume、不泄漏 Agent）。
+ * `sessions.get(id) !== session` 会自动跳过 live flush，只落 detached checkpoint。 */
+interface ProjectionCacheSubject {
+  readonly id: SessionHeader['id']
+  readonly header: SessionHeader
+  readonly inheritedEventCount: SessionLogOffset
+  readonlyView(): ColdSessionData
+}
+interface ProjectionCacheLike {
+  write(session: ProjectionCacheSubject): Promise<void>
+}
+function projectionCacheOf(host: Context): ProjectionCacheLike | undefined {
+  const candidate = getOptionalHostService(host, 'sessionProjectionCache') as Partial<ProjectionCacheLike> | undefined
+  return candidate !== undefined && typeof candidate.write === 'function' ? candidate as ProjectionCacheLike : undefined
+}
+function projectionCacheSubject(data: ColdSessionData): ProjectionCacheSubject {
+  return {
+    id: data.header.id,
+    header: data.header,
+    inheritedEventCount: data.inheritedEventCount,
+    readonlyView: () => data,
+  }
+}
+
+/** BUG-881：summary 键闭集过滤——`getProjections(data, undefined)` 是全投影（含 summary:false 的
+ * token/todo/timeline 等）；`api-session/added` 的 SessionSummary 只能带 summaryKeys()。 */
+function summarySnapshotOf(host: Context, snapshot: ProjectionSnapshotLike): ProjectionSnapshotLike {
+  if (typeof host.sessionProjections.summaryKeys !== 'function') return snapshot
+  const keys = new Set<string>(host.sessionProjections.summaryKeys())
+  const values: Record<string, unknown> = {}
+  for (const [key, value] of Object.entries(snapshot.values)) {
+    if (keys.has(key)) values[key] = value
+  }
+  return { asOfSeq: snapshot.asOfSeq, values: values as ProjectionSnapshotLike['values'] }
+}
+
+/** 最近的人类 `user/message` seq（V4 非 user 标题必须引用更早的真实 human 消息）。 */
+function latestHumanUserSeq(events: readonly SessionEvent[]): SessionSeq | null {
+  for (let i = events.length - 1; i >= 0; i -= 1) {
+    const event = events[i]
+    if (event?.type !== 'user/message') continue
+    const data: unknown = event.data
+    if (typeof data !== 'object' || data === null || !('source' in data)) continue
+    const source: unknown = data.source
+    if (typeof source === 'object' && source !== null && 'kind' in source && source.kind === 'user' && typeof event.seq === 'number') {
+      return event.seq
+    }
+  }
+  return null
 }
 
 async function reconcileColdSessions(
@@ -168,6 +224,7 @@ async function reconcileColdSessions(
       } | undefined
       let inspectFailed = false
       let touched = false
+      let coldData: ColdSessionData | undefined
 
       const observeCold = async (): Promise<{
         readonly meta: SessionHeader
@@ -188,7 +245,9 @@ async function reconcileColdSessions(
 
       if (snapshot === undefined) {
         try {
-          snapshot = await readColdProjection(host, header)
+          const cold = await readColdProjection(host, header)
+          snapshot = cold.snapshot
+          coldData = cold.data
           folded += 1
           touched = true
         } catch {
@@ -240,7 +299,6 @@ async function reconcileColdSessions(
         }
       }
 
-      let renamedLive = false
       if (shouldRenameColdUntitled(header, snapshot)) {
         if (!inspectFailed) {
           try {
@@ -277,34 +335,68 @@ async function reconcileColdSessions(
             toSessionEventLikes(inspected.events),
             titleOptions,
           )
-          const renamed = (await host.sessionController.rename({
-            sessionId: header.id,
-            title: fallbackTitle,
-          })) as { readonly seq?: number; readonly title?: string } | undefined
-          if (aborted()) return
-          renamedLive = true
-          const cachedAfterRename = host.sessionProjections.getProjectionsFromCache(
-            header,
-            undefined,
-            {},
-          ) as ProjectionSnapshotLike | undefined
-          snapshot = {
-            asOfSeq: cachedAfterRename?.asOfSeq ?? renamed?.seq ?? snapshot.asOfSeq,
-            values: {
-              ...snapshot.values,
-              ...cachedAfterRename?.values,
-              title: typeof cachedAfterRename?.values.title === 'string' && cachedAfterRename.values.title.length > 0
-                ? cachedAfterRename.values.title
-                : (renamed?.title || fallbackTitle),
-            },
+          // BUG-881：不要 sessionController.rename——它对冷会话 agents.resume()，永久泄漏活 Agent 与写锁、
+          // 强制迁移旧版，还把确定性兜底钉成 source:user（锁死后续 LLM 命名）。改走 sessionData 的
+          // write open 直接追加合法 session/title（source:fallback，引用早前 human seq）并 flush/close。
+          const events = toSessionEvents(inspected.events)
+          const userSeq = latestHumanUserSeq(events)
+          if (userSeq !== null) {
+            const writeData = await host.sessionData.open(header.id, { mode: 'write' })
+            try {
+              writeData.append([{
+                type: 'session/title',
+                seq: writeData.seq as never,
+                time: Date.now(),
+                data: { title: fallbackTitle, messageSeqs: [userSeq], source: { kind: 'fallback' } },
+              }])
+              await writeData.flush()
+            } finally {
+              await writeData.close()
+            }
+            if (aborted()) return
+            const afterWrite = host.sessionProjections.getProjections(writeData, undefined) as ProjectionSnapshotLike
+            snapshot = {
+              ...afterWrite,
+              values: {
+                ...snapshot.values,
+                ...afterWrite.values,
+                title: typeof afterWrite.values.title === 'string' && afterWrite.values.title.length > 0
+                  ? afterWrite.values.title
+                  : fallbackTitle,
+              },
+            }
+            coldData = writeData
+          } else {
+            // V4 非 user 标题必须引用 human user/message；没有就不写日志（绝不把它钉成 user 标题）。
+            // 只为本次冷列表摘要保留派生标题（下一次启动会重新派生，不制造假持久化）。
+            snapshot = { ...snapshot, values: { ...snapshot.values, title: fallbackTitle } }
           }
           renamedCount += 1
           touched = true
         }
       }
 
-      if (touched && !renamedLive && snapshot.values.sessionListMetadata?.blank !== true) {
-        host.emit('api-session/added', toSessionSummary(buildColdSessionSummary(header, record.formatStatus, snapshot)))
+      if (touched && coldData !== undefined) {
+        const cache = projectionCacheOf(host)
+        if (cache !== undefined) {
+          try {
+            await cache.write(projectionCacheSubject(coldData))
+          } catch (cacheError) {
+            if (aborted()) return
+            warnHost(host, 'BUG-881 cold projection cache write failed', {
+              sessionId: header.id,
+              error: String(cacheError),
+            })
+          }
+        }
+      }
+
+      if (touched && snapshot.values.sessionListMetadata?.blank !== true) {
+        host.emit('api-session/added', toSessionSummary(buildColdSessionSummary(
+          header,
+          record.formatStatus,
+          summarySnapshotOf(host, snapshot),
+        )))
       }
     } catch (error) {
       if (aborted()) return
@@ -352,7 +444,8 @@ function coldSnapshotFromEvents(
 
 const VALID_PHASES: ReadonlySet<string> = new Set<ResearchRunPhase>(['idle', 'intake', 'running', 'hitl_pending', 'delivered'])
 const VALID_HITL_KINDS: ReadonlySet<string> = new Set<ResearchRunHitlKind>(['hitl1', 'hitl2', 'other'])
-const STATE_KEYS = new Set(['schemaVersion', 'writeSlug', 'readSlug', 'kickoffSeen', 'pendingAskCallId', 'hitlKind', 'deliveredPath', 'cwd', 'deliveredTurn', 'reopenedAt', 'isSeeded', 'updatedAt'])
+const STATE_KEYS = new Set(['schemaVersion', 'writeSlug', 'readSlug', 'kickoffSeen', 'pendingAskCallId', 'hitlKind', 'deliveredPath', 'cwd', 'deliveredTurn', 'reopenedAt', 'isSeeded', 'pendingWrite', 'updatedAt'])
+const PENDING_WRITE_KEYS = new Set(['callId', 'writeSlug', 'readSlug', 'kickoffSeen', 'deliveredPath', 'deliveredTurn', 'reopenedAt'])
 const VIEW_KEYS = new Set(['schemaVersion', 'slug', 'phase', 'hitlKind', 'deliveredPath', 'reopenedAt', 'isSeeded', 'updatedAt'])
 
 function expectRecord(raw: unknown, allowedKeys: ReadonlySet<string>, label: string): Record<string, unknown> {
@@ -394,6 +487,22 @@ function expectOptionalBoolean(value: unknown, field: string): boolean | undefin
   throw new Error(`researchRun.${field}: expected boolean`)
 }
 
+function parsePendingWrite(raw: unknown): PendingWriteRollback | undefined {
+  if (raw === undefined || raw === null) return undefined
+  const rec = expectRecord(raw, PENDING_WRITE_KEYS, 'researchRunState.pendingWrite')
+  if (typeof rec.callId !== 'string') throw new Error('researchRunState.pendingWrite.callId: expected string')
+  if (typeof rec.kickoffSeen !== 'boolean') throw new Error('researchRunState.pendingWrite.kickoffSeen: expected boolean')
+  return {
+    callId: rec.callId,
+    writeSlug: expectNullableNonEmptyString(rec.writeSlug, 'pendingWrite.writeSlug'),
+    readSlug: expectNullableNonEmptyString(rec.readSlug, 'pendingWrite.readSlug'),
+    kickoffSeen: rec.kickoffSeen,
+    deliveredPath: expectNullableNonEmptyString(rec.deliveredPath, 'pendingWrite.deliveredPath'),
+    deliveredTurn: expectNullableTurn(rec.deliveredTurn, 'pendingWrite.deliveredTurn'),
+    reopenedAt: expectNullableTurn(rec.reopenedAt, 'pendingWrite.reopenedAt'),
+  }
+}
+
 function parseResearchRunState(raw: unknown): ResearchRunProjectionState {
   const rec = expectRecord(raw, STATE_KEYS, 'researchRunState')
   if (rec.schemaVersion !== 1) throw new Error('researchRunState.schemaVersion: expected 1')
@@ -403,6 +512,7 @@ function parseResearchRunState(raw: unknown): ResearchRunProjectionState {
     : (typeof rec.hitlKind === 'string' && VALID_HITL_KINDS.has(rec.hitlKind) ? (rec.hitlKind as ResearchRunHitlKind) : null)
   if (rec.hitlKind !== null && hitlKind === null) throw new Error('researchRunState.hitlKind: invalid enum')
   const isSeeded = expectOptionalBoolean(rec.isSeeded, 'isSeeded')
+  const pendingWrite = parsePendingWrite(rec.pendingWrite)
   return {
     schemaVersion: 1,
     writeSlug: expectNullableNonEmptyString(rec.writeSlug, 'writeSlug'),
@@ -415,6 +525,7 @@ function parseResearchRunState(raw: unknown): ResearchRunProjectionState {
     deliveredTurn: expectNullableTurn(rec.deliveredTurn, 'deliveredTurn'),
     reopenedAt: expectNullableTurn(rec.reopenedAt, 'reopenedAt'),
     ...(isSeeded === undefined ? {} : { isSeeded }),
+    ...(pendingWrite === undefined ? {} : { pendingWrite }),
     updatedAt: expectTimestamp(rec.updatedAt, 'updatedAt'),
   }
 }
@@ -544,10 +655,11 @@ export function apply(ctx: Context): void {
 
   // 离散 run-anchor（Issue 4 / B2）：压缩后重发由 DSH RuntimeContextProjection 自动完成；
   // required:true 只保证 includeRuntimeContext:false 抑制时仍保留锚点；非深研 preset（含 method-editor）或未绑定 slug 返回空串。
-  const systemPromptService = getOptionalHostService(ctx, 'systemPrompt')
-  if (isSystemPromptContextService(systemPromptService)) {
+  ctx.inject(['systemPrompt'], (scoped) => {
+    const systemPromptService = getOptionalHostService(scoped, 'systemPrompt')
+    if (!isSystemPromptContextService(systemPromptService)) return
     const researchPresets = loadResearchPresetIds()
-    ctx.effect(() => {
+    scoped.effect(() => {
       const dispose = systemPromptService.context({
         name: 'research:run-anchor',
         order: 207,
@@ -557,7 +669,7 @@ export function apply(ctx: Context): void {
           const session = anchorSessionOf(context)
           if (session === null) return ''
           const view = foldResearchRunEvents(session.snapshotEvents(), session.header)
-          const caller = resolveAssemblyCaller(ctx, context)
+          const caller = resolveAssemblyCaller(scoped, context)
           return runAnchorForCaller({ preset: caller.preset, researchPresets, view })
         },
       })
@@ -565,16 +677,36 @@ export function apply(ctx: Context): void {
         if (typeof dispose === 'function') dispose()
       }
     }, 'deep-research-pack: research run anchor context')
-  }
+  })
 
   // 仅对 Lead 根会话自动开启 Agent Teams（避免 defaultEnabled: true 污染 method-editor 等独立会话；
   // 历史 0.2.1 Lead 会话若无 team/mode 事件也无缝自动开启，已显式关过 team/mode: false 的会话则尊重用户选择）。
+  type TeamAgent = Parameters<Context['agentTeams']['setEnabled']>[0]
+  interface AgentRegistryLike { get?(id: unknown): TeamAgent | undefined }
   ctx.inject(['agentTeams'], (scoped) => {
+    type PresetServiceLike = {
+      composedPreset?(ctx: unknown): string | undefined
+      presetForSession?(session: unknown): string | null
+    }
+    const presetService = (): PresetServiceLike | undefined => (
+      getOptionalHostService(scoped, 'agentPresets') as PresetServiceLike | undefined
+    )
+    // BUG-881：agent/created 只覆盖创建瞬间；空白 Lead 之后被 select 成 method-editor 时，此前自动开启的
+    // team/mode:true 仍留在会话上，造成 Team 权限污染。preset 以 composedPreset 为准（选择后 header 冻结）。
+    const presetOf = (agent: TeamAgent, fallback?: string): string | null => {
+      const presets = presetService()
+      const composed = typeof presets?.composedPreset === 'function' ? presets.composedPreset(agent.ctx) : undefined
+      const recorded = typeof presets?.presetForSession === 'function' ? presets.presetForSession(agent.session) : undefined
+      if (typeof composed === 'string' && composed !== '') return composed
+      if (typeof recorded === 'string' && recorded !== '') return recorded
+      if (typeof fallback === 'string' && fallback !== '') return fallback
+      const headerPreset: unknown = agent.session.header.agentPreset
+      return typeof headerPreset === 'string' && headerPreset !== '' ? headerPreset : null
+    }
     scoped.effect(
       () => scoped.on('agent/created', async ({ agent, source, signal }) => {
         if (agent.session.header.origin === 'subagent' || agent.session.header.isSeeded) return
-        const presets = getOptionalHostService(scoped, 'agentPresets') as { presetForSession?(session: unknown): string | null } | undefined
-        const preset = presets?.presetForSession?.(agent.session) ?? agent.session.header.agentPreset
+        const preset = presetOf(agent)
         if (preset !== 'lead') return
         if (source !== 'startup') {
           if (source !== 'resume') return
@@ -586,6 +718,19 @@ export function apply(ctx: Context): void {
         await scoped.agentTeams.setEnabled(agent, true, signal)
       }),
       'deep-research-pack: auto-enable Agent Teams for Lead root sessions',
+    )
+    scoped.effect(
+      () => scoped.on('agent-preset/selected' as never, (async (sessionId: unknown, selectedPreset: unknown) => {
+        const agents = getOptionalHostService(scoped, 'agents') as AgentRegistryLike | undefined
+        const agent = typeof agents?.get === 'function' ? agents.get(sessionId) : undefined
+        if (agent === undefined) return
+        if (agent.session.header.origin === 'subagent' || agent.session.header.isSeeded === true) return
+        const preset = presetOf(agent, typeof selectedPreset === 'string' ? selectedPreset : undefined)
+        if (preset === 'lead') return
+        if (!scoped.agentTeams.isEnabled(agent)) return
+        await scoped.agentTeams.setEnabled(agent, false)
+      }) as never),
+      'deep-research-pack: clear Agent Teams mode when a blank session leaves lead preset',
     )
   })
 

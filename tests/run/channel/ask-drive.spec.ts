@@ -24,6 +24,10 @@
 //   红；还原 → 绿。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { readinessOfBundle } from '../../../checks/lib/shared/node-gate-contracts.ts'
 import { closingProvenanceRow } from '../../../checks/lib/shared/hitl-provenance.ts'
 import { isHitl2Mention } from '../../../checks/lib/shared/node-gate-session-gates.ts'
 import { operateOnTargetCard } from '../../../checks/lib/channel/hitl-card-driver.ts'
@@ -719,4 +723,19 @@ test('EXP-013 operateOnTargetCard：零 radio 纯文本题面（无 radiogroup�
     globalThis.HTMLTextAreaElement = prev.HTMLTextAreaElement
     globalThis.HTMLInputElement = prev.HTMLInputElement
   }
+})
+
+// 负例留证 2026-12-20：BUG-877——hitl-answer 只看 review.md prose，忽视权威 review/readiness.json：
+// prose PASS + 声明 FAIL 时仍放行 HITL2 自动推荐的「定稿」。修复后 readinessOfBundle 的 pass 压过 prose。
+test('BUG-877 readiness.json FAIL 压过 prose PASS → 交付代答闸拒绝', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'hitl-877-'))
+  try {
+    writeFileSync(join(dir, 'review.md'), '# Review\n\nreadiness: PASS\n')
+    mkdirSync(join(dir, 'review'), { recursive: true })
+    writeFileSync(join(dir, 'review', 'readiness.json'), JSON.stringify({ version: 2, readiness: 'FAIL', counts: { critical: 1, major: 0, minor: 0, unverified: 0, rechecked_urls: 0 } }))
+    const reading = readinessOfBundle(dir)
+    assert.equal(reading.pass, false, '声明 FAIL 必须压过 prose PASS')
+    const verdict = deliveryAnswerGuard({ isDeliveryCard: true, readiness: reading.pass === false ? 'FAIL' : null, pick: 'recommended' })
+    assert.equal(verdict.allow, false, 'readiness.json FAIL 时 hitl-answer 默认推荐档必须拒')
+  } finally { rmSync(dir, { recursive: true, force: true }) }
 })

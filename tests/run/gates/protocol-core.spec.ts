@@ -4,8 +4,9 @@
 // 另外钉三件写者契约：protocol.json 模板可被 core 解析（占位符下只报 schema 红，不抛）、
 // §Protocol 投影的四要素、卡文在真实题面上 ≤200 字。
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync as makeTempDir, readFileSync, rmSync as removeDir, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
+import { tmpdir as osTmpdir } from 'node:os'
 import { test } from 'vitest'
 import { fileURLToPath } from 'node:url'
 import {
@@ -23,7 +24,7 @@ import {
   preContractByDelivery,
   validateProtocol,
 } from '../../../checks/lib/gates/protocol-core.ts'
-import { cardTextOf, checkEvidenceThreshold, evaluateBundle, projectionOf, requiredByProtocolContract } from '../../../checks/lib/gates/protocol-audit-core.ts'
+import { cardTextOf, checkEvidenceThreshold, declaresLibraryMethodOf, evaluateBundle, projectionOf, requiredByProtocolContract } from '../../../checks/lib/gates/protocol-audit-core.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
 const TEMPLATE = join(ROOT, 'packages', 'deep-research-pack', 'content', 'templates', 'run', 'protocol.json')
@@ -385,11 +386,41 @@ test('quick：basis=auto + hitl1=none + 无 Decisions → 绿；basis=card → �
   quick.gates.hitl1 = 'none'
   quick.output = { shape: 'quick_answer', sections: ['answer', 'basis', 'limits'], length: { min: 300, max: 600, unit: 'words' }, format: 'md', audience: '采购' }
   quick.approval_basis = 'auto'
-  const ok = evaluateBundle({ protocol: quick, questionText: questionOf(quick, { bandLine: '- 投入: 快答（≤6 节点 / ≤2 cells / L0–L1）', decisions: false }), planText: planOf(2, { depth: 'L1' }), topicsText: topicsOf(2), auditText: '', hasSnapshot: false })
+  const ok = evaluateBundle({ protocol: quick, questionText: questionOf(quick, { bandLine: '- 投入: 快答（≤6 节点 / ≤2 cells / L0–L1）', decisions: false }), planText: planOf(2, { depth: 'L1' }), topicsText: topicsOf(2), auditText: '', hasSnapshot: false, runKind: 'quick_factual' })
   assert.deepEqual(noRed(ok), [], codes(ok).join(','))
   const bad = clone(quick)
   bad.approval_basis = 'card'
   assert.ok(has(validateProtocol(bad), 'approval-basis'))
+})
+
+// 负例留证 2026-12-20：BUG-862——修复前 deep_dive（runKind=other）把 gates.hitl1 改 none + approval_basis auto
+// 即可过 validateProtocol 的 quick 分支；修复后按 question 的 runKind 核，须红 approval-basis。
+test('BUG-862：非 quick_factual 的 run 不能靠 protocol.gates.hitl1=none + approval_basis=auto 自豁免', () => {
+  const w = baseProtocol()
+  w.gates = { hitl1: 'none', hitl2: 'none', evidence_threshold: 'B', critic: 'none', claim_verification: 'off' }
+  w.approval_basis = 'auto'
+  const findings = evaluateBundle({
+    protocol: w,
+    questionText: questionOf(w, { decisions: false }),
+    planText: planOf(6),
+    topicsText: topicsOf(6),
+    auditText: '',
+    hasSnapshot: false,
+    runKind: 'other',
+  })
+  assert.ok(findings.some(f => f.level === 'red' && f.code === 'approval-basis'), JSON.stringify(findings))
+  assert.equal(has(findings, 'approval-basis'), true)
+})
+
+test('BUG-862：protocol-audit 的 declaresLibraryMethodOf 对 {} 安全返回 false，evaluateBundle 给结构红', () => {
+  assert.equal(declaresLibraryMethodOf({}), false)
+  assert.equal(declaresLibraryMethodOf(null), false)
+  assert.equal(declaresLibraryMethodOf({ method: null }), false)
+  assert.equal(declaresLibraryMethodOf({ method: { kind: 'library' } }), true)
+  const findings = evaluateBundle({ protocol: {} as never, questionText: '', planText: '', topicsText: '', auditText: '', hasSnapshot: false })
+  assert.ok(findings.some(f => f.level === 'red' && f.code === 'protocol-schema'), JSON.stringify(findings))
+  const source = readFileSync(resolve(ROOT, 'checks/run-gates/protocol-audit.ts'), 'utf8')
+  assert.match(source, /declaresLibraryMethodOf/, 'protocol-audit CLI 必须使用安全 helper，不得再直接解引用 protocol.method.kind')
 })
 
 test('版本与快照：v2 无快照 → 红；audit 行不匹配 → 红', () => {
@@ -466,7 +497,7 @@ test('BUG-048 深度投影：生成器写法 / 端点写法 / 单深度 / 非连
   quick.gates.hitl1 = 'none'
   quick.approval_basis = 'auto'
   quick.output = { shape: 'quick_answer', sections: ['answer', 'basis', 'limits'], length: { min: 300, max: 600, unit: 'words' }, format: 'md', audience: '采购' }
-  const quickBase = { protocol: quick, planText: planOf(2, { depth: 'L0' }), topicsText: topicsOf(2), auditText: '', hasSnapshot: false }
+  const quickBase = { protocol: quick, planText: planOf(2, { depth: 'L0' }), topicsText: topicsOf(2), auditText: '', hasSnapshot: false, runKind: 'quick_factual' as const }
   const singleGreen = evaluateBundle({
     ...quickBase,
     questionText: questionOf(quick, { protocolSection: projectionOf(quick), decisions: false }),
@@ -578,6 +609,7 @@ test('BUG-054 cells：lens 行变体计数一致；读不出 → red（不得计
     planText: planOf(2, { depth: 'L0' }),
     auditText: '',
     hasSnapshot: false,
+    runKind: 'quick_factual' as const,
   }
   const topics = (line: string) => ['# Topics — fixture', '', '## T1: 主问题', '', line].join('\n')
   for (const [label, line] of [
@@ -1200,11 +1232,9 @@ test('BUG-489：中文 full_report 自定义英文 slug 在剩余中文 H2 数�
 })
 
 test('EXP-049 protocol-audit BOM：UTF-8 BOM 开头的 protocol.json 与 claims.json 正常解析不失败', async () => {
-  const { mkdtempSync, mkdirSync, rmSync, writeFileSync } = await import('node:fs')
-  const { tmpdir } = await import('node:os')
   const { readProtocol } = await import('../../../checks/run-gates/protocol-audit.ts')
   const { parseJsonNoBom } = await import('../../../checks/lib/shared/frontmatter.ts')
-  const dir = mkdtempSync(join(tmpdir(), 'proto-bom-'))
+  const dir = makeTempDir(join(osTmpdir(), 'proto-bom-'))
   try {
     mkdirSync(join(dir, 'review'), { recursive: true })
     writeFileSync(join(dir, 'protocol.json'), `\uFEFF${JSON.stringify(baseProtocol())}`)
@@ -1222,6 +1252,27 @@ test('EXP-049 protocol-audit BOM：UTF-8 BOM 开头的 protocol.json 与 claims.
     const claims = claimsBom.claims.filter((_item): _item is unknown => true)
     assert.equal(claims.length, 1)
   } finally {
-    rmSync(dir, { recursive: true, force: true })
+    removeDir(dir, { recursive: true, force: true })
   }
+})
+
+// 负例留证 2026-12-20：BUG-875——validateDeviations 只允许 deviation 对象，checkEvidenceThreshold
+// 却只 filter `typeof d === 'string'` → 合法结构化偏差永远不豁免（死代码），合法 run 被假红卡。
+test('BUG-875：结构化 gates 偏差对象可豁免 evidence-threshold（warning）；无偏差/异维仍红', () => {
+  const gates = { ...baseProtocol().gates, evidence_threshold: 'A' }
+  const deviation = { dimension: 'gates.evidence_threshold', from: 'A', to: 'B', why: '接受 evidence/e1.md 的 B 级作为关键证据（用户批准）', authority: 'user' }
+  const withDev = baseProtocol({ gates, deviations: [deviation] })
+  assert.deepEqual(validateProtocol(withDev).filter(f => f.level === 'red'), [], '合法结构化 deviation 不得有 shape 红')
+  const waived = checkEvidenceThreshold(withDev, [{ file: 'evidence/e1.md', quality: 'B' }], 'other', ['evidence/e1.md'])
+  assert.equal(waived.length, 1)
+  assert.equal(waived[0]?.level, 'warning', '结构化偏差必须把低质关键证据降为 warning')
+  assert.match(String(waived[0]?.message), /deviations/)
+
+  const noDev = baseProtocol({ gates })
+  const red = checkEvidenceThreshold(noDev, [{ file: 'evidence/e1.md', quality: 'B' }], 'other', ['evidence/e1.md'])
+  assert.equal(red[0]?.level, 'red', '无偏差负控必须红')
+
+  const unrelated = baseProtocol({ gates, deviations: [{ dimension: 'effort.waves_max', from: 6, to: 1, why: '点名 evidence/e1.md 但维度不是 gates', authority: 'user' }] })
+  const stillRed = checkEvidenceThreshold(unrelated, [{ file: 'evidence/e1.md', quality: 'B' }], 'other', ['evidence/e1.md'])
+  assert.equal(stillRed[0]?.level, 'red', '非 gates 维度偏差不得豁免阈值门')
 })

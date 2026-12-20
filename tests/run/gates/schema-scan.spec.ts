@@ -642,3 +642,43 @@ test('BUG-807：已交付的 quick_factual 不再因 review.md 缺席假红；�
     for (const dir of dirs) rmSync(dir, { recursive: true, force: true })
   }
 })
+
+// 负例留证 2026-12-20：BUG-868——修复前 hygieneOf 只扫 .md（及 evidence json），final/html、
+// final/brief*.json 漏扫；OPS_ARTIFACTS 按 basename 跳过 final/audit.md；[来源：] 全角冒号不认。
+test('BUG-868 hygieneOf：final/ HTML/JSON/MD、嵌套 ops 同名件与全角 [来源：] 都要扫', () => {
+  const { dir, cleanup } = mkNewRun('hyg-868')
+  try {
+    mkdirSync(join(dir, 'final'), { recursive: true })
+    writeFileSync(join(dir, 'final', 'report.html'), '<p> /Users/alice/html</p>\n')
+    writeFileSync(join(dir, 'final', 'brief-extra.json'), '{"note":"/Users/alice/json"}\n')
+    writeFileSync(join(dir, 'final', 'NOTES.MD'), '# N\n/Users/alice/md\n')
+    writeFileSync(join(dir, 'final', 'audit.md'), '# A\n/Users/alice/ops\n')
+    writeFileSync(join(dir, 'final', 'cross.md'), '见 [来源：drt_other/final.md]\n')
+    const core = hygieneOf(dir)
+    for (const name of ['final/report.html', 'final/brief-extra.json', 'final/NOTES.MD', 'final/audit.md']) {
+      assert.ok(core.some(c => c.includes(name) && c.includes('绝对路径')), `${name} 必须被扫描：${core.join(' | ')}`)
+    }
+    assert.ok(core.some(c => c.includes('final/cross.md') && c.includes('跨 bundle [来源:]')), '全角 [来源：] 的跨 bundle 引用必须被抓')
+  } finally { cleanup() }
+})
+
+// 负例留证 2026-12-20：BUG-874——修复前 runTypeFromQuestionText：`## 研究类型` 遇到空行就
+// 回落全文子串；英文 `- Research Type:` 不认；代码块/否定句中的 quick_factual 也被子串命中。
+// 三个 PoC 都判 quick_factual → 直接豁免 Critic/reader 门。修复后字段/节优先且只认字段。
+test('BUG-874 runType：只认中英文字段；空行节 / 英文否定 / 代码块均不判 quick_factual', () => {
+  const base = realpathSync(tmpdir())
+  const cases: Array<[string, string, 'quick_factual' | 'other' | null]> = [
+    ['空行节 comparative', '# Q\n## 研究类型\n\ncomparative\n', 'other'],
+    ['英文 deep_dive + 否定原话', '# Q\n- Research Type: deep_dive\n\n- 用户原话: "无需快速事实核查"\n', 'other'],
+    ['代码块 quick_factual', '# Q\n```\nquick_factual\n```\n', 'other'],
+    ['英文 quick 正控', '# Q\n- Research Type: quick_factual\n', 'quick_factual'],
+    ['中文字段正控', '# Q\n- 研究类型：**quick_factual**\n', 'quick_factual'],
+  ]
+  for (const [label, text, expected] of cases) {
+    const dir = mkdtempSync(join(base, 'schema-runtype-874-'))
+    try {
+      writeFileSync(join(dir, 'question.md'), text)
+      assert.equal(runType(dir), expected, label)
+    } finally { rmSync(dir, { recursive: true, force: true }) }
+  }
+})

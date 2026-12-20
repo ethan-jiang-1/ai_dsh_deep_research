@@ -179,7 +179,7 @@ export function finalPathOf(raw: unknown): string | null {
   if (typeof raw !== 'string') return null
   const normalized = raw.replace(/\\/g, '/').replace(/^(?:\.\/)+/, '').replace(/\/+$/, '')
   if (normalized === '') return null
-  const absolute = normalized.startsWith('/')
+  const absolute = normalized.startsWith('/') || /^[A-Za-z]:\//.test(normalized)
   if (!absolute) {
     // 相对路径必须以根/archive/_abandoned 的 drt_ 开头；notes/drafts 嵌套不冒充（BUG-122）。
     if (!/^(?:archive\/|_abandoned\/)?drt_[^/]+\//.test(normalized)) return null
@@ -194,13 +194,16 @@ export function finalPathOf(raw: unknown): string | null {
 
 /** POSIX 绝对路径归一（client 不能 import node:path）：折叠 `.`/`..`，保留根。 */
 function normalizeAbsolute(path: string): string {
+  const normalized = path.replace(/\\/g, '/')
+  const drive = /^[A-Za-z]:\//.test(normalized)
+  const root = drive ? normalized.slice(0, 3) : '/'
   const parts: string[] = []
-  for (const part of path.split('/')) {
+  for (const part of (drive ? normalized.slice(3) : normalized.replace(/^\/+/, '')).split('/')) {
     if (part === '' || part === '.') continue
     if (part === '..') { parts.pop(); continue }
     parts.push(part)
   }
-  return `/${parts.join('/')}`
+  return drive ? `${root}${parts.join('/')}` : `/${parts.join('/')}`
 }
 
 /**
@@ -211,7 +214,8 @@ function normalizeAbsolute(path: string): string {
 export function finalPathOfWithin(raw: unknown, cwd: string | undefined): string | null {
   if (typeof raw !== 'string') return null
   const normalizedRaw = raw.replace(/\\/g, '/')
-  if (!normalizedRaw.startsWith('/')) return finalPathOf(raw)
+  // BUG-879：Windows 盘符绝对路径同样要过 cwd containment；旧实现当相对路径 → finalPathOf 拒。
+  if (!normalizedRaw.startsWith('/') && !/^[A-Za-z]:\//.test(normalizedRaw)) return finalPathOf(raw)
   if (typeof cwd !== 'string' || cwd.trim() === '') return null
   const base = normalizeAbsolute(cwd.replace(/\\/g, '/'))
   const target = normalizeAbsolute(normalizedRaw)
@@ -419,16 +423,21 @@ export function decodeDeliveredReceipt(
   const decodedFinal = final !== null
     ? { ...(typeof final.version === 'number' ? { version: final.version } : {}) }
     : undefined
-  const placeholderPath = (value: string): boolean => /<[^>]+>/.test(value)
-  if (typeof present?.path === 'string' && present.path.trim() !== ''
-    && !placeholderPath(present.path) && !placeholderPath(slug)) {
-    const declaredPath = finalPathOf(present.path)
-    const bundleDir = declaredPath === null ? null : bundleDirOf(declaredPath)
-    const declaredSlug = bundleDir === null
-      ? null
-      : bareBundleSlugOf(bundleDir.split('/').filter(Boolean).at(-1) ?? '')
-    if (declaredPath === null || declaredSlug === null || declaredSlug !== bareBundleSlugOf(slug)) {
-      return { ok: false, detail: 'delivered.json present.path must belong to drt_<slug>/ final family' }
+  // BUG-864：旧 placeholderPath 用 /<[^>]+>/ 把整条路径校验短路——`../../etc/passwd<a>` 原样放行。
+  // 只放行 templates/run/delivered.json 里那一枚 `drt_<slug>/final/vN.md` 模板占位；其余含 `<` 的
+  // 路径必须按真路径判、不合法即拒。
+  const templatePresentPath = /^drt_<slug>\/final\/v[1-9]\d{0,5}\.md$/
+  if (typeof present?.path === 'string' && present.path.trim() !== '') {
+    const isTemplatePresent = templatePresentPath.test(present.path) && bareBundleSlugOf(slug) === '<slug>'
+    if (!isTemplatePresent) {
+      const declaredPath = finalPathOf(present.path)
+      const bundleDir = declaredPath === null ? null : bundleDirOf(declaredPath)
+      const declaredSlug = bundleDir === null
+        ? null
+        : bareBundleSlugOf(bundleDir.split('/').filter(Boolean).at(-1) ?? '')
+      if (declaredPath === null || declaredSlug === null || declaredSlug !== bareBundleSlugOf(slug)) {
+        return { ok: false, detail: 'delivered.json present.path must belong to drt_<slug>/ final family' }
+      }
     }
   }
   return {
@@ -470,8 +479,10 @@ export function deliveryFromReceipt(receipt: unknown, slug?: string): FinalDeliv
   const final = record.final ?? null
   const version = typeof present?.version === 'number' ? present.version : (typeof final?.version === 'number' ? final.version : null)
   const declared = typeof present?.path === 'string' && present.path.trim() !== '' ? present.path : null
-  const declaredPath = declared === null ? null : (/<[^>]+>/.test(declared) ? declared : finalPathOf(declared))
-  if (declared !== null && declaredPath === null) return null
+  const declaredIsTemplate = declared !== null && receiptSlug === '<slug>'
+    && /^drt_<slug>\/final\/v[1-9]\d{0,5}\.md$/.test(declared)
+  const declaredPath = declared === null ? null : (declaredIsTemplate ? null : finalPathOf(declared))
+  if (declared !== null && declaredPath === null && !declaredIsTemplate) return null
   const path = declaredPath ?? (version !== null ? `drt_${receiptSlug}/final/v${version}.md` : null)
   if (path === null) return null
   return { path, turn: 0, callId: typeof present?.callId === 'string' ? present.callId : '' }

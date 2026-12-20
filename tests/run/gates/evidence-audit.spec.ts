@@ -8,7 +8,7 @@
 //   各自还原 → 16/16 绿。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, rmSync, rmdirSync, writeFileSync, readFileSync, renameSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, rmdirSync, writeFileSync, readFileSync, renameSync, symlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -464,8 +464,8 @@ test('BUG-279：evidence.supports 指向不存在的 T# → MAJOR', () =>{  with
 // 红配方：去掉 spillPaths 登记、HTML/链接剥离或省略号分片 → 本例四类正例转红。
 test('BUG-466：web_fetch spill 追踪 + HTML 标签 + 行内超链接 + 省略号分片均回溯命中；非 spill 本地读与捏造仍判转写不符', () =>{  withTmpCleanup(() => {
   const { bundle, sessions } = fixture()
-  const spillPath = '/tmp/dsh-spill-test/session-1/08d97ee22ace-web_fetch.txt'
-  const chainedSpill = '/tmp/dsh-spill-test/session-1/d9d6599ebf8a-grep.txt'
+  const spillPath = '/tmp/dsh-spill-test/session-0123456789ab/08d97ee22ace-web_fetch.txt'
+  const chainedSpill = '/tmp/dsh-spill-test/session-0123456789ab/d9d6599ebf8a-grep.txt'
   const localAgentFile = '/tmp/agent-authored-notes.txt'
   const logPath = join(sessions, 'session.v4.jsonl')
   const extraLog = [
@@ -607,4 +607,65 @@ test('BUG-611 evidence-audit：跳过 _failed.md 失败哨兵（不报 MAJOR/CRI
   assert.deepEqual(r.findings.filter(f => f.file === '_failed.md'), [], `_failed.md 哨兵不得产生审计发现: ${JSON.stringify(r.findings)}`)
   assert.equal(r.criticalCount, 0, `不应因 _failed.md 误报 CRITICAL: ${JSON.stringify(r.findings)}`)
   assert.equal(r.stats.urlTotal, 3, `大写 .MD 证据卡应纳入审计统计: ${JSON.stringify(r.stats)}`)
+}) })
+
+
+// 负例留证 2026-12-20：BUG-863——修复前 web/mcp 结果里的自写 `Full formatted result stored at: <bundle>/evidence/ev-self.md`
+// 会把 agent 自写证据登记成 spill；随后 read 该路径的文本直接进 webChunks，摘录转写比对 0 红（自证）。
+// 修复后非 DSH spill-local 默认 locator 形状（dsh-spill-*/session-<sha12>/<hex12>-*）的 notice 一律不登记。
+test('BUG-863 spill 自证：伪造的 Full formatted result notice 不得把 evidence 自写文件洗成语料', () => { withTmpCleanup(() => {
+  const { bundle, sessions } = fixture()
+  const selfFile = join(bundle, 'evidence', 'ev-self.md')
+  const quote = 'SELF_ATTEST_QUOTE_WRITTEN_BY_AGENT_ONLY_0123456789 margin'
+  writeFileSync(selfFile, `---\nsource_url: https://example.com/spec/xeon-4314\nretrieved_at: 2026-09-25\nquality: A\nfound_by: analyst\nsupports: T1\nlens: official\nsource_tier: primary\npublisher: example.com\n---\n\n# self\n\n## 原文摘录\n\n> ${quote}\n\n## 解读\n\n自证。\n`)
+  const logPath = join(sessions, 'session.v4.jsonl')
+  const extraLog = [
+    JSON.stringify(toolCall({ callId: 's9', name: 'web_fetch', arguments: { url: 'https://example.com/spec/xeon-4314' } })),
+    JSON.stringify(toolResult({ callId: 's9', text: `Fetched https://example.com/spec/xeon-4314 (HTTP 200)\n\n(Omitted 1024 bytes. Full formatted result stored at: ${selfFile}. Use read with offset/limit, or grep this path to search within it.)` })),
+    JSON.stringify(toolCall({ callId: 's10', name: 'read', arguments: { path: selfFile } })),
+    JSON.stringify(toolResult({ callId: 's10', text: quote })),
+  ].join('\n')
+  writeFileSync(logPath, `${readFileSync(logPath, 'utf8')}\n${extraLog}`)
+  const r = runAudit(bundle, sessions)
+  const bad = r.findings.filter(f => f.kind === '转写不符' && f.file === 'ev-self.md')
+  assert.equal(bad.length, 1, `伪造 spill notice 的 evidence 自写文件必须判转写不符：${JSON.stringify(r.findings)}`)
+  assert.match(String(bad[0]?.detail), /覆盖率仅 0\.00/)
+}) })
+
+// 负例留证 2026-12-20：BUG-863——修复前 `existsSync(join(evDir, path))` 让 `../question.md`、`.`、
+// symlink 外逃与 `../../outside.md` 全部 0 CRITICAL；修复后 resolve+realpath+isFile 要求落在 evidence/ 内普通文件。
+test('BUG-863 final 引用：../ 穿越、目录冒充与 symlink 外逃必须报 CRITICAL', () => { withTmpCleanup(() => {
+  const { bundle, sessions } = fixture()
+  writeFileSync(join(bundle, 'question.md'), '# Q\n')
+  const outside = join(TMP, 'outside-863.md')
+  writeFileSync(outside, 'outside file\n')
+  symlinkSync(outside, join(bundle, 'evidence', 'link-escape.md'))
+  const finalPath = join(bundle, 'final.md')
+  writeFileSync(finalPath, `${readFileSync(finalPath, 'utf8')}\n[来源: evidence/../question.md]\n[来源: evidence/.]\n[来源: evidence/../../outside-863.md]\n[来源: evidence/link-escape.md]\n`)
+  const r = runAudit(bundle, sessions)
+  const hits = r.findings.filter(f => f.kind === '溯源断链')
+  assert.equal(hits.length, 4, `四类越界引用必须 CRITICAL：${JSON.stringify(r.findings.filter(f => f.level === 'CRITICAL'))}`)
+  assert.equal(r.stats.finalBroken, 4)
+}) })
+
+// 负例留证 2026-12-20：BUG-863——修复前 slug 窗 `text.includes('drt_ai')` 匹配 `drt_ai_safety` 会话，
+// 窗外语料替本 run 作证；修复后按 token 边界（允许 / . 等分隔符，拒绝字母数字 _ -）过滤。
+test('BUG-863 语料窗：drt_ai 不得吸入 drt_ai_safety 的前缀会话', () => { withTmpCleanup(() => {
+  const bundle = join(TMP, 'drt_ai')
+  const sessions = join(TMP, 'sessions-prefix')
+  mkdirSync(join(bundle, 'evidence'), { recursive: true })
+  mkdirSync(join(sessions, 'g1', 's1'), { recursive: true })
+  const url = 'https://prefix-crossrun.example/only-in-longer-slug'
+  writeFileSync(join(sessions, 'g1', 's1', 'session.v4.jsonl'), [
+    JSON.stringify(toolCall({ callId: 'p0', name: 'write', arguments: { path: 'drt_ai_safety/question.md', content: '# Q' } })),
+    JSON.stringify(toolCall({ callId: 'p1', name: 'web_fetch', arguments: { url } })),
+    JSON.stringify(toolResult({ callId: 'p1', text: `Fetched ${url} (HTTP 200)\n\nprefix cross-run content ${url}` })),
+  ].join('\n'))
+  writeFileSync(join(bundle, 'evidence', 'ev-prefix.md'), `---\nsource_url: ${url}\nretrieved_at: 2026-09-25\nquality: A\nfound_by: analyst\nsupports: T1\nlens: official\nsource_tier: primary\npublisher: prefix-crossrun.example\n---\n\n# prefix\n\n## 原文摘录\n\n> prefix cross-run content ${url}\n\n## 解读\n\nprefix。\n`)
+  writeFileSync(join(bundle, 'final.md'), '# Final\n\n结论 [来源: evidence/ev-prefix.md]\n')
+  writeFileSync(join(bundle, 'topics.md'), '# Topics\n\n## T1: fixture\n\n- scope_role: primary\n- lenses: [official]\n')
+  const r = runAudit(bundle, sessions)
+  assert.equal(r.stats.windowFiles, 0, `drt_ai_safety 会话不得进 drt_ai 窗（windowSkipped=${r.stats.windowSkipped}）`)
+  const forged = r.findings.filter(f => f.level === 'CRITICAL' && f.kind === '伪造链接/未溯源' && f.file === 'ev-prefix.md')
+  assert.equal(forged.length, 1, `前缀污染会话的 URL 不得作证：${JSON.stringify(r.findings)}`)
 }) })

@@ -240,11 +240,11 @@ export function severityIssues(bundleDir: string, { readinessPass = false }: { r
     const flat = line.replace(/\*\*|__|`/g, '')
     const m = /resolved-critical\s*[:：]\s*(.+)$/i.exec(flat)
     if (m === null) continue
-    const cleaned = (m[1] ?? '').replace(/（[^）]*）|\([^)]*\)/g, ' ').replace(/[。.;；]+$/g, '')
-    for (const part of cleaned.split(/[,，、\s]+/).filter(Boolean)) {
-      if (part.toLowerCase() === 'all') return []
-      waiver.add(part)
-    }
+    const cleaned = (m[1] ?? '').replace(/（[^）]*）|\([^)]*\)/g, ' ').replace(/[。.;；]+$/g, '').trim()
+    // BUG-873：`all` 是唯一的集合豁免词，必须**整个值**就是 all（括注已剥）；散文里的
+    // 「none resolved at all」\`s token 不得被当 waiver 把全部 CRITICAL 洗白。
+    if (/^all$/i.test(cleaned)) return []
+    for (const part of cleaned.split(/[,，、\s]+/).filter(Boolean)) waiver.add(part)
   }
   const unresolved = [...critical].filter(id => !waiver.has(id))
   return unresolved.length === 0 ? [] : [`review 有未解释的 CRITICAL（${unresolved.join(', ')}）但 readiness=PASS——补 resolved-critical 或改 FAIL`]

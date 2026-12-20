@@ -6,6 +6,39 @@
 
 | Bug | 标题 | 修复 commit | 日期 |
 |---|---|---|---|
+| [BUG-888](BUG-888-method-watcher-clean-end-loop-and-stream-store-subscriber-leak.md) | clean-end 指数退避+上限；stream-store 错误路径 cleanup | （2026-12-20 classics 探索批 B） | 2026-12-20 |
+| [BUG-887](BUG-887-inbox-hub-sidebar-status-drift-on-version-and-workspace.md) | brief 版本排序/收件台过滤；sidebar cwd+slug；Hub 版本/状态；悬空回执与 finalMissing | （2026-12-20 classics 探索批 B） | 2026-12-20 |
+| [BUG-886](BUG-886-final-html-view-unreachable-in-studio-and-policy-split.md) | Studio 渲染 HTML；发现/policy 同源（非 ASCII/大写）；按版本选 HTML/watch | （2026-12-20 classics 探索批 B） | 2026-12-20 |
+| [BUG-885](BUG-885-final-tab-hitl-notice-never-wired-and-header-pill-misses-cwd.md) | final tab 注入 follow（全屏 HITL 提示条）；HeaderPill 折事件带 cwd | （2026-12-20 classics 探索批 B） | 2026-12-20 |
+| [BUG-884](BUG-884-nonhuman-user-message-and-tool-outcome-unknown-clear-hitl.md) | 真人 source 才关 HITL、TOOL_OUTCOME_UNKNOWN 保持 pending、失败 write 回滚锁、dot isLiveRunning | （2026-12-20 classics 探索批 B） | 2026-12-20 |
+| [BUG-883](BUG-883-session-log-fallback-drops-title-and-sanitize-patch-dead-check.md) | hasTitle 后置、encodeSegment、zstd 逐帧容错、sanitizePatch 空对象报错 | （2026-12-20 classics 探索批 B） | 2026-12-20 |
+| [BUG-882](BUG-882-doctor-misjudges-credentials-and-content-root-points-at-src.md) | 凭据 version refs/权限/env 链、settings stripBom、content 源码态 PACK_ROOT | （2026-12-20 classics 探索批 B） | 2026-12-20 |
+| [BUG-881](BUG-881-startup-boot-orphans-sessions-and-cold-reconcile-leaks-agents.md) | workspaceId、startup inject 等 controller、冷对账不 rename/写缓存/summary 过滤、preset 切换清 team/mode | （2026-12-20 classics 探索批 B） | 2026-12-20 |
+| [BUG-880](BUG-880-method-library-remove-corrupts-neighbor-entry-and-cf-blocks-default.md) | method-library 边界同源、Cf 默认清除、remove verify 存活全等 | （2026-12-20 classics 探索批 B） | 2026-12-20 |
+| [BUG-879](BUG-879-windows-paths-break-guard-owner-and-final-path.md) | Windows 盘符/反斜杠路径：expand 顺序、resolvePhysicalAbsolute、finalPathOfWithin 全修 | （2026-12-20 classics 探索批 B） | 2026-12-20 |
+| [BUG-878](BUG-878-research-wave-recursive-workflow-and-failure-streak-brick.md) | workflow delegationDepth≥2 拒递归；failureStreak 熔断放行 send_message/structured_output | （2026-12-20 classics 探索批 B） | 2026-12-20 |
+| [BUG-877](BUG-877-hitl-answer-ignores-readiness-json-and-pairing-rename-bypass.md) | hitl-answer readinessOfBundle、pairing R/C 状态过滤、schema-scan --workspace 值跳过 | （2026-12-20 classics 探索批 B） | 2026-12-20 |
+| [BUG-876](BUG-876-verdict-audit-cross-run-replay-and-citation-strip-gaps.md) | 引用剥离中英全角、selected preset、parentSession Lead 写绑 slug 归属 | （2026-12-20 classics 探索批 B） | 2026-12-20 |
+| [BUG-875](BUG-875-protocol-evidence-threshold-deviation-filter-is-dead-code.md) | checkEvidenceThreshold 解析结构化 gates deviation；死过滤恢复 effective | （2026-12-20 classics 探索批 B） | 2026-12-20 |
+| [BUG-874](BUG-874-question-type-detection-misclassifies-quick-factual.md) | runType 只认中英文字段/节（跳空行），去全文子串兜底 | （2026-12-20 classics 探索批 B） | 2026-12-20 |
+| [BUG-873](BUG-873-delivery-gate-escalation-and-negative-hitl2-bypass.md) | HITL2 否定句/escalation 限 Decisions/all 整值/approvalLabelOf 否定词表 | （2026-12-20 classics 探索批 B） | 2026-12-20 |
+| [BUG-872](BUG-872-readiness-pass-accepts-nonzero-critical-and-unverified-counts.md) | readiness PASS ⇒ counts.critical=0 且 unverified=0；present/deliveryGate 同源拒绝 | （2026-12-20 classics 探索批 B） | 2026-12-20 |
+| [BUG-871](BUG-871-runtime-clean-symlink-escape-and-run-driver-kills-unowned-pid.md) | runtime-clean realpath+活锁、hitl-provenance safeWriteFile、run-driver 仅杀归属 PID | （2026-12-20 classics 探索批 B） | 2026-12-20 |
+| [BUG-870](BUG-870-llm-socket-isolation-drops-redirect-and-skips-tools-endpoints.md) | redirect 透传、/v1/tools 隔离、EnvHttpProxyAgent、clearTimeout | （2026-12-20 classics 探索批 B） | 2026-12-20 |
+| [BUG-869](BUG-869-fetch-fallback-ipv6-and-url-boundary-bypasses.md) | IPv6/6to4/Teredo 保留段、全尾点、userinfo 拒；HTML soft_blocked 转 text | （2026-12-20 classics 探索批 B） | 2026-12-20 |
+| [BUG-868](BUG-868-secret-scan-path-hygiene-skip-html-brief-and-uppercase.md) | final 的 HTML/JSON/.MD 扫描面补齐；OPS 相对路径、全角来源冒号 | （2026-12-20 classics 探索批 B） | 2026-12-20 |
+| [BUG-867](BUG-867-provenance-local-file-traversal-and-acceptance-gate-escape.md) | bundle 路径 containment：provenance/reader-gate/acceptance-check 拒 ../ 与 symlink 外逃 | （2026-12-20 classics 探索批 B） | 2026-12-20 |
+| [BUG-856](BUG-856-workflow-vm-escape-bypasses-all-write-guards.md) | guards workflow 固定配方 allowlist：任意 script 在工具体前拒（VM 逃逸面） | （2026-12-20 classics 探索批 A） | 2026-12-20 |
+| [BUG-866](BUG-866-run-driver-rebuild-wipes-user-profile-patch.md) | rebuild 不 rmSync profile，DSH_RUN_REBUILD=1 走备份重建；restore mkdir+失败保备份 | （2026-12-20 classics 探索批 A） | 2026-12-20 |
+| [BUG-865](BUG-865-vendor-pin-gate-drops-plus-prefix-and-write-boundary-skips-old-path.md) | submodule pin 走 --cached index 且拒 +/-/U；write-boundary 覆盖 rename oldPath | （2026-12-20 classics 探索批 A） | 2026-12-20 |
+| [BUG-864](BUG-864-delivered-receipt-null-sha-and-placeholder-path-bypass.md) | receipt sha256 必填比对、placeholder 只认模板形状、非法 <...> 路径拒收 | （2026-12-20 classics 探索批 A） | 2026-12-20 |
+| [BUG-863](BUG-863-evidence-audit-spill-self-attestation-and-path-traversal.md) | spill 限定真 locator、final 引用 containment+realpath+isFile、slug 窗 token 边界 | （2026-12-20 classics 探索批 A） | 2026-12-20 |
+| [BUG-862](BUG-862-protocol-gates-self-waiver-disables-review-and-claim-gates.md) | quick 豁免以 question runKind 为准；protocol-audit CLI 对 {} 结构化红不崩 | （2026-12-20 classics 探索批 A） | 2026-12-20 |
+| [BUG-860](BUG-860-host-plane-tool-present-leaks-to-non-lead-presets.md) | 移除 host 根 bundle 的 tool-present insert，只在 lead preset 声明 | （2026-12-20 classics 探索批 A） | 2026-12-20 |
+| [BUG-861](BUG-861-run-anchor-never-registers-in-real-cordis-boot.md) | run-anchor 注册改 ctx.inject 等 systemPrompt；reopenedAt 归一 running/not-delivered | （2026-12-20 classics 探索批 A） | 2026-12-20 |
+| [BUG-857](BUG-857-critic-identity-escalation-via-loaded-skills-and-teammate-name.md) | critic 身份只认 preset，删 loadedSkills/teamMemberName 提权路径 | （2026-12-20 classics 探索批 A） | 2026-12-20 |
+| [BUG-858](BUG-858-present-guard-cwd-split-bypasses-delivery-prereqs.md) | present 前置守卫按会话 cwd 解析并用 workspaceRoot 判 bundle 归属 | （2026-12-20 classics 探索批 A） | 2026-12-20 |
+| [BUG-859](BUG-859-ancestor-drt-path-breaks-artifact-owner-guard.md) | bundle 相对路径取最末 `drt_` 段，祖先 drt_* 不再夺权 | （2026-12-20 classics 探索批 A） | 2026-12-20 |
 | [BUG-822](BUG-822-coach-watch-clean-end-deaf-coach-never-resubscribes.md) | `watchCoach` clean end 复位句柄与在途操作并给出失败回执 | （0.3.0 扫尾 C5 批） | 2026-12-16 |
 | [BUG-823](BUG-823-mutation-watcher-clean-end-no-resubscribe-same-session.md) | `watchMethodLibraryMutations` clean end 在同会话在屏下自动去抖重订 | （0.3.0 扫尾 C5 批） | 2026-12-16 |
 | [BUG-824](BUG-824-sidebar-shell-panel-trailing-row-dom-contract-drift.md) | `ResearchSidebarShell` 面板行补齐 `aria-describedby` 与 `.panelTrailing` DOM/CSS | （0.3.0 扫尾 C5 批） | 2026-12-16 |
@@ -66,21 +99,3 @@
 | [BUG-777](BUG-777-three-digit-bug-regex-breaks-bug-1000-pairing-and-liveness.md) | 全仓 BUG 编号/暂存配对正则统一收口为 `BUG-\d{3,5}` | `28fcb78f` | 2026-12-13 |
 | [BUG-772](BUG-772-delivered-final-missing-still-shows-report-ready.md) | 终稿文件已不在盘的交付不再亮「报告已就绪」/不再占书架（可用性单一事实） | （单张） | 2026-12-09 |
 | [BUG-771](BUG-771-delivered-rerun-still-shows-report-ready.md) | 交付后重跑：侧栏/圆点/胶囊同源显示「重跑中」 | （单张） | 2026-12-09 |
-| [BUG-768](BUG-768-builtin-method-two-step-loop.md) | 内置方法一次点击直接进访谈 | （BUG-727…770 第五轮 P2 收口） | 2026-12-09 |
-| [BUG-769](BUG-769-studio-meta-contrast-371.md) | 证据路径/TOC L3 小字对比度 | （BUG-727…770 第五轮 P2 收口） | 2026-12-09 |
-| [BUG-770](BUG-770-defaults-select-clipped.md) | 项目默认 select 宽度 190px | （BUG-727…770 第五轮 P2 收口） | 2026-12-09 |
-| [BUG-763](BUG-763-claims-filter-resets-on-view-switch.md) | 核查清单筛选跨视图保持 | （BUG-727…767 第五轮探索收口） | 2026-12-09 |
-| [BUG-764](BUG-764-receipt-invalid-detail-missing.md) | delivered.json 非法/空/读失败明细 | （BUG-727…767 第五轮探索收口） | 2026-12-09 |
-| [BUG-765](BUG-765-plan-invalid-detail-missing.md) | plan invalid/empty 明细 | （BUG-727…767 第五轮探索收口） | 2026-12-09 |
-| [BUG-766](BUG-766-plan-invalid-contradictory-version-unknown.md) | plan 非法时移除矛盾「版本未知」 | （BUG-727…767 第五轮探索收口） | 2026-12-09 |
-| [BUG-767](BUG-767-native-status-tab-clipped-390.md) | 390 EN 原生 Status 页签短标题 | （BUG-727…767 第五轮探索收口） | 2026-12-09 |
-| [BUG-756](BUG-756-citation-open-resplits-report-to-287px.md) | 分屏引用同 pane 打开证据，不再压窄报告 | （BUG-727…762 第五轮探索 P1 批·收口） | 2026-12-09 |
-| [BUG-753](BUG-753-header-pill-hover-promises-brief-opens-final.md) | 交付胶囊 hover 文案与点击目标一致 | （BUG-727…762 第五轮探索 P1 批·续） | 2026-12-09 |
-| [BUG-755](BUG-755-readiness-invalid-v1-shown-as-missing.md) | readiness invalid 显示 parser 明细 | （BUG-727…762 第五轮探索 P1 批·续） | 2026-12-09 |
-| [BUG-758](BUG-758-final-toolbar-en-tab-clipping-1024.md) | 终稿工具栏 1024 分屏用短标签 | （BUG-727…762 第五轮探索 P1 批·续） | 2026-12-09 |
-| [BUG-759](BUG-759-status-view-switch-en-clipping-split.md) | EN 状态视图切换用 Progress/Graph | （BUG-727…762 第五轮探索 P1 批·续） | 2026-12-09 |
-| [BUG-760](BUG-760-mobile-sidebar-last-row-under-footer.md) | 移动抽屉末行为 footer 留出空间 | （BUG-727…762 第五轮探索 P1 批·续） | 2026-12-09 |
-| [BUG-761](BUG-761-hub-copy-path-clipped-390.md) | Hub「复制路径」按钮 390 不裁字 | （BUG-727…762 第五轮探索 P1 批·续） | 2026-12-09 |
-| [BUG-762](BUG-762-status-root-horizontal-scroll-no-affordance.md) | 窄分屏状态根显示横向滚动条 | （BUG-727…762 第五轮探索 P1 批·续） | 2026-12-09 |
-| [BUG-754](BUG-754-lens-drawer-buttons-same-accessible-name.md) | 透镜按钮 aria-label 带透镜名 | （BUG-727…757 第五轮探索 P1 批） | 2026-12-09 |
-| [BUG-757](BUG-757-en-cockpit-locale-gate-red.md) | EN cockpit-locale 门禁 3/8→8/8 | （BUG-727…757 第五轮探索 P1 批） | 2026-12-09 |

@@ -20,11 +20,12 @@ const PACK_ROOT = resolvePackRoot()
 
 /** 结构类型：服务由 web-app 组合提供，不把 DSH 服务包拉成运行时 import。 */
 interface WorkspaceRegistryLike {
-  create(path: string, title?: string): Promise<{ path: string; workspaceId?: string }>
+  create(path: string, title?: string): Promise<{ path: string; id?: string; workspaceId?: string }>
 }
 
 interface SessionControllerLike {
   create(input: {
+    workspaceId?: string
     cwd?: string
     sessionId?: string
     agentPreset?: string
@@ -55,9 +56,14 @@ export async function runStartup(ctx: Context, signal: AbortSignal): Promise<voi
   const title = workspaceTitleFor(basename(resolved.path))
   if (cancelled()) return
   let canonicalPath = resolved.path
+  let workspaceId: string | undefined
   try {
     const workspace = await registry.create(resolved.path, title)
     canonicalPath = workspace.path
+    // 0.3.0 Workspace entity 用 id；workspaceId 是旧/镜像拼写。上游 sessionController.create 仅在
+    // 该字段时 attachSession（只给 cwd 会变成脱离工作区分组的孤儿会话）。
+    workspaceId = typeof workspace.id === 'string' && workspace.id !== '' ? workspace.id
+      : (typeof workspace.workspaceId === 'string' && workspace.workspaceId !== '' ? workspace.workspaceId : undefined)
     ctx.logger.info(`deep-research: workspace registered: ${canonicalPath}`)
   } catch (error) {
     ctx.logger.warn(`deep-research: 工作区登记失败（${error instanceof Error ? error.message : String(error)}）；继续启动`)
@@ -76,10 +82,12 @@ export async function runStartup(ctx: Context, signal: AbortSignal): Promise<voi
     : undefined
   try {
     const created = await sessions.create({
-      cwd: canonicalPath,
+      ...(workspaceId === undefined ? { cwd: canonicalPath } : { workspaceId }),
       agentPreset: 'lead',
       ...(savedSessionId === undefined ? {} : { sessionId: savedSessionId }),
     })
+    // BUG-881：await 期间被 dispose/取消就不能再写 settings（否则 HMR 重挂会把已取消会话记成 last-used）。
+    if (cancelled()) return
     // 记录 last-used workspace + sessionId：env 仍是下一次启动的覆盖源，这里只让“同一工作区”
     // 的下一次启动能复用会话，不再每次 mint 一个新的 blank Lead 会话。
     // BUG-802：临时 env 覆盖到**另一个**工作区时不得覆写持久设置——单次试用不改变用户默认。

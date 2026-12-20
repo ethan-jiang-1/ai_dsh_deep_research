@@ -40,11 +40,11 @@
 // 故 `up` 以**托管后台 job** 形态起 boot-run，本驱动的 probe 阶段独立取证。
 import { fork, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { copyFileSync, existsSync, mkdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve as resolvePath } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { hasCliFlag, isMain, readCliFlag } from '../../checks/lib/shared/cli-entry.ts'
-import { artifactServedVerdict, bootGraphFromHtml, driverSubprocessEnv, expectedArtifactRev, guiUrlFromWebLog, probeFailureVerdict, runDriverVerdict } from '../../checks/lib/channel/run-channel.ts'
+import { artifactServedVerdict, bootGraphFromHtml, driverSubprocessEnv, expectedArtifactRev, guiUrlFromWebLog, pidDescendsFrom, probeFailureVerdict, runDriverVerdict } from '../../checks/lib/channel/run-channel.ts'
 import type { ProbeSnapshot } from '../../checks/lib/channel/run-channel.ts'
 import { profileGuardDecision } from '../../checks/lib/channel/profile-guard.ts'
 import { inFlightBlockersOf, rebuildDecision } from '../../checks/lib/channel/rebuild-guard.ts'
@@ -138,6 +138,24 @@ const listenPids = (port: string | number): string[] => {
   return (r.stdout || '').trim().split('\n').filter(Boolean)
 };
 
+/** 读取本通道 supervisor（run-driver 后台子进程）写入的 owner pid；读不到 = 无归属证据。 */
+function currentOwnerPid(): number | null {
+  const pidFile = join(STATE_DIR, 'run-driver.pid')
+  try {
+    const pid = Number(readFileSync(pidFile, 'utf8').trim())
+    return Number.isInteger(pid) && pid > 0 ? pid : null
+  } catch {
+    return null
+  }
+}
+
+/** 进程的 ppid（ps 读不到 → null；只用于归属校验，不用于任何破坏性动作）。 */
+function parentPidOf(pid: number): number | null {
+  const r = spawnSync('ps', ['-o', 'ppid=', '-p', String(pid)], { encoding: 'utf8' })
+  const n = Number((r.stdout || '').trim())
+  return Number.isInteger(n) && n > 0 ? n : null
+}
+
 const currentUrl = () => {
   if (!existsSync(WEB_LOG)) return null
   return guiUrlFromWebLog(readFileSync(WEB_LOG, 'utf8'))
@@ -182,12 +200,14 @@ interface OwnedChannelOptions {
   port: number | string
   profile: string
   inspector?: boolean
+  /** 自愈重建：让 boot-run-body 走显式放行（BUG-866：先备份用户层，装好/失败都原样恢复）。 */
+  rebuild?: boolean
 }
 
-async function startOwnedChannel({ port, profile, inspector = false }: OwnedChannelOptions): Promise<ChannelStartResult> {
+async function startOwnedChannel({ port, profile, inspector = false, rebuild = false }: OwnedChannelOptions): Promise<ChannelStartResult> {
   const child = fork(join(ROOT, 'tools/channel/start-channel.ts'), ['--background'], {
     cwd: ROOT, detached: true, stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
-    env: driverSubprocessEnv({ devHome: DEV_HOME, stateDir: STATE_DIR, profile, allowStaleProfile, inspector, workspace: RUN_WORKSPACE, port }),
+    env: driverSubprocessEnv({ devHome: DEV_HOME, stateDir: STATE_DIR, profile, allowStaleProfile, inspector, workspace: RUN_WORKSPACE, port, rebuild }),
   })
   return new Promise((resolve) => {
     let generation: string | undefined
@@ -270,8 +290,19 @@ async function waitFor(predicate: () => boolean, timeoutMs: number, stepMs = 250
  * 等退出而不是只等端口：优雅关闭会 flush 日志并让 supervisor 交还锁（BUG-007 的尾部风险面）。
  */
 async function stopChannelForRebuild(port: number): Promise<{ ok: boolean; detail: string }> {
-  const pids = listenPids(String(port))
-  if (pids.length === 0) return { ok: true, detail: '端口无监听（无需停）' }
+  const listeners = listenPids(String(port))
+  if (listeners.length === 0) return { ok: true, detail: '端口无监听（无需停）' }
+  // BUG-871：端口可能被无关进程占用。只允许杀本通道 owner（run-driver.pid）的子孙 pid；
+  // 任何 foreign listener 都必须原样保留并拒绝重建（绝不向他人发送 SIGTERM/SIGKILL）。
+  const ownerPid = currentOwnerPid()
+  const pids = listeners.filter(pid => pidDescendsFrom(Number(pid), ownerPid, parentPidOf))
+  const foreign = listeners.filter(pid => !pids.includes(pid))
+  if (foreign.length > 0) {
+    return {
+      ok: false,
+      detail: `端口 ${port} 的监听者 ${foreign.join(',')} 不属于本通道 owner（run-driver.pid=${ownerPid ?? '未知'}）——拒绝向无关 PID 发信号；核实 lsof -nP -iTCP:${port} 与 run-ops §0.1 后手工处置`,
+    }
+  }
   for (const pid of pids) { try { process.kill(Number(pid), 'SIGTERM') } catch { /* 已退出 */ } }
   let free = await waitFor(() => listenPids(String(port)).length === 0, 10_000)
   if (!free) {
@@ -298,14 +329,11 @@ async function rebuildChannelFromDrift(
 ): Promise<ChannelStartResult> {
   const stopped = await stopChannelForRebuild(port)
   if (!stopped.ok) return { ok: false, reason: `自愈重建中止：${stopped.detail}`, exit: 2 }
-  const profileDir = join(DEV_HOME, 'profiles', profile)
   console.log(`run-driver: 自愈重建——${stopped.detail}；重建 profile 镜像 ${profile}（host 漂移必须重启，vendor/dsh dev-web 同口径）…`)
-  try {
-    rmSync(profileDir, { recursive: true, force: true })
-  } catch (error) {
-    return { ok: false, reason: `删除 profile 镜像失败（${profileDir}）：${errorMessageOf(error)}`, exit: 2 }
-  }
-  const started = await startOwnedChannel({ port: String(port), profile, inspector })
+  // BUG-866：绝不能先递归删除 profile 目录。boot-run-body 只有在「profile 还在」时才会看到用户层
+  // 并先备份 cordis.patch.yml；提前删目录会把它判成 fresh-install，永久丢掉用户配置。
+  // 改由 DSH_RUN_REBUILD=1 让 profile_ok 也让路、走 rebuild 分支的备份→重建→恢复。
+  const started = await startOwnedChannel({ port: String(port), profile, inspector, rebuild: true })
   if (!started.ok) return { ok: false, reason: started.reason, exit: started.exit }
   return { ok: true, url: started.url }
 }

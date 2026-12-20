@@ -269,3 +269,11 @@ test('BUG-568 parseDefaults：省略可选 schema 或空/非字符串 updatedAt 
   assert.equal(withUnknown.warnings.length, 1)
   assert.equal(withUnknown.warnings[0]?.code, 'unknown')
 })
+
+// 负例留证 2026-12-20：BUG-883——sanitizePatch 只有在 normalizeOutput/Source 返回非 undefined 时
+// 才检查 empty，而 normalize({}) 恰好返回 undefined → 空对象通过且 problems=[]（空校验死代码）。
+test('BUG-883 sanitizePatch：空 output/source 对象必须报 empty（不得静默接受）', () => {
+  assert.ok(sanitizePatch({ output: {} }).problems.some(p => p.field === 'output' && p.code === 'empty'))
+  assert.ok(sanitizePatch({ source: {} }).problems.some(p => p.field === 'source' && p.code === 'empty'))
+  assert.deepEqual(sanitizePatch({ effort: 'deep' }).problems, [])
+})

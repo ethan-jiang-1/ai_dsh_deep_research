@@ -98,7 +98,11 @@ export function decodeMultiFrameZstd(buffer: Buffer): string {
       offset += 4
     }
 
-    chunks.push(zstdDecompressSync(buffer.subarray(start, offset)).toString('utf8'))
+    try {
+      chunks.push(zstdDecompressSync(buffer.subarray(start, offset)).toString('utf8'))
+    } catch { /* @silent-catch: BUG-883 坏尾帧损坏时保留前面已解出的有效帧，不连带丢卷 */
+      break
+    }
   }
 
   return chunks.join('')
@@ -108,6 +112,20 @@ export interface SessionFallbackOptions {
   readonly dshHome?: string
   readonly sessionsRoot?: string
   readonly onWarn?: (message: string, detail?: unknown) => void
+}
+
+/** 同 vendor `session-persistence-jsonl/format.ts` 的路径段编码：`../`/NUL/分隔符拼成单层安全目录。 */
+function encodeSegment(raw: string): string {
+  if (raw.length === 0) throw new Error('cannot encode an empty path segment')
+  if (raw === '.') return '~002E'
+  if (raw === '..') return '~002E~002E'
+  let out = ''
+  for (let i = 0; i < raw.length; i += 1) {
+    const code = raw.charCodeAt(i)
+    const ch = String.fromCharCode(code)
+    out += ch !== '~' && /^[A-Za-z0-9._-]$/.test(ch) ? ch : `~${code.toString(16).toUpperCase().padStart(4, '0')}`
+  }
+  return out
 }
 
 function findSessionLogFile(
@@ -125,7 +143,8 @@ function findSessionLogFile(
   }
 
   for (const dirName of workspaceDirs) {
-    const candidateDir = join(sessionsRoot, dirName, sessionId)
+    // BUG-883：上游会话目录名是 encodeSegment(sessionId)，不是裸 id（`../` 可越界、特殊 id 找不到）。
+    const candidateDir = join(sessionsRoot, dirName, encodeSegment(sessionId))
     if (!existsSync(candidateDir)) continue
     for (const filename of CANDIDATE_LOG_FILENAMES) {
       const fullPath = join(candidateDir, filename)
@@ -323,13 +342,14 @@ export function buildProjectionSafeEvents(
       const data = asRecord(event.data) ?? {}
       const title = typeof data.title === 'string' ? data.title : ''
       if (title.trim().length === 0) continue
-      hasTitle = true
       const source = asRecord(data.source)
       const kind = source !== null && typeof source.kind === 'string' && source.kind.trim() !== '' ? source.kind : 'user'
       // V4：user 标题必须空 messageSeqs；非 user 标题必须引用真实 earlier user/message。
       // 旧日志里 BUG-790 写坏的 fallback 标题在这里修复；无可引用消息则丢弃（不可合法恢复）。
       const messageSeqs = kind === 'user' ? [] : (lastUserSeq === null ? [] : [lastUserSeq])
       if (kind !== 'user' && messageSeqs.length === 0) continue
+      // BUG-883：只有真正要 push 的合法标题才置 hasTitle——在断言/continue 前早置会让兜底标题被吞。
+      hasTitle = true
       push('session/title', time, {
         ...data,
         title,

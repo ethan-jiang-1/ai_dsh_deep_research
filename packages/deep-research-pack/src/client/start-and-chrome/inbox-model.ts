@@ -28,6 +28,12 @@ export interface InboxItem {
   readonly updatedAt: number
 }
 
+/** 可选过滤上下文：归档集合与终稿已删盘会话（UI 层查完后传入）。 */
+export interface InboxPartitionOptions {
+  readonly archivedIds?: ReadonlySet<string> | undefined
+  readonly missingFinalIds?: ReadonlySet<string> | undefined
+}
+
 export interface InboxPartition {
   readonly wait: readonly InboxItem[]
   readonly fresh: readonly InboxItem[]
@@ -68,13 +74,17 @@ function inboxItemOf(
   sessions: ResearchSessionsSnapshotLike,
   id: SessionId,
   marks: InboxSeenMarks,
+  options: InboxPartitionOptions = {},
 ): InboxItem | null {
   const row = sessions.byId[id]
   if (row === undefined || row.origin === 'subagent') return null
+  // BUG-887：归档会话 / fork 继承的 seeded / rewind 副本不是首屏的新研究，由上一层集合过滤。
+  if (options.archivedIds?.has(String(id)) === true || row.origin === 'rewind') return null
   const methodProbe = { id: String(id), ...(row.projectionValues !== undefined ? { projectionValues: row.projectionValues } : {}) }
   if (isInternalMethodSession(methodProbe)) return null
   const projection = selectSessionResearchProjection(sessions, id)
   if (projection === null) return null
+  if (projection.isSeeded === true) return null
   if (projection.slug === null && projection.phase === 'idle') return null
 
   const rawTitle: unknown = (row as Record<string, unknown>).title
@@ -87,6 +97,8 @@ function inboxItemOf(
   if (projection.phase === 'delivered' && (projection.reopenedAt ?? null) === null && projection.deliveredPath !== null) {
     // 已读判定：同会话最后看过的是同一条交付路径；路径变了（新版本交付）→ 重新算新报告。
     if (marks[String(id)] === projection.deliveredPath) return null
+    // BUG-887：已删盘（finalAvailability=missing）的旧交付不得继续冒充新报告；UI 探测后传入。
+    if (options.missingFinalIds?.has(String(id)) === true) return null
     return { kind: 'fresh', ...base, deliveredPath: projection.deliveredPath }
   }
 
@@ -102,12 +114,13 @@ function inboxItemOf(
 export function partitionInbox(
   sessions: ResearchSessionsSnapshotLike,
   marks: InboxSeenMarks,
+  options: InboxPartitionOptions = {},
 ): InboxPartition {
   const wait: InboxItem[] = []
   const fresh: InboxItem[] = []
   const running: InboxItem[] = []
   for (const id of sessions.ids) {
-    const item = inboxItemOf(sessions, id, marks)
+    const item = inboxItemOf(sessions, id, marks, options)
     if (item === null) continue
     if (item.kind === 'wait') wait.push(item)
     else if (item.kind === 'fresh') fresh.push(item)

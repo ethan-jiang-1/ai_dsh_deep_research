@@ -2,7 +2,7 @@
 // 反证：删掉"无配置短路" / 删掉工作区校验 / 删掉 registry 缺席分支 → 本文件红。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import type { Context } from '../../../vendor/dsh/vendor/cordis/src/index.ts'
@@ -365,4 +365,56 @@ test('BUG-802 负控：env 指向同一工作区仍可更新 sessionId；首次�
       assert.equal(readSavedSettings(freshHome).workspace, freshWs, '首次 env 运行仍应落盘')
     } finally { cleanup(freshHome); cleanup(freshWs) }
   } finally { cleanup(home); cleanup(ws) }
+})
+
+// 负例留证 2026-12-20：BUG-881——workspaceRegistry.create 返回带 id 的 Workspace 后，旧 boot 仍只传
+// cwd 调 sessions.create，vendor 仅 workspaceId 时 attachSession → 启动 Lead 脱离工作区分组。
+test('BUG-881 runStartup：registry 返回 workspace.id 时 sessions.create 传 workspaceId 而非 cwd', async () => {
+  const home = temp()
+  const dir = temp()
+  try {
+    const sessions: Array<Record<string, unknown>> = []
+    const ctx = stubAs<Context>({
+      logger: stubAs<Context['logger']>({ info() {}, warn() {} }),
+      get: ((name: string) => (name === 'sessionController' ? ({
+        create: async (input: Record<string, unknown>) => { sessions.push(input); return { sessionId: 'session-ws-881' } },
+      }) : undefined)) as Context['get'],
+      workspaceRegistry: stubAs<Context['workspaceRegistry']>({
+        create: async () => stubAs<Awaited<ReturnType<Context['workspaceRegistry']['create']>>>({ id: 'ws-881' as never, path: dir }),
+      }),
+    })
+    await withEnv(workspaceEnv(dir, home), () => runStartup(ctx, new AbortController().signal))
+    assert.deepEqual(sessions, [{ workspaceId: 'ws-881', agentPreset: 'lead' }],
+      '有 workspace.id 时只传 workspaceId（vendor 禁止 workspaceId 与 cwd 并存）')
+    assert.equal(readSavedSettings(home).workspace, dir)
+  } finally { cleanup(home); cleanup(dir) }
+})
+
+// 负例留证 2026-12-20：BUG-881——sessions.create await 返回后未再查 cancelled()，
+// HMR dispose/取消仍写 settings 把已取消会话钉成 last-used。
+test('BUG-881 runStartup：sessions.create 在取消后才返回 → 不写 settings', async () => {
+  const home = temp()
+  const dir = temp()
+  try {
+    let entered: (() => void) | undefined
+    let release: ((value: { sessionId: string }) => void) | undefined
+    const started = new Promise<void>((resolve) => { entered = resolve })
+    const gate = new Promise<{ sessionId: string }>((resolve) => { release = resolve })
+    const ctx = stubAs<Context>({
+      logger: stubAs<Context['logger']>({ info() {}, warn() {} }),
+      get: ((name: string) => (name === 'sessionController' ? ({
+        create: async () => { entered?.(); return await gate },
+      }) : undefined)) as Context['get'],
+      workspaceRegistry: stubAs<Context['workspaceRegistry']>({
+        create: async () => stubAs<Awaited<ReturnType<Context['workspaceRegistry']['create']>>>({ id: 'ws-881-cancel' as never, path: dir }),
+      }),
+    })
+    const controller = new AbortController()
+    const run = withEnv(workspaceEnv(dir, home), () => runStartup(ctx, controller.signal))
+    await started
+    controller.abort()
+    release?.({ sessionId: 'cancelled-session' })
+    await run
+    assert.equal(existsSync(join(home, 'deep-research', 'settings.json')), false, '取消后的 create 返回不得写 settings')
+  } finally { cleanup(home); cleanup(dir) }
 })

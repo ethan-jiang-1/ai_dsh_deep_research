@@ -45,8 +45,9 @@ test('scanHomePaths：逐文件带路径汇总；相对路径与普通 URL 零 f
 })
 
 test('交付门覆盖面：递归扫描全部文本件（含 leads/journal 分片），不再靠固定文件名表', () => {
-  const src = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'checks', 'run-gates', 'path-hygiene.ts'), 'utf8')
-  for (const token of ['walk(root)', 'TEXT_EXT', 'readdirSync(dir, { withFileTypes: true })', 'leads', 'journal']) {
+  const base = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'checks')
+  const src = [readFileSync(join(base, 'run-gates', 'path-hygiene.ts'), 'utf8'), readFileSync(join(base, 'lib', 'shared', 'path-hygiene.ts'), 'utf8')].join('\n')
+  for (const token of ['walk(root)', 'PATH_HYGIENE_TEXT_EXT', 'collectPathHygieneFiles', 'readdirSync(dir, { withFileTypes: true })']) {
     assert.ok(src.includes(token), `path-hygiene 递归扫描入口缺 ${token}`)
   }
 })
@@ -132,4 +133,23 @@ test('EXP-054/069 path-hygiene：drt_x/.. 穿越须判 null，且反引号/file:
   assert.equal(findHomePaths('see `/Users/alice/secret.txt`').length, 1, '反引号内宿主路径须命中')
   assert.equal(findHomePaths('see file:///Users/alice/secret.txt').length, 1, 'file:/// URI 宿主路径须命中')
   assert.equal(findHomePaths('HOME=/home/alice/work').length, 1, '赋值右侧宿主路径须命中')
+})
+
+// 负例留证 2026-12-20：BUG-868——修复前 TEXT_EXT 不含 html，final/report.html 里有 /Users 路径仍报干净；
+// 修复后 collectPathHygieneFiles 递归纳入 html（含大写 .MD / JSON），scanHomePaths 照常命中。
+test('BUG-868 path-hygiene：HTML / JSON / 大写 .MD 交付物进入文本扫描面', async () => {
+  const { collectPathHygieneFiles } = await import('../../../checks/lib/shared/path-hygiene.ts')
+  const dir = mkdtempSync(join(tmpdir(), 'path-hygiene-868-'))
+  try {
+    mkdirSync(join(dir, 'final'), { recursive: true })
+    writeFileSync(join(dir, 'final', 'report.html'), '<p> /Users/alice/report</p>\n')
+    writeFileSync(join(dir, 'final', 'brief.json'), '{"note":"/Users/alice/brief"}\n')
+    writeFileSync(join(dir, 'final', 'NOTES.MD'), 'note /Users/alice/notes\n')
+    const files = collectPathHygieneFiles(dir)
+    assert.deepEqual(files.sort(), ['final/NOTES.MD', 'final/brief.json', 'final/report.html'])
+    const findings = scanHomePaths(files.map(rel => ({ path: rel, text: readFileSync(join(dir, rel), 'utf8') })))
+    assert.deepEqual(findings.map(f => f.path).sort(), ['final/NOTES.MD', 'final/brief.json', 'final/report.html'])
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 })

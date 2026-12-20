@@ -263,3 +263,37 @@ test('pre-aborted 信号：follow() 即释放订阅，不留下永久 subscriber
   assert.equal(aborts, 0, '订阅在启动上游前已释放——上游根本不应启动')
   store.dispose()
 })
+
+// 负例留证 2026-12-20：BUG-888——上游在等待中的 next() 上抛错时 failSub 只 reject 不 cleanup；
+// for-await 遇 rejected next 不会自动 iterator.return，AbortSignal listener 与 SubscriberQueue 滞留。
+test('BUG-888 错误路径：pending next 被 rejects 时也释放订阅与 abort 监听器', async () => {
+  let release: (() => void) | undefined
+  const gate = new Promise<void>((resolve) => { release = resolve })
+  const rawFollow: Follow = () => (async function* (): AsyncGenerator<JournalFrame> {
+    yield { kind: 'history', events: [] }
+    await gate
+    throw new Error('stream down')
+  })()
+  const store = createSessionStreamStore(rawFollow)
+  const ac = new AbortController()
+  let added = 0
+  let removed = 0
+  const add = ac.signal.addEventListener.bind(ac.signal)
+  const remove = ac.signal.removeEventListener.bind(ac.signal)
+  Object.defineProperty(ac.signal, 'addEventListener', {
+    value: (...args: Parameters<typeof add>) => { added += 1; add(...args) },
+  })
+  Object.defineProperty(ac.signal, 'removeEventListener', {
+    value: (...args: Parameters<typeof remove>) => { removed += 1; remove(...args) },
+  })
+  const iter = store.follow(SessionId('s-888'), ac.signal)[Symbol.asyncIterator]()
+  const history = await iter.next()
+  assert.equal(history.done, false)
+  const pending = iter.next()
+  await Promise.resolve()
+  release?.()
+  await assert.rejects(pending, /stream down/)
+  assert.ok(removed >= added, 'rejected next 后 abort 监听必须移除（不能靠 for-await 自动 return）')
+  assert.equal(store.activeCount(), 0)
+  store.dispose()
+})

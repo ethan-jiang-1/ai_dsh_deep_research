@@ -239,6 +239,7 @@ export function driverSubprocessEnv({
   profile,
   allowStaleProfile = false,
   inspector = false,
+  rebuild = false,
   workspace,
   port,
 }: {
@@ -248,6 +249,7 @@ export function driverSubprocessEnv({
   profile?: string
   allowStaleProfile?: boolean
   inspector?: boolean
+  rebuild?: boolean
   workspace?: string
   port?: number | string
 } = {}) {
@@ -257,10 +259,30 @@ export function driverSubprocessEnv({
   if (profile !== undefined) env.DSH_RUN_PROFILE = profile
   if (allowStaleProfile) env.DSH_ALLOW_STALE_PROFILE = '1'
   if (inspector) env.DSH_DEV_INSPECTOR = '1'
+  if (rebuild) env.DSH_RUN_REBUILD = '1'
   if (workspace !== undefined) {
     env.DSH_RUN_WORKSPACE = workspace
     env.DEEP_RESEARCH_WORKSPACE = workspace
   }
   if (port !== undefined) env.DSH_RUN_PORT = String(port)
   return env
+}
+
+/**
+ * BUG-871：判断 pid 是否等于 ancestor 或是其子孙（按 parentOf 逐级上朔，最多 64 跳）。
+ * 用于 stopChannelForRebuild 只停本通道 owner 的进程；foreign listener 一律拒绝。
+ */
+export function pidDescendsFrom(pid: number, ancestor: number | null, parentOf: (pid: number) => number | null): boolean {
+  if (ancestor === null || !Number.isInteger(pid) || pid <= 0) return false
+  let cur = pid
+  const seen = new Set<number>()
+  for (let depth = 0; depth < 64; depth += 1) {
+    if (cur === ancestor) return true
+    if (seen.has(cur)) return false
+    seen.add(cur)
+    const parent = parentOf(cur)
+    if (parent === null || parent <= 1 || parent === cur) return false
+    cur = parent
+  }
+  return false
 }

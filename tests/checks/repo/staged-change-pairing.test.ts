@@ -679,3 +679,17 @@ test('BUG-777：四位数/五位数 1000+ 号无证据与截断碰撞 100 号必
     ...harness(validFiles),
   }), [])
 })
+
+// 负例留证 2026-12-20：BUG-877——staged 状态过滤只认 /^[AM]/，R100/C100 改名/复制翻「修复落地」
+// 直接绕过 fix-evidence 配对审查。修复后 R/C 与 A/M 同判（新路径为卡）。
+test('BUG-877：R100/C100 活跃卡翻修复落地也必须过 fix-evidence 配对', () => {
+  const text = '---\nstatus: 修复落地\n---\n\n# BUG-999 改名假修\n\n## 修复落地\nNo fix-evidence block!\n'
+  for (const status of ['R100', 'C100']) {
+    const out = stagedChangePairingProblems({
+      staged: changes([[status, '_backlog/bugs/BUG-999.md', '_backlog/bugs/BUG-999-renamed.md']]),
+      read: () => text,
+      exists: () => true,
+    })
+    assert.ok(out.length > 0, `${status} 改名的修复落地卡不得绕过 fix-evidence 配对`)
+  }
+})

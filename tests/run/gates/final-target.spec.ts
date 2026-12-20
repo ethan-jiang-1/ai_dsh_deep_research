@@ -397,3 +397,15 @@ test('BUG-799：present.path 必须属于同 slug 终稿族；跨 bundle/穿越�
   assert.equal(deliveryFromReceipt(canonical('drt_alpha/final/brief-v2.json', 2), 'alpha')?.path, 'drt_alpha/final/brief-v2.json')
   assert.equal(deliveryFromReceipt(canonical('drt_beta/final/v1.md', 1), 'alpha'), null, '不同 slug 明确拒绝')
 })
+
+// 负例留证 2026-12-20：BUG-879——finalPathOfWithin 只看 normalizedRaw.startsWith('/')，
+// Windows `C:\...\drt_x\final\v1.md` 被当相对路径 → finalPathOf 拒（null），全部 Windows 交付失效。
+test('BUG-879 finalPathOfWithin/finalPathOf 接受 Windows 盘符绝对路径并按 cwd 限制', () => {
+  const cwd = 'C:\\Users\\me\\ws'
+  assert.equal(finalPathOfWithin('C:\\Users\\me\\ws\\drt_x\\final\\v1.md', cwd), 'drt_x/final/v1.md')
+  assert.equal(finalPathOfWithin('C:\\Users\\me\\ws\\archive\\drt_x\\final.md', cwd), 'archive/drt_x/final.md')
+  assert.equal(finalPathOfWithin('C:\\Users\\me\\other\\drt_x\\final\\v1.md', cwd), null, '另一 cwd 不得别名')
+  assert.equal(finalPathOfWithin('C:\\Users\\me\\ws\\drt_x\\final\\v1.md', undefined), null, '无 cwd 不猜')
+  assert.equal(finalPathOfWithin('/Users/me/ws/drt_x/final/v1.md', '/Users/me/ws'), 'drt_x/final/v1.md', 'POSIX 负控不变')
+  assert.equal(finalPathOf('C:\\Users\\me\\ws\\drt_x\\final\\v1.md'), 'drt_x/final/v1.md', 'finalPathOf 绝对盘符也要按终稿族后缀认')
+})

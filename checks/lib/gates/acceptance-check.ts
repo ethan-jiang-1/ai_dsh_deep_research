@@ -6,7 +6,7 @@
 // 纪律承担（角色无 bash）；本模块供操作侧收尾核验与活体验证挂账把"收活结论"对账成机械事实。
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { splitFrontmatter } from '../shared/frontmatter.ts'
-import { join } from 'node:path'
+import { resolveContainedPath } from './bundle-path.ts'
 
 /** 判据三态：判不了 = UNVERIFIED（第三态，不是跳过也不是 PASS）。 */
 type AcceptanceStatus = 'PASS' | 'FAIL' | 'UNVERIFIED'
@@ -65,7 +65,8 @@ export function acceptanceCheck(bundleDir: string, criteria: readonly unknown[])
         if (typeof relPath !== 'string' || relPath.length === 0) {
           return { criterion: label, status: 'UNVERIFIED', detail: '判据缺参（path）——判据本身残缺，需委派方补判据；判不了永不静默放行' }
         }
-        const p = join(bundleDir, relPath)
+        const p = resolveContainedPath(bundleDir, relPath)
+        if (p === null) return { criterion: label, status: 'FAIL', detail: `路径越界（必须留在 run bundle 内）：${relPath}` }
         if (!existsSync(p)) return { criterion: label, status: 'FAIL', detail: `文件缺席：${relPath}` }
         const stat = statSync(p)
         if (!stat.isFile()) return { criterion: label, status: 'FAIL', detail: `不是普通文件：${relPath}` }
@@ -79,7 +80,8 @@ export function acceptanceCheck(bundleDir: string, criteria: readonly unknown[])
         if (typeof relPath !== 'string' || relPath.length === 0 || typeof needle !== 'string' || needle.length === 0) {
           return { criterion: label, status: 'UNVERIFIED', detail: '判据缺参（path/needle）——判据本身残缺，需委派方补判据；判不了永不静默放行' }
         }
-        const p = join(bundleDir, relPath)
+        const p = resolveContainedPath(bundleDir, relPath)
+        if (p === null) return { criterion: label, status: 'FAIL', detail: `路径越界（必须留在 run bundle 内）：${relPath}` }
         if (!existsSync(p)) return { criterion: label, status: 'FAIL', detail: `文件缺席：${relPath}` }
         const hit = readFileSync(p, 'utf8').includes(needle)
         return hit
@@ -92,7 +94,8 @@ export function acceptanceCheck(bundleDir: string, criteria: readonly unknown[])
         if (typeof relFile !== 'string' || relFile.length === 0 || !Array.isArray(rawFields) || rawFields.length === 0) {
           return { criterion: label, status: 'UNVERIFIED', detail: '判据缺参（file/fields）——判据本身残缺，需委派方补判据；判不了永不静默放行' }
         }
-        const p = join(bundleDir, relFile)
+        const p = resolveContainedPath(bundleDir, relFile)
+        if (p === null) return { criterion: label, status: 'FAIL', detail: `路径越界（必须留在 run bundle 内）：${relFile}` }
         if (!existsSync(p)) return { criterion: label, status: 'FAIL', detail: `文件缺席：${relFile}` }
         // frontmatter 解析唯一正本 = splitFrontmatter（兼容 CRLF；影子正则曾只认 LF —— BUG-407）。
         const { fm } = splitFrontmatter(readFileSync(p, 'utf8'))

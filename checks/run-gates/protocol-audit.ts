@@ -17,7 +17,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { basename, join, resolve } from 'node:path'
 import { epochDateOf, runSchemaOf, runType } from '../lib/gates/schema-scan-core.ts'
 import { PROTOCOL_CONTRACT_DATE, designSha256, preContractByDelivery } from '../lib/gates/protocol-core.ts'
-import { evaluateBundle, methodLibraryEntryOf, requiredByProtocolContract } from '../lib/gates/protocol-audit-core.ts'
+import { declaresLibraryMethodOf, evaluateBundle, methodLibraryEntryOf, requiredByProtocolContract } from '../lib/gates/protocol-audit-core.ts'
 import type { ProtocolDoc, ProtocolFinding, ProtocolSnapshotEntry } from '../lib/gates/protocol-audit-core.ts'
 import { parseJsonNoBom, splitFrontmatter } from '../lib/shared/frontmatter.ts'
 import { finalTextFromBundle } from '../lib/shared/final-version.ts'
@@ -203,10 +203,9 @@ if (isMain(import.meta.url)) {
   }
   // 方法库条目 = core 的单一解析（foldLibrary 精确名称匹配；BUG-403）。文件在场性与条目分开：
   // 找不到文件 = undefined（BUG-307 红），文件在场但无此条目 = null（BUG-276 红）。
-  const declaresLibrary = protocol !== null && (
-    protocol.method.kind === 'library'
-    || (protocol.method.library_name !== null && protocol.method.library_name !== undefined)
-  )
+  // BUG-862：未通过 schema 校验的 protocol（如 `{}`）可能没有 method——交 core 的安全判定，
+  // 让 evaluateBundle 走 validateProtocol 的结构红，不得在 CLI 壳里抛 TypeError。
+  const declaresLibrary = declaresLibraryMethodOf(protocol)
   const libraryCandidates = [join(bundle, '..', 'method-library.md'), join(bundle, '..', '..', 'method-library.md')]
   if (process.env.DEEP_RESEARCH_WORKSPACE) libraryCandidates.push(join(process.env.DEEP_RESEARCH_WORKSPACE, 'method-library.md'))
   const foundLibrary = declaresLibrary ? libraryCandidates.find(candidate => existsSync(candidate)) : undefined

@@ -15,13 +15,14 @@
 // 退出码：0 = 成功（含无事可做 / dry-run / audit）；1 = 删除失败；2 = 用法/前置错。
 import { localDateStr } from '../../checks/lib/shared/local-date.ts'
 import { projectKey } from '../../checks/lib/shared/workspace-root.ts'
-import { existsSync, lstatSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync, type Dirent } from 'node:fs'
+import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync, type Dirent } from 'node:fs'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
   auditRuntimeLayout,
   classifyHomeDebris,
   classifyRuntimePath,
+  homeCandidateHasLiveLock,
   isUntitledEmptyProjcache,
   planHomeCleanup,
   planRuntimeCleanup,
@@ -29,6 +30,7 @@ import {
   pruneOrphanSessionIds,
 } from '../../checks/lib/channel/runtime-clean-core.ts'
 import { fieldOf, isRecord } from '../../checks/lib/shared/unknown-readers.ts'
+import { scanLiveSessionLocks } from '../../checks/lib/harness/session-lock-probe.ts'
 
 /** 清理规划行（remove/keep 同形：路径 + 尺寸 + 最近 mtime + 判定理由）。 */
 type PlannedEntry = ReturnType<typeof planRuntimeCleanup>['remove'][number]
@@ -295,15 +297,24 @@ function collectEntries(): RuntimeCandidate[] {
 function collectHomeDebris(): HomeCandidate[] {
   if (!existsSync(HARNESS_HOME)) return []
   const candidates: HomeCandidate[] = []
+  // BUG-871：hasActiveLock 以前只有消费没有生产 → --prune-home --yes 能删活会话组。lsof 读活
+  // session.lock 持锁者并映射到候选祖先；lsof 不可用（unverified）时对 session 候选保守全保留。
+  const locks = scanLiveSessionLocks(HARNESS_HOME, { ignorePids: [process.pid], portsByPid: new Map() })
+  const lockPaths = locks.holders.map(holder => holder.lockPath)
   const addCandidate = (homeRel: string, reason: string): void => {
     const abs = join(HARNESS_HOME, ...homeRel.split('/'))
     const tree = scanTree(abs)
+    const relPath = `harness-home/${homeRel}`
+    const hasActiveLock = locks.status === 'unverified'
+      ? homeRel.startsWith('sessions/')
+      : homeCandidateHasLiveLock(relPath, lockPaths)
     candidates.push({
-      relPath: `harness-home/${homeRel}`,
+      relPath,
       sizeBytes: tree.sizeBytes,
       newestMtimeMs: tree.newestMtimeMs,
       symlink: tree.rootSymlink,
       reason,
+      ...(hasActiveLock ? { hasActiveLock: true } : {}),
     })
   }
   for (const name of safeListNames(HARNESS_HOME)) {
@@ -347,7 +358,13 @@ function localDate(ms: number): string {
 }
 
 function insideRuntime(path: string): boolean {
-  const rel = relative(RUNTIME, path)
+  // BUG-871：仅词法 relative 会被「runtime/harness-home 是仓外 symlink」绕过（子项非 symlink，
+  // rmSync 递归跟进去跨出 runtime 删盘）。root 与目标都 realpath 后再判归属；realpath 失败退回词法。
+  let rootReal = RUNTIME
+  let targetReal = path
+  try { rootReal = realpathSync(RUNTIME) } catch { /* RUNTIME 缺席时按原路径 */ }
+  try { targetReal = realpathSync(path) } catch { /* 目标缺席/悬空链接：退回词法 candidate */ }
+  const rel = relative(rootReal, targetReal)
   return rel !== '' && rel !== '..' && !rel.startsWith(`..${sep}`) && !rel.startsWith('/')
 }
 

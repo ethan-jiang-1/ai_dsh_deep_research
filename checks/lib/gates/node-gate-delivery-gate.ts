@@ -4,7 +4,8 @@ import { basename, join } from 'node:path'
 import { runType } from './schema-scan-core.ts'
 import { finalVersionsIn } from '../shared/final-version.ts'
 import { AUDIT_CONTRACT_DATE, isPreContract, readinessOfBundle, auditCriticalCount } from '../shared/node-gate-contracts.ts'
-import { isHitl2Mention } from '../shared/node-gate-session-gates.ts'
+import { isHitl2DecisionMention } from '../shared/node-gate-session-gates.ts'
+import { decisionsLines } from '../../../packages/deep-research-pack/src/lib/review/review-readiness.ts'
 import { receiptProblems } from '../shared/run-receipt.ts'
 import { reviewContractIssues } from './review-contract.ts'
 import { maskMarkdownLines } from '../../../packages/deep-research-pack/src/lib/shared/markdown-mask.ts'
@@ -58,9 +59,10 @@ export function deliveryGate(
     && !/(?:^|[^\u4e00-\u9fff])(?:无|没有|未)\s*(?:未决项|升级)/.test(l)
   ))
   const validFailSource = readinessSource === 'declaration' || readinessSource === 'prose'
-  const escalationAdjudicated = validFailSource && escalationNoted && qTextA1
-    .split('\n')
-    .some(l => /^\s*-/.test(l) && isHitl2Mention(l))
+  // BUG-873：escalation 只认 ## Decisions 节内的 HITL2 拍板行；模板/§Protocol 等正文里的
+  // 「仅 HITL1 与 HITL2 两点交互」合法描述不得被当拍板记录（旧实现扫整个 question.md）。
+  const escalationAdjudicated = validFailSource && escalationNoted
+    && decisionsLines(qTextA1).some(l => /^\s*-/.test(l) && isHitl2DecisionMention(l))
   if (requireReview && delivered && hasReview && !reviewPass && !escalationAdjudicated) {
     problems.push(
       `final/ 版本记账在场（${versionFiles.join(', ')}）而 review readiness 非 PASS——交付越过审查前置（NODES 第 6 行：PASS = HITL2 前置；修正 = 补审查轮使 readiness 判 PASS，或按处置流程显式记账）`,

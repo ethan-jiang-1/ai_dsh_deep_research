@@ -328,8 +328,9 @@ function findPlaneIsolationLeaks(
 
 // 负例留证 2026-12-07：
 //   - 红配方 ①：向 preset insert[0].config.plugins 注入非桥接宿主 row id（`research-guards`）→ findPlaneIsolationLeaks 立即报红；
-//   - 红配方 ②：收紧 documentedBridges 为空集 → 真实 `presets/lead.patch.yml::preset-lead -> tool-present` 被立即检出。
-test('⑤ !!js 表达式可编译 + Host 根包与 Preset 内部 row.id 平面隔离（仅允许 bridge tool-present）', () => {
+//   - 红配方 ②：曾把 host 平面 tool-present 当 bridge 放行；BUG-860 后零 bridge——根 bundle 若重新 insert
+//     tool-present，`presets/lead.patch.yml::preset-lead -> tool-present` 会被当泄漏检出。
+test('⑤ !!js 表达式可编译 + Host 根包与 Preset 内部 row.id 平面隔离（零 bridge，BUG-860）', () => {
   const yamlFiles = [
     'cordis.patch.yml',
     ...readdirSync(join(PACK, 'presets')).filter(f => f.endsWith('.patch.yml')).map(f => `presets/${f}`),
@@ -353,18 +354,15 @@ test('⑤ !!js 表达式可编译 + Host 根包与 Preset 内部 row.id 平面�
   const presetDocs = yamlFiles
     .filter(f => f !== 'cordis.patch.yml')
     .map(rel => ({ rel, doc: loadPatchList(`packages/deep-research-pack/${rel}`) }))
-  const documentedBridges = new Set(['tool-present'])
+  const documentedBridges = new Set<string>()
   const { rootIds, inspectedCount, bridgeHits, leaks } = findPlaneIsolationLeaks(rootDoc, presetDocs, documentedBridges)
 
   // 防空语料底线：必须解包 `- insert:` 看到全部宿主新增行与预设内部插件行
   assert.ok(rootIds.size >= 40, `解包后宿主 row.id 应 >=40（实际 ${rootIds.size}）`)
   assert.ok(rootIds.has('research-guards'), '解包后 rootIds 必须包含 insert 行 research-guards')
-  assert.ok(rootIds.has('tool-present'), '解包后 rootIds 必须包含 insert 行 tool-present')
+  assert.ok(!rootIds.has('tool-present'), 'BUG-860：host 根 bundle 不得 insert tool-present（会泄漏给非 Lead）')
   assert.ok(inspectedCount >= 50, `解包后 preset/worker 内部行采样应 >=50（实际 ${inspectedCount}）`)
-  assert.ok(
-    bridgeHits.includes('presets/lead.patch.yml::preset-lead -> tool-present'),
-    `真实桥接命中缺失：${bridgeHits.join(', ')}`,
-  )
+  assert.deepEqual(bridgeHits, [], `BUG-860：零 bridge，不得再放行 host/preset 同名混叠：${bridgeHits.join(', ')}`)
   assert.deepEqual(leaks, [], `Host 根 bundle 与 Preset 内部 row.id 发生非桥接混叠：${leaks.join(', ')}`)
 
   // 负控 ①：向 preset 插入非桥接宿主 row id（research-guards）必报红
@@ -377,9 +375,10 @@ test('⑤ !!js 表达式可编译 + Host 根包与 Preset 内部 row.id 平面�
   const poisoned = findPlaneIsolationLeaks(rootDoc, poisonedPresetDocs, documentedBridges)
   assert.deepEqual(poisoned.leaks, ['presets/scout.patch.yml::preset-scout -> research-guards'])
 
-  // 负控 ②：清空 bridge 允许集后，真实文档中的 lead -> tool-present 必须被立即检出
-  const strict = findPlaneIsolationLeaks(rootDoc, presetDocs, new Set())
-  assert.ok(strict.leaks.includes('presets/lead.patch.yml::preset-lead -> tool-present'))
+  // 负控 ②：host 根 bundle 若回归 insert tool-present（旧配置）→ lead preset 的引用被判泄漏
+  const rootWithPresent = [...rootDoc, { insert: [{ id: 'tool-present', name: '@deepseek-ai/dsh-tool-present' }] }]
+  const regressed = findPlaneIsolationLeaks(rootWithPresent, presetDocs, documentedBridges)
+  assert.ok(regressed.leaks.includes('presets/lead.patch.yml::preset-lead -> tool-present'))
 })
 
 test('⑥ isBrowserBundleFormatFalsePositive 过滤边界与 upstream vendor/dsh/scripts/publint-browser-format 逐案同构', () => {

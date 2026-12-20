@@ -619,3 +619,36 @@ test('BUG-823：mutation watcher 流优雅关闭后在同会话在屏下自动�
     errDispose()
   }
 })
+
+// 负例留证 2026-12-20：BUG-888——watchMethodLibraryMutations 的 clean-end 分支无退避无上限，
+// 对流立即结束的 follow 每 150ms（测试用 1ms）无限重订；修复后指数退避并在 max 次后停止。
+test('BUG-888 mutation watcher clean-end：有界重订，额度耗尽后停止；切会话重新武装', async () => {
+  let followCount = 0
+  let activeSession = S1
+  const listeners = new Set<() => void>()
+  const follow = async function* (_target: FollowTarget, _signal: AbortSignal): AsyncGenerator<JournalFrame> {
+    followCount += 1
+    yield { kind: 'history', events: [] }
+  }
+  const dispose = watchMethodLibraryMutations({
+    follow,
+    mounted: {
+      getSnapshot: () => activeSession,
+      subscribe: (listener) => { listeners.add(listener); return () => { listeners.delete(listener) } },
+    },
+    onMutated: () => {},
+    resubscribeDelayMs: 1,
+  })
+  try {
+    await new Promise(resolve => setTimeout(resolve, 100))
+    assert.equal(followCount, 6, '初次 + 5 次重订后必须停（默认 maxCleanEndResubscribes=5）')
+    await new Promise(resolve => setTimeout(resolve, 30))
+    assert.equal(followCount, 6, 'cap 之后同会话 mounted 事件也不得再点火')
+    activeSession = S2
+    for (const listener of listeners) listener()
+    await new Promise(resolve => setTimeout(resolve, 10))
+    assert.ok(followCount > 6, '切会话必须重新武装 watcher（负控：正常重连仍工作）')
+  } finally {
+    dispose()
+  }
+})

@@ -25,8 +25,12 @@ export interface RunAnchorView {
  */
 export function runAnchorTextOf(view: ResearchRunProjection | null): string {
   if (view === null || view.slug === null) return ''
-  const readiness = view.deliveredPath === null ? 'not-delivered' : 'delivered'
-  return `research:run-anchor | slug=${view.slug} | phase=${view.phase} | hitl=${view.hitlKind ?? 'none'} | delivered=${view.deliveredPath ?? 'none'} | readiness=${readiness}`
+  // BUG-861：重开（delivered 后又有实质写）的 run 不能再宣称 delivered——投影的 phase 仍是
+  // 历史交付态，锚点侧按 reopenedAt 归一为 running / not-delivered，避免压缩后模型误判已交付。
+  const reopened = (view.reopenedAt ?? null) !== null
+  const phase: ResearchRunPhase = reopened && view.phase === 'delivered' ? 'running' : view.phase
+  const readiness = view.deliveredPath === null || reopened ? 'not-delivered' : 'delivered'
+  return `research:run-anchor | slug=${view.slug} | phase=${phase} | hitl=${view.hitlKind ?? 'none'} | delivered=${view.deliveredPath ?? 'none'} | readiness=${readiness}`
 }
 
 /**

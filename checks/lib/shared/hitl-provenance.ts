@@ -4,10 +4,11 @@
 // 误归因"用户"（BUG-014 症状实录 = mistral run，操作侧手工补记救回）。
 // 纯函数与写盘器分离；keyless 契约测试钉住（tests/run/channel/hitl-provenance.spec.ts——含缺件
 // fail-loud 反证）。消费方 = tools/channel/hitl-answer.ts（盘侧裁决通过后调用）。
-import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync } from 'node:fs'
 import { sessionBindingOf } from '../../../packages/deep-research-pack/src/lib/run/bundle-bind.ts'
 import { join } from 'node:path'
 import { isRecord } from './unknown-readers.ts'
+import { safeReadText, safeWriteFile } from './safe-write.ts'
 
 /** 盘侧 answer 批的一条（DSH UI 提交形态；字段来自未类型化 JSON，逐字段运行时判定）。 */
 export interface AnswerBatchItem {
@@ -116,8 +117,12 @@ export function appendProvenance(
     }
   }
   const lines = provenanceLines({ date, pick, answered })
-  appendFileSync(question, `\n${lines.decisions}\n`)
-  appendFileSync(journal, `\n${lines.journal}\n`)
+  const questionText = safeReadText(bundle, question)
+  const journalText = safeReadText(bundle, journal)
+  // BUG-871：bundle 内文件可被换成 symlink；appendFileSync 会跟随目标写出去。safeWriteFile 拒绝
+  // symlink/hardlink/目录并用同目录 temp+rename，不跟随链接。
+  safeWriteFile(bundle, question, `${questionText}\n${lines.decisions}\n`)
+  safeWriteFile(bundle, journal, `${journalText}\n${lines.journal}\n`)
   return { question, journal }
 }
 
@@ -174,8 +179,12 @@ export function appendDecisionsRow(
   for (const f of [question, journal]) {
     if (!existsSync(f)) throw new Error(`appendDecisionsRow: ${f} 缺席——bundle 契约件不全，拒绝静默跳过`)
   }
-  writeFileSync(question, insertDecisionsRow(readFileSync(question, 'utf8'), row))
-  if (journalNote !== '') appendFileSync(journal, `\n- ${journalNote}\n`)
+  const journalText = journalNote === '' ? null : safeReadText(bundle, journal)
+  const questionText = safeReadText(bundle, question)
+  safeWriteFile(bundle, question, insertDecisionsRow(questionText, row))
+  if (journalText !== null) {
+    safeWriteFile(bundle, journal, `${journalText}\n- ${journalNote}\n`)
+  }
   return { question, journal }
 }
 

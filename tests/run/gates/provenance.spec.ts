@@ -1,9 +1,10 @@
 // provenance 回归 — local-file 哈希/孤儿/绝对路径；离线审计在无语料时以 provenance 为准。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
+import { resolveContainedPath } from '../../../checks/lib/gates/bundle-path.ts'
 import { provenanceOf, sha256OfFile } from '../../../checks/lib/gates/provenance.ts'
 import { auditBundle } from '../../../checks/lib/gates/evidence-audit-core.ts'
 
@@ -100,5 +101,40 @@ test('离线审计：valid local-file provenance + 空语料 → 无 CRITICAL，
     assert.equal(criticalCount, 0)
     assert.equal(findings.some(f => f.kind.includes('伪造')), false)
     assert.ok(findings.some(f => f.kind === '语料缺席，provenance 离线' && f.level === 'INFO'))
+  } finally { cleanup() }
+})
+
+// 负例留证 2026-12-20：BUG-867——修复前 local-file 的 path 只拒绝对路径，`../outside.txt` 被 join 后
+// 直接读并哈希 bundle 外文件，findings=[]；修复后 resolveContainedPath 拦词法越界与 symlink 外逃。
+test('BUG-867 provenance：local-file 路径必须留在 bundle 内（../ 与 symlink 外逃均为 CRITICAL）', () => {
+  const { dir, cleanup } = makeRoot()
+  try {
+    const b = join(dir, 'drt_x')
+    mkdirSync(join(b, 'data'), { recursive: true })
+    writeFileSync(join(dir, 'outside-867.txt'), 'outside secret')
+    writeEvidence(b, 'x')
+    const outsideSha = sha256OfFile(join(dir, 'outside-867.txt'))
+    assert.ok(outsideSha !== null)
+    writeProv(b, 'x', { kind: 'local-file', path: '../outside-867.txt', sha256: outsideSha, retrieved_at: '2026-10-23', channel: 'file', slice: 'source' })
+    assert.ok(checkProvenance(b).findings.some(f => f.level === 'CRITICAL' && f.kind.includes('路径越界')), '相对 ../ 逃出 bundle 必须 CRITICAL 路径越界')
+
+    symlinkSync(join(dir, 'outside-867.txt'), join(b, 'data', 'link.txt'))
+    writeProv(b, 'x', { kind: 'local-file', path: 'data/link.txt', sha256: outsideSha, retrieved_at: '2026-10-23', channel: 'file', slice: 'source' })
+    assert.ok(checkProvenance(b).findings.some(f => f.level === 'CRITICAL' && f.kind.includes('路径越界')), 'symlink 外逃也必须 CRITICAL 路径越界')
+  } finally { cleanup() }
+})
+
+test('BUG-867 resolveContainedPath：bundle 内词法 + realpath 双重包含；越界一律 null', () => {
+  const { dir, cleanup } = makeRoot()
+  try {
+    const b = join(dir, 'drt_x')
+    mkdirSync(join(b, 'evidence'), { recursive: true })
+    writeFileSync(join(b, 'in.txt'), 'in')
+    writeFileSync(join(dir, 'outside.txt'), 'out')
+    assert.equal(resolveContainedPath(b, 'in.txt'), join(b, 'in.txt'), '合法相对路径通过')
+    assert.equal(resolveContainedPath(b, '../outside.txt'), null, '../ 越界')
+    assert.equal(resolveContainedPath(b, '/etc/passwd'), null, '绝对路径越界')
+    symlinkSync(join(dir, 'outside.txt'), join(b, 'link.txt'))
+    assert.equal(resolveContainedPath(b, 'link.txt'), null, 'symlink 外逃')
   } finally { cleanup() }
 })

@@ -355,7 +355,7 @@ export function auditFingerprintLinePresent(auditText: unknown, version: unknown
 }
 
 /** 严格 schema 校验（纯形状；返回 findings，不抛）。 */
-export function validateProtocol(protocol: unknown): ProtocolFinding[] {
+export function validateProtocol(protocol: unknown, runKind = ''): ProtocolFinding[] {
   const out: ProtocolFinding[] = []
   if (!isRecord(protocol)) return [red('protocol-schema', 'protocol.json 不是对象')]
   checkKeys(out, protocol, TOP_KEYS, 'protocol-schema', '顶层')
@@ -378,7 +378,7 @@ export function validateProtocol(protocol: unknown): ProtocolFinding[] {
   validateOutput(out, protocol.output)
   validateGates(out, protocol.gates)
   validateDeviations(out, protocol.deviations)
-  validateApproval(out, protocol)
+  validateApproval(out, protocol, runKind)
   return out
 }
 
@@ -542,7 +542,7 @@ function validateDeviations(out: ProtocolFinding[], deviations: unknown): void {
   }
 }
 
-function validateApproval(out: ProtocolFinding[], protocol: Record<string, unknown>): void {
+function validateApproval(out: ProtocolFinding[], protocol: Record<string, unknown>, runKind = ''): void {
   const status = protocol.status
   const approved = status === 'approved' || status === 'superseded'
   if (status === 'draft') {
@@ -554,7 +554,11 @@ function validateApproval(out: ProtocolFinding[], protocol: Record<string, unkno
   if (protocol.approved_at === null) out.push(red('protocol-status', 'approved 必须有 approved_at'))
   if (protocol.approval_basis === null) out.push(red('approval-basis', 'approved 必须有 approval_basis'))
   const gates = isRecord(protocol.gates) ? protocol.gates : null
-  const quick = gates !== null && gates.hitl1 === 'none'
+  const gateSaysQuick = gates !== null && gates.hitl1 === 'none'
+  // BUG-862：hitl1=none（quick 自动审批）只能由 question 的「研究类型: quick_factual」证实，
+  // 不能由 protocol.json 自己声明——否则任意 deep_dive 写 approval_basis=auto 就把批准门关掉。
+  const quick = gateSaysQuick && runKind === 'quick_factual'
+  if (gateSaysQuick && !quick) out.push(red('approval-basis', `gates.hitl1=none 只允许 quick_factual run（当前 runKind=${runKind || '未知'}）——非 quick 的批准门不得被 protocol.json 自关`))
   if (quick && protocol.approval_basis !== 'auto') out.push(red('approval-basis', 'quick（hitl1=none）必须 approval_basis=auto'))
   if (!quick && protocol.approval_basis === 'auto') out.push(red('approval-basis', '非 quick 不能 approval_basis=auto'))
 }

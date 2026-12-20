@@ -10,7 +10,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { ResearchSessionsSnapshotLike } from '../../lib/events/research-projection.ts'
-import { FINAL_BRIEF_NAME, parseBriefDocument } from '../../lib/run/brief-schema.ts'
+import { FINAL_BRIEF_NAME, briefVersionOf, parseBriefDocument } from '../../lib/run/brief-schema.ts'
 import { openRun, type RunSource } from '../../lib/run/run-context.ts'
 import { readArtifact } from '../../lib/run/artifact-read.ts'
 import {
@@ -19,6 +19,9 @@ import {
 } from './inbox-model.ts'
 import css from './ResearchInboxCard.module.css'
 import { reportClientSoftError } from '../contract/dsh-seam.ts'
+import { selectSessionResearchProjection } from '../../lib/events/research-projection.ts'
+import { archivedSessionSetOf, useEmptySharedWorkspaces } from '../contract/cross-panel-state.ts'
+import { finalAvailabilityOf, useFinalAvailability, type FinalAvailabilityStore } from '../contract/final-availability-store.ts'
 
 export interface ResearchInboxCardInjected {
   readonly runSource?: (sessionId: SessionId) => RunSource
@@ -26,6 +29,8 @@ export interface ResearchInboxCardInjected {
   readonly openSessionFinal?: (sessionId: SessionId, path: string) => void
   /** 测试注入；缺省 = window.localStorage。 */
   readonly storage?: Storage
+  /** 终稿可用性单源（BUG-887：已删盘 run 不得在收件台继续冒充新报告）；缺省 = EMPTY store。 */
+  readonly finalAvailability?: FinalAvailabilityStore
 }
 
 export type ResearchInboxCardProps = PropsRuntime<'conversation.input.dock'>
@@ -61,16 +66,40 @@ function InboxRow({ kind, title, headline, badge, actionLabel, onClick }: InboxR
 
 export function ResearchInboxCard(props: ResearchInboxCardProps): ReactNode {
   const { t, sessionId, useSessions: useSessionsProp, runSource, openSession, openSessionFinal, storage } = props
+  const useWorkspacesHook = props.useWorkspaces ?? useEmptySharedWorkspaces
+  const workspacesState = useWorkspacesHook(state => state)
+  const archivedIds = useMemo(() => archivedSessionSetOf(workspacesState), [workspacesState])
+  const availabilityFacts = useFinalAvailability(props.finalAvailability)
   const [marks, setMarks] = useState<InboxSeenMarks>(() => loadInboxSeenMarks(
     storage ?? (typeof localStorage !== 'undefined' ? localStorage : undefined),
   ))
   const [headlines, setHeadlines] = useState<Readonly<Record<string, string>>>({})
   const sessions = useSessionsProp((state: ResearchSessionsSnapshotLike) => state)
 
-  const partition = useMemo(() => partitionInbox(sessions, marks), [sessions, marks])
+  const missingFinalIds = useMemo(() => {
+    const missing = new Set<string>()
+    for (const id of sessions.ids) {
+      const projection = selectSessionResearchProjection(sessions, id)
+      if (projection?.deliveredPath !== null && projection?.deliveredPath !== undefined
+        && finalAvailabilityOf(availabilityFacts, id, projection.deliveredPath) === 'missing') missing.add(String(id))
+    }
+    return missing
+  }, [sessions, availabilityFacts])
+  const partition = useMemo(
+    () => partitionInbox(sessions, marks, { archivedIds, missingFinalIds }),
+    [sessions, marks, archivedIds, missingFinalIds],
+  )
   const { wait, fresh, running } = partition
 
   const freshKey = fresh.map(i => `${String(i.sessionId)}:${i.deliveredPath ?? ''}`).join('|')
+  useEffect(() => {
+    if (props.finalAvailability === undefined || fresh.length === 0) return
+    for (const item of fresh) {
+      if (item.deliveredPath !== null) props.finalAvailability.ensure({ sessionId: item.sessionId, deliveredPath: item.deliveredPath })
+    }
+    // 仅集合指纹变时 ensure（store 自己幂等去重/有 TTL）。
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- freshKey 是条目集合内容指纹，fresh 每轮重建
+  }, [props.finalAvailability, freshKey])
   useEffect(() => {
     if (runSource === undefined || fresh.length === 0) return
     const controller = new AbortController()
@@ -88,7 +117,8 @@ export function ResearchInboxCard(props: ResearchInboxCardProps): ReactNode {
           const briefNames = finalDir.value
             .filter(e => e.type === 'file' && e.name.startsWith('brief') && e.name.endsWith('.json'))
             .map(e => e.name)
-            .sort((a, b) => b.length - a.length)
+            // BUG-887：版本号排序（brief-v2 必须在 brief-v1 前）；旧 length 排序同长时让 v1 胜出。
+            .sort((a, b) => (briefVersionOf(b) ?? 0) - (briefVersionOf(a) ?? 0))
           const briefName = briefNames[0] ?? FINAL_BRIEF_NAME
           // 与终稿页签同一条读取合同：brief 用 parseBriefDocument 作 decoder（invalid 不冒充结论）
           const art = await readArtifact(opened.value, `final/${briefName}`, {

@@ -6,9 +6,9 @@
 //
 // 用法：node checks/run-gates/path-hygiene.ts <bundleDir> [--allow-legacy]
 // 退出码：0 干净或已显式豁免 / 1 发现路径 / 2 前置缺席（未跑 ≠ 通过）
-import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { scanHomePaths } from '../lib/shared/path-hygiene.ts'
+import { collectPathHygieneFiles, scanHomePaths } from '../lib/shared/path-hygiene.ts'
 
 const args = process.argv.slice(2)
 const bundleArg = args.find(a => !a.startsWith('--'))
@@ -23,19 +23,7 @@ if (!existsSync(root)) {
   process.exit(2)
 }
 
-const files: string[] = []
-const TEXT_EXT = /\.(?:md|json|txt|ya?ml)$/i
-// 递归扫全部文本件（leads/*.md、journal/*.md、provenance/*.json …）；symlink 不读穿。
-const walk = (dir: string, prefix = ''): void => {
-  for (const ent of readdirSync(dir, { withFileTypes: true })) {
-    if (ent.name === '.git' || ent.name === 'node_modules') continue
-    const rel = prefix === '' ? ent.name : `${prefix}/${ent.name}`
-    if (ent.isSymbolicLink()) continue
-    if (ent.isDirectory()) { walk(join(dir, ent.name), rel); continue }
-    if (TEXT_EXT.test(ent.name)) files.push(rel)
-  }
-}
-walk(root)
+const files: string[] = collectPathHygieneFiles(root)
 
 const entries = files.map(rel => ({ path: rel, text: readFileSync(join(root, rel), 'utf8') }))
 const findings = scanHomePaths(entries)

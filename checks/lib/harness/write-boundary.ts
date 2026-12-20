@@ -14,6 +14,19 @@ const CLAUDE_PATH_RE = /(?:^|\/)\.claude(?:\/|$)|(?:^|\/)CLAUDE(?:\.local)?\.md$
 // 生命周期根下的宪章 AGENTS.md / README.md / manifest.json 不是 Note，不受本守卫）。
 const ARCHIVED_NOTE_RE = /^notes\/archived\/(?:[^/]+\/)+\d{4}-\d{2}-\d{2}-.+\.md$/
 
+/**
+ * BUG-865：`git submodule status --cached vendor/dsh` 的首行是 index 的 gitlink。前缀必须是干净
+ * 的前导空格：`+` = index 与 worktree 不一致，`-` = 未初始化，`U` = 冲突——这些都不能被当作
+ * pin 合格。旧代码用 /^[-+ ]?/ 把 `+` 剥掉后只看 SHA，index 篡改 (`git update-index --cacheinfo`)
+ * 与工作树脱锚都能蒙混。
+ */
+export function submodulePinnedCommitOf(stdout: string | null | undefined): string | null {
+  const first = (stdout ?? '').split('\n')[0] ?? ''
+  const match = /^ ([0-9a-f]{40}) /.exec(first)
+  return match?.[1] ?? null
+}
+
+
 /** 一条暂存改动：状态码（A/M/D/R/C…）+ 新路径 + 可选旧路径（重命名/复制）。 */
 export interface StagedEntry {
   status: string
@@ -69,19 +82,27 @@ export function evaluateStagedWriteBoundary(input: StagedWriteBoundaryInput): { 
 
   for (const item of staged) {
     const rel = item.path.replaceAll('\\', '/')
-    if (!rel) continue
+    const oldRel = typeof item.oldPath === 'string' ? item.oldPath.replaceAll('\\', '/') : ''
+    if (!rel && !oldRel) continue
 
-    if (rel.startsWith('vendor/dsh/')) {
-      reasons.push(`绝对禁止向 vendor/dsh/ 子路径暂存文件（绝对只读铁律）：${rel}`)
+    // BUG-865：rename/copy 的 oldPath 同样是写边界对象——只查新路径会放行
+    // `git mv vendor/dsh vendor/dsh2` / `git mv .gitmodules .gitmodules.bak`。
+    const vendorOld = oldRel.startsWith('vendor/dsh/') ? oldRel : null
+    const vendorNew = rel.startsWith('vendor/dsh/') ? rel : null
+    if (vendorOld !== null || vendorNew !== null) {
+      reasons.push(`绝对禁止向 vendor/dsh/ 子路径暂存文件（绝对只读铁律）：${vendorNew ?? vendorOld}`)
       continue
     }
 
-    if (rel === 'vendor/dsh' || rel === '.gitmodules') {
+    if (rel === 'vendor/dsh' || rel === '.gitmodules' || oldRel === 'vendor/dsh' || oldRel === '.gitmodules') {
       if (!allowVendor) {
-        reasons.push(`vendor/dsh 绝对只读铁律：禁止未经 ALLOW_VENDOR_PIN_BUMP=1 暂存 ${rel}（仅可在人类明确显性要求下通过同步官方上游调整，走 bumping-vendor-pin 流程）`)
+        const subject = rel === 'vendor/dsh' || rel === '.gitmodules' ? rel : oldRel
+        reasons.push(`vendor/dsh 绝对只读铁律：禁止未经 ALLOW_VENDOR_PIN_BUMP=1 暂存 ${subject}（仅可在人类明确显性要求下通过同步官方上游调整，走 bumping-vendor-pin 流程）`)
       }
       continue
     }
+
+    if (!rel) continue
 
     if (item.status !== 'D' && CLAUDE_PATH_RE.test(rel)) {
       reasons.push(`本仓不使用 Claude Code，禁止提交 .claude/ 或 CLAUDE.md：${rel}`)

@@ -33,6 +33,7 @@ import {
 import {
   clearDefaultMethodEntry,
   removeMethodEntry,
+  removePreservesSurvivors,
   setDefaultMethodEntry,
   upsertMethodEntry,
 } from './lib/method-library/method-library-write.ts'
@@ -255,11 +256,13 @@ function executeRemoveEntry(cwd: string, rawName: string): RemoveOutcome {
     if (!result.removed) throw new Error(`[ML_NOT_FOUND] 库里没有「${target}」`)
     return { text: result.text, value: priorDefaults }
   }, {
-    verify: ({ after, value: priorDefaults }) => {
+    verify: ({ before, after, value: priorDefaults }) => {
       const entries = foldLibrary(after)
       const remains = entries.some(entry => entry.name === target)
       const defaults = entries.filter(entry => entry.isDefault).map(entry => entry.name)
-      if (remains || JSON.stringify(defaults) !== JSON.stringify(priorDefaults)) {
+      // BUG-880：只核「目标名不在」会漏掉存活条目被边界切错污染——必须折叠全等（用 before）。
+      const survivorsOk = removePreservesSurvivors(before, after, target)
+      if (remains || !survivorsOk || JSON.stringify(defaults) !== JSON.stringify(priorDefaults)) {
         throw new Error(`[ML_READBACK_MISMATCH] 删除后方法「${target}」回读核对失败`)
       }
       outcomeDefaults = defaults

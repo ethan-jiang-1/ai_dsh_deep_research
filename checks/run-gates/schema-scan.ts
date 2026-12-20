@@ -14,13 +14,20 @@ import { listRuns } from '../../packages/deep-research-pack/src/lib/run/run-cont
 import { scanAll } from '../lib/gates/schema-scan-core.ts'
 import { nodeRunSource } from '../lib/gates/run-source-node.ts'
 import { workspaceRoot } from '../lib/shared/workspace-root.ts'
-import { isMain } from '../lib/shared/cli-entry.ts'
+import { cliArgsOf, isMain } from '../lib/shared/cli-entry.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 
 // ── CLI ──
 if (isMain(import.meta.url)) {
-  const args = process.argv.slice(2).filter(a => !a.startsWith('--'))
+  // BUG-877：`--workspace <dir>` 的值不能被 filter 捞成 positional（会被当 bundle 扫描）；用
+  // 共享 cliArgsOf 按 valueFlags 跳值，缺值结构化 exit 2。
+  const parsedArgs = cliArgsOf(process.argv.slice(2), { valueFlags: ['--workspace'] })
+  if (parsedArgs.error !== null) {
+    console.error(`schema-scan: ${parsedArgs.error}`)
+    process.exit(2)
+  }
+  const args = parsedArgs.positionals
   const wsRoot = workspaceRoot({ argv: process.argv.slice(2), env: process.env, defaultRoot: join(ROOT, 'research-workspace') }).root
   let dirs
   if (args.length > 0) {

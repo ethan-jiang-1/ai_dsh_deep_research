@@ -351,3 +351,70 @@ test('host-projection ⑤：仅 Lead 根会话自动启用 Agent Teams（method-
     await ctx.fiber.dispose()
   }
 })
+
+// 负例留证 2026-12-20：BUG-881——src/index.ts 只听 agent/created，不听 agent-preset/selected：
+// 空白 lead（已被自动开 team/mode）后来 select 为 method-editor 时仍留着 team/mode:true；且旧代码
+// 用 presetForSession/header 而不先看 composedPreset（选择后 header 仍冻结为 lead）。
+test('BUG-881 host-projection ⑥：agent-preset/selected 离开 lead 清 team/mode；composedPreset 优先', async () => {
+  const ctx = new Context()
+  try {
+    const enabled = new WeakSet<object>()
+    const calls: Array<{ id: string; enabled: boolean }> = []
+    ctx.provide('agentTeams', stubAs<{ isEnabled(agent: Agent): boolean; setEnabled(agent: Agent, on: boolean): Promise<void> }>({
+      isEnabled: agent => enabled.has(agent),
+      setEnabled: async (agent, on) => {
+        calls.push({ id: agent.id, enabled: on })
+        if (on) enabled.add(agent)
+        else enabled.delete(agent)
+      },
+    }))
+    const composed = new WeakMap<object, string>()
+    ctx.provide('agentPresets', stubAs<Context['agentPresets']>({
+      composedPreset: (agentCtx: object) => composed.get(agentCtx),
+      presetForSession: () => null,
+    }))
+    const agentsById = new Map<string, Agent>()
+    ctx.provide('agents', stubAs<Context['agents']>({ get: (id: string) => agentsById.get(id) }))
+    const fiber = ctx.plugin({ inject: [...inject], apply })
+    await fiber.await()
+
+    const session = createDetachedSession('s-881-team', [], {
+      version: SESSION_FORMAT_VERSION,
+      id: SessionId('s-881-team'),
+      createdAt: 0,
+      cwd: '/tmp/ws',
+      isSeeded: false,
+      delegationDepth: 0,
+      agentPreset: 'lead',
+    })
+    const agentCtx = {} as Context
+    const agent = stubAs<Agent>({ id: SessionId('s-881-team'), session, ctx: agentCtx })
+    agentsById.set('s-881-team', agent)
+    composed.set(agentCtx, 'lead')
+    enabled.add(agent)
+    // 模拟 select(method-editor) 已 recompose：composedPreset 变 method-editor（header 仍冻结 lead）
+    composed.set(agentCtx, 'method-editor')
+    await ctx.serial('agent-preset/selected' as never, agent.id, 'method-editor')
+    await Promise.resolve()
+    assert.deepEqual(calls, [{ id: 's-881-team', enabled: false }], '离开 lead 必须清掉遗留 team/mode')
+    assert.equal(enabled.has(agent), false)
+
+    // composedPreset 优先：header lead 仍是旧值，但选择后的 composedPreset=method-editor → 不得 auto-enable
+    const s2 = createDetachedSession('s-881-composed', [], {
+      version: SESSION_FORMAT_VERSION,
+      id: SessionId('s-881-composed'),
+      createdAt: 0,
+      cwd: '/tmp/ws',
+      isSeeded: false,
+      delegationDepth: 0,
+      agentPreset: 'lead',
+    })
+    const ctx2 = {} as Context
+    const a2 = stubAs<Agent>({ id: SessionId('s-881-composed'), session: s2, ctx: ctx2 })
+    composed.set(ctx2, 'method-editor')
+    await ctx.serial('agent/created', { agent: a2, source: 'startup' })
+    assert.deepEqual(calls, [{ id: 's-881-team', enabled: false }], 'composedPreset=method-editor 时不得按冻结 header=lead 自动开启')
+  } finally {
+    await ctx.fiber.dispose()
+  }
+})

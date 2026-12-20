@@ -49,7 +49,8 @@ test('PBT: readinessOfSources 声明与散文冲突时永不放行 pass/fail', (
           version: 2,
           readiness: declVal,
           conditional: false,
-          counts: { critical, major: 0, minor, unverified: 0, rechecked_urls: 1 },
+          // BUG-872 不变量：PASS 只能带 critical=0/unverified=0 的有效声明（否则 invalid 先于 mismatch）
+          counts: { critical: declVal === 'PASS' ? 0 : critical, major: 0, minor, unverified: 0, rechecked_urls: 1 },
         })
         const res = readinessOfSources({
           reviewText: `readiness: ${proseVal}\n`,

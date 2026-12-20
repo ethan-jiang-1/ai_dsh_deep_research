@@ -45,7 +45,7 @@ function bundleReplaces() {
   return lines.slice(0, i).filter(l => l.trim() !== '' && !l.trim().startsWith('#')).join('\n').replace(/\s+$/, '')
 }
 
-/** 取 cordis.patch.yml 的 insert 块正文（bundle 级行：tool-present / ui-agent-team /
+/** 取 cordis.patch.yml 的 insert 块正文（bundle 级行：research-fetch-fallback /
  *  research-client——与 pack 镜像同一来源，不再硬编码第二份清单，杜绝漂移）。 */
 function bundleInserts() {
   const lines = readFileSync(join(PACK, 'cordis.patch.yml'), 'utf8').split('\n')

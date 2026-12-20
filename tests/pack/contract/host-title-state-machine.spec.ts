@@ -12,6 +12,10 @@
 //   4. 冷日志 buildProjectionSafeEvents 对任意缺 source 旧 user/message 必补 `{ kind: 'user' }` 且永不丢弃关键投影事件（BUG-589 / BUG-633）。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { constants as zlibConstants, zstdCompressSync } from 'node:zlib'
 import fc from 'fast-check'
 import { AttachmentId } from '../../../vendor/dsh/packages/attachment/attachment/src/index.ts'
 import { KNOWN_SESSION_EVENT_TYPES, Session, SessionId } from '../../../vendor/dsh/packages/core/session/src/index.ts'
@@ -21,7 +25,7 @@ import { turnOutlineProjectionDefinition } from '../../../vendor/dsh/packages/se
 import { createDshHostBench, createUserMessage } from '../dsh-host-bench-helpers.ts'
 import { appendFallbackSessionTitle } from '../../../packages/deep-research-pack/src/host/dsh-seam.ts'
 import { createDetachedSession } from '../detached-session-helpers.ts'
-import { buildProjectionSafeEvents } from '../../../packages/deep-research-pack/src/session-log-fallback.ts'
+import { buildProjectionSafeEvents, decodeMultiFrameZstd, readRawSessionFallback } from '../../../packages/deep-research-pack/src/session-log-fallback.ts'
 import { applyMethodLibraryOperationEvent, initialMethodLibraryOperationState } from '../../../packages/deep-research-pack/src/lib/method-library/method-library-commands.ts'
 
 test('M3 ④ Host 标题状态机：真实 SessionStore + SessionTitleService 下交错事件零重入崩溃、不中止在途 LLM、不越权改 subagent', async () => {
@@ -326,4 +330,56 @@ test('BUG-790 BUG-800：fallback title 与合成 turn 事件满足 V4 合同且�
   // 负控：无 user/message 时不应写非法 fallback 标题（调用方回退 sessionTitle.rename）。
   const empty = createDetachedSession('s-v4-empty', [], { ...header, id: SessionId('s-v4-empty') })
   assert.equal(appendFallbackSessionTitle(empty, 'No User Message'), false)
+})
+
+// 负例留证 2026-12-20：BUG-883——buildProjectionSafeEvents 在「title 有效但非 user 无可引用 human seq」
+// 的非法标题 continue 之前就 hasTitle=true → 后续不会补 fallback 标题（兜底被吞）。
+test('BUG-883 buildProjectionSafeEvents：非法前置 session/title 不得置 hasTitle 吞掉兜底标题', () => {
+  const header = { id: 's-883-title', version: 4, createdAt: 1000, cwd: '/tmp/ws', agentPreset: 'lead' }
+  const safe = buildProjectionSafeEvents(header, [
+    { type: 'session/title', seq: 0, time: 1001, data: { title: '尚未合法的标题', messageSeqs: [], source: { kind: 'fallback' } } },
+    { type: 'user/message', seq: 1, time: 1002, data: { content: [{ type: 'text', text: '人类问题' }], source: { kind: 'user' } } },
+  ], true)
+  const titles = safe.filter(e => e.type === 'session/title')
+  assert.ok(titles.some(e => (e.data as { source?: { kind?: string } }).source?.kind === 'fallback'), '被吞的 fallback 标题必须补回')
+  assert.ok(titles.some(e => String((e.data as { title?: string }).title).includes('人类问题')))
+})
+
+// 负例留证 2026-12-20：BUG-883——decodeMultiFrameZstd 的 zstdDecompressSync 遇到坏尾帧直接抛，
+// 前面解码成功的完整帧全丢。修复后逐帧 try/catch，保留有效前缀。
+test('BUG-883 decodeMultiFrameZstd：坏尾帧只丢该帧，前面有效帧仍返回', () => {
+  const goodText = '{"type":"turn/start","seq":1}\n'
+  const good = zstdCompressSync(Buffer.from(goodText))
+  const tail = zstdCompressSync(Buffer.from('{"type":"turn/end","seq":2}\n'), { params: { [zlibConstants.ZSTD_c_checksumFlag]: 1 } })
+  const corrupt = Buffer.from(tail)
+  corrupt[corrupt.length - 1] = (corrupt[corrupt.length - 1] ?? 0) ^ 0xff
+  assert.equal(decodeMultiFrameZstd(Buffer.concat([good, corrupt])), goodText, '坏尾帧不得丢掉前面有效的整帧')
+  assert.equal(decodeMultiFrameZstd(good), goodText, '正常单帧负控')
+})
+
+// 负例留证 2026-12-20：BUG-883——findSessionLogFile 直接 join(sessionsRoot, dirName, sessionId)，
+// 没走 vendor `encodeSegment`：特殊 id 找不到，`../sneaky` 还会越出该组目录读外部日志。
+test('BUG-883 findSessionLogFile：按 encodeSegment 查特殊 sessionId；../ 不得越组读日志', () => {
+  const root = mkdtempSync(join(tmpdir(), 'bug883-session-path-'))
+  try {
+    const sessionsRoot = join(root, 'sessions')
+    const group = join(sessionsRoot, 'group')
+    const special = 'weird/id~0'
+    const dir = join(group, 'weird~002Fid~007E0')
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(join(dir, 'session.v4.jsonl'), [
+      JSON.stringify({ type: 'session', version: 4, id: special }),
+      JSON.stringify({ type: 'turn/start', seq: 0, time: 1, data: { turn: 1 } }),
+    ].join('\n') + '\n')
+    const got = readRawSessionFallback(special, { sessionsRoot })
+    assert.ok(got !== undefined, 'encodeSegment 对应的目录必须能被找到')
+    assert.equal(got.events.length, 1)
+
+    const outside = join(sessionsRoot, 'sneaky')
+    mkdirSync(outside, { recursive: true })
+    writeFileSync(join(outside, 'session.v4.jsonl'), '{"type":"turn/start","seq":0,"time":1,"data":{"turn":1}}\n')
+    assert.equal(readRawSessionFallback('../sneaky', { sessionsRoot }), undefined, '../ 不得越出组目录读日志')
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
 })

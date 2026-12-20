@@ -4,8 +4,8 @@
  * 会把作者机器路径带出去，或在另一台机器断链。旧 bundle 按 epoch 豁免，新 bundle 由
  * checks/run-gates/path-hygiene.ts 显式检查。
  */
-import { existsSync, realpathSync } from 'node:fs'
-import { basename, dirname, isAbsolute, resolve, sep } from 'node:path'
+import { existsSync, readdirSync, realpathSync } from 'node:fs'
+import { basename, dirname, isAbsolute, join, resolve, sep } from 'node:path'
 
 const HOME_PATH = /(?:^|[\s"'(（:：=`]|file:\/\/\/?)(?:\/Users\/|\/home\/|[A-Za-z]:\\Users\\)/
 const EVIDENCE_FILE_RE = /(?:^|\/)evidence\/[^/]+\.md$/
@@ -108,4 +108,23 @@ export function portableBundlePath(path: unknown, bundleDir: string): string | n
   if (!target.startsWith(prefix)) return null
   const rel = target.slice(prefix.length).split(sep).join('/')
   return `${realBase}/${rel}`
+}
+
+/** BUG-868：交付物文本扩展面——含 HTML 与大小写不敏感后缀；递归入口 CLI 与测试共用。 */
+export const PATH_HYGIENE_TEXT_EXT = /\.(?:md|json|txt|ya?ml|html?)$/i
+
+/** Walk a bundle and list text-like files (relative POSIX paths); symlinks are not read through. */
+export function collectPathHygieneFiles(root: string): string[] {
+  const files: string[] = []
+  const walk = (dir: string, prefix = ''): void => {
+    for (const ent of readdirSync(dir, { withFileTypes: true })) {
+      if (ent.name === '.git' || ent.name === 'node_modules') continue
+      const rel = prefix === '' ? ent.name : `${prefix}/${ent.name}`
+      if (ent.isSymbolicLink()) continue
+      if (ent.isDirectory()) { walk(join(dir, ent.name), rel); continue }
+      if (PATH_HYGIENE_TEXT_EXT.test(ent.name)) files.push(rel)
+    }
+  }
+  walk(root)
+  return files
 }

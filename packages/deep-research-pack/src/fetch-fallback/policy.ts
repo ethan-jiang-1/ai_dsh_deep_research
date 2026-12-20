@@ -84,7 +84,7 @@ export interface ShellOutcome {
   readonly body: { readonly kind: string; readonly content: string }
 }
 
-function visibleTextOf(content: string): string {
+export function visibleTextOf(content: string): string {
   return content
     .replace(/<script[\s\S]*?<\/script>/gi, ' ')
     .replace(/<style[\s\S]*?<\/style>/gi, ' ')
@@ -134,6 +134,13 @@ export function softBlockedNotice(detection: BlockedShellDetection): string {
   return `> soft_blocked：本地返回 200 OK 但内容疑似反爬/挑战页或空壳（${detail}）。本插件不会调用 DeepSeek Fetch API 或第三方服务绕过反爬/验证码；请改从官方来源或授权渠道获取。
 
 `
+}
+
+/** BUG-869：HTML 里的 soft_blocked 不能拼 Markdown 引用（turndown 会转义；深度 >512 时会整段
+ *  被 `[HTML content omitted]` 吞掉）。调用方对 HTML 返回 body.kind='text' 并拼接本函数，
+ *  让说明作为纯文本必然送达模型。 */
+export function softBlockedHtmlBody(detection: BlockedShellDetection, html: string): string {
+  return softBlockedNotice(detection) + '\n\n' + visibleTextOf(html)
 }
 
 /** IPv4 点分十进制解析（拒绝前导零/越界/非数字）。 */
@@ -208,6 +215,15 @@ function ipv6IsPublic(groups: readonly number[]): boolean {
   if ((first & 0xff00) === 0xff00) return false
   // 文档/基准/ORCHID/段路由/丢弃前缀：非公网单播，不得外发。
   if (first === 0x2001 && (second === 0x0db8 || second === 0x0002 || second === 0x0010 || second === 0x0020)) return false
+  // BUG-869：保留/过渡段不是公网单播：fec0::/10 站点本地、2001:0::/32 Teredo、2002::/16 6to4
+  // （6to4 内嵌 IPv4 必须按普通 IPv4 公网判，内嵌 127/169.254 不得外发）。
+  if ((first & 0xffc0) === 0xfec0) return false
+  if (first === 0x2001 && second === 0x0000) return false
+  if (first === 0x2002) {
+    const hi = groups[1] ?? 0
+    const lo = groups[2] ?? 0
+    return ipv4IsPublic([hi >> 8, hi & 0xff, lo >> 8, lo & 0xff])
+  }
   if ((first & 0xfff0) === 0x3ff0) return false
   if (first === 0x5f00) return false
   if (first === 0x0100 && second === 0 && (groups[2] ?? 0) === 0 && (groups[3] ?? 0) === 0) return false
@@ -243,7 +259,8 @@ const NEVER_PUBLIC_HOST_SUFFIXES = ['.localhost', '.local', '.internal', '.home'
 
 /** 主机名是否可外发：IP 字面量按地址段判；域名拒绝 localhost/单标签/内网后缀。 */
 export function isFallbackSafePublicHost(raw: string): boolean {
-  const host = raw.trim().toLowerCase().replace(/\.$/, '')
+  // BUG-869：DNS 的全限定名末尾可带任意个点（example.com..），只剥一个会被当作普通域名放行。
+  const host = raw.trim().toLowerCase().replace(/\.+$/, '')
   if (host === '') return false
   const bare = host.replace(/^\[|\]$/g, '').replace(/%.*$/, '')
   if (parseIpv4(bare) !== null || parseIpv6(bare) !== null) return isFallbackSafePublicIp(bare)
@@ -257,7 +274,7 @@ export interface FallbackUrlCheck {
   readonly safe: boolean
   readonly hostname: string | null
   readonly literal: boolean
-  readonly reason?: 'invalid_url' | 'scheme' | 'non_public_host'
+  readonly reason?: 'invalid_url' | 'scheme' | 'userinfo' | 'non_public_host'
 }
 
 /** URL 级判定（不做 DNS；`orchestrate` 负责把 hostname 解析后交给 `isFallbackSafePublicIp`）。 */
@@ -272,10 +289,16 @@ export function fallbackUrlCheck(rawUrl: string): FallbackUrlCheck {
     return { safe: false, hostname: null, literal: false, reason: 'scheme' }
   }
   const bare = parsed.hostname.replace(/^\[|\]$/g, '').replace(/%.*$/, '')
+  const literal = parseIpv4(bare) !== null || parseIpv6(bare) !== null
+  // BUG-869：userinfo（user:pass@host）不得混进外发 URL——第三方 API 会按它自己的凭据语义解析
+  // host，别让本机凭据/伪造权威在 URL 里偷渡；一律拒。
+  if (parsed.username !== '' || parsed.password !== '') {
+    return { safe: false, hostname: bare, literal, reason: 'userinfo' }
+  }
   if (!isFallbackSafePublicHost(parsed.hostname)) {
     return { safe: false, hostname: bare, literal: parseIpv4(bare) !== null || parseIpv6(bare) !== null, reason: 'non_public_host' }
   }
-  return { safe: true, hostname: bare, literal: parseIpv4(bare) !== null || parseIpv6(bare) !== null }
+  return { safe: true, hostname: bare, literal }
 }
 
 /** 纯判定：URL 与（可选）已解析 IP 全部公网才可外发。hostname 为域名且未给解析结果时只做主机名判定。 */

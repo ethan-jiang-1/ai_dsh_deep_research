@@ -17,7 +17,7 @@
 //       缺省 sessions = $DSH_HOME/sessions；默认只读，--write 才落 review/verdict-audit-r<N>.md。
 // 退出码：0 = 绿（含豁免/不适用）；1 = 红；2 = 用法/前置（未 source、bundle 不在场、日志根不存在）。
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { finalVersionsIn } from '../lib/shared/final-version.ts'
 import { isEvidenceCardName } from '../../packages/deep-research-pack/src/lib/run/artifact-content.ts'
@@ -187,12 +187,24 @@ if (isMain(import.meta.url)) {
 
   // 会话事实：只读——按 batches 里点名的 session 取，不扫全量目录。
   const sessions: Record<string, SessionFacts> = {}
+  const parentSessions: Record<string, SessionFacts> = {}
+  const parentTried = new Set<string>()
   for (const item of roundTexts) {
     const verdictParsed = parseVerdicts(item.text)
     for (const batch of verdictParsed.value?.batches ?? []) {
       if (sessions[batch.session] !== undefined) continue
       const facts = sessionFacts(sessionsRoot, batch.session)
-      if (facts !== undefined) sessions[batch.session] = facts
+      if (facts !== undefined) {
+        sessions[batch.session] = facts
+        // BUG-876：child.parentSession 指向本 run 的 Lead；CLI 按需取 parent 日志，core 用它
+        // 对账 slug（Lead 必须写过这个 bundle）——防旧 run Critic 会话重放。
+        const parentId = facts.parentSession
+        if (typeof parentId === 'string' && parentId !== '' && !parentTried.has(parentId)) {
+          parentTried.add(parentId)
+          const leadFacts = sessionFacts(sessionsRoot, parentId)
+          if (leadFacts !== undefined) parentSessions[parentId] = leadFacts
+        }
+      }
     }
   }
 
@@ -209,6 +221,8 @@ if (isMain(import.meta.url)) {
       ? readdirSync(join(bundle, 'evidence')).filter(name => isEvidenceCardName(name)).map(name => `evidence/${name}`)
       : [],
     sessions,
+    parentSessions,
+    bundleSlug: basename(bundle).startsWith('drt_') ? basename(bundle).slice(4) : null,
   })
 
   if (problems.length === 0) {

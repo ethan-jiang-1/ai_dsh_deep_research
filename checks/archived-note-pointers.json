@@ -52,16 +52,6 @@
       "reason": "2026-12-07 归档批次路径重定向：2026-11-17-maintenance-layer-alignment.md 规则已由代码/门禁/活文档完全吸收，移入冻结层，此处保留历史出处链"
     },
     {
-      "source": "_backlog/_archived/settled_issues/2026-12-05-cockpit-host-gates-full-bug-batch.md",
-      "target": "notes/archived/bug-fix/2026-12-05-cockpit-host-gates-full-bug-batch.md",
-      "reason": "2026-12-07 归档批次路径重定向：2026-12-05-cockpit-host-gates-full-bug-batch.md 规则已由代码/门禁/活文档完全吸收，移入冻结层，此处保留历史出处链"
-    },
-    {
-      "source": "_backlog/_archived/settled_issues/README.md",
-      "target": "notes/archived/bug-fix/2026-12-05-cockpit-host-gates-full-bug-batch.md",
-      "reason": "2026-12-07 归档批次路径重定向：2026-12-05-cockpit-host-gates-full-bug-batch.md 规则已由代码/门禁/活文档完全吸收，移入冻结层，此处保留历史出处链"
-    },
-    {
       "source": "_backlog/bugs/README.md",
       "target": "notes/archived/process/2026-11-14-bug-fix-red-green-evidence.md",
       "reason": "2026-12-07 归档批次路径重定向：2026-11-14-bug-fix-red-green-evidence.md 规则已由代码/门禁/活文档完全吸收，移入冻结层，此处保留历史出处链"

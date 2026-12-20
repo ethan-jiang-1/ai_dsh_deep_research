@@ -106,9 +106,11 @@ test('bundle patch：registry 替换行 + present insert 行在位；团队行�
   assert.match(yml, /^- id: agent-preset-registry$/m)
   assert.match(yml, /name: '@deepseek-ai\/dsh-agent-preset-registry'/)
   assert.match(yml, /default: lead/)
-  // insert 行：present（web 行实证结论 = base 出厂行，不进本包——RFC web-tool-rows）
+  // insert 行：present 不进 host 根 bundle（BUG-860：host 平面会泄漏给全部 preset）；只在 lead preset 内声明。
   const insertBlock = yml.split(/^- insert:$/m).slice(1).join('\n')
-  assert.match(insertBlock, /^\s*- id: tool-present$/m, 'insert 行缺失: tool-present')
+  assert.doesNotMatch(insertBlock, /^\s*- id: tool-present$/m, 'host 平面不得 insert tool-present（会泄漏给非 Lead）')
+  const leadPatch = readFileSync(join(PRESETS, 'lead.patch.yml'), 'utf8')
+  assert.match(leadPatch, /^\s*- id: tool-present$/m, 'lead preset 必须自带 tool-present 授权行')
   // ui-agent-team 与 agent-team/tool-agent-team 自 0.2.2 起归 vendor dsh-base / dsh-web-app 原生内置。
   // 两边一起断言：本包不重复 insert，且 vendor 原生层仍在位——任务板与团队机制随宿主发行。
   assert.doesNotMatch(insertBlock, /^\s*- id: ui-agent-team$/m, 'ui-agent-team 不应由本包 insert（归 vendor web-app，重复插入）')

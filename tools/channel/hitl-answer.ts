@@ -17,13 +17,12 @@
 // 行为：**先盘侧谓词自拒**（无真挂起会话即退出，不开浏览器）→ 精确按 session ID 打开同一会话
 //       → 逐题作答（默认选带 Recommended 的那一项）→ 提交 → 打印每题的选择。
 // 注意：**必须**在 question.md §Decisions 与 journal.md 标注"代理模拟"——它替的是人，不是人。
-import { existsSync, readFileSync } from 'node:fs'
 import { resolve, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { once } from 'node:events'
 import { loadChromium, launchChromium } from '../../checks/lib/harness/playwright.ts'
 import { bundleDirOf, runStateOf, readSessionEvents, leadHitlCandidate } from '../../checks/lib/shared/run-state.ts'
-import { terminalReadiness } from '../../packages/deep-research-pack/src/lib/review/review-readiness.ts'
+import { readinessOfBundle } from '../../checks/lib/shared/node-gate-contracts.ts'
 import { clickSearchResultByTitle, revealSessionRow, searchSessionByTitle, sessionRowById } from '../../checks/lib/shared/web-ui-nav.ts'
 import { deliveryAnswerGuard, isDeliveryReviewCard, answerBatchOf, customLandedInBatch, driveVerdict, intentReconcile, nextDriveAction, optionIndexToClick, parseAskArgs, parseAskQuestions, pickTargetLabel, questionCardKeyOf, selectPendingSession, sidebarMissVerdict, type AnswerBatchItem, type AskQuestionSummary, type PendingSessionCandidate } from '../../checks/lib/channel/ask-drive.ts'
 import { appendProvenance, attributionBundleOf, batchToAnswered } from '../../checks/lib/shared/hitl-provenance.ts'
@@ -242,15 +241,17 @@ const targetSessionId: string = uiTargetSessionId
   const isDelivery = isDeliveryReviewCard(plan.questions, plan.askText)
   if (isDelivery) {
     const slug: string | null = pendingBundle
-    let readiness: ReturnType<typeof terminalReadiness> = null
+    let readiness: 'PASS' | 'FAIL' | null = null
     if (slug !== null) {
       // 三操作桶发现正本 = run-state.bundleDirOf（根优先；位置只用于发现，D28）——本处
       // 曾手抄同一份桶循环，新增第四桶时两边会静默分叉（2026-10-27 卫生轮 维度2）。
       const dir: string | null = bundleDirOf(DEV_WORKSPACE, slug)
-      // 用**pack 的终局判据**（与 UI 同源；BUG-036 已把轮次仲裁修在它那里；门侧早已委托，
-      // 此处不再有第二份 readiness）。
-      if (dir !== null && existsSync(join(dir, 'review.md'))) {
-        readiness = terminalReadiness(readFileSync(join(dir, 'review.md'), 'utf8'))
+      // BUG-877：权威源 = review/readiness.json（structured，声明件优先）；旧实现只看
+      // review.md prose → 声明 FAIL/invalid 时仍按 prose PASS 放行 HITL2 自动定稿。
+      // readinessOfBundle 与 node-gate 同源（没 review/ 的旧场才回退 prose）。
+      if (dir !== null) {
+        const reading = readinessOfBundle(dir)
+        readiness = reading.pass === true ? 'PASS' : reading.pass === false ? 'FAIL' : null
       }
     }
     const verdict = deliveryAnswerGuard({ isDeliveryCard: true, readiness, pick: PICK, custom: CUSTOM !== null })

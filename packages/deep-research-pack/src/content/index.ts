@@ -21,8 +21,10 @@ export const name = 'deep-research-content'
 /** systemPrompt 由 web-app 组合提供；本行只贡献一段 runtime context 与一个变量。 */
 export const inject: readonly string[] = ['systemPrompt']
 
-/** 安装副本根：构建产物在 `lib/content.js`，向上一级即包根。 */
-const PACK_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
+/** 安装副本根：构建产物在 `lib/content.js` → 上一级；源码态（tsx 直跑）→ 上两级。 */
+const CONTENT_ENTRY_DIR = dirname(fileURLToPath(import.meta.url))
+const PACK_ROOT = [join(CONTENT_ENTRY_DIR, '..'), join(CONTENT_ENTRY_DIR, '..', '..')]
+  .find(root => existsSync(join(root, 'content', 'manual.md'))) ?? join(CONTENT_ENTRY_DIR, '..')
 
 /** 手册路径：构建产物在包根的 `lib/` 下；从源码运行（tsx 直跑）时向上一级。 */
 function manualPathOf(packRoot: string): string {

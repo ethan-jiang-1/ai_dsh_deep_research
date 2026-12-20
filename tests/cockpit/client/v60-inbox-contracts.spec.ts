@@ -28,6 +28,7 @@ type Projection = {
   readonly hitlKind: 'hitl1' | 'hitl2' | 'other' | null
   readonly deliveredPath: string | null
   readonly reopenedAt?: number | null
+  readonly isSeeded?: boolean
   readonly updatedAt: number
 }
 const proj = (over: Partial<Projection>): Projection => ({
@@ -81,7 +82,9 @@ test('V6.0 S2 分区排序：组内按 updatedAt 新的在前；同会话版本�
   assert.deepEqual(fresh.map(i => i.sessionId), [SessionId('b'), SessionId('c')], 'B 新在前；C 出了 v2（已读记录的是 v1 路径）→ 重新算新报告')
 })
 
-async function renderInbox(sessions: ReturnType<typeof sessionsOf>, runTree: TreeDir, store: Map<string, string>) {
+async function renderInbox(
+  sessions: ReturnType<typeof sessionsOf>, runTree: TreeDir, store: Map<string, string>, overrides: Record<string, unknown> = {},
+) {
   const { ResearchInboxCard } = await import('../../../packages/deep-research-pack/src/client/start-and-chrome/ResearchInboxCard.tsx')
   const { makeMaliciousRunSource } = await import('../client-dom-helpers.ts')
   const rtl = await loadRtl()
@@ -98,6 +101,7 @@ async function renderInbox(sessions: ReturnType<typeof sessionsOf>, runTree: Tre
       getItem: k => store.get(k) ?? null,
       setItem: (k, v) => { store.set(k, v) },
     }),
+    ...overrides,
   })))
   const flush = async (): Promise<void> => {
     for (let i = 0; i < 6; i += 1) await rtl.act(async () => { await new Promise(r => setTimeout(r, 15)) })
@@ -165,5 +169,94 @@ test('V6.0 S2 组件：三组全空 → 不渲染（首屏回到起题卡，零�
   try {
     await flush()
     assert.equal(view.container.querySelector('[data-testid="research-inbox"]'), null, '零状态不渲染')
+  } finally { rtl.cleanup() }
+})
+
+// 负例留证 2026-12-20：BUG-887——收件台不排除 archived / seeded / rewind / 已删盘 run；
+// 归档的旧报告跑进首屏新报告组。过滤上下文由工作区归档集合与 finalAvailability 事实提供。
+test('BUG-887 partitionInbox：归档、seeded、rewind、已删盘 run 都不得进首屏', async () => {
+  const { partitionInbox } = await import('../../../packages/deep-research-pack/src/client/start-and-chrome/inbox-model.ts')
+  const sessions = sessionsOf([
+    { id: 's-ok', title: '正常新报告', updatedAt: 900, proj: proj({ slug: 'ok', phase: 'delivered', deliveredPath: 'drt_ok/final/v1.md', updatedAt: 900 }) },
+    { id: 's-arch', title: '已归档', updatedAt: 800, proj: proj({ slug: 'arch', phase: 'delivered', deliveredPath: 'drt_arch/final/v1.md', updatedAt: 800 }) },
+    { id: 's-seeded', title: 'fork 副本', updatedAt: 700, proj: proj({ slug: 'seed', phase: 'delivered', deliveredPath: 'drt_seed/final/v1.md', isSeeded: true, updatedAt: 700 }) },
+    { id: 's-rewind', title: 'rewind 副本', origin: 'rewind', updatedAt: 600, proj: proj({ slug: 'rw', phase: 'delivered', deliveredPath: 'drt_rw/final/v1.md', updatedAt: 600 }) },
+    { id: 's-gone', title: '已删盘', updatedAt: 500, proj: proj({ slug: 'gone', phase: 'delivered', deliveredPath: 'drt_gone/final/v1.md', updatedAt: 500 }) },
+  ])
+  const { fresh } = partitionInbox(sessions, {}, {
+    archivedIds: new Set(['s-arch']),
+    missingFinalIds: new Set(['s-gone']),
+  })
+  assert.deepEqual(fresh.map(i => i.sessionId), [SessionId('s-ok')])
+})
+
+// 负例留证 2026-12-20：BUG-887——brief 文件按长度排序；brief-v1.json 与 brief-v2.json 同长时 v1 胜出。
+test('BUG-887 收件台：同长 brief-v1/v2 选版本更高的 v2 读一句话结论', async () => {
+  const sessions = sessionsOf([
+    { id: 's-brief', title: '版本选择', updatedAt: 400, proj: proj({ slug: 'brief', phase: 'delivered', deliveredPath: 'drt_brief/final/readable-v2.md', updatedAt: 400 }) },
+  ])
+  const brief = (headline: string) => JSON.stringify({
+    schemaVersion: 1, title: '版本选择', thesis: { headline, verdict: 'supported' }, kpis: [], boundaries: { verifiedCount: 1, blindspots: [] },
+  })
+  const store = new Map<string, string>()
+  const { view, flush, rtl } = await renderInbox(sessions, {
+    drt_brief: { final: {
+      'readable-v2.md': '# reader',
+      'brief-v1.json': brief('旧版结论-v1'),
+      'brief-v2.json': brief('新版结论-v2'),
+    } },
+  }, store)
+  try {
+    await flush()
+    const text = view.container.textContent ?? ''
+    assert.match(text, /新版结论-v2/, 'brief-v2 必须优先（同长度不字母序）')
+    assert.doesNotMatch(text, /旧版结论-v1/)
+  } finally { rtl.cleanup() }
+})
+
+// 负例留证 2026-12-20：BUG-887——收件台组件未接 finalAvailability，已删盘 run 仍出现在“新报告”。
+test('BUG-887 收件台组件：finalAvailability=missing 的交付被过滤', async () => {
+  const sessions = sessionsOf([
+    { id: 's-gone', title: '已删盘', updatedAt: 500, proj: proj({ slug: 'gone', phase: 'delivered', deliveredPath: 'drt_gone/final/readable-v1.md', updatedAt: 500 }) },
+    { id: 's-ok', title: '在场', updatedAt: 400, proj: proj({ slug: 'ok', phase: 'delivered', deliveredPath: 'drt_ok/final/readable-v1.md', updatedAt: 400 }) },
+  ])
+  const key = 's-gone\u0000drt_gone/final/readable-v1.md'
+  const facts = { [key]: 'missing' as const }
+  const finalAvailability = {
+    getSnapshot: () => facts,
+    subscribe: () => () => {},
+    ensure: () => {},
+    refresh: () => {},
+    peek: () => 'missing',
+    dispose: () => {},
+  }
+  const store = new Map<string, string>()
+  const { view, flush, rtl } = await renderInbox(sessions, {
+    drt_gone: { final: { 'readable-v1.md': '# gone' } },
+    drt_ok: { final: { 'readable-v1.md': '# ok' } },
+  }, store, { finalAvailability })
+  try {
+    await flush()
+    assert.equal(view.container.textContent?.includes('已删盘') ?? false, false, 'final 已删盘的 run 不得继续出现在收件台')
+  } finally { rtl.cleanup() }
+})
+
+// 负例留证 2026-12-20：BUG-887——ResearchInboxCard 没把 useWorkspaces.archivedSessionIds 传给
+// partitionInbox，已归档的旧报告仍出现在首屏新报告。
+test('BUG-887 收件台组件：归档会话不入首屏（useWorkspaces -> partitionInbox）', async () => {
+  const sessions = sessionsOf([
+    { id: 's-arch', title: '已归档', updatedAt: 500, proj: proj({ slug: 'arch', phase: 'delivered', deliveredPath: 'drt_arch/final/readable-v1.md', updatedAt: 500 }) },
+    { id: 's-ok', title: '正常', updatedAt: 400, proj: proj({ slug: 'ok', phase: 'delivered', deliveredPath: 'drt_ok/final/readable-v1.md', updatedAt: 400 }) },
+  ])
+  const useWorkspaces = <T>(selector: (state: { readonly archivedSessionIds: readonly string[] }) => T): T =>
+    selector({ archivedSessionIds: ['s-arch'] })
+  const store = new Map<string, string>()
+  const { view, flush, rtl } = await renderInbox(sessions, {
+    drt_arch: { final: { 'readable-v1.md': '# arch' } },
+    drt_ok: { final: { 'readable-v1.md': '# ok' } },
+  }, store, { useWorkspaces })
+  try {
+    await flush()
+    assert.equal(view.container.textContent?.includes('已归档') ?? false, false, '归档会话不得进收件台')
   } finally { rtl.cleanup() }
 })

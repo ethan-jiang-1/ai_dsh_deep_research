@@ -21,6 +21,7 @@ interface FetchOptions {
   headers?: Record<string, string> | Headers
   body?: string
   signal?: AbortSignal
+  redirect?: string
   dispatcher?: object
 }
 
@@ -35,6 +36,7 @@ type FetchFn = (url: string | URL | Request, options?: FetchOptions) => Promise<
 
 interface FakeUndici {
   Agent: new (options: { connections?: number }) => { close: () => Promise<void> }
+  EnvHttpProxyAgent?: new (options: Record<string, unknown>) => { close: () => Promise<void> }
   fetch: FetchFn
 }
 
@@ -44,15 +46,19 @@ interface LoadState {
   undiciCalls: number
   dispatcher: { connections?: number } | null
   undiciOptions?: FetchOptions
+  dispatcherKind?: string
+  timersSet: number
+  timersCleared: number
 }
 
 interface SandboxContext {
   __dirname: string
   module: { exports: Record<string, unknown> }
   exports: Record<string, unknown>
-  process: { env: { DSH_ISOLATION_ANNOUNCE: string }; pid: number }
+  process: { env: Record<string, string | undefined>; pid: number }
   console: { warn: (...args: unknown[]) => number; error: (...args: unknown[]) => number }
-  setTimeout: () => { unref: () => void }
+  setTimeout: (fn: () => void, ms?: number) => { unref: () => void }
+  clearTimeout: (timer: unknown) => void
   Headers: typeof Headers
   Response: typeof Response
   fetch: FetchFn
@@ -62,12 +68,16 @@ interface SandboxContext {
   globalThis?: SandboxContext
 }
 
-function load({ undici = null, dirWithSpace = false }: { undici?: FakeUndici | 'throw' | null; dirWithSpace?: boolean } = {}) {
+function load({ undici = null, dirWithSpace = false, env = {} }: { undici?: FakeUndici | 'throw' | null; dirWithSpace?: boolean; env?: Record<string, string> } = {}) {
   const logs: string[] = []
-  const state: LoadState = { origCalls: 0, agentInstances: 0, undiciCalls: 0, dispatcher: null }
+  const state: LoadState = { origCalls: 0, agentInstances: 0, undiciCalls: 0, dispatcher: null, timersSet: 0, timersCleared: 0 }
   const fakeUndici: FakeUndici = {
     Agent: class {
-      constructor(options: { connections?: number }) { state.agentInstances += 1; state.dispatcher = options }
+      constructor(options: { connections?: number }) { state.agentInstances += 1; state.dispatcher = options; state.dispatcherKind = 'Agent' }
+      close() { return Promise.resolve() }
+    },
+    EnvHttpProxyAgent: class {
+      constructor(options: Record<string, unknown>) { state.agentInstances += 1; state.dispatcher = options; state.dispatcherKind = 'EnvHttpProxyAgent' }
       close() { return Promise.resolve() }
     },
     fetch: async (_url: string | URL | Request, options?: FetchOptions) => {
@@ -81,9 +91,10 @@ function load({ undici = null, dirWithSpace = false }: { undici?: FakeUndici | '
     __dirname: dirWithSpace ? join(ROOT, 'tools dir with space') : join(ROOT, 'tools'),
     module: { exports: {} },
     exports: {},
-    process: { env: { DSH_ISOLATION_ANNOUNCE: '1' }, pid: 4242 },
+    process: { env: { DSH_ISOLATION_ANNOUNCE: '1', ...env }, pid: 4242 },
     console: { warn: (...args: unknown[]) => logs.push(args.join(' ')), error: (...args: unknown[]) => logs.push(args.join(' ')) },
-    setTimeout: () => ({ unref() {} }),
+    setTimeout: () => { state.timersSet += 1; return { unref() {} } },
+    clearTimeout: () => { state.timersCleared += 1 },
     Headers,
     Response,
     URL,
@@ -177,4 +188,31 @@ test('BUG-810 结构：隔离脚本无 execSync；boot-run 的 --require 路径�
   assert.doesNotMatch(SOURCE, /execSync/)
   const boot = readFileSync(join(ROOT, 'tools/channel/boot-run-body.sh'), 'utf8')
   assert.match(boot, /NODE_OPTIONS="--require \\"\$ISOLATION_GUARD\\"/)
+})
+
+// 负例留证 2026-12-20：BUG-870——修复前 wrapper 调 undici.fetch 不传 redirect（adapter 的
+// redirect:'error' 丢失→跨源重定向带着 x-api-key）、只认 /messages（漏 /v1/tools/search|fetch）、
+// new Agent 绕过 dsh-http-proxy、10 分钟定时器不 clear。修复后字段透传 / 三端点隔离 / 代理 agent / 清定时器。
+test('BUG-870：redirect 透传、/v1/tools 端点隔离、代理 dispatcher、定时器清理', async () => {
+  const { context, state } = load({ env: { HTTPS_PROXY: 'http://proxy.invalid:8080' } })
+  const call = context.fetch
+  const redirected = await call('https://api.deepseek.com/v1/tools/search', { method: 'POST', redirect: 'error' })
+  assert.equal(redirected.status, 200)
+  assert.equal(state.undiciCalls, 1, '/v1/tools/search 必须走隔离')
+  assert.equal(state.undiciOptions?.redirect, 'error', 'adapter 的 redirect:error 必须原样透传')
+  assert.equal(state.dispatcherKind, 'EnvHttpProxyAgent', '有 HTTPS_PROXY 时必须用代理 dispatcher 而非裸 Agent')
+  const fields = state.dispatcher as Record<string, unknown>
+  assert.equal(fields.connections, 1)
+  assert.equal(fields.httpsProxy, 'http://proxy.invalid:8080')
+
+  const fetched = await call('https://api.deepseek.com/v1/tools/fetch', { method: 'POST' })
+  assert.equal(fetched.status, 200)
+  assert.equal(state.undiciCalls, 2, '/v1/tools/fetch 必须走隔离')
+  assert.equal(state.origCalls, 0)
+
+  const normal = await call('https://api.deepseek.com/other', { method: 'POST' })
+  assert.equal(normal.status, 299)
+  assert.equal(state.origCalls, 1, '非隔离端点仍透传')
+  await new Promise(resolve => setTimeout(resolve, 10))
+  assert.equal(state.timersCleared, state.timersSet, '响应体读尽/关闭后必须 clearTimeout 生命周期定时器')
 })

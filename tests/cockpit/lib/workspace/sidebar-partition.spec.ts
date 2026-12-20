@@ -235,7 +235,9 @@ test('BUG-520 & BUG-515 partitionSidebarSessions：pinned 旧对话绝不进入 
 // 负例留证 2026-12-09：BUG-771 —— 分区层把 phase='delivered' 当终态，忽略 reopenedAt：
 // 交付过的报告被重跑时仍留在「研究报告」书架且圆点绿「完成」，用户看不出它正在被改写。
 // 红配方：classifySidebarSession 的 delivered 分支不判 reopenedAt；resolveSessionDotState 仍先判 delivered。
-test('BUG-771 已交付但重开的 run 归「进行中」且圆点 ongoing；未重开保持书架与 done', () => {
+// 负例留证 2026-12-20：BUG-884——reopenedAt 先于 isLiveRunning 让已停止的「重开」会话永久转圈；
+// 红配方：resolveSessionDotState 把 reopenedAt 分支放回 isLiveRunning 之前 → 本例 idle 断言转红。
+test('BUG-771 BUG-884 已交付但重开的 run 归「进行中」；圆点按 isLiveRunning 区分 ongoing/idle；未重开保持书架与 done', () => {
   const reopenedProj = proj({ phase: 'delivered', slug: 'x', deliveredPath: 'drt_x/final/v1.md', reopenedAt: NOW - 1 })
   assert.equal(classifySidebarSession({
     id: 's-reopened',
@@ -244,7 +246,7 @@ test('BUG-771 已交付但重开的 run 归「进行中」且圆点 ongoing；�
     updatedAt: NOW,
     projection: reopenedProj,
   }), 'active', '交付后重跑不得继续占「研究报告」书架')
-  assert.equal(resolveSessionDotState(reopenedProj, false), 'ongoing', '重开未在跑也要显示活动态，不是绿点完成')
+  assert.equal(resolveSessionDotState(reopenedProj, false), 'idle', 'BUG-884：重开但已停止不得永久 ongoing 转圈')
 
   const settled = proj({ phase: 'delivered', slug: 'x', deliveredPath: 'drt_x/final/v1.md' })
   assert.equal(classifySidebarSession({
@@ -309,4 +311,19 @@ test('BUG-852：fork 子会话继承交付事件后不把同一 drt_<slug> 折�
   ], { workspaceCwd: '/ws', nowMs: NOW })
   assert.deepEqual(partitioned.delivered.map(i => i.id), ['s-parent'], '书架对同一 drt_probe 只能折出一行原研究')
   assert.deepEqual(partitioned.other.map(i => i.id), ['s-fork'], '继承交付的 fork 子会话应退入其他对话')
+})
+
+// 负例留证 2026-12-20：BUG-887——winnerBySlug 只按 slug 不拼 cwd，多工作区同名 slug 互逐进 other，
+// 超过 7 天后进 staleOtherIds 被自动归档。修复：dedupe key = normalized cwd + slug。
+test('BUG-887 多工作区同名 slug：各自保留在 delivered，不互相驱逐/进 staleOtherIds', () => {
+  const old = NOW - 10 * DAY
+  const projA = proj({ phase: 'delivered', slug: 'shared', deliveredPath: 'drt_shared/final/v1.md', updatedAt: old })
+  const projB = proj({ phase: 'delivered', slug: 'shared', deliveredPath: 'drt_shared/final/v1.md', updatedAt: NOW })
+  const partitioned = partitionSidebarSessions([
+    { id: 'sA', title: 'A 报告', blank: false, updatedAt: old, cwd: '/ws/a', projection: projA, finalAvailability: 'available' },
+    { id: 'sB', title: 'B 报告', blank: false, updatedAt: NOW, cwd: '/ws/b', projection: projB, finalAvailability: 'available' },
+  ], { nowMs: NOW })
+  assert.deepEqual(partitioned.delivered.map(i => i.id), ['sB', 'sA'], '两个工作区的同名 slug 都是各自的有效成品')
+  assert.deepEqual(partitioned.other, [], '不得互逐进 other')
+  assert.deepEqual(partitioned.staleOtherIds, [], '不得把正常报告当 7 天旧对话自动归档')
 })

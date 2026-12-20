@@ -214,7 +214,7 @@ test('BUG-514 host-session-titles ①：冷缓存缺失时用 coldSnapshot 恢�
 
     assert.deepEqual(coldCalls, ['s-cached-miss-titled', 's-blank-shell', 's-untitled-turn'])
     assert.deepEqual(disposedIds, ['s-untitled-turn'], '只有需要补标题的会话才经 observeSession 取事件；租约必须经 Symbol.dispose 释放')
-    assert.deepEqual(renamed, [{ sessionId: 's-untitled-turn', title: '团队任务启动指令' }])
+    assert.deepEqual(renamed, [], 'BUG-881：冷对账不得再 sessionController.rename（会 resume 泄漏 Agent）')
     assert.equal(cacheStore.get('s-blank-shell')?.values?.sessionListMetadata?.blank, true)
     assert.equal(cacheStore.get('s-cached-miss-titled')?.values?.title, 'E2E 审查缺省')
     assert.deepEqual(addedEvents.map(s => s.sessionId), ['s-cached-miss-titled', 's-untitled-turn'])
@@ -601,16 +601,28 @@ test('BUG-633 session-log-fallback & reconcileColdSessions：补齐缺失 source
   }
 })
 
-// 负例留证 2026-12-05：BUG-634——reconcileColdSessions 调 sessionController.rename 激活活会话后，
-// 又无条件发出 buildColdSessionSummary（agentAvailable: false, kind: "cached"）覆盖在线状态。
-// 红配方：在已 renameBranch 路径仍执行 host.emit("api-session/added", buildColdSessionSummary(...)) → 本例红。
-test('BUG-634 reconcileColdSessions：sessionController.rename 唤醒并广播 live 状态后不得再发 agentAvailable:false 缓存摘要覆盖', async () => {
+// 负例留证 2026-12-05：BUG-634——reconcileColdSessions 曾调 sessionController.rename 唤醒活会话并广播
+// live 状态，随后又发 agentAvailable:false 缓存摘要覆盖（旧 BUG-634 两向告警）。
+// 负例留证 2026-12-20：BUG-881——那条 rename 会 agents.resume() 永久泄漏活 Agent/写锁并把兜底钉成 user。
+// 修复后冷对账不调 rename，改 sessionData.write open 直接追加 source:fallback 的 session/title，只发一次冷摘要。
+test('BUG-634 BUG-881 reconcileColdSessions：不再 sessionController.rename 唤醒；写冷标题后只发一次冷摘要', async () => {
   const ctx = new Context()
   try {
     const header = mockHeader({ id: 's-bug634', createdAt: 1000, cwd: '/ws/proj', agentPreset: 'lead' })
-    const emitted: Array<{ sessionId: string; agentAvailable: boolean; kind: string | undefined }> = []
-    ctx.on('api-session/added', summary => emitted.push({ sessionId: summary.sessionId, agentAvailable: summary.agentAvailable, kind: summary.projections?.kind }))
+    const emitted: Array<{ sessionId: string; agentAvailable: boolean; kind: string | undefined; title: unknown }> = []
+    ctx.on('api-session/added', summary => emitted.push({ sessionId: summary.sessionId, agentAvailable: summary.agentAvailable, kind: summary.projections?.kind, title: summary.projections?.values?.title }))
     let disposed634 = 0
+    let renameCalls = 0
+    const appended: unknown[] = []
+    const writeData = {
+      header,
+      seq: 2,
+      inheritedEventCount: SessionLogOffset(0),
+      append: (events: unknown[]) => appended.push(...events),
+      flush: async () => {},
+      close: async () => {},
+      readonlyView: () => writeData,
+    }
     ctx.provide('sessionQuery', stubAs<Context['sessionQuery']>({
       listSessions: async () => [{ header, live: false, persisted: true, formatStatus: 'current' }],
       observeSession: async () => stubAs<Awaited<ReturnType<Context['sessionQuery']['observeSession']>>>({
@@ -633,22 +645,25 @@ test('BUG-634 reconcileColdSessions：sessionController.rename 唤醒并广播 l
       register: async () => ({ stateOf: () => ({}), readerFor: () => () => ({}), dispose: async () => {} }),
     }))
     ctx.provide('sessionData', stubAs<Context['sessionData']>({
-      open: async () => ({ header }) as never,
+      open: (async (_id: unknown, options?: { readonly mode?: string }) => (
+        options?.mode === 'write' ? writeData : { header }
+      )) as never,
     }))
     ctx.provide('sessionController', stubAs<Context['sessionController']>({
-      rename: async ({ sessionId, title }) => {
-        ctx.emit('api-session/added', stubAs<SessionSummary>({
-          sessionId,
-          agentAvailable: true,
-          projections: { kind: 'sequenced', asOfSeq: 3, values: { title } },
-        }))
-        return { title, seq: SessionSeq(3) }
-      },
+      rename: async () => { renameCalls += 1; throw new Error('BUG-881：冷对账不得调用 rename') },
     }))
     await ctx.plugin({ inject: [...inject], apply }).await()
     await flushAsync()
     assert.equal(disposed634, 1, 'observeSession 租约必须释放')
-    assert.deepEqual(emitted, [{ sessionId: 's-bug634', agentAvailable: true, kind: 'sequenced' }], `rename 后不得被 agentAvailable:false/cached 二次覆写: ${JSON.stringify(emitted)}`)
+    assert.equal(renameCalls, 0, '冷对账不得 sessionController.rename（会 agents.resume 泄漏活 Agent）')
+    assert.equal(appended.length, 1)
+    const event = appended[0] as { type?: string; data?: { title?: string; messageSeqs?: unknown; source?: { kind?: string } } }
+    assert.equal(event.type, 'session/title')
+    assert.equal(event.data?.title, '调研目标')
+    assert.deepEqual(event.data?.messageSeqs, [0])
+    assert.equal(event.data?.source?.kind, 'fallback', '兜底标题必须是 fallback 可替换源，不得钉死 user')
+    assert.deepEqual(emitted, [{ sessionId: 's-bug634', agentAvailable: false, kind: 'cached', title: '调研目标' }],
+      `只发一次冷摘要，不得 rename 唤醒 live 后被二次覆盖: ${JSON.stringify(emitted)}`)
   } finally {
     await ctx.fiber.dispose()
   }
@@ -776,6 +791,61 @@ test('BUG-814：coldSnapshotFromEvents 的 lastPromptAt 与官方 sessionListMet
     await flushAsync()
     assert.deepEqual(emitted, [{ sessionId: 's-drift-814', updatedAt: 4001, title: officialTitle }],
       `BUG-814：fallback 冷摘要 updatedAt 必须对齐官方 lastPromptAt=${officialMeta.lastPromptAt}，不得被非人类 user/message 抬高`)
+  } finally {
+    await ctx.fiber.dispose()
+  }
+})
+
+// 负例留证 2026-12-20：BUG-881——reconcileColdSessions 用 getProjections(data, undefined) 折冷会话后
+// 不写 sessionProjectionCache（读操作没有写副作用，单测 mock 掩盖），并把 summary:false 投影（todos 等）
+// 一并塞进 api-session/added 的 SessionSummary。修复后经官方 cache.write 落行，且 summary 只带 summaryKeys()。
+test('BUG-881 冷 fold 写 sessionProjectionCache；summary 过滤 summary:false 投影', async () => {
+  const ctx = new Context()
+  try {
+    const header = mockHeader({ id: 's-bug881-cache', createdAt: 1000, cwd: '/ws/proj', agentPreset: 'lead' })
+    const added: SessionSummary[] = []
+    ctx.on('api-session/added', summary => added.push(summary))
+    const data = { header, inheritedEventCount: SessionLogOffset(0), seq: 2, readonlyView: () => data, getStates: () => ({}) }
+    const snapshot = {
+      asOfSeq: 2,
+      meta: {},
+      values: {
+        title: '缓存行测试',
+        sessionListMetadata: { blank: false, lastPromptAt: 1001 },
+        agentPreset: 'lead',
+        todos: [{ id: 't1', status: 'pending' }],
+      },
+    }
+    const writes: unknown[] = []
+    ctx.provide('sessionQuery', stubAs<Context['sessionQuery']>({
+      listSessions: async () => [{ header, live: false, persisted: true, formatStatus: 'current' }],
+      observeSession: async () => { throw new Error('cache 命中/折叠路径不应 observe') },
+    }))
+    ctx.provide('sessionProjections', stubAs<Context['sessionProjections']>({
+      getProjectionsFromCache: () => undefined,
+      getProjections: () => ({ ...snapshot, asOfSeq: SessionSeq(2) }),
+      summaryKeys: () => new Set(['title', 'sessionListMetadata', 'agentPreset', 'researchRun']),
+      register: async () => ({ stateOf: () => ({}), readerFor: () => () => ({}), dispose: async () => {} }),
+    }))
+    ctx.provide('sessionData', stubAs<Context['sessionData']>({
+      open: (async () => data) as never,
+    }))
+    ctx.provide('sessionController', stubAs<Context['sessionController']>({
+      rename: async () => { throw new Error('BUG-881：冷对账不得 rename/resume') },
+    }))
+    ctx.provide('sessionProjectionCache', stubAs<Context['sessionProjectionCache']>({
+      write: async (subject) => { writes.push(subject) },
+    }))
+    await ctx.plugin({ inject: [...inject], apply }).await()
+    await flushAsync()
+    assert.equal(writes.length, 1, 'fold 后必须调用 sessionProjectionCache.write 落缓存行')
+    const subject = writes[0] as { header?: { id?: string }; readonlyView?: () => unknown }
+    assert.equal(subject.header?.id, 's-bug881-cache')
+    assert.equal(subject.readonlyView?.(), data, '缓存写 subject 必须引冷读 data，走同一 state 快照')
+    assert.equal(added.length, 1)
+    const summaryValues = added[0]?.projections?.values as Record<string, unknown> | undefined
+    assert.equal(summaryValues?.todos, undefined, 'summary:false 的 todos 不得泄进 api-session/added')
+    assert.equal(added[0]?.projections?.values?.title, '缓存行测试')
   } finally {
     await ctx.fiber.dispose()
   }

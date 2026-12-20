@@ -14,9 +14,12 @@ export interface MethodLibraryMutationWatchDeps {
   readonly onError?: (message: string) => void
   /** 流优雅关闭后在同会话在屏下自动去抖重订的延迟（ms）；默认 150ms（BUG-823）。 */
   readonly resubscribeDelayMs?: number
+  /** clean end 的自动重订上限（默认 5）；耗尽后停到切换会话/重新挂载，避免空流转圈（BUG-888）。 */
+  readonly maxCleanEndResubscribes?: number
 }
 
 const DEFAULT_RESUBSCRIBE_DELAY_MS = 150
+const DEFAULT_MAX_CLEAN_END_RESUBSCRIBES = 5
 
 const MUTATING_TOOLS: ReadonlySet<string> = new Set<string>(METHOD_LIBRARY_TOOL_KEYS)
 
@@ -84,8 +87,11 @@ export function watchMethodLibraryMutations({
   onMutated,
   onError,
   resubscribeDelayMs = DEFAULT_RESUBSCRIBE_DELAY_MS,
+  maxCleanEndResubscribes = DEFAULT_MAX_CLEAN_END_RESUBSCRIBES,
 }: MethodLibraryMutationWatchDeps): () => void {
   let followed: SessionId | undefined
+  let lastSessionId: SessionId | undefined
+  let cleanEndStreak = 0
   let controller: AbortController | undefined
   let resubscribeTimer: ReturnType<typeof setTimeout> | undefined
   let disposed = false
@@ -104,6 +110,13 @@ export function watchMethodLibraryMutations({
   }
   const watch = (sessionId: SessionId): void => {
     if (followed === sessionId) return
+    if (lastSessionId !== sessionId) {
+      lastSessionId = sessionId
+      cleanEndStreak = 0
+    } else if (cleanEndStreak > maxCleanEndResubscribes) {
+      // BUG-888：clean-end 重订额度耗尽后停止，不得被同会话的 mount 通知再次唤醒成空转。
+      return
+    }
     stop()
     followed = sessionId
     const next = new AbortController()
@@ -140,12 +153,19 @@ export function watchMethodLibraryMutations({
           controller = undefined
           followed = undefined
           // BUG-823：clean end 后同会话仍在屏时安排去抖重订，防止外部写库窗口静默丢失。
+          // BUG-888：重订有指数退避 + 硬上限，避免对流立即 clean-end 时每 150ms 无限重订。
           if (cleanEnded && !disposed) {
-            clearResubscribe()
-            resubscribeTimer = setTimeout(() => {
-              resubscribeTimer = undefined
-              if (!disposed && mounted.getSnapshot() === sessionId) sync()
-            }, resubscribeDelayMs)
+            if (cleanEndStreak < maxCleanEndResubscribes) {
+              cleanEndStreak += 1
+              const delayMs = resubscribeDelayMs * 2 ** (cleanEndStreak - 1)
+              clearResubscribe()
+              resubscribeTimer = setTimeout(() => {
+                resubscribeTimer = undefined
+                if (!disposed && mounted.getSnapshot() === sessionId) sync()
+              }, delayMs)
+            } else {
+              cleanEndStreak = maxCleanEndResubscribes + 1
+            }
           }
         }
       }
@@ -153,8 +173,11 @@ export function watchMethodLibraryMutations({
   }
   const sync = (): void => {
     const sessionId = mounted.getSnapshot()
-    if (sessionId === undefined || isObserverOnly?.(sessionId) === true) stop()
-    else watch(sessionId)
+    if (sessionId === undefined || isObserverOnly?.(sessionId) === true) {
+      lastSessionId = undefined
+      cleanEndStreak = 0
+      stop()
+    } else watch(sessionId)
   }
   const unsubscribe = mounted.subscribe(sync)
   sync()

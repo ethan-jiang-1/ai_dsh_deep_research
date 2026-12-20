@@ -44,7 +44,7 @@ Analyst、Critic、Method Editor）、两个非角色 worker profile（Research 
 patch 文件。它装进名为 `deep-research` 的 **custom profile**；profile 是用户自己的具名组装，不是本包
 发布的东西。安装后，该 profile 的 `dsh.profile.bundles` 含有 `dsh-deep-research-pack`，该组合包插入
 `preset-{lead,scout,analyst,critic,method-editor}`、`preset-{research-worker,research-wave}`、`research-content`、`research-defaults`、`research-guards`、`research-client`、
-`research-startup`、`research-fetch-fallback` 与 `tool-present`。Agent Teams（`agent-team`、`tool-agent-team` 与 `ui-agent-team`）已由 DSH 0.3.0 原生内置在 `dsh-base` 与 `dsh-web-app` 中，本包不重复插入，也不再需要单独安装实验团队层。
+`research-startup` 与 `research-fetch-fallback`。Agent Teams（`agent-team`、`tool-agent-team` 与 `ui-agent-team`）已由 DSH 0.3.0 原生内置在 `dsh-base` 与 `dsh-web-app` 中，本包不重复插入，也不再需要单独安装实验团队层。
 
 **2. 先创建 custom profile（仅当它不存在时）。** DSH 没有创建 custom profile 的 UI；CLI 是文档化的
 路径。`--from-default-profile` 是**破坏性替换**，不是升级：
@@ -197,7 +197,7 @@ dsh plugin --profile deep-research remove dsh-deep-research-pack
 
 `cordis.patch.yml` 是组合包层。它把 preset 名册默认值设为 `lead`，改写 `web`（搜索 + 抓取选择）、
 `llm-deepseek`（重试策略）、`session-query-sqlite`（`openAt: first-search`，`path: ':memory:'`）与
-`agent-preset-registry`，并插入 `research-fetch-fallback`、`tool-present` 以及本包的内容、默认、启动与
+`agent-preset-registry`，并插入 `research-fetch-fallback` 以及本包的内容、默认、启动与
 client 行。团队可视化行（`ui-agent-team`）归团队机制层，不在本 patch 内。
 `presets/<role>.patch.yml` 是每个角色一条 `@deepseek-ai/dsh-agent-preset` 行；
 `presets/<role>/skills/` 存放该角色的方法论 skill。`content/` 以 runtime context 注入，不写入工作区。

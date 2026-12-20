@@ -150,3 +150,18 @@ test('BUG-407：CRLF frontmatter 与 LF 同判（复用 splitFrontmatter 唯一�
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+// 负例留证 2026-12-20：BUG-867——修复前 acceptance criterion 的 ../../../../package.json 直接 join 读
+// bundle 外文件并可能 PASS；修复后 resolveContainedPath 判文件存在/内容/前检时一律 FAIL 路径越界。
+test('BUG-867 acceptance-check：判据路径必须留在 bundle 内（../ 越界 FAIL）', () => {
+  const outsideRel = '../../../../package.json'
+  const r = rawAcceptanceCheck(B, [
+    { type: 'file_exists', path: outsideRel },
+    { type: 'file_contains', path: outsideRel, needle: '"name"' },
+    { type: 'frontmatter_fields', file: outsideRel, fields: ['name'] },
+  ])
+  for (const i of [0, 1, 2]) {
+    assert.equal(verdictAt(r, i).status, 'FAIL', `criterion ${i} 越界必须 FAIL`)
+    assert.match(verdictAt(r, i).detail, /路径越界/, `criterion ${i} 必须点名路径越界`)
+  }
+})

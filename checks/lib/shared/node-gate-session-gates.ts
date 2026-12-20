@@ -9,7 +9,7 @@ import { epochDateOf, toDateStr } from '../gates/schema-scan-core.ts'
 import { slugInArgs } from '../../../packages/deep-research-pack/src/lib/run/bundle-bind.ts'
 import { askKindOf } from '../../../packages/deep-research-pack/src/lib/events/hitl-fold.ts'
 import { bareBundleSlugOf, briefVersionOf, bundleDirOf, finalPathOf, finalVersionOf, readableVersionOf } from '../../../packages/deep-research-pack/src/lib/run/final-target.ts'
-import { isHitl2Mention } from '../../../packages/deep-research-pack/src/lib/review/review-readiness.ts'
+import { isHitl2DecisionMention, isHitl2Mention } from '../../../packages/deep-research-pack/src/lib/review/review-readiness.ts'
 import { argsObjectOf, toolWritePathsOf, WRITE_TOOLS } from '../../../packages/deep-research-pack/src/lib/events/journal-wire.ts'
 import { isRecord, textOf } from './unknown-readers.ts'
 
@@ -255,7 +255,7 @@ function boundSlugsOf(events: readonly unknown[]): Set<string> {
 /** 批准标签的正向词表（HITL2 选项的肯定式）。 */
 const APPROVAL_LABEL_RE = /定稿|finalize|deliver as[- ]is/i
 /** 否定/继续调研的前缀与整句标记：`不定稿`、`未定稿`、`继续调研`、`do not finalize` 等。 */
-const APPROVAL_NEGATION_PREFIX_RE = /(?:不|未|没|别|勿|暂|先不|继续|重新|再|取消|停止|do not|don't|dont|never|not|without|cancel|stop|hold|pending)/i
+const APPROVAL_NEGATION_PREFIX_RE = /(?:不|未|没|别|勿|暂|先不|继续|重新|再|取消|停止|拒绝|反对|否决|do not|don't|dont|never|not|without|cancel|stop|hold|pending|reject|decline|refuse)/i
 const APPROVAL_CONTINUE_RE = /(?:继续调研|继续研究|再调研|重新调研|暂不|先不|待定|pending|hold off|on hold)/i
 
 /**
@@ -274,7 +274,8 @@ export function approvalLabelOf(label: string): string | null {
   const suffix = text.slice(match.index + match[0].length)
   if (APPROVAL_NEGATION_PREFIX_RE.test(prefix)) return null
   if (APPROVAL_CONTINUE_RE.test(text)) return null
-  if (/\b(?:no|not|never)\b/i.test(suffix)) return null
+  // BUG-873：中文后缀否定（定稿不行/先修改）与英文 reject/decline 也要判非批准。
+  if (/\b(?:no|not|never|reject|decline|refuse)\b|不行|不可以|不可行|拒绝|反对|否决|不同意/i.test(suffix)) return null
   return label
 }
 
@@ -610,7 +611,7 @@ function planCardNote(planCards: number, planCardOver: readonly number[]): strin
  * 且带「代理模拟」标记）。决策由门③ 的事件链判（D51），记录行只要求在场。
  * @param {string} line
  */
-export { isHitl2Mention }
+export { isHitl2DecisionMention, isHitl2Mention }
 
 /**
  * 门③：final/ 版本记账在场 → §Decisions 须含 HITL2 拍板行（从 gateBundle 内联提函数——

@@ -162,13 +162,14 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
         review: reviewInput,
         currentStage: currentStep?.label ?? null,
         findingsPresent: face?.steps.find(s => s.key === 'findings')?.state === 'done',
-        delivered: delivery !== null,
+        delivered: delivery !== null && !finalMissing,
         versions: face?.versions ?? 0,
         lastDecisionKind: null,
         openItems: [],
       }, props.t)
     },
-    [trust, kickoffHold, hitl.pending, pendingAnchor, face, currentStep, delivery, reads, reviewVerdict, scanSettled, scanStarted, props.t],
+    [trust, kickoffHold, hitl.pending, pendingAnchor, face, currentStep, delivery, finalMissing,
+      reads, reviewVerdict, scanSettled, scanStarted, props.t],
   )
 
   const focusPhase: FocusPhase = (() => {
@@ -368,7 +369,7 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
             className={`${css.focusHero}${
               focusPhase === 'hitl1' || focusPhase === 'hitl2' || focusPhase === 'hitl_other' || criticHealing === 'healing'
                 ? ` ${css.focusHeroWarn}`
-                : focusPhase === 'delivered' ? ` ${css.focusHeroSuccess}` : ''
+                : focusPhase === 'delivered' && !finalMissing ? ` ${css.focusHeroSuccess}` : ''
             }`}
             data-testid="research-focus-hero"
             data-focus-phase={focusPhase}
@@ -485,7 +486,7 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
                   <button type="button" disabled={retrying} onClick={retry} data-testid="status-receipt-retry" className={css.retryLink}>{retryLabel}</button>
                 </span>
               )}
-              {delivery !== null && receiptIssue === null && (
+              {delivery !== null && !finalMissing && receiptIssue === null && (
                 <span className={css.delivered} data-testid="status-delivered-badge">
                   <StateDot state="done" size={8} />
                   {' '}

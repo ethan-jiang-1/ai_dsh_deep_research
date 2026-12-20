@@ -299,3 +299,50 @@ test('BUG-573 scanRunsCatalog：损坏、FAIL 或错 slug 的 delivered.json 不
     assert.notEqual(row.status, 'delivered', `BUG-573：${slug} 状态不得伪报 delivered`)
   }
 })
+
+// 负例留证 2026-12-20：BUG-887——Hub 盲选 latestReaderVersion，reader v1 遮住更高审计版 v2。
+test('BUG-887 preferredFinalPathOf：读者版版本低于审计版时选更高的 final/v2', () => {
+  assert.equal(preferredFinalPathOf({
+    rootPath: 'drt_demo', hasFinalMd: true, latestFinalVersion: 2, latestReaderVersion: 1,
+  }), 'drt_demo/final/v2.md')
+  assert.equal(preferredFinalPathOf({
+    rootPath: 'drt_demo', hasFinalMd: true, latestFinalVersion: 2, latestReaderVersion: 2,
+  }), 'drt_demo/final/readable-v2.md', '同版本仍优先读者版（负控）')
+  assert.equal(preferredFinalPathOf({
+    rootPath: 'drt_demo', hasFinalMd: true, latestFinalVersion: null, latestReaderVersion: 1,
+  }), 'drt_demo/final/readable-v1.md', '只有读者版时仍可选')
+})
+
+// 负例留证 2026-12-20：BUG-887——scanRunsCatalog 的 deriveStatus 在 verdict fail/conflict 前抢返
+// delivered，且不核终稿在盘（delivered.json 有效但 final/ 全部已删仍报 delivered）。
+test('BUG-887 scanRunsCatalog：终稿不在盘不得 delivered；fail/conflict 优先于 delivered', async () => {
+  const receipt = (slug: string) => JSON.stringify({
+    version: 1, slug: `drt_${slug}`, acceptedAt: '2026-12-01T00:00:00Z',
+    gate: { status: 'PASS' }, present: { path: `drt_${slug}/final/v1.md`, version: 1 },
+  })
+  const readinessPass = JSON.stringify({
+    version: 2, readiness: 'PASS', conditional: false,
+    counts: { critical: 0, major: 0, minor: 0, unverified: 0, rechecked_urls: 0 },
+  })
+  const source = makeMemoryRunSource({
+    drt_gone: { 'question.md': '# Gone\n\nover', 'delivered.json': receipt('gone') },
+    drt_fail: {
+      'question.md': '# Fail\n\nover', 'delivered.json': receipt('fail'), 'review.md': '# Review\nreadiness: FAIL\n',
+      final: { 'v1.md': '# v1' },
+    },
+    drt_conflict: {
+      'question.md': '# Conflict\n\nover', 'delivered.json': receipt('conflict'),
+      'review.md': '# Review\nreadiness: FAIL\n',
+      review: { 'readiness.json': readinessPass },
+      final: { 'v1.md': '# v1' },
+    },
+  })
+  const { runs } = await scanRunsCatalog(source)
+  const bySlug = (slug: string) => runs.find(r => r.slug === slug)
+  assert.notEqual(bySlug('gone')?.status, 'delivered', 'final 已删盘的合法回执不得报 delivered')
+  assert.equal(bySlug('gone')?.status, 'in_progress')
+  assert.equal(bySlug('fail')?.reviewVerdict, 'fail')
+  assert.equal(bySlug('fail')?.status, 'reviewed_fail', 'verdict fail 必须先于 delivered')
+  assert.equal(bySlug('conflict')?.reviewVerdict, 'conflict')
+  assert.equal(bySlug('conflict')?.status, 'reviewed_conflict', 'verdict conflict 必须先于 delivered')
+})

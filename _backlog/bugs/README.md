@@ -9,7 +9,27 @@
 > 方法 = [`../methods/bug-to-fix.md`](../methods/bug-to-fix.md)——先判表面/边界，再按状态翻转收证据（DSH 插件 = 多边界组合，低边界绿不算修好）。
 > 早期修复程序冷归档索引：`_backlog/_archived/settled_issues/2026-11-21-bug-stack-repair-program.md` · `_backlog/_archived/settled_issues/2026-11-22-observation-truthfulness-program.md` · `_backlog/_archived/settled_issues/2026-11-22-observation-artifact-truth-program.md` · `_backlog/_archived/settled_issues/2026-11-23-observation-residuals-program.md` · `_backlog/_archived/settled_issues/2026-11-23-observation-substance-program.md`。
 
+## 来源分类
+
+每张卡的 frontmatter `source` 是来源的机器可读正本；`## 抓法` 写具体怎么抓到。每张卡只记一个主要来源，同一缺陷如由多个手段复现，在「抓法」里补充。
+
+| `source` | 来源 | 定义 |
+|---|---|---|
+| runtime | 运行态报障 | 用户或运行中的页面/服务直接报告、或在真实使用状态中暴露 |
+| e2e | 端到端测试 | 隔离 harness + 真实浏览器/探针/CDP，在真实页面状态上操作并观察 |
+| contract | 合同定向探索 | 先读合同/源码，再针对边界输入直接调用引擎、工具或 route resource 的临时脚本 |
+| audit | 验收/流程审计 | 对照已归档卡的验收标准、现行文档和生成物，发现声明与实现不一致 |
+| toolchain | 工具链自测 | 对 harness、build-dist、打包等开发工具做隔离自测 |
+| gate | 既有门禁 | 被现有 `pnpm test`/`verify`/`gate-negative`/probe 当场拦住 |
+
+2026-12-20 第一轮 classics 探索批（BUG-856–BUG-888，33 张，建卡原貌）：contract 19 · audit 9 · toolchain 5 · runtime / e2e / gate 0。
+
 ## 活跃列表
+
+（2026-12-20 第一轮 classics 探索批：BUG-856–BUG-888 共 33 张〔P0×11 + P1×22〕；来源 contract 19 / audit 9 / toolchain 5。已修入库 33 张：856–888；余 0 张活跃，用户 2026-12-20 直派全面修复。）
+
+| 编号 | 严重级 | 来源 | 标题 | 状态 |
+|---|---|---|---|---|
 
 （2026-12-16 DSH 0.3.0 升级探索批：`BUG-813/814/822–824/827–829/832–833/847–848/850–855` 共 18 张〔P0×1 + P1×14 + P2×3〕**全部修复归档**。）
 
@@ -22,6 +42,39 @@
 
 ## 最近归档
 
+- 2026-12-20：[BUG-888](../_archived/fixed_bugs/BUG-888-method-watcher-clean-end-loop-and-stream-store-subscriber-leak.md)（P1 — clean-end 退避/上限、stream-store 错误路径 cleanup）
+- 2026-12-20：[BUG-887](../_archived/fixed_bugs/BUG-887-inbox-hub-sidebar-status-drift-on-version-and-workspace.md)（P1 — brief 版本排序/收件台过滤、sidebar cwd+slug、Hub 版本状态、悬空回执与 finalMissing）
+- 2026-12-20：[BUG-886](../_archived/fixed_bugs/BUG-886-final-html-view-unreachable-in-studio-and-policy-split.md)（P1 — Studio HTML 分支、发现/policy 同源、按版本选 HTML/watch）
+- 2026-12-20：[BUG-885](../_archived/fixed_bugs/BUG-885-final-tab-hitl-notice-never-wired-and-header-pill-misses-cwd.md)（P1 — final tab 注入 follow、HeaderPill 折事件传 cwd）
+- 2026-12-20：[BUG-884](../_archived/fixed_bugs/BUG-884-nonhuman-user-message-and-tool-outcome-unknown-clear-hitl.md)（P1 — 真人 source、unknown pending、失败 write 回滚、dot isLiveRunning）
+- 2026-12-20：[BUG-883](../_archived/fixed_bugs/BUG-883-session-log-fallback-drops-title-and-sanitize-patch-dead-check.md)（P1 — hasTitle 后置、encodeSegment、zstd 逐帧容错、sanitizePatch 空对象）
+- 2026-12-20：[BUG-882](../_archived/fixed_bugs/BUG-882-doctor-misjudges-credentials-and-content-root-points-at-src.md)（P1 — 凭据版本/权限/env 链、settings stripBom、源码态 PACK_ROOT）
+- 2026-12-20：[BUG-881](../_archived/fixed_bugs/BUG-881-startup-boot-orphans-sessions-and-cold-reconcile-leaks-agents.md)（P1 — workspaceId、inject wait、冷对账 no-resume/cache/summaryKeys、preset 清 team/mode）
+- 2026-12-20：[BUG-880](../_archived/fixed_bugs/BUG-880-method-library-remove-corrupts-neighbor-entry-and-cf-blocks-default.md)（P1 — 边界 parseMethodHeading 同源、Cf 默认清除、survivor verify）
+- 2026-12-20：[BUG-879](../_archived/fixed_bugs/BUG-879-windows-paths-break-guard-owner-and-final-path.md)（P1 — 先转 / 再 expand、盘符根物理解析、finalPathOfWithin Windows 绝对路径）
+- 2026-12-20：[BUG-878](../_archived/fixed_bugs/BUG-878-research-wave-recursive-workflow-and-failure-streak-brick.md)（P1 — workflow 深度≥2 拒递归；熔断后回话工具可回报）
+- 2026-12-20：[BUG-877](../_archived/fixed_bugs/BUG-877-hitl-answer-ignores-readiness-json-and-pairing-rename-bypass.md)（P1 — hitl-answer readinessOfBundle、pairing R/C、schema-scan --workspace）
+- 2026-12-20：[BUG-876](../_archived/fixed_bugs/BUG-876-verdict-audit-cross-run-replay-and-citation-strip-gaps.md)（P1 — 引用剥离中英全角、selected preset、Lead 写绑 slug 归属）
+- 2026-12-20：[BUG-875](../_archived/fixed_bugs/BUG-875-protocol-evidence-threshold-deviation-filter-is-dead-code.md)（P1 — checkEvidenceThreshold 解析结构化 gates deviation 对象）
+- 2026-12-20：[BUG-874](../_archived/fixed_bugs/BUG-874-question-type-detection-misclassifies-quick-factual.md)（P1 — runType 只认中英文字段/节，去全文子串兜底）
+- 2026-12-20：[BUG-873](../_archived/fixed_bugs/BUG-873-delivery-gate-escalation-and-negative-hitl2-bypass.md)（P1 — HITL2 否定句、escalation 只认 Decisions、all 整值、approvalLabelOf 否定词表）
+- 2026-12-20：[BUG-872](../_archived/fixed_bugs/BUG-872-readiness-pass-accepts-nonzero-critical-and-unverified-counts.md)（P1 — PASS ⇒ critical/unverified 必须为 0（present/deliveryGate 同源））
+- 2026-12-20：[BUG-871](../_archived/fixed_bugs/BUG-871-runtime-clean-symlink-escape-and-run-driver-kills-unowned-pid.md)（P1 — runtime-clean realpath+活锁、hitl-provenance safeWriteFile、run-driver 归属 PID）
+- 2026-12-20：[BUG-870](../_archived/fixed_bugs/BUG-870-llm-socket-isolation-drops-redirect-and-skips-tools-endpoints.md)（P1 — redirect 透传、/v1/tools 隔离、代理 dispatcher、定时器清理）
+- 2026-12-20：[BUG-869](../_archived/fixed_bugs/BUG-869-fetch-fallback-ipv6-and-url-boundary-bypasses.md)（P1 — IPv6 保留/6to4/Teredo、双尾点、userinfo、HTML soft_blocked）
+- 2026-12-20：[BUG-868](../_archived/fixed_bugs/BUG-868-secret-scan-path-hygiene-skip-html-brief-and-uppercase.md)（P1 — secret-scan/path-hygiene/schema-scan 补 final HTML、JSON、.MD 扫描面）
+- 2026-12-20：[BUG-867](../_archived/fixed_bugs/BUG-867-provenance-local-file-traversal-and-acceptance-gate-escape.md)（P1 — provenance/reader-gate/acceptance-check 的 bundle 路径 containment）
+- 2026-12-20：[BUG-856](../_archived/fixed_bugs/BUG-856-workflow-vm-escape-bypasses-all-write-guards.md)（P0 — guards workflow 固定配方 allowlist，任意 script 在工具体前被拒）
+- 2026-12-20：[BUG-866](../_archived/fixed_bugs/BUG-866-run-driver-rebuild-wipes-user-profile-patch.md)（P0 — rebuild 不再 rmSync profile，走 DSH_RUN_REBUILD 备份重建、restore 先 mkdir 且失败保备份）
+- 2026-12-20：[BUG-865](../_archived/fixed_bugs/BUG-865-vendor-pin-gate-drops-plus-prefix-and-write-boundary-skips-old-path.md)（P0 — submodule pin 走 --cached index 且拒 +/-/U、write-boundary 覆盖 oldPath）
+- 2026-12-20：[BUG-864](../_archived/fixed_bugs/BUG-864-delivered-receipt-null-sha-and-placeholder-path-bypass.md)（P0 — receipt sha256 必填比对、placeholder 只认模板形状）
+- 2026-12-20：[BUG-863](../_archived/fixed_bugs/BUG-863-evidence-audit-spill-self-attestation-and-path-traversal.md)（P0 — spill 路径限真 locator、final 引用 containment+realpath+isFile、slug 窗 token 边界）
+- 2026-12-20：[BUG-862](../_archived/fixed_bugs/BUG-862-protocol-gates-self-waiver-disables-review-and-claim-gates.md)（P0 — quick 豁免改由 question runKind 证，protocol-audit CLI 对 {} 返回结构红）
+- 2026-12-20：[BUG-860](../_archived/fixed_bugs/BUG-860-host-plane-tool-present-leaks-to-non-lead-presets.md)（P0 — 移除 host 根 bundle 的 tool-present insert，只在 lead preset 声明）
+- 2026-12-20：[BUG-861](../_archived/fixed_bugs/BUG-861-run-anchor-never-registers-in-real-cordis-boot.md)（P0 — ctx.inject 等 systemPrompt、run-anchor 消费 reopenedAt）
+- 2026-12-20：[BUG-857](../_archived/fixed_bugs/BUG-857-critic-identity-escalation-via-loaded-skills-and-teammate-name.md)（P0 — critic 身份只认 preset，删 loadedSkills/teamMemberName 提权路径）
+- 2026-12-20：[BUG-858](../_archived/fixed_bugs/BUG-858-present-guard-cwd-split-bypasses-delivery-prereqs.md)（P0 — present 前置守卫按会话 cwd 解析并用 workspaceRoot 判 bundle 归属）
+- 2026-12-20：[BUG-859](../_archived/fixed_bugs/BUG-859-ancestor-drt-path-breaks-artifact-owner-guard.md)（P0 — bundle 相对路径取最末 `drt_` 段，祖先 drt_* 不再夺权）
 - 2026-12-16：[BUG-822](../_archived/fixed_bugs/BUG-822-coach-watch-clean-end-deaf-coach-never-resubscribes.md)（P1 — `watchCoach` clean end 复位句柄与在途操作并给出失败回执）
 - 2026-12-16：[BUG-823](../_archived/fixed_bugs/BUG-823-mutation-watcher-clean-end-no-resubscribe-same-session.md)（P2 — `watchMethodLibraryMutations` clean end 在同会话在屏下自动去抖重订）
 - 2026-12-16：[BUG-824](../_archived/fixed_bugs/BUG-824-sidebar-shell-panel-trailing-row-dom-contract-drift.md)（P2 — `ResearchSidebarShell` 面板行补齐 `aria-describedby` 与 `.panelTrailing` DOM/CSS）
@@ -87,7 +140,7 @@
 
 ## 缺陷通道（卡怎么走到已修）
 
-1. **建卡（排查中）**：先写症状，再写 `## 分诊与授权`（严重级 + 表面/边界 + DSH 不变量 + 触及面 + 授权），然后写复现、根因**假设**、牵出的失败类。边界 = 能看见该症状的最低真实面（② 行为 / ③ 注册 / ④ 真挂载 / L1 / L2 / 浏览器 / snapshot B/C / L4-lite / 真 run；表 = [方法](../methods/bug-to-fix.md)）；低边界的绿不算修好。根因是假设，直到证据确认（session bundle、git 历史、对照实验、真实入口）；被证伪的假设连撤回记录一起留在卡上——撤回是证据，不是噪声。
+1. **建卡（排查中）**：frontmatter 必须写 `source`（来源分类六值闭集，见上），并写 `## 抓法` 记怎么抓到；然后写症状、`## 分诊与授权`（严重级 + 表面/边界 + DSH 不变量 + 触及面 + 授权），再写复现、根因**假设**、牵出的失败类。边界 = 能看见该症状的最低真实面（② 行为 / ③ 注册 / ④ 真挂载 / L1 / L2 / 浏览器 / snapshot B/C / L4-lite / 真 run；表 = [方法](../methods/bug-to-fix.md)）；低边界的绿不算修好。根因是假设，直到证据确认（session bundle、git 历史、对照实验、真实入口）；被证伪的假设连撤回记录一起留在卡上——撤回是证据，不是噪声。
 2. **修复就绪**：复现状态 + 根因证据 + 类决策（同机制第 N 次 / 类修或实例修 + why）+ 修法 + `## 修复判据` 写就 + 分诊授权。该翻转是入口票（正本 = [入口](../README.md)）**也是修复授权**（用户裁定 2026-10-12）：P1/P2 修理型修复凭卡自授权落地，当轮交付记录即落地凭证；P0 缺陷，或修复触及入口链、门禁与验收合同、文档合同、pack 公共行为或已记录决定（D 号）的，不自授权——卡转 `等人拍板`，修复按用户指示或随 issue RFC 落地。`## 修复判据` 可写明验证搭车的工作（复跑、他卡落地）——搭车依赖写进该段，不用即兴散文。
 3. **修复落地**：红证（同边界、exit≠0、红因正确）→ 绿证（同一命令 exit 0）→ 守卫（同边界；纯函数守卫不守 L1/L2），修复已进树；`## 修复判据`、验收证据与审查尚未过——这是 bug 的审查/证据位，不新增 `待审`。卡内 `## 修复落地` 必须有一个 `json fix-evidence` 块（`changes` + `red{command,exit,output?}` + `green{command,exit}` + `guard{path|notMechanizable,trigger}`；`exit` 是 oracle；红证不可重放时 `changes` 须含测试/门禁资产；guard 缺 = 红）；旧卡（opened < 2026-11-15）无块时 grandfather。翻 `修复落地` 即由 `backlog-liveness` 检查；归档时 `changes` 与代码/测试变更同暂存集（`staged-change-pairing`；决定理由 = [红绿证据 Note](../../notes/archived/process/2026-11-14-bug-fix-red-green-evidence.md) 的历史注记 + `_backlog/_archived/settled_issues/2026-11-14-verification-oracle.md`）。
 4. **已修**：修复判据满足、证据已记录、审查或跳过已记，且四分离对账（能加载 / 有行为证据 / 能安装 / 已获批准各归其面）——状态行追加结论，`git mv` 进 fixed 池，同次变更。修复后回归 = 引用旧卡的新卡，不重开已修卡。
@@ -114,13 +167,14 @@ frontmatter `status` 是当前阶段的唯一家；状态行 `状态：` 记号�
 
 ## frontmatter
 
-文件以 `---` 开头，字段按下面顺序，`status` 在首位：
+文件以 `---` 开头，字段按下面顺序，`status` 在首位、`source` 在 `opened` 之后：
 
 ```yaml
 ---
 status: 排查中
 severity: P1
 opened: YYYY-MM-DD
+source: contract
 ---
 ```
 
@@ -129,6 +183,7 @@ opened: YYYY-MM-DD
 | `status` | `排查中`（根因待证）· `修复就绪`（入口票 + P1/P2 授权）· `修复落地`（修复进树，判据/证据/审查未过）· `等人拍板`（下一步是用户选择） |
 | `severity` | `P0`（阻断）/ `P1`（重要）/ `P2`（次要）——分诊标签**也是通道边界**：P0 永不自授权 |
 | `opened` | 发现日 `YYYY-MM-DD`，与正文一致 |
+| `source` | 来源：`runtime` / `e2e` / `contract` / `audit` / `toolchain` / `gate`（定义见 [`## 来源分类`](#来源分类)）——与 `## 抓法` 配套，只记一个主要来源 |
 
 离开本目录只改 `status`：修好 → `已修`（fixed 池）；查清未修 → `待修`（suspended 池）。`severity` 与 `opened` 不动；正文长说明不复制进 frontmatter。`修复就绪/修复落地` 的 `## 修复判据` 必须非空（`pnpm verify` 检查）；初始 frontmatter 模板 = 本页 `## 卡片模板`。
 
@@ -139,11 +194,15 @@ opened: YYYY-MM-DD
 status: 排查中
 severity: P1
 opened: YYYY-MM-DD
+source: contract
 ---
 
 # BUG-<NNN>：<一句话标题>
 
 > 严重级别：<P0｜P1｜P2>｜发现：YYYY-MM-DD｜状态：排查中
+
+## 抓法
+怎么抓到的（命令 / 脚本 / 读法 / 触发状态）；对应 frontmatter `source` 的来源分类。
 
 ## 症状
 观察到什么错误行为（现场、报错、复现路径）。

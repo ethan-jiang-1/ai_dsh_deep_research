@@ -20,6 +20,7 @@ import {
   MAX_ROUNDS,
   normalizeVerbatim,
   parseClaims,
+  parseSessionFacts,
   parseVerdicts,
   sha256Text,
   stripCitations,
@@ -638,4 +639,32 @@ test('覆盖强制：schema 在场即现行契约，created 回拨无效；quick
   assert.equal(requiresClaimCoverage({ legacy: false, schemaPresent: false, type: 'other', epoch: '2026-12-01' }), true)
   assert.equal(requiresClaimCoverage({ legacy: false, schemaPresent: true, type: 'quick_factual', epoch: '2026-12-01' }), false)
   assert.equal(requiresClaimCoverage({ legacy: true, schemaPresent: true, type: 'other', epoch: null }), false)
+})
+
+// 负例留证 2026-12-20：BUG-876——stripCitations 只认 ASCII `[来源:]`（全角 `[来源：]` / 英文
+// `[Source:]` 残留→合法终稿 claim 误红）；parseSessionFacts 不读 agent-preset/selected（preset null）；
+// 会话归属只验 parentSession 非空 → 跨 run 的旧 Critic 会话可被重放作本 run 的裁决。
+test('BUG-876：stripCitations 中英全角引用同剥 + parseSessionFacts 读 selected/preset 与写绑 slug', () => {
+  assert.equal(stripCitations('AI grew 20% [来源：evidence/e1.md] in 2025'), 'AI grew 20% in 2025')
+  assert.equal(stripCitations('AI grew 20% [Source: evidence/e1.md] in 2025'), 'AI grew 20% in 2025')
+  const text = [
+    JSON.stringify({ type: 'session', version: 4, id: 'c1', cwd: '/w', parentSession: 'lead-1', delegationDepth: 1 }),
+    JSON.stringify({ type: 'agent-preset/selected', seq: 0, data: { agentPreset: 'critic' } }),
+    JSON.stringify({ type: 'tool/call', data: { name: 'write', arguments: JSON.stringify({ file_path: '/w/drt_demo/run.md', content: 'x' }) } }),
+  ].join('\n')
+  const facts = parseSessionFacts(text)
+  assert.equal(facts.preset, 'critic', 'durable header 缺 agentPreset 时读 selected 事件')
+  assert.deepEqual(facts.boundSlugs, ['demo'], 'write 路径里的 bundle slug 必须可读作写绑归属')
+})
+
+test('BUG-876：critic 的 parentSession 必须是本 bundle 的 Lead（写绑 slug），跨 run 重放红', () => {
+  const raw = rawOf([ITEM])
+  const child = { preset: 'critic', depth: 1, parentSession: 'lead-1', assistantTexts: [raw], toolNames: ['read'] }
+  const parent = { preset: 'lead', depth: 0, parentSession: null, assistantTexts: [], toolNames: ['write'], boundSlugs: ['demo'] }
+  const ok = auditClaimVerdicts({ ...fixture({ sessions: { s1: child } }), bundleSlug: 'demo', parentSessions: { 'lead-1': parent } })
+  assert.ok(!codes(ok).includes('session-owner'), JSON.stringify(ok.problems))
+  const replay = auditClaimVerdicts({ ...fixture({ sessions: { s1: child } }), bundleSlug: 'demo', parentSessions: { 'lead-1': { ...parent, boundSlugs: ['old-run'] } } })
+  assert.ok(codes(replay).includes('session-owner'), '旧 run 的 Lead 没写过本 bundle → 必须拒')
+  const missing = auditClaimVerdicts({ ...fixture({ sessions: { s1: child } }), bundleSlug: 'demo' })
+  assert.ok(codes(missing).includes('session-owner'), 'parent 会话事实缺席不得默认通过')
 })

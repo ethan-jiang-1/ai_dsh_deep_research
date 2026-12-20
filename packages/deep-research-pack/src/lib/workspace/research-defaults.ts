@@ -369,19 +369,26 @@ export function sanitizePatch(patch: unknown): { patch: DefaultsPatch; problems:
   }
   let output: OutputDefaults | undefined
   if (patch.output !== undefined) {
+    const before = problems.length
     const normalized = normalizeOutput(patch.output, problems, problems)
     if (normalized !== undefined) {
       if (normalized.shape === undefined && normalized.audience === undefined) problems.push(problem('output', 'empty', 'output needs shape or audience'))
       else output = normalized
+    } else if (problems.length === before) {
+      // BUG-883：normalizeOutput({}) 返回 undefined，旧 `if (normalized !== undefined)` 让下方 empty 校验成死代码。
+      problems.push(problem('output', 'empty', 'output needs shape or audience'))
     }
   }
   let source: SourceDefaults | undefined
   if (patch.source !== undefined) {
+    const before = problems.length
     const normalized = normalizeSource(patch.source, problems, problems)
     if (normalized !== undefined) {
       if (normalized.families === undefined && normalized.authority === undefined && normalized.recency === undefined) {
         problems.push(problem('source', 'empty', 'source needs families, authority or recency'))
       } else source = normalized
+    } else if (problems.length === before) {
+      problems.push(problem('source', 'empty', 'source needs families, authority or recency'))
     }
   }
   return {

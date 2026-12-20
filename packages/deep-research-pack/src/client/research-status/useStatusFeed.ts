@@ -358,11 +358,17 @@ export function useStatusFeed(props: ResearchStatusTabProps): StatusFeed {
         // 回执的「声称」必须用盘上在场事实核对（BUG-424）：声明了 final/vN 而该版本不在场，
         // 不得宣布已交付——回执只能自证「曾这样写」，不能自证「文件还在」。
         // 仅在 final/ 目录可读（finalState === 'ok'）时判定悬空（BUG-475）：读失败不得折成空列表误报。
+        const receiptDeliveryAtScan = receiptArt.state === 'ok' ? deliveryFromReceipt(receiptArt.value, boundSlug) : null
         const declaredVersion = receiptArt.state === 'ok' ? receiptDeclaredVersionOf(receiptArt.value) : null
-        const danglingReceipt = finalState === 'ok' && declaredVersion !== null && !finalFileNames.includes(`v${declaredVersion}.md`)
-        const nextReceiptDelivery = receiptArt.state === 'ok' && !danglingReceipt
-          ? deliveryFromReceipt(receiptArt.value, boundSlug)
-          : null
+        // BUG-887：仅路径回执（present.path 但无 version）也要从路径推出版本；final/ 目录整个缺失同样
+        // 是悬空（只有 final/ 可读失败 unreadable 才是 unknown，不误报——BUG-475 仍守）。
+        const declaredFinalName = receiptDeliveryAtScan?.path.split('/').at(-1)
+          ?? (declaredVersion === null ? null : `v${declaredVersion}.md`)
+        const danglingReceipt = receiptArt.state === 'ok'
+          && declaredFinalName !== null
+          && (finalState === 'ok' || finalState === 'absent')
+          && !finalFileNames.includes(declaredFinalName)
+        const nextReceiptDelivery = receiptArt.state === 'ok' && !danglingReceipt ? receiptDeliveryAtScan : null
         const versions = latestRunVersion(finalFileNames)
         const planText = planArt.state === 'ok' ? planArt.text : null
         const planSnapshotNames = planDir !== null && planDir.ok

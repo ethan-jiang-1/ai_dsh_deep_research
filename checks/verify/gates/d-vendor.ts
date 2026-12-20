@@ -7,6 +7,7 @@ import { readFileSync, readdirSync, existsSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { ROOT, fail, isGateActive, note, allFiles, gitOnce, gitSpawn, trackedFiles, matchSimpleGlob } from '../context.ts'
 import { isPinAgreementExcluded } from '../../lib/harness/gates-cases.ts'
+import { submodulePinnedCommitOf } from '../../lib/harness/write-boundary.ts'
 import { fieldOf, isRecord } from '../../lib/shared/unknown-readers.ts'
 
 /** spawnSync 的 stdout 在 spawn 失败时为 null（TS 声明不含该形态）：按可空面收口为文本。 */
@@ -25,10 +26,9 @@ export function runD() {
     if (!/url = https:\/\/github\.com\/deepseek-ai\/deepseek-harness\.git/.test(gm))
         fail(gate, '.gitmodules URL 非 deepseek-harness 正源')
   }
-    const r = gitOnce(['submodule', 'status', 'vendor/dsh'], 'worktree')
-  const m = r.stdout ? /^[-+ ]?([0-9a-f]{40})/.exec(r.stdout.trim()) : null
-  const pinned = m?.[1]
-  if (pinned === undefined) fail(gate, 'submodule status 不可读——检查 git submodule init/update')
+    const r = gitOnce(['submodule', 'status', '--cached', 'vendor/dsh'], 'worktree')
+  const pinned = submodulePinnedCommitOf(r.stdout)
+  if (pinned === null) fail(gate, 'submodule status 不可读（或 index 与 worktree/提交不一致）——检查 git submodule init/update 与 index gitlink')
   else if (pinned !== PIN) fail(gate, `vendor/dsh 钉在 ${pinned.slice(0, 8)}——应为 ${PIN.slice(0, 8)}（dsh-v0.3.0-rc.4）`)
 }
 
@@ -55,13 +55,12 @@ export function runD() {
   // 防空语料：0 个 hex、或 0 个 tag 被检查 → 红。
   if (isGateActive('pin-agreement')) {
     const gate = 'pin-agreement'
-  const sub = gitOnce(['submodule', 'status', 'vendor/dsh'], 'worktree')
-  const m = /^[\s+U-]*([0-9a-f]{40})/.exec(outTextOf(sub.stdout))
+  const sub = gitOnce(['submodule', 'status', '--cached', 'vendor/dsh'], 'worktree')
   const tagR = gitSpawn(['-C', join(ROOT, 'vendor', 'dsh'), 'describe', '--tags', '--exact-match'], 'worktree')
   const TAG = outTextOf(tagR.stdout).trim()
-  const pinCommit = m?.[1]
-  if (pinCommit === undefined || !TAG) {
-      fail(gate, `读不到 submodule 钉身份（commit=${pinCommit === undefined ? '?' : pinCommit.slice(0, 8)} tag=${TAG || '?'}）——fail-loud`)
+  const pinCommit = submodulePinnedCommitOf(sub.stdout)
+  if (pinCommit === null || !TAG) {
+      fail(gate, `读不到 submodule 钉身份（commit=${pinCommit === null ? '?' : pinCommit.slice(0, 8)} tag=${TAG || '?'}）——fail-loud`)
   } else {
       const PIN = pinCommit
     // 枚举四件套收口（形态正本 = trackedFiles 助手头注——quotepath=false 的实证即 _dist/安装手册.md

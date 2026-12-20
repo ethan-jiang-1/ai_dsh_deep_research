@@ -249,7 +249,7 @@ export function evaluateBundle(input: EvaluateBundleInput): ProtocolFinding[] {
   const libraryEntry = Object.prototype.hasOwnProperty.call(input, 'methodLibraryEntry') ? methodLibraryEntry : null
   if (legacy) return [warn('legacy-not-applicable', '契约日前 / 旧 bundle：不判 Protocol')]
   if (protocol === null) return [red('no-protocol', '契约日后缺 protocol.json')]
-  const shape = validateProtocol(protocol)
+  const shape = validateProtocol(protocol, runKind)
   if (shape.some(item => item.level === 'red')) return shape
   return [
     ...shape,
@@ -260,10 +260,19 @@ export function evaluateBundle(input: EvaluateBundleInput): ProtocolFinding[] {
     ...checkOutputLength(protocol, finalText, runKind),
     ...checkMethodLibrary(protocol, libraryEntry),
     ...checkStrategy(protocol, planText, topicsText),
-    ...checkProtocolStatus(protocol, questionText),
+    ...checkProtocolStatus(protocol, questionText, runKind),
     ...checkPlanRef(protocol, planText),
     ...checkAudit(protocol, auditText, hasSnapshot, snapshot, snapshots),
   ]
+}
+
+/** BUG-862：协议是否声明按方法库条目解析；对未通过 schema 的 protocol（如 `{}`）安全返回 false，
+ *  供 protocol-audit CLI 在 validateProtocol 之前用，避免直接解引用 protocol.method.kind 抛 TypeError。 */
+export function declaresLibraryMethodOf(protocol: unknown): boolean {
+  if (!isRecord(protocol)) return false
+  const method = protocol.method
+  if (!isRecord(method)) return false
+  return method.kind === 'library' || (method.library_name !== null && method.library_name !== undefined)
 }
 
 function checkEffortContract(protocol: ProtocolDoc, planText: string, topicsText: string): ProtocolFinding[] {
@@ -443,9 +452,10 @@ function checkStrategy(protocol: ProtocolDoc, planText: string, topicsText: stri
   return out
 }
 
-function checkProtocolStatus(protocol: ProtocolDoc, questionText: string): ProtocolFinding[] {
+function checkProtocolStatus(protocol: ProtocolDoc, questionText: string, runKind = ''): ProtocolFinding[] {
   const out: ProtocolFinding[] = []
-  const quick = protocol.gates.hitl1 === 'none'
+  // BUG-862：quick 豁免同样以 question 的 runKind 为准，不以 protocol.gates 的自述为准。
+  const quick = protocol.gates.hitl1 === 'none' && runKind === 'quick_factual'
   if (protocol.status !== 'approved') {
     out.push(red('protocol-status', `status 必须是 approved（当前 ${protocol.status}）`))
     return out
@@ -639,10 +649,23 @@ export function checkEvidenceThreshold(
   if (thresholdRank === undefined) return []
   if (!Array.isArray(criticalEvidence)) return [warn('evidence-threshold-unscoped', 'critical 范围未知（claims 不可读或未提供）——未按关键证据逐卡比 quality；失败由 claims 判据承担')]
   // deviations 只接受精确路径/词干（BUG-806：旧 `[e10].includes(e1)` 会把 e10 的豁免扩散到 e1）。
-  const deviationTexts = (Array.isArray(protocol.deviations) ? protocol.deviations : [])
-    .filter((d): d is string => typeof d === 'string')
-    .map(d => d.trim())
-    .filter(d => d !== '')
+  // BUG-875：validateDeviations 只允许结构化对象（字符串直接 deviation-shape 红）——旧 filter
+  // 只看 typeof d === 'string' 是死代码。对象 deviations 的 evidence 路径从 from/to/why 提取；
+  // 只有 dimension 属 gates / gates.evidence_threshold 的偏差才允许豁免阈值门（别让 effort 偏差抢权）。
+  const deviationTexts: string[] = []
+  if (Array.isArray(protocol.deviations)) {
+    for (const d of protocol.deviations as readonly unknown[]) {
+      if (typeof d === 'string') { deviationTexts.push(d.trim()); continue }
+      if (!isRecord(d)) continue
+      const dimension = typeof d.dimension === 'string' ? d.dimension : ''
+      if (!/^gates(?:\.evidence_threshold)?$/.test(dimension)) continue
+      for (const key of ['from', 'to', 'why'] as const) {
+        const value = d[key]
+        if (typeof value === 'string') deviationTexts.push(value.trim())
+      }
+    }
+  }
+  deviationTexts.splice(0, deviationTexts.length, ...deviationTexts.filter(text => text !== ''))
   const isTokenBoundary = (char: string | undefined): boolean =>
     char === undefined || /\s/u.test(char) || '，,；（(、；）)、/'.includes(char)
   const hasToken = (token: string): boolean => deviationTexts.some((text) => {

@@ -3,13 +3,14 @@
 // 把 cutoff 比较改成 <= → “恰在 cutoff 当天”用例红；把 cache 的 rootSymlink 检查删掉 → “cache 根自身为 symlink”用例红；还原后绿。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { lstatSync, mkdtempSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
+import { lstatSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
   auditRuntimeLayout,
   classifyHomeDebris,
   classifyRuntimePath,
+  homeCandidateHasLiveLock,
   isUntitledEmptyProjcache,
   planHomeCleanup,
   planRuntimeCleanup,
@@ -367,4 +368,19 @@ test('isUntitledEmptyProjcache & pruneOrphanSessionIds & auditRuntimeLayout：�
     orphanSessionIdsCount: 2,
   })
   assert.deepEqual(issues.map(i => i.kind), ['repo-root-session-group', 'untitled-empty-session', 'orphan-session-ids'])
+})
+
+// 负例留证 2026-12-20：BUG-871——runtime-clean 的 `insideRuntime` 只用词法 relative：runtime/harness-home
+// 是指向外部的 symlink 时子项（非 symlink）被 rmSync 递归跨出 runtime 删盘；collectHomeDebris 也从不填
+// hasActiveLock（planHomeCleanup 的 active-lock 支路成死代码）→ --prune-home --yes 能删活会话。
+test('BUG-871 runtime-clean：hasActiveLock 由活锁路径映射；insideRuntime 用 realpath 双边界', () => {
+  const lock = '/repo/runtime/harness-home/sessions/--x--/s1/session.lock'
+  assert.equal(homeCandidateHasLiveLock('harness-home/sessions/--x--', [lock]), true, '祖先会话组含活锁必须保')
+  assert.equal(homeCandidateHasLiveLock('harness-home/sessions/--x--/s1', [lock]), true, '会话目录本身含活锁必须保')
+  assert.equal(homeCandidateHasLiveLock('harness-home/sessions/--y--', [lock]), false)
+  const src = readFileSync(join(process.cwd(), 'tools/clean/runtime-clean.ts'), 'utf8')
+  assert.match(src, /rootReal = realpathSync\(RUNTIME\)/, 'insideRuntime 必须 realpath RUNTIME')
+  assert.match(src, /targetReal = realpathSync\(path\)/, 'insideRuntime 必须 realpath 目标（拦 symlink 外逃）')
+  assert.match(src, /scanLiveSessionLocks\(HARNESS_HOME/, 'collectHomeDebris 必须用活锁扫描填充 hasActiveLock')
+  assert.match(src, /hasActiveLock/, 'HomeCandidate 必须带 hasActiveLock')
 })

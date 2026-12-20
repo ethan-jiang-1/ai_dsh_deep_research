@@ -91,3 +91,25 @@ test('EXP-064 secret-scan：覆盖 sk-proj/sk-ant 带连字符密钥，且 evide
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+// 负例留证 2026-12-20：BUG-868——修复前 collectSecretScanFiles 对 final/ 只收 endsWith('.md')：
+// final/report.html、final/brief.json、final/NOTES.MD 都是 0 个文件、scan 全干净；修复后递归纳入。
+test('BUG-868 secret-scan：final/ 的 html / brief.json / 大写 .MD 全部进交付物扫描面', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'secret-scan-868-'))
+  try {
+    mkdirSync(join(dir, 'final'), { recursive: true })
+    const KEY = 'AKIA' + 'IOSFODNN7EXAMPLE'
+    writeFileSync(join(dir, 'final', 'report.html'), `<h1>${KEY}</h1>\n`)
+    writeFileSync(join(dir, 'final', 'brief-expanded.json'), JSON.stringify({ leak: KEY }) + '\n')
+    writeFileSync(join(dir, 'final', 'NOTES.MD'), `notes ${KEY}\n`)
+    const files = collectSecretScanFiles(dir, { all: false })
+    assert.deepEqual(files.sort(), ['final/NOTES.MD', 'final/brief-expanded.json', 'final/report.html'])
+    const r = evaluateSecretScan(dir, { all: false, allowLegacy: false })
+    assert.equal(r.exitCode, 1, '三份正式交付物里的凭据都必须被扫到')
+    assert.equal(r.fileCount, 3)
+    assert.equal(r.findings.length, 3, '三文件各一处 AKIA 命中')
+    assert.equal(r.lines.join('\n').includes(KEY), false)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

@@ -139,7 +139,7 @@
       "class": "check-gate",
       "cost": "fast-inproc",
       "uniqueClaim": "write-boundary.test.ts — 原生 Git pre-commit 写边界守卫单测（无 .claude/ 依赖，先红后绿）。",
-      "oracleType": "self-referential",
+      "oracleType": "canonical",
       "sunset": "随门禁/台账合同退役"
     },
     {

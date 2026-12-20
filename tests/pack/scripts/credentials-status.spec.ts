@@ -23,6 +23,13 @@ function fixture() {
   return { root, dshHome, workspace }
 }
 
+const writeCreds = (fx: { root: string; dshHome: string; workspace: string }, text: string): string => {
+  const path = join(fx.dshHome, '.credentials.yaml')
+  writeFileSync(path, text)
+  chmodSync(path, 0o600)
+  return path
+}
+
 const base = (
   fx: { root: string; dshHome: string; workspace: string },
   overrides: { env?: Record<string, string | undefined>; dshHome?: string; workspace?: string | null; cwd?: string } = {},
@@ -42,7 +49,7 @@ test('credentialStatus：启动环境里的非空 key 即配置', () => {
 
 test('credentialStatus：空/无 refs 的凭据文件 → false，不冒充已配置', () => {
   const fx = fixture()
-  writeFileSync(join(fx.dshHome, '.credentials.yaml'), '')
+  writeCreds(fx, '')
   const status = credentialStatus(base(fx))
   assert.equal(status.ok, false)
   assert.match(status.detail, /DEEPSEEK_API_KEY|无 key|空/)
@@ -50,7 +57,7 @@ test('credentialStatus：空/无 refs 的凭据文件 → false，不冒充已�
 
 test('credentialStatus：refs 下有非空 DEEPSEEK_API_KEY → true', () => {
   const fx = fixture()
-  writeFileSync(join(fx.dshHome, '.credentials.yaml'), [
+  writeCreds(fx, [
     'version: 1',
     'refs:',
     '  DEEPSEEK_API_KEY: sk-stored',
@@ -64,23 +71,27 @@ test('credentialStatus：refs 下有非空 DEEPSEEK_API_KEY → true', () => {
 
 test('credentialStatus：refs 下空值 → false', () => {
   const fx = fixture()
-  writeFileSync(join(fx.dshHome, '.credentials.yaml'), 'version: 1\nrefs:\n  DEEPSEEK_API_KEY:\n')
+  writeCreds(fx, 'version: 1\nrefs:\n  DEEPSEEK_API_KEY:\n')
   const status = credentialStatus(base(fx))
   assert.equal(status.ok, false)
 })
 
-test('credentialStatus：只有启动目录 .env 有效；workspace/.env 与 .dsh/.env 不在 DSH 加载链', () => {
+// 负例留证 2026-12-20：BUG-882——旧测试把 $DSH_HOME/.env 判为不在加载链，但 vendor app-boot 的
+// launch-environment 明确加载 provoking-directory `.env` 之后为 user-env 层；修复后应报 user-env。
+test('credentialStatus：启动目录 .env 与 $DSH_HOME/.env 都是加载链；workspace/.env 不在', () => {
   const fx = fixture()
   writeFileSync(join(fx.workspace, '.env'), 'DEEPSEEK_API_KEY=sk-workspace\n')
   assert.equal(credentialStatus(base(fx)).ok, false, 'workspace/.env 不得冒充运行凭据')
 
   writeFileSync(join(fx.dshHome, '.env'), 'DEEPSEEK_API_KEY=sk-home\n')
-  assert.equal(credentialStatus(base(fx)).ok, false, '.dsh/.env 不在 credentials-local 加载链')
+  const fromHome = credentialStatus(base(fx))
+  assert.equal(fromHome.ok, true, '$DSH_HOME/.env 是 vendor user-env 层')
+  assert.equal(fromHome.source, 'user-env')
 
   writeFileSync(join(fx.root, '.env'), 'DEEPSEEK_API_KEY=sk-cwd\n')
   const fromCwd = credentialStatus(base(fx))
   assert.equal(fromCwd.ok, true)
-  assert.equal(fromCwd.source, 'cwd-env')
+  assert.equal(fromCwd.source, 'cwd-env', 'cwd/.env 高于 $DSH_HOME/.env')
 })
 
 test('credentialStatus：只有别的 key/注释 → false', () => {
@@ -92,7 +103,7 @@ test('credentialStatus：只有别的 key/注释 → false', () => {
 
 test('EXP-065 credentialStatus：YAML/.env 行尾 # 注释不冒充有效非空密钥', () => {
   const fx = fixture()
-  writeFileSync(join(fx.dshHome, '.credentials.yaml'), 'version: 1\nrefs:\n  DEEPSEEK_API_KEY:   # unset\n')
+  writeCreds(fx, 'version: 1\nrefs:\n  DEEPSEEK_API_KEY:   # unset\n')
   assert.equal(credentialStatus(base(fx)).ok, false, 'YAML 空值 + # 注释不得判为有效 key')
   rmSync(join(fx.dshHome, '.credentials.yaml'))
   writeFileSync(join(fx.dshHome, '.env'), 'DEEPSEEK_API_KEY= # todo\n')
@@ -101,7 +112,7 @@ test('EXP-065 credentialStatus：YAML/.env 行尾 # 注释不冒充有效非空�
 
 test('credentialStatus：不可读凭据文件 → false，不抛栈', () => {
   const fx = fixture()
-  writeFileSync(join(fx.dshHome, '.credentials.yaml'), 'DEEPSEEK_API_KEY: sk-x\n')
+  writeCreds(fx, 'DEEPSEEK_API_KEY: sk-x\n')
   chmodSync(join(fx.dshHome, '.credentials.yaml'), 0o000)
   const status = credentialStatus(base(fx))
   assert.equal(status.ok, false)
@@ -144,10 +155,10 @@ test('doctor.mjs：--install-only 显式门控 credentialStatus，默认无凭�
 // 以及 workspace/.env 被判 ok。红配方：恢复旧 yamlValue/envValue 与 workspace-env 分支 → 本例转绿。
 test('BUG-809：空白键、非 refs 嵌套键、workspace/.env 都不得报凭据就绪', () => {
   const fx = fixture()
-  writeFileSync(join(fx.dshHome, '.credentials.yaml'), 'disabled:\n  DEEPSEEK_API_KEY: "   "\n')
+  writeCreds(fx, 'disabled:\n  DEEPSEEK_API_KEY: "   "\n')
   assert.equal(credentialStatus(base(fx)).ok, false, '非 refs 嵌套键不得冒充')
 
-  writeFileSync(join(fx.dshHome, '.credentials.yaml'), 'refs:\n  DEEPSEEK_API_KEY: "   "\n')
+  writeCreds(fx, 'refs:\n  DEEPSEEK_API_KEY: "   "\n')
   assert.equal(credentialStatus(base(fx)).ok, false, '引号内纯空白必须 trim 后判空')
 
   rmSync(join(fx.dshHome, '.credentials.yaml'))
@@ -156,4 +167,27 @@ test('BUG-809：空白键、非 refs 嵌套键、workspace/.env 都不得报凭�
 
   writeFileSync(join(fx.workspace, '.env'), 'DEEPSEEK_API_KEY=sk-workspace\n')
   assert.equal(credentialStatus(base(fx)).ok, false, 'workspace/.env 不在 DSH 凭据链')
+})
+
+// 负例留证 2026-12-20：BUG-882——doctor 只看 yamlValue 任意位置会误把 version:1 顶层
+// DEEPSEEK_API_KEY 当有效（vendor 只读 refs，顶层是 ignoredKeys）；也不认 version/崩启形态。
+test('BUG-882：version:1 顶层 key 不算凭据；version:2 崩启文档即使有 env 也 false', () => {
+  const fx = fixture()
+  writeCreds(fx, 'version: 1\nDEEPSEEK_API_KEY: sk-top-level\nrecords: {}\n')
+  assert.equal(credentialStatus(base(fx)).ok, false, 'version:1 顶层 DEEPSEEK_API_KEY 被 vendor 忽略')
+
+  writeCreds(fx, 'version: 2\nrefs:\n  DEEPSEEK_API_KEY: sk-v2\n')
+  assert.equal(credentialStatus(base(fx, { env: { DEEPSEEK_API_KEY: 'sk-env' } })).ok, false,
+    'version:2 会让 credentials-local boot 失败，env 不能把 doctor 假绿')
+  assert.match(credentialStatus(base(fx)).detail, /version|无效/)
+})
+
+// 负例留证 2026-12-20：BUG-882——vendor credentials-local 要求 POSIX 凭据文件无 group/other 权限位。
+test('BUG-882：凭据文件 0644 权限过宽 → doctor false 并点名 chmod 600', () => {
+  const fx = fixture()
+  const path = writeCreds(fx, 'version: 1\nrefs:\n  DEEPSEEK_API_KEY: sk-stored\n')
+  chmodSync(path, 0o644)
+  const status = credentialStatus(base(fx))
+  assert.equal(status.ok, false)
+  assert.match(status.detail, /权限|chmod 600|644/)
 })

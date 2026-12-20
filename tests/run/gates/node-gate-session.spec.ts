@@ -4,7 +4,7 @@ import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { gateBundle } from '../../../checks/lib/gates/node-gate-core.ts'
 import { headingGate } from '../../../checks/lib/gates/node-gate-run-gates.ts'
-import { hitlAskGate, isHitl2Mention, presentedInLogs } from '../../../checks/lib/shared/node-gate-session-gates.ts'
+import { approvalLabelOf, hitlAskGate, isHitl2DecisionMention, isHitl2Mention, presentedInLogs } from '../../../checks/lib/shared/node-gate-session-gates.ts'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -250,4 +250,17 @@ test('BUG-805：apply_patch/edit 写 question.md 也算 writer；正文提及不
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
+})
+
+// 负例留证 2026-12-20：BUG-873——修复前 isHitl2Mention 把否定句「尚未完成 HITL2 拍板」当记录行；
+// approvalLabelOf 漏中文否定前缀/后缀与英文 reject：拒绝定稿/定稿不行，先修改/reject finalize 当批准。
+test('BUG-873：HITL2 否定句不是记录；中文/英文否定标签不得当批准', () => {
+  assert.equal(isHitl2DecisionMention('- 尚未完成 HITL2 拍板'), false, '未完成式不是 HITL2 拍板记录')
+  assert.equal(isHitl2Mention('- 尚未完成 HITL2 拍板'), true, '记录在场判据仍不变（决策归门③事件链）')
+  assert.equal(isHitl2DecisionMention('- 2026-12-20 HITL2 定稿'), true, '肯定记录负控')
+  assert.equal(approvalLabelOf('拒绝定稿'), null, '中文否定前缀不得当批准')
+  assert.equal(approvalLabelOf('定稿不行，先修改'), null, '中文后置否定不得当批准')
+  assert.equal(approvalLabelOf('reject finalize'), null, '英文 reject 前缀不得当批准')
+  assert.equal(approvalLabelOf('按现稿定稿（Recommended）'), '按现稿定稿（Recommended）', '肯定中文负控')
+  assert.equal(approvalLabelOf('Finalize (deliver as-is)'), 'Finalize (deliver as-is)', '肯定英文负控')
 })

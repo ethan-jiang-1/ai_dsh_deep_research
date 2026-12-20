@@ -467,6 +467,13 @@ test('browser-plugin ①：在真实 DSH SlotRegistry / LocaleRuntime / SidebarR
   assert.deepEqual(paneKeys, [
     RESEARCH_EVIDENCE_TAB_KEY, RESEARCH_FINAL_TAB_KEY, RESEARCH_TAB_KEY,
   ].sort(compareStrings))
+  // BUG-885：终稿页签的生产装配必须注入 follow（V6.0 S4 全屏 HITL 提示条的订阅入口）。
+  const finalPaneEntry = b.slots.entries(RESEARCH_PANE_SLOT).find(e => e.options?.key === RESEARCH_FINAL_TAB_KEY)
+  assert.ok(finalPaneEntry !== undefined, '终稿页签槽位必须存在')
+  assert.equal(typeof finalPaneEntry.inject, 'function', '终稿页签槽位必须声明 inject()')
+  assert.ok(finalPaneEntry.inject !== undefined)
+  const finalPaneInjected = finalPaneEntry.inject()
+  assert.equal(typeof finalPaneInjected.follow, 'function', '终稿页签 inject() 必须传 follow，否则全屏 HITL 条是死代码')
   assert.equal(b.slots.entries(RESEARCH_TITLE_SLOT).filter(e => e.options?.key === RESEARCH_TAB_KEY).length, 1)
   assert.equal(b.slots.entries(RESEARCH_HUB_PANEL_SLOT).filter(e => e.options?.id === RESEARCH_HUB_PANEL_ID).length, 1)
   assert.equal(b.slots.entries(RESEARCH_HUB_MAIN_SLOT).filter(e => e.options?.key === RESEARCH_HUB_PANEL_ID).length, 1)

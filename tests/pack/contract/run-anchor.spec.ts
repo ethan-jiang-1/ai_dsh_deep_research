@@ -100,6 +100,7 @@ test('生产入口 apply 注册 research:run-anchor：order 207 / required true 
       },
     })
     applyPack(ctx)
+    await new Promise(wake => setTimeout(wake, 20))
     assert.ok(captured !== undefined, 'pack apply 必须向 systemPrompt 注册 run-anchor context')
     assert.equal(captured.name, 'research:run-anchor')
     assert.equal(captured.order, 207)
@@ -109,4 +110,34 @@ test('生产入口 apply 注册 research:run-anchor：order 207 / required true 
   } finally {
     await ctx.fiber.dispose()
   }
+})
+
+// 负例留证 2026-12-20：BUG-861——修复前 applyPack 先同步 ctx.get('systemPrompt') 得 undefined 后永不注册
+// （异步 provide 后 captured 仍为 undefined）；修复后 ctx.inject 在服务就绪时注册。
+test('BUG-861：真实 Cordis 启动序先 apply 后异步 provide systemPrompt 仍注册 research:run-anchor', async () => {
+  const ctx = new Context()
+  try {
+    let captured: { name?: unknown; order?: unknown; required?: unknown; interpolate?: unknown; text?: unknown } | undefined
+    applyPack(ctx)
+    await new Promise(wake => setTimeout(wake, 10))
+    ctx.provide('systemPrompt', {
+      context(input: { name?: unknown; order?: unknown; required?: unknown; interpolate?: unknown; text?: unknown }) {
+        captured = input
+        return () => {}
+      },
+    })
+    await new Promise(wake => setTimeout(wake, 20))
+    assert.ok(captured !== undefined, 'BUG-861：延迟 provide 的 systemPrompt 也必须完成 run-anchor 注册')
+    assert.equal(captured.name, 'research:run-anchor')
+    assert.equal(captured.order, 207)
+    assert.equal(captured.required, true)
+  } finally {
+    await ctx.fiber.dispose()
+  }
+})
+
+test('BUG-861：reopenedAt 非空时 run-anchor 不得再宣称 delivered', () => {
+  const text = runAnchorTextOf({ ...VIEW, phase: 'delivered', deliveredPath: 'drt_demo/final/v1.md', reopenedAt: 2000 })
+  assert.match(text, /phase=running/)
+  assert.match(text, /readiness=not-delivered/)
 })

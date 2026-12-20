@@ -916,3 +916,82 @@ test('V7 M9 ResearchStatusTab：静止未交付隐藏脉冲绿点并显性给续
     prereqView.unmount()
   }
 })
+
+// 负例留证 2026-12-20：BUG-887——useStatusFeed 的 danglingReceipt 只在 finalState==='ok' 且
+// receiptDeclaredVersionOf 有 version 时检查：缺 final/ 目录、仅 present.path 的回执绕过检查。
+test('BUG-887 状态：缺 final/ 目录 / 仅路径回执都算悬空回执，不得宣布已交付', async () => {
+  const receipt = (present: Record<string, unknown>) => JSON.stringify({
+    version: 1, slug: 'drt_alpha', acceptedAt: '2026-12-01T00:00:00Z',
+    gate: { status: 'PASS' }, present: { callId: 'c1', ...present },
+  })
+  const renderStatus = (tree: TreeDir) => {
+    const run = makeMaliciousRunSource({ tree })
+    return render(createElement(ResearchStatusTab, stubAs<ResearchStatusTabProps>({
+      sessionId: SessionId('s-887-dangling'),
+      t: tZh,
+      useTabInfo: () => makeTabInfo('sidebar://research-status'),
+      useSession: selectorHookOf(emptySession),
+      useSessions: selectorHookOf(emptySessions),
+      useSessionStatus: selectorHookOf(emptyStatuses),
+      openFinal: () => {},
+      revealStatusTab: () => {},
+      follow: followWithWrite('alpha'),
+      runSource: () => run.source,
+    })))
+  }
+  const noFinalDir = renderStatus({
+    drt_alpha: { 'question.md': '# Topic\n\nbody\n', 'delivered.json': receipt({ path: 'drt_alpha/final/v1.md', version: 1 }) },
+  })
+  await flushUi(act)
+  assert.equal(noFinalDir.container.querySelector('[data-testid="status-delivered-badge"]'), null, '缺 final/ 目录不得宣布已交付')
+  assert.match(noFinalDir.container.textContent ?? '', /回执|终稿/, '必须显性提示回执/终稿问题')
+  noFinalDir.unmount()
+
+  const pathOnly = renderStatus({
+    drt_alpha: {
+      'question.md': '# Topic\n\nbody\n',
+      final: { 'v1.md': '# v1\n' },
+      'delivered.json': receipt({ path: 'drt_alpha/final/v9.md' }),
+    },
+  })
+  await flushUi(act)
+  assert.equal(pathOnly.container.querySelector('[data-testid="status-delivered-badge"]'), null, '仅路径回执声明 v9 缺席不得宣布交付')
+  assert.match(pathOnly.container.textContent ?? '', /回执|终稿/, '路径回执悬空必须显性提示')
+  pathOnly.unmount()
+})
+
+// 负例留证 2026-12-20：BUG-887——ResearchStatusTab 的 delivered 徽章/hero success/brief 未查
+// finalMissing：终稿可用性 store 明确 missing 时仍亮绿。修后徽章消失且显示缺失警告。
+test('BUG-887 状态：finalAvailability=missing 时不得亮绿（delivered badge/brief 同判据）', async () => {
+  const run = makeMaliciousRunSource({ tree: FULL_VALID_BUNDLE })
+  const sid = SessionId('s-887-final-missing')
+  const facts = {
+    [`${String(sid)}\u0000drt_demo/final/v1.md`]: 'missing' as const,
+  }
+  const finalAvailability = stubAs<ResearchStatusTabProps['finalAvailability']>({
+    getSnapshot: () => facts,
+    subscribe: () => () => {},
+    ensure: () => {},
+    refresh: () => {},
+    peek: () => 'missing',
+    dispose: () => {},
+  })
+  const view = render(createElement(ResearchStatusTab, stubAs<ResearchStatusTabProps>({
+    sessionId: sid,
+    t: tZh,
+    useTabInfo: () => makeTabInfo('sidebar://research-status'),
+    useSession: selectorHookOf(emptySession),
+    useSessions: selectorHookOf(emptySessions),
+    useSessionStatus: selectorHookOf(emptyStatuses),
+    openFinal: () => {},
+    revealStatusTab: () => {},
+    follow: followWithWrite('demo'),
+    runSource: () => run.source,
+    finalAvailability,
+  })))
+  await flushUi(act)
+  const text = view.container.textContent ?? ''
+  assert.equal(view.container.querySelector('[data-testid="status-delivered-badge"]'), null, '终稿缺失时不得出现绿色已交付徽章')
+  assert.match(text, /终稿缺失|盘上的终稿/, '终稿缺失提示必须仍在')
+  assert.doesNotMatch(text, /报告已交付成功|研究已完成/, '不得用 packaged 成功文案')
+})

@@ -43,8 +43,7 @@ installer.
 user's named assembly, not something this package ships. After installation the profile's
 `dsh.profile.bundles` contains `dsh-deep-research-pack`, and the bundle inserts
 `preset-{lead,scout,analyst,critic,method-editor}`, `preset-{research-worker,research-wave}`,
-`research-content`, `research-defaults`, `research-guards`, `research-client`, `research-startup`, `research-fetch-fallback`, and
-`tool-present`. Agent Teams (`agent-team`, `tool-agent-team`, and `ui-agent-team`) are built into DSH 0.3.0 (`dsh-base` / `dsh-web-app`); this bundle does not insert them and requires no separate experimental team layer.
+`research-content`, `research-defaults`, `research-guards`, `research-client`, `research-startup`, and `research-fetch-fallback`. Agent Teams (`agent-team`, `tool-agent-team`, and `ui-agent-team`) are built into DSH 0.3.0 (`dsh-base` / `dsh-web-app`); this bundle does not insert them and requires no separate experimental team layer.
 
 **2. Create the custom profile first (only if it does not exist).** DSH has no UI for creating a
 custom profile; the CLI is the documented path. `--from-default-profile` is a **destructive
@@ -208,7 +207,7 @@ use a separate `DSH_HOME` for a clean environment.
 `cordis.patch.yml` is the bundle layer. It sets the preset roster default (`lead`), re-points
 `web` (search + fetch selection), `llm-deepseek` (retry policy), `session-query-sqlite`
 (`openAt: first-search`, `path: ':memory:'`), and `agent-preset-registry`, and inserts
-`research-fetch-fallback`, `tool-present`, and the package's content, defaults, startup, and client rows.
+`research-fetch-fallback`, and the package's content, defaults, startup, and client rows.
 The team UI row (`ui-agent-team`) belongs to the team-mechanics layer, not this patch. `presets/<role>.patch.yml` is
 one `@deepseek-ai/dsh-agent-preset` row per role; `workers/<profile>.patch.yml` is one
 non-role worker row; `presets/<role>/skills/` holds the role's methodology skills. `content/` is injected as runtime context, not written into the workspace.

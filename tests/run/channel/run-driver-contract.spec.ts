@@ -418,3 +418,33 @@ test('channel-meta 复用：缺/坏/互斥/模式双向不一致都拒绝，同�
   assert.ok(driver.includes('!forceProbe && trustProbeCache && drift?.clean === true'), '模式不一致重建后不得命中旧 probe-cache')
   assert.ok(driver.includes('trustProbeCache = false'), '拒绝静默复用并重建时必须丢掉旧缓存信任')
 })
+
+// 负例留证 2026-12-20：BUG-866——rebuildChannelFromDrift 的 rmSync(profileDir) 把用户层提前删掉，
+// boot-run-body 判 fresh-install 跳过 USER_PATCH_BACKUP；修复后不删目录，改用 DSH_RUN_REBUILD=1
+// 环境让 boot-run-body 走「备份 → 重建 → 恢复」，失败分支也不丢备份。
+test('BUG-866：自愈重建不再 rmSync(profileDir)，而是给子进程 DSH_RUN_REBUILD=1 走备份重建', async () => {
+  const { driverSubprocessEnv } = await import('../../../checks/lib/channel/run-channel.ts')
+  const on = driverSubprocessEnv({ baseEnv: { PATH: '/usr/bin' }, rebuild: true })
+  assert.equal(on.DSH_RUN_REBUILD, '1')
+  assert.equal(driverSubprocessEnv({ baseEnv: { PATH: '/usr/bin' } }).DSH_RUN_REBUILD, undefined)
+  const src = read('tools/channel/run-driver.ts')
+  assert.doesNotMatch(src, /rmSync\s*\(\s*profileDir\b/, 'rebuildChannelFromDrift 不得提前 rmSync(profileDir)')
+  assert.match(src, /startOwnedChannel\(\{[^\n]*\brebuild:\s*true\b/, '自愈重建的 startOwnedChannel 必须带 rebuild:true')
+})
+
+// 负例留证 2026-12-20：BUG-871——stopChannelForRebuild 对 lsof 找到的端口全部监听者发 SIGTERM/SIGKILL，
+// 不核归属：无关本地服务占同一端口会被误杀。修复后只剩 owner(run-driver.pid) 的子孙 pid，foreign 拒绝。
+test('BUG-871 run-driver：pid 归属沿 ppid 链核 owner；foreign listener 不杀', async () => {
+  const { pidDescendsFrom } = await import('../../../checks/lib/channel/run-channel.ts')
+  const tree = new Map<number, number>([[30, 20], [20, 10], [10, 1], [40, 1]])
+  const parentOf = (pid: number): number | null => tree.get(pid) ?? null
+  assert.equal(pidDescendsFrom(30, 10, parentOf), true, '孙 pid 属于 owner')
+  assert.equal(pidDescendsFrom(20, 20, parentOf), true, 'owner 自身（若监听）算')
+  assert.equal(pidDescendsFrom(40, 10, parentOf), false, '另一棵进程树的 pid 不得误杀')
+  assert.equal(pidDescendsFrom(99, 10, parentOf), false, '未知父 pid 不猜')
+  assert.equal(pidDescendsFrom(30, null, parentOf), false, '无 owner pid 时一律不认')
+  const src = read('tools/channel/run-driver.ts')
+  assert.match(src, /readFileSync\(pidFile, 'utf8'\)/, 'stop 归属必须读 run-driver.pid')
+  assert.match(src, /pidDescendsFrom\(Number\(pid\), ownerPid, parentPidOf\)/, '必须用 ppid 归属谓词筛监听者')
+  assert.match(src, /不属于本通道 owner/, 'foreign listener 必须拒绝误杀并报错')
+})

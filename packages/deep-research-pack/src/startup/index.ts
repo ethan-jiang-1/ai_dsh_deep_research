@@ -14,8 +14,9 @@ import { runStartup } from './boot.ts'
 /** Cordis 插件名。 */
 export const name = 'deep-research-startup'
 
-/** 必选：工作区登记服务。 */
-export const inject: readonly string[] = ['workspaceRegistry']
+/** 依赖：工作区登记 + sessionController（启动行要建 Lead 会话；不再在 apply 时用同步 ctx.get 赌它已就绪，
+ * BUG-881：Web 组合里 sessionController 晚于本行挂载时，旧写法会永远错过创建）。 */
+export const inject: readonly string[] = ['workspaceRegistry', 'sessionController']
 
 /**
  * 启动行 body。

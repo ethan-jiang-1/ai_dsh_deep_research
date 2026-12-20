@@ -7,7 +7,7 @@
  *   2. post-execute 钩子（仅追加 `additionalContexts`，不篡改 `tool/result` 审计真相）：
  *      对写出的 `evidence/*.md`、`leads.md`、`findings.md`、`review/claims.json` 当步注入精准修法提示。
  */
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { resolve } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
@@ -30,6 +30,7 @@ import {
   validatePresentGuard,
   validateSandboxEscalationGuard,
   validateTeamToolGuard,
+  validateWorkflowRecipeGuard,
   DEFAULT_WORKFLOW_TIMEOUT_MS,
   FAILURE_STREAK_BLOCK_AT,
   FAILURE_STREAK_WARN_AT,
@@ -40,6 +41,20 @@ import {
 export const name = 'deep-research-guards'
 
 export const inject: readonly string[] = ['tools']
+
+/** BUG-856：workflow 只准跑随包固定配方。守卫源模块与打包后的 guards 模块相对 content 路径不同，
+ *  两个候选都试；找不到 = 空允许集 = 全部 workflow 调用 fail-closed。 */
+const WORKFLOW_RECIPE_SCRIPTS: readonly string[] = (() => {
+  for (const url of [new URL('../../content/waves/', import.meta.url), new URL('../content/waves/', import.meta.url)]) {
+    try {
+      return readdirSync(url).filter(entry => entry.endsWith('.js')).map(entry => readFileSync(new URL(entry, url), 'utf8'))
+    } catch { /* @silent-catch: 另一布局的 content 路径候选不存在时继续试下一个；两块都缺则允许集为空 fail-closed */ }
+  }
+  return []
+})()
+
+/** BUG-878：熔断后仍须允许这两个「回话/交付结果」工具，否则子代理 8 次失败后永久砖化无法回报。 */
+const FAILURE_STREAK_ESCAPE_TOOLS = new Set(['send_message', 'structured_output'])
 
 interface ToolRuntimeLike {
   guard(fn: (exec: Readonly<ToolExecution>) => string | ToolGuardDenial | undefined): () => void
@@ -95,6 +110,7 @@ type GuardErrorCode =
   | 'CRITIC_READONLY'
   | 'ARTIFACT_OWNER_FORBIDDEN'
   | 'PRESENT_PREREQ_UNMET'
+  | 'WORKFLOW_RECIPE_FORBIDDEN'
   | 'TOOL_FAILURE_CIRCUIT_OPEN'
 
 function denyGuard(
@@ -133,28 +149,6 @@ const NODE_DISK_IO: GuardDiskIo = {
   },
 }
 
-function loadedSkillsOfSession(session: Session | undefined): string[] {
-  if (session === undefined || typeof session.deriveMessages !== 'function') return []
-  const names: string[] = []
-  for (const msg of session.deriveMessages()) {
-    if (msg.role === 'user') {
-      const src = msg.source as { kind?: unknown; name?: unknown } | undefined
-      if (src?.kind === 'skill-invocation' && typeof src.name === 'string' && src.name.trim() !== '') {
-        names.push(src.name.trim())
-      }
-      continue
-    }
-    if (msg.role !== 'assistant') continue
-    for (const block of msg.content) {
-      if (block.type !== 'tool-call' || block.name !== 'skill') continue
-      let args: Record<string, unknown> | undefined
-      try { args = JSON.parse(block.arguments) as Record<string, unknown> } catch { args = undefined }
-      const skillName = args?.name
-      if (typeof skillName === 'string' && skillName.trim() !== '') names.push(skillName.trim())
-    }
-  }
-  return names
-}
 
 function sessionCwdOf(ctx: Context, exec: Readonly<ToolExecution>): string | undefined {
   const wd = getOptionalHostService(ctx, 'workingDirectory') as WorkingDirectoryLike | undefined
@@ -212,14 +206,10 @@ function callerIdentity(ctx: Context, exec: Readonly<ToolExecution>): {
 }
 
 function callerIsCritic(ctx: Context, exec: Readonly<ToolExecution>): boolean {
-  const agent = exec.agent
-  if (agent === undefined) return false
+  if (exec.agent === undefined) return false
   const id = callerIdentity(ctx, exec)
-  return isCriticRole({
-    ...(id.preset === undefined ? {} : { preset: id.preset }),
-    ...(id.teamMemberName === undefined ? {} : { teamMemberName: id.teamMemberName }),
-    loadedSkills: loadedSkillsOfSession(agent.session),
-  })
+  // BUG-857：critic 身份只认 preset；loadedSkills / teamMemberName 不得用于授权判定。
+  return isCriticRole(id.preset === undefined ? {} : { preset: id.preset })
 }
 
 function makeRemediationContext(text: string): UserMessage {
@@ -370,7 +360,8 @@ export function apply(ctx: Context, deps: { io?: GuardDiskIo; workflowTimeoutMs?
 
     const disposeGuard = tools.guard((exec) => {
       const id = callerIdentity(ctx, exec)
-      if (exec.agent !== undefined && failureStreak.countOf(exec.agent) >= FAILURE_STREAK_BLOCK_AT) {
+      const circuitOpen = exec.agent !== undefined && failureStreak.countOf(exec.agent) >= FAILURE_STREAK_BLOCK_AT
+      if (circuitOpen && !FAILURE_STREAK_ESCAPE_TOOLS.has(exec.name)) {
         return denyGuard(
           ctx,
           'TOOL_FAILURE_CIRCUIT_OPEN',
@@ -379,6 +370,15 @@ export function apply(ctx: Context, deps: { io?: GuardDiskIo; workflowTimeoutMs?
           id,
           `[guard:failure-streak] 连续工具失败已达到 ${failureStreak.countOf(exec.agent)} 次（阈值 ${FAILURE_STREAK_BLOCK_AT}）；请停止重试，向用户说明阻塞或检查环境后再继续。`,
         )
+      }
+      const workflowRecipeBlock = validateWorkflowRecipeGuard({
+        toolName: exec.name,
+        args: exec.arguments as Record<string, unknown> | undefined,
+        allowedScripts: WORKFLOW_RECIPE_SCRIPTS,
+        delegationDepth: exec.agent?.session.header.delegationDepth,
+      })
+      if (workflowRecipeBlock !== null) {
+        return denyGuard(ctx, 'WORKFLOW_RECIPE_FORBIDDEN', 'workflow-recipe', exec, id, workflowRecipeBlock)
       }
       const teamBlock = validateTeamToolGuard({
         toolName: exec.name,
@@ -460,8 +460,10 @@ export function apply(ctx: Context, deps: { io?: GuardDiskIo; workflowTimeoutMs?
       if (exec.name === 'present') {
         const reason = validatePresentGuard({
           args: exec.arguments as Record<string, unknown> | undefined,
-          // present 的目标按工作区根解析；workingDirectory 可能已 cd 进 bundle。
-          ...(workspaceRoot === undefined ? (cwd === undefined ? {} : { cwd }) : { cwd: workspaceRoot }),
+          // BUG-858：tool-present 用 workingDirectory.ensure() 的会话 cwd 解析相对路径；
+          // 守卫须用同一 cwd 解析、再用不可变 workspaceRoot 判 bundle 归属。
+          ...(cwd === undefined ? {} : { cwd }),
+          ...(workspaceRoot === undefined ? {} : { workspaceRoot }),
           io,
         })
         if (reason !== null) {

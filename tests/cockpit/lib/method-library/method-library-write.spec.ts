@@ -224,3 +224,64 @@ test('V7 新老混居方法库往返：更新老 4 字段条目或删除兄弟�
   assert.equal(items[1]?.name, '老四字段法')
   assert.equal(items[1]?.sections.source, '老四字段法 的找来源')
 })
+
+// 负例留证 2026-12-20：BUG-880——removeMethodEntry/upsertMethodEntry 用 `/^##\s/m` 切边界，
+// 遇到 parseMethodHeading(null) 的「## （补充说明）」夹层提前截断：删 Beta 后 Beta 尾部字段嫁接到 Alpha。
+// verify 只查「被删名不在」不看存活条目，故假绿。修复后边界用 parseMethodHeading 同源 + 存活折叠全等。
+test('BUG-880 删除/覆盖边界与 parseMethodHeading 同源：## （补充说明） 夹层不污染 Alpha', async () => {
+  const { removeMethodEntry, removePreservesSurvivors } = await import('../../../../packages/deep-research-pack/src/lib/method-library/method-library-write.ts')
+  const lib = [
+    '## Alpha',
+    '- 找来源: alpha-source',
+    '- 怎么核实: alpha-verify',
+    '- 报告怎么写: alpha-report',
+    '- 不承诺: alpha-limit',
+    '',
+    '## Beta',
+    '- 找来源: beta-source',
+    '## （补充说明）',
+    '- 怎么核实: peer-reviewed only',
+    '- 报告怎么写: full report',
+    '- 不承诺: no preprints',
+    '',
+  ].join('\n')
+  const before = foldLibrary(lib)
+  const alpha = before.find(item => item.name === 'Alpha')
+  const removed = removeMethodEntry(lib, 'Beta')
+  assert.equal(removed.removed, true)
+  assert.deepEqual(foldLibrary(removed.text), before.filter(item => item.name !== 'Beta'), '删除 Beta 不得改动 Alpha 的任何字段')
+  assert.equal(foldLibrary(removed.text).find(item => item.name === 'Alpha')?.sections.verify, 'alpha-verify')
+  assert.equal(removed.text.includes('补充说明'), false, '夹层与 Beta 尾部字段必须随 Beta 一起删')
+  assert.equal(removePreservesSurvivors(lib, removed.text, 'Beta'), true)
+  const corrupted = removed.text.replace('- 怎么核实: alpha-verify', '- 怎么核实: peer-reviewed only')
+  assert.equal(removePreservesSurvivors(lib, corrupted, 'Beta'), false, '存活字段被改写时 verify 必须报红')
+  assert.equal(removePreservesSurvivors(lib, lib, 'Beta'), false, 'Beta 还在时不得算幸存全等')
+
+  const updated = upsertMethodEntry(lib, entry('Beta'), { defaultAction: 'preserve' })
+  const afterBeta = foldLibrary(updated.text).find(item => item.name === 'Beta')
+  assert.equal(afterBeta?.sections.verify, 'Beta 的怎么核实', '覆盖 Beta 后旧夹层尾部不得回写覆盖新字段')
+  assert.equal(updated.text.includes('补充说明'), false)
+  assert.equal(foldLibrary(updated.text).length, 2)
+  assert.equal(alpha?.sections.source, 'alpha-source')
+})
+
+// 负例留证 2026-12-20：BUG-880——parseMethodHeading 先剥 \p{Cf} 认 `〔默\u200b认偏好〕` 为默认，
+// stripDefaultMarkerFromHeading 却在原串字面替换失败 → clearDefault 抛「仍残留默认标记」永久锁死。
+test('BUG-880 Cf 默认标记：clearDefault 可清掉含零宽字符的默认标注，setDefault 不再被锁死', async () => {
+  const { clearDefaultMethodEntry, setDefaultMethodEntry } = await import('../../../../packages/deep-research-pack/src/lib/method-library/method-library-write.ts')
+  const lib = [
+    '## 方法A〔默\u200b认偏好〕〔备注〕',
+    '- 找来源: a1', '- 怎么核实: a2', '- 报告怎么写: a3', '- 不承诺: a4',
+    '',
+    '## 方法B',
+    '- 找来源: b1', '- 怎么核实: b2', '- 报告怎么写: b3', '- 不承诺: b4',
+    '',
+  ].join('\n')
+  assert.equal(foldLibrary(lib).find(item => item.name === '方法A')?.isDefault, true)
+  const cleared = clearDefaultMethodEntry(lib)
+  assert.equal(cleared.changed, true, '含 Cf 的默认标记必须被识别并清掉')
+  assert.deepEqual(foldLibrary(cleared.text).filter(item => item.isDefault), [])
+  assert.ok(cleared.text.includes('〔备注〕'), '非默认尾注不得被删')
+  const set = setDefaultMethodEntry(lib, '方法B')
+  assert.deepEqual(foldLibrary(set.text).filter(item => item.isDefault).map(item => item.name), ['方法B'])
+})

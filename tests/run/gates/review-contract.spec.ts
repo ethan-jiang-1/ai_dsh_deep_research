@@ -299,3 +299,17 @@ test('BUG-639 coverageIssues：仅当前单元格本身的 gap/n-a 说明有效�
     )
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
+
+// 负例留证 2026-12-20：BUG-873——修复前 resolved-critical 的拆词把散文中的 all 当集合豁免：
+// `resolved-critical: none resolved at all` 返回 []（CRITICAL 全部洗白）；修复后 all 必须整个值就是 all。
+test('BUG-873 resolved-critical：all 必须是整值；散文 token all 不豁免 CRITICAL', () => {
+  const dir = fixture()
+  try {
+    writeFileSync(join(dir, 'review.md'), '# Review\n\n## CRITICAL\n\n- **C1** 未闭合\n\nresolved-critical: none resolved at all\n\n## readiness\n\nPASS\n')
+    const red = severityIssues(dir, { readinessPass: true })
+    assert.equal(red.length, 1, 'none resolved at all 不得豁免 C1')
+    assert.match(String(red[0]), /C1/)
+    writeFileSync(join(dir, 'review.md'), '# Review\n\n## CRITICAL\n\n- **C1** 未闭合\n\nresolved-critical: all（第 1 轮闭合）\n\n## readiness\n\nPASS\n')
+    assert.deepEqual(severityIssues(dir, { readinessPass: true }), [], '整值 all（带括注）负控仍豁免')
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})

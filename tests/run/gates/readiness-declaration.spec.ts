@@ -221,3 +221,22 @@ test('EXP-071 critic.patch.yml：处方 schema 须对齐 version=2 与 counts（
   assert.match(yml, /version=2/, 'critic.patch.yml 须明确处方 version=2')
   assert.match(yml, /counts/, 'critic.patch.yml 须提及 counts 字段')
 })
+
+// 负例留证 2026-12-20：BUG-872——修复前 parseReadinessDeclaration 只验计数是整数，不验
+// PASS ⇒ critical=0 && unverified=0，于是带 critical 4/unverified 5 的 PASS 通过 present 与 deliveryGate。
+test('BUG-872：PASS 带非零 critical/unverified → 声明 invalid + deliveryGate RED', () => {
+  const bad = { version: 2, readiness: 'PASS', conditional: false, counts: { critical: 4, major: 2, minor: 0, unverified: 5, rechecked_urls: 0 } }
+  const parsed = parseReadinessDeclaration(JSON.stringify(bad))
+  assert.equal(parsed.ok, false, 'PASS 带 critical/unverified 必须 invalid')
+  if (!parsed.ok) assert.match(parsed.detail, /critical|unverified|PASS/)
+  const r = readinessOfSources({ reviewText: '## readiness（终局）: PASS\n', declarationText: JSON.stringify(bad), hasReviewDir: true })
+  assert.equal(r.pass, false)
+  assert.equal(r.source, 'invalid')
+  withCompleteBundle((dir) => {
+    mkdirSync(join(dir, 'review'), { recursive: true })
+    writeFileSync(join(dir, 'review', 'readiness.json'), JSON.stringify(bad))
+    assert.equal(deliveryGate(dir, '2026-10-08').status, 'RED')
+  })
+  const good = { ...bad, counts: { critical: 0, major: 0, minor: 0, unverified: 0, rechecked_urls: 0 } }
+  assert.equal(parseReadinessDeclaration(JSON.stringify(good)).ok, true, '合法全零 PASS 负控必须通过')
+})

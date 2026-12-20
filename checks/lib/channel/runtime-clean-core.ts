@@ -425,6 +425,14 @@ export function isUntitledEmptyProjcache(projRecord: unknown): boolean {
  * @param {readonly unknown[]} candidates
  * @param {{ liveChannelActive?: boolean }} [options]
  */
+/** BUG-871：候选 home 目录（含祖先）是否包含任一活 session.lock 的绝对路径。 */
+export function homeCandidateHasLiveLock(relPath: string, lockPaths: readonly string[]): boolean {
+  const normalized = relPath.replaceAll('\\', '/').replace(/^\/+|\/+$/g, '')
+  if (normalized === '') return false
+  const needle = `/${normalized}/`
+  return lockPaths.some(lockPath => lockPath.replaceAll('\\', '/').includes(needle))
+}
+
 export function planHomeCleanup(
   candidates: readonly unknown[],
   { liveChannelActive = false }: HomeCleanupOptions = {},

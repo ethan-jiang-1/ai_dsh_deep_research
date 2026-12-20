@@ -82,3 +82,15 @@ test('EXP-007 cliArgsOf：支持 --flag=value 等号形式且空值 fail-loud', 
   assert.equal(readCliFlag(['--session', '--dry-run'], '--session', null), null)
   assert.equal(hasCliFlag(['--port=3085'], '--port'), true)
 })
+
+// 负例留证 2026-12-20：BUG-877——schema-scan 用 `.filter(a => !a.startsWith('--'))` 取 positional，
+// `--workspace /tmp/ws` 的值被当 bundle 路径（误扫）。修复后走共享 cliArgsOf valueFlags。
+test('BUG-877 schema-scan：--workspace 的值不当 positional；缺值 exit 2', () => {
+  const schema = shellOf('schema-scan.ts')
+  assert.match(schema, /cliArgsOf\(process\.argv\.slice\(2\), \{ valueFlags: \['--workspace'\] \}\)/, 'schema-scan 未用 valueFlags 解析 --workspace')
+  assert.doesNotMatch(schema, /process\.argv\.slice\(2\)\.filter\(a => !a\.startsWith\('--'\)\)/, 'schema-scan 仍直接 filter argv 的 --')
+  assert.match(schema, /parsedArgs\.error !== null[\s\S]{0,100}process\.exit\(2\)/, '--workspace 缺值必须 exit 2')
+  const parsed = cliArgsOf(['--workspace', '/tmp/ws', '/tmp/ws/drt_a'], { valueFlags: ['--workspace'] })
+  assert.deepEqual(parsed.positionals, ['/tmp/ws/drt_a'])
+  assert.equal(parsed.values.get('--workspace'), '/tmp/ws')
+})

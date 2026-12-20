@@ -16,7 +16,7 @@
 //   ③ 收紧为「仅写命中归属，仅读一律延迟」→ 全绿（误归代价 ≫ 延迟代价的不对称裁决）。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, symlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { answeredCountOf, landedAnswerOf, provenanceLines, appendProvenance, batchToAnswered, attributionBundleOf, appendDecisionsRow, closingProvenanceRow } from '../../../checks/lib/shared/hitl-provenance.ts'
@@ -236,4 +236,31 @@ test('EXP-011 batchToAnswered：多选、--custom 自由文本与全空白 id �
   assert.equal(firstAnswered(batchToAnswered([{ id: 'q1', selected: ['A', 'B'] }])).selected, 'A / B')
   assert.equal(firstAnswered(batchToAnswered([{ id: 'q1', selected: [], custom: '仅补来源日期' }])).selected, '仅补来源日期')
   assert.equal(firstAnswered(batchToAnswered([{ id: '   ', selected: ['X'] }], [{ id: 'hitl1', header: '研究类型' }])).prompt, '研究类型')
+})
+
+// 负例留证 2026-12-20：BUG-871——hitl-provenance 用 appendFileSync/writeFileSync 会跟随 bundle 内
+// symlink 把 question.md/journal.md 写到 bundle 外。修复后用 safeWriteFile/safeReadText，symlink 必拒。
+test('BUG-871 hitl-provenance：question.md / journal.md 是 symlink 时必须拒绝写盘', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'hitl-prov-871-'))
+  try {
+    const outside = join(dir, 'outside.txt')
+    writeFileSync(outside, 'OUTSIDE-ORIGINAL')
+    const b1 = join(dir, 'b1')
+    mkdirSync(b1)
+    writeFileSync(join(b1, 'question.md'), '# Q\n\n## Decisions\n\n- old\n')
+    writeFileSync(join(b1, 'journal.md'), '# J\n')
+    rmSync(join(b1, 'question.md'))
+    symlinkSync(outside, join(b1, 'question.md'))
+    assert.throws(() => appendProvenance({ bundle: b1, date: '2026-12-20', pick: 'recommended', answered: ANSWERED }), /symlink/)
+    assert.equal(readFileSync(outside, 'utf8'), 'OUTSIDE-ORIGINAL', 'symlink 目标不得被写穿')
+
+    const b2 = join(dir, 'b2')
+    mkdirSync(b2)
+    writeFileSync(join(b2, 'question.md'), '# Q\n\n## Decisions\n\n- old\n')
+    writeFileSync(join(b2, 'journal.md'), '# J\n')
+    rmSync(join(b2, 'journal.md'))
+    symlinkSync(outside, join(b2, 'journal.md'))
+    assert.throws(() => appendDecisionsRow({ bundle: b2, row: '- 2026-12-20｜row', journalNote: 'note' }), /symlink/)
+    assert.equal(readFileSync(outside, 'utf8'), 'OUTSIDE-ORIGINAL', 'journal symlink 目标不得被写穿')
+  } finally { rmSync(dir, { recursive: true, force: true }) }
 })

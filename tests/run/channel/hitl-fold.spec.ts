@@ -43,8 +43,8 @@ test('末位是未答的 ask_user_question → 挂起（legacy 在飞）', () =>
 
 test('ask 的 answers 形态 result / 其后的 user/message → 关闭（已答/真人已应）', () => {
   assert.equal(foldHitlPending([ask('t'), answeredResult()]).pending, false)
-  assert.equal(foldHitlPending([ask('t'), { type: 'user/message' }]).pending, false)
-  assert.equal(foldHitlPending([ask('t'), timedPendingResult(), { type: 'user/message' }]).pending, false)
+  assert.equal(foldHitlPending([ask('t'), { type: 'user/message', data: { source: { kind: 'user' } } }]).pending, false)
+  assert.equal(foldHitlPending([ask('t'), timedPendingResult(), { type: 'user/message', data: { source: { kind: 'user' } } }]).pending, false)
 })
 
 test('v5·timed：超时落定（pending:true result）→ 仍挂起（问题保持可答）', () => {
@@ -166,4 +166,19 @@ test('V7 M8 hitl1_plan（2B 计划确认卡）与中英文文案变体统一归�
 
   const byEnOption = { questions: [{ id: 'confirm', options: [{ label: 'Run as planned (Recommended)' }, { label: 'Revise plan' }] }] }
   assert.equal(askKindOf(byEnOption), 'hitl1')
+})
+
+// 负例留证 2026-12-20：BUG-884——hitl-fold 的 user/message 分支不查 source.kind、TOOL_OUTCOME_UNKNOWN
+// 结果被当普通终态关闭 pending。修复后两者都不关闭；真人 source.kind=user 与正常 answers 仍关闭。
+test('BUG-884 foldHitlPending：非人类消息 / TOOL_OUTCOME_UNKNOWN 保持 pending', () => {
+  assert.equal(foldHitlPending([ask('t'), { type: 'user/message', data: { source: { kind: 'time-context' } } }]).pending, true)
+  assert.equal(foldHitlPending([ask('t'), { type: 'user/message', data: { source: { kind: 'guard' } } }]).pending, true)
+  assert.equal(foldHitlPending([ask('t'), {
+    type: 'tool/result',
+    data: {
+      message: { toolCallId: 'call_1', isError: true, content: [{ type: 'text', text: 'interrupted after recorded' }] },
+      error: { name: 'ToolOutcomeUnknownError', code: 'TOOL_OUTCOME_UNKNOWN' },
+    },
+  }]).pending, true)
+  assert.equal(foldHitlPending([ask('t'), { type: 'user/message', data: { source: { kind: 'user' } } }]).pending, false)
 })

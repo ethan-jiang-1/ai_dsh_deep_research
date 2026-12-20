@@ -6,10 +6,11 @@
  * 手写的可视化成品视而不见（issue 2026-12-10-v61-final-file-surfacing）。
  * 内容读取走 artifact-read 的 policy 登记（`final/*.html` = 非空文本）。
  */
+import { isHtmlViewFileName } from '../../lib/run/artifact-read.ts'
 
 /** html 版本号 `report-vN.html` → N；无版本号 → null。 */
 export function htmlVersionOf(name: string): number | null {
-  const match = /-v([1-9]\d{0,5})\.html$/.exec(name)
+  const match = /-v([1-9]\d{0,5})\.html$/i.exec(name)
   return match?.[1] === undefined ? null : Number(match[1])
 }
 
@@ -18,7 +19,7 @@ export function htmlVersionOf(name: string): number | null {
  * @param names - `final/` 目录内的文件名全集（不含路径前缀）。
  */
 export function htmlViewNamesOf(names: readonly string[]): readonly string[] {
-  const html = names.filter(name => name.toLowerCase().endsWith('.html'))
+  const html = names.filter(isHtmlViewFileName)
   const byNewest = (a: string, b: string): number => {
     const va = htmlVersionOf(a)
     const vb = htmlVersionOf(b)
@@ -70,4 +71,19 @@ export function changedWatchedNames(
 function finalVersionTokenOf(name: string): string {
   const match = /-?v([1-9]\d{0,5})\.(?:md|json)$/.exec(name)
   return match?.[1] === undefined ? '' : match[1]
+}
+
+/**
+ * 当前版本的 HTML 视图：优先同版本（`report-vN.html`），没有同版本才回退最新一个（无版本 html 同样兜底）。
+ * @param names - `final/` 目录内文件名全集。
+ * @param version - 当前目标终稿版本（`finalTargetOf(...).version`）；null = 通用地址/未选版本。
+ */
+export function htmlViewNameForVersion(names: readonly string[], version: number | null): string | null {
+  const views = htmlViewNamesOf(names)
+  if (views.length === 0) return null
+  if (version !== null) {
+    const exact = views.find(name => htmlVersionOf(name) === version)
+    if (exact !== undefined) return exact
+  }
+  return views[0] ?? null
 }

@@ -19,7 +19,7 @@ import { parseBriefDocument } from '../lib/run/brief-schema.ts'
 import { decodeProtocol } from '../lib/run/protocol-fold.ts'
 import {
   decisionsLines,
-  isHitl2Mention,
+  isHitl2DecisionMention,
   parseReadinessDeclaration,
   readinessOfSources,
   runTypeFromQuestionText,
@@ -163,6 +163,9 @@ function guardHome(): string {
   return home.replaceAll('\\', '/').replace(/\/+$/, '')
 }
 
+/** BUG-879：POSIX isAbsolute 不认 Windows 盘符路径；guard 面必须同时识别两种根。 */
+const isAnyAbsolutePath = (value: string): boolean => isAbsolute(value) || /^[A-Za-z]:\//.test(value.replaceAll('\\', '/'))
+
 /** `~/` 展开不得经过 `path.join`（它会词法折叠 `..`，重新制造 symlink/.. 绕过）。 */
 export function expandGuardHome(raw: string): string {
   if (raw === '~') return guardHome()
@@ -176,16 +179,28 @@ export function expandGuardHome(raw: string): string {
  * `realpath` 之前把 `symlink/..` 词法抵消，正是 BUG-792 的根因。
  */
 function resolvePhysicalAbsolute(rawAbs: string, depth = 0): string {
-  if (depth > 40) return posix.normalize(rawAbs)
-  let current = '/'
+  const normalized = rawAbs.replaceAll('\\', '/')
+  if (depth > 40) return posix.normalize(normalized)
+  // BUG-879：旧实现硬编码 current='/' → Windows `C:/...` 被当成 `/C:/...` 去 lstat（永 ENOENT）。
+  // 盘符根改从 root 起拼；`..` 不能交给 POSIX dirname(`C:/a`)（会得 `C:` 丢根）。
+  const drive = /^([A-Za-z]):\//.exec(normalized)
+  const root = drive === null ? '/' : `${drive[0].slice(0, 2)}/`
+  const body = drive === null ? normalized.replace(/^\/+/, '') : normalized.slice(drive[0].length)
+  const parentOf = (value: string): string => {
+    if (value === root || value === '/') return value
+    const cut = value.slice(0, value.lastIndexOf('/'))
+    if (cut === '') return '/'
+    return /^[A-Za-z]:$/.test(cut) ? `${cut}/` : cut
+  }
+  let current = root
   let symlinks = 0
-  for (const seg of rawAbs.replaceAll('\\', '/').split('/')) {
+  for (const seg of body.split('/')) {
     if (seg === '' || seg === '.') continue
     if (seg === '..') {
-      current = dirname(current)
+      current = parentOf(current)
       continue
     }
-    const candidate = current === '/' ? `/${seg}` : `${current}/${seg}`
+    const candidate = current.endsWith('/') ? `${current}${seg}` : `${current}/${seg}`
     let stat
     try { stat = lstatSync(candidate) } catch { current = candidate; continue }
     if (!stat.isSymbolicLink()) {
@@ -193,13 +208,13 @@ function resolvePhysicalAbsolute(rawAbs: string, depth = 0): string {
       continue
     }
     symlinks += 1
-    if (symlinks > 40) return posix.normalize(rawAbs)
+    if (symlinks > 40) return posix.normalize(normalized)
     let target: string
     try {
       target = realpathSync(candidate)
     } catch {
       const link = readlinkSync(candidate)
-      target = isAbsolute(link) ? link : resolve(dirname(candidate), link)
+      target = isAbsolute(link) || /^[A-Za-z]:[\\/]/.test(link) ? link : resolve(dirname(candidate), link)
     }
     current = resolvePhysicalAbsolute(target, depth + 1)
   }
@@ -208,12 +223,13 @@ function resolvePhysicalAbsolute(rawAbs: string, depth = 0): string {
 
 /** 组装绝对原始路径（保留 `..` 段给物理解析器；`path.resolve` 会提前折叠）。 */
 function guardAbsoluteRaw(raw: string, cwd?: string): string | null {
-  const expanded = expandGuardHome(raw.trim()).replaceAll('\\', '/')
+  // BUG-879：先把 `\\` 归成 `/` 再展开 `~`（Windows `~\ws` 才能被认成 `~/ws`）；旧顺序会漏。
+  const expanded = expandGuardHome(raw.trim().replaceAll('\\', '/'))
   if (expanded === '') return null
-  if (isAbsolute(expanded)) return expanded
+  if (isAnyAbsolutePath(expanded)) return expanded
   if (typeof cwd !== 'string' || cwd.trim() === '') return null
   const base = cwd.trim().replaceAll('\\', '/')
-  const baseAbs = isAbsolute(base) ? base : resolve(base).replaceAll('\\', '/')
+  const baseAbs = isAnyAbsolutePath(base) ? base : resolve(base).replaceAll('\\', '/')
   return `${baseAbs.replace(/\/+$/, '')}/${expanded}`
 }
 
@@ -226,7 +242,7 @@ export function normalizeGuardPath(raw: unknown, cwd?: string): string | null {
   if (typeof raw !== 'string') return null
   const trimmed = raw.trim()
   if (trimmed === '') return null
-  const expanded = expandGuardHome(trimmed).replaceAll('\\', '/')
+  const expanded = expandGuardHome(trimmed.replaceAll('\\', '/'))
   const absoluteRaw = guardAbsoluteRaw(trimmed, cwd)
   if (absoluteRaw === null) {
     const collapsed = posix.normalize(expanded).replace(/^(?:\.\/)+/, '').replace(/\/+$/, '')
@@ -234,8 +250,8 @@ export function normalizeGuardPath(raw: unknown, cwd?: string): string | null {
     return collapsed
   }
   const physicalAbs = resolvePhysicalAbsolute(absoluteRaw)
-  if (isAbsolute(expanded) || typeof cwd !== 'string' || cwd.trim() === '') return physicalAbs
-  const cwdPhysical = resolvePhysicalAbsolute(isAbsolute(cwd.trim()) ? cwd.trim().replaceAll('\\', '/') : resolve(cwd).replaceAll('\\', '/'))
+  if (isAnyAbsolutePath(expanded) || typeof cwd !== 'string' || cwd.trim() === '') return physicalAbs
+  const cwdPhysical = resolvePhysicalAbsolute(isAnyAbsolutePath(cwd.trim()) ? cwd.trim().replaceAll('\\', '/') : resolve(cwd).replaceAll('\\', '/'))
   const rel = relative(cwdPhysical, physicalAbs).replaceAll('\\', '/')
   if (rel !== '' && !rel.startsWith('..') && !isAbsolute(rel)) return rel
   return physicalAbs
@@ -259,19 +275,47 @@ function isRepoScaffoldPath(norm: string, cwd?: string): boolean {
   return REPO_SCAFFOLD_REL_RE.test(rel)
 }
 
+/** BUG-856：workflow 脚本是宿主 realm 可执行面，允许任意 script = 绕过所有写护栏的 VM 逃逸。
+ *  只准原样运行随包固定配方（content/waves/*.js）；脚本与正本有任一字节差异即拒。
+ *  比对只做换行归一 + 首尾 trim（模型 read 工具可能丢末尾换行），不改变代码语义。 */
+export function validateWorkflowRecipeGuard(input: {
+  readonly toolName: string
+  readonly args: Record<string, unknown> | undefined
+  readonly allowedScripts: readonly string[]
+  readonly delegationDepth?: number | undefined
+}): string | null {
+  if (input.toolName !== 'workflow') return null
+  // BUG-878：workflow 子代理会继承 research-wave 与 tool-workflow（vendor startChild 不传
+  // agentPreset / maxDepth）。深度 2 起禁止再开 workflow，否则每层 8 个新预算可无限递归放大。
+  if (typeof input.delegationDepth === 'number' && input.delegationDepth >= 2) {
+    return '[guard:workflow-depth] workflow 只允许在 delegationDepth<=1 的 research-wave 顶层调用；子代理再递归 workflow 会被继承 research-wave + tool-workflow 无界放大，已拒绝。'
+  }
+  const script = input.args?.script
+  if (typeof script !== 'string' || script.trim() === '') {
+    return '[guard:workflow-recipe] workflow 调用必须携带 script（内容 = 随包固定配方 content/waves/lens-fanout.js 原文）；不接受缺省/改写脚本。'
+  }
+  const normalized = script.replaceAll('\r\n', '\n').trim()
+  if (input.allowedScripts.some(allowed => allowed.replaceAll('\r\n', '\n').trim() === normalized)) return null
+  return '[guard:workflow-recipe] workflow 只允许运行随包固定配方（content/waves/lens-fanout.js 原样）；任意自写脚本可经 vm realm 原型链取得 process/node:fs 并绕过全部写护栏，已拒绝。'
+}
+
 export function isCriticRole(input: {
   readonly preset?: string | null
-  readonly teamMemberName?: string | null
-  readonly loadedSkills?: readonly string[]
 }): boolean {
-  if (input.preset === 'critic') return true
-  if (
-    typeof input.teamMemberName === 'string'
-    && /(?:^|[\s_-])critic(?:[\s_-]|\d|$)/i.test(input.teamMemberName)
-  ) {
-    return true
+  // BUG-857：critic 身份只认 preset；loadedSkills / teamMemberName 是普通协作信号，
+  // 不得当作提权凭据（否则任何会话先调一次 skill 或取个 critic 名字就能写 review 工件）。
+  return input.preset === 'critic'
+}
+
+/** 取路径中**最末**一个 `drt_<slug>/` 段之后的相对路径；祖先目录里的 `drt_*` 不夺权。
+ *  BUG-859：旧正则从左侧首个 `drt_` 贪婪匹配，工作区路径含 `drt_projects` 之类祖先后
+ *  `inBundle[1]` 会变成 `drt_demo/review/...`，owner 守卫全失效。 */
+function bundleRelativeOf(candidate: string): string | null {
+  const parts = candidate.replaceAll('\\', '/').split('/')
+  for (let i = parts.length - 2; i >= 0; i -= 1) {
+    if (/^drt_[\w.-]+$/i.test(parts[i] ?? '')) return parts.slice(i + 1).join('/')
   }
-  return Boolean(input.loadedSkills?.some(s => s === 'claim-verdict' || s === 'adversarial-review'))
+  return null
 }
 
 const CRITIC_ALLOWED_BUNDLE_REL_RE = /^(?:review\.md|review\/readiness\.json)$/i
@@ -312,10 +356,10 @@ export function isCriticRestrictedTarget(pathStr: string, cwd?: string): boolean
   if (norm === null || isRepoScaffoldPath(norm, cwd)) return false
   let matchedBundle = false
   for (const candidate of [...resolvedGuardCandidates(norm, cwd), ...rawGuardCandidates(pathStr, cwd)]) {
-    const inBundle = /(?:^|\/)(?:archive\/|_abandoned\/)?drt_[\w.-]+\/(.+)$/i.exec(candidate)
-    if (inBundle?.[1] !== undefined) {
+    const rel = bundleRelativeOf(candidate)
+    if (rel !== null) {
       matchedBundle = true
-      if (!CRITIC_ALLOWED_BUNDLE_REL_RE.test(inBundle[1])) return true
+      if (!CRITIC_ALLOWED_BUNDLE_REL_RE.test(rel)) return true
     }
   }
   if (matchedBundle) return false
@@ -337,9 +381,8 @@ export function artifactOwnerRestriction(
   if (norm === null || isRepoScaffoldPath(norm, cwd)) return null
   const candidates = [...resolvedGuardCandidates(norm, cwd), ...rawGuardCandidates(pathStr, cwd)]
   for (const candidate of candidates) {
-    const inBundle = /(?:^|\/)(?:archive\/|_abandoned\/)?drt_[\w.-]+\/(.+)$/i.exec(candidate)
-    const rel = inBundle?.[1]
-    if (rel === undefined) continue
+    const rel = bundleRelativeOf(candidate)
+    if (rel === null) continue
     if (CRITIC_ALLOWED_BUNDLE_REL_RE.test(rel)) {
       if (!caller.isCritic) return { owner: 'critic', rel }
       continue
@@ -490,11 +533,37 @@ export function isWorkspaceDefaultsTarget(
   return isWorkspaceConfigTarget(pathStr, 'research-defaults.json', workspaceRoot, workingDir)
 }
 
-function extractPresentPaths(args: Record<string, unknown> | undefined, cwd?: string): string[] {
+/**
+ * 把 present 的原始路径按**会话 cwd**解析成工作区根相对路径（或绝对路径）。
+ * BUG-858：`tool-present` 用 `workingDirectory.ensure()` 的会话 cwd 解析相对路径；守卫不能拿
+ * `session.header.cwd`（工作区根）当解析 base——`cd drt_x/final` 后 `v1.md` 会解析成根下 `v1.md`，
+ * 既不匹配 drt_ 的 final 族也不触发核对。workspaceRoot 缺省 = cwd（旧调用语义不变）。
+ */
+function presentPathForRoot(raw: string, cwd?: string, workspaceRoot?: string): string | null {
+  const norm = normalizeGuardPath(raw, cwd)
+  if (norm === null) return null
+  if (isAbsolute(norm) || typeof cwd !== 'string' || cwd.trim() === '') return norm
+  const root = workspaceRoot ?? cwd
+  if (typeof root !== 'string' || root.trim() === '') return norm
+  const cwdAbs = isAbsolute(cwd) ? cwd : resolve(cwd)
+  const cwdPhysical = resolvePhysicalAbsolute(cwdAbs.replaceAll('\\', '/')).replace(/\/+$/, '')
+  const abs = `${cwdPhysical}/${norm}`
+  const rootPhysical = resolvePhysicalAbsolute(root.trim().replaceAll('\\', '/'))
+  const rel = relative(rootPhysical, abs).replaceAll('\\', '/')
+  if (rel !== '' && !rel.startsWith('..') && !isAbsolute(rel)) return rel
+  return abs
+}
+
+function extractPresentPaths(
+  args: Record<string, unknown> | undefined,
+  cwd?: string,
+  workspaceRoot?: string,
+): string[] {
   const out: string[] = []
   if (args === undefined) return out
   const push = (v: unknown) => {
-    const p = normalizeGuardPath(v, cwd)
+    if (typeof v !== 'string') return
+    const p = presentPathForRoot(v, cwd, workspaceRoot)
     if (p !== null) out.push(p)
   }
   if (Array.isArray(args.files)) {
@@ -587,7 +656,7 @@ function validateSingleBundlePresent(input: {
   if (qText === null) {
     missing.push('question.md 缺失')
   } else {
-    const hasHitl2 = decisionsLines(qText).some(line => isHitl2Mention(line))
+    const hasHitl2 = decisionsLines(qText).some(line => isHitl2DecisionMention(line))
     if (!hasHitl2) {
       missing.push('question.md §Decisions 缺 HITL2 拍板记录行（须先完成 HITL2 审阅确认并回写记账）')
     }
@@ -621,14 +690,18 @@ function resolveFinalWithinCwd(
  */
 export function validatePresentGuard(input: {
   readonly args: Record<string, unknown> | undefined
+  /** 会话当前工作目录（`workingDirectory.ensure()` 的语义）；相对 present 路径按它解析。 */
   readonly cwd?: string
+  /** 不可变工作区根（`session.header.cwd`）；预算 bundle 归属。缺省 = cwd（旧调用语义）。 */
+  readonly workspaceRoot?: string
   readonly io: GuardDiskIo
 }): string | null {
-  const paths = extractPresentPaths(input.args, input.cwd)
+  const root = input.workspaceRoot ?? input.cwd
+  const paths = extractPresentPaths(input.args, input.cwd, root)
   if (paths.length === 0) return null
 
   const targets = paths.filter(
-    p => resolveFinalWithinCwd(p, input.cwd) !== null || /(?:^|\/)(?:drt_[\w.-]+\/|final\.md$|final\/)/i.test(p),
+    p => resolveFinalWithinCwd(p, root) !== null || /(?:^|\/)(?:drt_[\w.-]+\/|final\.md$|final\/)/i.test(p),
   )
   if (targets.length === 0) return null
 
@@ -638,7 +711,7 @@ export function validatePresentGuard(input: {
 
   const byBundle = new Map<string, { finalVersions: number[]; readerVersions: number[] }>()
   for (const p of targets) {
-    const resolved = resolveFinalWithinCwd(p, input.cwd)
+    const resolved = resolveFinalWithinCwd(p, root)
     // 交付副本必须落在当前工作区内的 drt_<slug>/final 族；绝对外部/../symlink 逃逸一律拒收。
     if (resolved === null) {
       return '[guard:present-prereq] 交付副本必须在当前研究工作区内且属于 drt_<slug>/final 族（绝对外部路径、../ 与 symlink 逃逸均不接受）。'

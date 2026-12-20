@@ -4,7 +4,9 @@
 // 若放开 dirty vendor/dsh、notes/archived 历史改写、凭据文件或 .claude/CLAUDE.md 入库 → 本文件红。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { evaluateStagedWriteBoundary, parseNameStatusOutput } from '../../../checks/lib/harness/write-boundary.ts'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { evaluateStagedWriteBoundary, parseNameStatusOutput, submodulePinnedCommitOf } from '../../../checks/lib/harness/write-boundary.ts'
 
 test('write-boundary 拦截 vendor/dsh 脏修改、历史归档 Note 篡改、凭据与 .claude/CLAUDE.md 入库', () => {
   const dirtyVendor = evaluateStagedWriteBoundary({
@@ -119,4 +121,39 @@ test('EXP-002 write-boundary 拦截把冻结 Note 用 git mv 移出 notes/archiv
   })
   assert.equal(movedOut.ok, false, '未经 ALLOW_ARCHIVED_EDIT=1 不得将 archived Note 移出归档区')
   assert.match(movedOut.reasons.join('\n'), /notes\/archived\//)
+})
+
+
+// 负例留证 2026-12-20：BUG-865——修复前 `git mv .gitmodules .gitmodules.bak` / `git mv vendor/dsh vendor/dsh2`
+// 的 R100 oldPath 完全不被写边界检查 → ok:true；修复后 oldPath 也触发 vendor/dsh 只读铁律。
+test('BUG-865：rename/copy 的 oldPath 为 vendor/dsh 或 .gitmodules 同样拦（无 ALLOW 不可绕过）', () => {
+  for (const entry of [
+    { status: 'R100', oldPath: '.gitmodules', path: '.gitmodules.bak' },
+    { status: 'R100', oldPath: 'vendor/dsh', path: 'vendor/dsh2' },
+    { status: 'C100', oldPath: 'vendor/dsh', path: 'vendor/dsh-copy' },
+  ]) {
+    const r = evaluateStagedWriteBoundary({ stagedEntries: [entry], vendorDirty: '' })
+    assert.equal(r.ok, false, `oldPath ${entry.oldPath} → ${entry.path} 必须拦`)
+    assert.match(r.reasons.join('\n'), /只读铁律/)
+  }
+  const allowed = evaluateStagedWriteBoundary({
+    stagedEntries: [{ status: 'R100', oldPath: 'vendor/dsh', path: 'vendor/dsh2' }],
+    vendorDirty: '',
+    allowVendorPinBump: true,
+  })
+  assert.equal(allowed.ok, true, '显式 ALLOW_VENDOR_PIN_BUMP=1 是唯一授权口')
+})
+
+// 负例留证 2026-12-20：BUG-865——`git submodule status` 不加 --cached 时 `+` 表示 index 与
+// worktree 不一致；旧正则 /^[-+ ]?/ 把 `+` 剥掉只看 SHA → index gitlink 篡改三连门全绿。
+test('BUG-865：submodule pin 取 --cached index，且 + / - / U 前缀一律视为不可信', () => {
+  const pin = '22a53e17f6b4c38096bfa655da76c46f2f9887b3'
+  assert.equal(submodulePinnedCommitOf(` ${pin} vendor/dsh (tag)\n`), pin)
+  assert.equal(submodulePinnedCommitOf(`+${pin} vendor/dsh (tag)\n`), null)
+  assert.equal(submodulePinnedCommitOf(`-${pin} vendor/dsh (tag)\n`), null)
+  assert.equal(submodulePinnedCommitOf(`U${pin} vendor/dsh (tag)\n`), null)
+  assert.equal(submodulePinnedCommitOf(''), null)
+  const source = readFileSync(join(process.cwd(), 'checks/verify/gates/d-vendor.ts'), 'utf8')
+  const cachedCalls = source.match(/\['submodule', 'status', '--cached', 'vendor\/dsh'\]/g) ?? []
+  assert.equal(cachedCalls.length, 2, 'vendor-pin 与 pin-agreement 都必须走 --cached index gitlink')
 })

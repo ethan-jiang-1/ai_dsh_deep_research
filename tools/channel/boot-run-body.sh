@@ -241,7 +241,7 @@ profile_ok() {
 # 两道闸分工（别合并）：profile_ok 查组合**在场**（幂等跳过安装的依据，只看文件存在）；
 # drift_check（下方 ②）查**内容**（pack 源 ↔ 镜像逐文件比对）——绿了前者不代表镜像新鲜，
 # 陈旧镜像靠后者拦（2026-10-11 实测：镜像 client 旧于源半天，本函数绿、漂移检测红拦下）。
-if profile_ok; then
+if profile_ok && [ "${DSH_RUN_REBUILD:-0}" != "1" ]; then
   echo "boot-run: research profile 组合在位（幂等跳过安装）"
 else
   # BUG-850：`--from-default-profile web` 是**破坏性 replace**（上游 v0.2.1-alpha.2 起明示：
@@ -267,11 +267,18 @@ else
   USER_PATCH_BACKUP=""
   restore_user_patch() {
     if [ -n "$USER_PATCH_BACKUP" ] && [ -f "$USER_PATCH_BACKUP" ]; then
-      cp "$USER_PATCH_BACKUP" "$PROFDIR/cordis.patch.yml"
-      rm -f "$USER_PATCH_BACKUP"
-      USER_PATCH_BACKUP=""
-      echo "boot-run: 用户层 cordis.patch.yml 已原样恢复（重建不丢用户配置）"
+      # BUG-866：rm -rf 后 PROFDIR 已不存在，cp 前必须先建目录；失败时备份必须保留（不得先删）。
+      mkdir -p "$PROFDIR" || { echo "boot-run: 用户层恢复前建目录失败，备份保留在 $USER_PATCH_BACKUP" >&2; return 1; }
+      if cp "$USER_PATCH_BACKUP" "$PROFDIR/cordis.patch.yml"; then
+        rm -f "$USER_PATCH_BACKUP"
+        USER_PATCH_BACKUP=""
+        echo "boot-run: 用户层 cordis.patch.yml 已原样恢复（重建不丢用户配置）"
+      else
+        echo "boot-run: 用户层恢复失败，备份保留在 $USER_PATCH_BACKUP" >&2
+        return 1
+      fi
     fi
+    return 0
   }
   if [ -f "$PROFDIR/cordis.patch.yml" ]; then
     USER_PATCH_BACKUP="$(mktemp "${TMPDIR:-/tmp}/boot-run-user-patch.XXXXXX")"

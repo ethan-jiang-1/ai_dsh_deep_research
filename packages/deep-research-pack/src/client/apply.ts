@@ -351,6 +351,7 @@ export function applyClient(ctx: ClientContext, inject: readonly string[]): void
         runSource,
         openSession,
         openSessionFinal,
+        finalAvailability,
       }),
     }, ResearchInboxCard)), 'deep-research-pack: research inbox card')
 
@@ -447,6 +448,8 @@ export function applyClient(ctx: ClientContext, inject: readonly string[]): void
           locale: 'deepResearchPack',
           inject: () => ({
             runSource,
+            // BUG-885：V6.0 S4 全屏阅读的 HITL 提示条依赖 follow；此处漏注时生产永不渲染（单测手传掩盖了它）。
+            follow,
             openStatus: (opts?: { readonly preferNewPane?: boolean }) => { revealStatusTab(undefined, opts) },
             // V6.0 S3：终稿工具栏「过程」直达推理脉络（好奇心重的用户不用再多点一下）。
             openProcess: () => { revealGraphTab() },

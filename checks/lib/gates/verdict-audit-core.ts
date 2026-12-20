@@ -17,6 +17,7 @@ import { createHash } from 'node:crypto'
 import { readinessOf } from '../shared/node-gate-contracts.ts'
 import { textOfStrict } from '../shared/unknown-readers.ts'
 import { WRITE_TOOLS as PACK_WRITE_TOOLS } from '../../../packages/deep-research-pack/src/lib/events/journal-wire.ts'
+import { slugInArgs } from '../../../packages/deep-research-pack/src/lib/run/bundle-bind.ts'
 
 /** 四值裁决（contract §4.2）。 */
 export const VERDICT_VALUES = ['supported', 'partially_supported', 'unsupported', 'unverifiable']
@@ -100,6 +101,10 @@ export interface SessionFacts {
   parentSession: string | null
   assistantTexts: string[]
   toolNames: string[]
+  /** BUG-876：本会话 write/edit 等写工具碰过的 bundle slug（归属校验，CLI/service 会话日志解析）。 */
+  boundSlugs?: string[]
+  /** 会话 header 的 cwd（旧夹具可缺席）。 */
+  cwd?: string | null
 }
 
 /** `auditClaimVerdicts` 的统计面（报告与门禁消费）。 */
@@ -127,7 +132,7 @@ const isTrue = (v: unknown): boolean => typeof v === 'boolean' && v
 export const normalizeText = (s: unknown): string => textOfStrict(s).replace(/\s+/gu, ' ').trim()
 
 /** 去掉 `[来源: …]` 标记再归一——claim 是从 final 抄的句子，标记不该影响「表内条目真实」。 */
-export const stripCitations = (text: unknown): string => normalizeText(textOfStrict(text).replace(/\[来源\s*:[^\]]*\]/gu, ' '))
+export const stripCitations = (text: unknown): string => normalizeText(textOfStrict(text).replace(/\[(?:来源|source)\s*[:：][^\]]*\]/giu, ' '))
 
 /** 原文一致口径：去结尾空白与 Unicode 格式控制字符（\p{Cf}，含 \u200b-\u200d/\u2060/\ufeff）；内部字符不许改（BUG-485 / EXP-043）。 */
 const stripZws = (s: unknown): string => textOfStrict(s).replace(/\p{Cf}/gu, '')
@@ -304,8 +309,10 @@ export function parseSessionFacts(text: string): SessionFacts {
   let preset: string | null = null
   let depth: number | null = null
   let parentSession: string | null = null
+  let cwd: string | null = null
   const assistantTexts: string[] = []
   const toolNames: string[] = []
+  const boundSlugs = new Set<string>()
   for (const line of text.split('\n')) {
     if (line.trim() === '') continue
     let event: unknown
@@ -316,6 +323,10 @@ export function parseSessionFacts(text: string): SessionFacts {
       preset = typeof event.agentPreset === 'string' ? event.agentPreset : null
       depth = typeof event.delegationDepth === 'number' ? event.delegationDepth : null
       parentSession = typeof event.parentSession === 'string' ? event.parentSession : null
+      cwd = typeof event.cwd === 'string' ? event.cwd : null
+    } else if (event.type === 'agent-preset/selected') {
+      // BUG-876：会话头 agentPreset 可缺席；运行期 selected 事件才是 durable 选择。
+      if (preset === null && typeof data.agentPreset === 'string') preset = data.agentPreset
     } else if (event.type === 'assistant/message') {
       const message = isPlainObject(data.message) ? data.message : {}
       const content = message.content
@@ -329,10 +340,16 @@ export function parseSessionFacts(text: string): SessionFacts {
       if (said.trim() !== '') assistantTexts.push(said)
     } else if (event.type === 'tool/call') {
       const name = data.name
-      if (typeof name === 'string') toolNames.push(name)
+      if (typeof name === 'string') {
+        toolNames.push(name)
+        if (PACK_WRITE_TOOLS.has(name)) {
+          const slug = slugInArgs(name, data.arguments)
+          if (slug !== undefined) boundSlugs.add(slug)
+        }
+      }
     }
   }
-  return { preset, depth, parentSession, assistantTexts, toolNames }
+  return { preset, depth, parentSession, assistantTexts, toolNames, boundSlugs: [...boundSlugs], cwd }
 }
 
 /**
@@ -379,6 +396,10 @@ export interface ClaimVerdictAuditInput {
   reviewText?: string | null
   /** child 会话事实（CLI 注入）。 */
   sessions?: Record<string, SessionFacts>
+  /** BUG-876：本 bundle 的 slug；给出时要求 child.parentSession 是它的 Lead 且写过本 bundle。 */
+  bundleSlug?: string | null
+  /** BUG-876：parentSession → 会话事实（CLI 注入；用来拒绝跨 run Critic 重放）。 */
+  parentSessions?: Record<string, SessionFacts>
   bundleFiles?: readonly string[] | null
   topicsText?: string | null
   readinessPass?: boolean | null
@@ -395,6 +416,8 @@ export function auditClaimVerdicts({
   finalText = null,
   reviewText = null,
   sessions = {},
+  bundleSlug = null,
+  parentSessions = {},
   bundleFiles = null,
   topicsText = null,
   readinessPass = null,
@@ -583,6 +606,17 @@ export function auditClaimVerdicts({
       }
       if (!(typeof facts.depth === 'number' && facts.depth >= 1) || !nonEmptyString(facts.parentSession)) {
         add('session-depth', `${where}：会话 depth=${String(facts.depth)} / parentSession=${String(facts.parentSession)}——不是一次独立 child activation`)
+      }
+      if (typeof bundleSlug === 'string' && bundleSlug !== '') {
+        // BUG-876：parentSession 非空不够——要证明它是**本 bundle** 的 Lead（写绑 slug），否则
+        // 旧 run 的 critic 会话可被重放作本 run 的裁决。lead 必须顶层（preset=lead, depth=0）。
+        const parentId = facts.parentSession
+        const parent = typeof parentId === 'string' ? parentSessions[parentId] : undefined
+        if (parent === undefined) {
+          add('session-owner', `${where}：parentSession ${String(parentId)} 的会话事实不在场——无法确认它是本 bundle 的 Lead`)
+        } else if (parent.preset !== 'lead' || parent.depth !== 0 || !Array.isArray(parent.boundSlugs) || !parent.boundSlugs.includes(bundleSlug)) {
+          add('session-owner', `${where}：parentSession ${String(parentId)} 不是本 bundle（${bundleSlug}）的 Lead（preset=${String(parent.preset)} depth=${String(parent.depth)} boundSlugs=${JSON.stringify(parent.boundSlugs ?? [])}）——跨 run Critic 会话不得重放`)
+        }
       }
       for (const tool of facts.toolNames) {
         if (VERIFIER_WRITE_TOOLS.has(tool)) add('verifier-wrote', `${where}：验证者会话调过 ${tool}（只读纪律是任务形状，调用即红）`)

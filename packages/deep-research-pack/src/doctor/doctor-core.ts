@@ -4,7 +4,7 @@
  */
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
-import { asRecord } from '../lib/shared/text-fold.ts'
+import { asRecord, stripBom } from '../lib/shared/text-fold.ts'
 
 /** dump config 判读结果。 */
 export interface DumpConfigVerdict {
@@ -125,7 +125,8 @@ export function evaluateDumpConfig(
  */
 export function evaluateSettingsJson(rawText: string, settingsPath: string): SettingsVerdict {
   try {
-    const parsed: unknown = JSON.parse(rawText)
+    // BUG-882：与 settings 的其它读取面同源先剥 BOM（JSON.parse 会报 Unexpected token）。
+    const parsed: unknown = JSON.parse(stripBom(rawText))
     const rec = asRecord(parsed)
     if (rec?.schemaVersion !== 2) {
       return { workspace: null, warning: `${settingsPath} schemaVersion=${String(rec?.schemaVersion)}（期望 2）` }

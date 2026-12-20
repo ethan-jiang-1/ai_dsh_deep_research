@@ -145,7 +145,7 @@ test('AST 推导负控：无外部解析器 import 不得归为 external；单�
  * 涨了必须解释（预算不能涨）、降了必须销账（把预算改小），与 `no-unknown-casts` 的 `--prune` 同款纪律。
  * 判定口径 = `asset-ledger` 的 AST 推导，非手写：新增只引用同模块内联样例的 spec 会直接把它推上去。
  */
-const SELF_REFERENTIAL_BUDGET = 47
+const SELF_REFERENTIAL_BUDGET = 46
 
 test('自证裁判预算：self-referential 资产精确等于预算（涨 = 红，降 = 销账后改小）', () => {
   const selfReferential = LEDGER.assets.filter(asset => asset.oracleType === 'self-referential')

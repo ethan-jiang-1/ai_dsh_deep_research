@@ -394,3 +394,18 @@ test('BUG-805：auditCriticalCount 接受含点号的合法 bundle slug', () => 
     reason: `audit.md 报告 bundle 标识与目录不符（标题 ${dotted}；目录 drt_other）`,
   })
 })
+
+// 负例留证 2026-12-20：BUG-873——deliveryGate 的 escalation 豁免扫整个 question.md；模板正文
+// 「- 交互契约：仅 HITL1 与 HITL2 两点交互」就被 isHitl2Mention 当 HITL2 拍板行 → FAIL review
+// 的交付判 PASS。修复后只认 ## Decisions 内的 HITL2 记录。
+test('BUG-873 deliveryGate escalation：只认 ## Decisions 的 HITL2，模板 HITL2 提及不豁免', () => {
+  withCompleteBundle((dir) => {
+    writeFileSync(join(dir, 'question.md'), '# Q\n- 研究类型: comparison\n\n- 交互契约：仅 HITL1 与 HITL2 两点交互\n\n## Decisions（append-only，最新在上）\n\n- 2026-09-28 HITL1 定稿（fixture）\n')
+    writeFileSync(join(dir, 'review.md'), '# Review\n\n## readiness: FAIL\n- 未决项 1 条按上限升级到本次审阅，由用户裁决。\n')
+    mkdirSync(join(dir, 'review'), { recursive: true })
+    writeFileSync(join(dir, 'review', 'readiness.json'), JSON.stringify({ version: 2, readiness: 'FAIL', conditional: false, counts: { critical: 1, major: 0, minor: 0, unverified: 0, rechecked_urls: 0 } }))
+    const g = deliveryGate(dir, '2026-10-08')
+    assert.equal(g.status, 'RED')
+    assert.match(g.detail, /越过审查前置/, '模板里的 HITL2 描述不得触发 escalation 豁免')
+  })
+})

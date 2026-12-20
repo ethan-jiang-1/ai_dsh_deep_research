@@ -186,13 +186,19 @@ export function partitionSidebarSessions<T extends SidebarSessionItem>(
   }
 
   // BUG-852：同一 drt_<slug> 书架最多保留 1 条已交付报告（非 rewind 优先，再按置顶与时间）；多余继承副本退入 other。
+  // BUG-887：同一 slug 只在同一 cwd 内去重；不同工作区同名 slug 各自保留，不能互相驱逐并自动归档。
+  const dedupeKeyOf = (item: T): string | null => {
+    const slug = item.projection?.slug
+    if (typeof slug !== 'string' || slug === '') return null
+    return `${normalizePath(item.cwd) ?? ''}\u0000${slug}`
+  }
   const winnerBySlug = new Map<string, T>()
   for (const item of delivered) {
-    const slug = item.projection?.slug
-    if (typeof slug !== 'string' || slug === '') continue
-    const current = winnerBySlug.get(slug)
+    const dedupeKey = dedupeKeyOf(item)
+    if (dedupeKey === null) continue
+    const current = winnerBySlug.get(dedupeKey)
     if (current === undefined) {
-      winnerBySlug.set(slug, item)
+      winnerBySlug.set(dedupeKey, item)
       continue
     }
     const itemRewind = item.origin === 'rewind'
@@ -202,13 +208,13 @@ export function partitionSidebarSessions<T extends SidebarSessionItem>(
         (isPinned(item) && !isPinned(current))
         || (isPinned(item) === isPinned(current) && safeTimestamp(item.updatedAt) > safeTimestamp(current.updatedAt))
       ))
-    if (beats) winnerBySlug.set(slug, item)
+    if (beats) winnerBySlug.set(dedupeKey, item)
   }
   if (winnerBySlug.size > 0) {
     const dedupedDelivered: T[] = []
     for (const item of delivered) {
-      const slug = item.projection?.slug
-      if (typeof slug === 'string' && slug !== '' && winnerBySlug.get(slug) !== item) {
+      const dedupeKey = dedupeKeyOf(item)
+      if (dedupeKey !== null && winnerBySlug.get(dedupeKey) !== item) {
         other.push(item)
       } else {
         dedupedDelivered.push(item)

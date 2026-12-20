@@ -7,7 +7,7 @@
 
 ## frontmatter（status 首字段）
 
-- issues：`status`、`opened`；bugs：`status`、`severity`、`opened`。
+- issues：`status`、`opened`；bugs：`status`、`severity`、`opened`、`source`（来源分类见 bugs README）。
 - research 题名页：`status`、`opened` + banner `> 状态：`；材料仍 `topic`、一行 `intent`，**不设** status。
 - `status` = 当前阶段唯一家；状态行 `> 状态：` 镜像并记历史；目录只分活跃/归档。
 

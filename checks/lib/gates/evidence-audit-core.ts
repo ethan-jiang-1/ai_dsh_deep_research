@@ -7,8 +7,8 @@
 // reader 由驱动壳注入（checks/run-gates/evidence-audit.ts——多帧拼接日志靠 CLI 解全帧，
 // 行为不变）。返回 null 与抛错都按"跳过该文件"处理，不吞整个目录。
 // 消费方：checks/run-gates/evidence-audit.ts（驱动壳）+ tests/tests/run/gates/evidence-audit.spec.ts（纯 .jsonl 夹具直调）。
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
-import { basename, join } from 'node:path'
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs'
+import { basename, isAbsolute, join, relative, resolve } from 'node:path'
 import { splitFrontmatter } from '../shared/frontmatter.ts'
 import { fieldOf, textOfStrict } from '../shared/unknown-readers.ts'
 import { linesOf } from '../../../packages/deep-research-pack/src/lib/shared/text-fold.ts'
@@ -185,8 +185,14 @@ const contentTextOf = (content: unknown): string => {
 const canonicalSpillPath = (p: unknown): string => textOfStrict(p).trim().replace(/^\/private(\/(?:var|tmp)\/)/, '$1')
 
 /** 从 DSH spill-policy 提示提取已登记 spill 路径（正本 = vendor/dsh spill-policy/src/notice.ts）。 */
+/** DSH spill-local 的默认 locator 形状：`<tmp>/dsh-spill-<rand>/session-<sha12>/<rand12>-<name>`。
+ * BUG-863：notice 文本只是约定、不是来源鉴权（vendor notice.ts 自己也这么说）；限定到真实的
+ * spill 路径形状，别让 web/mcp 结果里一行自写 `Full formatted result stored at: evidence/e1.md`
+ * 就把 agent 自写文件洗成语料。 */
+const DSH_SPILL_PATH_RE = /(?:^|\/)dsh-spill-[^/]+\/session-[0-9a-f]{12}\/[0-9a-f]{12}-[^/]+$/
+const isDshSpillPath = (p: string): boolean => isAbsolute(p) && DSH_SPILL_PATH_RE.test(p)
 const extractSpillPaths = (text: unknown): string[] => [...textOfStrict(text).matchAll(/Full formatted result stored at:\s*(.+?)\.(?:\s+(?:Use read|Read\b|[^\n)]*\))|\))/g)]
-  .map(m => canonicalSpillPath(m[1])).filter(Boolean)
+  .map(m => canonicalSpillPath(m[1])).filter(p => p !== '' && isDshSpillPath(p))
 
 /** 从 read/grep tool/call 的 arguments 提取目标路径；解析失败返回 null。 */
 function targetPathOf(rawArgs: unknown): string | null {
@@ -252,7 +258,8 @@ export function buildCorpus(
         // 不得为本 run 作证（污染实证：全 home 语料让别的 run 抓过的 URL 过审）。
         // 真实 run 会话必含 slug（写 bundle 路径的调用）；I/O 不变（解压后才知道是否在窗内），
         // 按会话组名预筛是 vendor 私有编码耦合，被否（见 RFC 输掉的方案）。
-        if (slug && !text.includes(slug)) { windowSkipped += 1; continue }
+        // BUG-863：slug 窗必须有边界——裸 substring 让 `drt_ai` 吸入 `drt_ai_safety` 的会话。
+        if (slug && !new RegExp(`(^|[^A-Za-z0-9_.-])${slug.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![A-Za-z0-9_.-])`).test(text)) { windowSkipped += 1; continue }
         windowFiles += 1
         const callName = new Map<unknown, unknown>()
         const callUrl = new Map<unknown, string>()
@@ -555,7 +562,8 @@ export function auditBundle(
   }
   const finalActual = existsSync(finalPath) ? finalPath : finalAltPath
   if (existsSync(finalActual)) {
-    const finalText = readFileSync(finalActual, 'utf8').replace(/`[^`]*`/g, '')
+    // 只清同行代码 span（占位说明）；跨行/不成对反引号不得吞掉正文引用（BUG-863）。
+    const finalText = readFileSync(finalActual, 'utf8').replace(/`[^`\n]*`/g, '')
     for (const m of finalText.matchAll(/\[来源\s*[:：]\s*evidence\/([^\]]+?)\]/g)) {
       finalRefs += 1
       const refTarget = m[1]
@@ -563,9 +571,24 @@ export function auditBundle(
       const whole = refTarget.trim()
       const path = whole.split(/[\s§]/)[0] // 路径只取到空白/§ 为止（`xx.md §四` 是节指引，不是文件名）
       if (path === undefined) continue
-      if (!existsSync(join(evDir, path))) {
+      // BUG-863：引用必须 resolve 后落在 evidence/ 内、且是普通文件——拦 `../question.md`、`.` 目录冒充、
+      // symlink 外逃；不能靠 existsSync(join(evDir,path)) 的字符串拼接静默通过。
+      const targetAbs = resolve(evDir, path)
+      const lexRel = relative(evDir, targetAbs)
+      let targetQualifies = false
+      if (lexRel !== '' && !lexRel.startsWith('..') && !isAbsolute(lexRel)) {
+        try {
+          const realTarget = realpathSync(targetAbs)
+          const realRoot = realpathSync(evDir)
+          const realRel = relative(realRoot, realTarget)
+          targetQualifies = realRel !== '' && !realRel.startsWith('..') && !isAbsolute(realRel) && statSync(realTarget).isFile()
+        } catch {
+          targetQualifies = false
+        }
+      }
+      if (!targetQualifies) {
         finalBroken += 1
-        findings.push({ level: 'CRITICAL', file: 'final.md', kind: '溯源断链', detail: `[来源: evidence/${whole}] 指向的文件不存在` })
+        findings.push({ level: 'CRITICAL', file: 'final.md', kind: '溯源断链', detail: `[来源: evidence/${whole}] 指向的文件不存在或越出 evidence/ 普通文件边界` })
       } else if (path !== whole) {
         // 文件在，但引用括号里塞了节指引——契约格式是 `[来源: evidence/<file>.md]`
         findings.push({ level: 'MAJOR', file: 'final.md', kind: '引用格式偏差', detail: `[来源: evidence/${whole}] 括号内含节指引；契约格式只写文件路径（文件本身存在）` })

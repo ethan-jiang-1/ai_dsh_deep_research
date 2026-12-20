@@ -399,7 +399,6 @@ try {
     const entryById = new Map<string, Record<string, unknown>>(entries.map(entry => [textOf(fieldOf(entry, 'id')), entry]))
     const expectedIds = [
       'research-fetch-fallback',
-      'tool-present',
       'research-content',
       'research-defaults',
       'research-client',

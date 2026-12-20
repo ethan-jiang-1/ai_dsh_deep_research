@@ -92,3 +92,11 @@ test('BUG-686 checkNodeEngine：校验当前 Node 版本满足 engines.node（�
   assert.equal(low2422.ok, false)
   assert.match(low2422.error ?? '', /24\.22\.2/)
 })
+
+// 负例留证 2026-12-20：BUG-882——evaluateSettingsJson 直接 JSON.parse(rawText)，带 UTF-8 BOM 的
+// settings.json（真实 Windows 编辑器常见）被当坏 JSON → doctor 假红。修复：同读面先 stripBom。
+test('BUG-882 evaluateSettingsJson：带 UTF-8 BOM 的 schema2 settings 正常读取', () => {
+  const verdict = evaluateSettingsJson('\uFEFF{"schemaVersion":2,"workspace":"/tmp/ws-bom"}', 's.json')
+  assert.equal(verdict.workspace, '/tmp/ws-bom')
+  assert.equal(verdict.warning, null)
+})

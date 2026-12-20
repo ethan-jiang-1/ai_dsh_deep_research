@@ -174,7 +174,7 @@ test('单一事实源派生：runtimeJsPathsOf / packSpecifiersOf / insertedRowI
     assert.ok(Object.hasOwn(pkg.exports, t.iconKey), `exports 缺 ${t.iconKey}`)
   }
   const inserted = insertedRowIdsOf(yamlTexts)
-  assert.equal(inserted.length, 14, `预期 14 条新增行（5 preset + 2 worker + 7 bundle insert），实得 ${inserted.join(', ')}`)
+  assert.equal(inserted.length, 13, `预期 13 条新增行（5 preset + 2 worker + 6 bundle insert；BUG-860 去掉 host tool-present），实得 ${inserted.join(', ')}`)
   for (const id of ['preset-lead', 'preset-method-editor', 'preset-research-worker', 'preset-research-wave', 'research-defaults']) {
     assert.ok(inserted.includes(id), `insertedRowIdsOf 缺 ${id}`)
   }

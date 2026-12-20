@@ -157,7 +157,8 @@ export function ResearchHeaderPill(props: ResearchHeaderPillProps): ReactNode {
   const rerunPending = isRerunPendingDelivery(questionText, deliveredVersion)
   // BUG-771：交付后同一 bundle 在更晚回合又被写 = 重跑中。宿主投影与侧栏/圆点共用同一事实；
   // 这里折叠同一条 journal 流取 `reopenedAt`，不再让"交付过"短路正在进行的重跑。
-  const projection = useMemo(() => foldResearchRunEvents(events), [events])
+  // BUG-885：绝对 present 路径必须带 cwd 归一，否则 deliveredPath/reopenedAt 恒 null（重开态失效）。
+  const projection = useMemo(() => foldResearchRunEvents(events, { cwd }), [events, cwd])
   const reopened = slug !== null && (projection.reopenedAt ?? null) !== null && projection.slug === slug
 
   // BUG-772：交付声明只说明「present 那一刻文件在场」。绿点是此刻的承诺，必须先问宿主的
