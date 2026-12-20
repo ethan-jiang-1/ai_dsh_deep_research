@@ -184,7 +184,7 @@ status——材料的状态就是题的状态。
 
 | 研究题 | 一句话 |
 |---|---|
-| （暂无活跃研究题） | — |
+| [2026-12-20 classics 探索批复盘：33 个 P0/P1 的「找到」与「防住」](classics-batch-retro/README.md) | 6 类逃逸结构与 C1–C7 预防候选：先做 judge 负控与 ParseGap 差分 |
 
 最近归档 = [DSH 0.3.0 升 pin 迁移适配](../_archived/research/dsh-vendor-030-migration/README.md)（2026-12-15，Issue 卡已结）；更早 2026-12-15：[V7 方法与档案](../_archived/research/preference-entry-and-hub/README.md)；2026-12-14：[单代理 Harness 双系统借调研](../_archived/research/single-agent-harness-borrowing/README.md)。
 
