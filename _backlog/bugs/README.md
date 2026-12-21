@@ -30,6 +30,29 @@
 
 | 编号 | 严重级 | 来源 | 标题 | 状态 |
 |---|---|---|---|---|
+| [BUG-889](BUG-889-runtype-fenced-field-and-template-placeholder-quick-factual.md) | P1 | contract | runType 把代码围栏字段与未填模板默认值判成 quick_factual | 排查中 |
+| [BUG-890](BUG-890-lead-log-and-run-state-ignore-agent-preset-selected.md) | P1 | contract | isLeadLog / runStateOf 只看 header agentPreset，不认 selected 事件 | 排查中 |
+| [BUG-891](BUG-891-parse-session-facts-ignores-selected-after-header.md) | P1 | contract | parseSessionFacts 在 header 非空时忽略 agent-preset/selected | 排查中 |
+| [BUG-892](BUG-892-markdown-structure-predicates-accept-fenced-headings-and-decisions.md) | P1 | contract | Markdown 结构判据不过 mask：围栏标题/决策行冒充真实结构 | 排查中 |
+| [BUG-893](BUG-893-home-path-regex-misses-json-escaped-windows-paths.md) | P1 | contract | HOME_PATH 不认 JSON 转义后的 Windows 路径与 `<`/`[` 边界 | 排查中 |
+| [BUG-894](BUG-894-portable-bundle-path-symlink-realpath-basename-label.md) | P1 | contract | portableBundlePath 对 symlink bundle 用 realpath basename 当标签 | 排查中 |
+| [BUG-895](BUG-895-secret-scan-all-misses-review-json-and-zero-file-green.md) | P1 | contract | secret-scan --all 漏 review/*.json，0 文件仍报干净 | 排查中 |
+| [BUG-896](BUG-896-hygiene-abs-path-regex-misses-windows-forward-slash.md) | P1 | contract | hygieneOf ABS_PATH_RE 不认 Windows 正斜杠绝对路径 | 排查中 |
+| [BUG-897](BUG-897-witness-scan-binds-slug-without-cwd-cross-workspace-hitl2-pass.md) | P1 | contract | witness 只按 slug 绑定，另一工作区同名 bundle 可借 HITL2 答复 PASS | 排查中 |
+| [BUG-898](BUG-898-eof-name-case-sensitive-evidence-md-truncated-unreadable.md) | P1 | contract | EOF_NAME 大小写敏感：.MD 证据被 40 行截断成 unreadable | 排查中 |
+| [BUG-899](BUG-899-final-path-of-within-dot-slash-absolute-bypass.md) | P1 | contract | finalPathOfWithin 的 ./ 前缀绝对路径绕过 cwd containment | 排查中 |
+| [BUG-900](BUG-900-hitl-fold-late-user-question-reply-never-clears-pending.md) | P1 | contract | HITL 折叠器只认 source.kind=user：迟到 user-question-reply 不清 pending | 排查中 |
+| [BUG-901](BUG-901-event-summary-reads-pre-v4-field-paths.md) | P1 | toolchain | eventSummary 读 v3 字段路径：isError / user 文本 / preset 全错 | 排查中 |
+| [BUG-902](BUG-902-run-trajectory-tool-errors-reads-pre-v4-iserror.md) | P1 | toolchain | run-trajectory 的 toolErrors 读 data.isError（v4 在 message.isError） | 排查中 |
+| [BUG-903](BUG-903-seeded-fork-inherited-hitl-ask-lead-candidate.md) | P1 | contract | seeded fork 继承的 HITL ask 仍被当本会话挂起候选 | 排查中 |
+| [BUG-904](BUG-904-doctor-credentials-parser-false-greens-vendor-rejected-yaml.md) | P1 | contract | doctor 手写凭据解析器把 vendor 会拒的 YAML 判绿 | 排查中 |
+| [BUG-905](BUG-905-final-path-of-within-windows-containment-case-sensitive.md) | P1 | contract | finalPathOfWithin 的 Windows containment 大小写敏感 | 排查中 |
+| [BUG-906](BUG-906-finalmissing-gate-only-partial-other-status-projections-say-delivered.md) | P1 | audit | finalMissing 门控只补了一部分，其余状态投影仍说已交付 | 排查中 |
+| [BUG-907](BUG-907-graph-5s-poll-plan-loading-blanks-loaded-plan.md) | P1 | audit | 研究图 5s 轮询 plan-loading 把已加载 plan 清空 | 排查中 |
+| [BUG-908](BUG-908-version-range-caret-zero-zero-accepts-past-semver-bound.md) | P1 | toolchain | caret ^0.0.x 只比 minor 不比 patch，越界接受 | 排查中 |
+| [BUG-909](BUG-909-follow-clean-end-silently-stops-multiple-client-consumers.md) | P1 | audit | follow 流 clean-end 后多路 client 消费者静默停更 | 排查中 |
+
+（2026-12-21 classics 第二轮探索：BUG-889–BUG-909 共 21 张〔P1×21〕；来源 contract 15 / audit 3 / toolchain 3；只报不修，用户 2026-12-21 直派。）
 
 （2026-12-16 DSH 0.3.0 升级探索批：`BUG-813/814/822–824/827–829/832–833/847–848/850–855` 共 18 张〔P0×1 + P1×14 + P2×3〕**全部修复归档**。）
 
