@@ -28,7 +28,7 @@ fork 会话（seeded，继承父会话的 pending ask 前缀）被当作「本�
 - DSH 不变量：verify the world — 继承前缀不是本会话的新事实；`isSeeded` 是 fork lineage 的 vendor 判据
 - 触及面：pack 公共行为 — HITL 候选 / hitl-answer 选择
 - 授权：用户 2026-12-21 直派修复（本轮 goal）
-- 批：2026-12-21 classics 第二轮探索 — [classics-round2](../../research/classics-round2/README.md)
+- 批：2026-12-21 classics 第二轮探索 — [classics-round2](../research/classics-round2/README.md)
 
 ## 复现
 

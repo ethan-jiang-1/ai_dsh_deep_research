@@ -24,7 +24,7 @@ source: toolchain
 - DSH 不变量：verify the world — `isError` 取 vendor v4 的 `data.message.isError`
 - 触及面：工具链（analyze / 评测轨迹）
 - 授权：用户 2026-12-21 直派修复（本轮 goal）
-- 批：2026-12-21 classics 第二轮探索 — [classics-round2](../../research/classics-round2/README.md)
+- 批：2026-12-21 classics 第二轮探索 — [classics-round2](../research/classics-round2/README.md)
 
 ## 复现
 

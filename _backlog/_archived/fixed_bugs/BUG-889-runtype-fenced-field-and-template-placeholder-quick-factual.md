@@ -26,7 +26,7 @@ source: contract
 - DSH 不变量：fail-loud — 判不出类型不得默认走豁免
 - 触及面：门禁与验收合同 — `runTypeFromQuestionText` 是 quick_factual 豁免的单一判据
 - 授权：用户 2026-12-21 直派修复（本轮 goal）
-- 批：2026-12-21 classics 第二轮探索 — [classics-round2](../../research/classics-round2/README.md)
+- 批：2026-12-21 classics 第二轮探索 — [classics-round2](../research/classics-round2/README.md)
 
 ## 复现
 

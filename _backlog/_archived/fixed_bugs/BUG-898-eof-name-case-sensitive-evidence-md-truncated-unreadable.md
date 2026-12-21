@@ -24,7 +24,7 @@ source: contract
 - DSH 不变量：verify the world — 发现/策略/读上限三处对同一文件名同判
 - 触及面：pack 公共行为 — 终稿页 / 证据读面
 - 授权：用户 2026-12-21 直派修复（本轮 goal）
-- 批：2026-12-21 classics 第二轮探索 — [classics-round2](../../research/classics-round2/README.md)
+- 批：2026-12-21 classics 第二轮探索 — [classics-round2](../research/classics-round2/README.md)
 
 ## 复现
 

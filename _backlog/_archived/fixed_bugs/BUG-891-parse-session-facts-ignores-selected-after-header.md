@@ -28,7 +28,7 @@ source: contract
 - DSH 不变量：verify the world — preset 身份取 vendor 的 durable 投影（header init + selected apply），不取 creation 快照
 - 触及面：门禁与验收合同 — verdict-audit `session-preset`
 - 授权：用户 2026-12-21 直派修复（本轮 goal）
-- 批：2026-12-21 classics 第二轮探索 — [classics-round2](../../research/classics-round2/README.md)
+- 批：2026-12-21 classics 第二轮探索 — [classics-round2](../research/classics-round2/README.md)
 
 ## 复现
 

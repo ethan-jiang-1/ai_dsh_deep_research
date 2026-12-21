@@ -31,7 +31,7 @@ source: contract
 - DSH 不变量：verify the world — 以 vendor `parseCredentialsDocument` 为 oracle，不手写影子解析器
 - 触及面：pack 公共行为 — doctor / 安装诊断
 - 授权：用户 2026-12-21 直派修复（本轮 goal）
-- 批：2026-12-21 classics 第二轮探索 — [classics-round2](../../research/classics-round2/README.md)
+- 批：2026-12-21 classics 第二轮探索 — [classics-round2](../research/classics-round2/README.md)
 
 ## 复现
 

@@ -30,7 +30,7 @@ Windows 的盘符/路径段大小写不敏感：cwd 与模型给的绝对路径�
 - DSH 不变量：fail-loud — 跨平台路径必须同判（BUG-879 同款）
 - 触及面：pack 公共行为 — 终稿路径 / 交付门
 - 授权：用户 2026-12-21 直派修复（本轮 goal）
-- 批：2026-12-21 classics 第二轮探索 — [classics-round2](../../research/classics-round2/README.md)
+- 批：2026-12-21 classics 第二轮探索 — [classics-round2](../research/classics-round2/README.md)
 
 ## 复现
 

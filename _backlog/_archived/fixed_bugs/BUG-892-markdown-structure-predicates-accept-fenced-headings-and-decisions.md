@@ -27,7 +27,7 @@ source: contract
 - DSH 不变量：fail-loud — 结构判据必须按 CommonMark 语义读（代码块不是标题/不是节）
 - 触及面：门禁与验收合同 — protocol-audit / reader-gate / present guard / findings / topics
 - 授权：用户 2026-12-21 直派修复（本轮 goal）
-- 批：2026-12-21 classics 第二轮探索 — [classics-round2](../../research/classics-round2/README.md)
+- 批：2026-12-21 classics 第二轮探索 — [classics-round2](../research/classics-round2/README.md)
 
 ## 复现
 

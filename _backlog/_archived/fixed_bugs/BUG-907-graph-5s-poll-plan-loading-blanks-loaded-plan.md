@@ -28,7 +28,7 @@ source: audit
 - DSH 不变量：观察面不得撒谎 — 已知事实不得被刷新折成空
 - 触及面：pack 公共行为 — 研究图页
 - 授权：用户 2026-12-21 直派修复（本轮 goal）
-- 批：2026-12-21 classics 第二轮探索 — [classics-round2](../../research/classics-round2/README.md)
+- 批：2026-12-21 classics 第二轮探索 — [classics-round2](../research/classics-round2/README.md)
 
 ## 复现
 

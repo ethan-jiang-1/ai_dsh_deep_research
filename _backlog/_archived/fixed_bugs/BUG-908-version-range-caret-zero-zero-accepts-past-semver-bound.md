@@ -24,7 +24,7 @@ source: toolchain
 - DSH 不变量：fail-loud — 版本范围语义按 SemVer
 - 触及面：pack 公共行为 — doctor / release 的 engines 判据
 - 授权：用户 2026-12-21 直派修复（本轮 goal）
-- 批：2026-12-21 classics 第二轮探索 — [classics-round2](../../research/classics-round2/README.md)
+- 批：2026-12-21 classics 第二轮探索 — [classics-round2](../research/classics-round2/README.md)
 
 ## 复现
 

@@ -28,7 +28,7 @@ bundle 目录是 symlink `drt_x -> data-v2` 时：
 - DSH 不变量：verify the world — 身份标签来自 `drt_<slug>` 的 bundle 名，不是 realpath 的物理目录名
 - 触及面：门禁与验收合同 — present 回执 / 门② witness
 - 授权：用户 2026-12-21 直派修复（本轮 goal）
-- 批：2026-12-21 classics 第二轮探索 — [classics-round2](../../research/classics-round2/README.md)
+- 批：2026-12-21 classics 第二轮探索 — [classics-round2](../research/classics-round2/README.md)
 
 ## 复现
 

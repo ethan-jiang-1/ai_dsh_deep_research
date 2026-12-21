@@ -26,7 +26,7 @@ source: contract
 - DSH 不变量：verify the world — 以 vendor `userQuestions` 投影为真值（同一事件同判）
 - 触及面：pack 公共行为 — HITL 状态机 / 驾驶舱 phase
 - 授权：用户 2026-12-21 直派修复（本轮 goal）
-- 批：2026-12-21 classics 第二轮探索 — [classics-round2](../../research/classics-round2/README.md)
+- 批：2026-12-21 classics 第二轮探索 — [classics-round2](../research/classics-round2/README.md)
 
 ## 复现
 

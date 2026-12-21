@@ -26,7 +26,7 @@ source: audit
 - DSH 不变量：fail-loud — 流结束必须可见（错误/重订），不得静默停更
 - 触及面：pack 公共行为 — 驾驶舱多路观察面
 - 授权：用户 2026-12-21 直派修复（本轮 goal）
-- 批：2026-12-21 classics 第二轮探索 — [classics-round2](../../research/classics-round2/README.md)
+- 批：2026-12-21 classics 第二轮探索 — [classics-round2](../research/classics-round2/README.md)
 
 ## 复现
 

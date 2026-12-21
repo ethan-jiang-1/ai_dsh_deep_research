@@ -27,7 +27,7 @@ source: toolchain
 - DSH 不变量：verify the world — 事件形状以 vendor v4 类型/真实日志为准，不按旧版记忆读
 - 触及面：工具链（analyze 观测面）
 - 授权：用户 2026-12-21 直派修复（本轮 goal）
-- 批：2026-12-21 classics 第二轮探索 — [classics-round2](../../research/classics-round2/README.md)
+- 批：2026-12-21 classics 第二轮探索 — [classics-round2](../research/classics-round2/README.md)
 
 ## 复现
 

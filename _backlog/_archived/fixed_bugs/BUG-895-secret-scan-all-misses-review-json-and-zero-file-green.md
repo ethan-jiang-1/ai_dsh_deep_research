@@ -24,7 +24,7 @@ source: contract
 - DSH 不变量：fail-loud — 扫描到 0 文件不得报「干净」
 - 触及面：门禁与验收合同 — secret-scan
 - 授权：用户 2026-12-21 直派修复（本轮 goal）
-- 批：2026-12-21 classics 第二轮探索 — [classics-round2](../../research/classics-round2/README.md)
+- 批：2026-12-21 classics 第二轮探索 — [classics-round2](../research/classics-round2/README.md)
 
 ## 复现
 

@@ -31,7 +31,7 @@ gate3 on workspace B (never approved there): {"status":"PASS","detail":"HITL2 �
 - DSH 不变量：verify the world — 见证归属键必须含工作区（cwd × slug），不能只有 slug
 - 触及面：门禁与验收合同 — 门②/③ witness
 - 授权：用户 2026-12-21 直派修复（本轮 goal）
-- 批：2026-12-21 classics 第二轮探索 — [classics-round2](../../research/classics-round2/README.md)
+- 批：2026-12-21 classics 第二轮探索 — [classics-round2](../research/classics-round2/README.md)
 
 ## 复现
 

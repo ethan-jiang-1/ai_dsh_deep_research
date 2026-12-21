@@ -32,7 +32,7 @@ finalPathOf(".//other/ws/drt_x/final/v1.md") => drt_x/final/v1.md
 - DSH 不变量：verify the world — containment 判据必须对路径做归一后再判
 - 触及面：pack 公共行为 — 终稿页/交付状态投影
 - 授权：用户 2026-12-21 直派修复（本轮 goal）
-- 批：2026-12-21 classics 第二轮探索 — [classics-round2](../../research/classics-round2/README.md)
+- 批：2026-12-21 classics 第二轮探索 — [classics-round2](../research/classics-round2/README.md)
 
 ## 复现
 

@@ -24,7 +24,7 @@ source: contract
 - DSH 不变量：fail-loud — 同一事实的两种 Windows 路径写法必须同判
 - 触及面：门禁与验收合同 — hygieneOf
 - 授权：用户 2026-12-21 直派修复（本轮 goal）
-- 批：2026-12-21 classics 第二轮探索 — [classics-round2](../../research/classics-round2/README.md)
+- 批：2026-12-21 classics 第二轮探索 — [classics-round2](../research/classics-round2/README.md)
 
 ## 复现
 

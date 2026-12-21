@@ -24,7 +24,7 @@ source: contract
 - DSH 不变量：verify the world — 卫生判据要按文本真实形态匹配（JSON 里反斜杠转义）
 - 触及面：门禁与验收合同 — path-hygiene
 - 授权：用户 2026-12-21 直派修复（本轮 goal）
-- 批：2026-12-21 classics 第二轮探索 — [classics-round2](../../research/classics-round2/README.md)
+- 批：2026-12-21 classics 第二轮探索 — [classics-round2](../research/classics-round2/README.md)
 
 ## 复现
 
