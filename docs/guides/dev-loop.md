@@ -179,7 +179,7 @@ pnpm test:checks                      # 门禁自身（tests/checks/*/*.test.ts�
 pnpm test:e2e                         # 真进程车道（registry lane=e2e，默认 tier=ci；--all 带 dev-only）
 pnpm test:entry                       # 真浏览器/profile/tarball 车道（lane=entry）
 pnpm test:vendor                      # vendor 源码契约（组合层 + 设置 schema；根 tsconfig 的源映射，无需 vendor 构建）
-pnpm typecheck                        # pack 双半 + scripts + tests 双面 TS 类型检查（CI typecheck job 必跑；keyless job 不装 vendor 产物；本地前置 = vendor 构建产物在场）
+pnpm typecheck                        # pack 双半 + mcp + scripts + tests 双面 TS 类型检查（CI typecheck job 必跑；keyless job 不装 vendor 产物；本地前置 = vendor 构建产物在场）
 pnpm lint:type-aware                  # 全量严格档 oxlint（typeAware + sonarjs；与 CI typecheck job 同口径，本地收尾与 typecheck 同跑）
 node checks/smoke/gates.e2e.ts --gate=<改的门禁>    # 门禁自测（keyless：临时副本注入回归经真实 verify 入口点名报红 + 零注入对照组；**日常改门禁只跑该门禁的案例**；--case=<id> 再收窄；省略两个 flag = 全量 = 发布/nightly 档）
 node tools/record/render-overlay.ts            # 生成物：从 pack 渲染 tools/record/research.overlay.yml（改 pack 后必跑，且**必须先于 L1**）

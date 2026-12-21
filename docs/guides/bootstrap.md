@@ -32,7 +32,7 @@ DSH 0.1.7+ 启动与双半类型检查依赖 vendor 构建产物（逐包 `lib/t
 
 ```sh
 bash tools/build/vendor-build.sh          # 首次构建 vendor（换 pin 后加 --clean 清旧产物）
-pnpm build                                # 构建 packages/deep-research-pack/lib/（host + client + types）
+pnpm build                                # 构建 packages/deep-research-pack/lib/ 与 mcp/lib/（host + client + types + mcp）
 pnpm test                                 # L0 回归（spec + checks + vendor + mcp）；先有上一行的构建产物
 pnpm typecheck && pnpm lint               # 验证全仓严格 TS 类型与极速档 oxlint
 ```
