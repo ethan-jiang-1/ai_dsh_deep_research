@@ -4,7 +4,8 @@
 
 ## 活跃清单
 
-（暂无活跃卡）
+- [2026-12-21-phase0-core-shell-decoupling-and-sdk-pilot.md](2026-12-21-phase0-core-shell-decoupling-and-sdk-pilot.md) — Phase 0：壳核分离（白名单作用域收口 + 无头 `core.patch.yml`）与 `sdk-preset` 拆弹 HITL2 自动化 Pilot（`待落地`，等待实施授权）
+- [2026-12-21-phase1-root-mcp-service-and-auto-testbed.md](2026-12-21-phase1-root-mcp-service-and-auto-testbed.md) — Phase 1：根目录 `mcp/` 独立服务包（`dsh-deep-research-mcp`）、三级 `HitlResolver` 与 T0–T4 零人工测试台（`待落地`，依赖 Phase 0，等待实施授权）
 
 已结卡见 [_archived/settled_issues](../_archived/settled_issues/README.md)。
 
