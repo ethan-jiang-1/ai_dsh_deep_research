@@ -43,3 +43,13 @@ intent: 收口本轮探索：列出 BUG-889–909 的分布、按 charter 的命
   （gitignored；每张卡的「复现」节给了可复跑命令）。
 - 每张卡：`_backlog/bugs/BUG-889…909-*.md`（status 排查中，未修）。
 - charter 计划：[2026-12-21-charter-plan.md](2026-12-21-charter-plan.md)。
+
+## 修复收口（2026-12-21）
+
+- 用户 2026-12-21 直派全面修复 → 21 张卡全部翻 `已修` 并 `git mv` 归档到 `_backlog/_archived/fixed_bugs/`。
+- 20 张为真缺陷修复（含 9 组根因类修：mask、agentPreset durable 投影、ParseGap、HITL/事件、doctor 等）；
+  **BUG-907 复核证伪**（5s 轮询不 dispatch plan-loading，无产品代码变更，补 hook 级反证守卫）。
+- 每张卡有 `json fix-evidence`（red exit 1 / green exit 0 / guard path）；`tests/fixtures/guard-ledger/ledger.json` 新增 21 条；
+  asset-ledger / test index / `_dist` 重建；`node checks/verify/verify.ts` 全绿、`pnpm test` 401 files / 3149 tests 全绿、`pnpm typecheck` 通过。
+- 提交：`bc9de375`（21 张修复 + 证据）、`39c15adf`（backlog GC 27 张过期归档，恢复 verify 硬顶全绿）、`15bba51d`（BUG-909 测试类型标注）。
+- 修复计划：[2026-12-21-fix-plan.md](2026-12-21-fix-plan.md)。
