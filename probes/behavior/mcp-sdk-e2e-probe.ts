@@ -95,7 +95,7 @@ async function main(): Promise<void> {
     const deadline = Date.now() + 600_000
     while (Date.now() < deadline) {
       const st = await client.callTool('research_status', { jobId })
-      finalStatus = String(st.status ?? '')
+      finalStatus = typeof st.status === 'string' ? st.status : ''
       if (finalStatus === 'delivered' || finalStatus === 'partial_unverified' || finalStatus === 'failed' || finalStatus === 'aborted') {
         break
       }
@@ -124,8 +124,8 @@ async function main(): Promise<void> {
       totalChars: number
       report: { bundleDir?: string | null; content: string; readiness: string }
     }
-    if (typeof report.report?.content !== 'string' || report.report.content.trim().length < 40) {
-      throw new Error(`C3 失败：报告正文过短（len=${report.report?.content?.length ?? 0}）`)
+    if (typeof report.report.content !== 'string' || report.report.content.trim().length < 40) {
+      throw new Error(`C3 失败：报告正文过短（len=${typeof report.report.content === 'string' ? report.report.content.length : 0}）`)
     }
     console.log(`PASS  C3: research_report 返回 ${report.totalChars} 字符（readiness=${report.report.readiness}, bundleDir=${String(report.report.bundleDir)}）`)
 
@@ -148,7 +148,7 @@ async function main(): Promise<void> {
             console.log(`PASS  T4 gate ${gate}: exit 0 (${firstBundle})`)
           } catch (gateErr) {
             const err = gateErr as { status?: number; stdout?: string; stderr?: string }
-            console.log(`INFO  T4 gate ${gate}: exit ${String(err.status ?? 1)} (${String(err.stdout ?? err.stderr ?? '').slice(0, 240).replaceAll('\n', ' ')})`)
+            console.log(`INFO  T4 gate ${gate}: exit ${String(err.status ?? 1)} (${(err.stdout ?? err.stderr ?? '').slice(0, 240).replaceAll('\n', ' ')})`)
           }
         }
       }

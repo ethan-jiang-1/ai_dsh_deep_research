@@ -126,7 +126,7 @@ async function readColdProjection(
   header: SessionHeader,
 ): Promise<{ data: ColdSessionData; snapshot: ProjectionSnapshotLike }> {
   const data = await host.sessionData.open(header.id, { mode: 'read' })
-  return { data, snapshot: host.sessionProjections.getProjections(data, undefined) as ProjectionSnapshotLike }
+  return { data, snapshot: host.sessionProjections.getProjections(data, undefined) }
 }
 
 /** BUG-881：`sessionProjectionCache.write` 内部只用 id/header/inherited cut/readonlyView——冷读数据
@@ -163,7 +163,7 @@ function summarySnapshotOf(host: Context, snapshot: ProjectionSnapshotLike): Pro
   for (const [key, value] of Object.entries(snapshot.values)) {
     if (keys.has(key)) values[key] = value
   }
-  return { asOfSeq: snapshot.asOfSeq, values: values as ProjectionSnapshotLike['values'] }
+  return { asOfSeq: snapshot.asOfSeq, values }
 }
 
 /** 最近的人类 `user/message` seq（V4 非 user 标题必须引用更早的真实 human 消息）。 */
@@ -727,7 +727,7 @@ export function apply(ctx: Context): void {
         const agents = getOptionalHostService(scoped, 'agents') as AgentRegistryLike | undefined
         const agent = typeof agents?.get === 'function' ? agents.get(sessionId) : undefined
         if (agent === undefined) return
-        if (agent.session.header.origin === 'subagent' || agent.session.header.isSeeded === true) return
+        if (agent.session.header.origin === 'subagent' || agent.session.header.isSeeded) return
         const preset = presetOf(agent, typeof selectedPreset === 'string' ? selectedPreset : undefined)
         if (preset === 'lead') return
         if (!scoped.agentTeams.isEnabled(agent)) return

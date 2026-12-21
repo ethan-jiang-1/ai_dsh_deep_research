@@ -597,7 +597,7 @@ test('DefaultsModal：打开后若会话协议锁定（writeSlug 非空），自
 // 红配方：把 changeFamilies / authority / recency 改回闭包 families 算 patch → 下两例红。
 
 function makeEmulatedDefaultsStore(initial: Record<string, unknown>, gate?: Promise<void>) {
-  const state = { file: initial as Record<string, unknown>, calls: 0 }
+  const state = { file: initial, calls: 0 }
   const store = createDefaultsStore({
     readText: async () => JSON.stringify(state.file),
     readLibrary: async () => ({ kind: 'absent', path: 'method-library.md' }),

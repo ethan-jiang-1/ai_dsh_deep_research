@@ -228,10 +228,7 @@ export function runVersionFaceOf(facts: RunVersionFacts, t: PackTranslate = tran
           ? 'drafting'
           : 'none'
 
-  const kindLabel = (kind: RerunKind): string => {
-    const key = KIND_LABEL_KEYS[kind]
-    return key === undefined ? kind : t(key)
-  }
+  const kindLabel = (kind: RerunKind): string => t(KIND_LABEL_KEYS[kind])
   const parts: string[] = []
   if (conflicted) parts.push(t('versionConflict', { header: String(header), recorded: String(recorded) }))
   else if (typeof facts.planText === 'string' && facts.planText !== '' && header === null && recorded === null) {

@@ -127,7 +127,7 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
   useEffect(() => {
     setHitlPending(false)
     const follow = ioRef.current.follow
-    if (sessionIdOrUndefined === undefined || follow === undefined) return undefined
+    if (sessionIdOrUndefined === undefined) return undefined
     const controller = new AbortController()
     void (async () => {
       try {

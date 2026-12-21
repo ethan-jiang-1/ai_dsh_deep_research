@@ -1147,7 +1147,7 @@ test('BUG-925 useStatusFeed：clean-end 重订的有界尾部快照不丢更早�
     calls += 1
     if (calls === 1) { yield { kind: 'history', events: [ask] }; return }
     if (calls === 2) { yield { kind: 'history', events: chatter, hasMore: true, cursor: 51 }; return }
-    await new Promise<void>(resolve => signal.addEventListener('abort', () => resolve(), { once: true }))
+    await new Promise<void>((resolve) => { signal.addEventListener('abort', () => { resolve() }, { once: true }) })
   }
   const feed: { current: StatusFeed | undefined } = { current: undefined }
   const view = render(createElement(Harness, {

@@ -492,7 +492,7 @@ test('BUG-864：回执 sha256 必填（null/缺字段/缺段）→ 红；合法�
       readable: { path: 'final/readable-v2.md', sha256: sha256Of(join(b, 'final', 'readable-v2.md')) },
       audit: { critical: 0, sha256: sha256Of(join(b, 'audit.md')) },
     }
-    const write = (receipt: unknown) => writeFileSync(join(b, 'delivered.json'), JSON.stringify(receipt))
+    const write = (receipt: unknown): void => { writeFileSync(join(b, 'delivered.json'), JSON.stringify(receipt)) }
     write(base)
     assert.deepEqual(receiptProblems(b).problems, [])
 
@@ -515,7 +515,7 @@ test('BUG-864：回执 sha256 必填（null/缺字段/缺段）→ 红；合法�
     }
     assert.equal(decodeDeliveredReceipt(broken).ok, false, '含 <...> 的越界 present.path 必须被 decode 拒')
     assert.equal(deliveryFromReceipt(broken), null)
-    const template = JSON.parse(readFileSync(join(process.cwd(), 'packages', 'deep-research-pack', 'content', 'templates', 'run', 'delivered.json'), 'utf8'))
+    const template: unknown = JSON.parse(readFileSync(join(process.cwd(), 'packages', 'deep-research-pack', 'content', 'templates', 'run', 'delivered.json'), 'utf8'))
     assert.equal(decodeDeliveredReceipt(template).ok, true, 'delivered.json 模板占位必须仍可 decode')
     assert.ok(deliveryFromReceipt(template) !== null, '模板占位必须仍产出 delivery（BUG-512 负控）')
   } finally {

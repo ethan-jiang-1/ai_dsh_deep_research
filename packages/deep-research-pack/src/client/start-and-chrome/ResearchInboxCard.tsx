@@ -20,7 +20,7 @@ import {
 import css from './ResearchInboxCard.module.css'
 import { reportClientSoftError } from '../contract/dsh-seam.ts'
 import { selectSessionResearchProjection } from '../../lib/events/research-projection.ts'
-import { archivedSessionSetOf, useEmptySharedWorkspaces } from '../contract/cross-panel-state.ts'
+import { archivedSessionSetOf } from '../contract/cross-panel-state.ts'
 import { finalAvailabilityOf, useFinalAvailability, type FinalAvailabilityStore } from '../contract/final-availability-store.ts'
 
 export interface ResearchInboxCardInjected {
@@ -66,8 +66,7 @@ function InboxRow({ kind, title, headline, badge, actionLabel, onClick }: InboxR
 
 export function ResearchInboxCard(props: ResearchInboxCardProps): ReactNode {
   const { t, sessionId, useSessions: useSessionsProp, runSource, openSession, openSessionFinal, storage } = props
-  const useWorkspacesHook = props.useWorkspaces ?? useEmptySharedWorkspaces
-  const workspacesState = useWorkspacesHook(state => state)
+  const workspacesState = props.useWorkspaces(state => state)
   const archivedIds = useMemo(() => archivedSessionSetOf(workspacesState), [workspacesState])
   const availabilityFacts = useFinalAvailability(props.finalAvailability)
   const [marks, setMarks] = useState<InboxSeenMarks>(() => loadInboxSeenMarks(
@@ -93,7 +92,7 @@ export function ResearchInboxCard(props: ResearchInboxCardProps): ReactNode {
 
   const freshKey = fresh.map(i => `${String(i.sessionId)}:${i.deliveredPath ?? ''}`).join('|')
   useEffect(() => {
-    if (props.finalAvailability === undefined || fresh.length === 0) return
+    if (fresh.length === 0) return
     for (const item of fresh) {
       if (item.deliveredPath !== null) props.finalAvailability.ensure({ sessionId: item.sessionId, deliveredPath: item.deliveredPath })
     }

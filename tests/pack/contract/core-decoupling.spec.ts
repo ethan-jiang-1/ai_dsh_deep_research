@@ -70,7 +70,7 @@ test('N2：guards 研究作用域短路——deals 会话连败 9 次与调工�
       parameters: {},
       output: {
         schema: { type: 'string' },
-        render: (_args, value) => [{ type: 'text', text: String(value) }],
+        render: (_args, value) => [{ type: 'text', text: value }],
       },
       execute: async () => {
         failingCalls += 1
@@ -83,7 +83,7 @@ test('N2：guards 研究作用域短路——deals 会话连败 9 次与调工�
       parameters: {},
       output: {
         schema: { type: 'string' },
-        render: (_args, value) => [{ type: 'text', text: String(value) }],
+        render: (_args, value) => [{ type: 'text', text: value }],
       },
       execute: async () => 'ok',
     }))
@@ -208,7 +208,7 @@ test('N2-title：Host 热会话 turn/end 标题兜底跳过 deals 等外部预�
     const leadSession = makeSession('sess-lead-title', 'lead')
     ctx.emit('session/event' as never, dealsSession as never, { type: 'turn/end', seq: 2, time: Date.now(), data: { turn: 1 } } as never)
     ctx.emit('session/event' as never, leadSession as never, { type: 'turn/end', seq: 2, time: Date.now(), data: { turn: 1 } } as never)
-    await new Promise<void>(resolve => queueMicrotask(resolve))
+    await new Promise<void>((resolve) => { queueMicrotask(resolve) })
     await new Promise<void>(resolve => setImmediate(resolve))
 
     assert.equal(renamed.some(r => r.id === 'sess-deals-title'), false, '外部预设 deals 会话不得被深研标题兜底改名')

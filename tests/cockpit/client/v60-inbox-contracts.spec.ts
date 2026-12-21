@@ -91,9 +91,19 @@ async function renderInbox(
   const { createElement } = await import('react')
   const run = makeMaliciousRunSource({ tree: runTree })
   const opened: Array<readonly [string, string]> = []
+  const emptyFacts = {}
   const view = rtl.render(createElement(ResearchInboxCard, stubAs<Parameters<typeof ResearchInboxCard>[0]>({
     t: tZh,
     useSessions: sel => sel(asSessionListState(sessions)),
+    useWorkspaces: sel => sel(stubAs<Parameters<typeof sel>[0]>({ archivedSessionIds: [] })),
+    finalAvailability: {
+      getSnapshot: () => emptyFacts,
+      subscribe: () => () => {},
+      ensure: () => {},
+      refresh: () => {},
+      peek: () => 'unknown',
+      dispose: () => {},
+    },
     runSource: () => run.source,
     openSession: (sid) => { opened.push([String(sid), 'session']) },
     openSessionFinal: (sid, path) => { opened.push([String(sid), path]) },

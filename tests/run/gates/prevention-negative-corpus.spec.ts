@@ -13,7 +13,7 @@ import { parseReadinessDeclaration, readinessOfSources, reviewVerdictOf } from '
 import { decodeDeliveredReceipt } from '../../../packages/deep-research-pack/src/lib/run/final-target.ts'
 import { receiptProblems, sha256Of } from '../../../checks/lib/shared/run-receipt.ts'
 import { stripCitations, parseSessionFacts } from '../../../checks/lib/gates/verdict-audit-core.ts'
-import { checkEvidenceThreshold } from '../../../checks/lib/gates/protocol-audit-core.ts'
+import { checkEvidenceThreshold, type ProtocolDoc } from '../../../checks/lib/gates/protocol-audit-core.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
 const PROTOCOL_TEMPLATE = join(ROOT, 'packages', 'deep-research-pack', 'content', 'templates', 'run', 'protocol.json')
@@ -80,8 +80,11 @@ test('prevention judge corpus：回执哈希自述缺失 / 越界占位符不得
 })
 
 test('prevention judge corpus：证据阈值的合法结构化偏差只降 warning，异维/换路径不得借道', () => {
-  const protocol = JSON.parse(readFileSync(PROTOCOL_TEMPLATE, 'utf8'))
-  protocol.gates.evidence_threshold = 'A'
+  const template = JSON.parse(readFileSync(PROTOCOL_TEMPLATE, 'utf8')) as ProtocolDoc
+  const protocol: ProtocolDoc = {
+    ...template,
+    gates: { ...template.gates, evidence_threshold: 'A' },
+  }
   const evidence = [{ file: 'evidence/e1.md', quality: 'B' }]
   const critical = ['evidence/e1.md']
 
@@ -89,18 +92,24 @@ test('prevention judge corpus：证据阈值的合法结构化偏差只降 warni
   assert.deepEqual(checkEvidenceThreshold(protocol, [{ file: 'evidence/e1.md', quality: 'A' }], 'other', critical), [],
     '负控：达到证据阈值 A 的样本必须无 finding')
 
-  protocol.deviations = [{
-    dimension: 'gates.evidence_threshold', from: 'A', to: 'B',
-    why: '接受 evidence/e1.md 的 B 级作为关键证据（用户批准）', authority: 'user',
-  }]
-  assert.equal(checkEvidenceThreshold(protocol, evidence, 'other', critical)[0]?.level, 'warning',
+  const validWaiver: ProtocolDoc = {
+    ...protocol,
+    deviations: [{
+      dimension: 'gates.evidence_threshold', from: 'A', to: 'B',
+      why: '接受 evidence/e1.md 的 B 级作为关键证据（用户批准）', authority: 'user',
+    }],
+  }
+  assert.equal(checkEvidenceThreshold(validWaiver, evidence, 'other', critical)[0]?.level, 'warning',
     '结构化且维度正确的偏差必须让人看见（warning），不能因旧 string-only 死代码永远红')
 
-  protocol.deviations = [{
-    dimension: 'effort.waves_max', from: 6, to: 1,
-    why: '点名 evidence/e1.md 但维度不是 gates', authority: 'user',
-  }]
-  assert.equal(checkEvidenceThreshold(protocol, evidence, 'other', critical)[0]?.level, 'red',
+  const wrongDimensionWaiver: ProtocolDoc = {
+    ...protocol,
+    deviations: [{
+      dimension: 'effort.waves_max', from: 6, to: 1,
+      why: '点名 evidence/e1.md 但维度不是 gates', authority: 'user',
+    }],
+  }
+  assert.equal(checkEvidenceThreshold(wrongDimensionWaiver, evidence, 'other', critical)[0]?.level, 'red',
     '非 gates 维度即使正文提到同一路径也不得豁免阈值门')
 })
 

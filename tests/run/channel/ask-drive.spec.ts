@@ -735,7 +735,7 @@ test('BUG-877 readiness.json FAIL 压过 prose PASS → 交付代答闸拒绝', 
     writeFileSync(join(dir, 'review', 'readiness.json'), JSON.stringify({ version: 2, readiness: 'FAIL', counts: { critical: 1, major: 0, minor: 0, unverified: 0, rechecked_urls: 0 } }))
     const reading = readinessOfBundle(dir)
     assert.equal(reading.pass, false, '声明 FAIL 必须压过 prose PASS')
-    const verdict = deliveryAnswerGuard({ isDeliveryCard: true, readiness: reading.pass === false ? 'FAIL' : null, pick: 'recommended' })
+    const verdict = deliveryAnswerGuard({ isDeliveryCard: true, readiness: !reading.pass ? 'FAIL' : null, pick: 'recommended' })
     assert.equal(verdict.allow, false, 'readiness.json FAIL 时 hitl-answer 默认推荐档必须拒')
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })

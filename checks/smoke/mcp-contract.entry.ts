@@ -62,8 +62,9 @@ function lastToolResults(body: unknown): Array<{ toolUseId: string; content: str
       if (typeof block !== 'object' || block === null) continue
       if ((block as { type?: string }).type !== 'tool_result') continue
       const raw = (block as { content?: unknown }).content
+      const rawToolUseId = (block as { tool_use_id?: unknown }).tool_use_id
       out.push({
-        toolUseId: String((block as { tool_use_id?: unknown }).tool_use_id ?? ''),
+        toolUseId: typeof rawToolUseId === 'string' ? rawToolUseId : '',
         content: typeof raw === 'string' ? raw : JSON.stringify(raw ?? ''),
         isError: (block as { is_error?: boolean }).is_error === true,
       })
@@ -630,7 +631,7 @@ async function runMcpWireSuite(dshBin: string): Promise<void> {
 }
 
 // ── Suite 3 (T3): cleanroom ──────────────────────────────────────────────────
-async function runCleanroomSuite(): Promise<void> {
+function runCleanroomSuite(): void {
   const scratch = mkdtempSync(join(tmpdir(), 'dsh-mcp-t3-cleanroom-'))
   try {
     const packOut = join(scratch, 'tarballs')
@@ -684,11 +685,14 @@ async function runCleanroomSuite(): Promise<void> {
     }
     const parsed = includeMod.parseEntryYaml(yamlText) as Array<{ insert?: Array<{ id?: string; name?: string; config?: Record<string, unknown> }> }>
     assert.ok(Array.isArray(parsed) && parsed.length === 1)
-    const row = parsed[0]?.insert?.[0]
-    assert.equal(row?.name, '@deepseek-ai/dsh-mcp-client')
-    assert.equal(row?.config?.transport, 'stdio')
-    assert.equal(row?.config?.expandTemplates, true)
-    assert.equal(row?.config?.maxInstructionBytes, 1)
+    const first = parsed[0]
+    assert.ok(first !== undefined && Array.isArray(first.insert))
+    const row = first.insert[0]
+    assert.ok(row !== undefined && row.config !== undefined)
+    assert.equal(row.name, '@deepseek-ai/dsh-mcp-client')
+    assert.equal(row.config.transport, 'stdio')
+    assert.equal(row.config.expandTemplates, true)
+    assert.equal(row.config.maxInstructionBytes, 1)
 
     // 5. N14 负控：空白 HOME 且无 --probe-mock、无 dsh/凭据时必须非零退出（exit 2）并给出可执行修法
     let missingExitCode = 0
@@ -707,7 +711,7 @@ async function runCleanroomSuite(): Promise<void> {
     } catch (error) {
       const err = error as { status?: number; stdout?: string }
       missingExitCode = err.status ?? 1
-      missingStdout = String(err.stdout ?? '')
+      missingStdout = err.stdout ?? ''
     }
     assert.equal(missingExitCode, 2, `T3 (N14) 缺前置 doctor 必须 exit 2，实得 ${missingExitCode}`)
     assert.ok(missingStdout.includes('FAIL  dsh-binary:'), 'T3 (N14) 未点名缺 dsh-binary')
@@ -739,7 +743,7 @@ async function main(): Promise<void> {
 
   if (suite === 'sdk-wire' || suite === 'all') await runSdkWireSuite(dshBin)
   if (suite === 'mcp-wire' || suite === 'all') await runMcpWireSuite(dshBin)
-  if (suite === 'cleanroom' || suite === 'all') await runCleanroomSuite()
+  if (suite === 'cleanroom' || suite === 'all') runCleanroomSuite()
   console.log(`mcp-contract.entry: ALL PASS (suite=${suite})`)
 }
 

@@ -1266,7 +1266,7 @@ test('BUG-875：结构化 gates 偏差对象可豁免 evidence-threshold（warni
   const waived = checkEvidenceThreshold(withDev, [{ file: 'evidence/e1.md', quality: 'B' }], 'other', ['evidence/e1.md'])
   assert.equal(waived.length, 1)
   assert.equal(waived[0]?.level, 'warning', '结构化偏差必须把低质关键证据降为 warning')
-  assert.match(String(waived[0]?.message), /deviations/)
+  assert.match(waived[0]?.message ?? '', /deviations/)
 
   const noDev = baseProtocol({ gates })
   const red = checkEvidenceThreshold(noDev, [{ file: 'evidence/e1.md', quality: 'B' }], 'other', ['evidence/e1.md'])

@@ -161,7 +161,7 @@ function resultTextOf(data: Record<string, unknown> | undefined): string {
 }
 
 function isResultForCall(data: Record<string, unknown> | undefined, callId: string): boolean {
-  if (callId === '' || data === undefined || data === null) return false
+  if (callId === '' || data === undefined) return false
   const message = data.message as { readonly toolCallId?: unknown; readonly source?: { readonly callId?: unknown } } | undefined
   return message?.toolCallId === callId
     || message?.source?.callId === callId
