@@ -1,5 +1,6 @@
 packages:
   - packages/*
+  - mcp
   # DSH 的包在 packages/<group>/<pkg> 两层深（vendor 自己的 workspace 也是 */* 写法）；
   # 只写一层 → "No matching version found for @deepseek-ai/dsh-acp@*"（company 2026-09-21 实证）。
   - vendor/dsh/packages/*/*

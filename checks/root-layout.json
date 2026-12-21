@@ -34,6 +34,13 @@
       "role": "现行架构与合同（合同 / 指南 / 参考，零数字前缀两层）"
     },
     {
+      "path": "mcp",
+      "kind": "dir",
+      "role": "跨插件独立 MCP 服务包（dsh-deep-research-mcp）、消费者模拟沙箱与 T0 单元测试",
+      "approved": "2026-12-21",
+      "note": "notes/implemented/architecture/2026-12-21-root-mcp-service-surface.md"
+    },
+    {
       "path": "notes",
       "kind": "dir",
       "role": "决策记忆（proposed / implemented / rejected / archived 冻结层）"

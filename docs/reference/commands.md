@@ -13,6 +13,7 @@
 | `pnpm test:checks` | keyless（进程内） | 通过 Vitest `--project checks` 跑 `tests/checks/*/*.test.ts` 门禁自身与仓库守卫测试 |
 | `pnpm test:silent` | keyless（进程内） | 跑静默背压测试包装（`tools/test/run-silent.ts`：绿灯单行汇总、失败倾倒完整日志并写盘、强判 `executed_tests > 0` 且 `skipped == 0`） |
 | `pnpm test:vendor` | keyless（fresh clone 可跑） | 通过 Vitest `--project vendor` 跑 `tests/vendor/*.vendor.spec.ts` vendor 源码组合层与导出契约 |
+| `pnpm test:mcp` | keyless（进程内） | 通过 Vitest `--project mcp` 跑 `mcp/tests/**/*.spec.ts`（T0 三级 `HitlResolver`、幂等并发状态机与下游只读防火墙兼容断言） |
 | `pnpm test:coverage` | keyless（观察面） | 以 `vitest run --project spec --coverage`（`@vitest/coverage-v8`）运行覆盖率采样 |
 | `pnpm test:coverage:src` | keyless（观察面） | 按 `packages/deep-research-pack/src/**` 聚合 per-file 语句/分支覆盖率，定位 0% 退化分支与死代码（不设硬阈值） |
 | `pnpm test:e2e` | 慢车道（真进程，经 `checks/test/run-lane.ts e2e`） | 按 `checks/smoke/registry.json` 跑 `*.e2e.ts`（默认 `ci ∪ nightly`；`--all` 含 dev-only） |
@@ -32,6 +33,8 @@
 | `pnpm docs:check` | keyless（只读） | 校验三份 `docs/reference/*.generated.md` + `escape-rate-ledger.md` 新鲜度及本页与 `package.json` 的双向同步 |
 | `pnpm backlog:gc` | keyless（默认 dry-run） | 按热窗淘汰 `_backlog/_archived/` 冷记录进 L1 账本（`tools/clean/backlog-gc.ts`；支持 `--apply` / `--next-bug-id`） |
 | `pnpm backlog:history` | keyless（只读） | 查询/恢复 `_backlog/_archived/ledger.json` 冷指针与 git 历史 L2 原文（`probes/analyze/backlog-history.ts`） |
+| `pnpm mcp:sim` | keyless（需 `pnpm build`） | 运行 `mcp/sandbox/sim-consumer.ts` 模拟消费者端到端驱动 `dsh-deep-research-mcp serve --stdio` |
+| `pnpm mcp:consumer-dsh` | keyless（需 `pnpm build` + vendor 产物） | 运行 `mcp/sandbox/boot-consumer-dsh.ts` 挂载真实 `@deepseek-ai/dsh-mcp-client` 对接 `dsh-deep-research-mcp` |
 
 ## 常用非 `pnpm` 运维入口速查
 

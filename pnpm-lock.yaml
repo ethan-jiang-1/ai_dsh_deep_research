@@ -175,6 +175,21 @@ importers:
         specifier: 4.6.6
         version: 4.6.6
 
+  mcp:
+    dependencies:
+      '@modelcontextprotocol/node':
+        specifier: 2.0.0
+        version: 2.0.0(@modelcontextprotocol/server@2.2.0)(hono@4.13.11)
+      '@modelcontextprotocol/server':
+        specifier: 2.2.0
+        version: 2.2.0
+      dsh-deep-research-pack:
+        specifier: workspace:*
+        version: link:../packages/deep-research-pack
+      zod:
+        specifier: 4.6.6
+        version: 4.6.6
+
   packages/deep-research-pack:
     dependencies:
       '@deepseek-ai/cordis':

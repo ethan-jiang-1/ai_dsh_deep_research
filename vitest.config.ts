@@ -110,6 +110,16 @@ export default defineConfig({
           include: ['tests/vendor/*.vendor.spec.ts'],
         },
       },
+      {
+        plugins: sharedPlugins(),
+        resolve: sharedResolve,
+        test: {
+          name: 'mcp',
+          pool: 'forks',
+          ...projectTimeouts,
+          include: ['mcp/tests/**/*.spec.ts'],
+        },
+      },
     ],
     coverage: {
       provider: 'v8',

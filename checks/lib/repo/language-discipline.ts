@@ -53,6 +53,7 @@ const SKIP_REL_PREFIXES = [
   'vendor/',
   'runtime/',
   'packages/deep-research-pack/lib/',
+  'mcp/lib/',
   'tests/fixtures/vendor-artifacts/',
   '_backlog/_archived/',
 ];

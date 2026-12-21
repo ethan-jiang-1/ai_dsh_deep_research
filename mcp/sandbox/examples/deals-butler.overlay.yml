@@ -1,0 +1,23 @@
+# deals-butler.overlay.yml — Drop-in DSH 0.3.0-rc.4 MCP overlay for ai_dsh_deals (read-only boss advisor)
+#
+# Design guarantees:
+#   - transport: stdio (no TLS cert required; bypasses streamable-http ^https:// restriction on localhost)
+#   - expandTemplates: true (zero plaintext API keys; references ${DEEPSEEK_API_KEY} from host env)
+#   - maxInstructionBytes: 1 (dsh-deep-research-mcp returns 0-byte serverInfo.instructions)
+#   - All 4 tools use read-safe verbs (research_inquire / research_status / research_answer / research_report),
+#     passing ai_dsh_deals WRITE_VERB_PATTERN firewall without widening read-only permissions.
+
+- insert:
+    - id: mcp-deep-research
+      name: "@deepseek-ai/dsh-mcp-client"
+      config:
+        serverName: deep_research
+        transport: stdio
+        command: dsh-deep-research-mcp
+        args:
+          - serve
+          - --stdio
+        expandTemplates: true
+        env:
+          DEEPSEEK_API_KEY: "${DEEPSEEK_API_KEY}"
+        maxInstructionBytes: 1

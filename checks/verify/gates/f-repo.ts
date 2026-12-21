@@ -63,6 +63,7 @@ export function runF() {
       || /\.(swp|swo)$/.test(f)
       || f.endsWith('.local')
       || f.startsWith('packages/deep-research-pack/lib/')
+      || f.startsWith('mcp/lib/')
       || f.startsWith('runtime/')
       || f.endsWith('.tgz')
       || /\.log$/i.test(f)
@@ -126,7 +127,7 @@ export function runF() {
   // 文档、脚本、CI、工作区种子——新内容必须环境无关（相对路径 / 环境变量 / 占位符）。
   if (isGateActive('host-paths')) {
     const gate = 'host-paths'
-  const LIVE_PREFIXES = ['packages/deep-research-pack/', 'docs/', 'checks/', 'tools/', 'probes/', '.github/', '_dist/']
+  const LIVE_PREFIXES = ['packages/deep-research-pack/', 'mcp/', 'docs/', 'checks/', 'tools/', 'probes/', '.github/', '_dist/']
   const LIVE_ROOT = new Set(['README.md', 'AGENTS.md', 'CONTRIBUTING.md', 'SECURITY.md', 'LICENSE'])
   const LIVE_WORKSPACE = new Set(['research-workspace/AGENTS.md', 'research-workspace/NODES.md', 'research-workspace/question-patterns.md', 'research-workspace/.gitignore.example'])
   const isLive = (f: string): boolean => LIVE_ROOT.has(f) || LIVE_PREFIXES.some(p => f.startsWith(p))
