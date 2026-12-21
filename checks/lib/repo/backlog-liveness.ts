@@ -406,7 +406,7 @@ export function backlogLivenessProblems(backlogRoot: string, trackedFiles: strin
             }
           }
         }
-        if (shelf === 'bugs' && !BUG_CARD_FILENAME_RE.test(name)) problems.push(`${loc} filename must preserve BUG-<NNN>-<slug>.md`)
+        if (shelf === 'bugs' && !BUG_CARD_FILENAME_RE.test(name)) problems.push(`${loc} filename must preserve BUG-<id>-<slug>.md`)
         if (!archived) {
           if (statusLine) {
             const phase = phaseOf(statusLine)

@@ -1,6 +1,6 @@
 # bugs/ · 活跃缺陷卡
 
-> 一文件一张卡：`BUG-<NNN>-<slug>.md`。修完 `git mv` 到
+> 一文件一张卡：`BUG-<编号>-<slug>.md`（编号十进制不补零，3–5 位；999 之后直接 1000，无三位上限——机检闭集 = `BUG-\d{3,5}`）。修完 `git mv` 到
 > [`../_archived/fixed_bugs/`](../_archived/fixed_bugs/README.md)，文件名不变、内容不重写。
 > **调查过、修复未确认**的缺陷 `git mv` 到
 > [`../_archived/suspended_bugs/`](../_archived/suspended_bugs/README.md)（编号保留——暂停非
@@ -109,7 +109,7 @@ opened: YYYY-MM-DD
 source: contract
 ---
 
-# BUG-<NNN>：<一句话标题>
+# BUG-<编号>：<一句话标题>
 
 > 严重级别：<P0｜P1｜P2>｜发现：YYYY-MM-DD｜状态：排查中
 

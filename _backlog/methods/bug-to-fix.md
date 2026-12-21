@@ -6,7 +6,7 @@ whenToUse: A deferred defect card exists (or a batch of them shares a root cause
 
 # Fix a DSH plugin defect: boundary first, evidence before state
 
-**Input:** an active bug card (`_backlog/bugs/BUG-<NNN>-<slug>.md`) with symptoms, severity and current state.
+**Input:** an active bug card (`_backlog/bugs/BUG-<编号>-<slug>.md`) with symptoms, severity and current state.
 **Output:** the fix in the tree, a `json fix-evidence` block on the card, a permanent guard at the same boundary, and the card archived as `已修` with the right disposition.
 
 The card is the package; this method is the route. The state machine, card template and authorization boundaries are owned by [bugs/README](../bugs/README.md) and [_backlog/AGENTS](../AGENTS.md); the command and evidence owners are [guides/dev-loop.md](../../docs/guides/dev-loop.md), [guides/plugin-authoring.md](../../docs/guides/plugin-authoring.md) and [testing.md](../../docs/testing.md). This method adds the DSH-plugin triage and the evidence standard inside those states.
