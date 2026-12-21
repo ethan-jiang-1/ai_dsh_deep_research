@@ -6,6 +6,7 @@
  * 「继续最近研究」不可达）。一旦会话发出第一条用户消息（含首帧 `promptAttempted` /
  * `pendingSubmissions`、进入 `running`、出现活跃对话目标或 `blank: false`），立刻收起让位给对话流。
  */
+import { DRT_DIR_RE } from './runs-catalog.ts'
 
 /** DSH 原生会话与对话状态快照子集（与 vendor `conversationPhase` / `ConversationMainPanel` 同口径）。 */
 export interface StartCardSessionFacts {
@@ -58,7 +59,8 @@ export function shouldShowStartCard({ hasUserMessage, session }: StartCardFacts)
   return true
 }
 
-/** 统计工作区根目录下的活跃 `drt_*` 研究档案数（不把 `drtish.md` 等非前缀项计入）。 */
-export function countWorkspaceRuns(entries: readonly { readonly name: string }[]): number {
-  return entries.filter(entry => entry.name.startsWith('drt_')).length
+/** 统计工作区根目录下的活跃 `drt_*` 研究档案数（目录 + 合法 slug；普通文件 / 空或非法名不计）。 */
+export function countWorkspaceRuns(entries: readonly { readonly name: string; readonly type?: string }[]): number {
+  return entries.filter(entry =>
+    (entry.type === 'directory' || entry.type === 'other') && DRT_DIR_RE.test(entry.name)).length
 }

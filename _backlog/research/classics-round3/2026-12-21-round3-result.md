@@ -5,6 +5,8 @@ intent: 收口本轮探索：列出 BUG-910–944 的分布、按 charter 的命
 
 # 第三轮探索结果（BUG-910–944，35 张：P1×16 + P2×19）
 
+> 2026-12-21 用户直派修复：35 张已全部修复归档（见 [修复计划](2026-12-21-fix-plan.md)）。
+
 ## 结论
 
 - 35 张卡（无 P0），来源 contract 26 / audit 6 / toolchain 3；全部可复跑 PoC（`runtime/classics-round3/<hunter>/`）。

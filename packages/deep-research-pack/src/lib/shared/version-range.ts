@@ -4,7 +4,8 @@
  * 保持纯 Node 24 可擦除 TypeScript 语法（零运行时依赖、零非擦除语法），
  * 以便 CLI、doctor 编译产物与仓库门禁（裸 `node`）直接导入复用。
  */
-const VERSION = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$/
+// BUG-921：semver 的 +build 元数据不参与优先级比较，但必须是合法版本写法。
+const VERSION = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/
 
 interface ParsedVersion {
   readonly nums: readonly [number, number, number]
@@ -77,7 +78,18 @@ export function satisfiesVersion(version: string, range: string): boolean {
   const parsed = parseVersion(version)
   if (parsed === null || typeof range !== 'string' || range.trim() === '') return false
   for (const alternative of range.split('||')) {
-    const tokens = alternative.trim().split(/\s+/).filter(Boolean)
+    const rawTokens = alternative.trim().split(/\s+/).filter(Boolean)
+    // BUG-921：`>= 0.3.0` 的运算符与版本间允许空白；先合并独立比较符 token 再解析。
+    const tokens: string[] = []
+    for (let i = 0; i < rawTokens.length; i += 1) {
+      const token = rawTokens[i] ?? ''
+      if (/^(?:>=|<=|>|<|=|\^)$/.test(token) && i + 1 < rawTokens.length) {
+        tokens.push(`${token}${rawTokens[i + 1] ?? ''}`)
+        i += 1
+      } else {
+        tokens.push(token)
+      }
+    }
     if (tokens.length === 0) continue
     let ok = true
     for (const token of tokens) {

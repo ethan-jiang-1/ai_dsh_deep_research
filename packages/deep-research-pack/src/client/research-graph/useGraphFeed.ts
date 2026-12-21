@@ -6,7 +6,7 @@
 //   ① 读不到 ≠ 没有（BUG-045）：journal 绑定失败落 `followError` 并对可恢复错误做有界重试，
 //      绝不落回"未绑定"空态；
 //   ② 缺文件是合法形态：plan.md 缺席 → `planState='missing'`，旧图快照缺席 → 如实 missing。
-import { followWithCleanEndRetry } from '../contract/session-follow.ts'
+import { followWithCleanEndRetry, historyEventsAfter } from '../contract/session-follow.ts'
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
 import type { Dispatch, SetStateAction } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
@@ -44,6 +44,8 @@ export interface GraphFeed {
   readonly setShowSnapshotPlan: Dispatch<SetStateAction<boolean>>
   readonly planLoadedAt: number | null
   readonly followError: string | null
+  /** 重新发起 journal follow（BUG-936：followError 横幅的 retry 入口）。 */
+  readonly retryFollow: () => void
 }
 
 /**
@@ -72,6 +74,7 @@ export function useGraphFeed(props: ResearchGraphTabProps, leadSessionId: Sessio
     dispatch({ kind: 'set-show-snapshot', value })
   }, [])
   const retry = useCallback(() => { dispatch({ kind: 'plan-retry' }) }, [])
+  const retryFollow = useCallback(() => { dispatch({ kind: 'follow-retry' }) }, [])
 
   useEffect(() => {
     if (activeLeadRef.current === leadSessionId) return
@@ -97,7 +100,7 @@ export function useGraphFeed(props: ResearchGraphTabProps, leadSessionId: Sessio
     void (async () => {
       try {
         for await (const frame of followWithCleanEndRetry(follow, leadSessionId, controller.signal)) {
-          if (frame.kind === 'history') events = [...frame.events]
+          if (frame.kind === 'history') events = historyEventsAfter(events, frame)
           else events = [...events, frame.event]
           const trust = bindingTrust(events)
           const nextSlug = trust.kind === 'bound' ? trust.slug : null
@@ -235,6 +238,6 @@ export function useGraphFeed(props: ResearchGraphTabProps, leadSessionId: Sessio
   return {
     boundSlug, plan, planText, planState, planVersion, snapshots, latestSnapshot, graphView, setGraphView,
     snapshotPlan, snapshotState, showSnapshotPlan, setShowSnapshotPlan, planLoadedAt, followError, retry,
-    snapshotsState,
+    retryFollow, snapshotsState,
   }
 }

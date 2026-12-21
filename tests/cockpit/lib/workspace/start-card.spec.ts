@@ -57,6 +57,28 @@ test('DSH 原生会话态：同一会话首条发送/运行中/已有活跃目�
 })
 
 test('countWorkspaceRuns 只计 drt_ 前缀（不误伤 drafts / drtish.md）', () => {
-  assert.equal(countWorkspaceRuns([{ name: 'drafts' }, { name: 'drtish.md' }]), 0)
-  assert.equal(countWorkspaceRuns([{ name: 'drt_a' }, { name: 'AGENTS.md' }, { name: 'drt_b' }]), 2)
+  assert.equal(countWorkspaceRuns([{ name: 'drafts', type: 'directory' }, { name: 'drtish.md', type: 'file' }]), 0)
+  assert.equal(countWorkspaceRuns([
+    { name: 'drt_a', type: 'directory' },
+    { name: 'AGENTS.md', type: 'file' },
+    { name: 'drt_b', type: 'directory' },
+  ]), 2)
+})
+
+// 负例留证 2026-12-21：BUG-939——countWorkspaceRuns 只做 name.startsWith('drt_')，普通文件、
+// 空 slug、非法 slug 全算研究档案；首屏计数 4 而 Hub 的 scanRunsCatalog 只有 1 个合法 run。
+// 红配方：删掉目录类型判据或 DRT_DIR_RE 判据 → 本例红。
+test('BUG-939 countWorkspaceRuns：只计目录且 DRT_DIR_RE 合法 slug（普通文件/空/非法名不计）', () => {
+  assert.equal(countWorkspaceRuns([
+    { name: 'drt_notes.md', type: 'file' },
+    { name: 'drt_', type: 'directory' },
+    { name: 'drt_bad name', type: 'directory' },
+    { name: 'drtish.md', type: 'file' },
+    { name: 'drt_ok', type: 'directory' },
+    { name: 'drt_file_named', type: 'file' },
+  ]), 1, '只有 drt_ok 是合法 run bundle（目录 + 合法 slug）')
+  assert.equal(countWorkspaceRuns([
+    { name: 'drt_a', type: 'directory' },
+    { name: 'drt_b.v2', type: 'directory' },
+  ]), 2, '合法多 run 计数保持')
 })

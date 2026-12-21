@@ -409,3 +409,18 @@ test('BUG-873 deliveryGate escalation：只认 ## Decisions 的 HITL2，模板 H
     assert.match(g.detail, /越过审查前置/, '模板里的 HITL2 描述不得触发 escalation 豁免')
   })
 })
+
+// 负例留证 2026-12-21：BUG-912——auditCriticalCount 裸扫 text.split 未走 maskMarkdownLines；
+// 整份结构化 audit 包进代码围栏仍 valid:true / CRITICAL=0。红配方：开头改回 text.split(/\r?\n/)。
+test('BUG-912：整份结构化 audit.md 被围栏包裹 → invalid；正常报告内嵌示例围栏仍 valid', () => {
+  const slug = 'drt_demo'
+  const report = structuredAudit(slug)
+  const fenced = auditCriticalCount('```md\n' + report + '\n```\n', slug)
+  assert.equal(fenced.valid, false, '整份报告只是代码示例 → 不得判为结构化报告')
+  assert.ok(!fenced.valid && fenced.reason.length > 0, 'invalid 必须带拒收理由')
+
+  assert.deepEqual(auditCriticalCount(report, slug), { valid: true, count: 0 }, '负控：正常报告 valid / count 0')
+
+  const withExample = report.replace('## MAJOR（契约不符 / 转写不符）', '```md\n## 示例\n示例\n```\n\n## MAJOR（契约不符 / 转写不符）')
+  assert.deepEqual(auditCriticalCount(withExample, slug), { valid: true, count: 0 }, '正常报告中的示例围栏不得误红')
+})

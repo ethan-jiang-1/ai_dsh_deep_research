@@ -121,11 +121,10 @@ function parseTier(raw: unknown): BriefEvidenceTier | undefined {
   return raw === 'A' || raw === 'B' || raw === 'C' || raw === 'D' ? raw : undefined
 }
 
-function parseStance(raw: unknown): BriefThesisStance {
-  if (raw === 'split' || raw === 'positive' || raw === 'negative' || raw === 'mixed' || raw === 'inconclusive') {
-    return raw
-  }
-  return 'mixed'
+function parseStance(raw: unknown): BriefThesisStance | undefined {
+  return raw === 'split' || raw === 'positive' || raw === 'negative' || raw === 'mixed' || raw === 'inconclusive'
+    ? raw
+    : undefined
 }
 
 function parseTrend(raw: unknown): BriefTrend | undefined {
@@ -138,11 +137,10 @@ function parseBarTone(raw: unknown): BriefBarTone | undefined {
     : undefined
 }
 
-function parseBlindspotStatus(raw: unknown): BriefBlindspotStatus {
-  if (raw === 'unavailable' || raw === 'incommensurable' || raw === 'single_source' || raw === 'untested') {
-    return raw
-  }
-  return 'unavailable'
+function parseBlindspotStatus(raw: unknown): BriefBlindspotStatus | undefined {
+  return raw === 'unavailable' || raw === 'incommensurable' || raw === 'single_source' || raw === 'untested'
+    ? raw
+    : undefined
 }
 
 /** 严格解码 `brief.json` / `brief-vN.json`；任何字段损坏即返回显式错误，不静默降级成半残对象。 */
@@ -167,10 +165,14 @@ export function parseBriefDocument(
   const headline = nonEmptyString(parsed.thesis.headline)
   const verdict = nonEmptyString(parsed.thesis.verdict)
   if (headline === null || verdict === null) return { ok: false, error: 'thesis requires headline and verdict' }
+  const stance = parsed.thesis.stance === undefined ? 'mixed' : parseStance(parsed.thesis.stance)
+  if (stance === undefined) {
+    return { ok: false, error: 'thesis.stance must be one of split | positive | negative | mixed | inconclusive' }
+  }
 
   if (!Array.isArray(parsed.kpis)) return { ok: false, error: 'kpis must be an array' }
   const kpis: BriefKpi[] = []
-  for (const item of parsed.kpis) {
+  for (const [index, item] of parsed.kpis.entries()) {
     if (!isPlainRecord(item)) return { ok: false, error: 'kpi item must be an object' }
     const label = nonEmptyString(item.label)
     const value = nonEmptyString(item.value)
@@ -178,7 +180,13 @@ export function parseBriefDocument(
     if (label === null || value === null) return { ok: false, error: 'kpi requires label and value' }
     const delta = optionalString(item.delta)
     const trend = parseTrend(item.trend)
+    if (item.trend !== undefined && trend === undefined) {
+      return { ok: false, error: `kpis[${String(index)}].trend must be one of up | down | flat | warn` }
+    }
     const tier = parseTier(item.tier)
+    if (item.tier !== undefined && tier === undefined) {
+      return { ok: false, error: `kpis[${String(index)}].tier must be one of A | B | C | D` }
+    }
     const evidenceRef = optionalString(item.evidenceRef)
     kpis.push({
       label,
@@ -215,30 +223,45 @@ export function parseBriefDocument(
 
   const comparisons: BriefComparison[] = []
   if (Array.isArray(parsed.comparisons)) {
-    for (const item of parsed.comparisons) {
+    for (const [index, item] of parsed.comparisons.entries()) {
       if (!isPlainRecord(item)) return { ok: false, error: 'comparison item must be an object' }
       const cTitle = nonEmptyString(item.title)
-      const kind = item.kind === 'entities' || item.kind === 'bars' || item.kind === 'stages' ? item.kind : 'entities'
+      const kind = item.kind === undefined
+        ? 'entities'
+        : (item.kind === 'entities' || item.kind === 'bars' || item.kind === 'stages' ? item.kind : undefined)
+      if (kind === undefined) {
+        return { ok: false, error: `comparisons[${String(index)}].kind must be one of entities | bars | stages` }
+      }
       if (cTitle === null || !Array.isArray(item.rows)) {
         return { ok: false, error: 'comparison requires title and rows[]' }
       }
       const rows: BriefComparisonRow[] = []
-      for (const r of item.rows) {
+      for (const [rowIndex, r] of item.rows.entries()) {
         if (!isPlainRecord(r)) return { ok: false, error: 'comparison row must be an object' }
         const name = nonEmptyString(r.name)
         const metricValue = nonEmptyString(r.metricValue) ?? ''
         if (name === null) return { ok: false, error: 'comparison row requires name' }
         const tag = optionalString(r.tag)
         const metricLabel = optionalString(r.metricLabel)
-        const barPct = typeof r.barPct === 'number' && Number.isFinite(r.barPct)
-          ? Math.max(0, Math.min(100, r.barPct))
-          : undefined
+        let barPct: number | undefined
+        if (r.barPct !== undefined) {
+          if (typeof r.barPct !== 'number' || !Number.isFinite(r.barPct)) {
+            return { ok: false, error: `comparisons[${String(index)}].rows[${String(rowIndex)}].barPct must be a finite number` }
+          }
+          barPct = Math.max(0, Math.min(100, r.barPct))
+        }
         const barTone = parseBarTone(r.barTone)
+        if (r.barTone !== undefined && barTone === undefined) {
+          return { ok: false, error: `comparisons[${String(index)}].rows[${String(rowIndex)}].barTone must be one of accent | positive | warning | danger | neutral` }
+        }
         const cells = Array.isArray(r.cells)
           ? r.cells.filter((c): c is string => typeof c === 'string')
           : undefined
         const trap = optionalString(r.trap)
         const tier = parseTier(r.tier)
+        if (r.tier !== undefined && tier === undefined) {
+          return { ok: false, error: `comparisons[${String(index)}].rows[${String(rowIndex)}].tier must be one of A | B | C | D` }
+        }
         const evidenceRef = optionalString(r.evidenceRef)
         rows.push({
           name,
@@ -269,7 +292,7 @@ export function parseBriefDocument(
 
   const decisions: BriefDecision[] = []
   if (Array.isArray(parsed.decisions)) {
-    for (const item of parsed.decisions) {
+    for (const [index, item] of parsed.decisions.entries()) {
       if (!isPlainRecord(item)) return { ok: false, error: 'decision item must be an object' }
       const action = nonEmptyString(item.action)
       const rationale = nonEmptyString(item.rationale)
@@ -277,9 +300,12 @@ export function parseBriefDocument(
       if (action === null || rationale === null || triggerToFlip === null) {
         return { ok: false, error: 'decision requires action, rationale, and triggerToFlip' }
       }
-      const priority = item.priority === 'high' || item.priority === 'medium' || item.priority === 'watch'
-        ? item.priority
-        : undefined
+      const priority = item.priority === undefined
+        ? undefined
+        : (item.priority === 'high' || item.priority === 'medium' || item.priority === 'watch' ? item.priority : undefined)
+      if (item.priority !== undefined && priority === undefined) {
+        return { ok: false, error: `decisions[${String(index)}].priority must be one of high | medium | watch` }
+      }
       const evidenceRef = optionalString(item.evidenceRef)
       decisions.push({
         action,
@@ -292,24 +318,36 @@ export function parseBriefDocument(
   }
 
   if (!isPlainRecord(parsed.boundaries)) return { ok: false, error: 'missing boundaries' }
-  const verifiedCount = typeof parsed.boundaries.verifiedCount === 'number' && Number.isFinite(parsed.boundaries.verifiedCount)
-    ? Math.max(0, Math.floor(parsed.boundaries.verifiedCount))
-    : 0
-  const reviewRounds = typeof parsed.boundaries.reviewRounds === 'number' && Number.isFinite(parsed.boundaries.reviewRounds)
-    ? Math.max(0, Math.floor(parsed.boundaries.reviewRounds))
-    : undefined
+  let verifiedCount = 0
+  if (parsed.boundaries.verifiedCount !== undefined) {
+    if (typeof parsed.boundaries.verifiedCount !== 'number' || !Number.isFinite(parsed.boundaries.verifiedCount)) {
+      return { ok: false, error: 'boundaries.verifiedCount must be a finite number' }
+    }
+    verifiedCount = Math.max(0, Math.floor(parsed.boundaries.verifiedCount))
+  }
+  let reviewRounds: number | undefined
+  if (parsed.boundaries.reviewRounds !== undefined) {
+    if (typeof parsed.boundaries.reviewRounds !== 'number' || !Number.isFinite(parsed.boundaries.reviewRounds)) {
+      return { ok: false, error: 'boundaries.reviewRounds must be a finite number' }
+    }
+    reviewRounds = Math.max(0, Math.floor(parsed.boundaries.reviewRounds))
+  }
   const tierBreakdown = optionalString(parsed.boundaries.tierBreakdown)
   const blindspots: BriefBlindspot[] = []
   if (Array.isArray(parsed.boundaries.blindspots)) {
-    for (const b of parsed.boundaries.blindspots) {
+    for (const [index, b] of parsed.boundaries.blindspots.entries()) {
       if (!isPlainRecord(b)) return { ok: false, error: 'blindspot item must be an object' }
       const topic = nonEmptyString(b.topic)
       const reason = nonEmptyString(b.reason)
       const detail = nonEmptyString(b.detail) ?? ''
       if (topic === null || reason === null) return { ok: false, error: 'blindspot requires topic and reason' }
+      const status = b.status === undefined ? 'unavailable' : parseBlindspotStatus(b.status)
+      if (status === undefined) {
+        return { ok: false, error: `boundaries.blindspots[${String(index)}].status must be one of unavailable | incommensurable | single_source | untested` }
+      }
       blindspots.push({
         topic,
-        status: parseBlindspotStatus(b.status),
+        status,
         reason,
         detail,
       })
@@ -330,7 +368,7 @@ export function parseBriefDocument(
       thesis: {
         headline,
         verdict,
-        stance: parseStance(parsed.thesis.stance),
+        stance,
         ...(confidenceNote === undefined ? {} : { confidenceNote }),
       },
       kpis,

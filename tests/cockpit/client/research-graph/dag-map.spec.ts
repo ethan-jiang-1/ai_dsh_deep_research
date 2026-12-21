@@ -405,3 +405,33 @@ test('BUG-683：0.2.2 仅带 ownerId 的 TeamTaskView 也能解析 subagentCatal
   fireEvent.click(openOwnerBtn)
   assert.deepEqual(opened, [['lead-683', 'child-scout']])
 })
+
+// 负例留证 2026-12-21：BUG-936——已绑定 slug 后流断，graphStateNote 返回 null → 无横幅无重试入口。
+// 红配方：把 state-note 的 followError 分支放回 boundSlug 之后（有 plan 有边即 return null）→ 本例红。
+test('BUG-936 ResearchGraphTab：已绑定后流断仍渲染错误横幅与重试入口，点击可重连', async () => {
+  const run = makeMaliciousRunSource({ tree: { drt_demo: { 'plan.md': EDGE_PLAN } } })
+  let followCalls = 0
+  const follow: ResearchGraphTabProps['follow'] = () => ({
+    async *[Symbol.asyncIterator]() {
+      followCalls += 1
+      yield { kind: 'history', events: [toolCall({ name: 'write_file', arguments: { path: 'drt_demo/plan.md' } })] }
+      throw new Error('Remote stream WebSocket closed')
+    },
+  })
+  const view = render(createElement(ResearchGraphTab, { ...makeTabHarness({ run }), follow }))
+  try {
+    await act(async () => { await flushMicrotasks(20) })
+    const text = view.container.textContent ?? ''
+    assert.match(text, /图谱流已断开/, 'bound + followError 必须出错误横幅')
+    assert.match(text, /WebSocket closed/, '横幅必须带上流错误详情')
+    const retryBtn = [...view.container.querySelectorAll('button')].find(btn => btn.textContent === zh.graphRetryRead)
+    assert.ok(retryBtn !== undefined, 'followError 横幅必须带 retry 入口')
+
+    const before = followCalls
+    fireEvent.click(retryBtn)
+    await act(async () => { await flushMicrotasks(20) })
+    assert.ok(followCalls > before, '点击重试必须重新发起 follow')
+  } finally {
+    cleanup()
+  }
+})

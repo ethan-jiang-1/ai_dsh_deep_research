@@ -26,10 +26,10 @@ export interface DefaultsCommandOptionSpec {
   readonly activeField?: { readonly field: 'effort' | 'outputShape' | 'sourceAuthority'; readonly value: string | null }
 }
 
-const EVIDENCE_TOKEN_RE = /^@?((?:archive\/|_abandoned\/)?drt_([\w.-]+))\/evidence\/([^/\s]+\.md)$/
+const EVIDENCE_TOKEN_RE = /^@?((?:archive\/|_abandoned\/)?drt_([\w.-]+))\/evidence\/([^/\s]+\.[mM][dD])$/
 const PLAN_NODE_TOKEN_RE = /^@?((?:archive\/|_abandoned\/)?drt_([\w.-]+))\/([WN][1-9]\d*(?:\.[1-9]\d*)*)$/
 const INLINE_REF_RE = new RegExp(
-  '@?(?:archive\\/|\\_abandoned\\/)?drt_([\\w.-]+)\\/(?:evidence\\/([^\\s/,;:!?()[\\]{}"\'`]+?\\.md)'
+  '@?(?:archive\\/|\\_abandoned\\/)?drt_([\\w.-]+)\\/(?:evidence\\/([^\\s/,;:!?()[\\]{}"\'`]+?\\.[mM][dD])'
   + '(?=$|\\.(?![A-Za-z0-9_-])|[\\s,;:!?()[\\]{}"\'`]|[^ -~])|([WN][1-9]\\d*(?:\\.[1-9]\\d*)*))',
   'g',
 )

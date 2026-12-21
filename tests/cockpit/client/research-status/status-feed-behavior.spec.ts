@@ -1101,3 +1101,66 @@ test('V7 M9 useStatusFeed：sessionRunning 仅在主会话 running 为真时为 
     runningView.unmount()
   }
 })
+
+// 负例留证 2026-12-21：BUG-913——ResearchStatusTitle 直接消费裸 follow，clean end 后不重订，
+// HITL 标题永远停在 tabStatus。红配方：改回裸 follow（不用 followWithCleanEndRetry）→ 本例红。
+test('BUG-913 ResearchStatusTitle：follow clean end 后有界重订，后续 ask 让标题进入 pending', async () => {
+  let calls = 0
+  const follow = async function* (_target: FollowTarget, _signal: AbortSignal): AsyncGenerator<JournalFrame> {
+    calls += 1
+    if (calls === 1) {
+      yield { kind: 'history', events: [] }
+      return
+    }
+    yield { kind: 'event', event: toolCall({ name: 'ask_user_question', callId: 'c-913', arguments: { questions: [] } }) }
+  }
+  type TitleProps = Parameters<typeof ResearchStatusTitle>[0]
+  const view = render(createElement(ResearchStatusTitle, stubAs<TitleProps>({
+    follow,
+    useSession: selectorHookOf(stubAs<SessionSnapshot>({})),
+    sessionId: SessionId('s-913'),
+    t: tZh,
+  })))
+  try {
+    await act(async () => { await flushMicrotasks(10) })
+    assert.equal(view.container.textContent, tZh('tabStatus'), '首帧 history 无 pending → idle')
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 1150)); await flushMicrotasks(10) })
+    assert.equal(calls, 2, 'clean end 后应重订一次（followWithCleanEndRetry）')
+    assert.equal(view.container.textContent, tZh('tabStatusPending'), '第二次订阅的 ask 应让活标题进入 pending')
+  } finally {
+    view.unmount()
+  }
+})
+
+// 负例留证 2026-12-21：BUG-925——BUG-909 的 clean-end 重订拿到 hasMore 尾部快照后
+// `events = [...frame.events]` 整体替换，更早的 HITL ask 被清掉。红配方：退回整组替换 → 本例红。
+test('BUG-925 useStatusFeed：clean-end 重订的有界尾部快照不丢更早的 HITL ask', async () => {
+  const ask = toolCall({ name: 'ask_user_question', callId: 'c-old', arguments: { questions: [{ id: 'hitl2_delivery', header: '交付审阅' }] } })
+  const chatter = Array.from({ length: 50 }, (_, i) => ({
+    type: 'assistant/message',
+    seq: 2 + i,
+    time: 2000 + i,
+    data: { message: { content: [{ type: 'text', text: `chatter ${i}` }] } },
+  }))
+  let calls = 0
+  const follow = async function* (_target: FollowTarget, signal: AbortSignal): AsyncGenerator<JournalFrame> {
+    calls += 1
+    if (calls === 1) { yield { kind: 'history', events: [ask] }; return }
+    if (calls === 2) { yield { kind: 'history', events: chatter, hasMore: true, cursor: 51 }; return }
+    await new Promise<void>(resolve => signal.addEventListener('abort', () => resolve(), { once: true }))
+  }
+  const feed: { current: StatusFeed | undefined } = { current: undefined }
+  const view = render(createElement(Harness, {
+    props: makeBaseProps({ sessionId: SessionId('s-925'), follow }),
+    onFeed: (f: StatusFeed) => { feed.current = f },
+  }))
+  try {
+    await act(async () => { await flushMicrotasks(10) })
+    assert.equal(feed.current?.hitl.pending, true, '首帧 ask → pending')
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 1200)); await flushMicrotasks(20) })
+    assert.ok(calls >= 2, 'clean end 后重订')
+    assert.equal(feed.current?.hitl.pending, true, '尾部快照不得清掉更早的 pending ask')
+  } finally {
+    view.unmount()
+  }
+})

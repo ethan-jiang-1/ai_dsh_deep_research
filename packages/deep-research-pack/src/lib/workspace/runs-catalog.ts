@@ -76,7 +76,7 @@ const BUCKETS: readonly { readonly location: RunLocation; readonly path: string 
   { location: 'abandoned', path: '_abandoned' },
 ]
 
-const DRT_DIR_RE = /^drt_([A-Za-z0-9][A-Za-z0-9._-]*)$/
+export const DRT_DIR_RE = /^drt_([A-Za-z0-9][A-Za-z0-9._-]*)$/
 
 const rawJsonTextDecoder: JsonDecoder<string> = (_raw, text) => ({ ok: true, value: text })
 

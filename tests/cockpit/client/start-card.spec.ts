@@ -195,7 +195,11 @@ test('R4 回访工作区已有 drt_* 且冷启动投影未水合时，StartCard 
   const { container } = rtl.render(createElement(StartCard, propsOf({
     workspaceTitle: 'WS-Return',
     workspacePath: '/tmp/ws-return',
-    listDir: async () => [{ name: 'drt_a' }, { name: 'drt_b' }, { name: 'method-library.md' }],
+    listDir: async () => [
+      { name: 'drt_a', type: 'directory' },
+      { name: 'drt_b', type: 'directory' },
+      { name: 'method-library.md', type: 'file' },
+    ],
     openHub: () => { hubOpened += 1 },
   })))
   try {
@@ -591,6 +595,137 @@ test('BUG-616 StartCard：workspaces 从 pending 就绪后响应更新工作区�
       if (container.querySelector('[data-recent-slug="mine-run"]') === null) throw new Error('BUG-616：就绪后应展示本区 recentRuns')
     })
     assert.equal(container.querySelector('[data-recent-slug="other-run"]') === null, true, '他区 run 仍不得泄漏')
+  } finally {
+    rtl.cleanup()
+  }
+})
+
+// 负例留证 2026-12-21：BUG-940——selectRecentRuns 只排 subagent，不读 projection.isSeeded /
+// origin=rewind，也不按 (cwd, slug) 去重：同一 drt_<slug> 两行、fork 在前（BUG-852 修复漏掉的消费面）。
+// 红配方：删掉 isSeeded/rewind 过滤或 (cwd,slug) 去重 → 本例红。
+test('BUG-940 StartCard 最近研究：seeded fork / rewind 不进，同 (cwd,slug) 只留 parent 一行', async () => {
+  const rtl = await loadRtl()
+  const opened: string[] = []
+  const byId: Record<string, SessionSummary> = {
+    s1: stubAs<SessionSummary>({ id: SessionId('s1'), cwd: '/tmp/ws1', blank: true }),
+    's-parent': stubAs<SessionSummary>({
+      id: SessionId('s-parent'),
+      cwd: '/tmp/ws1',
+      title: '原研究',
+      running: false,
+      projectionValues: {
+        researchRun: { schemaVersion: 1, slug: 'probe', phase: 'delivered', hitlKind: null, deliveredPath: 'drt_probe/final/v1.md', updatedAt: 500 },
+      },
+    }),
+    's-fork': stubAs<SessionSummary>({
+      id: SessionId('s-fork'),
+      cwd: '/tmp/ws1',
+      title: 'fork 副本',
+      running: false,
+      projectionValues: {
+        researchRun: { schemaVersion: 1, slug: 'probe', phase: 'delivered', hitlKind: null, deliveredPath: 'drt_probe/final/v1.md', isSeeded: true, updatedAt: 900 },
+      },
+    }),
+    's-rewind': stubAs<SessionSummary>({
+      id: SessionId('s-rewind'),
+      cwd: '/tmp/ws1',
+      origin: 'rewind',
+      title: 'rewind 副本',
+      running: false,
+      projectionValues: {
+        researchRun: { schemaVersion: 1, slug: 'rewind-slug', phase: 'delivered', hitlKind: null, deliveredPath: 'drt_rewind-slug/final/v1.md', updatedAt: 950 },
+      },
+    }),
+    's-normal': stubAs<SessionSummary>({
+      id: SessionId('s-normal'),
+      cwd: '/tmp/ws1',
+      title: '另一份研究',
+      running: false,
+      projectionValues: {
+        researchRun: { schemaVersion: 1, slug: 'normal', phase: 'delivered', hitlKind: null, deliveredPath: 'drt_normal/final/v1.md', updatedAt: 300 },
+      },
+    }),
+  }
+  const ids = [SessionId('s1'), SessionId('s-parent'), SessionId('s-fork'), SessionId('s-rewind'), SessionId('s-normal')]
+  const sessionsState = stubAs<SessionListState>({ ids, byId, projectionsBySession: {} })
+  const workspacesState = stubAs<WorkspaceSnapshot>({
+    items: [stubAs<WorkspaceSnapshot['items'][number]>({
+      workspaceId: brandString<WorkspaceId>('ws-1'),
+      title: 'ws1',
+      path: '/tmp/ws1',
+      sessionIds: ids,
+    })],
+    archivedSessionIds: [],
+    pinnedSessionIds: [],
+  })
+  const { container } = rtl.render(createElement(StartCard, propsOf({
+    workspaceTitle: 'WS1',
+    workspacePath: '/tmp/ws1',
+    useSessions: sel => sel(sessionsState),
+    useWorkspaces: sel => sel(workspacesState),
+    openSessionFinal: (sid) => { opened.push(String(sid)) },
+  })))
+  try {
+    await rtl.waitFor(() => {
+      if (container.querySelector('[data-testid=deep-research-start-recent]') === null) throw new Error('wait recent')
+    })
+    const probeButtons = container.querySelectorAll('[data-recent-slug="probe"]')
+    assert.equal(probeButtons.length, 1, '同一 (cwd,slug) 只留一行（fork 副本不得占名额）')
+    assert.equal(container.querySelector('[data-recent-slug="rewind-slug"]'), null, 'rewind 副本不得进最近研究')
+    assert.ok(container.querySelector('[data-recent-slug="normal"]') !== null, '普通非继承新会话不受影响')
+    rtl.fireEvent.click(probeButtons[0]!)
+    assert.deepEqual(opened, ['s-parent'], '唯一一行必须打开 parent 而非 fork')
+  } finally {
+    rtl.cleanup()
+  }
+})
+
+// 负例留证 2026-12-21：BUG-940 负控——(cwd, slug) 去重不得退化成按 slug 去重：不同 cwd 的同名
+// 研究各自保留（live 无 cwd 行按 liveSessionIds 归属本区）。
+test('BUG-940 负控：不同 cwd 的同 slug 研究都保留（去重键必须含 cwd）', async () => {
+  const rtl = await loadRtl()
+  const byId: Record<string, SessionSummary> = {
+    s1: stubAs<SessionSummary>({ id: SessionId('s1'), cwd: '/tmp/ws1', blank: true }),
+    's-parent': stubAs<SessionSummary>({
+      id: SessionId('s-parent'),
+      cwd: '/tmp/ws1',
+      title: '本区研究',
+      projectionValues: {
+        researchRun: { schemaVersion: 1, slug: 'shared', phase: 'delivered', hitlKind: null, deliveredPath: 'drt_shared/final/v1.md', updatedAt: 500 },
+      },
+    }),
+    's-live-null': stubAs<SessionSummary>({
+      id: SessionId('s-live-null'),
+      title: '无 cwd 的活会话',
+      projectionValues: {
+        researchRun: { schemaVersion: 1, slug: 'shared', phase: 'delivered', hitlKind: null, deliveredPath: 'drt_shared/final/v1.md', updatedAt: 400 },
+      },
+    }),
+  }
+  const ids = [SessionId('s1'), SessionId('s-parent'), SessionId('s-live-null')]
+  const sessionsState = stubAs<SessionListState>({ ids, byId, projectionsBySession: {} })
+  const workspacesState = stubAs<WorkspaceSnapshot>({
+    items: [stubAs<WorkspaceSnapshot['items'][number]>({
+      workspaceId: brandString<WorkspaceId>('ws-1'),
+      title: 'ws1',
+      path: '/tmp/ws1',
+      sessionIds: ids,
+    })],
+    archivedSessionIds: [],
+    pinnedSessionIds: [],
+  })
+  const { container } = rtl.render(createElement(StartCard, propsOf({
+    workspaceTitle: 'WS1',
+    workspacePath: '/tmp/ws1',
+    useSessions: sel => sel(sessionsState),
+    useWorkspaces: sel => sel(workspacesState),
+  })))
+  try {
+    await rtl.waitFor(() => {
+      if (container.querySelector('[data-testid=deep-research-start-recent]') === null) throw new Error('wait recent')
+    })
+    assert.equal(container.querySelectorAll('[data-recent-slug="shared"]').length, 2,
+      'cwd 不同的同名 slug 不得互相驱逐')
   } finally {
     rtl.cleanup()
   }

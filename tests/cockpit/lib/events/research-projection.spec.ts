@@ -647,3 +647,59 @@ test('BUG-900 research-projection：user-question-reply 才清 pending，普通 
   assert.notEqual(foldResearchRunEvents([ask, late]).phase, 'hitl_pending', '迟到答复清 pending')
   assert.equal(foldResearchRunEvents([ask, { type: 'user/message', time: 3, data: { source: { kind: 'user' } } }]).phase, 'hitl_pending', '普通 user 消息不清 pending')
 })
+
+// 负例留证 2026-12-21：BUG-926——`tool/result` 的 data:null 穿过 typeof === 'object' 归一化，
+// isResultForCall 只 guard data === undefined → 读 data.message 抛 TypeError（有 callId 的 pending ask 才触发）。
+test('BUG-926 research-projection：pending ask 遇到 tool/result data:null 不抛，原样返回同一 state', () => {
+  const ask = {
+    type: 'tool/call', seq: 1, time: 1000,
+    data: { turn: 1, name: 'ask_user_question', callId: 'ask-926', arguments: JSON.stringify({ questions: [{ id: 'hitl2_delivery' }] }) },
+  }
+  const state = applyResearchRunEvent(initialResearchRunState(), ask)
+  assert.equal(state.pendingAskCallId, 'ask-926')
+  const malformed = applyResearchRunEvent(state, { type: 'tool/result', seq: 2, time: 2000, data: null })
+  assert.equal(Object.is(malformed, state), true, 'malformed data:null 必须原样返回同一 state 引用')
+  assert.equal(projectResearchRunView(malformed).phase, 'hitl_pending', 'pending 状态必须保持')
+  assert.equal(foldResearchRunEvents([ask, { type: 'tool/result', seq: 2, time: 2000, data: null }]).phase, 'hitl_pending')
+
+  // 负控：同一 ask 的正常 tool/result 仍清 pending
+  const cleared = foldResearchRunEvents([ask, {
+    type: 'tool/result', seq: 2, time: 2000,
+    data: { message: { toolCallId: 'ask-926', content: [{ type: 'text', text: 'answered' }] } },
+  }])
+  assert.equal(cleared.phase, 'idle', '负控：正常 tool/result 仍清 pending')
+})
+
+// 负例留证 2026-12-21：BUG-929——projection init/apply 不接 inheritedEventCount（vendor 的
+// user-questions projection 会跳过 seq < inheritedEventCount）；seeded fork 的继承 ask/write/present
+// 仍折成 hitl_pending / delivered，fork 被当成还在等拍板或已交付。
+test('BUG-929 research-projection：inheritedEventCount 之前的继承事件不折叠，fork 自己的事件仍生效', () => {
+  const header = { createdAt: 500, cwd: '/ws', isSeeded: true }
+  const inheritedAsk = {
+    type: 'tool/call', seq: 0, time: 1000,
+    data: { turn: 1, name: 'ask_user_question', callId: 'ask-inherited', arguments: JSON.stringify({ questions: [{ id: 'hitl2_delivery' }] }) },
+  }
+  const ownAsk = {
+    type: 'tool/call', seq: 2, time: 3000,
+    data: { turn: 2, name: 'ask_user_question', callId: 'ask-own', arguments: JSON.stringify({ questions: [{ id: 'hitl2_delivery' }] }) },
+  }
+  assert.equal(foldResearchRunEvents([inheritedAsk], header, 1).phase, 'idle', '继承前缀的 ask 不得报 hitl_pending')
+  assert.equal(foldResearchRunEvents([inheritedAsk], header).phase, 'hitl_pending', '负控：未给边界时同事件流仍按旧语义折叠')
+  assert.equal(foldResearchRunEvents([inheritedAsk, ownAsk], header, 1).phase, 'hitl_pending', '负控：fork 自己的新 ask 仍进入投影')
+
+  const inheritedWrite = {
+    type: 'tool/call', seq: 0, time: 100,
+    data: { turn: 1, name: 'write', arguments: JSON.stringify({ file_path: 'drt_x/final/v1.md' }) },
+  }
+  const inheritedPresent = {
+    type: 'deliverables/presented', seq: 1, time: 200,
+    data: { turn: 1, callId: 'p1', files: [{ path: 'drt_x/final/v1.md' }] },
+  }
+  assert.equal(foldResearchRunEvents([inheritedWrite, inheritedPresent], header, 2).phase, 'idle', '继承前缀的 write/present 不得报 delivered')
+
+  // 同一状态机：initialResearchRunState(header, inheritedEventCount) + applyResearchRunEvent
+  let state = initialResearchRunState(header, 1)
+  assert.equal(Object.is(applyResearchRunEvent(state, inheritedAsk), state), true, '继承事件必须原样返回 state')
+  state = applyResearchRunEvent(state, ownAsk)
+  assert.equal(projectResearchRunView(state).phase, 'hitl_pending', 'fork 自己的新 ask 仍生效')
+})

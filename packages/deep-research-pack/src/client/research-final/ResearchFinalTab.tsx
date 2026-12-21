@@ -45,7 +45,7 @@ import { changedWatchedNames, finalViewSetSignatureOf, refreshActionOf } from '.
 import { openRun } from '../../lib/run/run-context.ts'
 import { isDockedFullscreenTabInfo, isFloatingTabInfo } from '../contract/rightbar-nav.ts'
 import { foldHitlPending } from '../../lib/events/hitl-fold.ts'
-import { followWithCleanEndRetry, type Follow } from '../contract/session-follow.ts'
+import { followWithCleanEndRetry, historyEventsAfter, type Follow } from '../contract/session-follow.ts'
 import { RESEARCH_STATUS_TAB_KIND } from '../contract/keys.ts'
 import css from './ResearchFinalTab.module.css'
 
@@ -115,7 +115,11 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
   const [bodyEl, setBodyEl] = useState<HTMLDivElement | null>(null)
   // V6.0 S1：宽幕精读是用户主动档位——进入前记滚动位置，返回（「返回」或 Esc）后回到原处。
   const readingScrollRef = useRef<number | null>(null)
+  // BUG-935：进入专注阅读那次布局切换 effect 也会跑——此刻 bodyEl 还是即将卸载的旧侧栏节点，
+  // 不能把保存的位置消费在它身上。只在返回非全屏布局、且当前 body 已真实挂载时恢复一次；
+  // bodyEl 换新后 effect 会再触发（返回时新挂载的 sidebar body 才收到 scrollTop）。
   useEffect(() => {
+    if (isFullscreen || bodyEl === null || !bodyEl.isConnected) return
     restoreReadingScroll(bodyEl, readingScrollRef)
   }, [isFullscreen, isFloating, bodyEl])
   // V6.0 S4：全屏阅读时的 HITL 观察（并排态对话就在眼前，无需横幅）。
@@ -129,7 +133,7 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
       try {
         let events: unknown[] = []
         for await (const frame of followWithCleanEndRetry(follow, sessionIdOrUndefined, controller.signal)) {
-          if (frame.kind === 'history') events = [...frame.events]
+          if (frame.kind === 'history') events = historyEventsAfter(events, frame)
           else events = [...events, frame.event]
           setHitlPending(foldHitlPending(events).pending)
         }

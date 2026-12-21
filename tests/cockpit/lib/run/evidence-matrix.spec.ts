@@ -286,3 +286,44 @@ test('V7 M8 resolveRunLenses：topics.md 优先，缺席回退 question.md，不
   })
   assert.deepEqual(absentBoth, { state: 'absent', source: 'none', lenses: [] })
 })
+
+// 负例留证 2026-12-21：BUG-915——foldEvidenceMatrix 按 supports 逐项累加不去重，[T1, T1] 被计为 2 张（cellCards 也重复）。
+// 红配方：把 fold 的 supports 迭代改回逐项 meta.supports → 本例 cell 计数=2 红。
+test('BUG-915 foldEvidenceMatrix：同一证据卡重复写 supports 不得重复计数', () => {
+  const topics = '## T1: Demo\n- scope_role: primary\n- lenses: [official]\n\n## T2: Other\n- scope_role: supporting\n- lenses: [official]\n'
+  const dupCard = [
+    '---',
+    'source_url: https://example.org/x',
+    'retrieved_at: 2026-12-01',
+    'quality: A',
+    'found_by: scout-1',
+    'supports: [T1, T1]',
+    'lens: official',
+    'source_tier: primary',
+    'publisher: example.org',
+    '---',
+    '',
+    '# Card',
+    '',
+    'Body.',
+  ].join('\n')
+  const matrix = foldEvidenceMatrix({
+    topicsState: 'ok',
+    topicsText: topics,
+    evidenceState: 'ok',
+    cards: [{ name: 'e1.md', state: 'ok', text: dupCard }],
+  })
+  assert.equal(matrix.validCards, 1)
+  assert.equal(matrix.cells.T1?.official, 1, '重复 supports 只计 1 张卡')
+  assert.deepEqual(matrix.cellCards?.T1?.official?.map(meta => meta.file), ['e1.md'], '钻取列表不得重复同一张卡')
+
+  const twoTopics = dupCard.replace('supports: [T1, T1]', 'supports: [T1, T2]')
+  const both = foldEvidenceMatrix({
+    topicsState: 'ok',
+    topicsText: topics,
+    evidenceState: 'ok',
+    cards: [{ name: 'e1.md', state: 'ok', text: twoTopics }],
+  })
+  assert.equal(both.cells.T1?.official, 1, '负控：distinct topic 各计 1')
+  assert.equal(both.cells.T2?.official, 1)
+})

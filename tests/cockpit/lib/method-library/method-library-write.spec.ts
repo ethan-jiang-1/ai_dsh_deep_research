@@ -285,3 +285,21 @@ test('BUG-880 Cf 默认标记：clearDefault 可清掉含零宽字符的默认�
   const set = setDefaultMethodEntry(lib, '方法B')
   assert.deepEqual(foldLibrary(set.text).filter(item => item.isDefault).map(item => item.name), ['方法B'])
 })
+
+// 负例留证 2026-12-21：BUG-933——setDefaultMethodEntry 只数 well-formed 同名标题，1 合法 + 1 畸形同名被放行，产出 2 条同名条目。
+// 红配方：把重复判定退回 matches.length > 1 且仅在 0 合法时才查 folded → 本例 ACCEPTED 红。
+test('BUG-933 setDefaultMethodEntry：1 合法 + 1 畸形同名须按重名拒绝，唯一合法与缺名仍按原行为', async () => {
+  const { setDefaultMethodEntry } = await import('../../../../packages/deep-research-pack/src/lib/method-library/method-library-write.ts')
+  const dup = [
+    '## Alpha（2026-01-01）trailing-junk',
+    '- 找来源: a', '- 怎么核实: b', '- 报告怎么写: c', '- 不承诺: d',
+    '',
+    '## Alpha（2026-01-01）',
+    '- 找来源: a', '- 怎么核实: b', '- 报告怎么写: c', '- 不承诺: d',
+    '',
+  ].join('\n')
+  assert.throws(() => setDefaultMethodEntry(dup, 'Alpha'), /重名/)
+  const unique = '## Beta（2026-01-01）\n- 找来源: a\n- 怎么核实: b\n- 报告怎么写: c\n- 不承诺: d\n'
+  assert.match(setDefaultMethodEntry(unique, 'Beta').text, /## Beta（2026-01-01）〔默认偏好〕/)
+  assert.throws(() => setDefaultMethodEntry(unique, 'Missing'), /没有「Missing」/)
+})

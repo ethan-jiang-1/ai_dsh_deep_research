@@ -58,6 +58,8 @@ export interface ResearchRunProjectionState {
   readonly reopenedAt: number | null
   /** 是否 fork 继承种子会话（`header.isSeeded === true`）（BUG-852）。 */
   readonly isSeeded?: boolean
+  /** fork 继承前缀长度（Session.inheritedEventCount）：seq 小于它的继承事件不属于本会话（BUG-929）。 */
+  readonly inheritedEventCount?: number
   /** 最近一次 write tool/call 前的撤销快照（BUG-884）；tool/result 失败时回滚、成功/未知时清除。 */
   readonly pendingWrite?: PendingWriteRollback | null
   readonly updatedAt: number
@@ -87,6 +89,7 @@ function turnNumberOf(data: Record<string, unknown> | undefined): number | null 
 interface WireEventLike {
   readonly type?: unknown
   readonly time?: unknown
+  readonly seq?: unknown
   readonly data?: Record<string, unknown> | undefined
 }
 
@@ -129,7 +132,7 @@ function resultTextOf(data: Record<string, unknown> | undefined): string {
 }
 
 function isResultForCall(data: Record<string, unknown> | undefined, callId: string): boolean {
-  if (callId === '' || data === undefined) return false
+  if (callId === '' || data === undefined || data === null) return false
   const message = data.message as { readonly toolCallId?: unknown; readonly source?: { readonly callId?: unknown } } | undefined
   return message?.toolCallId === callId
     || message?.source?.callId === callId
@@ -188,7 +191,10 @@ export function initialResearchRunState(header?: {
   readonly createdAt?: unknown
   readonly cwd?: unknown
   readonly isSeeded?: unknown
-}): ResearchRunProjectionState {
+}, inheritedEventCount?: number): ResearchRunProjectionState {
+  const inherited = typeof inheritedEventCount === 'number' && Number.isSafeInteger(inheritedEventCount) && inheritedEventCount >= 0
+    ? inheritedEventCount
+    : 0
   return {
     schemaVersion: 1,
     writeSlug: null,
@@ -201,6 +207,7 @@ export function initialResearchRunState(header?: {
     deliveredTurn: null,
     reopenedAt: null,
     isSeeded: header?.isSeeded === true,
+    inheritedEventCount: inherited,
     updatedAt: eventTimeMs(header?.createdAt) ?? 0,
   }
 }
@@ -217,7 +224,10 @@ export function applyResearchRunEvent(
   const e = event as WireEventLike
   const type = e.type
   if (typeof type !== 'string') return state
-  const data = typeof e.data === 'object' ? e.data : undefined
+  // BUG-929：fork 的继承前缀（seq < inheritedEventCount）不是本会话事实（vendor user-questions 同源跳过）。
+  if (typeof e.seq === 'number' && e.seq < (state.inheritedEventCount ?? 0)) return state
+  // BUG-926：data:null 不是 record（typeof null === 'object'），按 malformed 原样返回 state。
+  const data = asRecord(e.data) ?? undefined
   const ts = eventTimeMs(e.time) ?? state.updatedAt
 
   if (type === 'tool/call') {
@@ -413,8 +423,9 @@ export function projectResearchRunView(state: ResearchRunProjectionState): Resea
 export function foldResearchRunEvents(
   events: readonly unknown[],
   header?: { readonly createdAt?: unknown; readonly cwd?: unknown; readonly isSeeded?: unknown },
+  inheritedEventCount?: number,
 ): ResearchRunProjection {
-  let state = initialResearchRunState(header)
+  let state = initialResearchRunState(header, inheritedEventCount)
   for (const event of events) state = applyResearchRunEvent(state, event)
   return projectResearchRunView(state)
 }

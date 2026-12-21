@@ -239,7 +239,8 @@ export function sectionOf(text: unknown, heading: RegExp): string | null {
 /** plan 的「头」= 首个 `## ` 之前的文本（标题/引用块/头部列表项）；无 `##` → 全文。
  *  「头字段」判据必须走这里：全文搜索会让正文提及冒充头部（BUG-053）。 */
 export function headerBlockOf(text: unknown): string {
-  const lines = textOfStrict(text).split(/\r?\n/)
+  // BUG-911：围栏/缩进代码/HTML 注释里的 `## …` 不是节界，plan 头不得被示例标题截断。
+  const lines = maskMarkdownLines(textOfStrict(text))
   const end = lines.findIndex(line => /^##\s/.test(line))
   return (end === -1 ? lines : lines.slice(0, end)).join('\n')
 }

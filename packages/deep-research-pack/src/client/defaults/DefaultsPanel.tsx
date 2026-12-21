@@ -10,7 +10,7 @@ import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import {
   AUTHORITIES, OUTPUT_SHAPES, RECENCIES, SOURCE_FAMILIES,
   type Authority, type DefaultsAxis, type DefaultsPatch, type EffortBand,
-  type OutputShape, type Recency, type SourceFamily,
+  type OutputShape, type Recency, type SourceDefaults, type SourceFamily,
 } from '../../lib/workspace/research-defaults.ts'
 import type { PackTranslate } from '../../lib/shared/i18n.ts'
 import { useDefaults, type DefaultsSnapshot, type DefaultsStore } from './store.ts'
@@ -91,14 +91,20 @@ export function DefaultsPanel({ sessionId, store, t, onOpenMethodLibrary, layout
 
   const apply = (patch: DefaultsPatch): void => { setConfirmClear(false); void store.setPatch(sessionId, patch) }
   const unset = (fields: readonly DefaultsAxis[]): void => { setConfirmClear(false); void store.unset(sessionId, fields) }
-  const applySource = (
-    nextFamilies: readonly SourceFamily[] | undefined,
-    nextAuthority: Authority | undefined,
-    nextRecency: Recency | undefined,
-  ): void => {
-    const patch = sourcePatch(nextFamilies, nextAuthority, nextRecency)
-    if (!hasSource(patch)) unset(['source'])
-    else apply({ source: patch })
+  // BUG-934：pending 期间控件仍可点（BUG-666），source 轴不能拿渲染闭包里的 families/authority/recency
+  // 算下一次 patch——排队函数形式，在任务真正执行时用最新快照派生（并决定是否整轴 unset）。
+  type SourceDraft = {
+    readonly families?: readonly SourceFamily[] | undefined
+    readonly authority?: Authority | undefined
+    readonly recency?: Recency | undefined
+  }
+  const applySource = (derive: (currentSource: SourceDefaults | undefined) => SourceDraft): void => {
+    setConfirmClear(false)
+    void store.setPatch(sessionId, (latest) => {
+      const next = derive(latest.value.source)
+      const patch = sourcePatch(next.families, next.authority, next.recency)
+      return hasSource(patch) ? { source: patch } : null
+    })
   }
   const commitAudience = (): void => {
     const next = audience.trim()
@@ -114,8 +120,11 @@ export function DefaultsPanel({ sessionId, store, t, onOpenMethodLibrary, layout
     apply({ output: { ...shape === undefined ? {} : { shape }, audience: next } })
   }
   const changeFamilies = (family: SourceFamily): void => {
-    const next = families.includes(family) ? families.filter(item => item !== family) : [...families, family]
-    applySource(next.length === 0 ? undefined : next, authority, recency)
+    applySource((currentSource) => {
+      const current = currentSource?.families ?? []
+      const next = current.includes(family) ? current.filter(item => item !== family) : [...current, family]
+      return { families: next, authority: currentSource?.authority, recency: currentSource?.recency }
+    })
   }
 
   return (
@@ -275,7 +284,7 @@ export function DefaultsPanel({ sessionId, store, t, onOpenMethodLibrary, layout
               size="sm"
               data-testid="defaults-source-auto"
               disabled={controlsDisabled}
-              onClick={() => { applySource(undefined, authority, recency) }}
+              onClick={() => { applySource(currentSource => ({ authority: currentSource?.authority, recency: currentSource?.recency })) }}
             >
               {t('defaultsSourceAuto')}
             </Button>
@@ -295,7 +304,11 @@ export function DefaultsPanel({ sessionId, store, t, onOpenMethodLibrary, layout
               ...AUTHORITIES.map(item => ({ value: item, label: t(AUTHORITY_LABEL[item]) })),
             ]}
             onChange={(value) => {
-              applySource(families.length === 0 ? undefined : families, value === 'auto' ? undefined : value as Authority, recency)
+              applySource(currentSource => ({
+                families: currentSource?.families,
+                authority: value === 'auto' ? undefined : value as Authority,
+                recency: currentSource?.recency,
+              }))
             }}
           />
           <span className={css.labelSpaced}>{t('defaultsRecency')}</span>
@@ -310,7 +323,11 @@ export function DefaultsPanel({ sessionId, store, t, onOpenMethodLibrary, layout
               ...RECENCIES.map(item => ({ value: item, label: t(RECENCY_LABEL[item]) })),
             ]}
             onChange={(value) => {
-              applySource(families.length === 0 ? undefined : families, authority, value === 'auto' ? undefined : value as Recency)
+              applySource(currentSource => ({
+                families: currentSource?.families,
+                authority: currentSource?.authority,
+                recency: value === 'auto' ? undefined : value as Recency,
+              }))
             }}
           />
         </div>

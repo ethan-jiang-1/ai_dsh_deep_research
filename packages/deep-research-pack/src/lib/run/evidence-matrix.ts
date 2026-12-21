@@ -72,7 +72,7 @@ function parseInlineArray(raw: string): readonly string[] {
   const trimmed = raw.trim()
   const inner = trimmed.startsWith('[') && trimmed.endsWith(']') ? trimmed.slice(1, -1) : trimmed
   if (inner.trim() === '') return []
-  return inner.split(/[,，]/).map(item => stripInlineComment(item)).filter(Boolean)
+  return [...new Set(inner.split(/[,，]/).map(item => stripInlineComment(item)).filter(Boolean))]
 }
 
 function normalizeTier(raw: string | undefined): EvidenceTier {
@@ -169,9 +169,9 @@ export function parseEvidenceMeta(filename: string, raw: string | null | undefin
   const body = match[2] ?? ''
   const titleMatch = /^\s*#\s+(.+)$/m.exec(body)
   const supportsRaw = fields.supports
-  const supports = supportsList.length > 0
+  const supports = [...new Set(supportsList.length > 0
     ? supportsList
-    : (supportsRaw !== undefined && supportsRaw !== '' ? parseInlineArray(supportsRaw) : [])
+    : (supportsRaw !== undefined && supportsRaw !== '' ? parseInlineArray(supportsRaw) : []))]
   const lens = fields.lens !== undefined && fields.lens !== '' ? fields.lens.toLowerCase() : null
   const publisher = fields.publisher !== undefined && fields.publisher !== '' ? fields.publisher.toLowerCase() : null
   return {
@@ -276,7 +276,7 @@ export function foldEvidenceMatrix(input: {
   }
   for (const meta of metas) {
     if (meta.lens === null) continue
-    for (const topicId of meta.supports) {
+    for (const topicId of new Set(meta.supports)) {
       const row = cells[topicId]
       const cardRow = cellCards[topicId]
       if (row !== undefined) row[meta.lens] = (row[meta.lens] ?? 0) + 1

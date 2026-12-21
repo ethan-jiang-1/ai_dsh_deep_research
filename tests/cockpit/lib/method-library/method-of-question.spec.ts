@@ -161,3 +161,33 @@ test('BUG-393 负控：格式放宽不影响未记录 / 无法判定 的分界',
   assert.equal(foldMethodAdoption('## 研究方法（本次实际采用）\r\n- 采用：<待定>\r\n', { bundle: true, question: true }).kind, 'unparsable')
   assert.equal(foldMethodAdoption('## 研究方法（本次实际采用）\r\n- 来源：内置\r\n', { bundle: true, question: true }).kind, 'unrecorded')
 })
+
+// 负例留证 2026-12-21：BUG-932——parseMethodSection 未掩码代码围栏；围栏里的 `## 研究方法` /
+// `- 采用:` 冒充真实节。红配方：lines 改回 questionText.split(/\r\n|\r|\n/) 直扫 → 本例读出「伪造方法」。
+test('BUG-932：围栏内的 ## 研究方法 / - 采用 不得冒充本次采用的方法', () => {
+  const fencedFirst = [
+    '# Question',
+    '',
+    '```md',
+    '## 研究方法（本次实际采用）',
+    '- 采用: 伪造方法',
+    '- 来源: 示例',
+    '```',
+    '',
+    '## 研究方法（本次实际采用）',
+    '',
+    '- 采用: **真方法**（主）',
+    '- 来源: 推荐接受',
+  ].join('\n')
+  const parsed = parseMethodSection(fencedFirst)
+  assert.equal(parsed.sectionSeen, true)
+  assert.equal(parsed.adoptedRaw, '**真方法**（主）', '必须跳过围栏里的假节，读真实节')
+  assert.equal(foldMethodAdoption(fencedFirst, { bundle: true, question: true }).adopted, '真方法')
+
+  const onlyFenced = ['# Question', '', '```md', '## 研究方法（本次实际采用）', '- 采用: 伪造方法', '```', ''].join('\n')
+  assert.equal(parseMethodSection(onlyFenced).sectionSeen, false, '只有围栏假节 → 未记录，不得读出假名')
+  assert.equal(foldMethodAdoption(onlyFenced, { bundle: true, question: true }).kind, 'unrecorded')
+
+  // 负控：真实方法节照常读取
+  assert.equal(foldMethodAdoption(QUESTION_FULL, { bundle: true, question: true }).adopted, '领域地图')
+})

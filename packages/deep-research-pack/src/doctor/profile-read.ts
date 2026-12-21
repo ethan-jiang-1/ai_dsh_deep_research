@@ -46,7 +46,14 @@ export function readJsonRecord(path: string): Record<string, unknown> | null {
  * @returns 名称合法返回 `true`。
  */
 export function validateProfileName(name: string): boolean {
-  return typeof name === 'string' && /^[a-z0-9][a-z0-9._-]*$/i.test(name)
+  // BUG-919：与 vendor `resolveProfileDir` 同判（只拒空 / 路径分隔符 / . / .. / node_modules）。
+  return typeof name === 'string'
+    && name !== ''
+    && name !== '.'
+    && name !== '..'
+    && name !== 'node_modules'
+    && !name.includes('/')
+    && !name.includes('\\')
 }
 
 /**

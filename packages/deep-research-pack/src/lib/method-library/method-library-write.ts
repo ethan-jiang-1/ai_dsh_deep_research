@@ -97,14 +97,14 @@ export function setDefaultMethodEntry(rawText: string, name: string): { readonly
   const nameIssue = methodNameIssue(target)
   if (nameIssue !== null) throw new Error(`方法条目名不合法：${nameIssue}`)
   const matches = matchingHeadingLines(text, target)
+  const malformed = foldedHeadingLines(text, target)
+  if (matches.length + malformed.length > 1) throw new Error(`库里有重名方法「${target}」，拒绝设为默认`)
   if (matches.length === 0) {
-    const malformed = foldedHeadingLines(text, target)
     if (malformed.length > 0) {
       throw new Error(`已存在同名条目但标题格式不可识别（第 ${String((malformed[0]?.offset ?? 0) + 1)} 行附近）——先规范化标题再设为默认`)
     }
     throw new Error(`库里没有「${target}」`)
   }
-  if (matches.length > 1) throw new Error(`库里有重名方法「${target}」，拒绝设为默认`)
   return { text: setDefaultText(text, target) }
 }
 

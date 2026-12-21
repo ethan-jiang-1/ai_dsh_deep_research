@@ -12,6 +12,7 @@ import { splitFrontmatter } from '../shared/frontmatter.ts'
 import { parseTopicsOf } from './findings-core.ts'
 import { isEvidenceCardName } from '../../../packages/deep-research-pack/src/lib/run/artifact-content.ts'
 import { maskMarkdownLines } from '../../../packages/deep-research-pack/src/lib/shared/markdown-mask.ts'
+import { isGapCardText } from '../../../packages/deep-research-pack/src/lib/run/evidence-matrix.ts'
 import { textOfStrict } from '../shared/unknown-readers.ts'
 
 const scalarOf = (value: unknown): string => textOfStrict(value).trim().replace(/^['"]|['"]$/g, '')
@@ -123,7 +124,10 @@ export function coverageIssues(bundleDir: string): string[] {
   }
   if (existsSync(evidenceDir)) {
     for (const file of readdirSync(evidenceDir).filter(n => isEvidenceCardName(n))) {
-      const { fm } = splitFrontmatter(readFileSync(join(evidenceDir, file), 'utf8'))
+      const raw = readFileSync(join(evidenceDir, file), 'utf8')
+      // BUG-916：gap 卡不是有效证据（与 evidence-matrix 同一判据）；只计入真证据卡。
+      if (isGapCardText(raw)) continue
+      const { fm } = splitFrontmatter(raw)
       if (fm === null) continue
       const lens = scalarOf(fm.lens)
       const quality = scalarOf(fm.quality)

@@ -16,22 +16,76 @@ export interface FollowRemoteLike {
       readonly type: string
       readonly records?: readonly { readonly event: unknown }[]
       readonly event?: unknown
+      readonly hasMore?: boolean
+      readonly cursor?: number
     }>
   }
 }
 
-/** 建 follow：snapshot → history、event → event；其余帧类型忽略（vendor 未来帧不炸）。 */
+/** 建 follow：snapshot → history、event → event；其余帧类型忽略（vendor 未来帧不炸）。
+ *  BUG-925：snapshot 的 hasMore/cursor 必须随 history 帧保留（有界尾部快照 ≠ 完整历史）。 */
 export function createFollow(remote: FollowRemoteLike): Follow {
   return async function* follow(target, signal) {
     const address = typeof target === 'string' ? { kind: 'session' as const, sessionId: target } : target
     for await (const frame of remote.session.follow({ address }, signal)) {
       if (frame.type === 'snapshot') {
-        yield { kind: 'history', events: (frame.records ?? []).map(record => record.event) }
+        yield {
+          kind: 'history',
+          events: (frame.records ?? []).map(record => record.event),
+          ...(typeof frame.hasMore === 'boolean' ? { hasMore: frame.hasMore } : {}),
+          ...(typeof frame.cursor === 'number' ? { cursor: frame.cursor } : {}),
+        }
       } else if (frame.type === 'event') {
         yield { kind: 'event', event: frame.event }
       }
     }
   }
+}
+
+function eventIdentityOf(event: unknown): string | null {
+  if (typeof event === 'object' && event !== null && 'seq' in event) {
+    const seq: unknown = event.seq
+    if (typeof seq === 'number' && Number.isFinite(seq)) return `seq:${seq}`
+  }
+  try {
+    return `json:${JSON.stringify(event)}`
+  } catch {
+    return null
+  }
+}
+
+/**
+ * BUG-925：history 帧的合并规则（所有 follow 消费者共用的唯一正本）。
+ * - 非有界快照（hasMore !== true）是完整历史 → 整体替换（首次加载 / 无界快照语义不变）。
+ * - 有界尾部快照（hasMore === true）不是完整历史：保留已累积事件，只追加未见过的事件（按 seq / 内容去重）。
+ * 这样 BUG-909 的 clean-end 重订不会用最近 50 条快照把更早的 HITL ask / 交付事实清掉。
+ */
+export function historyEventsAfter(
+  previous: readonly unknown[],
+  frame: Extract<JournalFrame, { kind: 'history' }>,
+): unknown[] {
+  if (frame.hasMore !== true) return [...frame.events]
+  if (previous.length === 0) return [...frame.events]
+  const seen = new Set<string>()
+  const seenIdentity = new Set<unknown>()
+  for (const event of previous) {
+    const id = eventIdentityOf(event)
+    if (id !== null) seen.add(id)
+    else seenIdentity.add(event)
+  }
+  const out = [...previous]
+  for (const event of frame.events) {
+    const id = eventIdentityOf(event)
+    if (id !== null) {
+      if (seen.has(id)) continue
+      seen.add(id)
+    } else {
+      if (seenIdentity.has(event)) continue
+      seenIdentity.add(event)
+    }
+    out.push(event)
+  }
+  return out
 }
 
 /**

@@ -27,6 +27,13 @@ export function graphStateNote(input: GraphStateNoteInput, t: PackTranslate = tr
   const { planState, boundSlug, followError, hasPlan, hasEdges, hasTopLevel } = input
 
   if (planState === 'loading') return null
+  if (boundSlug !== null && followError !== null) {
+    // BUG-936：已绑定 slug 时流断了也必须出横幅（否则旧 plan 照画、静默停更），并说明图来自上次读取。
+    return {
+      title: t('graphNoteFollowLostTitle'),
+      body: t('graphNoteFollowLostBody', { error: followError }),
+    }
+  }
   if (planState === 'truncated') {
     return { title: t('graphNoteTruncatedTitle'), body: t('graphNoteTruncatedBody') }
   }

@@ -2,7 +2,7 @@
 // 被谁消费：ResearchStatusTab 件（队员活动区数据源；折算口径住 lib/member-activity.ts）。
 // 怎么不改坏：cleanup 顺序（先 alive=false 再 abort）与 history→event 语义是流式合同，
 // 改动须对照 2026-10-11 首验的三条队员流实测记录（纯 id follow 被 host 守卫拒的形态）。
-import { followWithCleanEndRetry } from '../contract/session-follow.ts'
+import { followWithCleanEndRetry, historyEventsAfter } from '../contract/session-follow.ts'
 import { useCallback, useEffect, useRef } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { foldMemberActivity, type MemberActivitySummary } from '../../lib/events/member-activity.ts'
@@ -55,7 +55,7 @@ export function useMemberActivity({ memberIds, sessionId, follow, t, setMemberSu
         // 队员 = subagent 会话：follow 必须走持久父地址（parent = 本 lead 会话；mode unknown
         // 不断言队员形态）——纯 id 形态被 host 守卫拒（2026-10-11 首验实测）。
         for await (const frame of followWithCleanEndRetry(follow, { kind: 'subagent', parentSessionId: sessionId, childSessionId: id, mode: 'unknown' }, controller.signal)) {
-          if (frame.kind === 'history') events = [...frame.events]
+          if (frame.kind === 'history') events = historyEventsAfter(events, frame)
           else events = [...events, frame.event]
           if (!alive) return
           rawEventsRef.current[id] = events

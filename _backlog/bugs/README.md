@@ -30,45 +30,10 @@
 
 （2026-12-20 第一轮 classics 探索批：BUG-856–BUG-888 共 33 张〔P0×11 + P1×22〕；来源 contract 19 / audit 9 / toolchain 5。已修入库 33 张：856–888；余 0 张活跃，用户 2026-12-20 直派全面修复。）
 
-（2026-12-21 classics 第三轮探索：BUG-910–BUG-944 共 35 张〔P1×16 + P2×19〕；来源 contract 26 / audit 6 / toolchain 3；只报不修，用户 2026-12-21 直派。）
+（2026-12-21 classics 第三轮探索：BUG-910–BUG-944 共 35 张〔P1×16 + P2×19〕；来源 contract 26 / audit 6 / toolchain 3；已修入库 35 张：910–944；余 0 张活跃，用户 2026-12-21 直派全面修复。）
 
 | 编号 | 严重级 | 来源 | 标题 | 状态 |
 |---|---|---|---|---|
-| [BUG-910](BUG-910-verdict-audit-fenced-topic-claim-bypass.md) | P1 | contract | verdict-audit 的 topicIds 仍裸扫 topicsText——围栏里的 `## T9` 能冒充合法 topic 让 claim-topic 判据放行 | 排查中 |
-| [BUG-911](BUG-911-strategy-wave-fence-workflow-without-wave.md) | P1 | contract | strategyOf 的 hasWave 正则不剥围栏——plan 里的示例 `## Wave 执行` + `research-wave` 把 spawn 计划派生为 workflow，并让「workflow 无 Wave 拓扑」判据放行 | 排查中 |
-| [BUG-912](BUG-912-audit-critical-count-fenced-report-accepted.md) | P1 | contract | auditCriticalCount 不剥 markdown 围栏——整份结构化审计报告放进代码块仍判 valid / CRITICAL=0 | 排查中 |
-| [BUG-913](BUG-913-research-status-title-clean-end-stops-updates.md) | P1 | contract | BUG-909 漏了活标题 ResearchStatusTitle——follow clean end 后 HITL 标题永不重订，停在 tabStatus | 排查中 |
-| [BUG-914](BUG-914-plan-gate-deps-only-snapshot-false-red.md) | P1 | contract | planGate 的 factsOf 漏 deps（及 question/output/owner_role/task_id）——只改依赖的 v2 计划重写被当成「同图快照」误红 | 排查中 |
-| [BUG-915](BUG-915-evidence-matrix-duplicate-supports-double-count.md) | P2 | contract | foldEvidenceMatrix 按 supports 逐项累加不去重——同一张卡写两次 T1 被计为 2 张（cellCards 也重复） | 排查中 |
-| [BUG-916](BUG-916-review-coverage-gap-cards-counted.md) | P1 | contract | review-contract 的 coverage 统计把 gap 卡当有效证据——矩阵说 0 张卡，覆盖门禁却接受「1 卡」 | 排查中 |
-| [BUG-917](BUG-917-brief-schema-silent-enum-coercion.md) | P2 | contract | parseBriefDocument 对非法枚举/类型静默改写成合法值——`stance:"bullish"`→mixed、`verifiedCount:"12"`→0、`blindspot.status:"made_up"`→unavailable | 排查中 |
-| [BUG-918](BUG-918-doctor-workspace-accepts-startup-rejected.md) | P1 | contract | doctor 的工作区校验只 existsSync——startup 会拒绝的 HOME / DSH_HOME / packRoot / 非目录，doctor 仍报 ok | 排查中 |
-| [BUG-919](BUG-919-doctor-profile-name-rejects-vendor-valid.md) | P2 | contract | doctor 的 validateProfileName 比 vendor 严——合法 profile 名（含空格/中文/_ 开头）直接 exit 2，且反向接受 node_modules | 排查中 |
-| [BUG-920](BUG-920-doctor-whitespace-workspace-env-mismatch.md) | P2 | contract | 纯空白 DEEP_RESEARCH_WORKSPACE——doctor 当成已设置并报不存在，startup trim 后回落 settings 工作区 | 排查中 |
-| [BUG-921](BUG-921-version-range-spaced-operator-build-metadata.md) | P2 | contract | satisfiesVersion 把 `>= 0.3.0`（运算符后空格）与带 `+build` 的合法 semver 判 false | 排查中 |
-| [BUG-922](BUG-922-dist-manual-marker-missing-vacuous-body-check.md) | P1 | toolchain | dist-manual-version 的正文新鲜度在 `## 一、` 锚点缺席时变空跑——indexOf -1 → slice(-1) 只比最后一个字符 | 排查中 |
-| [BUG-923](BUG-923-dist-manual-source-missing-vacuous-pass.md) | P1 | toolchain | dist-manual-version 在源手册缺席时静默跳过正文比较——删掉 `tools/release/product-manual.md` 后门禁仍 PASS | 排查中 |
-| [BUG-924](BUG-924-precommit-route-skips-doc-budgets-owner-file.md) | P1 | toolchain | pre-commit 改动面路由漏了 doc-budgets 的 owner 文件——改 `checks/doc-budgets.json` 后钩子不跑已红的 doc-budgets | 排查中 |
-| [BUG-925](BUG-925-follow-retry-tail-snapshot-resets-pending-hitl.md) | P1 | audit | BUG-909 的 clean-end 重订把 useStatusFeed 的 events 换成了 50 条尾部快照（hasMore 被丢）——更早的 HITL ask 静默消失 | 排查中 |
-| [BUG-926](BUG-926-research-projection-null-data-throw.md) | P2 | contract | research-projection 在 pending HITL ask 有真实 callId 时遇到 `tool/result data:null` 直接抛 TypeError（契约说 malformed → 原样返回） | 排查中 |
-| [BUG-927](BUG-927-rerun-kind-case-label-undefined.md) | P2 | contract | run-version 的 RERUN_DECLARATION_RE 有 /i 但 kind 不归一化——`Polish` 原样进入大小写敏感字典，标签渲染成 `undefined` | 排查中 |
-| [BUG-928](BUG-928-evidence-ref-uppercase-md-unresolved.md) | P2 | contract | research-references 拒绝大写 `.MD` 证据卡——`@drt_x/evidence/Evidence.MD` 永远解析不出，但 discovery/read policy 都接受它 | 排查中 |
-| [BUG-929](BUG-929-seeded-fork-projection-inherited-state.md) | P1 | contract | BUG-903 只修了 run-state，research-projection 的 seeded fork 仍折叠继承前缀——fork 投影仍报 hitl_pending / delivered | 排查中 |
-| [BUG-930](BUG-930-method-library-save-preflight-discard-still-sends.md) | P1 | contract | 保存预检在途（preparing）不受 operationLocked 保护——用户选另一条目确认丢弃草稿后，旧草稿的保存指令仍被派发 | 排查中 |
-| [BUG-931](BUG-931-method-library-edit-during-save-lost.md) | P2 | contract | 保存 pending 期间表单仍可编辑——verified 结算时 `setDraft(null)` 静默吞掉这段编辑 | 排查中 |
-| [BUG-932](BUG-932-parse-method-section-fenced-heading.md) | P2 | contract | parseMethodSection 不 mask 代码围栏——围栏里的 `## 研究方法` / `- 采用:` 冒充「本次研究」采用方法 | 排查中 |
-| [BUG-933](BUG-933-set-default-method-malformed-duplicate-accepted.md) | P2 | audit | setDefaultMethodEntry 只数 well-formed 同名标题——1 合法 + 1 畸形同名时接受设默认，产出 2 条同名条目（upsert 对同文本拒绝） | 排查中 |
-| [BUG-934](BUG-934-defaults-panel-stale-family-toggle-lost.md) | P1 | audit | DefaultsPanel 用陈旧渲染快照算下一次 source-family 补丁——快速连点 academic→official，academic 被静默覆盖 | 排查中 |
-| [BUG-935](BUG-935-focus-reading-scroll-restore-lost.md) | P1 | contract | 「专注阅读」→ 返回丢失阅读位置——保存的 scrollTop 在进入切换时被对旧 body 消费并清空 | 排查中 |
-| [BUG-936](BUG-936-graph-follow-error-hidden-once-bound.md) | P1 | audit | 已绑定 slug 后 graph follow 错误不可见，且 followAttempt 成功后永不重置——重试预算耗尽后的流错误既无横幅也无重试 | 排查中 |
-| [BUG-937](BUG-937-evidence-feedback-timer-shared-stuck-copied.md) | P2 | audit | ResearchEvidenceTab 的 copy / insert 共用同一个 feedbackTimerRef——copy 后 insert 会清掉 copy 的重置计时，「已复制」永久卡住 | 排查中 |
-| [BUG-938](BUG-938-inbox-migrated-method-coach-missing.md) | P2 | contract | 收件台用「锚点专用」isInternalMethodSession 判据，把已迁入正式研究的 method-coach 报告挡在首屏之外（侧栏书架仍展示） | 排查中 |
-| [BUG-939](BUG-939-count-workspace-runs-inflated-by-drt-prefix.md) | P2 | contract | countWorkspaceRuns 把任意 `drt_` 前缀条目（普通文件、空/非法 slug）都算研究档案——首屏计数 4 而 Hub 合法 run 仅 1 | 排查中 |
-| [BUG-940](BUG-940-startcard-recent-runs-seeded-fork-duplicate.md) | P2 | contract | StartCard「最近研究」仍把 seeded fork 当独立最近 Run——BUG-852 同类修复漏掉的第 4 个消费面（同 slug 两行、fork 在前） | 排查中 |
-| [BUG-941](BUG-941-evidence-audit-quote-section-fence-suppresses-major.md) | P2 | contract | evidence-audit 的「原文摘录」节扫描不 mask 围栏——围栏里的 `## 其他` 标题能吞掉其后真实摘录，伪造引文不再报 MAJOR 转写不符 | 排查中 |
-| [BUG-942](BUG-942-nested-drt-owner-guard-scope-reset.md) | P2 | audit | guards 的 owner/critic 作用域被嵌套 `drt_*` 目录重置——`drt_demo/final/drt_notes/v1.md` 对非 lead 变成可写（BUG-859 修复的反向洞） | 排查中 |
-| [BUG-943](BUG-943-cold-snapshot-preset-ignores-selected.md) | P2 | contract | cold reconcile 的 fallback snapshot 只读 header.agentPreset、忽略 agent-preset/selected——冷会话摘要停在 method-editor，占位标题「方法编辑」永不升级 | 排查中 |
-| [BUG-944](BUG-944-present-reader-first-order-not-enforced.md) | P2 | contract | present guard 不检查 reader-first 顺序——audit-first 的 files 也能过，但报错文案/技能契约都说读者版「须置首位」 | 排查中 |
 
 （2026-12-21 classics 第二轮探索：BUG-889–BUG-909 共 21 张〔P1×21〕；来源 contract 15 / audit 3 / toolchain 3。已修入库 21 张：889–909（含 BUG-907 复核证伪——无产品代码变更，补反证守卫）；余 0 张活跃，用户 2026-12-21 直派全面修复。）
 

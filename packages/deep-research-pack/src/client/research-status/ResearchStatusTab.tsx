@@ -26,6 +26,7 @@ import { StatusRecoveryBanners } from './StatusRecoveryBanners.tsx'
 import { blueprintTracksOf, collectStatusNotices, criticHealingStateOf, planIssueKeyOf, receiptIssueKeyOf } from './status-state.ts'
 import { useStatusFeed } from './useStatusFeed.ts'
 import { useObservedSessionId } from '../contract/session-observation.ts'
+import { followWithCleanEndRetry, historyEventsAfter } from '../contract/session-follow.ts'
 import { isDockedFullscreenTabInfo, useOptionalTabInfo } from '../contract/rightbar-nav.ts'
 import { appendPayloadOf, insertDraftText, useOptionalDraft } from '../contract/prefill.ts'
 import css from './status.module.css'
@@ -550,8 +551,8 @@ export function ResearchStatusTitle(
     void (async () => {
       try {
         let events: unknown[] = []
-        for await (const frame of follow(sessionId, controller.signal)) {
-          if (frame.kind === 'history') events = [...frame.events]
+        for await (const frame of followWithCleanEndRetry(follow, sessionId, controller.signal)) {
+          if (frame.kind === 'history') events = historyEventsAfter(events, frame)
           else events = [...events, frame.event]
           setHitl(foldHitlPending(events))
         }

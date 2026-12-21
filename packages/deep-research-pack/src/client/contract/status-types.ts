@@ -16,7 +16,13 @@ import type { EvidenceMatrix, RunLensesResolution } from '../../lib/run/evidence
 
 /** journal 帧的最小投影（wire 形状 → 领域形状）。 */
 export type JournalFrame =
-  | { readonly kind: 'history'; readonly events: readonly unknown[] }
+  | {
+    readonly kind: 'history'
+    readonly events: readonly unknown[]
+    /** BUG-925：vendor snapshot 的 hasMore/cursor 是「这不是完整历史」的事实；重订时不可整组覆盖已折叠事件。 */
+    readonly hasMore?: boolean
+    readonly cursor?: number
+  }
   | { readonly kind: 'event'; readonly event: unknown }
 
 /** follow 目标：普通会话 id，或 subagent 会话的持久父地址。队员（teammate）会话 origin =

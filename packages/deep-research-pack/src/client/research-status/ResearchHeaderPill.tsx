@@ -17,7 +17,7 @@ import { readArtifact } from '../../lib/run/artifact-read.ts'
 import { foldResearchRunEvents } from '../../lib/events/research-projection.ts'
 import { isRerunPendingDelivery } from '../../lib/run/run-version.ts'
 import { streamFailureOf } from '../../lib/events/stream-failure.ts'
-import { followWithCleanEndRetry, type Follow } from '../contract/session-follow.ts'
+import { followWithCleanEndRetry, historyEventsAfter, type Follow } from '../contract/session-follow.ts'
 import { reportClientSoftError } from '../contract/dsh-seam.ts'
 import { sessionRunningOf, useObservedSessionId, type SessionSnapshotHook } from '../contract/session-observation.ts'
 import { deliveredPathOf } from '../contract/cross-panel-state.ts'
@@ -77,7 +77,7 @@ export function ResearchHeaderPill(props: ResearchHeaderPillProps): ReactNode {
         let current: unknown[] = []
         for await (const frame of followWithCleanEndRetry(follow, sessionId, controller.signal)) {
           if (isStopped()) break
-          if (frame.kind === 'history') current = [...frame.events]
+          if (frame.kind === 'history') current = historyEventsAfter(current, frame)
           else current = [...current, frame.event]
           setEvents(current)
         }

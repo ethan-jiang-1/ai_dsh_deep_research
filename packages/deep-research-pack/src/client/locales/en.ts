@@ -145,6 +145,7 @@ const enBase = {
   saving: 'Waiting for Method Editor…',
   operationSent: 'Sent to Method Editor; waiting for the write and read-back check.',
   saved: 'Saved and verified: {name}',
+  savedDraftChanged: 'Saved and verified: {name}; newer draft edits were kept.',
   defaultSet: 'Saved and verified; current default: {name}',
   defaultCleared: 'Saved and verified; no default preference remains.',
   removed: 'Saved and verified; removed: {name}',

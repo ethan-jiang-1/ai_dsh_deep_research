@@ -11,6 +11,7 @@ import { ROOT, PACK, fail, isGateActive, note } from '../context.ts'
 import { T0_HARD_MAX_CHARS, T0_TRIGGER_CHARS, T0_WARN_CHARS } from '../../lib/repo/content-budget.ts'
 import { artifactFreshness, packInputRoots } from '../../lib/shared/artifact-freshness.ts'
 import { collectReleaseAnchorInput, evaluateRelease } from '../../lib/repo/release-anchor.ts'
+import { distManualBodyProblem } from '../../lib/repo/dist-manual-body.ts'
 import { fieldOf, isRecord } from '../../lib/shared/unknown-readers.ts'
 
 /** 本门禁读取的 package.json 面（发布边界 / 版本 / 制品条目对账）。 */
@@ -220,18 +221,14 @@ export function runE() {
     if (!t || t[1] !== `dsh-deep-research-pack-${packVersion}.tgz`) {
         fail(gate, `_dist/安装手册.md: 表头未指名当前 tarball dsh-deep-research-pack-${packVersion}.tgz——手册与旁边的产物漂移，重导出`)
     }
-      if (existsSync(sourcePath)) {
-        const marker = '## 一、'
-      const expectedBody = readFileSync(sourcePath, 'utf8').slice(readFileSync(sourcePath, 'utf8').indexOf(marker))
-          .replaceAll('{{version}}', packVersion)
-        .replaceAll('{{tarballName}}', `dsh-deep-research-pack-${packVersion}.tgz`)
-        .replaceAll('{{dshEngine}}', pack.engines?.dsh ?? '')
-        .replaceAll('{{nodeEngine}}', pack.engines?.node ?? '')
-        .replaceAll('{{nodeEngineTable}}', (pack.engines?.node ?? '').replaceAll('|', '\\|'))
-      if (expectedBody !== manual.slice(manual.indexOf(marker))) {
-          fail(gate, '源手册正文与 _dist/安装手册.md 不一致——改源后跑 node tools/release/export-dist.ts')
-      }
-      }
+      const source = existsSync(sourcePath) ? readFileSync(sourcePath, 'utf8') : null
+      const bodyProblem = distManualBodyProblem(source, manual, {
+        version: packVersion,
+        tarballName: `dsh-deep-research-pack-${packVersion}.tgz`,
+        dshEngine: pack.engines?.dsh ?? '',
+        nodeEngine: pack.engines?.node ?? '',
+      })
+      if (bodyProblem !== null) fail(gate, bodyProblem)
     }
   }
 

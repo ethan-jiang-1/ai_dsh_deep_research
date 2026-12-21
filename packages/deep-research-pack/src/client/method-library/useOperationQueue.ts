@@ -134,6 +134,9 @@ export function useOperationQueue(deps: OperationQueueDeps) {
   const queueControllerRef = useRef<AbortController | null>(null)
   const refreshControllerRef = useRef<AbortController | null>(null)
   const preparingTokenRef = useRef<symbol | null>(null)
+  // BUG-931：保存发起时的草稿快照；verified 结算拿它和当前草稿比对，变了就不清草稿。
+  const savedDraftRef = useRef<Draft | null>(null)
+  const operationDraftRef = useRef<{ readonly operationId: string; readonly draft: Draft | null } | null>(null)
   const settlingRef = useRef<{ readonly operation: PendingMethodOperation; readonly kind: OperationOutcome['kind']; readonly promise: Promise<void> } | null>(null)
   useEffect(() => () => {
     preparingTokenRef.current = null
@@ -236,17 +239,26 @@ export function useOperationQueue(deps: OperationQueueDeps) {
           releaseCoachIfIdle()
           setReceipt({ ok: true, detail: t('removed', { name: operation.name ?? '' }) })
         } else if (operation.action === 'save' || operation.action === 'save-and-set-default') {
-          modeRef.current = 'read'
-          setMode('read')
-          setSelectedName(operation.name ?? null)
-          setDraft(null)
-          releaseCoachIfIdle()
-          setReceipt({
-            ok: true,
-            detail: operation.action === 'save-and-set-default'
-              ? t('defaultSet', { name: operation.name ?? '' })
-              : t('saved', { name: operation.name ?? '' }),
-          })
+          const savedDraft = operationDraftRef.current?.operationId === operation.operationId
+            ? operationDraftRef.current.draft
+            : null
+          if (operationDraftRef.current?.operationId === operation.operationId) operationDraftRef.current = null
+          if (draftRef.current !== null && savedDraft !== null && draftRef.current !== savedDraft) {
+            // 保存已落盘，但 pending 期间草稿又被改过（如方法编辑回填）：保留当前草稿，不静默吞掉（BUG-931）。
+            setReceipt({ ok: true, detail: t('savedDraftChanged', { name: operation.name ?? '' }) })
+          } else {
+            modeRef.current = 'read'
+            setMode('read')
+            setSelectedName(operation.name ?? null)
+            setDraft(null)
+            releaseCoachIfIdle()
+            setReceipt({
+              ok: true,
+              detail: operation.action === 'save-and-set-default'
+                ? t('defaultSet', { name: operation.name ?? '' })
+                : t('saved', { name: operation.name ?? '' }),
+            })
+          }
         } else if (operation.action === 'set-default') {
           releaseCoachIfIdle()
           setReceipt({ ok: true, detail: t('defaultSet', { name: operation.name ?? '' }) })
@@ -319,6 +331,20 @@ export function useOperationQueue(deps: OperationQueueDeps) {
       failOperation(t('operationUnknown'))
       return
     }
+    // BUG-930：预检 await 期间草稿上下文可能被丢弃（selectMine / cancel / switchSegment / beginNew…）。
+    // 记下发起预检时的草稿上下文，await 回来后若已丢弃就不再派发旧草稿的写指令。
+    const preflightMode = modeRef.current
+    const preflightDraftKey = activeDraftKeyRef.current
+    const isDraftBound = input.action === 'save' || input.action === 'save-and-set-default'
+    const draftDiscarded = (): boolean => isDraftBound
+      && (draftRef.current === null || modeRef.current !== preflightMode || activeDraftKeyRef.current !== preflightDraftKey)
+    const abandonDiscardedSave = (): boolean => {
+      if (!draftDiscarded()) return false
+      preparingTokenRef.current = null
+      setSending(false)
+      releaseCoachIfIdle()
+      return true
+    }
     const prepToken = Symbol('prepare-operation')
     preparingTokenRef.current = prepToken
     setSending(true)
@@ -327,6 +353,7 @@ export function useOperationQueue(deps: OperationQueueDeps) {
       try {
         const read = await readLibrary(sessionId, LIBRARY_PATH, nextQueueSignal())
         if (preparingTokenRef.current !== prepToken) return
+        if (abandonDiscardedSave()) return
         if (read.kind === 'error') {
           applyLibraryRead(read)
           failOperation(t('loadBeforeWrite'))
@@ -373,6 +400,7 @@ export function useOperationQueue(deps: OperationQueueDeps) {
         return
       }
       if (preparingTokenRef.current !== prepToken) return
+      if (abandonDiscardedSave()) return
       const command = {
         operationId,
         action: input.action,
@@ -390,6 +418,7 @@ export function useOperationQueue(deps: OperationQueueDeps) {
         priorText: baseline,
         timeout: setTimeout(() => { markOperationUnknown(operation) }, 120000),
       } satisfies PendingMethodOperation
+      if (isDraftBound) operationDraftRef.current = { operationId, draft: savedDraftRef.current }
       preparingTokenRef.current = null
       pendingOperationRef.current = operation
       operationUnknownRef.current = false
@@ -466,6 +495,7 @@ export function useOperationQueue(deps: OperationQueueDeps) {
       ...(draft.legacyText !== null && draft.legacyText.trim() !== '' ? [draft.legacyText.trim()] : []),
     ].join('\n')
     const saveAction = setDefault ? 'save-and-set-default' : 'save'
+    savedDraftRef.current = draft
     await runOperation({ action: saveAction, name, entryText, confirmOverwrite: existingEntries.length === 1 && mode === 'new', instruction: saveOperationInstruction({ name, entryText, setDefault, mode }) })
   }
 

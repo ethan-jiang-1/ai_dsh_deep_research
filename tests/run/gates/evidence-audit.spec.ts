@@ -669,3 +669,58 @@ test('BUG-863 语料窗：drt_ai 不得吸入 drt_ai_safety 的前缀会话', ()
   const forged = r.findings.filter(f => f.level === 'CRITICAL' && f.kind === '伪造链接/未溯源' && f.file === 'ev-prefix.md')
   assert.equal(forged.length, 1, `前缀污染会话的 URL 不得作证：${JSON.stringify(r.findings)}`)
 }) })
+
+// 负例留证 2026-12-21：BUG-941——evidence-audit 的「原文摘录」节扫描未掩码：围栏里的 `## 其他`
+// 让 inQuoteSec=false，其后的伪造引文不再被收集（MAJOR 转写不符消失）。红配方：linesOf(body) 直扫。
+test('BUG-941：围栏里的 ## 其他 不得吞掉其后真实摘录（伪造引文仍报 MAJOR 转写不符）', () => {
+  withTmpCleanup(() => {
+    const { bundle, sessions, realUrl } = fixture()
+    const bogusQuote = '> THIS QUOTE IS COMPLETELY MADE UP AND NOT IN THE FETCHED SOURCE'
+    const head = `---\nsource_url: ${realUrl}\nretrieved_at: 2026-09-25\nquality: A\nfound_by: analyst\nsupports: T1\nlens: official\nsource_tier: primary\npublisher: example.com\n---\n\n# A\n\n`
+    writeFileSync(join(bundle, 'evidence', 'ev-a.md'), head + [
+      '## 原文摘录',
+      '',
+      '```md',
+      '## 其他',
+      '示例',
+      '```',
+      '',
+      bogusQuote,
+      '',
+      '## 解读',
+      '',
+      '初步判断。',
+      '',
+    ].join('\n'))
+    const r = runAudit(bundle, sessions)
+    assert.equal(r.stats.quoteTotal, 1, `围栏后的伪造引文必须仍被收集：${JSON.stringify(r.stats)}`)
+    assert.equal(r.stats.quoteBad, 1)
+    const hit = r.findings.filter(f => f.file === 'ev-a.md' && f.kind === '转写不符')
+    assert.equal(hit.length, 1, `伪造引文必须仍报 MAJOR 转写不符：${JSON.stringify(r.findings)}`)
+  })
+})
+
+// 负例留证 2026-12-21：BUG-941 负控——原文摘录内的围栏代码示例（`>` 行）不是摘录，不得被收集误报。
+test('BUG-941 负控：原文摘录里的围栏代码示例不被当成摘录，真实摘录仍回溯', () => {
+  withTmpCleanup(() => {
+    const { bundle, sessions, realUrl } = fixture()
+    const head = `---\nsource_url: ${realUrl}\nretrieved_at: 2026-09-25\nquality: A\nfound_by: analyst\nsupports: T1\nlens: official\nsource_tier: primary\npublisher: example.com\n---\n\n# A\n\n`
+    writeFileSync(join(bundle, 'evidence', 'ev-a.md'), head + [
+      '## 原文摘录',
+      '',
+      '```md',
+      '> 这段围栏内的示例文字不是摘录，不应回溯',
+      '```',
+      '',
+      `> SPECrate2017_int_base = 228 见 ${realUrl}`,
+      '',
+      '## 解读',
+      '',
+      '初步判断。',
+      '',
+    ].join('\n'))
+    const r = runAudit(bundle, sessions)
+    assert.equal(r.stats.quoteTotal, 1, `围栏内的 > 行不是摘录：${JSON.stringify(r.stats)}`)
+    assert.equal(r.stats.quoteBad, 0)
+  })
+})

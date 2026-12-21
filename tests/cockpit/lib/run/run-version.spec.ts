@@ -253,3 +253,34 @@ test('BUG-620 runVersionFaceOf：多轮 > rerun: 取最高版本，且支持触�
   const qTpl = ['# Q', '', '> rerun: v2 · polish · 2026-12-04 · <trigger>'].join('\n')
   assert.equal(runVersionFaceOf({ delivered: false, finalFileNames: [], planText: '', questionText: qTpl }).rerun, null)
 })
+
+// 负例留证 2026-12-21：BUG-927——RERUN_DECLARATION_RE 有 /i 但 kind 未归一化，`Polish` 进大小写敏感字典 → 标签字面 undefined。
+// 红配方：去掉 match[2].toLowerCase() → kind 保留 Polish，label 出现 undefined 红。
+test('BUG-927 runVersionFaceOf：rerun kind 大小写归一为小写枚举，标签不出现 undefined', () => {
+  const q = (kind: string): string => ['# Q', '', `> rerun: v2 · ${kind} · 2026-12-20 · 修订表述`, ''].join('\n')
+  for (const kind of ['Polish', 'POLISH']) {
+    const face = runVersionFaceOf({
+      planText: '# Plan\n\n> 图版本：v2\n',
+      questionText: q(kind),
+      finalFileNames: ['v1.md'],
+      delivered: true,
+      deliveredVersion: 1,
+      hitlPending: false,
+    })
+    assert.equal(face.rerun?.kind, 'polish')
+    assert.match(face.label, /表述修订 rerun/)
+    assert.equal(face.label.includes('undefined'), false)
+  }
+  const lower = runVersionFaceOf({
+    planText: '# Plan\n\n> 图版本：v2\n',
+    questionText: q('polish'),
+    finalFileNames: ['v1.md'],
+    delivered: true,
+    deliveredVersion: 1,
+    hitlPending: false,
+  })
+  assert.equal(lower.rerun?.kind, 'polish', '小写负控保持现状')
+  const unknown = runVersionFaceOf({ planText: '', finalFileNames: [], questionText: q('polish-extra') })
+  assert.equal(unknown.rerun, null, '未知 kind 不构成声明')
+  assert.equal(unknown.label.includes('undefined'), false)
+})

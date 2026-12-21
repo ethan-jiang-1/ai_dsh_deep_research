@@ -176,3 +176,27 @@ test('BUG-894 symlink bundle：标签取词法 drt_x 名，不取 realpath basen
     assert.equal(portableBundlePath(join(link, 'final', 'v1.md'), link), 'drt_x/final/v1.md')
   } finally { rmSync(base, { recursive: true, force: true }) }
 })
+
+// 负例留证 2026-12-21：BUG-941——stripEvidenceVerbatimQuotes 未掩码：原文摘录内围栏的 `## 其他`
+// 让豁免提前结束，其后真实摘录里的 /home/... 被误报。红配方：scan 改回 raw.split('\n') 直扫。
+test('BUG-941 path-hygiene：原文摘录内围栏的 ## 其他 不得提前结束引文豁免', () => {
+  const text = [
+    '## 原文摘录',
+    '',
+    '```md',
+    '## 其他',
+    '示例',
+    '```',
+    '',
+    '> OSError: /home/mtp/lib/libtbe_adapter.so: undefined symbol',
+    '',
+    '## 解读',
+    '',
+    '正常解读。',
+  ].join('\n')
+  assert.deepEqual(scanHomePaths([{ path: 'evidence/t4-cann.md', text }]), [])
+
+  // 负控：围栏外的解读节路径仍红
+  const bad = text.replace('正常解读。', '本地副本 /Users/alice/tmp/debug.txt')
+  assert.equal(scanHomePaths([{ path: 'evidence/t4-cann.md', text: bad }]).length, 1)
+})

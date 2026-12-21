@@ -3,6 +3,8 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { contractEpochOf, deliveryDate, runSchemaOf } from '../gates/schema-scan-core.ts'
 import { decisionsLines, readinessOfSources, terminalVerdictLine } from '../../../packages/deep-research-pack/src/lib/review/review-readiness.ts'
+import { stripBom } from '../../../packages/deep-research-pack/src/lib/shared/text-fold.ts'
+import { maskMarkdownLines } from '../../../packages/deep-research-pack/src/lib/shared/markdown-mask.ts'
 
 /** 门 L 契约日（2026-10-03 = RFC wave0-leads-polish 落地日；此前交付的 bundle 不追溯）。 */
 export const LEADS_CONTRACT_DATE = '2026-10-03'
@@ -89,7 +91,8 @@ export type AuditCriticalCount =
 /** audit.md 的 CRITICAL 计数解析。结构化报告须有唯一概要摘要、唯一 CRITICAL 节、匹配当前 bundle 的标题，
  *  并且节内条目数与摘要一致；缺少生产报告结构的文本一律无效。 */
 export function auditCriticalCount(text: string, expectedBundleName: string): AuditCriticalCount {
-  const lines = text.split(/\r?\n/)
+  // BUG-912：报告结构只认真实 markdown 结构——整份围栏代码示例不是结构化报告。
+  const lines = maskMarkdownLines(stripBom(text))
   const titleIndexes = lines.flatMap((line, index) => /^#\s*Evidence Audit\b/i.test(line) ? [index] : [])
   const overviewIndexes = lines.flatMap((line, index) => /^##\s*概要\s*$/u.test(line) ? [index] : [])
   const summaryRows = lines.flatMap((line, index) => /^\s*\|\s*发现\s*\|/u.test(line) ? [{ line, index }] : [])

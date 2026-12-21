@@ -223,6 +223,16 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
+      "path": "tests/checks/repo/dist-manual-freshness.test.ts",
+      "domain": "checks",
+      "lane": "checks",
+      "class": "check-gate",
+      "cost": "fast-inproc",
+      "uniqueClaim": "dist-manual-freshness.test.ts — dist-manual-version 的正文新鲜度纯判据（BUG-922 锚点缺席空跑 / BUG-923 源手册缺席静默跳过）。",
+      "oracleType": "canonical",
+      "sunset": "随门禁/台账合同退役"
+    },
+    {
       "path": "tests/checks/repo/doc-counts.test.ts",
       "domain": "checks",
       "lane": "checks",
@@ -2660,6 +2670,16 @@
       "cost": "fast-inproc",
       "uniqueClaim": "credentials-status — preflight 的“研究就绪”不能把空凭据文件当有 key，也不能漏掉 DSH 支持的",
       "oracleType": "external",
+      "sunset": "随被测模块删除"
+    },
+    {
+      "path": "tests/pack/scripts/doctor-cli.spec.ts",
+      "domain": "pack",
+      "lane": "spec",
+      "class": "unit-pure",
+      "cost": "fast-inproc",
+      "uniqueClaim": "doctor-cli.spec.ts — `dsh-deep-research-doctor` 工作区 / profile 名判据与 startup、vendor 同判（BUG-918 / 919 / 920）。",
+      "oracleType": "structured",
       "sunset": "随被测模块删除"
     },
     {

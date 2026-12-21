@@ -144,6 +144,7 @@ const zhBase = {
   saving: '等待方法编辑完成…',
   operationSent: '已发送给方法编辑，等待写入与回读核对。',
   saved: '已落盘核对通过：{name}',
+  savedDraftChanged: '已落盘核对通过：{name}；当前草稿另有修改，已保留。',
   defaultSet: '已落盘核对通过，当前默认：{name}',
   defaultCleared: '已落盘核对通过，默认偏好已清除。',
   removed: '已落盘核对通过，已删除：{name}',

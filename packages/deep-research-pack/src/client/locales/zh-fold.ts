@@ -171,6 +171,8 @@ export const zhFold = {
   graphNoteTruncatedBody: '只读了前 800 行；图谱可能不完整。修正 = 拆分 plan 或提高读策略（run-context 的 plan 上限）。',
   graphNoteBindFailedTitle: '绑定状态读取失败',
   graphNoteBindFailedBody: 'journal 流断开（{error}）——"读不到"不等于"本会话没有 run"；已自动重试，连接恢复后这里会自动补上。',
+  graphNoteFollowLostTitle: '图谱流已断开——显示的是上次读到的 plan',
+  graphNoteFollowLostBody: 'journal 流断开（{error}）——下面的 plan 与任务来自上次成功读取，可能已经过时；点「重试读取」重新连接。',
   graphNoteUnboundTitle: '本会话尚未绑定 run',
   graphNoteUnboundBody: 'journal 里还没有可信的 `drt_<slug>/` 写入（立项/预检读旧 bundle 不算）。Team 任务仍显示；Lead 写 plan.md 后这里会自动出现 DAG。',
   graphNoteOnlyChildrenTitle: 'plan 只有子节点，顶层图为空',

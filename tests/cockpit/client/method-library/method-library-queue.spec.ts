@@ -861,3 +861,192 @@ test('BUG-822：watchCoach 流优雅关闭（clean end）后立即复位句柄�
     cleanup()
   }
 })
+
+// 负例留证 2026-12-21：BUG-930——保存预检（readLibrary 在途）期间 operationLocked 只认 pending/queued，
+// 用户点另一条确认丢弃草稿后，预检返回仍把旧草稿的保存指令发给方法编辑。
+// 红配方：去掉 useOperationQueue.runOperation 预检 await 之后的草稿上下文复核 → 本用例红（sendCalls=1）。
+test('BUG-930 MethodLibraryView：保存预检在途时点另一条（确认丢弃草稿）不得再派发旧草稿的保存', async () => {
+  const library = [
+    '## Alpha（2026-11-23，用户）',
+    '- 找来源: a',
+    '- 怎么核实: b',
+    '- 报告怎么写: c',
+    '- 不承诺: d',
+    '',
+    '## Beta（2026-11-23，用户）',
+    '- 找来源: x',
+    '- 怎么核实: y',
+    '- 报告怎么写: z',
+    '- 不承诺: w',
+    '',
+  ].join('\n')
+  let reads = 0
+  let holdPreflight = true
+  const baselineGate: { release: (() => void) | null } = { release: null }
+  let sendCalls = 0
+  let sentText = ''
+  const { container, fireEvent, cleanup, act, waitFor, t } = await mountView({
+    readLibrary: async () => {
+      reads += 1
+      if (reads > 1 && holdPreflight) {
+        await new Promise<void>((resolve) => { baselineGate.release = resolve })
+      }
+      return { kind: 'ok' as const, text: library }
+    },
+    ensureCoach: async () => ({ id: SessionId('coach-930'), reference: { ready: Promise.resolve(), release: () => {} } }),
+    watchCoach: async (_id, signal, _onEvent, onReady) => {
+      onReady()
+      await new Promise<void>((resolve) => { signal.addEventListener('abort', () => { resolve() }, { once: true }) })
+    },
+    sendCoach: async (_id, text) => { sendCalls += 1; sentText = text; return { ok: true } },
+  })
+  const rowOf = (name: string): HTMLButtonElement => {
+    const row = [...container.querySelectorAll<HTMLButtonElement>('[data-method-library-row]')].find(b => b.textContent?.includes(name))
+    assert.ok(row !== undefined, `应渲染 ${name} 行`)
+    return row
+  }
+  const openEditorAndSave = async (): Promise<void> => {
+    fireEvent.click(rowOf('Alpha'))
+    await waitFor(() => { if (buttonWithText(container, t('continueInterview')) === undefined) throw new Error('wait continue') })
+    fireEvent.click(buttonWithText(container, t('continueInterview'))!)
+    await flushUi(act)
+    fireEvent.click(container.querySelector<HTMLButtonElement>('[data-method-summary-field="source"]')!)
+    await flushUi(act)
+    const saveBtn = buttonWithText(container, t('save'))
+    assert.ok(saveBtn !== undefined)
+    fireEvent.click(saveBtn)
+  }
+  try {
+    await waitFor(() => { if (!container.textContent?.includes('Alpha')) throw new Error('wait Alpha') })
+    await openEditorAndSave()
+    await waitFor(() => { if (baselineGate.release === null) throw new Error('wait preflight read') })
+    // 预检在途：用户点 Beta 确认丢弃草稿（草稿无未保存改动，不弹 confirm）。
+    fireEvent.click(rowOf('Beta'))
+    await flushUi(act)
+    assert.equal(container.querySelector('[data-method-library-row][aria-current="true"]')?.textContent?.includes('Beta'), true, '点 Beta 后应选中 Beta（草稿已丢弃）')
+    assert.equal(container.querySelector('[data-method-summary]'), null, '草稿已清空回到 read 视图')
+    const release = baselineGate.release
+    assert.ok(release !== null)
+    release()
+    await flushUi(act)
+    assert.equal(sendCalls, 0, `丢弃的草稿不得再派发保存（实发 ${sendCalls} 次：${sentText.split('\n')[0] ?? ''}）`)
+
+    // 负控：不切条目、预检正常返回的保存仍须发出一次。
+    holdPreflight = false
+    await openEditorAndSave()
+    await waitFor(() => { if (sendCalls < 1) throw new Error('wait normal save dispatch') })
+    assert.equal(sendCalls, 1, '正常保存路径仍须派发一次')
+  } finally {
+    cleanup()
+  }
+})
+
+// 负例留证 2026-12-21：BUG-931——保存 pending 期间 EditorView 输入仍可编辑，verified 结算 setDraft(null)
+// 静默吞掉这段编辑。
+// 红配方：EditorView 的 input/textarea 去掉 disabled={sending}，或 verified save 分支恢复无条件
+// setDraft(null) → 本用例红。
+test('BUG-931 MethodLibraryView：保存 pending 期间表单只读，verified 结算保留 pending 期间的草稿改动', async () => {
+  const eventSink: { emit: ((event: MethodLibraryCoachEvent) => void) | null } = { emit: null }
+  let sentText = ''
+  let sentRequestId = ''
+  const { container, fireEvent, cleanup, act, waitFor, t } = await mountView({
+    readLibrary: async () => ({ kind: 'ok' as const, text: LIBRARY }),
+    ensureCoach: async () => ({ id: SessionId('coach-931'), reference: { ready: Promise.resolve(), release: () => {} } }),
+    watchCoach: async (_id, signal, onEvent, onReady) => {
+      eventSink.emit = onEvent
+      onReady()
+      await new Promise<void>((resolve) => { signal.addEventListener('abort', () => { resolve() }, { once: true }) })
+    },
+    sendCoach: async (_id, text, requestId) => { sentText = text; sentRequestId = requestId ?? ''; return { ok: true } },
+  })
+  try {
+    await waitFor(() => { if (!container.textContent?.includes('Alpha')) throw new Error('wait') })
+    fireEvent.click([...container.querySelectorAll('button')].find(b => b.textContent?.includes('Alpha'))!)
+    await waitFor(() => { if (buttonWithText(container, t('continueInterview')) === undefined) throw new Error('wait edit') })
+    fireEvent.click(buttonWithText(container, t('continueInterview'))!)
+    await flushUi(act)
+    fireEvent.click(container.querySelector<HTMLButtonElement>('[data-method-summary-field="source"]')!)
+    await flushUi(act)
+    await waitFor(() => { if (buttonWithText(container, t('save')) === undefined) throw new Error('wait save') })
+    fireEvent.click(buttonWithText(container, t('save'))!)
+    await waitFor(() => { if (sentText === '') throw new Error('wait sendCoach') })
+
+    const sourceField = (): HTMLTextAreaElement | null => container.querySelector('[data-field="source"] textarea')
+    const pendingTextarea = sourceField()
+    assert.ok(pendingTextarea !== null, 'pending 期间编辑器仍在')
+    assert.equal(pendingTextarea.disabled, true, 'BUG-931：保存 pending 期间输入必须只读（disabled）')
+    assert.equal(container.querySelector<HTMLInputElement>('[data-field="summary"] input')?.disabled, true, 'BUG-931：meta 输入同样只读')
+
+    const operationId = (JSON.parse(sentText.split('\n')[0]!.slice('【方法库操作】'.length)) as { operationId: string }).operationId
+    await act(async () => {
+      eventSink.emit?.({ kind: 'turn-start', turn: 1 })
+      eventSink.emit?.({ kind: 'user-rpc', requestId: sentRequestId })
+      eventSink.emit?.({ kind: 'tool-call', turn: 1, callId: 'call-931', name: 'method_library_upsert', args: { operationId } })
+      eventSink.emit?.({
+        kind: 'assistant-text', turn: 1, seq: 1,
+        text: '```method-draft\n## Alpha\n- 找来源: a-updated\n- 怎么核实: b\n- 报告怎么写: c\n- 不承诺: d\n```',
+      })
+    })
+    await flushUi(act)
+    assert.equal(sourceField()?.value, 'a-updated', 'pending 期间 coach 回填把草稿改成了 a-updated')
+
+    await act(async () => {
+      eventSink.emit?.({
+        kind: 'tool-result', callId: 'call-931', failed: false,
+        result: { operationId, name: 'Alpha', action: 'updated', isDefault: false, defaults: [] },
+      })
+    })
+    await flushUi(act)
+    assert.ok(sourceField() !== null, 'BUG-931：verified 结算不得卸载仍含 pending 期间改动的编辑器')
+    assert.equal(sourceField()?.value, 'a-updated', 'BUG-931：pending 期间的新改动必须保留')
+    assert.match(container.querySelector('[role="status"]')?.textContent ?? '', /当前草稿另有修改/, '应提示已保存但草稿另有修改')
+    assert.equal(sourceField()?.disabled, false, '结算后表单恢复可编辑')
+  } finally {
+    cleanup()
+  }
+})
+
+test('BUG-931 负控：pending 期间无新改动时 verified 结算仍正常回 read 视图', async () => {
+  const eventSink: { emit: ((event: MethodLibraryCoachEvent) => void) | null } = { emit: null }
+  let sentText = ''
+  let sentRequestId = ''
+  const { container, fireEvent, cleanup, act, waitFor, t } = await mountView({
+    readLibrary: async () => ({ kind: 'ok' as const, text: LIBRARY }),
+    ensureCoach: async () => ({ id: SessionId('coach-931b'), reference: { ready: Promise.resolve(), release: () => {} } }),
+    watchCoach: async (_id, signal, onEvent, onReady) => {
+      eventSink.emit = onEvent
+      onReady()
+      await new Promise<void>((resolve) => { signal.addEventListener('abort', () => { resolve() }, { once: true }) })
+    },
+    sendCoach: async (_id, text, requestId) => { sentText = text; sentRequestId = requestId ?? ''; return { ok: true } },
+  })
+  try {
+    await waitFor(() => { if (!container.textContent?.includes('Alpha')) throw new Error('wait') })
+    fireEvent.click([...container.querySelectorAll('button')].find(b => b.textContent?.includes('Alpha'))!)
+    await waitFor(() => { if (buttonWithText(container, t('continueInterview')) === undefined) throw new Error('wait edit') })
+    fireEvent.click(buttonWithText(container, t('continueInterview'))!)
+    await flushUi(act)
+    fireEvent.click(container.querySelector<HTMLButtonElement>('[data-method-summary-field="source"]')!)
+    await flushUi(act)
+    await waitFor(() => { if (buttonWithText(container, t('save')) === undefined) throw new Error('wait save') })
+    fireEvent.click(buttonWithText(container, t('save'))!)
+    await waitFor(() => { if (sentText === '') throw new Error('wait sendCoach') })
+    const operationId = (JSON.parse(sentText.split('\n')[0]!.slice('【方法库操作】'.length)) as { operationId: string }).operationId
+    await act(async () => {
+      eventSink.emit?.({ kind: 'turn-start', turn: 1 })
+      eventSink.emit?.({ kind: 'user-rpc', requestId: sentRequestId })
+      eventSink.emit?.({ kind: 'tool-call', turn: 1, callId: 'call-931b', name: 'method_library_upsert', args: { operationId } })
+      eventSink.emit?.({
+        kind: 'tool-result', callId: 'call-931b', failed: false,
+        result: { operationId, name: 'Alpha', action: 'updated', isDefault: false, defaults: [] },
+      })
+    })
+    await flushUi(act)
+    await waitFor(() => { if (container.querySelector('[data-method-summary]') !== null) throw new Error('wait read view') })
+    assert.equal(container.querySelector('[data-field="source"] textarea'), null, '无新改动时 verified 正常回 read 视图')
+    assert.ok(buttonWithText(container, t('continueInterview')) !== undefined, 'read 视图应有编辑入口')
+    assert.match(container.querySelector('[role="status"]')?.textContent ?? '', /已落盘核对通过/, '应落 saved 回执')
+  } finally {
+    cleanup()
+  }
+})

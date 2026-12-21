@@ -7,7 +7,6 @@
  * 交付）/ 还在跑（进行中或重开）。组内按 updatedAt 新的在前。
  */
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import { isInternalMethodSession } from '../../lib/workspace/sidebar-partition.ts'
 import { selectSessionResearchProjection, type ResearchSessionsSnapshotLike } from '../../lib/events/research-projection.ts'
 
 /** 本地「已读」标记：会话 id → 最后看过的交付路径；路径变了（新版本）自动重新算新报告。 */
@@ -80,11 +79,11 @@ function inboxItemOf(
   if (row === undefined || row.origin === 'subagent') return null
   // BUG-887：归档会话 / fork 继承的 seeded / rewind 副本不是首屏的新研究，由上一层集合过滤。
   if (options.archivedIds?.has(String(id)) === true || row.origin === 'rewind') return null
-  const methodProbe = { id: String(id), ...(row.projectionValues !== undefined ? { projectionValues: row.projectionValues } : {}) }
-  if (isInternalMethodSession(methodProbe)) return null
   const projection = selectSessionResearchProjection(sessions, id)
   if (projection === null) return null
   if (projection.isSeeded === true) return null
+  // BUG-938：有非 idle researchRun 的会话已迁入正式研究（与侧栏 isInternalMethodCoach 的豁免同判）；
+  // 纯 method-coach / method-editor 会话没有 researchRun，会落在下面 idle 分支被排除。
   if (projection.slug === null && projection.phase === 'idle') return null
 
   const rawTitle: unknown = (row as Record<string, unknown>).title

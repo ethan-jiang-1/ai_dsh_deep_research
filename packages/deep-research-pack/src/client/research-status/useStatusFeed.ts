@@ -7,7 +7,7 @@
 //
 // 失败语义不变：读不到一律降级为 null / 空态（fail-soft），控制台留因（console.error），
 // 不把"读失败"渲染成"没有数据"——那是各视图自己的措辞责任（BUG-045 的原则）。
-import { followWithCleanEndRetry } from '../contract/session-follow.ts'
+import { followWithCleanEndRetry, historyEventsAfter } from '../contract/session-follow.ts'
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type SetStateAction } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { deriveAnchors, foldHitlPending, type HitlState } from '../../lib/events/hitl-fold.ts'
@@ -202,7 +202,7 @@ export function useStatusFeed(props: ResearchStatusTabProps): StatusFeed {
         for await (const frame of followWithCleanEndRetry(follow, sessionId, controller.signal)) {
           const wasPending = prevPending.current
           if (frame.kind === 'history') {
-            events = [...frame.events]
+            events = historyEventsAfter(events, frame)
             controlWriteCalls.clear()
             for (const ev of events) inspectEventForControl(ev, false)
           } else {

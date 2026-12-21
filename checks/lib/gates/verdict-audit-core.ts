@@ -18,6 +18,7 @@ import { readinessOf } from '../shared/node-gate-contracts.ts'
 import { textOfStrict } from '../shared/unknown-readers.ts'
 import { WRITE_TOOLS as PACK_WRITE_TOOLS } from '../../../packages/deep-research-pack/src/lib/events/journal-wire.ts'
 import { slugInArgs } from '../../../packages/deep-research-pack/src/lib/run/bundle-bind.ts'
+import { parseTopicsReport } from './findings-core.ts'
 
 /** 四值裁决（contract §4.2）。 */
 export const VERDICT_VALUES = ['supported', 'partially_supported', 'unsupported', 'unverifiable']
@@ -456,8 +457,8 @@ export function auditClaimVerdicts({
   stats.claims = claims.length
 
   // claim 的证据指针与 topic 归属必须与盘上/主题表对账（BUG-159）。
-  const topicIds = new Set<string>([...(topicsText ?? '').matchAll(/^##\s*(T\d+)/gm)]
-    .flatMap(match => (match[1] === undefined ? [] : [match[1]])))
+  // BUG-910：topic 集合只认真实 markdown 节——与 findings 同源解析器（围栏里的 `## T9` 不算）。
+  const topicIds = new Set<string>(parseTopicsReport(topicsText ?? '').topics.keys())
   for (const claim of claims) {
     for (const evidence of claim.evidence) {
       if (typeof evidence !== 'string' || evidence.trim() === '' || evidence.startsWith('/') || evidence.split('/').includes('..') || !evidence.toLowerCase().endsWith('.md')) {

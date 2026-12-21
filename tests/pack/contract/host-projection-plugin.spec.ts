@@ -93,7 +93,8 @@ test('host-projection ②：在真实 DSH SessionProjectionRegistry 上注册、
     const def = captured[0]
     assert.ok(def !== undefined)
     assert.equal(def.key, RESEARCH_RUN_PROJECTION_KEY)
-    assert.equal(def.stateVersion, 1)
+    // BUG-929：state 新增 inheritedEventCount（seeded fork 的 fold 语义变化）→ stateVersion 升 2 使旧 checkpoint 失效。
+    assert.equal(def.stateVersion, 2)
 
     // 完整生命周期折叠：init -> write_file -> ask_user -> deliverables/presented
     const session = makeFakeSession([])
@@ -414,6 +415,52 @@ test('BUG-881 host-projection ⑥：agent-preset/selected 离开 lead 清 team/m
     composed.set(ctx2, 'method-editor')
     await ctx.serial('agent/created', { agent: a2, source: 'startup' })
     assert.deepEqual(calls, [{ id: 's-881-team', enabled: false }], 'composedPreset=method-editor 时不得按冻结 header=lead 自动开启')
+  } finally {
+    await ctx.fiber.dispose()
+  }
+})
+
+// 负例留证 2026-12-21：BUG-929——projection definition.init 不接 vendor 传入的 inheritedEventCount，
+// seeded fork 的继承前缀仍被 apply 折成 hitl_pending；vendor user-questions 同源跳过 seq < inheritedEventCount。
+test('BUG-929 host-projection：definition.init(header, inheritedEventCount) 跳过继承前缀，fork 自己的事件仍折叠', async () => {
+  const ctx = new Context()
+  try {
+    let capturedDef: CapturedResearchDef | null = null
+    ctx.provide('sessionProjections', stubAs<SessionProjectionRegistry>({
+      register: async (d: CapturedResearchDef) => {
+        capturedDef = d
+        return {
+          stateOf: () => stubAs<ResearchRunProjectionState>({}),
+          readerFor: () => () => stubAs<ResearchRunProjectionState>({}),
+          dispose: async () => {},
+        }
+      },
+    }))
+    const fiber = ctx.plugin({ inject: [...inject], apply })
+    await fiber.await()
+    await Promise.resolve()
+    assert.ok(capturedDef !== null)
+    const def: CapturedResearchDef = capturedDef
+
+    const header = stubAs<Parameters<CapturedResearchDef['init']>[0]>({
+      version: 4, id: SessionId('session-proj-fork'), createdAt: 1000, cwd: '/tmp/ws', isSeeded: true, delegationDepth: 0,
+    })
+    const inheritedAsk = {
+      type: 'tool/call', seq: SessionSeq(0), time: 1100,
+      data: { turn: 1, name: 'ask_user_question', callId: 'ask-fork-inherited', arguments: JSON.stringify({ questions: [{ id: 'hitl2_delivery' }] }) },
+    }
+    const ownAsk = {
+      type: 'tool/call', seq: SessionSeq(1), time: 2100,
+      data: { turn: 2, name: 'ask_user_question', callId: 'ask-fork-own', arguments: JSON.stringify({ questions: [{ id: 'hitl2_delivery' }] }) },
+    }
+
+    let state = def.init(header, SessionLogOffset(1))
+    assert.equal(def.wire.view(state).phase, 'idle', 'init 后为 idle')
+    state = def.apply(state, stubAs<Parameters<CapturedResearchDef['apply']>[1]>(inheritedAsk as never))
+    assert.equal(def.wire.view(state).phase, 'idle', 'seq < inheritedEventCount 的继承 ask 不得折成 hitl_pending')
+    state = def.apply(state, stubAs<Parameters<CapturedResearchDef['apply']>[1]>(ownAsk as never))
+    assert.equal(def.wire.view(state).phase, 'hitl_pending', '负控：fork 自己的 ask 仍折成 hitl_pending')
+    assert.equal(def.stateSchema.parse(state).pendingAskCallId, 'ask-fork-own')
   } finally {
     await ctx.fiber.dispose()
   }

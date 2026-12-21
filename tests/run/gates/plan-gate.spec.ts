@@ -280,3 +280,42 @@ test('EXP-046 planGate：注释/围栏里的 ## 剩余工作 假标题不得触�
     assert.equal(planGate(withExtraCell).status, 'RED', '剩余工作数据行多出第 3 列不得静默忽略')
   } finally { rmSync(withExtraCell, { recursive: true, force: true }) }
 })
+
+// 负例留证 2026-12-21：BUG-914——factsOf 只序列化 [id, acceptance, budget, lifecycle, kind]，
+// 只改依赖边的合法 v1→v2 计划重写被当「同图快照」误红（planDiffOf 已报告 dependencyChanges）。
+// 红配方：从 factsOf 删掉 deps / question / output / ownerRole / taskId 任一项。
+test('BUG-914：只改依赖边或 question/output/owner_role/task_id 的 v1→v2 快照 → PASS；真同图仍 RED', () => {
+  const twoNodes = (deps: string): string => plan([row('W1.1', '—'), row('W2.1', deps)])
+  const depsOnly = dirOf(twoNodes('W1.1').replace('图版本：v1', '图版本：v2'))
+  try {
+    mkdirSync(join(depsOnly, 'plan'), { recursive: true })
+    writeFileSync(join(depsOnly, 'plan', 'v1.md'), twoNodes('—'))
+    const r = planGate(depsOnly)
+    assert.equal(r.status, 'PASS', `只改依赖边的合法重写不得判「同图快照」：${r.detail}`)
+  } finally { rmSync(depsOnly, { recursive: true, force: true }) }
+
+  const baseRow = row('W1.1', '—')
+  const snapshot = plan([baseRow])
+  const mutants: Array<readonly [string, string]> = [
+    ['question', baseRow.replace('| q |', '| q2 |')],
+    ['output', baseRow.replace('| out |', '| out2 |')],
+    ['owner_role', baseRow.replace('| scout |', '| analyst |')],
+    ['task_id', baseRow.replace('| L1 | — |', '| L1 | task-1 |')],
+  ]
+  for (const [label, mutant] of mutants) {
+    const d = dirOf(plan([mutant]).replace('图版本：v1', '图版本：v2'))
+    try {
+      mkdirSync(join(d, 'plan'), { recursive: true })
+      writeFileSync(join(d, 'plan', 'v1.md'), snapshot)
+      const r = planGate(d)
+      assert.equal(r.status, 'PASS', `只改 ${label} 的快照必须是旧图：${r.detail}`)
+    } finally { rmSync(d, { recursive: true, force: true }) }
+  }
+
+  const sameGraph = dirOf(plan([baseRow]).replace('图版本：v1', '图版本：v2'))
+  try {
+    mkdirSync(join(sameGraph, 'plan'), { recursive: true })
+    writeFileSync(join(sameGraph, 'plan', 'v1.md'), snapshot)
+    assert.match(planGate(sameGraph).detail, /无差异/, '真同图快照仍必须 RED（BUG-328 负控）')
+  } finally { rmSync(sameGraph, { recursive: true, force: true }) }
+})

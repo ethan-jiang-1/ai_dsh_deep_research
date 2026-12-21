@@ -2,13 +2,15 @@
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { SessionId } from '@deepseek-ai/dsh-session/types'
-import { createFollow, followWithCleanEndRetry, hasUserMessage, watchCoach, type Follow, type FollowRemoteLike } from '../../../packages/deep-research-pack/src/client/contract/session-follow.ts'
+import { createFollow, followWithCleanEndRetry, hasUserMessage, historyEventsAfter, watchCoach, type Follow, type FollowRemoteLike } from '../../../packages/deep-research-pack/src/client/contract/session-follow.ts'
 import type { JournalFrame } from '../../../packages/deep-research-pack/src/client/contract/status-types.ts'
 
 interface WireFrame {
   readonly type: string
   readonly records?: readonly { readonly event: unknown }[]
   readonly event?: unknown
+  readonly hasMore?: boolean
+  readonly cursor?: number
 }
 
 const signal = new AbortController().signal
@@ -75,4 +77,26 @@ test('BUG-909 followWithCleanEndRetry：clean end 有界退避重订，耗尽抛
   const aborting: Follow = async function* () { calls2 += 1; yield { kind: 'history', events: [] }; ac.abort() }
   for await (const _ of followWithCleanEndRetry(aborting, SessionId('s'), ac.signal, { retryDelayMs: 1 })) { /* consume */ }
   assert.equal(calls2, 1, 'abort 后不得重订')
+})
+
+// 负例留证 2026-12-21：BUG-925——createFollow 丢 hasMore/cursor；重订尾部快照整组替换会丢旧 ask。
+// 红配方：去掉 historyEventsAfter 的 hasMore 合并，或让 createFollow 不透传 hasMore → 本例红。
+test('BUG-925 historyEventsAfter：hasMore 尾部快照合并保留旧事件，完整快照仍整体替换', async () => {
+  const oldAsk = { type: 'tool/call', seq: 1, data: { name: 'ask_user_question', callId: 'a' } }
+  const tail = [{ type: 'assistant/message', seq: 2 }, { type: 'assistant/message', seq: 3 }]
+  const merged = historyEventsAfter([oldAsk], { kind: 'history', events: tail, hasMore: true, cursor: 3 })
+  assert.deepEqual(merged, [oldAsk, ...tail], '有界快照不得丢掉已累积事件')
+  const replaced = historyEventsAfter([oldAsk], { kind: 'history', events: tail, hasMore: false })
+  assert.deepEqual(replaced, tail, '完整历史（hasMore:false）仍整体替换')
+  const seen = historyEventsAfter([...tail], { kind: 'history', events: [...tail, { type: 'assistant/message', seq: 4 }], hasMore: true })
+  assert.deepEqual(seen.map(e => (e as { seq?: number }).seq), [2, 3, 4], '按 seq 去重并追加新事件')
+})
+
+test('BUG-925 createFollow：snapshot 的 hasMore/cursor 随 history 帧保留', async () => {
+  const follow = createFollow(fakeRemote([
+    { type: 'snapshot', records: [{ event: { seq: 1 } }], hasMore: true, cursor: 51 },
+  ]))
+  const out: JournalFrame[] = []
+  for await (const frame of follow(SessionId('session-h'), signal)) out.push(frame)
+  assert.deepEqual(out, [{ kind: 'history', events: [{ seq: 1 }], hasMore: true, cursor: 51 }])
 })

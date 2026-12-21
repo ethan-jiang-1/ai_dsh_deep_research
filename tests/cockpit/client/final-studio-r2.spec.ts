@@ -1,7 +1,7 @@
 // final-studio-r2.spec.ts — R2 学术全屏三栏精读台、Claim 风险过滤与富语义工具卡组件回归。
 import { afterEach, onTestFinished, test, vi } from 'vitest'
 import assert from 'node:assert/strict'
-import { createElement } from 'react'
+import { createElement, useState } from 'react'
 import { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { SessionListState, SessionProjectionSnapshot, SessionSummary } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { ToolResultNode } from '@deepseek-ai/dsh-client-ui-chat/client'
@@ -772,6 +772,85 @@ test('BUG-711 ResearchToolCard / team-members：外部子代理（mode="external
       locToolView.container.querySelector('[data-testid="tool-card-open-member"]'),
       'BUG-711：continuable 本地队员的派发工具卡必须正常渲染 tool-card-open-member 按钮',
     )
+  } finally {
+    cleanup()
+  }
+})
+
+// 负例留证 2026-12-21：BUG-935——「专注阅读」保存的 scrollTop 在进入那次布局切换的 effect 里就
+// 被写进即将卸载的旧侧栏 body 并清空；返回时新挂载的 sidebar body 永远收不到恢复。
+// 红配方：把滚动恢复 effect 改回无条件 `restoreReadingScroll(bodyEl, readingScrollRef)` → 本例红。
+test('BUG-935 ResearchFinalTab：专注阅读返回（返回按钮 / Esc）恢复进入前滚动位置；无保存值不乱动', async () => {
+  const run = makeMaliciousRunSource({
+    tree: {
+      drt_scroll: {
+        'final.md': '# Report\n\n## Section\n\n' + 'paragraph text\n\n'.repeat(40),
+        final: {
+          'v1.md': '# Report\n\n## Section\n\n' + 'paragraph text\n\n'.repeat(40),
+          'readable-v1.md': '# Reader\n\n## Section\n\n' + 'paragraph text\n\n'.repeat(40),
+        },
+      },
+    },
+  })
+  const ADDRESS = 'dsh-resource://file/session/s-scroll/drt_scroll/final/v1.md'
+  const findBody = (container: HTMLElement): HTMLElement => {
+    const bodies = [...container.querySelectorAll('div')].filter(el => el.className.split(/\s+/).includes('body'))
+    assert.equal(bodies.length, 1, `expected exactly one body div, got ${String(bodies.length)}`)
+    return bodies[0] as HTMLElement
+  }
+  function Harness({ initialFullscreen }: { readonly initialFullscreen: boolean }) {
+    const [fullscreen, setFullscreen] = useState(initialFullscreen)
+    return createElement(ResearchFinalTab, stubAs<ResearchFinalTabProps>({
+      sessionId: SessionId('s-scroll'),
+      t: tZh,
+      useTabInfo: makeTabInfo({ address: ADDRESS, fullscreen }),
+      runSource: () => run.source,
+      toggleFullscreen: () => { setFullscreen(value => !value) },
+    }))
+  }
+
+  try {
+    const view = render(createElement(Harness, { initialFullscreen: false }))
+    await flushUi(act, 8)
+    const body = findBody(view.container)
+    assert.equal(body.scrollTop, 0, '首次渲染默认在顶部')
+    body.scrollTop = 500
+
+    const focusBtn = view.container.querySelector('[data-testid="final-focus-reading"]')
+    assert.ok(focusBtn !== null, 'focus reading button must render')
+    fireEvent.click(focusBtn)
+    await flushUi(act, 6)
+    assert.ok(view.container.querySelector('[data-testid="final-studio-shell"]') !== null, 'precondition: entered studio')
+
+    const backBtn = view.container.querySelector('[data-testid="final-back-to-chat"]')
+    assert.ok(backBtn !== null, 'back button must render in studio')
+    fireEvent.click(backBtn)
+    await flushUi(act, 6)
+    assert.equal(findBody(view.container).scrollTop, 500, '返回按钮必须回到进入专注阅读前的滚动位置')
+
+    // Esc 返回同样恢复
+    const body2 = findBody(view.container)
+    body2.scrollTop = 320
+    const focusBtn2 = view.container.querySelector('[data-testid="final-focus-reading"]')
+    assert.ok(focusBtn2 !== null)
+    fireEvent.click(focusBtn2)
+    await flushUi(act, 6)
+    assert.ok(view.container.querySelector('[data-testid="final-studio-shell"]') !== null)
+    fireEvent.keyDown(window, { key: 'Escape' })
+    await flushUi(act, 6)
+    assert.equal(findBody(view.container).scrollTop, 320, 'Esc 返回也必须恢复进入前滚动位置')
+
+    // 负控：没有保存过位置（直接以全屏态进入，例如重挂载）时，返回不得凭空恢复 / 乱动滚动
+    cleanup()
+    const fullView = render(createElement(Harness, { initialFullscreen: true }))
+    await flushUi(act, 8)
+    const studioBody = findBody(fullView.container)
+    studioBody.scrollTop = 640
+    const backBtn2 = fullView.container.querySelector('[data-testid="final-back-to-chat"]')
+    assert.ok(backBtn2 !== null)
+    fireEvent.click(backBtn2)
+    await flushUi(act, 6)
+    assert.equal(findBody(fullView.container).scrollTop, 0, '没有保存值时不得把 studio 的滚动位置当作恢复值')
   } finally {
     cleanup()
   }

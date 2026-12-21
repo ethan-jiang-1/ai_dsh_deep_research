@@ -8,6 +8,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { parseBriefDocument } from '../../../packages/deep-research-pack/src/lib/run/brief-schema.ts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const SKILL = join(ROOT, 'packages', 'deep-research-pack', 'presets', 'lead', 'skills', 'research-brief', 'SKILL.md')
@@ -78,4 +79,58 @@ test('Goal A（D2/D6）：五种说法纪律、同轮正文回读、quick_factua
   for (const [label, text] of [['SKILL', skill], ['protocol-guide', protocolGuide], ['method-library-guide', libraryGuide], ['lead.patch.yml', lead]] as const) {
     assert.equal(text.includes('钉子'), false, `${label} 不得使用原型词「钉子」`)
   }
+})
+
+// 负例留证 2026-12-21：BUG-917——parseBriefDocument 对非法枚举/类型静默改写（stance→mixed、verifiedCount:"12"→0、blindspot status→unavailable）。
+// 红配方：把 parseStance/parseBlindspotStatus/verifiedCount 退回「无效给默认」→ 本例 ok:true 红。
+test('BUG-917 parseBriefDocument：非法枚举/类型显式报错，缺席可选字段仍用默认', () => {
+  const base = {
+    schemaVersion: 1,
+    title: 'T',
+    subtitle: 'S',
+    thesis: { headline: 'H', verdict: 'V', stance: 'split' },
+    kpis: [],
+    tensions: [],
+    comparisons: [],
+    decisions: [],
+    boundaries: { verifiedCount: 12, blindspots: [] },
+  }
+  assert.equal(parseBriefDocument(JSON.stringify(base)).ok, true, '合法基线')
+
+  const badStance = { ...base, thesis: { ...base.thesis, stance: 'bullish' } }
+  const badCount = { ...base, boundaries: { ...base.boundaries, verifiedCount: '12' } }
+  const badStatus = {
+    ...base,
+    boundaries: {
+      ...base.boundaries,
+      blindspots: [{ topic: 'T1', status: 'made_up', reason: 'r', detail: 'd' }],
+    },
+  }
+  for (const [label, bad, field] of [
+    ['stance', badStance, /stance/],
+    ['verifiedCount', badCount, /verifiedCount/],
+    ['blindspot status', badStatus, /status/],
+  ] as const) {
+    const parsed = parseBriefDocument(JSON.stringify(bad))
+    assert.equal(parsed.ok, false, `${label} 非法必须 ok:false`)
+    if (!parsed.ok) assert.match(parsed.error, field, `${label} 的 error 须指明字段`)
+  }
+
+  // 负控：缺席可选字段仍按现状默认
+  const absent = parseBriefDocument(JSON.stringify({
+    ...base,
+    thesis: { headline: 'H', verdict: 'V' },
+    boundaries: { blindspots: [] },
+  }))
+  assert.equal(absent.ok, true)
+  if (absent.ok) {
+    assert.equal(absent.value.thesis.stance, 'mixed')
+    assert.equal(absent.value.boundaries.verifiedCount, 0)
+  }
+  const absentStatus = parseBriefDocument(JSON.stringify({
+    ...base,
+    boundaries: { verifiedCount: 1, blindspots: [{ topic: 'T1', reason: 'r', detail: 'd' }] },
+  }))
+  assert.equal(absentStatus.ok, true)
+  if (absentStatus.ok) assert.equal(absentStatus.value.boundaries.blindspots[0]?.status, 'unavailable')
 })

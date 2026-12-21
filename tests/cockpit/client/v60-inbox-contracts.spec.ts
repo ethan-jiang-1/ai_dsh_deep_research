@@ -260,3 +260,23 @@ test('BUG-887 收件台组件：归档会话不入首屏（useWorkspaces -> part
     assert.equal(view.container.textContent?.includes('已归档') ?? false, false, '归档会话不得进收件台')
   } finally { rtl.cleanup() }
 })
+
+// 负例留证 2026-12-21：BUG-938——收件台用锚点专用 isInternalMethodSession（id 前缀即内部），
+// 把已承载正式 delivered researchRun 的 method-coach-* 会话整条丢掉；侧栏的 isInternalMethodCoach
+// 有 run 投影豁免，仍把它放在「研究报告」。红配方：收件台退回 isInternalMethodSession。
+test('BUG-938 partitionInbox：已迁入正式研究的 method-coach-* 交付进 fresh；纯 coach 仍不进', async () => {
+  const { partitionInbox } = await import('../../../packages/deep-research-pack/src/client/start-and-chrome/inbox-model.ts')
+  const sessions = sessionsOf([
+    {
+      id: 'method-coach-migrated',
+      title: '已迁入的教练报告',
+      updatedAt: 900,
+      proj: proj({ slug: 'migrated', phase: 'delivered', deliveredPath: 'drt_migrated/final/readable-v1.md', updatedAt: 900 }),
+    },
+    { id: 'method-coach-pure', title: '纯教练', updatedAt: 800, proj: proj({ slug: null, phase: 'idle', updatedAt: 800 }) },
+  ])
+  const { wait, fresh, running } = partitionInbox(sessions, {})
+  assert.deepEqual(fresh.map(i => i.sessionId), [SessionId('method-coach-migrated')], '已交付的 migrated coach 必须在首屏新报告里')
+  assert.deepEqual(wait, [])
+  assert.deepEqual(running, [], '纯 coach（无 researchRun）仍不得进收件台')
+})

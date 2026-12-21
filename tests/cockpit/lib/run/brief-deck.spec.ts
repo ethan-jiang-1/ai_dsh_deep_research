@@ -165,7 +165,7 @@ test('BUG-535 & BUG-538 & BUG-541 deck-html：表格列对齐无参columns补the
     comparisons: [
       {
         title: '无 columns 对比表',
-        kind: 'matrix',
+        kind: 'entities',
         rows: [
           { name: 'Firm A', metricValue: '10%' },
           { name: 'Firm B', metricValue: '20%', cells: ['20%', 'Extra'] },

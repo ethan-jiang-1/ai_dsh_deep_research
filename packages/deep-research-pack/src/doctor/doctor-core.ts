@@ -3,8 +3,10 @@
  * 集中管理安装副本完整性清单、effective config 配置行判读与 `settings.json` 校验。
  */
 import { existsSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { asRecord, stripBom } from '../lib/shared/text-fold.ts'
+import { resolvePathInput } from './dsh-home.ts'
+import { workspaceProblem } from '../startup/settings.ts'
 
 /** dump config 判读结果。 */
 export interface DumpConfigVerdict {
@@ -138,5 +140,37 @@ export function evaluateSettingsJson(rawText: string, settingsPath: string): Set
   } catch (error) {
     const msg = error instanceof Error ? error.message : String(error)
     return { workspace: null, warning: `${settingsPath} 不可读/坏 JSON：${msg}` }
+  }
+}
+
+/** doctor 的工作区判定结果（BUG-918/920）。 */
+export interface DoctorWorkspaceVerdict {
+  readonly workspace: string | null
+  readonly path: string | null
+  readonly problem: string | null
+}
+
+/**
+ * doctor 工作区选择 + 校验（与 startup 同一 workspaceProblem 判据，env 空白的处理也同判）。
+ * 纯函数：不读 env / 不读盘（workspaceProblem 自己读 stat）；CLI 传入从参数/环境/设置读到的候选。
+ */
+export function doctorWorkspaceVerdict(input: {
+  readonly workspaceArg: string | null
+  readonly envWorkspace: string | undefined
+  readonly settingsWorkspace: string | null
+  readonly osHome: string
+  readonly dshHome: string
+  readonly packRoot: string
+}): DoctorWorkspaceVerdict {
+  const envWorkspace = input.envWorkspace
+  const workspace = input.workspaceArg
+    ?? (envWorkspace !== undefined && envWorkspace.trim() !== '' ? envWorkspace : null)
+    ?? input.settingsWorkspace
+  if (workspace === null || workspace.trim() === '') return { workspace: null, path: null, problem: null }
+  const path = resolve(resolvePathInput(workspace, input.osHome))
+  return {
+    workspace,
+    path,
+    problem: workspaceProblem(path, { home: input.osHome, dshHome: input.dshHome, packRoot: input.packRoot }),
   }
 }

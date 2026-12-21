@@ -525,3 +525,101 @@ test('BUG-606 ResearchEvidenceTab & CitationHoverLayer：大小写混合扩展�
   await flushUi(act)
   assert.equal(container.querySelector('[data-evidence-state]')?.getAttribute('data-evidence-state'), 'ok', `大写 .MD 证据卡应正常打开: ${container.textContent}`)
 })
+
+// 负例留证 2026-12-21：BUG-937——copy / insert 两类反馈共用一个 feedbackTimerRef，后点的那个清掉
+// 先点的复位计时，先点的标签永久卡在「已复制 / 已插入」。
+// 红配方：把两个 feedback 改回共用一个 timer ref → 下两例红。
+function makeEvidenceActions(): InputActions {
+  return stubAs<InputActions>({
+    captureInsertion: () => stubAs<ReturnType<InputActions['captureInsertion']>>({ start: 0, end: 0 }),
+    insertText: () => true,
+  })
+}
+
+test('BUG-937 ResearchEvidenceTab：copy 后 1.6s 内 insert，copy 反馈仍按时复位（独立 timer）', async () => {
+  const run = makeMaliciousRunSource({ tree: structuredClone(BUNDLE) })
+  const copied: string[] = []
+  Object.defineProperty(navigator, 'clipboard', {
+    configurable: true,
+    value: { writeText: async (text: string) => { copied.push(text) } },
+  })
+  const view = render(createElement(ResearchEvidenceTab, stubAs<EvidenceProps>({
+    sessionId: SessionId('s1'),
+    t: tZh,
+    useTabInfo: () => makeTabInfo('dsh-resource://file/session/s1/drt_demo/evidence/e1.md'),
+    runSource: () => run.source,
+    inputActions: makeEvidenceActions(),
+  })))
+  await flushUi(act)
+
+  const copyBtn = view.container.querySelector('[data-testid="evidence-copy-ref"]')
+  const insertBtn = view.container.querySelector('[data-testid="evidence-insert-ref"]')
+  assert.ok(copyBtn instanceof HTMLButtonElement && insertBtn instanceof HTMLButtonElement)
+
+  fireEvent.click(copyBtn)
+  await flushUi(act, 2)
+  assert.equal(copyBtn.textContent, tZh('hubCopied'), 'precondition: copy shows the copied label')
+  assert.equal(copied.length, 1)
+
+  fireEvent.click(insertBtn)
+  await flushUi(act, 2)
+  assert.equal(insertBtn.textContent, tZh('graphInsertedRef'), 'precondition: insert shows the inserted label')
+
+  // 越过原 copy 反馈的 1600ms 窗口：insert 不得把 copy 的复位计时清掉
+  await act(async () => { await new Promise(resolve => setTimeout(resolve, 1800)) })
+  await flushUi(act, 2)
+  assert.equal(copyBtn.textContent, tZh('hubCopyPath'), 'copy 反馈必须按时回到 idle')
+  assert.equal(insertBtn.textContent, tZh('graphInsertRef'), 'insert 反馈也必须回到 idle')
+})
+
+test('BUG-937 ResearchEvidenceTab：insert 后 1.6s 内 copy，insert 反馈仍按时复位；地址变化立即复位', async () => {
+  const tree = structuredClone(BUNDLE) as typeof BUNDLE & { drt_demo: { evidence: { 'e2.md': string } } }
+  tree.drt_demo.evidence['e2.md'] = '---\nquality: A\nsource_tier: primary\n---\n# 第二张证据卡\n正文。\n'
+  const run = makeMaliciousRunSource({ tree })
+  Object.defineProperty(navigator, 'clipboard', {
+    configurable: true,
+    value: { writeText: async () => {} },
+  })
+  let address = 'dsh-resource://file/session/s1/drt_demo/evidence/e1.md'
+  const view = render(createElement(ResearchEvidenceTab, stubAs<EvidenceProps>({
+    sessionId: SessionId('s1'),
+    t: tZh,
+    useTabInfo: () => makeTabInfo(address),
+    runSource: () => run.source,
+    inputActions: makeEvidenceActions(),
+  })))
+  await flushUi(act)
+
+  const copyBtn = view.container.querySelector('[data-testid="evidence-copy-ref"]')
+  const insertBtn = view.container.querySelector('[data-testid="evidence-insert-ref"]')
+  assert.ok(copyBtn instanceof HTMLButtonElement && insertBtn instanceof HTMLButtonElement)
+
+  fireEvent.click(insertBtn)
+  await flushUi(act, 2)
+  assert.equal(insertBtn.textContent, tZh('graphInsertedRef'))
+  fireEvent.click(copyBtn)
+  await flushUi(act, 2)
+  assert.equal(copyBtn.textContent, tZh('hubCopied'))
+
+  await act(async () => { await new Promise(resolve => setTimeout(resolve, 1800)) })
+  await flushUi(act, 2)
+  assert.equal(insertBtn.textContent, tZh('graphInsertRef'), 'insert 反馈必须按时回到 idle')
+  assert.equal(copyBtn.textContent, tZh('hubCopyPath'))
+
+  // 负控：地址变化立即复位两类反馈（并清掉在途 timer，不能污染新地址的反馈）
+  fireEvent.click(copyBtn)
+  await flushUi(act, 2)
+  assert.equal(copyBtn.textContent, tZh('hubCopied'))
+  address = 'dsh-resource://file/session/s1/drt_demo/evidence/e2.md'
+  view.rerender(createElement(ResearchEvidenceTab, stubAs<EvidenceProps>({
+    sessionId: SessionId('s1'),
+    t: tZh,
+    useTabInfo: () => makeTabInfo(address),
+    runSource: () => run.source,
+    inputActions: makeEvidenceActions(),
+  })))
+  await flushUi(act)
+  const copyAfter = view.container.querySelector('[data-testid="evidence-copy-ref"]')
+  assert.ok(copyAfter instanceof HTMLButtonElement)
+  assert.equal(copyAfter.textContent, tZh('hubCopyPath'), '地址变化必须立即复位 copy 反馈')
+})

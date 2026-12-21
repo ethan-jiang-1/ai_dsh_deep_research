@@ -141,3 +141,43 @@ test('BUG-861：reopenedAt 非空时 run-anchor 不得再宣称 delivered', () =
   assert.match(text, /phase=running/)
   assert.match(text, /readiness=not-delivered/)
 })
+
+// 负例留证 2026-12-21：BUG-929——run-anchor 直接 foldResearchRunEvents(snapshotEvents(), header) 无视
+// Session.inheritedEventCount，seeded fork 继承的 write 仍渲染出本会话 anchor。
+test('BUG-929 run-anchor：seeded fork 的继承前缀不产生 anchor，fork 自己的写仍渲染', async () => {
+  const ctx = new Context()
+  try {
+    let captured: { name?: unknown; text?: unknown } | undefined
+    ctx.provide('systemPrompt', {
+      context(input: { name?: unknown; text?: unknown }) {
+        captured = input
+        return () => {}
+      },
+    })
+    applyPack(ctx)
+    await new Promise(wake => setTimeout(wake, 20))
+    assert.ok(captured !== undefined && typeof captured.text === 'function')
+    const text = captured.text as (context: unknown) => string
+    const write = (seq: number, path: string) => ({
+      type: 'tool/call', seq, time: 1000 + seq,
+      data: { turn: 1, name: 'write', arguments: JSON.stringify({ file_path: path }) },
+    })
+    const forkContext = (inheritedEventCount: number, events: unknown[]) => ({
+      agent: {
+        session: {
+          header: { agentPreset: 'lead', cwd: '/ws', createdAt: 500, isSeeded: true },
+          inheritedEventCount,
+          snapshotEvents: () => events,
+        },
+      },
+    })
+    assert.equal(text(forkContext(1, [write(0, 'drt_fork/question.md')])), '', '继承前缀的 write 不得产生 anchor')
+    assert.match(
+      text(forkContext(1, [write(0, 'drt_fork/question.md'), write(1, 'drt_fork/plan.md')])),
+      /slug=fork\b/,
+      '负控：fork 自己的写仍渲染 anchor',
+    )
+  } finally {
+    await ctx.fiber.dispose()
+  }
+})

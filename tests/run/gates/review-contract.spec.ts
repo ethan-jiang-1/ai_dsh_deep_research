@@ -313,3 +313,39 @@ test('BUG-873 resolved-critical：all 必须是整值；散文 token all 不豁�
     assert.deepEqual(severityIssues(dir, { readinessPass: true }), [], '整值 all（带括注）负控仍豁免')
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
+
+// 负例留证 2026-12-21：BUG-916——review coverage 统计直接 bump 每张 isEvidenceCardName 卡，
+// 没走 evidence-matrix 的 isGapCardText 过滤：盘面只有一张 gap 卡，覆盖门却接受「1 卡」。
+// 红配方：从 coverage 计数循环删掉 isGapCardText(raw) 跳过分支。
+test('BUG-916：gap 卡不得计入 review 覆盖卡数（只有 gap 卡 + 声明 1 卡 → 红；真有效卡 1 张仍通过）', () => {
+  const dir = fixture()
+  try {
+    writeFileSync(join(dir, 'evidence/ev-a.md'), [
+      '---',
+      'source_url: https://example.com/gap',
+      'retrieved_at: 2026-12-01',
+      'quality: D',
+      'found_by: analyst-1',
+      'supports: T1',
+      'lens: official',
+      'source_tier: primary',
+      'publisher: example.com',
+      '---',
+      '',
+      '# 缺口卡',
+      '',
+      '本卡不承载任何结论——缺口记录。',
+      '',
+    ].join('\n'))
+    // 声明与 gap 卡自身 quality D 的 A0/B0 对齐：修复前 total=1 全部对上 → coverageIssues 空（假绿）。
+    writeFileSync(join(dir, 'review.md'), '# Review\n\n## 覆盖表（topic × lens）\n\n| topic | official | academic |\n|---|---|---|\n| T1 | 1 卡（A0/B0） evidence/ev-a.md | —（gap: 无社区源） |\n\n## readiness\n\nPASS\n')
+    const issues = coverageIssues(dir)
+    assert.ok(issues.some(i => i.includes('声明 1 卡') && i.includes('实际 0 卡')),
+      `gap 卡不得充当有效证据：${JSON.stringify(issues)}`)
+
+    // 负控：同一张盘面换成真有效卡 → 覆盖仍通过（声明与 A 级计数同步改成 A1/B0）。
+    writeFileSync(join(dir, 'evidence/ev-a.md'), '---\nsource_url: https://example.com/a\nretrieved_at: 2026-11-18\nquality: A\nfound_by: scout\nsupports: T1\nlens: official\nsource_tier: primary\npublisher: example.com\n---\n')
+    writeFileSync(join(dir, 'review.md'), '# Review\n\n## 覆盖表（topic × lens）\n\n| topic | official | academic |\n|---|---|---|\n| T1 | 1 卡（A1/B0） evidence/ev-a.md | —（gap: 无社区源） |\n\n## readiness\n\nPASS\n')
+    assert.deepEqual(coverageIssues(dir), [], '真有效卡 1 张的负控必须仍通过')
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})

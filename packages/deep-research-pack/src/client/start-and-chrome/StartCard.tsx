@@ -124,13 +124,15 @@ function selectRecentRuns(
   const targetCwd = normalizePath(resolvedWorkspacePath)
   if (targetCwd === null) return []
   const archivedSet = new Set<string>(archivedIds)
-  const items: RecentRunItem[] = []
+  const byRun = new Map<string, RecentRunItem>()
   for (const id of sessionsSnap.ids) {
     if (id === sessionId || archivedSet.has(id)) continue
     const row = sessionsSnap.byId[id]
-    if (row === undefined || row.origin === RESEARCH_TOOL_KEYS[3]) continue
+    if (row === undefined || row.origin === RESEARCH_TOOL_KEYS[3] || row.origin === 'rewind') continue
     const proj = selectSessionResearchProjection(sessionsSnap, id)
     if (proj === null || proj.phase === 'idle' || proj.slug === null) continue
+    // BUG-940：seeded fork 不是独立最近研究（BUG-852 的同一判据，StartCard 消费面漏了）。
+    if (proj.isSeeded === true) continue
     const rowRec = asRecord(row)
     const rowCwd = normalizePath(row.cwd)
     const inTargetWorkspace = rowCwd === targetCwd
@@ -138,13 +140,18 @@ function selectRecentRuns(
     if (!inTargetWorkspace) continue
     const titleStr = typeof rowRec?.title === 'string' ? rowRec.title : undefined
     const displayTitleStr = typeof rowRec?.displayTitle === 'string' ? rowRec.displayTitle : undefined
-    items.push({
+    const item: RecentRunItem = {
       sessionId: id,
       title: cleanRunTitle(titleStr) ?? cleanRunTitle(displayTitleStr) ?? `drt_${proj.slug}`,
       running: rowRec?.running === true,
       projection: proj,
-    })
+    }
+    // BUG-940：同一 (cwd, slug) 只留一条（含 cwd 维度；cwd 未知的 live 行单独成键）。
+    const key = `${rowCwd ?? ''}\u0000${proj.slug}`
+    const existing = byRun.get(key)
+    if (existing === undefined || proj.updatedAt > existing.projection.updatedAt) byRun.set(key, item)
   }
+  const items = [...byRun.values()]
   items.sort((a, b) => {
     const pDiff = phasePriority(b.projection.phase) - phasePriority(a.projection.phase)
     return pDiff !== 0 ? pDiff : b.projection.updatedAt - a.projection.updatedAt

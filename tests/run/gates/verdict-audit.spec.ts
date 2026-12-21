@@ -679,3 +679,17 @@ test('BUG-891 parseSessionFacts：agent-preset/selected 覆盖 header（last sel
   const back = JSON.stringify({ type: 'agent-preset/selected', seq: 1, data: { agentPreset: 'lead' } })
   assert.equal(parseSessionFacts([header, selected, back].join('\n')).preset, 'lead', '最后一条 selected 生效')
 })
+
+// 负例留证 2026-12-21：BUG-910——verdict-audit 的 topicIds 裸扫 topicsText（未走 maskMarkdownLines），
+// 围栏里的 `## T9` 冒充真实 topic，claim-topic 判据整体放行。红配方：topicIds 改回
+// `topicsText.matchAll(/^##\s*(T\d+)/gm)` → 围栏支的 claim-topic 消失。
+test('BUG-910：topics.md 围栏内的 ## T9 不得冒充真实 topic', () => {
+  const claim = { ...C1, topics: ['T9'], evidence: ['evidence/a.md'] }
+  const base = { ...fixture({ claims: [claim] }), bundleFiles: ['evidence/a.md'] }
+  const clean = auditClaimVerdicts({ ...base, topicsText: '## T1\n\n真实主题。\n' })
+  assert.ok(codes(clean).includes('claim-topic'), `T9 不在干净 topics → claim-topic：${JSON.stringify(clean.problems)}`)
+  const fenced = auditClaimVerdicts({ ...base, topicsText: '## T1\n\n真实主题。\n\n```md\n## T9\n这是文档示例，不是真实主题\n```\n' })
+  assert.ok(codes(fenced).includes('claim-topic'), '围栏内 ## T9 不得让 claim-topic 消失（fail-open）')
+  const real = auditClaimVerdicts({ ...base, topicsText: '## T1\n\n真实主题。\n\n## T9\n\n真实主题。\n' })
+  assert.ok(!codes(real).includes('claim-topic'), '负控：真实 ## T9 仍放行')
+})

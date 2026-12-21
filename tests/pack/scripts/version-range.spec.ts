@@ -60,3 +60,16 @@ test('BUG-908 caret ^0.0.x 必须同 patch：^0.0.3 拒 0.0.4/0.0.9', () => {
   assert.equal(satisfiesVersion('1.9.0', '^1.2.3'), true)
   assert.equal(satisfiesVersion('2.0.0', '^1.2.3'), false)
 })
+
+// 负例留证 2026-12-21：BUG-921——按空白切 token 后 `>=` 变独立 token，VERSION 正则又不收 `+build` → 合法 semver 判 false。
+// 红配方：去掉 comparator-aware 分词与 build 组 → 下列 spaced/build 断言红。
+test('BUG-921 satisfiesVersion：支持运算符后空格与 +build 元数据，负控不放宽', () => {
+  assert.equal(satisfiesVersion('0.3.0', '>= 0.3.0'), true)
+  assert.equal(satisfiesVersion('0.3.0+build.1', '>=0.3.0'), true)
+  assert.equal(satisfiesVersion('0.3.0+build.1', '>= 0.3.0'), true)
+  assert.equal(satisfiesVersion('0.3.0', '>=0.4.0'), false, '负控：不满足的范围仍拒')
+  assert.equal(satisfiesVersion('0.3.0', '>= 0.4.0'), false, '负控：spaced 不满足仍拒')
+  assert.equal(satisfiesVersion('0.3.0-rc.4', '>= 0.3.0-rc.4 < 0.4.0-0'), true)
+  assert.equal(satisfiesVersion('0.0.4', '^0.0.3'), false, 'BUG-908 不回退')
+  assert.equal(satisfiesVersion('0.0.3', '^0.0.3'), true, 'BUG-908 不回退')
+})

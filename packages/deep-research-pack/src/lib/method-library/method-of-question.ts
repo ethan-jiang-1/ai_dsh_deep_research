@@ -19,6 +19,7 @@
  * ——取值可能带 markdown 强调、括注与破折号续写；`- 调查要求:` 可缩进换行续写。
  */
 import { flattenMarkdownInline, truncateWithEllipsis } from '../shared/text-fold.ts'
+import { maskMarkdownLines } from '../shared/markdown-mask.ts'
 
 /** 「本次研究」区状态。 */
 type AdoptionKind = 'no-run' | 'missing' | 'question-unreadable' | 'question-empty' | 'unrecorded' | 'unparsable' | 'recorded'
@@ -80,7 +81,8 @@ export function parseMethodSection(questionText: string | null): {
 } {
   if (questionText === null) return { sectionSeen: false, adoptedRaw: null, origin: null, requirements: null }
   // CRLF / BOM 归一（BUG-393）：Windows 落盘的 question.md 与编辑器写入的 BOM 都是合法输入。
-  const lines = questionText.replace(/^\uFEFF/, '').split(/\r\n|\r|\n/)
+  // BUG-932：围栏里的 `## 研究方法` / `- 采用:` 不是节——先掩码再找标题。
+  const lines = maskMarkdownLines(questionText.replace(/^\uFEFF/, ''))
   const start = lines.findIndex(l => SECTION_HEADING.test(l))
   if (start === -1) return { sectionSeen: false, adoptedRaw: null, origin: null, requirements: null }
   const rest = lines.slice(start + 1)

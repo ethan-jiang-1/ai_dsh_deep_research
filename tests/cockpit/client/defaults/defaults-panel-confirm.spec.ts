@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url'
 import { createElement } from 'react'
 import { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client'
-import { loadRtl, makeTranslator } from '../../client-dom-helpers.ts'
+import { createDeferred, loadRtl, makeTranslator } from '../../client-dom-helpers.ts'
 import { zh } from '../../../../packages/deep-research-pack/src/client/locales.ts'
 import { createDefaultsStore } from '../../../../packages/deep-research-pack/src/client/defaults/store.ts'
 import { DefaultsPanel } from '../../../../packages/deep-research-pack/src/client/defaults/DefaultsPanel.tsx'
@@ -584,6 +584,124 @@ test('DefaultsModal：打开后若会话协议锁定（writeSlug 非空），自
     })
     assert.equal(document.querySelector('[data-testid="defaults-modal"]'), null, '协议锁定后 DefaultsModal 必须立即卸载')
     assert.equal(modalStore.getSnapshot().open, false, '协议锁定后 modalStore 状态应复位关闭')
+  } finally {
+    rtl.cleanup()
+    store.dispose()
+  }
+})
+
+// ── BUG-934：pending 期间可交互 + 用陈旧渲染快照算下一次 source 补丁 → 选择被静默覆盖 ─────────────
+//
+// 负例留证 2026-12-21：BUG-934——pending 时第二次 click 仍看渲染闭包里的 families（[]），排队
+// `{source:{families:["official"]}}` 整组替换 source，第一次的 academic 消失。
+// 红配方：把 changeFamilies / authority / recency 改回闭包 families 算 patch → 下两例红。
+
+function makeEmulatedDefaultsStore(initial: Record<string, unknown>, gate?: Promise<void>) {
+  const state = { file: initial as Record<string, unknown>, calls: 0 }
+  const store = createDefaultsStore({
+    readText: async () => JSON.stringify(state.file),
+    readLibrary: async () => ({ kind: 'absent', path: 'method-library.md' }),
+    listDir: async () => [{ name: 'research-defaults.json', type: 'file' }],
+    execute: async (_sid, line) => {
+      state.calls += 1
+      if (state.calls === 1 && gate !== undefined) await gate
+      if (line.includes(' set ')) {
+        const payload = JSON.parse(line.slice(line.indexOf('{'))) as {
+          patch: { source?: { families?: string[]; authority?: string; recency?: string } }
+        }
+        state.file = {
+          ...state.file,
+          revision: Number(state.file.revision) + 1,
+          ...(payload.patch.source === undefined ? {} : { source: payload.patch.source }),
+        }
+      } else if (line.includes(' unset source')) {
+        const { source: _source, ...rest } = state.file
+        state.file = { ...rest, revision: Number(state.file.revision) + 1 }
+      }
+      return { ok: true, value: { result: { kind: 'success', text: `ok revision=${String(state.file.revision)}` } } }
+    },
+  })
+  return { store, state }
+}
+
+test('BUG-934 DefaultsPanel：pending 期间连点 academic→official 两个信源都保留（按最新快照算 patch）', async () => {
+  const rtl = await loadRtl()
+  const gate = createDeferred<undefined>()
+  const { store, state } = makeEmulatedDefaultsStore({ schema: 1, revision: 1 }, gate.promise)
+  const { container } = rtl.render(createElement(DefaultsPanel, { sessionId: S1, store, t }))
+  try {
+    await rtl.waitFor(() => {
+      const panel = container.querySelector('[data-testid="defaults-panel"]')
+      if (panel?.getAttribute('data-defaults-revision') !== '1') throw new Error('wait defaults load')
+    })
+    const academic = container.querySelector('[data-testid="defaults-source-academic"]')
+    const official = container.querySelector('[data-testid="defaults-source-official"]')
+    assert.ok(academic instanceof HTMLButtonElement && official instanceof HTMLButtonElement)
+    assert.equal(academic.getAttribute('aria-pressed'), 'false')
+
+    rtl.fireEvent.click(academic)
+    await rtl.waitFor(() => { if (state.calls !== 1) throw new Error('wait first execute') })
+    assert.equal(
+      container.querySelector('[data-testid="defaults-panel"]')?.getAttribute('data-defaults-pending'), 'true',
+      'precondition: first write is still pending（BUG-666 不禁用）',
+    )
+
+    // 第一次写还在途时点第二个信源：UI 按 BUG-666 仍可点
+    rtl.fireEvent.click(official)
+    assert.equal(state.calls, 1, '第二次写排在第一次之后（串行）')
+
+    await rtl.act(async () => { gate.resolve(undefined) })
+    await rtl.waitFor(() => { if (state.calls < 2) throw new Error('wait second execute') })
+    await rtl.waitFor(() => { if (store.getSnapshot(S1).pending) throw new Error('wait pending false') })
+
+    const families = [...(store.getSnapshot(S1).value.source?.families ?? [])].sort()
+    assert.deepEqual(families, ['academic', 'official'], '两个已点的信源都必须保留')
+    assert.equal(academic.getAttribute('aria-pressed'), 'true')
+    assert.equal(official.getAttribute('aria-pressed'), 'true')
+  } finally {
+    rtl.cleanup()
+    store.dispose()
+  }
+})
+
+test('BUG-934 DefaultsPanel：pending 期间改 authority / recency 不与 families 写互丢', async () => {
+  const rtl = await loadRtl()
+  const gate = createDeferred<undefined>()
+  const { store, state } = makeEmulatedDefaultsStore({ schema: 1, revision: 1 }, gate.promise)
+  const { container } = rtl.render(createElement(DefaultsPanel, { sessionId: S1, store, t }))
+  try {
+    await rtl.waitFor(() => {
+      const panel = container.querySelector('[data-testid="defaults-panel"]')
+      if (panel?.getAttribute('data-defaults-revision') !== '1') throw new Error('wait defaults load')
+    })
+    const academic = container.querySelector('[data-testid="defaults-source-academic"]')
+    assert.ok(academic instanceof HTMLButtonElement)
+    rtl.fireEvent.click(academic)
+    await rtl.waitFor(() => { if (state.calls !== 1) throw new Error('wait first execute') })
+
+    const pick = async (testId: string, optionText: string): Promise<void> => {
+      const trigger = container.querySelector(`[data-testid="${testId}"]`)
+      assert.ok(trigger instanceof HTMLButtonElement, `缺少 ${testId}`)
+      rtl.fireEvent.click(trigger)
+      const item = await rtl.waitFor(() => {
+        const hit = [...document.querySelectorAll('[role="menuitem"]')].find(el => el.textContent?.includes(optionText))
+        if (hit === undefined) throw new Error(`wait menuitem ${optionText}`)
+        return hit
+      })
+      rtl.fireEvent.click(item)
+    }
+    await pick('defaults-authority', t('defaultsAuthorityPrimary'))
+    await pick('defaults-recency', t('defaultsRecency12m'))
+    assert.equal(state.calls, 1, 'authority / recency 写都排在在途的 families 写之后')
+
+    await rtl.act(async () => { gate.resolve(undefined) })
+    await rtl.waitFor(() => { if (store.getSnapshot(S1).pending) throw new Error('wait pending false') })
+
+    const source = store.getSnapshot(S1).value.source
+    assert.deepEqual([...(source?.families ?? [])].sort(), ['academic'], 'families 不得被 authority/recency 写覆盖')
+    assert.equal(source?.authority, 'primary')
+    assert.equal(source?.recency, '12m')
+    assert.equal(state.calls, 3, '三次写都必须执行')
   } finally {
     rtl.cleanup()
     store.dispose()

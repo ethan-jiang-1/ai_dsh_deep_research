@@ -67,3 +67,35 @@ test('BUG-478：plan.md 有节点但无依赖边时中英文如实说明以节�
   const diffMsg = snapshotDiffMessage('invalid', makeT(zh), 3)
   assert.match(diffMsg ?? '', /v3/, 'snapshotDiffMessage 应渲染真实版本号而非仅字面 v?')
 })
+
+// 负例留证 2026-12-21：BUG-936——已绑定 slug 后 followError 被 boundSlug 分支吞掉（有 plan 有边 → null），
+// 图停在旧状态却无「流断了」横幅；且 bind-slug 成功从不重置 followAttempt，重试预算耗尽后不再重试。
+test('BUG-936 graphStateNote：已绑定 slug 后 followError 仍出错误横幅（说明显示的是上次 plan）', () => {
+  const bound = graphStateNote({
+    planState: 'ready', boundSlug: 'demo', followError: 'Remote stream WebSocket closed',
+    hasPlan: true, hasEdges: true, hasTopLevel: true,
+  })
+  assert.ok(bound !== null, 'boundSlug 非空 + followError 非空必须出错误横幅')
+  assert.match(bound.title, /流已断开/)
+  assert.match(bound.body, /Remote stream WebSocket closed/)
+  assert.match(bound.body, /上次成功读取/, '已绑定时必须说明显示的是上次读到的 plan')
+
+  // 负控：unbound + followError 的既有文案保持
+  const unbound = graphStateNote({ ...base, followError: 'Remote stream WebSocket closed' })
+  assert.equal(unbound?.title, '绑定状态读取失败')
+  assert.match(unbound?.body ?? '', /读不到/)
+})
+
+test('BUG-936 reduceGraphFeed：bind-slug 成功重置 followAttempt（未绑定/null 不重置）', () => {
+  let state = INITIAL_GRAPH_FEED_STATE
+  state = reduceGraphFeed(state, { kind: 'follow-retry' })
+  state = reduceGraphFeed(state, { kind: 'follow-retry' })
+  state = reduceGraphFeed(state, { kind: 'follow-retry' })
+  assert.equal(state.followAttempt, 3)
+
+  state = reduceGraphFeed(state, { kind: 'bind-slug', slug: null })
+  assert.equal(state.followAttempt, 3, 'slug=null 不是成功绑定，不得重置预算')
+
+  state = reduceGraphFeed(state, { kind: 'bind-slug', slug: 'demo' })
+  assert.equal(state.followAttempt, 0, '成功绑定必须重置 followAttempt（重试预算恢复）')
+})

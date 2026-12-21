@@ -193,3 +193,58 @@ test('EXP-053 strategyOf：大小写混合策略声明（通道=Team）正确归
   assertStrategy(strategy)
   assert.equal(strategy.orchestration.channel, 'team')
 })
+
+// 负例留证 2026-12-21：BUG-911——hasWave 正则与 headerBlockOf 裸扫 planText；plan 里围栏示例的
+// `## Wave 执行` + `research-wave` 把 spawn 派生为 workflow / research-wave worker。
+// 红配方：hasWave 改回 `/^##\s*Wave 执行/m.test(planText)` → 围栏支 channel 变 workflow。
+test('BUG-911：围栏内的 ## Wave 执行 + research-wave 不派生 workflow / wave worker', () => {
+  const protocol = protocolOf()
+  const fencedWave = [
+    '# Plan — fixture',
+    '',
+    '> protocol: v1',
+    '> - 策略: 通道=spawn；worker=research-worker；预算=3/2/L1',
+    '',
+    '```md',
+    '## Wave 执行',
+    '示例：research-wave 的写法',
+    '```',
+    '',
+    '## 节点表',
+    '',
+    '| id | parent | lifecycle | kind | question | owner_role | deps | output | acceptance | budget | depth | task_id |',
+    '|---|---|---|---|---|---|---|---|---|---|---|---|',
+    `| W1.1 | — | active | deep-dive | q1 | ${ROLE_0} | — | evidence/t1.md | ok | 2 轮 | L2 | |`,
+  ].join('\n')
+  const fenced = strategyOf({ protocol, planText: fencedWave, topicsText: topicsOf(['official']) })
+  assertStrategy(fenced)
+  assert.equal(fenced.orchestration.channel, 'spawn', '围栏示例不得把通道变成 workflow')
+  assert.equal(fenced.orchestration.workers.wave, null, '围栏示例不得声明 research-wave worker')
+
+  const real = strategyOf({ protocol, planText: planOf({ count: 3, wave: true }), topicsText: topicsOf(['official']) })
+  assertStrategy(real)
+  assert.equal(real.orchestration.channel, 'workflow', '负控：真实 ## Wave 执行 → workflow')
+  assert.equal(real.orchestration.workers.wave, 'research-wave')
+})
+
+// 负例留证 2026-12-21：BUG-911——headerBlockOf 用未掩码的行找首个 `##`，围栏里的 `## 示例`
+// 会提前截断 plan 头，令其后的策略行读不到。红配方：headerBlockOf 改回 split(/\r?\n/) 直扫。
+test('BUG-911 headerBlockOf：围栏里的 ## 示例 不截断 plan 头（策略行仍可读）', () => {
+  const protocol = protocolOf()
+  const plan = [
+    '# Plan — fixture',
+    '',
+    '```md',
+    '## 示例',
+    '这是文档示例。',
+    '```',
+    '',
+    '> protocol: v1',
+    '> - 策略: 通道=team',
+    '',
+    '## 节点表',
+  ].join('\n')
+  const strategy = strategyOf({ protocol, planText: plan, topicsText: topicsOf(['official']) })
+  assertStrategy(strategy)
+  assert.equal(strategy.orchestration.channel, 'team', '围栏里的 ## 示例 不得截断 plan 头')
+})

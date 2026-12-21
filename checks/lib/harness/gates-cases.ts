@@ -1549,6 +1549,20 @@ export const CASES = [
     if (!existsSync(p)) throw new Error('夹具缺 _dist/安装手册.md——案例失效')
     writeFileSync(p, `${readFileSync(p, 'utf8')}\n<!-- drift -->\n`)
   } },
+  // dist-manual-version：锚点缺席（BUG-922）——indexOf -1 曾 slice(-1) 空跑；现在必须 fail-loud。
+  { id: 'dist-manual-marker-missing', gate: 'dist-manual-version', expect: '缺正文锚点', mutate: (dir: string) => {
+    for (const p of [join(dir, 'tools', 'release', 'product-manual.md'), join(dir, '_dist', '安装手册.md')]) {
+      const text = readFileSync(p, 'utf8')
+      if (!text.includes('## 一、')) throw new Error('夹具缺正文锚点——案例失效')
+      writeFileSync(p, text.replaceAll('## 一、', '## 1. 这是什么'))
+    }
+  } },
+  // dist-manual-version：源手册缺席（BUG-923）——existsSync 无 else 曾静默跳过正文比较；现在必须 fail-loud。
+  { id: 'dist-manual-source-missing', gate: 'dist-manual-version', expect: 'product-manual.md 缺席', mutate: (dir: string) => {
+    const p = join(dir, 'tools', 'release', 'product-manual.md')
+    if (!existsSync(p)) throw new Error('夹具缺 product-manual.md——案例失效')
+    rmSync(p)
+  } },
   // pack-lint：删除 .oxlintrc.json 配置正本 → 门禁必须报缺席红（live 规则违规由真仓红证验证）。
   { id: 'pack-lint-missing-config', gate: 'pack-lint', mutate: (dir: string) => {
     const p = join(dir, '.oxlintrc.json')

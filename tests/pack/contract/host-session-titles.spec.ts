@@ -850,3 +850,87 @@ test('BUG-881 冷 fold 写 sessionProjectionCache；summary 过滤 summary:false
     await ctx.fiber.dispose()
   }
 })
+
+// 负例留证 2026-12-21：BUG-943——coldSnapshotFromEvents 只读 header.agentPreset，忽略 agent-preset/selected；
+// header method-editor + selected lead 的冷会话摘要仍报 method-editor，占位标题「方法编辑」永不升级。
+test('BUG-943：coldSnapshotFromEvents 折叠 agent-preset/selected（last wins），冷摘要 preset 与占位标题随之升级', async () => {
+  const ctx = new Context()
+  try {
+    const hSelected = mockHeader({ id: 's-bug943-selected', createdAt: 1000, cwd: '/ws/research-workspace', agentPreset: 'method-editor' })
+    const hNoSelected = mockHeader({ id: 's-bug943-header', createdAt: 2000, cwd: '/ws/research-workspace', agentPreset: 'method-editor' })
+    const selectedEvents = toSessionEvents([
+      { type: 'user/message', seq: 0, time: 1100, data: { source: { kind: 'user' }, content: [{ type: 'text', text: '帮我研究工业自动化' }] } },
+      { type: 'session/title', seq: 1, time: 1150, data: { title: '方法编辑', messageSeqs: [], source: { kind: 'user' } } },
+      { type: 'agent-preset/selected', seq: 2, time: 1200, data: { agentPreset: 'lead' } },
+      { type: 'turn/start', seq: 3, time: 1300, data: { turn: 1 } },
+    ])
+    const headerOnlyEvents = toSessionEvents([
+      { type: 'user/message', seq: 0, time: 2100, data: { source: { kind: 'user' }, content: [{ type: 'text', text: '另一段问题' }] } },
+      { type: 'session/title', seq: 1, time: 2150, data: { title: '方法编辑', messageSeqs: [], source: { kind: 'user' } } },
+      { type: 'turn/start', seq: 2, time: 2300, data: { turn: 1 } },
+    ])
+    const added: SessionSummary[] = []
+    ctx.on('api-session/added', summary => added.push(summary))
+    const appended: unknown[] = []
+    const writeDataOf = (header: SessionHeader) => {
+      const writeData = {
+        header,
+        seq: 4,
+        inheritedEventCount: SessionLogOffset(0),
+        append: (events: unknown[]) => appended.push(...events),
+        flush: async () => {},
+        close: async () => {},
+        readonlyView: () => writeData,
+      }
+      return writeData
+    }
+    ctx.provide('sessionQuery', stubAs<Context['sessionQuery']>({
+      listSessions: async () => [
+        { header: hSelected, live: false, persisted: true, formatStatus: 'current' },
+        { header: hNoSelected, live: false, persisted: true, formatStatus: 'current' },
+      ],
+      observeSession: async id => stubAs<Awaited<ReturnType<Context['sessionQuery']['observeSession']>>>({
+        source: 'prepared',
+        header: id === hSelected.id ? hSelected : hNoSelected,
+        inheritedEventCount: SessionLogOffset(0),
+        data: stubAs<Awaited<ReturnType<Context['sessionQuery']['observeSession']>>['data']>({
+          readEvents: async () => (id === hSelected.id ? selectedEvents : headerOnlyEvents),
+        }),
+        cursor: SessionSeq(3),
+        [Symbol.dispose]() {},
+      }),
+    }))
+    ctx.provide('sessionProjections', stubAs<Context['sessionProjections']>({
+      getProjectionsFromCache: () => undefined,
+      getProjections: () => ({ asOfSeq: SessionSeq(4), meta: {}, values: { sessionListMetadata: { blank: false, lastPromptAt: 1100 } } }),
+      register: async () => ({ stateOf: () => ({}), readerFor: () => () => ({}), dispose: async () => {} }),
+    }))
+    ctx.provide('sessionData', stubAs<Context['sessionData']>({
+      open: (async (id: unknown, options?: { readonly mode?: string }) => {
+        if (options?.mode === 'write') return writeDataOf(id === hSelected.id ? hSelected : hNoSelected)
+        throw new Error('v4 validation failed')
+      }) as never,
+    }))
+    ctx.provide('sessionController', stubAs<Context['sessionController']>({
+      rename: async () => { throw new Error('BUG-943：冷对账不得 rename') },
+    }))
+    await ctx.plugin({ inject: [...inject], apply }).await()
+    await flushAsync()
+
+    const byId = new Map(added.map(summary => [String(summary.sessionId), summary]))
+    const selected = byId.get('s-bug943-selected')
+    assert.equal(selected?.projections?.values?.agentPreset, 'lead', 'selected lead 必须覆盖 header method-editor')
+    assert.equal(selected?.projections?.values?.title, '帮我研究工业自动化', '占位标题必须升级为派生研究标题')
+    assert.equal(appended.length, 1, '仅 selected 会话写一条 fallback session/title')
+    const written = appended[0] as { type?: string; data?: { title?: string; source?: { kind?: string } } }
+    assert.equal(written.type, 'session/title')
+    assert.equal(written.data?.title, '帮我研究工业自动化')
+    assert.equal(written.data?.source?.kind, 'fallback')
+
+    const headerOnly = byId.get('s-bug943-header')
+    assert.equal(headerOnly?.projections?.values?.agentPreset, 'method-editor', '负控：无 selected 时仍用 header')
+    assert.equal(headerOnly?.projections?.values?.title, '方法编辑', '负控：无 selected 的占位标题不升级')
+  } finally {
+    await ctx.fiber.dispose()
+  }
+})

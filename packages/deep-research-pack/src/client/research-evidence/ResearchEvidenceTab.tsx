@@ -48,16 +48,21 @@ export function ResearchEvidenceTab(props: ResearchEvidenceTabProps): ReactNode 
   const [reloadNonce, setReloadNonce] = useState(0)
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle')
   const [inserted, setInserted] = useState(false)
-  const feedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  // BUG-937：copy / insert 两类反馈各自一个 timer——共用一个 ref 时后点的会清掉先点的复位计时。
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const insertTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const inputActions = (props as { inputActions?: InputActions }).inputActions
   const currentDraft = useOptionalDraft(props)
 
   useEffect(() => () => {
-    if (feedbackTimerRef.current !== null) clearTimeout(feedbackTimerRef.current)
+    if (copyTimerRef.current !== null) clearTimeout(copyTimerRef.current)
+    if (insertTimerRef.current !== null) clearTimeout(insertTimerRef.current)
   }, [])
   useEffect(() => {
     setCopyState('idle')
     setInserted(false)
+    if (copyTimerRef.current !== null) { clearTimeout(copyTimerRef.current); copyTimerRef.current = null }
+    if (insertTimerRef.current !== null) { clearTimeout(insertTimerRef.current); insertTimerRef.current = null }
   }, [address])
 
   const reload = useCallback(() => {
@@ -151,8 +156,8 @@ export function ResearchEvidenceTab(props: ResearchEvidenceTabProps): ReactNode 
     void writeText(parsedAddr.relPath).then(
       () => {
         setCopyState('copied')
-        if (feedbackTimerRef.current !== null) clearTimeout(feedbackTimerRef.current)
-        feedbackTimerRef.current = setTimeout(() => { setCopyState('idle') }, 1600)
+        if (copyTimerRef.current !== null) clearTimeout(copyTimerRef.current)
+        copyTimerRef.current = setTimeout(() => { setCopyState('idle') }, 1600)
       },
       () => {
         setCopyState('failed')
@@ -164,8 +169,8 @@ export function ResearchEvidenceTab(props: ResearchEvidenceTabProps): ReactNode 
     // BUG-654 / BUG-716：仅停靠态全屏插入成功才退出全屏，DockKit 浮窗绝不误触底层停靠侧栏。
     if (isDockedFullscreenTabInfo(tab)) props.toggleFullscreen?.()
     setInserted(true)
-    if (feedbackTimerRef.current !== null) clearTimeout(feedbackTimerRef.current)
-    feedbackTimerRef.current = setTimeout(() => { setInserted(false) }, 1600)
+    if (insertTimerRef.current !== null) clearTimeout(insertTimerRef.current)
+    insertTimerRef.current = setTimeout(() => { setInserted(false) }, 1600)
   }
   const openLinkedEvidence = (rawPath: string): void => {
     const targetAddr = isEvidenceAddress(rawPath)

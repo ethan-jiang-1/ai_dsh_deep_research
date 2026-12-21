@@ -307,13 +307,32 @@ export function isCriticRole(input: {
   return input.preset === 'critic'
 }
 
-/** 取路径中**最末**一个 `drt_<slug>/` 段之后的相对路径；祖先目录里的 `drt_*` 不夺权。
- *  BUG-859：旧正则从左侧首个 `drt_` 贪婪匹配，工作区路径含 `drt_projects` 之类祖先后
- *  `inBundle[1]` 会变成 `drt_demo/review/...`，owner 守卫全失效。 */
-function bundleRelativeOf(candidate: string): string | null {
-  const parts = candidate.replaceAll('\\', '/').split('/')
+const DRT_SEGMENT_RE = /^drt_[\w.-]+$/i
+
+/** 取 `drt_<slug>/` 之后的 bundle 相对路径。
+ *  BUG-859：祖先目录里的 `drt_*` 不夺权；BUG-942：cwd 与目标共同前缀之后的**首个**
+ *  `drt_*` 才是 bundle root，bundle 内嵌套的 `drt_notes/` 不得重置 owner/critic 作用域。
+ *  cwd 位于 bundle 子目录（共同前缀之后没有 `drt_*`）时退回最末段，保持 BUG-776 行为。 */
+function bundleRelativeOf(candidate: string, cwd?: string): string | null {
+  const normalized = candidate.replaceAll('\\', '/')
+  if (typeof cwd === 'string' && cwd.trim() !== '') {
+    const cwdAbs = posix.normalize(
+      isAnyAbsolutePath(cwd.trim()) ? cwd.trim().replaceAll('\\', '/') : resolve(cwd).replaceAll('\\', '/'),
+    ).replace(/\/+$/, '')
+    const candidateAbs = posix.normalize(isAnyAbsolutePath(normalized) ? normalized : `${cwdAbs}/${normalized}`)
+    const cwdParts = cwdAbs.split('/')
+    const candidateParts = candidateAbs.split('/')
+    let common = 0
+    while (common < cwdParts.length && common < candidateParts.length && cwdParts[common] === candidateParts[common]) {
+      common += 1
+    }
+    for (let i = common; i < candidateParts.length - 1; i += 1) {
+      if (DRT_SEGMENT_RE.test(candidateParts[i] ?? '')) return candidateParts.slice(i + 1).join('/')
+    }
+  }
+  const parts = normalized.split('/')
   for (let i = parts.length - 2; i >= 0; i -= 1) {
-    if (/^drt_[\w.-]+$/i.test(parts[i] ?? '')) return parts.slice(i + 1).join('/')
+    if (DRT_SEGMENT_RE.test(parts[i] ?? '')) return parts.slice(i + 1).join('/')
   }
   return null
 }
@@ -356,7 +375,7 @@ export function isCriticRestrictedTarget(pathStr: string, cwd?: string): boolean
   if (norm === null || isRepoScaffoldPath(norm, cwd)) return false
   let matchedBundle = false
   for (const candidate of [...resolvedGuardCandidates(norm, cwd), ...rawGuardCandidates(pathStr, cwd)]) {
-    const rel = bundleRelativeOf(candidate)
+    const rel = bundleRelativeOf(candidate, cwd)
     if (rel !== null) {
       matchedBundle = true
       if (!CRITIC_ALLOWED_BUNDLE_REL_RE.test(rel)) return true
@@ -381,7 +400,7 @@ export function artifactOwnerRestriction(
   if (norm === null || isRepoScaffoldPath(norm, cwd)) return null
   const candidates = [...resolvedGuardCandidates(norm, cwd), ...rawGuardCandidates(pathStr, cwd)]
   for (const candidate of candidates) {
-    const rel = bundleRelativeOf(candidate)
+    const rel = bundleRelativeOf(candidate, cwd)
     if (rel === null) continue
     if (CRITIC_ALLOWED_BUNDLE_REL_RE.test(rel)) {
       if (!caller.isCritic) return { owner: 'critic', rel }
@@ -588,6 +607,7 @@ function validateSingleBundlePresent(input: {
   readonly bundleAbs: string
   readonly finalVersions: number[]
   readonly readerVersions: number[]
+  readonly firstPresent: string | null
   readonly io: GuardDiskIo
 }): string | null {
   if (!input.io.existsSync(input.bundleAbs)) {
@@ -608,6 +628,9 @@ function validateSingleBundlePresent(input: {
   if (!isQuick) {
     if (!input.readerVersions.includes(versionNumber)) {
       missing.push(`present 参数缺读者版 final/readable-v${versionNumber}.md（须置首位）`)
+    }
+    if (input.readerVersions.includes(versionNumber) && input.firstPresent !== `readable-v${versionNumber}.md`) {
+      missing.push(`present 参数须把读者版 final/readable-v${versionNumber}.md 置首位（读者版第一、审计源第二）`)
     }
     const readerCopyPath = join(input.bundleAbs, 'final', `readable-v${versionNumber}.md`)
     if (!input.io.existsSync(readerCopyPath)) {
@@ -709,7 +732,7 @@ export function validatePresentGuard(input: {
     return '[guard:present-prereq] 禁止直接 present 工作稿 final.md；请先完成 Critic 审查 PASS 与 HITL2 拍板，将终稿忠实复制为 final/vN.md 与 final/readable-vN.md 后一并 present（读者版第一）。'
   }
 
-  const byBundle = new Map<string, { finalVersions: number[]; readerVersions: number[] }>()
+  const byBundle = new Map<string, { finalVersions: number[]; readerVersions: number[]; firstPresent: string | null }>()
   for (const p of targets) {
     const resolved = resolveFinalWithinCwd(p, root)
     // 交付副本必须落在当前工作区内的 drt_<slug>/final 族；绝对外部/../symlink 逃逸一律拒收。
@@ -724,10 +747,11 @@ export function validatePresentGuard(input: {
     const key = bundleAbs
     let entry = byBundle.get(key)
     if (entry === undefined) {
-      entry = { finalVersions: [], readerVersions: [] }
+      entry = { finalVersions: [], readerVersions: [], firstPresent: null }
       byBundle.set(key, entry)
     }
     const base = basenameOf(p).toLowerCase()
+    if (entry.firstPresent === null) entry.firstPresent = base
     if (!/(?:^|\/)final\/[^/]+$/i.test(p)) continue
     const fv = finalVersionOf(base)
     if (fv !== null) entry.finalVersions.push(fv)
@@ -743,6 +767,7 @@ export function validatePresentGuard(input: {
       bundleAbs,
       finalVersions: entry.finalVersions,
       readerVersions: entry.readerVersions,
+      firstPresent: entry.firstPresent,
       io: input.io,
     })
     if (err !== null) return err

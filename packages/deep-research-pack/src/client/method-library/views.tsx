@@ -492,6 +492,7 @@ export function EditorView(props: {
           value={draft.name}
           placeholder={t('namePlaceholder')}
           readOnly={mode === 'edit'}
+          disabled={sending}
           aria-readonly={mode === 'edit'}
           onChange={(event) => { onNameChange(event.target.value) }}
         />
@@ -513,6 +514,7 @@ export function EditorView(props: {
               className={`${css.input}${activeField === item.key ? ` ${css.fieldActiveInput}` : ''}`}
               value={draft.meta?.[item.key] ?? ''}
               placeholder={t(META_PLACEHOLDER_KEYS[item.key])}
+              disabled={sending}
               onChange={(event) => { onMetaChange?.(item.key, event.target.value) }}
             />
           </label>
@@ -533,6 +535,7 @@ export function EditorView(props: {
             className={`${css.textarea}${activeField === section.key ? ` ${css.fieldActiveInput}` : ''}`}
             value={draft.sections[section.key] ?? ''}
             placeholder={t('bodyPlaceholder')}
+            disabled={sending}
             onChange={(event) => { onSectionChange(section.key, event.target.value) }}
           />
         </label>

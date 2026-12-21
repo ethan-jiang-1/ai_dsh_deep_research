@@ -7,7 +7,7 @@
  * subagent 子会话流不做跨调用持久化缓存，但同样受载体断连透明恢复保护；全员退订或 `dispose()` 时立刻 abort 上游。
  */
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import type { Follow } from './session-follow.ts'
+import { historyEventsAfter, type Follow } from './session-follow.ts'
 import type { FollowTarget, JournalFrame } from './status-types.ts'
 
 const DEFAULT_CARRIER_RETRY_DELAY_MS = 300
@@ -183,7 +183,7 @@ export function createSessionStreamStore(
               consecutiveCarrierRetries = 0
               if (frame.kind === 'history') {
                 entry.hasHistory = true
-                entry.events = [...frame.events]
+                entry.events = historyEventsAfter(entry.events, frame)
               } else {
                 entry.events.push(frame.event)
               }

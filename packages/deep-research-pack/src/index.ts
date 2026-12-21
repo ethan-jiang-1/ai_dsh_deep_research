@@ -52,6 +52,7 @@ import {
   readRawSessionFallback,
 } from './session-log-fallback.ts'
 import { runAnchorForCaller } from './lib/events/run-anchor.ts'
+import { asRecord } from './lib/shared/text-fold.ts'
 import { resolveAssemblyCaller } from './host/assembly-preset.ts'
 
 const PACK_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -416,6 +417,8 @@ function coldSnapshotFromEvents(
 ): ProjectionSnapshotLike {
   const folded = foldResearchRunEvents(events, header)
   let title: string | null = null
+  // BUG-943：header 是创建快照；当前 preset 以最后一条 agent-preset/selected 为准（vendor agentPreset 投影）。
+  let agentPreset: string | null = header.agentPreset ?? null
   let blank = true
   let lastPromptAt: number | null = null
   for (const event of events) {
@@ -423,6 +426,11 @@ function coldSnapshotFromEvents(
       title = event.data.title
     }
     if (event.type === 'turn/start') blank = false
+    const selectedEvent = asRecord(event)
+    if (selectedEvent?.type === 'agent-preset/selected') {
+      const selectedPreset: unknown = asRecord(selectedEvent.data)?.agentPreset
+      if (typeof selectedPreset === 'string' && selectedPreset !== '') agentPreset = selectedPreset
+    }
     // BUG-814：对齐官方 sessionListMetadataDefinition.apply（仅 source.kind === 'user' 推进 lastPromptAt）。
     if (event.type === 'user/message') {
       const msgSource: unknown = event.data.source
@@ -436,7 +444,7 @@ function coldSnapshotFromEvents(
     values: {
       [RESEARCH_RUN_PROJECTION_KEY]: folded,
       title,
-      agentPreset: header.agentPreset ?? null,
+      agentPreset,
       sessionListMetadata: { blank, lastPromptAt },
     },
   }
@@ -444,7 +452,7 @@ function coldSnapshotFromEvents(
 
 const VALID_PHASES: ReadonlySet<string> = new Set<ResearchRunPhase>(['idle', 'intake', 'running', 'hitl_pending', 'delivered'])
 const VALID_HITL_KINDS: ReadonlySet<string> = new Set<ResearchRunHitlKind>(['hitl1', 'hitl2', 'other'])
-const STATE_KEYS = new Set(['schemaVersion', 'writeSlug', 'readSlug', 'kickoffSeen', 'pendingAskCallId', 'hitlKind', 'deliveredPath', 'cwd', 'deliveredTurn', 'reopenedAt', 'isSeeded', 'pendingWrite', 'updatedAt'])
+const STATE_KEYS = new Set(['schemaVersion', 'writeSlug', 'readSlug', 'kickoffSeen', 'pendingAskCallId', 'hitlKind', 'deliveredPath', 'cwd', 'deliveredTurn', 'reopenedAt', 'isSeeded', 'inheritedEventCount', 'pendingWrite', 'updatedAt'])
 const PENDING_WRITE_KEYS = new Set(['callId', 'writeSlug', 'readSlug', 'kickoffSeen', 'deliveredPath', 'deliveredTurn', 'reopenedAt'])
 const VIEW_KEYS = new Set(['schemaVersion', 'slug', 'phase', 'hitlKind', 'deliveredPath', 'reopenedAt', 'isSeeded', 'updatedAt'])
 
@@ -512,6 +520,9 @@ function parseResearchRunState(raw: unknown): ResearchRunProjectionState {
     : (typeof rec.hitlKind === 'string' && VALID_HITL_KINDS.has(rec.hitlKind) ? (rec.hitlKind as ResearchRunHitlKind) : null)
   if (rec.hitlKind !== null && hitlKind === null) throw new Error('researchRunState.hitlKind: invalid enum')
   const isSeeded = expectOptionalBoolean(rec.isSeeded, 'isSeeded')
+  const inheritedEventCount = rec.inheritedEventCount === undefined
+    ? undefined
+    : expectTimestamp(rec.inheritedEventCount, 'inheritedEventCount')
   const pendingWrite = parsePendingWrite(rec.pendingWrite)
   return {
     schemaVersion: 1,
@@ -525,6 +536,7 @@ function parseResearchRunState(raw: unknown): ResearchRunProjectionState {
     deliveredTurn: expectNullableTurn(rec.deliveredTurn, 'deliveredTurn'),
     reopenedAt: expectNullableTurn(rec.reopenedAt, 'reopenedAt'),
     ...(isSeeded === undefined ? {} : { isSeeded }),
+    ...(inheritedEventCount === undefined ? {} : { inheritedEventCount }),
     ...(pendingWrite === undefined ? {} : { pendingWrite }),
     updatedAt: expectTimestamp(rec.updatedAt, 'updatedAt'),
   }
@@ -555,9 +567,9 @@ function parseResearchRunView(raw: unknown): ResearchRunProjection {
 
 const researchRunProjectionDefinition = {
   key: RESEARCH_RUN_PROJECTION_KEY,
-  stateVersion: 1,
+  stateVersion: 2,
   stateSchema: toResearchRunStateSchema(parseResearchRunState),
-  init: header => initialResearchRunState(header),
+  init: (header, inheritedEventCount) => initialResearchRunState(header, inheritedEventCount),
   apply: (state, event) => applyResearchRunEvent(state, event),
   wire: {
     viewSchema: toResearchRunViewSchema(parseResearchRunView),
@@ -585,6 +597,7 @@ function isSystemPromptContextService(value: unknown): value is SystemPromptCont
 
 interface AnchorSessionLike {
   readonly header?: { readonly createdAt?: unknown; readonly cwd?: unknown }
+  readonly inheritedEventCount?: unknown
   snapshotEvents(): readonly unknown[]
 }
 
@@ -668,7 +681,8 @@ export function apply(ctx: Context): void {
         text: (context: unknown) => {
           const session = anchorSessionOf(context)
           if (session === null) return ''
-          const view = foldResearchRunEvents(session.snapshotEvents(), session.header)
+          const inheritedEventCount = typeof session.inheritedEventCount === 'number' ? session.inheritedEventCount : 0
+          const view = foldResearchRunEvents(session.snapshotEvents(), session.header, inheritedEventCount)
           const caller = resolveAssemblyCaller(scoped, context)
           return runAnchorForCaller({ preset: caller.preset, researchPresets, view })
         },

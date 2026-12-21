@@ -147,7 +147,8 @@ function rerunDeclarationOf(questionText: string | null | undefined): RerunDecla
   let best: RerunDeclaration | null = null
   for (const match of withoutComments.matchAll(RERUN_DECLARATION_RE)) {
     const version = INT(match[1])
-    const kind = match[2] as RerunKind | undefined
+    // BUG-927：正则 /i 只放宽匹配，不改捕获值；枚举查表前必须归一为小写。
+    const kind = match[2]?.toLowerCase() as RerunKind | undefined
     const rest = match[3] ?? ''
     // 模板里的示例带尖括号占位符（如 `<YYYY-MM-DD>` / `<trigger>`）；数学比较如 `P99 < 100ms` 放行（BUG-620）。
     const date = /(\d{4}-\d{2}-\d{2})/.exec(rest)?.[1]
@@ -227,7 +228,10 @@ export function runVersionFaceOf(facts: RunVersionFacts, t: PackTranslate = tran
           ? 'drafting'
           : 'none'
 
-  const kindLabel = (kind: RerunKind): string => t(KIND_LABEL_KEYS[kind])
+  const kindLabel = (kind: RerunKind): string => {
+    const key = KIND_LABEL_KEYS[kind]
+    return key === undefined ? kind : t(key)
+  }
   const parts: string[] = []
   if (conflicted) parts.push(t('versionConflict', { header: String(header), recorded: String(recorded) }))
   else if (typeof facts.planText === 'string' && facts.planText !== '' && header === null && recorded === null) {

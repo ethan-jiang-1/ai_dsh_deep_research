@@ -93,13 +93,20 @@ export interface DefaultsStoreDeps {
   readonly execute: DefaultsExecute
 }
 
+/**
+ * `setPatch` 的入参（BUG-934）：直接 patch，或**排队后执行时**按最新快照派生 patch 的函数。
+ * 函数形式在排队任务真正执行时求值（读到前一次写完成后的最新快照）；返回 `null` = source 轴已无值
+ * （全自动）→ 等价 `unset(['source'])`。
+ */
+export type DefaultsPatchInput = DefaultsPatch | ((latest: DefaultsSnapshot) => DefaultsPatch | null)
+
 /** 对外接口。 */
 export interface DefaultsStore {
   subscribe(listener: () => void): () => void
   getSnapshot(sessionId: SessionId | undefined): DefaultsSnapshot
   refresh(sessionId: SessionId, options?: { readonly force?: boolean }): Promise<void>
   cachedSessionIds(): readonly SessionId[]
-  setPatch(sessionId: SessionId, patch: DefaultsPatch): Promise<void>
+  setPatch(sessionId: SessionId, patch: DefaultsPatchInput): Promise<void>
   unset(sessionId: SessionId, fields: readonly DefaultsAxis[]): Promise<void>
   clear(sessionId: SessionId): Promise<void>
   dispose(): void

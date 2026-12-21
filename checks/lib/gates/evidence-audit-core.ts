@@ -11,7 +11,8 @@ import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'n
 import { basename, isAbsolute, join, relative, resolve } from 'node:path'
 import { splitFrontmatter } from '../shared/frontmatter.ts'
 import { fieldOf, textOfStrict } from '../shared/unknown-readers.ts'
-import { linesOf } from '../../../packages/deep-research-pack/src/lib/shared/text-fold.ts'
+import { stripBom } from '../../../packages/deep-research-pack/src/lib/shared/text-fold.ts'
+import { maskMarkdownLines } from '../../../packages/deep-research-pack/src/lib/shared/markdown-mask.ts'
 import { isEvidenceCardName } from '../../../packages/deep-research-pack/src/lib/run/artifact-content.ts'
 import { provenanceOf, sha256OfFile } from './provenance.ts'
 import { lensScanOf } from './protocol-core.ts'
@@ -362,7 +363,8 @@ export function auditBundle(
       // 且 `>` 被复用为卡片自己的注——指针/标签，那些不是摘录主张）。
       const secLines = []
       let inQuoteSec = false
-      for (const line of linesOf(body)) {
+      // BUG-941：围栏里的 `## 其他` 不是节界——先掩码再扫原文摘录节。
+      for (const line of maskMarkdownLines(stripBom(body))) {
         if (/^##\s/.test(line)) { inQuoteSec = /^##\s*原文摘录/.test(line); continue }
         if (inQuoteSec) secLines.push(line)
       }

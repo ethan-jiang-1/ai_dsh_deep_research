@@ -6,6 +6,7 @@
  */
 import { existsSync, readdirSync, realpathSync } from 'node:fs'
 import { basename, dirname, isAbsolute, join, resolve, sep } from 'node:path'
+import { maskMarkdownLines } from '../../../packages/deep-research-pack/src/lib/shared/markdown-mask.ts'
 
 const HOME_PATH = /(?:^|[\s"'(（:：=`<[|,>]|file:\/\/\/?)(?:\/Users\/|\/home\/|[A-Za-z]:\\{1,2}Users\\{1,2})/
 const EVIDENCE_FILE_RE = /(?:^|\/)evidence\/[^/]+\.md$/
@@ -32,9 +33,13 @@ export interface HomePathHit extends HomePathFinding {
 export function stripEvidenceVerbatimQuotes(filePath: unknown, text: unknown): string {
   const raw = textOf(text)
   if (!EVIDENCE_FILE_RE.test(textOf(filePath).replace(/\\/g, '/'))) return raw
+  // BUG-941：围栏里的 `## 其他` 不是节界——按掩码后的行判节，但仍返回原文行。
+  const lines = raw.split(/\r\n?|\n/)
+  const masked = maskMarkdownLines(raw)
   let inQuoteSec = false
-  return raw.split('\n').map((line) => {
-    if (/^##\s/.test(line)) { inQuoteSec = /^##\s*原文摘录/.test(line); return line }
+  return lines.map((line, index) => {
+    const visible = masked[index] ?? ''
+    if (/^##\s/.test(visible)) { inQuoteSec = /^##\s*原文摘录/.test(visible); return line }
     return inQuoteSec && /^\s*>/.test(line) ? '' : line
   }).join('\n')
 }

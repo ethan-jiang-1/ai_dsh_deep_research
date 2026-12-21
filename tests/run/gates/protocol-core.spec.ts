@@ -1297,3 +1297,27 @@ test('BUG-892 Markdown 结构判据先 mask：围栏里的标题/决策行不算
   assert.equal(fencedDec.some(isHitl2DecisionMention), false, '围栏里的 HITL2 行不是拍板记录')
   assert.equal(decisionsLines('# Q\n\n## Decisions\n\n- 2026-12-21 HITL2 定稿\n').some(isHitl2DecisionMention), true, '正控：真实 HITL2 行')
 })
+
+// 负例留证 2026-12-21：BUG-911——围栏示例 `## Wave 执行` + `research-wave` 让 hasWave 派生
+// workers.wave=research-wave，checkStrategy 的 workflow-without-wave 判据因此放行。红配方：
+// hasWave 改回未掩码 planText → 本例不再有 strategy-workflow-without-wave。
+test('BUG-911：声明 workflow 但 Wave 只在围栏示例里 → strategy-workflow-without-wave red', () => {
+  const protocol = baseProtocol()
+  const base = { protocol, questionText: questionOf(protocol), topicsText: topicsOf(6), auditText: '', hasSnapshot: false }
+  const withLine = (line: string) => planOf(6).replace('> protocol: v1', `> protocol: v1\n> - 策略: ${line}`)
+  const fencedWave = '\n\n```md\n## Wave 执行\n\nW2：lens-fanout ×2；executor = research-wave。\n```'
+  const findings = evaluateBundle({
+    ...base,
+    planText: withLine('通道=workflow；worker=research-wave；预算=12/8') + fencedWave,
+  })
+  assert.ok(has(findings, 'strategy-workflow-without-wave'),
+    `围栏里的 Wave 示例不构成拓扑，声明 workflow 必须红：${JSON.stringify(findings)}`)
+
+  // 负控：真实 ## Wave 执行 节仍绿（不得把真 Wave 也判红）
+  const realWave = '\n\n## Wave 执行\n\nW2：lens-fanout ×2；executor = research-wave。'
+  const real = evaluateBundle({
+    ...base,
+    planText: withLine('通道=workflow；worker=research-wave；预算=12/8') + realWave,
+  })
+  assert.deepEqual(noRed(real), [], '负控：真实 Wave 拓扑 + research-wave 仍绿')
+})

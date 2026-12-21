@@ -1933,3 +1933,48 @@ test('BUG-879：Windows 反斜杠 tilde 展开到 HOME 并命中 method-library 
     '盘符下 .. 必须保留 C:/ 根',
   )
 })
+
+// 负例留证 2026-12-21：BUG-942——bundleRelativeOf 取最后一个 drt_* 段，嵌套 drt_notes 目录把 owner/critic 作用域重置。
+// 红配方：bundleRelativeOf 改回从右往左取最后 drt_* → 下列 nested owner 断言红。
+test('BUG-942 guards：嵌套 drt_* 目录不得重置 owner/critic 作用域，祖先 drt_* 正例不回退', () => {
+  const ws = makeWorkspace()
+  const worker = { isCritic: false, isTopLevelLead: false }
+  assert.deepEqual(
+    artifactOwnerRestriction('drt_demo/final/drt_notes/v1.md', ws, worker),
+    { owner: 'lead', rel: 'final/drt_notes/v1.md' },
+    'final/** 内嵌套 drt_* 仍归 lead',
+  )
+  assert.equal(isCriticRestrictedTarget('drt_demo/evidence/drt_notes/review.md', ws), true, 'evidence/** 内嵌套 drt_* 仍受限')
+  assert.deepEqual(artifactOwnerRestriction('drt_demo/final/v1.md', ws, worker), { owner: 'lead', rel: 'final/v1.md' }, 'control')
+  assert.equal(isCriticRestrictedTarget('drt_demo/evidence/e1.md', ws), true, 'control')
+
+  const root = '/Users/alice/drt_projects'
+  const readiness = '/Users/alice/drt_projects/drt_demo/review/readiness.json'
+  assert.equal(isCriticRestrictedTarget(readiness), false, 'BUG-859 祖先 drt_* 正例不回退')
+  assert.deepEqual(
+    artifactOwnerRestriction(readiness, root, { isCritic: false, isTopLevelLead: true }),
+    { owner: 'critic', rel: 'review/readiness.json' },
+  )
+})
+
+// 负例留证 2026-12-21：BUG-944——validateSingleBundlePresent 只查 reader 版本集合成员，audit-first 的 files 也能过，
+// 但 guard 文案与 reader-final SKILL 都承诺「读者版第一、审计源第二」。红配方：去掉 firstPresent 顺序判据 → 本例红。
+test('BUG-944：present 前置要求读者版排在该 bundle 首位（audit-first 拒绝，reader-first 放行）', async () => {
+  const cwd = makeWorkspace()
+  const { ctx, makeAgent, runTool } = await createRuntimeHarness(cwd)
+  try {
+    const lead = makeAgent('a-944-lead', { preset: 'lead' })
+    seedValidBundle(cwd, 'drt_order')
+    const auditFirst = await runTool('present', {
+      files: [{ path: 'drt_order/final/v1.md' }, { path: 'drt_order/final/readable-v1.md' }],
+    }, lead)
+    assert.equal(auditFirst.isError, true, 'audit-first 必须被拒')
+    assert.match(auditFirst.error?.message ?? '', /首位|读者版/)
+    const readerFirst = await runTool('present', {
+      files: [{ path: 'drt_order/final/readable-v1.md' }, { path: 'drt_order/final/v1.md' }],
+    }, lead)
+    assert.equal(readerFirst.isError, false, `reader-first 仍须放行：${String(readerFirst.error?.message)}`)
+  } finally {
+    await ctx.fiber.dispose()
+  }
+})

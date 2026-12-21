@@ -169,6 +169,8 @@ export const enFold = {
   graphNoteTruncatedBody: 'Only the first 800 lines were read; the graph may be incomplete. Fix by splitting the plan or raising the read policy (the run-context plan limit).',
   graphNoteBindFailedTitle: 'Could not read the binding state',
   graphNoteBindFailedBody: 'The journal stream disconnected ({error}) — “cannot read” does not mean “this session has no run”; retrying automatically, and this will fill in once the connection recovers.',
+  graphNoteFollowLostTitle: 'The graph stream disconnected — showing the last loaded plan',
+  graphNoteFollowLostBody: 'The journal stream disconnected ({error}) — the plan and tasks below are from the last successful read and may be stale; click Retry to reconnect.',
   graphNoteUnboundTitle: 'This session is not bound to a run yet',
   graphNoteUnboundBody: 'The journal has no trusted `drt_<slug>/` write yet (kickoff/preflight reads of an old bundle do not count). Team tasks still show; the DAG appears here after the Lead writes plan.md.',
   graphNoteOnlyChildrenTitle: 'The plan has only child nodes; the top-level graph is empty',

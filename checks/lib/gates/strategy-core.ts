@@ -3,6 +3,7 @@
 // 边界：不读会话/驾驶舱，不调用模型，不判断策略好坏；解析失败退化为空值，不 throw。
 
 import { planIndex, isActivePlanNode } from '../../../packages/deep-research-pack/src/lib/plan/plan-index.ts'
+import { maskMarkdownLines } from '../../../packages/deep-research-pack/src/lib/shared/markdown-mask.ts'
 import { headerBlockOf, lensScanOf, waveCountOf } from './protocol-core.ts'
 
 const unique = (values: string[]): string[] => [...new Set(values.filter(value => value !== ''))]
@@ -44,7 +45,9 @@ export function strategyOf(input: StrategyInput | null | undefined) {
   if (protocol === null || typeof protocol !== 'object') return null
   const index = planIndex(planText)
   const active = index.nodes.filter(isActivePlanNode)
-  const hasWave = /^##\s*Wave 执行/m.test(planText) && /research-wave|wave-executor|lens-fanout/i.test(planText)
+  // BUG-911：结构判据只认真实正文——围栏示例里的 `## Wave 执行` / `research-wave` 不算。
+  const maskedPlan = maskMarkdownLines(planText).join('\n')
+  const hasWave = /^##\s*Wave 执行/m.test(maskedPlan) && /research-wave|wave-executor|lens-fanout/i.test(maskedPlan)
   const lensScan = lensScanOf(topicsText)
   const roles = unique(active
     .map(node => (node.ownerRole ?? '').trim().toLowerCase())
@@ -61,7 +64,7 @@ export function strategyOf(input: StrategyInput | null | undefined) {
       lenses: lensScan.ids,
     },
     orchestration: {
-      channel: channelOf(planText, hasWave),
+      channel: channelOf(maskedPlan, hasWave),
       workers: { oneShot: 'research-worker', wave: hasWave ? 'research-wave' : null },
       roles,
       topology: {

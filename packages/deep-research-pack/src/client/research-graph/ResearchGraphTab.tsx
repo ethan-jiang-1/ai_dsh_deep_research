@@ -85,7 +85,7 @@ export function ResearchGraphTab(props: ResearchGraphTabProps): ReactNode {
   const {
     boundSlug, plan, planText, planState, planVersion, snapshots, latestSnapshot, graphView, setGraphView, retry,
     snapshotPlan, snapshotState, showSnapshotPlan, setShowSnapshotPlan, planLoadedAt, followError,
-    snapshotsState,
+    retryFollow, snapshotsState,
   } = useGraphFeed(props, leadSessionId)
   const prevScopeRef = useRef<{ readonly lead: string; readonly slug: string | null }>({ lead: leadSessionId, slug: boundSlug })
   useEffect(() => {
@@ -396,8 +396,14 @@ export function ResearchGraphTab(props: ResearchGraphTabProps): ReactNode {
             <div>
               <div className={styles.bannerTitle}>{stateNote.title}</div>
               <div className={styles.mutedLine}>{stateNote.body}</div>
-              {planState === 'error' && (
-                <button type="button" onClick={retry} className={styles.retryBtn}>{props.t('graphRetryRead')}</button>
+              {(planState === 'error' || followError !== null) && (
+                <button
+                  type="button"
+                  onClick={() => { if (planState === 'error') retry(); if (followError !== null) retryFollow() }}
+                  className={styles.retryBtn}
+                >
+                  {props.t('graphRetryRead')}
+                </button>
               )}
             </div>
           )}

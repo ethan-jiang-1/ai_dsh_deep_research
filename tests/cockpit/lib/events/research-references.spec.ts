@@ -237,3 +237,21 @@ test('BUG-628 defaultsCommandLineForOption：传入现值时保留同组 output/
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+// 负例留证 2026-12-21：BUG-928——research-references 的 `.md` 后缀大小写敏感，Evidence.MD 被发现/可读但 @ 引用解析不出。
+// 红配方：去掉 `.md` 的 i/字符类 → parse 返回 null 红。
+test('BUG-928 research-references：大写 .MD 证据卡引用可解析并命中 findNextResearchRef', () => {
+  const mention = formatEvidenceMention('demo', 'Evidence.MD')
+  assert.equal(mention, '@drt_demo/evidence/Evidence.MD')
+  const parsed = parseResearchRefToken(mention)
+  assert.ok(parsed !== null && parsed.kind === 'evidence')
+  assert.equal(parsed.cardName, 'Evidence.MD')
+  assert.equal(parsed.relPath, 'evidence/Evidence.MD')
+  const hit = findNextResearchRef(`看 ${mention} 这张卡`, 0)
+  assert.ok(hit !== undefined)
+  assert.equal(hit.target.kind, 'evidence')
+  assert.equal(hit.target.cardName, 'Evidence.MD')
+  assert.equal(parseResearchRefToken('@drt_demo/evidence/evidence.md')?.kind, 'evidence', '小写负控')
+  assert.equal(parseResearchRefToken('@drt_demo/evidence/notes.txt'), null, '非证据卡文件名仍拒')
+  assert.equal(parseResearchRefToken('@drt_demo/evidence/_failed.MD'), null)
+})

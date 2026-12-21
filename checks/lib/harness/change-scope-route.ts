@@ -101,6 +101,34 @@ const REPO_TOOL_GATES = [
   'docs-reference-fresh',
 ]
 
+/**
+ * checks/*.json owner 配置 → 消费它的门禁与契约测试（BUG-924）。
+ * 这些文件既不是 .md（不走 hasDoc）也不是 .ts（不走 hasTests）——只靠 hasChecksOrTools 的
+ * 通用门禁集会漏掉真正读它的那一道（doc-budgets / md-links 曾被漏）。新增 checks/*.json
+ * 必须在这里登记 owner 边；完整性由 tests/checks/harness/change-scope-route.test.ts 枚举
+ * 盘上配置对账。
+ */
+export const CHECK_CONFIG_OWNER_EDGES: ReadonlyArray<{
+  readonly path: string
+  readonly gates: readonly string[]
+  readonly tests: readonly string[]
+}> = [
+  { path: 'checks/archived-note-pointers.json', gates: ['archived-note-pointer'], tests: ['tests/checks/harness/verify-gates.test'] },
+  { path: 'checks/doc-budgets.json', gates: ['doc-budgets'], tests: ['tests/checks/harness/verify-gates.test'] },
+  { path: 'checks/no-unknown-casts-baseline.json', gates: ['pack-lint'], tests: ['tests/checks/repo/no-unknown-casts.test'] },
+  { path: 'checks/root-layout.json', gates: ['root-layout'], tests: ['tests/checks/repo/root-layout.test'] },
+  {
+    path: 'checks/test-path-redirects.json',
+    gates: ['md-links', 'doc-paths'],
+    tests: [
+      'tests/checks/repo/redirect-ledger.test',
+      'tests/checks/repo/note-paths.test',
+      'tests/checks/harness/verify-gates.test',
+    ],
+  },
+  { path: 'checks/type-escape-baseline.json', gates: [], tests: ['tests/checks/repo/semantic-guardrails.test'] },
+]
+
 /** 重型全仓 checkJs 守卫（checks/lib|verify + tools/channel 全图），留给全量 pnpm test 与 Push CI。 */
 export const HEAVY_TYPECHECKER_TESTS = new Set([
   'tests/checks/repo/scripts-typecheck.test.ts',
@@ -293,6 +321,11 @@ export function routePreCommitScope(
       if (f.startsWith('checks/lib/shared/')) hasSharedLib = true
       if (f.startsWith('checks/lib/test-infra/')) hasTestInfraLib = true
       if (f.startsWith('checks/verify/') || f === 'tools/env.sh' || f.startsWith('tools/hooks/')) hasIsolationEnv = true
+    }
+    for (const edge of CHECK_CONFIG_OWNER_EDGES) {
+      if (f !== edge.path) continue
+      for (const g of edge.gates) gates.add(g)
+      for (const stem of edge.tests) tests.add(pickTest(stem, existing))
     }
     if (f.startsWith('.github/workflows/') || f.startsWith('.github/actions/')) {
       hasCiWorkflow = true

@@ -17,7 +17,7 @@ import {
 } from './profile-read.ts'
 import { installedLegacyTeamVersion, LEGACY_TEAM_LAYER } from './team-layer.ts'
 import {
-  evaluateDumpConfig, evaluateSettingsJson, expectedPackRowsOf, missingInstalledFiles,
+  doctorWorkspaceVerdict, evaluateDumpConfig, evaluateSettingsJson, expectedPackRowsOf, missingInstalledFiles,
 } from './doctor-core.ts'
 
 function resolvePackRoot(): string {
@@ -185,13 +185,22 @@ export function runDoctorCli(argv: readonly string[] = process.argv.slice(2)): v
       warn('deep-research 设置文件', `${settingsPath} 不可读/坏 JSON：${error instanceof Error ? error.message : String(error)}`)
     }
   }
-  const workspace = workspaceArg ?? process.env.DEEP_RESEARCH_WORKSPACE ?? settingsWorkspace
-  if (workspace === null || workspace === '') {
+  const ws = doctorWorkspaceVerdict({
+    workspaceArg,
+    envWorkspace: process.env.DEEP_RESEARCH_WORKSPACE,
+    settingsWorkspace,
+    osHome: homedir(),
+    dshHome: home,
+    packRoot,
+  })
+  const workspace = ws.workspace
+  if (workspace === null) {
     warn('工作区', '未设置（首屏 onboarding 会询问；脚本/CI 用 DEEP_RESEARCH_WORKSPACE）')
+  } else if (ws.problem !== null) {
+    // BUG-918/920：doctor 与真实 startup 同判（workspaceProblem + env trim），不再只 existsSync。
+    record(false, '工作区', ws.problem)
   } else {
-    const path = resolve(resolvePathInput(workspace, homedir()))
-    if (!existsSync(path)) warn('工作区', `${path} 不存在`)
-    else record(true, '工作区', path)
+    record(true, '工作区', ws.path ?? workspace)
   }
 
   // 4) 凭据（安装验收可跳过）

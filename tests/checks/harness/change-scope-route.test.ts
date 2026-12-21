@@ -1,11 +1,12 @@
 // change-scope-route.test.ts — 验证 pre-commit 改动面路由器覆盖安全不变量、gates 台账一致性与分域窄跑。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
   ALWAYS_VERIFY_GATES,
+  CHECK_CONFIG_OWNER_EDGES,
   HEAVY_TYPECHECKER_TESTS,
   routePreCommitScope,
 } from '../../../checks/lib/harness/change-scope-route.ts'
@@ -315,5 +316,33 @@ test('change-scope-route: 改非 TS 脚本/停血清单路由 language-disciplin
     const p = planOf([target])
     assert.ok(p.verifyGates.includes('backlog-liveness'), `${target} 必须路由 backlog-liveness`)
     assert.ok(p.testPatterns.includes('tests/checks/repo/backlog-archive-ledger.test.ts'), `${target} 必须带冷账本单测`)
+  }
+})
+
+// 负例留证 2026-12-21：BUG-924——修前暂存 checks/doc-budgets.json 只走 hasChecksOrTools 的通用门禁集
+// （不含 doc-budgets）→ 路由 verifyGates 缺 doc-budgets；checks/test-path-redirects.json 同漏 md-links。
+// 修后两者由 checks/*.json owner 边入列，盘上每个配置都必须有 owner 登记。
+test('BUG-924 checks/*.json owner 配置改动必须路由到消费它的门禁（doc-budgets / md-links）', () => {
+  const budget = planOf(['checks/doc-budgets.json'])
+  assert.ok(budget.verifyGates.includes('doc-budgets'), '改 checks/doc-budgets.json 必须路由 doc-budgets 门禁')
+  const redirects = planOf(['checks/test-path-redirects.json'])
+  assert.ok(redirects.verifyGates.includes('md-links'), '改 checks/test-path-redirects.json 必须路由 md-links')
+  assert.ok(redirects.testPatterns.includes('tests/checks/repo/redirect-ledger.test.ts'), '改重定向账本必须带 redirect-ledger 直测')
+
+  // owner 边穷举：盘上每个 checks/*.json 都必须登记 owner 门禁/直测（新增配置不登记 = 红）。
+  const onDisk = readdirSync(join(ROOT, 'checks')).filter(f => f.endsWith('.json')).map(f => `checks/${f}`).sort()
+  assert.deepEqual(
+    CHECK_CONFIG_OWNER_EDGES.map(edge => edge.path).sort(),
+    onDisk,
+    'checks/*.json 与 owner 边表不一致——新增/删除 owner 配置必须同步登记',
+  )
+  for (const edge of CHECK_CONFIG_OWNER_EDGES) {
+    const plan = planOf([edge.path])
+    for (const gate of edge.gates) {
+      assert.ok(plan.verifyGates.includes(gate), `${edge.path} 改动必须路由 ${gate}`)
+    }
+    for (const stem of edge.tests) {
+      assert.ok(plan.testPatterns.includes(`${stem}.ts`), `${edge.path} 改动必须带契约测试 ${stem}.ts`)
+    }
   }
 })

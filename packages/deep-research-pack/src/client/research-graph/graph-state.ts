@@ -80,7 +80,8 @@ export function reduceGraphFeed(state: GraphFeedState, action: GraphFeedAction):
     case 'follow-start':
       return { ...state, boundSlug: null, followError: null }
     case 'bind-slug':
-      return { ...state, boundSlug: action.slug }
+      // BUG-936：成功绑定（slug 非空）重置重试预算——失败重试耗尽后重新绑定成功，后续流错误仍可重试。
+      return { ...state, boundSlug: action.slug, ...(action.slug === null ? {} : { followAttempt: 0 }) }
     case 'follow-error':
       return { ...state, followError: action.message }
     case 'follow-retry':

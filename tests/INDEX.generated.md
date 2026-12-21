@@ -99,6 +99,7 @@
 | repo | `checks/lib/repo/client-domain-graph` | `tests/checks/repo/client-domain-graph.test.ts` |
 | repo | `checks/lib/repo/client-vocab` | `tests/checks/repo/client-vocab.test.ts` |
 | repo | `checks/lib/repo/content-budget` | `tests/pack/contract/content-disclosure.spec.ts` |
+| repo | `checks/lib/repo/dist-manual-body` | `tests/checks/repo/dist-manual-freshness.test.ts` |
 | repo | `checks/lib/repo/doc-counts` | `tests/checks/repo/doc-counts.test.ts` |
 | repo | `checks/lib/repo/doc-prose-paths` | `tests/checks/repo/doc-prose-paths.test.ts` |
 | repo | `checks/lib/repo/doc-surface` | `tests/checks/shared/doc-surface-shapes.test.ts` |
@@ -211,7 +212,7 @@
 | run | `run/artifact-read` | `tests/cockpit/client/final-evidence.spec.ts`<br>`tests/cockpit/client/research-final/final-studio-sub.spec.ts`<br>`tests/cockpit/client/research-final/html-views.spec.ts`<br>`tests/cockpit/client/v61-final-html.spec.ts`<br>`tests/cockpit/lib/run/artifact-read.spec.ts`<br>`tests/cockpit/lib/run/claims-verdicts.spec.ts`<br>`tests/run/gates/prevention-parsegap-parity.spec.ts` |
 | run | `run/binding-trust` | `tests/run/gates/binding-trust.spec.ts` |
 | run | `run/brief-fold` | `tests/cockpit/lib/run/brief-fold.spec.ts`<br>`tests/cockpit/lib/run/run-property.spec.ts`<br>`tests/cockpit/shared/i18n.spec.ts` |
-| run | `run/brief-schema` | `tests/cockpit/client/research-final/brief-view.spec.ts`<br>`tests/cockpit/client/research-final/final-studio-sub.spec.ts`<br>`tests/cockpit/lib/run/artifact-read.spec.ts`<br>`tests/cockpit/lib/run/brief-deck.spec.ts`<br>`tests/cockpit/shared/research-bugs-657-679.spec.ts` |
+| run | `run/brief-schema` | `tests/cockpit/client/research-final/brief-view.spec.ts`<br>`tests/cockpit/client/research-final/final-studio-sub.spec.ts`<br>`tests/cockpit/lib/run/artifact-read.spec.ts`<br>`tests/cockpit/lib/run/brief-deck.spec.ts`<br>`tests/cockpit/shared/research-bugs-657-679.spec.ts`<br>`tests/pack/contract/research-brief-contract.spec.ts` |
 | run | `run/bundle-bind` | `tests/run/gates/bundle-bind.spec.ts` |
 | run | `run/citation-linkify` | `tests/cockpit/lib/run/citation-linkify.spec.ts` |
 | run | `run/claims-verdicts` | `tests/cockpit/client/research-final/final-loading-state-machine.spec.ts`<br>`tests/cockpit/client/research-final/final-studio-sub.spec.ts`<br>`tests/cockpit/lib/run/artifact-read.spec.ts`<br>`tests/cockpit/lib/run/claims-verdicts.spec.ts`<br>`tests/cockpit/lib/run/evidence-preview.spec.ts`<br>`tests/cockpit/lib/run/showcase-fixture.spec.ts`<br>`tests/run/gates/bundle-scale-cross-check.spec.ts` |

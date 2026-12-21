@@ -122,6 +122,7 @@
 | 模块 | 被谁消费 | 说明 |
 |---|---|---|
 | lib/repo/content-budget.ts | b-pack、content-disclosure.spec、e-workspace | 常驻面预算唯一正本：T0 两级（下放 10,000 / 硬顶 12,288）+ 全量角色 persona 与常驻合计的 char/byte/token |
+| lib/repo/dist-manual-body.ts | dist-manual-freshness.test、e-workspace | dist-manual-version 正文新鲜度纯判据：源手册（null=缺席）与 `_dist/安装手册.md` 的锚点/正文比较（BUG-922/923 fail-loud） |
 | lib/shared/roles.ts | content-disclosure.spec、cross-surface-matrices.spec、run-anchor.spec、defaults-effect.spec、discipline-probe、fetch-fallback-orchestration.spec、guards-effect.spec、l4-lite.e2e、method-library-tool.e2e、migrate-replay-fixtures、plan-gate、preset.e2e、presets.spec、release.entry、replay-fixtures.spec、replay-pins.spec、replay-project.spec、replay-scene.spec、role-consumer-matrix.spec、snapshot-replay.entry、strategy-core.spec、subagent-team-orchestration.spec、team-preflight.e2e、verdict-audit.spec | 角色清单访问器（presetRoles = 盘上全部；researchRoles = 研究面；事实源 = 盘上 presets/） |
 | lib/shared/sandbox-capability.ts | sandbox-capability.spec、start-channel | 嵌套沙箱探测判据（darwin 上 sandbox-exec 失败/EPERM = 脚本层不可用；其它平台 null） |
 | lib/shared/boot-port.ts | client-load.entry、cockpit-locale.entry、demo-showcase、exploratory-overlay、port-reclaim.spec、snapshot-replay.entry | 自动端口的有界重选（BUG-338）：纯逻辑，pick/boot 注入；显式端口不重选 |
@@ -203,7 +204,7 @@
 | lib/channel/start-lock.ts | start-channel、start-lock.test | 启动互斥：原子 mkdir + 每次取得的独有 owner 文件；release 仅删除本代文件并 rmdir，无在线 stale 接管；两个入口由 start-channel 统一持有 |
 | lib/channel/profile-guard.ts | run-driver、profile-guard.test | run-driver 的非默认 profile 守卫：默认 profile 放行，其余 fail-loud（显式 `--allow-stale-profile` 才继续） |
 | lib/channel/profile-rebuild-decision.ts | profile-rebuild-decision.test | profile 损坏重建放行纯决策（无痕迹=重装；有痕迹未放行=拒；`DSH_RUN_REBUILD=1`=备份→重建→恢复）与 `tools/channel/boot-run-body.sh` 契约检查 |
-| lib/gates/findings-core.ts | evidence-audit-core、node-gate-run-gates、protocol-core、review-contract、findings-contract.spec、template-contract.spec、topics-contract.spec、topics-parsing.spec、skill-parser-contract.spec、text-encoding-equivalence.spec | findings gap 四态 / lenses / lens_gaps 差集 / scope_role 闭集 |
+| lib/gates/findings-core.ts | evidence-audit-core、node-gate-run-gates、protocol-core、review-contract、verdict-audit-core、findings-contract.spec、template-contract.spec、topics-contract.spec、topics-parsing.spec、skill-parser-contract.spec、text-encoding-equivalence.spec | findings gap 四态 / lenses / lens_gaps 差集 / scope_role 闭集 |
 | lib/gates/review-contract.ts | node-gate-delivery-gate、review-contract.spec | review 覆盖表（topic × lens）+ CRITICAL 与 readiness 交叉 |
 | lib/gates/plan-gate.ts | node-gate-contracts.spec、node-gate-core、plan-gate.spec、skill-parser-contract.spec、template-contract.spec、text-encoding-equivalence.spec | plan 图硬结构（环/悬空/重号/自依赖）+ owner/kind/lifecycle/剩余工作/版本快照 |
 | lib/harness/role-picker.ts | client-load.entry、role-picker.test | 角色选择器纯判据：四研究角色连续相邻 + Method Editor（D37）；逐角色 C 归场景级 |

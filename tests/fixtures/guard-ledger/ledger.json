@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "scope": "失败类普查 D-1（24）+ D-2（17）+ 探索批 A–F（BUG-160..208，49）+ 批 G（BUG-209..218）全量闭集；oracleType 与 asset-ledger 同源双向对账；反向：守卫标题声称的 BUG-nnn（≥191）必须入账；另收新批守卫 BUG-491（静默区播报门禁，provisional——卡未归档）；2026-12-05 批 BUG-640..656（17 张，含 655 的分屏去重）",
+  "scope": "失败类普查 D-1（24）+ D-2（17）+ 探索批 A–F（BUG-160..208，49）+ 批 G（BUG-209..218）全量闭集；oracleType 与 asset-ledger 同源双向对账；反向：守卫标题声称的 BUG-nnn（≥191）必须入账；另收新批守卫 BUG-491（静默区播报门禁，provisional——卡未归档）；2026-12-05 批 BUG-640..656（17 张，含 655 的分屏去重）；2026-12-21 classics 第三轮批 BUG-910–944（35 张，guard-ledger 全量入账）",
   "bugs": [
     {
       "id": "BUG-001",
@@ -5869,6 +5869,288 @@
       "oracleType": "structured",
       "status": "closed",
       "redRecipe": "去掉 helper 接入/退回 clean end 静默结束 → BUG-909 红"
+    },
+    {
+      "id": "BUG-910",
+      "mechanism": "verdict-audit topicIds 走 parseTopicsReport（maskMarkdownLines）；围栏 ## T9 不再冒充真实 topic",
+      "guard": "tests/run/gates/verdict-audit.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "退回裸正则 /^##\\s*(T\\d+)/gm → BUG-910 红"
+    },
+    {
+      "id": "BUG-911",
+      "mechanism": "strategyOf hasWave/channelOf 在 maskMarkdownLines(planText) 上匹配；headerBlockOf 同步掩码",
+      "guard": "tests/run/gates/strategy-core.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "去掉 mask 退回裸 planText → BUG-911 红"
+    },
+    {
+      "id": "BUG-912",
+      "mechanism": "auditCriticalCount 用 maskMarkdownLines(stripBom(text)) 解析结构化审计报告",
+      "guard": "tests/run/gates/node-gate-delivery.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "退回原始 split 行 → BUG-912 红"
+    },
+    {
+      "id": "BUG-913",
+      "mechanism": "ResearchStatusTitle 接入 followWithCleanEndRetry（clean end 有界重订）",
+      "guard": "tests/cockpit/client/research-status/status-feed-behavior.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "退回裸 follow 循环 → BUG-913 红"
+    },
+    {
+      "id": "BUG-914",
+      "mechanism": "planGate factsOf 含 deps/question/output/ownerRole/taskId/depth/parent（完整解码节点）",
+      "guard": "tests/run/gates/plan-gate.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "从 factsOf 删 deps 或其余字段 → BUG-914 红"
+    },
+    {
+      "id": "BUG-915",
+      "mechanism": "foldEvidenceMatrix 的 supports 去重（parseInlineArray + Set），cell 计数守恒",
+      "guard": "tests/cockpit/lib/run/evidence-matrix.spec.ts",
+      "oracleType": "self-referential",
+      "status": "provisional",
+      "redRecipe": "去掉 supports 去重 → BUG-915 红",
+      "trigger": "evidence-matrix / method-of-question 的纯函数守卫为同模块内联样例自证；以真实 bundle 盘面（evidence/*.md、question.md）的集成回归为外部 oracle 时转为 closed。"
+    },
+    {
+      "id": "BUG-916",
+      "mechanism": "review-contract coverage 统计跳过 isGapCardText（与 evidence-matrix 同判）",
+      "guard": "tests/run/gates/review-contract.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "删掉 isGapCardText(raw) 跳过分支 → BUG-916 红"
+    },
+    {
+      "id": "BUG-917",
+      "mechanism": "parseBriefDocument 对非法枚举/类型返回显式错误（不再静默默认）",
+      "guard": "tests/pack/contract/research-brief-contract.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "把 parseStance/parseBlindspotStatus/verifiedCount 退回宽松默认 → BUG-917 红"
+    },
+    {
+      "id": "BUG-918",
+      "mechanism": "doctor 工作区复用 startup workspaceProblem（HOME/DSH_HOME/packRoot/非目录 fail-loud）",
+      "guard": "tests/pack/scripts/doctor-cli.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "doctor 退回 existsSync 检查 → BUG-918 红"
+    },
+    {
+      "id": "BUG-919",
+      "mechanism": "validateProfileName 与 vendor resolveProfileDir 同判（仅拒空/分隔符/./../node_modules）",
+      "guard": "tests/pack/scripts/doctor-cli.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "退回 ASCII alnum 正则 → BUG-919 红"
+    },
+    {
+      "id": "BUG-920",
+      "mechanism": "doctor env 候选 trim 后空值回落 settings（与 startup 同判）",
+      "guard": "tests/pack/scripts/doctor-cli.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "去掉 env trim 退回 ?? 链 → BUG-920 红"
+    },
+    {
+      "id": "BUG-921",
+      "mechanism": "satisfiesVersion 支持比较符后空白与 +build 元数据",
+      "guard": "tests/pack/scripts/version-range.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "去掉 comparator 合并或 build 正则 → BUG-921 红"
+    },
+    {
+      "id": "BUG-922",
+      "mechanism": "distManualBodyProblem：正文锚点缺席 fail-loud（不再 indexOf -1 slice(-1)）",
+      "guard": "tests/checks/repo/dist-manual-freshness.test.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "恢复裸 slice(indexOf(marker)) 无 -1 守卫 → BUG-922 红"
+    },
+    {
+      "id": "BUG-923",
+      "mechanism": "distManualBodyProblem：sourceText null（源手册缺席）fail-loud",
+      "guard": "tests/checks/repo/dist-manual-freshness.test.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "source 缺席时跳过正文比较 → BUG-923 红"
+    },
+    {
+      "id": "BUG-924",
+      "mechanism": "CHECK_CONFIG_OWNER_EDGES：checks/*.json owner → gate/test 路由（doc-budgets/md-links）",
+      "guard": "tests/checks/harness/change-scope-route.test.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "删掉 doc-budgets owner edge → BUG-924 红"
+    },
+    {
+      "id": "BUG-925",
+      "mechanism": "historyEventsAfter：hasMore 尾部快照按 seq 合并保留旧事件；createFollow 透传 hasMore/cursor；全消费者接入",
+      "guard": "tests/cockpit/client/research-status/status-feed-behavior.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "退回整组替换 events 或去掉 hasMore 透传 → BUG-925 红"
+    },
+    {
+      "id": "BUG-926",
+      "mechanism": "research-projection data 用 asRecord 归一（null→undefined）+ isResultForCall guard null",
+      "guard": "tests/cockpit/lib/events/research-projection.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "退回 typeof object 接受 null 或删 guard → BUG-926 红"
+    },
+    {
+      "id": "BUG-927",
+      "mechanism": "run-version rerun kind 小写归一 + kindLabel 未知键兜底",
+      "guard": "tests/cockpit/lib/run/run-version.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "去掉 toLowerCase 或 kindLabel 兜底 → BUG-927 红"
+    },
+    {
+      "id": "BUG-928",
+      "mechanism": "research-references .MD 大小写不敏感证据引用",
+      "guard": "tests/cockpit/lib/events/research-references.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "退回 \\.md 小写正则 → BUG-928 红"
+    },
+    {
+      "id": "BUG-929",
+      "mechanism": "seeded fork 投影：init(header, inheritedEventCount) + apply 跳 seq<inheritedEventCount；run-anchor 同源",
+      "guard": "tests/pack/contract/host-projection-plugin.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "去掉 inheritedEventCount 跳过 → BUG-929 红"
+    },
+    {
+      "id": "BUG-930",
+      "mechanism": "方法库保存预检 await 后复核 draft 上下文；已丢弃不派发保存指令",
+      "guard": "tests/cockpit/client/method-library/method-library-queue.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "删掉 draftDiscarded 复核 → BUG-930 红"
+    },
+    {
+      "id": "BUG-931",
+      "mechanism": "pending 期间 EditorView 输入 disabled；verified 结算比对发起时草稿快照，不吞新编辑",
+      "guard": "tests/cockpit/client/method-library/method-library-queue.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "去掉 disabled 或退回无条件 setDraft(null) → BUG-931 红"
+    },
+    {
+      "id": "BUG-932",
+      "mechanism": "parseMethodSection 用 maskMarkdownLines 后找节",
+      "guard": "tests/cockpit/lib/method-library/method-of-question.spec.ts",
+      "oracleType": "self-referential",
+      "status": "provisional",
+      "redRecipe": "退回原始 split 行 → BUG-932 红",
+      "trigger": "evidence-matrix / method-of-question 的纯函数守卫为同模块内联样例自证；以真实 bundle 盘面（evidence/*.md、question.md）的集成回归为外部 oracle 时转为 closed。"
+    },
+    {
+      "id": "BUG-933",
+      "mechanism": "setDefaultMethodEntry 以 well-formed+畸形同名合计 >1 拒默认",
+      "guard": "tests/cockpit/lib/method-library/method-library-write.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "退回只数 well-formed 同名 → BUG-933 红"
+    },
+    {
+      "id": "BUG-934",
+      "mechanism": "DefaultsPanel source 轴 patch 改函数式（排队执行时读最新快照）；store setPatch 支持 DefaultsPatchInput",
+      "guard": "tests/cockpit/client/defaults/defaults-panel-confirm.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "退回闭包 families 算 patch → BUG-934 红"
+    },
+    {
+      "id": "BUG-935",
+      "mechanism": "ResearchFinalTab 只在非全屏且 bodyEl 已连接时消费 readingScrollRef（返回恢复滚动）",
+      "guard": "tests/cockpit/client/final-studio-r2.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "去掉 isFullscreen/isConnected 守卫 → BUG-935 红"
+    },
+    {
+      "id": "BUG-936",
+      "mechanism": "graphStateNote 已绑定也显示 followError 横幅 + retryFollow；bind-slug 成功重置 followAttempt",
+      "guard": "tests/cockpit/client/research-graph/state-note.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "去掉 bound+followError 分支或 followAttempt 重置 → BUG-936 红"
+    },
+    {
+      "id": "BUG-937",
+      "mechanism": "ResearchEvidenceTab copy/insert 各自独立 feedback timer + address 变化清 timer",
+      "guard": "tests/cockpit/client/final-evidence.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "合并回一个 feedbackTimerRef → BUG-937 红"
+    },
+    {
+      "id": "BUG-938",
+      "mechanism": "inbox 收件台不再用锚点专用 isInternalMethodSession；有 researchRun 的 migrated coach 保留",
+      "guard": "tests/cockpit/client/v60-inbox-contracts.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "退回 isInternalMethodSession(methodProbe) 提前 return null → BUG-938 红"
+    },
+    {
+      "id": "BUG-939",
+      "mechanism": "countWorkspaceRuns 只计 type directory/other 且 DRT_DIR_RE 合法 slug",
+      "guard": "tests/cockpit/lib/workspace/start-card.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "退回 name.startsWith(drt_) → BUG-939 红"
+    },
+    {
+      "id": "BUG-940",
+      "mechanism": "selectRecentRuns 排 seeded/rewind + 按 (cwd,slug) 去重留非继承",
+      "guard": "tests/cockpit/client/start-card.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "去掉 isSeeded/rewind 过滤或去重键 → BUG-940 红"
+    },
+    {
+      "id": "BUG-941",
+      "mechanism": "evidence-audit quote 节扫描用 maskMarkdownLines；path-hygiene quote strip 同步掩码",
+      "guard": "tests/run/gates/evidence-audit.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "退回未掩码 linesOf(body) → BUG-941 红"
+    },
+    {
+      "id": "BUG-942",
+      "mechanism": "bundleRelativeOf(candidate,cwd) 取 cwd 共同前缀后首个 drt_*；嵌套 drt_* 不重置 owner/critic",
+      "guard": "tests/pack/guards/guards-effect.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "退回最末 drt_* 段 → BUG-942 红"
+    },
+    {
+      "id": "BUG-943",
+      "mechanism": "coldSnapshotFromEvents 折叠 agent-preset/selected（last wins）",
+      "guard": "tests/pack/contract/host-session-titles.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "退回只用 header.agentPreset → BUG-943 红"
+    },
+    {
+      "id": "BUG-944",
+      "mechanism": "present guard 检查 readable-vN 置首位；firstPresent 按 bundle 记录",
+      "guard": "tests/pack/guards/guards-effect.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "删掉 firstPresent 顺序检查 → BUG-944 红"
     }
   ]
 }

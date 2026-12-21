@@ -244,7 +244,14 @@ export function createDefaultsStore(deps: DefaultsStoreDeps): DefaultsStore {
           patchState(sessionId, { outcome: { kind: 'error', code: 'io', detail: 'defaults still loading' } })
           return
         }
-        const sanitized = sanitizePatch(patch)
+        // BUG-934：函数形式在**执行时**（前一次写完成后的最新快照）求值，不再拿渲染闭包的陈旧 families 算 patch。
+        const resolved = typeof patch === 'function' ? patch(stateOf(sessionId)) : patch
+        if (resolved === null) {
+          const revision = stateOf(sessionId).revision
+          await runWrite(sessionId, `/research-defaults unset source revision=${revision}`)
+          return
+        }
+        const sanitized = sanitizePatch(resolved)
         if (sanitized.problems.length > 0) {
           patchState(sessionId, {
             outcome: {
