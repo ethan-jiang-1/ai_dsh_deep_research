@@ -48,9 +48,10 @@ interface ParsedCli {
 function parseArgs(argv: readonly string[]): ParsedCli {
   const args = [...argv]
   let command: 'serve' | 'doctor' | 'help' = 'serve'
-  if (args[0] === 'serve' || args[0] === 'doctor' || args[0] === 'help' || args[0] === '--help' || args[0] === '-h') {
-    const first = args.shift()!
-    command = first === '--help' || first === '-h' ? 'help' : first as 'serve' | 'doctor' | 'help'
+  const first = args[0]
+  if (first === 'serve' || first === 'doctor' || first === 'help' || first === '--help' || first === '-h') {
+    args.shift()
+    command = first === '--help' || first === '-h' ? 'help' : first
   }
   const flags: Record<string, string | boolean> = {}
   for (let i = 0; i < args.length; i += 1) {
@@ -214,7 +215,7 @@ async function runCli(argv: readonly string[]): Promise<void> {
   const shutdownStdio = async () => {
     if (shuttingDown) return
     shuttingDown = true
-    await server.close().catch(() => {})
+    await server.close().catch(() => { /* @silent-catch: stdio 退出清理阶段关闭失败不阻塞 service.dispose() */ })
     await service.dispose()
     process.exit(0)
   }

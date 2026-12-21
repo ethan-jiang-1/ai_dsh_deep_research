@@ -1,6 +1,6 @@
 // watch-method-mutations.ts — 监听在屏会话的 live 方法库写工具完成事件并触发 defaultsStore 强制刷新（BUG-781）。
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import type { Follow } from '../contract/session-follow.ts'
+import { followWithCleanEndRetry, type Follow } from '../contract/session-follow.ts'
 import { METHOD_LIBRARY_TOOL_KEYS } from '../contract/keys.ts'
 
 export interface MethodLibraryMutationWatchDeps {
@@ -91,29 +91,27 @@ export function watchMethodLibraryMutations({
 }: MethodLibraryMutationWatchDeps): () => void {
   let followed: SessionId | undefined
   let lastSessionId: SessionId | undefined
-  let cleanEndStreak = 0
+  let exhaustedSessionId: SessionId | undefined
   let controller: AbortController | undefined
-  let resubscribeTimer: ReturnType<typeof setTimeout> | undefined
+  let wakePendingRetry: (() => void) | undefined
   let disposed = false
   const scanBySession = new Map<SessionId, MutationScanState>()
-  const clearResubscribe = (): void => {
-    if (resubscribeTimer !== undefined) {
-      clearTimeout(resubscribeTimer)
-      resubscribeTimer = undefined
-    }
-  }
   const stop = (): void => {
-    clearResubscribe()
+    wakePendingRetry = undefined
     controller?.abort()
     controller = undefined
     followed = undefined
   }
   const watch = (sessionId: SessionId): void => {
-    if (followed === sessionId) return
+    if (followed === sessionId) {
+      // BUG-795：若当前流刚 clean end 正处在退避窗口，显式 mounted sync 立即唤醒重订。
+      wakePendingRetry?.()
+      return
+    }
     if (lastSessionId !== sessionId) {
       lastSessionId = sessionId
-      cleanEndStreak = 0
-    } else if (cleanEndStreak > maxCleanEndResubscribes) {
+      exhaustedSessionId = undefined
+    } else if (exhaustedSessionId === sessionId) {
       // BUG-888：clean-end 重订额度耗尽后停止，不得被同会话的 mount 通知再次唤醒成空转。
       return
     }
@@ -131,7 +129,20 @@ export function watchMethodLibraryMutations({
     void (async () => {
       let cleanEnded = false
       try {
-        for await (const frame of follow(sessionId, next.signal)) {
+        // BUG-823 / BUG-888：clean-end 退避重订统一委托 session-follow 的 followWithCleanEndRetry，
+        // 耗尽后走 onExhausted: 'stop' 静默锁存，切换会话才重新武装。
+        const stream = followWithCleanEndRetry(follow, sessionId, next.signal, {
+          maxRetries: maxCleanEndResubscribes,
+          retryDelayMs: resubscribeDelayMs,
+          onExhausted: 'stop',
+          wakeRetry: (onWake) => {
+            wakePendingRetry = onWake
+            return () => {
+              if (wakePendingRetry === onWake) wakePendingRetry = undefined
+            }
+          },
+        })
+        for await (const frame of stream) {
           if (next.signal.aborted) return
           if (frame.kind === 'history') {
             for (const event of frame.events) {
@@ -152,21 +163,7 @@ export function watchMethodLibraryMutations({
         if (controller === next) {
           controller = undefined
           followed = undefined
-          // BUG-823：clean end 后同会话仍在屏时安排去抖重订，防止外部写库窗口静默丢失。
-          // BUG-888：重订有指数退避 + 硬上限，避免对流立即 clean-end 时每 150ms 无限重订。
-          if (cleanEnded && !disposed) {
-            if (cleanEndStreak < maxCleanEndResubscribes) {
-              cleanEndStreak += 1
-              const delayMs = resubscribeDelayMs * 2 ** (cleanEndStreak - 1)
-              clearResubscribe()
-              resubscribeTimer = setTimeout(() => {
-                resubscribeTimer = undefined
-                if (!disposed && mounted.getSnapshot() === sessionId) sync()
-              }, delayMs)
-            } else {
-              cleanEndStreak = maxCleanEndResubscribes + 1
-            }
-          }
+          if (cleanEnded && !disposed) exhaustedSessionId = sessionId
         }
       }
     })()
@@ -175,7 +172,7 @@ export function watchMethodLibraryMutations({
     const sessionId = mounted.getSnapshot()
     if (sessionId === undefined || isObserverOnly?.(sessionId) === true) {
       lastSessionId = undefined
-      cleanEndStreak = 0
+      exhaustedSessionId = undefined
       stop()
     } else watch(sessionId)
   }

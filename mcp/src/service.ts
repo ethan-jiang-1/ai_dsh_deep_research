@@ -136,7 +136,7 @@ export class ResearchService {
       const file = join(this.jobsRoot, entry.name, 'job.json')
       if (!existsSync(file)) continue
       try {
-        const parsed = JSON.parse(readFileSync(file, 'utf8')) as JobRecord
+        const parsed = JSON.parse(readFileSync(file, 'utf8').replace(/^\uFEFF/, '')) as JobRecord
         if (typeof parsed.jobId !== 'string' || !JOB_ID_RE.test(parsed.jobId)) continue
         // 进程重启后，上次遗留的 queued/running 进程已不存在，显式标记为 failed（不假装还在跑）
         const normalized: JobRecord = parsed.status === 'running' || parsed.status === 'queued'
@@ -153,7 +153,7 @@ export class ResearchService {
         }
         if (normalized !== parsed) atomicWriteJson(file, normalized)
       } catch {
-        // Ignore corrupted foreign directory
+        /* @silent-catch: 外部无关或损坏的 job 目录忽略，避免单目录异常阻断服务启动 */
       }
     }
   }
@@ -254,7 +254,8 @@ export class ResearchService {
     }
 
     if (input.action === 'reply_question') {
-      const hasSelected = Array.isArray(input.selected) && input.selected.some(s => s.trim() !== '')
+      const rawSelected: readonly unknown[] | null = Array.isArray(input.selected) ? input.selected : null
+      const hasSelected = rawSelected !== null && rawSelected.some(s => typeof s === 'string' && s.trim() !== '')
       const hasCustom = typeof input.custom === 'string' && input.custom.trim() !== ''
       if (!hasSelected && !hasCustom) {
         throw new ResearchServiceError(
@@ -322,12 +323,12 @@ export class ResearchService {
       const job = this.assertValidJobId(jobId)
       if (job.status !== 'queued' && job.status !== 'running') {
         const inflight = this.inflightTasks.get(jobId)
-        if (inflight !== undefined) await inflight.catch(() => {})
+        if (inflight !== undefined) await inflight.catch(() => { /* @silent-catch: 终态已落盘，等待收尾 promise 结束不二次抛错 */ })
         return this.assertValidJobId(jobId)
       }
       const inflight = this.inflightTasks.get(jobId)
       if (inflight !== undefined) {
-        await Promise.race([inflight.catch(() => {}), new Promise(res => setTimeout(res, 50))])
+        await Promise.race([inflight.catch(() => { /* @silent-catch: 轮询状态由 job.json 裁决，不在竞速里吞掉最终错误码 */ }), new Promise(res => setTimeout(res, 50))])
       } else {
         await new Promise(res => setTimeout(res, 20))
       }
@@ -350,7 +351,7 @@ export class ResearchService {
     }
     const inflight = this.inflightTasks.get(job.jobId)
     if (inflight !== undefined) {
-      await inflight.catch(() => {})
+      await inflight.catch(() => { /* @silent-catch: abort 流程只等待在飞任务清理完成，错误态由 job 记录权威表达 */ })
     }
     const latest = this.jobs.get(job.jobId) ?? job
     if (latest.status === 'aborted') return latest

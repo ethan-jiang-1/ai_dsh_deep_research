@@ -5,6 +5,7 @@
  * 同名条目整段覆盖。四字段必须都有内容（「（待定）」占位符由 parser 归一为空，不在此放行）。
  */
 import { DEFAULT_MARK, SECTION_LABELS, foldLibrary, methodNameIssue, parseMethodHeading, renderLibraryEntry, renderMethodHeading, stripFormatChars, type LibraryEntry } from './library-fold.ts'
+import { maskMarkdown } from '../shared/markdown-mask.ts'
 
 /** upsert 结果：动作 + 名称 + 写入后的全文。 */
 interface UpsertMethodEntryResult {
@@ -21,10 +22,12 @@ const normalizeLibraryText = (raw: string): string => raw.replace(/^\uFEFF/, '')
  * 删除/覆盖时把目标尾部字段嫁接到存活条目上。
  */
 function nextMethodHeadingOffset(text: string, from: number): number {
-  let offset = from
-  for (const line of text.slice(from).split('\n')) {
-    if (parseMethodHeading(line) !== null) return offset
-    offset += line.length + 1
+  const rawLines = text.split('\n')
+  const maskedLines = maskMarkdown(text)
+  let offset = 0
+  for (let i = 0; i < rawLines.length; i += 1) {
+    if (offset >= from && parseMethodHeading(maskedLines[i] ?? '') !== null) return offset
+    offset += (rawLines[i]?.length ?? 0) + 1
   }
   return -1
 }
@@ -124,9 +127,11 @@ function stripDefaultMarkerFromHeading(line: string): string {
 /** Clear all default markers; zero-default libraries are valid. */
 export function clearDefaultMethodEntry(rawText: string): { readonly changed: boolean; readonly text: string } {
   const text = normalizeLibraryText(rawText)
+  const rawLines = text.split('\n')
+  const maskedLines = maskMarkdown(text)
   let changed = false
-  const next = text.split('\n').map((line) => {
-    const parsed = parseMethodHeading(line)
+  const next = rawLines.map((line, i) => {
+    const parsed = parseMethodHeading(maskedLines[i] ?? '')
     if (parsed === null || !parsed.isDefault) return line
     changed = true
     return parsed.wellFormed ? renderMethodHeading({ ...parsed, isDefault: false }) : stripDefaultMarkerFromHeading(line)
@@ -137,7 +142,7 @@ export function clearDefaultMethodEntry(rawText: string): { readonly changed: bo
 
 function defaultCount(text: string): number {
   let count = 0
-  for (const line of text.split('\n')) {
+  for (const line of maskMarkdown(text)) {
     const parsed = parseMethodHeading(line)
     if (parsed !== null && parsed.isDefault) count += 1
   }
@@ -145,9 +150,11 @@ function defaultCount(text: string): number {
 }
 
 function setDefaultText(text: string, name: string): string {
+  const rawLines = text.split('\n')
+  const maskedLines = maskMarkdown(text)
   let targetCount = 0
-  const lines = text.split('\n').map((line) => {
-    const parsed = parseMethodHeading(line)
+  const lines = rawLines.map((line, i) => {
+    const parsed = parseMethodHeading(maskedLines[i] ?? '')
     if (parsed === null) return line
     if (!parsed.wellFormed) {
       return parsed.isDefault ? stripDefaultMarkerFromHeading(line) : line
@@ -169,10 +176,13 @@ function headingLinesWhere(
   text: string,
   predicate: (parsed: NonNullable<ReturnType<typeof parseMethodHeading>>) => boolean,
 ): readonly { readonly line: string; readonly offset: number }[] {
+  const rawLines = text.split('\n')
+  const maskedLines = maskMarkdown(text)
   const matches: { line: string; offset: number }[] = []
   let offset = 0
-  for (const line of text.split('\n')) {
-    const parsed = parseMethodHeading(line)
+  for (let i = 0; i < rawLines.length; i += 1) {
+    const line = rawLines[i] ?? ''
+    const parsed = parseMethodHeading(maskedLines[i] ?? '')
     if (parsed !== null && predicate(parsed)) matches.push({ line, offset })
     offset += line.length + 1
   }

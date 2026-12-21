@@ -12,6 +12,7 @@
  */
 
 import { extractApplyPatchPaths } from './patch-targets.ts'
+import { asRecord } from '../shared/text-fold.ts'
 
 /** 真实 DSH 写文件 wire 工具名闭集（DSH 上游 wire 契约；供 bundle-bind / research-projection / research-turn / node-gate 共用）。 */
 export const WRITE_TOOLS: ReadonlySet<string> = new Set(['write', 'edit', 'apply_patch', 'multiedit'])
@@ -210,4 +211,71 @@ export function contentTextParts(content: unknown): readonly string[] {
     }
   }
   return parts
+}
+
+/**
+ * vendor `agentPreset` Session projection 的唯一 shared 折叠正本：
+ * `init: initialHeader?.agentPreset ?? first session event header.agentPreset`，随后每条
+ * `agent-preset/selected` 覆盖（last selected wins）。空字符串与非字符串忽略。
+ * 正本语义对齐 DSH agentPreset Session projection 协议（BUG-876/890/891/943）。
+ * @param events - 会话事件流（可含或不含首行 `session` 事件）。
+ * @param initialHeader - 可选已知会话头；缺省时从 `events` 中首个 `type === 'session'` 读取。
+ * @returns 当前 durable preset id；缺席时返回 `null`。
+ */
+export function durableAgentPresetOf(
+  events: readonly unknown[],
+  initialHeader?: { readonly agentPreset?: unknown } | null,
+): string | null {
+  let preset: string | null = null
+  let headerSeen = false
+  if (initialHeader !== undefined && initialHeader !== null) {
+    headerSeen = true
+    preset = typeof initialHeader.agentPreset === 'string' && initialHeader.agentPreset !== ''
+      ? initialHeader.agentPreset
+      : null
+  }
+  for (const event of events) {
+    const rec = asRecord(event)
+    if (rec === null) continue
+    if (rec['type'] === 'session' && !headerSeen) {
+      headerSeen = true
+      const rawPreset = rec['agentPreset']
+      preset = typeof rawPreset === 'string' && rawPreset !== '' ? rawPreset : null
+      continue
+    }
+    if (rec['type'] !== 'agent-preset/selected') continue
+    const data = asRecord(rec['data'])
+    if (data === null) continue
+    const next = data['agentPreset']
+    if (typeof next === 'string' && next !== '') preset = next
+  }
+  return preset
+}
+
+/**
+ * 裁剪 seeded fork / rewind 会话的继承前缀，仅保留本会话自有事件（唯一 shared 正本，BUG-852/903/929/940）。
+ * 边界 = `session/end-seed` 且 `data.inherited === true`；若会话被标为 seeded/rewind 却缺该标记，
+ * fail-closed 返回空数组 `[]`，防止把继承的历史事件误判为本会话产出。
+ * @param events - 原始会话事件流。
+ * @param initialHeader - 可选已知会话头；缺省时从 `events[0]` 的 `session` 事件判定。
+ * @returns 属于本会话自身生命周期的事件切片。
+ */
+export function ownSessionEventsOf(
+  events: readonly unknown[],
+  initialHeader?: { readonly isSeeded?: unknown; readonly origin?: unknown } | null,
+): readonly unknown[] {
+  const firstRec = asRecord(events[0])
+  const header = initialHeader !== undefined && initialHeader !== null
+    ? initialHeader
+    : (firstRec !== null && firstRec['type'] === 'session' ? firstRec : null)
+  if (header === null || (header['isSeeded'] !== true && header['origin'] !== 'rewind')) return events
+  for (let i = 0; i < events.length; i += 1) {
+    const rec = asRecord(events[i])
+    if (rec === null || rec['type'] !== 'session/end-seed') continue
+    const data = asRecord(rec['data'])
+    if (data !== null && data['inherited'] === true) {
+      return events.slice(i + 1)
+    }
+  }
+  return []
 }

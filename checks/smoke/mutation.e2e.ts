@@ -4,7 +4,7 @@
 // 对 checks/lib/test-infra/mutation-core.ts#CURATED_MUTANTS 逐个用 Vite `enforce: 'pre'` 内存替换插件
 // 注入（绝不改动盘上 src/），运行该变异体负责的测试；要求 100% 击杀、0 存活、0 未注入。
 // 退出码：0 = 全部击杀；1 = 有存活/未注入/目录校验失败；2 = 前置缺席（git/vitest 不可用）。
-// 用法：node checks/smoke/mutation.e2e.ts
+// 用法：node checks/smoke/mutation.e2e.ts [--file <path-or-substr>]... [--id <mutant-id>]...
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
@@ -95,6 +95,61 @@ if (CURATED_MUTANTS.length === 0) {
   process.exit(1)
 }
 
+function selectMutants(argv: readonly string[]) {
+  const fileFilters: string[] = []
+  const idFilters = new Set<string>()
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i]
+    if (arg === undefined) continue
+    if (arg === '--file') {
+      const value = argv[i + 1]
+      if (value === undefined || value === '') {
+        console.error('mutation.e2e: --file 缺少值')
+        process.exit(2)
+      }
+      fileFilters.push(value)
+      i += 1
+    } else if (arg.startsWith('--file=')) {
+      const value = arg.slice('--file='.length)
+      if (value === '') {
+        console.error('mutation.e2e: --file 缺少值')
+        process.exit(2)
+      }
+      fileFilters.push(value)
+    } else if (arg === '--id') {
+      const value = argv[i + 1]
+      if (value === undefined || value === '') {
+        console.error('mutation.e2e: --id 缺少值')
+        process.exit(2)
+      }
+      idFilters.add(value)
+      i += 1
+    } else if (arg.startsWith('--id=')) {
+      const value = arg.slice('--id='.length)
+      if (value === '') {
+        console.error('mutation.e2e: --id 缺少值')
+        process.exit(2)
+      }
+      idFilters.add(value)
+    } else {
+      console.error(`mutation.e2e: 未知参数 ${arg}（支持 --file <substr> / --id <id>）`)
+      process.exit(2)
+    }
+  }
+  const hasFilter = fileFilters.length > 0 || idFilters.size > 0
+  if (!hasFilter) return CURATED_MUTANTS
+  const selected = CURATED_MUTANTS.filter(mutant => (
+    idFilters.has(mutant.id) || fileFilters.some(pattern => mutant.file.includes(pattern))
+  ))
+  if (selected.length === 0) {
+    console.error(`mutation.e2e: 过滤条件未命中任何变异体（file=[${fileFilters.join(', ')}], id=[${[...idFilters].join(', ')}]）`)
+    process.exit(1)
+  }
+  return selected
+}
+
+const SELECTED_MUTANTS = selectMutants(process.argv.slice(2))
+
 mkdirSync(join(ROOT, 'runtime', 'smoke-workspace'), { recursive: true })
 const workDir = mkdtempSync(join(ROOT, 'runtime', 'smoke-workspace', 'mutation-e2e-'))
 const configPath = join(workDir, 'vitest.config.ts')
@@ -104,7 +159,7 @@ const survived: string[] = []
 const unapplied: string[] = []
 let killed = 0
 try {
-  for (const mutant of CURATED_MUTANTS) {
+  for (const mutant of SELECTED_MUTANTS) {
     const marker = join(workDir, `${mutant.id}.marker`)
     if (existsSync(marker)) rmSync(marker)
     const t0 = Date.now()
@@ -143,7 +198,7 @@ try {
 
 const elapsed = ((Date.now() - startedAt) / 1000).toFixed(1)
 if (survived.length > 0 || unapplied.length > 0) {
-  console.error(`mutation.e2e: 红 — killed=${killed}/${CURATED_MUTANTS.length}, survived=${survived.length} [${survived.join(', ')}], unapplied=${unapplied.length} [${unapplied.join(', ')}] (${elapsed}s)`)
+  console.error(`mutation.e2e: 红 — killed=${killed}/${SELECTED_MUTANTS.length}, survived=${survived.length} [${survived.join(', ')}], unapplied=${unapplied.length} [${unapplied.join(', ')}] (${elapsed}s)`)
   process.exit(1)
 }
-console.log(`mutation.e2e: PASS — ${killed}/${CURATED_MUTANTS.length} mutants killed, 0 survived, 0 unapplied (${elapsed}s)`)
+console.log(`mutation.e2e: PASS — ${killed}/${SELECTED_MUTANTS.length} mutants killed, 0 survived, 0 unapplied (${elapsed}s)`)

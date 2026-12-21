@@ -61,13 +61,15 @@ export function harvestWorkspaceReport(
         const files = readdirSync(finalDir).sort()
         const readableVersions = files.filter(f => /^readable-v\d+\.md$/i.test(f))
         const finalVersions = files.filter(f => /^v\d+\.md$/i.test(f))
-        if (readableVersions.length > 0) {
-          readablePath = join(finalDir, readableVersions.at(-1)!)
+        const lastReadable = readableVersions.at(-1)
+        const lastFinal = finalVersions.at(-1)
+        if (lastReadable !== undefined) {
+          readablePath = join(finalDir, lastReadable)
         } else if (existsSync(join(finalDir, 'readable.md'))) {
           readablePath = join(finalDir, 'readable.md')
         }
-        if (finalVersions.length > 0) {
-          finalPath = join(finalDir, finalVersions.at(-1)!)
+        if (lastFinal !== undefined) {
+          finalPath = join(finalDir, lastFinal)
         }
       }
       if (finalPath === null && existsSync(join(bundleDir, 'final.md'))) {
@@ -102,15 +104,16 @@ function normalizeQuestionItems(raw: unknown): QuestionItem[] {
   if (!Array.isArray(raw)) return []
   const items: QuestionItem[] = []
   for (let i = 0; i < raw.length; i += 1) {
-    const entry = raw[i]
+    const entry: unknown = raw[i]
     if (typeof entry !== 'object' || entry === null) continue
     const rec = entry as Record<string, unknown>
     const id = typeof rec.id === 'string' && rec.id.trim() !== '' ? rec.id : `q_${i + 1}`
     const question = typeof rec.question === 'string' ? rec.question : ''
     const header = typeof rec.header === 'string' ? rec.header : undefined
     const multiSelect = typeof rec.multiSelect === 'boolean' ? rec.multiSelect : undefined
-    const options = Array.isArray(rec.options)
-      ? rec.options
+    const rawOptions: readonly unknown[] | null = Array.isArray(rec.options) ? rec.options : null
+    const options = rawOptions !== null
+      ? rawOptions
           .filter((o): o is Record<string, unknown> => typeof o === 'object' && o !== null && typeof (o as Record<string, unknown>).label === 'string')
           .map(o => ({
             label: String(o.label),
@@ -366,7 +369,7 @@ export class SdkResearchRunner implements ResearchRunner {
       }
     } finally {
       ctx.signal.removeEventListener('abort', onAbort)
-      await client.close().catch(() => {})
+      await client.close().catch(() => { /* @silent-catch: finally 阶段回收 SDK 子进程失败不覆盖主错误返回值 */ })
       this.activeClients.delete(client)
     }
   }

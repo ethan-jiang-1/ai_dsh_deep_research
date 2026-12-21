@@ -7,6 +7,7 @@
  */
 import { parseEvidenceMeta, type EvidenceMeta } from './evidence-matrix.ts'
 import { isEvidenceCardName } from './artifact-content.ts'
+import { maskMarkdown } from '../shared/markdown-mask.ts'
 
 export interface EvidenceQuestionItem {
   readonly checked: boolean
@@ -32,7 +33,6 @@ const SESSION_ADDRESS_PREFIX = 'dsh-resource://file/session/'
 const EVIDENCE_REL_RE = /^((?:archive\/|_abandoned\/)?drt_[\w.-]+)\/evidence\/([^/]+\.md)$/i
 const FRONTMATTER_STRIP_RE = /^\uFEFF?---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/
 const QUESTION_ITEM_RE = /^-\s+\[([xX\s])\]\s+(.+)$/
-const FENCE_RE = /^\s{0,3}(`{3,}|~{3,})/
 const QUESTION_HEADING_RE = /^(#{2,3})\s+Question\s+List\b/i
 const ANY_HEADING_RE = /^(#{1,6})\s+/
 
@@ -109,11 +109,11 @@ export function safeExternalUrl(raw: string | null | undefined): string | null {
 export function parseEvidenceCard(filename: string, raw: string): EvidenceCardView {
   const meta = parseEvidenceMeta(filename, raw)
   const rawBody = raw.replace(FRONTMATTER_STRIP_RE, '').trim()
-  const titleMatch = /^\s*#\s+(.+)$/m.exec(rawBody)
+  const lines = rawBody.replace(/\r\n?/g, '\n').split('\n')
+  const maskedLines = maskMarkdown(rawBody)
+  const titleMatch = /^\s*#\s+(.+)$/m.exec(maskedLines.join('\n'))
   const questions: EvidenceQuestionItem[] = []
-  const lines = rawBody.split(/\r?\n/)
   const dropLine = new Set<number>()
-  let fenceChar: string | null = null
   let qSectionLevel: number | null = null
   let qSectionLines: number[] = []
   let qSectionHasItems = false
@@ -128,16 +128,8 @@ export function parseEvidenceCard(filename: string, raw: string): EvidenceCardVi
   }
 
   for (let i = 0; i < lines.length; i += 1) {
-    const line = lines[i] ?? ''
-    const trimmed = line.trim()
-    const fence = FENCE_RE.exec(line)
-    if (fence?.[1] !== undefined) {
-      const ch = fence[1][0] ?? null
-      fenceChar = fenceChar === null ? ch : (ch === fenceChar ? null : fenceChar)
-      if (qSectionLevel !== null) qSectionLines.push(i)
-      continue
-    }
-    if (fenceChar !== null) {
+    const trimmed = (maskedLines[i] ?? '').trim()
+    if (trimmed === '') {
       if (qSectionLevel !== null) qSectionLines.push(i)
       continue
     }

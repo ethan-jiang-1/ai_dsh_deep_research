@@ -16,7 +16,7 @@ import { stripBom } from '../../../packages/deep-research-pack/src/lib/shared/te
 import { createHash } from 'node:crypto'
 import { readinessOf } from '../shared/node-gate-contracts.ts'
 import { textOfStrict } from '../shared/unknown-readers.ts'
-import { WRITE_TOOLS as PACK_WRITE_TOOLS } from '../../../packages/deep-research-pack/src/lib/events/journal-wire.ts'
+import { durableAgentPresetOf, WRITE_TOOLS as PACK_WRITE_TOOLS } from '../../../packages/deep-research-pack/src/lib/events/journal-wire.ts'
 import { slugInArgs } from '../../../packages/deep-research-pack/src/lib/run/bundle-bind.ts'
 import { parseTopicsReport } from './findings-core.ts'
 
@@ -307,10 +307,10 @@ export function parseVerdicts(text: unknown): VerdictsParseResult {
  * @param text 会话日志全文（`.jsonl` 行式；zstd 解压由调用方做）。
  */
 export function parseSessionFacts(text: string): SessionFacts {
-  let preset: string | null = null
   let depth: number | null = null
   let parentSession: string | null = null
   let cwd: string | null = null
+  const presetEvents: unknown[] = []
   const assistantTexts: string[] = []
   const toolNames: string[] = []
   const boundSlugs = new Set<string>()
@@ -321,14 +321,13 @@ export function parseSessionFacts(text: string): SessionFacts {
     if (!isPlainObject(event)) continue
     const data = isPlainObject(event.data) ? event.data : {}
     if (event.type === 'session') {
-      preset = typeof event.agentPreset === 'string' ? event.agentPreset : null
+      presetEvents.push(event)
       depth = typeof event.delegationDepth === 'number' ? event.delegationDepth : null
       parentSession = typeof event.parentSession === 'string' ? event.parentSession : null
       cwd = typeof event.cwd === 'string' ? event.cwd : null
     } else if (event.type === 'agent-preset/selected') {
-      // BUG-876 + BUG-891：会话头 agentPreset 可缺席；运行期 selected 事件才是 durable 选择——
-      // vendor 投影是 init header + 逐条 selected apply（last wins），header 非空时也必须覆盖。
-      if (typeof data.agentPreset === 'string') preset = data.agentPreset
+      // BUG-876 + BUG-891：统一收集并交给 durableAgentPresetOf 折算。
+      presetEvents.push(event)
     } else if (event.type === 'assistant/message') {
       const message = isPlainObject(data.message) ? data.message : {}
       const content = message.content
@@ -351,7 +350,7 @@ export function parseSessionFacts(text: string): SessionFacts {
       }
     }
   }
-  return { preset, depth, parentSession, assistantTexts, toolNames, boundSlugs: [...boundSlugs], cwd }
+  return { preset: durableAgentPresetOf(presetEvents), depth, parentSession, assistantTexts, toolNames, boundSlugs: [...boundSlugs], cwd }
 }
 
 /**

@@ -143,14 +143,24 @@ export async function watchCoach(
 export const FOLLOW_CLEAN_END_MAX_RETRIES = 3
 export const FOLLOW_CLEAN_END_RETRY_DELAY_MS = 1_000
 
+export interface FollowRetryOptions {
+  readonly maxRetries?: number
+  readonly retryDelayMs?: number
+  /** 重试耗尽时的行为：'throw' 抛错（默认，交由页面 error 面呈现）；'stop' 静默停流（后台 watcher 用）。 */
+  readonly onExhausted?: 'throw' | 'stop'
+  /** 可选退避唤醒器：显式 re-sync 触发时提前结束退避等待，返回取消监听函数。 */
+  readonly wakeRetry?: (onWake: () => void) => () => void
+}
+
 export async function* followWithCleanEndRetry<Frame, Target>(
   follow: (target: Target, signal: AbortSignal) => AsyncIterable<Frame>,
   target: Target,
   signal: AbortSignal,
-  options: { readonly maxRetries?: number; readonly retryDelayMs?: number } = {},
+  options: FollowRetryOptions = {},
 ): AsyncGenerator<Frame> {
   const maxRetries = options.maxRetries ?? FOLLOW_CLEAN_END_MAX_RETRIES
   const retryDelayMs = options.retryDelayMs ?? FOLLOW_CLEAN_END_RETRY_DELAY_MS
+  const onExhausted = options.onExhausted ?? 'throw'
   let cleanEnds = 0
   for (;;) {
     let ended = false
@@ -164,13 +174,53 @@ export async function* followWithCleanEndRetry<Frame, Target>(
     if (!ended) return
     cleanEnds += 1
     if (cleanEnds > maxRetries) {
+      if (onExhausted === 'stop') return
       throw new Error(`follow stream ended cleanly ${cleanEnds} times without error — gave up after ${maxRetries} retries`)
     }
     await new Promise<void>((resolve) => {
       if (signal.aborted) { resolve(); return }
-      const timer = setTimeout(resolve, retryDelayMs * 2 ** (cleanEnds - 1))
-      signal.addEventListener('abort', () => { clearTimeout(timer); resolve() }, { once: true })
+      let settled = false
+      const cancelHolder: { unwake?: (() => void) | undefined } = {}
+      const done = (): void => {
+        if (settled) return
+        settled = true
+        clearTimeout(timer)
+        signal.removeEventListener('abort', done)
+        cancelHolder.unwake?.()
+        resolve()
+      }
+      const timer = setTimeout(done, retryDelayMs * 2 ** (cleanEnds - 1))
+      signal.addEventListener('abort', done, { once: true })
+      cancelHolder.unwake = options.wakeRetry?.(done)
     })
     if (signal.aborted) return
+  }
+}
+
+/** 单调累积后的 journal 流更新：同时暴露当次原始帧与经有界快照合并后的完整事件序列。 */
+export interface MonotonicJournalUpdate<Frame extends JournalFrame = JournalFrame> {
+  readonly frame: Frame
+  readonly events: readonly unknown[]
+}
+
+/**
+ * 唯一推荐的历史累积型 follow 消费原语：把 clean-end 退避重订与 hasMore 有界快照单调合并收进同一缝层，
+ * 调用方不再手写 `events` 替换/追加循环（消除 BUG-888 / BUG-909 / BUG-913 / BUG-925 同族分叉）。
+ */
+export async function* followMonotonicEvents<
+  Frame extends JournalFrame = JournalFrame,
+  Target = FollowTarget,
+>(
+  follow: (target: Target, signal: AbortSignal) => AsyncIterable<Frame>,
+  target: Target,
+  signal: AbortSignal,
+  options: FollowRetryOptions = {},
+): AsyncGenerator<MonotonicJournalUpdate<Frame>> {
+  let events: unknown[] = []
+  for await (const frame of followWithCleanEndRetry(follow, target, signal, options)) {
+    if (signal.aborted) return
+    const current: JournalFrame = frame
+    events = current.kind === 'history' ? historyEventsAfter(events, current) : [...events, current.event]
+    yield { frame, events }
   }
 }

@@ -15,6 +15,7 @@ import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { readSessionEvents, resolveSessionLog } from '../shared/session-log.ts'
 import { sessionTitleOf } from '../shared/run-state.ts'
+import { durableAgentPresetOf } from '../shared/agent-preset.ts'
 
 /** 一场会话在 sessions 根下的落点（`logPath` 已解析到真实日志文件）。 */
 export interface SessionDirEntry {
@@ -136,7 +137,7 @@ export function sessionMetaOf(events: unknown): SessionMeta {
     readable: head !== null,
     cwd: str(head?.cwd),
     title: sessionTitleOf(list),
-    agentPreset: str(head?.agentPreset),
+    agentPreset: durableAgentPresetOf(list),
     origin: str(head?.origin),
     createdAt: typeof head?.createdAt === 'number' ? head.createdAt : null,
   }

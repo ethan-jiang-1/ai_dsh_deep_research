@@ -71,6 +71,8 @@ export async function runPackLint(): Promise<void> {
       join(ROOT, 'tools'),
       join(ROOT, 'probes'),
       join(ROOT, 'tests'),
+      join(ROOT, 'mcp', 'src'),
+      join(ROOT, 'mcp', 'tests'),
     ],
   ]
   const results = await Promise.all(runs.map(spawnOxlintAsync))

@@ -18,6 +18,7 @@
   },
   "ignorePatterns": [
     "packages/deep-research-pack/lib/**",
+    "mcp/lib/**",
     "**/node_modules/**",
     "vendor/**",
     "tests/fixtures/vendor-artifacts/**",
@@ -227,7 +228,9 @@
       "files": [
         "checks/**/*.ts",
         "probes/**/*.ts",
-        "tools/**/*.ts"
+        "tools/**/*.ts",
+        "mcp/src/**/*.ts",
+        "mcp/tests/**/*.ts"
       ],
       "plugins": [
         "react",
@@ -376,7 +379,8 @@
     },
     {
       "files": [
-        "tests/**/*.{ts,tsx}"
+        "tests/**/*.{ts,tsx}",
+        "mcp/tests/**/*.ts"
       ],
       "rules": {
         "react/globals": "off",

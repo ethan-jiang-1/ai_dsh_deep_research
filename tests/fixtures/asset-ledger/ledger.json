@@ -303,6 +303,16 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
+      "path": "tests/checks/repo/gate-core-four-state.test.ts",
+      "domain": "checks",
+      "lane": "checks",
+      "class": "check-gate",
+      "cost": "fast-inproc",
+      "uniqueClaim": "gate-core-four-state.test.ts — verify 门禁纯判据核的「四态负控矩阵」（缺输入 / 空语料 / 锚点丢失 / 自述篡改）。",
+      "oracleType": "canonical",
+      "sunset": "随门禁/台账合同退役"
+    },
+    {
       "path": "tests/checks/repo/generated-artifacts.test.ts",
       "domain": "checks",
       "lane": "checks",
@@ -2170,6 +2180,16 @@
       "cost": "fast-inproc",
       "uniqueClaim": "Markdown 结构遮罩必须全仓单一实现并与真实 CommonMark 解析器（mdast-util-from-markdown）一致。",
       "oracleType": "external",
+      "sunset": "随被测模块删除"
+    },
+    {
+      "path": "tests/contracts/markdown-metamorphic-oracle.spec.ts",
+      "domain": "contracts",
+      "lane": "spec",
+      "class": "contract",
+      "cost": "fast-inproc",
+      "uniqueClaim": "markdown-metamorphic-oracle.spec.ts — 全仓 Markdown 结构读者共用的围栏/注释蜕变不变量神谕。",
+      "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
     {

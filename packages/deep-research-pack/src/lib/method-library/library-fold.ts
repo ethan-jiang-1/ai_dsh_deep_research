@@ -4,7 +4,8 @@
  * 条目 = `## <名>（日期，来源）〔默认偏好?〕` 二级标题，正文四字段（找来源/怎么核实/报告怎么写/不承诺）；
  * 旧格式（`调查要求`/`适用说明`）兼容读入 legacyText。解析容错：空/无条目 → 空数组。
  */
-import { flattenMarkdownInline, linesOf, truncateWithEllipsis } from '../shared/text-fold.ts'
+import { flattenMarkdownInline, truncateWithEllipsis } from '../shared/text-fold.ts'
+import { maskMarkdown } from '../shared/markdown-mask.ts'
 
 /** 路由头两字段（Tier 1 开题索引与 Top-3 推荐元数据；兼容存量四字段老条目缺省为 null）。 */
 export interface LibraryMeta {
@@ -180,7 +181,7 @@ export function foldLibrary(text: string | null): readonly LibraryEntry[] {
     })
     current = null
   }
-  for (const line of linesOf(text)) {
+  for (const line of maskMarkdown(text)) {
     const heading = parseMethodHeading(line)
     if (heading !== null) {
       flush()

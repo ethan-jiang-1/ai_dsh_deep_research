@@ -6,7 +6,7 @@
 //   ① 读不到 ≠ 没有（BUG-045）：journal 绑定失败落 `followError` 并对可恢复错误做有界重试，
 //      绝不落回"未绑定"空态；
 //   ② 缺文件是合法形态：plan.md 缺席 → `planState='missing'`，旧图快照缺席 → 如实 missing。
-import { followWithCleanEndRetry, historyEventsAfter } from '../contract/session-follow.ts'
+import { followMonotonicEvents } from '../contract/session-follow.ts'
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
 import type { Dispatch, SetStateAction } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
@@ -93,15 +93,12 @@ export function useGraphFeed(props: ResearchGraphTabProps, leadSessionId: Sessio
     const controller = new AbortController()
     let stopped = false
     const isStopped = (): boolean => stopped
-    let events: unknown[] = []
     let lastSlug: string | null = null
     let retryTimer: ReturnType<typeof setTimeout> | undefined
     dispatch({ kind: 'follow-start' })
     void (async () => {
       try {
-        for await (const frame of followWithCleanEndRetry(follow, leadSessionId, controller.signal)) {
-          if (frame.kind === 'history') events = historyEventsAfter(events, frame)
-          else events = [...events, frame.event]
+        for await (const { events } of followMonotonicEvents(follow, leadSessionId, controller.signal)) {
           const trust = bindingTrust(events)
           const nextSlug = trust.kind === 'bound' ? trust.slug : null
           if (nextSlug !== lastSlug) {

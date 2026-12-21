@@ -52,7 +52,7 @@ import {
   readRawSessionFallback,
 } from './session-log-fallback.ts'
 import { runAnchorForCaller } from './lib/events/run-anchor.ts'
-import { asRecord } from './lib/shared/text-fold.ts'
+import { durableAgentPresetOf } from './lib/events/journal-wire.ts'
 import { resolveAssemblyCaller } from './host/assembly-preset.ts'
 import { isForeignPreset, loadPackPresetIds } from './host/research-presets.ts'
 
@@ -426,8 +426,8 @@ function coldSnapshotFromEvents(
 ): ProjectionSnapshotLike {
   const folded = foldResearchRunEvents(events, header)
   let title: string | null = null
-  // BUG-943：header 是创建快照；当前 preset 以最后一条 agent-preset/selected 为准（vendor agentPreset 投影）。
-  let agentPreset: string | null = header.agentPreset ?? null
+  // BUG-943：统一走 durableAgentPresetOf 唯一正本（header init + 最后一条 agent-preset/selected 覆盖）。
+  const agentPreset = durableAgentPresetOf(events, header)
   let blank = true
   let lastPromptAt: number | null = null
   for (const event of events) {
@@ -435,11 +435,6 @@ function coldSnapshotFromEvents(
       title = event.data.title
     }
     if (event.type === 'turn/start') blank = false
-    const selectedEvent = asRecord(event)
-    if (selectedEvent?.type === 'agent-preset/selected') {
-      const selectedPreset: unknown = asRecord(selectedEvent.data)?.agentPreset
-      if (typeof selectedPreset === 'string' && selectedPreset !== '') agentPreset = selectedPreset
-    }
     // BUG-814：对齐官方 sessionListMetadataDefinition.apply（仅 source.kind === 'user' 推进 lastPromptAt）。
     if (event.type === 'user/message') {
       const msgSource: unknown = event.data.source

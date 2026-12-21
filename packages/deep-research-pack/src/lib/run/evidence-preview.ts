@@ -7,6 +7,7 @@ import type { ArtifactState } from './artifact-read.ts'
 import type { ClaimAuditRow, ClaimsAuditSummary } from './claims-verdicts.ts'
 import { parseEvidenceCard, safeExternalUrl } from './evidence-card.ts'
 import type { EvidenceQuality, EvidenceTier } from './evidence-matrix.ts'
+import { maskMarkdown } from '../shared/markdown-mask.ts'
 
 export interface EvidencePreviewSummary {
   readonly cardName: string
@@ -32,7 +33,6 @@ export interface TocHeading {
   readonly text: string
 }
 
-const FENCE_RE = /^\s{0,3}(`{3,}|~{3,})/
 const HEADING_RE = /^(#{1,3})\s+(.+)$/
 const EXCERPT_MAX_LINES = 3
 const EXCERPT_MAX_CHARS = 140
@@ -56,15 +56,10 @@ export function extractEvidencePreview(cardName: string, raw: string): EvidenceP
   const parsed = parseEvidenceCard(cardName, raw)
   const meta = parsed.meta
   const excerptLines: string[] = []
-  let inFence = false
   let skippedFirstH1 = false
-  for (const line of parsed.bodyMarkdown.split(/\r?\n/)) {
+  for (const line of maskMarkdown(parsed.bodyMarkdown)) {
     const trimmed = line.trim()
-    if (FENCE_RE.test(line)) {
-      inFence = !inFence
-      continue
-    }
-    if (inFence || trimmed === '' || /^[-*_]{3,}$/.test(trimmed)) continue
+    if (trimmed === '' || /^[-*_]{3,}$/.test(trimmed)) continue
     if (!skippedFirstH1 && /^#\s+/.test(trimmed)) {
       skippedFirstH1 = true
       continue
@@ -259,14 +254,7 @@ export function normalizeHeadingText(raw: string): string {
 /** 从 Markdown 正文提取 H1–H3 章节骨架（跳过围栏代码块）。 */
 export function extractTocHeadings(markdown: string): readonly TocHeading[] {
   const headings: TocHeading[] = []
-  let fenceChar: string | null = null
-  for (const line of markdown.split(/\r?\n/)) {
-    const f = FENCE_RE.exec(line)
-    if (f?.[1] !== undefined) {
-      fenceChar = fenceChar === null ? (f[1][0] ?? null) : (f[1][0] === fenceChar ? null : fenceChar)
-      continue
-    }
-    if (fenceChar !== null) continue
+  for (const line of maskMarkdown(markdown)) {
     const m = HEADING_RE.exec(line.trim())
     if (m?.[1] !== undefined && m[2] !== undefined) {
       const text = normalizeHeadingText(m[2])

@@ -90,7 +90,7 @@ export class SdkJsonRpcClient {
       DSH_HOME: options.dshHome,
       ...(options.apiKey !== undefined && options.apiKey !== '' ? { DEEPSEEK_API_KEY: options.apiKey } : {}),
       ...(options.baseUrl !== undefined && options.baseUrl !== '' ? { DEEPSEEK_BASE_URL: options.baseUrl } : {}),
-      ...(options.extraEnv ?? {}),
+      ...options.extraEnv,
     }
 
     const child = spawn(options.dshCommand, args, {
@@ -169,6 +169,7 @@ export class SdkJsonRpcClient {
     try {
       frame = JSON.parse(line) as JsonRpcFrame
     } catch {
+      /* @silent-catch: 子进程 stdout 非 JSON 诊断行跳过，不中断 NDJSON RPC 解析流 */
       return
     }
 
@@ -182,12 +183,14 @@ export class SdkJsonRpcClient {
         return
       }
       void handler(method, params).then(
-        (result) => this.writeFrame({ jsonrpc: '2.0', id, result }),
-        (error: unknown) => this.writeFrame({
-          jsonrpc: '2.0',
-          id,
-          error: { code: -32603, message: error instanceof Error ? error.message : String(error) },
-        }),
+        (result) => { this.writeFrame({ jsonrpc: '2.0', id, result }) },
+        (error: unknown) => {
+          this.writeFrame({
+            jsonrpc: '2.0',
+            id,
+            error: { code: -32603, message: error instanceof Error ? error.message : String(error) },
+          })
+        },
       )
       return
     }
@@ -235,6 +238,10 @@ export class SdkJsonRpcClient {
     return this.closeTask
   }
 
+  private hasExited(): boolean {
+    return this.exited
+  }
+
   private async doClose(graceMs: number): Promise<void> {
     const pid = this.child.pid
     if (!this.exited) {
@@ -244,35 +251,35 @@ export class SdkJsonRpcClient {
           this.exitPromise,
         ])
       } catch {
-        // Ignore RPC error when child exits cleanly on shutdown/EOF
+        /* @silent-catch: 子进程在 shutdown/EOF 期间先退出时 RPC 报错属预期清理竞态 */
       }
       try {
         this.child.stdin.end()
       } catch {
-        // Ignore broken pipe
+        /* @silent-catch: 子进程已关闭管道时 end() 抛 EPIPE 属预期清理竞态 */
       }
     }
 
-    if (!this.exited) {
+    if (!this.hasExited()) {
       const winner = await Promise.race([
         this.exitPromise.then(() => 'exited' as const),
-        new Promise<'timeout'>(res => setTimeout(() => res('timeout'), graceMs)),
+        new Promise<'timeout'>(res => setTimeout(() => { res('timeout') }, graceMs)),
       ])
-      if (winner === 'timeout' && !this.exited) {
-        try { this.child.kill('SIGTERM') } catch { /* already gone */ }
+      if (winner === 'timeout' && !this.hasExited()) {
+        try { this.child.kill('SIGTERM') } catch { /* @silent-catch: 子进程已退出时 SIGTERM 抛 ESRCH 属预期清理竞态 */ }
         const second = await Promise.race([
           this.exitPromise.then(() => 'exited' as const),
-          new Promise<'timeout'>(res => setTimeout(() => res('timeout'), 3_000)),
+          new Promise<'timeout'>(res => setTimeout(() => { res('timeout') }, 3_000)),
         ])
-        if (second === 'timeout' && !this.exited) {
-          try { this.child.kill('SIGKILL') } catch { /* already gone */ }
+        if (second === 'timeout' && !this.hasExited()) {
+          try { this.child.kill('SIGKILL') } catch { /* @silent-catch: 子进程已退出时 SIGKILL 抛 ESRCH 属预期清理竞态 */ }
           await this.exitPromise
         }
       }
     }
 
     if (pid !== undefined && isProcessAlive(pid)) {
-      try { process.kill(pid, 'SIGKILL') } catch { /* gone */ }
+      try { process.kill(pid, 'SIGKILL') } catch { /* @silent-catch: 探活后子进程已退出时 process.kill 抛 ESRCH 属预期清理竞态 */ }
       await new Promise(res => setTimeout(res, 100))
     }
   }

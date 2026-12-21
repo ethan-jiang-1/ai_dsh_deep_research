@@ -147,3 +147,84 @@ test('覆盖边界：pack src/lib 每个纯件都被至少一个测试直接 imp
     `pack src/lib 未覆盖：${uncovered.join(', ') || '（无）'}——新纯件要在 tests/cockpit 补直测`
     + '（域映射 = tests/AGENTS；浏览器专属模块若确实只能 smoke，需先在本测试登记理由）')
 })
+
+/**
+ * 传递可达性仅允许登记纯 CLI / 进程边界壳（keyless 回归禁 spawn/网络）；
+ * 新增未测生产文件必须补直测或显式在此登记理由（严格双向精确相等，覆盖后须立即删登记）。
+ */
+const REACHABILITY_SMOKE_ONLY: Record<string, string> = {
+  'packages/deep-research-pack/src/doctor/cli.ts': 'doctor CLI 可执行入口：闭包含子进程检测，纯判据已由 doctor-core/profile-read/team-layer 直测',
+  'packages/deep-research-pack/src/fetch-fallback/index.ts': 'DSH web fetch 降级插件入口：运行时依赖 fetch/网络与 Cordis 宿主挂载，证据由 fetch-fallback.e2e 承担',
+  'mcp/src/index.ts': 'MCP stdio/HTTP 服务 CLI 入口：起进程监听信号与传输层，业务核由 service/hitl-resolver/tools 单测与 mcp-contract.entry 承担',
+  'mcp/src/sdk-runner.ts': 'DSH SDK 子进程 worker 编排器：依赖 spawn 真实 DSH CLI，由 mcp-contract.entry T1/T2/T3 与 T4 探针承担',
+  'mcp/src/stdio-client.ts': 'MCP stdio 测试/沙箱客户端：依赖 spawn 子进程与管道 JSON-RPC，由 mcp-contract.entry 与沙箱脚本承担',
+}
+
+function collectTsFiles(absDir: string, out: string[] = []): string[] {
+  if (!existsSync(absDir)) return out
+  for (const ent of readdirSync(absDir, { withFileTypes: true })) {
+    const p = join(absDir, ent.name)
+    if (ent.isDirectory()) collectTsFiles(p, out)
+    else if (/\.tsx?$/.test(ent.name) && !ent.name.endsWith('.d.ts')) out.push(p)
+  }
+  return out
+}
+
+function resolveWorkspaceOrLocalImport(fromFile: string, specifier: string): string | undefined {
+  let target = localImportPath(fromFile, specifier)
+  if (target === undefined) {
+    if (specifier === 'dsh-deep-research-pack') target = join(ROOT, 'packages', 'deep-research-pack', 'src', 'index.ts')
+    else if (specifier === 'dsh-deep-research-pack/hitl') target = join(ROOT, 'packages', 'deep-research-pack', 'src', 'lib', 'events', 'hitl-fold.ts')
+  }
+  if (target === undefined) return undefined
+  if (!existsSync(target) && target.endsWith('.js')) {
+    for (const ext of ['.ts', '.tsx']) {
+      const alt = `${target.slice(0, -3)}${ext}`
+      if (existsSync(alt)) return alt
+    }
+  }
+  return existsSync(target) ? target : undefined
+}
+
+test('传递静态可达性：pack src/** 与 mcp/src/** 全部生产文件须被 tests/** 或 mcp/tests/** 可达（严格白名单）', () => {
+  const prodFiles = [
+    ...collectTsFiles(join(ROOT, 'packages', 'deep-research-pack', 'src')),
+    ...collectTsFiles(join(ROOT, 'mcp', 'src')),
+  ].sort()
+  assert.ok(prodFiles.length >= 100, `防空语料：生产文件过少（${prodFiles.length}）`)
+
+  const seeds = [
+    ...collectTsFiles(join(ROOT, 'tests')),
+    ...collectTsFiles(join(ROOT, 'mcp', 'tests')),
+  ]
+  assert.ok(seeds.length >= 100, `防空语料：测试种子过少（${seeds.length}）`)
+
+  const visited = new Set<string>()
+  const queue = [...seeds]
+  while (queue.length > 0) {
+    const cur = queue.pop()
+    if (cur === undefined || visited.has(cur) || !existsSync(cur)) continue
+    visited.add(cur)
+    const { imports } = parseKeylessImports(readFileSync(cur, 'utf8'), cur)
+    for (const { specifier } of imports) {
+      const target = resolveWorkspaceOrLocalImport(cur, specifier)
+      if (target !== undefined && !visited.has(target)) queue.push(target)
+    }
+  }
+
+  const unreachable = prodFiles
+    .filter(abs => !visited.has(abs))
+    .map(abs => relative(ROOT, abs).split('\\').join('/'))
+    .sort()
+  const allowlisted = Object.keys(REACHABILITY_SMOKE_ONLY).sort()
+  assert.deepEqual(
+    unreachable,
+    allowlisted,
+    `pack/src 或 mcp/src 传递可达缺口与 REACHABILITY_SMOKE_ONLY 不一致——未达：${unreachable.join(', ') || '（无）'}；白名单：${allowlisted.join(', ')}`,
+  )
+  for (const rel of allowlisted) {
+    assert.ok(existsSync(join(ROOT, rel)), `REACHABILITY_SMOKE_ONLY 条目已不存在：${rel}`)
+    const reason = REACHABILITY_SMOKE_ONLY[rel] ?? ''
+    assert.ok(reason.length >= 15, `${rel} 的白名单理由过短`)
+  }
+})

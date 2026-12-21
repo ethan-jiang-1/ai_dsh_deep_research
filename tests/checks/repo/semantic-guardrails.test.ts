@@ -44,6 +44,9 @@ interface ScanIssues {
   optionalPeerTopLevelImport: string[]
   rawOpenSessionIdBypass: string[]
   unsafeClientHtmlSink: string[]
+  rawFollowBypass: string[]
+  rawSessionPresetFold: string[]
+  handRolledMarkdownFence: string[]
 }
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
@@ -80,6 +83,20 @@ const PLUGIN_ENTRY_FILES = new Set([
 const PLUGIN_LOADER_VALUE_EXPORTS = new Set(['name', 'inject', 'Config', 'apply'])
 // ts-01 入口导出 0 债务归零（2026-12-07）：content/index.ts 与 startup/index.ts 已下沉辅助函数，8 入口保持 0 多余值导出。
 const LEGACY_PLUGIN_ENTRY_EXPORTS = new Map<string, Set<string>>()
+const ALLOWED_FOLLOW_OWNERS = new Set([
+  'src/client/contract/session-follow.ts',
+  'src/client/contract/session-stream-store.ts',
+])
+const ALLOWED_PRESET_SELECTED_OWNERS = new Set([
+  'src/lib/events/journal-wire.ts',
+  'src/index.ts',
+  'src/session-log-fallback.ts',
+  'src/lib/method-library/method-library-commands.ts',
+  'checks/lib/shared/agent-preset.ts',
+  'checks/lib/gates/verdict-audit-core.ts',
+  'checks/lib/test-infra/mutation-core.ts',
+])
+const DUAL_FENCE_REGEX_RE = /`\{3,?\}.*~\{3,?\}|~\{3,?\}.*`\{3,?\}/
 
 const CLOSED_UNION_LITERALS = {
   ArtifactState: new Set(['ok', 'absent', 'unreadable', 'empty', 'invalid']),
@@ -345,6 +362,9 @@ export function scanPrograms(programs: readonly ts.Program[], packRoot = PACK): 
     optionalPeerTopLevelImport: [],
     rawOpenSessionIdBypass: [],
     unsafeClientHtmlSink: [],
+    rawFollowBypass: [],
+    rawSessionPresetFold: [],
+    handRolledMarkdownFence: [],
   }
   const legacyCounts = new Map<string, number>()
   const typeEscapeCounts = new Map<string, number>()
@@ -794,6 +814,41 @@ export function scanPrograms(programs: readonly ts.Program[], packRoot = PACK): 
           }
         }
 
+        // 20. 禁止 client 业务代码绕过 followMonotonicEvents / followWithCleanEndRetry 直调 follow(...) 或自行合并 historyEventsAfter
+        if (rel.startsWith('src/client/') && !ALLOWED_FOLLOW_OWNERS.has(rel)) {
+          const lineOf = (n: ts.Node): number => sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1
+          if (ts.isImportSpecifier(node) && node.name.text === 'historyEventsAfter') {
+            issues.rawFollowBypass.push(`${rel}:${lineOf(node)} 禁止导入 historyEventsAfter——改用 contract/session-follow.ts#followMonotonicEvents`)
+          } else if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === 'historyEventsAfter') {
+            issues.rawFollowBypass.push(`${rel}:${lineOf(node)} 禁止直接调用 historyEventsAfter——改用 followMonotonicEvents`)
+          } else if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === 'follow') {
+            issues.rawFollowBypass.push(`${rel}:${lineOf(node)} 禁止绕过深缝层直接调用 follow(...)——改用 followMonotonicEvents / followWithCleanEndRetry`)
+          }
+        }
+
+        // 21. 禁止在唯一 owner 之外散落手写 'agent-preset/selected' 折叠
+        if (ts.isStringLiteral(node) && node.text === 'agent-preset/selected' && !ALLOWED_PRESET_SELECTED_OWNERS.has(rel)) {
+          const lc = sf.getLineAndCharacterOfPosition(node.getStart(sf))
+          issues.rawSessionPresetFold.push(`${rel}:${lc.line + 1} 禁止在唯一 owner 之外手写 'agent-preset/selected' 折叠——复用 durableAgentPresetOf`)
+        }
+
+        // 22. 禁止在 markdown-mask.ts 之外手写第二份代码围栏解析（双围栏正则或可变 inFence/fenceChar 状态）
+        if (rel !== 'src/lib/shared/markdown-mask.ts') {
+          if (ts.isRegularExpressionLiteral(node) && DUAL_FENCE_REGEX_RE.test(node.text)) {
+            const lc = sf.getLineAndCharacterOfPosition(node.getStart(sf))
+            issues.handRolledMarkdownFence.push(`${rel}:${lc.line + 1} 禁止手写双围栏正则 ${node.text}——复用 markdown-mask.ts#maskMarkdown`)
+          } else if (
+            ts.isVariableDeclaration(node)
+            && ts.isIdentifier(node.name)
+            && (node.name.text === 'inFence' || node.name.text === 'fenceChar')
+            && ts.isVariableDeclarationList(node.parent)
+            && (node.parent.flags & ts.NodeFlags.Const) === 0
+          ) {
+            const lc = sf.getLineAndCharacterOfPosition(node.getStart(sf))
+            issues.handRolledMarkdownFence.push(`${rel}:${lc.line + 1} 禁止手写可变围栏状态变量 '${node.name.text}'——复用 markdown-mask.ts#maskMarkdown`)
+          }
+        }
+
         ts.forEachChild(node, visit)
       }
       visit(sf)
@@ -959,8 +1014,169 @@ test('semantic-guardrails：packages/deep-research-pack/src 领域语义门禁�
     ...result.issues.optionalPeerTopLevelImport,
     ...result.issues.rawOpenSessionIdBypass,
     ...result.issues.unsafeClientHtmlSink,
+    ...result.issues.rawFollowBypass,
+    ...result.issues.rawSessionPresetFold,
+    ...result.issues.handRolledMarkdownFence,
   ]
   assert.equal(all.length, 0, `领域语义守卫发现 ${all.length} 处违约：\n${all.join('\n')}`)
+})
+
+function collectTsRecursive(dir: string, out: string[] = []): string[] {
+  for (const ent of readdirSync(dir, { withFileTypes: true })) {
+    const abs = join(dir, ent.name)
+    if (ent.isDirectory()) collectTsRecursive(abs, out)
+    else if (ent.name.endsWith('.ts') && !ent.name.endsWith('.d.ts')) out.push(abs)
+  }
+  return out
+}
+
+function scanChecksLibSeamRules(checksLibDir: string): string[] {
+  const issues: string[] = []
+  for (const abs of collectTsRecursive(checksLibDir)) {
+    const rel = relative(ROOT, abs).replace(/\\/g, '/')
+    const text = readFileSync(abs, 'utf8')
+    const sf = ts.createSourceFile(abs, text, ts.ScriptTarget.Latest, true)
+    const visit = (node: ts.Node): void => {
+      if (ts.isStringLiteral(node) && node.text === 'agent-preset/selected' && !ALLOWED_PRESET_SELECTED_OWNERS.has(rel)) {
+        const lc = sf.getLineAndCharacterOfPosition(node.getStart(sf))
+        issues.push(`${rel}:${lc.line + 1} 禁止手写 'agent-preset/selected' 折叠——复用 durableAgentPresetOf`)
+      }
+      if (ts.isRegularExpressionLiteral(node) && DUAL_FENCE_REGEX_RE.test(node.text)) {
+        const lc = sf.getLineAndCharacterOfPosition(node.getStart(sf))
+        issues.push(`${rel}:${lc.line + 1} 禁止手写双围栏正则——复用 markdown-mask.ts`)
+      }
+      if (
+        ts.isVariableDeclaration(node)
+        && ts.isIdentifier(node.name)
+        && (node.name.text === 'inFence' || node.name.text === 'fenceChar')
+        && ts.isVariableDeclarationList(node.parent)
+        && (node.parent.flags & ts.NodeFlags.Const) === 0
+      ) {
+        const lc = sf.getLineAndCharacterOfPosition(node.getStart(sf))
+        issues.push(`${rel}:${lc.line + 1} 禁止手写可变围栏状态变量 '${node.name.text}'——复用 markdown-mask.ts`)
+      }
+      ts.forEachChild(node, visit)
+    }
+    visit(sf)
+  }
+  return issues
+}
+
+function scanMcpSources(): { fileCount: number; issues: string[] } {
+  const mcpDir = join(ROOT, 'mcp')
+  const parsedMcp = ts.parseJsonConfigFileContent(
+    ts.readConfigFile(join(mcpDir, 'tsconfig.json'), filePath => ts.sys.readFile(filePath)).config,
+    ts.sys,
+    mcpDir,
+  )
+  const program = ts.createProgram(parsedMcp.fileNames, { ...parsedMcp.options, noEmit: true })
+  // 触发 TypeScript binder，填充 AST 的 node.parent 指针。
+  program.getTypeChecker()
+  const issues: string[] = []
+  let fileCount = 0
+  for (const sf of program.getSourceFiles()) {
+    const normalized = sf.fileName.replace(/\\/g, '/')
+    if (!normalized.includes('/mcp/src/')) continue
+    fileCount += 1
+    const rel = relative(ROOT, sf.fileName).replace(/\\/g, '/')
+    let hasHomedirCall = false
+    let hasDshPathLiteral = false
+    const rawReadVars = new Set<string>()
+    const scopeTextForMcpController = (decl: ts.Node): string => {
+      let cur: ts.Node | undefined = decl.parent
+      while (cur && !ts.isClassDeclaration(cur) && !ts.isFunctionLike(cur) && !ts.isSourceFile(cur)) cur = cur.parent
+      if (cur && ts.isFunctionLike(cur)) {
+        const fnText = cur.getText(sf)
+        if (fnText.includes('.abort(')) return fnText
+        let outer: ts.Node | undefined = cur.parent
+        while (outer && !ts.isClassDeclaration(outer) && !ts.isSourceFile(outer)) outer = outer.parent
+        if (outer && ts.isClassDeclaration(outer)) return outer.getText(sf)
+        return fnText
+      }
+      return cur ? cur.getText(sf) : sf.getText()
+    }
+    const visit = (node: ts.Node): void => {
+      const lineOf = (n: ts.Node): number => sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1
+      if (ts.isCatchClause(node) && isSilentCatchStatements(node.block.statements, sf) && !hasSilentWaiver(sf, node)) {
+        issues.push(`${rel}:${lineOf(node)} 静默 catch 缺少 /* @silent-catch: <理由> */`)
+      }
+      if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === 'catch') {
+        const cb = node.arguments[0]
+        if (cb !== undefined && (ts.isArrowFunction(cb) || ts.isFunctionExpression(cb))) {
+          const silent = ts.isBlock(cb.body)
+            ? isSilentCatchStatements(cb.body.statements, sf)
+            : cb.body.getText(sf).trim() === 'undefined' || /^console\.(?:log|warn|error|info|debug)\(/.test(cb.body.getText(sf).trim())
+          if (silent && !hasSilentWaiver(sf, cb) && !hasSilentWaiver(sf, node)) {
+            issues.push(`${rel}:${lineOf(node)} 静默 .catch() 缺少 /* @silent-catch: <理由> */`)
+          }
+        }
+      }
+      if (ts.isNewExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === 'AbortController') {
+        const parent: ts.Node | undefined = node.parent
+        if (parent !== undefined && ts.isPropertyAccessExpression(parent) && parent.name.text === 'signal') {
+          issues.push(`${rel}:${lineOf(node)} 裸 new AbortController().signal 无法 abort`)
+        } else if (parent !== undefined && ts.isVariableDeclaration(parent) && ts.isIdentifier(parent.name)) {
+          if (!scopeTextForMcpController(parent).includes('.abort(')) {
+            issues.push(`${rel}:${lineOf(node)} ${parent.name.text} = new AbortController() 作用域/类内未调用 .abort()`)
+          }
+        }
+      }
+      if (ts.isAwaitExpression(node) && atModuleScope(node)) {
+        issues.push(`${rel}:${lineOf(node)} 禁止模块顶层 await`)
+      }
+      if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === 'homedir') hasHomedirCall = true
+      if ((ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)
+        || ts.isTemplateHead(node) || ts.isTemplateMiddle(node) || ts.isTemplateTail(node))
+        && /(?:^|\/)\.dsh(?:\/|$)/.test(node.text)) hasDshPathLiteral = true
+      if (ts.isAsExpression(node)) {
+        const isAny = node.type.kind === ts.SyntaxKind.AnyKeyword
+        let inner = node.expression
+        while (ts.isParenthesizedExpression(inner)) inner = inner.expression
+        const isDoubleUnknown = ts.isAsExpression(inner) && inner.type.kind === ts.SyntaxKind.UnknownKeyword
+        if (isAny || isDoubleUnknown) issues.push(`${rel}:${lineOf(node)} mcp/src 禁止 as any / as unknown as 强转`)
+      }
+      if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer) {
+        const initText = node.initializer.getText(sf)
+        if (/\breadFile(?:Sync)?\s*\(/.test(initText) && !/stripBom|replace\([^)]*\\uFEFF/i.test(initText)) rawReadVars.add(node.name.text)
+      }
+      if (ts.isCallExpression(node)
+        && ts.isPropertyAccessExpression(node.expression)
+        && ts.isIdentifier(node.expression.expression)
+        && node.expression.expression.text === 'JSON'
+        && node.expression.name.text === 'parse') {
+        const arg = node.arguments[0]
+        if (arg !== undefined) {
+          const argText = arg.getText(sf)
+          const inlineRaw = /\breadFile(?:Sync)?\s*\(/.test(argText) && !/stripBom|replace\([^)]*\\uFEFF/i.test(argText)
+          const trackedRaw = ts.isIdentifier(arg) && rawReadVars.has(arg.text)
+          if (inlineRaw || trackedRaw) issues.push(`${rel}:${lineOf(node)} 禁止裸 JSON.parse(readFile[Sync](...)) 绕过 BOM 剥离`)
+        }
+      }
+      if (ts.isCallExpression(node)
+        && ts.isPropertyAccessExpression(node.expression)
+        && node.expression.name.text === 'endsWith'
+        && node.arguments.length === 1) {
+        const arg0 = node.arguments[0]
+        if (arg0 !== undefined && ts.isStringLiteral(arg0) && arg0.text === '.md' && !/toLowerCase\(\)\s*$/.test(node.expression.expression.getText(sf))) {
+          issues.push(`${rel}:${lineOf(node)} 禁止大小写敏感 .endsWith('.md')`)
+        }
+      }
+      ts.forEachChild(node, visit)
+    }
+    visit(sf)
+    if (rel !== 'mcp/src/index.ts' && rel !== 'mcp/src/doctor.ts' && hasHomedirCall && hasDshPathLiteral) {
+      issues.push(`${rel}: 禁止在 mcp/src/{index,doctor}.ts 外拼 homedir() + '.dsh'`)
+    }
+  }
+  return { fileCount, issues }
+}
+
+test('semantic-guardrails：checks/lib 缝层规则与 mcp/src/** TypeChecker 语义守卫全绿', { timeout: 60_000 }, () => {
+  const seamIssues = scanChecksLibSeamRules(join(ROOT, 'checks', 'lib'))
+  assert.deepEqual(seamIssues, [], `checks/lib 缝层绕过：\n${seamIssues.join('\n')}`)
+  const mcp = scanMcpSources()
+  assert.ok(mcp.fileCount >= 10, `防空语料：mcp/src 文件过少（${mcp.fileCount}）`)
+  assert.deepEqual(mcp.issues, [], `mcp/src 领域语义守卫违约：\n${mcp.issues.join('\n')}`)
 })
 
 test('semantic-guardrails：checks/lib/gates 零大小写敏感 .endsWith(".md") 与全仓文件锁双正本契约', () => {
@@ -1141,6 +1357,24 @@ test('semantic-guardrails 反证：四类变异注入必须各自转红（虚拟
   assert.equal(v18a.issues.optionalPeerTopLevelImport.length, 1, '未审计面顶层值 import optional peer 必须红')
   assert.equal(v18b.issues.optionalPeerTopLevelImport.length, 1, '副作用 import optional peer 必须红')
   assert.equal(v18ok.issues.optionalPeerTopLevelImport.length, 0, '纯 import type optional peer 不得误伤')
+
+  // 20. follow 深缝层禁绕过
+  const v20a = scanVirtualSource('src/client/RogueFollow.ts', 'import { historyEventsAfter } from "./contract/session-follow.ts"; declare function follow(id: string): void; follow("s1"); historyEventsAfter([], { kind: "history", events: [] })', { prelude: false })
+  const v20ok = scanVirtualSource('src/client/GoodFollow.ts', 'import { followMonotonicEvents } from "./contract/session-follow.ts"; export const ok = followMonotonicEvents', { prelude: false })
+  assert.ok(v20a.issues.rawFollowBypass.length >= 2, 'client 业务代码绕过 followMonotonicEvents 必须红')
+  assert.equal(v20ok.issues.rawFollowBypass.length, 0, '调用 followMonotonicEvents 不得误伤')
+
+  // 21. 禁在唯一 owner 之外手写 'agent-preset/selected' 折叠
+  const v21a = scanVirtualSource('src/other-reader.ts', 'export const isPreset = (t: string) => t === "agent-preset/selected"', { prelude: false })
+  const v21ok = scanVirtualSource('src/lib/events/journal-wire.ts', 'export const isPreset = (t: string) => t === "agent-preset/selected"', { prelude: false })
+  assert.equal(v21a.issues.rawSessionPresetFold.length, 1, '唯一 owner 外手写 agent-preset/selected 必须红')
+  assert.equal(v21ok.issues.rawSessionPresetFold.length, 0, 'journal-wire.ts 唯一 owner 不得误伤')
+
+  // 22. 禁手写第二份 Markdown 围栏状态机
+  const v22a = scanVirtualSource('src/lib/run/rogue-md.ts', 'export const RE = /^\\s{0,3}(`{3,}|~{3,})/; export function f() { let inFence = false; let fenceChar: string | null = null; return { inFence, fenceChar } }', { prelude: false })
+  const v22ok = scanVirtualSource('src/lib/shared/markdown-mask.ts', 'export const RE = /^\\s{0,3}(`{3,}|~{3,})/; export function f() { let inFence = false; return inFence }', { prelude: false })
+  assert.equal(v22a.issues.handRolledMarkdownFence.length, 3, '手写双围栏正则与可变 inFence/fenceChar 必须全红')
+  assert.equal(v22ok.issues.handRolledMarkdownFence.length, 0, 'markdown-mask.ts 唯一正本不得误伤')
 })
 
 // 负例留证 2026-12-14：BUG-789——客户端 HTML 结果只可安全下载（<a download>）或 sandbox="" srcDoc 预览。
@@ -1214,6 +1448,14 @@ test('semantic-guardrails 负例：readArtifact/deriveSteps/deriveBusinessBrief 
         'export function bad() {',
         "  return deriveBusinessBrief({ kind: 'bound', brief: null, hitl: { kind: 'idle' } })",
         '}',
+      ].join('\n'),
+    },
+    {
+      name: 'MaskedMarkdownLines rejects raw unmasked string[]',
+      code: [
+        "import type { MaskedMarkdownLines } from '../lib/shared/markdown-mask.js'",
+        'declare function consume(lines: MaskedMarkdownLines): number',
+        'export function bad(raw: string[]) { return consume(raw) }',
       ].join('\n'),
     },
   ]

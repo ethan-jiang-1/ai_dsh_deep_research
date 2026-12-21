@@ -14,6 +14,7 @@
 
 | 名头 | 材料 | 历史消费者 | 产出的卡 | 归档 |
 |---|---|---|---|---|
+| [quality-at-commit/](quality-at-commit/README.md) · 2026-12-21 quality-at-commit：三轮 89 张 bug 后把质量移到提交时刻 | 2 份（题名页 + 调研正文） | 用户 2026-12-21 直派评审与落地 | [深缝层与提交期防线 Note](../../../notes/implemented/testing/2026-12-21-quality-at-commit-deep-seams.md) | 2026-12-21 |
 | [classics-round3/](classics-round3/README.md) · 2026-12-21 classics 第三轮探索：换维打交互状态机 / 并发事务 / 工具链门禁自身 / 剩余投影，抓到 35 张（16 P1 + 19 P2） | 4 份（题名页 + charter 计划 + 修复计划 + 结果） | 用户 2026-12-21 直派探索 + 直派全面修复 | [BUG-910–944](../fixed_bugs/README.md)（35 张已修归档） | 2026-12-21 |
 | [classics-round2/](classics-round2/README.md) · 2026-12-21 classics 第二轮探索：两份手册消化后的 10 条 charter，在上一批修复后的全绿 HEAD 上再抓 20+ P0/P1 | 3 份（题名页 + charter 计划 + 修复计划 + 结果） | 用户 2026-12-21 直派探索 + 直派全面修复 | [BUG-889–909](../fixed_bugs/README.md)（21 张 P1 已修归档；BUG-907 复核证伪） | 2026-12-21 |
 | [classics-batch-retro/](classics-batch-retro/README.md) · 2026-12-20 classics 探索批复盘：33 个 P0/P1 的「找到」与「防住」 | 2 份（题名页 + 复盘正文） | 用户 2026-12-20 直派复盘 | [2026-12-20 classics 批预防资产](../settled_issues/2026-12-20-prevention-assets-from-classics-batch.md)（已结） | 2026-12-20 |

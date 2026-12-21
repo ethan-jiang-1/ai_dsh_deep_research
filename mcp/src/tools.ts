@@ -135,7 +135,7 @@ export function createResearchMcpServer(
       description: 'Start an asynchronous deep-research investigation and return its jobId.',
       inputSchema: InquireInputSchema,
     },
-    async (args): Promise<CallToolResult> => {
+    (args): CallToolResult => {
       try {
         const prefs = cleanPreferences(args.preferences)
         const inquireInput: InquireInput = {
@@ -166,7 +166,7 @@ export function createResearchMcpServer(
       description: 'Query current lifecycle status and any pending clarification question of a deep-research job.',
       inputSchema: StatusInputSchema,
     },
-    async (args): Promise<CallToolResult> => {
+    (args): CallToolResult => {
       try {
         const job = service.getStatus(args.jobId)
         return okJson({
@@ -236,7 +236,7 @@ export function createResearchMcpServer(
       description: 'Retrieve the final or partial_unverified research report and artifact paths.',
       inputSchema: ReportInputSchema,
     },
-    async (args): Promise<CallToolResult> => {
+    (args): CallToolResult => {
       try {
         const result = service.getReport(args.jobId, args.maxChars)
         return okJson(result)

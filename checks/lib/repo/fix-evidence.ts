@@ -7,7 +7,7 @@
 // 生效——活跃 bugs/ 与新归档提交一律要求结构化 `json fix-evidence`，禁止借旧 opened 日期绕过。
 // 章节边界复用 `markdown-mask.ts` 剥离围栏与注释，防止围栏内 `## ` 截断；重复键经 JSON.parse 解码词法 token
 // 拦截 `\uXXXX` 同键绕过。
-import { maskMarkdownLines } from '../../../packages/deep-research-pack/src/lib/shared/markdown-mask.ts'
+import { extractFencedBlocks, maskMarkdownLines } from '../../../packages/deep-research-pack/src/lib/shared/markdown-mask.ts'
 
 const CUTOFF = '2026-11-15'
 const REPLAYABLE = /(node\s+(?:--import\s+\S+\s+)?--test|pnpm\s+(?:test|verify)|gates\.e2e)/
@@ -107,42 +107,11 @@ const duplicateKeyOf = (text: string): string | null => {
   return null
 }
 
-/** 围栏状态（按行推进）。 */
-interface FenceState {
-  ch: string
-  len: number
-  capture: boolean
-}
-
-/** 按 CommonMark 围栏规则提取 `## 修复落地` 内顶层 `json fix-evidence` 代码块。 */
-const extractFixEvidenceFences = (section: string): string[] => {
-  const blocks: string[] = []
-  let fence: FenceState | null = null
-  let current: string[] = []
-  for (const line of section.split('\n')) {
-    if (fence !== null) {
-      const closeRe = new RegExp(`^ {0,3}${fence.ch}{${fence.len},}[ \\t]*$`)
-      if (closeRe.test(line)) {
-        if (fence.capture) blocks.push(current.join('\n'))
-        fence = null
-        current = []
-      } else if (fence.capture) {
-        current.push(line)
-      }
-      continue
-    }
-    const open = /^ {0,3}(`{3,}|~{3,})([^\n]*)$/.exec(line)
-    const fenceText = open?.[1]
-    const infoText = open?.[2]
-    if (open !== null && fenceText !== undefined && infoText !== undefined && !(fenceText[0] === '`' && infoText.includes('`'))) {
-      const info = infoText.trim()
-      const capture = /^json\s+fix-evidence(?:\s|$)/.test(info)
-      fence = { ch: fenceText[0] ?? '`', len: fenceText.length, capture }
-      current = []
-    }
-  }
-  return blocks
-}
+/** 按 CommonMark 围栏规则提取 `## 修复落地` 内顶层 `json fix-evidence` 代码块（复用 `markdown-mask.ts` 唯一正本）。 */
+const extractFixEvidenceFences = (section: string): string[] =>
+  extractFencedBlocks(section)
+    .filter(block => block.closed && block.topLevel && /^json\s+fix-evidence(?:\s|$)/.test(block.info))
+    .map(block => block.body)
 
 /** 结构化块读取结论：`blocks` = 块数；`value` = 唯一块的 JSON 产物；`error` = 拒绝理由。 */
 interface StructuredEvidence {

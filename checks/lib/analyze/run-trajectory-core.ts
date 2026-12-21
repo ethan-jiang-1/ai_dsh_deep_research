@@ -2,6 +2,7 @@
 import { summarizeFirstAttempt } from './first-attempt.ts'
 import type { VerdictCounts } from './first-attempt.ts'
 import { objectOf, textOfStringOrEmpty } from '../shared/unknown-readers.ts'
+import { durableAgentPresetOf } from '../shared/agent-preset.ts'
 export type { VerdictCounts }
 //
 // 从 Lead 根会话 + 全部子会话（teammate / subagent）的事件流还原整棵角色树、汇总成本/步数/技能，
@@ -176,7 +177,7 @@ export function summarizeSession(input: TrajectorySessionInput): SessionSummary 
   }
 
   let parentSession: string | null = null
-  let role = 'unknown'
+  const role = durableAgentPresetOf(events) ?? 'unknown'
   let label: string | null = null
   let delegationDepth = 0
   let turns = 0
@@ -203,11 +204,7 @@ export function summarizeSession(input: TrajectorySessionInput): SessionSummary 
     }
     if (ev.type === 'session') {
       if (typeof ev.parentSession === 'string') parentSession = ev.parentSession
-      if (typeof ev.agentPreset === 'string' && role === 'unknown') role = ev.agentPreset
       if (typeof ev.delegationDepth === 'number') delegationDepth = ev.delegationDepth
-    } else if (ev.type === 'agent-preset/selected') {
-      const presetValue = data?.agentPreset
-      if (typeof presetValue === 'string') role = presetValue
     } else if (ev.type === 'subagent/descriptor') {
       const labelValue = data?.label
       if (typeof labelValue === 'string') label = labelValue

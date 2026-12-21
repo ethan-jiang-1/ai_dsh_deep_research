@@ -41,6 +41,14 @@ export interface MarkdownFenceLine {
   readonly info: string
 }
 
+/** 经 CommonMark 围栏状态机提取的单段代码围栏块（含闭合态与顶层归属）。 */
+export interface MarkdownFencedBlock {
+  readonly info: string
+  readonly body: string
+  readonly closed: boolean
+  readonly topLevel: boolean
+}
+
 interface ActiveBlockComment {
   readonly quoteDepth: number
   readonly listItemId: number | null
@@ -117,7 +125,11 @@ function stripInlineCommentsInScope(scope: string): string {
 function scanMarkdownStructure(
   text: string,
   mask: boolean,
-): { readonly lines: string[]; readonly fenceStates: readonly MarkdownFenceLine[] } {
+): {
+  readonly lines: string[]
+  readonly fenceStates: readonly MarkdownFenceLine[]
+  readonly fencedBlocks: readonly MarkdownFencedBlock[]
+} {
   const rawText: unknown = text
   const safeText = typeof rawText === 'string' ? rawText : ''
   const rawLines = safeText.replace(/\r\n?/g, '\n').split('\n')
@@ -127,6 +139,8 @@ function scanMarkdownStructure(
     { length: rawLines.length },
     () => ({ inFence: false, isFenceBoundary: false, info: '' }),
   )
+  const fencedBlocks: MarkdownFencedBlock[] = []
+  let fenceLines: string[] = []
 
   const listStack: ListFrame[] = []
   let nextListId = 1
@@ -178,6 +192,13 @@ function scanMarkdownStructure(
 
     // 3. 容器退出时自动闭合其内部的未闭合围栏 / 块级注释
     if (fence !== null && (quoteDepth < fence.quoteDepth || !hasListFrame(fence.listItemId))) {
+      fencedBlocks.push({
+        info: fence.info,
+        body: fenceLines.join('\n'),
+        closed: false,
+        topLevel: fence.quoteDepth === 0 && fence.listItemId === null,
+      })
+      fenceLines = []
       fence = null
     }
     if (blockComment !== null && (quoteDepth < blockComment.quoteDepth || !hasListFrame(blockComment.listItemId))) {
@@ -203,9 +224,17 @@ function scanMarkdownStructure(
         && (closeMatch[3] ?? '').trim() === ''
       ) {
         fenceStates[lineIdx] = { inFence: false, isFenceBoundary: true, info: '' }
+        fencedBlocks.push({
+          info: fence.info,
+          body: fenceLines.join('\n'),
+          closed: true,
+          topLevel: fence.quoteDepth === 0 && fence.listItemId === null,
+        })
+        fenceLines = []
         fence = null
       } else {
         fenceStates[lineIdx] = { inFence: true, isFenceBoundary: false, info: fence.info }
+        fenceLines.push(rawLine)
       }
       if (mask) {
         working[lineIdx] = ''
@@ -281,6 +310,7 @@ function scanMarkdownStructure(
         info: fenceInfo,
       }
       fenceStates[lineIdx] = { inFence: false, isFenceBoundary: true, info: fenceInfo }
+      fenceLines = []
       if (mask) {
         working[lineIdx] = ''
         kinds[lineIdx] = 'masked'
@@ -324,6 +354,15 @@ function scanMarkdownStructure(
     }
   }
 
+  if (fence !== null) {
+    fencedBlocks.push({
+      info: fence.info,
+      body: fenceLines.join('\n'),
+      closed: false,
+      topLevel: fence.quoteDepth === 0 && fence.listItemId === null,
+    })
+  }
+
   if (mask) {
     // Pass 2：按 ATX 单行或连续段落块剥除行内 HTML 注释（保护反引号代码跨度与反斜杠转义）
     let idx = 0
@@ -349,7 +388,18 @@ function scanMarkdownStructure(
     }
   }
 
-  return { lines: working, fenceStates }
+  return { lines: working, fenceStates, fencedBlocks }
+}
+
+/** @internal Brand tag for {@link MaskedMarkdownLines}. */
+export const MASKED_MARKDOWN_BRAND: unique symbol = Symbol('MaskedMarkdownLines')
+
+/**
+ * 经 `maskMarkdown()` 遮罩后的只读等长行数组 branded type。
+ * 结构解析辅助函数接收本类型时，TypeScript 编译期即拒绝未遮罩的裸 `string[]`。
+ */
+export interface MaskedMarkdownLines extends ReadonlyArray<string> {
+  readonly [MASKED_MARKDOWN_BRAND]: true
 }
 
 /**
@@ -360,8 +410,30 @@ export function maskMarkdownLines(text: string): string[] {
 }
 
 /**
+ * 剥离 UTF-8 BOM 并遮罩为 branded `MaskedMarkdownLines`（编译期防止漏调 mask）。
+ */
+export function maskMarkdown(text: string): MaskedMarkdownLines {
+  const safe = typeof text === 'string' && text.charCodeAt(0) === 0xfeff ? text.slice(1) : text
+  return Object.assign(maskMarkdownLines(safe), { [MASKED_MARKDOWN_BRAND]: true as const })
+}
+
+/**
+ * 剥离 UTF-8 BOM 并遮罩为等行数的纯正文 Markdown 字符串（代码块与注释已清空）。
+ */
+export function maskMarkdownText(text: string): string {
+  return maskMarkdown(text).join('\n')
+}
+
+/**
  * 按 CommonMark 围栏规则逐行判定代码围栏归属（支持 ~~~、反引号行内跨度与列表/引用容器）。
  */
 export function scanMarkdownFences(text: string): readonly MarkdownFenceLine[] {
   return scanMarkdownStructure(text, false).fenceStates
+}
+
+/**
+ * 按 CommonMark 围栏规则提取全部代码围栏块（唯一正本，供门禁与契约测试共用）。
+ */
+export function extractFencedBlocks(text: string): readonly MarkdownFencedBlock[] {
+  return scanMarkdownStructure(text, false).fencedBlocks
 }

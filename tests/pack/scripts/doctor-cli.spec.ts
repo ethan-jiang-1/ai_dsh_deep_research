@@ -9,6 +9,7 @@ import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { doctorWorkspaceVerdict } from '../../../packages/deep-research-pack/src/doctor/doctor-core.ts'
 import { validateProfileName } from '../../../packages/deep-research-pack/src/doctor/profile-read.ts'
+import { installedLegacyTeamVersion } from '../../../packages/deep-research-pack/src/doctor/team-layer.ts'
 
 const PACK_ROOT = join(process.cwd(), 'packages', 'deep-research-pack')
 
@@ -96,6 +97,19 @@ test('BUG-920 纯空白 DEEP_RESEARCH_WORKSPACE 视为未设置：doctor 回落 
     assert.equal(explicit.problem, null)
     assert.equal(explicit.workspace, envWs, '非空 env 仍须优先')
     assert.equal(explicit.path, envWs)
+  } finally {
+    rmSync(base, { recursive: true, force: true })
+  }
+})
+
+test('doctor team-layer：检测 0.2.1 遗留实验团队包版本，缺失时返回 null', () => {
+  const base = mkdtempSync(join(tmpdir(), 'doctor-team-layer-'))
+  try {
+    assert.equal(installedLegacyTeamVersion(base), null, '空 profile 目录不得误报残留')
+    const legacyPkgDir = join(base, 'node_modules', '@deepseek-ai', 'dsh-experimental-agent-team-profile')
+    mkdirSync(legacyPkgDir, { recursive: true })
+    writeFileSync(join(legacyPkgDir, 'package.json'), JSON.stringify({ name: '@deepseek-ai/dsh-experimental-agent-team-profile', version: '0.2.1' }), 'utf8')
+    assert.equal(installedLegacyTeamVersion(base), '0.2.1')
   } finally {
     rmSync(base, { recursive: true, force: true })
   }

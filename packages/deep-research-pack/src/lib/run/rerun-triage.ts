@@ -12,6 +12,7 @@
  * `rerunTriageRowsOf(props.t)` 取当前语言。
  */
 import { translateZh, type PackTranslate } from '../shared/i18n.ts'
+import { maskMarkdown } from '../shared/markdown-mask.ts'
 
 /** 一行改法：用户语言 + 后果 + 可复制的一句话。 */
 interface TriageRow {
@@ -81,7 +82,6 @@ export function triageFoldLines(rows: readonly TriageRow[] = RERUN_TRIAGE_ROWS):
   ]
 }
 
-const FENCE_RE = /^\s{0,3}(`{3,}|~{3,})/
 const PRIORITY_HEADING_RE = /^##\s+(?:下一版优先项|next[- ]version priorities)\s*$/i
 const NEXT_H2_RE = /^##\s+\S/
 const LIST_ITEM_RE = /^(?:[-*]|\d+[.)])\s+(.+)$/
@@ -99,27 +99,13 @@ function cleanPriorityLine(raw: string): string | null {
  */
 export function extractNextVersionPriorities(markdown: string | null | undefined): readonly string[] {
   if (typeof markdown !== 'string' || markdown.trim() === '') return []
-  const lines = markdown.split(/\r?\n/)
-  let fenceChar: string | null = null
-  let fenceLen = 0
+  const lines = maskMarkdown(markdown)
   let inSection = false
   const out: string[] = []
 
   for (const rawLine of lines) {
     const trimmed = rawLine.trim()
-    const fenceMatch = FENCE_RE.exec(rawLine)
-    if (fenceMatch?.[1] !== undefined) {
-      const marker = fenceMatch[1]
-      if (fenceChar === null) {
-        fenceChar = marker[0] ?? null
-        fenceLen = marker.length
-      } else if (marker[0] === fenceChar && marker.length >= fenceLen) {
-        fenceChar = null
-        fenceLen = 0
-      }
-      continue
-    }
-    if (fenceChar !== null) continue
+    if (trimmed === '') continue
 
     if (!inSection) {
       if (PRIORITY_HEADING_RE.test(trimmed)) inSection = true

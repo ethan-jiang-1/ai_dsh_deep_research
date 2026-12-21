@@ -26,7 +26,7 @@ import { StatusRecoveryBanners } from './StatusRecoveryBanners.tsx'
 import { blueprintTracksOf, collectStatusNotices, criticHealingStateOf, planIssueKeyOf, receiptIssueKeyOf } from './status-state.ts'
 import { useStatusFeed } from './useStatusFeed.ts'
 import { useObservedSessionId } from '../contract/session-observation.ts'
-import { followWithCleanEndRetry, historyEventsAfter } from '../contract/session-follow.ts'
+import { followMonotonicEvents } from '../contract/session-follow.ts'
 import { isDockedFullscreenTabInfo, useOptionalTabInfo } from '../contract/rightbar-nav.ts'
 import { appendPayloadOf, insertDraftText, useOptionalDraft } from '../contract/prefill.ts'
 import css from './status.module.css'
@@ -550,10 +550,7 @@ export function ResearchStatusTitle(
     const controller = new AbortController()
     void (async () => {
       try {
-        let events: unknown[] = []
-        for await (const frame of followWithCleanEndRetry(follow, sessionId, controller.signal)) {
-          if (frame.kind === 'history') events = historyEventsAfter(events, frame)
-          else events = [...events, frame.event]
+        for await (const { events } of followMonotonicEvents(follow, sessionId, controller.signal)) {
           setHitl(foldHitlPending(events))
         }
       } catch (err) { /* 活标题 fail-soft；卸载 abort 不算失败 */ if (!controller.signal.aborted) console.error('[ResearchStatusTab] 活标题流失败', err) }

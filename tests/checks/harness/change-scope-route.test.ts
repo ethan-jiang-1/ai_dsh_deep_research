@@ -18,6 +18,7 @@ interface ScopePlan {
   stagedCount: number
   verifyGates: string[]
   testPatterns: string[]
+  unroutedFiles: string[]
 }
 
 const planOf = (staged: string[], opts?: { existingFiles?: Set<string> }): ScopePlan => {
@@ -32,6 +33,7 @@ const planOf = (staged: string[], opts?: { existingFiles?: Set<string> }): Scope
     stagedCount: raw.stagedCount,
     verifyGates: raw.verifyGates,
     testPatterns,
+    unroutedFiles: raw.unroutedFiles,
   }
 }
 
@@ -345,4 +347,47 @@ test('BUG-924 checks/*.json owner 配置改动必须路由到消费它的门禁�
       assert.ok(plan.testPatterns.includes(`${stem}.ts`), `${edge.path} 改动必须带契约测试 ${stem}.ts`)
     }
   }
+})
+
+// 负例留证 2026-12-21：mcp/ 刚合入时不在 change-scope-route 中，改 mcp/src/service.ts 掉入未知桶；
+// 全仓遍历零未知桶守卫确保任意新增目录/包/配置脱离 commit 路由即红。
+test('mcp/** 精准路由 + 全仓零未知兜底桶完整性（含未知文件负控）', () => {
+  const mcpSrc = planOf(['mcp/src/service.ts'])
+  assert.equal(mcpSrc.mode, 'scoped')
+  assert.deepEqual(mcpSrc.unroutedFiles, [])
+  assert.ok(mcpSrc.verifyGates.includes('pack-lint'), 'mcp/src 改动必须路由 pack-lint')
+  assert.ok(mcpSrc.testPatterns.includes('mcp/tests/unit/*.spec.ts'), 'mcp/src 改动必须路由 mcp 单元测试')
+  assert.ok(mcpSrc.testPatterns.includes('tests/checks/repo/semantic-guardrails.test.ts'), 'mcp/src 改动必须路由 semantic-guardrails')
+  assert.ok(mcpSrc.testPatterns.includes('tests/checks/test-infra/test-surface.test.ts'), 'mcp/src 改动必须路由 test-surface')
+
+  const mcpTest = planOf(['mcp/tests/unit/hitl-resolver.spec.ts'])
+  assert.ok(mcpTest.testPatterns.includes('mcp/tests/unit/hitl-resolver.spec.ts'))
+  assert.deepEqual(mcpTest.unroutedFiles, [])
+
+  const mcpPkg = planOf(['mcp/package.json'])
+  assert.ok(mcpPkg.verifyGates.includes('pack-lint'))
+  assert.deepEqual(mcpPkg.unroutedFiles, [])
+
+  // 负控：未知路径必须进入 unroutedFiles
+  assert.deepEqual(planOf(['unknown-unrouted-asset.bin']).unroutedFiles, ['unknown-unrouted-asset.bin'])
+
+  // 全仓零未知桶（跳过运行态/生成产物/submodule/node_modules）
+  const skipDirs = new Set(['.git', '.pi', '.pnpm-store', 'node_modules', 'vendor', 'runtime', 'research-workspace', '_tmp'])
+  const skipPrefixes = ['packages/deep-research-pack/lib/', 'mcp/lib/', 'tests/fixtures/_tmp/']
+  const allFiles: string[] = []
+  const walk = (absDir: string, relDir: string): void => {
+    for (const ent of readdirSync(absDir, { withFileTypes: true })) {
+      if (skipDirs.has(ent.name)) continue
+      const rel = relDir === '' ? ent.name : `${relDir}/${ent.name}`
+      if (skipPrefixes.some(prefix => rel.startsWith(prefix))) continue
+      if (rel === '_dist/build-manifest.json') continue
+      const abs = join(absDir, ent.name)
+      if (ent.isDirectory()) walk(abs, rel)
+      else if (ent.isFile() && ent.name !== '.DS_Store' && !ent.name.endsWith('.tgz')) allFiles.push(rel)
+    }
+  }
+  walk(ROOT, '')
+  assert.ok(allFiles.length >= 200, `防空语料：扫描文件数过少（${allFiles.length}）`)
+  const unrouted = planOf(allFiles).unroutedFiles
+  assert.deepEqual(unrouted, [], `以下仓内文件掉入 change-scope-route 未知兜底桶：\n${unrouted.join('\n')}`)
 })

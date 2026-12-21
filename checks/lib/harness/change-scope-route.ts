@@ -217,11 +217,18 @@ export function routePreCommitScope(
   let hasVendor = false
   let hasWriteBoundary = false
   let hasTests = false
+  let hasMcp = false
+  let hasMcpSrc = false
+  let hasSnapshots = false
+  let hasDist = false
+  let hasRepoMeta = false
   let hasScriptOrLegacy = false
   let hasTestTsOrUnknownBaseline = false
   let hasExportJsdoc = false
+  const unroutedFiles: string[] = []
 
   for (const f of files) {
+    let matched = false
     if (
       f === 'vendor/dsh'
       || f.startsWith('vendor/dsh/')
@@ -230,38 +237,46 @@ export function routePreCommitScope(
       || f === 'docs/reference/discipline-matrix.md'
     ) {
       hasVendor = true
+      matched = true
     }
-    if (f.endsWith('.md') || f === '.rgignore') hasDoc = true
-    if (f.startsWith('docs/')) hasDoc = true
-    if (f.startsWith('notes/') || f.startsWith('.agents/skills/')) { hasDoc = true; hasNoteOrSkill = true }
+    if (f.endsWith('.md') || f === '.rgignore') { hasDoc = true; matched = true }
+    if (f.startsWith('docs/')) { hasDoc = true; matched = true }
+    if (f.startsWith('notes/') || f.startsWith('.agents/skills/')) { hasDoc = true; hasNoteOrSkill = true; matched = true }
     if (f.startsWith('.agents/skills/') || /^packages\/deep-research-pack\/presets\/.*\/SKILL\.md$/.test(f)) {
       hasSkillGolden = true
+      matched = true
     }
-    if (f.startsWith('_backlog/')) { hasDoc = true; hasBacklog = true }
+    if (f.startsWith('_backlog/')) { hasDoc = true; hasBacklog = true; matched = true }
     if (f === 'checks/verify/gates/c-notes.ts' || /^checks\/lib\/repo\/note-.*\.ts$/.test(f)) {
       hasNoteOrSkill = true
       hasNoteCode = true
+      matched = true
     }
     if (f === 'checks/lib/repo/backlog-liveness.ts' || f === 'checks/lib/repo/staged-change-pairing.ts') {
       hasBacklog = true
       hasBacklogCode = true
+      matched = true
     }
     if (f === 'checks/lib/repo/backlog-archive-ledger.ts') {
       hasBacklog = true
       hasBacklogCode = true
       hasArchiveLedgerCode = true
+      matched = true
     }
     if (f === 'checks/lib/repo/backlog-gc-core.ts' || f === 'tools/clean/backlog-gc.ts' || f === 'probes/analyze/backlog-history.ts') {
       hasBacklog = true
       hasGcCode = true
+      matched = true
     }
     if (f === 'checks/lib/repo/escape-ledger.ts') {
       hasBacklog = true
       hasEscapeLedgerCode = true
+      matched = true
     }
     // 根目录白名单（2026-12-09）：改登记簿或判据本体的负控测试要一起跑。
     if (f === 'checks/lib/repo/root-layout.ts' || f === 'checks/root-layout.json') {
       tests.add(pickTest('tests/checks/repo/root-layout.test', existing))
+      matched = true
     }
     if (
       f === 'tools/hooks/pre-commit'
@@ -269,9 +284,11 @@ export function routePreCommitScope(
       || f === 'checks/lib/harness/write-boundary.ts'
     ) {
       hasWriteBoundary = true
+      matched = true
     }
     if (f.startsWith('packages/deep-research-pack/')) {
       hasPack = true
+      matched = true
       if (f.startsWith('packages/deep-research-pack/src/')) hasPackSrc = true
       if (
         f === 'packages/deep-research-pack/package.json'
@@ -310,9 +327,18 @@ export function routePreCommitScope(
         hasPackCode = true
       }
     }
-    if (f.startsWith('checks/lib/repo/export-jsdoc')) hasExportJsdoc = true
+    if (f.startsWith('mcp/')) {
+      hasMcp = true
+      matched = true
+      if (f.startsWith('mcp/src/')) hasMcpSrc = true
+      if (f.startsWith('mcp/tests/') && f.endsWith('.spec.ts')) {
+        if (!existing || existing.has(f)) tests.add(f)
+      }
+    }
+    if (f.startsWith('checks/lib/repo/export-jsdoc')) { hasExportJsdoc = true; matched = true }
     if (f.startsWith('checks/') || f.startsWith('tools/') || f.startsWith('probes/')) {
       hasChecksOrTools = true
+      matched = true
       if (f.startsWith('checks/lib/gates/')) hasGatesLib = true
       if (f.startsWith('checks/lib/channel/') || f.startsWith('tools/channel/')) hasChannelCode = true
       if (f.startsWith('checks/lib/analyze/') || f.startsWith('probes/analyze/')) hasAnalyzeCode = true
@@ -324,13 +350,16 @@ export function routePreCommitScope(
     }
     for (const edge of CHECK_CONFIG_OWNER_EDGES) {
       if (f !== edge.path) continue
+      matched = true
       for (const g of edge.gates) gates.add(g)
       for (const stem of edge.tests) tests.add(pickTest(stem, existing))
     }
     if (f.startsWith('.github/workflows/') || f.startsWith('.github/actions/')) {
       hasCiWorkflow = true
+      matched = true
     } else if (f === '.oxlintrc.json' || f === '.oxlintrc.staged.json') {
       hasLintConfig = true
+      matched = true
     } else if (
       f.startsWith('.github/')
       || f === 'package.json'
@@ -341,30 +370,57 @@ export function routePreCommitScope(
       || /^tsconfig.*\.json$/.test(f)
     ) {
       hasRootConfig = true
+      matched = true
+    }
+    if (f.startsWith('snapshots/')) {
+      hasSnapshots = true
+      matched = true
+    }
+    if (f.startsWith('_dist/')) {
+      hasDist = true
+      matched = true
+    }
+    if (
+      f === '.editorconfig'
+      || f === '.git-blame-ignore-revs'
+      || f === '.gitattributes'
+      || f === '.gitignore'
+      || f === '.nvmrc'
+      || f === 'LICENSE'
+    ) {
+      hasRepoMeta = true
+      matched = true
     }
     if (f.startsWith('tests/fixtures/')) {
+      matched = true
       for (const [prefix, mapped] of FIXTURE_ROUTE_MAP) {
         if (f.startsWith(prefix)) {
           for (const stem of mapped) tests.add(pickTest(stem, existing))
         }
       }
     }
-    if (f.startsWith('tests/') && /\.(?:spec\.(?:mjs|ts|tsx)|test\.(?:mjs|ts))$/.test(f)) {
-      hasTests = true
-      // vitest.config.ts 已让 spec/checks/vendor 共享 resolve.tsconfigPaths，staged tests/vendor/** 直接入列 pre-commit 跑真源契约；
-      // 仅跳过 HEAVY_TYPECHECKER_TESTS（几十秒级全仓 checkJs 扫描留给 Push CI）。
-      if (!HEAVY_TYPECHECKER_TESTS.has(f) && (!existing || existing.has(f))) {
-        tests.add(f)
+    if (f.startsWith('tests/')) {
+      matched = true
+      if (/\.(?:spec\.(?:mjs|ts|tsx)|test\.(?:mjs|ts))$/.test(f)) {
+        hasTests = true
+        // vitest.config.ts 已让 spec/checks/vendor 共享 resolve.tsconfigPaths，staged tests/vendor/** 直接入列 pre-commit 跑真源契约；
+        // 仅跳过 HEAVY_TYPECHECKER_TESTS（几十秒级全仓 checkJs 扫描留给 Push CI）。
+        if (!HEAVY_TYPECHECKER_TESTS.has(f) && (!existing || existing.has(f))) {
+          tests.add(f)
+        }
       }
     }
     if (
-      (/\.(?:[cm]?js|sh)$/i.test(f) && !f.startsWith('vendor/') && !f.startsWith('packages/deep-research-pack/lib/'))
+      (/\.(?:[cm]?js|sh)$/i.test(f) && !f.startsWith('vendor/') && !f.startsWith('packages/deep-research-pack/lib/') && !f.startsWith('mcp/lib/'))
       || f === 'checks/language-legacy-scripts.json'
     ) {
       hasScriptOrLegacy = true
     }
     if ((f.startsWith('tests/') && /\.tsx?$/i.test(f)) || f === 'checks/no-unknown-casts-baseline.json') {
       hasTestTsOrUnknownBaseline = true
+    }
+    if (!matched) {
+      unroutedFiles.push(f)
     }
   }
 
@@ -557,6 +613,24 @@ export function routePreCommitScope(
     gates.add('pack-lint')
     tests.add(pickTest('tests/checks/repo/no-unknown-casts.test', existing))
   }
+  if (hasMcp) {
+    gates.add('pack-lint')
+    tests.add('mcp/tests/unit/*.spec.ts')
+    if (hasMcpSrc) {
+      tests.add(pickTest('tests/checks/repo/semantic-guardrails.test', existing))
+      tests.add(pickTest('tests/checks/test-infra/test-surface.test', existing))
+    }
+  }
+  if (hasSnapshots) {
+    tests.add(pickTest('tests/checks/shared/runtime-layout.test', existing))
+  }
+  if (hasDist) {
+    gates.add('market-index')
+    gates.add('dist-manual-version')
+  }
+  if (hasRepoMeta) {
+    for (const baseStem of BASE_SANITY_STEMS) tests.add(pickTest(baseStem, existing))
+  }
   if (hasExportJsdoc) {
     tests.add(pickTest('tests/checks/repo/export-jsdoc.test', existing))
   }
@@ -568,12 +642,13 @@ export function routePreCommitScope(
 
   const mode = files.length === 0
     ? 'empty'
-    : (hasDoc && !hasPack && !hasChecksOrTools && !hasCiWorkflow && !hasLintConfig && !hasRootConfig && !hasTests ? 'docs-only' : 'scoped')
+    : (hasDoc && !hasPack && !hasMcp && !hasChecksOrTools && !hasCiWorkflow && !hasLintConfig && !hasRootConfig && !hasTests ? 'docs-only' : 'scoped')
 
   return {
     mode,
     stagedCount: files.length,
     verifyGates: [...gates],
     testPatterns: [...tests],
+    unroutedFiles,
   }
 }

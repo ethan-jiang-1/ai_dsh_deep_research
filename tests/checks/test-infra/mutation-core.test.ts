@@ -14,7 +14,7 @@ import {
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 
-test('真仓策展目录：32 个非等价变异体覆盖 10 个核心裁判/守卫文件，锚点全部唯一命中', () => {
+test('真仓策展目录：40 个非等价变异体覆盖核心裁判/守卫/深缝文件，锚点全部唯一命中', () => {
   assert.ok(CURATED_MUTANTS.length >= 25, `防空语料：策展变异体过少（${CURATED_MUTANTS.length}）`)
   const files = new Set(CURATED_MUTANTS.map(m => m.file))
   assert.ok(files.size >= 8, `防空语料：覆盖文件过少（${files.size}）`)

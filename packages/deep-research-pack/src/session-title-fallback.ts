@@ -1,5 +1,6 @@
 // session-title-fallback.ts — BUG-514 下游无「未命名」兜底标题派生与冷态和解纯函数。
 // Host 半插件在启动冷对账与活会话 turn/end 兜底时共享；零运行时 @deepseek-ai/* 依赖。
+import { durableAgentPresetOf } from './lib/events/journal-wire.ts'
 
 export interface SessionHeaderLike {
   readonly id: string
@@ -131,11 +132,8 @@ export function isResearchRunActiveInEvents(
   header: SessionHeaderLike,
   events: readonly SessionEventLike[],
 ): boolean {
-  if (header.agentPreset === 'lead') return true
+  if (durableAgentPresetOf(events, header) === 'lead') return true
   for (const event of events) {
-    if (event.type === 'agent-preset/selected' && isRecord(event.data) && event.data.agentPreset === 'lead') {
-      return true
-    }
     if (event.type === 'goal/change') return true
     if (event.type === 'tool/call' && isRecord(event.data)) {
       const name = event.data.name
@@ -214,8 +212,12 @@ function pathBasename(rawPath: string | undefined): string {
   return parts[parts.length - 1] ?? ''
 }
 
-function buildPresetTitle(header: SessionHeaderLike, options?: DeriveFallbackTitleOptions): string {
-  const presetId = typeof header.agentPreset === 'string' ? header.agentPreset.trim() : ''
+function buildPresetTitle(
+  header: SessionHeaderLike,
+  events: readonly SessionEventLike[],
+  options?: DeriveFallbackTitleOptions,
+): string {
+  const presetId = (durableAgentPresetOf(events, header) ?? '').trim()
   const presetLabel = (presetId !== '' && options?.presetLabels?.[presetId])
     || (presetId !== '' ? presetId : DEFAULT_PRESET_LABEL)
   const workspaceName = pathBasename(header.cwd)
@@ -264,7 +266,7 @@ export function deriveFallbackSessionTitle(
   if (isUsableTitle(firstUser)) return truncateTitle(firstUser)
   if (isUsableTitle(firstInbox)) return truncateTitle(firstInbox)
   if (isUsableTitle(firstAssistant)) return truncateTitle(firstAssistant)
-  return buildPresetTitle(header, options)
+  return buildPresetTitle(header, events, options)
 }
 
 /**

@@ -6,7 +6,14 @@ import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import fc from 'fast-check'
 import { SessionId } from '@deepseek-ai/dsh-session/types'
-import { createFollow, hasUserMessage, watchCoach } from '../../../packages/deep-research-pack/src/client/contract/session-follow.ts'
+import {
+  createFollow,
+  followMonotonicEvents,
+  hasUserMessage,
+  watchCoach,
+  type Follow,
+} from '../../../packages/deep-research-pack/src/client/contract/session-follow.ts'
+import type { JournalFrame } from '../../../packages/deep-research-pack/src/client/contract/status-types.ts'
 
 const SID = SessionId('session-follow-pbt')
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => { setTimeout(resolve, ms) })
@@ -94,4 +101,118 @@ test('abort 静默屏障：watchCoach 在 abort 后即使上游继续吐帧也�
   await sleep(5)
   assert.equal(readyCalls, 1, 'history 只触发一次 ready')
   assert.deepEqual(events, [], 'abort 后晚到 coach 事件不得触发 onEvent')
+})
+
+test('PBT: followMonotonicEvents 任意 history(hasMore)/event/clean-end/abort 交错满足单调保序、去重与耗尽契约', async () => {
+  const stepArb = fc.oneof(
+    fc.record({ kind: fc.constant('history' as const), hasMore: fc.boolean(), seqs: fc.array(fc.integer({ min: 0, max: 12 }), { maxLength: 4 }) }),
+    fc.record({ kind: fc.constant('event' as const), seq: fc.integer({ min: 0, max: 12 }) }),
+    fc.record({ kind: fc.constant('clean-end' as const) }),
+    fc.record({ kind: fc.constant('abort' as const) }),
+  )
+  await fc.assert(
+    fc.asyncProperty(
+      fc.array(stepArb, { minLength: 1, maxLength: 10 }),
+      fc.integer({ min: 0, max: 2 }),
+      fc.constantFrom('throw' as const, 'stop' as const),
+      async (steps, maxRetries, onExhausted) => {
+        // 将 steps 切分为多轮 stream 尝试（clean-end 开启下一轮）
+        const segments: Array<Array<{ frame?: JournalFrame; abort?: boolean }>> = [[]]
+        for (const step of steps) {
+          const cur = segments[segments.length - 1]
+          if (cur === undefined) break
+          if (step.kind === 'clean-end') {
+            segments.push([])
+          } else if (step.kind === 'abort') {
+            cur.push({ abort: true })
+          } else if (step.kind === 'history') {
+            cur.push({
+              frame: {
+                kind: 'history',
+                events: step.seqs.map(seq => ({ seq })),
+                hasMore: step.hasMore,
+              },
+            })
+          } else {
+            cur.push({ frame: { kind: 'event', event: { seq: step.seq } } })
+          }
+        }
+        const controller = new AbortController()
+        let attempts = 0
+        let expectedEvents: number[] = []
+        let expectedCleanEnds = 0
+        let expectedThrew = false
+        let modelAborted = false
+        const follow: Follow = async function* (_target, _signal) {
+          const seg = segments[attempts] ?? []
+          attempts += 1
+          for (const item of seg) {
+            if (item.abort) {
+              controller.abort()
+              yield { kind: 'event', event: { seq: 999 } }
+              return
+            }
+            if (item.frame !== undefined) yield item.frame
+          }
+        }
+        const actualObserved: number[][] = []
+        const expectedObserved: number[][] = []
+        for (let segIdx = 0; ; segIdx += 1) {
+          const seg = segments[segIdx] ?? []
+          let segAborted = false
+          for (const item of seg) {
+            if (item.abort) {
+              segAborted = true
+              modelAborted = true
+              break
+            }
+            const frame = item.frame
+            if (frame === undefined) continue
+            if (frame.kind === 'history') {
+              const incoming = frame.events.map(ev => (ev as { seq: number }).seq)
+              if (frame.hasMore !== true || expectedEvents.length === 0) {
+                expectedEvents = [...incoming]
+              } else {
+                const seen = new Set(expectedEvents)
+                const next = [...expectedEvents]
+                for (const seq of incoming) {
+                  if (!seen.has(seq)) { seen.add(seq); next.push(seq) }
+                }
+                expectedEvents = next
+              }
+            } else {
+              expectedEvents = [...expectedEvents, (frame.event as { seq: number }).seq]
+            }
+            expectedObserved.push([...expectedEvents])
+          }
+          if (segAborted) break
+          expectedCleanEnds += 1
+          if (expectedCleanEnds > maxRetries) {
+            expectedThrew = onExhausted === 'throw'
+            break
+          }
+        }
+        let threw = false
+        try {
+          for await (const update of followMonotonicEvents(follow, SID, controller.signal, {
+            maxRetries,
+            retryDelayMs: 0,
+            onExhausted,
+          })) {
+            actualObserved.push(update.events.map(ev => (ev as { seq: number }).seq))
+          }
+        } catch {
+          threw = true
+        }
+        assert.equal(threw, expectedThrew, `exhaustion throw mismatch: onExhausted=${onExhausted} maxRetries=${maxRetries}`)
+        assert.deepEqual(actualObserved, expectedObserved)
+        assert.ok(attempts <= expectedCleanEnds + 1)
+        if (modelAborted) {
+          assert.equal(threw, false, 'abort 后不得抛耗尽错')
+          assert.ok(actualObserved.every(seqList => !seqList.includes(999)), 'abort 后晚到帧不得进入结果')
+        }
+      },
+    ),
+    { numRuns: 60 },
+  )
 })

@@ -1,27 +1,29 @@
 /**
- * agent-preset.ts —— vendor `agentPreset` Session projection 的 shared 折叠：
- * `init: header.agentPreset ?? null`，随后每条 `agent-preset/selected` 覆盖（last selected wins）。
- *
- * 正本 = vendor/dsh/packages/preset/agent-preset-registry/src/session.ts
- * （「Reconstruction reads the `agentPreset` Session projection, never the header alone.」）。
- * 会话头只记录创建时的 preset；blank 会话可改选，durable 选择在事件里（BUG-890 / BUG-891）。
+ * agent-preset.ts —— vendor `agentPreset` Session projection 的 checks 侧入口。
+ * 单一正本已下沉至 `packages/deep-research-pack/src/lib/events/journal-wire.ts#durableAgentPresetOf`；
+ * 本文件原样再导出并提供 JSONL 文本快扫包装 `durableAgentPresetFromJsonl`。
  */
-export function durableAgentPresetOf(events: readonly unknown[]): string | null {
-  let preset: string | null = null
-  let headerSeen = false
-  for (const event of events) {
-    if (typeof event !== 'object' || event === null) continue
-    const rec = event as { readonly type?: unknown; readonly agentPreset?: unknown; readonly data?: unknown }
-    if (rec.type === 'session' && !headerSeen) {
-      headerSeen = true
-      preset = typeof rec.agentPreset === 'string' ? rec.agentPreset : null
-      continue
-    }
-    if (rec.type !== 'agent-preset/selected') continue
-    const data = rec.data
-    if (typeof data !== 'object' || data === null) continue
-    const next = (data as { readonly agentPreset?: unknown }).agentPreset
-    if (typeof next === 'string') preset = next
+import { durableAgentPresetOf } from '../../../packages/deep-research-pack/src/lib/events/journal-wire.ts'
+
+export { durableAgentPresetOf }
+
+/**
+ * 从原始 JSONL 会话日志文本 fast-scan 出 durable `agentPreset`（仅解析首行 header 与含
+ * `agent-preset/selected` 的行，再统一委托 `durableAgentPresetOf`）。
+ */
+export function durableAgentPresetFromJsonl(text: string): string | null {
+  const lines = text.split('\n')
+  const first = lines[0] ?? ''
+  let header: unknown
+  try { header = JSON.parse(first) } catch { return null }
+  if (typeof header !== 'object' || header === null || (header as { readonly type?: unknown }).type !== 'session') {
+    return null
   }
-  return preset
+  const events: unknown[] = [header]
+  for (let i = 1; i < lines.length; i += 1) {
+    const line = lines[i] ?? ''
+    if (!line.includes('agent-preset/selected')) continue
+    try { events.push(JSON.parse(line)) } catch { /* 坏行跳过 */ }
+  }
+  return durableAgentPresetOf(events)
 }

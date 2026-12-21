@@ -2,7 +2,7 @@
 // pre-commit-scope.ts — 消费 routePreCommitScope 并按盘上实际存在文件展开测试列表，供 tools/hooks/pre-commit 使用。
 
 import { spawnSync } from 'node:child_process'
-import { readdirSync } from 'node:fs'
+import { existsSync, readdirSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { routePreCommitScope } from '../../checks/lib/harness/change-scope-route.ts'
@@ -10,6 +10,7 @@ import { routePreCommitScope } from '../../checks/lib/harness/change-scope-route
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 
 function walkTestFiles(dir: string, out: string[] = []): string[] {
+  if (!existsSync(dir)) return out
   for (const ent of readdirSync(dir, { withFileTypes: true })) {
     if (ent.name === 'fixtures' || ent.name === '_tmp' || ent.name === 'node_modules') continue
     const p = join(dir, ent.name)
@@ -71,7 +72,10 @@ function main() {
     staged = r.stdout.split(/\r?\n/).filter(Boolean)
   }
 
-  const allTests = walkTestFiles(join(ROOT, 'tests'))
+  const allTests = [
+    ...walkTestFiles(join(ROOT, 'tests')),
+    ...walkTestFiles(join(ROOT, 'mcp', 'tests')),
+  ]
   const existingSet = new Set(allTests)
   const plan = routePreCommitScope(staged, { existingFiles: existingSet })
 

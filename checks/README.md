@@ -65,7 +65,7 @@
 | loader-smoke.support.ts | method-library-tool.e2e | 真 Loader 冒烟共享装配：src 模式 + tsx 源导入 + 仓 tsconfig + 隔离 headless profile `node_modules` 链接本包；调用方只留夹具路径/预算与断言 | 支援件（真 Loader） |
 | snapshot-replay.entry.ts | 场景 manifest 驱动的角色面组装回放（persona/header 全序列/四处注入，含时钟序列 + `--layers a` `A·settlements` 全消费断言；research-face = 四研究角色 + 方法编辑）+ 声明的渲染金标准；场景集 = `snapshots/replay/` 下含 snapshot.json 的全部目录（发现式，`--face <name>` 定向单集） | keyless（RPC/解压子进程，无模型；A/B 进 CI `snapshot-replay`，`--layers a,b`；C 本地已复验（需 Chromium）；须先 source tools/env.sh） |
 | gates.e2e.ts | 门禁自测：临时副本注入回归经真实 verify 入口点名报红 + 零注入对照组；`--gate=<门禁名[,名]>` 只跑该门禁的案例（改门禁的日常迭代口，末尾自报仅跑几个）、`--case=<id[,id]>` 再收窄（两者取交集）；**日常只跑被改门禁的案例，全量只在发布/nightly**；fixture 复用（有界并行默认 4；--jobs）；全量或 `--gate=staged-change-pairing` / `pin-agreement` 时并入 `runGitEnvChecks()` 真 CLI git-env 两态（吸收原 gates-git-env） | keyless（git/node 子进程，无模型） |
-| mutation.e2e.ts | 策展内存变异器：10 个核心裁判/守卫文件 × 32 个严格非等价变异体，Vite `enforce: pre` 内存注入 + 命中标记 + 100% 击杀门槛（零 Stryker、不依赖 shallow clone diff） | keyless（node 子进程，无模型） |
+| mutation.e2e.ts | 策展内存变异器：40 个严格非等价变异体，Vite `enforce: pre` 内存注入 + 命中标记 + 100% 击杀门槛 + `--file`/`--id` 定向（零 Stryker、不依赖 shallow clone diff） | keyless（node 子进程，无模型） |
 | client-hitl.entry.ts | 活标题触发与挂起显性化 | 真模型档 |
 | l4-lite.e2e.ts | 全角色真模型响应（含 method-editor）+ scout web_search 调用 | 真模型档 |
 | team-preflight.e2e.ts | 0.2.2 具名 `subagent(agent_preset=...)` 组队、角色 preset 组合画像与 `send_message` 回报 | 真模型档 |
@@ -122,7 +122,7 @@
 | 模块 | 被谁消费 | 说明 |
 |---|---|---|
 | lib/repo/content-budget.ts | b-pack、content-disclosure.spec、e-workspace | 常驻面预算唯一正本：T0 两级（下放 10,000 / 硬顶 12,288）+ 全量角色 persona 与常驻合计的 char/byte/token |
-| lib/repo/dist-manual-body.ts | dist-manual-freshness.test、e-workspace | dist-manual-version 正文新鲜度纯判据：源手册（null=缺席）与 `_dist/安装手册.md` 的锚点/正文比较（BUG-922/923 fail-loud） |
+| lib/repo/dist-manual-body.ts | dist-manual-freshness.test、e-workspace、gate-core-four-state.test | dist-manual-version 正文新鲜度纯判据：源手册（null=缺席）与 `_dist/安装手册.md` 的锚点/正文比较（BUG-922/923 fail-loud） |
 | lib/shared/roles.ts | content-disclosure.spec、core-decoupling.spec、cross-surface-matrices.spec、run-anchor.spec、defaults-effect.spec、discipline-probe、fetch-fallback-orchestration.spec、guards-effect.spec、l4-lite.e2e、method-library-tool.e2e、migrate-replay-fixtures、plan-gate、preset.e2e、presets.spec、release.entry、replay-fixtures.spec、replay-pins.spec、replay-project.spec、replay-scene.spec、role-consumer-matrix.spec、snapshot-replay.entry、strategy-core.spec、subagent-team-orchestration.spec、team-preflight.e2e、verdict-audit.spec | 角色清单访问器（presetRoles = 盘上全部；researchRoles = 研究面；事实源 = 盘上 presets/） |
 | lib/shared/sandbox-capability.ts | sandbox-capability.spec、start-channel | 嵌套沙箱探测判据（darwin 上 sandbox-exec 失败/EPERM = 脚本层不可用；其它平台 null） |
 | lib/shared/boot-port.ts | client-load.entry、cockpit-locale.entry、demo-showcase、exploratory-overlay、port-reclaim.spec、snapshot-replay.entry | 自动端口的有界重选（BUG-338）：纯逻辑，pick/boot 注入；显式端口不重选 |
@@ -152,7 +152,7 @@
 | lib/gates/strategy-core.ts | protocol-audit-core、strategy-core.spec | Strategy 投影（K/O/G/B）纯派生：Protocol + plan + topics → 通道/worker/角色/拓扑/门/预算；不读模型/会话 |
 | lib/analyze/stream-diagnostics-core.ts | stream-diagnostics、stream-diagnostics.spec | 模型活动会话筛选（活动事件预筛后再按日志 mtime 取最近 N）+ 尝试时间线投影（assistant/message 计成功、assistant/attempt 计失败/无落面，终态三判 alive-or-idle/recovered/dead） |
 | lib/shared/run-state.ts | ask-drive、bundle-sessions、cdp-ask.entry、crash-recovery-replay.spec、hitl-answer、live-incident、resume-kickoff、run-e2e、run-state.spec、session-events、session-replay、watch-run | run 操作面状态谓词 |
-| lib/shared/agent-preset.ts | node-gate-session-gates、run-state、run-state.spec | vendor `agentPreset` Session 投影的 shared 折叠（header init + 逐条 `agent-preset/selected` apply，last wins；BUG-890/891） |
+| lib/shared/agent-preset.ts | node-gate-session-gates、run-state、run-state.spec、run-trajectory-core、session-replay | vendor `agentPreset` Session 投影的 shared 折叠（header init + 逐条 `agent-preset/selected` apply，last wins；BUG-890/891） |
 | lib/shared/turn-shape.ts | run-state、rebuild-guard、turn-shape.spec | 回合形状纯谓词唯一正本（turn/start 多于 turn/end = 仍开着）：run 观测面与 run-driver 在飞守卫共用；零依赖，故无 tsx 的驱动壳也能 import |
 | lib/channel/rebuild-guard.ts | run-driver、rebuild-guard.test | host 漂移自愈前的在飞守卫：近窗会话里"开回合 + 5 分钟内写过"= 阻碍；停着的开回合（HITL 挂着）不阻碍（重启不终局化，BUG-009）；读不出且刚写过 = 保守阻碍 |
 | lib/gates/run-source-node.ts | run-context-node.spec、run-gate-cli、schema-scan | node:fs 的 RunSource 适配器：list/read/version；ENOENT → missing，其余 → unreadable；行窗口与 eof 语义对齐 vendor workspaceFiles |
@@ -195,7 +195,8 @@
 | lib/repo/staged-change-pairing.ts | staged-change-pairing.test、f-repo | 暂存区成对变更判据（归档卡↔Note、ui.expected↔lastRewrite、冷账本含 `permanentGuards` 与 `epochs` 的单调棘轮）；纯函数，git 由门禁注入 |
 | lib/repo/git-env.ts | context、write-boundary-check、gates.e2e、client-load.entry | verify 子进程 git 环境两态正本：index 面保留 `GIT_INDEX_FILE`，worktree/子模块面全剥（BUG-793/811） |
 | lib/repo/test-placement.ts | f-repo、pack-mirror.test、test-lanes.test、test-owner-mirror.test、test-placement.test | tests 落点闭集：全集 − 已知子集 = 空（未知子树/深度/平铺根 = 红；BUG-191/200） |
-| lib/repo/root-layout.ts | f-repo、root-layout.test | 根目录 tracked 顶层白名单判据：`git ls-files` 顶层 ↔ 登记簿双向对账 + 批准证据（kind / role / approved / 点名该路径的 Note）；范围只到 tracked 面（2026-12-09） |
+| lib/repo/pack-surface.ts | b-pack-surface、gate-core-four-state.test | pack surface 四方同步与 Host 引擎护栏纯判据核（`string \| null` 全输入 fail-loud） |
+| lib/repo/root-layout.ts | f-repo、gate-core-four-state.test、root-layout.test | 根目录 tracked 顶层白名单判据：`git ls-files` 顶层 ↔ 登记簿双向对账 + 批准证据（kind / role / approved / 点名该路径的 Note）；范围只到 tracked 面（2026-12-09） |
 | lib/repo/doc-prose-paths.ts | doc-prose-paths.test | 散文路径枚举薄壳（枚举正本 = doc-surface；BUG-204 的 API 不动） |
 | lib/repo/doc-surface.ts | a-docs、f-repo、doc-prose-paths、note-paths、doc-surface-shapes.test | live 文档可读面的唯一枚举器：形态台账（SHAPES / COMMAND_FORMS）↔ 订单案例对账、命令归一（env 前缀 / `./` / 包装器 / `&&` / heredoc / 缩进 / YAML 折叠块）、退役根判据 |
 | lib/repo/note-paths.ts | a-docs、backlog-gc、f-repo、note-paths.test | Agent Note 现在时段路径合同判据：节过滤器（历史证据节不读）+ 两条原理性放行（历史节 / 负知识句宾语）+ 盘面 ∪ 搬家簿解析；live 文档与 notes 共用 `pathExistsForDoc` 一个解析器 |
@@ -205,7 +206,7 @@
 | lib/channel/start-lock.ts | start-channel、start-lock.test | 启动互斥：原子 mkdir + 每次取得的独有 owner 文件；release 仅删除本代文件并 rmdir，无在线 stale 接管；两个入口由 start-channel 统一持有 |
 | lib/channel/profile-guard.ts | run-driver、profile-guard.test | run-driver 的非默认 profile 守卫：默认 profile 放行，其余 fail-loud（显式 `--allow-stale-profile` 才继续） |
 | lib/channel/profile-rebuild-decision.ts | profile-rebuild-decision.test | profile 损坏重建放行纯决策（无痕迹=重装；有痕迹未放行=拒；`DSH_RUN_REBUILD=1`=备份→重建→恢复）与 `tools/channel/boot-run-body.sh` 契约检查 |
-| lib/gates/findings-core.ts | evidence-audit-core、node-gate-run-gates、protocol-core、review-contract、verdict-audit-core、findings-contract.spec、template-contract.spec、topics-contract.spec、topics-parsing.spec、skill-parser-contract.spec、text-encoding-equivalence.spec | findings gap 四态 / lenses / lens_gaps 差集 / scope_role 闭集 |
+| lib/gates/findings-core.ts | evidence-audit-core、markdown-metamorphic-oracle.spec、node-gate-run-gates、protocol-core、review-contract、verdict-audit-core、findings-contract.spec、template-contract.spec、topics-contract.spec、topics-parsing.spec、skill-parser-contract.spec、text-encoding-equivalence.spec | findings gap 四态 / lenses / lens_gaps 差集 / scope_role 闭集 |
 | lib/gates/review-contract.ts | node-gate-delivery-gate、review-contract.spec | review 覆盖表（topic × lens）+ CRITICAL 与 readiness 交叉 |
 | lib/gates/plan-gate.ts | node-gate-contracts.spec、node-gate-core、plan-gate.spec、skill-parser-contract.spec、template-contract.spec、text-encoding-equivalence.spec | plan 图硬结构（环/悬空/重号/自依赖）+ owner/kind/lifecycle/剩余工作/版本快照 |
 | lib/harness/role-picker.ts | client-load.entry、role-picker.test | 角色选择器纯判据：四研究角色连续相邻 + Method Editor（D37）；逐角色 C 归场景级 |
@@ -246,11 +247,11 @@
 | lib/test-infra/e2e-sandbox-isolation.ts | e2e-sandbox-isolation.test | E2E 产物隔离静态守卫：扫描 `checks/smoke`、`probes`、`tools/record` 中 `session/create` 调用，必须走 e2e-sandbox 或登记允许清单（两份自带隔离入口在白名单） |
 | lib/harness/gates-cases.ts | gates.e2e、verify-gates.test、doc-surface-shapes.test、d-vendor | 门禁自测的注入案例表（纯 fs mutate；git add 由驱动壳统一执行）与 pin-agreement 排除面正本 |
 | lib/harness/gates-cli.ts | gates.e2e、gates-cli.spec | gates.e2e 的 flag/数值输入归一（--case/--jobs 两形状，空值/未知参数 exit 2）与有界并发（BUG-195/203） |
-| lib/repo/fix-evidence.ts | backlog-gc-core、backlog-liveness、fix-evidence.test、staged-change-pairing | bug 修复卡实证合同：改动/红证/绿证 + 可重放红证/测试资产；活跃 修复落地 与归档共用 |
+| lib/repo/fix-evidence.ts | backlog-gc-core、backlog-liveness、fix-evidence.test、markdown-metamorphic-oracle.spec、staged-change-pairing | bug 修复卡实证合同：改动/红证/绿证 + 可重放红证/测试资产；活跃 修复落地 与归档共用 |
 | lib/test-infra/workspace-parsers.ts | ci-routing.test、ci-workflow、critic-calibration-probe、exploratory-overlay.spec、markdown-mask-conformance.spec、markdown-mask-diff.spec、note-scan.test、plan-mdast.spec、record-ci-oracle、replay-fixtures.spec、skill-parser-contract.spec、text-fold.spec、verdict-conformance.spec、workspace-parsers.test | 锁定在 `node_modules/.pnpm` 内的外部纯函数解析器加载器（`yaml@2` + `mdast-util-from-markdown@2`；防向上穿透宿主机目录） |
 | lib/repo/note-scan.ts | c-notes、note-owner、note-scan.test、markdown-mask-conformance.spec | notes 门禁的 Markdown 块级扫描：复用 `src/lib/markdown-mask.ts` 单一正本，与 `mdast` 直接在测试进程内逐行对账（BUG-169/175/178/179/183/185） |
 | lib/test-infra/asset-ledger.ts | asset-ledger.test、guard-ledger.test、record-asset-ledger | 测试资产组合账生成器：lane/class/cost/uniqueClaim/oracleType/sunset（AST 自动推导 oracleType，禁手写 OVERRIDES）；与盘上测试和守卫账双向对账 |
-| lib/test-infra/mutation-core.ts | mutation-core.test、mutation.e2e | 零 Stryker 确定性策展变异目录与唯一命中校验核（32 个非等价变异体 × 10 个核心裁判/守卫文件） |
+| lib/test-infra/mutation-core.ts | mutation-core.test、mutation.e2e | 零 Stryker 确定性策展变异目录与唯一命中校验核（40 个非等价变异体，支持 `--file`/`--id` 定向） |
 | lib/test-infra/ci-workflow.ts | ci-jobs.test、ci-routing.test、ci-workflow-oracle.test、ci-workflow.test、model-workflow.test、record-ci-oracle、smoke-registry.test | GitHub Actions 执行面与写入侧规范门：`yaml@2` 解析 `on:`/`jobs:`/`needs` + `bash -eo pipefail` 执行面 + `ciWorkflowRunProblems`（BUG-172/184/187/190） |
 | lib/test-infra/smoke-assets.ts | smoke-assets.test、smoke-registry.test、smoke-oracle-surface.test、smoke-cost-budget.test | `checks/smoke` 顶层分类（普通文件/目录/symlink/其它）与扁平合同违规项；symlink 不再静默消失（BUG-176） |
 | lib/shared/artifact-freshness.ts | artifact-freshness.test、lifecycle.entry、export-dist、release-check、e-workspace | `_dist` 产物 mtime 不早于 pack 源/构建（src/lib/presets/content/package）；旧 tarball → exit 2（BUG-174） |
@@ -263,7 +264,7 @@
 | lib/gates/node-gate-run-gates.ts | node-gate-contracts.spec、node-gate-core、node-gate-leads.spec、node-gate-session.spec、findings-contract.spec、text-encoding-equivalence.spec | leads、版本与标题退化门 |
 | lib/gates/node-gate-delivery-gate.ts | node-gate-core、node-gate-delivery.spec、readiness-declaration.spec、run-receipt.spec | 门A 交付完整性判据 |
 | lib/gates/node-gate-reader-gate.ts | node-gate-core、node-gate-reader.spec | 门C 读者版合同：同版/六节/长度/无来源路径；数字子集只 WARN；旧场/quick_factual 豁免 |
-| lib/gates/schema-scan-core.ts | node-gate-contracts、node-gate-contracts.spec、node-gate-core、node-gate-delivery-gate、node-gate-reader-gate、node-gate-run-gates、node-gate-session-gates、protocol-audit、run-accept、run-bundle-charter.spec、run-receipt.spec、schema-scan、schema-scan.spec、silent-zone-core、verdict-audit | 节点 I/O 契约在场级断言判据核（交付日/研究类型/条件件豁免/断代定红——从 run-gates 下沉修 lib→入口层反向依赖） |
+| lib/gates/schema-scan-core.ts | markdown-metamorphic-oracle.spec、node-gate-contracts、node-gate-contracts.spec、node-gate-core、node-gate-delivery-gate、node-gate-reader-gate、node-gate-run-gates、node-gate-session-gates、protocol-audit、run-accept、run-bundle-charter.spec、run-receipt.spec、schema-scan、schema-scan.spec、silent-zone-core、verdict-audit | 节点 I/O 契约在场级断言判据核（交付日/研究类型/条件件豁免/断代定红——从 run-gates 下沉修 lib→入口层反向依赖） |
 | lib/analyze/run-dashboard-core.ts | evaluation-contract.test、run-dashboard、run-dashboard-html、run-dashboard.spec | M2 run 观察面解析/场景/模型纯管线（全 fail-soft；HTML 渲染 = run-dashboard-html，CLI/watch/写盘归壳） |
 | lib/analyze/run-dashboard-html.ts | run-dashboard、run-dashboard.spec | M2 run 观察面 HTML 渲染薄壳（纯字符串拼接；矩阵/统计来自 core，不读盘） |
 | lib/gates/evidence-audit-core.ts | evidence-audit、evidence-audit.spec、provenance.spec、skill-parser-contract.spec、template-contract.spec、text-encoding-equivalence.spec | 证据溯源审计判据核心（readLog 注入同上） |
@@ -273,7 +274,7 @@
 | lib/channel/runtime-clean-core.ts | runtime-clean、runtime-clean.spec、runtime-layout.test | 运行区布局闭集与清理/审计纯判据：四桶契约 + 白名单容器/缓存/滚动/实验根 + 子树最新 mtime 保留期；在飞锁/symlink/未知名/穿越 fail-closed |
 | lib/shared/run-receipt.ts | node-gate-delivery-gate、prevention-negative-corpus.spec、run-accept、run-bundle-charter.spec、run-receipt.spec、text-encoding-equivalence.spec | 交付回执（delivered/manifest/acceptance）纯生成与校验：present 取最新版本化、语料根写可复算标签、final/audit/reader 哈希复算（门A/门C 消费） |
 | lib/repo/wide-suppress.ts | f-repo、wide-suppress.test | 词法注释级宽抑制检查核（跳过字符串/模板/正则字面量；拦截 `eslint-disable`/`oxlint-disable` 块抑制、`@ts-nocheck`/`@ts-ignore` 与无规则行内抑制） |
-| lib/repo/lint-rule-fingerprint.ts | b-pack-lint、lint-rule-fingerprint.test | `.oxlintrc.json` 规则集指纹核（规范化 sha256：`plugins`/`categories`/`options.typeAware`/`ignorePatterns`/全部规则含显式 `off` 均入指纹）+ 规模画像；门禁入口防篡改的唯一判据 |
+| lib/repo/lint-rule-fingerprint.ts | b-pack-lint、gate-core-four-state.test、lint-rule-fingerprint.test | `.oxlintrc.json` 规则集指纹核（规范化 sha256：`plugins`/`categories`/`options.typeAware`/`ignorePatterns`/全部规则含显式 `off` 均入指纹）+ 规模画像；门禁入口防篡改的唯一判据 |
 | lib/test-infra/run-silent-core.ts | run-silent、run-silent-core.test | Vitest 输出解析与防空跑判据（兼容 node:test TAP/Spec 历史格式）：`executed_tests > 0`、`fail/cancelled == 0`、`skipped/todo == 0`，剔除零命中空文件包装 |
 | lib/harness/change-scope-route.ts | pre-commit-scope、change-scope-route.test | `pre-commit` 暂存改动面路由器：按改动目录选跑 `--only` 门禁与域内快速测试（重型全仓 TS Compiler 与全量类型门留 Push CI） |
 | lib/harness/viewport-geometry.ts | client-load-audit.support、viewport-geometry.spec | 真浏览器物理几何（水平溢出/右缘裁切/压扁/`elementFromPoint` 遮挡）、活 DOM 选择器命中率与 `@media print`/活 DOM 对比度（`rgb`/`rgba` 与 `color-mix` 序列化 `color(srgb ...)`、不可解析色 fail-loud）纯裁决核 |

@@ -151,9 +151,9 @@ intent: 用三轮探索数据、本仓既有防线与外部工程实践，找出
 
 ## 8. 相关本仓证据
 
-- [docs/testing.md](../../../docs/testing.md) · [质量架构 v2](../../../notes/implemented/testing/2026-12-05-quality-architecture-v2.md) · [classics 预防资产](../../../notes/implemented/testing/2026-12-20-classics-prevention-assets.md)
-- 第一轮复盘：`_backlog/_archived/research/classics-batch-retro/2026-12-20-classics-batch-retro.md`
-- 第二轮结果：[classics-round2](../../_archived/research/classics-round2/README.md)；第三轮结果：[classics-round3](../../_archived/research/classics-round3/README.md)
+- [docs/testing.md](../../../../docs/testing.md) · [质量架构 v2](../../../../notes/implemented/testing/2026-12-05-quality-architecture-v2.md) · [classics 预防资产](../../../../notes/implemented/testing/2026-12-20-classics-prevention-assets.md)
+- 第一轮复盘：`../classics-batch-retro/2026-12-20-classics-batch-retro.md`
+- 第二轮结果：[classics-round2](../classics-round2/README.md)；第三轮结果：[classics-round3](../classics-round3/README.md)
 - 89 张卡：`_backlog/_archived/fixed_bugs/`（热窗）+ `_backlog/_archived/ledger.json`（冷归档）
 - 现有变异目录：`checks/lib/test-infra/mutation-core.ts`（32 个 curated mutants）与 `checks/smoke/mutation.e2e.ts`
 - 现有 `self-referential` 预算：`tests/checks/test-infra/asset-ledger.test.ts`

@@ -25,6 +25,7 @@ import { localDateStr } from '../shared/local-date.ts'
 import { stripEvidenceVerbatimQuotes } from '../shared/path-hygiene.ts'
 import { isEvidenceCardName } from '../../../packages/deep-research-pack/src/lib/run/artifact-content.ts'
 import { runTypeFromQuestionText } from '../../../packages/deep-research-pack/src/lib/review/review-readiness.ts'
+import { maskMarkdownText } from '../../../packages/deep-research-pack/src/lib/shared/markdown-mask.ts'
 
 const CONTRACT_DATE = '2026-09-29'
 /** 当前 run bundle 契约版本（run.md 的 `schema:`，整数；模板写、门禁按整数分档）。
@@ -54,7 +55,7 @@ export function deliveryDate(bundleDir: string): string | null {
 export function contractEpochOf(bundleDir: string): string | null {
   const p = join(bundleDir, 'run.md')
   if (!existsSync(p)) return null
-  const m = /^\s*[-*]?\s*contract\s*[:：]\s*(\d{4}-\d{2}-\d{2})\b/m.exec(readFileSync(p, 'utf8'))
+  const m = /^\s*[-*]?\s*contract\s*[:：]\s*(\d{4}-\d{2}-\d{2})\b/m.exec(maskMarkdownText(readFileSync(p, 'utf8')))
   return m?.[1] ?? ''
 }
 
@@ -68,7 +69,7 @@ const SCHEMA_LINE_RE = /^\s*[-*]?\s*(?:\*\*)?schema(?:\*\*)?\s*[:：]\s*(.*?)\s*
 export function runSchemaOf(bundleDir: string): number | null {
   const p = join(bundleDir, 'run.md')
   if (!existsSync(p)) return null
-  const m = SCHEMA_LINE_RE.exec(readFileSync(p, 'utf8'))
+  const m = SCHEMA_LINE_RE.exec(maskMarkdownText(readFileSync(p, 'utf8')))
   if (m === null) return null
   const rawSchema = (m[1] ?? '').replace(/\s*#.*$/u, '').trim()
   return /^\d+$/u.test(rawSchema) ? Number(rawSchema) : Number.NaN
@@ -96,7 +97,7 @@ export function schemaIssueOf(bundleDir: string): string | null {
 export function createdDateOf(bundleDir: string): string | null {
   const p = join(bundleDir, 'run.md')
   if (!existsSync(p)) return null
-  const m = /^\s*[-*]?\s*created\s*[:：]\s*(\d{4}-\d{2}-\d{2})\b/m.exec(readFileSync(p, 'utf8'))
+  const m = /^\s*[-*]?\s*created\s*[:：]\s*(\d{4}-\d{2}-\d{2})\b/m.exec(maskMarkdownText(readFileSync(p, 'utf8')))
   return m?.[1] ?? null
 }
 
@@ -241,8 +242,9 @@ export function scanBundle(bundleDir: string): BundleScanRow {
   const warn: string[] = []
   const has = (f: string): boolean => existsSync(join(bundleDir, f))
   const q = read(join(bundleDir, 'question.md'))
-  if (q === null) core.push('question.md 缺席（节点1）')
-  else if (!/(?:^|\n)#+[^\n]*Decisions/i.test(q) && !q.includes('§Decisions')) core.push('question.md 无 §Decisions 节（节点1）')
+  const qMasked = q === null ? null : maskMarkdownText(q)
+  if (qMasked === null) core.push('question.md 缺席（节点1）')
+  else if (!/(?:^|\n)#+[^\n]*Decisions/i.test(qMasked) && !qMasked.includes('§Decisions')) core.push('question.md 无 §Decisions 节（节点1）')
   if (!has('topics.md')) core.push('topics.md 缺席（节点1）')
   // 条件件（节点3/6）：类型在场 → 豁免；不在场 → 违约
   const type = runType(bundleDir)
@@ -258,7 +260,7 @@ export function scanBundle(bundleDir: string): BundleScanRow {
   }
   if (!has('findings.md')) core.push('findings.md 缺席（节点5）')
   const rv = read(join(bundleDir, 'review.md'))
-  const hasReadinessVerdict = (text: string): boolean => text.split('\n').some(line => (
+  const hasReadinessVerdict = (text: string): boolean => maskMarkdownText(text).split('\n').some(line => (
     /readiness[^\n]{0,40}\b(PASS|FAIL)\b/i.test(line)
     && !/\bPASS\s*[|/]\s*FAIL\b/i.test(line)
   ))
@@ -269,20 +271,21 @@ export function scanBundle(bundleDir: string): BundleScanRow {
   if (finalBody === null && has('final/final.md')) core.push('final.md 位置漂移（在 final/ 里——2026-09-26 实测缺陷形态）')
   const run = read(join(bundleDir, 'run.md'))
   if (run !== null) {
+    const runMasked = maskMarkdownText(run)
     core.push(...hygieneOf(bundleDir))
     const schemaIssue = schemaIssueOf(bundleDir)
     if (schemaIssue !== null) core.push(schemaIssue)
-    const phaseMatch = /^\s*[-*]?\s*phase\s*[:：]\s*([a-z][a-z-]*)\b/m.exec(run)
+    const phaseMatch = /^\s*[-*]?\s*phase\s*[:：]\s*([a-z][a-z-]*)\b/m.exec(runMasked)
     const phaseValue = phaseMatch?.[1]
     if (phaseValue === undefined || !RUN_PHASES.includes(phaseValue)) core.push('run.md 的 phase 缺失或不在闭集（D28）')
-    if (!/^\s*[-*]?\s*next\s*[:：]\s*\S/m.test(run)) core.push('run.md 缺 next（D28）')
+    if (!/^\s*[-*]?\s*next\s*[:：]\s*\S/m.test(runMasked)) core.push('run.md 缺 next（D28）')
     // phase × next/delivered/parked 矩阵（BUG-269）：状态头字段必须与 phase 一致，
     // 不能 active 写 next: none、delivery 写 delivered: none、非停放写 parked 原因。
     const phase = phaseMatch?.[1]
     if (phase !== undefined) {
-      const nextValue = /^\s*[-*]?\s*next\s*[:：]\s*(.+)$/m.exec(run)?.[1]?.trim() ?? ''
-      const delivered = /^\s*[-*]?\s*delivered\s*[:：]\s*(.+)$/m.exec(run)?.[1]?.trim() ?? ''
-      const parked = /^\s*[-*]?\s*parked\s*[:：]\s*(.+)$/m.exec(run)?.[1]?.trim() ?? ''
+      const nextValue = /^\s*[-*]?\s*next\s*[:：]\s*(.+)$/m.exec(runMasked)?.[1]?.trim() ?? ''
+      const delivered = /^\s*[-*]?\s*delivered\s*[:：]\s*(.+)$/m.exec(runMasked)?.[1]?.trim() ?? ''
+      const parked = /^\s*[-*]?\s*parked\s*[:：]\s*(.+)$/m.exec(runMasked)?.[1]?.trim() ?? ''
       const clean = (v: string): string => v.replace(/\s+#.*$/, '').trim()
       const isNone = (v: string): boolean => clean(v) === '' || /^none$/i.test(clean(v))
       if (['briefing', 'research', 'synthesis', 'review'].includes(phase)) {
@@ -310,7 +313,7 @@ export function scanBundle(bundleDir: string): BundleScanRow {
       if (type !== 'quick_factual' && (rv === null || !hasReadinessVerdict(rv))) {
         core.push(`run.md phase=${phase} 但 review.md 终局 readiness 不可解析（D28 交付段）`)
       }
-      const deliveredValue = /^\s*[-*]?\s*delivered\s*[:：]\s*(.+)$/m.exec(run)?.[1]?.trim() ?? ''
+      const deliveredValue = /^\s*[-*]?\s*delivered\s*[:：]\s*(.+)$/m.exec(runMasked)?.[1]?.trim() ?? ''
       if (phase === 'accepted' && (deliveredValue === '' || /^none$/i.test(deliveredValue))) core.push('run.md phase=accepted 但 delivered 仍为 none（D28）')
     }
   }

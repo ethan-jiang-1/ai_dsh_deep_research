@@ -17,7 +17,7 @@ export interface CuratedMutant {
   readonly note: string
 }
 
-/** 10 个核心裁判/守卫文件的 32 个严格非等价策展变异体（每个 find 必须在当前 HEAD 唯一命中）。 */
+/** 14 个核心裁判/守卫/深缝文件的 40 个严格非等价策展变异体（每个 find 必须在当前 HEAD 唯一命中）。 */
 export const CURATED_MUTANTS: readonly CuratedMutant[] = [
   // guards/policy.ts：见证守卫 / 物理路径 / 沙箱升级
   {
@@ -284,6 +284,74 @@ export const CURATED_MUTANTS: readonly CuratedMutant[] = [
     find: 'if (typeof denominator !== \'number\' || !Number.isInteger(denominator) || denominator <= 0) {',
     replace: 'if (typeof denominator !== \'number\' || !Number.isInteger(denominator) || denominator < 0) {',
     note: 'Accept a zero denominator in the escape-rate ledger.',
+  },
+  // markdown-mask.ts：围栏与块级注释遮罩类级防线（BUG-892 / 910 / 911 / 912 / 932 / 941）
+  {
+    id: 'M-MM1',
+    file: 'packages/deep-research-pack/src/lib/shared/markdown-mask.ts',
+    tests: ['tests/contracts/markdown-metamorphic-oracle.spec.ts', 'tests/cockpit/lib/shared/markdown-mask-diff.spec.ts'],
+    find: '    // 4. 活跃围栏内：只认同层匹配的闭合围栏行，其余一律遮罩（`<!--` 不开注释）\n    if (fence !== null) {',
+    replace: '    // 4. 活跃围栏内：只认同层匹配的闭合围栏行，其余一律遮罩（`<!--` 不开注释）\n    if (false && fence !== null) {',
+    note: 'Disable fenced code masking (BUG-892/910/911/912/932/941 class).',
+  },
+  {
+    id: 'M-MM2',
+    file: 'packages/deep-research-pack/src/lib/shared/markdown-mask.ts',
+    tests: ['tests/contracts/markdown-metamorphic-oracle.spec.ts', 'tests/cockpit/lib/shared/markdown-mask-diff.spec.ts'],
+    find: '    // 5. 活跃块级 HTML 注释内：直到包含 `-->` 的行（整行均属 HTML block type 2）\n    if (blockComment !== null) {',
+    replace: '    // 5. 活跃块级 HTML 注释内：直到包含 `-->` 的行（整行均属 HTML block type 2）\n    if (false && blockComment !== null) {',
+    note: 'Disable block HTML comment masking across all Markdown readers.',
+  },
+  // session-follow.ts：clean-end 重订与 hasMore 有界快照单调合并（BUG-888 / 909 / 913 / 925）
+  {
+    id: 'M-SF1',
+    file: 'packages/deep-research-pack/src/client/contract/session-follow.ts',
+    tests: ['tests/cockpit/client/session-follow.spec.ts', 'tests/cockpit/client/session-follow-pbt.spec.ts'],
+    find: '  if (frame.hasMore !== true) return [...frame.events]',
+    replace: '  return [...frame.events]',
+    note: 'Replace accumulated events on bounded hasMore:true reconnect snapshot (BUG-925).',
+  },
+  {
+    id: 'M-SF2',
+    file: 'packages/deep-research-pack/src/client/contract/session-follow.ts',
+    tests: ['tests/cockpit/client/session-follow.spec.ts', 'tests/cockpit/client/session-follow-pbt.spec.ts'],
+    find: '    cleanEnds += 1\n    if (cleanEnds > maxRetries) {',
+    replace: '    cleanEnds += 1\n    if (cleanEnds > 0) {',
+    note: 'Disable clean-end retry loop (BUG-909).',
+  },
+  // journal-wire.ts：durable agentPreset 与 seeded fork 边界（BUG-852 / 876 / 890 / 891 / 903 / 943）
+  {
+    id: 'M-AP1',
+    file: 'packages/deep-research-pack/src/lib/events/journal-wire.ts',
+    tests: ['tests/run/shared/journal-wire.spec.ts', 'tests/run/gates/prevention-negative-corpus.spec.ts'],
+    find: "    if (rec['type'] !== 'agent-preset/selected') continue",
+    replace: "    if (rec['type'] === 'agent-preset/selected') continue",
+    note: 'Ignore agent-preset/selected events and fall back to creation header only (BUG-876/890/891/943).',
+  },
+  {
+    id: 'M-AP2',
+    file: 'packages/deep-research-pack/src/lib/events/journal-wire.ts',
+    tests: ['tests/run/shared/journal-wire.spec.ts', 'tests/run/shared/run-state.spec.ts'],
+    find: "  if (header === null || (header['isSeeded'] !== true && header['origin'] !== 'rewind')) return events",
+    replace: "  if (true || header === null || (header['isSeeded'] !== true && header['origin'] !== 'rewind')) return events",
+    note: 'Bypass session/end-seed inherited-prefix guard for seeded forks (BUG-852/903).',
+  },
+  // dist-manual-body.ts & pack-surface.ts：verify 门禁纯核 fail-loud 锚点与保活守卫（BUG-922 / 923）
+  {
+    id: 'M-DM1',
+    file: 'checks/lib/repo/dist-manual-body.ts',
+    tests: ['tests/checks/repo/dist-manual-freshness.test.ts', 'tests/checks/repo/gate-core-four-state.test.ts'],
+    find: '  if (sourceAt === -1 || manualAt === -1) {',
+    replace: '  if (false && (sourceAt === -1 || manualAt === -1)) {',
+    note: 'Drop indexOf -1 anchor guard in dist-manual-body (BUG-922).',
+  },
+  {
+    id: 'M-PS1',
+    file: 'checks/lib/repo/pack-surface.ts',
+    tests: ['tests/checks/repo/gate-core-four-state.test.ts'],
+    find: '  const killedHost = PROTECTED_HOST_ROWS.filter(id => disabledSet.has(id))',
+    replace: '  const killedHost: string[] = []',
+    note: 'Disable protected host engine guard in evaluatePackSurface.',
   },
 ]
 

@@ -45,7 +45,7 @@ import { changedWatchedNames, finalViewSetSignatureOf, refreshActionOf } from '.
 import { openRun } from '../../lib/run/run-context.ts'
 import { isDockedFullscreenTabInfo, isFloatingTabInfo } from '../contract/rightbar-nav.ts'
 import { foldHitlPending } from '../../lib/events/hitl-fold.ts'
-import { followWithCleanEndRetry, historyEventsAfter, type Follow } from '../contract/session-follow.ts'
+import { followMonotonicEvents, type Follow } from '../contract/session-follow.ts'
 import { RESEARCH_STATUS_TAB_KIND } from '../contract/keys.ts'
 import css from './ResearchFinalTab.module.css'
 
@@ -131,10 +131,7 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
     const controller = new AbortController()
     void (async () => {
       try {
-        let events: unknown[] = []
-        for await (const frame of followWithCleanEndRetry(follow, sessionIdOrUndefined, controller.signal)) {
-          if (frame.kind === 'history') events = historyEventsAfter(events, frame)
-          else events = [...events, frame.event]
+        for await (const { events } of followMonotonicEvents(follow, sessionIdOrUndefined, controller.signal)) {
           setHitlPending(foldHitlPending(events).pending)
         }
       } catch (error) {

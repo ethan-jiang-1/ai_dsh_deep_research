@@ -105,7 +105,7 @@ export function ensureSdkProfile(options: BootstrapSdkProfileOptions): Bootstrap
   mkdirSync(profileDir, { recursive: true })
   materializePackSource(packSource, packDest)
 
-  const pkg = JSON.parse(readFileSync(join(packDest, 'package.json'), 'utf8')) as { version?: string }
+  const pkg = JSON.parse(readFileSync(join(packDest, 'package.json'), 'utf8').replace(/^\uFEFF/, '')) as { version?: string }
   const packVersion = typeof pkg.version === 'string' ? pkg.version : '0.0.0'
 
   const profileManifest = {

@@ -12,7 +12,7 @@ import { bareBundleSlugOf, briefVersionOf, bundleDirOf, finalPathOf, finalVersio
 import { isHitl2DecisionMention, isHitl2Mention } from '../../../packages/deep-research-pack/src/lib/review/review-readiness.ts'
 import { argsObjectOf, toolWritePathsOf, WRITE_TOOLS } from '../../../packages/deep-research-pack/src/lib/events/journal-wire.ts'
 import { isRecord, textOf } from './unknown-readers.ts'
-import { durableAgentPresetOf } from './agent-preset.ts'
+import { durableAgentPresetFromJsonl } from './agent-preset.ts'
 
 /** 会话日志读取器（zstd 解压由驱动壳注入；返回 null = 不可读）。 */
 export type SessionLogReader = (path: string) => string | null
@@ -176,19 +176,12 @@ function presentInLogs(
 }
 
 const isLeadLog = (text: string): boolean => {
-  const lines = text.split('\n')
-  const first = lines[0] ?? ''
+  const first = text.split('\n', 1)[0] ?? ''
   let header: unknown
   try { header = JSON.parse(first) } catch { return false }
   if (!isRecord(header) || header.type !== 'session' || (header.delegationDepth ?? 0) !== 0) return false
-  // BUG-890：vendor 的 durable preset 投影 = header init + 逐条 agent-preset/selected apply。
-  const events: unknown[] = [header]
-  for (let i = 1; i < lines.length; i += 1) {
-    const line = lines[i] ?? ''
-    if (!line.includes('agent-preset/selected')) continue
-    try { events.push(JSON.parse(line)) } catch { /* 坏行跳过 */ }
-  }
-  return durableAgentPresetOf(events) === 'lead'
+  // BUG-890：统一委托 durableAgentPresetFromJsonl（header init + 逐条 agent-preset/selected apply）。
+  return durableAgentPresetFromJsonl(text) === 'lead'
 }
 
 /** 日志首行 session header 的 cwd（缺席/坏行 → null：旧夹具/旧场不按 cwd 过滤）。 */

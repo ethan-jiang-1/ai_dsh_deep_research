@@ -52,7 +52,7 @@ function resolveDshBinary(explicit: string | undefined, env: Readonly<Record<str
   }
   try {
     const found = execFileSync('which', ['dsh'], {
-      env: env as NodeJS.ProcessEnv,
+      env,
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'ignore'],
     }).trim()

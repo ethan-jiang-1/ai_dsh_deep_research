@@ -157,6 +157,16 @@ test('sessionMetaOf：取 cwd / 标题 / preset / origin；无 session 事件 �
   const bad = readSessionMeta([{ type: 'turn/start' }])
   assert.equal(bad.cwd, null)
   assert.equal(bad.title, null)
+  const selected = readSessionMeta([
+    { type: 'session', id: 'session-blank', cwd: '/tmp/ws-x', createdAt: 13 },
+    { type: 'agent-preset/selected', data: { agentPreset: 'lead' } },
+  ])
+  assert.equal(selected.agentPreset, 'lead', 'blank 会话后选 preset 必须走 durableAgentPresetOf')
+  const switched = readSessionMeta([
+    { type: 'session', id: 'session-sw', cwd: '/tmp/ws-x', agentPreset: 'method-editor', createdAt: 14 },
+    { type: 'agent-preset/selected', data: { agentPreset: 'lead' } },
+  ])
+  assert.equal(switched.agentPreset, 'lead', 'selected 必须覆盖 header.agentPreset')
 })
 
 test('formatReplaySummary：判读行含会话/工作区/日志/场景包四要素与诚实边界', () => {

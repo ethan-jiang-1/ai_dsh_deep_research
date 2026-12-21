@@ -5,7 +5,16 @@ import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import fc from 'fast-check'
 import { toolCall, toolResult } from '../../fixtures/events.ts'
-import { argsObjectOf, argValueOf, normalizeQueries, contentTextParts, toolWritePathsOf, WRITE_TOOLS } from '../../../packages/deep-research-pack/src/lib/events/journal-wire.ts'
+import {
+  argsObjectOf,
+  argValueOf,
+  contentTextParts,
+  durableAgentPresetOf,
+  normalizeQueries,
+  ownSessionEventsOf,
+  toolWritePathsOf,
+  WRITE_TOOLS,
+} from '../../../packages/deep-research-pack/src/lib/events/journal-wire.ts'
 import { extractApplyPatchOps, extractApplyPatchPaths } from '../../../packages/deep-research-pack/src/lib/events/patch-targets.ts'
 
 test('argsObjectOf / argValueOf：对象直通 / 真实 toolCall JSON 串解析 / 截断前缀永不抛错', () => {
@@ -66,4 +75,46 @@ test('toolWritePathsOf / extractApplyPatchOps：统一提取 write/edit/apply_pa
   assert.deepEqual(extractApplyPatchPaths(patch), ['drt_demo/notes.md', 'drt_demo/review.md', 'drt_demo/evidence/e1.md'])
   assert.deepEqual(toolWritePathsOf('apply_patch', JSON.stringify({ input: patch })), ['drt_demo/notes.md', 'drt_demo/review.md', 'drt_demo/evidence/e1.md'])
   assert.deepEqual(toolWritePathsOf('write', { file_path: 'drt_demo/a.md' }), ['drt_demo/a.md'])
+})
+
+test('durableAgentPresetOf：header init + selected last-wins，空串与缺失不捏造', () => {
+  assert.equal(durableAgentPresetOf([]), null)
+  assert.equal(durableAgentPresetOf([{ type: 'session', agentPreset: 'lead' }]), 'lead')
+  assert.equal(durableAgentPresetOf([{ type: 'session' }, { type: 'agent-preset/selected', data: { agentPreset: 'critic' } }]), 'critic')
+  assert.equal(durableAgentPresetOf([
+    { type: 'session', agentPreset: 'lead' },
+    { type: 'agent-preset/selected', data: { agentPreset: 'critic' } },
+    { type: 'agent-preset/selected', data: { agentPreset: '' } },
+  ]), 'critic', '空串不得抹掉已有 durable preset')
+  assert.equal(durableAgentPresetOf(
+    [{ type: 'agent-preset/selected', data: { agentPreset: 'analyst' } }],
+    { agentPreset: 'lead' },
+  ), 'analyst', '显式 initialHeader 被后续 selected 覆盖')
+})
+
+test('ownSessionEventsOf：非 seeded 原样透传；seeded/rewind 按 end-seed 切分，缺标记 fail-closed 返回空', () => {
+  const plain = [{ type: 'session', id: 's1' }, { type: 'turn/start' }]
+  assert.deepEqual(ownSessionEventsOf(plain), plain)
+
+  const seededWithEnd = [
+    { type: 'session', id: 's2', isSeeded: true },
+    { type: 'tool/call', data: { name: 'ask_user_question' } },
+    { type: 'session/end-seed', data: { inherited: true } },
+    { type: 'turn/start' },
+  ]
+  assert.deepEqual(ownSessionEventsOf(seededWithEnd), [{ type: 'turn/start' }])
+
+  const seededMissingEnd = [
+    { type: 'session', id: 's3', isSeeded: true },
+    { type: 'tool/call', data: { name: 'ask_user_question' } },
+  ]
+  assert.deepEqual(ownSessionEventsOf(seededMissingEnd), [], '缺 end-seed 必须 fail-closed 返回 []')
+
+  const rewindWithEnd = [
+    { type: 'session', id: 's4', origin: 'rewind' },
+    { type: 'tool/call', data: { name: 'ask_user_question' } },
+    { type: 'session/end-seed', data: { inherited: true } },
+    { type: 'user/message' },
+  ]
+  assert.deepEqual(ownSessionEventsOf(rewindWithEnd), [{ type: 'user/message' }])
 })

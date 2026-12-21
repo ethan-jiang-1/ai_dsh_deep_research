@@ -125,7 +125,7 @@ export async function startHttpMcpServer(options: StartHttpMcpOptions): Promise<
     url: `http://${host}:${addr.port}${endpointPath}`,
     async close() {
       for (const socket of sockets) socket.destroy()
-      await new Promise<void>(res => server.close(() => res()))
+      await new Promise<void>(res => server.close(() => { res() }))
     },
   }
 }

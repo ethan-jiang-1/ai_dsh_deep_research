@@ -13,7 +13,7 @@
 // 消费方：probes/analyze/watch-run.ts（盯场）、tools/channel/hitl-answer.ts（前置自拒）、
 // tests/run/shared/run-state.spec.ts（三态夹具与 native log reader，测试路径零子进程，layering 合规）。
 // 运行需 `node --import tsx/esm`（直引 pack .ts 源）。
-import { argsObjectOf } from '../../../packages/deep-research-pack/src/lib/events/journal-wire.ts'
+import { argsObjectOf, ownSessionEventsOf } from '../../../packages/deep-research-pack/src/lib/events/journal-wire.ts'
 import { existsSync, lstatSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { foldHitlPending } from '../../../packages/deep-research-pack/src/lib/events/hitl-fold.ts'
@@ -184,18 +184,6 @@ export interface RunStateInput {
   readChildEvents?: ((childId: string) => readonly unknown[] | null) | null
 }
 
-/** BUG-903：seeded fork 的继承前缀以 `session/end-seed {inherited:true}` 为界；其前的事件不属于本会话。
- *  isSeeded 却没有 end-seed 标记 → 保守当作全是继承前缀（fail-closed，不把 fork 当本会话）。 */
-function ownEventsOf(events: readonly unknown[]): readonly unknown[] {
-  const first = asRecord(events[0])
-  if (first?.type !== 'session' || (first.isSeeded !== true && first.origin !== 'rewind')) return events
-  for (let i = 0; i < events.length; i += 1) {
-    const record = asRecord(events[i])
-    if (record?.type === 'session/end-seed' && asRecord(record.data)?.inherited === true) return events.slice(i + 1)
-  }
-  return []
-}
-
 export function runStateOf({
   logPath,
   wsRoot,
@@ -204,7 +192,7 @@ export function runStateOf({
   readChildEvents = null,
 }: RunStateInput) {
   const { readable, events, truncatedTail } = readSessionEvents(logPath)
-  const ownEvents = readable ? ownEventsOf(events) : events
+  const ownEvents = readable ? ownSessionEventsOf(events) : events
   const bundle = bundleStateOf(wsRoot)
   const turnOpen = readable ? turnOpenOf(events) : null
   const pending = readable ? hitlPendingOf(ownEvents) : null

@@ -22,6 +22,7 @@ import { AUTHORITIES, OUTPUT_SHAPES, SOURCE_FAMILIES, validateProtocol } from '.
 import { planGate } from '../../checks/lib/gates/plan-gate.ts'
 import { parseReadinessDeclaration } from '../../packages/deep-research-pack/src/lib/review/review-readiness.ts'
 import { foldLibrary } from '../../packages/deep-research-pack/src/lib/method-library/library-fold.ts'
+import { extractFencedBlocks } from '../../packages/deep-research-pack/src/lib/shared/markdown-mask.ts'
 import { planIndex } from '../../packages/deep-research-pack/src/lib/plan/plan-index.ts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
@@ -142,7 +143,9 @@ test('双向契约 ⑥：method-editor/method-interview 样例 ↔ foldLibrary �
   const blocks = codeBlocksOf(readSkill('method-editor', 'method-interview'))
   const block = blocks.find(b => b.lang === 'method-draft') ?? blocks[0]
   assert.ok(block, 'method-interview 必须含 method-draft 样例')
-  const entries = foldLibrary(block.value)
+  // skill 文档用 4 反引号包裹带 ```method-draft 围栏的样例；解开外层围栏后再交已遮罩的 foldLibrary。
+  const draftBody = extractFencedBlocks(block.value).find(b => b.info === 'method-draft')?.body ?? block.value
+  const entries = foldLibrary(draftBody)
   assert.equal(entries.length, 1, 'method-interview 样例应可被 foldLibrary 折成 1 条目')
   const firstEntry = entries[0]
   assert.ok(firstEntry !== undefined)

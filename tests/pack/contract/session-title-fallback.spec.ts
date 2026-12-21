@@ -64,6 +64,15 @@ test('BUG-514 deriveFallbackSessionTitle：按 user → inbox → assistant → 
   assert.equal(isPlaceholderCoachTitle('真实研究标题'), false)
   assert.equal(isResearchRunActiveInEvents({ id: 'method-coach-1', createdAt: 1, agentPreset: 'method-editor' }, [{ type: 'agent-preset/selected', data: { agentPreset: 'lead' } }]), true)
   assert.equal(isResearchRunActiveInEvents({ id: 'method-coach-1', createdAt: 1, agentPreset: 'method-editor' }, [{ type: 'user/message', data: { content: [{ type: 'text', text: '访谈开始' }] } }]), false)
+  // blank header + agent-preset/selected: 'lead' 兜底标题必须解析 durable preset 而非只读 header
+  assert.equal(
+    deriveFallbackSessionTitle(
+      { id: 'session-blank', createdAt: 1796263000000, cwd: '/tmp/research-workspace' },
+      [{ type: 'agent-preset/selected', seq: 0, data: { agentPreset: 'lead' } }],
+      { presetLabels: { lead: 'Deep Research Lead' } },
+    ),
+    'Deep Research Lead · research-workspace',
+  )
 })
 
 test('BUG-514 shouldRenameColdUntitled：只认 top-level 非 blank 且无 title 会话，不碰 blank 空壳与 subagent', () => {

@@ -60,7 +60,7 @@ export function inspectWorkspaceReadiness(workspaceDir: string): ReadinessSnapsh
     const readinessPath = join(workspaceDir, slug, 'review', 'readiness.json')
     if (!existsSync(readinessPath)) continue
     try {
-      const parsed = JSON.parse(readFileSync(readinessPath, 'utf8')) as {
+      const parsed = JSON.parse(readFileSync(readinessPath, 'utf8').replace(/^\uFEFF/, '')) as {
         readiness?: unknown
         counts?: { critical?: unknown; major?: unknown }
         summary?: unknown

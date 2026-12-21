@@ -7,7 +7,7 @@
 //
 // 失败语义不变：读不到一律降级为 null / 空态（fail-soft），控制台留因（console.error），
 // 不把"读失败"渲染成"没有数据"——那是各视图自己的措辞责任（BUG-045 的原则）。
-import { followWithCleanEndRetry, historyEventsAfter } from '../contract/session-follow.ts'
+import { followMonotonicEvents } from '../contract/session-follow.ts'
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type SetStateAction } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { deriveAnchors, foldHitlPending, type HitlState } from '../../lib/events/hitl-fold.ts'
@@ -198,15 +198,12 @@ export function useStatusFeed(props: ResearchStatusTabProps): StatusFeed {
     dispatch({ kind: 'reset-session' })
     void (async () => {
       try {
-        let events: unknown[] = []
-        for await (const frame of followWithCleanEndRetry(follow, sessionId, controller.signal)) {
+        for await (const { frame, events } of followMonotonicEvents(follow, sessionId, controller.signal)) {
           const wasPending = prevPending.current
           if (frame.kind === 'history') {
-            events = historyEventsAfter(events, frame)
             controlWriteCalls.clear()
             for (const ev of events) inspectEventForControl(ev, false)
           } else {
-            events = [...events, frame.event]
             inspectEventForControl(frame.event, true)
           }
           const next = foldHitlPending(events)

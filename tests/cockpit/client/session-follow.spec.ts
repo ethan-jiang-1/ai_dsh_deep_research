@@ -2,7 +2,16 @@
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { SessionId } from '@deepseek-ai/dsh-session/types'
-import { createFollow, followWithCleanEndRetry, hasUserMessage, historyEventsAfter, watchCoach, type Follow, type FollowRemoteLike } from '../../../packages/deep-research-pack/src/client/contract/session-follow.ts'
+import {
+  createFollow,
+  followMonotonicEvents,
+  followWithCleanEndRetry,
+  hasUserMessage,
+  historyEventsAfter,
+  watchCoach,
+  type Follow,
+  type FollowRemoteLike,
+} from '../../../packages/deep-research-pack/src/client/contract/session-follow.ts'
 import type { JournalFrame } from '../../../packages/deep-research-pack/src/client/contract/status-types.ts'
 
 interface WireFrame {
@@ -99,4 +108,53 @@ test('BUG-925 createFollow：snapshot 的 hasMore/cursor 随 history 帧保留',
   const out: JournalFrame[] = []
   for await (const frame of follow(SessionId('session-h'), signal)) out.push(frame)
   assert.deepEqual(out, [{ kind: 'history', events: [{ seq: 1 }], hasMore: true, cursor: 51 }])
+})
+
+test('followWithCleanEndRetry：onExhausted=stop 耗尽后静默结束而非抛错', async () => {
+  let calls = 0
+  const follow: Follow = async function* () { calls += 1; yield { kind: 'history', events: [] } }
+  const seen: number[] = []
+  for await (const frame of followWithCleanEndRetry(follow, SessionId('s'), new AbortController().signal, {
+    maxRetries: 2,
+    retryDelayMs: 1,
+    onExhausted: 'stop',
+  })) {
+    if (frame.kind === 'history') seen.push(calls)
+  }
+  assert.equal(calls, 3, '1 次初始 + 2 次重订')
+  assert.deepEqual(seen, [1, 2, 3])
+})
+
+test('followMonotonicEvents：重订遇到 hasMore 尾部快照保留旧事件，完整快照仍替换，clean end 自动衔接', async () => {
+  let attempt = 0
+  const follow: Follow = async function* () {
+    attempt += 1
+    if (attempt === 1) {
+      yield { kind: 'history', events: [{ seq: 1, type: 'tool/call' }] }
+      yield { kind: 'event', event: { seq: 2, type: 'assistant/message' } }
+      return
+    }
+    if (attempt === 2) {
+      yield { kind: 'history', events: [{ seq: 2, type: 'assistant/message' }, { seq: 3, type: 'turn/end' }], hasMore: true }
+      return
+    }
+    yield { kind: 'history', events: [{ seq: 10, type: 'session' }], hasMore: false }
+  }
+  const snapshots: Array<{ kind: string; seqs: number[] }> = []
+  for await (const update of followMonotonicEvents(follow, SessionId('s'), new AbortController().signal, {
+    maxRetries: 2,
+    retryDelayMs: 1,
+    onExhausted: 'stop',
+  })) {
+    snapshots.push({
+      kind: update.frame.kind,
+      seqs: update.events.map(e => (e as { seq: number }).seq),
+    })
+  }
+  assert.deepEqual(snapshots, [
+    { kind: 'history', seqs: [1] },
+    { kind: 'event', seqs: [1, 2] },
+    { kind: 'history', seqs: [1, 2, 3] },
+    { kind: 'history', seqs: [10] },
+  ])
 })

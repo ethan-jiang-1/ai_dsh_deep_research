@@ -26,7 +26,8 @@
     "checks/**/*.ts",
     "checks/**/*.d.cts",
     "probes/**/*.ts",
-    "tools/**/*.ts"
+    "tools/**/*.ts",
+    "mcp/tests/**/*.ts"
   ],
   "exclude": [
     "checks/smoke/fetch-fallback.e2e.ts",

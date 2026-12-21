@@ -6,6 +6,7 @@ import { join, posix, resolve } from 'node:path'
 import { BACKLOG_LEDGER_REL, BUG_CARD_FILENAME_RE, loadBacklogLedger, validateBacklogLedger } from './backlog-archive-ledger.ts'
 import { fixEvidenceProblems, fixGuardOf } from './fix-evidence.ts'
 import { indexRedirects, redirectEntriesOf, resolveRedirect } from './redirect-ledger.ts'
+import { extractFencedBlocks } from '../../../packages/deep-research-pack/src/lib/shared/markdown-mask.ts'
 
 const CARD_STATES = {
   issues: ['推敲中', '待落地', '等人拍板'], bugs: ['排查中', '修复就绪', '修复落地', '等人拍板'],
@@ -71,29 +72,9 @@ const hasFilledSection = (text: string, heading: string): boolean => {
 // 规则 = 围栏内的同边界命令，或 `复现状态：未复现` + 读法/协议行（方法 §3 的两种合法形态）。
 const REPRO_COMMAND_HEAD = /^\s*(?:[A-Za-z_][A-Za-z0-9_]*=\S*\s+)*(?:node|pnpm|npx|bash|sh|git|timeout)\b/
 function fencedBlocksOf(text: string): string[] {
-  const blocks: string[] = []
-  let fence: { ch: string, len: number } | null = null
-  let current: string[] = []
-  for (const line of text.split('\n')) {
-    if (fence !== null) {
-      if (new RegExp(`^ {0,3}${fence.ch}{${fence.len},}[ \\t]*$`).test(line)) {
-        blocks.push(current.join('\n'))
-        fence = null
-        current = []
-      } else {
-        current.push(line)
-      }
-      continue
-    }
-    const open = /^ {0,3}(`{3,}|~{3,})([^\n]*)$/.exec(line)
-    const marker = open?.[1]
-    if (marker !== undefined && !(marker[0] === '`' && (open?.[2] ?? '').includes('`'))) {
-      const ch = marker[0] ?? '`'
-      fence = { ch, len: marker.length }
-      current = []
-    }
-  }
-  return blocks
+  return extractFencedBlocks(text)
+    .filter(block => block.closed && block.topLevel)
+    .map(block => block.body)
 }
 function reproProblems(text: string): string[] {
   const body = sectionText(text, '复现')
