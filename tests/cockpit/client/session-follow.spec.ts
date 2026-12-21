@@ -63,7 +63,7 @@ test('BUG-909 followWithCleanEndRetry：clean end 有界退避重订，耗尽抛
   const follow: Follow = async function* () { calls += 1; yield { kind: 'history', events: [] } }
   const seen: number[] = []
   await assert.rejects(async () => {
-    for await (const frame of followWithCleanEndRetry(follow, 's', new AbortController().signal, { maxRetries: 2, retryDelayMs: 1 })) {
+    for await (const frame of followWithCleanEndRetry(follow, SessionId('s'), new AbortController().signal, { maxRetries: 2, retryDelayMs: 1 })) {
       if (frame.kind === 'history') seen.push(calls)
     }
   }, /cleanly/)
@@ -73,6 +73,6 @@ test('BUG-909 followWithCleanEndRetry：clean end 有界退避重订，耗尽抛
   let calls2 = 0
   const ac = new AbortController()
   const aborting: Follow = async function* () { calls2 += 1; yield { kind: 'history', events: [] }; ac.abort() }
-  for await (const _ of followWithCleanEndRetry(aborting, 's', ac.signal, { retryDelayMs: 1 })) { /* consume */ }
+  for await (const _ of followWithCleanEndRetry(aborting, SessionId('s'), ac.signal, { retryDelayMs: 1 })) { /* consume */ }
   assert.equal(calls2, 1, 'abort 后不得重订')
 })
