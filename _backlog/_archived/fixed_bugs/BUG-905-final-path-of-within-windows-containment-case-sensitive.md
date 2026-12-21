@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 已修
 severity: P1
 opened: 2026-12-21
 source: contract
@@ -7,7 +7,7 @@ source: contract
 
 # BUG-905：`finalPathOfWithin` 的 Windows cwd containment 大小写敏感——盘符/路径大小写不同即拒（合法交付被丢）
 
-> 严重级别：P1｜发现：2026-12-21｜状态：排查中
+> 严重级别：P1｜发现：2026-12-21｜状态：已修（2026-12-21；finalPathOfWithin Windows cwd containment 大小写不敏感）
 
 ## 抓法
 
@@ -29,8 +29,8 @@ Windows 的盘符/路径段大小写不敏感：cwd 与模型给的绝对路径�
 - 表面 / 边界：pack lib（`src/lib/run/final-target.ts`） / ② 行为
 - DSH 不变量：fail-loud — 跨平台路径必须同判（BUG-879 同款）
 - 触及面：pack 公共行为 — 终稿路径 / 交付门
-- 授权：用户 2026-12-21 直派探索（只报不修）
-- 批：2026-12-21 classics 第二轮探索 — [classics-round2](../research/classics-round2/README.md)
+- 授权：用户 2026-12-21 直派修复（本轮 goal）
+- 批：2026-12-21 classics 第二轮探索 — [classics-round2](../../research/classics-round2/README.md)
 
 ## 复现
 
@@ -56,4 +56,29 @@ Windows 的盘符/路径段大小写不敏感：cwd 与模型给的绝对路径�
 
 ## 修复关联
 
-未修（用户 2026-12-21 直派：只报不修）。
+已修（2026-12-21）——见「修复落地」。
+
+## 修复落地（2026-12-21）
+
+审查：通过 — agent 自审（2026-12-21；tests/run/gates/final-target.spec.ts BUG-905 用例绿）
+
+```json fix-evidence
+{
+  "changes": [
+    "packages/deep-research-pack/src/lib/run/final-target.ts",
+    "tests/run/gates/final-target.spec.ts",
+    "tests/fixtures/guard-ledger/ledger.json"
+  ],
+  "red": {
+    "command": "pnpm exec vitest run tests/run/gates/final-target.spec.ts -t BUG-905",
+    "exit": 1
+  },
+  "green": {
+    "command": "pnpm exec vitest run tests/run/gates/final-target.spec.ts -t BUG-905",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/run/gates/final-target.spec.ts"
+  }
+}
+```

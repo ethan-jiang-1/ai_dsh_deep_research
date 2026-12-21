@@ -89,7 +89,7 @@ test('全生命周期转移：intake → HITL1 挂起(含 timed pending 保持) 
   assert.equal(stillPending.hitlKind, 'hitl1')
 
   // 真人应答 + Lead 落笔写入新 bundle → running + 强绑定新 slug
-  const answered = { type: 'user/message', time: 400, data: { source: { kind: 'user' } } }
+  const answered = { type: 'user/message', time: 400, data: { source: { kind: 'user-question-reply', callId: 'call-hitl1' } } }
   const writeQ = {
     type: 'tool/call',
     time: 500,
@@ -596,8 +596,10 @@ test('BUG-884：非人类 user/message 与 TOOL_OUTCOME_UNKNOWN 不得清除 pen
     },
   }])
   assert.equal(crashed.phase, 'hitl_pending', 'TOOL_OUTCOME_UNKNOWN 保持提问活跃（vendor user-questions）')
-  const human = foldResearchRunEvents([ask, { type: 'user/message', time: 4, data: { source: { kind: 'user' } } }])
-  assert.notEqual(human.phase, 'hitl_pending', '负控：真人消息仍关闭 pending')
+  const human = foldResearchRunEvents([ask, { type: 'user/message', time: 4, data: { source: { kind: 'user-question-reply', callId: 'ask-884' } } }])
+  assert.notEqual(human.phase, 'hitl_pending', '负控：迟到答复（user-question-reply）关闭 pending')
+  const plainUser = foldResearchRunEvents([ask, { type: 'user/message', time: 5, data: { source: { kind: 'user' } } }])
+  assert.equal(plainUser.phase, 'hitl_pending', 'BUG-900：普通 user 消息不得清 pending（vendor 语义）')
 })
 
 // 负例留证 2026-12-20：BUG-884——护栏拒绝的失败 write 的 tool/result 不会撤销 tool/call 已置的
@@ -635,4 +637,13 @@ test('BUG-884：失败 write 不锁协议；先成功后失败的 write 回滚�
     },
   }]
   assert.equal(foldResearchRunEvents(unknownOutcome).slug, 'maybe', 'TOOL_OUTCOME_UNKNOWN 写可能已落盘，不能当失败回滚')
+})
+
+
+// 负例留证 2026-12-21：BUG-900——research-projection 的 user/message 分支与 hitl-fold 同一错：只认 kind=user。
+test('BUG-900 research-projection：user-question-reply 才清 pending，普通 user 消息不清', () => {
+  const ask = { type: 'tool/call', time: 1, data: { name: 'ask_user_question', callId: 'ask-900', arguments: JSON.stringify({ questions: [{ id: 'research_type' }] }) } }
+  const late = { type: 'user/message', time: 2, data: { source: { kind: 'user-question-reply', callId: 'ask-900' } } }
+  assert.notEqual(foldResearchRunEvents([ask, late]).phase, 'hitl_pending', '迟到答复清 pending')
+  assert.equal(foldResearchRunEvents([ask, { type: 'user/message', time: 3, data: { source: { kind: 'user' } } }]).phase, 'hitl_pending', '普通 user 消息不清 pending')
 })

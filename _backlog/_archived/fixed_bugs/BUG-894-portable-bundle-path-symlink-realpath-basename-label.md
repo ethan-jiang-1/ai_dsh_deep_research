@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 已修
 severity: P1
 opened: 2026-12-21
 source: contract
@@ -7,7 +7,7 @@ source: contract
 
 # BUG-894：`portableBundlePath` 对 symlink 的 bundle 目录用 realpath basename 当标签（`data-v2/…` 而非 `drt_x/…`）→ symlink 形态 bundle 过不了交付门
 
-> 严重级别：P1｜发现：2026-12-21｜状态：排查中
+> 严重级别：P1｜发现：2026-12-21｜状态：已修（2026-12-21；portableBundlePath 标签用词法 drt_ 名）
 
 ## 抓法
 
@@ -27,8 +27,8 @@ bundle 目录是 symlink `drt_x -> data-v2` 时：
 - 表面 / 边界：checks lib（`path-hygiene.ts`）+ run gates / ② 行为
 - DSH 不变量：verify the world — 身份标签来自 `drt_<slug>` 的 bundle 名，不是 realpath 的物理目录名
 - 触及面：门禁与验收合同 — present 回执 / 门② witness
-- 授权：用户 2026-12-21 直派探索（只报不修）
-- 批：2026-12-21 classics 第二轮探索 — [classics-round2](../research/classics-round2/README.md)
+- 授权：用户 2026-12-21 直派修复（本轮 goal）
+- 批：2026-12-21 classics 第二轮探索 — [classics-round2](../../research/classics-round2/README.md)
 
 ## 复现
 
@@ -61,4 +61,29 @@ finalPathOf(link absolute): drt_x/final/v1.md
 
 ## 修复关联
 
-未修（用户 2026-12-21 直派：只报不修）。
+已修（2026-12-21）——见「修复落地」。
+
+## 修复落地（2026-12-21）
+
+审查：通过 — agent 自审（2026-12-21；tests/run/gates/path-hygiene.spec.ts BUG-894 用例绿）
+
+```json fix-evidence
+{
+  "changes": [
+    "checks/lib/shared/path-hygiene.ts",
+    "tests/run/gates/path-hygiene.spec.ts",
+    "tests/fixtures/guard-ledger/ledger.json"
+  ],
+  "red": {
+    "command": "pnpm exec vitest run tests/run/gates/path-hygiene.spec.ts -t BUG-894",
+    "exit": 1
+  },
+  "green": {
+    "command": "pnpm exec vitest run tests/run/gates/path-hygiene.spec.ts -t BUG-894",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/run/gates/path-hygiene.spec.ts"
+  }
+}
+```

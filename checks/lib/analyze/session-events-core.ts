@@ -57,17 +57,20 @@ export function eventSummary(event: unknown): string {
     case 'tool/call':
       return `tool ${short(fieldOf(data, 'name') ?? '?', 40)} ${argsSummary(fieldOf(data, 'arguments'))}`
     case 'tool/result': {
-      const text = textOfContent(fieldOf(fieldOf(data, 'message'), 'content'))
-      const isError = fieldOf(data, 'isError')
+      const message = fieldOf(data, 'message')
+      const text = textOfContent(fieldOf(message, 'content'))
+      // BUG-901：v4 的 isError 在 data.message.isError（旧 data.isError 兼容 fallback）。
+      const isError = fieldOf(message, 'isError') ?? fieldOf(data, 'isError')
       const status = typeof isError === 'boolean' && isError ? 'ERROR' : 'ok'
       return text === ''
-        ? `result ${status} ${short(fieldOf(data, 'toolCallId') ?? fieldOf(data, 'callId') ?? '', 40)}`
+        ? `result ${status} ${short(fieldOf(message, 'toolCallId') ?? fieldOf(data, 'toolCallId') ?? fieldOf(data, 'callId') ?? '', 40)}`
         : `result ${status} ${short(text)}`
     }
     case 'assistant/message':
       return `assistant: ${short(textOfContent(fieldOf(fieldOf(data, 'message'), 'content')))}`
     case 'user/message':
-      return `user: ${short(textOfContent(fieldOf(fieldOf(data, 'message'), 'content')))}`
+      // BUG-901：v4 user/message 的 data 就是 message（content 直接挂 data）；旧 data.message 兼容 fallback。
+      return `user: ${short(textOfContent(fieldOf(data, 'content') ?? fieldOf(fieldOf(data, 'message'), 'content')))}`
     case 'turn/start':
       return `turn ${short(fieldOf(data, 'turn') ?? '?', 12)} start`
     case 'turn/end':
@@ -75,7 +78,8 @@ export function eventSummary(event: unknown): string {
     case 'llm/retry':
       return `retry ${short(fieldOf(data, 'provider') ?? '', 40)} ${short(fieldOf(data, 'reason') ?? '', 60)}`
     case 'session': {
-      const preset = fieldOf(data, 'agentPreset') ?? fieldOf(data, 'preset')
+      // BUG-901：v4 header 的 agentPreset 是顶层字段（旧 data.agentPreset 兼容 fallback）。
+      const preset = fieldOf(event, 'agentPreset') ?? fieldOf(data, 'agentPreset') ?? fieldOf(data, 'preset')
       return `session${typeof preset === 'string' ? ` preset=${preset}` : ''}`
     }
     case 'session/title':

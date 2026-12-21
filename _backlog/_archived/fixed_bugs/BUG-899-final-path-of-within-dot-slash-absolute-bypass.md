@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 已修
 severity: P1
 opened: 2026-12-21
 source: contract
@@ -7,7 +7,7 @@ source: contract
 
 # BUG-899：`finalPathOfWithin` 对 `./` 前缀的绝对路径不走 cwd containment → 跨 workspace 同 slug 终稿被别名成当前 cwd 的 bundle
 
-> 严重级别：P1｜发现：2026-12-21｜状态：排查中
+> 严重级别：P1｜发现：2026-12-21｜状态：已修（2026-12-21；finalPathOfWithin 先剥 ./ 前缀再判绝对）
 
 ## 抓法
 
@@ -31,8 +31,8 @@ finalPathOf(".//other/ws/drt_x/final/v1.md") => drt_x/final/v1.md
 - 表面 / 边界：pack lib（`src/lib/run/final-target.ts`） / ② 行为
 - DSH 不变量：verify the world — containment 判据必须对路径做归一后再判
 - 触及面：pack 公共行为 — 终稿页/交付状态投影
-- 授权：用户 2026-12-21 直派探索（只报不修）
-- 批：2026-12-21 classics 第二轮探索 — [classics-round2](../research/classics-round2/README.md)
+- 授权：用户 2026-12-21 直派修复（本轮 goal）
+- 批：2026-12-21 classics 第二轮探索 — [classics-round2](../../research/classics-round2/README.md)
 
 ## 复现
 
@@ -58,4 +58,29 @@ finalPathOf(".//other/ws/drt_x/final/v1.md") => drt_x/final/v1.md
 
 ## 修复关联
 
-未修（用户 2026-12-21 直派：只报不修）。
+已修（2026-12-21）——见「修复落地」。
+
+## 修复落地（2026-12-21）
+
+审查：通过 — agent 自审（2026-12-21；tests/run/gates/final-target.spec.ts BUG-899 用例绿）
+
+```json fix-evidence
+{
+  "changes": [
+    "packages/deep-research-pack/src/lib/run/final-target.ts",
+    "tests/run/gates/final-target.spec.ts",
+    "tests/fixtures/guard-ledger/ledger.json"
+  ],
+  "red": {
+    "command": "pnpm exec vitest run tests/run/gates/final-target.spec.ts -t BUG-899",
+    "exit": 1
+  },
+  "green": {
+    "command": "pnpm exec vitest run tests/run/gates/final-target.spec.ts -t BUG-899",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/run/gates/final-target.spec.ts"
+  }
+}
+```

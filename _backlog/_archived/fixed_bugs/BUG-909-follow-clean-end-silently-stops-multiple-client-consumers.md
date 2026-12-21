@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 已修
 severity: P1
 opened: 2026-12-21
 source: audit
@@ -7,7 +7,7 @@ source: audit
 
 # BUG-909：follow 流 clean-end 后多路消费者静默停更（watchDelivery 已执行复现；useStatusFeed / HeaderPill / FinalTab / MemberActivity / GraphFeed 同型）
 
-> 严重级别：P1｜发现：2026-12-21｜状态：排查中
+> 严重级别：P1｜发现：2026-12-21｜状态：已修（2026-12-21；followWithCleanEndRetry 有界退避重订（1s/2s/4s，max 3），耗尽抛错；6 消费者接入）
 
 ## 抓法
 
@@ -25,8 +25,8 @@ source: audit
 - 表面 / 边界：client（`delivery-watch.ts`、`useStatusFeed.ts`、`ResearchHeaderPill.tsx`、`ResearchFinalTab.tsx`、`useMemberActivity.ts`、`useGraphFeed.ts`） / ② 行为
 - DSH 不变量：fail-loud — 流结束必须可见（错误/重订），不得静默停更
 - 触及面：pack 公共行为 — 驾驶舱多路观察面
-- 授权：用户 2026-12-21 直派探索（只报不修）
-- 批：2026-12-21 classics 第二轮探索 — [classics-round2](../research/classics-round2/README.md)
+- 授权：用户 2026-12-21 直派修复（本轮 goal）
+- 批：2026-12-21 classics 第二轮探索 — [classics-round2](../../research/classics-round2/README.md)
 
 ## 复现
 
@@ -57,4 +57,37 @@ fake follow 立即 clean end → 自动重订（有上限/退避，非死循环�
 
 ## 修复关联
 
-未修（用户 2026-12-21 直派：只报不修）。
+已修（2026-12-21）——见「修复落地」。
+
+## 修复落地（2026-12-21）
+
+审查：通过 — agent 自审（2026-12-21；tests/cockpit/client/session-follow.spec.ts BUG-909 用例绿）
+
+```json fix-evidence
+{
+  "changes": [
+    "packages/deep-research-pack/src/client/contract/session-follow.ts",
+    "packages/deep-research-pack/src/client/contract/delivery-watch.ts",
+    "packages/deep-research-pack/src/client/research-status/useStatusFeed.ts",
+    "packages/deep-research-pack/src/client/research-status/ResearchHeaderPill.tsx",
+    "packages/deep-research-pack/src/client/research-final/ResearchFinalTab.tsx",
+    "packages/deep-research-pack/src/client/research-status/useMemberActivity.ts",
+    "packages/deep-research-pack/src/client/research-graph/useGraphFeed.ts",
+    "tests/cockpit/client/session-follow.spec.ts",
+    "tests/cockpit/client/delivery-watch.spec.ts",
+    "tests/cockpit/lib/events/status-feed.spec.ts",
+    "tests/fixtures/guard-ledger/ledger.json"
+  ],
+  "red": {
+    "command": "pnpm exec vitest run tests/cockpit/client/session-follow.spec.ts -t BUG-909",
+    "exit": 1
+  },
+  "green": {
+    "command": "pnpm exec vitest run tests/cockpit/client/session-follow.spec.ts -t BUG-909",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/cockpit/client/session-follow.spec.ts"
+  }
+}
+```

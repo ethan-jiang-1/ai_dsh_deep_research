@@ -8,7 +8,7 @@
 //     （维护者复盘 §输掉的方案，不随包）。
 // 这是本包唯一一处"替用户打开东西"：出现时机就是交付本身，别处不再自动弹面。
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import type { Follow } from './session-follow.ts'
+import { followWithCleanEndRetry, type Follow } from './session-follow.ts'
 import { draftInProgress, latestFinalDelivery, shouldOpenFinal } from '../../lib/run/final-target.ts'
 
 export interface DeliveryWatchDeps {
@@ -57,7 +57,7 @@ export function watchDelivery({
     controller = next
     void (async () => {
       try {
-        for await (const frame of follow(sessionId, next.signal)) {
+        for await (const frame of followWithCleanEndRetry(follow, sessionId, next.signal)) {
           if (frame.kind !== 'event') continue
           const delivery = latestFinalDelivery([frame.event], cwdOf?.(sessionId))
           if (delivery === null) continue

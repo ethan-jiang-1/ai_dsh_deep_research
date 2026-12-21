@@ -106,9 +106,15 @@ test('真实夹具全链：claims 原句在 final、raw 与 child 末条正文�
   assert.ok(!result.warnings.some(w => w.code === 'session-missing'), '真实日志必须在场并被读到')
 })
 
-test('派生红：header preset 被改成 scout → session-preset（验证者不是做的人）', () => {
-  const mutated = logTextOf().text.replace(/"agentPreset":\s*"critic"/u, '"agentPreset":"scout"')
-  const result = auditWith(parseLog(mutated))
+test('派生红：durable preset（agent-preset/selected）被改成 scout → session-preset（验证者不是做的人）', () => {
+  // BUG-891：durable 选择在 selected 事件（vendor 投影 = header init + selected apply）；
+  // 只改 header 不再改变身份（header 是创建快照）。
+  const lines = logTextOf().text.trim().split('\n').map((line) => {
+    const ev = JSON.parse(line) as { type?: string; data?: { agentPreset?: string } }
+    if (ev.type === 'agent-preset/selected' && ev.data !== undefined) ev.data.agentPreset = 'scout'
+    return JSON.stringify(ev)
+  })
+  const result = auditWith(parseLog(lines.join('\n')))
   assert.ok(codesOf(result).includes('session-preset'), JSON.stringify(codesOf(result)))
 })
 

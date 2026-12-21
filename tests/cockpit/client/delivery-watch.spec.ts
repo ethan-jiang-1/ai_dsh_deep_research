@@ -71,7 +71,8 @@ test('非 present 帧 / 历史帧不触发；焦点在真草稿里不打断', as
 
 // 负例留证 2026-12-14：2026-12-14 复盘——流结束后 followed 永不复位，同会话再 sync 不重订。
 // 红配方：删掉 watchDelivery 消费协程的 finally 复位 → followCount 保持 1、第二次交付不打开。
-test('流正常结束/报错后同一会话再 sync 可重订，并打开后续交付', async () => {
+// 负例留证 2026-12-21：BUG-909——follow clean end 后不重订 → 本用例 followCount 停在 1 / 无 v2 打开。
+test('BUG-909 clean end 后自动退避重订（不靠 mounted 通知）；报错后 sync 仍可重订', async () => {
   const opened: Array<readonly [string, string]> = []
   const listeners = new Set<() => void>()
   const current: string | undefined = 's1'
@@ -103,13 +104,15 @@ test('流正常结束/报错后同一会话再 sync 可重订，并打开后续�
   })
   await flush()
   assert.equal(followCount, 1)
-  for (const fn of listeners) fn()
-  await flush()
-  assert.equal(followCount, 2, '流结束后同会话 sync 必须重订')
+  // BUG-909：clean end 不再静默停更 —— 1s 后自动重订，无需 mounted 通知。
+  await new Promise(resolve => setTimeout(resolve, 1_100))
+  assert.equal(followCount, 2, 'clean end 后必须自动重订')
   assert.deepEqual(opened.map(([, p]) => p), ['drt_x/final/v1.md', 'drt_x/final/v2.md'])
+  // 下一次自动重订（2s 后）抛错 → finally 复位 followed → mounted 通知可立即重订。
   failNext = true
+  await new Promise(resolve => setTimeout(resolve, 2_100))
   for (const fn of listeners) fn()
   await flush()
-  assert.equal(followCount, 3, '流报错后同会话 sync 也必须重订')
+  assert.equal(followCount, 4, '流报错后同会话 sync 也必须重订')
   dispose()
 })

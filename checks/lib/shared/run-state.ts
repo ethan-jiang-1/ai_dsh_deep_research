@@ -22,6 +22,7 @@ import { runHealthOf } from '../../../packages/deep-research-pack/src/lib/run/he
 import { bundleCandidates } from '../../../packages/deep-research-pack/src/lib/run/run-context.ts'
 import { readSessionEvents } from './session-log.ts'
 import { turnOpenOf } from './turn-shape.ts'
+import { durableAgentPresetOf } from './agent-preset.ts'
 
 export { readSessionEvents }
 // 回合形状谓词住在零依赖的 turn-shape.ts：run-driver（无 tsx）也要用它，
@@ -183,6 +184,18 @@ export interface RunStateInput {
   readChildEvents?: ((childId: string) => readonly unknown[] | null) | null
 }
 
+/** BUG-903：seeded fork 的继承前缀以 `session/end-seed {inherited:true}` 为界；其前的事件不属于本会话。
+ *  isSeeded 却没有 end-seed 标记 → 保守当作全是继承前缀（fail-closed，不把 fork 当本会话）。 */
+function ownEventsOf(events: readonly unknown[]): readonly unknown[] {
+  const first = asRecord(events[0])
+  if (first?.type !== 'session' || (first.isSeeded !== true && first.origin !== 'rewind')) return events
+  for (let i = 0; i < events.length; i += 1) {
+    const record = asRecord(events[i])
+    if (record?.type === 'session/end-seed' && asRecord(record.data)?.inherited === true) return events.slice(i + 1)
+  }
+  return []
+}
+
 export function runStateOf({
   logPath,
   wsRoot,
@@ -191,14 +204,15 @@ export function runStateOf({
   readChildEvents = null,
 }: RunStateInput) {
   const { readable, events, truncatedTail } = readSessionEvents(logPath)
+  const ownEvents = readable ? ownEventsOf(events) : events
   const bundle = bundleStateOf(wsRoot)
   const turnOpen = readable ? turnOpenOf(events) : null
-  const pending = readable ? hitlPendingOf(events) : null
+  const pending = readable ? hitlPendingOf(ownEvents) : null
   const liveSubagents = readable ? liveSubagentsOf(events, readChildEvents) : []
   const health = readable ? runHealthOf(events, { now }) : null
   // HITL 已等待时长（G-24）：ask 事件自带 time；pending=true 且时间可读才给数，否则 null（不猜）。
   const lastAsk = readable
-    ? [...events].reverse().find((event) => {
+    ? [...ownEvents].reverse().find((event) => {
       const record = asRecord(event)
       return record?.type === 'tool/call' && asRecord(record.data)?.name === 'ask_user_question'
     })
@@ -230,13 +244,14 @@ export function runStateOf({
     truncatedTail,
     events: events.length,
     ...identity,
-    preset: readable && firstEvent?.type === 'session'
-      ? (typeof firstEvent.agentPreset === 'string' ? firstEvent.agentPreset : null)
-      : null,
+    // BUG-890：preset 走 vendor 同形的 durable 投影（header init + selected apply）。
+    preset: readable ? durableAgentPresetOf(events) : null,
     // teammate 身份信号（加性字段）：teammate 会话的 agentPreset 继承父会话组合（实盘 =
     // 'lead'），preset 字段对它们不表身份；真信号 = 首事件 origin==='subagent'。无 origin
     // 的顶层会话（kickoff/GUI 建）→ false；不可读 → null（不猜）。
     teammate: readable && firstEvent?.type === 'session' ? firstEvent.origin === 'subagent' : null,
+    // BUG-903：fork 继承前缀的会话不是本会话的 HITL 候选。
+    isSeeded: readable && firstEvent?.type === 'session' ? firstEvent.isSeeded === true : null,
     hitlPending: pending === null ? null : pending.pending,
     hitlAskedAt,
     hitlAgeMs,
@@ -267,5 +282,6 @@ export function runStateOf({
 export type RunState = ReturnType<typeof runStateOf>
 
 export function leadHitlCandidate(state: RunState | null | undefined): boolean {
-  return state?.preset === 'lead' && state.hitlPending === true
+  // BUG-903：seeded fork 继承的 pending 不是本会话的卡，不得作候选。
+  return state?.preset === 'lead' && state.hitlPending === true && state.isSeeded !== true
 }

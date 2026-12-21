@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 已修
 severity: P1
 opened: 2026-12-21
 source: toolchain
@@ -7,7 +7,7 @@ source: toolchain
 
 # BUG-902：`run-trajectory` 的 `toolErrors` 读 `data.isError`（v4 在 `data.message.isError`）——真实 v4 日志上工具错误恒 0
 
-> 严重级别：P1｜发现：2026-12-21｜状态：排查中
+> 严重级别：P1｜发现：2026-12-21｜状态：已修（2026-12-21；run-trajectory toolErrors 读 data.message.isError）
 
 ## 抓法
 
@@ -23,8 +23,8 @@ source: toolchain
 - 表面 / 边界：checks lib（`checks/lib/analyze/run-trajectory-core.ts`） / ② 行为
 - DSH 不变量：verify the world — `isError` 取 vendor v4 的 `data.message.isError`
 - 触及面：工具链（analyze / 评测轨迹）
-- 授权：用户 2026-12-21 直派探索（只报不修）
-- 批：2026-12-21 classics 第二轮探索 — [classics-round2](../research/classics-round2/README.md)
+- 授权：用户 2026-12-21 直派修复（本轮 goal）
+- 批：2026-12-21 classics 第二轮探索 — [classics-round2](../../research/classics-round2/README.md)
 
 ## 复现
 
@@ -54,4 +54,29 @@ toolCalls = 1 | toolErrors = 0 | data.message.isError = true | data.isError = un
 
 ## 修复关联
 
-未修（用户 2026-12-21 直派：只报不修）。
+已修（2026-12-21）——见「修复落地」。
+
+## 修复落地（2026-12-21）
+
+审查：通过 — agent 自审（2026-12-21；tests/run/analyze/run-trajectory.spec.ts BUG-902 用例绿）
+
+```json fix-evidence
+{
+  "changes": [
+    "checks/lib/analyze/run-trajectory-core.ts",
+    "tests/run/analyze/run-trajectory.spec.ts",
+    "tests/fixtures/guard-ledger/ledger.json"
+  ],
+  "red": {
+    "command": "pnpm exec vitest run tests/run/analyze/run-trajectory.spec.ts -t BUG-902",
+    "exit": 1
+  },
+  "green": {
+    "command": "pnpm exec vitest run tests/run/analyze/run-trajectory.spec.ts -t BUG-902",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/run/analyze/run-trajectory.spec.ts"
+  }
+}
+```

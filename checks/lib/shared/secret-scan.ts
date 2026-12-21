@@ -95,12 +95,20 @@ export function collectSecretScanFiles(bundleRoot: string, { all = false }: { al
   }
   if (all) {
     for (const rel of PROCESS_FILES) add(rel)
-    for (const sub of ['evidence', 'provenance']) {
-      if (!existsSync(join(bundleRoot, sub))) continue
-      for (const ent of readdirSync(join(bundleRoot, sub), { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
-        if (ent.isFile()) files.push(`${sub}/${ent.name}`)
+    // BUG-895：--all 走全 bundle 递归（含 review/claims.json / readiness.json / verdicts-rN.json、
+    // plan/、protocol/、waves/…）；旧实现只枚举 evidence/provenance，review 的 claim 工件漏扫。
+    const seen = new Set(files)
+    const walk = (dir: string, prefix = ''): void => {
+      for (const ent of readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+        if (ent.isSymbolicLink() || ent.name === '.git' || ent.name === 'node_modules') continue
+        const rel = prefix === '' ? ent.name : `${prefix}/${ent.name}`
+        if (ent.isDirectory()) { walk(join(dir, ent.name), rel); continue }
+        if (!ent.isFile() || seen.has(rel)) continue
+        seen.add(rel)
+        files.push(rel)
       }
     }
+    walk(bundleRoot)
   }
   return files
 }
@@ -114,6 +122,10 @@ export function evaluateSecretScan(bundleRoot: string, { all = false, allowLegac
   }
   const files = collectSecretScanFiles(bundleRoot, { all })
   const entries = files.map(rel => ({ path: rel, text: readFileSync(join(bundleRoot, rel), 'utf8') }))
+  if (entries.length === 0) {
+    // BUG-895：扫到 0 个文件不得报「干净」（checks/AGENTS 防空语料纪律）。
+    return { exitCode: 1, fileCount: 0, findings: [], lines: [], summary: 'secret-scan: 扫描面为空（0 个文件）——不得当作干净（防空语料）' }
+  }
   const findings = scanSecrets(entries)
   const lines = findings.map(f => formatSecretFinding(f))
   if (findings.length === 0) {

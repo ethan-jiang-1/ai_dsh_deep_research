@@ -1,6 +1,6 @@
 // node-gate-session-gates.ts — session-bound HITL and present gates (keyless pure logic).
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
-import { basename, dirname, join, posix } from 'node:path'
+import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs'
+import { basename, dirname, join, posix, resolve } from 'node:path'
 import { portableBundlePath } from './path-hygiene.ts'
 import { finalVersionsIn } from './final-version.ts'
 import { planCardsOf } from './plan-card.ts'
@@ -12,6 +12,7 @@ import { bareBundleSlugOf, briefVersionOf, bundleDirOf, finalPathOf, finalVersio
 import { isHitl2DecisionMention, isHitl2Mention } from '../../../packages/deep-research-pack/src/lib/review/review-readiness.ts'
 import { argsObjectOf, toolWritePathsOf, WRITE_TOOLS } from '../../../packages/deep-research-pack/src/lib/events/journal-wire.ts'
 import { isRecord, textOf } from './unknown-readers.ts'
+import { durableAgentPresetOf } from './agent-preset.ts'
 
 /** 会话日志读取器（zstd 解压由驱动壳注入；返回 null = 不可读）。 */
 export type SessionLogReader = (path: string) => string | null
@@ -175,11 +176,35 @@ function presentInLogs(
 }
 
 const isLeadLog = (text: string): boolean => {
-  const first = text.split('\n')[0] ?? ''
+  const lines = text.split('\n')
+  const first = lines[0] ?? ''
+  let header: unknown
+  try { header = JSON.parse(first) } catch { return false }
+  if (!isRecord(header) || header.type !== 'session' || (header.delegationDepth ?? 0) !== 0) return false
+  // BUG-890：vendor 的 durable preset 投影 = header init + 逐条 agent-preset/selected apply。
+  const events: unknown[] = [header]
+  for (let i = 1; i < lines.length; i += 1) {
+    const line = lines[i] ?? ''
+    if (!line.includes('agent-preset/selected')) continue
+    try { events.push(JSON.parse(line)) } catch { /* 坏行跳过 */ }
+  }
+  return durableAgentPresetOf(events) === 'lead'
+}
+
+/** 日志首行 session header 的 cwd（缺席/坏行 → null：旧夹具/旧场不按 cwd 过滤）。 */
+const leadLogCwdOf = (text: string): string | null => {
   try {
-    const h: unknown = JSON.parse(first)
-    return isRecord(h) && h.type === 'session' && (h.delegationDepth ?? 0) === 0 && h.agentPreset === 'lead'
-  } catch { return false }
+    const h: unknown = JSON.parse(text.split('\n')[0] ?? '')
+    return isRecord(h) && h.type === 'session' && typeof h.cwd === 'string' && h.cwd.trim() !== '' ? h.cwd : null
+  } catch { return null }
+}
+
+/** 同一工作区的两种拼写（symlink/相对路径）归一到 realpath；不可解析回退 resolve。 */
+const sameWorkspacePath = (a: string, b: string): boolean => {
+  const norm = (value: string): string => {
+    try { return realpathSync(value) } catch { return resolve(value) }
+  }
+  return norm(a) === norm(b)
 }
 
 const hasLogFiles = (root: string): boolean => {
@@ -301,9 +326,11 @@ const collectLabels = (o: unknown, labels: string[]): void => {
 export function scanWitnessLogs(
   sessionsRoot: string,
   slug: string,
-  { readLog = emptyOnUnreadableLogReader, contract = null }: {
+  { readLog = emptyOnUnreadableLogReader, contract = null, workspaceRoot = null }: {
     readLog?: SessionLogReader | undefined
     contract?: string | null | undefined
+    /** BUG-897：给定则按 header.cwd 做工作区归属（另一工作区同名 slug 的答复不作证）。 */
+    workspaceRoot?: string | null | undefined
   } = {},
 ): WitnessScan {
   const out: WitnessScan = {
@@ -332,6 +359,11 @@ export function scanWitnessLogs(
       if (!isLeadLog(text)) continue
       const events = witnessEventsOf(text)
       if (!boundSlugsOf(events).has(bare)) continue
+      // BUG-897：绑定键必须是 (workspaceRoot, slug)——只按 slug 会让另一工作区同名 bundle 的答复作证。
+      if (workspaceRoot !== null && workspaceRoot !== '') {
+        const cwd = leadLogCwdOf(text)
+        if (cwd !== null && !sameWorkspacePath(cwd, workspaceRoot)) continue
+      }
       out.boundLogs++
       const sessionId = basename(dirname(p))
       const group = basename(dirname(dirname(p)))

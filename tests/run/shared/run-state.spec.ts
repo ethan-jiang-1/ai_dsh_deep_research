@@ -19,6 +19,7 @@ import { tmpdir } from 'node:os'
 import { join, dirname, basename } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { readSessionEvents, toolCallCount, hitlPendingOf, turnOpenOf, bundleStateOf, runStateOf, sessionTitleOf, askIndefiniteOf, askIndefiniteOfArgs, eventsRegressed } from '../../../checks/lib/shared/run-state.ts'
+import { durableAgentPresetOf } from '../../../checks/lib/shared/agent-preset.ts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const FIX = (name: string) => join(ROOT, 'tests', 'fixtures', 'run-state', `${name}.jsonl`)
@@ -521,4 +522,76 @@ test('BUG-434 消费方：尾帧截断日志上 runStateOf 读得出 pending（�
     assert.equal(state.truncatedTail, true, '必须如实标注尾部截断')
     assert.equal(state.hitlPending, true, '前缀里的挂起问询必须可见（恢复工具不得盲掉）')
   } finally { rmSync(tmp, { recursive: true, force: true }) }
+})
+
+// 负例留证 2026-12-21：BUG-890——runStateOf 只读 header.agentPreset；vendor 的 durable 投影 =
+// header init + 逐条 agent-preset/selected apply。header 缺席 + selected=lead 的 lead 会话被当作 preset null。
+test('BUG-890 runStateOf preset 走 durable 投影：selected 可初始化也可覆盖 header', () => {
+  const tmp = mkdtempSync(join(tmpdir(), 'run-state-selected-'))
+  try {
+    const writeLog = (name: string, events: unknown[]): string => {
+      const log = join(tmp, name)
+      writeFileSync(log, events.map(e => JSON.stringify(e)).join('\n') + '\n')
+      return log
+    }
+    const missing = writeLog('missing.jsonl', [
+      { type: 'session', id: 's' },
+      { type: 'agent-preset/selected', data: { agentPreset: 'lead' } },
+    ])
+    assert.equal(runStateOf({ logPath: missing, wsRoot: tmp }).preset, 'lead', 'header 无 agentPreset 时读 selected')
+    const switched = writeLog('switched.jsonl', [
+      { type: 'session', id: 's', agentPreset: 'lead' },
+      { type: 'agent-preset/selected', data: { agentPreset: 'critic' } },
+    ])
+    assert.equal(runStateOf({ logPath: switched, wsRoot: tmp }).preset, 'critic', 'selected 覆盖 header')
+    const legacy = writeLog('legacy.jsonl', [{ type: 'session', id: 's', agentPreset: 'lead' }])
+    assert.equal(runStateOf({ logPath: legacy, wsRoot: tmp }).preset, 'lead', '负控：无 selected 时 header 仍生效')
+  } finally { rmSync(tmp, { recursive: true, force: true }) }
+})
+
+// 负例留证 2026-12-21：BUG-903——seeded fork 继承的未答 HITL ask 仍被 runStateOf / leadHitlCandidate
+// 当成本会话挂起（hitl-answer 会把答复投给 fork 副本）。vendor：isSeeded = fork-inherited prefix。
+test('BUG-903 seeded fork 继承的 HITL ask 不得当本会话挂起候选', () => {
+  const tmp = mkdtempSync(join(tmpdir(), 'run-state-fork-'))
+  try {
+    const ask = { type: 'tool/call', data: { name: 'ask_user_question', callId: 'a1', arguments: JSON.stringify({ questions: [{ id: 'research_type' }] }) } }
+    const forkLog = join(tmp, 'fork.jsonl')
+    writeFileSync(forkLog, [
+      { type: 'session', id: 's', agentPreset: 'lead', delegationDepth: 0, isSeeded: true },
+      ask,
+      { type: 'session/end-seed', data: { inherited: true } },
+    ].map(e => JSON.stringify(e)).join('\n') + '\n')
+    const fork = runStateOf({ logPath: forkLog, wsRoot: tmp })
+    assert.equal(fork.hitlPending, false, '继承前缀的 ask 不算本会话 pending')
+    assert.equal(leadHitlCandidate(fork), false, 'seeded fork 不得是 HITL 候选')
+
+    const plainLog = join(tmp, 'plain.jsonl')
+    writeFileSync(plainLog, [
+      { type: 'session', id: 's', agentPreset: 'lead', delegationDepth: 0, isSeeded: false },
+      ask,
+    ].map(e => JSON.stringify(e)).join('\n') + '\n')
+    const plain = runStateOf({ logPath: plainLog, wsRoot: tmp })
+    assert.equal(plain.hitlPending, true, '负控：未 seeded 的同事件流仍 pending')
+
+    const ownAskLog = join(tmp, 'own-ask.jsonl')
+    writeFileSync(ownAskLog, [
+      { type: 'session', id: 's', agentPreset: 'lead', delegationDepth: 0, isSeeded: true },
+      { type: 'session/end-seed', data: { inherited: true } },
+      ask,
+    ].map(e => JSON.stringify(e)).join('\n') + '\n')
+    assert.equal(runStateOf({ logPath: ownAskLog, wsRoot: tmp }).hitlPending, true, 'seeded 会话自己在 end-seed 后的新 ask 仍 pending')
+  } finally { rmSync(tmp, { recursive: true, force: true }) }
+})
+
+
+// BUG-890：durableAgentPresetOf 是 vendor agentPreset 投影的 shared 折叠（header init + selected apply）。
+test('BUG-890 durableAgentPresetOf：header 初始化，selected 逐条覆盖（last wins）', () => {
+  assert.equal(durableAgentPresetOf([{ type: 'session', agentPreset: 'lead' }]), 'lead')
+  assert.equal(durableAgentPresetOf([{ type: 'session' }, { type: 'agent-preset/selected', data: { agentPreset: 'lead' } }]), 'lead')
+  assert.equal(durableAgentPresetOf([
+    { type: 'session', agentPreset: 'lead' },
+    { type: 'agent-preset/selected', data: { agentPreset: 'critic' } },
+    { type: 'agent-preset/selected', data: { agentPreset: 'lead' } },
+  ]), 'lead')
+  assert.equal(durableAgentPresetOf([]), null)
 })

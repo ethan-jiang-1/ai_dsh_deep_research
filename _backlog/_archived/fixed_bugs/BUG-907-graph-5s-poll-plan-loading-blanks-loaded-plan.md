@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 已修
 severity: P1
 opened: 2026-12-21
 source: audit
@@ -7,7 +7,7 @@ source: audit
 
 # BUG-907：研究图 5 秒轮询每次都 `plan-loading` 把已加载 plan 清成 null——图/节点每 5 秒闪空一次
 
-> 严重级别：P1｜发现：2026-12-21｜状态：排查中
+> 严重级别：P1｜发现：2026-12-21｜状态：已修（2026-12-21；复核证伪（5s 轮询不 dispatch plan-loading；无产品代码变更）；补 hook 级反证守卫）
 
 ## 抓法
 
@@ -27,8 +27,8 @@ source: audit
 - 表面 / 边界：client（`research-graph/useGraphFeed.ts`、`graph-state.ts`） / ② 行为
 - DSH 不变量：观察面不得撒谎 — 已知事实不得被刷新折成空
 - 触及面：pack 公共行为 — 研究图页
-- 授权：用户 2026-12-21 直派探索（只报不修）
-- 批：2026-12-21 classics 第二轮探索 — [classics-round2](../research/classics-round2/README.md)
+- 授权：用户 2026-12-21 直派修复（本轮 goal）
+- 批：2026-12-21 classics 第二轮探索 — [classics-round2](../../research/classics-round2/README.md)
 
 ## 复现
 
@@ -54,4 +54,35 @@ state=ready 后再次 load：state 保持 ready 且 nodes 不为 null（直到�
 
 ## 修复关联
 
-未修（用户 2026-12-21 直派：只报不修）。
+已修（2026-12-21）——见「修复落地」。
+
+## 复核（2026-12-21）：原判证伪
+
+原判「5s 轮询每次 dispatch `plan-loading` 把已加载 plan 清空」被 hook 级测试证伪：
+`dispatch({ kind: 'plan-loading' })` 在 effect 体（`useGraphFeed.ts:135`，只在 slug / retry 变时跑），
+**不在** `load()` 内；5s 定时器只调 `load()`（`useGraphFeed.ts:199`），effect deps 稳定 → 5s 后 planState 仍 ready、plan 不为 null。
+撤回该主张。补 hook 级反证守卫（把 plan-loading 移进 load 的变异会让它红）；**无产品代码变更**。
+
+## 修复落地（2026-12-21）
+
+审查：通过 — agent 自审（2026-12-21；tests/cockpit/client/research-graph/graph-feed-behavior.spec.ts BUG-907 用例绿）
+
+```json fix-evidence
+{
+  "changes": [
+    "tests/cockpit/client/research-graph/graph-feed-behavior.spec.ts",
+    "tests/fixtures/guard-ledger/ledger.json"
+  ],
+  "red": {
+    "command": "pnpm exec vitest run tests/cockpit/client/research-graph/graph-feed-behavior.spec.ts -t BUG-907",
+    "exit": 1
+  },
+  "green": {
+    "command": "pnpm exec vitest run tests/cockpit/client/research-graph/graph-feed-behavior.spec.ts -t BUG-907",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/cockpit/client/research-graph/graph-feed-behavior.spec.ts"
+  }
+}
+```

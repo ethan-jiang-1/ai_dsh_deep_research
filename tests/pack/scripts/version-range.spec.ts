@@ -49,3 +49,14 @@ test('exact / caret / || / 非法范围', () => {
   assert.equal(satisfiesVersion('0.2.1-rc.2', 'not-a-range'), false)
   assert.equal(satisfiesVersion('not-a-version', RANGE), false)
 })
+
+// 负例留证 2026-12-21：BUG-908——caret 的 ^0.0.x 分支只比 minor 不比 patch，^0.0.3 错误接受 0.0.4/0.0.9。
+test('BUG-908 caret ^0.0.x 必须同 patch：^0.0.3 拒 0.0.4/0.0.9', () => {
+  assert.equal(satisfiesVersion('0.0.3', '^0.0.3'), true)
+  assert.equal(satisfiesVersion('0.0.4', '^0.0.3'), false)
+  assert.equal(satisfiesVersion('0.0.9', '^0.0.3'), false)
+  assert.equal(satisfiesVersion('0.1.9', '^0.1.2'), true)
+  assert.equal(satisfiesVersion('0.2.0', '^0.1.2'), false)
+  assert.equal(satisfiesVersion('1.9.0', '^1.2.3'), true)
+  assert.equal(satisfiesVersion('2.0.0', '^1.2.3'), false)
+})

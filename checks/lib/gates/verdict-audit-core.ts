@@ -325,8 +325,9 @@ export function parseSessionFacts(text: string): SessionFacts {
       parentSession = typeof event.parentSession === 'string' ? event.parentSession : null
       cwd = typeof event.cwd === 'string' ? event.cwd : null
     } else if (event.type === 'agent-preset/selected') {
-      // BUG-876：会话头 agentPreset 可缺席；运行期 selected 事件才是 durable 选择。
-      if (preset === null && typeof data.agentPreset === 'string') preset = data.agentPreset
+      // BUG-876 + BUG-891：会话头 agentPreset 可缺席；运行期 selected 事件才是 durable 选择——
+      // vendor 投影是 init header + 逐条 selected apply（last wins），header 非空时也必须覆盖。
+      if (typeof data.agentPreset === 'string') preset = data.agentPreset
     } else if (event.type === 'assistant/message') {
       const message = isPlainObject(data.message) ? data.message : {}
       const content = message.content

@@ -1276,3 +1276,24 @@ test('BUG-875：结构化 gates 偏差对象可豁免 evidence-threshold（warni
   const stillRed = checkEvidenceThreshold(unrelated, [{ file: 'evidence/e1.md', quality: 'B' }], 'other', ['evidence/e1.md'])
   assert.equal(stillRed[0]?.level, 'red', '非 gates 维度偏差不得豁免阈值门')
 })
+
+// 负例留证 2026-12-21：BUG-892——checkFinalSections / sectionOf / decisionsLines 直接读原始行，
+// 代码围栏里的 `## 决策摘要` / `## Protocol` / `- HITL2 定稿` 能冒充真实结构。
+// 红配方：去掉任一处的 maskMarkdownLines → 本用例红。
+test('BUG-892 Markdown 结构判据先 mask：围栏里的标题/决策行不算', async () => {
+  const { checkFinalSections } = await import('../../../checks/lib/gates/protocol-audit-core.ts')
+  const { sectionOf } = await import('../../../checks/lib/gates/protocol-core.ts')
+  const { decisionsLines, isHitl2DecisionMention } = await import('../../../packages/deep-research-pack/src/lib/review/review-readiness.ts')
+
+  const protocol = baseProtocol({ output: { ...baseProtocol().output, sections: ['decision', 'criteria'] } })
+  const fenced = '# F\n\n```markdown\n## 决策摘要\n## 关键依据\n```\n'
+  assert.equal(checkFinalSections(protocol, fenced).filter(f => f.level === 'red').length, 2, '围栏内标题不得满足 final 节')
+  assert.deepEqual(checkFinalSections(protocol, '# F\n\n## 决策摘要\n\nx\n\n## 关键依据\n\ny\n'), [], '正控：真实 H2 满足')
+
+  assert.equal(sectionOf('# Q\n\n```markdown\n## Protocol（v1）\n```\n\n## HITL1\n', /^##\s*Protocol/m), null, '围栏里的 Protocol 不是节')
+  assert.ok(sectionOf('# Q\n\n## Protocol（v1）\n- 方法: x\n', /^##\s*Protocol/m) !== null, '正控：真实 Protocol 节')
+
+  const fencedDec = decisionsLines('# Q\n\n## Decisions\n\n```markdown\n- 2026-12-21 HITL2 定稿\n```\n')
+  assert.equal(fencedDec.some(isHitl2DecisionMention), false, '围栏里的 HITL2 行不是拍板记录')
+  assert.equal(decisionsLines('# Q\n\n## Decisions\n\n- 2026-12-21 HITL2 定稿\n').some(isHitl2DecisionMention), true, '正控：真实 HITL2 行')
+})

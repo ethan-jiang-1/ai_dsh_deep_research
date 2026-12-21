@@ -295,7 +295,8 @@ test('HITL 公共投影：timed pending 与元数据/agent 后续事件不关闭
       put(generation, generation, [ask, pending(generation), { type: 'assistant/message' }, { type: 'session/title' }, { type: 'turn/end' }])
     }
     put('closed', 'v3', [ask])
-    put('closed', 'v4', [ask, pending('v4'), { type: 'user/message', data: { source: { kind: 'user' } } }])
+    // BUG-900：vendor 的 settle 判据 = source.kind === 'user-question-reply'（普通 user 消息不清 pending）。
+    put('closed', 'v4', [ask, pending('v4'), { type: 'user/message', data: { source: { kind: 'user-question-reply', callId: 'c' } } }])
     put('broken', 'v3', [ask])
     const broken = put('broken', 'v4', [ask])
     writeZstdLog(broken, [[ask], Buffer.from([0x28, 0xb5])]) // 坏尾帧 = 原始字节帧原样入列

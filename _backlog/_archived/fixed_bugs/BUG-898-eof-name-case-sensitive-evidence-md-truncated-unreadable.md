@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 已修
 severity: P1
 opened: 2026-12-21
 source: contract
@@ -7,7 +7,7 @@ source: contract
 
 # BUG-898：`EOF_NAME` 对 `evidence/*.md` 大小写敏感，而 discovery/policy 都接受 `.MD` → 大写证据卡被 40 行截断成 unreadable
 
-> 严重级别：P1｜发现：2026-12-21｜状态：排查中
+> 严重级别：P1｜发现：2026-12-21｜状态：已修（2026-12-21；readPolicyOf evidence .MD 大小写不敏感 eof）
 
 ## 抓法
 
@@ -23,8 +23,8 @@ source: contract
 - 表面 / 边界：pack lib（`src/lib/run/run-context.ts`） / ② 行为
 - DSH 不变量：verify the world — 发现/策略/读上限三处对同一文件名同判
 - 触及面：pack 公共行为 — 终稿页 / 证据读面
-- 授权：用户 2026-12-21 直派探索（只报不修）
-- 批：2026-12-21 classics 第二轮探索 — [classics-round2](../research/classics-round2/README.md)
+- 授权：用户 2026-12-21 直派修复（本轮 goal）
+- 批：2026-12-21 classics 第二轮探索 — [classics-round2](../../research/classics-round2/README.md)
 
 ## 复现
 
@@ -56,4 +56,29 @@ evidence/Café.MD | policy: ... | readPolicy: 40 | isEvidenceCardName: true
 
 ## 修复关联
 
-未修（用户 2026-12-21 直派：只报不修）。
+已修（2026-12-21）——见「修复落地」。
+
+## 修复落地（2026-12-21）
+
+审查：通过 — agent 自审（2026-12-21；tests/run/gates/run-context.spec.ts BUG-898 用例绿）
+
+```json fix-evidence
+{
+  "changes": [
+    "packages/deep-research-pack/src/lib/run/run-context.ts",
+    "tests/run/gates/run-context.spec.ts",
+    "tests/fixtures/guard-ledger/ledger.json"
+  ],
+  "red": {
+    "command": "pnpm exec vitest run tests/run/gates/run-context.spec.ts -t BUG-898",
+    "exit": 1
+  },
+  "green": {
+    "command": "pnpm exec vitest run tests/run/gates/run-context.spec.ts -t BUG-898",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/run/gates/run-context.spec.ts"
+  }
+}
+```

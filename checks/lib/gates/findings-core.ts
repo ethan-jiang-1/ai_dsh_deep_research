@@ -8,7 +8,8 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { splitFrontmatter } from '../shared/frontmatter.ts'
-import { linesOf } from '../../../packages/deep-research-pack/src/lib/shared/text-fold.ts'
+import { stripBom } from '../../../packages/deep-research-pack/src/lib/shared/text-fold.ts'
+import { maskMarkdownLines } from '../../../packages/deep-research-pack/src/lib/shared/markdown-mask.ts'
 
 export const GAP_STATES = Object.freeze(['supported', 'needs_search', 'contradicted', 'insufficient'])
 export const SCOPE_ROLES = Object.freeze(['primary', 'synthesis', 'comparison', 'supporting'])
@@ -113,7 +114,8 @@ export function parseTopicsReport(text: string) {
   let inMustAnswer = false
   /** lenses 行读不出（坏括号/空值）的原文行——与 lensScanOf.unparsable 同一判据。 */
   const lensUnparsable: string[] = []
-  for (const line of linesOf(text)) {
+  // BUG-892：围栏里的 `## T1` 不是 topic 节。
+  for (const line of maskMarkdownLines(stripBom(text))) {
     const h = /^##\s+(T\d+)\b/.exec(line)
     if (h !== null) {
       const topicId = h[1] ?? ''
@@ -194,7 +196,8 @@ export function parseTopicsOf(text: string): Map<string, TopicState> {
 export function parseFindingsOf(text: string): FindingsBlock[] {
   const findings: FindingsBlock[] = []
   let cur: FindingsBlock | null = null
-  for (const line of linesOf(text)) {
+  // BUG-892：围栏里的 `## F1` 不是 finding 块。
+  for (const line of maskMarkdownLines(stripBom(text))) {
     const h = /^##\s*F(\d+)\s*[:：]/.exec(line)
     if (h !== null) {
       cur = { id: `F${h[1] ?? ''}`, evidence: [], lenses: [], lensGaps: [], lensGapsRaw: '', hasLensGapsLine: false, gap: '' }

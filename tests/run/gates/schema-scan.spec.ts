@@ -682,3 +682,28 @@ test('BUG-874 runType：只认中英文字段；空行节 / 英文否定 / 代�
     } finally { rmSync(dir, { recursive: true, force: true }) }
   }
 })
+
+// 负例留证 2026-12-21：BUG-889——runTypeFromQuestionText 的字段循环读原始行（未 maskMarkdownLines），
+// 代码围栏里的 `- 研究类型: quick_factual` 与未填模板的占位值（quick_factual | exploratory_map | …）
+// 都被判 quick_factual → 整套编制/审查豁免。红配方：去掉 maskMarkdownLines 或把 quickValue 改回前缀正则。
+test('BUG-889 runType：围栏内字段与未填模板占位不算 quick_factual', async () => {
+  const { runTypeFromQuestionText } = await import('../../../packages/deep-research-pack/src/lib/review/review-readiness.ts')
+  const fenced = '# Q\n\n```markdown\n- 研究类型: quick_factual\n```\n\n## HITL1 Alignment Snapshot\n\n- 研究类型: exploratory_map\n'
+  assert.equal(runTypeFromQuestionText(fenced), 'other', '围栏里的字段不得夺权')
+  const template = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'packages', 'deep-research-pack', 'content', 'templates', 'run', 'question.md'), 'utf8')
+  assert.equal(runTypeFromQuestionText(template), 'other', '未填模板的占位值不是 quick_factual')
+  assert.equal(runTypeFromQuestionText('# Q\n\n- 研究类型: quick_factual\n'), 'quick_factual', '正控：真实 quick_factual 字段')
+  assert.equal(runTypeFromQuestionText('# Q\n\n## 研究类型\n\nquick_factual（快速事实核查）\n'), 'quick_factual', '正控：节形态 quick_factual')
+  assert.equal(runTypeFromQuestionText('# Q\n\n- 研究类型: exploratory_map\n'), 'other', '正控：真实 other 字段')
+})
+
+// 负例留证 2026-12-21：BUG-896——hygieneOf 的 ABS_PATH_RE 只认 Windows 反斜杠，C:/Users/... 漏判。
+test('BUG-896 hygieneOf：Windows 正斜杠绝对路径 C:/Users/… 也判核心违约', () => {
+  const dir = mkdtempSync(join(realpathSync(tmpdir()), 'schema-896-'))
+  try {
+    writeFileSync(join(dir, 'run.md'), '# Run\n- schema: 2\n- created: 2026-12-21\n- phase: research\n- next: W1\n- delivered: none\n- parked: none\n')
+    writeFileSync(join(dir, 'question.md'), '# Q\n\n见 C:/Users/alice/x.txt\n')
+    const core = hygieneOf(dir)
+    assert.ok(core.some(c => c.includes('question.md') && c.includes('绝对路径')), core.join(' | '))
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})

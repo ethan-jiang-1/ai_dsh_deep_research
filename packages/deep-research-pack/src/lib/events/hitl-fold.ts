@@ -74,10 +74,12 @@ function isResultFor(event: unknown, callId: string | undefined): boolean {
     || data?.callId === callId
 }
 
-/** 真人 user/message 才关闭 pending：source.kind === 'user'（BUG-884）。 */
-function isHumanUserMessage(event: unknown): boolean {
+/** 迟到答复的 user/message：vendor user-questions 的 settle 判据 = source.kind === 'user-question-reply'
+ *  + callId 命中（BUG-900；普通 source.kind='user' 消息不清 pending）。 */
+function isUserQuestionReply(event: unknown, callId: string | undefined): boolean {
   const data = asRecord(asRecord(event)?.data)
-  return asRecord(data?.source)?.kind === 'user'
+  const source = asRecord(data?.source)
+  return source?.kind === 'user-question-reply' && (callId === undefined || source.callId === callId)
 }
 
 /** tool/result 的 error.code；DSH 0.3.0 崩溃恢复的 TOOL_OUTCOME_UNKNOWN 保持提问活跃。 */
@@ -134,7 +136,7 @@ function lastAskStateMachine(events: readonly unknown[]): { pending: boolean; as
       if (resultErrorCodeOf(event) === 'TOOL_OUTCOME_UNKNOWN') continue // 崩溃恢复：仍可答，继续找关闭事件
       return { pending: false, ask: undefined } // answers 形态或错误/取消：已终
     }
-    if (e.type === 'user/message' && isHumanUserMessage(event)) return { pending: false, ask: undefined } // 真人已应（答案批次/新指令）
+    if (e.type === 'user/message' && isUserQuestionReply(event, ask.callId)) return { pending: false, ask: undefined } // 迟到答复（user-question-reply）
   }
   return { pending: true, ask }
 }

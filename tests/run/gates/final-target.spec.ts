@@ -409,3 +409,19 @@ test('BUG-879 finalPathOfWithin/finalPathOf 接受 Windows 盘符绝对路径并
   assert.equal(finalPathOfWithin('/Users/me/ws/drt_x/final/v1.md', '/Users/me/ws'), 'drt_x/final/v1.md', 'POSIX 负控不变')
   assert.equal(finalPathOf('C:\\Users\\me\\ws\\drt_x\\final\\v1.md'), 'drt_x/final/v1.md', 'finalPathOf 绝对盘符也要按终稿族后缀认')
 })
+
+// 负例留证 2026-12-21：BUG-899——finalPathOfWithin 只判未剥 ./ 的绝对路径，`./` 前缀绝对路径走 finalPathOf
+// 的后缀提取 → 跨 workspace 同 slug 别名成当前 cwd 的 bundle。
+test('BUG-899 finalPathOfWithin：./ 前缀的绝对路径也必须走 cwd containment', () => {
+  const cwd = '/Users/me/research-workspace'
+  assert.equal(finalPathOfWithin('.//other/ws/drt_x/final/v1.md', cwd), null)
+  assert.equal(finalPathOfWithin('./drt_x/final/v1.md', cwd), 'drt_x/final/v1.md')
+  assert.equal(finalPathOfWithin('.//Users/me/research-workspace/drt_x/final/v1.md', cwd), 'drt_x/final/v1.md')
+})
+
+// 负例留证 2026-12-21：BUG-905——finalPathOfWithin 的 Windows containment 大小写敏感。
+test('BUG-905 finalPathOfWithin：Windows cwd containment 大小写不敏感', () => {
+  assert.equal(finalPathOfWithin('C:\\ws\\drt_x\\final\\v1.md', 'c:\\ws'), 'drt_x/final/v1.md')
+  assert.equal(finalPathOfWithin('C:\\WS\\drt_x\\final\\v1.md', 'C:\\ws'), 'drt_x/final/v1.md')
+  assert.equal(finalPathOfWithin('C:\\ws\\drt_x\\final\\v1.md', 'C:\\ws'), 'drt_x/final/v1.md')
+})

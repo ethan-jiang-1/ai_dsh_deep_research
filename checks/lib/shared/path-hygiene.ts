@@ -7,7 +7,7 @@
 import { existsSync, readdirSync, realpathSync } from 'node:fs'
 import { basename, dirname, isAbsolute, join, resolve, sep } from 'node:path'
 
-const HOME_PATH = /(?:^|[\s"'(（:：=`]|file:\/\/\/?)(?:\/Users\/|\/home\/|[A-Za-z]:\\Users\\)/
+const HOME_PATH = /(?:^|[\s"'(（:：=`<[|,>]|file:\/\/\/?)(?:\/Users\/|\/home\/|[A-Za-z]:\\{1,2}Users\\{1,2})/
 const EVIDENCE_FILE_RE = /(?:^|\/)evidence\/[^/]+\.md$/
 
 /** unknown → 文本：字符串原样，其余走 JSON 序列化（不做 Object 默认 `[object Object]` 隐式转换）。
@@ -90,6 +90,9 @@ export function portableBundlePath(path: unknown, bundleDir: string): string | n
   const bundle = canonicalPathBestEffort(bundleDir)
   const realBase = basename(bundle)
   const lexicalBase = basename(resolve(bundleDir))
+  // BUG-894：bundle 目录自身是 symlink（drt_x -> data-v2）时，身份标签取词法 drt_ 名，
+  // 不取 realpath 的物理目录名（否则 finalPathOf 拒收 → 交付门永远过不了）。
+  const labelBase = /^drt_/i.test(lexicalBase) ? lexicalBase : realBase
   const prefix = bundle.endsWith(sep) ? bundle : `${bundle}${sep}`
   const normalized = raw.replace(/\\/g, '/')
   if (!isAbsolute(normalized)) {
@@ -98,16 +101,16 @@ export function portableBundlePath(path: unknown, bundleDir: string): string | n
     if (normalized === realBase || normalized === lexicalBase) inner = ''
     else if (normalized.startsWith(`${realBase}/`)) inner = normalized.slice(realBase.length + 1)
     else if (normalized.startsWith(`${lexicalBase}/`)) inner = normalized.slice(lexicalBase.length + 1)
-    if (inner === '') return realBase
+    if (inner === '') return labelBase
     const target = canonicalPathBestEffort(resolve(bundleDir, inner))
     if (!target.startsWith(prefix)) return null
     const rel = target.slice(prefix.length).split(sep).join('/')
-    return `${realBase}/${rel}`
+    return `${labelBase}/${rel}`
   }
   const target = canonicalPathBestEffort(normalized)
   if (!target.startsWith(prefix)) return null
   const rel = target.slice(prefix.length).split(sep).join('/')
-  return `${realBase}/${rel}`
+  return `${labelBase}/${rel}`
 }
 
 /** BUG-868：交付物文本扩展面——含 HTML 与大小写不敏感后缀；递归入口 CLI 与测试共用。 */

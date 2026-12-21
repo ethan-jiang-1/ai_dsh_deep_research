@@ -2,7 +2,7 @@
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { SessionId } from '@deepseek-ai/dsh-session/types'
-import { createFollow, hasUserMessage, watchCoach, type FollowRemoteLike } from '../../../packages/deep-research-pack/src/client/contract/session-follow.ts'
+import { createFollow, followWithCleanEndRetry, hasUserMessage, watchCoach, type Follow, type FollowRemoteLike } from '../../../packages/deep-research-pack/src/client/contract/session-follow.ts'
 import type { JournalFrame } from '../../../packages/deep-research-pack/src/client/contract/status-types.ts'
 
 interface WireFrame {
@@ -53,4 +53,26 @@ test('watchCoach：history 首帧 ready 一次，未知事件不进 onEvent', as
   await watchCoach(follow, SessionId('s'), signal, e => events.push(e), () => { ready += 1 })
   assert.equal(ready, 1, 'ready 应恰好一次')
   assert.equal(events.length, 0, '未知形态事件应被忽略')
+})
+
+
+// 负例留证 2026-12-21：BUG-909——follow 流 clean end 后多路消费者静默停更。helper 必须有界退避重订，
+// 耗尽后抛错（交消费者既有 error 面）；abort 是正常取消，不得重订。
+test('BUG-909 followWithCleanEndRetry：clean end 有界退避重订，耗尽抛错，abort 不重订', async () => {
+  let calls = 0
+  const follow: Follow = async function* () { calls += 1; yield { kind: 'history', events: [] } }
+  const seen: number[] = []
+  await assert.rejects(async () => {
+    for await (const frame of followWithCleanEndRetry(follow, 's', new AbortController().signal, { maxRetries: 2, retryDelayMs: 1 })) {
+      if (frame.kind === 'history') seen.push(calls)
+    }
+  }, /cleanly/)
+  assert.equal(calls, 3, '1 次初始 + 2 次重订')
+  assert.deepEqual(seen, [1, 2, 3])
+
+  let calls2 = 0
+  const ac = new AbortController()
+  const aborting: Follow = async function* () { calls2 += 1; yield { kind: 'history', events: [] }; ac.abort() }
+  for await (const _ of followWithCleanEndRetry(aborting, 's', ac.signal, { retryDelayMs: 1 })) { /* consume */ }
+  assert.equal(calls2, 1, 'abort 后不得重订')
 })

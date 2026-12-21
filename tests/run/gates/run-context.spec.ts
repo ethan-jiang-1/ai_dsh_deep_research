@@ -414,3 +414,10 @@ test('BUG-135 openRun 接受下划线/点号 slug', async () => {
     assert.equal(opened.ok, true, ref)
   }
 })
+
+// 负例留证 2026-12-21：BUG-898——EOF_NAME 的 evidence 分支大小写敏感（无 i flag），discovery/policy 都接受 .MD。
+test('BUG-898 readPolicyOf：evidence/FOO.MD 与 evidence/Café.MD 走 eof（与 discovery 同判）', () => {
+  assert.equal(readPolicyOf('evidence/FOO.MD'), 'eof')
+  assert.equal(readPolicyOf('evidence/Café.MD'), 'eof')
+  assert.equal(readPolicyOf('evidence/foo.md'), 'eof')
+})

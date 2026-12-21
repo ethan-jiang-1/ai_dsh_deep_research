@@ -106,3 +106,16 @@ test('stuckOf：缺失 time 的事件不参与，末事件用最后一条合法�
   assert.equal(verdict.stuck, true)
   assert.equal(verdict.lastType, 'tool/call')
 })
+
+// 负例留证 2026-12-21：BUG-901——eventSummary 读 v3 字段路径（data.isError / data.message.content /
+// data.agentPreset）；v4 的 isError 在 data.message、user/message 的 content 直接在 data、session 的
+// agentPreset 在顶层事件。
+test('BUG-901 eventSummary：v4 形状读对 isError / user content / session preset', () => {
+  const result = { type: 'tool/result', data: { message: { toolCallId: 'c1', isError: true, content: [{ type: 'text', text: 'boom' }] } } }
+  assert.match(eventSummary(result), /^result ERROR boom/)
+  const user = { type: 'user/message', data: { content: [{ type: 'text', text: '你好' }], source: { kind: 'user' } } }
+  assert.equal(eventSummary(user), 'user: 你好')
+  const session = { type: 'session', agentPreset: 'analyst', data: {} }
+  assert.equal(eventSummary(session), 'session preset=analyst')
+  assert.match(eventSummary({ type: 'tool/result', data: { isError: true, message: { content: [{ type: 'text', text: 'x' }] } } }), /^result ERROR/)
+})

@@ -151,6 +151,7 @@
 | lib/gates/strategy-core.ts | protocol-audit-core、strategy-core.spec | Strategy 投影（K/O/G/B）纯派生：Protocol + plan + topics → 通道/worker/角色/拓扑/门/预算；不读模型/会话 |
 | lib/analyze/stream-diagnostics-core.ts | stream-diagnostics、stream-diagnostics.spec | 模型活动会话筛选（活动事件预筛后再按日志 mtime 取最近 N）+ 尝试时间线投影（assistant/message 计成功、assistant/attempt 计失败/无落面，终态三判 alive-or-idle/recovered/dead） |
 | lib/shared/run-state.ts | ask-drive、bundle-sessions、cdp-ask.entry、crash-recovery-replay.spec、hitl-answer、live-incident、resume-kickoff、run-e2e、run-state.spec、session-events、session-replay、watch-run | run 操作面状态谓词 |
+| lib/shared/agent-preset.ts | node-gate-session-gates、run-state、run-state.spec | vendor `agentPreset` Session 投影的 shared 折叠（header init + 逐条 `agent-preset/selected` apply，last wins；BUG-890/891） |
 | lib/shared/turn-shape.ts | run-state、rebuild-guard、turn-shape.spec | 回合形状纯谓词唯一正本（turn/start 多于 turn/end = 仍开着）：run 观测面与 run-driver 在飞守卫共用；零依赖，故无 tsx 的驱动壳也能 import |
 | lib/channel/rebuild-guard.ts | run-driver、rebuild-guard.test | host 漂移自愈前的在飞守卫：近窗会话里"开回合 + 5 分钟内写过"= 阻碍；停着的开回合（HITL 挂着）不阻碍（重启不终局化，BUG-009）；读不出且刚写过 = 保守阻碍 |
 | lib/gates/run-source-node.ts | run-context-node.spec、run-gate-cli、schema-scan | node:fs 的 RunSource 适配器：list/read/version；ENOENT → missing，其余 → unreadable；行窗口与 eof 语义对齐 vendor workspaceFiles |

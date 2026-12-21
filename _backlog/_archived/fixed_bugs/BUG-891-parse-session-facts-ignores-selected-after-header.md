@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 已修
 severity: P1
 opened: 2026-12-21
 source: contract
@@ -7,7 +7,7 @@ source: contract
 
 # BUG-891：`parseSessionFacts` 只在 header 缺席时才读 `agent-preset/selected`，preset 切换后仍返回 header 旧值
 
-> 严重级别：P1｜发现：2026-12-21｜状态：排查中
+> 严重级别：P1｜发现：2026-12-21｜状态：已修（2026-12-21；parseSessionFacts 任意 selected 覆盖 header（last wins））
 
 ## 抓法
 
@@ -27,8 +27,8 @@ source: contract
 - 表面 / 边界：run gates（`checks/lib/gates/verdict-audit-core.ts`） / ② 行为
 - DSH 不变量：verify the world — preset 身份取 vendor 的 durable 投影（header init + selected apply），不取 creation 快照
 - 触及面：门禁与验收合同 — verdict-audit `session-preset`
-- 授权：用户 2026-12-21 直派探索（只报不修）
-- 批：2026-12-21 classics 第二轮探索 — [classics-round2](../research/classics-round2/README.md)
+- 授权：用户 2026-12-21 直派修复（本轮 goal）
+- 批：2026-12-21 classics 第二轮探索 — [classics-round2](../../research/classics-round2/README.md)
 
 ## 复现
 
@@ -68,4 +68,30 @@ header=lead + selected=critic → `preset==='critic'`；header 缺席 + selected
 
 ## 修复关联
 
-未修（用户 2026-12-21 直派：只报不修）。
+已修（2026-12-21）——见「修复落地」。
+
+## 修复落地（2026-12-21）
+
+审查：通过 — agent 自审（2026-12-21；tests/run/gates/verdict-audit.spec.ts BUG-891 用例绿）
+
+```json fix-evidence
+{
+  "changes": [
+    "checks/lib/gates/verdict-audit-core.ts",
+    "tests/run/gates/verdict-audit.spec.ts",
+    "tests/run/gates/verdict-audit-fixture.spec.ts",
+    "tests/fixtures/guard-ledger/ledger.json"
+  ],
+  "red": {
+    "command": "pnpm exec vitest run tests/run/gates/verdict-audit.spec.ts -t BUG-891",
+    "exit": 1
+  },
+  "green": {
+    "command": "pnpm exec vitest run tests/run/gates/verdict-audit.spec.ts -t BUG-891",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/run/gates/verdict-audit.spec.ts"
+  }
+}
+```

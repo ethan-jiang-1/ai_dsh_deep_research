@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 已修
 severity: P1
 opened: 2026-12-21
 source: contract
@@ -7,7 +7,7 @@ source: contract
 
 # BUG-900：HITL 两套折叠器只把 `source.kind==='user'` 当「已应」——迟到的 `user-question-reply` 永不清 pending，普通 user 消息反而清掉
 
-> 严重级别：P1｜发现：2026-12-21｜状态：排查中
+> 严重级别：P1｜发现：2026-12-21｜状态：已修（2026-12-21；HITL settle 判据 = user-question-reply + callId（与 vendor 同判））
 
 ## 抓法
 
@@ -25,8 +25,8 @@ source: contract
 - 表面 / 边界：pack lib（`src/lib/events/hitl-fold.ts`、`research-projection.ts`） / ② 行为
 - DSH 不变量：verify the world — 以 vendor `userQuestions` 投影为真值（同一事件同判）
 - 触及面：pack 公共行为 — HITL 状态机 / 驾驶舱 phase
-- 授权：用户 2026-12-21 直派探索（只报不修）
-- 批：2026-12-21 classics 第二轮探索 — [classics-round2](../research/classics-round2/README.md)
+- 授权：用户 2026-12-21 直派修复（本轮 goal）
+- 批：2026-12-21 classics 第二轮探索 — [classics-round2](../../research/classics-round2/README.md)
 
 ## 复现
 
@@ -62,4 +62,32 @@ vendor userQuestions active after same   : 1
 
 ## 修复关联
 
-未修（用户 2026-12-21 直派：只报不修）。
+已修（2026-12-21）——见「修复落地」。
+
+## 修复落地（2026-12-21）
+
+审查：通过 — agent 自审（2026-12-21；tests/run/channel/hitl-fold.spec.ts BUG-900 用例绿）
+
+```json fix-evidence
+{
+  "changes": [
+    "packages/deep-research-pack/src/lib/events/hitl-fold.ts",
+    "packages/deep-research-pack/src/lib/events/research-projection.ts",
+    "tests/run/channel/hitl-fold.spec.ts",
+    "tests/cockpit/lib/events/research-projection.spec.ts",
+    "tests/run/analyze/run-dashboard.spec.ts",
+    "tests/fixtures/guard-ledger/ledger.json"
+  ],
+  "red": {
+    "command": "pnpm exec vitest run tests/run/channel/hitl-fold.spec.ts -t BUG-900",
+    "exit": 1
+  },
+  "green": {
+    "command": "pnpm exec vitest run tests/run/channel/hitl-fold.spec.ts -t BUG-900",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/run/channel/hitl-fold.spec.ts"
+  }
+}
+```

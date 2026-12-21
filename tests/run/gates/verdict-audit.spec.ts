@@ -668,3 +668,14 @@ test('BUG-876：critic 的 parentSession 必须是本 bundle 的 Lead（写绑 s
   const missing = auditClaimVerdicts({ ...fixture({ sessions: { s1: child } }), bundleSlug: 'demo' })
   assert.ok(codes(missing).includes('session-owner'), 'parent 会话事实缺席不得默认通过')
 })
+
+// 负例留证 2026-12-21：BUG-891——parseSessionFacts 在 header 非空时忽略后续 agent-preset/selected；
+// vendor 投影是 init header + 逐条 selected apply（last wins）。
+test('BUG-891 parseSessionFacts：agent-preset/selected 覆盖 header（last selected wins）', () => {
+  const header = JSON.stringify({ type: 'session', version: 4, id: 'c1', cwd: '/w', delegationDepth: 1, agentPreset: 'lead' })
+  const selected = JSON.stringify({ type: 'agent-preset/selected', seq: 0, data: { agentPreset: 'critic' } })
+  assert.equal(parseSessionFacts([header, selected].join('\n')).preset, 'critic', 'header 非空时 selected 仍必须覆盖')
+  assert.equal(parseSessionFacts(header).preset, 'lead', '负控：无 selected 时 header 仍生效')
+  const back = JSON.stringify({ type: 'agent-preset/selected', seq: 1, data: { agentPreset: 'lead' } })
+  assert.equal(parseSessionFacts([header, selected, back].join('\n')).preset, 'lead', '最后一条 selected 生效')
+})

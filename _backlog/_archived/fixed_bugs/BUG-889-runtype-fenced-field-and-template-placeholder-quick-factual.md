@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 已修
 severity: P1
 opened: 2026-12-21
 source: contract
@@ -7,7 +7,7 @@ source: contract
 
 # BUG-889：`runTypeFromQuestionText` 把代码围栏内的「研究类型」字段与未填模板默认值判成 `quick_factual`，打开整套编制/审查豁免
 
-> 严重级别：P1｜发现：2026-12-21｜状态：排查中
+> 严重级别：P1｜发现：2026-12-21｜状态：已修（2026-12-21；runType 先 maskMarkdownLines + quickValue 完整枚举（拒模板 | 占位））
 
 ## 抓法
 
@@ -25,8 +25,8 @@ source: contract
 - 表面 / 边界：pack lib（`src/lib/review/review-readiness.ts`）+ run gates / ② 行为
 - DSH 不变量：fail-loud — 判不出类型不得默认走豁免
 - 触及面：门禁与验收合同 — `runTypeFromQuestionText` 是 quick_factual 豁免的单一判据
-- 授权：用户 2026-12-21 直派探索（只报不修）
-- 批：2026-12-21 classics 第二轮探索 — [classics-round2](../research/classics-round2/README.md)
+- 授权：用户 2026-12-21 直派修复（本轮 goal）
+- 批：2026-12-21 classics 第二轮探索 — [classics-round2](../../research/classics-round2/README.md)
 
 ## 复现
 
@@ -77,4 +77,29 @@ runTypeFromQuestionText(readFileSync('packages/deep-research-pack/content/templa
 
 ## 修复关联
 
-未修（用户 2026-12-21 直派：只报不修）。
+已修（2026-12-21）——见「修复落地」。
+
+## 修复落地（2026-12-21）
+
+审查：通过 — agent 自审（2026-12-21；tests/run/gates/schema-scan.spec.ts BUG-889 用例绿）
+
+```json fix-evidence
+{
+  "changes": [
+    "packages/deep-research-pack/src/lib/review/review-readiness.ts",
+    "tests/run/gates/schema-scan.spec.ts",
+    "tests/fixtures/guard-ledger/ledger.json"
+  ],
+  "red": {
+    "command": "pnpm exec vitest run tests/run/gates/schema-scan.spec.ts -t BUG-889",
+    "exit": 1
+  },
+  "green": {
+    "command": "pnpm exec vitest run tests/run/gates/schema-scan.spec.ts -t BUG-889",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/run/gates/schema-scan.spec.ts"
+  }
+}
+```

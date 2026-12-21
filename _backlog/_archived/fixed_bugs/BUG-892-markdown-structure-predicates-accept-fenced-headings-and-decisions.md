@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 已修
 severity: P1
 opened: 2026-12-21
 source: contract
@@ -7,7 +7,7 @@ source: contract
 
 # BUG-892：Markdown 结构判据不过 `maskMarkdownLines`——代码围栏里的标题/决策行能冒充真实 §Protocol、§Decisions、final 六节
 
-> 严重级别：P1｜发现：2026-12-21｜状态：排查中
+> 严重级别：P1｜发现：2026-12-21｜状态：已修（2026-12-21；结构判据先 maskMarkdownLines（checkFinalSections/sectionOf/decisionsLines/reader/findings））
 
 ## 抓法
 
@@ -26,8 +26,8 @@ source: contract
 - 表面 / 边界：checks lib + pack lib（`src/lib/review/review-readiness.ts`） / ② 行为
 - DSH 不变量：fail-loud — 结构判据必须按 CommonMark 语义读（代码块不是标题/不是节）
 - 触及面：门禁与验收合同 — protocol-audit / reader-gate / present guard / findings / topics
-- 授权：用户 2026-12-21 直派探索（只报不修）
-- 批：2026-12-21 classics 第二轮探索 — [classics-round2](../research/classics-round2/README.md)
+- 授权：用户 2026-12-21 直派修复（本轮 goal）
+- 批：2026-12-21 classics 第二轮探索 — [classics-round2](../../research/classics-round2/README.md)
 
 ## 复现
 
@@ -60,4 +60,33 @@ decisionsLines = ["```markdown","- 2026-12-21 HITL2 定稿","```"] isHitl2 = tru
 
 ## 修复关联
 
-未修（用户 2026-12-21 直派：只报不修）。
+已修（2026-12-21）——见「修复落地」。
+
+## 修复落地（2026-12-21）
+
+审查：通过 — agent 自审（2026-12-21；tests/run/gates/protocol-core.spec.ts BUG-892 用例绿）
+
+```json fix-evidence
+{
+  "changes": [
+    "packages/deep-research-pack/src/lib/review/review-readiness.ts",
+    "checks/lib/gates/protocol-audit-core.ts",
+    "checks/lib/gates/protocol-core.ts",
+    "checks/lib/gates/findings-core.ts",
+    "checks/lib/gates/node-gate-reader-gate.ts",
+    "tests/run/gates/protocol-core.spec.ts",
+    "tests/fixtures/guard-ledger/ledger.json"
+  ],
+  "red": {
+    "command": "pnpm exec vitest run tests/run/gates/protocol-core.spec.ts -t BUG-892",
+    "exit": 1
+  },
+  "green": {
+    "command": "pnpm exec vitest run tests/run/gates/protocol-core.spec.ts -t BUG-892",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/run/gates/protocol-core.spec.ts"
+  }
+}
+```

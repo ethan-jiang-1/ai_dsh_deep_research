@@ -113,3 +113,24 @@ test('BUG-868 secret-scan：final/ 的 html / brief.json / 大写 .MD 全部进�
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+// 负例留证 2026-12-21：BUG-895——--all 只枚举 PROCESS_FILES + evidence/provenance，review/*.json 不进扫描面；
+// 且 0 文件仍 exit 0「干净」（防空语料纪律）。
+test('BUG-895 secret-scan --all：枚举 review/*.json，0 文件不再报干净', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'secret-scan-895-'))
+  try {
+    const bundle = join(dir, 'drt_x')
+    mkdirSync(join(bundle, 'review'), { recursive: true })
+    const KEY = 'AKIA' + 'IOSFODNN7EXAMPLE'
+    writeFileSync(join(bundle, 'review', 'claims.json'), `{"leak":"${KEY}"}`)
+    writeFileSync(join(bundle, 'review', 'readiness.json'), '{"x":1}')
+    writeFileSync(join(bundle, 'review', 'verdicts-r1.json'), '{"x":1}')
+    assert.ok(collectSecretScanFiles(bundle, { all: true }).includes('review/claims.json'), 'review json 必须进 --all 面')
+    const r = evaluateSecretScan(bundle, { all: true })
+    assert.equal(r.exitCode, 1, 'review 里的凭据必须被扫到')
+    assert.ok(r.findings.some(f => f.path === 'review/claims.json'))
+    const empty = join(dir, 'empty')
+    mkdirSync(empty, { recursive: true })
+    assert.equal(evaluateSecretScan(empty, { all: true }).exitCode, 1, '0 文件 = 扫描面为空，不得 exit 0 说干净')
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})

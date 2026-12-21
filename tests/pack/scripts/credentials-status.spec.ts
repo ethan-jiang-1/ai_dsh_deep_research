@@ -191,3 +191,19 @@ test('BUG-882：凭据文件 0644 权限过宽 → doctor false 并点名 chmod 
   assert.equal(status.ok, false)
   assert.match(status.detail, /权限|chmod 600|644/)
 })
+
+// 负例留证 2026-12-21：BUG-904——doctor 手写凭据解析器把 vendor 会拒绝的 YAML 判绿：
+// 重复键（uniqueKeys）、refs 非字符串标量、带额外 map 的平面布局（migrator 拒绝）。
+test('BUG-904 doctor 凭据判据与 vendor 同判：重复键 / 非字符串标量 / 不可迁移的平面布局 → invalid', () => {
+  const fx = fixture()
+  writeCreds(fx, 'version: 1\nrefs:\n  DEEPSEEK_API_KEY: sk-a\n  DEEPSEEK_API_KEY: sk-b\n')
+  assert.equal(credentialStatus(base(fx)).ok, false, '重复键必须 invalid')
+  writeCreds(fx, 'version: 1\nrefs:\n  DEEPSEEK_API_KEY: 123\n')
+  assert.equal(credentialStatus(base(fx)).ok, false, 'refs 非字符串标量必须 invalid')
+  writeCreds(fx, 'DEEPSEEK_API_KEY: sk-ok\nother: {a: 1}\n')
+  assert.equal(credentialStatus(base(fx)).ok, false, '平面布局带额外 map 不可迁移必须 invalid')
+  writeCreds(fx, 'DEEPSEEK_API_KEY: sk-ok\n')
+  assert.equal(credentialStatus(base(fx)).ok, true, '负控：合法平面布局仍 ok')
+  writeCreds(fx, 'version: 1\nrefs:\n  DEEPSEEK_API_KEY: sk-ok\n')
+  assert.equal(credentialStatus(base(fx)).ok, true, '负控：合法 version:1 仍 ok')
+})

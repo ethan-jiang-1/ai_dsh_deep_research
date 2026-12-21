@@ -32,7 +32,8 @@ const normPhrase = (s: string) => s.replace(/[\s*_`「」『』“”"']+/gu, ''
 
 /** 提取 markdown 中某个 `## <heading>` 节正文（到下一个 `## ` 为止）。 */
 function sectionBodyOf(text: string, heading: string): string {
-  const lines = text.split('\n')
+  // BUG-892：围栏里的同名标题不是读者版的节。
+  const lines = maskMarkdownLines(text)
   const re = new RegExp(`^##\\s*${escapeRe(heading)}\\s*$`)
   const at = lines.findIndex(line => re.test(line))
   if (at === -1) return ''
@@ -163,9 +164,10 @@ export function readerGate(bundleDir: string, opts: { asOf?: string | null | und
   const canonicalRe = new RegExp(`对应\\s*canonical\\s*[:：]\\s*final/v${version}\\.md`)
   if (!canonicalRe.test(text)) problems.push(`${rel} 缺「对应 canonical: final/v${version}.md」头`)
   if (!text.includes('以 canonical 为准')) problems.push(`${rel} 缺「以 canonical 为准」声明`)
-  // 六节
+  // 六节（BUG-892：围栏里的标题不算）
+  const maskedText = maskMarkdownLines(text).join('\n')
   for (const section of READER_SECTIONS) {
-    if (!new RegExp(`^##\\s*${escapeRe(section)}\\s*$`, 'm').test(text)) problems.push(`${rel} 缺节「## ${section}」`)
+    if (!new RegExp(`^##\\s*${escapeRe(section)}\\s*$`, 'm').test(maskedText)) problems.push(`${rel} 缺节「## ${section}」`)
   }
   // 长度（去空白字符 + 行数）
   const compact = text.replace(/\s/g, '')

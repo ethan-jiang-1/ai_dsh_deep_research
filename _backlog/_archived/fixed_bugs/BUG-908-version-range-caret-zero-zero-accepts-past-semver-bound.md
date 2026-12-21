@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 已修
 severity: P1
 opened: 2026-12-21
 source: toolchain
@@ -7,7 +7,7 @@ source: toolchain
 
 # BUG-908：`satisfiesVersion` 的 caret 对 `^0.0.x` 只比 minor 不比 patch——`^0.0.3` 错误接受 `0.0.4`/`0.0.9`
 
-> 严重级别：P1｜发现：2026-12-21｜状态：排查中
+> 严重级别：P1｜发现：2026-12-21｜状态：已修（2026-12-21；caret ^0.0.x 同 patch（拒 0.0.4/0.0.9））
 
 ## 抓法
 
@@ -23,8 +23,8 @@ source: toolchain
 - 表面 / 边界：pack lib（`src/lib/shared/version-range.ts`） / ② 行为
 - DSH 不变量：fail-loud — 版本范围语义按 SemVer
 - 触及面：pack 公共行为 — doctor / release 的 engines 判据
-- 授权：用户 2026-12-21 直派探索（只报不修）
-- 批：2026-12-21 classics 第二轮探索 — [classics-round2](../research/classics-round2/README.md)
+- 授权：用户 2026-12-21 直派修复（本轮 goal）
+- 批：2026-12-21 classics 第二轮探索 — [classics-round2](../../research/classics-round2/README.md)
 
 ## 复现
 
@@ -54,4 +54,29 @@ source: toolchain
 
 ## 修复关联
 
-未修（用户 2026-12-21 直派：只报不修）。
+已修（2026-12-21）——见「修复落地」。
+
+## 修复落地（2026-12-21）
+
+审查：通过 — agent 自审（2026-12-21；tests/pack/scripts/version-range.spec.ts BUG-908 用例绿）
+
+```json fix-evidence
+{
+  "changes": [
+    "packages/deep-research-pack/src/lib/shared/version-range.ts",
+    "tests/pack/scripts/version-range.spec.ts",
+    "tests/fixtures/guard-ledger/ledger.json"
+  ],
+  "red": {
+    "command": "pnpm exec vitest run tests/pack/scripts/version-range.spec.ts -t BUG-908",
+    "exit": 1
+  },
+  "green": {
+    "command": "pnpm exec vitest run tests/pack/scripts/version-range.spec.ts -t BUG-908",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/pack/scripts/version-range.spec.ts"
+  }
+}
+```

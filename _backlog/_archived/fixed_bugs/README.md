@@ -6,6 +6,27 @@
 
 | Bug | 标题 | 修复 commit | 日期 |
 |---|---|---|---|
+| [BUG-909](BUG-909-follow-clean-end-silently-stops-multiple-client-consumers.md) | follow 流 clean-end 后多路消费者静默停更（watchDelivery 已执行复现；useStatusFeed / HeaderPill / FinalTab / MemberActi | （2026-12-21 classics 第二轮批） | 2026-12-21 |
+| [BUG-908](BUG-908-version-range-caret-zero-zero-accepts-past-semver-bound.md) | `satisfiesVersion` 的 caret 对 `^0.0.x` 只比 minor 不比 patch——`^0.0.3` 错误接受 `0.0.4`/`0.0.9` | （2026-12-21 classics 第二轮批） | 2026-12-21 |
+| [BUG-907](BUG-907-graph-5s-poll-plan-loading-blanks-loaded-plan.md) | 研究图 5 秒轮询每次都 `plan-loading` 把已加载 plan 清成 null——图/节点每 5 秒闪空一次 | （2026-12-21 classics 第二轮批） | 2026-12-21 |
+| [BUG-906](BUG-906-finalmissing-gate-only-partial-other-status-projections-say-delivered.md) | BUG-887 的 `finalMissing` 门控只补了一部分——状态页的 focusPhase / 步骤条 / 版本面 / anchor / stalled / graph 仍把「终稿已删盘」当 | （2026-12-21 classics 第二轮批） | 2026-12-21 |
+| [BUG-905](BUG-905-final-path-of-within-windows-containment-case-sensitive.md) | `finalPathOfWithin` 的 Windows cwd containment 大小写敏感——盘符/路径大小写不同即拒（合法交付被丢） | （2026-12-21 classics 第二轮批） | 2026-12-21 |
+| [BUG-904](BUG-904-doctor-credentials-parser-false-greens-vendor-rejected-yaml.md) | doctor 的手写凭据解析器仍把 vendor 会拒绝的 YAML 判绿——重复键 / 非字符串标量 / 带额外键的平面布局 | （2026-12-21 classics 第二轮批） | 2026-12-21 |
+| [BUG-903](BUG-903-seeded-fork-inherited-hitl-ask-lead-candidate.md) | seeded fork 继承的未答 HITL ask 仍被 `runStateOf` / `leadHitlCandidate` 当成本会话挂起——`hitl-answer` 会把答复投给 fork  | （2026-12-21 classics 第二轮批） | 2026-12-21 |
+| [BUG-902](BUG-902-run-trajectory-tool-errors-reads-pre-v4-iserror.md) | `run-trajectory` 的 `toolErrors` 读 `data.isError`（v4 在 `data.message.isError`）——真实 v4 日志上工具错误恒 0 | （2026-12-21 classics 第二轮批） | 2026-12-21 |
+| [BUG-901](BUG-901-event-summary-reads-pre-v4-field-paths.md) | `eventSummary` 读 v3 字段路径（`data.isError` / `data.message.content` / `data.agentPreset`）——v4 真日志上错误/用户 | （2026-12-21 classics 第二轮批） | 2026-12-21 |
+| [BUG-900](BUG-900-hitl-fold-late-user-question-reply-never-clears-pending.md) | HITL 两套折叠器只把 `source.kind==='user'` 当「已应」——迟到的 `user-question-reply` 永不清 pending，普通 user 消息反而清掉 | （2026-12-21 classics 第二轮批） | 2026-12-21 |
+| [BUG-899](BUG-899-final-path-of-within-dot-slash-absolute-bypass.md) | `finalPathOfWithin` 对 `./` 前缀的绝对路径不走 cwd containment → 跨 workspace 同 slug 终稿被别名成当前 cwd 的 bundle | （2026-12-21 classics 第二轮批） | 2026-12-21 |
+| [BUG-898](BUG-898-eof-name-case-sensitive-evidence-md-truncated-unreadable.md) | `EOF_NAME` 对 `evidence/*.md` 大小写敏感，而 discovery/policy 都接受 `.MD` → 大写证据卡被 40 行截断成 unreadable | （2026-12-21 classics 第二轮批） | 2026-12-21 |
+| [BUG-897](BUG-897-witness-scan-binds-slug-without-cwd-cross-workspace-hitl2-pass.md) | 门③ witness 扫描只按 slug 绑定、不按 cwd/工作区——另一工作区同名 `drt_x` 的 lead HITL2 答复可给本 bundle 判 PASS | （2026-12-21 classics 第二轮批） | 2026-12-21 |
+| [BUG-896](BUG-896-hygiene-abs-path-regex-misses-windows-forward-slash.md) | `hygieneOf` 的 `ABS_PATH_RE` 不认 Windows 正斜杠绝对路径 `C:/Users/…`（guard 自己归一出的形态） | （2026-12-21 classics 第二轮批） | 2026-12-21 |
+| [BUG-895](BUG-895-secret-scan-all-misses-review-json-and-zero-file-green.md) | `secret-scan --all` 从不枚举 `review/*.json`（claims/readiness/verdicts），且 0 文件时仍 exit 0「干净」 | （2026-12-21 classics 第二轮批） | 2026-12-21 |
+| [BUG-894](BUG-894-portable-bundle-path-symlink-realpath-basename-label.md) | `portableBundlePath` 对 symlink 的 bundle 目录用 realpath basename 当标签（`data-v2/…` 而非 `drt_x/…`）→ symlink | （2026-12-21 classics 第二轮批） | 2026-12-21 |
+| [BUG-893](BUG-893-home-path-regex-misses-json-escaped-windows-paths.md) | `HOME_PATH` 不认 JSON 转义后的 Windows 本机路径（`C:\\Users\\…`）与 `<`/`[` 边界——path-hygiene 漏放 | （2026-12-21 classics 第二轮批） | 2026-12-21 |
+| [BUG-892](BUG-892-markdown-structure-predicates-accept-fenced-headings-and-decisions.md) | Markdown 结构判据不过 `maskMarkdownLines`——代码围栏里的标题/决策行能冒充真实 §Protocol、§Decisions、final 六节 | （2026-12-21 classics 第二轮批） | 2026-12-21 |
+| [BUG-891](BUG-891-parse-session-facts-ignores-selected-after-header.md) | `parseSessionFacts` 只在 header 缺席时才读 `agent-preset/selected`，preset 切换后仍返回 header 旧值 | （2026-12-21 classics 第二轮批） | 2026-12-21 |
+| [BUG-890](BUG-890-lead-log-and-run-state-ignore-agent-preset-selected.md) | `isLeadLog` / `runStateOf` 只看会话头 `agentPreset`，不认 `agent-preset/selected` → 合法 lead 会话的 HITL/present | （2026-12-21 classics 第二轮批） | 2026-12-21 |
+| [BUG-889](BUG-889-runtype-fenced-field-and-template-placeholder-quick-factual.md) | `runTypeFromQuestionText` 把代码围栏内的「研究类型」字段与未填模板默认值判成 `quick_factual`，打开整套编制/审查豁免 | （2026-12-21 classics 第二轮批） | 2026-12-21 |
 | [BUG-888](BUG-888-method-watcher-clean-end-loop-and-stream-store-subscriber-leak.md) | clean-end 指数退避+上限；stream-store 错误路径 cleanup | （2026-12-20 classics 探索批 B） | 2026-12-20 |
 | [BUG-887](BUG-887-inbox-hub-sidebar-status-drift-on-version-and-workspace.md) | brief 版本排序/收件台过滤；sidebar cwd+slug；Hub 版本/状态；悬空回执与 finalMissing | （2026-12-20 classics 探索批 B） | 2026-12-20 |
 | [BUG-886](BUG-886-final-html-view-unreachable-in-studio-and-policy-split.md) | Studio 渲染 HTML；发现/policy 同源（非 ASCII/大写）；按版本选 HTML/watch | （2026-12-20 classics 探索批 B） | 2026-12-20 |

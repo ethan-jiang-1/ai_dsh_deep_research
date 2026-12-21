@@ -439,7 +439,8 @@ export function reviewVerdictOf(reading: ReadinessReading, states: ReviewVerdict
 export function decisionsLines(questionText: string): string[] {
   const out: string[] = []
   let inSec = false
-  for (const line of questionText.split('\n')) {
+  // BUG-892：围栏里的 `- HITL2 定稿` 不是 §Decisions 的拍板记录。
+  for (const line of maskMarkdownLines(questionText)) {
     if (/^##\s/.test(line)) {
       inSec = /^##\s*Decisions/.test(line)
       continue
@@ -483,8 +484,15 @@ export function isHitl2DecisionMention(line: string): boolean {
 export function runTypeFromQuestionText(questionText: string | null | undefined): 'quick_factual' | 'other' | null {
   if (typeof questionText !== 'string' || questionText.trim() === '') return null
   const stripMd = (s: string) => s.replace(/\*\*|__|`/g, '').trim()
-  const quickValue = (value: string) => /^(?:quick_factual|快速事实核查)/.test(stripMd(value).replace(/^[-*]\s*/, '').trim())
-  const lines = questionText.split('\n')
+  // BUG-889：只认完整枚举值（模板占位 `quick_factual | exploratory_map | …` 不得被前缀命中）。
+  const quickValue = (value: string): boolean => {
+    const cleaned = stripMd(value).replace(/^[-*]\s*/, '').trim()
+    if (cleaned === '' || cleaned.includes('|')) return false
+    const head = cleaned.replace(/[（(].*$/u, '').trim().toLowerCase()
+    return head === 'quick_factual' || head === '快速事实核查'
+  }
+  // BUG-889：先过全仓唯一的 Markdown 结构掩码——代码围栏里的字段/节不是结构化字段。
+  const lines = maskMarkdownLines(questionText)
   // BUG-874：只认结构化字段（中英文键）；字段说了话就照它判，不再回退到全文子串——否定的
   // 「无需快速事实核查」/代码块里的 quick_factual 都不是研究类型。
   for (const line of lines) {

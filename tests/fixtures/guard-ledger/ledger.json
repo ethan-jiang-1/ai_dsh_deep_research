@@ -5700,6 +5700,175 @@
       "oracleType": "structured",
       "status": "closed",
       "redRecipe": "去掉重订 cap 与错误路径 cleanup → BUG-888 watcher 71 次空转/监听器未移除红"
+    },
+    {
+      "id": "BUG-889",
+      "mechanism": "runTypeFromQuestionText 先 maskMarkdownLines 且 quickValue 只认完整枚举（拒模板 | 占位）",
+      "guard": "tests/run/gates/schema-scan.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "去掉 mask 或改回前缀正则 → BUG-889 测试红"
+    },
+    {
+      "id": "BUG-890",
+      "mechanism": "durableAgentPresetOf（header init + selected apply）供 isLeadLog / runStateOf；witness 不再只看 header agentPreset",
+      "guard": "tests/run/shared/run-state.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "回退 header-only preset → BUG-890 测试红"
+    },
+    {
+      "id": "BUG-891",
+      "mechanism": "parseSessionFacts 任意 agent-preset/selected 覆盖 header（vendor 投影 last wins）",
+      "guard": "tests/run/gates/verdict-audit.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "改回 preset===null 才读 selected → BUG-891 红"
+    },
+    {
+      "id": "BUG-892",
+      "mechanism": "checkFinalSections/sectionOf/decisionsLines/reader 六节/findings·topics 解析先 maskMarkdownLines",
+      "guard": "tests/run/gates/protocol-core.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "去掉任一处 mask → BUG-892 测试红"
+    },
+    {
+      "id": "BUG-893",
+      "mechanism": "HOME_PATH 认 JSON 转义 Windows 路径（\\\\）与 <[|,> 边界",
+      "guard": "tests/run/gates/path-hygiene.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "退回单反斜杠 HOME_PATH → BUG-893 红"
+    },
+    {
+      "id": "BUG-894",
+      "mechanism": "portableBundlePath label 用词法 drt_ 名（symlink bundle 不取 realpath basename）",
+      "guard": "tests/run/gates/path-hygiene.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "退回 realBase 标签 → BUG-894 红"
+    },
+    {
+      "id": "BUG-895",
+      "mechanism": "secret-scan --all 递归全 bundle（含 review/*.json）+ 0 文件 fail-loud",
+      "guard": "tests/run/shared/secret-scan.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "退回 evidence/provenance 白名单或 0 文件 exit 0 → BUG-895 红"
+    },
+    {
+      "id": "BUG-896",
+      "mechanism": "hygieneOf ABS_PATH_RE 认 Windows 正斜杠 [A-Za-z]:[\\\\/]",
+      "guard": "tests/run/gates/schema-scan.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "退回只认反斜杠 → BUG-896 红"
+    },
+    {
+      "id": "BUG-897",
+      "mechanism": "scanWitnessLogs workspaceRoot 过滤（header.cwd vs workspace）；gateBundle 传 workspaceRoot",
+      "guard": "tests/run/gates/node-gate-witness.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "去掉 workspaceRoot 过滤 → BUG-897 红"
+    },
+    {
+      "id": "BUG-898",
+      "mechanism": "readPolicyOf evidence .MD 大小写不敏感 eof（isEvidenceCardName）",
+      "guard": "tests/run/gates/run-context.spec.ts",
+      "oracleType": "self-referential",
+      "status": "provisional",
+      "redRecipe": "退回 EOF_NAME 大小写敏感 → BUG-898 红",
+      "trigger": "trigger=BUG-898 用例在 run-context.spec 内直调 readPolicyOf"
+    },
+    {
+      "id": "BUG-899",
+      "mechanism": "finalPathOfWithin 先剥 ./ 前缀再判绝对（cwd containment）",
+      "guard": "tests/run/gates/final-target.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "退回未剥 ./ 的绝对判定 → BUG-899 红"
+    },
+    {
+      "id": "BUG-900",
+      "mechanism": "HITL 折叠器 settle 判据 = source.kind user-question-reply + callId（vendor user-questions 同判）",
+      "guard": "tests/run/channel/hitl-fold.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "退回 kind===user 判据 → BUG-900 红"
+    },
+    {
+      "id": "BUG-901",
+      "mechanism": "eventSummary 读 v4 形状（data.message.isError / data.content / event.agentPreset）",
+      "guard": "tests/run/analyze/session-events.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "退回 v3 字段路径 → BUG-901 红"
+    },
+    {
+      "id": "BUG-902",
+      "mechanism": "run-trajectory toolErrors 读 data.message.isError（v4）",
+      "guard": "tests/run/analyze/run-trajectory.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "退回 data.isError → BUG-902 红"
+    },
+    {
+      "id": "BUG-903",
+      "mechanism": "runStateOf 的 seeded fork 继承前缀（session/end-seed inherited）不计 HITL pending；leadHitlCandidate 拒 isSeeded",
+      "guard": "tests/run/shared/run-state.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "退回 fold 全量 events → BUG-903 红"
+    },
+    {
+      "id": "BUG-904",
+      "mechanism": "doctor 凭据判据对齐 vendor：重复键 / refs 非字符串标量 / 不可迁移平面布局 → invalid",
+      "guard": "tests/pack/scripts/credentials-status.spec.ts",
+      "oracleType": "external",
+      "status": "closed",
+      "redRecipe": "去掉 duplicate/scalar/flat 检查 → BUG-904 红"
+    },
+    {
+      "id": "BUG-905",
+      "mechanism": "finalPathOfWithin Windows cwd containment 大小写不敏感",
+      "guard": "tests/run/gates/final-target.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "退回大小写敏感 startsWith → BUG-905 红"
+    },
+    {
+      "id": "BUG-906",
+      "mechanism": "useStatusFeed finalMissing 并入 delivered（anchors/versionFace/steps 同判）",
+      "guard": "tests/cockpit/client/tabs-fault-matrix.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "退回 delivery !== null 的 delivered → BUG-906 红"
+    },
+    {
+      "id": "BUG-907",
+      "mechanism": "BUG-907 复核证伪：5s 轮询只调 load()（plan-loading 在 effect 起点）；反证守卫防回归",
+      "guard": "tests/cockpit/client/research-graph/graph-feed-behavior.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "把 plan-loading 移进 load()（注入原主张回归）→ BUG-907 反证测试红"
+    },
+    {
+      "id": "BUG-908",
+      "mechanism": "satisfiesVersion caret ^0.0.x 同 patch（^0.0.3 拒 0.0.4/0.0.9）",
+      "guard": "tests/pack/scripts/version-range.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "退回只比 minor → BUG-908 红"
+    },
+    {
+      "id": "BUG-909",
+      "mechanism": "followWithCleanEndRetry：follow clean end 有界退避重订（1s/2s/4s，最多 3 次），耗尽抛错；6 消费者接入",
+      "guard": "tests/cockpit/client/session-follow.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "去掉 helper 接入/退回 clean end 静默结束 → BUG-909 红"
     }
   ]
 }

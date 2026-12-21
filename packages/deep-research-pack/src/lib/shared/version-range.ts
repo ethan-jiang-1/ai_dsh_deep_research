@@ -59,9 +59,10 @@ function checkToken(v: ParsedVersion, op: string, target: ParsedVersion): boolea
   if (op === '<') return c < 0
   if (op === '^') {
     if (c < 0) return false
-    return target.nums[0] === 0
-      ? v.nums[0] === 0 && v.nums[1] === target.nums[1]
-      : v.nums[0] === target.nums[0]
+    // BUG-908：^0.0.x 必须同 patch（^0.0.3 := >=0.0.3 <0.0.4）；旧实现只比 minor → 接受 0.0.4/0.0.9。
+    if (target.nums[0] !== 0) return v.nums[0] === target.nums[0]
+    if (target.nums[1] !== 0) return v.nums[0] === 0 && v.nums[1] === target.nums[1]
+    return v.nums[0] === 0 && v.nums[1] === 0 && v.nums[2] === target.nums[2]
   }
   return false
 }

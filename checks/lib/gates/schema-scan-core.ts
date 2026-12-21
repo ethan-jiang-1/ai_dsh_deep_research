@@ -173,7 +173,7 @@ const INSTRUCTION_FILES = new Set(['AGENTS.md', 'CLAUDE.md', 'AGENTS.local.md', 
 /** 可执行脚本后缀（RFC §7：bundle 是数据区，不放程序）。 */
 const SCRIPT_FILE_RE = /\.(?:sh|bash|zsh|py|rb|pl|mjs|cjs|js|ts)(?:~)?$/i
 /** 绝对路径族（不只 /Users/：换机/换 home 即断源；`/media/` 仅匹配真实两段挂载 `/media/<user>/<dev>`，不误杀 `/media/1575` 网页相对链接，BUG-483）。 */
-const ABS_PATH_RE = /(?:^|[\s(`"'[])(?:\/(?:Users|home|tmp|private|var|Volumes|opt|mnt|root|usr|Library|etc|bin|sbin|dev|proc|sys|run|boot|srv|data)\/|\/media\/[A-Za-z_][A-Za-z0-9_.-]*\/[^/\s)`"']+|[A-Za-z]:\\|~\/)/
+const ABS_PATH_RE = /(?:^|[\s(`"'[])(?:\/(?:Users|home|tmp|private|var|Volumes|opt|mnt|root|usr|Library|etc|bin|sbin|dev|proc|sys|run|boot|srv|data)\/|\/media\/[A-Za-z_][A-Za-z0-9_.-]*\/[^/\s)`"']+|[A-Za-z]:[\\/]|~\/)/
 /** D28 顶层白名单（RFC §11；新 run 只许这些条目，未登记 = 核心违约）。 */
 export const TOP_LEVEL_ALLOWED = new Set([
   'run.md', 'question.md', 'topics.md', 'plan.md', 'leads.md', 'findings.md', 'review.md', 'final.md', 'journal.md',

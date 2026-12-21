@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 已修
 severity: P1
 opened: 2026-12-21
 source: contract
@@ -7,7 +7,7 @@ source: contract
 
 # BUG-890：`isLeadLog` / `runStateOf` 只看会话头 `agentPreset`，不认 `agent-preset/selected` → 合法 lead 会话的 HITL/present 见证全丢
 
-> 严重级别：P1｜发现：2026-12-21｜状态：排查中
+> 严重级别：P1｜发现：2026-12-21｜状态：已修（2026-12-21；durableAgentPresetOf（header init + selected apply）供 isLeadLog/runStateOf）
 
 ## 抓法
 
@@ -26,8 +26,8 @@ source: contract
 - 表面 / 边界：checks lib（`node-gate-session-gates.ts`、`run-state.ts`） / ② 行为
 - DSH 不变量：verify the world — 会话身份必须取 vendor 的 durable 投影（header + selected），不得取 creation 时的 header 快照
 - 触及面：门禁与验收合同 — 门②/③ witness；观察面 `leadHitlCandidate`
-- 授权：用户 2026-12-21 直派探索（只报不修）
-- 批：2026-12-21 classics 第二轮探索 — [classics-round2](../research/classics-round2/README.md)
+- 授权：用户 2026-12-21 直派修复（本轮 goal）
+- 批：2026-12-21 classics 第二轮探索 — [classics-round2](../../research/classics-round2/README.md)
 
 ## 复现
 
@@ -63,4 +63,33 @@ header 无 agentPreset + selected=lead → `boundLogs=1`、presented 可见、`r
 
 ## 修复关联
 
-未修（用户 2026-12-21 直派：只报不修）。
+已修（2026-12-21）——见「修复落地」。
+
+## 修复落地（2026-12-21）
+
+审查：通过 — agent 自审（2026-12-21；tests/run/shared/run-state.spec.ts BUG-890 用例绿）
+
+```json fix-evidence
+{
+  "changes": [
+    "checks/lib/shared/agent-preset.ts",
+    "checks/lib/shared/run-state.ts",
+    "checks/lib/shared/node-gate-session-gates.ts",
+    "tests/run/shared/run-state.spec.ts",
+    "tests/run/gates/node-gate-witness.spec.ts",
+    "checks/README.md",
+    "tests/fixtures/guard-ledger/ledger.json"
+  ],
+  "red": {
+    "command": "pnpm exec vitest run tests/run/shared/run-state.spec.ts -t BUG-890",
+    "exit": 1
+  },
+  "green": {
+    "command": "pnpm exec vitest run tests/run/shared/run-state.spec.ts -t BUG-890",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/run/shared/run-state.spec.ts"
+  }
+}
+```

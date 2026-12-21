@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 已修
 severity: P1
 opened: 2026-12-21
 source: contract
@@ -7,7 +7,7 @@ source: contract
 
 # BUG-893：`HOME_PATH` 不认 JSON 转义后的 Windows 本机路径（`C:\\Users\\…`）与 `<`/`[` 边界——path-hygiene 漏放
 
-> 严重级别：P1｜发现：2026-12-21｜状态：排查中
+> 严重级别：P1｜发现：2026-12-21｜状态：已修（2026-12-21；HOME_PATH 认 JSON 转义 Windows 路径与 <[|,> 边界）
 
 ## 抓法
 
@@ -23,8 +23,8 @@ source: contract
 - 表面 / 边界：checks lib（`checks/lib/shared/path-hygiene.ts`） / ② 行为
 - DSH 不变量：verify the world — 卫生判据要按文本真实形态匹配（JSON 里反斜杠转义）
 - 触及面：门禁与验收合同 — path-hygiene
-- 授权：用户 2026-12-21 直派探索（只报不修）
-- 批：2026-12-21 classics 第二轮探索 — [classics-round2](../research/classics-round2/README.md)
+- 授权：用户 2026-12-21 直派修复（本轮 goal）
+- 批：2026-12-21 classics 第二轮探索 — [classics-round2](../../research/classics-round2/README.md)
 
 ## 复现
 
@@ -59,4 +59,29 @@ source: contract
 
 ## 修复关联
 
-未修（用户 2026-12-21 直派：只报不修）。
+已修（2026-12-21）——见「修复落地」。
+
+## 修复落地（2026-12-21）
+
+审查：通过 — agent 自审（2026-12-21；tests/run/gates/path-hygiene.spec.ts BUG-893 用例绿）
+
+```json fix-evidence
+{
+  "changes": [
+    "checks/lib/shared/path-hygiene.ts",
+    "tests/run/gates/path-hygiene.spec.ts",
+    "tests/fixtures/guard-ledger/ledger.json"
+  ],
+  "red": {
+    "command": "pnpm exec vitest run tests/run/gates/path-hygiene.spec.ts -t BUG-893",
+    "exit": 1
+  },
+  "green": {
+    "command": "pnpm exec vitest run tests/run/gates/path-hygiene.spec.ts -t BUG-893",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/run/gates/path-hygiene.spec.ts"
+  }
+}
+```

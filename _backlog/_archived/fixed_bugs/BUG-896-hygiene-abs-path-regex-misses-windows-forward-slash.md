@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 已修
 severity: P1
 opened: 2026-12-21
 source: contract
@@ -7,7 +7,7 @@ source: contract
 
 # BUG-896：`hygieneOf` 的 `ABS_PATH_RE` 不认 Windows 正斜杠绝对路径 `C:/Users/…`（guard 自己归一出的形态）
 
-> 严重级别：P1｜发现：2026-12-21｜状态：排查中
+> 严重级别：P1｜发现：2026-12-21｜状态：已修（2026-12-21；ABS_PATH_RE 认 Windows 正斜杠绝对路径）
 
 ## 抓法
 
@@ -23,8 +23,8 @@ source: contract
 - 表面 / 边界：checks lib（`schema-scan-core.ts`） / ② 行为
 - DSH 不变量：fail-loud — 同一事实的两种 Windows 路径写法必须同判
 - 触及面：门禁与验收合同 — hygieneOf
-- 授权：用户 2026-12-21 直派探索（只报不修）
-- 批：2026-12-21 classics 第二轮探索 — [classics-round2](../research/classics-round2/README.md)
+- 授权：用户 2026-12-21 直派修复（本轮 goal）
+- 批：2026-12-21 classics 第二轮探索 — [classics-round2](../../research/classics-round2/README.md)
 
 ## 复现
 
@@ -58,4 +58,29 @@ tilde => [ ... ]
 
 ## 修复关联
 
-未修（用户 2026-12-21 直派：只报不修）。
+已修（2026-12-21）——见「修复落地」。
+
+## 修复落地（2026-12-21）
+
+审查：通过 — agent 自审（2026-12-21；tests/run/gates/schema-scan.spec.ts BUG-896 用例绿）
+
+```json fix-evidence
+{
+  "changes": [
+    "checks/lib/gates/schema-scan-core.ts",
+    "tests/run/gates/schema-scan.spec.ts",
+    "tests/fixtures/guard-ledger/ledger.json"
+  ],
+  "red": {
+    "command": "pnpm exec vitest run tests/run/gates/schema-scan.spec.ts -t BUG-896",
+    "exit": 1
+  },
+  "green": {
+    "command": "pnpm exec vitest run tests/run/gates/schema-scan.spec.ts -t BUG-896",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/run/gates/schema-scan.spec.ts"
+  }
+}
+```

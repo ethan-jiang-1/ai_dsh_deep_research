@@ -226,7 +226,8 @@ export function summarizeSession(input: TrajectorySessionInput): SessionSummary 
       if (sk !== null) loadedSkills.add(sk)
     } else if (ev.type === 'tool/result') {
       const txt = contentText(objectOf(data?.message)?.content)
-      if (data?.isError || /^Error:/i.test(txt)) toolErrors += 1
+      // BUG-902：v4 的 isError 在 data.message.isError（旧 data.isError 兼容 fallback）。
+      if (objectOf(data?.message)?.isError === true || data?.isError || /^Error:/i.test(txt)) toolErrors += 1
     } else if (ev.type === 'assistant/message') {
       const message = objectOf(data?.message)
       const usage = objectOf(data?.usage) ?? objectOf(message?.usage)

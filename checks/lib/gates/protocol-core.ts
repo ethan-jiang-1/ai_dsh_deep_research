@@ -17,6 +17,7 @@ import { lensDeclarationOf } from './findings-core.ts'
 import { createHash } from 'node:crypto'
 import { isActivePlanNode, type PlanIndex, type PlanNode } from '../../../packages/deep-research-pack/src/lib/plan/plan-index.ts'
 import { isRecord, textOfStrict } from '../shared/unknown-readers.ts'
+import { maskMarkdownLines } from '../../../packages/deep-research-pack/src/lib/shared/markdown-mask.ts'
 
 /** 本工具的 Protocol schema 版本（整数契约）。 */
 export const PROTOCOL_SCHEMA = 1
@@ -226,7 +227,8 @@ export function protocolVersionIn(text: unknown): number | null {
 /** 取一个 markdown 二级节（从标题行到下一个 `## `）；缺席 → null。 */
 export function sectionOf(text: unknown, heading: RegExp): string | null {
   const source = textOfStrict(text)
-  const lines = source.split(/\r?\n/)
+  // BUG-892：围栏/缩进代码/HTML 注释里的 `## Protocol` 不是节。
+  const lines = maskMarkdownLines(source)
   const start = lines.findIndex(line => heading.test(line))
   if (start === -1) return null
   const rest = lines.slice(start + 1)

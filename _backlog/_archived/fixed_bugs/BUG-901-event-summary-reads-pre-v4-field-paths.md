@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 已修
 severity: P1
 opened: 2026-12-21
 source: toolchain
@@ -7,7 +7,7 @@ source: toolchain
 
 # BUG-901：`eventSummary` 读 v3 字段路径（`data.isError` / `data.message.content` / `data.agentPreset`）——v4 真日志上错误/用户文本/preset 三处全静默错
 
-> 严重级别：P1｜发现：2026-12-21｜状态：排查中
+> 严重级别：P1｜发现：2026-12-21｜状态：已修（2026-12-21；eventSummary 读 v4 形状（message.isError / data.content / event.agentPreset））
 
 ## 抓法
 
@@ -26,8 +26,8 @@ source: toolchain
 - 表面 / 边界：checks lib（`checks/lib/analyze/session-events-core.ts`） / ② 行为
 - DSH 不变量：verify the world — 事件形状以 vendor v4 类型/真实日志为准，不按旧版记忆读
 - 触及面：工具链（analyze 观测面）
-- 授权：用户 2026-12-21 直派探索（只报不修）
-- 批：2026-12-21 classics 第二轮探索 — [classics-round2](../research/classics-round2/README.md)
+- 授权：用户 2026-12-21 直派修复（本轮 goal）
+- 批：2026-12-21 classics 第二轮探索 — [classics-round2](../../research/classics-round2/README.md)
 
 ## 复现
 
@@ -62,4 +62,29 @@ eventSummary => "user: "
 
 ## 修复关联
 
-未修（用户 2026-12-21 直派：只报不修）。
+已修（2026-12-21）——见「修复落地」。
+
+## 修复落地（2026-12-21）
+
+审查：通过 — agent 自审（2026-12-21；tests/run/analyze/session-events.spec.ts BUG-901 用例绿）
+
+```json fix-evidence
+{
+  "changes": [
+    "checks/lib/analyze/session-events-core.ts",
+    "tests/run/analyze/session-events.spec.ts",
+    "tests/fixtures/guard-ledger/ledger.json"
+  ],
+  "red": {
+    "command": "pnpm exec vitest run tests/run/analyze/session-events.spec.ts -t BUG-901",
+    "exit": 1
+  },
+  "green": {
+    "command": "pnpm exec vitest run tests/run/analyze/session-events.spec.ts -t BUG-901",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/run/analyze/session-events.spec.ts"
+  }
+}
+```

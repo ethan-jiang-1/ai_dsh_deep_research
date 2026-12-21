@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 已修
 severity: P1
 opened: 2026-12-21
 source: contract
@@ -7,7 +7,7 @@ source: contract
 
 # BUG-903：seeded fork 继承的未答 HITL ask 仍被 `runStateOf` / `leadHitlCandidate` 当成本会话挂起——`hitl-answer` 会把答复投给 fork 副本
 
-> 严重级别：P1｜发现：2026-12-21｜状态：排查中
+> 严重级别：P1｜发现：2026-12-21｜状态：已修（2026-12-21；seeded fork 继承前缀（session/end-seed）不计 HITL pending；leadHitlCandidate 拒 isSeeded）
 
 ## 抓法
 
@@ -27,8 +27,8 @@ fork 会话（seeded，继承父会话的 pending ask 前缀）被当作「本�
 - 表面 / 边界：checks lib（`run-state.ts`）+ channel 工具 / ② 行为
 - DSH 不变量：verify the world — 继承前缀不是本会话的新事实；`isSeeded` 是 fork lineage 的 vendor 判据
 - 触及面：pack 公共行为 — HITL 候选 / hitl-answer 选择
-- 授权：用户 2026-12-21 直派探索（只报不修）
-- 批：2026-12-21 classics 第二轮探索 — [classics-round2](../research/classics-round2/README.md)
+- 授权：用户 2026-12-21 直派修复（本轮 goal）
+- 批：2026-12-21 classics 第二轮探索 — [classics-round2](../../research/classics-round2/README.md)
 
 ## 复现
 
@@ -54,4 +54,29 @@ fork 会话（seeded，继承父会话的 pending ask 前缀）被当作「本�
 
 ## 修复关联
 
-未修（用户 2026-12-21 直派：只报不修）。
+已修（2026-12-21）——见「修复落地」。
+
+## 修复落地（2026-12-21）
+
+审查：通过 — agent 自审（2026-12-21；tests/run/shared/run-state.spec.ts BUG-903 用例绿）
+
+```json fix-evidence
+{
+  "changes": [
+    "checks/lib/shared/run-state.ts",
+    "tests/run/shared/run-state.spec.ts",
+    "tests/fixtures/guard-ledger/ledger.json"
+  ],
+  "red": {
+    "command": "pnpm exec vitest run tests/run/shared/run-state.spec.ts -t BUG-903",
+    "exit": 1
+  },
+  "green": {
+    "command": "pnpm exec vitest run tests/run/shared/run-state.spec.ts -t BUG-903",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/run/shared/run-state.spec.ts"
+  }
+}
+```

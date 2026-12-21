@@ -273,3 +273,21 @@ test('DSH 0.2.2 formatSessionMarkdown：纯函数把会话事件渲染为带标�
   assert.match(md, /Session file:/)
   assert.ok(md.endsWith('\n') && !md.endsWith('\n\n'), 'formatSessionMarkdown 须恰以单个换行结尾')
 })
+
+// 负例留证 2026-12-21：BUG-902——v4 tool/result 的 isError 在 data.message.isError，run-trajectory 读
+// data.isError（恒 undefined）→ 工具错误计数恒 0（只靠英文 Error: 文本兜底）。
+test('BUG-902 run-trajectory：v4 tool/result 的 message.isError 计入 toolErrors', () => {
+  const report = analyzeTrajectory({
+    rootSessionId: ROOT_ID,
+    sessions: [{
+      sessionId: ROOT_ID,
+      events: [
+        { type: 'session', id: ROOT_ID, createdAt: 1000, agentPreset: 'lead', delegationDepth: 0 },
+        { type: 'tool/call', time: 1010, data: { step: 1, callId: 'c1', name: 'web_fetch', arguments: JSON.stringify({ url: 'https://example.com' }) } },
+        { type: 'tool/result', time: 1020, data: { step: 1, callId: 'c1', message: { toolCallId: 'c1', isError: true, content: [{ type: 'text', text: 'boom' }] } } },
+      ],
+    }],
+  })
+  assert.equal(report.totals.toolCalls, 1)
+  assert.equal(report.totals.toolErrors, 1)
+})

@@ -213,13 +213,16 @@ function normalizeAbsolute(path: string): string {
  */
 export function finalPathOfWithin(raw: unknown, cwd: string | undefined): string | null {
   if (typeof raw !== 'string') return null
-  const normalizedRaw = raw.replace(/\\/g, '/')
+  // BUG-899：先剥 `./` 前缀再判绝对——`.//other/ws/drt_x/final/v1.md` 不能被当相对路径走后缀提取。
+  const normalizedRaw = raw.replace(/\\/g, '/').replace(/^(?:\.\/)+/, '')
   // BUG-879：Windows 盘符绝对路径同样要过 cwd containment；旧实现当相对路径 → finalPathOf 拒。
   if (!normalizedRaw.startsWith('/') && !/^[A-Za-z]:\//.test(normalizedRaw)) return finalPathOf(raw)
   if (typeof cwd !== 'string' || cwd.trim() === '') return null
   const base = normalizeAbsolute(cwd.replace(/\\/g, '/'))
   const target = normalizeAbsolute(normalizedRaw)
-  if (!target.startsWith(`${base}/`)) return null
+  // BUG-905：Windows 盘符/路径段大小写不敏感（C:\ws vs c:\ws）——按折叠后比较，slice 仍用原 target。
+  const fold = (v: string): string => (/^[A-Za-z]:\//.test(v) ? v.toLowerCase() : v)
+  if (!fold(target).startsWith(`${fold(base)}/`)) return null
   // 落入 cwd 内的绝对路径统一剥除 cwd 前缀后再按相对路径规则校验，拒绝 backups/drt_x 等嵌套子目录（BUG-624）。
   return finalPathOf(target.slice(base.length + 1))
 }

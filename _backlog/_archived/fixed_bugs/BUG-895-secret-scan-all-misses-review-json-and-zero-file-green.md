@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 已修
 severity: P1
 opened: 2026-12-21
 source: contract
@@ -7,7 +7,7 @@ source: contract
 
 # BUG-895：`secret-scan --all` 从不枚举 `review/*.json`（claims/readiness/verdicts），且 0 文件时仍 exit 0「干净」
 
-> 严重级别：P1｜发现：2026-12-21｜状态：排查中
+> 严重级别：P1｜发现：2026-12-21｜状态：已修（2026-12-21；secret-scan --all 递归全 bundle（含 review/*.json）+ 0 文件 fail-loud）
 
 ## 抓法
 
@@ -23,8 +23,8 @@ source: contract
 - 表面 / 边界：checks lib（`secret-scan.ts`） / ② 行为
 - DSH 不变量：fail-loud — 扫描到 0 文件不得报「干净」
 - 触及面：门禁与验收合同 — secret-scan
-- 授权：用户 2026-12-21 直派探索（只报不修）
-- 批：2026-12-21 classics 第二轮探索 — [classics-round2](../research/classics-round2/README.md)
+- 授权：用户 2026-12-21 直派修复（本轮 goal）
+- 批：2026-12-21 classics 第二轮探索 — [classics-round2](../../research/classics-round2/README.md)
 
 ## 复现
 
@@ -56,4 +56,29 @@ default exit: 0 findings: 0
 
 ## 修复关联
 
-未修（用户 2026-12-21 直派：只报不修）。
+已修（2026-12-21）——见「修复落地」。
+
+## 修复落地（2026-12-21）
+
+审查：通过 — agent 自审（2026-12-21；tests/run/shared/secret-scan.spec.ts BUG-895 用例绿）
+
+```json fix-evidence
+{
+  "changes": [
+    "checks/lib/shared/secret-scan.ts",
+    "tests/run/shared/secret-scan.spec.ts",
+    "tests/fixtures/guard-ledger/ledger.json"
+  ],
+  "red": {
+    "command": "pnpm exec vitest run tests/run/shared/secret-scan.spec.ts -t BUG-895",
+    "exit": 1
+  },
+  "green": {
+    "command": "pnpm exec vitest run tests/run/shared/secret-scan.spec.ts -t BUG-895",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/run/shared/secret-scan.spec.ts"
+  }
+}
+```

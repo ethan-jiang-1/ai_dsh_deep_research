@@ -79,3 +79,44 @@ export async function watchCoach(
     if (event !== null) onEvent(event)
   }
 }
+
+
+/**
+ * BUG-909：follow 流 clean end（vendor 关闭流但没报错）不得让观察面静默停更。
+ * 有界退避重订（1s/2s/4s，最多 3 次）；仍反复 clean end → throw，交消费者既有 error 面显示。
+ * abort 是正常取消：不重订、不报错。
+ */
+export const FOLLOW_CLEAN_END_MAX_RETRIES = 3
+export const FOLLOW_CLEAN_END_RETRY_DELAY_MS = 1_000
+
+export async function* followWithCleanEndRetry<Frame, Target>(
+  follow: (target: Target, signal: AbortSignal) => AsyncIterable<Frame>,
+  target: Target,
+  signal: AbortSignal,
+  options: { readonly maxRetries?: number; readonly retryDelayMs?: number } = {},
+): AsyncGenerator<Frame> {
+  const maxRetries = options.maxRetries ?? FOLLOW_CLEAN_END_MAX_RETRIES
+  const retryDelayMs = options.retryDelayMs ?? FOLLOW_CLEAN_END_RETRY_DELAY_MS
+  let cleanEnds = 0
+  for (;;) {
+    let ended = false
+    try {
+      for await (const frame of follow(target, signal)) yield frame
+      ended = !signal.aborted
+    } catch (error) {
+      if (signal.aborted) return
+      throw error
+    }
+    if (!ended) return
+    cleanEnds += 1
+    if (cleanEnds > maxRetries) {
+      throw new Error(`follow stream ended cleanly ${cleanEnds} times without error — gave up after ${maxRetries} retries`)
+    }
+    await new Promise<void>((resolve) => {
+      if (signal.aborted) { resolve(); return }
+      const timer = setTimeout(resolve, retryDelayMs * 2 ** (cleanEnds - 1))
+      signal.addEventListener('abort', () => { clearTimeout(timer); resolve() }, { once: true })
+    })
+    if (signal.aborted) return
+  }
+}

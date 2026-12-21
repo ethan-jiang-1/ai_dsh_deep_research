@@ -340,8 +340,10 @@ export function applyResearchRunEvent(
 
   if (type === 'user/message') {
     if (state.pendingAskCallId === null) return state
-    // BUG-884：只有真正人类消息才能关闭 pending HITL；time-context / guard / 子代理通知不得清待决。
-    if (asRecord(data?.source)?.kind !== 'user') return state
+    // BUG-900：vendor 的 settle 判据 = source.kind === 'user-question-reply' 且 callId 命中当前 pending ask；
+    // 普通 source.kind='user' 消息（time-context / guard / 子代理通知同族）不得清待决。
+    const replySource = asRecord(data?.source)
+    if (replySource?.kind !== 'user-question-reply' || replySource.callId !== state.pendingAskCallId) return state
     return {
       ...state,
       pendingAskCallId: null,

@@ -57,7 +57,8 @@ export const newContractSession = (root: string, slug = 'x', { withPresent = tru
   const dir = join(root, 'sessions', 'sess')
   mkdirSync(dir, { recursive: true })
   const lines = [
-    at({ type: 'session', version: 4, id: 's', cwd: '/x', delegationDepth: 0, agentPreset: 'lead' }),
+    // BUG-897：witness 绑定按 (cwd, slug)——夹具的 cwd 必须 = bundle 的工作区根（root 的父目录）。
+    at({ type: 'session', version: 4, id: 's', cwd: dirname(root), delegationDepth: 0, agentPreset: 'lead' }),
     at({ type: 'tool/call', data: { turn: 1, callId: 'w1', name: 'write', arguments: JSON.stringify({ file_path: `drt_${slug}/question.md`, content: '# Q' }) } }),
     at({ type: 'tool/call', data: { turn: 1, callId: 'ask-h1', name: 'ask_user_question', arguments: JSON.stringify({ questions: [{ id: 'research_type', header: '研究类型', question: '这次研究按哪种类型立项？', options: [{ label: '快速事实核查（Recommended）' }] }] }) } }),
     at({ type: 'tool/call', data: { turn: 1, callId: 'ask-h2', name: 'ask_user_question', arguments: JSON.stringify({ questions: [{ id: 'hitl2_delivery', header: '交付审阅（HITL2）', question: `按现稿定稿？drt_${slug}` }] }) } }),

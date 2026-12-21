@@ -26,10 +26,6 @@ import { StatusRecoveryBanners } from './StatusRecoveryBanners.tsx'
 import { blueprintTracksOf, collectStatusNotices, criticHealingStateOf, planIssueKeyOf, receiptIssueKeyOf } from './status-state.ts'
 import { useStatusFeed } from './useStatusFeed.ts'
 import { useObservedSessionId } from '../contract/session-observation.ts'
-import {
-  finalAvailabilityOf,
-  useFinalAvailability,
-} from '../contract/final-availability-store.ts'
 import { isDockedFullscreenTabInfo, useOptionalTabInfo } from '../contract/rightbar-nav.ts'
 import { appendPayloadOf, insertDraftText, useOptionalDraft } from '../contract/prefill.ts'
 import css from './status.module.css'
@@ -63,14 +59,10 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
   const {
     rows, hitl, face, unbound, trust, sessionRunning, kickoffHold, error, reads, reviewVerdict, reviewDetail, scanSettled,
     scanStarted, retrying, retryFeedback, retry,
-    memberSummaries, members, delivery, streamFailure, anchors, health, versionFace, receiptDangling,
+    memberSummaries, members, delivery, streamFailure, anchors, health, versionFace, receiptDangling, finalMissing,
   } = useStatusFeed(props)
-  // BUG-772：交付焦点是「报告已就绪」的承诺面。徽标/主按钮必须问同一条终稿可用性事实，
-  // 查不到答案（unknown/pending）保持现状，只有宿主明确 missing 才降级为警告。
-  const availabilityFacts = useFinalAvailability(props.finalAvailability)
+  // BUG-772 / BUG-906：finalMissing 由 useStatusFeed 的单一事实源给出（派生投影已同判）。
   const deliveredPath = delivery?.path ?? null
-  const finalMissing = deliveredPath !== null
-    && finalAvailabilityOf(availabilityFacts, observedSessionId ?? '', deliveredPath) === 'missing'
   useEffect(() => {
     if (props.finalAvailability === undefined || observedSessionId === undefined || deliveredPath === null) return
     props.finalAvailability.ensure({ sessionId: observedSessionId, deliveredPath })

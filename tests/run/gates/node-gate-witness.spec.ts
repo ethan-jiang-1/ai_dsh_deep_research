@@ -592,3 +592,50 @@ test('EXP-014 scanWitnessLogs / hitl2ReplyInLogs：支持 object 形态 ask argu
     assert.equal(scan.boundSessions.length, 1, '同会话目录多个日志不应在 boundSessions 里重复计入')
   } finally { cleanup() }
 })
+
+// 负例留证 2026-12-21：BUG-890——isLeadLog 只读第一行 header.agentPreset；header 缺 agentPreset
+// 但 agent-preset/selected=lead 的合法 lead 会话 witness 全丢；header=lead 再切 method-editor 仍算 lead。
+test('BUG-890 witness 用 durable preset：selected=lead 的 lead 会话被认，换岗后不再算 lead', () => {
+  const a = makeRoot('witness-preset-missing')
+  try {
+    const log = join(a.dir, 'sessions', 'g', 's1', 'session.v4.jsonl')
+    mkdirSync(dirname(log), { recursive: true })
+    writeFileSync(log, [
+      at({ type: 'session', version: 4, id: 's1', cwd: '/x', delegationDepth: 0 }),
+      at({ type: 'agent-preset/selected', data: { agentPreset: 'lead' } }),
+      bind('x'),
+    ].join('\n') + '\n')
+    assert.equal(scanWitnessLogs(join(a.dir, 'sessions'), 'x').boundLogs, 1, 'selected=lead 的 lead 会话必须被认')
+  } finally { a.cleanup() }
+
+  const b = makeRoot('witness-preset-switched')
+  try {
+    const log = join(b.dir, 'sessions', 'g', 's2', 'session.v4.jsonl')
+    mkdirSync(dirname(log), { recursive: true })
+    writeFileSync(log, [
+      head('lead'),
+      at({ type: 'agent-preset/selected', data: { agentPreset: 'method-editor' } }),
+      bind('x'),
+    ].join('\n') + '\n')
+    assert.equal(scanWitnessLogs(join(b.dir, 'sessions'), 'x').boundLogs, 0, '已换岗的会话不得再当 lead 见证')
+  } finally { b.cleanup() }
+})
+
+// 负例留证 2026-12-21：BUG-897——witness 扫描只按 slug 绑定、不按 cwd/工作区：另一工作区同名
+// drt_x 的 lead HITL2 答复可给本 bundle 判 PASS。workspaceRoot 必须参与绑定。
+test('BUG-897 witness 绑定 workspace：另一工作区同名 drt_x 的答复不得为本 bundle 作证', () => {
+  const a = makeRoot('witness-ws')
+  try {
+    const sessionsRoot = join(a.dir, 'sessions')
+    const logDir = join(sessionsRoot, 'g', 's1')
+    mkdirSync(logDir, { recursive: true })
+    writeFileSync(join(logDir, 'session.v4.jsonl'), [
+      at({ type: 'session', version: 4, id: 's1', cwd: '/ws-a', delegationDepth: 0, agentPreset: 'lead' }),
+      bind('x'),
+      ask('x'),
+      reply('定稿（按现稿交付）(Recommended)'),
+    ].join('\n') + '\n')
+    assert.equal(scanWitnessLogs(sessionsRoot, 'x', { workspaceRoot: '/ws-a' }).boundLogs, 1, '正控：同工作区')
+    assert.equal(scanWitnessLogs(sessionsRoot, 'x', { workspaceRoot: '/ws-b' }).boundLogs, 0, '另一工作区不得作证')
+  } finally { a.cleanup() }
+})

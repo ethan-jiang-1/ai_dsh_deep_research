@@ -125,6 +125,7 @@
 | repo | `checks/lib/repo/staged-change-pairing` | `tests/checks/repo/staged-change-pairing.test.ts` |
 | repo | `checks/lib/repo/test-placement` | `tests/checks/repo/test-placement.test.ts`<br>`tests/checks/shared/pack-mirror.test.ts`<br>`tests/checks/shared/test-lanes.test.ts`<br>`tests/checks/shared/test-owner-mirror.test.ts` |
 | repo | `checks/lib/repo/wide-suppress` | `tests/checks/repo/wide-suppress.test.ts` |
+| shared | `checks/lib/shared/agent-preset` | `tests/run/shared/run-state.spec.ts` |
 | shared | `checks/lib/shared/artifact-freshness` | `tests/checks/shared/artifact-freshness.test.ts` |
 | shared | `checks/lib/shared/boot-port` | `tests/run/harness/port-reclaim.spec.ts` |
 | shared | `checks/lib/shared/cdp-driver` | — |
@@ -205,7 +206,7 @@
 | plan | `plan/plan-diff` | `tests/cockpit/lib/plan/plan-diff.spec.ts`<br>`tests/cockpit/lib/plan/plan-mdast.spec.ts`<br>`tests/cockpit/shared/i18n.spec.ts` |
 | plan | `plan/plan-graph` | `tests/cockpit/lib/plan/plan-graph.spec.ts`<br>`tests/cockpit/shared/i18n.spec.ts` |
 | plan | `plan/plan-index` | `tests/cockpit/lib/plan/graph-model.spec.ts`<br>`tests/cockpit/lib/plan/plan-diff.spec.ts`<br>`tests/cockpit/lib/plan/plan-index.spec.ts`<br>`tests/cockpit/lib/plan/plan-mdast.spec.ts`<br>`tests/cockpit/lib/run/showcase-fixture.spec.ts`<br>`tests/cockpit/shared/i18n.spec.ts`<br>`tests/contracts/skill-parser-contract.spec.ts` |
-| review | `review/review-readiness` | `tests/cockpit/lib/run/artifact-read.spec.ts`<br>`tests/contracts/markdown-mask-conformance.spec.ts`<br>`tests/contracts/skill-parser-contract.spec.ts`<br>`tests/contracts/verdict-conformance.spec.ts`<br>`tests/run/gates/prevention-negative-corpus.spec.ts`<br>`tests/run/gates/readiness-declaration.spec.ts`<br>`tests/run/gates/review-readiness-property.spec.ts`<br>`tests/run/gates/review-readiness.spec.ts`<br>`tests/run/gates/run-context.spec.ts`<br>`tests/run/gates/text-encoding-equivalence.spec.ts`<br>`tests/run/harness/run-accept-fixture.spec.ts`<br>`tests/run/probes/agent-eval.spec.ts` |
+| review | `review/review-readiness` | `tests/cockpit/lib/run/artifact-read.spec.ts`<br>`tests/contracts/markdown-mask-conformance.spec.ts`<br>`tests/contracts/skill-parser-contract.spec.ts`<br>`tests/contracts/verdict-conformance.spec.ts`<br>`tests/run/gates/prevention-negative-corpus.spec.ts`<br>`tests/run/gates/protocol-core.spec.ts`<br>`tests/run/gates/readiness-declaration.spec.ts`<br>`tests/run/gates/review-readiness-property.spec.ts`<br>`tests/run/gates/review-readiness.spec.ts`<br>`tests/run/gates/run-context.spec.ts`<br>`tests/run/gates/schema-scan.spec.ts`<br>`tests/run/gates/text-encoding-equivalence.spec.ts`<br>`tests/run/harness/run-accept-fixture.spec.ts`<br>`tests/run/probes/agent-eval.spec.ts` |
 | run | `run/artifact-content` | `tests/cockpit/lib/run/artifact-content.spec.ts`<br>`tests/cockpit/lib/run/run-property.spec.ts`<br>`tests/run/shared/run-fold.spec.ts` |
 | run | `run/artifact-read` | `tests/cockpit/client/final-evidence.spec.ts`<br>`tests/cockpit/client/research-final/final-studio-sub.spec.ts`<br>`tests/cockpit/client/research-final/html-views.spec.ts`<br>`tests/cockpit/client/v61-final-html.spec.ts`<br>`tests/cockpit/lib/run/artifact-read.spec.ts`<br>`tests/cockpit/lib/run/claims-verdicts.spec.ts`<br>`tests/run/gates/prevention-parsegap-parity.spec.ts` |
 | run | `run/binding-trust` | `tests/run/gates/binding-trust.spec.ts` |
@@ -347,7 +348,7 @@
 | research-status | `research-status/StatusRecoveryBanners` | `tests/cockpit/shared/v55-studio-contracts.spec.ts` |
 | research-status | `research-status/TrackRail` | `tests/cockpit/client/research-status/protocol-radar.spec.ts` |
 | research-status | `research-status/useMemberActivity` | `tests/cockpit/client/research-status/status-feed-behavior.spec.ts` |
-| research-status | `research-status/useStatusFeed` | `tests/cockpit/client/research-status/status-feed-behavior.spec.ts` |
+| research-status | `research-status/useStatusFeed` | `tests/cockpit/client/research-status/status-feed-behavior.spec.ts`<br>`tests/cockpit/client/tabs-fault-matrix.spec.ts` |
 | sidebar | `sidebar/research-sidebar-wiring` | `tests/cockpit/client/cross-panel-state-machine.spec.ts`<br>`tests/cockpit/client/host-capability-matrix.spec.ts`<br>`tests/cockpit/client/research-bugs-640-656.spec.ts`<br>`tests/cockpit/client/research-sidebar.spec.ts`<br>`tests/cockpit/shared/research-bugs-657-679.spec.ts`<br>`tests/cockpit/shared/ui-perturbation-contract.spec.ts` |
 | sidebar | `sidebar/ResearchSessionRow` | `tests/cockpit/client/research-session-row.spec.ts` |
 | sidebar | `sidebar/ResearchSidebarBrowser` | `tests/cockpit/client/cross-panel-state-machine.spec.ts`<br>`tests/cockpit/client/research-bugs-772.spec.ts`<br>`tests/cockpit/client/research-sidebar.spec.ts`<br>`tests/cockpit/shared/research-bugs-657-679.spec.ts`<br>`tests/cockpit/shared/ui-perturbation-contract.spec.ts` |

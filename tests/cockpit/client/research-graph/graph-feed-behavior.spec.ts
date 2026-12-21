@@ -391,3 +391,28 @@ test('BUG-584 useGraphFeed：latestSnapshot 仅选择严格小于 currentPlanVer
   assert.equal(getLatestFeed().latestSnapshot, 1, 'BUG-584：v2 与 v3 异常快照不得压过前置快照 v1')
   view.unmount()
 })
+
+// 负例留证 2026-12-21：BUG-907 复核证伪——原判「5s 轮询每次 dispatch plan-loading 清空已加载 plan」
+// 不成立：dispatch 在 effect 体（slug/retry 变才跑），不在 load() 内；5s 定时器只调 load()。
+// 本反证守卫：5s 轮询后 planState 必须仍 ready、plan 不为 null（把 plan-loading 移进 load → 红）。
+test('BUG-907 反证：5s 轮询不清空已加载 plan（plan-loading 只在 effect 起点，不在 load 内）', async () => {
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'], now: 1_700_000_000_000 })
+  onTestFinished(() => { vi.useRealTimers() })
+  const run = makeMaliciousRunSource({ tree: { drt_one: { 'plan.md': VALID_PLAN } } })
+  const LEAD = SessionId('lead-907')
+  let latest: GraphFeed | undefined
+  const props = makeProps(LEAD, followPlanPath('drt_one/plan.md'), () => run.source)
+  render(createElement(Harness, { props, leadSessionId: LEAD, onFeed: (f) => { latest = f } }))
+  await act(async () => { await flushMicrotasks(15) })
+  assert.equal(latest?.planState, 'ready')
+  assert.ok(latest?.plan !== null)
+  // 让 5s 后的那次重读悬在飞行中：若轮询会 dispatch plan-loading，就会把 plan 清成 null/loading 并停在那里。
+  const slow = createDeferred()
+  run.update({ deferredPaths: { 'drt_one/plan.md': slow } })
+  await act(async () => { vi.advanceTimersByTime(5_000); await flushMicrotasks(15) })
+  assert.equal(latest?.planState, 'ready', '5s 轮询后 planState 必须仍 ready（重读在飞也不得清空 plan）')
+  assert.ok(latest?.plan !== null, '5s 轮询不得清空已加载 plan')
+  slow.resolve()
+  await act(async () => { await flushMicrotasks(15) })
+  assert.equal(latest?.planState, 'ready')
+})

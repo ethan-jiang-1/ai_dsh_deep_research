@@ -153,3 +153,26 @@ test('BUG-868 path-hygiene：HTML / JSON / 大写 .MD 交付物进入文本扫�
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+// 负例留证 2026-12-21：BUG-893——HOME_PATH 不认 JSON 转义后的 Windows 路径（\\ 双反斜杠）与 < / [ 边界。
+test('BUG-893 findHomePaths：JSON 转义 Windows 路径与 < / [ 边界都命中', () => {
+  assert.equal(findHomePaths('{"path":"C:\\\\Users\\\\alice\\\\file.txt"}').length, 1, 'JSON 转义形态')
+  assert.equal(findHomePaths('<path>C:\\Users\\alice\\file.txt</path>').length, 1, '< 边界')
+  assert.equal(findHomePaths('[C:\\Users\\alice\\file.txt]').length, 1, '[ 边界')
+  assert.equal(findHomePaths('"C:/Users/alice/file.txt"').length, 1, '正斜杠形态')
+})
+
+// 负例留证 2026-12-21：BUG-894——bundle 目录自身是 symlink（drt_x -> data-v2）时 portableBundlePath
+// 用 realpath basename（data-v2）当标签，finalPathOf 拒收 → 交付门永远过不了。
+test('BUG-894 symlink bundle：标签取词法 drt_x 名，不取 realpath basename', () => {
+  const base = realpathSync(mkdtempSync(join(tmpdir(), 'dsh-894-')))
+  try {
+    mkdirSync(join(base, 'data-v2', 'final'), { recursive: true })
+    writeFileSync(join(base, 'data-v2', 'final', 'v1.md'), '# v1\n')
+    symlinkSync(join(base, 'data-v2'), join(base, 'drt_x'))
+    const link = join(base, 'drt_x')
+    const real = join(base, 'data-v2')
+    assert.equal(portableBundlePath(join(real, 'final', 'v1.md'), link), 'drt_x/final/v1.md')
+    assert.equal(portableBundlePath(join(link, 'final', 'v1.md'), link), 'drt_x/final/v1.md')
+  } finally { rmSync(base, { recursive: true, force: true }) }
+})

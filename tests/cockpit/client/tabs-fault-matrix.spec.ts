@@ -21,6 +21,7 @@ import type { TeamProjection, TeamTaskView } from '@deepseek-ai/dsh-agent-team/c
 import type { SnapshotSelectorHook } from '@deepseek-ai/dsh-client-store'
 import type { PaneId, SidebarRightTabInfo, TabId } from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
 import { ResearchStatusTab, type JournalFrame, type ResearchStatusTabProps } from '../../../packages/deep-research-pack/src/client/research-status/ResearchStatusTab.tsx'
+import { useStatusFeed, type StatusFeed } from '../../../packages/deep-research-pack/src/client/research-status/useStatusFeed.ts'
 import { ResearchGraphTab, type ResearchGraphTabProps } from '../../../packages/deep-research-pack/src/client/research-graph/ResearchGraphTab.tsx'
 import type { ResearchFinalTabProps } from '../../../packages/deep-research-pack/src/client/research-final/ResearchFinalTab.tsx'
 import type { ResearchGuideTabProps } from '../../../packages/deep-research-pack/src/client/research-status/ResearchGuideTab.tsx'
@@ -994,4 +995,31 @@ test('BUG-887 状态：finalAvailability=missing 时不得亮绿（delivered bad
   assert.equal(view.container.querySelector('[data-testid="status-delivered-badge"]'), null, '终稿缺失时不得出现绿色已交付徽章')
   assert.match(text, /终稿缺失|盘上的终稿/, '终稿缺失提示必须仍在')
   assert.doesNotMatch(text, /报告已交付成功|研究已完成/, '不得用 packaged 成功文案')
+})
+
+
+// 负例留证 2026-12-21：BUG-906——finalMissing 门控只补了 4 处；useStatusFeed 的 anchors / versionFace /
+// deriveSteps 仍以 delivery !== null 为 delivered → 终稿已删盘时步骤条/版本面/anchor 仍说已交付。
+test('BUG-906 finalAvailability=missing：useStatusFeed 的 anchors/versionFace/steps 也不得当已交付', async () => {
+  const run = makeMaliciousRunSource({ tree: structuredClone(FULL_VALID_BUNDLE) })
+  const sid = SessionId('s-906-final-missing')
+  const facts = { [`${String(sid)}\u0000drt_demo/final/v1.md`]: 'missing' as const }
+  const finalAvailability = stubAs<ResearchStatusTabProps['finalAvailability']>({
+    getSnapshot: () => facts, subscribe: () => () => {}, ensure: () => {}, refresh: () => {}, peek: () => 'missing', dispose: () => {},
+  })
+  let feed: StatusFeed | null = null
+  const getFeed = (): StatusFeed => { assert.ok(feed !== null); return feed }
+  function Probe(props: ResearchStatusTabProps): null { feed = useStatusFeed(props); return null }
+  const view = render(createElement(Probe, stubAs<ResearchStatusTabProps>({
+    sessionId: sid, t: tZh, useTabInfo: () => makeTabInfo('sidebar://research-status'),
+    useSession: selectorHookOf(emptySession), useSessions: selectorHookOf(emptySessions), useSessionStatus: selectorHookOf(emptyStatuses),
+    openFinal: () => {}, revealStatusTab: () => {}, follow: followWithWrite('demo'), runSource: () => run.source, finalAvailability,
+  })))
+  await flushUi(act)
+  assert.equal(getFeed().delivery?.path, 'drt_demo/final/v1.md', '负控：交付事实仍在（缺失横幅要显示）')
+  assert.equal(getFeed().finalMissing, true)
+  assert.notEqual(getFeed().anchors.find(a => a.key === 'anchor-2')?.state, 'passed')
+  assert.notEqual(getFeed().versionFace?.state, 'delivered')
+  assert.notEqual(getFeed().face?.steps.find(s => s.key === 'final')?.state, 'done')
+  view.unmount()
 })

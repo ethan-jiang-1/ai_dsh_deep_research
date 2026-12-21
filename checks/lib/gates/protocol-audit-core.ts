@@ -32,6 +32,7 @@ import {
   validateProtocol,
   waveCountOf,
 } from './protocol-core.ts'
+import { maskMarkdownLines } from '../../../packages/deep-research-pack/src/lib/shared/markdown-mask.ts'
 
 /** 看起来像 protocol-audit 报告（而非 evidence audit）：缺指纹行才按「被删/被改」判红。 */
 const looksLikeProtocolAudit = (text: string): boolean => /design_sha256|protocol[\s-]*audit/i.test(text)
@@ -615,7 +616,8 @@ export function cardTextOf(options: CardLinesInput): string {
 /** final 的 H2 集合必须覆盖 protocol.output.sections（BUG-255 / BUG-484 / BUG-489；中文报告自定义英文 slug 在剩余中文 H2 数足够时降级 warning 交由 critic 核验）。 */
 export function checkFinalSections(protocol: ProtocolDoc, finalText: string): ProtocolFinding[] {
   if (finalText.trim() === '') return []
-  const rawHeadings = [...finalText.matchAll(/^##\s+(.+)$/gm)].map(m => (m[1] ?? '').trim())
+  // BUG-892：围栏/缩进代码里的 `## 决策摘要` 不是 final 的 H2 节。
+  const rawHeadings = [...maskMarkdownLines(finalText).join('\n').matchAll(/^##\s+(.+)$/gm)].map(m => (m[1] ?? '').trim())
   const normHeadings = rawHeadings.map(normHeading)
   const matchedIdx = new Set<number>()
   const missing: Array<{ section: string; expected: string }> = []

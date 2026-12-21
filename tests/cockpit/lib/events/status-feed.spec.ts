@@ -41,7 +41,7 @@ test('BUG-087 接线：切会话清空 journalEvents/rows/journalSeen', () => {
 
   const source = readFileSync(join(ROOT, 'packages/deep-research-pack/src/client/research-status/useStatusFeed.ts'), 'utf8')
   assert.match(source, /dispatch\(\{ kind: 'reset-session' \}\)/, '切会话必须派发 reset-session')
-  assert.match(source, /delivered: delivery !== null/, 'HITL2 交付事实必须用 present 见证')
+  assert.match(source, /const delivered = delivery !== null && !finalMissing/, 'HITL2 交付事实必须用 present 见证（并扣 finalMissing，BUG-906）')
 })
 
 // 负例留证 2026-11-13：BUG-117——切会话只清 journal，旧 trust/face 继续驱动扫描；
@@ -104,7 +104,7 @@ test('BUG-358/359/360 接线：bundle/review/evidence 的 Outcome 进 reads 三�
   assert.doesNotMatch(source, /view\.read\(/, '状态页不得裸 view.read——工件读取必须走 readArtifact（G19）')
   assert.doesNotMatch(source, /view\.hasFile\(/, '状态页不得裸 view.hasFile——final.md 等工件读取必须走 readArtifact + 内容谓词')
   assert.match(source, /readArtifact\(view, 'final\.md'/, 'final.md 必须走 readArtifact')
-  assert.match(source, /\[journalEvents, face, delivery, t\]/, 'anchors useMemo 必须依赖 delivery（防已交付后锚点滞后）')
+  assert.match(source, /\[journalEvents, face, delivered, t\]/, 'anchors useMemo 必须依赖 delivered（防已交付后锚点滞后）')
 })
 
 test('BUG-358/359/360/361…368 视图：失败/未定/空 keys 与数据驱动 notice 列表', () => {

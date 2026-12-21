@@ -7,6 +7,7 @@
 //
 // 失败语义不变：读不到一律降级为 null / 空态（fail-soft），控制台留因（console.error），
 // 不把"读失败"渲染成"没有数据"——那是各视图自己的措辞责任（BUG-045 的原则）。
+import { followWithCleanEndRetry } from '../contract/session-follow.ts'
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type SetStateAction } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { deriveAnchors, foldHitlPending, type HitlState } from '../../lib/events/hitl-fold.ts'
@@ -23,6 +24,7 @@ import { openRun } from '../../lib/run/run-context.ts'
 import { streamFailureOf } from '../../lib/events/stream-failure.ts'
 import { decodeDeliveredReceipt, deliveryFromReceipt, finalVersionOfPath, latestFinalDeliveryForSlug, latestPresentedFinalVersionForSlug, receiptDeclaredVersionOf } from '../../lib/run/final-target.ts'
 import { runHealthOf } from '../../lib/run/health.ts'
+import { finalAvailabilityOf, useFinalAvailability } from '../contract/final-availability-store.ts'
 import { isRerunPendingDelivery, runVersionFaceOf, type RunVersionFace } from '../../lib/run/run-version.ts'
 import { parseReadinessDeclaration, readinessOfSources, reviewVerdictOf, type ReviewVerdict } from '../../lib/review/review-readiness.ts'
 import type { TeamProjection } from '@deepseek-ai/dsh-agent-team/client'
@@ -86,6 +88,8 @@ export interface StatusFeed {
   readonly versionFace: RunVersionFace | null
   /** 回执声明版本不在场（BUG-424）：视图用显性告警替代「已交付」。 */
   readonly receiptDangling: boolean
+  /** 终稿可用性 = missing（BUG-906）：所有交付派生投影都以它为 delivered=false。 */
+  readonly finalMissing: boolean
 }
 
 const EMPTY_STATUSES: ReadonlyMap<string, { readonly running?: boolean }> = new Map()
@@ -195,7 +199,7 @@ export function useStatusFeed(props: ResearchStatusTabProps): StatusFeed {
     void (async () => {
       try {
         let events: unknown[] = []
-        for await (const frame of follow(sessionId, controller.signal)) {
+        for await (const frame of followWithCleanEndRetry(follow, sessionId, controller.signal)) {
           const wasPending = prevPending.current
           if (frame.kind === 'history') {
             events = [...frame.events]
@@ -494,6 +498,13 @@ export function useStatusFeed(props: ResearchStatusTabProps): StatusFeed {
     [journalEvents, cwd, activeBoundSlug, rawDelivery],
   )
 
+  // BUG-906：终稿可用性 = missing 时，交付态在一切派生投影（anchor/步骤/版本面）上都不成立；
+  // 只有 delivery 本身保留，供视图显示「终稿缺失」横幅。
+  const availabilityFacts = useFinalAvailability(props.finalAvailability)
+  const finalMissing = rawDelivery !== null
+    && finalAvailabilityOf(availabilityFacts, sessionId ?? '', rawDelivery.path) === 'missing'
+  const rawDelivered = rawDelivery !== null && !finalMissing
+
   const rows = useMemo(() => foldActivityRows(journalEvents, t), [journalEvents, t])
   const streamFailure = useMemo(() => streamFailureOf(journalEvents), [journalEvents])
   useEffect(() => {
@@ -504,10 +515,10 @@ export function useStatusFeed(props: ResearchStatusTabProps): StatusFeed {
   const rawAnchors = useMemo(
     () => deriveAnchors(
       journalEvents,
-      rawFace !== null ? { question: rawFace.hasQuestion, delivered: rawDelivery !== null } : undefined,
+      rawFace !== null ? { question: rawFace.hasQuestion, delivered: rawDelivered } : undefined,
       t,
     ),
-    [journalEvents, rawFace, rawDelivery, t],
+    [journalEvents, rawFace, rawDelivered, t],
   )
 
   // rerun 版本面（只读投影）：交付版本由 present 见证 + `final/vN` 版本账推定；
@@ -521,31 +532,32 @@ export function useStatusFeed(props: ResearchStatusTabProps): StatusFeed {
         planSnapshotNames: rawFace.planSnapshotNames,
         finalFileNames: rawFace.finalFileNames,
         questionText: rawFace.questionText,
-        delivered: rawDelivery !== null,
+        delivered: rawDelivered,
         deliveredVersion: rawDeliveredVersion,
         hitlPending: hitl2Pending,
         draftPresent: rawFace.hasFinal,
       }, props.t),
-    [rawFace, rawDelivery, rawDeliveredVersion, hitl2Pending, props.t],
+    [rawFace, rawDelivered, rawDeliveredVersion, hitl2Pending, props.t],
   )
   const rerunPending = versionFace !== null && isRerunPendingDelivery(rawFace?.questionText, versionFace.deliveredFinalVersion)
   const delivery = rerunPending ? null : rawDelivery
+  const delivered = delivery !== null && !finalMissing
   const face = useMemo(
     () => (rawFace === null
       ? null
       : rawFace.stepInputs === undefined
         ? rawFace
-        : { ...rawFace, steps: deriveSteps(rawFace.stepInputs, t, { delivered: delivery !== null }) }),
-    [rawFace, t, delivery],
+        : { ...rawFace, steps: deriveSteps(rawFace.stepInputs, t, { delivered }) }),
+    [rawFace, t, delivered],
   )
   const anchors = useMemo(
-    () => deriveAnchors(journalEvents, face !== null ? { question: face.hasQuestion, delivered: delivery !== null } : undefined, t),
-    [journalEvents, face, delivery, t],
+    () => deriveAnchors(journalEvents, face !== null ? { question: face.hasQuestion, delivered } : undefined, t),
+    [journalEvents, face, delivered, t],
   )
 
   return {
     rows, hitl, journalEvents, face, unbound, trust, journalSeen, sessionRunning, kickoffHold, error, reads,
     reviewVerdict, reviewDetail, scanSettled, scanStarted, retrying, retryFeedback, retry,
-    memberSummaries, team, members, delivery, streamFailure, anchors, health, versionFace, receiptDangling,
+    memberSummaries, team, members, delivery, streamFailure, anchors, health, versionFace, receiptDangling, finalMissing,
   }
 }

@@ -86,8 +86,55 @@ function topLevelScalar(text: string, key: string): string | null {
   return null
 }
 
+/** BUG-904：vendor parseCredentialsDocument 的 uniqueKeys 拒绝重复键（按缩进路径近似）。 */
+function hasDuplicateKeys(text: string): boolean {
+  const stack: Array<{ readonly indent: number; readonly key: string }> = []
+  const seen = new Set<string>()
+  for (const raw of text.split(/\r?\n/)) {
+    if (raw.trim() === '' || /^\s*#/.test(raw)) continue
+    const m = /^(\s*)(?:-\s*)?([^:#][^:]*?)\s*:(?:\s|$)/.exec(raw)
+    if (m === null) continue
+    const indent = (m[1] ?? '').replace(/\t/g, '  ').length
+    while (stack.length > 0 && (stack[stack.length - 1]?.indent ?? -1) >= indent) stack.pop()
+    const key = (m[2] ?? '').trim().replace(/^['"]|['"]$/g, '')
+    const path = [...stack.map(entry => entry.key), key].join('\u0000')
+    if (seen.has(path)) return true
+    seen.add(path)
+    stack.push({ indent, key })
+  }
+  return false
+}
+
+/** BUG-904：未加引号的 YAML 标量是否是「非字符串」形态（数字/布尔/null/flow collection）。 */
+function scalarIsNonString(raw: string): boolean {
+  const t = raw.trim()
+  if (t === '') return false
+  if (t.startsWith('"') || t.startsWith("'")) return false
+  if (/^(?:~|null)$/i.test(t)) return true
+  if (/^(?:true|false)$/i.test(t)) return true
+  if (/^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/.test(t)) return true
+  if (t.startsWith('{') || t.startsWith('[')) return true
+  return false
+}
+
+/** BUG-904：vendor renderFlatLayoutMigration 可识别的平面布局 = 全顶层简单标量（非空字符串值，无指令）。 */
+function flatLayoutIsMigratable(text: string): boolean {
+  let sawEntry = false
+  for (const line of text.split(/\r?\n/)) {
+    if (line.trim() === '' || /^\s*#/.test(line)) continue
+    if (/^(?:%|---|\.\.\.)/.test(line)) return false
+    if (/^\s/.test(line)) return false
+    const m = /^([^\s:#][^:]*?)\s*:\s*(.*)$/.exec(line)
+    if (m === null) return false
+    const value = stripInlineHash(m[2] ?? '')
+    if (value.trim() === '' || scalarIsNonString(value)) return false
+    sawEntry = true
+  }
+  return sawEntry
+}
+
 /** 只读 version:1 的 `refs:` 块内键；顶层 `DEEPSEEK_API_KEY` 被 vendor 当 ignoredKeys，不能冒充。 */
-function refsScalar(text: string, key: string): string | null {
+function refsScalarCheck(text: string, key: string): { readonly value: string | null; readonly invalid?: string } {
   let inRefs = false
   const lineRe = new RegExp(`^\\s+${key}\\s*:\\s*(.*)$`)
   for (const line of text.split(/\r?\n/)) {
@@ -99,10 +146,12 @@ function refsScalar(text: string, key: string): string | null {
     if (!inRefs) continue
     const m = lineRe.exec(line)
     if (m === null) continue
-    const value = scalarOf(m[1] ?? '')
-    if (value !== null) return value
+    const raw = m[1] ?? ''
+    if (scalarIsNonString(raw)) return { value: null, invalid: `refs.${key} 不是字符串标量（vendor 拒绝）` }
+    const value = scalarOf(raw)
+    if (value !== null) return { value }
   }
-  return null
+  return { value: null }
 }
 
 /** vendor `credentials-local` 的版本/布局判据（仅 doctor 需要的严格子集）：
@@ -110,14 +159,19 @@ function refsScalar(text: string, key: string): string | null {
 function credentialValueProblem(text: string, key: string): { readonly value: string | null; readonly invalid?: string } {
   const meaningful = text.split(/\r?\n/).some(line => line.trim() !== '' && !/^\s*#/.test(line))
   if (!meaningful) return { value: null }
+  // BUG-904：vendor parseCredentialsDocument 用 uniqueKeys:true 拒绝重复键（doctor 此前静默取首个）。
+  if (hasDuplicateKeys(text)) return { value: null, invalid: '凭据文件有重复键（vendor uniqueKeys 拒绝）' }
   const version = topLevelScalar(text, 'version')
   if (version === null) {
     // 老的平面布局：只有顶层键，vendor loadInitial 会先迁移到 refs。畸形文档则 boot 抛。
+    if (!flatLayoutIsMigratable(text)) {
+      return { value: null, invalid: '凭据文件缺 version:1 且不是 vendor 可迁移的平面布局（全顶层简单标量）' }
+    }
     const flat = topLevelScalar(text, key)
     return flat === null ? { value: null, invalid: '凭据文件缺 version:1（且不是可迁移的平面布局）' } : { value: flat }
   }
   if (version !== '1') return { value: null, invalid: `凭据文件 version=${version} 不受支持（当前只读 version: 1）` }
-  return { value: refsScalar(text, key) }
+  return refsScalarCheck(text, key)
 }
 
 /**

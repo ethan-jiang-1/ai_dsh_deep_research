@@ -41,10 +41,11 @@ test('末位是未答的 ask_user_question → 挂起（legacy 在飞）', () =>
   assert.deepEqual(r, { pending: true, since: '2026-09-25T12:00:00Z' })
 })
 
-test('ask 的 answers 形态 result / 其后的 user/message → 关闭（已答/真人已应）', () => {
+test('ask 的 answers 形态 result / 其后的 user-question-reply → 关闭（已答/迟到答复）', () => {
   assert.equal(foldHitlPending([ask('t'), answeredResult()]).pending, false)
-  assert.equal(foldHitlPending([ask('t'), { type: 'user/message', data: { source: { kind: 'user' } } }]).pending, false)
-  assert.equal(foldHitlPending([ask('t'), timedPendingResult(), { type: 'user/message', data: { source: { kind: 'user' } } }]).pending, false)
+  // BUG-900：vendor 的 settle 判据 = source.kind === 'user-question-reply'（普通 user 消息不清）。
+  assert.equal(foldHitlPending([ask('t'), { type: 'user/message', data: { source: { kind: 'user-question-reply', callId: 'call_1' } } }]).pending, false)
+  assert.equal(foldHitlPending([ask('t'), timedPendingResult(), { type: 'user/message', data: { source: { kind: 'user-question-reply', callId: 'call_1' } } }]).pending, false)
 })
 
 test('v5·timed：超时落定（pending:true result）→ 仍挂起（问题保持可答）', () => {
@@ -180,5 +181,17 @@ test('BUG-884 foldHitlPending：非人类消息 / TOOL_OUTCOME_UNKNOWN 保持 pe
       error: { name: 'ToolOutcomeUnknownError', code: 'TOOL_OUTCOME_UNKNOWN' },
     },
   }]).pending, true)
-  assert.equal(foldHitlPending([ask('t'), { type: 'user/message', data: { source: { kind: 'user' } } }]).pending, false)
+  assert.equal(foldHitlPending([ask('t'), { type: 'user/message', data: { source: { kind: 'user-question-reply', callId: 'call_1' } } }]).pending, false, '迟到答复仍关闭')
+  assert.equal(foldHitlPending([ask('t'), { type: 'user/message', data: { source: { kind: 'user' } } }]).pending, true, '普通 user 消息不清 pending（BUG-900）')
+})
+
+
+// 负例留证 2026-12-21：BUG-900——vendor 的 user/message settle 判据是 source.kind === 'user-question-reply'
+// 且 callId 命中；pack 却把 source.kind === 'user' 当「已应」→ 迟到答复永不清 pending，普通 user 消息反而清掉。
+test('BUG-900 foldHitlPending：user-question-reply 迟到答复清 pending，普通 user 消息不清', () => {
+  const late = { type: 'user/message', data: { source: { kind: 'user-question-reply', callId: 'call_1' } } }
+  assert.equal(foldHitlPending([ask('t'), late]).pending, false, '迟到答复（user-question-reply）清 pending')
+  assert.equal(foldHitlPending([ask('t'), { type: 'user/message', data: { source: { kind: 'user' } } }]).pending, true, '普通 user 消息不清 pending（vendor 语义）')
+  assert.equal(foldHitlPending([ask('t'), { type: 'user/message', data: { source: { kind: 'user-question-reply', callId: 'other' } } }]).pending, true, 'callId 不匹配不清')
+  assert.equal(foldHitlPending([ask('t'), timedPendingResult(), late]).pending, false, 'timed pending 后迟到答复仍清')
 })
