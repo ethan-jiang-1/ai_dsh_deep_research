@@ -38,7 +38,7 @@ VERDICT STALE header.agentPreset (agent-preset/selected ignored); placeholder ti
 - DSH 不变量：fail-loud — header 是创建快照，current preset 要看 durable selected
 - 触及面：pack 公共行为 — 冷恢复摘要
 - 授权：用户 2026-12-21 直派修复（本轮 goal）
-- 批：2026-12-21 classics 第三轮探索 — [classics-round3](../../research/classics-round3/README.md)
+- 批：2026-12-21 classics 第三轮探索 — [classics-round3](../research/classics-round3/README.md)
 
 ## 复现
 

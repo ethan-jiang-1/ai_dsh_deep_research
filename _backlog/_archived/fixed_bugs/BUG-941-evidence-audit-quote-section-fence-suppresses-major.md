@@ -48,7 +48,7 @@ CRITICAL，故不改变交付门 exit）。
 - DSH 不变量：fail-loud — 结构扫描只认真实 markdown 节，不得被围栏示例中断
 - 触及面：门禁与验收合同 — `checks/lib/gates/evidence-audit-core.ts`
 - 授权：用户 2026-12-21 直派修复（本轮 goal）
-- 批：2026-12-21 classics 第三轮探索 — [classics-round3](../../research/classics-round3/README.md)
+- 批：2026-12-21 classics 第三轮探索 — [classics-round3](../research/classics-round3/README.md)
 
 ## 复现
 

@@ -35,7 +35,7 @@ attempt 0/1/2 失败 → 重试 → 成功绑定 → 之后流错误。
 - DSH 不变量：fail-loud — 流错误必须可见并给重试
 - 触及面：pack 公共行为 — 研究图观察面
 - 授权：用户 2026-12-21 直派修复（本轮 goal）
-- 批：2026-12-21 classics 第三轮探索 — [classics-round3](../../research/classics-round3/README.md)
+- 批：2026-12-21 classics 第三轮探索 — [classics-round3](../research/classics-round3/README.md)
 
 ## 复现
 

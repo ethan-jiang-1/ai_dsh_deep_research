@@ -38,7 +38,7 @@ critic 可写 `drt_demo/evidence/drt_notes/review.md`（`isCriticRestrictedTarge
 - DSH 不变量：fail-loud — owner 限制不能因目录名含 `drt_` 被重置
 - 触及面：pack 公共行为 — guards 写边界
 - 授权：用户 2026-12-21 直派修复（本轮 goal）
-- 批：2026-12-21 classics 第三轮探索 — [classics-round3](../../research/classics-round3/README.md)
+- 批：2026-12-21 classics 第三轮探索 — [classics-round3](../research/classics-round3/README.md)
 
 ## 复现
 

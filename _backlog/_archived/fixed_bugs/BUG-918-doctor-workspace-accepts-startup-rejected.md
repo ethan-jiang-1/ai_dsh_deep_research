@@ -35,7 +35,7 @@ doctor 是安装验收的唯一预检，却对 startup 不会注册的工作区�
 - DSH 不变量：fail-loud — 预检与真实 startup 必须同判
 - 触及面：pack 公共行为 — doctor 工作区诊断
 - 授权：用户 2026-12-21 直派修复（本轮 goal）
-- 批：2026-12-21 classics 第三轮探索 — [classics-round3](../../research/classics-round3/README.md)
+- 批：2026-12-21 classics 第三轮探索 — [classics-round3](../research/classics-round3/README.md)
 
 ## 复现
 

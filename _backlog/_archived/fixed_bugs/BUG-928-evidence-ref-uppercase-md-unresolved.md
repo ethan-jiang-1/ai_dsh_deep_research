@@ -36,7 +36,7 @@ lowercase control = evidence
 - DSH 不变量：不适用（同源缺失：三处 `.md` 判定）
 - 触及面：pack 公共行为 — 研究引用解析
 - 授权：用户 2026-12-21 直派修复（本轮 goal）
-- 批：2026-12-21 classics 第三轮探索 — [classics-round3](../../research/classics-round3/README.md)
+- 批：2026-12-21 classics 第三轮探索 — [classics-round3](../research/classics-round3/README.md)
 
 ## 复现
 

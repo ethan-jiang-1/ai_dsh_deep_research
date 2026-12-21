@@ -39,7 +39,7 @@ fork 会话而不是原研究。侧栏用同一组会话已正确只留 parent�
 - DSH 不变量：不适用（会话归属/去重）
 - 触及面：pack 公共行为 — 起步卡最近研究
 - 授权：用户 2026-12-21 直派修复（本轮 goal）
-- 批：2026-12-21 classics 第三轮探索 — [classics-round3](../../research/classics-round3/README.md)
+- 批：2026-12-21 classics 第三轮探索 — [classics-round3](../research/classics-round3/README.md)
 
 ## 复现
 

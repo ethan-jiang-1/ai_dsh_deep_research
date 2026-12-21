@@ -33,7 +33,7 @@ settings 并正常使用该目录。两面对同一 env 给出不同结论。
 - DSH 不变量：fail-loud — 未设置的空白值应视为未设置（与 startup 同判）
 - 触及面：pack 公共行为 — doctor 工作区解析
 - 授权：用户 2026-12-21 直派修复（本轮 goal）
-- 批：2026-12-21 classics 第三轮探索 — [classics-round3](../../research/classics-round3/README.md)
+- 批：2026-12-21 classics 第三轮探索 — [classics-round3](../research/classics-round3/README.md)
 
 ## 复现
 

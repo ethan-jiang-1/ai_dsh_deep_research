@@ -35,7 +35,7 @@ control pending: hitl_pending
 - DSH 不变量：fail-loud — 畸形事件应按契约原样返回 state，不能抛崩
 - 触及面：pack 公共行为 — `foldResearchRunEvents`
 - 授权：用户 2026-12-21 直派修复（本轮 goal）
-- 批：2026-12-21 classics 第三轮探索 — [classics-round3](../../research/classics-round3/README.md)
+- 批：2026-12-21 classics 第三轮探索 — [classics-round3](../research/classics-round3/README.md)
 
 ## 复现
 

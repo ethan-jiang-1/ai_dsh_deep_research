@@ -184,7 +184,6 @@ status——材料的状态就是题的状态。
 
 | 研究题 | 一句话 |
 |---|---|
-| [classics-round3](classics-round3/README.md) | 2026-12-21 classics 第三轮探索：换维打交互状态机 / 并发事务 / 工具链门禁自身 / 剩余投影，抓到 35 张（16 P1 + 19 P2） |
 
 最近归档 = [classics 探索批复盘](../_archived/research/classics-batch-retro/README.md)（2026-12-20，预防资产 Issue 已结）；更早 = [DSH 0.3.0 升 pin 迁移适配](../_archived/research/dsh-vendor-030-migration/README.md)（2026-12-15，Issue 卡已结）；更早 2026-12-15：[V7 方法与档案](../_archived/research/preference-entry-and-hub/README.md)；2026-12-14：[单代理 Harness 双系统借调研](../_archived/research/single-agent-harness-borrowing/README.md)。
 

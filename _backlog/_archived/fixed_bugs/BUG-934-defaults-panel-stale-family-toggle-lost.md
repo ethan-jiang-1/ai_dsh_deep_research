@@ -36,7 +36,7 @@ AssertionError: both clicked source families must end up selected
 - DSH 不变量：fail-loud — 用户选择不得静默丢失
 - 触及面：pack 公共行为 — 默认值面板
 - 授权：用户 2026-12-21 直派修复（本轮 goal）
-- 批：2026-12-21 classics 第三轮探索 — [classics-round3](../../research/classics-round3/README.md)
+- 批：2026-12-21 classics 第三轮探索 — [classics-round3](../research/classics-round3/README.md)
 
 ## 复现
 

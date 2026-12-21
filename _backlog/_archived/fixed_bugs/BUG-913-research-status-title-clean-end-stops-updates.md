@@ -34,7 +34,7 @@ fake follow 第 1 次调用只 yield 一条空 history 后 clean end；第 2 次
 - DSH 不变量：fail-loud — 流结束必须可见（重订或错误），不得静默停更
 - 触及面：pack 公共行为 — 驾驶舱活标题
 - 授权：用户 2026-12-21 直派修复（本轮 goal）
-- 批：2026-12-21 classics 第三轮探索 — [classics-round3](../../research/classics-round3/README.md)
+- 批：2026-12-21 classics 第三轮探索 — [classics-round3](../research/classics-round3/README.md)
 
 ## 复现
 

@@ -38,7 +38,7 @@ seeded fork 的 `foldResearchRunEvents` 返回继承来的 `hitl_pending` / `del
 - DSH 不变量：fail-loud — 继承事件不是本会话事实；seeded fork 必须按 inheritedEventCount 过滤
 - 触及面：pack 公共行为 — run 投影与 run-anchor
 - 授权：用户 2026-12-21 直派修复（本轮 goal）
-- 批：2026-12-21 classics 第三轮探索 — [classics-round3](../../research/classics-round3/README.md)
+- 批：2026-12-21 classics 第三轮探索 — [classics-round3](../research/classics-round3/README.md)
 
 ## 复现
 

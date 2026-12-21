@@ -34,7 +34,7 @@ AssertionError: copy feedback must expire after 1600ms even if insert was clicke
 - DSH 不变量：不适用（UI 反馈）
 - 触及面：pack 公共行为 — 证据页签复制/插入反馈
 - 授权：用户 2026-12-21 直派修复（本轮 goal）
-- 批：2026-12-21 classics 第三轮探索 — [classics-round3](../../research/classics-round3/README.md)
+- 批：2026-12-21 classics 第三轮探索 — [classics-round3](../research/classics-round3/README.md)
 
 ## 复现
 

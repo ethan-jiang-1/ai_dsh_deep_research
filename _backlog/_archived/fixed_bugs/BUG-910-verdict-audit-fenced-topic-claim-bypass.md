@@ -32,7 +32,7 @@ source: contract
 - DSH 不变量：fail-loud — 对账集合只能来自真实 markdown 节，不能来自围栏代码示例
 - 触及面：门禁与验收合同 — `checks/lib/gates/verdict-audit-core.ts` 的 topic 对账
 - 授权：用户 2026-12-21 直派修复（本轮 goal）
-- 批：2026-12-21 classics 第三轮探索 — [classics-round3](../../research/classics-round3/README.md)
+- 批：2026-12-21 classics 第三轮探索 — [classics-round3](../research/classics-round3/README.md)
 
 ## 复现
 

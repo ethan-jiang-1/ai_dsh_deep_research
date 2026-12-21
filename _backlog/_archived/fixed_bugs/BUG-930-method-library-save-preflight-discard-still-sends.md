@@ -39,7 +39,7 @@ C1 observed: {"sendCalls":1,"modeStillEditing":false,
 - DSH 不变量：fail-loud — 已确认丢弃的操作必须作废，不能悄悄继续
 - 触及面：pack 公共行为 — 方法库保存流程
 - 授权：用户 2026-12-21 直派修复（本轮 goal）
-- 批：2026-12-21 classics 第三轮探索 — [classics-round3](../../research/classics-round3/README.md)
+- 批：2026-12-21 classics 第三轮探索 — [classics-round3](../research/classics-round3/README.md)
 
 ## 复现
 

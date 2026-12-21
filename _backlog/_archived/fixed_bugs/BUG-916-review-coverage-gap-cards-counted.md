@@ -36,7 +36,7 @@ review-contract 与 `foldEvidenceMatrix` 对同一份盘面求值。
 - DSH 不变量：fail-loud — 同源事实只能有一个分类判据；gap 卡不算证据
 - 触及面：门禁与验收合同 — `checks/lib/gates/review-contract.ts` 的 coverage 统计
 - 授权：用户 2026-12-21 直派修复（本轮 goal）
-- 批：2026-12-21 classics 第三轮探索 — [classics-round3](../../research/classics-round3/README.md)
+- 批：2026-12-21 classics 第三轮探索 — [classics-round3](../research/classics-round3/README.md)
 
 ## 复现
 

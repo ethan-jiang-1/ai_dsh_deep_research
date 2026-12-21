@@ -37,7 +37,7 @@ id 仍是 `method-coach-*` 但已承载正式研究 run（`researchRun.phase=del
 - DSH 不变量：不适用（双投影一致性）
 - 触及面：pack 公共行为 — 收件台
 - 授权：用户 2026-12-21 直派修复（本轮 goal）
-- 批：2026-12-21 classics 第三轮探索 — [classics-round3](../../research/classics-round3/README.md)
+- 批：2026-12-21 classics 第三轮探索 — [classics-round3](../research/classics-round3/README.md)
 
 ## 复现
 

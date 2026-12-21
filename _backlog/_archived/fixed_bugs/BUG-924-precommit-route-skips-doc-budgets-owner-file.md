@@ -40,7 +40,7 @@ result: BUG CONFIRMED — doc-budgets is red on the tree, yet the pre-commit rou
 - DSH 不变量：fail-loud — 改动 owner 必须路由到其 gate
 - 触及面：门禁与验收合同 — `checks/lib/harness/change-scope-route.ts`
 - 授权：用户 2026-12-21 直派修复（本轮 goal）
-- 批：2026-12-21 classics 第三轮探索 — [classics-round3](../../research/classics-round3/README.md)
+- 批：2026-12-21 classics 第三轮探索 — [classics-round3](../research/classics-round3/README.md)
 
 ## 复现
 

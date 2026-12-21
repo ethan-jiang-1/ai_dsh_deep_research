@@ -34,7 +34,7 @@ C3b upsert on same text: rejected: Error: 库里有重名方法「Alpha」，拒
 - DSH 不变量：不适用（写边界一致性问题）
 - 触及面：pack 公共行为 — `setDefaultMethodEntry`
 - 授权：用户 2026-12-21 直派修复（本轮 goal）
-- 批：2026-12-21 classics 第三轮探索 — [classics-round3](../../research/classics-round3/README.md)
+- 批：2026-12-21 classics 第三轮探索 — [classics-round3](../research/classics-round3/README.md)
 
 ## 复现
 

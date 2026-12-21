@@ -36,7 +36,7 @@ C2 observed: {"readCalls":3,"textareaGone":true,"editedValuePresent":false,
 - DSH 不变量：fail-loud — 操作期间编辑不得被静默吞掉
 - 触及面：pack 公共行为 — 方法库编辑/保存
 - 授权：用户 2026-12-21 直派修复（本轮 goal）
-- 批：2026-12-21 classics 第三轮探索 — [classics-round3](../../research/classics-round3/README.md)
+- 批：2026-12-21 classics 第三轮探索 — [classics-round3](../research/classics-round3/README.md)
 
 ## 复现
 

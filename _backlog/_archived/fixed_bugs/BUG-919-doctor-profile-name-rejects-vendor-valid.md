@@ -33,7 +33,7 @@ CONFIRMED — doctor exits 2 on a name vendor resolveProfileDir accepts
 - DSH 不变量：fail-loud — 机制权威是 vendor 的 profile 解析，pack 不应更窄/更宽
 - 触及面：pack 公共行为 — doctor profile 名校验
 - 授权：用户 2026-12-21 直派修复（本轮 goal）
-- 批：2026-12-21 classics 第三轮探索 — [classics-round3](../../research/classics-round3/README.md)
+- 批：2026-12-21 classics 第三轮探索 — [classics-round3](../research/classics-round3/README.md)
 
 ## 复现
 

@@ -34,7 +34,7 @@ Evidence Audit 报告（`valid: true, count: 0`）。`node-gate-delivery-gate.ts
 - DSH 不变量：fail-loud — 报告结构只能来自真实 markdown 结构，不能来自代码围栏
 - 触及面：门禁与验收合同 — `checks/lib/shared/node-gate-contracts.ts`、`checks/lib/gates/node-gate-delivery-gate.ts`
 - 授权：用户 2026-12-21 直派修复（本轮 goal）
-- 批：2026-12-21 classics 第三轮探索 — [classics-round3](../../research/classics-round3/README.md)
+- 批：2026-12-21 classics 第三轮探索 — [classics-round3](../research/classics-round3/README.md)
 
 ## 复现
 

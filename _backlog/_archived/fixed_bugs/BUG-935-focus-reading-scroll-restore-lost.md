@@ -34,7 +34,7 @@ AssertionError: scroll position must return to where it was before focus reading
 - DSH 不变量：不适用（UI 交互契约）
 - 触及面：pack 公共行为 — 终稿阅读器
 - 授权：用户 2026-12-21 直派修复（本轮 goal）
-- 批：2026-12-21 classics 第三轮探索 — [classics-round3](../../research/classics-round3/README.md)
+- 批：2026-12-21 classics 第三轮探索 — [classics-round3](../research/classics-round3/README.md)
 
 ## 复现
 

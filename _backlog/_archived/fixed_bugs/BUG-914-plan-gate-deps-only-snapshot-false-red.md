@@ -38,7 +38,7 @@ source: contract
 - DSH 不变量：fail-loud — 判据必须基于完整图身份，不能用不完整投影冒充「同图」
 - 触及面：门禁与验收合同 — `checks/lib/gates/plan-gate.ts` 的 `factsOf`
 - 授权：用户 2026-12-21 直派修复（本轮 goal）
-- 批：2026-12-21 classics 第三轮探索 — [classics-round3](../../research/classics-round3/README.md)
+- 批：2026-12-21 classics 第三轮探索 — [classics-round3](../research/classics-round3/README.md)
 
 ## 复现
 

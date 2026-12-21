@@ -33,7 +33,7 @@ control satisfiesVersion('0.3.0', '>=0.3.0') = true
 - DSH 不变量：不适用（纯函数边界）
 - 触及面：pack 公共行为 — `satisfiesVersion`
 - 授权：用户 2026-12-21 直派修复（本轮 goal）
-- 批：2026-12-21 classics 第三轮探索 — [classics-round3](../../research/classics-round3/README.md)
+- 批：2026-12-21 classics 第三轮探索 — [classics-round3](../research/classics-round3/README.md)
 
 ## 复现
 
