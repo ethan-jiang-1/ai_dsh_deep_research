@@ -117,6 +117,22 @@ test('N2：guards 研究作用域短路——deals 会话连败 9 次与调工�
     const dealsAgent = makeAgent('sess-deals-guard-1', 'deals')
     const leadAgent = makeAgent('sess-lead-guard-1', 'lead')
 
+    // 外部根 deals 派出的无 preset 子代理也必须被短路（不得被深研守卫误拦）
+    const dealsPresetlessSub = stubAs<Agent>({
+      id: SessionId('sess-deals-sub-1'),
+      session: createDetachedSession('sess-deals-sub-1', [], {
+        createdAt: Date.now(),
+        cwd: ROOT,
+        origin: 'subagent',
+        delegationDepth: 1,
+      }),
+      ctx,
+    })
+    ctx.provide('subagents' as never, {
+      rootOf: (a: unknown) => (a === dealsPresetlessSub ? dealsAgent : a),
+      namesOf: () => undefined,
+    } as never)
+
     // deals 连败 9 次（超过 8 次熔断阈值）后仍可正常执行后续工具，零干扰
     for (let i = 0; i < 9; i += 1) {
       const res = await runTool('deals_probe_fail', dealsAgent, `deals-fail-${i}`)
@@ -124,6 +140,14 @@ test('N2：guards 研究作用域短路——deals 会话连败 9 次与调工�
     }
     const dealsOk = await runTool('deals_probe_ok', dealsAgent, 'deals-ok-after-9')
     assert.equal(dealsOk.isError, false, 'deals 外部预设绝不得被深研 failureStreak 熔断拦截')
+
+    // deals 派出的无 preset 子代理连败 9 次后也必须零拦截
+    for (let i = 0; i < 9; i += 1) {
+      const res = await runTool('deals_probe_fail', dealsPresetlessSub, `deals-sub-fail-${i}`)
+      assert.equal(res.isError, true)
+    }
+    const dealsSubOk = await runTool('deals_probe_ok', dealsPresetlessSub, 'deals-sub-ok-after-9')
+    assert.equal(dealsSubOk.isError, false, 'deals 外部根派出的无 preset 子代理不得被深研熔断拦截')
 
     // lead 连败 8 次后第 9 次必须被深研熔断拦截（正反对照）
     for (let i = 0; i < 8; i += 1) {

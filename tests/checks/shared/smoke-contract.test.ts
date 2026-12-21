@@ -31,6 +31,7 @@ const REAL_MODEL = [
   'probes/behavior/rerun-triage-probe.ts',
   'probes/behavior/wave-execution-probe.ts',
   'probes/behavior/critic-calibration-probe.ts',
+  'probes/behavior/mcp-sdk-e2e-probe.ts',
 ]
 
 // 收集 checks/ 各组入口（每组一层；lib/ 除外）+ probes/ 各域入口（递归），

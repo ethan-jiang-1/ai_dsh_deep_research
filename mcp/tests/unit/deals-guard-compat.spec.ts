@@ -8,12 +8,13 @@
 //   → 下方 N14 缺前置诊断断言立即报红；还原 → 绿。
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, test } from 'vitest'
-import { runDoctor } from '../../src/doctor.ts'
+import { ensureSdkProfile } from '../../src/bootstrap.ts'
+import { renderHttpOverlayYaml, renderStdioOverlayYaml, runDoctor } from '../../src/doctor.ts'
 import { verifyBearerToken } from '../../src/http-server.ts'
 import { buildScrubbedChildEnv } from '../../src/sdk-client.ts'
 import {
@@ -84,8 +85,16 @@ describe('ai_dsh_deals 防火墙兼容、安全边界与 Doctor 诊断（T0 + N9
     assert.ok(overlay.includes('transport: stdio'))
     assert.ok(overlay.includes('expandTemplates: true'))
     assert.ok(overlay.includes('maxInstructionBytes: 1'))
-    assert.ok(overlay.includes('${DEEPSEEK_API_KEY}'))
+    assert.ok(overlay.includes('${credential:DEEPSEEK_API_KEY}'), '必须使用 DSH 合法模板语法 ${credential:REF}')
+    assert.equal(overlay.includes('${DEEPSEEK_API_KEY}'), false, '禁止非法裸模板 ${DEEPSEEK_API_KEY}')
     assert.equal(/sk-[A-Za-z0-9]{10,}/.test(overlay), false, 'overlay 绝不得含明文密钥')
+
+    const stdioYaml = renderStdioOverlayYaml()
+    const httpYaml = renderHttpOverlayYaml()
+    assert.ok(stdioYaml.includes('${credential:DEEPSEEK_API_KEY}'))
+    assert.equal(stdioYaml.includes('${DEEPSEEK_API_KEY}'), false)
+    assert.ok(httpYaml.includes('Bearer ${credential:DSH_MCP_AUTH_TOKEN}'))
+    assert.equal(httpYaml.includes('${DSH_MCP_AUTH_TOKEN}'), false)
   })
 
   test('N10：HTTP Bearer Token 常量时间校验正反矩阵', () => {
@@ -140,6 +149,23 @@ describe('ai_dsh_deals 防火墙兼容、安全边界与 Doctor 诊断（T0 + N9
       }
     } finally {
       rmSync(emptyHome, { recursive: true, force: true })
+    }
+  })
+
+  test('T4 回归锁：ensureSdkProfile 独立 overlay 必须使用正确 web 键名 searchProvider / fetchProvider', () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'dsh-mcp-overlay-'))
+    try {
+      const profile = ensureSdkProfile({
+        dshHome: join(tmp, 'home'),
+        packSource: resolve(MCP_ROOT, '..', 'packages', 'deep-research-pack'),
+      })
+      const overlay = readFileSync(profile.overlayPath, 'utf8')
+      assert.ok(overlay.includes('searchProvider: deepseek-search-api'), 'overlay 缺 searchProvider: deepseek-search-api')
+      assert.ok(overlay.includes('fetchProvider: deepseek-fallback-fetch'), 'overlay 缺 fetchProvider: deepseek-fallback-fetch')
+      assert.equal(overlay.includes('provider: deepseek-fallback-fetch'), false, '禁止写错成嵌套 fetch.provider 键')
+      assert.equal(existsSync(join(profile.packDir, 'locale-fetch-fallback')), true, '目录模式物化必须复制 locale-fetch-fallback')
+    } finally {
+      rmSync(tmp, { recursive: true, force: true })
     }
   })
 })

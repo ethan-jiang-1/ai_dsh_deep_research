@@ -23,7 +23,7 @@ const PACK_ITEMS_TO_COPY = [
   'locale',
   'locale-content',
   'locale-defaults',
-  'locale-fetch',
+  'locale-fetch-fallback',
   'locale-guards',
   'locale-method-library',
   'locale-startup',
@@ -35,7 +35,7 @@ export interface BootstrapSdkProfileOptions {
   readonly profileName?: string
   /** `dsh-deep-research-pack` 源路径：支持解包目录或 `.tgz` tarball；缺省自动经 Node 解析已安装的 `dsh-deep-research-pack`。 */
   readonly packSource?: string
-  /** 可选：是否覆盖全局 `web` 配置（默认保持 `dsh-base` 默认；设为 `true` 时注入 `deepseek-search-api` + `deepseek-fallback-fetch`）。 */
+  /** 可选：是否注入深研专用 `web` 提供方（默认 `true`，注入 `deepseek-search-api` + `deepseek-fallback-fetch` 避免与 `dsh-base` 冲突；设为 `false` 时跳过）。 */
   readonly configureDeepResearchWeb?: boolean
 }
 
@@ -142,14 +142,14 @@ export function ensureSdkProfile(options: BootstrapSdkProfileOptions): Bootstrap
     '- id: plugin-recommendations',
     '  disabled: true',
   ]
-  if (options.configureDeepResearchWeb === true) {
+  // core.patch.yml 会挂载 research-fetch-fallback（deepseek-fallback-fetch），与 dsh-base 的 http
+  // 并存时必须显式声明 searchProvider / fetchProvider，否则 web_fetch 会报 multiple usable web providers。
+  if (options.configureDeepResearchWeb !== false) {
     overlayLines.push(
       '- id: web',
       '  config:',
-      '    search:',
-      '      provider: deepseek-search-api',
-      '    fetch:',
-      '      provider: deepseek-fallback-fetch',
+      '    searchProvider: deepseek-search-api',
+      '    fetchProvider: deepseek-fallback-fetch',
     )
   }
   const overlayPath = join(profileDir, 'deep-research-sdk.overlay.patch.yml')

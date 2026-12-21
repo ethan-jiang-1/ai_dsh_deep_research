@@ -404,12 +404,23 @@ export class ResearchService {
     signal: AbortSignal,
   ): Promise<void> {
     let outcome: RunnerOutcome
+    let liveHitlCount = 0
     try {
       outcome = await this.runner.execute({
         job,
         signal,
         promptText,
         resume,
+        onHitlEvent: (entry) => {
+          liveHitlCount += 1
+          const cur = this.jobs.get(job.jobId)
+          if (cur === undefined || cur.status === 'aborted') return
+          this.persist({
+            ...cur,
+            updatedAt: new Date().toISOString(),
+            hitlLog: [...cur.hitlLog, entry],
+          })
+        },
       })
     } catch (error) {
       outcome = {
@@ -430,6 +441,10 @@ export class ResearchService {
         ...rest,
         status: 'delivered',
         updatedAt: now,
+        autoReruns: outcome.autoReruns ?? latest.autoReruns,
+        hitlLog: liveHitlCount > 0 || outcome.hitlLogDelta === undefined
+          ? latest.hitlLog
+          : [...latest.hitlLog, ...outcome.hitlLogDelta],
         report: outcome.report,
       })
       return
@@ -442,7 +457,7 @@ export class ResearchService {
         status: 'suspended_waiting_caller',
         updatedAt: now,
         autoReruns: outcome.autoReruns,
-        hitlLog: [...latest.hitlLog, ...outcome.hitlLogDelta],
+        hitlLog: liveHitlCount > 0 ? latest.hitlLog : [...latest.hitlLog, ...outcome.hitlLogDelta],
         pendingQuestion: outcome.pendingQuestion,
       })
       return
@@ -455,7 +470,7 @@ export class ResearchService {
         status: 'partial_unverified',
         updatedAt: now,
         autoReruns: outcome.autoReruns,
-        hitlLog: [...latest.hitlLog, ...outcome.hitlLogDelta],
+        hitlLog: liveHitlCount > 0 ? latest.hitlLog : [...latest.hitlLog, ...outcome.hitlLogDelta],
         report: outcome.report,
       })
       return

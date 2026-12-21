@@ -209,6 +209,8 @@ export class FakeResearchRunner implements ResearchRunner {
         return {
           kind: 'completed',
           finalText: reportBody,
+          autoReruns,
+          hitlLogDelta,
           report: {
             status: 'delivered',
             bundleDir,

@@ -285,14 +285,18 @@ export class SdkResearchRunner implements ResearchRunner {
         await client.request('session/resume', { sessionId: ctx.job.sessionId })
       }
 
-      const idlePromise = client.waitSessionIdle(ctx.job.sessionId, maxDurationMs, ctx.signal)
       await client.request('session/prompt', {
         sessionId: ctx.job.sessionId,
         contentBlocks: [{ type: 'text', text: ctx.promptText }],
       })
 
+      // 必须调 DSH 原生 `session/wait`（而非只等首条 session.status=idle）：
+      // Lead 派发 Agent Team 队友（scout/analyst/critic）后会短暂进入 idle 等队友回报，
+      // `session/wait` 会循环等待整棵子代理树（waitForTreeWork）与续轮完全静默。
+      const waitPromise = client.request('session/wait', { sessionId: ctx.job.sessionId }, maxDurationMs)
+
       const raceResult = await Promise.race([
-        idlePromise.then(() => ({ kind: 'idle' as const })),
+        waitPromise.then(() => ({ kind: 'idle' as const })),
         earlyPromise,
       ])
 
@@ -334,6 +338,8 @@ export class SdkResearchRunner implements ResearchRunner {
         kind: 'completed',
         finalText: lastAssistantText,
         report,
+        autoReruns,
+        hitlLogDelta,
       }
     } catch (error) {
       // 若是触发了 L2 挂起/半交付/中止导致 close 拒绝等待，优先返回语义结果

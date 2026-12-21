@@ -43,13 +43,6 @@ interface PendingRpc {
   readonly reject: (error: Error) => void
 }
 
-interface StatusWaiter {
-  readonly sessionId: string
-  readonly status: 'idle' | 'running'
-  readonly resolve: () => void
-  readonly reject: (error: Error) => void
-}
-
 /** 构造 SDK 子进程启动参数。 */
 export interface SpawnSdkClientOptions {
   readonly dshCommand: string
@@ -74,7 +67,6 @@ export class SdkJsonRpcClient {
   readonly child: ChildProcessWithoutNullStreams
   readonly stderrLines: string[] = []
   private readonly pending = new Map<string, PendingRpc>()
-  private readonly statusWaiters: StatusWaiter[] = []
   private requestHandler: ((method: string, params: Record<string, unknown>) => Promise<unknown>) | undefined
   private notificationHandler: ((notification: SdkNotification) => void) | undefined
   private seq = 0
@@ -115,14 +107,12 @@ export class SdkJsonRpcClient {
         const message = `DSH SDK worker exited (code=${String(code)}, signal=${String(signal)})${tail ? `\n${tail}` : ''}`
         for (const req of this.pending.values()) req.reject(new Error(message))
         this.pending.clear()
-        for (const waiter of this.statusWaiters.splice(0)) waiter.reject(new Error(message))
         resolveExit({ code, signal })
       })
       child.once('error', (error) => {
         this.exited = true
         for (const req of this.pending.values()) req.reject(error)
         this.pending.clear()
-        for (const waiter of this.statusWaiters.splice(0)) waiter.reject(error)
         resolveExit({ code: null, signal: null })
       })
     })
@@ -217,17 +207,6 @@ export class SdkJsonRpcClient {
     if (typeof frame.method === 'string') {
       const params = frame.params ?? {}
       this.notificationHandler?.({ method: frame.method, params })
-      if (frame.method === 'session.status') {
-        const sid = String(params.sessionId ?? '')
-        const status = String(params.status ?? '')
-        for (let i = this.statusWaiters.length - 1; i >= 0; i -= 1) {
-          const waiter = this.statusWaiters[i]
-          if (waiter !== undefined && waiter.sessionId === sid && waiter.status === status) {
-            this.statusWaiters.splice(i, 1)
-            waiter.resolve()
-          }
-        }
-      }
     }
   }
 
@@ -244,39 +223,6 @@ export class SdkJsonRpcClient {
         reject: (error) => { clearTimeout(timer); rejectReq(error) },
       })
       this.writeFrame(params === undefined ? { jsonrpc: '2.0', id, method } : { jsonrpc: '2.0', id, method, params })
-    })
-  }
-
-  waitSessionIdle(sessionId: string, timeoutMs: number, signal?: AbortSignal): Promise<void> {
-    if (this.exited) return Promise.reject(new Error(`SDK worker already exited before session ${sessionId} reached idle`))
-    return new Promise((resolveWait, rejectWait) => {
-      let settled = false
-      const cleanup = () => {
-        clearTimeout(timer)
-        signal?.removeEventListener('abort', onAbort)
-        const idx = this.statusWaiters.findIndex(w => w.resolve === onResolve)
-        if (idx >= 0) this.statusWaiters.splice(idx, 1)
-      }
-      const onResolve = () => {
-        if (settled) return
-        settled = true
-        cleanup()
-        resolveWait()
-      }
-      const onReject = (error: Error) => {
-        if (settled) return
-        settled = true
-        cleanup()
-        rejectWait(error)
-      }
-      const onAbort = () => onReject(new Error('Session wait aborted'))
-      const timer = setTimeout(() => onReject(new Error(`Timed out after ${timeoutMs}ms waiting for session ${sessionId} idle`)), timeoutMs)
-      if (signal?.aborted) {
-        onAbort()
-        return
-      }
-      signal?.addEventListener('abort', onAbort, { once: true })
-      this.statusWaiters.push({ sessionId, status: 'idle', resolve: onResolve, reject: onReject })
     })
   }
 

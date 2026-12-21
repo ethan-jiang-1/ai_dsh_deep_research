@@ -18,7 +18,7 @@
 // 退出码：0=全绿 / 1=断言失败 / 2=前置缺席或参数错误。
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { execFileSync, spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
@@ -36,6 +36,7 @@ import {
   ResearchService,
   SdkResearchRunner,
   startHttpMcpServer,
+  StdioMcpClient,
 } from '../../mcp/lib/index.js'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
@@ -106,15 +107,6 @@ function countUserPromptsInBody(body: unknown): number {
     count += 1
   }
   return count
-}
-
-async function waitPidDead(pid: number, timeoutMs = 15_000): Promise<void> {
-  const deadline = Date.now() + timeoutMs
-  while (Date.now() < deadline) {
-    if (!isProcessAlive(pid)) return
-    await new Promise(r => setTimeout(r, 50))
-  }
-  assert.equal(isProcessAlive(pid), false, `进程 PID=${pid} 在 ${timeoutMs}ms 内未退出（仍存活，未确认 ESRCH）`)
 }
 
 // ── Suite 1 (T1): sdk-wire ───────────────────────────────────────────────────
@@ -429,75 +421,6 @@ async function runSdkWireSuite(dshBin: string): Promise<void> {
 }
 
 // ── Suite 2 (T2): mcp-wire ───────────────────────────────────────────────────
-class MiniMcpStdioClient {
-  readonly child: ChildProcessWithoutNullStreams
-  readonly stderrLines: string[] = []
-  private buf = ''
-  private seq = 0
-  private readonly pending = new Map<number, { resolve: (v: unknown) => void; reject: (e: Error) => void }>()
-
-  constructor(child: ChildProcessWithoutNullStreams) {
-    this.child = child
-    child.stdout.setEncoding('utf8')
-    child.stderr.setEncoding('utf8')
-    child.stderr.on('data', (chunk: string) => this.stderrLines.push(chunk))
-    child.stdout.on('data', (chunk: string) => {
-      this.buf += chunk
-      let nl = this.buf.indexOf('\n')
-      while (nl >= 0) {
-        const line = this.buf.slice(0, nl).trim()
-        this.buf = this.buf.slice(nl + 1)
-        if (line.length > 0) {
-          const msg = JSON.parse(line) as { id?: number; result?: unknown; error?: { code?: number; message?: string } }
-          if (msg.id !== undefined) {
-            const p = this.pending.get(msg.id)
-            if (p !== undefined) {
-              this.pending.delete(msg.id)
-              if (msg.error !== undefined) p.reject(new Error(`MCP error ${String(msg.error.code)}: ${msg.error.message}`))
-              else p.resolve(msg.result)
-            }
-          }
-        }
-        nl = this.buf.indexOf('\n')
-      }
-    })
-  }
-
-  rpc(method: string, params?: Record<string, unknown>, timeoutMs = 20_000): Promise<unknown> {
-    const id = ++this.seq
-    return new Promise((res, rej) => {
-      const timer = setTimeout(() => {
-        this.pending.delete(id)
-        rej(new Error(`MCP stdio ${method} timed out\nstderr: ${this.stderrLines.join('')}`))
-      }, timeoutMs)
-      this.pending.set(id, {
-        resolve: (v) => { clearTimeout(timer); res(v) },
-        reject: (e) => { clearTimeout(timer); rej(e) },
-      })
-      this.child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id, method, ...(params === undefined ? {} : { params }) })}\n`)
-    })
-  }
-
-  notify(method: string, params?: Record<string, unknown>): void {
-    this.child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', method, ...(params === undefined ? {} : { params }) })}\n`)
-  }
-
-  async callTool(name: string, args: Record<string, unknown>): Promise<Record<string, unknown>> {
-    const res = await this.rpc('tools/call', { name, arguments: args }) as {
-      isError?: boolean
-      content?: Array<{ type: string; text?: string }>
-    }
-    assert.notEqual(res.isError, true, `Tool ${name} returned error: ${JSON.stringify(res)}`)
-    return JSON.parse(res.content?.[0]?.text ?? '{}') as Record<string, unknown>
-  }
-
-  async closeEof(): Promise<void> {
-    const pid = this.child.pid
-    this.child.stdin.end()
-    if (pid !== undefined) await waitPidDead(pid, 15_000)
-  }
-}
-
 async function runMcpWireSuite(dshBin: string): Promise<void> {
   const sandbox = createE2ESandbox({
     root: ROOT,
@@ -509,7 +432,7 @@ async function runMcpWireSuite(dshBin: string): Promise<void> {
   const jobsRoot = join(sandbox.workspace, 't2-jobs')
 
   // ── T2-A: stdio 0-byte instructions (N9) + 重连幂等去重 (N6) + 真实 @deepseek-ai/dsh-mcp-client 挂载 ──
-  const spawnStdio = (extraArgs: string[] = []): MiniMcpStdioClient => {
+  const spawnStdio = (extraArgs: string[] = []): StdioMcpClient => {
     const child = spawn(
       process.execPath,
       [MCP_BIN_JS, 'serve', '--stdio', '--jobs-root', jobsRoot, ...extraArgs],
@@ -519,7 +442,7 @@ async function runMcpWireSuite(dshBin: string): Promise<void> {
         stdio: ['pipe', 'pipe', 'pipe'],
       },
     )
-    return new MiniMcpStdioClient(child)
+    return new StdioMcpClient(child)
   }
 
   const client1 = spawnStdio(['--fake-runner'])
@@ -607,7 +530,7 @@ async function runMcpWireSuite(dshBin: string): Promise<void> {
       stdio: ['pipe', 'pipe', 'pipe'],
     },
   )
-  const eofClient = new MiniMcpStdioClient(eofChild)
+  const eofClient = new StdioMcpClient(eofChild)
   try {
     await eofClient.rpc('initialize', {
       protocolVersion: '2025-03-26',

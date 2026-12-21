@@ -26,7 +26,7 @@ vendor/dsh/                    pinned submodule（绝对只读铁律：仅人类
 - **rerun 三分语义**（源头 DEEP_RESEARCH_HARNESS post-final-recovery 对齐）：表述性微调在当前版原位更新（版本号不变）；证据扩张落同 bundle `final/` 下一版；结构性另起建新 bundle（sibling 预检 + 用户同意）。不搬 CLI 状态引擎与 per-bundle `BUNDLE_MAP`。
 - **消歧**：DSH 语境"bundle 行"（`cordis.patch.yml` 配置行）≠ run bundle（研究实例容器）——后者两词连用，禁缩写成裸 "bundle"。
 
-**为什么单包多角色**（company D1 同构）：DSH 的 preset 是自包含组合，角色差异住在 `presets/<id>/`；包是发布与安装单位，角色不是。"行多包少"——bundle 行与 preset 目录都在一个包里，`plugin add` 一次全装。无头 SDK/跨插件复用通过独立 `core.patch.yml`、严格研究预设白名单与 `./hitl` 纯辅助子路径解耦产品 Web 壳（[core-shell-decoupling Note](../notes/implemented/architecture/2026-12-21-core-shell-decoupling-and-sdk-pilot.md)），并由根目录独立 MCP 服务面 `mcp/`（`dsh-deep-research-mcp`）对外暴露（[root-mcp Note](../notes/implemented/architecture/2026-12-21-root-mcp-service-surface.md)）。
+**为什么单包多角色**（company D1 同构）：DSH 的 preset 是自包含组合，角色差异住在 `presets/<id>/`；包是发布与安装单位，角色不是。"行多包少"——bundle 行与 preset 目录都在一个包里，`plugin add` 一次全装。无头 SDK/跨插件复用通过独立 `core.patch.yml`、严格研究预设白名单与 `./hitl` 纯辅助子路径解耦产品 Web 壳（[core-shell-decoupling Note](../notes/implemented/architecture/2026-12-21-core-shell-decoupling-and-sdk-pilot.md)），并由根目录独立 MCP 服务面 `mcp/`（`dsh-deep-research-mcp`）对外暴露（[root-mcp Note](../notes/implemented/architecture/2026-12-21-root-mcp-service-surface.md) · [Phase 1 交付与 T0–T4 验证总账](../notes/implemented/architecture/2026-12-21-root-mcp-service-and-auto-testbed.md)）。
 
 ## 2. 两层组合面
 

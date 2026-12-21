@@ -11,7 +11,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { AddressInfo, Socket } from 'node:net'
 import { createMcpHandler } from '@modelcontextprotocol/server'
 import { toNodeHandler, type NodeIncomingMessageLike } from '@modelcontextprotocol/node'
-import { createResearchMcpServer } from './tools.ts'
+import { createResearchMcpServer, sanitizePublicError } from './tools.ts'
 import type { ResearchService } from './service.ts'
 
 /** Streamable HTTP 服务端配置。 */
@@ -97,10 +97,12 @@ export async function startHttpMcpServer(options: StartHttpMcpOptions): Promise<
   const sockets = new Set<Socket>()
   const server: Server = createServer((req: IncomingMessage, res: ServerResponse) => {
     void nodeHandler(req as NodeIncomingMessageLike, res).catch((error: unknown) => {
-      if (!res.headersSent) {
-        res.writeHead(500, { 'content-type': 'application/json' })
+      if (res.headersSent) {
+        res.end()
+        return
       }
-      res.end(JSON.stringify({ error: error instanceof Error ? error.message : String(error) }))
+      res.writeHead(500, { 'content-type': 'application/json' })
+      res.end(JSON.stringify({ error: sanitizePublicError(error instanceof Error ? error.message : String(error)) }))
     })
   })
   server.on('connection', (socket) => {

@@ -132,6 +132,8 @@ export type RunnerOutcome =
       readonly kind: 'completed'
       readonly finalText: string
       readonly report: JobReportArtifact
+      readonly autoReruns?: number
+      readonly hitlLogDelta?: JobRecord['hitlLog']
     }
   | {
       readonly kind: 'suspended'

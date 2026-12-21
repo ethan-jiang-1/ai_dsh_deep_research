@@ -78,7 +78,7 @@ export function renderStdioOverlayYaml(command = 'dsh-deep-research-mcp'): strin
     '          - --stdio',
     '        expandTemplates: true',
     '        env:',
-    '          DEEPSEEK_API_KEY: "${DEEPSEEK_API_KEY}"',
+    '          DEEPSEEK_API_KEY: "${credential:DEEPSEEK_API_KEY}"',
     '        maxInstructionBytes: 1',
     '',
   ].join('\n')
@@ -97,7 +97,7 @@ export function renderHttpOverlayYaml(url = 'https://deep-research.internal.exam
     `        url: ${JSON.stringify(url)}`,
     '        expandTemplates: true',
     '        headers:',
-    '          Authorization: "Bearer ${DSH_MCP_AUTH_TOKEN}"',
+    '          Authorization: "Bearer ${credential:DSH_MCP_AUTH_TOKEN}"',
     '        maxInstructionBytes: 1',
     '',
   ].join('\n')

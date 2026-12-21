@@ -24,6 +24,7 @@ export { FakeResearchRunner } from './fake-runner.ts'
 export { inspectWorkspaceReadiness, resolveHitlQuestion } from './hitl-resolver.ts'
 export { startHttpMcpServer, verifyBearerToken } from './http-server.ts'
 export { buildScrubbedChildEnv, isProcessAlive, SdkJsonRpcClient } from './sdk-client.ts'
+export { StdioMcpClient } from './stdio-client.ts'
 export { harvestWorkspaceReport, SdkResearchRunner } from './sdk-runner.ts'
 export { ResearchService, ResearchServiceError } from './service.ts'
 export {
@@ -100,7 +101,7 @@ function buildRunner(flags: Record<string, string | boolean>): ResearchRunner {
     ...(baseUrl !== undefined ? { baseUrl } : {}),
     ...(apiKey !== undefined ? { apiKey } : {}),
     model,
-    configureDeepResearchWeb: flags['configure-web'] === true,
+    configureDeepResearchWeb: flags['no-configure-web'] !== true,
   })
 }
 
@@ -127,6 +128,7 @@ async function runCli(argv: readonly string[]): Promise<void> {
       '  --allowed-origins <csv>       Comma-separated Origin allowlist for HTTP mode',
       '  --probe-mock                  (doctor) Run in-memory state machine & profile bootstrap probe',
       '  --fake-runner                 (serve) Use deterministic in-memory FakeResearchRunner for sandbox/testing',
+      '  --no-configure-web            (serve) Skip explicit searchProvider/fetchProvider in SDK overlay',
       '',
     ].join('\n'))
     return

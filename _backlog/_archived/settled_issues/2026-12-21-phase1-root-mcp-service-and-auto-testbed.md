@@ -1,22 +1,22 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-21
 ---
 
 # 推敲：Phase 1 — 根目录 `mcp/` 独立服务包（`dsh-deep-research-mcp`）、`HitlResolver` 与 T0–T4 零人工测试台
 
-> 立卡：2026-12-21 ｜ 状态：待落地 ｜ 类型：Feature ｜ 结论倾向：现在做 ｜ 可关闭：否
-> 去向：implemented — `notes/implemented/architecture/2026-12-21-root-mcp-service-and-auto-testbed.md`（计划路径，交付与 Note 同变更关闭；业务验收 owner：用户）
+> 立卡：2026-12-21 ｜ 状态：已结 ｜ 类型：Feature ｜ 结论倾向：现在做 ｜ 可关闭：是
+> 去向：implemented — [Phase 1 交付总账 Note](../../../notes/implemented/architecture/2026-12-21-root-mcp-service-and-auto-testbed.md)（交付与 Note 同变更关闭；业务验收 owner：用户）
 
-**问题与期望结果：** 在 [Phase 0 卡](../_archived/settled_issues/2026-12-21-phase0-core-shell-decoupling-and-sdk-pilot.md) 交付绿灯后，以**根目录新增顶层目录 `mcp/`** 的高可见形态交付独立 MCP 服务包 `dsh-deep-research-mcp`（支持 stdio 按需拉起与 Streamable HTTP 常驻复用），让另一个人或另一个 DSH 插件（首推 `/Users/bowhead/ai_dsh_deals/`「生意管家」）3 步开箱接入 Deep Research 能力，且本仓自带 **T0–T4 零人工全自动化测试与消费者模拟环境**，从第一天就不依赖人工测试。
-**当前情况：** 已完成 12 轮源码级红蓝对抗、两路独立中立审校、4 工具最小契约、T0–T4 零人工测试架构与 14 条负控矩阵，并经用户 2026-12-21 确认按 `checks/root-layout.json` 正式准入流程在根目录开辟 `mcp/`；详见 [cross-plugin-service-architecture](../research/cross-plugin-service-architecture/README.md)。
-**未决问题：** 依赖 Phase 0 壳核分离与 Pilot 绿灯；等待用户下达实施授权（`待落地` 不是实施授权）。
-**下一步：** Phase 0 交付后，经用户授权执行根目录 `mcp/` 正式登记与本卡全量落地。
+**问题与期望结果：** 在 [Phase 0 卡](2026-12-21-phase0-core-shell-decoupling-and-sdk-pilot.md) 交付绿灯后，以**根目录新增顶层目录 `mcp/`** 的高可见形态交付独立 MCP 服务包 `dsh-deep-research-mcp`（支持 stdio 按需拉起与 Streamable HTTP 常驻复用），让另一个人或另一个 DSH 插件（首推 `/Users/bowhead/ai_dsh_deals/`「生意管家」）3 步开箱接入 Deep Research 能力，且本仓自带 **T0–T4 零人工全自动化测试与消费者模拟环境**，从第一天就不依赖人工测试。
+**当前情况：** 已完成 12 轮源码级红蓝对抗、两路独立中立审校、4 工具最小契约、T0–T4 零人工测试架构与 14 条负控矩阵，并已完成 M3–M6 全量落地、N1–N14 负控实证、3× 抗抖动与 T4 真模型端到端交付验证；详见 [cross-plugin-service-architecture](../../research/cross-plugin-service-architecture/README.md)。
+**未决问题：** 无；本卡全部验收标准已闭环。
+**下一步：** 已归档；后续 Phase 2/3 演进按需另立新卡。
 
 ## 已知与未决
 
 - **历史 ADR 与既有门禁约束核对（经红队源码实证）：**
-  - **根目录准入**：[docs/contracts/git-boundary.md](../../docs/contracts/git-boundary.md) §根目录准入 与 [`checks/root-layout.json`](../../checks/root-layout.json)（`mcp/` + 登记簿 + 反引号点名 `` `mcp/` `` 的 `notes/implemented/` Note 必须同一次 `git add`）；`.gitignore` 同步忽略 `mcp/lib/`。
+  - **根目录准入**：[docs/contracts/git-boundary.md](../../../docs/contracts/git-boundary.md) §根目录准入 与 [`checks/root-layout.json`](../../../checks/root-layout.json)（`mcp/` + 登记簿 + 反引号点名 `` `mcp/` `` 的 `notes/implemented/` Note 必须同一次 `git add`）；`.gitignore` 同步忽略 `mcp/lib/`。
   - **脚本与 `layering.test.ts` 对接**：根 `package.json` 的 `test` 被 `tests/checks/test-infra/layering.test.ts:136` 钉死为 `vitest run --project spec --project checks --project vendor`，且 `typecheck`/`lint`/`build` 均显式列举目录 → 本卡同步更新根 `package.json`（新增 `test:mcp` 并接入 CI，或同 diff 更新 `layering.test.ts` 将 `--project mcp` 并入 `pnpm test`；同时把 `mcp/` 接进 `build`/`typecheck`/`lint`）防止空转跳过！
   - **`smoke-cost-budget` 槽位实数**：当前 `checks/smoke/registry.json` 中 `ci`（3/3）与 `nightly`（13/13）已满额、`slow` 为 10/11 → `checks/smoke/mcp-contract.entry.ts` 登记为 **`tier: "dev-only", cost: "slow"`**（11/11 合规），并通过**路径触发工作流 `.github/workflows/mcp.yml`**（按 `docs/testing.md §2.3` 不占 required/nightly 预算）进入 CI，同时吸收并退役 Phase 0 临时 Pilot 探针。
   - **依赖闭包与 MCP v2**：对齐 `vendor/dsh` lockfile 使用 **`@modelcontextprotocol/server@2.2.0` + `@modelcontextprotocol/node@2.0.0`**；SDK 客户端在 `mcp/src/sdk-client.ts` 实现 ~200 行零 `@deepseek-ai/dsh` 强依赖 stdio JSON-RPC 客户端（直接复用本机 `dsh` 并校验 `engines.dsh`），T3 干净室用 `pnpm pack` 打包、`doctor` 支持 `--pack-source <tgz|dir|spec>`。
@@ -45,7 +45,7 @@ opened: 2026-12-21
 - **读取方**：`research_status`、`research_report`、重启恢复路径与 T0–T4 自动化测试。
 - **坏输入**：`job.json` 损坏/缺字段/版本不匹配 → fail-loud；非法 `clientRequestId` / 超长字段 / 未知 `runId` / 过期 `questionId` / 非挂起态发 `reply_question` → 显式拒绝；无 Token / 坏 `Origin` → 401 / 403。
 - **旧形态**：全新能力面，无迁移债务。
-- **反证**：负控 N3–N14（见 [零人工自动化测试篇 §4](../research/cross-plugin-service-architecture/2026-12-21-zero-human-automated-testing-plan.md)；N1–N2 已随 Phase 0 交付），全部先红后绿留证。
+- **反证**：负控 N3–N14（见 [零人工自动化测试篇 §4](../../research/cross-plugin-service-architecture/2026-12-21-zero-human-automated-testing-plan.md)；N1–N2 已随 Phase 0 交付），全部先红后绿留证。
 
 ## 验收标准
 

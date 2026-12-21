@@ -6,6 +6,7 @@
 
 | 卡 | 结论与去向 | 日期 |
 |---|---|---|
+| [2026-12-21-phase1-root-mcp-service-and-auto-testbed](2026-12-21-phase1-root-mcp-service-and-auto-testbed.md) | Phase 1 根目录 `mcp/` 独立服务包（`dsh-deep-research-mcp`）、三级 `HitlResolver`、消费者沙箱、T0–T4 零人工自动化测试与 N1–N14 负控留证：[Note](../../../notes/implemented/architecture/2026-12-21-root-mcp-service-and-auto-testbed.md) | 2026-12-21 |
 | [2026-12-21-phase0-core-shell-decoupling-and-sdk-pilot](2026-12-21-phase0-core-shell-decoupling-and-sdk-pilot.md) | Phase 0 壳核分离（白名单隔离 + 无头 `core.patch.yml` + `./hitl` 四态分类）与 keyless `deep-research-sdk` C1–C5 Pilot（含 N1/N2/N5/N8/N12 负控）：[Note](../../../notes/implemented/architecture/2026-12-21-core-shell-decoupling-and-sdk-pilot.md) | 2026-12-21 |
 | [2026-12-20-prevention-assets-from-classics-batch](2026-12-20-prevention-assets-from-classics-batch.md) | classics 批复盘 C1–C5 预防资产（judge 负控 / ParseGap / 装配 wiring / 终态矩阵 / vendor parity）与 C7 承接： [Note](../../../notes/implemented/testing/2026-12-20-classics-prevention-assets.md) | 2026-12-20 |
 | [2026-12-18-dsh-030rc4-vendor-pin-migration](2026-12-18-dsh-030rc4-vendor-pin-migration.md) | vendor/dsh 升 0.3.0-rc.4：CUA 默认开启 opt-out、pin/版本范围/tsconfig 适配、快照真模型重录：[Note](../../../notes/implemented/process/2026-12-18-vendor-pin-bump-030rc4.md) | 2026-12-19 |

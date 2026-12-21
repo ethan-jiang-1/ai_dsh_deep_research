@@ -220,12 +220,12 @@ function isForeignResearchIdentity(
   id: { readonly preset?: string | null; readonly rootPreset?: string | null; readonly isSubagent: boolean },
   managedPresets: ReadonlySet<string>,
 ): boolean {
-  if (!isForeignPreset(id.preset, managedPresets)) return false
-  // 顶层受管研究根（如 lead）派出的未来新角色队友（preset 暂未在盘上）仍归深研守卫管控，仅对外部根及其子代理短路。
-  if (id.isSubagent && id.rootPreset !== undefined && !isForeignPreset(id.rootPreset, managedPresets)) {
-    return false
+  // 若是显式标注了根会话预设的子代理，优先以根会话归属裁决：
+  // 外部根（如 deals）派出的无预设/外部子代理整体短路，研究根（如 lead）派出的未来新角色队友仍受守卫管控。
+  if (id.isSubagent && typeof id.rootPreset === 'string' && id.rootPreset.trim() !== '') {
+    return !managedPresets.has(id.rootPreset.trim())
   }
-  return true
+  return isForeignPreset(id.preset, managedPresets)
 }
 
 function callerIsCritic(ctx: Context, exec: Readonly<ToolExecution>): boolean {

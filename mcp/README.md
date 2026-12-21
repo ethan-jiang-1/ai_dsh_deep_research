@@ -17,7 +17,7 @@ dsh-deep-research-mcp doctor
 参考 [sandbox/examples/deals-butler.overlay.yml](./sandbox/examples/deals-butler.overlay.yml)：
 
 - 使用 `transport: stdio`（按需拉起，无需 TLS 证书，退出时随 stdin EOF 自动回收全部研究子进程）；
-- 开启 `expandTemplates: true`，凭据仅以 `${DEEPSEEK_API_KEY}` 引用，零明文密钥；
+- 开启 `expandTemplates: true`，凭据仅以 `${credential:DEEPSEEK_API_KEY}` 引用，零明文密钥；
 - `serverInfo.instructions` 严格 0 字节，工具名全部采用只读安全动词（`research_inquire` / `research_status` / `research_answer` / `research_report`），原生通过只读防火墙策略。
 
 ### 3. 调用 4 个异步任务工具
