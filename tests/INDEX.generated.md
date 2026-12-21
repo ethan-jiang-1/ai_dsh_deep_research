@@ -79,6 +79,7 @@
 | harness | `checks/lib/harness/role-picker` | `tests/checks/harness/role-picker.test.ts` |
 | harness | `checks/lib/harness/run-accept-fixture` | `tests/run/harness/run-accept-fixture.spec.ts` |
 | harness | `checks/lib/harness/run-lock` | `tests/run/harness/run-lock.spec.ts` |
+| harness | `checks/lib/harness/scripted-messages-mock` | — |
 | harness | `checks/lib/harness/session-lock-probe` | — |
 | harness | `checks/lib/harness/smoke-checks` | — |
 | harness | `checks/lib/harness/snapshot-mode` | `tests/checks/harness/snapshot-readonly.test.ts` |

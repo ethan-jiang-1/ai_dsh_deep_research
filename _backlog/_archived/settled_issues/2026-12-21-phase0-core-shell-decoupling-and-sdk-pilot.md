@@ -1,22 +1,22 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-21
 ---
 
 # 推敲：Phase 0 — 壳核分离（白名单作用域收口）与 `sdk-preset` 拆弹 HITL2 自动化 Pilot
 
-> 立卡：2026-12-21 ｜ 状态：待落地 ｜ 类型：Feature ｜ 结论倾向：现在做 ｜ 可关闭：否
-> 去向：implemented — `notes/implemented/architecture/2026-12-21-core-shell-decoupling-and-sdk-pilot.md`（计划路径，交付与 Note 同变更关闭；业务验收 owner：用户）
+> 立卡：2026-12-21 ｜ 状态：已结 ｜ 类型：Feature ｜ 结论倾向：现在做 ｜ 可关闭：是
+> 去向：implemented — [Note](../../../notes/implemented/architecture/2026-12-21-core-shell-decoupling-and-sdk-pilot.md)（交付与 Note 同变更关闭；业务验收 owner：用户）
 
 **问题与期望结果：** 要让 `dsh-deep-research-pack` 在不破坏人类独立 Web 体验的前提下，能被 `dsh --profile deep-research-sdk`（基于 `sdk-preset`）干净无警告地拉起并被 Phase 1 的 `mcp/` 服务驱动，必须先消除本包 5 处「假设独占整个 profile」的耦合，并用**零人工、无 API Key 的自动化 Pilot**（真 `deep-research-sdk` + `ScriptedMessagesSseServer`）实证 `lead` 挂载、Agent Teams 开启、HITL1/`timeout: -1` HITL2 拆弹、`validatePresentGuard` 校验与 `disposed → resumeSession` 断点续跑全链路成立。
-**当前情况：** 已完成 DSH 0.3.0-rc.4 源码审计、12 轮红蓝对抗、两路独立中立审校与 T0–T4 零人工自动化测试设计，见研究题 [cross-plugin-service-architecture](../research/cross-plugin-service-architecture/README.md)。
-**未决问题：** 无架构未决项；等待用户对本卡下达实施授权（`待落地` 不是实施授权）。
-**下一步：** 用户确认授权后，按本卡方案与验收标准执行 Phase 0 改造并跑通 Pilot 自动化验证，作为 [Phase 1 卡](2026-12-21-phase1-root-mcp-service-and-auto-testbed.md) 的前置绿灯。
+**当前情况：** 已完成 DSH 0.3.0-rc.4 源码审计、12 轮红蓝对抗、两路独立中立审校与 T0–T4 零人工自动化测试设计，见研究题 [cross-plugin-service-architecture](../../research/cross-plugin-service-architecture/README.md)。
+**未决问题：** 无；已按 M1 + M2 全量落地并闭环验证。
+**下一步：** 已归档，作为 [Phase 1 卡](../../issues/2026-12-21-phase1-root-mcp-service-and-auto-testbed.md) 的前置绿灯。
 
 ## 已知与未决
 
 - **历史 ADR 与否决边界核对：**
-  - 受影响合同页：[docs/architecture.md](../../docs/architecture.md)、[docs/contracts/presets.md](../../docs/contracts/presets.md)、[docs/contracts/run-forms.md](../../docs/contracts/run-forms.md)、[docs/contracts/approval-ux.md](../../docs/contracts/approval-ux.md)、[docs/testing.md](../../docs/testing.md)。
+  - 受影响合同页：[docs/architecture.md](../../../docs/architecture.md)、[docs/contracts/presets.md](../../../docs/contracts/presets.md)、[docs/contracts/run-forms.md](../../../docs/contracts/run-forms.md)、[docs/contracts/approval-ux.md](../../../docs/contracts/approval-ux.md)、[docs/testing.md](../../../docs/testing.md)。
   - `notes/rejected/` 核对：无与壳核分离或 `sdk-preset` 冲突的否决项。
   - 既有门禁耦合核对（经红队源码实证）：
     - `checks/lib/repo/shipped-surface.ts:273-283`（`ALLOWED_TOP_LEVEL`）需登记 `core.patch.yml`；
@@ -25,7 +25,7 @@ opened: 2026-12-21
     - `checks/verify/gates/b-pack.ts:288-303`（`role-list-sync`）禁止在 `tests/` 手写 ≥3 个角色名字面量数组 → 测试用例复用 `checks/lib/shared/roles.ts` 读盘枚举；
     - 新增 `probes/behavior/` 探针须写齐 6 个头注字段并跑 `node probes/_index.ts --write` 刷新 `probes/INDEX.generated.md`（该 Pilot 探针在 Phase 1 落地 `checks/smoke/mcp-contract.entry.ts --suite=sdk-wire` 后吸收退役）。
 - **不在本卡范围（Out of Scope）：**
-  - 不新增根目录 `mcp/` 与 `dsh-deep-research-mcp` 服务包（归 [Phase 1 卡](2026-12-21-phase1-root-mcp-service-and-auto-testbed.md)）；
+  - 不新增根目录 `mcp/` 与 `dsh-deep-research-mcp` 服务包（归 [Phase 1 卡](../../issues/2026-12-21-phase1-root-mcp-service-and-auto-testbed.md)）；
   - 不新增剥离 `dsh.client` 的独立 `./host` 子路径（同进程 Web 共住属 Phase 2；无头 `sdk-preset` 下 `dsh.client` 根本不会加载）；
   - 不改 `vendor/dsh/` 任何文件；不改人类独立 Web 产品的 `cordis.patch.yml` 与 Orca UI 行为。
 

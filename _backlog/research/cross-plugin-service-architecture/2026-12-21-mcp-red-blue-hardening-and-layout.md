@@ -100,4 +100,4 @@ mcp/                              ← 新增 tracked 顶层目录（登记 check
    - **多端共享常驻（Streamable HTTP）**：`dsh-deep-research-mcp serve --transport http --port 3456`，输出 `127.0.0.1` 地址与 `0600` Bearer Token。
 3. **3 秒无 Key 验通**：`dsh-deep-research-mcp doctor --probe-mock` 走内置 Fake Runner 完成一次 MCP 握手 + HITL 拆弹 + 报告读取，全绿后再跑真调研。
 
-> 注：本调研已定案并拆立正式实施卡 [Phase 0](../../issues/2026-12-21-phase0-core-shell-decoupling-and-sdk-pilot.md) 与 [Phase 1](../../issues/2026-12-21-phase1-root-mcp-service-and-auto-testbed.md)。
+> 注：本调研已定案并拆立正式实施卡 [Phase 0](../../_archived/settled_issues/2026-12-21-phase0-core-shell-decoupling-and-sdk-pilot.md) 与 [Phase 1](../../issues/2026-12-21-phase1-root-mcp-service-and-auto-testbed.md)。

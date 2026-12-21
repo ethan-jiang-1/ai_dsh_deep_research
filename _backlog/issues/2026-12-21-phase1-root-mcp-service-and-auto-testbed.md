@@ -8,7 +8,7 @@ opened: 2026-12-21
 > 立卡：2026-12-21 ｜ 状态：待落地 ｜ 类型：Feature ｜ 结论倾向：现在做 ｜ 可关闭：否
 > 去向：implemented — `notes/implemented/architecture/2026-12-21-root-mcp-service-and-auto-testbed.md`（计划路径，交付与 Note 同变更关闭；业务验收 owner：用户）
 
-**问题与期望结果：** 在 [Phase 0 卡](2026-12-21-phase0-core-shell-decoupling-and-sdk-pilot.md) 交付绿灯后，以**根目录新增顶层目录 `mcp/`** 的高可见形态交付独立 MCP 服务包 `dsh-deep-research-mcp`（支持 stdio 按需拉起与 Streamable HTTP 常驻复用），让另一个人或另一个 DSH 插件（首推 `/Users/bowhead/ai_dsh_deals/`「生意管家」）3 步开箱接入 Deep Research 能力，且本仓自带 **T0–T4 零人工全自动化测试与消费者模拟环境**，从第一天就不依赖人工测试。
+**问题与期望结果：** 在 [Phase 0 卡](../_archived/settled_issues/2026-12-21-phase0-core-shell-decoupling-and-sdk-pilot.md) 交付绿灯后，以**根目录新增顶层目录 `mcp/`** 的高可见形态交付独立 MCP 服务包 `dsh-deep-research-mcp`（支持 stdio 按需拉起与 Streamable HTTP 常驻复用），让另一个人或另一个 DSH 插件（首推 `/Users/bowhead/ai_dsh_deals/`「生意管家」）3 步开箱接入 Deep Research 能力，且本仓自带 **T0–T4 零人工全自动化测试与消费者模拟环境**，从第一天就不依赖人工测试。
 **当前情况：** 已完成 12 轮源码级红蓝对抗、两路独立中立审校、4 工具最小契约、T0–T4 零人工测试架构与 14 条负控矩阵，并经用户 2026-12-21 确认按 `checks/root-layout.json` 正式准入流程在根目录开辟 `mcp/`；详见 [cross-plugin-service-architecture](../research/cross-plugin-service-architecture/README.md)。
 **未决问题：** 依赖 Phase 0 壳核分离与 Pilot 绿灯；等待用户下达实施授权（`待落地` 不是实施授权）。
 **下一步：** Phase 0 交付后，经用户授权执行根目录 `mcp/` 正式登记与本卡全量落地。

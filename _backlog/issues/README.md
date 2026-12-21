@@ -4,12 +4,13 @@
 
 ## 活跃清单
 
-- [2026-12-21-phase0-core-shell-decoupling-and-sdk-pilot.md](2026-12-21-phase0-core-shell-decoupling-and-sdk-pilot.md) — Phase 0：壳核分离（白名单作用域收口 + 无头 `core.patch.yml`）与 `sdk-preset` 拆弹 HITL2 自动化 Pilot（`待落地`，等待实施授权）
-- [2026-12-21-phase1-root-mcp-service-and-auto-testbed.md](2026-12-21-phase1-root-mcp-service-and-auto-testbed.md) — Phase 1：根目录 `mcp/` 独立服务包（`dsh-deep-research-mcp`）、三级 `HitlResolver` 与 T0–T4 零人工测试台（`待落地`，依赖 Phase 0，等待实施授权）
+- [2026-12-21-phase1-root-mcp-service-and-auto-testbed.md](2026-12-21-phase1-root-mcp-service-and-auto-testbed.md) — Phase 1：根目录 `mcp/` 独立服务包（`dsh-deep-research-mcp`）、三级 `HitlResolver` 与 T0–T4 零人工测试台（`待落地`，Phase 0 已结，进入落地）
 
 已结卡见 [_archived/settled_issues](../_archived/settled_issues/README.md)。
 
 ## 最近归档
+
+- 2026-12-21：[Phase 0：壳核分离与 `sdk-preset` 拆弹 HITL2 自动化 Pilot](../_archived/settled_issues/2026-12-21-phase0-core-shell-decoupling-and-sdk-pilot.md)（Feature — 白名单隔离、无头 `core.patch.yml`、`./hitl` 分类器与 keyless `deep-research-sdk` C1–C5 Pilot；去向 implemented — [Note](../../notes/implemented/architecture/2026-12-21-core-shell-decoupling-and-sdk-pilot.md)）
 
 - 2026-12-20：[classics 批预防资产](../_archived/settled_issues/2026-12-20-prevention-assets-from-classics-batch.md)（Task — judge 负控语料、ParseGap 差分、装配 wiring、终态矩阵、vendor seam parity 与 retro 承接；去向 implemented — [Note](../../notes/implemented/testing/2026-12-20-classics-prevention-assets.md)）
 - 2026-12-19：[vendor/dsh 升 0.3.0-rc.4 — deep-research-pack 迁移适配](../_archived/settled_issues/2026-12-18-dsh-030rc4-vendor-pin-migration.md)（Task — CUA 默认开启 opt-out、pin/范围/tsconfig 适配与全档证据；去向 implemented — [Note](../../notes/implemented/process/2026-12-18-vendor-pin-bump-030rc4.md)）

@@ -42,6 +42,7 @@ const SMOKE_ONLY: Record<string, string> = {
   'harness/exploratory-session': '真浏览器探索会话壳：启动 DSH web 子进程与真 Chromium，keyless 回归禁；overlay 组装与 finally 清理生命周期由 harness/exploratory-overlay 直测',
   'repo/git-env': 'verify 子进程 git 环境两态纯判据：真实错误只在子进程 git + 隔离索引边界可见（keyless 回归禁 spawn）；行为证据 = checks/smoke/gates.e2e.ts 的真 CLI 两场景（runGitEnvChecks）',
   'harness/replay-network-offline': '回放离线闸 preload：静态 import 会武装真实进程，故不直引；node:vm 加载并注入假 dns/net 的行为测试见 tests/run/harness/replay-network-offline.spec.ts（四种 DNS 形态直测），子进程集成 = snapshot-replay.entry',
+  'harness/scripted-messages-mock': '本地脚本化 Anthropic Messages SSE HTTP 服务端（监听 127.0.0.1:0）：keyless 回归禁网络监听（layering 五件套）；行为证据 = sdk-preset-hitl-pilot-probe 与 MCP sdk-wire 契约冒烟的真 DSH 进程端到端跑通',
 }
 
 /** lib 模块全集只在 test-index 的 libModulesOf 一处定义（收 .mjs + .cjs）；本测试复用它，
