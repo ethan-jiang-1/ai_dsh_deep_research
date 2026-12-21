@@ -1,6 +1,6 @@
 {
   "name": "dsh-deep-research-mcp",
-  "version": "0.4.21",
+  "version": "0.4.22",
   "private": true,
   "description": "Standalone MCP service exposing dsh-deep-research-pack (stdio & Streamable HTTP) backed by DSH sdk-preset with structural HITL interception.",
   "type": "module",

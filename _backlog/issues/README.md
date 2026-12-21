@@ -4,12 +4,13 @@
 
 ## 活跃清单
 
-- [2026-12-22-mcp-v2-enterprise-interface-and-domain-exposure.md](2026-12-22-mcp-v2-enterprise-interface-and-domain-exposure.md) — MCP V2：企业级接口暴露（5 安全工具 + 只读 MCP Resources 镜像 + 有界长轮询 + 分层分页与证据下钻）、`dsh-deep-research-pack/domain` 零影子复用与 8 大协议/安全缺陷根治（`待落地`）
+（暂无活跃问题卡）
 
 已结卡见 [_archived/settled_issues](../_archived/settled_issues/README.md)。
 
 ## 最近归档
 
+- 2026-12-22：[MCP V2：企业级接口暴露、深研领域能力零影子透出与协议/安全缺陷根治](../_archived/settled_issues/2026-12-22-mcp-v2-enterprise-interface-and-domain-exposure.md)（Feature — `dsh-deep-research-pack/domain` 零影子导出、5 安全工具 + 8 只读 MCP Resources 镜像、有界长轮询与分层分页、D1–D8 根治、N15–N26 负控与 T0–T4 实证；去向 implemented — [Note](../../notes/implemented/architecture/2026-12-22-mcp-v2-enterprise-interface-and-domain-exposure.md)）
 - 2026-12-21：[Phase 1：根目录 `mcp/` 独立服务包与零人工测试台](../_archived/settled_issues/2026-12-21-phase1-root-mcp-service-and-auto-testbed.md)（Feature — `dsh-deep-research-mcp`、三级 `HitlResolver`、消费者沙箱、T0–T4 零人工测试与 N1–N14 负控；去向 implemented — [Note](../../notes/implemented/architecture/2026-12-21-root-mcp-service-and-auto-testbed.md)）
 - 2026-12-21：[Phase 0：壳核分离与 `sdk-preset` 拆弹 HITL2 自动化 Pilot](../_archived/settled_issues/2026-12-21-phase0-core-shell-decoupling-and-sdk-pilot.md)（Feature — 白名单隔离、无头 `core.patch.yml`、`./hitl` 分类器与 keyless `deep-research-sdk` C1–C5 Pilot；去向 implemented — [Note](../../notes/implemented/architecture/2026-12-21-core-shell-decoupling-and-sdk-pilot.md)）
 

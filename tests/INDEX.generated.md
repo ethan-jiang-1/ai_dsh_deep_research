@@ -376,16 +376,18 @@
 
 | 模块 | 测试 |
 |---|---|
+| `artifacts` | `mcp/tests/unit/service-idempotency.spec.ts` |
 | `bootstrap` | `mcp/tests/unit/deals-guard-compat.spec.ts` |
 | `cli-entry` | `mcp/tests/unit/cli-entry.spec.ts` |
 | `doctor` | `mcp/tests/unit/deals-guard-compat.spec.ts` |
-| `fake-runner` | `mcp/tests/unit/service-idempotency.spec.ts` |
+| `fake-runner` | `mcp/tests/unit/deals-guard-compat.spec.ts`<br>`mcp/tests/unit/service-idempotency.spec.ts` |
 | `hitl-resolver` | `mcp/tests/unit/hitl-resolver.spec.ts` |
 | `http-server` | `mcp/tests/unit/deals-guard-compat.spec.ts` |
 | `index` | — |
+| `schemas` | — |
 | `sdk-client` | `mcp/tests/unit/deals-guard-compat.spec.ts` |
 | `sdk-runner` | — |
-| `service` | `mcp/tests/unit/service-idempotency.spec.ts` |
+| `service` | `mcp/tests/unit/deals-guard-compat.spec.ts`<br>`mcp/tests/unit/service-idempotency.spec.ts` |
 | `stdio-client` | — |
 | `tools` | `mcp/tests/unit/deals-guard-compat.spec.ts` |
 | `types` | `mcp/tests/unit/hitl-resolver.spec.ts` |

@@ -1,15 +1,24 @@
 /**
- * sdk-runner.ts — 基于真实 DSH `deep-research-sdk` 子进程的生产级 `ResearchRunner`。
+ * sdk-runner.ts — 基于真实 DSH `deep-research-sdk` 子进程的生产级 `ResearchRunner`（V2）。
  *
- * 核心保障：
- *   1. `initialize` 前注册 `approval/request`（永远返回 `{ outcome: 'rejected' }`）与 `user-question/ask`（交 `HitlResolver`）；
- *   2. L2 `suspend` 绝不回 `{ cancelled: true }`，而是立刻关闭当前 worker（`disposed` + OS PID `ESRCH`），零额外 LLM step（N5）；
- *   3. `finalize_partial` 绝不放行 `present`，采集盘上最新草稿与 `review/readiness.json` 标注 `partial_unverified` 后关闭 worker（N4）；
- *   4. `disposeAll()` 与 `signal.abort` 并行收割全部在飞子进程，确保 EOF/中止零孤儿进程（N7/N13）。
+ * 核心保障（D6/D7/N4/N5/N7/N13/N22/N23）：
+ *   1. 首次运行前经 `dsh-deep-research-pack/domain` 的 `serializeResearchDefaults` 将 `depth`/`audience` 写入隔离工作区 `research-defaults.json`；
+ *   2. 实时订阅 `session.event` 并经 `createRunTracker` 折叠 `writeSlug`、`deliveredPath` 与 `guardBlock`；
+ *   3. `initialize` 前注册 `approval/request`（永远返回 `{ outcome: 'rejected' }`）与 `user-question/ask`（零影子 `HitlResolver`）；
+ *   4. L2 `suspend` 绝不回 `{ cancelled: true }`，直接关闭 worker（`disposed` + `ESRCH`）；
+ *   5. `session/wait` 返回后严格核验真实交付证据（`deliveredPath !== null` 或有效 `final` 工件且无阻断守卫、非 FAIL），绝不盲标 `delivered`（N23）；
+ *   6. `partial_unverified` 若缺 `final.md` 自动回退采集 `findings.md` / `review.md`；跨 `suspend→resume` 计总墙钟预算并显式报 `JOB_TIMEOUT`。
  */
 import { randomUUID } from 'node:crypto'
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import {
+  createRunTracker,
+  normalizeEffortBand,
+  RESEARCH_DEFAULTS_FILE,
+  serializeResearchDefaults,
+} from 'dsh-deep-research-pack/domain'
+import { inspectBundleState, readBundleFileSafe } from './artifacts.ts'
 import { ensureSdkProfile, type BootstrappedSdkProfile } from './bootstrap.ts'
 import { inspectWorkspaceReadiness, resolveHitlQuestion } from './hitl-resolver.ts'
 import { SdkJsonRpcClient } from './sdk-client.ts'
@@ -22,6 +31,8 @@ import type {
   RunnerOutcome,
   RunnerTaskContext,
 } from './types.ts'
+
+const MAX_FALLBACK_CONTENT_CHARS = 16_000
 
 /** `SdkResearchRunner` 配置项。 */
 export interface SdkResearchRunnerOptions {
@@ -38,64 +49,69 @@ export interface SdkResearchRunnerOptions {
   readonly defaultMaxDurationMs?: number
 }
 
-/** 扫描工作区内最新 `drt_<slug>/` 产物，生成结构化报告对象（交付/半交付共用）。 */
+/** 扫描工作区内最新（或指定 `preferredSlug`）`drt_<slug>/` 产物，生成紧凑结构化报告元数据（交付/半交付共用，零影子解析）。 */
 export function harvestWorkspaceReport(
   workspaceDir: string,
   status: 'delivered' | 'partial_unverified',
   fallbackText: string,
   disclaimer?: string,
+  preferredSlug?: string | null,
 ): JobReportArtifact {
-  const readiness = inspectWorkspaceReadiness(workspaceDir)
-  let bundleDir: string | null = null
-  let finalPath: string | null = null
-  let readablePath: string | null = null
-  let content = fallbackText
+  const inspected = inspectBundleState(workspaceDir, {
+    preferredSlug: preferredSlug ?? null,
+    delivered: status === 'delivered',
+    fallbackText,
+  })
+  const bundleDir = inspected.bundleDir
+  const finalPath = bundleDir !== null && inspected.finalFiles.audit !== null
+    ? join(bundleDir, inspected.finalFiles.audit)
+    : null
+  const readablePath = bundleDir !== null && inspected.finalFiles.reader !== null
+    ? join(bundleDir, inspected.finalFiles.reader)
+    : null
 
-  if (existsSync(workspaceDir)) {
-    const slugs = readdirSync(workspaceDir).filter(name => name.startsWith('drt_')).sort()
-    const latest = slugs.at(-1)
-    if (latest !== undefined) {
-      bundleDir = join(workspaceDir, latest)
-      const finalDir = join(bundleDir, 'final')
-      if (existsSync(finalDir)) {
-        const files = readdirSync(finalDir).sort()
-        const readableVersions = files.filter(f => /^readable-v\d+\.md$/i.test(f))
-        const finalVersions = files.filter(f => /^v\d+\.md$/i.test(f))
-        const lastReadable = readableVersions.at(-1)
-        const lastFinal = finalVersions.at(-1)
-        if (lastReadable !== undefined) {
-          readablePath = join(finalDir, lastReadable)
-        } else if (existsSync(join(finalDir, 'readable.md'))) {
-          readablePath = join(finalDir, 'readable.md')
-        }
-        if (lastFinal !== undefined) {
-          finalPath = join(finalDir, lastFinal)
-        }
+  // 若盘上无任何报告/findings 文件，才在 report.content 里保留受限兜底文本（≤16KB），避免 job.json 膨胀
+  let hasDiskReport = false
+  if (bundleDir !== null) {
+    const checkRel = inspected.finalFiles.preferred
+      ?? inspected.finalFiles.audit
+      ?? (status === 'partial_unverified' ? 'findings.md' : null)
+    if (checkRel !== null) {
+      try {
+        hasDiskReport = readBundleFileSafe(bundleDir, checkRel).exists
+      } catch {
+        hasDiskReport = false
       }
-      if (finalPath === null && existsSync(join(bundleDir, 'final.md'))) {
-        finalPath = join(bundleDir, 'final.md')
-      }
-      const preferred = readablePath ?? finalPath
-      if (preferred !== null && existsSync(preferred)) {
-        content = readFileSync(preferred, 'utf8')
+    }
+    if (!hasDiskReport && status === 'partial_unverified') {
+      try {
+        hasDiskReport = readBundleFileSafe(bundleDir, 'review.md').exists
+      } catch {
+        hasDiskReport = false
       }
     }
   }
 
-  const summaryLine = content
-    .split('\n')
-    .map(line => line.trim())
-    .find(line => line.length > 0 && !line.startsWith('---')) ?? (status === 'delivered' ? 'Research completed.' : 'Partial unverified draft.')
+  const legacyReadiness: 'PASS' | 'FAIL' | 'UNKNOWN' = inspected.readinessDetails.verdict === 'pass'
+    ? 'PASS'
+    : (inspected.readinessDetails.verdict === 'fail' ? 'FAIL' : 'UNKNOWN')
+
+  const boundedFallback = !hasDiskReport && fallbackText.trim() !== ''
+    ? fallbackText.slice(0, MAX_FALLBACK_CONTENT_CHARS)
+    : undefined
 
   return {
     status,
+    bundleSlug: inspected.slug,
     bundleDir,
     finalPath,
     readablePath,
-    readinessPath: readiness.path,
-    readiness: readiness.status,
-    summary: summaryLine.slice(0, 240),
-    content,
+    readinessPath: inspected.readinessPath,
+    readiness: legacyReadiness,
+    readinessDetails: inspected.readinessDetails,
+    verified: status === 'delivered' && inspected.verified,
+    summary: inspected.executiveSummary,
+    ...(boundedFallback !== undefined ? { content: boundedFallback } : {}),
     ...(disclaimer !== undefined ? { disclaimer } : {}),
   }
 }
@@ -131,6 +147,21 @@ function normalizeQuestionItems(raw: unknown): QuestionItem[] {
   return items
 }
 
+function maybeWriteWorkspaceDefaults(job: JobRecord): void {
+  const defaultsPath = join(job.workspaceDir, RESEARCH_DEFAULTS_FILE)
+  if (existsSync(defaultsPath)) return
+  const effort = normalizeEffortBand(job.preferences.depth)
+  const audience = job.preferences.audience
+  const serialized = serializeResearchDefaults({
+    ...(effort !== undefined ? { effort } : {}),
+    ...(audience !== undefined ? { audience } : {}),
+    updatedAt: new Date().toISOString(),
+  })
+  if (serialized !== null) {
+    writeFileSync(defaultsPath, serialized, 'utf8')
+  }
+}
+
 /** 生产级 DSH SDK 研究执行引擎。 */
 export class SdkResearchRunner implements ResearchRunner {
   private readonly options: SdkResearchRunnerOptions
@@ -155,6 +186,22 @@ export class SdkResearchRunner implements ResearchRunner {
     if (ctx.signal.aborted) {
       return { kind: 'aborted', reason: 'aborted_before_start' }
     }
+    const maxDurationMs = ctx.remainingDurationMs
+      ?? ctx.job.preferences.maxDurationMs
+      ?? this.options.defaultMaxDurationMs
+      ?? 30 * 60 * 1000
+    if (maxDurationMs <= 0) {
+      return {
+        kind: 'failed',
+        code: 'JOB_TIMEOUT',
+        message: `Research job exceeded cumulative maxDurationMs budget (${ctx.job.preferences.maxDurationMs ?? this.options.defaultMaxDurationMs ?? 0}ms)`,
+      }
+    }
+
+    if (!ctx.resume) {
+      maybeWriteWorkspaceDefaults(ctx.job)
+    }
+
     const profile = this.getProfile()
     const client = new SdkJsonRpcClient({
       dshCommand: this.options.dshCommand,
@@ -171,6 +218,8 @@ export class SdkResearchRunner implements ResearchRunner {
     let autoReruns = ctx.job.autoReruns
     const hitlLogDelta: Array<JobRecord['hitlLog'][number]> = []
     let lastAssistantText = ''
+    let trackedSlug: string | null = ctx.job.bundleSlug ?? null
+    const tracker = createRunTracker({ createdAt: Date.now(), cwd: ctx.job.workspaceDir })
 
     type EarlyExit =
       | { readonly kind: 'suspended'; readonly pendingQuestion: PendingQuestion }
@@ -193,10 +242,54 @@ export class SdkResearchRunner implements ResearchRunner {
     }
     ctx.signal.addEventListener('abort', onAbort, { once: true })
 
-    // 捕获 assistant 最后一条文本用于兜底摘要
+    // 实时投影主 Lead 会话事件：严格过滤子代理 sessionId，防止 Scout/Analyst/Critic 事件污染 Lead 守卫与摘要（P0）
+    let lastNotifiedKey = ''
+    const HEALTH_EVENT_TYPES = new Set(['tool/result', 'turn/start', 'turn/end', 'user/message', 'deliverables/presented', 'llm/retry'])
+    let lastGuardBlock: 'circuit_open' | 'present_prereq' | null = null
+    let lastGuardMessage: string | null = null
     client.onNotification((notif) => {
       if (notif.method !== 'session.event') return
-      const event = notif.params.event as { type?: string; data?: { message?: { content?: unknown[] } } } | undefined
+      if (typeof notif.params.sessionId === 'string' && notif.params.sessionId !== ctx.job.sessionId) return
+      const rawEvent = notif.params.event
+      const eventType = typeof (rawEvent as { type?: unknown } | undefined)?.type === 'string'
+        ? (rawEvent as { type: string }).type
+        : ''
+      const prevView = tracker.view()
+      const nextView = tracker.push(rawEvent)
+      if (nextView.slug !== null) trackedSlug = nextView.slug
+
+      if (HEALTH_EVENT_TYPES.has(eventType)) {
+        const health = tracker.health()
+        lastGuardBlock = health.blockedByGuard
+        lastGuardMessage = health.guardMessage
+      }
+
+      const shouldRefreshDisk = eventType === 'tool/result'
+        || eventType === 'deliverables/presented'
+        || nextView.slug !== prevView.slug
+        || nextView.phase !== prevView.phase
+      if (shouldRefreshDisk) {
+        const inspected = inspectBundleState(ctx.job.workspaceDir, {
+          preferredSlug: trackedSlug,
+          livePhase: nextView.phase,
+          liveHitlKind: nextView.hitlKind,
+          delivered: nextView.deliveredPath !== null,
+          guardBlock: lastGuardBlock,
+          guardMessage: lastGuardMessage,
+        })
+        const progressKey = `${trackedSlug ?? inspected.slug ?? ''}|${inspected.progress.stage}|${inspected.evidenceCount}|${lastGuardBlock ?? ''}`
+        if (progressKey !== lastNotifiedKey) {
+          lastNotifiedKey = progressKey
+          ctx.onProgress?.({
+            slug: trackedSlug ?? inspected.slug,
+            stage: inspected.progress.stage,
+            guardBlock: lastGuardBlock,
+            guardMessage: lastGuardMessage,
+          })
+        }
+      }
+
+      const event = rawEvent as { type?: string; data?: { message?: { content?: unknown[] } } } | undefined
       if (event?.type !== 'assistant/message') return
       const blocks = event.data?.message?.content
       if (!Array.isArray(blocks)) return
@@ -206,14 +299,14 @@ export class SdkResearchRunner implements ResearchRunner {
       if (texts.length > 0) lastAssistantText = texts.join('\n')
     })
 
-    // 必须在 initialize 之前注册 approval/request（fail-closed）与 user-question/ask（三级 HitlResolver）
+    // 必须在 initialize 之前注册 approval/request（fail-closed）与 user-question/ask（三级零影子 HitlResolver）
     client.onRequest(async (method, params) => {
       if (method === 'approval/request') {
         return { outcome: 'rejected' }
       }
       if (method === 'user-question/ask') {
         const questions = normalizeQuestionItems(params.questions)
-        const readiness = inspectWorkspaceReadiness(ctx.job.workspaceDir)
+        const readiness = inspectWorkspaceReadiness(ctx.job.workspaceDir, trackedSlug)
         const decision = resolveHitlQuestion({
           questions,
           hitlMode: ctx.job.hitlMode,
@@ -245,17 +338,16 @@ export class SdkResearchRunner implements ResearchRunner {
           }
           hitlLogDelta.push(logEntry)
           ctx.onHitlEvent?.(logEntry)
-          const disclaimer = `Critic readiness remained FAIL after ${autoReruns} automatic rerun(s): ${decision.readiness.summary}. Delivered as partial_unverified without running present.`
+          const disclaimer = `Critic readiness did not pass (${decision.readiness.summary}; reason=${decision.reason}) after ${autoReruns} automatic rerun(s). Delivered as partial_unverified without running present.`
           triggerEarly({ kind: 'partial_unverified', disclaimer })
-          // N5/N4：不返回 { cancelled: true }，直接保持 pending 交由外层立即 close() 结束进程
           return new Promise(() => {})
         }
 
-        // L2 挂起：构造 PendingQuestion，触发外层直接 close()（disposed + ESRCH），绝不回 { cancelled: true }！
         const pendingQuestion: PendingQuestion = {
           questionId: typeof params.requestId === 'string' && params.requestId !== '' ? params.requestId : `q-${randomUUID()}`,
           cardKind: decision.cardKind,
           askedAt: new Date().toISOString(),
+          mustAskUser: decision.mustAskUser,
           questions,
           recommendedAnswers: decision.recommendedAnswers,
         }
@@ -274,7 +366,6 @@ export class SdkResearchRunner implements ResearchRunner {
       throw new Error(`Unsupported SDK server request: ${method}`)
     })
 
-    const maxDurationMs = ctx.job.preferences.maxDurationMs ?? this.options.defaultMaxDurationMs ?? 30 * 60 * 1000
     try {
       await client.request('initialize', {
         cwd: ctx.job.workspaceDir,
@@ -293,9 +384,6 @@ export class SdkResearchRunner implements ResearchRunner {
         contentBlocks: [{ type: 'text', text: ctx.promptText }],
       })
 
-      // 必须调 DSH 原生 `session/wait`（而非只等首条 session.status=idle）：
-      // Lead 派发 Agent Team 队友（scout/analyst/critic）后会短暂进入 idle 等队友回报，
-      // `session/wait` 会循环等待整棵子代理树（waitForTreeWork）与续轮完全静默。
       const waitPromise = client.request('session/wait', { sessionId: ctx.job.sessionId }, maxDurationMs)
 
       const raceResult = await Promise.race([
@@ -320,6 +408,7 @@ export class SdkResearchRunner implements ResearchRunner {
           'partial_unverified',
           lastAssistantText,
           raceResult.disclaimer,
+          trackedSlug,
         )
         return {
           kind: 'partial_unverified',
@@ -334,9 +423,101 @@ export class SdkResearchRunner implements ResearchRunner {
         return { kind: 'aborted', reason: raceResult.reason }
       }
 
-      // 正常达到 idle：关闭 worker 并采集终稿产物
+      // 正常达到 idle：关闭 worker 并严格按盘上证据 + 会话态势裁决是否真交付（N23：绝不盲标 delivered）
       await client.close()
-      const report = harvestWorkspaceReport(ctx.job.workspaceDir, 'delivered', lastAssistantText)
+      const finalView = tracker.view()
+      const finalHealth = tracker.health()
+      const inspected = inspectBundleState(ctx.job.workspaceDir, {
+        preferredSlug: trackedSlug ?? finalView.slug,
+        livePhase: finalView.phase,
+        delivered: finalView.deliveredPath !== null,
+        guardBlock: finalHealth.blockedByGuard,
+        guardMessage: finalHealth.guardMessage,
+        fallbackText: lastAssistantText,
+      })
+
+      const hasFinalArtifact = inspected.finalFiles.preferred !== null || inspected.finalFiles.audit !== null
+      const hasAnyDraft = hasFinalArtifact
+        || inspected.availableArtifacts.includes('findings')
+        || inspected.availableArtifacts.includes('review')
+      const blockedByGuard = finalHealth.blockedByGuard !== null
+      const reviewNotPassed = inspected.readinessDetails.verdict === 'fail'
+        || inspected.readinessDetails.verdict === 'conflict'
+        || inspected.readinessDetails.verdict === 'unconfirmed'
+      const unreviewedNonQuick = inspected.readinessDetails.verdict === 'absent'
+        && inspected.runType !== 'quick_factual'
+
+      if (blockedByGuard && finalView.deliveredPath === null) {
+        const guardCode = finalHealth.blockedByGuard === 'circuit_open'
+          ? 'TOOL_FAILURE_CIRCUIT_OPEN'
+          : 'PRESENT_PREREQ_UNMET'
+        if (hasAnyDraft) {
+          const disclaimer = `Research halted by guard ${guardCode} (${finalHealth.guardMessage ?? 'delivery gate unmet'}) before formal present. Returning partial unverified draft.`
+          return {
+            kind: 'partial_unverified',
+            report: harvestWorkspaceReport(ctx.job.workspaceDir, 'partial_unverified', lastAssistantText, disclaimer, trackedSlug ?? inspected.slug),
+            autoReruns,
+            hitlLogDelta,
+          }
+        }
+        return {
+          kind: 'failed',
+          code: guardCode,
+          message: finalHealth.guardMessage ?? `Research halted by guard ${guardCode} without producing any deliverable`,
+        }
+      }
+
+      if (finalHealth.lastTurnError !== null && finalView.deliveredPath === null) {
+        if (hasAnyDraft) {
+          const disclaimer = `Lead turn ended with error (${finalHealth.lastTurnError}) before formal present. Returning partial unverified draft.`
+          return {
+            kind: 'partial_unverified',
+            report: harvestWorkspaceReport(ctx.job.workspaceDir, 'partial_unverified', lastAssistantText, disclaimer, trackedSlug ?? inspected.slug),
+            autoReruns,
+            hitlLogDelta,
+          }
+        }
+        return {
+          kind: 'failed',
+          code: 'LEAD_TURN_ERROR',
+          message: finalHealth.lastTurnError,
+        }
+      }
+
+      if (!hasFinalArtifact && finalView.deliveredPath === null) {
+        if (hasAnyDraft) {
+          const disclaimer = 'Lead session ended without producing a final report artifact (final/vN.md or final.md). Returning partial findings/review draft.'
+          return {
+            kind: 'partial_unverified',
+            report: harvestWorkspaceReport(ctx.job.workspaceDir, 'partial_unverified', lastAssistantText, disclaimer, trackedSlug ?? inspected.slug),
+            autoReruns,
+            hitlLogDelta,
+          }
+        }
+        return {
+          kind: 'failed',
+          code: 'NO_DELIVERABLE_PRODUCED',
+          message: 'Lead session reached idle without presenting or writing a final research report',
+        }
+      }
+
+      if ((reviewNotPassed || unreviewedNonQuick) && finalView.deliveredPath === null) {
+        const disclaimer = `Critic readiness did not pass (${inspected.readinessDetails.summary}) and present was not completed.`
+        return {
+          kind: 'partial_unverified',
+          report: harvestWorkspaceReport(ctx.job.workspaceDir, 'partial_unverified', lastAssistantText, disclaimer, trackedSlug ?? inspected.slug),
+          autoReruns,
+          hitlLogDelta,
+        }
+      }
+
+      const report = harvestWorkspaceReport(
+        ctx.job.workspaceDir,
+        'delivered',
+        lastAssistantText,
+        undefined,
+        trackedSlug ?? finalView.slug ?? inspected.slug,
+      )
       return {
         kind: 'completed',
         finalText: lastAssistantText,
@@ -345,7 +526,6 @@ export class SdkResearchRunner implements ResearchRunner {
         hitlLogDelta,
       }
     } catch (error) {
-      // 若是触发了 L2 挂起/半交付/中止导致 close 拒绝等待，优先返回语义结果
       if (earlyExit !== undefined) {
         await client.close()
         if (earlyExit.kind === 'suspended') {
@@ -354,7 +534,7 @@ export class SdkResearchRunner implements ResearchRunner {
         if (earlyExit.kind === 'partial_unverified') {
           return {
             kind: 'partial_unverified',
-            report: harvestWorkspaceReport(ctx.job.workspaceDir, 'partial_unverified', lastAssistantText, earlyExit.disclaimer),
+            report: harvestWorkspaceReport(ctx.job.workspaceDir, 'partial_unverified', lastAssistantText, earlyExit.disclaimer, trackedSlug),
             autoReruns,
             hitlLogDelta,
           }
@@ -362,10 +542,12 @@ export class SdkResearchRunner implements ResearchRunner {
         return { kind: 'aborted', reason: earlyExit.reason }
       }
       await client.close()
+      const msg = error instanceof Error ? error.message : String(error)
+      const isTimeout = /timed out/i.test(msg)
       return {
         kind: 'failed',
-        code: 'SDK_WORKER_FAILED',
-        message: error instanceof Error ? error.message : String(error),
+        code: isTimeout ? 'JOB_TIMEOUT' : 'SDK_WORKER_FAILED',
+        message: msg,
       }
     } finally {
       ctx.signal.removeEventListener('abort', onAbort)

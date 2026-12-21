@@ -1,10 +1,14 @@
 #!/usr/bin/env node
 /**
- * sim-consumer.ts — 自动化 MCP 消费者模拟器（零人工驱动 stdio/HTTP 全流程）。
+ * sim-consumer.ts — V2 自动化 MCP 消费者模拟器（零人工驱动 stdio 全流程）。
  *
  * 默认以 `--fake-runner --fake-clarification` 拉起真实 `dsh-deep-research-mcp serve --stdio` 子进程，
- * 依次完成 MCP `initialize` → `tools/list` → `research_inquire` → `research_status`（捕获 L2 挂起问题）
- * → `research_answer`（`reply_question`）→ `research_report` 端到端闭环验证，并确认退出后零残留子进程。
+ * 依次完成 MCP `initialize`（0 字节 instructions + `listChanged: false`）→ `tools/list`（5 安全动词工具）→
+ * `resources/list` & `resources/read`（`deep-research://methods`）→ `research_inquire` →
+ * `research_status(waitSeconds=10)`（捕获 L2 挂起问题且 `mustAskUser=true`、`recommendedAnswers=[]`）→
+ * `research_answer`（多题 `answers[]`）→ `research_status`（`delivered` + 真实 `progress`）→
+ * `research_report`（`brief` + `full` + `artifact="evidence_list"` + 零本机路径）→ `research_list`，
+ * 并确认 `stdin EOF` 退出后零残留子进程。
  */
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
@@ -12,17 +16,11 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { isProcessAlive } from '../src/sdk-client.ts'
+import { isProcessAlive, StdioMcpClient } from '../lib/index.js'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const MCP_ROOT = resolve(HERE, '..')
 const ENTRY_JS = join(MCP_ROOT, 'lib', 'index.js')
-
-interface RpcResponse {
-  id?: number
-  result?: unknown
-  error?: { code?: number; message?: string }
-}
 
 async function runStdioSimulation(): Promise<void> {
   const jobsRoot = mkdtempSync(join(tmpdir(), 'dsh-mcp-sim-'))
@@ -31,112 +29,82 @@ async function runStdioSimulation(): Promise<void> {
     [ENTRY_JS, 'serve', '--stdio', '--fake-runner', '--fake-clarification', '--jobs-root', jobsRoot],
     { stdio: ['pipe', 'pipe', 'pipe'] },
   )
-  child.stdout.setEncoding('utf8')
-  child.stderr.setEncoding('utf8')
-
-  const stderrLines: string[] = []
-  child.stderr.on('data', (chunk: string) => stderrLines.push(chunk))
-
-  let buf = ''
-  let seq = 0
-  const pending = new Map<number, { resolve: (v: unknown) => void; reject: (e: Error) => void }>()
-  child.stdout.on('data', (chunk: string) => {
-    buf += chunk
-    let nl = buf.indexOf('\n')
-    while (nl >= 0) {
-      const line = buf.slice(0, nl).trim()
-      buf = buf.slice(nl + 1)
-      if (line.length > 0) {
-        const msg = JSON.parse(line) as RpcResponse
-        if (msg.id !== undefined) {
-          const p = pending.get(msg.id)
-          if (p !== undefined) {
-            pending.delete(msg.id)
-            if (msg.error !== undefined) p.reject(new Error(`MCP error ${String(msg.error.code)}: ${msg.error.message}`))
-            else p.resolve(msg.result)
-          }
-        }
-      }
-      nl = buf.indexOf('\n')
-    }
-  })
-
-  const rpc = (method: string, params?: Record<string, unknown>): Promise<unknown> => {
-    const id = ++seq
-    return new Promise((res, rej) => {
-      pending.set(id, { resolve: res, reject: rej })
-      child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id, method, ...(params === undefined ? {} : { params }) })}\n`)
-    })
-  }
-  const notify = (method: string, params?: Record<string, unknown>): void => {
-    child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', method, ...(params === undefined ? {} : { params }) })}\n`)
-  }
-  const callTool = async (name: string, args: Record<string, unknown>): Promise<Record<string, unknown>> => {
-    const res = await rpc('tools/call', { name, arguments: args }) as {
-      isError?: boolean
-      content?: Array<{ type: string; text?: string }>
-    }
-    assert.notEqual(res.isError, true, `Tool ${name} returned error: ${JSON.stringify(res)}`)
-    const text = res.content?.[0]?.text ?? '{}'
-    return JSON.parse(text) as Record<string, unknown>
-  }
+  const client = new StdioMcpClient(child)
 
   try {
-    const init = await rpc('initialize', {
+    const init = await client.rpc('initialize', {
       protocolVersion: '2025-03-26',
       capabilities: {},
-      clientInfo: { name: 'sim-consumer', version: '1.0.0' },
-    }) as { serverInfo?: { name?: string }; instructions?: string }
+      clientInfo: { name: 'sim-consumer', version: '2.0.0' },
+    }) as { serverInfo?: { name?: string }; instructions?: string; capabilities?: { tools?: { listChanged?: boolean } } }
     assert.equal(init.serverInfo?.name, 'dsh-deep-research-mcp')
     assert.equal(init.instructions ?? '', '', 'serverInfo.instructions must be 0 bytes')
-    notify('notifications/initialized')
+    assert.equal(init.capabilities?.tools?.listChanged, false)
+    client.notify('notifications/initialized')
 
-    const listed = await rpc('tools/list') as { tools: Array<{ name: string }> }
+    const listed = await client.rpc('tools/list') as { tools: Array<{ name: string }> }
     const names = listed.tools.map(t => t.name).sort()
-    assert.deepEqual(names, ['research_answer', 'research_inquire', 'research_report', 'research_status'])
+    assert.deepEqual(names, ['research_answer', 'research_inquire', 'research_list', 'research_report', 'research_status'])
 
-    const inquired = await callTool('research_inquire', {
+    const methodsRes = await client.rpc('resources/read', { uri: 'deep-research://methods' }) as {
+      contents: Array<{ text?: string }>
+    }
+    const methods = JSON.parse(methodsRes.contents[0]?.text ?? '{}') as { methods?: unknown[] }
+    assert.equal(methods.methods?.length, 5)
+
+    const inquired = await client.callTool('research_inquire', {
       topic: '新能源汽车固态电池量产进展对比',
       idempotencyKey: 'sim-key-1',
     })
     const jobId = String(inquired.jobId)
     assert.ok(jobId.startsWith('drj_'))
 
-    // 轮询直到 L2 澄清挂起
-    let status: Record<string, unknown> = {}
-    for (let i = 0; i < 40; i += 1) {
-      status = await callTool('research_status', { jobId })
-      if (status.status === 'suspended_waiting_caller') break
-      await new Promise(r => setTimeout(r, 25))
-    }
-    assert.equal(status.status, 'suspended_waiting_caller')
-    const pendingQ = status.pendingQuestion as { questionId: string }
+    // 长轮询等待 L2 澄清挂起
+    const suspended = await client.callTool('research_status', { jobId, waitSeconds: 10 })
+    assert.equal(suspended.status, 'suspended_waiting_caller')
+    const pendingQ = suspended.pendingQuestion as { questionId: string; mustAskUser?: boolean; recommendedAnswers?: unknown[] }
     assert.ok(typeof pendingQ?.questionId === 'string')
+    assert.equal(pendingQ.mustAskUser, true)
+    assert.deepEqual(pendingQ.recommendedAnswers, [])
 
-    await callTool('research_answer', {
+    await client.callTool('research_answer', {
       jobId,
       action: 'reply_question',
       questionId: pendingQ.questionId,
-      selected: ['国内市场'],
+      answers: [{ id: 'scope_region', selected: ['国内市场'] }],
     })
 
-    for (let i = 0; i < 40; i += 1) {
-      status = await callTool('research_status', { jobId })
-      if (status.status === 'delivered') break
-      await new Promise(r => setTimeout(r, 25))
+    let doneStatus = await client.callTool('research_status', { jobId, waitSeconds: 10 })
+    for (let i = 0; i < 10 && doneStatus.status !== 'delivered'; i += 1) {
+      doneStatus = await client.callTool('research_status', { jobId, waitSeconds: 5 })
     }
-    assert.equal(status.status, 'delivered')
+    assert.equal(doneStatus.status, 'delivered')
+    assert.equal(doneStatus.verified, true)
 
-    const report = await callTool('research_report', { jobId }) as { status: string; report: { content: string } }
-    assert.equal(report.status, 'delivered')
-    assert.ok(report.report.content.includes('新能源汽车固态电池量产进展对比'))
+    const brief = await client.callTool('research_report', { jobId }) as {
+      status: string
+      view: string
+      verified: boolean
+      content: string
+      localPaths?: unknown
+    }
+    assert.equal(brief.status, 'delivered')
+    assert.equal(brief.view, 'brief')
+    assert.equal(brief.verified, true)
+    assert.equal(brief.localPaths, undefined)
+    assert.ok(brief.content.includes('新能源汽车固态电池量产进展对比'))
+
+    const evList = await client.callTool('research_report', { jobId, view: 'artifact', artifact: 'evidence_list' }) as { content: string }
+    assert.ok(evList.content.includes('e1'))
+
+    const jobsList = await client.callTool('research_list', { limit: 5 }) as { total: number }
+    assert.equal(jobsList.total, 1)
 
     const pid = child.pid
-    child.stdin.end()
-    await new Promise<void>(res => child.once('exit', () => res()))
+    await client.closeEof()
     if (pid !== undefined) assert.equal(isProcessAlive(pid), false)
 
-    console.log(`mcp:sim PASS (jobId=${jobId}, tools=${names.join(',')}, stderrLines=${stderrLines.length})`)
+    console.log(`mcp:sim PASS (jobId=${jobId}, tools=${names.join(',')}, stderrLines=${client.stderrLines.length})`)
   } finally {
     if (!child.killed) child.kill('SIGTERM')
     rmSync(jobsRoot, { recursive: true, force: true })

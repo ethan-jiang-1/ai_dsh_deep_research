@@ -105,6 +105,7 @@ export default defineConfig([
       defaults: 'lib/types/defaults/index.js',
       doctor: 'lib/types/doctor/cli.js',
       hitl: 'lib/types/hitl.js',
+      domain: 'lib/types/domain.js',
     },
     format: 'esm',
     platform: 'node',

@@ -2,8 +2,9 @@
 /**
  * index.ts — `dsh-deep-research-mcp` CLI 入口（`serve --stdio` | `serve --http` | `doctor`）。
  *
- * 进程卫生铁律（N7）：
- *   - `stdio` 模式下监听 `process.stdin` `end`/`close` 以及 `SIGINT`/`SIGTERM`，自动触发 `service.dispose()` 收割全部底层 DSH worker 子进程，确保零孤儿残留；
+ * 进程卫生铁律（N7/D8）：
+ *   - `stdio` 模式下监听 `process.stdin` `end`/`close`、`transport.onclose` 以及 `SIGINT`/`SIGTERM`，
+ *     自动触发 `service.dispose()` 收割全部底层 DSH worker 子进程，确保零孤儿残留；
  *   - `stdio` 模式下严禁向 `stdout` 打印任何非 MCP JSON-RPC 日志（所有诊断日志只走 `stderr`）。
  */
 import { homedir } from 'node:os'
@@ -18,6 +19,20 @@ import { ResearchService } from './service.ts'
 import { createResearchMcpServer } from './tools.ts'
 import type { ResearchRunner } from './types.ts'
 
+export {
+  ArtifactReadError,
+  EVIDENCE_ID_RE,
+  extractMarkdownOutline,
+  extractMarkdownSection,
+  inspectBundleState,
+  listEvidenceFilenames,
+  MAX_ARTIFACT_READ_BYTES,
+  normalizeEvidenceFilename,
+  paginateArtifactText,
+  PARTIAL_UNVERIFIED_BANNER,
+  readBundleFileSafe,
+  resolveBundleDir,
+} from './artifacts.ts'
 export { ensureSdkProfile, resolveInstalledPackDir } from './bootstrap.ts'
 export { runDoctor, renderHttpOverlayYaml, renderStdioOverlayYaml } from './doctor.ts'
 export { FakeResearchRunner } from './fake-runner.ts'
@@ -26,15 +41,28 @@ export { startHttpMcpServer, verifyBearerToken } from './http-server.ts'
 export { buildScrubbedChildEnv, isProcessAlive, SdkJsonRpcClient } from './sdk-client.ts'
 export { StdioMcpClient } from './stdio-client.ts'
 export { harvestWorkspaceReport, SdkResearchRunner } from './sdk-runner.ts'
-export { ResearchService, ResearchServiceError } from './service.ts'
+export { computeRequestFingerprint, JOB_ID_RE, ResearchService, ResearchServiceError } from './service.ts'
 export {
+  ANSWER_INPUT_WIRE_SCHEMA,
+  ANSWER_OUTPUT_WIRE_SCHEMA,
   AnswerInputSchema,
   CANONICAL_TOOL_DEFINITIONS,
   createResearchMcpServer,
+  DEFAULT_STATUS_WAIT_SECONDS,
+  INQUIRE_INPUT_WIRE_SCHEMA,
+  INQUIRE_OUTPUT_WIRE_SCHEMA,
   InquireInputSchema,
+  LIST_INPUT_WIRE_SCHEMA,
+  LIST_OUTPUT_WIRE_SCHEMA,
+  ListInputSchema,
+  MCP_PACKAGE_VERSION,
   MCP_TOOL_NAMES,
+  REPORT_INPUT_WIRE_SCHEMA,
+  REPORT_OUTPUT_WIRE_SCHEMA,
   ReportInputSchema,
   sanitizePublicError,
+  STATUS_INPUT_WIRE_SCHEMA,
+  STATUS_OUTPUT_WIRE_SCHEMA,
   StatusInputSchema,
   TOOL_SCHEMA_DIGEST,
 } from './tools.ts'
@@ -80,13 +108,20 @@ function stringFlag(flags: Record<string, string | boolean>, name: string): stri
   return typeof value === 'string' && value.trim() !== '' ? value.trim() : undefined
 }
 
+function numberFlag(flags: Record<string, string | boolean>, name: string, envVal: string | undefined, fallback: number, min: number): number {
+  const raw = stringFlag(flags, name) ?? envVal
+  if (raw === undefined) return fallback
+  const n = Number(raw)
+  return Number.isFinite(n) && n >= min ? Math.trunc(n) : fallback
+}
+
 function buildRunner(flags: Record<string, string | boolean>): ResearchRunner {
   if (flags['fake-runner'] === true || process.env.DSH_MCP_FAKE_RUNNER === '1') {
     const askClarification = flags['fake-clarification'] === true || process.env.DSH_MCP_FAKE_CLARIFICATION === '1'
-    const delayMs = Number(stringFlag(flags, 'fake-delay-ms') ?? process.env.DSH_MCP_FAKE_DELAY_MS ?? '0')
+    const delayMs = numberFlag(flags, 'fake-delay-ms', process.env.DSH_MCP_FAKE_DELAY_MS, 0, 0)
     return new FakeResearchRunner({
       askClarification,
-      stepDelayMs: Number.isFinite(delayMs) && delayMs > 0 ? delayMs : 0,
+      stepDelayMs: delayMs,
     })
   }
   const dshCommand = stringFlag(flags, 'dsh-bin') ?? process.env.DSH_BIN ?? 'dsh'
@@ -123,10 +158,15 @@ async function runCli(argv: readonly string[]): Promise<void> {
       '  --dsh-bin <path>              Explicit dsh executable path',
       '  --pack-source <dir|tgz>       Explicit dsh-deep-research-pack directory or tarball',
       '  --max-concurrent <n>          Maximum concurrent research jobs (default 2)',
+      '  --max-queued <n>              Maximum queued waiting jobs before QUEUE_SATURATED (default 20)',
+      '  --job-ttl-hours <n>           Retention TTL in hours for terminal jobs (default 168)',
+      '  --max-retained-jobs <n>       Maximum retained terminal jobs (default 200)',
+      '  --expose-local-paths          Include host localPaths in research_report (default false)',
       '  --host <addr>                 HTTP bind host (default 127.0.0.1)',
       '  --port <n>                    HTTP bind port (default 3456; 0 for ephemeral)',
       '  --token-env <VAR>             Env var holding required HTTP Bearer token (default DSH_MCP_AUTH_TOKEN)',
       '  --allowed-origins <csv>       Comma-separated Origin allowlist for HTTP mode',
+      '  --allowed-hosts <csv>         Comma-separated extra Host header allowlist for HTTP mode',
       '  --probe-mock                  (doctor) Run in-memory state machine & profile bootstrap probe',
       '  --fake-runner                 (serve) Use deterministic in-memory FakeResearchRunner for sandbox/testing',
       '  --no-configure-web            (serve) Skip explicit searchProvider/fetchProvider in SDK overlay',
@@ -167,15 +207,23 @@ async function runCli(argv: readonly string[]): Promise<void> {
       ?? process.env.DSH_MCP_JOBS_ROOT
       ?? join(stringFlag(flags, 'dsh-home') ?? process.env.DSH_HOME ?? join(homedir(), '.dsh'), 'deep-research-mcp-jobs'),
   )
-  const maxConcurrent = Number(stringFlag(flags, 'max-concurrent') ?? process.env.DSH_MCP_MAX_CONCURRENT ?? '2')
+  const useHttp = flags.http === true
+  const exposeLocalPaths = flags['expose-local-paths'] === true
+  if (useHttp && exposeLocalPaths) {
+    process.stderr.write('dsh-deep-research-mcp: WARNING --expose-local-paths is enabled in HTTP mode; remote callers will see host paths.\n')
+  }
+
   const runner = buildRunner(flags)
   const service = new ResearchService({
     jobsRoot,
     runner,
-    maxConcurrentJobs: Number.isFinite(maxConcurrent) && maxConcurrent >= 1 ? maxConcurrent : 2,
+    maxConcurrentJobs: numberFlag(flags, 'max-concurrent', process.env.DSH_MCP_MAX_CONCURRENT, 2, 1),
+    maxQueuedJobs: numberFlag(flags, 'max-queued', process.env.DSH_MCP_MAX_QUEUED, 20, 1),
+    jobTtlHours: numberFlag(flags, 'job-ttl-hours', process.env.DSH_MCP_JOB_TTL_HOURS, 168, 0),
+    maxRetainedJobs: numberFlag(flags, 'max-retained-jobs', process.env.DSH_MCP_MAX_RETAINED_JOBS, 200, 1),
+    exposeLocalPaths,
   })
 
-  const useHttp = flags.http === true
   if (useHttp) {
     const tokenEnv = stringFlag(flags, 'token-env') ?? 'DSH_MCP_AUTH_TOKEN'
     const authToken = process.env[tokenEnv] ?? ''
@@ -186,18 +234,20 @@ async function runCli(argv: readonly string[]): Promise<void> {
       return
     }
     const host = stringFlag(flags, 'host') ?? '127.0.0.1'
-    const portRaw = stringFlag(flags, 'port') ?? '3456'
-    const port = Number(portRaw)
+    const port = numberFlag(flags, 'port', undefined, 3456, 0)
     const originsRaw = stringFlag(flags, 'allowed-origins') ?? ''
     const allowedOrigins = originsRaw.split(',').map(s => s.trim()).filter(Boolean)
+    const hostsRaw = stringFlag(flags, 'allowed-hosts') ?? ''
+    const allowedHosts = hostsRaw.split(',').map(s => s.trim()).filter(Boolean)
     const running = await startHttpMcpServer({
       service,
       host,
-      port: Number.isFinite(port) && port >= 0 ? port : 3456,
+      port,
       authToken,
       allowedOrigins,
+      allowedHosts,
     })
-    process.stderr.write(`dsh-deep-research-mcp: Streamable HTTP listening at ${running.url}\n`)
+    process.stderr.write(`dsh-deep-research-mcp: Streamable HTTP listening at ${running.url} (health: ${running.healthUrl})\n`)
     const shutdown = async () => {
       await running.close()
       await service.dispose()
@@ -220,6 +270,7 @@ async function runCli(argv: readonly string[]): Promise<void> {
     process.exit(0)
   }
 
+  transport.onclose = () => { void shutdownStdio() }
   process.stdin.once('end', () => { void shutdownStdio() })
   process.stdin.once('close', () => { void shutdownStdio() })
   process.once('SIGINT', () => { void shutdownStdio() })

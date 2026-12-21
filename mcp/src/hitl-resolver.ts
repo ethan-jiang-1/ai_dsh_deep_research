@@ -1,24 +1,38 @@
 /**
- * hitl-resolver.ts — 三级 HITL 决策引擎（单一分类真源 = `dsh-deep-research-pack/hitl`）。
+ * hitl-resolver.ts — V2 三级 HITL 决策引擎（单一分类真源 = `dsh-deep-research-pack/hitl`，单一裁决真源 = `dsh-deep-research-pack/domain`）。
  *
- * 原则：
- *   - L1 自动代答：已知结构化卡片（HITL1-A 立项 / HITL1-B 计划确认 / HITL2 PASS 交付，以及有界自动补研）；
- *   - L2 结构化挂起：`clarification`（任意未知/歧义问询）、`interactive_bridge` 全卡、`auto_hitl1_only` 的 HITL2
- *     → 绝不猜答、绝不返回 `{ cancelled: true }`，交由 Runner 落盘后直接 `disposed` 关闭 worker 等待 `research_answer`；
- *   - `readiness: FAIL` 达到 `maxAutoReruns` 上限时 → 绝不强行放行 `present`，返回 `finalize_partial` 由服务采集 `partial_unverified`。
+ * V2 核心修正（D2/D6/N15/N18）：
+ *   1. 删除影子 `readiness.json` 解析器，全部经 `artifacts.ts` → `dsh-deep-research-pack/domain` 解析（含 v2 闭集、重复键、BUG-872 与散文冲突对账）；
+ *   2. `clarification` 卡片禁用 `fallbackToFirst`（无显式推荐文案时 `recommendedAnswers: []`）并标记 `mustAskUser: true`，彻底堵死下游盲调 `use_recommended` 击穿 N3；
+ *   3. 中英双语偏好匹配（`method`/`depth`/`language`/`audience`）全部走 `dsh-deep-research-pack/domain` 别名表；
+ *   4. HITL2 `readiness` fail-closed：仅 `verdict === 'pass'`（或 `quick_factual` 明确豁免且 `verdict === 'absent'`）才自动放行定稿；
+ *      `fail` 有界补研耗尽、或非快查任务的 `absent`/`unconfirmed`/`conflict` 均收口为 `finalize_partial`（绝不盲放行撞碎 `validatePresentGuard`）。
  */
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { classifyHitlCard, type HitlCardKind } from 'dsh-deep-research-pack/hitl'
-import type { CallerPreferences, HitlMode, QuestionAnswerItem, QuestionItem } from './types.ts'
+import {
+  buildAudienceOptionMatchers,
+  buildDepthOptionMatchers,
+  buildLanguageOptionMatchers,
+  buildMethodOptionMatchers,
+  type DomainReviewVerdict,
+  type DomainRunType,
+} from 'dsh-deep-research-pack/domain'
+import { inspectBundleState } from './artifacts.ts'
+import type { CallerPreferences, HitlMode, QuestionAnswerItem, QuestionItem, ReadinessDetails } from './types.ts'
 
-/** 盘上 Critic `review/readiness.json` 读取快照。 */
+/** 盘上 Critic `review/readiness.json` 读取快照（零影子契约：由 `dsh-deep-research-pack/domain` 派生）。 */
 export interface ReadinessSnapshot {
   readonly status: 'PASS' | 'FAIL' | 'UNKNOWN'
+  readonly verdict: DomainReviewVerdict
+  readonly runType: DomainRunType
   readonly path: string | null
   readonly critical: number
   readonly major: number
+  readonly minor: number
+  readonly unverified: number
+  readonly recheckedUrls: number
   readonly summary: string
+  readonly details: ReadinessDetails
 }
 
 /** `HitlResolver.resolve` 的三态确定性裁决。 */
@@ -33,6 +47,7 @@ export type HitlDecision =
   | {
       readonly action: 'suspend'
       readonly cardKind: HitlCardKind
+      readonly mustAskUser: boolean
       readonly recommendedAnswers: readonly QuestionAnswerItem[]
       readonly reason: string
     }
@@ -43,47 +58,32 @@ export type HitlDecision =
       readonly reason: string
     }
 
-/** 扫描工作区内最新 `drt_<slug>/review/readiness.json`（只读、零副作用）。 */
-export function inspectWorkspaceReadiness(workspaceDir: string): ReadinessSnapshot {
-  if (!existsSync(workspaceDir)) {
-    return { status: 'UNKNOWN', path: null, critical: 0, major: 0, summary: 'workspace not found' }
+/** 扫描工作区内最新（或指定 `preferredSlug`）`drt_<slug>/` 的权威 Critic 裁决（零影子解析）。 */
+export function inspectWorkspaceReadiness(workspaceDir: string, preferredSlug?: string | null): ReadinessSnapshot {
+  const inspected = inspectBundleState(workspaceDir, { preferredSlug: preferredSlug ?? null })
+  const d = inspected.readinessDetails
+  const legacyStatus: 'PASS' | 'FAIL' | 'UNKNOWN' = d.verdict === 'pass'
+    ? 'PASS'
+    : (d.verdict === 'fail' ? 'FAIL' : 'UNKNOWN')
+  return {
+    status: legacyStatus,
+    verdict: d.verdict,
+    runType: inspected.runType,
+    path: inspected.readinessPath,
+    critical: d.counts?.critical ?? 0,
+    major: d.counts?.major ?? 0,
+    minor: d.counts?.minor ?? 0,
+    unverified: d.counts?.unverified ?? 0,
+    recheckedUrls: d.counts?.rechecked_urls ?? 0,
+    summary: d.summary,
+    details: d,
   }
-  let entries: string[]
-  try {
-    entries = readdirSync(workspaceDir).filter(name => name.startsWith('drt_')).sort()
-  } catch {
-    return { status: 'UNKNOWN', path: null, critical: 0, major: 0, summary: 'workspace unreadable' }
-  }
-  for (let i = entries.length - 1; i >= 0; i -= 1) {
-    const slug = entries[i]
-    if (slug === undefined) continue
-    const readinessPath = join(workspaceDir, slug, 'review', 'readiness.json')
-    if (!existsSync(readinessPath)) continue
-    try {
-      const parsed = JSON.parse(readFileSync(readinessPath, 'utf8').replace(/^\uFEFF/, '')) as {
-        readiness?: unknown
-        counts?: { critical?: unknown; major?: unknown }
-        summary?: unknown
-      }
-      const rawStatus = typeof parsed.readiness === 'string' ? parsed.readiness.toUpperCase() : 'UNKNOWN'
-      const status = rawStatus === 'PASS' ? 'PASS' : (rawStatus === 'FAIL' ? 'FAIL' : 'UNKNOWN')
-      const critical = typeof parsed.counts?.critical === 'number' ? parsed.counts.critical : 0
-      const major = typeof parsed.counts?.major === 'number' ? parsed.counts.major : 0
-      const summary = typeof parsed.summary === 'string' && parsed.summary.trim() !== ''
-        ? parsed.summary.trim()
-        : `readiness=${status} (critical=${critical}, major=${major})`
-      return { status, path: readinessPath, critical, major, summary }
-    } catch {
-      return { status: 'UNKNOWN', path: readinessPath, critical: 0, major: 0, summary: 'malformed readiness.json' }
-    }
-  }
-  return { status: 'UNKNOWN', path: null, critical: 0, major: 0, summary: 'no readiness.json found' }
 }
 
 function pickOptionLabel(
   item: QuestionItem,
   matchers: readonly RegExp[],
-  fallbackToFirst = true,
+  fallbackToFirst: boolean,
 ): string | null {
   const options = item.options ?? []
   for (const re of matchers) {
@@ -99,30 +99,35 @@ function pickOptionLabel(
 function buildRecommendedAnswers(
   questions: readonly QuestionItem[],
   preferences: CallerPreferences,
+  options: { readonly fallbackToFirst: boolean; readonly applyPreferences: boolean },
 ): QuestionAnswerItem[] {
-  return questions.map((item) => {
+  const out: QuestionAnswerItem[] = []
+  for (const item of questions) {
     const headerAndText = `${item.id} ${item.header ?? ''} ${item.question}`.toLowerCase()
     const matchers: RegExp[] = []
-    if (/method|方法|research_type|研究类型/.test(headerAndText) && preferences.method) {
-      matchers.push(new RegExp(escapeRegex(preferences.method), 'i'))
-    }
-    if (/depth|深度/.test(headerAndText) && preferences.depth) {
-      matchers.push(new RegExp(escapeRegex(preferences.depth), 'i'))
-    }
-    if (/lang|语言/.test(headerAndText) && preferences.language) {
-      matchers.push(new RegExp(escapeRegex(preferences.language), 'i'))
+    if (options.applyPreferences) {
+      if (/method|方法|research_type|研究类型|打法/.test(headerAndText) && preferences.method) {
+        matchers.push(...buildMethodOptionMatchers(preferences.method))
+      }
+      if (/depth|effort|深度|投入/.test(headerAndText) && preferences.depth) {
+        matchers.push(...buildDepthOptionMatchers(preferences.depth))
+      }
+      if (/lang|语言/.test(headerAndText) && preferences.language) {
+        matchers.push(...buildLanguageOptionMatchers(preferences.language))
+      }
+      if (/audience|reader|受众|读者/.test(headerAndText) && preferences.audience) {
+        matchers.push(...buildAudienceOptionMatchers(preferences.audience))
+      }
     }
     matchers.push(/推荐|recommended|默认|default/i)
-    const label = pickOptionLabel(item, matchers, true)
-    return {
-      id: item.id,
-      selected: label === null ? [] : [label],
+    const label = pickOptionLabel(item, matchers, options.fallbackToFirst)
+    if (label !== null) {
+      out.push({ id: item.id, selected: [label] })
+    } else if (options.fallbackToFirst) {
+      out.push({ id: item.id, selected: [] })
     }
-  })
-}
-
-function escapeRegex(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  }
+  return out
 }
 
 /** 构造单次 `HitlResolver` 求值输入。 */
@@ -135,28 +140,60 @@ export interface ResolveHitlInput {
   readonly readiness?: ReadinessSnapshot
 }
 
+function fallbackUnknownReadiness(): ReadinessSnapshot {
+  return {
+    status: 'UNKNOWN',
+    verdict: 'absent',
+    runType: null,
+    path: null,
+    critical: 0,
+    major: 0,
+    minor: 0,
+    unverified: 0,
+    recheckedUrls: 0,
+    summary: 'no readiness.json',
+    details: {
+      status: 'ABSENT',
+      verdict: 'absent',
+      conditional: false,
+      counts: null,
+      summary: 'no readiness.json',
+    },
+  }
+}
+
 /**
  * 纯函数式三级 HITL 决策器（无副作用、确定性可 PBT 穷举）。
  */
 export function resolveHitlQuestion(input: ResolveHitlInput): HitlDecision {
   const cardKind = classifyHitlCard(input.questions)
-  const recommendedAnswers = buildRecommendedAnswers(input.questions, input.preferences)
 
-  // N3 红线：任意未知/歧义问题绝不伪造答案，强制 L2 挂起等外部调用方回答
+  // N3 + D2 红线：任意未知/歧义 clarification 绝不猜答、且禁止伪造推荐项（fallbackToFirst = false）
   if (cardKind === 'clarification') {
+    const explicitRecommended = buildRecommendedAnswers(input.questions, input.preferences, {
+      fallbackToFirst: false,
+      applyPreferences: false,
+    })
     return {
       action: 'suspend',
       cardKind,
-      recommendedAnswers,
+      mustAskUser: true,
+      recommendedAnswers: explicitRecommended,
       reason: 'unclassified_clarification_requires_caller',
     }
   }
+
+  const recommendedAnswers = buildRecommendedAnswers(input.questions, input.preferences, {
+    fallbackToFirst: true,
+    applyPreferences: true,
+  })
 
   // interactive_bridge 模式：所有 HITL 卡片均交还调用方决策
   if (input.hitlMode === 'interactive_bridge') {
     return {
       action: 'suspend',
       cardKind,
+      mustAskUser: false,
       recommendedAnswers,
       reason: 'interactive_bridge_mode',
     }
@@ -191,13 +228,16 @@ export function resolveHitlQuestion(input: ResolveHitlInput): HitlDecision {
     return {
       action: 'suspend',
       cardKind,
+      mustAskUser: false,
       recommendedAnswers,
       reason: 'auto_hitl1_only_pauses_at_hitl2',
     }
   }
 
-  const readiness = input.readiness ?? { status: 'UNKNOWN', path: null, critical: 0, major: 0, summary: 'no readiness.json' }
-  if (readiness.status === 'FAIL') {
+  const readiness = input.readiness ?? fallbackUnknownReadiness()
+  const effectiveVerdict: DomainReviewVerdict = readiness.verdict
+
+  if (effectiveVerdict === 'fail') {
     if (input.autoReruns < input.maxAutoReruns) {
       const answers = input.questions.map((item) => {
         const label = pickOptionLabel(item, [/补研究|rerun|expand|supplement/i], true)
@@ -215,7 +255,6 @@ export function resolveHitlQuestion(input: ResolveHitlInput): HitlDecision {
         detail: `auto_hitl2_rerun_${input.autoReruns + 1}`,
       }
     }
-    // 达到自动补研上限仍 FAIL：绝不放行 present（避免撞 validatePresentGuard 死循环），收口为 partial_unverified
     return {
       action: 'finalize_partial',
       cardKind,
@@ -224,7 +263,19 @@ export function resolveHitlQuestion(input: ResolveHitlInput): HitlDecision {
     }
   }
 
-  // readiness === PASS 或 quick_factual（无 readiness.json）：自动确认定稿交付
+  // D6/N15 fail-closed：仅 Critic 明确 PASS，或 quick_factual 显式豁免且无冲突/未确认时才自动放行定稿
+  const canAutoFinalize = effectiveVerdict === 'pass'
+    || (effectiveVerdict === 'absent' && readiness.runType === 'quick_factual')
+
+  if (!canAutoFinalize) {
+    return {
+      action: 'finalize_partial',
+      cardKind,
+      readiness,
+      reason: `readiness_${effectiveVerdict}_cannot_auto_finalize`,
+    }
+  }
+
   const finalizeAnswers = input.questions.map((item) => {
     const label = pickOptionLabel(item, [/定稿（按现稿交付）|按现稿定稿|finalize|deliver as[- ]is/i, /确认|交付/i], true)
     return { id: item.id, selected: label === null ? [] : [label] }
@@ -234,6 +285,6 @@ export function resolveHitlQuestion(input: ResolveHitlInput): HitlDecision {
     cardKind,
     answers: finalizeAnswers,
     nextAutoReruns: input.autoReruns,
-    detail: `auto_hitl2_finalize_${readiness.status.toLowerCase()}`,
+    detail: effectiveVerdict === 'pass' ? 'auto_hitl2_finalize_pass' : 'auto_hitl2_finalize_quick_factual',
   }
 }

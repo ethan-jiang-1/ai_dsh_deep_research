@@ -1,14 +1,27 @@
 /**
- * bootstrap.ts — `deep-research-sdk` 无头 DSH profile 幂等自举器。
+ * bootstrap.ts — `deep-research-sdk` 无头 DSH profile 幂等并发安全自举器。
  *
  * 按 DSH 0.3.0-rc.4 真实 `installedProfilePackageNames` 装配语义：
  *   - `dsh.profile.bundles` 仅保留官方 3 项（`@deepseek-ai/dsh-base`、`@deepseek-ai/dsh-sdk-app`、`@deepseek-ai/dsh-sdk-preset`）；
- *   - `dsh-deep-research-pack` 放进 `dependencies` 并物化到 `node_modules/dsh-deep-research-pack`（支持目录源或 `.tgz` tarball，满足 T3 干净室验收）；
+ *   - `dsh-deep-research-pack` 放进 `dependencies` 并通过版本戳 + 临时 staging 目录原子切换物化到 `node_modules/dsh-deep-research-pack`
+ *     （消除多进程并发共享同一 `DSH_HOME` 时的 `rmSync`/`cpSync` 竞态，D8）；
  *   - 绝不加载人类 Web 壳 `cordis.patch.yml`，启动时用多 `--patch` 依次叠加 `core.patch.yml` + 7 个 preset/worker patch + 独立运行 overlay。
  */
 import { execFileSync } from 'node:child_process'
+import { createHash, randomUUID } from 'node:crypto'
 import { createRequire } from 'node:module'
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 
@@ -28,6 +41,8 @@ const PACK_ITEMS_TO_COPY = [
   'locale-method-library',
   'locale-startup',
 ] as const
+
+const STAMP_FILENAME = '.mcp-pack-stamp.json'
 
 /** 自举选项。 */
 export interface BootstrapSdkProfileOptions {
@@ -55,44 +70,138 @@ export function resolveInstalledPackDir(): string {
   return dirname(pkgPath)
 }
 
+function atomicWriteText(filePath: string, content: string): void {
+  mkdirSync(dirname(filePath), { recursive: true })
+  const tmpPath = `${filePath}.${process.pid}.${randomUUID().slice(0, 8)}.tmp`
+  writeFileSync(tmpPath, content, 'utf8')
+  renameSync(tmpPath, filePath)
+}
+
+function computeSourceStamp(absSource: string): string {
+  const st = statSync(absSource)
+  const h = createHash('sha256')
+  h.update(absSource)
+  if (st.isFile()) {
+    h.update(`file:${st.size}:${Math.trunc(st.mtimeMs)}`)
+    return h.digest('hex')
+  }
+  const probeFiles = [
+    'package.json',
+    'core.patch.yml',
+    'lib/index.js',
+    'lib/guards.js',
+    'lib/hitl.js',
+    'lib/domain.js',
+    'content/manual.md',
+  ]
+  for (const rel of probeFiles) {
+    const p = join(absSource, rel)
+    if (!existsSync(p)) continue
+    const pst = statSync(p)
+    h.update(`${rel}:${pst.size}:${Math.trunc(pst.mtimeMs)}|`)
+  }
+  for (const dirName of ['presets', 'workers']) {
+    const subDir = join(absSource, dirName)
+    if (!existsSync(subDir)) continue
+    for (const file of readdirSync(subDir).filter(f => f.endsWith('.patch.yml')).sort()) {
+      const pst = statSync(join(subDir, file))
+      h.update(`${dirName}/${file}:${pst.size}:${Math.trunc(pst.mtimeMs)}|`)
+    }
+  }
+  return h.digest('hex')
+}
+
+function readExistingStamp(destDir: string): string | null {
+  const stampFile = join(destDir, STAMP_FILENAME)
+  if (!existsSync(stampFile)) return null
+  try {
+    const parsed = JSON.parse(readFileSync(stampFile, 'utf8').replace(/^\uFEFF/, '')) as { stamp?: unknown }
+    return typeof parsed.stamp === 'string' ? parsed.stamp : null
+  } catch {
+    return null
+  }
+}
+
 function materializePackSource(source: string, destDir: string): void {
   const absSource = resolve(source)
   if (!existsSync(absSource)) {
     throw new Error(`deep-research-pack source does not exist: ${absSource}`)
   }
   const st = statSync(absSource)
-  rmSync(destDir, { recursive: true, force: true })
-  mkdirSync(destDir, { recursive: true })
+  const sourceStamp = computeSourceStamp(absSource)
+  if (existsSync(join(destDir, 'core.patch.yml')) && readExistingStamp(destDir) === sourceStamp) {
+    return
+  }
 
-  if (st.isFile() && (absSource.endsWith('.tgz') || absSource.endsWith('.tar.gz'))) {
-    const tmp = mkdtempSync(join(tmpdir(), 'dsh-pack-unpack-'))
+  const parentDir = dirname(destDir)
+  mkdirSync(parentDir, { recursive: true })
+  const stageDir = join(parentDir, `.dsh-pack-stage-${process.pid}-${randomUUID().slice(0, 8)}`)
+  mkdirSync(stageDir, { recursive: true })
+
+  try {
+    if (st.isFile() && (absSource.endsWith('.tgz') || absSource.endsWith('.tar.gz'))) {
+      const tmp = mkdtempSync(join(tmpdir(), 'dsh-pack-unpack-'))
+      try {
+        execFileSync('tar', ['-xzf', absSource, '-C', tmp], { stdio: 'pipe' })
+        const unpacked = join(tmp, 'package')
+        if (!existsSync(join(unpacked, 'package.json'))) {
+          throw new Error(`Invalid pack tarball (missing package/package.json): ${absSource}`)
+        }
+        cpSync(unpacked, stageDir, { recursive: true })
+      } finally {
+        rmSync(tmp, { recursive: true, force: true })
+      }
+    } else if (st.isDirectory()) {
+      for (const item of PACK_ITEMS_TO_COPY) {
+        const from = join(absSource, item)
+        if (existsSync(from)) {
+          cpSync(from, join(stageDir, item), { recursive: true })
+        }
+      }
+      if (!existsSync(join(stageDir, 'core.patch.yml'))) {
+        throw new Error(`Invalid deep-research-pack directory (missing core.patch.yml): ${absSource}`)
+      }
+    } else {
+      throw new Error(`Unsupported packSource (expected directory or .tgz): ${absSource}`)
+    }
+
+    writeFileSync(join(stageDir, STAMP_FILENAME), `${JSON.stringify({ stamp: sourceStamp })}\n`, 'utf8')
+
+    // 原子目录切换：先移走旧目录到同父目录临时名，再 rename stageDir → destDir，最后清旧目录。
+    // 若并发进程抢先换入相同 stamp，直接清理本地 stageDir 即可，绝不删毁对方正在读的目录。
+    const backupDir = join(parentDir, `.dsh-pack-old-${process.pid}-${randomUUID().slice(0, 8)}`)
+    let movedOld = false
+    if (existsSync(destDir)) {
+      if (readExistingStamp(destDir) === sourceStamp) {
+        return
+      }
+      try {
+        renameSync(destDir, backupDir)
+        movedOld = true
+      } catch {
+        /* @silent-catch: 并发进程已换走 destDir 时继续检查目标 stamp */
+      }
+    }
     try {
-      execFileSync('tar', ['-xzf', absSource, '-C', tmp], { stdio: 'pipe' })
-      const unpacked = join(tmp, 'package')
-      if (!existsSync(join(unpacked, 'package.json'))) {
-        throw new Error(`Invalid pack tarball (missing package/package.json): ${absSource}`)
+      renameSync(stageDir, destDir)
+    } catch (error) {
+      if (readExistingStamp(destDir) === sourceStamp) {
+        return
       }
-      cpSync(unpacked, destDir, { recursive: true })
+      if (movedOld && existsSync(backupDir) && !existsSync(destDir)) {
+        renameSync(backupDir, destDir)
+      }
+      throw error
     } finally {
-      rmSync(tmp, { recursive: true, force: true })
-    }
-    return
-  }
-
-  if (st.isDirectory()) {
-    for (const item of PACK_ITEMS_TO_COPY) {
-      const from = join(absSource, item)
-      if (existsSync(from)) {
-        cpSync(from, join(destDir, item), { recursive: true })
+      if (movedOld && existsSync(backupDir)) {
+        rmSync(backupDir, { recursive: true, force: true })
       }
     }
-    if (!existsSync(join(destDir, 'core.patch.yml'))) {
-      throw new Error(`Invalid deep-research-pack directory (missing core.patch.yml): ${absSource}`)
+  } finally {
+    if (existsSync(stageDir)) {
+      rmSync(stageDir, { recursive: true, force: true })
     }
-    return
   }
-
-  throw new Error(`Unsupported packSource (expected directory or .tgz): ${absSource}`)
 }
 
 /** 幂等准备 `deep-research-sdk` profile 与多 `--patch` 列表。 */
@@ -124,9 +233,9 @@ export function ensureSdkProfile(options: BootstrapSdkProfileOptions): Bootstrap
       'dsh-deep-research-pack': packVersion,
     },
   }
-  writeFileSync(join(profileDir, 'package.json'), `${JSON.stringify(profileManifest, null, 2)}\n`)
+  atomicWriteText(join(profileDir, 'package.json'), `${JSON.stringify(profileManifest, null, 2)}\n`)
   if (!existsSync(join(profileDir, 'cordis.patch.yml'))) {
-    writeFileSync(join(profileDir, 'cordis.patch.yml'), '[]\n')
+    atomicWriteText(join(profileDir, 'cordis.patch.yml'), '[]\n')
   }
 
   const overlayLines = [
@@ -142,8 +251,6 @@ export function ensureSdkProfile(options: BootstrapSdkProfileOptions): Bootstrap
     '- id: plugin-recommendations',
     '  disabled: true',
   ]
-  // core.patch.yml 会挂载 research-fetch-fallback（deepseek-fallback-fetch），与 dsh-base 的 http
-  // 并存时必须显式声明 searchProvider / fetchProvider，否则 web_fetch 会报 multiple usable web providers。
   if (options.configureDeepResearchWeb !== false) {
     overlayLines.push(
       '- id: web',
@@ -153,7 +260,7 @@ export function ensureSdkProfile(options: BootstrapSdkProfileOptions): Bootstrap
     )
   }
   const overlayPath = join(profileDir, 'deep-research-sdk.overlay.patch.yml')
-  writeFileSync(overlayPath, `${overlayLines.join('\n')}\n`)
+  atomicWriteText(overlayPath, `${overlayLines.join('\n')}\n`)
 
   const presetFiles = existsSync(join(packDest, 'presets'))
     ? readdirSync(join(packDest, 'presets'))

@@ -1,7 +1,15 @@
 /**
- * types.ts — `dsh-deep-research-mcp` 领域契约与 Runner 抽象类型。
+ * types.ts — `dsh-deep-research-mcp` V2 领域契约与 Runner 抽象类型。
  */
 import type { HitlCardKind } from 'dsh-deep-research-pack/hitl'
+import type {
+  DomainArtifactState,
+  DomainBundleStage,
+  DomainClaimsAuditCounts,
+  DomainReadinessCounts,
+  DomainReviewVerdict,
+  DomainRunType,
+} from 'dsh-deep-research-pack/domain'
 
 /** 研究任务生命周期状态闭集。 */
 export type JobStatus =
@@ -31,15 +39,6 @@ export interface QuestionItem {
   readonly multiSelect?: boolean
 }
 
-/** 挂起等待外部调用方回答的问题快照。 */
-export interface PendingQuestion {
-  readonly questionId: string
-  readonly cardKind: HitlCardKind
-  readonly askedAt: string
-  readonly questions: readonly QuestionItem[]
-  readonly recommendedAnswers: readonly QuestionAnswerItem[]
-}
-
 /** 单题回答项（与 DSH `SdkUserQuestionAnswer` 对齐）。 */
 export interface QuestionAnswerItem {
   readonly id: string
@@ -47,7 +46,18 @@ export interface QuestionAnswerItem {
   readonly custom?: string
 }
 
-/** 调用方偏好提示（仅用于 HITL1 自动选项匹配）。 */
+/** 挂起等待外部调用方回答的问题快照。 */
+export interface PendingQuestion {
+  readonly questionId: string
+  readonly cardKind: HitlCardKind
+  readonly askedAt: string
+  /** 是否属于未知歧义问题（true 时调用方必须转问终端用户或由明确业务上下文作答，禁止盲选推荐）。 */
+  readonly mustAskUser: boolean
+  readonly questions: readonly QuestionItem[]
+  readonly recommendedAnswers: readonly QuestionAnswerItem[]
+}
+
+/** 调用方偏好提示（注入 `research-defaults.json` 并用于 HITL1 双语选项匹配）。 */
 export interface CallerPreferences {
   readonly method?: string
   readonly depth?: string
@@ -66,12 +76,20 @@ export interface InquireInput {
   readonly idempotencyKey?: string
 }
 
+/** 多题精确回答条目（对应 `PendingQuestion.questions[i].id`）。 */
+export interface MultiQuestionAnswerInput {
+  readonly id: string
+  readonly selected?: readonly string[]
+  readonly custom?: string
+}
+
 /** 回复挂起问题或中止任务的输入参数（强类型判别联合）。 */
 export type AnswerInput =
   | {
       readonly jobId: string
       readonly action: 'reply_question'
       readonly questionId: string
+      readonly answers?: readonly MultiQuestionAnswerInput[]
       readonly selected?: readonly string[]
       readonly custom?: string
     }
@@ -87,16 +105,54 @@ export type AnswerInput =
       readonly reason?: string
     }
 
-/** 交付/半交付报告产物摘录。 */
+/** Critic 审稿裁决结构化详情（派生自 `dsh-deep-research-pack/domain`，零影子契约）。 */
+export interface ReadinessDetails {
+  readonly status: 'PASS' | 'FAIL' | 'CONFLICT' | 'UNCONFIRMED' | 'ABSENT'
+  readonly verdict: DomainReviewVerdict
+  readonly conditional: boolean
+  readonly round?: number
+  readonly at?: string
+  readonly counts: DomainReadinessCounts | null
+  readonly summary: string
+}
+
+/** Claims / Verdicts 核查统计摘要。 */
+export interface ClaimsSummary {
+  readonly claimsState: DomainArtifactState
+  readonly verdictsState: DomainArtifactState
+  readonly counts: DomainClaimsAuditCounts
+}
+
+/** 实时任务进度投影（供 `research_status` 输出）。 */
+export interface JobProgressView {
+  readonly stage: DomainBundleStage
+  readonly slug: string | null
+  readonly runType: DomainRunType
+  readonly method: string | null
+  readonly elapsedSec: number
+  readonly evidenceCount: number
+  readonly gapCount: number
+  readonly hitlStepsCompleted: number
+  readonly autoReruns: number
+  readonly maxAutoReruns: number
+  readonly guardBlock: 'circuit_open' | 'present_prereq' | null
+  readonly guardMessage: string | null
+}
+
+/** 交付/半交付报告产物元数据（紧凑落盘于 `job.json`，大正文按需从隔离工作区现读）。 */
 export interface JobReportArtifact {
   readonly status: 'delivered' | 'partial_unverified'
+  readonly bundleSlug?: string | null
   readonly bundleDir: string | null
   readonly finalPath: string | null
   readonly readablePath: string | null
   readonly readinessPath: string | null
   readonly readiness: 'PASS' | 'FAIL' | 'UNKNOWN'
+  readonly readinessDetails?: ReadinessDetails
+  readonly verified?: boolean
   readonly summary: string
-  readonly content: string
+  /** 仅在无盘上报告文件时保存的兜底文本（上限 16KB）；历史 V1 `job.json` 兼容字段。 */
+  readonly content?: string
   readonly disclaimer?: string
 }
 
@@ -109,12 +165,18 @@ export interface JobRecord {
   readonly hitlMode: HitlMode
   readonly preferences: CallerPreferences
   readonly idempotencyKey?: string
+  /** 规范化请求载荷 SHA-256 指纹（用于 `idempotencyKey` 撞不同课题时抛出 `IDEMPOTENCY_CONFLICT`）。 */
+  readonly requestFingerprint?: string
   readonly workspaceDir: string
+  readonly bundleSlug?: string | null
   readonly status: JobStatus
   readonly createdAt: string
   readonly updatedAt: string
   readonly autoReruns: number
   readonly maxAutoReruns: number
+  readonly liveStage?: DomainBundleStage
+  readonly liveGuardBlock?: 'circuit_open' | 'present_prereq' | null
+  readonly liveGuardMessage?: string | null
   readonly hitlLog: readonly {
     readonly at: string
     readonly cardKind: HitlCardKind
@@ -124,6 +186,21 @@ export interface JobRecord {
   readonly pendingQuestion?: PendingQuestion
   readonly report?: JobReportArtifact
   readonly error?: { readonly code: string; readonly message: string }
+}
+
+/** `research_report` 视图与工件下钻类型。 */
+export type ReportViewMode = 'brief' | 'full' | 'artifact'
+export type ReportArtifactKind = 'readable' | 'final' | 'findings' | 'review' | 'readiness' | 'evidence_list' | 'evidence'
+
+/** `research_report` 请求参数。 */
+export interface ReportQueryOptions {
+  readonly view?: ReportViewMode
+  readonly section?: string
+  readonly artifact?: ReportArtifactKind
+  readonly evidenceId?: string
+  readonly offset?: number
+  readonly maxChars?: number
+  readonly exposeLocalPaths?: boolean
 }
 
 /** Runner 上报给 Service 的运行结果。 */
@@ -157,6 +234,15 @@ export type RunnerOutcome =
       readonly message: string
     }
 
+/** Runner 实时进度推送负载。 */
+export interface RunnerProgressUpdate {
+  readonly slug?: string | null
+  readonly stage?: DomainBundleStage
+  readonly guardBlock?: 'circuit_open' | 'present_prereq' | null
+  readonly guardMessage?: string | null
+  readonly detail?: string
+}
+
 /** Runner 执行单次启动或恢复所需的上下文。 */
 export interface RunnerTaskContext {
   readonly job: JobRecord
@@ -164,7 +250,10 @@ export interface RunnerTaskContext {
   /** 首次运行时的初始提示词；恢复运行时为格式化后的外部回答文本。 */
   readonly promptText: string
   readonly resume: boolean
+  /** 跨 `suspend → resume` 累计剩余墙钟预算（毫秒）。 */
+  readonly remainingDurationMs?: number
   readonly onHitlEvent?: (entry: JobRecord['hitlLog'][number]) => void
+  readonly onProgress?: (update: RunnerProgressUpdate) => void
 }
 
 /** 可替换的研究执行引擎接口（生产 = `SdkResearchRunner`，单测/模拟 = `FakeResearchRunner`）。 */

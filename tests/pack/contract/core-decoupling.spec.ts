@@ -4,8 +4,11 @@
 //   （仅排除 method-editor）→ 下方「非研究 preset 零手册污染」用例立即对 'deals'/'standard' 报红；还原 → 绿。
 // 负例留证 2026-12-21（N2）：去掉 src/guards/index.ts 的 isForeignPreset 短路与 src/index.ts 标题过滤
 //   → 'deals' 会话 8 次工具失败后被深研熔断拦截、且 turn/end 被深研标题兜底改名报红；还原 → 绿。
+// 负例留证 2026-12-22：BUG-872 / N15 / N22 —— 把 review-readiness.ts 的 BUG-872 矛盾 PASS 校验去掉、或把
+//   selectPreferredFinalFiles 改回字典序排序 → 下方 ./domain 契约用例立即报红；还原 → 绿。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
+import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { Context } from '../../../vendor/dsh/vendor/cordis/src/index.ts'
@@ -20,6 +23,14 @@ import { manualTextForPreset, shouldInjectManual } from '../../../packages/deep-
 import { apply as applyGuards } from '../../../packages/deep-research-pack/src/guards/index.ts'
 import { apply as applyHost } from '../../../packages/deep-research-pack/src/index.ts'
 import { classifyHitlCard } from '../../../packages/deep-research-pack/src/hitl.ts'
+import {
+  BUILTIN_METHODS,
+  extractExecutiveSummary,
+  parseReadinessDeclaration,
+  projectBundleProgress,
+  selectPreferredFinalFiles,
+  serializeResearchDefaults,
+} from '../../../packages/deep-research-pack/src/domain.ts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 
@@ -244,4 +255,84 @@ test('classifyHitlCard（./hitl 入口）：四态正负矩阵精确判型，未
   assert.equal(classifyHitlCard(null), 'clarification')
   assert.equal(classifyHitlCard(undefined), 'clarification')
   assert.equal(classifyHitlCard('not-an-object'), 'clarification')
+})
+
+test('N15/N22：./domain 零影子导出契约（单文件类型闭包、readiness round/at & BUG-872、数值版本排序、真实摘要与进度投影）', () => {
+  // 1. 公开 .d.ts 闭包零 @deepseek-ai/* 污染
+  const domainDtsPath = join(ROOT, 'packages', 'deep-research-pack', 'lib', 'types', 'domain.d.ts')
+  if (existsSync(domainDtsPath)) {
+    const dts = readFileSync(domainDtsPath, 'utf8')
+    assert.equal(dts.includes('@deepseek-ai/'), false, 'domain.d.ts 绝不得泄露 @deepseek-ai/* 内部类型')
+    assert.equal(/^\s*import\s/m.test(dts), false, 'domain.d.ts 应保持单文件自包含闭包')
+  }
+
+  // 2. 内置方法真源（5 条完整）
+  assert.equal(BUILTIN_METHODS.length, 5)
+  assert.ok(BUILTIN_METHODS.some(m => m.id === 'quick_factual' && m.name === '事实核查'))
+  assert.ok(BUILTIN_METHODS.some(m => m.id === 'comparison' && m.name === '方案比较'))
+
+  // 3. readiness.json v2 保留 round / at 且严格执行 BUG-872
+  const validPass = parseReadinessDeclaration(JSON.stringify({
+    version: 2,
+    readiness: 'PASS',
+    conditional: false,
+    round: 2,
+    at: '2026-12-22T06:00:00Z',
+    counts: { critical: 0, major: 0, minor: 1, unverified: 0, rechecked_urls: 3 },
+  }))
+  assert.equal(validPass.ok, true)
+  if (validPass.ok) {
+    assert.equal(validPass.value.round, 2)
+    assert.equal(validPass.value.at, '2026-12-22T06:00:00Z')
+  }
+  const contradictory = parseReadinessDeclaration(JSON.stringify({
+    version: 2,
+    readiness: 'PASS',
+    counts: { critical: 1, major: 0, minor: 0, unverified: 0, rechecked_urls: 0 },
+  }))
+  assert.equal(contradictory.ok, false, 'BUG-872：PASS 带 critical>0 必须判非法')
+
+  // 4. N22：数值版本排序（v10 > v2）且旧 readable-v1 不得覆盖新 final/v2
+  const v10Pick = selectPreferredFinalFiles(['v2.md', 'v10.md', 'readable-v2.md'], true)
+  assert.equal(v10Pick.latestFinalVersion, 10)
+  assert.equal(v10Pick.preferred, 'final/v10.md', '旧 readable-v2 不得遮盖新版 final/v10')
+  const sameVerPick = selectPreferredFinalFiles(['v2.md', 'readable-v2.md', 'v1.md'], true)
+  assert.equal(sameVerPick.preferred, 'final/readable-v2.md', '同版读者版优先')
+
+  // 5. 真摘要提取（跳过 # Final — drt_xxx 与「读者版 · 对应 canonical」元信息行）
+  const summary = extractExecutiveSummary({
+    readableText: '# Final — drt_demo\n\n> 方法: 事实核查\n\n## 结论\n\nNode.js 24 于 2025 年发布并在同年进入 Active LTS。\n',
+  })
+  assert.equal(summary.startsWith('# Final'), false)
+  assert.ok(summary.includes('Node.js 24'))
+
+  const readerMetaSkipped = extractExecutiveSummary({
+    readableText: [
+      '# Node.js 24 发布与 LTS 核查',
+      '',
+      '> 读者版 · 对应 canonical: final/v1.md · 以 canonical 为准。',
+      '',
+      'Node.js 24 于 2025 年 5 月发布，并于 2025 年 10 月进入 Active LTS，维护期至 2028 年 4 月。',
+    ].join('\n'),
+  })
+  assert.equal(readerMetaSkipped.includes('对应 canonical'), false, '必须跳过读者版 canonical 元信息行')
+  assert.ok(readerMetaSkipped.includes('2025 年 5 月'))
+
+  // 6. research-defaults.json 序列化与进度投影
+  const serialized = serializeResearchDefaults({ effort: 'quick', audience: 'executive' })
+  assert.ok(serialized !== null && serialized.includes('"effort": "quick"') && serialized.includes('"audience": "executive"'))
+  const progress = projectBundleProgress({
+    slug: 'demo',
+    runType: 'other',
+    hasQuestion: true,
+    hasPlanOrTopics: true,
+    hasFindings: false,
+    hasFinalDraft: false,
+    hasReadable: false,
+    hasReviewArtifact: false,
+    evidenceCount: 4,
+    gapCount: 1,
+    reviewVerdict: 'absent',
+  })
+  assert.equal(progress.stage, 'evidence_mining')
 })

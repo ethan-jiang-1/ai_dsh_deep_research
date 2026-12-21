@@ -1,18 +1,25 @@
 /**
- * http-server.ts — Streamable HTTP MCP 服务端（默认绑定 `127.0.0.1` + 强 Bearer Token + Origin 白名单）。
+ * http-server.ts — V2 Streamable HTTP MCP 服务端（默认绑定 `127.0.0.1` + 预检 Host 防 DNS-rebinding + 严格 Origin 白名单 + 强 Bearer Token + 单次流式 256KB body 上限 + `/healthz`）。
  *
- * 安全红线（N10）：
- *   - 缺失或错误的 `Authorization: Bearer <token>` → `401 Unauthorized`（常量时间 `timingSafeEqual`）；
- *   - 存在 `Origin` 请求头且未命中 `allowedOrigins` 白名单 → `403 Forbidden`（DNS rebinding / CSRF 免疫）；
- *   - 路由仅接受 `/mcp`（其余路径返回 `404`）。
+ * 安全红线（N10/N24/D8）：
+ *   - 在读取请求体之前先于 Node HTTP 层校验 `Host`（`validateHostHeader` → `403`，防 DNS rebinding 及畸形 Host 触发 500）、路由（`/healthz` → `200`，非 `/mcp` → `404`）、`Origin`（含空 `Origin:` → `403`）、`Authorization: Bearer`（常量时间 `timingSafeEqual` → `401`）；
+ *   - 单次 `for await (req)` 计字节读取请求体（绝不混用 `req.on('data')` 与 `toWebRequest`），超 `maxBodyBytes`（默认 256KB，含 chunked transfer）立即返 `413 Payload Too Large`；
+ *   - 关闭时调用 `await mcpHandler.close()` 收尾所有现代会话流，`onerror` 脱敏写 stderr；支持 IPv6 `[::1]` 地址格式。
  */
 import { timingSafeEqual } from 'node:crypto'
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import type { AddressInfo, Socket } from 'node:net'
-import { createMcpHandler } from '@modelcontextprotocol/server'
+import {
+  createMcpHandler,
+  localhostAllowedHostnames,
+  validateHostHeader,
+} from '@modelcontextprotocol/server'
 import { toNodeHandler, type NodeIncomingMessageLike } from '@modelcontextprotocol/node'
-import { createResearchMcpServer, sanitizePublicError } from './tools.ts'
+import { createResearchMcpServer, MCP_PACKAGE_VERSION, sanitizePublicError } from './tools.ts'
 import type { ResearchService } from './service.ts'
+
+const DEFAULT_MAX_BODY_BYTES = 256 * 1024
+const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1', '[::1]'])
 
 /** Streamable HTTP 服务端配置。 */
 export interface StartHttpMcpOptions {
@@ -21,10 +28,13 @@ export interface StartHttpMcpOptions {
   readonly port?: number
   /** 必需的 Bearer Token 原文（调用方从环境变量读取；空串 fail-loud 拒启）。 */
   readonly authToken: string
-  /** 允许的浏览器 `Origin` 白名单（默认空集 = 拒绝任何带 `Origin` 头的跨站请求，允许无 `Origin` 的非浏览器客户端）。 */
+  /** 允许的浏览器 `Origin` 白名单（默认空集 = 拒绝任何带 `Origin` 头含空 `Origin:` 的请求，允许无 `Origin` 头的非浏览器客户端）。 */
   readonly allowedOrigins?: readonly string[]
+  /** 允许的 `Host` 主机名白名单（默认 loopback 列表 + 显式绑定 `host`）。 */
+  readonly allowedHosts?: readonly string[]
   readonly path?: string
   readonly version?: string
+  readonly maxBodyBytes?: number
 }
 
 /** 运行中的 Streamable HTTP MCP 句柄。 */
@@ -32,6 +42,7 @@ export interface RunningHttpMcpServer {
   readonly host: string
   readonly port: number
   readonly url: string
+  readonly healthUrl: string
   close(): Promise<void>
 }
 
@@ -47,6 +58,60 @@ export function verifyBearerToken(authHeader: string | undefined, expectedToken:
   return timingSafeEqual(a, b)
 }
 
+function buildAllowedHostnames(bindHost: string, extraHosts?: readonly string[]): string[] {
+  const set = new Set<string>(localhostAllowedHostnames())
+  const normalized = bindHost.trim().toLowerCase()
+  if (normalized !== '' && normalized !== '0.0.0.0' && normalized !== '::') {
+    set.add(normalized.includes(':') && !normalized.startsWith('[') ? `[${normalized}]` : normalized)
+  }
+  for (const h of extraHosts ?? []) {
+    const clean = h.trim().toLowerCase()
+    if (clean !== '') set.add(clean)
+  }
+  return [...set]
+}
+
+function firstHeader(value: string | string[] | undefined): string | undefined {
+  return Array.isArray(value) ? value[0] : value
+}
+
+function writeJson(
+  res: ServerResponse,
+  status: number,
+  body: Record<string, unknown>,
+  extraHeaders: Record<string, string> = {},
+): void {
+  if (res.headersSent) {
+    if (!res.writableEnded) res.end()
+    return
+  }
+  res.writeHead(status, { 'content-type': 'application/json', ...extraHeaders })
+  res.end(JSON.stringify(body))
+}
+
+function parsePathname(rawUrl: string | undefined): string {
+  const raw = rawUrl ?? '/'
+  const qIdx = raw.indexOf('?')
+  return qIdx >= 0 ? raw.slice(0, qIdx) : raw
+}
+
+async function readBoundedBody(
+  req: IncomingMessage,
+  maxBodyBytes: number,
+): Promise<{ readonly ok: true; readonly buffer: Buffer } | { readonly ok: false }> {
+  const chunks: Buffer[] = []
+  let total = 0
+  for await (const rawChunk of req) {
+    const buf = typeof rawChunk === 'string' ? Buffer.from(rawChunk, 'utf8') : rawChunk as Buffer
+    total += buf.length
+    if (total > maxBodyBytes) {
+      return { ok: false }
+    }
+    chunks.push(buf)
+  }
+  return { ok: true, buffer: chunks.length === 0 ? Buffer.alloc(0) : Buffer.concat(chunks, total) }
+}
+
 /** 启动 Streamable HTTP MCP 服务。 */
 export async function startHttpMcpServer(options: StartHttpMcpOptions): Promise<RunningHttpMcpServer> {
   if (typeof options.authToken !== 'string' || options.authToken.trim().length < 8) {
@@ -55,54 +120,118 @@ export async function startHttpMcpServer(options: StartHttpMcpOptions): Promise<
   const host = options.host ?? '127.0.0.1'
   const port = options.port ?? 0
   const endpointPath = options.path ?? '/mcp'
+  const version = options.version ?? MCP_PACKAGE_VERSION
+  const maxBodyBytes = Math.max(4_096, options.maxBodyBytes ?? DEFAULT_MAX_BODY_BYTES)
   const allowedOrigins = new Set((options.allowedOrigins ?? []).map(o => o.trim()).filter(Boolean))
+  const allowedHostnames = buildAllowedHostnames(host, options.allowedHosts)
 
-  const mcpHandler = createMcpHandler(() => createResearchMcpServer(options.service, {
-    ...(options.version !== undefined ? { version: options.version } : {}),
-  }))
+  if (!LOOPBACK_HOSTS.has(host.toLowerCase())) {
+    process.stderr.write(
+      `dsh-deep-research-mcp: WARNING binding plain HTTP on non-loopback host "${host}" — terminate TLS in front of this server.\n`,
+    )
+  }
 
-  const nodeHandler = toNodeHandler({
-    async fetch(request, context) {
-      const url = new URL(request.url)
-      if (url.pathname !== endpointPath) {
-        return new Response(JSON.stringify({ error: 'Not Found' }), {
-          status: 404,
-          headers: { 'content-type': 'application/json' },
-        })
+  const logError = (error: Error): void => {
+    process.stderr.write(`dsh-deep-research-mcp http error: ${sanitizePublicError(error.message)}\n`)
+  }
+
+  const mcpHandler = createMcpHandler(
+    () => createResearchMcpServer(options.service, { version }),
+    { onerror: logError },
+  )
+
+  const nodeHandler = toNodeHandler(mcpHandler, { onerror: logError })
+
+  const handleRequest = async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
+    // 1. Host 校验（在任何 URL 构造或读体之前完成，畸形 Host 返回 403 而非 500）
+    const hostHeader = firstHeader(req.headers.host)
+    const hostResult = validateHostHeader(hostHeader, allowedHostnames)
+    if (!hostResult.ok) {
+      writeJson(res, 403, { error: 'Host not allowed' })
+      return
+    }
+
+    // 2. 路径分流（免鉴权只读 /healthz；非 endpointPath 立刻 404）
+    const pathname = parsePathname(req.url)
+    const method = (req.method ?? 'GET').toUpperCase()
+    if (pathname === '/healthz') {
+      if (method !== 'GET' && method !== 'HEAD') {
+        writeJson(res, 405, { error: 'Method Not Allowed' })
+        return
       }
+      writeJson(res, 200, { ok: true, service: 'dsh-deep-research-mcp', version }, { 'cache-control': 'no-store' })
+      return
+    }
+    if (pathname !== endpointPath) {
+      writeJson(res, 404, { error: 'Not Found' })
+      return
+    }
 
-      const origin = request.headers.get('origin')
-      if (origin !== null && origin !== '' && !allowedOrigins.has(origin)) {
-        return new Response(JSON.stringify({ error: 'Origin not allowed' }), {
-          status: 403,
-          headers: { 'content-type': 'application/json' },
-        })
+    // 3. N24：Origin 严格白名单（存在即校验，拒绝空串 `Origin:` 与非白名单站）
+    const rawOrigin = req.headers.origin
+    if (rawOrigin !== undefined) {
+      const originVal = firstHeader(rawOrigin) ?? ''
+      if (!allowedOrigins.has(originVal.trim())) {
+        writeJson(res, 403, { error: 'Origin not allowed' })
+        return
       }
+    }
 
-      const authHeader = request.headers.get('authorization') ?? undefined
-      if (!verifyBearerToken(authHeader, options.authToken)) {
-        return new Response(JSON.stringify({ error: 'Unauthorized' }), {
-          status: 401,
-          headers: {
-            'content-type': 'application/json',
-            'www-authenticate': 'Bearer realm="dsh-deep-research-mcp"',
+    // 4. N10：常量时间 Bearer Token 鉴权（未过鉴权绝不缓冲 body）
+    const authHeader = firstHeader(req.headers.authorization)
+    if (!verifyBearerToken(authHeader, options.authToken)) {
+      writeJson(res, 401, { error: 'Unauthorized' }, { 'www-authenticate': 'Bearer realm="dsh-deep-research-mcp"' })
+      return
+    }
+
+    // 5. 快速拒绝声明超大 Content-Length
+    const declaredLenRaw = firstHeader(req.headers['content-length'])
+    if (declaredLenRaw !== undefined) {
+      const declared = Number(declaredLenRaw)
+      if (Number.isFinite(declared) && declared > maxBodyBytes) {
+        writeJson(res, 413, { error: `Payload too large (limit ${maxBodyBytes} bytes)` })
+        return
+      }
+    }
+
+    // 6. 单次流式受限读体（同步拦截 chunked transfer 超限，绝不混用 req.on('data') 与 toWebRequest）
+    if (method === 'GET' || method === 'HEAD') {
+      await nodeHandler(req as NodeIncomingMessageLike, res)
+      return
+    }
+
+    const bodyRes = await readBoundedBody(req, maxBodyBytes)
+    if (!bodyRes.ok) {
+      writeJson(res, 413, { error: `Payload too large (limit ${maxBodyBytes} bytes)` })
+      req.destroy()
+      return
+    }
+
+    const buffered = bodyRes.buffer
+    const replayReq: NodeIncomingMessageLike = {
+      method: req.method ?? 'POST',
+      url: req.url ?? endpointPath,
+      headers: req.headers,
+      [Symbol.asyncIterator]() {
+        let sent = false
+        return {
+          next() {
+            if (!sent && buffered.length > 0) {
+              sent = true
+              return Promise.resolve({ value: buffered, done: false })
+            }
+            return Promise.resolve({ value: undefined, done: true })
           },
-        })
-      }
-
-      return mcpHandler.fetch(request, context)
-    },
-  })
+        }
+      },
+    }
+    await nodeHandler(replayReq, res)
+  }
 
   const sockets = new Set<Socket>()
   const server: Server = createServer((req: IncomingMessage, res: ServerResponse) => {
-    void nodeHandler(req as NodeIncomingMessageLike, res).catch((error: unknown) => {
-      if (res.headersSent) {
-        res.end()
-        return
-      }
-      res.writeHead(500, { 'content-type': 'application/json' })
-      res.end(JSON.stringify({ error: sanitizePublicError(error instanceof Error ? error.message : String(error)) }))
+    void handleRequest(req, res).catch((error: unknown) => {
+      writeJson(res, 500, { error: sanitizePublicError(error instanceof Error ? error.message : String(error)) })
     })
   })
   server.on('connection', (socket) => {
@@ -119,11 +248,14 @@ export async function startHttpMcpServer(options: StartHttpMcpOptions): Promise<
   })
 
   const addr = server.address() as AddressInfo
+  const urlHost = host.includes(':') && !host.startsWith('[') ? `[${host}]` : host
   return {
     host,
     port: addr.port,
-    url: `http://${host}:${addr.port}${endpointPath}`,
+    url: `http://${urlHost}:${addr.port}${endpointPath}`,
+    healthUrl: `http://${urlHost}:${addr.port}/healthz`,
     async close() {
+      await mcpHandler.close().catch(() => { /* @silent-catch: 关闭阶段中止在飞现代流失败不阻塞 socket 回收 */ })
       for (const socket of sockets) socket.destroy()
       await new Promise<void>(res => server.close(() => { res() }))
     },

@@ -4,7 +4,7 @@
 > **当前发布形态 = 本地 tarball；npm publish 未执行（凭据未就绪）。以下 npm 顺序是发布后路径，不是当前完成条件。**
 > 决定理由与输掉的方案 = [release-versioning Note](../../notes/implemented/process/2026-10-25-release-versioning.md) · [current-install-fact Note](../../notes/implemented/process/2026-11-10-current-install-fact.md) · [0.3.0 pin Note](../../notes/implemented/process/2026-12-15-vendor-pin-bump-030rc2.md)。
 
-> **`mcp/` 服务包不进入 0.4.21 发布链**：`mcp/package.json` 为 `private: true`，以源码方式使用（见 [mcp/README.md](../../mcp/README.md)）；`_dist`、tag 与 handoff 只覆盖 `dsh-deep-research-pack`。若未来发布 MCP，须先把它纳入版本门、`export-dist`、`release-check` 与干净室安装测试，再改本段；决定见 [root-mcp Note](../../notes/implemented/architecture/2026-12-21-root-mcp-service-surface.md)。
+> **`mcp/` 服务包不进入 0.4.22 发布链**：`mcp/package.json` 为 `private: true`，以源码方式使用（见 [mcp/README.md](../../mcp/README.md)）；`_dist`、tag 与 handoff 只覆盖 `dsh-deep-research-pack`。若未来发布 MCP，须先把它纳入版本门、`export-dist`、`release-check` 与干净室安装测试，再改本段；决定见 [root-mcp Note](../../notes/implemented/architecture/2026-12-21-root-mcp-service-surface.md)。
 
 ## 单一版本源
 

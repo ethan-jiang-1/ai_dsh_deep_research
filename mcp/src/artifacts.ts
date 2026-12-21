@@ -1,0 +1,577 @@
+/**
+ * artifacts.ts — 硬化工作区/产物读取器、零影子 Critic 裁决投影与报告分层分页引擎。
+ *
+ * 安全红线（N20/N21/N22）：
+ *   1. `evidenceId` 严格受 `/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/` 约束，拒绝 `..`、`/`、`\`、空字节；
+ *   2. 任意盘上读取必须先 `lstatSync` 拒绝符号链接与非普通文件，再 `realpathSync` 确认落在 `bundleDir + sep` 内；
+ *   3. 单次读取上限 512KB，防止大文件 OOM；
+ *   4. 所有截断尾注零本机绝对路径泄露，只通过 `offset` 与 `resourceUri` 引导续读；
+ *   5. 所有 readiness / claims / evidence / 版本选择与摘要提取 100% 复用 `dsh-deep-research-pack/domain`（零影子契约）。
+ */
+import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs'
+import { join, sep } from 'node:path'
+import {
+  decodeClaimsAndVerdicts,
+  extractExecutiveSummary,
+  foldEvidenceSummary,
+  parseReadinessDeclaration,
+  projectBundleProgress,
+  readinessOfSources,
+  reviewVerdictOf,
+  runTypeFromQuestionText,
+  selectPreferredFinalFiles,
+  type DomainBundleProgress,
+  type DomainEvidenceCardSample,
+  type DomainEvidenceMeta,
+  type DomainReadinessCounts,
+  type DomainReviewVerdict,
+  type DomainRunHitlKind,
+  type DomainRunPhase,
+  type DomainRunType,
+  type PreferredFinalFiles,
+} from 'dsh-deep-research-pack/domain'
+import type { ClaimsSummary, ReadinessDetails, ReportArtifactKind } from './types.ts'
+
+export const EVIDENCE_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/
+export const MAX_ARTIFACT_READ_BYTES = 512 * 1024
+
+export const PARTIAL_UNVERIFIED_BANNER =
+  '> [!WARNING] UNVERIFIED PARTIAL DRAFT — Critic verification did NOT pass. Treat every claim below as provisional and disclose verification gaps to the end user.'
+
+/** 安全读取错误（由 `service.ts`/`tools.ts` 转成机器可读错误码）。 */
+export class ArtifactReadError extends Error {
+  readonly code: string
+
+  constructor(code: string, message: string) {
+    super(message)
+    this.name = 'ArtifactReadError'
+    this.code = code
+  }
+}
+
+/** 校验证据 ID（允许传 `e1` 或 `e1.md`，严禁路径穿越、分隔符、尾点与空字节）。 */
+export function normalizeEvidenceFilename(rawId: string): string {
+  const trimmed = rawId.trim()
+  if (
+    trimmed === ''
+    || trimmed.includes('\0')
+    || trimmed.includes('/')
+    || trimmed.includes('\\')
+    || trimmed.includes('..')
+    || trimmed.endsWith('.')
+    || !EVIDENCE_ID_RE.test(trimmed)
+  ) {
+    throw new ArtifactReadError('INVALID_EVIDENCE_ID', `Invalid evidenceId: ${rawId}`)
+  }
+  return /\.md$/i.test(trimmed) ? trimmed : `${trimmed}.md`
+}
+
+/** 硬化读取 bundle 内相对路径普通文本文件（拒 symlink / hardlink / 目录逃逸 / 超 512KB）。 */
+export function readBundleFileSafe(
+  bundleDir: string,
+  relPath: string,
+  maxBytes = MAX_ARTIFACT_READ_BYTES,
+): { readonly exists: true; readonly content: string } | { readonly exists: false } {
+  if (
+    relPath === ''
+    || relPath.includes('\0')
+    || relPath.startsWith('/')
+    || relPath.includes('\\')
+    || relPath.split('/').some(seg => seg === '' || seg === '.' || seg === '..')
+  ) {
+    throw new ArtifactReadError('PATH_TRAVERSAL_BLOCKED', `Rejected unsafe artifact path: ${relPath}`)
+  }
+  let rootStat: ReturnType<typeof lstatSync>
+  try {
+    rootStat = lstatSync(bundleDir)
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { exists: false }
+    throw error
+  }
+  if (rootStat.isSymbolicLink() || !rootStat.isDirectory()) {
+    throw new ArtifactReadError('PATH_TRAVERSAL_BLOCKED', 'Bundle root must be a real directory')
+  }
+  const realRoot = realpathSync(bundleDir)
+  const parts = relPath.split('/')
+  let cur = bundleDir
+  for (let i = 0; i < parts.length; i += 1) {
+    const part = parts[i]
+    if (part === undefined) continue
+    cur = join(cur, part)
+    let st: ReturnType<typeof lstatSync>
+    try {
+      st = lstatSync(cur)
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { exists: false }
+      throw error
+    }
+    if (st.isSymbolicLink()) {
+      throw new ArtifactReadError('SYMLINK_BLOCKED', `Refused to read symlink artifact: ${relPath}`)
+    }
+    const isLast = i === parts.length - 1
+    if (!isLast && !st.isDirectory()) return { exists: false }
+    if (isLast) {
+      if (!st.isFile()) return { exists: false }
+      if (st.nlink > 1) {
+        throw new ArtifactReadError('HARDLINK_BLOCKED', `Refused to read hardlinked artifact (nlink=${st.nlink}): ${relPath}`)
+      }
+      if (st.size > maxBytes) {
+        throw new ArtifactReadError('ARTIFACT_TOO_LARGE', `Artifact ${relPath} exceeds ${maxBytes} bytes limit`)
+      }
+    }
+  }
+  const realTarget = realpathSync(cur)
+  if (!realTarget.startsWith(`${realRoot}${sep}`)) {
+    throw new ArtifactReadError('PATH_TRAVERSAL_BLOCKED', `Artifact path escapes bundle boundary: ${relPath}`)
+  }
+  return { exists: true, content: readFileSync(realTarget, 'utf8') }
+}
+
+/** 列出 bundle 内合法 `evidence/*.md` 文件名（跳过 symlink / hardlink / 含 `..` 与非 `.md`）。 */
+export function listEvidenceFilenames(bundleDir: string): string[] {
+  const evidenceDir = join(bundleDir, 'evidence')
+  if (!existsSync(evidenceDir)) return []
+  try {
+    const dirStat = lstatSync(evidenceDir)
+    if (dirStat.isSymbolicLink() || !dirStat.isDirectory()) return []
+    const realRoot = realpathSync(bundleDir)
+    if (!realpathSync(evidenceDir).startsWith(`${realRoot}${sep}`)) return []
+    const out: string[] = []
+    for (const ent of readdirSync(evidenceDir, { withFileTypes: true })) {
+      if (!/\.md$/i.test(ent.name) || ent.name.includes('..') || !EVIDENCE_ID_RE.test(ent.name)) continue
+      const full = join(evidenceDir, ent.name)
+      try {
+        const st = lstatSync(full)
+        if (st.isSymbolicLink() || !st.isFile() || st.nlink > 1) continue
+        if (!realpathSync(full).startsWith(`${realRoot}${sep}`)) continue
+        out.push(ent.name)
+      } catch {
+        /* @silent-catch: 跳过单条不可读/竞态消失的证据条目 */
+      }
+    }
+    return out.sort()
+  } catch {
+    return []
+  }
+}
+
+/** 解析工作区内的权威 `drt_<slug>` 目录（优先 `preferredSlug`，否则按 `mtimeMs` 降序选最新）。 */
+export function resolveBundleDir(
+  workspaceDir: string,
+  preferredSlug?: string | null,
+): { readonly slug: string; readonly dir: string } | null {
+  if (!existsSync(workspaceDir)) return null
+  let realWs: string
+  try {
+    const wsStat = lstatSync(workspaceDir)
+    if (wsStat.isSymbolicLink() || !wsStat.isDirectory()) return null
+    realWs = realpathSync(workspaceDir)
+  } catch {
+    return null
+  }
+
+  const checkDir = (dirName: string): { readonly slug: string; readonly dir: string; readonly mtimeMs: number } | null => {
+    if (!dirName.startsWith('drt_') || dirName.includes('/') || dirName.includes('\\') || dirName.includes('..')) {
+      return null
+    }
+    const candidate = join(workspaceDir, dirName)
+    if (!existsSync(candidate)) return null
+    try {
+      const st = lstatSync(candidate)
+      if (st.isSymbolicLink() || !st.isDirectory()) return null
+      if (!realpathSync(candidate).startsWith(`${realWs}${sep}`)) return null
+      return { slug: dirName.slice(4), dir: candidate, mtimeMs: statSync(candidate).mtimeMs }
+    } catch {
+      return null
+    }
+  }
+
+  if (typeof preferredSlug === 'string' && preferredSlug.trim() !== '') {
+    const bare = preferredSlug.trim().replace(/^drt_/, '')
+    const hit = checkDir(`drt_${bare}`)
+    if (hit !== null) return { slug: hit.slug, dir: hit.dir }
+  }
+
+  let candidates: Array<{ readonly slug: string; readonly dir: string; readonly mtimeMs: number }> = []
+  try {
+    candidates = readdirSync(workspaceDir)
+      .filter(name => name.startsWith('drt_'))
+      .map(name => checkDir(name))
+      .filter((x): x is { readonly slug: string; readonly dir: string; readonly mtimeMs: number } => x !== null)
+      .sort((a, b) => (b.mtimeMs !== a.mtimeMs ? b.mtimeMs - a.mtimeMs : (b.slug < a.slug ? -1 : b.slug > a.slug ? 1 : 0)))
+  } catch {
+    return null
+  }
+  const best = candidates[0]
+  return best === undefined ? null : { slug: best.slug, dir: best.dir }
+}
+
+/** 单次工作区盘面完整投影结果（零影子解析）。 */
+export interface BundleInspection {
+  readonly slug: string | null
+  readonly bundleDir: string | null
+  readonly runType: DomainRunType
+  readonly readinessDetails: ReadinessDetails
+  readonly readinessPath: string | null
+  readonly verified: boolean
+  readonly claimsSummary: ClaimsSummary | null
+  readonly evidenceCards: readonly DomainEvidenceMeta[]
+  readonly evidenceFilenames: readonly string[]
+  readonly evidenceCount: number
+  readonly gapCount: number
+  readonly finalFiles: PreferredFinalFiles
+  readonly progress: DomainBundleProgress
+  readonly availableArtifacts: readonly ReportArtifactKind[]
+  readonly executiveSummary: string
+}
+
+function verdictToStatus(verdict: DomainReviewVerdict): ReadinessDetails['status'] {
+  if (verdict === 'pass') return 'PASS'
+  if (verdict === 'fail') return 'FAIL'
+  if (verdict === 'conflict') return 'CONFLICT'
+  if (verdict === 'unconfirmed') return 'UNCONFIRMED'
+  return 'ABSENT'
+}
+
+function readOptionalSafe(bundleDir: string, relPath: string): { readonly state: 'ok' | 'absent' | 'empty' | 'unreadable'; readonly text: string | null } {
+  try {
+    const res = readBundleFileSafe(bundleDir, relPath)
+    if (!res.exists) return { state: 'absent', text: null }
+    if (res.content.trim() === '') return { state: 'empty', text: res.content }
+    return { state: 'ok', text: res.content }
+  } catch {
+    return { state: 'unreadable', text: null }
+  }
+}
+
+/** 扫描并投影隔离工作区内的深研 bundle 全量状态（100% 复用 `dsh-deep-research-pack/domain`）。 */
+export function inspectBundleState(
+  workspaceDir: string,
+  options: {
+    readonly preferredSlug?: string | null
+    readonly livePhase?: DomainRunPhase | null
+    readonly liveHitlKind?: DomainRunHitlKind | null
+    readonly delivered?: boolean
+    readonly guardBlock?: 'circuit_open' | 'present_prereq' | null
+    readonly guardMessage?: string | null
+    readonly fallbackText?: string | null
+  } = {},
+): BundleInspection {
+  const resolved = resolveBundleDir(workspaceDir, options.preferredSlug)
+  if (resolved === null) {
+    const emptyReadiness: ReadinessDetails = {
+      status: 'ABSENT',
+      verdict: 'absent',
+      conditional: false,
+      counts: null,
+      summary: 'No research bundle created yet.',
+    }
+    const progress = projectBundleProgress({
+      slug: null,
+      runType: null,
+      hasQuestion: false,
+      hasPlanOrTopics: false,
+      hasFindings: false,
+      hasFinalDraft: false,
+      hasReadable: false,
+      hasReviewArtifact: false,
+      evidenceCount: 0,
+      gapCount: 0,
+      reviewVerdict: 'absent',
+      ...(options.livePhase !== undefined ? { livePhase: options.livePhase } : {}),
+      ...(options.liveHitlKind !== undefined ? { liveHitlKind: options.liveHitlKind } : {}),
+      ...(options.delivered !== undefined ? { delivered: options.delivered } : {}),
+      ...(options.guardBlock !== undefined ? { guardBlock: options.guardBlock } : {}),
+      ...(options.guardMessage !== undefined ? { guardMessage: options.guardMessage } : {}),
+    })
+    return {
+      slug: null,
+      bundleDir: null,
+      runType: null,
+      readinessDetails: emptyReadiness,
+      readinessPath: null,
+      verified: false,
+      claimsSummary: null,
+      evidenceCards: [],
+      evidenceFilenames: [],
+      evidenceCount: 0,
+      gapCount: 0,
+      finalFiles: {
+        preferred: null,
+        audit: null,
+        reader: null,
+        brief: null,
+        latestFinalVersion: null,
+        latestReaderVersion: null,
+      },
+      progress,
+      availableArtifacts: [],
+      executiveSummary: extractExecutiveSummary({ fallbackText: options.fallbackText ?? null }),
+    }
+  }
+
+  const { slug, dir: bundleDir } = resolved
+  const questionRead = readOptionalSafe(bundleDir, 'question.md')
+  const topicsRead = readOptionalSafe(bundleDir, 'topics.md')
+  const planRead = readOptionalSafe(bundleDir, 'plan.md')
+  const findingsRead = readOptionalSafe(bundleDir, 'findings.md')
+  const reviewRead = readOptionalSafe(bundleDir, 'review.md')
+  const readinessRead = readOptionalSafe(bundleDir, 'review/readiness.json')
+  const reviewDirPath = join(bundleDir, 'review')
+  let hasReviewDir = false
+  try {
+    const revStat = lstatSync(reviewDirPath)
+    hasReviewDir = !revStat.isSymbolicLink() && revStat.isDirectory()
+  } catch {
+    hasReviewDir = false
+  }
+  const runType = runTypeFromQuestionText(questionRead.text)
+
+  // 1. Critic readiness 零影子裁决（严格通过 dsh-deep-research-pack/domain）
+  const reading = readinessOfSources({
+    reviewText: reviewRead.text,
+    declarationText: readinessRead.state === 'ok' || readinessRead.state === 'empty' ? readinessRead.text : null,
+    hasReviewDir,
+  })
+  const verdict = reviewVerdictOf(reading, {
+    review: reviewRead.state,
+    readiness: readinessRead.state,
+  })
+  const parsedDecl = readinessRead.state === 'ok' && readinessRead.text !== null
+    ? parseReadinessDeclaration(readinessRead.text)
+    : null
+  const counts: DomainReadinessCounts | null = parsedDecl !== null && parsedDecl.ok ? parsedDecl.value.counts : null
+  const round = parsedDecl !== null && parsedDecl.ok ? parsedDecl.value.round : undefined
+  const at = parsedDecl !== null && parsedDecl.ok ? parsedDecl.value.at : undefined
+  const status = verdictToStatus(verdict)
+  const readinessSummary = reading.detail
+    ?? (counts !== null
+      ? `readiness=${status} (critical=${counts.critical}, major=${counts.major}, minor=${counts.minor}, unverified=${counts.unverified}, rechecked_urls=${counts.rechecked_urls})`
+      : `readiness=${status}`)
+  const readinessDetails: ReadinessDetails = {
+    status,
+    verdict,
+    conditional: reading.conditional,
+    ...(round !== undefined ? { round } : {}),
+    ...(at !== undefined ? { at } : {}),
+    counts,
+    summary: readinessSummary,
+  }
+  const readinessPath = readinessRead.state !== 'absent' ? join(bundleDir, 'review', 'readiness.json') : null
+
+  // 2. Claims & Verdicts 联合解码
+  const claimsRead = readOptionalSafe(bundleDir, 'review/claims.json')
+  const rootClaimsRead = claimsRead.state === 'absent' ? readOptionalSafe(bundleDir, 'claims.json') : claimsRead
+  const verdictsTexts: string[] = []
+  if (hasReviewDir) {
+    try {
+      const reviewFiles = readdirSync(join(bundleDir, 'review'))
+      const rounds = reviewFiles
+        .map((name) => {
+          const m = /^verdicts-r([1-9]\d*)\.json$/.exec(name)
+          return m?.[1] === undefined ? null : { name, round: Number(m[1]) }
+        })
+        .filter((x): x is { readonly name: string; readonly round: number } => x !== null)
+        .sort((a, b) => a.round - b.round)
+      for (const r of rounds) {
+        const vr = readOptionalSafe(bundleDir, `review/${r.name}`)
+        if (vr.text !== null) verdictsTexts.push(vr.text)
+      }
+    } catch {
+      /* @silent-catch: review 目录列表失败时回落单文件检查 */
+    }
+  }
+  if (verdictsTexts.length === 0) {
+    const legacyV = readOptionalSafe(bundleDir, 'verdicts.json')
+    if (legacyV.text !== null) verdictsTexts.push(legacyV.text)
+  }
+  const claimsSummary: ClaimsSummary | null = rootClaimsRead.state !== 'absent' || verdictsTexts.length > 0
+    ? decodeClaimsAndVerdicts({ claimsText: rootClaimsRead.text, verdictsTexts })
+    : null
+
+  // 3. Evidence Matrix 零影子折叠
+  const evidenceFilenames = listEvidenceFilenames(bundleDir)
+  const samples: DomainEvidenceCardSample[] = evidenceFilenames.map((name) => {
+    const r = readOptionalSafe(bundleDir, `evidence/${name}`)
+    return { name, state: r.state, text: r.text }
+  })
+  const evidenceMatrix = foldEvidenceSummary({
+    topicsState: topicsRead.state,
+    topicsText: topicsRead.text,
+    evidenceState: existsSync(join(bundleDir, 'evidence')) ? 'ok' : 'absent',
+    cards: samples,
+  })
+
+  // 4. 终稿版本选择（v10 > v2 且同版读者版不压过新版审计版）
+  let finalDirFiles: string[] = []
+  const finalDir = join(bundleDir, 'final')
+  if (existsSync(finalDir)) {
+    try {
+      const st = lstatSync(finalDir)
+      if (!st.isSymbolicLink() && st.isDirectory()) {
+        finalDirFiles = readdirSync(finalDir)
+      }
+    } catch {
+      finalDirFiles = []
+    }
+  }
+  const hasRootFinalMd = readOptionalSafe(bundleDir, 'final.md').state === 'ok'
+  const finalFiles = selectPreferredFinalFiles(finalDirFiles, hasRootFinalMd)
+
+  const briefText = finalFiles.brief !== null ? readOptionalSafe(bundleDir, finalFiles.brief).text : null
+  const readableText = finalFiles.reader !== null ? readOptionalSafe(bundleDir, finalFiles.reader).text : null
+  const finalText = finalFiles.audit !== null ? readOptionalSafe(bundleDir, finalFiles.audit).text : null
+
+  const executiveSummary = extractExecutiveSummary({
+    briefText,
+    readableText,
+    finalText,
+    findingsText: findingsRead.text,
+    fallbackText: options.fallbackText ?? null,
+  })
+
+  const availableArtifacts: ReportArtifactKind[] = []
+  if (finalFiles.reader !== null) availableArtifacts.push('readable')
+  if (finalFiles.audit !== null) availableArtifacts.push('final')
+  if (findingsRead.state === 'ok') availableArtifacts.push('findings')
+  if (reviewRead.state === 'ok') availableArtifacts.push('review')
+  if (readinessRead.state === 'ok') availableArtifacts.push('readiness')
+  if (evidenceFilenames.length > 0) availableArtifacts.push('evidence_list', 'evidence')
+
+  const progress = projectBundleProgress({
+    slug,
+    runType,
+    hasQuestion: questionRead.state === 'ok',
+    hasPlanOrTopics: planRead.state === 'ok' || topicsRead.state === 'ok',
+    hasFindings: findingsRead.state === 'ok',
+    hasFinalDraft: finalFiles.audit !== null || hasRootFinalMd,
+    hasReadable: finalFiles.reader !== null,
+    hasReviewArtifact: reviewRead.state === 'ok' || readinessRead.state === 'ok',
+    evidenceCount: evidenceMatrix.validCards,
+    gapCount: evidenceMatrix.gapCards,
+    reviewVerdict: verdict,
+    ...(options.livePhase !== undefined ? { livePhase: options.livePhase } : {}),
+    ...(options.liveHitlKind !== undefined ? { liveHitlKind: options.liveHitlKind } : {}),
+    ...(options.delivered !== undefined ? { delivered: options.delivered } : {}),
+    ...(options.guardBlock !== undefined ? { guardBlock: options.guardBlock } : {}),
+    ...(options.guardMessage !== undefined ? { guardMessage: options.guardMessage } : {}),
+  })
+
+  // verified: Critic 明确 PASS，或 quick_factual 明确豁免审查且无冲突/失败
+  const verified = verdict === 'pass' || (runType === 'quick_factual' && verdict === 'absent' && options.delivered === true)
+
+  return {
+    slug,
+    bundleDir,
+    runType,
+    readinessDetails,
+    readinessPath,
+    verified,
+    claimsSummary,
+    evidenceCards: evidenceMatrix.cards,
+    evidenceFilenames,
+    evidenceCount: evidenceMatrix.validCards,
+    gapCount: evidenceMatrix.gapCards,
+    finalFiles,
+    progress,
+    availableArtifacts,
+    executiveSummary,
+  }
+}
+
+/** 提取 Markdown 二/三级标题目录大纲（供 `view: "brief"` 导航）。 */
+export function extractMarkdownOutline(markdown: string): string[] {
+  const out: string[] = []
+  let inFence = false
+  for (const line of markdown.split(/\r?\n/)) {
+    if (/^\s*```/.test(line)) {
+      inFence = !inFence
+      continue
+    }
+    if (inFence) continue
+    const m = /^(#{1,3})\s+(.+)$/.exec(line.trim())
+    if (m?.[1] !== undefined && m[2] !== undefined) {
+      out.push(`${m[1]} ${m[2].trim()}`)
+      if (out.length >= 40) break
+    }
+  }
+  return out
+}
+
+/** 按标题关键词抽取单个章节内容（不区分大小写子串匹配；未命中返回 null）。 */
+export function extractMarkdownSection(markdown: string, sectionQuery: string): string | null {
+  const needle = sectionQuery.trim().toLowerCase()
+  if (needle === '') return null
+  const lines = markdown.split(/\r?\n/)
+  let inFence = false
+  let matchStart = -1
+  let matchLevel = 0
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i] ?? ''
+    if (/^\s*```/.test(line)) {
+      inFence = !inFence
+      continue
+    }
+    if (inFence) continue
+    const m = /^(#{1,6})\s+(.+)$/.exec(line.trim())
+    if (m?.[1] === undefined || m[2] === undefined) continue
+    const level = m[1].length
+    const title = m[2].trim().toLowerCase()
+    if (matchStart === -1) {
+      if (title.includes(needle)) {
+        matchStart = i
+        matchLevel = level
+      }
+    } else if (level <= matchLevel) {
+      return lines.slice(matchStart, i).join('\n').trim()
+    }
+  }
+  if (matchStart >= 0) {
+    return lines.slice(matchStart).join('\n').trim()
+  }
+  return null
+}
+
+/** 纯协议内分页切片（零本机路径泄露，给出清晰 `offset` 与 `resourceUri` 续读指引）。 */
+export function paginateArtifactText(input: {
+  readonly fullText: string
+  readonly offset: number
+  readonly maxChars: number
+  readonly jobId: string
+  readonly view: 'brief' | 'full' | 'artifact'
+  readonly artifact: ReportArtifactKind
+  readonly resourceUri: string
+  readonly section?: string
+  readonly evidenceId?: string
+}): {
+  readonly content: string
+  readonly offset: number
+  readonly returnedChars: number
+  readonly totalChars: number
+  readonly hasMore: boolean
+  readonly nextOffset: number | null
+} {
+  const totalChars = input.fullText.length
+  const safeOffset = Math.max(0, Math.min(totalChars, Math.trunc(input.offset)))
+  const safeMax = Math.max(256, Math.min(60_000, Math.trunc(input.maxChars)))
+  const slice = input.fullText.slice(safeOffset, safeOffset + safeMax)
+  const endOffset = safeOffset + slice.length
+  const hasMore = endOffset < totalChars
+  const nextOffset = hasMore ? endOffset : null
+  const nextView = input.view === 'brief' ? 'full' : input.view
+  const extraArgs = [
+    input.section !== undefined ? `, section=${JSON.stringify(input.section)}` : '',
+    input.evidenceId !== undefined ? `, evidenceId=${JSON.stringify(input.evidenceId)}` : '',
+  ].join('')
+  const content = hasMore
+    ? `${slice}\n\n...[truncated at ${endOffset}/${totalChars} chars; call research_report(jobId=${JSON.stringify(input.jobId)}, view=${JSON.stringify(nextView)}, artifact=${JSON.stringify(input.artifact)}${extraArgs}, offset=${nextOffset}) or read MCP resource ${input.resourceUri}]`
+    : slice
+  return {
+    content,
+    offset: safeOffset,
+    returnedChars: slice.length,
+    totalChars,
+    hasMore,
+    nextOffset,
+  }
+}

@@ -1,6 +1,6 @@
 {
   "name": "dsh-deep-research-pack",
-  "version": "0.4.21",
+  "version": "0.4.22",
   "private": false,
   "type": "module",
   "description": "Deep Research multi-role plugin pack for DeepSeek Harness (DSH): 4 research role presets (Lead / Scout / Analyst / Critic) + 1 method-editor preset + 2 non-role worker profiles (Research Worker / Research Wave Executor) + host bundle rows (preset roster, deliverables, Lead-only Agent Teams wiring, research cockpit). Methodology kernel from codex Deep Research harness. Repository docs: https://github.com/ethan-jiang-1/ai_dsh_deep_research",
@@ -63,6 +63,7 @@
     "lib/types/guards/index.d.ts",
     "lib/types/guards/policy.d.ts",
     "lib/types/hitl.d.ts",
+    "lib/types/domain.d.ts",
     "locale-guards/**",
     "icon.svg",
     "scripts/**"
@@ -198,6 +199,10 @@
     "./hitl": {
       "types": "./lib/types/hitl.d.ts",
       "default": "./lib/hitl.js"
+    },
+    "./domain": {
+      "types": "./lib/types/domain.d.ts",
+      "default": "./lib/domain.js"
     }
   },
   "scripts": {

@@ -23,13 +23,13 @@
 dsh --profile deep-research --from-default-profile web --dump-default-config
 
 # 2) 装插件（单包即可，DSH 0.3.0 原生内置 Agent Teams）
-dsh plugin --profile deep-research add file:/path/to/dsh-deep-research-pack-0.4.21.tgz
+dsh plugin --profile deep-research add file:/path/to/dsh-deep-research-pack-0.4.22.tgz
 
 # 3) 启动
 dsh --profile deep-research
 ```
 
-第 1 步只建配置，不装包。把 `/path/to/dsh-deep-research-pack-0.4.21.tgz` 换成你下载的安装包（发布页或交付目录里的 tgz，与手册同目录；源码 clone 无 tgz 时按下方源码交付路径生成）。npm / Plugins 页装包是发布后路径（当前 staged）；本地安装用上面的 tarball。
+第 1 步只建配置，不装包。把 `/path/to/dsh-deep-research-pack-0.4.22.tgz` 换成你下载的安装包（发布页或交付目录里的 tgz，与手册同目录；源码 clone 无 tgz 时按下方源码交付路径生成）。npm / Plugins 页装包是发布后路径（当前 staged）；本地安装用上面的 tarball。
 
 > 从源码交付（手里没有现成 tgz 时）：`git clone --recurse-submodules` → `pnpm install` →
 > `bash tools/build/vendor-build.sh` → `node tools/release/export-dist.ts`，再按手册装 `_dist/` 新生成的 tgz；
@@ -71,7 +71,7 @@ dsh --profile deep-research
 
 ## 更多
 
-- 跨插件 MCP 服务（source-only，未进入 0.4.21 发布链）：[mcp/README.md](mcp/README.md)
+- 跨插件 MCP 服务（source-only，未进入 0.4.22 发布链）：[mcp/README.md](mcp/README.md)
 - 完整安装、升级、卸载、排障与安全：[_dist/安装手册.md](_dist/安装手册.md)
 - 想改这个仓库：[CONTRIBUTING.md](CONTRIBUTING.md)；让 Agent 接手：[AGENTS.md](AGENTS.md)；调试先看 [probes/](probes/README.md)
 - 设计、决策与方法论：[docs/README.md](./docs/README.md)

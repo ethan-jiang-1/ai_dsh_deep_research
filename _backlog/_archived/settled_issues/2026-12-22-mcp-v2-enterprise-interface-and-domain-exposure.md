@@ -1,12 +1,12 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-22
 ---
 
 # 推敲：MCP V2 — 企业级接口暴露、深研领域能力零影子透出与协议/安全缺陷根治
 
-> 立卡：2026-12-22 ｜ 状态：待落地 ｜ 类型：Feature ｜ 结论倾向：现在做 ｜ 可关闭：否
-> 去向：implemented — `notes/implemented/architecture/2026-12-22-mcp-v2-enterprise-interface-and-domain-exposure.md`（交付与 Note 同变更关闭；业务验收 owner：用户）
+> 立卡：2026-12-22 ｜ 状态：已结 ｜ 类型：Feature ｜ 结论倾向：现在做 ｜ 可关闭：是
+> 去向：implemented — [MCP V2 交付与验证总账 Note](../../../notes/implemented/architecture/2026-12-22-mcp-v2-enterprise-interface-and-domain-exposure.md)（同变更归档；业务验收 owner：用户）
 
 **问题与期望结果：** Phase 1 已跑通 `dsh-deep-research-mcp` 的 V1 工程骨架（4 工具 + 隔离 `deep-research-sdk` + T0–T4 自动化），但站在 **MCP 协议规范 + 企业内部长耗时分析服务标准 + 本仓 Deep Research Owner** 视角，当前暴露仍停留在“提交 → 瞎轮询 → 拿黑盒 60KB Markdown”的初级形态，且经 3 路独立源码评审实证存在 8 类线上会直接踩爆的硬缺陷（跨厂商 `oneOf` 拒收 & DSH PTC 全退化 `unknown`、`clarification` 伪造推荐项击穿 N3、盲 LLM 轮询风暴、截断尾注引诱越权 `read_file` 触发审批弹窗、`hitl-resolver` 影子 `readiness.json` 解析器 fail-open、`sdk-runner` 版本排序与交付误判、HTTP/stdio 运维缺口）。
 期望通过本卡一步到位把 `mcp/` 升级到**企业级 V2 标准**：既保持 **0 字节 `instructions` + 100% 穿透只读防火墙（`ai_dsh_deals` 兼容）**，又做到 **Tool-First 100% 自完备（5 个安全动词工具）+ MCP Resources 只读产物树镜像 + `dsh-deep-research-pack` 零影子契约复用 + 现代 MCP `annotations` / `outputSchema` / `structuredContent` / 有界长轮询 / HATEOAS `nextAction`**，让任何下游 DSH 插件或标准 MCP 客户端（Claude Desktop / Cursor / 企业编排器）一挂就能稳定、安全、高信噪比地用出本仓深研护城河。
@@ -17,7 +17,7 @@ opened: 2026-12-22
 1. `research_report` 缺省 `view`：**推荐 `"brief"`**（真摘要 + Critic 质量徽章 + 目录大纲 + 前 6,000 字预览 + `nextOffset`，保护下游上下文窗口；需全文传 `view: "full"`）；
 2. `research_status` 缺省 `waitSeconds`：**推荐 `15`**（范围 `0..25`，终态/挂起 0ms 秒返、运行中遇状态跃迁即时唤醒，彻底根治盲 LLM 轮询风暴；程序化调用方显式传 `waitSeconds: 0` 即刻返回）。
 
-**下一步：** 用户确认开工（及上述两项默认值）后，按本卡 `## 方案与取舍` 一次性高质量实施、完成全部先红后绿负控与 T0–T4 实跑验收，同变更写 `implemented` Note 并归档本卡。
+**下一步：** 已归档，交付证据与全部验证记录见 [implemented Note](../../../notes/implemented/architecture/2026-12-22-mcp-v2-enterprise-interface-and-domain-exposure.md)。
 
 ---
 
@@ -25,16 +25,16 @@ opened: 2026-12-22
 
 ### 1. 历史 ADR 与否决边界核对（全仓二步找法）
 
-- **Phase 0 & Phase 1 既有决策**：[core-shell-decoupling Note](../../notes/implemented/architecture/2026-12-21-core-shell-decoupling-and-sdk-pilot.md)、[root-mcp-service-surface Note](../../notes/implemented/architecture/2026-12-21-root-mcp-service-surface.md)、[root-mcp-service-and-auto-testbed Note](../../notes/implemented/architecture/2026-12-21-root-mcp-service-and-auto-testbed.md) —— 维持壳核分离、人类 Web 壳 `cordis.patch.yml` 零改动、根目录 `mcp/` 独立服务包与 `vendor/dsh/` 绝对只读铁律。
-- **零审批 UX 铁律**：[docs/contracts/approval-ux.md](../../docs/contracts/approval-ux.md) —— MCP 返回给下游模型的任何文案不得引诱下游去读写工作区外本机路径（否则触发 DSH 审批弹窗）。
-- **状态与交付事实正本**：[docs/contracts/data-model.md](../../docs/contracts/data-model.md) —— 交付判定以盘上 `review/readiness.json` + `final/vN.md` + `deliverables/presented` 为唯一权威，口头宣告或 `session/wait` 静默本身不是交付依据。
-- **`notes/rejected/` 核查**：已全量核查 `notes/rejected/`（11 份），特别确认 [2026-10-06-hitl-feedback-protocol.md](../../notes/rejected/feature/2026-10-06-hitl-feedback-protocol.md) —— 本仓 HITL 走结构化选项卡，不在 MCP 层引入自由文本 `[ACCEPTED]/[EDIT_PLAN]` 标记路由，坚持结构化 `questionId` + `answers: [{ id, selected?, custom? }]`。
+- **Phase 0 & Phase 1 既有决策**：[core-shell-decoupling Note](../../../notes/implemented/architecture/2026-12-21-core-shell-decoupling-and-sdk-pilot.md)、[root-mcp-service-surface Note](../../../notes/implemented/architecture/2026-12-21-root-mcp-service-surface.md)、[root-mcp-service-and-auto-testbed Note](../../../notes/implemented/architecture/2026-12-21-root-mcp-service-and-auto-testbed.md) —— 维持壳核分离、人类 Web 壳 `cordis.patch.yml` 零改动、根目录 `mcp/` 独立服务包与 `vendor/dsh/` 绝对只读铁律。
+- **零审批 UX 铁律**：[docs/contracts/approval-ux.md](../../../docs/contracts/approval-ux.md) —— MCP 返回给下游模型的任何文案不得引诱下游去读写工作区外本机路径（否则触发 DSH 审批弹窗）。
+- **状态与交付事实正本**：[docs/contracts/data-model.md](../../../docs/contracts/data-model.md) —— 交付判定以盘上 `review/readiness.json` + `final/vN.md` + `deliverables/presented` 为唯一权威，口头宣告或 `session/wait` 静默本身不是交付依据。
+- **`notes/rejected/` 核查**：已全量核查 `notes/rejected/`（11 份），特别确认 [2026-10-06-hitl-feedback-protocol.md](../../../notes/rejected/feature/2026-10-06-hitl-feedback-protocol.md) —— 本仓 HITL 走结构化选项卡，不在 MCP 层引入自由文本 `[ACCEPTED]/[EDIT_PLAN]` 标记路由，坚持结构化 `questionId` + `answers: [{ id, selected?, custom? }]`。
 
 ### 2. 三路 Subagent 源码实证发现的 8 大硬缺陷
 
 #### D1（P0 · 协议/跨厂商）：`research_answer` 顶层 `oneOf` 炸裂 + Zod 4 Schema 导致 DSH PTC 全员退化 `unknown`
 - **证据**：
-  - [mcp/src/tools.ts](../../mcp/src/tools.ts) 的 `AnswerInputSchema` 使用 `z.discriminatedUnion`，经实测 `@modelcontextprotocol/server@2.2.0` 的 `standardSchemaToJsonSchema` 会强制在根部叠加 `type: "object"` 与 `oneOf`（无顶层 `properties`）—— OpenAI / Gemini API 直接 HTTP 400 拒收，Anthropic / Cursor 剥离后模型看不到任何参数。
+  - [mcp/src/tools.ts](../../../mcp/src/tools.ts) 的 `AnswerInputSchema` 使用 `z.discriminatedUnion`，经实测 `@modelcontextprotocol/server@2.2.0` 的 `standardSchemaToJsonSchema` 会强制在根部叠加 `type: "object"` 与 `oneOf`（无顶层 `properties`）—— OpenAI / Gemini API 直接 HTTP 400 拒收，Anthropic / Cursor 剥离后模型看不到任何参数。
   - 核查 `vendor/dsh/packages/core/tools/src/json-schema.ts`（`assertSupportedJsonSchema`）确认其**严格白名单子集**：
     - 仅允许约束关键字：`type`（单字符串，禁 `["string","null"]`）、`oneOf`（禁与 `type`/`properties` 同级共存）、`properties`、`required`（键必须在 `properties` 内）、`additionalProperties`（仅 boolean）、`items`、`enum`、`const`；
     - 仅允许注解关键字：`description`、`title`、`default`、`examples`；
@@ -46,16 +46,16 @@ opened: 2026-12-22
   - `inputSchema` 保留 Zod 运行时验证，同时用轻量 `StandardSchemaWithJSON` 包装层让 wire `jsonSchema.input` 输出干净的 DSH 合法子集——实测同步满足 AJV、DSH PTC 强类型、DSH Native 与 OpenAI/Anthropic/Gemini。
 
 #### D2（P0 · 安全/防越权）：`clarification` 伪造假 `recommendedAnswers`，在下游击穿 N3 红线
-- **证据**：[mcp/src/hitl-resolver.ts](../../mcp/src/hitl-resolver.ts) 中 `buildRecommendedAnswers` 对 `cardKind === 'clarification'` 仍以 `fallbackToFirst = true` 强行把选项 `[0]` 填成 `recommendedAnswers`。
+- **证据**：[mcp/src/hitl-resolver.ts](../../../mcp/src/hitl-resolver.ts) 中 `buildRecommendedAnswers` 对 `cardKind === 'clarification'` 仍以 `fallbackToFirst = true` 强行把选项 `[0]` 填成 `recommendedAnswers`。
 - **后果**：下游盲 LLM 收到 `pendingQuestion` 后看到非空 `recommendedAnswers`，直接调 `research_answer(action="use_recommended")` 替人类猜答业务歧义问题，彻底绕过 N3。
 - **解法**：`clarification` 传 `fallbackToFirst = false`（仅选项文案显式带 `推荐/recommended/默认/default` 时才填，否则 `[]`）；`pendingQuestion` 增 `mustAskUser: boolean`；当 `recommendedAnswers` 为空时硬拒 `use_recommended`（错误码 `NO_RECOMMENDED_ANSWER`）。
 
 #### D3（P0 · 交互契约）：多题挂起卡片结构丢失
-- **证据**：[mcp/src/types.ts](../../mcp/src/types.ts) 的 `PendingQuestion.questions` 是多题数组（HITL1-A 有 3 题），但 [mcp/src/tools.ts](../../mcp/src/tools.ts) 与 [mcp/src/service.ts](../../mcp/src/service.ts) 只接扁平 `selected?: string[]` + `custom?: string`，无题号映射。
+- **证据**：[mcp/src/types.ts](../../../mcp/src/types.ts) 的 `PendingQuestion.questions` 是多题数组（HITL1-A 有 3 题），但 [mcp/src/tools.ts](../../../mcp/src/tools.ts) 与 [mcp/src/service.ts](../../../mcp/src/service.ts) 只接扁平 `selected?: string[]` + `custom?: string`，无题号映射。
 - **解法**：`research_answer` 新增 `answers?: Array<{ id: string; selected?: string[]; custom?: string }>`，并保留 `selected`/`custom` 作为单题简写向后兼容。
 
 #### D4（P0 · 零审批 UX & 上下文安全）：`research_report` 60KB 上下文炸弹 + 本机路径引诱越权读盘
-- **证据**：[mcp/src/service.ts](../../mcp/src/service.ts) 默认 `maxChars = 60_000` 会直接撑爆下游对话上下文；截断提示写 `...[truncated; read full file at /Users/.../readable-v1.md]`，不仅在 HTTP 模式泄露服务端 OS/目录结构，更会引诱沙箱内的 `ai_dsh_deals` 调 `read_file` 越界读盘触发 DSH 审批弹窗；同时缺 `offset` 分页与 `review`/`readiness`/`findings`/`evidence` 下钻入口。
+- **证据**：[mcp/src/service.ts](../../../mcp/src/service.ts) 默认 `maxChars = 60_000` 会直接撑爆下游对话上下文；截断提示写 `...[truncated; read full file at /Users/.../readable-v1.md]`，不仅在 HTTP 模式泄露服务端 OS/目录结构，更会引诱沙箱内的 `ai_dsh_deals` 调 `read_file` 越界读盘触发 DSH 审批弹窗；同时缺 `offset` 分页与 `review`/`readiness`/`findings`/`evidence` 下钻入口。
 - **解法**：默认隐藏本机绝对路径（仅显式 `--expose-local-paths` 开启，HTTP 模式默认禁止/告警）；`research_report` 支持 `view: "brief" | "full" | "artifact"` + `offset` / `maxChars` / `section` + `artifact` / `evidenceId`，截断尾注改为自包含续读指令（`offset` 或 `resourceUri`）。
 
 #### D5（P0 · LLM 轨迹）：`research_status` 缺有界长轮询，盲 LLM 一接即发“轮询风暴”
@@ -64,7 +64,7 @@ opened: 2026-12-22
 - **解法**：`research_status` 增加 `waitSeconds`（整数 `0..25`，默认推荐 `15`，远低于 30s/60s 超时），订阅内存 per-job 状态变更事件，状态一变或 `ctx.mcpReq.signal` 取消立刻返回并清理监听；客户端提供 `progressToken` 时顺带推送 `notifications/progress`。
 
 #### D6（P0 · 零影子契约）：`hitl-resolver.ts` 藏有影子 `readiness.json` 解析器且 fail-open
-- **证据**：[mcp/src/hitl-resolver.ts](../../mcp/src/hitl-resolver.ts) 手写 `inspectWorkspaceReadiness`，存在 5 处与本仓正本 [review-readiness.ts](../../packages/deep-research-pack/src/lib/review/review-readiness.ts) 脱节的 bug：
+- **证据**：[mcp/src/hitl-resolver.ts](../../../mcp/src/hitl-resolver.ts) 手写 `inspectWorkspaceReadiness`，存在 5 处与本仓正本 [review-readiness.ts](../../../packages/deep-research-pack/src/lib/review/review-readiness.ts) 脱节的 bug：
   1. 读取 `readiness.json` v2 闭集里根本不存在的 `summary` 字段；
   2. 不验 `version === 2`、不验重复键、不验 BUG-872（`PASS` 含 `critical > 0 || unverified > 0` 必须判非法）；
   3. 丢弃 `minor`、`unverified`、`rechecked_urls`、`round`、`conditional`；
@@ -73,7 +73,7 @@ opened: 2026-12-22
 - **解法**：删除影子解析器，通过 pack 纯导出直接调用 `parseReadinessDeclaration`、`readinessOfSources`、`reviewVerdictOf` 与 `runTypeFromQuestionText`；仅 `verdict === 'pass'`（或 `quick_factual` 明确豁免）才自动定稿。
 
 #### D7（P0/P1 · 交付正确性与偏好生效）：`sdk-runner.ts` 产物采集与交付判定的 5 处真实缺陷
-- **证据**：[mcp/src/sdk-runner.ts](../../mcp/src/sdk-runner.ts)：
+- **证据**：[mcp/src/sdk-runner.ts](../../../mcp/src/sdk-runner.ts)：
   1. `files.sort().at(-1)` 字典序把 `v10.md` 排在 `v2.md` 前面；
   2. `readablePath ?? finalPath` 无条件偏爱旧 `readable-v1.md` 压过新 `final/v2.md`（BUG-887）；
   3. `session/wait` 任意正常返回都被盲标 `delivered`，即使 Lead 因 `PRESENT_PREREQ_UNMET` 或 `TOOL_FAILURE_CIRCUIT_OPEN` 中途停机根本没交付；
@@ -82,14 +82,14 @@ opened: 2026-12-22
 - **解法**：复用 pack `finalVersionOf` / `preferredFinalPathOf` / `applyResearchRunEvent` / `runHealthOf` / `parseBriefDocument` + 开跑前用 `serializeDefaults` 写入隔离工作区 `research-defaults.json` + 中英双语规范别名匹配 + 真实 Executive Summary 提取。
 
 #### D8（P1 · 协议卫生与企业运维加固）
-- **协议层**（[mcp/src/tools.ts](../../mcp/src/tools.ts) · [mcp/src/http-server.ts](../../mcp/src/http-server.ts) · [mcp/src/index.ts](../../mcp/src/index.ts)）：
+- **协议层**（[mcp/src/tools.ts](../../../mcp/src/tools.ts) · [mcp/src/http-server.ts](../../../mcp/src/http-server.ts) · [mcp/src/index.ts](../../../mcp/src/index.ts)）：
   - `capabilities: { tools: {} }` 导致 SDK 默认上报虚假 `tools.listChanged: true` → 显式设为 `{ tools: { listChanged: false }, resources: { subscribe: false, listChanged: false } }`；
   - 缺 MCP `ToolAnnotations`；
   - HTTP 缺 `Host` 头防 DNS-rebinding（`validateHostHeader`）、`origin !== null && origin !== ''` 放过空 `Origin: ` 头、关闭时未调 `await mcpHandler.close()`、缺 `onerror` 脱敏写 stderr、缺无鉴权 `GET /healthz`、缺 256KB body 上限（`413`）、缺非 loopback 明文 HTTP 启动告警；
   - Stdio 缺 `transport.onclose` 钩子（`stdout` EPIPE 时可能漏杀底层 worker）；
   - Server 版本号 `'0.4.21'` 硬编码 → 改从 `mcp/package.json` 读取；
   - `SECRET_LIKE_RE` 漏掉 `api_key=`、`Basic `、`x-api-key`、`DEEPSEEK_API_KEY=`、`?token=`。
-- **服务与并发层**（[mcp/src/service.ts](../../mcp/src/service.ts) · [mcp/src/bootstrap.ts](../../mcp/src/bootstrap.ts)）：
+- **服务与并发层**（[mcp/src/service.ts](../../../mcp/src/service.ts) · [mcp/src/bootstrap.ts](../../../mcp/src/bootstrap.ts)）：
   - `report.content` 全文塞进 `job.json` 且常驻 RAM（应将全文留在隔离工作区文件按需读取，`job.json` 只存紧凑元数据）；
   - `this.queue` 无上限（加 `--max-queued`，默认 20，超限报 `QUEUE_SATURATED`）；
   - 无历史任务 TTL / 数量上限 GC（加 `--job-ttl-hours` 默认 168h、`--max-retained-jobs` 默认 200，并清崩溃遗留 `*.tmp`）；
@@ -155,7 +155,7 @@ opened: 2026-12-22
 ### 6. 不在本卡范围（Out of Scope）
 
 - 绝对不修改 `vendor/dsh/` 任何文件；
-- 不修改人类 Web 壳 [cordis.patch.yml](../../packages/deep-research-pack/cordis.patch.yml)；
+- 不修改人类 Web 壳 [cordis.patch.yml](../../../packages/deep-research-pack/cordis.patch.yml)；
 - 不修改下游 `ai_dsh_deals` 仓库；
 - 不引入 MCP Tasks 实验扩展（DSH 0.3.0-rc.4 `mcp-client` 明确拒绝 `taskSupport: 'required'`）。
 

@@ -355,7 +355,7 @@ for (const [subpath, target] of Object.entries(pkg.exports ?? {})) {
     typeSpecifiers.push(subpath === '.' ? packName : `${packName}/${subpath.slice(2)}`)
   }
 }
-check(typeSpecifiers.length === 9, `exports.*.types 公开类型入口数 = 9（实得 ${typeSpecifiers.length}）`)
+check(typeSpecifiers.length === 10, `exports.*.types 公开类型入口数 = 10（实得 ${typeSpecifiers.length}）`)
 
 const nodeNextTmp = mkdtempSync(join(tmpdir(), 'pack-nodenext-consumer-'))
 try {

@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 // 探针：mcp-sdk-e2e-probe
 // 状态：常驻
-// 一句话：真模型 T4 端到端验证 dsh-deep-research-mcp (stdio) → 真 deep-research-sdk (Lead + HitlResolver) 完成 1 场 quick_factual 调研并零孤儿退出
+// 一句话：真模型 T4 端到端验证 dsh-deep-research-mcp V2 (stdio) → 真 deep-research-sdk (Lead + HitlResolver) 完成 1 场 quick_factual 调研并验证 V2 进度/分层分页/证据下钻/零孤儿
 // 何时跑：发布前 / MCP 服务或 core.patch.yml / HitlResolver 重大改动后手动触发
 // 档位：真模型（DEEPSEEK_API_KEY；REAL_MODEL 闭集）
-// 判据：C1 MCP initialize 0 字节 instructions 且暴露 4 安全动词工具；C2 research_inquire → research_status 自动过 HITL 并达到 delivered/partial_unverified；C3 research_report 返回非空报告正文且盘上存在有效研究产物；C4 stdin EOF 后 0 孤儿 DSH 进程
+// 判据：C1 MCP initialize 0 字节 instructions + listChanged=false + 5 安全动词工具；C2 research_inquire → research_status(waitSeconds=20) 长轮询实时 progress 自动过 HITL 达 delivered/partial_unverified；C3 research_report(brief/full/evidence_list) + research_list 有效且默认零本机路径泄露；C4 stdin EOF 后 0 孤儿 DSH 进程
 // 不证明：长程多轮深度研究（comparison/landscape）的事实召回率与 Critic 校准率（归独立质量探针）
-// 为什么存在：T0–T3 均使用脚本化 Mock，需由 T4 真模型探针在真实 DeepSeek 模型上端到端验证 MCP → DSH SDK → Lead → 交付全链路
+// 为什么存在：T0–T3 均使用脚本化 Mock，需由 T4 真模型探针在真实 DeepSeek 模型上端到端验证 MCP V2 → DSH SDK → Lead → 交付全链路
 import { execFileSync, spawn } from 'node:child_process'
 import { existsSync, readdirSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
@@ -68,66 +68,89 @@ async function main(): Promise<void> {
     const init = await client.rpc('initialize', {
       protocolVersion: '2025-03-26',
       capabilities: {},
-      clientInfo: { name: 't4-real-model-probe', version: '1.0.0' },
-    }) as { serverInfo?: { name?: string }; instructions?: string }
-    if (init.serverInfo?.name !== 'dsh-deep-research-mcp' || (init.instructions ?? '') !== '') {
-      throw new Error(`C1 失败：serverInfo=${JSON.stringify(init.serverInfo)} instructions=${JSON.stringify(init.instructions)}`)
+      clientInfo: { name: 't4-real-model-probe', version: '2.0.0' },
+    }) as { serverInfo?: { name?: string }; instructions?: string; capabilities?: { tools?: { listChanged?: boolean } } }
+    if (init.serverInfo?.name !== 'dsh-deep-research-mcp' || (init.instructions ?? '') !== '' || init.capabilities?.tools?.listChanged !== false) {
+      throw new Error(`C1 失败：serverInfo=${JSON.stringify(init.serverInfo)} instructions=${JSON.stringify(init.instructions)} capabilities=${JSON.stringify(init.capabilities)}`)
     }
     client.notify('notifications/initialized')
     const listed = await client.rpc('tools/list') as { tools: Array<{ name: string }> }
     const names = listed.tools.map(t => t.name).sort().join(',')
-    if (names !== 'research_answer,research_inquire,research_report,research_status') {
+    if (names !== 'research_answer,research_inquire,research_list,research_report,research_status') {
       throw new Error(`C1 失败：tools/list=${names}`)
     }
-    console.log('PASS  C1: MCP initialize 0 字节 instructions + 4 安全动词工具')
+    console.log('PASS  C1: MCP initialize 0 字节 instructions + listChanged=false + 5 安全动词工具')
 
     const inquired = await client.callTool('research_inquire', {
       topic: '请快速核查 Node.js 24 的发布年份与 LTS 计划（quick_factual 简明核查，控制在 1 轮快速交付即可）',
       hitlMode: 'auto_all',
-      preferences: { method: 'quick_factual', depth: '快速核查', language: '中文', maxDurationMs: 600_000 },
-      idempotencyKey: 't4-real-probe-1',
+      preferences: { method: 'quick_factual', depth: 'quick', language: '中文', maxDurationMs: 600_000 },
+      idempotencyKey: 't4-real-probe-v2-1',
     })
     const jobId = String(inquired.jobId)
     console.log(`INFO  T4 job started: ${jobId}`)
 
     let answerCount = 0
     let finalStatus = ''
+    const observedStages = new Set<string>()
     const deadline = Date.now() + 600_000
     while (Date.now() < deadline) {
-      const st = await client.callTool('research_status', { jobId })
+      const st = await client.callTool('research_status', { jobId, waitSeconds: 20 })
       finalStatus = typeof st.status === 'string' ? st.status : ''
+      const prog = st.progress as { stage?: string; evidenceCount?: number; elapsedSec?: number } | undefined
+      if (typeof prog?.stage === 'string' && !observedStages.has(prog.stage)) {
+        observedStages.add(prog.stage)
+        console.log(`INFO  T4 progress: stage=${prog.stage} evidence=${String(prog.evidenceCount ?? 0)} elapsed=${String(prog.elapsedSec ?? 0)}s`)
+      }
       if (finalStatus === 'delivered' || finalStatus === 'partial_unverified' || finalStatus === 'failed' || finalStatus === 'aborted') {
         break
       }
       if (finalStatus === 'suspended_waiting_caller' && answerCount < 3) {
-        const pq = st.pendingQuestion as { questionId?: string; cardKind?: string } | undefined
+        const pq = st.pendingQuestion as { questionId?: string; cardKind?: string; recommendedAnswers?: unknown[] } | undefined
         if (typeof pq?.questionId === 'string') {
           answerCount += 1
-          console.log(`INFO  T4 L2 suspended (${String(pq.cardKind)}), auto-answering #${answerCount} with use_recommended`)
-          await client.callTool('research_answer', {
-            jobId,
-            action: 'use_recommended',
-            questionId: pq.questionId,
-          })
+          const hasRec = Array.isArray(pq.recommendedAnswers) && pq.recommendedAnswers.length > 0
+          console.log(`INFO  T4 L2 suspended (${String(pq.cardKind)}), auto-answering #${answerCount} (hasRec=${String(hasRec)})`)
+          await client.callTool('research_answer', hasRec
+            ? { jobId, action: 'use_recommended', questionId: pq.questionId }
+            : { jobId, action: 'reply_question', questionId: pq.questionId, custom: '请仅聚焦 Node.js 24 官方发布日期与 LTS 时间表，快速给出核查结论。' })
         }
       }
-      await new Promise(r => setTimeout(r, 2_000))
     }
 
     if (finalStatus !== 'delivered' && finalStatus !== 'partial_unverified') {
       throw new Error(`C2 失败：真模型任务未交付，终态=${finalStatus}`)
     }
-    console.log(`PASS  C2: 真模型研究达到终态 ${finalStatus}（L2 代答次数=${answerCount}）`)
+    console.log(`PASS  C2: 真模型研究达到终态 ${finalStatus}（L2 代答次数=${answerCount}，观测阶段=${[...observedStages].join(' → ')}）`)
 
-    const report = await client.callTool('research_report', { jobId, maxChars: 20_000 }) as {
+    // C3: 验证 V2 brief + full + evidence_list + research_list + 零本机路径泄露
+    const brief = await client.callTool('research_report', { jobId }) as {
       status: string
+      view: string
+      verified: boolean
+      readiness: string
+      summary: string
+      outline?: string[]
+      content: string
       totalChars: number
-      report: { bundleDir?: string | null; content: string; readiness: string }
+      localPaths?: unknown
     }
-    if (typeof report.report.content !== 'string' || report.report.content.trim().length < 40) {
-      throw new Error(`C3 失败：报告正文过短（len=${typeof report.report.content === 'string' ? report.report.content.length : 0}）`)
+    if (brief.view !== 'brief' || brief.localPaths !== undefined || brief.content.includes(jobsRoot)) {
+      throw new Error(`C3 失败：brief 视图契约或路径防泄露异常（view=${brief.view}, hasLocalPaths=${String(brief.localPaths !== undefined)}）`)
     }
-    console.log(`PASS  C3: research_report 返回 ${report.totalChars} 字符（readiness=${report.report.readiness}, bundleDir=${String(report.report.bundleDir)}）`)
+    const full = await client.callTool('research_report', { jobId, view: 'full', maxChars: 20_000 }) as {
+      totalChars: number
+      content: string
+      readiness: string
+      availableArtifacts: string[]
+    }
+    if (typeof full.content !== 'string' || full.content.trim().length < 40) {
+      throw new Error(`C3 失败：报告正文过短（len=${typeof full.content === 'string' ? full.content.length : 0}）`)
+    }
+    const evList = await client.callTool('research_report', { jobId, view: 'artifact', artifact: 'evidence_list' }) as { content: string }
+    const jobsList = await client.callTool('research_list', { limit: 5 }) as { total: number }
+    if (jobsList.total < 1) throw new Error('C3 失败：research_list 未列出当前任务')
+    console.log(`PASS  C3: V2 brief 摘要="${brief.summary.slice(0, 80)}" | full=${full.totalChars} 字符 | readiness=${full.readiness} | artifacts=${full.availableArtifacts.join(',')} | evidence_list=${evList.content.length}B`)
 
     // 若盘上生成了 drt_* bundle，顺带运行 evidence-audit 与 node-gate 留档校验
     const jobWorkspace = join(jobsRoot, jobId, 'workspace')

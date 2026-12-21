@@ -214,6 +214,8 @@ export interface ReadinessCounts {
 export interface ReadinessDeclaration {
   readonly readiness: Readiness
   readonly conditional: boolean
+  readonly round?: number
+  readonly at?: string
   readonly counts: ReadinessCounts
 }
 
@@ -340,7 +342,18 @@ export function parseReadinessDeclaration(
     }
   }
   if (problems.length > 0 || counts === null) return { ok: false, detail: `review/readiness.json 不合法：${problems.join('；')}` }
-  return { ok: true, value: { readiness: record.readiness as Readiness, conditional: record.conditional === true, counts } }
+  const round = typeof record.round === 'number' ? record.round : undefined
+  const at = typeof record.at === 'string' ? record.at.trim() : undefined
+  return {
+    ok: true,
+    value: {
+      readiness: record.readiness as Readiness,
+      conditional: record.conditional === true,
+      ...(round === undefined ? {} : { round }),
+      ...(at === undefined || at === '' ? {} : { at }),
+      counts,
+    },
+  }
 }
 
 /** 终局 readiness 的判据来源（声明件优先；散文只做副本；无 review/ 的旧场回退散文）。 */

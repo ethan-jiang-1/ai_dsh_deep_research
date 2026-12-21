@@ -196,14 +196,19 @@ export async function runDoctor(options: RunDoctorOptions = {}): Promise<DoctorR
       }
       await service.answer({
         jobId: job.jobId,
-        action: 'use_recommended',
+        action: 'reply_question',
         questionId: suspended.pendingQuestion.questionId,
+        selected: ['国内市场'],
       })
       const delivered = await service.waitForQuiescent(job.jobId, 10_000)
       if (delivered.status !== 'delivered') {
         throw new Error(`Expected delivered after resume, got ${delivered.status}`)
       }
-      const report = service.getReport(job.jobId)
+      const report = service.getReportView(job.jobId, { view: 'brief' })
+      const listed = service.listJobs({ limit: 5 })
+      if (listed.total < 1) {
+        throw new Error('Expected listJobs to include completed probe job')
+      }
       await service.dispose()
       checks.push({
         id: 'probe-mock',

@@ -9,7 +9,7 @@
 | 字段 | 值 |
 |---|---|
 | 包名 | `dsh-deep-research-pack` |
-| 版本 | `0.4.21` |
+| 版本 | `0.4.22` |
 | DSH 兼容范围（`engines.dsh`） | `>=0.3.0-rc.4 <0.4.0-0` |
 | Node 范围（`engines.node`） | `^24.22.3 \|\| >=26.13.1` |
 | Client 平台 | `web` |
@@ -47,6 +47,7 @@
 | `./guards/icon` | `./icon.svg` | — |
 | `./guards/locale/*.json` | `./locale-guards/*.json` | — |
 | `./hitl` | `./lib/hitl.js` | `./lib/types/hitl.d.ts` |
+| `./domain` | `./lib/domain.js` | `./lib/types/domain.d.ts` |
 
 ## Bundle Patch 声明
 

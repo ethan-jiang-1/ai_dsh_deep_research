@@ -18,8 +18,8 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "deals-guard-compat.spec.ts — T0 契约守卫：ai_dsh_deals 只读防火墙兼容、Schema 静态指纹、HTTP 鉴权、环境脱敏与 doctor 诊断（N9/N10/N11/N14）。",
-      "oracleType": "structured",
+      "uniqueClaim": "deals-guard-compat.spec.ts — T0 契约守卫：ai_dsh_deals 只读防火墙兼容、DSH-PTC 线协议 Schema、MCP Resources、HTTP 鉴权、环境脱敏与 doctor 诊断（N9/N10/N11/N14/N16/N17）。",
+      "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
     {
@@ -28,7 +28,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "hitl-resolver.spec.ts — T0 单元与 fast-check 属性测试：三级 HitlResolver + N3/N4 负控。",
+      "uniqueClaim": "hitl-resolver.spec.ts — T0 单元与 fast-check 属性测试：三级零影子 HitlResolver + N3/N4/N15/N18 负控。",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
@@ -38,7 +38,7 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "service-idempotency.spec.ts — T0 单元与 fast-check 状态机交错属性测试（N6 幂等 + N13 并发中止隔离）。",
+      "uniqueClaim": "service-idempotency.spec.ts — T0 单元与 fast-check 状态机属性测试（N4/N6/N13/N18/N19/N20/N21/N22/N25/N26）。",
       "oracleType": "structured",
       "sunset": "随被测模块删除"
     },

@@ -25,6 +25,8 @@ import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createRequire } from 'node:module'
+import { request as httpRequest } from 'node:http'
+import { assertSupportedJsonSchema } from '../../vendor/dsh/packages/core/tools/src/json-schema.ts'
 import { pinnedDshBin } from '../lib/harness/clean-room.ts'
 import { createE2ESandbox } from '../lib/harness/e2e-sandbox.ts'
 import { startScriptedMessagesMock, type CapturedLlmRequest, type ScriptedTurn } from '../lib/harness/scripted-messages-mock.ts'
@@ -310,7 +312,7 @@ async function runSdkWireSuite(dshBin: string): Promise<void> {
         mkdirSync(join(jobBWorkspaceDir, 'drt_t1b', 'review'), { recursive: true })
         writeFileSync(
           join(jobBWorkspaceDir, 'drt_t1b', 'review', 'readiness.json'),
-          JSON.stringify({ version: 2, readiness: 'FAIL', counts: { critical: 1, major: 1 } }),
+          JSON.stringify({ version: 2, readiness: 'FAIL', counts: { critical: 1, major: 1, minor: 0, unverified: 1, rechecked_urls: 0 } }),
         )
       }
       return t1bSteps[stepIdx] ?? { text: 'unexpected extra step' }
@@ -349,11 +351,10 @@ async function runSdkWireSuite(dshBin: string): Promise<void> {
       },
       // 只有 resume 之后才允许消费本步！
       {
-        toolCalls: [{
-          id: 't1c-final',
-          name: 'write',
-          input: { file_path: 'drt_t1c/final/readable-v1.md', content: '# T1C Resumed Report\n\n覆盖范围：全国门店。\n' },
-        }],
+        toolCalls: [
+          { id: 't1c-q', name: 'write', input: { file_path: 'drt_t1c/question.md', content: '# T1C\n- 研究类型: quick_factual\n' } },
+          { id: 't1c-final', name: 'write', input: { file_path: 'drt_t1c/final/readable-v1.md', content: '# T1C Resumed Report\n\n覆盖范围：全国门店。\n' } },
+        ],
       },
       { text: 'T1-C 恢复后交付完成。' },
     ])
@@ -363,8 +364,17 @@ async function runSdkWireSuite(dshBin: string): Promise<void> {
     assert.equal(suspendedC.status, 'suspended_waiting_caller')
     assert.ok(suspendedC.pendingQuestion !== undefined)
     assert.equal(suspendedC.pendingQuestion.cardKind, 'clarification')
+    assert.equal(suspendedC.pendingQuestion.mustAskUser, true, 'T1-C (N18) clarification 必须标注 mustAskUser=true')
+    assert.deepEqual(suspendedC.pendingQuestion.recommendedAnswers, [], 'T1-C (N18) clarification 不得伪造 recommendedAnswers')
     // 挂起期间零多余 LLM 请求（N5 核心不变量）
     assert.equal(mock.requests.length, t1cStartReq + 1, 'T1-C (N5) L2 挂起期间发生额外 LLM step 泄露！')
+
+    // N18：无推荐答案时调 use_recommended 必被拒绝（机器错误码 NO_RECOMMENDED_ANSWER）
+    const pendingQuestionIdC = suspendedC.pendingQuestion.questionId
+    await assert.rejects(
+      () => service.answer({ jobId: jobC.jobId, action: 'use_recommended', questionId: pendingQuestionIdC }),
+      (err: unknown) => err instanceof Error && (err as { code?: string }).code === 'NO_RECOMMENDED_ANSWER',
+    )
 
     await service.answer({
       jobId: jobC.jobId,
@@ -376,7 +386,34 @@ async function runSdkWireSuite(dshBin: string): Promise<void> {
     assert.equal(doneC.status, 'delivered')
     assert.equal(mock.requests.length, t1cStartReq + 3)
     assert.ok(service.getReport(jobC.jobId).report.content.includes('全国门店'))
-    console.log('PASS  T1-C (N5): L2 disposed 挂起零多余 LLM step + research_answer 触发 session/resume 交付')
+    console.log('PASS  T1-C (N5/N18): L2 disposed 挂起零多余 LLM step + 拒假推荐 + research_answer 触发 session/resume 交付')
+
+    // ── T1-E (N23): Lead 未产出 final/vN.md 仅写 findings.md 即结束 → 绝不误标 delivered（降级 partial_unverified）；
+    //    同时验证 preferences.depth/audience 写入隔离工作区 research-defaults.json ──
+    mock.setHandler(undefined)
+    mock.setSteps([
+      {
+        toolCalls: [{
+          id: 't1e-findings',
+          name: 'write',
+          input: { file_path: 'drt_t1e/findings.md', content: '# T1E Partial Findings\n\nOnly intermediate findings written.\n' },
+        }],
+      },
+      { text: 'Stopped early without writing final.md or calling present.' },
+    ])
+    const jobE = service.inquire({
+      topic: 'T1E_NO_FINAL_GUARD',
+      preferences: { depth: 'quick', audience: 'executive' },
+    }).job
+    const doneE = await service.waitForQuiescent(jobE.jobId, 60_000)
+    assert.equal(doneE.status, 'partial_unverified', `T1-E (N23) 缺 final.md 绝不得误标 delivered，实得 ${doneE.status}`)
+    const reportE = service.getReportView(jobE.jobId, { view: 'full' })
+    assert.ok(reportE.content.includes('T1E Partial Findings'), 'T1-E partial_unverified 应回退采集 findings.md')
+    const defaultsPathE = join(jobE.workspaceDir, 'research-defaults.json')
+    assert.equal(existsSync(defaultsPathE), true, 'T1-E 应在隔离工作区写入 research-defaults.json')
+    const defaultsE = readFileSync(defaultsPathE, 'utf8')
+    assert.ok(defaultsE.includes('"effort": "quick"') && defaultsE.includes('"audience": "executive"'))
+    console.log('PASS  T1-E (N23): 缺 final/present 拒标 delivered（降级 partial_unverified + 回退 findings.md）+ research-defaults.json 注入')
 
     // ── T1-D (N13): 双真 SDK worker 并发运行，中止任务 D1 不影响 D2 正常交付 ──
     let d1Started!: () => void
@@ -389,14 +426,13 @@ async function runSdkWireSuite(dshBin: string): Promise<void> {
         await new Promise(r => setTimeout(r, 15_000))
         return { text: 'should be aborted' }
       }
-      // T1D_KEEP_ALIVE 直接快速交付
+      // T1D_KEEP_ALIVE 直接快速交付（quick_factual）
       if (countUserPromptsInBody(req.body) >= 1 && lastToolResults(req.body).length === 0) {
         return {
-          toolCalls: [{
-            id: `t1d-write-${req.index}`,
-            name: 'write',
-            input: { file_path: 'drt_t1d/final/readable-v1.md', content: '# T1D Survivor Report\n\nUnaffected by sibling abort.\n' },
-          }],
+          toolCalls: [
+            { id: `t1d-q-${req.index}`, name: 'write', input: { file_path: 'drt_t1d/question.md', content: '# T1D\n- 研究类型: quick_factual\n' } },
+            { id: `t1d-write-${req.index}`, name: 'write', input: { file_path: 'drt_t1d/final/readable-v1.md', content: '# T1D Survivor Report\n\nUnaffected by sibling abort.\n' } },
+          ],
         }
       }
       return { text: 'T1D survivor done.' }
@@ -451,29 +487,52 @@ async function runMcpWireSuite(dshBin: string): Promise<void> {
   const init1 = await client1.rpc('initialize', {
     protocolVersion: '2025-03-26',
     capabilities: {},
-    clientInfo: { name: 't2-client-1', version: '1.0.0' },
-  }) as { serverInfo?: { name?: string }; instructions?: string }
+    clientInfo: { name: 't2-client-1', version: '2.0.0' },
+  }) as { serverInfo?: { name?: string }; instructions?: string; capabilities?: { tools?: { listChanged?: boolean } } }
   assert.equal(init1.serverInfo?.name, 'dsh-deep-research-mcp')
   assert.equal(init1.instructions ?? '', '', 'T2-A (N9) serverInfo.instructions 必须严格为 0 字节')
+  assert.equal(init1.capabilities?.tools?.listChanged, false, 'T2-A capabilities.tools.listChanged 必须为 false')
   client1.notify('notifications/initialized')
 
-  const listed = await client1.rpc('tools/list') as { tools: Array<{ name: string }> }
+  const listed = await client1.rpc('tools/list') as {
+    tools: Array<{ name: string; inputSchema: Record<string, unknown>; outputSchema?: Record<string, unknown> }>
+  }
   assert.deepEqual(
     listed.tools.map(t => t.name).sort(),
-    ['research_answer', 'research_inquire', 'research_report', 'research_status'],
+    ['research_answer', 'research_inquire', 'research_list', 'research_report', 'research_status'],
   )
+  // N16：线协议真实 tools/list 全量通过 vendor/dsh assertSupportedJsonSchema
+  for (const tool of listed.tools) {
+    assert.equal('oneOf' in tool.inputSchema, false, `T2-A (N16) ${tool.name} inputSchema 禁止顶层 oneOf`)
+    assert.doesNotThrow(() => { assertSupportedJsonSchema(tool.inputSchema) }, `T2-A (N16) ${tool.name} inputSchema 不符 DSH 子集`)
+    assert.ok(tool.outputSchema !== undefined, `T2-A (N16) ${tool.name} 缺 outputSchema`)
+    assert.doesNotThrow(() => { assertSupportedJsonSchema(tool.outputSchema) }, `T2-A (N16) ${tool.name} outputSchema 不符 DSH 子集`)
+  }
   const firstInquire = await client1.callTool('research_inquire', {
     topic: 'T2 幂等重连课题',
     idempotencyKey: 't2-idem-key-1',
   })
   const firstJobId = String(firstInquire.jobId)
   assert.equal(firstInquire.deduplicated, false)
-  // 等首次完成再关闭
-  for (let i = 0; i < 40; i += 1) {
-    const st = await client1.callTool('research_status', { jobId: firstJobId })
-    if (st.status === 'delivered') break
-    await new Promise(r => setTimeout(r, 25))
+  // 使用有界长轮询等待完成
+  let st = await client1.callTool('research_status', { jobId: firstJobId, waitSeconds: 10 })
+  for (let i = 0; i < 10 && st.status !== 'delivered'; i += 1) {
+    st = await client1.callTool('research_status', { jobId: firstJobId, waitSeconds: 5 })
   }
+  assert.equal(st.status, 'delivered')
+  // N20：默认 brief 报告不含本机绝对路径，且 MCP Resources 可读
+  const briefReport = await client1.callTool('research_report', { jobId: firstJobId }) as {
+    view?: string; localPaths?: unknown; content?: string; resourceUri?: string
+  }
+  assert.equal(briefReport.view, 'brief')
+  assert.equal(briefReport.localPaths, undefined, 'T2-A (N20) 默认不得暴露 localPaths')
+  assert.equal((briefReport.content ?? '').includes(jobsRoot), false, 'T2-A (N20) 正文/尾注不得泄露本机路径')
+  const resRead = await client1.rpc('resources/read', { uri: briefReport.resourceUri ?? `deep-research://jobs/${firstJobId}/report` }) as {
+    contents?: Array<{ text?: string }>
+  }
+  assert.ok((resRead.contents?.[0]?.text ?? '').includes('T2 幂等重连课题'))
+  const jobsListed = await client1.callTool('research_list', { limit: 5 }) as { total?: number }
+  assert.equal(jobsListed.total, 1)
   await client1.closeEof()
 
   // 第二次启动全新 MCP 服务指向同一 jobsRoot，重发同一 idempotencyKey 必须去重（N6）
@@ -499,7 +558,7 @@ async function runMcpWireSuite(dshBin: string): Promise<void> {
     { cwd: ROOT, env: scrubbedEnv(), encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
   )
   assert.ok(consumerOut.includes('mcp:consumer-dsh PASS'), `T2-A 真 dsh-mcp-client 挂载未绿：${consumerOut}`)
-  console.log('PASS  T2-A (N6/N9): stdio 0 字节指令 + 4 安全工具 + 跨重启幂等去重 + 真 @deepseek-ai/dsh-mcp-client 挂载')
+  console.log('PASS  T2-A (N6/N9/N16/N20): stdio 0 字节指令 + 5 安全工具 + DSH-PTC Schema + 跨重启幂等去重 + MCP Resources + 真 @deepseek-ai/dsh-mcp-client 挂载')
 
   // ── T2-B (N7/N11): 真实底层 DSH worker 子进程在 MCP stdin EOF 时被连带收割（0 孤儿进程 + 父环境密钥剥离）──
   const mock = await startScriptedMessagesMock()
@@ -639,7 +698,79 @@ async function runMcpWireSuite(dshBin: string): Promise<void> {
     const okPayload = await rOk.text()
     assert.ok(okPayload.includes('dsh-deep-research-mcp'))
     assert.equal(okPayload.includes('"instructions"'), false, 'HTTP initialize 也不得返回非空 instructions')
-    console.log('PASS  T2-C (N10): Streamable HTTP 缺/错 Bearer 401、恶意 Origin 403、合法鉴权 200')
+
+    // 5. N24：GET /healthz → 200（无敏感信息）；坏 Host / 空 Origin → 403；>256KB body → 413
+    const rHealth = await fetch(httpServer.healthUrl)
+    assert.equal(rHealth.status, 200)
+    const healthText = await rHealth.text()
+    assert.ok(healthText.includes('"ok":true'))
+    assert.equal(healthText.includes(authToken), false)
+
+    const rawHttpStatus = (headers: Record<string, string>, body = initBody): Promise<number> =>
+      new Promise((resolveStatus, rejectStatus) => {
+        const req = httpRequest(
+          {
+            hostname: '127.0.0.1',
+            port: httpServer.port,
+            path: '/mcp',
+            method: 'POST',
+            headers: {
+              'content-type': 'application/json',
+              accept: 'application/json, text/event-stream',
+              authorization: `Bearer ${authToken}`,
+              ...headers,
+            },
+          },
+          (res) => {
+            res.resume()
+            resolveStatus(res.statusCode ?? 0)
+          },
+        )
+        req.on('error', rejectStatus)
+        req.end(body)
+      })
+
+    const badHostStatus = await rawHttpStatus({ host: 'evil-rebinding.attacker:3456' })
+    assert.equal(badHostStatus, 403, `T2-C (N24) 非法 Host 应返 403，实得 ${badHostStatus}`)
+    const malformedHostStatus = await rawHttpStatus({ host: 'bad host with spaces' })
+    assert.equal(malformedHostStatus, 403, `T2-C (N24) 畸形 Host 应返 403 而非 500，实得 ${malformedHostStatus}`)
+    const emptyOriginStatus = await rawHttpStatus({ origin: '' })
+    assert.equal(emptyOriginStatus, 403, `T2-C (N24) 空 Origin 头应返 403，实得 ${emptyOriginStatus}`)
+    const hugeBodyStatus = await rawHttpStatus({}, 'x'.repeat(270_000))
+    assert.equal(hugeBodyStatus, 413, `T2-C (N24) 超 256KB Content-Length body 应返 413，实得 ${hugeBodyStatus}`)
+
+    // 真实 Transfer-Encoding: chunked（无 Content-Length）超 256KB 亦须干净返 413 且不崩 500
+    const chunkedTooLargeStatus = await new Promise<number>((resolveStatus, rejectStatus) => {
+      const req = httpRequest(
+        {
+          hostname: '127.0.0.1',
+          port: httpServer.port,
+          path: '/mcp',
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            accept: 'application/json, text/event-stream',
+            authorization: `Bearer ${authToken}`,
+            'transfer-encoding': 'chunked',
+          },
+        },
+        (res) => {
+          res.resume()
+          resolveStatus(res.statusCode ?? 0)
+        },
+      )
+      req.on('error', (err) => {
+        // 服务端在 413 后主动 destroy socket 可能触发客户端 EPIPE/ECONNRESET，属预期
+        if ((err as NodeJS.ErrnoException).code === 'ECONNRESET' || (err as NodeJS.ErrnoException).code === 'EPIPE') return
+        rejectStatus(err)
+      })
+      const piece = 'a'.repeat(32_768)
+      for (let i = 0; i < 9; i += 1) req.write(piece)
+      req.end()
+    })
+    assert.equal(chunkedTooLargeStatus, 413, `T2-C (N24) chunked 超 256KB 应返 413，实得 ${chunkedTooLargeStatus}`)
+
+    console.log('PASS  T2-C (N10/N24): Streamable HTTP 缺/错 Bearer 401、恶意/畸形 Host & 空/非法 Origin 403、Content-Length & chunked 超 256KB 413、/healthz 200、合法鉴权 200')
   } finally {
     await httpServer.close()
     await httpService.dispose()

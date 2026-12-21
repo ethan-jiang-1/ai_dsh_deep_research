@@ -1,15 +1,16 @@
 /**
  * fake-runner.ts — 确定性内存研究执行器（专供 T0 单元/PBT、沙箱模拟与 T3 `--probe-mock`）。
  *
- * 完全复用 `resolveHitlQuestion` 决策核，不启外部进程、不连网，支持模拟：
- *   - 正常直通交付（HITL1-A → HITL1-B → HITL2 PASS → delivered）；
- *   - 歧义问题 L2 挂起 → `research_answer` 恢复交付；
+ * 完全复用 `resolveHitlQuestion` 决策核与 `inspectBundleState` 零影子投影，不启外部进程、不连网，支持模拟：
+ *   - 正常直通交付（HITL1-A → HITL1-B → evidence/findings/review/final → HITL2 PASS → delivered）；
+ *   - 歧义问题 L2 挂起（无伪造推荐项，`mustAskUser: true`）→ `research_answer` 恢复交付；
  *   - Critic `FAIL` → 自动补研达上限 → `partial_unverified`；
  *   - 长任务并发中止隔离（仅取消被 abort 的任务）。
  */
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { resolveHitlQuestion, type ReadinessSnapshot } from './hitl-resolver.ts'
+import { inspectBundleState } from './artifacts.ts'
+import { inspectWorkspaceReadiness, resolveHitlQuestion } from './hitl-resolver.ts'
 import type {
   JobRecord,
   PendingQuestion,
@@ -25,8 +26,10 @@ export interface FakeRunnerBehavior {
   readonly askClarification?: boolean
   /** 模拟 Critic readiness 序列（每次 HITL2 消耗一个）。 */
   readonly readinessSequence?: readonly ('PASS' | 'FAIL')[]
-  /** 模拟单步异步延迟（毫秒，用于验证并发与 abort 隔离）。 */
+  /** 模拟单步异步延迟（毫秒，用于验证并发、长轮询唤醒与 abort 隔离）。 */
   readonly stepDelayMs?: number
+  /** 可选自定义报告正文（用于测试大报告分页、章节提取等）。 */
+  readonly customReportBody?: string
   /** 显式强制失败。 */
   readonly failWith?: { readonly code: string; readonly message: string }
 }
@@ -72,15 +75,23 @@ export class FakeResearchRunner implements ResearchRunner {
 
     let autoReruns = ctx.job.autoReruns
     const hitlLogDelta: Array<JobRecord['hitlLog'][number]> = []
+    const slug = ctx.job.jobId.slice(0, 12)
+    const bundleDir = join(ctx.job.workspaceDir, `drt_${slug}`)
 
-    // 1. 首次运行时先过 HITL1-A & HITL1-B（经真实 resolveHitlQuestion）
+    // 1. 首次运行时先过 HITL1-A（经真实 resolveHitlQuestion）
     if (!ctx.resume) {
       const hitl1a: QuestionItem[] = [
         {
           id: 'research_type',
           header: '研究类型',
           question: '请选择本次研究类型',
-          options: [{ label: 'comparison（对比调研）' }, { label: 'quick_factual（快查）' }],
+          options: [{ label: 'comparison（方案比较）' }, { label: 'quick_factual（事实核查）' }],
+        },
+        {
+          id: 'depth',
+          header: '研究深度',
+          question: '请选择研究深度',
+          options: [{ label: '标准调研（推荐）' }, { label: '深度调研' }],
         },
       ]
       const d1a = resolveHitlQuestion({
@@ -95,6 +106,7 @@ export class FakeResearchRunner implements ResearchRunner {
           questionId: `q-${ctx.job.jobId}-hitl1a`,
           cardKind: d1a.cardKind,
           askedAt: new Date().toISOString(),
+          mustAskUser: d1a.mustAskUser,
           questions: hitl1a,
           recommendedAnswers: d1a.recommendedAnswers,
         }
@@ -121,6 +133,7 @@ export class FakeResearchRunner implements ResearchRunner {
           questionId: `q-${ctx.job.jobId}-clarify`,
           cardKind: dc.cardKind,
           askedAt: new Date().toISOString(),
+          mustAskUser: dc.action === 'suspend' ? dc.mustAskUser : true,
           questions: clarify,
           recommendedAnswers: dc.action === 'suspend' ? dc.recommendedAnswers : [],
         }
@@ -129,32 +142,83 @@ export class FakeResearchRunner implements ResearchRunner {
       }
     }
 
+    mkdirSync(join(bundleDir, 'evidence'), { recursive: true })
+    mkdirSync(join(bundleDir, 'final'), { recursive: true })
+    mkdirSync(join(bundleDir, 'review'), { recursive: true })
+    writeFileSync(join(bundleDir, 'question.md'), `# ${ctx.job.topic}\n\n- 研究类型: comparison\n`)
+    writeFileSync(
+      join(bundleDir, 'evidence', 'e1.md'),
+      [
+        '---',
+        'source_url: https://example.org/primary-report',
+        'retrieved_at: 2026-12-22T00:00:00Z',
+        'quality: A',
+        'found_by: scout-1',
+        'supports: [T1]',
+        'lens: official',
+        'source_tier: primary',
+        'publisher: example.org',
+        '---',
+        '# Primary Evidence 1',
+        '',
+        `Verified primary observation for ${ctx.job.topic}.`,
+        '',
+      ].join('\n'),
+    )
+    writeFileSync(join(bundleDir, 'findings.md'), `# Findings\n\nPrimary findings for ${ctx.job.topic}.\n`)
+    ctx.onProgress?.({ slug, stage: 'evidence_mining', detail: 'evidence_collected' })
+
     if (!(await sleepAbortable(behavior.stepDelayMs ?? 0, ctx.signal))) {
       return { kind: 'aborted', reason: 'caller_aborted' }
     }
 
-    // 2. HITL2 循环（模拟 readiness PASS/FAIL）
+    // 2. HITL2 循环（模拟真实 v2 readiness.json 与 review.md）
     const readinessSeq = behavior.readinessSequence ?? ['PASS']
-    const bundleDir = join(ctx.job.workspaceDir, `drt_${ctx.job.jobId.slice(0, 12)}`)
-    mkdirSync(join(bundleDir, 'final'), { recursive: true })
-    mkdirSync(join(bundleDir, 'review'), { recursive: true })
     const finalPath = join(bundleDir, 'final', 'v1.md')
     const readablePath = join(bundleDir, 'final', 'readable-v1.md')
     const readinessPath = join(bundleDir, 'review', 'readiness.json')
+    const reviewPath = join(bundleDir, 'review.md')
 
     for (let round = 0; round <= ctx.job.maxAutoReruns + 1; round += 1) {
       const status = readinessSeq[Math.min(round, readinessSeq.length - 1)] ?? 'PASS'
-      const readiness: ReadinessSnapshot = {
-        status,
-        path: readinessPath,
-        critical: status === 'FAIL' ? 1 : 0,
-        major: 0,
-        summary: `readiness=${status}`,
-      }
-      writeFileSync(readinessPath, JSON.stringify({ version: 2, readiness: status, counts: { critical: readiness.critical, major: 0, minor: 0 } }))
-      const reportBody = `# Deep Research Report: ${ctx.job.topic}\n\n- Status: ${status}\n- Prompt: ${ctx.promptText}\n`
+      const critical = status === 'FAIL' ? 1 : 0
+      const unverified = status === 'FAIL' ? 1 : 0
+      writeFileSync(
+        readinessPath,
+        JSON.stringify({
+          version: 2,
+          readiness: status,
+          conditional: false,
+          round: round + 1,
+          at: new Date().toISOString(),
+          counts: {
+            critical,
+            major: 0,
+            minor: 0,
+            unverified,
+            rechecked_urls: 1,
+          },
+        }),
+      )
+      writeFileSync(reviewPath, `# Critic Review\n\nreadiness: ${status}\n\n- Round: ${round + 1}\n`)
+      const reportBody = behavior.customReportBody ?? [
+        `# Deep Research Report: ${ctx.job.topic}`,
+        '',
+        '## 结论',
+        '',
+        `针对「${ctx.job.topic}」的核心核验结论已完成（Critic readiness=${status}），关键依据见 evidence/e1.md。`,
+        '',
+        '## 详细分析',
+        '',
+        `- Status: ${status}`,
+        `- Prompt: ${ctx.promptText}`,
+        '',
+      ].join('\n')
       writeFileSync(finalPath, reportBody)
       writeFileSync(readablePath, reportBody)
+
+      const readiness = inspectWorkspaceReadiness(ctx.job.workspaceDir, slug)
+      ctx.onProgress?.({ slug, stage: 'review', detail: `readiness_${status}` })
 
       const hitl2: QuestionItem[] = [{
         id: 'hitl2_delivery',
@@ -176,6 +240,7 @@ export class FakeResearchRunner implements ResearchRunner {
           questionId: `q-${ctx.job.jobId}-hitl2`,
           cardKind: d2.cardKind,
           askedAt: new Date().toISOString(),
+          mustAskUser: d2.mustAskUser,
           questions: hitl2,
           recommendedAnswers: d2.recommendedAnswers,
         }
@@ -185,19 +250,22 @@ export class FakeResearchRunner implements ResearchRunner {
 
       if (d2.action === 'finalize_partial') {
         hitlLogDelta.push({ at: new Date().toISOString(), cardKind: d2.cardKind, resolution: 'partial_finalized', detail: d2.reason })
+        const inspected = inspectBundleState(ctx.job.workspaceDir, { preferredSlug: slug, delivered: false })
         return {
           kind: 'partial_unverified',
           autoReruns,
           hitlLogDelta,
           report: {
             status: 'partial_unverified',
+            bundleSlug: slug,
             bundleDir,
             finalPath,
             readablePath,
             readinessPath,
             readiness: 'FAIL',
-            summary: `Partial unverified draft for ${ctx.job.topic}`,
-            content: reportBody,
+            readinessDetails: inspected.readinessDetails,
+            verified: false,
+            summary: inspected.executiveSummary,
             disclaimer: `Critic readiness remained FAIL after ${autoReruns} automatic rerun(s).`,
           },
         }
@@ -206,6 +274,7 @@ export class FakeResearchRunner implements ResearchRunner {
       autoReruns = d2.nextAutoReruns
       hitlLogDelta.push({ at: new Date().toISOString(), cardKind: d2.cardKind, resolution: 'auto_replied', detail: d2.detail })
       if (status === 'PASS') {
+        const inspected = inspectBundleState(ctx.job.workspaceDir, { preferredSlug: slug, delivered: true })
         return {
           kind: 'completed',
           finalText: reportBody,
@@ -213,13 +282,15 @@ export class FakeResearchRunner implements ResearchRunner {
           hitlLogDelta,
           report: {
             status: 'delivered',
+            bundleSlug: slug,
             bundleDir,
             finalPath,
             readablePath,
             readinessPath,
             readiness: 'PASS',
-            summary: `Delivered report for ${ctx.job.topic}`,
-            content: reportBody,
+            readinessDetails: inspected.readinessDetails,
+            verified: true,
+            summary: inspected.executiveSummary,
           },
         }
       }
