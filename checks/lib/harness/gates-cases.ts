@@ -719,6 +719,12 @@ export const CASES = [
     pkg.version = '9.9.9'
     writeJsonObject(p, pkg)
   } },
+  { id: 'release-version-mcp-drift', gate: 'release-version', mutate: (dir: string) => {
+    const p = join(dir, 'mcp', 'package.json')
+    const pkg = readJsonObject(p)
+    pkg.version = '9.9.9'
+    writeJsonObject(p, pkg)
+  } },
   { id: 'dist-manual-version-drift', gate: 'dist-manual-version', mutate: (dir: string) => {
     const p = join(dir, '_dist', '安装手册.md')
     const t = readFileSync(p, 'utf8')

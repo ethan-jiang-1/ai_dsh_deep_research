@@ -1,7 +1,7 @@
 // smoke 资产账契约（W0-3 / S2）——每条 smoke 必须回答四个问题：
 //   ① cost：fast / medium / slow / manual；
 //   ② uniqueClaim：只有它能证的那一句话；
-//   ③ oracle：判据核的直测路径，或 `none: <理由>`（为什么没有可直测的核）；
+//   ③ oracle：判据核的直测路径（tests/ 或 mcp/tests/），或 `none: <理由>`（为什么没有可直测的核）；
 //   ④ sunset：什么条件下退役/合并。
 //
 // 为什么需要：`smoke-registry` 只对账「盘上每个 smoke 有 CI/dev-only 归属」；202s 的
@@ -55,8 +55,8 @@ test('smoke 资产账：每条 smoke 有 cost/uniqueClaim/oracle/sunset，oracle
         assert.ok(item.slice(5).trim().length >= 10, `${file} 的 none 理由太短：${item}`)
         continue
       }
-      assert.ok(item.startsWith('tests/') && /\.(?:spec\.(?:mjs|ts|tsx)|test\.(?:mjs|ts)|vendor\.spec\.(?:mjs|ts))$/.test(item),
-        `${file} 的 oracle 必须是 tests/ 下的测试路径或 none:：${item}`)
+      assert.ok((item.startsWith('tests/') || item.startsWith('mcp/tests/')) && /\.(?:spec\.(?:mjs|ts|tsx)|test\.(?:mjs|ts)|vendor\.spec\.(?:mjs|ts))$/.test(item),
+        `${file} 的 oracle 必须是 tests/ 或 mcp/tests/ 下的测试路径，或 none:：${item}`)
       assert.ok(existsSync(join(ROOT, item)), `${file} 的 oracle 不存在：${item}`)
       realOracles += 1
     }

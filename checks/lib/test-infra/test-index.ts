@@ -24,6 +24,7 @@ function testFilesOf(root: string): string[] {
     }
   }
   walk(join(root, 'tests'))
+  walk(join(root, 'mcp', 'tests'))
   return out.sort()
 }
 
@@ -99,6 +100,21 @@ export function packClientModulesOf(root: string): Array<{ module: string, area:
   return out.sort((a, b) => a.module.localeCompare(b.module))
 }
 
+/** 盘上 mcp/src 模块（服务面；与 tests 同形，直接 import 的测试走 importersUnder）。 */
+export function mcpModulesOf(root: string): Array<{ module: string }> {
+  const base = join(root, 'mcp', 'src')
+  const out: Array<{ module: string }> = []
+  const walk = (dir: string): void => {
+    for (const ent of readdirSync(dir, { withFileTypes: true })) {
+      const p = join(dir, ent.name)
+      if (ent.isDirectory()) walk(p)
+      else if (ent.name.endsWith('.ts')) out.push({ module: relative(base, p).split('\\').join('/').replace(/\.ts$/, '') })
+    }
+  }
+  walk(base)
+  return out.sort((a, b) => a.module.localeCompare(b.module))
+}
+
 /** 渲染索引 Markdown（稳定排序、无日期——生成物对账要求逐字节一致）。 */
 export function renderTestIndex(root: string): string {
   const libImporters = importersUnder(root, join(root, 'checks', 'lib'))
@@ -128,6 +144,12 @@ export function renderTestIndex(root: string): string {
   for (const { module, area } of packClientModulesOf(root)) {
     const tests = [...(clientImporters.get(module) ?? [])].sort()
     lines.push(`| ${area} | \`${module}\` | ${tests.length === 0 ? '—' : tests.map(t => `\`${t}\``).join('<br>')} |`)
+  }
+  const mcpImporters = importersUnder(root, join(root, 'mcp', 'src'))
+  lines.push('', '## mcp/src（服务面）', '', '| 模块 | 测试 |', '|---|---|')
+  for (const { module } of mcpModulesOf(root)) {
+    const tests = [...(mcpImporters.get(module) ?? [])].sort()
+    lines.push(`| \`${module}\` | ${tests.length === 0 ? '—' : tests.map(t => `\`${t}\``).join('<br>')} |`)
   }
   lines.push('')
   return lines.join('\n')

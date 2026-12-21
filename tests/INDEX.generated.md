@@ -371,3 +371,21 @@
 | start-and-chrome | `start-and-chrome/research-triggers` | `tests/cockpit/client/research-commands-shortcuts.spec.ts` |
 | start-and-chrome | `start-and-chrome/ResearchInboxCard` | `tests/cockpit/client/v60-inbox-contracts.spec.ts` |
 | start-and-chrome | `start-and-chrome/StartCard` | `tests/cockpit/client/research-bugs-772.spec.ts`<br>`tests/cockpit/client/start-card.spec.ts` |
+
+## mcp/src（服务面）
+
+| 模块 | 测试 |
+|---|---|
+| `bootstrap` | `mcp/tests/unit/deals-guard-compat.spec.ts` |
+| `cli-entry` | `mcp/tests/unit/cli-entry.spec.ts` |
+| `doctor` | `mcp/tests/unit/deals-guard-compat.spec.ts` |
+| `fake-runner` | `mcp/tests/unit/service-idempotency.spec.ts` |
+| `hitl-resolver` | `mcp/tests/unit/hitl-resolver.spec.ts` |
+| `http-server` | `mcp/tests/unit/deals-guard-compat.spec.ts` |
+| `index` | — |
+| `sdk-client` | `mcp/tests/unit/deals-guard-compat.spec.ts` |
+| `sdk-runner` | — |
+| `service` | `mcp/tests/unit/service-idempotency.spec.ts` |
+| `stdio-client` | — |
+| `tools` | `mcp/tests/unit/deals-guard-compat.spec.ts` |
+| `types` | `mcp/tests/unit/hitl-resolver.spec.ts` |

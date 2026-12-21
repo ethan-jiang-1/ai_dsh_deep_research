@@ -56,7 +56,7 @@
 | `content-shape` | `checks/verify/gates/e-workspace.ts` | D40：研究内容在包内，不在工作区 | `content-shape-seed-return`、`content-shape-manual-over-budget` |
 | `dev-runtime-clean` | `checks/verify/gates/e-workspace.ts` | tools/ 只住源码驱动；运行态必须住 runtime/ 或研究工作区 | `dev-runtime-clean-stray`、`dev-runtime-clean-corpus-shrunk` |
 | `overlay-fresh` | `checks/verify/gates/e-workspace.ts` | 源码域 overlay 是**生成物**——由 tools/record/render-overlay.ts 从 pack | `overlay-fresh-corpus-empty`、`overlay-fresh-stale-byte` |
-| `release-version` | `checks/verify/gates/e-workspace.ts` | 发布版本单一源：root 镜像 pack；git tag 已指历史 commit 即红；脏树版本 bump 放行（dirty 例外）；export-dist 同源前置拦 | `release-version-drift` |
+| `release-version` | `checks/verify/gates/e-workspace.ts` | 发布版本单一源：root/pack 镜像 + mcp 源码包同号；git tag 已指历史 commit 即红；脏树版本 bump 放行（dirty 例外）；export-dist 同源前置拦 | `release-version-drift`、`release-version-mcp-drift` |
 | `dist-manual-version` | `checks/verify/gates/e-workspace.ts` | dist 导出合同：_dist/安装手册.md 表头版本/tarball 与正文一致性，原 dist-manual-fresh 已并入 | `dist-manual-version-drift`、`dist-manual-fresh-body`、`dist-manual-marker-missing`、`dist-manual-source-missing` |
 | `dist-tarball` | `checks/verify/gates/e-workspace.ts` | 发布制品与 tracked 手册/源包同源及构建指纹新鲜度，原 dist-freshness 已并入；tarball gitignored，缺席时明确 note | NO_CASE：断言对象 = gitignored _dist 制品与 build-manifest（含原 dist-freshness 合并校验）；gates.e2e 副本… |
 | `secrets-untracked` | `checks/verify/gates/f-repo.ts` | tracked 清单零敏感/残留物 + 禁建 .claude/ / CLAUDE.md；gitignore 不作用于已跟踪文件 | `secrets-untracked-claude-leak`、`secrets-untracked-log-leak`、`secrets-untracked-tmp-dir-leak`、`secrets-untracked-underscore-tmp-leak` 等 |

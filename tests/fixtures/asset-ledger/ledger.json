@@ -3,6 +3,46 @@
   "note": "组合账：lane/class/cost/uniqueClaim/oracleType/sunset；oracleType 由 AST 推导（禁手写 OVERRIDES）；self-referential = 下一轮迁移面；覆盖由 tests/checks/test-infra/asset-ledger.test 重算对账。",
   "assets": [
     {
+      "path": "mcp/tests/unit/cli-entry.spec.ts",
+      "domain": "mcp",
+      "lane": "spec",
+      "class": "unit-pure",
+      "cost": "fast-inproc",
+      "uniqueClaim": "cli-entry.spec.ts — 安装后 symlink bin 必须仍能进入 CLI（N7 的入口前提）。",
+      "oracleType": "structured",
+      "sunset": "随被测模块删除"
+    },
+    {
+      "path": "mcp/tests/unit/deals-guard-compat.spec.ts",
+      "domain": "mcp",
+      "lane": "spec",
+      "class": "unit-pure",
+      "cost": "fast-inproc",
+      "uniqueClaim": "deals-guard-compat.spec.ts — T0 契约守卫：ai_dsh_deals 只读防火墙兼容、Schema 静态指纹、HTTP 鉴权、环境脱敏与 doctor 诊断（N9/N10/N11/N14）。",
+      "oracleType": "structured",
+      "sunset": "随被测模块删除"
+    },
+    {
+      "path": "mcp/tests/unit/hitl-resolver.spec.ts",
+      "domain": "mcp",
+      "lane": "spec",
+      "class": "unit-pure",
+      "cost": "fast-inproc",
+      "uniqueClaim": "hitl-resolver.spec.ts — T0 单元与 fast-check 属性测试：三级 HitlResolver + N3/N4 负控。",
+      "oracleType": "canonical",
+      "sunset": "随被测模块删除"
+    },
+    {
+      "path": "mcp/tests/unit/service-idempotency.spec.ts",
+      "domain": "mcp",
+      "lane": "spec",
+      "class": "unit-pure",
+      "cost": "fast-inproc",
+      "uniqueClaim": "service-idempotency.spec.ts — T0 单元与 fast-check 状态机交错属性测试（N6 幂等 + N13 并发中止隔离）。",
+      "oracleType": "structured",
+      "sunset": "随被测模块删除"
+    },
+    {
       "path": "tests/checks/analyze/evaluation-contract.test.ts",
       "domain": "checks",
       "lane": "checks",

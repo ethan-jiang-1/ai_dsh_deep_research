@@ -71,6 +71,7 @@ dsh --profile deep-research
 
 ## 更多
 
+- 跨插件 MCP 服务（source-only，未进入 0.4.21 发布链）：[mcp/README.md](mcp/README.md)
 - 完整安装、升级、卸载、排障与安全：[_dist/安装手册.md](_dist/安装手册.md)
 - 想改这个仓库：[CONTRIBUTING.md](CONTRIBUTING.md)；让 Agent 接手：[AGENTS.md](AGENTS.md)；调试先看 [probes/](probes/README.md)
 - 设计、决策与方法论：[docs/README.md](./docs/README.md)

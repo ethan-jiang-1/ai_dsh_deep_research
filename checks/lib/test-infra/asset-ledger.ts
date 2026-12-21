@@ -35,6 +35,7 @@ const CANONICAL_LIBS = new Set([
   'packages/deep-research-pack/src/client/locales.ts',
   'packages/deep-research-pack/src/client/research-graph/state-note.ts',
   'packages/deep-research-pack/src/lib/run/brief-fold.ts',
+  'mcp/src/hitl-resolver.ts',
 ])
 const STRUCTURED_PKGS = new Set([
   'node:vm', 'vm', 'node:events', 'events', 'node:crypto', 'crypto', 'react', 'react-dom/server',
@@ -57,19 +58,21 @@ const STRUCTURED_CALL_NAMES = new Set(['mkdtempSync', 'structuredClone', 'queryS
 const STRUCTURED_NEW_NAMES = new Set(['Function', 'AbortController', 'EventEmitter'])
 const STRUCTURED_ENV_PROPS = new Set(['argv', 'staged', 'seq', 'freeMB', 'load1', 'cpuCount'])
 
-/** 递归列出默认发现面的测试文件（tests 下的 *.spec.ts + tests/checks/<owner>/*.test.ts；跳过 fixtures/_tmp）。 */
+/** 递归列出默认发现面的测试文件（tests/ 与 mcp/tests/ 下的 spec/check；跳过 fixtures/_tmp）。 */
 export function listTestFiles(root: string): string[] {
   const out: string[] = []
-  const walk = (dir: string, rel: string): void => {
-    for (const entry of readdirSync(join(root, dir), { withFileTypes: true })) {
+  const walk = (dir: string): void => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
       if (entry.name === 'fixtures' || entry.name === '_tmp' || entry.name === 'node_modules') continue
-      const nextRel = rel === '' ? entry.name : `${rel}/${entry.name}`
-      const nextDir = join(dir, entry.name)
-      if (entry.isDirectory()) walk(nextDir, nextRel)
-      else if (/\.spec\.(?:mjs|ts|tsx)$/.test(entry.name) || /\.test\.(?:mjs|ts)$/.test(entry.name)) out.push(`tests/${nextRel}`)
+      const next = join(dir, entry.name)
+      if (entry.isDirectory()) walk(next)
+      else if (/\.spec\.(?:mjs|ts|tsx)$/.test(entry.name) || /\.test\.(?:mjs|ts)$/.test(entry.name)) {
+        out.push(relative(root, next).split('\\').join('/'))
+      }
     }
   }
-  walk('tests', '')
+  walk(join(root, 'tests'))
+  walk(join(root, 'mcp', 'tests'))
   return out.sort()
 }
 
@@ -181,7 +184,7 @@ export function assetLedgerOf(root: string, files: string[] = listTestFiles(root
     const source = readFileSync(join(root, path), 'utf8')
     return {
       path,
-      domain: path.split('/')[1] ?? '',
+      domain: path.startsWith('mcp/') ? 'mcp' : path.split('/')[1] ?? '',
       lane: path.includes('/checks/') ? 'checks' : /\.vendor\.spec\.(?:mjs|ts)$/.test(path) ? 'vendor' : 'spec',
       class: classOfPath(path),
       cost: 'fast-inproc',

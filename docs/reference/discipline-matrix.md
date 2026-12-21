@@ -171,7 +171,7 @@ docs 合同 + notes 记忆 + 门禁（清单正本 = [testing.md](../testing.md)
 
 | DSH 做法 | 本仓落点 | 状态 |
 |---|---|---|
-| **子树 `AGENTS.md` 层**：根只放每轮常驻指令（1–3 行 + 链 home），子树专属指令放子树 `AGENTS.md`（vendor 28 份） | 六份子树 AGENTS.md（`docs/` · `checks/` · `notes/` · `packages/deep-research-pack/` · [tests/](../../tests/AGENTS.md) · [_backlog](../../_backlog/AGENTS.md)）；`entry-chain` 门禁把守成员在场 | 照搬 |
+| **子树 `AGENTS.md` 层**：根只放每轮常驻指令（1–3 行 + 链 home），子树专属指令放子树 `AGENTS.md`（vendor 28 份） | 七份子树 AGENTS.md（`docs/` · `checks/` · `notes/` · `packages/deep-research-pack/` · [mcp/](../../mcp/AGENTS.md) · [tests/](../../tests/AGENTS.md) · [_backlog](../../_backlog/AGENTS.md)）；`entry-chain` 门禁把守成员在场 | 照搬 |
 | `docs/AGENTS.md` = 文档标准：层级归属（一个事实一个家）/ 写作规则 / slop 清单 / 预算处置序 / 机检链接 | [docs/AGENTS.md](../AGENTS.md)：tier 表、写作规则、slop 清单（中文适配）、`## 已知限制与延后工作` 节约定 | 带证据适配 |
 | 预算由 **manifest 拥有**（`scripts/doc-budgets.manifest.json`），门禁拒超限**与缺登记** | [checks/doc-budgets.json](../../checks/doc-budgets.json) + 门禁 `doc-budgets`（登记项须存在且不超限；仓内新增 AGENTS.md 未登记即红） | 带证据适配（度量词数 → UTF-8 字节上限：CJK 词数不可靠且与 vendor 字节预算一致） |
 | `scripts/AGENTS.md` = 门禁写作规则（无 shell / 端口与临时路径自持有 / 只在单独运行通过的 spec 是缺陷） | [checks/AGENTS.md](../../checks/AGENTS.md)：范围（git ls-files tracked-only）、剥 `GIT_*`、端口独占、stdlib-only 分层 | 带证据适配（换成我们的实测教训） |

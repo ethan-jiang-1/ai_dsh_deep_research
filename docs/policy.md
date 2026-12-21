@@ -96,7 +96,7 @@ Backlog 不是实施前置门，RFC 不是普遍实施要求；未裁决的推�
 
 | 层 | 判据 | 住哪 |
 |---|---|---|
-| **oracle 层**（test 层，非面） | 由 `pnpm test` 的 runner 跑（Vitest 4 单进程：`test:spec` + `test:checks` + `test:vendor`） | `tests/` |
+| **oracle 层**（test 层，非面） | 由 `pnpm test` 的 runner 跑（Vitest 4 单进程：`test:spec` + `test:checks` + `test:vendor` + `test:mcp`） | `tests/`、`mcp/tests/` |
 | **entry 层** | 要自己起命令、进程或浏览器（`test:e2e`/`test:entry` 由 [`checks/test/run-lane.ts`](../checks/test/run-lane.ts) 调度） | `probes/`、`checks/`、`tools/` |
 
 | 面 | 主要产出 | 红了意味着 | 谁消费 |

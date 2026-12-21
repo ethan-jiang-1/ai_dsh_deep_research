@@ -1,6 +1,6 @@
 # 文档枢纽（`docs/`）
 
-唯一维护「DSH Deep Research 插件」**核心架构与现行合同**（只写 now）。**单向依赖**：可链 `notes/` 与源码，不链 `_backlog/` 探索卡（仅限 `_backlog/triggers.md` 与池入口）。
+维护「DSH Deep Research 插件」**现行架构与合同**。**单向依赖**：可链 `notes/` 与源码，不链 `_backlog/` 探索卡（仅限 `_backlog/triggers.md` 与池入口）。
 
 ## 先分流：用它还是改它
 
@@ -15,7 +15,7 @@
 | "验挂载/安装/单点机制" | [dev-loop](./guides/dev-loop.md) · [probe-playbook](./guides/probe-playbook.md) | `checks/smoke/*.entry.ts` / `preset.e2e.ts`；单点先看 [探针索引](../probes/INDEX.generated.md) |
 | "改插件/文档/选测试" | [plugin-authoring](./guides/plugin-authoring.md) · [dev-loop](./guides/dev-loop.md) · [testing](./testing.md) | 查影响面、入口链与最低可见层；目录归属见 [policy](./policy.md) |
 
-**开跑前置**：安装需 `engines.dsh`/`engines.node` 与凭据；开发需 `pnpm install` + `bash tools/build/vendor-build.sh` + `runtime/harness-home` 凭据 + 端口空闲（3083）+ `research-workspace` 已注册，命令正本 = [guides/dev-loop.md §2](./guides/dev-loop.md)。
+**开跑前置**：安装需 `engines.dsh`/`engines.node` 与凭据；开发需 `pnpm install` + `bash tools/build/vendor-build.sh` + 凭据 + 端口空闲（3083）+ `research-workspace` 已注册，命令 = [guides/dev-loop.md §2](./guides/dev-loop.md)。
 
 **歧义裁定**：未指 home 时安装用 `$DSH_HOME`、开发用 `runtime/harness-home`（`source tools/env.sh`）；"启动一下"走 `run-driver.ts up`，在飞 run 处置见 [run-ops §0](./guides/run-ops.md)。
 
@@ -25,6 +25,7 @@
 |---|---|
 | 刚 clone，装依赖 / 构 vendor / 激活 hooks | [bootstrap.md](./guides/bootstrap.md) |
 | 零 Key 示范与 DSH 能力全景 | [dsh-showcase.md](./guides/dsh-showcase.md) |
+| 跨插件 MCP（source-only） | [mcp/README.md](../mcp/README.md) |
 | 总分层、组合面、Agent Teams 与工具面 | [architecture.md](./architecture.md) |
 | 改 `presets/`、`content/` 或角色职责 | [presets.md](./contracts/presets.md) · [roles.md](./contracts/roles.md) · [research-customization.md](./guides/research-customization.md) |
 | 改 Web 驾驶舱、`src/client/` 或 `src/lib/` | [client-ui.md](./contracts/client-ui.md) · [cockpit-registry](./reference/cockpit-registry.generated.md) |

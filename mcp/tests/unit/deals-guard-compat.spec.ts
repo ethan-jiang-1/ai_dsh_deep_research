@@ -21,6 +21,7 @@ import {
   AnswerInputSchema,
   CANONICAL_TOOL_DEFINITIONS,
   MCP_TOOL_NAMES,
+  MCP_PACKAGE_VERSION,
   sanitizePublicError,
   TOOL_SCHEMA_DIGEST,
 } from '../../src/tools.ts'
@@ -42,6 +43,11 @@ const DEALS_WRITE_VERB_PATTERN = new RegExp(
   `(?:^|[._\\-\\/:])(?:re|un|over|de|v\\d+)?(?:${DEALS_WRITE_VERB_LIST.join('|')})(?:$|[._\\-\\/:])`,
   'i',
 )
+
+test('MCP serverInfo.version 从 package.json 派生（不得硬编码）', () => {
+  const pkg = JSON.parse(readFileSync(join(MCP_ROOT, 'package.json'), 'utf8')) as { version: string }
+  assert.equal(MCP_PACKAGE_VERSION, pkg.version)
+})
 
 describe('ai_dsh_deals 防火墙兼容、安全边界与 Doctor 诊断（T0 + N9/N10/N11/N14）', () => {
   test('N9：全部 4 个工具名均避开 deals WRITE_VERB_PATTERN；写动词反例必命中', () => {

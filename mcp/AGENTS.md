@@ -2,6 +2,8 @@
 
 本目录存放独立的 MCP 服务包 `dsh-deep-research-mcp`、消费者模拟沙箱（`sandbox/`）与 T0 单元测试（`tests/unit/`），用于把 `packages/deep-research-pack` 的无头研究内核暴露给外部 DSH 插件及标准 MCP 客户端。
 
+当前发布边界：source-only / `private: true`，不进入 0.4.21 的 `_dist`/tag/handoff 发布链；从源码用 `pnpm build` → `node mcp/lib/index.js ...` 运行。若未来发布，先把它纳入版本门、`export-dist`、`release-check` 与干净室安装测试。
+
 ## 架构边界
 
 1. **零 `@deepseek-ai/dsh` 重依赖**：`mcp/package.json` 仅依赖 `@modelcontextprotocol/server`、`@modelcontextprotocol/node`、`dsh-deep-research-pack` 与 `zod`；与 DSH SDK 运行时的通信由 `src/sdk-client.ts` 通过标准 NDJSON JSON-RPC 2.0 子进程 stdio 完成。

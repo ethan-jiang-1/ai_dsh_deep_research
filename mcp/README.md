@@ -2,15 +2,30 @@
 
 独立的 MCP 服务包，将本仓 `dsh-deep-research-pack` 深度研究内核通过标准 MCP 协议（`stdio` 与 `Streamable HTTP`）暴露给外部 DSH 插件（如生意管家）或任意 MCP 客户端，同时保持人类 Web 驾驶舱（`cordis.patch.yml`）零耦合、零退化。
 
-## 三步开箱接入
+> **当前发布状态：source-only / private。** 0.4.21 的 `_dist`/tag 只覆盖 `dsh-deep-research-pack`；本包不进入 npm/tarball 发布链。下文的 `dsh-deep-research-mcp` 是安装后的 bin 名；源码态用 `node mcp/lib/index.js` 同参替换。
+
+源码态做本地 tarball 用 `pnpm pack`（会把 `workspace:*` 解析成 pack 版本）；不要用 `npm pack` 走分发路径（它会保留 `workspace:*`，且 `private` 已阻止发布）。
+
+## 从源码运行
+
+在仓库根执行：
+
+```bash
+source tools/env.sh
+pnpm install
+pnpm build
+node mcp/lib/index.js doctor
+```
+
+`doctor` 会检查 Node、`dsh`、`dsh-deep-research-pack` 与 `DEEPSEEK_API_KEY`，并打印可直接粘贴进下游 DSH profile 的 `stdio` / `Streamable HTTP` overlay 片段。
+
+## 三步从源码接入
 
 ### 1. 环境体检与生成接入配置
 
 ```bash
-dsh-deep-research-mcp doctor
+node mcp/lib/index.js doctor
 ```
-
-输出会检查 Node、`dsh`、`dsh-deep-research-pack` 与 `DEEPSEEK_API_KEY`，并打印可直接粘贴进下游 DSH profile 的 `stdio` / `Streamable HTTP` overlay 片段。
 
 ### 2. 在下游 DSH 插件（如生意管家）挂载 `stdio` overlay
 
@@ -33,7 +48,7 @@ dsh-deep-research-mcp doctor
 
 ```bash
 export DSH_MCP_AUTH_TOKEN="your-random-secret"
-dsh-deep-research-mcp serve --http --host 127.0.0.1 --port 3456 --token-env DSH_MCP_AUTH_TOKEN
+node mcp/lib/index.js serve --http --host 127.0.0.1 --port 3456 --token-env DSH_MCP_AUTH_TOKEN
 ```
 
 - 默认仅绑定 `127.0.0.1`；必须提供 Bearer Token（常量时间比对，缺失/错误返回 `401`）；
@@ -45,7 +60,7 @@ dsh-deep-research-mcp serve --http --host 127.0.0.1 --port 3456 --token-env DSH_
 # T0：单元 + fast-check 属性测试 + deals 防火墙兼容断言（免 Key）
 pnpm test:mcp
 
-# T1/T2/T3：真 DSH sdk-preset + MCP 线协议 + 干净室打包验收（免 Key）
+# T1/T2/T3：真 DSH sdk-preset + MCP 线协议 + 空白 HOME 真 tarball 安装验收（免 Key）
 source tools/env.sh && node checks/smoke/mcp-contract.entry.ts --suite=all
 
 # 一键消费者模拟器（stdio）与真实 DSH mcp-client 挂载

@@ -9,7 +9,7 @@
 | 层 | 拥有 | 不属于这层 |
 |---|---|---|
 | 根 [AGENTS.md](../AGENTS.md) | 每轮常驻指令（1 跳直链架构/枢纽/包 AGENTS/验证/启动，每条 1–3 行） | 教程、历史故事、情境化长流程 |
-| 子树 `AGENTS.md`（本文件、`checks/`、`packages/*`、`notes/`、`tests/`、`_backlog`） | 只属于该子树的指令 | 根已承载的仓级规则 |
+| 子树 `AGENTS.md`（本文件、`checks/`、`packages/*`、`mcp/`、`notes/`、`tests/`、`_backlog`） | 只属于该子树的指令 | 根已承载的仓级规则 |
 | 顶层 5 锚点（`README` / `AGENTS` / `architecture` / `testing` / `policy`） | 全局导航、写作标准、总架构、验证宪法、治理与维护面合同（一处事实一个家：不设中央手写决策总表，依据 = [docs-standard-alignment](../notes/implemented/process/2026-11-27-docs-standard-alignment.md) · [adr-lineage-dsh-native-ssot](../notes/implemented/process/2026-12-04-adr-lineage-dsh-native-ssot.md) · [retire-decisions-ledger](../notes/implemented/process/2026-12-04-retire-decisions-ledger.md)） | 变更史、具体模块清单、大张手抄注册表、第二套中央决策索引 |
 | `docs/contracts/` | 系统与领域**现行合同**（为什么这样组成、不变量、边界；每篇顶部统一带 `> **读法**：...`，并用极短链接挂靠本域核心 `notes/implemented/` 与全部活跃 `notes/rejected/`） | 操作教程、决策演变史、长篇备选推理正文、当前 API 逐字段手抄表 |
 | `docs/guides/` | 任务型操作手册（怎么启动/开发/跑 run/写插件/写探针） | 架构设计理由（→ `notes/implemented/`）、全局治理规则（→ `policy.md`） |

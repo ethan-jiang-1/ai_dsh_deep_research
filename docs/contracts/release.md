@@ -4,11 +4,14 @@
 > **当前发布形态 = 本地 tarball；npm publish 未执行（凭据未就绪）。以下 npm 顺序是发布后路径，不是当前完成条件。**
 > 决定理由与输掉的方案 = [release-versioning Note](../../notes/implemented/process/2026-10-25-release-versioning.md) · [current-install-fact Note](../../notes/implemented/process/2026-11-10-current-install-fact.md) · [0.3.0 pin Note](../../notes/implemented/process/2026-12-15-vendor-pin-bump-030rc2.md)。
 
+> **`mcp/` 服务包不进入 0.4.21 发布链**：`mcp/package.json` 为 `private: true`，以源码方式使用（见 [mcp/README.md](../../mcp/README.md)）；`_dist`、tag 与 handoff 只覆盖 `dsh-deep-research-pack`。若未来发布 MCP，须先把它纳入版本门、`export-dist`、`release-check` 与干净室安装测试，再改本段；决定见 [root-mcp Note](../../notes/implemented/architecture/2026-12-21-root-mcp-service-surface.md)。
+
 ## 单一版本源
 
 - **发布版本 = `packages/deep-research-pack/package.json` 的 `version`**（用户实际安装的包）。
 - 根 `package.json` 的 `version` **必须镜像同一个值**（它不是第二个发布身份，只是 workspace 的
   门面）；`release-version` 门禁强制两者相等。
+- `mcp/package.json` 的 `version` 与 pack 同号，但它是 private 源码包，不是发布身份；`release-version` 门禁校验三处同号。
 - `_dist/安装手册.md` 的版本由 `export-dist` 注入，`dist-manual-version` 门禁强制它与 pack 一致。
 - tag 名 = 同一个版本号，格式 `MAJOR.MINOR.PATCH`（本仓沿用无 `v` 前缀的 `0.0.1` / `0.1.2`
   形态）。tag 必须指向“该版本已提交”的那个 commit。

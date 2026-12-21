@@ -20,6 +20,7 @@ import { CHECK_OWNERS } from '../../../checks/lib/repo/test-placement.ts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const TESTS = join(ROOT, 'tests')
+const MCP_TESTS = join(ROOT, 'mcp', 'tests')
 const SELF = fileURLToPath(import.meta.url)
 const DOMAINS = new Set(['run', 'cockpit', 'pack', 'contracts'])
 
@@ -45,7 +46,9 @@ const CHECK_TESTS = ALL_CODE.filter(f => CHECK_RE.test(f) && relative(TESTS, f).
 const LEGACY_TESTS = ALL_CODE.filter(f => /\.test\.(?:mjs|ts)$/.test(f) && !relative(TESTS, f).startsWith('checks/'))
 const LEGACY_MJS = ALL_CODE.filter(f => !relative(TESTS, f).split('\\').join('/').startsWith('fixtures/') && f.endsWith('.mjs'))
 const WRONG_SUFFIX = ALL_CODE.filter(f => /\.(?:e2e|entry)\.(?:mjs|ts|tsx)$/.test(f))
-const TEST_FILES = [...SPEC_TESTS, ...VENDOR_TESTS, ...CHECK_TESTS]
+const ALL_MCP_CODE = walk(MCP_TESTS, name => /\.(?:ts|tsx)$/.test(name) && !name.endsWith('.d.ts'))
+const MCP_SPEC_TESTS = ALL_MCP_CODE.filter(f => SPEC_RE.test(f))
+const TEST_FILES = [...SPEC_TESTS, ...VENDOR_TESTS, ...CHECK_TESTS, ...MCP_SPEC_TESTS]
 
 test('① spec/vendor 车道：*.spec.{ts,tsx} 住 run/cockpit/pack/contracts，vendor 契约住 vendor/', () => {
   assert.ok(SPEC_TESTS.length >= 100, `防空语料：spec 测试过少（${SPEC_TESTS.length}）`)
@@ -112,6 +115,34 @@ test('③ 后缀：checks 外无 *.test.*，tests 内无 *.e2e.*/*.entry.*，非
     .filter(file => !imported.has(file))
     .map(file => relative(ROOT, file))
   assert.deepEqual(orphans, [], '孤儿支援件：没有被任何测试 import，也不会被默认 glob 选中——删掉或接上 consumer')
+})
+
+test('③b MCP 测试车道：spec 住 mcp/tests/unit，支援件均有 consumer，空语料判红', () => {
+  assert.ok(MCP_SPEC_TESTS.length >= 3, `防空语料：mcp 测试过少（${MCP_SPEC_TESTS.length}）`)
+  for (const file of MCP_SPEC_TESTS) {
+    const rel = relative(MCP_TESTS, file).split('\\').join('/')
+    assert.ok(rel.startsWith('unit/') && rel.endsWith('.spec.ts'), `${rel} 必须住 mcp/tests/unit/*.spec.ts`)
+  }
+  const support = ALL_MCP_CODE.filter(file => !MCP_SPEC_TESTS.includes(file))
+  const imported = new Set()
+  const queue = [...MCP_SPEC_TESTS]
+  const seen = new Set(queue)
+  while (queue.length > 0) {
+    const file = queue.shift()
+    if (file === undefined) break
+    const { imports } = parseKeylessImports(readFileSync(file, 'utf8'), file)
+    for (const { specifier } of imports) {
+      const resolved = localImportPath(file, specifier)
+      if (resolved === undefined) continue
+      imported.add(resolved)
+      if (resolved.startsWith(`${MCP_TESTS}/`) && !seen.has(resolved)) {
+        seen.add(resolved)
+        queue.push(resolved)
+      }
+    }
+  }
+  const orphans = support.filter(file => !imported.has(file)).map(file => relative(ROOT, file))
+  assert.deepEqual(orphans, [], 'MCP 孤儿支援件：没有被任何 MCP 测试 import，也不会被默认 glob 选中——删掉或接上 consumer')
 })
 
 test('④ 可见性：默认回归零 skip/only/todo（RE-03 防放水：跳过/聚焦/待办均不是通过）', () => {

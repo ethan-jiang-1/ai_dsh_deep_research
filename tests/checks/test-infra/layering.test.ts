@@ -131,9 +131,9 @@ function readPackageScripts(): {
   }
 }
 
-test('④ test 命令钉：spec/checks/vendor 三项目单进程聚合 + 独立项目入口，改宽/改坏即红', () => {
+test('④ test 命令钉：spec/checks/vendor/mcp 四项目单进程聚合 + 独立项目入口，改宽/改坏即红', () => {
   const scripts = readPackageScripts()
-  assert.equal(scripts.test, 'vitest run --project spec --project checks --project vendor', 'pnpm test 必须单进程聚合 spec + checks + vendor——慢车道（e2e/entry）不进默认回归')
+  assert.equal(scripts.test, 'vitest run --project spec --project checks --project vendor --project mcp', 'pnpm test 必须单进程聚合 spec + checks + vendor + mcp——慢车道（e2e/entry）不进默认回归')
   assert.equal(scripts['test:spec'], 'vitest run --project spec', 'pnpm test:spec 必须走 Vitest spec 项目')
   assert.equal(scripts['test:checks'], 'vitest run --project checks', 'pnpm test:checks 必须走 Vitest checks 项目')
   assert.equal(scripts['test:vendor'], 'vitest run --project vendor', 'pnpm test:vendor 必须走 Vitest vendor 项目')

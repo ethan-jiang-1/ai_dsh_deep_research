@@ -1,8 +1,10 @@
 # Contributing
 
 Thanks for helping improve the DSH Deep Research pack. This repository is both the
-plugin source and the development environment used to verify it; the shipped package
-is `packages/deep-research-pack`.
+plugin source and the development environment used to verify it; the shipped DSH
+plugin package is `packages/deep-research-pack`. The repo also contains the
+source-only MCP service in [`mcp/`](mcp/README.md) (`private: true`; not part of the
+0.4.21 release).
 
 ## Install form vs development
 

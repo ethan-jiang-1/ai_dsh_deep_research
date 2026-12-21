@@ -65,6 +65,12 @@ test('索引与盘上一致（模块数防空 + 逐字节相等）', () => {
   assert.ok(current.split('\n').filter(l => l.startsWith('| ')).length >= 80, '索引行过少（防空语料）')
 })
 
+test('MCP 服务面与 mcp/tests 进入同一测试索引', () => {
+  const current = readFileSync(INDEX, 'utf8')
+  assert.ok(current.includes('## mcp/src（服务面）'), '索引缺 mcp/src 分节')
+  assert.ok(current.includes('mcp/tests/unit/cli-entry.spec.ts'), '索引缺 mcp 测试 importer')
+})
+
 test('`.tsx` client 模块被测试直接 import 时，索引测试列 = 独立扫描集合（BUG-194 / BUG-208）', () => {
   const importers = tsxClientImporters()
   assert.ok(importers.size >= 6, `防空语料：被测试直接 import 的 .tsx client 模块过少（${importers.size}）`)

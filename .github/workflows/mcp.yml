@@ -7,14 +7,7 @@ on:
     branches: [master]
     paths:
       - 'mcp/**'
-      - 'packages/deep-research-pack/core.patch.yml'
-      - 'packages/deep-research-pack/src/hitl.ts'
-      - 'packages/deep-research-pack/src/host/research-presets.ts'
-      - 'packages/deep-research-pack/src/content/**'
-      - 'packages/deep-research-pack/src/guards/**'
-      - 'packages/deep-research-pack/presets/**'
-      - 'packages/deep-research-pack/workers/**'
-      - 'packages/deep-research-pack/package.json'
+      - 'packages/deep-research-pack/**'
       - 'checks/smoke/mcp-contract.entry.ts'
       - 'checks/lib/harness/scripted-messages-mock.ts'
       - '.github/actions/setup-vendor/**'
@@ -23,14 +16,7 @@ on:
     branches: [master]
     paths:
       - 'mcp/**'
-      - 'packages/deep-research-pack/core.patch.yml'
-      - 'packages/deep-research-pack/src/hitl.ts'
-      - 'packages/deep-research-pack/src/host/research-presets.ts'
-      - 'packages/deep-research-pack/src/content/**'
-      - 'packages/deep-research-pack/src/guards/**'
-      - 'packages/deep-research-pack/presets/**'
-      - 'packages/deep-research-pack/workers/**'
-      - 'packages/deep-research-pack/package.json'
+      - 'packages/deep-research-pack/**'
       - 'checks/smoke/mcp-contract.entry.ts'
       - 'checks/lib/harness/scripted-messages-mock.ts'
       - '.github/actions/setup-vendor/**'

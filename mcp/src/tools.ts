@@ -9,10 +9,19 @@
  *   4. 所有工具返回均剥离潜在密钥片段并输出稳定 JSON 载荷。
  */
 import { createHash } from 'node:crypto'
+import { createRequire } from 'node:module'
 import { McpServer, type CallToolResult } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 import { ResearchService, ResearchServiceError } from './service.ts'
 import type { AnswerInput, CallerPreferences, InquireInput } from './types.ts'
+
+const packageVersion = (createRequire(import.meta.url)('../package.json') as { version?: unknown }).version
+if (typeof packageVersion !== 'string' || packageVersion === '') {
+  throw new Error('dsh-deep-research-mcp package.json missing string version')
+}
+
+/** Server identity version 的唯一来源：包自身 package.json。 */
+export const MCP_PACKAGE_VERSION = packageVersion
 
 /** 公开暴露的 4 个 MCP 工具名闭集（单一正本）。 */
 export const MCP_TOOL_NAMES = [
@@ -124,7 +133,7 @@ export function createResearchMcpServer(
 ): McpServer {
   // 严格不设 `instructions` 字段，确保 initialize serverInfo.instructions 为空（0 字节，过 maxInstructionBytes: 1）
   const server = new McpServer(
-    { name: 'dsh-deep-research-mcp', version: options.version ?? '0.4.21' },
+    { name: 'dsh-deep-research-mcp', version: options.version ?? MCP_PACKAGE_VERSION },
     { capabilities: { tools: {} } },
   )
 

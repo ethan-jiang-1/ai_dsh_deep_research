@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // run-silent.ts — 测试输出背压包装（绿灯单行汇总、失败全量倾倒 + 日志落盘、0 用例/skipped 强判红）。
-// 消费 checks/lib/test-infra/run-silent-core.ts；支持默认全量（spec + checks + vendor）与按文件列表窄跑。
+// 消费 checks/lib/test-infra/run-silent-core.ts；支持默认全量（spec + checks + vendor + mcp）与按文件列表窄跑。
 
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
@@ -12,7 +12,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const LOG_DIR = join(ROOT, 'runtime', 'smoke-workspace')
 const LAST_LOG = join(LOG_DIR, 'run-silent.last.log')
 
-type OnlyMode = 'all' | 'spec' | 'checks' | 'vendor' | 'files'
+type OnlyMode = 'all' | 'spec' | 'checks' | 'vendor' | 'mcp' | 'files'
 
 interface SilentArgs {
   label: string
@@ -26,7 +26,7 @@ function parseArgs(argv: string[]): SilentArgs {
   let label = 'pnpm test'
   let namePattern: string | null = null
   let logFile = LAST_LOG
-  let onlyMode: OnlyMode = 'all' // 'all' | 'spec' | 'checks' | 'vendor' | 'files'
+  let onlyMode: OnlyMode = 'all' // 'all' | 'spec' | 'checks' | 'vendor' | 'mcp' | 'files'
   const files: string[] = []
 
   for (let i = 0; i < argv.length; i++) {
@@ -38,6 +38,7 @@ function parseArgs(argv: string[]): SilentArgs {
     if (a === '--spec') onlyMode = 'spec'
     else if (a === '--checks') onlyMode = 'checks'
     else if (a === '--vendor') onlyMode = 'vendor'
+    else if (a === '--mcp') onlyMode = 'mcp'
     else if (a.startsWith('--label=')) label = a.slice('--label='.length)
     else if (a === '--label' && next !== null) { label = next; i += 1 }
     else if (a.startsWith('--test-name-pattern=')) namePattern = a.slice('--test-name-pattern='.length)
@@ -95,7 +96,9 @@ function main() {
         ? ['checks']
         : args.onlyMode === 'vendor'
           ? ['vendor']
-          : ['spec', 'checks', 'vendor']
+          : args.onlyMode === 'mcp'
+            ? ['mcp']
+            : ['spec', 'checks', 'vendor', 'mcp']
     const r = runVitest({ files: [], projects, namePattern: args.namePattern })
     chunks.push(r.stdout || '', r.stderr || '')
     if ((r.status ?? 1) !== 0) finalExit = r.status ?? 1

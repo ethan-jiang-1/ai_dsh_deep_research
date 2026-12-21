@@ -8,7 +8,7 @@
 | 命令 | 档位 / 前置 | 做什么 |
 |---|---|---|
 | `pnpm verify` | keyless（首次先 `source tools/env.sh` 激活 hooks） | 运行全量 L0 结构门禁（`node checks/verify/verify.ts`；支持 `--only=<gate>`） |
-| `pnpm test` | keyless（默认回归） | 单进程聚合跑 `vitest run --project spec --project checks --project vendor`（pre-commit 与 CI keyless 必跑） |
+| `pnpm test` | keyless（默认回归） | 单进程聚合跑 `vitest run --project spec --project checks --project vendor --project mcp`（pre-commit 与 CI keyless 必跑） |
 | `pnpm test:spec` | keyless（进程内） | 通过 Vitest `--project spec` 跑 `tests/{run,cockpit,pack,contracts}/**/*.spec.{ts,tsx}` 行为与契约 spec |
 | `pnpm test:checks` | keyless（进程内） | 通过 Vitest `--project checks` 跑 `tests/checks/*/*.test.ts` 门禁自身与仓库守卫测试 |
 | `pnpm test:silent` | keyless（进程内） | 跑静默背压测试包装（`tools/test/run-silent.ts`：绿灯单行汇总、失败倾倒完整日志并写盘、强判 `executed_tests > 0` 且 `skipped == 0`） |
@@ -18,14 +18,14 @@
 | `pnpm test:coverage:src` | keyless（观察面） | 按 `packages/deep-research-pack/src/**` 聚合 per-file 语句/分支覆盖率，定位 0% 退化分支与死代码（不设硬阈值） |
 | `pnpm test:e2e` | 慢车道（真进程，经 `checks/test/run-lane.ts e2e`） | 按 `checks/smoke/registry.json` 跑 `*.e2e.ts`（默认 `ci ∪ nightly`；`--all` 含 dev-only） |
 | `pnpm test:entry` | 慢车道（真浏览器/profile/tarball） | 按 `checks/smoke/registry.json` 跑 `*.entry.ts`（支持 `--only <substr>`、`--list`） |
-| `pnpm build` | 需 vendor 构建产物 | 构建 `packages/deep-research-pack` 双半产物（`tsc -b . && tsdown` → `lib/`） |
+| `pnpm build` | 需 vendor 构建产物 | 构建 `packages/deep-research-pack` 双半产物与 `mcp/` 服务包（`lib/`） |
 | `pnpm browser:install` | 需 `pnpm install`（Playwright 来自 vendor 全树安装）与网络 | 用与 harness 同源的 Playwright CLI 安装 Chromium（`tools/build/install-browser.ts`；支持 `--dry-run`） |
 | `pnpm lint` | keyless | `pnpm lint:staged` 的别名（本地/CI 同入口） |
-| `pnpm lint:staged` | keyless | 极速档 oxlint（`typeAware: false`）正本：`packages/deep-research-pack/src`、`checks`、`tools`、`probes`、`tests`，并对后四者启用 `--report-unused-disable-directives-severity=error`；CI `keyless` job 与 `pre-commit` 的 `pack-lint` 同口径 |
-| `pnpm lint:type-aware` | keyless（需 vendor 产物解析类型） | 全量严格档 oxlint（`typeAware: true` + `sonarjs`）：`packages/deep-research-pack/src`、`tests`，以及 `checks`/`tools`/`probes` 脚本面（脚本面按 R5 关闭 10 条 `@stylistic/*` 格式规则，保留全部类型感知与 `sonarjs` 判据）；CI `typecheck` job 必跑 |
+| `pnpm lint:staged` | keyless | 极速档 oxlint（`typeAware: false`）正本：`packages/deep-research-pack/src`、`checks`、`tools`、`probes`、`tests`、`mcp/src`、`mcp/tests`，并对 `checks`/`tools`/`probes`/`tests`/`mcp` 启用 `--report-unused-disable-directives-severity=error`；CI `keyless` job 与 `pre-commit` 的 `pack-lint` 同口径 |
+| `pnpm lint:type-aware` | keyless（需 vendor 产物解析类型） | 全量严格档 oxlint（`typeAware: true` + `sonarjs`）：`packages/deep-research-pack/src`、`tests`、`mcp/src`、`mcp/tests`，以及 `checks`/`tools`/`probes` 脚本面（脚本面按 R5 关闭 10 条 `@stylistic/*` 格式规则，保留全部类型感知与 `sonarjs` 判据）；CI `typecheck` job 必跑 |
 | `pnpm dup` | keyless | 运行 `jscpd --config .jscpd.json` 检测 `packages/deep-research-pack/src` 与维护脚本面 `{checks,probes,tools}` 的代码克隆 |
-| `pnpm typecheck` | pack 半需 vendor 构建产物 | 运行 `tsc -b packages/deep-research-pack` + `tsc -p tsconfig.scripts.json` + `tsc -p tsconfig.tests.json` + `tsc -p tsconfig.tests.client.json` |
-| `pnpm typecheck:noemit` | pack 半需 vendor 构建产物（纯只读） | 纯 `--noEmit` 校验 pack 双半、脚本与测试双面（不写 `lib/types` 或 `.tsbuildinfo`） |
+| `pnpm typecheck` | pack 半需 vendor 构建产物 | 运行 `tsc -b packages/deep-research-pack` + `tsc -b mcp` + `tsc -p tsconfig.scripts.json` + `tsc -p tsconfig.tests.json` + `tsc -p tsconfig.tests.client.json` |
+| `pnpm typecheck:noemit` | pack 半需 vendor 构建产物（纯只读） | 纯 `--noEmit` 校验 pack 双半、`mcp/`、脚本与测试双面（不写 `lib/types` 或 `.tsbuildinfo`） |
 | `pnpm release:check` | keyless（只读） | 发布/移交锚检查（`node checks/release/release-check.ts`；支持 `--handoff` / `--receiver`） |
 | `pnpm dsh` | 需 vendor 构建产物 | 直接从钉版 `vendor/dsh` 源码运行机制基线 CLI（等价 `tools/env.sh` 的 `dsh` 函数） |
 | `pnpm demo` | keyless（需 `pnpm build` + vendor 产物） | 零 API Key 启动隔离示范工作台（`tools/channel/demo-showcase.ts`；支持 `--check` / `--no-open` / `--port`） |

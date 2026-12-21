@@ -44,6 +44,12 @@ test('资产账与盘上测试逐一对应且禁止手写 OVERRIDES（生成物�
   assert.ok(paths.length >= 150, `防空语料：资产过少（${paths.length}）`)
 })
 
+test('MCP 测试资产进入同一资产账（不再只扫 tests/）', () => {
+  const mcp = LEDGER.assets.filter(asset => asset.path.startsWith('mcp/tests/'))
+  assert.ok(mcp.length >= 3, `MCP 测试资产过少（${mcp.length}）`)
+  assert.ok(mcp.every(asset => asset.domain === 'mcp'), 'MCP 测试资产 domain 必须为 mcp')
+})
+
 test('每项具备完整六属性（lane/class/cost/uniqueClaim/oracleType/sunset）', () => {
   for (const asset of LEDGER.assets) {
     assert.ok(asset.domain !== '', `${asset.path}: domain 空`)

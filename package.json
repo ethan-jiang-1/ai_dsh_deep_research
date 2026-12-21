@@ -20,7 +20,7 @@
   },
   "scripts": {
     "verify": "node checks/verify/verify.ts",
-    "test": "vitest run --project spec --project checks --project vendor",
+    "test": "vitest run --project spec --project checks --project vendor --project mcp",
     "test:vendor": "vitest run --project vendor",
     "test:mcp": "vitest run --project mcp",
     "build": "node checks/lib/harness/vendor-artifacts.ts && pnpm --filter dsh-deep-research-pack build && pnpm --filter dsh-deep-research-mcp build",

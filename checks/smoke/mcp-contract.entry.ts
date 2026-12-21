@@ -11,8 +11,9 @@
 //                             N9 0-byte instructions 与 4 安全动词工具、N6 断连重启幂等去重、
 //                             N7 stdin EOF 连带收割真实底层 DSH worker 子进程（OS PID ESRCH）、
 //                             N10 HTTP 401/403 鉴权与 Origin 拦截、N11 父进程密钥剥离；
-//   - --suite=cleanroom (T3)：pnpm pack 双包 → 空白 mkdtemp HOME 解包 → doctor --pack-source <tgz> --probe-mock exit 0
-//                             + 真 vendor/dsh parseEntryYaml 校验打印的 stdio YAML + N14 缺前置非零诊断。
+//   - --suite=cleanroom (T3)：pnpm pack 双包 → 空白 HOME 真安装（pnpm install）→ 已安装 bin 的
+//                             doctor --pack-source <tgz> --probe-mock exit 0 + 真 vendor/dsh
+//                             parseEntryYaml 校验打印的 stdio YAML + N14 缺前置非零诊断。
 //
 // 用法：source tools/env.sh && node checks/smoke/mcp-contract.entry.ts [--suite=sdk-wire|mcp-wire|cleanroom|all] [--keep]
 // 退出码：0=全绿 / 1=断言失败 / 2=前置缺席或参数错误。
@@ -529,6 +530,9 @@ async function runMcpWireSuite(dshBin: string): Promise<void> {
         DEALS_ERP_TOKEN: 'erp-secret-must-not-reach-child',
       }),
       stdio: ['pipe', 'pipe', 'pipe'],
+      // 让 MCP server 成为独立进程组 leader：stdin EOF 后可直接用
+      // kill(-pid, 0) 检查整个进程组是否清空，不依赖可能被沙箱禁用的 ps。
+      detached: process.platform !== 'win32',
     },
   )
   const eofClient = new StdioMcpClient(eofChild)
@@ -546,10 +550,22 @@ async function runMcpWireSuite(dshBin: string): Promise<void> {
     assert.ok(mcpPid !== undefined, 'T2-B MCP server child 缺 PID')
     await eofClient.closeEof()
     assert.equal(isProcessAlive(mcpPid), false, 'T2-B (N7) MCP server 未随 stdin EOF 退出')
-    // 查验是否残留任何以本沙箱 DSH_HOME 启动的 dsh 子进程
-    const psOut = execFileSync('ps', ['-axo', 'pid=,command='], { encoding: 'utf8' })
-    const strayDsh = psOut.split('\n').filter(line => line.includes(sandbox.home))
-    assert.deepEqual(strayDsh, [], `T2-B (N7) stdin EOF 后残留孤儿 DSH 子进程：${strayDsh.join('; ')}`)
+    if (process.platform !== 'win32') {
+      const groupAlive = (): boolean => {
+        try {
+          process.kill(-mcpPid, 0)
+          return true
+        } catch (error) {
+          return (error as NodeJS.ErrnoException).code !== 'ESRCH'
+        }
+      }
+      let alive = groupAlive()
+      for (let i = 0; i < 40 && alive; i += 1) {
+        await new Promise(done => setTimeout(done, 50))
+        alive = groupAlive()
+      }
+      assert.equal(alive, false, 'T2-B (N7) stdin EOF 后 MCP 进程组仍残留 DSH worker')
+    }
     console.log('PASS  T2-B (N7/N11): MCP stdin EOF 连带收割真实底层 DSH worker（0 孤儿进程，确认 ESRCH）')
   } finally {
     await mock.close()
@@ -656,14 +672,63 @@ function runCleanroomSuite(): void {
     const mcpPkgRoot = join(unpackedMcp, 'package')
     assert.ok(existsSync(join(mcpPkgRoot, 'lib', 'index.js')), 'T3 mcp tarball 缺 lib/index.js')
     assert.ok(existsSync(join(mcpPkgRoot, 'sandbox', 'examples', 'deals-butler.overlay.yml')), 'T3 mcp tarball 缺 deals-butler.overlay.yml')
+    assert.ok(existsSync(join(mcpPkgRoot, 'LICENSE')), 'T3 mcp tarball 缺 LICENSE')
     assert.equal(existsSync(join(mcpPkgRoot, 'src')), false, 'T3 mcp tarball 不应打包源码 src/')
+    const packedMcpPkg = JSON.parse(readFileSync(join(mcpPkgRoot, 'package.json'), 'utf8')) as {
+      dependencies?: Record<string, string>
+    }
+    assert.ok(
+      !JSON.stringify(packedMcpPkg.dependencies ?? {}).includes('workspace:'),
+      'T3 mcp tarball 的依赖仍是 workspace 协议（应使用 pnpm pack 改写）',
+    )
 
-    // 3. 在空白 HOME 下执行 doctor --pack-source <packTgz> --probe-mock（通过仓内已安装依赖解析，验证 tarball pack 自举 + 状态机 + YAML 生成）
+    // 3. 在空白 HOME 的独立 consumer 里真实安装两个 tarball；后面只执行安装树里的 bin，
+    //    不执行仓内 MCP_BIN_JS，避免“解包成功”冒充“安装后可用”。
     const cleanHomeDir = join(scratch, 'blank-home')
+    const consumerDir = join(scratch, 'consumer')
     mkdirSync(cleanHomeDir, { recursive: true })
+    mkdirSync(consumerDir, { recursive: true })
+    writeFileSync(join(consumerDir, 'package.json'), `${JSON.stringify({
+      name: 'mcp-cleanroom-consumer',
+      private: true,
+      type: 'module',
+      dependencies: {
+        'dsh-deep-research-pack': `file:${absPackTgz}`,
+        'dsh-deep-research-mcp': `file:${absMcpTgz}`,
+      },
+    }, null, 2)}\n`)
+    writeFileSync(join(consumerDir, 'pnpm-workspace.yaml'), [
+      'packages:',
+      '  - .',
+      'overrides:',
+      `  dsh-deep-research-pack: ${JSON.stringify(absPackTgz)}`,
+      '',
+    ].join('\n'))
+    const storeDir = execFileSync('pnpm', ['store', 'path'], { cwd: ROOT, encoding: 'utf8' })
+      .trim().split(/\r?\n/).filter(Boolean).pop()
+    assert.ok(storeDir !== undefined && storeDir !== '', 'T3 无法解析 pnpm store 路径')
+    execFileSync('pnpm', ['install', '--offline', '--ignore-scripts', '--store-dir', storeDir], {
+      cwd: consumerDir,
+      // 安装走 pnpm 自己的 metadata/store 缓存；空白 HOME 只留给 doctor 的运行时证明。
+      env: scrubbedEnv(),
+      stdio: 'pipe',
+    })
+    const installedMcpBin = join(consumerDir, 'node_modules', 'dsh-deep-research-mcp', 'lib', 'index.js')
+    assert.ok(existsSync(installedMcpBin), 'T3 安装树缺 dsh-deep-research-mcp/lib/index.js')
+    assert.ok(existsSync(join(consumerDir, 'node_modules', 'dsh-deep-research-pack', 'package.json')), 'T3 安装树缺 pack 依赖')
+    const installedMcpPkg = JSON.parse(readFileSync(join(consumerDir, 'node_modules', 'dsh-deep-research-mcp', 'package.json'), 'utf8')) as {
+      dependencies?: Record<string, string>
+    }
+    assert.ok(
+      !JSON.stringify(installedMcpPkg.dependencies ?? {}).includes('workspace:'),
+      'T3 安装树的依赖仍是 workspace 协议',
+    )
+
+    // 4. 在空白 HOME 下执行已安装 bin 的 doctor --pack-source <packTgz> --probe-mock
+    //    （验证 tarball pack 自举 + 状态机 + YAML 生成；不依赖仓内 node_modules）。
     const doctorOut = execFileSync(
       process.execPath,
-      [MCP_BIN_JS, 'doctor', '--pack-source', absPackTgz, '--probe-mock', '--dsh-home', join(cleanHomeDir, '.dsh')],
+      [installedMcpBin, 'doctor', '--pack-source', absPackTgz, '--probe-mock', '--dsh-home', join(cleanHomeDir, '.dsh')],
       {
         cwd: cleanHomeDir,
         env: scrubbedEnv({ HOME: cleanHomeDir }),
@@ -672,7 +737,7 @@ function runCleanroomSuite(): void {
     )
     assert.ok(doctorOut.includes('PASS  probe-mock:'), `T3 doctor --probe-mock 未绿：\n${doctorOut}`)
 
-    // 4. 抽取 doctor 打印的 stdio overlay YAML，用真实 vendor/dsh cordis-plugin-include 解析校验
+    // 5. 抽取 doctor 打印的 stdio overlay YAML，用真实 vendor/dsh cordis-plugin-include 解析校验
     const markerStart = '--- DSH stdio overlay (copy into your consumer profile) ---\n'
     const markerEnd = '\n--- DSH Streamable HTTP overlay ---'
     const sIdx = doctorOut.indexOf(markerStart)
@@ -694,13 +759,13 @@ function runCleanroomSuite(): void {
     assert.equal(row.config.expandTemplates, true)
     assert.equal(row.config.maxInstructionBytes, 1)
 
-    // 5. N14 负控：空白 HOME 且无 --probe-mock、无 dsh/凭据时必须非零退出（exit 2）并给出可执行修法
+    // 6. N14 负控：空白 HOME 且无 --probe-mock、无 dsh/凭据时必须非零退出（exit 2）并给出可执行修法
     let missingExitCode = 0
     let missingStdout = ''
     try {
       execFileSync(
         process.execPath,
-        [MCP_BIN_JS, 'doctor', '--dsh-home', join(cleanHomeDir, '.dsh'), '--dsh-bin', join(cleanHomeDir, 'no-such-dsh')],
+        [installedMcpBin, 'doctor', '--dsh-home', join(cleanHomeDir, '.dsh'), '--dsh-bin', join(cleanHomeDir, 'no-such-dsh')],
         {
           cwd: cleanHomeDir,
           env: { PATH: cleanHomeDir, HOME: cleanHomeDir },
@@ -718,7 +783,7 @@ function runCleanroomSuite(): void {
     assert.ok(missingStdout.includes('FAIL  credentials:'), 'T3 (N14) 未点名缺 credentials')
     assert.ok(missingStdout.includes('remedy:'), 'T3 (N14) 未给出可执行修法')
 
-    console.log(`PASS  T3 (N14): pnpm pack 双包 (${packTgz}, ${mcpTgz}) + 空白 HOME doctor --probe-mock + 真 DSH Loader YAML 解析 + 缺前置 exit 2`)
+    console.log(`PASS  T3 (N14): pnpm pack 双包 (${packTgz}, ${mcpTgz}) + 空白 HOME 真安装 + 已安装 bin doctor --probe-mock + 真 DSH Loader YAML 解析 + 缺前置 exit 2`)
   } finally {
     rmSync(scratch, { recursive: true, force: true })
   }

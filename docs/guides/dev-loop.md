@@ -94,7 +94,7 @@
 
 | 面 | 什么时候跑 | 命令 |
 |---|---|---|
-| L0 结构 | 每次收尾必跑；实施期随手 | `pnpm verify` + `pnpm test`（=`test:spec`+`test:checks`+`test:vendor` 单进程；正本=`package.json`；fresh clone 首次先 source，见下） |
+| L0 结构 | 每次收尾必跑；实施期随手 | `pnpm verify` + `pnpm test`（=`test:spec`+`test:checks`+`test:vendor`+`test:mcp` 单进程；正本=`package.json`；fresh clone 首次先 source，见下） |
 | L1 挂载 | preset 内容/结构改动（其完成定义） | `source tools/env.sh && DSH_SMOKE_REAL=1 node checks/smoke/preset.e2e.ts`（源码域，keyless；未 source 自拒）；安装域加 `--profile <p> --no-patch` |
 | L2 安装 | 包结构/release 相关改动 | `source tools/env.sh && node checks/smoke/release.entry.ts`（pack→干净 profile→plugin add→安装域冒烟；无模型调用，安装验收使用 `--install-only`，默认 doctor 仍检查凭据；未 source 自拒） |
 | L2 发布面/显示面 | 清单字段、locale/icon、市场索引、安装文档取向 | `node checks/smoke/lifecycle.entry.ts`（market.json 过 DSH 校验器 → 装 tarball → 本包行 dump → 真启动 + token 换 cookie 首页 200 → `readPluginMeta` 四行显示面 → remove 回落；缺 `_dist` 产物 exit 2） |
@@ -173,7 +173,7 @@ bash tools/build/bootstrap.sh --check          # 独立环境前置预检（不�
 bash tools/build/bootstrap.sh                  # 同上，缺件时执行 submodule/install/vendor 构建（幂等）
 bash tools/build/vendor-build.sh              # vendor 树构建（换 pin 后必做：--clean 清陈旧产物；tsc host/client + typert 产物 + client bundle + host 半补建 + 前端壳重建——0.1.7 起启动依赖构建产物）
 pnpm verify                           # L0 结构门禁（keyless，收尾必跑）
-pnpm test                             # L0 keyless 聚合 = spec + checks + vendor（单进程；layering ④ 钉形状）
+pnpm test                             # L0 keyless 聚合 = spec + checks + vendor + mcp（单进程；layering ④ 钉形状）
 pnpm test:spec                        # 进程内 spec（tests/{run,cockpit,pack,contracts}/**/*.spec.{ts,tsx}）
 pnpm test:checks                      # 门禁自身（tests/checks/*/*.test.ts）
 pnpm test:e2e                         # 真进程车道（registry lane=e2e，默认 tier=ci；--all 带 dev-only）
@@ -185,7 +185,7 @@ node checks/smoke/gates.e2e.ts --gate=<改的门禁>    # 门禁自测（keyless
 node tools/record/render-overlay.ts            # 生成物：从 pack 渲染 tools/record/research.overlay.yml（改 pack 后必跑，且**必须先于 L1**）
 ```
 
-> **入口成本口径（2026-12-14 实测）**：`pnpm` 在本仓（`pnpm-workspace.yaml` 挂了 `vendor/dsh` 数百个 workspace 包）每次调用附 ≈5 秒起价（`pnpm --version` 自身 5–8 秒）。**分工：`pnpm` = CI 口径（与 `.github/workflows/ci.yml` 逐字一致）；日常收尾 = 直调**（`node checks/verify/verify.ts` / `node_modules/.bin/vitest run --project spec --project checks --project vendor`；`pre-commit` 早已直调）。两套口径必须同步改，不许让文档只教慢的那一套（决定与基线 = [日常验证入口成本口径 Note](../../notes/implemented/testing/2026-12-09-daily-entry-cost-caliber.md)）。
+> **入口成本口径（2026-12-14 实测）**：`pnpm` 在本仓（`pnpm-workspace.yaml` 挂了 `vendor/dsh` 数百个 workspace 包）每次调用附 ≈5 秒起价（`pnpm --version` 自身 5–8 秒）。**分工：`pnpm` = CI 口径（与 `.github/workflows/ci.yml` 逐字一致）；日常收尾 = 直调**（`node checks/verify/verify.ts` / `node_modules/.bin/vitest run --project spec --project checks --project vendor --project mcp`；`pre-commit` 早已直调）。两套口径必须同步改，不许让文档只教慢的那一套（决定与基线 = [日常验证入口成本口径 Note](../../notes/implemented/testing/2026-12-09-daily-entry-cost-caliber.md)）。
 
 > 门禁预算余量 = [doc-budgets 5% 余量 Note](../../notes/implemented/process/2026-12-12-doc-budget-margin.md)；doc-budgets 只防常驻入口膨胀。
 

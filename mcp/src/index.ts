@@ -8,8 +8,8 @@
  */
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { StdioServerTransport } from '@modelcontextprotocol/server/stdio'
+import { isDirectEntry } from './cli-entry.ts'
 import { runDoctor } from './doctor.ts'
 import { FakeResearchRunner } from './fake-runner.ts'
 import { startHttpMcpServer } from './http-server.ts'
@@ -228,10 +228,7 @@ async function runCli(argv: readonly string[]): Promise<void> {
   await server.connect(transport)
 }
 
-const isDirectEntry = process.argv[1] !== undefined
-  && resolve(process.argv[1]) === resolve(fileURLToPath(import.meta.url))
-
-if (isDirectEntry) {
+if (isDirectEntry(import.meta.url)) {
   runCli(process.argv.slice(2)).catch((error: unknown) => {
     process.stderr.write(`dsh-deep-research-mcp fatal: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}\n`)
     process.exit(1)

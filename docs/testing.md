@@ -37,7 +37,7 @@
 
 - **定义**：仓库结构、文件卫生、preset 声明完整性、vendor 铁律与静态契约等机械可查的不变量。
 - **最小真检查**：`pnpm verify`（= `node checks/verify/verify.ts`，含 `pack-lint` 与 `client-vocab` L0 禁词门禁）+ `pnpm test`（Vitest 4 默认回归，含领域语义扫描）——两件均 keyless；`pnpm verify` 无构建，`pnpm test` 的 spec/checks 面解析 vendor peer 包与原生 addon，clean clone 先按 [bootstrap §1–§2](./guides/bootstrap.md) 建空 `research-workspace/` 并构建 vendor 产物。
-  - **入口成本口径**：两条命令都有等价**直调形**（`node checks/verify/verify.ts` / `node_modules/.bin/vitest run --project spec --project checks --project vendor`）。`pnpm` 在本仓的巨型 vendor workspace 上每次调用附 ≈5 秒起价（`pnpm --version` 实测 5–8 秒），`pnpm test` 现在以单进程直接跑三项目、不再嵌套三层。**分工：CI 口径 = `pnpm`（与 `ci.yml` 逐字一致，不许在日常改动里漂移）；日常收尾口径 = 直调**（`pre-commit` 早已是直调）。本机实测（2026-12-09，同会话 warm）：直调 verify 5 秒 / `pnpm verify` 10 秒。绝对值随机器与负载漂移，可比的是**同机相对差**——不要把绝对秒数当 CI 基线。
+  - **入口成本口径**：两条命令都有等价**直调形**（`node checks/verify/verify.ts` / `node_modules/.bin/vitest run --project spec --project checks --project vendor --project mcp`）。`pnpm` 在本仓的巨型 vendor workspace 上每次调用附 ≈5 秒起价（`pnpm --version` 实测 5–8 秒），`pnpm test` 现在以单进程直接跑四项目、不再嵌套三层。**分工：CI 口径 = `pnpm`（与 `ci.yml` 逐字一致，不许在日常改动里漂移）；日常收尾口径 = 直调**（`pre-commit` 早已是直调）。本机实测（2026-12-09，同会话 warm）：直调 verify 5 秒 / `pnpm verify` 10 秒。绝对值随机器与负载漂移，可比的是**同机相对差**——不要把绝对秒数当 CI 基线。
 - **加跑面**：
   - `pnpm lint`（standalone oxlint 快速无类型档检查 pack `src/`、`checks/`、`tools/`、`probes/` 与 `tests/`，并对 `checks/`/`tools/`/`probes/`/`tests/` 严禁无用禁用指令（pack `src/` 的无用禁用由 `lint:type-aware` 承担）；完整 `typeAware` 与 `src/` 无用禁用由 `pnpm lint:type-aware` 承担 `packages/deep-research-pack/src`、`tests` 与维护脚本面 `{checks,probes,tools}`）、`pnpm test:silent`（单行绿灯与防空跑包装）与 `pnpm test:vendor`（vendor 源码契约，fresh clone 可跑）；
   - `pnpm typecheck`（pack 双半类型面 + `tsconfig.scripts.json` 脚本域 + 严格双面 `tsconfig.tests.{json,client.json}`；pack 与 tests 半需要 vendor 构建产物，Push CI 与 nightly 均执行）；
@@ -131,7 +131,7 @@
 
 | 环 | 回答 | 资产 | 节奏 | 出口 |
 |---|---|---|---|---|
-| **回归环** | 旧行为被改坏了吗 | `pnpm test` = `test:spec` + `test:checks` + `test:vendor`（单进程） | 每次改动 / commit | 0/1；数十秒（量级与直调等价形见 §L0「入口成本口径」） |
+| **回归环** | 旧行为被改坏了吗 | `pnpm test` = `test:spec` + `test:checks` + `test:vendor` + `test:mcp`（单进程） | 每次改动 / commit | 0/1；数十秒（量级与直调等价形见 §L0「入口成本口径」） |
 | **装配环** | 组装后的产品还对吗 | L1 `preset.e2e`、L2 `*.entry`、`client-load.entry`、`snapshot-replay.entry`、真模型档 | 改动面触发 + CI + 里程碑 | 0/1/2；分钟级 |
 | **发现环** | 哪些输入会静默做错事 | 探索 charter、变异矩阵、probes、后验取证 | 里程碑/大特性/复发后 | bug 卡 / 观察 / 歧义 / 空假设 |
 
@@ -183,12 +183,13 @@
 |---|---|---|
 | `tests/{run,cockpit,pack,contracts}/**/*.spec.{ts,tsx}`（`*.spec.{ts,tsx}`） | 进程内核验 | `pnpm test:spec` |
 | `tests/checks/<owner>/*.test.ts` | 门禁自身（owner = `checks/lib/<owner>`） | `pnpm test:checks` |
+| `mcp/tests/unit/*.spec.ts` | MCP 服务 T0 | `pnpm test:mcp`（也含在默认 `pnpm test` 内） |
 | `checks/smoke/*.e2e.ts`（`*.e2e.ts`） | 真进程 | `pnpm test:e2e` |
 | `checks/smoke/*.entry.ts`（`*.entry.ts`） | 真浏览器/profile/tarball | `pnpm test:entry` |
 | `tests/vendor/*.vendor.spec.ts` | vendor 源契约（也含在 `pnpm test` 单进程聚合内） | `pnpm test:vendor` |
 | `*.support.ts` | 支援件 | 不进车道 |
 
-- **CI 分层与数量 ratchet**：`pnpm test` = spec + checks + vendor（单进程秒级，pre-commit/CI push 必跑，0 条 smoke）；慢车道 `tier` = `ci` / `nightly` / `dev-only`（`smoke-registry` 对账 `ci.yml`/`nightly.yml`）；`smoke-cost-budget` 守 required ≤3、required slow ≤3、nightly ≤13、slow 总数 ≤11（只降不升）；全 SKIP 时 runner exit 2；`gates.e2e` 支持 `--gate` / `--case` 局部跑与 4 并发。
+- **CI 分层与数量 ratchet**：`pnpm test` = spec + checks + vendor + mcp（单进程秒级，pre-commit/CI push 必跑，0 条 smoke）；慢车道 `tier` = `ci` / `nightly` / `dev-only`（`smoke-registry` 对账 `ci.yml`/`nightly.yml`）；`smoke-cost-budget` 守 required ≤3、required slow ≤3、nightly ≤13、slow 总数 ≤11（只降不升）；全 SKIP 时 runner exit 2；`gates.e2e` 支持 `--gate` / `--case` 局部跑与 4 并发。
 - **路径触发面**：`ci.yml` 的 typecheck job 跑 `release.entry --install-only`（L2 干净室安装，keyless）；`client-ui.yml` 在 `cordis.patch.yml` / `src/startup/**` / `presets/**` / `src/client/**` / `checks/lib/harness/**` / `checks/smoke/product-boot*` 改动时跑 `client-load` + `product-boot`。路径→入口由 `ci-routing` 契约测试锁定，路径面不占 required/nightly 预算。
 - **反模式**：为历史 BUG 逐张补实例测试而不落类级守卫；在端到端发现问题后把回归留在慢速 E2E（端到端只是发现雷达，非真正依赖 CSS 几何/真浏览器连线/干净室安装的缺陷一律下沉至进程内 spec 或 DSH 原语装配测试）；用 E2E/真模型测纯逻辑；用 `.only`/`.todo`/`.skip` 或改断言/加 retry/sleep/改 normalizer 凑绿；用「文件在场/点击计数/自报成功」当内容证明；新资产无 `uniqueClaim`/`oracle`/`sunset`。
 
