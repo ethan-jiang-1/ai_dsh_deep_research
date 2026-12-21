@@ -4,7 +4,7 @@
 
 ## 活跃清单
 
-（暂无活跃问题卡）
+- [2026-12-22-mcp-v2-enterprise-interface-and-domain-exposure.md](2026-12-22-mcp-v2-enterprise-interface-and-domain-exposure.md) — MCP V2：企业级接口暴露（5 安全工具 + 只读 MCP Resources 镜像 + 有界长轮询 + 分层分页与证据下钻）、`dsh-deep-research-pack/domain` 零影子复用与 8 大协议/安全缺陷根治（`待落地`）
 
 已结卡见 [_archived/settled_issues](../_archived/settled_issues/README.md)。
 
