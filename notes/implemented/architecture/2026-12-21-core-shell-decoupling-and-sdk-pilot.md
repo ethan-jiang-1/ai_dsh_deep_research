@@ -21,7 +21,7 @@ Status: implemented
 - **无头内核配置层 `core.patch.yml`（[core.patch.yml](../../../packages/deep-research-pack/core.patch.yml)）**：
   - 仅保留无头运行必需 Host 行（禁用 `skill-office`、开启 `fs-observation-policy`、`session-query-sqlite`、`llm-deepseek` 重试策略及 `research-{fetch-fallback,content,defaults,client,guards}`），剥离全部 UI 禁用行、`research-startup`、`default: lead`、全局 `web` 与 `permission` 删档；
   - 独立 `deep-research-sdk` profile 的 `dsh.profile.bundles` 保持官方 3 项（`dsh-base` / `dsh-sdk-app` / `dsh-sdk-preset`），将 `dsh-deep-research-pack` 放进 profile `dependencies`（由 `installedProfilePackageNames` 解析），通过多 `--patch` 叠加 `core.patch.yml` + 7 个 preset/worker patch + 独立运行 overlay（设 `default: lead` 并禁用 `action-cards` / `creation-recommendations` / `plugin-recommendations`）。
-- **零人工、keyless 真实 DSH SDK Pilot（[scripted-messages-mock.ts](../../../checks/lib/harness/scripted-messages-mock.ts) + [sdk-preset-hitl-pilot-probe.ts](../../../probes/behavior/sdk-preset-hitl-pilot-probe.ts)）**：
+- **零人工、keyless 真实 DSH SDK Pilot（[scripted-messages-mock.ts](../../../checks/lib/harness/scripted-messages-mock.ts) → 现已晋级入 [mcp-contract.entry.ts](../../../checks/smoke/mcp-contract.entry.ts)）**：
   - 用 ~190 行纯 `node:http` 脚本化 Anthropic Messages SSE Mock（监听 `127.0.0.1:0`，经 `DEEPSEEK_BASE_URL` 接管 `llm-deepseek`）驱动真实 `dsh --profile deep-research-sdk` 子进程，一次实证 C1 无头零告警、C2 HITL1-A/HITL1-B/HITL2 拆弹、C3（N12）提前 `present` 被真 `deep-research-guards` 拒绝、C4（N8）越界写盘被 `fs-sandbox` 与 `[guard:no-sandbox-escalation]` 双拦截、C5（N5）L2 `disposed` 关进程确认 OS PID `ESRCH` 且零额外 LLM step 后由全新进程 `session/resume` 收口。
 
 ## Alternatives considered
@@ -34,4 +34,4 @@ Status: implemented
 
 - 人类独立 Web 壳 `cordis.patch.yml` 零改动、零退化（`preset.e2e` 5 角色 + 2 worker 全真挂载、`release.entry --install-only` 干净室安装验收、`pack.e2e` 103 条目 publint/NodeNext 全部通过）。
 - N1（手册白名单）、N2（guards 与标题兜底外部预设短路）、N5（`{ cancelled: true }` 泄露额外 LLM step）、N8（越界写盘与提权双拦截）、N12（提前 `present` 被真 `validatePresentGuard` 拒绝）均完成真红 → 真绿实证。
-- 临时探针 [sdk-preset-hitl-pilot-probe.ts](../../../probes/behavior/sdk-preset-hitl-pilot-probe.ts) 将在 Phase 1 落地 MCP 契约冒烟（`sdk-wire` 套件）时吸收退役。
+- Phase 0B 临时 Pilot 探针已全部吸收晋级至 [mcp-contract.entry.ts](../../../checks/smoke/mcp-contract.entry.ts)（`--suite=sdk-wire`）并按计划退役。

@@ -1,0 +1,89 @@
+# mcp — 条件触发的跨插件 MCP 服务（T0 单元/PBT + T1 sdk-wire + T2 mcp-wire + T3 cleanroom）零人工门禁。
+# 当 mcp/**、核心壳核分离层或 MCP 契约冒烟改动时在 push/PR 自动运行；非相关改动 0 耗时。
+name: mcp
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - 'mcp/**'
+      - 'packages/deep-research-pack/core.patch.yml'
+      - 'packages/deep-research-pack/src/hitl.ts'
+      - 'packages/deep-research-pack/src/host/research-presets.ts'
+      - 'packages/deep-research-pack/src/content/**'
+      - 'packages/deep-research-pack/src/guards/**'
+      - 'packages/deep-research-pack/presets/**'
+      - 'packages/deep-research-pack/workers/**'
+      - 'packages/deep-research-pack/package.json'
+      - 'checks/smoke/mcp-contract.entry.ts'
+      - 'checks/lib/harness/scripted-messages-mock.ts'
+      - '.github/actions/setup-vendor/**'
+      - '.github/workflows/mcp.yml'
+  pull_request:
+    branches: [master]
+    paths:
+      - 'mcp/**'
+      - 'packages/deep-research-pack/core.patch.yml'
+      - 'packages/deep-research-pack/src/hitl.ts'
+      - 'packages/deep-research-pack/src/host/research-presets.ts'
+      - 'packages/deep-research-pack/src/content/**'
+      - 'packages/deep-research-pack/src/guards/**'
+      - 'packages/deep-research-pack/presets/**'
+      - 'packages/deep-research-pack/workers/**'
+      - 'packages/deep-research-pack/package.json'
+      - 'checks/smoke/mcp-contract.entry.ts'
+      - 'checks/lib/harness/scripted-messages-mock.ts'
+      - '.github/actions/setup-vendor/**'
+      - '.github/workflows/mcp.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mcp-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mcp-contract:
+    name: mcp (T0 unit/PBT + T1 sdk-wire + T2 mcp-wire + T3 cleanroom)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout (with pinned DSH submodule)
+        uses: actions/checkout@v5
+        with:
+          submodules: recursive
+          fetch-depth: 1
+
+      - name: Set up pnpm, Node & vendor artifacts
+        uses: ./.github/actions/setup-vendor
+
+      - name: Build pack and MCP service
+        run: pnpm build
+
+      - name: T0 MCP unit, PBT and deals-guard compatibility
+        run: pnpm test:mcp
+
+      - name: T1/T2/T3 keyless MCP contract suites (sdk-wire + mcp-wire + cleanroom)
+        run: source tools/env.sh && node checks/smoke/mcp-contract.entry.ts --suite=all
+
+      - name: Upload failure scene
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mcp-contract-artifacts
+          path: runtime/smoke-workspace/e2e-mcp-*
+          if-no-files-found: warn
+
+  all-checks-passed:
+    name: all checks passed
+    if: always()
+    needs: [mcp-contract]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fail if any needed job did not succeed
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped')
+        run: |
+          echo "::error::Needed job results: ${{ join(needs.*.result, ', ') }}"
+          exit 1

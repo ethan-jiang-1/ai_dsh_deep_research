@@ -210,6 +210,18 @@
     "sunset": "method-library-tool.e2e 退役、或 runLoaderSmoke 上游提供本仓装配原语时退役",
     "lane": "support"
   },
+  "mcp-contract.entry.ts": {
+    "tier": "dev-only",
+    "reason": "MCP 跨插件契约三套件（sdk-wire / mcp-wire / cleanroom），由 .github/workflows/mcp.yml 按路径触发；ci/nightly 主流不重复跑",
+    "cost": "slow",
+    "uniqueClaim": "真 deep-research-sdk + 脚本化 SSE Mock（HITL1/HITL2、FAIL→partial_unverified、disposed→resume、并发中止隔离）+ 真 MCP stdio/HTTP（0 字节指令、EOF 0 孤儿、401/403）+ pnpm pack 双包干净室验收",
+    "oracle": [
+      "tests/pack/contract/core-decoupling.spec.ts",
+      "none: MCP 服务 T0 单测位于独立包 mcp/tests/unit/（由 pnpm test:mcp 独立运行）"
+    ],
+    "sunset": "当 DSH 原生内置跨插件无头研究服务契约测试并覆盖 stdio/HTTP/cleanroom 时退役",
+    "lane": "entry"
+  },
   "mutation.e2e.ts": {
     "tier": "nightly",
     "job": "keyless",

@@ -45,6 +45,9 @@ dsh-deep-research-mcp serve --http --host 127.0.0.1 --port 3456 --token-env DSH_
 # T0：单元 + fast-check 属性测试 + deals 防火墙兼容断言（免 Key）
 pnpm test:mcp
 
+# T1/T2/T3：真 DSH sdk-preset + MCP 线协议 + 干净室打包验收（免 Key）
+source tools/env.sh && node checks/smoke/mcp-contract.entry.ts --suite=all
+
 # 一键消费者模拟器（stdio）与真实 DSH mcp-client 挂载
 pnpm mcp:sim
 pnpm mcp:consumer-dsh

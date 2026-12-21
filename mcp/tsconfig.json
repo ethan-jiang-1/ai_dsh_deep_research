@@ -6,6 +6,7 @@
     "rewriteRelativeImportExtensions": true,
     "rootDir": "src",
     "outDir": "lib",
+    "tsBuildInfoFile": "./lib/.tsbuildinfo",
     "strict": true,
     "exactOptionalPropertyTypes": true,
     "noUncheckedIndexedAccess": true,

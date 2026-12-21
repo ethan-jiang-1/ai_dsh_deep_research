@@ -14,5 +14,6 @@
 
 - 构建：`pnpm --filter dsh-deep-research-mcp build`（产物进 `mcp/lib/`，gitignored）
 - T0 回归：`pnpm test:mcp`（`vitest run --project mcp`）
+- T1–T3 契约冒烟：`source tools/env.sh && node checks/smoke/mcp-contract.entry.ts --suite=all`
 - 消费者模拟：`pnpm mcp:sim` 与 `pnpm mcp:consumer-dsh`
 - 禁止把本机绝对 home 路径写进 `mcp/` 任意跟踪文件（受仓级 `host-paths` 门禁把守）。
