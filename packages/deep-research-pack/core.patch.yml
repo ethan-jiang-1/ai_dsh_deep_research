@@ -1,0 +1,59 @@
+# deep-research-pack 无头内核层（core.patch.yml）：
+# 仅挂载研究能力内核所需的 Host 服务行，不含产品 UI 壳接管（25 条 UI 禁用行 / research-startup /
+# agent-preset-registry.default 强抢 / 全局 web 覆写 / permission 删档）。
+#
+# 典型装配方式（sdk-preset 独立无头运行）：
+#   1. deep-research-sdk profile 的 dsh.profile.bundles 仅保留官方 3 项（base + sdk-app + sdk-preset），
+#      dsh-deep-research-pack 装在 dependencies（不入 bundles），避免自动加载全壳 cordis.patch.yml；
+#   2. 启动时经多 --patch 依次传入本文件 + presets/*.patch.yml + workers/*.patch.yml + 独立运行 overlay。
+
+# 禁用全局 Python Office 技能（防 4 个 office* 技能穿透所有 preset 的 includeDefaultRoots: false）。
+- id: skill-office
+  disabled: true
+
+# 多代理并发写同一 drt_<slug>/ bundle 时保持先读后写防盲写覆盖护栏。
+- id: fs-observation-policy
+  disabled: false
+
+# 会话全文检索（供 Lead 与 Critic 的 tool-session-query 五工具惰性使用）。
+- id: session-query-sqlite
+  name: '@deepseek-ai/dsh-session-query-sqlite'
+  config:
+    path: ':memory:'
+    openAt: first-search
+
+# 将 MALFORMED_RESPONSE 并入 0.3.0 默认重试集（与全壳 cordis.patch.yml 同口径）。
+- id: llm-deepseek
+  config:
+    retryPolicy:
+      mode: normal
+      maxRetries: 5
+      retryableCodes:
+        - EMPTY_RESPONSE
+        - INVALID_TOOL_ARGUMENTS
+        - RATE_LIMIT
+        - SERVER
+        - TIMEOUT
+        - TRANSPORT
+        - MALFORMED_RESPONSE
+
+- insert:
+    # 抓取回退 provider（D31）：仅注册 provider id `deepseek-fallback-fetch`，不强改全局 web 行。
+    - id: research-fetch-fallback
+      name: dsh-deep-research-pack/fetch-fallback
+      config:
+        apiKeyEnv: DEEPSEEK_API_KEY
+        localTimeoutMs: 10000
+        totalBudgetMs: 28000
+    # 研究手册注入行（白名单模式：仅向本包研究 preset/worker 注入，零污染外部预设）。
+    - id: research-content
+      name: 'dsh-deep-research-pack/content'
+    # 项目研究默认行（仅对顶层 Lead 注入；headless 无 commands 服务时自动跳过命令注册）。
+    - id: research-defaults
+      name: 'dsh-deep-research-pack/defaults'
+    # Host 核心行（researchRun 投影、run-anchor、Lead-only Agent Teams、研究预设标题兜底；headless 不加载浏览器半）。
+    - id: research-client
+      name: 'dsh-deep-research-pack'
+    # 深研运行态单调工具守卫与写后纠偏（研究预设作用域短路，零侵入外部预设）。
+    - id: research-guards
+      name: 'dsh-deep-research-pack/guards'

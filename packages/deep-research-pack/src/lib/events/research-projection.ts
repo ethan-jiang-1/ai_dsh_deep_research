@@ -15,6 +15,8 @@ export const RESEARCH_RUN_PROJECTION_KEY = 'researchRun' as const
 
 export type ResearchRunPhase = 'idle' | 'intake' | 'running' | 'hitl_pending' | 'delivered'
 export type ResearchRunHitlKind = 'hitl1' | 'hitl2' | 'other'
+/** 细粒度 HITL 卡片判型（单一事实源，供投影与外部 MCP HitlResolver 共用）。 */
+export type HitlCardKind = 'hitl1_intake' | 'hitl1_plan' | 'hitl2_delivery' | 'clarification'
 
 /** Client-visible wire projection value for one Session's Deep Research run state. */
 export interface ResearchRunProjection {
@@ -106,15 +108,42 @@ function slugFromToolArgs(name: string, args: unknown): string | null {
   return extractSlugFromToolArgs(name, args, RUN_SLUG_RE)
 }
 
+const HITL2_CARD_TEXT_RE = /定稿（按现稿交付）|按现稿定稿|finalize|deliver as[- ]is/i
+const HITL1_PLAN_TEXT_RE = /按计划开跑|修订计划|run as planned|revise plan/i
+const HITL1_INTAKE_TEXT_RE = /研究类型|research type/i
+
+/**
+ * 细粒度判定 `ask_user_question` 参数（或 SDK `questions` 数组）所属的深研 HITL 卡片类型。
+ * 结构化 `question.id` 优先，其次按锚定选项文案回落；无法归类时一律显式返回 `'clarification'`（不猜测）。
+ */
+export function classifyHitlCard(input: unknown): HitlCardKind {
+  const obj = argsObjectOf(input)
+  const questions: readonly unknown[] = Array.isArray(input)
+    ? input
+    : (obj !== null && Array.isArray(obj.questions) ? obj.questions : [])
+  const ids = new Set<string>()
+  for (const q of questions) {
+    const id = (q as { id?: unknown } | null)?.id
+    if (typeof id === 'string' && id.trim() !== '') ids.add(id.trim())
+  }
+  if (ids.has('hitl2_delivery')) return 'hitl2_delivery'
+  if (ids.has('hitl1_plan')) return 'hitl1_plan'
+  if (ids.has('research_type')) return 'hitl1_intake'
+
+  const texts = questions.length > 0
+    ? `${questions.map(q => JSON.stringify(q ?? {})).join('\n')}\n${obj === null ? '' : JSON.stringify(obj)}`
+    : (obj === null ? '' : JSON.stringify(obj))
+  if (texts === '') return 'clarification'
+  if (HITL2_CARD_TEXT_RE.test(texts)) return 'hitl2_delivery'
+  if (HITL1_PLAN_TEXT_RE.test(texts)) return 'hitl1_plan'
+  if (HITL1_INTAKE_TEXT_RE.test(texts)) return 'hitl1_intake'
+  return 'clarification'
+}
+
 function hitlKindFromArgs(args: unknown): ResearchRunHitlKind {
-  const obj = argsObjectOf(args)
-  if (obj === null) return 'other'
-  const questions = Array.isArray(obj.questions) ? obj.questions : []
-  if (questions.some(q => (q as { id?: unknown } | null)?.id === 'hitl2_delivery')) return 'hitl2'
-  if (questions.some(q => (q as { id?: unknown } | null)?.id === 'research_type' || (q as { id?: unknown } | null)?.id === 'hitl1_plan')) return 'hitl1'
-  const texts = `${questions.map(q => JSON.stringify(q ?? {})).join('\n')}\n${JSON.stringify(obj)}`
-  if (/定稿（按现稿交付）|按现稿定稿|finalize|deliver as[- ]is/i.test(texts)) return 'hitl2'
-  if (/研究类型|research type|按计划开跑|修订计划|run as planned|revise plan/i.test(texts)) return 'hitl1'
+  const kind = classifyHitlCard(args)
+  if (kind === 'hitl2_delivery') return 'hitl2'
+  if (kind === 'hitl1_intake' || kind === 'hitl1_plan') return 'hitl1'
   return 'other'
 }
 

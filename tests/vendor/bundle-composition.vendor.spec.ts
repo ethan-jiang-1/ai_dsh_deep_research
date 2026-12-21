@@ -415,3 +415,56 @@ test('⑦ BUG-832：llm-deepseek retryPolicy.retryableCodes ⊇ vendor 默认集
   }
   assert.ok(resolved.retryableCodes.includes('MALFORMED_RESPONSE'), 'BUG-022 缓解码 MALFORMED_RESPONSE 不得丢失')
 })
+
+// 负例留证 2026-12-21（Phase 0 壳核分离）：向 core.patch.yml 混入 ui-sidebar: disabled、
+// research-startup、agent-preset-registry.default 或全局 web 覆写 → 下方用例立即报红；还原 → 绿。
+test('⑧ Phase 0 core.patch.yml：叠加于 base + sdk-app + sdk-preset 零落空警告、零 UI 壳接管、禁 skill-office', () => {
+  const sdkLayers = [
+    'vendor/dsh/packages/bundle/base/cordis.patch.yml',
+    'vendor/dsh/packages/bundle/sdk-app/cordis.patch.yml',
+    'vendor/dsh/packages/bundle/sdk-preset/cordis.patch.yml',
+    'packages/deep-research-pack/core.patch.yml',
+  ]
+  const coreWarnings: string[] = []
+  let tree: EntryOptions[] = []
+  for (const rel of sdkLayers) {
+    const patches = loadPatchList(rel)
+    const warnings: string[] = []
+    const warn = (message: string, ...rest: unknown[]) => { warnings.push([message, ...rest].join(' ')) }
+    tree = applyEntryPatches(tree, patches, warn).data
+    if (rel === 'packages/deep-research-pack/core.patch.yml') {
+      coreWarnings.push(...warnings)
+    }
+  }
+  assert.deepEqual(coreWarnings, [], `core.patch.yml 在 sdk-preset 上存在落空/无效 patch 警告：${coreWarnings.join('；')}`)
+
+  const coreRaw = loadPatchList('packages/deep-research-pack/core.patch.yml') as Array<{
+    id?: string
+    disabled?: boolean
+    insert?: Array<{ id?: string }>
+  }>
+  const coreTouchedIds = new Set<string>()
+  const coreInsertedIds = new Set<string>()
+  for (const op of coreRaw) {
+    if (typeof op.id === 'string') coreTouchedIds.add(op.id)
+    if (Array.isArray(op.insert)) {
+      for (const row of op.insert) {
+        if (typeof row?.id === 'string') coreInsertedIds.add(row.id)
+      }
+    }
+  }
+  // 绝不包含任何 UI 禁用行、startup、default preset 强抢、全局 web 覆写或 permission 删档
+  for (const forbidden of ['ui-sidebar', 'ui-trajectory', 'ui-agent-preset', 'ui-brand-official', 'agent-preset-registry', 'web', 'permission']) {
+    assert.equal(coreTouchedIds.has(forbidden), false, `core.patch.yml 不得触碰产品壳/全局共享行 ${forbidden}`)
+  }
+  assert.equal(coreInsertedIds.has('research-startup'), false, 'core.patch.yml 不得插入 research-startup（依赖 web-app sessionController）')
+  for (const required of ['research-fetch-fallback', 'research-content', 'research-defaults', 'research-client', 'research-guards']) {
+    assert.equal(coreInsertedIds.has(required), true, `core.patch.yml 缺无头内核必选行 ${required}`)
+  }
+
+  // 验证最终组合树里 skill-office 已禁用、fs-observation-policy 已开启
+  const skillOffice = tree.find(entry => entry.id === 'skill-office')
+  assert.equal(skillOffice?.disabled, true, 'core.patch.yml 必须禁用 skill-office 防全局技能穿透 preset')
+  const fsObs = tree.find(entry => entry.id === 'fs-observation-policy')
+  assert.equal(fsObs?.disabled, false, 'core.patch.yml 必须开启 fs-observation-policy')
+})

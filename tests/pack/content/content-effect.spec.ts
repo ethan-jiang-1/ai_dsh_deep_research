@@ -99,9 +99,11 @@ test('content.apply：按 preset 过滤研究手册（method-editor 不注入 17
     assert.equal(typeof entry, 'function', 'research:manual 应使用动态回调按 preset 过滤')
     if (typeof entry !== 'function') throw new Error('unreachable')
     assert.equal(entry({ agent: { session: { header: { agentPreset: 'method-editor' } } } }), '', 'method-editor 不做研究，不应注入研究手册')
+    assert.equal(entry({ agent: { session: { header: { agentPreset: 'deals' } } } }), '', '外部非深研预设（如 deals）不得注入研究手册')
+    assert.equal(entry({ agent: { session: { header: { agentPreset: 'standard' } } } }), '', '外部预设 standard 不得注入研究手册')
     assert.equal(entry({ agent: { session: { header: { agentPreset: 'lead' } } } }), '# Research manual\n')
     assert.equal(entry({ agent: { session: { header: { agentPreset: 'critic' } } } }), '# Research manual\n')
-    assert.equal(entry({}), '# Research manual\n', '无 agent 信息时默认保留手册（向后兼容）')
+    assert.equal(entry({}), '', '未知/缺失 preset 走白名单短路，不注入研究手册（防止跨插件污染）')
     await fork.dispose()
   } finally {
     await ctx.fiber.dispose()

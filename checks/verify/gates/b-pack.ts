@@ -285,6 +285,7 @@ export function runB() {
       ...readdirSync(PRESETS).filter(f => f.endsWith('.patch.yml')).map(f => join(PRESETS, f)),
       ...(existsSync(WORKERS) ? readdirSync(WORKERS).filter(f => f.endsWith('.patch.yml')).map(f => join(WORKERS, f)) : []),
       join(PACK, 'cordis.patch.yml'),
+      join(PACK, 'core.patch.yml'),
     ];
     for (const f of declFiles.filter(existsSync)) {
       const yml = readFileSync(f, 'utf8')

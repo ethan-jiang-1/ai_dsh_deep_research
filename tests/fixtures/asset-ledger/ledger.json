@@ -2303,6 +2303,16 @@
       "sunset": "随被测模块删除"
     },
     {
+      "path": "tests/pack/contract/core-decoupling.spec.ts",
+      "domain": "pack",
+      "lane": "spec",
+      "class": "unit-pure",
+      "cost": "fast-inproc",
+      "uniqueClaim": "core-decoupling.spec.ts — Phase 0 壳核分离白名单隔离与 HITL 细粒度分类契约（keyless）。",
+      "oracleType": "canonical",
+      "sunset": "随被测模块删除"
+    },
+    {
       "path": "tests/pack/contract/cross-surface-matrices.spec.ts",
       "domain": "pack",
       "lane": "spec",

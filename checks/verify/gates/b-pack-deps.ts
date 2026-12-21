@@ -37,7 +37,7 @@ function yamlPatchFiles(): string[] {
   const workers = existsSync(workersDir)
     ? readdirSync(workersDir).filter(f => f.endsWith('.patch.yml')).map(f => join(workersDir, f))
     : []
-  return [...presets, ...workers, join(PACK, 'cordis.patch.yml')].filter(existsSync)
+  return [...presets, ...workers, join(PACK, 'cordis.patch.yml'), join(PACK, 'core.patch.yml')].filter(existsSync)
 }
 
 /**

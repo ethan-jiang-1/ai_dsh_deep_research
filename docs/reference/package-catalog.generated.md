@@ -24,6 +24,7 @@
 | `./fetch-fallback` | `./lib/fetch-fallback.js` | `./lib/types/fetch-fallback/index.d.ts` |
 | `./package.json` | `./package.json` | — |
 | `./cordis.patch.yml` | `./cordis.patch.yml` | — |
+| `./core.patch.yml` | `./core.patch.yml` | — |
 | `./presets/*.patch.yml` | `./presets/*.patch.yml` | — |
 | `./workers/*.patch.yml` | `./workers/*.patch.yml` | — |
 | `./icon` | `./icon.svg` | — |
@@ -45,6 +46,7 @@
 | `./guards` | `./lib/guards.js` | `./lib/types/guards/index.d.ts` |
 | `./guards/icon` | `./icon.svg` | — |
 | `./guards/locale/*.json` | `./locale-guards/*.json` | — |
+| `./hitl` | `./lib/hitl.js` | `./lib/types/hitl.d.ts` |
 
 ## Bundle Patch 声明
 

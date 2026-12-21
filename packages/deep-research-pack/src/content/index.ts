@@ -13,6 +13,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { Context } from '@deepseek-ai/cordis'
 import { resolveAssemblyPreset } from '../host/assembly-preset.ts'
+import { loadResearchManualPresetIds } from '../host/research-presets.ts'
 import { manualTextForPreset } from './manual-filter.ts'
 
 /** Cordis 插件名。 */
@@ -57,8 +58,9 @@ function capabilityNote(): string {
  * @param ctx - Host context。
  * @param input - 可选的根与手册文本（缺省读包内 `content/manual.md`）。
  */
-export function apply(ctx: Context, input: { packRoot?: string; manual?: string } = {}): void {
+export function apply(ctx: Context, input: { packRoot?: string; manual?: string; allowedPresets?: ReadonlySet<string> } = {}): void {
   const packRoot = input.packRoot ?? PACK_ROOT
+  const allowedPresets = input.allowedPresets ?? loadResearchManualPresetIds(existsSync(join(packRoot, 'presets')) ? packRoot : undefined)
   const manual = (input.manual ?? readFileSync(manualPathOf(packRoot), 'utf8')) + capabilityNote()
   const systemPrompt = (ctx as unknown as { systemPrompt?: SystemPromptLike }).systemPrompt
   if (systemPrompt === undefined) {
@@ -77,7 +79,7 @@ export function apply(ctx: Context, input: { packRoot?: string; manual?: string 
       // 外部贡献用固定数值；getContextOrder 只接受 first-party 名单。
       order: 205,
       interpolate: true,
-      text: assembleContext => manualTextForPreset(manual, resolveAssemblyPreset(ctx, assembleContext)),
+      text: assembleContext => manualTextForPreset(manual, resolveAssemblyPreset(ctx, assembleContext), allowedPresets),
     })
     return () => {
       if (typeof disposeContext === 'function') disposeContext()

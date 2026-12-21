@@ -14,6 +14,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { Session, UserMessage } from '@deepseek-ai/dsh-session'
 import type { PostToolDecision, PreToolDecision, ToolExecution, ToolExecutionResult, ToolGuardDenial } from '@deepseek-ai/dsh-tools'
 import { getOptionalHostService } from '../host/dsh-seam.ts'
+import { isForeignPreset, loadPackPresetIds } from '../host/research-presets.ts'
 import { extractApplyPatchOps } from '../lib/events/patch-targets.ts'
 import { WRITE_TOOLS, toolWritePathsOf } from '../lib/events/journal-wire.ts'
 import {
@@ -175,20 +176,28 @@ function sessionHeaderCwdOf(exec: Readonly<ToolExecution>, fallbackCwd: string |
   return fallbackCwd
 }
 
+function resolveAgentPreset(ctx: Context, agent: unknown): string | null | undefined {
+  if (typeof agent !== 'object' || agent === null) return undefined
+  const presets = getOptionalHostService(ctx, 'agentPresets') as AgentPresetsLike | undefined
+  const agentCtx = Reflect.get(agent, 'ctx') as Context | undefined
+  const session = Reflect.get(agent, 'session') as Session | undefined
+  const headerPreset: unknown = session?.header.agentPreset
+  return (agentCtx !== undefined ? presets?.composedPreset?.(agentCtx) : undefined)
+    ?? (session !== undefined ? presets?.presetForSession?.(session) : undefined)
+    ?? (typeof headerPreset === 'string' ? headerPreset : undefined)
+}
+
 function callerIdentity(ctx: Context, exec: Readonly<ToolExecution>): {
   readonly preset?: string | null
+  readonly rootPreset?: string | null
   readonly isSubagent: boolean
   readonly teamMemberName?: string
 } {
   const agent = exec.agent
   if (agent === undefined) return { isSubagent: false }
-  const presets = getOptionalHostService(ctx, 'agentPresets') as AgentPresetsLike | undefined
   const subagents = getOptionalHostService(ctx, 'subagents') as SubagentsLike | undefined
-  const headerPreset: unknown = agent.session.header.agentPreset
   const headerOrigin: unknown = agent.session.header.origin
-  const preset = presets?.composedPreset?.(agent.ctx)
-    ?? presets?.presetForSession?.(agent.session)
-    ?? (typeof headerPreset === 'string' ? headerPreset : undefined)
+  const preset = resolveAgentPreset(ctx, agent)
   let root: unknown = agent
   let selfName: string | undefined
   try {
@@ -198,11 +207,25 @@ function callerIdentity(ctx: Context, exec: Readonly<ToolExecution>): {
     /* @silent-catch: 独立恢复的子代理无活跃根时，rootOf/namesOf 抛 UNAUTHORIZED，回退 header.origin 判定 */
   }
   const isSubagent = headerOrigin === 'subagent' || (root !== undefined && root !== agent)
+  const rootPreset = isSubagent && root !== agent ? resolveAgentPreset(ctx, root) : undefined
   return {
     ...(preset === undefined ? {} : { preset }),
+    ...(rootPreset === undefined ? {} : { rootPreset }),
     isSubagent,
     ...(isSubagent && typeof selfName === 'string' && selfName !== '' ? { teamMemberName: selfName } : {}),
   }
+}
+
+function isForeignResearchIdentity(
+  id: { readonly preset?: string | null; readonly rootPreset?: string | null; readonly isSubagent: boolean },
+  managedPresets: ReadonlySet<string>,
+): boolean {
+  if (!isForeignPreset(id.preset, managedPresets)) return false
+  // 顶层受管研究根（如 lead）派出的未来新角色队友（preset 暂未在盘上）仍归深研守卫管控，仅对外部根及其子代理短路。
+  if (id.isSubagent && id.rootPreset !== undefined && !isForeignPreset(id.rootPreset, managedPresets)) {
+    return false
+  }
+  return true
 }
 
 function callerIsCritic(ctx: Context, exec: Readonly<ToolExecution>): boolean {
@@ -274,9 +297,16 @@ function collectPostExecuteNotices(
   return notice === null ? [] : [notice]
 }
 
-export function apply(ctx: Context, deps: { io?: GuardDiskIo; workflowTimeoutMs?: number } = {}): void {
+export function apply(
+  ctx: Context,
+  deps: { io?: GuardDiskIo; workflowTimeoutMs?: number; managedPresets?: ReadonlySet<string> } = {},
+): void {
   const io = deps.io ?? NODE_DISK_IO
   const workflowTimeoutMs = deps.workflowTimeoutMs ?? DEFAULT_WORKFLOW_TIMEOUT_MS
+  const managedPresets = deps.managedPresets ?? loadPackPresetIds()
+  const isForeignExec = (exec: Readonly<ToolExecution>): boolean => (
+    isForeignResearchIdentity(callerIdentity(ctx, exec), managedPresets)
+  )
   const failureStreak = new ToolFailureStreakTracker()
   const tools = (ctx as unknown as { tools?: ToolRuntimeLike }).tools
   if (tools === undefined) {
@@ -345,6 +375,7 @@ export function apply(ctx: Context, deps: { io?: GuardDiskIo; workflowTimeoutMs?
       exec: Readonly<ToolExecution>,
       next: () => Promise<PreToolDecision>,
     ): Promise<PreToolDecision> => {
+      if (isForeignExec(exec)) return next()
       const agent = exec.agent
       if (!isDisposed() && agent !== undefined && exec.parent === undefined) {
         // BUG-854：并发批派发下，当 `已记失败 + 在飞根调用 >= 熔断阈值` 时等待在飞调用落地并立即结算计数，
@@ -360,6 +391,7 @@ export function apply(ctx: Context, deps: { io?: GuardDiskIo; workflowTimeoutMs?
 
     const disposeGuard = tools.guard((exec) => {
       const id = callerIdentity(ctx, exec)
+      if (isForeignResearchIdentity(id, managedPresets)) return undefined
       const circuitOpen = exec.agent !== undefined && failureStreak.countOf(exec.agent) >= FAILURE_STREAK_BLOCK_AT
       if (circuitOpen && !FAILURE_STREAK_ESCAPE_TOOLS.has(exec.name)) {
         return denyGuard(
@@ -481,6 +513,7 @@ export function apply(ctx: Context, deps: { io?: GuardDiskIo; workflowTimeoutMs?
         result: Readonly<ToolExecutionResult>,
         next: () => Promise<PostToolDecision>,
       ): Promise<PostToolDecision> => {
+        if (isForeignExec(exec)) return next()
         const downstream = await next()
         recordOutcome(exec, result)
         if (result.isError || downstream.kind === 'block') {
@@ -520,6 +553,7 @@ export function apply(ctx: Context, deps: { io?: GuardDiskIo; workflowTimeoutMs?
       exec: Readonly<ToolExecution> & { readonly name: string },
       next: () => Promise<ToolExecutionResult>,
     ) => {
+      if (isForeignExec(exec)) return next()
       const agent = exec.agent
       let agentSet: Set<object> | undefined
       if (agent !== undefined && exec.parent === undefined) {

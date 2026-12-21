@@ -271,7 +271,7 @@ export function typeSetIssues(actualPaths: readonly string[], expectedPaths: rea
 
 /** tarball 顶层允许集（README/LICENSE/package.json 由 npm 自动包含，显式登记）。 */
 export const ALLOWED_TOP_LEVEL = Object.freeze([
-  'LICENSE', 'README.md', 'README.zh.md', 'package.json', 'icon.svg', 'cordis.patch.yml',
+  'LICENSE', 'README.md', 'README.zh.md', 'package.json', 'icon.svg', 'cordis.patch.yml', 'core.patch.yml',
   'content', 'presets', 'workers', 'scripts', 'lib',
   'locale', 'locale-content', 'locale-startup', 'locale-fetch-fallback', 'locale-method-library', 'locale-defaults', 'locale-guards',
 ])

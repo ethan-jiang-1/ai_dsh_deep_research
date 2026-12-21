@@ -54,6 +54,7 @@ import {
 import { runAnchorForCaller } from './lib/events/run-anchor.ts'
 import { asRecord } from './lib/shared/text-fold.ts'
 import { resolveAssemblyCaller } from './host/assembly-preset.ts'
+import { isForeignPreset, loadPackPresetIds } from './host/research-presets.ts'
 
 const PACK_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 
@@ -184,6 +185,7 @@ async function reconcileColdSessions(
   host: Context,
   signal: AbortSignal,
   titleOptions: DeriveFallbackTitleOptions,
+  managedPresets: ReadonlySet<string>,
 ): Promise<void> {
   const records = await host.sessionQuery.listSessions(signal)
   const liveSessions = host.get('sessions')
@@ -202,6 +204,9 @@ async function reconcileColdSessions(
     if (aborted()) return
     const { header } = record
     if (!header.cwd || header.parentSession !== undefined || header.origin === 'subagent') {
+      continue
+    }
+    if (isForeignPreset(header.agentPreset, managedPresets)) {
       continue
     }
     if (liveSessions?.get(header.id) !== undefined) {
@@ -298,6 +303,10 @@ async function reconcileColdSessions(
             }
           }
         }
+      }
+
+      if (isForeignPreset(snapshot.values.agentPreset, managedPresets)) {
+        continue
       }
 
       if (shouldRenameColdUntitled(header, snapshot)) {
@@ -618,23 +627,9 @@ function anchorSessionOf(context: unknown): AnchorSessionLike | null {
   return isAnchorSessionLike(session) ? session : null
 }
 
-/** 盘上全部研究 preset/worker 的 id（用于锚点的非深研哨兵；不硬编码角色清单）。 */
-function loadResearchPresetIds(packRoot: string = PACK_ROOT): ReadonlySet<string> {
-  const ids = new Set<string>()
-  for (const root of [packRoot, join(packRoot, '..')]) {
-    for (const sub of ['presets', 'workers']) {
-      const dir = join(root, sub)
-      if (!existsSync(dir)) continue
-      for (const file of readdirSync(dir)) {
-        if (file.endsWith('.patch.yml')) ids.add(file.slice(0, -'.patch.yml'.length))
-      }
-    }
-  }
-  return ids
-}
-
 export function apply(ctx: Context): void {
   const titleOptions: DeriveFallbackTitleOptions = { presetLabels: loadPresetDisplayLabels() }
+  const researchPresets = loadPackPresetIds(PACK_ROOT)
 
   ctx.inject(['sessionProjections'], (scoped) => {
     scoped.effect(() => {
@@ -671,7 +666,6 @@ export function apply(ctx: Context): void {
   ctx.inject(['systemPrompt'], (scoped) => {
     const systemPromptService = getOptionalHostService(scoped, 'systemPrompt')
     if (!isSystemPromptContextService(systemPromptService)) return
-    const researchPresets = loadResearchPresetIds()
     scoped.effect(() => {
       const dispose = systemPromptService.context({
         name: 'research:run-anchor',
@@ -753,7 +747,7 @@ export function apply(ctx: Context): void {
   ctx.inject(['sessionQuery', 'sessionProjections', 'sessionData', 'sessionController'], (scoped) => {
     scoped.effect(() => {
       const abort = new AbortController()
-      void reconcileColdSessions(scoped, abort.signal, titleOptions).catch((error: unknown) => {
+      void reconcileColdSessions(scoped, abort.signal, titleOptions, researchPresets).catch((error: unknown) => {
         if (abort.signal.aborted) return
         warnHost(scoped, 'BUG-514 cold session reconciliation failed', { error: String(error) })
       })
@@ -773,6 +767,13 @@ export function apply(ctx: Context): void {
           }
           const { header } = session
           if (!header.cwd || header.parentSession !== undefined || header.origin === 'subagent') {
+            return
+          }
+          const presetsSvc = getOptionalHostService(scoped, 'agentPresets') as { presetForSession?(s: unknown): string | null } | undefined
+          const activePreset = typeof presetsSvc?.presetForSession === 'function'
+            ? (presetsSvc.presetForSession(session) ?? header.agentPreset)
+            : header.agentPreset
+          if (isForeignPreset(activePreset, researchPresets)) {
             return
           }
           // 必须离开 session/event 同步发布栈再写回同一 session，否则 DSH Session.publicationEntry() 抛重入错；

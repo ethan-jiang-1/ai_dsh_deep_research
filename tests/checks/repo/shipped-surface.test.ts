@@ -153,7 +153,7 @@ test('单一事实源派生：runtimeJsPathsOf / packSpecifiersOf / insertedRowI
   const jsPaths = runtimeJsPathsOf(pkg)
   assert.deepEqual(jsPaths, [
     'lib/client.js', 'lib/content.js', 'lib/defaults.js', 'lib/fetch-fallback.js',
-    'lib/guards.js', 'lib/index.js', 'lib/method-library-tool.js', 'lib/startup.js',
+    'lib/guards.js', 'lib/hitl.js', 'lib/index.js', 'lib/method-library-tool.js', 'lib/startup.js',
   ])
   const yamlTexts = (pkg.dsh?.bundle?.patch ?? []).map((rel: string) => readFileSync(join(PACK, rel), 'utf8'))
   const specs = packSpecifiersOf(yamlTexts)
