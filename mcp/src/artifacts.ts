@@ -2,7 +2,8 @@
  * artifacts.ts — 硬化工作区/产物读取器、零影子 Critic 裁决投影与报告分层分页引擎。
  *
  * 安全红线（N20/N21/N22）：
- *   1. `evidenceId` 严格受 `/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/` 约束，拒绝 `..`、`/`、`\`、空字节；
+ *   1. `evidenceId` 的文件名合法性用 canonical `isEvidenceCardName`（unicode 卡也合法），
+ *      并继续拒绝 `..`、`/`、`\`、空字节与 `_` 前缀 sentinel；
  *   2. 任意盘上读取必须先 `lstatSync` 拒绝符号链接与非普通文件，再 `realpathSync` 确认落在 `bundleDir + sep` 内；
  *   3. 单次读取上限 512KB，防止大文件 OOM；
  *   4. 所有截断尾注零本机绝对路径泄露，只通过 `offset` 与 `resourceUri` 引导续读；
@@ -14,6 +15,8 @@ import {
   decodeClaimsAndVerdicts,
   extractExecutiveSummary,
   foldEvidenceSummary,
+  isEvidenceCardName,
+  maskMarkdownLines,
   parseReadinessDeclaration,
   projectBundleProgress,
   readinessOfSources,
@@ -21,6 +24,7 @@ import {
   runTypeFromQuestionText,
   selectPreferredFinalFiles,
   type DomainBundleProgress,
+  type DomainArtifactState,
   type DomainEvidenceCardSample,
   type DomainEvidenceMeta,
   type DomainReadinessCounts,
@@ -49,7 +53,7 @@ export class ArtifactReadError extends Error {
   }
 }
 
-/** 校验证据 ID（允许传 `e1` 或 `e1.md`，严禁路径穿越、分隔符、尾点与空字节）。 */
+/** 校验证据 ID（允许传 `e1` 或 `e1.md`；文件名合法性走 canonical `isEvidenceCardName`，仍严禁路径穿越、分隔符、尾点与空字节）。 */
 export function normalizeEvidenceFilename(rawId: string): string {
   const trimmed = rawId.trim()
   if (
@@ -59,11 +63,14 @@ export function normalizeEvidenceFilename(rawId: string): string {
     || trimmed.includes('\\')
     || trimmed.includes('..')
     || trimmed.endsWith('.')
-    || !EVIDENCE_ID_RE.test(trimmed)
   ) {
     throw new ArtifactReadError('INVALID_EVIDENCE_ID', `Invalid evidenceId: ${rawId}`)
   }
-  return /\.md$/i.test(trimmed) ? trimmed : `${trimmed}.md`
+  const filename = /\.md$/i.test(trimmed) ? trimmed : `${trimmed}.md`
+  if (!isEvidenceCardName(filename)) {
+    throw new ArtifactReadError('INVALID_EVIDENCE_ID', `Invalid evidenceId: ${rawId}`)
+  }
+  return filename
 }
 
 /** 硬化读取 bundle 内相对路径普通文本文件（拒 symlink / hardlink / 目录逃逸 / 超 512KB）。 */
@@ -138,7 +145,7 @@ export function listEvidenceFilenames(bundleDir: string): string[] {
     if (!realpathSync(evidenceDir).startsWith(`${realRoot}${sep}`)) return []
     const out: string[] = []
     for (const ent of readdirSync(evidenceDir, { withFileTypes: true })) {
-      if (!/\.md$/i.test(ent.name) || ent.name.includes('..') || !EVIDENCE_ID_RE.test(ent.name)) continue
+      if (!isEvidenceCardName(ent.name) || ent.name.includes('..')) continue
       const full = join(evidenceDir, ent.name)
       try {
         const st = lstatSync(full)
@@ -363,6 +370,8 @@ export function inspectBundleState(
   const claimsRead = readOptionalSafe(bundleDir, 'review/claims.json')
   const rootClaimsRead = claimsRead.state === 'absent' ? readOptionalSafe(bundleDir, 'claims.json') : claimsRead
   const verdictsTexts: string[] = []
+  let verdictsStateOverride: DomainArtifactState | null = null
+  let verdictsRoundScanned = false
   if (hasReviewDir) {
     try {
       const reviewFiles = readdirSync(join(bundleDir, 'review'))
@@ -374,20 +383,32 @@ export function inspectBundleState(
         .filter((x): x is { readonly name: string; readonly round: number } => x !== null)
         .sort((a, b) => a.round - b.round)
       for (const r of rounds) {
+        verdictsRoundScanned = true
         const vr = readOptionalSafe(bundleDir, `review/${r.name}`)
-        if (vr.text !== null) verdictsTexts.push(vr.text)
+        if (vr.state === 'ok' && vr.text !== null) verdictsTexts.push(vr.text)
+        else if (vr.state !== 'ok') verdictsStateOverride ??= vr.state
       }
-    } catch {
-      /* @silent-catch: review 目录列表失败时回落单文件检查 */
+    } catch (error) {
+      // BUG-959：review 目录读不动不能当 absent 回退旧根 verdicts.json（canonical list 失败 = unreadable）。
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
+        verdictsStateOverride ??= 'unreadable'
+        verdictsRoundScanned = true
+      }
     }
   }
-  if (verdictsTexts.length === 0) {
+  if (!verdictsRoundScanned) {
     const legacyV = readOptionalSafe(bundleDir, 'verdicts.json')
-    if (legacyV.text !== null) verdictsTexts.push(legacyV.text)
+    if (legacyV.state === 'ok' && legacyV.text !== null) verdictsTexts.push(legacyV.text)
+    else if (legacyV.state !== 'absent') verdictsStateOverride ??= legacyV.state
   }
-  const claimsSummary: ClaimsSummary | null = rootClaimsRead.state !== 'absent' || verdictsTexts.length > 0
+  const decodedClaims = rootClaimsRead.state !== 'absent' || verdictsTexts.length > 0 || verdictsStateOverride !== null
     ? decodeClaimsAndVerdicts({ claimsText: rootClaimsRead.text, verdictsTexts })
     : null
+  // BUG-959：读态贯穿 decode——任一轮 unreadable/empty/invalid 时保留 canonical 合并计数，
+  // 但 verdictsState 必须显性呈现该失败态（canonical mergeVerdictsDocuments 的 firstError 语义）。
+  const claimsSummary: ClaimsSummary | null = decodedClaims === null
+    ? null
+    : (verdictsStateOverride !== null ? { ...decodedClaims, verdictsState: verdictsStateOverride } : decodedClaims)
 
   // 3. Evidence Matrix 零影子折叠
   const evidenceFilenames = listEvidenceFilenames(bundleDir)
@@ -420,6 +441,7 @@ export function inspectBundleState(
 
   const briefText = finalFiles.brief !== null ? readOptionalSafe(bundleDir, finalFiles.brief).text : null
   const readableText = finalFiles.reader !== null ? readOptionalSafe(bundleDir, finalFiles.reader).text : null
+  const hasReadableContent = readableText !== null && readableText.trim() !== ''
   const finalText = finalFiles.audit !== null ? readOptionalSafe(bundleDir, finalFiles.audit).text : null
 
   const executiveSummary = extractExecutiveSummary({
@@ -445,7 +467,8 @@ export function inspectBundleState(
     hasPlanOrTopics: planRead.state === 'ok' || topicsRead.state === 'ok',
     hasFindings: findingsRead.state === 'ok',
     hasFinalDraft: finalFiles.audit !== null || hasRootFinalMd,
-    hasReadable: finalFiles.reader !== null,
+    // BUG-956：0 字节 reader 不是「可读读者版」，不得冒充 reader_prep。
+    hasReadable: hasReadableContent,
     hasReviewArtifact: reviewRead.state === 'ok' || readinessRead.state === 'ok',
     evidenceCount: evidenceMatrix.validCards,
     gapCount: evidenceMatrix.gapCards,
@@ -479,16 +502,10 @@ export function inspectBundleState(
   }
 }
 
-/** 提取 Markdown 二/三级标题目录大纲（供 `view: "brief"` 导航）。 */
+/** 提取 Markdown 一至三级标题目录大纲（供 `view: "brief"` 导航；围栏/注释经 canonical 遮罩）。 */
 export function extractMarkdownOutline(markdown: string): string[] {
   const out: string[] = []
-  let inFence = false
-  for (const line of markdown.split(/\r?\n/)) {
-    if (/^\s*```/.test(line)) {
-      inFence = !inFence
-      continue
-    }
-    if (inFence) continue
+  for (const line of maskMarkdownLines(markdown.replace(/^\uFEFF/, ''))) {
     const m = /^(#{1,3})\s+(.+)$/.exec(line.trim())
     if (m?.[1] !== undefined && m[2] !== undefined) {
       out.push(`${m[1]} ${m[2].trim()}`)
@@ -498,21 +515,16 @@ export function extractMarkdownOutline(markdown: string): string[] {
   return out
 }
 
-/** 按标题关键词抽取单个章节内容（不区分大小写子串匹配；未命中返回 null）。 */
+/** 按标题关键词抽取单个章节内容（不区分大小写子串匹配；未命中返回 null；围栏/注释经 canonical 遮罩）。 */
 export function extractMarkdownSection(markdown: string, sectionQuery: string): string | null {
   const needle = sectionQuery.trim().toLowerCase()
   if (needle === '') return null
-  const lines = markdown.split(/\r?\n/)
-  let inFence = false
+  const lines = markdown.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').split('\n')
+  const maskedLines = maskMarkdownLines(markdown.replace(/^\uFEFF/, ''))
   let matchStart = -1
   let matchLevel = 0
-  for (let i = 0; i < lines.length; i += 1) {
-    const line = lines[i] ?? ''
-    if (/^\s*```/.test(line)) {
-      inFence = !inFence
-      continue
-    }
-    if (inFence) continue
+  for (let i = 0; i < maskedLines.length; i += 1) {
+    const line = maskedLines[i] ?? ''
     const m = /^(#{1,6})\s+(.+)$/.exec(line.trim())
     if (m?.[1] === undefined || m[2] === undefined) continue
     const level = m[1].length
@@ -532,7 +544,64 @@ export function extractMarkdownSection(markdown: string, sectionQuery: string): 
   return null
 }
 
-/** 纯协议内分页切片（零本机路径泄露，给出清晰 `offset` 与 `resourceUri` 续读指引）。 */
+/**
+ * BUG-960：partial_unverified 的 UNVERIFIED 横幅唯一判据（tool 的 report 视图与 MCP Resources 镜像共用）。
+ * 仅 text/markdown 工件加横幅；已带横幅不重复；delivered 等其它状态原样返回。
+ */
+export function withPartialUnverifiedBanner(
+  text: string,
+  input: { readonly status: string; readonly mimeType: string },
+): string {
+  if (
+    input.status !== 'partial_unverified'
+    || input.mimeType !== 'text/markdown'
+    || text.startsWith(PARTIAL_UNVERIFIED_BANNER)
+  ) {
+    return text
+  }
+  return `${PARTIAL_UNVERIFIED_BANNER}\n\n${text}`
+}
+
+/** 续读调用参数（nextAction 与分页尾注共用的事实源）。 */
+export interface ContinuationCall {
+  readonly jobId: string
+  readonly view: 'brief' | 'full' | 'artifact'
+  readonly artifact: ReportArtifactKind
+  readonly section?: string
+  readonly evidenceId?: string
+}
+
+/**
+ * BUG-949：构造续读 `research_report(...)` 的实参串——nextAction 与正文截断尾注共用，
+ * 保留 `section` / `evidenceId` 等全部收窄参数；brief 续读自动升为 full。
+ */
+export function nextCallArgs(input: ContinuationCall, offset: number): string {
+  const args = [
+    `jobId=${JSON.stringify(input.jobId)}`,
+    `view=${JSON.stringify(input.view === 'brief' ? 'full' : input.view)}`,
+    `artifact=${JSON.stringify(input.artifact)}`,
+  ]
+  if (input.section !== undefined) args.push(`section=${JSON.stringify(input.section)}`)
+  if (input.evidenceId !== undefined) args.push(`evidenceId=${JSON.stringify(input.evidenceId)}`)
+  args.push(`offset=${String(offset)}`)
+  return args.join(', ')
+}
+
+function isHighSurrogateCodeUnit(code: number): boolean {
+  return code >= 0xD800 && code <= 0xDBFF
+}
+
+function isLowSurrogateCodeUnit(code: number): boolean {
+  return code >= 0xDC00 && code <= 0xDFFF
+}
+
+/**
+ * 纯协议内分页切片（零本机路径泄露，给出清晰 `offset` 与 `resourceUri` 续读指引）。
+ *
+ * BUG-958：切片端点回退到 UTF-16 code point 边界（每页都是合法文本；调用方 offset 落在
+ * 代理对中间时起点推进到下一个 code point 边界）。
+ * BUG-983：`maxChars` 是 content 的总预算——截断尾注也计入，必要时缩短 slice 让位。
+ */
 export function paginateArtifactText(input: {
   readonly fullText: string
   readonly offset: number
@@ -552,26 +621,78 @@ export function paginateArtifactText(input: {
   readonly nextOffset: number | null
 } {
   const totalChars = input.fullText.length
-  const safeOffset = Math.max(0, Math.min(totalChars, Math.trunc(input.offset)))
+  const requestedOffset = Math.max(0, Math.min(totalChars, Math.trunc(input.offset)))
   const safeMax = Math.max(256, Math.min(60_000, Math.trunc(input.maxChars)))
-  const slice = input.fullText.slice(safeOffset, safeOffset + safeMax)
-  const endOffset = safeOffset + slice.length
-  const hasMore = endOffset < totalChars
-  const nextOffset = hasMore ? endOffset : null
-  const nextView = input.view === 'brief' ? 'full' : input.view
-  const extraArgs = [
-    input.section !== undefined ? `, section=${JSON.stringify(input.section)}` : '',
-    input.evidenceId !== undefined ? `, evidenceId=${JSON.stringify(input.evidenceId)}` : '',
-  ].join('')
-  const content = hasMore
-    ? `${slice}\n\n...[truncated at ${endOffset}/${totalChars} chars; call research_report(jobId=${JSON.stringify(input.jobId)}, view=${JSON.stringify(nextView)}, artifact=${JSON.stringify(input.artifact)}${extraArgs}, offset=${nextOffset}) or read MCP resource ${input.resourceUri}]`
-    : slice
+  let safeOffset = requestedOffset
+  if (
+    safeOffset > 0
+    && safeOffset < totalChars
+    && isLowSurrogateCodeUnit(input.fullText.charCodeAt(safeOffset))
+    && isHighSurrogateCodeUnit(input.fullText.charCodeAt(safeOffset - 1))
+  ) {
+    safeOffset += 1
+  }
+
+  const boundaryEnd = (proposedEnd: number): number => {
+    let end = Math.max(safeOffset, Math.min(totalChars, proposedEnd))
+    if (
+      end > safeOffset
+      && end < totalChars
+      && isHighSurrogateCodeUnit(input.fullText.charCodeAt(end - 1))
+      && isLowSurrogateCodeUnit(input.fullText.charCodeAt(end))
+    ) {
+      end -= 1
+    }
+    return end
+  }
+
+  const fullNote = (endOffset: number): string =>
+    `\n\n...[truncated at ${endOffset}/${totalChars} chars; call research_report(${nextCallArgs(input, endOffset)}) or read MCP resource ${input.resourceUri}]`
+  const compactNote = (endOffset: number): string =>
+    `\n\n...[truncated at ${endOffset}/${totalChars} chars; call research_report with the same arguments and offset=${String(endOffset)} (see nextAction) or read MCP resource ${input.resourceUri}]`
+
+  const fit = (noteFor: (end: number) => string): { end: number; note: string; hasMore: boolean } => {
+    let end = boundaryEnd(safeOffset + safeMax)
+    let hasMore = end < totalChars
+    let note = hasMore ? noteFor(end) : ''
+    for (let attempt = 0; attempt < 16 && hasMore; attempt += 1) {
+      const overflow = (end - safeOffset) + note.length - safeMax
+      if (overflow <= 0) break
+      const nextEnd = boundaryEnd(end - overflow)
+      if (nextEnd >= end) break
+      end = nextEnd
+      hasMore = end < totalChars
+      note = hasMore ? noteFor(end) : ''
+    }
+    return { end, note, hasMore }
+  }
+
+  let page = fit(fullNote)
+  if (page.hasMore && (page.end - safeOffset) + page.note.length > safeMax) {
+    // 极长 section/evidenceId 让完整尾注塞不进 maxChars：退到不依赖参数的紧凑尾注。
+    page = fit(compactNote)
+  }
+  if (page.hasMore && (page.end - safeOffset) + page.note.length > safeMax) {
+    // 病态长尾注（超长 resourceUri 等）：宁可不带尾注也必须让 content 落在 maxChars 内并保证前进。
+    const end = boundaryEnd(safeOffset + safeMax)
+    page = { end, note: '', hasMore: end < totalChars }
+  }
+  if (page.hasMore && page.end <= safeOffset) {
+    let end = safeOffset + 1
+    if (end < totalChars && isHighSurrogateCodeUnit(input.fullText.charCodeAt(safeOffset))) end += 1
+    end = Math.min(totalChars, end)
+    page = { end, note: '', hasMore: end < totalChars }
+  }
+
+  const slice = input.fullText.slice(safeOffset, page.end)
+  const content = page.hasMore ? `${slice}${page.note}` : slice
+  const nextOffset = page.hasMore ? page.end : null
   return {
     content,
     offset: safeOffset,
     returnedChars: slice.length,
     totalChars,
-    hasMore,
+    hasMore: page.hasMore,
     nextOffset,
   }
 }

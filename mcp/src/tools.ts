@@ -7,7 +7,7 @@
  *   2. `McpServer` 绝不设置 `instructions`（0 字节，兼容 `maxInstructionBytes: 1`），`capabilities.tools.listChanged = false`；
  *   3. 全部 5 工具使用扁平纯 DSH-PTC 合法子集 `inputSchema` / `outputSchema`（`fromJsonSchema`），成功同时发 `structuredContent` + `content` 文本，失败（`isError: true`）不发 `structuredContent`；
  *   4. 全部 5 工具填齐 MCP `ToolAnnotations` 与可操作 `description`（0 字节 `instructions` 下提供完整调用规程）；
- *   5. 暴露只读 MCP Resources 镜像（`deep-research://methods`、`deep-research://jobs`、`deep-research://jobs/{jobId}/{report,readiness,review,findings,evidence,evidence/{evidenceId}}`），共用硬化文件读取器。
+ *   5. 暴露只读 MCP Resources 镜像（`deep-research://methods`、`deep-research://jobs`、`deep-research://jobs/{jobId}/{report,final,readiness,review,findings,evidence,evidence/{evidenceId}}`），共用硬化文件读取器。
  */
 import { createHash } from 'node:crypto'
 import { createRequire } from 'node:module'
@@ -43,8 +43,8 @@ import {
   StatusInputSchema,
   wrapDshInputSchema,
 } from './schemas.ts'
-import { PARTIAL_UNVERIFIED_BANNER } from './artifacts.ts'
-import { ResearchService, ResearchServiceError } from './service.ts'
+import { withPartialUnverifiedBanner } from './artifacts.ts'
+import { ResearchService, ResearchServiceError, sanitizeHostPaths } from './service.ts'
 import type { AnswerInput, CallerPreferences, InquireInput, ReportArtifactKind } from './types.ts'
 
 export {
@@ -99,12 +99,14 @@ const SECRET_LIKE_RE = new RegExp(
 
 /** 对错误或异常文本脱敏（N11/D8：绝不回显凭据原文）。 */
 export function sanitizePublicError(message: string): string {
-  return message.replace(SECRET_LIKE_RE, (_match, queryPrefix?: string) => {
+  const withoutSecrets = message.replace(SECRET_LIKE_RE, (_match, queryPrefix?: string) => {
     if (typeof queryPrefix === 'string' && queryPrefix.length > 0) {
       return `${queryPrefix}[REDACTED]`
     }
     return '[REDACTED]'
   })
+  // BUG-985：公开 error 文本不得含宿主绝对路径（/Users/...、~、C:\... 等）。
+  return sanitizeHostPaths(withoutSecrets)
 }
 
 /** 5 个工具静态 Wire Schema 规范化描述（用于 SHA-256 稳定性快照与 DSH PTC 契约断言）。 */
@@ -169,15 +171,13 @@ function readResourceSafe(
 ) {
   try {
     const res = service.readJobArtifactRaw(jobId, artifact, evidenceId)
-    const needsBanner = res.job.status === 'partial_unverified'
-      && res.mimeType === 'text/markdown'
-      && (artifact === 'readable' || artifact === 'final')
-      && !res.text.startsWith(PARTIAL_UNVERIFIED_BANNER)
+    // BUG-960：与 getReportView 共用同一 banner 判据（所有 text/markdown 工件，含 findings/review/evidence）。
+    const text = withPartialUnverifiedBanner(res.text, { status: res.job.status, mimeType: res.mimeType })
     return {
       contents: [{
         uri: uri.href,
         mimeType: res.mimeType,
-        text: needsBanner ? `${PARTIAL_UNVERIFIED_BANNER}\n\n${res.text}` : res.text,
+        text,
       }],
     }
   } catch (error) {
@@ -185,6 +185,25 @@ function readResourceSafe(
       throw new ResourceNotFoundError(uri.href)
     }
     throw new Error(sanitizePublicError(error instanceof Error ? error.message : String(error)))
+  }
+}
+
+const TERMINAL_JOB_STATUSES = new Set(['delivered', 'partial_unverified', 'failed', 'aborted'])
+
+/** BUG-984：abort 的 nextAction 按真实结果陈述——终态 job 是 no-op，绝不谎称 resumed。 */
+function abortNextAction(jobId: string, status: string, wasTerminal: boolean): string {
+  if (status === 'aborted' && !wasTerminal) return 'Job aborted cleanly.'
+  switch (status) {
+    case 'delivered':
+      return `Job is already delivered; abort is a no-op. Call research_report(jobId=${JSON.stringify(jobId)}, view="brief") to read the delivered report.`
+    case 'partial_unverified':
+      return `Job is already partial_unverified; abort is a no-op. Call research_report(jobId=${JSON.stringify(jobId)}, view="brief") to read the unverified report.`
+    case 'failed':
+      return 'Job is already failed; abort is a no-op. Inspect error details before retrying with a new idempotencyKey.'
+    case 'aborted':
+      return 'Job is already aborted; abort is a no-op. Start a new research_inquire call if investigation is still needed.'
+    default:
+      return `Job is already ${status}; abort is a no-op.`
   }
 }
 
@@ -232,7 +251,8 @@ export function createResearchMcpServer(
       annotations: {
         readOnlyHint: false,
         destructiveHint: false,
-        idempotentHint: true,
+        // BUG-981：无 idempotencyKey 的同参重复调用会新建 job，不能宣称幂等；带 key 的去重走 service 指纹。
+        idempotentHint: false,
         openWorldHint: true,
       },
     },
@@ -374,13 +394,16 @@ export function createResearchMcpServer(
             ...(args.custom !== undefined ? { custom: args.custom } : {}),
           }
         }
+        const wasTerminal = args.action === 'abort'
+          ? TERMINAL_JOB_STATUSES.has(service.getStatus(args.jobId).status)
+          : false
         const job = await service.answer(input)
         return okStructured({
           jobId: job.jobId,
           status: job.status,
           updatedAt: job.updatedAt,
-          nextAction: job.status === 'aborted'
-            ? 'Job aborted cleanly.'
+          nextAction: args.action === 'abort'
+            ? abortNextAction(job.jobId, job.status, wasTerminal)
             : `Answer accepted and job ${job.jobId} resumed. Call research_status(jobId=${JSON.stringify(job.jobId)}, waitSeconds=20) to track progress.`,
         })
       } catch (error) {
@@ -520,6 +543,8 @@ export function createResearchMcpServer(
   }
 
   registerJobResource('job-report', 'report', 'readable', 'Deep Research Final Report', 'text/markdown')
+  // BUG-982：final 审计终稿有独立 URI（/report 服务 readable，两者不得共用同一资源）。
+  registerJobResource('job-final', 'final', 'final', 'Deep Research Final Audit Report', 'text/markdown')
   registerJobResource('job-readiness', 'readiness', 'readiness', 'Critic Readiness Verdict (JSON)', 'application/json')
   registerJobResource('job-review', 'review', 'review', 'Critic Review Markdown', 'text/markdown')
   registerJobResource('job-findings', 'findings', 'findings', 'Intermediate Findings Markdown', 'text/markdown')

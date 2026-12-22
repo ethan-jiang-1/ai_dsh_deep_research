@@ -39,16 +39,24 @@ import {
   parseEvidenceMeta as parseEvidenceMetaInternal,
   sourceTierBreakdownOf as sourceTierBreakdownInternal,
 } from './lib/run/evidence-matrix.ts'
+import { isEvidenceCardName as isEvidenceCardNameInternal } from './lib/run/artifact-content.ts'
 import {
   finalVersionOf as finalVersionInternal,
   readableVersionOf as readableVersionInternal,
 } from './lib/run/final-target.ts'
-import { runHealthOf as runHealthInternal } from './lib/run/health.ts'
+import {
+  advanceRunHealthState,
+  finalizeRunHealthState,
+  initialRunHealthState,
+  runHealthOf as runHealthInternal,
+  type RunHealth,
+  type RunHealthState,
+} from './lib/run/health.ts'
 import {
   BASELINE_DISCIPLINES as BASELINE_DISCIPLINES_RAW,
   BUILTIN_PREFERENCES as BUILTIN_PREFERENCES_RAW,
 } from './lib/shared/config-tables.ts'
-import { maskMarkdownLines } from './lib/shared/markdown-mask.ts'
+import { maskMarkdownLines as maskMarkdownLinesInternal } from './lib/shared/markdown-mask.ts'
 import {
   DEFAULTS_FILE as DEFAULTS_FILE_RAW,
   DEFAULTS_SCHEMA,
@@ -548,6 +556,16 @@ export function parseEvidenceMeta(filename: string, raw: string | null | undefin
 }
 
 /**
+ * 是否是 `evidence/` 下的证据卡文件名（canonical 唯一谓词：排除 `_` 前缀 sentinel、`.`/`..`、
+ * 路径分隔符，只认 `.md`）。供 mcp 的证据枚举/读取复用，禁止另写第二份 ASCII 正则。
+ * @param name - `evidence/` 下的文件名。
+ * @returns 是否可能是证据卡。
+ */
+export function isEvidenceCardName(name: string): boolean {
+  return isEvidenceCardNameInternal(name)
+}
+
+/**
  * 汇总 `topics.md` 与 `evidence/*.md` 样本为证据质量与信源分层统计。
  * @param input - `topics.md` 读取态、证据目录态与各证据卡样本。
  * @returns 证据矩阵统计与已解析元数据列表。
@@ -627,7 +645,9 @@ export function briefVersionOf(name: string): number | null {
 
 /**
  * 按真实数值版本与同版优先规则挑选终稿相对路径（`final/readable-vN.md` / `final/vN.md` / `final.md`）：
- * 数值比较确保 `v10.md > v2.md`，且仅当 `latestReaderVersion >= latestFinalVersion` 时优先读者版。
+ * 数值比较确保 `v10.md > v2.md`；以最新 `vN.md` 为版本锚（canonical `finalTargetOf` 同判），
+ * 仅当 `readable-vN.md` 与它同版（`latestReaderVersion === latestFinalVersion`）时才优先读者版。
+ * 无 `vN.md` 的 legacy 路径保持原行为（BUG-992）。
  * @param finalDirFiles - `final/` 目录内的文件名数组。
  * @param hasRootFinalMd - bundle 根目录下是否存在可读 `final.md`。
  * @returns 权威首选、审计版、读者版、简报相对路径与最新版本号。
@@ -656,9 +676,15 @@ export function selectPreferredFinalFiles(
   const audit = latestFinalVersion !== null
     ? `final/v${latestFinalVersion}.md`
     : (hasRootFinalMd ? 'final.md' : null)
-  const reader = latestReaderVersion !== null
-    ? `final/readable-v${latestReaderVersion}.md`
-    : (hasUnversionedReadable ? 'final/readable.md' : null)
+  // BUG-992：只有与 latestFinalVersion 同版的 readable-vN 才是该版读者版；更高/更低的孤儿 reader 忽略。
+  const sameVersionReader = latestFinalVersion !== null && latestReaderVersion === latestFinalVersion
+    ? `final/readable-v${latestFinalVersion}.md`
+    : null
+  const reader = latestFinalVersion !== null
+    ? (sameVersionReader ?? (hasUnversionedReadable ? 'final/readable.md' : null))
+    : (latestReaderVersion !== null
+      ? `final/readable-v${latestReaderVersion}.md`
+      : (hasUnversionedReadable ? 'final/readable.md' : null))
 
   let brief: string | null = null
   if (latestFinalVersion !== null && finalDirFiles.includes(`brief-v${latestFinalVersion}.json`)) {
@@ -670,10 +696,10 @@ export function selectPreferredFinalFiles(
   }
 
   let preferred: string | null = null
-  if (latestReaderVersion !== null && (latestFinalVersion === null || latestReaderVersion >= latestFinalVersion)) {
+  if (latestFinalVersion !== null) {
+    preferred = sameVersionReader ?? `final/v${latestFinalVersion}.md`
+  } else if (latestReaderVersion !== null) {
     preferred = `final/readable-v${latestReaderVersion}.md`
-  } else if (latestFinalVersion !== null) {
-    preferred = `final/v${latestFinalVersion}.md`
   } else if (hasUnversionedReadable) {
     preferred = 'final/readable.md'
   } else if (hasRootFinalMd) {
@@ -707,19 +733,31 @@ export function createRunTracker(header?: {
   readonly cwd?: string
 }): DomainRunTracker {
   let state: ResearchRunProjectionState = initialResearchRunState(header)
-  const events: unknown[] = []
+  let healthState: RunHealthState = initialRunHealthState()
   return {
     push(event: unknown): DomainRunProjection {
-      events.push(event)
       state = applyResearchRunEvent(state, event)
+      healthState = advanceRunHealthState(healthState, event)
       return projectResearchRunView(state)
     },
     view(): DomainRunProjection {
       return projectResearchRunView(state)
     },
     health(now?: number): DomainRunHealth {
-      return evaluateRunHealth(events, now)
+      return domainRunHealthOf(finalizeRunHealthState(healthState, now === undefined ? {} : { now }))
     },
+  }
+}
+
+/** 把 health.ts 的 `RunHealth` 规范化为对外的 `DomainRunHealth`（可选字段补 null）。 */
+function domainRunHealthOf(health: RunHealth): DomainRunHealth {
+  return {
+    lastActivityAt: health.lastActivityAt,
+    lastTurnError: health.lastTurnError,
+    quietMs: health.quietMs,
+    stalled: health.stalled,
+    blockedByGuard: health.blockedByGuard ?? null,
+    guardMessage: health.guardMessage ?? null,
   }
 }
 
@@ -730,15 +768,7 @@ export function createRunTracker(header?: {
  * @returns 会话健康与守卫阻塞状态。
  */
 export function evaluateRunHealth(events: readonly unknown[], now?: number): DomainRunHealth {
-  const h = runHealthInternal(events, now === undefined ? {} : { now })
-  return {
-    lastActivityAt: h.lastActivityAt,
-    lastTurnError: h.lastTurnError,
-    quietMs: h.quietMs,
-    stalled: h.stalled,
-    blockedByGuard: h.blockedByGuard ?? null,
-    guardMessage: h.guardMessage ?? null,
-  }
+  return domainRunHealthOf(runHealthInternal(events, now === undefined ? {} : { now }))
 }
 
 /**
@@ -797,16 +827,29 @@ export function projectBundleProgress(input: {
   }
 }
 
+/**
+ * CJK 可用的词尾边界：JS 的 `\b` 只认 ASCII `\w`，对「结论」这类 CJK 词尾永远不成立
+ * （`结论` 后接行尾/冒号时 `\b` 为 false）。改用「行尾或下一个字符不是 Unicode 字母/数字/下划线」
+ * 的前瞻，保留英文 `\b` 的词尾语义（`SummaryX` 仍不命中），同时放行空格/中英冒号/标点。
+ */
+const CJK_TITLE_BOUNDARY = '(?=$|[^\\p{L}\\p{N}_])'
+
 const SUMMARY_SECTION_RE = new RegExp(
   '^#{2,3}\\s*(?:一句话结论|核心结论|直接结论|结论|决策摘要|执行摘要|摘要|概要|直接回答|答案|关键结论|总结'
-  + '|Executive\\s+Summary|Summary|Conclusion|Key\\s+Takeaways|Direct\\s+Answer|Bottom\\s+Line|TL;?DR|Answer|Verdict)\\b',
-  'i',
+  + `|Executive\\s+Summary|Summary|Conclusion|Key\\s+Takeaways|Direct\\s+Answer|Bottom\\s+Line|TL;?DR|Answer|Verdict)${CJK_TITLE_BOUNDARY}`,
+  'iu',
 )
 
 const READER_META_LINE_RE = new RegExp(
   '^(?:>\\s*)?(?:\\*+)?(?:读者版|Reader(?:\\s+edition|\\s+version)?)\\s*[·•:|：]'
   + '|对应\\s*canonical\\s*[:：]|以\\s*canonical\\s*为准',
   'i',
+)
+
+const SUMMARY_META_LINE_RE = new RegExp(
+  '^>\\s*(?:设计|研究类型|方法|口径|时点|状态|版本|生成|读者版|来源'
+  + `|Scope|Method|Status|Version|Generated|Reader)${CJK_TITLE_BOUNDARY}`,
+  'iu',
 )
 
 function cleanParagraph(text: string, maxChars = 420): string {
@@ -825,7 +868,7 @@ function cleanParagraph(text: string, maxChars = 420): string {
 
 function extractSectionSummary(markdown: string | null | undefined, maxChars = 420): string | null {
   if (typeof markdown !== 'string' || markdown.trim() === '') return null
-  const lines = maskMarkdownLines(markdown.replace(/^\uFEFF/, ''))
+  const lines = maskMarkdownLinesInternal(markdown.replace(/^\uFEFF/, ''))
   for (let i = 0; i < lines.length; i += 1) {
     const line = (lines[i] ?? '').trim()
     if (!SUMMARY_SECTION_RE.test(line)) continue
@@ -869,7 +912,7 @@ function extractSectionSummary(markdown: string | null | undefined, maxChars = 4
       }
       continue
     }
-    if (/^>\s*(?:设计|研究类型|方法|口径|时点|状态|版本|生成|读者版|来源|Scope|Method|Status|Version|Generated|Reader)\b/i.test(trimmed)) continue
+    if (SUMMARY_META_LINE_RE.test(trimmed)) continue
     if (READER_META_LINE_RE.test(trimmed)) continue
     if (/^\|.*\|$/.test(trimmed)) continue
     current.push(trimmed)
@@ -921,4 +964,15 @@ export function extractExecutiveSummary(input: {
     if (cleaned.length > 0) return cleaned
   }
   return 'Research report available.'
+}
+
+/**
+ * 对外暴露 canonical 的 Markdown 结构遮罩（唯一正本 = `lib/shared/markdown-mask.ts`），
+ * 供 mcp 的 outline/section 等外部结构读者复用，禁止另写第二份围栏状态机。
+ *
+ * @param text - Markdown 原文。
+ * @returns 等长遮罩行数组（代码块/HTML 注释行置空）。
+ */
+export function maskMarkdownLines(text: string): string[] {
+  return maskMarkdownLinesInternal(text)
 }

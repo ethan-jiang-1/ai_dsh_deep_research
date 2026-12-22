@@ -116,14 +116,26 @@ export function harvestWorkspaceReport(
   }
 }
 
-function normalizeQuestionItems(raw: unknown): QuestionItem[] {
+export function normalizeQuestionItems(raw: unknown): QuestionItem[] {
   if (!Array.isArray(raw)) return []
   const items: QuestionItem[] = []
+  const seenIds = new Set<string>()
   for (let i = 0; i < raw.length; i += 1) {
     const entry: unknown = raw[i]
     if (typeof entry !== 'object' || entry === null) continue
     const rec = entry as Record<string, unknown>
-    const id = typeof rec.id === 'string' && rec.id.trim() !== '' ? rec.id : `q_${i + 1}`
+    let id = typeof rec.id === 'string' && rec.id.trim() !== '' ? rec.id : `q_${i + 1}`
+    if (seenIds.has(id)) {
+      if (typeof rec.id === 'string' && rec.id.trim() !== '') {
+        // BUG-966：重复 question id 会生成两个同 id answer，SDK parseHostAnswer 判 BAD_ANSWER → first-wins 去重。
+        continue
+      }
+      // 自动生成的兜底 id 与此前显式 id 撞车时，找下一个未占用的 q_N，避免丢掉匿名问题。
+      let suffix = i + 1
+      while (seenIds.has(`q_${suffix}`)) suffix += 1
+      id = `q_${suffix}`
+    }
+    seenIds.add(id)
     const question = typeof rec.question === 'string' ? rec.question : ''
     const header = typeof rec.header === 'string' ? rec.header : undefined
     const multiSelect = typeof rec.multiSelect === 'boolean' ? rec.multiSelect : undefined

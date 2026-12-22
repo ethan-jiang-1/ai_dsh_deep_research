@@ -169,8 +169,8 @@ const validateStructured = (value: unknown): string[] => {
     const guard = value.guard
     for (const key of Object.keys(guard)) if (!['path', 'notMechanizable', 'trigger'].includes(key)) problems.push(`guard.${key} 未知字段`)
     if (typeof guard.path === 'string') {
-      if (!isFileLike(guard.path) || !/^(tests\/|checks\/smoke\/)/.test(guard.path)) {
-        problems.push('guard.path 必须是 tests/ 或 checks/smoke/ 下的文件路径')
+      if (!isFileLike(guard.path) || !/^(tests\/|mcp\/tests\/|checks\/smoke\/)/.test(guard.path)) {
+        problems.push('guard.path 必须是 tests/、mcp/tests/ 或 checks/smoke/ 下的文件路径')
       }
       if (guard.notMechanizable !== undefined || guard.trigger !== undefined) {
         problems.push('guard 不能同时给 path 与 notMechanizable')
@@ -185,8 +185,8 @@ const validateStructured = (value: unknown): string[] => {
   if (isPlainObject(redStep) && typeof redStep.command === 'string' && !REPLAYABLE.test(redStep.command)) {
     const changes: readonly unknown[] = Array.isArray(value.changes) ? value.changes : []
     const testAsset = changes.some(path => typeof path === 'string'
-      && (path.startsWith('tests/') || path.startsWith('checks/smoke/') || path === 'checks/lib/harness/gates-cases.ts'))
-    if (!testAsset) problems.push('red.command 不可重放，且 changes 没有测试/门禁资产（tests/…、checks/smoke/… 或 gates-cases）')
+      && (path.startsWith('tests/') || path.startsWith('mcp/tests/') || path.startsWith('checks/smoke/') || path === 'checks/lib/harness/gates-cases.ts'))
+    if (!testAsset) problems.push('red.command 不可重放，且 changes 没有测试/门禁资产（tests/…、mcp/tests/…、checks/smoke/… 或 gates-cases）')
   }
   return problems
 }

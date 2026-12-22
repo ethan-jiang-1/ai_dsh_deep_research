@@ -9,7 +9,7 @@
       "class": "unit-pure",
       "cost": "fast-inproc",
       "uniqueClaim": "cli-entry.spec.ts — 安装后 symlink bin 必须仍能进入 CLI（N7 的入口前提）。",
-      "oracleType": "structured",
+      "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
     {
@@ -30,6 +30,16 @@
       "cost": "fast-inproc",
       "uniqueClaim": "hitl-resolver.spec.ts — T0 单元与 fast-check 属性测试：三级零影子 HitlResolver + N3/N4/N15/N18 负控。",
       "oracleType": "canonical",
+      "sunset": "随被测模块删除"
+    },
+    {
+      "path": "mcp/tests/unit/http-server.spec.ts",
+      "domain": "mcp",
+      "lane": "spec",
+      "class": "unit-pure",
+      "cost": "fast-inproc",
+      "uniqueClaim": "http-server.spec.ts — T0 HTTP 传输边界守卫：Bearer scheme 大小写、Host userinfo/重复 Host、",
+      "oracleType": "structured",
       "sunset": "随被测模块删除"
     },
     {

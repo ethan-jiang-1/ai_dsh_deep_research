@@ -9,6 +9,8 @@
 // 负例留证 2026-12-21：移除任一被测读者（parseEvidenceCard / extractEvidencePreview / extractTocHeadings /
 // extractNextVersionPriorities / foldLibrary / terminalReadiness / runTypeFromQuestionText / parseMethodSection /
 // parseTopicsReport / fixEvidenceProblems / scanBundle）中的 maskMarkdown* 调用 → 对应蜕变用例必红。
+// 负例留证 2026-12-22（BUG-957）：mcp extractMarkdownOutline / extractMarkdownSection 手写 ``` 翻转时，
+// 下方 BUG-957 用例在 html-block-comment / indented-code-block 包装下必红；接回 canonical maskMarkdownLines 后绿。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
@@ -26,6 +28,7 @@ import {
 import { parseTopicsReport } from '../../checks/lib/gates/findings-core.ts'
 import { fixEvidenceProblems } from '../../checks/lib/repo/fix-evidence.ts'
 import { scanBundle } from '../../checks/lib/gates/schema-scan-core.ts'
+import { extractMarkdownOutline, extractMarkdownSection } from '../../mcp/src/artifacts.ts'
 
 const POISON_LINES = [
   '# Poison H1',
@@ -251,4 +254,80 @@ test('metamorphic oracle：schema-scan-core scanBundle 忽略 question/review/ru
   } finally {
     rmSync(base.root, { recursive: true, force: true })
   }
+})
+
+// BUG-957：mcp 的 outline/section 读者必须复用 canonical maskMarkdownLines，不得手写第二份围栏状态机。
+test('BUG-957：mcp extractMarkdownOutline / extractMarkdownSection 对 5 种非正文包装严格不变，且裸毒丸正控必改输出', () => {
+  interface ReaderCase<T> {
+    readonly name: string
+    readonly base: string
+    readonly run: (doc: string) => T
+    readonly activeMustDiffer: boolean
+  }
+
+  // 章节在下一个同级标题处收束：否则尾随的包装内容合法属于「到 EOF 为止」的章节。
+  const base = '# Report\n\n## Method\n\nBody.\n\n## Appendix\n\nEnd.\n'
+  const cases: ReadonlyArray<ReaderCase<unknown>> = [
+    {
+      name: 'extractMarkdownOutline',
+      base,
+      run: doc => extractMarkdownOutline(doc),
+      activeMustDiffer: true,
+    },
+    {
+      name: 'extractMarkdownSection(Method)',
+      base,
+      run: doc => extractMarkdownSection(doc, 'Method'),
+      activeMustDiffer: false,
+    },
+    {
+      name: 'extractMarkdownSection(Poison H2)',
+      base,
+      run: doc => extractMarkdownSection(doc, 'Poison H2'),
+      activeMustDiffer: true,
+    },
+  ]
+
+  for (const c of cases) {
+    const baseline = c.run(c.base)
+    if (c.activeMustDiffer) {
+      assert.notDeepEqual(
+        c.run(`${c.base}\n\n${POISON_BLOCK}\n`),
+        baseline,
+        `${c.name}: 裸毒丸正控必须改变输出，否则神谕空转`,
+      )
+    }
+    for (const wrapper of WRAPPERS) {
+      assert.deepEqual(
+        c.run(`${c.base}\n\n${wrapper.wrap(POISON_BLOCK)}\n`),
+        baseline,
+        `${c.name} 在包装 [${wrapper.label}] 下发生围栏/注释泄漏`,
+      )
+    }
+  }
+
+  // 症状正控（PoC-03）：四种包装里的假标题都不得进大纲，围栏后的真标题必须仍入大纲/可抽章节。
+  const tildeFence = '# Report\n\n~~~\n## FakeTilde\n~~~\n\n## Real\n'
+  assert.deepEqual(extractMarkdownOutline(tildeFence), ['# Report', '## Real'])
+  assert.equal(extractMarkdownSection(tildeFence, 'FakeTilde'), null)
+
+  const fourBackticks = '# Report\n\n````\n```\n## FakeInner\n```\n````\n\n## Real\n'
+  assert.deepEqual(extractMarkdownOutline(fourBackticks), ['# Report', '## Real'])
+  assert.equal(extractMarkdownSection(fourBackticks, 'FakeInner'), null)
+
+  const htmlComment = '# Report\n\n<!--\n## CommentFake\n-->\n\n## Real\n'
+  assert.deepEqual(extractMarkdownOutline(htmlComment), ['# Report', '## Real'])
+  assert.equal(extractMarkdownSection(htmlComment, 'CommentFake'), null)
+
+  const indentedCode = '# Report\n\n    # IndentedFake\n\n## Real\n'
+  assert.deepEqual(extractMarkdownOutline(indentedCode), ['# Report', '## Real'])
+  assert.equal(extractMarkdownSection(indentedCode, 'IndentedFake'), null)
+
+  const indentedFence = '# Report\n\n    ```\n\n## RealAfterIndentedFence\n'
+  assert.deepEqual(extractMarkdownOutline(indentedFence), ['# Report', '## RealAfterIndentedFence'])
+  assert.equal(extractMarkdownSection(indentedFence, 'RealAfterIndentedFence'), '## RealAfterIndentedFence')
+
+  // 章节抽取返回原文（含正文内的代码围栏），遮罩只用于定位、不篡改内容。
+  const sectionWithCode = '# Report\n\n## Method\n\nBody.\n\n```ts\nconst x = 1\n```\n'
+  assert.equal(extractMarkdownSection(sectionWithCode, 'Method'), '## Method\n\nBody.\n\n```ts\nconst x = 1\n```')
 })

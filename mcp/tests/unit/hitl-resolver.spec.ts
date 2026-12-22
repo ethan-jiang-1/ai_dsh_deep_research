@@ -213,10 +213,36 @@ describe('HitlResolver V2 三级零影子决策矩阵（T0 + N3/N4/N15/N18）', 
         readiness: quickSnap,
       })
       assert.equal(d2Quick.action, 'reply')
-      assert.equal(d2Quick.detail, 'auto_hitl2_finalize_quick_factual')
+      assert.equal(d2Quick.detail, 'auto_hitl2_finalize_quick_factual: 定稿（按现稿交付）')
     } finally {
       rmSync(ws, { recursive: true, force: true })
     }
+  })
+
+  test('N15/BUG-994：非 quick_factual 的 absent readiness 必须 finalize_partial（补 N15 标题声称但缺失的负控）', () => {
+    const absentOther: ReadinessSnapshot = {
+      status: 'UNKNOWN',
+      verdict: 'absent',
+      runType: 'other',
+      path: null,
+      critical: 0,
+      major: 0,
+      minor: 0,
+      unverified: 0,
+      recheckedUrls: 0,
+      summary: 'no readiness.json',
+      details: { status: 'ABSENT', verdict: 'absent', conditional: false, counts: null, summary: 'no readiness.json' },
+    }
+    const d = resolveHitlQuestion({
+      questions: HITL2_DELIVERY_Q,
+      hitlMode: 'auto_all',
+      preferences: {},
+      autoReruns: 0,
+      maxAutoReruns: 1,
+      readiness: absentOther,
+    })
+    assert.equal(d.action, 'finalize_partial', 'N15/BUG-994：非 quick_factual 的 absent 不得自动定稿（放行 absent 的变异必须在这里红）')
+    if (d.action === 'finalize_partial') assert.equal(d.readiness.verdict, 'absent')
   })
 
   test('N4：HITL2 遇 readiness=FAIL 有界补研（autoReruns < max），耗尽后强制 finalize_partial 绝不放行 present', () => {
@@ -277,6 +303,290 @@ describe('HitlResolver V2 三级零影子决策矩阵（T0 + N3/N4/N15/N18）', 
       })
       assert.equal(db.action, 'suspend')
     }
+  })
+
+  test('BUG-962：语义卡锚点不中必须 suspend 而非 fallbackToFirst 选错项；detail 记实际选中标签', () => {
+    const planNoAnchor: QuestionItem[] = [{
+      id: 'hitl1_plan',
+      header: '计划确认',
+      question: '是否批准该计划？',
+      options: [{ label: '修订计划' }, { label: '批准' }],
+    }]
+    const plan = resolveHitlQuestion({
+      questions: planNoAnchor,
+      hitlMode: 'auto_all',
+      preferences: {},
+      autoReruns: 0,
+      maxAutoReruns: 1,
+    })
+    assert.equal(plan.action, 'suspend', 'BUG-962：无「按计划开跑/确认」锚点时不得把 options[0] 当批准')
+    assert.equal(plan.mustAskUser, true)
+    assert.ok(plan.recommendedAnswers.every(a => a.selected.length > 0), 'suspend 的推荐项不得是空 selected')
+
+    const rerunNoAnchor: QuestionItem[] = [{
+      id: 'hitl2_delivery',
+      header: '交付确认',
+      question: '请确认交付方式',
+      options: [{ label: '定稿（按现稿交付）' }, { label: '重跑' }],
+    }]
+    const rerun = resolveHitlQuestion({
+      questions: rerunNoAnchor,
+      hitlMode: 'auto_all',
+      preferences: {},
+      autoReruns: 0,
+      maxAutoReruns: 1,
+      readiness: FAIL_READINESS,
+    })
+    assert.equal(rerun.action, 'suspend', 'BUG-962：FAIL 无「补研究」锚点时不得选 定稿 却写自动补研')
+    assert.equal(rerun.mustAskUser, true)
+
+    const finalizeNoAnchor: QuestionItem[] = [{
+      id: 'hitl2_delivery',
+      header: '交付确认',
+      question: '请确认交付方式',
+      options: [{ label: '继续' }, { label: '取消' }],
+    }]
+    const finalize = resolveHitlQuestion({
+      questions: finalizeNoAnchor,
+      hitlMode: 'auto_all',
+      preferences: {},
+      autoReruns: 0,
+      maxAutoReruns: 1,
+      readiness: PASS_READINESS,
+    })
+    assert.equal(finalize.action, 'suspend', 'BUG-962：PASS 无「定稿」锚点时不得选 options[0] 冒充定稿')
+
+    const planOk = resolveHitlQuestion({
+      questions: HITL1_PLAN_Q,
+      hitlMode: 'auto_all',
+      preferences: {},
+      autoReruns: 0,
+      maxAutoReruns: 1,
+    })
+    assert.equal(planOk.action, 'reply')
+    assert.deepEqual(planOk.answers[0]?.selected, ['按计划开跑'])
+    assert.ok(planOk.detail.includes('按计划开跑'), 'BUG-962：detail 必须记实际选中的标签')
+
+    const rerunOk = resolveHitlQuestion({
+      questions: HITL2_DELIVERY_Q,
+      hitlMode: 'auto_all',
+      preferences: {},
+      autoReruns: 0,
+      maxAutoReruns: 1,
+      readiness: FAIL_READINESS,
+    })
+    assert.equal(rerunOk.action, 'reply')
+    assert.deepEqual(rerunOk.answers[0]?.selected, ['补研究'])
+    assert.ok(rerunOk.detail.includes('补研究'))
+
+    const finalizeOk = resolveHitlQuestion({
+      questions: HITL2_DELIVERY_Q,
+      hitlMode: 'auto_all',
+      preferences: {},
+      autoReruns: 0,
+      maxAutoReruns: 1,
+      readiness: PASS_READINESS,
+    })
+    assert.equal(finalizeOk.action, 'reply')
+    assert.deepEqual(finalizeOk.answers[0]?.selected, ['定稿（按现稿交付）'])
+    assert.ok(finalizeOk.detail.includes('定稿（按现稿交付）'))
+  })
+
+  test('BUG-963：文本锚点不得把普通澄清当 HITL 卡；只有结构化 id 才自动决策', () => {
+    const textAnchoredClarifications: QuestionItem[][] = [
+      [{ id: 'scope_check', question: 'Should we finalize the scope now?', options: [{ label: 'Finalize now' }] }],
+      [{ id: 'scope_check', question: '是否现在修订计划？', options: [{ label: '修订计划' }] }],
+      [{ id: 'scope_check', question: '请选择研究类型', options: [{ label: '研究类型' }] }],
+    ]
+    for (const questions of textAnchoredClarifications) {
+      for (const hitlMode of ['auto_all', 'auto_hitl1_only', 'interactive_bridge'] as const) {
+        const d = resolveHitlQuestion({
+          questions,
+          hitlMode,
+          preferences: {},
+          autoReruns: 0,
+          maxAutoReruns: 1,
+          readiness: PASS_READINESS,
+        })
+        assert.equal(d.action, 'suspend')
+        assert.equal(d.cardKind, 'clarification', 'BUG-963：无结构化 id 的文本锚点只能算澄清')
+        assert.equal(d.mustAskUser, true)
+        assert.deepEqual(d.recommendedAnswers, [], 'BUG-963：clarification 不得伪造推荐')
+      }
+    }
+
+    const intake = resolveHitlQuestion({
+      questions: HITL1_INTAKE_Q,
+      hitlMode: 'auto_all',
+      preferences: {},
+      autoReruns: 0,
+      maxAutoReruns: 1,
+    })
+    assert.equal(intake.cardKind, 'hitl1_intake')
+    assert.equal(intake.action, 'reply')
+
+    const plan = resolveHitlQuestion({
+      questions: HITL1_PLAN_Q,
+      hitlMode: 'auto_all',
+      preferences: {},
+      autoReruns: 0,
+      maxAutoReruns: 1,
+    })
+    assert.equal(plan.cardKind, 'hitl1_plan')
+    assert.equal(plan.action, 'reply')
+
+    const delivery = resolveHitlQuestion({
+      questions: HITL2_DELIVERY_Q,
+      hitlMode: 'auto_all',
+      preferences: {},
+      autoReruns: 0,
+      maxAutoReruns: 1,
+      readiness: PASS_READINESS,
+    })
+    assert.equal(delivery.cardKind, 'hitl2_delivery')
+    assert.equal(delivery.action, 'reply')
+  })
+
+  test('BUG-964：无选项问题不得产出 selected:[] 推荐；optionless 自动答必须 suspend，interactive 不提供空推荐', () => {
+    const optionless: QuestionItem[] = [
+      { id: 'research_type', header: '研究类型', question: '请填写研究类型（无选项）' },
+    ]
+    for (const hitlMode of ['auto_all', 'auto_hitl1_only'] as const) {
+      const d = resolveHitlQuestion({
+        questions: optionless,
+        hitlMode,
+        preferences: {},
+        autoReruns: 0,
+        maxAutoReruns: 1,
+      })
+      assert.equal(d.action, 'suspend', 'BUG-964：optionless 不得自动回 selected:[]')
+      assert.equal(d.mustAskUser, true)
+      assert.deepEqual(d.recommendedAnswers, [])
+    }
+
+    const interactive = resolveHitlQuestion({
+      questions: optionless,
+      hitlMode: 'interactive_bridge',
+      preferences: {},
+      autoReruns: 0,
+      maxAutoReruns: 1,
+    })
+    assert.equal(interactive.action, 'suspend')
+    assert.deepEqual(interactive.recommendedAnswers, [])
+    assert.equal(interactive.mustAskUser, true)
+
+    const mixed: QuestionItem[] = [
+      {
+        id: 'research_type',
+        header: '研究类型',
+        question: '选择研究类型',
+        options: [{ label: '事实核查（推荐）' }, { label: '方案比较' }],
+      },
+      { id: 'depth', header: '深度', question: '请填写深度（无选项）' },
+    ]
+    const mixedDecision = resolveHitlQuestion({
+      questions: mixed,
+      hitlMode: 'auto_all',
+      preferences: {},
+      autoReruns: 0,
+      maxAutoReruns: 1,
+    })
+    assert.equal(mixedDecision.action, 'suspend', 'BUG-964：有一题无推荐时整卡不得自动回')
+    assert.equal(mixedDecision.mustAskUser, true)
+    assert.ok(mixedDecision.recommendedAnswers.length > 0)
+    assert.ok(mixedDecision.recommendedAnswers.every(a => a.selected.length > 0))
+    assert.ok(mixedDecision.recommendedAnswers.every(a => a.id !== 'depth'))
+  })
+
+  test('BUG-965：推荐匹配排除「不推荐」描述并选到真正推荐项；中英 recommended/default 正例仍命中', () => {
+    const negatedFirst: QuestionItem[] = [{
+      id: 'research_type',
+      header: '研究类型',
+      question: '选择研究类型',
+      options: [
+        { label: '方案比较', description: '不推荐：资料不足时容易失真' },
+        { label: '事实核查', description: '推荐：快而准' },
+      ],
+    }]
+    const d1 = resolveHitlQuestion({
+      questions: negatedFirst,
+      hitlMode: 'auto_all',
+      preferences: {},
+      autoReruns: 0,
+      maxAutoReruns: 1,
+    })
+    assert.equal(d1.action, 'reply')
+    assert.deepEqual(d1.answers[0]?.selected, ['事实核查'], 'BUG-965：「不推荐」描述不得被当推荐')
+
+    const englishNegatedFirst: QuestionItem[] = [{
+      id: 'research_type',
+      header: '研究类型',
+      question: '选择研究类型',
+      options: [
+        { label: 'Comparison', description: 'Not recommended for this brief' },
+        { label: 'Fact check', description: 'Recommended for this brief' },
+      ],
+    }]
+    const d2 = resolveHitlQuestion({
+      questions: englishNegatedFirst,
+      hitlMode: 'auto_all',
+      preferences: {},
+      autoReruns: 0,
+      maxAutoReruns: 1,
+    })
+    assert.equal(d2.action, 'reply')
+    assert.deepEqual(d2.answers[0]?.selected, ['Fact check'], 'BUG-965：Not recommended 不得被当推荐')
+
+    const negatedDefault: QuestionItem[] = [{
+      id: 'research_type',
+      header: '研究类型',
+      question: '选择研究类型',
+      options: [
+        { label: '方案比较', description: '非默认' },
+        { label: '事实核查', description: '默认' },
+      ],
+    }]
+    const d3 = resolveHitlQuestion({
+      questions: negatedDefault,
+      hitlMode: 'auto_all',
+      preferences: {},
+      autoReruns: 0,
+      maxAutoReruns: 1,
+    })
+    assert.equal(d3.action, 'reply')
+    assert.deepEqual(d3.answers[0]?.selected, ['事实核查'], 'BUG-965：非默认不得被当默认')
+
+    const recommendedLabel: QuestionItem[] = [{
+      id: 'research_type',
+      header: '研究类型',
+      question: '选择研究类型',
+      options: [{ label: '标准调研（推荐）' }, { label: '深度调研' }],
+    }]
+    const d4 = resolveHitlQuestion({
+      questions: recommendedLabel,
+      hitlMode: 'auto_all',
+      preferences: {},
+      autoReruns: 0,
+      maxAutoReruns: 1,
+    })
+    assert.equal(d4.action, 'reply')
+    assert.deepEqual(d4.answers[0]?.selected, ['标准调研（推荐）'])
+
+    const englishDefaultLabel: QuestionItem[] = [{
+      id: 'research_type',
+      header: '研究类型',
+      question: '选择研究类型',
+      options: [{ label: 'Custom' }, { label: 'Default plan' }],
+    }]
+    const d5 = resolveHitlQuestion({
+      questions: englishDefaultLabel,
+      hitlMode: 'auto_all',
+      preferences: {},
+      autoReruns: 0,
+      maxAutoReruns: 1,
+    })
+    assert.equal(d5.action, 'reply')
+    assert.deepEqual(d5.answers[0]?.selected, ['Default plan'], 'BUG-965：英文 default 正例仍须命中')
   })
 
   test('PBT（fast-check）：随机非锚定问询永不误判自动代答且不伪造推荐项；FAIL 达上限永不放行定稿', () => {

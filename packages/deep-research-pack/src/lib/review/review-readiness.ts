@@ -290,6 +290,31 @@ function duplicateKeyOf(text: string): string | null {
 const DECLARATION_KEYS = ['version', 'readiness', 'conditional', 'round', 'at', 'counts']
 const COUNT_KEYS = ['critical', 'major', 'minor', 'unverified', 'rechecked_urls']
 
+/** 审查轮次上限（与 final/ 版本号同为六位正整数，防 1e100 / 2^53 一类非安全整数）。 */
+const MAX_REVIEW_ROUND = 999_999
+/** `at` = 写入时刻：ISO 8601 日期或日期时间（date 读数可为仅日期；允许省略秒与 Z/±hh:mm 偏移）。 */
+const READINESS_AT_RE = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,9})?)?(?:Z|[+-](\d{2}):(\d{2}))?)?$/
+
+/**
+ * 真实 ISO 8601 时刻校验（BUG-991）：只看形状不够——还要拒掉 2 月 30 日 / 99 月 / 25 时。
+ * 纯算术日历校验（不依赖 Date.parse 的宽容滚动）。
+ */
+function isReadinessTimestamp(value: string): boolean {
+  const match = READINESS_AT_RE.exec(value)
+  if (match === null) return false
+  const year = Number(match[1])
+  const month = Number(match[2])
+  const day = Number(match[3])
+  if (month < 1 || month > 12 || day < 1) return false
+  const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0)
+  const daysInMonth = month === 2 ? (leap ? 29 : 28) : [4, 6, 9, 11].includes(month) ? 30 : 31
+  if (day > daysInMonth) return false
+  if (match[4] !== undefined && (Number(match[4]) > 23 || Number(match[5]) > 59)) return false
+  if (match[6] !== undefined && Number(match[6]) > 59) return false
+  if (match[7] !== undefined && (Number(match[7]) > 23 || Number(match[8]) > 59)) return false
+  return true
+}
+
 /**
  * 解析 `review/readiness.json`（D51；v2）：只认已知键，坏 JSON/未知键/错值 = 非法。
  * v2 = 计数收进 `counts`（critic 必须给出四项判定计数 + 重核 URL 数）；不做 v1 兼容。
@@ -315,8 +340,14 @@ export function parseReadinessDeclaration(
   if (record.version !== 2) problems.push('version 必须为 2')
   if (record.readiness !== 'PASS' && record.readiness !== 'FAIL') problems.push('readiness 必须为 PASS/FAIL')
   if ('conditional' in record && typeof record.conditional !== 'boolean') problems.push('conditional 必须是布尔')
-  if ('round' in record && (!Number.isInteger(record.round) || (record.round as number) < 1)) problems.push('round 必须是 ≥1 的整数')
-  if ('at' in record && (typeof record.at !== 'string' || record.at.trim() === '')) problems.push('at 必须是非空字符串（写入时刻）')
+  // BUG-991：Number.isInteger 放行 1e100 / 2^53（非安全整数）；at 只查非空会放行 'banana' / '2026-99-99'。
+  if ('round' in record
+    && (!Number.isSafeInteger(record.round) || (record.round as number) < 1 || (record.round as number) > MAX_REVIEW_ROUND)) {
+    problems.push(`round 必须是 1–${MAX_REVIEW_ROUND} 的安全整数`)
+  }
+  if ('at' in record && (typeof record.at !== 'string' || !isReadinessTimestamp(record.at.trim()))) {
+    problems.push('at 必须是真实 ISO 8601 时刻（写入时刻）')
+  }
   let counts: ReadinessCounts | null = null
   if (!('counts' in record)) {
     problems.push('counts 必填（critical/major/minor/unverified/rechecked_urls）')

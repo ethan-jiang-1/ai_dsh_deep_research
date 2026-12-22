@@ -73,7 +73,25 @@ interface ParsedCli {
   readonly flags: Record<string, string | boolean>
 }
 
-function parseArgs(argv: readonly string[]): ParsedCli {
+/** 布尔 flag 名（BUG-978：`--flag=true|1|false|0` 必须归一为 boolean，不能静默当字符串假值）。 */
+const BOOLEAN_FLAGS = new Set([
+  'http',
+  'stdio',
+  'expose-local-paths',
+  'probe-mock',
+  'fake-runner',
+  'fake-clarification',
+  'no-configure-web',
+])
+
+function normalizeBooleanFlagValue(name: string, raw: string): boolean {
+  const normalized = raw.trim().toLowerCase()
+  if (normalized === 'true' || normalized === '1') return true
+  if (normalized === 'false' || normalized === '0') return false
+  throw new Error(`invalid boolean value for --${name}: ${JSON.stringify(raw)} (expected true|false|1|0)`)
+}
+
+export function parseArgs(argv: readonly string[]): ParsedCli {
   const args = [...argv]
   let command: 'serve' | 'doctor' | 'help' = 'serve'
   const first = args[0]
@@ -88,12 +106,14 @@ function parseArgs(argv: readonly string[]): ParsedCli {
     if (!token.startsWith('--')) continue
     const eq = token.indexOf('=')
     if (eq > 0) {
-      flags[token.slice(2, eq)] = token.slice(eq + 1)
+      const key = token.slice(2, eq)
+      const raw = token.slice(eq + 1)
+      flags[key] = BOOLEAN_FLAGS.has(key) ? normalizeBooleanFlagValue(key, raw) : raw
     } else {
       const key = token.slice(2)
       const next = args[i + 1]
       if (next !== undefined && !next.startsWith('--')) {
-        flags[key] = next
+        flags[key] = BOOLEAN_FLAGS.has(key) ? normalizeBooleanFlagValue(key, next) : next
         i += 1
       } else {
         flags[key] = true
@@ -142,7 +162,15 @@ function buildRunner(flags: Record<string, string | boolean>): ResearchRunner {
 }
 
 async function runCli(argv: readonly string[]): Promise<void> {
-  const { command, flags } = parseArgs(argv)
+  let parsed: ParsedCli
+  try {
+    parsed = parseArgs(argv)
+  } catch (error) {
+    process.stderr.write(`dsh-deep-research-mcp: ${error instanceof Error ? error.message : String(error)}\n`)
+    process.exitCode = 2
+    return
+  }
+  const { command, flags } = parsed
   if (command === 'help') {
     process.stderr.write([
       'Usage: dsh-deep-research-mcp <serve|doctor> [options]',
@@ -170,6 +198,8 @@ async function runCli(argv: readonly string[]): Promise<void> {
       '  --probe-mock                  (doctor) Run in-memory state machine & profile bootstrap probe',
       '  --fake-runner                 (serve) Use deterministic in-memory FakeResearchRunner for sandbox/testing',
       '  --no-configure-web            (serve) Skip explicit searchProvider/fetchProvider in SDK overlay',
+      '',
+      'Boolean options accept --flag, --flag=true, --flag=1, --flag=false, and --flag=0.',
       '',
     ].join('\n'))
     return

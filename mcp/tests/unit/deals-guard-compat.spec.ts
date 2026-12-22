@@ -4,16 +4,30 @@
 //   → 下方 WRITE_VERB_PATTERN / 0-byte instructions 断言立即报红；还原 → 绿。
 // 负例留证 2026-12-22（N16/N17）：给任一工具 wire schema 重新引入根级 oneOf 或原始 Zod 4 $schema，或把 research_list 改含写动词
 //   → 下方 assertSupportedJsonSchema / 扁平对象 / DEALS_WRITE_VERB_PATTERN 断言立即报红；还原 → 绿。
+// 负例留证 2026-12-22（BUG-986）：把 DEALS_WRITE_VERB_LIST 的 execute 删掉（或退回旧边界正则）→ 下方 BUG-986 的
+//   research_execute / 紧凑名断言立即报红；还原 → 绿。
 // 负例留证 2026-12-21（N11）：在 buildScrubbedChildEnv 中透传 DEALS_ERP_TOKEN 或在 sanitizePublicError 中漏脱敏 sk-/api_key=/Basic
 //   → 下方 N11 凭据隔离断言立即报红；还原 → 绿。
 // 负例留证 2026-12-21（N14）：在 runDoctor 中对缺失 dsh/凭据返回 ok:true
 //   → 下方 N14 缺前置诊断断言立即报红；还原 → 绿。
 import assert from 'node:assert/strict'
+import { execFileSync, spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import fs, {
+  cpSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs'
+import { syncBuiltinESMExports } from 'node:module'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { InMemoryTransport } from '@modelcontextprotocol/server'
 import { describe, test } from 'vitest'
 import { assertSupportedJsonSchema } from '../../../vendor/dsh/packages/core/tools/src/json-schema.ts'
@@ -36,20 +50,105 @@ import {
 const HERE = dirname(fileURLToPath(import.meta.url))
 const MCP_ROOT = resolve(HERE, '../..')
 
-// 与下游生意管家 `guard-policy.ts` 同源的只读防火墙写动词正本（防止引入任何会被拦的写动词工具名）
+/** 最小可物化 pack 夹具：含探针文件与 lib/service.js、content/generic、locale 等非探针文件。 */
+function writeMinimalPack(dir: string, tag: string): void {
+  mkdirSync(join(dir, 'lib'), { recursive: true })
+  mkdirSync(join(dir, 'presets'), { recursive: true })
+  mkdirSync(join(dir, 'workers'), { recursive: true })
+  mkdirSync(join(dir, 'content', 'generic'), { recursive: true })
+  mkdirSync(join(dir, 'locale'), { recursive: true })
+  writeFileSync(join(dir, 'package.json'), `${JSON.stringify({ name: 'dsh-deep-research-pack', version: '0.0.1' })}\n`)
+  writeFileSync(join(dir, 'core.patch.yml'), '[]\n')
+  writeFileSync(join(dir, 'presets', 'lead.patch.yml'), `- id: lead-${tag}\n`)
+  writeFileSync(join(dir, 'workers', 'research-worker.patch.yml'), `- id: worker-${tag}\n`)
+  writeFileSync(join(dir, 'lib', 'index.js'), `export const index = ${JSON.stringify(tag)}\n`)
+  writeFileSync(join(dir, 'lib', 'guards.js'), 'export const guards = 1\n')
+  writeFileSync(join(dir, 'lib', 'hitl.js'), 'export const hitl = 1\n')
+  writeFileSync(join(dir, 'lib', 'domain.js'), 'export const domain = 1\n')
+  writeFileSync(join(dir, 'lib', 'service.js'), `export const service = ${JSON.stringify(tag)}\n`)
+  writeFileSync(join(dir, 'content', 'manual.md'), '# manual\n')
+  writeFileSync(join(dir, 'content', 'generic', 'a.md'), `generic ${tag}\n`)
+  writeFileSync(join(dir, 'locale', 'en.json'), `${JSON.stringify({ v: tag })}\n`)
+}
+
+function readPackStamp(packDir: string): string {
+  const parsed = JSON.parse(readFileSync(join(packDir, '.mcp-pack-stamp.json'), 'utf8')) as { stamp: string }
+  return parsed.stamp
+}
+
+function runTsScript(
+  scriptPath: string,
+  args: string[],
+  timeoutMs = 20_000,
+): Promise<{ code: number | null; stdout: string; stderr: string }> {
+  return new Promise((resolveRun) => {
+    const child = spawn(process.execPath, ['--import', 'tsx/esm', scriptPath, ...args], {
+      cwd: resolve(MCP_ROOT, '..'),
+      stdio: ['ignore', 'pipe', 'pipe'],
+    })
+    let stdout = ''
+    let stderr = ''
+    const timer = setTimeout(() => { child.kill('SIGKILL') }, timeoutMs)
+    child.stdout.on('data', (chunk: Buffer) => { stdout += chunk.toString('utf8') })
+    child.stderr.on('data', (chunk: Buffer) => { stderr += chunk.toString('utf8') })
+    child.on('close', (code) => {
+      clearTimeout(timer)
+      resolveRun({ code, stdout, stderr })
+    })
+  })
+}
+
+// 下游真源（sibling `ai_dsh_deals` @ 56d0313，文件 sha256 2366b5ee84cc13ac3fa12cb29b5d4432cc9356d5f2b919ba7c6066e9c71faec0，读于 2026-12-22）：
+// `packages/dsh-deals-butler/src/engine/guard-policy.ts` 的 `WRITE_VERB_LIST` / `WRITE_VERB_PATTERN` /
+// `MCP_TOOL_NAME_PATTERN` / `isWriteVerbToolName` 逐字拷贝（常量加 DEALS_ 前缀防撞名）。
+// 本仓必须 self-contained：运行时绝不读 sibling checkout；下游改表或规则后同步此块并重跑本文件。
+// BUG-986：旧自抄副本漏了 execute 与紧凑名/read 前缀启发式，research_execute 过 T0 却被真防火墙拦。
 const DEALS_WRITE_VERB_LIST = [
   'write', 'edit', 'delete', 'remove', 'drop', 'create', 'add', 'update', 'upsert', 'patch', 'send', 'post', 'put',
-  'submit', 'approve', 'reject', 'close', 'cancel', 'archive', 'exec', 'eval', 'bash', 'shell', 'run', 'modify',
+  'submit', 'approve', 'reject', 'close', 'cancel', 'archive', 'exec', 'execute', 'eval', 'bash', 'shell', 'run', 'modify',
   'set', 'clear', 'truncate', 'insert', 'grant', 'revoke', 'invite', 'transfer', 'pay', 'refund', 'voucher', 'reply',
   'forward', 'trigger', 'push', 'sign', 'move', 'rename', 'copy', 'upload', 'append', 'save',
+  // Issue 02 Layer A: +20 side-effect write verbs
   'publish', 'dispatch', 'broadcast', 'notify', 'comment', 'assign', 'commit', 'merge',
   'purge', 'wipe', 'destroy', 'reset', 'lock', 'unlock', 'schedule', 'book', 'reserve',
   'charge', 'bill', 'invoice',
+  // BUG-159: lifecycle / approval / ownership write verbs
+  'mark', 'complete', 'enable', 'disable', 'accept', 'renew', 'confirm', 'claim',
 ] as const
 const DEALS_WRITE_VERB_PATTERN = new RegExp(
   `(?:^|[._\\-\\/:])(?:re|un|over|de|v\\d+)?(?:${DEALS_WRITE_VERB_LIST.join('|')})(?:$|[._\\-\\/:])`,
   'i',
 )
+const DEALS_MCP_TOOL_NAME_PATTERN = /^mcp__([A-Za-z0-9_-]{1,32})__([A-Za-z0-9_.-]{1,128})$/
+
+/** 下游 `isWriteVerbToolName` 的逐字副本（同一函数、同一表、同一启发式）。 */
+function isDealsWriteVerbToolName(name: string): boolean {
+  const raw = String(name ?? '').trim()
+  const mcpMatch = DEALS_MCP_TOOL_NAME_PATTERN.exec(raw)
+  // 下游原式 `mcpMatch ? mcpMatch[2] : raw`；`?? raw` 只是本仓 noUncheckedIndexedAccess 的类型收窄（语义相同）。
+  const target = mcpMatch ? (mcpMatch[2] ?? raw) : raw
+  const split = target
+    .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
+    .replace(/([A-Z]+)([A-Z][a-z])/g, '$1_$2')
+  if (DEALS_WRITE_VERB_PATTERN.test(split)) return true
+  const compact = split.replace(/[^a-z0-9]/gi, '').toLowerCase()
+  const compactStripped = compact.replace(/^(?:re|un|over|de|pre|v\d+)+/, '').replace(/^(?:batch|bulk|mass|multi|auto)+/, '')
+  const candidates = compactStripped && compactStripped !== compact ? [compact, compactStripped] : [compact]
+  // Concatenated read+verb names like READDELETE: also inspect the tail after a read prefix.
+  for (const readPrefix of ['read', 'list', 'get', 'query', 'fetch', 'search', 'view', 'find', 'count', 'inspect', 'check', 'describe']) {
+    if (compact.startsWith(readPrefix) && compact.length > readPrefix.length) candidates.push(compact.slice(readPrefix.length))
+  }
+  for (const cand of candidates) {
+    for (const verb of DEALS_WRITE_VERB_LIST) {
+      if (!cand.startsWith(verb)) continue
+      if (cand === verb) return true
+      const suffix = cand.slice(verb.length)
+      if (/^\d+$/.test(suffix)
+        || /^(?:file|files|dir|directory|folder|path|paths|object|objects|record|records|entry|entries|bucket|buckets|item|items|link|links|name|names|list|all|report|reports|row|rows|doc|docs|order|orders|deal|deals|user|users|owner|owners|email|emails|mail|meeting|meetings|fee|fees|member|members|role|roles|permission|permissions|task|tasks|account|accounts|note|notes|msg|message|messages|event|events|job|jobs|plan|plans|tag|tags|card|cards|issue|issues|comment|comments|key|keys|token|tokens|secret|secrets|customer|customers|contract|contracts|quote|quotes|lead|leads|invoice|invoices|project|projects)$/.test(suffix)) return true
+    }
+  }
+  return false
+}
 
 async function createInMemoryRpcHarness(service: ResearchService) {
   const server = createResearchMcpServer(service)
@@ -119,10 +218,13 @@ describe('ai_dsh_deals 防火墙兼容、DSH-PTC 线协议 Schema 与安全边�
       const qualified = `mcp__deep_research__${name}`
       assert.equal(DEALS_WRITE_VERB_PATTERN.test(name), false, `工具名 ${name} 命中写动词防火墙`)
       assert.equal(DEALS_WRITE_VERB_PATTERN.test(qualified), false, `限定工具名 ${qualified} 命中写动词防火墙`)
+      assert.equal(isDealsWriteVerbToolName(name), false, `工具名 ${name} 命中下游 isWriteVerbToolName`)
+      assert.equal(isDealsWriteVerbToolName(qualified), false, `限定工具名 ${qualified} 命中下游 isWriteVerbToolName`)
     }
     // 负控自证：历史写动词必须确实被正则拦住
     for (const bad of ['research_reply', 'research_cancel', 'research_create', 'research_submit', 'research_run', 'research_delete']) {
       assert.equal(DEALS_WRITE_VERB_PATTERN.test(bad), true, `正则防空转：${bad} 必须命中`)
+      assert.equal(isDealsWriteVerbToolName(bad), true, `下游 isWriteVerbToolName 防空转：${bad} 必须命中`)
     }
   })
 
@@ -334,4 +436,394 @@ describe('ai_dsh_deals 防火墙兼容、DSH-PTC 线协议 Schema 与安全边�
       rmSync(tmp, { recursive: true, force: true })
     }
   })
+
+  test('BUG-974：内容戳覆盖全部被复制内容（lib/service.js、content/generic、locale 改动必重物化，同内容早退，tarball 同算法）', () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'dsh-mcp-stamp-'))
+    try {
+      const src = join(tmp, 'pack')
+      writeMinimalPack(src, 'v1')
+      const home = join(tmp, 'home')
+      const p1 = ensureSdkProfile({ dshHome: home, packSource: src })
+      assert.equal(readFileSync(join(p1.packDir, 'lib', 'service.js'), 'utf8'), 'export const service = "v1"\n')
+
+      // 只改非探针文件（旧 computeSourceStamp 完全看不见），并新增一个被复制文件
+      writeFileSync(join(src, 'lib', 'service.js'), 'export const service = "v2-changed-content"\n')
+      writeFileSync(join(src, 'content', 'generic', 'a.md'), 'generic v2 changed content\n')
+      writeFileSync(join(src, 'locale', 'en.json'), '{"v":"2-changed-content"}\n')
+      writeFileSync(join(src, 'content', 'generic', 'new-file.md'), 'brand new file\n')
+
+      const p2 = ensureSdkProfile({ dshHome: home, packSource: src })
+      assert.equal(
+        readFileSync(join(p2.packDir, 'lib', 'service.js'), 'utf8'),
+        'export const service = "v2-changed-content"\n',
+        'lib/service.js 变更未触发重物化（stale pack）',
+      )
+      assert.equal(readFileSync(join(p2.packDir, 'content', 'generic', 'a.md'), 'utf8'), 'generic v2 changed content\n')
+      assert.equal(readFileSync(join(p2.packDir, 'locale', 'en.json'), 'utf8'), '{"v":"2-changed-content"}\n')
+      assert.equal(readFileSync(join(p2.packDir, 'content', 'generic', 'new-file.md'), 'utf8'), 'brand new file\n')
+
+      const stampIno = statSync(join(p2.packDir, '.mcp-pack-stamp.json')).ino
+      ensureSdkProfile({ dshHome: home, packSource: src })
+      assert.equal(statSync(join(p2.packDir, '.mcp-pack-stamp.json')).ino, stampIno, '同内容重跑必须 stamp 早退，不得重物化')
+
+      // tarball 路径与目录路径必须用同一内容算法：同内容得到同一个 stamp
+      const tarStage = join(tmp, 'tar-stage')
+      mkdirSync(tarStage, { recursive: true })
+      cpSync(src, join(tarStage, 'package'), { recursive: true })
+      const tgz = join(tmp, 'pack.tgz')
+      execFileSync('tar', ['-czf', tgz, '-C', tarStage, 'package'], { stdio: 'pipe' })
+      const p3 = ensureSdkProfile({ dshHome: join(tmp, 'home-tar'), packSource: tgz })
+      assert.equal(readPackStamp(p3.packDir), readPackStamp(p2.packDir), 'tarball 路径必须与目录路径用同一内容戳算法')
+      assert.equal(readFileSync(join(p3.packDir, 'content', 'generic', 'a.md'), 'utf8'), 'generic v2 changed content\n')
+
+      // 改 tarball 里被复制的非探针文件 → 重物化
+      writeFileSync(join(src, 'content', 'generic', 'a.md'), 'generic v3 from tarball\n')
+      rmSync(tarStage, { recursive: true, force: true })
+      mkdirSync(tarStage, { recursive: true })
+      cpSync(src, join(tarStage, 'package'), { recursive: true })
+      execFileSync('tar', ['-czf', tgz, '-C', tarStage, 'package'], { stdio: 'pipe' })
+      const p4 = ensureSdkProfile({ dshHome: join(tmp, 'home-tar'), packSource: tgz })
+      assert.equal(readFileSync(join(p4.packDir, 'content', 'generic', 'a.md'), 'utf8'), 'generic v3 from tarball\n')
+    } finally {
+      rmSync(tmp, { recursive: true, force: true })
+    }
+  })
+
+  test('BUG-975：目录切换是单次原子 rename（symlink 指针），切换全程 dest 可读，不出现缺失窗口', () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'dsh-mcp-swap-window-'))
+    try {
+      const src = join(tmp, 'pack')
+      writeMinimalPack(src, 'v1')
+      const home = join(tmp, 'home')
+      const p1 = ensureSdkProfile({ dshHome: home, packSource: src })
+      const destDir = p1.packDir
+
+      let renameCalls = 0
+      const windows: string[] = []
+      const mutableFs = fs as unknown as { renameSync: typeof fs.renameSync }
+      const originalRename = mutableFs.renameSync
+      mutableFs.renameSync = ((from: Parameters<typeof originalRename>[0], to: Parameters<typeof originalRename>[1]) => {
+        originalRename(from, to)
+        renameCalls += 1
+        try {
+          JSON.parse(readFileSync(join(destDir, 'package.json'), 'utf8'))
+          readFileSync(join(destDir, 'core.patch.yml'), 'utf8')
+        } catch (error) {
+          windows.push(`${String(from)} -> ${String(to)}: ${(error as NodeJS.ErrnoException).code ?? String(error)}`)
+        }
+      }) as typeof originalRename
+      syncBuiltinESMExports()
+      try {
+        writeFileSync(join(src, 'lib', 'index.js'), 'export const index = "v2"\n')
+        const p2 = ensureSdkProfile({ dshHome: home, packSource: src })
+        assert.equal(readFileSync(join(p2.packDir, 'lib', 'index.js'), 'utf8'), 'export const index = "v2"\n')
+      } finally {
+        mutableFs.renameSync = originalRename
+        syncBuiltinESMExports()
+      }
+
+      assert.ok(renameCalls > 0, 'rename hook 未生效：无法证明切换原子性')
+      assert.deepEqual(windows, [], '切换过程中 destDir 出现缺失/不可读窗口')
+      assert.equal(lstatSync(destDir).isSymbolicLink(), true, '目录切换必须由单一 symlink 指针 rename 完成')
+      assert.equal(existsSync(join(destDir, 'package.json')), true)
+    } finally {
+      rmSync(tmp, { recursive: true, force: true })
+    }
+  })
+
+  test('BUG-975：4 并发 ensure（不同 packSource）+ 并发 reader 无 ENOENT/ENOTEMPTY；同源并发 0 错误', async () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'dsh-mcp-concurrent-'))
+    try {
+      const home = join(tmp, 'home')
+      const srcs = ['a', 'b', 'c', 'd'].map((tag) => {
+        const dir = join(tmp, `pack-${tag}`)
+        writeMinimalPack(dir, tag)
+        return dir
+      })
+      const seeded = ensureSdkProfile({ dshHome: home, packSource: srcs[0]! })
+      const packDir = seeded.packDir
+
+      const bootstrapUrl = pathToFileURL(join(MCP_ROOT, 'src', 'bootstrap.ts')).href
+      const writerPath = join(tmp, 'writer.mts')
+      writeFileSync(
+        writerPath,
+        [
+          "import { readFileSync } from 'node:fs'",
+          "import { join } from 'node:path'",
+          `import { ensureSdkProfile } from ${JSON.stringify(bootstrapUrl)}`,
+          'const [home, src, itersRaw] = process.argv.slice(2)',
+          'const iters = Number(itersRaw)',
+          'let ok = 0',
+          'const errors: string[] = []',
+          // macOS APFS: symlink 被 rename 替换的瞬间并发 open 可短暂 EINVAL；只重试这一个瞬时错误。
+          'const readText = (file: string): string => {',
+          '  for (let attempt = 0; ; attempt += 1) {',
+          '    try {',
+          "      return readFileSync(file, 'utf8')",
+          '    } catch (error) {',
+          "      if ((error as NodeJS.ErrnoException).code === 'EINVAL' && attempt < 5) continue",
+          '      throw error',
+          '    }',
+          '  }',
+          '}',
+          'for (let i = 0; i < iters; i += 1) {',
+          '  try {',
+          '    const p = ensureSdkProfile({ dshHome: home!, packSource: src! })',
+          "    readText(join(p.packDir, 'package.json'))",
+          '    readText(p.patches[0]!)',
+          '    ok += 1',
+          '  } catch (error) {',
+          '    const err = error as NodeJS.ErrnoException',
+          "    errors.push(`${err.code ?? 'ERR'}: ${err.message.split('\\n')[0]}`)",
+          '  }',
+          '}',
+          "process.stdout.write(JSON.stringify({ ok, errorCount: errors.length, errors: errors.slice(0, 3) }) + '\\n')",
+          '',
+        ].join('\n'),
+      )
+      const readerPath = join(tmp, 'reader.mts')
+      writeFileSync(
+        readerPath,
+        [
+          "import { existsSync, readFileSync } from 'node:fs'",
+          "import { join } from 'node:path'",
+          'const [packDir, stopFile] = process.argv.slice(2)',
+          'let reads = 0',
+          'const errors: string[] = []',
+          'while (!existsSync(stopFile!)) {',
+          '  try {',
+          "    JSON.parse(readFileSync(join(packDir!, 'package.json'), 'utf8'))",
+          "    readFileSync(join(packDir!, 'core.patch.yml'), 'utf8')",
+          '    reads += 1',
+          '  } catch (error) {',
+          '    const err = error as NodeJS.ErrnoException',
+          "    if (err.code === 'EINVAL') continue",
+          "    errors.push(`${err.code ?? 'ERR'}: ${err.message.split('\\n')[0]}`)",
+          '    if (errors.length > 5) break',
+          '  }',
+          '  await new Promise((resolve) => setImmediate(resolve))',
+          '}',
+          "process.stdout.write(JSON.stringify({ reads, errorCount: errors.length, errors: errors.slice(0, 3) }) + '\\n')",
+          '',
+        ].join('\n'),
+      )
+
+      const lastJson = (stdout: string): Record<string, unknown> => {
+        const lines = stdout.trim().split('\n')
+        return JSON.parse(lines[lines.length - 1] ?? '{}') as Record<string, unknown>
+      }
+
+      const stopFile = join(tmp, 'stop-different-sources')
+      const reader = runTsScript(readerPath, [packDir, stopFile])
+      const differentSourceRuns = await Promise.all(srcs.map(src => runTsScript(writerPath, [home, src, '20'])))
+      for (const run of differentSourceRuns) {
+        assert.equal(run.code, 0, run.stderr.slice(-1000))
+        const result = lastJson(run.stdout)
+        assert.equal(result.errorCount, 0, `不同 packSource 并发 ensure 报错: ${JSON.stringify(result.errors)}`)
+      }
+      writeFileSync(stopFile, 'stop\n')
+      const readerRun = await reader
+      assert.equal(readerRun.code, 0, readerRun.stderr.slice(-1000))
+      const readerResult = lastJson(readerRun.stdout)
+      assert.equal(readerResult.errorCount, 0, `并发 reader 报错: ${JSON.stringify(readerResult.errors)}`)
+      assert.ok(Number(readerResult.reads) > 0, '并发 reader 未读到任何 pack 内容')
+
+      // 同源并发：4 进程同 packSource，早退与版本目录复用都必须 0 错误
+      const stopFile2 = join(tmp, 'stop-same-source')
+      const reader2 = runTsScript(readerPath, [packDir, stopFile2])
+      const sameSourceRuns = await Promise.all(
+        Array.from({ length: 4 }, () => runTsScript(writerPath, [home, srcs[0]!, '15'])),
+      )
+      for (const run of sameSourceRuns) {
+        assert.equal(run.code, 0, run.stderr.slice(-1000))
+        const result = lastJson(run.stdout)
+        assert.equal(result.errorCount, 0, `同源并发 ensure 报错: ${JSON.stringify(result.errors)}`)
+      }
+      writeFileSync(stopFile2, 'stop\n')
+      const readerRun2 = await reader2
+      assert.equal(readerRun2.code, 0, readerRun2.stderr.slice(-1000))
+      const readerResult2 = lastJson(readerRun2.stdout)
+      assert.equal(readerResult2.errorCount, 0, `同源并发 reader 报错: ${JSON.stringify(readerResult2.errors)}`)
+    } finally {
+      rmSync(tmp, { recursive: true, force: true })
+    }
+  })
+
+  test('BUG-976：buildScrubbedChildEnv 用显式白名单，DATABASE_URL/SSH_AUTH_SOCK/GOOGLE_APPLICATION_CREDENTIALS/KUBECONFIG/AWS_PROFILE 均不透传', () => {
+    const scrubbed = buildScrubbedChildEnv(
+      { DSH_HOME: '/tmp/explicit-home', DEEPSEEK_API_KEY: 'sk-explicit', DEEPSEEK_BASE_URL: 'https://api.deepseek.com' },
+      {
+        PATH: '/usr/bin',
+        HOME: '/tmp/home',
+        TMPDIR: '/tmp',
+        LANG: 'zh_CN.UTF-8',
+        LC_ALL: 'zh_CN.UTF-8',
+        TERM: 'xterm-256color',
+        DSH_HOME: '/tmp/parent-home',
+        DEEPSEEK_API_KEY: 'sk-ambient-must-not-win',
+        DEEPSEEK_BASE_URL: 'https://ambient.invalid',
+        DATABASE_URL: 'postgres://user:pass@db.internal/app',
+        REDIS_URL: 'redis://:hunter2@cache:6379/0',
+        SSH_AUTH_SOCK: '/tmp/ssh-XXXX/agent.sock',
+        GOOGLE_APPLICATION_CREDENTIALS: '/tmp/gcloud-credentials.json',
+        KUBECONFIG: '/tmp/kubeconfig',
+        AWS_PROFILE: 'prod-admin',
+        GITHUB_TOKEN: 'ghp_should_be_stripped',
+        HTTP_PROXY: 'http://127.0.0.1:7890',
+        HTTPS_PROXY: 'http://127.0.0.1:7890',
+        ALL_PROXY: 'socks5://127.0.0.1:7891',
+        NO_PROXY: 'localhost',
+        DEALS_ERP_TOKEN: 'erp-secret-99999',
+        NODE_OPTIONS: '--require /tmp/evil.cjs',
+      },
+    )
+
+    // 必需变量与显式项必须到达
+    assert.equal(scrubbed.PATH, '/usr/bin')
+    assert.equal(scrubbed.HOME, '/tmp/home')
+    assert.equal(scrubbed.TMPDIR, '/tmp')
+    assert.equal(scrubbed.LANG, 'zh_CN.UTF-8')
+    assert.equal(scrubbed.LC_ALL, 'zh_CN.UTF-8')
+    assert.equal(scrubbed.TERM, 'xterm-256color')
+    assert.equal(scrubbed.DSH_HOME, '/tmp/explicit-home')
+    assert.equal(scrubbed.DEEPSEEK_API_KEY, 'sk-explicit')
+    assert.equal(scrubbed.DEEPSEEK_BASE_URL, 'https://api.deepseek.com')
+
+    // 名字不含 KEY/SECRET/TOKEN/PASSWORD 的凭据/指针同样不得漏出（白名单负控）
+    for (const leak of [
+      'DATABASE_URL',
+      'REDIS_URL',
+      'SSH_AUTH_SOCK',
+      'GOOGLE_APPLICATION_CREDENTIALS',
+      'KUBECONFIG',
+      'AWS_PROFILE',
+      'GITHUB_TOKEN',
+      'DEALS_ERP_TOKEN',
+      'NODE_OPTIONS',
+      'HTTP_PROXY',
+      'HTTPS_PROXY',
+      'ALL_PROXY',
+      'NO_PROXY',
+    ]) {
+      assert.equal(scrubbed[leak], undefined, `${leak} 不应透传给 SDK 子进程`)
+    }
+  })
+
+  test('BUG-977：close() 后无悬挂 grace timer，事件循环迅速自然退出（shutdown 超时阶梯不变）', async () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'dsh-mcp-close-timer-'))
+    try {
+      const dummy = join(tmp, 'dummy-sdk-child.cjs')
+      writeFileSync(
+        dummy,
+        [
+          "let buf = ''",
+          "process.stdin.setEncoding('utf8')",
+          "process.stdin.on('data', (c) => { buf += c })",
+          "process.stdin.on('end', () => process.exit(0))",
+          'setTimeout(() => process.exit(0), 60000)',
+          '',
+        ].join('\n'),
+      )
+      const driver = join(tmp, 'close-driver.mts')
+      writeFileSync(
+        driver,
+        [
+          `import { SdkJsonRpcClient } from ${JSON.stringify(pathToFileURL(join(MCP_ROOT, 'src', 'sdk-client.ts')).href)}`,
+          'const client = new SdkJsonRpcClient({',
+          '  dshCommand: process.execPath,',
+          `  dshArgs: [${JSON.stringify(dummy)}],`,
+          "  profileName: 'x',",
+          '  patches: [],',
+          `  cwd: ${JSON.stringify(tmp)},`,
+          `  dshHome: ${JSON.stringify(join(tmp, 'home'))},`,
+          '})',
+          'await new Promise((resolve) => setTimeout(resolve, 100))',
+          'const startedAt = Date.now()',
+          'await client.close(1200)',
+          "process.stdout.write(JSON.stringify({ closeMs: Date.now() - startedAt, exited: client.isExited }) + '\\n')",
+          '',
+        ].join('\n'),
+      )
+
+      const child = spawn(process.execPath, ['--import', 'tsx/esm', driver], {
+        cwd: resolve(MCP_ROOT, '..'),
+        stdio: ['ignore', 'pipe', 'pipe'],
+      })
+      const killTimer = setTimeout(() => { child.kill('SIGKILL') }, 15_000)
+      let stdout = ''
+      let stderr = ''
+      let closeReportedAt: number | undefined
+      child.stdout.on('data', (chunk: Buffer) => {
+        stdout += chunk.toString('utf8')
+        if (closeReportedAt === undefined && stdout.includes('\n')) closeReportedAt = Date.now()
+      })
+      child.stderr.on('data', (chunk: Buffer) => { stderr += chunk.toString('utf8') })
+      const code = await new Promise<number | null>((resolveCode) => { child.on('close', resolveCode) })
+      const exitedAt = Date.now()
+      clearTimeout(killTimer)
+
+      assert.equal(code, 0, stderr.slice(-1000))
+      assert.ok(closeReportedAt !== undefined, `close() 未报告结果：${stdout}${stderr}`)
+      const report = JSON.parse(stdout.trim().split('\n').pop() ?? '{}') as { closeMs: number; exited: boolean }
+      assert.equal(report.exited, true)
+      const trailingMs = exitedAt - (closeReportedAt as number)
+      assert.ok(trailingMs < 500, `close() 返回后事件循环仍被 timer 吊住 ${trailingMs}ms（graceMs=1200 未 clear）`)
+    } finally {
+      rmSync(tmp, { recursive: true, force: true })
+    }
+  })
+
+test('BUG-981：research_inquire 的 annotation idempotentHint 必须与实际行为一致——带 key 才幂等，同参不带 key 新建 job', async () => {
+  const tmp = mkdtempSync(join(tmpdir(), 'dsh-mcp-981-'))
+  const service = new ResearchService({ jobsRoot: tmp, runner: new FakeResearchRunner({ readinessSequence: ['PASS'] }) })
+  const harness = await createInMemoryRpcHarness(service)
+  try {
+    await harness.rpc('initialize', { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'bug-981', version: '1.0.0' } })
+    await harness.notify('notifications/initialized')
+    const listed = await harness.rpc('tools/list') as { tools: Array<{ name: string; annotations?: { idempotentHint?: boolean } }> }
+    const inquire = listed.tools.find(t => t.name === 'research_inquire')
+    assert.equal(inquire?.annotations?.idempotentHint, false, '无 key 同参不幂等，idempotentHint 不能宣称 true')
+    const first = await harness.rpc('tools/call', { name: 'research_inquire', arguments: { topic: 'BUG-981 hint check' } }) as { structuredContent: { jobId: string } }
+    const second = await harness.rpc('tools/call', { name: 'research_inquire', arguments: { topic: 'BUG-981 hint check' } }) as { structuredContent: { jobId: string } }
+    assert.notEqual(first.structuredContent.jobId, second.structuredContent.jobId, '同参不带 idempotencyKey 每次都会新建 job')
+  } finally {
+    await harness.close()
+    await service.dispose()
+    rmSync(tmp, { recursive: true, force: true })
+  }
+})
+
+test('BUG-986：deals 写动词 oracle 必须与下游 isWriteVerbToolName 同语义——execute/紧凑名/read 前缀必拒，现有 5 个名字仍过', () => {
+  // 现有 5 个工具名（含 mcp__ 限定名）仍过真实下游函数
+  for (const name of MCP_TOOL_NAMES) {
+    assert.equal(isDealsWriteVerbToolName(name), false, `${name} 被下游 isWriteVerbToolName 判为写动词`)
+    assert.equal(isDealsWriteVerbToolName(`mcp__deep_research__${name}`), false, `限定名 ${name} 被下游 isWriteVerbToolName 判为写动词`)
+  }
+  // BUG-986 原 PoC：execute 在旧自抄表里缺席（边界正则 false），真函数必须判写
+  assert.equal(DEALS_WRITE_VERB_PATTERN.test('research_execute'), true, 'WRITE_VERB_PATTERN 表缺 execute')
+  assert.equal(isDealsWriteVerbToolName('research_execute'), true, '下游 isWriteVerbToolName 必须拒 research_execute')
+  assert.equal(isDealsWriteVerbToolName('mcp__deep_research__research_execute'), true, '限定名 research_execute 也必须被拒')
+  // 紧凑名（无分隔符）/ 前缀剥离 / read 前缀尾部：只有下游启发式能抓，旧边界正则故意更窄
+  for (const compact of ['readdelete', 'listdelete', 'batchdelete', 'bulkdelete', 'autodelete']) {
+    assert.equal(DEALS_WRITE_VERB_PATTERN.test(compact), false, `边界正则不应命中紧凑名 ${compact}`)
+    assert.equal(isDealsWriteVerbToolName(compact), true, `紧凑名/前缀启发式必须抓到 ${compact}`)
+  }
+  // 两 oracle 对拍：完整 verb 表 × 分隔符/常见前缀形态必须同判（改一边的表/规则即红）
+  for (const verb of DEALS_WRITE_VERB_LIST) {
+    for (const candidate of [
+      `research_${verb}`,
+      `research_${verb}_tool`,
+      `research-${verb}`,
+      `research.${verb}`,
+      `research_re${verb}`,
+      `research_un${verb}`,
+      `research_over${verb}`,
+      `research_de${verb}`,
+      `research_v2${verb}`,
+    ]) {
+      assert.equal(DEALS_WRITE_VERB_PATTERN.test(candidate), true, `边界正则漏 ${candidate}`)
+      assert.equal(isDealsWriteVerbToolName(candidate), true, `下游函数漏 ${candidate}`)
+    }
+  }
+})
 })

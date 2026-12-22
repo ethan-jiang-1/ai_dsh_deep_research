@@ -11,14 +11,19 @@
 //   - N25 同 key 不同 topic 不抛 IDEMPOTENCY_CONFLICT → 必红；
 //   - N26 超 maxQueuedJobs 不抛 QUEUE_SATURATED → 必红。
 import assert from 'node:assert/strict'
-import { existsSync, linkSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { chmodSync, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { InMemoryTransport } from '@modelcontextprotocol/server'
 import { afterEach, describe, test } from 'vitest'
 import fc from 'fast-check'
-import { PARTIAL_UNVERIFIED_BANNER } from '../../src/artifacts.ts'
+import { inspectBundleState, paginateArtifactText, PARTIAL_UNVERIFIED_BANNER } from '../../src/artifacts.ts'
 import { FakeResearchRunner } from '../../src/fake-runner.ts'
-import { ResearchService, ResearchServiceError } from '../../src/service.ts'
+import { formatCallerAnswerPrompt, ResearchService, ResearchServiceError } from '../../src/service.ts'
+import { normalizeQuestionItems } from '../../src/sdk-runner.ts'
+import { createResearchMcpServer, sanitizePublicError } from '../../src/tools.ts'
+import type { JobRecord, PendingQuestion, ResearchRunner, RunnerOutcome } from '../../src/types.ts'
 
 const tempDirs: string[] = []
 function makeTempDir(): string {
@@ -33,6 +38,71 @@ afterEach(() => {
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+interface McpHarness {
+  rpc(method: string, params?: Record<string, unknown>): Promise<unknown>
+  notify(method: string, params?: Record<string, unknown>): Promise<void>
+  close(): Promise<void>
+}
+
+interface McpToolResult {
+  isError?: boolean
+  structuredContent?: Record<string, unknown>
+  content?: Array<{ type: string; text?: string; uri?: string; name?: string; mimeType?: string }>
+}
+
+/** 最小内存 MCP 客户端（与 deals-guard-compat.spec.ts 的线协议夹具同形）：tools/call + resources/read。 */
+async function createMcpHarness(service: ResearchService): Promise<McpHarness> {
+  const server = createResearchMcpServer(service)
+  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
+  const pending = new Map<number, { resolve: (v: unknown) => void; reject: (e: Error) => void }>()
+  let seq = 0
+  clientTransport.onmessage = (msg) => {
+    const frame = msg as { id?: number; result?: unknown; error?: { code?: number; message?: string } }
+    if (frame.id !== undefined) {
+      const entry = pending.get(frame.id)
+      if (entry !== undefined) {
+        pending.delete(frame.id)
+        if (frame.error !== undefined) entry.reject(new Error(`RPC error ${String(frame.error.code)}: ${frame.error.message}`))
+        else entry.resolve(frame.result)
+      }
+    }
+  }
+  await server.connect(serverTransport)
+  await clientTransport.start()
+  const rpc = (method: string, params?: Record<string, unknown>): Promise<unknown> => {
+    const id = ++seq
+    return new Promise((resolve, reject) => {
+      pending.set(id, { resolve, reject })
+      void clientTransport.send({ jsonrpc: '2.0', id, method, ...(params === undefined ? {} : { params }) } as never)
+    })
+  }
+  const notify = (method: string, params?: Record<string, unknown>): Promise<void> =>
+    clientTransport.send({ jsonrpc: '2.0', method, ...(params === undefined ? {} : { params }) } as never)
+  await rpc('initialize', {
+    protocolVersion: '2025-03-26',
+    capabilities: {},
+    clientInfo: { name: 'g4-regression', version: '1.0.0' },
+  })
+  await notify('notifications/initialized')
+  return {
+    rpc,
+    notify,
+    async close() {
+      await clientTransport.close()
+      await server.close()
+    },
+  }
+}
+
+async function callMcpTool(harness: McpHarness, name: string, args: Record<string, unknown>): Promise<McpToolResult> {
+  return await harness.rpc('tools/call', { name, arguments: args }) as McpToolResult
+}
+
+async function readMcpResource(harness: McpHarness, uri: string): Promise<string> {
+  const res = await harness.rpc('resources/read', { uri }) as { contents?: Array<{ text?: string }> }
+  return res.contents?.[0]?.text ?? ''
+}
 
 describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维守卫（T0 + N4/N6/N13/N18-N22/N25-N26）', () => {
   test('N6/N25：idempotencyKey 同载荷跨重启幂等去重；同 key 撞不同课题抛 IDEMPOTENCY_CONFLICT', async () => {
@@ -127,9 +197,10 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
     await svc.dispose()
   })
 
-  test('N19：waitForStatusChange 状态跃迁 <200ms 即时唤醒 + AbortSignal 取消立即返回', async () => {
+  test('N19/BUG-995：waitForStatusChange 状态跃迁 <200ms 即时唤醒 + AbortSignal 取消立即返回', async () => {
     const root = makeTempDir()
-    const runner = new FakeResearchRunner({ stepDelayMs: 60, readinessSequence: ['PASS'] })
+    // BUG-995：用远长于阈值的步进，证明「阶段跃迁」醒来而不是任务结束时顺带醒来。
+    const runner = new FakeResearchRunner({ stepDelayMs: 400, readinessSequence: ['PASS'] })
     const svc = new ResearchService({ jobsRoot: root, runner })
 
     const { job } = svc.inquire({ topic: '长轮询唤醒验证' })
@@ -138,6 +209,8 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
     const dt = Date.now() - t0
     assert.ok(dt < 2_000, `应在状态跃迁时即时唤醒而非傻等 20s，实耗 ${dt}ms`)
     assert.ok(woken.progress.stage !== undefined)
+    assert.equal(woken.status, 'running', 'N19/BUG-995：必须在阶段跃迁（非终态）醒来，不能等 delivered 顺带返回')
+    assert.notEqual(woken.progress.stage, 'delivered', 'N19/BUG-995：返回的 stage 不能是终态 delivered')
 
     // AbortSignal 取消必须立刻返回
     const slowRunner = new FakeResearchRunner({ stepDelayMs: 5_000, readinessSequence: ['PASS'] })
@@ -413,5 +486,1277 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
       }),
       { numRuns: 30 },
     )
+  })
+
+  test('BUG-945：dispose() 立即唤醒 waitForStatusChange 等待者（view=aborted，listener 清空）', async () => {
+    const root = makeTempDir()
+    const runner = new FakeResearchRunner({ stepDelayMs: 10_000, readinessSequence: ['PASS'] })
+    const svc = new ResearchService({ jobsRoot: root, runner })
+    try {
+      const { job } = svc.inquire({ topic: 'dispose 唤醒长轮询' })
+      await new Promise(r => setTimeout(r, 20))
+      const waiting = svc.waitForStatusChange(job.jobId, 2)
+      await new Promise(r => setTimeout(r, 50))
+
+      const disposeAt = Date.now()
+      const disposing = svc.dispose()
+      const view = await waiting
+      const elapsedMs = Date.now() - disposeAt
+      await disposing
+
+      assert.equal(view.status, 'aborted')
+      assert.ok(elapsedMs < 1_000, `dispose 后等待者应立即返回，实耗 ${elapsedMs}ms`)
+      assert.equal(svc.getStatus(job.jobId).status, 'aborted')
+      const listeners = (svc as unknown as { changeListeners: Map<string, Set<unknown>> }).changeListeners
+      assert.equal(listeners.size, 0, 'dispose 后 changeListeners 必须清空')
+    } finally {
+      await svc.dispose()
+    }
+  })
+
+  test('BUG-946：dispose() 先把排队 job 落终态 aborted/SERVICE_DISPOSED 再清队列', async () => {
+    const root = makeTempDir()
+    const runner = new FakeResearchRunner({ stepDelayMs: 5_000, readinessSequence: ['PASS'] })
+    const svc = new ResearchService({ jobsRoot: root, runner, maxConcurrentJobs: 1 })
+    try {
+      const running = svc.inquire({ topic: 'running job' }).job
+      const queued = svc.inquire({ topic: 'queued job' }).job
+      assert.equal(svc.getStatus(running.jobId).status, 'running')
+      assert.equal(svc.getStatus(queued.jobId).status, 'queued')
+
+      await svc.dispose()
+
+      const after = svc.getStatus(queued.jobId)
+      assert.equal(after.status, 'aborted')
+      assert.equal(after.error?.code, 'SERVICE_DISPOSED')
+      const onDisk = JSON.parse(readFileSync(join(root, queued.jobId, 'job.json'), 'utf8')) as {
+        status: string
+        error?: { code?: string }
+      }
+      assert.equal(onDisk.status, 'aborted')
+      assert.equal(onDisk.error?.code, 'SERVICE_DISPOSED')
+      const view = svc.getStatusView(queued.jobId)
+      assert.equal(view.status, 'aborted')
+      assert.equal(view.nextAction.includes('queued'), false, '终态后 nextAction 不得再声称 queued')
+    } finally {
+      await svc.dispose()
+    }
+  })
+
+  test('BUG-947：answer() 恢复路径同样受 maxQueuedJobs 反压（饱和抛 QUEUE_SATURATED 且保持挂起）', async () => {
+    const root = makeTempDir()
+    const runner = new FakeResearchRunner((_job, resume) => ({
+      askClarification: true,
+      readinessSequence: ['PASS'],
+      stepDelayMs: resume ? 30_000 : 0,
+    }))
+    const svc = new ResearchService({ jobsRoot: root, runner, maxConcurrentJobs: 1, maxQueuedJobs: 1 })
+    try {
+      const suspendedJobs: Array<{ jobId: string; questionId: string }> = []
+      for (let i = 0; i < 4; i += 1) {
+        const { job } = svc.inquire({ topic: `挂起任务 ${i}` })
+        const quiescent = await svc.waitForQuiescent(job.jobId)
+        assert.equal(quiescent.status, 'suspended_waiting_caller')
+        assert.ok(quiescent.pendingQuestion !== undefined)
+        suspendedJobs.push({ jobId: job.jobId, questionId: quiescent.pendingQuestion.questionId })
+      }
+
+      const reply = (index: number) => svc.answer({
+        jobId: suspendedJobs[index]!.jobId,
+        action: 'reply_question',
+        questionId: suspendedJobs[index]!.questionId,
+        selected: ['国内市场'],
+      })
+
+      await reply(0)
+      assert.equal(svc.getStatus(suspendedJobs[0]!.jobId).status, 'running')
+      await reply(1)
+      assert.equal(svc.getStatus(suspendedJobs[1]!.jobId).status, 'queued')
+
+      await assert.rejects(
+        () => reply(2),
+        (err: unknown) => err instanceof ResearchServiceError && err.code === 'QUEUE_SATURATED',
+      )
+      assert.equal(svc.getStatus(suspendedJobs[2]!.jobId).status, 'suspended_waiting_caller', '饱和时挂起 job 必须原样保留')
+      assert.ok(svc.getStatus(suspendedJobs[2]!.jobId).pendingQuestion !== undefined)
+
+      // drain：中止 running 后 queued 会被泵起，队列空出 → 挂起 job 可以再次 answer 入队
+      await svc.answer({ jobId: suspendedJobs[0]!.jobId, action: 'abort', reason: 'free the slot' })
+      assert.equal(svc.getStatus(suspendedJobs[1]!.jobId).status, 'running')
+      await reply(2)
+      assert.equal(svc.getStatus(suspendedJobs[2]!.jobId).status, 'queued')
+    } finally {
+      await svc.dispose()
+    }
+  })
+
+  test('BUG-950：answer() 恢复 HITL2 挂起后清掉 stale liveStage，progress.stage 不再 hitl2_pending', async () => {
+    const root = makeTempDir()
+    let releaseResume!: () => void
+    const resumeGate = new Promise<void>((res) => { releaseResume = res })
+    const runner: ResearchRunner = {
+      async execute(ctx): Promise<RunnerOutcome> {
+        if (!ctx.resume) {
+          ctx.onProgress?.({ slug: 'drt_stale', stage: 'hitl2_pending' })
+          return {
+            kind: 'suspended',
+            autoReruns: 0,
+            hitlLogDelta: [],
+            pendingQuestion: {
+              questionId: 'q-hitl2-stale',
+              cardKind: 'hitl2_delivery',
+              askedAt: new Date().toISOString(),
+              mustAskUser: false,
+              questions: [{ id: 'hitl2_delivery', question: '确认交付', options: [{ label: '定稿（按现稿交付）' }] }],
+              recommendedAnswers: [{ id: 'hitl2_delivery', selected: ['定稿（按现稿交付）'] }],
+            },
+          }
+        }
+        await resumeGate
+        return {
+          kind: 'completed',
+          finalText: 'done',
+          autoReruns: 0,
+          hitlLogDelta: [],
+          report: {
+            status: 'delivered',
+            bundleSlug: 'drt_stale',
+            bundleDir: null,
+            finalPath: null,
+            readablePath: null,
+            readinessPath: null,
+            readiness: 'UNKNOWN',
+            summary: 'done',
+            verified: false,
+          },
+        }
+      },
+      async disposeAll() {},
+    }
+    const svc = new ResearchService({ jobsRoot: root, runner })
+    try {
+      const { job } = svc.inquire({ topic: 'stale hitl2 stage after resume' })
+      const suspended = await svc.waitForQuiescent(job.jobId)
+      assert.equal(suspended.status, 'suspended_waiting_caller')
+      assert.equal(svc.getStatusView(job.jobId).progress.stage, 'hitl2_pending', '挂起期间仍应显示 hitl2_pending')
+
+      await svc.answer({
+        jobId: job.jobId,
+        action: 'reply_question',
+        questionId: suspended.pendingQuestion!.questionId,
+        selected: ['定稿（按现稿交付）'],
+      })
+      const view = svc.getStatusView(job.jobId)
+      assert.equal(view.status, 'running')
+      assert.notEqual(view.progress.stage, 'hitl2_pending', 'answer 恢复后不得残留 hitl2_pending 投影')
+    } finally {
+      releaseResume()
+      await svc.dispose()
+    }
+  })
+
+  test('BUG-953：晚到 abort 不得覆盖已落盘的 delivered 终态', async () => {
+    const root = makeTempDir()
+    const runner: ResearchRunner = {
+      async execute(ctx): Promise<RunnerOutcome> {
+        await new Promise<void>((resolve) => {
+          if (ctx.signal.aborted) { resolve(); return }
+          ctx.signal.addEventListener('abort', () => resolve(), { once: true })
+        })
+        return {
+          kind: 'completed',
+          finalText: 'finished right as abort arrived',
+          report: {
+            status: 'delivered',
+            bundleSlug: null,
+            bundleDir: null,
+            finalPath: null,
+            readablePath: null,
+            readinessPath: null,
+            readiness: 'UNKNOWN',
+            summary: 'done',
+            verified: false,
+          },
+        }
+      },
+      async disposeAll() {},
+    }
+    const svc = new ResearchService({ jobsRoot: root, runner })
+    try {
+      const { job } = svc.inquire({ topic: 'abort vs completion race' })
+      await new Promise(r => setTimeout(r, 10))
+      const waiting = svc.waitForStatusChange(job.jobId, 2)
+      const aborted = await svc.answer({ jobId: job.jobId, action: 'abort', reason: 'late abort' })
+      const waiterView = await waiting
+      const final = svc.getStatus(job.jobId)
+
+      assert.equal(aborted.status, 'delivered', 'abort 必须对已落终态短路并返回 delivered')
+      assert.equal(final.status, 'delivered')
+      assert.ok(final.report !== undefined)
+      assert.equal(waiterView.status, 'delivered')
+    } finally {
+      await svc.dispose()
+    }
+  })
+
+  test('BUG-954：waitForStatusChange 对盘面派生 stage 变化（review→reader_prep）即时唤醒', async () => {
+    const root = makeTempDir()
+    let reviewReady!: () => void
+    const reviewGate = new Promise<void>((res) => { reviewReady = res })
+    let releaseWrite!: () => void
+    const writeGate = new Promise<void>((res) => { releaseWrite = res })
+    let filesWritten!: () => void
+    const writtenGate = new Promise<void>((res) => { filesWritten = res })
+    let releaseFinish!: () => void
+    const finishGate = new Promise<void>((res) => { releaseFinish = res })
+
+    const runner: ResearchRunner = {
+      async execute(ctx): Promise<RunnerOutcome> {
+        const bundleDir = join(ctx.job.workspaceDir, 'drt_diskstage')
+        mkdirSync(join(bundleDir, 'final'), { recursive: true })
+        mkdirSync(join(bundleDir, 'review'), { recursive: true })
+        writeFileSync(join(bundleDir, 'question.md'), '# topic\n')
+        writeFileSync(join(bundleDir, 'review.md'), '# Critic Review\n\nreadiness: PASS\n')
+        ctx.onProgress?.({ slug: 'drt_diskstage', stage: 'review' })
+        reviewReady()
+        await writeGate
+        writeFileSync(join(bundleDir, 'review', 'readiness.json'), JSON.stringify({
+          version: 2,
+          readiness: 'PASS',
+          conditional: false,
+          round: 1,
+          at: new Date().toISOString(),
+          counts: { critical: 0, major: 0, minor: 0, unverified: 0, rechecked_urls: 1 },
+        }))
+        writeFileSync(join(bundleDir, 'final', 'readable-v1.md'), '# Report\n\n## 结论\n\nreader body\n')
+        filesWritten()
+        await finishGate
+        return { kind: 'failed', code: 'TEST_END', message: 'end' }
+      },
+      async disposeAll() {},
+    }
+
+    const svc = new ResearchService({ jobsRoot: root, runner })
+    try {
+      const { job } = svc.inquire({ topic: 'disk-derived stage should wake waiter' })
+      await reviewGate
+      assert.equal(svc.getStatusView(job.jobId).progress.stage, 'review')
+
+      const waiting = svc.waitForStatusChange(job.jobId, 5)
+      releaseWrite()
+      await writtenGate
+      assert.equal(svc.getStatusView(job.jobId).progress.stage, 'reader_prep')
+
+      const timeout = new Promise<null>((res) => { setTimeout(() => res(null), 1_000) })
+      const raced = await Promise.race([waiting.then(view => ({ view })), timeout])
+      if (raced === null) {
+        releaseFinish()
+        await waiting
+      }
+      assert.ok(raced !== null, '盘面 stage 变化后等待者必须在 1000ms 内醒来')
+      assert.equal(raced.view.progress.stage, 'reader_prep')
+    } finally {
+      releaseFinish()
+      await svc.dispose()
+    }
+  })
+
+  test('BUG-948：answer(answers[]) 按 pendingQuestion.questions 校验未知 id/重复/覆盖/选项；多题简写拒收；prompt 仅全覆盖才称全部问题', async () => {
+    const root = makeTempDir()
+    const promptsByTopic = new Map<string, string[]>()
+    const multiPending: PendingQuestion = {
+      questionId: 'q-bug948-multi',
+      cardKind: 'hitl1_intake',
+      askedAt: new Date().toISOString(),
+      mustAskUser: false,
+      questions: [
+        {
+          id: 'research_type',
+          question: '请选择研究类型',
+          options: [{ label: 'comparison（方案比较）' }, { label: 'quick_factual（事实核查）' }],
+        },
+        {
+          id: 'depth',
+          question: '请选择研究深度',
+          options: [{ label: '标准调研（推荐）' }, { label: '深度调研' }],
+        },
+      ],
+      recommendedAnswers: [
+        { id: 'research_type', selected: ['comparison（方案比较）'] },
+        { id: 'depth', selected: ['标准调研（推荐）'] },
+      ],
+    }
+    const singlePending: PendingQuestion = {
+      questionId: 'q-bug948-single',
+      cardKind: 'clarification',
+      askedAt: new Date().toISOString(),
+      mustAskUser: true,
+      questions: [{
+        id: 'scope_region',
+        question: '优先关注哪个市场？',
+        options: [{ label: '国内市场' }, { label: '海外市场' }],
+      }],
+      recommendedAnswers: [],
+    }
+    const runner: ResearchRunner = {
+      async execute(ctx): Promise<RunnerOutcome> {
+        const prompts = promptsByTopic.get(ctx.job.topic) ?? []
+        prompts.push(ctx.promptText)
+        promptsByTopic.set(ctx.job.topic, prompts)
+        if (!ctx.resume) {
+          return {
+            kind: 'suspended',
+            autoReruns: 0,
+            hitlLogDelta: [],
+            pendingQuestion: ctx.job.topic.includes('single') ? singlePending : multiPending,
+          }
+        }
+        return {
+          kind: 'completed',
+          finalText: 'done',
+          autoReruns: 0,
+          hitlLogDelta: [],
+          report: {
+            status: 'delivered',
+            bundleSlug: null,
+            bundleDir: null,
+            finalPath: null,
+            readablePath: null,
+            readinessPath: null,
+            readiness: 'UNKNOWN',
+            summary: 'done',
+            verified: false,
+          },
+        }
+      },
+      async disposeAll() {},
+    }
+    const svc = new ResearchService({ jobsRoot: root, runner })
+    try {
+      const { job } = svc.inquire({ topic: 'bug948 multi' })
+      const suspended = await svc.waitForQuiescent(job.jobId)
+      assert.equal(suspended.status, 'suspended_waiting_caller')
+      const pending = suspended.pendingQuestion!
+      assert.deepEqual(pending.questions.map(q => q.id), ['research_type', 'depth'])
+      const qid = pending.questionId
+
+      const rejectWith = (answers: readonly { id: string; selected?: readonly string[]; custom?: string }[], code: string) =>
+        assert.rejects(
+          () => svc.answer({ jobId: job.jobId, action: 'reply_question', questionId: qid, answers }),
+          (err: unknown) => err instanceof ResearchServiceError && err.code === code,
+        )
+
+      await rejectWith(
+        [{ id: 'totally_not_a_question_id', selected: ['comparison（方案比较）'] }],
+        'UNKNOWN_QUESTION_ID',
+      )
+      await rejectWith(
+        [
+          { id: 'research_type', selected: ['comparison（方案比较）'] },
+          { id: 'research_type', selected: ['comparison（方案比较）'] },
+          { id: 'depth', selected: ['标准调研（推荐）'] },
+        ],
+        'DUPLICATE_QUESTION_ID',
+      )
+      await rejectWith(
+        [{ id: 'research_type', selected: ['comparison（方案比较）'] }],
+        'INCOMPLETE_ANSWERS',
+      )
+      await rejectWith(
+        [
+          { id: 'research_type', selected: ['not an option label'] },
+          { id: 'depth', selected: ['标准调研（推荐）'] },
+        ],
+        'INVALID_OPTION',
+      )
+      await assert.rejects(
+        () => svc.answer({
+          jobId: job.jobId,
+          action: 'reply_question',
+          questionId: qid,
+          selected: ['comparison（方案比较）'],
+        }),
+        (err: unknown) => err instanceof ResearchServiceError && err.code === 'SHORTHAND_REQUIRES_SINGLE_QUESTION',
+      )
+      await assert.rejects(
+        () => svc.answer({
+          jobId: job.jobId,
+          action: 'reply_question',
+          questionId: qid,
+          custom: '多题不能只给一段 custom',
+        }),
+        (err: unknown) => err instanceof ResearchServiceError && err.code === 'SHORTHAND_REQUIRES_SINGLE_QUESTION',
+      )
+
+      assert.equal(svc.getStatus(job.jobId).status, 'suspended_waiting_caller', '被拒回答不得改变挂起态')
+      assert.equal(promptsByTopic.get('bug948 multi')?.length, 1, '被拒回答不得触发 resume execution')
+
+      await svc.answer({
+        jobId: job.jobId,
+        action: 'reply_question',
+        questionId: qid,
+        answers: [
+          { id: 'research_type', selected: ['comparison（方案比较）'] },
+          { id: 'depth', selected: ['标准调研（推荐）'] },
+        ],
+      })
+      const delivered = await svc.waitForQuiescent(job.jobId)
+      assert.equal(delivered.status, 'delivered', '合法全覆盖 answers[] 应恢复并交付')
+      const fullPrompt = promptsByTopic.get('bug948 multi')?.[1] ?? ''
+      assert.ok(fullPrompt.includes('已按题号回答全部问题'), '全覆盖 answers[] 的 prompt 应声明全部问题')
+      assert.ok(fullPrompt.includes('research_type') && fullPrompt.includes('depth'))
+
+      const partialPrompt = formatCallerAnswerPrompt(pending, {
+        jobId: job.jobId,
+        action: 'reply_question',
+        questionId: qid,
+        answers: [{ id: 'research_type', selected: ['comparison（方案比较）'] }],
+      })
+      assert.equal(partialPrompt.includes('全部问题'), false, '部分覆盖不得声称「已按题号回答全部问题」')
+
+      const { job: singleJob } = svc.inquire({ topic: 'bug948 single' })
+      const singleSuspended = await svc.waitForQuiescent(singleJob.jobId)
+      assert.equal(singleSuspended.status, 'suspended_waiting_caller')
+      const singleQuestionId = singleSuspended.pendingQuestion!.questionId
+      await assert.rejects(
+        () => svc.answer({
+          jobId: singleJob.jobId,
+          action: 'reply_question',
+          questionId: singleQuestionId,
+          selected: ['不存在的选项'],
+        }),
+        (err: unknown) => err instanceof ResearchServiceError && err.code === 'INVALID_OPTION',
+      )
+      await svc.answer({
+        jobId: singleJob.jobId,
+        action: 'reply_question',
+        questionId: singleQuestionId,
+        selected: ['国内市场'],
+      })
+      const singleDelivered = await svc.waitForQuiescent(singleJob.jobId)
+      assert.equal(singleDelivered.status, 'delivered', '单题 selected 简写仍应可用')
+
+      const { job: customJob } = svc.inquire({ topic: 'bug948 single-custom' })
+      const customSuspended = await svc.waitForQuiescent(customJob.jobId)
+      assert.equal(customSuspended.status, 'suspended_waiting_caller')
+      await svc.answer({
+        jobId: customJob.jobId,
+        action: 'reply_question',
+        questionId: customSuspended.pendingQuestion!.questionId,
+        custom: '只看国内市场',
+      })
+      const customDelivered = await svc.waitForQuiescent(customJob.jobId)
+      assert.equal(customDelivered.status, 'delivered', '单题 custom 简写仍应可用')
+    } finally {
+      await svc.dispose()
+    }
+  })
+
+  test('BUG-966：normalizeQuestionItems 对重复 question id 去重（first-wins），唯一 id 顺序不变', () => {
+    const normalized = normalizeQuestionItems([
+      { id: 'research_type', question: 'first', options: [{ label: 'A' }] },
+      { id: 'research_type', question: 'duplicate', options: [{ label: 'B' }] },
+      { id: 'depth', question: 'depth' },
+    ])
+    assert.deepEqual(normalized.map(item => item.id), ['research_type', 'depth'])
+    assert.equal(normalized[0]?.question, 'first')
+    assert.equal(normalized[0]?.options?.[0]?.label, 'A')
+    assert.equal(new Set(normalized.map(item => item.id)).size, normalized.length)
+
+    const unique = normalizeQuestionItems([
+      { id: 'research_type', question: 'q1' },
+      { id: 'depth', question: 'q2' },
+    ])
+    assert.deepEqual(unique.map(item => item.id), ['research_type', 'depth'])
+
+    const generated = normalizeQuestionItems([
+      { id: 'q_2', question: 'explicit q_2' },
+      { question: 'anonymous fallback' },
+    ])
+    assert.deepEqual(generated.map(item => item.id), ['q_2', 'q_3'])
+  })
+
+  test('BUG-964（service 守卫）：recommendedAnswers 全是 selected:[] 时 use_recommended 必拒 NO_RECOMMENDED_ANSWER', async () => {
+    const root = makeTempDir()
+    const runner: ResearchRunner = {
+      async execute(ctx): Promise<RunnerOutcome> {
+        if (!ctx.resume) {
+          return {
+            kind: 'suspended',
+            autoReruns: 0,
+            hitlLogDelta: [],
+            pendingQuestion: {
+              questionId: 'q-empty-recommendation',
+              cardKind: 'hitl1_intake',
+              askedAt: new Date().toISOString(),
+              mustAskUser: false,
+              questions: [
+                { id: 'research_type', question: '研究类型' },
+                { id: 'depth', question: '深度' },
+              ],
+              recommendedAnswers: [
+                { id: 'research_type', selected: [] },
+                { id: 'depth', selected: [] },
+              ],
+            },
+          }
+        }
+        return { kind: 'failed', code: 'TEST_END', message: 'unused' }
+      },
+      async disposeAll() {},
+    }
+    const svc = new ResearchService({ jobsRoot: root, runner })
+    try {
+      const { job } = svc.inquire({ topic: 'empty recommendations' })
+      const suspended = await svc.waitForQuiescent(job.jobId)
+      assert.equal(suspended.status, 'suspended_waiting_caller')
+      await assert.rejects(
+        () => svc.answer({ jobId: job.jobId, action: 'use_recommended', questionId: suspended.pendingQuestion!.questionId }),
+        (error: unknown) => error instanceof ResearchServiceError && error.code === 'NO_RECOMMENDED_ANSWER',
+      )
+      assert.equal(svc.getStatus(job.jobId).status, 'suspended_waiting_caller', '被拒后仍保持挂起，不能已转 queued')
+    } finally {
+      await svc.dispose()
+    }
+  })
+
+  test('BUG-951：幂等指纹只绑定调用方字段——服务默认 hitlMode 变更后同 payload 仍去重，显式差异仍冲突', async () => {
+    const root = makeTempDir()
+    const payload = { topic: 'BUG-951 default hitlMode change', idempotencyKey: 'idem-bug-951' }
+    const svc1 = new ResearchService({
+      jobsRoot: root,
+      runner: new FakeResearchRunner({ readinessSequence: ['PASS'] }),
+      defaultHitlMode: 'auto_all',
+    })
+    const first = svc1.inquire(payload)
+    const jobId = first.job.jobId
+    assert.equal(first.deduplicated, false)
+    assert.equal(first.job.hitlMode, 'auto_all')
+    await svc1.waitForQuiescent(jobId)
+    await svc1.dispose()
+
+    const svc2 = new ResearchService({
+      jobsRoot: root,
+      runner: new FakeResearchRunner({ readinessSequence: ['PASS'] }),
+      defaultHitlMode: 'interactive_bridge',
+    })
+    try {
+      const retry = svc2.inquire(payload)
+      assert.equal(retry.deduplicated, true, '缺省 hitlMode 的同 payload 在服务默认值变更后必须仍去重')
+      assert.equal(retry.job.jobId, jobId)
+      assert.equal(retry.job.hitlMode, 'auto_all', '既有 job 的 resolved hitlMode 不因新默认值漂移')
+
+      const variants: readonly [string, Parameters<ResearchService['inquire']>[0]][] = [
+        ['hitlMode', { ...payload, hitlMode: 'interactive_bridge' }],
+        ['preferences', { ...payload, preferences: { depth: 'deep' } }],
+        ['topic', { ...payload, topic: 'BUG-951 other topic' }],
+        ['context', { ...payload, context: 'BUG-951 other context' }],
+      ]
+      for (const [label, variant] of variants) {
+        assert.throws(
+          () => svc2.inquire(variant),
+          (err: unknown) => err instanceof ResearchServiceError && err.code === 'IDEMPOTENCY_CONFLICT',
+          `同 key 不同 ${label} 必须抛 IDEMPOTENCY_CONFLICT`,
+        )
+      }
+    } finally {
+      await svc2.dispose()
+    }
+
+    // 兼容旧版把 resolved hitlMode 算进指纹的 job.json：旧指纹在默认值变更后仍可重试。
+    const jobFile = join(root, jobId, 'job.json')
+    const stored = JSON.parse(readFileSync(jobFile, 'utf8')) as Record<string, unknown>
+    stored.requestFingerprint = createHash('sha256')
+      .update(JSON.stringify({ context: '', hitlMode: 'auto_all', preferences: {}, topic: payload.topic }))
+      .digest('hex')
+    writeFileSync(jobFile, JSON.stringify(stored, null, 2))
+
+    const svc3 = new ResearchService({
+      jobsRoot: root,
+      runner: new FakeResearchRunner({ readinessSequence: ['PASS'] }),
+      defaultHitlMode: 'auto_hitl1_only',
+    })
+    try {
+      const legacyRetry = svc3.inquire(payload)
+      assert.equal(legacyRetry.deduplicated, true, '旧版指纹（含 resolved hitlMode）在默认值变更后仍必须能去重')
+      assert.equal(legacyRetry.job.jobId, jobId)
+      assert.throws(
+        () => svc3.inquire({ ...payload, hitlMode: 'interactive_bridge' }),
+        (err: unknown) => err instanceof ResearchServiceError && err.code === 'IDEMPOTENCY_CONFLICT',
+        '旧指纹兼容不得放行显式不同的 hitlMode',
+      )
+    } finally {
+      await svc3.dispose()
+    }
+  })
+
+  test('BUG-952：verified 三投影共用一个判据——delivered PASS + verified:false 时 status/report/list 全 false，正常 PASS 全 true', async () => {
+    const root = makeTempDir()
+    const runner: ResearchRunner = {
+      async execute(ctx): Promise<RunnerOutcome> {
+        const bundleDir = join(ctx.job.workspaceDir, 'drt_verified_projection')
+        mkdirSync(join(bundleDir, 'final'), { recursive: true })
+        mkdirSync(join(bundleDir, 'review'), { recursive: true })
+        writeFileSync(join(bundleDir, 'final', 'v1.md'), '# Report\n\n## 结论\n\nverified body\n')
+        writeFileSync(join(bundleDir, 'review.md'), '# Critic Review\n\nreadiness: PASS\n')
+        writeFileSync(join(bundleDir, 'review', 'readiness.json'), JSON.stringify({
+          version: 2,
+          readiness: 'PASS',
+          conditional: false,
+          round: 1,
+          at: new Date().toISOString(),
+          counts: { critical: 0, major: 0, minor: 0, unverified: 0, rechecked_urls: 1 },
+        }))
+        return {
+          kind: 'completed',
+          finalText: 'done',
+          autoReruns: 0,
+          hitlLogDelta: [],
+          report: {
+            status: 'delivered',
+            bundleSlug: 'drt_verified_projection',
+            bundleDir,
+            finalPath: join(bundleDir, 'final', 'v1.md'),
+            readablePath: null,
+            readinessPath: join(bundleDir, 'review', 'readiness.json'),
+            readiness: 'PASS',
+            verified: false,
+            summary: 'verified body',
+          },
+        }
+      },
+      async disposeAll() {},
+    }
+    const svc = new ResearchService({ jobsRoot: root, runner })
+    try {
+      const { job } = svc.inquire({ topic: 'BUG-952 verified projection' })
+      const done = await svc.waitForQuiescent(job.jobId)
+      assert.equal(done.status, 'delivered')
+      const statusView = svc.getStatusView(job.jobId)
+      const reportView = svc.getReportView(job.jobId, { view: 'brief' })
+      const listed = svc.listJobs({ limit: 10 }).jobs.find(item => item.jobId === job.jobId)
+      assert.ok(listed !== undefined, 'listJobs 必须包含刚交付的 job')
+      assert.equal(statusView.readiness, 'PASS')
+      assert.equal(statusView.verified, false)
+      assert.equal(reportView.verified, false)
+      assert.equal(listed.verified, false, 'listJobs 不得用 readiness===PASS 绕过 report.verified')
+    } finally {
+      await svc.dispose()
+    }
+
+    const passSvc = new ResearchService({
+      jobsRoot: makeTempDir(),
+      runner: new FakeResearchRunner({ readinessSequence: ['PASS'] }),
+    })
+    try {
+      const { job } = passSvc.inquire({ topic: 'BUG-952 verified pass positive control' })
+      const done = await passSvc.waitForQuiescent(job.jobId)
+      assert.equal(done.status, 'delivered')
+      const listed = passSvc.listJobs({ limit: 10 }).jobs.find(item => item.jobId === job.jobId)
+      assert.ok(listed !== undefined)
+      assert.equal(passSvc.getStatusView(job.jobId).verified, true)
+      assert.equal(passSvc.getReportView(job.jobId, { view: 'brief' }).verified, true)
+      assert.equal(listed.verified, true)
+    } finally {
+      await passSvc.dispose()
+    }
+  })
+
+  test('BUG-955：onHitlEvent 与 outcome.hitlLogDelta 并集去重——live 存在时也不得整包丢弃 delta', async () => {
+    const root = makeTempDir()
+    type HitlEntry = JobRecord['hitlLog'][number]
+    const entry = (detail: string): HitlEntry => ({
+      at: new Date().toISOString(),
+      cardKind: 'hitl1_intake',
+      resolution: 'auto_replied',
+      detail,
+    })
+    const report = {
+      status: 'delivered' as const,
+      bundleSlug: null,
+      bundleDir: null,
+      finalPath: null,
+      readablePath: null,
+      readinessPath: null,
+      readiness: 'UNKNOWN' as const,
+      summary: 'done',
+      verified: false,
+    }
+    const runner: ResearchRunner = {
+      async execute(ctx): Promise<RunnerOutcome> {
+        const topic = ctx.job.topic
+        if (topic === 'bug955 both') {
+          const live = entry('live-one')
+          ctx.onHitlEvent?.(live)
+          return { kind: 'completed', finalText: 'done', autoReruns: 0, hitlLogDelta: [live, entry('delta-two')], report }
+        }
+        if (topic === 'bug955 cloned') {
+          const live = entry('clone-live')
+          ctx.onHitlEvent?.(live)
+          return { kind: 'completed', finalText: 'done', autoReruns: 0, hitlLogDelta: [{ ...live }, entry('clone-delta')], report }
+        }
+        if (topic === 'bug955 live-only') {
+          ctx.onHitlEvent?.(entry('live-only'))
+          return { kind: 'completed', finalText: 'done', autoReruns: 0, hitlLogDelta: [], report }
+        }
+        if (topic === 'bug955 delta-only') {
+          return { kind: 'completed', finalText: 'done', autoReruns: 0, hitlLogDelta: [entry('delta-only')], report }
+        }
+        return { kind: 'completed', finalText: 'done', autoReruns: 0, hitlLogDelta: [], report }
+      },
+      async disposeAll() {},
+    }
+    const svc = new ResearchService({ jobsRoot: root, runner })
+    const detailsByTopic = new Map<string, string[]>()
+    try {
+      for (const topic of ['bug955 both', 'bug955 cloned', 'bug955 live-only', 'bug955 delta-only', 'bug955 empty']) {
+        const { job } = svc.inquire({ topic })
+        const done = await svc.waitForQuiescent(job.jobId)
+        assert.equal(done.status, 'delivered')
+        detailsByTopic.set(topic, done.hitlLog.map(item => item.detail ?? ''))
+        assert.equal(
+          svc.getStatusView(job.jobId).progress.hitlStepsCompleted,
+          done.hitlLog.length,
+          `${topic}: hitlStepsCompleted 必须与 hitlLog.length 一致`,
+        )
+      }
+      assert.deepEqual(detailsByTopic.get('bug955 both'), ['live-one', 'delta-two'])
+      assert.deepEqual(detailsByTopic.get('bug955 cloned'), ['clone-live', 'clone-delta'])
+      assert.deepEqual(detailsByTopic.get('bug955 live-only'), ['live-only'])
+      assert.deepEqual(detailsByTopic.get('bug955 delta-only'), ['delta-only'])
+      assert.deepEqual(detailsByTopic.get('bug955 empty'), [])
+    } finally {
+      await svc.dispose()
+    }
+  })
+
+  test('BUG-949：分页 nextAction 保留 section/evidenceId，照它续读仍留在该节/同一证据卡', async () => {
+    const root = makeTempDir()
+    const body = [
+      '# Report',
+      '',
+      '## Intro',
+      '',
+      'I'.repeat(400),
+      '',
+      '## LongSection',
+      '',
+      ...Array.from({ length: 40 }, (_, i) => `LONGSECTION_LINE_${i} ` + 'x'.repeat(20)),
+      '',
+      '## Tail',
+      '',
+      'TAIL_MARKER',
+    ].join('\n')
+    const runner = new FakeResearchRunner({ readinessSequence: ['PASS'], customReportBody: body })
+    const svc = new ResearchService({ jobsRoot: root, runner })
+    try {
+      const { job } = svc.inquire({ topic: 'BUG-949 nextAction continuation args' })
+      const done = await svc.waitForQuiescent(job.jobId)
+      assert.equal(done.status, 'delivered')
+
+      const fullSection = svc.getReportView(job.jobId, { view: 'full', section: 'LongSection', maxChars: 60_000 })
+      const p1 = svc.getReportView(job.jobId, { view: 'full', section: 'LongSection', maxChars: 256 })
+      assert.equal(p1.hasMore, true)
+      assert.ok(p1.nextAction.includes('section="LongSection"'), `nextAction 必须保留 section：${p1.nextAction}`)
+      assert.ok(p1.content.includes('section="LongSection"'), '正文尾注也必须保留 section')
+      assert.ok(p1.nextOffset !== null)
+      const p2 = svc.getReportView(job.jobId, {
+        view: 'full',
+        section: 'LongSection',
+        offset: p1.nextOffset,
+        maxChars: 256,
+      })
+      assert.equal(
+        p2.content.slice(0, 20),
+        fullSection.content.slice(p1.nextOffset, p1.nextOffset + 20),
+        '照 nextAction 带 section 续读必须仍在该节',
+      )
+
+      const bundleDir = done.report!.bundleDir!
+      const evidenceText = '# Big Evidence\n\n' + 'EVIDENCE_BODY_'.repeat(200) + '\n'
+      writeFileSync(join(bundleDir, 'evidence', 'e1.md'), evidenceText)
+      const e1 = svc.getReportView(job.jobId, {
+        view: 'artifact',
+        artifact: 'evidence',
+        evidenceId: 'e1',
+        maxChars: 256,
+      })
+      assert.equal(e1.hasMore, true)
+      assert.ok(e1.nextAction.includes('evidenceId="e1"'), `nextAction 必须保留 evidenceId：${e1.nextAction}`)
+      assert.ok(e1.content.includes('evidenceId="e1"'), '正文尾注也必须保留 evidenceId')
+      assert.ok(e1.nextOffset !== null)
+      const e2 = svc.getReportView(job.jobId, {
+        view: 'artifact',
+        artifact: 'evidence',
+        evidenceId: 'e1',
+        offset: e1.nextOffset,
+        maxChars: 256,
+      })
+      assert.equal(
+        e2.content.slice(0, 20),
+        evidenceText.slice(e1.nextOffset, e1.nextOffset + 20),
+        '照 nextAction 带 evidenceId 续读必须成功且在同一张证据卡',
+      )
+    } finally {
+      await svc.dispose()
+    }
+  })
+
+  test('BUG-956：0 字节 readable-vN 不再遮蔽审计终稿；非空 reader 仍首选；全空报 ARTIFACT_NOT_FOUND', async () => {
+    const root = makeTempDir()
+    const runner = new FakeResearchRunner({ readinessSequence: ['PASS'] })
+    const svc = new ResearchService({ jobsRoot: root, runner })
+    try {
+      const { job } = svc.inquire({ topic: 'BUG-956 empty reader fallback' })
+      const done = await svc.waitForQuiescent(job.jobId)
+      assert.equal(done.status, 'delivered')
+      const bundleDir = done.report!.bundleDir!
+      const auditFile = join(bundleDir, 'final', 'v1.md')
+      const readerFile = join(bundleDir, 'final', 'readable-v1.md')
+      writeFileSync(auditFile, '# Audit\n\n## 结论\n\nAUDIT_ONLY_MARKER\n')
+      writeFileSync(readerFile, '')
+
+      const fallback = svc.getReportView(job.jobId, { view: 'full' })
+      assert.ok(fallback.totalChars > 0, '空 reader 不得把默认 report 变成 0 字')
+      assert.ok(fallback.content.includes('AUDIT_ONLY_MARKER'), '空 reader 必须回退 audit 正文')
+
+      writeFileSync(readerFile, '# Reader\n\n## 结论\n\nREADER_ONLY_MARKER\n')
+      const preferred = svc.getReportView(job.jobId, { view: 'full' })
+      assert.ok(preferred.content.includes('READER_ONLY_MARKER'), '非空 reader 仍须首选')
+      assert.equal(preferred.content.includes('AUDIT_ONLY_MARKER'), false)
+
+      writeFileSync(auditFile, '')
+      writeFileSync(readerFile, '')
+      assert.throws(
+        () => svc.getReportView(job.jobId, { view: 'full' }),
+        (err: unknown) => err instanceof ResearchServiceError && err.code === 'ARTIFACT_NOT_FOUND',
+        '全空/无 final 时必须 ARTIFACT_NOT_FOUND，不得虚构内容',
+      )
+    } finally {
+      await svc.dispose()
+    }
+  })
+
+  test('BUG-958：分页切片落在代理对中间时回退到 code point 边界，每页合法且可无损拼回', () => {
+    const full = 'a' + '😀'.repeat(500)
+    const paginate = (offset: number) => paginateArtifactText({
+      fullText: full,
+      offset,
+      maxChars: 256,
+      jobId: 'drj_bug958',
+      view: 'full',
+      artifact: 'readable',
+      resourceUri: 'deep-research://jobs/drj_bug958/report',
+    })
+
+    let cursor = 0
+    let reassembled = ''
+    let pages = 0
+    for (; pages < 500; pages += 1) {
+      const page = paginate(cursor)
+      const slice = page.hasMore ? page.content.slice(0, page.returnedChars) : page.content
+      assert.equal(/[\uD800-\uDBFF]$/.test(slice), false, `第 ${pages + 1} 页不得以孤立高代理结尾`)
+      assert.equal(/^[\uDC00-\uDFFF]/.test(slice), false, `第 ${pages + 1} 页不得以孤立低代理开头`)
+      assert.equal(Buffer.from(slice, 'utf8').toString('utf8').includes('\uFFFD'), false, '每页 UTF-8 化不得出现 U+FFFD')
+      reassembled += slice
+      if (!page.hasMore) break
+      assert.ok(page.nextOffset !== null && page.nextOffset > cursor, 'nextOffset 必须严格单调前进')
+      cursor = page.nextOffset
+    }
+    assert.ok(pages < 500, '分页必须有限步收敛')
+    assert.equal(reassembled, full, '逐页拼接必须无损等于原文')
+
+    // 调用方给到代理对中间的 offset：起始也必须推进到 code point 边界
+    const mid = paginate(2)
+    const midSlice = mid.content.slice(0, mid.returnedChars)
+    assert.equal(/^[\uDC00-\uDFFF]/.test(midSlice), false, '中间 offset 不得产出以孤立低代理开头的页')
+    assert.ok(mid.offset >= 3, '中间 offset 必须推进到 code point 边界')
+
+    // 无 emoji 的普通文本：不丢字、不多退
+    const plain = 'x'.repeat(500)
+    const plainPage = paginateArtifactText({
+      fullText: plain,
+      offset: 0,
+      maxChars: 256,
+      jobId: 'drj_bug958',
+      view: 'full',
+      artifact: 'readable',
+      resourceUri: 'deep-research://jobs/drj_bug958/report',
+    })
+    assert.equal(plainPage.content.slice(0, plainPage.returnedChars), plain.slice(0, plainPage.returnedChars))
+    assert.ok(plainPage.returnedChars > 0 && plainPage.hasMore)
+  })
+
+  test('BUG-959：review/verdicts-rN.json 读不动时 verdictsState=unreadable 且不回退旧根 verdicts.json', async () => {
+    const root = makeTempDir()
+    const runner = new FakeResearchRunner({ readinessSequence: ['PASS'] })
+    const svc = new ResearchService({ jobsRoot: root, runner })
+    try {
+      const { job } = svc.inquire({ topic: 'BUG-959 unreadable verdicts' })
+      const done = await svc.waitForQuiescent(job.jobId)
+      assert.equal(done.status, 'delivered')
+      const bundleDir = done.report!.bundleDir!
+      const slug = done.report!.bundleSlug ?? null
+      writeFileSync(join(bundleDir, 'review', 'claims.json'), JSON.stringify({
+        claims: [
+          { id: 'c1', text: 'claim one', critical: true },
+          { id: 'c2', text: 'claim two' },
+        ],
+      }))
+      writeFileSync(join(bundleDir, 'verdicts.json'), JSON.stringify({
+        version: 1,
+        verdicts: [
+          { claim_id: 'c1', verdict: 'supported' },
+          { claim_id: 'c2', verdict: 'supported' },
+        ],
+      }))
+      const r2 = join(bundleDir, 'review', 'verdicts-r2.json')
+      writeFileSync(r2, JSON.stringify({
+        version: 1,
+        round: 2,
+        verdicts: [{ claim_id: 'c1', verdict: 'unsupported' }],
+      }))
+      chmodSync(r2, 0o000)
+
+      const inspect = () => inspectBundleState(done.workspaceDir, { preferredSlug: slug, delivered: true })
+      const unreadable = inspect()
+      assert.equal(unreadable.claimsSummary?.verdictsState, 'unreadable', '最新轮不可读必须保持 unreadable')
+      assert.equal(unreadable.claimsSummary?.counts.supported, 0, '不得用旧根 verdicts 的 supported 冒充')
+      assert.equal(unreadable.claimsSummary?.counts.unverified, 2)
+
+      // 正常 r1/r2 合并（高轮覆盖）仍绿
+      chmodSync(r2, 0o600)
+      const r1 = join(bundleDir, 'review', 'verdicts-r1.json')
+      writeFileSync(r1, JSON.stringify({
+        version: 1,
+        round: 1,
+        verdicts: [
+          { claim_id: 'c1', verdict: 'supported' },
+          { claim_id: 'c2', verdict: 'supported' },
+        ],
+      }))
+      const merged = inspect()
+      assert.equal(merged.claimsSummary?.verdictsState, 'ok')
+      assert.equal(merged.claimsSummary?.counts.supported, 1)
+      assert.equal(merged.claimsSummary?.counts.unsupported, 1)
+
+      // 真 absent 时才回退根 verdicts.json（旧契约）
+      rmSync(r1)
+      rmSync(r2)
+      const legacy = inspect()
+      assert.equal(legacy.claimsSummary?.verdictsState, 'ok')
+      assert.equal(legacy.claimsSummary?.counts.supported, 2)
+    } finally {
+      await svc.dispose()
+    }
+  })
+
+  test('BUG-960：partial_unverified 横幅在 findings/review/evidence 资源上与 tool 视图一致（delivered 负控无横幅）', async () => {
+    const root = makeTempDir()
+    const runner = new FakeResearchRunner({ readinessSequence: ['FAIL', 'FAIL', 'FAIL'] })
+    const svc = new ResearchService({ jobsRoot: root, runner, defaultMaxAutoReruns: 1 })
+    const harness = await createMcpHarness(svc)
+    try {
+      const { job } = svc.inquire({ topic: 'BUG-960 partial resource banner' })
+      const done = await svc.waitForQuiescent(job.jobId)
+      assert.equal(done.status, 'partial_unverified')
+
+      for (const artifact of ['findings', 'review'] as const) {
+        const text = await readMcpResource(harness, `deep-research://jobs/${job.jobId}/${artifact}`)
+        assert.ok(text.startsWith(PARTIAL_UNVERIFIED_BANNER), `${artifact} resource 必须以 UNVERIFIED 横幅开头`)
+        assert.equal(text.split(PARTIAL_UNVERIFIED_BANNER).length - 1, 1, `${artifact} resource 横幅不得重复`)
+        const toolView = svc.getReportView(job.jobId, { view: 'artifact', artifact })
+        assert.ok(toolView.content.startsWith(PARTIAL_UNVERIFIED_BANNER))
+      }
+      const evidenceText = await readMcpResource(harness, `deep-research://jobs/${job.jobId}/evidence/e1`)
+      assert.ok(evidenceText.startsWith(PARTIAL_UNVERIFIED_BANNER), 'evidence resource 必须以 UNVERIFIED 横幅开头')
+      assert.equal(evidenceText.split(PARTIAL_UNVERIFIED_BANNER).length - 1, 1)
+      const reportText = await readMcpResource(harness, `deep-research://jobs/${job.jobId}/report`)
+      assert.ok(reportText.startsWith(PARTIAL_UNVERIFIED_BANNER))
+      assert.equal(reportText.split(PARTIAL_UNVERIFIED_BANNER).length - 1, 1, 'readable resource 横幅不得重复')
+
+      // 负控：delivered job 的任何资源都不带 banner
+      const passSvc = new ResearchService({
+        jobsRoot: makeTempDir(),
+        runner: new FakeResearchRunner({ readinessSequence: ['PASS'] }),
+      })
+      const passHarness = await createMcpHarness(passSvc)
+      try {
+        const { job: passJob } = passSvc.inquire({ topic: 'BUG-960 delivered negative control' })
+        const passDone = await passSvc.waitForQuiescent(passJob.jobId)
+        assert.equal(passDone.status, 'delivered')
+        for (const uri of [
+          `deep-research://jobs/${passJob.jobId}/findings`,
+          `deep-research://jobs/${passJob.jobId}/review`,
+          `deep-research://jobs/${passJob.jobId}/evidence/e1`,
+          `deep-research://jobs/${passJob.jobId}/report`,
+        ]) {
+          const text = await readMcpResource(passHarness, uri)
+          assert.equal(text.startsWith(PARTIAL_UNVERIFIED_BANNER), false, `${uri} delivered 不得带 UNVERIFIED 横幅`)
+        }
+      } finally {
+        await passHarness.close()
+        await passSvc.dispose()
+      }
+    } finally {
+      await harness.close()
+      await svc.dispose()
+    }
+  })
+
+  test('BUG-961：unicode 证据卡按 canonical isEvidenceCardName 枚举且可读；穿越/symlink/hardlink 仍拒', async () => {
+    const root = makeTempDir()
+    const runner = new FakeResearchRunner({ readinessSequence: ['PASS'] })
+    const svc = new ResearchService({ jobsRoot: root, runner })
+    try {
+      const { job } = svc.inquire({ topic: 'BUG-961 unicode evidence name' })
+      const done = await svc.waitForQuiescent(job.jobId)
+      assert.equal(done.status, 'delivered')
+      const bundleDir = done.report!.bundleDir!
+      const card = [
+        '---',
+        'source_url: https://example.org/unicode',
+        'retrieved_at: 2026-12-22T00:00:00Z',
+        'quality: A',
+        'found_by: scout-1',
+        'supports: [T1]',
+        'lens: official',
+        'source_tier: primary',
+        'publisher: example.org',
+        '---',
+        '# 证据一',
+        '',
+        'UNICODE_EVIDENCE_MARKER',
+        '',
+      ].join('\n')
+      writeFileSync(join(bundleDir, 'evidence', '证据一.md'), card)
+
+      const inspected = inspectBundleState(done.workspaceDir, {
+        preferredSlug: done.report!.bundleSlug ?? null,
+        delivered: true,
+      })
+      assert.ok(inspected.evidenceFilenames.includes('证据一.md'), 'unicode 证据卡必须被枚举')
+      assert.equal(inspected.evidenceCount, 2, 'evidenceCount 必须计入 unicode 证据卡')
+
+      const listed = svc.getReportView(job.jobId, { view: 'artifact', artifact: 'evidence_list' })
+      assert.ok(listed.content.includes('证据一'), 'evidence_list 必须列出 unicode 证据卡')
+      const unicodeCard = svc.getReportView(job.jobId, {
+        view: 'artifact',
+        artifact: 'evidence',
+        evidenceId: '证据一',
+      })
+      assert.ok(unicodeCard.content.includes('UNICODE_EVIDENCE_MARKER'), 'unicode 证据卡必须可读')
+      const asciiCard = svc.getReportView(job.jobId, {
+        view: 'artifact',
+        artifact: 'evidence',
+        evidenceId: 'e1',
+      })
+      assert.ok(asciiCard.content.includes('Primary Evidence 1'), 'e1 既有正常证据卡仍可读')
+
+      for (const bad of ['../question', 'e1.', '_failed', '']) {
+        assert.throws(
+          () => svc.getReportView(job.jobId, { view: 'artifact', artifact: 'evidence', evidenceId: bad }),
+          (err: unknown) => err instanceof ResearchServiceError && (err.code === 'INVALID_EVIDENCE_ID' || err.code === 'MISSING_EVIDENCE_ID'),
+          `非法 evidenceId ${JSON.stringify(bad)} 必须被拒`,
+        )
+      }
+      const outsideSecret = join(root, 'outside-secret.txt')
+      writeFileSync(outsideSecret, 'TOP_SECRET_CREDENTIAL')
+      symlinkSync(outsideSecret, join(bundleDir, 'evidence', '证据链接.md'))
+      assert.throws(
+        () => svc.getReportView(job.jobId, { view: 'artifact', artifact: 'evidence', evidenceId: '证据链接' }),
+        (err: unknown) => err instanceof ResearchServiceError && err.code === 'SYMLINK_BLOCKED',
+      )
+      linkSync(outsideSecret, join(bundleDir, 'evidence', '证据硬链.md'))
+      assert.throws(
+        () => svc.getReportView(job.jobId, { view: 'artifact', artifact: 'evidence', evidenceId: '证据硬链' }),
+        (err: unknown) => err instanceof ResearchServiceError && err.code === 'HARDLINK_BLOCKED',
+      )
+    } finally {
+      await svc.dispose()
+    }
+  })
+
+  test('BUG-982：artifact="final" 的 resourceUri 指向独立 /final 资源，读回与 content 相同文本', async () => {
+    const root = makeTempDir()
+    const runner = new FakeResearchRunner({ readinessSequence: ['PASS'] })
+    const svc = new ResearchService({ jobsRoot: root, runner })
+    const harness = await createMcpHarness(svc)
+    try {
+      const { job } = svc.inquire({ topic: 'BUG-982 final resource identity' })
+      const done = await svc.waitForQuiescent(job.jobId)
+      assert.equal(done.status, 'delivered')
+      const bundleDir = done.report!.bundleDir!
+      writeFileSync(join(bundleDir, 'final', 'v1.md'), '# Audit Final\n\nAUDIT_FINAL_MARKER\n')
+      writeFileSync(join(bundleDir, 'final', 'readable-v1.md'), '# Reader\n\nREADER_MARKER\n')
+
+      const finalView = svc.getReportView(job.jobId, { view: 'artifact', artifact: 'final' })
+      assert.ok(finalView.content.includes('AUDIT_FINAL_MARKER'))
+      assert.equal(finalView.resourceUri, `deep-research://jobs/${job.jobId}/final`)
+      const finalResource = await readMcpResource(harness, finalView.resourceUri)
+      assert.equal(finalResource, finalView.content, 'final resource 必须返回与 content 相同的字节')
+
+      const readableView = svc.getReportView(job.jobId, { view: 'full' })
+      assert.ok(readableView.content.includes('READER_MARKER'))
+      assert.equal(readableView.resourceUri, `deep-research://jobs/${job.jobId}/report`)
+      const reportResource = await readMcpResource(harness, readableView.resourceUri)
+      assert.equal(reportResource, readableView.content, 'readable 仍走 /report 且同字节')
+
+      const toolRes = await callMcpTool(harness, 'research_report', {
+        jobId: job.jobId,
+        view: 'artifact',
+        artifact: 'final',
+      })
+      assert.notEqual(toolRes.isError, true)
+      const link = toolRes.content?.find(block => block.type === 'resource_link')
+      assert.ok(link !== undefined, 'research_report 必须返回 resource_link')
+      assert.equal(link.uri, finalView.resourceUri)
+      assert.equal(link.mimeType, 'text/markdown')
+      assert.ok(link.name?.includes('final'))
+    } finally {
+      await harness.close()
+      await svc.dispose()
+    }
+  })
+
+  test('BUG-983：maxChars 预算包含截断尾注——content.length ≤ maxChars，分页仍无损拼回', async () => {
+    const root = makeTempDir()
+    const body = [
+      '# Report',
+      '',
+      '## 结论',
+      '',
+      '结论正文：' + '甲'.repeat(300),
+      '',
+      '## 详述',
+      '',
+      ...Array.from({ length: 30 }, (_, i) => `LINE_${i} ` + 'x'.repeat(40)),
+    ].join('\n')
+    const runner = new FakeResearchRunner({ readinessSequence: ['PASS'], customReportBody: body })
+    const svc = new ResearchService({ jobsRoot: root, runner })
+    try {
+      const { job } = svc.inquire({ topic: 'BUG-983 maxChars budget' })
+      await svc.waitForQuiescent(job.jobId)
+
+      for (const maxChars of [256, 512, 1024, 4096]) {
+        const view = svc.getReportView(job.jobId, { view: 'full', maxChars })
+        assert.ok(
+          view.content.length <= maxChars,
+          `maxChars=${maxChars} 时 content.length=${view.content.length} 必须 ≤ 上限`,
+        )
+        assert.equal(view.hasMore, view.nextOffset !== null)
+        assert.ok(view.returnedChars <= view.content.length)
+      }
+
+      let cursor = 0
+      let reassembled = ''
+      let pages = 0
+      for (; pages < 500; pages += 1) {
+        const page = svc.getReportView(job.jobId, { view: 'full', offset: cursor, maxChars: 256 })
+        assert.ok(page.content.length <= 256, '每页 content（含尾注）不得超过 maxChars')
+        reassembled += page.hasMore ? page.content.slice(0, page.returnedChars) : page.content
+        if (!page.hasMore) break
+        assert.ok(page.nextOffset !== null && page.nextOffset > cursor)
+        cursor = page.nextOffset
+      }
+      assert.ok(pages < 500, '分页必须有限步收敛')
+      assert.equal(reassembled, body, '预算尾注后 offset 分页仍必须无损拼回全文')
+
+      const sectionView = svc.getReportView(job.jobId, { view: 'full', section: '结论', maxChars: 256 })
+      assert.ok(sectionView.content.length <= 256, '带 section 的尾注同样必须落在 maxChars 预算内')
+    } finally {
+      await svc.dispose()
+    }
+  })
+
+  test('BUG-984：终态 job 的 research_answer(abort) 说明 already terminal，不再称 resumed；运行中 abort 仍 clean', async () => {
+    const root = makeTempDir()
+    const runner = new FakeResearchRunner((job) => {
+      if (job.topic.includes('failed')) return { failWith: { code: 'TEST_FAIL', message: 'boom' } }
+      if (job.topic.includes('partial')) return { readinessSequence: ['FAIL', 'FAIL', 'FAIL'] }
+      return { readinessSequence: ['PASS'] }
+    })
+    const svc = new ResearchService({ jobsRoot: root, runner, defaultMaxAutoReruns: 1 })
+    const harness = await createMcpHarness(svc)
+    try {
+      for (const [topic, expected] of [
+        ['BUG-984 delivered', 'delivered'],
+        ['BUG-984 partial', 'partial_unverified'],
+        ['BUG-984 failed', 'failed'],
+      ] as const) {
+        const { job } = svc.inquire({ topic })
+        const done = await svc.waitForQuiescent(job.jobId)
+        assert.equal(done.status, expected)
+        const res = await callMcpTool(harness, 'research_answer', { jobId: job.jobId, action: 'abort' })
+        assert.notEqual(res.isError, true)
+        assert.equal(res.structuredContent?.status, expected)
+        const nextAction = String(res.structuredContent?.nextAction ?? '')
+        assert.equal(nextAction.includes('resumed'), false, `${expected} abort 不得声称 resumed：${nextAction}`)
+        assert.ok(
+          nextAction.includes('no-op') || nextAction.includes('already'),
+          `${expected} abort 必须说明已是终态：${nextAction}`,
+        )
+      }
+
+      const slowSvc = new ResearchService({
+        jobsRoot: makeTempDir(),
+        runner: new FakeResearchRunner({ stepDelayMs: 5_000, readinessSequence: ['PASS'] }),
+      })
+      const slowHarness = await createMcpHarness(slowSvc)
+      try {
+        const slowJob = slowSvc.inquire({ topic: 'BUG-984 running abort' }).job
+        await new Promise(resolve => setTimeout(resolve, 20))
+        const res = await callMcpTool(slowHarness, 'research_answer', { jobId: slowJob.jobId, action: 'abort' })
+        assert.equal(res.structuredContent?.status, 'aborted')
+        assert.equal(res.structuredContent?.nextAction, 'Job aborted cleanly.')
+      } finally {
+        await slowHarness.close()
+        await slowSvc.dispose()
+      }
+    } finally {
+      await harness.close()
+      await svc.dispose()
+    }
+  })
+
+  test('BUG-985：runner 失败的 research_status error.message 不泄漏宿主绝对路径，code/说明仍可读', async () => {
+    const root = makeTempDir()
+    const hostLeak = ['', 'Users', 'bowhead', 'private-pack-source-does-not-exist'].join('/')
+    const runner: ResearchRunner = {
+      async execute(): Promise<RunnerOutcome> {
+        throw new Error(`deep-research-pack source does not exist: ${hostLeak}`)
+      },
+      async disposeAll() {},
+    }
+    const svc = new ResearchService({ jobsRoot: root, runner })
+    const harness = await createMcpHarness(svc)
+    try {
+      const { job } = svc.inquire({ topic: 'BUG-985 status error path leak' })
+      const done = await svc.waitForQuiescent(job.jobId)
+      assert.equal(done.status, 'failed')
+
+      const statusView = svc.getStatusView(job.jobId)
+      assert.equal(statusView.error?.code, 'RUNNER_UNCAUGHT_ERROR')
+      assert.equal(statusView.error?.message.includes('/Users/'), false, 'status 视图 error.message 不得含 /Users 路径')
+      assert.equal(statusView.error?.message.includes(root), false, 'status 视图 error.message 不得含 jobsRoot')
+      assert.ok(statusView.error?.message.includes('source does not exist'), '正常错误说明仍可读')
+
+      const res = await callMcpTool(harness, 'research_status', { jobId: job.jobId, waitSeconds: 0 })
+      assert.notEqual(res.isError, true)
+      const error = (res.structuredContent?.error ?? {}) as { code?: string; message?: string }
+      assert.equal(error.code, 'RUNNER_UNCAUGHT_ERROR')
+      assert.equal(String(error.message).includes('/Users/'), false, 'research_status 输出不得含 /Users 绝对路径')
+      assert.equal(String(error.message).includes(root), false, 'research_status 输出不得含 jobsRoot')
+      assert.ok(String(error.message).includes('source does not exist'), '正常 error message 仍可读')
+
+      assert.equal(
+        sanitizePublicError(`deep-research-pack source does not exist: ${hostLeak}`).includes('/Users/'),
+        false,
+        'sanitizePublicError 必须对宿主绝对路径脱敏',
+      )
+    } finally {
+      await harness.close()
+      await svc.dispose()
+    }
   })
 })

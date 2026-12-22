@@ -1,5 +1,5 @@
 /**
- * hitl-resolver.ts — V2 三级 HITL 决策引擎（单一分类真源 = `dsh-deep-research-pack/hitl`，单一裁决真源 = `dsh-deep-research-pack/domain`）。
+ * hitl-resolver.ts — V2 三级 HITL 决策引擎（判型只认结构化 `question.id`，文本锚点不作自动决策依据；单一裁决真源 = `dsh-deep-research-pack/domain`）。
  *
  * V2 核心修正（D2/D6/N15/N18）：
  *   1. 删除影子 `readiness.json` 解析器，全部经 `artifacts.ts` → `dsh-deep-research-pack/domain` 解析（含 v2 闭集、重复键、BUG-872 与散文冲突对账）；
@@ -7,8 +7,12 @@
  *   3. 中英双语偏好匹配（`method`/`depth`/`language`/`audience`）全部走 `dsh-deep-research-pack/domain` 别名表；
  *   4. HITL2 `readiness` fail-closed：仅 `verdict === 'pass'`（或 `quick_factual` 明确豁免且 `verdict === 'absent'`）才自动放行定稿；
  *      `fail` 有界补研耗尽、或非快查任务的 `absent`/`unconfirmed`/`conflict` 均收口为 `finalize_partial`（绝不盲放行撞碎 `validatePresentGuard`）。
+ *   5. BUG-962：语义卡（plan / rerun / finalize）只在锚点选项确实命中时回复，绝不 fallback 到 `options[0]`；锚点缺失 → suspend。
+ *   6. BUG-963：MCP 侧判型只信结构化 `question.id`，文本锚点只能算 clarification（不得自动代答）。
+ *   7. BUG-964：推荐项必须逐题非空；optionless / 推荐不完整时 suspend（不产生 `selected: []` 的空推荐）。
+ *   8. BUG-965：推荐锚点是否定感知的（「不推荐」「Not recommended」「非默认」不算推荐）。
  */
-import { classifyHitlCard, type HitlCardKind } from 'dsh-deep-research-pack/hitl'
+import type { HitlCardKind } from 'dsh-deep-research-pack/hitl'
 import {
   buildAudienceOptionMatchers,
   buildDepthOptionMatchers,
@@ -80,20 +84,76 @@ export function inspectWorkspaceReadiness(workspaceDir: string, preferredSlug?: 
   }
 }
 
+type OptionTextMatcher = RegExp | ((text: string) => boolean)
+
+const RECOMMENDATION_TOKEN_RE = /推荐|recommended|default|默认/gi
+const NEGATED_RECOMMENDATION_PREFIX_RE =
+  /(?:(?:不|非|未|无|没有|没|勿|别)|(?<![a-z])(?:not|never|no|non|without)\b)[\s,，:：;；、-]*$/i
+
+/**
+ * BUG-965：推荐锚点必须是否定感知的。裸 `/推荐|recommended|默认|default/` 会把
+ * 「不推荐」「Not recommended」「非默认」也当推荐；逐 token 检查紧邻前缀是否定。
+ */
+function hasRecommendedMarker(text: string): boolean {
+  for (const match of text.matchAll(RECOMMENDATION_TOKEN_RE)) {
+    const start = match.index ?? 0
+    const prefix = text.slice(Math.max(0, start - 24), start)
+    if (!NEGATED_RECOMMENDATION_PREFIX_RE.test(prefix)) return true
+  }
+  return false
+}
+
+function optionTextMatches(matcher: OptionTextMatcher, text: string): boolean {
+  return typeof matcher === 'function' ? matcher(text) : matcher.test(text)
+}
+
+/**
+ * BUG-963：MCP 侧只信结构化 `question.id`（`research_type`/`hitl1_plan`/`hitl2_delivery`）。
+ * `classifyHitlCard` 的文本锚点会把含「finalize / 修订计划 / 研究类型」的普通澄清误判成 HITL 卡并自动代答。
+ */
+function hitlCardKindOf(questions: readonly QuestionItem[]): HitlCardKind {
+  const ids = new Set(questions.map(item => item.id.trim()))
+  if (ids.has('hitl2_delivery')) return 'hitl2_delivery'
+  if (ids.has('hitl1_plan')) return 'hitl1_plan'
+  if (ids.has('research_type')) return 'hitl1_intake'
+  return 'clarification'
+}
+
 function pickOptionLabel(
   item: QuestionItem,
-  matchers: readonly RegExp[],
+  matchers: readonly OptionTextMatcher[],
   fallbackToFirst: boolean,
 ): string | null {
   const options = item.options ?? []
-  for (const re of matchers) {
-    const hit = options.find(opt => re.test(opt.label) || (typeof opt.description === 'string' && re.test(opt.description)))
+  for (const matcher of matchers) {
+    const hit = options.find(opt =>
+      optionTextMatches(matcher, opt.label)
+      || (typeof opt.description === 'string' && optionTextMatches(matcher, opt.description)))
     if (hit !== undefined) return hit.label
   }
   if (fallbackToFirst && options.length > 0 && options[0] !== undefined) {
     return options[0].label
   }
   return null
+}
+
+/** BUG-962：语义卡只在锚点选项逐题命中时回复；任一题锚点缺失 → null（调用方 suspend）。 */
+function buildAnchoredAnswers(
+  questions: readonly QuestionItem[],
+  matchers: readonly RegExp[],
+): QuestionAnswerItem[] | null {
+  const answers: QuestionAnswerItem[] = []
+  for (const item of questions) {
+    const label = pickOptionLabel(item, matchers, false)
+    if (label === null) return null
+    answers.push({ id: item.id, selected: [label] })
+  }
+  return answers
+}
+
+/** detail 记实际选中的标签（BUG-962：不再写死「已批准/已补研」而与答案矛盾）。 */
+function selectedLabelDetail(answers: readonly QuestionAnswerItem[]): string {
+  return [...new Set(answers.flatMap(a => a.selected))].join(' / ')
 }
 
 function buildRecommendedAnswers(
@@ -104,7 +164,7 @@ function buildRecommendedAnswers(
   const out: QuestionAnswerItem[] = []
   for (const item of questions) {
     const headerAndText = `${item.id} ${item.header ?? ''} ${item.question}`.toLowerCase()
-    const matchers: RegExp[] = []
+    const matchers: OptionTextMatcher[] = []
     if (options.applyPreferences) {
       if (/method|方法|research_type|研究类型|打法/.test(headerAndText) && preferences.method) {
         matchers.push(...buildMethodOptionMatchers(preferences.method))
@@ -119,12 +179,10 @@ function buildRecommendedAnswers(
         matchers.push(...buildAudienceOptionMatchers(preferences.audience))
       }
     }
-    matchers.push(/推荐|recommended|默认|default/i)
+    matchers.push(hasRecommendedMarker)
     const label = pickOptionLabel(item, matchers, options.fallbackToFirst)
     if (label !== null) {
       out.push({ id: item.id, selected: [label] })
-    } else if (options.fallbackToFirst) {
-      out.push({ id: item.id, selected: [] })
     }
   }
   return out
@@ -166,7 +224,7 @@ function fallbackUnknownReadiness(): ReadinessSnapshot {
  * 纯函数式三级 HITL 决策器（无副作用、确定性可 PBT 穷举）。
  */
 export function resolveHitlQuestion(input: ResolveHitlInput): HitlDecision {
-  const cardKind = classifyHitlCard(input.questions)
+  const cardKind = hitlCardKindOf(input.questions)
 
   // N3 + D2 红线：任意未知/歧义 clarification 绝不猜答、且禁止伪造推荐项（fallbackToFirst = false）
   if (cardKind === 'clarification') {
@@ -184,7 +242,8 @@ export function resolveHitlQuestion(input: ResolveHitlInput): HitlDecision {
   }
 
   const recommendedAnswers = buildRecommendedAnswers(input.questions, input.preferences, {
-    fallbackToFirst: true,
+    // BUG-962：fallbackToFirst 只保留给非语义的 HITL1 intake；语义卡不拿 options[0] 冒充推荐。
+    fallbackToFirst: cardKind === 'hitl1_intake',
     applyPreferences: true,
   })
 
@@ -193,13 +252,23 @@ export function resolveHitlQuestion(input: ResolveHitlInput): HitlDecision {
     return {
       action: 'suspend',
       cardKind,
-      mustAskUser: false,
+      mustAskUser: recommendedAnswers.length < input.questions.length,
       recommendedAnswers,
       reason: 'interactive_bridge_mode',
     }
   }
 
   if (cardKind === 'hitl1_intake') {
+    if (recommendedAnswers.length < input.questions.length) {
+      // BUG-964：optionless 问题没有可推荐的选项 → 绝不自动回 selected:[]。
+      return {
+        action: 'suspend',
+        cardKind,
+        mustAskUser: true,
+        recommendedAnswers,
+        reason: 'hitl1_intake_no_complete_recommended_answer',
+      }
+    }
     return {
       action: 'reply',
       cardKind,
@@ -210,16 +279,22 @@ export function resolveHitlQuestion(input: ResolveHitlInput): HitlDecision {
   }
 
   if (cardKind === 'hitl1_plan') {
-    const answers = input.questions.map((item) => {
-      const label = pickOptionLabel(item, [/按计划开跑|run as planned/i, /确认|proceed|start/i], true)
-      return { id: item.id, selected: label === null ? [] : [label] }
-    })
+    const answers = buildAnchoredAnswers(input.questions, [/按计划开跑|run as planned/i, /确认|proceed|start/i])
+    if (answers === null) {
+      return {
+        action: 'suspend',
+        cardKind,
+        mustAskUser: true,
+        recommendedAnswers,
+        reason: 'hitl1_plan_no_anchored_option',
+      }
+    }
     return {
       action: 'reply',
       cardKind,
       answers,
       nextAutoReruns: input.autoReruns,
-      detail: 'auto_hitl1_plan_approved',
+      detail: `auto_hitl1_plan_approved: ${selectedLabelDetail(answers)}`,
     }
   }
 
@@ -239,20 +314,26 @@ export function resolveHitlQuestion(input: ResolveHitlInput): HitlDecision {
 
   if (effectiveVerdict === 'fail') {
     if (input.autoReruns < input.maxAutoReruns) {
-      const answers = input.questions.map((item) => {
-        const label = pickOptionLabel(item, [/补研究|rerun|expand|supplement/i], true)
+      const anchored = buildAnchoredAnswers(input.questions, [/补研究|rerun|expand|supplement/i])
+      if (anchored === null) {
         return {
-          id: item.id,
-          selected: label === null ? [] : [label],
-          custom: `自动补研（第 ${input.autoReruns + 1}/${input.maxAutoReruns} 轮）：Critic readiness=FAIL（${readiness.summary}），请直接针对缺失证据/critical/major 项补查并复核，无需再次发 rerun-triage 确认卡。`,
+          action: 'suspend',
+          cardKind,
+          mustAskUser: true,
+          recommendedAnswers,
+          reason: 'hitl2_rerun_no_anchored_option',
         }
-      })
+      }
+      const answers = anchored.map(item => ({
+        ...item,
+        custom: `自动补研（第 ${input.autoReruns + 1}/${input.maxAutoReruns} 轮）：Critic readiness=FAIL（${readiness.summary}），请直接针对缺失证据/critical/major 项补查并复核，无需再次发 rerun-triage 确认卡。`,
+      }))
       return {
         action: 'reply',
         cardKind,
         answers,
         nextAutoReruns: input.autoReruns + 1,
-        detail: `auto_hitl2_rerun_${input.autoReruns + 1}`,
+        detail: `auto_hitl2_rerun_${input.autoReruns + 1}: ${selectedLabelDetail(anchored)}`,
       }
     }
     return {
@@ -276,15 +357,24 @@ export function resolveHitlQuestion(input: ResolveHitlInput): HitlDecision {
     }
   }
 
-  const finalizeAnswers = input.questions.map((item) => {
-    const label = pickOptionLabel(item, [/定稿（按现稿交付）|按现稿定稿|finalize|deliver as[- ]is/i, /确认|交付/i], true)
-    return { id: item.id, selected: label === null ? [] : [label] }
-  })
+  const finalizeAnswers = buildAnchoredAnswers(
+    input.questions,
+    [/定稿（按现稿交付）|按现稿定稿|finalize|deliver as[- ]is/i, /确认|交付/i],
+  )
+  if (finalizeAnswers === null) {
+    return {
+      action: 'suspend',
+      cardKind,
+      mustAskUser: true,
+      recommendedAnswers,
+      reason: 'hitl2_finalize_no_anchored_option',
+    }
+  }
   return {
     action: 'reply',
     cardKind,
     answers: finalizeAnswers,
     nextAutoReruns: input.autoReruns,
-    detail: effectiveVerdict === 'pass' ? 'auto_hitl2_finalize_pass' : 'auto_hitl2_finalize_quick_factual',
+    detail: `${effectiveVerdict === 'pass' ? 'auto_hitl2_finalize_pass' : 'auto_hitl2_finalize_quick_factual'}: ${selectedLabelDetail(finalizeAnswers)}`,
   }
 }

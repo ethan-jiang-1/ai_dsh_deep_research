@@ -184,10 +184,9 @@ status——材料的状态就是题的状态。
 
 | 研究题 | 一句话 |
 |---|---|
-| [classics-round4](classics-round4/README.md) | 2026-12-22 classics 第四轮探索：围绕 MCP V2（结构/曝光/集成）再抓 51 张（32 P1 + 19 P2） |
 | [cross-plugin-service-architecture](cross-plugin-service-architecture/README.md) | 2026-12-21 跨插件服务化架构调研：面向「人 vs 其他 DSH 插件（如生意管家）」的壳核分离、SDK/MCP/Cordis/ACP 选型与 HITL 三级防挂死设计 |
 
-最近归档 = [quality-at-commit](../_archived/research/quality-at-commit/README.md)（2026-12-21，深缝层与提交期防线 Note 已落地）；更早 = [classics 探索批复盘](../_archived/research/classics-batch-retro/README.md)（2026-12-20，预防资产 Issue 已结）；更早 = [DSH 0.3.0 升 pin 迁移适配](../_archived/research/dsh-vendor-030-migration/README.md)（2026-12-15，Issue 卡已结）；更早 2026-12-15：[V7 方法与档案](../_archived/research/preference-entry-and-hub/README.md)；2026-12-14：[单代理 Harness 双系统借调研](../_archived/research/single-agent-harness-borrowing/README.md)。
+最近归档 = [classics-round4](../_archived/research/classics-round4/README.md)（2026-12-22，51 张已修入库）；更早 = [quality-at-commit](../_archived/research/quality-at-commit/README.md)（2026-12-21，深缝层与提交期防线 Note 已落地）；更早 = [classics 探索批复盘](../_archived/research/classics-batch-retro/README.md)（2026-12-20，预防资产 Issue 已结）；更早 = [DSH 0.3.0 升 pin 迁移适配](../_archived/research/dsh-vendor-030-migration/README.md)（2026-12-15，Issue 卡已结）；更早 2026-12-15：[V7 方法与档案](../_archived/research/preference-entry-and-hub/README.md)；2026-12-14：[单代理 Harness 双系统借调研](../_archived/research/single-agent-harness-borrowing/README.md)。
 
 归档题名见 [_archived/research/README.md](../_archived/research/README.md)；本页只列活跃题名，不重复逐文件清单，也不抄状态（状态正本 = 题名页）。
 

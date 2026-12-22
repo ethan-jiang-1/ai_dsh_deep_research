@@ -19,9 +19,11 @@ import {
   extractMarkdownSection,
   inspectBundleState,
   normalizeEvidenceFilename,
+  nextCallArgs,
   paginateArtifactText,
-  PARTIAL_UNVERIFIED_BANNER,
   readBundleFileSafe,
+  withPartialUnverifiedBanner,
+  type ContinuationCall,
 } from './artifacts.ts'
 import type {
   AnswerInput,
@@ -33,6 +35,7 @@ import type {
   JobRecord,
   JobStatus,
   PendingQuestion,
+  QuestionItem,
   ReadinessDetails,
   ReportArtifactKind,
   ReportQueryOptions,
@@ -42,6 +45,21 @@ import type {
 } from './types.ts'
 
 export const JOB_ID_RE = /^drj_[a-z0-9_-]{4,64}$/i
+
+/** BUG-985：宿主绝对路径（POSIX / Windows / home 简写）匹配；URL 的 `://` 与普通分数不命中。 */
+const PUBLIC_HOST_PATH_RE = /(^|[\s"'`=:([{,])((?:\/(?!\/)[^\s"'`()[\]{}<>,;]+)|(?:[A-Za-z]:\\[^\s"'`()[\]{}<>,;]+)|(?:~\/[^\s"'`()[\]{}<>,;]+))/g
+/** 引号包裹的宿主绝对路径可含空格——先整体抹掉，避免只抹到第一个空格。 */
+const QUOTED_HOST_PATH_RE = /(["'])((?:\/(?!\/)[^"']*)|(?:[A-Za-z]:\\[^"']*)|(?:~\/[^"']*))\1/g
+
+/**
+ * BUG-985：公开错误文本的宿主路径脱敏——把绝对路径替换为 `<path>`，保留可读的错误说明。
+ * 仅在公开投影（status 视图 / 落盘 error message）使用，不改变内部异常本身。
+ */
+export function sanitizeHostPaths(message: string): string {
+  return message
+    .replace(QUOTED_HOST_PATH_RE, '$1<path>$1')
+    .replace(PUBLIC_HOST_PATH_RE, '$1<path>')
+}
 
 const DEFAULT_MAX_QUEUED_JOBS = 20
 const DEFAULT_JOB_TTL_HOURS = 168
@@ -159,8 +177,31 @@ function stableSortValue(value: unknown): unknown {
   return value
 }
 
-/** 计算幂等载荷指纹（归一化 topic / context / hitlMode / preferences）。 */
+/** BUG-951：指纹版本号；新版只覆盖调用方实际提供的字段，不再绑定服务解析后的默认值。 */
+const REQUEST_FINGERPRINT_VERSION = 2
+
+/** 计算幂等载荷指纹（归一化 topic / context / hitlMode / preferences；缺省 hitlMode 记 null）。 */
 export function computeRequestFingerprint(input: {
+  readonly topic: string
+  readonly context?: string
+  readonly hitlMode?: HitlMode | null
+  readonly preferences: CallerPreferences
+}): string {
+  const canonical = stableSortValue({
+    version: REQUEST_FINGERPRINT_VERSION,
+    topic: input.topic.trim(),
+    context: typeof input.context === 'string' ? input.context.trim() : '',
+    hitlMode: input.hitlMode ?? null,
+    preferences: input.preferences,
+  })
+  return createHash('sha256').update(JSON.stringify(canonical)).digest('hex')
+}
+
+/**
+ * 旧版指纹（BUG-951 之前）：把 defaultHitlMode 解析后的 effective hitlMode 一起算入，
+ * 且没有 version 字段。仅用于读取既有 job.json 时做兼容判断，新请求不再产生这种指纹。
+ */
+function legacyRequestFingerprint(input: {
   readonly topic: string
   readonly context?: string
   readonly hitlMode: HitlMode
@@ -173,6 +214,85 @@ export function computeRequestFingerprint(input: {
     preferences: input.preferences,
   })
   return createHash('sha256').update(JSON.stringify(canonical)).digest('hex')
+}
+
+function callerFingerprintOfJob(job: JobRecord): string {
+  return computeRequestFingerprint({
+    topic: job.topic,
+    ...(job.context !== undefined ? { context: job.context } : {}),
+    preferences: job.preferences,
+  })
+}
+
+function legacyFingerprintOfJob(job: JobRecord): string {
+  return legacyRequestFingerprint({
+    topic: job.topic,
+    ...(job.context !== undefined ? { context: job.context } : {}),
+    hitlMode: job.hitlMode,
+    preferences: job.preferences,
+  })
+}
+
+/**
+ * 判断已有 job 与本次请求是否同一载荷（BUG-951）。
+ * 新指纹只看 caller-supplied 字段（缺省 hitlMode 记 null）；旧 job.json 的指纹把当时的
+ * resolved hitlMode 也算进去，若逐字等于旧算法重算值则按旧口径兼容：调用方仍缺省
+ * hitlMode 时只比较其余字段（默认值可变），显式给了 hitlMode 时须与旧 resolved 一致。
+ */
+function requestFingerprintMatches(existing: JobRecord, incoming: {
+  readonly fingerprint: string
+  readonly legacyResolvedFingerprint: string
+  readonly hitlModeSpecified: boolean
+}): boolean {
+  const recorded = existing.requestFingerprint
+  if (recorded === undefined) {
+    // 更老的 job.json 完全没有指纹：只接受与既有 job 字段同形的请求。
+    if (incoming.fingerprint === callerFingerprintOfJob(existing)) return true
+    return incoming.legacyResolvedFingerprint === legacyFingerprintOfJob(existing)
+  }
+  if (recorded === incoming.fingerprint) return true
+  if (recorded !== legacyFingerprintOfJob(existing)) return false
+  if (!incoming.hitlModeSpecified) return incoming.fingerprint === callerFingerprintOfJob(existing)
+  return incoming.legacyResolvedFingerprint === recorded
+}
+
+/**
+ * 单个 job 的 verified 唯一判据（BUG-952）：status / report / list 三处共用。
+ * 只认 delivered，并以持久化 report.verified 为准（false 不得被 readiness === 'PASS' 绕过）；
+ * 仅历史 job.json 缺 verified 字段时回退到显式 readiness === 'PASS'。
+ * listJobs 没有盘面 inspection，因此不得再混入 inspected.verified 形成第三式。
+ */
+function verifiedOf(job: JobRecord): boolean {
+  if (job.status !== 'delivered' || job.report === undefined) return false
+  return job.report.verified ?? (job.report.readiness === 'PASS')
+}
+
+function hitlLogKeyOf(entry: JobRecord['hitlLog'][number]): string {
+  return JSON.stringify([entry.at, entry.cardKind, entry.resolution, entry.detail ?? null])
+}
+
+/**
+ * BUG-955：job 只有一份 hitlLog，而 Runner 有两条上报通道（live onHitlEvent 已写入
+ * latest.hitlLog，以及 outcome.hitlLogDelta）。二者是同一事实的投影：按对象身份/字段签名
+ * 去重后做并集，绝不因 live 通道出现过就整包丢弃 delta。仅 live / 仅 delta / 两者皆空不变。
+ */
+function mergeHitlLog(
+  current: JobRecord['hitlLog'],
+  delta: JobRecord['hitlLog'] | undefined,
+): JobRecord['hitlLog'] {
+  if (delta === undefined || delta.length === 0) return [...current]
+  const seenRefs = new Set<unknown>(current)
+  const seenKeys = new Set(current.map(hitlLogKeyOf))
+  const merged: JobRecord['hitlLog'][number][] = [...current]
+  for (const entry of delta) {
+    if (seenRefs.has(entry)) continue
+    const key = hitlLogKeyOf(entry)
+    if (seenKeys.has(key)) continue
+    seenRefs.add(entry)
+    seenKeys.add(key)
+    merged.push(entry)
+  }
+  return merged
 }
 
 function formatInitialPrompt(input: InquireInput): string {
@@ -195,7 +315,92 @@ function formatInitialPrompt(input: InquireInput): string {
   return lines.join('\n')
 }
 
-function formatCallerAnswerPrompt(pending: PendingQuestion, answer: Exclude<AnswerInput, { action: 'abort' }>): string {
+function answerItemHasContent(item: { readonly selected?: readonly string[]; readonly custom?: string }): boolean {
+  const hasSelected = item.selected !== undefined && item.selected.some(label => label.trim() !== '')
+  const hasCustom = typeof item.custom === 'string' && item.custom.trim() !== ''
+  return hasSelected || hasCustom
+}
+
+function assertSelectedLabelsAllowed(question: QuestionItem, selected: readonly string[] | undefined): void {
+  if (selected === undefined || question.options === undefined || question.options.length === 0) return
+  const allowed = new Set(question.options.map(option => option.label))
+  for (const label of selected) {
+    if (label.trim() === '') continue
+    if (!allowed.has(label) && !allowed.has(label.trim())) {
+      throw new ResearchServiceError(
+        'INVALID_OPTION',
+        `Selected label "${label}" is not an option of question "${question.id}" (allowed: ${[...allowed].join(', ')})`,
+      )
+    }
+  }
+}
+
+function validateReplyQuestionInput(
+  pending: PendingQuestion,
+  input: Extract<AnswerInput, { action: 'reply_question' }>,
+): void {
+  const questions = pending.questions
+  const answers = input.answers
+
+  if (answers !== undefined && answers.length > 0) {
+    const questionById = new Map(questions.map(question => [question.id.trim(), question]))
+    const seenIds = new Set<string>()
+    for (const item of answers) {
+      const id = item.id.trim()
+      const question = questionById.get(id)
+      if (question === undefined) {
+        throw new ResearchServiceError(
+          'UNKNOWN_QUESTION_ID',
+          `answers[] contains unknown question id "${item.id}" (pending ids: ${questions.map(q => q.id).join(', ')})`,
+        )
+      }
+      if (seenIds.has(id)) {
+        throw new ResearchServiceError(
+          'DUPLICATE_QUESTION_ID',
+          `answers[] answers question id "${item.id}" more than once`,
+        )
+      }
+      seenIds.add(id)
+      if (!answerItemHasContent(item)) {
+        throw new ResearchServiceError(
+          'EMPTY_ANSWER',
+          `answers[] entry for question id "${item.id}" is empty; provide selected options or custom text`,
+        )
+      }
+      assertSelectedLabelsAllowed(question, item.selected)
+    }
+    const missingIds = questions.filter(question => !seenIds.has(question.id.trim())).map(question => question.id)
+    if (missingIds.length > 0 || seenIds.size !== questions.length) {
+      throw new ResearchServiceError(
+        'INCOMPLETE_ANSWERS',
+        `answers[] must cover every pending question exactly once; missing: ${missingIds.length > 0 ? missingIds.join(', ') : '(pending questions contain duplicate ids)'}`,
+      )
+    }
+    return
+  }
+
+  const hasShorthandSelected = Array.isArray(input.selected)
+    && input.selected.some(label => typeof label === 'string' && label.trim() !== '')
+  const hasShorthandCustom = typeof input.custom === 'string' && input.custom.trim() !== ''
+  if (hasShorthandSelected || hasShorthandCustom) {
+    const onlyQuestion = questions[0]
+    if (questions.length !== 1 || onlyQuestion === undefined) {
+      throw new ResearchServiceError(
+        'SHORTHAND_REQUIRES_SINGLE_QUESTION',
+        `selected/custom shorthand requires exactly one pending sub-question (has ${questions.length}); pass answers[] with each QuestionItem.id instead`,
+      )
+    }
+    assertSelectedLabelsAllowed(onlyQuestion, input.selected)
+    return
+  }
+
+  throw new ResearchServiceError(
+    'EMPTY_ANSWER',
+    'reply_question requires non-empty answers[], selected options, or custom text',
+  )
+}
+
+export function formatCallerAnswerPrompt(pending: PendingQuestion, answer: Exclude<AnswerInput, { action: 'abort' }>): string {
   if (answer.action === 'use_recommended') {
     const summary = pending.recommendedAnswers
       .map(a => `${a.id}: ${a.selected.join(', ') || '(default)'}`)
@@ -203,7 +408,16 @@ function formatCallerAnswerPrompt(pending: PendingQuestion, answer: Exclude<Answ
     return `[外部调用方确认采用推荐项，questionId=${pending.questionId}] ${summary}\n请基于该确认继续推进研究。`
   }
   if (answer.answers !== undefined && answer.answers.length > 0) {
-    const lines = [`[外部调用方已按题号回答全部问题，questionId=${pending.questionId}]`]
+    const pendingIds = new Set(pending.questions.map(question => question.id.trim()))
+    const answerIds = answer.answers.map(item => item.id.trim())
+    const answerIdSet = new Set(answerIds)
+    const fullyCovered = answerIds.length === pending.questions.length
+      && answerIdSet.size === answerIds.length
+      && pending.questions.every(question => answerIdSet.has(question.id.trim()))
+      && answerIds.every(id => pendingIds.has(id))
+    const lines = [fullyCovered
+      ? `[外部调用方已按题号回答全部问题，questionId=${pending.questionId}]`
+      : `[外部调用方已按题号回答以下问题（尚有问题未回答），questionId=${pending.questionId}]`]
     for (const item of answer.answers) {
       const sel = (item.selected ?? []).map(s => s.trim()).filter(Boolean).join(', ')
       const cust = typeof item.custom === 'string' ? item.custom.trim() : ''
@@ -228,6 +442,26 @@ function isTerminalStatus(status: JobStatus): boolean {
 
 function isActiveOrSuspended(status: JobStatus): boolean {
   return status === 'queued' || status === 'running' || status === 'suspended_waiting_caller'
+}
+
+/**
+ * 长轮询唤醒判据用的派生视图摘要（BUG-954）：覆盖 `getStatusView` 的稳定投影
+ * （status/stage/slug/evidenceCount/gapCount/guard/readiness 等），排除随时间漂移的 `elapsedSec`。
+ */
+function statusViewSignature(view: JobStatusView): string {
+  const { elapsedSec: _elapsedSec, ...stableProgress } = view.progress
+  return JSON.stringify([
+    view.status,
+    stableProgress,
+    view.reportReady,
+    view.verified,
+    view.readiness ?? null,
+    view.readinessDetails ?? null,
+    view.claimsSummary ?? null,
+    view.summary ?? null,
+    view.pendingQuestion?.questionId ?? null,
+    view.error?.code ?? null,
+  ])
 }
 
 function nextActionForStatus(job: JobRecord): { readonly nextAction: string; readonly recommendedNextPollSec?: number } {
@@ -292,6 +526,8 @@ export class ResearchService {
   private readonly inflightTasks = new Map<string, Promise<void>>()
   private readonly queue: Array<{ readonly jobId: string; readonly promptText: string; readonly resume: boolean }> = []
   private readonly changeListeners = new Map<string, Set<(job: JobRecord) => void>>()
+  /** service 级 dispose 唤醒集合：不等记录差分，dispose 落定终态后立即结束全部长轮询等待者（BUG-945）。 */
+  private readonly disposeWaiters = new Set<() => void>()
   private activeCount = 0
   private disposed = false
 
@@ -426,6 +662,16 @@ export class ResearchService {
     return job
   }
 
+  /** 两条入队路径（inquire + answer resume）共用的等待队列容量判据（BUG-947）。 */
+  private assertQueueCapacity(): void {
+    if (this.queue.length >= this.maxQueuedJobs) {
+      throw new ResearchServiceError(
+        'QUEUE_SATURATED',
+        `Research queue is saturated (${this.queue.length}/${this.maxQueuedJobs} queued). Retry later or abort obsolete jobs.`,
+      )
+    }
+  }
+
   /** 提交新研究课题（支持指纹校验 `idempotencyKey` 与队列上限反压），立即返回任务快照。 */
   inquire(input: InquireInput): { readonly job: JobRecord; readonly deduplicated: boolean } {
     if (this.disposed) {
@@ -438,6 +684,12 @@ export class ResearchService {
     const hitlMode = input.hitlMode ?? this.defaultHitlMode
     const preferences: CallerPreferences = input.preferences ?? {}
     const fingerprint = computeRequestFingerprint({
+      topic,
+      ...(input.context !== undefined ? { context: input.context } : {}),
+      ...(input.hitlMode !== undefined ? { hitlMode: input.hitlMode } : {}),
+      preferences,
+    })
+    const legacyResolvedFingerprint = legacyRequestFingerprint({
       topic,
       ...(input.context !== undefined ? { context: input.context } : {}),
       hitlMode,
@@ -453,13 +705,11 @@ export class ResearchService {
       if (existingId !== undefined) {
         const existing = this.jobs.get(existingId)
         if (existing !== undefined) {
-          const existingFp = existing.requestFingerprint ?? computeRequestFingerprint({
-            topic: existing.topic,
-            ...(existing.context !== undefined ? { context: existing.context } : {}),
-            hitlMode: existing.hitlMode,
-            preferences: existing.preferences,
-          })
-          if (existingFp !== fingerprint) {
+          if (!requestFingerprintMatches(existing, {
+            fingerprint,
+            legacyResolvedFingerprint,
+            hitlModeSpecified: input.hitlMode !== undefined,
+          })) {
             throw new ResearchServiceError(
               'IDEMPOTENCY_CONFLICT',
               `idempotencyKey "${idempotencyKey}" is already bound to a different request payload (existing jobId=${existing.jobId})`,
@@ -470,12 +720,7 @@ export class ResearchService {
       }
     }
 
-    if (this.queue.length >= this.maxQueuedJobs) {
-      throw new ResearchServiceError(
-        'QUEUE_SATURATED',
-        `Research queue is saturated (${this.queue.length}/${this.maxQueuedJobs} queued). Retry later or abort obsolete jobs.`,
-      )
-    }
+    this.assertQueueCapacity()
 
     this.runGarbageCollection()
 
@@ -558,7 +803,7 @@ export class ResearchService {
 
     const reportReady = (job.status === 'delivered' || job.status === 'partial_unverified') && job.report !== undefined
     const readinessDetails = job.report?.readinessDetails ?? inspected.readinessDetails
-    const verified = job.status === 'delivered' && (job.report?.verified ?? inspected.verified)
+    const verified = verifiedOf(job)
     const { nextAction, recommendedNextPollSec } = nextActionForStatus(job)
 
     return {
@@ -580,7 +825,9 @@ export class ResearchService {
       ...(job.pendingQuestion !== undefined ? { pendingQuestion: job.pendingQuestion } : {}),
       ...(recommendedNextPollSec !== undefined ? { recommendedNextPollSec } : {}),
       nextAction,
-      ...(job.error !== undefined ? { error: job.error } : {}),
+      ...(job.error !== undefined
+        ? { error: { code: job.error.code, message: sanitizeHostPaths(job.error.message) } }
+        : {}),
     }
   }
 
@@ -607,6 +854,7 @@ export class ResearchService {
     const startStatus = initial.status
     const startStage = initial.liveStage
     const startHitlLen = initial.hitlLog.length
+    const startViewSignature = statusViewSignature(this.getStatusView(jobId))
 
     await new Promise<void>((resolveWait) => {
       let settled = false
@@ -617,6 +865,8 @@ export class ResearchService {
         settled = true
         clearTimeout(timer)
         if (progressTimer !== undefined) clearInterval(progressTimer)
+        clearInterval(viewPollTimer)
+        this.disposeWaiters.delete(cleanup)
         const set = this.changeListeners.get(jobId)
         if (set !== undefined) {
           set.delete(onChange)
@@ -626,13 +876,21 @@ export class ResearchService {
         resolveWait()
       }
 
+      const recordChanged = (updated: JobRecord): boolean => (
+        updated.status !== startStatus
+        || updated.liveStage !== startStage
+        || updated.hitlLog.length !== startHitlLen
+      )
+      const derivedViewChanged = (): boolean => (
+        statusViewSignature(this.getStatusView(jobId)) !== startViewSignature
+      )
+
       const onAbort = () => { cleanup() }
       const onChange = (updated: JobRecord) => {
-        if (
-          updated.status !== startStatus
-          || updated.liveStage !== startStage
-          || updated.hitlLog.length !== startHitlLen
-        ) {
+        if (recordChanged(updated)) { cleanup(); return }
+        try {
+          if (derivedViewChanged()) cleanup()
+        } catch {
           cleanup()
         }
       }
@@ -643,6 +901,7 @@ export class ResearchService {
         this.changeListeners.set(jobId, set)
       }
       set.add(onChange)
+      this.disposeWaiters.add(cleanup)
       signal?.addEventListener('abort', onAbort, { once: true })
 
       if (onTick !== undefined) {
@@ -656,15 +915,23 @@ export class ResearchService {
         }, 4_000)
       }
 
+      // BUG-954：盘面派生的 stage/evidence 等变化不产生 persist；有界轮询同一投影摘要即时唤醒。
+      const viewPollTimer = setInterval(() => {
+        try {
+          if (derivedViewChanged()) cleanup()
+        } catch {
+          cleanup()
+        }
+      }, 100)
+
       const timer = setTimeout(cleanup, boundedSec * 1_000)
 
       // 防止注册监听前状态已变化的竞态
       const current = this.jobs.get(jobId)
       if (
         current === undefined
-        || current.status !== startStatus
-        || current.liveStage !== startStage
-        || current.hitlLog.length !== startHitlLen
+        || recordChanged(current)
+        || derivedViewChanged()
       ) {
         cleanup()
       }
@@ -686,7 +953,7 @@ export class ResearchService {
       jobId: j.jobId,
       topic: j.topic,
       status: j.status,
-      verified: j.status === 'delivered' && (j.report?.verified === true || j.report?.readiness === 'PASS'),
+      verified: verifiedOf(j),
       readiness: j.report?.readiness ?? 'UNKNOWN',
       createdAt: j.createdAt,
       updatedAt: j.updatedAt,
@@ -720,36 +987,41 @@ export class ResearchService {
     }
 
     if (input.action === 'use_recommended') {
-      if (
-        job.pendingQuestion.mustAskUser
-        || job.pendingQuestion.recommendedAnswers.length === 0
-        || job.pendingQuestion.recommendedAnswers.length < job.pendingQuestion.questions.length
-      ) {
+      const recommendations = job.pendingQuestion.recommendedAnswers
+      const recommendationIds = recommendations.map(item => item.id.trim())
+      // BUG-964：空 selected/custom 的推荐不是「明确推荐」；必须每题恰好一条且非空。
+      const recommendationComplete = recommendations.length === job.pendingQuestion.questions.length
+        && new Set(recommendationIds).size === recommendationIds.length
+        && job.pendingQuestion.questions.every(question => {
+          const item = recommendations.find(candidate => candidate.id.trim() === question.id.trim())
+          if (item === undefined) return false
+          return item.selected.some(value => value.trim() !== '')
+            || (typeof item.custom === 'string' && item.custom.trim() !== '')
+        })
+      if (job.pendingQuestion.mustAskUser || !recommendationComplete) {
         throw new ResearchServiceError(
           'NO_RECOMMENDED_ANSWER',
           `Pending question "${job.pendingQuestion.questionId}" has no complete explicit recommended answers (mustAskUser=${String(job.pendingQuestion.mustAskUser)}, covered=${job.pendingQuestion.recommendedAnswers.length}/${job.pendingQuestion.questions.length}). Use action="reply_question" with explicit answers after confirming with the user.`,
         )
       }
     } else {
-      const hasAnswersArr = input.answers !== undefined && input.answers.some((item) => {
-        const sOk = item.selected !== undefined && item.selected.some(s => s.trim() !== '')
-        const cOk = typeof item.custom === 'string' && item.custom.trim() !== ''
-        return item.id.trim() !== '' && (sOk || cOk)
-      })
-      const hasSelected = Array.isArray(input.selected) && input.selected.some(s => typeof s === 'string' && s.trim() !== '')
-      const hasCustom = typeof input.custom === 'string' && input.custom.trim() !== ''
-      if (!hasAnswersArr && !hasSelected && !hasCustom) {
-        throw new ResearchServiceError(
-          'EMPTY_ANSWER',
-          'reply_question requires non-empty answers[], selected options, or custom text',
-        )
-      }
+      validateReplyQuestionInput(job.pendingQuestion, input)
     }
+
+    // BUG-947：resume 也是入队路径，必须与 inquire 过同一容量判据；饱和时不改挂起记录。
+    this.assertQueueCapacity()
 
     const pending = job.pendingQuestion
     const promptText = formatCallerAnswerPrompt(pending, input)
     const now = new Date().toISOString()
-    const { pendingQuestion: _dropped, ...withoutPending } = job
+    // BUG-950：恢复时清掉上一次挂起残留的 liveStage/guard 投影，由盘面或后续 onProgress 重新给出。
+    const {
+      pendingQuestion: _dropped,
+      liveStage: _staleLiveStage,
+      liveGuardBlock: _staleLiveGuardBlock,
+      liveGuardMessage: _staleLiveGuardMessage,
+      ...withoutPending
+    } = job
     const resumedRecord: JobRecord = {
       ...withoutPending,
       status: 'queued',
@@ -905,7 +1177,12 @@ export class ResearchService {
 
     if (artifact === 'final') {
       const rel = inspected.finalFiles.audit
-      const text = (rel !== null ? safeRead(rel) : null) ?? job.report?.content ?? null
+      const onDisk = rel !== null ? safeRead(rel) : null
+      let text = onDisk !== null && onDisk.trim() !== '' ? onDisk : null
+      if (text === null) {
+        const fallback = job.report?.content ?? null
+        if (fallback !== null && fallback.trim() !== '') text = fallback
+      }
       if (text === null) {
         throw new ResearchServiceError('ARTIFACT_NOT_FOUND', `Final audit report is not available for job ${job.jobId}`)
       }
@@ -914,7 +1191,8 @@ export class ResearchService {
         inspected,
         text,
         mimeType: 'text/markdown',
-        resourceUri: `deep-research://jobs/${job.jobId}/report`,
+        // BUG-982：final 与 readable 是不同工件，必须各有可 round-trip 的独立资源 URI。
+        resourceUri: `deep-research://jobs/${job.jobId}/final`,
       }
     }
 
@@ -922,11 +1200,28 @@ export class ResearchService {
     const primaryRel = inspected.finalFiles.preferred
       ?? inspected.finalFiles.audit
       ?? (job.status === 'partial_unverified' ? 'findings.md' : null)
-    let text = primaryRel !== null ? safeRead(primaryRel) : null
-    if (text === null && job.status === 'partial_unverified') {
-      text = safeRead('review.md')
+    const candidates: string[] = []
+    if (primaryRel !== null) candidates.push(primaryRel)
+    if (inspected.finalFiles.audit !== null && inspected.finalFiles.audit !== primaryRel) {
+      candidates.push(inspected.finalFiles.audit)
     }
-    text ??= job.report?.content ?? null
+    if (job.status === 'partial_unverified') {
+      if (primaryRel !== 'findings.md') candidates.push('findings.md')
+      candidates.push('review.md')
+    }
+    // BUG-956：0 字节/纯空白的 preferred reader 不是可用内容 → 回退 audit，再回退 report.content。
+    let text: string | null = null
+    for (const rel of candidates) {
+      const candidate = safeRead(rel)
+      if (candidate !== null && candidate.trim() !== '') {
+        text = candidate
+        break
+      }
+    }
+    if (text === null) {
+      const fallback = job.report?.content ?? null
+      if (fallback !== null && fallback.trim() !== '') text = fallback
+    }
     if (text === null) {
       throw new ResearchServiceError('ARTIFACT_NOT_FOUND', `No report artifact found on disk for job ${job.jobId}`)
     }
@@ -978,8 +1273,15 @@ export class ResearchService {
     }
 
     const isUnverified = job.status === 'partial_unverified'
-    if (isUnverified && raw.mimeType === 'text/markdown' && !body.startsWith(PARTIAL_UNVERIFIED_BANNER)) {
-      body = `${PARTIAL_UNVERIFIED_BANNER}\n\n${body}`
+    body = withPartialUnverifiedBanner(body, { status: job.status, mimeType: raw.mimeType })
+
+    // BUG-949：续读参数唯一事实源——nextAction 与分页尾注都从它构造，section/evidenceId 不丢。
+    const continuation: ContinuationCall = {
+      jobId: job.jobId,
+      view,
+      artifact,
+      ...(typeof options.section === 'string' && options.section.trim() !== '' ? { section: options.section } : {}),
+      ...(options.evidenceId !== undefined ? { evidenceId: options.evidenceId } : {}),
     }
 
     const paged = paginateArtifactText({
@@ -990,21 +1292,21 @@ export class ResearchService {
       view,
       artifact,
       resourceUri: raw.resourceUri,
-      ...(options.section !== undefined ? { section: options.section } : {}),
-      ...(options.evidenceId !== undefined ? { evidenceId: options.evidenceId } : {}),
+      ...(continuation.section !== undefined ? { section: continuation.section } : {}),
+      ...(continuation.evidenceId !== undefined ? { evidenceId: continuation.evidenceId } : {}),
     })
 
     const outline = view === 'brief' && raw.mimeType === 'text/markdown'
       ? extractMarkdownOutline(raw.text)
       : undefined
     const readinessDetails = raw.inspected.readinessDetails
-    const verified = job.status === 'delivered' && (job.report.verified ?? raw.inspected.verified)
+    const verified = verifiedOf(job)
     const verificationWarning = isUnverified
       ? (job.report.disclaimer ?? `Critic verification did not pass (${readinessDetails.summary}). Disclose unverified status before citing.`)
       : undefined
 
     const nextAction = paged.hasMore
-      ? `Content truncated (${paged.returnedChars}/${paged.totalChars} chars). Call research_report(jobId=${JSON.stringify(job.jobId)}, view=${JSON.stringify(view === 'brief' ? 'full' : view)}, artifact=${JSON.stringify(artifact)}, offset=${String(paged.nextOffset)}) to continue, or inspect evidence via artifact="evidence_list".`
+      ? `Content truncated (${paged.returnedChars}/${paged.totalChars} chars). Call research_report(${nextCallArgs(continuation, paged.nextOffset ?? 0)}) to continue, or inspect evidence via artifact="evidence_list".`
       : (view === 'brief'
           ? `Brief view complete. Pass view="full" for complete prose or view="artifact" (artifact="evidence_list"|"review"|"readiness") to inspect sources and Critic audit.`
           : 'Full artifact delivered. Inspect artifact="evidence_list" or artifact="review" if source verification is needed.')
@@ -1122,13 +1424,14 @@ export class ResearchService {
       await inflight.catch(() => { /* @silent-catch: abort 流程只等待在飞任务清理完成，错误态由 job 记录权威表达 */ })
     }
     const latest = this.jobs.get(job.jobId) ?? job
-    if (latest.status === 'aborted') return latest
+    // BUG-953：await 期间 runSingle 可能已落 delivered/partial_unverified/failed 任一终态；终态不可逆。
+    if (isTerminalStatus(latest.status)) return latest
     const { pendingQuestion: _dropped, ...rest } = latest
     const aborted: JobRecord = {
       ...rest,
       status: 'aborted',
       updatedAt: new Date().toISOString(),
-      error: { code: 'ABORTED', message: reason },
+      error: { code: 'ABORTED', message: sanitizeHostPaths(reason) },
     }
     this.persist(aborted)
     return aborted
@@ -1173,7 +1476,6 @@ export class ResearchService {
     signal: AbortSignal,
   ): Promise<void> {
     let outcome: RunnerOutcome
-    let liveHitlCount = 0
     const totalBudget = job.preferences.maxDurationMs
     const remainingDurationMs = totalBudget !== undefined
       ? Math.max(0, totalBudget - Math.max(0, Date.now() - Date.parse(job.createdAt)))
@@ -1186,7 +1488,6 @@ export class ResearchService {
         resume,
         ...(remainingDurationMs !== undefined ? { remainingDurationMs } : {}),
         onHitlEvent: (entry) => {
-          liveHitlCount += 1
           const cur = this.jobs.get(job.jobId)
           if (cur === undefined || cur.status === 'aborted') return
           this.persist({
@@ -1241,9 +1542,7 @@ export class ResearchService {
         status: 'delivered',
         updatedAt: now,
         autoReruns: outcome.autoReruns ?? latest.autoReruns,
-        hitlLog: liveHitlCount > 0 || outcome.hitlLogDelta === undefined
-          ? latest.hitlLog
-          : [...latest.hitlLog, ...outcome.hitlLogDelta],
+        hitlLog: mergeHitlLog(latest.hitlLog, outcome.hitlLogDelta),
         report: outcome.report,
       })
       return
@@ -1256,7 +1555,7 @@ export class ResearchService {
         status: 'suspended_waiting_caller',
         updatedAt: now,
         autoReruns: outcome.autoReruns,
-        hitlLog: liveHitlCount > 0 ? latest.hitlLog : [...latest.hitlLog, ...outcome.hitlLogDelta],
+        hitlLog: mergeHitlLog(latest.hitlLog, outcome.hitlLogDelta),
         pendingQuestion: outcome.pendingQuestion,
       })
       return
@@ -1270,7 +1569,7 @@ export class ResearchService {
         status: 'partial_unverified',
         updatedAt: now,
         autoReruns: outcome.autoReruns,
-        hitlLog: liveHitlCount > 0 ? latest.hitlLog : [...latest.hitlLog, ...outcome.hitlLogDelta],
+        hitlLog: mergeHitlLog(latest.hitlLog, outcome.hitlLogDelta),
         report: outcome.report,
       })
       return
@@ -1282,7 +1581,7 @@ export class ResearchService {
         ...rest,
         status: 'aborted',
         updatedAt: now,
-        error: { code: 'ABORTED', message: outcome.reason },
+        error: { code: 'ABORTED', message: sanitizeHostPaths(outcome.reason) },
       })
       return
     }
@@ -1292,27 +1591,39 @@ export class ResearchService {
       ...rest,
       status: 'failed',
       updatedAt: now,
-      error: { code: outcome.code, message: outcome.message },
+      error: { code: outcome.code, message: sanitizeHostPaths(outcome.message) },
     })
   }
 
   /** 服务退出 / stdin EOF 时调用：取消全部在飞任务并收割底层全部子进程（N7）。 */
   async dispose(): Promise<void> {
     this.disposed = true
-    this.queue.length = 0
-    for (const [jobId, listeners] of [...this.changeListeners.entries()]) {
-      const rec = this.jobs.get(jobId)
-      if (rec !== undefined) {
-        for (const cb of [...listeners]) {
-          try { cb(rec) } catch { /* @silent-catch: dispose 唤醒阶段忽略单个监听异常 */ }
-        }
-      }
+
+    // BUG-946：清空 queue 前把排队中的 job 显式落终态，绝不能留下永远 queued 的僵尸。
+    const disposedAt = new Date().toISOString()
+    for (const jobId of new Set(this.queue.map(entry => entry.jobId))) {
+      const queued = this.jobs.get(jobId)
+      if (queued === undefined || isTerminalStatus(queued.status)) continue
+      const { pendingQuestion: _dropped, ...rest } = queued
+      this.persist({
+        ...rest,
+        status: 'aborted',
+        updatedAt: disposedAt,
+        error: { code: 'SERVICE_DISPOSED', message: 'ResearchService was disposed before this queued job started' },
+      })
     }
-    this.changeListeners.clear()
+    this.queue.length = 0
     for (const controller of this.activeControllers.values()) {
       controller.abort(new Error('service_disposed'))
     }
     await Promise.allSettled([...this.inflightTasks.values()])
+
+    // BUG-945：在飞任务落终态后，用 service 级 dispose 信号立即唤醒全部长轮询等待者（不等计时器）。
+    for (const wake of [...this.disposeWaiters]) {
+      try { wake() } catch { /* @silent-catch: dispose 唤醒阶段忽略单个等待者异常 */ }
+    }
+    this.disposeWaiters.clear()
+    this.changeListeners.clear()
     await this.runner.disposeAll()
   }
 }

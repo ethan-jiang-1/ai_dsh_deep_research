@@ -212,7 +212,7 @@
   },
   "mcp-contract.entry.ts": {
     "tier": "dev-only",
-    "reason": "T0 已进默认 pnpm test；T1–T3 跨插件契约（sdk-wire / mcp-wire / cleanroom）由 .github/workflows/mcp.yml 按路径触发，不在 ci/nightly 主流重复跑",
+    "reason": "T0 已进默认 pnpm test；T1–T3 跨插件契约（sdk-wire / mcp-wire / cleanroom）由 .github/workflows/mcp.yml 按路径触发（含 vendor/dsh/**，DSH pin 变更必跑），不在 ci/nightly 主流重复跑（required 3/3、nightly 13/13 预算已满）",
     "cost": "slow",
     "uniqueClaim": "真 deep-research-sdk + 脚本化 SSE Mock（HITL1/HITL2、FAIL→partial_unverified、disposed→resume、并发中止隔离）+ 真 MCP stdio/HTTP（0 字节指令、EOF 0 孤儿、401/403）+ pnpm pack 双包空白 HOME 真安装与已安装 bin 验收",
     "oracle": [

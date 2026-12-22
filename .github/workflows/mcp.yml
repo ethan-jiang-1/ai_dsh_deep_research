@@ -1,5 +1,5 @@
 # mcp — 条件触发的跨插件 MCP 服务（T0 单元/PBT + T1 sdk-wire + T2 mcp-wire + T3 cleanroom）零人工门禁。
-# 当 mcp/**、核心壳核分离层或 MCP 契约冒烟改动时在 push/PR 自动运行；非相关改动 0 耗时。
+# 当 mcp/**、核心壳核分离层、vendor/dsh pin 或其 helper/构建脚本或 MCP 契约冒烟改动时在 push/PR 自动运行；非相关改动 0 耗时。
 name: mcp
 
 on:
@@ -8,8 +8,14 @@ on:
     paths:
       - 'mcp/**'
       - 'packages/deep-research-pack/**'
+      - 'vendor/dsh/**'
       - 'checks/smoke/mcp-contract.entry.ts'
-      - 'checks/lib/harness/scripted-messages-mock.ts'
+      - 'checks/lib/harness/**'
+      - 'checks/lib/shared/cli-entry.ts'
+      - 'checks/lib/shared/env.ts'
+      - 'checks/lib/shared/unknown-readers.ts'
+      - 'tools/build/**'
+      - 'tools/env.sh'
       - '.github/actions/setup-vendor/**'
       - '.github/workflows/mcp.yml'
   pull_request:
@@ -17,8 +23,14 @@ on:
     paths:
       - 'mcp/**'
       - 'packages/deep-research-pack/**'
+      - 'vendor/dsh/**'
       - 'checks/smoke/mcp-contract.entry.ts'
-      - 'checks/lib/harness/scripted-messages-mock.ts'
+      - 'checks/lib/harness/**'
+      - 'checks/lib/shared/cli-entry.ts'
+      - 'checks/lib/shared/env.ts'
+      - 'checks/lib/shared/unknown-readers.ts'
+      - 'tools/build/**'
+      - 'tools/env.sh'
       - '.github/actions/setup-vendor/**'
       - '.github/workflows/mcp.yml'
   workflow_dispatch:

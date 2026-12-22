@@ -237,7 +237,7 @@
 | shared | `shared/markdown-mask` | `tests/cockpit/lib/shared/markdown-mask-diff.spec.ts`<br>`tests/contracts/markdown-mask-conformance.spec.ts`<br>`tests/contracts/skill-parser-contract.spec.ts` |
 | shared | `shared/text-fold` | `tests/cockpit/lib/run/artifact-content.spec.ts`<br>`tests/cockpit/lib/run/artifact-read.spec.ts`<br>`tests/cockpit/lib/shared/text-fold.spec.ts` |
 | shared | `shared/uuid` | `tests/cockpit/lib/shared/uuid.spec.ts` |
-| shared | `shared/version-range` | `tests/pack/scripts/presets.spec.ts`<br>`tests/pack/scripts/version-range.spec.ts` |
+| shared | `shared/version-range` | `mcp/tests/unit/cli-entry.spec.ts`<br>`tests/pack/scripts/presets.spec.ts`<br>`tests/pack/scripts/version-range.spec.ts` |
 | workspace | `workspace/research-defaults` | `tests/cockpit/client/research-commands-shortcuts.spec.ts`<br>`tests/cockpit/lib/events/research-references.spec.ts`<br>`tests/cockpit/lib/method-library/library-fold.spec.ts`<br>`tests/cockpit/lib/workspace/research-defaults-property.spec.ts`<br>`tests/cockpit/shared/client-pure-logic.spec.ts`<br>`tests/cockpit/shared/defaults-ui.spec.ts`<br>`tests/pack/defaults/defaults-command.spec.ts`<br>`tests/pack/defaults/defaults-effect.spec.ts`<br>`tests/pack/defaults/research-defaults.spec.ts` |
 | workspace | `workspace/runs-catalog` | `tests/cockpit/lib/workspace/runs-catalog.spec.ts` |
 | workspace | `workspace/sidebar-partition` | `tests/cockpit/client/exploratory-round5-ui-contracts.spec.ts`<br>`tests/cockpit/client/research-bugs-640-656.spec.ts`<br>`tests/cockpit/client/research-sidebar.spec.ts`<br>`tests/cockpit/lib/workspace/sidebar-partition.spec.ts` |
@@ -376,18 +376,18 @@
 
 | 模块 | 测试 |
 |---|---|
-| `artifacts` | `mcp/tests/unit/service-idempotency.spec.ts` |
+| `artifacts` | `mcp/tests/unit/service-idempotency.spec.ts`<br>`tests/contracts/markdown-metamorphic-oracle.spec.ts` |
 | `bootstrap` | `mcp/tests/unit/deals-guard-compat.spec.ts` |
 | `cli-entry` | `mcp/tests/unit/cli-entry.spec.ts` |
-| `doctor` | `mcp/tests/unit/deals-guard-compat.spec.ts` |
-| `fake-runner` | `mcp/tests/unit/deals-guard-compat.spec.ts`<br>`mcp/tests/unit/service-idempotency.spec.ts` |
+| `doctor` | `mcp/tests/unit/cli-entry.spec.ts`<br>`mcp/tests/unit/deals-guard-compat.spec.ts` |
+| `fake-runner` | `mcp/tests/unit/deals-guard-compat.spec.ts`<br>`mcp/tests/unit/http-server.spec.ts`<br>`mcp/tests/unit/service-idempotency.spec.ts` |
 | `hitl-resolver` | `mcp/tests/unit/hitl-resolver.spec.ts` |
-| `http-server` | `mcp/tests/unit/deals-guard-compat.spec.ts` |
-| `index` | — |
+| `http-server` | `mcp/tests/unit/deals-guard-compat.spec.ts`<br>`mcp/tests/unit/http-server.spec.ts` |
+| `index` | `mcp/tests/unit/cli-entry.spec.ts` |
 | `schemas` | — |
 | `sdk-client` | `mcp/tests/unit/deals-guard-compat.spec.ts` |
-| `sdk-runner` | — |
-| `service` | `mcp/tests/unit/deals-guard-compat.spec.ts`<br>`mcp/tests/unit/service-idempotency.spec.ts` |
+| `sdk-runner` | `mcp/tests/unit/service-idempotency.spec.ts` |
+| `service` | `mcp/tests/unit/deals-guard-compat.spec.ts`<br>`mcp/tests/unit/http-server.spec.ts`<br>`mcp/tests/unit/service-idempotency.spec.ts` |
 | `stdio-client` | — |
-| `tools` | `mcp/tests/unit/deals-guard-compat.spec.ts` |
-| `types` | `mcp/tests/unit/hitl-resolver.spec.ts` |
+| `tools` | `mcp/tests/unit/deals-guard-compat.spec.ts`<br>`mcp/tests/unit/service-idempotency.spec.ts` |
+| `types` | `mcp/tests/unit/hitl-resolver.spec.ts`<br>`mcp/tests/unit/service-idempotency.spec.ts` |

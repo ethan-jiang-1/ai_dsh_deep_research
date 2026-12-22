@@ -9,8 +9,26 @@
  */
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
 
-const SECRET_ENV_RE = /(KEY|SECRET|TOKEN|PASSWORD)/i
-const PROXY_ENV_RE = /^(?:HTTP_PROXY|HTTPS_PROXY|ALL_PROXY|NO_PROXY)$/i
+/**
+ * 父进程环境显式白名单（BUG-976）。只透传运行时必需的通用变量；任何凭据或凭据指针
+ * （DATABASE_URL / SSH_AUTH_SOCK / GOOGLE_APPLICATION_CREDENTIALS / KUBECONFIG / AWS_PROFILE …）
+ * 都不在名单里。API key / baseUrl 只经 explicit 显式传入，绝不让父进程的同名变量漏进来。
+ */
+const INHERITED_ENV_ALLOWLIST = new Set([
+  'PATH',
+  'HOME',
+  'TMPDIR',
+  'TMP',
+  'TEMP',
+  'LANG',
+  'TERM',
+  'TZ',
+  'DSH_HOME',
+])
+
+function isInheritedEnvKey(key: string): boolean {
+  return INHERITED_ENV_ALLOWLIST.has(key) || key.startsWith('LC_')
+}
 
 /** 清洗父进程环境变量并仅叠加显式白名单（N11 凭据防泄露）。 */
 export function buildScrubbedChildEnv(
@@ -20,13 +38,29 @@ export function buildScrubbedChildEnv(
   const out: NodeJS.ProcessEnv = {}
   for (const [key, value] of Object.entries(parentEnv)) {
     if (value === undefined) continue
-    if (SECRET_ENV_RE.test(key) || PROXY_ENV_RE.test(key)) continue
+    if (!isInheritedEnvKey(key)) continue
     out[key] = value
   }
   for (const [key, value] of Object.entries(explicit)) {
     if (value !== undefined) out[key] = value
   }
   return out
+}
+
+/** 带超时的 `Promise.race`：谁赢都 `clearTimeout`，timer 也不阻止事件循环自然退出（BUG-977）。 */
+async function raceWithTimeout<T>(promise: Promise<T>, ms: number): Promise<T | 'timeout'> {
+  let timer: NodeJS.Timeout | undefined
+  try {
+    return await Promise.race<T | 'timeout'>([
+      promise,
+      new Promise<'timeout'>((resolveTimeout) => {
+        timer = setTimeout(() => { resolveTimeout('timeout') }, ms)
+        timer.unref()
+      }),
+    ])
+  } finally {
+    if (timer !== undefined) clearTimeout(timer)
+  }
 }
 
 interface JsonRpcFrame {
@@ -221,6 +255,7 @@ export class SdkJsonRpcClient {
         this.pending.delete(id)
         rejectReq(new Error(`SDK RPC ${method} timed out after ${timeoutMs}ms`))
       }, timeoutMs)
+      timer.unref()
       this.pending.set(id, {
         resolve: (value) => { clearTimeout(timer); resolveReq(value) },
         reject: (error) => { clearTimeout(timer); rejectReq(error) },
@@ -261,16 +296,10 @@ export class SdkJsonRpcClient {
     }
 
     if (!this.hasExited()) {
-      const winner = await Promise.race([
-        this.exitPromise.then(() => 'exited' as const),
-        new Promise<'timeout'>(res => setTimeout(() => { res('timeout') }, graceMs)),
-      ])
+      const winner = await raceWithTimeout(this.exitPromise.then(() => 'exited' as const), graceMs)
       if (winner === 'timeout' && !this.hasExited()) {
         try { this.child.kill('SIGTERM') } catch { /* @silent-catch: 子进程已退出时 SIGTERM 抛 ESRCH 属预期清理竞态 */ }
-        const second = await Promise.race([
-          this.exitPromise.then(() => 'exited' as const),
-          new Promise<'timeout'>(res => setTimeout(() => { res('timeout') }, 3_000)),
-        ])
+        const second = await raceWithTimeout(this.exitPromise.then(() => 'exited' as const), 3_000)
         if (second === 'timeout' && !this.hasExited()) {
           try { this.child.kill('SIGKILL') } catch { /* @silent-catch: 子进程已退出时 SIGKILL 抛 ESRCH 属预期清理竞态 */ }
           await this.exitPromise

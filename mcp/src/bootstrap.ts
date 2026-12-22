@@ -3,8 +3,9 @@
  *
  * 按 DSH 0.3.0-rc.4 真实 `installedProfilePackageNames` 装配语义：
  *   - `dsh.profile.bundles` 仅保留官方 3 项（`@deepseek-ai/dsh-base`、`@deepseek-ai/dsh-sdk-app`、`@deepseek-ai/dsh-sdk-preset`）；
- *   - `dsh-deep-research-pack` 放进 `dependencies` 并通过版本戳 + 临时 staging 目录原子切换物化到 `node_modules/dsh-deep-research-pack`
- *     （消除多进程并发共享同一 `DSH_HOME` 时的 `rmSync`/`cpSync` 竞态，D8）；
+ *   - `dsh-deep-research-pack` 放进 `dependencies` 并通过整棵内容戳 + 内容寻址版本目录物化，
+ *     `node_modules/dsh-deep-research-pack` 是指向版本目录的 symlink，靠一次 rename 原子切换
+ *     （消除多进程并发共享同一 `DSH_HOME` 时的空窗与 `rmSync`/`cpSync` 竞态，D8）；
  *   - 绝不加载人类 Web 壳 `cordis.patch.yml`，启动时用多 `--patch` 依次叠加 `core.patch.yml` + 7 个 preset/worker patch + 独立运行 overlay。
  */
 import { execFileSync } from 'node:child_process'
@@ -13,17 +14,20 @@ import { createRequire } from 'node:module'
 import {
   cpSync,
   existsSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
+  readlinkSync,
   renameSync,
   rmSync,
   statSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join, resolve } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
 
 const PACK_ITEMS_TO_COPY = [
   'package.json',
@@ -77,35 +81,47 @@ function atomicWriteText(filePath: string, content: string): void {
   renameSync(tmpPath, filePath)
 }
 
-function computeSourceStamp(absSource: string): string {
-  const st = statSync(absSource)
+/** 收集会被复制进 profile 的全部相对文件路径（排序、稳定；只看 `PACK_ITEMS_TO_COPY`）。 */
+function collectStampFiles(rootDir: string): string[] {
+  const files: string[] = []
+  const visit = (rel: string): void => {
+    const abs = rel === '' ? rootDir : join(rootDir, rel)
+    let entries
+    try {
+      entries = readdirSync(abs, { withFileTypes: true })
+    } catch { /* @silent-catch: 内容戳遍历时读不到的子目录不参与哈希；后续物化会以缺失文件暴露 */ return }
+    entries.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
+    for (const entry of entries) {
+      const childRel = rel === '' ? entry.name : `${rel}/${entry.name}`
+      if (entry.isDirectory()) visit(childRel)
+      else files.push(childRel)
+    }
+  }
+  for (const item of PACK_ITEMS_TO_COPY) {
+    const abs = join(rootDir, item)
+    if (!existsSync(abs)) continue
+    if (lstatSync(abs).isDirectory()) visit(item)
+    else files.push(item)
+  }
+  return files.sort()
+}
+
+/**
+ * 整棵被复制内容的 sha256 内容戳（BUG-974）：路径 + 字节，不再用固定探针文件与 mtime。
+ * 目录源与 tarball 解包后的 `package/` 走同一算法，同内容必得同戳。
+ */
+function computeSourceStamp(rootDir: string): string {
   const h = createHash('sha256')
-  h.update(absSource)
-  if (st.isFile()) {
-    h.update(`file:${st.size}:${Math.trunc(st.mtimeMs)}`)
-    return h.digest('hex')
-  }
-  const probeFiles = [
-    'package.json',
-    'core.patch.yml',
-    'lib/index.js',
-    'lib/guards.js',
-    'lib/hitl.js',
-    'lib/domain.js',
-    'content/manual.md',
-  ]
-  for (const rel of probeFiles) {
-    const p = join(absSource, rel)
-    if (!existsSync(p)) continue
-    const pst = statSync(p)
-    h.update(`${rel}:${pst.size}:${Math.trunc(pst.mtimeMs)}|`)
-  }
-  for (const dirName of ['presets', 'workers']) {
-    const subDir = join(absSource, dirName)
-    if (!existsSync(subDir)) continue
-    for (const file of readdirSync(subDir).filter(f => f.endsWith('.patch.yml')).sort()) {
-      const pst = statSync(join(subDir, file))
-      h.update(`${dirName}/${file}:${pst.size}:${Math.trunc(pst.mtimeMs)}|`)
+  h.update('dsh-mcp-pack-content-v1\0')
+  for (const rel of collectStampFiles(rootDir)) {
+    const abs = join(rootDir, rel)
+    const st = lstatSync(abs)
+    if (st.isSymbolicLink()) {
+      h.update(`l\0${rel}\0${readlinkSync(abs)}\0`)
+    } else if (st.isFile()) {
+      h.update(`f\0${rel}\0${st.size}\0`)
+      h.update(readFileSync(abs))
+      h.update('\0')
     }
   }
   return h.digest('hex')
@@ -122,38 +138,102 @@ function readExistingStamp(destDir: string): string | null {
   }
 }
 
+/**
+ * macOS APFS 上 symlink 被 rename 替换的瞬间，并发 open 可能短暂 EINVAL（立即重试即成功，
+ * 不是缺失窗口）。只重试这一个瞬时错误；ENOENT / ENOTEMPTY 等真实并发错误原样抛出。
+ */
+function retryTransientSymlinkSwap<T>(read: () => T, attempts = 5): T {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      return read()
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'EINVAL' || attempt >= attempts - 1) throw error
+    }
+  }
+}
+
+/**
+ * 把 `destDir` 指向内容寻址的 `versionDir`（BUG-975）。
+ * dest 是 symlink 时用一次 `rename(tempLink, destDir)` 原子替换，读者全程看到完整旧/新版本；
+ * 旧布局的真实目录只做一次迁移（移走后立刻装 symlink），重试环吸收并发迁移。
+ */
+function switchPackPointer(destDir: string, versionDir: string, sourceStamp: string): void {
+  const parentDir = dirname(destDir)
+  for (let attempt = 0; attempt < 50; attempt += 1) {
+    if (readExistingStamp(destDir) === sourceStamp) return
+    const destStat = lstatSync(destDir, { throwIfNoEntry: false })
+    const tempLink = join(parentDir, `.dsh-pack-link-${process.pid}-${randomUUID().slice(0, 8)}`)
+    symlinkSync(basename(versionDir), tempLink, 'dir')
+    try {
+      if (destStat === undefined || destStat.isSymbolicLink()) {
+        try {
+          renameSync(tempLink, destDir)
+          return
+        } catch (error) {
+          if (readExistingStamp(destDir) === sourceStamp) return
+          if (attempt === 49) throw error
+          continue
+        }
+      }
+      const legacyDir = join(parentDir, `.dsh-pack-legacy-${process.pid}-${randomUUID().slice(0, 8)}`)
+      try {
+        renameSync(destDir, legacyDir)
+      } catch {
+        if (attempt === 49) throw new Error(`Could not move legacy pack directory aside: ${destDir}`)
+        continue
+      }
+      try {
+        renameSync(tempLink, destDir)
+        return
+      } catch (error) {
+        if (!existsSync(destDir) && existsSync(legacyDir)) renameSync(legacyDir, destDir)
+        throw error
+      } finally {
+        if (existsSync(legacyDir)) rmSync(legacyDir, { recursive: true, force: true })
+      }
+    } finally {
+      if (existsSync(tempLink)) rmSync(tempLink, { force: true })
+    }
+  }
+  throw new Error(`Could not install pack pointer for ${destDir}`)
+}
+
 function materializePackSource(source: string, destDir: string): void {
   const absSource = resolve(source)
   if (!existsSync(absSource)) {
     throw new Error(`deep-research-pack source does not exist: ${absSource}`)
   }
   const st = statSync(absSource)
-  const sourceStamp = computeSourceStamp(absSource)
-  if (existsSync(join(destDir, 'core.patch.yml')) && readExistingStamp(destDir) === sourceStamp) {
-    return
+  const isTarball = st.isFile() && (absSource.endsWith('.tgz') || absSource.endsWith('.tar.gz'))
+  if (!st.isDirectory() && !isTarball) {
+    throw new Error(`Unsupported packSource (expected directory or .tgz): ${absSource}`)
   }
 
-  const parentDir = dirname(destDir)
-  mkdirSync(parentDir, { recursive: true })
-  const stageDir = join(parentDir, `.dsh-pack-stage-${process.pid}-${randomUUID().slice(0, 8)}`)
-  mkdirSync(stageDir, { recursive: true })
-
+  let unpackDir: string | undefined
   try {
-    if (st.isFile() && (absSource.endsWith('.tgz') || absSource.endsWith('.tar.gz'))) {
-      const tmp = mkdtempSync(join(tmpdir(), 'dsh-pack-unpack-'))
-      try {
-        execFileSync('tar', ['-xzf', absSource, '-C', tmp], { stdio: 'pipe' })
-        const unpacked = join(tmp, 'package')
-        if (!existsSync(join(unpacked, 'package.json'))) {
-          throw new Error(`Invalid pack tarball (missing package/package.json): ${absSource}`)
-        }
-        cpSync(unpacked, stageDir, { recursive: true })
-      } finally {
-        rmSync(tmp, { recursive: true, force: true })
+    let contentRoot = absSource
+    if (isTarball) {
+      unpackDir = mkdtempSync(join(tmpdir(), 'dsh-pack-unpack-'))
+      execFileSync('tar', ['-xzf', absSource, '-C', unpackDir], { stdio: 'pipe' })
+      contentRoot = join(unpackDir, 'package')
+      if (!existsSync(join(contentRoot, 'package.json'))) {
+        throw new Error(`Invalid pack tarball (missing package/package.json): ${absSource}`)
       }
-    } else if (st.isDirectory()) {
+    }
+
+    const sourceStamp = computeSourceStamp(contentRoot)
+    if (existsSync(join(destDir, 'core.patch.yml')) && readExistingStamp(destDir) === sourceStamp) {
+      return
+    }
+
+    const parentDir = dirname(destDir)
+    mkdirSync(parentDir, { recursive: true })
+    const stageDir = join(parentDir, `.dsh-pack-stage-${process.pid}-${randomUUID().slice(0, 8)}`)
+    mkdirSync(stageDir, { recursive: true })
+
+    try {
       for (const item of PACK_ITEMS_TO_COPY) {
-        const from = join(absSource, item)
+        const from = join(contentRoot, item)
         if (existsSync(from)) {
           cpSync(from, join(stageDir, item), { recursive: true })
         }
@@ -161,46 +241,27 @@ function materializePackSource(source: string, destDir: string): void {
       if (!existsSync(join(stageDir, 'core.patch.yml'))) {
         throw new Error(`Invalid deep-research-pack directory (missing core.patch.yml): ${absSource}`)
       }
-    } else {
-      throw new Error(`Unsupported packSource (expected directory or .tgz): ${absSource}`)
-    }
+      writeFileSync(join(stageDir, STAMP_FILENAME), `${JSON.stringify({ stamp: sourceStamp })}\n`, 'utf8')
 
-    writeFileSync(join(stageDir, STAMP_FILENAME), `${JSON.stringify({ stamp: sourceStamp })}\n`, 'utf8')
-
-    // 原子目录切换：先移走旧目录到同父目录临时名，再 rename stageDir → destDir，最后清旧目录。
-    // 若并发进程抢先换入相同 stamp，直接清理本地 stageDir 即可，绝不删毁对方正在读的目录。
-    const backupDir = join(parentDir, `.dsh-pack-old-${process.pid}-${randomUUID().slice(0, 8)}`)
-    let movedOld = false
-    if (existsSync(destDir)) {
-      if (readExistingStamp(destDir) === sourceStamp) {
-        return
+      // 内容寻址版本目录：同内容并发只会有一次 rename 成功，其余复用已就绪目录。
+      const versionDir = join(parentDir, `.dsh-pack-v-${sourceStamp}`)
+      if (!(existsSync(join(versionDir, STAMP_FILENAME)) && readExistingStamp(versionDir) === sourceStamp)) {
+        try {
+          renameSync(stageDir, versionDir)
+        } catch (error) {
+          if (!(existsSync(join(versionDir, STAMP_FILENAME)) && readExistingStamp(versionDir) === sourceStamp)) {
+            throw error
+          }
+        }
       }
-      try {
-        renameSync(destDir, backupDir)
-        movedOld = true
-      } catch {
-        /* @silent-catch: 并发进程已换走 destDir 时继续检查目标 stamp */
-      }
-    }
-    try {
-      renameSync(stageDir, destDir)
-    } catch (error) {
-      if (readExistingStamp(destDir) === sourceStamp) {
-        return
-      }
-      if (movedOld && existsSync(backupDir) && !existsSync(destDir)) {
-        renameSync(backupDir, destDir)
-      }
-      throw error
+      switchPackPointer(destDir, versionDir, sourceStamp)
     } finally {
-      if (movedOld && existsSync(backupDir)) {
-        rmSync(backupDir, { recursive: true, force: true })
+      if (existsSync(stageDir)) {
+        rmSync(stageDir, { recursive: true, force: true })
       }
     }
   } finally {
-    if (existsSync(stageDir)) {
-      rmSync(stageDir, { recursive: true, force: true })
-    }
+    if (unpackDir !== undefined) rmSync(unpackDir, { recursive: true, force: true })
   }
 }
 
@@ -214,7 +275,9 @@ export function ensureSdkProfile(options: BootstrapSdkProfileOptions): Bootstrap
   mkdirSync(profileDir, { recursive: true })
   materializePackSource(packSource, packDest)
 
-  const pkg = JSON.parse(readFileSync(join(packDest, 'package.json'), 'utf8').replace(/^\uFEFF/, '')) as { version?: string }
+  const pkg = JSON.parse(
+    retryTransientSymlinkSwap(() => readFileSync(join(packDest, 'package.json'), 'utf8')).replace(/^\uFEFF/, ''),
+  ) as { version?: string }
   const packVersion = typeof pkg.version === 'string' ? pkg.version : '0.0.0'
 
   const profileManifest = {
@@ -262,18 +325,18 @@ export function ensureSdkProfile(options: BootstrapSdkProfileOptions): Bootstrap
   const overlayPath = join(profileDir, 'deep-research-sdk.overlay.patch.yml')
   atomicWriteText(overlayPath, `${overlayLines.join('\n')}\n`)
 
-  const presetFiles = existsSync(join(packDest, 'presets'))
-    ? readdirSync(join(packDest, 'presets'))
-        .filter(f => f.endsWith('.patch.yml'))
-        .sort()
-        .map(f => join(packDest, 'presets', f))
-    : []
-  const workerFiles = existsSync(join(packDest, 'workers'))
-    ? readdirSync(join(packDest, 'workers'))
-        .filter(f => f.endsWith('.patch.yml'))
-        .sort()
-        .map(f => join(packDest, 'workers', f))
-    : []
+  const listPatchFiles = (subDir: string): string[] => {
+    let names: string[]
+    try {
+      names = retryTransientSymlinkSwap(() => readdirSync(join(packDest, subDir)))
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return []
+      throw error
+    }
+    return names.filter(f => f.endsWith('.patch.yml')).sort().map(f => join(packDest, subDir, f))
+  }
+  const presetFiles = listPatchFiles('presets')
+  const workerFiles = listPatchFiles('workers')
 
   const patches = [
     join(packDest, 'core.patch.yml'),

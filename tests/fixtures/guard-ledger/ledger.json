@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "scope": "失败类普查 D-1（24）+ D-2（17）+ 探索批 A–F（BUG-160..208，49）+ 批 G（BUG-209..218）全量闭集；oracleType 与 asset-ledger 同源双向对账；反向：守卫标题声称的 BUG-nnn（≥191）必须入账；另收新批守卫 BUG-491（静默区播报门禁，provisional——卡未归档）；2026-12-05 批 BUG-640..656（17 张，含 655 的分屏去重）；2026-12-21 classics 第三轮批 BUG-910–944（35 张，guard-ledger 全量入账）",
+  "scope": "失败类普查 D-1（24）+ D-2（17）+ 探索批 A–F（BUG-160..208，49）+ 批 G（BUG-209..218）全量闭集；oracleType 与 asset-ledger 同源双向对账；反向：守卫标题声称的 BUG-nnn（≥191）必须入账；另收新批守卫 BUG-491（静默区播报门禁，provisional——卡未归档）；2026-12-05 批 BUG-640..656（17 张，含 655 的分屏去重）；2026-12-21 classics 第三轮批 BUG-910–944（35 张，guard-ledger 全量入账）；2026-12-22 classics 第四轮批 BUG-945–995（51 张，guard-ledger 全量入账）",
   "bugs": [
     {
       "id": "BUG-001",
@@ -160,7 +160,7 @@
       "guard": "tests/cockpit/lib/run/brief-fold.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
-      "redRecipe": "改 brief-fold 交付三行任一文案或锚点 → 精确断言红"
+      "redRecipe": "改 brief-fold 交付三行任一文案或锚点 → 精确用例红"
     },
     {
       "id": "BUG-034",
@@ -208,7 +208,7 @@
       "guard": "tests/cockpit/client/method-library/method-library-selection.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
-      "redRecipe": "在 client 源码写回 var(--x)0f 拼接 → 源码扫描与样式断言红"
+      "redRecipe": "在 client 源码写回 var(--x)0f 拼接 → 源码扫描与样式用例红"
     },
     {
       "id": "BUG-051",
@@ -256,7 +256,7 @@
       "guard": "tests/checks/harness/verify-gates.test.ts",
       "oracleType": "canonical",
       "status": "closed",
-      "redRecipe": "把负向先行断言 产品内(?!容) 改宽或删正反案例 → verify-gates / gates.e2e 红"
+      "redRecipe": "把负向先行用例 产品内(?!容) 改宽或删正反案例 → verify-gates / gates.e2e 红"
     },
     {
       "id": "BUG-079",
@@ -843,7 +843,7 @@
       "guard": "tests/checks/repo/shipped-surface.test.ts",
       "oracleType": "canonical",
       "status": "closed",
-      "redRecipe": "files 加回 lib/** 或删类型入口 → 发布清单用例红；pack.e2e 集合断言同判"
+      "redRecipe": "files 加回 lib/** 或删类型入口 → 发布清单用例红；pack.e2e 集合用例同判"
     },
     {
       "id": "BUG-229",
@@ -907,7 +907,7 @@
       "guard": "tests/checks/repo/publish-manifest.test.ts",
       "oracleType": "self-referential",
       "status": "provisional",
-      "redRecipe": "把 devDependencies 留在发布 manifest → strip 用例红；pack.e2e 的 tarball manifest 断言红",
+      "redRecipe": "把 devDependencies 留在发布 manifest → strip 用例红；pack.e2e 的 tarball manifest 用例红",
       "trigger": "干净室/manifest 规则改由独立 oracle（真宿主清单或外部解析器）覆盖时，重评为 canonical"
     },
     {
@@ -1012,7 +1012,7 @@
       "guard": "tests/checks/repo/publish-manifest.test.ts",
       "oracleType": "self-referential",
       "status": "provisional",
-      "redRecipe": "关闭 stripScripts 重导出 → pack.e2e manifest 断言红",
+      "redRecipe": "关闭 stripScripts 重导出 → pack.e2e manifest 用例红",
       "trigger": "干净室/守卫/manifest 规则改由独立 oracle（真宿主清单或外部解析器）覆盖时，重评为 canonical"
     },
     {
@@ -1357,7 +1357,7 @@
       "guard": "checks/smoke/client-load.entry.ts",
       "oracleType": "none",
       "status": "closed",
-      "redRecipe": "真浏览器断言（nightly）"
+      "redRecipe": "真浏览器用例（nightly）"
     },
     {
       "id": "BUG-293",
@@ -1501,7 +1501,7 @@
       "guard": "tests/checks/channel/start-lock.test.ts",
       "oracleType": "structured",
       "status": "closed",
-      "redRecipe": "仅原语性质由本测试执行；direct wrapper 参与、服务生命持锁与取消收束另由 channel-start.e2e.mjs 和 bypass-wrapper 断言红证明，不能以共享 helper 单测替代"
+      "redRecipe": "仅原语性质由本测试执行；direct wrapper 参与、服务生命持锁与取消收束另由 channel-start.e2e.mjs 和 bypass-wrapper 用例红证明，不能以共享 helper 单测替代"
     },
     {
       "id": "BUG-311",
@@ -2306,7 +2306,7 @@
       "guard": "tests/run/channel/run-driver-contract.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
-      "redRecipe": "删 run-driver 的 --sync-mirror 调用或 boot-run-body 的 sync 模式 → 接线断言红；分类器未知文件改判 doc → mirror-sync.spec fail-safe 用例红；删 host 拒绝 → channel-start.e2e mirror sync recovery 案例红（2026-11-26 三轮变异均实跑）"
+      "redRecipe": "删 run-driver 的 --sync-mirror 调用或 boot-run-body 的 sync 模式 → 接线用例红；分类器未知文件改判 doc → mirror-sync.spec fail-safe 用例红；删 host 拒绝 → channel-start.e2e mirror sync recovery 案例红（2026-11-26 三轮变异均实跑）"
     },
     {
       "id": "BUG-433",
@@ -2354,7 +2354,7 @@
       "guard": "tests/cockpit/client/research-tabs.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
-      "redRecipe": "从 HoverCard 移除 inline prop → BUG-439 inline 类断言红"
+      "redRecipe": "从 HoverCard 移除 inline prop → BUG-439 inline 类用例红"
     },
     {
       "id": "BUG-440",
@@ -3125,7 +3125,7 @@
       "guard": "checks/smoke/product-boot.entry.ts",
       "oracleType": "smoke-only",
       "status": "closed",
-      "redRecipe": "恢复旧版 badge:'多智能体' 或将模板下限改回更高阈值的断言 → product-boot 冒烟红"
+      "redRecipe": "恢复旧版 badge:'多智能体' 或将模板下限改回更高阈值的用例 → product-boot 冒烟红"
     },
     {
       "id": "BUG-537",
@@ -4718,7 +4718,7 @@
       "guard": "tests/run/harness/browser-tripwire.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
-      "redRecipe": "pinnedDateProxyScript 里注入 __name(...) 或删掉 vm 断言 → BUG-757 用例红"
+      "redRecipe": "pinnedDateProxyScript 里注入 __name(...) 或删掉 vm 用例 → BUG-757 用例红"
     },
     {
       "id": "BUG-729",
@@ -5145,7 +5145,7 @@
       "guard": "tests/pack/guards/guards-effect.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
-      "redRecipe": "把 expandGuardHome 退回不展开（或路径归一退回 posix.normalize(resolve(...))）→ guards-effect BUG-791/792 用例的 `~/` 断言转 false"
+      "redRecipe": "把 expandGuardHome 退回不展开（或路径归一退回 posix.normalize(resolve(...))）→ guards-effect BUG-791/792 用例的 `~/` 用例转 false"
     },
     {
       "id": "BUG-792",
@@ -5153,7 +5153,7 @@
       "guard": "tests/pack/guards/guards-effect.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
-      "redRecipe": "把 normalizeGuardPath 的 resolvePhysicalAbsolute 改回 posix.normalize(resolve(...)) → guards-effect BUG-791/792 用例的 symlink/.. 断言转 false；合法 alias 负控仍绿"
+      "redRecipe": "把 normalizeGuardPath 的 resolvePhysicalAbsolute 改回 posix.normalize(resolve(...)) → guards-effect BUG-791/792 用例的 symlink/.. 用例转 false；合法 alias 负控仍绿"
     },
     {
       "id": "BUG-790",
@@ -5185,7 +5185,7 @@
       "guard": "tests/cockpit/client/v61-final-html.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
-      "redRecipe": "恢复 window.open(URL.createObjectURL(new Blob([htmlView.text],{type:'text/html'}))) 且不设 download → BUG-789 用例的 window.open 零调用/下载断言转红"
+      "redRecipe": "恢复 window.open(URL.createObjectURL(new Blob([htmlView.text],{type:'text/html'}))) 且不设 download → BUG-789 用例的 window.open 零调用/下载用例转红"
     },
     {
       "id": "BUG-805",
@@ -5241,7 +5241,7 @@
       "guard": "tests/cockpit/client/defaults/defaults-store.spec.ts",
       "oracleType": "structured",
       "status": "closed",
-      "redRecipe": "删掉 finally 复位与 history 增量分支 → BUG-795 用例 followCount/mutated 断言红"
+      "redRecipe": "删掉 finally 复位与 history 增量分支 → BUG-795 用例 followCount/mutated 用例红"
     },
     {
       "id": "BUG-797",
@@ -5249,7 +5249,7 @@
       "guard": "tests/cockpit/client/defaults/defaults-store.spec.ts",
       "oracleType": "structured",
       "status": "closed",
-      "redRecipe": "恢复 await 前 current.pending 与无 disposed 清理 → BUG-797 用例 pending/cachedSessionIds/readsAfterDispose 断言红"
+      "redRecipe": "恢复 await 前 current.pending 与无 disposed 清理 → BUG-797 用例 pending/cachedSessionIds/readsAfterDispose 用例红"
     },
     {
       "id": "BUG-798",
@@ -5257,7 +5257,7 @@
       "guard": "tests/cockpit/client/session-stream-store.spec.ts",
       "oracleType": "structured",
       "status": "closed",
-      "redRecipe": "恢复队列优先与删掉 removeEventListener → BUG-798 用例 done/listener 断言红"
+      "redRecipe": "恢复队列优先与删掉 removeEventListener → BUG-798 用例 done/listener 用例红"
     },
     {
       "id": "BUG-796",
@@ -5281,7 +5281,7 @@
       "guard": "tests/pack/startup/startup.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
-      "redRecipe": "恢复无条件 writeSettings 与去 tilde 展开 → BUG-802 用例 saved/tilde 断言红"
+      "redRecipe": "恢复无条件 writeSettings 与去 tilde 展开 → BUG-802 用例 saved/tilde 用例红"
     },
     {
       "id": "BUG-809",
@@ -5313,7 +5313,7 @@
       "guard": "tests/pack/contract/host-session-titles.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
-      "redRecipe": "删掉 acceptLowerFormatVersion 回落或恢复 warmed 日志 → BUG-813 用例 openCalls/infos 断言红"
+      "redRecipe": "删掉 acceptLowerFormatVersion 回落或恢复 warmed 日志 → BUG-813 用例 openCalls/infos 用例红"
     },
     {
       "id": "BUG-814",
@@ -5329,7 +5329,7 @@
       "guard": "tests/cockpit/client/method-library/method-library-queue.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
-      "redRecipe": "去掉 watchCoach .then 完成复位分支 → BUG-822 用例 clean end 回执与按钮解锁断言红"
+      "redRecipe": "去掉 watchCoach .then 完成复位分支 → BUG-822 用例 clean end 回执与按钮解锁用例红"
     },
     {
       "id": "BUG-823",
@@ -5442,7 +5442,7 @@
       "guard": "tests/pack/guards/guards-effect.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
-      "redRecipe": "恢复 isCriticRole 的 loadedSkills/teamMemberName 分支（或改回 callerIsCritic 传 loadedSkills）→ BUG-857 三条提权断言红"
+      "redRecipe": "恢复 isCriticRole 的 loadedSkills/teamMemberName 分支（或改回 callerIsCritic 传 loadedSkills）→ BUG-857 三条提权用例红"
     },
     {
       "id": "BUG-858",
@@ -5474,7 +5474,7 @@
       "guard": "tests/vendor/bundle-composition.vendor.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
-      "redRecipe": "host bundle 重新 insert tool-present（或 documentedBridges 放回 ['tool-present']）→ 零 bridge / leaks 断言红"
+      "redRecipe": "host bundle 重新 insert tool-present（或 documentedBridges 放回 ['tool-present']）→ 零 bridge / leaks 用例红"
     },
     {
       "id": "BUG-862",
@@ -5595,7 +5595,7 @@
       "guard": "tests/run/gates/protocol-core.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
-      "redRecipe": "把 deviation 过滤退回 typeof d === 'string' → BUG-875 warning 断言红（合法结构化 deviation 无法豁免）"
+      "redRecipe": "把 deviation 过滤退回 typeof d === 'string' → BUG-875 warning 用例红（合法结构化 deviation 无法豁免）"
     },
     {
       "id": "BUG-876",
@@ -6151,6 +6151,414 @@
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "删掉 firstPresent 顺序检查 → BUG-944 红"
+    },
+    {
+      "id": "BUG-945",
+      "mechanism": "dispose() 在在飞任务落终态后调用 service 级 disposeWaiters 唤醒集合并清空 changeListeners；waitForStatusChange 把 cleanup 注册进该集合，等待者不等计时器即返回 aborted 视图",
+      "guard": "mcp/tests/unit/service-idempotency.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "删掉 dispose() 的 disposeWaiters 唤醒（或改回仅对未变化记录回调）→ 等待者被挂到 waitSeconds 计时器才醒，elapsed<1000ms 用例红"
+    },
+    {
+      "id": "BUG-946",
+      "mechanism": "dispose() 在 queue.length=0 之前把 queue 内每个 job persist 为 aborted + error.code=SERVICE_DISPOSED，磁盘 job.json 与 getStatusView 同为终态",
+      "guard": "mcp/tests/unit/service-idempotency.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "dispose() 清空 queue 前不 persist 排队 job → dispose 后 getStatus(queued.jobId).status 仍为 queued，用例红"
+    },
+    {
+      "id": "BUG-947",
+      "mechanism": "inquire 与 answer resume 共用 assertQueueCapacity()：queue.length>=maxQueuedJobs 抛 QUEUE_SATURATED；answer 在 persist 前检查，饱和时挂起记录与 pendingQuestion 原样保留",
+      "guard": "mcp/tests/unit/service-idempotency.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "answer() resume 分支删掉 assertQueueCapacity() → 第 3 个 answer 成功入队不抛 QUEUE_SATURATED，assert.rejects 用例红"
+    },
+    {
+      "id": "BUG-948",
+      "mechanism": "answer() 在入队/落盘前用 pendingQuestion.questions 做白名单校验（validateReplyQuestionInput）：未知 id → UNKNOWN_QUESTION_ID，重复 id → DUPLICATE_QUESTION_ID，漏题 → INCOMPLETE_ANSWERS，selected label 不在 question.options → INVALID_OPTION，空条目 → EMPTY_ANSWER；多题下 selected/custom 简写 → SHORTHAND_REQUIRES_SINGLE_QUESTION，单题 selected/custom 仍可走旧简写。formatCallerAnswerPrompt 仅在 answer id 与 pendingQuestion.questions 长度一致、无重复且双向全覆盖时才写「已按题号回答全部问题」，否则写「以下问题（尚有问题未回答）」；helper 导出供 T0 单测。",
+      "guard": "mcp/tests/unit/service-idempotency.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "把 answer() 中的 validateReplyQuestionInput 调用删掉并恢复旧的 hasAnswersArr/hasSelected/hasCustom 放行（formatCallerAnswerPrompt 恢复无条件「全部问题」）→ BUG-948 首个 assert.rejects（UNKNOWN_QUESTION_ID）报 Missing expected rejection，1 failed。"
+    },
+    {
+      "id": "BUG-949",
+      "mechanism": "抽 nextCallArgs(continuation, offset) 作为续读实参唯一构造点（保留 section/evidenceId，brief 升 full）；getReportView 的 nextAction 与 paginateArtifactText 尾注从同一 continuation 构造，参数不再漂移。",
+      "guard": "mcp/tests/unit/service-idempotency.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "让 nextCallArgs 忽略 section/evidenceId（或 getReportView 的 nextAction 退回只拼 jobId/view/artifact/offset）→ BUG-949 的 nextAction 含 section/evidenceId 用例红。"
+    },
+    {
+      "id": "BUG-950",
+      "mechanism": "answer() 构造 resumedRecord 时解构剔除 liveStage/liveGuardBlock/liveGuardMessage，恢复后 getStatusView 的 stage 由盘面或后续 onProgress 重新给出，不再钉死 hitl2_pending",
+      "guard": "mcp/tests/unit/service-idempotency.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "answer() 的 resumedRecord 不再剔除 liveStage → 恢复后 status=running 但 progress.stage 仍为 hitl2_pending，notEqual 用例红"
+    },
+    {
+      "id": "BUG-951",
+      "mechanism": "computeRequestFingerprint 只哈希调用方提供的字段（canonical version:2；缺省 hitlMode 记 null），inquire 在解 defaultHitlMode 之前取指纹。旧 job.json（无 version、把 resolved hitlMode 算入）若逐字等于旧算法重算值则按旧口径兼容：调用方仍缺省 hitlMode 时只比对其余字段，显式 hitlMode 仍须与旧 resolved 一致；显式不同 hitlMode/preferences/topic/context 继续抛 IDEMPOTENCY_CONFLICT。",
+      "guard": "mcp/tests/unit/service-idempotency.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "把 inquire 的 computeRequestFingerprint 入参改回 hitlMode（resolved 默认值，且去掉 version 字段）→ 同 payload 在默认值变更后的重试抛 IDEMPOTENCY_CONFLICT，BUG-951 红。"
+    },
+    {
+      "id": "BUG-952",
+      "mechanism": "新增单一 verifiedOf(job)：只认 delivered 且 report 存在，返回 report.verified ?? (report.readiness === 'PASS')；getStatusView / getReportView / listJobs 三处统一调用（list 不再 OR readiness，status/report 不再混用 inspected.verified）。正常 delivered PASS 三处仍 true。",
+      "guard": "mcp/tests/unit/service-idempotency.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "把 listJobs 的 verified 改回 `j.status === 'delivered' && (j.report?.verified === true || j.report?.readiness === 'PASS')` → BUG-952 红（list true vs status/report false）。"
+    },
+    {
+      "id": "BUG-953",
+      "mechanism": "abortJob await inflight 后改用 isTerminalStatus(latest.status) 对 delivered/partial_unverified/failed/aborted 全部终态短路并返回 latest，不再把已落 delivered 覆写为 aborted",
+      "guard": "mcp/tests/unit/service-idempotency.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "abortJob await 后把 isTerminalStatus 改回 latest.status===aborted → 同时完成的 delivered 被覆写成 aborted，abort 返回值与终态用例红"
+    },
+    {
+      "id": "BUG-954",
+      "mechanism": "waitForStatusChange 用 statusViewSignature(getStatusView) 摘要（去 elapsedSec）做 100ms 有界轮询并与 onChange 记录差分并存；盘面 stage/evidence 变化无 persist 也能 cleanup 唤醒，cleanup 清两个 timer",
+      "guard": "mcp/tests/unit/service-idempotency.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "去掉 waitForStatusChange 的派生摘要轮询 → 盘面 review→reader_prep 变化无人 persist，等待者 1000ms 内不醒，用例红"
+    },
+    {
+      "id": "BUG-955",
+      "mechanism": "新增 mergeHitlLog(current, delta)：对 live 已落盘的条目与 outcome.hitlLogDelta 按对象引用及字段签名（at/cardKind/resolution/detail）去重后做并集；completed/suspended/partial_unverified 三处原先以 liveHitlCount>0 为开关的二选一统一替换，并删除 liveHitlCount。仅 live、仅 delta、两者皆空与 hitlStepsCompleted=hitlLog.length 的语义不变。",
+      "guard": "mcp/tests/unit/service-idempotency.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "把三处 hitlLog 合并改回 `liveHitlCount > 0 ? latest.hitlLog : [...latest.hitlLog, ...outcome.hitlLogDelta]` → BUG-955 红（delta-two 丢失）。"
+    },
+    {
+      "id": "BUG-956",
+      "mechanism": "readJobArtifactRaw 的 readable 分支把 0 字节/纯空白当不可用：preferred reader → audit → (partial) findings/review → job.report.content 依次回退；inspectBundleState 的 hasReadable 也改判非空 reader。",
+      "guard": "mcp/tests/unit/service-idempotency.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "把 readable 分支退回只读 preferred（0 字节 reader 返回空串即停，不 fallback audit）→ 默认 report 仍 totalChars=0，BUG-956 红。"
+    },
+    {
+      "id": "BUG-957",
+      "mechanism": "extractMarkdownOutline / extractMarkdownSection 改用 domain 暴露的 canonical maskMarkdownLines（唯一正本 = pack src/lib/shared/markdown-mask.ts）判定标题：围栏/缩进代码/HTML 注释整行遮罩；section 用遮罩行定位、切片仍返回原文（正文内代码围栏保留）。oracle 新增两读者 reader 表（5 种包装不变 + 裸毒丸正控 + tilde/4 反引号/缩进/注释症状正控）。",
+      "guard": "tests/contracts/markdown-metamorphic-oracle.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "把 extractMarkdownOutline/extractMarkdownSection 改回手写 /^\\s*```/ 翻转（或删掉 maskMarkdownLines 调用）→ BUG-957 在 html-block-comment / indented-code-block 包装下泄漏毒丸标题，用例红"
+    },
+    {
+      "id": "BUG-958",
+      "mechanism": "paginateArtifactText 在切片端点检测高代理+低代理并回退 1 个 code unit；调用方 offset 落在低代理时起点推进到下一个 code point 边界，保证每页可独立 UTF-8 化且 nextOffset 单调前进。",
+      "guard": "mcp/tests/unit/service-idempotency.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "删掉 boundaryEnd 的代理对回退（回到直接 slice(offset, offset+maxChars)）→ 页尾孤立高代理/页首孤立低代理，BUG-958 红。"
+    },
+    {
+      "id": "BUG-959",
+      "mechanism": "逐轮 readOptionalSafe 的 state 贯穿解码：只有 state=ok 的轮次文本进 verdictsTexts，任一非 ok 轮次记录 firstError 状态覆盖 verdictsState；只有确实没有任何 verdicts 轮次时才回退根 verdicts.json。",
+      "guard": "mcp/tests/unit/service-idempotency.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "把逐轮读取退回 `if (vr.text !== null) verdictsTexts.push(vr.text)` 且按 verdictsTexts.length===0 回退根 verdicts.json → 不可读轮被跳过、旧 supported 冒充，BUG-959 红。"
+    },
+    {
+      "id": "BUG-960",
+      "mechanism": "抽 withPartialUnverifiedBanner(text, {status,mimeType}) 单判据（partial_unverified 且 text/markdown，已带横幅不重复），getReportView 与 readResourceSafe 共用，资源镜像覆盖 findings/review/evidence/readable/final。",
+      "guard": "mcp/tests/unit/service-idempotency.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "把 readResourceSafe 的 banner 条件退回 artifact==='readable'||artifact==='final' → findings/review/evidence resource 无横幅，BUG-960 红。"
+    },
+    {
+      "id": "BUG-961",
+      "mechanism": "domain.ts 薄导出 canonical isEvidenceCardName；normalizeEvidenceFilename 与 listEvidenceFilenames 改用它判成员资格（先补 .md），仍保留 ../、/、\\、尾点、空字节、symlink/hardlink/realpath 防线。",
+      "guard": "mcp/tests/unit/service-idempotency.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "把证据枚举/规范化退回 ASCII EVIDENCE_ID_RE → 证据一.md 被过滤、evidenceCount=1、读取抛 INVALID_EVIDENCE_ID，BUG-961 红。"
+    },
+    {
+      "id": "BUG-962",
+      "mechanism": "新增 buildAnchoredAnswers：语义卡逐题只认锚点选项（hitl1_plan=按计划开跑/run as planned 或 确认/proceed/start；HITL2 FAIL=补研究/rerun/expand/supplement；HITL2 finalize=定稿/finalize/确认）且 fallbackToFirst=false，任一题锚点缺失 → suspend + mustAskUser=true + recommendedAnswers（不再拿 options[0] 冒充批准/补研/定稿）。fallbackToFirst 只保留给 hitl1_intake 的推荐构造。reply 的 detail 追加 selectedLabelDetail(answers)（实际选中标签，如 auto_hitl1_plan_approved: 按计划开跑、auto_hitl2_rerun_1: 补研究、auto_hitl2_finalize_pass: 定稿（按现稿交付））；N15 的旧 detail 精确断言同步更新。回归覆盖无锚点 plan/FAIL-rerun/PASS-finalize 三例 suspend 与带锚点三例仍 reply 且 detail 含实际标签。",
+      "guard": "mcp/tests/unit/hitl-resolver.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "把 hitl1_plan/FAIL-rerun/PASS-finalize 分支改回 pickOptionLabel(..., true)（fallbackToFirst）→ 无锚点 plan 选 options[0]=修订计划 并 reply，BUG-962 用例 suspend 红（'reply' !== 'suspend'）"
+    },
+    {
+      "id": "BUG-963",
+      "mechanism": "新增本地 hitlCardKindOf(questions)：只按结构化 question.id 判型（hitl2_delivery > hitl1_plan > research_type，其余 clarification），删去对 classifyHitlCard 文本锚点的调用与 import。文本里含 finalize / 修订计划 / 研究类型 的普通澄清现在走 clarification 分支 → suspend + mustAskUser=true（无显式推荐时 recommendedAnswers=[]）；结构化 id 的三种卡仍按原逻辑自动决策。回归在 auto_all/auto_hitl1_only/interactive_bridge 三模式下覆盖三组文本锚点澄清，并确认三种结构化 id 仍 reply。",
+      "guard": "mcp/tests/unit/hitl-resolver.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "把 resolveHitlQuestion 的 hitlCardKindOf(input.questions) 换回 classifyHitlCard(input.questions) → 含 finalize 的普通澄清被判 hitl2_delivery 并 auto reply，BUG-963 用例 suspend 红（'reply' !== 'suspend'）"
+    },
+    {
+      "id": "BUG-964",
+      "mechanism": "buildRecommendedAnswers 删除 fallbackToFirst && label===null 时 push {id, selected:[]} 的分支（只产出非空 selected 的推荐项）；hitl1_intake 自动回复前要求 recommendedAnswers.length === questions.length，否则 suspend + mustAskUser=true（reason hitl1_intake_no_complete_recommended_answer）；interactive_bridge 在推荐不完整时 mustAskUser=true 且 recommendedAnswers 无空项；语义卡不再用 fallback 推荐。回归：optionless 在 auto_all/auto_hitl1_only 均 suspend，interactive 推荐集空且 mustAskUser=true，混合卡（一题有推荐一题无选项）整卡 suspend 且不产空 selected。",
+      "guard": "mcp/tests/unit/hitl-resolver.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "在 buildRecommendedAnswers 恢复 else if (options.fallbackToFirst) out.push({id, selected: []}) 并去掉 hitl1_intake 完整推荐守卫 → optionless 自动回 selected:[]，BUG-964 用例 suspend 红"
+    },
+    {
+      "id": "BUG-965",
+      "mechanism": "推荐 matcher 由裸正则改为 hasRecommendedMarker(text)：对 推荐/recommended/default/默认 逐个 token 检查紧邻前缀是否否定（不/非/未/无/没有/没/勿/别，not/never/no/non/without + 词边界），仍对 label 与 description 都生效；被否定的命中不算推荐。回归：不推荐 / Not recommended / 非默认 描述不被选中，选到真正 推荐 / Recommended / 默认 / Default 项；推荐标签与英文 Default 正例仍命中。",
+      "guard": "mcp/tests/unit/hitl-resolver.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "把 hasRecommendedMarker 换回裸 /推荐|recommended|默认|default/i matcher → description 写「不推荐」的 方案比较 先命中被选，BUG-965 用例 ['事实核查'] 红（收到 ['方案比较']）"
+    },
+    {
+      "id": "BUG-966",
+      "mechanism": "normalizeQuestionItems 新增 seenIds：显式重复 question id 采用 first-wins（跳过后来者）；缺省 id 的 q_{i+1} 与此前 id 撞车时顺延到下一个未占用的 q_N。sdk-runner 交给 resolveHitlQuestion 的 questions id 因此唯一，reply 生成的 answer 满足 SDK parseHostAnswer 的「每 id 恰好一次」契约。函数导出供 T0 直测。",
+      "guard": "mcp/tests/unit/service-idempotency.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "删掉 normalizeQuestionItems 的 seenIds 去重（回到直接 push 两条同 id）→ BUG-966 的 deepEqual 收到 ['research_type','research_type','depth']，1 failed。"
+    },
+    {
+      "id": "BUG-967",
+      "mechanism": "health.ts 抽出 RunHealthState + initialRunHealthState / advanceRunHealthState / finalizeRunHealthState（runHealthOf 改用同一转移做一次性折叠，语义不变）；createRunTracker.push 同步增量推进 healthState，health(now) 仅 O(1) finalize，不再保存/重读 events 数组；evaluateRunHealth 仍走原 runHealthOf 并映射成 DomainRunHealth。守卫对 120 条混合事件逐前缀断言 tracker.health === evaluateRunHealth，并对 900 条 Proxy 事件在查询时断言 propertyReads === 0。",
+      "guard": "tests/pack/contract/core-decoupling.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "在 createRunTracker 中恢复 events 数组并让 health(now) 调用 evaluateRunHealth(events, now) → BUG-967 红（Proxy 计数 7862 !== 0）。"
+    },
+    {
+      "id": "BUG-968",
+      "mechanism": "verifyBearerToken 按 RFC 7235 大小写不敏感解析 auth-scheme（单 SP 分隔），token 部分保持 timingSafeEqual 常量时间比较；Bearer/bearer/混合大小写同判。",
+      "guard": "mcp/tests/unit/http-server.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "把 verifyBearerToken 改回大小写敏感的 authHeader.startsWith('Bearer ') 前缀 → verifyBearerToken('bearer …') 与 HTTP 小写 bearer 用例红（401）。"
+    },
+    {
+      "id": "BUG-969",
+      "mechanism": "Host 头在 validateHostHeader 与 URL 构造之前先拒 userinfo（@）及空白/逗号/URL 定界符，畸形 Host 恒 403 而非 toWebRequest 抛错 500。",
+      "guard": "mcp/tests/unit/http-server.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "删掉 handleRequest 的 hasMalformedHostCharacters 前置判断、恢复只信 validateHostHeader → evil.example@127.0.0.1 通过后 toWebRequest 抛错变 500，BUG-969 红。"
+    },
+    {
+      "id": "BUG-970",
+      "mechanism": "所有 HTTP method 进入 MCP handler 前统一过 Content-Length 快拒与 readBoundedBody，chunked GET/HEAD 同样受 maxBodyBytes 上限约束。",
+      "guard": "mcp/tests/unit/http-server.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "恢复 `if (method === 'GET' || method === 'HEAD') { await nodeHandler(...); return }` 直通分支 → chunked GET 983040B 得 405 而非 413，BUG-970 红。"
+    },
+    {
+      "id": "BUG-971",
+      "mechanism": "allowedOrigins 命中时：OPTIONS 预检免鉴权回 204 + ACAO/ACAM/ACAH（回显 Access-Control-Request-Headers），普通响应带 ACAO/Vary/Expose-Headers；非白名单 Origin 仍 403。",
+      "guard": "mcp/tests/unit/http-server.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "删掉 OPTIONS 预检分支与 Origin 命中后的 res.setHeader ACAO 三行 → 白名单 Origin 预检 401、POST 200 无 ACAO，BUG-971 红。"
+    },
+    {
+      "id": "BUG-972",
+      "mechanism": "startHttpMcpServer 入口把 `[::1]` 归一为 `::1` 再 server.listen，URL 仍按含冒号补方括号；listen 失败错误带 host:port 上下文。",
+      "guard": "mcp/tests/unit/http-server.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "去掉 normalizeListenHost（host 原样传 server.listen）→ host='[::1]' 报 getaddrinfo ENOTFOUND [::1]，BUG-972 红。"
+    },
+    {
+      "id": "BUG-973",
+      "mechanism": "用 req.rawHeaders 按名统计 Host 头，>1 即 400；单 Host 仍走 validateHostHeader 白名单，不被 firstHeader 静默择一。",
+      "guard": "mcp/tests/unit/http-server.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "删掉 countHostHeaders 的计数判断、恢复 firstHeader(req.headers.host) 只取首值 → 双 Host 被接受 200，BUG-973 红。"
+    },
+    {
+      "id": "BUG-974",
+      "mechanism": "computeSourceStamp 改为对 PACK_ITEMS_TO_COPY 整棵被复制内容递归 sha256（排序相对路径+文件字节；symlink 记目标），不再用固定 7 文件探针与 size/mtime；目录源与 tarball 解包后的 package/ 共用同一算法与同一 copy 集合，同内容同戳并早退。",
+      "guard": "mcp/tests/unit/deals-guard-compat.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "把 computeSourceStamp 改回旧固定探针表（package.json/core.patch.yml/lib/index.js|guards.js|hitl.js|domain.js/content/manual.md + presets|workers/*.patch.yml 的 size+mtime；tarball 只 hash 文件 size+mtime）→ 运行 redCommand → exit 1（改 lib/service.js/content/generic/a.md/locale/en.json 后仍读到 v1）。"
+    },
+    {
+      "id": "BUG-975",
+      "mechanism": "物化到内容寻址版本目录 .dsh-pack-v-<stamp>；node_modules/dsh-deep-research-pack 是指向版本目录的相对 symlink，切换用一次 rename(tempLink,destDir) 原子替换（旧真实目录只做一次迁移）。同内容并发 rename 失败者复用已就绪版本目录；macOS APFS symlink 替换瞬间并发 open 的瞬时 EINVAL 做有限重试（ENOENT/ENOTEMPTY 仍原样抛出）。",
+      "guard": "mcp/tests/unit/deals-guard-compat.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "把 switchPackPointer/版本目录改回旧两步 rename（rename dest→backup 再 rename stage→dest）→ 运行 redCommand → exit 1（rename hook 在第一次 rename 后读 dest/package.json 得 ENOENT 窗口；4 进程不同 packSource stress 报 ENOENT/ENOTEMPTY）。"
+    },
+    {
+      "id": "BUG-976",
+      "mechanism": "buildScrubbedChildEnv 父环境改为显式 allowlist（PATH/HOME/TMPDIR/TMP/TEMP/LANG/LC_*/TERM/TZ/DSH_HOME），其余一律丢弃（DATABASE_URL、SSH_AUTH_SOCK、GOOGLE_APPLICATION_CREDENTIALS、KUBECONFIG、AWS_PROFILE、代理、NODE_OPTIONS 等）；凭据只经 explicit 显式传入且覆盖父环境同名项。",
+      "guard": "mcp/tests/unit/deals-guard-compat.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "把 buildScrubbedChildEnv 改回旧 denylist（SECRET_ENV_RE + PROXY_ENV_RE 跳过，其余父环境全部复制）→ 运行 redCommand → exit 1（DATABASE_URL 等仍 present）。"
+    },
+    {
+      "id": "BUG-977",
+      "mechanism": "新增 raceWithTimeout：Promise.race 的 grace timer 在 finally clearTimeout 且 unref；request 的超时 timer 也 unref（既有结算 clearTimeout 保留）；close 的 shutdown→SIGTERM→SIGKILL 阶梯不变。",
+      "guard": "mcp/tests/unit/deals-guard-compat.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "把 doClose 的 raceWithTimeout 改回裸 Promise.race + setTimeout 且不 clear → 运行 redCommand → exit 1（close 返回后事件循环仍被 graceMs=1200 的 timer 吊住 ~1203ms）。"
+    },
+    {
+      "id": "BUG-978",
+      "mechanism": "parseArgs 新增 BOOLEAN_FLAGS 集合与 normalizeBooleanFlagValue：布尔 flag（http/stdio/expose-local-paths/probe-mock/fake-runner/fake-clarification/no-configure-web）的 =true|1 → true、=false|0 → false（= 与空格形式都归一），无法归一的布尔值抛 usage error（runCli 捕获后 exit 2）；非布尔 =value 仍为字符串，无值 --flag 仍为 true。归一后原有 === true 判断（useHttp/probeMock/fake-runner 等）真正生效，--http=false 明确走 stdio。导出 parseArgs 供单测；新增真实子进程测试：--http=true 必须打印 Streamable HTTP listening，--http=false 必须无监听并正常退出。",
+      "guard": "mcp/tests/unit/cli-entry.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "把 parseArgs 的布尔归一改回旧实现 flags[token.slice(2, eq)] = token.slice(eq + 1)（字符串）并去掉 parseArgs 导出 → BUG-978 的 =true/=1 用例、非法布尔值 assert.throws 与 --http=true 子进程监听测试全红（3 failed）。"
+    },
+    {
+      "id": "BUG-979",
+      "mechanism": "doctor 从 mcp/package.json 的 engines.node 读范围（nodeEngineRange，src/ 与 lib/ 的 ../package.json 都指向 mcp 根），用与 pack satisfiesVersion 同一 SemVer 子集（exact/>=/>/<=/</^/||，含 >= 空格写法与 prerelease 比较）导出的 nodeVersionSatisfies 判定 process.versions.node；node-version check 的 detail 带 requires 范围，FAIL 带 remedy。单测以 24.22.3/26.13.1 PASS、24.22.2/25.0.0/24.0.0/26.13.0 FAIL 输入矩阵对拍 pack 的 satisfiesVersion（不永久改 process.versions），并在 try/finally 内临时篡改 process.versions.node 调 runDoctor 证明门实际生效。",
+      "guard": "mcp/tests/unit/cli-entry.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "把 runDoctor 的 nodeOk 恢复为 Number(process.versions.node.split('.')[0]) >= 24 并删除 nodeVersionSatisfies 导出 → 24.22.2/25.0.0 的 node-version 期望 false 却得到 true，且导出用例红（2 failed）。"
+    },
+    {
+      "id": "BUG-980",
+      "mechanism": "doctor required 门改为真实形状判据：pack-source 校验 package.json（name=dsh-deep-research-pack 且 version 非空）+ core.patch.yml + lib/index.js + presets/ + workers/，.tgz 先解包后同验（显式 packSource 与默认 installed 都验）；dsh-binary 要求 statSync().isFile() 且 accessSync(X_OK)（显式/DSH_BIN/which 同判）；credentials 要求 .credentials.yaml 是常规文件、可读、非空且含非空 DEEPSEEK_API_KEY（目录/空文件 FAIL 并给 remedy；无文件时 DEEPSEEK_API_KEY env 仍可满足）。probe-mock 语义未动。测试只用 mkdtemp 临时目录，不碰真实 ~/.dsh。",
+      "guard": "mcp/tests/unit/cli-entry.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "把三处判据改回 existsSync：pack-source 只判路径存在、resolveDshBinary 只 existsSync、credentials 只 existsSync(join(dshHome,'.credentials.yaml')) → 文本文件/空目录 pack、目录 dsh-bin、目录 .credentials.yaml 的 required 用例全红（3 failed）。"
+    },
+    {
+      "id": "BUG-981",
+      "mechanism": "research_inquire 的 annotations.idempotentHint 与无 key 同参新建 job 的真实行为对齐（false）",
+      "guard": "mcp/tests/unit/deals-guard-compat.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "把 research_inquire 的 idempotentHint 改回 true → BUG-981 红"
+    },
+    {
+      "id": "BUG-982",
+      "mechanism": "readJobArtifactRaw 的 final 分支资源 URI 改为 deep-research://jobs/{id}/final；tools.ts 注册 job-final 模板绑定 artifact='final'，/report 继续服务 readable。",
+      "guard": "mcp/tests/unit/service-idempotency.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "把 final 分支 resourceUri 改回 .../report 并删掉 job-final 注册 → final 的 URI 读回 readable 文本，BUG-982 红。"
+    },
+    {
+      "id": "BUG-983",
+      "mechanism": "paginateArtifactText 把截断尾注纳入 maxChars 预算：按完整尾注长度收缩 slice（保持 code point 边界），尾注过长时退到不依赖参数的紧凑尾注/无尾注，content.length ≤ maxChars；returnedChars 仍为 slice 长度、offset 拼接守恒。",
+      "guard": "mcp/tests/unit/service-idempotency.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "去掉 fit() 的尾注预算（回到 slice 后直接拼尾注）→ maxChars=256 时 content.length=458，BUG-983 红。"
+    },
+    {
+      "id": "BUG-984",
+      "mechanism": "research_answer 的 abort 分支在调用前记录 wasTerminal，调用后按真实终态给出 nextAction：终态 delivered/partial_unverified/failed/aborted → 'Job is already <status>; abort is a no-op...'，运行中 abort 仍 'Job aborted cleanly.'。",
+      "guard": "mcp/tests/unit/service-idempotency.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "把 nextAction 退回 `job.status === 'aborted' ? 'Job aborted cleanly.' : 'Answer accepted and job ... resumed...'` → 终态 abort 谎称 resumed，BUG-984 红。"
+    },
+    {
+      "id": "BUG-985",
+      "mechanism": "新增 sanitizeHostPaths 把公开错误文本的 POSIX/Windows/home 绝对路径替换为 <path>（URL/分数不误伤）；service 落盘 failed/aborted error 与 getStatusView 投影时脱敏，tools.sanitizePublicError 也串上同一路径脱敏，error.code 与说明文字保持可读。",
+      "guard": "mcp/tests/unit/service-idempotency.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "去掉 runSingle/getStatusView/sanitizePublicError 的 sanitizeHostPaths 调用 → runner 的 /Users/... 路径原样回显，BUG-985 红。"
+    },
+    {
+      "id": "BUG-986",
+      "mechanism": "T0 的写动词 oracle 改为 sibling ai_dsh_deals guard-policy.ts 的 WRITE_VERB_LIST/WRITE_VERB_PATTERN/MCP_TOOL_NAME_PATTERN/isWriteVerbToolName 逐字副本（含 execute、紧凑名/前缀剥离/read 前缀启发式；源 commit 56d0313 + 文件 sha256 注在代码里，self-contained 不读 sibling）；5 个现有工具名仍过真实函数，research_execute 必拒，完整 verb 表 × 分隔符/前缀形态两 oracle 对拍",
+      "guard": "mcp/tests/unit/deals-guard-compat.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "把 DEALS_WRITE_VERB_LIST 里的 execute 删掉（或把 oracle 换回旧边界正则）→ BUG-986 红（research_execute 漏判）；还原 → 绿"
+    },
+    {
+      "id": "BUG-987",
+      "mechanism": "mcp.yml push/pull_request paths 加 vendor/dsh/** 并补齐 mcp-contract.entry.ts 的本地 import 闭包（checks/lib/harness/**、checks/lib/shared/{cli-entry,env,unknown-readers}.ts、tools/build/**、tools/env.sh）；ci-routing 断言两事件路径门 + mcp-contract 可执行 + dev-only 理由含 vendor/dsh + docs/testing.md 点名 T1–T3/mcp:sim/mcp:consumer-dsh/mcp.yml；docs 增 T1–T3 段落；tier 保持 dev-only（required 3/3、nightly 13/13 预算已满）",
+      "guard": "tests/checks/test-infra/ci-routing.test.ts",
+      "oracleType": "external",
+      "status": "closed",
+      "redRecipe": "从 mcp.yml 的 push/pull_request paths 删掉 vendor/dsh/**（或删 mcp-contract.entry.ts 的 run 步骤 / docs/testing.md 的 mcp-contract|mcp:sim|mcp:consumer-dsh|mcp.yml 任一词）→ BUG-987 红；还原 → 绿"
+    },
+    {
+      "id": "BUG-988",
+      "mechanism": "SUMMARY_SECTION_RE 的尾界 \\b（JS \\w 仅 ASCII，CJK 词尾永不成立）改为共享 CJK_TITLE_BOUNDARY 前瞻 (?=$|[^\\p{L}\\p{N}_]) 并加 u flag：中文结论标题（结论/摘要/核心结论/关键结论/执行摘要…）在行尾/空格/中英冒号后均命中，英文词尾语义保留（SummaryX 不中），正文非标题与无标题 fallback 负控不变。",
+      "guard": "tests/pack/contract/core-decoupling.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "把 SUMMARY_SECTION_RE 尾界改回 \\b → 中文结论标题不再命中，摘要回退到前言段，用例红"
+    },
+    {
+      "id": "BUG-989",
+      "mechanism": "metadata blockquote-line 过滤抽成 SUMMARY_META_LINE_RE，与 SUMMARY_SECTION_RE 共用 CJK_TITLE_BOUNDARY 前瞻 + u flag：> 方法：… / > 状态：… 中文元信息行被跳过，普通 > 引用仍可当正文，英文元信息行行为不变。",
+      "guard": "tests/pack/contract/core-decoupling.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "把 SUMMARY_META_LINE_RE 尾界改回 \\b → > 方法：… / > 状态：… 不再被跳过，摘要被元信息行污染，用例红"
+    },
+    {
+      "id": "BUG-990",
+      "mechanism": "domain.d.ts 闭包断言改为无条件（缺 d.ts 即红，不再 if(existsSync) 静默跳过）",
+      "guard": "tests/pack/contract/core-decoupling.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "把 if (existsSync(domainDtsPath)) 条件加回 → 隐藏 d.ts 时门禁仍绿（poc-990-gate.sh 回 FALSE GREEN）"
+    },
+    {
+      "id": "BUG-991",
+      "mechanism": "readiness round 用有界安全整数、at 用真实 ISO 时刻校验",
+      "guard": "tests/run/gates/readiness-declaration.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "把 round/at 判据退回 Number.isInteger+非空串 → BUG-991 红"
+    },
+    {
+      "id": "BUG-992",
+      "mechanism": "selectPreferredFinalFiles 以最新 final 版为锚，只取同版 reader",
+      "guard": "tests/pack/contract/core-decoupling.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "退回 readable>=final 规则 → BUG-992 红"
+    },
+    {
+      "id": "BUG-993",
+      "mechanism": "CONTRIBUTING 的发布版本说法跟随根 package.json（0.4.22，不再写 0.4.21）",
+      "guard": "tests/checks/repo/docs-consistency.test.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "把 CONTRIBUTING 的版本改回 0.4.21 → BUG-993 红"
+    },
+    {
+      "id": "BUG-994",
+      "mechanism": "N15 补非 quick_factual 的 absent fail-closed 用例（finalize_partial），补上标题声称的负控",
+      "guard": "mcp/tests/unit/hitl-resolver.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "删掉 BUG-994 用例或把 canAutoFinalize 的 runType 条件删成 `|| effectiveVerdict === 'absent'` → mutation survivor（脚本 exit 1）"
+    },
+    {
+      "id": "BUG-995",
+      "mechanism": "N19 用 400ms 步进并断言在非终态/running+非 delivered 返回，删掉 stage 唤醒判据即红",
+      "guard": "mcp/tests/unit/service-idempotency.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "把 recordChanged 的 liveStage 与 derivedViewChanged 轮询同时去掉（stage 唤醒失效）→ 新 N19 红（旧 N19 仍绿，脚本 exit 1）"
     }
   ]
 }

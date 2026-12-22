@@ -133,13 +133,13 @@ PASS 放宽判据**（readiness 判据不降同款），也不得静默略过未
   "readiness": "PASS",
   "conditional": false,
   "round": 2,
-  "at": "<date 读数>",
+  "at": "2026-12-22T00:00:00Z",
   "counts": { "critical": 0, "major": 3, "minor": 8, "unverified": 0, "rechecked_urls": 6 }
 }
 ```
 
 - `version` 必填 = 2；`readiness` 必填 = `PASS | FAIL`；`conditional` 仅在 PASS 附条件时写 `true`；
-  `round` = 本次审查轮次；`at` = 写入时刻（先跑 `date`）。
+  `round` = 本次审查轮次；`at` = 写入时刻（ISO 8601，先跑 `date -Iseconds`）。
 - `counts` 必填五项，均为 ≥0 整数，与 review.md 的清单一致：`critical` / `major` / `minor` =
   本轮清单条数，`unverified` = 仍未回证的条数，`rechecked_urls` = 本轮重核的 URL 数。
 - 判定行仍写在 review.md（`## readiness（终局）: PASS|FAIL`）且与声明同值；历史轮/附录不夺权。

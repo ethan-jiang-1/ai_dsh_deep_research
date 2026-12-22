@@ -19,7 +19,10 @@ import { createResearchMcpServer, MCP_PACKAGE_VERSION, sanitizePublicError } fro
 import type { ResearchService } from './service.ts'
 
 const DEFAULT_MAX_BODY_BYTES = 256 * 1024
-const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1', '[::1]'])
+const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1'])
+const CORS_ALLOW_METHODS = 'POST, GET, DELETE, OPTIONS'
+const CORS_ALLOW_HEADERS = 'authorization, content-type, accept, mcp-session-id, mcp-protocol-version, last-event-id'
+const CORS_EXPOSE_HEADERS = 'mcp-session-id, mcp-protocol-version'
 
 /** Streamable HTTP 服务端配置。 */
 export interface StartHttpMcpOptions {
@@ -49,13 +52,39 @@ export interface RunningHttpMcpServer {
 /** 常量时间比对 Bearer Token。 */
 export function verifyBearerToken(authHeader: string | undefined, expectedToken: string): boolean {
   if (typeof authHeader !== 'string' || expectedToken.length === 0) return false
-  const prefix = 'Bearer '
-  if (!authHeader.startsWith(prefix)) return false
-  const provided = authHeader.slice(prefix.length)
+  // RFC 7235：auth-scheme 大小写不敏感（只接受一个 SP 分隔的 Bearer 方案）。
+  const separator = authHeader.indexOf(' ')
+  if (separator < 0 || authHeader.slice(0, separator).toLowerCase() !== 'bearer') return false
+  const provided = authHeader.slice(separator + 1)
   const a = Buffer.from(provided, 'utf8')
   const b = Buffer.from(expectedToken, 'utf8')
   if (a.length !== b.length) return false
   return timingSafeEqual(a, b)
+}
+
+/** Node listen 只认裸 IPv6 地址：URL 字面量 `[::1]` → `::1`。 */
+function normalizeListenHost(rawHost: string): string {
+  const trimmed = rawHost.trim()
+  return trimmed.startsWith('[') && trimmed.endsWith(']') ? trimmed.slice(1, -1) : trimmed
+}
+
+/** Host 必须是单一 authority 字面量：userinfo（@）、空白、逗号与 URL 定界符先拒，避免后续 URL 构造 500。 */
+function hasMalformedHostCharacters(hostHeader: string): boolean {
+  if (/[\s@,/?#\\]/.test(hostHeader)) return true
+  for (let i = 0; i < hostHeader.length; i += 1) {
+    const code = hostHeader.charCodeAt(i)
+    if (code < 0x20 || code === 0x7f) return true
+  }
+  return false
+}
+
+/** Node 的 req.headers.host 只留重复 Host 的首值；RFC 9110 要求多个 Host 头直接 400。 */
+function countHostHeaders(rawHeaders: readonly string[]): number {
+  let count = 0
+  for (let i = 0; i < rawHeaders.length; i += 2) {
+    if ((rawHeaders[i] ?? '').toLowerCase() === 'host') count += 1
+  }
+  return count
 }
 
 function buildAllowedHostnames(bindHost: string, extraHosts?: readonly string[]): string[] {
@@ -117,7 +146,7 @@ export async function startHttpMcpServer(options: StartHttpMcpOptions): Promise<
   if (typeof options.authToken !== 'string' || options.authToken.trim().length < 8) {
     throw new Error('HTTP MCP server requires a non-empty authToken (at least 8 characters)')
   }
-  const host = options.host ?? '127.0.0.1'
+  const host = normalizeListenHost(options.host ?? '127.0.0.1')
   const port = options.port ?? 0
   const endpointPath = options.path ?? '/mcp'
   const version = options.version ?? MCP_PACKAGE_VERSION
@@ -144,7 +173,15 @@ export async function startHttpMcpServer(options: StartHttpMcpOptions): Promise<
 
   const handleRequest = async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
     // 1. Host 校验（在任何 URL 构造或读体之前完成，畸形 Host 返回 403 而非 500）
+    if (countHostHeaders(req.rawHeaders) > 1) {
+      writeJson(res, 400, { error: 'Bad Request: multiple Host headers' })
+      return
+    }
     const hostHeader = firstHeader(req.headers.host)
+    if (hostHeader !== undefined && hasMalformedHostCharacters(hostHeader)) {
+      writeJson(res, 403, { error: 'Host not allowed' })
+      return
+    }
     const hostResult = validateHostHeader(hostHeader, allowedHostnames)
     if (!hostResult.ok) {
       writeJson(res, 403, { error: 'Host not allowed' })
@@ -169,12 +206,35 @@ export async function startHttpMcpServer(options: StartHttpMcpOptions): Promise<
 
     // 3. N24：Origin 严格白名单（存在即校验，拒绝空串 `Origin:` 与非白名单站）
     const rawOrigin = req.headers.origin
+    let requestOrigin: string | undefined
     if (rawOrigin !== undefined) {
       const originVal = firstHeader(rawOrigin) ?? ''
       if (!allowedOrigins.has(originVal.trim())) {
         writeJson(res, 403, { error: 'Origin not allowed' })
         return
       }
+      requestOrigin = originVal.trim()
+      res.setHeader('access-control-allow-origin', requestOrigin)
+      res.setHeader('vary', 'Origin')
+      res.setHeader('access-control-expose-headers', CORS_EXPOSE_HEADERS)
+    }
+
+    // 3b. CORS 预检：浏览器预检不带 Authorization，白名单 Origin 直接 204（非白名单已在上面 403）。
+    if (method === 'OPTIONS') {
+      if (requestOrigin === undefined) {
+        writeJson(res, 405, { error: 'Method Not Allowed' })
+        return
+      }
+      const requestedHeaders = firstHeader(req.headers['access-control-request-headers'])?.trim()
+      res.writeHead(204, {
+        'access-control-allow-methods': CORS_ALLOW_METHODS,
+        'access-control-allow-headers': requestedHeaders !== undefined && requestedHeaders !== ''
+          ? requestedHeaders
+          : CORS_ALLOW_HEADERS,
+        'access-control-max-age': '600',
+      })
+      res.end()
+      return
     }
 
     // 4. N10：常量时间 Bearer Token 鉴权（未过鉴权绝不缓冲 body）
@@ -194,12 +254,8 @@ export async function startHttpMcpServer(options: StartHttpMcpOptions): Promise<
       }
     }
 
-    // 6. 单次流式受限读体（同步拦截 chunked transfer 超限，绝不混用 req.on('data') 与 toWebRequest）
-    if (method === 'GET' || method === 'HEAD') {
-      await nodeHandler(req as NodeIncomingMessageLike, res)
-      return
-    }
-
+    // 6. 单次流式受限读体：所有 method 同一入口（GET/HEAD 的 chunked body 也不能绕过上限），
+    //    绝不混用 req.on('data') 与 toWebRequest。
     const bodyRes = await readBoundedBody(req, maxBodyBytes)
     if (!bodyRes.ok) {
       writeJson(res, 413, { error: `Payload too large (limit ${maxBodyBytes} bytes)` })
@@ -240,9 +296,12 @@ export async function startHttpMcpServer(options: StartHttpMcpOptions): Promise<
   })
 
   await new Promise<void>((resolveListen, rejectListen) => {
-    server.once('error', rejectListen)
+    const onListenError = (error: Error): void => {
+      rejectListen(new Error(`HTTP MCP server failed to listen on ${host}:${port}: ${error.message}`, { cause: error }))
+    }
+    server.once('error', onListenError)
     server.listen(port, host, () => {
-      server.off('error', rejectListen)
+      server.off('error', onListenError)
       resolveListen()
     })
   })

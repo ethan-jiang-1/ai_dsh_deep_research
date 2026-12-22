@@ -1,6 +1,7 @@
 // docs-consistency 回归 — 跨文档/盘上的少数高价值事实一致性（keyless 纯 fs）。
 // 2026-10-20 审计 P1-1/P1-2 的机械面：不再让"同一事实两个家"只靠人眼。
 // 只钉可以稳定判真假的几条；语义质量仍归交付自审。
+// 负例留证 2026-12-22：BUG-993 — CONTRIBUTING 的 0.4.21 字面改回 → BUG-993 版本跟随用例红（根 package.json 0.4.22）。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
@@ -611,4 +612,11 @@ test('包双语 README 零 Agent Teams N2 experimental 过期矛盾声明（负�
   const multiLineBad = '- **Agent Teams**: built-in;\n  legacy N2 experimental note on line 2.\n'
   assert.equal(checkPackReadmeAgentTeamsConsistency('README.md', singleLineBad).length, 1)
   assert.equal(checkPackReadmeAgentTeamsConsistency('README.md', multiLineBad).length, 1)
+})
+
+test('BUG-993：CONTRIBUTING 的发布版本说法跟随根 package.json（0.4.22 后不得仍写 0.4.21）', () => {
+  const version = (JSON.parse(read('package.json')) as { version: string }).version
+  const text = read('CONTRIBUTING.md')
+  assert.ok(text.includes(`${version} release`), `CONTRIBUTING.md 未跟随根版本 ${version} 的 release 说法`)
+  assert.equal(/0\.4\.21 release/.test(text), false, 'CONTRIBUTING.md 仍残留 0.4.21 release')
 })

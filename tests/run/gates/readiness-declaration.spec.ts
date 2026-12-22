@@ -202,11 +202,11 @@ test('BUG-394 负例：\\uXXXX 转义键构造的重复键同样 fail-closed（�
   assert.match(sub.detail, /重复键/)
 })
 
-// 负例留证 2026-11-23：BUG-394 负控——放宽解码后不得开始误伤：字符串值里的 `"version":` 字样、
-// 转义但唯一的非键名字符串都不算重复键。
-test('BUG-394 负控：字符串值内的键名字样与唯一的转义字符串不得误判重复键', () => {
-  const inString = '{"version":2,"readiness":"PASS","conditional":false,"counts":{"critical":0,"major":0,"minor":0,"unverified":0,"rechecked_urls":0},"at":"note \\"version\\": 2 \\"readiness\\": PASS"}'
-  const ok = parseReadinessDeclaration(inString)
+// 负例留证 2026-11-23：BUG-394 负控——放宽解码后不得开始误伤：转义但唯一的非键名字符串不算重复键。
+// （BUG-991 后 at 必须是合法 ISO 时刻，旧的“字符串值里塞 note”样例不再合法，改用合法 at 保留唯一转义键负控。）
+test('BUG-394 负控：唯一的转义字符串不得误判重复键', () => {
+  const validAt = '{"version":2,"readiness":"PASS","conditional":false,"counts":{"critical":0,"major":0,"minor":0,"unverified":0,"rechecked_urls":0},"at":"2026-12-22T00:00:00Z"}'
+  const ok = parseReadinessDeclaration(validAt)
   assert.equal(ok.ok, true, ok.ok ? '' : ok.detail)
 
   const escapedUnique = '{"version":2,"\\u0072eadiness":"PASS","counts":{"critical":0,"major":0,"minor":0,"unverified":0,"rechecked_urls":0}}'
@@ -239,4 +239,33 @@ test('BUG-872：PASS 带非零 critical/unverified → 声明 invalid + delivery
   })
   const good = { ...bad, counts: { critical: 0, major: 0, minor: 0, unverified: 0, rechecked_urls: 0 } }
   assert.equal(parseReadinessDeclaration(JSON.stringify(good)).ok, true, '合法全零 PASS 负控必须通过')
+})
+
+// 负例留证 2026-12-22：BUG-991——round 只查 Number.isInteger 且 ≥1 会放行 1e100 / 2^53；
+// at 只查非空字符串会放行 'banana' / '2026-99-99'（并原样进 MCP readinessDetails）。
+// 红配方：把 round 判据退回 Number.isInteger(round) && round >= 1、at 退回非空字符串 → 本例负控放行即红。
+test('BUG-991：readiness 的 round 须为有界安全整数、at 须为真实 ISO 时刻（1e100 / 2^53 / banana / 2026-99-99 全拒）', () => {
+  const base = {
+    version: 2,
+    readiness: 'PASS',
+    conditional: false,
+    counts: { critical: 0, major: 0, minor: 0, unverified: 0, rechecked_urls: 0 },
+  }
+  for (const round of [1e100, Number.MAX_SAFE_INTEGER + 1, 1_000_000, 0, -1, 1.5, '3', null]) {
+    const parsed = parseReadinessDeclaration(JSON.stringify({ ...base, round }))
+    assert.equal(parsed.ok, false, `round=${String(round)} 必须 invalid`)
+    if (!parsed.ok) assert.match(parsed.detail, /round/)
+  }
+  for (const at of ['banana', '2026-99-99', '  2026-99-99  ', '2026-02-30T00:00:00Z', '2026-12-22T25:00:00Z', '', 42]) {
+    const parsed = parseReadinessDeclaration(JSON.stringify({ ...base, at }))
+    assert.equal(parsed.ok, false, `at=${JSON.stringify(at)} 必须 invalid`)
+    if (!parsed.ok) assert.match(parsed.detail, /at/)
+  }
+
+  // 正控：安全整数 round 与真实 ISO 时刻（Z / 带偏移 / 无秒 / 仅日期）均仍合法
+  const good = parseReadinessDeclaration(JSON.stringify({ ...base, round: 2, at: '2026-12-22T06:00:00+08:00' }))
+  assert.equal(good.ok, true, good.ok ? '' : good.detail)
+  for (const at of ['2026-12-22T06:00:00Z', '2026-12-22T06:00+08:00', '2026-12-22']) {
+    assert.equal(parseReadinessDeclaration(JSON.stringify({ ...base, at })).ok, true, `合法 at ${at} 必须通过`)
+  }
 })

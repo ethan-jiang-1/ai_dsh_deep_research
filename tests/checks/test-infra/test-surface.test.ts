@@ -155,9 +155,6 @@ test('覆盖边界：pack src/lib 每个纯件都被至少一个测试直接 imp
 const REACHABILITY_SMOKE_ONLY: Record<string, string> = {
   'packages/deep-research-pack/src/doctor/cli.ts': 'doctor CLI 可执行入口：闭包含子进程检测，纯判据已由 doctor-core/profile-read/team-layer 直测',
   'packages/deep-research-pack/src/fetch-fallback/index.ts': 'DSH web fetch 降级插件入口：运行时依赖 fetch/网络与 Cordis 宿主挂载，证据由 fetch-fallback.e2e 承担',
-  'mcp/src/index.ts': 'MCP stdio/HTTP 服务 CLI 入口：起进程监听信号与传输层，业务核由 service/hitl-resolver/tools 单测与 mcp-contract.entry 承担',
-  'mcp/src/sdk-runner.ts': 'DSH SDK 子进程 worker 编排器：依赖 spawn 真实 DSH CLI，由 mcp-contract.entry T1/T2/T3 与 T4 探针承担',
-  'mcp/src/stdio-client.ts': 'MCP stdio 测试/沙箱客户端：依赖 spawn 子进程与管道 JSON-RPC，由 mcp-contract.entry 与沙箱脚本承担',
 }
 
 function collectTsFiles(absDir: string, out: string[] = []): string[] {

@@ -133,54 +133,87 @@ function isInterruptedTurnEnd(event: unknown): boolean {
   return kind.trim() !== '' && INTERRUPTED_TURN_REASONS.has(kind.trim().toLowerCase())
 }
 
-export function runHealthOf(events: readonly unknown[], { now = Date.now(), stallMs = DEFAULT_STALL_MS } = {}): RunHealth {
-  let lastActivityAt: number | null = null
-  let lastTurnError: string | null = null
-  let turnOpen = false
-  let lastEventType: string | null = null
-  let blockedByGuard: 'circuit_open' | 'present_prereq' | null = null
-  let guardMessage: string | null = null
-  for (const event of events) {
-    const record = asRecord(event)
-    const type = typeof record?.type === 'string' ? record.type : null
-    const time = timeOf(event)
-    if (time !== null && isAgentActivity(event) && (lastActivityAt === null || time > lastActivityAt)) lastActivityAt = time
-    if (type !== null && isAgentActivity(event)) lastEventType = type
-    if (type === 'turn/start' || type === 'user/message') {
-      if (type === 'turn/start') turnOpen = true
-      lastTurnError = null
-      blockedByGuard = null
-      guardMessage = null
-      if (type === 'turn/start') continue
-    }
-    if (type === 'deliverables/presented' && blockedByGuard === 'present_prereq') {
-      blockedByGuard = null
-      guardMessage = null
-    }
-    // 只认**最后一回合**的错误：新回合/人类新输入清空；本回合正常收口（turn/end 且无 error）清空普通 retry，
-    // 但守卫触发的连败熔断 / 交付前置阻塞跨越正常收口的说明回合保留，直到人类发消息复位（M9）。
-    const failure = failureOf(event)
-    const guardBlock = guardBlockOf(event, failure)
-    if (guardBlock !== null) {
-      blockedByGuard = guardBlock.kind
-      guardMessage = guardBlock.message
-    }
-    if (type === 'turn/end') {
-      turnOpen = false
-      if (failure === null) {
-        // 中断/取消不是成功收口：保留本回合已记录的 retry/工具失败，至少标出中断（BUG-803）。
-        lastTurnError = isInterruptedTurnEnd(event)
-          ? (lastTurnError ?? 'turn interrupted')
-          : blockedByGuard !== null
-            ? (guardMessage ?? lastTurnError)
-            : null
-      } else {
-        lastTurnError = failure
-      }
-      continue
-    }
-    if (failure !== null) lastTurnError = failure
+/**
+ * 增量健康折叠状态（BUG-967）：`runHealthOf` 的一次性折叠与 tracker 的逐事件推进共用
+ * 同一份转移逻辑，`health()` 只做 O(1) finalize，不再重扫全部历史事件（旧实现 O(n²)）。
+ */
+export interface RunHealthState {
+  readonly lastActivityAt: number | null
+  readonly lastTurnError: string | null
+  readonly turnOpen: boolean
+  readonly lastEventType: string | null
+  readonly blockedByGuard: 'circuit_open' | 'present_prereq' | null
+  readonly guardMessage: string | null
+}
+
+export interface RunHealthOptions {
+  readonly now?: number
+  readonly stallMs?: number
+}
+
+export function initialRunHealthState(): RunHealthState {
+  return {
+    lastActivityAt: null,
+    lastTurnError: null,
+    turnOpen: false,
+    lastEventType: null,
+    blockedByGuard: null,
+    guardMessage: null,
   }
+}
+
+/** 纯转移：读入一条事件，返回下一条折叠状态（不重读此前事件）。 */
+export function advanceRunHealthState(state: RunHealthState, event: unknown): RunHealthState {
+  let { lastActivityAt, lastTurnError, turnOpen, lastEventType, blockedByGuard, guardMessage } = state
+  const record = asRecord(event)
+  const type = typeof record?.type === 'string' ? record.type : null
+  const time = timeOf(event)
+  if (time !== null && isAgentActivity(event) && (lastActivityAt === null || time > lastActivityAt)) lastActivityAt = time
+  if (type !== null && isAgentActivity(event)) lastEventType = type
+  if (type === 'turn/start' || type === 'user/message') {
+    if (type === 'turn/start') turnOpen = true
+    lastTurnError = null
+    blockedByGuard = null
+    guardMessage = null
+    if (type === 'turn/start') {
+      return { lastActivityAt, lastTurnError, turnOpen, lastEventType, blockedByGuard, guardMessage }
+    }
+  }
+  if (type === 'deliverables/presented' && blockedByGuard === 'present_prereq') {
+    blockedByGuard = null
+    guardMessage = null
+  }
+  // 只认**最后一回合**的错误：新回合/人类新输入清空；本回合正常收口（turn/end 且无 error）清空普通 retry，
+  // 但守卫触发的连败熔断 / 交付前置阻塞跨越正常收口的说明回合保留，直到人类发消息复位（M9）。
+  const failure = failureOf(event)
+  const guardBlock = guardBlockOf(event, failure)
+  if (guardBlock !== null) {
+    blockedByGuard = guardBlock.kind
+    guardMessage = guardBlock.message
+  }
+  if (type === 'turn/end') {
+    turnOpen = false
+    if (failure === null) {
+      // 中断/取消不是成功收口：保留本回合已记录的 retry/工具失败，至少标出中断（BUG-803）。
+      lastTurnError = isInterruptedTurnEnd(event)
+        ? (lastTurnError ?? 'turn interrupted')
+        : blockedByGuard !== null
+          ? (guardMessage ?? lastTurnError)
+          : null
+    } else {
+      lastTurnError = failure
+    }
+    return { lastActivityAt, lastTurnError, turnOpen, lastEventType, blockedByGuard, guardMessage }
+  }
+  if (failure !== null) lastTurnError = failure
+  return { lastActivityAt, lastTurnError, turnOpen, lastEventType, blockedByGuard, guardMessage }
+}
+
+/** 用当前时刻与阈值收口状态（quietMs / stalled 的派生部分）。 */
+export function finalizeRunHealthState(state: RunHealthState, options: RunHealthOptions = {}): RunHealth {
+  const now = options.now === undefined ? Date.now() : options.now
+  const stallMs = options.stallMs === undefined ? DEFAULT_STALL_MS : options.stallMs
+  const { lastActivityAt, lastTurnError, turnOpen, lastEventType, blockedByGuard, guardMessage } = state
   const quietMs = lastActivityAt === null || !Number.isFinite(now) ? null : Math.max(0, now - lastActivityAt)
   // BUG-507：回合悬空 = turn 未收口 **且** 最后一条事件是已完成工具结果——此后既没有下一次
   // 模型调用、也没有 step/end，agent loop 已经不会再推进。它和"长工具在飞"（最后事件是
@@ -194,6 +227,12 @@ export function runHealthOf(events: readonly unknown[], { now = Date.now(), stal
     blockedByGuard,
     guardMessage,
   }
+}
+
+export function runHealthOf(events: readonly unknown[], options: RunHealthOptions = {}): RunHealth {
+  let state = initialRunHealthState()
+  for (const event of events) state = advanceRunHealthState(state, event)
+  return finalizeRunHealthState(state, options)
 }
 
 /**

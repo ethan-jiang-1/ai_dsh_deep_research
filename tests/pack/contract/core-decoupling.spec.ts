@@ -25,6 +25,8 @@ import { apply as applyHost } from '../../../packages/deep-research-pack/src/ind
 import { classifyHitlCard } from '../../../packages/deep-research-pack/src/hitl.ts'
 import {
   BUILTIN_METHODS,
+  createRunTracker,
+  evaluateRunHealth,
   extractExecutiveSummary,
   parseReadinessDeclaration,
   projectBundleProgress,
@@ -257,14 +259,14 @@ test('classifyHitlCard（./hitl 入口）：四态正负矩阵精确判型，未
   assert.equal(classifyHitlCard('not-an-object'), 'clarification')
 })
 
-test('N15/N22：./domain 零影子导出契约（单文件类型闭包、readiness round/at & BUG-872、数值版本排序、真实摘要与进度投影）', () => {
+test('N15/N22/BUG-990：./domain 零影子导出契约（单文件类型闭包、readiness round/at & BUG-872、数值版本排序、真实摘要与进度投影）', () => {
   // 1. 公开 .d.ts 闭包零 @deepseek-ai/* 污染
   const domainDtsPath = join(ROOT, 'packages', 'deep-research-pack', 'lib', 'types', 'domain.d.ts')
-  if (existsSync(domainDtsPath)) {
-    const dts = readFileSync(domainDtsPath, 'utf8')
-    assert.equal(dts.includes('@deepseek-ai/'), false, 'domain.d.ts 绝不得泄露 @deepseek-ai/* 内部类型')
-    assert.equal(/^\s*import\s/m.test(dts), false, 'domain.d.ts 应保持单文件自包含闭包')
-  }
+  // BUG-990：缺席 = 红（先跑 pnpm build）；不能 if (existsSync) 静默跳过这个唯一闭包断言。
+  assert.ok(existsSync(domainDtsPath), 'domain.d.ts 缺席：先构建 pack（pnpm build）——闭包断言不得静默跳过')
+  const dts = readFileSync(domainDtsPath, 'utf8')
+  assert.equal(dts.includes('@deepseek-ai/'), false, 'domain.d.ts 绝不得泄露 @deepseek-ai/* 内部类型')
+  assert.equal(/^\s*import\s/m.test(dts), false, 'domain.d.ts 应保持单文件自包含闭包')
 
   // 2. 内置方法真源（5 条完整）
   assert.equal(BUILTIN_METHODS.length, 5)
@@ -336,3 +338,205 @@ test('N15/N22：./domain 零影子导出契约（单文件类型闭包、readine
   })
   assert.equal(progress.stage, 'evidence_mining')
 })
+
+test('BUG-988：extractExecutiveSummary 识别中文结论标题（行尾/空格/冒号），英文同形与 fallback 负控不变', () => {
+  const preamble = '这是一段开头的背景介绍，它并不是结论，但会被当作摘要返回，因为正则没有匹配到中文标题。'
+  const conclusion = 'Node.js 24 于 2025 年 5 月发布，并于同年 10 月进入 Active LTS，维护期至 2028 年 4 月。'
+  const headings = ['一句话结论', '核心结论', '直接结论', '结论', '决策摘要', '执行摘要', '摘要', '概要', '直接回答', '答案', '关键结论', '总结']
+  for (const heading of headings) {
+    for (const suffix of ['', '：要点', ' 补充', ': key point']) {
+      const summary = extractExecutiveSummary({
+        finalText: `# 报告\n\n${preamble}\n\n## ${heading}${suffix}\n\n${conclusion}\n`,
+      })
+      assert.ok(summary.includes('Node.js 24'), `中文标题 ## ${heading}${suffix} 必须命中`)
+      assert.equal(summary.includes('背景介绍'), false, `中文标题 ## ${heading}${suffix} 不得回退到前言`)
+    }
+  }
+
+  // 英文标题同形回归（行尾/冒号/空格）
+  for (const heading of ['Executive Summary', 'Summary', 'Conclusion', 'Key Takeaways', 'Direct Answer', 'Verdict']) {
+    for (const suffix of ['', ':', ' 说明']) {
+      const summary = extractExecutiveSummary({
+        finalText: `# Report\n\n${preamble}\n\n## ${heading}${suffix}\n\n${conclusion}\n`,
+      })
+      assert.ok(summary.includes('Node.js 24'), `英文标题 ## ${heading}${suffix} 必须命中`)
+    }
+  }
+
+  // 负控 1：无结论标题时仍走 fallback（正文提到「结论」不等于标题）
+  const noHeading = extractExecutiveSummary({
+    finalText: `# 报告\n\n${preamble}\n\n这段正文只是提到结论，但并不是标题。\n`,
+  })
+  assert.ok(noHeading.includes('背景介绍'), '无结论标题时必须仍走 fallback 前言段')
+
+  // 负控 2：以结论开头的更长词不得被当成标题
+  const lookalike = extractExecutiveSummary({
+    finalText: `# 报告\n\n${preamble}\n\n## 结论性分析\n\n${conclusion}\n`,
+  })
+  assert.ok(lookalike.includes('背景介绍'), '## 结论性分析 不得被误认为结论标题')
+})
+
+test('BUG-989：extractExecutiveSummary 跳过中文元信息引用行（> 方法：… / > 状态：…），普通引用仍可当正文', () => {
+  const body = 'Node.js 24 于 2025 年 5 月发布，并于同年 10 月进入 Active LTS，维护期至 2028 年 4 月。'
+  const zh = extractExecutiveSummary({
+    finalText: `# 报告\n\n> 方法：方案比较\n> 状态：已定稿\n\n${body}\n\n## 结论\n\n${body}\n`,
+  })
+  assert.equal(zh.includes('方法：方案比较'), false, '中文元信息行 > 方法：… 必须被跳过')
+  assert.equal(zh.includes('已定稿'), false, '中文元信息行 > 状态：… 必须被跳过')
+  assert.ok(zh.includes('Node.js 24'), '摘要必须来自正文/结论')
+
+  const en = extractExecutiveSummary({
+    finalText: `# Report\n\n> Method: comparison\n> Status: final\n\n${body}\n\n## Conclusion\n\n${body}\n`,
+  })
+  assert.equal(en.includes('Method: comparison'), false, '英文元信息行行为不变（必须跳过）')
+  assert.ok(en.includes('Node.js 24'))
+
+  // 负控：普通 blockquote 不是元信息，必须仍可作为摘要正文
+  const quoted = extractExecutiveSummary({
+    finalText: '# 报告\n\n> 这是一条普通的引用正文，应该作为摘要候选保留下来而不是被跳过。\n',
+  })
+  assert.ok(quoted.includes('普通的引用正文'), '普通 > 引用不得被当作元信息跳过')
+})
+
+// 负例留证 2026-12-22：BUG-992——selectPreferredFinalFiles 曾用 readable>=final，让没有同版
+// 审计版的孤儿 readable-v3 盖过当前 final/v2（canonical finalTargetOf 以 latestFinalVersion 为锚、只认同版 reader）。
+// 红配方：把 preferred/reader 的同版 `===` 判据退回 `>=` → 第一例变红（preferred 变 readable-v3）。
+test('BUG-992：selectPreferredFinalFiles 以最新 final 版为锚——只取同版 reader，孤儿更高/更低 reader 不得盖过审计版', () => {
+  const orphan = selectPreferredFinalFiles(['v2.md', 'readable-v3.md'], false)
+  assert.equal(orphan.preferred, 'final/v2.md', '没有同版 v3 审计版时，首选必须是 latestFinalVersion 的 final/v2.md')
+  assert.equal(orphan.audit, 'final/v2.md')
+  assert.equal(orphan.reader, null, '孤儿 readable-v3 不是 latest final 同版 reader，不得被当成权威读者版')
+  assert.equal(orphan.latestFinalVersion, 2)
+  assert.equal(orphan.latestReaderVersion, 3)
+
+  const older = selectPreferredFinalFiles(['v2.md', 'readable-v1.md'], false)
+  assert.equal(older.preferred, 'final/v2.md', '低版 reader 同样不得盖过最新审计版')
+  assert.equal(older.reader, null, '只认同版 reader：低版 readable-v1 也不是 v2 的权威读者版')
+
+  const sameVersion = selectPreferredFinalFiles(['v10.md', 'readable-v10.md'], false)
+  assert.equal(sameVersion.preferred, 'final/readable-v10.md', '同版读者版仍优先（数值版本 v10）')
+  assert.equal(sameVersion.reader, 'final/readable-v10.md')
+
+  // 无 final 的 legacy / unversioned 路径保持原行为
+  assert.equal(selectPreferredFinalFiles(['readable-v3.md'], false).preferred, 'final/readable-v3.md')
+  assert.equal(selectPreferredFinalFiles(['readable.md'], false).preferred, 'final/readable.md')
+  assert.equal(selectPreferredFinalFiles([], true).preferred, 'final.md')
+})
+
+// 负例留证 2026-12-22：BUG-967——createRunTracker.health() 曾对每个 health 事件重折全部 events 数组
+// （evaluateRunHealth(events) → O(n²)，8k 事件 ≈ 7.8s）；增量健康必须与一次性折叠逐前缀等价，
+// 且 health() 查询本身不得再读取任何历史事件（Proxy 计数为零，无墙钟阈值）。
+test('BUG-967：createRunTracker.health() 增量维护——与一次性折叠逐前缀等价，查询不重扫历史事件', () => {
+  const BASE = 1_790_000_000_000
+  const NOW = BASE + 10_000_000
+  const makeStream = (count: number, seedValue: number): unknown[] => {
+    let seed = seedValue
+    const rand = (): number => {
+      seed = (seed + 0x6D2B79F5) | 0
+      let t = seed
+      t = Math.imul(t ^ (t >>> 15), t | 1)
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+    }
+    let tick = 0
+    const nextTime = (): number => {
+      tick += 1 + Math.floor(rand() * 500)
+      return BASE + tick
+    }
+    const events: unknown[] = []
+    for (let i = 0; i < count; i += 1) {
+      switch (Math.floor(rand() * 17)) {
+        case 0:
+          events.push({ type: 'turn/start', time: nextTime(), data: { turn: tick } })
+          break
+        case 1:
+          events.push({ type: 'step/start', time: nextTime() })
+          break
+        case 2:
+          events.push({ type: 'tool/call', time: nextTime(), data: { name: 'read_file', arguments: '{}', callId: `c-${i}` } })
+          break
+        case 3:
+          events.push({ type: 'tool/result', time: nextTime(), data: { message: { content: [{ type: 'text', text: 'ok' }] } } })
+          break
+        case 4:
+          events.push({ type: 'tool/result', time: nextTime(), data: { message: { content: [{ type: 'text', text: 'Error: boom' }] } } })
+          break
+        case 5:
+          events.push({ type: 'tool/result', time: nextTime(), data: { isError: true, message: { content: [{ type: 'text', text: 'failed' }] } } })
+          break
+        case 6:
+          events.push({ type: 'llm/retry', time: nextTime(), data: { failure: { message: 'TIMEOUT' } } })
+          break
+        case 7:
+          events.push({ type: 'llm/retry', time: nextTime(), data: { failure: { code: 'E_RETRY' } } })
+          break
+        case 8:
+          events.push({ type: 'turn/end', time: nextTime(), data: { reason: { type: 'interrupted' } } })
+          break
+        case 9:
+          events.push({ type: 'turn/end', time: nextTime(), data: { reason: { type: 'completed' } } })
+          break
+        case 10:
+          events.push({ type: 'turn/end', time: nextTime(), data: { reason: { error: 'provider failed' } } })
+          break
+        case 11:
+          events.push({ type: 'user/message', time: nextTime(), data: { content: 'continue' } })
+          break
+        case 12:
+          events.push({ type: 'deliverables/presented', time: nextTime() })
+          break
+        case 13:
+          events.push({
+            type: 'tool/result',
+            time: nextTime(),
+            data: { isError: true, error: { code: 'TOOL_FAILURE_CIRCUIT_OPEN', message: 'circuit open' }, message: { content: [{ type: 'text', text: 'circuit' }] } },
+          })
+          break
+        case 14:
+          events.push({ type: 'turn/end', time: nextTime(), data: { reason: { error: { code: 'PRESENT_PREREQ_UNMET', message: 'present prereq unmet' } } } })
+          break
+        case 15:
+          events.push({ type: 'session/end-seed', time: nextTime() })
+          break
+        default:
+          events.push({ type: 'assistant/message', time: nextTime(), data: { message: { content: [{ type: 'text', text: 'hello' }] } } })
+          break
+      }
+    }
+    return events
+  }
+
+  const mixed = makeStream(120, 0x967)
+  const tracker = createRunTracker()
+  const prefix: unknown[] = []
+  for (const event of mixed) {
+    prefix.push(event)
+    tracker.push(event)
+    assert.deepEqual(
+      tracker.health(NOW),
+      evaluateRunHealth(prefix, NOW),
+      `前 ${prefix.length} 条事件：增量健康必须与一次性折叠完全一致`,
+    )
+  }
+
+  // sdk-runner 的调用形态：每条事件后 health()。查询不得重读历史事件（旧实现每条事件全量重折 → O(n²)）。
+  const large = makeStream(900, 0x9670)
+  let reads = 0
+  const wrapped = large.map(event => new Proxy(event as object, {
+    get(target, property, receiver) {
+      reads += 1
+      return Reflect.get(target, property, receiver)
+    },
+  }))
+  const incremental = createRunTracker()
+  for (const event of wrapped) {
+    incremental.push(event)
+    incremental.health(NOW)
+  }
+  reads = 0
+  const finalHealth = incremental.health(NOW)
+  assert.equal(reads, 0, 'BUG-967：health() 不得在查询时重读历史事件，必须使用 push 时增量维护的状态')
+  assert.deepEqual(finalHealth, evaluateRunHealth(large, NOW), '大事件流最终健康仍须与一次性折叠完全一致')
+})
+// 负例留证 2026-12-22：BUG-988 / BUG-989 — 退掉 CJK 词尾边界与 metadata 行遮罩 → 中文摘要标题/元信息行用例必红；
+//   负例留证 2026-12-22：BUG-990 — 把 domain.d.ts 断言放回 if (existsSync) → 隐藏 d.ts 时门禁仍绿（poc-990-gate.sh 输出 FALSE GREEN）。
