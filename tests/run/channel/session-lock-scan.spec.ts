@@ -128,3 +128,12 @@ test('extractListeningPortsByPid + attachPortsToHolders + evaluateSessionLockSca
   assert.ok(enriched0 !== undefined)
   assert.deepEqual(enriched0.ports, [])
 })
+
+// 负例留证 2026-12-23：BUG-1134 — lsof 退出码 1 且 stderr 非空时（即使有部分 stdout）必须判 unverified。
+test('BUG-1134 session-lock-scan：lsof 部分 stdout + 非空 stderr 时不得判 clear', () => {
+  const res = evaluateSessionLockScan({
+    homeDirs: ['/tmp/h'],
+    lsofSessionsResult: { status: 1, stdout: 'p999\n', stderr: 'lsof: WARNING: cannot stat /proc/1' },
+  })
+  assert.equal(res.status, 'unverified', 'BUG-1134：lsof 部分失败带 stderr 不得 fail-open 为 clear')
+})

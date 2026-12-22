@@ -214,7 +214,7 @@ function materializePackSource(source: string, destDir: string): void {
     let contentRoot = absSource
     if (isTarball) {
       unpackDir = mkdtempSync(join(tmpdir(), 'dsh-pack-unpack-'))
-      execFileSync('tar', ['-xzf', absSource, '-C', unpackDir], { stdio: 'pipe' })
+      execFileSync('tar', ['-xzf', absSource, '-C', unpackDir], { stdio: 'pipe', timeout: 30_000 })
       contentRoot = join(unpackDir, 'package')
       if (!existsSync(join(contentRoot, 'package.json'))) {
         throw new Error(`Invalid pack tarball (missing package/package.json): ${absSource}`)
@@ -235,7 +235,7 @@ function materializePackSource(source: string, destDir: string): void {
       for (const item of PACK_ITEMS_TO_COPY) {
         const from = join(contentRoot, item)
         if (existsSync(from)) {
-          cpSync(from, join(stageDir, item), { recursive: true })
+          cpSync(from, join(stageDir, item), { recursive: true, dereference: false })
         }
       }
       if (!existsSync(join(stageDir, 'core.patch.yml'))) {
@@ -268,6 +268,14 @@ function materializePackSource(source: string, destDir: string): void {
 /** 幂等准备 `deep-research-sdk` profile 与多 `--patch` 列表。 */
 export function ensureSdkProfile(options: BootstrapSdkProfileOptions): BootstrappedSdkProfile {
   const profileName = options.profileName ?? 'deep-research-sdk'
+  if (
+    !/^[A-Za-z0-9._-]+$/.test(profileName)
+    || profileName === '.'
+    || profileName === '..'
+    || profileName.includes('..')
+  ) {
+    throw new Error(`INVALID_PROFILE_NAME: unsafe profileName "${profileName}"`)
+  }
   const profileDir = join(resolve(options.dshHome), 'profiles', profileName)
   const packDest = join(profileDir, 'node_modules', 'dsh-deep-research-pack')
   const packSource = options.packSource ?? resolveInstalledPackDir()

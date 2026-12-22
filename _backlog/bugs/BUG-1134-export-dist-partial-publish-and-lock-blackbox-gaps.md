@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 修复落地
 severity: P1
 opened: 2026-12-23
 source: toolchain
@@ -7,7 +7,7 @@ source: toolchain
 
 # BUG-1134：export-dist 打包/清单失败仍覆写 _dist 元数据且误删 .github；session-lock-scan 部分报错 fail-open；dev-blackbox 脱敏漏项
 
-> 严重级别：P1｜发现：2026-12-23｜状态：排查中
+> 严重级别：P1｜发现：2026-12-23｜状态：修复落地
 
 ## 抓法
 
@@ -23,7 +23,7 @@ RE-51 Ch.05 / 运维工具链审计。
 - 表面 / 边界：release + channel tools（export-dist.ts:145,154,169-204 · session-lock-scan.ts:265 · dev-blackbox.ts:19-23,70,129） / ② 行为
 - DSH 不变量：fail-loud — 失败构建不得发布更新元数据，脱敏与扫描不得漏网
 - 触及面：release / 运维通道安全
-- 授权：排查中（本轮用户直派只报不修；转修复就绪后再按授权面执行）
+- 授权：用户 2026-12-23 直派修复（本轮 goal）
 - 批：2026-12-23 classics 第六轮探索（RE-51 × RE-31 全仓深扫 + 第五轮修复复审）
 
 ## 复现
@@ -45,3 +45,29 @@ RE-51 Ch.05 / 运维工具链审计。
 ## 修复判据
 
 - 打包/清单校验失败时不改写 `_dist` 元数据且保留 `.github`/`.gitignore`；`lsof` 带 stderr 报错不判 `clear`；`client_secret`/`access_token` 被完整脱敏。
+
+## 修复落地（2026-12-23）
+
+```json fix-evidence
+{
+  "changes": [
+    "tools/release/export-dist.ts",
+    "checks/lib/channel/session-lock-scan.ts",
+    "checks/lib/channel/dev-blackbox.ts",
+    "tests/run/channel/session-lock-scan.spec.ts",
+    "tests/run/channel/dev-blackbox.spec.ts"
+  ],
+  "red": {
+    "command": "pnpm exec vitest run -t \"BUG-1134\" tests/run/channel/session-lock-scan.spec.ts tests/run/channel/dev-blackbox.spec.ts",
+    "exit": 1,
+    "output": "AssertionError: client_secret 未脱敏 (true !== false); lsof 部分 stderr 误判 clear"
+  },
+  "green": {
+    "command": "pnpm exec vitest run -t \"BUG-1134\" tests/run/channel/session-lock-scan.spec.ts tests/run/channel/dev-blackbox.spec.ts",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/run/channel/dev-blackbox.spec.ts"
+  }
+}
+```

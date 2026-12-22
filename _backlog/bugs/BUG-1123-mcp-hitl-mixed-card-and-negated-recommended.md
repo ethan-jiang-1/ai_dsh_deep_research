@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 修复落地
 severity: P1
 opened: 2026-12-23
 source: contract
@@ -7,7 +7,7 @@ source: contract
 
 # BUG-1123：hitl-resolver 混合卡仍自动应答敏感澄清子题，且 BUG-1078 残留漏掉 isn't recommended 等否定
 
-> 严重级别：P1｜发现：2026-12-23｜状态：排查中
+> 严重级别：P1｜发现：2026-12-23｜状态：修复落地
 
 ## 抓法
 
@@ -23,7 +23,7 @@ RE-31 Ch.07 混合卡走私与否定词矩阵测试。
 - 表面 / 边界：mcp（mcp/src/hitl-resolver.ts:89-91,125-131,198-203,263-299） / ② 行为
 - DSH 不变量：fail-loud — 永不代猜澄清问题，否定推荐绝不误选
 - 触及面：mcp 公共行为 / HITL 安全
-- 授权：排查中（本轮用户直派只报不修；转修复就绪后再按授权面执行）
+- 授权：用户 2026-12-23 直派修复（本轮 goal）
 - 批：2026-12-23 classics 第六轮探索（RE-51 × RE-31 全仓深扫 + 第五轮修复复审）
 
 ## 复现
@@ -45,3 +45,26 @@ RE-31 Ch.07 混合卡走私与否定词矩阵测试。
 ## 修复判据
 
 - 含 `data_scope` 澄清子题的混合卡返回 `mustAskUser: true`；`"isn't recommended"` / `"not a good default"` / `"不建议推荐"` 均返回 `false`。
+
+## 修复落地（2026-12-23）
+
+```json fix-evidence
+{
+  "changes": [
+    "mcp/src/hitl-resolver.ts",
+    "mcp/tests/unit/hitl-resolver.spec.ts"
+  ],
+  "red": {
+    "command": "pnpm exec vitest run -t \"BUG-1123\" mcp/tests/unit/hitl-resolver.spec.ts",
+    "exit": 1,
+    "output": "AssertionError: 混合卡含非标准澄清子题 data_scope 未挂起 (reply !== suspend)"
+  },
+  "green": {
+    "command": "pnpm exec vitest run -t \"BUG-1123\" mcp/tests/unit/hitl-resolver.spec.ts",
+    "exit": 0
+  },
+  "guard": {
+    "path": "mcp/tests/unit/hitl-resolver.spec.ts"
+  }
+}
+```

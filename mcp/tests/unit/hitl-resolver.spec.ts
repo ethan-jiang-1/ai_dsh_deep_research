@@ -691,3 +691,82 @@ describe('HitlResolver V2 三级零影子决策矩阵（T0 + N3/N4/N15/N18）', 
     )
   })
 })
+
+// 负例留证 2026-12-23：BUG-1122 — 暂缓/跳过/取消等否定词叠加 description 回退不得误选定稿或补研。
+test('BUG-1122 hitl-resolver：拒绝暂缓交付/跳过补研究/先修订稍后再确认', () => {
+  const decision = resolveHitlQuestion({
+    questions: [{
+      id: 'hitl2_delivery',
+      header: '交付审阅',
+      question: '请选择后续动作',
+      options: [
+        { label: '暂缓交付并补查数据', description: '先补查后再交付' },
+        { label: '先修订范围，稍后再确认', description: '暂不定稿' },
+      ],
+    }],
+    hitlMode: 'auto_all',
+    preferences: {},
+    autoReruns: 0,
+    maxAutoReruns: 1,
+    readiness: {
+      status: 'PASS',
+      verdict: 'pass',
+      runType: null,
+      path: null,
+      critical: 0,
+      major: 0,
+      minor: 0,
+      unverified: 0,
+      recheckedUrls: 0,
+      summary: 'PASS',
+      details: { status: 'PASS', verdict: 'pass', conditional: false, counts: null, summary: 'PASS' },
+    },
+  })
+  assert.equal(decision.action, 'suspend', 'BUG-1122：含暂缓/先修订选项不得误选 auto_hitl2_finalize_pass')
+
+  const rerunDecision = resolveHitlQuestion({
+    questions: [{
+      id: 'hitl2_delivery',
+      header: '交付审阅',
+      question: '请选择后续动作',
+      options: [
+        { label: '定稿（跳过补研究）', description: '直接交付' },
+      ],
+    }],
+    hitlMode: 'auto_all',
+    preferences: {},
+    autoReruns: 0,
+    maxAutoReruns: 1,
+    readiness: FAIL_READINESS,
+  })
+  assert.equal(rerunDecision.action, 'suspend', 'BUG-1122：定稿（跳过补研究）不得误选 auto_hitl2_rerun_1')
+})
+
+// 负例留证 2026-12-23：BUG-1123 — 混合卡含非标准澄清子题必须挂起；isn't recommended/not a good default/不建议推荐不得当推荐。
+test('BUG-1123 hitl-resolver：混合卡挂起澄清子题并拒绝缩略否定推荐', () => {
+  const mixed = resolveHitlQuestion({
+    questions: [
+      { id: 'research_type', header: '类型', question: '类型', options: [{ label: '全景调研（Recommended）' }] },
+      { id: 'data_scope', header: '数据边界', question: '是否允许私域数据', options: [{ label: "isn't recommended - 禁止" }, { label: 'not a good default - 放开' }] },
+    ],
+    hitlMode: 'auto_all',
+    preferences: {},
+    autoReruns: 0,
+    maxAutoReruns: 1,
+  })
+  assert.equal(mixed.action, 'suspend', 'BUG-1123：混合卡含非标准澄清子题 data_scope 必须挂起交人工')
+  assert.equal(mixed.mustAskUser, true)
+  assert.equal(mixed.recommendedAnswers.some(a => a.id === 'data_scope'), false, 'BUG-1123：isn\'t recommended / not a good default 不得标为推荐')
+
+  const zhNeg = resolveHitlQuestion({
+    questions: [
+      { id: 'custom_q', header: '自定义', question: '选择', options: [{ label: '不建议推荐此方案' }] },
+    ],
+    hitlMode: 'auto_all',
+    preferences: {},
+    autoReruns: 0,
+    maxAutoReruns: 1,
+  })
+  assert.equal(zhNeg.action, 'suspend')
+  assert.equal(zhNeg.recommendedAnswers.length, 0, 'BUG-1123：不建议推荐 不得被识别为推荐')
+})

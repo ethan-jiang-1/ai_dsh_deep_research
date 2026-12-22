@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 修复落地
 severity: P1
 opened: 2026-12-23
 source: contract
@@ -7,7 +7,7 @@ source: contract
 
 # BUG-1124：MCP Resources 仍放行 5/7 未就绪工件且无警示横幅（BUG-1072 未闭环）
 
-> 严重级别：P1｜发现：2026-12-23｜状态：排查中
+> 严重级别：P1｜发现：2026-12-23｜状态：修复落地
 
 ## 抓法
 
@@ -23,7 +23,7 @@ RE-51 Ch.04 双入口（Tools vs Resources）差分对比。
 - 表面 / 边界：mcp（mcp/src/tools.ts:165-192 vs mcp/src/service.ts:1312-1329） / ② 行为
 - DSH 不变量：fail-loud — Tool 与 Resource 两面必须共享同一交付状态门
 - 触及面：mcp 公共行为
-- 授权：排查中（本轮用户直派只报不修；转修复就绪后再按授权面执行）
+- 授权：用户 2026-12-23 直派修复（本轮 goal）
 - 批：2026-12-23 classics 第六轮探索（RE-51 × RE-31 全仓深扫 + 第五轮修复复审）
 
 ## 复现
@@ -46,3 +46,26 @@ RE-51 Ch.04 双入口（Tools vs Resources）差分对比。
 
 - `running`/`failed`/`aborted` 下 `resources/read` 任意 7 类工件均返回 `REPORT_NOT_READY`。
 - 负控：`delivered` 与 `partial_unverified`（带横幅）仍可读。
+
+## 修复落地（2026-12-23）
+
+```json fix-evidence
+{
+  "changes": [
+    "mcp/src/tools.ts",
+    "mcp/tests/unit/service-idempotency.spec.ts"
+  ],
+  "red": {
+    "command": "pnpm exec vitest run -t \"BUG-1124\" mcp/tests/unit/service-idempotency.spec.ts",
+    "exit": 1,
+    "output": "AssertionError: running 态读取 findings/review/readiness/evidence 未返回 REPORT_NOT_READY"
+  },
+  "green": {
+    "command": "pnpm exec vitest run -t \"BUG-1124\" mcp/tests/unit/service-idempotency.spec.ts",
+    "exit": 0
+  },
+  "guard": {
+    "path": "mcp/tests/unit/service-idempotency.spec.ts"
+  }
+}
+```

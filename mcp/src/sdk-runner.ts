@@ -463,7 +463,7 @@ export class SdkResearchRunner implements ResearchRunner {
       const unreviewedNonQuick = inspected.readinessDetails.verdict === 'absent'
         && inspected.runType !== 'quick_factual'
 
-      if (blockedByGuard && finalView.deliveredPath === null) {
+      if (blockedByGuard) {
         const guardCode = finalHealth.blockedByGuard === 'circuit_open'
           ? 'TOOL_FAILURE_CIRCUIT_OPEN'
           : 'PRESENT_PREREQ_UNMET'
@@ -483,7 +483,7 @@ export class SdkResearchRunner implements ResearchRunner {
         }
       }
 
-      if (finalHealth.lastTurnError !== null && finalView.deliveredPath === null) {
+      if (finalHealth.lastTurnError !== null) {
         if (hasAnyDraft) {
           const disclaimer = `Lead turn ended with error (${finalHealth.lastTurnError}) before formal present. Returning partial unverified draft.`
           return {
@@ -500,7 +500,7 @@ export class SdkResearchRunner implements ResearchRunner {
         }
       }
 
-      if (!hasFinalArtifact && finalView.deliveredPath === null) {
+      if (!hasFinalArtifact) {
         if (hasAnyDraft) {
           const disclaimer = 'Lead session ended without producing a final report artifact (final/vN.md or final.md). Returning partial findings/review draft.'
           return {
@@ -517,7 +517,7 @@ export class SdkResearchRunner implements ResearchRunner {
         }
       }
 
-      if ((reviewNotPassed || unreviewedNonQuick) && finalView.deliveredPath === null) {
+      if (reviewNotPassed || unreviewedNonQuick) {
         const disclaimer = `Critic readiness did not pass (${inspected.readinessDetails.summary}) and present was not completed.`
         return {
           kind: 'partial_unverified',

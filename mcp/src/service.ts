@@ -13,6 +13,7 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve, sep } from 'node:path'
+import { parseStrictJson } from 'dsh-deep-research-pack/domain'
 import {
   ArtifactReadError,
   extractMarkdownOutline,
@@ -358,7 +359,16 @@ function answerItemHasContent(item: { readonly selected?: readonly string[]; rea
 }
 
 function assertSelectedLabelsAllowed(question: QuestionItem, selected: readonly string[] | undefined): void {
-  if (selected === undefined || question.options === undefined || question.options.length === 0) return
+  if (selected === undefined) return
+  const nonEmpty = selected.map(s => s.trim()).filter(Boolean)
+  // BUG-1125：单选问题（multiSelect !== true）最多允许选择 1 项。
+  if (question.multiSelect !== true && nonEmpty.length > 1) {
+    throw new ResearchServiceError(
+      'INVALID_ARGUMENT',
+      `Question "${question.id}" is single-select (multiSelect=false); received ${nonEmpty.length} selections`,
+    )
+  }
+  if (question.options === undefined || question.options.length === 0) return
   const allowed = new Set(question.options.map(option => option.label))
   for (const label of selected) {
     if (label.trim() === '') continue
@@ -635,7 +645,9 @@ export class ResearchService {
       const file = join(dir, 'job.json')
       if (!existsSync(file)) continue
       try {
-        const parsed = JSON.parse(readFileSync(file, 'utf8').replace(/^\uFEFF/, '')) as JobRecord
+        const strictJob = parseStrictJson(readFileSync(file, 'utf8'))
+        if (!strictJob.ok) continue
+        const parsed = strictJob.value as JobRecord
         // BUG-1077：持久化 jobId 必须与目录名一致，且 workspaceDir 不得越出本任务目录。
         if (typeof parsed.jobId !== 'string' || !JOB_ID_RE.test(parsed.jobId) || parsed.jobId !== entry.name) continue
         if (typeof parsed.workspaceDir !== 'string' || !isContainedPath(dir, parsed.workspaceDir)) continue
@@ -1039,6 +1051,18 @@ export class ResearchService {
       throw new ResearchServiceError('SERVICE_DISPOSED', 'ResearchService has been disposed')
     }
     const job = this.assertValidJobId(input.jobId)
+    // BUG-1125：拒绝 abort / use_recommended 携带冲突多余参数，严禁静默丢弃。
+    const rawInput = input as Record<string, unknown>
+    if (input.action === 'abort' || input.action === 'use_recommended') {
+      for (const forbidden of ['answers', 'selected', 'custom']) {
+        if (rawInput[forbidden] !== undefined) {
+          throw new ResearchServiceError(
+            'INVALID_ARGUMENT',
+            `Parameter "${forbidden}" is not allowed for action "${input.action}"`,
+          )
+        }
+      }
+    }
 
     if (input.action === 'abort') {
       return this.abortJob(job, input.reason ?? 'caller_aborted')
@@ -1333,7 +1357,13 @@ export class ResearchService {
     const raw = this.readJobArtifactRaw(jobId, artifact, options.evidenceId)
     let body = raw.text
 
-    if (typeof options.section === 'string' && options.section.trim() !== '' && raw.mimeType === 'text/markdown') {
+    if (typeof options.section === 'string' && options.section.trim() !== '') {
+      if (raw.mimeType !== 'text/markdown') {
+        throw new ResearchServiceError(
+          'INVALID_ARGUMENT',
+          `Parameter "section" is not supported for non-markdown artifact "${artifact}" (${raw.mimeType})`,
+        )
+      }
       const extracted = extractMarkdownSection(body, options.section)
       if (extracted === null) {
         throw new ResearchServiceError(

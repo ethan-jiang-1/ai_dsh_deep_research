@@ -33,6 +33,7 @@ export interface RawSessionFallback {
  */
 export function decodeMultiFrameZstd(buffer: Buffer): string {
   const chunks: string[] = []
+  let totalDecodedBytes = 0
   let offset = 0
 
   while (offset < buffer.length) {
@@ -99,8 +100,15 @@ export function decodeMultiFrameZstd(buffer: Buffer): string {
     }
 
     try {
-      chunks.push(zstdDecompressSync(buffer.subarray(start, offset)).toString('utf8'))
-    } catch { /* @silent-catch: BUG-883 坏尾帧损坏时保留前面已解出的有效帧，不连带丢卷 */
+      // BUG-1132：单帧与累计解压字节上限（8MB / 32MB），防 Zstd 炸弹 OOM。
+      const remaining = 32 * 1024 * 1024 - totalDecodedBytes
+      if (remaining <= 0) break
+      const decompressed = zstdDecompressSync(buffer.subarray(start, offset), {
+        maxOutputLength: Math.min(8 * 1024 * 1024, remaining),
+      })
+      totalDecodedBytes += decompressed.length
+      chunks.push(decompressed.toString('utf8'))
+    } catch { /* @silent-catch: BUG-883 坏尾帧损坏或超限时保留前面已解出的有效帧，不连带丢卷 */
       break
     }
   }
@@ -200,7 +208,7 @@ export function readRawSessionFallback(
   let inheritedEventCount = 0
   let malformedLines = 0
   const events: SessionEventLike[] = []
-  for (const line of rawText.split('\n')) {
+  for (const line of rawText.replace(/^\uFEFF/, '').split('\n')) {
     const trimmed = line.trim()
     if (trimmed.length === 0) continue
     let parsed: unknown
@@ -319,8 +327,10 @@ export function buildProjectionSafeEvents(
         const kind = rawReason !== null
           ? (typeof rawReason.kind === 'string' ? rawReason.kind : (typeof rawReason.type === 'string' ? rawReason.type : ''))
           : (typeof data.reason === 'string' ? data.reason : '')
-        // 中断语义不得被静默改写成 completed（health 认 type/kind 两拼写）。
-        const reason = kind.trim() !== '' ? { kind: kind.trim() } : { kind: 'completed' }
+        // BUG-1132：中断/错误语义不得被静默改写成 completed；缺省显式记 unknown 并保留原始错误字段。
+        const reason = kind.trim() !== ''
+          ? { ...rawReason, kind: kind.trim() }
+          : { kind: 'unknown' }
         push('turn/end', time, { ...data, turn, reason })
       }
     } else if (RESEARCH_PROJECTION_SAFE_EVENTS.has(event.type)) {

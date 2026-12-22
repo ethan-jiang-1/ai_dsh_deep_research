@@ -348,10 +348,10 @@ export function topicEvidenceMatrix(topics: readonly ParsedTopic[], evidence: re
   });
 }
 
-/** 证据质量等级键（A–D；`in` 语义与旧实现同——含原型链上的同名键）。 */
+/** 证据质量等级键（A–D；仅认自有键，防原型键污染，BUG-1131）。 */
 function isQualityGrade(value: string): value is 'A' | 'B' | 'C' | 'D' {
   const dist = { A: 0, B: 0, C: 0, D: 0 }
-  return value in dist
+  return Object.hasOwn(dist, value)
 }
 
 /** gap 四态统计 */
@@ -364,10 +364,10 @@ export function gapStats(findings: readonly ParsedFinding[]) {
   return s
 }
 
-/** gap 四态键（`in` 语义与旧实现同）。 */
+/** gap 四态键（仅认自有键，防原型键污染，BUG-1131）。 */
 function isGapKey(value: string): value is 'supported' | 'needs_search' | 'contradicted' | 'insufficient' {
   const s = { supported: 0, needs_search: 0, contradicted: 0, insufficient: 0 }
-  return value in s
+  return Object.hasOwn(s, value)
 }
 
 // ── debug-dashboard-plus 新增纯函数（测试面）──────────────────────────────────
@@ -514,11 +514,11 @@ function normalizeEventTime(time: unknown): string {
   return '未知时间'
 }
 
-/** web GUI 基址（deep-link）：从 boot-run tee 的 web 日志抓横幅 URL；缺席返回 null */
+/** web GUI 基址（deep-link）：从 boot-run tee 的 web 日志抓**最后一条**横幅 URL（避免旧 token，BUG-1131）；缺席返回 null */
 export function readGuiBase(webLog: string = WEB_LOG): string | null {
   try {
-    const m = /dsh web: (https?:\/\/\S+)/.exec(readFileSync(webLog, 'utf8'))
-    return m ? m[1] ?? null : null
+    const matches = [...readFileSync(webLog, 'utf8').matchAll(/dsh web: (https?:\/\/\S+)/g)]
+    return matches.at(-1)?.[1] ?? null
   } catch {
     return null
   }

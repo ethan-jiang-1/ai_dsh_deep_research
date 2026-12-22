@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 修复落地
 severity: P1
 opened: 2026-12-23
 source: contract
@@ -7,7 +7,7 @@ source: contract
 
 # BUG-1121：SdkResearchRunner 在 deliveredPath !== null 时跳过全部 4 道 idle 安全门，FAIL/报错仍标 delivered
 
-> 严重级别：P1｜发现：2026-12-23｜状态：排查中
+> 严重级别：P1｜发现：2026-12-23｜状态：修复落地
 
 ## 抓法
 
@@ -23,7 +23,7 @@ RE-31 Ch.07 验证器绕过审计（`sdk-runner.ts` × `research-projection.ts`�
 - 表面 / 边界：mcp（mcp/src/sdk-runner.ts:442-525 · research-projection.ts:255-268） / ② 行为
 - DSH 不变量：fail-loud — 终态交付必须核验当前最新盘面与健康状态
 - 触及面：mcp 公共行为
-- 授权：排查中（本轮用户直派只报不修；转修复就绪后再按授权面执行）
+- 授权：用户 2026-12-23 直派修复（本轮 goal）
 - 批：2026-12-23 classics 第六轮探索（RE-51 × RE-31 全仓深扫 + 第五轮修复复审）
 
 ## 复现
@@ -45,3 +45,26 @@ RE-31 Ch.07 验证器绕过审计（`sdk-runner.ts` × `research-projection.ts`�
 ## 修复判据
 
 - `deliveredPath !== null` 但 `readiness: FAIL` / 终稿被删 / 守卫熔断 / 回合报错时，均不得返回 `status: "delivered"`。
+
+## 修复落地（2026-12-23）
+
+```json fix-evidence
+{
+  "changes": [
+    "mcp/src/sdk-runner.ts",
+    "mcp/tests/unit/service-idempotency.spec.ts"
+  ],
+  "red": {
+    "command": "pnpm exec vitest run -t \"BUG-1121\" mcp/tests/unit/service-idempotency.spec.ts",
+    "exit": 1,
+    "output": "AssertionError: blockedByGuard/lastTurnError/!hasFinalArtifact/reviewNotPassed bypassed by deliveredPath === null"
+  },
+  "green": {
+    "command": "pnpm exec vitest run -t \"BUG-1121\" mcp/tests/unit/service-idempotency.spec.ts",
+    "exit": 0
+  },
+  "guard": {
+    "path": "mcp/tests/unit/service-idempotency.spec.ts"
+  }
+}
+```

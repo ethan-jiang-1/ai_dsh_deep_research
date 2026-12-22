@@ -262,7 +262,7 @@ export function evaluateSessionLockScan({
       reason: `lsof +D 退出码 ${String(lsofSessionsResult.status)}${stderr ? `：${stderr}` : ''}`,
     }
   }
-  if (lsofSessionsResult.status === 1 && stdout.trim() === '' && stderr !== '') {
+  if (lsofSessionsResult.status === 1 && stderr !== '') {
     return {
       status: 'unverified',
       holders: [],

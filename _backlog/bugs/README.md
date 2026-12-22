@@ -88,20 +88,20 @@
 | [BUG-1118](BUG-1118-secret-scan-symlink-and-path-hygiene-empty.md) | P1 | contract | secret-scan 跟随 final/ symlink 或 ENOTDIR 崩溃；path-hygiene 空语料 exit 0 且漏小写 /users/ | 修复落地 |
 | [BUG-1119](BUG-1119-run-accept-receipt-silent-zone-gaps.md) | P1 | contract | run-accept/run-receipt 存在未锚定 CRITICAL 正则、--sessions 参数碰撞、裸 readFileSync、漏 BOM；silent-zone 空白/BOM 前导绕过 | 修复落地 |
 | [BUG-1120](BUG-1120-write-boundary-cquote-secrets-vendor-case.md) | P1 | toolchain | pre-commit write-boundary 被 C 转义文件名绕过、漏常见私钥/凭据文件、vendor/dsh 大小写敏感与缺失静默 | 修复落地 |
-| [BUG-1121](BUG-1121-mcp-sdk-runner-delivered-bypasses-idle-gates.md) | P1 | contract | SdkResearchRunner 在 deliveredPath !== null 时跳过全部 4 道 idle 安全门，FAIL/报错仍标 delivered | 排查中 |
-| [BUG-1122](BUG-1122-mcp-hitl-resolver-negation-and-broad-regex.md) | P1 | contract | hitl-resolver 否定词遗漏叠加 description 回退与宽泛正则，auto_all 会反向误选定稿/暂缓 | 排查中 |
-| [BUG-1123](BUG-1123-mcp-hitl-mixed-card-and-negated-recommended.md) | P1 | contract | hitl-resolver 混合卡仍自动应答敏感澄清子题，且 BUG-1078 残留漏掉 isn't recommended 等否定 | 排查中 |
-| [BUG-1124](BUG-1124-mcp-resources-bypass-report-not-ready.md) | P1 | contract | MCP Resources 仍放行 5/7 未就绪工件且无警示横幅（BUG-1072 未闭环） | 排查中 |
-| [BUG-1125](BUG-1125-mcp-multiselect-and-smuggled-args.md) | P1 | contract | assertSelectedLabelsAllowed 未校验 multiSelect: false，且 use_recommended/abort/JSON 工件静默丢弃多余参数 | 排查中 |
-| [BUG-1126](BUG-1126-mcp-http-server-body-timeout-close-hardening.md) | P1 | contract | http-server 存在 NaN maxBodyBytes 失效上限、Slowloris 无超时、413 连接未关、header 原样透传与 close() 竞态 | 排查中 |
-| [BUG-1127](BUG-1127-mcp-bootstrap-profile-traversal-and-symlink.md) | P1 | contract | bootstrap.ensureSdkProfile 未校验 profileName 路径穿越，cpSync 保留 symlink 直进 dsh --patch；tar 无超时 | 排查中 |
-| [BUG-1128](BUG-1128-run-lock-takeover-race-and-unsafe-release.md) | P1 | toolchain | run-lock 接管两步非原子竞态可双进临界区，releaseRunLock 在 owner.json 短暂不可读时误删他人锁 | 排查中 |
-| [BUG-1129](BUG-1129-method-library-lock-finally-mask-and-reclaim-race.md) | P1 | contract | method-library-io finally 无保护调 inspectLockFile 吞掉主异常/返回值，.reclaim 抢占仍有并发删新锁窗口 | 排查中 |
-| [BUG-1130](BUG-1130-mcp-sdk-and-stdio-client-hang-oom-leak.md) | P1 | contract | sdk-client 断管挂死 30 分钟、exit 早于 close、id:null 误判请求、无界缓冲与仅杀直系 PID；stdio-client notify 抛错 | 排查中 |
-| [BUG-1131](BUG-1131-run-dashboard-xss-proto-and-stale-token.md) | P1 | toolchain | run-dashboard HTML 未转义 XSS、javascript: URL、Invalid Date 崩溃、原型 in 污染与过期 web.log token | 排查中 |
-| [BUG-1132](BUG-1132-session-log-fallback-zstd-bomb-and-fake-completed.md) | P1 | contract | session-log-fallback 解压 Zstd 无上限可 OOM、turn/end 丢错误并伪造 completed、首行 BOM 丢事件 | 排查中 |
-| [BUG-1133](BUG-1133-fetch-fallback-api-key-validation-and-budget.md) | P1 | contract | fetch-fallback 缺 normalizeApiKey trim/CRLF 校验、单次调 3 次 resolve、未约束 totalBudgetMs > localTimeoutMs | 排查中 |
-| [BUG-1134](BUG-1134-export-dist-partial-publish-and-lock-blackbox-gaps.md) | P1 | toolchain | export-dist 打包/清单失败仍覆写 _dist 元数据且误删 .github；session-lock-scan 部分报错 fail-open；dev-blackbox 脱敏漏项 | 排查中 |
+| [BUG-1121](BUG-1121-mcp-sdk-runner-delivered-bypasses-idle-gates.md) | P1 | contract | SdkResearchRunner 在 deliveredPath !== null 时跳过全部 4 道 idle 安全门，FAIL/报错仍标 delivered | 修复落地 |
+| [BUG-1122](BUG-1122-mcp-hitl-resolver-negation-and-broad-regex.md) | P1 | contract | hitl-resolver 否定词遗漏叠加 description 回退与宽泛正则，auto_all 会反向误选定稿/暂缓 | 修复落地 |
+| [BUG-1123](BUG-1123-mcp-hitl-mixed-card-and-negated-recommended.md) | P1 | contract | hitl-resolver 混合卡仍自动应答敏感澄清子题，且 BUG-1078 残留漏掉 isn't recommended 等否定 | 修复落地 |
+| [BUG-1124](BUG-1124-mcp-resources-bypass-report-not-ready.md) | P1 | contract | MCP Resources 仍放行 5/7 未就绪工件且无警示横幅（BUG-1072 未闭环） | 修复落地 |
+| [BUG-1125](BUG-1125-mcp-multiselect-and-smuggled-args.md) | P1 | contract | assertSelectedLabelsAllowed 未校验 multiSelect: false，且 use_recommended/abort/JSON 工件静默丢弃多余参数 | 修复落地 |
+| [BUG-1126](BUG-1126-mcp-http-server-body-timeout-close-hardening.md) | P1 | contract | http-server 存在 NaN maxBodyBytes 失效上限、Slowloris 无超时、413 连接未关、header 原样透传与 close() 竞态 | 修复落地 |
+| [BUG-1127](BUG-1127-mcp-bootstrap-profile-traversal-and-symlink.md) | P1 | contract | bootstrap.ensureSdkProfile 未校验 profileName 路径穿越，cpSync 保留 symlink 直进 dsh --patch；tar 无超时 | 修复落地 |
+| [BUG-1128](BUG-1128-run-lock-takeover-race-and-unsafe-release.md) | P1 | toolchain | run-lock 接管两步非原子竞态可双进临界区，releaseRunLock 在 owner.json 短暂不可读时误删他人锁 | 修复落地 |
+| [BUG-1129](BUG-1129-method-library-lock-finally-mask-and-reclaim-race.md) | P1 | contract | method-library-io finally 无保护调 inspectLockFile 吞掉主异常/返回值，.reclaim 抢占仍有并发删新锁窗口 | 修复落地 |
+| [BUG-1130](BUG-1130-mcp-sdk-and-stdio-client-hang-oom-leak.md) | P1 | contract | sdk-client 断管挂死 30 分钟、exit 早于 close、id:null 误判请求、无界缓冲与仅杀直系 PID；stdio-client notify 抛错 | 修复落地 |
+| [BUG-1131](BUG-1131-run-dashboard-xss-proto-and-stale-token.md) | P1 | toolchain | run-dashboard HTML 未转义 XSS、javascript: URL、Invalid Date 崩溃、原型 in 污染与过期 web.log token | 修复落地 |
+| [BUG-1132](BUG-1132-session-log-fallback-zstd-bomb-and-fake-completed.md) | P1 | contract | session-log-fallback 解压 Zstd 无上限可 OOM、turn/end 丢错误并伪造 completed、首行 BOM 丢事件 | 修复落地 |
+| [BUG-1133](BUG-1133-fetch-fallback-api-key-validation-and-budget.md) | P1 | contract | fetch-fallback 缺 normalizeApiKey trim/CRLF 校验、单次调 3 次 resolve、未约束 totalBudgetMs > localTimeoutMs | 修复落地 |
+| [BUG-1134](BUG-1134-export-dist-partial-publish-and-lock-blackbox-gaps.md) | P1 | toolchain | export-dist 打包/清单失败仍覆写 _dist 元数据且误删 .github；session-lock-scan 部分报错 fail-open；dev-blackbox 脱敏漏项 | 修复落地 |
 
 （2026-12-21 classics 第二轮探索：BUG-889–BUG-909 共 21 张〔P1×21〕；来源 contract 15 / audit 3 / toolchain 3。已修入库 21 张：889–909（含 BUG-907 复核证伪——无产品代码变更，补反证守卫）；余 0 张活跃，用户 2026-12-21 直派全面修复。）
 

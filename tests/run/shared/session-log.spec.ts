@@ -73,3 +73,37 @@ test('readSessionTextOf：定位后走 canonical 日志读取；缺件返回空�
   } finally { rmSync(root, { recursive: true, force: true }) }
   assert.equal(readSessionTextOf(join(tmpdir(), 'session-read-absent'), 'abc'), '')
 })
+
+// 负例留证 2026-12-23：BUG-1132 — session-log-fallback 解压 Zstd 上限、turn/end 保留原错/缺省 unknown、剥 BOM。
+test('BUG-1132 session-log-fallback：Zstd 炸弹有界截断、turn/end 不伪造 completed、首行 BOM 保留 inheritedEventCount', async () => {
+  const { zstdCompressSync } = await import('node:zlib')
+  const { decodeMultiFrameZstd, readRawSessionFallback, buildProjectionSafeEvents } = await import('../../../packages/deep-research-pack/src/session-log-fallback.ts')
+  const bomb = zstdCompressSync(Buffer.alloc(10 * 1024 * 1024, 'A'))
+  const decoded = decodeMultiFrameZstd(bomb)
+  assert.ok(decoded.length < 10 * 1024 * 1024, `BUG-1132：Zstd 解压必须受 maxOutputLength 约束，实际=${decoded.length}`)
+
+  const events = buildProjectionSafeEvents(
+    { id: 'sess-1132', createdAt: 1000, cwd: '/ws' },
+    [{
+      type: 'turn/end',
+      seq: 1,
+      time: 1000,
+      data: { turn: 1 },
+    }],
+    false,
+  )
+  const turnEnd = events.find(e => e.type === 'turn/end')
+  const reason = (turnEnd?.data as { reason?: { kind?: string } } | undefined)?.reason
+  assert.notEqual(reason?.kind, 'completed', 'BUG-1132：缺省 turn/end.reason 不得伪造 completed')
+
+  const root = mkdtempSync(join(tmpdir(), 'slf-bom-1132-'))
+  try {
+    const dir = join(root, 'grp', 'sess-bom')
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(join(dir, 'session.v4.jsonl'), '\uFEFF{"type":"session","inheritedEventCount":7}\n{"type":"turn/start","seq":8,"time":1000,"data":{"turn":1}}\n')
+    const raw = readRawSessionFallback('sess-bom', { sessionsRoot: root })
+    assert.equal(raw?.inheritedEventCount, 7, 'BUG-1132：首行含 BOM 必须保留 inheritedEventCount')
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})

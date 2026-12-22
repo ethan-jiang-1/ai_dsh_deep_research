@@ -316,3 +316,11 @@ test('BUG-1094 isFallbackSafePublicHost：拒绝八进制/短格式/十六进制
   }
   assert.equal(isFallbackSafePublicHost('example.com'), true)
 })
+
+// 负例留证 2026-12-23：BUG-1133 — resolveCredential 必须执行 trim 与拒绝 CRLF/控制字符。
+test('BUG-1133 resolveCredential：拒绝纯空白与含 CRLF 控制字符凭据', async () => {
+  const { resolveCredential } = await import('../../../packages/deep-research-pack/src/fetch-fallback/credentials.ts')
+  assert.equal(await resolveCredential(undefined, { K: '   ' }, 'K'), undefined, '纯空白凭据必须判不可用')
+  assert.equal(await resolveCredential(undefined, { K: 'sk-abc\r\nX-Inject: 1' }, 'K'), undefined, '含 CRLF 凭据必须判不可用')
+  assert.equal(await resolveCredential(undefined, { K: '  sk-valid  ' }, 'K'), 'sk-valid', '合法前后空白凭据应 trim')
+})

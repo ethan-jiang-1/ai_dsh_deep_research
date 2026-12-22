@@ -247,3 +247,29 @@ test('BUG-1091 safeWorkspaceFilePath：拒绝悬垂父目录 symlink、UNC 与�
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+// 负例留证 2026-12-23：BUG-1129 — finally 锁清理遇到 symlink/目录损坏时不得吞掉 fn() 的主返回值或主异常。
+test('BUG-1129 withWorkspaceFileLock：锁被替换成目录时不吞掉 fn() 返回值与主异常', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ml-lock-1129-'))
+  const lockPath = join(dir, 'test.lock')
+  try {
+    const val = withWorkspaceFileLock(dir, 'test.lock', 'test', () => {
+      rmSync(lockPath, { force: true })
+      mkdirSync(lockPath)
+      return 'PRIMARY_OK'
+    })
+    assert.equal(val, 'PRIMARY_OK', 'BUG-1129：finally 清理失败不得丢弃主返回值')
+    rmSync(lockPath, { recursive: true, force: true })
+    assert.throws(
+      () => withWorkspaceFileLock(dir, 'test.lock', 'test', () => {
+        rmSync(lockPath, { force: true })
+        mkdirSync(lockPath)
+        throw new Error('PRIMARY_ERR')
+      }),
+      /PRIMARY_ERR/,
+      'BUG-1129：finally 清理失败不得掩盖 fn() 的原始异常',
+    )
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

@@ -57,7 +57,8 @@ import {
   BUILTIN_PREFERENCES as BUILTIN_PREFERENCES_RAW,
 } from './lib/shared/config-tables.ts'
 import { maskMarkdownLines as maskMarkdownLinesInternal } from './lib/shared/markdown-mask.ts'
-import { parseStrictJson } from './lib/shared/json-strict.ts'
+import { parseStrictJson, duplicateJsonKeyOf } from './lib/shared/json-strict.ts'
+export { parseStrictJson, duplicateJsonKeyOf }
 import {
   DEFAULTS_FILE as DEFAULTS_FILE_RAW,
   DEFAULTS_SCHEMA,

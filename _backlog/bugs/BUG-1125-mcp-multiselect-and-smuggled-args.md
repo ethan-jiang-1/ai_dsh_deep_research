@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 修复落地
 severity: P1
 opened: 2026-12-23
 source: contract
@@ -7,7 +7,7 @@ source: contract
 
 # BUG-1125：assertSelectedLabelsAllowed 未校验 multiSelect: false，且 use_recommended/abort/JSON 工件静默丢弃多余参数
 
-> 严重级别：P1｜发现：2026-12-23｜状态：排查中
+> 严重级别：P1｜发现：2026-12-23｜状态：修复落地
 
 ## 抓法
 
@@ -23,7 +23,7 @@ RE-31 Ch.02 schema-vs-runtime 契约走私审计。
 - 表面 / 边界：mcp（mcp/src/service.ts:360-373,1332 · schemas.ts:107-125 · tools.ts:365-382） / ② 行为
 - DSH 不变量：fail-loud — 拒绝与当前 action/工件不兼容的字段，不静默丢弃
 - 触及面：mcp 公共行为
-- 授权：排查中（本轮用户直派只报不修；转修复就绪后再按授权面执行）
+- 授权：用户 2026-12-23 直派修复（本轮 goal）
 - 批：2026-12-23 classics 第六轮探索（RE-51 × RE-31 全仓深扫 + 第五轮修复复审）
 
 ## 复现
@@ -45,3 +45,26 @@ RE-31 Ch.02 schema-vs-runtime 契约走私审计。
 ## 修复判据
 
 - 单选传 2 个标签、非法组合参数均报错拒绝。
+
+## 修复落地（2026-12-23）
+
+```json fix-evidence
+{
+  "changes": [
+    "mcp/src/service.ts",
+    "mcp/tests/unit/service-idempotency.spec.ts"
+  ],
+  "red": {
+    "command": "pnpm exec vitest run -t \"BUG-1125\" mcp/tests/unit/service-idempotency.spec.ts",
+    "exit": 1,
+    "output": "AssertionError: multiSelect=false 允许 2 个选项，abort 接受冲突参数"
+  },
+  "green": {
+    "command": "pnpm exec vitest run -t \"BUG-1125\" mcp/tests/unit/service-idempotency.spec.ts",
+    "exit": 0
+  },
+  "guard": {
+    "path": "mcp/tests/unit/service-idempotency.spec.ts"
+  }
+}
+```

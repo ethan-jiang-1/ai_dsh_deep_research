@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 修复落地
 severity: P1
 opened: 2026-12-23
 source: contract
@@ -7,7 +7,7 @@ source: contract
 
 # BUG-1133：fetch-fallback 缺 normalizeApiKey trim/CRLF 校验、单次调 3 次 resolve、未约束 totalBudgetMs > localTimeoutMs
 
-> 严重级别：P1｜发现：2026-12-23｜状态：排查中
+> 严重级别：P1｜发现：2026-12-23｜状态：修复落地
 
 ## 抓法
 
@@ -23,7 +23,7 @@ RE-51 Ch.04 契约对齐（对照 vendor `credentials/README.md`）。
 - 表面 / 边界：pack fetch-fallback（src/fetch-fallback/index.ts:80-89,117 · credentials.ts:24-35 · config.ts） / ② 行为
 - DSH 不变量：fail-loud — 凭据与预算配置须在入口验证，非法值显式降级/报错
 - 触及面：fetch-fallback 安全与可用性
-- 授权：排查中（本轮用户直派只报不修；转修复就绪后再按授权面执行）
+- 授权：用户 2026-12-23 直派修复（本轮 goal）
 - 批：2026-12-23 classics 第六轮探索（RE-51 × RE-31 全仓深扫 + 第五轮修复复审）
 
 ## 复现
@@ -45,3 +45,27 @@ RE-51 Ch.04 契约对齐（对照 vendor `credentials/README.md`）。
 ## 修复判据
 
 - 空白/带换行凭据判不可用且不拼入 header；单次回退最多调 1 次 `resolve`；预算配置倒挂有显式告警。
+
+## 修复落地（2026-12-23）
+
+```json fix-evidence
+{
+  "changes": [
+    "packages/deep-research-pack/src/fetch-fallback/credentials.ts",
+    "packages/deep-research-pack/src/fetch-fallback/index.ts",
+    "tests/pack/fetch-fallback/fetch-fallback.spec.ts"
+  ],
+  "red": {
+    "command": "pnpm exec vitest run -t \"BUG-1133\" tests/pack/fetch-fallback/fetch-fallback.spec.ts",
+    "exit": 1,
+    "output": "resolveCredential accepted whitespace-only and CRLF credentials"
+  },
+  "green": {
+    "command": "pnpm exec vitest run -t \"BUG-1133\" tests/pack/fetch-fallback/fetch-fallback.spec.ts",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/pack/fetch-fallback/fetch-fallback.spec.ts"
+  }
+}
+```

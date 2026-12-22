@@ -142,7 +142,10 @@ try {
   const stage = join(scratch, 'stage')
   cpSync(PACK, stage, {
     recursive: true,
-    filter: src => !src.includes('/node_modules') && !src.includes('/.git'),
+    filter: (src) => {
+      const segs = src.replaceAll('\\', '/').split('/')
+      return !segs.includes('node_modules') && !segs.includes('.git')
+    },
   })
   const stageJson: unknown = JSON.parse(readFileSync(join(stage, 'package.json'), 'utf8'))
   writeFileSync(join(stage, 'package.json'), `${JSON.stringify(stripScripts(stripDevDependencies(jsonRecordOf(stageJson, 'staging package.json'))), null, 2)}\n`)
@@ -151,8 +154,10 @@ try {
   })
   rmSync(scratch, { recursive: true, force: true })
   const packedName = packed.stdout.trim().split('\n').filter(Boolean).pop()
-  report('npm pack', packed.status === 0 && packedName === tarballName,
+  const packOk = packed.status === 0 && packedName === tarballName
+  report('npm pack', packOk,
     `exit ${packed.status}, ${packedName ?? '无 tarball'}${packed.stderr.trim() ? `：${packed.stderr.trim().split('\n')[0]}` : ''}`)
+  if (!packOk) throw new Error('npm pack 失败，拒绝更新 _dist 元数据')
 
   // 2. inventory——发布边界在导出的产物本体上重申：必备条目在场、全部 preset 随包、
   //    content 与诊断 doctor 随包、tarball 里没有 package/ 之外的东西
@@ -187,12 +192,14 @@ try {
   const skills = entries.filter(e => e.endsWith('/SKILL.md')).length
   const templates = entries.filter(e => e.startsWith('package/content/templates/')).length
   const outside = entries.filter(e => !e.startsWith('package/'))
+  const inventoryOk = listed.status === 0 && missing.length === 0 && forbidden.length === 0 && outside.length === 0 && expectedPresetRows > 0 && presetRows === expectedPresetRows && skills > 0 && templates > 0
   report('inventory',
-    listed.status === 0 && missing.length === 0 && forbidden.length === 0 && outside.length === 0 && expectedPresetRows > 0 && presetRows === expectedPresetRows && skills > 0 && templates > 0,
+    inventoryOk,
     missing.length > 0 ? `缺：${missing.join(', ')}`
       : forbidden.length > 0 ? `构建中间产物进包：${forbidden.slice(0, 5).join(', ')}${forbidden.length > 5 ? '…' : ''}（改 package.json files 排除）`
         : outside.length > 0 ? `package/ 之外的条目：${outside.join(', ')}`
           : `${entries.length} 条目，preset 行 ${presetRows}/${expectedPresetRows}，skill ${skills}，模板 ${templates}`)
+  if (!inventoryOk) throw new Error('inventory 校验失败，拒绝更新 _dist 元数据')
 
   // 3. 手册——版本/日期/条目数注入，让它指名它旁边这份产物；步骤 = release.entry 的路径
   //    日期 = 本地口径（人读日期行；UTC slice 在 00:00–08:00 窗口差一天——BUG-017 同款口径纪律）

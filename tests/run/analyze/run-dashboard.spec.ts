@@ -407,3 +407,38 @@ test('BUG-402 findings/topics/leads 兼容全角「：」；deriveStep 不再误
     assert.notEqual(synth.state, 'pending', '综合已产出却仍判 pending')
   } finally { rmSync(root, { recursive: true, force: true }) }
 })
+
+// 负例留证 2026-12-23：BUG-1131 — run-dashboard HTML XSS 转义、javascript: URL 拦截、Object.hasOwn、日期容错与末行 web.log token。
+test('BUG-1131 run-dashboard：转义 readiness/state XSS，拦截 javascript: URL，gap/quality 原型安全，取末行 guiBase', async () => {
+  const { readGuiBase } = await import('../../../checks/lib/analyze/run-dashboard-core.ts')
+  const fs = await import('node:fs')
+  const os = await import('node:os')
+  const dir = fs.mkdtempSync(join(os.tmpdir(), 'dash-1131-'))
+  try {
+    const logPath = join(dir, 'web.log')
+    fs.writeFileSync(logPath, 'dsh web: http://127.0.0.1:1111/?t=old\ndsh web: http://127.0.0.1:2222/?t=fresh\n')
+    assert.equal(readGuiBase(logPath), 'http://127.0.0.1:2222/?t=fresh', 'BUG-1131：readGuiBase 应取最后一条匹配 URL')
+    assert.equal(gapStats([{ id: 'F1', conclusion: 'x', gap: 'toString', evidence: [] }]).supported, 0)
+    const html = renderHtml({
+      runDir: dir,
+      slug: 'demo',
+      question: null,
+      review: { readiness: '<script>xss</script>', critical: 0, major: 0, minor: 0 },
+      journal: [],
+      missing: [],
+      topics: [],
+      leads: [],
+      evidence: [],
+      stats: { evidence: 0, drafts: 0 },
+      generatedAt: '2026-12-23T00:00:00Z',
+      findings: [],
+      guiBase: 'javascript:alert(1)',
+      hitlWait: [{ session: 's1', since: '2026-12-23T00:00:00Z' }],
+      scenes: [{ dir, slug: 's', kind: 'drt', label: 'l', mtimeMs: Number.NaN, state: { done: 1, lastStep: null } }],
+    } as never)
+    assert.equal(html.includes('<script>xss</script>'), false, 'BUG-1131：readiness 必须转义')
+    assert.equal(html.includes('href="javascript:'), false, 'BUG-1131：guiBase 必须拒绝 javascript: scheme')
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+})

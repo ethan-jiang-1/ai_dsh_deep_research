@@ -62,25 +62,42 @@ function renderFindings(model: DashboardHtmlModel): string {
   return `<p>gap 四态：supported ${s.supported} / needs_search ${s.needs_search} / contradicted ${s.contradicted} / insufficient ${s.insufficient}</p><ul>${items}</ul>`
 }
 
+function safeHttpUrl(raw: string | null | undefined): string | null {
+  if (typeof raw !== 'string' || raw.trim() === '') return null
+  try {
+    const u = new URL(raw.trim())
+    return u.protocol === 'http:' || u.protocol === 'https:' ? u.href : null
+  } catch {
+    return null
+  }
+}
+
+function safeIsoTime(mtimeMs: number): string {
+  if (!Number.isFinite(mtimeMs)) return '未知时间'
+  const d = new Date(mtimeMs)
+  return Number.isNaN(d.getTime()) ? '未知时间' : d.toISOString().slice(11, 19)
+}
+
 function renderReview(model: DashboardHtmlModel): string {
   if (!model.review) return '<p class="soft">review 未开始/无法解析</p>'
   const r = model.review
   const cls = r.readiness === 'PASS' ? 'pass' : 'fail'
-  return `<p>readiness: <span class="tag ${cls}">${r.readiness}</span> · CRITICAL ${r.critical} / MAJOR ${r.major} / MINOR ${r.minor}</p>`
+  return `<p>readiness: <span class="tag ${cls}">${esc(r.readiness)}</span> · CRITICAL ${esc(String(r.critical))} / MAJOR ${esc(String(r.major))} / MINOR ${esc(String(r.minor))}</p>`
 }
 
 function renderStepBar(model: DashboardHtmlModel): string {
   const steps = model.steps ?? []
   if (!steps.length) return ''
   const chips = steps
-    .map(s => `<span class="chip ${s.state}">${s.state === 'done' ? '✓' : s.state === 'current' ? '●' : '○'} ${esc(s.label)}</span>`)
+    .map(s => `<span class="chip ${esc(s.state)}">${s.state === 'done' ? '✓' : s.state === 'current' ? '●' : '○'} ${esc(s.label)}</span>`)
     .join(' ')
   return `<p class="steps">${chips}</p>`
 }
 
 function renderBanners(model: DashboardHtmlModel): string {
   const out: string[] = []
-  const link = model.guiBase ? ` · <a href="${esc(model.guiBase)}" target="_blank">打开 web GUI</a>` : ''
+  const safeGui = safeHttpUrl(model.guiBase)
+  const link = safeGui ? ` · <a href="${esc(safeGui)}" target="_blank" rel="noopener noreferrer">打开 web GUI</a>` : ''
   for (const w of model.hitlWait ?? []) {
     out.push(`<p class="banner wait">⏳ 等你拍板（HITL）——会话 ${esc(w.session)}（自 ${esc(w.since.slice(11, 19))} 挂起）${link}</p>`)
   }
@@ -96,7 +113,7 @@ function renderScenes(model: DashboardHtmlModel): string {
       const cur = s.dir === model.runDir ? ' class="cur"' : ''
       const lead = i === 0 && s.dir === model.runDir ? '● ' : i === 0 ? '○ ' : ''
       const badge = s.state.lastStep ? STEP_LABELS[s.state.lastStep] ?? s.state.lastStep : '未开始'
-      return `<tr${cur}><td>${lead}${esc(s.slug)}</td><td><span class="tag ${s.kind === 'drt' ? 'dig' : 'exc'}">${esc(s.label)}</span></td><td>${badge}（${s.state.done}/7）</td><td>${esc(new Date(s.mtimeMs).toISOString().slice(11, 19))}</td></tr>`
+      return `<tr${cur}><td>${lead}${esc(s.slug)}</td><td><span class="tag ${s.kind === 'drt' ? 'dig' : 'exc'}">${esc(s.label)}</span></td><td>${esc(badge)}（${esc(String(s.state.done))}/7）</td><td>${esc(safeIsoTime(s.mtimeMs))}</td></tr>`
     })
     .join('')
   return `<h2>run 场清单（多场扫描）</h2><table><tr><th>场</th><th>类型</th><th>进度</th><th>最后修改</th></tr>${rows}</table>`

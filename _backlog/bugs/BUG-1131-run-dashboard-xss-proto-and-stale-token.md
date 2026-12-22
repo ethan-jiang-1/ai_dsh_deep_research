@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 修复落地
 severity: P1
 opened: 2026-12-23
 source: toolchain
@@ -7,7 +7,7 @@ source: toolchain
 
 # BUG-1131：run-dashboard HTML 未转义 XSS、javascript: URL、Invalid Date 崩溃、原型 in 污染与过期 web.log token
 
-> 严重级别：P1｜发现：2026-12-23｜状态：排查中
+> 严重级别：P1｜发现：2026-12-23｜状态：修复落地
 
 ## 抓法
 
@@ -23,7 +23,7 @@ RE-51 Ch.03 / 安全审计（`run-dashboard-html.ts` + `run-dashboard-core.ts`�
 - 表面 / 边界：checks analyze（run-dashboard-html.ts:65-98 · run-dashboard-core.ts:345-368,518） / ② 行为
 - DSH 不变量：fail-loud — HTML 输出必须转义并仅允许安全 URL scheme
 - 触及面：诊断报告安全
-- 授权：排查中（本轮用户直派只报不修；转修复就绪后再按授权面执行）
+- 授权：用户 2026-12-23 直派修复（本轮 goal）
 - 批：2026-12-23 classics 第六轮探索（RE-51 × RE-31 全仓深扫 + 第五轮修复复审）
 
 ## 复现
@@ -45,3 +45,27 @@ RE-51 Ch.03 / 安全审计（`run-dashboard-html.ts` + `run-dashboard-core.ts`�
 ## 修复判据
 
 - 注入 `<script>`、`javascript:alert(1)`、`gap: toString`、`mtimeMs: NaN` 均无 XSS、无污染、无崩溃。
+
+## 修复落地（2026-12-23）
+
+```json fix-evidence
+{
+  "changes": [
+    "checks/lib/analyze/run-dashboard-html.ts",
+    "checks/lib/analyze/run-dashboard-core.ts",
+    "tests/run/analyze/run-dashboard.spec.ts"
+  ],
+  "red": {
+    "command": "pnpm exec vitest run -t \"BUG-1131\" tests/run/analyze/run-dashboard.spec.ts",
+    "exit": 1,
+    "output": "run-dashboard unescaped readiness/javascript: URL/prototype in check/first web.log line"
+  },
+  "green": {
+    "command": "pnpm exec vitest run -t \"BUG-1131\" tests/run/analyze/run-dashboard.spec.ts",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/run/analyze/run-dashboard.spec.ts"
+  }
+}
+```

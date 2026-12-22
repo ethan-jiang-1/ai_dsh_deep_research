@@ -6,7 +6,7 @@
  *   - 单次 `for await (req)` 计字节读取请求体（绝不混用 `req.on('data')` 与 `toWebRequest`），超 `maxBodyBytes`（默认 256KB，含 chunked transfer）立即返 `413 Payload Too Large`；
  *   - 关闭时调用 `await mcpHandler.close()` 收尾所有现代会话流，`onerror` 脱敏写 stderr；支持 IPv6 `[::1]` 地址格式。
  */
-import { timingSafeEqual } from 'node:crypto'
+import { createHash, timingSafeEqual } from 'node:crypto'
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import type { AddressInfo, Socket } from 'node:net'
 import {
@@ -15,6 +15,7 @@ import {
   validateHostHeader,
 } from '@modelcontextprotocol/server'
 import { toNodeHandler, type NodeIncomingMessageLike } from '@modelcontextprotocol/node'
+import { duplicateJsonKeyOf } from 'dsh-deep-research-pack/domain'
 import { createResearchMcpServer, MCP_PACKAGE_VERSION, sanitizePublicError } from './tools.ts'
 import type { ResearchService } from './service.ts'
 
@@ -49,16 +50,15 @@ export interface RunningHttpMcpServer {
   close(): Promise<void>
 }
 
-/** 常量时间比对 Bearer Token。 */
+/** 常量时间比对 Bearer Token（先 SHA-256 归一化至固定 32 字节，消除长度侧信道，BUG-1126）。 */
 export function verifyBearerToken(authHeader: string | undefined, expectedToken: string): boolean {
   if (typeof authHeader !== 'string' || expectedToken.length === 0) return false
   // RFC 7235：auth-scheme 大小写不敏感（只接受一个 SP 分隔的 Bearer 方案）。
   const separator = authHeader.indexOf(' ')
   if (separator < 0 || authHeader.slice(0, separator).toLowerCase() !== 'bearer') return false
   const provided = authHeader.slice(separator + 1)
-  const a = Buffer.from(provided, 'utf8')
-  const b = Buffer.from(expectedToken, 'utf8')
-  if (a.length !== b.length) return false
+  const a = createHash('sha256').update(provided, 'utf8').digest()
+  const b = createHash('sha256').update(expectedToken, 'utf8').digest()
   return timingSafeEqual(a, b)
 }
 
@@ -124,6 +124,24 @@ function parsePathname(rawUrl: string | undefined): string {
   return qIdx >= 0 ? raw.slice(0, qIdx) : raw
 }
 
+function rejectPayloadTooLarge(
+  req: IncomingMessage,
+  res: ServerResponse,
+  maxBodyBytes: number,
+  streamingOverflow: boolean,
+): void {
+  // BUG-1126：超限 Content-Length 快拒置 Connection: close 并销毁请求；
+  // 流式超限（客户端正在上传）走 Node v24 实测零 EPIPE/RST 的 writeJson(413) + req.destroy()
+  // （实测在 Node v24 macOS 上对未读完 chunked 流加 Connection: close 会触发 premature destroySoon RST 抹掉状态行）。
+  if (streamingOverflow) {
+    writeJson(res, 413, { error: `Payload too large (limit ${maxBodyBytes} bytes)` })
+    req.destroy()
+    return
+  }
+  writeJson(res, 413, { error: `Payload too large (limit ${maxBodyBytes} bytes)` }, { connection: 'close' })
+  req.destroy()
+}
+
 async function readBoundedBody(
   req: IncomingMessage,
   maxBodyBytes: number,
@@ -150,7 +168,10 @@ export async function startHttpMcpServer(options: StartHttpMcpOptions): Promise<
   const port = options.port ?? 0
   const endpointPath = options.path ?? '/mcp'
   const version = options.version ?? MCP_PACKAGE_VERSION
-  const maxBodyBytes = Math.max(4_096, options.maxBodyBytes ?? DEFAULT_MAX_BODY_BYTES)
+  const rawMaxBody = options.maxBodyBytes
+  const maxBodyBytes = typeof rawMaxBody === 'number' && Number.isFinite(rawMaxBody) && rawMaxBody > 0
+    ? Math.max(4_096, Math.trunc(rawMaxBody))
+    : DEFAULT_MAX_BODY_BYTES
   const allowedOrigins = new Set((options.allowedOrigins ?? []).map(o => o.trim()).filter(Boolean))
   const allowedHostnames = buildAllowedHostnames(host, options.allowedHosts)
 
@@ -244,12 +265,12 @@ export async function startHttpMcpServer(options: StartHttpMcpOptions): Promise<
       return
     }
 
-    // 5. 快速拒绝声明超大 Content-Length
+    // 5. 快速拒绝声明超大 Content-Length（BUG-1126：置 connection: close 并销毁请求）
     const declaredLenRaw = firstHeader(req.headers['content-length'])
     if (declaredLenRaw !== undefined) {
       const declared = Number(declaredLenRaw)
       if (Number.isFinite(declared) && declared > maxBodyBytes) {
-        writeJson(res, 413, { error: `Payload too large (limit ${maxBodyBytes} bytes)` })
+        rejectPayloadTooLarge(req, res, maxBodyBytes, false)
         return
       }
     }
@@ -258,16 +279,29 @@ export async function startHttpMcpServer(options: StartHttpMcpOptions): Promise<
     //    绝不混用 req.on('data') 与 toWebRequest。
     const bodyRes = await readBoundedBody(req, maxBodyBytes)
     if (!bodyRes.ok) {
-      writeJson(res, 413, { error: `Payload too large (limit ${maxBodyBytes} bytes)` })
-      req.destroy()
+      rejectPayloadTooLarge(req, res, maxBodyBytes, true)
       return
     }
 
     const buffered = bodyRes.buffer
+    // BUG-1087：在转交 @modelcontextprotocol/server 前预检 JSON 重复键，杜绝权威参数被静默覆盖。
+    const contentType = (firstHeader(req.headers['content-type']) ?? '').toLowerCase()
+    if (contentType.includes('application/json') && buffered.length > 0) {
+      const dupKey = duplicateJsonKeyOf(buffered.toString('utf8').replace(/^\uFEFF/, ''))
+      if (dupKey !== null) {
+        writeJson(res, 400, { error: `Duplicate JSON key rejected: ${dupKey}` })
+        return
+      }
+    }
+    // BUG-1126：重放缓冲后剥离 transfer-encoding/content-encoding 并精确设置 content-length。
+    const replayHeaders: IncomingMessage['headers'] = { ...req.headers }
+    delete replayHeaders['transfer-encoding']
+    delete replayHeaders['content-encoding']
+    replayHeaders['content-length'] = String(buffered.length)
     const replayReq: NodeIncomingMessageLike = {
       method: req.method ?? 'POST',
       url: req.url ?? endpointPath,
-      headers: req.headers,
+      headers: replayHeaders,
       [Symbol.asyncIterator]() {
         let sent = false
         return {
@@ -290,6 +324,9 @@ export async function startHttpMcpServer(options: StartHttpMcpOptions): Promise<
       writeJson(res, 500, { error: sanitizePublicError(error instanceof Error ? error.message : String(error)) })
     })
   })
+  // BUG-1126：防 Slowloris 无超时连接占满进程。
+  server.requestTimeout = 30_000
+  server.headersTimeout = 15_000
   server.on('connection', (socket) => {
     sockets.add(socket)
     socket.on('close', () => sockets.delete(socket))
@@ -314,9 +351,11 @@ export async function startHttpMcpServer(options: StartHttpMcpOptions): Promise<
     url: `http://${urlHost}:${addr.port}${endpointPath}`,
     healthUrl: `http://${urlHost}:${addr.port}/healthz`,
     async close() {
+      // BUG-1126：先停监听拒绝新连接，再关 mcpHandler 与销毁既有 sockets。
+      const closingServer = new Promise<void>(res => server.close(() => { res() }))
       await mcpHandler.close().catch(() => { /* @silent-catch: 关闭阶段中止在飞现代流失败不阻塞 socket 回收 */ })
       for (const socket of sockets) socket.destroy()
-      await new Promise<void>(res => server.close(() => { res() }))
+      await closingServer
     },
   }
 }

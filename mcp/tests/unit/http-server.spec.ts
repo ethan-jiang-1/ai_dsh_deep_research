@@ -339,3 +339,20 @@ test('BUG-973：重复 Host 头（任意顺序）→ 400，单 Host 仍 200', as
     assert.equal(single, 200, 'a single valid Host must still be accepted')
   })
 })
+
+// 负例留证 2026-12-23：BUG-1126 — maxBodyBytes: NaN 不得禁用上限；token 定长哈希比较；关闭顺序先停监听再关 handler。
+test('BUG-1126 http-server：maxBodyBytes=NaN 规范化为有限正整数，超限返回 413', async () => {
+  await withHttpServer({ maxBodyBytes: Number.NaN }, async (server) => {
+    const huge = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'ping', pad: 'x'.repeat(300_000) })
+    const res = await fetch(server.url, {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${AUTH_TOKEN}`,
+        'content-type': 'application/json',
+        accept: 'application/json, text/event-stream',
+      },
+      body: huge,
+    })
+    assert.equal(res.status, 413, 'BUG-1126：maxBodyBytes=NaN 不得导致 300KB body 绕过 256KB 上限')
+  })
+})

@@ -19,8 +19,9 @@ const REDACTION_RULES = [
   { re: /\bAIza[0-9A-Za-z_-]{35}\b/g, replace: '[REDACTED:google-key]' },
   { re: /\bxox[baprs]-[0-9A-Za-z-]{10,}\b/g, replace: '[REDACTED:slack-token]' },
   { re: /(\bBearer\s+)[A-Z0-9._~+/=-]{8,}/gi, replace: '$1[REDACTED]' },
-  { re: /([?&](?:token|apiKey|api_key|key|secret|password|auth)=)[^&#\s"'`]+/gi, replace: '$1[REDACTED]' },
-  { re: /("(?:apiKey|api_key|token|accessToken|refreshToken|authorization|cookie|secret)"\s*:\s*")[^"]*(")/gi, replace: '$1[REDACTED]$2' },
+  { re: /([?&](?:token|apiKey|api_key|key|secret|client_secret|access_token|password|auth)=)[^&#\s"'`]+/gi, replace: '$1[REDACTED]' },
+  { re: /("(?:apiKey|api_key|token|accessToken|access_token|refreshToken|refresh_token|authorization|cookie|secret|client_secret|clientSecret)"\s*:\s*")[^"]*(")/gi, replace: '$1[REDACTED]$2' },
+  { re: /(\\"(?:apiKey|api_key|token|accessToken|access_token|refreshToken|refresh_token|authorization|cookie|secret|client_secret|clientSecret)\\"\s*:\s*\\")[^"]*(\\")/gi, replace: '$1[REDACTED]$2' },
   { re: /(\b(?:authorization|cookie|set-cookie|x-api-key)\s*:\s*)[^\r\n]+/gi, replace: '$1[REDACTED]' },
 ]
 
@@ -112,7 +113,7 @@ export interface BlackboxNormalizeOptions {
  */
 export function normalizeBlackboxEvent(raw: unknown, { defaultSource = 'client', defaultPort = null, now = Date.now() }: BlackboxNormalizeOptions = {}): BlackboxEvent {
   const rec: Record<string, unknown> = isRecord(raw) ? raw : {}
-  const rawTs = typeof rec.ts === 'number' && Number.isFinite(rec.ts) ? rec.ts : now
+  const rawTs = typeof rec.ts === 'number' && Number.isFinite(rec.ts) && Math.abs(rec.ts) <= 8_640_000_000_000_000 ? rec.ts : now
   const source = rec.source === 'host' || rec.source === 'client' ? rec.source : defaultSource
   const level = rec.level === 'error' || rec.level === 'warn' || rec.level === 'info'
     ? rec.level

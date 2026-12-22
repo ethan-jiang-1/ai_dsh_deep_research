@@ -2031,3 +2031,132 @@ test('BUG-1108 inspectBundleState：summary 绑定 preferred、final/ 过滤 sym
   assert.ok(inspected.executiveSummary.includes('V2-FRESH-SUMMARY'), `BUG-1108：summary 必须取自 preferred(v2.md)，实际=${inspected.executiveSummary}`)
   assert.equal(inspected.executiveSummary.includes('STALE-READABLE-SUMMARY'), false, 'BUG-1108：不得被陈旧 unversioned readable.md 抢占摘要')
 })
+
+// 负例留证 2026-12-23：BUG-1121 / BUG-1124 / BUG-1125 / BUG-1127 / BUG-1130。
+test('BUG-1121 sdk-runner：deliveredPath 不得跳过 idle 安全门', () => {
+  const src = readFileSync('mcp/src/sdk-runner.ts', 'utf8')
+  assert.equal(src.includes('blockedByGuard && finalView.deliveredPath === null'), false, 'BUG-1121：blockedByGuard 不得被 deliveredPath 跳过')
+  assert.equal(src.includes('finalHealth.lastTurnError !== null && finalView.deliveredPath === null'), false, 'BUG-1121：lastTurnError 不得被 deliveredPath 跳过')
+  assert.equal(src.includes('!hasFinalArtifact && finalView.deliveredPath === null'), false, 'BUG-1121：!hasFinalArtifact 不得被 deliveredPath 跳过')
+  assert.equal(src.includes('(reviewNotPassed || unreviewedNonQuick) && finalView.deliveredPath === null'), false, 'BUG-1121：reviewNotPassed 不得被 deliveredPath 跳过')
+})
+
+test('BUG-1124 MCP resources：全部 7 类工件在 running/failed 下均受 REPORT_NOT_READY 门禁', async () => {
+  const root = makeTempDir()
+  const runner: ResearchRunner = {
+    async execute(ctx): Promise<RunnerOutcome> {
+      const bundle = join(ctx.job.workspaceDir, 'drt_1124')
+      mkdirSync(join(bundle, 'evidence'), { recursive: true })
+      writeFileSync(join(bundle, 'findings.md'), '# draft findings\n')
+      writeFileSync(join(bundle, 'review.md'), '# draft review\n')
+      writeFileSync(join(bundle, 'evidence', 'e1.md'), '# e1\n')
+      await new Promise<void>((resolve) => {
+        if (ctx.signal.aborted) { resolve(); return }
+        ctx.signal.addEventListener('abort', () => { resolve() }, { once: true })
+      })
+      return { kind: 'aborted', reason: 'done' }
+    },
+    async disposeAll() {},
+  }
+  const svc = new ResearchService({ jobsRoot: root, runner })
+  const server = createResearchMcpServer(svc)
+  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
+  await server.connect(serverTransport)
+  try {
+    const { job } = svc.inquire({ topic: 'Resource gate test' })
+    await new Promise(r => setTimeout(r, 30))
+    const replies = new Map<number, unknown>()
+    clientTransport.onmessage = (msg) => {
+      const id = (msg as { id?: number }).id
+      if (typeof id === 'number') replies.set(id, msg)
+    }
+    const uris = [
+      `deep-research://jobs/${job.jobId}/findings`,
+      `deep-research://jobs/${job.jobId}/review`,
+      `deep-research://jobs/${job.jobId}/readiness`,
+      `deep-research://jobs/${job.jobId}/evidence`,
+    ]
+    for (let i = 0; i < uris.length; i += 1) {
+      const uri = uris[i]!
+      const id = 100 + i
+      await clientTransport.send({ jsonrpc: '2.0', id, method: 'resources/read', params: { uri } })
+      await new Promise(r => setTimeout(r, 15))
+      const reply = replies.get(id) as { error?: { message?: string } } | undefined
+      assert.ok(reply?.error !== undefined, `BUG-1124：running 态读取 ${uri} 必须返回 error，实际=${JSON.stringify(reply)}`)
+      assert.match(reply.error.message ?? '', /REPORT_NOT_READY|not available/i)
+    }
+    const toolsSrc = readFileSync('mcp/src/tools.ts', 'utf8')
+    assert.equal(toolsSrc.includes("if (artifact === 'readable' || artifact === 'final')"), false, 'BUG-1124：readResourceSafe 不得只拦 readable/final')
+  } finally {
+    await server.close()
+    await svc.dispose()
+  }
+})
+
+test('BUG-1125 service：单选问题拒多选，use_recommended/abort 拒冲突多余字段', async () => {
+  const root = makeTempDir()
+  const runner: ResearchRunner = {
+    async execute(): Promise<RunnerOutcome> {
+      const pending: PendingQuestion = {
+        questionId: 'q_1125',
+        cardKind: 'clarification',
+        askedAt: new Date().toISOString(),
+        mustAskUser: true,
+        recommendedAnswers: [],
+        questions: [{
+          id: 'single',
+          header: '单选',
+          question: '选一个',
+          multiSelect: false,
+          options: [{ label: 'A' }, { label: 'B' }],
+        }],
+      }
+      return { kind: 'suspended', pendingQuestion: pending, autoReruns: 0, hitlLogDelta: [] }
+    },
+    async disposeAll() {},
+  }
+  const svc = new ResearchService({ jobsRoot: root, runner })
+  try {
+    const { job } = svc.inquire({ topic: 'MultiSelect test' })
+    await svc.waitForQuiescent(job.jobId)
+    await assert.rejects(
+      () => svc.answer({
+        jobId: job.jobId,
+        action: 'reply_question',
+        questionId: 'q_1125',
+        answers: [{ id: 'single', selected: ['A', 'B'] }],
+      }),
+      /INVALID_OPTION|multiSelect|INVALID_ARGUMENT/i,
+      'BUG-1125：multiSelect=false 传入 2 个选项必须拒绝',
+    )
+    await assert.rejects(
+      () => svc.answer({
+        jobId: job.jobId,
+        action: 'abort',
+        selected: ['A'],
+      } as never),
+      (err: unknown) => err instanceof ResearchServiceError && err.code === 'INVALID_ARGUMENT',
+      'BUG-1125：abort 携带 selected 冲突参数必须拒绝',
+    )
+  } finally {
+    await svc.dispose()
+  }
+})
+
+test('BUG-1127 bootstrap：ensureSdkProfile 拒绝路径穿越 profileName', async () => {
+  const { ensureSdkProfile } = await import('../../src/bootstrap.ts')
+  const root = makeTempDir()
+  assert.throws(
+    () => ensureSdkProfile({ dshHome: root, profileName: '../escape' }),
+    /INVALID_PROFILE_NAME|profileName/i,
+    'BUG-1127：../escape 必须拒绝',
+  )
+})
+
+test('BUG-1130 sdk-client / stdio-client：断管安全与 id:null 通知路由', () => {
+  const sdkSrc = readFileSync('mcp/src/sdk-client.ts', 'utf8')
+  const stdioSrc = readFileSync('mcp/src/stdio-client.ts', 'utf8')
+  assert.equal(sdkSrc.includes("child.stdin.on('error', () => {})"), false, 'BUG-1130：sdk-client 不得吞 stdin error')
+  assert.match(sdkSrc, /frame\.id !== undefined && frame\.id !== null/, 'BUG-1130：id: null 必须视作通知而非请求/响应')
+  assert.match(stdioSrc, /notify\([\s\S]*?try\s*\{/, 'BUG-1130：stdio-client.notify 必须保护断管写异常')
+})

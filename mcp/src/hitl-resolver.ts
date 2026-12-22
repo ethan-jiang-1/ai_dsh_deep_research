@@ -88,9 +88,11 @@ type OptionTextMatcher = RegExp | ((text: string) => boolean)
 
 const RECOMMENDATION_TOKEN_RE = /(?<!un)(?:推荐|recommended|default|默认)/gi
 const NEGATED_RECOMMENDATION_PREFIX_RE =
-  /(?:(?:不|非|并非|不是|不再|未|无|没有|没|勿|别)(?:是)?|(?<![a-z])(?:not|no\s+longer|never|no|non|without)(?:\s+(?:the|a|an|our|your|actually))?\b)[\s,，:：;；、-]*$/i
+  /(?:(?:不|非|并非|不是|不再|未|无|没有|没|勿|别)(?:是|建议|推荐)?|(?<![a-z])(?:not|no\s+longer|never|no|non|without|isn't|aren't|wasn't|don't|doesn't)(?:\s+(?:the|a|an|our|your|actually|really|good))*\b)[\s,，:：;；、-]*$/i
 const NEGATED_OPTION_PREFIX_RE =
-  /(?:(?:不|非|并非|不是|不再|未|无|没有|没|勿|别)(?:是)?|(?<![a-z])(?:not|no\s+longer|never|no|non|without)(?:\s+(?:the|a|an|our|your|actually))?\b)[\s,，:：;；、-]*$/i
+  /(?:(?:不|非|并非|不是|不再|未|无|没有|没|勿|别|暂缓|暂不|先不|跳过|取消|放弃|先修订|稍后)(?:是|建议)?|(?<![a-z])(?:not|no\s+longer|never|no|non|without|skip|cancel|defer|postpone|later|isn't|aren't|don't|doesn't)(?:\s+(?:the|a|an|our|your|actually))?\b)[\s,，:：;；、-]*$/i
+const HIGH_RISK_CONFLICT_RE =
+  /(?:暂缓|暂不|先不|跳过|取消|放弃|先修订|稍后再|稍后|\b(?:skip|cancel|defer|postpone|later|hold\s+off)\b)/i
 const STANDARD_HITL1_INTAKE_IDS = new Set([
   'research_type', 'method', 'depth', 'effort', 'language', 'lang', 'audience', 'reader', 'output', 'output_shape', 'sources',
 ])
@@ -134,29 +136,35 @@ function pickOptionLabel(
   item: QuestionItem,
   matchers: readonly OptionTextMatcher[],
   fallbackToFirst: boolean,
+  opts: { readonly labelOnly?: boolean; readonly rejectConflict?: boolean } = {},
 ): string | null {
   const options = item.options ?? []
-  // BUG-1070：优先匹配 opt.label；回退 description 时已通过否定感知过滤，避免「不补研究」反选为补研。
+  const allowed = opts.rejectConflict === true
+    ? options.filter(opt => !HIGH_RISK_CONFLICT_RE.test(opt.label))
+    : options
+  // BUG-1070 / BUG-1122：高风险决策仅匹配 opt.label 且拒收含冲突/暂缓/跳过动词选项。
   for (const matcher of matchers) {
-    const labelHit = options.find(opt => optionTextMatches(matcher, opt.label))
+    const labelHit = allowed.find(opt => optionTextMatches(matcher, opt.label))
     if (labelHit !== undefined) return labelHit.label
-    const descHit = options.find(opt => typeof opt.description === 'string' && optionTextMatches(matcher, opt.description))
-    if (descHit !== undefined) return descHit.label
+    if (opts.labelOnly !== true) {
+      const descHit = allowed.find(opt => typeof opt.description === 'string' && optionTextMatches(matcher, opt.description))
+      if (descHit !== undefined) return descHit.label
+    }
   }
-  if (fallbackToFirst && options.length > 0 && options[0] !== undefined) {
-    return options[0].label
+  if (fallbackToFirst && allowed.length > 0 && allowed[0] !== undefined) {
+    return allowed[0].label
   }
   return null
 }
 
-/** BUG-962：语义卡只在锚点选项逐题命中时回复；任一题锚点缺失 → null（调用方 suspend）。 */
+/** BUG-962 / BUG-1122：高风险语义卡只在 label 锚点逐题唯一命中且无冲突动词时回复；否则 suspend。 */
 function buildAnchoredAnswers(
   questions: readonly QuestionItem[],
   matchers: readonly RegExp[],
 ): QuestionAnswerItem[] | null {
   const answers: QuestionAnswerItem[] = []
   for (const item of questions) {
-    const label = pickOptionLabel(item, matchers, false)
+    const label = pickOptionLabel(item, matchers, false, { labelOnly: true, rejectConflict: true })
     if (label === null) return null
     answers.push({ id: item.id, selected: [label] })
   }
@@ -197,7 +205,8 @@ function buildRecommendedAnswers(
       }
     }
     matchers.push(hasRecommendedMarker)
-    // BUG-1071：混在 HITL1 卡里的非标准澄清子题（如 scope_region）严禁 fallbackToFirst 猜选 options[0]。
+    // BUG-1071 / BUG-1123：混在 HITL1 卡里的非标准澄清子题（如 data_scope）严禁自动推荐或猜选。
+    if (options.onlyStandardFallback === true && !isStandardHitl1IntakeSlot(item.id)) continue
     const allowFallback = options.fallbackToFirst && (options.onlyStandardFallback !== true || isStandardHitl1IntakeSlot(item.id))
     const label = pickOptionLabel(item, matchers, allowFallback)
     if (label !== null) {
@@ -279,14 +288,17 @@ export function resolveHitlQuestion(input: ResolveHitlInput): HitlDecision {
   }
 
   if (cardKind === 'hitl1_intake') {
-    if (recommendedAnswers.length < input.questions.length) {
-      // BUG-964：optionless 问题没有可推荐的选项 → 绝不自动回 selected:[]。
+    const hasNonStandardSubQuestion = input.questions.some(q => !isStandardHitl1IntakeSlot(q.id))
+    if (hasNonStandardSubQuestion || recommendedAnswers.length < input.questions.length) {
+      // BUG-964 / BUG-1123：混合卡含任意非标准澄清子题或无完整推荐选项 → 必须挂起交由人工决策。
       return {
         action: 'suspend',
         cardKind,
         mustAskUser: true,
         recommendedAnswers,
-        reason: 'hitl1_intake_no_complete_recommended_answer',
+        reason: hasNonStandardSubQuestion
+          ? 'hitl1_intake_mixed_with_clarification_subquestion'
+          : 'hitl1_intake_no_complete_recommended_answer',
       }
     }
     return {
@@ -379,7 +391,7 @@ export function resolveHitlQuestion(input: ResolveHitlInput): HitlDecision {
 
   const finalizeAnswers = buildAnchoredAnswers(
     input.questions,
-    [/定稿（按现稿交付）|按现稿定稿|finalize|deliver as[- ]is/i, /确认|交付/i],
+    [/定稿（按现稿交付）|按现稿定稿|finalize|deliver as[- ]is/i, /^确认(?:交付|定稿)?$|^交付$/i],
   )
   if (finalizeAnswers === null) {
     return {

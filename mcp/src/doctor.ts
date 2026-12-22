@@ -8,7 +8,7 @@
  *   4. 支持 `--probe-mock`：在隔离临时目录运行内存 `FakeResearchRunner` 验通 `inquire → status → answer → report` 全状态机，并自举验证 `deep-research-sdk` profile 落盘无误。
  */
 import { execFileSync } from 'node:child_process'
-import { accessSync, constants, existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs'
+import { accessSync, constants, existsSync, lstatSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { ensureSdkProfile, resolveInstalledPackDir } from './bootstrap.ts'
@@ -221,7 +221,7 @@ function validatePackTarball(abs: string): PackShape {
   const scratch = mkdtempSync(join(tmpdir(), 'dsh-mcp-doctor-pack-'))
   try {
     try {
-      execFileSync('tar', ['-xzf', abs, '-C', scratch], { stdio: 'pipe' })
+      execFileSync('tar', ['-xzf', abs, '-C', scratch], { stdio: 'pipe', timeout: 30_000 })
     } catch (error) {
       return { ok: false, detail: `cannot extract tarball (${error instanceof Error ? error.message : String(error)})` }
     }
@@ -274,12 +274,15 @@ function inspectCredentialsFile(dshHome: string): CredentialsFileShape {
   const path = join(dshHome, '.credentials.yaml')
   let stat
   try {
-    stat = statSync(path)
+    stat = lstatSync(path)
   } catch {
     return { status: 'absent', detail: `.credentials.yaml not found under ${dshHome}` }
   }
-  if (!stat.isFile()) {
+  if (stat.isSymbolicLink() || !stat.isFile()) {
     return { status: 'invalid', detail: `${path} is not a regular file` }
+  }
+  if (stat.size > 64 * 1024) {
+    return { status: 'invalid', detail: `${path} exceeds 64KB safety limit` }
   }
   let text: string
   try {

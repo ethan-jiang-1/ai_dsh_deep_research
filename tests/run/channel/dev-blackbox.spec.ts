@@ -91,3 +91,13 @@ test('createBlackboxStore 环形上限、按体积轮转与 readBlackboxTail 容
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+// 负例留证 2026-12-23：BUG-1134 — dev-blackbox 补全 client_secret/access_token/转义引号脱敏与异常时间戳保护。
+test('BUG-1134 dev-blackbox：脱敏 client_secret/access_token/转义引号且 1e20 时间戳不抛 RangeError', () => {
+  const masked = redactBlackboxText('{"client_secret":"s123","access_token":"t456"} {\\"token\\":\\"esc789\\"}')
+  assert.equal(masked.includes('s123'), false, 'client_secret 必须脱敏')
+  assert.equal(masked.includes('t456'), false, 'access_token 必须脱敏')
+  assert.equal(masked.includes('esc789'), false, '转义 JSON 引号 token 必须脱敏')
+  const entry = normalizeBlackboxEvent({ ts: 1e20, kind: 'x', message: 'm' }, { defaultSource: 'host', defaultPort: 3000 })
+  assert.ok(entry.iso.length > 0)
+})

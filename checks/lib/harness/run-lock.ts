@@ -43,10 +43,11 @@ function ownerPidWithGrace(lockDir: string): number | null {
   return null
 }
 
-/** 释放锁（幂等；只释放自己的锁——属主是别的存活 pid 时不动）。 */
+/** 释放锁（幂等；不存在直接 true；仅当确认属主为 process.pid 时删锁，owner.json 损坏/不可读时不动，BUG-1128）。 */
 export function releaseRunLock(lockDir: string): boolean {
+  if (!existsSync(lockDir)) return true
   const pid = lockOwnerPid(lockDir)
-  if (pid !== null && pid !== process.pid) return false
+  if (pid === null || pid !== process.pid) return false
   rmSync(lockDir, { recursive: true, force: true })
   return true
 }

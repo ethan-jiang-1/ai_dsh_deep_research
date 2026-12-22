@@ -126,3 +126,15 @@ test('EXP-055 acquireRunLock：存活 .takeover 互斥锁阻断二次陈旧接�
     assert.equal(busy.length, 1)
   } finally { rmSync(root, { recursive: true, force: true }) }
 })
+
+// 负例留证 2026-12-23：BUG-1128 — releaseRunLock 在 owner.json 损坏/不可读时不得误删他人锁。
+test('BUG-1128 releaseRunLock：owner.json 损坏时不得删除 lockDir', () => {
+  const root = mkdtempSync(join(tmpdir(), 'run-lock-1128-'))
+  const lock = join(root, 'run.lock')
+  try {
+    mkdirSync(lock)
+    writeFileSync(join(lock, 'owner.json'), '{corrupt')
+    assert.equal(releaseRunLock(lock), false, 'BUG-1128：无法确认属主时不得删锁')
+    assert.equal(existsSync(lock), true)
+  } finally { rmSync(root, { recursive: true, force: true }) }
+})

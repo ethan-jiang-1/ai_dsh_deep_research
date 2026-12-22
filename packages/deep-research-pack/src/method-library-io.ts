@@ -13,7 +13,7 @@ import {
 import { randomUUID } from 'node:crypto'
 import { basename, dirname, join, sep } from 'node:path'
 
-import { stripBom } from './lib/shared/text-fold.ts'
+import { parseStrictJson } from './lib/shared/json-strict.ts'
 export const LIBRARY_FILE = 'method-library.md'
 const LOCK_FILE = '.method-library.lock'
 const LOCK_STALE_MS = 30_000
@@ -160,7 +160,10 @@ function inspectLockFile(lock: string, label: string): LockSnapshot | null {
   }
   let owner: LockOwner | null = null
   try {
-    owner = JSON.parse(stripBom(readFileSync(lock, 'utf8'))) as LockOwner
+    const parsed = parseStrictJson(readFileSync(lock, 'utf8'))
+    if (parsed.ok && typeof parsed.value === 'object' && parsed.value !== null && !Array.isArray(parsed.value)) {
+      owner = parsed.value as LockOwner
+    }
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null
     owner = null
@@ -245,8 +248,12 @@ function tryReclaimStaleLock(
     if (!isSameLockIdentity(expected, current)) return
     rmSync(lock, { force: true })
   } finally {
-    const reclaimNow = inspectLockFile(reclaimPath, label)
-    if (reclaimNow?.owner?.token === reclaimToken) rmSync(reclaimPath, { force: true })
+    try {
+      const reclaimNow = inspectLockFile(reclaimPath, label)
+      if (reclaimNow?.owner?.token === reclaimToken) rmSync(reclaimPath, { force: true })
+    } catch {
+      /* @silent-catch: BUG-1129 finally 清理不得掩盖主返回值或主异常 */
+    }
   }
 }
 
@@ -296,8 +303,12 @@ export function withWorkspaceFileLock<T>(
   try {
     return fn()
   } finally {
-    // 只删自己的锁：陈旧接管后旧 owner 的 finally 不得删新 owner 的锁（BUG-114）。
-    if (lockOwnerOf(lock, label)?.token === token) rmSync(lock, { force: true })
+    // 只删自己的锁：陈旧接管后旧 owner 的 finally 不得删新 owner 的锁（BUG-114 / BUG-1129）。
+    try {
+      if (lockOwnerOf(lock, label)?.token === token) rmSync(lock, { force: true })
+    } catch {
+      /* @silent-catch: BUG-1129 finally 清理不得掩盖主返回值或主异常 */
+    }
   }
 }
 

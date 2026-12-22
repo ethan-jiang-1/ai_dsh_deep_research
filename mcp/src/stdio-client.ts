@@ -2,6 +2,7 @@
  * stdio-client.ts — 轻量 NDJSON MCP stdio 测试/消费者客户端（供 `sim-consumer`、T2 冒烟与 T4 探针共用，零克隆）。
  */
 import type { ChildProcessWithoutNullStreams } from 'node:child_process'
+import { parseStrictJson } from 'dsh-deep-research-pack/domain'
 import { isProcessAlive } from './sdk-client.ts'
 
 /** 轻量 MCP stdio JSON-RPC 客户端。 */
@@ -41,12 +42,8 @@ export class StdioMcpClient {
         const line = this.buf.slice(0, nl).trim()
         this.buf = this.buf.slice(nl + 1)
         if (line.length > 0) {
-          let parsed: unknown
-          try {
-            parsed = JSON.parse(line)
-          } catch {
-            parsed = null
-          }
+          const strict = parseStrictJson(line)
+          const parsed: unknown = strict.ok ? strict.value : null
           if (parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)) {
             const msg = parsed as { id?: unknown; result?: unknown; error?: { code?: number; message?: string } }
             if (typeof msg.id === 'number') {
@@ -91,7 +88,12 @@ export class StdioMcpClient {
   }
 
   notify(method: string, params?: Record<string, unknown>): void {
-    this.child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', method, ...(params === undefined ? {} : { params }) })}\n`)
+    if (this.closedError !== null || this.child.stdin.destroyed) return
+    try {
+      this.child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', method, ...(params === undefined ? {} : { params }) })}\n`)
+    } catch {
+      /* @silent-catch: BUG-1130 notify 为单向通知，断管写入安全早退不抛 ERR_STREAM_DESTROYED */
+    }
   }
 
   async callTool(name: string, args: Record<string, unknown>): Promise<Record<string, unknown>> {
@@ -102,7 +104,9 @@ export class StdioMcpClient {
     if (res.isError === true) {
       throw new Error(`Tool ${name} returned error: ${JSON.stringify(res)}`)
     }
-    return JSON.parse(res.content?.[0]?.text ?? '{}') as Record<string, unknown>
+    const strict = parseStrictJson(res.content?.[0]?.text ?? '{}')
+    if (!strict.ok) throw new Error(`Tool ${name} returned invalid JSON: ${strict.detail}`)
+    return strict.value as Record<string, unknown>
   }
 
   async closeEof(timeoutMs = 15_000): Promise<void> {

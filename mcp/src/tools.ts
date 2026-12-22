@@ -170,15 +170,13 @@ function readResourceSafe(
   evidenceId?: string,
 ) {
   try {
-    // BUG-1072：/report 与 /final 必须与 getReportView 共享同一 REPORT_NOT_READY 交付状态门。
-    if (artifact === 'readable' || artifact === 'final') {
-      const status = service.getStatusView(jobId)
-      if ((status.status !== 'delivered' && status.status !== 'partial_unverified') || !status.reportReady) {
-        throw new ResearchServiceError(
-          'REPORT_NOT_READY',
-          `Report is not available while job ${jobId} is in status "${status.status}"`,
-        )
-      }
+    // BUG-1072 / BUG-1124：全部 7 类 MCP Resources 统一复用 getReportView 的 REPORT_NOT_READY 交付状态门。
+    const status = service.getStatusView(jobId)
+    if ((status.status !== 'delivered' && status.status !== 'partial_unverified') || !status.reportReady) {
+      throw new ResearchServiceError(
+        'REPORT_NOT_READY',
+        `Report is not available while job ${jobId} is in status "${status.status}"`,
+      )
     }
     const res = service.readJobArtifactRaw(jobId, artifact, evidenceId)
     // BUG-960：与 getReportView 共用同一 banner 判据（所有 text/markdown 工件，含 findings/review/evidence）。

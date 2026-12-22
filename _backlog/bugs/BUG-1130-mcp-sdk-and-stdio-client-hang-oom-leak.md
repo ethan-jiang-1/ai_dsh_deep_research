@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 修复落地
 severity: P1
 opened: 2026-12-23
 source: contract
@@ -7,7 +7,7 @@ source: contract
 
 # BUG-1130：sdk-client 断管挂死 30 分钟、exit 早于 close、id:null 误判请求、无界缓冲与仅杀直系 PID；stdio-client notify 抛错
 
-> 严重级别：P1｜发现：2026-12-23｜状态：排查中
+> 严重级别：P1｜发现：2026-12-23｜状态：修复落地
 
 ## 抓法
 
@@ -23,7 +23,7 @@ RE-31 Ch.03 运输层故障注入审计。
 - 表面 / 边界：mcp（mcp/src/sdk-client.ts:130-177,196-199,214-216,250-266,305-317 · stdio-client.ts:25-39,91-93） / ② 行为
 - DSH 不变量：fail-loud — 断管/崩溃须立刻拒绝 pending 并回收整个子进程组
 - 触及面：mcp 公共行为 / 进程生命周期
-- 授权：排查中（本轮用户直派只报不修；转修复就绪后再按授权面执行）
+- 授权：用户 2026-12-23 直派修复（本轮 goal）
 - 批：2026-12-23 classics 第六轮探索（RE-51 × RE-31 全仓深扫 + 第五轮修复复审）
 
 ## 复现
@@ -45,3 +45,27 @@ RE-31 Ch.03 运输层故障注入审计。
 ## 修复判据
 
 - 断管后 RPC 立即失败不挂死；`id: null` 正确走 `notificationHandler`；超限无换行输出触发有界失败不 OOM。
+
+## 修复落地（2026-12-23）
+
+```json fix-evidence
+{
+  "changes": [
+    "mcp/src/sdk-client.ts",
+    "mcp/src/stdio-client.ts",
+    "mcp/tests/unit/service-idempotency.spec.ts"
+  ],
+  "red": {
+    "command": "pnpm exec vitest run -t \"BUG-1130\" mcp/tests/unit/service-idempotency.spec.ts",
+    "exit": 1,
+    "output": "AssertionError: sdk-client 吞 stdin error、id:null 误路由、stdio-client.notify 未保护断管"
+  },
+  "green": {
+    "command": "pnpm exec vitest run -t \"BUG-1130\" mcp/tests/unit/service-idempotency.spec.ts",
+    "exit": 0
+  },
+  "guard": {
+    "path": "mcp/tests/unit/service-idempotency.spec.ts"
+  }
+}
+```

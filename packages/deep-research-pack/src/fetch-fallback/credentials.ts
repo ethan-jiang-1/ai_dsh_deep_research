@@ -20,6 +20,18 @@ export interface CredentialsSource {
  * @param ref - credential reference, e.g. `DEEPSEEK_API_KEY`.
  * @returns the non-empty credential value, or undefined when unavailable.
  */
+/** 按上游 normalizeApiKey 语义：trim 并拒收空白与含 CR/LF/NUL/控制字符的凭据（BUG-1133）。 */
+function normalizeApiKey(raw: string | undefined): string | undefined {
+  if (typeof raw !== 'string') return undefined
+  const trimmed = raw.trim()
+  if (trimmed.length === 0) return undefined
+  for (let i = 0; i < trimmed.length; i += 1) {
+    const code = trimmed.charCodeAt(i)
+    if (code <= 0x1f || code === 0x7f) return undefined
+  }
+  return trimmed
+}
+
 export async function resolveCredential(
   credentials: CredentialsSource | undefined,
   env: Readonly<Record<string, string | undefined>>,
@@ -27,10 +39,9 @@ export async function resolveCredential(
 ): Promise<string | undefined> {
   if (credentials !== undefined) {
     const resolved = await credentials.resolve(ref)
-    return resolved !== undefined && resolved.value.length > 0 ? resolved.value : undefined
+    return normalizeApiKey(resolved?.value)
   }
-  const ambient = env[ref]
-  return ambient !== undefined && ambient.length > 0 ? ambient : undefined
+  return normalizeApiKey(env[ref])
 }
 
 /**

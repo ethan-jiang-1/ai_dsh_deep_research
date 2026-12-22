@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 修复落地
 severity: P1
 opened: 2026-12-23
 source: contract
@@ -7,7 +7,7 @@ source: contract
 
 # BUG-1132：session-log-fallback 解压 Zstd 无上限可 OOM、turn/end 丢错误并伪造 completed、首行 BOM 丢事件
 
-> 严重级别：P1｜发现：2026-12-23｜状态：排查中
+> 严重级别：P1｜发现：2026-12-23｜状态：修复落地
 
 ## 抓法
 
@@ -23,7 +23,7 @@ RE-31 Ch.02/03 畸形输入与解压炸弹审计。
 - 表面 / 边界：pack host（src/session-log-fallback.ts:103,195,221,314） / ② 行为
 - DSH 不变量：fail-loud / 投影不编 — 未知终止原因不得伪造为 completed，解压必须有界
 - 触及面：pack 公共行为 / 冷启动稳定性
-- 授权：排查中（本轮用户直派只报不修；转修复就绪后再按授权面执行）
+- 授权：用户 2026-12-23 直派修复（本轮 goal）
 - 批：2026-12-23 classics 第六轮探索（RE-51 × RE-31 全仓深扫 + 第五轮修复复审）
 
 ## 复现
@@ -45,3 +45,26 @@ RE-31 Ch.02/03 畸形输入与解压炸弹审计。
 ## 修复判据
 
 - 高膨胀 Zstd 炸弹有界中止不 OOM；`turn/end` 保留错误信息不伪造 `completed`；BOM JSONL 正常保留 `inheritedEventCount`。
+
+## 修复落地（2026-12-23）
+
+```json fix-evidence
+{
+  "changes": [
+    "packages/deep-research-pack/src/session-log-fallback.ts",
+    "tests/run/shared/session-log.spec.ts"
+  ],
+  "red": {
+    "command": "pnpm exec vitest run -t \"BUG-1132\" tests/run/shared/session-log.spec.ts",
+    "exit": 1,
+    "output": "AssertionError: Zstd 解压无 maxOutputLength 限制 (10485760)"
+  },
+  "green": {
+    "command": "pnpm exec vitest run -t \"BUG-1132\" tests/run/shared/session-log.spec.ts",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/run/shared/session-log.spec.ts"
+  }
+}
+```

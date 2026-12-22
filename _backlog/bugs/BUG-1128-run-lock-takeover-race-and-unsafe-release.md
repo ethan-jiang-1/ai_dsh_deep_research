@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 修复落地
 severity: P1
 opened: 2026-12-23
 source: toolchain
@@ -7,7 +7,7 @@ source: toolchain
 
 # BUG-1128：run-lock 接管两步非原子竞态可双进临界区，releaseRunLock 在 owner.json 短暂不可读时误删他人锁
 
-> 严重级别：P1｜发现：2026-12-23｜状态：排查中
+> 严重级别：P1｜发现：2026-12-23｜状态：修复落地
 
 ## 抓法
 
@@ -23,7 +23,7 @@ RE-31 Ch.03 并发锁原语审计。
 - 表面 / 边界：harness toolchain（checks/lib/harness/run-lock.ts:47-51,70-86,97） / ② 行为
 - DSH 不变量：fail-loud — 互斥锁释放与接管必须原子且属主可验证
 - 触及面：通道锁安全
-- 授权：排查中（本轮用户直派只报不修；转修复就绪后再按授权面执行）
+- 授权：用户 2026-12-23 直派修复（本轮 goal）
 - 批：2026-12-23 classics 第六轮探索（RE-51 × RE-31 全仓深扫 + 第五轮修复复审）
 
 ## 复现
@@ -45,3 +45,26 @@ RE-31 Ch.03 并发锁原语审计。
 ## 修复判据
 
 - 不可读/损坏 `owner.json` 时 `releaseRunLock` 不删锁；并发接管保证至多 1 个进程获锁。
+
+## 修复落地（2026-12-23）
+
+```json fix-evidence
+{
+  "changes": [
+    "checks/lib/harness/run-lock.ts",
+    "tests/run/harness/run-lock.spec.ts"
+  ],
+  "red": {
+    "command": "pnpm exec vitest run -t \"BUG-1128\" tests/run/harness/run-lock.spec.ts",
+    "exit": 1,
+    "output": "AssertionError: owner.json 损坏时 releaseRunLock 误删 lockDir (true !== false)"
+  },
+  "green": {
+    "command": "pnpm exec vitest run -t \"BUG-1128\" tests/run/harness/run-lock.spec.ts",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/run/harness/run-lock.spec.ts"
+  }
+}
+```

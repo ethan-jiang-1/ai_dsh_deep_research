@@ -8,6 +8,7 @@
  *   - 关闭阶梯：`shutdown` RPC → 关闭 `stdin`（EOF）→ `SIGTERM` → `SIGKILL` → `process.kill(pid, 0)` 确认 `ESRCH`（N5/N7）。
  */
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
+import { parseStrictJson } from 'dsh-deep-research-pack/domain'
 
 /**
  * 父进程环境显式白名单（BUG-976）。只透传运行时必需的通用变量；任何凭据或凭据指针
@@ -131,11 +132,13 @@ export class SdkJsonRpcClient {
       cwd: options.cwd,
       env: buildScrubbedChildEnv(explicitEnv),
       stdio: ['pipe', 'pipe', 'pipe'],
+      detached: process.platform !== 'win32',
     })
     this.child = child
 
     this.exitPromise = new Promise((resolveExit) => {
-      child.once('exit', (code, signal) => {
+      // BUG-1130：监听 close 而非仅 exit，确保 stdout/stderr 尾帧完全排空。
+      child.once('close', (code, signal) => {
         this.exited = true
         const tail = [...this.stderrLines, this.stderrBuf].filter(Boolean).slice(-30).join('\n')
         const message = `DSH SDK worker exited (code=${String(code)}, signal=${String(signal)})${tail ? `\n${tail}` : ''}`
@@ -151,10 +154,19 @@ export class SdkJsonRpcClient {
       })
     })
 
-    child.stdin.on('error', () => {})
+    const failPipe = (error: Error): void => {
+      this.exited = true
+      for (const req of this.pending.values()) req.reject(new Error(`SDK worker pipe error: ${error.message}`))
+      this.pending.clear()
+    }
+    const MAX_LINE_BUF_BYTES = 16 * 1024 * 1024
+    child.stdin.on('error', failPipe)
     child.stderr.setEncoding('utf8')
     child.stderr.on('data', (chunk: string) => {
       this.stderrBuf += chunk
+      if (this.stderrBuf.length > MAX_LINE_BUF_BYTES) {
+        this.stderrBuf = this.stderrBuf.slice(-MAX_LINE_BUF_BYTES)
+      }
       let nl = this.stderrBuf.indexOf('\n')
       while (nl >= 0) {
         this.stderrLines.push(this.stderrBuf.slice(0, nl))
@@ -167,6 +179,12 @@ export class SdkJsonRpcClient {
     child.stdout.setEncoding('utf8')
     child.stdout.on('data', (chunk: string) => {
       this.stdoutBuf += chunk
+      if (this.stdoutBuf.length > MAX_LINE_BUF_BYTES) {
+        failPipe(new Error('stdout line buffer exceeded 16MB safety cap'))
+        try { this.child.kill('SIGKILL') } catch { /* @silent-catch: 超限强杀 */ }
+        this.stdoutBuf = ''
+        return
+      }
       let nl = this.stdoutBuf.indexOf('\n')
       while (nl >= 0) {
         const line = this.stdoutBuf.slice(0, nl).trim()
@@ -199,19 +217,18 @@ export class SdkJsonRpcClient {
   }
 
   private handleLine(line: string): void {
-    let parsed: unknown
-    try {
-      parsed = JSON.parse(line) as unknown
-    } catch {
-      /* @silent-catch: 子进程 stdout 非 JSON 诊断行跳过，不中断 NDJSON RPC 解析流 */
+    const strict = parseStrictJson(line)
+    if (!strict.ok) {
+      /* @silent-catch: 子进程 stdout 非 JSON/重复键行跳过，不中断 NDJSON RPC 解析流 */
       return
     }
+    const parsed: unknown = strict.value
     if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
       return
     }
     const frame = parsed as JsonRpcFrame
 
-    if (frame.id !== undefined && typeof frame.method === 'string') {
+    if (frame.id !== undefined && frame.id !== null && typeof frame.method === 'string') {
       const id = frame.id
       const method = frame.method
       const params = frame.params ?? {}
@@ -233,7 +250,7 @@ export class SdkJsonRpcClient {
       return
     }
 
-    if (frame.id !== undefined) {
+    if (frame.id !== undefined && frame.id !== null) {
       const pending = this.pending.get(String(frame.id))
       if (pending === undefined) return
       this.pending.delete(String(frame.id))
@@ -312,7 +329,9 @@ export class SdkJsonRpcClient {
     }
 
     if (pid !== undefined && isProcessAlive(pid)) {
-      try { process.kill(pid, 'SIGKILL') } catch { /* @silent-catch: 探活后子进程已退出时 process.kill 抛 ESRCH 属预期清理竞态 */ }
+      const target = process.platform !== 'win32' ? -pid : pid
+      try { process.kill(target, 'SIGKILL') } catch { /* @silent-catch: 探活后子进程已退出时 process.kill 抛 ESRCH 属预期清理竞态 */ }
+      try { process.kill(pid, 'SIGKILL') } catch { /* @silent-catch: 兜底直系 PID */ }
       await new Promise(res => setTimeout(res, 100))
     }
   }

@@ -73,6 +73,9 @@ export function apply(ctx: Context, config: ConfigShape, deps: FetchFallbackAppl
   if (endpoint === undefined) {
     ctx.logger.warn('fetch-fallback: invalid research-fetch-fallback.baseURL (must parse as URL without embedded credentials); DeepSeek Fetch API fallback disabled')
   }
+  if (config.totalBudgetMs <= config.localTimeoutMs) {
+    ctx.logger.warn(`fetch-fallback: totalBudgetMs (${config.totalBudgetMs}) <= localTimeoutMs (${config.localTimeoutMs}); API fallback leg may never run`)
+  }
   const api = new DeepSeekFetchApiProvider((): DeepSeekFetchApiOptions => ({
     auth: {
       sources: endpoint === undefined
@@ -111,11 +114,17 @@ export function apply(ctx: Context, config: ConfigShape, deps: FetchFallbackAppl
     id: PROVIDER_ID,
     available: () => true,
     fetch(request: WebFetchRequest, signal?: AbortSignal): Promise<WebFetchResult> {
+      // BUG-1133：单次回退尝试内缓存 resolveApiKey() 结果，避免重复调用 credentials.resolve()。
+      let cachedKeyPromise: Promise<string | undefined> | undefined
+      const resolveKeyOnce = (): Promise<string | undefined> => {
+        cachedKeyPromise ??= resolveApiKey()
+        return cachedKeyPromise
+      }
       return fetchWithFallback({
         local: (req, sig) => local.fetch(req, sig),
         api: async (req, sig, _budgetMs, _detail): Promise<WebFetchResult | undefined> => {
           if (endpoint === undefined) return undefined
-          const key = await resolveApiKey()
+          const key = await resolveKeyOnce()
           if (key === undefined) return undefined
           return api.fetch(req, sig)
         },
