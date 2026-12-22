@@ -21,6 +21,7 @@ import { foldActivityRows, type ActivityRow } from '../../lib/events/activity-fo
 import type { MemberActivitySummary } from '../../lib/events/member-activity.ts'
 import { bindingTrust, type BindingTrust } from '../../lib/run/binding-trust.ts'
 import { openRun } from '../../lib/run/run-context.ts'
+import { foldResearchRunEvents, isProjectionReopened } from '../../lib/events/research-projection.ts'
 import { streamFailureOf } from '../../lib/events/stream-failure.ts'
 import { decodeDeliveredReceipt, deliveryFromReceipt, finalVersionOfPath, latestFinalDeliveryForSlug, latestPresentedFinalVersionForSlug, receiptDeclaredVersionOf } from '../../lib/run/final-target.ts'
 import { runHealthOf } from '../../lib/run/health.ts'
@@ -536,7 +537,16 @@ export function useStatusFeed(props: ResearchStatusTabProps): StatusFeed {
       }, props.t),
     [rawFace, rawDelivered, rawDeliveredVersion, hitl2Pending, props.t],
   )
-  const rerunPending = versionFace !== null && isRerunPendingDelivery(rawFace?.questionText, versionFace.deliveredFinalVersion)
+  const projectionReopened = useMemo(
+    () => {
+      if (journalEvents.length === 0) return false
+      const proj = foldResearchRunEvents(journalEvents, cwd === undefined ? undefined : { cwd })
+      return isProjectionReopened(proj)
+    },
+    [journalEvents, cwd],
+  )
+  const rerunPending = projectionReopened
+    || (versionFace !== null && isRerunPendingDelivery(rawFace?.questionText, versionFace.deliveredFinalVersion))
   const delivery = rerunPending ? null : rawDelivery
   const delivered = delivery !== null && !finalMissing
   const face = useMemo(

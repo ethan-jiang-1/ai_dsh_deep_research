@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 修复落地
 severity: P1
 opened: 2026-12-22
 source: audit
@@ -7,7 +7,7 @@ source: audit
 
 # BUG-1072：MCP Resources 直读绕过 REPORT_NOT_READY 门且对 running/failed/aborted 草案不贴未验证横幅
 
-> 严重级别：P1｜发现：2026-12-22｜状态：排查中
+> 严重级别：P1｜发现：2026-12-22｜状态：修复落地
 
 ## 抓法
 
@@ -23,7 +23,7 @@ Charter C7（RE-51 / RE-31）：对照 `service.getReportView`（`:1246-1255`）
 - 表面 / 边界：mcp（mcp/src/tools.ts · service.ts） / ② 行为
 - DSH 不变量：fail-loud — Tool 与 Resource 两面须守同一交付状态门与披露横幅
 - 触及面：mcp 公共行为 / 双投影一致
-- 授权：用户 2026-12-22 直派探索（只报不修；进入修复就绪前由用户拍板优先级）
+- 授权：用户 2026-12-22 直派修复（本轮 goal）
 - 批：2026-12-22 classics 第五轮探索（post-MCP-V2 全仓深度扫描，C1–C8）
 
 ## 复现
@@ -50,3 +50,26 @@ Charter C7（RE-51 / RE-31）：对照 `service.getReportView`（`:1246-1255`）
 ## 修复判据
 
 - `running`/`failed`/`aborted` 态调 `resources/read .../report` 被拒或显式带未完成警示（与 `research_report` 契约对齐）；`delivered` 态无干扰。
+
+## 修复落地（2026-12-22）
+
+```json fix-evidence
+{
+  "changes": [
+    "mcp/src/tools.ts",
+    "mcp/tests/unit/service-idempotency.spec.ts"
+  ],
+  "red": {
+    "command": "pnpm exec vitest run mcp/tests/unit/service-idempotency.spec.ts -t BUG-1072",
+    "exit": 1,
+    "output": "AssertionError confirmed in Wave 3 RED run"
+  },
+  "green": {
+    "command": "pnpm exec vitest run mcp/tests/unit/service-idempotency.spec.ts -t BUG-1072",
+    "exit": 0
+  },
+  "guard": {
+    "path": "mcp/tests/unit/service-idempotency.spec.ts"
+  }
+}
+```

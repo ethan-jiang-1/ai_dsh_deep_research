@@ -72,13 +72,17 @@ function acceptedAtOf(bundle: string): string | null {
  *  不用正则解析版本号：scripts 的 vN 正则只许来自 pack final-target（final-version 漂移锁）。 */
 function versionLinesOf(auditText: string): Array<{ version: number, hash: string }> {
   const lines: Array<{ version: number, hash: string }> = []
-  const marker = ' design_sha256='
   for (const line of auditText.split('\n')) {
-    const index = line.indexOf(marker)
-    if (index < 1 || !line.startsWith('v')) continue
-    const version = Number(line.slice(1, index))
-    const hash = line.slice(index + marker.length).trim()
-    if (!Number.isInteger(version) || !/^[0-9a-f]{64}$/.test(hash)) continue
+    const trimmed = line.trim()
+    if (!trimmed.startsWith('v')) continue
+    const eqIdx = trimmed.indexOf('=')
+    if (eqIdx < 0) continue
+    const lhs = trimmed.slice(0, eqIdx).trim()
+    const hash = trimmed.slice(eqIdx + 1).trim()
+    if (!lhs.endsWith('design_sha256') || !/^[0-9a-f]{64}$/.test(hash)) continue
+    const versionPart = lhs.slice(1, lhs.length - 'design_sha256'.length).trim()
+    const version = Number(versionPart)
+    if (!Number.isInteger(version) || version < 1) continue
     lines.push({ version, hash })
   }
   return lines

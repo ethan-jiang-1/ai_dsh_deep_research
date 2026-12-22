@@ -349,3 +349,47 @@ test('BUG-916：gap 卡不得计入 review 覆盖卡数（只有 gap 卡 + 声�
     assert.deepEqual(coverageIssues(dir), [], '真有效卡 1 张的负控必须仍通过')
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
+
+// 负例留证 2026-12-22：BUG-1064 — review-contract 用 ASCII 小写正则跳过 Unicode/大写 .MD 证据引用。
+test('BUG-1064 review-contract：识别并校验中文与大写 .MD 证据卡引用', () => {
+  const dir = fixture()
+  try {
+    writeFileSync(join(dir, 'review.md'), '# Review\n\n## 覆盖表（topic × lens）\n\n| topic | official | academic |\n|---|---|---|\n| T1 | 1 卡 evidence/缺失证据.md | 1 卡 evidence/MISSING.MD |\n\n## readiness\n\nPASS\n')
+    const issues = coverageIssues(dir)
+    assert.ok(issues.some(i => i.includes('evidence/缺失证据.md') && i.includes('不存在')), `BUG-1064：必须校验中文卡名（${JSON.stringify(issues)}）`)
+    assert.ok(issues.some(i => i.includes('evidence/MISSING.MD') && i.includes('不存在')), `BUG-1064：必须校验大写 .MD 卡名（${JSON.stringify(issues)}）`)
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
+// 负例留证 2026-12-22：BUG-1065 — 散文 "- 尚未 resolved-critical: all（待修）" 清零全部 CRITICAL，
+// 且非规范轮次标题遮蔽旧 CRITICAL。
+test('BUG-1065 review-contract：散文否定 resolved-critical 不豁免 CRITICAL；非规范轮次标题不遮蔽未决 CRITICAL', () => {
+  const dir = fixture()
+  try {
+    writeFileSync(join(dir, 'review.md'), [
+      '# 第 2 轮审查',
+      '',
+      '## CRITICAL',
+      '- **C1**: unsupported claim',
+      '- 尚未 resolved-critical: all（待修）',
+      '',
+      '## 第 5 轮对比摘要',
+      '无新问题。',
+      '',
+    ].join('\n'))
+    const issues = severityIssues(dir, { readinessPass: true })
+    assert.ok(issues.length > 0, `BUG-1065：散文否定与对比摘要标题不得清空 C1（实得 ${JSON.stringify(issues)}）`)
+    assert.ok(issues[0]?.includes('C1'))
+
+    // 正控：行首锚定的 resolved-critical: C1 仍正常豁免
+    writeFileSync(join(dir, 'review.md'), [
+      '# 第 2 轮审查',
+      '',
+      '## CRITICAL',
+      '- **C1**: unsupported claim',
+      '- resolved-critical: C1',
+      '',
+    ].join('\n'))
+    assert.deepEqual(severityIssues(dir, { readinessPass: true }), [])
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})

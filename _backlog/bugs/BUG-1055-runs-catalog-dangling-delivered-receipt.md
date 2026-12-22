@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 修复落地
 severity: P1
 opened: 2026-12-22
 source: audit
@@ -7,7 +7,7 @@ source: audit
 
 # BUG-1055：runs-catalog 未核验 delivered.json 声明版本在盘——指向缺失 v2 时错把 v1/草稿标为 delivered
 
-> 严重级别：P1｜发现：2026-12-22｜状态：排查中
+> 严重级别：P1｜发现：2026-12-22｜状态：修复落地
 
 ## 抓法
 
@@ -23,7 +23,7 @@ Charter C5（RE-51 / RE-31）：对比 `useStatusFeed.ts:346-352`、`ResearchHea
 - 表面 / 边界：pack lib（src/lib/workspace/runs-catalog.ts） / ② 行为
 - DSH 不变量：fail-loud — 回执声明版本必须真实在盘（BUG-424/600/887 同源）
 - 触及面：pack 公共行为
-- 授权：用户 2026-12-22 直派探索（只报不修；进入修复就绪前由用户拍板优先级）
+- 授权：用户 2026-12-22 直派修复（本轮 goal）
 - 批：2026-12-22 classics 第五轮探索（post-MCP-V2 全仓深度扫描，C1–C8）
 
 ## 复现
@@ -49,3 +49,26 @@ Charter C5（RE-51 / RE-31）：对比 `useStatusFeed.ts:346-352`、`ResearchHea
 ## 修复判据
 
 - `delivered.json` 指缺失 `v2.md` 而仅存 `v1.md` 时，`runs-catalog` 不再返回 `delivered` 且不把 `v1.md` 当已交付稿。
+
+## 修复落地（2026-12-22）
+
+```json fix-evidence
+{
+  "changes": [
+    "packages/deep-research-pack/src/lib/workspace/runs-catalog.ts",
+    "tests/cockpit/lib/workspace/runs-catalog.spec.ts"
+  ],
+  "red": {
+    "command": "pnpm exec vitest run tests/cockpit/lib/workspace/runs-catalog.spec.ts -t BUG-1055",
+    "exit": 1,
+    "output": "AssertionError confirmed in Wave 3 RED run"
+  },
+  "green": {
+    "command": "pnpm exec vitest run tests/cockpit/lib/workspace/runs-catalog.spec.ts -t BUG-1055",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/cockpit/lib/workspace/runs-catalog.spec.ts"
+  }
+}
+```

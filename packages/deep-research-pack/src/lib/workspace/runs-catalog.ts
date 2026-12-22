@@ -10,7 +10,7 @@
  */
 import { questionBodyLineOf, isEvidenceCardName } from '../run/artifact-content.ts'
 import { readArtifact, type JsonDecoder } from '../run/artifact-read.ts'
-import { decodeDeliveredReceipt, deliveryFromReceipt, finalVersionOf, readableVersionOf } from '../run/final-target.ts'
+import { decodeDeliveredReceipt, deliveryFromReceipt, finalVersionOf, readableVersionOf, receiptDeclaredVersionOf } from '../run/final-target.ts'
 import { openRun, type RunSource, type RunView } from '../run/run-context.ts'
 import { readinessOfSources, reviewVerdictOf, type ReviewVerdict } from '../review/review-readiness.ts'
 
@@ -161,6 +161,7 @@ export async function scanRunsCatalog(source: RunSource, signal?: AbortSignal): 
       let title = slug
       let unreadableError: string | undefined
       let delivered = false
+      let declaredVersion: number | null = null
       if (hasFileEntry(view, 'delivered.json')) {
         const receiptRead = await readArtifact(view, 'delivered.json', {
           ...listOpts,
@@ -168,6 +169,7 @@ export async function scanRunsCatalog(source: RunSource, signal?: AbortSignal): 
         })
         if (receiptRead.state === 'ok') {
           delivered = deliveryFromReceipt(receiptRead.value, slug) !== null
+          declaredVersion = receiptDeclaredVersionOf(receiptRead.value)
         } else if (receiptRead.state === 'unreadable') {
           unreadableError = 'delivered.json unreadable'
         }
@@ -197,11 +199,13 @@ export async function scanRunsCatalog(source: RunSource, signal?: AbortSignal): 
 
       let latestFinalVersion: number | null = null
       let latestReaderVersion: number | null = null
+      const finalFileNames = new Set<string>()
       if (hasDirEntry(view, 'final')) {
         const finList = await view.list('final', listOpts)
         if (finList.ok) {
           for (const entry of finList.value) {
             if (entry.type !== 'file') continue
+            finalFileNames.add(entry.name)
             const fv = finalVersionOf(entry.name)
             if (fv !== null) latestFinalVersion = Math.max(latestFinalVersion ?? 0, fv)
             const rv = readableVersionOf(entry.name)
@@ -227,6 +231,10 @@ export async function scanRunsCatalog(source: RunSource, signal?: AbortSignal): 
         } else if (declRead?.state === 'unreadable') {
           verdict = 'unconfirmed'
           unreadableError ??= 'review/readiness.json unreadable'
+        } else if (declRead?.state === 'invalid') {
+          // BUG-1039：readiness.json 损坏不得落入干净 delivered 态。
+          verdict = 'unconfirmed'
+          unreadableError ??= 'review/readiness.json invalid'
         } else {
           const reading = readinessOfSources({
             reviewText: revRead?.state === 'ok' && revRead.text !== null ? revRead.text : undefined,
@@ -240,6 +248,10 @@ export async function scanRunsCatalog(source: RunSource, signal?: AbortSignal): 
         }
       }
 
+      // BUG-1055：delivered.json 声明了精确版本时，仅当该版本文件真实在盘才算 finalOnDisk。
+      const finalOnDisk = declaredVersion !== null
+        ? (finalFileNames.has(`v${declaredVersion}.md`) || finalFileNames.has(`readable-v${declaredVersion}.md`))
+        : (hasFinalMd || latestFinalVersion !== null || latestReaderVersion !== null)
       runs.push({
         slug,
         dirName: dir.name,
@@ -250,7 +262,7 @@ export async function scanRunsCatalog(source: RunSource, signal?: AbortSignal): 
           location: bucket.location,
           unreadable: unreadableError !== undefined,
           delivered,
-          finalOnDisk: hasFinalMd || latestFinalVersion !== null || latestReaderVersion !== null,
+          finalOnDisk,
           verdict,
         }),
         delivered,
@@ -271,9 +283,10 @@ export async function scanRunsCatalog(source: RunSource, signal?: AbortSignal): 
 export function preferredFinalPathOf(
   run: Pick<RunCatalogEntry, 'rootPath' | 'hasFinalMd' | 'latestFinalVersion' | 'latestReaderVersion'>,
 ): string | null {
-  // BUG-887：读者版不是永远优先；它的版本低于审计版时（reader v1 遮 final v2）必须读更高版本。
+  // BUG-887 / BUG-1036：只有与 latestFinalVersion 同版的读者版才是该版权威读者版；
+  // 孤儿更高/更低版本 reader 不得盖过审计版 final/vN.md。
   if (run.latestReaderVersion !== null
-    && (run.latestFinalVersion === null || run.latestReaderVersion >= run.latestFinalVersion)) {
+    && (run.latestFinalVersion === null || run.latestReaderVersion === run.latestFinalVersion)) {
     return `${run.rootPath}/final/readable-v${run.latestReaderVersion}.md`
   }
   if (run.latestFinalVersion !== null) return `${run.rootPath}/final/v${run.latestFinalVersion}.md`

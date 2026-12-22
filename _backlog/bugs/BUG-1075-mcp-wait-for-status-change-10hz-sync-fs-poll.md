@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 修复落地
 severity: P1
 opened: 2026-12-22
 source: audit
@@ -7,7 +7,7 @@ source: audit
 
 # BUG-1075：0f724974 回归（BUG-954）：waitForStatusChange 每 waiter 10 Hz 同步全盘扫描阻塞事件循环
 
-> 严重级别：P1｜发现：2026-12-22｜状态：排查中
+> 严重级别：P1｜发现：2026-12-22｜状态：修复落地
 
 ## 抓法
 
@@ -23,7 +23,7 @@ Charter C7（RE-51 / RE-31）：JiTTests 审查 `0f724974` 新增的 `viewPollTi
 - 表面 / 边界：mcp（mcp/src/service.ts） / ② 行为
 - DSH 不变量：fail-loud — 长轮询等待不得按 waiter 数量放大同步 FS I/O 造成 DoS
 - 触及面：mcp 公共行为（`0f724974` 回归）
-- 授权：用户 2026-12-22 直派探索（只报不修；进入修复就绪前由用户拍板优先级）
+- 授权：用户 2026-12-22 直派修复（本轮 goal）
 - 批：2026-12-22 classics 第五轮探索（post-MCP-V2 全仓深度扫描，C1–C8）
 
 ## 复现
@@ -49,3 +49,26 @@ Charter C7（RE-51 / RE-31）：JiTTests 审查 `0f724974` 新增的 `viewPollTi
 ## 修复判据
 
 - 10 个并发 waiter 等待 2s 时 `inspectBundleState` 调用次数按任务共享（非 10×20=200 次）；盘面 stage 变动仍可在合理延迟内唤醒。
+
+## 修复落地（2026-12-22）
+
+```json fix-evidence
+{
+  "changes": [
+    "mcp/src/service.ts",
+    "mcp/tests/unit/service-idempotency.spec.ts"
+  ],
+  "red": {
+    "command": "pnpm exec vitest run mcp/tests/unit/service-idempotency.spec.ts -t BUG-1075",
+    "exit": 1,
+    "output": "AssertionError confirmed in Wave 3 RED run"
+  },
+  "green": {
+    "command": "pnpm exec vitest run mcp/tests/unit/service-idempotency.spec.ts -t BUG-1075",
+    "exit": 0
+  },
+  "guard": {
+    "path": "mcp/tests/unit/service-idempotency.spec.ts"
+  }
+}
+```

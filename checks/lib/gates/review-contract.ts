@@ -42,7 +42,7 @@ function activeReviewScope(text: unknown): string {
   const masked = maskMarkdownLines(raw)
   for (const level of [1, 2]) {
     const hashes = '#'.repeat(level)
-    const roundRe = new RegExp(`^${hashes}\\s+(?!#).*(?:第\\s*(\\d+)\\s*轮|round\\s*(\\d+))`, 'i')
+    const roundRe = new RegExp(`^${hashes}\\s+(?!#)(?:第\\s*(\\d+)\\s*轮|round\\s*(\\d+))(?:\\s*(?:审查|终局块?|复审|review|block)(?:\\s*[（(][^）)]*[）)])?)?\\s*$`, 'i')
     const boundaryRe = new RegExp(`^#{1,${level}}\\s+`)
     const blocks: Array<{ round: number, text: string }> = []
     for (let i = 0; i < masked.length; i += 1) {
@@ -197,7 +197,9 @@ export function coverageIssues(bundleDir: string): string[] {
           issues.push(`${id}/${columnLens} 声明 A${q[1]}/B${q[2]}，盘上实际 A${bucket.A}/B${bucket.B}`)
         }
       }
-      for (const m of cell.matchAll(/evidence\/[A-Za-z0-9_.-]+\.md/g)) {
+      for (const m of cell.matchAll(/evidence\/[^\s,，;；)）\]】"'`]+\.md/gi)) {
+        const fileName = m[0].slice('evidence/'.length)
+        if (!isEvidenceCardName(fileName)) continue
         const p = join(bundleDir, m[0])
         if (!existsSync(p)) { issues.push(`${id} 的覆盖表引用不存在：${m[0]}`); continue }
         const { fm } = splitFrontmatter(readFileSync(p, 'utf8'))
@@ -242,7 +244,8 @@ export function severityIssues(bundleDir: string, { readinessPass = false }: { r
   const waiver = new Set()
   for (const line of maskMarkdownLines(active)) {
     const flat = line.replace(/\*\*|__|`/g, '')
-    const m = /resolved-critical\s*[:：]\s*(.+)$/i.exec(flat)
+    // BUG-1065：resolved-critical 必须锚定行首（允许列表符），防止「尚未 resolved-critical: all」散文豁免全部 CRITICAL。
+    const m = /^\s*(?:[-*+]\s+)?resolved-critical\s*[:：]\s*(.+)$/i.exec(flat)
     if (m === null) continue
     const cleaned = (m[1] ?? '').replace(/（[^）]*）|\([^)]*\)/g, ' ').replace(/[。.;；]+$/g, '').trim()
     // BUG-873：`all` 是唯一的集合豁免词，必须**整个值**就是 all（括注已剥）；散文里的

@@ -14,6 +14,74 @@
 import { extractApplyPatchPaths } from './patch-targets.ts'
 import { asRecord } from '../shared/text-fold.ts'
 
+/** 细粒度 HITL 卡片判型（单一事实源，供投影、hitl-fold 与外部 MCP HitlResolver 共用）。 */
+export type HitlCardKind = 'hitl1_intake' | 'hitl1_plan' | 'hitl2_delivery' | 'clarification'
+
+const HITL2_CARD_TEXT_RE = /定稿（按现稿交付）|按现稿定稿|finalize|deliver as[- ]is/i
+const HITL2_NEGATION_RE = /(?:不|未|勿|暂|先不|do not|don't|dont|never|not|no)\s*$/i
+const HITL1_PLAN_TEXT_RE = /按计划开跑|修订计划|run as planned|revise plan/i
+const HITL1_INTAKE_TEXT_RE = /研究类型|research type/i
+
+function extractOptionLabels(question: Record<string, unknown>): string[] {
+  const opts = question.options
+  if (!Array.isArray(opts)) return []
+  const labels: string[] = []
+  for (const opt of opts) {
+    if (typeof opt === 'string' && opt.trim() !== '') {
+      labels.push(opt.trim())
+      continue
+    }
+    const rec = asRecord(opt)
+    if (typeof rec?.label === 'string' && rec.label.trim() !== '') labels.push(rec.label.trim())
+  }
+  return labels
+}
+
+function matchesPositivePattern(text: string, re: RegExp): boolean {
+  const m = re.exec(text)
+  if (m === null) return false
+  return !HITL2_NEGATION_RE.test(text.slice(0, m.index))
+}
+
+/**
+ * 细粒度判定 `ask_user_question` 参数（或 SDK `questions` 数组）所属的深研 HITL 卡片类型。
+ * 结构化 `question.id` 优先，其次按正向选项 `label`（含否定前缀过滤）匹配；
+ * `HITL2` 绝不扫散文 `prompt`/`description`（防 BUG-1038）；无法归类时返回 `'clarification'`。
+ */
+export function classifyHitlCard(input: unknown): HitlCardKind {
+  const obj = argsObjectOf(input)
+  const questions: readonly unknown[] = Array.isArray(input)
+    ? input
+    : (obj !== null && Array.isArray(obj.questions) ? obj.questions : [])
+  const ids = new Set<string>()
+  const optionLabels: string[] = []
+  const headersAndPrompts: string[] = []
+  const headersOnly: string[] = []
+  for (const q of questions) {
+    const rec = asRecord(q)
+    if (rec === null) continue
+    if (typeof rec.id === 'string' && rec.id.trim() !== '') ids.add(rec.id.trim())
+    optionLabels.push(...extractOptionLabels(rec))
+    if (typeof rec.header === 'string' && rec.header.trim() !== '') {
+      headersOnly.push(rec.header.trim())
+      headersAndPrompts.push(rec.header.trim())
+    }
+    if (typeof rec.prompt === 'string' && rec.prompt.trim() !== '') headersAndPrompts.push(rec.prompt.trim())
+    if (typeof rec.question === 'string' && rec.question.trim() !== '') headersAndPrompts.push(rec.question.trim())
+  }
+  if (ids.has('hitl2_delivery')) return 'hitl2_delivery'
+  if (ids.has('hitl1_plan')) return 'hitl1_plan'
+  if (ids.has('research_type')) return 'hitl1_intake'
+
+  if (optionLabels.some(label => matchesPositivePattern(label, HITL2_CARD_TEXT_RE))) return 'hitl2_delivery'
+  if (headersOnly.some(h => /^(?:交付审阅|HITL2)\b/i.test(h))) return 'hitl2_delivery'
+  if (optionLabels.some(label => HITL1_PLAN_TEXT_RE.test(label))) return 'hitl1_plan'
+  if (headersAndPrompts.some(t => HITL1_INTAKE_TEXT_RE.test(t)) || optionLabels.some(l => HITL1_INTAKE_TEXT_RE.test(l))) {
+    return 'hitl1_intake'
+  }
+  return 'clarification'
+}
+
 /** 真实 DSH 写文件 wire 工具名闭集（DSH 上游 wire 契约；供 bundle-bind / research-projection / research-turn / node-gate 共用）。 */
 export const WRITE_TOOLS: ReadonlySet<string> = new Set(['write', 'edit', 'apply_patch', 'multiedit', 'str_replace_editor'])
 

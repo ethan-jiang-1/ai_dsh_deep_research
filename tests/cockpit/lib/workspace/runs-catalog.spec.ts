@@ -346,3 +346,54 @@ test('BUG-887 scanRunsCatalog：终稿不在盘不得 delivered；fail/conflict 
   assert.equal(bySlug('conflict')?.reviewVerdict, 'conflict')
   assert.equal(bySlug('conflict')?.status, 'reviewed_conflict', 'verdict conflict 必须先于 delivered')
 })
+
+// 负例留证 2026-12-22：BUG-1036 — preferredFinalPathOf 让孤儿 readable-v3 覆盖 final/v2。
+test('BUG-1036 preferredFinalPathOf：孤儿更高 readable-v3 不得覆盖 final/v2', () => {
+  assert.equal(preferredFinalPathOf({
+    rootPath: 'drt_x', hasFinalMd: false, latestFinalVersion: 2, latestReaderVersion: 3,
+  }), 'drt_x/final/v2.md')
+})
+
+// 负例留证 2026-12-22：BUG-1039 — review/readiness.json 损坏（invalid）时仍返回 status: 'delivered'。
+test('BUG-1039 scanRunsCatalog：readiness.json 损坏时不得返回 delivered', async () => {
+  const source = makeMemoryRunSource({
+    drt_bad_ready: {
+      'question.md': '# Bad\n\nover',
+      'delivered.json': JSON.stringify({
+        version: 1, slug: 'drt_bad_ready', acceptedAt: '2026-12-01T00:00:00Z',
+        gate: { status: 'PASS' }, present: { path: 'drt_bad_ready/final/v1.md', version: 1 },
+      }),
+      final: { 'v1.md': '# v1' },
+      review: { 'readiness.json': '{CORRUPT' },
+    },
+  })
+  const { runs } = await scanRunsCatalog(source)
+  const row = runs.find(r => r.slug === 'bad_ready')
+  assert.ok(row !== undefined)
+  assert.notEqual(row.status, 'delivered', 'BUG-1039：readiness.json 损坏不得返回 delivered')
+})
+
+// 负例留证 2026-12-22：BUG-1055 — delivered.json 声明缺失的 v2 时仍把仅存的 v1 标为 delivered。
+test('BUG-1055 scanRunsCatalog：delivered.json 声明版本不在盘时不得标为 delivered', async () => {
+  const source = makeMemoryRunSource({
+    drt_dangling: {
+      'question.md': '# Dangling\n\nover',
+      'delivered.json': JSON.stringify({
+        version: 1, slug: 'drt_dangling', acceptedAt: '2026-12-01T00:00:00Z',
+        gate: { status: 'PASS' }, present: { path: 'drt_dangling/final/v2.md', version: 2 },
+      }),
+      final: { 'v1.md': '# only v1' },
+    },
+    drt_valid: {
+      'question.md': '# Valid\n\nover',
+      'delivered.json': JSON.stringify({
+        version: 1, slug: 'drt_valid', acceptedAt: '2026-12-01T00:00:00Z',
+        gate: { status: 'PASS' }, present: { path: 'drt_valid/final/v2.md', version: 2 },
+      }),
+      final: { 'v1.md': '# v1', 'v2.md': '# v2' },
+    },
+  })
+  const { runs } = await scanRunsCatalog(source)
+  assert.notEqual(runs.find(r => r.slug === 'dangling')?.status, 'delivered', 'BUG-1055：声明 v2 但仅存 v1 不得报 delivered')
+  assert.equal(runs.find(r => r.slug === 'valid')?.status, 'delivered', '正控：声明 v2 且 v2 在盘仍报 delivered')
+})

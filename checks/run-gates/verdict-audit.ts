@@ -223,7 +223,7 @@ if (isMain(import.meta.url)) {
       : [],
     sessions,
     parentSessions,
-    bundleSlug: basename(bundle).startsWith('drt_') ? basename(bundle).slice(4) : null,
+    bundleSlug: basename(bundle).startsWith('drt_') ? basename(bundle).slice(4) : (basename(bundle) || null),
   })
 
   if (problems.length === 0) {

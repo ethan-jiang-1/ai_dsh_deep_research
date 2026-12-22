@@ -209,3 +209,13 @@ test('EXP-048 findingsContractIssues：findings.md 内反引号/加粗修饰的 
     assert.deepEqual(findingsContractIssues(dir), [], '反引号修饰的 [`official`] 与 topics 同口径合法')
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
+
+// 负例留证 2026-12-22：BUG-1064 — parseFindingsOf 用 ASCII 小写正则丢弃中文与大写 .MD 证据引用。
+test('BUG-1064 findings-core：支撑证据提取保留中文与大写 .MD 证据卡名', () => {
+  const blocks = parseFindingsOf([
+    '## F1：Unicode 与大写扩展名',
+    '- 支撑证据: evidence/证据-1.md, evidence/E1.MD',
+    '- gap: supported',
+  ].join('\n'))
+  assert.deepEqual(blocks[0]?.evidence, ['evidence/证据-1.md', 'evidence/E1.MD'])
+})

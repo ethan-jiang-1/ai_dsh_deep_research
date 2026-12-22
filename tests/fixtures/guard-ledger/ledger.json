@@ -7061,6 +7061,174 @@
       "oracleType": "structured",
       "status": "closed",
       "redRecipe": "退回 typeof data !== object → hitl-fold 用例红"
+    },
+    {
+      "id": "BUG-1036",
+      "mechanism": "selectPreferredFinalFiles 与 preferredFinalPathOf 均以 latestFinalVersion 为锚直接核对同版 reader/brief，忽略孤儿高版",
+      "guard": "tests/pack/contract/core-decoupling.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "退回 latestReaderVersion >= latestFinalVersion → core-decoupling/runs-catalog 用例红"
+    },
+    {
+      "id": "BUG-1038",
+      "mechanism": "classifyHitlCard 仅按结构化 ID 与正向选项标签判 HITL2（不扫散文 prompt/description），askKindOf 统一委托",
+      "guard": "tests/cockpit/lib/events/research-projection.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "恢复扫全文 JSON → research-projection BUG-1038 用例红"
+    },
+    {
+      "id": "BUG-1039",
+      "mechanism": "scanRunsCatalog 遇 review/readiness.json invalid 时置 unreadableError 阻断 delivered",
+      "guard": "tests/cockpit/lib/workspace/runs-catalog.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "去掉 invalid 分支 → runs-catalog BUG-1039 用例红"
+    },
+    {
+      "id": "BUG-1054",
+      "mechanism": "抽取共享 isProjectionReopened 谓词，RunsView 与 useStatusFeed 统一将 reopenedAt!==null 呈现为重跑进行态",
+      "guard": "tests/cockpit/client/research-hub-panel.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "去掉 isProjectionReopened → research-hub-panel BUG-1054 用例红"
+    },
+    {
+      "id": "BUG-1055",
+      "mechanism": "scanRunsCatalog 复用 receiptDeclaredVersionOf 核验回执声明版本文件真实在盘",
+      "guard": "tests/cockpit/lib/workspace/runs-catalog.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "退回只判 hasFinalMd/latestFinalVersion → runs-catalog BUG-1055 用例红"
+    },
+    {
+      "id": "BUG-1058",
+      "mechanism": "hitlAskGate 强制 isLeadLog；scanWitnessLogs 缺失 cwd 时 fail-closed 跳过；verdict-audit 保留非 drt_ slug",
+      "guard": "tests/run/gates/node-gate-session.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "去掉 isLeadLog → node-gate-session BUG-1058 用例红"
+    },
+    {
+      "id": "BUG-1059",
+      "mechanism": "approvalLabelOf 扩充否定/暂缓词表，hitl2RowGate 强制 reply.time >= ask.time",
+      "guard": "tests/run/gates/node-gate-session.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "去掉时间序或暂缓词表 → node-gate-session BUG-1059 用例红"
+    },
+    {
+      "id": "BUG-1064",
+      "mechanism": "review-contract 与 findings-core 证据引用提取改为 Unicode + 大小写无关并经 isEvidenceCardName 校验",
+      "guard": "tests/run/gates/findings-contract.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "退回 ASCII 小写正则 → findings-contract/review-contract BUG-1064 用例红"
+    },
+    {
+      "id": "BUG-1065",
+      "mechanism": "resolved-critical 锚定行首禁散文否定豁免；activeReviewScope 仅认规范轮次标题",
+      "guard": "tests/run/gates/review-contract.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "去掉行首锚定 → review-contract BUG-1065 用例红"
+    },
+    {
+      "id": "BUG-1067",
+      "mechanism": "lensScanOf 接 maskMarkdownLines；decisionsProtocolVersionOf 取最新；run-accept 先剥 BOM 并先验 protocol-audit",
+      "guard": "tests/run/gates/protocol-core.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "去掉 maskMarkdownLines 或改回首匹配 → protocol-core BUG-1067 用例红"
+    },
+    {
+      "id": "BUG-1068",
+      "mechanism": "MCP evidence resourceUri 拼装 encodeURIComponent 与 template 解码并拦穿越字符，实现无损往返",
+      "guard": "mcp/tests/unit/service-idempotency.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "去掉 encode/decodeURIComponent → service-idempotency BUG-1068 用例红"
+    },
+    {
+      "id": "BUG-1069",
+      "mechanism": "normalizeQuestionItems 入口统一 trim question.id 再去重存储",
+      "guard": "mcp/tests/unit/service-idempotency.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "退回未 trim rec.id → service-idempotency BUG-1069 用例红"
+    },
+    {
+      "id": "BUG-1070",
+      "mechanism": "pickOptionLabel 优先匹配 opt.label 且 optionTextMatches 过滤否定前缀",
+      "guard": "mcp/tests/unit/hitl-resolver.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "去掉 label 优先或否定过滤 → hitl-resolver BUG-1070 用例红"
+    },
+    {
+      "id": "BUG-1071",
+      "mechanism": "HITL1 混合卡仅对标准 intake 槽位允许 fallbackToFirst，未知澄清子题强制 suspend",
+      "guard": "mcp/tests/unit/hitl-resolver.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "去掉 onlyStandardFallback → hitl-resolver BUG-1071 用例红"
+    },
+    {
+      "id": "BUG-1072",
+      "mechanism": "readResourceSafe 对 /report 与 /final 补齐 REPORT_NOT_READY 交付状态门",
+      "guard": "mcp/tests/unit/service-idempotency.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "去掉状态门 → service-idempotency BUG-1072 用例红"
+    },
+    {
+      "id": "BUG-1073",
+      "mechanism": "StdioMcpClient 安全解析非数组对象 JSON-RPC、挂 exit/error/stdin error 监听、timer.unref()",
+      "guard": "mcp/tests/unit/service-idempotency.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "去掉 try/catch 或 exit 监听 → service-idempotency BUG-1073 用例红"
+    },
+    {
+      "id": "BUG-1074",
+      "mechanism": "getReportView 与 getStatusView 共享持久化优先的 readinessDetails",
+      "guard": "mcp/tests/unit/service-idempotency.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "改回 raw.inspected.readinessDetails → service-idempotency BUG-1074 用例红"
+    },
+    {
+      "id": "BUG-1075",
+      "mechanism": "waitForStatusChange 改为按 jobId 共享 1s 低频轮询器，消除每 waiter 10Hz 同步 FS DoS",
+      "guard": "mcp/tests/unit/service-idempotency.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "恢复每 waiter 100ms setInterval → service-idempotency BUG-1075 用例红"
+    },
+    {
+      "id": "BUG-1076",
+      "mechanism": "sanitizeHostPaths 扩展 file://、UNC 与含空格 Windows 绝对路径脱敏且不误伤 https://",
+      "guard": "mcp/tests/unit/service-idempotency.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "删去 FILE_URI_RE/UNC_HOST_PATH_RE/WINDOWS_SPACED_PATH_RE → service-idempotency BUG-1076 用例红"
+    },
+    {
+      "id": "BUG-1077",
+      "mechanism": "loadPersistedJobs 校验 parsed.jobId===entry.name 并用 realpath 父链核验 workspaceDir 落任务目录内",
+      "guard": "mcp/tests/unit/service-idempotency.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "去掉 jobId 或 isContainedPath 校验 → service-idempotency BUG-1077 用例红"
+    },
+    {
+      "id": "BUG-1078",
+      "mechanism": "hasRecommendedMarker 拦截带冠词/系词/un- 前缀否定表达",
+      "guard": "mcp/tests/unit/hitl-resolver.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "退回旧 NEGATED_RECOMMENDATION_PREFIX_RE → hitl-resolver BUG-1078 用例红"
     }
   ]
 }

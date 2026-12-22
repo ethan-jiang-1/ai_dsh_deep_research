@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 修复落地
 severity: P1
 opened: 2026-12-22
 source: audit
@@ -7,7 +7,7 @@ source: audit
 
 # BUG-1039：runs-catalog 在 review/readiness.json 损坏（invalid）时仍返回 status: "delivered"
 
-> 严重级别：P1｜发现：2026-12-22｜状态：排查中
+> 严重级别：P1｜发现：2026-12-22｜状态：修复落地
 
 ## 抓法
 
@@ -23,7 +23,7 @@ Charter C4（RE-51 / RE-31）：走读 `runs-catalog.ts:90-100,218-235` 对照 `
 - 表面 / 边界：pack lib（src/lib/workspace/runs-catalog.ts） / ② 行为
 - DSH 不变量：fail-loud — 审查声明损坏不得展示干净的已交付绿态
 - 触及面：pack 公共行为
-- 授权：用户 2026-12-22 直派探索（只报不修；进入修复就绪前由用户拍板优先级）
+- 授权：用户 2026-12-22 直派修复（本轮 goal）
 - 批：2026-12-22 classics 第五轮探索（post-MCP-V2 全仓深度扫描，C1–C8）
 
 ## 复现
@@ -49,3 +49,26 @@ Charter C4（RE-51 / RE-31）：走读 `runs-catalog.ts:90-100,218-235` 对照 `
 ## 修复判据
 
 - 含 `{CORRUPT` `readiness.json` 的束不再返回 `status: "delivered"`；合法 `PASS` 声明仍返回 `"delivered"`。
+
+## 修复落地（2026-12-22）
+
+```json fix-evidence
+{
+  "changes": [
+    "packages/deep-research-pack/src/lib/workspace/runs-catalog.ts",
+    "tests/cockpit/lib/workspace/runs-catalog.spec.ts"
+  ],
+  "red": {
+    "command": "pnpm exec vitest run tests/cockpit/lib/workspace/runs-catalog.spec.ts -t BUG-1039",
+    "exit": 1,
+    "output": "AssertionError confirmed in Wave 3 RED run"
+  },
+  "green": {
+    "command": "pnpm exec vitest run tests/cockpit/lib/workspace/runs-catalog.spec.ts -t BUG-1039",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/cockpit/lib/workspace/runs-catalog.spec.ts"
+  }
+}
+```

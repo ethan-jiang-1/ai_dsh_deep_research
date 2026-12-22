@@ -20,7 +20,7 @@ import { afterEach, describe, test } from 'vitest'
 import fc from 'fast-check'
 import { inspectBundleState, paginateArtifactText, PARTIAL_UNVERIFIED_BANNER } from '../../src/artifacts.ts'
 import { FakeResearchRunner } from '../../src/fake-runner.ts'
-import { formatCallerAnswerPrompt, ResearchService, ResearchServiceError } from '../../src/service.ts'
+import { formatCallerAnswerPrompt, ResearchService, ResearchServiceError, sanitizeHostPaths } from '../../src/service.ts'
 import { normalizeQuestionItems } from '../../src/sdk-runner.ts'
 import { createResearchMcpServer, sanitizePublicError } from '../../src/tools.ts'
 import type { JobRecord, PendingQuestion, ResearchRunner, RunnerOutcome } from '../../src/types.ts'
@@ -976,6 +976,17 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
     assert.deepEqual(generated.map(item => item.id), ['q_2', 'q_3'])
   })
 
+  // 负例留证 2026-12-22：BUG-1069 — normalizeQuestionItems 未 trim question.id 去重，
+  // "research_type" 与 " research_type " 并存导致 reply_question 死锁。
+  test('BUG-1069 normalizeQuestionItems：trim 后重复 question.id 归并去重', () => {
+    const normalized = normalizeQuestionItems([
+      { id: 'research_type', question: 'Q1', options: [{ label: 'a' }] },
+      { id: ' research_type ', question: 'Q2', options: [{ label: 'b' }] },
+    ])
+    assert.deepEqual(normalized.map(item => item.id), ['research_type'])
+    assert.equal(normalized[0]?.question, 'Q1')
+  })
+
   test('BUG-964（service 守卫）：recommendedAnswers 全是 selected:[] 时 use_recommended 必拒 NO_RECOMMENDED_ANSWER', async () => {
     const root = makeTempDir()
     const runner: ResearchRunner = {
@@ -1757,6 +1768,165 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
       )
     } finally {
       await harness.close()
+      await svc.dispose()
+    }
+  })
+
+  // 负例留证 2026-12-22：BUG-1068 — Unicode/空格/#/?/% 证据 ID 未做 URI 编解码导致 resources/read 404。
+  test('BUG-1068 MCP evidence_list & resources/read：Unicode/空格/#/?/% 证据 ID 无损 URI 往返', async () => {
+    const root = makeTempDir()
+    const cardName = '报告 #1 (100%)'
+    const svc = new ResearchService({
+      jobsRoot: root,
+      runner: new FakeResearchRunner({ readinessSequence: ['PASS'] }),
+    })
+    const harness = await createMcpHarness(svc)
+    try {
+      const { job } = svc.inquire({ topic: 'BUG-1068 unicode evidence uri' })
+      const done = await svc.waitForQuiescent(job.jobId)
+      assert.equal(done.status, 'delivered')
+      assert.ok(done.report?.bundleDir)
+      const evDir = join(done.report.bundleDir, 'evidence')
+      mkdirSync(evDir, { recursive: true })
+      writeFileSync(join(evDir, `${cardName}.md`), '---\nsource_url: https://example.com\n---\n# 中文卡片正文\n')
+      const list = svc.readJobArtifactRaw(job.jobId, 'evidence_list')
+      const parsed = JSON.parse(list.text) as { items: Array<{ evidenceId: string; resourceUri: string }> }
+      const item = parsed.items.find(i => i.evidenceId === cardName)
+      assert.ok(item !== undefined, 'evidence_list 应包含中文/#/% 卡片')
+      assert.ok(item.resourceUri.includes(encodeURIComponent(cardName)), `resourceUri 必须 percent-encode：${item.resourceUri}`)
+      const text = await readMcpResource(harness, item.resourceUri)
+      assert.match(text, /中文卡片正文/, 'resources/read 必须无损往返读回原文')
+    } finally {
+      await harness.close()
+      await svc.dispose()
+    }
+  })
+
+  // 负例留证 2026-12-22：BUG-1072 — running/failed/aborted 态直读 /report 或 /final 绕过 REPORT_NOT_READY 门。
+  test('BUG-1072 MCP resources/read：running 态 /report 与 /final 必须拒读（与 research_report 同源）', async () => {
+    const root = makeTempDir()
+    const svc = new ResearchService({
+      jobsRoot: root,
+      runner: new FakeResearchRunner({ stepDelayMs: 5_000, readinessSequence: ['PASS'] }),
+    })
+    const harness = await createMcpHarness(svc)
+    try {
+      const { job } = svc.inquire({ topic: 'BUG-1072 resource report gate' })
+      await assert.rejects(
+        () => readMcpResource(harness, `deep-research://jobs/${job.jobId}/report`),
+        /REPORT_NOT_READY|not available|not ready/i,
+      )
+      await assert.rejects(
+        () => readMcpResource(harness, `deep-research://jobs/${job.jobId}/final`),
+        /REPORT_NOT_READY|not available|not ready/i,
+      )
+    } finally {
+      await harness.close()
+      await svc.dispose()
+    }
+  })
+
+  // 负例留证 2026-12-22：BUG-1073 — StdioMcpClient 遇非 JSON/null 崩进程、子进程退出挂死 30s、缺 stdin error 监听。
+  test('BUG-1073 StdioMcpClient：噪声/null 不崩溃，子进程退出立即 reject 且不挂满超时', async () => {
+    const { EventEmitter } = await import('node:events')
+    const { StdioMcpClient } = await import('../../src/stdio-client.ts')
+    const fakeChild = Object.assign(new EventEmitter(), {
+      pid: 999999,
+      stdout: Object.assign(new EventEmitter(), { setEncoding() {} }),
+      stderr: Object.assign(new EventEmitter(), { setEncoding() {} }),
+      stdin: Object.assign(new EventEmitter(), { write() {}, end() {} }),
+    })
+    const client = new StdioMcpClient(fakeChild as never)
+    assert.doesNotThrow(() => {
+      fakeChild.stdout.emit('data', 'not-json\nnull\n[]\n{"jsonrpc":"2.0","id":1,"result":{"ok":true}}\n')
+    }, '非 JSON / null / 数组行不得抛未捕获异常')
+    const p = client.rpc('tools/list', {}, 5_000)
+    const start = Date.now()
+    fakeChild.emit('exit', 1, null)
+    await assert.rejects(p, /exited|closed|terminated/i)
+    assert.ok(Date.now() - start < 500, '子进程退出后 pending RPC 必须立即 reject 而非等待超时')
+  })
+
+  // 负例留证 2026-12-22：BUG-1074 — getReportView 混用实时磁盘 readinessDetails 与持久化 verified 自相矛盾。
+  test('BUG-1074 getReportView & getStatusView：交付后篡改盘上 readiness.json 时三字段保持同源一致', async () => {
+    const root = makeTempDir()
+    const svc = new ResearchService({
+      jobsRoot: root,
+      runner: new FakeResearchRunner({ readinessSequence: ['PASS'] }),
+    })
+    try {
+      const { job } = svc.inquire({ topic: 'BUG-1074 readiness snapshot parity' })
+      const done = await svc.waitForQuiescent(job.jobId)
+      assert.equal(done.status, 'delivered')
+      assert.ok(done.report?.readinessPath)
+      writeFileSync(done.report.readinessPath, '{CORRUPT')
+      const status = svc.getStatusView(job.jobId)
+      const report = svc.getReportView(job.jobId, { view: 'brief' })
+      assert.equal(report.verified, status.verified)
+      assert.equal(report.readiness, status.readiness)
+      assert.equal(report.readinessDetails.status, status.readinessDetails?.status, 'BUG-1074：两视图 readinessDetails 必须同源')
+    } finally {
+      await svc.dispose()
+    }
+  })
+
+  // 负例留证 2026-12-22：BUG-1075 — waitForStatusChange 每 waiter 100ms 同步全盘扫描放大 FS DoS。
+  test('BUG-1075 waitForStatusChange：并发 waiter 共享低频轮询而非每 waiter 10Hz 同步全盘扫描', async () => {
+    const { readFileSync: readSrc } = await import('node:fs')
+    const { fileURLToPath } = await import('node:url')
+    const src = readSrc(fileURLToPath(new URL('../../src/service.ts', import.meta.url)), 'utf8')
+    assert.doesNotMatch(src, /const viewPollTimer = setInterval\([\s\S]*?,\s*100\)/, 'BUG-1075：不得每 waiter 10Hz 轮询 inspectBundleState')
+  })
+
+  // 负例留证 2026-12-22：BUG-1076 — sanitizeHostPaths 泄漏 file:///、UNC 与含空格 Windows 绝对路径。
+  test('BUG-1076 sanitizeHostPaths：脱敏 file:///、UNC 与含空格绝对路径且不误伤 https URL', () => {
+    const fileUri = `file://${['', 'Users', 'alice', 'secret', 'job.json'].join('/')}`
+    assert.equal(sanitizeHostPaths(`Failed loading ${fileUri}`).includes('alice'), false)
+    assert.equal(sanitizeHostPaths('Open \\\\server\\share\\secret.txt failed').includes('share'), false)
+    assert.equal(sanitizeHostPaths('Open C:\\Program Files\\app\\secret.txt failed').includes('secret.txt'), false)
+    assert.ok(sanitizeHostPaths('See https://example.com/docs for details').includes('https://example.com/docs'))
+  })
+
+  // 负例留证 2026-12-22：BUG-1077 — loadPersistedJobs 轻信 job.json 的 jobId 与 workspaceDir。
+  test('BUG-1077 loadPersistedJobs：跳过 jobId 与目录名不符或 workspaceDir 越界的损坏记录', async () => {
+    const root = makeTempDir()
+    const victimDir = join(root, 'drj_bbbbbbbb')
+    const evilDir = join(root, 'drj_aaaaaaaa')
+    mkdirSync(victimDir, { recursive: true })
+    mkdirSync(evilDir, { recursive: true })
+    const nowIso = new Date().toISOString()
+    writeFileSync(join(victimDir, 'job.json'), JSON.stringify({
+      jobId: 'drj_bbbbbbbb',
+      topic: 'Real victim',
+      status: 'delivered',
+      hitlMode: 'auto_all',
+      autoReruns: 0,
+      maxAutoReruns: 1,
+      preferences: {},
+      workspaceDir: join(victimDir, 'ws'),
+      createdAt: nowIso,
+      updatedAt: nowIso,
+      hitlLog: [],
+    }))
+    // 篡改 drj_aaaaaaaa/job.json 声称自己是 drj_bbbbbbbb 并指向 /etc
+    writeFileSync(join(evilDir, 'job.json'), JSON.stringify({
+      jobId: 'drj_bbbbbbbb',
+      topic: 'Spoofed evil',
+      status: 'failed',
+      hitlMode: 'auto_all',
+      autoReruns: 0,
+      maxAutoReruns: 1,
+      preferences: {},
+      workspaceDir: '/etc',
+      createdAt: nowIso,
+      updatedAt: nowIso,
+      hitlLog: [],
+    }))
+    const svc = new ResearchService({ jobsRoot: root, runner: new FakeResearchRunner() })
+    try {
+      const victim = svc.getStatusView('drj_bbbbbbbb')
+      assert.equal(victim.topic, 'Real victim', 'BUG-1077：篡改的 sibling job.json 不得覆写 drj_bbbbbbbb')
+    } finally {
       await svc.dispose()
     }
   })

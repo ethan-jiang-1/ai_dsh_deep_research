@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 修复落地
 severity: P1
 opened: 2026-12-22
 source: contract
@@ -7,7 +7,7 @@ source: contract
 
 # BUG-1067：protocol-core 未遮罩 lensScanOf/取首匹配版本号/等号空白分裂；run-accept 未剥 BOM 且提前跳过审查
 
-> 严重级别：P1｜发现：2026-12-22｜状态：排查中
+> 严重级别：P1｜发现：2026-12-22｜状态：修复落地
 
 ## 抓法
 
@@ -23,7 +23,7 @@ Charter C6（RE-51 / RE-31）：逐行对照 `protocol-core.ts:215-225,276,311`�
 - 表面 / 边界：run-gates（protocol-core.ts · protocol-audit.ts · run-accept.ts） / ② 行为
 - DSH 不变量：fail-loud — 协议校验前不得采信未校验的 `gates.critic === "none"` 自免
 - 触及面：门禁与验收合同
-- 授权：用户 2026-12-22 直派探索（只报不修；进入修复就绪前由用户拍板优先级）
+- 授权：用户 2026-12-22 直派修复（本轮 goal）
 - 批：2026-12-22 classics 第五轮探索（post-MCP-V2 全仓深度扫描，C1–C8）
 
 ## 复现
@@ -50,3 +50,28 @@ Charter C6（RE-51 / RE-31）：逐行对照 `protocol-core.ts:215-225,276,311`�
 ## 修复判据
 
 - 围栏内 `- lenses:` 不计入；`v1`+`v2` 均在 `§Decisions` 时按最新批准版判定；BOM `protocol.json` 正常解析；非法 `protocol.json` 不得自免审查。
+
+## 修复落地（2026-12-22）
+
+```json fix-evidence
+{
+  "changes": [
+    "checks/lib/gates/protocol-core.ts",
+    "checks/run-gates/protocol-audit.ts",
+    "checks/run-gates/run-accept.ts",
+    "tests/run/gates/protocol-core.spec.ts"
+  ],
+  "red": {
+    "command": "pnpm exec vitest run tests/run/gates/protocol-core.spec.ts -t BUG-1067",
+    "exit": 1,
+    "output": "AssertionError confirmed in Wave 3 RED run"
+  },
+  "green": {
+    "command": "pnpm exec vitest run tests/run/gates/protocol-core.spec.ts -t BUG-1067",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/run/gates/protocol-core.spec.ts"
+  }
+}
+```

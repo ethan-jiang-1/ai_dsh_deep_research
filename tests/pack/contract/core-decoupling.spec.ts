@@ -428,6 +428,17 @@ test('BUG-992：selectPreferredFinalFiles 以最新 final 版为锚——只取�
   assert.equal(selectPreferredFinalFiles([], true).preferred, 'final.md')
 })
 
+// 负例留证 2026-12-22：BUG-1036 — selectPreferredFinalFiles 丢弃合法同版 readable-v2 且选中孤儿 brief-v3。
+test('BUG-1036 selectPreferredFinalFiles：含孤儿 readable-v3/brief-v3 时仍选中同版 readable-v2 且忽略孤儿 brief-v3', () => {
+  const withOrphanReader = selectPreferredFinalFiles(['v2.md', 'readable-v2.md', 'readable-v3.md'], false)
+  assert.equal(withOrphanReader.reader, 'final/readable-v2.md')
+  assert.equal(withOrphanReader.preferred, 'final/readable-v2.md')
+  const withOrphanBrief = selectPreferredFinalFiles(['v2.md', 'brief-v3.json'], false)
+  assert.equal(withOrphanBrief.brief, null)
+  const withSameBrief = selectPreferredFinalFiles(['v2.md', 'brief-v2.json', 'brief-v3.json'], false)
+  assert.equal(withSameBrief.brief, 'final/brief-v2.json')
+})
+
 // 负例留证 2026-12-22：BUG-967——createRunTracker.health() 曾对每个 health 事件重折全部 events 数组
 // （evaluateRunHealth(events) → O(n²)，8k 事件 ≈ 7.8s）；增量健康必须与一次性折叠逐前缀等价，
 // 且 health() 查询本身不得再读取任何历史事件（Proxy 计数为零，无墙钟阈值）。

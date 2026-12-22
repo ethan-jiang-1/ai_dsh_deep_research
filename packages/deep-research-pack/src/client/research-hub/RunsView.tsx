@@ -10,7 +10,7 @@ import {
   type RunCatalogResult,
   type RunLocation,
 } from '../../lib/workspace/runs-catalog.ts'
-import type { RunSessionMatch } from '../../lib/events/research-projection.ts'
+import { isProjectionReopened, type RunSessionMatch } from '../../lib/events/research-projection.ts'
 import { HubSearchInput } from './HubSearchInput.tsx'
 import css from './hub.module.css'
 
@@ -168,24 +168,27 @@ export function RunsView({
             const matchedProj = match?.kind === 'owned' ? match.projection : null
             const isOrphan = sessionMatches !== undefined && match?.kind !== 'owned'
             const isLiveLocation = run.location === 'active'
-            const isActiveRun = isLiveLocation && run.status === 'in_progress'
+            const isReopened = isLiveLocation && isProjectionReopened(matchedProj)
+            const isActiveRun = isLiveLocation && (run.status === 'in_progress' || isReopened)
             const isHitlPending = isLiveLocation && matchedProj?.phase === 'hitl_pending'
             const preferEnterSession = isActiveRun || isHitlPending || (isLiveLocation && matchedProj?.phase === 'running')
-            const badgeTone = isHitlPending ? 'warning' : statusToneOf(run.status)
+            const badgeTone = isHitlPending ? 'warning' : isReopened ? 'warning' : statusToneOf(run.status)
             const badgeLabel = isHitlPending
               ? (matchedProj.hitlKind === 'hitl1'
                 ? t('hubStatusHitl1')
                 : matchedProj.hitlKind === 'hitl2'
                   ? t('hubStatusHitl2')
                   : t('hubStatusHitl'))
-              : statusLabelOf(run.status, t)
+              : isReopened
+                ? t('hubStatusActive')
+                : statusLabelOf(run.status, t)
             return (
               <article
                 key={run.rootPath}
                 className={css.card}
                 data-hub-run-slug={run.slug}
                 data-hub-run-ownership={ownedSessionId !== null ? 'owned' : isOrphan ? 'orphan' : 'unknown'}
-                data-hub-run-phase={isLiveLocation ? (matchedProj?.phase ?? run.status) : run.status}
+                data-hub-run-phase={isLiveLocation ? (isReopened ? 'running' : (matchedProj?.phase ?? run.status)) : run.status}
               >
                 <div className={css.cardTop}>
                   <div className={css.cardTitle} title={run.title}>{run.title}</div>

@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 修复落地
 severity: P1
 opened: 2026-12-22
 source: audit
@@ -7,7 +7,7 @@ source: audit
 
 # BUG-1054：RunsView 与 useStatusFeed 忽略 reopenedAt !== null——已重开研究的 run 仍显示绿 delivered
 
-> 严重级别：P1｜发现：2026-12-22｜状态：排查中
+> 严重级别：P1｜发现：2026-12-22｜状态：修复落地
 
 ## 抓法
 
@@ -23,7 +23,7 @@ Charter C5（RE-51 / RE-31）：对比 HeaderPill/Sidebar/Inbox/Anchor 与 `Runs
 - 表面 / 边界：client（RunsView.tsx · useStatusFeed.ts） / ② 行为
 - DSH 不变量：fail-loud — 同一投影事实在全部观察面展示语义一致
 - 触及面：pack 公共行为 / 多视图一致
-- 授权：用户 2026-12-22 直派探索（只报不修；进入修复就绪前由用户拍板优先级）
+- 授权：用户 2026-12-22 直派修复（本轮 goal）
 - 批：2026-12-22 classics 第五轮探索（post-MCP-V2 全仓深度扫描，C1–C8）
 
 ## 复现
@@ -50,3 +50,28 @@ Charter C5（RE-51 / RE-31）：对比 HeaderPill/Sidebar/Inbox/Anchor 与 `Runs
 ## 修复判据
 
 - `reopenedAt !== null` 时 Hub 与 Status 页和 HeaderPill/Sidebar 同样展示重跑态。
+
+## 修复落地（2026-12-22）
+
+```json fix-evidence
+{
+  "changes": [
+    "packages/deep-research-pack/src/lib/events/research-projection.ts",
+    "packages/deep-research-pack/src/client/research-hub/RunsView.tsx",
+    "packages/deep-research-pack/src/client/research-status/useStatusFeed.ts",
+    "tests/cockpit/client/research-hub-panel.spec.ts"
+  ],
+  "red": {
+    "command": "pnpm exec vitest run tests/cockpit/client/research-hub-panel.spec.ts -t BUG-1054",
+    "exit": 1,
+    "output": "AssertionError confirmed in Wave 3 RED run"
+  },
+  "green": {
+    "command": "pnpm exec vitest run tests/cockpit/client/research-hub-panel.spec.ts -t BUG-1054",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/cockpit/client/research-hub-panel.spec.ts"
+  }
+}
+```

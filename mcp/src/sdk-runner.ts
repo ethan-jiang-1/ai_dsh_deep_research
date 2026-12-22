@@ -124,9 +124,11 @@ export function normalizeQuestionItems(raw: unknown): QuestionItem[] {
     const entry: unknown = raw[i]
     if (typeof entry !== 'object' || entry === null) continue
     const rec = entry as Record<string, unknown>
-    let id = typeof rec.id === 'string' && rec.id.trim() !== '' ? rec.id : `q_${i + 1}`
+    // BUG-1069：归一化键与校验键必须同源 trim（防止 "research_type" 与 " research_type " 并存死锁）。
+    const trimmedRawId = typeof rec.id === 'string' ? rec.id.trim() : ''
+    let id = trimmedRawId !== '' ? trimmedRawId : `q_${i + 1}`
     if (seenIds.has(id)) {
-      if (typeof rec.id === 'string' && rec.id.trim() !== '') {
+      if (trimmedRawId !== '') {
         // BUG-966：重复 question id 会生成两个同 id answer，SDK parseHostAnswer 判 BAD_ANSWER → first-wins 去重。
         continue
       }

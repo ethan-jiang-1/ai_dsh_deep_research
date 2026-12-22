@@ -273,7 +273,7 @@ function boundSlugsOf(events: readonly unknown[]): Set<string> {
 /** 批准标签的正向词表（HITL2 选项的肯定式）。 */
 const APPROVAL_LABEL_RE = /定稿|finalize|deliver as[- ]is/i
 /** 否定/继续调研的前缀与整句标记：`不定稿`、`未定稿`、`继续调研`、`do not finalize` 等。 */
-const APPROVAL_NEGATION_PREFIX_RE = /(?:不|未|没|别|勿|暂|先不|继续|重新|再|取消|停止|拒绝|反对|否决|do not|don't|dont|never|not|without|cancel|stop|hold|pending|reject|decline|refuse)/i
+const APPROVAL_NEGATION_PREFIX_RE = /(?:不|未|没|别|勿|暂|暂缓|推迟|先不|继续|重新|再|取消|停止|拒绝|反对|否决|do not|don't|dont|never|not|no|defer|postpone|without|cancel|stop|hold|pending|reject|decline|refuse)/i
 const APPROVAL_CONTINUE_RE = /(?:继续调研|继续研究|再调研|重新调研|暂不|先不|待定|pending|hold off|on hold)/i
 
 /**
@@ -292,8 +292,8 @@ export function approvalLabelOf(label: string): string | null {
   const suffix = text.slice(match.index + match[0].length)
   if (APPROVAL_NEGATION_PREFIX_RE.test(prefix)) return null
   if (APPROVAL_CONTINUE_RE.test(text)) return null
-  // BUG-873：中文后缀否定（定稿不行/先修改）与英文 reject/decline 也要判非批准。
-  if (/\b(?:no|not|never|reject|decline|refuse)\b|不行|不可以|不可行|拒绝|反对|否决|不同意/i.test(suffix)) return null
+  // BUG-873 / BUG-1059：中文后缀否定（定稿不行/先修改）、布尔否（finalize: false）与英文 reject/decline 判非批准。
+  if (/\b(?:no|not|never|reject|decline|refuse|false|deferred|postponed)\b|不行|不可以|不可行|拒绝|反对|否决|不同意/i.test(suffix)) return null
   return label
 }
 
@@ -352,10 +352,10 @@ export function scanWitnessLogs(
       if (!isLeadLog(text)) continue
       const events = witnessEventsOf(text)
       if (!boundSlugsOf(events).has(bare)) continue
-      // BUG-897：绑定键必须是 (workspaceRoot, slug)——只按 slug 会让另一工作区同名 bundle 的答复作证。
+      // BUG-897 / BUG-1058：绑定键必须是 (workspaceRoot, slug)；缺失 cwd 亦 fail-closed 跳过。
       if (workspaceRoot !== null && workspaceRoot !== '') {
         const cwd = leadLogCwdOf(text)
-        if (cwd !== null && !sameWorkspacePath(cwd, workspaceRoot)) continue
+        if (cwd === null || !sameWorkspacePath(cwd, workspaceRoot)) continue
       }
       out.boundLogs++
       const sessionId = basename(dirname(p))
@@ -574,6 +574,8 @@ export function hitlAskGate(
         if (!/\.jsonl(\.zstd)?$/.test(ent.name)) continue
         const text = readLog(p)
         if (!text || (!text.includes('ask_user_question') && !text.includes(bindSlug))) continue
+        // BUG-1058：HITL1 锚点只认 Lead 顶层会话，subagent/worker 日志不得作证。
+        if (!isLeadLog(text)) continue
         let sessionWrites = false
         let sessionAsks = 0
         let sessionSigned = 0
@@ -693,6 +695,13 @@ export function hitl2RowGate(
     } else if (typeof reply.latestReply.time !== 'number' || !Number.isFinite(reply.latestReply.time)) {
       // 2026-12-14 复盘：缺/非数值 time 的答复无法锚定到 ask 之后，不能当拍板证据。
       gate = { status: 'RED', detail: 'HITL2 答复缺可读 time（数值毫秒）——事件链顺序无法证明，不作批准' }
+    } else if (
+      typeof reply.latestReply.askTime !== 'number'
+      || !Number.isFinite(reply.latestReply.askTime)
+      || reply.latestReply.time < reply.latestReply.askTime
+    ) {
+      // BUG-1059：答复时间早于 ask.time（倒序）或 askTime 不可读，无法证成因果顺序。
+      gate = { status: 'RED', detail: 'HITL2 答复时间早于对应 ask（或 ask 缺可读 time）——事件链顺序非法，不作批准' }
     } else {
       const r = reply.latestReply
       gate = { status: 'PASS', detail: `HITL2 事件链在场：最新 ask callId ${textOf(r.callId)} 选定「${r.label}」${r.proxy ? '（代理模拟，已显式标记）' : ''}` }

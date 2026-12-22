@@ -10,6 +10,7 @@ import { join } from 'node:path'
 import { splitFrontmatter } from '../shared/frontmatter.ts'
 import { stripBom } from '../../../packages/deep-research-pack/src/lib/shared/text-fold.ts'
 import { maskMarkdownLines } from '../../../packages/deep-research-pack/src/lib/shared/markdown-mask.ts'
+import { isEvidenceCardName } from '../../../packages/deep-research-pack/src/lib/run/artifact-content.ts'
 
 export const GAP_STATES = Object.freeze(['supported', 'needs_search', 'contradicted', 'insufficient'])
 export const SCOPE_ROLES = Object.freeze(['primary', 'synthesis', 'comparison', 'supporting'])
@@ -207,7 +208,12 @@ export function parseFindingsOf(text: string): FindingsBlock[] {
     if (/^##\s+/.test(line)) { cur = null; continue }
     if (cur === null) continue
     const ev = /^\s*-\s*支撑证据\s*[:：]\s*(.+)$/m.exec(line)
-    if (ev !== null) cur.evidence = [...(ev[1] ?? '').matchAll(/evidence\/[A-Za-z0-9_.-]+\.md/g)].map(m => m[0])
+    if (ev !== null) {
+      // BUG-1064：支持 Unicode 与大小写 .MD 证据卡引用（与 isEvidenceCardName 同源）。
+      cur.evidence = [...(ev[1] ?? '').matchAll(/evidence\/[^\s,，;；)）\]】"'`]+\.md/gi)]
+        .map(m => m[0])
+        .filter(ref => isEvidenceCardName(ref.slice('evidence/'.length)))
+    }
     const lenses = /^\s*-\s*lenses\s*[:：]\s*(.*)$/m.exec(line)
     if (lenses !== null) cur.lenses = listOf(lenses[1] ?? '')
     const gaps = /^\s*-\s*lens_gaps\s*[:：]\s*(.*)$/m.exec(line)

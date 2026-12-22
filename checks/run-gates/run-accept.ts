@@ -23,6 +23,7 @@ import { scanHomePaths } from '../lib/shared/path-hygiene.ts'
 import { formatSecretFinding, scanSecrets } from '../lib/shared/secret-scan.ts'
 import { presentedInLogs } from '../lib/shared/node-gate-session-gates.ts'
 import { finalVersionsIn } from '../lib/shared/final-version.ts'
+import { parseJsonNoBom } from '../lib/shared/frontmatter.ts'
 import { epochDateOf, runSchemaOf } from '../lib/gates/schema-scan-core.ts'
 import { claimPolicyOf } from '../lib/gates/protocol-core.ts'
 import { lightClaimsProblems } from '../lib/gates/verdict-audit-core.ts'
@@ -103,15 +104,22 @@ const readLog = (p: string): string => {
 }
 
 // 预检：门禁/审计都 --no-write；红跑不写 bundle（observation 只读）。
-// 协议 gates 策略（BUG-273）：claim_verification=off 或 critic ∉ {claim,both} 时跳过 claim 裁决，
-// 但必须有显式 approval_basis 解释豁免；否则 fail-loud。
+// BUG-1067：先剥 BOM 解析 protocol.json 并**优先**跑 protocol-audit 校验协议合法性，
+// 禁止非法 protocol.json 靠未校验的 gates.critic==='none' / claim_verification='off' 自免审查！
 let protocolGates: Record<string, unknown> | null = null
-try { protocolGates = objectOf(JSON.parse(readFileSync(join(bundle, 'protocol.json'), 'utf8'))) } catch { protocolGates = null }
-const protocolGatesDecl = objectOf(protocolGates?.gates)
-const claimPolicy = protocolGates === null ? 'full' : claimPolicyOf(protocolGates.gates)
+let protocolParseFailed = false
+const protocolPath = join(bundle, 'protocol.json')
+if (existsSync(protocolPath)) {
+  try { protocolGates = objectOf(parseJsonNoBom(readFileSync(protocolPath, 'utf8'))) } catch { protocolGates = null; protocolParseFailed = true }
+}
+// Protocol（研究设计）审计：必须先于自免读取执行。
+const preProtocol = run('protocol-audit 预检（--no-write）', 'checks/run-gates/protocol-audit.ts', [bundle, '--no-write'])
+const protocolValid = !protocolParseFailed && preProtocol.status === 0
+const protocolGatesDecl = protocolValid ? objectOf(protocolGates?.gates) : null
+const claimPolicy = !protocolValid || protocolGates === null ? 'full' : claimPolicyOf(protocolGates.gates)
 const verifyClaims = claimPolicy === 'full'
 const claimsRequired = claimPolicy === 'claims'
-const requireReview = protocolGatesDecl?.critic !== 'none'
+const requireReview = !protocolValid || protocolGatesDecl?.critic !== 'none'
 if (claimsRequired) {
   const reviewDir = join(bundle, 'review')
   const claimsPath = join(reviewDir, 'claims.json')
@@ -143,8 +151,6 @@ const preGate = run('node-gate 预检（--no-write）', 'checks/run-gates/node-g
 const preAudit = run('evidence-audit 预检（--no-write）', 'checks/run-gates/evidence-audit.ts', [bundle, '--sessions', sessions, '--no-write'])
 // claim 级裁决（新契约 run 强制；旧 bundle / quick_factual / 契约日前 = 不适用，exit 0）。
 const preVerdict = verifyClaims ? run('verdict-audit 预检（--no-write）', 'checks/run-gates/verdict-audit.ts', [bundle, '--sessions', sessions, '--no-write']) : { status: 0 }
-// Protocol（研究设计）审计：契约日后强制；旧 bundle = 不适用，exit 0。
-const preProtocol = run('protocol-audit 预检（--no-write）', 'checks/run-gates/protocol-audit.ts', [bundle, '--no-write'])
 // 静默区播报零容忍（BUG-491）：判据内 lead 会话的两点之间可见文本必须为 0；契约纪元（2026-12-01）
 // 前的会话 PRE-CONTRACT 如实报告不计红——断代与豁免口径正本 = lib/gates/silent-zone-core.ts。
 const preSilentZone = run('silent-zone-audit 预检（静默区零播报）', 'checks/run-gates/silent-zone-audit.ts', [bundle, '--sessions', sessions])

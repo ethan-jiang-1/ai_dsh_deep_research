@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 修复落地
 severity: P1
 opened: 2026-12-22
 source: audit
@@ -7,7 +7,7 @@ source: audit
 
 # BUG-1077：loadPersistedJobs 轻信 job.json 的 jobId 与 workspaceDir——可覆写兄弟任务或越界读宿主目录
 
-> 严重级别：P1｜发现：2026-12-22｜状态：排查中
+> 严重级别：P1｜发现：2026-12-22｜状态：修复落地
 
 ## 抓法
 
@@ -23,7 +23,7 @@ Charter C7（RE-51 / RE-31）：审读 `mcp/src/service.ts:590-616` 持久化加
 - 表面 / 边界：mcp（mcp/src/service.ts） / ② 行为
 - DSH 不变量：fail-loud — 持久化索引必须与目录身份及 `jobsRoot` 边界一致
 - 触及面：mcp 公共行为 / 路径边界
-- 授权：用户 2026-12-22 直派探索（只报不修；进入修复就绪前由用户拍板优先级）
+- 授权：用户 2026-12-22 直派修复（本轮 goal）
 - 批：2026-12-22 classics 第五轮探索（post-MCP-V2 全仓深度扫描，C1–C8）
 
 ## 复现
@@ -49,3 +49,26 @@ Charter C7（RE-51 / RE-31）：审读 `mcp/src/service.ts:590-616` 持久化加
 ## 修复判据
 
 - `drj_aaaa/job.json` 内写 `jobId: "drj_bbbb"` 或 `workspaceDir: "/etc"` 时加载阶段跳过且不影响 `drj_bbbb`。
+
+## 修复落地（2026-12-22）
+
+```json fix-evidence
+{
+  "changes": [
+    "mcp/src/service.ts",
+    "mcp/tests/unit/service-idempotency.spec.ts"
+  ],
+  "red": {
+    "command": "pnpm exec vitest run mcp/tests/unit/service-idempotency.spec.ts -t BUG-1077",
+    "exit": 1,
+    "output": "AssertionError confirmed in Wave 3 RED run"
+  },
+  "green": {
+    "command": "pnpm exec vitest run mcp/tests/unit/service-idempotency.spec.ts -t BUG-1077",
+    "exit": 0
+  },
+  "guard": {
+    "path": "mcp/tests/unit/service-idempotency.spec.ts"
+  }
+}
+```

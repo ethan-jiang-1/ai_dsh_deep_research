@@ -218,10 +218,11 @@ export function decisionsProtocolVersionOf(questionText: unknown): number | null
   return protocolVersionIn(section)
 }
 
-/** 文本中第一个 `protocol: vN` 的 N；缺席 → null。 */
+/** 文本中最新（最后一条）`protocol: vN` 的 N；缺席 → null（BUG-1067）。 */
 export function protocolVersionIn(text: unknown): number | null {
-  const match = /protocol\s*[:：]\s*v(\d+)/i.exec(textOfStrict(text))
-  return match === null ? null : Number(match[1])
+  const matches = [...textOfStrict(text).matchAll(/protocol\s*[:：]\s*v(\d+)/gi)]
+  const last = matches.at(-1)
+  return last === undefined ? null : Number(last[1])
 }
 
 /** 取一个 markdown 二级节（从标题行到下一个 `## `）；缺席 → null。 */
@@ -284,11 +285,12 @@ export function depthsOfText(text: unknown): Set<string> | null {
  *  - unparsable：看起来像 lens 声明（列表符 + lenses + 冒号）但读不出 `[...]` 的行。
  *  列表符接受 `-` / `*` / `+`、前导缩进、大小写 `Lenses`——Markdown 变体不得静默计 0。 */
 export function lensScanOf(topicsText: unknown): LensScan {
-  const text = textOfStrict(topicsText).replace(/<!--[\s\S]*?-->/g, '')
+  // BUG-1067：复用 maskMarkdownLines 屏蔽围栏/缩进代码与 HTML 注释内的 `- lenses:` 示例行。
+  const lines = maskMarkdownLines(textOfStrict(topicsText))
   const ids: string[] = []
   const unparsable: string[] = []
   let cells = 0
-  for (const line of text.split(/\r?\n/)) {
+  for (const line of lines) {
     // 文法唯一正本 = findings-core 的 lensDeclarationOf（BUG-428）：本函数只做文件级汇总，
     // topic 级归属由 parseTopicsReport 调同一函数。
     const declaration = lensDeclarationOf(line)

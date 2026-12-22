@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 修复落地
 severity: P1
 opened: 2026-12-22
 source: audit
@@ -7,7 +7,7 @@ source: audit
 
 # BUG-1073：StdioMcpClient 无 JSON try/catch 与 null 防护、子进程崩溃挂死 30s、stdin 未捕获错误且泄漏定时器
 
-> 严重级别：P1｜发现：2026-12-22｜状态：排查中
+> 严重级别：P1｜发现：2026-12-22｜状态：修复落地
 
 ## 抓法
 
@@ -23,7 +23,7 @@ Charter C7（RE-51 / RE-31）：对比 `mcp/src/stdio-client.ts:16-60,73-84` 与
 - 表面 / 边界：mcp（mcp/src/stdio-client.ts） / ② 行为
 - DSH 不变量：fail-loud — 传输客户端不得因对端异常崩溃进程或无限挂起
 - 触及面：mcp 公共行为
-- 授权：用户 2026-12-22 直派探索（只报不修；进入修复就绪前由用户拍板优先级）
+- 授权：用户 2026-12-22 直派修复（本轮 goal）
 - 批：2026-12-22 classics 第五轮探索（post-MCP-V2 全仓深度扫描，C1–C8）
 
 ## 复现
@@ -50,3 +50,26 @@ Charter C7（RE-51 / RE-31）：对比 `mcp/src/stdio-client.ts:16-60,73-84` 与
 ## 修复判据
 
 - 对端输出噪声/`null` 不崩溃；对端立即退出后 pending RPC `<200ms` 内 reject；完成后事件循环可干净退出。
+
+## 修复落地（2026-12-22）
+
+```json fix-evidence
+{
+  "changes": [
+    "mcp/src/stdio-client.ts",
+    "mcp/tests/unit/service-idempotency.spec.ts"
+  ],
+  "red": {
+    "command": "pnpm exec vitest run mcp/tests/unit/service-idempotency.spec.ts -t BUG-1073",
+    "exit": 1,
+    "output": "AssertionError confirmed in Wave 3 RED run"
+  },
+  "green": {
+    "command": "pnpm exec vitest run mcp/tests/unit/service-idempotency.spec.ts -t BUG-1073",
+    "exit": 0
+  },
+  "guard": {
+    "path": "mcp/tests/unit/service-idempotency.spec.ts"
+  }
+}
+```

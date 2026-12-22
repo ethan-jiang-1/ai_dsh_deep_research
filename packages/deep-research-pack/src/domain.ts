@@ -674,8 +674,9 @@ export function selectPreferredFinalFiles(
   const audit = latestFinalVersion !== null
     ? `final/v${latestFinalVersion}.md`
     : (hasRootFinalMd ? 'final.md' : null)
-  // BUG-992：只有与 latestFinalVersion 同版的 readable-vN 才是该版读者版；更高/更低的孤儿 reader 忽略。
-  const sameVersionReader = latestFinalVersion !== null && latestReaderVersion === latestFinalVersion
+  // BUG-992 / BUG-1036：以 latestFinalVersion 为锚，直接核对同版 `readable-vN.md` / `brief-vN.json` 是否在盘，
+  // 不再用 `latestReaderVersion === latestFinalVersion` 丢弃合法 readable-v2，也不再允许孤儿更高版 brief-v3 冒充。
+  const sameVersionReader = latestFinalVersion !== null && finalDirFiles.includes(`readable-v${latestFinalVersion}.md`)
     ? `final/readable-v${latestFinalVersion}.md`
     : null
   const reader = latestFinalVersion !== null
@@ -685,9 +686,13 @@ export function selectPreferredFinalFiles(
       : (hasUnversionedReadable ? 'final/readable.md' : null))
 
   let brief: string | null = null
-  if (latestFinalVersion !== null && finalDirFiles.includes(`brief-v${latestFinalVersion}.json`)) {
-    brief = `final/brief-v${latestFinalVersion}.json`
-  } else if (latestBriefVersion !== null && (latestFinalVersion === null || latestBriefVersion >= latestFinalVersion)) {
+  if (latestFinalVersion !== null) {
+    if (finalDirFiles.includes(`brief-v${latestFinalVersion}.json`)) {
+      brief = `final/brief-v${latestFinalVersion}.json`
+    } else if (hasUnversionedBrief) {
+      brief = 'final/brief.json'
+    }
+  } else if (latestBriefVersion !== null) {
     brief = `final/brief-v${latestBriefVersion}.json`
   } else if (hasUnversionedBrief) {
     brief = 'final/brief.json'

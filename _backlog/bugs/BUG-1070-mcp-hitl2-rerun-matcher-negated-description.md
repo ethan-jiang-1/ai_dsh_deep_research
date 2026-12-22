@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 修复落地
 severity: P1
 opened: 2026-12-22
 source: contract
@@ -7,7 +7,7 @@ source: contract
 
 # BUG-1070：MCP HITL2 自动补研正则扫否定式 description——错选「定稿（按现稿交付）」执行补研
 
-> 严重级别：P1｜发现：2026-12-22｜状态：排查中
+> 严重级别：P1｜发现：2026-12-22｜状态：修复落地
 
 ## 抓法
 
@@ -23,7 +23,7 @@ Charter C7（RE-51 / RE-31）：构造 description 含 `"不补研究，直接�
 - 表面 / 边界：mcp（mcp/src/hitl-resolver.ts） / ② 行为
 - DSH 不变量：fail-loud — 自动应答不得选择与目标意图相反的选项
 - 触及面：mcp 公共行为 / HITL 安全
-- 授权：用户 2026-12-22 直派探索（只报不修；进入修复就绪前由用户拍板优先级）
+- 授权：用户 2026-12-22 直派修复（本轮 goal）
 - 批：2026-12-22 classics 第五轮探索（post-MCP-V2 全仓深度扫描，C1–C8）
 
 ## 复现
@@ -56,3 +56,26 @@ resolveHitlQuestion({
 ## 修复判据
 
 - 上述输入选中 `"补研究"`；仅在 `description` 含 `"不补研究"` 的选项绝不被选为补研；歧义时 `suspend`。
+
+## 修复落地（2026-12-22）
+
+```json fix-evidence
+{
+  "changes": [
+    "mcp/src/hitl-resolver.ts",
+    "mcp/tests/unit/hitl-resolver.spec.ts"
+  ],
+  "red": {
+    "command": "pnpm exec vitest run mcp/tests/unit/hitl-resolver.spec.ts -t BUG-1070",
+    "exit": 1,
+    "output": "AssertionError confirmed in Wave 3 RED run"
+  },
+  "green": {
+    "command": "pnpm exec vitest run mcp/tests/unit/hitl-resolver.spec.ts -t BUG-1070",
+    "exit": 0
+  },
+  "guard": {
+    "path": "mcp/tests/unit/hitl-resolver.spec.ts"
+  }
+}
+```

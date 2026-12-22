@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 修复落地
 severity: P1
 opened: 2026-12-22
 source: contract
@@ -7,7 +7,7 @@ source: contract
 
 # BUG-1059：hitl2RowGate 漏检 reply.time >= ask.time，且 approvalLabelOf 放行 "no finalize"/暂缓/副题串扰
 
-> 严重级别：P1｜发现：2026-12-22｜状态：排查中
+> 严重级别：P1｜发现：2026-12-22｜状态：修复落地
 
 ## 抓法
 
@@ -23,7 +23,7 @@ Charter C6（RE-51 / RE-31）：对照 `:694` 注释与 `:274-309,422-423,693-69
 - 表面 / 边界：run-gates（checks/lib/shared/node-gate-session-gates.ts） / ② 行为
 - DSH 不变量：fail-loud — 批准时序与语义不得 fail-open
 - 触及面：门禁与验收合同
-- 授权：用户 2026-12-22 直派探索（只报不修；进入修复就绪前由用户拍板优先级）
+- 授权：用户 2026-12-22 直派修复（本轮 goal）
 - 批：2026-12-22 classics 第五轮探索（post-MCP-V2 全仓深度扫描，C1–C8）
 
 ## 复现
@@ -49,3 +49,26 @@ Charter C6（RE-51 / RE-31）：对照 `:694` 注释与 `:274-309,422-423,693-69
 ## 修复判据
 
 - 倒序时间、`"no finalize"`、`"暂缓定稿"` 与“批准题拒绝 + 副题提及定稿”全被拒绝；正常正向批准仍通过。
+
+## 修复落地（2026-12-22）
+
+```json fix-evidence
+{
+  "changes": [
+    "checks/lib/shared/node-gate-session-gates.ts",
+    "tests/run/gates/node-gate-session.spec.ts"
+  ],
+  "red": {
+    "command": "pnpm exec vitest run tests/run/gates/node-gate-session.spec.ts -t BUG-1059",
+    "exit": 1,
+    "output": "AssertionError confirmed in Wave 3 RED run"
+  },
+  "green": {
+    "command": "pnpm exec vitest run tests/run/gates/node-gate-session.spec.ts -t BUG-1059",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/run/gates/node-gate-session.spec.ts"
+  }
+}
+```

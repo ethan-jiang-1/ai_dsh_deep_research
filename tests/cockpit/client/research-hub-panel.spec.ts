@@ -401,6 +401,7 @@ test('BUG-459 ResearchHubPanel：点击归档「打开终稿」先回对话再�
           'question.md': '# Q\n归档无根 final.md 测试\n',
           final: {
             'v1.md': '# V1\n',
+            'v2.md': '# V2\n',
             'readable-v2.md': '# Readable V2\n',
           },
         },
@@ -911,4 +912,64 @@ test('V7 Methods 页签与视角参考弹窗：开启并关闭 8 视角弹窗保
     if (origClipboard !== undefined) Object.defineProperty(navigator, 'clipboard', origClipboard)
     else Reflect.deleteProperty(navigator, 'clipboard')
   }
+})
+
+// 负例留证 2026-12-22：BUG-1054 — RunsView 与 useStatusFeed 忽略 reopenedAt !== null，
+// 已重开研究的 run 仍显示 delivered 与 Open Final。
+test('BUG-1054 RunsView & useStatusFeed：reopenedAt !== null 统一视为重跑进行态', async () => {
+  const { RunsView } = await import('../../../packages/deep-research-pack/src/client/research-hub/RunsView.tsx')
+  const view = render(createElement(RunsView, {
+    hasSession: true,
+    loading: false,
+    t: tZh,
+    result: {
+      runs: [{
+        slug: 'reopened_demo',
+        dirName: 'drt_reopened_demo',
+        rootPath: 'drt_reopened_demo',
+        location: 'active',
+        title: 'Reopened Demo',
+        status: 'delivered',
+        delivered: true,
+        hasFinalMd: true,
+        latestFinalVersion: 1,
+        latestReaderVersion: 1,
+        evidenceCount: 3,
+        reviewVerdict: 'pass',
+      }],
+      dirErrors: [],
+    },
+    sessionMatches: {
+      drt_reopened_demo: {
+        kind: 'owned',
+        sessionId: SessionId('s-reopened'),
+        isActive: true,
+        projection: {
+          schemaVersion: 1,
+          slug: 'reopened_demo',
+          phase: 'delivered',
+          hitlKind: null,
+          deliveredPath: 'drt_reopened_demo/final/v1.md',
+          reopenedAt: 9999,
+          updatedAt: 9999,
+        },
+      },
+    },
+    onRefresh: () => {},
+    onEnterSession: () => {},
+    onOpenFinal: () => {},
+    onStartResearch: () => {},
+  }))
+  try {
+    const card = view.container.querySelector('[data-hub-run-slug="reopened_demo"]')
+    assert.ok(card !== null)
+    assert.doesNotMatch(card.textContent ?? '', new RegExp(zh.hubStatusDelivered), 'BUG-1054：已重开的 run 不得再显示已交付徽标')
+    assert.ok(card.querySelector('[data-testid="hub-enter-session"]') !== null, 'BUG-1054：已重开的 run 应优先显示进入会话入口')
+  } finally {
+    cleanup()
+  }
+  const { readFileSync } = await import('node:fs')
+  const { fileURLToPath } = await import('node:url')
+  const statusFeedSrc = readFileSync(fileURLToPath(new URL('../../../packages/deep-research-pack/src/client/research-status/useStatusFeed.ts', import.meta.url)), 'utf8')
+  assert.match(statusFeedSrc, /isProjectionReopened/, 'BUG-1054：useStatusFeed 必须复用 isProjectionReopened')
 })

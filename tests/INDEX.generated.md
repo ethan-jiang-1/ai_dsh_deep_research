@@ -337,7 +337,7 @@
 | research-hub | `research-hub/HubSearchInput` | — |
 | research-hub | `research-hub/LensesView` | `tests/cockpit/client/research-hub-panel.spec.ts` |
 | research-hub | `research-hub/ResearchHubPanel` | `tests/cockpit/client/browser-plugin.spec.ts`<br>`tests/cockpit/client/research-bugs-640-656.spec.ts`<br>`tests/cockpit/client/research-hub-panel.spec.ts`<br>`tests/cockpit/client/research-sidebar.spec.ts`<br>`tests/cockpit/client/runs-view-ownership.spec.ts`<br>`tests/cockpit/shared/research-bugs-657-679.spec.ts`<br>`tests/cockpit/shared/ui-perturbation-contract.spec.ts` |
-| research-hub | `research-hub/RunsView` | — |
+| research-hub | `research-hub/RunsView` | `tests/cockpit/client/research-hub-panel.spec.ts` |
 | research-status | `research-status/InheritedBaselineCard` | `tests/cockpit/shared/v55-studio-contracts.spec.ts` |
 | research-status | `research-status/ProtocolCard` | `tests/cockpit/client/research-status/protocol-radar.spec.ts`<br>`tests/cockpit/shared/v55-studio-contracts.spec.ts` |
 | research-status | `research-status/QualityRadar` | `tests/cockpit/client/research-status/protocol-radar.spec.ts`<br>`tests/cockpit/client/research-status/radar-interactive.spec.ts`<br>`tests/cockpit/shared/v55-studio-contracts.spec.ts` |
@@ -389,6 +389,6 @@
 | `sdk-client` | `mcp/tests/unit/deals-guard-compat.spec.ts` |
 | `sdk-runner` | `mcp/tests/unit/service-idempotency.spec.ts` |
 | `service` | `mcp/tests/unit/deals-guard-compat.spec.ts`<br>`mcp/tests/unit/http-server.spec.ts`<br>`mcp/tests/unit/service-idempotency.spec.ts` |
-| `stdio-client` | — |
+| `stdio-client` | `mcp/tests/unit/service-idempotency.spec.ts` |
 | `tools` | `mcp/tests/unit/deals-guard-compat.spec.ts`<br>`mcp/tests/unit/service-idempotency.spec.ts` |
 | `types` | `mcp/tests/unit/hitl-resolver.spec.ts`<br>`mcp/tests/unit/service-idempotency.spec.ts` |

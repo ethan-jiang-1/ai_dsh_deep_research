@@ -11,8 +11,8 @@
  *   - `abort` 仅取消目标 `jobId` 的 `AbortController`，绝不干扰同在飞兄弟任务（N13）。
  */
 import { createHash, randomUUID } from 'node:crypto'
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { dirname, join, resolve, sep } from 'node:path'
 import {
   ArtifactReadError,
   extractMarkdownOutline,
@@ -44,20 +44,56 @@ import type {
   RunnerOutcome,
 } from './types.ts'
 
+/**
+ * BUG-1077：校验持久化 workspaceDir 是否落在任务自身目录 `jobDir` 内（支持尚未创建的子目录，
+ * 沿父链取 realpath 防 symlink 逃逸）。
+ */
+function isContainedPath(jobDir: string, candidate: string): boolean {
+  if (candidate.trim() === '' || candidate.includes('\0')) return false
+  let baseReal: string
+  try {
+    baseReal = realpathSync(jobDir)
+  } catch {
+    return false
+  }
+  const abs = resolve(candidate)
+  let cursor = abs
+  const suffix: string[] = []
+  while (!existsSync(cursor)) {
+    const parent = dirname(cursor)
+    if (parent === cursor) return false
+    suffix.unshift(cursor.slice(parent.length + (parent.endsWith(sep) ? 0 : 1)))
+    cursor = parent
+  }
+  let cursorReal: string
+  try {
+    cursorReal = realpathSync(cursor)
+  } catch {
+    return false
+  }
+  const realTarget = suffix.length > 0 ? join(cursorReal, ...suffix) : cursorReal
+  return realTarget === baseReal || realTarget.startsWith(`${baseReal}${sep}`)
+}
+
 export const JOB_ID_RE = /^drj_[a-z0-9_-]{4,64}$/i
 
-/** BUG-985：宿主绝对路径（POSIX / Windows / home 简写）匹配；URL 的 `://` 与普通分数不命中。 */
+/** BUG-985 / BUG-1076：宿主绝对路径（file://、UNC、POSIX、Windows含空格、home简写）匹配；不误伤 https:// URL。 */
+const FILE_URI_RE = /file:\/\/[^\s"'`()[\]{}<>,;]+/gi
+const UNC_HOST_PATH_RE = /\\\\[^\\\s"'`()[\]{}<>,;]+\\[^\s"'`()[\]{}<>,;]+/g
+const WINDOWS_SPACED_PATH_RE = /[A-Za-z]:\\(?:[^\\\s"'`()[\]{}<>,;]+(?: [^\s"'`()[\]{}<>,;\\]+)*\\)*[^\s"'`()[\]{}<>,;]+/g
 const PUBLIC_HOST_PATH_RE = /(^|[\s"'`=:([{,])((?:\/(?!\/)[^\s"'`()[\]{}<>,;]+)|(?:[A-Za-z]:\\[^\s"'`()[\]{}<>,;]+)|(?:~\/[^\s"'`()[\]{}<>,;]+))/g
 /** 引号包裹的宿主绝对路径可含空格——先整体抹掉，避免只抹到第一个空格。 */
-const QUOTED_HOST_PATH_RE = /(["'])((?:\/(?!\/)[^"']*)|(?:[A-Za-z]:\\[^"']*)|(?:~\/[^"']*))\1/g
+const QUOTED_HOST_PATH_RE = /(["'])((?:file:\/\/[^"']*)|(?:\\\\[^"']*)|(?:\/(?!\/)[^"']*)|(?:[a-z]:\\[^"']*)|(?:~\/[^"']*))\1/gi
 
 /**
- * BUG-985：公开错误文本的宿主路径脱敏——把绝对路径替换为 `<path>`，保留可读的错误说明。
- * 仅在公开投影（status 视图 / 落盘 error message）使用，不改变内部异常本身。
+ * BUG-985 / BUG-1076：公开错误文本的宿主路径脱敏——把绝对路径替换为 `<path>`，保留可读的错误说明与 `https://` URL。
  */
 export function sanitizeHostPaths(message: string): string {
   return message
     .replace(QUOTED_HOST_PATH_RE, '$1<path>$1')
+    .replace(FILE_URI_RE, '<path>')
+    .replace(UNC_HOST_PATH_RE, '<path>')
+    .replace(WINDOWS_SPACED_PATH_RE, '<path>')
     .replace(PUBLIC_HOST_PATH_RE, '$1<path>')
 }
 
@@ -526,6 +562,8 @@ export class ResearchService {
   private readonly inflightTasks = new Map<string, Promise<void>>()
   private readonly queue: Array<{ readonly jobId: string; readonly promptText: string; readonly resume: boolean }> = []
   private readonly changeListeners = new Map<string, Set<(job: JobRecord) => void>>()
+  private readonly sharedPollTimers = new Map<string, ReturnType<typeof setInterval>>()
+  private readonly sharedPollCheckers = new Map<string, Set<() => void>>()
   /** service 级 dispose 唤醒集合：不等记录差分，dispose 落定终态后立即结束全部长轮询等待者（BUG-945）。 */
   private readonly disposeWaiters = new Set<() => void>()
   private activeCount = 0
@@ -597,7 +635,9 @@ export class ResearchService {
       if (!existsSync(file)) continue
       try {
         const parsed = JSON.parse(readFileSync(file, 'utf8').replace(/^\uFEFF/, '')) as JobRecord
-        if (typeof parsed.jobId !== 'string' || !JOB_ID_RE.test(parsed.jobId)) continue
+        // BUG-1077：持久化 jobId 必须与目录名一致，且 workspaceDir 不得越出本任务目录。
+        if (typeof parsed.jobId !== 'string' || !JOB_ID_RE.test(parsed.jobId) || parsed.jobId !== entry.name) continue
+        if (typeof parsed.workspaceDir !== 'string' || !isContainedPath(dir, parsed.workspaceDir)) continue
         const normalized: JobRecord = parsed.status === 'running' || parsed.status === 'queued'
           ? {
               ...parsed,
@@ -802,6 +842,7 @@ export class ResearchService {
     }
 
     const reportReady = (job.status === 'delivered' || job.status === 'partial_unverified') && job.report !== undefined
+    // BUG-1074：持久化报告快照优先（getStatusView 与 getReportView 共用同一权威来源）。
     const readinessDetails = job.report?.readinessDetails ?? inspected.readinessDetails
     const verified = verifiedOf(job)
     const { nextAction, recommendedNextPollSec } = nextActionForStatus(job)
@@ -865,7 +906,18 @@ export class ResearchService {
         settled = true
         clearTimeout(timer)
         if (progressTimer !== undefined) clearInterval(progressTimer)
-        clearInterval(viewPollTimer)
+        const checkers = this.sharedPollCheckers.get(jobId)
+        if (checkers !== undefined) {
+          checkers.delete(pollChecker)
+          if (checkers.size === 0) {
+            this.sharedPollCheckers.delete(jobId)
+            const shared = this.sharedPollTimers.get(jobId)
+            if (shared !== undefined) {
+              clearInterval(shared)
+              this.sharedPollTimers.delete(jobId)
+            }
+          }
+        }
         this.disposeWaiters.delete(cleanup)
         const set = this.changeListeners.get(jobId)
         if (set !== undefined) {
@@ -915,14 +967,30 @@ export class ResearchService {
         }, 4_000)
       }
 
-      // BUG-954：盘面派生的 stage/evidence 等变化不产生 persist；有界轮询同一投影摘要即时唤醒。
-      const viewPollTimer = setInterval(() => {
+      // BUG-954 / BUG-1075：按 jobId 共享单一低频轮询器（1s），仅在有活跃 waiter 时存活，
+      // 消除每 waiter 10Hz 同步全盘 inspectBundleState 放大 FS DoS。
+      const pollChecker = () => {
         try {
           if (derivedViewChanged()) cleanup()
         } catch {
           cleanup()
         }
-      }, 100)
+      }
+      let checkers = this.sharedPollCheckers.get(jobId)
+      if (checkers === undefined) {
+        checkers = new Set()
+        this.sharedPollCheckers.set(jobId, checkers)
+      }
+      checkers.add(pollChecker)
+      if (!this.sharedPollTimers.has(jobId)) {
+        const sharedTimer = setInterval(() => {
+          const active = this.sharedPollCheckers.get(jobId)
+          if (active === undefined || active.size === 0) return
+          for (const check of [...active]) check()
+        }, 1_000)
+        sharedTimer.unref?.()
+        this.sharedPollTimers.set(jobId, sharedTimer)
+      }
 
       const timer = setTimeout(cleanup, boundedSec * 1_000)
 
@@ -1092,7 +1160,7 @@ export class ResearchService {
             quality: meta?.quality ?? 'unknown',
             lens: meta?.lens ?? null,
             publisher: meta?.publisher ?? null,
-            resourceUri: `deep-research://jobs/${job.jobId}/evidence/${itemEvidenceId}`,
+            resourceUri: `deep-research://jobs/${job.jobId}/evidence/${encodeURIComponent(itemEvidenceId)}`,
           }
         }),
       }
@@ -1125,7 +1193,7 @@ export class ResearchService {
         inspected,
         text,
         mimeType: 'text/markdown',
-        resourceUri: `deep-research://jobs/${job.jobId}/evidence/${filename.replace(/\.md$/i, '')}`,
+        resourceUri: `deep-research://jobs/${job.jobId}/evidence/${encodeURIComponent(filename.replace(/\.md$/i, ''))}`,
       }
     }
 
@@ -1299,7 +1367,8 @@ export class ResearchService {
     const outline = view === 'brief' && raw.mimeType === 'text/markdown'
       ? extractMarkdownOutline(raw.text)
       : undefined
-    const readinessDetails = raw.inspected.readinessDetails
+    // BUG-1074：与 getStatusView 共用持久化优先的 readinessDetails，避免与 verified/readiness 自相矛盾。
+    const readinessDetails = job.report.readinessDetails ?? raw.inspected.readinessDetails
     const verified = verifiedOf(job)
     const verificationWarning = isUnverified
       ? (job.report.disclaimer ?? `Critic verification did not pass (${readinessDetails.summary}). Disclose unverified status before citing.`)
@@ -1623,6 +1692,9 @@ export class ResearchService {
       try { wake() } catch { /* @silent-catch: dispose 唤醒阶段忽略单个等待者异常 */ }
     }
     this.disposeWaiters.clear()
+    for (const sharedTimer of this.sharedPollTimers.values()) clearInterval(sharedTimer)
+    this.sharedPollTimers.clear()
+    this.sharedPollCheckers.clear()
     this.changeListeners.clear()
     await this.runner.disposeAll()
   }

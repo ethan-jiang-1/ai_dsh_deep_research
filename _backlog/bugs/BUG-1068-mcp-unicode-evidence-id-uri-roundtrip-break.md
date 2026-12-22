@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 修复落地
 severity: P1
 opened: 2026-12-22
 source: contract
@@ -7,7 +7,7 @@ source: contract
 
 # BUG-1068：0f724974 回归：Unicode/空格/#/?/% 证据 ID 未做 URI 编解码导致 resources/read 100% 404
 
-> 严重级别：P1｜发现：2026-12-22｜状态：排查中
+> 严重级别：P1｜发现：2026-12-22｜状态：修复落地
 
 ## 抓法
 
@@ -23,7 +23,7 @@ Charter C7（RE-51 / RE-31）：JiTTests diff-aware 审查 `0f724974` 对 `norma
 - 表面 / 边界：mcp（mcp/src/artifacts.ts · service.ts · tools.ts） / ② 行为
 - DSH 不变量：fail-loud — 列表返回的 `resourceUri` 必须可被 `resources/read` 无损往返读取
 - 触及面：mcp 公共行为（`0f724974` 回归）
-- 授权：用户 2026-12-22 直派探索（只报不修；进入修复就绪前由用户拍板优先级）
+- 授权：用户 2026-12-22 直派修复（本轮 goal）
 - 批：2026-12-22 classics 第五轮探索（post-MCP-V2 全仓深度扫描，C1–C8）
 
 ## 复现
@@ -51,3 +51,27 @@ new URL('deep-research://jobs/drj_abc12345/evidence/报告1').href // '.../%E6%8
 ## 修复判据
 
 - 含中文、空格、`#`、`?`、`%` 的证据卡从 `evidence_list` 拿到 `resourceUri` 后经 `resources/read` 无损往返读回原文。
+
+## 修复落地（2026-12-22）
+
+```json fix-evidence
+{
+  "changes": [
+    "mcp/src/service.ts",
+    "mcp/src/tools.ts",
+    "mcp/tests/unit/service-idempotency.spec.ts"
+  ],
+  "red": {
+    "command": "pnpm exec vitest run mcp/tests/unit/service-idempotency.spec.ts -t BUG-1068",
+    "exit": 1,
+    "output": "AssertionError confirmed in Wave 3 RED run"
+  },
+  "green": {
+    "command": "pnpm exec vitest run mcp/tests/unit/service-idempotency.spec.ts -t BUG-1068",
+    "exit": 0
+  },
+  "guard": {
+    "path": "mcp/tests/unit/service-idempotency.spec.ts"
+  }
+}
+```

@@ -7,6 +7,7 @@ import { SessionId } from '@deepseek-ai/dsh-session/types'
 import {
   RESEARCH_RUN_PROJECTION_KEY,
   applyResearchRunEvent,
+  classifyHitlCard,
   isSessionProtocolLocked,
   foldResearchRunEvents,
   initialResearchRunState,
@@ -775,4 +776,25 @@ test('BUG-1056 research-projection：缺/空/非串 callId 的 ask_user_question
     ask,
     { type: 'tool/result', time: 2, data: { message: { toolCallId: 'ok-1', isError: false } } },
   ], { cwd: '/ws' }).phase, 'idle')
+})
+
+// 负例留证 2026-12-22：BUG-1038 — classifyHitlCard 扫全段 JSON 匹配 finalize，
+// 导致含否定或讨论研究类型的问卡被误判为 hitl2_delivery。
+test('BUG-1038 classifyHitlCard：散文提及 finalize 不误判 hitl2_delivery，真交付卡仍识别', () => {
+  assert.equal(
+    classifyHitlCard({ questions: [{ header: '研究范围', prompt: 'Before we finalize the research type, which market?' }] }),
+    'hitl1_intake',
+  )
+  assert.equal(
+    classifyHitlCard({ questions: [{ id: 'scope_q', prompt: 'Do not finalize yet — should we include EU?' }] }),
+    'clarification',
+  )
+  assert.equal(
+    classifyHitlCard({ questions: [{ id: 'hitl2_delivery', options: [{ label: '定稿（按现稿交付）' }] }] }),
+    'hitl2_delivery',
+  )
+  assert.equal(
+    classifyHitlCard({ questions: [{ options: [{ label: '按现稿定稿（Recommended）' }] }] }),
+    'hitl2_delivery',
+  )
 })

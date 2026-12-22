@@ -170,6 +170,16 @@ function readResourceSafe(
   evidenceId?: string,
 ) {
   try {
+    // BUG-1072：/report 与 /final 必须与 getReportView 共享同一 REPORT_NOT_READY 交付状态门。
+    if (artifact === 'readable' || artifact === 'final') {
+      const status = service.getStatusView(jobId)
+      if ((status.status !== 'delivered' && status.status !== 'partial_unverified') || !status.reportReady) {
+        throw new ResearchServiceError(
+          'REPORT_NOT_READY',
+          `Report is not available while job ${jobId} is in status "${status.status}"`,
+        )
+      }
+    }
     const res = service.readJobArtifactRaw(jobId, artifact, evidenceId)
     // BUG-960：与 getReportView 共用同一 banner 判据（所有 text/markdown 工件，含 findings/review/evidence）。
     const text = withPartialUnverifiedBanner(res.text, { status: res.job.status, mimeType: res.mimeType })
@@ -556,7 +566,17 @@ export function createResearchMcpServer(
     { title: 'Deep Research Evidence Card', mimeType: 'text/markdown' },
     (uri, variables) => {
       const jobId = Array.isArray(variables.jobId) ? (variables.jobId[0] ?? '') : (variables.jobId ?? '')
-      const evidenceId = Array.isArray(variables.evidenceId) ? (variables.evidenceId[0] ?? '') : (variables.evidenceId ?? '')
+      const rawEvidenceId = Array.isArray(variables.evidenceId) ? (variables.evidenceId[0] ?? '') : (variables.evidenceId ?? '')
+      // BUG-1068：与 service.ts resourceUri 拼装的 encodeURIComponent 对称解码并拦截穿越字符。
+      let evidenceId: string
+      try {
+        evidenceId = decodeURIComponent(rawEvidenceId)
+      } catch {
+        throw new Error('INVALID_EVIDENCE_ID: malformed percent-encoding in evidence resource URI')
+      }
+      if (evidenceId.includes('/') || evidenceId.includes('\\') || evidenceId.includes('..')) {
+        throw new Error('INVALID_EVIDENCE_ID: evidence resource identifier must not contain path separators or traversal')
+      }
       return readResourceSafe(service, jobId, 'evidence', uri, evidenceId)
     },
   )

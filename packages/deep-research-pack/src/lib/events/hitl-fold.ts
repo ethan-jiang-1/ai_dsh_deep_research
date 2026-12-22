@@ -16,7 +16,7 @@
  * 组件薄渲染。client bundle 经 tsdown 打包此文件（tsc client 面含 纯函数层）。
  */
 
-import { argsObjectOf, resultBlockText } from './journal-wire.ts'
+import { argsObjectOf, classifyHitlCard, resultBlockText } from './journal-wire.ts'
 import { translateZh, type PackTranslate } from '../shared/i18n.ts'
 import { asRecord } from '../shared/text-fold.ts'
 
@@ -188,18 +188,11 @@ interface AnchorFileFacts {
  */
 export type AskKind = 'hitl1' | 'hitl2' | 'unknown'
 
-/** 开放 ask 的归属判型（解析核 = journal-wire.argsObjectOf；本件哨兵 = 'unknown'）。 */
+/** 开放 ask 的归属判型（委托 classifyHitlCard 单一事实源，BUG-1038）。 */
 export function askKindOf(args: unknown): AskKind {
-  const obj = argsObjectOf(args)
-  if (obj === null) return 'unknown'
-  const questions = Array.isArray(obj.questions) ? obj.questions : []
-  const texts = questions.map(q => JSON.stringify(q ?? {})).join('\n') + '\n' + JSON.stringify(obj)
-  // 结构化 id 优先（语言无关）：HITL1 首问 research_type / hitl1_plan；HITL2 卡 hitl2_delivery（BUG-146）。
-  if (questions.some(q => (q as { id?: unknown } | null)?.id === 'hitl2_delivery')) return 'hitl2'
-  if (questions.some(q => (q as { id?: unknown } | null)?.id === 'research_type' || (q as { id?: unknown } | null)?.id === 'hitl1_plan')) return 'hitl1'
-  // 文案签名只作历史兼容兜底（中文旧卡 + 英文新卡）。
-  if (/定稿（按现稿交付）|按现稿定稿|finalize|deliver as[- ]is/i.test(texts)) return 'hitl2'
-  if (/研究类型|research type|按计划开跑|修订计划|run as planned|revise plan/i.test(texts)) return 'hitl1'
+  const kind = classifyHitlCard(args)
+  if (kind === 'hitl2_delivery') return 'hitl2'
+  if (kind === 'hitl1_intake' || kind === 'hitl1_plan') return 'hitl1'
   return 'unknown'
 }
 

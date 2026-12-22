@@ -1321,3 +1321,25 @@ test('BUG-911：声明 workflow 但 Wave 只在围栏示例里 → strategy-work
   })
   assert.deepEqual(noRed(real), [], '负控：真实 Wave 拓扑 + research-wave 仍绿')
 })
+
+// 负例留证 2026-12-22：BUG-1067 — lensScanOf 未遮罩围栏代码；decisionsProtocolVersionOf 取首匹配而非最新；
+// run-accept 未剥 BOM 且在 protocol-audit 前采信 gates.critic==='none' 自免。
+test('BUG-1067 protocol-core：围栏内 lenses 不计入 cells；decisionsProtocolVersionOf 取最新批准版本号', () => {
+  const scan = lensScanOf([
+    '### T1',
+    '- lenses: [official]',
+    '```markdown',
+    '- lenses: [academic, regulatory]',
+    '```',
+  ].join('\n'))
+  assert.equal(scan.cells, 1, `BUG-1067：围栏内 lenses 不得计入 cells（实得 ${scan.cells}）`)
+  assert.deepEqual(scan.ids, ['official'])
+
+  const q = [
+    '# Q',
+    '## Decisions',
+    '- 2026-12-01 protocol: v1',
+    '- 2026-12-02 protocol: v2',
+  ].join('\n')
+  assert.equal(decisionsProtocolVersionOf(q), 2, 'BUG-1067：§Decisions 同时含 v1 与 v2 时应取最新 v2')
+})

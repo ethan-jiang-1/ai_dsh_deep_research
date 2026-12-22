@@ -86,25 +86,36 @@ export function inspectWorkspaceReadiness(workspaceDir: string, preferredSlug?: 
 
 type OptionTextMatcher = RegExp | ((text: string) => boolean)
 
-const RECOMMENDATION_TOKEN_RE = /推荐|recommended|default|默认/gi
+const RECOMMENDATION_TOKEN_RE = /(?<!un)(?:推荐|recommended|default|默认)/gi
 const NEGATED_RECOMMENDATION_PREFIX_RE =
-  /(?:(?:不|非|未|无|没有|没|勿|别)|(?<![a-z])(?:not|never|no|non|without)\b)[\s,，:：;；、-]*$/i
+  /(?:(?:不|非|并非|不是|不再|未|无|没有|没|勿|别)(?:是)?|(?<![a-z])(?:not|no\s+longer|never|no|non|without)(?:\s+(?:the|a|an|our|your|actually))?\b)[\s,，:：;；、-]*$/i
+const NEGATED_OPTION_PREFIX_RE =
+  /(?:(?:不|非|并非|不是|不再|未|无|没有|没|勿|别)(?:是)?|(?<![a-z])(?:not|no\s+longer|never|no|non|without)(?:\s+(?:the|a|an|our|your|actually))?\b)[\s,，:：;；、-]*$/i
+const STANDARD_HITL1_INTAKE_IDS = new Set([
+  'research_type', 'method', 'depth', 'effort', 'language', 'lang', 'audience', 'reader', 'output', 'output_shape', 'sources',
+])
 
 /**
- * BUG-965：推荐锚点必须是否定感知的。裸 `/推荐|recommended|默认|default/` 会把
- * 「不推荐」「Not recommended」「非默认」也当推荐；逐 token 检查紧邻前缀是否定。
+ * BUG-965 / BUG-1078：推荐锚点必须是否定感知的（含冠词/系词/un- 前缀变体）。
  */
 function hasRecommendedMarker(text: string): boolean {
   for (const match of text.matchAll(RECOMMENDATION_TOKEN_RE)) {
     const start = match.index
-    const prefix = text.slice(Math.max(0, start - 24), start)
+    const prefix = text.slice(Math.max(0, start - 32), start)
     if (!NEGATED_RECOMMENDATION_PREFIX_RE.test(prefix)) return true
   }
   return false
 }
 
 function optionTextMatches(matcher: OptionTextMatcher, text: string): boolean {
-  return typeof matcher === 'function' ? matcher(text) : matcher.test(text)
+  if (typeof matcher === 'function') return matcher(text)
+  const flags = matcher.flags.includes('g') ? matcher.flags : `${matcher.flags}g`
+  const re = new RegExp(matcher.source, flags)
+  for (const match of text.matchAll(re)) {
+    const prefix = text.slice(Math.max(0, match.index - 24), match.index)
+    if (!NEGATED_OPTION_PREFIX_RE.test(prefix)) return true
+  }
+  return false
 }
 
 /**
@@ -125,11 +136,12 @@ function pickOptionLabel(
   fallbackToFirst: boolean,
 ): string | null {
   const options = item.options ?? []
+  // BUG-1070：优先匹配 opt.label；回退 description 时已通过否定感知过滤，避免「不补研究」反选为补研。
   for (const matcher of matchers) {
-    const hit = options.find(opt =>
-      optionTextMatches(matcher, opt.label)
-      || (typeof opt.description === 'string' && optionTextMatches(matcher, opt.description)))
-    if (hit !== undefined) return hit.label
+    const labelHit = options.find(opt => optionTextMatches(matcher, opt.label))
+    if (labelHit !== undefined) return labelHit.label
+    const descHit = options.find(opt => typeof opt.description === 'string' && optionTextMatches(matcher, opt.description))
+    if (descHit !== undefined) return descHit.label
   }
   if (fallbackToFirst && options.length > 0 && options[0] !== undefined) {
     return options[0].label
@@ -156,10 +168,15 @@ function selectedLabelDetail(answers: readonly QuestionAnswerItem[]): string {
   return [...new Set(answers.flatMap(a => a.selected))].join(' / ')
 }
 
+function isStandardHitl1IntakeSlot(id: string): boolean {
+  const normalized = id.trim().toLowerCase()
+  return STANDARD_HITL1_INTAKE_IDS.has(normalized)
+}
+
 function buildRecommendedAnswers(
   questions: readonly QuestionItem[],
   preferences: CallerPreferences,
-  options: { readonly fallbackToFirst: boolean; readonly applyPreferences: boolean },
+  options: { readonly fallbackToFirst: boolean; readonly applyPreferences: boolean; readonly onlyStandardFallback?: boolean },
 ): QuestionAnswerItem[] {
   const out: QuestionAnswerItem[] = []
   for (const item of questions) {
@@ -180,7 +197,9 @@ function buildRecommendedAnswers(
       }
     }
     matchers.push(hasRecommendedMarker)
-    const label = pickOptionLabel(item, matchers, options.fallbackToFirst)
+    // BUG-1071：混在 HITL1 卡里的非标准澄清子题（如 scope_region）严禁 fallbackToFirst 猜选 options[0]。
+    const allowFallback = options.fallbackToFirst && (options.onlyStandardFallback !== true || isStandardHitl1IntakeSlot(item.id))
+    const label = pickOptionLabel(item, matchers, allowFallback)
     if (label !== null) {
       out.push({ id: item.id, selected: [label] })
     }
@@ -242,8 +261,9 @@ export function resolveHitlQuestion(input: ResolveHitlInput): HitlDecision {
   }
 
   const recommendedAnswers = buildRecommendedAnswers(input.questions, input.preferences, {
-    // BUG-962：fallbackToFirst 只保留给非语义的 HITL1 intake；语义卡不拿 options[0] 冒充推荐。
+    // BUG-962 / BUG-1071：fallbackToFirst 只保留给标准 HITL1 intake 槽位；混卡里的未知澄清子题绝不猜选。
     fallbackToFirst: cardKind === 'hitl1_intake',
+    onlyStandardFallback: true,
     applyPreferences: true,
   })
 

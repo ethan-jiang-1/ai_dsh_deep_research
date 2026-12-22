@@ -4,7 +4,7 @@ import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { gateBundle } from '../../../checks/lib/gates/node-gate-core.ts'
 import { headingGate } from '../../../checks/lib/gates/node-gate-run-gates.ts'
-import { approvalLabelOf, hitlAskGate, isHitl2DecisionMention, isHitl2Mention, presentedInLogs } from '../../../checks/lib/shared/node-gate-session-gates.ts'
+import { approvalLabelOf, hitl2RowGate, hitlAskGate, isHitl2DecisionMention, isHitl2Mention, presentedInLogs } from '../../../checks/lib/shared/node-gate-session-gates.ts'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -263,4 +263,63 @@ test('BUG-873：HITL2 否定句不是记录；中文/英文否定标签不得当
   assert.equal(approvalLabelOf('reject finalize'), null, '英文 reject 前缀不得当批准')
   assert.equal(approvalLabelOf('按现稿定稿（Recommended）'), '按现稿定稿（Recommended）', '肯定中文负控')
   assert.equal(approvalLabelOf('Finalize (deliver as-is)'), 'Finalize (deliver as-is)', '肯定英文负控')
+})
+
+// 负例留证 2026-12-22：BUG-1058 — hitlAskGate 漏检 isLeadLog；scanWitnessLogs 在 header.cwd 为空时跳过 cwd 过滤。
+test('BUG-1058 hitlAskGate：subagent 会话写的 HITL1 日志不得通过门①；别仓同 slug 会话不得作证', () => {
+  const root = mkdtempSync(join(tmpdir(), 'hitl1-subagent-1058-'))
+  try {
+    const bundleDir = join(root, 'ws', 'drt_demo')
+    mkdirSync(bundleDir, { recursive: true })
+    writeFileSync(join(bundleDir, 'question.md'), '# Q\n\nbody\n')
+    const sSub = join(root, 'sessions', 'grp', 's-sub')
+    mkdirSync(sSub, { recursive: true })
+    const ask = { questions: [{ id: 'research_type', header: '研究类型', options: [{ label: 'comparison' }] }] }
+    writeFileSync(join(sSub, 'session.v4.jsonl'), [
+      { type: 'session', version: 4, id: 's-sub', createdAt: 1, cwd: join(root, 'ws'), isSeeded: false, origin: 'subagent', delegationDepth: 1, agentPreset: 'analyst' },
+      toolCall({ callId: 'c-w', name: 'write', arguments: { file_path: 'drt_demo/question.md', content: '# Q' } }),
+      toolCall({ callId: 'c-a', name: 'ask_user_question', arguments: ask }),
+    ].map(e => JSON.stringify(e)).join('\n') + '\n')
+    const gate = hitlAskGate(bundleDir, join(root, 'sessions'), '2026-11-24')
+    assert.equal(gate.status, 'RED', `BUG-1058：subagent 日志不得满足 HITL1 门①（实得 ${gate.status}）`)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+// 负例留证 2026-12-22：BUG-1059 — approvalLabelOf 放行 "no finalize"/"暂缓定稿"/"finalize: false"；
+// hitl2RowGate 漏检 reply.time >= ask.time。
+test('BUG-1059 approvalLabelOf & hitl2RowGate：否定/暂缓标签与倒序时间答复均须拒绝', () => {
+  assert.equal(approvalLabelOf('no finalize'), null)
+  assert.equal(approvalLabelOf('暂缓定稿'), null)
+  assert.equal(approvalLabelOf('finalize: false'), null)
+  assert.equal(approvalLabelOf('defer finalize until review'), null)
+  assert.equal(approvalLabelOf('按现稿定稿（Recommended）'), '按现稿定稿（Recommended）')
+
+  const root = mkdtempSync(join(tmpdir(), 'hitl2-order-1059-'))
+  try {
+    const bundleDir = join(root, 'ws', 'drt_demo')
+    mkdirSync(join(bundleDir, 'final'), { recursive: true })
+    writeFileSync(join(bundleDir, 'final', 'v1.md'), '# v1\n')
+    writeFileSync(join(bundleDir, 'run.md'), 'created: 2026-12-01\n')
+    writeFileSync(join(bundleDir, 'question.md'), '# Q\n\n## Decisions\n- 2026-12-01 HITL2 定稿\n')
+    const sDir = join(root, 'sessions', 'grp', 's-lead')
+    mkdirSync(sDir, { recursive: true })
+    writeFileSync(join(sDir, 'session.v4.jsonl'), [
+      { type: 'session', version: 4, id: 's-lead', createdAt: 1000, cwd: join(root, 'ws'), isSeeded: false, delegationDepth: 0, agentPreset: 'lead' },
+      toolCall({ callId: 'c-w', name: 'write', arguments: { file_path: 'drt_demo/question.md', content: '# Q' } }),
+      {
+        type: 'tool/call', time: 5000,
+        data: { callId: 'ask-2', name: 'ask_user_question', arguments: { questions: [{ id: 'hitl2_delivery', options: [{ label: '按现稿定稿' }] }] } },
+      },
+      {
+        type: 'tool/result', time: 4000, // 倒序：早于 ask.time=5000！
+        data: { message: { toolCallId: 'ask-2', content: [{ type: 'text', text: JSON.stringify({ answers: [{ id: 'hitl2_delivery', selected: ['按现稿定稿'] }] }) }] } },
+      },
+    ].map(e => JSON.stringify(e)).join('\n') + '\n')
+    const { gate } = hitl2RowGate(bundleDir, join(root, 'sessions'))
+    assert.equal(gate.status, 'RED', `BUG-1059：reply.time < ask.time 必须判 RED（实得 ${gate.status}）`)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
 })

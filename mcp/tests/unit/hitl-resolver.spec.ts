@@ -589,6 +589,66 @@ describe('HitlResolver V2 三级零影子决策矩阵（T0 + N3/N4/N15/N18）', 
     assert.deepEqual(d5.answers[0]?.selected, ['Default plan'], 'BUG-965：英文 default 正例仍须命中')
   })
 
+  // 负例留证 2026-12-22：BUG-1070 — HITL2 自动补研正则扫否定 description 错选「定稿（按现稿交付）」。
+  test('BUG-1070 resolveHitlQuestion：readiness=FAIL 自动补研不得命中含否定 description 的定稿选项', () => {
+    const d = resolveHitlQuestion({
+      questions: [{
+        id: 'hitl2_delivery',
+        question: '交付确认',
+        options: [
+          { label: '定稿（按现稿交付）', description: '不补研究，直接按现稿交付' },
+          { label: '补研究', description: '针对缺口补查' },
+        ],
+      }],
+      hitlMode: 'auto_all',
+      preferences: {},
+      readiness: FAIL_READINESS,
+      autoReruns: 0,
+      maxAutoReruns: 1,
+    })
+    assert.equal(d.action, 'reply')
+    if (d.action === 'reply') {
+      assert.deepEqual(d.answers[0]?.selected, ['补研究'])
+    }
+  })
+
+  // 负例留证 2026-12-22：BUG-1071 — 混有 research_type 与未知澄清题 scope_region 的卡被整卡自动答 options[0]。
+  test('BUG-1071 resolveHitlQuestion：混有未知澄清子题的 HITL1 卡必须 suspend 不得猜选 options[0]', () => {
+    const mixed = resolveHitlQuestion({
+      questions: [
+        { id: 'research_type', question: 'Type', options: [{ label: 'comparison' }] },
+        { id: 'scope_region', question: '国内还是海外？', options: [{ label: '国内' }, { label: '海外' }] },
+      ],
+      hitlMode: 'auto_all',
+      preferences: {},
+      autoReruns: 0,
+      maxAutoReruns: 1,
+    })
+    assert.equal(mixed.action, 'suspend')
+    assert.equal(mixed.mustAskUser, true)
+  })
+
+  // 负例留证 2026-12-22：BUG-1078 — hasRecommendedMarker 被 "not the default" / "不是推荐" / "unrecommended" 绕过。
+  test('BUG-1078 hasRecommendedMarker：带冠词/系词/un- 前缀的否定表达不得当成推荐项', () => {
+    const d = resolveHitlQuestion({
+      questions: [
+        { id: 'research_type', question: 'Type', options: [{ label: 'Option A (not the default)' }, { label: 'Option B (推荐)' }] },
+        { id: 'effort', question: 'Effort', options: [{ label: '选项A（不是推荐）' }, { label: '选项B（推荐）' }] },
+        { id: 'lang', question: 'Lang', options: [{ label: 'Option X (unrecommended)' }, { label: 'Option Y (no longer recommended)' }, { label: 'Option Z (not a recommended option)' }, { label: 'Option W (recommended)' }] },
+      ],
+      hitlMode: 'auto_all',
+      preferences: {},
+      autoReruns: 0,
+      maxAutoReruns: 1,
+    })
+    assert.equal(d.action, 'reply')
+    if (d.action === 'reply') {
+      assert.deepEqual(d.answers.find(a => a.id === 'research_type')?.selected, ['Option B (推荐)'])
+      assert.deepEqual(d.answers.find(a => a.id === 'effort')?.selected, ['选项B（推荐）'])
+      assert.deepEqual(d.answers.find(a => a.id === 'lang')?.selected, ['Option W (recommended)'])
+    }
+  })
+
   test('PBT（fast-check）：随机非锚定问询永不误判自动代答且不伪造推荐项；FAIL 达上限永不放行定稿', () => {
     const safeTextArb = fc.string({ minLength: 1, maxLength: 40 }).filter(
       s => !/研究类型|research type|按计划开跑|修订计划|run as planned|revise plan|定稿|finalize|deliver as[- ]is|推荐|recommended|默认|default/i.test(s),

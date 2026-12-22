@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 修复落地
 severity: P1
 opened: 2026-12-22
 source: audit
@@ -7,7 +7,7 @@ source: audit
 
 # BUG-1058：hitlAskGate 漏检 isLeadLog，且 BUG-897 (workspaceRoot, slug) 隔离在 4 处门禁漏接
 
-> 严重级别：P1｜发现：2026-12-22｜状态：排查中
+> 严重级别：P1｜发现：2026-12-22｜状态：修复落地
 
 ## 抓法
 
@@ -23,7 +23,7 @@ Charter C6（RE-51 / RE-31）：追踪 BUG-897 的所有 `scanWitnessLogs` / `bu
 - 表面 / 边界：run-gates（node-gate-session-gates.ts · run-accept.ts · silent-zone-core.ts · verdict-audit） / ② 行为
 - DSH 不变量：fail-loud — 见证会话必须绑定 `(workspaceRoot, slug)` 且 HITL1 仅认 Lead 日志
 - 触及面：门禁与验收合同
-- 授权：用户 2026-12-22 直派探索（只报不修；进入修复就绪前由用户拍板优先级）
+- 授权：用户 2026-12-22 直派修复（本轮 goal）
 - 批：2026-12-22 classics 第五轮探索（post-MCP-V2 全仓深度扫描，C1–C8）
 
 ## 复现
@@ -49,3 +49,27 @@ Charter C6（RE-51 / RE-31）：追踪 BUG-897 的所有 `scanWitnessLogs` / `bu
 ## 修复判据
 
 - 别仓同 `drt_demo` 会话、subagent HITL1 日志、`header.cwd === null` 会话均不再满足门禁；同工作区合法 Lead 会话照常通过。
+
+## 修复落地（2026-12-22）
+
+```json fix-evidence
+{
+  "changes": [
+    "checks/lib/shared/node-gate-session-gates.ts",
+    "checks/run-gates/verdict-audit.ts",
+    "tests/run/gates/node-gate-session.spec.ts"
+  ],
+  "red": {
+    "command": "pnpm exec vitest run tests/run/gates/node-gate-session.spec.ts -t BUG-1058",
+    "exit": 1,
+    "output": "AssertionError confirmed in Wave 3 RED run"
+  },
+  "green": {
+    "command": "pnpm exec vitest run tests/run/gates/node-gate-session.spec.ts -t BUG-1058",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/run/gates/node-gate-session.spec.ts"
+  }
+}
+```

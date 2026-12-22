@@ -11,12 +11,29 @@ export class StdioMcpClient {
   private buf = ''
   private seq = 0
   private readonly pending = new Map<number, { resolve: (v: unknown) => void; reject: (e: Error) => void }>()
+  private closedError: Error | null = null
+
+  private rejectAllPending(error: Error): void {
+    if (this.closedError === null) this.closedError = error
+    for (const entry of this.pending.values()) entry.reject(error)
+    this.pending.clear()
+  }
 
   constructor(child: ChildProcessWithoutNullStreams) {
     this.child = child
     child.stdout.setEncoding('utf8')
     child.stderr.setEncoding('utf8')
     child.stderr.on('data', (chunk: string) => this.stderrLines.push(chunk))
+    // BUG-1073：监听子进程 exit/error 与 stdin error，防 EPIPE 崩进程与 30s 挂死。
+    child.once('exit', (code, signal) => {
+      this.rejectAllPending(new Error(`MCP stdio child exited (code=${String(code)}, signal=${String(signal)})\nstderr:\n${this.stderrLines.join('')}`))
+    })
+    child.once('error', (err) => {
+      this.rejectAllPending(new Error(`MCP stdio child error: ${err.message}`))
+    })
+    child.stdin.on('error', (err) => {
+      this.rejectAllPending(new Error(`MCP stdio stdin error: ${err.message}`))
+    })
     child.stdout.on('data', (chunk: string) => {
       this.buf += chunk
       let nl = this.buf.indexOf('\n')
@@ -24,15 +41,23 @@ export class StdioMcpClient {
         const line = this.buf.slice(0, nl).trim()
         this.buf = this.buf.slice(nl + 1)
         if (line.length > 0) {
-          const msg = JSON.parse(line) as { id?: number; result?: unknown; error?: { code?: number; message?: string } }
-          if (msg.id !== undefined) {
-            const entry = this.pending.get(msg.id)
-            if (entry !== undefined) {
-              this.pending.delete(msg.id)
-              if (msg.error !== undefined) {
-                entry.reject(new Error(`MCP error ${String(msg.error.code)}: ${msg.error.message ?? 'unknown'}`))
-              } else {
-                entry.resolve(msg.result)
+          let parsed: unknown
+          try {
+            parsed = JSON.parse(line)
+          } catch {
+            parsed = null
+          }
+          if (parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)) {
+            const msg = parsed as { id?: unknown; result?: unknown; error?: { code?: number; message?: string } }
+            if (typeof msg.id === 'number') {
+              const entry = this.pending.get(msg.id)
+              if (entry !== undefined) {
+                this.pending.delete(msg.id)
+                if (msg.error !== undefined) {
+                  entry.reject(new Error(`MCP error ${String(msg.error.code)}: ${msg.error.message ?? 'unknown'}`))
+                } else {
+                  entry.resolve(msg.result)
+                }
               }
             }
           }
@@ -43,17 +68,25 @@ export class StdioMcpClient {
   }
 
   rpc(method: string, params?: Record<string, unknown>, timeoutMs = 30_000): Promise<unknown> {
+    if (this.closedError !== null) return Promise.reject(this.closedError)
     const id = ++this.seq
     return new Promise((res, rej) => {
       const timer = setTimeout(() => {
         this.pending.delete(id)
         rej(new Error(`MCP stdio ${method} timed out\nstderr:\n${this.stderrLines.join('')}`))
       }, timeoutMs)
+      timer.unref?.()
       this.pending.set(id, {
         resolve: (v) => { clearTimeout(timer); res(v) },
         reject: (e) => { clearTimeout(timer); rej(e) },
       })
-      this.child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id, method, ...(params === undefined ? {} : { params }) })}\n`)
+      try {
+        this.child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id, method, ...(params === undefined ? {} : { params }) })}\n`)
+      } catch (err) {
+        this.pending.delete(id)
+        clearTimeout(timer)
+        rej(err instanceof Error ? err : new Error(String(err)))
+      }
     })
   }
 

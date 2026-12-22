@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 修复落地
 severity: P1
 opened: 2026-12-22
 source: contract
@@ -7,7 +7,7 @@ source: contract
 
 # BUG-1078：0f724974 修漏（BUG-965）：hasRecommendedMarker 被 "not the default" / "不是推荐" / "unrecommended" 绕过
 
-> 严重级别：P1｜发现：2026-12-22｜状态：排查中
+> 严重级别：P1｜发现：2026-12-22｜状态：修复落地
 
 ## 抓法
 
@@ -23,7 +23,7 @@ Charter C7（RE-51 / RE-31）：围绕 BUG-965 构造带冠词/系词/前缀的�
 - 表面 / 边界：mcp（mcp/src/hitl-resolver.ts） / ② 行为
 - DSH 不变量：fail-loud — 被否定的选项绝不得当成推荐项自动选出
 - 触及面：mcp 公共行为（`0f724974` 不完整修复）
-- 授权：用户 2026-12-22 直派探索（只报不修；进入修复就绪前由用户拍板优先级）
+- 授权：用户 2026-12-22 直派修复（本轮 goal）
 - 批：2026-12-22 classics 第五轮探索（post-MCP-V2 全仓深度扫描，C1–C8）
 
 ## 复现
@@ -56,3 +56,26 @@ resolveHitlQuestion({
 ## 修复判据
 
 - `"not the default"`、`"not a recommended option"`、`"no longer recommended"`、`"unrecommended"`、`"不是推荐"` 全被排除，正确选中正向 `推荐` 项。
+
+## 修复落地（2026-12-22）
+
+```json fix-evidence
+{
+  "changes": [
+    "mcp/src/hitl-resolver.ts",
+    "mcp/tests/unit/hitl-resolver.spec.ts"
+  ],
+  "red": {
+    "command": "pnpm exec vitest run mcp/tests/unit/hitl-resolver.spec.ts -t BUG-1078",
+    "exit": 1,
+    "output": "AssertionError confirmed in Wave 3 RED run"
+  },
+  "green": {
+    "command": "pnpm exec vitest run mcp/tests/unit/hitl-resolver.spec.ts -t BUG-1078",
+    "exit": 0
+  },
+  "guard": {
+    "path": "mcp/tests/unit/hitl-resolver.spec.ts"
+  }
+}
+```
