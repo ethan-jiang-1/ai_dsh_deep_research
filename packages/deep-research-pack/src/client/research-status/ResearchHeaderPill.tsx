@@ -110,7 +110,6 @@ export function ResearchHeaderPill(props: ResearchHeaderPillProps): ReactNode {
   useEffect(() => {
     setDiskDelivered(null)
     setDiskDeliveredVersion(null)
-    if (delivery !== null) return undefined
     if (sessionId === undefined || slug === null || runSource === undefined) return undefined
     const controller = new AbortController()
     const isAborted = (): boolean => controller.signal.aborted
@@ -127,6 +126,7 @@ export function ResearchHeaderPill(props: ResearchHeaderPillProps): ReactNode {
         if (isAborted()) return
         if (qArt.state === 'ok') setQuestionText(qArt.text)
         else if (qArt.state === 'absent') setQuestionText(null)
+        if (delivery !== null) { clearDisk(); return }
         const hasReceipt = opened.value.entries.some(e => e.name === 'delivered.json' && e.type === 'file')
         if (!hasReceipt) { clearDisk(); return }
         const art = await readArtifact(opened.value, 'delivered.json', { signal: controller.signal, decoder: decodeDeliveredReceipt })

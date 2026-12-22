@@ -57,8 +57,33 @@ import {
   BUILTIN_PREFERENCES as BUILTIN_PREFERENCES_RAW,
 } from './lib/shared/config-tables.ts'
 import { maskMarkdownLines as maskMarkdownLinesInternal } from './lib/shared/markdown-mask.ts'
-import { parseStrictJson, duplicateJsonKeyOf } from './lib/shared/json-strict.ts'
-export { parseStrictJson, duplicateJsonKeyOf }
+import {
+  parseStrictJson as parseStrictJsonInternal,
+  duplicateJsonKeyOf as duplicateJsonKeyOfInternal,
+} from './lib/shared/json-strict.ts'
+
+/** 严格 JSON 解析结果（与 `json-strict.ts` 同形，保持 `domain.d.ts` 单文件自包含闭包）。 */
+export type DomainStrictJsonResult =
+  | { readonly ok: true; readonly value: unknown; readonly source: string }
+  | { readonly ok: false; readonly reason: 'duplicate_key' | 'syntax'; readonly detail: string }
+
+/**
+ * 扫描 JSON 文本中同一对象内是否存在重复键（含 Unicode 转义键）。
+ * @param text - 待扫描的 JSON 原文。
+ * @returns 首个重复键名（已解码），无重复或畸形输入返回 `null`。
+ */
+export function duplicateJsonKeyOf(text: string): string | null {
+  return duplicateJsonKeyOfInternal(text)
+}
+
+/**
+ * 剥除前导 UTF-8 BOM 并拒绝任意层级重复键的严格 JSON 解析入口。
+ * @param text - 待解析的 JSON 原文。
+ * @returns 成功返回 `{ ok: true, value, source }`，失败返回 `{ ok: false, reason, detail }`。
+ */
+export function parseStrictJson(text: string): DomainStrictJsonResult {
+  return parseStrictJsonInternal(text)
+}
 import {
   DEFAULTS_FILE as DEFAULTS_FILE_RAW,
   DEFAULTS_SCHEMA,

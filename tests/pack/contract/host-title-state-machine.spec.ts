@@ -297,7 +297,7 @@ test('BUG-790 BUG-800：fallback title 与合成 turn 事件满足 V4 合同且�
     { type: 'turn/end', seq: 2, time: 1002, data: {} },
   ], false)
   assert.deepEqual(repaired.find(e => e.type === 'turn/start')?.data, { turn: 1 })
-  assert.deepEqual(repaired.find(e => e.type === 'turn/end')?.data, { turn: 1, reason: { kind: 'completed' } })
+  assert.deepEqual(repaired.find(e => e.type === 'turn/end')?.data, { turn: 1, reason: { kind: 'unknown' } })
 
   // 直接 oracle：safe 前缀本身必须能过 V4 restore（旧测试只恢复重建后的 Session，未喂 safe 列表）。
   const directSafe = buildProjectionSafeEvents(header, [
@@ -325,7 +325,7 @@ test('BUG-790 BUG-800：fallback title 与合成 turn 事件满足 V4 合同且�
   const brokenUser = broken.filter(e => e.type === 'user/message')
   assert.equal((brokenUser.at(-1)?.data as { content?: unknown[] } | undefined)?.content?.length, 0, 'null content block 必须过滤')
   assert.equal(broken.some(e => e.type === 'step/start'), true, 'step 边界必须保留')
-  assert.deepEqual((broken.at(-1)?.data as { reason?: unknown } | undefined)?.reason, { kind: 'interrupted' }, '中断 reason 保义')
+  assert.deepEqual((broken.at(-1)?.data as { reason?: unknown } | undefined)?.reason, { type: 'interrupted', kind: 'interrupted' }, '中断 reason 保义')
 
   // 负控：无 user/message 时不应写非法 fallback 标题（调用方回退 sessionTitle.rename）。
   const empty = createDetachedSession('s-v4-empty', [], { ...header, id: SessionId('s-v4-empty') })

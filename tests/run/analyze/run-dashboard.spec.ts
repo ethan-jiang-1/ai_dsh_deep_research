@@ -418,7 +418,9 @@ test('BUG-1131 run-dashboard：转义 readiness/state XSS，拦截 javascript: U
     const logPath = join(dir, 'web.log')
     fs.writeFileSync(logPath, 'dsh web: http://127.0.0.1:1111/?t=old\ndsh web: http://127.0.0.1:2222/?t=fresh\n')
     assert.equal(readGuiBase(logPath), 'http://127.0.0.1:2222/?t=fresh', 'BUG-1131：readGuiBase 应取最后一条匹配 URL')
-    assert.equal(gapStats([{ id: 'F1', conclusion: 'x', gap: 'toString', evidence: [] }]).supported, 0)
+    for (const protoKey of ['toString', 'constructor', 'valueOf', 'hasOwnProperty', '__proto__']) {
+      assert.equal(gapStats([{ id: 'F1', conclusion: 'x', gap: protoKey, evidence: [] }]).supported, 0, `原型键 ${protoKey} 不得污染 gapStats`)
+    }
     const html = renderHtml({
       runDir: dir,
       slug: 'demo',

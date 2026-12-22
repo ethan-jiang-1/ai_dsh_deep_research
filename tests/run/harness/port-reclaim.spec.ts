@@ -280,21 +280,34 @@ test('BUG-1084 port-reclaim：isOwnListener/isOwnListenerFromLsof 拒杀跨仓/�
 })
 
 // 负例留证 2026-12-23：BUG-1085 — export-handoff FORBIDDEN_ENTRY_PATTERNS 必须拦截 research-workspace 直子目录 drt_* 与 sessions。
-test('BUG-1085 export-handoff：FORBIDDEN_ENTRY_PATTERNS 拦截 research-workspace/drt_* 与 sessions', async () => {
-  const { FORBIDDEN_ENTRY_PATTERNS } = await import('../../../tools/release/export-handoff.ts')
+test('BUG-1085 export-handoff：FORBIDDEN_ENTRY_PATTERNS 拦截 research-workspace/drt_* 与 sessions', () => {
+  // 通过源码提取构造正则而非 import export-handoff CLI（后者含 node:child_process，守 layering ③）。
+  const src = readFileSync(join(ROOT, 'tools/release/export-handoff.ts'), 'utf8')
+  const archiveDirMatch = /const ARCHIVE_DIR = '([^']+)'/.exec(src)
+  assert.ok(archiveDirMatch, '必须能定位 export-handoff.ts 的 ARCHIVE_DIR 常量')
+  const archivePrefix = `${archiveDirMatch[1]}/`
+  const rwRegexMatch = /new RegExp\(`[^`]*(research-workspace\/[^`]*)`\)/.exec(src)
+  assert.ok(rwRegexMatch, '必须能定位 export-handoff.ts 中 research-workspace 的 FORBIDDEN_ENTRY_PATTERNS 正则')
+  const escapedPrefix = archivePrefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const rwPattern = new RegExp(`^${escapedPrefix}${rwRegexMatch[1]}`)
   assert.equal(
-    FORBIDDEN_ENTRY_PATTERNS.some(r => r.test('ai_dsh_deep_research/research-workspace/drt_secret/final.md')),
+    rwPattern.test('ai_dsh_deep_research/research-workspace/drt_secret/final.md'),
     true,
     '直子目录 research-workspace/drt_secret/final.md 必须被禁入',
   )
   assert.equal(
-    FORBIDDEN_ENTRY_PATTERNS.some(r => r.test('ai_dsh_deep_research/research-workspace/sessions/s1.jsonl')),
+    rwPattern.test('ai_dsh_deep_research/research-workspace/sessions/s1.jsonl'),
     true,
     '直子目录 research-workspace/sessions/s1.jsonl 必须被禁入',
   )
   assert.equal(
-    FORBIDDEN_ENTRY_PATTERNS.some(r => r.test('ai_dsh_deep_research/research-workspace/nested/drt_secret/final.md')),
+    rwPattern.test('ai_dsh_deep_research/research-workspace/nested/drt_secret/final.md'),
     true,
     '嵌套子目录 research-workspace/nested/drt_secret/final.md 必须被禁入',
+  )
+  assert.equal(
+    rwPattern.test('ai_dsh_deep_research/research-workspace/method-library.md'),
+    false,
+    '非运行产物 research-workspace/method-library.md 不得误拦',
   )
 })

@@ -8,6 +8,7 @@
 /**
  * 轻量 JSON 成员键扫描器：按解码后的键名检查同一对象内是否出现重复键。
  * 畸形输入不 throw（返回 null），把语法错误交给 `JSON.parse` 统一报告。
+ * @param text - 待扫描的 JSON 原文。
  * @returns 首个重复键名（已解码）；无重复 / 无法扫描 → null。
  */
 export function duplicateJsonKeyOf(text: string): string | null {
@@ -65,7 +66,11 @@ export function duplicateJsonKeyOf(text: string): string | null {
   return null
 }
 
-/** 剥除前导 UTF-8 BOM 并拒绝重复键的严格 JSON 解析。 */
+/**
+ * 剥除前导 UTF-8 BOM 并拒绝重复键的严格 JSON 解析。
+ * @param text - 待解析的 JSON 原文。
+ * @returns 成功返回 `{ ok: true, value, source }`，失败返回 `{ ok: false, reason, detail }`。
+ */
 export function parseStrictJson(
   text: string,
 ): { readonly ok: true; readonly value: unknown; readonly source: string } | { readonly ok: false; readonly reason: 'duplicate_key' | 'syntax'; readonly detail: string } {

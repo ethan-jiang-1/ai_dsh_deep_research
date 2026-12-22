@@ -6,6 +6,62 @@
 
 | Bug | 标题 | 修复 commit | 日期 |
 |---|---|---|---|
+| [BUG-1134](BUG-1134-export-dist-partial-publish-and-lock-blackbox-gaps.md) | export-dist 打包/清单失败仍覆写 _dist 元数据且误删 .github；session-lock-scan 部分报错 fail-open；dev-blackbox 脱敏漏项 | e847164b（2026-12-23 classics 第六轮批） | 2026-12-23 |
+| [BUG-1133](BUG-1133-fetch-fallback-api-key-validation-and-budget.md) | fetch-fallback 缺 normalizeApiKey trim/CRLF 校验、单次调 3 次 resolve、未约束 totalBudgetMs > localTimeoutMs | e847164b（2026-12-23 classics 第六轮批） | 2026-12-23 |
+| [BUG-1132](BUG-1132-session-log-fallback-zstd-bomb-and-fake-completed.md) | session-log-fallback 解压 Zstd 无上限可 OOM、turn/end 丢错误并伪造 completed、首行 BOM 丢事件 | e847164b（2026-12-23 classics 第六轮批） | 2026-12-23 |
+| [BUG-1131](BUG-1131-run-dashboard-xss-proto-and-stale-token.md) | run-dashboard HTML 未转义 XSS、javascript: URL、Invalid Date 崩溃、原型 in 污染与过期 web.log token | e847164b（2026-12-23 classics 第六轮批） | 2026-12-23 |
+| [BUG-1130](BUG-1130-mcp-sdk-and-stdio-client-hang-oom-leak.md) | sdk-client 断管挂死 30 分钟、exit 早于 close、id:null 误判请求、无界缓冲与仅杀直系 PID；stdio-client notify 抛错 | e847164b（2026-12-23 classics 第六轮批） | 2026-12-23 |
+| [BUG-1129](BUG-1129-method-library-lock-finally-mask-and-reclaim-race.md) | method-library-io finally 无保护调 inspectLockFile 吞掉主异常/返回值，.reclaim 抢占仍有并发删新锁窗口 | e847164b（2026-12-23 classics 第六轮批） | 2026-12-23 |
+| [BUG-1128](BUG-1128-run-lock-takeover-race-and-unsafe-release.md) | run-lock 接管两步非原子竞态可双进临界区，releaseRunLock 在 owner.json 短暂不可读时误删他人锁 | e847164b（2026-12-23 classics 第六轮批） | 2026-12-23 |
+| [BUG-1127](BUG-1127-mcp-bootstrap-profile-traversal-and-symlink.md) | bootstrap.ensureSdkProfile 未校验 profileName 路径穿越，cpSync 保留 symlink 直进 dsh --patch；tar 无超时 | e847164b（2026-12-23 classics 第六轮批） | 2026-12-23 |
+| [BUG-1126](BUG-1126-mcp-http-server-body-timeout-close-hardening.md) | http-server 存在 NaN maxBodyBytes 失效上限、Slowloris 无超时、413 连接未关、header 原样透传与 close() 竞态 | e847164b（2026-12-23 classics 第六轮批） | 2026-12-23 |
+| [BUG-1125](BUG-1125-mcp-multiselect-and-smuggled-args.md) | assertSelectedLabelsAllowed 未校验 multiSelect: false，且 use_recommended/abort/JSON 工件静默丢弃多余参数 | e847164b（2026-12-23 classics 第六轮批） | 2026-12-23 |
+| [BUG-1124](BUG-1124-mcp-resources-bypass-report-not-ready.md) | MCP Resources 仍放行 5/7 未就绪工件且无警示横幅（BUG-1072 未闭环） | e847164b（2026-12-23 classics 第六轮批） | 2026-12-23 |
+| [BUG-1123](BUG-1123-mcp-hitl-mixed-card-and-negated-recommended.md) | hitl-resolver 混合卡仍自动应答敏感澄清子题，且 BUG-1078 残留漏掉 isn't recommended 等否定 | e847164b（2026-12-23 classics 第六轮批） | 2026-12-23 |
+| [BUG-1122](BUG-1122-mcp-hitl-resolver-negation-and-broad-regex.md) | hitl-resolver 否定词遗漏叠加 description 回退与宽泛正则，auto_all 会反向误选定稿/暂缓 | e847164b（2026-12-23 classics 第六轮批） | 2026-12-23 |
+| [BUG-1121](BUG-1121-mcp-sdk-runner-delivered-bypasses-idle-gates.md) | SdkResearchRunner 在 deliveredPath !== null 时跳过全部 4 道 idle 安全门，FAIL/报错仍标 delivered | e847164b（2026-12-23 classics 第六轮批） | 2026-12-23 |
+| [BUG-1120](BUG-1120-write-boundary-cquote-secrets-vendor-case.md) | pre-commit write-boundary 被 C 转义文件名绕过、漏常见私钥/凭据文件、vendor/dsh 大小写敏感与缺失静默 | 9aecd02e（2026-12-23 classics 第六轮批） | 2026-12-23 |
+| [BUG-1119](BUG-1119-run-accept-receipt-silent-zone-gaps.md) | run-accept/run-receipt 存在未锚定 CRITICAL 正则、--sessions 参数碰撞、裸 readFileSync、漏 BOM；silent-zone 空白/BOM 前导绕过 | 9aecd02e（2026-12-23 classics 第六轮批） | 2026-12-23 |
+| [BUG-1118](BUG-1118-secret-scan-symlink-and-path-hygiene-empty.md) | secret-scan 跟随 final/ symlink 或 ENOTDIR 崩溃；path-hygiene 空语料 exit 0 且漏小写 /users/ | 9aecd02e（2026-12-23 classics 第六轮批） | 2026-12-23 |
+| [BUG-1117](BUG-1117-schema-scan-case-cross-bundle-prose-bypass.md) | schema-scan-core 忽略小写指令文件名、漏扫 `](../drt_...)`、漏 `file:///Users/...`，且散文误过 readiness 检查 | 9aecd02e（2026-12-23 classics 第六轮批） | 2026-12-23 |
+| [BUG-1116](BUG-1116-provenance-orphan-downgrade-and-raw-json.md) | provenance 孤儿记录将 MAJOR 降级为 INFO、裸 JSON.parse 拒合法 BOM 且放行空/javascript URL | 9aecd02e（2026-12-23 classics 第六轮批） | 2026-12-23 |
+| [BUG-1115](BUG-1115-evidence-audit-undefined-callid-poison.md) | evidence-audit-core 中 undefined callId 碰撞污染 webChunks，击穿反自证边界 | 9aecd02e（2026-12-23 classics 第六轮批） | 2026-12-23 |
+| [BUG-1114](BUG-1114-verdict-audit-dup-json-backslash-reparse.md) | verdict-audit-core 裸 JSON.parse、claim.evidence 漏防反斜杠与 symlink、raw-reparse 放行重复 ID 与额外撤回字段 | 9aecd02e（2026-12-23 classics 第六轮批） | 2026-12-23 |
+| [BUG-1113](BUG-1113-delivery-gate-and-review-contract-waivers.md) | node-gate-delivery-gate 否定句误豁免 Gate A1；review-contract 存在旧表回退、未遮罩脚注与历史轮豁免 | 9aecd02e（2026-12-23 classics 第六轮批） | 2026-12-23 |
+| [BUG-1112](BUG-1112-node-gate-cross-ws-and-hitl2-question-bypass.md) | 第 5 轮跨工作区漏修 + approvalLabelOf 将「定稿吗？/是否定稿/待定稿/finalize?」误判为批准定稿 | 9aecd02e（2026-12-23 classics 第六轮批） | 2026-12-23 |
+| [BUG-1111](BUG-1111-method-library-tool-skips-composed-preset.md) | method-library-tool.requireAuthorizedSession 漏调 agentPresets.composedPreset(agent.ctx)，与守卫身份判定分裂 | 9aecd02e（2026-12-23 classics 第六轮批） | 2026-12-23 |
+| [BUG-1110](BUG-1110-guards-artifact-owner-misses-question-protocol.md) | artifactOwnerRestriction 未锁定 question.md/protocol.json/delivered.json，worker 可篡改绕过 Critic 与 HITL2 门 | 9aecd02e（2026-12-23 classics 第六轮批） | 2026-12-23 |
+| [BUG-1109](BUG-1109-guards-post-execute-streak-restore-race.md) | post-execute block 恢复 priorStreakOnSuccess 遇 guard/abort 仍清零、并发下双倍叠加，且漏检 str_replace_editor/multiedit（BUG-1009 未闭环） | 9aecd02e（2026-12-23 classics 第六轮批） | 2026-12-23 |
+| [BUG-1108](BUG-1108-mcp-cross-surface-projection-drift.md) | MCP artifacts/service 与 domain 跨面分裂：summary 取陈旧稿、final symlink 遮蔽旧版、混拼活/持久化态、evidence symlink 报 ok | b3387cfe（2026-12-23 classics 第六轮批） | 2026-12-23 |
+| [BUG-1107](BUG-1107-citation-hover-async-retry-race.md) | CitationHoverLayer 缺请求序列号，慢请求 #1 晚于重试 #2 返回时覆写最新预览 | b3387cfe（2026-12-23 classics 第六轮批） | 2026-12-23 |
+| [BUG-1106](BUG-1106-final-tab-html-blocked-and-cross-session-link.md) | ResearchFinalTab 在 displayed 为空时阻断合法 HTML 视图，且放行跨会话 dsh-resource:// 证据链接 | b3387cfe（2026-12-23 classics 第六轮批） | 2026-12-23 |
+| [BUG-1105](BUG-1105-claims-audit-view-remount-clobbers-filter.md) | ClaimsAuditView 侧栏重挂时重置 userOverrodeRef 并覆写父组件受控 claimsFilter | b3387cfe（2026-12-23 classics 第六轮批） | 2026-12-23 |
+| [BUG-1104](BUG-1104-graph-feed-cross-bundle-stale-plan-diff.md) | useGraphFeed 切换同含 plan/v1.md 的 bundle 时残留旧 snapshotPlan，渲染跨 bundle 伪 planDiff | b3387cfe（2026-12-23 classics 第六轮批） | 2026-12-23 |
+| [BUG-1103](BUG-1103-status-feed-dangling-root-final-and-gap-cards.md) | useStatusFeed 对根 final.md 误报 danglingReceipt、将 gap 卡计作 empty，嵌入图忽略 finalMissing | b3387cfe（2026-12-23 classics 第六轮批） | 2026-12-23 |
+| [BUG-1102](BUG-1102-header-pill-stale-delivered-leak.md) | ResearchHeaderPill 切换 bundle/损坏回执/删终稿后不清零 diskDelivered，持续亮绿「已交付」 | b3387cfe（2026-12-23 classics 第六轮批） | 2026-12-23 |
+| [BUG-1101](BUG-1101-runs-catalog-path-only-and-invalid-receipt.md) | scanRunsCatalog 对 path-only 已删终稿仍报 delivered，且将损坏 delivered.json 静默降级为 in_progress（BUG-1055 未闭环） | b3387cfe（2026-12-23 classics 第六轮批） | 2026-12-23 |
+| [BUG-1100](BUG-1100-claims-verdicts-sparse-round-and-dup-id.md) | readLatestVerdicts 无 list() 回退遇缺 r2 即 break 丢弃 r3，且同文件重复 claim_id 静默后值覆盖 | b3387cfe（2026-12-23 classics 第六轮批） | 2026-12-23 |
+| [BUG-1099](BUG-1099-claims-verdicts-stale-r1-on-corrupt-r2.md) | verdicts-r2.json 损坏/截断时 UI 仍显示 r1 绿灯 supported 标签与统计 | b3387cfe（2026-12-23 classics 第六轮批） | 2026-12-23 |
+| [BUG-1098](BUG-1098-evidence-matrix-hides-empty-cards.md) | foldEvidenceMatrix 存在损坏空卡（emptyCards > 0）仍报 state: ok，QualityRadar 静默隐藏 | b3387cfe（2026-12-23 classics 第六轮批） | 2026-12-23 |
+| [BUG-1097](BUG-1097-source-tier-breakdown-drops-unknown.md) | sourceTierBreakdownOf 将 unknown 剔出分母，90% 未分级时虚报 100% 一手源 | b3387cfe（2026-12-23 classics 第六轮批） | 2026-12-23 |
+| [BUG-1096](BUG-1096-doctor-patch-regex-and-defaults-cli-delimiters.md) | doctor expectedPackRowsOf 未锚定且吞双引号；defaults 命令仅认空格并允许重复/超大 revision | 98c8d645（2026-12-23 classics 第六轮批） | 2026-12-23 |
+| [BUG-1095](BUG-1095-bundle-path-fail-open-and-clean-room-shell.md) | bundle-path realpath 失败 fail-open、..foo 误判越界、clean-room wrapper 未转义 bash 变量 | 98c8d645（2026-12-23 classics 第六轮批） | 2026-12-23 |
+| [BUG-1094](BUG-1094-is-fallback-safe-public-host-noncanonical-ipv4.md) | 导出辅助函数 isFallbackSafePublicHost 对非规范 IPv4（0177.0.0.1/127.1/0x7f.0.0.1）返回 true | 98c8d645（2026-12-23 classics 第六轮批） | 2026-12-23 |
+| [BUG-1093](BUG-1093-hitl-fold-vs-projection-empty-call-id-split.md) | hitl-fold 将空 callId ask_user_question 判为永久 pending，与 research-projection 分裂（BUG-1056 残留） | 98c8d645（2026-12-23 classics 第六轮批） | 2026-12-23 |
+| [BUG-1092](BUG-1092-session-id-allows-encoded-slash.md) | sessionFileOf 与 parseEvidenceAddress 允许 sessionId 内含 %2f/%5c | 98c8d645（2026-12-23 classics 第六轮批） | 2026-12-23 |
+| [BUG-1091](BUG-1091-safe-workspace-file-path-dangling-parent-unc.md) | safeWorkspaceFilePath 在 ENOENT 时跳过悬垂父目录 symlink 且放行 Windows UNC / 盘符相对路径（BUG-1000 未闭环） | 98c8d645（2026-12-23 classics 第六轮批） | 2026-12-23 |
+| [BUG-1090](BUG-1090-method-library-incomplete-nfc-normalization.md) | method-library 多处漏做 Unicode NFC 归一化，macOS NFD 方法名删/设默认必报 ML_READBACK_MISMATCH（BUG-1033 未闭环） | 98c8d645（2026-12-23 classics 第六轮批） | 2026-12-23 |
+| [BUG-1089](BUG-1089-credentials-status-bom-flow-map-backslash.md) | doctor credentials-status 对 BOM 版 version:1 误报 FAIL、漏认 YAML flow map refs、尾反斜杠断引号 | 98c8d645（2026-12-23 classics 第六轮批） | 2026-12-23 |
+| [BUG-1088](BUG-1088-doctor-untrimmed-dsh-home-and-workspace.md) | doctor 未 trim DSH_HOME 与 DEEP_RESEARCH_WORKSPACE，与 startup/settings 解析分裂（BUG-1019 未闭环） | 98c8d645（2026-12-23 classics 第六轮批） | 2026-12-23 |
+| [BUG-1087](BUG-1087-raw-json-parse-duplicate-key-cluster.md) | pack 与 mcp 多处权威 JSON 解码器仍使用裸 JSON.parse（重复键走私与 revision 1e100） | 98c8d645（2026-12-23 classics 第六轮批） | 2026-12-23 |
+| [BUG-1086](BUG-1086-markdown-mask-list-quote-and-tab-fence.md) | markdown-mask 漏遮罩列表内嵌套引用 `- > ``` ` 与 `\t` 缩进续行围栏 | 98c8d645（2026-12-23 classics 第六轮批） | 2026-12-23 |
+| [BUG-1085](BUG-1085-export-handoff-forbidden-regex-bypass.md) | export-handoff 禁入正则漏放 research-workspace/drt_* 与 sessions 直子目录 | 5d4cde93（2026-12-23 classics 第六轮批） | 2026-12-23 |
+| [BUG-1084](BUG-1084-port-reclaim-cross-repo-sigkill.md) | port-reclaim 忽略 repoRoot/homeDir 跨仓误杀日用 DSH/Node 且缺少 pid > 1 守卫 | 5d4cde93（2026-12-23 classics 第六轮批） | 2026-12-23 |
+| [BUG-1083](BUG-1083-mcp-abort-vs-reply-race-orphan-worker.md) | MCP abortJob 与 reply_question 竞态导致孤儿 SDK worker 失控且任务永久写死 aborted | 5d4cde93（2026-12-23 classics 第六轮批） | 2026-12-23 |
+| [BUG-1082](BUG-1082-settings-write-lockless-fallback-aba.md) | writeSettings 锁超时/悬垂锁 symlink 时静默无锁覆写 + ABA 误删新锁（BUG-1020 未闭环） | 5d4cde93（2026-12-23 classics 第六轮批） | 2026-12-23 |
+| [BUG-1081](BUG-1081-guards-policy-raw-json-parse-bypass.md) | guards/policy.ts 三处裸 JSON.parse 绕过 parseStrictJson（claims.json/protocol.json 重复键走私） | 5d4cde93（2026-12-23 classics 第六轮批） | 2026-12-23 |
+| [BUG-1080](BUG-1080-guards-dangling-symlink-resolve-collapse.md) | resolvePhysicalAbsolute 对悬垂相对 symlink 调 path.resolve 词法折叠绕过 method-library/defaults 守卫 | 5d4cde93（2026-12-23 classics 第六轮批） | 2026-12-23 |
+| [BUG-1079](BUG-1079-evidence-matrix-proto-pollution-crash.md) | foldEvidenceMatrix 原型键污染 JS 内建函数并硬崩溃 | 5d4cde93（2026-12-23 classics 第六轮批） | 2026-12-23 |
 | [BUG-1078](BUG-1078-mcp-has-recommended-marker-negation-bypass.md) | 0f724974 修漏（BUG-965）：hasRecommendedMarker 被 "not the default" / "不是推荐" / "unrecommended" 绕过 | 4be352fe（2026-12-22 classics 第五轮批） | 2026-12-22 |
 | [BUG-1077](BUG-1077-mcp-load-persisted-jobs-trusts-jobid-workspace.md) | loadPersistedJobs 轻信 job.json 的 jobId 与 workspaceDir——可覆写兄弟任务或越界读宿主目录 | 4be352fe（2026-12-22 classics 第五轮批） | 2026-12-22 |
 | [BUG-1076](BUG-1076-mcp-sanitize-host-paths-leaks-file-unc-spaces.md) | 0f724974 修漏（BUG-985）：sanitizeHostPaths 原样泄漏 file:///、UNC 路径与含空格路径尾部 | 4be352fe（2026-12-22 classics 第五轮批） | 2026-12-22 |
@@ -66,46 +122,3 @@
 | [BUG-1021](BUG-1021-doctor-credentials-status-false-green-vs-vendor.md) | doctor/credentials-status 与 vendor credentials-local 严格校验 5 处假绿漂移 | d853401d（2026-12-22 classics 第五轮批） | 2026-12-22 |
 | [BUG-1020](BUG-1020-settings-write-symlink-toctou-lockless.md) | settings.ts writeRestrictedFile 缺 O_NOFOLLOW、quarantineCorrupt 存在 TOCTOU 删新配置、writeSettings 无锁 | c817efda（2026-12-22 classics 第五轮批） | 2026-12-22 |
 | [BUG-1019](BUG-1019-resolve-startup-workspace-drops-env-and-untrimmed.md) | resolveStartupWorkspace 未把调用方 env 传给 workspaceProblem 且未 trim 环境变量路径 | c817efda（2026-12-22 classics 第五轮批） | 2026-12-22 |
-| [BUG-1018](BUG-1018-fetch-fallback-unbounded-dns-and-config-bounds.md) | fetch-fallback DNS 解析无超时/取消边界，抛错与 5xx 分支错误码不一致，Config 缺预算/状态码校验 | d853401d（2026-12-22 classics 第五轮批） | 2026-12-22 |
-| [BUG-1017](BUG-1017-detect-blocked-shell-fp-and-unclosed-script-bypass.md) | detectBlockedShell 误杀含 captcha/ray id 的正常短页，且未闭合 <script> 绕过真实挑战页检测 | d853401d（2026-12-22 classics 第五轮批） | 2026-12-22 |
-| [BUG-1016](BUG-1016-visible-text-of-unclosed-script-redos.md) | visibleTextOf 对重复未闭合 <script>/<style> 标签呈 O(N²) ReDoS 阻塞主线程 | d853401d（2026-12-22 classics 第五轮批） | 2026-12-22 |
-| [BUG-1015](BUG-1015-resolve-fetch-endpoint-missing-scheme-check.md) | resolveFetchEndpoint 漏检 HTTP(S) scheme 与 query/fragment/前导空白（漂移 vendor deepseek-auth） | c817efda（2026-12-22 classics 第五轮批） | 2026-12-22 |
-| [BUG-1014](BUG-1014-guards-windows-drive-path-incomplete-bug879.md) | BUG-879 修复不全：guards 仍有 6 处用 POSIX isAbsolute() / startsWith("/") 破坏 Windows 盘符路径 | c817efda（2026-12-22 classics 第五轮批） | 2026-12-22 |
-| [BUG-1013](BUG-1013-guards-tool-closed-set-vendor-drift.md) | SANDBOX_ESCALATION_TOOLS 漏 run_code（PTC），WRITE_TOOLS 漏 str_replace_editor（且含不存在的 multiedit） | d853401d（2026-12-22 classics 第五轮批） | 2026-12-22 |
-| [BUG-1012](BUG-1012-present-guard-accepts-empty-and-stale-readiness.md) | validateSingleBundlePresent 放行空终稿、缺失 review.md 以及无 claims.json 时的过期 round:1 PASS | d853401d（2026-12-22 classics 第五轮批） | 2026-12-22 |
-| [BUG-1011](BUG-1011-post-execute-ignores-apply-patch-op-status.md) | collectPostExecuteNotices 忽略 apply_patch operations[].status——误检 skipped 文件且部分失败清零熔断 | d853401d（2026-12-22 classics 第五轮批） | 2026-12-22 |
-| [BUG-1010](BUG-1010-workflow-depth-ignores-options-subagent-depth.md) | workflow-depth 守卫漏读 agent.options.subagentDepth——击穿 BUG-878 递归限制 | d853401d（2026-12-22 classics 第五轮批） | 2026-12-22 |
-| [BUG-1009](BUG-1009-post-execute-block-resets-failure-streak.md) | tools/post-execute 返回 { kind: "block" } 时 ToolFailureStreakTracker 反被清零而非计失败 | d853401d（2026-12-22 classics 第五轮批） | 2026-12-22 |
-| [BUG-1008](BUG-1008-own-session-events-slices-first-end-seed.md) | ownSessionEventsOf 在首个 session/end-seed { inherited: true } 处截断——违背 vendor 末位标记契约 | d853401d（2026-12-22 classics 第五轮批） | 2026-12-22 |
-| [BUG-1007](BUG-1007-scout-analyst-allowed-to-spawn-critic.md) | scout 与 analyst 的 allowedAgentPresets 均含 critic——子代理可绕过 Lead 派发权伪造 review.md/readiness.json | d853401d（2026-12-22 classics 第五轮批） | 2026-12-22 |
-| [BUG-1006](BUG-1006-mcp-sdk-client-null-frame-crash.md) | SdkJsonRpcClient.handleLine 收到合法 JSON 行 null 直接抛未捕获 TypeError 击杀整个 MCP Server | dfbf98dc（2026-12-22 classics 第五轮批） | 2026-12-22 |
-| [BUG-1005](BUG-1005-secret-scan-symlink-and-bearer-case.md) | secret-scan 交付物/过程文件穿透 symlink 读取宿主文件，且 bearer-token 正则大小写敏感 | dfbf98dc（2026-12-22 classics 第五轮批） | 2026-12-22 |
-| [BUG-1004](BUG-1004-provenance-escape-records-host-read-downgrade.md) | provenanceOf 将越界/无效 local-file 写入 prov.records——读取宿主任意文件并将缺语料降级为 INFO | dfbf98dc（2026-12-22 classics 第五轮批） | 2026-12-22 |
-| [BUG-1003](BUG-1003-duplicate-json-key-fail-open-non-readiness.md) | readArtifact / domain / brief-schema 未复用 duplicateKeyOf——重复 JSON 键静默 last-wins 绕过 FAIL 判定 | dfbf98dc（2026-12-22 classics 第五轮批） | 2026-12-22 |
-| [BUG-1002](BUG-1002-delivered-receipt-traversal-slug-invalid-version.md) | decodeDeliveredReceipt 与 deliveryFromReceipt 接受 ../etc slug 与负数/小数 present.version | dfbf98dc（2026-12-22 classics 第五轮批） | 2026-12-22 |
-| [BUG-1001](BUG-1001-workspace-problem-case-insensitive-bypass.md) | workspaceProblem 用大小写敏感 relative()——macOS/Windows 下改大小写即可绕过 HOME/DSH_HOME/packRoot 保护 | dfbf98dc（2026-12-22 classics 第五轮批） | 2026-12-22 |
-| [BUG-1000](BUG-1000-safe-workspace-file-path-enoent-escape.md) | safeWorkspaceFilePath 在 ENOENT 时跳过 realpath containment——允许 ../ 穿越与 symlink 父目录越界创建文件 | dfbf98dc（2026-12-22 classics 第五轮批） | 2026-12-22 |
-| [BUG-999](BUG-999-bundle-relative-of-nested-and-drt-workspace.md) | bundleRelativeOf 双重失效——cd drt_demo/review 后击穿 BUG-942，且 drt_* 命名工作区误拦非 bundle 文件 | dfbf98dc（2026-12-22 classics 第五轮批） | 2026-12-22 |
-| [BUG-998](BUG-998-present-guard-symlink-final-dir-bypass.md) | validatePresentGuard 丢弃原始词法路径——drt_<slug>/final 为目录 symlink 时绕过 present-prereq 交付未审稿 | dfbf98dc（2026-12-22 classics 第五轮批） | 2026-12-22 |
-| [BUG-997](BUG-997-is-repo-scaffold-path-cd-drt-bypass.md) | isRepoScaffoldPath 用可变 cwd 而非 workspaceRoot——cd drt_<slug> 后写 notes/ 或 docs/ 直接绕过 Critic/Method-Editor 只读守卫 | dfbf98dc（2026-12-22 classics 第五轮批） | 2026-12-22 |
-| [BUG-996](BUG-996-mask-markdown-lines-bom-bypass.md) | maskMarkdownLines 未剥离 UTF-8 BOM——围栏/注释/标题行首锚点全失效，review-readiness fail-open | dfbf98dc（2026-12-22 classics 第五轮批） | 2026-12-22 |
-| [BUG-995](BUG-995-n19-stage-wakeup-assertion-too-loose.md) | N19 的「阶段跃迁即时唤醒」断言只是 dt<2000ms：删掉 liveStage 唤醒条件，原 24 个测试仍绿（任务 120ms 就结束） | （2026-12-22 classics 第四轮批） | 2026-12-22 |
-| [BUG-994](BUG-994-n15-absent-readiness-negative-control-vacuous.md) | N15「非 quick_factual 缺失/损坏 readiness 必须 fail-closed」的测试没有非 quick 的 absent 输入：放行所有 absent 后原 T0 24/24 仍绿 | （2026-12-22 classics 第四轮批） | 2026-12-22 |
-| [BUG-993](BUG-993-contributing-version-stale.md) | 0.4.22 发布后 CONTRIBUTING.md 仍写 “not part of the 0.4.21 release” | （2026-12-22 classics 第四轮批） | 2026-12-22 |
-| [BUG-992](BUG-992-select-preferred-final-diverges-canonical.md) | selectPreferredFinalFiles 的 >= 规则与 canonical finalTargetOf 相反：有 v2 审计时读到孤儿 readable-v3 而不是拒绝/取 v2 | （2026-12-22 classics 第四轮批） | 2026-12-22 |
-| [BUG-991](BUG-991-readiness-round-at-lax-validation.md) | readiness.json 的 round / at 校验过松：round:1e100、2^53 被接受，at:'banana'/'2026-99-99' 被接受并进 MCP readinessDetails | （2026-12-22 classics 第四轮批） | 2026-12-22 |
-| [BUG-990](BUG-990-domain-dts-assertion-conditional-vacuous.md) | core-decoupling 对 ./domain 的 d.ts 闭包断言包在 if (existsSync) 里：lib 是 gitignored，没有 d.ts 时也照样去绿 | （2026-12-22 classics 第四轮批） | 2026-12-22 |
-| [BUG-989](BUG-989-summary-meta-line-cjk-boundary.md) | 同款 CJK \b：extractExecutiveSummary 的「> 方法：…」中文元信息引用行永不跳过，摘要只剩元信息行 | （2026-12-22 classics 第四轮批） | 2026-12-22 |
-| [BUG-988](BUG-988-executive-summary-cjk-heading-regex.md) | extractExecutiveSummary 的中文结论标题永不命中：SUMMARY_SECTION_RE 末尾的 \b 对 CJK 不成立 → 摘要取到正文前言 | （2026-12-22 classics 第四轮批） | 2026-12-22 |
-| [BUG-987](BUG-987-mcp-contract-suite-dev-only-no-vendor-trigger.md) | T1–T3 的 mcp-contract 套件是 dev-only 且 mcp.yml 的 paths 无 vendor/dsh——DSH 升 pin 不会触发唯一真消费者契约；docs/testing 也没点名它 | （2026-12-22 classics 第四轮批） | 2026-12-22 |
-| [BUG-986](BUG-986-deals-firewall-oracle-copy-diverges.md) | T0 的 deals 写动词防火墙 oracle 是自抄的副本（漏 execute 与紧凑名/前缀规则）——research_execute 会通过 T0，却被真实下游防火墙拦 | （2026-12-22 classics 第四轮批） | 2026-12-22 |
-| [BUG-985](BUG-985-status-error-leaks-host-absolute-path.md) | bootstrap 失败的 error.message 经 research_status 泄漏宿主绝对路径（README/AGENTS 却承诺默认隐藏本机路径） | （2026-12-22 classics 第四轮批） | 2026-12-22 |
-| [BUG-984](BUG-984-abort-delivered-job-says-resumed.md) | 对已 delivered 的 job 调 research_answer(action='abort')：返回 successful + nextAction「Answer accepted and job ... resumed」 | （2026-12-22 classics 第四轮批） | 2026-12-22 |
-| [BUG-983](BUG-983-maxchars-exceeded-by-truncation-note.md) | schema 说 maxChars 是「单次返回字符上限」，实际 content 还在切片后追加 ~218 字的截断尾注：maxChars=256 → content 474 字 | （2026-12-22 classics 第四轮批） | 2026-12-22 |
-| [BUG-982](BUG-982-final-artifact-resourceuri-serves-readable.md) | research_report(artifact='final') 的 resourceUri/resource_link 是 /report，但 /report 模板服务的是 readable——链接读到的不是刚返回的审计终稿 | （2026-12-22 classics 第四轮批） | 2026-12-22 |
-| [BUG-981](BUG-981-inquire-idempotent-hint-false.md) | research_inquire 的 annotations.idempotentHint=true，但不带可选 idempotencyKey 时同参调用每次都开新 job | （2026-12-22 classics 第四轮批） | 2026-12-22 |
-| [BUG-980](BUG-980-doctor-existence-only-false-green.md) | doctor 的 required 门只做 existsSync：文本文件当 pack-source、目录当 dsh-bin、目录名 .credentials.yaml 都 PASS/exit 0 | （2026-12-22 classics 第四轮批） | 2026-12-22 |
-| [BUG-979](BUG-979-doctor-node-version-gate-out-of-range.md) | doctor 的 node-version 只看 major≥24：24.0.0 / 24.22.2 / 25.0.0 都 PASS，但 package engines 是 ^24.22.3 \|\| >=26.13.1 | （2026-12-22 classics 第四轮批） | 2026-12-22 |
-| [BUG-978](BUG-978-cli-boolean-equals-flags-ignored.md) | `--http=true` / `--probe-mock=true` / `--fake-runner=true` 被静默忽略（parseArgs 存成字符串，代码用 === true） | （2026-12-22 classics 第四轮批） | 2026-12-22 |
-| [BUG-977](BUG-977-close-timer-keeps-event-loop-alive.md) | SdkJsonRpcClient.close() 的 graceMs setTimeout 从不 clear：close 返回后事件循环还被吊 3s（3s→共 6.2s 才 exit） | （2026-12-22 classics 第四轮批） | 2026-12-22 |
-| [BUG-976](BUG-976-env-scrub-denylist-leaks-secrets.md) | buildScrubbedChildEnv 是 denylist 而非声明的白名单：DATABASE_URL / SSH_AUTH_SOCK / GOOGLE_APPLICATION_CREDENTIALS / KUBECONFIG 全透传给 SDK worker 子进程 | （2026-12-22 classics 第四轮批） | 2026-12-22 |

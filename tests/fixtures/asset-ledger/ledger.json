@@ -129,7 +129,7 @@
       "class": "check-gate",
       "cost": "fast-inproc",
       "uniqueClaim": "clean-room-policy.test.ts — 干净室三判据的纯函数矩阵（BUG-233 / 234 / 235）。",
-      "oracleType": "structured",
+      "oracleType": "canonical",
       "sunset": "随门禁/台账合同退役"
     },
     {
@@ -3939,7 +3939,7 @@
       "class": "unit-pure",
       "cost": "fast-inproc",
       "uniqueClaim": "session-log 回归 — 组发现契约（findGroup：组过滤盲区的逃生口）。",
-      "oracleType": "structured",
+      "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
     {
