@@ -59,5 +59,5 @@ Status: implemented
 
 ## Related
 
-- [BUG-791](../../../_backlog/_archived/fixed_bugs/BUG-791-guards-fail-to-expand-tilde-home-prefix.md)
-- [BUG-792](../../../_backlog/_archived/fixed_bugs/BUG-792-guards-collapse-dotdot-lexically-before-symlink.md)
+- BUG-791（`_backlog/_archived/fixed_bugs/BUG-791-guards-fail-to-expand-tilde-home-prefix.md`）
+- BUG-792（`_backlog/_archived/fixed_bugs/BUG-792-guards-collapse-dotdot-lexically-before-symlink.md`）

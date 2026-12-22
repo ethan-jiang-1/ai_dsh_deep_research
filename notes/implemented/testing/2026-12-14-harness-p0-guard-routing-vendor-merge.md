@@ -51,7 +51,7 @@ Status: implemented
 
 ## Related
 
-- [Issue 1 结算卡](../../../_backlog/_archived/settled_issues/2026-12-14-harness-p0-guard-routing-vendor-merge.md)
+- Issue 1 结算卡（`_backlog/_archived/settled_issues/2026-12-14-harness-p0-guard-routing-vendor-merge.md`）
 - [单代理 Harness 双系统借调研](../../../_backlog/_archived/research/single-agent-harness-borrowing/README.md)
 - [验证宪法](../../../docs/testing.md)
 - [研发流程尾部治理 Note](../process/2026-12-13-ci-gate-harness-sweep.md)

@@ -59,4 +59,4 @@ Status: implemented
 
 ## Related
 
-- [BUG-810](../../../_backlog/_archived/fixed_bugs/BUG-810-llm-socket-isolation-misses-request-lowercase-method-and-spaced-root.md)
+- BUG-810（`_backlog/_archived/fixed_bugs/BUG-810-llm-socket-isolation-misses-request-lowercase-method-and-spaced-root.md`）

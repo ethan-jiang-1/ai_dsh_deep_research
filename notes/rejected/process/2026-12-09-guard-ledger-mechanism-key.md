@@ -6,7 +6,7 @@ Status: rejected — 2026-12-09 Repo Owner 裁定：入账键的三种改法都�
 
 `guard-ledger`（619 条）与 `guard-red-record` 门禁共用一条入账键：**测试标题里声称的 `BUG-nnn`**。这条键与「类级守卫」这种被测试宪章推荐的形态天然冲突——抓一整族输入的不变量测试，标题写的是机制而不是单张事故号。后果有三：类级守卫不可见；只写在 `// 负例留证 … BUG-nnn` 块里的守卫不可见（尽管 `guard-red-record` 认可那种块）；某条守卫被删时不会红（账本里没有它，自然不会因它消失而报警）。
 
-实测规模（[11 月逃逸 × 守卫覆盖](../../../_backlog/_archived/research/gate-network-benchmark/2026-12-09-escape-vs-guard-coverage.md)）：11 月 434 张逃逸卡中 319 有账、115 无账；对 115 张抽查 3 族 12 张，**每一族都已有类级守卫**——readiness/HITL2 词表族由 [node-gate-witness.spec.ts](../../../tests/run/gates/node-gate-witness.spec.ts) 覆盖并带红配方；run-gate CLI 壳族由 ts-03 的严格 TS 墙覆盖；`BUG-057` 的守卫就在 [acceptance-check.spec.ts](../../../tests/run/gates/acceptance-check.spec.ts) 里且带「负例留证 2026-11-11：BUG-057」，唯独标题不带号。
+实测规模（11 月逃逸 × 守卫覆盖（`_backlog/_archived/research/gate-network-benchmark/2026-12-09-escape-vs-guard-coverage.md`））：11 月 434 张逃逸卡中 319 有账、115 无账；对 115 张抽查 3 族 12 张，**每一族都已有类级守卫**——readiness/HITL2 词表族由 [node-gate-witness.spec.ts](../../../tests/run/gates/node-gate-witness.spec.ts) 覆盖并带红配方；run-gate CLI 壳族由 ts-03 的严格 TS 墙覆盖；`BUG-057` 的守卫就在 [acceptance-check.spec.ts](../../../tests/run/gates/acceptance-check.spec.ts) 里且带「负例留证 2026-11-11：BUG-057」，唯独标题不带号。
 
 ## Proposal
 

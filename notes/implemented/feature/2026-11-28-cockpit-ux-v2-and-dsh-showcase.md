@@ -19,7 +19,7 @@ Status: implemented
    - **终稿精读台**：合并 [FinalToolbar.tsx](../../../packages/deep-research-pack/src/client/research-final/FinalToolbar.tsx) 为单条工具栏；监听 `useTabInfo().sidebar.fullscreen` 自动展开「左 Sticky TOC + 中舒适正文 + 右 [StudioInspectorPane.tsx](../../../packages/deep-research-pack/src/client/research-final/StudioInspectorPane.tsx)」；经 [CitationHoverLayer.tsx](../../../packages/deep-research-pack/src/client/research-final/CitationHoverLayer.tsx) 与 [evidence-preview.ts](../../../packages/deep-research-pack/src/lib/run/evidence-preview.ts) 提供 150ms 悬停溯源预览（严守 `ArtifactState` 五态）；[ClaimsAuditView.tsx](../../../packages/deep-research-pack/src/client/research-final/ClaimsAuditView.tsx) 顶部升级为可点击风险筛选 `Pill`；[DagMap.tsx](../../../packages/deep-research-pack/src/client/research-graph/DagMap.tsx) 展示子问题摘要与角色并在全屏舒展宽画布。
    - **Composer `/` 与 `@` 指令流及快捷键**：新增 [research-commands.ts](../../../packages/deep-research-pack/src/client/start-and-chrome/research-commands.ts)（`decorate('research-defaults')` + `/lens` / `/method` / `/hub`）、[research-triggers.tsx](../../../packages/deep-research-pack/src/client/start-and-chrome/research-triggers.tsx)（`@` 证据卡与计划节点补全 + `ReferenceChip`）与 [research-shortcuts.ts](../../../packages/deep-research-pack/src/client/start-and-chrome/research-shortcuts.ts)（`Primary+Shift+{U,G,D}`）。
    - **富语义工具卡**：[ResearchToolCard.tsx](../../../packages/deep-research-pack/src/client/research-status/ResearchToolCard.tsx) 解析结果正文，对 `web_search` / `web_fetch` 渲染 DSH 原生 `<WebBlock>`，对 `spawn_teammate` / `subagent` 呈现角色波次与队友跳转按钮。
-4. **R3 · 3 分钟零 Key 示范工程与上游反馈沉淀**：新增脱敏自包含示范夹具 `tests/fixtures/showcase-home/` 与一键入口 [demo-showcase.mjs](../../../tools/channel/demo-showcase.ts)（`pnpm demo`）；编写 [docs/guides/dsh-showcase.md](../../../docs/guides/dsh-showcase.md) 全景对照表与 profile 层零改代码可组合性示范；沉淀 [2026-11-28-dsh-upstream-feedback.md](../../../_backlog/_archived/research/cockpit-ux-v2/2026-11-28-dsh-upstream-feedback.md) 上游反馈账本。
+4. **R3 · 3 分钟零 Key 示范工程与上游反馈沉淀**：新增脱敏自包含示范夹具 `tests/fixtures/showcase-home/` 与一键入口 [demo-showcase.mjs](../../../tools/channel/demo-showcase.ts)（`pnpm demo`）；编写 [docs/guides/dsh-showcase.md](../../../docs/guides/dsh-showcase.md) 全景对照表与 profile 层零改代码可组合性示范；沉淀 `_backlog/_archived/research/cockpit-ux-v2/2026-11-28-dsh-upstream-feedback.md` 上游反馈账本。
 5. **R4 · 对照 North Star 原型精修收口与 D38 演进**：
    - **D38 首屏演进**：[start-card.ts](../../../packages/deep-research-pack/src/lib/workspace/start-card.ts) 将 `shouldShowStartCard` 改为仅按 `!hasUserMessage` 判定（回访空白会话保持展示意图起题卡），去除外层双重边框与重复大标题，冷启动提供磁盘档案数与工作台直达条，水合后呈现可点击「继续最近研究」快捷续接条。
    - **全页像素级收口**：状态页移除 `✅` 改原生 `StateDot`、缩短 HITL 活标题为「状态 · 待拍板」/「Status · Input」并预留右侧 `30px` 避让 dockkit 活跃页签关闭钮、为质量雷达新增可点提示；终稿页签复用 DSH 文档化 `md-table-wide` 钩子让全屏 4 列宽表完整自适应无裁切，窄侧栏 `@container (max-width: 680px)` 保持工具栏单行，全屏悬停卡主操作改为「在右侧固定打开」直钉对照栏；图谱选中节点支持一键「插入 `@` 引用」预填草稿，升级示范 `plan.md` 消除告警条与 `plan 版本未声明`；Hub `RunsView` 升格琥珀「立项待拍板」徽章并等高截断标题，透镜页顶部置放 `layout="compact"` 双列「项目默认」并清除 `P1–P8` 内部编号；补录上游反馈 **U8–U10** 并在 [packages/deep-research-pack/AGENTS.md](../../../packages/deep-research-pack/AGENTS.md) 显式固化 `vendor/dsh/` 只读铁律；刷新 [docs/assets/readme-first-screen.png](../../../docs/assets/readme-first-screen.png)。
@@ -64,14 +64,14 @@ Status: implemented
 
 ## 环境状态与后续触发
 
-- 10 项 DSH 平台边界与上游提案（U1–U10）已沉淀于归档账本 [2026-11-28-dsh-upstream-feedback.md](../../../_backlog/_archived/research/cockpit-ux-v2/2026-11-28-dsh-upstream-feedback.md)，并在 [_backlog/triggers.md](../../../_backlog/triggers.md) 登记「下次 `bumping-vendor-pin` 升级基线时逐条复核 U1–U10，优先切换上游原生 Seam 并拆除本仓降级层」。
+- 10 项 DSH 平台边界与上游提案（U1–U10）已沉淀于归档账本 `_backlog/_archived/research/cockpit-ux-v2/2026-11-28-dsh-upstream-feedback.md`，并在 [_backlog/triggers.md](../../../_backlog/triggers.md) 登记「下次 `bumping-vendor-pin` 升级基线时逐条复核 U1–U10，优先切换上游原生 Seam 并拆除本仓降级层」。
 - 同步从 `_backlog/triggers.md` 清理已由 R0 彻底退役的 `COMPACT=false` 回滚分支触发行。
 
 ## Related
 
 >
 > 前序基线：[2026-11-26-cockpit-ux-ui-native-upgrade](./2026-11-26-cockpit-ux-ui-native-upgrade.md)（第一轮 M1–M7 工程底座；本篇在零改 `vendor/dsh/` 前提下收口反范式补丁并补齐五大标志性体验瞬间与示范体系）
-> 需求来源：`_backlog/_archived/settled_issues/2026-11-28-cockpit-ux-v2-and-dsh-showcase.md`（调研：[cockpit-ux-v2](../../../_backlog/_archived/research/cockpit-ux-v2/README.md) · 上游反馈账本：[dsh-upstream-feedback](../../../_backlog/_archived/research/cockpit-ux-v2/2026-11-28-dsh-upstream-feedback.md) · 原型：[prototype-north-star.html](../../../_backlog/_archived/research/cockpit-ux-v2/prototype-north-star.html)）
+> 需求来源：`_backlog/_archived/settled_issues/2026-11-28-cockpit-ux-v2-and-dsh-showcase.md`（调研：cockpit-ux-v2（`_backlog/_archived/research/cockpit-ux-v2/README.md`） · 上游反馈账本：dsh-upstream-feedback（`_backlog/_archived/research/cockpit-ux-v2/2026-11-28-dsh-upstream-feedback.md`） · 原型：`_backlog/_archived/research/cockpit-ux-v2/prototype-north-star.html`）
 > 现行合同：[docs/contracts/client-ui.md](../../../docs/contracts/client-ui.md) · [docs/guides/dsh-showcase.md](../../../docs/guides/dsh-showcase.md)
 
 ## Consequences

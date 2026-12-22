@@ -73,7 +73,7 @@ with-key 工作流是静态契约，真实 GitHub 绿灯需外部运行。
 > 制度决定 = [三环四账五关 Note](./2026-11-13-test-strategy-operating-model.md)；
 > 命名决定 = [命名 Note](./2026-11-13-test-naming-lanes.md)；
 > 操作手册 = [guides/67](../../../docs/testing.md)；
-> 失败类账本 = [普查](../../../_backlog/_archived/research/dsh-test-strategy/2026-11-13-failure-class-census.md)
+> 失败类账本 = 普查（`_backlog/_archived/research/dsh-test-strategy/2026-11-13-failure-class-census.md`）
 
 ## Consequences
 

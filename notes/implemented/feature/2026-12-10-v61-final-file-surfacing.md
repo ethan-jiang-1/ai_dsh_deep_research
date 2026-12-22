@@ -4,7 +4,7 @@ Status: implemented
 
 ## Problem
 
-用户实机（赛默飞 run）直派发现：lead 交付后往 `final/` 补写手写可视化 HTML（`report-v1.html`），终稿页签看不到——用户问「终稿里面为什么没有 HTML 版本？」。研究（[final-file-surfacing](../../../_backlog/_archived/research/final-file-surfacing/README.md)）证实三层缺陷叠加：①终稿视图模型没有 html 位（只认 `vN.md`/`readable`/`brief*.json`）；②在读用户对文件增补只得到一条不可懂的「重试」（token 被吞、不自动重载）；③提示不说变化内容。另发现读深策略第二张表 `readPolicyOf` 的 EOF 闭集也没登记 html——586 行的 html 被单页 40 行行窗截断成 `unreadable`。
+用户实机（赛默飞 run）直派发现：lead 交付后往 `final/` 补写手写可视化 HTML（`report-v1.html`），终稿页签看不到——用户问「终稿里面为什么没有 HTML 版本？」。研究（final-file-surfacing（`_backlog/_archived/research/final-file-surfacing/README.md`））证实三层缺陷叠加：①终稿视图模型没有 html 位（只认 `vN.md`/`readable`/`brief*.json`）；②在读用户对文件增补只得到一条不可懂的「重试」（token 被吞、不自动重载）；③提示不说变化内容。另发现读深策略第二张表 `readPolicyOf` 的 EOF 闭集也没登记 html——586 行的 html 被单页 40 行行窗截断成 `unreadable`。
 
 ## Decision
 

@@ -12,7 +12,7 @@ Status: implemented
 
 ## Decision
 
-在严格遵守 `vendor/dsh/` 只读铁律与「借用 DSH 原生能力、零自造协议/存储」前提下，以以下五条架构与产品规则完成研究侧栏与首屏重塑（完整设计推敲与可交互原型留存 [归档卡](../../../_backlog/_archived/settled_issues/2026-12-04-manager-research-sidebar-ux.md) 与 [调研目录](../../../_backlog/_archived/research/sidebar-research-ux/README.md)）：
+在严格遵守 `vendor/dsh/` 只读铁律与「借用 DSH 原生能力、零自造协议/存储」前提下，以以下五条架构与产品规则完成研究侧栏与首屏重塑（完整设计推敲与可交互原型留存 归档卡（`_backlog/_archived/settled_issues/2026-12-04-manager-research-sidebar-ux.md`） 与 调研目录（`_backlog/_archived/research/sidebar-research-ux/README.md`））：
 
 1. **Loader 第一类语义替换 `ui-sidebar`，同时保持 `ui-workspace` 启用并严守 `SlotCore` 单声明铁律**：
    - `packages/deep-research-pack/cordis.patch.yml` 以 `disabled: true` 关闭通用 `ui-sidebar`（纳入 `tests/vendor/bundle-composition.vendor.spec.ts` 的 `SURFACE_HIDDEN` 契约与 [client-ui.md §2.0](../../../docs/contracts/client-ui.md#cockpit-surface) 白名单），由 [ResearchSidebarShell.tsx](../../../packages/deep-research-pack/src/client/sidebar/ResearchSidebarShell.tsx) 接管 `sidebar` 与 `shell.leading` 两槽、原样声明全部 8 个标准 `sidebar.*` 子槽，并将主入口改为「新研究 / New Research」；
@@ -53,7 +53,7 @@ Status: implemented
 ## Related
 
 - 现行合同正本：[client-ui.md](../../../docs/contracts/client-ui.md)
-- 归档实施卡与调研：[2026-12-04-manager-research-sidebar-ux](../../../_backlog/_archived/settled_issues/2026-12-04-manager-research-sidebar-ux.md) · [sidebar-research-ux 调研](../../../_backlog/_archived/research/sidebar-research-ux/README.md)
+- 归档实施卡与调研：`_backlog/_archived/settled_issues/2026-12-04-manager-research-sidebar-ux.md` · sidebar-research-ux 调研（`_backlog/_archived/research/sidebar-research-ux/README.md`）
 - 延后触发登记：[triggers.md](../../../_backlog/triggers.md)
 - 关联决策与后续 Parity 硬化：[hero-headline-harness-branding](./2026-12-03-hero-headline-harness-branding.md) · [BUG-515..531 侧栏接缝批](../bug-fix/2026-12-04-sidebar-cockpit-bug-batch.md) · [BUG-640..656 快捷键与离场守卫批](../bug-fix/2026-12-05-cockpit-shortcuts-fs-refs-17-bug-batch.md)
 - 核心实现与守卫：[ResearchSidebarShell.tsx](../../../packages/deep-research-pack/src/client/sidebar/ResearchSidebarShell.tsx) · [ResearchSidebarBrowser.tsx](../../../packages/deep-research-pack/src/client/sidebar/ResearchSidebarBrowser.tsx) · [sidebar-partition.ts](../../../packages/deep-research-pack/src/lib/workspace/sidebar-partition.ts) · [research-sidebar.spec.mjs](../../../tests/cockpit/client/research-sidebar.spec.ts) · [sidebar-partition.spec.mjs](../../../tests/cockpit/lib/workspace/sidebar-partition.spec.ts)

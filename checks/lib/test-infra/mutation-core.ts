@@ -245,8 +245,8 @@ export const CURATED_MUTANTS: readonly CuratedMutant[] = [
     id: 'M-JW1',
     file: 'packages/deep-research-pack/src/lib/events/journal-wire.ts',
     tests: ['tests/run/shared/journal-wire.spec.ts', 'tests/pack/guards/guards-effect.spec.ts'],
-    find: "export const WRITE_TOOLS: ReadonlySet<string> = new Set(['write', 'edit', 'apply_patch', 'multiedit'])",
-    replace: "export const WRITE_TOOLS: ReadonlySet<string> = new Set(['write', 'edit', 'multiedit'])",
+    find: "export const WRITE_TOOLS: ReadonlySet<string> = new Set(['write', 'edit', 'apply_patch', 'multiedit', 'str_replace_editor'])",
+    replace: "export const WRITE_TOOLS: ReadonlySet<string> = new Set(['write', 'edit', 'multiedit', 'str_replace_editor'])",
     note: 'Drop apply_patch from WRITE_TOOLS.',
   },
   // final-target.ts：终稿版本词法

@@ -55,4 +55,4 @@ SSRF 元数据泄露与内网拓扑/凭证外发。安全边界不能靠对上�
 
 ## Related
 
-- [BUG-794](../../../_backlog/_archived/fixed_bugs/BUG-794-fetch-fallback-exfiltrates-non-public-urls-to-api.md)
+- BUG-794（`_backlog/_archived/fixed_bugs/BUG-794-fetch-fallback-exfiltrates-non-public-urls-to-api.md`）

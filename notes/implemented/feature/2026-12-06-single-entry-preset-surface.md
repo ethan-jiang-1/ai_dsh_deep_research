@@ -8,7 +8,7 @@ Status: implemented
 
 ## Decision
 
-在严格遵守 `vendor/dsh/` 绝对只读与零新增运行时依赖前提下，采用**零选择器架构**（决策调研与方案细则归档于 [归档卡](../../../_backlog/_archived/settled_issues/2026-12-06-single-entry-preset-surface.md) 与 [调研目录](../../../_backlog/_archived/research/preset-surface-and-visibility/README.md)）：
+在严格遵守 `vendor/dsh/` 绝对只读与零新增运行时依赖前提下，采用**零选择器架构**（决策调研与方案细则归档于 归档卡（`_backlog/_archived/settled_issues/2026-12-06-single-entry-preset-surface.md`） 与 调研目录（`_backlog/_archived/research/preset-surface-and-visibility/README.md`））：
 
 1. **Host 全量注册不动 + Bundle Loader 第一类语义禁用 `ui-agent-preset`**：
    - [cordis.patch.yml](../../../packages/deep-research-pack/cordis.patch.yml) 通过 `- id: ui-agent-preset` + `disabled: true` 关闭官方预设界面插件（同步登记于 [bundle-composition.vendor.spec.mjs](../../../tests/vendor/bundle-composition.vendor.spec.ts) 的 `SURFACE_HIDDEN` 与 [client-ui.md §2.0](../../../docs/contracts/client-ui.md#cockpit-surface)）；
@@ -38,5 +38,5 @@ Status: implemented
 ## Related
 
 - 现行合同正本：[client-ui.md](../../../docs/contracts/client-ui.md) · [roles.md](../../../docs/contracts/roles.md)
-- 归档卡与调研：[2026-12-06-single-entry-preset-surface](../../../_backlog/_archived/settled_issues/2026-12-06-single-entry-preset-surface.md) · [preset-surface-and-visibility 调研](../../../_backlog/_archived/research/preset-surface-and-visibility/README.md)
+- 归档卡与调研：`_backlog/_archived/settled_issues/2026-12-06-single-entry-preset-surface.md` · preset-surface-and-visibility 调研（`_backlog/_archived/research/preset-surface-and-visibility/README.md`）
 - 核心实现与守卫：[cordis.patch.yml](../../../packages/deep-research-pack/cordis.patch.yml) · [preset-surface.ts](../../../packages/deep-research-pack/src/client/start-and-chrome/preset-surface.ts) · [NonLeadHeaderBadge.tsx](../../../packages/deep-research-pack/src/client/start-and-chrome/NonLeadHeaderBadge.tsx) · [preset-fallback.ts](../../../packages/deep-research-pack/src/client/locales/preset-fallback.ts) · [preset-surface.spec.mjs](../../../tests/cockpit/client/preset-surface.spec.ts)

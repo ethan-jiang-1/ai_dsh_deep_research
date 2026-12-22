@@ -4,7 +4,7 @@ Status: implemented
 
 ## Problem
 
-两处缺口都在 2026-12-11 的姊妹仓借鉴调研中逐源核实，来源卡见 [_backlog/_archived/settled_issues/2026-12-11-dev-experimental-isolation-and-channel-reuse.md](../../../_backlog/_archived/settled_issues/2026-12-11-dev-experimental-isolation-and-channel-reuse.md)：
+两处缺口都在 2026-12-11 的姊妹仓借鉴调研中逐源核实，来源卡见 `_backlog/_archived/settled_issues/2026-12-11-dev-experimental-isolation-and-channel-reuse.md`：
 
 1. **开发通道双向静默串台**：`tools/channel/run-driver.ts` 的复用分支只核对 `web.log` 横幅、端口监听与 pack 镜像漂移，不核对活实例的启动模式。先 `up --inspector` 再普通 `up` 会静默复用开着 `captureFetch: true` 的实例——请求头（含 `Authorization` 与 `DEEPSEEK_API_KEY`）以明文留在本机调试日志里；反过来普通通道活着时再 `up --inspector` 会静默复用无观测栈实例，并以 `inspector=1` 写进 `probe-cache.json`。两种方向都没有任何一行输出提示。
 2. **发行包没有实验包资格层**：`vendor/dsh/packages/experimental/` 是上游实验包的唯一事实源（当前 63 个，其中 21 个不带 `dsh-experimental-` 前缀）。`row-deps` 与 `pack-deps` 只验依赖闭包——把任意实验包写进 `package.json` 依赖或 `dsh.client.inject`、`cordis.patch.yml`、`presets/*.patch.yml`、`workers/*.patch.yml` 或 `src/**`，L0 全绿放行。

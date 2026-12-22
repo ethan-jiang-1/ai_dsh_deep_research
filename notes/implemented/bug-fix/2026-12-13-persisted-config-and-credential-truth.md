@@ -55,5 +55,5 @@ Status: implemented
 
 ## Related
 
-- [BUG-802](../../../_backlog/_archived/fixed_bugs/BUG-802-startup-settings-clobbers-saved-on-env-override-and-misses-tilde.md)
-- [BUG-809](../../../_backlog/_archived/fixed_bugs/BUG-809-defaults-command-skips-dangling-symlink-and-doctor-credentials-false-green.md)
+- BUG-802（`_backlog/_archived/fixed_bugs/BUG-802-startup-settings-clobbers-saved-on-env-override-and-misses-tilde.md`）
+- BUG-809（`_backlog/_archived/fixed_bugs/BUG-809-defaults-command-skips-dangling-symlink-and-doctor-credentials-false-green.md`）

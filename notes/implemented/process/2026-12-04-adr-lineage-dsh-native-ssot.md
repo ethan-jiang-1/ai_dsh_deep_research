@@ -73,4 +73,4 @@ Status: implemented
 - 后续演进与部分取代：[彻底退役决策台账、回归 DSH 原生二层 SSOT Note](./2026-12-04-retire-decisions-ledger.md)（旧 D56 台账纯路由化 Note 已归档冻结）
 - 承载契约：[docs/AGENTS.md](../../../docs/AGENTS.md) · [notes/AGENTS.md](../../AGENTS.md) · [notes/README.md](../../README.md) · [_backlog/triggers.md](../../../_backlog/triggers.md) · [_backlog/methods/issue-to-note.md](../../../_backlog/methods/issue-to-note.md)
 - 门禁与测试：[checks/lib/repo/note-owner.ts](../../../checks/lib/repo/note-owner.ts) · [tests/checks/repo/note-owner.test.ts](../../../tests/checks/repo/note-owner.test.ts) · [tests/checks/repo/docs-consistency.test.ts](../../../tests/checks/repo/docs-consistency.test.ts)
-- 已结问题卡与调研：[2026-12-04-adr-lineage-dsh-native-ssot.md](../../../_backlog/_archived/settled_issues/2026-12-04-adr-lineage-dsh-native-ssot.md) · [adr-lineage-and-disclosure](../../../_backlog/_archived/research/adr-lineage-and-disclosure/README.md)
+- 已结问题卡与调研：`_backlog/_archived/settled_issues/2026-12-04-adr-lineage-dsh-native-ssot.md` · adr-lineage-and-disclosure（`_backlog/_archived/research/adr-lineage-and-disclosure/README.md`）

@@ -53,5 +53,5 @@ Status: implemented
 
 ## Related
 
-- [BUG-796](../../../_backlog/_archived/fixed_bugs/BUG-796-final-tab-dedupe-collides-on-parent-drt-substring.md)
-- [BUG-799](../../../_backlog/_archived/fixed_bugs/BUG-799-research-final-misses-brief-json-and-receipt-allows-cross-bundle-path.md)
+- BUG-796（`_backlog/_archived/fixed_bugs/BUG-796-final-tab-dedupe-collides-on-parent-drt-substring.md`）
+- BUG-799（`_backlog/_archived/fixed_bugs/BUG-799-research-final-misses-brief-json-and-receipt-allows-cross-bundle-path.md`）

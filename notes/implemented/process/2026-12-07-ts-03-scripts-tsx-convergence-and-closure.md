@@ -60,5 +60,5 @@ Status: implemented
 
 - 前置卡 Note：[ts-01 产品面对齐](../process/2026-12-07-ts-01-product-alignment-and-stop-bleeding.md) · [ts-02 测试树收敛](../testing/2026-12-07-ts-02-tests-vitest-convergence.md)
 - 现行语言宪法：[docs/contracts/code-discipline.md](../../../docs/contracts/code-discipline.md) · [docs/reference/discipline-matrix.md](../../../docs/reference/discipline-matrix.md) · [docs/testing.md](../../../docs/testing.md)
-- 最终回落正本：[ts-03 归档卡](../../../_backlog/_archived/settled_issues/2026-12-07-ts-03-scripts-tsx-convergence-and-closure.md)
-- 调研题（已结归档）：[typescript-alignment-with-vendor-dsh](../../../_backlog/_archived/research/typescript-alignment-with-vendor-dsh/README.md)
+- 最终回落正本：ts-03 归档卡（`_backlog/_archived/settled_issues/2026-12-07-ts-03-scripts-tsx-convergence-and-closure.md`）
+- 调研题（已结归档）：typescript-alignment-with-vendor-dsh（`_backlog/_archived/research/typescript-alignment-with-vendor-dsh/README.md`）

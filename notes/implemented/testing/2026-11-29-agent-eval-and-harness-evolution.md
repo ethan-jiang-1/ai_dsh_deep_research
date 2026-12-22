@@ -61,7 +61,7 @@ Status: implemented
 
 ## Related
 
-> 2026-11-29 ｜ 决定载体：[testing §2.5](../../../docs/testing.md#agent-eval-and-metabolism-charter) · [policy](../../../docs/policy.md) · [packages/deep-research-pack/AGENTS](../../../packages/deep-research-pack/AGENTS.md) · [CONTRIBUTING](../../../CONTRIBUTING.md) · 已结问题卡（`_backlog/_archived/settled_issues/2026-11-29-agent-eval-and-harness-evolution.md`） · [调研题归档](../../../_backlog/_archived/research/eval-and-harness-evolution/README.md)
+> 2026-11-29 ｜ 决定载体：[testing §2.5](../../../docs/testing.md#agent-eval-and-metabolism-charter) · [policy](../../../docs/policy.md) · [packages/deep-research-pack/AGENTS](../../../packages/deep-research-pack/AGENTS.md) · [CONTRIBUTING](../../../CONTRIBUTING.md) · 已结问题卡（`_backlog/_archived/settled_issues/2026-11-29-agent-eval-and-harness-evolution.md`） · 调研题归档（`_backlog/_archived/research/eval-and-harness-evolution/README.md`）
 > 关联既有制度：[三环四账五关（D54）](./2026-11-13-test-strategy-operating-model.md) · [oracle 独立化（D55）](./2026-11-14-verification-oracle-hardening.md) · [E2E 只作发现雷达（D60）](./2026-11-29-e2e-as-radar-dsh-native-assets.md)（在其之上立住研发控制面代谢、产品运行态硬边界与 Agent 本体评测闭环，不取代既有制度）
 
 ## Consequences

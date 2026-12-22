@@ -45,5 +45,5 @@ Commits `5f3363a9`..`53c25bf9`（`feat/upgrade-dsh-0.2.2`）实跑验证（均�
 ## Related
 
 - 现行语言与门禁宪法：[docs/contracts/code-discipline.md](../../../docs/contracts/code-discipline.md) · [docs/testing.md](../../../docs/testing.md) · [docs/reference/discipline-matrix.md](../../../docs/reference/discipline-matrix.md)
-- 已结归档任务卡：[ts-01 归档卡](../../../_backlog/_archived/settled_issues/2026-12-07-ts-01-oxlint-domain-graph-and-stop-bleeding.md)
+- 已结归档任务卡：ts-01 归档卡（`_backlog/_archived/settled_issues/2026-12-07-ts-01-oxlint-domain-graph-and-stop-bleeding.md`）
 - 核心守卫自证：[client-domain-graph.test.ts](../../../tests/checks/repo/client-domain-graph.test.ts) · [export-jsdoc.test.ts](../../../tests/checks/repo/export-jsdoc.test.ts) · [language-discipline.test.ts](../../../tests/checks/repo/language-discipline.test.ts) · [no-unknown-casts.test.ts](../../../tests/checks/repo/no-unknown-casts.test.ts)

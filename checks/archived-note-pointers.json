@@ -2,24 +2,9 @@
   "comment": "活面→notes/archived 具名 Note 的 Markdown 链接登记簿（历史指针类）。owner = verify 门禁 archived-note-pointer：未登记的此类链接即红；登记条目失真/失存也红。登记动作 = 活面显式承认'我在引用冻结件'；引用现行权威请改指活跃载体而不是登记。维护：Note 移位/复活时同步本簿；条目按 (source, target) 对登记，同对多链接算一条。",
   "pointers": [
     {
-      "source": "_backlog/_archived/research/d55-oracle-gap-audit/2026-11-14-d55-provenance-and-oracle-audit.md",
-      "target": "notes/archived/testing/2026-11-14-verification-oracle.md",
-      "reason": "2026-11-14 D55 缺口取证材料：审计对象即为首轮 2026-11-14-verification-oracle 交付件，移入冻结层后保留为历史取证指针"
-    },
-    {
       "source": "_backlog/_archived/research/external-landscape/2026-11-10-landscape-style-space.md",
       "target": "notes/archived/architecture/2026-09-24-deep-research-harness-analysis.md",
       "reason": "2026-11-10 第四遍 style 空间引用旧 harness 的 research_profile / research_style_params 作为方法源头（历史指针）；当前映射以 docs/contracts/methodology-mapping.md 为准，归档件只用于说明「验收 profile」这层曾被丢掉"
-    },
-    {
-      "source": "_backlog/_archived/research/preventive-quality/2026-11-20-prevention-synthesis.md",
-      "target": "notes/archived/testing/2026-11-13-exploratory-bug-wave-postmortem.md",
-      "reason": "2026-11-20 预防性质量研究引用历史复盘作为多轮探索与复发的证据；不作现行实现或制度权威"
-    },
-    {
-      "source": "_backlog/_archived/research/preventive-quality/2026-11-20-recurrence-audit.md",
-      "target": "notes/archived/testing/2026-11-14-verification-oracle.md",
-      "reason": "2026-11-20 复发链研究对照 D55 初版的历史证明面与后续补强；当前权威仍为 implemented 中的 hardening Note"
     },
     {
       "source": "_backlog/_archived/settled_issues/2026-11-11-exploratory-test-strategy.md",

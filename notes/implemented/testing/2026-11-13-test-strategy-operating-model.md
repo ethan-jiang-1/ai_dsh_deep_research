@@ -61,7 +61,7 @@ Status: implemented
 
 > 关联：合同 = [testing.md](../../../docs/testing.md)；
 > 程序卡 = 测试策略制度化（`_backlog/_archived/settled_issues/2026-11-13-test-strategy-institutionalization.md`）；
-> 失败类账本 = [普查](../../../_backlog/_archived/research/dsh-test-strategy/2026-11-13-failure-class-census.md)；
+> 失败类账本 = 普查（`_backlog/_archived/research/dsh-test-strategy/2026-11-13-failure-class-census.md`）；
 > 命名车道 = [test-naming-lanes](./2026-11-13-test-naming-lanes.md)
 
 ## Consequences

@@ -62,6 +62,6 @@ Status: implemented
 
 ## Related
 
-- [BUG-795](../../../_backlog/_archived/fixed_bugs/BUG-795-watch-method-mutations-skips-reconnect-and-deadlocks-after-stream-end.md)
-- [BUG-797](../../../_backlog/_archived/fixed_bugs/BUG-797-defaults-store-pending-stuck-loading-drop-and-dispose-leak.md)
-- [BUG-798](../../../_backlog/_archived/fixed_bugs/BUG-798-session-stream-store-yields-after-abort-and-leaks-listener.md)
+- BUG-795（`_backlog/_archived/fixed_bugs/BUG-795-watch-method-mutations-skips-reconnect-and-deadlocks-after-stream-end.md`）
+- BUG-797（`_backlog/_archived/fixed_bugs/BUG-797-defaults-store-pending-stuck-loading-drop-and-dispose-leak.md`）
+- BUG-798（`_backlog/_archived/fixed_bugs/BUG-798-session-stream-store-yields-after-abort-and-leaks-listener.md`）

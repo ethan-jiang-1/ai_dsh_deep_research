@@ -63,7 +63,7 @@ Status: implemented
 
 ## Related
 
-- [BUG-805](../../../_backlog/_archived/fixed_bugs/BUG-805-node-gates-reject-dotted-slug-and-hitl-ask-gate-misses-apply-patch-or-cross-session.md)
-- [BUG-806](../../../_backlog/_archived/fixed_bugs/BUG-806-protocol-audit-crashes-on-missing-method-and-skips-tampered-fields-or-blank-quality.md)
-- [BUG-807](../../../_backlog/_archived/fixed_bugs/BUG-807-schema-scan-fails-delivered-quick-factual-and-frontmatter-drops-yaml-list.md)
-- [BUG-808](../../../_backlog/_archived/fixed_bugs/BUG-808-verdict-audit-accepts-citation-only-claim-non-critic-preset-and-missing-final.md)
+- BUG-805（`_backlog/_archived/fixed_bugs/BUG-805-node-gates-reject-dotted-slug-and-hitl-ask-gate-misses-apply-patch-or-cross-session.md`）
+- BUG-806（`_backlog/_archived/fixed_bugs/BUG-806-protocol-audit-crashes-on-missing-method-and-skips-tampered-fields-or-blank-quality.md`）
+- BUG-807（`_backlog/_archived/fixed_bugs/BUG-807-schema-scan-fails-delivered-quick-factual-and-frontmatter-drops-yaml-list.md`）
+- BUG-808（`_backlog/_archived/fixed_bugs/BUG-808-verdict-audit-accepts-citation-only-claim-non-critic-preset-and-missing-final.md`）

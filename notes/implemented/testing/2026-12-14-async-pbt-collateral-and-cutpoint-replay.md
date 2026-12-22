@@ -52,7 +52,7 @@ Exp 6 盘点确认实验资产面上仍有四个缺口：
 
 ## Related
 
-- [Issue 5 结算卡](../../../_backlog/_archived/settled_issues/2026-12-14-async-pbt-collateral-and-cutpoint-replay.md)
+- Issue 5 结算卡（`_backlog/_archived/settled_issues/2026-12-14-async-pbt-collateral-and-cutpoint-replay.md`）
 - [单代理 Harness 双系统借调研（已归档）](../../../_backlog/_archived/research/single-agent-harness-borrowing/README.md)
 - [验证宪法](../../../docs/testing.md)
 - [Cut-Point 夹具](../../../tests/fixtures/cutpoint-replay/)

@@ -48,4 +48,4 @@ UI 认领同时漂移。
 
 ## Related
 
-- [BUG-801](../../../_backlog/_archived/fixed_bugs/BUG-801-method-library-ignores-agent-preset-selected-transitions.md)
+- BUG-801（`_backlog/_archived/fixed_bugs/BUG-801-method-library-ignores-agent-preset-selected-transitions.md`）

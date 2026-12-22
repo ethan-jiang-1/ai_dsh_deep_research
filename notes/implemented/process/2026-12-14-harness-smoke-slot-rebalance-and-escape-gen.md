@@ -49,7 +49,7 @@ Status: implemented
 
 ## Related
 
-- [Issue 2 结算卡](../../../_backlog/_archived/settled_issues/2026-12-14-harness-smoke-slot-rebalance-and-escape-gen.md)
+- Issue 2 结算卡（`_backlog/_archived/settled_issues/2026-12-14-harness-smoke-slot-rebalance-and-escape-gen.md`）
 - [单代理 Harness 双系统借调研](../../../_backlog/_archived/research/single-agent-harness-borrowing/README.md)
 - [验证宪法](../../../docs/testing.md)
 - [逃逸率台账](../../../docs/reference/escape-rate-ledger.md)

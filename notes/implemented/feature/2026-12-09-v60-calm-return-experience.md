@@ -4,7 +4,7 @@ Status: implemented
 
 ## Problem
 
-这个工具的使用者大多隔几天才来一次，不记得上次的操作习惯。用户 2026-12-09 实机反馈 + 两轮走查原型（研究题 [calm-report-reading](../../../_backlog/_archived/research/calm-report-reading/README.md)）确认五处费劲：回来是一张起题白纸；点开报告立刻整屏、列表与对话消失；换话题要找出口（三个同义按钮、无 Esc）、退出后换一份又被整屏；想看内部流程（推理脉络）要先退出全屏；正读着，HITL 挂起到达会自动退全屏并把终稿换成状态页。[V5.5](./2026-12-06-v55-zero-confusion-native-research-ux.md) 验收 A6 的负例（手动退出后同停留不强拉回）当时没有落地，且「停留期」无可判定定义。
+这个工具的使用者大多隔几天才来一次，不记得上次的操作习惯。用户 2026-12-09 实机反馈 + 两轮走查原型（研究题 calm-report-reading（`_backlog/_archived/research/calm-report-reading/README.md`））确认五处费劲：回来是一张起题白纸；点开报告立刻整屏、列表与对话消失；换话题要找出口（三个同义按钮、无 Esc）、退出后换一份又被整屏；想看内部流程（推理脉络）要先退出全屏；正读着，HITL 挂起到达会自动退全屏并把终稿换成状态页。[V5.5](./2026-12-06-v55-zero-confusion-native-research-ux.md) 验收 A6 的负例（手动退出后同停留不强拉回）当时没有落地，且「停留期」无可判定定义。
 
 ## Decision
 
@@ -28,7 +28,7 @@ Status: implemented
 
 - 每切片先红后绿：S1 [v60-reading-contracts.spec.ts](../../../tests/cockpit/client/v60-reading-contracts.spec.ts)（并排打开零整屏 / 带字专注按钮 / 全屏退路收敛 / Esc 与滚动位恢复）；S3/S4（过程直达推理脉络 / 挂起零抢跳 / 全屏横幅与去回答）；S2 [v60-inbox-contracts.spec.ts](../../../tests/cockpit/client/v60-inbox-contracts.spec.ts)（分区矩阵 / 组件三组与一句话结论 / 点击行为与已读落盘 / 零空盒）。v55 旧断言与 status-feed-behavior 同变更改钉（不再自动整屏、挂起零 reveal）。
 - 全量 `pnpm test`（396/396）、`pnpm verify`、`pnpm build`、`node tools/release/export-dist.ts` 全绿。
-- 走查原型（[prototype-overall-experience.html](../../../_backlog/_archived/research/calm-report-reading/prototype-overall-experience.html)）经无头 Chrome 24 项检查全过，评估材料不入产品。
+- 走查原型（`_backlog/_archived/research/calm-report-reading/prototype-overall-experience.html`）经无头 Chrome 24 项检查全过，评估材料不入产品。
 - 未跑（如实分开）：真实通道九站人工实机走查记录在 issue 卡（用户业务验收）。
 
 ## Consequences
@@ -43,4 +43,4 @@ Status: implemented
 - 被修订的决定：[v55-zero-confusion-native-research-ux](./2026-12-06-v55-zero-confusion-native-research-ux.md)（铁律 1/3 的自动整屏默认由本篇取代；三栏精读台、铁律 2 让路、四幕其余成果保留）
 - 现行合同：[client-ui.md](../../../docs/contracts/client-ui.md)
 - 后续收口：[V7 终局 UX 架构收口](./2026-12-15-v7-final-ux-architecture-closure.md)（保持 V6.0 S4 挂起不抢跳，新增顶栏胶囊与状态恢复横幅）
-- 卡与调研：[2026-12-09-v60-calm-return-experience](../../../_backlog/_archived/settled_issues/2026-12-09-v60-calm-return-experience.md) · [calm-report-reading 调研](../../../_backlog/_archived/research/calm-report-reading/README.md)
+- 卡与调研：[2026-12-09-v60-calm-return-experience](../../../_backlog/_archived/settled_issues/2026-12-09-v60-calm-return-experience.md) · calm-report-reading 调研（`_backlog/_archived/research/calm-report-reading/README.md`）

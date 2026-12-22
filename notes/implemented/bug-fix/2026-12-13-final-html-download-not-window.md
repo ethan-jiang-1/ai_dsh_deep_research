@@ -52,4 +52,4 @@ Status: implemented
 
 ## Related
 
-- [BUG-789](../../../_backlog/_archived/fixed_bugs/BUG-789-research-final-blob-window-open-xss.md)
+- BUG-789（`_backlog/_archived/fixed_bugs/BUG-789-research-final-blob-window-open-xss.md`）

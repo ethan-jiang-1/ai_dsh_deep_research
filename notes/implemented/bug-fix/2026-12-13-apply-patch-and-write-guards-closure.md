@@ -35,4 +35,4 @@ Status: implemented
 
 ## Related
 
-- BUG-773（`_backlog/_archived/fixed_bugs/BUG-773-apply-patch-leading-whitespace-bypasses-guards.md`） · BUG-774（`_backlog/_archived/fixed_bugs/BUG-774-apply-patch-omitted-from-write-tools-and-post-execute.md`） · [BUG-775](../../../_backlog/_archived/fixed_bugs/BUG-775-workspace-config-guards-miss-nonlead-and-defaults.md) · [BUG-776](../../../_backlog/_archived/fixed_bugs/BUG-776-relative-path-guard-bypass-when-cwd-inside-bundle.md)
+- BUG-773（`_backlog/_archived/fixed_bugs/BUG-773-apply-patch-leading-whitespace-bypasses-guards.md`） · BUG-774（`_backlog/_archived/fixed_bugs/BUG-774-apply-patch-omitted-from-write-tools-and-post-execute.md`） · BUG-775（`_backlog/_archived/fixed_bugs/BUG-775-workspace-config-guards-miss-nonlead-and-defaults.md`） · BUG-776（`_backlog/_archived/fixed_bugs/BUG-776-relative-path-guard-bypass-when-cwd-inside-bundle.md`）

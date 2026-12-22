@@ -56,5 +56,5 @@ Status: implemented
 
 ## Related
 
-- [BUG-803](../../../_backlog/_archived/fixed_bugs/BUG-803-health-wipes-error-on-interrupted-turn-and-research-turn-ignores-v4-result-and-delete.md)
-- [BUG-804](../../../_backlog/_archived/fixed_bugs/BUG-804-multi-file-apply-patch-triggers-false-reopened-and-drops-second-bundle.md)
+- BUG-803（`_backlog/_archived/fixed_bugs/BUG-803-health-wipes-error-on-interrupted-turn-and-research-turn-ignores-v4-result-and-delete.md`）
+- BUG-804（`_backlog/_archived/fixed_bugs/BUG-804-multi-file-apply-patch-triggers-false-reopened-and-drops-second-bundle.md`）

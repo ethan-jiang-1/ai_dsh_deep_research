@@ -57,5 +57,5 @@ Status: implemented
 
 ## Related
 
-- [BUG-793](../../../_backlog/_archived/fixed_bugs/BUG-793-staged-change-pairing-strips-git-index-file-env.md)
-- [BUG-811](../../../_backlog/_archived/fixed_bugs/BUG-811-md-utf8-newline-skips-raw-invalid-utf8-and-pin-agreement-breaks-with-git-dir.md)
+- BUG-793（`_backlog/_archived/fixed_bugs/BUG-793-staged-change-pairing-strips-git-index-file-env.md`）
+- BUG-811（`_backlog/_archived/fixed_bugs/BUG-811-md-utf8-newline-skips-raw-invalid-utf8-and-pin-agreement-breaks-with-git-dir.md`）

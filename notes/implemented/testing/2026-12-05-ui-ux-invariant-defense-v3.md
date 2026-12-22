@@ -48,11 +48,11 @@ Status: implemented
 
 - `packages/deep-research-pack/src/client/` 任何新引入的门面旁路、异步 `useEffect` 依赖 `t` 导致的切语言断流、或错绑 `MouseEvent` 的 `onClick` 均在 `pre-commit` / `L0` 编译器阶段直接拦截。
 - 上游 DSH 宿主若再更改 DOM 包裹层级或破坏响应式/打印布局，`.github/workflows/client-ui.yml` 与 `client-load.entry.mjs` 会在真 Chromium 上直接红灯，不再出现「源码 CSS 正则绿、浏览器实跑废」的假绿逃逸。
-- 调研 [_backlog/_archived/research/ui-ux-change-bug-prevention/](../../../_backlog/_archived/research/ui-ux-change-bug-prevention/README.md) 随本 Note 毕业归档。
+- 调研 _backlog/_archived/research/ui-ux-change-bug-prevention/（`_backlog/_archived/research/ui-ux-change-bug-prevention/README.md`） 随本 Note 毕业归档。
 
 ## Related
 
 - 前置体系：[质量工程架构升级 v2 Note](./2026-12-05-quality-architecture-v2.md)
 - 触发根因批：[BUG-640..656 批](../bug-fix/2026-12-05-cockpit-shortcuts-fs-refs-17-bug-batch.md) · [BUG-657..679 批](../bug-fix/2026-12-05-cockpit-round2-23-bug-batch.md)
 - 活文档承接：[testing.md §2.7](../../../docs/testing.md) · [client-ui.md §5](../../../docs/contracts/client-ui.md) · [dev-loop.md](../../../docs/guides/dev-loop.md)
-- 毕业调研归档：[ui-ux-change-bug-prevention](../../../_backlog/_archived/research/ui-ux-change-bug-prevention/README.md)
+- 毕业调研归档：ui-ux-change-bug-prevention（`_backlog/_archived/research/ui-ux-change-bug-prevention/README.md`）

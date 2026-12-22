@@ -16,7 +16,7 @@ Status: implemented
 
 ## Decision
 
-统一收口为两条跨面工程规则（逐卡证据与映射见 [总归档卡](../../../_backlog/_archived/settled_issues/2026-12-04-sidebar-cockpit-bug-batch.md)）：
+统一收口为两条跨面工程规则（逐卡证据与映射见 总归档卡（`_backlog/_archived/settled_issues/2026-12-04-sidebar-cockpit-bug-batch.md`））：
 
 1. **接管原生侧栏与快捷键时必须完整承接宿主反馈、状态标注与折叠态 Portal 生命期**：
    - [useSidebarSessionActions.ts](../../../packages/deep-research-pack/src/client/sidebar/useSidebarSessionActions.ts) 承接归档主路径、仅在 `WorkspaceArchiveError`（`workspace/session-active`）时弹出停止确认弹窗、`onArchivedCurrent(cwd)` 安全落点回调、基于 `sweeping` 锁与置顶排除（[sidebar-partition.ts](../../../packages/deep-research-pack/src/lib/workspace/sidebar-partition.ts)）的批量整理，以及弹窗内联 `[role="alert"]` 报错；
@@ -39,7 +39,7 @@ Status: implemented
 
 ## Related
 
-- 归档总卡与 17 张缺陷详情：[2026-12-04-sidebar-cockpit-bug-batch](../../../_backlog/_archived/settled_issues/2026-12-04-sidebar-cockpit-bug-batch.md)
+- 归档总卡与 17 张缺陷详情：`_backlog/_archived/settled_issues/2026-12-04-sidebar-cockpit-bug-batch.md`
 - 现行契约文档：[client-ui](../../../docs/contracts/client-ui.md)
 - 核心回归守卫：[research-sidebar.spec.mjs](../../../tests/cockpit/client/research-sidebar.spec.ts) · [research-hub-panel.spec.mjs](../../../tests/cockpit/client/research-hub-panel.spec.ts) · [start-card.spec.mjs](../../../tests/cockpit/client/start-card.spec.ts) · [defaults-panel-confirm.spec.mjs](../../../tests/cockpit/client/defaults/defaults-panel-confirm.spec.ts) · [sidebar-partition.spec.mjs](../../../tests/cockpit/lib/workspace/sidebar-partition.spec.ts) · [research-projection.spec.mjs](../../../tests/cockpit/lib/events/research-projection.spec.ts)
 

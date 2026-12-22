@@ -60,5 +60,5 @@ Status: implemented
 
 ## Related
 
-- [BUG-790](../../../_backlog/_archived/fixed_bugs/BUG-790-fallback-session-title-breaks-v4-relationships.md)
-- [BUG-800](../../../_backlog/_archived/fixed_bugs/BUG-800-projection-safe-events-emits-dataless-turn-start-crashing-projections.md)
+- BUG-790（`_backlog/_archived/fixed_bugs/BUG-790-fallback-session-title-breaks-v4-relationships.md`）
+- BUG-800（`_backlog/_archived/fixed_bugs/BUG-800-projection-safe-events-emits-dataless-turn-start-crashing-projections.md`）
