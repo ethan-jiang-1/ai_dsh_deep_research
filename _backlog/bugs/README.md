@@ -30,7 +30,11 @@
 
 2026-12-22 第五轮 classics 探索批（post-MCP-V2，BUG-996–BUG-1078，83 张，建卡原貌）：contract 67 · audit 15 · toolchain 1 · runtime / e2e / gate 0。
 
+2026-12-23 第六轮 classics 探索批（RE-51 × RE-31 全仓深扫 + 第五轮修复复审，BUG-1079–BUG-1134，56 张，建卡原貌）：contract 49 · toolchain 7 · audit 0 · runtime / e2e / gate 0。
+
 ## 活跃列表
+
+（2026-12-23 classics 第六轮探索〔RE-51 × RE-31 全仓深扫 + 第五轮修复复审〕：BUG-1079–BUG-1134 共 56 张〔P0×7 + P1×49〕；来源 contract 49 / toolchain 7；全部活跃 `排查中`，用户直派先报不修。）
 
 （2026-12-22 classics 第四轮探索：BUG-945–BUG-995 共 51 张〔P1×32 + P2×19〕；来源 contract 39 / audit 10 / toolchain 2；已修入库 51 张：945–995；余 0 张活跃，用户 2026-12-22 直派全面修复。）
 
@@ -42,6 +46,62 @@
 
 | 编号 | 严重级 | 来源 | 标题 | 状态 |
 |---|---|---|---|---|
+| [BUG-1079](BUG-1079-evidence-matrix-proto-pollution-crash.md) | P0 | contract | foldEvidenceMatrix 原型键污染 JS 内建函数并硬崩溃 | 排查中 |
+| [BUG-1080](BUG-1080-guards-dangling-symlink-resolve-collapse.md) | P0 | contract | resolvePhysicalAbsolute 对悬垂相对 symlink 调 path.resolve 词法折叠绕过 method-library/defaults 守卫 | 排查中 |
+| [BUG-1081](BUG-1081-guards-policy-raw-json-parse-bypass.md) | P0 | contract | guards/policy.ts 三处裸 JSON.parse 绕过 parseStrictJson（claims.json/protocol.json 重复键走私） | 排查中 |
+| [BUG-1082](BUG-1082-settings-write-lockless-fallback-aba.md) | P0 | contract | writeSettings 锁超时/悬垂锁 symlink 时静默无锁覆写 + ABA 误删新锁（BUG-1020 未闭环） | 排查中 |
+| [BUG-1083](BUG-1083-mcp-abort-vs-reply-race-orphan-worker.md) | P0 | contract | MCP abortJob 与 reply_question 竞态导致孤儿 SDK worker 失控且任务永久写死 aborted | 排查中 |
+| [BUG-1084](BUG-1084-port-reclaim-cross-repo-sigkill.md) | P0 | toolchain | port-reclaim 忽略 repoRoot/homeDir 跨仓误杀日用 DSH/Node 且缺少 pid > 1 守卫 | 排查中 |
+| [BUG-1085](BUG-1085-export-handoff-forbidden-regex-bypass.md) | P0 | toolchain | export-handoff 禁入正则漏放 research-workspace/drt_* 与 sessions 直子目录 | 排查中 |
+| [BUG-1086](BUG-1086-markdown-mask-list-quote-and-tab-fence.md) | P1 | contract | markdown-mask 漏遮罩列表内嵌套引用 `- > ``` ` 与 `\t` 缩进续行围栏 | 排查中 |
+| [BUG-1087](BUG-1087-raw-json-parse-duplicate-key-cluster.md) | P1 | contract | pack 与 mcp 多处权威 JSON 解码器仍使用裸 JSON.parse（重复键走私与 revision 1e100） | 排查中 |
+| [BUG-1088](BUG-1088-doctor-untrimmed-dsh-home-and-workspace.md) | P1 | contract | doctor 未 trim DSH_HOME 与 DEEP_RESEARCH_WORKSPACE，与 startup/settings 解析分裂（BUG-1019 未闭环） | 排查中 |
+| [BUG-1089](BUG-1089-credentials-status-bom-flow-map-backslash.md) | P1 | contract | doctor credentials-status 对 BOM 版 version:1 误报 FAIL、漏认 YAML flow map refs、尾反斜杠断引号 | 排查中 |
+| [BUG-1090](BUG-1090-method-library-incomplete-nfc-normalization.md) | P1 | contract | method-library 多处漏做 Unicode NFC 归一化，macOS NFD 方法名删/设默认必报 ML_READBACK_MISMATCH（BUG-1033 未闭环） | 排查中 |
+| [BUG-1091](BUG-1091-safe-workspace-file-path-dangling-parent-unc.md) | P1 | contract | safeWorkspaceFilePath 在 ENOENT 时跳过悬垂父目录 symlink 且放行 Windows UNC / 盘符相对路径（BUG-1000 未闭环） | 排查中 |
+| [BUG-1092](BUG-1092-session-id-allows-encoded-slash.md) | P1 | contract | sessionFileOf 与 parseEvidenceAddress 允许 sessionId 内含 %2f/%5c | 排查中 |
+| [BUG-1093](BUG-1093-hitl-fold-vs-projection-empty-call-id-split.md) | P1 | contract | hitl-fold 将空 callId ask_user_question 判为永久 pending，与 research-projection 分裂（BUG-1056 残留） | 排查中 |
+| [BUG-1094](BUG-1094-is-fallback-safe-public-host-noncanonical-ipv4.md) | P1 | contract | 导出辅助函数 isFallbackSafePublicHost 对非规范 IPv4（0177.0.0.1/127.1/0x7f.0.0.1）返回 true | 排查中 |
+| [BUG-1095](BUG-1095-bundle-path-fail-open-and-clean-room-shell.md) | P1 | toolchain | bundle-path realpath 失败 fail-open、..foo 误判越界、clean-room wrapper 未转义 bash 变量 | 排查中 |
+| [BUG-1096](BUG-1096-doctor-patch-regex-and-defaults-cli-delimiters.md) | P1 | contract | doctor expectedPackRowsOf 未锚定且吞双引号；defaults 命令仅认空格并允许重复/超大 revision | 排查中 |
+| [BUG-1097](BUG-1097-source-tier-breakdown-drops-unknown.md) | P1 | contract | sourceTierBreakdownOf 将 unknown 剔出分母，90% 未分级时虚报 100% 一手源 | 排查中 |
+| [BUG-1098](BUG-1098-evidence-matrix-hides-empty-cards.md) | P1 | contract | foldEvidenceMatrix 存在损坏空卡（emptyCards > 0）仍报 state: ok，QualityRadar 静默隐藏 | 排查中 |
+| [BUG-1099](BUG-1099-claims-verdicts-stale-r1-on-corrupt-r2.md) | P1 | contract | verdicts-r2.json 损坏/截断时 UI 仍显示 r1 绿灯 supported 标签与统计 | 排查中 |
+| [BUG-1100](BUG-1100-claims-verdicts-sparse-round-and-dup-id.md) | P1 | contract | readLatestVerdicts 无 list() 回退遇缺 r2 即 break 丢弃 r3，且同文件重复 claim_id 静默后值覆盖 | 排查中 |
+| [BUG-1101](BUG-1101-runs-catalog-path-only-and-invalid-receipt.md) | P1 | contract | scanRunsCatalog 对 path-only 已删终稿仍报 delivered，且将损坏 delivered.json 静默降级为 in_progress（BUG-1055 未闭环） | 排查中 |
+| [BUG-1102](BUG-1102-header-pill-stale-delivered-leak.md) | P1 | contract | ResearchHeaderPill 切换 bundle/损坏回执/删终稿后不清零 diskDelivered，持续亮绿「已交付」 | 排查中 |
+| [BUG-1103](BUG-1103-status-feed-dangling-root-final-and-gap-cards.md) | P1 | contract | useStatusFeed 对根 final.md 误报 danglingReceipt、将 gap 卡计作 empty，嵌入图忽略 finalMissing | 排查中 |
+| [BUG-1104](BUG-1104-graph-feed-cross-bundle-stale-plan-diff.md) | P1 | contract | useGraphFeed 切换同含 plan/v1.md 的 bundle 时残留旧 snapshotPlan，渲染跨 bundle 伪 planDiff | 排查中 |
+| [BUG-1105](BUG-1105-claims-audit-view-remount-clobbers-filter.md) | P1 | contract | ClaimsAuditView 侧栏重挂时重置 userOverrodeRef 并覆写父组件受控 claimsFilter | 排查中 |
+| [BUG-1106](BUG-1106-final-tab-html-blocked-and-cross-session-link.md) | P1 | contract | ResearchFinalTab 在 displayed 为空时阻断合法 HTML 视图，且放行跨会话 dsh-resource:// 证据链接 | 排查中 |
+| [BUG-1107](BUG-1107-citation-hover-async-retry-race.md) | P1 | contract | CitationHoverLayer 缺请求序列号，慢请求 #1 晚于重试 #2 返回时覆写最新预览 | 排查中 |
+| [BUG-1108](BUG-1108-mcp-cross-surface-projection-drift.md) | P1 | contract | MCP artifacts/service 与 domain 跨面分裂：summary 取陈旧稿、final symlink 遮蔽旧版、混拼活/持久化态、evidence symlink 报 ok | 排查中 |
+| [BUG-1109](BUG-1109-guards-post-execute-streak-restore-race.md) | P1 | contract | post-execute block 恢复 priorStreakOnSuccess 遇 guard/abort 仍清零、并发下双倍叠加，且漏检 str_replace_editor/multiedit（BUG-1009 未闭环） | 排查中 |
+| [BUG-1110](BUG-1110-guards-artifact-owner-misses-question-protocol.md) | P1 | contract | artifactOwnerRestriction 未锁定 question.md/protocol.json/delivered.json，worker 可篡改绕过 Critic 与 HITL2 门 | 排查中 |
+| [BUG-1111](BUG-1111-method-library-tool-skips-composed-preset.md) | P1 | contract | method-library-tool.requireAuthorizedSession 漏调 agentPresets.composedPreset(agent.ctx)，与守卫身份判定分裂 | 排查中 |
+| [BUG-1112](BUG-1112-node-gate-cross-ws-and-hitl2-question-bypass.md) | P1 | contract | 第 5 轮跨工作区漏修 + approvalLabelOf 将「定稿吗？/是否定稿/待定稿/finalize?」误判为批准定稿 | 排查中 |
+| [BUG-1113](BUG-1113-delivery-gate-and-review-contract-waivers.md) | P1 | contract | node-gate-delivery-gate 否定句误豁免 Gate A1；review-contract 存在旧表回退、未遮罩脚注与历史轮豁免 | 排查中 |
+| [BUG-1114](BUG-1114-verdict-audit-dup-json-backslash-reparse.md) | P1 | contract | verdict-audit-core 裸 JSON.parse、claim.evidence 漏防反斜杠与 symlink、raw-reparse 放行重复 ID 与额外撤回字段 | 排查中 |
+| [BUG-1115](BUG-1115-evidence-audit-undefined-callid-poison.md) | P1 | contract | evidence-audit-core 中 undefined callId 碰撞污染 webChunks，击穿反自证边界 | 排查中 |
+| [BUG-1116](BUG-1116-provenance-orphan-downgrade-and-raw-json.md) | P1 | contract | provenance 孤儿记录将 MAJOR 降级为 INFO、裸 JSON.parse 拒合法 BOM 且放行空/javascript URL | 排查中 |
+| [BUG-1117](BUG-1117-schema-scan-case-cross-bundle-prose-bypass.md) | P1 | contract | schema-scan-core 忽略小写指令文件名、漏扫 `](../drt_...)`、漏 `file:///Users/...`，且散文误过 readiness 检查 | 排查中 |
+| [BUG-1118](BUG-1118-secret-scan-symlink-and-path-hygiene-empty.md) | P1 | contract | secret-scan 跟随 final/ symlink 或 ENOTDIR 崩溃；path-hygiene 空语料 exit 0 且漏小写 /users/ | 排查中 |
+| [BUG-1119](BUG-1119-run-accept-receipt-silent-zone-gaps.md) | P1 | contract | run-accept/run-receipt 存在未锚定 CRITICAL 正则、--sessions 参数碰撞、裸 readFileSync、漏 BOM；silent-zone 空白/BOM 前导绕过 | 排查中 |
+| [BUG-1120](BUG-1120-write-boundary-cquote-secrets-vendor-case.md) | P1 | toolchain | pre-commit write-boundary 被 C 转义文件名绕过、漏常见私钥/凭据文件、vendor/dsh 大小写敏感与缺失静默 | 排查中 |
+| [BUG-1121](BUG-1121-mcp-sdk-runner-delivered-bypasses-idle-gates.md) | P1 | contract | SdkResearchRunner 在 deliveredPath !== null 时跳过全部 4 道 idle 安全门，FAIL/报错仍标 delivered | 排查中 |
+| [BUG-1122](BUG-1122-mcp-hitl-resolver-negation-and-broad-regex.md) | P1 | contract | hitl-resolver 否定词遗漏叠加 description 回退与宽泛正则，auto_all 会反向误选定稿/暂缓 | 排查中 |
+| [BUG-1123](BUG-1123-mcp-hitl-mixed-card-and-negated-recommended.md) | P1 | contract | hitl-resolver 混合卡仍自动应答敏感澄清子题，且 BUG-1078 残留漏掉 isn't recommended 等否定 | 排查中 |
+| [BUG-1124](BUG-1124-mcp-resources-bypass-report-not-ready.md) | P1 | contract | MCP Resources 仍放行 5/7 未就绪工件且无警示横幅（BUG-1072 未闭环） | 排查中 |
+| [BUG-1125](BUG-1125-mcp-multiselect-and-smuggled-args.md) | P1 | contract | assertSelectedLabelsAllowed 未校验 multiSelect: false，且 use_recommended/abort/JSON 工件静默丢弃多余参数 | 排查中 |
+| [BUG-1126](BUG-1126-mcp-http-server-body-timeout-close-hardening.md) | P1 | contract | http-server 存在 NaN maxBodyBytes 失效上限、Slowloris 无超时、413 连接未关、header 原样透传与 close() 竞态 | 排查中 |
+| [BUG-1127](BUG-1127-mcp-bootstrap-profile-traversal-and-symlink.md) | P1 | contract | bootstrap.ensureSdkProfile 未校验 profileName 路径穿越，cpSync 保留 symlink 直进 dsh --patch；tar 无超时 | 排查中 |
+| [BUG-1128](BUG-1128-run-lock-takeover-race-and-unsafe-release.md) | P1 | toolchain | run-lock 接管两步非原子竞态可双进临界区，releaseRunLock 在 owner.json 短暂不可读时误删他人锁 | 排查中 |
+| [BUG-1129](BUG-1129-method-library-lock-finally-mask-and-reclaim-race.md) | P1 | contract | method-library-io finally 无保护调 inspectLockFile 吞掉主异常/返回值，.reclaim 抢占仍有并发删新锁窗口 | 排查中 |
+| [BUG-1130](BUG-1130-mcp-sdk-and-stdio-client-hang-oom-leak.md) | P1 | contract | sdk-client 断管挂死 30 分钟、exit 早于 close、id:null 误判请求、无界缓冲与仅杀直系 PID；stdio-client notify 抛错 | 排查中 |
+| [BUG-1131](BUG-1131-run-dashboard-xss-proto-and-stale-token.md) | P1 | toolchain | run-dashboard HTML 未转义 XSS、javascript: URL、Invalid Date 崩溃、原型 in 污染与过期 web.log token | 排查中 |
+| [BUG-1132](BUG-1132-session-log-fallback-zstd-bomb-and-fake-completed.md) | P1 | contract | session-log-fallback 解压 Zstd 无上限可 OOM、turn/end 丢错误并伪造 completed、首行 BOM 丢事件 | 排查中 |
+| [BUG-1133](BUG-1133-fetch-fallback-api-key-validation-and-budget.md) | P1 | contract | fetch-fallback 缺 normalizeApiKey trim/CRLF 校验、单次调 3 次 resolve、未约束 totalBudgetMs > localTimeoutMs | 排查中 |
+| [BUG-1134](BUG-1134-export-dist-partial-publish-and-lock-blackbox-gaps.md) | P1 | toolchain | export-dist 打包/清单失败仍覆写 _dist 元数据且误删 .github；session-lock-scan 部分报错 fail-open；dev-blackbox 脱敏漏项 | 排查中 |
 
 （2026-12-21 classics 第二轮探索：BUG-889–BUG-909 共 21 张〔P1×21〕；来源 contract 15 / audit 3 / toolchain 3。已修入库 21 张：889–909（含 BUG-907 复核证伪——无产品代码变更，补反证守卫）；余 0 张活跃，用户 2026-12-21 直派全面修复。）
 
