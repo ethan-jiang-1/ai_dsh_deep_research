@@ -28,6 +28,8 @@
 
 2026-12-22 第四轮 classics 探索批（BUG-945–BUG-995，51 张，建卡原貌）：contract 39 · audit 10 · toolchain 2 · runtime / e2e / gate 0。
 
+2026-12-22 第五轮 classics 探索批（post-MCP-V2，BUG-996–BUG-1078，83 张，建卡原貌）：contract 67 · audit 15 · toolchain 1 · runtime / e2e / gate 0。
+
 ## 活跃列表
 
 （2026-12-22 classics 第四轮探索：BUG-945–BUG-995 共 51 张〔P1×32 + P2×19〕；来源 contract 39 / audit 10 / toolchain 2；已修入库 51 张：945–995；余 0 张活跃，用户 2026-12-22 直派全面修复。）
@@ -36,8 +38,93 @@
 
 （2026-12-21 classics 第三轮探索：BUG-910–BUG-944 共 35 张〔P1×16 + P2×19〕；来源 contract 26 / audit 6 / toolchain 3；已修入库 35 张：910–944；余 0 张活跃，用户 2026-12-21 直派全面修复。）
 
+（2026-12-22 classics 第五轮探索〔post-MCP-V2 全仓深度扫描，C1–C8〕：BUG-996–BUG-1078 共 83 张〔P0×11 + P1×72〕；来源 contract 67 / audit 15 / toolchain 1；**83 张活跃排查中，只报不修**。）
+
 | 编号 | 严重级 | 来源 | 标题 | 状态 |
 |---|---|---|---|---|
+| [996](BUG-996-mask-markdown-lines-bom-bypass.md) | P0 | contract | maskMarkdownLines 未剥离 UTF-8 BOM——围栏/注释/标题行首锚点全失效，review-readiness fail-open | 排查中 |
+| [997](BUG-997-is-repo-scaffold-path-cd-drt-bypass.md) | P0 | contract | isRepoScaffoldPath 用可变 cwd 而非 workspaceRoot——cd drt_<slug> 后写 notes/ 或 docs/ 直接绕过 Critic/Method-Editor 只读守卫 | 排查中 |
+| [998](BUG-998-present-guard-symlink-final-dir-bypass.md) | P0 | contract | validatePresentGuard 丢弃原始词法路径——drt_<slug>/final 为目录 symlink 时绕过 present-prereq 交付未审稿 | 排查中 |
+| [999](BUG-999-bundle-relative-of-nested-and-drt-workspace.md) | P0 | contract | bundleRelativeOf 双重失效——cd drt_demo/review 后击穿 BUG-942，且 drt_* 命名工作区误拦非 bundle 文件 | 排查中 |
+| [1000](BUG-1000-safe-workspace-file-path-enoent-escape.md) | P0 | contract | safeWorkspaceFilePath 在 ENOENT 时跳过 realpath containment——允许 ../ 穿越与 symlink 父目录越界创建文件 | 排查中 |
+| [1001](BUG-1001-workspace-problem-case-insensitive-bypass.md) | P0 | contract | workspaceProblem 用大小写敏感 relative()——macOS/Windows 下改大小写即可绕过 HOME/DSH_HOME/packRoot 保护 | 排查中 |
+| [1002](BUG-1002-delivered-receipt-traversal-slug-invalid-version.md) | P0 | contract | decodeDeliveredReceipt 与 deliveryFromReceipt 接受 ../etc slug 与负数/小数 present.version | 排查中 |
+| [1003](BUG-1003-duplicate-json-key-fail-open-non-readiness.md) | P0 | contract | readArtifact / domain / brief-schema 未复用 duplicateKeyOf——重复 JSON 键静默 last-wins 绕过 FAIL 判定 | 排查中 |
+| [1004](BUG-1004-provenance-escape-records-host-read-downgrade.md) | P0 | contract | provenanceOf 将越界/无效 local-file 写入 prov.records——读取宿主任意文件并将缺语料降级为 INFO | 排查中 |
+| [1005](BUG-1005-secret-scan-symlink-and-bearer-case.md) | P0 | contract | secret-scan 交付物/过程文件穿透 symlink 读取宿主文件，且 bearer-token 正则大小写敏感 | 排查中 |
+| [1006](BUG-1006-mcp-sdk-client-null-frame-crash.md) | P0 | contract | SdkJsonRpcClient.handleLine 收到合法 JSON 行 null 直接抛未捕获 TypeError 击杀整个 MCP Server | 排查中 |
+| [1007](BUG-1007-scout-analyst-allowed-to-spawn-critic.md) | P1 | audit | scout 与 analyst 的 allowedAgentPresets 均含 critic——子代理可绕过 Lead 派发权伪造 review.md/readiness.json | 排查中 |
+| [1008](BUG-1008-own-session-events-slices-first-end-seed.md) | P1 | contract | ownSessionEventsOf 在首个 session/end-seed { inherited: true } 处截断——违背 vendor 末位标记契约 | 排查中 |
+| [1009](BUG-1009-post-execute-block-resets-failure-streak.md) | P1 | contract | tools/post-execute 返回 { kind: "block" } 时 ToolFailureStreakTracker 反被清零而非计失败 | 排查中 |
+| [1010](BUG-1010-workflow-depth-ignores-options-subagent-depth.md) | P1 | contract | workflow-depth 守卫漏读 agent.options.subagentDepth——击穿 BUG-878 递归限制 | 排查中 |
+| [1011](BUG-1011-post-execute-ignores-apply-patch-op-status.md) | P1 | contract | collectPostExecuteNotices 忽略 apply_patch operations[].status——误检 skipped 文件且部分失败清零熔断 | 排查中 |
+| [1012](BUG-1012-present-guard-accepts-empty-and-stale-readiness.md) | P1 | contract | validateSingleBundlePresent 放行空终稿、缺失 review.md 以及无 claims.json 时的过期 round:1 PASS | 排查中 |
+| [1013](BUG-1013-guards-tool-closed-set-vendor-drift.md) | P1 | contract | SANDBOX_ESCALATION_TOOLS 漏 run_code（PTC），WRITE_TOOLS 漏 str_replace_editor（且含不存在的 multiedit） | 排查中 |
+| [1014](BUG-1014-guards-windows-drive-path-incomplete-bug879.md) | P1 | contract | BUG-879 修复不全：guards 仍有 6 处用 POSIX isAbsolute() / startsWith("/") 破坏 Windows 盘符路径 | 排查中 |
+| [1015](BUG-1015-resolve-fetch-endpoint-missing-scheme-check.md) | P1 | contract | resolveFetchEndpoint 漏检 HTTP(S) scheme 与 query/fragment/前导空白（漂移 vendor deepseek-auth） | 排查中 |
+| [1016](BUG-1016-visible-text-of-unclosed-script-redos.md) | P1 | contract | visibleTextOf 对重复未闭合 <script>/<style> 标签呈 O(N²) ReDoS 阻塞主线程 | 排查中 |
+| [1017](BUG-1017-detect-blocked-shell-fp-and-unclosed-script-bypass.md) | P1 | contract | detectBlockedShell 误杀含 captcha/ray id 的正常短页，且未闭合 <script> 绕过真实挑战页检测 | 排查中 |
+| [1018](BUG-1018-fetch-fallback-unbounded-dns-and-config-bounds.md) | P1 | contract | fetch-fallback DNS 解析无超时/取消边界，抛错与 5xx 分支错误码不一致，Config 缺预算/状态码校验 | 排查中 |
+| [1019](BUG-1019-resolve-startup-workspace-drops-env-and-untrimmed.md) | P1 | contract | resolveStartupWorkspace 未把调用方 env 传给 workspaceProblem 且未 trim 环境变量路径 | 排查中 |
+| [1020](BUG-1020-settings-write-symlink-toctou-lockless.md) | P1 | contract | settings.ts writeRestrictedFile 缺 O_NOFOLLOW、quarantineCorrupt 存在 TOCTOU 删新配置、writeSettings 无锁 | 排查中 |
+| [1021](BUG-1021-doctor-credentials-status-false-green-vs-vendor.md) | P1 | contract | doctor/credentials-status 与 vendor credentials-local 严格校验 5 处假绿漂移 | 排查中 |
+| [1022](BUG-1022-reconcile-cold-sessions-force-migrates-v4.md) | P1 | audit | reconcileColdSessions 未跳过 migration-required 就 write-open——仍强行迁移历史会话到 V4 且缺 liveness 复核 | 排查中 |
+| [1023](BUG-1023-build-projection-safe-events-drops-end-seed.md) | P1 | contract | buildProjectionSafeEvents 丢弃 session/end-seed 并重编号 seq——fork/rewind 投影被清空 | 排查中 |
+| [1024](BUG-1024-agent-preset-selected-asymmetric-teams-toggle.md) | P1 | audit | agent-preset/selected 仅离开 lead 关团队模式，切入 lead 不开启；冷对账跳过后切 lead 的旧会话 | 排查中 |
+| [1025](BUG-1025-method-library-reclaim-lock-aba-race.md) | P1 | contract | tryReclaimStaleLock 无保护抢占 .reclaim 存在 ABA/TOCTOU——可删掉刚建的新活主锁 | 排查中 |
+| [1026](BUG-1026-method-library-lock-eisdir-deadlock-fd-leak.md) | P1 | contract | withWorkspaceFileLock 遇目录占位锁永久 EISDIR 死锁，writeFileSync 抛错泄漏 fd 并锁死 30s | 排查中 |
+| [1027](BUG-1027-method-library-watch-drop-unlocks-concurrent-write.md) | P1 | contract | watchCoach 断流时 resetWatchStream 清空 pendingOperationRef 且不进 operationUnknown——允许并发双写 | 排查中 |
+| [1028](BUG-1028-upsert-method-entry-unmasked-heading-loses-default.md) | P1 | contract | upsertMethodEntry 用未遮罩标题重算 isDefault——含 HTML 注释的默认条目更新后静默丢默认/锁死 | 排查中 |
+| [1029](BUG-1029-clear-default-deadlock-comment-strips-provenance.md) | P1 | contract | clearDefaultMethodEntry 对注释内 〔默认偏好〕 永久死锁且误删 provenance 括号内标记 | 排查中 |
+| [1030](BUG-1030-method-library-inline-html-comment-eats-field.md) | P1 | contract | 方法字段内行内 HTML 注释被 UI 静默剥除，跨行注释直接吞掉下一字段（verify: null） | 排查中 |
+| [1031](BUG-1031-parse-method-draft-inline-backticks-truncates.md) | P1 | contract | parseMethodDraft 用朴素正则匹配围栏——字段内含 ```json 直接截断草稿丢弃后续字段 | 排查中 |
+| [1032](BUG-1032-is-completed-method-source-run-fenced-phase.md) | P1 | contract | isCompletedMethodSourceRun 未遮罩围栏——代码块内 phase: accepted 冒充已验收 run（BUG-932 同类漏网） | 排查中 |
+| [1033](BUG-1033-upsert-collapses-unrelated-fences-skips-update-survivors.md) | P1 | contract | upsertMethodEntry 全篇压空行破坏无关围栏块，且 executeUpsertEntry update 路径漏检幸存者守恒 | 排查中 |
+| [1034](BUG-1034-method-library-coach-draft-overwrites-provenance-legacy.md) | P1 | audit | MethodLibraryView coach 草稿合并静默覆盖 locked provenance 并注入只读不可删的 legacyText | 排查中 |
+| [1035](BUG-1035-method-library-no-unicode-nfc-normalization.md) | P1 | contract | 方法库全子系统缺失 Unicode NFC/NFD 归一化——允许 Café(NFC) 与 Cafe\u0301(NFD) 同名共存 | 排查中 |
+| [1036](BUG-1036-final-selection-bug992-drift-domain-catalog.md) | P1 | contract | domain.ts 与 runs-catalog.ts 仍违背 BUG-992——丢弃合法 readable-v2 且选中孤儿 brief-v3/readable-v3 | 排查中 |
+| [1037](BUG-1037-review-readiness-counts-template-heading-bugs.md) | P1 | contract | review-readiness 三连缺陷：counts 放行非安全整数、ROUND_HEADING 空模板误判 PASS、Research Type 大小写敏感 | 排查中 |
+| [1038](BUG-1038-classify-hitl-card-finalize-misclassification.md) | P1 | contract | classifyHitlCard 在整段 JSON 优先扫 finalize——将含否定/范围问的卡误判为 hitl2_delivery | 排查中 |
+| [1039](BUG-1039-runs-catalog-delivered-with-invalid-readiness.md) | P1 | audit | runs-catalog 在 review/readiness.json 损坏（invalid）时仍返回 status: "delivered" | 排查中 |
+| [1040](BUG-1040-claims-verdicts-stale-r1-on-invalid-r2.md) | P1 | contract | decodeClaimsAndVerdicts / mergeVerdictsDocuments 在 r2 损坏时仍沿用 r1 计 supported:1, unverified:0 | 排查中 |
+| [1041](BUG-1041-run-context-and-final-target-path-divergences.md) | P1 | contract | run-context 放行 Windows 绝对路径；finalPathOf/finalPathOfWithin/isFinalAddress 存在四处边界分歧 | 排查中 |
+| [1042](BUG-1042-run-version-and-plan-index-unmasked-fences.md) | P1 | contract | run-version.ts 与 plan-index.ts 未遮罩围栏——代码块内 rerun 声明与 图版本 篡改真实状态 | 排查中 |
+| [1043](BUG-1043-evidence-matrix-unmasked-gap-and-0indent-yaml.md) | P1 | contract | evidence-matrix 未遮罩 # 缺口卡 误删合法卡，且拒绝零缩进 YAML supports 列表 | 排查中 |
+| [1044](BUG-1044-brief-schema-silent-coercion-and-column-shift.md) | P1 | contract | brief-schema 静默强转损坏字段并错移表格列（cells:["x",42,"z"] → ["x","z"]） | 排查中 |
+| [1045](BUG-1045-citation-linkify-corrupts-urls-and-indented-code.md) | P1 | contract | citation-linkify 改写链接 URL 目的地与缩进代码块，拒 foo..bar.md 且呈 O(N²) | 排查中 |
+| [1046](BUG-1046-health-clears-blocked-by-guard-on-auto-turn-start.md) | P1 | contract | health.ts 在自动 turn/start 或非人类 user/message 时清空 blockedByGuard | 排查中 |
+| [1047](BUG-1047-research-projection-single-slot-pending-write.md) | P1 | contract | research-projection 单槽 pendingWrite 被并发写覆盖——两次写全失败后 slug 仍被污染 | 排查中 |
+| [1048](BUG-1048-history-events-after-unsorted-tail-append.md) | P1 | contract | historyEventsAfter 将有界快照补回的旧事件 push 到末尾不按 seq 排序——倒置折叠时序 | 排查中 |
+| [1049](BUG-1049-follow-with-clean-end-retry-never-resets.md) | P1 | contract | followWithCleanEndRetry 的 cleanEnds 收到健康帧后永不归零——长会话 4 次正常重连即永久失联 | 排查中 |
+| [1050](BUG-1050-session-stream-store-end-sub-leak.md) | P1 | contract | session-stream-store 的 endSub 完结未调 cleanup()——泄漏订阅者、abort 监听与全量 events[] | 排查中 |
+| [1051](BUG-1051-client-observers-ignore-own-session-events.md) | P1 | audit | createFollow 丢弃 frame.header 且 ownSessionEventsOf 在 pack/src 零调用——fork/rewind 历史污染全部客户端视图 | 排查中 |
+| [1052](BUG-1052-defaults-panel-output-axis-stale-closure.md) | P1 | contract | DefaultsPanel output 轴（shape+audience）仍读陈旧闭包——并发修改会覆盖兄弟字段或整轴 unset（BUG-934 漏网） | 排查中 |
+| [1053](BUG-1053-research-final-tab-cross-doc-html-bleed.md) | P1 | audit | ResearchFinalTab 切文档未重置 htmlViews/htmlView/setSigRef/staleFiles，且 watchTargetOf 漏传 htmlName | 排查中 |
+| [1054](BUG-1054-runs-view-status-feed-ignore-reopened-at.md) | P1 | audit | RunsView 与 useStatusFeed 忽略 reopenedAt !== null——已重开研究的 run 仍显示绿 delivered | 排查中 |
+| [1055](BUG-1055-runs-catalog-dangling-delivered-receipt.md) | P1 | audit | runs-catalog 未核验 delivered.json 声明版本在盘——指向缺失 v2 时错把 v1/草稿标为 delivered | 排查中 |
+| [1056](BUG-1056-research-projection-empty-call-id-wedged-hitl.md) | P1 | contract | 缺/非串 callId 的 ask_user_question 将 ResearchRunProjection 永久锁死在 hitl_pending | 排查中 |
+| [1057](BUG-1057-hitl-fold-null-data-typeerror.md) | P1 | contract | hitl-fold.ts findLastAsk 遇 event.data === null 抛未捕获 TypeError（BUG-926 同类漏网） | 排查中 |
+| [1058](BUG-1058-node-gate-incomplete-bug897-and-lead-check.md) | P1 | audit | hitlAskGate 漏检 isLeadLog，且 BUG-897 (workspaceRoot, slug) 隔离在 4 处门禁漏接 | 排查中 |
+| [1059](BUG-1059-hitl2-row-gate-missing-time-order-and-negation.md) | P1 | contract | hitl2RowGate 漏检 reply.time >= ask.time，且 approvalLabelOf 放行 "no finalize"/暂缓/副题串扰 | 排查中 |
+| [1060](BUG-1060-schema-scan-hygiene-trailing-slash-corrupts-rel.md) | P1 | contract | schema-scan hygieneOf 用 bundleDir.length + 1 切相对路径——尾斜杠 drt_foo/ 漏扫且误扫根文件 | 排查中 |
+| [1061](BUG-1061-write-boundary-env-example-case-archived-bypass.md) | P1 | toolchain | write-boundary 与 secrets-untracked 可被 .env.example 后缀、大小写及直接 A 进 notes/archived/ 绕过 | 排查中 |
+| [1062](BUG-1062-resolve-contained-path-enoent-symlink-win-abs.md) | P1 | contract | resolveContainedPath 在 ENOENT 吞掉 symlink 父目录与悬空 symlink 逃逸，且放行 POSIX 下的 C:/ 路径 | 排查中 |
+| [1063](BUG-1063-path-hygiene-win-forward-slash-and-wrap.md) | P1 | contract | path-hygiene 漏检 C:/Users/... 正斜杠路径且把 C:\Users\alice\x.md 包成 drt_x/C:/Users/alice/x.md | 排查中 |
+| [1064](BUG-1064-review-contract-findings-drop-unicode-evidence.md) | P1 | contract | review-contract 与 findings-core 用 ASCII 小写正则提取证据引用——静默丢弃中文/Unicode 与 .MD 卡片 | 排查中 |
+| [1065](BUG-1065-review-contract-prose-resolved-critical-waiver.md) | P1 | contract | review-contract 让散文 "- 尚未 resolved-critical: all（待修）" 清零全部 CRITICAL，且高轮次标题遮蔽旧 CRITICAL | 排查中 |
+| [1066](BUG-1066-audit-header-split-slash-breaks-delivery-gate.md) | P1 | contract | evidence-audit-core / verdict-audit 用 split("/").pop() 生成标题——尾斜杠/Windows 路径击穿 deliveryGate | 排查中 |
+| [1067](BUG-1067-protocol-core-and-run-accept-parse-gaps.md) | P1 | contract | protocol-core 未遮罩 lensScanOf/取首匹配版本号/等号空白分裂；run-accept 未剥 BOM 且提前跳过审查 | 排查中 |
+| [1068](BUG-1068-mcp-unicode-evidence-id-uri-roundtrip-break.md) | P1 | contract | 0f724974 回归：Unicode/空格/#/?/% 证据 ID 未做 URI 编解码导致 resources/read 100% 404 | 排查中 |
+| [1069](BUG-1069-mcp-question-id-untrimmed-duplicate-deadlock.md) | P1 | contract | 0f724974 修漏（BUG-966）：含首尾空白的重复 question.id 永久死锁 research_answer(reply_question) | 排查中 |
+| [1070](BUG-1070-mcp-hitl2-rerun-matcher-negated-description.md) | P1 | contract | MCP HITL2 自动补研正则扫否定式 description——错选「定稿（按现稿交付）」执行补研 | 排查中 |
+| [1071](BUG-1071-mcp-mixed-hitl1-card-auto-answers-first.md) | P1 | contract | 混有 research_type 与歧义澄清题的问卡被归为 hitl1_intake 并静默用 options[0] 替用户作答 | 排查中 |
+| [1072](BUG-1072-mcp-resources-bypass-report-not-ready.md) | P1 | audit | MCP Resources 直读绕过 REPORT_NOT_READY 门且对 running/failed/aborted 草案不贴未验证横幅 | 排查中 |
+| [1073](BUG-1073-mcp-stdio-client-crash-hang-leak.md) | P1 | audit | StdioMcpClient 无 JSON try/catch 与 null 防护、子进程崩溃挂死 30s、stdin 未捕获错误且泄漏定时器 | 排查中 |
+| [1074](BUG-1074-mcp-report-vs-status-readiness-contradiction.md) | P1 | audit | getReportView 混用实时磁盘 readinessDetails 与持久化 verified——同份 JSON 自相矛盾且背离 getStatusView | 排查中 |
+| [1075](BUG-1075-mcp-wait-for-status-change-10hz-sync-fs-poll.md) | P1 | audit | 0f724974 回归（BUG-954）：waitForStatusChange 每 waiter 10 Hz 同步全盘扫描阻塞事件循环 | 排查中 |
+| [1076](BUG-1076-mcp-sanitize-host-paths-leaks-file-unc-spaces.md) | P1 | contract | 0f724974 修漏（BUG-985）：sanitizeHostPaths 原样泄漏 file:///、UNC 路径与含空格路径尾部 | 排查中 |
+| [1077](BUG-1077-mcp-load-persisted-jobs-trusts-jobid-workspace.md) | P1 | audit | loadPersistedJobs 轻信 job.json 的 jobId 与 workspaceDir——可覆写兄弟任务或越界读宿主目录 | 排查中 |
+| [1078](BUG-1078-mcp-has-recommended-marker-negation-bypass.md) | P1 | contract | 0f724974 修漏（BUG-965）：hasRecommendedMarker 被 "not the default" / "不是推荐" / "unrecommended" 绕过 | 排查中 |
 
 （2026-12-21 classics 第二轮探索：BUG-889–BUG-909 共 21 张〔P1×21〕；来源 contract 15 / audit 3 / toolchain 3。已修入库 21 张：889–909（含 BUG-907 复核证伪——无产品代码变更，补反证守卫）；余 0 张活跃，用户 2026-12-21 直派全面修复。）
 
