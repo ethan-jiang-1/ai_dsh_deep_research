@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 修复落地
 severity: P0
 opened: 2026-12-22
 source: contract
@@ -7,7 +7,7 @@ source: contract
 
 # BUG-1005：secret-scan 交付物/过程文件穿透 symlink 读取宿主文件，且 bearer-token 正则大小写敏感
 
-> 严重级别：P0｜发现：2026-12-22｜状态：排查中
+> 严重级别：P0｜发现：2026-12-22｜状态：修复落地
 
 ## 抓法
 
@@ -23,7 +23,7 @@ Charter C6（RE-51 / RE-31）：在 tmpdir 将 `final.md` 换为指向外部 `se
 - 表面 / 边界：run-gates（checks/lib/shared/secret-scan.ts） / ② 行为
 - DSH 不变量：fail-loud — 数据区扫描不得跟随 symlink，敏感凭据模式须覆盖 RFC 6750 大小写无关 scheme
 - 触及面：门禁与验收合同 / 安全扫描
-- 授权：等人拍板（P0 不自授权；本轮直派只报不修）
+- 授权：用户 2026-12-22 直派修复（本轮 goal）
 - 批：2026-12-22 classics 第五轮探索（post-MCP-V2 全仓深度扫描，C1–C8）
 
 ## 复现
@@ -53,3 +53,26 @@ evaluateSecretScan(bundle) // Actual: lowercaseBearerExit=0 (findings=0)  Expect
 
 - symlinked `final.md`（指向文件或目录）被显式拒绝且不读取目标内容。
 - `Bearer` / `bearer` / `BEARER` 均被检出 `bearer-token`（`exitCode: 1`）。
+
+## 修复落地（2026-12-22）
+
+```json fix-evidence
+{
+  "changes": [
+    "checks/lib/shared/secret-scan.ts",
+    "tests/run/shared/secret-scan.spec.ts"
+  ],
+  "red": {
+    "command": "node_modules/.bin/vitest run tests/run/shared/secret-scan.spec.ts -t BUG-1005",
+    "exit": 1,
+    "output": "AssertionError: symlinked final.md 不得进扫描面 (true !== false)"
+  },
+  "green": {
+    "command": "node_modules/.bin/vitest run tests/run/shared/secret-scan.spec.ts -t BUG-1005",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/run/shared/secret-scan.spec.ts"
+  }
+}
+```

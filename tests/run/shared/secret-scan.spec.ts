@@ -3,7 +3,7 @@
 //   把报告结构改成回显命中原文 → 「不回显秘密」测红。
 import { onTestFinished, test } from 'vitest'
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { collectSecretScanFiles, evaluateSecretScan, findSecrets, scanSecrets } from '../../../checks/lib/shared/secret-scan.ts'
@@ -132,5 +132,23 @@ test('BUG-895 secret-scan --all：枚举 review/*.json，0 文件不再报干净
     const empty = join(dir, 'empty')
     mkdirSync(empty, { recursive: true })
     assert.equal(evaluateSecretScan(empty, { all: true }).exitCode, 1, '0 文件 = 扫描面为空，不得 exit 0 说干净')
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
+// 负例留证 2026-12-22：BUG-1005 — 白名单交付/过程文件穿透 symlink，且 bearer-token 大小写敏感。
+test('BUG-1005 secret-scan：白名单文件拒绝 symlink 读取，且 bearer-token 大小写不敏感', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'secret-scan-1005-'))
+  try {
+    const outside = join(dir, 'outside.txt')
+    writeFileSync(outside, 'sk-' + '123456789012345678901234567890')
+    const bundle = join(dir, 'drt_demo')
+    mkdirSync(bundle, { recursive: true })
+    symlinkSync(outside, join(bundle, 'final.md'))
+    assert.equal(collectSecretScanFiles(bundle).includes('final.md'), false, 'symlinked final.md 不得进扫描面')
+    rmSync(join(bundle, 'final.md'))
+    writeFileSync(join(bundle, 'final.md'), 'Authorization: bearer ' + 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9abc')
+    const lowerHit = evaluateSecretScan(bundle)
+    assert.equal(lowerHit.exitCode, 1, '小写 bearer token 必须被检出')
+    assert.ok(lowerHit.findings.some(f => f.kind === 'bearer-token'))
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })

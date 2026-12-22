@@ -25,6 +25,7 @@ import {
   isWorkspaceDefaultsTarget,
   isWorkspaceMethodLibraryTarget,
   normalizeGuardPath,
+  validatePresentGuard,
 } from '../../../packages/deep-research-pack/src/guards/policy.ts'
 
 function stubAs<T>(partial: Partial<T>): T {
@@ -1977,4 +1978,77 @@ test('BUG-944：present 前置要求读者版排在该 bundle 首位（audit-fir
   } finally {
     await ctx.fiber.dispose()
   }
+})
+
+// 负例留证 2026-12-22：BUG-997 — isRepoScaffoldPath 用可变 cwd 导致 cd drt_demo 后写 notes/docs 绕过只读守卫。
+test('BUG-997 isRepoScaffoldPath：cd drt_demo 后 notes/docs/tests/packages 仍受 Critic 与 Method-Editor 只读守卫', () => {
+  assert.equal(isCriticRestrictedTarget('notes/final.md', '/Users/alice/drt_demo', '/Users/alice'), true)
+  assert.equal(isCriticRestrictedTarget('docs/x.md', '/ws/drt_demo', '/ws'), true)
+  assert.equal(isCriticRestrictedTarget('tests/x.md', '/ws/drt_demo', '/ws'), true)
+  assert.equal(isCriticRestrictedTarget('packages/x.md', '/ws/drt_demo', '/ws'), true)
+  assert.equal(isCriticRestrictedTarget('content/templates/x.md', '/ws/drt_demo', '/ws'), true)
+  assert.equal(isMethodEditorRestrictedTarget('notes/foo.md', '/Users/alice/drt_demo', '/Users/alice'), true)
+  assert.equal(isMethodEditorRestrictedTarget('docs/foo.md', '/ws/drt_demo', '/ws'), true)
+  // 正控：在工作区根写仓级 docs/notes 脚手架仍豁免
+  assert.equal(isCriticRestrictedTarget('docs/foo.md', '/ws', '/ws'), false)
+  assert.equal(isMethodEditorRestrictedTarget('notes/foo.md', '/ws', '/ws'), false)
+})
+
+// 负例留证 2026-12-22：BUG-998 — drt_demo/final 为目录 symlink 时 validatePresentGuard 丢弃原始词法身份放行未审稿。
+test('BUG-998 validatePresentGuard：drt_demo/final 目录 symlink 不得绕过 present-prereq', () => {
+  const root = mkdtempSync(join(tmpdir(), 'dr-bug998-'))
+  try {
+    mkdirSync(join(root, 'drt_demo'), { recursive: true })
+    mkdirSync(join(root, 'data-v2'), { recursive: true })
+    writeFileSync(join(root, 'data-v2', 'v1.md'), '# unreviewed')
+    symlinkSync(join(root, 'data-v2'), join(root, 'drt_demo', 'final'))
+    const io = { existsSync: () => true, readTextSync: () => 'FAIL' }
+    const denied = validatePresentGuard({
+      args: { files: [{ path: 'drt_demo/final/v1.md' }] },
+      cwd: root,
+      workspaceRoot: root,
+      io,
+    })
+    assert.ok(denied !== null, 'symlinked final/ 必须被 present-prereq 拦截')
+    assert.match(denied ?? '', /present-prereq/)
+    const fromSub = validatePresentGuard({
+      args: { files: [{ path: 'v1.md' }] },
+      cwd: join(root, 'drt_demo', 'final'),
+      workspaceRoot: root,
+      io,
+    })
+    assert.ok(fromSub !== null, 'cd drt_demo/final 后相对 present 亦须被拒')
+    // 负控：普通非 drt_ 路径仍放行
+    assert.equal(validatePresentGuard({
+      args: { files: [{ path: 'data-v2/v1.md' }] },
+      cwd: root,
+      workspaceRoot: root,
+      io,
+    }), null)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+// 负例留证 2026-12-22：BUG-999 — bundleRelativeOf 在 cd drt_demo/review 击穿 BUG-942，且 drt_projects 工作区误拦非 bundle 文件。
+test('BUG-999 bundleRelativeOf：cd bundle 子目录守住嵌套 drt_notes，且 drt_* 命名工作区不误拦非 bundle 文件', () => {
+  assert.equal(isCriticRestrictedTarget('../drt_notes/review.md', '/ws/drt_demo/review', '/ws'), true)
+  assert.equal(isCriticRestrictedTarget('../drt_notes/review/readiness.json', '/ws/drt_demo/review', '/ws'), true)
+  assert.equal(
+    artifactOwnerRestriction('../drt_notes/final.md', '/ws/drt_demo/evidence', { isCritic: false, isTopLevelLead: false }, '/ws'),
+    null,
+    'bundle 内嵌套 drt_notes/final.md 不是根 final.md，不得误判为 lead 交付工件',
+  )
+  // drt_* 命名工作区根下的普通文件不得被误判为 bundle
+  assert.equal(isCriticRestrictedTarget('drafts/x.md', '/Users/alice/drt_projects', '/Users/alice/drt_projects'), false)
+  assert.equal(isMethodEditorRestrictedTarget('scratch.md', '/Users/alice/drt_projects', '/Users/alice/drt_projects'), false)
+  assert.equal(
+    artifactOwnerRestriction('final.md', '/Users/alice/drt_projects', { isCritic: false, isTopLevelLead: false }, '/Users/alice/drt_projects'),
+    null,
+  )
+  // 正控：drt_projects 下的真实 bundle 仍受保护
+  assert.equal(
+    artifactOwnerRestriction('drt_real/final.md', '/Users/alice/drt_projects', { isCritic: false, isTopLevelLead: false }, '/Users/alice/drt_projects')?.owner,
+    'lead',
+  )
 })

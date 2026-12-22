@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 修复落地
 severity: P0
 opened: 2026-12-22
 source: contract
@@ -7,7 +7,7 @@ source: contract
 
 # BUG-998：validatePresentGuard 丢弃原始词法路径——drt_<slug>/final 为目录 symlink 时绕过 present-prereq 交付未审稿
 
-> 严重级别：P0｜发现：2026-12-22｜状态：排查中
+> 严重级别：P0｜发现：2026-12-22｜状态：修复落地
 
 ## 抓法
 
@@ -23,7 +23,7 @@ Charter C1（RE-51 / RE-31）：对照 `guards/policy.ts` 写守卫（保留 `ra
 - 表面 / 边界：pack guards（guards/policy.ts）× vendor `tool-present` / ② 行为
 - DSH 不变量：fail-loud — 交付前置守卫与 `tool-present` 实际读取路径同源不可绕过
 - 触及面：pack 公共行为 / 运行态硬边界
-- 授权：等人拍板（P0 不自授权；本轮直派只报不修）
+- 授权：用户 2026-12-22 直派修复（本轮 goal）
 - 批：2026-12-22 classics 第五轮探索（post-MCP-V2 全仓深度扫描，C1–C8）
 
 ## 复现
@@ -52,3 +52,26 @@ validatePresentGuard({ args: { files: [{ path: 'drt_demo/final/v1.md' }] }, cwd:
 
 - `drt_demo/final -> data-v2` 时 `present("drt_demo/final/v1.md")` 与 `cd drt_demo/final` + `present("v1.md")` 均被拒。
 - 负控：普通非 `drt_*` 目录 `data-v2/v1.md`（无 `drt_` symlink）仍正常放行。
+
+## 修复落地（2026-12-22）
+
+```json fix-evidence
+{
+  "changes": [
+    "packages/deep-research-pack/src/guards/policy.ts",
+    "tests/pack/guards/guards-effect.spec.ts"
+  ],
+  "red": {
+    "command": "node_modules/.bin/vitest run tests/pack/guards/guards-effect.spec.ts -t BUG-998",
+    "exit": 1,
+    "output": "AssertionError: symlinked final/ 必须被 present-prereq 拦截"
+  },
+  "green": {
+    "command": "node_modules/.bin/vitest run tests/pack/guards/guards-effect.spec.ts -t BUG-998",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/pack/guards/guards-effect.spec.ts"
+  }
+}
+```

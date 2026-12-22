@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 修复落地
 severity: P0
 opened: 2026-12-22
 source: contract
@@ -7,7 +7,7 @@ source: contract
 
 # BUG-996：maskMarkdownLines 未剥离 UTF-8 BOM——围栏/注释/标题行首锚点全失效，review-readiness fail-open
 
-> 严重级别：P0｜发现：2026-12-22｜状态：排查中
+> 严重级别：P0｜发现：2026-12-22｜状态：修复落地
 
 ## 抓法
 
@@ -23,7 +23,7 @@ Charter C4（RE-51 / RE-31）：对照 `maskMarkdown()` 与 `maskMarkdownLines()
 - 表面 / 边界：pack lib（shared/markdown-mask.ts · review-readiness.ts · domain.ts） / ② 行为
 - DSH 不变量：fail-loud — 判据层不得因 BOM 改变语义裁决（RFC 8259 / CommonMark）
 - 触及面：pack 公共行为（同时经 `domain.maskMarkdownLines` 暴露给 MCP）
-- 授权：等人拍板（P0 不自授权；本轮直派只报不修）
+- 授权：用户 2026-12-22 直派修复（本轮 goal）
 - 批：2026-12-22 classics 第五轮探索（post-MCP-V2 全仓深度扫描，C1–C8）
 
 ## 复现
@@ -55,3 +55,26 @@ runTypeFromQuestionText('\uFEFF```\n研究类型: quick_factual\n```\n研究类�
 
 - 带/不带 `\uFEFF` 的同一输入在 `maskMarkdownLines`、`readinessOfSources`、`verdictAnalysisOf`、`decisionsLines`、`runTypeFromQuestionText`、`domain.maskMarkdownLines` 输出完全一致。
 - 负控：未在围栏内的 `readiness: FAIL` 带 BOM 仍判 FAIL；`\uFEFF<!--\nreadiness: PASS\n-->` 被遮罩。
+
+## 修复落地（2026-12-22）
+
+```json fix-evidence
+{
+  "changes": [
+    "packages/deep-research-pack/src/lib/shared/markdown-mask.ts",
+    "tests/run/gates/readiness-declaration.spec.ts"
+  ],
+  "red": {
+    "command": "node_modules/.bin/vitest run tests/run/gates/readiness-declaration.spec.ts -t BUG-996",
+    "exit": 1,
+    "output": "AssertionError: BOM+围栏内的 readiness: PASS 不得 fail-open (true !== false)"
+  },
+  "green": {
+    "command": "node_modules/.bin/vitest run tests/run/gates/readiness-declaration.spec.ts -t BUG-996",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/run/gates/readiness-declaration.spec.ts"
+  }
+}
+```

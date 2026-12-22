@@ -16,6 +16,7 @@
     "final-target.ts",
     "health.ts",
     "journal-wire.ts",
+    "json-strict.ts",
     "library-fold.ts",
     "markdown-mask.ts",
     "method-index.ts",

@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 修复落地
 severity: P0
 opened: 2026-12-22
 source: contract
@@ -7,7 +7,7 @@ source: contract
 
 # BUG-1001：workspaceProblem 用大小写敏感 relative()——macOS/Windows 下改大小写即可绕过 HOME/DSH_HOME/packRoot 保护
 
-> 严重级别：P0｜发现：2026-12-22｜状态：排查中
+> 严重级别：P0｜发现：2026-12-22｜状态：修复落地
 
 ## 抓法
 
@@ -23,7 +23,7 @@ Charter C2（RE-51 / RE-31）：在 macOS APFS 大小写不敏感文件系统上
 - 表面 / 边界：startup（src/startup/settings.ts） / ② 行为
 - DSH 不变量：fail-loud — 不得把 HOME、$DSH_HOME 或插件安装目录作为研究工作区
 - 触及面：入口链 / 安全边界
-- 授权：等人拍板（P0 不自授权；本轮直派只报不修）
+- 授权：用户 2026-12-22 直派修复（本轮 goal）
 - 批：2026-12-22 classics 第五轮探索（post-MCP-V2 全仓深度扫描，C1–C8）
 
 ## 复现
@@ -52,3 +52,26 @@ workspaceProblem('/users/bowhead', { home: '/Users/bowhead' })
 
 - `/users/bowhead`、`/USERS/BOWHEAD` 对 `home: '/Users/bowhead'` 均返回拒绝原因；`dshHome` 与 `packRoot` 大小写变体同理。
 - 负控：独立目录 `/tmp/my-research` 返回 `null`。
+
+## 修复落地（2026-12-22）
+
+```json fix-evidence
+{
+  "changes": [
+    "packages/deep-research-pack/src/startup/settings.ts",
+    "tests/pack/startup/startup.spec.ts"
+  ],
+  "red": {
+    "command": "node_modules/.bin/vitest run tests/pack/startup/startup.spec.ts -t BUG-1001",
+    "exit": 1,
+    "output": "AssertionError: 大小写变体不得绕过 HOME 保护"
+  },
+  "green": {
+    "command": "node_modules/.bin/vitest run tests/pack/startup/startup.spec.ts -t BUG-1001",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/pack/startup/startup.spec.ts"
+  }
+}
+```

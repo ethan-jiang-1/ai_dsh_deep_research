@@ -57,6 +57,7 @@ import {
   BUILTIN_PREFERENCES as BUILTIN_PREFERENCES_RAW,
 } from './lib/shared/config-tables.ts'
 import { maskMarkdownLines as maskMarkdownLinesInternal } from './lib/shared/markdown-mask.ts'
+import { parseStrictJson } from './lib/shared/json-strict.ts'
 import {
   DEFAULTS_FILE as DEFAULTS_FILE_RAW,
   DEFAULTS_SCHEMA,
@@ -488,11 +489,9 @@ export function decodeClaimsAndVerdicts(input: {
     if (text === null || text === undefined) return { state: 'absent', parsed: null }
     const clean = text.replace(/^\uFEFF/, '')
     if (clean.trim() === '') return { state: 'empty', parsed: null }
-    try {
-      return { state: 'ok', parsed: JSON.parse(clean) as unknown }
-    } catch {
-      return { state: 'invalid', parsed: null }
-    }
+    const strict = parseStrictJson(text)
+    if (!strict.ok) return { state: 'invalid', parsed: null }
+    return { state: 'ok', parsed: strict.value }
   }
 
   const rawClaims = parseJson(input.claimsText)

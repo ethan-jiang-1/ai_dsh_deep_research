@@ -425,3 +425,19 @@ test('BUG-905 finalPathOfWithin：Windows cwd containment 大小写不敏感', (
   assert.equal(finalPathOfWithin('C:\\WS\\drt_x\\final\\v1.md', 'C:\\ws'), 'drt_x/final/v1.md')
   assert.equal(finalPathOfWithin('C:\\ws\\drt_x\\final\\v1.md', 'C:\\ws'), 'drt_x/final/v1.md')
 })
+
+// 负例留证 2026-12-22：BUG-1002 — decodeDeliveredReceipt / deliveryFromReceipt 接受 ../etc slug 与非法 present.version。
+test('BUG-1002 decodeDeliveredReceipt / deliveryFromReceipt：拒绝穿越 slug 与非法 present.version', () => {
+  const traversal = { version: 1, slug: '../etc', acceptedAt: '2026-01-01', gate: { status: 'PASS' }, final: { version: 1 } }
+  assert.equal(decodeDeliveredReceipt(traversal).ok, false)
+  assert.equal(deliveryFromReceipt(traversal), null)
+
+  for (const badVersion of [-1, 0, 1.5, 1e100]) {
+    const receipt = { version: 1, slug: 'foo', acceptedAt: '2026-01-01', gate: { status: 'PASS' }, present: { version: badVersion }, final: { version: 1 } }
+    assert.equal(decodeDeliveredReceipt(receipt).ok, false, `present.version=${String(badVersion)} 必须拒收`)
+    assert.equal(deliveryFromReceipt(receipt), null, `deliveryFromReceipt 不得接受 ${String(badVersion)}`)
+  }
+  const good = { version: 1, slug: 'demo-1', acceptedAt: '2026-01-01', gate: { status: 'PASS' }, present: { version: 2 }, final: { version: 2 } }
+  assert.equal(decodeDeliveredReceipt(good).ok, true)
+  assert.equal(deliveryFromReceipt(good)?.path, 'drt_demo-1/final/v2.md')
+})

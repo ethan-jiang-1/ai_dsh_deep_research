@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 import { accessSync, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { mutateMethodLibrary, readLibraryFile, safeMethodLibraryPath, withMethodLibraryLock, withWorkspaceFileLock, writeLibraryFileAtomic } from '../../../packages/deep-research-pack/src/method-library-io.ts'
+import { mutateMethodLibrary, readLibraryFile, safeMethodLibraryPath, safeWorkspaceFilePath, withMethodLibraryLock, withWorkspaceFileLock, writeLibraryFileAtomic } from '../../../packages/deep-research-pack/src/method-library-io.ts'
 
 const root = () => mkdtempSync(join(tmpdir(), 'method-library-io-'))
 
@@ -142,4 +142,20 @@ test('BUG-617 withWorkspaceFileLock：pid<=0 不得误判存活，且死锁抢�
     const current = JSON.parse(readFileSync(lock, 'utf8')) as LockTokenPayload
     assert.equal(current.token, 'winner-live-token', '并发抢占者不得删除已属于另一活进程的锁')
   } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
+// 负例留证 2026-12-22：BUG-1000 — safeWorkspaceFilePath 在 ENOENT 分支跳过 containment 允许越界新建文件。
+test('BUG-1000 safeWorkspaceFilePath：ENOENT 亦拒绝 ../ 穿越、绝对路径与 symlink 父目录外逃', () => {
+  const dir = root(); const outside = root()
+  try {
+    assert.throws(() => safeWorkspaceFilePath(dir, '../NON_EXISTENT_ESCAPE.md', { createDir: false }), /工作区外|越界|路径/)
+    assert.throws(() => safeWorkspaceFilePath(dir, join(outside, 'escape.md'), { createDir: false }), /工作区外|越界|路径|相对文件名/)
+    symlinkSync(outside, join(dir, 'symdir'))
+    assert.throws(() => safeWorkspaceFilePath(dir, 'symdir/newfile.md', { createDir: false }), /工作区外|越界|symlink/)
+    // 正控：工作区内不存在的合法目标仍允许返回
+    assert.equal(safeWorkspaceFilePath(dir, 'method-library.md', { createDir: false }), join(dir, 'method-library.md'))
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+    rmSync(outside, { recursive: true, force: true })
+  }
 })

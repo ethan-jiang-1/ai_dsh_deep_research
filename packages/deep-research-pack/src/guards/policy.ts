@@ -257,13 +257,18 @@ export function normalizeGuardPath(raw: unknown, cwd?: string): string | null {
   return physicalAbs
 }
 
-function isRepoScaffoldPath(norm: string, cwd?: string): boolean {
+function isRepoScaffoldPath(norm: string, cwd?: string, workspaceRoot?: string): boolean {
+  const anchor = typeof workspaceRoot === 'string' && workspaceRoot.trim() !== '' ? workspaceRoot : cwd
   let rel = norm
-  if (typeof cwd === 'string' && cwd.trim() !== '' && isAbsolute(norm)) {
-    for (const base of [cwd, resolveRealThroughAncestors(cwd)]) {
-      const cwdNorm = posix.normalize(resolve(base).replaceAll('\\', '/')).replace(/\/+$/, '')
-      const computed = relative(cwdNorm, norm).replaceAll('\\', '/')
-      if (computed !== '' && !computed.startsWith('..') && !isAbsolute(computed)) {
+  let abs = norm
+  if (typeof cwd === 'string' && cwd.trim() !== '' && !isAnyAbsolutePath(norm)) {
+    abs = posix.normalize(resolve(cwd, norm).replaceAll('\\', '/')).replace(/\/+$/, '')
+  }
+  if (typeof anchor === 'string' && anchor.trim() !== '' && isAnyAbsolutePath(abs)) {
+    for (const base of [anchor, resolveRealThroughAncestors(anchor)]) {
+      const anchorNorm = posix.normalize(resolve(base).replaceAll('\\', '/')).replace(/\/+$/, '')
+      const computed = relative(anchorNorm, abs).replaceAll('\\', '/')
+      if (computed !== '' && !computed.startsWith('..') && !isAnyAbsolutePath(computed)) {
         rel = computed
         break
       }
@@ -313,8 +318,26 @@ const DRT_SEGMENT_RE = /^drt_[\w.-]+$/i
  *  BUG-859：祖先目录里的 `drt_*` 不夺权；BUG-942：cwd 与目标共同前缀之后的**首个**
  *  `drt_*` 才是 bundle root，bundle 内嵌套的 `drt_notes/` 不得重置 owner/critic 作用域。
  *  cwd 位于 bundle 子目录（共同前缀之后没有 `drt_*`）时退回最末段，保持 BUG-776 行为。 */
-function bundleRelativeOf(candidate: string, cwd?: string): string | null {
+function bundleRelativeOf(candidate: string, cwd?: string, workspaceRoot?: string): string | null {
   const normalized = candidate.replaceAll('\\', '/')
+  const anchor = typeof workspaceRoot === 'string' && workspaceRoot.trim() !== '' ? workspaceRoot : undefined
+  if (anchor !== undefined) {
+    const baseCwd = typeof cwd === 'string' && cwd.trim() !== '' ? cwd.trim().replaceAll('\\', '/') : anchor.trim().replaceAll('\\', '/')
+    const anchorAbs = posix.normalize(isAnyAbsolutePath(anchor.trim()) ? anchor.trim().replaceAll('\\', '/') : resolve(anchor).replaceAll('\\', '/')).replace(/\/+$/, '')
+    const candidateAbs = posix.normalize(isAnyAbsolutePath(normalized) ? normalized : `${baseCwd.replace(/\/+$/, '')}/${normalized}`)
+    const anchorParts = anchorAbs.split('/')
+    const candidateParts = candidateAbs.split('/')
+    let common = 0
+    while (common < anchorParts.length && common < candidateParts.length && anchorParts[common] === candidateParts[common]) {
+      common += 1
+    }
+    if (common === anchorParts.length) {
+      for (let i = common; i < candidateParts.length - 1; i += 1) {
+        if (DRT_SEGMENT_RE.test(candidateParts[i] ?? '')) return candidateParts.slice(i + 1).join('/')
+      }
+      return null
+    }
+  }
   if (typeof cwd === 'string' && cwd.trim() !== '') {
     const cwdAbs = posix.normalize(
       isAnyAbsolutePath(cwd.trim()) ? cwd.trim().replaceAll('\\', '/') : resolve(cwd).replaceAll('\\', '/'),
@@ -370,12 +393,12 @@ function rawGuardCandidates(pathStr: string, cwd?: string): readonly string[] {
  * `delivered.json` / `plan*` / `findings.md` / `leads.md` / `topics.md` / `review/claims.json` /
  * `final*` / `evidence/*` 等上游生产工件与证据（BUG-569 / BUG-776）。
  */
-export function isCriticRestrictedTarget(pathStr: string, cwd?: string): boolean {
+export function isCriticRestrictedTarget(pathStr: string, cwd?: string, workspaceRoot?: string): boolean {
   const norm = normalizeGuardPath(pathStr, cwd)
-  if (norm === null || isRepoScaffoldPath(norm, cwd)) return false
+  if (norm === null || isRepoScaffoldPath(norm, cwd, workspaceRoot)) return false
   let matchedBundle = false
   for (const candidate of [...resolvedGuardCandidates(norm, cwd), ...rawGuardCandidates(pathStr, cwd)]) {
-    const rel = bundleRelativeOf(candidate, cwd)
+    const rel = bundleRelativeOf(candidate, cwd, workspaceRoot)
     if (rel !== null) {
       matchedBundle = true
       if (!CRITIC_ALLOWED_BUNDLE_REL_RE.test(rel)) return true
@@ -395,12 +418,13 @@ export function artifactOwnerRestriction(
   pathStr: string,
   cwd: string | undefined,
   caller: { readonly isCritic: boolean; readonly isTopLevelLead: boolean },
+  workspaceRoot?: string,
 ): { readonly owner: 'critic' | 'lead'; readonly rel: string } | null {
   const norm = normalizeGuardPath(pathStr, cwd)
-  if (norm === null || isRepoScaffoldPath(norm, cwd)) return null
+  if (norm === null || isRepoScaffoldPath(norm, cwd, workspaceRoot)) return null
   const candidates = [...resolvedGuardCandidates(norm, cwd), ...rawGuardCandidates(pathStr, cwd)]
   for (const candidate of candidates) {
-    const rel = bundleRelativeOf(candidate, cwd)
+    const rel = bundleRelativeOf(candidate, cwd, workspaceRoot)
     if (rel === null) continue
     if (CRITIC_ALLOWED_BUNDLE_REL_RE.test(rel)) {
       if (!caller.isCritic) return { owner: 'critic', rel }
@@ -475,10 +499,14 @@ export function validateSandboxEscalationGuard(toolName: string, args: Record<st
 }
 
 /** Method Editor 禁止直接写入任何 `drt_<slug>/` 研究 bundle 路径（BUG-776：结合 cwd 解析相对路径）。 */
-export function isMethodEditorRestrictedTarget(pathStr: string, cwd?: string): boolean {
+export function isMethodEditorRestrictedTarget(pathStr: string, cwd?: string, workspaceRoot?: string): boolean {
   const norm = normalizeGuardPath(pathStr, cwd)
-  if (norm === null || isRepoScaffoldPath(norm, cwd)) return false
-  return [...resolvedGuardCandidates(norm, cwd), ...rawGuardCandidates(pathStr, cwd)].some(candidate => DRT_BUNDLE_RE.test(candidate))
+  if (norm === null || isRepoScaffoldPath(norm, cwd, workspaceRoot)) return false
+  const candidates = [...resolvedGuardCandidates(norm, cwd), ...rawGuardCandidates(pathStr, cwd)]
+  if (typeof workspaceRoot === 'string' && workspaceRoot.trim() !== '') {
+    return candidates.some(candidate => bundleRelativeOf(candidate, cwd, workspaceRoot) !== null)
+  }
+  return candidates.some(candidate => DRT_BUNDLE_RE.test(candidate))
 }
 
 /** 检查目录在盘上是否真实存在（遵循符号链接）。 */
@@ -711,6 +739,45 @@ function resolveFinalWithinCwd(
  *   ③ 非 quick_factual 须 `review/readiness.json` + `review.md` 终局均为 PASS（若 `review/claims.json` 在盘则 `finalRef` 须对齐）；
  *   ④ `question.md §Decisions` 须已有 HITL2 拍板记录行。
  */
+function extractRawPresentPaths(args: Record<string, unknown> | undefined): string[] {
+  const out: string[] = []
+  if (args === undefined) return out
+  const push = (v: unknown) => {
+    if (typeof v === 'string' && v.trim() !== '') out.push(v.trim())
+  }
+  if (Array.isArray(args.files)) {
+    for (const item of args.files) {
+      if (typeof item === 'string') push(item)
+      else if (item !== null && typeof item === 'object') {
+        const rec = item as Record<string, unknown>
+        push(rec.path ?? rec.file ?? rec.file_path ?? rec.filePath)
+      }
+    }
+  }
+  push(args.path ?? args.file ?? args.file_path ?? args.filePath)
+  return out
+}
+
+/**
+ * 把原始 present 路径按词法（不提前解引用目录 symlink）折成工作区根相对路径。
+ * 用于保留 `drt_demo/final -> /ws/data-v2` 这类目录 symlink 的词法身份（BUG-998）。
+ */
+function lexicalPresentPathForRoot(raw: string, cwd?: string, workspaceRoot?: string): string | null {
+  const absoluteRaw = guardAbsoluteRaw(raw, cwd)
+  if (absoluteRaw === null) return null
+  const lexical = posix.normalize(absoluteRaw.replaceAll('\\', '/')).replace(/\/+$/, '')
+  const root = workspaceRoot ?? cwd
+  if (typeof root !== 'string' || root.trim() === '') return lexical
+  const rootNorm = posix.normalize(
+    isAnyAbsolutePath(root.trim()) ? root.trim().replaceAll('\\', '/') : resolve(root).replaceAll('\\', '/'),
+  ).replace(/\/+$/, '')
+  const fold = (v: string): string => (/^[A-Za-z]:\//.test(v) ? v.toLowerCase() : v)
+  if (fold(lexical).startsWith(`${fold(rootNorm)}/`)) {
+    return lexical.slice(rootNorm.length + 1)
+  }
+  return lexical
+}
+
 export function validatePresentGuard(input: {
   readonly args: Record<string, unknown> | undefined
   /** 会话当前工作目录（`workingDirectory.ensure()` 的语义）；相对 present 路径按它解析。 */
@@ -720,13 +787,27 @@ export function validatePresentGuard(input: {
   readonly io: GuardDiskIo
 }): string | null {
   const root = input.workspaceRoot ?? input.cwd
-  const paths = extractPresentPaths(input.args, input.cwd, root)
+  const physicalPaths = extractPresentPaths(input.args, input.cwd, root)
+  const lexicalPaths = extractRawPresentPaths(input.args)
+    .map(raw => lexicalPresentPathForRoot(raw, input.cwd, root))
+    .filter((p): p is string => p !== null)
+  const paths = [...new Set([...physicalPaths, ...lexicalPaths])]
   if (paths.length === 0) return null
 
   const targets = paths.filter(
     p => resolveFinalWithinCwd(p, root) !== null || /(?:^|\/)(?:drt_[\w.-]+\/|final\.md$|final\/)/i.test(p),
   )
   if (targets.length === 0) return null
+
+  // BUG-998：词法路径命中 drt_*/final 族但物理路径逃逸到不同目录（目录 symlink）时直接 fail-closed。
+  for (const lex of lexicalPaths) {
+    const lexResolved = resolveFinalWithinCwd(lex, root)
+    if (lexResolved === null) continue
+    const phys = presentPathForRoot(lex, root, root)
+    if (phys !== null && phys !== lexResolved.normFinal && !phys.startsWith(`${bundleDirOf(lexResolved.normFinal) ?? '__none__'}`)) {
+      return '[guard:present-prereq] 交付副本路径含指向 bundle 外部/异处的目录 symlink，拒绝 present。'
+    }
+  }
 
   if (targets.some(p => /(?:^|\/)final\.md$/i.test(p))) {
     return '[guard:present-prereq] 禁止直接 present 工作稿 final.md；请先完成 Critic 审查 PASS 与 HITL2 拍板，将终稿忠实复制为 final/vN.md 与 final/readable-vN.md 后一并 present（读者版第一）。'

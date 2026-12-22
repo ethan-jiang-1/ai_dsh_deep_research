@@ -24,6 +24,7 @@
  */
 
 import { maskMarkdownLines } from '../shared/markdown-mask.ts'
+import { duplicateJsonKeyOf } from '../shared/json-strict.ts'
 
 type Readiness = 'PASS' | 'FAIL'
 /** 同一行出现互斥裸写判定 = 无法判定（D51：不取最后一个冒充）。 */
@@ -230,62 +231,7 @@ export interface ReadinessDeclaration {
  * - 畸形输入不 throw：扫描中断即返回「没发现重复键」，把语法判定留给 `JSON.parse` 的既有报错。
  * @returns 首个重复键名（已解码）；无重复 / 无法扫描 → null。
  */
-function duplicateKeyOf(text: string): string | null {
-  const decode = (raw: string): string => {
-    let out = ''
-    for (let i = 0; i < raw.length; i += 1) {
-      const ch = raw.charAt(i)
-      if (ch !== '\\') { out += ch; continue }
-      const next = raw[i + 1]
-      if (next === undefined) return out
-      if (next === 'u') {
-        const hex = raw.slice(i + 2, i + 6)
-        if (!/^[0-9a-fA-F]{4}$/.test(hex)) return out
-        out += String.fromCharCode(Number.parseInt(hex, 16))
-        i += 5
-        continue
-      }
-      const simple: Record<string, string> = { '"': '"', '\\': '\\', '/': '/', b: '\b', f: '\f', n: '\n', r: '\r', t: '\t' }
-      const mapped = simple[next]
-      if (mapped === undefined) return out
-      out += mapped
-      i += 1
-    }
-    return out
-  }
-  /** 从 `index`（须指向开引号）读一个字符串字面量；返回解码值与收尾下标（越界 → null）。 */
-  const readString = (index: number): { readonly value: string; readonly next: number } | null => {
-    let i = index + 1
-    let raw = ''
-    while (i < text.length) {
-      const ch = text.charAt(i)
-      if (ch === '\\') { raw += ch + text.charAt(i + 1); i += 2; continue }
-      if (ch === '"') return { value: decode(raw), next: i + 1 }
-      raw += ch
-      i += 1
-    }
-    return null
-  }
-  const stack: Array<Set<string>> = []
-  for (let i = 0; i < text.length; i += 1) {
-    const ch = text[i]
-    if (ch === '{') { stack.push(new Set()); continue }
-    if (ch === '[') { stack.push(new Set()); continue } // 数组里不存在键，占位保持嵌套深度
-    if (ch === '}' || ch === ']') { stack.pop(); continue }
-    if (ch !== '"') continue
-    const literal = readString(i)
-    if (literal === null) return null
-    i = literal.next - 1
-    let look = literal.next
-    while (look < text.length && /\s/.test(text[look] ?? '')) look += 1
-    if (text[look] !== ':') continue
-    const frame = stack[stack.length - 1]
-    if (frame === undefined) continue
-    if (frame.has(literal.value)) return literal.value
-    frame.add(literal.value)
-  }
-  return null
-}
+const duplicateKeyOf = duplicateJsonKeyOf
 
 const DECLARATION_KEYS = ['version', 'readiness', 'conditional', 'round', 'at', 'counts']
 const COUNT_KEYS = ['critical', 'major', 'minor', 'unverified', 'rechecked_urls']

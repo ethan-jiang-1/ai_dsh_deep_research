@@ -138,3 +138,33 @@ test('BUG-867 resolveContainedPath：bundle 内词法 + realpath 双重包含；
     assert.equal(resolveContainedPath(b, 'link.txt'), null, 'symlink 外逃')
   } finally { cleanup() }
 })
+
+// 负例留证 2026-12-22：BUG-1004 — provenanceOf 把越界/无效记录写入 prov.records，致 evidence-audit 读宿主文件并降级缺语料。
+test('BUG-1004 provenanceOf：越界或缺失字段的记录不得进入 prov.records 或降级缺语料', () => {
+  const { dir, cleanup } = makeRoot()
+  try {
+    const b = join(dir, 'drt_escape')
+    const sessions = join(dir, 'sessions')
+    mkdirSync(join(b, 'evidence'), { recursive: true })
+    mkdirSync(join(b, 'provenance'), { recursive: true })
+    mkdirSync(sessions, { recursive: true })
+    writeFileSync(join(dir, 'outside.txt'), 'secret-host-data')
+    const outsideHash = sha256OfFile(join(dir, 'outside.txt'))
+    writeFileSync(join(b, 'evidence', 'e1.md'), '---\nsource_url: file:///outside.txt\nretrieved_at: 2026-12-01\nquality: A\nfound_by: s\nsupports: [T1]\n---\n## 原文摘录\n')
+    writeFileSync(join(b, 'provenance', 'e1.json'), JSON.stringify({
+      kind: 'local-file',
+      path: '../outside.txt',
+      sha256: outsideHash,
+      retrieved_at: '2026-12-01',
+      channel: 'local',
+    }))
+    const p = checkProvenance(b)
+    assert.equal(p.records.size, 0, '越界 local-file 不得进入 prov.records')
+    assert.ok(p.findings.some(f => f.kind === 'provenance 路径越界'))
+    const audited = auditBundle(b, sessions)
+    assert.ok(
+      audited.findings.some(f => f.level === 'MAJOR' && f.kind === '语料窗零命中'),
+      '无有效 provenance 时缺语料必须保持 MAJOR',
+    )
+  } finally { cleanup() }
+})

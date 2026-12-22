@@ -199,13 +199,17 @@ export class SdkJsonRpcClient {
   }
 
   private handleLine(line: string): void {
-    let frame: JsonRpcFrame
+    let parsed: unknown
     try {
-      frame = JSON.parse(line) as JsonRpcFrame
+      parsed = JSON.parse(line) as unknown
     } catch {
       /* @silent-catch: 子进程 stdout 非 JSON 诊断行跳过，不中断 NDJSON RPC 解析流 */
       return
     }
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+      return
+    }
+    const frame = parsed as JsonRpcFrame
 
     if (frame.id !== undefined && typeof frame.method === 'string') {
       const id = frame.id

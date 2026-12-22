@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import type { Context } from '../../../vendor/dsh/vendor/cordis/src/index.ts'
 import { runStartup } from '../../../packages/deep-research-pack/src/startup/boot.ts'
-import { readSettings, writeSettings } from '../../../packages/deep-research-pack/src/startup/settings.ts'
+import { readSettings, workspaceProblem, writeSettings } from '../../../packages/deep-research-pack/src/startup/settings.ts'
 
 function stubAs<T>(partial: Partial<T>): T {
   return partial as T
@@ -233,7 +233,7 @@ test('env 来源：同一工作区复用 saved sessionId；换工作区不复用
 
 test('EXP-027 workspaceProblem：symlink 指向受保护目录（dshHome / home / packRoot）必须拒绝', async () => {
   const { symlinkSync } = await import('node:fs')
-  const { workspaceProblem } = await import('../../../packages/deep-research-pack/src/startup/settings.ts')
+  const { workspaceProblem: checkWorkspaceProblem } = await import('../../../packages/deep-research-pack/src/startup/settings.ts')
   const base = temp()
   const dshHome = join(base, 'dsh-home')
   const home = join(base, 'user-home')
@@ -246,8 +246,8 @@ test('EXP-027 workspaceProblem：symlink 指向受保护目录（dshHome / home 
   symlinkSync(dshHome, symDsh)
   symlinkSync(packRoot, symPack)
   try {
-    assert.ok(workspaceProblem(symDsh, { home, dshHome }) !== null, 'symlink 指向 dshHome 须拒绝')
-    assert.ok(workspaceProblem(symPack, { home, dshHome, packRoot }) !== null, 'symlink 指向 packRoot 须拒绝')
+    assert.ok(checkWorkspaceProblem(symDsh, { home, dshHome }) !== null, 'symlink 指向 dshHome 须拒绝')
+    assert.ok(checkWorkspaceProblem(symPack, { home, dshHome, packRoot }) !== null, 'symlink 指向 packRoot 须拒绝')
   } finally {
     cleanup(base)
   }
@@ -417,4 +417,23 @@ test('BUG-881 runStartup：sessions.create 在取消后才返回 → 不写 sett
     await run
     assert.equal(existsSync(join(home, 'deep-research', 'settings.json')), false, '取消后的 create 返回不得写 settings')
   } finally { cleanup(home); cleanup(dir) }
+})
+
+// 负例留证 2026-12-22：BUG-1001 — workspaceProblem 在大小写不敏感 FS 上被改写大小写绕过。
+test('BUG-1001 workspaceProblem：HOME / DSH_HOME / packRoot 在大小写不敏感文件系统下仍被拦截', () => {
+  if (process.platform === 'darwin' || process.platform === 'win32') {
+    const dir = temp()
+    try {
+      const upper = dir.toUpperCase()
+      if (existsSync(upper)) {
+        assert.notEqual(workspaceProblem(upper, { home: dir }), null, '大小写变体不得绕过 HOME 保护')
+        assert.notEqual(workspaceProblem(upper, { dshHome: dir }), null, '大小写变体不得绕过 DSH_HOME 保护')
+        assert.notEqual(workspaceProblem(upper, { packRoot: dir }), null, '大小写变体不得绕过 packRoot 保护')
+      }
+      const other = temp()
+      try {
+        assert.equal(workspaceProblem(other, { home: dir, dshHome: join(dir, '.dsh'), packRoot: join(dir, 'pack') }), null)
+      } finally { cleanup(other) }
+    } finally { cleanup(dir) }
+  }
 })

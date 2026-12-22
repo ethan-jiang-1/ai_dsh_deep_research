@@ -169,8 +169,26 @@ function resolveBestEffort(p: string): string {
 }
 
 const inside = (root: string, target: string): boolean => {
-  const rel = relative(resolveBestEffort(root), resolveBestEffort(target))
-  return rel === '' || (rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel))
+  const realRoot = resolveBestEffort(root)
+  const realTarget = resolveBestEffort(target)
+  const fold = (p: string): string => (process.platform === 'darwin' || process.platform === 'win32' ? p.toLowerCase() : p)
+  const rel = relative(fold(realRoot), fold(realTarget))
+  if (rel === '' || (rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel))) return true
+  // Fallback for case-insensitive filesystems/bind mounts: check matching (dev, ino) walking target ancestors.
+  try {
+    const rootStat = statSync(realRoot)
+    let cursor = realTarget
+    while (true) {
+      const st = statSync(cursor)
+      if (st.dev === rootStat.dev && st.ino === rootStat.ino) return true
+      const parent = dirname(cursor)
+      if (parent === cursor) break
+      cursor = parent
+    }
+  } catch {
+    /* @silent-catch: non-existent ancestor falls back to lexical containment result */
+  }
+  return false
 }
 
 /**

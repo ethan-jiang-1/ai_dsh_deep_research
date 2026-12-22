@@ -131,7 +131,9 @@ function scanMarkdownStructure(
   readonly fencedBlocks: readonly MarkdownFencedBlock[]
 } {
   const rawText: unknown = text
-  const safeText = typeof rawText === 'string' ? rawText : ''
+  const rawSafe = typeof rawText === 'string' ? rawText : ''
+  // BUG-996：统一在结构扫描入口剥离前导 UTF-8 BOM，避免第 1 行 ^ {0,3} 锚点（围栏/注释/标题）失效。
+  const safeText = rawSafe.charCodeAt(0) === 0xfeff ? rawSafe.slice(1) : rawSafe
   const rawLines = safeText.replace(/\r\n?/g, '\n').split('\n')
   const working = mask ? [...rawLines] : []
   const kinds: LineKind[] = mask ? Array.from<LineKind>({ length: rawLines.length }).fill('other') : []

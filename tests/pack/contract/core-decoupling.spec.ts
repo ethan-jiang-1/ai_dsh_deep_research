@@ -26,6 +26,7 @@ import { classifyHitlCard } from '../../../packages/deep-research-pack/src/hitl.
 import {
   BUILTIN_METHODS,
   createRunTracker,
+  decodeClaimsAndVerdicts,
   evaluateRunHealth,
   extractExecutiveSummary,
   parseReadinessDeclaration,
@@ -33,6 +34,10 @@ import {
   selectPreferredFinalFiles,
   serializeResearchDefaults,
 } from '../../../packages/deep-research-pack/src/domain.ts'
+import { readArtifact } from '../../../packages/deep-research-pack/src/lib/run/artifact-read.ts'
+import { parseBriefDocument } from '../../../packages/deep-research-pack/src/lib/run/brief-schema.ts'
+import { decodeDeliveredReceipt } from '../../../packages/deep-research-pack/src/lib/run/final-target.ts'
+import { duplicateJsonKeyOf, parseStrictJson } from '../../../packages/deep-research-pack/src/lib/shared/json-strict.ts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 
@@ -541,3 +546,29 @@ test('BUG-967：createRunTracker.health() 增量维护——与一次性折叠�
 })
 // 负例留证 2026-12-22：BUG-988 / BUG-989 — 退掉 CJK 词尾边界与 metadata 行遮罩 → 中文摘要标题/元信息行用例必红；
 //   负例留证 2026-12-22：BUG-990 — 把 domain.d.ts 断言放回 if (existsSync) → 隐藏 d.ts 时门禁仍绿（poc-990-gate.sh 输出 FALSE GREEN）。
+
+// 负例留证 2026-12-22：BUG-1003 — readArtifact / domain.decodeClaimsAndVerdicts / brief-schema 须拒绝重复 JSON 键（含 \uXXXX 转义键）。
+test('BUG-1003 严格 JSON 解码：readArtifact / domain / brief-schema 拒绝重复键与转义重复键', async () => {
+  assert.equal(duplicateJsonKeyOf('{"a":1,"\\u0061":2}'), 'a', 'json-strict 应识别 Unicode 转义重复键')
+  assert.equal(parseStrictJson('\ufeff{"a":1}').ok, true, 'json-strict 应剥离前导 BOM')
+  const dupDelivered = '{"version":1,"slug":"foo","acceptedAt":"2026-01-01","gate":{"status":"FAIL","status":"PASS"},"final":{"version":1}}'
+  const art = await readArtifact({
+    read: async () => ({ ok: true as const, value: { text: dupDelivered, bytes: dupDelivered.length } }),
+  } as never, 'delivered.json', { decoder: decodeDeliveredReceipt })
+  assert.equal(art.state, 'invalid', 'delivered.json 重复 status 键必须 invalid')
+
+  const dupEscapedVerdict = decodeClaimsAndVerdicts({
+    claimsText: '{"version":1,"claims":[{"id":"C1","text":"x","critical":true}]}',
+    verdictsTexts: ['{"version":1,"round":1,"verdicts":[{"claim_id":"C1","verdict":"unsupported","\\u0076erdict":"supported"}]}'],
+  })
+  assert.equal(dupEscapedVerdict.verdictsState, 'invalid', 'verdicts.json 转义重复键必须 invalid')
+
+  const dupBrief = parseBriefDocument('{"schemaVersion":1,"title":"A","title":"B","thesis":{"headline":"H","verdict":"V"},"kpis":[],"boundaries":{}}')
+  assert.equal(dupBrief.ok, false, 'brief.json 重复键必须失败')
+
+  // 正控：不同对象内的同名键仍合法
+  const nestedOk = await readArtifact({
+    read: async () => ({ ok: true as const, value: { text: '{"version":1,"slug":"foo","acceptedAt":"2026-01-01","gate":{"status":"PASS"},"present":{"version":1},"final":{"version":1}}', bytes: 120 } }),
+  } as never, 'delivered.json', { decoder: decodeDeliveredReceipt })
+  assert.equal(nestedOk.state, 'ok')
+})

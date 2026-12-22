@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 修复落地
 severity: P0
 opened: 2026-12-22
 source: contract
@@ -7,7 +7,7 @@ source: contract
 
 # BUG-1002：decodeDeliveredReceipt 与 deliveryFromReceipt 接受 ../etc slug 与负数/小数 present.version
 
-> 严重级别：P0｜发现：2026-12-22｜状态：排查中
+> 严重级别：P0｜发现：2026-12-22｜状态：修复落地
 
 ## 抓法
 
@@ -23,7 +23,7 @@ Charter C4（RE-51 / RE-31）：围绕 `final-target.ts` 做边界值 fuzz（tra
 - 表面 / 边界：pack lib（src/lib/run/final-target.ts） / ② 行为
 - DSH 不变量：fail-loud — 交付回执解码器必须严格拒绝非法 slug 与非正安全整数版本号
 - 触及面：pack 公共行为 / 路径安全边界
-- 授权：等人拍板（P0 不自授权；本轮直派只报不修）
+- 授权：用户 2026-12-22 直派修复（本轮 goal）
 - 批：2026-12-22 classics 第五轮探索（post-MCP-V2 全仓深度扫描，C1–C8）
 
 ## 复现
@@ -53,3 +53,26 @@ deliveryFromReceipt({ version: 1, slug: 'foo', acceptedAt: '2026-01-01', gate: {
 
 - `slug: "../etc"`、`slug: "a/b"`、`present.version: -1 / 1.5 / 1e100` 在 `decodeDeliveredReceipt` 返回 `{ ok: false }`，在 `deliveryFromReceipt` 返回 `null`。
 - 负控：合法 `slug: "demo-1"` + `present.version: 2` 仍返回 `{ ok: true }` 及 `drt_demo-1/final/v2.md`。
+
+## 修复落地（2026-12-22）
+
+```json fix-evidence
+{
+  "changes": [
+    "packages/deep-research-pack/src/lib/run/final-target.ts",
+    "tests/run/gates/final-target.spec.ts"
+  ],
+  "red": {
+    "command": "node_modules/.bin/vitest run tests/run/gates/final-target.spec.ts -t BUG-1002",
+    "exit": 1,
+    "output": "AssertionError: true !== false for slug ../etc"
+  },
+  "green": {
+    "command": "node_modules/.bin/vitest run tests/run/gates/final-target.spec.ts -t BUG-1002",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/run/gates/final-target.spec.ts"
+  }
+}
+```

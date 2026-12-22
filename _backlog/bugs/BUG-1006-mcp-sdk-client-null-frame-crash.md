@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 修复落地
 severity: P0
 opened: 2026-12-22
 source: contract
@@ -7,7 +7,7 @@ source: contract
 
 # BUG-1006：SdkJsonRpcClient.handleLine 收到合法 JSON 行 null 直接抛未捕获 TypeError 击杀整个 MCP Server
 
-> 严重级别：P0｜发现：2026-12-22｜状态：排查中
+> 严重级别：P0｜发现：2026-12-22｜状态：修复落地
 
 ## 抓法
 
@@ -23,7 +23,7 @@ worker stdout 输出一行合法 JSON `null\n` 时，`JSON.parse("null")` 返回
 - 表面 / 边界：mcp（mcp/src/sdk-client.ts） / ② 行为
 - DSH 不变量：fail-loud — 单个畸形/非对象 NDJSON 帧不得击杀整个长驻 MCP 服务进程
 - 触及面：mcp 公共行为
-- 授权：等人拍板（P0 不自授权；本轮直派只报不修）
+- 授权：用户 2026-12-22 直派修复（本轮 goal）
 - 批：2026-12-22 classics 第五轮探索（post-MCP-V2 全仓深度扫描，C1–C8）
 
 ## 复现
@@ -53,3 +53,26 @@ client.handleLine('null')
 ## 修复判据
 
 - 输入 `"null"`、`"123"`、`"true"`、`"[1,2]"`、`"{bad"` 均不抛异常且不中断后续合法 JSON-RPC 响应。
+
+## 修复落地（2026-12-22）
+
+```json fix-evidence
+{
+  "changes": [
+    "mcp/src/sdk-client.ts",
+    "mcp/tests/unit/deals-guard-compat.spec.ts"
+  ],
+  "red": {
+    "command": "node_modules/.bin/vitest run mcp/tests/unit/deals-guard-compat.spec.ts -t BUG-1006",
+    "exit": 1,
+    "output": "AssertionError: Got unwanted exception: Cannot read properties of null (reading 'id')"
+  },
+  "green": {
+    "command": "node_modules/.bin/vitest run mcp/tests/unit/deals-guard-compat.spec.ts -t BUG-1006",
+    "exit": 0
+  },
+  "guard": {
+    "path": "mcp/tests/unit/deals-guard-compat.spec.ts"
+  }
+}
+```

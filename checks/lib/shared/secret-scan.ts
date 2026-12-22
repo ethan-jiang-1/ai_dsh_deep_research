@@ -14,7 +14,7 @@ const PATTERNS = [
   { kind: 'google-api-key', re: /\bAIza[0-9A-Za-z_-]{35}\b/ },
   { kind: 'slack-token', re: /\bxox[baprs]-[0-9A-Za-z-]{10,}\b/ },
   { kind: 'private-key', re: /-----BEGIN (?:[A-Z0-9]+ )?PRIVATE KEY-----/ },
-  { kind: 'bearer-token', re: /\bBearer\s+[A-Za-z0-9._~+/=-]{20,}/ },
+  { kind: 'bearer-token', re: /\bBearer\s+[a-z0-9._~+/=-]{20,}/i },
 ]
 
 /** 一处命中（只给 kind/line：不回显命中原文）。 */
@@ -68,7 +68,7 @@ export function scanSecrets(entries: readonly { path: string, text: string }[]):
   return out.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : a.line - b.line))
 }
 
-import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import { existsSync, lstatSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 
 const DELIVERABLE_FILES = ['final.md', 'acceptance.md', 'delivered.json', 'manifest.json', 'audit.md', 'node-gate.md']
@@ -79,7 +79,15 @@ const PROCESS_FILES = ['run.md', 'question.md', 'topics.md', 'plan.md', 'leads.m
  */
 export function collectSecretScanFiles(bundleRoot: string, { all = false }: { all?: boolean } = {}): string[] {
   const files: string[] = []
-  const add = (rel: string): void => { if (existsSync(join(bundleRoot, rel))) files.push(rel) }
+  const add = (rel: string): void => {
+    try {
+      const st = lstatSync(join(bundleRoot, rel))
+      if (st.isSymbolicLink() || !st.isFile()) return
+      files.push(rel)
+    } catch {
+      /* missing file */
+    }
+  }
   for (const rel of DELIVERABLE_FILES) add(rel)
   if (existsSync(join(bundleRoot, 'final'))) {
     // BUG-868：正式交付物不只有 .md——final/*.html、final/brief*.json 与大小写 .MD 也要进

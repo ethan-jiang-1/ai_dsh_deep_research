@@ -17,6 +17,8 @@
  * 由源级守卫与浏览器场景覆盖。
  */
 
+import { parseStrictJson } from '../shared/json-strict.ts'
+
 /** 容器/读取三态（bundle、evidence 目录、final 目录等）。 */
 export type SourceRead = 'ok' | 'absent' | 'unreadable'
 
@@ -251,13 +253,9 @@ export async function readArtifact<T>(
   if (decoder === undefined) return { state: 'ok', text }
   if (text === null) return { state: 'invalid', text: null, value: null }
   const jsonText = text.replace(/^\uFEFF/, '')
-  let parsed: unknown
-  try {
-    parsed = JSON.parse(jsonText)
-  } catch {
-    return { state: 'invalid', text: null, value: null }
-  }
-  const decoded = decoder(parsed, jsonText)
+  const strict = parseStrictJson(text)
+  if (!strict.ok) return { state: 'invalid', text: null, value: null }
+  const decoded = decoder(strict.value, jsonText)
   if (!decoded.ok) return { state: 'invalid', text: null, value: null }
   return { state: 'ok', text, value: decoded.value }
 }

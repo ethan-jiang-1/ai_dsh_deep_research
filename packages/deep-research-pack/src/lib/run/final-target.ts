@@ -375,11 +375,19 @@ export function finalVersionOfPath(path: string | null | undefined): number | nu
 }
 
 /** 回执身份 = bundle 目录名（`drt_<slug>`）；驾驶舱传裸 slug。比较前只在一处剥前缀（BUG-352）。 */
+const SAFE_BUNDLE_SLUG_RE = /^[\w.-]+$/
+const MAX_DELIVERY_VERSION = 999_999
+const isValidDeliveryVersion = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isSafeInteger(value) && value >= 1 && value <= MAX_DELIVERY_VERSION
+
 /** `drt_<slug>` / `<slug>` → bare slug；非法 → null（回执 slug 与 bundle 目录对账共用）。 */
 export const bareBundleSlugOf = (value: unknown): string | null => {
   if (typeof value !== 'string') return null
   const bare = value.trim().replace(/^drt_/, '')
-  return bare === '' ? null : bare
+  if (bare === '') return null
+  if (bare === '<slug>') return bare
+  if (bare === '.' || bare === '..' || !SAFE_BUNDLE_SLUG_RE.test(bare)) return null
+  return bare
 }
 
 /** canonical `delivered.json` 边界校验结构（D51）。 */
@@ -410,9 +418,15 @@ export function decodeDeliveredReceipt(
   if (gate?.status !== 'PASS') return { ok: false, detail: 'delivered.json gate.status must be PASS' }
   const present = asRecord(record.present)
   const final = asRecord(record.final)
+  if (present !== null && 'version' in present && present.version !== undefined && !isValidDeliveryVersion(present.version)) {
+    return { ok: false, detail: 'delivered.json present.version must be a positive safe integer' }
+  }
+  if (final !== null && 'version' in final && final.version !== undefined && !isValidDeliveryVersion(final.version)) {
+    return { ok: false, detail: 'delivered.json final.version must be a positive safe integer' }
+  }
   const hasPresentPath = typeof present?.path === 'string' && present.path.trim() !== ''
-  const hasPresentVersion = typeof present?.version === 'number' && Number.isSafeInteger(present.version) && present.version > 0
-  const hasFinalVersion = typeof final?.version === 'number' && Number.isSafeInteger(final.version) && final.version > 0
+  const hasPresentVersion = isValidDeliveryVersion(present?.version)
+  const hasFinalVersion = isValidDeliveryVersion(final?.version)
   if (!hasPresentPath && !hasPresentVersion && !hasFinalVersion) {
     return { ok: false, detail: 'delivered.json missing present/final delivery target' }
   }

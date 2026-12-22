@@ -15,6 +15,7 @@ import { stripBom } from '../../../packages/deep-research-pack/src/lib/shared/te
 import { maskMarkdownLines } from '../../../packages/deep-research-pack/src/lib/shared/markdown-mask.ts'
 import { isEvidenceCardName } from '../../../packages/deep-research-pack/src/lib/run/artifact-content.ts'
 import { provenanceOf, sha256OfFile } from './provenance.ts'
+import { resolveContainedPath } from './bundle-path.ts'
 import { lensScanOf } from './protocol-core.ts'
 import { parseTopicsReport } from './findings-core.ts'
 
@@ -414,9 +415,11 @@ export function auditBundle(
   const prov = provenanceOf(bundleDir)
   findings.push(...prov.findings)
   const newRun = existsSync(join(bundleDir, 'run.md'))
-  const validLocal = new Map([...prov.records].filter(([, r]) =>
-    r.kind === 'local-file' && typeof r.sha256 === 'string' && typeof r.path === 'string'
-      && sha256OfFile(join(bundleDir, r.path)) === r.sha256.toLowerCase()))
+  const validLocal = new Map([...prov.records].filter(([, r]) => {
+    if (r.kind !== 'local-file' || typeof r.sha256 !== 'string' || typeof r.path !== 'string') return false
+    const contained = resolveContainedPath(bundleDir, r.path)
+    return contained !== null && sha256OfFile(contained) === r.sha256.toLowerCase()
+  }))
   const corpus = buildCorpus(sessionsRoot, basename(bundleDir), readLog)
   if (basename(bundleDir) && corpus.windowFiles === 0) {
     findings.push({

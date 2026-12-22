@@ -451,7 +451,7 @@ export function apply(
             '[guard:research-defaults-command-only] 禁止用 write/edit/apply_patch 直接修改工作区根 research-defaults.json；项目研究默认文件仅限 /research-defaults 命令或研究默认面板加锁写入。',
           )
         }
-        if (id.preset === 'method-editor' && writeTargets.some(t => isMethodEditorRestrictedTarget(t, cwd))) {
+        if (id.preset === 'method-editor' && writeTargets.some(t => isMethodEditorRestrictedTarget(t, cwd, workspaceRoot))) {
           return denyGuard(
             ctx,
             'METHOD_EDITOR_READONLY',
@@ -462,7 +462,7 @@ export function apply(
           )
         }
         const isCritic = callerIsCritic(ctx, exec)
-        if (isCritic && writeTargets.some(t => isCriticRestrictedTarget(t, cwd))) {
+        if (isCritic && writeTargets.some(t => isCriticRestrictedTarget(t, cwd, workspaceRoot))) {
           return denyGuard(
             ctx,
             'CRITIC_READONLY',
@@ -474,7 +474,7 @@ export function apply(
         }
         const isTopLevelLead = id.preset === 'lead' && !id.isSubagent && !isCritic
         for (const target of writeTargets) {
-          const violation = artifactOwnerRestriction(target, cwd, { isCritic, isTopLevelLead })
+          const violation = artifactOwnerRestriction(target, cwd, { isCritic, isTopLevelLead }, workspaceRoot)
           if (violation !== null) {
             return denyGuard(
               ctx,

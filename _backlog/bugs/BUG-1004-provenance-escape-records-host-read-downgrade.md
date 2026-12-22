@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 修复落地
 severity: P0
 opened: 2026-12-22
 source: contract
@@ -7,7 +7,7 @@ source: contract
 
 # BUG-1004：provenanceOf 将越界/无效 local-file 写入 prov.records——读取宿主任意文件并将缺语料降级为 INFO
 
-> 严重级别：P0｜发现：2026-12-22｜状态：排查中
+> 严重级别：P0｜发现：2026-12-22｜状态：修复落地
 
 ## 抓法
 
@@ -23,7 +23,7 @@ Charter C6（RE-51 / RE-31）：构造 `provenance/e1.json` 含 `path: "../../et
 - 表面 / 边界：run-gates（checks/lib/gates/provenance.ts · evidence-audit-core.ts） / ② 行为
 - DSH 不变量：fail-loud — 无效/越界 provenance 记录不得进入有效集或降级审计严重度
 - 触及面：门禁与验收合同
-- 授权：等人拍板（P0 不自授权；本轮直派只报不修）
+- 授权：用户 2026-12-22 直派修复（本轮 goal）
 - 批：2026-12-22 classics 第五轮探索（post-MCP-V2 全仓深度扫描，C1–C8）
 
 ## 复现
@@ -53,3 +53,27 @@ const p = provenanceOf(bundle)
 
 - `path: "../../etc/hosts"` 与缺 `retrieved_at`/`channel` 的记录不进入 `prov.records`，不触发对 bundle 外文件读取，且 `corpus.windowFiles === 0` 保持 `MAJOR`。
 - 负控：bundle 内合法 `local-file` 且 sha256 匹配仍正常计入 `validLocal`。
+
+## 修复落地（2026-12-22）
+
+```json fix-evidence
+{
+  "changes": [
+    "checks/lib/gates/provenance.ts",
+    "checks/lib/gates/evidence-audit-core.ts",
+    "tests/run/gates/provenance.spec.ts"
+  ],
+  "red": {
+    "command": "node_modules/.bin/vitest run tests/run/gates/provenance.spec.ts -t BUG-1004",
+    "exit": 1,
+    "output": "AssertionError: 越界 local-file 不得进入 prov.records (1 !== 0)"
+  },
+  "green": {
+    "command": "node_modules/.bin/vitest run tests/run/gates/provenance.spec.ts -t BUG-1004",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/run/gates/provenance.spec.ts"
+  }
+}
+```

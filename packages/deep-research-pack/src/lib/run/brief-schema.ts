@@ -5,6 +5,8 @@
  * 与诚实盲区拆成可机检、可溯源的 JSON 视图模型；事实源仍在 `final/vN.md` 与 `evidence/*.md`。
  */
 
+import { parseStrictJson } from '../shared/json-strict.ts'
+
 export const BRIEF_SCHEMA_VERSION = 1 as const
 export const FINAL_BRIEF_NAME = 'brief.json'
 const FINAL_BRIEF_VERSION_RE = /^brief-v([1-9]\d{0,5})\.json$/
@@ -147,13 +149,14 @@ function parseBlindspotStatus(raw: unknown): BriefBlindspotStatus | undefined {
 export function parseBriefDocument(
   rawText: string,
 ): { readonly ok: true; readonly value: BriefDocument } | { readonly ok: false; readonly error: string } {
-  const cleanText = rawText.replace(/^\uFEFF/, '')
-  let parsed: unknown
-  try {
-    parsed = JSON.parse(cleanText)
-  } catch (cause) {
-    return { ok: false, error: `invalid json: ${cause instanceof Error ? cause.message : String(cause)}` }
+  const strict = parseStrictJson(rawText)
+  if (!strict.ok) {
+    return {
+      ok: false,
+      error: strict.reason === 'duplicate_key' ? strict.detail : `invalid json: ${strict.detail}`,
+    }
   }
+  const parsed = strict.value
   if (!isPlainRecord(parsed)) return { ok: false, error: 'root must be a JSON object' }
   if (parsed.schemaVersion !== BRIEF_SCHEMA_VERSION) {
     return { ok: false, error: `schemaVersion must be ${String(BRIEF_SCHEMA_VERSION)}` }

@@ -35,7 +35,7 @@ import { ensureSdkProfile } from '../../src/bootstrap.ts'
 import { renderHttpOverlayYaml, renderStdioOverlayYaml, runDoctor } from '../../src/doctor.ts'
 import { FakeResearchRunner } from '../../src/fake-runner.ts'
 import { verifyBearerToken } from '../../src/http-server.ts'
-import { buildScrubbedChildEnv } from '../../src/sdk-client.ts'
+import { buildScrubbedChildEnv, SdkJsonRpcClient } from '../../src/sdk-client.ts'
 import { ResearchService } from '../../src/service.ts'
 import {
   AnswerInputSchema,
@@ -826,4 +826,16 @@ test('BUG-986：deals 写动词 oracle 必须与下游 isWriteVerbToolName 同�
     }
   }
 })
+})
+
+// 负例留证 2026-12-22：BUG-1006 — SdkJsonRpcClient.handleLine 收到合法 JSON "null" 直接抛 TypeError 崩进程。
+test('BUG-1006 SdkJsonRpcClient：忽略 null/primitive/array 等非对象 JSON-RPC 帧不崩溃', () => {
+  const client = Object.create(SdkJsonRpcClient.prototype) as {
+    pending: Map<string, unknown>
+    handleLine(line: string): void
+  }
+  client.pending = new Map()
+  for (const frame of ['null', '123', '"hello"', 'true', '[1,2,3]', '{not-json']) {
+    assert.doesNotThrow(() => client.handleLine(frame), `非对象帧 ${frame} 不得抛错`)
+  }
 })

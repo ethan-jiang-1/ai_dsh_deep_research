@@ -19,13 +19,37 @@ const LOCK_FILE = '.method-library.lock'
 const LOCK_STALE_MS = 30_000
 const LOCK_LIVE_SUSPECT_MS = 10 * 60_000
 
-/** 安全目标：拒绝 symlink/非普通文件/hardlink；realpath 必须在 cwd 内。 */
+/** 安全目标：拒绝 symlink/非普通文件/hardlink；realpath 必须在 cwd 内（含 ENOENT 时的父链校验，BUG-1000）。 */
 export function safeWorkspaceFilePath(cwd: string, fileName: string, options: { createDir?: boolean } = {}): string {
+  if (fileName === '' || fileName.includes('\0') || fileName.startsWith('/') || /^[A-Za-z]:[\\/]/.test(fileName)) {
+    throw new Error(`${fileName} 不是合法的工作区相对文件名，拒绝读写`)
+  }
+  const segments = fileName.replaceAll('\\', '/').split('/')
+  if (segments.some(seg => seg === '..')) {
+    throw new Error(`${fileName} 含路径穿越段 ..，解析到工作区外，拒绝读写`)
+  }
   if (options.createDir !== false) mkdirSync(cwd, { recursive: true })
   const path = join(cwd, fileName)
+  const assertParentContained = (): void => {
+    if (!existsSync(cwd)) return
+    const base = realpathSync(cwd)
+    let cursor = dirname(path)
+    while (!existsSync(cursor)) {
+      const parent = dirname(cursor)
+      if (parent === cursor) break
+      cursor = parent
+    }
+    const realCursor = realpathSync(cursor)
+    if (realCursor !== base && !realCursor.startsWith(`${base}${sep}`)) {
+      throw new Error(`${fileName} 父目录解析到工作区外，拒绝读写`)
+    }
+  }
   let st
   try { st = lstatSync(path) } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return path
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+      assertParentContained()
+      return path
+    }
     throw error
   }
   if (st.isSymbolicLink()) throw new Error(`${fileName} 是 symlink，拒绝读写（工作区文件必须是普通文件）`)

@@ -17,7 +17,7 @@ import { readFileSync } from 'node:fs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 import { readinessOfBundle } from '../../../checks/lib/shared/node-gate-contracts.ts'
-import { parseReadinessDeclaration, readinessOfSources } from '../../../packages/deep-research-pack/src/lib/review/review-readiness.ts'
+import { decisionsLines, parseReadinessDeclaration, readinessOfSources, runTypeFromQuestionText } from '../../../packages/deep-research-pack/src/lib/review/review-readiness.ts'
 import { deliveryGate } from '../../../checks/lib/gates/node-gate-delivery-gate.ts'
 import { withCompleteBundle } from './node-gate-helpers.ts'
 
@@ -268,4 +268,31 @@ test('BUG-991：readiness 的 round 须为有界安全整数、at 须为真实 I
   for (const at of ['2026-12-22T06:00:00Z', '2026-12-22T06:00+08:00', '2026-12-22']) {
     assert.equal(parseReadinessDeclaration(JSON.stringify({ ...base, at })).ok, true, `合法 at ${at} 必须通过`)
   }
+})
+
+// 负例留证 2026-12-22：BUG-996 — maskMarkdownLines 未剥 UTF-8 BOM 导致第 1 行围栏/注释/标题锚点全失效。
+test('BUG-996 maskMarkdownLines：前导 UTF-8 BOM 不得穿透围栏/注释/标题锚点', () => {
+  const fencedPass = readinessOfSources({
+    reviewText: '\uFEFF```\nreadiness: PASS\n```\n',
+    declarationText: null,
+    hasReviewDir: false,
+  })
+  assert.equal(fencedPass.pass, false, 'BOM+围栏内的 readiness: PASS 不得 fail-open')
+  assert.deepEqual(
+    decisionsLines('\uFEFF## Decisions\n- HITL2 定稿\n'),
+    ['- HITL2 定稿'],
+    'BOM+Decisions 标题必须被正常识别',
+  )
+  assert.equal(
+    runTypeFromQuestionText('\uFEFF```\n研究类型: quick_factual\n```\n研究类型: other\n'),
+    'other',
+    'BOM+围栏内的研究类型示例不得劫持正文',
+  )
+  // 互补正控：BOM + 非围栏真实 FAIL 仍判 FAIL
+  const realFail = readinessOfSources({
+    reviewText: '\uFEFFreadiness: FAIL\n',
+    declarationText: null,
+    hasReviewDir: false,
+  })
+  assert.equal(realFail.pass, false)
 })

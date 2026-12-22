@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "scope": "失败类普查 D-1（24）+ D-2（17）+ 探索批 A–F（BUG-160..208，49）+ 批 G（BUG-209..218）全量闭集；oracleType 与 asset-ledger 同源双向对账；反向：守卫标题声称的 BUG-nnn（≥191）必须入账；另收新批守卫 BUG-491（静默区播报门禁，provisional——卡未归档）；2026-12-05 批 BUG-640..656（17 张，含 655 的分屏去重）；2026-12-21 classics 第三轮批 BUG-910–944（35 张，guard-ledger 全量入账）；2026-12-22 classics 第四轮批 BUG-945–995（51 张，guard-ledger 全量入账）",
+  "scope": "失败类普查 D-1（24）+ D-2（17）+ 探索批 A–F（BUG-160..208，49）+ 批 G（BUG-209..218）全量闭集；oracleType 与 asset-ledger 同源双向对账；反向：守卫标题声称的 BUG-nnn（≥191）必须入账；另收新批守卫 BUG-491（静默区播报门禁，provisional——卡未归档）；2026-12-05 批 BUG-640..656（17 张，含 655 的分屏去重）；2026-12-21 classics 第三轮批 BUG-910–944（35 张，guard-ledger 全量入账）；2026-12-22 classics 第四轮批 BUG-945–995（51 张，guard-ledger 全量入账）；2026-12-22 classics 第五轮批 BUG-996–1078（推进中）",
   "bugs": [
     {
       "id": "BUG-001",
@@ -6559,6 +6559,94 @@
       "oracleType": "structured",
       "status": "closed",
       "redRecipe": "把 recordChanged 的 liveStage 与 derivedViewChanged 轮询同时去掉（stage 唤醒失效）→ 新 N19 红（旧 N19 仍绿，脚本 exit 1）"
+    },
+    {
+      "id": "BUG-996",
+      "mechanism": "scanMarkdownStructure 入口统一剥离前导 0xfeff BOM，杜绝首行围栏/注释/标题锚点被绕过",
+      "guard": "tests/run/gates/readiness-declaration.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "移除 scanMarkdownStructure 的 BOM 剥离 → BUG-996 用例红"
+    },
+    {
+      "id": "BUG-997",
+      "mechanism": "isRepoScaffoldPath 锚定不可变 workspaceRoot 而非可变 cwd",
+      "guard": "tests/pack/guards/guards-effect.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "恢复按 cwd 相对计算 → cd drt_demo 下 notes/final.md 绕过例红"
+    },
+    {
+      "id": "BUG-998",
+      "mechanism": "validatePresentGuard 双轨检查 lexical 与 physical 候选，拦截目录 symlink 绕过",
+      "guard": "tests/pack/guards/guards-effect.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "丢弃 lexical 候选只检 realpath → drt_demo/final symlink 绕过例红"
+    },
+    {
+      "id": "BUG-999",
+      "mechanism": "bundleRelativeOf 锚定不可变 workspaceRoot，消除子目录越界绕过与 drt_* 工作区误拦",
+      "guard": "tests/pack/guards/guards-effect.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "退回 cwd 锚定与祖先 drt_* 兜底 → ../drt_notes/review.md 用例红"
+    },
+    {
+      "id": "BUG-1000",
+      "mechanism": "safeWorkspaceFilePath 在 ENOENT 分支向上回溯最近存在祖先做 realpathSync containment 并拒绝对路径/..",
+      "guard": "tests/pack/contract/method-library-io.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "移除 ENOENT 祖先 realpath 回溯 → ../NON_EXISTENT_ESCAPE.md 放行例红"
+    },
+    {
+      "id": "BUG-1001",
+      "mechanism": "settings.ts inside() 在大小写不敏感 FS 折小写并用 (dev, ino) 祖先回溯兜底",
+      "guard": "tests/pack/startup/startup.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "退回大小写敏感 relative() → 大小写变体绕过 HOME 保护例红"
+    },
+    {
+      "id": "BUG-1002",
+      "mechanism": "bareBundleSlugOf 校验合法字符集且 decodeDeliveredReceipt 校验 present.version/final.version 安全正整数范围",
+      "guard": "tests/run/gates/final-target.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "放开 slug ../ 字符或移除 version 范围校验 → BUG-1002 用例红"
+    },
+    {
+      "id": "BUG-1003",
+      "mechanism": "抽共享 src/lib/shared/json-strict.ts（BOM 剥离 + Unicode 解码后重复键检测）并接入全部权威 JSON 解码器",
+      "guard": "tests/pack/contract/core-decoupling.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "退回原生 JSON.parse → 重复 status 键与 \\u0076erdict 转义键例红"
+    },
+    {
+      "id": "BUG-1004",
+      "mechanism": "provenanceOf 仅收通过 containment/校验的记录入 prov.records；evidence-audit-core 哈希前复用 resolveContainedPath",
+      "guard": "tests/run/gates/provenance.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "把未校验记录写入 prov.records 或跳过 resolveContainedPath → 越界 local-file 例红"
+    },
+    {
+      "id": "BUG-1005",
+      "mechanism": "secret-scan 白名单 add() 使用 lstatSync 拒 symlink 并给 bearer-token 正则加 /i",
+      "guard": "tests/run/shared/secret-scan.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "改回 statSync 或去掉 /i → symlinked final.md 与小写 bearer 用例红"
+    },
+    {
+      "id": "BUG-1006",
+      "mechanism": "SdkJsonRpcClient.handleLine 读取 frame.id 前收窄为非空非数组普通对象",
+      "guard": "mcp/tests/unit/deals-guard-compat.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "移除对象类型收窄 → 'null' 帧抛 TypeError 用例红"
     }
   ]
 }

@@ -56,34 +56,44 @@ export function provenanceOf(bundleDir: string): ProvenanceScanResult {
       findings.push({ level: 'MAJOR', file: `provenance/${f}`, kind: 'provenance 非法 kind', detail: `kind=${String(rec?.kind)}（允许 ${PROVENANCE_KINDS.join('/')}）` })
       continue
     }
+    let valid = true
     if (typeof rec.retrieved_at !== 'string' || rec.retrieved_at.trim() === '') {
       findings.push({ level: 'MAJOR', file: `provenance/${f}`, kind: 'provenance 缺时间', detail: 'retrieved_at 缺席' })
+      valid = false
     }
     if (typeof rec.channel !== 'string' || rec.channel.trim() === '') {
       findings.push({ level: 'MAJOR', file: `provenance/${f}`, kind: 'provenance 缺通道', detail: 'channel 缺席' })
+      valid = false
     }
     if (rec.kind === 'local-file') {
       if (typeof rec.path !== 'string' || rec.path.trim() === '') {
         findings.push({ level: 'MAJOR', file: `provenance/${f}`, kind: 'provenance 缺路径', detail: 'local-file 需要 path' })
+        valid = false
       } else if (/^([a-zA-Z]:)?[\\/]/.test(rec.path)) {
         findings.push({ level: 'MAJOR', file: `provenance/${f}`, kind: 'provenance 绝对路径', detail: 'local-file path 必须相对 run 根/仓根' })
+        valid = false
       } else {
         const contained = resolveContainedPath(bundleDir, rec.path)
         if (contained === null) {
           findings.push({ level: 'CRITICAL', file: `provenance/${f}`, kind: 'provenance 路径越界', detail: `local-file path 必须留在 run bundle 内（拒绝 ../ 与 symlink 外逃）：${rec.path}` })
+          valid = false
         } else {
           const actual = sha256OfFile(contained)
-          if (actual === null) findings.push({ level: 'CRITICAL', file: `provenance/${f}`, kind: 'local-file 缺席', detail: `读不到 ${rec.path}` })
-          else if (typeof rec.sha256 !== 'string' || rec.sha256.toLowerCase() !== actual) {
+          if (actual === null) {
+            findings.push({ level: 'CRITICAL', file: `provenance/${f}`, kind: 'local-file 缺席', detail: `读不到 ${rec.path}` })
+            valid = false
+          } else if (typeof rec.sha256 !== 'string' || rec.sha256.toLowerCase() !== actual) {
             findings.push({ level: 'CRITICAL', file: `provenance/${f}`, kind: 'local-file 哈希不符', detail: `声明 ${String(rec.sha256).slice(0, 12)}… / 实际 ${actual.slice(0, 12)}…` })
+            valid = false
           }
         }
       }
     }
     if (rec.kind === 'web' && typeof rec.url !== 'string') {
       findings.push({ level: 'MAJOR', file: `provenance/${f}`, kind: 'provenance 缺 URL', detail: 'web 需要 url' })
+      valid = false
     }
-    records.set(id, { ...rec })
+    if (valid) records.set(id, { ...rec })
   }
   return { records, findings }
 }
