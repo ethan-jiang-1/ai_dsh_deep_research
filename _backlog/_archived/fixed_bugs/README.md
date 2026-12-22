@@ -66,42 +66,6 @@
 | [BUG-938](BUG-938-inbox-migrated-method-coach-missing.md) | 收件台用「锚点专用」isInternalMethodSession 判据，把已迁入正式研究的 method-coach 报告挡在首屏之外（侧栏书架仍展示） | （2026-12-22 classics 第四轮批） | 2026-12-22 |
 | [BUG-937](BUG-937-evidence-feedback-timer-shared-stuck-copied.md) | ResearchEvidenceTab 的 copy / insert 共用同一个 feedbackTimerRef——copy 后 insert 会清掉 copy 的重置计时，「已复制」永久卡住 | （2026-12-22 classics 第四轮批） | 2026-12-22 |
 | [BUG-936](BUG-936-graph-follow-error-hidden-once-bound.md) | 已绑定 slug 后 graph follow 错误不可见，且 followAttempt 成功后永不重置——重试预算耗尽后的流错误既无横幅也无重试 | （2026-12-22 classics 第四轮批） | 2026-12-22 |
-| [BUG-935](BUG-935-focus-reading-scroll-restore-lost.md) | 「专注阅读」→ 返回丢失阅读位置——保存的 scrollTop 在进入切换时被对旧 body 消费并清空 | （2026-12-22 classics 第四轮批） | 2026-12-22 |
-| [BUG-934](BUG-934-defaults-panel-stale-family-toggle-lost.md) | DefaultsPanel 用陈旧渲染快照算下一次 source-family 补丁——快速连点 academic→official，academic 被静默覆盖 | （2026-12-22 classics 第四轮批） | 2026-12-22 |
-| [BUG-933](BUG-933-set-default-method-malformed-duplicate-accepted.md) | setDefaultMethodEntry 只数 well-formed 同名标题——1 合法 + 1 畸形同名时接受设默认，产出 2 条同名条目（upsert 对同文本拒绝） | （2026-12-22 classics 第四轮批） | 2026-12-22 |
-| [BUG-932](BUG-932-parse-method-section-fenced-heading.md) | parseMethodSection 不 mask 代码围栏——围栏里的 `## 研究方法` / `- 采用:` 冒充「本次研究」采用方法 | （2026-12-22 classics 第四轮批） | 2026-12-22 |
-| [BUG-931](BUG-931-method-library-edit-during-save-lost.md) | 保存 pending 期间表单仍可编辑——verified 结算时 `setDraft(null)` 静默吞掉这段编辑 | （2026-12-22 classics 第四轮批） | 2026-12-22 |
-| [BUG-930](BUG-930-method-library-save-preflight-discard-still-sends.md) | 保存预检在途（preparing）不受 operationLocked 保护——用户选另一条目确认丢弃草稿后，旧草稿的保存指令仍被派发 | （2026-12-22 classics 第四轮批） | 2026-12-22 |
-| [BUG-929](BUG-929-seeded-fork-projection-inherited-state.md) | BUG-903 只修了 run-state，research-projection 的 seeded fork 仍折叠继承前缀——fork 投影仍报 hitl_pending / delivered | （2026-12-22 classics 第四轮批） | 2026-12-22 |
-| [BUG-928](BUG-928-evidence-ref-uppercase-md-unresolved.md) | research-references 拒绝大写 `.MD` 证据卡——`@drt_x/evidence/Evidence.MD` 永远解析不出，但 discovery/read policy 都接受它 | （2026-12-22 classics 第四轮批） | 2026-12-22 |
-| [BUG-927](BUG-927-rerun-kind-case-label-undefined.md) | run-version 的 RERUN_DECLARATION_RE 有 /i 但 kind 不归一化——`Polish` 原样进入大小写敏感字典，标签渲染成 `undefined` | （2026-12-22 classics 第四轮批） | 2026-12-22 |
-| [BUG-926](BUG-926-research-projection-null-data-throw.md) | research-projection 在 pending HITL ask 有真实 callId 时遇到 `tool/result data:null` 直接抛 TypeError（契约说 malformed → 原样返回） | （2026-12-22 classics 第四轮批） | 2026-12-22 |
-| [BUG-925](BUG-925-follow-retry-tail-snapshot-resets-pending-hitl.md) | BUG-909 的 clean-end 重订把 useStatusFeed 的 events 换成了 50 条尾部快照（hasMore 被丢）——更早的 HITL ask 静默消失 | （2026-12-22 classics 第四轮批） | 2026-12-22 |
-| [BUG-924](BUG-924-precommit-route-skips-doc-budgets-owner-file.md) | pre-commit 改动面路由漏了 doc-budgets 的 owner 文件——改 `checks/doc-budgets.json` 后钩子不跑已红的 doc-budgets | （2026-12-22 classics 第四轮批） | 2026-12-22 |
-| [BUG-923](BUG-923-dist-manual-source-missing-vacuous-pass.md) | dist-manual-version 在源手册缺席时静默跳过正文比较——删掉 `tools/release/product-manual.md` 后门禁仍 PASS | （2026-12-22 classics 第四轮批） | 2026-12-22 |
-| [BUG-922](BUG-922-dist-manual-marker-missing-vacuous-body-check.md) | dist-manual-version 的正文新鲜度在 `## 一、` 锚点缺席时变空跑——indexOf -1 → slice(-1) 只比最后一个字符 | （2026-12-22 classics 第四轮批） | 2026-12-22 |
-| [BUG-921](BUG-921-version-range-spaced-operator-build-metadata.md) | satisfiesVersion 把 `>= 0.3.0`（运算符后空格）与带 `+build` 的合法 semver 判 false | （2026-12-22 classics 第四轮批） | 2026-12-22 |
-| [BUG-920](BUG-920-doctor-whitespace-workspace-env-mismatch.md) | 纯空白 DEEP_RESEARCH_WORKSPACE——doctor 当成已设置并报不存在，startup trim 后回落 settings 工作区 | （2026-12-22 classics 第四轮批） | 2026-12-22 |
-| [BUG-919](BUG-919-doctor-profile-name-rejects-vendor-valid.md) | doctor 的 validateProfileName 比 vendor 严——合法 profile 名（含空格/中文/_ 开头）直接 exit 2，且反向接受 node_modules | （2026-12-22 classics 第四轮批） | 2026-12-22 |
-| [BUG-918](BUG-918-doctor-workspace-accepts-startup-rejected.md) | doctor 的工作区校验只 existsSync——startup 会拒绝的 HOME / DSH_HOME / packRoot / 非目录，doctor 仍报 ok | （2026-12-22 classics 第四轮批） | 2026-12-22 |
-| [BUG-917](BUG-917-brief-schema-silent-enum-coercion.md) | parseBriefDocument 对非法枚举/类型静默改写成合法值——`stance:"bullish"`→mixed、`verifiedCount:"12"`→0、`blindspot.status:"made_up"`→unavailable | （2026-12-22 classics 第四轮批） | 2026-12-22 |
-| [BUG-916](BUG-916-review-coverage-gap-cards-counted.md) | review-contract 的 coverage 统计把 gap 卡当有效证据——矩阵说 0 张卡，覆盖门禁却接受「1 卡」 | （2026-12-22 classics 第四轮批） | 2026-12-22 |
-| [BUG-915](BUG-915-evidence-matrix-duplicate-supports-double-count.md) | foldEvidenceMatrix 按 supports 逐项累加不去重——同一张卡写两次 T1 被计为 2 张（cellCards 也重复） | （2026-12-22 classics 第四轮批） | 2026-12-22 |
-| [BUG-914](BUG-914-plan-gate-deps-only-snapshot-false-red.md) | planGate 的 factsOf 漏 deps（及 question/output/owner_role/task_id）——只改依赖的 v2 计划重写被当成「同图快照」误红 | （2026-12-22 classics 第四轮批） | 2026-12-22 |
-| [BUG-913](BUG-913-research-status-title-clean-end-stops-updates.md) | BUG-909 漏了活标题 ResearchStatusTitle——follow clean end 后 HITL 标题永不重订，停在 tabStatus | （2026-12-22 classics 第四轮批） | 2026-12-22 |
-| [BUG-912](BUG-912-audit-critical-count-fenced-report-accepted.md) | auditCriticalCount 不剥 markdown 围栏——整份结构化审计报告放进代码块仍判 valid / CRITICAL=0 | （2026-12-22 classics 第四轮批） | 2026-12-22 |
-| [BUG-911](BUG-911-strategy-wave-fence-workflow-without-wave.md) | strategyOf 的 hasWave 正则不剥围栏——plan 里的示例 `## Wave 执行` + `research-wave` 把 spawn 计划派生为 workflow，并让「workflow 无 Wave 拓扑」判据放行 | （2026-12-22 classics 第四轮批） | 2026-12-22 |
-| [BUG-910](BUG-910-verdict-audit-fenced-topic-claim-bypass.md) | verdict-audit 的 topicIds 仍裸扫 topicsText——围栏里的 `## T9` 能冒充合法 topic 让 claim-topic 判据放行 | （2026-12-22 classics 第四轮批） | 2026-12-22 |
-| [BUG-909](BUG-909-follow-clean-end-silently-stops-multiple-client-consumers.md) | follow 流 clean-end 后多路消费者静默停更（watchDelivery 已执行复现；useStatusFeed / HeaderPill / FinalTab / MemberActivity / GraphFeed 同型） | （2026-12-22 classics 第四轮批） | 2026-12-22 |
-| [BUG-908](BUG-908-version-range-caret-zero-zero-accepts-past-semver-bound.md) | `satisfiesVersion` 的 caret 对 `^0.0.x` 只比 minor 不比 patch——`^0.0.3` 错误接受 `0.0.4`/`0.0.9` | （2026-12-22 classics 第四轮批） | 2026-12-22 |
-| [BUG-907](BUG-907-graph-5s-poll-plan-loading-blanks-loaded-plan.md) | 研究图 5 秒轮询每次都 `plan-loading` 把已加载 plan 清成 null——图/节点每 5 秒闪空一次 | （2026-12-22 classics 第四轮批） | 2026-12-22 |
-| [BUG-906](BUG-906-finalmissing-gate-only-partial-other-status-projections-say-delivered.md) | BUG-887 的 `finalMissing` 门控只补了一部分——状态页的 focusPhase / 步骤条 / 版本面 / anchor / stalled / graph 仍把「终稿已删盘」当已交付 | （2026-12-22 classics 第四轮批） | 2026-12-22 |
-| [BUG-905](BUG-905-final-path-of-within-windows-containment-case-sensitive.md) | `finalPathOfWithin` 的 Windows cwd containment 大小写敏感——盘符/路径大小写不同即拒（合法交付被丢） | （2026-12-22 classics 第四轮批） | 2026-12-22 |
-| [BUG-904](BUG-904-doctor-credentials-parser-false-greens-vendor-rejected-yaml.md) | doctor 的手写凭据解析器仍把 vendor 会拒绝的 YAML 判绿——重复键 / 非字符串标量 / 带额外键的平面布局 | （2026-12-22 classics 第四轮批） | 2026-12-22 |
-| [BUG-903](BUG-903-seeded-fork-inherited-hitl-ask-lead-candidate.md) | seeded fork 继承的未答 HITL ask 仍被 `runStateOf` / `leadHitlCandidate` 当成本会话挂起——`hitl-answer` 会把答复投给 fork 副本 | （2026-12-22 classics 第四轮批） | 2026-12-22 |
-| [BUG-902](BUG-902-run-trajectory-tool-errors-reads-pre-v4-iserror.md) | `run-trajectory` 的 `toolErrors` 读 `data.isError`（v4 在 `data.message.isError`）——真实 v4 日志上工具错误恒 0 | （2026-12-22 classics 第四轮批） | 2026-12-22 |
-| [BUG-901](BUG-901-event-summary-reads-pre-v4-field-paths.md) | `eventSummary` 读 v3 字段路径（`data.isError` / `data.message.content` / `data.agentPreset`）——v4 真日志上错误/用户文本/preset 三处全静默错 | （2026-12-22 classics 第四轮批） | 2026-12-22 |
-| [BUG-900](BUG-900-hitl-fold-late-user-question-reply-never-clears-pending.md) | HITL 两套折叠器只把 `source.kind==='user'` 当「已应」——迟到的 `user-question-reply` 永不清 pending，普通 user 消息反而清掉 | （2026-12-22 classics 第四轮批） | 2026-12-22 |
 | [BUG-944](BUG-944-present-reader-first-order-not-enforced.md) | present guard 不检查 reader-first 顺序——audit-first 的 files 也能过，但报错文案/技能契约都说读者版「须置首位」 | （2026-12-21 classics 第三轮批） | 2026-12-21 |
 | [BUG-943](BUG-943-cold-snapshot-preset-ignores-selected.md) | cold reconcile 的 fallback snapshot 只读 header.agentPreset、忽略 agent-preset/selected——冷会话摘要停在 method-editor，占位标题「方法编辑」永不升级 | （2026-12-21 classics 第三轮批） | 2026-12-21 |
 | [BUG-942](BUG-942-nested-drt-owner-guard-scope-reset.md) | guards 的 owner/critic 作用域被嵌套 `drt_*` 目录重置——`drt_demo/final/drt_notes/v1.md` 对非 lead 变成可写（BUG-859 修复的反向洞） | （2026-12-21 classics 第三轮批） | 2026-12-21 |
@@ -111,57 +75,6 @@
 | [BUG-938](BUG-938-inbox-migrated-method-coach-missing.md) | 收件台用「锚点专用」isInternalMethodSession 判据，把已迁入正式研究的 method-coach 报告挡在首屏之外（侧栏书架仍展示） | （2026-12-21 classics 第三轮批） | 2026-12-21 |
 | [BUG-937](BUG-937-evidence-feedback-timer-shared-stuck-copied.md) | ResearchEvidenceTab 的 copy / insert 共用同一个 feedbackTimerRef——copy 后 insert 会清掉 copy 的重置计时，「已复制」永久卡住 | （2026-12-21 classics 第三轮批） | 2026-12-21 |
 | [BUG-936](BUG-936-graph-follow-error-hidden-once-bound.md) | 已绑定 slug 后 graph follow 错误不可见，且 followAttempt 成功后永不重置——重试预算耗尽后的流错误既无横幅也无重试 | （2026-12-21 classics 第三轮批） | 2026-12-21 |
-| [BUG-935](BUG-935-focus-reading-scroll-restore-lost.md) | 「专注阅读」→ 返回丢失阅读位置——保存的 scrollTop 在进入切换时被对旧 body 消费并清空 | （2026-12-21 classics 第三轮批） | 2026-12-21 |
-| [BUG-934](BUG-934-defaults-panel-stale-family-toggle-lost.md) | DefaultsPanel 用陈旧渲染快照算下一次 source-family 补丁——快速连点 academic→official，academic 被静默覆盖 | （2026-12-21 classics 第三轮批） | 2026-12-21 |
-| [BUG-933](BUG-933-set-default-method-malformed-duplicate-accepted.md) | setDefaultMethodEntry 只数 well-formed 同名标题——1 合法 + 1 畸形同名时接受设默认，产出 2 条同名条目（upsert 对同文本拒绝） | （2026-12-21 classics 第三轮批） | 2026-12-21 |
-| [BUG-932](BUG-932-parse-method-section-fenced-heading.md) | parseMethodSection 不 mask 代码围栏——围栏里的 `## 研究方法` / `- 采用:` 冒充「本次研究」采用方法 | （2026-12-21 classics 第三轮批） | 2026-12-21 |
-| [BUG-931](BUG-931-method-library-edit-during-save-lost.md) | 保存 pending 期间表单仍可编辑——verified 结算时 `setDraft(null)` 静默吞掉这段编辑 | （2026-12-21 classics 第三轮批） | 2026-12-21 |
-| [BUG-930](BUG-930-method-library-save-preflight-discard-still-sends.md) | 保存预检在途（preparing）不受 operationLocked 保护——用户选另一条目确认丢弃草稿后，旧草稿的保存指令仍被派发 | （2026-12-21 classics 第三轮批） | 2026-12-21 |
-| [BUG-929](BUG-929-seeded-fork-projection-inherited-state.md) | BUG-903 只修了 run-state，research-projection 的 seeded fork 仍折叠继承前缀——fork 投影仍报 hitl_pending / delivered | （2026-12-21 classics 第三轮批） | 2026-12-21 |
-| [BUG-928](BUG-928-evidence-ref-uppercase-md-unresolved.md) | research-references 拒绝大写 `.MD` 证据卡——`@drt_x/evidence/Evidence.MD` 永远解析不出，但 discovery/read policy 都接受它 | （2026-12-21 classics 第三轮批） | 2026-12-21 |
-| [BUG-927](BUG-927-rerun-kind-case-label-undefined.md) | run-version 的 RERUN_DECLARATION_RE 有 /i 但 kind 不归一化——`Polish` 原样进入大小写敏感字典，标签渲染成 `undefined` | （2026-12-21 classics 第三轮批） | 2026-12-21 |
-| [BUG-926](BUG-926-research-projection-null-data-throw.md) | research-projection 在 pending HITL ask 有真实 callId 时遇到 `tool/result data:null` 直接抛 TypeError（契约说 malformed → 原样返回） | （2026-12-21 classics 第三轮批） | 2026-12-21 |
-| [BUG-925](BUG-925-follow-retry-tail-snapshot-resets-pending-hitl.md) | BUG-909 的 clean-end 重订把 useStatusFeed 的 events 换成了 50 条尾部快照（hasMore 被丢）——更早的 HITL ask 静默消失 | （2026-12-21 classics 第三轮批） | 2026-12-21 |
-| [BUG-924](BUG-924-precommit-route-skips-doc-budgets-owner-file.md) | pre-commit 改动面路由漏了 doc-budgets 的 owner 文件——改 `checks/doc-budgets.json` 后钩子不跑已红的 doc-budgets | （2026-12-21 classics 第三轮批） | 2026-12-21 |
-| [BUG-923](BUG-923-dist-manual-source-missing-vacuous-pass.md) | dist-manual-version 在源手册缺席时静默跳过正文比较——删掉 `tools/release/product-manual.md` 后门禁仍 PASS | （2026-12-21 classics 第三轮批） | 2026-12-21 |
-| [BUG-922](BUG-922-dist-manual-marker-missing-vacuous-body-check.md) | dist-manual-version 的正文新鲜度在 `## 一、` 锚点缺席时变空跑——indexOf -1 → slice(-1) 只比最后一个字符 | （2026-12-21 classics 第三轮批） | 2026-12-21 |
-| [BUG-921](BUG-921-version-range-spaced-operator-build-metadata.md) | satisfiesVersion 把 `>= 0.3.0`（运算符后空格）与带 `+build` 的合法 semver 判 false | （2026-12-21 classics 第三轮批） | 2026-12-21 |
-| [BUG-920](BUG-920-doctor-whitespace-workspace-env-mismatch.md) | 纯空白 DEEP_RESEARCH_WORKSPACE——doctor 当成已设置并报不存在，startup trim 后回落 settings 工作区 | （2026-12-21 classics 第三轮批） | 2026-12-21 |
-| [BUG-919](BUG-919-doctor-profile-name-rejects-vendor-valid.md) | doctor 的 validateProfileName 比 vendor 严——合法 profile 名（含空格/中文/_ 开头）直接 exit 2，且反向接受 node_modules | （2026-12-21 classics 第三轮批） | 2026-12-21 |
-| [BUG-918](BUG-918-doctor-workspace-accepts-startup-rejected.md) | doctor 的工作区校验只 existsSync——startup 会拒绝的 HOME / DSH_HOME / packRoot / 非目录，doctor 仍报 ok | （2026-12-21 classics 第三轮批） | 2026-12-21 |
-| [BUG-917](BUG-917-brief-schema-silent-enum-coercion.md) | parseBriefDocument 对非法枚举/类型静默改写成合法值——`stance:"bullish"`→mixed、`verifiedCount:"12"`→0、`blindspot.status:"made_up"`→unavailable | （2026-12-21 classics 第三轮批） | 2026-12-21 |
-| [BUG-916](BUG-916-review-coverage-gap-cards-counted.md) | review-contract 的 coverage 统计把 gap 卡当有效证据——矩阵说 0 张卡，覆盖门禁却接受「1 卡」 | （2026-12-21 classics 第三轮批） | 2026-12-21 |
-| [BUG-915](BUG-915-evidence-matrix-duplicate-supports-double-count.md) | foldEvidenceMatrix 按 supports 逐项累加不去重——同一张卡写两次 T1 被计为 2 张（cellCards 也重复） | （2026-12-21 classics 第三轮批） | 2026-12-21 |
-| [BUG-914](BUG-914-plan-gate-deps-only-snapshot-false-red.md) | planGate 的 factsOf 漏 deps（及 question/output/owner_role/task_id）——只改依赖的 v2 计划重写被当成「同图快照」误红 | （2026-12-21 classics 第三轮批） | 2026-12-21 |
-| [BUG-913](BUG-913-research-status-title-clean-end-stops-updates.md) | BUG-909 漏了活标题 ResearchStatusTitle——follow clean end 后 HITL 标题永不重订，停在 tabStatus | （2026-12-21 classics 第三轮批） | 2026-12-21 |
-| [BUG-912](BUG-912-audit-critical-count-fenced-report-accepted.md) | auditCriticalCount 不剥 markdown 围栏——整份结构化审计报告放进代码块仍判 valid / CRITICAL=0 | （2026-12-21 classics 第三轮批） | 2026-12-21 |
-| [BUG-911](BUG-911-strategy-wave-fence-workflow-without-wave.md) | strategyOf 的 hasWave 正则不剥围栏——plan 里的示例 `## Wave 执行` + `research-wave` 把 spawn 计划派生为 workflow，并让「workflow 无 Wave 拓扑」判据放行 | （2026-12-21 classics 第三轮批） | 2026-12-21 |
-| [BUG-910](BUG-910-verdict-audit-fenced-topic-claim-bypass.md) | verdict-audit 的 topicIds 仍裸扫 topicsText——围栏里的 `## T9` 能冒充合法 topic 让 claim-topic 判据放行 | （2026-12-21 classics 第三轮批） | 2026-12-21 |
-| [BUG-909](BUG-909-follow-clean-end-silently-stops-multiple-client-consumers.md) | follow 流 clean-end 后多路消费者静默停更（watchDelivery 已执行复现；useStatusFeed / HeaderPill / FinalTab / MemberActi | （2026-12-21 classics 第二轮批） | 2026-12-21 |
-| [BUG-908](BUG-908-version-range-caret-zero-zero-accepts-past-semver-bound.md) | `satisfiesVersion` 的 caret 对 `^0.0.x` 只比 minor 不比 patch——`^0.0.3` 错误接受 `0.0.4`/`0.0.9` | （2026-12-21 classics 第二轮批） | 2026-12-21 |
-| [BUG-907](BUG-907-graph-5s-poll-plan-loading-blanks-loaded-plan.md) | 研究图 5 秒轮询每次都 `plan-loading` 把已加载 plan 清成 null——图/节点每 5 秒闪空一次 | （2026-12-21 classics 第二轮批） | 2026-12-21 |
-| [BUG-906](BUG-906-finalmissing-gate-only-partial-other-status-projections-say-delivered.md) | BUG-887 的 `finalMissing` 门控只补了一部分——状态页的 focusPhase / 步骤条 / 版本面 / anchor / stalled / graph 仍把「终稿已删盘」当 | （2026-12-21 classics 第二轮批） | 2026-12-21 |
-| [BUG-905](BUG-905-final-path-of-within-windows-containment-case-sensitive.md) | `finalPathOfWithin` 的 Windows cwd containment 大小写敏感——盘符/路径大小写不同即拒（合法交付被丢） | （2026-12-21 classics 第二轮批） | 2026-12-21 |
-| [BUG-904](BUG-904-doctor-credentials-parser-false-greens-vendor-rejected-yaml.md) | doctor 的手写凭据解析器仍把 vendor 会拒绝的 YAML 判绿——重复键 / 非字符串标量 / 带额外键的平面布局 | （2026-12-21 classics 第二轮批） | 2026-12-21 |
-| [BUG-903](BUG-903-seeded-fork-inherited-hitl-ask-lead-candidate.md) | seeded fork 继承的未答 HITL ask 仍被 `runStateOf` / `leadHitlCandidate` 当成本会话挂起——`hitl-answer` 会把答复投给 fork  | （2026-12-21 classics 第二轮批） | 2026-12-21 |
-| [BUG-902](BUG-902-run-trajectory-tool-errors-reads-pre-v4-iserror.md) | `run-trajectory` 的 `toolErrors` 读 `data.isError`（v4 在 `data.message.isError`）——真实 v4 日志上工具错误恒 0 | （2026-12-21 classics 第二轮批） | 2026-12-21 |
-| [BUG-901](BUG-901-event-summary-reads-pre-v4-field-paths.md) | `eventSummary` 读 v3 字段路径（`data.isError` / `data.message.content` / `data.agentPreset`）——v4 真日志上错误/用户 | （2026-12-21 classics 第二轮批） | 2026-12-21 |
-| [BUG-900](BUG-900-hitl-fold-late-user-question-reply-never-clears-pending.md) | HITL 两套折叠器只把 `source.kind==='user'` 当「已应」——迟到的 `user-question-reply` 永不清 pending，普通 user 消息反而清掉 | （2026-12-21 classics 第二轮批） | 2026-12-21 |
-| [BUG-899](BUG-899-final-path-of-within-dot-slash-absolute-bypass.md) | `finalPathOfWithin` 对 `./` 前缀的绝对路径不走 cwd containment → 跨 workspace 同 slug 终稿被别名成当前 cwd 的 bundle | （2026-12-21 classics 第二轮批） | 2026-12-21 |
-| [BUG-898](BUG-898-eof-name-case-sensitive-evidence-md-truncated-unreadable.md) | `EOF_NAME` 对 `evidence/*.md` 大小写敏感，而 discovery/policy 都接受 `.MD` → 大写证据卡被 40 行截断成 unreadable | （2026-12-21 classics 第二轮批） | 2026-12-21 |
-| [BUG-897](BUG-897-witness-scan-binds-slug-without-cwd-cross-workspace-hitl2-pass.md) | 门③ witness 扫描只按 slug 绑定、不按 cwd/工作区——另一工作区同名 `drt_x` 的 lead HITL2 答复可给本 bundle 判 PASS | （2026-12-21 classics 第二轮批） | 2026-12-21 |
-| [BUG-896](BUG-896-hygiene-abs-path-regex-misses-windows-forward-slash.md) | `hygieneOf` 的 `ABS_PATH_RE` 不认 Windows 正斜杠绝对路径 `C:/Users/…`（guard 自己归一出的形态） | （2026-12-21 classics 第二轮批） | 2026-12-21 |
-| [BUG-895](BUG-895-secret-scan-all-misses-review-json-and-zero-file-green.md) | `secret-scan --all` 从不枚举 `review/*.json`（claims/readiness/verdicts），且 0 文件时仍 exit 0「干净」 | （2026-12-21 classics 第二轮批） | 2026-12-21 |
-| [BUG-894](BUG-894-portable-bundle-path-symlink-realpath-basename-label.md) | `portableBundlePath` 对 symlink 的 bundle 目录用 realpath basename 当标签（`data-v2/…` 而非 `drt_x/…`）→ symlink | （2026-12-21 classics 第二轮批） | 2026-12-21 |
-| [BUG-893](BUG-893-home-path-regex-misses-json-escaped-windows-paths.md) | `HOME_PATH` 不认 JSON 转义后的 Windows 本机路径（`C:\\Users\\…`）与 `<`/`[` 边界——path-hygiene 漏放 | （2026-12-21 classics 第二轮批） | 2026-12-21 |
-| [BUG-892](BUG-892-markdown-structure-predicates-accept-fenced-headings-and-decisions.md) | Markdown 结构判据不过 `maskMarkdownLines`——代码围栏里的标题/决策行能冒充真实 §Protocol、§Decisions、final 六节 | （2026-12-21 classics 第二轮批） | 2026-12-21 |
-| [BUG-891](BUG-891-parse-session-facts-ignores-selected-after-header.md) | `parseSessionFacts` 只在 header 缺席时才读 `agent-preset/selected`，preset 切换后仍返回 header 旧值 | （2026-12-21 classics 第二轮批） | 2026-12-21 |
-| [BUG-890](BUG-890-lead-log-and-run-state-ignore-agent-preset-selected.md) | `isLeadLog` / `runStateOf` 只看会话头 `agentPreset`，不认 `agent-preset/selected` → 合法 lead 会话的 HITL/present | （2026-12-21 classics 第二轮批） | 2026-12-21 |
-| [BUG-889](BUG-889-runtype-fenced-field-and-template-placeholder-quick-factual.md) | `runTypeFromQuestionText` 把代码围栏内的「研究类型」字段与未填模板默认值判成 `quick_factual`，打开整套编制/审查豁免 | （2026-12-21 classics 第二轮批） | 2026-12-21 |
-| [BUG-888](BUG-888-method-watcher-clean-end-loop-and-stream-store-subscriber-leak.md) | clean-end 指数退避+上限；stream-store 错误路径 cleanup | （2026-12-20 classics 探索批 B） | 2026-12-20 |
-| [BUG-887](BUG-887-inbox-hub-sidebar-status-drift-on-version-and-workspace.md) | brief 版本排序/收件台过滤；sidebar cwd+slug；Hub 版本/状态；悬空回执与 finalMissing | （2026-12-20 classics 探索批 B） | 2026-12-20 |
-| [BUG-886](BUG-886-final-html-view-unreachable-in-studio-and-policy-split.md) | Studio 渲染 HTML；发现/policy 同源（非 ASCII/大写）；按版本选 HTML/watch | （2026-12-20 classics 探索批 B） | 2026-12-20 |
-| [BUG-885](BUG-885-final-tab-hitl-notice-never-wired-and-header-pill-misses-cwd.md) | final tab 注入 follow（全屏 HITL 提示条）；HeaderPill 折事件带 cwd | （2026-12-20 classics 探索批 B） | 2026-12-20 |
 | [BUG-810](BUG-810-llm-socket-isolation-misses-request-lowercase-method-and-spaced-root.md) | Request/string/URL 全形态、大小写无关 POST、精确 host/path、纯 fs 扫描 undici | （W13 批） | 2026-12-13 |
 | [BUG-801](BUG-801-method-library-ignores-agent-preset-selected-transitions.md) | 投影消费 `agent-preset/selected`；工具经 `agentPresets.presetForSession` 授权 | （W12 批） | 2026-12-13 |
 | [BUG-802](BUG-802-startup-settings-clobbers-saved-on-env-override-and-misses-tilde.md) | env 覆盖不覆写持久 settings；`~/` 复用 `expandHomePath` | （W11 批） | 2026-12-13 |
