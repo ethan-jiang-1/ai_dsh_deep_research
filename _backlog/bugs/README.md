@@ -76,18 +76,18 @@
 | [BUG-1106](BUG-1106-final-tab-html-blocked-and-cross-session-link.md) | P1 | contract | ResearchFinalTab 在 displayed 为空时阻断合法 HTML 视图，且放行跨会话 dsh-resource:// 证据链接 | 修复落地 |
 | [BUG-1107](BUG-1107-citation-hover-async-retry-race.md) | P1 | contract | CitationHoverLayer 缺请求序列号，慢请求 #1 晚于重试 #2 返回时覆写最新预览 | 修复落地 |
 | [BUG-1108](BUG-1108-mcp-cross-surface-projection-drift.md) | P1 | contract | MCP artifacts/service 与 domain 跨面分裂：summary 取陈旧稿、final symlink 遮蔽旧版、混拼活/持久化态、evidence symlink 报 ok | 修复落地 |
-| [BUG-1109](BUG-1109-guards-post-execute-streak-restore-race.md) | P1 | contract | post-execute block 恢复 priorStreakOnSuccess 遇 guard/abort 仍清零、并发下双倍叠加，且漏检 str_replace_editor/multiedit（BUG-1009 未闭环） | 排查中 |
-| [BUG-1110](BUG-1110-guards-artifact-owner-misses-question-protocol.md) | P1 | contract | artifactOwnerRestriction 未锁定 question.md/protocol.json/delivered.json，worker 可篡改绕过 Critic 与 HITL2 门 | 排查中 |
-| [BUG-1111](BUG-1111-method-library-tool-skips-composed-preset.md) | P1 | contract | method-library-tool.requireAuthorizedSession 漏调 agentPresets.composedPreset(agent.ctx)，与守卫身份判定分裂 | 排查中 |
-| [BUG-1112](BUG-1112-node-gate-cross-ws-and-hitl2-question-bypass.md) | P1 | contract | 第 5 轮跨工作区漏修 + approvalLabelOf 将「定稿吗？/是否定稿/待定稿/finalize?」误判为批准定稿 | 排查中 |
-| [BUG-1113](BUG-1113-delivery-gate-and-review-contract-waivers.md) | P1 | contract | node-gate-delivery-gate 否定句误豁免 Gate A1；review-contract 存在旧表回退、未遮罩脚注与历史轮豁免 | 排查中 |
-| [BUG-1114](BUG-1114-verdict-audit-dup-json-backslash-reparse.md) | P1 | contract | verdict-audit-core 裸 JSON.parse、claim.evidence 漏防反斜杠与 symlink、raw-reparse 放行重复 ID 与额外撤回字段 | 排查中 |
-| [BUG-1115](BUG-1115-evidence-audit-undefined-callid-poison.md) | P1 | contract | evidence-audit-core 中 undefined callId 碰撞污染 webChunks，击穿反自证边界 | 排查中 |
-| [BUG-1116](BUG-1116-provenance-orphan-downgrade-and-raw-json.md) | P1 | contract | provenance 孤儿记录将 MAJOR 降级为 INFO、裸 JSON.parse 拒合法 BOM 且放行空/javascript URL | 排查中 |
-| [BUG-1117](BUG-1117-schema-scan-case-cross-bundle-prose-bypass.md) | P1 | contract | schema-scan-core 忽略小写指令文件名、漏扫 `](../drt_...)`、漏 `file:///Users/...`，且散文误过 readiness 检查 | 排查中 |
-| [BUG-1118](BUG-1118-secret-scan-symlink-and-path-hygiene-empty.md) | P1 | contract | secret-scan 跟随 final/ symlink 或 ENOTDIR 崩溃；path-hygiene 空语料 exit 0 且漏小写 /users/ | 排查中 |
-| [BUG-1119](BUG-1119-run-accept-receipt-silent-zone-gaps.md) | P1 | contract | run-accept/run-receipt 存在未锚定 CRITICAL 正则、--sessions 参数碰撞、裸 readFileSync、漏 BOM；silent-zone 空白/BOM 前导绕过 | 排查中 |
-| [BUG-1120](BUG-1120-write-boundary-cquote-secrets-vendor-case.md) | P1 | toolchain | pre-commit write-boundary 被 C 转义文件名绕过、漏常见私钥/凭据文件、vendor/dsh 大小写敏感与缺失静默 | 排查中 |
+| [BUG-1109](BUG-1109-guards-post-execute-streak-restore-race.md) | P1 | contract | post-execute block 恢复 priorStreakOnSuccess 遇 guard/abort 仍清零、并发下双倍叠加，且漏检 str_replace_editor/multiedit（BUG-1009 未闭环） | 修复落地 |
+| [BUG-1110](BUG-1110-guards-artifact-owner-misses-question-protocol.md) | P1 | contract | artifactOwnerRestriction 未锁定 question.md/protocol.json/delivered.json，worker 可篡改绕过 Critic 与 HITL2 门 | 修复落地 |
+| [BUG-1111](BUG-1111-method-library-tool-skips-composed-preset.md) | P1 | contract | method-library-tool.requireAuthorizedSession 漏调 agentPresets.composedPreset(agent.ctx)，与守卫身份判定分裂 | 修复落地 |
+| [BUG-1112](BUG-1112-node-gate-cross-ws-and-hitl2-question-bypass.md) | P1 | contract | 第 5 轮跨工作区漏修 + approvalLabelOf 将「定稿吗？/是否定稿/待定稿/finalize?」误判为批准定稿 | 修复落地 |
+| [BUG-1113](BUG-1113-delivery-gate-and-review-contract-waivers.md) | P1 | contract | node-gate-delivery-gate 否定句误豁免 Gate A1；review-contract 存在旧表回退、未遮罩脚注与历史轮豁免 | 修复落地 |
+| [BUG-1114](BUG-1114-verdict-audit-dup-json-backslash-reparse.md) | P1 | contract | verdict-audit-core 裸 JSON.parse、claim.evidence 漏防反斜杠与 symlink、raw-reparse 放行重复 ID 与额外撤回字段 | 修复落地 |
+| [BUG-1115](BUG-1115-evidence-audit-undefined-callid-poison.md) | P1 | contract | evidence-audit-core 中 undefined callId 碰撞污染 webChunks，击穿反自证边界 | 修复落地 |
+| [BUG-1116](BUG-1116-provenance-orphan-downgrade-and-raw-json.md) | P1 | contract | provenance 孤儿记录将 MAJOR 降级为 INFO、裸 JSON.parse 拒合法 BOM 且放行空/javascript URL | 修复落地 |
+| [BUG-1117](BUG-1117-schema-scan-case-cross-bundle-prose-bypass.md) | P1 | contract | schema-scan-core 忽略小写指令文件名、漏扫 `](../drt_...)`、漏 `file:///Users/...`，且散文误过 readiness 检查 | 修复落地 |
+| [BUG-1118](BUG-1118-secret-scan-symlink-and-path-hygiene-empty.md) | P1 | contract | secret-scan 跟随 final/ symlink 或 ENOTDIR 崩溃；path-hygiene 空语料 exit 0 且漏小写 /users/ | 修复落地 |
+| [BUG-1119](BUG-1119-run-accept-receipt-silent-zone-gaps.md) | P1 | contract | run-accept/run-receipt 存在未锚定 CRITICAL 正则、--sessions 参数碰撞、裸 readFileSync、漏 BOM；silent-zone 空白/BOM 前导绕过 | 修复落地 |
+| [BUG-1120](BUG-1120-write-boundary-cquote-secrets-vendor-case.md) | P1 | toolchain | pre-commit write-boundary 被 C 转义文件名绕过、漏常见私钥/凭据文件、vendor/dsh 大小写敏感与缺失静默 | 修复落地 |
 | [BUG-1121](BUG-1121-mcp-sdk-runner-delivered-bypasses-idle-gates.md) | P1 | contract | SdkResearchRunner 在 deliveredPath !== null 时跳过全部 4 道 idle 安全门，FAIL/报错仍标 delivered | 排查中 |
 | [BUG-1122](BUG-1122-mcp-hitl-resolver-negation-and-broad-regex.md) | P1 | contract | hitl-resolver 否定词遗漏叠加 description 回退与宽泛正则，auto_all 会反向误选定稿/暂缓 | 排查中 |
 | [BUG-1123](BUG-1123-mcp-hitl-mixed-card-and-negated-recommended.md) | P1 | contract | hitl-resolver 混合卡仍自动应答敏感澄清子题，且 BUG-1078 残留漏掉 isn't recommended 等否定 | 排查中 |

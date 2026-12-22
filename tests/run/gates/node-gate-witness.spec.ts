@@ -13,7 +13,7 @@ import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
-import { hitl2ReplyInLogs, presentedInLogs, scanWitnessLogs } from '../../../checks/lib/shared/node-gate-session-gates.ts'
+import { approvalLabelOf, hitl2ReplyInLogs, presentedInLogs, scanWitnessLogs } from '../../../checks/lib/shared/node-gate-session-gates.ts'
 import { hitl2RowGate, isHitl2Mention, presentGate } from '../../../checks/lib/shared/node-gate-session-gates.ts'
 import { deriveAnchors } from '../../../packages/deep-research-pack/src/lib/events/hitl-fold.ts'
 import { closingProvenanceRow } from '../../../checks/lib/shared/hitl-provenance.ts'
@@ -41,7 +41,7 @@ const writeBundle = (root: string, slug = 'x') => {
 // 事件时间：契约日 2026-10-23 之后，保证 epoch 判据不误伤正常夹具。
 const T = Date.parse('2026-10-23T10:00:00+08:00')
 const at = (obj: Record<string, unknown>, time = T) => JSON.stringify({ ...obj, time })
-const head = (preset = 'lead', depth = 0) => at({ type: 'session', version: 4, id: 's', cwd: '/x', delegationDepth: depth, agentPreset: preset })
+const head = (preset = 'lead', depth = 0, cwd = '/x') => at({ type: 'session', version: 4, id: 's', cwd, delegationDepth: depth, agentPreset: preset })
 // 绑定信号：本 run 的 lead 写过 drt_<slug>/（bundle-bind 写强信号；真实 run 必有）
 const bind = (slug = 'x') => at({ type: 'tool/call', data: { turn: 1, callId: 'w1', name: 'write', arguments: JSON.stringify({ file_path: `drt_${slug}/question.md`, content: '# Q' }) } })
 const ask = (slug: string | number = 'x') => at({ type: 'tool/call', data: { turn: 1, callId: 'ask1', name: 'ask_user_question', arguments: JSON.stringify({ questions: [{ id: 'hitl2_delivery', header: '交付审阅（HITL2）', question: `按现稿定稿？drt_${slug}` }] }) } })
@@ -62,13 +62,13 @@ const askResult = (label = '定稿（按现稿交付）(Recommended)', time = T 
 const writeSession = (root: string, lines: string[], name = 'session.v4.jsonl') => {
   const dir = join(root, 'sessions', 'sess')
   mkdirSync(dir, { recursive: true })
-  writeFileSync(join(dir, name), [head(), ...lines].join('\n') + '\n')
+  writeFileSync(join(dir, name), [head('lead', 0, root), ...lines].join('\n') + '\n')
   return join(root, 'sessions')
 }
 const writeSessionAt = (root: string, lines: string[], { preset = 'lead', depth = 0, name = 'session.v4.jsonl' }: { preset?: string; depth?: number; name?: string } = {}) => {
   const dir = join(root, 'sessions', `${name}-dir`)
   mkdirSync(dir, { recursive: true })
-  writeFileSync(join(dir, name), [head(preset, depth), ...lines].join('\n') + '\n')
+  writeFileSync(join(dir, name), [head(preset, depth, root), ...lines].join('\n') + '\n')
   return join(root, 'sessions')
 }
 
@@ -638,4 +638,12 @@ test('BUG-897 witness 绑定 workspace：另一工作区同名 drt_x 的答复�
     assert.equal(scanWitnessLogs(sessionsRoot, 'x', { workspaceRoot: '/ws-a' }).boundLogs, 1, '正控：同工作区')
     assert.equal(scanWitnessLogs(sessionsRoot, 'x', { workspaceRoot: '/ws-b' }).boundLogs, 0, '另一工作区不得作证')
   } finally { a.cleanup() }
+})
+
+// 负例留证 2026-12-23：BUG-1112 — approvalLabelOf 拒绝疑问/待议/暂缓标签且英文否定词补 \b（不误杀 note: finalize）。
+test('BUG-1112 approvalLabelOf：疑问与暂缓标签返回 null，note: finalize 不被 no 误杀', () => {
+  for (const bad of ['定稿吗？', '是否定稿', '待定稿', '定稿暂缓', 'finalize?', 'finalize later']) {
+    assert.equal(approvalLabelOf(bad), null, `不得把 "${bad}" 误判为批准定稿`)
+  }
+  assert.equal(approvalLabelOf('note: finalize'), 'note: finalize', '单词边界 \\b 不得误杀 note: finalize')
 })

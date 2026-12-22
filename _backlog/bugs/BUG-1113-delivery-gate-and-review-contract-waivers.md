@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 修复落地
 severity: P1
 opened: 2026-12-23
 source: contract
@@ -7,7 +7,7 @@ source: contract
 
 # BUG-1113：node-gate-delivery-gate 否定句误豁免 Gate A1；review-contract 存在旧表回退、未遮罩脚注与历史轮豁免
 
-> 严重级别：P1｜发现：2026-12-23｜状态：排查中
+> 严重级别：P1｜发现：2026-12-23｜状态：修复落地
 
 ## 抓法
 
@@ -23,7 +23,7 @@ RE-51 Ch.05 门禁反审（注入否定/陈旧轮/围栏豁免探针）。
 - 表面 / 边界：run-gates（node-gate-delivery-gate.ts:57-64 · review-contract.ts:99-100,150-156,237-244） / ② 行为
 - DSH 不变量：fail-loud — 豁免条款必须严格限定当前轮且仅认肯定式正文
 - 触及面：门禁与验收合同
-- 授权：排查中（本轮用户直派只报不修；转修复就绪后再按授权面执行）
+- 授权：用户 2026-12-23 直派修复（本轮 goal）
 - 批：2026-12-23 classics 第六轮探索（RE-51 × RE-31 全仓深扫 + 第五轮修复复审）
 
 ## 复现
@@ -45,3 +45,27 @@ RE-51 Ch.05 门禁反审（注入否定/陈旧轮/围栏豁免探针）。
 ## 修复判据
 
 - 否定升级句不豁免 Gate A1；最新轮缺覆盖表报缺失；围栏内脚注与历史轮 `resolved-critical` 均不豁免当前轮问题。
+
+## 修复落地（2026-12-23）
+
+```json fix-evidence
+{
+  "changes": [
+    "checks/lib/gates/node-gate-delivery-gate.ts",
+    "checks/lib/gates/review-contract.ts",
+    "tests/run/gates/review-contract.spec.ts"
+  ],
+  "red": {
+    "command": "pnpm exec vitest run -t \"BUG-1113\" tests/run/gates/review-contract.spec.ts",
+    "exit": 1,
+    "output": "AssertionError: BUG-1113：第 2 轮缺覆盖表时不得回退第 1 轮旧表"
+  },
+  "green": {
+    "command": "pnpm exec vitest run -t \"BUG-1113\" tests/run/gates/review-contract.spec.ts",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/run/gates/review-contract.spec.ts"
+  }
+}
+```

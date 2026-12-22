@@ -272,28 +272,30 @@ function boundSlugsOf(events: readonly unknown[]): Set<string> {
 
 /** 批准标签的正向词表（HITL2 选项的肯定式）。 */
 const APPROVAL_LABEL_RE = /定稿|finalize|deliver as[- ]is/i
-/** 否定/继续调研的前缀与整句标记：`不定稿`、`未定稿`、`继续调研`、`do not finalize` 等。 */
-const APPROVAL_NEGATION_PREFIX_RE = /(?:不|未|没|别|勿|暂|暂缓|推迟|先不|继续|重新|再|取消|停止|拒绝|反对|否决|do not|don't|dont|never|not|no|defer|postpone|without|cancel|stop|hold|pending|reject|decline|refuse)/i
-const APPROVAL_CONTINUE_RE = /(?:继续调研|继续研究|再调研|重新调研|暂不|先不|待定|pending|hold off|on hold)/i
+/** 否定/继续调研的前缀与整句标记：`不定稿`、`未定稿`、`继续调研`、`do not finalize` 等（英文否定词带单词边界，防误杀 note: finalize，BUG-1112）。 */
+const APPROVAL_NEGATION_PREFIX_RE = /(?:不|未|没|别|勿|暂|暂缓|推迟|先不|待|稍后|是否|继续|重新|再|取消|停止|拒绝|反对|否决|\b(?:do not|don't|dont|never|not|no|defer|postpone|without|cancel|stop|hold|pending|reject|decline|refuse|later)\b)/i
+const APPROVAL_CONTINUE_RE = /(?:继续调研|继续研究|再调研|重新调研|暂不|先不|暂缓|稍后|待定|是否|pending|hold off|on hold|\blater\b)/i
 
 /**
  * HITL2 选项标签 → 是否构成「批准定稿」。
  * 只认肯定式：`按现稿定稿（Recommended）` 通过；`不定稿（继续调研）`、`do not finalize`、
- * `finalize? no` 一律不通过（2026-12-14 复盘：否定选项被当批准）。
+ * `finalize? no`、`定稿吗？`、`finalize later` 一律不通过（2026-12-14 复盘 + BUG-1112）。
  * @param label - 用户实际选中的标签（可为空串）。
  * @returns 原标签（通过）或 null（不构成批准）。
  */
 export function approvalLabelOf(label: string): string | null {
   const text = label.trim()
   if (text === '') return null
+  // BUG-1112：疑问句与暂缓标记一律不构成批准定稿。
+  if (/[?？]|吗|是否/.test(text)) return null
   const match = APPROVAL_LABEL_RE.exec(text)
   if (match === null) return null
   const prefix = text.slice(0, match.index)
   const suffix = text.slice(match.index + match[0].length)
   if (APPROVAL_NEGATION_PREFIX_RE.test(prefix)) return null
   if (APPROVAL_CONTINUE_RE.test(text)) return null
-  // BUG-873 / BUG-1059：中文后缀否定（定稿不行/先修改）、布尔否（finalize: false）与英文 reject/decline 判非批准。
-  if (/\b(?:no|not|never|reject|decline|refuse|false|deferred|postponed)\b|不行|不可以|不可行|拒绝|反对|否决|不同意/i.test(suffix)) return null
+  // BUG-873 / BUG-1059 / BUG-1112：中文后缀否定（定稿不行/先修改）、布尔否（finalize: false）、暂缓与英文 reject/decline 判非批准。
+  if (/\b(?:no|not|never|reject|decline|refuse|false|deferred|postponed|later)\b|不行|不可以|不可行|拒绝|反对|否决|不同意|暂缓|稍后/i.test(suffix)) return null
   return label
 }
 
@@ -509,9 +511,9 @@ export function presentedInLogs(
   sessionsRoot: string,
   slug: string,
   readLog: SessionLogReader = emptyOnUnreadableLogReader,
-  opts: { contract?: string | null | undefined } = {},
+  opts: { contract?: string | null | undefined; workspaceRoot?: string | null | undefined } = {},
 ): PresentedStatus {
-  return presentedStatusOf(scanWitnessLogs(sessionsRoot, slug, { readLog, contract: opts.contract ?? null }))
+  return presentedStatusOf(scanWitnessLogs(sessionsRoot, slug, { readLog, contract: opts.contract ?? null, workspaceRoot: opts.workspaceRoot ?? null }))
 }
 
 /**
@@ -525,9 +527,9 @@ export function hitl2ReplyInLogs(
   sessionsRoot: string,
   slug: string,
   readLog: SessionLogReader = emptyOnUnreadableLogReader,
-  opts: { contract?: string | null | undefined } = {},
+  opts: { contract?: string | null | undefined; workspaceRoot?: string | null | undefined } = {},
 ): RepliesStatus {
-  return repliesStatusOf(scanWitnessLogs(sessionsRoot, slug, { readLog, contract: opts.contract ?? null }))
+  return repliesStatusOf(scanWitnessLogs(sessionsRoot, slug, { readLog, contract: opts.contract ?? null, workspaceRoot: opts.workspaceRoot ?? null }))
 }
 
 /**
@@ -679,7 +681,7 @@ export function hitl2RowGate(
   } else {
     // 决策 = 事件链（D51）：绑定本 bundle 的 lead 会话里，最新交付审阅 ask 必须拿到 callId 绑定的答复。
     // 散文行只要求在场，不判 pending / 决策词——词表判型已删除（BUG-140/149 的类）。
-    const scan = witness ?? scanWitnessLogs(sessionsRoot, basename(bundleDir), { readLog, contract })
+    const scan = witness ?? scanWitnessLogs(sessionsRoot, basename(bundleDir), { readLog, contract, workspaceRoot: dirname(bundleDir) })
     const reply = repliesStatusOf(scan)
     if (reply.status === 'UNATTESTED') {
       gate = { status: 'UNATTESTED', detail: `§Decisions 有 ${mentions.length} 条 HITL2 记录行，但会话语料缺席——事件链无证据（无证据 ≠ PASS）` }
@@ -740,7 +742,7 @@ export function presentGate(
   const contract = epoch === '' ? null : epoch
   if (newContract && contract === null) return { status: 'RED', detail: 'run.md 契约纪元缺失/非法（schema 需 created，旧形态需合法 contract）——见证不能无下界采信' }
   if (newContract) {
-    const scan = witness ?? scanWitnessLogs(sessionsRoot, slug, { readLog, contract })
+    const scan = witness ?? scanWitnessLogs(sessionsRoot, slug, { readLog, contract, workspaceRoot: dirname(bundleDir) })
     const found = presentedStatusOf(scan)
     if (found.status === 'UNATTESTED') return { status: 'UNATTESTED', detail: found.detail }
     if (found.status !== 'FOUND') return { status: 'RED', detail: found.detail }

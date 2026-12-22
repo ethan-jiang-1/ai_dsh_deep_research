@@ -95,10 +95,9 @@ function extractCoverageTable(text: unknown): CoverageRow[] | null {
   return rows.length > 0 ? rows : null
 }
 
-/** 覆盖表：优先取当前生效终局块内的覆盖表，缺席再回退全文（防旧轮复审省略重写表时误红）；无表返回 null。 */
+/** 覆盖表：严格取当前生效终局块内的覆盖表，不得回退 r1 旧表（BUG-1113）。 */
 export function coverageTableOf(text: unknown): CoverageRow[] | null {
-  const active = activeReviewScope(text)
-  return extractCoverageTable(active) ?? extractCoverageTable(text)
+  return extractCoverageTable(activeReviewScope(text))
 }
 
 /** 覆盖表问题（无 lens 的 run = []；review 缺席 = []，交付门另判）。 */
@@ -148,10 +147,11 @@ export function coverageIssues(bundleDir: string): string[] {
     }
   }
   const activeText = activeReviewScope(lines.join('\n'))
+  const activeMaskedLines = maskMarkdownLines(activeText)
   const footnoteAccountsFor = (stems: string[]): boolean => stems.length > 0 && stems.every((stem) => {
     const shortId = /^([a-z]+-\d+)\b/i.exec(stem)?.[1] ?? null
     const idRe = shortId === null ? null : new RegExp(`(?<![A-Za-z0-9-])${shortId}(?![A-Za-z0-9-])`, 'i')
-    return activeText.split('\n').some(l => (l.includes(stem) || (idRe !== null && idRe.test(l)))
+    return activeMaskedLines.some(l => (l.includes(stem) || (idRe !== null && idRe.test(l)))
       && /(?:跨行|不落格|跨\s*topic|脚注|注\s*\d)/i.test(l))
   })
   const rows = coverageTableOf(lines.join('\n'))

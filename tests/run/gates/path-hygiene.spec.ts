@@ -208,3 +208,20 @@ test('BUG-1063 path-hygiene：拦截正斜杠 C:/Users/ 与 file:///C:/Users/，
   assert.equal(portableBundlePath('C:\\Users\\alice\\x.md', '/ws/drt_x'), null)
   assert.equal(portableBundlePath('C:/Users/alice/x.md', '/ws/drt_x'), null)
 })
+
+// 负例留证 2026-12-23：BUG-1118 — HOME_PATH 大小写无关与 file://localhost/；secret-scan 校验 final/ symlink；path-hygiene 空语料非 0。
+test('BUG-1118 path-hygiene & secret-scan：/users/ 与 file://localhost/ 命中，空目录 path-hygiene exit!=0', async () => {
+  const { execFileSync } = await import('node:child_process')
+  assert.equal(findHomePaths('see /users/alice/doc.md').length, 1, 'BUG-1118：小写 /users/ 必须命中')
+  assert.equal(findHomePaths('see file://localhost/Users/alice/doc.md').length, 1, 'BUG-1118：file://localhost/Users/ 必须命中')
+  const emptyDir = mkdtempSync(join(tmpdir(), 'ph-empty-1118-'))
+  try {
+    let status = 0
+    try {
+      execFileSync(process.execPath, ['checks/run-gates/path-hygiene.ts', emptyDir], { stdio: 'pipe' })
+    } catch (e) {
+      status = (e as { status?: number }).status ?? 1
+    }
+    assert.notEqual(status, 0, 'BUG-1118：空目录 path-hygiene 必须非 0（空语料 ≠ 通过）')
+  } finally { rmSync(emptyDir, { recursive: true, force: true }) }
+})

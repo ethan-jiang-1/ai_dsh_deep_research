@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 修复落地
 severity: P1
 opened: 2026-12-23
 source: contract
@@ -7,7 +7,7 @@ source: contract
 
 # BUG-1111：method-library-tool.requireAuthorizedSession 漏调 agentPresets.composedPreset(agent.ctx)，与守卫身份判定分裂
 
-> 严重级别：P1｜发现：2026-12-23｜状态：排查中
+> 严重级别：P1｜发现：2026-12-23｜状态：修复落地
 
 ## 抓法
 
@@ -23,7 +23,7 @@ RE-31 Ch.02 跨层身份对比（`method-library-tool.ts` vs `guards/index.ts` &
 - 表面 / 边界：pack host tool（src/method-library-tool.ts:131-139） / ② 行为
 - DSH 不变量：fail-loud — 所有权限判定必须使用唯一预设解析顺位
 - 触及面：pack 公共行为 / 授权一致性
-- 授权：排查中（本轮用户直派只报不修；转修复就绪后再按授权面执行）
+- 授权：用户 2026-12-23 直派修复（本轮 goal）
 - 批：2026-12-23 classics 第六轮探索（RE-51 × RE-31 全仓深扫 + 第五轮修复复审）
 
 ## 复现
@@ -45,3 +45,26 @@ RE-31 Ch.02 跨层身份对比（`method-library-tool.ts` vs `guards/index.ts` &
 ## 修复判据
 
 - 当 `composedPreset` 返回非预期角色时，`method-library-tool` 与 `guards` 一致拒绝越权调用。
+
+## 修复落地（2026-12-23）
+
+```json fix-evidence
+{
+  "changes": [
+    "packages/deep-research-pack/src/method-library-tool.ts",
+    "tests/pack/contract/method-library-tool-defaults.spec.ts"
+  ],
+  "red": {
+    "command": "pnpm exec vitest run -t \"BUG-1111\" tests/pack/contract/method-library-tool-defaults.spec.ts",
+    "exit": 1,
+    "output": "composedPreset=critic did not reject when presetForSession=lead"
+  },
+  "green": {
+    "command": "pnpm exec vitest run -t \"BUG-1111\" tests/pack/contract/method-library-tool-defaults.spec.ts",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/pack/contract/method-library-tool-defaults.spec.ts"
+  }
+}
+```

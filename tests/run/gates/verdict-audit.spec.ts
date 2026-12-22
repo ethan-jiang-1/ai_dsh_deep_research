@@ -693,3 +693,18 @@ test('BUG-910：topics.md 围栏内的 ## T9 不得冒充真实 topic', () => {
   const real = auditClaimVerdicts({ ...base, topicsText: '## T1\n\n真实主题。\n\n## T9\n\n真实主题。\n' })
   assert.ok(!codes(real).includes('claim-topic'), '负控：真实 ## T9 仍放行')
 })
+
+// 负例留证 2026-12-23：BUG-1114 — verdict-audit 拒收重复键 JSON、反斜杠越界 evidence 路径及 batch.raw 重复 claim_id。
+test('BUG-1114 verdict-audit：拒重复键 JSON、反斜杠越界 evidence 路径及 raw 重复 claim_id', () => {
+  const dupClaimsJson = '{"version":2,"finalRef":1,"finalRef":2,"claims":[]}'
+  const dupRes = auditClaimVerdicts({ ...fixture(), claimsText: dupClaimsJson })
+  assert.ok(codes(dupRes).includes('claims-invalid'), 'BUG-1114：重复键 claims.json 必须报红')
+
+  const badEvClaim = { ...C1, evidence: ['..\\question.md'] }
+  const evRes = auditClaimVerdicts({ ...fixture({ claims: [badEvClaim] }), bundleFiles: ['evidence/a.md'] })
+  assert.ok(codes(evRes).includes('claim-evidence'), 'BUG-1114：反斜杠越界 evidence 路径必须报红')
+
+  const dupRaw = JSON.stringify([ITEM, { ...ITEM, verdict: 'unsupported', reason: 'override' }])
+  const rawRes = auditClaimVerdicts(fixture({ raw: dupRaw, verdicts: [withBatch(ITEM)] }))
+  assert.ok(codes(rawRes).includes('raw-reparse'), 'BUG-1114：batch.raw 含重复 claim_id 必须报 raw-reparse')
+})

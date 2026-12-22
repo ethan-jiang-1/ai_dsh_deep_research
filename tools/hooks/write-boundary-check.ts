@@ -11,7 +11,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 
 // 两态正本 = checks/lib/repo/git-env.ts：父仓索引面保留 GIT_INDEX_FILE（git commit -a /
 // 局部路径提交的临时索引），子模块面四者全剥以防父仓 GIT_DIR 污染子模块仓库定位（BUG-793/811）。
-const diff = spawnSync('git', ['-c', 'core.quotepath=false', 'diff', '--cached', '--name-status', '-M'], {
+const diff = spawnSync('git', ['-c', 'core.quotepath=false', 'diff', '--cached', '--name-status', '-M', '-z'], {
   cwd: ROOT,
   encoding: 'utf8',
   env: gitEnv('index'),
@@ -29,6 +29,8 @@ if (existsSync(join(ROOT, 'vendor', 'dsh'))) {
     env: gitEnv('worktree'),
   })
   vendorDirty = v.status === 0 ? v.stdout : 'vendor/dsh status unavailable'
+} else {
+  vendorDirty = 'vendor/dsh directory missing (fail-closed)'
 }
 
 const verdict = evaluateStagedWriteBoundary({

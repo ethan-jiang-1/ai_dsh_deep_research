@@ -50,7 +50,14 @@ for (let i = 0; i < argv.length; i += 1) {
   console.error(`run-accept: 未知参数 ${a}（支持 --sessions <dir> / --archive / --repair / --no-write）`)
   process.exit(2)
 }
-const positional = argv.filter(a => !a.startsWith('--') && argv[argv.indexOf(a) - 1] !== '--sessions')
+const positional: string[] = []
+for (let i = 0; i < argv.length; i += 1) {
+  const a = argv[i]
+  if (a === undefined) continue
+  if (KNOWN_OPTS.has(a)) { i += 1; continue }
+  if (a.startsWith('--')) continue
+  positional.push(a)
+}
 const bundleArg = positional[0]
 if (bundleArg === undefined || flag('--help')) {
   console.error('run-accept: 用法 node checks/run-gates/run-accept.ts <bundle> [--sessions <dir>] [--archive] [--repair]')
@@ -185,7 +192,9 @@ const verdict = verifyClaims ? run('verdict-audit（claim 覆盖）', 'checks/ru
 const protocol = run('protocol-audit（Protocol 工件）', 'checks/run-gates/protocol-audit.ts', [bundle, '--write'])
 const auditPath = join(bundle, 'audit.md')
 const auditText = existsSync(auditPath) ? readFileSync(auditPath, 'utf8') : ''
-const criticalRaw = /CRITICAL\s+(\d+)/.exec(auditText)?.[1] ?? null
+const criticalRaw = /^\s*\|\s*发现\s*\|\s*CRITICAL\s+(\d+)\b/m.exec(auditText)?.[1]
+  ?? /^[^\n]*\bCRITICAL\s+(\d+)\b/m.exec(auditText)?.[1]
+  ?? null
 const critical = criticalRaw === null ? null : Number(criticalRaw)
 const green = gate.status === 0 && audit.status === 0 && verdict.status === 0 && protocol.status === 0
 if (!green) {

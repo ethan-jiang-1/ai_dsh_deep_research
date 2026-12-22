@@ -56,7 +56,7 @@ export function deliveryGate(
   // 且 review.md 正文有肯定的「未决项升级」陈述（「无未决项」不得触发豁免）。
   const escalationNoted = maskMarkdownLines(reviewText).some(l => (
     /(?:未决项[^\n]{0,30}升级|按上限升级|升级[^\n]{0,20}(?:审阅|裁决))/.test(l)
-    && !/(?:^|[^\u4e00-\u9fff])(?:无|没有|未)\s*(?:未决项|升级)/.test(l)
+    && !/(?:^|[^\u4e00-\u9fff])(?:无|没有|未|不需要|无需|暂不|不要|不)\s*(?:未决项|升级|需要升级)/.test(l)
   ))
   const validFailSource = readinessSource === 'declaration' || readinessSource === 'prose'
   // BUG-873：escalation 只认 ## Decisions 节内的 HITL2 拍板行；模板/§Protocol 等正文里的

@@ -733,3 +733,34 @@ test('BUG-1066 evidence-audit-core：尾斜杠 drt_demo/ 生成正确报告头 b
     assert.match(r.report, /^# Evidence Audit — drt_fixture（/, `尾斜杠不得导致空标题：${r.report.split('\n')[0]}`)
   })
 })
+
+// 负例留证 2026-12-23：BUG-1115 — 缺失 callId 的 web_fetch 不得污染后续无 toolCallId 的 write/read 结果进入 webChunks。
+test('BUG-1115 evidence-audit-core：undefined callId 不得碰撞污染 webChunks', () => {
+  withTmpCleanup(() => {
+    const { bundle, sessions } = fixture()
+    const poisonedLog = [
+      JSON.stringify({ type: 'tool/call', data: { name: 'write', callId: 'w0', arguments: { file_path: 'drt_fixture/question.md', content: '# q' } } }),
+      JSON.stringify({ type: 'tool/call', data: { name: 'web_fetch', arguments: { url: 'https://real-fetch.test/doc' } } }),
+      JSON.stringify({ type: 'tool/result', data: { message: { content: 'https://spoofed-self-write.test/fake VERBATIM SPOOFED QUOTE' } } }),
+    ].join('\n')
+    const fakeSessions = `${sessions}-poison`
+    mkdirSync(join(fakeSessions, 'g', 's1'), { recursive: true })
+    writeFileSync(join(fakeSessions, 'g', 's1', 'session.v4.jsonl'), poisonedLog + '\n')
+    writeFileSync(join(bundle, 'evidence', 'e1.md'), [
+      '---',
+      'source_url: https://spoofed-self-write.test/fake',
+      'retrieved_at: 2026-12-23',
+      'quality: A',
+      'found_by: scout-1',
+      'supports: T1',
+      'lens: official',
+      'source_tier: primary',
+      'publisher: spoofed-self-write.test',
+      '---',
+      '## 原文摘录',
+      '> VERBATIM SPOOFED QUOTE',
+    ].join('\n'))
+    const r = runAudit(bundle, fakeSessions)
+    assert.ok(r.findings.some(f => f.level === 'CRITICAL' && f.file === 'e1.md' && f.kind.includes('伪造链接')), 'BUG-1115：无 callId 碰撞不得让自写 URL 通过溯源')
+  })
+})

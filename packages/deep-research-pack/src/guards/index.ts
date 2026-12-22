@@ -301,15 +301,35 @@ function collectPostExecuteNotices(
     return notices
   }
 
-  const target = normalizeGuardPath(args?.file_path, cwd)
+  if (exec.name === 'multiedit') {
+    const edits = Array.isArray(args?.edits) ? args.edits : []
+    const seen = new Set<string>()
+    const notices: string[] = []
+    for (const edit of edits) {
+      const rec = asRecord(edit)
+      const target = normalizeGuardPath(rec?.file_path ?? rec?.path ?? args?.file_path ?? args?.path, cwd)
+      if (target === null || seen.has(target)) continue
+      seen.add(target)
+      const abs = isAnyAbsolutePath(target) ? target : resolve(cwd ?? '.', target)
+      const written = io.readTextSync(abs)
+      if (written === null) continue
+      const notice = inspectWrittenArtifact(target, written, cwd)
+      if (notice !== null) notices.push(notice)
+    }
+    return notices
+  }
+
+  const target = normalizeGuardPath(exec.name === 'str_replace_editor' ? (args?.path ?? args?.file_path) : args?.file_path, cwd)
   if (target === null) return []
   const valueAfter = (result.value as { after?: unknown } | undefined)?.after
   let written: string | null = typeof valueAfter === 'string'
     ? valueAfter
     : typeof args?.content === 'string'
       ? args.content
-      : null
-  if (written === null && exec.name === 'edit') {
+      : typeof args?.file_text === 'string'
+        ? args.file_text
+        : null
+  if (written === null && (exec.name === 'edit' || exec.name === 'str_replace_editor')) {
     const abs = isAnyAbsolutePath(target) ? target : resolve(cwd ?? '.', target)
     written = io.readTextSync(abs)
   }
@@ -554,11 +574,12 @@ export function apply(
         if (isForeignExec(exec)) return next()
         const downstream = await next()
         if (downstream.kind === 'block' && exec.agent !== undefined) {
-          // BUG-1009：tools/execute 阶段早于 post-execute 结算，若先前误清零则恢复并加记本次 block 失败。
+          // BUG-1009 / BUG-1109：tools/execute 阶段早于 post-execute 结算；使用无条件 restoreAtLeast
+          // 防止 guard/abort 抹零或并发下双倍叠加。
           const restored = priorStreakOnSuccess.get(exec)
           if (restored !== undefined) {
             priorStreakOnSuccess.delete(exec)
-            for (let i = 0; i < restored; i += 1) failureStreak.recordFailure(exec.agent, downstream.info)
+            failureStreak.restoreAtLeast(exec.agent, restored)
           }
           if (!recordedExecutions.has(exec) || restored !== undefined) {
             recordedExecutions.add(exec)
@@ -576,7 +597,13 @@ export function apply(
         if (result.isError) {
           return downstream
         }
-        if (exec.name !== 'write' && exec.name !== 'edit' && exec.name !== 'apply_patch') return downstream
+        if (
+          exec.name !== 'write'
+          && exec.name !== 'edit'
+          && exec.name !== 'apply_patch'
+          && exec.name !== 'str_replace_editor'
+          && exec.name !== 'multiedit'
+        ) return downstream
         const cwd = sessionCwdOf(ctx, exec)
         const notices = collectPostExecuteNotices(exec, result, cwd, io)
         if (notices.length === 0) return downstream

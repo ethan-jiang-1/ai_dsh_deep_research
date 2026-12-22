@@ -393,3 +393,19 @@ test('BUG-1065 review-contract：散文否定 resolved-critical 不豁免 CRITIC
     assert.deepEqual(severityIssues(dir, { readinessPass: true }), [])
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
+
+// 负例留证 2026-12-23：BUG-1113 — 最新轮缺覆盖表时不得静默回退 r1 旧表。
+test('BUG-1113 coverageTableOf：最新轮无覆盖表时不得回退 r1 旧表', async () => {
+  const { coverageTableOf } = await import('../../../checks/lib/gates/review-contract.ts')
+  const multiRound = [
+    '# 第 1 轮审查',
+    '| topic | official |',
+    '|---|---|',
+    '| T1 | 1 |',
+    '',
+    '# 第 2 轮审查',
+    'readiness: PASS',
+    '本轮未重写覆盖表。',
+  ].join('\n')
+  assert.equal(coverageTableOf(multiRound), null, 'BUG-1113：第 2 轮缺覆盖表时不得回退第 1 轮旧表')
+})

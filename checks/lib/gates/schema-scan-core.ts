@@ -169,12 +169,12 @@ export interface ScanAllResult {
 
 /** ops 生成物：记录环境事实（语料根等），不参与研究内容卫生扫描（D28 分层：回执 ≠ 研究状态）。 */
 const OPS_ARTIFACTS = new Set(['audit.md', 'node-gate.md', 'acceptance.md', 'delivered.json', 'manifest.json'])
-/** bundle 内禁止的指令文件（RFC §7：数据区不开第二指令通道）。 */
-const INSTRUCTION_FILES = new Set(['AGENTS.md', 'CLAUDE.md', 'AGENTS.local.md', 'CLAUDE.local.md'])
+/** bundle 内禁止的指令文件（RFC §7：数据区不开第二指令通道；小写归一防 macOS 大小写绕过，BUG-1117）。 */
+const INSTRUCTION_FILES = new Set(['agents.md', 'claude.md', 'agents.local.md', 'claude.local.md'])
 /** 可执行脚本后缀（RFC §7：bundle 是数据区，不放程序）。 */
 const SCRIPT_FILE_RE = /\.(?:sh|bash|zsh|py|rb|pl|mjs|cjs|js|ts)(?:~)?$/i
-/** 绝对路径族（不只 /Users/：换机/换 home 即断源；`/media/` 仅匹配真实两段挂载 `/media/<user>/<dev>`，不误杀 `/media/1575` 网页相对链接，BUG-483）。 */
-const ABS_PATH_RE = /(?:^|[\s(`"'[])(?:\/(?:Users|home|tmp|private|var|Volumes|opt|mnt|root|usr|Library|etc|bin|sbin|dev|proc|sys|run|boot|srv|data)\/|\/media\/[A-Za-z_][A-Za-z0-9_.-]*\/[^/\s)`"']+|[A-Za-z]:[\\/]|~\/)/
+/** 绝对路径族（不只 /Users/：换机/换 home 即断源；`/media/` 仅匹配真实两段挂载 `/media/<user>/<dev>`，不误杀 `/media/1575` 网页相对链接，BUG-483；支持 file:/// 与大小写无关，BUG-1117）。 */
+const ABS_PATH_RE = /(?:^|[\s(`"'[]|file:\/\/(?:localhost)?\/?)(?:\/(?:Users|home|tmp|private|var|Volumes|opt|mnt|root|usr|Library|etc|bin|sbin|dev|proc|sys|run|boot|srv|data)\/|\/media\/[A-Z_][A-Z0-9_.-]*\/[^/\s)`"']+|[A-Z]:[\\/]|~\/)/i
 /** D28 顶层白名单（RFC §11；新 run 只许这些条目，未登记 = 核心违约）。 */
 export const TOP_LEVEL_ALLOWED = new Set([
   'run.md', 'question.md', 'topics.md', 'plan.md', 'leads.md', 'findings.md', 'review.md', 'final.md', 'journal.md',
@@ -201,7 +201,7 @@ export function hygieneOf(bundleDir: string): string[] {
       const rel = relative(bundleDir, p).replaceAll('\\', '/')
       if (ent.isSymbolicLink()) { core.push(`${rel} 是 symlink（D28 新 run 禁：bundle 是可搬运数据）`); continue }
       if (ent.isDirectory()) { walk(p); continue }
-      if (INSTRUCTION_FILES.has(ent.name)) { core.push(`${rel} 是指令文件（D28 新 run 禁：数据区不开第二指令通道）`); continue }
+      if (INSTRUCTION_FILES.has(ent.name.toLowerCase())) { core.push(`${rel} 是指令文件（D28 新 run 禁：数据区不开第二指令通道）`); continue }
       if (SCRIPT_FILE_RE.test(ent.name)) { core.push(`${rel} 是脚本（D28 新 run 禁：bundle 只放研究数据）`); continue }
       const lower = ent.name.toLowerCase()
       const isMarkdown = lower.slice(-3) === '.md'
@@ -213,7 +213,7 @@ export function hygieneOf(bundleDir: string): string[] {
       const text = readFileSync(p, 'utf8')
       const hyText = stripEvidenceVerbatimQuotes(rel, text)
       if (ABS_PATH_RE.test(hyText)) core.push(`${rel} 含绝对路径（D28 新 run 禁）`)
-      if (/(?:^|[\\/\s])\.\.[\\/]drt_/mu.test(text)) core.push(`${rel} 含跨 bundle 路径 ../drt_（D28 新 run 禁）`)
+      if (/(?:^|[\\/\s([`"'])\.\.[\\/]drt_/mu.test(text)) core.push(`${rel} 含跨 bundle 路径 ../drt_（D28 新 run 禁）`)
       const cross = text.split('\n').find(l => /\[来源[:：][^\]]*drt_/.test(l))
       if (cross !== undefined) core.push(`${rel} 含跨 bundle [来源:]（D28 新 run 禁）`)
     }
@@ -261,7 +261,7 @@ export function scanBundle(bundleDir: string): BundleScanRow {
   if (!has('findings.md')) core.push('findings.md 缺席（节点5）')
   const rv = read(join(bundleDir, 'review.md'))
   const hasReadinessVerdict = (text: string): boolean => maskMarkdownText(text).split('\n').some(line => (
-    /readiness[^\n]{0,40}\b(PASS|FAIL)\b/i.test(line)
+    /^\s*(?:[-*+]\s+)?(?:\*\*)?readiness(?:\*\*)?\s*[:：=]\s*(?:\*\*)?(PASS|FAIL)(?:\*\*)?\b/i.test(line)
     && !/\bPASS\s*[|/]\s*FAIL\b/i.test(line)
   ))
   if (rv !== null && !hasReadinessVerdict(rv)) core.push('review.md 无 readiness 判定（节点6）')

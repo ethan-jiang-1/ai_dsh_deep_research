@@ -141,7 +141,7 @@ function askQuestionsOf(data: LogEventData | undefined): unknown[] {
 function isGuardInjection(e: LogEvent | undefined): boolean {
   const content = e?.data?.content
   return (Array.isArray(content) ? content : [])
-    .some(b => isTextBlock(b) && b.type === 'text' && typeof b.text === 'string' && b.text.startsWith('[guard:'))
+    .some(b => isTextBlock(b) && b.type === 'text' && typeof b.text === 'string' && b.text.replace(/^\uFEFF/, '').trimStart().startsWith('[guard:'))
 }
 
 /** Unicode Cf（格式）与零宽/不可见控制：不产生任何可见字形，但 JS `trim()` 不剥它们
@@ -311,6 +311,7 @@ interface SilentZoneAuditOptions {
   readLog?: SessionLogReader | undefined
   contract?: string | null | undefined
   readLogOf?: SessionLogLookup | undefined
+  workspaceRoot?: string | null | undefined
 }
 
 /** 单会话审计明细（聚合结果的一行）。 */
@@ -337,9 +338,9 @@ export interface SilentZoneAuditResult {
  * @returns `{ status, detail, sessions }`（status 含 PASS/RED/MAJOR/N/A/PRE-CONTRACT/UNATTESTED）。
  */
 export function auditSilentZone(sessionsRoot: string, slug: string, opts: SilentZoneAuditOptions = {}): SilentZoneAuditResult {
-  const { readLog = emptyOnUnreadableLogReader, contract = SILENT_ZONE_CONTRACT_DATE, readLogOf } = opts
+  const { readLog = emptyOnUnreadableLogReader, contract = SILENT_ZONE_CONTRACT_DATE, readLogOf, workspaceRoot = null } = opts
   const bare = slug.replace(/^drt_/, '')
-  const scan = scanWitnessLogs(sessionsRoot, bare, { readLog })
+  const scan = scanWitnessLogs(sessionsRoot, bare, { readLog, workspaceRoot })
   if (scan.boundSessions.length === 0) {
     return {
       status: 'UNATTESTED',

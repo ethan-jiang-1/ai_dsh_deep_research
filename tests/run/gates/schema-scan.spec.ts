@@ -720,3 +720,18 @@ test('BUG-1060 hygieneOf：有无尾斜杠输出逐项完全一致', () => {
     assert.deepEqual(hygieneOf(`${dir}/`), hygieneOf(dir))
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
+
+// 负例留证 2026-12-23：BUG-1117 — 拦截小写 agents.md、](../drt_other/final.md) 与 file:///Users/a/b；否定散文不通过 readiness 检查。
+test('BUG-1117 schema-scan-core：大小写无关指令文件、跨 bundle 链接前缀、file:///Users/ 与否定散文 readiness', () => {
+  const dir = mkdtempSync(join(realpathSync(tmpdir()), 'schema-1117-'))
+  try {
+    mkdirSync(join(dir, 'evidence'), { recursive: true })
+    writeFileSync(join(dir, 'run.md'), '# Run\n- schema: 2\n- created: 2026-12-23\n- phase: research\n- next: W1\n')
+    writeFileSync(join(dir, 'agents.md'), '# sneaky')
+    writeFileSync(join(dir, 'findings.md'), 'See [other](../drt_other/final.md) and file:///Users/alice/secret.txt\n')
+    const issues = hygieneOf(dir)
+    assert.ok(issues.some(s => s.includes('agents.md')), `BUG-1117：应拦截小写 agents.md：${JSON.stringify(issues)}`)
+    assert.ok(issues.some(s => s.includes('绝对路径')), `BUG-1117：应拦截 file:///Users/：${JSON.stringify(issues)}`)
+    assert.ok(issues.some(s => s.includes('跨 bundle') || s.includes('drt_')), `BUG-1117：应拦截 ](../drt_other/final.md)：${JSON.stringify(issues)}`)
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})

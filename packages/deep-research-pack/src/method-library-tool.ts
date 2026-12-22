@@ -17,8 +17,7 @@ import {
 import type {} from '@deepseek-ai/dsh-session-projection/types'
 import type {} from '@deepseek-ai/dsh-api-session-controller/types'
 import { mutateMethodLibrary } from './method-library-io.ts'
-import { getOptionalHostService } from './host/dsh-seam.ts'
-import { asRecord } from './lib/shared/text-fold.ts'
+import { resolveAssemblyCaller } from './host/assembly-preset.ts'
 import {
   flattenSectionValue,
   foldLibrary,
@@ -130,15 +129,9 @@ function requireAuthorizedSession(
 ): { readonly session: NonNullable<ToolRunContext['agent']>['session']; readonly cwd: string } {
   const session = exec.agent?.session
   const isUnauthorizedSubagent = requiredPreset === 'lead' && session?.header.origin === 'subagent'
-  // 运行期 `agent-preset/selected` 才是有效预设；header 只是创建时快照（BUG-801）。
-  const presets = asRecord(getOptionalHostService(ctx, 'agentPresets'))
-  const presetForSession = presets?.['presetForSession']
-  const resolvedPreset: unknown = typeof presetForSession === 'function'
-    ? Reflect.apply(presetForSession, presets, [session])
-    : undefined
-  const runtimePreset = session === undefined
-    ? undefined
-    : (typeof resolvedPreset === 'string' && resolvedPreset !== '' ? resolvedPreset : session.header.agentPreset)
+  // BUG-801 / BUG-1111：复用 host/assembly-preset.ts 唯一预设解析链
+  // （composedPreset(agent.ctx) ?? presetForSession(session) ?? header.agentPreset），避免与守卫身份分裂。
+  const runtimePreset = session === undefined ? undefined : resolveAssemblyCaller(ctx, exec).preset
   if (session === undefined || runtimePreset !== requiredPreset || isUnauthorizedSubagent) {
     const roleLabel = requiredPreset === 'method-editor' ? 'Method Editor' : 'Lead'
     throw new Error(`[ML_UNAUTHORIZED_PRESET] ${toolName} 只允许 ${roleLabel} owning session`)

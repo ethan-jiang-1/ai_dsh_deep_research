@@ -8,7 +8,7 @@
 // 行为不变）。返回 null 与抛错都按"跳过该文件"处理，不吞整个目录。
 // 消费方：checks/run-gates/evidence-audit.ts（驱动壳）+ tests/tests/run/gates/evidence-audit.spec.ts（纯 .jsonl 夹具直调）。
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs'
-import { basename, isAbsolute, join, relative, resolve } from 'node:path'
+import { isAbsolute, join, relative, resolve } from 'node:path'
 import { splitFrontmatter } from '../shared/frontmatter.ts'
 import { fieldOf, textOfStrict } from '../shared/unknown-readers.ts'
 import { stripBom } from '../../../packages/deep-research-pack/src/lib/shared/text-fold.ts'
@@ -280,21 +280,29 @@ export function buildCorpus(
           if (type === 'tool/call' || type === 'tool-call') {
             const name = fieldOf(data, 'name')
             const callId = fieldOf(data, 'callId')
-            callName.set(callId, name)
+            const hasValidCallId = typeof callId === 'string' && callId.trim() !== ''
+            if (hasValidCallId) callName.set(callId, name)
             if (isFetchTool(name)) {
               retrievalEvents += 1
               const us = urlsOf(payload)
               for (const u of us) webUrls.add(u)
-              const firstUrl = us[0]
-              if (name === 'web_fetch' && firstUrl !== undefined) callUrl.set(callId, firstUrl)
-            } else if (isSpillReaderTool(name)) {
+              const argsObj = fieldOf(data, 'arguments')
+              const parsedArgs = typeof argsObj === 'string'
+                ? (() => { try { return JSON.parse(argsObj) as unknown } catch { return null } })()
+                : argsObj
+              const directUrl = fieldOf(parsedArgs, 'url')
+              if (name === 'web_fetch' && hasValidCallId && typeof directUrl === 'string' && directUrl.trim() !== '') {
+                callUrl.set(callId, directUrl.trim())
+              }
+            } else if (isSpillReaderTool(name) && hasValidCallId) {
               const target = targetPathOf(fieldOf(data, 'arguments'))
               if (target !== null) callReadTarget.set(callId, target)
             }
             continue
           }
-          // tool/result：按 callId 反查工具名（result 自身不带名字）
+          // tool/result：按 callId 反查工具名（result 自身不带名字；无有效 callId 一律跳过防止 undefined 碰撞，BUG-1115）
           const id = fieldOf(fieldOf(data, 'message'), 'toolCallId') ?? fieldOf(data, 'toolCallId')
+          if (typeof id !== 'string' || id.trim() === '') continue
           const name = callName.get(id)
           const mcp = isMcpTool(name)
           const readTarget = isSpillReaderTool(name) ? callReadTarget.get(id) : undefined
@@ -420,13 +428,14 @@ export function auditBundle(
     const contained = resolveContainedPath(bundleDir, r.path)
     return contained !== null && sha256OfFile(contained) === r.sha256.toLowerCase()
   }))
-  const corpus = buildCorpus(sessionsRoot, basename(bundleDir), readLog)
-  if (basename(bundleDir) && corpus.windowFiles === 0) {
+  const bundleName = bundleBasenameOf(bundleDir)
+  const corpus = buildCorpus(sessionsRoot, bundleName, readLog)
+  if (bundleName && corpus.windowFiles === 0) {
     findings.push({
       level: prov.records.size > 0 ? 'INFO' : 'MAJOR',
       file: '—',
       kind: prov.records.size > 0 ? '语料缺席，provenance 离线' : '语料窗零命中',
-      detail: `没有会话日志提及 ${basename(bundleDir)}——` + (prov.records.size > 0
+      detail: `没有会话日志提及 ${bundleName}——` + (prov.records.size > 0
         ? `以 provenance/ 的 ${prov.records.size} 条离线证明为准（不冒充会话审计）`
         : '审计对象与语料不匹配（核对 --sessions 根或 run 是否在本机跑过）；窗内 0 文件 = 三条溯源断言全部失据'),
     })

@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 修复落地
 severity: P1
 opened: 2026-12-23
 source: contract
@@ -7,7 +7,7 @@ source: contract
 
 # BUG-1110：artifactOwnerRestriction 未锁定 question.md/protocol.json/delivered.json，worker 可篡改绕过 Critic 与 HITL2 门
 
-> 严重级别：P1｜发现：2026-12-23｜状态：排查中
+> 严重级别：P1｜发现：2026-12-23｜状态：修复落地
 
 ## 抓法
 
@@ -23,7 +23,7 @@ RE-31 Ch.07 RES-REM / 副作用越界审计（对照 `validateSingleBundlePresen
 - 表面 / 边界：pack guards（src/guards/policy.ts:357,402-414） / ② 行为
 - DSH 不变量：fail-loud — 交付门判据的权威输入文件必须与产物本身同级保护
 - 触及面：pack 公共行为 / 权限边界
-- 授权：排查中（本轮用户直派只报不修；转修复就绪后再按授权面执行）
+- 授权：用户 2026-12-23 直派修复（本轮 goal）
 - 批：2026-12-23 classics 第六轮探索（RE-51 × RE-31 全仓深扫 + 第五轮修复复审）
 
 ## 复现
@@ -46,3 +46,26 @@ RE-31 Ch.07 RES-REM / 副作用越界审计（对照 `validateSingleBundlePresen
 
 - 非顶层 lead（scout/analyst/worker/wave）写 `drt_x/question.md`、`protocol.json`、`delivered.json` 均被 `ARTIFACT_OWNER_FORBIDDEN` 拦截。
 - 负控：顶层 lead 仍可正常写入。
+
+## 修复落地（2026-12-23）
+
+```json fix-evidence
+{
+  "changes": [
+    "packages/deep-research-pack/src/guards/policy.ts",
+    "tests/pack/guards/guards-effect.spec.ts"
+  ],
+  "red": {
+    "command": "pnpm exec vitest run -t \"BUG-1110\" tests/pack/guards/guards-effect.spec.ts",
+    "exit": 1,
+    "output": "AssertionError: worker 不得写 question.md/protocol.json/delivered.json"
+  },
+  "green": {
+    "command": "pnpm exec vitest run -t \"BUG-1110\" tests/pack/guards/guards-effect.spec.ts",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/pack/guards/guards-effect.spec.ts"
+  }
+}
+```

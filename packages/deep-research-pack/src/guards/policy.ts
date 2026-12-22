@@ -101,6 +101,13 @@ export class ToolFailureStreakTracker {
     return this.snapshotOf(next)
   }
 
+  /** 恢复连败计数至至少 minCount（取 max(current, minCount)，无条件不受 guard/abort 忽略规则影响，BUG-1109）。 */
+  restoreAtLeast(agent: object | undefined, minCount: number): void {
+    if (agent === undefined || !Number.isSafeInteger(minCount) || minCount <= 0) return
+    const current = this.countOf(agent)
+    if (minCount > current) this.streaks.set(agent, minCount)
+  }
+
   /** 成功调用清零。 */
   recordSuccess(agent: object | undefined): void {
     this.reset(agent)
@@ -366,7 +373,10 @@ function bundleRelativeOf(candidate: string, cwd?: string, workspaceRoot?: strin
 }
 
 const CRITIC_ALLOWED_BUNDLE_REL_RE = /^(?:review\.md|review\/readiness\.json)$/i
-const LEAD_OWNED_DELIVERY_REL_RE = /^(?:final\.md|final\/.+|review\/claims\.json|review\/verdicts[^/]*\.json)$/i
+const LEAD_OWNED_DELIVERY_REL_RE = new RegExp(
+  '^(?:question\\.md|protocol\\.json|delivered\\.json|final\\.md|final/.+|review/claims\\.json|review/verdicts[^/]*\\.json)$',
+  'i',
+)
 const CRITIC_RESTRICTED_BARE_REL_RE = new RegExp(
   '^(?:question\\.md|protocol\\.json|delivered\\.json|plan\\.md|plan/.*|findings\\.md'
   + '|leads\\.md|topics\\.md|review/claims\\.json|final\\.md|final/.*|evidence/.*)$',

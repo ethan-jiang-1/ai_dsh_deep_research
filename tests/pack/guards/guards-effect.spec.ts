@@ -2315,3 +2315,33 @@ test('BUG-1081 guards/policy：validatePresentGuard 与 inspectWrittenArtifact �
   })
   assert.match(blocked ?? '', /duplicate|重复键|不合法/i, 'present 守卫必须拒收含重复键的 review/claims.json')
 })
+
+// 负例留证 2026-12-23：BUG-1109 — ToolFailureStreakTracker 需无条件 restoreAtLeast，防 abort/guard 恢复清零及并发双倍叠加；写后检视覆盖 str_replace_editor/multiedit。
+test('BUG-1109 guards/policy & index：ToolFailureStreakTracker 支持 restoreAtLeast，写后检视含 str_replace_editor', async () => {
+  const { ToolFailureStreakTracker } = await import('../../../packages/deep-research-pack/src/guards/policy.ts')
+  const tracker = new ToolFailureStreakTracker()
+  const agent = {}
+  tracker.recordFailure(agent, new Error('e1'))
+  tracker.recordFailure(agent, new Error('e2'))
+  tracker.recordFailure(agent, new Error('e3'))
+  tracker.recordSuccess(agent)
+  assert.equal(tracker.countOf(agent), 0)
+  // 模拟并发下已有 1 次新失败，恢复到 prior=3 必须取 max(1, 3)=3，而非叠加成 4
+  tracker.recordFailure(agent, new Error('new-e1'))
+  Reflect.apply(Reflect.get(tracker, 'restoreAtLeast') ?? (() => {}), tracker, [agent, 3])
+  assert.equal(tracker.countOf(agent), 3, 'BUG-1109：restoreAtLeast 必须取 max(current, prior)=3 且不受 abort/guard 错误类型拦截')
+
+  const guardsSrc = readFileSync('packages/deep-research-pack/src/guards/index.ts', 'utf8')
+  assert.match(guardsSrc, /str_replace_editor/, 'BUG-1109：post-execute 写后检视必须包含 str_replace_editor')
+  assert.match(guardsSrc, /multiedit/, 'BUG-1109：post-execute 写后检视必须包含 multiedit')
+})
+
+// 负例留证 2026-12-23：BUG-1110 — question.md / protocol.json / delivered.json 必须由顶层 lead 独占写入。
+test('BUG-1110 artifactOwnerRestriction：非顶层 lead 写 question.md/protocol.json/delivered.json 被拦截，顶层 lead 放行', () => {
+  const worker = { isCritic: false, isTopLevelLead: false }
+  const lead = { isCritic: false, isTopLevelLead: true }
+  for (const rel of ['question.md', 'protocol.json', 'delivered.json']) {
+    assert.deepEqual(artifactOwnerRestriction(`drt_demo/${rel}`, '/ws', worker), { owner: 'lead', rel }, `worker 不得写 ${rel}`)
+    assert.equal(artifactOwnerRestriction(`drt_demo/${rel}`, '/ws', lead), null, `顶层 lead 可写 ${rel}`)
+  }
+})

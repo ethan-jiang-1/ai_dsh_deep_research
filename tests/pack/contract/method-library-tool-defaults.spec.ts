@@ -52,7 +52,7 @@ const LIBRARY = [
 /** 注册三个工具并取出 defineTool 定义的 apply 结果（不启动真 ctx）。 */
 async function toolDefs(
   config?: { mode: 'method-editor' | 'lead' },
-  agentPresets?: { presetForSession?(session: unknown): string | null },
+  agentPresets?: { presetForSession?(session: unknown): string | null; composedPreset?(agentCtx: unknown): string | null | undefined },
 ) {
   const defs = new Map<string, FakeToolDef>()
   const ctx = new Context()
@@ -551,6 +551,37 @@ test('V7 M13：lead_method_library_save 支持 6 字段 Meta 写入（summary / 
     assert.ok(saved !== undefined)
     assert.equal(saved.meta?.summary, '横向拆解云厂商公开报价与附加费')
     assert.equal(saved.meta?.whenToUse, '适用 2+ 供应商选型对比；跳过单公司财务审计')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+// 负例留证 2026-12-23：BUG-1111 — requireAuthorizedSession 必须优先调用 agentPresets.composedPreset(agent.ctx)，与守卫/装配同源。
+test('BUG-1111 method-library-tool：composedPreset 返回非授权角色时拒绝越权调用', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ml-1111-'))
+  try {
+    writeFileSync(join(dir, 'method-library.md'), LIBRARY, 'utf8')
+    const agentCtx = new Context()
+    const denied = await toolDefs({ mode: 'lead' }, {
+      composedPreset: (c: unknown) => (c === agentCtx ? 'critic' : undefined),
+      presetForSession: () => 'lead',
+    })
+    const saveTool = denied.get('lead_method_library_save')
+    assert.ok(saveTool !== undefined)
+    const exec = fakeExec(dir, 'c-1111', { agentPreset: 'lead' })
+    const agentObj = exec.agent
+    assert.ok(agentObj !== undefined)
+    await assert.rejects(
+      () => saveTool.execute({
+        name: '越权保存',
+        source: '官方页',
+        verify: '双源',
+        report: '对比表',
+        limit: '不外推',
+      }, { ...exec, agent: { ...agentObj, ctx: agentCtx } }),
+      /ML_UNAUTHORIZED_PRESET/,
+      'BUG-1111：composedPreset=critic 时即使 presetForSession=lead 也必须拒绝',
+    )
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

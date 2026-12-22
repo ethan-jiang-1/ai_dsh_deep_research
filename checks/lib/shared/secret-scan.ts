@@ -89,7 +89,12 @@ export function collectSecretScanFiles(bundleRoot: string, { all = false }: { al
     }
   }
   for (const rel of DELIVERABLE_FILES) add(rel)
-  if (existsSync(join(bundleRoot, 'final'))) {
+  const finalDir = join(bundleRoot, 'final')
+  if (existsSync(finalDir)) {
+    const finalStat = lstatSync(finalDir)
+    if (finalStat.isSymbolicLink() || !finalStat.isDirectory()) {
+      throw new Error(`secret-scan: final/ 不是真实目录（拒绝 symlink 或非目录）：${finalDir}`)
+    }
     // BUG-868：正式交付物不只有 .md——final/*.html、final/brief*.json 与大小写 .MD 也要进
     // secret 扫描面；递归枚举普通文件，符号链接不读穿（与原 hygiene 的边界一致）。
     const walkFinal = (dir: string, prefix: string): void => {
@@ -99,7 +104,7 @@ export function collectSecretScanFiles(bundleRoot: string, { all = false }: { al
         if (ent.isFile()) files.push(`final/${prefix}${ent.name}`)
       }
     }
-    walkFinal(join(bundleRoot, 'final'), '')
+    walkFinal(finalDir, '')
   }
   if (all) {
     for (const rel of PROCESS_FILES) add(rel)

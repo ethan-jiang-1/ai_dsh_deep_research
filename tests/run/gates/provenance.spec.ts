@@ -195,3 +195,28 @@ test('BUG-1095 resolveContainedPath：baseDir 不可 realpath 时返回 null；.
     assert.equal(resolveContainedPath(bundle, '..drafts/report.md'), join(bundle, '..drafts', 'report.md'))
   } finally { cleanup() }
 })
+
+// 负例留证 2026-12-23：BUG-1116 — 孤儿 provenance 不入有效 records、BOM 合法 JSON 正常解析、javascript: URL 判无效。
+test('BUG-1116 provenanceOf：孤儿不入有效 records，支持 BOM，拒绝重复键与 javascript: URL', () => {
+  const { dir, cleanup } = makeRoot()
+  const bundle = join(dir, 'drt_1116')
+  mkdirSync(join(bundle, 'provenance'), { recursive: true })
+  mkdirSync(join(bundle, 'evidence'), { recursive: true })
+  try {
+    writeFileSync(join(bundle, 'provenance', 'orphan.json'), JSON.stringify({
+      kind: 'web', url: 'https://example.org', retrieved_at: '2026-12-23', channel: 'web_fetch',
+    }))
+    writeFileSync(join(bundle, 'evidence', 'bom.md'), '# ok')
+    writeFileSync(join(bundle, 'provenance', 'bom.json'), '\uFEFF' + JSON.stringify({
+      kind: 'web', url: 'https://example.org/bom', retrieved_at: '2026-12-23', channel: 'web_fetch',
+    }))
+    writeFileSync(join(bundle, 'evidence', 'js.md'), '# js')
+    writeFileSync(join(bundle, 'provenance', 'js.json'), JSON.stringify({
+      kind: 'web', url: 'javascript:alert(1)', retrieved_at: '2026-12-23', channel: 'web_fetch',
+    }))
+    const res = provenanceOf(bundle)
+    assert.equal(res.records.has('orphan'), false, 'BUG-1116：孤儿 provenance 不得进入有效 records')
+    assert.equal(res.records.has('bom'), true, 'BUG-1116：合法 BOM JSON 必须正常解析')
+    assert.equal(res.records.has('js'), false, 'BUG-1116：javascript: URL 必须判无效')
+  } finally { cleanup() }
+})

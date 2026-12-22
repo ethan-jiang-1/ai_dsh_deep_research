@@ -184,3 +184,26 @@ test('BUG-1061 evaluateStagedWriteBoundary：拦截 claude.md、.ENVRC、prod.ke
   })
   assert.equal(ok.ok, true, JSON.stringify(ok.reasons))
 })
+
+// 负例留证 2026-12-23：BUG-1120 — -z NUL 解析、收紧 isSafeEnvExample、扩展私钥模式、vendor/dsh 大小写无关。
+test('BUG-1120 write-boundary：解析 -z NUL 路径，拦截 prod-secrets.env.example/.npmrc/id_rsa/Vendor/dsh', () => {
+  const res = evaluateStagedWriteBoundary({
+    stagedEntries: [
+      { status: 'A', path: 'prod-secrets.env.example' },
+      { status: 'A', path: '.npmrc' },
+      { status: 'A', path: 'id_rsa' },
+      { status: 'A', path: 'Vendor/dsh/evil.ts' },
+      { status: 'A', path: 'dir/"evil\t.env' },
+    ],
+    vendorDirty: '',
+    allowVendorPinBump: false,
+  })
+  assert.equal(res.ok, false)
+  assert.equal(res.reasons.length, 5, `五类绕过必须全部拦截：${JSON.stringify(res.reasons)}`)
+
+  const nulParsed = parseNameStatusOutput('A\0dir/"quote\t.env\0R100\0old name.md\0new name.md\0')
+  assert.deepEqual(nulParsed, [
+    { status: 'A', path: 'dir/"quote\t.env' },
+    { status: 'R', oldPath: 'old name.md', path: 'new name.md' },
+  ])
+})

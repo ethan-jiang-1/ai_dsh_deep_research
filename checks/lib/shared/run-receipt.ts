@@ -221,8 +221,12 @@ export const shouldWriteReceipts = (bundleDir: string): boolean => existsSync(jo
 export function receiptProblems(bundleDir: string): ReceiptProblems {
   const path = join(bundleDir, 'delivered.json')
   if (!existsSync(path)) return { problems: [], receipt: null }
+  let rawReceiptText: string
+  try { rawReceiptText = safeReadText(bundleDir, path) } catch (error) {
+    return { problems: [`delivered.json 不可读（${error instanceof SafeWriteError ? error.message : String(error)}）`], receipt: null }
+  }
   let receipt: unknown
-  try { receipt = JSON.parse(stripBom(readFileSync(path, 'utf8'))) } catch {
+  try { receipt = JSON.parse(stripBom(rawReceiptText)) } catch {
     return { problems: ['delivered.json 不可解析（JSON）——回执损坏，不能作为交付见证'], receipt: null }
   }
   const problems: string[] = []
@@ -300,8 +304,13 @@ export function buildDelivered({
   const finalPath = finalVersion === null ? null : join(finalDir, `v${finalVersion}.md`)
   const readerPath = finalVersion === null ? null : join(finalDir, `readable-v${finalVersion}.md`)
   const auditPath = join(bundleDir, 'audit.md')
-  const auditText = existsSync(auditPath) ? readFileSync(auditPath, 'utf8') : ''
-  const critical = /CRITICAL\s+(\d+)/.exec(auditText)?.[1] ?? null
+  let auditText = ''
+  if (existsSync(auditPath)) {
+    try { auditText = safeReadText(bundleDir, auditPath) } catch { auditText = '' }
+  }
+  const critical = /^\s*\|\s*发现\s*\|\s*CRITICAL\s+(\d+)\b/m.exec(auditText)?.[1]
+    ?? /CRITICAL\s+(\d+)/.exec(auditText)?.[1]
+    ?? null
   const present = pickPresented(presented)
   // vendor 的 `deliverables/presented` 记录的是绝对路径；回执不得自带本机路径（D28 卫生门）。
   // bundle 内 → `drt_<slug>/...` 标签；bundle 外 → null + unportable，由交付侧拒收。
@@ -399,7 +408,7 @@ export function repairReceiptPaths(bundleDir: string): RepairReceiptOutcome {
   let next = original
   if (original !== null) {
     let receipt: unknown
-    try { receipt = JSON.parse(original) } catch {
+    try { receipt = JSON.parse(stripBom(original)) } catch {
       return { ok: false, actions: [], reason: 'delivered.json 不可解析（JSON）——先人工确认，不自动改' }
     }
     const presentSection = isRecord(receipt) && isRecord(receipt.present) ? receipt.present : null

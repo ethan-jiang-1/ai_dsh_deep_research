@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 修复落地
 severity: P1
 opened: 2026-12-23
 source: contract
@@ -7,7 +7,7 @@ source: contract
 
 # BUG-1116：provenance 孤儿记录将 MAJOR 降级为 INFO、裸 JSON.parse 拒合法 BOM 且放行空/javascript URL
 
-> 严重级别：P1｜发现：2026-12-23｜状态：排查中
+> 严重级别：P1｜发现：2026-12-23｜状态：修复落地
 
 ## 抓法
 
@@ -23,7 +23,7 @@ RE-51 Ch.05 门禁反审（`provenance.ts` × `evidence-audit-core.ts`）。
 - 表面 / 边界：run-gates（checks/lib/gates/provenance.ts:44-55,92-95 · evidence-audit-core.ts:426-429） / ② 行为
 - DSH 不变量：fail-loud — 孤儿或伪造 provenance 不得削弱审计告警等级
 - 触及面：门禁与验收合同
-- 授权：排查中（本轮用户直派只报不修；转修复就绪后再按授权面执行）
+- 授权：用户 2026-12-23 直派修复（本轮 goal）
 - 批：2026-12-23 classics 第六轮探索（RE-51 × RE-31 全仓深扫 + 第五轮修复复审）
 
 ## 复现
@@ -45,3 +45,26 @@ RE-51 Ch.05 门禁反审（`provenance.ts` × `evidence-audit-core.ts`）。
 ## 修复判据
 
 - 孤儿 provenance 不再把 `MAJOR` 降级成 `INFO`；BOM 合法 JSON 正常解析；重复键与 `javascript:` URL 判无效。
+
+## 修复落地（2026-12-23）
+
+```json fix-evidence
+{
+  "changes": [
+    "checks/lib/gates/provenance.ts",
+    "tests/run/gates/provenance.spec.ts"
+  ],
+  "red": {
+    "command": "pnpm exec vitest run -t \"BUG-1116\" tests/run/gates/provenance.spec.ts",
+    "exit": 1,
+    "output": "AssertionError: BUG-1116：孤儿 provenance 不得进入有效 records (true !== false)"
+  },
+  "green": {
+    "command": "pnpm exec vitest run -t \"BUG-1116\" tests/run/gates/provenance.spec.ts",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/run/gates/provenance.spec.ts"
+  }
+}
+```

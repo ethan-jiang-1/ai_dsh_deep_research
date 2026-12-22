@@ -5,16 +5,18 @@
 
 const SECRET_PATTERNS = [
   /\.credentials\.ya?ml$/i,
-  /(?:^|\/)\.env(?:\..+)?$/i,
-  /(?:\.key|\.pem|\.credentials)\.env\.example$/i,
+  /(?:^|\/)credentials\.ya?ml$/i,
+  /\.env(?:\..+)?$/i,
   /(?:^|\/)\.envrc$/i,
-  /\.(?:pem|key)$/i,
+  /(?:^|\/)\.npmrc$/i,
+  /(?:^|\/)id_(?:rsa|ed25519|ecdsa|dsa)(?:\.pub)?$/i,
+  /\.(?:pem|key|p12|pfx|jks)$/i,
 ]
 const CLAUDE_PATH_RE = /(?:^|\/)\.claude(?:\/|$)|(?:^|\/)CLAUDE(?:\.local)?\.md$/i
+// BUG-1120：仅精确放行 `.env.example` 模板，杜绝 `prod-secrets.env.example` / `api_key.env.example` 绕过。
 const isSafeEnvExample = (rel: string): boolean => {
   const base = rel.split('/').pop() ?? ''
   return base.toLowerCase() === '.env.example'
-    || (base.toLowerCase().endsWith('.env.example') && !/(?:\.key|\.pem|\.credentials)/i.test(base))
 }
 // 冻结件路径 = notes/archived/<class>/yyyy-mm-dd-topic.md（2026-11-30 class 轴落地；
 // 生命周期根下的宪章 AGENTS.md / README.md / manifest.json 不是 Note，不受本守卫）。
@@ -41,11 +43,31 @@ export interface StagedEntry {
 }
 
 /**
- * 解析 `git diff --cached --name-status -M` 输出。
+ * 解析 `git diff --cached --name-status -M [-z]` 输出（支持 NUL 分隔防 C 转义绕过，BUG-1120）。
  * @param stdout `--name-status` 的原始输出。
  */
 export function parseNameStatusOutput(stdout: string): StagedEntry[] {
   const out: StagedEntry[] = []
+  if (stdout.includes('\0')) {
+    const tokens = stdout.split('\0')
+    let i = 0
+    while (i < tokens.length) {
+      const rawStatus = tokens[i] ?? ''
+      if (rawStatus === '') break
+      const status = rawStatus[0] ?? ''
+      if (status === 'R' || status === 'C') {
+        const oldPath = tokens[i + 1]
+        const newPath = tokens[i + 2]
+        if (oldPath !== undefined && newPath !== undefined) out.push({ status, oldPath, path: newPath })
+        i += 3
+      } else {
+        const filePath = tokens[i + 1]
+        if (filePath !== undefined && filePath !== '') out.push({ status, path: filePath })
+        i += 2
+      }
+    }
+    return out
+  }
   for (const rawLine of stdout.split('\n')) {
     const line = rawLine.trim()
     if (!line) continue
@@ -91,16 +113,17 @@ export function evaluateStagedWriteBoundary(input: StagedWriteBoundaryInput): { 
     const oldRel = typeof item.oldPath === 'string' ? item.oldPath.replaceAll('\\', '/') : ''
     if (!rel && !oldRel) continue
 
-    // BUG-865：rename/copy 的 oldPath 同样是写边界对象——只查新路径会放行
-    // `git mv vendor/dsh vendor/dsh2` / `git mv .gitmodules .gitmodules.bak`。
-    const vendorOld = oldRel.startsWith('vendor/dsh/') ? oldRel : null
-    const vendorNew = rel.startsWith('vendor/dsh/') ? rel : null
+    // BUG-865 / BUG-1120：rename/copy 的 oldPath 同样是写边界对象，且 vendor/dsh 比较忽略大小写（macOS 不区分大小写）。
+    const relLower = rel.toLowerCase()
+    const oldRelLower = oldRel.toLowerCase()
+    const vendorOld = oldRelLower.startsWith('vendor/dsh/') ? oldRel : null
+    const vendorNew = relLower.startsWith('vendor/dsh/') ? rel : null
     if (vendorOld !== null || vendorNew !== null) {
       reasons.push(`绝对禁止向 vendor/dsh/ 子路径暂存文件（绝对只读铁律）：${vendorNew ?? vendorOld}`)
       continue
     }
 
-    if (rel === 'vendor/dsh' || rel === '.gitmodules' || oldRel === 'vendor/dsh' || oldRel === '.gitmodules') {
+    if (relLower === 'vendor/dsh' || relLower === '.gitmodules' || oldRelLower === 'vendor/dsh' || oldRelLower === '.gitmodules') {
       if (!allowVendor) {
         const subject = rel === 'vendor/dsh' || rel === '.gitmodules' ? rel : oldRel
         reasons.push(`vendor/dsh 绝对只读铁律：禁止未经 ALLOW_VENDOR_PIN_BUMP=1 暂存 ${subject}（仅可在人类明确显性要求下通过同步官方上游调整，走 bumping-vendor-pin 流程）`)

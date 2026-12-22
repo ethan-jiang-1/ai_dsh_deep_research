@@ -24,6 +24,10 @@ if (!existsSync(root)) {
 }
 
 const files: string[] = collectPathHygieneFiles(root)
+if (files.length === 0) {
+  console.error(`path-hygiene: 目标目录无任何可扫描文件（空语料 ≠ 通过）：${root}`)
+  process.exit(2)
+}
 
 const entries = files.map(rel => ({ path: rel, text: readFileSync(join(root, rel), 'utf8') }))
 const findings = scanHomePaths(entries)

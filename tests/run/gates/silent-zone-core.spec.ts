@@ -456,3 +456,15 @@ test('BUG-779 quick_factual：无计划卡时 HITL1→首个 subagent/spawn_team
     assert.equal(auditZone(interactivePre.root, 'qf-ask', { readLog }).status, 'RED')
   } finally { interactivePre.dispose() }
 })
+
+// 负例留证 2026-12-23：BUG-1119 — 前导空白/BOM 的 [guard:x] 不得被误认真人发言豁免静默区。
+test('BUG-1119 silent-zone-core：前导空白与 BOM 的 [guard:foo] 仍识别为守卫注入', () => {
+  const withBomGuard = tmpSessions([
+    turnStart(1), () => writeCall('bom-g'), () => hitl1(),
+    () => ({ type: 'user/message', seq: 99, time: Date.now(), data: { source: { kind: 'user' }, content: [{ type: 'text', text: '\uFEFF  [guard:foo] blocked' }] } }),
+    () => assistantText(1, '你要不要继续？'),
+  ])
+  try {
+    assert.equal(auditZone(withBomGuard.root, 'bom-g', { readLog }).status, 'RED', 'BUG-1119：BOM/空白前导 [guard:] 不得豁免静默区')
+  } finally { withBomGuard.dispose() }
+})

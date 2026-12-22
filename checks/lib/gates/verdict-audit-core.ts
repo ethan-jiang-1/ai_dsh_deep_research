@@ -12,7 +12,7 @@
 //
 // 分层同 evidence-audit-core：本文件**无 fs / 无子进程 / 无网络**——会话事实与文件文本由 CLI 壳注入，
 // tests 直调（keyless）。哈希由本层算、由门禁记；模型不填哈希（本仓 Lead 没有 bash）。
-import { stripBom } from '../../../packages/deep-research-pack/src/lib/shared/text-fold.ts'
+import { parseStrictJson } from '../../../packages/deep-research-pack/src/lib/shared/json-strict.ts'
 import { createHash } from 'node:crypto'
 import { readinessOf } from '../shared/node-gate-contracts.ts'
 import { textOfStrict } from '../shared/unknown-readers.ts'
@@ -159,12 +159,10 @@ export const isHttpUrl = (value: unknown): boolean => {
 
 const parseJson = (text: unknown, code: string): { value: unknown, problems: AuditProblem[] } => {
   if (typeof text !== 'string' || text.trim() === '') return { value: null, problems: [{ code, detail: '文件为空' }] }
-  try {
-    // BOM 不是内容（RFC 8259 §8.1）——不要把它报成「JSON 不可解析」（BUG-415）。
-    return { value: JSON.parse(stripBom(text)), problems: [] }
-  } catch (error) {
-    return { value: null, problems: [{ code, detail: `JSON 不可解析：${error instanceof Error ? error.message : String(error)}` }] }
-  }
+  // BOM 不是内容（RFC 8259 §8.1）+ 拒重复键与 Unicode 转义重复键（BUG-415 / BUG-1114）。
+  const parsed = parseStrictJson(text)
+  if (!parsed.ok) return { value: null, problems: [{ code, detail: `JSON 不可解析：${parsed.detail}` }] }
+  return { value: parsed.value, problems: [] }
 }
 
 /**
@@ -361,7 +359,8 @@ export function parseSessionFacts(text: string): SessionFacts {
  */
 function parseRawVerdicts(raw: unknown): { ok: boolean, value: unknown } {
   const attempt = (text: string): { ok: boolean, value: unknown } => {
-    try { return { ok: true, value: JSON.parse(stripBom(text)) } } catch { return { ok: false, value: null } }
+    const parsed = parseStrictJson(text)
+    return parsed.ok ? { ok: true, value: parsed.value } : { ok: false, value: null }
   }
   const direct = attempt(textOfStrict(raw))
   if (direct.ok) return direct
@@ -460,7 +459,15 @@ export function auditClaimVerdicts({
   const topicIds = new Set<string>(parseTopicsReport(topicsText ?? '').topics.keys())
   for (const claim of claims) {
     for (const evidence of claim.evidence) {
-      if (typeof evidence !== 'string' || evidence.trim() === '' || evidence.startsWith('/') || evidence.split('/').includes('..') || !evidence.toLowerCase().endsWith('.md')) {
+      if (
+        typeof evidence !== 'string'
+        || evidence.trim() === ''
+        || evidence.includes('\\')
+        || /^[A-Za-z]:/.test(evidence)
+        || evidence.startsWith('/')
+        || evidence.split('/').includes('..')
+        || !evidence.toLowerCase().endsWith('.md')
+      ) {
         problems.push({ code: 'claim-evidence', detail: `${claim.id} 的 evidence 不是安全的 bundle 内 .md 相对路径：${evidence}` })
       } else if (Array.isArray(bundleFiles) && !bundleFiles.includes(evidence)) {
         problems.push({ code: 'claim-evidence', detail: `${claim.id} 的 evidence 指向不存在的文件：${evidence}` })
@@ -578,7 +585,16 @@ export function auditClaimVerdicts({
           const rawIds = new Set()
           for (const item of rawParsed.value) {
             if (!isPlainObject(item)) { add('raw-reparse', `${where}：batches[${bi}].raw 含非对象条目`); continue }
+            if (typeof item.claim_id === 'string' && rawIds.has(item.claim_id)) {
+              add('raw-reparse', `${where}：batches[${bi}].raw 含重复 claim_id ${item.claim_id}`)
+              continue
+            }
             rawIds.add(item.claim_id)
+            for (const extraKey of ['caveat', 'retracted', 'retraction']) {
+              if (extraKey in item && item[extraKey] !== undefined && item[extraKey] !== false && item[extraKey] !== '') {
+                add('raw-reparse', `${where}：${String(item.claim_id)} 的 raw 含未投影撤回/保留字段 ${extraKey}`)
+              }
+            }
             const fileItem = fileItems.find(v => v.claim_id === item.claim_id)
             if (fileItem === undefined) {
               add('raw-reparse', `${where}：raw 里的 ${String(item.claim_id)} 在 verdicts 里没有对应行（原文与解析投影不一致）`)
