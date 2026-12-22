@@ -30,7 +30,18 @@ function stripInlineHash(raw: string): string {
     const ch = raw[i]
     if (ch === undefined) continue
     if (quote !== null) {
-      if (ch === quote && raw[i - 1] !== '\\') quote = null
+      if (ch === quote) {
+        if (quote === '"') {
+          // 双引号内按奇偶反斜杠计数判定是否转义（BUG-1089）。
+          let bs = 0
+          for (let j = i - 1; j >= 0 && raw[j] === '\\'; j -= 1) bs += 1
+          if (bs % 2 === 1) continue
+        } else if (raw[i + 1] === "'") {
+          i += 1
+          continue
+        }
+        quote = null
+      }
       continue
     }
     if (ch === '"' || ch === "'") {
@@ -57,7 +68,8 @@ function envValue(text: string, key: string): string | null {
 
 function readText(path: string): { readonly text?: string; readonly error?: string } {
   try {
-    return { text: readFileSync(path, 'utf8') }
+    const raw = readFileSync(path, 'utf8')
+    return { text: raw.charCodeAt(0) === 0xfeff ? raw.slice(1) : raw }
   } catch (error) {
     const code = typeof error === 'object' && error !== null && 'code' in error ? String(error.code) : null
     const message = error instanceof Error ? error.message : String(error)
@@ -135,7 +147,7 @@ function flatLayoutIsMigratable(text: string): boolean {
 
 const POSIX_REF_KEY_RE = /^[A-Za-z_][A-Za-z0-9_]*$/
 
-/** 只读 version:1 的 `refs:` 块直接子键；逐条校验 POSIX 键名、字符串标量与非空值（BUG-1021）。 */
+/** 只读 version:1 的 `refs:` 块直接子键（含 flow mapping `refs: { ... }`）；逐条校验 POSIX 键名、字符串标量与非空值（BUG-1021 / BUG-1089）。 */
 function refsScalarCheck(text: string, key: string): { readonly value: string | null; readonly invalid?: string } {
   let inRefs = false
   let childIndent: number | null = null
@@ -143,6 +155,35 @@ function refsScalarCheck(text: string, key: string): { readonly value: string | 
   for (const line of text.split(/\r?\n/)) {
     if (line.trim() === '' || /^\s*#/.test(line)) continue
     if (/^\S/.test(line)) {
+      const flowMatch = /^refs\s*:\s*\{(.*)\}\s*(?:#.*)?$/.exec(line.trim())
+      if (flowMatch !== null) {
+        const inner = (flowMatch[1] ?? '').trim()
+        if (inner === '') return { value: null }
+        const seenFlow = new Set<string>()
+        for (const pair of inner.split(',')) {
+          const item = pair.trim()
+          if (item === '') continue
+          const colonAt = item.indexOf(':')
+          if (colonAt === -1) return { value: null, invalid: `refs flow map 项无效：${item}` }
+          const entryKey = item.slice(0, colonAt).trim().replace(/^['"]|['"]$/g, '')
+          const raw = item.slice(colonAt + 1)
+          if (seenFlow.has(entryKey)) return { value: null, invalid: '凭据文件有重复键（vendor uniqueKeys 拒绝）' }
+          seenFlow.add(entryKey)
+          if (!POSIX_REF_KEY_RE.test(entryKey)) {
+            return { value: null, invalid: `refs.${entryKey} 不是合法 POSIX 键名（vendor 拒绝）` }
+          }
+          if (scalarIsNonString(raw)) {
+            return { value: null, invalid: `refs.${entryKey} 不是字符串标量（vendor 拒绝）` }
+          }
+          const stripped = stripInlineHash(raw).trim()
+          const value = scalarOf(raw)
+          if (stripped === '' || value === null || value === '') {
+            return { value: null, invalid: `refs.${entryKey} 值为空（vendor 拒绝）` }
+          }
+          if (entryKey === key) foundValue = value
+        }
+        return { value: foundValue }
+      }
       inRefs = /^refs\s*:\s*(?:#.*)?$/.test(line.trim())
       childIndent = null
       continue

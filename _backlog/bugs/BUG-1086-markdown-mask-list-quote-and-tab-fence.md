@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 修复落地
 severity: P1
 opened: 2026-12-23
 source: contract
@@ -7,7 +7,7 @@ source: contract
 
 # BUG-1086：markdown-mask 漏遮罩列表内嵌套引用 `- > ``` ` 与 `\t` 缩进续行围栏
 
-> 严重级别：P1｜发现：2026-12-23｜状态：排查中
+> 严重级别：P1｜发现：2026-12-23｜状态：修复落地（Wave 1 F1 已落地，待 Wave 5 统一归档）
 
 ## 抓法
 
@@ -23,7 +23,7 @@ RE-31 Ch.02 CommonMark 边缘矩阵测试；node 当场复现。
 - 表面 / 边界：pack lib（src/lib/shared/markdown-mask.ts:56-60,152-190,240-290） / ② 行为
 - DSH 不变量：fail-loud — 代码围栏内文本在所有消费面均不得被当成活判据
 - 触及面：pack 公共行为 / 门禁共用掩码正本
-- 授权：排查中（本轮用户直派只报不修；转修复就绪后再按授权面执行）
+- 授权：用户 2026-12-23 直派修复（本轮 goal）
 - 批：2026-12-23 classics 第六轮探索（RE-51 × RE-31 全仓深扫 + 第五轮修复复审）
 
 ## 复现
@@ -45,3 +45,26 @@ RE-31 Ch.02 CommonMark 边缘矩阵测试；node 当场复现。
 ## 修复判据
 
 - `- > ``` `、`1. > <!--`、`- item\n\t``` ` 等组合均完整遮罩，并对照 `mdast-util-from-markdown` 一致。
+
+## 修复落地（2026-12-23）
+
+```json fix-evidence
+{
+  "changes": [
+    "packages/deep-research-pack/src/lib/shared/markdown-mask.ts",
+    "tests/contracts/markdown-mask-conformance.spec.ts"
+  ],
+  "red": {
+    "command": "node_modules/.bin/vitest run tests/contracts/markdown-mask-conformance.spec.ts -t \"BUG-1086\"",
+    "exit": 1,
+    "output": "列表内引用围栏不得泄漏 PASS"
+  },
+  "green": {
+    "command": "node_modules/.bin/vitest run tests/contracts/markdown-mask-conformance.spec.ts -t \"BUG-1086\"",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/contracts/markdown-mask-conformance.spec.ts"
+  }
+}
+```

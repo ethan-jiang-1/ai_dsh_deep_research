@@ -293,6 +293,16 @@ export function isFallbackSafePublicHost(raw: string): boolean {
   if (host === '') return false
   const bare = host.replace(/^\[|\]$/g, '').replace(/%.*$/, '')
   if (parseIpv4(bare) !== null || parseIpv6(bare) !== null) return isFallbackSafePublicIp(bare)
+  // BUG-1094：拦截八进制/十六进制/短格式/纯十进制等非规范 IPv4 字面量（经 WHATWG URL 归一化后再判）。
+  if (/^(?:0x[0-9a-f]+|\d+)(?:\.(?:0x[0-9a-f]+|\d+)){0,3}$/i.test(bare)) {
+    try {
+      const normalizedHost = new URL(`http://${bare}/`).hostname
+      if (parseIpv4(normalizedHost) !== null) return isFallbackSafePublicIp(normalizedHost)
+    } catch {
+      return false
+    }
+    return false
+  }
   if (host === 'localhost') return false
   if (NEVER_PUBLIC_HOST_SUFFIXES.some(suffix => host.endsWith(suffix))) return false
   // 单标签内网主机（如 `intranet` / `metadata` / `nas`）没有可验证的公共后缀。

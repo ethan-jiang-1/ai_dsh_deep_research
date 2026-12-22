@@ -42,11 +42,11 @@ export interface RunAnchor {
   readonly questions: number
 }
 
-/** 从 tool/call 事件取 callId（无则 undefined——畸形 fail-soft）。 */
+/** 从 tool/call 事件取非空 callId（BUG-1093：与 research-projection 同判忽略空/纯空白 callId）。 */
 function callIdOf(event: unknown): string | undefined {
-  const data = (event as { readonly data?: { readonly callId?: unknown } } | null)?.data
+  const data = asRecord(asRecord(event)?.data)
   const id = data?.callId
-  return typeof id === 'string' ? id : undefined
+  return typeof id === 'string' && id.trim() !== '' ? id : undefined
 }
 
 /** tool/result 事件正文文本（content 块的 text 拼接；畸形 → ''）。 */
@@ -108,9 +108,14 @@ function findLastAsk(events: readonly unknown[]): LastAsk | undefined {
     const data = asRecord(e.data)
     if (e.type !== 'tool/call' || data === null || data.name !== 'ask_user_question') continue
     const args = data.arguments
+    // BUG-1093：显式携带空/纯空白/非串 callId 的 ask 与 research-projection 同判忽略，避免永久卡在 pending；
+    // 缺省省略 callId 的 legacy 单测形状仍保持兼容。
+    const hasExplicitCallId = Object.hasOwn(data, 'callId') && data.callId !== undefined
+    const callId = callIdOf(event)
+    if (hasExplicitCallId && callId === undefined) continue
     last = {
       index: i,
-      callId: callIdOf(event),
+      callId,
       time: e.time,
       questions: askQuestionCount(args),
       kind: askKindOf(args),

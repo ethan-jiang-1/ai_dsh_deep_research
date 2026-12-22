@@ -214,7 +214,7 @@ function executeSetDefault(
   action: 'set' | 'clear',
   requestedName: string | undefined,
 ): SetDefaultOutcome {
-  const trimmedName = requestedName?.trim()
+  const trimmedName = requestedName?.trim().normalize('NFC')
   if (action === 'set') {
     if (trimmedName === undefined || trimmedName === '') {
       throw new Error('[ML_MISSING_NAME] 设默认需要方法名称')
@@ -249,7 +249,7 @@ function executeSetDefault(
 }
 
 function executeRemoveEntry(cwd: string, rawName: string): RemoveOutcome {
-  const target = rawName.trim()
+  const target = rawName.trim().normalize('NFC')
   if (target === '') throw new Error('[ML_MISSING_NAME] 删除方法需要名称')
   const nameErr = methodNameIssue(target)
   if (nameErr !== null) throw new Error(`[ML_INVALID_NAME] ${nameErr}`)
@@ -306,7 +306,7 @@ function buildLeadEntry(args: {
   readonly limit: string
   readonly provenance?: string | undefined
 }): LibraryEntry {
-  const trimmedName = args.name.trim()
+  const trimmedName = args.name.trim().normalize('NFC')
   if (trimmedName === '') throw new Error('[ML_MISSING_NAME] 方法保存需要名称')
   const nameErr = methodNameIssue(trimmedName)
   if (nameErr !== null) throw new Error(`[ML_INVALID_NAME] ${nameErr}`)

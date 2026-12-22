@@ -277,3 +277,13 @@ test('BUG-883 sanitizePatch：空 output/source 对象必须报 empty（不得�
   assert.ok(sanitizePatch({ source: {} }).problems.some(p => p.field === 'source' && p.code === 'empty'))
   assert.deepEqual(sanitizePatch({ effort: 'deep' }).problems, [])
 })
+
+// 负例留证 2026-12-23：BUG-1087 — parseDefaults 不得放行重复键与非安全整数 revision（1e100）。
+test('BUG-1087 parseDefaults：拒收重复键 JSON 与非安全整数 revision', () => {
+  const dup = parseDefaults('{"effort":"quick","effort":"deep"}')
+  assert.ok(dup.problems.length > 0, '重复键必须报 problem')
+  const escDup = parseDefaults('{"effort":"quick","\\u0065ffort":"deep"}')
+  assert.ok(escDup.problems.length > 0, 'Unicode 转义重复键必须报 problem')
+  const unsafeRev = parseDefaults('{"revision":1e100,"effort":"deep"}')
+  assert.ok(unsafeRev.problems.some(p => p.field === 'revision'), '非安全整数 revision 必须报 problem')
+})

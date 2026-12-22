@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 修复落地
 severity: P1
 opened: 2026-12-23
 source: toolchain
@@ -7,7 +7,7 @@ source: toolchain
 
 # BUG-1095：bundle-path realpath 失败 fail-open、..foo 误判越界、clean-room wrapper 未转义 bash 变量
 
-> 严重级别：P1｜发现：2026-12-23｜状态：排查中
+> 严重级别：P1｜发现：2026-12-23｜状态：修复落地（Wave 1 F1 已落地，待 Wave 5 统一归档）
 
 ## 抓法
 
@@ -23,7 +23,7 @@ RE-51 Ch.05 安全边界与工具链审计。
 - 表面 / 边界：checks harness/gates（bundle-path.ts:18-21,36-38,52 · clean-room-policy.ts:15 · clean-room.ts:37-40） / ② 行为
 - DSH 不变量：fail-loud — containment 不可验证时必须拒绝，shell 参数必须安全传递
 - 触及面：门禁与干净室工具链
-- 授权：排查中（本轮用户直派只报不修；转修复就绪后再按授权面执行）
+- 授权：用户 2026-12-23 直派修复（本轮 goal）
 - 批：2026-12-23 classics 第六轮探索（RE-51 × RE-31 全仓深扫 + 第五轮修复复审）
 
 ## 复现
@@ -45,3 +45,29 @@ RE-51 Ch.05 安全边界与工具链审计。
 ## 修复判据
 
 - `baseDir` 不可读/缺失时拒收候选；`..drafts/report.md` 正常判定为 root 内；含 `$`/`"`/`\`` 的 `root` 不发生命令注入。
+
+## 修复落地（2026-12-23）
+
+```json fix-evidence
+{
+  "changes": [
+    "checks/lib/gates/bundle-path.ts",
+    "checks/lib/harness/clean-room-policy.ts",
+    "checks/lib/harness/clean-room.ts",
+    "tests/run/gates/provenance.spec.ts",
+    "tests/checks/harness/clean-room-policy.test.ts"
+  ],
+  "red": {
+    "command": "node_modules/.bin/vitest run tests/checks/harness/clean-room-policy.test.ts -t \"BUG-1095\"",
+    "exit": 1,
+    "output": "nonexistent root returned path"
+  },
+  "green": {
+    "command": "node_modules/.bin/vitest run tests/checks/harness/clean-room-policy.test.ts tests/run/gates/provenance.spec.ts -t \"BUG-1095\"",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/checks/harness/clean-room-policy.test.ts"
+  }
+}
+```

@@ -260,7 +260,8 @@ export function removeMethodEntry(rawText: string, name: string): { removed: boo
  * 字段嫁接到邻项，旧 verify 只看「删掉名不在」会假绿）。
  */
 export function removePreservesSurvivors(beforeText: string, afterText: string, removedName: string): boolean {
-  const before = foldLibrary(beforeText).filter(entry => entry.name !== removedName)
+  const normalizedRemoved = removedName.trim().normalize('NFC')
+  const before = foldLibrary(beforeText).filter(entry => entry.name !== normalizedRemoved)
   const after = foldLibrary(afterText)
   return JSON.stringify(before) === JSON.stringify(after)
 }

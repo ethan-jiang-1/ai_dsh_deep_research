@@ -53,17 +53,17 @@
 | [BUG-1083](BUG-1083-mcp-abort-vs-reply-race-orphan-worker.md) | P0 | contract | MCP abortJob 与 reply_question 竞态导致孤儿 SDK worker 失控且任务永久写死 aborted | 修复落地 |
 | [BUG-1084](BUG-1084-port-reclaim-cross-repo-sigkill.md) | P0 | toolchain | port-reclaim 忽略 repoRoot/homeDir 跨仓误杀日用 DSH/Node 且缺少 pid > 1 守卫 | 修复落地 |
 | [BUG-1085](BUG-1085-export-handoff-forbidden-regex-bypass.md) | P0 | toolchain | export-handoff 禁入正则漏放 research-workspace/drt_* 与 sessions 直子目录 | 修复落地 |
-| [BUG-1086](BUG-1086-markdown-mask-list-quote-and-tab-fence.md) | P1 | contract | markdown-mask 漏遮罩列表内嵌套引用 `- > ``` ` 与 `\t` 缩进续行围栏 | 排查中 |
-| [BUG-1087](BUG-1087-raw-json-parse-duplicate-key-cluster.md) | P1 | contract | pack 与 mcp 多处权威 JSON 解码器仍使用裸 JSON.parse（重复键走私与 revision 1e100） | 排查中 |
-| [BUG-1088](BUG-1088-doctor-untrimmed-dsh-home-and-workspace.md) | P1 | contract | doctor 未 trim DSH_HOME 与 DEEP_RESEARCH_WORKSPACE，与 startup/settings 解析分裂（BUG-1019 未闭环） | 排查中 |
-| [BUG-1089](BUG-1089-credentials-status-bom-flow-map-backslash.md) | P1 | contract | doctor credentials-status 对 BOM 版 version:1 误报 FAIL、漏认 YAML flow map refs、尾反斜杠断引号 | 排查中 |
-| [BUG-1090](BUG-1090-method-library-incomplete-nfc-normalization.md) | P1 | contract | method-library 多处漏做 Unicode NFC 归一化，macOS NFD 方法名删/设默认必报 ML_READBACK_MISMATCH（BUG-1033 未闭环） | 排查中 |
-| [BUG-1091](BUG-1091-safe-workspace-file-path-dangling-parent-unc.md) | P1 | contract | safeWorkspaceFilePath 在 ENOENT 时跳过悬垂父目录 symlink 且放行 Windows UNC / 盘符相对路径（BUG-1000 未闭环） | 排查中 |
-| [BUG-1092](BUG-1092-session-id-allows-encoded-slash.md) | P1 | contract | sessionFileOf 与 parseEvidenceAddress 允许 sessionId 内含 %2f/%5c | 排查中 |
-| [BUG-1093](BUG-1093-hitl-fold-vs-projection-empty-call-id-split.md) | P1 | contract | hitl-fold 将空 callId ask_user_question 判为永久 pending，与 research-projection 分裂（BUG-1056 残留） | 排查中 |
-| [BUG-1094](BUG-1094-is-fallback-safe-public-host-noncanonical-ipv4.md) | P1 | contract | 导出辅助函数 isFallbackSafePublicHost 对非规范 IPv4（0177.0.0.1/127.1/0x7f.0.0.1）返回 true | 排查中 |
-| [BUG-1095](BUG-1095-bundle-path-fail-open-and-clean-room-shell.md) | P1 | toolchain | bundle-path realpath 失败 fail-open、..foo 误判越界、clean-room wrapper 未转义 bash 变量 | 排查中 |
-| [BUG-1096](BUG-1096-doctor-patch-regex-and-defaults-cli-delimiters.md) | P1 | contract | doctor expectedPackRowsOf 未锚定且吞双引号；defaults 命令仅认空格并允许重复/超大 revision | 排查中 |
+| [BUG-1086](BUG-1086-markdown-mask-list-quote-and-tab-fence.md) | P1 | contract | markdown-mask 漏遮罩列表内嵌套引用 `- > ``` ` 与 `\t` 缩进续行围栏 | 修复落地 |
+| [BUG-1087](BUG-1087-raw-json-parse-duplicate-key-cluster.md) | P1 | contract | pack 与 mcp 多处权威 JSON 解码器仍使用裸 JSON.parse（重复键走私与 revision 1e100） | 修复落地 |
+| [BUG-1088](BUG-1088-doctor-untrimmed-dsh-home-and-workspace.md) | P1 | contract | doctor 未 trim DSH_HOME 与 DEEP_RESEARCH_WORKSPACE，与 startup/settings 解析分裂（BUG-1019 未闭环） | 修复落地 |
+| [BUG-1089](BUG-1089-credentials-status-bom-flow-map-backslash.md) | P1 | contract | doctor credentials-status 对 BOM 版 version:1 误报 FAIL、漏认 YAML flow map refs、尾反斜杠断引号 | 修复落地 |
+| [BUG-1090](BUG-1090-method-library-incomplete-nfc-normalization.md) | P1 | contract | method-library 多处漏做 Unicode NFC 归一化，macOS NFD 方法名删/设默认必报 ML_READBACK_MISMATCH（BUG-1033 未闭环） | 修复落地 |
+| [BUG-1091](BUG-1091-safe-workspace-file-path-dangling-parent-unc.md) | P1 | contract | safeWorkspaceFilePath 在 ENOENT 时跳过悬垂父目录 symlink 且放行 Windows UNC / 盘符相对路径（BUG-1000 未闭环） | 修复落地 |
+| [BUG-1092](BUG-1092-session-id-allows-encoded-slash.md) | P1 | contract | sessionFileOf 与 parseEvidenceAddress 允许 sessionId 内含 %2f/%5c | 修复落地 |
+| [BUG-1093](BUG-1093-hitl-fold-vs-projection-empty-call-id-split.md) | P1 | contract | hitl-fold 将空 callId ask_user_question 判为永久 pending，与 research-projection 分裂（BUG-1056 残留） | 修复落地 |
+| [BUG-1094](BUG-1094-is-fallback-safe-public-host-noncanonical-ipv4.md) | P1 | contract | 导出辅助函数 isFallbackSafePublicHost 对非规范 IPv4（0177.0.0.1/127.1/0x7f.0.0.1）返回 true | 修复落地 |
+| [BUG-1095](BUG-1095-bundle-path-fail-open-and-clean-room-shell.md) | P1 | toolchain | bundle-path realpath 失败 fail-open、..foo 误判越界、clean-room wrapper 未转义 bash 变量 | 修复落地 |
+| [BUG-1096](BUG-1096-doctor-patch-regex-and-defaults-cli-delimiters.md) | P1 | contract | doctor expectedPackRowsOf 未锚定且吞双引号；defaults 命令仅认空格并允许重复/超大 revision | 修复落地 |
 | [BUG-1097](BUG-1097-source-tier-breakdown-drops-unknown.md) | P1 | contract | sourceTierBreakdownOf 将 unknown 剔出分母，90% 未分级时虚报 100% 一手源 | 排查中 |
 | [BUG-1098](BUG-1098-evidence-matrix-hides-empty-cards.md) | P1 | contract | foldEvidenceMatrix 存在损坏空卡（emptyCards > 0）仍报 state: ok，QualityRadar 静默隐藏 | 排查中 |
 | [BUG-1099](BUG-1099-claims-verdicts-stale-r1-on-corrupt-r2.md) | P1 | contract | verdicts-r2.json 损坏/截断时 UI 仍显示 r1 绿灯 supported 标签与统计 | 排查中 |

@@ -450,3 +450,12 @@ test('BUG-1041 final-target：拒绝 backups/ 与 %2F 编码分隔符，支持�
   assert.equal(isFinalAddress('dsh-resource://file/session/s1/archive%2Fdrt_x/final.md'), false, '段内 %2F 编码分隔符不得误认领')
   assert.equal(isFinalAddress('dsh-resource://file/session/s1/drt_x/final.md'), true)
 })
+
+// 负例留证 2026-12-23：BUG-1092 — sessionId 不得含 %2f/%5c 编码分隔符或解码后路径分隔符。
+test('BUG-1092 sessionFileOf & parseEvidenceAddress：拒绝 sessionId 中的 %2f/%5c 与 ..', async () => {
+  const { parseEvidenceAddress } = await import('../../../packages/deep-research-pack/src/lib/run/evidence-card.ts')
+  for (const badId of ['a%2Fb', 'a%5Cb', '..', '.', 'a%00b']) {
+    assert.equal(sessionFileOf(`dsh-resource://file/session/${badId}/drt_x/final.md`), null, `sessionFileOf 必须拒绝 ${badId}`)
+    assert.equal(parseEvidenceAddress(`dsh-resource://file/session/${badId}/drt_x/evidence/e1.md`), null, `parseEvidenceAddress 必须拒绝 ${badId}`)
+  }
+})

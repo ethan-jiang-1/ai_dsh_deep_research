@@ -39,7 +39,12 @@ export function pinnedDshBin(root: string): string | null {
   if (!existsSync(bin)) return null
   const dir = mkdtempSync(join(tmpdir(), 'dsh-pinned-'))
   const wrapper = join(dir, 'dsh')
-  writeFileSync(wrapper, `#!/usr/bin/env bash\nexec env TSX_TSCONFIG_PATH="${root}/tsconfig.json" node --import tsx/esm "${bin}" "$@"\n`)
+  // BUG-1095：POSIX 单引号字面量转义，彻底阻断 root/bin 含 $、`、"、\ 时的 shell 注入。
+  const shQuote = (value: string): string => `'${value.replaceAll("'", `'\\''`)}'`
+  writeFileSync(
+    wrapper,
+    `#!/usr/bin/env bash\nexec env TSX_TSCONFIG_PATH=${shQuote(`${root}/tsconfig.json`)} node --import tsx/esm ${shQuote(bin)} "$@"\n`,
+  )
   chmodSync(wrapper, 0o755)
   return wrapper
 }

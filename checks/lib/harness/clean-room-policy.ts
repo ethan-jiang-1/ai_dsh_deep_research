@@ -6,14 +6,16 @@
 import { existsSync, realpathSync } from 'node:fs'
 import type { ChildProcess } from 'node:child_process'
 import { createRequire } from 'node:module'
-import { join, relative, resolve, sep } from 'node:path'
+import { isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { satisfiesVersion } from '../../../packages/deep-research-pack/src/lib/shared/version-range.ts'
 
 const realOrResolve = (p: string): string => { try { return realpathSync(p) } catch { return resolve(p) } }
 
 /** target 是否在 root 之外（仓外 home 的硬判据；root 自身算「之内」）。 */
 export function isOutsideRepo(root: string, target: string): boolean {
-  return relative(realOrResolve(root), realOrResolve(target)).startsWith('..')
+  const rel = relative(realOrResolve(root), realOrResolve(target))
+  // BUG-1095：严格段边界判定，并检查跨盘符绝对相对路径。
+  return rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)
 }
 
 /** 从 `dsh --version` 输出取版本（可能多行，取最后一个 semver）。 */

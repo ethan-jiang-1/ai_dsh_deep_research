@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 修复落地
 severity: P1
 opened: 2026-12-23
 source: contract
@@ -7,7 +7,7 @@ source: contract
 
 # BUG-1093：hitl-fold 将空 callId ask_user_question 判为永久 pending，与 research-projection 分裂（BUG-1056 残留）
 
-> 严重级别：P1｜发现：2026-12-23｜状态：排查中
+> 严重级别：P1｜发现：2026-12-23｜状态：修复落地（Wave 1 F1 已落地，待 Wave 5 统一归档）
 
 ## 抓法
 
@@ -23,7 +23,7 @@ Round 5 `BUG-1056` 修复了 `research-projection.ts:233`（忽略空 `callId`�
 - 表面 / 边界：pack lib（src/lib/events/hitl-fold.ts:53,90,142） / ② 行为
 - DSH 不变量：fail-loud — 两个事件折叠器对同一畸形事件必须同判
 - 触及面：pack 公共行为
-- 授权：排查中（本轮用户直派只报不修；转修复就绪后再按授权面执行）
+- 授权：用户 2026-12-23 直派修复（本轮 goal）
 - 批：2026-12-23 classics 第六轮探索（RE-51 × RE-31 全仓深扫 + 第五轮修复复审）
 
 ## 复现
@@ -45,3 +45,26 @@ Round 5 `BUG-1056` 修复了 `research-projection.ts:233`（忽略空 `callId`�
 ## 修复判据
 
 - `callId` 为 `""` / `"   "` / `null` / 非字符串时，`hitl-fold` 与 `research-projection` 同判忽略。
+
+## 修复落地（2026-12-23）
+
+```json fix-evidence
+{
+  "changes": [
+    "packages/deep-research-pack/src/lib/events/hitl-fold.ts",
+    "tests/run/channel/hitl-fold.spec.ts"
+  ],
+  "red": {
+    "command": "node_modules/.bin/vitest run tests/run/channel/hitl-fold.spec.ts -t \"BUG-1093\"",
+    "exit": 1,
+    "output": "callId=\"\" true !== false"
+  },
+  "green": {
+    "command": "node_modules/.bin/vitest run tests/run/channel/hitl-fold.spec.ts -t \"BUG-1093\"",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/run/channel/hitl-fold.spec.ts"
+  }
+}
+```

@@ -354,3 +354,15 @@ test('BUG-1035 upsertMethodEntry & foldLibrary：NFC 与 NFD 等价方法名归�
   assert.equal(res.action, 'updated', 'NFD Cafe\\u0301 须命中已有 NFC Café')
   assert.equal(foldLibrary(res.text).length, 1, '不得因 NFC/NFD 差异创建重复条目')
 })
+
+// 负例留证 2026-12-23：BUG-1087 / BUG-1090 — removePreservesSurvivors NFC 归一 + parseMethodLibraryCommand 拒重复键与 NFC。
+test('BUG-1090 / BUG-1087 method-library：NFD removePreservesSurvivors 通过且 command 解析拒重复键', async () => {
+  const { removePreservesSurvivors } = await import('../../../../packages/deep-research-pack/src/lib/method-library/method-library-write.ts')
+  const { parseMethodLibraryCommand, parseJsonRecord } = await import('../../../../packages/deep-research-pack/src/lib/method-library/method-library-operation.ts')
+  const libNfc = '## Caf\u00e9（2026-12-23）\n- 找来源: a\n- 怎么核实: b\n- 报告怎么写: c\n- 不承诺: d\n'
+  assert.equal(removePreservesSurvivors(libNfc, '', 'Cafe\u0301'), true, 'NFD 删除名必须匹配 NFC 条目')
+  assert.equal(parseMethodLibraryCommand('【方法库操作】{"operationId":"1234567890123456","action":"remove","name":"good","name":"evil"}'), null, '重复键 command 必须拒收')
+  assert.equal(parseJsonRecord('{"name":"good","name":"evil"}'), null, '重复键 JSON 记录必须拒收')
+  const nfdCmd = parseMethodLibraryCommand('【方法库操作】{"operationId":"1234567890123456","action":"remove","name":"Cafe\\u0301"}')
+  assert.equal(nfdCmd?.name, 'Caf\u00e9', 'command.name 须归一到 NFC')
+})

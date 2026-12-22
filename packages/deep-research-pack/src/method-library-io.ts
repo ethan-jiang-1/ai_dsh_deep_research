@@ -19,9 +19,15 @@ const LOCK_FILE = '.method-library.lock'
 const LOCK_STALE_MS = 30_000
 const LOCK_LIVE_SUSPECT_MS = 10 * 60_000
 
-/** 安全目标：拒绝 symlink/非普通文件/hardlink；realpath 必须在 cwd 内（含 ENOENT 时的父链校验，BUG-1000）。 */
+/** 安全目标：拒绝 symlink/非普通文件/hardlink；realpath 必须在 cwd 内（含 ENOENT 时的父链校验，BUG-1000 / BUG-1091）。 */
 export function safeWorkspaceFilePath(cwd: string, fileName: string, options: { createDir?: boolean } = {}): string {
-  if (fileName === '' || fileName.includes('\0') || fileName.startsWith('/') || /^[A-Za-z]:[\\/]/.test(fileName)) {
+  if (
+    fileName === ''
+    || fileName.includes('\0')
+    || fileName.startsWith('/')
+    || fileName.startsWith('\\')
+    || /^[A-Za-z]:/.test(fileName)
+  ) {
     throw new Error(`${fileName} 不是合法的工作区相对文件名，拒绝读写`)
   }
   const segments = fileName.replaceAll('\\', '/').split('/')
@@ -33,6 +39,21 @@ export function safeWorkspaceFilePath(cwd: string, fileName: string, options: { 
   const assertParentContained = (): void => {
     if (!existsSync(cwd)) return
     const base = realpathSync(cwd)
+    // BUG-1091：逐段 lstat 检查相对父目录（existsSync 会跟随悬垂 symlink 跳过）。
+    let relCursor = cwd
+    for (const seg of segments.slice(0, -1)) {
+      if (seg === '' || seg === '.') continue
+      relCursor = join(relCursor, seg)
+      try {
+        const segStat = lstatSync(relCursor)
+        if (segStat.isSymbolicLink()) {
+          throw new Error(`${fileName} 父目录含 symlink，拒绝读写`)
+        }
+      } catch (err) {
+        if ((err as NodeJS.ErrnoException).code === 'ENOENT') break
+        throw err
+      }
+    }
     let cursor = dirname(path)
     while (!existsSync(cursor)) {
       const parent = dirname(cursor)

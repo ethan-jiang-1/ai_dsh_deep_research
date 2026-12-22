@@ -10,6 +10,7 @@
  * 写入只经 host command（`defaults 半`）。
  */
 import { foldLibrary } from '../method-library/library-fold.ts'
+import { parseStrictJson } from '../shared/json-strict.ts'
 
 /** 磁盘文件名（workspace 根）。 */
 export const DEFAULTS_FILE = 'research-defaults.json'
@@ -227,12 +228,14 @@ export function parseDefaults(text: string | null | undefined): ParsedDefaults {
   // Windows 编辑器常写 UTF-8 BOM；RFC 8259 允许忽略（BUG-139）。
   const normalized = (typeof rawText === 'string' ? rawText : '').replace(/^\uFEFF/, '')
   if (normalized.trim() === '') return empty
-  let parsed: unknown
-  try {
-    parsed = JSON.parse(normalized)
-  } catch (error) {
-    return { ...empty, problems: [problem('file', 'parse', (error as Error).message)] }
+  const strict = parseStrictJson(normalized)
+  if (!strict.ok) {
+    return {
+      ...empty,
+      problems: [problem('file', strict.reason === 'duplicate_key' ? 'duplicate' : 'parse', strict.detail)],
+    }
   }
+  const parsed: unknown = strict.value
   if (!isObject(parsed)) return { ...empty, problems: [problem('file', 'shape', 'root must be an object')] }
 
   const problems: DefaultsProblem[] = []
@@ -247,7 +250,7 @@ export function parseDefaults(text: string | null | undefined): ParsedDefaults {
 
   let revision = 0
   if (parsed.revision !== undefined) {
-    if (typeof parsed.revision !== 'number' || !Number.isInteger(parsed.revision) || parsed.revision < 0) {
+    if (typeof parsed.revision !== 'number' || !Number.isSafeInteger(parsed.revision) || parsed.revision < 0) {
       problems.push(problem('revision', 'invalid', 'revision must be a non-negative integer'))
     } else revision = parsed.revision
   }

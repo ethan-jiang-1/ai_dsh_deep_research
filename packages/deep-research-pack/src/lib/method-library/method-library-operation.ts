@@ -1,3 +1,5 @@
+import { parseStrictJson } from '../shared/json-strict.ts'
+
 export type MethodLibraryAction = 'save' | 'save-and-set-default' | 'set-default' | 'clear-default' | 'remove'
 
 export interface MethodLibraryOperationCommand {
@@ -19,31 +21,30 @@ export function methodLibraryCommandText(command: MethodLibraryOperationCommand)
 export function parseMethodLibraryCommand(text: string): MethodLibraryOperationCommand | null {
   const line = text.split('\n').find(part => part.startsWith(COMMAND_PREFIX))
   if (line === undefined) return null
-  try {
-    const value: unknown = JSON.parse(line.slice(COMMAND_PREFIX.length))
-    if (!isRecord(value)
-      || Object.keys(value).some(key => !['operationId', 'action', 'name', 'payloadHash'].includes(key))
-      || typeof value['operationId'] !== 'string'
-      || value['operationId'].length < 16
-      || typeof value['action'] !== 'string'
-      || !COMMAND_ACTIONS.includes(value['action'] as MethodLibraryAction)) return null
-    const action = value['action'] as MethodLibraryAction
-    const savesContent = action === 'save' || action === 'save-and-set-default'
-    if (action === 'clear-default') {
-      if (value['name'] !== undefined || value['payloadHash'] !== undefined) return null
-    } else if (typeof value['name'] !== 'string' || value['name'].trim() === '') return null
-    const payloadHash = value['payloadHash']
-    if (savesContent) {
-      if (typeof payloadHash !== 'string' || !/^[0-9a-f]{64}$/.test(payloadHash)) return null
-    } else if (payloadHash !== undefined) return null
-    return {
-      operationId: value['operationId'],
-      action,
-      ...(typeof value['name'] === 'string' ? { name: value['name'].trim() } : {}),
-      ...(typeof payloadHash === 'string' ? { payloadHash } : {}),
-    }
-  } catch {
-    return null
+  // BUG-1087：拒收重复键命令 JSON，避免授权 claim 被后值替换。
+  const strict = parseStrictJson(line.slice(COMMAND_PREFIX.length))
+  if (!strict.ok) return null
+  const value: unknown = strict.value
+  if (!isRecord(value)
+    || Object.keys(value).some(key => !['operationId', 'action', 'name', 'payloadHash'].includes(key))
+    || typeof value['operationId'] !== 'string'
+    || value['operationId'].length < 16
+    || typeof value['action'] !== 'string'
+    || !COMMAND_ACTIONS.includes(value['action'] as MethodLibraryAction)) return null
+  const action = value['action'] as MethodLibraryAction
+  const savesContent = action === 'save' || action === 'save-and-set-default'
+  if (action === 'clear-default') {
+    if (value['name'] !== undefined || value['payloadHash'] !== undefined) return null
+  } else if (typeof value['name'] !== 'string' || value['name'].trim() === '') return null
+  const payloadHash = value['payloadHash']
+  if (savesContent) {
+    if (typeof payloadHash !== 'string' || !/^[0-9a-f]{64}$/.test(payloadHash)) return null
+  } else if (payloadHash !== undefined) return null
+  return {
+    operationId: value['operationId'],
+    action,
+    ...(typeof value['name'] === 'string' ? { name: value['name'].trim().normalize('NFC') } : {}),
+    ...(typeof payloadHash === 'string' ? { payloadHash } : {}),
   }
 }
 
@@ -52,12 +53,9 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-/** 将 JSON 对象文本安全解析为记录；语法错误或非对象返回 null。 */
+/** 将 JSON 对象文本严格解析为记录；语法错误、重复键或非对象返回 null。 */
 export function parseJsonRecord(text: string): Record<string, unknown> | null {
-  try {
-    const value: unknown = JSON.parse(text)
-    return isRecord(value) ? value : null
-  } catch {
-    return null
-  }
+  const strict = parseStrictJson(text)
+  if (!strict.ok) return null
+  return isRecord(strict.value) ? strict.value : null
 }

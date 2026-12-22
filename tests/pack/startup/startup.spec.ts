@@ -489,3 +489,16 @@ test('BUG-1082 writeSettings：悬垂 symlink 锁文件必须 fail-closed 抛错
     assert.equal(readFileSync(join(dir, 'settings.json'), 'utf8'), original, 'settings.json 不得被无锁修改')
   } finally { cleanup(home) }
 })
+
+// 负例留证 2026-12-23：BUG-1087 — readSettings 必须拒收含重复键的 settings.json。
+test('BUG-1087 readSettings：含重复键的 settings.json 判 corrupt', () => {
+  const home = temp()
+  const dir = join(home, 'deep-research')
+  mkdirSync(dir, { recursive: true })
+  writeFileSync(join(dir, 'settings.json'), '{"schemaVersion":2,"workspace":"/a","workspace":"/b"}')
+  try {
+    const res = readSettings({ DSH_HOME: home })
+    assert.equal(res.ok, false)
+    if (!res.ok) assert.equal(res.reason, 'corrupt')
+  } finally { cleanup(home) }
+})

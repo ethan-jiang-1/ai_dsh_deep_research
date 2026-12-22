@@ -27,7 +27,7 @@ export function expandHomePath(value: string, home: string = homedir()): string 
  */
 export function resolveDshHome(
   env: Record<string, string | undefined> = process.env,
-  home: string = homedir(),
+  home: string = (env.HOME ?? env.USERPROFILE ?? homedir()).trim(),
 ): string {
   const configured = env.DSH_HOME
   const selected = typeof configured === 'string' && configured.trim().length > 0

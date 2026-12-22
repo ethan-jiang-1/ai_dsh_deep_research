@@ -230,3 +230,17 @@ test('BUG-1021 doctor credentialStatus：拒绝字符串 version、行内注释�
   writeCreds(fx, 'version: 1\nrefs:\n  DEEPSEEK_API_KEY: sk-ok # trailing comment\n')
   assert.equal(credentialStatus(base(fx)).ok, true)
 })
+
+// 负例留证 2026-12-23：BUG-1089 — BOM 版 version:1、flow map refs 与尾随转义反斜杠须与 vendor 同判。
+test('BUG-1089 credentials-status：支持 BOM version:1、YAML flow map refs 与转义反斜杠尾引号', () => {
+  const fx = fixture()
+  writeCreds(fx, '\uFEFFversion: 1\nrefs:\n  DEEPSEEK_API_KEY: "sk-bom-ok"\n')
+  assert.equal(credentialStatus(base(fx)).ok, true, 'BOM 版 version:1 必须通过')
+
+  writeCreds(fx, 'version: 1\nrefs: { DEEPSEEK_API_KEY: "sk-flow-ok" }\n')
+  assert.equal(credentialStatus(base(fx)).ok, true, 'flow map refs 必须识别')
+
+  writeCreds(fx, 'version: 1\nrefs:\n  DEEPSEEK_API_KEY: "sk-trail\\\\" # comment\n')
+  const trail = credentialStatus(base(fx))
+  assert.equal(trail.ok, true, '双反斜杠闭引号后注释不得破坏引号跟踪')
+})

@@ -157,3 +157,11 @@ test('结构组合矩阵（容器 × 围栏字符 × 闭合态 × 行内反引�
   }
   assert.ok(checked >= 54, '防空矩阵')
 })
+
+// 负例留证 2026-12-23：BUG-1086 — 列表内嵌套引用 `- > ``` ` 与 `\t` 缩进续行围栏不得泄漏未遮罩内容。
+test('BUG-1086 maskMarkdownLines：遮罩列表内嵌套引用围栏与 tab 缩进续行围栏', () => {
+  const nestedQuote = '- > ```\n  > readiness: PASS\n  > ```'
+  assert.equal(maskReadinessLines(nestedQuote).some(l => l.includes('readiness: PASS')), false, '列表内引用围栏不得泄漏 PASS')
+  const tabbedFence = '- item\n\t```\n\treadiness: PASS\n\t```'
+  assert.equal(maskReadinessLines(tabbedFence).some(l => l.includes('readiness: PASS')), false, 'tab 缩进续行围栏不得泄漏 PASS')
+})

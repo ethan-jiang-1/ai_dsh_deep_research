@@ -184,3 +184,14 @@ test('BUG-1062 resolveContainedPath：拒绝 symlink 父目录缺失子项、悬
     assert.equal(resolveContainedPath(bundle, 'evidence/missing-ok.md'), join(bundle, 'evidence', 'missing-ok.md'))
   } finally { cleanup() }
 })
+
+// 负例留证 2026-12-23：BUG-1095 — baseDir 不可 realpath 时必须 fail-closed，..drafts 不误判越界。
+test('BUG-1095 resolveContainedPath：baseDir 不可 realpath 时返回 null；..drafts 不误判越界', () => {
+  const { dir, cleanup } = makeRoot()
+  const bundle = join(dir, 'drt_demo')
+  mkdirSync(bundle, { recursive: true })
+  try {
+    assert.equal(resolveContainedPath('/nonexistent-bug1095-root-xyz', 'a.md'), null)
+    assert.equal(resolveContainedPath(bundle, '..drafts/report.md'), join(bundle, '..drafts', 'report.md'))
+  } finally { cleanup() }
+})

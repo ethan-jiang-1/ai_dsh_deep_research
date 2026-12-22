@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 修复落地
 severity: P1
 opened: 2026-12-23
 source: contract
@@ -7,7 +7,7 @@ source: contract
 
 # BUG-1091：safeWorkspaceFilePath 在 ENOENT 时跳过悬垂父目录 symlink 且放行 Windows UNC / 盘符相对路径（BUG-1000 未闭环）
 
-> 严重级别：P1｜发现：2026-12-23｜状态：排查中
+> 严重级别：P1｜发现：2026-12-23｜状态：修复落地（Wave 1 F1 已落地，待 Wave 5 统一归档）
 
 ## 抓法
 
@@ -23,7 +23,7 @@ RE-31 Ch.02 路径安全矩阵复审。
 - 表面 / 边界：pack host io（src/method-library-io.ts:24-48） / ② 行为
 - DSH 不变量：fail-loud — 工作区文件安全边界必须拒绝悬垂 symlink 父段与 UNC/盘符相对路径
 - 触及面：pack 公共行为 / 文件安全边界
-- 授权：排查中（本轮用户直派只报不修；转修复就绪后再按授权面执行）
+- 授权：用户 2026-12-23 直派修复（本轮 goal）
 - 批：2026-12-23 classics 第六轮探索（RE-51 × RE-31 全仓深扫 + 第五轮修复复审）
 
 ## 复现
@@ -45,3 +45,26 @@ RE-31 Ch.02 路径安全矩阵复审。
 ## 修复判据
 
 - 悬垂 symlink 父目录、UNC 路径、`C:foo` 均抛错拒绝；普通新建相对路径仍放行。
+
+## 修复落地（2026-12-23）
+
+```json fix-evidence
+{
+  "changes": [
+    "packages/deep-research-pack/src/method-library-io.ts",
+    "tests/pack/contract/method-library-io.spec.ts"
+  ],
+  "red": {
+    "command": "node_modules/.bin/vitest run tests/pack/contract/method-library-io.spec.ts -t \"BUG-1091\"",
+    "exit": 1,
+    "output": "Missing expected exception"
+  },
+  "green": {
+    "command": "node_modules/.bin/vitest run tests/pack/contract/method-library-io.spec.ts -t \"BUG-1091\"",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/pack/contract/method-library-io.spec.ts"
+  }
+}
+```

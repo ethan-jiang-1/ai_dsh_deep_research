@@ -599,6 +599,23 @@ interface SessionFile {
   readonly path: string
 }
 
+/** 判断解码后的单段 `sessionId` 是否安全（拒 `%2f`/`%5c`/`%00`、分隔符、`.`/`..` 与空白，BUG-1092）。 */
+export function isSafeSessionId(rawId: string): boolean {
+  if (rawId.trim() === '' || /%2f|%5c|%00/i.test(rawId)) return false
+  let decoded: string
+  try {
+    decoded = decodeURIComponent(rawId)
+  } catch {
+    return false
+  }
+  return decoded.trim() !== ''
+    && decoded !== '.'
+    && decoded !== '..'
+    && !decoded.includes('/')
+    && !decoded.includes('\\')
+    && !decoded.includes('\0')
+}
+
 /**
  * 解析 `dsh-resource://file/session/<sid>/<path>`；绝对域、其他协议、编码畸形 → null。
  * `absolute` 域故意不认：页签体只能经会话文件面读，绝对地址留给 vendor 预览兜底。
@@ -611,6 +628,7 @@ export function sessionFileOf(address: string): SessionFile | null {
   const body = address.slice(SESSION_ADDRESS_PREFIX.length, end === -1 ? undefined : end)
   const [rawId, ...segments] = body.split('/')
   if (rawId === undefined || rawId === '' || segments.length === 0) return null
+  if (!isSafeSessionId(rawId)) return null
   if (segments.some(segment => /%2f|%5c/i.test(segment))) return null
   try {
     return { sessionId: decodeURIComponent(rawId), path: segments.map(segment => decodeURIComponent(segment)).join('/') }

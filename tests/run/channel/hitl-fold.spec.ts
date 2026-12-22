@@ -204,3 +204,15 @@ test('BUG-1057 foldHitlPending：data 为 null / undefined / 数组 / primitive 
     assert.equal(result.since, undefined)
   }
 })
+
+// 负例留证 2026-12-23：BUG-1093 — callId 为空串/空白的 ask_user_question 必须与 research-projection 同判忽略。
+test('BUG-1093 foldHitlPending：忽略空串/纯空白/null 显式 callId 的 ask_user_question', () => {
+  for (const callId of ['', '   ', null]) {
+    const res = foldHitlPending([{
+      type: 'tool/call',
+      time: 1000,
+      data: { name: 'ask_user_question', callId, arguments: { questions: [{ id: 'research_type' }] } },
+    }])
+    assert.equal(res.pending, false, `callId=${JSON.stringify(callId)} 不得永久卡在 pending`)
+  }
+})

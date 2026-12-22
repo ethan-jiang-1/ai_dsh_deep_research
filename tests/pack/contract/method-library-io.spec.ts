@@ -222,3 +222,28 @@ test('BUG-1026 withWorkspaceFileLock：锁文件或 .reclaim 为目录时抛出�
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+// 负例留证 2026-12-23：BUG-1091 — safeWorkspaceFilePath 必须拒绝悬垂父目录 symlink 与 Windows UNC/盘符相对路径。
+test('BUG-1091 safeWorkspaceFilePath：拒绝悬垂父目录 symlink、UNC 与盘符相对路径', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'dsh-bug1091-'))
+  try {
+    symlinkSync(join(dir, 'nonexistent-outside-target'), join(dir, 'dangling_dir'))
+    assert.throws(
+      () => safeWorkspaceFilePath(dir, 'dangling_dir/foo.md', { createDir: false }),
+      /symlink|工作区外/i,
+      '悬垂父目录 symlink 必须拒绝',
+    )
+    assert.throws(
+      () => safeWorkspaceFilePath(dir, '\\\\server\\share\\x', { createDir: false }),
+      /相对文件名|工作区外/i,
+      'UNC 路径必须拒绝',
+    )
+    assert.throws(
+      () => safeWorkspaceFilePath(dir, 'C:foo.md', { createDir: false }),
+      /相对文件名|工作区外/i,
+      'Windows 盘符相对路径必须拒绝',
+    )
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

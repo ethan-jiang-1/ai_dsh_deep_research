@@ -4,7 +4,8 @@
  */
 import { existsSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { asRecord, stripBom } from '../lib/shared/text-fold.ts'
+import { asRecord } from '../lib/shared/text-fold.ts'
+import { parseStrictJson } from '../lib/shared/json-strict.ts'
 import { resolvePathInput } from './dsh-home.ts'
 import { workspaceProblem } from '../startup/settings.ts'
 
@@ -75,7 +76,16 @@ export function missingInstalledFiles(
  * @returns 行名称列表。
  */
 export function expectedPackRowsOf(patchText: string): string[] {
-  return [...patchText.matchAll(/name:\s*'?(dsh-deep-research-pack[^'\s]*)'?/g)].map(m => m[1] ?? '')
+  // BUG-1096：锚定非注释行并兼容单/双引号包裹，不误抓 `# name: ...` 或吞入双引号。
+  const out: string[] = []
+  for (const rawLine of patchText.split(/\r?\n/)) {
+    if (/^\s*#/.test(rawLine)) continue
+    const m = /^\s*(?:-\s*)?name:\s*(?:'(dsh-deep-research-pack[^'\s]*)'|"(dsh-deep-research-pack[^"\s]*)"|(dsh-deep-research-pack[^\s#]+))/
+      .exec(rawLine)
+    const row = m?.[1] ?? m?.[2] ?? m?.[3]
+    if (row !== undefined) out.push(row)
+  }
+  return out
 }
 
 /**
@@ -126,21 +136,18 @@ export function evaluateDumpConfig(
  * @returns 解析出的 workspace 路径与可选警告消息。
  */
 export function evaluateSettingsJson(rawText: string, settingsPath: string): SettingsVerdict {
-  try {
-    // BUG-882：与 settings 的其它读取面同源先剥 BOM（JSON.parse 会报 Unexpected token）。
-    const parsed: unknown = JSON.parse(stripBom(rawText))
-    const rec = asRecord(parsed)
-    if (rec?.schemaVersion !== 2) {
-      return { workspace: null, warning: `${settingsPath} schemaVersion=${String(rec?.schemaVersion)}（期望 2）` }
-    }
-    if (typeof rec.workspace === 'string' && rec.workspace.trim() !== '') {
-      return { workspace: rec.workspace, warning: null }
-    }
-    return { workspace: null, warning: 'schema 2 但没有 workspace——首屏 onboarding 会询问' }
-  } catch (error) {
-    const msg = error instanceof Error ? error.message : String(error)
-    return { workspace: null, warning: `${settingsPath} 不可读/坏 JSON：${msg}` }
+  const strict = parseStrictJson(rawText)
+  if (!strict.ok) {
+    return { workspace: null, warning: `${settingsPath} 不可读/坏 JSON：${strict.detail}` }
   }
+  const rec = asRecord(strict.value)
+  if (rec?.schemaVersion !== 2) {
+    return { workspace: null, warning: `${settingsPath} schemaVersion=${String(rec?.schemaVersion)}（期望 2）` }
+  }
+  if (typeof rec.workspace === 'string' && rec.workspace.trim() !== '') {
+    return { workspace: rec.workspace, warning: null }
+  }
+  return { workspace: null, warning: 'schema 2 但没有 workspace——首屏 onboarding 会询问' }
 }
 
 /** doctor 的工作区判定结果（BUG-918/920）。 */
@@ -162,11 +169,12 @@ export function doctorWorkspaceVerdict(input: {
   readonly dshHome: string
   readonly packRoot: string
 }): DoctorWorkspaceVerdict {
-  const envWorkspace = input.envWorkspace
-  const workspace = input.workspaceArg
-    ?? (envWorkspace !== undefined && envWorkspace.trim() !== '' ? envWorkspace : null)
-    ?? input.settingsWorkspace
-  if (workspace === null || workspace.trim() === '') return { workspace: null, path: null, problem: null }
+  const envWorkspace = input.envWorkspace?.trim()
+  const rawWorkspace = input.workspaceArg?.trim()
+    ?? (envWorkspace !== undefined && envWorkspace !== '' ? envWorkspace : null)
+    ?? input.settingsWorkspace?.trim()
+  const workspace = rawWorkspace !== undefined && rawWorkspace !== null && rawWorkspace !== '' ? rawWorkspace : null
+  if (workspace === null) return { workspace: null, path: null, problem: null }
   const path = resolve(resolvePathInput(workspace, input.osHome))
   return {
     workspace,

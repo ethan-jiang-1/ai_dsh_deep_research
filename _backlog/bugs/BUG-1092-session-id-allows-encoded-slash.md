@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 修复落地
 severity: P1
 opened: 2026-12-23
 source: contract
@@ -7,7 +7,7 @@ source: contract
 
 # BUG-1092：sessionFileOf 与 parseEvidenceAddress 允许 sessionId 内含 %2f/%5c
 
-> 严重级别：P1｜发现：2026-12-23｜状态：排查中
+> 严重级别：P1｜发现：2026-12-23｜状态：修复落地（Wave 1 F1 已落地，待 Wave 5 统一归档）
 
 ## 抓法
 
@@ -23,7 +23,7 @@ RE-31 Ch.02 路径/URI 差分测试；node 当场复现。
 - 表面 / 边界：pack lib（src/lib/run/final-target.ts:592-601 · src/lib/run/evidence-card.ts:44-70） / ② 行为
 - DSH 不变量：fail-loud — 单段 ID 不得解码出路径分隔符
 - 触及面：pack 公共行为
-- 授权：排查中（本轮用户直派只报不修；转修复就绪后再按授权面执行）
+- 授权：用户 2026-12-23 直派修复（本轮 goal）
 - 批：2026-12-23 classics 第六轮探索（RE-51 × RE-31 全仓深扫 + 第五轮修复复审）
 
 ## 复现
@@ -45,3 +45,27 @@ RE-31 Ch.02 路径/URI 差分测试；node 当场复现。
 ## 修复判据
 
 - `a%2Fb`、`a%5Cb`、`..`、`a%00b` 均返回 `null`；合法 ID 仍正常解析。
+
+## 修复落地（2026-12-23）
+
+```json fix-evidence
+{
+  "changes": [
+    "packages/deep-research-pack/src/lib/run/final-target.ts",
+    "packages/deep-research-pack/src/lib/run/evidence-card.ts",
+    "tests/run/gates/final-target.spec.ts"
+  ],
+  "red": {
+    "command": "node_modules/.bin/vitest run tests/run/gates/final-target.spec.ts -t \"BUG-1092\"",
+    "exit": 1,
+    "output": "sessionFileOf returned a/b"
+  },
+  "green": {
+    "command": "node_modules/.bin/vitest run tests/run/gates/final-target.spec.ts -t \"BUG-1092\"",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/run/gates/final-target.spec.ts"
+  }
+}
+```

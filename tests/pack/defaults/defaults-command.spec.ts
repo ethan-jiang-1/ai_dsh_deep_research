@@ -262,3 +262,20 @@ test('BUG-568 / BUG-583 缺 schema/空 updatedAt 放行写盘；真 unknown-keys
   assert.match(blocked.text, /^error unknown-keys bogus=unknown$/)
   assert.doesNotMatch(blocked.text, /[\u4e00-\u9fa5]/, 'BUG-583：命令错误不得夹带硬编码中文文案')
 })
+
+// 负例留证 2026-12-23：BUG-1087 / BUG-1096 — defaults 命令拒重复键 JSON、支持 tab 分隔、拒重复/超大 revision。
+test('BUG-1087 / BUG-1096 defaults-command：重复键拒收、tab 分隔、重复与超大 revision 拒收', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'dsh-defaults-1096-'))
+  try {
+    const dupRes = run(dir, 'set {"expectedRevision":1,"expectedRevision":0,"patch":{"effort":"deep"}}')
+    assert.equal(dupRes.kind, 'error', '重复 expectedRevision 键必须拒收')
+    const tabRes = run(dir, 'set\t{"patch":{"effort":"quick"}}')
+    assert.equal(tabRes.kind, 'success', `set 后接 tab 应正常解析：${tabRes.text}`)
+    const dupRev = run(dir, 'unset effort revision=1 revision=2')
+    assert.equal(dupRev.kind, 'error', '重复 revision= token 必须拒收')
+    const hugeRev = run(dir, 'unset effort revision=999999999999999999999999')
+    assert.equal(hugeRev.kind, 'error', '非安全整数 revision= token 必须拒收')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

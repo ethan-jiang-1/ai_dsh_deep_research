@@ -9,6 +9,7 @@
 import { existsSync, lstatSync, readFileSync, realpathSync, statSync, unlinkSync } from 'node:fs'
 import { dirname, isAbsolute, join, sep } from 'node:path'
 import { withWorkspaceFileLock, writeWorkspaceFileAtomic } from '../method-library-io.ts'
+import { parseStrictJson } from '../lib/shared/json-strict.ts'
 import {
   DEFAULTS_AXES, DEFAULTS_FILE, DEFAULTS_SCHEMA,
   emptyDefaults, mergeDefaults, parseDefaults, sanitizePatch, serializeDefaults, unsetDefaults,
@@ -146,7 +147,11 @@ function revisionToken(rest: string): { revision?: number; error?: CommandResult
   for (const token of tokens) {
     const match = /^revision=(\d+)$/.exec(token)
     if (match === null) return { error: failure(`error bad-request ${USAGE}`) }
-    revision = Number(match[1])
+    // BUG-1096：拒收重复 revision= 与非安全整数。
+    if (revision !== undefined) return { error: failure('error bad-request duplicate-revision') }
+    const parsed = Number(match[1])
+    if (!Number.isSafeInteger(parsed)) return { error: failure('error bad-request revision-range') }
+    revision = parsed
   }
   return revision === undefined ? {} : { revision }
 }
@@ -166,12 +171,10 @@ function withDefaultsLock(cwd: string, fn: () => CommandResultLike): CommandResu
 }
 
 function runSet(input: RunDefaultsCommandInput, target: string, raw: string): CommandResultLike {
-  let payload: unknown
-  try {
-    payload = JSON.parse(raw)
-  } catch {
-    return failure('error bad-request set-json')
-  }
+  // BUG-1087：严格 JSON 解析，拒收重复 expectedRevision 等走私键。
+  const strict = parseStrictJson(raw)
+  if (!strict.ok) return failure('error bad-request set-json')
+  const payload: unknown = strict.value
   if (payload === null || typeof payload !== 'object' || Array.isArray(payload)) return failure('error bad-request set-json')
   const record = payload as Record<string, unknown>
   const expected = record.expectedRevision
@@ -277,14 +280,17 @@ export function runDefaultsCommand(input: RunDefaultsCommandInput): CommandResul
   const { target } = where
   const raw = input.rawInput.trim()
   if (raw === '' || raw === 'show') return runShow(target)
-  if (raw.startsWith('set ') || raw === 'set') {
-    const body = raw.slice(3).trim()
+  const verbMatch = /^(\S+)(?:\s+([\s\S]*))?$/.exec(raw)
+  const verb = verbMatch?.[1] ?? ''
+  const body = (verbMatch?.[2] ?? '').trim()
+  if (verb === 'set') {
     if (body === '') return failure(`error bad-request ${USAGE}`)
     return runSet(input, target, body)
   }
-  if (raw === 'unset') return failure(`error bad-request ${USAGE}`)
-  if (raw.startsWith('unset ')) return runUnset(input, target, raw.slice(6))
-  if (raw === 'clear') return runClear(target, '')
-  if (raw.startsWith('clear ')) return runClear(target, raw.slice(6))
+  if (verb === 'unset') {
+    if (body === '') return failure(`error bad-request ${USAGE}`)
+    return runUnset(input, target, body)
+  }
+  if (verb === 'clear') return runClear(target, body)
   return failure(`error bad-request ${USAGE}`)
 }

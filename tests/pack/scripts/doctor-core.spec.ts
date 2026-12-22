@@ -100,3 +100,26 @@ test('BUG-882 evaluateSettingsJson：带 UTF-8 BOM 的 schema2 settings 正常�
   assert.equal(verdict.workspace, '/tmp/ws-bom')
   assert.equal(verdict.warning, null)
 })
+
+// 负例留证 2026-12-23：BUG-1087 / BUG-1088 / BUG-1096 — doctor settings 重复键、未 trim env、patch 注释/双引号。
+test('BUG-1087 / BUG-1088 / BUG-1096 doctor：重复键告警、trim DSH_HOME/workspace、expectedPackRowsOf 锚定与双引号', async () => {
+  const { resolveDshHome } = await import('../../../packages/deep-research-pack/src/doctor/dsh-home.ts')
+  const { doctorWorkspaceVerdict } = await import('../../../packages/deep-research-pack/src/doctor/doctor-core.ts')
+  const dup = evaluateSettingsJson('{"schemaVersion":2,"workspace":"/a","workspace":"/b"}', 's.json')
+  assert.ok(dup.warning !== null && /duplicate|重复键/i.test(dup.warning), 'evaluateSettingsJson 必须拒收重复键')
+
+  // BUG-1088 复核：vendor/dsh util/home-paths 不 trim 非空 DSH_HOME，故 doctor/dsh-home.ts 与上游保持一致。
+  assert.equal(resolveDshHome({ DSH_HOME: '  ~/custom-dsh  ' }, '/home/u'), `${process.cwd()}/  ~/custom-dsh  `)
+  const ws = doctorWorkspaceVerdict({
+    workspaceArg: null,
+    envWorkspace: '  /Users/bowhead/ai_dsh_deep_research  ',
+    settingsWorkspace: null,
+    osHome: '/Users/bowhead',
+    dshHome: '/tmp/isolated-dsh',
+    packRoot: '/tmp/pack',
+  })
+  assert.equal(ws.path, '/Users/bowhead/ai_dsh_deep_research', 'doctorWorkspaceVerdict 须先 trim envWorkspace')
+
+  const rows = expectedPackRowsOf('# name: dsh-deep-research-pack-old\n- name: "dsh-deep-research-pack"\n  name: \'dsh-deep-research-pack-sub\'\n')
+  assert.deepEqual(rows, ['dsh-deep-research-pack', 'dsh-deep-research-pack-sub'], '须忽略注释行并去双引号')
+})

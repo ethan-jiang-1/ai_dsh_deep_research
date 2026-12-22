@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 修复落地
 severity: P1
 opened: 2026-12-23
 source: contract
@@ -7,7 +7,7 @@ source: contract
 
 # BUG-1094：导出辅助函数 isFallbackSafePublicHost 对非规范 IPv4（0177.0.0.1/127.1/0x7f.0.0.1）返回 true
 
-> 严重级别：P1｜发现：2026-12-23｜状态：排查中
+> 严重级别：P1｜发现：2026-12-23｜状态：修复落地（Wave 1 F1 已落地，待 Wave 5 统一归档）
 
 ## 抓法
 
@@ -23,7 +23,7 @@ RE-31 Ch.02 SSRF 边界矩阵测试；node 当场复现。
 - 表面 / 边界：pack fetch-fallback（src/fetch-fallback/policy.ts:281-291） / ② 行为
 - DSH 不变量：fail-loud — 导出 SSRF 判定原语自身必须对非规范 IP 字面量 fail-closed
 - 触及面：fetch-fallback 安全原语
-- 授权：排查中（本轮用户直派只报不修；转修复就绪后再按授权面执行）
+- 授权：用户 2026-12-23 直派修复（本轮 goal）
 - 批：2026-12-23 classics 第六轮探索（RE-51 × RE-31 全仓深扫 + 第五轮修复复审）
 
 ## 复现
@@ -45,3 +45,26 @@ RE-31 Ch.02 SSRF 边界矩阵测试；node 当场复现。
 ## 修复判据
 
 - `0177.0.0.1`、`127.1`、`0x7f.0.0.1`、`2130706433`、`169.254.169.254` 均返回 `false`；公网域名与公网 IP 仍返回 `true`。
+
+## 修复落地（2026-12-23）
+
+```json fix-evidence
+{
+  "changes": [
+    "packages/deep-research-pack/src/fetch-fallback/policy.ts",
+    "tests/pack/fetch-fallback/fetch-fallback.spec.ts"
+  ],
+  "red": {
+    "command": "node_modules/.bin/vitest run tests/pack/fetch-fallback/fetch-fallback.spec.ts -t \"BUG-1094\"",
+    "exit": 1,
+    "output": "true !== false"
+  },
+  "green": {
+    "command": "node_modules/.bin/vitest run tests/pack/fetch-fallback/fetch-fallback.spec.ts -t \"BUG-1094\"",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/pack/fetch-fallback/fetch-fallback.spec.ts"
+  }
+}
+```

@@ -131,3 +131,11 @@ test('BUG-636 stopWeb：undefined / null / 已退出子进程均安全返回 tru
   const stopExitedChild = mod.stopWeb as (child: { exitCode: number | null } | null | undefined) => Promise<boolean>
   assert.equal(await stopExitedChild({ exitCode: 0 }), true)
 })
+
+// 负例留证 2026-12-23：BUG-1095 — ..drafts 不误判外部、clean-room shell 安全传参（resolveContainedPath 断言归 provenance.spec.ts）。
+test('BUG-1095 clean-room：..drafts 不误判、pinnedDshBin 不直接双引号插值', async () => {
+  const { readFileSync } = await import('node:fs')
+  assert.equal(isOutsideRepo('/repo/app', '/repo/app/..drafts/report.md'), false, '..drafts 位于 repo 内不得误判为外部')
+  const cleanRoomSrc = readFileSync(join(process.cwd(), 'checks/lib/harness/clean-room.ts'), 'utf8')
+  assert.doesNotMatch(cleanRoomSrc, /TSX_TSCONFIG_PATH="\$\{root\}/, 'clean-room.ts 不得把 root 未转义拼入 bash 双引号')
+})

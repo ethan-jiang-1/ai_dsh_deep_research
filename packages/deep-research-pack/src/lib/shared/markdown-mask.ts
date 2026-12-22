@@ -56,10 +56,32 @@ interface ActiveBlockComment {
 
 type LineKind = 'masked' | 'heading' | 'paragraph' | 'other'
 
-function leadingSpacesOf(text: string): number {
-  let count = 0
-  while (count < text.length && text[count] === ' ') count += 1
-  return count
+function leadingIndentWidth(text: string): number {
+  let width = 0
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i]
+    if (ch === ' ') width += 1
+    else if (ch === '\t') width += 4 - (width % 4)
+    else break
+  }
+  return width
+}
+
+/** 按目标缩进列宽剥离行首空白（兼容 CommonMark 制表符 4 列 tab-stop，BUG-1086）。 */
+function stripIndentColumns(text: string, targetCols: number): string {
+  let col = 0
+  let i = 0
+  while (i < text.length && col < targetCols) {
+    const ch = text[i]
+    if (ch === ' ') { col += 1; i += 1 }
+    else if (ch === '\t') {
+      const next = col + (4 - (col % 4))
+      if (next > targetCols) return `${' '.repeat(next - targetCols)}${text.slice(i + 1)}`
+      col = next
+      i += 1
+    } else break
+  }
+  return col >= targetCols ? text.slice(i) : text
 }
 
 function isIndentedCodeContent(content: string): boolean {
@@ -179,13 +201,13 @@ function scanMarkdownStructure(
       }
       if (top.quoteDepth < quoteDepth) {
         const atTop = restAtDepth[top.quoteDepth] ?? ''
-        if (leadingSpacesOf(atTop) < top.contentIndent) {
+        if (leadingIndentWidth(atTop) < top.contentIndent) {
           listStack.pop()
           continue
         }
         break
       }
-      if (quoteRest.trim() !== '' && leadingSpacesOf(quoteRest) < top.contentIndent) {
+      if (quoteRest.trim() !== '' && leadingIndentWidth(quoteRest) < top.contentIndent) {
         listStack.pop()
         continue
       }
@@ -211,8 +233,8 @@ function scanMarkdownStructure(
     const activeTop = listStack.length > 0 && listStack[listStack.length - 1]?.quoteDepth === quoteDepth
       ? (listStack[listStack.length - 1] ?? null)
       : null
-    let content = activeTop !== null && quoteRest.startsWith(' '.repeat(activeTop.contentIndent))
-      ? quoteRest.slice(activeTop.contentIndent)
+    let content = activeTop !== null && leadingIndentWidth(quoteRest) >= activeTop.contentIndent
+      ? stripIndentColumns(quoteRest, activeTop.contentIndent)
       : quoteRest
 
     // 4. 活跃围栏内：只认同层匹配的闭合围栏行，其余一律遮罩（`<!--` 不开注释）
@@ -257,7 +279,7 @@ function scanMarkdownStructure(
       continue
     }
 
-    // 6. 识别新开的列表项（支持嵌套列表 `- a\n  - b`）
+    // 6. 识别新开的列表项（支持嵌套列表 `- a\n  - b`）及其内嵌 blockquote（`- > ``` `，BUG-1086）
     const baseIndent = activeTop !== null ? activeTop.contentIndent : 0
     if (!isIndentedCodeContent(content) || !prevParagraph) {
       const listMatch = LIST_MARKER_RE.exec(content)
@@ -271,8 +293,21 @@ function scanMarkdownStructure(
         nextListId += 1
         listStack.push({ id, quoteDepth, contentIndent: itemContentIndent })
         content = afterMarker === '' ? '' : content.slice(markerSpaces + markerToken.length + (padWidth > 4 ? 1 : afterMarker.length))
+        while (true) {
+          const nestedQuote = /^ {0,3}> ?/.exec(content)
+          if (nestedQuote === null) break
+          content = content.slice(nestedQuote[0].length)
+        }
         inIndented = false
         prevParagraph = false
+      }
+    }
+    // 续行里仍可能位于列表项内嵌 blockquote 下（如 `  > readiness: PASS` / `  > ``` `）。
+    if (listStack.length > 0 && fence === null && blockComment === null) {
+      while (true) {
+        const nestedQuote = /^ {0,3}> ?/.exec(content)
+        if (nestedQuote === null) break
+        content = content.slice(nestedQuote[0].length)
       }
     }
 

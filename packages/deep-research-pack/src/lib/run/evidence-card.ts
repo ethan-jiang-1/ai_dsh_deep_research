@@ -7,6 +7,7 @@
  */
 import { parseEvidenceMeta, type EvidenceMeta } from './evidence-matrix.ts'
 import { isEvidenceCardName } from './artifact-content.ts'
+import { isSafeSessionId } from './final-target.ts'
 import { maskMarkdown } from '../shared/markdown-mask.ts'
 
 export interface EvidenceQuestionItem {
@@ -47,10 +48,12 @@ export function parseEvidenceAddress(address: string): EvidenceTarget | null {
   const withoutFrag = address.slice(SESSION_ADDRESS_PREFIX.length).split(/[?#]/, 1)[0] ?? ''
   const slash = withoutFrag.indexOf('/')
   if (slash <= 0) return null
+  const rawSessionId = withoutFrag.slice(0, slash)
+  if (!isSafeSessionId(rawSessionId)) return null
   let sessionId: string
   let relPath: string
   try {
-    sessionId = decodeURIComponent(withoutFrag.slice(0, slash))
+    sessionId = decodeURIComponent(rawSessionId)
     relPath = withoutFrag
       .slice(slash + 1)
       .split('/')

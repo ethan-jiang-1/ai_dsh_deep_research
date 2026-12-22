@@ -4,7 +4,7 @@
 // bundleDir：`../` 可逃出 bundle（目录冒充、symlink 外逃同理）。这里只做一件事：
 // resolve 后词法上在 base 内、realpath 后仍在 base 内（存在时），否则 null。
 import { lstatSync, realpathSync } from 'node:fs'
-import { dirname, isAbsolute, relative, resolve } from 'node:path'
+import { dirname, isAbsolute, relative, resolve, sep } from 'node:path'
 
 /** 剥除尾斜杠/反斜杠后的 bundle 目录名（兼容 POSIX 与 Windows 分隔符，BUG-1066）。 */
 export function bundleBasenameOf(bundleDir: string): string {
@@ -17,7 +17,8 @@ function isAnyAbs(p: string): boolean {
 
 function isOutside(root: string, target: string): boolean {
   const rel = relative(root, target)
-  return rel === '' || rel.startsWith('..') || isAnyAbs(rel)
+  // BUG-1095：严格段边界判定，避免误杀 ..drafts/report.md 等合法路径。
+  return rel === '' || rel === '..' || rel.startsWith(`..${sep}`) || isAnyAbs(rel)
 }
 
 /**
@@ -40,7 +41,8 @@ export function resolveContainedPath(baseDir: string, relPath: unknown): string 
   try {
     realRoot = realpathSync(root)
   } catch {
-    return candidate
+    // BUG-1095：baseDir 无法 realpath 时必须 fail-closed 拒收，禁止跳过 containment。
+    return null
   }
   try {
     const realTarget = realpathSync(candidate)
@@ -57,7 +59,7 @@ export function resolveContainedPath(baseDir: string, relPath: unknown): string 
       try {
         const realAncestor = realpathSync(cursor)
         const ancestorRel = relative(realRoot, realAncestor)
-        if (ancestorRel.startsWith('..') || isAnyAbs(ancestorRel)) return null
+        if (ancestorRel === '..' || ancestorRel.startsWith(`..${sep}`) || isAnyAbs(ancestorRel)) return null
         return candidate
       } catch {
         const parent = dirname(cursor)

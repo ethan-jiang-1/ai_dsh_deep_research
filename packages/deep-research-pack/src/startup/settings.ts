@@ -13,7 +13,7 @@ import { homedir } from 'node:os'
 import { expandHomePath } from '../doctor/dsh-home.ts'
 import { withWorkspaceFileLock } from '../method-library-io.ts'
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
-import { stripBom } from '../lib/shared/text-fold.ts'
+import { parseStrictJson } from '../lib/shared/json-strict.ts'
 
 /** 仅限当前用户读写（0600）、拒绝跟随 symlink（O_EXCL/O_NOFOLLOW）并强制落盘刷新。 */
 function writeRestrictedFile(filePath: string, content: string): void {
@@ -106,10 +106,9 @@ export function readSettings(
   } catch (error) {
     return { ok: false, reason: 'io', detail: `${path}: ${(error as Error).message}` }
   }
-  let parsed: unknown
-  try {
-    parsed = JSON.parse(stripBom(raw))
-  } catch {
+  // BUG-1087：严格 JSON 解析，拒收重复键 settings.json。
+  const strict = parseStrictJson(raw)
+  if (!strict.ok) {
     if (options.quarantineCorrupt === true) {
       // 坏文件先原子 rename 到唯一备份名留证再让写入方覆写，绝不跟随 symlink 或误删并发新配置（BUG-1020）。
       try {
@@ -118,8 +117,9 @@ export function readSettings(
         try { chmodSync(backupPath, 0o600) } catch { /* @silent-catch: chmod best-effort on non-POSIX */ }
       } catch { /* @silent-catch: 备份失败不阻断调用方 */ }
     }
-    return { ok: false, reason: 'corrupt', detail: path }
+    return { ok: false, reason: 'corrupt', detail: `${path}: ${strict.detail}` }
   }
+  const parsed: unknown = strict.value
   if (parsed === null || typeof parsed !== 'object') return { ok: false, reason: 'corrupt', detail: path }
   const record = parsed as Record<string, unknown>
   const schemaVersion = record.schemaVersion

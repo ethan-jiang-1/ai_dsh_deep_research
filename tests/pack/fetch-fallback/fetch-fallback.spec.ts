@@ -308,3 +308,11 @@ test('BUG-1018 isFallbackSafePublicIp：拦截 2001:11::1 / 2001:21::1（/28 掩
   assert.equal(isFallbackSafePublicIp('2001:21::1'), false)
   assert.equal(isFallbackSafePublicIp('2606:4700:4700::1111'), true)
 })
+
+// 负例留证 2026-12-23：BUG-1094 — 导出辅助函数 isFallbackSafePublicHost 必须拒绝非规范 IPv4 字面量。
+test('BUG-1094 isFallbackSafePublicHost：拒绝八进制/短格式/十六进制 IPv4 字面量', () => {
+  for (const host of ['0177.0.0.1', '127.1', '0x7f.0.0.1', '2130706433', '0177.1']) {
+    assert.equal(isFallbackSafePublicHost(host), false, `非规范 IPv4 ${host} 必须拒绝`)
+  }
+  assert.equal(isFallbackSafePublicHost('example.com'), true)
+})
