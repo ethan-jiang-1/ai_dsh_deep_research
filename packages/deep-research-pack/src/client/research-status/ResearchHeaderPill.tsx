@@ -108,43 +108,57 @@ export function ResearchHeaderPill(props: ResearchHeaderPillProps): ReactNode {
   }, [sessionId, slug])
 
   useEffect(() => {
-    if (delivery !== null) {
-      setDiskDelivered(null)
-      setDiskDeliveredVersion(null)
-    }
+    setDiskDelivered(null)
+    setDiskDeliveredVersion(null)
+    if (delivery !== null) return undefined
     if (sessionId === undefined || slug === null || runSource === undefined) return undefined
     const controller = new AbortController()
     const isAborted = (): boolean => controller.signal.aborted
+    const clearDisk = (): void => {
+      setDiskDelivered(null)
+      setDiskDeliveredVersion(null)
+    }
     void (async () => {
       try {
         const opened = await openRun(runSource(sessionId), slug, { signal: controller.signal })
-        if (isAborted() || !opened.ok) return
+        if (isAborted()) return
+        if (!opened.ok) { clearDisk(); return }
         const qArt = await readArtifact(opened.value, 'question.md', { signal: controller.signal })
         if (isAborted()) return
         if (qArt.state === 'ok') setQuestionText(qArt.text)
         else if (qArt.state === 'absent') setQuestionText(null)
-        if (delivery !== null) return
         const hasReceipt = opened.value.entries.some(e => e.name === 'delivered.json' && e.type === 'file')
-        if (!hasReceipt) { setDiskDelivered(null); setDiskDeliveredVersion(null); return }
+        if (!hasReceipt) { clearDisk(); return }
         const art = await readArtifact(opened.value, 'delivered.json', { signal: controller.signal, decoder: decodeDeliveredReceipt })
         if (isAborted()) return
-        if (art.state === 'ok') {
-          const fromReceipt = deliveryFromReceipt(art.value, slug)
-          if (fromReceipt === null) return
-          // 回执声明的终稿版本文件必须在 final/ 中真实存在，悬空回执不得亮绿色已就绪（BUG-600）。
-          if (!opened.value.names.has('final')) return
-          const finalDir = await opened.value.list('final', { signal: controller.signal })
-          if (isAborted() || !finalDir.ok) return
-          const finalNames = new Set(finalDir.value.filter(e => e.type === 'file').map(e => e.name))
-          const declaredVersion = receiptDeclaredVersionOf(art.value)
-          if (declaredVersion !== null && !finalNames.has(`v${declaredVersion}.md`)) return
-          const targetIdx = fromReceipt.path.lastIndexOf('/final/')
-          if (targetIdx !== -1 && !finalNames.has(fromReceipt.path.slice(targetIdx + '/final/'.length))) return
+        if (art.state !== 'ok') { clearDisk(); return }
+        const fromReceipt = deliveryFromReceipt(art.value, slug)
+        if (fromReceipt === null) { clearDisk(); return }
+        // 回执声明的终稿版本文件必须在 final/ 中真实存在，悬空回执不得亮绿色已就绪（BUG-600）。
+        const isRootFinal = fromReceipt.path.endsWith('/final.md') && !fromReceipt.path.includes('/final/')
+        if (isRootFinal) {
+          const hasRootFinal = opened.value.entries.some(e => e.name === 'final.md' && e.type === 'file')
+          if (!hasRootFinal) { clearDisk(); return }
           setDiskDelivered(fromReceipt.path)
-          setDiskDeliveredVersion(declaredVersion ?? finalVersionOfPath(fromReceipt.path))
+          setDiskDeliveredVersion(receiptDeclaredVersionOf(art.value) ?? finalVersionOfPath(fromReceipt.path))
+          return
         }
+        if (!opened.value.names.has('final')) { clearDisk(); return }
+        const finalDir = await opened.value.list('final', { signal: controller.signal })
+        if (isAborted()) return
+        if (!finalDir.ok) { clearDisk(); return }
+        const finalNames = new Set(finalDir.value.filter(e => e.type === 'file').map(e => e.name))
+        const declaredVersion = receiptDeclaredVersionOf(art.value)
+        if (declaredVersion !== null && !finalNames.has(`v${declaredVersion}.md`)) { clearDisk(); return }
+        const targetIdx = fromReceipt.path.lastIndexOf('/final/')
+        if (targetIdx !== -1 && !finalNames.has(fromReceipt.path.slice(targetIdx + '/final/'.length))) { clearDisk(); return }
+        setDiskDelivered(fromReceipt.path)
+        setDiskDeliveredVersion(declaredVersion ?? finalVersionOfPath(fromReceipt.path))
       } catch (error) {
-        if (!controller.signal.aborted) reportClientSoftError('header-pill.diskReceipt', error)
+        if (!controller.signal.aborted) {
+          clearDisk()
+          reportClientSoftError('header-pill.diskReceipt', error)
+        }
       }
     })()
     return () => { controller.abort() }

@@ -93,6 +93,7 @@ export function CitationHoverLayer(props: CitationHoverLayerProps): ReactNode {
   const openTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const activeRelRef = useRef<string | null>(null)
+  const reqIdRef = useRef(0)
 
   const clearTimers = useCallback(() => {
     if (openTimerRef.current !== null) { clearTimeout(openTimerRef.current); openTimerRef.current = null }
@@ -135,8 +136,9 @@ export function CitationHoverLayer(props: CitationHoverLayerProps): ReactNode {
         return
       }
       setEntry({ state: 'loading' })
+      const reqId = ++reqIdRef.current
       void loadPreview(relPath).then((resolved) => {
-        if (activeRelRef.current === relPath) setEntry(resolved)
+        if (activeRelRef.current === relPath && reqIdRef.current === reqId) setEntry(resolved)
       })
     }
     if (openTimerRef.current !== null) clearTimeout(openTimerRef.current)
@@ -211,8 +213,9 @@ export function CitationHoverLayer(props: CitationHoverLayerProps): ReactNode {
   const retryLoad = () => {
     const relPath = anchor.relPath
     setEntry({ state: 'loading' })
+    const reqId = ++reqIdRef.current
     void loadPreview(relPath, true).then((resolved) => {
-      if (activeRelRef.current === relPath) setEntry(resolved)
+      if (activeRelRef.current === relPath && reqIdRef.current === reqId) setEntry(resolved)
     })
   }
 

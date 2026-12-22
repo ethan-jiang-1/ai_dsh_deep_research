@@ -3,6 +3,7 @@
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { INITIAL_GRAPH_FEED_STATE, reduceGraphFeed, type GraphFeedAction } from '../../../../packages/deep-research-pack/src/client/research-graph/graph-state.ts'
+import { planIndex } from '../../../../packages/deep-research-pack/src/lib/plan/plan-index.ts'
 
 test('reduceGraphFeed：绑定重试 / plan 失败与未绑定复位 / 快照五态转移完备', () => {
   let state = reduceGraphFeed(INITIAL_GRAPH_FEED_STATE, { kind: 'bind-slug', slug: 'alpha' })
@@ -70,4 +71,18 @@ test('BUG-478：plan 异常分支自动复位 diff/旧图视图，reset-session 
   assert.equal(reset.graphView, 'current')
   assert.equal(reset.showSnapshotPlan, false)
   assert.equal(reset.boundSlug, null)
+})
+
+// 负例留证 2026-12-23：BUG-1104 — plan-loading 必须清空上一 bundle 的 snapshotPlan 防止跨 bundle 伪 planDiff。
+test('BUG-1104 reduceGraphFeed：plan-loading 清空旧 snapshotPlan', () => {
+  const loaded = {
+    ...INITIAL_GRAPH_FEED_STATE,
+    boundSlug: 'alpha',
+    graphView: 'diff' as const,
+    snapshotState: 'ready' as const,
+    snapshotPlan: planIndex('# Plan\nversion: v1\n\n## 1. Alpha\n'),
+  }
+  const next = reduceGraphFeed(loaded, { kind: 'plan-loading' })
+  assert.equal(next.snapshotPlan, null, 'BUG-1104：切换 bundle 进入 plan-loading 时必须清空旧 snapshotPlan')
+  assert.equal(next.snapshotState, 'idle')
 })

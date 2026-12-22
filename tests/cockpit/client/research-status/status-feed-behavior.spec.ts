@@ -1164,3 +1164,126 @@ test('BUG-925 useStatusFeed：clean-end 重订的有界尾部快照不丢更早�
     view.unmount()
   }
 })
+
+// 负例留证 2026-12-23：BUG-1102 — ResearchHeaderPill 切换 bundle 或损坏回执时必须清空 diskDelivered，不得持续亮绿。
+test('BUG-1102 ResearchHeaderPill：切到无回执或回执损坏 bundle 后立即退出 pillDelivered', async () => {
+  const { ResearchHeaderPill } = await import('../../../../packages/deep-research-pack/src/client/research-status/ResearchHeaderPill.tsx')
+  const receiptA = JSON.stringify({
+    version: 1,
+    slug: 'drt_a',
+    acceptedAt: '2026-12-01T00:00:00Z',
+    gate: { status: 'PASS' },
+    present: { path: 'drt_a/final/v1.md', version: 1 },
+  })
+  const runSource = () => makeMaliciousRunSource({
+    tree: {
+      drt_a: { 'question.md': '# A\n\ntopic A\n', 'delivered.json': receiptA, final: { 'v1.md': '# A v1' } },
+      drt_b: { 'question.md': '# B\n\ntopic B\n', 'delivered.json': '{corrupt' },
+    },
+  }).source
+  const ctrl = makeStreamController()
+  const stableFollow = (target: FollowTarget, signal: AbortSignal) => ctrl.follow(target, signal)
+  const stableOpenStatus = () => {}
+  const stableOpenFinal = () => {}
+  const makePillProps = (slug: string) => stubAs<Parameters<typeof ResearchHeaderPill>[0]>({
+    sessionId: SessionId('s-1102'),
+    follow: stableFollow,
+    runSource,
+    useSession: selectorHookOf(stubAs<SessionSnapshot>({})),
+    useSessionStatus: selectorHookOf(new Map()),
+    useSessions: selectorHookOf(stubAs<SessionListState>({
+      byId: {},
+      projectionsBySession: {
+        [SessionId('s-1102')]: stubAs<SessionProjectionSnapshot>({
+          values: {
+            researchRun: {
+              schemaVersion: 1,
+              slug,
+              deliveredPath: null,
+              phase: 'idle',
+              hitlKind: null,
+              reopenedAt: null,
+              updatedAt: 0,
+            },
+          },
+        }),
+      },
+    })),
+    openStatus: stableOpenStatus,
+    openFinal: stableOpenFinal,
+    t: tZh,
+  })
+  const view = render(createElement(ResearchHeaderPill, makePillProps('a')))
+  try {
+    await act(async () => {
+      ctrl.emitHistory('s-1102', [toolCall({ name: 'write', arguments: { path: 'drt_a/question.md' } })])
+      await flushMicrotasks(25)
+    })
+    assert.equal(view.container.querySelector('[data-testid="research-header-pill"]')?.textContent?.includes(tZh('pillDelivered')), true, '前置：drt_a 应识别盘上 delivered.json')
+    await act(async () => {
+      view.rerender(createElement(ResearchHeaderPill, makePillProps('b')))
+      ctrl.emitHistory('s-1102', [toolCall({ name: 'write', arguments: { path: 'drt_b/question.md' } })])
+      await flushMicrotasks(25)
+    })
+    assert.equal(view.container.querySelector('[data-testid="research-header-pill"]')?.textContent?.includes(tZh('pillDelivered')) ?? false, false, 'BUG-1102：切到回执损坏的 drt_b 后不得残留 drt_a 的 pillDelivered')
+  } finally {
+    view.unmount()
+  }
+})
+
+// 负例留证 2026-12-23：BUG-1103 — 根 final.md 交付不得误报 danglingReceipt，合法 gap 卡不得计作 evidenceEmptyCount。
+test('BUG-1103 useStatusFeed：根 final.md 不误报悬空回执，gap 卡不触发 evidenceIssue=empty', async () => {
+  const gapCard = [
+    '---',
+    'source_url: https://example.org/gap',
+    'retrieved_at: 2026-12-23',
+    'quality: D',
+    'found_by: analyst-1',
+    'supports: T1',
+    'lens: official',
+    'source_tier: unknown',
+    'publisher: example.org',
+    '---',
+    '',
+    '# 缺口卡：T1 暂无公开数据',
+  ].join('\n')
+  const receiptRootFinal = JSON.stringify({
+    version: 1,
+    slug: 'drt_root',
+    acceptedAt: '2026-12-23T00:00:00Z',
+    gate: { status: 'PASS' },
+    present: { path: 'drt_root/final.md' },
+  })
+  const ctrl = makeStreamController()
+  const feed: { current: StatusFeed | undefined } = { current: undefined }
+  const view = render(createElement(Harness, {
+    props: makeBaseProps({
+      sessionId: SessionId('s-1103'),
+      follow: (target: FollowTarget, signal: AbortSignal) => ctrl.follow(target, signal),
+      runSource: () => makeMaliciousRunSource({
+        tree: {
+          drt_root: {
+            'question.md': '# Root\n\nroot final test\n',
+            'final.md': '# Final Report\n\ncomplete\n',
+            'delivered.json': receiptRootFinal,
+            evidence: { 'e1-gap.md': gapCard },
+          },
+        },
+      }).source,
+    }),
+    onFeed: (f: StatusFeed) => { feed.current = f },
+  }))
+  try {
+    await act(async () => {
+      ctrl.emitHistory('s-1103', [
+        toolCall({ name: 'write', arguments: { path: 'drt_root/question.md' } }),
+      ])
+      await flushMicrotasks(25)
+    })
+    assert.equal(feed.current?.reads.bundle, 'ok', '前置：应绑定并扫描 drt_root')
+    assert.equal(feed.current?.receiptDangling, false, 'BUG-1103：根 final.md 在盘不得误报 receiptDangling')
+    assert.notEqual(feed.current?.face?.evidenceIssue, 'empty', 'BUG-1103：合法 gap 卡不得计为 evidenceIssue=empty')
+  } finally {
+    view.unmount()
+  }
+})

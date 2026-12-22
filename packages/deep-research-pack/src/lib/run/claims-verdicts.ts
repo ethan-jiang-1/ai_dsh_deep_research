@@ -89,12 +89,15 @@ export function decodeClaims(
     return { ok: false, detail: 'claims.json must be an object with a claims array' }
   }
   const claims: ClaimRecord[] = []
+  const seenIds = new Set<string>()
   for (const item of root.claims) {
     const rec = asRecord(item)
     if (rec === null) return { ok: false, detail: 'claim entry must be an object' }
     const id = strOrNull(rec.id)
     const text = strOrNull(rec.text)
     if (id === null || text === null) return { ok: false, detail: 'claim entry requires id and text' }
+    if (seenIds.has(id)) return { ok: false, detail: `duplicate claim id: ${id}` }
+    seenIds.add(id)
     if ('critical' in rec && rec.critical !== undefined && typeof rec.critical !== 'boolean') {
       return { ok: false, detail: 'claim entry critical must be a boolean' }
     }
@@ -128,6 +131,7 @@ export function decodeVerdicts(
     return { ok: false, detail: 'verdicts.json must be an object with a verdicts array' }
   }
   const verdicts: VerdictRecord[] = []
+  const seenIds = new Set<string>()
   for (const item of root.verdicts) {
     const rec = asRecord(item)
     if (rec === null) return { ok: false, detail: 'verdict entry must be an object' }
@@ -136,6 +140,8 @@ export function decodeVerdicts(
     if (claimId === null || verdict === null) {
       return { ok: false, detail: 'verdict entry requires valid claim_id and verdict' }
     }
+    if (seenIds.has(claimId)) return { ok: false, detail: `duplicate verdict claim_id: ${claimId}` }
+    seenIds.add(claimId)
     verdicts.push({
       claimId,
       verdict,
@@ -224,7 +230,6 @@ async function readLatestVerdicts(
   for (let round = 1; round <= 64; round += 1) {
     const res = await readArtifact(view, `review/verdicts-r${round}.json`, { ...signalOpts, decoder: decodeVerdicts })
     if (res.state !== 'absent') fallbackDocs.push({ round, doc: res })
-    else if (round >= 2) break
   }
   if (fallbackDocs.length > 0) return mergeVerdictsDocuments(fallbackDocs)
   return readArtifact(view, 'verdicts.json', { ...signalOpts, decoder: decodeVerdicts })
@@ -258,7 +263,8 @@ export function joinClaimsVerdicts(
 ): ClaimsAuditSummary {
   const claimsList = claimsArt.state === 'ok' && claimsArt.value !== null ? claimsArt.value.claims : []
   const verdictMap = new Map<string, VerdictRecord>()
-  if (verdictsArt.value !== null) {
+  // BUG-1099：任一轮 verdicts 损坏/不可读/空（state !== 'ok'）时阻断陈旧轮绿灯投影，一律降为 UNVERIFIED。
+  if (verdictsArt.state === 'ok' && verdictsArt.value !== null) {
     for (const v of verdictsArt.value.verdicts) verdictMap.set(v.claimId, v)
   }
 

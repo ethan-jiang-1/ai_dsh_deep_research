@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 修复落地
 severity: P1
 opened: 2026-12-23
 source: contract
@@ -7,7 +7,7 @@ source: contract
 
 # BUG-1104：useGraphFeed 切换同含 plan/v1.md 的 bundle 时残留旧 snapshotPlan，渲染跨 bundle 伪 planDiff
 
-> 严重级别：P1｜发现：2026-12-23｜状态：排查中
+> 严重级别：P1｜发现：2026-12-23｜状态：修复落地
 
 ## 抓法
 
@@ -23,7 +23,7 @@ RE-51 Ch.03 跨会话/跨 bundle 串台审计。
 - 表面 / 边界：pack client（graph-state.ts:97-98,142 · useGraphFeed.ts:206-226） / ② 行为
 - DSH 不变量：fail-loud — 禁止跨 bundle 混拼视图数据
 - 触及面：驾驶舱图视图
-- 授权：排查中（本轮用户直派只报不修；转修复就绪后再按授权面执行）
+- 授权：用户 2026-12-23 直派修复（本轮 goal）
 - 批：2026-12-23 classics 第六轮探索（RE-51 × RE-31 全仓深扫 + 第五轮修复复审）
 
 ## 复现
@@ -45,3 +45,27 @@ RE-51 Ch.03 跨会话/跨 bundle 串台审计。
 ## 修复判据
 
 - `bundleA` → `bundleB`（均有 `plan/v1.md`）切换后，diff 必须严格对比 `bundleB_v1` 与 `bundleB_current`。
+
+## 修复落地（2026-12-23）
+
+```json fix-evidence
+{
+  "changes": [
+    "packages/deep-research-pack/src/client/research-graph/graph-state.ts",
+    "packages/deep-research-pack/src/client/research-graph/useGraphFeed.ts",
+    "tests/cockpit/client/research-graph/graph-state.spec.ts"
+  ],
+  "red": {
+    "command": "pnpm exec vitest run -t \"BUG-1104\" tests/cockpit/client/research-graph/graph-state.spec.ts",
+    "exit": 1,
+    "output": "AssertionError: BUG-1104：切换 bundle 进入 plan-loading 时必须清空旧 snapshotPlan"
+  },
+  "green": {
+    "command": "pnpm exec vitest run -t \"BUG-1104\" tests/cockpit/client/research-graph/graph-state.spec.ts",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/cockpit/client/research-graph/graph-state.spec.ts"
+  }
+}
+```

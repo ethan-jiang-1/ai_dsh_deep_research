@@ -894,6 +894,11 @@
   background: var(--dsw-alias-border-l2);
 }
 
+.tierSegUnknown,
+.tierDotUnknown {
+  background: var(--dsw-alias-border-l1);
+}
+
 .tierLegend {
   display: flex;
   flex-wrap: wrap;

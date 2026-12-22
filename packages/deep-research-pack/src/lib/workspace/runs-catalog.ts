@@ -162,16 +162,19 @@ export async function scanRunsCatalog(source: RunSource, signal?: AbortSignal): 
       let unreadableError: string | undefined
       let delivered = false
       let declaredVersion: number | null = null
+      let declaredPath: string | null = null
       if (hasFileEntry(view, 'delivered.json')) {
         const receiptRead = await readArtifact(view, 'delivered.json', {
           ...listOpts,
           decoder: decodeDeliveredReceipt,
         })
         if (receiptRead.state === 'ok') {
-          delivered = deliveryFromReceipt(receiptRead.value, slug) !== null
+          const parsedDelivery = deliveryFromReceipt(receiptRead.value, slug)
+          delivered = parsedDelivery !== null
+          declaredPath = parsedDelivery?.path ?? null
           declaredVersion = receiptDeclaredVersionOf(receiptRead.value)
-        } else if (receiptRead.state === 'unreadable') {
-          unreadableError = 'delivered.json unreadable'
+        } else if (receiptRead.state === 'unreadable' || receiptRead.state === 'invalid' || receiptRead.state === 'empty') {
+          unreadableError = `delivered.json ${receiptRead.state}`
         }
       }
 
@@ -248,10 +251,21 @@ export async function scanRunsCatalog(source: RunSource, signal?: AbortSignal): 
         }
       }
 
-      // BUG-1055：delivered.json 声明了精确版本时，仅当该版本文件真实在盘才算 finalOnDisk。
+      // BUG-1055 / BUG-1101：回执声明精确版本或 path-only 目标路径时，必须核验该具体文件真实在盘。
+      const declaredFinalFile = (() => {
+        if (declaredPath === null) return null
+        const marker = '/final/'
+        const idx = declaredPath.lastIndexOf(marker)
+        if (idx !== -1) return { kind: 'ledger' as const, name: declaredPath.slice(idx + marker.length) }
+        if (declaredPath.endsWith('/final.md')) return { kind: 'root' as const, name: 'final.md' }
+        return null
+      })()
       const finalOnDisk = declaredVersion !== null
         ? (finalFileNames.has(`v${declaredVersion}.md`) || finalFileNames.has(`readable-v${declaredVersion}.md`))
-        : (hasFinalMd || latestFinalVersion !== null || latestReaderVersion !== null)
+        : declaredFinalFile !== null
+          ? (declaredFinalFile.kind === 'root' ? hasFinalMd : finalFileNames.has(declaredFinalFile.name))
+          : (hasFinalMd || latestFinalVersion !== null || latestReaderVersion !== null)
+      const effectiveDelivered = delivered && finalOnDisk
       runs.push({
         slug,
         dirName: dir.name,
@@ -261,11 +275,11 @@ export async function scanRunsCatalog(source: RunSource, signal?: AbortSignal): 
         status: deriveStatus({
           location: bucket.location,
           unreadable: unreadableError !== undefined,
-          delivered,
+          delivered: effectiveDelivered,
           finalOnDisk,
           verdict,
         }),
-        delivered,
+        delivered: effectiveDelivered,
         hasFinalMd,
         latestFinalVersion,
         latestReaderVersion,

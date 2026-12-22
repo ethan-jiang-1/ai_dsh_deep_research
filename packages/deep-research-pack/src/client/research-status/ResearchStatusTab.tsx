@@ -319,7 +319,7 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
             onRegisterRefresh: registerGraphRefresh,
             focusNodeId: graphFocus.nodeId,
             focusRevision: graphFocus.seq,
-            delivered: delivery !== null,
+            delivered: delivery !== null && !finalMissing,
           }) ?? null}
         </div>
       ) : (

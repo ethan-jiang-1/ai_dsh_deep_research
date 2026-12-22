@@ -843,8 +843,11 @@ export class ResearchService {
     }
 
     const reportReady = (job.status === 'delivered' || job.status === 'partial_unverified') && job.report !== undefined
-    // BUG-1074：持久化报告快照优先（getStatusView 与 getReportView 共用同一权威来源）。
+    // BUG-1074 / BUG-1108：持久化报告快照优先，避免同一响应混拼持久化 readinessDetails 与活盘 claimsSummary。
     const readinessDetails = job.report?.readinessDetails ?? inspected.readinessDetails
+    const claimsSummary = job.report !== undefined
+      ? (job.report.claimsSummary ?? null)
+      : inspected.claimsSummary
     const verified = verifiedOf(job)
     const { nextAction, recommendedNextPollSec } = nextActionForStatus(job)
 
@@ -862,7 +865,7 @@ export class ResearchService {
       verified,
       ...(job.report !== undefined ? { readiness: job.report.readiness } : {}),
       ...(readinessDetails.verdict !== 'absent' || reportReady ? { readinessDetails } : {}),
-      ...(inspected.claimsSummary !== null ? { claimsSummary: inspected.claimsSummary } : {}),
+      ...(claimsSummary !== null ? { claimsSummary } : {}),
       ...(job.report !== undefined ? { summary: job.report.summary } : {}),
       ...(job.pendingQuestion !== undefined ? { pendingQuestion: job.pendingQuestion } : {}),
       ...(recommendedNextPollSec !== undefined ? { recommendedNextPollSec } : {}),
@@ -1368,8 +1371,9 @@ export class ResearchService {
     const outline = view === 'brief' && raw.mimeType === 'text/markdown'
       ? extractMarkdownOutline(raw.text)
       : undefined
-    // BUG-1074：与 getStatusView 共用持久化优先的 readinessDetails，避免与 verified/readiness 自相矛盾。
+    // BUG-1074 / BUG-1108：与 getStatusView 共用持久化优先的 readinessDetails 与 claimsSummary 快照源。
     const readinessDetails = job.report.readinessDetails ?? raw.inspected.readinessDetails
+    const claimsSummary = job.report.claimsSummary ?? null
     const verified = verifiedOf(job)
     const verificationWarning = isUnverified
       ? (job.report.disclaimer ?? `Critic verification did not pass (${readinessDetails.summary}). Disclose unverified status before citing.`)
@@ -1388,7 +1392,7 @@ export class ResearchService {
       verified,
       readiness: job.report.readiness,
       readinessDetails,
-      ...(raw.inspected.claimsSummary !== null ? { claimsSummary: raw.inspected.claimsSummary } : {}),
+      ...(claimsSummary !== null ? { claimsSummary } : {}),
       ...(verificationWarning !== undefined ? { verificationWarning } : {}),
       view,
       artifact,

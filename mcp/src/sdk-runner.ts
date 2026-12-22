@@ -109,6 +109,7 @@ export function harvestWorkspaceReport(
     readinessPath: inspected.readinessPath,
     readiness: legacyReadiness,
     readinessDetails: inspected.readinessDetails,
+    ...(inspected.claimsSummary !== null ? { claimsSummary: inspected.claimsSummary } : {}),
     verified: status === 'delivered' && inspected.verified,
     summary: inspected.executiveSummary,
     ...(boundedFallback !== undefined ? { content: boundedFallback } : {}),

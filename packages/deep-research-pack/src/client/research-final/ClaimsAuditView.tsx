@@ -84,11 +84,13 @@ export function ClaimsAuditView(props: {
     if (prevDocKeyRef.current !== docKey) {
       prevDocKeyRef.current = docKey
       userOverrodeRef.current = false
-      commitFilter(defaultFilter, false)
+      if (controlledFilter === undefined) commitFilter(defaultFilter, false)
       return
     }
-    if (!userOverrodeRef.current) commitFilter(defaultFilter, false)
-  }, [docKey, defaultFilter, commitFilter])
+    if (!userOverrodeRef.current && controlledFilter === undefined) {
+      commitFilter(defaultFilter, false)
+    }
+  }, [docKey, defaultFilter, controlledFilter, commitFilter])
 
   const selectFilter = (next: ClaimRiskFilter): void => {
     commitFilter(next, true)

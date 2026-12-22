@@ -230,7 +230,7 @@ export function useGraphFeed(props: ResearchGraphTabProps, leadSessionId: Sessio
       }
     })()
     return () => { stopped = true; controller.abort() }
-  }, [graphView, showSnapshotPlan, latestSnapshot, leadSessionId, retryTick])
+  }, [graphView, showSnapshotPlan, latestSnapshot, leadSessionId, activeBoundSlug, retryTick, planVersion])
 
   return {
     boundSlug, plan, planText, planState, planVersion, snapshots, latestSnapshot, graphView, setGraphView,

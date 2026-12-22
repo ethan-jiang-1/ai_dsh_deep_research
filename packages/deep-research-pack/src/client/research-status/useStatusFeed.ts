@@ -333,11 +333,13 @@ export function useStatusFeed(props: ResearchStatusTabProps): StatusFeed {
         if (isAborted()) return
         let evidenceCount = 0
         let evidenceEmptyCount = 0
+        let evidenceGapCount = 0
         let evidenceUnreadableCount = 0
         const evidenceSamples: EvidenceCardSample[] = []
         for (const { entry, card } of cardReads) {
           evidenceSamples.push({ name: entry.name, state: card.state, text: card.text })
           if (card.state === 'ok' && card.text !== null && isEvidenceCard(card.text) && !isGapCardText(card.text)) evidenceCount += 1
+          else if (card.state === 'ok' && card.text !== null && isGapCardText(card.text)) evidenceGapCount += 1
           else if (card.state === 'unreadable' || card.state === 'invalid') evidenceUnreadableCount += 1
           else evidenceEmptyCount += 1
         }
@@ -362,14 +364,19 @@ export function useStatusFeed(props: ResearchStatusTabProps): StatusFeed {
         // 仅在 final/ 目录可读（finalState === 'ok'）时判定悬空（BUG-475）：读失败不得折成空列表误报。
         const receiptDeliveryAtScan = receiptArt.state === 'ok' ? deliveryFromReceipt(receiptArt.value, boundSlug) : null
         const declaredVersion = receiptArt.state === 'ok' ? receiptDeclaredVersionOf(receiptArt.value) : null
-        // BUG-887：仅路径回执（present.path 但无 version）也要从路径推出版本；final/ 目录整个缺失同样
-        // 是悬空（只有 final/ 可读失败 unreadable 才是 unknown，不误报——BUG-475 仍守）。
+        // BUG-887 / BUG-1103：仅路径回执（present.path 但无 version）也要从路径推出版本；
+        // 根 final.md 交付按 bundle 根目录存在性核验，不得拿 final/ 子目录文件列表误报悬空。
+        const receiptIsRootFinal = receiptDeliveryAtScan !== null
+          && receiptDeliveryAtScan.path.endsWith('/final.md')
+          && !receiptDeliveryAtScan.path.includes('/final/')
         const declaredFinalName = receiptDeliveryAtScan?.path.split('/').at(-1)
           ?? (declaredVersion === null ? null : `v${declaredVersion}.md`)
+        const rootFinalOnDisk = names.has('final.md')
         const danglingReceipt = receiptArt.state === 'ok'
           && declaredFinalName !== null
-          && (finalState === 'ok' || finalState === 'absent')
-          && !finalFileNames.includes(declaredFinalName)
+          && (receiptIsRootFinal
+            ? !rootFinalOnDisk
+            : ((finalState === 'ok' || finalState === 'absent') && !finalFileNames.includes(declaredFinalName)))
         const nextReceiptDelivery = receiptArt.state === 'ok' && !danglingReceipt ? receiptDeliveryAtScan : null
         const versions = latestRunVersion(finalFileNames)
         const planText = planArt.state === 'ok' ? planArt.text : null
@@ -407,7 +414,7 @@ export function useStatusFeed(props: ResearchStatusTabProps): StatusFeed {
         const findingsIssue = artifactBodyIssueOf(findingsArt.state, findingsBody)
         const evidenceIssue = evidenceState === 'unreadable'
           ? 'unreadable'
-          : evidenceCount === 0 && (evidenceEntries.length > 0 || evidenceFailedLog)
+          : evidenceCount === 0 && evidenceGapCount === 0 && (evidenceEntries.length > 0 || evidenceFailedLog)
             ? (evidenceUnreadableCount > 0 ? 'unreadable' : evidenceFailedLog && evidenceEmptyCount === 0 ? 'failed-only' : 'empty')
             : null
         const finalBodyIssue = artifactBodyIssueOf(finalArt.state, finalBody)

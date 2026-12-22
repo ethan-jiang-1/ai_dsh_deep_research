@@ -2007,3 +2007,27 @@ test('BUG-1083 abortJob vs reply_question 竞态：旧代 abort 不得把新代 
     await svc.dispose()
   }
 })
+
+// 负例留证 2026-12-23：BUG-1108 — MCP artifacts/service 与 domain 跨面一致（summary 与 preferred 同源、final/ symlink 过滤、evidence symlink 报 unreadable）。
+test('BUG-1108 inspectBundleState：summary 绑定 preferred、final/ 过滤 symlink/空文件、evidence symlink 不报 ok', () => {
+  const root = makeTempDir()
+  const bundleDir = join(root, 'drt_1108')
+  mkdirSync(join(bundleDir, 'final'), { recursive: true })
+  writeFileSync(join(bundleDir, 'question.md'), '# Q\ntest\n')
+  writeFileSync(join(bundleDir, 'final', 'v2.md'), '# Final V2\n\n## Executive Summary\nV2-FRESH-SUMMARY\n')
+  writeFileSync(join(bundleDir, 'final', 'readable.md'), '# Stale Readable\n\n## Executive Summary\nSTALE-READABLE-SUMMARY\n')
+  // 创建坏 symlink v3.md 指向不存在目标，不得遮蔽合法 v2.md
+  symlinkSync(join(root, 'nonexistent.md'), join(bundleDir, 'final', 'v3.md'))
+  // 创建空文件 v4.md，不得遮蔽合法 v2.md
+  writeFileSync(join(bundleDir, 'final', 'v4.md'), '')
+  // 创建 evidence symlink 指向外部目录，不得报 evidence ok
+  const extEv = join(root, 'ext-ev')
+  mkdirSync(extEv, { recursive: true })
+  symlinkSync(extEv, join(bundleDir, 'evidence'))
+
+  const inspected = inspectBundleState(root, { preferredSlug: 'drt_1108' })
+  assert.equal(inspected.finalFiles.preferred, 'final/v2.md', 'BUG-1108：坏 symlink v3.md 与空 v4.md 不得遮蔽 v2.md')
+  assert.equal(inspected.evidenceState, 'unreadable', 'BUG-1108：evidence/ 为 symlink 时必须报 unreadable')
+  assert.ok(inspected.executiveSummary.includes('V2-FRESH-SUMMARY'), `BUG-1108：summary 必须取自 preferred(v2.md)，实际=${inspected.executiveSummary}`)
+  assert.equal(inspected.executiveSummary.includes('STALE-READABLE-SUMMARY'), false, 'BUG-1108：不得被陈旧 unversioned readable.md 抢占摘要')
+})

@@ -102,7 +102,14 @@ export function reduceGraphFeed(state: GraphFeedState, action: GraphFeedAction):
         planState: 'unbound',
       }
     case 'plan-loading':
-      return { ...state, plan: null, planText: null, planState: 'loading' }
+      return {
+        ...state,
+        plan: null,
+        planText: null,
+        snapshotPlan: null,
+        snapshotState: 'idle',
+        planState: 'loading',
+      }
     case 'plan-truncated':
       return {
         ...state,

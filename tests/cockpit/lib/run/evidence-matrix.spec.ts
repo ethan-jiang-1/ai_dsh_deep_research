@@ -2,7 +2,7 @@
 // evidence-matrix 回归 — topics.md × evidence/*.md 解析、矩阵统计与五态降级。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { foldEvidenceMatrix, isGapCardText, parseEvidenceMeta, parseTopicsLenses, resolveRunLenses } from '../../../../packages/deep-research-pack/src/lib/run/evidence-matrix.ts'
+import { foldEvidenceMatrix, isGapCardText, parseEvidenceMeta, parseTopicsLenses, resolveRunLenses, sourceTierBreakdownOf } from '../../../../packages/deep-research-pack/src/lib/run/evidence-matrix.ts'
 
 const SAMPLE_TOPICS = `# Topics — demo
 
@@ -399,4 +399,24 @@ test('BUG-1079 foldEvidenceMatrix：原型键 supports 不污染 Object.prototyp
     assert.equal(Reflect.get(Object.prototype.toString, 'official'), undefined, 'Object.prototype.toString 不得被污染')
     assert.equal(Reflect.get(Object, 'official'), undefined, 'Object 构造函数不得被污染')
   }
+})
+
+// 负例留证 2026-12-23：BUG-1097 — sourceTierBreakdownOf 必须将 unknown 纳入分母，不得把 1/10 虚报为 100% 一手源。
+test('BUG-1097 sourceTierBreakdownOf：90% unknown 时不得虚报 primaryPct=100', () => {
+  const b = sourceTierBreakdownOf({ primary: 1, secondary: 0, tertiary: 0, weak: 0, unknown: 9 })
+  assert.equal(b.total, 10)
+  assert.equal(b.primaryPct, 10)
+  assert.ok(b.segments.some(s => s.tier === 'unknown' && s.count === 9 && s.pct === 90))
+})
+
+// 负例留证 2026-12-23：BUG-1098 — emptyCards > 0 或 topicsState='empty' 时 foldEvidenceMatrix 不得报 state: ok。
+test('BUG-1098 foldEvidenceMatrix：存在 0 字节损坏空卡时不得返回 state=ok', () => {
+  const m = foldEvidenceMatrix({
+    topicsState: 'ok',
+    topicsText: SAMPLE_TOPICS,
+    evidenceState: 'ok',
+    cards: [{ name: 'e1.md', state: 'empty', text: '' }],
+  })
+  assert.equal(m.emptyCards, 1)
+  assert.equal(m.state, 'partial')
 })

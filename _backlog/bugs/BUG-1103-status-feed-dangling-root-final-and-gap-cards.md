@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 修复落地
 severity: P1
 opened: 2026-12-23
 source: contract
@@ -7,7 +7,7 @@ source: contract
 
 # BUG-1103：useStatusFeed 对根 final.md 误报 danglingReceipt、将 gap 卡计作 empty，嵌入图忽略 finalMissing
 
-> 严重级别：P1｜发现：2026-12-23｜状态：排查中
+> 严重级别：P1｜发现：2026-12-23｜状态：修复落地
 
 ## 抓法
 
@@ -23,7 +23,7 @@ RE-51 Ch.03 双投影一致性对比（status tab vs hub catalog vs graph tab）
 - 表面 / 边界：pack client（useStatusFeed.ts:338-343,354-373 · ResearchStatusTab.tsx:329） / ② 行为
 - DSH 不变量：投影不编 — 同一 bundle 各视图必须同判
 - 触及面：驾驶舱状态与图投影
-- 授权：排查中（本轮用户直派只报不修；转修复就绪后再按授权面执行）
+- 授权：用户 2026-12-23 直派修复（本轮 goal）
 - 批：2026-12-23 classics 第六轮探索（RE-51 × RE-31 全仓深扫 + 第五轮修复复审）
 
 ## 复现
@@ -45,3 +45,27 @@ RE-51 Ch.03 双投影一致性对比（status tab vs hub catalog vs graph tab）
 ## 修复判据
 
 - 根 `final.md` 交付不报 `danglingReceipt`；有效 gap 卡不触发 `evidenceIssue="empty"`；终稿缺失时图视图正常展示告警。
+
+## 修复落地（2026-12-23）
+
+```json fix-evidence
+{
+  "changes": [
+    "packages/deep-research-pack/src/client/research-status/useStatusFeed.ts",
+    "packages/deep-research-pack/src/client/research-status/ResearchStatusTab.tsx",
+    "tests/cockpit/client/research-status/status-feed-behavior.spec.ts"
+  ],
+  "red": {
+    "command": "pnpm exec vitest run -t \"BUG-1103\" tests/cockpit/client/research-status/status-feed-behavior.spec.ts",
+    "exit": 1,
+    "output": "AssertionError: BUG-1103：根 final.md 在盘不得误报 receiptDangling (true !== false)"
+  },
+  "green": {
+    "command": "pnpm exec vitest run -t \"BUG-1103\" tests/cockpit/client/research-status/status-feed-behavior.spec.ts",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/cockpit/client/research-status/status-feed-behavior.spec.ts"
+  }
+}
+```

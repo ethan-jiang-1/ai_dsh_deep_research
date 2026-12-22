@@ -224,6 +224,7 @@ export interface BundleInspection {
   readonly claimsSummary: ClaimsSummary | null
   readonly evidenceCards: readonly DomainEvidenceMeta[]
   readonly evidenceFilenames: readonly string[]
+  readonly evidenceState?: DomainArtifactState
   readonly evidenceCount: number
   readonly gapCount: number
   readonly finalFiles: PreferredFinalFiles
@@ -410,8 +411,23 @@ export function inspectBundleState(
     ? null
     : (verdictsStateOverride !== null ? { ...decodedClaims, verdictsState: verdictsStateOverride } : decodedClaims)
 
-  // 3. Evidence Matrix 零影子折叠
-  const evidenceFilenames = listEvidenceFilenames(bundleDir)
+  // 3. Evidence Matrix 零影子折叠（BUG-1108：evidence/ 为 symlink 或非目录时报 unreadable）
+  const evidencePath = join(bundleDir, 'evidence')
+  let evidenceDirState: DomainArtifactState = 'absent'
+  try {
+    const evStat = lstatSync(evidencePath)
+    const realRoot = realpathSync(bundleDir)
+    if (evStat.isSymbolicLink() || !evStat.isDirectory()) {
+      evidenceDirState = 'unreadable'
+    } else if (!realpathSync(evidencePath).startsWith(`${realRoot}${sep}`)) {
+      evidenceDirState = 'unreadable'
+    } else {
+      evidenceDirState = 'ok'
+    }
+  } catch (error) {
+    evidenceDirState = (error as NodeJS.ErrnoException).code === 'ENOENT' ? 'absent' : 'unreadable'
+  }
+  const evidenceFilenames = evidenceDirState === 'ok' ? listEvidenceFilenames(bundleDir) : []
   const samples: DomainEvidenceCardSample[] = evidenceFilenames.map((name) => {
     const r = readOptionalSafe(bundleDir, `evidence/${name}`)
     return { name, state: r.state, text: r.text }
@@ -419,18 +435,28 @@ export function inspectBundleState(
   const evidenceMatrix = foldEvidenceSummary({
     topicsState: topicsRead.state,
     topicsText: topicsRead.text,
-    evidenceState: existsSync(join(bundleDir, 'evidence')) ? 'ok' : 'absent',
+    evidenceState: evidenceDirState,
     cards: samples,
   })
 
-  // 4. 终稿版本选择（v10 > v2 且同版读者版不压过新版审计版）
+  // 4. 终稿版本选择（v10 > v2 且同版读者版不压过新版审计版；BUG-1108：过滤 symlink/非普通/空文件后再选版）
   let finalDirFiles: string[] = []
   const finalDir = join(bundleDir, 'final')
   if (existsSync(finalDir)) {
     try {
       const st = lstatSync(finalDir)
-      if (!st.isSymbolicLink() && st.isDirectory()) {
-        finalDirFiles = readdirSync(finalDir)
+      const realRoot = realpathSync(bundleDir)
+      if (!st.isSymbolicLink() && st.isDirectory() && realpathSync(finalDir).startsWith(`${realRoot}${sep}`)) {
+        finalDirFiles = readdirSync(finalDir).filter((name) => {
+          try {
+            const entryPath = join(finalDir, name)
+            const est = lstatSync(entryPath)
+            if (est.isSymbolicLink() || !est.isFile() || est.nlink > 1 || est.size === 0) return false
+            return realpathSync(entryPath).startsWith(`${realRoot}${sep}`)
+          } catch {
+            return false
+          }
+        })
       }
     } catch {
       finalDirFiles = []
@@ -439,15 +465,21 @@ export function inspectBundleState(
   const hasRootFinalMd = readOptionalSafe(bundleDir, 'final.md').state === 'ok'
   const finalFiles = selectPreferredFinalFiles(finalDirFiles, hasRootFinalMd)
 
-  const briefText = finalFiles.brief !== null ? readOptionalSafe(bundleDir, finalFiles.brief).text : null
+  const briefIsStaleUnversioned = finalFiles.brief === 'final/brief.json'
+    && finalFiles.audit !== null
+    && /^final\/v\d+\.md$/.test(finalFiles.audit)
+  const briefText = finalFiles.brief !== null && !briefIsStaleUnversioned
+    ? readOptionalSafe(bundleDir, finalFiles.brief).text
+    : null
   const readableText = finalFiles.reader !== null ? readOptionalSafe(bundleDir, finalFiles.reader).text : null
   const hasReadableContent = readableText !== null && readableText.trim() !== ''
   const finalText = finalFiles.audit !== null ? readOptionalSafe(bundleDir, finalFiles.audit).text : null
+  const preferredMatchesReader = finalFiles.preferred !== null && finalFiles.preferred === finalFiles.reader
 
   const executiveSummary = extractExecutiveSummary({
     briefText,
-    readableText,
-    finalText,
+    readableText: preferredMatchesReader ? readableText : null,
+    finalText: preferredMatchesReader ? null : finalText,
     findingsText: findingsRead.text,
     fallbackText: options.fallbackText ?? null,
   })
@@ -493,6 +525,7 @@ export function inspectBundleState(
     claimsSummary,
     evidenceCards: evidenceMatrix.cards,
     evidenceFilenames,
+    evidenceState: evidenceDirState,
     evidenceCount: evidenceMatrix.validCards,
     gapCount: evidenceMatrix.gapCards,
     finalFiles,

@@ -20,7 +20,7 @@ import type { ArtifactState } from '../../lib/run/artifact-read.ts'
 import type { RunSource } from '../../lib/run/run-context.ts'
 import type { ReviewVerdict } from '../../lib/review/review-readiness.ts'
 import type { ClaimsAuditSummary } from '../../lib/run/claims-verdicts.ts'
-import { evidenceAddressOf, isEvidenceAddress, normalizeEvidenceRelPath } from '../../lib/run/evidence-card.ts'
+import { evidenceAddressOf, isEvidenceAddress, normalizeEvidenceRelPath, parseEvidenceAddress } from '../../lib/run/evidence-card.ts'
 import { endorsementSummaryOf, type EvidencePreviewEntry } from '../../lib/run/evidence-preview.ts'
 import { linkifyEvidenceCitations } from '../../lib/run/citation-linkify.ts'
 import { BriefView, downloadBriefDeckHtml } from './BriefView.tsx'
@@ -295,7 +295,7 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
     targetNamesRef.current = { audit: '', readerName: null, briefName: null, watchBriefName: null }
     setStale(false); setResolved(null); versionRef.current = null; targetRef.current = null
     if (docChanged) {
-      setView('reader'); setInspectedRel(null); setInspectedEntry(null)
+      setView('reader'); setClaimsFilter(null); setInspectedRel(null); setInspectedEntry(null)
       resetPrefill(); userSelectedViewRef.current = false; viewRef.current = 'reader'
     }
     void load(controller.signal)
@@ -422,7 +422,14 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
     if (sessionIdOrUndefined === undefined || plan === null) return
     const cleaned = rawPath.trim().replace(/^\.\//, '')
     const baseDir = targetRef.current?.dir ?? plan.dir
-    const targetAddr = isEvidenceAddress(rawPath) ? rawPath : evidenceAddressOf(sessionIdOrUndefined, baseDir, cleaned)
+    let targetAddr: string
+    if (isEvidenceAddress(rawPath)) {
+      const parsed = parseEvidenceAddress(rawPath)
+      if (parsed === null || parsed.sessionId !== sessionIdOrUndefined) return
+      targetAddr = rawPath
+    } else {
+      targetAddr = evidenceAddressOf(sessionIdOrUndefined, baseDir, cleaned)
+    }
     if (!isEvidenceAddress(targetAddr)) return
     const openResource = (tab.tab.actions as { openResource?: (addr: string, opts?: { preferNewPane?: boolean }) => void }).openResource
     // BUG-756：分屏里再 preferNewPane 会把报告列压到 ~287px；非全屏（已在分屏/侧栏）在同一 pane 开证据页签。
@@ -480,7 +487,7 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
       </div>
     )
   }
-  if (displayed === null && !showingBrief && view !== 'claims') return <div className={css.message}>{props.t('finalUnread')}</div>
+  if (displayed === null && !showingBrief && view !== 'claims' && !(view === 'html' && htmlView !== null)) return <div className={css.message}>{props.t('finalUnread')}</div>
   const displayedPath = showingBrief && briefName !== null
     ? briefName
     : showingReader && readerName !== null

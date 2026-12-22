@@ -840,3 +840,122 @@ test('BUG-723 ResearchFinalTab & ResearchStatusTab：行内操作链接与版本
     assert.ok(minHeightOf(block) >= 22, `BUG-723：${label} min-height 必须 >= 22px（实测高于 18px 几何阈值），实际 block=${block.trim()}`)
   }
 })
+
+// 负例留证 2026-12-23：BUG-1105 — ClaimsAuditView 重挂时不得因 userOverrodeRef 归零覆写父组件受控 filter。
+test('BUG-1105 ClaimsAuditView：重挂时保留父级受控 filter（不被 defaultFilter 覆盖）', async () => {
+  const { ClaimsAuditView } = await import('../../../../packages/deep-research-pack/src/client/research-final/ClaimsAuditView.tsx')
+  const summary = {
+    claimsState: 'ok' as const,
+    verdictsState: 'ok' as const,
+    counts: { total: 2, supported: 1, partial: 0, unsupported: 1, insufficient: 0, unverified: 0, critical: 1 },
+    rows: [
+      { claimId: 'C1', text: 'ok claim', critical: false, topics: ['T1'], evidence: [], status: 'supported' as const, quote: null, reason: null, recheckedUrls: [], sourceTierOk: true },
+      { claimId: 'C2', text: 'bad claim', critical: true, topics: ['T1'], evidence: [], status: 'unsupported' as const, quote: null, reason: 'bad', recheckedUrls: [], sourceTierOk: false },
+    ],
+  }
+  const seen: string[] = []
+  const first = render(createElement(ClaimsAuditView, {
+    docKey: 's1:drt_a',
+    summary,
+    filter: 'all',
+    onFilterChange: (next) => { seen.push(next) },
+    onOpenEvidence: () => {},
+    onRetry: () => {},
+    t: tZh,
+  }))
+  try {
+    await act(async () => { await Promise.resolve() })
+    assert.deepEqual(seen, [], 'BUG-1105：受控 filter=all 重挂时不得回调 onFilterChange("risk") 覆盖用户选择')
+  } finally {
+    first.unmount()
+  }
+})
+
+// 负例留证 2026-12-23：BUG-1107 — CitationHoverLayer 并发慢请求 #1 晚于重试 #2 返回时不得覆写最新预览。
+test('BUG-1107 CitationHoverLayer：慢请求 #1 晚于快重试 #2 返回时不覆写 #2 结果', async () => {
+  let resolveFirst!: (entry: EvidencePreviewEntry) => void
+  let resolveSecond!: (entry: EvidencePreviewEntry) => void
+  let call = 0
+  const loadPreview = () => {
+    call += 1
+    if (call === 1) return new Promise<EvidencePreviewEntry>((r) => { resolveFirst = r })
+    return new Promise<EvidencePreviewEntry>((r) => { resolveSecond = r })
+  }
+  const host = document.createElement('div')
+  const trigger = document.createElement('button')
+  trigger.type = 'button'
+  trigger.setAttribute('title', 'evidence/e1.md')
+  trigger.textContent = 'e1'
+  trigger.getBoundingClientRect = (): DOMRect => stubAs<DOMRect>({
+    left: 120, top: 80, bottom: 100, right: 160, width: 40, height: 20, x: 120, y: 80, toJSON: () => ({}),
+  })
+  host.appendChild(trigger)
+  document.body.appendChild(host)
+  try {
+    render(createElement(CitationHoverLayer, {
+      containerEl: host,
+      docKey: 's1:drt_1107',
+      loadPreview,
+      getCached: () => undefined,
+      onOpenSplit: () => {},
+      t: tZh,
+    }))
+    await act(async () => {
+      fireEvent.focusIn(trigger)
+      await new Promise(r => setTimeout(r, 200))
+    })
+    assert.equal(call, 1)
+    // 模拟重试：用 cached miss + 新状态? 若 loading 态没 Retry 按钮，直接验证 #1 失败后点击 Retry 触发 #2 再触发并发?
+    // 这里直接先让 #1 挂起并切出/重新悬停同一引用触发 #2（真实并发交错）
+    await act(async () => {
+      fireEvent.focusOut(trigger)
+      await new Promise(r => setTimeout(r, 250))
+      fireEvent.focusIn(trigger)
+      await new Promise(r => setTimeout(r, 200))
+    })
+    assert.equal(call, 2)
+    await act(async () => {
+      resolveSecond({
+        state: 'ok',
+        summary: stubAs<EvidencePreviewSummary>({
+          cardName: 'evidence/e1.md', title: 'FRESH-RESPONSE-2', sourceUrl: 'https://example.org',
+          retrievedAt: '2026-12-23', quality: 'A', sourceTier: 'primary', publisher: 'Fresh', excerptLines: ['fresh'],
+        }),
+      })
+      await Promise.resolve()
+    })
+    await act(async () => {
+      resolveFirst({
+        state: 'ok',
+        summary: stubAs<EvidencePreviewSummary>({
+          cardName: 'evidence/e1.md', title: 'STALE-RESPONSE-1', sourceUrl: 'https://example.org',
+          retrievedAt: '2026-12-01', quality: 'D', sourceTier: 'weak', publisher: 'Stale', excerptLines: ['stale'],
+        }),
+      })
+      await Promise.resolve()
+    })
+    const cardText = document.querySelector('[data-testid="citation-hover-card"]')?.textContent ?? ''
+    assert.ok(cardText.includes('FRESH-RESPONSE-2'), 'BUG-1107：应保留 #2 最新预览')
+    assert.equal(cardText.includes('STALE-RESPONSE-1'), false, 'BUG-1107：慢请求 #1 返回不得覆写 #2')
+  } finally {
+    cleanup()
+    host.remove()
+  }
+})
+
+// 负例留证 2026-12-23：BUG-1106 — 合法 HTML 视图在 markdown 缺失时不得被 finalUnread 拦截；证据链接不得跨会话打开。
+test('BUG-1106 ResearchFinalTab & ResearchEvidenceTab：源码契约放行 html 视图并校验 dsh-resource sessionId', async () => {
+  const { readFileSync } = await import('node:fs')
+  const { fileURLToPath } = await import('node:url')
+  const finalSrc = readFileSync(
+    fileURLToPath(new URL('../../../../packages/deep-research-pack/src/client/research-final/ResearchFinalTab.tsx', import.meta.url)),
+    'utf8',
+  )
+  const evSrc = readFileSync(
+    fileURLToPath(new URL('../../../../packages/deep-research-pack/src/client/research-evidence/ResearchEvidenceTab.tsx', import.meta.url)),
+    'utf8',
+  )
+  assert.match(finalSrc, /displayed === null && !showingBrief && view !== 'claims' && !\(view === 'html' && htmlView !== null\)/, 'BUG-1106：view=html && htmlView!==null 不得被 finalUnread 拦截')
+  assert.match(finalSrc, /parsed\.sessionId !== sessionIdOrUndefined/, 'BUG-1106：ResearchFinalTab 必须校验 dsh-resource:// sessionId 归属')
+  assert.match(evSrc, /parsed\.sessionId !== parsedAddr\.sessionId/, 'BUG-1106：ResearchEvidenceTab 必须校验 dsh-resource:// sessionId 归属')
+})

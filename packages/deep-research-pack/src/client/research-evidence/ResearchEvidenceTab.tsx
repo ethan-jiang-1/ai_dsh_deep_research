@@ -173,9 +173,14 @@ export function ResearchEvidenceTab(props: ResearchEvidenceTabProps): ReactNode 
     insertTimerRef.current = setTimeout(() => { setInserted(false) }, 1600)
   }
   const openLinkedEvidence = (rawPath: string): void => {
-    const targetAddr = isEvidenceAddress(rawPath)
-      ? rawPath
-      : evidenceAddressOf(parsedAddr.sessionId, parsedAddr.runDir, rawPath)
+    let targetAddr: string
+    if (isEvidenceAddress(rawPath)) {
+      const parsed = parseEvidenceAddress(rawPath)
+      if (parsed === null || parsed.sessionId !== parsedAddr.sessionId) return
+      targetAddr = rawPath
+    } else {
+      targetAddr = evidenceAddressOf(parsedAddr.sessionId, parsedAddr.runDir, rawPath)
+    }
     if (!isEvidenceAddress(targetAddr)) return
     const openResource = (tab.tab.actions as { openResource?: (addr: string, opts?: { preferNewPane?: boolean }) => void }).openResource
     if (typeof openResource === 'function') openResource(targetAddr)

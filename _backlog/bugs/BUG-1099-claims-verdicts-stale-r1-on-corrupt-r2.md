@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 修复落地
 severity: P1
 opened: 2026-12-23
 source: contract
@@ -7,7 +7,7 @@ source: contract
 
 # BUG-1099：verdicts-r2.json 损坏/截断时 UI 仍显示 r1 绿灯 supported 标签与统计
 
-> 严重级别：P1｜发现：2026-12-23｜状态：排查中
+> 严重级别：P1｜发现：2026-12-23｜状态：修复落地
 
 ## 抓法
 
@@ -23,7 +23,7 @@ RE-51 Ch.03 双投影失真审计。
 - 表面 / 边界：pack lib + client（claims-verdicts.ts:165-190,253-260 · ClaimsAuditView.tsx:155-189） / ② 行为
 - DSH 不变量：fail-loud — 最新轮裁决损坏时不得拿上一轮绿灯冒充当前结论
 - 触及面：驾驶舱投影
-- 授权：排查中（本轮用户直派只报不修；转修复就绪后再按授权面执行）
+- 授权：用户 2026-12-23 直派修复（本轮 goal）
 - 批：2026-12-23 classics 第六轮探索（RE-51 × RE-31 全仓深扫 + 第五轮修复复审）
 
 ## 复现
@@ -45,3 +45,26 @@ RE-51 Ch.03 双投影失真审计。
 ## 修复判据
 
 - `r1` 为 `supported` + `r2` 损坏时，界面不得再渲染绿灯 `supported` 计数与标签。
+
+## 修复落地（2026-12-23）
+
+```json fix-evidence
+{
+  "changes": [
+    "packages/deep-research-pack/src/lib/run/claims-verdicts.ts",
+    "tests/cockpit/lib/run/claims-verdicts.spec.ts"
+  ],
+  "red": {
+    "command": "pnpm exec vitest run -t \"BUG-1099\" tests/cockpit/lib/run/claims-verdicts.spec.ts",
+    "exit": 1,
+    "output": "AssertionError: BUG-1099：r2 损坏时不得继续计数 r1 supported 绿灯 (1 !== 0)"
+  },
+  "green": {
+    "command": "pnpm exec vitest run -t \"BUG-1099\" tests/cockpit/lib/run/claims-verdicts.spec.ts",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/cockpit/lib/run/claims-verdicts.spec.ts"
+  }
+}
+```

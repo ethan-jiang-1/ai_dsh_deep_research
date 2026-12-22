@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 修复落地
 severity: P1
 opened: 2026-12-23
 source: contract
@@ -7,7 +7,7 @@ source: contract
 
 # BUG-1108：MCP artifacts/service 与 domain 跨面分裂：summary 取陈旧稿、final symlink 遮蔽旧版、混拼活/持久化态、evidence symlink 报 ok
 
-> 严重级别：P1｜发现：2026-12-23｜状态：排查中
+> 严重级别：P1｜发现：2026-12-23｜状态：修复落地
 
 ## 抓法
 
@@ -23,7 +23,7 @@ RE-51 Ch.04 多 Runner/跨面差分对比（`mcp/src/artifacts.ts` × `domain.ts
 - 表面 / 边界：mcp（mcp/src/artifacts.ts:419-461 · mcp/src/service.ts:852-872） / ② 行为
 - DSH 不变量：fail-loud / 投影不编 — 单次响应与跨面不得自相矛盾
 - 触及面：mcp 公共行为 / 跨面一致性
-- 授权：排查中（本轮用户直派只报不修；转修复就绪后再按授权面执行）
+- 授权：用户 2026-12-23 直派修复（本轮 goal）
 - 批：2026-12-23 classics 第六轮探索（RE-51 × RE-31 全仓深扫 + 第五轮修复复审）
 
 ## 复现
@@ -45,3 +45,30 @@ RE-51 Ch.04 多 Runner/跨面差分对比（`mcp/src/artifacts.ts` × `domain.ts
 ## 修复判据
 
 - 同一响应内 `summary` 与正文版本一致、坏 `v3.md` symlink 不屏蔽合法 `v2.md`、`evidence` symlink 报 `unreadable`。
+
+## 修复落地（2026-12-23）
+
+```json fix-evidence
+{
+  "changes": [
+    "mcp/src/artifacts.ts",
+    "mcp/src/service.ts",
+    "mcp/src/types.ts",
+    "mcp/src/sdk-runner.ts",
+    "mcp/src/fake-runner.ts",
+    "mcp/tests/unit/service-idempotency.spec.ts"
+  ],
+  "red": {
+    "command": "pnpm exec vitest run -t \"BUG-1108\" mcp/tests/unit/service-idempotency.spec.ts",
+    "exit": 1,
+    "output": "AssertionError: BUG-1108：坏 symlink v3.md 与空 v4.md 不得遮蔽 v2.md (null !== final/v2.md)"
+  },
+  "green": {
+    "command": "pnpm exec vitest run -t \"BUG-1108\" mcp/tests/unit/service-idempotency.spec.ts",
+    "exit": 0
+  },
+  "guard": {
+    "path": "mcp/tests/unit/service-idempotency.spec.ts"
+  }
+}
+```

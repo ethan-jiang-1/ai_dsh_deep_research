@@ -2,6 +2,8 @@
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import {
+  decodeClaims,
+  decodeVerdicts,
   joinClaimsVerdicts,
   readClaimsAndVerdicts,
   type ClaimsVerdictsView,
@@ -260,10 +262,10 @@ test('BUG-578 readClaimsAndVerdicts：r1 有效而 r2 损坏时保留已核查�
   }
   const partialRes = await readClaimsAndVerdicts(r1OkR2BrokenView)
   assert.equal(partialRes.verdicts.state, 'invalid', '存在损坏轮次时 state 仍须保留 invalid')
-  assert.ok(partialRes.verdicts.value !== null, 'BUG-578：前轮有效判决不得因后续轮次损坏而被整体清零')
+  assert.ok(partialRes.verdicts.value !== null, 'BUG-578：底层 readClaimsAndVerdicts 仍保留已解析的 r1 原始快照供诊断')
   const partialSummary = joinClaimsVerdicts(partialRes.claims, partialRes.verdicts)
   const c1 = partialSummary.rows.find(r => r.claimId === 'C1')
-  assert.equal(c1?.status, 'supported', 'BUG-578：r1 中 C1 的 supported 判决必须在 join 后保留')
+  assert.equal(c1?.status, 'UNVERIFIED', 'BUG-1099：高轮次 verdicts 损坏时 joinClaimsVerdicts 必须阻断旧轮 supported 绿灯')
 })
 
 // 负例留证 2026-12-05：BUG-625——readLatestVerdicts 缺少 view.list 时硬编码只读 verdicts-r1/r2，
@@ -287,4 +289,56 @@ test('BUG-625 readLatestVerdicts：无 view.list 时仍连续探测 r3+ 并以�
   assert.equal(res.verdicts.value?.round, 3, '无 view.list 时必须读取到 verdicts-r3.json')
   const summary = joinClaimsVerdicts(res.claims, res.verdicts)
   assert.equal(summary.rows[0]?.status, 'unsupported', 'r3 的 unsupported 驳回必须覆盖前轮 supported')
+})
+
+// 负例留证 2026-12-23：BUG-1099 — 高轮次 verdicts 损坏时 joinClaimsVerdicts 不得把 r1 旧 supported 渲染为绿灯。
+test('BUG-1099 joinClaimsVerdicts：verdicts 非 ok 时阻断旧轮 supported 绿灯', async () => {
+  const view: ClaimsVerdictsView = {
+    list: async dir => (dir === 'review'
+      ? { ok: true, value: [{ name: 'claims.json', type: 'file' }, { name: 'verdicts-r1.json', type: 'file' }, { name: 'verdicts-r2.json', type: 'file' }] }
+      : { ok: false, reason: 'missing' }),
+    read: async (name) => {
+      if (name === 'review/claims.json') return { ok: true, value: { text: JSON.stringify(CLAIMS) } }
+      if (name === 'review/verdicts-r1.json') return { ok: true, value: { text: JSON.stringify(VERDICTS) } }
+      if (name === 'review/verdicts-r2.json') return { ok: true, value: { text: '{broken' } }
+      return { ok: false, reason: 'missing' }
+    },
+  }
+  const { claims, verdicts } = await readClaimsAndVerdicts(view)
+  assert.equal(verdicts.state, 'invalid')
+  const summary = joinClaimsVerdicts(claims, verdicts)
+  assert.equal(summary.counts.supported, 0, 'BUG-1099：r2 损坏时不得继续计数 r1 supported 绿灯')
+  assert.equal(summary.rows[0]?.status, 'UNVERIFIED')
+})
+
+// 负例留证 2026-12-23：BUG-1100 — 拒绝重复 id/claim_id；无 view.list 时缺 r2 不得丢弃 r3。
+test('BUG-1100 claims-verdicts：拒重复 ID 且稀疏轮次不丢 r3', async () => {
+  const dupClaims = decodeClaims({
+    version: 2,
+    claims: [
+      { id: 'C1', text: 'first' },
+      { id: 'C1', text: 'second' },
+    ],
+  })
+  assert.equal(dupClaims.ok, false, '重复 claim id 必须拒绝')
+  const dupVerdicts = decodeVerdicts({
+    version: 1,
+    round: 1,
+    verdicts: [
+      { claim_id: 'C1', verdict: 'unsupported' },
+      { claim_id: 'C1', verdict: 'supported' },
+    ],
+  })
+  assert.equal(dupVerdicts.ok, false, '重复 verdict claim_id 必须拒绝')
+
+  const sparseFiles: Record<string, string> = {
+    'review/claims.json': JSON.stringify(CLAIMS),
+    'review/verdicts-r1.json': JSON.stringify({ version: 1, round: 1, verdicts: [{ claim_id: 'C1', verdict: 'supported' }] }),
+    'review/verdicts-r3.json': JSON.stringify({ version: 1, round: 3, verdicts: [{ claim_id: 'C1', verdict: 'unsupported' }] }),
+  }
+  const res = await readClaimsAndVerdicts({
+    read: async name => (sparseFiles[name] ? { ok: true, value: { text: sparseFiles[name] } } : { ok: false, reason: 'missing' }),
+  })
+  assert.equal(res.verdicts.value?.round, 3, '缺少 r2 时回退探测不得提前 break 丢弃 r3')
+  assert.equal(joinClaimsVerdicts(res.claims, res.verdicts).rows[0]?.status, 'unsupported')
 })

@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 修复落地
 severity: P1
 opened: 2026-12-23
 source: contract
@@ -7,7 +7,7 @@ source: contract
 
 # BUG-1107：CitationHoverLayer 缺请求序列号，慢请求 #1 晚于重试 #2 返回时覆写最新预览
 
-> 严重级别：P1｜发现：2026-12-23｜状态：排查中
+> 严重级别：P1｜发现：2026-12-23｜状态：修复落地
 
 ## 抓法
 
@@ -23,7 +23,7 @@ RE-31 Ch.03 异步交错审计。
 - 表面 / 边界：pack client（src/client/research-final/CitationHoverLayer.tsx:133-138,214-220） / ② 行为
 - DSH 不变量：不适用（前端并发竞态）
 - 触及面：驾驶舱异步竞态
-- 授权：排查中（本轮用户直派只报不修；转修复就绪后再按授权面执行）
+- 授权：用户 2026-12-23 直派修复（本轮 goal）
 - 批：2026-12-23 classics 第六轮探索（RE-51 × RE-31 全仓深扫 + 第五轮修复复审）
 
 ## 复现
@@ -45,3 +45,26 @@ RE-31 Ch.03 异步交错审计。
 ## 修复判据
 
 - 慢请求 #1 晚于快重试 #2 落地时，界面保持 #2 结果不变。
+
+## 修复落地（2026-12-23）
+
+```json fix-evidence
+{
+  "changes": [
+    "packages/deep-research-pack/src/client/research-final/CitationHoverLayer.tsx",
+    "tests/cockpit/client/research-final/final-studio-sub.spec.ts"
+  ],
+  "red": {
+    "command": "pnpm exec vitest run -t \"BUG-1107\" tests/cockpit/client/research-final/final-studio-sub.spec.ts",
+    "exit": 1,
+    "output": "AssertionError: BUG-1107：应保留 #2 最新预览 (FRESH-RESPONSE-2 overwritten by STALE-RESPONSE-1)"
+  },
+  "green": {
+    "command": "pnpm exec vitest run -t \"BUG-1107\" tests/cockpit/client/research-final/final-studio-sub.spec.ts",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/cockpit/client/research-final/final-studio-sub.spec.ts"
+  }
+}
+```

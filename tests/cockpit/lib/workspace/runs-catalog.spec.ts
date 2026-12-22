@@ -397,3 +397,29 @@ test('BUG-1055 scanRunsCatalog：delivered.json 声明版本不在盘时不得�
   assert.notEqual(runs.find(r => r.slug === 'dangling')?.status, 'delivered', 'BUG-1055：声明 v2 但仅存 v1 不得报 delivered')
   assert.equal(runs.find(r => r.slug === 'valid')?.status, 'delivered', '正控：声明 v2 且 v2 在盘仍报 delivered')
 })
+
+// 负例留证 2026-12-23：BUG-1101 — path-only 指向已删 v2.md 不得报 delivered；损坏 delivered.json 不得静默降级为 in_progress。
+test('BUG-1101 scanRunsCatalog：path-only 悬空回执与损坏回执均不得静默误报', async () => {
+  const source = makeMemoryRunSource({
+    drt_path_only_gone: {
+      'question.md': '# PathOnly\n\nover',
+      'delivered.json': JSON.stringify({
+        version: 1, slug: 'drt_path_only_gone', acceptedAt: '2026-12-01T00:00:00Z',
+        gate: { status: 'PASS' }, present: { path: 'drt_path_only_gone/final/v2.md' },
+      }),
+      final: { 'v1.md': '# stale v1' },
+    },
+    drt_bad_receipt: {
+      'question.md': '# BadReceipt\n\nover',
+      'delivered.json': '{not json',
+      final: { 'v1.md': '# v1' },
+    },
+  })
+  const { runs } = await scanRunsCatalog(source)
+  const gone = runs.find(r => r.slug === 'path_only_gone')
+  const bad = runs.find(r => r.slug === 'bad_receipt')
+  assert.notEqual(gone?.status, 'delivered', 'BUG-1101：path-only 指向缺失 v2.md 不得报 delivered')
+  assert.equal(gone?.delivered, false)
+  assert.equal(bad?.status, 'unreadable', 'BUG-1101：损坏 delivered.json 必须报 unreadable 而非静默 in_progress')
+  assert.ok(bad?.error !== undefined)
+})

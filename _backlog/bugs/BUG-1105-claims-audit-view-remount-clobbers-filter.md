@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 修复落地
 severity: P1
 opened: 2026-12-23
 source: contract
@@ -7,7 +7,7 @@ source: contract
 
 # BUG-1105：ClaimsAuditView 侧栏重挂时重置 userOverrodeRef 并覆写父组件受控 claimsFilter
 
-> 严重级别：P1｜发现：2026-12-23｜状态：排查中
+> 严重级别：P1｜发现：2026-12-23｜状态：修复落地
 
 ## 抓法
 
@@ -23,7 +23,7 @@ RE-51 Ch.03 React 受控状态生命周期审计。
 - 表面 / 边界：pack client（src/client/research-final/ClaimsAuditView.tsx:74-95） / ② 行为
 - DSH 不变量：不适用（UI 受控状态不变量）
 - 触及面：驾驶舱交互状态
-- 授权：排查中（本轮用户直派只报不修；转修复就绪后再按授权面执行）
+- 授权：用户 2026-12-23 直派修复（本轮 goal）
 - 批：2026-12-23 classics 第六轮探索（RE-51 × RE-31 全仓深扫 + 第五轮修复复审）
 
 ## 复现
@@ -45,3 +45,27 @@ RE-51 Ch.03 React 受控状态生命周期审计。
 ## 修复判据
 
 - 切筛选器 `all` → 切 `reader` → 切回 `claims`，筛选器仍保持 `all`。
+
+## 修复落地（2026-12-23）
+
+```json fix-evidence
+{
+  "changes": [
+    "packages/deep-research-pack/src/client/research-final/ClaimsAuditView.tsx",
+    "packages/deep-research-pack/src/client/research-final/ResearchFinalTab.tsx",
+    "tests/cockpit/client/research-final/final-studio-sub.spec.ts"
+  ],
+  "red": {
+    "command": "pnpm exec vitest run -t \"BUG-1105\" tests/cockpit/client/research-final/final-studio-sub.spec.ts",
+    "exit": 1,
+    "output": "AssertionError: BUG-1105：受控 filter=all 重挂时不得回调 onFilterChange(\"risk\") 覆盖用户选择"
+  },
+  "green": {
+    "command": "pnpm exec vitest run -t \"BUG-1105\" tests/cockpit/client/research-final/final-studio-sub.spec.ts",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/cockpit/client/research-final/final-studio-sub.spec.ts"
+  }
+}
+```

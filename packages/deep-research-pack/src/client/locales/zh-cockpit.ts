@@ -41,6 +41,8 @@ export const zhCockpit = {
   statusRadarPublishersOne: '{count} 个独立域名',
   statusRadarPublishersOther: '{count} 个独立域名',
   statusRadarGap: '注意：{unreadable} 张证据卡读取失败，{invalid} 张格式非法（计数不冒充完整）。',
+  statusRadarEmptyGap: '注意：{empty} 张证据卡为空文件（0 字节或仅空白），计数不冒充完整。',
+  statusRadarUngradedRatio: '未分级 {pct}%（{count} 张）',
   statusRadarUnreadable: '证据目录或主题列表读取失败——覆盖雷达不可用。',
   defaultsUnknownKeysReceipt: '含未识别字段（{detail}），写入已阻止；请修正或清除 research-defaults.json。',
   statusPlanInvalid: '计划表无效——plan.md 在场但无法解析节点表；版本面暂不可用。',

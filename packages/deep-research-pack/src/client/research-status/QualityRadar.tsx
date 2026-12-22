@@ -31,21 +31,23 @@ function lensBlindSpotOf(lens: string, t: TranslateNS<'deepResearchPack'>): stri
   return t('statusRadarGapGeneric', { lens })
 }
 
-function tierSegmentClassOf(tier: Exclude<EvidenceTier, 'unknown'>): string {
+function tierSegmentClassOf(tier: EvidenceTier): string {
   switch (tier) {
     case 'primary': return css.tierSegPrimary ?? ''
     case 'secondary': return css.tierSegSecondary ?? ''
     case 'tertiary': return css.tierSegTertiary ?? ''
     case 'weak': return css.tierSegWeak ?? ''
+    case 'unknown': return css.tierSegUnknown ?? ''
   }
 }
 
-function tierDotClassOf(tier: Exclude<EvidenceTier, 'unknown'>): string {
+function tierDotClassOf(tier: EvidenceTier): string {
   switch (tier) {
     case 'primary': return css.tierDotPrimary ?? ''
     case 'secondary': return css.tierDotSecondary ?? ''
     case 'tertiary': return css.tierDotTertiary ?? ''
     case 'weak': return css.tierDotWeak ?? ''
+    case 'unknown': return css.tierDotUnknown ?? ''
   }
 }
 
@@ -78,6 +80,7 @@ export function QualityRadar(props: {
     && matrix.uniquePublishers === 0
     && matrix.unreadableCards === 0
     && matrix.invalidCards === 0
+    && matrix.emptyCards === 0
   ) {
     return null
   }
@@ -112,8 +115,15 @@ export function QualityRadar(props: {
           })}
         </div>
       )}
+      {matrix.emptyCards > 0 && (
+        <div className={css.warnText}>
+          {t('statusRadarEmptyGap', {
+            empty: String(matrix.emptyCards),
+          })}
+        </div>
+      )}
       {hasMatrix && <div className={css.matrixHint}>{t('statusMatrixScrollHint')}</div>}
-      {matrix.state === 'unreadable' && matrix.unreadableCards === 0 && matrix.invalidCards === 0 && (
+      {matrix.state === 'unreadable' && matrix.unreadableCards === 0 && matrix.invalidCards === 0 && matrix.emptyCards === 0 && (
         <div className={css.warnText}>{t('statusRadarUnreadable')}</div>
       )}
 
@@ -123,6 +133,9 @@ export function QualityRadar(props: {
           <div className={css.tierBarTop}>
             <span className={css.tierPrimaryHeadline}>
               {t('statusRadarPrimaryRatio', { pct: String(tierBreakdown.primaryPct) })}
+              {tierBreakdown.unknownCount > 0 && (
+                <> · {t('statusRadarUngradedRatio', { pct: String(tierBreakdown.ungradedPct), count: String(tierBreakdown.unknownCount) })}</>
+              )}
             </span>
           </div>
           <div className={css.tierBarTrack} role="img" aria-label={t('statusRadarTierBarAria')}>

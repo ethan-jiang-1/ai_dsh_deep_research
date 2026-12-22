@@ -149,6 +149,7 @@ export interface JobReportArtifact {
   readonly readinessPath: string | null
   readonly readiness: 'PASS' | 'FAIL' | 'UNKNOWN'
   readonly readinessDetails?: ReadinessDetails
+  readonly claimsSummary?: ClaimsSummary
   readonly verified?: boolean
   readonly summary: string
   /** 仅在无盘上报告文件时保存的兜底文本（上限 16KB）；历史 V1 `job.json` 兼容字段。 */

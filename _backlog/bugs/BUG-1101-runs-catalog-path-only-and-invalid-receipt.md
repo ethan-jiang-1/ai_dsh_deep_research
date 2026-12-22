@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 修复落地
 severity: P1
 opened: 2026-12-23
 source: contract
@@ -7,7 +7,7 @@ source: contract
 
 # BUG-1101：scanRunsCatalog 对 path-only 已删终稿仍报 delivered，且将损坏 delivered.json 静默降级为 in_progress（BUG-1055 未闭环）
 
-> 严重级别：P1｜发现：2026-12-23｜状态：排查中
+> 严重级别：P1｜发现：2026-12-23｜状态：修复落地
 
 ## 抓法
 
@@ -23,7 +23,7 @@ RE-51 Ch.03 投影完整性复核（复审 BUG-1055 修复）。
 - 表面 / 边界：pack lib（src/lib/workspace/runs-catalog.ts:166-177,252-254） / ② 行为
 - DSH 不变量：fail-loud — 损坏回执与悬空路径型回执不得冒充正常状态
 - 触及面：驾驶舱枢纽投影
-- 授权：排查中（本轮用户直派只报不修；转修复就绪后再按授权面执行）
+- 授权：用户 2026-12-23 直派修复（本轮 goal）
 - 批：2026-12-23 classics 第六轮探索（RE-51 × RE-31 全仓深扫 + 第五轮修复复审）
 
 ## 复现
@@ -45,3 +45,26 @@ RE-51 Ch.03 投影完整性复核（复审 BUG-1055 修复）。
 ## 修复判据
 
 - path-only 指向缺失 `v2.md` 时 `delivered !== true`；损坏 `delivered.json` 返回明确错误态而非静默 `in_progress`。
+
+## 修复落地（2026-12-23）
+
+```json fix-evidence
+{
+  "changes": [
+    "packages/deep-research-pack/src/lib/workspace/runs-catalog.ts",
+    "tests/cockpit/lib/workspace/runs-catalog.spec.ts"
+  ],
+  "red": {
+    "command": "pnpm exec vitest run -t \"BUG-1101\" tests/cockpit/lib/workspace/runs-catalog.spec.ts",
+    "exit": 1,
+    "output": "AssertionError: BUG-1101：path-only 指向缺失 v2.md 不得报 delivered"
+  },
+  "green": {
+    "command": "pnpm exec vitest run -t \"BUG-1101\" tests/cockpit/lib/workspace/runs-catalog.spec.ts",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/cockpit/lib/workspace/runs-catalog.spec.ts"
+  }
+}
+```

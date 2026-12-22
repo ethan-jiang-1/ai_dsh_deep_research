@@ -75,20 +75,32 @@ afterEach(() => {
   cleanup()
 })
 
-test('S2 判据①：sourceTierBreakdownOf 精确计算一手占比并忽略 0 计数分段，全 0 返回空', () => {
+// 负例留证 2026-12-23：BUG-1097 — sourceTierBreakdownOf 曾剔除 unknown 致 90% 未分级时虚报 100% 一手源；红配方：剔除 unknown 分母 → mixed.total=10 / primaryPct=50 红。
+test('S2 判据①：sourceTierBreakdownOf 精确计算含 unknown 分母的一手占比并忽略 0 计数分段（BUG-1097）', () => {
   const zero = evidenceMatrix.sourceTierBreakdownOf({ primary: 0, secondary: 0, tertiary: 0, weak: 0, unknown: 3 })
-  assert.equal(zero.total, 0)
+  assert.equal(zero.total, 3)
+  assert.equal(zero.knownTotal, 0)
+  assert.equal(zero.unknownCount, 3)
+  assert.equal(zero.ungradedPct, 100)
   assert.equal(zero.primaryPct, 0)
-  assert.deepEqual(zero.segments, [])
+  assert.deepEqual(zero.segments, [{ tier: 'unknown', count: 3, pct: 100 }])
+
+  const empty = evidenceMatrix.sourceTierBreakdownOf({ primary: 0, secondary: 0, tertiary: 0, weak: 0, unknown: 0 })
+  assert.equal(empty.total, 0)
+  assert.deepEqual(empty.segments, [])
 
   const mixed = evidenceMatrix.sourceTierBreakdownOf({ primary: 5, secondary: 3, tertiary: 1, weak: 1, unknown: 2 })
-  assert.equal(mixed.total, 10)
-  assert.equal(mixed.primaryPct, 50)
+  assert.equal(mixed.total, 12)
+  assert.equal(mixed.knownTotal, 10)
+  assert.equal(mixed.unknownCount, 2)
+  assert.equal(mixed.primaryPct, 42)
+  assert.equal(mixed.ungradedPct, 17)
   assert.deepEqual(mixed.segments.map(s => [s.tier, s.count, s.pct]), [
-    ['primary', 5, 50],
-    ['secondary', 3, 30],
-    ['tertiary', 1, 10],
-    ['weak', 1, 10],
+    ['primary', 5, 42],
+    ['secondary', 3, 25],
+    ['tertiary', 1, 8],
+    ['weak', 1, 8],
+    ['unknown', 2, 17],
   ])
 
   const onlyPrimary = evidenceMatrix.sourceTierBreakdownOf({ primary: 4, secondary: 0, tertiary: 0, weak: 0, unknown: 0 })

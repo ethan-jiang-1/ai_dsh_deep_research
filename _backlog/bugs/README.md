@@ -64,18 +64,18 @@
 | [BUG-1094](BUG-1094-is-fallback-safe-public-host-noncanonical-ipv4.md) | P1 | contract | 导出辅助函数 isFallbackSafePublicHost 对非规范 IPv4（0177.0.0.1/127.1/0x7f.0.0.1）返回 true | 修复落地 |
 | [BUG-1095](BUG-1095-bundle-path-fail-open-and-clean-room-shell.md) | P1 | toolchain | bundle-path realpath 失败 fail-open、..foo 误判越界、clean-room wrapper 未转义 bash 变量 | 修复落地 |
 | [BUG-1096](BUG-1096-doctor-patch-regex-and-defaults-cli-delimiters.md) | P1 | contract | doctor expectedPackRowsOf 未锚定且吞双引号；defaults 命令仅认空格并允许重复/超大 revision | 修复落地 |
-| [BUG-1097](BUG-1097-source-tier-breakdown-drops-unknown.md) | P1 | contract | sourceTierBreakdownOf 将 unknown 剔出分母，90% 未分级时虚报 100% 一手源 | 排查中 |
-| [BUG-1098](BUG-1098-evidence-matrix-hides-empty-cards.md) | P1 | contract | foldEvidenceMatrix 存在损坏空卡（emptyCards > 0）仍报 state: ok，QualityRadar 静默隐藏 | 排查中 |
-| [BUG-1099](BUG-1099-claims-verdicts-stale-r1-on-corrupt-r2.md) | P1 | contract | verdicts-r2.json 损坏/截断时 UI 仍显示 r1 绿灯 supported 标签与统计 | 排查中 |
-| [BUG-1100](BUG-1100-claims-verdicts-sparse-round-and-dup-id.md) | P1 | contract | readLatestVerdicts 无 list() 回退遇缺 r2 即 break 丢弃 r3，且同文件重复 claim_id 静默后值覆盖 | 排查中 |
-| [BUG-1101](BUG-1101-runs-catalog-path-only-and-invalid-receipt.md) | P1 | contract | scanRunsCatalog 对 path-only 已删终稿仍报 delivered，且将损坏 delivered.json 静默降级为 in_progress（BUG-1055 未闭环） | 排查中 |
-| [BUG-1102](BUG-1102-header-pill-stale-delivered-leak.md) | P1 | contract | ResearchHeaderPill 切换 bundle/损坏回执/删终稿后不清零 diskDelivered，持续亮绿「已交付」 | 排查中 |
-| [BUG-1103](BUG-1103-status-feed-dangling-root-final-and-gap-cards.md) | P1 | contract | useStatusFeed 对根 final.md 误报 danglingReceipt、将 gap 卡计作 empty，嵌入图忽略 finalMissing | 排查中 |
-| [BUG-1104](BUG-1104-graph-feed-cross-bundle-stale-plan-diff.md) | P1 | contract | useGraphFeed 切换同含 plan/v1.md 的 bundle 时残留旧 snapshotPlan，渲染跨 bundle 伪 planDiff | 排查中 |
-| [BUG-1105](BUG-1105-claims-audit-view-remount-clobbers-filter.md) | P1 | contract | ClaimsAuditView 侧栏重挂时重置 userOverrodeRef 并覆写父组件受控 claimsFilter | 排查中 |
-| [BUG-1106](BUG-1106-final-tab-html-blocked-and-cross-session-link.md) | P1 | contract | ResearchFinalTab 在 displayed 为空时阻断合法 HTML 视图，且放行跨会话 dsh-resource:// 证据链接 | 排查中 |
-| [BUG-1107](BUG-1107-citation-hover-async-retry-race.md) | P1 | contract | CitationHoverLayer 缺请求序列号，慢请求 #1 晚于重试 #2 返回时覆写最新预览 | 排查中 |
-| [BUG-1108](BUG-1108-mcp-cross-surface-projection-drift.md) | P1 | contract | MCP artifacts/service 与 domain 跨面分裂：summary 取陈旧稿、final symlink 遮蔽旧版、混拼活/持久化态、evidence symlink 报 ok | 排查中 |
+| [BUG-1097](BUG-1097-source-tier-breakdown-drops-unknown.md) | P1 | contract | sourceTierBreakdownOf 将 unknown 剔出分母，90% 未分级时虚报 100% 一手源 | 修复落地 |
+| [BUG-1098](BUG-1098-evidence-matrix-hides-empty-cards.md) | P1 | contract | foldEvidenceMatrix 存在损坏空卡（emptyCards > 0）仍报 state: ok，QualityRadar 静默隐藏 | 修复落地 |
+| [BUG-1099](BUG-1099-claims-verdicts-stale-r1-on-corrupt-r2.md) | P1 | contract | verdicts-r2.json 损坏/截断时 UI 仍显示 r1 绿灯 supported 标签与统计 | 修复落地 |
+| [BUG-1100](BUG-1100-claims-verdicts-sparse-round-and-dup-id.md) | P1 | contract | readLatestVerdicts 无 list() 回退遇缺 r2 即 break 丢弃 r3，且同文件重复 claim_id 静默后值覆盖 | 修复落地 |
+| [BUG-1101](BUG-1101-runs-catalog-path-only-and-invalid-receipt.md) | P1 | contract | scanRunsCatalog 对 path-only 已删终稿仍报 delivered，且将损坏 delivered.json 静默降级为 in_progress（BUG-1055 未闭环） | 修复落地 |
+| [BUG-1102](BUG-1102-header-pill-stale-delivered-leak.md) | P1 | contract | ResearchHeaderPill 切换 bundle/损坏回执/删终稿后不清零 diskDelivered，持续亮绿「已交付」 | 修复落地 |
+| [BUG-1103](BUG-1103-status-feed-dangling-root-final-and-gap-cards.md) | P1 | contract | useStatusFeed 对根 final.md 误报 danglingReceipt、将 gap 卡计作 empty，嵌入图忽略 finalMissing | 修复落地 |
+| [BUG-1104](BUG-1104-graph-feed-cross-bundle-stale-plan-diff.md) | P1 | contract | useGraphFeed 切换同含 plan/v1.md 的 bundle 时残留旧 snapshotPlan，渲染跨 bundle 伪 planDiff | 修复落地 |
+| [BUG-1105](BUG-1105-claims-audit-view-remount-clobbers-filter.md) | P1 | contract | ClaimsAuditView 侧栏重挂时重置 userOverrodeRef 并覆写父组件受控 claimsFilter | 修复落地 |
+| [BUG-1106](BUG-1106-final-tab-html-blocked-and-cross-session-link.md) | P1 | contract | ResearchFinalTab 在 displayed 为空时阻断合法 HTML 视图，且放行跨会话 dsh-resource:// 证据链接 | 修复落地 |
+| [BUG-1107](BUG-1107-citation-hover-async-retry-race.md) | P1 | contract | CitationHoverLayer 缺请求序列号，慢请求 #1 晚于重试 #2 返回时覆写最新预览 | 修复落地 |
+| [BUG-1108](BUG-1108-mcp-cross-surface-projection-drift.md) | P1 | contract | MCP artifacts/service 与 domain 跨面分裂：summary 取陈旧稿、final symlink 遮蔽旧版、混拼活/持久化态、evidence symlink 报 ok | 修复落地 |
 | [BUG-1109](BUG-1109-guards-post-execute-streak-restore-race.md) | P1 | contract | post-execute block 恢复 priorStreakOnSuccess 遇 guard/abort 仍清零、并发下双倍叠加，且漏检 str_replace_editor/multiedit（BUG-1009 未闭环） | 排查中 |
 | [BUG-1110](BUG-1110-guards-artifact-owner-misses-question-protocol.md) | P1 | contract | artifactOwnerRestriction 未锁定 question.md/protocol.json/delivered.json，worker 可篡改绕过 Critic 与 HITL2 门 | 排查中 |
 | [BUG-1111](BUG-1111-method-library-tool-skips-composed-preset.md) | P1 | contract | method-library-tool.requireAuthorizedSession 漏调 agentPresets.composedPreset(agent.ctx)，与守卫身份判定分裂 | 排查中 |

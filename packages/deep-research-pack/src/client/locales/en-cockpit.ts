@@ -42,6 +42,8 @@ export const enCockpit: Record<CockpitLocaleKey, string> = {
   statusRadarPublishersOne: '{count} domain',
   statusRadarPublishersOther: '{count} domains',
   statusRadarGap: 'Notice: {unreadable} unreadable card(s) and {invalid} invalid card(s) excluded from counts.',
+  statusRadarEmptyGap: 'Notice: {empty} empty evidence card(s) (0-byte or blank) detected — counts are incomplete.',
+  statusRadarUngradedRatio: 'Unclassified {pct}% ({count})',
   statusRadarUnreadable: 'Evidence directory or topics list could not be read — coverage radar unavailable.',
   defaultsUnknownKeysReceipt: 'Unknown fields ({detail}) block writes; fix or clear research-defaults.json.',
   statusPlanInvalid: 'The plan table is invalid — plan.md is present but its node table could not be parsed; the version face is unavailable.',

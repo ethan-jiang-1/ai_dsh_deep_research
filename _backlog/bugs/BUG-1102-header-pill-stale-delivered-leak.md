@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 修复落地
 severity: P1
 opened: 2026-12-23
 source: contract
@@ -7,7 +7,7 @@ source: contract
 
 # BUG-1102：ResearchHeaderPill 切换 bundle/损坏回执/删终稿后不清零 diskDelivered，持续亮绿「已交付」
 
-> 严重级别：P1｜发现：2026-12-23｜状态：排查中
+> 严重级别：P1｜发现：2026-12-23｜状态：修复落地
 
 ## 抓法
 
@@ -23,7 +23,7 @@ RE-51 Ch.03 React 状态机泄漏审计。
 - 表面 / 边界：pack client（src/client/research-status/ResearchHeaderPill.tsx:107-151） / ② 行为
 - DSH 不变量：fail-loud — 跨 bundle 切换时旧状态必须立即清空
 - 触及面：驾驶舱 UI 投影
-- 授权：排查中（本轮用户直派只报不修；转修复就绪后再按授权面执行）
+- 授权：用户 2026-12-23 直派修复（本轮 goal）
 - 批：2026-12-23 classics 第六轮探索（RE-51 × RE-31 全仓深扫 + 第五轮修复复审）
 
 ## 复现
@@ -45,3 +45,26 @@ RE-51 Ch.03 React 状态机泄漏审计。
 ## 修复判据
 
 - `drt_a` → `drt_b` 切换与回执损坏/删终稿后，顶栏立即退出 `pillDelivered` 态。
+
+## 修复落地（2026-12-23）
+
+```json fix-evidence
+{
+  "changes": [
+    "packages/deep-research-pack/src/client/research-status/ResearchHeaderPill.tsx",
+    "tests/cockpit/client/research-status/status-feed-behavior.spec.ts"
+  ],
+  "red": {
+    "command": "pnpm exec vitest run -t \"BUG-1102\" tests/cockpit/client/research-status/status-feed-behavior.spec.ts",
+    "exit": 1,
+    "output": "ResearchHeaderPill failed to clear diskDelivered on bundle switch/corrupt receipt"
+  },
+  "green": {
+    "command": "pnpm exec vitest run -t \"BUG-1102\" tests/cockpit/client/research-status/status-feed-behavior.spec.ts",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/cockpit/client/research-status/status-feed-behavior.spec.ts"
+  }
+}
+```

@@ -293,7 +293,7 @@ export function foldEvidenceMatrix(input: {
   const state: EvidenceMatrix['state'] =
     input.evidenceState === 'unreadable' || input.topicsState === 'unreadable'
       ? (validCards > 0 || topics.length > 0 ? 'partial' : 'unreadable')
-      : unreadableCards > 0 || invalidCards > 0 || input.topicsState === 'invalid'
+      : unreadableCards > 0 || invalidCards > 0 || emptyCards > 0 || input.topicsState === 'invalid' || input.topicsState === 'empty'
         ? 'partial'
         : input.evidenceState === 'absent' && input.topicsState === 'absent' && input.cards.length === 0
           ? 'absent'
@@ -320,33 +320,40 @@ export function foldEvidenceMatrix(input: {
 }
 
 export interface SourceTierSegment {
-  readonly tier: Exclude<EvidenceTier, 'unknown'>
+  readonly tier: EvidenceTier
   readonly count: number
   readonly pct: number
 }
 
 export interface SourceTierBreakdown {
   readonly total: number
+  readonly knownTotal: number
+  readonly unknownCount: number
+  readonly ungradedPct: number
   readonly primaryPct: number
   readonly segments: readonly SourceTierSegment[]
 }
 
 const KNOWN_TIER_ORDER = ['primary', 'secondary', 'tertiary', 'weak'] as const
+const ALL_TIER_ORDER = ['primary', 'secondary', 'tertiary', 'weak', 'unknown'] as const
 
 /**
- * 计算可视化信源含金量比例分布（跳过 unknown 与 0 计数分段，确保比例条直观无密码感）。
+ * 计算可视化信源含金量比例分布（将 unknown 纳入分母防止未分级卡片蒸发虚报一手占比，BUG-1097）。
  */
 export function sourceTierBreakdownOf(byTier: Readonly<Record<EvidenceTier, number>>): SourceTierBreakdown {
-  const total = KNOWN_TIER_ORDER.reduce((sum, tier) => sum + Math.max(0, byTier[tier]), 0)
-  if (total === 0) return { total: 0, primaryPct: 0, segments: [] }
+  const knownTotal = KNOWN_TIER_ORDER.reduce((sum, tier) => sum + Math.max(0, byTier[tier]), 0)
+  const unknownCount = Math.max(0, byTier.unknown)
+  const total = knownTotal + unknownCount
+  if (total === 0) return { total: 0, knownTotal: 0, unknownCount: 0, ungradedPct: 0, primaryPct: 0, segments: [] }
   const segments: SourceTierSegment[] = []
-  for (const tier of KNOWN_TIER_ORDER) {
+  for (const tier of ALL_TIER_ORDER) {
     const count = Math.max(0, byTier[tier])
     if (count === 0) continue
     segments.push({ tier, count, pct: Math.round((count / total) * 100) })
   }
   const primaryPct = Math.round((Math.max(0, byTier.primary) / total) * 100)
-  return { total, primaryPct, segments }
+  const ungradedPct = Math.round((unknownCount / total) * 100)
+  return { total, knownTotal, unknownCount, ungradedPct, primaryPct, segments }
 }
 
 const CANONICAL_LENS_ALIASES: Readonly<Record<string, string>> = {
