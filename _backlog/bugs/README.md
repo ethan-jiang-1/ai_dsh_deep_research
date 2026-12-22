@@ -26,7 +26,11 @@
 
 2026-12-21 第三轮 classics 探索批（BUG-910–BUG-944，35 张，建卡原貌）：contract 26 · audit 6 · toolchain 3 · runtime / e2e / gate 0。
 
+2026-12-22 第四轮 classics 探索批（BUG-945–BUG-995，51 张，建卡原貌）：contract 39 · audit 10 · toolchain 2 · runtime / e2e / gate 0。
+
 ## 活跃列表
+
+（2026-12-22 classics 第四轮探索：BUG-945–BUG-995 共 51 张〔P1×32 + P2×19〕；来源 contract 39 / audit 10 / toolchain 2；只报不修，用户 2026-12-22 直派。）
 
 （2026-12-20 第一轮 classics 探索批：BUG-856–BUG-888 共 33 张〔P0×11 + P1×22〕；来源 contract 19 / audit 9 / toolchain 5。已修入库 33 张：856–888；余 0 张活跃，用户 2026-12-20 直派全面修复。）
 
@@ -34,6 +38,57 @@
 
 | 编号 | 严重级 | 来源 | 标题 | 状态 |
 |---|---|---|---|---|
+| [BUG-945](BUG-945-dispose-waiters-not-woken.md) | P1 | contract | dispose() 不唤醒已挂起的 waitForStatusChange 等待者——长轮询一直挂到 waitSeconds 超时 | 排查中 |
+| [BUG-946](BUG-946-dispose-leaves-queued-zombies.md) | P1 | contract | dispose() 清空 queue 却把排队的 job 永久留在 queued——不再执行也无人能再推进 | 排查中 |
+| [BUG-947](BUG-947-answer-bypasses-queued-cap.md) | P1 | contract | answer() 恢复挂起 job 时绕过 maxQueuedJobs——排队等待队列可被推到任意长 | 排查中 |
+| [BUG-948](BUG-948-answer-validation-ignores-question-ids.md) | P1 | contract | answer(answers[]) 不校验子题 id / 覆盖率 / 选项合法性，prompt 却宣称「已按题号回答全部问题」 | 排查中 |
+| [BUG-949](BUG-949-report-nextaction-drops-section-evidenceid.md) | P1 | contract | 分页 nextAction 丢掉 section / evidenceId：按提示续读会读错段或直接 MISSING_EVIDENCE_ID | 排查中 |
+| [BUG-950](BUG-950-resume-stale-hitl2-pending-stage.md) | P1 | contract | answer() 恢复后 status=running，progress.stage 仍停在 hitl2_pending（直到下一次 onProgress） | 排查中 |
+| [BUG-951](BUG-951-idempotency-fingerprint-server-defaults.md) | P2 | audit | 幂等指纹绑定的是补完服务默认值后的请求：defaultHitlMode 改了，同一 payload 的 key 重试被判 IDEMPOTENCY_CONFLICT | 排查中 |
+| [BUG-952](BUG-952-verified-projection-disagreement.md) | P2 | contract | 同一个 delivered job：research_list 说 verified=true，research_status/research_report 说 false | 排查中 |
+| [BUG-953](BUG-953-abort-overwrites-delivered-terminal.md) | P1 | contract | 晚到 abort 覆盖已落盘的 delivered：waiter 先看到 delivered，最终 record 变 aborted（终态→终态） | 排查中 |
+| [BUG-954](BUG-954-wait-misses-disk-stage-transition.md) | P1 | contract | waitForStatusChange 只在持久化字段变化时醒；盘面推导的 stage 变了（review→reader_prep）但 waiter 仍被挂到超时 | 排查中 |
+| [BUG-955](BUG-955-hitl-log-delta-dropped-after-live-event.md) | P2 | audit | 只要 onHitlEvent 报过一次，outcome.hitlLogDelta 里剩下的条目就被整包丢弃 | 排查中 |
+| [BUG-956](BUG-956-empty-reader-shadows-audit-final.md) | P1 | contract | 0 字节的 final/readable-vN.md 会遮蔽有效的 final/vN.md——默认 report 读回 totalChars=0/content:'' | 排查中 |
+| [BUG-957](BUG-957-mcp-markdown-outline-section-fence-escape.md) | P1 | contract | mcp 的 outline/section 读者只用 ``` 手写开关，波浪线/四反引号/缩进/HTML 注释里的假标题会泄漏进大纲或章节 | 排查中 |
+| [BUG-958](BUG-958-pagination-splits-surrogate-pairs.md) | P2 | contract | paginateArtifactText 按 UTF-16 code unit 切片——一页以孤立高代理收尾，下一页以孤立低代理开头（UTF-8 化即 U+FFFD） | 排查中 |
+| [BUG-959](BUG-959-unreadable-verdict-round-falls-back-stale-root.md) | P1 | contract | 读不动的 review/verdicts-rN.json 被静默跳过并回退旧 verdicts.json——claimsSummary 报 stale supported，canonical 却是 unreadable | 排查中 |
+| [BUG-960](BUG-960-partial-unverified-banner-missing-resource-mirror.md) | P1 | contract | partial_unverified 的 UNVERIFIED 大横幅只在 tool 的 report/final 有——resources 的 findings/review 没有；tool 的同样 artifact 却有 | 排查中 |
+| [BUG-961](BUG-961-unicode-evidence-names-dropped.md) | P1 | contract | unicode 证据卡文件名被 ASCII evidenceId 正则过滤：canonical 认为是合法卡，MCP 的 evidenceCount/evidence_list 里整张消失且不可读 | 排查中 |
+| [BUG-962](BUG-962-hitl-fallback-first-wrong-option.md) | P1 | contract | fallbackToFirst 把语义题的「第一选项」当推荐：计划选了「修订计划」却记 auto_hitl1_plan_approved，FAIL 重研选了「定稿」却发补研 custom | 排查中 |
+| [BUG-963](BUG-963-hitl-text-anchor-classifier-auto-answers-clarification.md) | P1 | contract | classifyHitlCard 的文本锚点把普通澄清当 HITL1/HITL2：含 finalize/修订计划/研究类型 的澄清被自动答或 finalize_partial，永不 suspend | 排查中 |
+| [BUG-964](BUG-964-empty-recommendation-use-recommended-accepted.md) | P1 | contract | 无选项问题得到 selected:[] 的推荐；interactive_bridge 以 mustAskUser=false 挂起，use_recommended 照收并喂 Lead「(default)」 | 排查中 |
+| [BUG-965](BUG-965-recommended-matcher-matches-negated-option.md) | P1 | contract | 「推荐」正则还测 option.description：描述写「不推荐」的那个选项被当成推荐并自动选中 | 排查中 |
+| [BUG-966](BUG-966-duplicate-question-ids-bad-answer.md) | P2 | contract | 重复 question id 原样进入 auto answers → 同一 id 回两次 → SDK parseHostAnswer 以 BAD_ANSWER 拒绝（提问工具直接失败） | 排查中 |
+| [BUG-967](BUG-967-tracker-health-quadratic-refold.md) | P1 | contract | SdkResearchRunner 每个 health 事件都全量重折事件数组（tracker.health() = evaluateRunHealth(events)）→ O(n²)：8k 事件 7.8s 同步阻塞 | 排查中 |
+| [BUG-968](BUG-968-http-bearer-scheme-case-sensitive.md) | P1 | contract | Bearer 认证方案名大小写敏感：RFC 6750/7235 合法的 `bearer <token>` 也得 401 | 排查中 |
+| [BUG-969](BUG-969-host-userinfo-passes-validation-500.md) | P2 | contract | Host: evil.example@127.0.0.1 通过 validateHostHeader，随后 toWebRequest 抛错变 500（本该 403） | 排查中 |
+| [BUG-970](BUG-970-get-head-bypass-body-limit.md) | P1 | contract | GET/HEAD 走 nodeHandler 前不读 body 也不限长：chunked GET 983,040 字节从未 413（返回 405） | 排查中 |
+| [BUG-971](BUG-971-cors-preflight-rejects-allowlisted-origin.md) | P2 | contract | 配了 allowedOrigins 也不能被浏览器用：OPTIONS 预检 401、200 响应无 Access-Control-Allow-Origin | 排查中 |
+| [BUG-972](BUG-972-bracketed-ipv6-host-listen-enotfound.md) | P2 | contract | `--host [::1]` 被当成 loopback/宽容放行，但 server.listen 用带方括号的串 → ENOTFOUND [::1] | 排查中 |
+| [BUG-973](BUG-973-duplicate-host-header-accepted.md) | P2 | contract | 重复 Host 头（第一个合法、第二个 evil）被接受并返回 200——RFC 9110 要求 400 | 排查中 |
+| [BUG-974](BUG-974-bootstrap-stamp-ignores-content-files.md) | P1 | contract | bootstrap 内容戳只哈希 7 个探针文件 + preset/worker patch：改 lib/service.js、content/generic/*、locale 等不会被看见，ensureSdkProfile 早退保留 stale pack | 排查中 |
+| [BUG-975](BUG-975-bootstrap-swap-window-nonatomic.md) | P1 | contract | 「原子」目录切换其实是 rename(dest→backup) + rename(stage→dest) 两步：中间 destDir 不存在，并发 ensure 会 ENOENT / ENOTEMPTY | 排查中 |
+| [BUG-976](BUG-976-env-scrub-denylist-leaks-secrets.md) | P1 | contract | buildScrubbedChildEnv 是 denylist 而非声明的白名单：DATABASE_URL / SSH_AUTH_SOCK / GOOGLE_APPLICATION_CREDENTIALS / KUBECONFIG 全透传给 SDK worker 子进程 | 排查中 |
+| [BUG-977](BUG-977-close-timer-keeps-event-loop-alive.md) | P2 | contract | SdkJsonRpcClient.close() 的 graceMs setTimeout 从不 clear：close 返回后事件循环还被吊 3s（3s→共 6.2s 才 exit） | 排查中 |
+| [BUG-978](BUG-978-cli-boolean-equals-flags-ignored.md) | P1 | audit | `--http=true` / `--probe-mock=true` / `--fake-runner=true` 被静默忽略（parseArgs 存成字符串，代码用 === true） | 排查中 |
+| [BUG-979](BUG-979-doctor-node-version-gate-out-of-range.md) | P2 | audit | doctor 的 node-version 只看 major≥24：24.0.0 / 24.22.2 / 25.0.0 都 PASS，但 package engines 是 ^24.22.3 \|\| >=26.13.1 | 排查中 |
+| [BUG-980](BUG-980-doctor-existence-only-false-green.md) | P1 | audit | doctor 的 required 门只做 existsSync：文本文件当 pack-source、目录当 dsh-bin、目录名 .credentials.yaml 都 PASS/exit 0 | 排查中 |
+| [BUG-981](BUG-981-inquire-idempotent-hint-false.md) | P1 | contract | research_inquire 的 annotations.idempotentHint=true，但不带可选 idempotencyKey 时同参调用每次都开新 job | 排查中 |
+| [BUG-982](BUG-982-final-artifact-resourceuri-serves-readable.md) | P2 | contract | research_report(artifact='final') 的 resourceUri/resource_link 是 /report，但 /report 模板服务的是 readable——链接读到的不是刚返回的审计终稿 | 排查中 |
+| [BUG-983](BUG-983-maxchars-exceeded-by-truncation-note.md) | P2 | contract | schema 说 maxChars 是「单次返回字符上限」，实际 content 还在切片后追加 ~218 字的截断尾注：maxChars=256 → content 474 字 | 排查中 |
+| [BUG-984](BUG-984-abort-delivered-job-says-resumed.md) | P2 | contract | 对已 delivered 的 job 调 research_answer(action='abort')：返回 successful + nextAction「Answer accepted and job ... resumed」 | 排查中 |
+| [BUG-985](BUG-985-status-error-leaks-host-absolute-path.md) | P1 | contract | bootstrap 失败的 error.message 经 research_status 泄漏宿主绝对路径（README/AGENTS 却承诺默认隐藏本机路径） | 排查中 |
+| [BUG-986](BUG-986-deals-firewall-oracle-copy-diverges.md) | P1 | audit | T0 的 deals 写动词防火墙 oracle 是自抄的副本（漏 execute 与紧凑名/前缀规则）——research_execute 会通过 T0，却被真实下游防火墙拦 | 排查中 |
+| [BUG-987](BUG-987-mcp-contract-suite-dev-only-no-vendor-trigger.md) | P1 | audit | T1–T3 的 mcp-contract 套件是 dev-only 且 mcp.yml 的 paths 无 vendor/dsh——DSH 升 pin 不会触发唯一真消费者契约；docs/testing 也没点名它 | 排查中 |
+| [BUG-988](BUG-988-executive-summary-cjk-heading-regex.md) | P1 | contract | extractExecutiveSummary 的中文结论标题永不命中：SUMMARY_SECTION_RE 末尾的 \b 对 CJK 不成立 → 摘要取到正文前言 | 排查中 |
+| [BUG-989](BUG-989-summary-meta-line-cjk-boundary.md) | P1 | contract | 同款 CJK \b：extractExecutiveSummary 的「> 方法：…」中文元信息引用行永不跳过，摘要只剩元信息行 | 排查中 |
+| [BUG-990](BUG-990-domain-dts-assertion-conditional-vacuous.md) | P2 | audit | core-decoupling 对 ./domain 的 d.ts 闭包断言包在 if (existsSync) 里：lib 是 gitignored，没有 d.ts 时也照样去绿 | 排查中 |
+| [BUG-991](BUG-991-readiness-round-at-lax-validation.md) | P2 | contract | readiness.json 的 round / at 校验过松：round:1e100、2^53 被接受，at:'banana'/'2026-99-99' 被接受并进 MCP readinessDetails | 排查中 |
+| [BUG-992](BUG-992-select-preferred-final-diverges-canonical.md) | P2 | audit | selectPreferredFinalFiles 的 >= 规则与 canonical finalTargetOf 相反：有 v2 审计时读到孤儿 readable-v3 而不是拒绝/取 v2 | 排查中 |
+| [BUG-993](BUG-993-contributing-version-stale.md) | P2 | audit | 0.4.22 发布后 CONTRIBUTING.md 仍写 “not part of the 0.4.21 release” | 排查中 |
+| [BUG-994](BUG-994-n15-absent-readiness-negative-control-vacuous.md) | P1 | toolchain | N15「非 quick_factual 缺失/损坏 readiness 必须 fail-closed」的测试没有非 quick 的 absent 输入：放行所有 absent 后原 T0 24/24 仍绿 | 排查中 |
+| [BUG-995](BUG-995-n19-stage-wakeup-assertion-too-loose.md) | P2 | toolchain | N19 的「阶段跃迁即时唤醒」断言只是 dt<2000ms：删掉 liveStage 唤醒条件，原 24 个测试仍绿（任务 120ms 就结束） | 排查中 |
 
 （2026-12-21 classics 第二轮探索：BUG-889–BUG-909 共 21 张〔P1×21〕；来源 contract 15 / audit 3 / toolchain 3。已修入库 21 张：889–909（含 BUG-907 复核证伪——无产品代码变更，补反证守卫）；余 0 张活跃，用户 2026-12-21 直派全面修复。）
 
