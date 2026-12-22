@@ -95,6 +95,9 @@ export function decodeClaims(
     const id = strOrNull(rec.id)
     const text = strOrNull(rec.text)
     if (id === null || text === null) return { ok: false, detail: 'claim entry requires id and text' }
+    if ('critical' in rec && rec.critical !== undefined && typeof rec.critical !== 'boolean') {
+      return { ok: false, detail: 'claim entry critical must be a boolean' }
+    }
     claims.push({
       id,
       text,

@@ -157,3 +157,30 @@ test('BUG-865：submodule pin 取 --cached index，且 + / - / U 前缀一律视
   const cachedCalls = source.match(/\['submodule', 'status', '--cached', 'vendor\/dsh'\]/g) ?? []
   assert.equal(cachedCalls.length, 2, 'vendor-pin 与 pin-agreement 都必须走 --cached index gitlink')
 })
+
+// 负例留证 2026-12-22：BUG-1061 — write-boundary 拦截大小写变体、私钥 .env.example 后缀与直接 A 进 notes/archived/。
+test('BUG-1061 evaluateStagedWriteBoundary：拦截 claude.md、.ENVRC、prod.key.env.example 与无 oldPath 直接 A 进 notes/archived/', () => {
+  const res = evaluateStagedWriteBoundary({
+    stagedEntries: [
+      { status: 'A', path: 'claude.md' },
+      { status: 'A', path: '.ENVRC' },
+      { status: 'A', path: 'prod.key.env.example' },
+      { status: 'A', path: 'notes/archived/decisions/2026-12-22-fake.md' },
+    ],
+    vendorDirty: '',
+    allowVendorPinBump: false,
+  })
+  assert.equal(res.ok, false)
+  assert.equal(res.reasons.length, 4, `四条绕过必须全部拦截：${JSON.stringify(res.reasons)}`)
+
+  // 正控：.env.example 模板与合法 git mv 归档仍放行
+  const ok = evaluateStagedWriteBoundary({
+    stagedEntries: [
+      { status: 'A', path: '.env.example' },
+      { status: 'R', oldPath: 'notes/implemented/decisions/2026-12-22-real.md', path: 'notes/archived/decisions/2026-12-22-real.md' },
+    ],
+    vendorDirty: '',
+    allowVendorPinBump: false,
+  })
+  assert.equal(ok.ok, true, JSON.stringify(ok.reasons))
+})

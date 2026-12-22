@@ -130,3 +130,17 @@ test('V7 6 字段 method-draft：解析并合入 summary 与 whenToUse', () => {
   assert.equal(merged.meta.whenToUse, '2+ 供应商定价选型；跳过宏观战略')
   assert.equal(merged.activeField, 'summary')
 })
+
+// 负例留证 2026-12-22：BUG-1031 — parseMethodDraft 朴素围栏正则遇字段内 ```json 提前截断。
+test('BUG-1031 parseMethodDraft：字段内含行内 ```json 或波浪线围栏时完整保留四字段', () => {
+  const draft = '```method-draft\n## Test\n- 找来源: 解析 ```json 块\n- 怎么核实: 双源\n- 报告怎么写: 表格\n- 不承诺: 不预测\n```'
+  const parsed = parseMethodDraft(draft)
+  assert.ok(parsed !== null)
+  assert.equal(parsed.sections.source, '解析 ```json 块')
+  assert.equal(parsed.sections.verify, '双源')
+  assert.equal(parsed.sections.report, '表格')
+  assert.equal(parsed.sections.limit, '不预测')
+
+  const tilde = '~~~method-draft\n## Tilde\n- 找来源: s\n- 怎么核实: v\n- 报告怎么写: r\n- 不承诺: l\n~~~'
+  assert.equal(parseMethodDraft(tilde)?.name, 'Tilde')
+})

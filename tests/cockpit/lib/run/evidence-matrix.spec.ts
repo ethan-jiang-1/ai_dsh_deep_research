@@ -327,3 +327,45 @@ test('BUG-915 foldEvidenceMatrix：同一证据卡重复写 supports 不得重�
   assert.equal(both.cells.T1?.official, 1, '负控：distinct topic 各计 1')
   assert.equal(both.cells.T2?.official, 1)
 })
+
+// 负例留证 2026-12-22：BUG-1043 — 代码围栏内 # 缺口卡 不得误删合法证据卡；supports 支持零缩进 YAML 列表。
+test('BUG-1043 evidence-matrix：围栏内 # 缺口卡 不误判缺口卡，且支持零缩进 YAML supports 列表', () => {
+  const card = [
+    '---',
+    'source_url: https://example.org/doc',
+    'retrieved_at: 2026-12-22',
+    'quality: A',
+    'found_by: scout-1',
+    'supports:',
+    '- T1',
+    '- T2',
+    'lens: official',
+    'source_tier: primary',
+    'publisher: example.org',
+    '---',
+    '',
+    '## 原文摘录',
+    '```md',
+    '# 缺口卡',
+    '```',
+  ].join('\n')
+  const meta = parseEvidenceMeta('e1.md', card)
+  assert.deepEqual(meta?.supports, ['T1', 'T2'], '零缩进 YAML supports 列表须正常解析')
+  const matrix = foldEvidenceMatrix({
+    topicsState: 'ok',
+    topicsText: '## T1: One\n- lenses: [official]\n## T2: Two\n- lenses: [official]\n',
+    evidenceState: 'ok',
+    cards: [{ name: 'e1.md', state: 'ok', text: card }],
+  })
+  assert.equal(matrix.validCards, 1, '围栏内 # 缺口卡 不得把合法卡排除')
+  assert.equal(matrix.gapCards, 0)
+  // 正控：正文非围栏真实 # 缺口卡 仍被排除
+  const realGap = foldEvidenceMatrix({
+    topicsState: 'ok',
+    topicsText: '## T1: One\n- lenses: [official]\n',
+    evidenceState: 'ok',
+    cards: [{ name: 'gap.md', state: 'ok', text: '---\nsource_url: x\n---\n# 缺口卡\n' }],
+  })
+  assert.equal(realGap.gapCards, 1)
+  assert.equal(realGap.validCards, 0)
+})

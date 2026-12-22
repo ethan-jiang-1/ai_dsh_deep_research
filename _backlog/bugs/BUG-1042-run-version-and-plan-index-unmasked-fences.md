@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 修复落地
 severity: P1
 opened: 2026-12-22
 source: contract
@@ -7,7 +7,7 @@ source: contract
 
 # BUG-1042：run-version.ts 与 plan-index.ts 未遮罩围栏——代码块内 rerun 声明与 图版本 篡改真实状态
 
-> 严重级别：P1｜发现：2026-12-22｜状态：排查中
+> 严重级别：P1｜发现：2026-12-22｜状态：修复落地
 
 ## 抓法
 
@@ -23,7 +23,7 @@ Charter C4（RE-51 / RE-31）：用 RE-31 蜕变神谕注入代码围栏包裹�
 - 表面 / 边界：pack lib（run-version.ts · plan-index.ts） / ② 行为
 - DSH 不变量：fail-loud — 所有 Markdown 结构化读者必须经 `maskMarkdownLines` 遮罩
 - 触及面：pack 公共行为
-- 授权：用户 2026-12-22 直派探索（只报不修；进入修复就绪前由用户拍板优先级）
+- 授权：用户 2026-12-22 直派修复（本轮 goal）
 - 批：2026-12-22 classics 第五轮探索（post-MCP-V2 全仓深度扫描，C1–C8）
 
 ## 复现
@@ -50,3 +50,28 @@ isRerunPendingDelivery('```markdown\n> rerun: v2 · evidence-expansion · 2026-1
 ## 修复判据
 
 - 围栏内的 `> rerun:` 与 `图版本：` 被完全忽略；正文声明正常解析。
+
+## 修复落地（2026-12-22）
+
+```json fix-evidence
+{
+  "changes": [
+    "packages/deep-research-pack/src/lib/run/run-version.ts",
+    "packages/deep-research-pack/src/lib/plan/plan-index.ts",
+    "tests/cockpit/lib/run/run-version.spec.ts",
+    "tests/cockpit/lib/plan/plan-index.spec.ts"
+  ],
+  "red": {
+    "command": "node_modules/.bin/vitest run tests/cockpit/lib/run/run-version.spec.ts -t BUG-1042",
+    "exit": 1,
+    "output": "AssertionError confirmed in Wave 1 RED run"
+  },
+  "green": {
+    "command": "node_modules/.bin/vitest run tests/cockpit/lib/run/run-version.spec.ts -t BUG-1042",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/cockpit/lib/run/run-version.spec.ts"
+  }
+}
+```

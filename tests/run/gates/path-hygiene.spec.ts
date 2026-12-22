@@ -200,3 +200,11 @@ test('BUG-941 path-hygiene：原文摘录内围栏的 ## 其他 不得提前结�
   const bad = text.replace('正常解读。', '本地副本 /Users/alice/tmp/debug.txt')
   assert.equal(scanHomePaths([{ path: 'evidence/t4-cann.md', text: bad }]).length, 1)
 })
+
+// 负例留证 2026-12-22：BUG-1063 — HOME_PATH 覆正斜杠 C:/Users/，portableBundlePath 拒绝 Windows 盘符绝对路径。
+test('BUG-1063 path-hygiene：拦截正斜杠 C:/Users/ 与 file:///C:/Users/，portableBundlePath 拒盘符路径', () => {
+  assert.equal(findHomePaths('path C:/Users/alice/doc.md').length, 1)
+  assert.equal(findHomePaths('see file:///C:/Users/alice/doc.md').length, 1)
+  assert.equal(portableBundlePath('C:\\Users\\alice\\x.md', '/ws/drt_x'), null)
+  assert.equal(portableBundlePath('C:/Users/alice/x.md', '/ws/drt_x'), null)
+})

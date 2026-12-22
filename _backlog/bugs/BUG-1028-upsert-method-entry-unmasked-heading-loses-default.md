@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 修复落地
 severity: P1
 opened: 2026-12-22
 source: contract
@@ -7,7 +7,7 @@ source: contract
 
 # BUG-1028：upsertMethodEntry 用未遮罩标题重算 isDefault——含 HTML 注释的默认条目更新后静默丢默认/锁死
 
-> 严重级别：P1｜发现：2026-12-22｜状态：排查中
+> 严重级别：P1｜发现：2026-12-22｜状态：修复落地
 
 ## 抓法
 
@@ -23,7 +23,7 @@ Charter C3（RE-51 / RE-31）：按 RE-31 PBT 往返思路注入行内 HTML 注�
 - 表面 / 边界：pack lib（src/lib/method-library/method-library-write.ts） / ② 行为
 - DSH 不变量：fail-loud — 写库与折库必须共用同一遮罩视图
 - 触及面：pack 公共行为
-- 授权：用户 2026-12-22 直派探索（只报不修；进入修复就绪前由用户拍板优先级）
+- 授权：用户 2026-12-22 直派修复（本轮 goal）
 - 批：2026-12-22 classics 第五轮探索（post-MCP-V2 全仓深度扫描，C1–C8）
 
 ## 复现
@@ -51,3 +51,26 @@ const lib = '## Alpha（2026-12-22）<!-- note -->〔默认偏好〕\n- 找来�
 ## 修复判据
 
 - 含 `<!-- note -->` 的默认条目经 `upsertMethodEntry(preserve)` 后 `isDefault` 保持 `true`，经 `executeUpsertEntry` 不再触发回读失败。
+
+## 修复落地（2026-12-22）
+
+```json fix-evidence
+{
+  "changes": [
+    "packages/deep-research-pack/src/lib/method-library/method-library-write.ts",
+    "tests/cockpit/lib/method-library/method-library-write.spec.ts"
+  ],
+  "red": {
+    "command": "node_modules/.bin/vitest run tests/cockpit/lib/method-library/method-library-write.spec.ts -t BUG-1028",
+    "exit": 1,
+    "output": "AssertionError confirmed in Wave 1 RED run"
+  },
+  "green": {
+    "command": "node_modules/.bin/vitest run tests/cockpit/lib/method-library/method-library-write.spec.ts -t BUG-1028",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/cockpit/lib/method-library/method-library-write.spec.ts"
+  }
+}
+```

@@ -22,6 +22,7 @@ import { fileURLToPath } from 'node:url'
 import { finalVersionsIn } from '../lib/shared/final-version.ts'
 import { isEvidenceCardName } from '../../packages/deep-research-pack/src/lib/run/artifact-content.ts'
 import { epochDateOf, runSchemaOf, runType } from '../lib/gates/schema-scan-core.ts'
+import { bundleBasenameOf } from '../lib/gates/bundle-path.ts'
 import { findSessionDir, resolveSessionLog } from '../lib/shared/session-log.ts'
 import { auditClaimVerdicts, CLAIMS_CONTRACT_DATE, parseClaims, parseSessionFacts, parseVerdicts, requiresClaimCoverage } from '../lib/gates/verdict-audit-core.ts'
 import type { AuditProblem, ClaimVerdictStats, SessionFacts } from '../lib/gates/verdict-audit-core.ts'
@@ -88,7 +89,7 @@ interface RenderReportInput {
 /** 报告渲染（--write 时落 review/verdict-audit-r<N>.md）。 */
 function renderReport({ bundle, rounds, required, epoch, type, stats, problems, warnings }: RenderReportInput): string {
   const lines: string[] = []
-  lines.push(`# Verdict Audit — ${bundle.split('/').at(-1)}`)
+  lines.push(`# Verdict Audit — ${bundleBasenameOf(bundle)}`)
   lines.push('')
   lines.push('> 由 checks/run-gates/verdict-audit.ts 生成（claim 级裁决审计；不是研究内容）。')
   lines.push(`> 契约日 ${CLAIMS_CONTRACT_DATE}；bundle epoch = ${String(epoch)}；研究类型 = ${String(type)}；覆盖强制 = ${required ? '是' : '否（豁免）'}。`)

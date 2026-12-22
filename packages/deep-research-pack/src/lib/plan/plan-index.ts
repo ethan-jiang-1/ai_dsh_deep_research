@@ -250,7 +250,7 @@ export function extractPlanHeaderBlock(text: string): {
   readonly headerBlock: string
   readonly withoutComments: string
 } {
-  const withoutComments = text.replace(/<!--[\s\S]*?-->/g, '')
+  const withoutComments = maskMarkdownLines(text).join('\n')
   const hasHeading = /^##\s/m.test(withoutComments)
   const headerBlock = hasHeading
     ? (withoutComments.split(/^##\s/m)[0] ?? '')

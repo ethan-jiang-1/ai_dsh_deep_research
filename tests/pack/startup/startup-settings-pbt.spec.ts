@@ -5,7 +5,7 @@
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import fc from 'fast-check'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
@@ -65,8 +65,9 @@ test('坏设置文件：只读不写副作用；quarantineCorrupt 先留 .corrup
     writeFileSync(path, '{not-json')
     assert.equal(readSettings(env).ok, false)
     assert.equal(readSettings(env, { quarantineCorrupt: true }).ok, false)
-    assert.equal(existsSync(`${path}.corrupt`), true)
-    assert.equal(readFileSync(`${path}.corrupt`, 'utf8'), '{not-json')
+    const backups = readdirSync(join(home, 'deep-research')).filter(f => f.startsWith('settings.json.corrupt.'))
+    assert.equal(backups.length, 1)
+    assert.equal(readFileSync(join(home, 'deep-research', backups[0]!), 'utf8'), '{not-json')
     writeSettings({ workspace: '/tmp/settings-workspace' }, env)
     const read = readSettings(env)
     assert.equal(read.ok, true)

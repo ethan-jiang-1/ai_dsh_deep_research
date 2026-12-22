@@ -11,7 +11,7 @@
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { runVersionFaceOf } from '../../../../packages/deep-research-pack/src/lib/run/run-version.ts'
+import { isRerunPendingDelivery, runVersionFaceOf } from '../../../../packages/deep-research-pack/src/lib/run/run-version.ts'
 
 const fixture = (name: string): string => readFileSync(new URL(`../../../fixtures/run-rerun/${name}`, import.meta.url), 'utf8')
 
@@ -283,4 +283,24 @@ test('BUG-927 runVersionFaceOf：rerun kind 大小写归一为小写枚举，标
   const unknown = runVersionFaceOf({ planText: '', finalFileNames: [], questionText: q('polish-extra') })
   assert.equal(unknown.rerun, null, '未知 kind 不构成声明')
   assert.equal(unknown.label.includes('undefined'), false)
+})
+
+// 负例留证 2026-12-22：BUG-1042 — run-version.ts 须遮罩代码围栏，围栏内 > rerun: 与 图版本：不得篡改真实状态。
+test('BUG-1042 run-version：围栏内的 rerun 声明与图版本引用不得生效', () => {
+  assert.equal(
+    isRerunPendingDelivery('```markdown\n> rerun: v2 · evidence-expansion · 2026-10-01\n```\n', 1),
+    false,
+    '围栏内 > rerun: 不得判 pending',
+  )
+  const face = runVersionFaceOf({
+    delivered: false,
+    finalFileNames: [],
+    planText: '# Plan\n\n图版本：v2\n\n```markdown\n图版本：v9\n```\n',
+  })
+  assert.equal(face.currentPlanVersion, 2, '围栏内 图版本：v9 不得覆盖正文 v2')
+  // 正控：正文真实 rerun 仍有效
+  assert.equal(
+    isRerunPendingDelivery('> rerun: v2 · evidence-expansion · 2026-10-01\n', 1),
+    true,
+  )
 })

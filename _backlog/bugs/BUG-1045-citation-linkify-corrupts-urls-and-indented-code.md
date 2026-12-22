@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 修复落地
 severity: P1
 opened: 2026-12-22
 source: contract
@@ -7,7 +7,7 @@ source: contract
 
 # BUG-1045：citation-linkify 改写链接 URL 目的地与缩进代码块，拒 foo..bar.md 且呈 O(N²)
 
-> 严重级别：P1｜发现：2026-12-22｜状态：排查中
+> 严重级别：P1｜发现：2026-12-22｜状态：修复落地
 
 ## 抓法
 
@@ -23,7 +23,7 @@ Charter C4（RE-51 / RE-31）：走读 `citation-linkify.ts:36-50,106` 并构造
 - 表面 / 边界：pack lib（src/lib/run/citation-linkify.ts） / ② 行为
 - DSH 不变量：fail-loud — 渲染层不得损坏既有 Markdown 链接或代码块
 - 触及面：pack 公共行为
-- 授权：用户 2026-12-22 直派探索（只报不修；进入修复就绪前由用户拍板优先级）
+- 授权：用户 2026-12-22 直派修复（本轮 goal）
 - 批：2026-12-22 classics 第五轮探索（post-MCP-V2 全仓深度扫描，C1–C8）
 
 ## 复现
@@ -50,3 +50,26 @@ Charter C4（RE-51 / RE-31）：走读 `citation-linkify.ts:36-50,106` 并构造
 ## 修复判据
 
 - URL 内与缩进代码块内的 `[evidence/e1.md]` 保持原样；合法 `evidence/foo..bar.md` 可正常链接化；真实 `../` 仍被拒。
+
+## 修复落地（2026-12-22）
+
+```json fix-evidence
+{
+  "changes": [
+    "packages/deep-research-pack/src/lib/run/citation-linkify.ts",
+    "tests/cockpit/lib/run/citation-linkify.spec.ts"
+  ],
+  "red": {
+    "command": "node_modules/.bin/vitest run tests/cockpit/lib/run/citation-linkify.spec.ts -t BUG-1045",
+    "exit": 1,
+    "output": "AssertionError confirmed in Wave 1 RED run"
+  },
+  "green": {
+    "command": "node_modules/.bin/vitest run tests/cockpit/lib/run/citation-linkify.spec.ts -t BUG-1045",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/cockpit/lib/run/citation-linkify.spec.ts"
+  }
+}
+```

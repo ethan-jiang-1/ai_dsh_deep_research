@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 修复落地
 severity: P1
 opened: 2026-12-22
 source: contract
@@ -7,7 +7,7 @@ source: contract
 
 # BUG-1020：settings.ts writeRestrictedFile 缺 O_NOFOLLOW、quarantineCorrupt 存在 TOCTOU 删新配置、writeSettings 无锁
 
-> 严重级别：P1｜发现：2026-12-22｜状态：排查中
+> 严重级别：P1｜发现：2026-12-22｜状态：修复落地
 
 ## 抓法
 
@@ -23,7 +23,7 @@ Charter C2（RE-51 / RE-31）：走读 `settings.ts:18-27,108-115,141-158` 并�
 - 表面 / 边界：startup（src/startup/settings.ts） / ② 行为
 - DSH 不变量：fail-loud — 状态文件读写必须抗 symlink 覆写与并发丢失更新
 - 触及面：startup / 状态持久化
-- 授权：用户 2026-12-22 直派探索（只报不修；进入修复就绪前由用户拍板优先级）
+- 授权：用户 2026-12-22 直派修复（本轮 goal）
 - 批：2026-12-22 classics 第五轮探索（post-MCP-V2 全仓深度扫描，C1–C8）
 
 ## 复现
@@ -53,3 +53,26 @@ temp 改用 `wx` 0600 并 `try/catch` 清理 temp；quarantine 改用唯一时�
 ## 修复判据
 
 - `.corrupt` 为 symlink 时目标文件未被改动与 `chmod`；并发 `writeSettings` 不丢字段；写入异常不留 `.tmp`。
+
+## 修复落地（2026-12-22）
+
+```json fix-evidence
+{
+  "changes": [
+    "packages/deep-research-pack/src/startup/settings.ts",
+    "tests/pack/startup/startup.spec.ts"
+  ],
+  "red": {
+    "command": "node_modules/.bin/vitest run tests/pack/startup/startup.spec.ts -t BUG-1020",
+    "exit": 1,
+    "output": "AssertionError confirmed in Wave 1 RED run"
+  },
+  "green": {
+    "command": "node_modules/.bin/vitest run tests/pack/startup/startup.spec.ts -t BUG-1020",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/pack/startup/startup.spec.ts"
+  }
+}
+```

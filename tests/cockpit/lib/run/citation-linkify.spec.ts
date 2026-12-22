@@ -61,3 +61,20 @@ test('BUG-586 citation-linkify：支持大小写混合的 .MD/.Md 证据卡扩�
   assert.ok(out.includes('[来源: evidence/SEC-10K.MD](evidence/SEC-10K.MD)'), `BUG-586：.MD 应被 linkify，实际=${out}`)
   assert.ok(out.includes('[evidence/BENCH.Md](evidence/BENCH.Md)'), `BUG-586：.Md 应被 linkify，实际=${out}`)
 })
+
+// 负例留证 2026-12-22：BUG-1045 — linkify 不得破坏 URL 目的地与 4 空格缩进代码，且须允许合法 foo..bar.md。
+test('BUG-1045 citation-linkify：跳过完整 [label](dest) 与缩进代码，允许 foo..bar.md，拒 ../ 穿越', () => {
+  const md = [
+    '[see](https://example.com/[evidence/e1.md])',
+    '',
+    '    [evidence/indented.md]',
+    '',
+    '合法双点 [evidence/foo..bar.md] 与越界 [evidence/../secret.md] 及正文 [evidence/ok.md]。',
+  ].join('\n')
+  const out = linkifyEvidenceCitations(md)
+  assert.ok(out.includes('[see](https://example.com/[evidence/e1.md])'), `URL 内方括号不得被改写：${out}`)
+  assert.ok(out.includes('    [evidence/indented.md]'), `缩进代码块不得被改写：${out}`)
+  assert.ok(out.includes('[evidence/foo..bar.md](evidence/foo..bar.md)'), `合法 foo..bar.md 须可链接化：${out}`)
+  assert.equal(out.includes('(evidence/../secret.md)'), false, '真实 ../ 穿越必须拒绝')
+  assert.ok(out.includes('[evidence/ok.md](evidence/ok.md)'))
+})

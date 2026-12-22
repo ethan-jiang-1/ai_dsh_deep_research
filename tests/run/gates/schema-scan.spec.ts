@@ -707,3 +707,16 @@ test('BUG-896 hygieneOf：Windows 正斜杠绝对路径 C:/Users/… 也判核�
     assert.ok(core.some(c => c.includes('question.md') && c.includes('绝对路径')), core.join(' | '))
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
+
+// 负例留证 2026-12-22：BUG-1060 — hygieneOf 传尾斜杠 drt_foo/ 时不得截歪相对路径。
+test('BUG-1060 hygieneOf：有无尾斜杠输出逐项完全一致', () => {
+  const dir = mkdtempSync(join(realpathSync(tmpdir()), 'schema-1060-'))
+  try {
+    mkdirSync(join(dir, 'evidence'), { recursive: true })
+    writeFileSync(join(dir, 'run.md'), '# Run\n- schema: 2\n- created: 2026-12-22\n- phase: research\n- next: W1\n')
+    writeFileSync(join(dir, 'evidence', 'e1.md'), '## 原文摘录\n> /Users/alice/x\n')
+    writeFileSync(join(dir, 'evidence', 'extra.json'), '{"p":"/Users/alice/y"}\n')
+    writeFileSync(join(dir, 'audit.md'), '# Audit\n/Users/alice/sessions\n')
+    assert.deepEqual(hygieneOf(`${dir}/`), hygieneOf(dir))
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})

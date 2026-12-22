@@ -134,3 +134,28 @@ test('BUG-917 parseBriefDocument：非法枚举/类型显式报错，缺席可�
   assert.equal(absentStatus.ok, true)
   if (absentStatus.ok) assert.equal(absentStatus.value.boundaries.blindspots[0]?.status, 'unavailable')
 })
+
+// 负例留证 2026-12-22：BUG-1044 — brief-schema 对错型/越界/小数/非字符串 cells 静默强转并造成错列。
+test('BUG-1044 parseBriefDocument：拒绝非数组 tensions、越界 barPct、非字符串 cells、负数 verifiedCount 与小数 reviewRounds', () => {
+  const base = {
+    schemaVersion: 1,
+    title: 'T',
+    thesis: { headline: 'H', verdict: 'V' },
+    kpis: [],
+    comparisons: [{ title: 't', columns: ['A', 'B', 'C'], rows: [{ name: 'r', barPct: 50, cells: ['x', 'y', 'z'] }] }],
+    boundaries: { verifiedCount: 1, reviewRounds: 2 },
+  }
+  assert.equal(parseBriefDocument(JSON.stringify(base)).ok, true, '合法基线通过')
+  const cases: readonly [string, unknown][] = [
+    ['tensions', { ...base, tensions: 'NOT_AN_ARRAY' }],
+    ['barPct>100', { ...base, comparisons: [{ title: 't', columns: ['A'], rows: [{ name: 'r', barPct: 999 }] }] }],
+    ['barPct<0', { ...base, comparisons: [{ title: 't', columns: ['A'], rows: [{ name: 'r', barPct: -1 }] }] }],
+    ['cells non-string', { ...base, comparisons: [{ title: 't', columns: ['A', 'B', 'C'], rows: [{ name: 'r', cells: ['x', 42, 'z'] }] }] }],
+    ['columns non-string', { ...base, comparisons: [{ title: 't', columns: ['A', 9], rows: [{ name: 'r' }] }] }],
+    ['verifiedCount<0', { ...base, boundaries: { verifiedCount: -5 } }],
+    ['reviewRounds decimal', { ...base, boundaries: { reviewRounds: 2.9 } }],
+  ]
+  for (const [label, payload] of cases) {
+    assert.equal(parseBriefDocument(JSON.stringify(payload)).ok, false, `${label} 必须 ok:false`)
+  }
+})

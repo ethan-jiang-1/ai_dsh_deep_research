@@ -15,7 +15,7 @@ import { stripBom } from '../../../packages/deep-research-pack/src/lib/shared/te
 import { maskMarkdownLines } from '../../../packages/deep-research-pack/src/lib/shared/markdown-mask.ts'
 import { isEvidenceCardName } from '../../../packages/deep-research-pack/src/lib/run/artifact-content.ts'
 import { provenanceOf, sha256OfFile } from './provenance.ts'
-import { resolveContainedPath } from './bundle-path.ts'
+import { bundleBasenameOf, resolveContainedPath } from './bundle-path.ts'
 import { lensScanOf } from './protocol-core.ts'
 import { parseTopicsReport } from './findings-core.ts'
 
@@ -619,7 +619,7 @@ export function auditBundle(
   const critical = findings.filter(f => f.level === 'CRITICAL')
   const major = findings.filter(f => f.level === 'MAJOR')
   const info = findings.filter(f => f.level === 'INFO')
-  const report = `# Evidence Audit — ${bundleDir.split('/').pop()}（${new Date().toISOString()}）
+  const report = `# Evidence Audit — ${bundleBasenameOf(bundleDir)}（${new Date().toISOString()}）
 
 > 由 checks/run-gates/evidence-audit.ts 生成（keyless 机械对账；正本判据 = 研究手册 §证据文件契约）。
 > 会话语料：${corpus.sessionFiles} 个日志文件（**语料窗**：提及本 run slug 的 ${corpus.windowFiles} 个在窗内${corpus.windowSkipped > 0 ? `、${corpus.windowSkipped} 个窗外不计入对账` : ''}——跨 run URL 不得作证）、${corpus.retrievalEvents} 个 **取回事件**（web_fetch/web_search 的调用与结果 + MCP 工具结果；${corpus.webUrls.size} 个 URL；已剔除 agent 自撰文本——否则摘录审计自证）。

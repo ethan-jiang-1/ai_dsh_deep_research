@@ -19,7 +19,7 @@
 // （模型时间感不可信——2026-09-29 实测 7 本 journal 含幻觉未来日期，最远超今 3 周）。
 // keyless 纯 fs；dates 可注入（tests/ 层覆盖——夹具 mtime 随检出时间漂，不可作断代依据）。
 import { readdirSync, readFileSync, existsSync, statSync } from 'node:fs'
-import { basename, join } from 'node:path'
+import { basename, join, relative } from 'node:path'
 import { hasFinalVersion } from '../shared/final-version.ts'
 import { localDateStr } from '../shared/local-date.ts'
 import { stripEvidenceVerbatimQuotes } from '../shared/path-hygiene.ts'
@@ -198,7 +198,7 @@ export function hygieneOf(bundleDir: string): string[] {
     for (const ent of readdirSync(dir, { withFileTypes: true })) {
       if (ent.name === '.git' || ent.name === 'node_modules') continue
       const p = join(dir, ent.name)
-      const rel = p.slice(bundleDir.length + 1)
+      const rel = relative(bundleDir, p).replaceAll('\\', '/')
       if (ent.isSymbolicLink()) { core.push(`${rel} 是 symlink（D28 新 run 禁：bundle 是可搬运数据）`); continue }
       if (ent.isDirectory()) { walk(p); continue }
       if (INSTRUCTION_FILES.has(ent.name)) { core.push(`${rel} 是指令文件（D28 新 run 禁：数据区不开第二指令通道）`); continue }

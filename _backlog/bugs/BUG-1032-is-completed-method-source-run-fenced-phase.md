@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 修复落地
 severity: P1
 opened: 2026-12-22
 source: contract
@@ -7,7 +7,7 @@ source: contract
 
 # BUG-1032：isCompletedMethodSourceRun 未遮罩围栏——代码块内 phase: accepted 冒充已验收 run（BUG-932 同类漏网）
 
-> 严重级别：P1｜发现：2026-12-22｜状态：排查中
+> 严重级别：P1｜发现：2026-12-22｜状态：修复落地
 
 ## 抓法
 
@@ -23,7 +23,7 @@ Charter C3（RE-51 / RE-31）：按 BUG-932 邻近变体扫描 `lib/method-libra
 - 表面 / 边界：pack lib（src/lib/method-library/method-library-source.ts） / ② 行为
 - DSH 不变量：fail-loud — 结构化状态字段只认正文，不认代码围栏示例
 - 触及面：pack 公共行为
-- 授权：用户 2026-12-22 直派探索（只报不修；进入修复就绪前由用户拍板优先级）
+- 授权：用户 2026-12-22 直派修复（本轮 goal）
 - 批：2026-12-22 classics 第五轮探索（post-MCP-V2 全仓深度扫描，C1–C8）
 
 ## 复现
@@ -54,3 +54,26 @@ isCompletedMethodSourceRun({
 ## 修复判据
 
 - 代码围栏内的 `phase: accepted` 返回 `false`；真实正文行的 `- phase: accepted` 仍返回 `true`。
+
+## 修复落地（2026-12-22）
+
+```json fix-evidence
+{
+  "changes": [
+    "packages/deep-research-pack/src/lib/method-library/method-library-source.ts",
+    "tests/cockpit/lib/method-library/method-library-read.spec.ts"
+  ],
+  "red": {
+    "command": "node_modules/.bin/vitest run tests/cockpit/lib/method-library/method-library-read.spec.ts -t BUG-1032",
+    "exit": 1,
+    "output": "AssertionError confirmed in Wave 1 RED run"
+  },
+  "green": {
+    "command": "node_modules/.bin/vitest run tests/cockpit/lib/method-library/method-library-read.spec.ts -t BUG-1032",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/cockpit/lib/method-library/method-library-read.spec.ts"
+  }
+}
+```

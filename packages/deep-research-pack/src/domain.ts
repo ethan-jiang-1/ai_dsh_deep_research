@@ -530,10 +530,9 @@ export function decodeClaimsAndVerdicts(input: {
       latestText = rawText
       for (const item of decoded.value.verdicts) merged.set(item.claimId, item)
     }
-    const mergedValue = merged.size > 0 || badState === null
-      ? { version: latestVersion, round: latestRound, verdicts: [...merged.values()] }
-      : null
-    verdictsArt = { state: badState ?? 'ok', text: latestText, value: mergedValue }
+    verdictsArt = badState !== null
+      ? { state: badState, text: latestText, value: null }
+      : { state: 'ok', text: latestText, value: { version: latestVersion, round: latestRound, verdicts: [...merged.values()] } }
   }
 
   const joined = joinClaimsVerdictsInternal(claimsArt, verdictsArt)

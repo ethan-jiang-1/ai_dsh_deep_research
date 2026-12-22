@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 修复落地
 severity: P1
 opened: 2026-12-22
 source: contract
@@ -7,7 +7,7 @@ source: contract
 
 # BUG-1029：clearDefaultMethodEntry 对注释内 〔默认偏好〕 永久死锁且误删 provenance 括号内标记
 
-> 严重级别：P1｜发现：2026-12-22｜状态：排查中
+> 严重级别：P1｜发现：2026-12-22｜状态：修复落地
 
 ## 抓法
 
@@ -23,7 +23,7 @@ Charter C3（RE-51 / RE-31）：构造 `〔默认<!-- -->偏好〕` 与含 `〔�
 - 表面 / 边界：pack lib（src/lib/method-library/method-library-write.ts） / ② 行为
 - DSH 不变量：fail-loud — 清除默认只得移除顶层默认标记，不得死锁或篡改 provenance
 - 触及面：pack 公共行为
-- 授权：用户 2026-12-22 直派探索（只报不修；进入修复就绪前由用户拍板优先级）
+- 授权：用户 2026-12-22 直派修复（本轮 goal）
 - 批：2026-12-22 classics 第五轮探索（post-MCP-V2 全仓深度扫描，C1–C8）
 
 ## 复现
@@ -50,3 +50,26 @@ clearDefaultMethodEntry('## Alpha（2026-12-22）〔默认<!-- -->偏好〕〔�
 ## 修复判据
 
 - `〔默认<!-- -->偏好〕` 可被干净清除且不再抛错；provenance 括号内的 `〔默认偏好〕` 原样保留。
+
+## 修复落地（2026-12-22）
+
+```json fix-evidence
+{
+  "changes": [
+    "packages/deep-research-pack/src/lib/method-library/method-library-write.ts",
+    "tests/cockpit/lib/method-library/method-library-write.spec.ts"
+  ],
+  "red": {
+    "command": "node_modules/.bin/vitest run tests/cockpit/lib/method-library/method-library-write.spec.ts -t BUG-1029",
+    "exit": 1,
+    "output": "AssertionError confirmed in Wave 1 RED run"
+  },
+  "green": {
+    "command": "node_modules/.bin/vitest run tests/cockpit/lib/method-library/method-library-write.spec.ts -t BUG-1029",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/cockpit/lib/method-library/method-library-write.spec.ts"
+  }
+}
+```

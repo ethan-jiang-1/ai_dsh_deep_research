@@ -17,7 +17,7 @@ import { readFileSync } from 'node:fs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 import { readinessOfBundle } from '../../../checks/lib/shared/node-gate-contracts.ts'
-import { decisionsLines, parseReadinessDeclaration, readinessOfSources, runTypeFromQuestionText } from '../../../packages/deep-research-pack/src/lib/review/review-readiness.ts'
+import { decisionsLines, parseReadinessDeclaration, readinessOfSources, runTypeFromQuestionText, verdictAnalysisOf } from '../../../packages/deep-research-pack/src/lib/review/review-readiness.ts'
 import { deliveryGate } from '../../../checks/lib/gates/node-gate-delivery-gate.ts'
 import { withCompleteBundle } from './node-gate-helpers.ts'
 
@@ -295,4 +295,31 @@ test('BUG-996 maskMarkdownLines：前导 UTF-8 BOM 不得穿透围栏/注释/标
     hasReviewDir: false,
   })
   assert.equal(realFail.pass, false)
+})
+
+// 负例留证 2026-12-22：BUG-1037 — counts 放行非安全整数、ROUND_HEADING 空模板误判 PASS、Research Type 标题缺 /i。
+test('BUG-1037 review-readiness：counts 须为安全整数、ROUND_HEADING 空模板不得判 PASS、Research Type 大小写无关', () => {
+  const base = {
+    version: 2,
+    readiness: 'PASS',
+    conditional: false,
+    counts: { critical: 0, major: 0, minor: 0, unverified: 0, rechecked_urls: 0 },
+  }
+  assert.equal(
+    parseReadinessDeclaration(JSON.stringify({ ...base, counts: { ...base.counts, major: 1e100 } })).ok,
+    false,
+    'counts.major=1e100 必须拒绝',
+  )
+  assert.equal(
+    parseReadinessDeclaration(JSON.stringify({ ...base, counts: { ...base.counts, rechecked_urls: 9007199254740992 } })).ok,
+    false,
+    'counts.rechecked_urls=2^53 必须拒绝',
+  )
+  const tpl = verdictAnalysisOf('# 第 1 轮：readiness: PASS | FAIL')
+  assert.equal(tpl.value, null, 'ROUND_HEADING 空模板不得判 PASS')
+  assert.equal(tpl.ambiguous, false)
+  assert.equal(runTypeFromQuestionText('## Research Type\nquick_factual\n'), 'quick_factual', '## Research Type 须大小写无关')
+  // 正控
+  assert.equal(parseReadinessDeclaration(JSON.stringify(base)).ok, true)
+  assert.equal(verdictAnalysisOf('# 第 1 轮：readiness: PASS').value, 'PASS')
 })

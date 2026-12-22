@@ -575,3 +575,15 @@ test('V7 6 字段 Meta Format 解析、渲染与老 4 字段 100% 兼容', () =>
   assert.equal(entries[1]?.sections.source, '官方文档优先')
   assert.equal(summaryOfEntry(entries[1]), '官方文档优先')
 })
+
+// 负例留证 2026-12-22：BUG-1030 — 跨字段 HTML 注释被 Pass 2 剥除吞掉下一字段 verify: null。
+test('BUG-1030 foldLibrary：字段内 HTML 注释不得吞掉相邻字段或静默丢失文本', () => {
+  const lib = '## A\n- 找来源: check <!-- note\n- 怎么核实: end --> docs\n- 报告怎么写: r\n- 不承诺: l\n'
+  const entry = foldLibrary(lib)[0]
+  assert.equal(entry?.sections.verify, 'end --> docs', '跨行 <!-- 不得吞掉下一字段 verify')
+  assert.equal(entry?.sections.report, 'r')
+  assert.equal(entry?.sections.limit, 'l')
+
+  const inline = foldLibrary('## B\n- 找来源: keep <!-- note --> docs\n- 怎么核实: v\n- 报告怎么写: r\n- 不承诺: l\n')[0]
+  assert.equal(inline?.sections.source, 'keep <!-- note --> docs', '字段内 HTML 注释须原样保留')
+})

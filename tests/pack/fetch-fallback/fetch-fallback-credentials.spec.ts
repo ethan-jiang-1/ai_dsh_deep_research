@@ -60,7 +60,24 @@ test('BUG-829：resolveFetchEndpoint 对齐 vendor baseURL 守卫（无效 URL/�
   assert.equal(resolveFetchEndpoint('https://api.deepseek.com/tools/'), 'https://api.deepseek.com/tools/fetch')
   assert.equal(resolveFetchEndpoint('https://api.deepseek.com/tools///'), 'https://api.deepseek.com/tools/fetch')
   assert.equal(resolveFetchEndpoint('https://api.deepseek.com/v1/tools'), 'https://api.deepseek.com/v1/tools/fetch')
-  // V4/V5 vendor 同形接受集不收窄
+  // V4/V5 vendor 同形接受集不收窄（注：query/fragment 由 BUG-1015 明确拒绝，见下条）
   assert.equal(resolveFetchEndpoint('https://api.deepseek.com/tools/fetch'), 'https://api.deepseek.com/tools/fetch/fetch')
-  assert.equal(resolveFetchEndpoint('https://api.deepseek.com/tools?x=1'), 'https://api.deepseek.com/tools?x=1/fetch')
+  assert.equal(resolveFetchEndpoint('https://api.deepseek.com/tools?x=1'), undefined)
+})
+
+// 负例留证 2026-12-22：BUG-1015 — resolveFetchEndpoint 须严格限定 http/https 且拒绝 query/fragment/未 trim 空白。
+test('BUG-1015 resolveFetchEndpoint：拒绝非 http(s) scheme、query、fragment 与前导空白', () => {
+  for (const bad of [
+    'file:///etc/passwd',
+    'ftp://example.com/tools',
+    'javascript:alert(1)',
+    'data:text/plain,hi',
+    'https://api.deepseek.com/v1/tools?foo=bar',
+    'https://api.deepseek.com/v1/tools#frag',
+    '  https://api.deepseek.com/v1/tools',
+    'https://api.deepseek.com/v1/tools  ',
+  ]) {
+    assert.equal(resolveFetchEndpoint(bad), undefined, `${JSON.stringify(bad)} 必须返回 undefined`)
+  }
+  assert.equal(resolveFetchEndpoint('https://api.deepseek.com/v1/tools/'), 'https://api.deepseek.com/v1/tools/fetch')
 })

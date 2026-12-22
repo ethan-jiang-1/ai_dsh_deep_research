@@ -44,7 +44,7 @@ export function upsertMethodEntry(
   options: { readonly defaultAction?: 'preserve' | 'set' } = {},
 ): UpsertMethodEntryResult {
   const text = normalizeLibraryText(rawText)
-  const name = entry.name.trim()
+  const name = entry.name.trim().normalize('NFC')
   if (name === '') throw new Error('方法条目缺名称')
   const nameIssue = methodNameIssue(name)
   if (nameIssue !== null) throw new Error(`方法条目名不合法：${nameIssue}`)
@@ -62,7 +62,7 @@ export function upsertMethodEntry(
     throw new Error(`已存在同名条目但标题格式不可识别（第 ${String((folded[0]?.offset ?? 0) + 1)} 行附近）——先规范化标题再编辑`)
   }
   if (options.defaultAction !== 'set' && defaultCount(text) > 1) throw new Error('库里存在多个默认偏好，拒绝普通保存')
-  const makeDefault = options.defaultAction !== 'set' && target[0] !== undefined && parseMethodHeading(target[0].line)?.isDefault === true
+  const makeDefault = options.defaultAction !== 'set' && target[0] !== undefined && parseMethodHeading(target[0].maskedLine)?.isDefault === true
   const legacy = entry.legacyText !== null && entry.legacyText.trim() !== '' ? entry.legacyText.trim() : null
   const block = [
     renderLibraryEntry({
@@ -81,8 +81,9 @@ export function upsertMethodEntry(
     const afterHeading = start + (target[0]?.line.length ?? 0)
     const nextHeading = nextMethodHeadingOffset(text, afterHeading)
     const end = nextHeading === -1 ? text.length : nextHeading
+    const prefix = text.slice(0, start).replace(/\n{3,}$/, '\n\n')
     const tail = text.slice(end).replace(/^\n+/, '')
-    next = `${text.slice(0, start)}${block}\n\n${tail}`.replace(/\n{3,}/g, '\n\n').trimEnd() + '\n'
+    next = `${prefix}${block}${tail === '' ? '' : `\n\n${tail}`}`.trimEnd() + '\n'
     action = 'updated'
   } else {
     const trimmed = text.trimEnd()
@@ -95,7 +96,7 @@ export function upsertMethodEntry(
 /** Set one unique target as default; duplicate or absent names are rejected. */
 export function setDefaultMethodEntry(rawText: string, name: string): { readonly text: string } {
   const text = normalizeLibraryText(rawText)
-  const target = name.trim()
+  const target = name.trim().normalize('NFC')
   if (target === '') throw new Error('方法条目缺名称')
   const nameIssue = methodNameIssue(target)
   if (nameIssue !== null) throw new Error(`方法条目名不合法：${nameIssue}`)
@@ -111,17 +112,49 @@ export function setDefaultMethodEntry(rawText: string, name: string): { readonly
   return { text: setDefaultText(text, target) }
 }
 
-/** 从非规范 heading 行仅剥离 `〔默认偏好〕` 标记，保留其余尾缀/括注（BUG-619）。 */
+/** 从非规范 heading 行仅剥离最外层（provenance 括号外）的 `〔默认偏好〕` 标记，保留其余尾缀/括注（BUG-619 / BUG-1029）。 */
 function stripDefaultMarkerFromHeading(line: string): string {
-  const firstSegment = line.search(/[（(〔]/)
-  if (firstSegment === -1) return line
-  const head = line.slice(0, firstSegment)
-  // BUG-880：parseMethodHeading 先剥 \p{Cf} 再识别 `〔默认偏好〕`（如 `〔默\u200b认偏好〕`），
-  // 这里也必须按同一规范化后比对，不能对原串做字面替换（否则 clear 后仍 default → 抛错锁死）。
-  const tail = line.slice(firstSegment).replace(/\s*〔[^〕]*〕/gu, segment => (
-    stripFormatChars(segment.slice(segment.indexOf('〔'))).trim() === DEFAULT_MARK ? '' : segment
-  ))
-  return `${head}${tail}`.trimEnd()
+  // 先去掉行内 HTML 注释，防止 `〔默认<!-- -->偏好〕` 残留造成 clearDefault 死锁（BUG-1029）
+  const clean = line.replace(/<!--[\s\S]*?-->/g, '')
+  const firstSegment = clean.search(/[（(〔]/)
+  if (firstSegment === -1) return clean
+  const head = clean.slice(0, firstSegment)
+  const rest = clean.slice(firstSegment)
+  let out = ''
+  let parenDepth = 0
+  let i = 0
+  while (i < rest.length) {
+    const ch = rest[i]
+    if (ch === '（' || ch === '(') {
+      parenDepth += 1
+      out += ch
+      i += 1
+      continue
+    }
+    if (ch === '）' || ch === ')') {
+      if (parenDepth > 0) parenDepth -= 1
+      out += ch
+      i += 1
+      continue
+    }
+    if (ch === '〔' && parenDepth === 0) {
+      const close = rest.indexOf('〕', i + 1)
+      if (close !== -1) {
+        const seg = rest.slice(i, close + 1)
+        if (stripFormatChars(seg).trim() === DEFAULT_MARK) {
+          out = out.trimEnd()
+          i = close + 1
+          continue
+        }
+        out += seg
+        i = close + 1
+        continue
+      }
+    }
+    out += ch
+    i += 1
+  }
+  return `${head}${out}`.trimEnd()
 }
 
 /** Clear all default markers; zero-default libraries are valid. */
@@ -175,15 +208,16 @@ function setDefaultText(text: string, name: string): string {
 function headingLinesWhere(
   text: string,
   predicate: (parsed: NonNullable<ReturnType<typeof parseMethodHeading>>) => boolean,
-): readonly { readonly line: string; readonly offset: number }[] {
+): readonly { readonly line: string; readonly maskedLine: string; readonly offset: number }[] {
   const rawLines = text.split('\n')
   const maskedLines = maskMarkdown(text)
-  const matches: { line: string; offset: number }[] = []
+  const matches: { line: string; maskedLine: string; offset: number }[] = []
   let offset = 0
   for (let i = 0; i < rawLines.length; i += 1) {
     const line = rawLines[i] ?? ''
-    const parsed = parseMethodHeading(maskedLines[i] ?? '')
-    if (parsed !== null && predicate(parsed)) matches.push({ line, offset })
+    const maskedLine = maskedLines[i] ?? ''
+    const parsed = parseMethodHeading(maskedLine)
+    if (parsed !== null && predicate(parsed)) matches.push({ line, maskedLine, offset })
     offset += line.length + 1
   }
   return matches
@@ -204,7 +238,7 @@ const namedHeadingLines = (text: string, name: string) => headingLinesWhere(text
  */
 export function removeMethodEntry(rawText: string, name: string): { removed: boolean; text: string } {
   const text = normalizeLibraryText(rawText)
-  const target = name.trim()
+  const target = name.trim().normalize('NFC')
   if (target === '') throw new Error('删除方法需要名称')
   const nameIssue = methodNameIssue(target)
   if (nameIssue !== null) throw new Error(`方法条目名不合法：${nameIssue}`)
@@ -215,9 +249,9 @@ export function removeMethodEntry(rawText: string, name: string): { removed: boo
   const afterHeading = start + (matches[0]?.line.length ?? 0)
   const nextHeading = nextMethodHeadingOffset(text, afterHeading)
   const end = nextHeading === -1 ? text.length : nextHeading
-  const next = `${text.slice(0, start)}${text.slice(end).replace(/^\n+/, '')}`
-    .replace(/\n{3,}/g, '\n\n')
-    .trimEnd()
+  const prefix = text.slice(0, start).replace(/\n{3,}$/, '\n\n')
+  const tail = text.slice(end).replace(/^\n+/, '')
+  const next = `${prefix}${tail}`.trimEnd()
   return { removed: true, text: `${next}${next === '' ? '' : '\n'}` }
 }
 

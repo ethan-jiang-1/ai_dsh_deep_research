@@ -5,7 +5,7 @@
  * 旧格式（`调查要求`/`适用说明`）兼容读入 legacyText。解析容错：空/无条目 → 空数组。
  */
 import { flattenMarkdownInline, truncateWithEllipsis } from '../shared/text-fold.ts'
-import { maskMarkdown } from '../shared/markdown-mask.ts'
+import { maskMarkdown, scanMarkdownFences } from '../shared/markdown-mask.ts'
 
 /** 路由头两字段（Tier 1 开题索引与 Top-3 推荐元数据；兼容存量四字段老条目缺省为 null）。 */
 export interface LibraryMeta {
@@ -67,7 +67,7 @@ export const DEFAULT_MARK = '〔默认偏好〕'
 /** Unicode 格式字符（Cf：零宽空格/软连字符/LRM 等）——不可见，不能进 name 身份（BUG-167）。 */
 const FORMAT_CHARS = /\p{Cf}/gu
 const FORMAT_CHAR = /\p{Cf}/u
-export const stripFormatChars = (value: string): string => value.replace(FORMAT_CHARS, '')
+export const stripFormatChars = (value: string): string => value.replace(FORMAT_CHARS, '').normalize('NFC')
 
 /**
  * 方法库 heading 的**单一 codec**（D51，BUG-083/085/123/124/127/128/138/167 的类）：
@@ -181,9 +181,33 @@ export function foldLibrary(text: string | null): readonly LibraryEntry[] {
     })
     current = null
   }
-  for (const line of maskMarkdown(text)) {
-    const heading = parseMethodHeading(line)
+  const normalized = text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n')
+  const rawLines = normalized.split('\n')
+  const maskedLines = maskMarkdown(normalized)
+  const fences = scanMarkdownFences(normalized)
+  let inFieldComment = false
+  for (let i = 0; i < rawLines.length; i += 1) {
+    if (fences[i]?.inFence || fences[i]?.isFenceBoundary) { inFieldComment = false; continue }
+    const rawLine = rawLines[i] ?? ''
+    const maskedLine = maskedLines[i] ?? ''
+    const isRawField = META_KEYS.some(key => META_LINE[key].test(rawLine)) || SECTION_KEYS.some(key => SECTION_LINE[key].test(rawLine))
+    let line: string
+    if (inFieldComment && isRawField) {
+      // 上一条字段行留有未闭合 `<!--`，不得吞掉相邻字段（BUG-1030）。
+      line = rawLine
+      if (rawLine.includes('-->')) inFieldComment = false
+    } else {
+      if (maskedLine.trim() === '') {
+        if (rawLine.trim() === '') inFieldComment = false
+        continue
+      }
+      line = isRawField && (rawLine.includes('<!--') || rawLine.includes('-->')) ? rawLine : maskedLine
+      if (isRawField && rawLine.includes('<!--') && !rawLine.includes('-->')) inFieldComment = true
+      else if (rawLine.includes('-->')) inFieldComment = false
+    }
+    const heading = parseMethodHeading(maskedLine)
     if (heading !== null) {
+      inFieldComment = false
       flush()
       current = {
         name: heading.name,

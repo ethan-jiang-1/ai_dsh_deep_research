@@ -2052,3 +2052,21 @@ test('BUG-999 bundleRelativeOf：cd bundle 子目录守住嵌套 drt_notes，且
     'lead',
   )
 })
+
+// 负例留证 2026-12-22：BUG-1014 — guards 在 POSIX 上处理 Windows 盘符绝对路径 C:/ws/drt_x/final/v1.md 不得拼接 process.cwd()。
+test('BUG-1014 validatePresentGuard：POSIX 宿主下识别 Windows 盘符绝对路径不拼接 process.cwd()', () => {
+  const seen: string[] = []
+  const msg = validatePresentGuard({
+    args: { files: [{ path: 'C:/ws/drt_x/final/v1.md' }] },
+    cwd: 'C:/ws',
+    workspaceRoot: 'C:/ws',
+    io: {
+      existsSync: (p) => { seen.push(p); return false },
+      readTextSync: () => null,
+    },
+  })
+  assert.ok(msg !== null)
+  assert.equal(msg.includes(`${process.cwd()}/C:`), false, `不得拼接 process.cwd()：${msg}`)
+  assert.equal(msg.includes('C:/ws/drt_x'), true, `应保留 Windows 盘符路径：${msg}`)
+  assert.equal(seen.every(p => !p.includes(`${process.cwd()}/C:`)), true)
+})

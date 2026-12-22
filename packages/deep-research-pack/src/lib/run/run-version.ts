@@ -18,6 +18,7 @@
  * 结构性 rerun 另起 bundle，本文件只认声明，不画血缘。
  */
 import { extractPlanHeaderBlock } from '../plan/plan-index.ts'
+import { maskMarkdownLines } from '../shared/markdown-mask.ts'
 import { latestRunVersion } from './run-fold.ts'
 import { translateZh, type PackTranslate } from '../shared/i18n.ts'
 
@@ -143,7 +144,7 @@ function planVersionsOf(planText: string | null | undefined): {
  */
 function rerunDeclarationOf(questionText: string | null | undefined): RerunDeclaration | null {
   if (typeof questionText !== 'string' || questionText === '') return null
-  const withoutComments = questionText.replace(/<!--[\s\S]*?-->/g, '')
+  const withoutComments = maskMarkdownLines(questionText).join('\n')
   let best: RerunDeclaration | null = null
   for (const match of withoutComments.matchAll(RERUN_DECLARATION_RE)) {
     const version = INT(match[1])

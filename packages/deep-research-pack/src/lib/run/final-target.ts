@@ -185,9 +185,10 @@ export function finalPathOf(raw: unknown): string | null {
     if (!/^(?:archive\/|_abandoned\/)?drt_[^/]+\//.test(normalized)) return null
     return FINAL_FAMILY_RELATIVE.test(normalized) ? normalized : null
   }
-  // 绝对路径：拒绝明显非 bundle 容器下的嵌套；其余按终稿族后缀提取（调用方按会话 cwd 解读）。
-  if (/(?:^|\/)(?:notes|drafts|src|tests)\/drt_/.test(normalized)) return null
-  const match = FINAL_FAMILY_SUFFIX.exec(normalized)
+  // 绝对路径：先折叠 ./.. 再拒绝明显非 bundle 容器下的嵌套；其余按终稿族后缀提取。
+  const foldedAbs = normalizeAbsolute(normalized)
+  if (/(?:^|\/)(?:notes|drafts|src|tests|fixtures|backups)\/drt_/.test(foldedAbs)) return null
+  const match = FINAL_FAMILY_SUFFIX.exec(foldedAbs)
   if (match?.[1] === undefined) return null
   return FINAL_FAMILY_RELATIVE.test(match[1]) ? match[1] : null
 }
@@ -222,9 +223,10 @@ export function finalPathOfWithin(raw: unknown, cwd: string | undefined): string
   const target = normalizeAbsolute(normalizedRaw)
   // BUG-905：Windows 盘符/路径段大小写不敏感（C:\ws vs c:\ws）——按折叠后比较，slice 仍用原 target。
   const fold = (v: string): string => (/^[A-Za-z]:\//.test(v) ? v.toLowerCase() : v)
-  if (!fold(target).startsWith(`${fold(base)}/`)) return null
+  const prefix = base.endsWith('/') ? base : `${base}/`
+  if (!fold(target).startsWith(fold(prefix))) return null
   // 落入 cwd 内的绝对路径统一剥除 cwd 前缀后再按相对路径规则校验，拒绝 backups/drt_x 等嵌套子目录（BUG-624）。
-  return finalPathOf(target.slice(base.length + 1))
+  return finalPathOf(target.slice(prefix.length))
 }
 
 /** 终稿族内的显示优先级：读者版 > 版本副本 > 工作稿（自动打开先开人读的那份）。 */
@@ -609,6 +611,7 @@ export function sessionFileOf(address: string): SessionFile | null {
   const body = address.slice(SESSION_ADDRESS_PREFIX.length, end === -1 ? undefined : end)
   const [rawId, ...segments] = body.split('/')
   if (rawId === undefined || rawId === '' || segments.length === 0) return null
+  if (segments.some(segment => /%2f|%5c/i.test(segment))) return null
   try {
     return { sessionId: decodeURIComponent(rawId), path: segments.map(segment => decodeURIComponent(segment)).join('/') }
   } catch {

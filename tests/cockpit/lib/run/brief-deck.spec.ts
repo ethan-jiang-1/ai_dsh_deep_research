@@ -211,14 +211,26 @@ test('BUG-580 & BUG-587 deck-html：script 内 JSON.stringify 转义 </script> �
       title: 'Out of bounds bars',
       kind: 'bars',
       rows: [
-        { name: 'Neg', metricValue: '-15%', barPct: -15 },
-        { name: 'Over', metricValue: '240%', barPct: 240 },
+        { name: 'Neg', metricValue: '-15%', barPct: 10 },
+        { name: 'Over', metricValue: '240%', barPct: 90 },
       ],
     }],
   }))
   assert.equal(parsed.ok, true)
   if (!parsed.ok) return
-  const html = renderDeckHtml(parsed.value, {
+  // BUG-1044 收紧了 parser 对越界 barPct 的拒绝；这里绕过 parser 直测 renderDeckHtml 的纵向钳制防线（BUG-587）。
+  const outOfBoundsDoc = {
+    ...parsed.value,
+    comparisons: [{
+      title: 'Out of bounds bars',
+      kind: 'bars' as const,
+      rows: [
+        { name: 'Neg', metricValue: '-15%', barPct: -15 },
+        { name: 'Over', metricValue: '240%', barPct: 240 },
+      ],
+    }],
+  }
+  const html = renderDeckHtml(outOfBoundsDoc, {
     ...DEFAULT_DECK_LABELS,
     slideOf: 'Slide {current}/{total}</script><script>alert(1)</script>',
   })

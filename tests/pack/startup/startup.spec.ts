@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import type { Context } from '../../../vendor/dsh/vendor/cordis/src/index.ts'
 import { runStartup } from '../../../packages/deep-research-pack/src/startup/boot.ts'
-import { readSettings, workspaceProblem, writeSettings } from '../../../packages/deep-research-pack/src/startup/settings.ts'
+import { readSettings, resolveStartupWorkspace, workspaceProblem, writeSettings } from '../../../packages/deep-research-pack/src/startup/settings.ts'
 
 function stubAs<T>(partial: Partial<T>): T {
   return partial as T
@@ -176,15 +176,17 @@ test('settings 权限与并发原子写：settings.json 与 .corrupt 均为 0600
     const res = readSettings(env)
     assert.equal(res.ok, false)
     assert.equal(res.reason, 'corrupt')
-    const corruptFile = `${settingsFile}.corrupt`
     assert.equal(readFileSync(settingsFile, 'utf8'), '{bad-json', '纯读 readSettings 不得改写或删除原设置文件')
     assert.equal(readdirSync(settingsDir).includes('settings.json.corrupt'), false, '纯读 readSettings 不得产生 .corrupt 写副作用')
 
     writeSettings({ workspace: dir, sessionId: 's-3' }, env)
+    const corruptBackups = readdirSync(settingsDir).filter(f => f.startsWith('settings.json.corrupt.'))
+    assert.equal(corruptBackups.length, 1, 'writeSettings 隔离坏文件后应生成唯一 settings.json.corrupt.<pid>-<uuid> 备份')
+    const corruptBackupPath = join(settingsDir, corruptBackups[0]!)
     if (process.platform !== 'win32') {
-      assert.equal(statSync(corruptFile).mode & 0o777, 0o600, 'writeSettings 隔离坏文件后 settings.json.corrupt 备份必须限制为 0600 权限')
+      assert.equal(statSync(corruptBackupPath).mode & 0o777, 0o600, 'writeSettings 隔离坏文件后备份必须限制为 0600 权限')
     }
-    assert.equal(readFileSync(corruptFile, 'utf8'), '{bad-json')
+    assert.equal(readFileSync(corruptBackupPath, 'utf8'), '{bad-json')
   } finally { cleanup(home); cleanup(dir) }
 })
 
@@ -333,7 +335,7 @@ test('BUG-802：env 临时覆盖其他工作区不覆写持久设置；~/ 正确
     assert.deepEqual(sessions, [{ cwd: overrideWs, agentPreset: 'lead' }])
     assert.equal(readFileSync(settingsFile, 'utf8'), saved, '临时 env 工作区不得覆写持久设置')
 
-    const { resolveDshHome, resolveStartupWorkspace } = await import('../../../packages/deep-research-pack/src/startup/settings.ts')
+    const { resolveDshHome } = await import('../../../packages/deep-research-pack/src/startup/settings.ts')
     const fakeHome = temp()
     try {
       assert.equal(resolveDshHome({ HOME: fakeHome, DSH_HOME: '~/.dsh-custom' }), join(fakeHome, '.dsh-custom'))
@@ -436,4 +438,35 @@ test('BUG-1001 workspaceProblem：HOME / DSH_HOME / packRoot 在大小写不敏�
       } finally { cleanup(other) }
     } finally { cleanup(dir) }
   }
+})
+
+// 负例留证 2026-12-22：BUG-1019 — resolveStartupWorkspace 须透传 env 中的 HOME/DSH_HOME 并 trim 环境变量路径。
+test('BUG-1019 resolveStartupWorkspace：透传注入 env 的受保护目录并 trim 环境变量路径', () => {
+  const dir = temp()
+  try {
+    const blocked = resolveStartupWorkspace({ HOME: dir, DSH_HOME: dir, DEEP_RESEARCH_WORKSPACE: dir }, {})
+    assert.ok(blocked !== null && blocked.problem !== null, '注入 env 中 HOME/DSH_HOME 等于工作区必须被拒绝')
+
+    const trimmed = resolveStartupWorkspace({ HOME: join(dir, 'other-home'), DSH_HOME: join(dir, 'other-dsh'), DEEP_RESEARCH_WORKSPACE: `  ${dir}  ` }, {})
+    assert.ok(trimmed !== null)
+    assert.equal(trimmed.path, dir, '环境变量路径须先 trim 再 resolve')
+    assert.equal(trimmed.problem, null)
+  } finally { cleanup(dir) }
+})
+
+// 负例留证 2026-12-22：BUG-1020 — quarantineCorrupt 不得覆写或 chmod 已存在的 .corrupt symlink 目标。
+test('BUG-1020 readSettings(quarantineCorrupt)：.corrupt 为 symlink 时不得覆写或修改目标文件', async () => {
+  const { symlinkSync } = await import('node:fs')
+  const home = temp()
+  const victim = join(home, 'victim.txt')
+  const dir = join(home, 'deep-research')
+  mkdirSync(dir, { recursive: true })
+  writeFileSync(victim, 'DO-NOT-TOUCH', { mode: 0o644 })
+  writeFileSync(join(dir, 'settings.json'), '{corrupt-json')
+  symlinkSync(victim, join(dir, 'settings.json.corrupt'))
+  try {
+    const res = readSettings({ DSH_HOME: home }, { quarantineCorrupt: true })
+    assert.equal(res.ok, false)
+    assert.equal(readFileSync(victim, 'utf8'), 'DO-NOT-TOUCH', 'symlink 目标不得被覆写')
+  } finally { cleanup(home) }
 })

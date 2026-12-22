@@ -724,3 +724,12 @@ test('BUG-941 负控：原文摘录里的围栏代码示例不被当成摘录，
     assert.equal(r.stats.quoteBad, 0)
   })
 })
+
+// 负例留证 2026-12-22：BUG-1066 — evidence-audit-core 报告头不得受尾斜杠或 Windows 分隔符影响。
+test('BUG-1066 evidence-audit-core：尾斜杠 drt_demo/ 生成正确报告头 bundle 名', () => {
+  withTmpCleanup(() => {
+    const { bundle, sessions } = fixture()
+    const r = runAudit(`${bundle}/`, sessions)
+    assert.match(r.report, /^# Evidence Audit — drt_fixture（/, `尾斜杠不得导致空标题：${r.report.split('\n')[0]}`)
+  })
+})

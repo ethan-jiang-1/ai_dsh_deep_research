@@ -8,7 +8,7 @@ import { existsSync, readdirSync, realpathSync } from 'node:fs'
 import { basename, dirname, isAbsolute, join, resolve, sep } from 'node:path'
 import { maskMarkdownLines } from '../../../packages/deep-research-pack/src/lib/shared/markdown-mask.ts'
 
-const HOME_PATH = /(?:^|[\s"'(（:：=`<[|,>]|file:\/\/\/?)(?:\/Users\/|\/home\/|[A-Za-z]:\\{1,2}Users\\{1,2})/
+const HOME_PATH = /(?:^|[\s"'(（:：=`<[|,>]|file:\/\/\/?)(?:\/Users\/|\/home\/|[A-Za-z]:[\\/]{1,2}Users[\\/]{1,2})/
 const EVIDENCE_FILE_RE = /(?:^|\/)evidence\/[^/]+\.md$/
 
 /** unknown → 文本：字符串原样，其余走 JSON 序列化（不做 Object 默认 `[object Object]` 隐式转换）。
@@ -100,7 +100,8 @@ export function portableBundlePath(path: unknown, bundleDir: string): string | n
   const labelBase = /^drt_/i.test(lexicalBase) ? lexicalBase : realBase
   const prefix = bundle.endsWith(sep) ? bundle : `${bundle}${sep}`
   const normalized = raw.replace(/\\/g, '/')
-  if (!isAbsolute(normalized)) {
+  const isWinAbs = /^[A-Za-z]:\//.test(normalized)
+  if (!isAbsolute(normalized) && !isWinAbs) {
     if (normalized.split('/').includes('..')) return null
     let inner = normalized
     if (normalized === realBase || normalized === lexicalBase) inner = ''
@@ -112,6 +113,7 @@ export function portableBundlePath(path: unknown, bundleDir: string): string | n
     const rel = target.slice(prefix.length).split(sep).join('/')
     return `${labelBase}/${rel}`
   }
+  if (isWinAbs && !/^[A-Za-z]:[\\/]/.test(bundleDir)) return null
   const target = canonicalPathBestEffort(normalized)
   if (!target.startsWith(prefix)) return null
   const rel = target.slice(prefix.length).split(sep).join('/')

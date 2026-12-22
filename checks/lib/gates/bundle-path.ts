@@ -3,8 +3,22 @@
 // 三处门禁（provenance / reader-gate / acceptance-check）都把外部可写的相对路径直接 join 到
 // bundleDir：`../` 可逃出 bundle（目录冒充、symlink 外逃同理）。这里只做一件事：
 // resolve 后词法上在 base 内、realpath 后仍在 base 内（存在时），否则 null。
-import { realpathSync } from 'node:fs'
-import { isAbsolute, relative, resolve } from 'node:path'
+import { lstatSync, realpathSync } from 'node:fs'
+import { dirname, isAbsolute, relative, resolve } from 'node:path'
+
+/** 剥除尾斜杠/反斜杠后的 bundle 目录名（兼容 POSIX 与 Windows 分隔符，BUG-1066）。 */
+export function bundleBasenameOf(bundleDir: string): string {
+  return bundleDir.replace(/[\\/]+$/, '').split(/[\\/]/).pop() ?? ''
+}
+
+function isAnyAbs(p: string): boolean {
+  return isAbsolute(p) || /^[A-Za-z]:[\\/]/.test(p)
+}
+
+function isOutside(root: string, target: string): boolean {
+  const rel = relative(root, target)
+  return rel === '' || rel.startsWith('..') || isAnyAbs(rel)
+}
 
 /**
  * Resolve a path relative to a base directory, keeping it inside that directory.
@@ -12,23 +26,45 @@ import { isAbsolute, relative, resolve } from 'node:path'
  * @param baseDir Absolute base directory (bundle root, or bundle/final for reader links).
  * @param relPath Untrusted relative path (may contain backslashes on installs that came from Windows).
  * @returns The resolved path inside baseDir, or null when the path is absolute or escapes
- *          baseDir lexically / through a symlink. A non-existent but lexically-inside path is
- *          returned so the caller can report it as missing.
+ *          baseDir lexically / through a symlink (including dangling symlinks and missing children
+ *          under symlinked parent directories).
  */
 export function resolveContainedPath(baseDir: string, relPath: unknown): string | null {
   if (typeof relPath !== 'string' || relPath.trim() === '' || relPath.includes('\0')) return null
   const normalized = relPath.replaceAll('\\', '/')
+  if (isAnyAbs(normalized)) return null
   const root = resolve(baseDir)
   const candidate = resolve(root, normalized)
-  const rel = relative(root, candidate)
-  if (rel === '' || rel.startsWith('..') || isAbsolute(rel)) return null
+  if (isOutside(root, candidate)) return null
+  let realRoot: string
   try {
-    const realRoot = realpathSync(root)
-    const realTarget = realpathSync(candidate)
-    const realRel = relative(realRoot, realTarget)
-    if (realRel === '' || realRel.startsWith('..') || isAbsolute(realRel)) return null
+    realRoot = realpathSync(root)
   } catch {
-    // Target missing (or base absent): the lexical containment check above already decided it.
+    return candidate
+  }
+  try {
+    const realTarget = realpathSync(candidate)
+    return isOutside(realRoot, realTarget) ? null : candidate
+  } catch {
+    // Reject dangling symlinks outright; for missing children, walk up to nearest existing ancestor.
+    try {
+      if (lstatSync(candidate).isSymbolicLink()) return null
+    } catch {
+      // Truly missing leaf: check nearest existing ancestor below.
+    }
+    let cursor = dirname(candidate)
+    while (cursor !== candidate && cursor !== root && !isOutside(root, cursor)) {
+      try {
+        const realAncestor = realpathSync(cursor)
+        const ancestorRel = relative(realRoot, realAncestor)
+        if (ancestorRel.startsWith('..') || isAnyAbs(ancestorRel)) return null
+        return candidate
+      } catch {
+        const parent = dirname(cursor)
+        if (parent === cursor) break
+        cursor = parent
+      }
+    }
   }
   return candidate
 }

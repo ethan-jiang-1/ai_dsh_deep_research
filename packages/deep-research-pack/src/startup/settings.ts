@@ -8,20 +8,26 @@
  * 边界：只存工作区与上次会话；无秘密；不是 DSH Settings（Settings UI 不暴露工作区）。
  */
 import { randomUUID } from 'node:crypto'
-import { chmodSync, closeSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeSync } from 'node:fs'
+import { chmodSync, closeSync, constants, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, realpathSync, renameSync, rmSync, statSync, unlinkSync, writeSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { expandHomePath } from '../doctor/dsh-home.ts'
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { stripBom } from '../lib/shared/text-fold.ts'
 
-/** 仅限当前用户读写（0600）并强制落盘刷新。 */
+/** 仅限当前用户读写（0600）、拒绝跟随 symlink（O_EXCL/O_NOFOLLOW）并强制落盘刷新。 */
 function writeRestrictedFile(filePath: string, content: string): void {
-  const fd = openSync(filePath, 'w', 0o600)
+  const flags = constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | (constants.O_NOFOLLOW ?? 0)
+  const fd = openSync(filePath, flags, 0o600)
+  let ok = false
   try {
     writeSync(fd, content, undefined, 'utf8')
     fsyncSync(fd)
+    ok = true
   } finally {
     closeSync(fd)
+    if (!ok) {
+      try { unlinkSync(filePath) } catch { /* @silent-catch: best-effort temp cleanup */ }
+    }
   }
   chmodSync(filePath, 0o600)
 }
@@ -62,9 +68,9 @@ export interface SettingsPatch {
  * @returns 绝对 home 路径。
  */
 export function resolveDshHome(env: NodeJS.ProcessEnv = process.env): string {
-  const configured = env.DSH_HOME
-  const home = env.HOME ?? env.USERPROFILE ?? homedir()
-  return configured === undefined || configured.trim() === '' ? join(home, '.dsh') : resolve(expandHomePath(configured, home))
+  const configured = env.DSH_HOME?.trim()
+  const home = (env.HOME ?? env.USERPROFILE ?? homedir()).trim()
+  return configured === undefined || configured === '' ? join(home, '.dsh') : resolve(expandHomePath(configured, home))
 }
 
 /**
@@ -104,10 +110,11 @@ export function readSettings(
     parsed = JSON.parse(stripBom(raw))
   } catch {
     if (options.quarantineCorrupt === true) {
-      // 坏文件先留证据再让写入方覆写；不静默覆盖用户内容。
+      // 坏文件先原子 rename 到唯一备份名留证再让写入方覆写，绝不跟随 symlink 或误删并发新配置（BUG-1020）。
       try {
-        writeRestrictedFile(`${path}.corrupt`, raw)
-        rmSync(path, { force: true })
+        const backupPath = `${path}.corrupt.${process.pid}-${randomUUID()}`
+        renameSync(path, backupPath)
+        try { chmodSync(backupPath, 0o600) } catch { /* @silent-catch: chmod best-effort on non-POSIX */ }
       } catch { /* @silent-catch: 备份失败不阻断调用方 */ }
     }
     return { ok: false, reason: 'corrupt', detail: path }
@@ -140,21 +147,47 @@ export function readSettings(
  */
 export function writeSettings(patch: SettingsPatch, env: NodeJS.ProcessEnv = process.env): ProductSettings {
   const path = settingsPath(env)
-  const current = readSettings(env, { quarantineCorrupt: true })
-  const base: ProductSettings = current.ok ? current.value : { schemaVersion: SETTINGS_SCHEMA }
-  const workspace = patch.workspace ?? base.workspace
-  const sessionId = patch.sessionId ?? base.sessionId
-  const next: ProductSettings = {
-    schemaVersion: SETTINGS_SCHEMA,
-    ...(workspace === undefined ? {} : { workspace }),
-    ...(sessionId === undefined ? {} : { sessionId }),
-    updatedAt: new Date().toISOString(),
-  }
   mkdirSync(dirname(path), { recursive: true, mode: 0o700 })
-  const temp = `${path}.${process.pid}-${randomUUID()}.tmp`
-  writeRestrictedFile(temp, `${JSON.stringify(next, null, 2)}\n`)
-  renameSync(temp, path)
-  return next
+  const lockPath = `${path}.lock`
+  let lockFd: number | undefined
+  for (let attempt = 0; attempt < 200; attempt += 1) {
+    try {
+      lockFd = openSync(lockPath, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | (constants.O_NOFOLLOW ?? 0), 0o600)
+      break
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
+      try {
+        if (Date.now() - statSync(lockPath).mtimeMs > 10_000) rmSync(lockPath, { force: true })
+      } catch { /* @silent-catch: race with unlock */ }
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 5)
+    }
+  }
+  try {
+    const current = readSettings(env, { quarantineCorrupt: true })
+    const base: ProductSettings = current.ok ? current.value : { schemaVersion: SETTINGS_SCHEMA }
+    const workspace = patch.workspace ?? base.workspace
+    const sessionId = patch.sessionId ?? base.sessionId
+    const next: ProductSettings = {
+      schemaVersion: SETTINGS_SCHEMA,
+      ...(workspace === undefined ? {} : { workspace }),
+      ...(sessionId === undefined ? {} : { sessionId }),
+      updatedAt: new Date().toISOString(),
+    }
+    const temp = `${path}.${process.pid}-${randomUUID()}.tmp`
+    writeRestrictedFile(temp, `${JSON.stringify(next, null, 2)}\n`)
+    try {
+      renameSync(temp, path)
+    } catch (error) {
+      try { unlinkSync(temp) } catch { /* @silent-catch: best-effort temp cleanup */ }
+      throw error
+    }
+    return next
+  } finally {
+    if (lockFd !== undefined) {
+      closeSync(lockFd)
+      try { rmSync(lockPath, { force: true }) } catch { /* @silent-catch: unlock cleanup */ }
+    }
+  }
 }
 
 /** 工作区校验结果：`null` = 可用。 */
@@ -230,11 +263,14 @@ export function resolveStartupWorkspace(
   env: NodeJS.ProcessEnv = process.env,
   options: { home?: string; dshHome?: string; packRoot?: string } = {},
 ): { path: string; source: 'env' | 'settings'; problem: WorkspaceProblem } | null {
-  const explicit = env.DEEP_RESEARCH_WORKSPACE
-  const fromEnv = explicit !== undefined && explicit.trim() !== ''
+  const explicit = env.DEEP_RESEARCH_WORKSPACE?.trim()
+  const fromEnv = explicit !== undefined && explicit !== ''
   const settings = fromEnv ? null : readSettings(env)
-  const configured = fromEnv ? explicit : settings?.ok === true ? settings.value.workspace : undefined
-  if (configured === undefined) return null
-  const path = resolve(expandHomePath(configured, options.home ?? env.HOME ?? env.USERPROFILE ?? homedir()))
-  return { path, source: fromEnv ? 'env' : 'settings', problem: workspaceProblem(path, options) }
+  const configured = fromEnv ? explicit : settings?.ok === true ? settings.value.workspace?.trim() : undefined
+  if (configured === undefined || configured === '') return null
+  const home = options.home ?? env.HOME ?? env.USERPROFILE ?? homedir()
+  const dshHome = options.dshHome ?? resolveDshHome(env)
+  const effectiveOptions = { ...options, home, dshHome }
+  const path = resolve(expandHomePath(configured, home))
+  return { path, source: fromEnv ? 'env' : 'settings', problem: workspaceProblem(path, effectiveOptions) }
 }

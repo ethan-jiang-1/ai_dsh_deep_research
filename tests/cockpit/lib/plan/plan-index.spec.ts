@@ -379,3 +379,22 @@ test('BUG-602 planIndex & planNodeOf：墓碑节点（superseded_by）不得遮�
   assert.equal(mapped.mapping.get('W2.1')?.state, 'mapped', '接替活节点 W2.1 不得被墓碑判为 duplicate')
   assert.deepEqual(mapped.tasksOutsidePlan, [], 'task-1 已被 W2.1 接替，不得溢出到 tasksOutsidePlan')
 })
+
+// 负例留证 2026-12-22：BUG-1042 — plan-index.ts 的 extractPlanHeaderBlock 须遮罩代码围栏。
+test('BUG-1042 planIndex：围栏内的 图版本：v9 不得篡改 plan 版本声明', () => {
+  const md = [
+    '# Plan',
+    '',
+    '图版本：v2',
+    '',
+    '```markdown',
+    '图版本：v9',
+    '```',
+    '',
+    '## 节点表',
+    '| id | budget | task_id |',
+    '|---|---|---|',
+    '| W1.1 | — | — |',
+  ].join('\n')
+  assert.equal(planIndex(md).version, 'v2')
+})

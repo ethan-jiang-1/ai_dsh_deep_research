@@ -6647,6 +6647,194 @@
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "移除对象类型收窄 → 'null' 帧抛 TypeError 用例红"
+    },
+    {
+      "id": "BUG-1014",
+      "mechanism": "guards 全部绝对路径判断改用 isAnyAbsolutePath 并保护 POSIX resolve 不吞 Windows 盘符根",
+      "guard": "tests/pack/guards/guards-effect.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "退回 isAbsolute/startsWith(\"/\") 或 POSIX resolve → C:/ws/drt_x 例红"
+    },
+    {
+      "id": "BUG-1015",
+      "mechanism": "resolveFetchEndpoint 限定 http/https scheme 并拒绝 query/fragment/未 trim 空白",
+      "guard": "tests/pack/fetch-fallback/fetch-fallback-credentials.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "去掉 protocol/search/hash/trim 校验 → file:/query 例红"
+    },
+    {
+      "id": "BUG-1019",
+      "mechanism": "resolveStartupWorkspace 透传 env.HOME/resolveDshHome(env) 并 trim 环境变量路径",
+      "guard": "tests/pack/startup/startup.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "去掉 env 透传或 trim → 注入 env HOME 与空白路径例红"
+    },
+    {
+      "id": "BUG-1020",
+      "mechanism": "settings.ts 改 wx+O_NOFOLLOW 写、唯一 rename quarantine 与锁保护并发 RMW",
+      "guard": "tests/pack/startup/startup.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "改回固定 .corrupt 覆写 → symlink 目标被改写红"
+    },
+    {
+      "id": "BUG-1028",
+      "mechanism": "headingLinesWhere 返回 maskedLine 供 upsertMethodEntry 重算 isDefault",
+      "guard": "tests/cockpit/lib/method-library/method-library-write.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "退回 parseMethodHeading(target[0].line) → 含 HTML 注释默认条目丢默认红"
+    },
+    {
+      "id": "BUG-1029",
+      "mechanism": "stripDefaultMarkerFromHeading 去注释后仅剥离 provenance 括号外顶层默认标签",
+      "guard": "tests/cockpit/lib/method-library/method-library-write.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "退回未遮罩全局替换 → 死锁与 provenance 被改写红"
+    },
+    {
+      "id": "BUG-1030",
+      "mechanism": "foldLibrary 字段正文仅做围栏遮罩，不再跨字段剥除 HTML 注释",
+      "guard": "tests/cockpit/lib/method-library/library-fold.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "恢复对正文调 maskMarkdown → verify 变 null 红"
+    },
+    {
+      "id": "BUG-1031",
+      "mechanism": "parseMethodDraft 复用 extractFencedBlocks 过滤闭合 method-draft 围栏",
+      "guard": "tests/cockpit/lib/method-library/method-draft.spec.ts",
+      "oracleType": "self-referential",
+      "status": "provisional",
+      "trigger": "迁移至跨模块真 Loader / 契约神谕守卫后转 closed",
+      "redRecipe": "退回朴素围栏正则 → 行内 ```json 截断红"
+    },
+    {
+      "id": "BUG-1032",
+      "mechanism": "isCompletedMethodSourceRun 对 runHeader 调 maskMarkdownLines 后再查 phase: accepted",
+      "guard": "tests/cockpit/lib/method-library/method-library-read.spec.ts",
+      "oracleType": "self-referential",
+      "status": "provisional",
+      "trigger": "迁移至独立跨模块验收神谕后转 closed",
+      "redRecipe": "去掉 maskMarkdownLines → 围栏内 phase: accepted 误判 true 红"
+    },
+    {
+      "id": "BUG-1033",
+      "mechanism": "upsert/remove 仅收敛拼接缝空行；executeUpsertEntry 对 created/updated 均核幸存者",
+      "guard": "tests/cockpit/lib/method-library/method-library-write.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "恢复全篇 replace(/\n{3,}/g) → 无关代码块空行被压扁红"
+    },
+    {
+      "id": "BUG-1035",
+      "mechanism": "stripFormatChars 与写入口统一执行 Unicode .normalize(\"NFC\")",
+      "guard": "tests/cockpit/lib/method-library/method-library-write.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "移除 .normalize(\"NFC\") → Café 与 Café 共存红"
+    },
+    {
+      "id": "BUG-1037",
+      "mechanism": "readiness counts 用安全整数+上限、ROUND_HEADING 排除空模板、Research Type 标题加 /i",
+      "guard": "tests/run/gates/readiness-declaration.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "退回 Number.isInteger/漏模板过滤/缺 /i → BUG-1037 红"
+    },
+    {
+      "id": "BUG-1040",
+      "mechanism": "decodeClaimsAndVerdicts 任一轮次损坏时清空 stale merged value 且 critical 严格布尔",
+      "guard": "tests/pack/contract/core-decoupling.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "badState 时继续返回 mergedValue → supported:1 泄漏红"
+    },
+    {
+      "id": "BUG-1041",
+      "mechanism": "run-context safeDir 拒 Windows 盘符路径；final-target 拒 backups/fixtures/%2F 并支持根 cwd",
+      "guard": "tests/run/gates/final-target.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "去掉盘符/backups/%2F 检查或根 cwd 分支 → BUG-1041 红"
+    },
+    {
+      "id": "BUG-1042",
+      "mechanism": "run-version 与 plan-index 头部/rerun 提取统一经 maskMarkdownLines",
+      "guard": "tests/cockpit/lib/run/run-version.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "退回裸 HTML 注释正则 → 围栏内 rerun/图版本生效红"
+    },
+    {
+      "id": "BUG-1043",
+      "mechanism": "isGapCardText 经 maskMarkdownLines；parseEvidenceMeta 允许零缩进 YAML 列表",
+      "guard": "tests/cockpit/lib/run/evidence-matrix.spec.ts",
+      "oracleType": "self-referential",
+      "status": "provisional",
+      "trigger": "并入 markdown-metamorphic-oracle 跨读者对账后转 closed",
+      "redRecipe": "退回未遮罩 regex 与 s+ 缩进要求 → BUG-1043 红"
+    },
+    {
+      "id": "BUG-1044",
+      "mechanism": "parseBriefDocument 严格拒绝非数组、越界 barPct、非字符串 cells/columns 与负数/小数计数",
+      "guard": "tests/pack/contract/research-brief-contract.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "恢复静默 filter/clamp/floor → BUG-1044 红"
+    },
+    {
+      "id": "BUG-1045",
+      "mechanism": "citation-linkify 跳过完整 [label](dest) 与缩进代码，按段检查 .. 放行 foo..bar.md",
+      "guard": "tests/cockpit/lib/run/citation-linkify.spec.ts",
+      "oracleType": "self-referential",
+      "status": "provisional",
+      "trigger": "接入外部 mdast AST 对账神谕后转 closed",
+      "redRecipe": "退回仅跳到 ( 与 includes(\"..\") → URL 损坏与 foo..bar.md 被拒红"
+    },
+    {
+      "id": "BUG-1060",
+      "mechanism": "hygieneOf 改用 relative(bundleDir, p) 消除尾斜杠 drt_foo/ 切偏",
+      "guard": "tests/run/gates/schema-scan.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "退回 p.slice(bundleDir.length + 1) → 尾斜杠切偏红"
+    },
+    {
+      "id": "BUG-1061",
+      "mechanism": "write-boundary 与 f-repo 加 /i、收紧 .env.example 豁免并拒无 oldPath 直接 A 进 notes/archived/",
+      "guard": "tests/checks/harness/write-boundary.test.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "恢复宽 .env.example 豁免或允许 status A 归档 → 4 条绕过例红"
+    },
+    {
+      "id": "BUG-1062",
+      "mechanism": "resolveContainedPath 拒盘符路径、悬空 symlink，并在 ENOENT 回溯祖先 realpath",
+      "guard": "tests/run/gates/provenance.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "去掉 ENOENT 祖先回溯或 lstatSync → sym/does-not-exist 放行红"
+    },
+    {
+      "id": "BUG-1063",
+      "mechanism": "path-hygiene HOME_PATH 覆 [\\/] 且 portableBundlePath 拒跨平台盘符绝对路径",
+      "guard": "tests/run/gates/path-hygiene.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "退回反斜杠正则与 POSIX isAbsolute → C:/Users 漏检与误拼红"
+    },
+    {
+      "id": "BUG-1066",
+      "mechanism": "bundleBasenameOf 统一剥尾分隔符并取最后段，供 evidence-audit-core 与 verdict-audit 共用",
+      "guard": "tests/run/gates/evidence-audit.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "退回 split(\"/\").pop() → 尾斜杠空标题红"
     }
   ]
 }

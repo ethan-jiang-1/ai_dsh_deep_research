@@ -21,6 +21,7 @@ import {
   artifactOwnerRestriction,
   inspectWrittenArtifact,
   isAbortToolError,
+  isAnyAbsolutePath,
   isCriticRestrictedTarget,
   isCriticRole,
   isExistingDirectory,
@@ -271,7 +272,7 @@ function collectPostExecuteNotices(
       const target = normalizeGuardPath(op.moveTo ?? op.path, cwd)
       if (target === null || seen.has(target)) continue
       seen.add(target)
-      const abs = target.startsWith('/') ? target : resolve(cwd ?? '.', target)
+      const abs = isAnyAbsolutePath(target) ? target : resolve(cwd ?? '.', target)
       const written = io.readTextSync(abs)
       if (written === null) continue
       const notice = inspectWrittenArtifact(target, written, cwd)
@@ -289,7 +290,7 @@ function collectPostExecuteNotices(
       ? args.content
       : null
   if (written === null && exec.name === 'edit') {
-    const abs = target.startsWith('/') ? target : resolve(cwd ?? '.', target)
+    const abs = isAnyAbsolutePath(target) ? target : resolve(cwd ?? '.', target)
     written = io.readTextSync(abs)
   }
   if (written === null) return []

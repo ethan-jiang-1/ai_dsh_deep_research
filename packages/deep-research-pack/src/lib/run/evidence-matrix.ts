@@ -64,7 +64,8 @@ const TOPIC_HEADING_RE = /^##\s+(T[A-Za-z0-9_-]+)\s*[:：]?\s*(.*)$/
  * @returns 是否缺口卡。
  */
 export function isGapCardText(text: string | null | undefined): boolean {
-  return typeof text === 'string' && GAP_CARD_RE.test(text)
+  if (typeof text !== 'string' || text === '') return false
+  return GAP_CARD_RE.test(maskMarkdownLines(text).join('\n'))
 }
 const FRONTMATTER_BLOCK_RE = /^\uFEFF?---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)([\s\S]*)$/
 
@@ -146,8 +147,8 @@ export function parseEvidenceMeta(filename: string, raw: string | null | undefin
   for (const line of match[1].split(/\r?\n/)) {
     const trimmed = line.trim()
     if (trimmed === '' || trimmed.startsWith('#')) continue
-    if (activeBlockList === 'supports' && /^\s+[-*]\s+(.+)$/.test(line)) {
-      const itemMatch = /^\s+[-*]\s+(.+)$/.exec(line)
+    if (activeBlockList === 'supports' && /^\s*[-*]\s+(.+)$/.test(line)) {
+      const itemMatch = /^\s*[-*]\s+(.+)$/.exec(line)
       if (itemMatch?.[1] !== undefined) {
         for (const item of parseInlineArray(itemMatch[1])) supportsList.push(item)
       }

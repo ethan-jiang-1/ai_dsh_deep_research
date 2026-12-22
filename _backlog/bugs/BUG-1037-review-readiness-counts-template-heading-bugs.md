@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 修复落地
 severity: P1
 opened: 2026-12-22
 source: contract
@@ -7,7 +7,7 @@ source: contract
 
 # BUG-1037：review-readiness 三连缺陷：counts 放行非安全整数、ROUND_HEADING 空模板误判 PASS、Research Type 大小写敏感
 
-> 严重级别：P1｜发现：2026-12-22｜状态：排查中
+> 严重级别：P1｜发现：2026-12-22｜状态：修复落地
 
 ## 抓法
 
@@ -23,7 +23,7 @@ Charter C4（RE-51 / RE-31）：围绕 BUG-991 同文件邻近字段与模板变
 - 表面 / 边界：pack lib（src/lib/review/review-readiness.ts） / ② 行为
 - DSH 不变量：fail-loud — 审查判据不得对空模板判 PASS 或接受非安全整数计数
 - 触及面：pack 公共行为 / 判据核
-- 授权：用户 2026-12-22 直派探索（只报不修；进入修复就绪前由用户拍板优先级）
+- 授权：用户 2026-12-22 直派修复（本轮 goal）
 - 批：2026-12-22 classics 第五轮探索（post-MCP-V2 全仓深度扫描，C1–C8）
 
 ## 复现
@@ -51,3 +51,26 @@ runTypeFromQuestionText('## Research Type\nquick_factual') // Actual: 'other'
 ## 修复判据
 
 - `1e100` 与 `2^53` 返回 `{ ok: false }`；`# 第 1 轮：readiness: PASS | FAIL` 返回 `{ value: null, ambiguous: false }`；`## Research Type` 返回 `"quick_factual"`。
+
+## 修复落地（2026-12-22）
+
+```json fix-evidence
+{
+  "changes": [
+    "packages/deep-research-pack/src/lib/review/review-readiness.ts",
+    "tests/run/gates/readiness-declaration.spec.ts"
+  ],
+  "red": {
+    "command": "node_modules/.bin/vitest run tests/run/gates/readiness-declaration.spec.ts -t BUG-1037",
+    "exit": 1,
+    "output": "AssertionError confirmed in Wave 1 RED run"
+  },
+  "green": {
+    "command": "node_modules/.bin/vitest run tests/run/gates/readiness-declaration.spec.ts -t BUG-1037",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/run/gates/readiness-declaration.spec.ts"
+  }
+}
+```

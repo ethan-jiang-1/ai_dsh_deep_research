@@ -203,6 +203,9 @@ export function parseBriefDocument(
   }
 
   const tensions: BriefTension[] = []
+  if (parsed.tensions !== undefined && !Array.isArray(parsed.tensions)) {
+    return { ok: false, error: 'tensions must be an array' }
+  }
   if (Array.isArray(parsed.tensions)) {
     for (const item of parsed.tensions) {
       if (!isPlainRecord(item)) return { ok: false, error: 'tension item must be an object' }
@@ -225,6 +228,9 @@ export function parseBriefDocument(
   }
 
   const comparisons: BriefComparison[] = []
+  if (parsed.comparisons !== undefined && !Array.isArray(parsed.comparisons)) {
+    return { ok: false, error: 'comparisons must be an array' }
+  }
   if (Array.isArray(parsed.comparisons)) {
     for (const [index, item] of parsed.comparisons.entries()) {
       if (!isPlainRecord(item)) return { ok: false, error: 'comparison item must be an object' }
@@ -248,18 +254,22 @@ export function parseBriefDocument(
         const metricLabel = optionalString(r.metricLabel)
         let barPct: number | undefined
         if (r.barPct !== undefined) {
-          if (typeof r.barPct !== 'number' || !Number.isFinite(r.barPct)) {
-            return { ok: false, error: `comparisons[${String(index)}].rows[${String(rowIndex)}].barPct must be a finite number` }
+          if (typeof r.barPct !== 'number' || !Number.isFinite(r.barPct) || r.barPct < 0 || r.barPct > 100) {
+            return { ok: false, error: `comparisons[${String(index)}].rows[${String(rowIndex)}].barPct must be a number in 0..100` }
           }
-          barPct = Math.max(0, Math.min(100, r.barPct))
+          barPct = r.barPct
         }
         const barTone = parseBarTone(r.barTone)
         if (r.barTone !== undefined && barTone === undefined) {
           return { ok: false, error: `comparisons[${String(index)}].rows[${String(rowIndex)}].barTone must be one of accent | positive | warning | danger | neutral` }
         }
-        const cells = Array.isArray(r.cells)
-          ? r.cells.filter((c): c is string => typeof c === 'string')
-          : undefined
+        let cells: string[] | undefined
+        if (r.cells !== undefined) {
+          if (!Array.isArray(r.cells) || r.cells.some(c => typeof c !== 'string')) {
+            return { ok: false, error: `comparisons[${String(index)}].rows[${String(rowIndex)}].cells must be an array of strings` }
+          }
+          cells = [...r.cells]
+        }
         const trap = optionalString(r.trap)
         const tier = parseTier(r.tier)
         if (r.tier !== undefined && tier === undefined) {
@@ -280,9 +290,13 @@ export function parseBriefDocument(
         })
       }
       const cSub = optionalString(item.subtitle)
-      const columns = Array.isArray(item.columns)
-        ? item.columns.filter((c): c is string => typeof c === 'string')
-        : undefined
+      let columns: string[] | undefined
+      if (item.columns !== undefined) {
+        if (!Array.isArray(item.columns) || item.columns.some(c => typeof c !== 'string')) {
+          return { ok: false, error: `comparisons[${String(index)}].columns must be an array of strings` }
+        }
+        columns = [...item.columns]
+      }
       comparisons.push({
         title: cTitle,
         kind,
@@ -294,6 +308,9 @@ export function parseBriefDocument(
   }
 
   const decisions: BriefDecision[] = []
+  if (parsed.decisions !== undefined && !Array.isArray(parsed.decisions)) {
+    return { ok: false, error: 'decisions must be an array' }
+  }
   if (Array.isArray(parsed.decisions)) {
     for (const [index, item] of parsed.decisions.entries()) {
       if (!isPlainRecord(item)) return { ok: false, error: 'decision item must be an object' }
@@ -323,20 +340,23 @@ export function parseBriefDocument(
   if (!isPlainRecord(parsed.boundaries)) return { ok: false, error: 'missing boundaries' }
   let verifiedCount = 0
   if (parsed.boundaries.verifiedCount !== undefined) {
-    if (typeof parsed.boundaries.verifiedCount !== 'number' || !Number.isFinite(parsed.boundaries.verifiedCount)) {
-      return { ok: false, error: 'boundaries.verifiedCount must be a finite number' }
+    if (typeof parsed.boundaries.verifiedCount !== 'number' || !Number.isSafeInteger(parsed.boundaries.verifiedCount) || parsed.boundaries.verifiedCount < 0) {
+      return { ok: false, error: 'boundaries.verifiedCount must be a non-negative safe integer' }
     }
-    verifiedCount = Math.max(0, Math.floor(parsed.boundaries.verifiedCount))
+    verifiedCount = parsed.boundaries.verifiedCount
   }
   let reviewRounds: number | undefined
   if (parsed.boundaries.reviewRounds !== undefined) {
-    if (typeof parsed.boundaries.reviewRounds !== 'number' || !Number.isFinite(parsed.boundaries.reviewRounds)) {
-      return { ok: false, error: 'boundaries.reviewRounds must be a finite number' }
+    if (typeof parsed.boundaries.reviewRounds !== 'number' || !Number.isSafeInteger(parsed.boundaries.reviewRounds) || parsed.boundaries.reviewRounds < 0) {
+      return { ok: false, error: 'boundaries.reviewRounds must be a non-negative safe integer' }
     }
-    reviewRounds = Math.max(0, Math.floor(parsed.boundaries.reviewRounds))
+    reviewRounds = parsed.boundaries.reviewRounds
   }
   const tierBreakdown = optionalString(parsed.boundaries.tierBreakdown)
   const blindspots: BriefBlindspot[] = []
+  if (parsed.boundaries.blindspots !== undefined && !Array.isArray(parsed.boundaries.blindspots)) {
+    return { ok: false, error: 'boundaries.blindspots must be an array' }
+  }
   if (Array.isArray(parsed.boundaries.blindspots)) {
     for (const [index, b] of parsed.boundaries.blindspots.entries()) {
       if (!isPlainRecord(b)) return { ok: false, error: 'blindspot item must be an object' }
@@ -356,9 +376,13 @@ export function parseBriefDocument(
       })
     }
   }
-  const nextPriorities = Array.isArray(parsed.boundaries.nextPriorities)
-    ? parsed.boundaries.nextPriorities.filter((s): s is string => typeof s === 'string' && s.trim() !== '')
-    : undefined
+  let nextPriorities: string[] | undefined
+  if (parsed.boundaries.nextPriorities !== undefined) {
+    if (!Array.isArray(parsed.boundaries.nextPriorities) || parsed.boundaries.nextPriorities.some(s => typeof s !== 'string')) {
+      return { ok: false, error: 'boundaries.nextPriorities must be an array of strings' }
+    }
+    nextPriorities = parsed.boundaries.nextPriorities.filter(s => s.trim() !== '')
+  }
 
   const confidenceNote = optionalString(parsed.thesis.confidenceNote)
 

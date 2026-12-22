@@ -176,9 +176,13 @@ function executeUpsertEntry(
       const priorTarget = priorEntries.find(entry => entry.name === result.name)
       const expectedDefault = defaultAction === 'set' || priorTarget?.isDefault === true
       const expectedDefaults = defaultAction === 'set' ? [result.name] : priorDefaults
-      const actualNames = savedEntries.map(entry => entry.name)
+      const priorSurvivors = priorEntries
+        .filter(entry => entry.name !== result.name)
+        .map(entry => ({ ...entry, isDefault: expectedDefaults.includes(entry.name) }))
+      const actualSurvivors = savedEntries.filter(entry => entry.name !== result.name)
       if (savedMatches.length !== 1 || saved === undefined
-        || (result.action === 'created' && priorNames.some(priorName => !actualNames.includes(priorName)))
+        || priorNames.filter(n => n !== result.name).length !== actualSurvivors.length
+        || JSON.stringify(actualSurvivors) !== JSON.stringify(priorSurvivors)
         || JSON.stringify(defaults.map(entry => entry.name)) !== JSON.stringify(expectedDefaults)
         || saved.provenance !== parsed.provenance
         || (saved.meta?.summary ?? null) !== expectedSection(parsed.meta?.summary ?? null)

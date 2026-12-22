@@ -441,3 +441,12 @@ test('BUG-1002 decodeDeliveredReceipt / deliveryFromReceipt：拒绝穿越 slug 
   assert.equal(decodeDeliveredReceipt(good).ok, true)
   assert.equal(deliveryFromReceipt(good)?.path, 'drt_demo-1/final/v2.md')
 })
+
+// 负例留证 2026-12-22：BUG-1041 — finalPathOf / finalPathOfWithin / isFinalAddress 路径边界一致性。
+test('BUG-1041 final-target：拒绝 backups/ 与 %2F 编码分隔符，支持根 cwd 与 .. 折叠', () => {
+  assert.equal(finalPathOf('/ws/backups/drt_x/final/v1.md'), null, 'backups/ 非束容器须拒绝')
+  assert.equal(finalPathOf('/ws/fixtures/drt_x/final/v1.md'), null, 'fixtures/ 非束容器须拒绝')
+  assert.equal(finalPathOfWithin('/drt_x/final/v1.md', '/'), 'drt_x/final/v1.md', '根 cwd / 下不得双斜杠失配')
+  assert.equal(isFinalAddress('dsh-resource://file/session/s1/archive%2Fdrt_x/final.md'), false, '段内 %2F 编码分隔符不得误认领')
+  assert.equal(isFinalAddress('dsh-resource://file/session/s1/drt_x/final.md'), true)
+})

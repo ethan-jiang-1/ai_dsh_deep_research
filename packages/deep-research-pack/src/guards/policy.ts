@@ -163,8 +163,8 @@ function guardHome(): string {
   return home.replaceAll('\\', '/').replace(/\/+$/, '')
 }
 
-/** BUG-879：POSIX isAbsolute 不认 Windows 盘符路径；guard 面必须同时识别两种根。 */
-const isAnyAbsolutePath = (value: string): boolean => isAbsolute(value) || /^[A-Za-z]:\//.test(value.replaceAll('\\', '/'))
+/** BUG-879 / BUG-1014：POSIX isAbsolute 不认 Windows 盘符路径；guard 面必须同时识别两种根。 */
+export const isAnyAbsolutePath = (value: string): boolean => isAbsolute(value) || /^[A-Za-z]:\//.test(value.replaceAll('\\', '/'))
 
 /** `~/` 展开不得经过 `path.join`（它会词法折叠 `..`，重新制造 symlink/.. 绕过）。 */
 export function expandGuardHome(raw: string): string {
@@ -369,7 +369,7 @@ const CRITIC_RESTRICTED_BARE_REL_RE = new RegExp(
 )
 
 function resolvedGuardCandidates(norm: string, cwd?: string): readonly string[] {
-  if (isAbsolute(norm) || typeof cwd !== 'string' || cwd.trim() === '') return [norm]
+  if (isAnyAbsolutePath(norm) || typeof cwd !== 'string' || cwd.trim() === '') return [norm]
   const lexicalAbs = posix.normalize(resolve(cwd, norm).replaceAll('\\', '/')).replace(/\/+$/, '')
   const physicalAbs = resolvePhysicalAbsolute(`${cwd.trim().replaceAll('\\', '/').replace(/\/+$/, '')}/${norm}`)
   return physicalAbs !== lexicalAbs ? [norm, lexicalAbs, physicalAbs] : [norm, lexicalAbs]
@@ -545,7 +545,7 @@ export function isWorkspaceConfigTarget(
   const norm = normalizeGuardPath(pathStr, effectiveBase)
   if (norm === null || isRepoScaffoldPath(norm, workspaceRoot ?? effectiveBase)) return false
   if (typeof workspaceRoot !== 'string' || workspaceRoot.trim() === '') {
-    return !isAbsolute(norm) && norm.toLowerCase() === expected
+    return !isAnyAbsolutePath(norm) && norm.toLowerCase() === expected
   }
   const absoluteRaw = guardAbsoluteRaw(pathStr, effectiveBase ?? workspaceRoot)
   if (absoluteRaw === null) return false
@@ -556,7 +556,7 @@ export function isWorkspaceConfigTarget(
   for (const base of [lexicalBase, physicalBase]) {
     for (const target of [targetLexical, targetAbs]) {
       const computed = relative(base, target).replaceAll('\\', '/')
-      if (computed !== '' && !computed.startsWith('..') && !isAbsolute(computed) && computed.toLowerCase() === expected) return true
+      if (computed !== '' && !computed.startsWith('..') && !isAnyAbsolutePath(computed) && computed.toLowerCase() === expected) return true
     }
   }
   return false
@@ -589,15 +589,15 @@ export function isWorkspaceDefaultsTarget(
 function presentPathForRoot(raw: string, cwd?: string, workspaceRoot?: string): string | null {
   const norm = normalizeGuardPath(raw, cwd)
   if (norm === null) return null
-  if (isAbsolute(norm) || typeof cwd !== 'string' || cwd.trim() === '') return norm
+  if (isAnyAbsolutePath(norm) || typeof cwd !== 'string' || cwd.trim() === '') return norm
   const root = workspaceRoot ?? cwd
   if (typeof root !== 'string' || root.trim() === '') return norm
-  const cwdAbs = isAbsolute(cwd) ? cwd : resolve(cwd)
+  const cwdAbs = isAnyAbsolutePath(cwd) ? cwd : resolve(cwd)
   const cwdPhysical = resolvePhysicalAbsolute(cwdAbs.replaceAll('\\', '/')).replace(/\/+$/, '')
   const abs = `${cwdPhysical}/${norm}`
   const rootPhysical = resolvePhysicalAbsolute(root.trim().replaceAll('\\', '/'))
   const rel = relative(rootPhysical, abs).replaceAll('\\', '/')
-  if (rel !== '' && !rel.startsWith('..') && !isAbsolute(rel)) return rel
+  if (rel !== '' && !rel.startsWith('..') && !isAnyAbsolutePath(rel)) return rel
   return abs
 }
 
@@ -725,7 +725,7 @@ function resolveFinalWithinCwd(
   const direct = finalPathOfWithin(pathStr, cwd)
   if (direct !== null) return { normFinal: direct, baseDir: cwd }
   const trimmed = cwd.trim().replaceAll('\\', '/')
-  const baseAbs = isAbsolute(trimmed) ? trimmed : resolve(trimmed).replaceAll('\\', '/')
+  const baseAbs = isAnyAbsolutePath(trimmed) ? trimmed : resolve(trimmed).replaceAll('\\', '/')
   const physicalCwd = resolvePhysicalAbsolute(baseAbs)
   const physical = finalPathOfWithin(pathStr, physicalCwd)
   return physical !== null ? { normFinal: physical, baseDir: physicalCwd } : null
@@ -824,7 +824,9 @@ export function validatePresentGuard(input: {
     if (canonicalRel === null) {
       return '[guard:present-prereq] 交付副本必须在当前研究工作区内且属于 drt_<slug>/final 族。'
     }
-    const bundleAbs = resolve(resolved.baseDir, canonicalRel).replaceAll('\\', '/')
+    const bundleAbs = /^[A-Za-z]:[\\/]/.test(resolved.baseDir)
+      ? `${resolved.baseDir.replaceAll('\\', '/').replace(/\/+$/, '')}/${canonicalRel.replace(/^\/+|\/+$/g, '')}`
+      : resolve(resolved.baseDir, canonicalRel).replaceAll('\\', '/')
     const key = bundleAbs
     let entry = byBundle.get(key)
     if (entry === undefined) {

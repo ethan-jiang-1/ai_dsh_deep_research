@@ -170,7 +170,8 @@ export function verdictAnalysisOf(reviewText: string | null | undefined): Verdic
     const roundMatch = ROUND_HEADING.exec(line)
     const roundValue = roundMatch?.[2]
     const roundNo = roundMatch?.[1]
-    if (roundValue !== undefined && roundNo !== undefined) {
+    const roundTemplate = /readiness(?:\s*[（(][^）)\n|]{1,8}[）)])?\s*[:：]\s*(?:\*\*|__|`{1,2})?\s*PASS\s*\|\s*FAIL[\s`*_]*$/i.test(line)
+    if (roundValue !== undefined && roundNo !== undefined && !template && !roundTemplate) {
       candidates.push({ value: roundValue.toUpperCase() as Readiness, round: Number(roundNo), index })
     }
   }
@@ -306,7 +307,10 @@ export function parseReadinessDeclaration(
     for (const key of COUNT_KEYS) {
       if (!(key in rawCounts)) { problems.push(`counts 缺 ${key}`); continue }
       const value = rawCounts[key]
-      if (!Number.isInteger(value) || (value as number) < 0) { problems.push(`counts.${key} 必须是 ≥0 的整数`); continue }
+      if (!Number.isSafeInteger(value) || (value as number) < 0 || (value as number) > MAX_REVIEW_ROUND) {
+        problems.push(`counts.${key} 必须是 0–${MAX_REVIEW_ROUND} 的安全整数`)
+        continue
+      }
       normalized[key] = value as number
     }
     if (problems.length === 0) {
@@ -492,7 +496,7 @@ export function runTypeFromQuestionText(questionText: string | null | undefined)
   }
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]
-    if (line === undefined || !/^#{1,6}\s*(?:研究类型|research[ _-]?type)\s*$/.test(stripMd(line))) continue
+    if (line === undefined || !/^#{1,6}\s*(?:研究类型|research[ _-]?type)\s*$/i.test(stripMd(line))) continue
     let j = i + 1
     while (j < lines.length && (lines[j] ?? '').trim() === '') j += 1
     const value = lines[j]?.trim() ?? ''

@@ -29,11 +29,13 @@ function replaceCitationsAvoidingLinks(plain: string): string {
     chunk.replace(CITATION_RE, (full, p1?: string, p2?: string, offset?: number) => {
       if (typeof offset === 'number' && isEscapedAt(chunk, offset)) return full
       const target = p1 ?? p2
-      if (target === undefined || target.includes('..')) return full
+      if (target === undefined || target.split('/').includes('..')) return full
       return `${full}(${target})`
     })
+  if (!plain.includes('](')) return flushPlain(plain)
   while (i < plain.length) {
     if (plain[i] === '[' && !isEscapedAt(plain, i)) {
+      if (plain.indexOf('](', i) === -1) break
       let depth = 1
       let j = i + 1
       while (j < plain.length && depth > 0) {
@@ -43,10 +45,20 @@ function replaceCitationsAvoidingLinks(plain: string): string {
         j += 1
       }
       if (depth === 0 && plain[j] === '(') {
+        // 跳过完整 URL 目的地（支持成对括号与转义字符）
+        let k = j + 1
+        let parenDepth = 1
+        while (k < plain.length && parenDepth > 0) {
+          if (plain[k] === '\\') { k += 2; continue }
+          if (plain[k] === '(') parenDepth += 1
+          else if (plain[k] === ')') parenDepth -= 1
+          k += 1
+        }
+        const skipEnd = parenDepth === 0 ? k : j + 1
         out += flushPlain(plain.slice(plainStart, i))
-        out += plain.slice(i, j)
-        plainStart = j
-        i = j
+        out += plain.slice(i, skipEnd)
+        plainStart = skipEnd
+        i = skipEnd
         continue
       }
     }
@@ -103,7 +115,21 @@ export function linkifyEvidenceCitations(markdown: string): string {
   const normalized = markdown.replace(/\r\n?/g, '\n')
   const lines = normalized.split('\n')
   const fences = scanMarkdownFences(normalized)
+  let inIndentedCode = false
   return lines
-    .map((line, idx) => (fences[idx]?.inFence || fences[idx]?.isFenceBoundary ? line : linkifyInlineSegment(line)))
+    .map((line, idx) => {
+      if (fences[idx]?.inFence || fences[idx]?.isFenceBoundary) {
+        inIndentedCode = false
+        return line
+      }
+      const isIndented = /^(?: {4}|\t)/.test(line)
+      const prevLine = idx > 0 ? (lines[idx - 1] ?? '') : ''
+      if (isIndented && (inIndentedCode || prevLine.trim() === '')) {
+        inIndentedCode = true
+        return line
+      }
+      if (line.trim() !== '') inIndentedCode = false
+      return linkifyInlineSegment(line)
+    })
     .join('\n')
 }

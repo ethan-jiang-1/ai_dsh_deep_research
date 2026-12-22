@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 修复落地
 severity: P1
 opened: 2026-12-22
 source: contract
@@ -7,7 +7,7 @@ source: contract
 
 # BUG-1019：resolveStartupWorkspace 未把调用方 env 传给 workspaceProblem 且未 trim 环境变量路径
 
-> 严重级别：P1｜发现：2026-12-22｜状态：排查中
+> 严重级别：P1｜发现：2026-12-22｜状态：修复落地
 
 ## 抓法
 
@@ -23,7 +23,7 @@ Charter C2（RE-51 / RE-31）：以隔离 `env` 调用 `resolveStartupWorkspace`
 - 表面 / 边界：startup / doctor（startup/settings.ts · doctor/dsh-home.ts） / ② 行为
 - DSH 不变量：fail-loud — 注入环境的函数不得悄悄回退读全局 `process.env`
 - 触及面：入口链 / startup
-- 授权：用户 2026-12-22 直派探索（只报不修；进入修复就绪前由用户拍板优先级）
+- 授权：用户 2026-12-22 直派修复（本轮 goal）
 - 批：2026-12-22 classics 第五轮探索（post-MCP-V2 全仓深度扫描，C1–C8）
 
 ## 复现
@@ -52,3 +52,26 @@ resolveStartupWorkspace({ DEEP_RESEARCH_WORKSPACE: '  /tmp  ' }, {})
 ## 修复判据
 
 - 传入 `env` 中 `HOME`/`DSH_HOME` 等于工作区时返回拒绝原因；`"  /tmp  "` 与 `" ~/work "` 正确 trim 并展开。
+
+## 修复落地（2026-12-22）
+
+```json fix-evidence
+{
+  "changes": [
+    "packages/deep-research-pack/src/startup/settings.ts",
+    "tests/pack/startup/startup.spec.ts"
+  ],
+  "red": {
+    "command": "node_modules/.bin/vitest run tests/pack/startup/startup.spec.ts -t BUG-1019",
+    "exit": 1,
+    "output": "AssertionError confirmed in Wave 1 RED run"
+  },
+  "green": {
+    "command": "node_modules/.bin/vitest run tests/pack/startup/startup.spec.ts -t BUG-1019",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/pack/startup/startup.spec.ts"
+  }
+}
+```

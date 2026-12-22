@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 修复落地
 severity: P1
 opened: 2026-12-22
 source: contract
@@ -7,7 +7,7 @@ source: contract
 
 # BUG-1033：upsertMethodEntry 全篇压空行破坏无关围栏块，且 executeUpsertEntry update 路径漏检幸存者守恒
 
-> 严重级别：P1｜发现：2026-12-22｜状态：排查中
+> 严重级别：P1｜发现：2026-12-22｜状态：修复落地
 
 ## 抓法
 
@@ -23,7 +23,7 @@ Charter C3（RE-51 / RE-31）：按 RE-31 PBT 幸存者守恒性质审查 `upser
 - 表面 / 边界：pack lib/tool（method-library-write.ts · method-library-tool.ts） / ② 行为
 - DSH 不变量：fail-loud — 编辑单条不得污染无关条目，回读须验证全部非目标条目无损
 - 触及面：pack 公共行为
-- 授权：用户 2026-12-22 直派探索（只报不修；进入修复就绪前由用户拍板优先级）
+- 授权：用户 2026-12-22 直派修复（本轮 goal）
 - 批：2026-12-22 classics 第五轮探索（post-MCP-V2 全仓深度扫描，C1–C8）
 
 ## 复现
@@ -52,3 +52,27 @@ const next = (text.slice(0, start) + block + tail).replace(/\n{3,}/g, '\n\n') //
 ## 修复判据
 
 - 更新条目 A 后无关条目 B 代码块内的多行空行原样保留；注入损坏非目标条目的 mutant 被 `executeUpsertEntry` 在 `updated` 路径拦截。
+
+## 修复落地（2026-12-22）
+
+```json fix-evidence
+{
+  "changes": [
+    "packages/deep-research-pack/src/lib/method-library/method-library-write.ts",
+    "packages/deep-research-pack/src/method-library-tool.ts",
+    "tests/cockpit/lib/method-library/method-library-write.spec.ts"
+  ],
+  "red": {
+    "command": "node_modules/.bin/vitest run tests/cockpit/lib/method-library/method-library-write.spec.ts -t BUG-1033",
+    "exit": 1,
+    "output": "AssertionError confirmed in Wave 1 RED run"
+  },
+  "green": {
+    "command": "node_modules/.bin/vitest run tests/cockpit/lib/method-library/method-library-write.spec.ts -t BUG-1033",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/cockpit/lib/method-library/method-library-write.spec.ts"
+  }
+}
+```

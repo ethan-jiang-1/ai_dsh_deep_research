@@ -67,3 +67,21 @@ test('BUG-121 phase 行接受行尾注释，review 注释仍 false', () => {
   assert.equal(isCompletedMethodSourceRun({ ...base, runHeader: { kind: 'ok', text: '- phase: accepted # briefing | research | accepted\n', eof: true } }), true)
   assert.equal(isCompletedMethodSourceRun({ ...base, runHeader: { kind: 'ok', text: '- phase: review # x\n', eof: true } }), false)
 })
+
+// 负例留证 2026-12-22：BUG-1032 — isCompletedMethodSourceRun 未遮罩围栏，代码块内 phase: accepted 冒充验收。
+test('BUG-1032 isCompletedMethodSourceRun：代码围栏内的 phase: accepted 不得算已验收', () => {
+  const base: Omit<Parameters<typeof isCompletedMethodSourceRun>[0], 'runHeader'> = {
+    hasFinalVersion: true, hasDeliverableContent: true, hasDeliveredRecord: true, hasLegacyAcceptance: false,
+    question: { kind: 'ok', text: '# Q\n' },
+  }
+  assert.equal(
+    isCompletedMethodSourceRun({ ...base, runHeader: { kind: 'ok', text: '# Run\n```yaml\nphase: accepted\n```\n## Body\n', eof: true } }),
+    false,
+    '围栏内 phase: accepted 不得冒充验收',
+  )
+  assert.equal(
+    isCompletedMethodSourceRun({ ...base, runHeader: { kind: 'ok', text: '\uFEFF- phase: accepted\n## Body\n', eof: true } }),
+    true,
+    '正控：BOM + 正文头部 - phase: accepted 仍有效',
+  )
+})

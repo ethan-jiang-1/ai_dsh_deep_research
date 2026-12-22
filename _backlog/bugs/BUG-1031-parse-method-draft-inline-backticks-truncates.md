@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 修复落地
 severity: P1
 opened: 2026-12-22
 source: contract
@@ -7,7 +7,7 @@ source: contract
 
 # BUG-1031：parseMethodDraft 用朴素正则匹配围栏——字段内含 ```json 直接截断草稿丢弃后续字段
 
-> 严重级别：P1｜发现：2026-12-22｜状态：排查中
+> 严重级别：P1｜发现：2026-12-22｜状态：修复落地
 
 ## 抓法
 
@@ -23,7 +23,7 @@ coach 输出的 `method-draft` 字段正文含 ```` ```json ```` 时，被当成
 - 表面 / 边界：pack lib（src/lib/method-library/method-draft.ts） / ② 行为
 - DSH 不变量：fail-loud — 全仓 Markdown 围栏抽取须复用唯一 CommonMark 正本 `extractFencedBlocks`
 - 触及面：pack 公共行为
-- 授权：用户 2026-12-22 直派探索（只报不修；进入修复就绪前由用户拍板优先级）
+- 授权：用户 2026-12-22 直派修复（本轮 goal）
 - 批：2026-12-22 classics 第五轮探索（post-MCP-V2 全仓深度扫描，C1–C8）
 
 ## 复现
@@ -50,3 +50,26 @@ parseMethodDraft('```method-draft\n## Test\n- 找来源: 解析 ```json 块\n- �
 ## 修复判据
 
 - 字段内含 ```` ```json ```` 的 draft 完整保留四字段；`~~~~` 或长度匹配的闭合围栏按 CommonMark 正常识别。
+
+## 修复落地（2026-12-22）
+
+```json fix-evidence
+{
+  "changes": [
+    "packages/deep-research-pack/src/lib/method-library/method-draft.ts",
+    "tests/cockpit/lib/method-library/method-draft.spec.ts"
+  ],
+  "red": {
+    "command": "node_modules/.bin/vitest run tests/cockpit/lib/method-library/method-draft.spec.ts -t BUG-1031",
+    "exit": 1,
+    "output": "AssertionError confirmed in Wave 1 RED run"
+  },
+  "green": {
+    "command": "node_modules/.bin/vitest run tests/cockpit/lib/method-library/method-draft.spec.ts -t BUG-1031",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/cockpit/lib/method-library/method-draft.spec.ts"
+  }
+}
+```

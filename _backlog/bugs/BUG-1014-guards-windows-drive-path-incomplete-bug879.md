@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 修复落地
 severity: P1
 opened: 2026-12-22
 source: contract
@@ -7,7 +7,7 @@ source: contract
 
 # BUG-1014：BUG-879 修复不全：guards 仍有 6 处用 POSIX isAbsolute() / startsWith("/") 破坏 Windows 盘符路径
 
-> 严重级别：P1｜发现：2026-12-22｜状态：排查中
+> 严重级别：P1｜发现：2026-12-22｜状态：修复落地
 
 ## 抓法
 
@@ -23,7 +23,7 @@ Charter C1（RE-51 / RE-31）：在 macOS 上向 `validatePresentGuard` 传入 `
 - 表面 / 边界：pack guards（guards/policy.ts · guards/index.ts） / ② 行为
 - DSH 不变量：fail-loud — 路径判定在 POSIX/Windows 盘符路径上语义一致
 - 触及面：pack 公共行为
-- 授权：用户 2026-12-22 直派探索（只报不修；进入修复就绪前由用户拍板优先级）
+- 授权：用户 2026-12-22 直派修复（本轮 goal）
 - 批：2026-12-22 classics 第五轮探索（post-MCP-V2 全仓深度扫描，C1–C8）
 
 ## 复现
@@ -51,3 +51,27 @@ validatePresentGuard({ args: { files: [{ path: 'C:/ws/drt_x/final/v1.md' }] }, c
 
 - 上述 6 处在 POSIX 宿主下处理 `C:/ws/drt_x/final/v1.md` 均能正确识别绝对盘符路径，不再拼接 `process.cwd()`。
 - 负控：普通相对路径 `drt_x/final/v1.md` 行为不变。
+
+## 修复落地（2026-12-22）
+
+```json fix-evidence
+{
+  "changes": [
+    "packages/deep-research-pack/src/guards/policy.ts",
+    "packages/deep-research-pack/src/guards/index.ts",
+    "tests/pack/guards/guards-effect.spec.ts"
+  ],
+  "red": {
+    "command": "node_modules/.bin/vitest run tests/pack/guards/guards-effect.spec.ts -t BUG-1014",
+    "exit": 1,
+    "output": "AssertionError confirmed in Wave 1 RED run"
+  },
+  "green": {
+    "command": "node_modules/.bin/vitest run tests/pack/guards/guards-effect.spec.ts -t BUG-1014",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/pack/guards/guards-effect.spec.ts"
+  }
+}
+```

@@ -168,3 +168,19 @@ test('BUG-1004 provenanceOf：越界或缺失字段的记录不得进入 prov.re
     )
   } finally { cleanup() }
 })
+
+// 负例留证 2026-12-22：BUG-1062 — resolveContainedPath 在 ENOENT 时回溯祖先 realpath、拒悬空 symlink 与 Windows 盘符绝对路径。
+test('BUG-1062 resolveContainedPath：拒绝 symlink 父目录缺失子项、悬空 symlink 与 C:/ 绝对路径', async () => {
+  const { dir, cleanup } = makeRoot()
+  const bundle = join(dir, 'drt_demo')
+  mkdirSync(bundle, { recursive: true })
+  try {
+    symlinkSync('/etc', join(bundle, 'sym'))
+    symlinkSync('/etc/does-not-exist-1062', join(bundle, 'dangling.md'))
+    assert.equal(resolveContainedPath(bundle, 'sym/does-not-exist'), null, 'symlink 父目录外逃缺失目标必须 null')
+    assert.equal(resolveContainedPath(bundle, 'dangling.md'), null, '悬空 symlink 外逃必须 null')
+    assert.equal(resolveContainedPath(bundle, 'C:/Windows/win.ini'), null, 'Windows 盘符绝对路径必须 null')
+    assert.equal(resolveContainedPath(bundle, 'C:\\Windows\\win.ini'), null, 'Windows 反斜杠盘符路径必须 null')
+    assert.equal(resolveContainedPath(bundle, 'evidence/missing-ok.md'), join(bundle, 'evidence', 'missing-ok.md'))
+  } finally { cleanup() }
+})

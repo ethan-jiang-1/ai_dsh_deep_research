@@ -572,3 +572,23 @@ test('BUG-1003 严格 JSON 解码：readArtifact / domain / brief-schema 拒绝�
   } as never, 'delivered.json', { decoder: decodeDeliveredReceipt })
   assert.equal(nestedOk.state, 'ok')
 })
+
+// 负例留证 2026-12-22：BUG-1040 — r1 合法 + r2 损坏时不得泄漏 r1 的 supported 计数；critical 非布尔须拒绝。
+test('BUG-1040 decodeClaimsAndVerdicts：后续轮次损坏清零 stale supported，critical 须为严格布尔', () => {
+  const mixed = decodeClaimsAndVerdicts({
+    claimsText: '{"version":1,"claims":[{"id":"C1","text":"x","critical":true}]}',
+    verdictsTexts: [
+      '{"version":1,"round":1,"verdicts":[{"claim_id":"C1","verdict":"supported"}]}',
+      '{bad json',
+    ],
+  })
+  assert.equal(mixed.verdictsState, 'invalid')
+  assert.equal(mixed.counts.supported, 0, 'r2 损坏时不得沿用 r1 supported:1')
+  assert.equal(mixed.counts.unverified, 1, 'r2 损坏时 claim 须计为 unverified')
+
+  const badCritical = decodeClaimsAndVerdicts({
+    claimsText: '{"version":1,"claims":[{"id":"C1","text":"x","critical":"true"}]}',
+    verdictsTexts: [],
+  })
+  assert.equal(badCritical.claimsState, 'invalid', 'critical: "true" 非布尔必须 invalid')
+})

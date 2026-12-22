@@ -421,3 +421,16 @@ test('BUG-898 readPolicyOf：evidence/FOO.MD 与 evidence/Café.MD 走 eof（与
   assert.equal(readPolicyOf('evidence/Café.MD'), 'eof')
   assert.equal(readPolicyOf('evidence/foo.md'), 'eof')
 })
+
+// 负例留证 2026-12-22：BUG-1041 — run-context safeFile/safeDir 必须拒绝 Windows 盘符绝对路径。
+test('BUG-1041 run-context：view.read / view.list 拒绝 Windows 盘符绝对路径', async () => {
+  const source = fakeSource({ drt_a: { 'question.md': 'Q' } })
+  const opened = await openRun(source, 'drt_a')
+  assert.equal(opened.ok, true)
+  const r = await opened.value.read('C:/etc/passwd')
+  assert.equal(r.ok, false)
+  assert.equal(r.reason, 'unreadable')
+  const l = await opened.value.list('C:\\Windows')
+  assert.equal(l.ok, false)
+  assert.equal(l.reason, 'unreadable')
+})

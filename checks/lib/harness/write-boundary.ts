@@ -6,10 +6,16 @@
 const SECRET_PATTERNS = [
   /\.credentials\.ya?ml$/i,
   /(?:^|\/)\.env(?:\..+)?$/i,
-  /(?:^|\/)\.envrc$/,
+  /(?:\.key|\.pem|\.credentials)\.env\.example$/i,
+  /(?:^|\/)\.envrc$/i,
   /\.(?:pem|key)$/i,
 ]
-const CLAUDE_PATH_RE = /(?:^|\/)\.claude(?:\/|$)|(?:^|\/)CLAUDE(?:\.local)?\.md$/
+const CLAUDE_PATH_RE = /(?:^|\/)\.claude(?:\/|$)|(?:^|\/)CLAUDE(?:\.local)?\.md$/i
+const isSafeEnvExample = (rel: string): boolean => {
+  const base = rel.split('/').pop() ?? ''
+  return base.toLowerCase() === '.env.example'
+    || (base.toLowerCase().endsWith('.env.example') && !/(?:\.key|\.pem|\.credentials)/i.test(base))
+}
 // 冻结件路径 = notes/archived/<class>/yyyy-mm-dd-topic.md（2026-11-30 class 轴落地；
 // 生命周期根下的宪章 AGENTS.md / README.md / manifest.json 不是 Note，不受本守卫）。
 const ARCHIVED_NOTE_RE = /^notes\/archived\/(?:[^/]+\/)+\d{4}-\d{2}-\d{2}-.+\.md$/
@@ -108,14 +114,15 @@ export function evaluateStagedWriteBoundary(input: StagedWriteBoundaryInput): { 
       reasons.push(`本仓不使用 Claude Code，禁止提交 .claude/ 或 CLAUDE.md：${rel}`)
     }
 
-    if (item.status !== 'D' && !rel.endsWith('.env.example') && SECRET_PATTERNS.some(re => re.test(rel))) {
+    if (item.status !== 'D' && !isSafeEnvExample(rel) && SECRET_PATTERNS.some(re => re.test(rel))) {
       reasons.push(`禁止提交凭据/私钥或 .env 敏感文件：${rel}（开发凭据仅放 runtime/harness-home/.credentials.yaml）`)
     }
 
     if (!allowArchived && (ARCHIVED_NOTE_RE.test(rel) || (item.oldPath && ARCHIVED_NOTE_RE.test(item.oldPath)))) {
-      const validArchiveMove = (item.status === 'R' || item.status === 'A')
+      const validArchiveMove = item.status === 'R'
         && ARCHIVED_NOTE_RE.test(rel)
-        && (!item.oldPath || /^(?:notes\/implemented|notes\/proposed)\//.test(item.oldPath))
+        && typeof item.oldPath === 'string'
+        && /^(?:notes\/implemented|notes\/proposed)\//.test(item.oldPath)
       if (item.status === 'M' || item.status === 'D' || !validArchiveMove) {
         reasons.push(`notes/archived/ 为冻结历史记忆，禁止修改或删除已有归档 Note：${rel}（修订结论请新开 implemented Note；确需纠偏加 ALLOW_ARCHIVED_EDIT=1）`)
       }

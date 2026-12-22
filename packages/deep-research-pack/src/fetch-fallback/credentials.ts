@@ -41,11 +41,19 @@ export async function resolveCredential(
  * @returns normalized `/fetch` endpoint URL, or undefined if invalid or credential-bearing.
  */
 export function resolveFetchEndpoint(baseURL: string): string | undefined {
-  const candidate = `${baseURL.replace(/\/+$/u, '')}/fetch`
+  if (typeof baseURL !== 'string' || baseURL.length === 0 || baseURL !== baseURL.trim()) return undefined
   let deployment: URL
-  let destination: URL
   try {
     deployment = new URL(baseURL)
+  } catch {
+    /* @silent-catch: invalid URL maps to undefined per vendor candidate contract */
+    return undefined
+  }
+  if (!/^https?:$/u.test(deployment.protocol)) return undefined
+  if (deployment.search !== '' || deployment.hash !== '') return undefined
+  const candidate = `${baseURL.replace(/\/+$/u, '')}/fetch`
+  let destination: URL
+  try {
     destination = new URL(candidate)
   } catch {
     /* @silent-catch: invalid URL maps to undefined per vendor candidate contract */

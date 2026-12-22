@@ -1,4 +1,5 @@
 import type { MethodLibraryReadResult } from './method-library-read.ts'
+import { maskMarkdownLines } from '../shared/markdown-mask.ts'
 
 export type SourcePreview =
   | { readonly kind: 'ok'; readonly text: string; readonly eof: boolean }
@@ -33,7 +34,7 @@ export function isCompletedMethodSourceRun(evidence: RunCompletionEvidence): boo
   // run.md 的 phase 在**头部**（首个 `##` 之前）；模板写 `- phase:`，旧场写裸 `phase:`（BUG-084）。
   // 正文/代码块里的裸 `phase: accepted` 不得冒充完成凭据。
   const headerText = evidence.runHeader.kind === 'ok'
-    ? evidence.runHeader.text.split(/^##\s/m)[0] ?? ''
+    ? maskMarkdownLines(evidence.runHeader.text).join('\n').split(/^##\s/m)[0] ?? ''
     : ''
   const acceptedHeader = evidence.runHeader.kind === 'ok' && /^(?:-\s*)?phase:\s*accepted(?:\s*#.*)?\s*$/m.test(headerText)
   return (acceptedHeader && evidence.hasDeliveredRecord) || evidence.hasLegacyAcceptance

@@ -7,8 +7,7 @@
  * 缺字段/坏标题不猜——`foldLibrary` 的容错原样返回（字段 null 由页面显示「待定」）。
  */
 import { foldLibrary, type LibraryEntry, type LibraryMeta } from './library-fold.ts'
-
-const FENCE = /```method-draft[ \t]*\r?\n([\s\S]*?)```/g
+import { extractFencedBlocks } from '../shared/markdown-mask.ts'
 
 /**
  * 解析一条 assistant 文本里的方法草稿。
@@ -16,8 +15,8 @@ const FENCE = /```method-draft[ \t]*\r?\n([\s\S]*?)```/g
  * @returns 最后一条完整围栏折出的条目；没有围栏 → null。
  */
 export function parseMethodDraft(text: string): LibraryEntry | null {
-  let last: string | undefined
-  for (const match of text.matchAll(FENCE)) last = match[1]
+  const blocks = extractFencedBlocks(text).filter(block => block.closed && block.info.trim().toLowerCase() === 'method-draft')
+  const last = blocks.at(-1)?.body
   if (last === undefined) return null
   const entry = foldLibrary(last)[0]
   if (entry === undefined) return null

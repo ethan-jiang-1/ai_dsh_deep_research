@@ -129,7 +129,7 @@ export function readPolicyOf(name: string): 'eof' | number {
 function safeDir(raw: string): string | null {
   const normalized = raw.replace(/\\/g, '/').replace(/^\.\//, '').replace(/\/+/g, '/')
   if (normalized === '' || normalized === '.') return ''
-  if (normalized.startsWith('/')) return null
+  if (normalized.startsWith('/') || /^[A-Za-z]:\//.test(normalized)) return null
   const parts = normalized.split('/')
   if (parts.some(part => part === '' || part === '.' || part === '..')) return null
   return normalized

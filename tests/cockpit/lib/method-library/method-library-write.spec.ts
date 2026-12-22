@@ -303,3 +303,54 @@ test('BUG-933 setDefaultMethodEntry：1 合法 + 1 畸形同名须按重名拒�
   assert.match(setDefaultMethodEntry(unique, 'Beta').text, /## Beta（2026-01-01）〔默认偏好〕/)
   assert.throws(() => setDefaultMethodEntry(unique, 'Missing'), /没有「Missing」/)
 })
+
+// 负例留证 2026-12-22：BUG-1028 — upsertMethodEntry 用未遮罩行重算 isDefault，含 HTML 注释的默认条目丢默认。
+test('BUG-1028 upsertMethodEntry：HTML 注释隔开的默认条目 preserve 更新后保留 isDefault', () => {
+  const lib = '## Alpha（2026-12-22）<!-- note -->〔默认偏好〕\n- 找来源: a\n- 怎么核实: b\n- 报告怎么写: c\n- 不承诺: d\n'
+  assert.equal(foldLibrary(lib)[0]?.isDefault, true)
+  const out = upsertMethodEntry(lib, entry('Alpha'), { defaultAction: 'preserve' })
+  assert.equal(out.action, 'updated')
+  assert.equal(foldLibrary(out.text)[0]?.isDefault, true, 'preserve 更新后 isDefault 须仍为 true')
+})
+
+// 负例留证 2026-12-22：BUG-1029 — clearDefaultMethodEntry 遇注释内默认标记死锁且误删 provenance 括号内标记。
+test('BUG-1029 clearDefaultMethodEntry：清除含注释默认标记不死锁，且保留 provenance 括号内标记', async () => {
+  const { clearDefaultMethodEntry } = await import('../../../../packages/deep-research-pack/src/lib/method-library/method-library-write.ts')
+  const commented = '## Alpha（2026-12-22）〔默认<!-- -->偏好〕〔备注〕\n- 找来源: a\n- 怎么核实: b\n- 报告怎么写: c\n- 不承诺: d\n'
+  const clearedComment = clearDefaultMethodEntry(commented)
+  assert.equal(clearedComment.changed, true)
+  assert.equal(foldLibrary(clearedComment.text)[0]?.isDefault, false)
+
+  const inProv = '## Alpha（a〔默认偏好〕）〔默认偏好〕〔备注〕\n- 找来源: a\n- 怎么核实: b\n- 报告怎么写: c\n- 不承诺: d\n'
+  const clearedProv = clearDefaultMethodEntry(inProv)
+  assert.equal(foldLibrary(clearedProv.text)[0]?.isDefault, false)
+  assert.equal(foldLibrary(clearedProv.text)[0]?.provenance, 'a〔默认偏好〕', 'provenance 内标记须原样保留')
+})
+
+// 负例留证 2026-12-22：BUG-1033 — upsertMethodEntry 不得压扁无关条目代码块内的连续空行。
+test('BUG-1033 upsertMethodEntry：仅收敛拼接缝空行，保留无关条目代码块内连续空行', () => {
+  const lib = [
+    '## Alpha（2026-12-22）',
+    '- 找来源: old', '- 怎么核实: b', '- 报告怎么写: c', '- 不承诺: d',
+    '',
+    '## Beta（2026-12-22）',
+    '- 找来源: b1', '- 怎么核实: b2', '- 报告怎么写: b3', '- 不承诺: b4',
+    '```txt',
+    'line1',
+    '',
+    '',
+    'line2',
+    '```',
+    '',
+  ].join('\n')
+  const out = upsertMethodEntry(lib, entry('Alpha'), { defaultAction: 'preserve' })
+  assert.ok(out.text.includes('line1\n\n\nline2'), '无关条目 Beta 代码块内的连续空行须原样保留')
+})
+
+// 负例留证 2026-12-22：BUG-1035 — 方法名缺少 Unicode NFC 归一化，允许 Café(NFC) 与 Cafe\u0301(NFD) 同名共存。
+test('BUG-1035 upsertMethodEntry & foldLibrary：NFC 与 NFD 等价方法名归入同一条目', () => {
+  const lib = '## Caf\u00e9（2026-12-22）\n- 找来源: a\n- 怎么核实: b\n- 报告怎么写: c\n- 不承诺: d\n'
+  const res = upsertMethodEntry(lib, entry('Cafe\u0301'), { defaultAction: 'preserve' })
+  assert.equal(res.action, 'updated', 'NFD Cafe\\u0301 须命中已有 NFC Café')
+  assert.equal(foldLibrary(res.text).length, 1, '不得因 NFC/NFD 差异创建重复条目')
+})
