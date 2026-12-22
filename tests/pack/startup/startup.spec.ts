@@ -470,3 +470,22 @@ test('BUG-1020 readSettings(quarantineCorrupt)：.corrupt 为 symlink 时不得�
     assert.equal(readFileSync(victim, 'utf8'), 'DO-NOT-TOUCH', 'symlink 目标不得被覆写')
   } finally { cleanup(home) }
 })
+
+// 负例留证 2026-12-23：BUG-1082 — 悬垂 symlink 锁或锁超时绝不得无锁穿透覆写 settings.json。
+test('BUG-1082 writeSettings：悬垂 symlink 锁文件必须 fail-closed 抛错且不覆写 settings.json', async () => {
+  const { symlinkSync } = await import('node:fs')
+  const home = temp()
+  const dir = join(home, 'deep-research')
+  mkdirSync(dir, { recursive: true })
+  const original = JSON.stringify({ schemaVersion: 2, workspace: '/keep-me' })
+  writeFileSync(join(dir, 'settings.json'), original)
+  symlinkSync(join(home, 'nonexistent-lock-target'), join(dir, 'settings.json.lock'))
+  try {
+    assert.throws(
+      () => writeSettings({ workspace: '/overwritten-lockless' }, { DSH_HOME: home }),
+      /锁|symlink/i,
+      '悬垂 symlink 锁必须拒绝写入',
+    )
+    assert.equal(readFileSync(join(dir, 'settings.json'), 'utf8'), original, 'settings.json 不得被无锁修改')
+  } finally { cleanup(home) }
+})

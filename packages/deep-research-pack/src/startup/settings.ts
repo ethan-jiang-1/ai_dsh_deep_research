@@ -8,9 +8,10 @@
  * 边界：只存工作区与上次会话；无秘密；不是 DSH Settings（Settings UI 不暴露工作区）。
  */
 import { randomUUID } from 'node:crypto'
-import { chmodSync, closeSync, constants, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, realpathSync, renameSync, rmSync, statSync, unlinkSync, writeSync } from 'node:fs'
+import { chmodSync, closeSync, constants, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, realpathSync, renameSync, statSync, unlinkSync, writeSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { expandHomePath } from '../doctor/dsh-home.ts'
+import { withWorkspaceFileLock } from '../method-library-io.ts'
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { stripBom } from '../lib/shared/text-fold.ts'
 
@@ -147,22 +148,10 @@ export function readSettings(
  */
 export function writeSettings(patch: SettingsPatch, env: NodeJS.ProcessEnv = process.env): ProductSettings {
   const path = settingsPath(env)
-  mkdirSync(dirname(path), { recursive: true, mode: 0o700 })
-  const lockPath = `${path}.lock`
-  let lockFd: number | undefined
-  for (let attempt = 0; attempt < 200; attempt += 1) {
-    try {
-      lockFd = openSync(lockPath, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | (constants.O_NOFOLLOW ?? 0), 0o600)
-      break
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
-      try {
-        if (Date.now() - statSync(lockPath).mtimeMs > 10_000) rmSync(lockPath, { force: true })
-      } catch { /* @silent-catch: race with unlock */ }
-      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 5)
-    }
-  }
-  try {
+  const dir = dirname(path)
+  mkdirSync(dir, { recursive: true, mode: 0o700 })
+  // BUG-1082：统一复用 withWorkspaceFileLock（拒 symlink/悬垂锁/目录、核验 pid+token+(dev,ino)、失败必 throw，绝不无锁覆写）。
+  return withWorkspaceFileLock(dir, 'settings.json.lock', '设置', () => {
     const current = readSettings(env, { quarantineCorrupt: true })
     const base: ProductSettings = current.ok ? current.value : { schemaVersion: SETTINGS_SCHEMA }
     const workspace = patch.workspace ?? base.workspace
@@ -182,12 +171,7 @@ export function writeSettings(patch: SettingsPatch, env: NodeJS.ProcessEnv = pro
       throw error
     }
     return next
-  } finally {
-    if (lockFd !== undefined) {
-      closeSync(lockFd)
-      try { rmSync(lockPath, { force: true }) } catch { /* @silent-catch: unlock cleanup */ }
-    }
-  }
+  })
 }
 
 /** 工作区校验结果：`null` = 可用。 */

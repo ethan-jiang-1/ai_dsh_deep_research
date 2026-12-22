@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 修复落地
 severity: P0
 opened: 2026-12-23
 source: contract
@@ -7,7 +7,7 @@ source: contract
 
 # BUG-1081：guards/policy.ts 三处裸 JSON.parse 绕过 parseStrictJson（claims.json/protocol.json 重复键走私）
 
-> 严重级别：P0｜发现：2026-12-23｜状态：排查中
+> 严重级别：P0｜发现：2026-12-23｜状态：修复落地（Wave 0 P0 已落地，待 Wave 5 统一归档）
 
 ## 抓法
 
@@ -23,7 +23,7 @@ RE-31 Ch.02 ParseGap 审计（对照 Round 5 dfbf98dc 新增的 json-strict.ts�
 - 表面 / 边界：pack guards（src/guards/policy.ts:703,951,972） / ② 行为
 - DSH 不变量：fail-loud — 权威结构化 JSON 解码必须与 `artifact-read`/`domain`/`review-readiness` 同源严格解析
 - 触及面：pack 公共行为 / 交付安全门
-- 授权：等人拍板（P0 不自授权；本轮直派只报不修）
+- 授权：用户 2026-12-23 直派修复（本轮 goal）
 - 批：2026-12-23 classics 第六轮探索（RE-51 × RE-31 全仓深扫 + 第五轮修复复审）
 
 ## 复现
@@ -46,3 +46,26 @@ RE-31 Ch.02 ParseGap 审计（对照 Round 5 dfbf98dc 新增的 json-strict.ts�
 
 - 含重复键/转义重复键的 `claims.json` 与 `protocol.json` 在 `validatePresentGuard` 与 `inspectWrittenArtifact` 均被拒绝。
 - 负控：带 BOM 的合法单键 JSON 仍正常通过。
+
+## 修复落地（2026-12-23）
+
+```json fix-evidence
+{
+  "changes": [
+    "packages/deep-research-pack/src/guards/policy.ts",
+    "tests/pack/guards/guards-effect.spec.ts"
+  ],
+  "red": {
+    "command": "node_modules/.bin/vitest run tests/pack/guards/guards-effect.spec.ts -t \"BUG-1081\"",
+    "exit": 1,
+    "output": "input did not match /重复键|duplicate/i"
+  },
+  "green": {
+    "command": "node_modules/.bin/vitest run tests/pack/guards/guards-effect.spec.ts -t \"BUG-1081\"",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/pack/guards/guards-effect.spec.ts"
+  }
+}
+```

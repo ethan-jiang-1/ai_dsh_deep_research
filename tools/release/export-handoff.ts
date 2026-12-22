@@ -55,7 +55,8 @@ export const FORBIDDEN_ENTRY_PATTERNS = [
   /(?:^|\/)\.git(?:\/|$)/,
   // runtime/ 整目录是纯运行态（零 tracked 文件）；research-workspace 只禁运行产物。
   new RegExp(`^${ARCHIVE_PREFIX.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}runtime(?:/|$)`),
-  new RegExp(`^${ARCHIVE_PREFIX.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}research-workspace/.*(?:^|/)(?:sessions|drt_[^/]+)(?:/|$)`),
+  // BUG-1085：匹配直子目录与嵌套子目录下的 sessions/ 与 drt_*/（原 .* 要求第二个 / 会漏放直子目录）。
+  new RegExp(`^${ARCHIVE_PREFIX.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}research-workspace/(?:.*/)?(?:sessions|drt_[^/]+)(?:/|$)`),
   /_dist\/.*\.tgz$/,
 ]
 

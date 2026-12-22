@@ -249,3 +249,52 @@ test('端口探测与并发保护收敛：port-reclaim 不重复 createServer；
   const runE2eCliSrc = readFileSync(join(ROOT, 'tools/channel/run-e2e.ts'), 'utf8')
   assert.doesNotMatch(runE2eCliSrc, /listenersOn\([^)]*\)\s*\?\?\s*\[\]/, 'run-e2e CLI 不得把 listenersOn 返回 null 按空数组 fail-open')
 })
+
+// 负例留证 2026-12-23：BUG-1084 — port-reclaim 必须绑定 repoRoot/homeDir 属主且拒杀无关 node/日用 ~/.dsh 与 pid <= 1。
+test('BUG-1084 port-reclaim：isOwnListener/isOwnListenerFromLsof 拒杀跨仓/日用 DSH 与路径文本无关进程', () => {
+  const repoRoot = '/repo/ai_dsh_deep_research'
+  const homeDir = '/repo/ai_dsh_deep_research/runtime/harness-home'
+  assert.equal(isOwnListener('node tool.mjs --doc vendor/dsh/apps/cli/src/bin.ts'), false, '命令行参数提及 vendor 路径的无关脚本不得误杀')
+  assert.equal(
+    isOwnListener('node --import tsx/esm /other/repo/vendor/dsh/apps/cli/src/bin.ts --profile deep-research', { repoRoot, homeDir }),
+    false,
+    '其他仓库的 DSH 进程不得被误杀',
+  )
+  assert.equal(
+    isOwnListener('dsh web --profile daily', { repoRoot, homeDir }),
+    false,
+    '未绑定隔离 homeDir 的 dsh web 不得被误杀',
+  )
+  const foreignLsof = parseLsofPidHandles([
+    'p9999',
+    'cnode',
+    'f12',
+    'n/other/repo/vendor/dsh/apps/cli/lib/bin.js',
+    'f13',
+    'n127.0.0.1:3083',
+    'TST=LISTEN',
+  ].join('\n'))
+  assert.equal(isOwnListenerFromLsof(foreignLsof, { port: 3083, repoRoot, homeDir }), false, 'lsof 回退亦须匹配 repoRoot/homeDir')
+  const reclaimSrc = readFileSync(join(ROOT, 'checks/lib/harness/port-reclaim.ts'), 'utf8')
+  assert.match(reclaimSrc, /!Number\.is(?:Safe)?Integer\(\w+\)\s*\|\|\s*\w+\s*<=\s*1/, 'process.kill 前必须校验 pid 为安全整数且 > 1')
+})
+
+// 负例留证 2026-12-23：BUG-1085 — export-handoff FORBIDDEN_ENTRY_PATTERNS 必须拦截 research-workspace 直子目录 drt_* 与 sessions。
+test('BUG-1085 export-handoff：FORBIDDEN_ENTRY_PATTERNS 拦截 research-workspace/drt_* 与 sessions', async () => {
+  const { FORBIDDEN_ENTRY_PATTERNS } = await import('../../../tools/release/export-handoff.ts')
+  assert.equal(
+    FORBIDDEN_ENTRY_PATTERNS.some(r => r.test('ai_dsh_deep_research/research-workspace/drt_secret/final.md')),
+    true,
+    '直子目录 research-workspace/drt_secret/final.md 必须被禁入',
+  )
+  assert.equal(
+    FORBIDDEN_ENTRY_PATTERNS.some(r => r.test('ai_dsh_deep_research/research-workspace/sessions/s1.jsonl')),
+    true,
+    '直子目录 research-workspace/sessions/s1.jsonl 必须被禁入',
+  )
+  assert.equal(
+    FORBIDDEN_ENTRY_PATTERNS.some(r => r.test('ai_dsh_deep_research/research-workspace/nested/drt_secret/final.md')),
+    true,
+    '嵌套子目录 research-workspace/nested/drt_secret/final.md 必须被禁入',
+  )
+})

@@ -245,7 +245,8 @@ export class SdkResearchRunner implements ResearchRunner {
     const earlyPromise = new Promise<EarlyExit>((res) => { resolveEarly = res })
 
     const triggerEarly = (exit: EarlyExit): void => {
-      if (earlyExit !== undefined) return
+      // BUG-1083：abort 优先级高于 suspended，防止取消窗口内返回挂起态。
+      if (earlyExit !== undefined && !(exit.kind === 'aborted' && earlyExit.kind !== 'aborted')) return
       earlyExit = exit
       resolveEarly(exit)
     }

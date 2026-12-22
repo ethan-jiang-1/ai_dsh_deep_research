@@ -102,7 +102,11 @@ export const reclaimPort = async (
       })
       if (decision.action === 'gone') continue
       if (decision.action === 'refuse') return decision.reason
-      try { process.kill(Number(pid), 'SIGKILL') } catch { /* 已死 */ }
+      const targetPid = Number(pid)
+      if (!Number.isSafeInteger(targetPid) || targetPid <= 1) {
+        return `端口 ${port} 返回异常 pid ${String(pid)}——拒绝 SIGKILL`
+      }
+      try { process.kill(targetPid, 'SIGKILL') } catch { /* 已死 */ }
     }
     await sleep(800)
   }

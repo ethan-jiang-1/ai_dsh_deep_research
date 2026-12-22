@@ -560,6 +560,7 @@ export class ResearchService {
   private readonly idempotencyIndex = new Map<string, string>()
   private readonly activeControllers = new Map<string, AbortController>()
   private readonly inflightTasks = new Map<string, Promise<void>>()
+  private readonly abortingJobs = new Set<string>()
   private readonly queue: Array<{ readonly jobId: string; readonly promptText: string; readonly resume: boolean }> = []
   private readonly changeListeners = new Map<string, Set<(job: JobRecord) => void>>()
   private readonly sharedPollTimers = new Map<string, ReturnType<typeof setInterval>>()
@@ -1481,29 +1482,40 @@ export class ResearchService {
     if (isTerminalStatus(job.status)) {
       return job
     }
-    for (let i = this.queue.length - 1; i >= 0; i -= 1) {
-      if (this.queue[i]?.jobId === job.jobId) this.queue.splice(i, 1)
+    this.abortingJobs.add(job.jobId)
+    try {
+      // BUG-1083：循环排空并 abort 所有因竞态新起的代际 controller，绝不留下孤儿 worker。
+      for (;;) {
+        for (let i = this.queue.length - 1; i >= 0; i -= 1) {
+          if (this.queue[i]?.jobId === job.jobId) this.queue.splice(i, 1)
+        }
+        const controller = this.activeControllers.get(job.jobId)
+        if (controller !== undefined && !controller.signal.aborted) {
+          controller.abort(new Error(reason))
+        }
+        const inflight = this.inflightTasks.get(job.jobId)
+        if (inflight === undefined) break
+        await inflight.catch(() => { /* @silent-catch: abort 流程只等待在飞任务清理完成，错误态由 job 记录权威表达 */ })
+        if (!this.activeControllers.has(job.jobId) && !this.inflightTasks.has(job.jobId)) {
+          const hasQueued = this.queue.some(item => item.jobId === job.jobId)
+          if (!hasQueued) break
+        }
+      }
+      const latest = this.jobs.get(job.jobId) ?? job
+      // BUG-953：await 期间 runSingle 可能已落 delivered/partial_unverified/failed 任一终态；终态不可逆。
+      if (isTerminalStatus(latest.status)) return latest
+      const { pendingQuestion: _dropped, ...rest } = latest
+      const aborted: JobRecord = {
+        ...rest,
+        status: 'aborted',
+        updatedAt: new Date().toISOString(),
+        error: { code: 'ABORTED', message: sanitizeHostPaths(reason) },
+      }
+      this.persist(aborted)
+      return aborted
+    } finally {
+      this.abortingJobs.delete(job.jobId)
     }
-    const controller = this.activeControllers.get(job.jobId)
-    if (controller !== undefined) {
-      controller.abort(new Error(reason))
-    }
-    const inflight = this.inflightTasks.get(job.jobId)
-    if (inflight !== undefined) {
-      await inflight.catch(() => { /* @silent-catch: abort 流程只等待在飞任务清理完成，错误态由 job 记录权威表达 */ })
-    }
-    const latest = this.jobs.get(job.jobId) ?? job
-    // BUG-953：await 期间 runSingle 可能已落 delivered/partial_unverified/failed 任一终态；终态不可逆。
-    if (isTerminalStatus(latest.status)) return latest
-    const { pendingQuestion: _dropped, ...rest } = latest
-    const aborted: JobRecord = {
-      ...rest,
-      status: 'aborted',
-      updatedAt: new Date().toISOString(),
-      error: { code: 'ABORTED', message: sanitizeHostPaths(reason) },
-    }
-    this.persist(aborted)
-    return aborted
   }
 
   private enqueueExecution(jobId: string, promptText: string, resume: boolean): void {
@@ -1516,7 +1528,7 @@ export class ResearchService {
       const next = this.queue.shift()
       if (next === undefined) break
       const current = this.jobs.get(next.jobId)
-      if (current === undefined || current.status === 'aborted') continue
+      if (current === undefined || current.status === 'aborted' || this.abortingJobs.has(next.jobId)) continue
       this.activeCount += 1
       const controller = new AbortController()
       this.activeControllers.set(next.jobId, controller)
@@ -1529,8 +1541,8 @@ export class ResearchService {
 
       const task = this.runSingle(running, next.promptText, next.resume, controller.signal)
         .finally(() => {
-          this.activeControllers.delete(next.jobId)
-          this.inflightTasks.delete(next.jobId)
+          if (this.activeControllers.get(next.jobId) === controller) this.activeControllers.delete(next.jobId)
+          if (this.inflightTasks.get(next.jobId) === task) this.inflightTasks.delete(next.jobId)
           this.activeCount = Math.max(0, this.activeCount - 1)
           this.pumpQueue()
         })
@@ -1618,6 +1630,17 @@ export class ResearchService {
     }
 
     if (outcome.kind === 'suspended') {
+      // BUG-1083：若本代已收到 abort 信号或正在 aborting，禁止再落 suspended 唤醒 reply_question 竞态。
+      if (signal.aborted || this.abortingJobs.has(job.jobId)) {
+        const { pendingQuestion: _p, liveStage: _ls, ...rest } = latest
+        this.persist({
+          ...rest,
+          status: 'aborted',
+          updatedAt: now,
+          error: { code: 'ABORTED', message: 'caller_aborted' },
+        })
+        return
+      }
       const { error: _e, ...rest } = latest
       this.persist({
         ...rest,

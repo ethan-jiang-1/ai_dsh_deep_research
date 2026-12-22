@@ -17,6 +17,7 @@ import { parseEvidenceMeta } from '../lib/run/evidence-matrix.ts'
 import { bundleDirOf, finalPathOfWithin, finalVersionOf, readableVersionOf } from '../lib/run/final-target.ts'
 import { parseBriefDocument } from '../lib/run/brief-schema.ts'
 import { decodeProtocol } from '../lib/run/protocol-fold.ts'
+import { parseStrictJson } from '../lib/shared/json-strict.ts'
 import {
   decisionsLines,
   isHitl2DecisionMention,
@@ -214,7 +215,11 @@ function resolvePhysicalAbsolute(rawAbs: string, depth = 0): string {
       target = realpathSync(candidate)
     } catch {
       const link = readlinkSync(candidate)
-      target = isAbsolute(link) || /^[A-Za-z]:[\\/]/.test(link) ? link : resolve(dirname(candidate), link)
+      // BUG-1080：严禁调 path.resolve() 提前词法折叠悬垂相对 symlink 目标里的 `symlink/..`（复现 BUG-792 同类）。
+      const parentDir = dirname(candidate).replaceAll('\\', '/')
+      target = isAbsolute(link) || /^[A-Za-z]:[\\/]/.test(link)
+        ? link
+        : `${parentDir.endsWith('/') ? parentDir : `${parentDir}/`}${link}`
     }
     current = resolvePhysicalAbsolute(target, depth + 1)
   }
@@ -697,17 +702,14 @@ function validateSingleBundlePresent(input: {
       if (claimsText === null) {
         missing.push('review/claims.json 不可读')
       } else {
-        let parsed: unknown
-        let parseOk = true
-        try {
-          parsed = JSON.parse(claimsText.charCodeAt(0) === 0xfeff ? claimsText.slice(1) : claimsText)
-        } catch {
-          parseOk = false
-        }
-        if (!parseOk) {
-          missing.push('review/claims.json 不是合法 JSON')
+        // BUG-1081：统一走 parseStrictJson 拒绝重复键与 Unicode 转义重复键。
+        const strict = parseStrictJson(claimsText)
+        if (!strict.ok) {
+          missing.push(strict.reason === 'duplicate_key'
+            ? `review/claims.json 不合法（${strict.detail}）`
+            : 'review/claims.json 不是合法 JSON')
         } else {
-          const decoded = decodeClaims(parsed)
+          const decoded = decodeClaims(strict.value)
           if (!decoded.ok) {
             missing.push(`review/claims.json 不合法（${decoded.detail}）`)
           } else if (decoded.value.finalRef !== versionNumber) {
@@ -946,13 +948,13 @@ export function inspectWrittenArtifact(pathStr: string, content: string, cwd?: s
   }
 
   if (CLAIMS_RE.test(norm)) {
-    let parsed: unknown
-    try {
-      parsed = JSON.parse(content.charCodeAt(0) === 0xfeff ? content.slice(1) : content)
-    } catch {
-      return '[guard:claims-schema] review/claims.json 不是合法 JSON；请按 content/templates/run/claims.json 重写合法 JSON 对象。'
+    const strict = parseStrictJson(content)
+    if (!strict.ok) {
+      return strict.reason === 'duplicate_key'
+        ? `[guard:claims-schema] review/claims.json 含重复键（${strict.detail}）；请去重后按 content/templates/run/claims.json 重写。`
+        : '[guard:claims-schema] review/claims.json 不是合法 JSON；请按 content/templates/run/claims.json 重写合法 JSON 对象。'
     }
-    const decoded = decodeClaims(parsed)
+    const decoded = decodeClaims(strict.value)
     if (!decoded.ok) {
       return `[guard:claims-schema] review/claims.json 校验失败（${decoded.detail}）；请按 content/templates/run/claims.json 补齐字段。`
     }
@@ -967,13 +969,13 @@ export function inspectWrittenArtifact(pathStr: string, content: string, cwd?: s
   }
 
   if (PROTOCOL_RE.test(norm)) {
-    let parsed: unknown
-    try {
-      parsed = JSON.parse(content.charCodeAt(0) === 0xfeff ? content.slice(1) : content)
-    } catch {
-      return '[guard:protocol-schema] protocol.json 不是合法 JSON；请按 content/templates/run/protocol.json 补齐 schema 与 status 后重写。'
+    const strict = parseStrictJson(content)
+    if (!strict.ok) {
+      return strict.reason === 'duplicate_key'
+        ? `[guard:protocol-schema] protocol.json 含重复键（${strict.detail}）；请去重后按 content/templates/run/protocol.json 重写。`
+        : '[guard:protocol-schema] protocol.json 不是合法 JSON；请按 content/templates/run/protocol.json 补齐 schema 与 status 后重写。'
     }
-    const decoded = decodeProtocol(parsed)
+    const decoded = decodeProtocol(strict.value)
     if (!decoded.ok) {
       return `[guard:protocol-schema] protocol.json 校验失败（${decoded.detail}）；请按 content/templates/run/protocol.json 补齐字段。`
     }

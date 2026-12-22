@@ -263,11 +263,12 @@ export function foldEvidenceMatrix(input: {
   }
 
   const lenses = [...lensSet].sort()
-  const cells: Record<string, Record<string, number>> = {}
-  const cellCards: Record<string, Record<string, EvidenceMeta[]>> = {}
+  // BUG-1079：使用无原型字典，防止 supports: [toString/constructor/valueOf/__proto__] 污染全局内建对象或触发 list.push 崩溃。
+  const cells = Object.create(null) as Record<string, Record<string, number>>
+  const cellCards = Object.create(null) as Record<string, Record<string, EvidenceMeta[]>>
   for (const topic of topics) {
-    const row: Record<string, number> = {}
-    const cardRow: Record<string, EvidenceMeta[]> = {}
+    const row = Object.create(null) as Record<string, number>
+    const cardRow = Object.create(null) as Record<string, EvidenceMeta[]>
     for (const lens of lenses) {
       row[lens] = 0
       cardRow[lens] = []
@@ -278,11 +279,11 @@ export function foldEvidenceMatrix(input: {
   for (const meta of metas) {
     if (meta.lens === null) continue
     for (const topicId of new Set(meta.supports)) {
-      const row = cells[topicId]
-      const cardRow = cellCards[topicId]
-      if (row !== undefined) row[meta.lens] = (row[meta.lens] ?? 0) + 1
+      const row = Object.hasOwn(cells, topicId) ? cells[topicId] : undefined
+      const cardRow = Object.hasOwn(cellCards, topicId) ? cellCards[topicId] : undefined
+      if (row !== undefined) row[meta.lens] = (Object.hasOwn(row, meta.lens) ? (row[meta.lens] ?? 0) : 0) + 1
       if (cardRow !== undefined) {
-        const list = cardRow[meta.lens]
+        const list = Object.hasOwn(cardRow, meta.lens) ? cardRow[meta.lens] : undefined
         if (list !== undefined) list.push(meta)
         else cardRow[meta.lens] = [meta]
       }

@@ -46,13 +46,13 @@
 
 | 编号 | 严重级 | 来源 | 标题 | 状态 |
 |---|---|---|---|---|
-| [BUG-1079](BUG-1079-evidence-matrix-proto-pollution-crash.md) | P0 | contract | foldEvidenceMatrix 原型键污染 JS 内建函数并硬崩溃 | 排查中 |
-| [BUG-1080](BUG-1080-guards-dangling-symlink-resolve-collapse.md) | P0 | contract | resolvePhysicalAbsolute 对悬垂相对 symlink 调 path.resolve 词法折叠绕过 method-library/defaults 守卫 | 排查中 |
-| [BUG-1081](BUG-1081-guards-policy-raw-json-parse-bypass.md) | P0 | contract | guards/policy.ts 三处裸 JSON.parse 绕过 parseStrictJson（claims.json/protocol.json 重复键走私） | 排查中 |
-| [BUG-1082](BUG-1082-settings-write-lockless-fallback-aba.md) | P0 | contract | writeSettings 锁超时/悬垂锁 symlink 时静默无锁覆写 + ABA 误删新锁（BUG-1020 未闭环） | 排查中 |
-| [BUG-1083](BUG-1083-mcp-abort-vs-reply-race-orphan-worker.md) | P0 | contract | MCP abortJob 与 reply_question 竞态导致孤儿 SDK worker 失控且任务永久写死 aborted | 排查中 |
-| [BUG-1084](BUG-1084-port-reclaim-cross-repo-sigkill.md) | P0 | toolchain | port-reclaim 忽略 repoRoot/homeDir 跨仓误杀日用 DSH/Node 且缺少 pid > 1 守卫 | 排查中 |
-| [BUG-1085](BUG-1085-export-handoff-forbidden-regex-bypass.md) | P0 | toolchain | export-handoff 禁入正则漏放 research-workspace/drt_* 与 sessions 直子目录 | 排查中 |
+| [BUG-1079](BUG-1079-evidence-matrix-proto-pollution-crash.md) | P0 | contract | foldEvidenceMatrix 原型键污染 JS 内建函数并硬崩溃 | 修复落地 |
+| [BUG-1080](BUG-1080-guards-dangling-symlink-resolve-collapse.md) | P0 | contract | resolvePhysicalAbsolute 对悬垂相对 symlink 调 path.resolve 词法折叠绕过 method-library/defaults 守卫 | 修复落地 |
+| [BUG-1081](BUG-1081-guards-policy-raw-json-parse-bypass.md) | P0 | contract | guards/policy.ts 三处裸 JSON.parse 绕过 parseStrictJson（claims.json/protocol.json 重复键走私） | 修复落地 |
+| [BUG-1082](BUG-1082-settings-write-lockless-fallback-aba.md) | P0 | contract | writeSettings 锁超时/悬垂锁 symlink 时静默无锁覆写 + ABA 误删新锁（BUG-1020 未闭环） | 修复落地 |
+| [BUG-1083](BUG-1083-mcp-abort-vs-reply-race-orphan-worker.md) | P0 | contract | MCP abortJob 与 reply_question 竞态导致孤儿 SDK worker 失控且任务永久写死 aborted | 修复落地 |
+| [BUG-1084](BUG-1084-port-reclaim-cross-repo-sigkill.md) | P0 | toolchain | port-reclaim 忽略 repoRoot/homeDir 跨仓误杀日用 DSH/Node 且缺少 pid > 1 守卫 | 修复落地 |
+| [BUG-1085](BUG-1085-export-handoff-forbidden-regex-bypass.md) | P0 | toolchain | export-handoff 禁入正则漏放 research-workspace/drt_* 与 sessions 直子目录 | 修复落地 |
 | [BUG-1086](BUG-1086-markdown-mask-list-quote-and-tab-fence.md) | P1 | contract | markdown-mask 漏遮罩列表内嵌套引用 `- > ``` ` 与 `\t` 缩进续行围栏 | 排查中 |
 | [BUG-1087](BUG-1087-raw-json-parse-duplicate-key-cluster.md) | P1 | contract | pack 与 mcp 多处权威 JSON 解码器仍使用裸 JSON.parse（重复键走私与 revision 1e100） | 排查中 |
 | [BUG-1088](BUG-1088-doctor-untrimmed-dsh-home-and-workspace.md) | P1 | contract | doctor 未 trim DSH_HOME 与 DEEP_RESEARCH_WORKSPACE，与 startup/settings 解析分裂（BUG-1019 未闭环） | 排查中 |

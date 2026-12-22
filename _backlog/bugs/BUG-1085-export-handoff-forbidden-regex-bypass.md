@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 修复落地
 severity: P0
 opened: 2026-12-23
 source: toolchain
@@ -7,7 +7,7 @@ source: toolchain
 
 # BUG-1085：export-handoff 禁入正则漏放 research-workspace/drt_* 与 sessions 直子目录
 
-> 严重级别：P0｜发现：2026-12-23｜状态：排查中
+> 严重级别：P0｜发现：2026-12-23｜状态：修复落地（Wave 0 P0 已落地，待 Wave 5 统一归档）
 
 ## 抓法
 
@@ -23,7 +23,7 @@ RE-51 Ch.05 门禁反常探针（对 `FORBIDDEN_ENTRY_PATTERNS` 注入直子目�
 - 表面 / 边界：release toolchain（tools/release/export-handoff.ts:58） / ② 行为
 - DSH 不变量：fail-loud — 交接包不得夹带运行态 bundle 或会话日志
 - 触及面：release / 交付物安全边界
-- 授权：等人拍板（P0 不自授权；本轮直派只报不修）
+- 授权：用户 2026-12-23 直派修复（本轮 goal）
 - 批：2026-12-23 classics 第六轮探索（RE-51 × RE-31 全仓深扫 + 第五轮修复复审）
 
 ## 复现
@@ -46,3 +46,26 @@ RE-51 Ch.05 门禁反常探针（对 `FORBIDDEN_ENTRY_PATTERNS` 注入直子目�
 
 - 直子目录与嵌套子目录下的 `sessions/`、`drt_*/` 均命中拒绝。
 - 负控：`research-workspace/method-library.md` 等非禁项按现有策略处理。
+
+## 修复落地（2026-12-23）
+
+```json fix-evidence
+{
+  "changes": [
+    "tools/release/export-handoff.ts",
+    "tests/run/harness/port-reclaim.spec.ts"
+  ],
+  "red": {
+    "command": "node_modules/.bin/vitest run tests/run/harness/port-reclaim.spec.ts -t \"BUG-1085\"",
+    "exit": 1,
+    "output": "false !== true"
+  },
+  "green": {
+    "command": "node_modules/.bin/vitest run tests/run/harness/port-reclaim.spec.ts -t \"BUG-1085\"",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/run/harness/port-reclaim.spec.ts"
+  }
+}
+```

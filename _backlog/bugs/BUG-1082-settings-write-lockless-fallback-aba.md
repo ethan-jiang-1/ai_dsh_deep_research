@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 修复落地
 severity: P0
 opened: 2026-12-23
 source: contract
@@ -7,7 +7,7 @@ source: contract
 
 # BUG-1082：writeSettings 锁超时/悬垂锁 symlink 时静默无锁覆写 + ABA 误删新锁（BUG-1020 未闭环）
 
-> 严重级别：P0｜发现：2026-12-23｜状态：排查中
+> 严重级别：P0｜发现：2026-12-23｜状态：修复落地（Wave 0 P0 已落地，待 Wave 5 统一归档）
 
 ## 抓法
 
@@ -23,7 +23,7 @@ RE-31 Ch.03 并发锁与异常路径复审（复核 Round 5 BUG-1020 修复代�
 - 表面 / 边界：pack startup（src/startup/settings.ts:154-170） / ② 行为
 - DSH 不变量：fail-loud — 无法获得锁时必须抛错拒绝写入，严禁静默降级无锁覆写
 - 触及面：startup / home 级状态安全
-- 授权：等人拍板（P0 不自授权；本轮直派只报不修）
+- 授权：用户 2026-12-23 直派修复（本轮 goal）
 - 批：2026-12-23 classics 第六轮探索（RE-51 × RE-31 全仓深扫 + 第五轮修复复审）
 
 ## 复现
@@ -46,3 +46,26 @@ RE-31 Ch.03 并发锁与异常路径复审（复核 Round 5 BUG-1020 修复代�
 
 - 悬垂 symlink 锁、活锁超时均抛错且 `settings.json` 逐字节不变。
 - 负控：死主超龄普通锁可正常回收并完成写入。
+
+## 修复落地（2026-12-23）
+
+```json fix-evidence
+{
+  "changes": [
+    "packages/deep-research-pack/src/startup/settings.ts",
+    "tests/pack/startup/startup.spec.ts"
+  ],
+  "red": {
+    "command": "node_modules/.bin/vitest run tests/pack/startup/startup.spec.ts -t \"BUG-1082\"",
+    "exit": 1,
+    "output": "Missing expected exception"
+  },
+  "green": {
+    "command": "node_modules/.bin/vitest run tests/pack/startup/startup.spec.ts -t \"BUG-1082\"",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/pack/startup/startup.spec.ts"
+  }
+}
+```

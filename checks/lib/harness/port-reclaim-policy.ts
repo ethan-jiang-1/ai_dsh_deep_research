@@ -4,14 +4,34 @@
 // 或 `dsh` 可执行；仓库路径子串、tail、任意 node 脚本都不算（否则仓库里的用户服务会被杀）。
 // 当沙箱拦截 `/bin/ps` 报 EPERM 时，回退 `lsof -p <pid> -nP -F pcnT` 句柄 + 监听端口校验。
 // 另承载 BUG-136 的纯编排核：预收割被外部进程拒杀时回落临时空闲端口，finally 整组 SIGKILL + 端口复收割。
-const DSH_ENTRY = /(?:^|\s)(?:\S*[\\/])?(?:node|nodejs)(?:\.exe)?\s+[^\n]*(?:vendor[\\/]dsh[\\/]apps[\\/]cli[\\/](?:src[\\/]bin\.ts|lib[\\/]bin\.js)|@deepseek-ai[\\/]dsh[\\/]apps[\\/]cli[\\/](?:src[\\/]bin\.ts|lib[\\/]bin\.js))/i
+// 仅匹配 node 可选运行参数后的入口脚本（禁止 [^\n]* 匹配参数正文里的路径文本，BUG-1084）。
+const DSH_ENTRY = /(?:^|\s)(?:\S*[\\/])?(?:node|nodejs)(?:\.exe)?(?:\s+(?:--import\s+\S+|-r\s+\S+|--[a-z0-9._-]+(?:=\S+)?))*\s+(\S*(?:vendor[\\/]dsh[\\/]apps[\\/]cli[\\/](?:src[\\/]bin\.ts|lib[\\/]bin\.js)|@deepseek-ai[\\/]dsh[\\/]apps[\\/]cli[\\/](?:src[\\/]bin\.ts|lib[\\/]bin\.js)))(?:\s|$)/i
 const DSH_BIN = /(?:^|\s)(?:\S*[\\/])?dsh\s+(?:web\b|--profile\b)/i
 const NON_DSH = /^\s*(?:tail|cat|less|more|grep|rg|vim|nano|code|python|python3|ruby|perl)\b/i
 
-export const isOwnListener = (command: unknown): boolean => {
+export const isOwnListener = (
+  command: unknown,
+  owner?: { repoRoot?: string; homeDir?: string },
+): boolean => {
   if (typeof command !== 'string' || command.trim() === '') return false
   if (NON_DSH.test(command)) return false
-  return DSH_ENTRY.test(command) || DSH_BIN.test(command)
+  const normCmd = command.replace(/\\/g, '/')
+  const normRepo = normSlash(owner?.repoRoot)
+  const normHome = normSlash(owner?.homeDir)
+  const hasOwner = normRepo !== '' || normHome !== ''
+  const entryMatch = DSH_ENTRY.exec(command)
+  if (entryMatch !== null) {
+    if (!hasOwner) return true
+    const entryPath = normSlash(entryMatch[1] ?? '')
+    if (normRepo !== '' && entryPath.startsWith(`${normRepo}/vendor/dsh/`)) return true
+    if (normHome !== '' && (entryPath.startsWith(`${normHome}/profiles/`) || normCmd.includes(normHome))) return true
+    return false
+  }
+  if (DSH_BIN.test(command)) {
+    if (!hasOwner) return true
+    return normHome !== '' && normCmd.includes(normHome)
+  }
+  return false
 }
 
 /**
@@ -130,13 +150,16 @@ export const isOwnListenerFromLsof = (
 
   const normRepo = normSlash(repoRoot)
   const normHome = normSlash(homeDir)
+  const hasOwner = normRepo !== '' || normHome !== ''
   const paths = Array.isArray(handles.paths) ? handles.paths : []
   return paths.some((rawPath) => {
     const p = normSlash(rawPath)
     if (normRepo !== '' && p.startsWith(`${normRepo}/vendor/dsh/`)) return true
-    if (/(?:^|\/)vendor\/dsh\/(?:apps\/cli|packages|native)\//.test(p)) return true
-    if (/dsh-native-|@deepseek-ai\/dsh/.test(p)) return true
     if (normHome !== '' && p.startsWith(`${normHome}/profiles/`)) return true
+    if (!hasOwner) {
+      if (/(?:^|\/)vendor\/dsh\/(?:apps\/cli|packages|native)\//.test(p)) return true
+      if (/dsh-native-|@deepseek-ai\/dsh/.test(p)) return true
+    }
     return false
   })
 }
@@ -174,7 +197,7 @@ export const decidePortListenerOwnership = ({
   homeDir?: string
 }): PortOwnershipDecision => {
   if (psResult.ok) {
-    if (isOwnListener(psResult.command)) return { action: 'reclaim', via: 'ps' }
+    if (isOwnListener(psResult.command, { repoRoot, homeDir })) return { action: 'reclaim', via: 'ps' }
     return {
       action: 'refuse',
       reason: `端口 ${port} 被非本仓进程占用（pid ${pid}：${(psResult.command ?? '').slice(0, 160)}）——换端口或人工处理，拒绝 SIGKILL`,

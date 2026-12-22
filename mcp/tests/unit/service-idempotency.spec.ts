@@ -1931,3 +1931,79 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
     }
   })
 })
+
+// 负例留证 2026-12-23：BUG-1083 — abortJob 与 reply_question 竞态下，旧任务 abort 不得覆写已 resume 的新一代 running 任务。
+test('BUG-1083 abortJob vs reply_question 竞态：旧代 abort 不得把新代 running 覆盖为 aborted 或漏 abort 新 controller', async () => {
+  const root = makeTempDir()
+  let callNum = 0
+  let releaseTask1!: () => void
+  let task1Ready!: () => void
+  const task1Started = new Promise<void>((res) => { task1Ready = res })
+  const task1Gate = new Promise<void>((res) => { releaseTask1 = res })
+  let task2Signal: AbortSignal | undefined
+  let releaseTask2!: () => void
+  const task2Gate = new Promise<void>((res) => { releaseTask2 = res })
+
+  const raceRunner: ResearchRunner = {
+    async execute(ctx) {
+      callNum += 1
+      if (callNum === 1) {
+        task1Ready()
+        await task1Gate
+        return {
+          kind: 'suspended',
+          pendingQuestion: {
+            questionId: 'q_race_1',
+            cardKind: 'clarification',
+            questions: [{ id: 'scope', question: 'Which scope?', options: [{ label: 'Global' }, { label: 'US' }] }],
+            recommendedAnswers: [],
+            mustAskUser: true,
+            askedAt: new Date().toISOString(),
+          },
+          autoReruns: 0,
+          hitlLogDelta: [],
+        }
+      }
+      task2Signal = ctx.signal
+      await task2Gate
+      return { kind: 'aborted', reason: 'test_done' }
+    },
+    async disposeAll() {},
+  }
+
+  const svc = new ResearchService({ jobsRoot: root, runner: raceRunner, maxConcurrentJobs: 2 })
+  try {
+    const { job } = svc.inquire({ topic: 'Race test' })
+    await task1Started
+    const abortPromise = svc.answer({ jobId: job.jobId, action: 'abort', reason: 'race' })
+    // 监听 suspended 状态落盘瞬间立即发起 reply_question，验证 abort 期间不再泄漏 suspended 窗口或遗留孤儿 worker
+    const resumePromise = (async () => {
+      for (let i = 0; i < 400; i += 1) {
+        const view = svc.getStatusView(job.jobId)
+        if (view.status === 'suspended_waiting_caller') {
+          return svc.answer({
+            jobId: job.jobId,
+            action: 'reply_question',
+            questionId: 'q_race_1',
+            answers: [{ id: 'scope', selected: ['Global'] }],
+          })
+        }
+        if (view.status === 'aborted') return null
+        await Promise.resolve()
+      }
+      return null
+    })()
+    releaseTask1()
+    const resumed = await resumePromise
+    const abortedRes = await abortPromise
+    assert.equal(abortedRes.status, 'aborted')
+    if (resumed !== null) {
+      assert.equal(task2Signal?.aborted, true, 'BUG-1083：状态被写成 aborted 时 task2Signal 必须已 abort，不得遗留孤儿 worker')
+    } else {
+      assert.equal(callNum, 1, 'BUG-1083：abort 赢得竞态后不得再启动第二代 worker')
+    }
+  } finally {
+    releaseTask2()
+    await svc.dispose()
+  }
+})

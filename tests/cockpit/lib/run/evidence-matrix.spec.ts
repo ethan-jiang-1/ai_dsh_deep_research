@@ -369,3 +369,34 @@ test('BUG-1043 evidence-matrix：围栏内 # 缺口卡 不误判缺口卡，且�
   assert.equal(realGap.gapCards, 1)
   assert.equal(realGap.validCards, 0)
 })
+
+// 负例留证 2026-12-23：BUG-1079 — supports 原型键（toString/constructor/valueOf/hasOwnProperty/__proto__）不得污染内建对象或崩溃。
+test('BUG-1079 foldEvidenceMatrix：原型键 supports 不污染 Object.prototype 且不崩溃', () => {
+  const protoKeys = ['toString', 'constructor', 'valueOf', 'hasOwnProperty', '__proto__']
+  for (const key of protoKeys) {
+    const card = [
+      '---',
+      'source_url: https://example.org/proto',
+      'retrieved_at: 2026-12-23',
+      'quality: A',
+      'found_by: scout-1',
+      `supports: [${key}]`,
+      'lens: official',
+      'source_tier: primary',
+      'publisher: example.org',
+      '---',
+      '',
+      '## 原文摘录',
+      'proto test',
+    ].join('\n')
+    const matrix = foldEvidenceMatrix({
+      topicsState: 'ok',
+      topicsText: '## T1: One\n- lenses: [official]\n',
+      evidenceState: 'ok',
+      cards: [{ name: 'e-proto.md', state: 'ok', text: card }],
+    })
+    assert.equal(matrix.validCards, 1)
+    assert.equal(Reflect.get(Object.prototype.toString, 'official'), undefined, 'Object.prototype.toString 不得被污染')
+    assert.equal(Reflect.get(Object, 'official'), undefined, 'Object 构造函数不得被污染')
+  }
+})

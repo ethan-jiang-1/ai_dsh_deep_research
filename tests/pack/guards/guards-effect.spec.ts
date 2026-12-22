@@ -2267,3 +2267,51 @@ test('BUG-1013 guards：run_code 带 sandbox_permissions 被拒，str_replace_ed
     await ctx.fiber.dispose()
   }
 })
+
+// 负例留证 2026-12-23：BUG-1080 — 悬垂相对 symlink 含 symlink/.. 不得在 resolvePhysicalAbsolute 被 path.resolve 词法折叠绕过。
+test('BUG-1080 guards/policy：悬垂相对 symlink 含 out_link/.. 不得绕过 method-library/defaults 守卫', () => {
+  const root = mkdtempSync(join(tmpdir(), 'dsh-bug1080-'))
+  try {
+    const wsParent = join(root, 'ws_parent')
+    const ws = join(wsParent, 'ws')
+    const outside = join(root, 'outside_dir')
+    mkdirSync(join(ws, 'sub'), { recursive: true })
+    mkdirSync(outside, { recursive: true })
+    symlinkSync(outside, join(ws, 'out_link'))
+    symlinkSync('../out_link/../ws_parent/ws/method-library.md', join(ws, 'sub', 'sneak'))
+    symlinkSync('../out_link/../ws_parent/ws/research-defaults.json', join(ws, 'sub', 'sneak-defaults'))
+    assert.equal(isWorkspaceMethodLibraryTarget('sub/sneak', ws), true, '悬垂相对 symlink 指向 method-library.md 必须被拦截')
+    assert.equal(isWorkspaceDefaultsTarget('sub/sneak-defaults', ws), true, '悬垂相对 symlink 指向 research-defaults.json 必须被拦截')
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+// 负例留证 2026-12-23：BUG-1081 — guards/policy 对 claims.json 与 protocol.json 必须拒收重复键与 Unicode 转义重复键。
+test('BUG-1081 guards/policy：validatePresentGuard 与 inspectWrittenArtifact 拒收重复键 JSON', () => {
+  const dupClaims = '{"version":2,"finalRef":1,"finalRef":2,"claims":[{"id":"C1","text":"x","critical":true,"topics":["t"],"evidence":["evidence/e1.md"],"urls":["https://a.com"]}]}'
+  const escDupClaims = '{"version":2,"finalRef":1,"\\u0066inalRef":2,"claims":[{"id":"C1","text":"x","critical":true,"topics":["t"],"evidence":["evidence/e1.md"],"urls":["https://a.com"]}]}'
+  const dupProtocol = '{"schema":1,"status":"draft","status":"approved","topics":["t"],"approvedBy":"u"}'
+  assert.match(inspectWrittenArtifact('drt_a/review/claims.json', dupClaims, '/ws') ?? '', /重复键|duplicate/i)
+  assert.match(inspectWrittenArtifact('drt_a/review/claims.json', escDupClaims, '/ws') ?? '', /重复键|duplicate/i)
+  assert.match(inspectWrittenArtifact('drt_a/protocol.json', dupProtocol, '/ws') ?? '', /重复键|duplicate/i)
+  const files = new Map<string, string>([
+    ['/ws/drt_a/question.md', '## Research Type\nstandard\n## Decisions\n- [HITL2] 定稿（按现稿交付）\n'],
+    ['/ws/drt_a/final/v2.md', '# report'],
+    ['/ws/drt_a/final/readable-v2.md', '# reader'],
+    ['/ws/drt_a/review.md', '# review'],
+    ['/ws/drt_a/review/readiness.json', '{"version":2,"readiness":"PASS","counts":{"critical":0,"major":0,"minor":0,"unverified":0,"rechecked_urls":0}}'],
+    ['/ws/drt_a/review/claims.json', dupClaims],
+  ])
+  const io = {
+    existsSync: (p: string) => files.has(p) || p === '/ws/drt_a' || p === '/ws/drt_a/review',
+    readTextSync: (p: string) => files.get(p) ?? null,
+  }
+  const blocked = validatePresentGuard({
+    args: { files: ['drt_a/final/readable-v2.md', 'drt_a/final/v2.md'] },
+    cwd: '/ws',
+    workspaceRoot: '/ws',
+    io,
+  })
+  assert.match(blocked ?? '', /duplicate|重复键|不合法/i, 'present 守卫必须拒收含重复键的 review/claims.json')
+})
