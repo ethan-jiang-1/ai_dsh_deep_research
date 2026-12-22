@@ -525,7 +525,8 @@ test('BUG-967：createRunTracker.health() 增量维护——与一次性折叠�
   const wrapped = large.map(event => new Proxy(event as object, {
     get(target, property, receiver) {
       reads += 1
-      return Reflect.get(target, property, receiver)
+      const value: unknown = Reflect.get(target, property, receiver)
+      return value
     },
   }))
   const incremental = createRunTracker()

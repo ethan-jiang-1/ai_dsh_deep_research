@@ -152,9 +152,7 @@ test('BUG-979：nodeVersionSatisfies 以 mcp/package.json engines.node 判定 No
   }
   const enginesNode = manifest.engines?.node ?? ''
   assert.equal(enginesNode, '^24.22.3 || >=26.13.1')
-  const { satisfiesVersion } = (await import('../../../packages/deep-research-pack/src/lib/shared/version-range.ts')) as {
-    satisfiesVersion: (version: string, range: string) => boolean
-  }
+  const { satisfiesVersion } = await import('../../../packages/deep-research-pack/src/lib/shared/version-range.ts')
   const cases: Array<[string, boolean]> = [
     ['24.22.3', true], ['24.23.0', true], ['26.13.1', true], ['26.13.2', true], ['27.0.0', true],
     ['24.22.2', false], ['24.0.0', false], ['25.0.0', false], ['26.13.0', false],

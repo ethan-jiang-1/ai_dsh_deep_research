@@ -96,7 +96,7 @@ const NEGATED_RECOMMENDATION_PREFIX_RE =
  */
 function hasRecommendedMarker(text: string): boolean {
   for (const match of text.matchAll(RECOMMENDATION_TOKEN_RE)) {
-    const start = match.index ?? 0
+    const start = match.index
     const prefix = text.slice(Math.max(0, start - 24), start)
     if (!NEGATED_RECOMMENDATION_PREFIX_RE.test(prefix)) return true
   }

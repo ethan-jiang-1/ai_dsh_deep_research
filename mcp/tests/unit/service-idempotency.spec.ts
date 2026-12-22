@@ -661,7 +661,7 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
       async execute(ctx): Promise<RunnerOutcome> {
         await new Promise<void>((resolve) => {
           if (ctx.signal.aborted) { resolve(); return }
-          ctx.signal.addEventListener('abort', () => resolve(), { once: true })
+          ctx.signal.addEventListener('abort', () => { resolve() }, { once: true })
         })
         return {
           kind: 'completed',
@@ -747,7 +747,7 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
       await writtenGate
       assert.equal(svc.getStatusView(job.jobId).progress.stage, 'reader_prep')
 
-      const timeout = new Promise<null>((res) => { setTimeout(() => res(null), 1_000) })
+      const timeout = new Promise<null>((res) => { setTimeout(() => { res(null) }, 1_000) })
       const raced = await Promise.race([waiting.then(view => ({ view })), timeout])
       if (raced === null) {
         releaseFinish()
@@ -1690,7 +1690,8 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
         const res = await callMcpTool(harness, 'research_answer', { jobId: job.jobId, action: 'abort' })
         assert.notEqual(res.isError, true)
         assert.equal(res.structuredContent?.status, expected)
-        const nextAction = String(res.structuredContent?.nextAction ?? '')
+        const nextActionValue = res.structuredContent?.nextAction
+        const nextAction = typeof nextActionValue === 'string' ? nextActionValue : ''
         assert.equal(nextAction.includes('resumed'), false, `${expected} abort 不得声称 resumed：${nextAction}`)
         assert.ok(
           nextAction.includes('no-op') || nextAction.includes('already'),

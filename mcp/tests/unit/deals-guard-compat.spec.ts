@@ -123,7 +123,7 @@ const DEALS_MCP_TOOL_NAME_PATTERN = /^mcp__([A-Za-z0-9_-]{1,32})__([A-Za-z0-9_.-
 
 /** 下游 `isWriteVerbToolName` 的逐字副本（同一函数、同一表、同一启发式）。 */
 function isDealsWriteVerbToolName(name: string): boolean {
-  const raw = String(name ?? '').trim()
+  const raw = name.trim()
   const mcpMatch = DEALS_MCP_TOOL_NAME_PATTERN.exec(raw)
   // 下游原式 `mcpMatch ? mcpMatch[2] : raw`；`?? raw` 只是本仓 noUncheckedIndexedAccess 的类型收窄（语义相同）。
   const target = mcpMatch ? (mcpMatch[2] ?? raw) : raw
@@ -511,7 +511,7 @@ describe('ai_dsh_deals 防火墙兼容、DSH-PTC 线协议 Schema 与安全边�
         } catch (error) {
           windows.push(`${String(from)} -> ${String(to)}: ${(error as NodeJS.ErrnoException).code ?? String(error)}`)
         }
-      }) as typeof originalRename
+      })
       syncBuiltinESMExports()
       try {
         writeFileSync(join(src, 'lib', 'index.js'), 'export const index = "v2"\n')
@@ -766,7 +766,7 @@ describe('ai_dsh_deals 防火墙兼容、DSH-PTC 线协议 Schema 与安全边�
       assert.ok(closeReportedAt !== undefined, `close() 未报告结果：${stdout}${stderr}`)
       const report = JSON.parse(stdout.trim().split('\n').pop() ?? '{}') as { closeMs: number; exited: boolean }
       assert.equal(report.exited, true)
-      const trailingMs = exitedAt - (closeReportedAt as number)
+      const trailingMs = exitedAt - closeReportedAt
       assert.ok(trailingMs < 500, `close() 返回后事件循环仍被 timer 吊住 ${trailingMs}ms（graceMs=1200 未 clear）`)
     } finally {
       rmSync(tmp, { recursive: true, force: true })
