@@ -26,6 +26,7 @@ import {
   isWorkspaceMethodLibraryTarget,
   normalizeGuardPath,
   validatePresentGuard,
+  validateSandboxEscalationGuard,
 } from '../../../packages/deep-research-pack/src/guards/policy.ts'
 
 function stubAs<T>(partial: Partial<T>): T {
@@ -2069,4 +2070,200 @@ test('BUG-1014 validatePresentGuard：POSIX 宿主下识别 Windows 盘符绝对
   assert.equal(msg.includes(`${process.cwd()}/C:`), false, `不得拼接 process.cwd()：${msg}`)
   assert.equal(msg.includes('C:/ws/drt_x'), true, `应保留 Windows 盘符路径：${msg}`)
   assert.equal(seen.every(p => !p.includes(`${process.cwd()}/C:`)), true)
+})
+
+// 负例留证 2026-12-22：BUG-1009 — tools/post-execute 返回 { kind: 'block' } 时熔断须计失败而非清零。
+test('BUG-1009 guards：7 次失败后第 8 次被 post-execute block 时计为第 8 次失败并触发熔断', async () => {
+  const cwd = makeWorkspace()
+  const { ctx, makeAgent, runTool } = await createRuntimeHarness(cwd)
+  try {
+    let blockNext = false
+    ctx.on('tools/post-execute' as never, (async (_exec: unknown, _res: unknown, next: () => Promise<unknown>) => {
+      if (blockNext) return { kind: 'block', result: { content: [{ type: 'text', text: 'blocked' }], isError: true, error: { message: 'post-blocked' } } }
+      return next()
+    }) as never)
+    const lead = makeAgent('a-1009-lead', { preset: 'lead' })
+    for (let i = 0; i < 7; i += 1) {
+      const r = await runTool('fail_tool', {}, lead)
+      assert.equal(r.isError, true)
+    }
+    blockNext = true
+    const eighth = await runTool('write', { file_path: 'drt_demo/notes.md', content: 'ok' }, lead)
+    assert.equal(eighth.isError, true)
+    blockNext = false
+    const ninth = await runTool('write', { file_path: 'drt_demo/notes.md', content: 'should-block' }, lead)
+    assert.equal(ninth.isError, true, '第 8 次被 post-execute block 后第 9 次必须触发熔断')
+    assert.match(ninth.error?.message ?? '', /\[guard:failure-streak\]/)
+  } finally {
+    await ctx.fiber.dispose()
+  }
+})
+
+// 负例留证 2026-12-22：BUG-1010 — workflow-depth 须取 Math.max(header.delegationDepth, options.subagentDepth)。
+test('BUG-1010 guards：header.delegationDepth=1 且 options.subagentDepth=2 时拒绝 workflow 调用', async () => {
+  const cwd = makeWorkspace()
+  const { ctx, makeAgent, runTool } = await createRuntimeHarness(cwd, { workflowTimeoutMs: 30 })
+  try {
+    const recipe = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '../../../packages/deep-research-pack/content/waves/lens-fanout.js'), 'utf8')
+    const deep = makeAgent('a-1010-deep', { preset: 'lead', delegationDepth: 1 })
+    Reflect.set(deep, 'options', { subagentDepth: 2 })
+    const denied = await runTool('workflow', { script: recipe }, deep)
+    assert.equal(denied.isError, true)
+    assert.match(denied.error?.message ?? '', /workflow-depth|delegationDepth|depth/i)
+  } finally {
+    await ctx.fiber.dispose()
+  }
+})
+
+// 负例留证 2026-12-22：BUG-1011 — apply_patch 部分失败时忽略 skipped op 写后提示且不清零熔断。
+test('BUG-1011 guards：post-execute 忽略 apply_patch skipped op 提示且不把部分失败当成功清零', async () => {
+  const cwd = makeWorkspace()
+  mkdirSync(join(cwd, 'drt_demo', 'evidence'), { recursive: true })
+  writeFileSync(join(cwd, 'drt_demo', 'evidence', 'skipped-bad.md'), '# incomplete evidence\n')
+  const ctx = new Context()
+  try {
+    await mountToolHostBase(ctx)
+    ctx.tools.register(defineTool({
+      name: 'apply_patch',
+      description: 'apply patch partial',
+      parameters: { input: { type: 'string', required: true } },
+      output: {
+        schema: { type: 'object', additionalProperties: true },
+        render: () => [{ type: 'text', text: 'partial' }],
+      },
+      async execute() {
+        return {
+          phase: 'commit',
+          cancelled: false,
+          affectedPaths: ['drt_demo/notes.md'],
+          operations: [
+            { kind: 'update', path: 'drt_demo/notes.md', status: 'failed' },
+            { kind: 'update', path: 'drt_demo/evidence/skipped-bad.md', status: 'skipped' },
+          ],
+        }
+      },
+    }))
+    ctx.tools.register(defineTool({
+      name: 'fail_tool',
+      description: 'fail',
+      parameters: {},
+      output: { schema: { type: 'string' }, render: () => [{ type: 'text', text: 'fail' }] },
+      async execute() { throw new Error('boom') },
+    }))
+    apply(ctx)
+    const session = createDetachedSession('s-1011', [], {
+      version: SESSION_FORMAT_VERSION,
+      id: SessionId('s-1011'),
+      createdAt: Date.now(),
+      isSeeded: false,
+      cwd,
+      agentPreset: 'scout',
+    })
+    const agent = stubAs<Agent>({ id: session.id, session, ctx })
+    for (let i = 0; i < 7; i += 1) {
+      await ctx.tools.execute({
+        calls: [{ type: 'tool-call', id: ToolCallId(`f-${i}`), name: 'fail_tool', arguments: '{}' }],
+        agent,
+        signal: new AbortController().signal,
+      })
+    }
+    const batch = await ctx.tools.execute({
+      calls: [{
+        type: 'tool-call',
+        id: ToolCallId('ap-1011'),
+        name: 'apply_patch',
+        arguments: JSON.stringify({
+          input: '*** Begin Patch\n*** Update File: drt_demo/notes.md\n@@\n-a\n+b\n*** Update File: drt_demo/evidence/skipped-bad.md\n@@\n-x\n+y\n*** End Patch',
+        }),
+      }],
+      agent,
+      signal: new AbortController().signal,
+    })
+    const res = batch.results[0]!.result
+    assert.equal(res.isError, false, String(res.error?.message))
+    const texts = (batch.additionalContexts ?? []).map(m => (m.content?.[0] as { text?: string } | undefined)?.text ?? '')
+    assert.equal(texts.some(t => t.includes('evidence-format')), false, 'skipped op 不得发出写后纠偏提示')
+    // 部分失败不得清零 7 次连败计数：再失败 1 次即到 8，下一次触发熔断
+    await ctx.tools.execute({
+      calls: [{ type: 'tool-call', id: ToolCallId('f-8'), name: 'fail_tool', arguments: '{}' }],
+      agent,
+      signal: new AbortController().signal,
+    })
+    const blockedBatch = await ctx.tools.execute({
+      calls: [{ type: 'tool-call', id: ToolCallId('f-9'), name: 'fail_tool', arguments: '{}' }],
+      agent,
+      signal: new AbortController().signal,
+    })
+    const blocked = blockedBatch.results[0]!.result
+    assert.equal(blocked.isError, true)
+    assert.match(blocked.error?.message ?? '', /\[guard:failure-streak\]/, '部分失败不得清零连败计数')
+  } finally {
+    await ctx.fiber.dispose()
+  }
+})
+
+// 负例留证 2026-12-22：BUG-1012 — validatePresentGuard 拒空终稿、纯空白读者版与缺失/空白 review.md。
+test('BUG-1012 validatePresentGuard：拒绝空 final/v2.md、空白 readable-v2.md 与缺失 review.md', () => {
+  const files: Record<string, string> = {
+    '/ws/drt_x/question.md': '# Q\n- 研究类型: comparison\n## Decisions\n- 2026-12-22 HITL2 定稿\n',
+    '/ws/drt_x/final/v2.md': '',
+    '/ws/drt_x/final/readable-v2.md': '   \n',
+    '/ws/drt_x/review/readiness.json': JSON.stringify({
+      version: 2, round: 1, readiness: 'PASS', conditional: false,
+      counts: { critical: 0, major: 0, minor: 0, unverified: 0, rechecked_urls: 0 },
+    }),
+  }
+  const io = {
+    existsSync: (p: string) => p in files || p === '/ws/drt_x' || p === '/ws/drt_x/review',
+    readTextSync: (p: string) => files[p] ?? null,
+  }
+  const msg = validatePresentGuard({
+    args: { files: [{ path: 'drt_x/final/readable-v2.md' }, { path: 'drt_x/final/v2.md' }] },
+    cwd: '/ws',
+    workspaceRoot: '/ws',
+    io,
+  })
+  assert.ok(msg !== null, '空终稿/空白读者版/缺失 review.md 必须被拒')
+  assert.match(msg, /空|review\.md/)
+
+  // 正控：补齐非空内容后通过
+  files['/ws/drt_x/final/v2.md'] = '# Final v2\n正文\n'
+  files['/ws/drt_x/final/readable-v2.md'] = '# Reader v2\n正文\n'
+  files['/ws/drt_x/review.md'] = '# Review\nreadiness: PASS\n'
+  assert.equal(validatePresentGuard({
+    args: { files: [{ path: 'drt_x/final/readable-v2.md' }, { path: 'drt_x/final/v2.md' }] },
+    cwd: '/ws',
+    workspaceRoot: '/ws',
+    io,
+  }), null)
+})
+
+// 负例留证 2026-12-22：BUG-1013 — SANDBOX_ESCALATION_TOOLS 覆盖 run_code，WRITE_TOOLS 覆盖 str_replace_editor。
+test('BUG-1013 guards：run_code 带 sandbox_permissions 被拒，str_replace_editor 写入受写守卫拦截', async () => {
+  assert.ok(validateSandboxEscalationGuard('run_code', { sandbox_permissions: 'danger-full-access' }) !== null)
+  const cwd = makeWorkspace()
+  const { ctx, makeAgent, runTool } = await createRuntimeHarness(cwd)
+  ctx.tools.register(defineTool({
+    name: 'str_replace_editor',
+    description: 'str_replace_editor',
+    parameters: {
+      command: { type: 'string', required: true },
+      path: { type: 'string', required: true },
+      old_str: { type: 'string' },
+      new_str: { type: 'string' },
+    },
+    output: {
+      schema: { type: 'object', additionalProperties: false, properties: { ok: { type: 'boolean', required: true } } },
+      render: () => [{ type: 'text', text: 'ok' }],
+    },
+    async execute() { return { ok: true } },
+  }))
+  try {
+    const critic = makeAgent('a-1013-critic', { preset: 'critic' })
+    const blocked = await runTool('str_replace_editor', { command: 'str_replace', path: 'drt_demo/final.md', old_str: 'a', new_str: 'b' }, critic)
+    assert.equal(blocked.isError, true, 'critic 调 str_replace_editor 写 final.md 必须被拒')
+    assert.match(blocked.error?.message ?? '', /\[guard:critic-readonly\]/)
+  } finally {
+    await ctx.fiber.dispose()
+  }
 })

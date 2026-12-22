@@ -607,15 +607,22 @@ function makeEmulatedDefaultsStore(initial: Record<string, unknown>, gate?: Prom
       if (state.calls === 1 && gate !== undefined) await gate
       if (line.includes(' set ')) {
         const payload = JSON.parse(line.slice(line.indexOf('{'))) as {
-          patch: { source?: { families?: string[]; authority?: string; recency?: string } }
+          patch: {
+            source?: { families?: string[]; authority?: string; recency?: string }
+            output?: { shape?: string; audience?: string }
+          }
         }
         state.file = {
           ...state.file,
           revision: Number(state.file.revision) + 1,
           ...(payload.patch.source === undefined ? {} : { source: payload.patch.source }),
+          ...(payload.patch.output === undefined ? {} : { output: payload.patch.output }),
         }
       } else if (line.includes(' unset source')) {
         const { source: _source, ...rest } = state.file
+        state.file = { ...rest, revision: Number(state.file.revision) + 1 }
+      } else if (line.includes(' unset output')) {
+        const { output: _output, ...rest } = state.file
         state.file = { ...rest, revision: Number(state.file.revision) + 1 }
       }
       return { ok: true, value: { result: { kind: 'success', text: `ok revision=${String(state.file.revision)}` } } }
@@ -702,6 +709,47 @@ test('BUG-934 DefaultsPanel：pending 期间改 authority / recency 不与 famil
     assert.equal(source?.authority, 'primary')
     assert.equal(source?.recency, '12m')
     assert.equal(state.calls, 3, '三次写都必须执行')
+  } finally {
+    rtl.cleanup()
+    store.dispose()
+  }
+})
+
+// 负例留证 2026-12-22：BUG-1052 — output 轴（shape + audience）仍读渲染闭包而非函数式 updater，
+// pending 期间改 shape 后修改/清空 audience 会覆写 shape 或整轴 unset。
+test('BUG-1052 DefaultsPanel：pending 期间写 shape 再改 audience，两字段均须保留', async () => {
+  const rtl = await loadRtl()
+  const gate = createDeferred<undefined>()
+  const { store, state } = makeEmulatedDefaultsStore({ schema: 1, revision: 1 }, gate.promise)
+  const { container } = rtl.render(createElement(DefaultsPanel, { sessionId: S1, store, t }))
+  try {
+    await rtl.waitFor(() => {
+      const panel = container.querySelector('[data-testid="defaults-panel"]')
+      if (panel?.getAttribute('data-defaults-revision') !== '1') throw new Error('wait defaults load')
+    })
+    const shapeTrigger = container.querySelector('[data-testid="defaults-output-shape"]')
+    assert.ok(shapeTrigger instanceof HTMLButtonElement)
+    rtl.fireEvent.click(shapeTrigger)
+    const memoOption = await rtl.waitFor(() => {
+      const hit = [...document.querySelectorAll('[role="menuitem"]')].find(el => el.textContent?.includes(t('defaultsShapeOnePageMemo')))
+      if (hit === undefined) throw new Error('wait menuitem memo')
+      return hit
+    })
+    rtl.fireEvent.click(memoOption)
+    await rtl.waitFor(() => { if (state.calls !== 1) throw new Error('wait shape write in flight') })
+
+    const audienceInput = container.querySelector('[data-testid="defaults-audience"]')
+    assert.ok(audienceInput instanceof HTMLInputElement)
+    rtl.fireEvent.change(audienceInput, { target: { value: 'CFO' } })
+    rtl.fireEvent.blur(audienceInput)
+    assert.equal(state.calls, 1, 'audience 写排在在途的 shape 写之后')
+
+    await rtl.act(async () => { gate.resolve(undefined) })
+    await rtl.waitFor(() => { if (store.getSnapshot(S1).pending) throw new Error('wait pending false') })
+
+    const output = store.getSnapshot(S1).value.output
+    assert.equal(output?.shape, 'one_page_memo', 'BUG-1052：audience 写不得覆盖先排队的 shape')
+    assert.equal(output?.audience, 'CFO', 'BUG-1052：audience 写必须生效')
   } finally {
     rtl.cleanup()
     store.dispose()

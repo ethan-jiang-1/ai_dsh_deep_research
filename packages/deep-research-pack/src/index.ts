@@ -53,6 +53,7 @@ import {
 } from './session-log-fallback.ts'
 import { runAnchorForCaller } from './lib/events/run-anchor.ts'
 import { durableAgentPresetOf } from './lib/events/journal-wire.ts'
+import { asRecord } from './lib/shared/text-fold.ts'
 import { resolveAssemblyCaller } from './host/assembly-preset.ts'
 import { isForeignPreset, loadPackPresetIds } from './host/research-presets.ts'
 
@@ -350,7 +351,7 @@ async function reconcileColdSessions(
           // write open 直接追加合法 session/title（source:fallback，引用早前 human seq）并 flush/close。
           const events = toSessionEvents(inspected.events)
           const userSeq = latestHumanUserSeq(events)
-          if (userSeq !== null) {
+          if (userSeq !== null && record.formatStatus === 'current' && !aborted() && liveSessions?.get(header.id) === undefined) {
             const writeData = await host.sessionData.open(header.id, { mode: 'write' })
             try {
               writeData.append([{
@@ -401,7 +402,7 @@ async function reconcileColdSessions(
         }
       }
 
-      if (touched && snapshot.values.sessionListMetadata?.blank !== true) {
+      if (touched && snapshot.values.sessionListMetadata?.blank !== true && !aborted() && liveSessions?.get(header.id) === undefined) {
         host.emit('api-session/added', toSessionSummary(buildColdSessionSummary(
           header,
           record.formatStatus,
@@ -456,7 +457,7 @@ function coldSnapshotFromEvents(
 
 const VALID_PHASES: ReadonlySet<string> = new Set<ResearchRunPhase>(['idle', 'intake', 'running', 'hitl_pending', 'delivered'])
 const VALID_HITL_KINDS: ReadonlySet<string> = new Set<ResearchRunHitlKind>(['hitl1', 'hitl2', 'other'])
-const STATE_KEYS = new Set(['schemaVersion', 'writeSlug', 'readSlug', 'kickoffSeen', 'pendingAskCallId', 'hitlKind', 'deliveredPath', 'cwd', 'deliveredTurn', 'reopenedAt', 'isSeeded', 'inheritedEventCount', 'pendingWrite', 'updatedAt'])
+const STATE_KEYS = new Set(['schemaVersion', 'writeSlug', 'readSlug', 'kickoffSeen', 'pendingAskCallId', 'hitlKind', 'deliveredPath', 'cwd', 'deliveredTurn', 'reopenedAt', 'isSeeded', 'inheritedEventCount', 'pendingWrite', 'pendingWrites', 'updatedAt'])
 const PENDING_WRITE_KEYS = new Set(['callId', 'writeSlug', 'readSlug', 'kickoffSeen', 'deliveredPath', 'deliveredTurn', 'reopenedAt'])
 const VIEW_KEYS = new Set(['schemaVersion', 'slug', 'phase', 'hitlKind', 'deliveredPath', 'reopenedAt', 'isSeeded', 'updatedAt'])
 
@@ -528,6 +529,15 @@ function parseResearchRunState(raw: unknown): ResearchRunProjectionState {
     ? undefined
     : expectTimestamp(rec.inheritedEventCount, 'inheritedEventCount')
   const pendingWrite = parsePendingWrite(rec.pendingWrite)
+  const pendingWrites = rec.pendingWrites === undefined
+    ? undefined
+    : (Array.isArray(rec.pendingWrites)
+      ? rec.pendingWrites.map((item) => {
+        const parsed = parsePendingWrite(item)
+        if (parsed === undefined) throw new Error('researchRunState.pendingWrites: expected object entries')
+        return parsed
+      })
+      : (() => { throw new Error('researchRunState.pendingWrites: expected array') })())
   return {
     schemaVersion: 1,
     writeSlug: expectNullableNonEmptyString(rec.writeSlug, 'writeSlug'),
@@ -542,6 +552,7 @@ function parseResearchRunState(raw: unknown): ResearchRunProjectionState {
     ...(isSeeded === undefined ? {} : { isSeeded }),
     ...(inheritedEventCount === undefined ? {} : { inheritedEventCount }),
     ...(pendingWrite === undefined ? {} : { pendingWrite }),
+    ...(pendingWrites === undefined ? {} : { pendingWrites }),
     updatedAt: expectTimestamp(rec.updatedAt, 'updatedAt'),
   }
 }
@@ -729,7 +740,19 @@ export function apply(ctx: Context): void {
         if (agent === undefined) return
         if (agent.session.header.origin === 'subagent' || agent.session.header.isSeeded) return
         const preset = presetOf(agent, typeof selectedPreset === 'string' ? selectedPreset : undefined)
-        if (preset === 'lead') return
+        if (preset === 'lead') {
+          if (scoped.agentTeams.isEnabled(agent)) return
+          // 切入 lead 时对称开启 agentTeams，除非用户曾显式关闭 team/mode: false（BUG-1024）
+          const events = typeof agent.session.snapshotEvents === 'function' ? agent.session.snapshotEvents() : []
+          const explicitDisabled = events.some((ev) => {
+            if (ev.type !== 'team/mode') return false
+            const data = asRecord(ev.data)
+            return data?.enabled === false
+          })
+          if (explicitDisabled) return
+          await scoped.agentTeams.setEnabled(agent, true)
+          return
+        }
         if (!scoped.agentTeams.isEnabled(agent)) return
         await scoped.agentTeams.setEnabled(agent, false)
       }) as never),

@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 修复落地
 severity: P1
 opened: 2026-12-22
 source: contract
@@ -7,7 +7,7 @@ source: contract
 
 # BUG-1025：tryReclaimStaleLock 无保护抢占 .reclaim 存在 ABA/TOCTOU——可删掉刚建的新活主锁
 
-> 严重级别：P1｜发现：2026-12-22｜状态：排查中
+> 严重级别：P1｜发现：2026-12-22｜状态：修复落地
 
 ## 抓法
 
@@ -23,7 +23,7 @@ B、C 两进程同时见到陈旧 `.reclaim` `R0`：C 删 `R0` 建活 `R_C` 后�
 - 表面 / 边界：pack host io（src/method-library-io.ts） / ② 行为
 - DSH 不变量：fail-loud — 跨进程文件锁必须维持互斥，任何回收路径不得删除活锁
 - 触及面：pack 公共行为 / 并发互斥
-- 授权：用户 2026-12-22 直派探索（只报不修；进入修复就绪前由用户拍板优先级）
+- 授权：用户 2026-12-22 直派修复（本轮 goal）
 - 批：2026-12-22 classics 第五轮探索（post-MCP-V2 全仓深度扫描，C1–C8）
 
 ## 复现
@@ -52,3 +52,26 @@ rmSync(reclaimPath, { force: true }) // unguarded delete of possibly brand-new l
 ## 修复判据
 
 - 模拟 B/C/D 交错下 `L_D` 不被删，互斥不变量保持；`.reclaim` 为 symlink 时不跟随读取目标文件。
+
+## 修复落地（2026-12-22）
+
+```json fix-evidence
+{
+  "changes": [
+    "packages/deep-research-pack/src/method-library-io.ts",
+    "tests/pack/contract/method-library-io.spec.ts"
+  ],
+  "red": {
+    "command": "pnpm exec vitest run tests/pack/contract/method-library-io.spec.ts -t BUG-1025",
+    "exit": 1,
+    "output": "AssertionError confirmed in Wave 2 RED run"
+  },
+  "green": {
+    "command": "pnpm exec vitest run tests/pack/contract/method-library-io.spec.ts -t BUG-1025",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/pack/contract/method-library-io.spec.ts"
+  }
+}
+```

@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 修复落地
 severity: P1
 opened: 2026-12-22
 source: audit
@@ -7,7 +7,7 @@ source: audit
 
 # BUG-1022：reconcileColdSessions 未跳过 migration-required 就 write-open——仍强行迁移历史会话到 V4 且缺 liveness 复核
 
-> 严重级别：P1｜发现：2026-12-22｜状态：排查中
+> 严重级别：P1｜发现：2026-12-22｜状态：修复落地
 
 ## 抓法
 
@@ -23,7 +23,7 @@ Charter C2（RE-51 / RE-31）：对照 `src/index.ts:341-399`（BUG-881 注释�
 - 表面 / 边界：host plugin（src/index.ts）× vendor `session-persistence-jsonl` / ③ 注册
 - DSH 不变量：fail-loud — 后台冷对账不得擅自迁移用户旧会话或覆盖活跃会话摘要
 - 触及面：pack 公共行为 / 会话持久化
-- 授权：用户 2026-12-22 直派探索（只报不修；进入修复就绪前由用户拍板优先级）
+- 授权：用户 2026-12-22 直派修复（本轮 goal）
 - 批：2026-12-22 classics 第五轮探索（post-MCP-V2 全仓深度扫描，C1–C8）
 
 ## 复现
@@ -52,3 +52,26 @@ const writeData = await host.sessionData.open(header.id, { mode: 'write' })
 
 - `migration-required` 会话经冷对账后磁盘格式文件零变更、不触发 Worker 迁移。
 - 并发 resume 时不覆盖活会话摘要；含 ANSI 控制符的消息生成干净标题。
+
+## 修复落地（2026-12-22）
+
+```json fix-evidence
+{
+  "changes": [
+    "packages/deep-research-pack/src/index.ts",
+    "tests/pack/contract/host-session-titles.spec.ts"
+  ],
+  "red": {
+    "command": "pnpm exec vitest run tests/pack/contract/host-session-titles.spec.ts -t BUG-1022",
+    "exit": 1,
+    "output": "AssertionError confirmed in Wave 2 RED run"
+  },
+  "green": {
+    "command": "pnpm exec vitest run tests/pack/contract/host-session-titles.spec.ts -t BUG-1022",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/pack/contract/host-session-titles.spec.ts"
+  }
+}
+```

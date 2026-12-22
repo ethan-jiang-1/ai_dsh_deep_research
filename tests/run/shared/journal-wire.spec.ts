@@ -118,3 +118,16 @@ test('ownSessionEventsOf：非 seeded 原样透传；seeded/rewind 按 end-seed 
   ]
   assert.deepEqual(ownSessionEventsOf(rewindWithEnd), [{ type: 'user/message' }])
 })
+
+// 负例留证 2026-12-22：BUG-1008 — 多层 fork/rewind 含多个 session/end-seed { inherited: true } 时须取最后一个标记。
+test('BUG-1008 ownSessionEventsOf：多层 seeded 会话按最后一个 session/end-seed { inherited: true } 截断', () => {
+  const nested = [
+    { type: 'session', isSeeded: true },
+    { type: 'user/message', id: 'ancestor' },
+    { type: 'session/end-seed', data: { inherited: true } },
+    { type: 'user/message', id: 'parent-only' },
+    { type: 'session/end-seed', data: { inherited: true } },
+    { type: 'user/message', id: 'child-own' },
+  ]
+  assert.deepEqual(ownSessionEventsOf(nested), [{ type: 'user/message', id: 'child-own' }])
+})

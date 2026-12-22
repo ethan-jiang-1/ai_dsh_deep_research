@@ -84,10 +84,40 @@ export interface ShellOutcome {
   readonly body: { readonly kind: string; readonly content: string }
 }
 
+/** 线性单遍剥除 `<script>`/`<style>` 块（未闭合标签截断至末尾，防 O(N²) ReDoS，BUG-1016）。 */
+function stripHtmlElement(content: string, tag: string): string {
+  const lower = content.toLowerCase()
+  const openNeedle = `<${tag}`
+  const closeNeedle = `</${tag}`
+  let out = ''
+  let pos = 0
+  while (pos < content.length) {
+    const start = lower.indexOf(openNeedle, pos)
+    if (start === -1) {
+      out += content.slice(pos)
+      break
+    }
+    const nextCh = lower[start + openNeedle.length]
+    if (nextCh !== undefined && /[a-z0-9_-]/.test(nextCh)) {
+      out += content.slice(pos, start + openNeedle.length)
+      pos = start + openNeedle.length
+      continue
+    }
+    out += content.slice(pos, start) + ' '
+    const tagEnd = lower.indexOf('>', start + openNeedle.length)
+    if (tagEnd === -1) break
+    const closeStart = lower.indexOf(closeNeedle, tagEnd + 1)
+    if (closeStart === -1) break
+    const closeEnd = lower.indexOf('>', closeStart + closeNeedle.length)
+    if (closeEnd === -1) break
+    pos = closeEnd + 1
+  }
+  return out
+}
+
 export function visibleTextOf(content: string): string {
-  return content
-    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
-    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+  const stripped = stripHtmlElement(stripHtmlElement(content, 'script'), 'style')
+  return stripped
     .replace(/<[^>]+>/g, ' ')
     .replace(/&(?:nbsp|#160);/gi, ' ')
     .replace(/\s+/g, ' ')
@@ -104,17 +134,13 @@ export function detectBlockedShell(outcome: ShellOutcome): BlockedShellDetection
   const content = outcome.body.content
   const visible = visibleTextOf(content)
   const lower = content.toLowerCase()
-  const cloudflare = new RegExp(
-    'just a moment|checking your browser|cf-browser-verification|cf-challenge|challenge-platform|'
-    + '__cf_chl|attention required|ray id',
-    'i',
-  ).test(lower)
-  const captcha = /captcha|turnstile|verify you are human|press and hold|i['’]m not a robot|are you a robot|security check/i.test(
-    lower,
-  )
+  // 结构化挑战特征（避免正常短技术文档因提及 captcha/ray id 被误杀，BUG-1017）
+  const cloudflareStrong = /cf-browser-verification|cf-challenge|challenge-platform|__cf_chl/i.test(lower)
+  const cloudflareVisible = /just a moment|checking your browser|attention required/i.test(visible)
+  const captchaVisible = /turnstile|verify you are human|press and hold|i['’]m not a robot|are you a robot/i.test(visible)
   if (visible.length < 800) {
-    if (cloudflare) return { blocked: true, kind: 'cloudflare-challenge', detail: 'Cloudflare challenge page under HTTP 200' }
-    if (captcha) return { blocked: true, kind: 'captcha-challenge', detail: 'CAPTCHA/Turnstile challenge page under HTTP 200' }
+    if (cloudflareStrong || cloudflareVisible) return { blocked: true, kind: 'cloudflare-challenge', detail: 'Cloudflare challenge page under HTTP 200' }
+    if (captchaVisible) return { blocked: true, kind: 'captcha-challenge', detail: 'CAPTCHA/Turnstile challenge page under HTTP 200' }
   }
   if (outcome.body.kind === 'html' && visible.length === 0) {
     return { blocked: true, kind: 'empty-shell', detail: 'HTTP 200 HTML shell has no visible text' }
@@ -213,8 +239,11 @@ function ipv6IsPublic(groups: readonly number[]): boolean {
   if ((first & 0xfe00) === 0xfc00) return false
   if ((first & 0xffc0) === 0xfe80) return false
   if ((first & 0xff00) === 0xff00) return false
-  // 文档/基准/ORCHID/段路由/丢弃前缀：非公网单播，不得外发。
-  if (first === 0x2001 && (second === 0x0db8 || second === 0x0002 || second === 0x0010 || second === 0x0020)) return false
+  // 文档/基准/ORCHID/ORCHIDv2(/28)/段路由/丢弃前缀：非公网单播，不得外发（BUG-1018）。
+  if (
+    first === 0x2001
+    && (second === 0x0db8 || second === 0x0002 || (second & 0xfff0) === 0x0010 || (second & 0xfff0) === 0x0020)
+  ) return false
   // BUG-869：保留/过渡段不是公网单播：fec0::/10 站点本地、2001:0::/32 Teredo、2002::/16 6to4
   // （6to4 内嵌 IPv4 必须按普通 IPv4 公网判，内嵌 127/169.254 不得外发）。
   if ((first & 0xffc0) === 0xfec0) return false

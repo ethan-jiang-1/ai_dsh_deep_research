@@ -480,3 +480,35 @@ test('BUG-794：非公网目标在失败腿与状态码腿都不启动 API 腿',
     return h.calls.api === 1 && out.body.content.endsWith('api body')
   })(), true)
 })
+
+// 负例留证 2026-12-22：BUG-1018 — Config 拒绝非 4xx/5xx fallbackOnStatus（如 200），local error abort 与 5xx abort 统一报 WEB_ABORTED，挂起 DNS 受 deadline 约束。
+test('BUG-1018 fetch-fallback：Config 拒 200、abort 错误码统一、DNS 受 deadline/abort 约束', async () => {
+  const { Config } = await import('../../../packages/deep-research-pack/src/fetch-fallback/config.ts')
+  assert.throws(() => Config({ fallbackOnStatus: [200] }), 'fallbackOnStatus 不得允许 200')
+
+  const caller = new AbortController()
+  const hLocalAbort = harness({
+    local: async () => { throw failure('WEB_FETCH_TIMEOUT', 'timeout') },
+    api: async () => { caller.abort(); throw failure('WEB_PROVIDER_ERROR', 'raw api error') },
+  })
+  await assert.rejects(
+    () => fetchWithFallback(hLocalAbort.deps, settings(), { url: 'https://example.com/abort' }, caller.signal),
+    err => (err as { code?: unknown }).code === 'WEB_ABORTED',
+    'local error 分支 caller abort 须统一抛 WEB_ABORTED',
+  )
+
+  const { withDeadline } = await import('../../../packages/deep-research-pack/src/fetch-fallback/orchestrate.ts')
+  const hHangingDns = harness({
+    local: async () => { throw failure('WEB_FETCH_TIMEOUT', 'timeout') },
+    resolveHost: async () => new Promise<string[]>(() => {}),
+  })
+  hHangingDns.deps.deadline = withDeadline
+  const start = Date.now()
+  await assert.rejects(() => fetchWithFallback(
+    hHangingDns.deps,
+    { ...settings(), totalBudgetMs: 120, localTimeoutMs: 20 },
+    { url: 'https://hanging.example/doc' },
+  ))
+  assert.ok(Date.now() - start < 500, '挂起 DNS 必须在剩余预算内及时退出')
+  assert.equal(hHangingDns.calls.api, 0)
+})

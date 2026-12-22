@@ -158,3 +158,72 @@ test('followMonotonicEvents：重订遇到 hasMore 尾部快照保留旧事件�
     { kind: 'history', seqs: [10] },
   ])
 })
+
+// 负例留证 2026-12-22：BUG-1048 — hasMore 快照补回的更早 seq 事件被 push 到末尾未排序。
+test('BUG-1048 historyEventsAfter：有界快照补回旧事件后按 seq 稳定升序排列', () => {
+  const prev = [{ seq: 95, type: 'a' }, { seq: 96, type: 'b' }, { seq: 97, type: 'c' }]
+  const merged = historyEventsAfter(prev, {
+    kind: 'history',
+    hasMore: true,
+    events: [{ seq: 90, type: 'old1' }, { seq: 92, type: 'old2' }, ...prev],
+  })
+  assert.deepEqual(merged.map(e => (e as { seq: number }).seq), [90, 92, 95, 96, 97])
+})
+
+// 负例留证 2026-12-22：BUG-1049 — followWithCleanEndRetry 收到健康帧后 cleanEnds 永不归零。
+test('BUG-1049 followWithCleanEndRetry：有进展帧的连续 10 次正常重连不抛错；连续 4 次空 EOF 仍熔断', async () => {
+  let healthyCalls = 0
+  const healthyFollow: Follow = async function* () {
+    healthyCalls += 1
+    if (healthyCalls <= 10) {
+      yield { kind: 'event', event: { seq: healthyCalls } }
+      return
+    }
+  }
+  const seen: number[] = []
+  for await (const frame of followWithCleanEndRetry(healthyFollow, SessionId('s-healthy'), new AbortController().signal, {
+    maxRetries: 3,
+    retryDelayMs: 1,
+    onExhausted: 'stop',
+  })) {
+    if (frame.kind === 'event') seen.push((frame.event as { seq: number }).seq)
+  }
+  assert.equal(seen.length, 10, '10 次有进展重连必须全部收到且不提前熔断')
+
+  let emptyCalls = 0
+  const emptyFollow: Follow = async function* () { emptyCalls += 1 }
+  await assert.rejects(async () => {
+    for await (const _frame of followWithCleanEndRetry(emptyFollow, SessionId('s-empty'), new AbortController().signal, {
+      maxRetries: 3,
+      retryDelayMs: 1,
+    })) { /* drain */ }
+  }, /gave up after 3 retries/)
+  assert.equal(emptyCalls, 4)
+})
+
+// 负例留证 2026-12-22：BUG-1051 — createFollow 丢弃 frame.header 且 followMonotonicEvents 未接入 ownSessionEventsOf。
+test('BUG-1051 createFollow + followMonotonicEvents：seeded fork 裁剪继承前缀，只暴露本会话事件', async () => {
+  const remote = {
+    session: {
+      async *follow() {
+        yield {
+          type: 'snapshot',
+          header: { isSeeded: true, origin: 'fork' },
+          records: [
+            { event: { seq: 0, type: 'tool/call', data: { name: 'ask_user_question', callId: 'parent-ask' } } },
+            { event: { seq: 1, type: 'session/end-seed', data: { inherited: true } } },
+            { event: { seq: 2, type: 'assistant/message', data: { text: 'child-own' } } },
+          ],
+          hasMore: false,
+          cursor: 3,
+        }
+      },
+    },
+  }
+  const follow = createFollow(remote)
+  const updates: number[] = []
+  for await (const u of followMonotonicEvents(follow, SessionId('child'), new AbortController().signal, { maxRetries: 0, onExhausted: 'stop' })) {
+    updates.push(...u.events.map(e => (e as { seq: number }).seq))
+  }
+  assert.deepEqual(updates, [2], 'BUG-1051：seeded fork 客户端消费面只得见 session/end-seed 之后的自有事件')
+})

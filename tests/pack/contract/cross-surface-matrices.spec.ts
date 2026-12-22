@@ -39,7 +39,7 @@ const WORKERS = workerPresets(ROOT)
 const ALL_PROFILES = [...ROLES, ...WORKERS]
 
 test('矩阵①：WRITE_TOOLS 是全写工具闭集，guards 与 verdict-audit 消费同一正本', () => {
-  const expectedWriteTools = ['apply_patch', 'edit', 'multiedit', 'write']
+  const expectedWriteTools = ['apply_patch', 'edit', 'multiedit', 'str_replace_editor', 'write']
   assert.deepEqual([...WRITE_TOOLS].sort(), expectedWriteTools, 'WRITE_TOOLS 必须保留历史 multiedit 超集')
   for (const tool of expectedWriteTools) {
     if (tool === 'apply_patch') continue

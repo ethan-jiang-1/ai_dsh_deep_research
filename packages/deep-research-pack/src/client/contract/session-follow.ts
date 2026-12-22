@@ -4,6 +4,7 @@
 // 无 DOM/React；`remote` 以结构类型注入，测试用假 remote 直接驱动。
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { FollowTarget, JournalFrame } from './status-types.ts'
+import { ownSessionEventsOf } from '../../lib/events/journal-wire.ts'
 import { methodLibraryCoachEventOf, type MethodLibraryCoachEvent } from '../../lib/method-library/method-library-events.ts'
 
 /** 一条 follow 流（组件注入面 + 内部消费共用同一形状）。 */
@@ -18,12 +19,14 @@ export interface FollowRemoteLike {
       readonly event?: unknown
       readonly hasMore?: boolean
       readonly cursor?: number
+      readonly header?: { readonly isSeeded?: unknown; readonly origin?: unknown }
     }>
   }
 }
 
 /** 建 follow：snapshot → history、event → event；其余帧类型忽略（vendor 未来帧不炸）。
- *  BUG-925：snapshot 的 hasMore/cursor 必须随 history 帧保留（有界尾部快照 ≠ 完整历史）。 */
+ *  BUG-925：snapshot 的 hasMore/cursor 必须随 history 帧保留（有界尾部快照 ≠ 完整历史）。
+ *  BUG-1051：保留 snapshot.header（isSeeded/origin）供 followMonotonicEvents 裁剪继承前缀。 */
 export function createFollow(remote: FollowRemoteLike): Follow {
   return async function* follow(target, signal) {
     const address = typeof target === 'string' ? { kind: 'session' as const, sessionId: target } : target
@@ -34,6 +37,7 @@ export function createFollow(remote: FollowRemoteLike): Follow {
           events: (frame.records ?? []).map(record => record.event),
           ...(typeof frame.hasMore === 'boolean' ? { hasMore: frame.hasMore } : {}),
           ...(typeof frame.cursor === 'number' ? { cursor: frame.cursor } : {}),
+          ...(frame.header !== undefined ? { header: frame.header } : {}),
         }
       } else if (frame.type === 'event') {
         yield { kind: 'event', event: frame.event }
@@ -85,7 +89,19 @@ export function historyEventsAfter(
     }
     out.push(event)
   }
+  // BUG-1048：有界快照可能补回更早 seq 的缺失事件，合并后必须按数值 seq 稳定升序排序，
+  // 保持依赖数组尾部的折叠器（foldHitlPending / streamFailureOf）时序一致。
+  const seqOf = (item: unknown): number | null => {
+    if (typeof item === 'object' && item !== null && 'seq' in item) {
+      const seq: unknown = item.seq
+      if (typeof seq === 'number' && Number.isFinite(seq)) return seq
+    }
+    return null
+  }
   return out
+    .map((item, idx) => ({ item, idx, seq: seqOf(item) }))
+    .sort((a, b) => (a.seq !== null && b.seq !== null ? a.seq - b.seq || a.idx - b.idx : a.idx - b.idx))
+    .map(entry => entry.item)
 }
 
 /**
@@ -162,16 +178,30 @@ export async function* followWithCleanEndRetry<Frame, Target>(
   const retryDelayMs = options.retryDelayMs ?? FOLLOW_CLEAN_END_RETRY_DELAY_MS
   const onExhausted = options.onExhausted ?? 'throw'
   let cleanEnds = 0
+  const seenEventIds = new Set<string>()
   for (;;) {
     let ended = false
+    let madeProgress = false
     try {
-      for await (const frame of follow(target, signal)) yield frame
+      for await (const frame of follow(target, signal)) {
+        // BUG-1049：本轮收到新的 live event 帧代表流有真实进展，归零连续无进展断流计数；
+        // 仅重复吐出同一 baseline history 或空 EOF 仍按有界退避熔断（保持 BUG-909）。
+        if (typeof frame === 'object' && frame !== null && 'kind' in frame && frame.kind === 'event' && 'event' in frame) {
+          const id = eventIdentityOf(frame.event)
+          if (id === null || !seenEventIds.has(id)) {
+            if (id !== null) seenEventIds.add(id)
+            madeProgress = true
+          }
+        }
+        yield frame
+      }
       ended = !signal.aborted
     } catch (error) {
       if (signal.aborted) return
       throw error
     }
     if (!ended) return
+    if (madeProgress) cleanEnds = 0
     cleanEnds += 1
     if (cleanEnds > maxRetries) {
       if (onExhausted === 'stop') return
@@ -217,10 +247,17 @@ export async function* followMonotonicEvents<
   options: FollowRetryOptions = {},
 ): AsyncGenerator<MonotonicJournalUpdate<Frame>> {
   let events: unknown[] = []
+  let header: { readonly isSeeded?: unknown; readonly origin?: unknown } | undefined
   for await (const frame of followWithCleanEndRetry(follow, target, signal, options)) {
     if (signal.aborted) return
     const current: JournalFrame = frame
-    events = current.kind === 'history' ? historyEventsAfter(events, current) : [...events, current.event]
-    yield { frame, events }
+    if (current.kind === 'history') {
+      if (current.header !== undefined) header = current.header
+      events = historyEventsAfter(events, current)
+    } else {
+      events = [...events, current.event]
+    }
+    // BUG-1051：所有客户端观察面统一经过 ownSessionEventsOf 隔离 seeded fork / rewind 继承前缀。
+    yield { frame, events: ownSessionEventsOf(events, header) }
   }
 }

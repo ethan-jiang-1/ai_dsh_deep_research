@@ -6835,6 +6835,232 @@
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "退回 split(\"/\").pop() → 尾斜杠空标题红"
+    },
+    {
+      "id": "BUG-1007",
+      "mechanism": "从 scout/analyst allowedAgentPresets 移除 critic，阻断子代理绕过 Lead 派发审查",
+      "guard": "tests/pack/contract/presets-wiring.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "加回 - critic → presets-wiring 用例红"
+    },
+    {
+      "id": "BUG-1008",
+      "mechanism": "ownSessionEventsOf 从尾向前取最后一条 session/end-seed { inherited: true } 作为自有边界",
+      "guard": "tests/run/shared/journal-wire.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "改回正向找首条 → 多段继承用例红"
+    },
+    {
+      "id": "BUG-1009",
+      "mechanism": "priorStreakOnSuccess WeakMap 在 tools/post-execute block 时恢复连败计数并累加失败",
+      "guard": "tests/pack/guards/guards-effect.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "去掉 block 回滚 → guards-effect 用例红"
+    },
+    {
+      "id": "BUG-1010",
+      "mechanism": "workflow 嵌套深度按 Math.max(header.delegationDepth, agent.options.subagentDepth) 判定",
+      "guard": "tests/pack/guards/guards-effect.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "去掉 subagentDepth → guards-effect 用例红"
+    },
+    {
+      "id": "BUG-1011",
+      "mechanism": "apply_patch 只采计 status===completed 操作，cancelled/部分失败不重置 failureStreak",
+      "guard": "tests/pack/guards/guards-effect.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "去掉 isPartialApplyPatch → guards-effect 用例红"
+    },
+    {
+      "id": "BUG-1012",
+      "mechanism": "validateSingleBundlePresent 核验 final/vN.md、readable-vN.md 与非 quick review.md 均非空可读",
+      "guard": "tests/pack/guards/guards-effect.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "退回只查目录存在 → guards-effect 用例红"
+    },
+    {
+      "id": "BUG-1013",
+      "mechanism": "SANDBOX_ESCALATION_TOOLS 补 run_code，WRITE_TOOLS 补 str_replace_editor 并跳过 view 子命令",
+      "guard": "tests/pack/guards/guards-effect.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "移除 run_code/str_replace_editor → guards-effect 用例红"
+    },
+    {
+      "id": "BUG-1016",
+      "mechanism": "stripHtmlElement 线性单遍剥离 script/style（含未闭合至文末），消除 100KB 回溯 ReDoS",
+      "guard": "tests/pack/fetch-fallback/fetch-fallback.spec.ts",
+      "oracleType": "self-referential",
+      "status": "provisional",
+      "redRecipe": "恢复正则回溯 → fetch-fallback 耗时用例红",
+      "trigger": "校准 asset-ledger 后为单模块内联正则/解析守卫；迁入真 DSH 运行时夹具或外部样本后转 closed"
+    },
+    {
+      "id": "BUG-1017",
+      "mechanism": "detectBlockedShell 收窄为强挑战指纹，避免技术文档误报 CAPTCHA 同时拦截未闭合 script 挑战页",
+      "guard": "tests/pack/fetch-fallback/fetch-fallback.spec.ts",
+      "oracleType": "self-referential",
+      "status": "provisional",
+      "redRecipe": "恢复宽关键词匹配 → fetch-fallback 用例红",
+      "trigger": "校准 asset-ledger 后为单模块内联正则/解析守卫；迁入真 DSH 运行时夹具或外部样本后转 closed"
+    },
+    {
+      "id": "BUG-1018",
+      "mechanism": "IPv6 /28 掩码覆盖、fallbackOnStatus 整数校验、fallbackTargetIsSafe DNS 竞速取消并保留 WEB_ABORTED",
+      "guard": "tests/pack/fetch-fallback/fetch-fallback-orchestration.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "去掉 DNS abort race → orchestration 用例红"
+    },
+    {
+      "id": "BUG-1021",
+      "mechanism": "topLevelRawScalar 拒引号 version、剥行内注释后再判标量、refsScalarCheck 校验 POSIX key 与非空值",
+      "guard": "tests/pack/scripts/credentials-status.spec.ts",
+      "oracleType": "external",
+      "status": "closed",
+      "redRecipe": "放行 quoted version 或空 ref → credentials-status 用例红"
+    },
+    {
+      "id": "BUG-1022",
+      "mechanism": "reconcileColdSessions 跳过非 current 格式并在 write-open 与 emit 前复核 abort 与 liveSessions",
+      "guard": "tests/pack/contract/host-session-titles.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "去掉 formatStatus/二次复核 → host-session-titles 用例红"
+    },
+    {
+      "id": "BUG-1023",
+      "mechanism": "RESEARCH_PROJECTION_SAFE_EVENTS 纳入 session/end-seed，避免回退扫描丢弃继承边界",
+      "guard": "tests/pack/contract/host-session-titles.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "移除 session/end-seed → host-session-titles 用例红"
+    },
+    {
+      "id": "BUG-1024",
+      "mechanism": "agent-preset/selected 切入 lead 时对称启用 agentTeams（尊重显式 team/mode false）",
+      "guard": "tests/pack/contract/host-session-titles.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "去掉对称开启 → host-session-titles 用例红"
+    },
+    {
+      "id": "BUG-1025",
+      "mechanism": "inspectLockFile 以 lstatSync 拒 symlink，tryReclaimStaleLock 删前核对 dev/ino/pid/token 防 ABA",
+      "guard": "tests/pack/contract/method-library-io.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "去掉 dev/ino 或 lstatSync → method-library-io 用例红"
+    },
+    {
+      "id": "BUG-1026",
+      "mechanism": "writeLockFileExclusive 创建失败关 fd 并清理空锁，目录/非普通锁抛明确可恢复错误而非 EISDIR",
+      "guard": "tests/pack/contract/method-library-io.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "恢复裸 open/write/close 与无类型检查 → method-library-io 用例红"
+    },
+    {
+      "id": "BUG-1027",
+      "mechanism": "watchCoach 接 followWithCleanEndRetry；在途写断流进 operationUnknown 锁按钮并触发 readLibrary 回读",
+      "guard": "tests/cockpit/client/method-library/method-library-queue.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "恢复 resetWatchStream 清 pending → method-library-queue 用例红"
+    },
+    {
+      "id": "BUG-1034",
+      "mechanism": "coach method-draft 在 edit 或已有 provenance 时保留原值，且永不接受注入只读 legacyText",
+      "guard": "tests/cockpit/client/method-library/method-library-queue.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "恢复 entry.provenance/legacyText 覆盖 → method-library-queue 用例红"
+    },
+    {
+      "id": "BUG-1046",
+      "mechanism": "advanceRunHealthState 仅在 source.kind===user 的 user/message 清零 blockedByGuard，turn/start 不清阻断",
+      "guard": "tests/cockpit/lib/run/health.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "恢复 turn/start 清零 → health.spec 用例红"
+    },
+    {
+      "id": "BUG-1047",
+      "mechanism": "research-projection 以 pendingWrites 栈按 callId 追踪并发写（失败 rebase、成功丢前序、present 清栈）",
+      "guard": "tests/cockpit/lib/events/research-projection.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "退回单槽 pendingWrite → research-projection 用例红"
+    },
+    {
+      "id": "BUG-1048",
+      "mechanism": "historyEventsAfter 在 hasMore 合并后按数值 seq 稳定升序排列",
+      "guard": "tests/cockpit/client/session-follow.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "去掉 sort → session-follow 用例红"
+    },
+    {
+      "id": "BUG-1049",
+      "mechanism": "followWithCleanEndRetry 收到新 live event 时归零 cleanEnds，重复 baseline/空 EOF 仍熔断",
+      "guard": "tests/cockpit/client/session-follow.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "去掉 madeProgress 重置 → session-follow 用例红"
+    },
+    {
+      "id": "BUG-1050",
+      "mechanism": "endSub 队列已空且 resolve done 时立即调用 sub.cleanup?.() 释放订阅与 abort 监听",
+      "guard": "tests/cockpit/client/session-stream-store.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "去掉 endSub cleanup → session-stream-store 用例红"
+    },
+    {
+      "id": "BUG-1051",
+      "mechanism": "createFollow 与 session-stream-store 保留 snapshot header，followMonotonicEvents 统一经 ownSessionEventsOf 裁剪",
+      "guard": "tests/cockpit/client/session-follow.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "去掉 header 透传或 ownSessionEventsOf → session-follow 用例红"
+    },
+    {
+      "id": "BUG-1052",
+      "mechanism": "DefaultsPanel output 轴改用函数式 updater 配合 setPatch options.unsetAxis=output，消除陈旧闭包互覆盖",
+      "guard": "tests/cockpit/client/defaults/defaults-panel-confirm.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "恢复闭包读取 → defaults-panel-confirm 用例红"
+    },
+    {
+      "id": "BUG-1053",
+      "mechanism": "ResearchFinalTab resetContentFields 清零 htmlViews/htmlView/setSigRef/staleFiles，watchTargetOf 传 htmlName",
+      "guard": "tests/cockpit/client/v61-final-html.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "去掉 reset 或 htmlName → v61-final-html 用例红"
+    },
+    {
+      "id": "BUG-1056",
+      "mechanism": "忽略无非空字符串 callId 的 ask_user_question，phaseOf 校验 pendingAskCallId 非空",
+      "guard": "tests/cockpit/lib/events/research-projection.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "恢复 callId 兜底空串 → research-projection 用例红"
+    },
+    {
+      "id": "BUG-1057",
+      "mechanism": "hitl-fold findLastAsk 复用 asRecord(e.data) 收窄，防 data:null TypeError",
+      "guard": "tests/run/channel/hitl-fold.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "退回 typeof data !== object → hitl-fold 用例红"
     }
   ]
 }

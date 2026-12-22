@@ -74,7 +74,7 @@ import {
 import type { EmbeddedGraphTabSlotProps } from './contract/status-types.ts'
 import { browserRunSource } from './contract/run-source-browser.ts'
 import { OrcaHeroBrand, OrcaMark, OrcaName } from './contract/BrandMark.tsx'
-import { createFollow, hasUserMessage, watchCoach } from './contract/session-follow.ts'
+import { createFollow, followWithCleanEndRetry, hasUserMessage, watchCoach } from './contract/session-follow.ts'
 import { createSessionStreamStore } from './contract/session-stream-store.ts'
 import { createWorkspaceBoot } from './contract/workspace-boot.ts'
 import { installCockpitStylePatches } from './contract/styles.ts'
@@ -496,7 +496,7 @@ export function applyClient(ctx: ClientContext, inject: readonly string[]): void
       ensureCoach: ensureCoachSession,
       sendCoach,
       watchCoach: (sessionId: SessionId, signal: AbortSignal, onEvent: Parameters<typeof watchCoach>[3], onReady: () => void) =>
-        watchCoach(follow, sessionId, signal, onEvent, onReady),
+        watchCoach((target, s) => followWithCleanEndRetry(follow, target, s), sessionId, signal, onEvent, onReady),
       listDir: (sessionId: SessionId, path: string, signal: AbortSignal) => listDir(sessionId, path, signal),
       readPreview: (sessionId: SessionId, path: string, signal: AbortSignal) => readPreview(sessionId, path, signal),
       onLibraryMutated: refreshWorkspaceDefaults,

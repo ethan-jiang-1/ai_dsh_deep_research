@@ -207,3 +207,26 @@ test('BUG-904 doctor 凭据判据与 vendor 同判：重复键 / 非字符串标
   writeCreds(fx, 'version: 1\nrefs:\n  DEEPSEEK_API_KEY: sk-ok\n')
   assert.equal(credentialStatus(base(fx)).ok, true, '负控：合法 version:1 仍 ok')
 })
+
+// 负例留证 2026-12-22：BUG-1021 — credentials-status 对齐 vendor credentials-local 的 5 类严格校验。
+test('BUG-1021 doctor credentialStatus：拒绝字符串 version、行内注释数字、嵌套子键、空值与非法 POSIX 键名', () => {
+  const fx = fixture()
+  writeCreds(fx, 'version: "1"\nrefs:\n  DEEPSEEK_API_KEY: sk-ok\n')
+  assert.equal(credentialStatus(base(fx)).ok, false, 'version: "1" 字符串必须拒')
+
+  writeCreds(fx, 'version: 1\nrefs:\n  DEEPSEEK_API_KEY: 123 # comment\n')
+  assert.equal(credentialStatus(base(fx)).ok, false, '行内注释前的数字标量必须拒')
+
+  writeCreds(fx, 'version: 1\nrefs:\n  OTHER:\n    DEEPSEEK_API_KEY: sk-nested\n')
+  assert.equal(credentialStatus(base(fx)).ok, false, '深层嵌套 refs 键不得被当顶层 DEEPSEEK_API_KEY')
+
+  writeCreds(fx, 'version: 1\nrefs:\n  DEEPSEEK_API_KEY: ""\n')
+  assert.equal(credentialStatus(base(fx, { env: { DEEPSEEK_API_KEY: 'sk-env' } })).ok, false, '空串凭据值即使有 env 亦须报错')
+
+  writeCreds(fx, 'version: 1\nrefs:\n  DEEPSEEK_API_KEY: sk-ok\n  BAD-KEY: ""\n')
+  assert.equal(credentialStatus(base(fx)).ok, false, '同文件非法键名/空值必须拒')
+
+  // 负控
+  writeCreds(fx, 'version: 1\nrefs:\n  DEEPSEEK_API_KEY: sk-ok # trailing comment\n')
+  assert.equal(credentialStatus(base(fx)).ok, true)
+})

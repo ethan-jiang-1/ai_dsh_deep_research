@@ -184,7 +184,7 @@
 |---|---|---|
 | events | `events/activity-fold` | `tests/cockpit/shared/i18n.spec.ts`<br>`tests/run/harness/replay-fixtures.spec.ts`<br>`tests/run/shared/activity-fold.spec.ts` |
 | events | `events/hitl-fold` | `tests/cockpit/lib/events/status-feed.spec.ts`<br>`tests/cockpit/shared/i18n.spec.ts`<br>`tests/run/channel/hitl-fold.spec.ts`<br>`tests/run/gates/node-gate-witness.spec.ts`<br>`tests/vendor/prevention-seam-parity.vendor.spec.ts` |
-| events | `events/journal-wire` | `tests/pack/contract/cross-surface-matrices.spec.ts`<br>`tests/run/shared/journal-wire.spec.ts`<br>`tests/vendor/path-parity.vendor.spec.ts` |
+| events | `events/journal-wire` | `tests/pack/contract/cross-surface-matrices.spec.ts`<br>`tests/pack/contract/host-session-titles.spec.ts`<br>`tests/run/shared/journal-wire.spec.ts`<br>`tests/vendor/path-parity.vendor.spec.ts` |
 | events | `events/member-activity` | `tests/cockpit/client/research-status/status-feed-behavior.spec.ts`<br>`tests/cockpit/shared/i18n.spec.ts`<br>`tests/run/shared/member-activity-fold.spec.ts` |
 | events | `events/patch-targets` | `tests/run/shared/journal-wire.spec.ts`<br>`tests/vendor/patch-targets-parity.vendor.spec.ts` |
 | events | `events/research-projection` | `tests/cockpit/client/research-session-row.spec.ts`<br>`tests/cockpit/lib/events/research-projection.spec.ts`<br>`tests/cockpit/lib/run/showcase-fixture.spec.ts`<br>`tests/cockpit/lib/workspace/sidebar-partition.spec.ts`<br>`tests/pack/contract/host-projection-plugin.spec.ts`<br>`tests/pack/contract/run-anchor.spec.ts`<br>`tests/run/harness/crash-recovery-replay.spec.ts` |

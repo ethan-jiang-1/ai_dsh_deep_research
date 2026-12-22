@@ -644,12 +644,19 @@ test('BUG-618 MethodLibraryView：在途 pending 期间 watchCoach 断流报错�
       watchGate.reject(new Error('SSE stream disconnected'))
     })
     await flushUi(rtl.act)
-    const saveBtn = buttonWithText(utils.container, t('save'))
-    assert.ok(saveBtn !== undefined, '断流报错后 Save 按钮应退出 saving 文案')
-    assert.equal(saveBtn.disabled, false, '断流报错后 Save 按钮必须立即可用')
+    // BUG-1027 协同：在途写断流报错必须先进入 operationUnknown 锁定并发写并展示解锁按钮，
+    // 人工确认解锁后再恢复 Save/New 并允许重连重试。
+    const unlockBtn = utils.container.querySelector<HTMLButtonElement>('[data-method-unlock-unknown]')
+    assert.ok(unlockBtn !== null, '断流报错后应进入 operationUnknown 并显示解锁确认按钮')
     const newBtn = utils.container.querySelector('[data-method-new]')
     assert.ok(newBtn instanceof HTMLButtonElement)
-    assert.equal(newBtn.disabled, false, '断流报错后 New 按钮必须解锁')
+    assert.equal(newBtn.disabled, true, '未确认解锁前 New 按钮必须保持锁定防并发双写')
+    rtl.fireEvent.click(unlockBtn)
+    await flushUi(rtl.act)
+    const saveBtn = buttonWithText(utils.container, t('save'))
+    assert.ok(saveBtn !== undefined, '确认解锁后 Save 按钮应退出 saving 文案')
+    assert.equal(saveBtn.disabled, false, '确认解锁后 Save 按钮必须立即可用')
+    assert.equal(newBtn.disabled, false, '确认解锁后 New 按钮必须解锁')
     rtl.fireEvent.click(saveBtn)
     await rtl.waitFor(() => { if (sendCalls < 2) throw new Error('wait reconnect send') })
     assert.equal(sendCalls, 2, '断流解锁后重试 Save 应能触发重连并完成发送')
@@ -841,11 +848,17 @@ test('BUG-822：watchCoach 流优雅关闭（clean end）后立即复位句柄�
     assert.ok(receipt.includes('✕'), `BUG-822：clean end 后在途写操作必须立即给出明确失败回执（实际：${JSON.stringify(receipt)}）`)
     const newBtn = container.querySelector('[data-method-new]')
     assert.ok(newBtn instanceof HTMLButtonElement)
-    assert.equal(newBtn.disabled, false, 'BUG-822：clean end 复位后按钮必须立即解锁，不得等 120s unknown')
+    // BUG-1027 协同：在途写 clean end 必须先转入 operationUnknown，不得静默解锁放行双写；确认解锁后立即可用并重连。
+    const unlockBtn = container.querySelector<HTMLButtonElement>('[data-method-unlock-unknown]')
+    assert.ok(unlockBtn !== null, 'BUG-822/BUG-1027：clean end 后应进入 operationUnknown 并显示解锁按钮')
+    assert.equal(newBtn.disabled, true, 'BUG-1027：未确认解锁前不得放行并发写')
     assert.equal(watchCount, 1)
     assert.ok(releases >= 1, 'clean end 后应能正常重置或释放会话引用')
+    fireEvent.click(unlockBtn)
+    await flushUi(act)
+    assert.equal(newBtn.disabled, false, 'BUG-822：确认解锁后按钮必须立即解锁')
 
-    // 邻接变体：空闲就绪后流再次 clean end → 下一次点击自动重新 ensureCoach + 重订（不聋化）
+    // 邻接变体：重新操作后流再次 clean end → 自动重新 ensureCoach + 重订（不聋化）
     await act(async () => {
       fireEvent.click(setDefaultBtn)
       await new Promise(resolve => setTimeout(resolve, 40))
@@ -856,7 +869,11 @@ test('BUG-822：watchCoach 流优雅关闭（clean end）后立即复位句柄�
       await new Promise(resolve => setTimeout(resolve, 30))
     })
     await flushUi(act)
-    assert.equal(newBtn.disabled, false, '第二次 clean end 后仍立即解锁')
+    const unlockBtn2 = container.querySelector<HTMLButtonElement>('[data-method-unlock-unknown]')
+    assert.ok(unlockBtn2 !== null, '第二次 clean end 后仍进入 operationUnknown')
+    fireEvent.click(unlockBtn2)
+    await flushUi(act)
+    assert.equal(newBtn.disabled, false, '第二次 clean end 确认解锁后仍立即解锁')
   } finally {
     cleanup()
   }
@@ -1046,6 +1063,104 @@ test('BUG-931 负控：pending 期间无新改动时 verified 结算仍正常回
     assert.equal(container.querySelector('[data-field="source"] textarea'), null, '无新改动时 verified 正常回 read 视图')
     assert.ok(buttonWithText(container, t('continueInterview')) !== undefined, 'read 视图应有编辑入口')
     assert.match(container.querySelector('[role="status"]')?.textContent ?? '', /已落盘核对通过/, '应落 saved 回执')
+  } finally {
+    cleanup()
+  }
+})
+
+// 负例留证 2026-12-22：BUG-1027 — watchCoach 断流时若写操作在途（pendingOperationRef !== null），
+// 不得静默清空 pending 并解锁冲突写按钮，必须转入 operationUnknown 并触发 readLibrary 回读磁盘。
+test('BUG-1027 MethodLibraryView：在途写操作期间 watchCoach 断流必须进 operationUnknown 并回读磁盘，确认前锁定写按钮', async () => {
+  let endStream: (() => void) | null = null
+  let readCalls = 0
+  let sentCount = 0
+  const UPDATED = '## Alpha（2026-11-23，用户）\n- 找来源: updated-on-disk\n- 怎么核实: b\n- 报告怎么写: c\n- 不承诺: d\n'
+  let diskText = LIBRARY
+  const { container, fireEvent, cleanup, act, waitFor, t } = await mountView({
+    readLibrary: async () => {
+      readCalls += 1
+      return { kind: 'ok' as const, text: diskText }
+    },
+    ensureCoach: async () => ({ id: SessionId('coach-1027'), reference: { ready: Promise.resolve(), release: () => {} } }),
+    watchCoach: async (_id, signal, _onEvent, onReady) => {
+      onReady()
+      await new Promise<void>((resolve) => {
+        endStream = resolve
+        signal.addEventListener('abort', () => { resolve() }, { once: true })
+      })
+    },
+    sendCoach: async () => {
+      sentCount += 1
+      return { ok: true }
+    },
+  })
+  try {
+    await waitFor(() => { if (!container.textContent?.includes('Alpha')) throw new Error('wait Alpha') })
+    fireEvent.click([...container.querySelectorAll('button')].find(b => b.textContent?.includes('Alpha'))!)
+    await waitFor(() => { if (buttonWithText(container, t('setDefault')) === undefined) throw new Error('wait btn') })
+    fireEvent.click(buttonWithText(container, t('setDefault'))!)
+    await waitFor(() => { if (sentCount < 1 || endStream === null) throw new Error('wait send') })
+    const readsBeforeDrop = readCalls
+    // 模拟 Host 已落盘后 SSE/follow 流断开
+    diskText = UPDATED
+    await act(async () => {
+      endStream?.()
+      await new Promise(resolve => setTimeout(resolve, 40))
+    })
+    await flushUi(act)
+    const unlockBtn = container.querySelector<HTMLButtonElement>('[data-method-unlock-unknown]')
+    assert.ok(unlockBtn !== null, 'BUG-1027：在途写断流后必须进入 operationUnknown 并显示解锁按钮')
+    const newBtn = container.querySelector<HTMLButtonElement>('[data-method-new]')
+    assert.ok(newBtn !== null)
+    assert.equal(newBtn.disabled, true, 'BUG-1027：未确认未知结果前不得解锁并发写按钮')
+    assert.ok(readCalls > readsBeforeDrop, 'BUG-1027：断流后必须触发 readLibrary 回读磁盘')
+    // 人工确认解锁后恢复可用
+    fireEvent.click(unlockBtn)
+    await flushUi(act)
+    assert.equal(newBtn.disabled, false, '人工确认解锁后按钮恢复可用')
+  } finally {
+    cleanup()
+  }
+})
+
+// 负例留证 2026-12-22：BUG-1034 — 编辑态下 coach 输出 method-draft 不得覆盖锁定 provenance 或注入只读 legacyText。
+test('BUG-1034 MethodLibraryView：编辑态 coach method-draft 保留原 provenance 且拒绝注入 legacyText', async () => {
+  const LIB_WITH_PROVENANCE = '## Alpha（2026-11-23，原来源）\n- 找来源: a\n- 怎么核实: b\n- 报告怎么写: c\n- 不承诺: d\n'
+  const eventSink: { emit: ((event: MethodLibraryCoachEvent) => void) | null } = { emit: null }
+  const { container, fireEvent, cleanup, act, waitFor, t } = await mountView({
+    readLibrary: async () => ({ kind: 'ok' as const, text: LIB_WITH_PROVENANCE }),
+    ensureCoach: async () => ({ id: SessionId('coach-1034'), reference: { ready: Promise.resolve(), release: () => {} } }),
+    watchCoach: async (_id, signal, onEvent, onReady) => {
+      eventSink.emit = onEvent
+      onReady()
+      await new Promise<void>((resolve) => { signal.addEventListener('abort', () => { resolve() }, { once: true }) })
+    },
+    sendCoach: async () => ({ ok: true }),
+  })
+  try {
+    await waitFor(() => { if (!container.textContent?.includes('Alpha')) throw new Error('wait Alpha') })
+    fireEvent.click([...container.querySelectorAll('button')].find(b => b.textContent?.includes('Alpha'))!)
+    await waitFor(() => { if (buttonWithText(container, t('continueInterview')) === undefined) throw new Error('wait edit') })
+    fireEvent.click(buttonWithText(container, t('continueInterview'))!)
+    await flushUi(act)
+    fireEvent.click(container.querySelector<HTMLButtonElement>('[data-method-summary-field="source"]')!)
+    await flushUi(act)
+    await act(async () => {
+      eventSink.emit?.({ kind: 'turn-start', turn: 1 })
+      eventSink.emit?.({
+        kind: 'assistant-text',
+        turn: 1,
+        seq: 1,
+        text: '```method-draft\n## Alpha（2026-12-22，被篡改来源）\n- 找来源: a2\n- 怎么核实: b\n- 报告怎么写: c\n- 不承诺: d\n- 调查要求: 注入的只读字段\n```',
+      })
+    })
+    await flushUi(act)
+    const sourceArea = container.querySelector<HTMLTextAreaElement>('[data-field="source"] textarea')
+    assert.equal(sourceArea?.value, 'a2', '正控：普通字段仍正常回填')
+    const fullText = container.textContent ?? ''
+    assert.doesNotMatch(fullText, /被篡改来源/, 'BUG-1034：编辑态不得被 coach 覆写 provenance')
+    assert.match(fullText, /原来源/, 'BUG-1034：编辑态必须保留原 provenance')
+    assert.doesNotMatch(fullText, /注入的只读字段/, 'BUG-1034：不得从 coach 注入只读 legacyText')
   } finally {
     cleanup()
   }

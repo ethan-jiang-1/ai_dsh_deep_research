@@ -162,7 +162,7 @@ test('恢复会话（无立项动作、直接读取目标 bundle）可合法读�
 test('畸形/截断事件与重放幂等性', () => {
   const malformed = [
     { type: 'tool/call', time: 'not-a-date', data: { name: 'write', arguments: '{"file_path":"drt_broken/' } },
-    { type: 'tool/call', time: -10, data: { name: 'ask_user_question', arguments: '{truncated' } },
+    { type: 'tool/call', time: -10, data: { callId: 'ask-truncated', name: 'ask_user_question', arguments: '{truncated' } },
     { type: 'tool/result', time: 100, data: null },
     { type: 'deliverables/presented', time: 200, data: { files: 'not-an-array' } },
   ]
@@ -702,4 +702,77 @@ test('BUG-929 research-projection：inheritedEventCount 之前的继承事件不
   assert.equal(Object.is(applyResearchRunEvent(state, inheritedAsk), state), true, '继承事件必须原样返回 state')
   state = applyResearchRunEvent(state, ownAsk)
   assert.equal(projectResearchRunView(state).phase, 'hitl_pending', 'fork 自己的新 ask 仍生效')
+})
+
+// 负例留证 2026-12-22：BUG-1047 — 单槽 pendingWrite 被并发 write 覆盖，双败后 slug 仍被污染；
+// 迟到失败 write 还会抹掉先到的 deliverables/presented。
+test('BUG-1047 research-projection：并发 write 双败清零、一败一成保留成功 slug、迟到失败不抹 delivered', () => {
+  const w = (callId: string, slug: string, time: number) => ({
+    type: 'tool/call', time,
+    data: { callId, name: 'write', arguments: { file_path: `drt_${slug}/question.md` } },
+  })
+  const err = (callId: string, time: number) => ({
+    type: 'tool/result', time,
+    data: { message: { toolCallId: callId, isError: true }, error: { code: 'GUARD_DENIED' } },
+  })
+  const ok = (callId: string, time: number) => ({
+    type: 'tool/result', time,
+    data: { message: { toolCallId: callId, isError: false, content: [{ type: 'text', text: 'ok' }] } },
+  })
+
+  const bothFailed = foldResearchRunEvents([
+    w('c1', 'alpha', 1),
+    w('c2', 'beta', 2),
+    err('c1', 3),
+    err('c2', 4),
+  ], { cwd: '/ws' })
+  assert.equal(bothFailed.slug, null, 'BUG-1047：并发 write 双败后 slug 必须回滚为 null')
+
+  const firstFailSecondOk = foldResearchRunEvents([
+    w('c1', 'alpha', 1),
+    w('c2', 'beta', 2),
+    err('c1', 3),
+    ok('c2', 4),
+  ], { cwd: '/ws' })
+  assert.equal(firstFailSecondOk.slug, 'beta', 'BUG-1047：c1 败 c2 成应保留 beta')
+
+  const firstOkSecondFail = foldResearchRunEvents([
+    w('c1', 'alpha', 1),
+    w('c2', 'beta', 2),
+    ok('c1', 3),
+    err('c2', 4),
+  ], { cwd: '/ws' })
+  assert.equal(firstOkSecondFail.slug, 'alpha', 'BUG-1047：c1 成 c2 败应保留 alpha')
+
+  const lateFailAfterPresent = foldResearchRunEvents([
+    w('c1', 'alpha', 1),
+    { type: 'deliverables/presented', time: 2, data: { callId: 'p1', files: [{ path: 'drt_alpha/final/v1.md' }] } },
+    err('c1', 3),
+  ], { cwd: '/ws' })
+  assert.equal(lateFailAfterPresent.deliveredPath, 'drt_alpha/final/v1.md', 'BUG-1047：迟到失败 write 不得抹掉 deliveredPath')
+})
+
+// 负例留证 2026-12-22：BUG-1056 — 缺/空 callId 的 ask_user_question 将 pendingAskCallId 置为 ""，
+// phaseOf 判 hitl_pending 而 isResultForCall 拒绝空串 → 永久锁死。
+test('BUG-1056 research-projection：缺/空/非串 callId 的 ask_user_question 忽略不进入永久 hitl_pending', () => {
+  for (const badCallId of [undefined, null, '', 123]) {
+    const view = foldResearchRunEvents([
+      {
+        type: 'tool/call', time: 1,
+        data: { name: 'ask_user_question', ...(badCallId === undefined ? {} : { callId: badCallId }), arguments: {} },
+      },
+      {
+        type: 'tool/result', time: 2,
+        data: { message: { toolCallId: '', isError: false } },
+      },
+    ], { cwd: '/ws' })
+    assert.notEqual(view.phase, 'hitl_pending', `badCallId=${String(badCallId)} 不得永久锁定 hitl_pending`)
+  }
+  // 正控：非空 callId 仍正常进入 hitl_pending 并在 tool/result 解除
+  const ask = { type: 'tool/call', time: 1, data: { name: 'ask_user_question', callId: 'ok-1', arguments: {} } }
+  assert.equal(foldResearchRunEvents([ask], { cwd: '/ws' }).phase, 'hitl_pending')
+  assert.equal(foldResearchRunEvents([
+    ask,
+    { type: 'tool/result', time: 2, data: { message: { toolCallId: 'ok-1', isError: false } } },
+  ], { cwd: '/ws' }).phase, 'idle')
 })

@@ -274,3 +274,37 @@ test('BUG-869 soft_blocked HTML：不拼 Markdown，body 转 text 让警示不�
   assert.match(result.body.content, /不会调用 DeepSeek Fetch API/)
   assert.doesNotMatch(result.body.content, /<div>/, '转 text 应剥 HTML 标签，警示保持纯文本可见')
 })
+
+// 负例留证 2026-12-22：BUG-1016 — visibleTextOf 对重复未闭合 <script> 呈 O(N²) ReDoS；线性扫描须 <15ms。
+test('BUG-1016 visibleTextOf：大量未闭合 <script> 线性耗时不阻塞主线程', async () => {
+  const { visibleTextOf } = await import('../../../packages/deep-research-pack/src/fetch-fallback/policy.ts')
+  const payload = '<script>'.repeat(12500) + 'hello'
+  const start = performance.now()
+  const out = visibleTextOf(payload)
+  const elapsed = performance.now() - start
+  assert.equal(out, '', '未闭合 <script> 后内容须剥除')
+  assert.ok(elapsed < 25, `visibleTextOf 不得 O(N²) 阻塞（实测 ${elapsed.toFixed(1)}ms）`)
+  assert.equal(visibleTextOf('<script>x</script>ok'), 'ok')
+})
+
+// 负例留证 2026-12-22：BUG-1017 — detectBlockedShell 不误杀正常技术文档短页，且识别未闭合 <script> 挑战页。
+test('BUG-1017 detectBlockedShell：正常短文档不误杀，未闭合 <script> 挑战页不漏判', () => {
+  const normal = detectBlockedShell({
+    statusCode: 200,
+    body: { kind: 'html', content: '<html><body><h1>How to handle CAPTCHA in testing</h1></body></html>' },
+  })
+  assert.equal(normal.blocked, false, '正常短文档提及 CAPTCHA 不得误杀')
+
+  const bypassed = detectBlockedShell({
+    statusCode: 200,
+    body: { kind: 'html', content: `<html><body>Just a moment<script>${'a'.repeat(900)}</body></html>` },
+  })
+  assert.equal(bypassed.blocked, true, 'Just a moment + 未闭合 <script> 仍须识别为挑战页')
+})
+
+// 负例留证 2026-12-22：BUG-1018 — IPv6 ORCHID/discard 段按 /28 掩码拦截 2001:11::1 / 2001:21::1。
+test('BUG-1018 isFallbackSafePublicIp：拦截 2001:11::1 / 2001:21::1（/28 掩码）', () => {
+  assert.equal(isFallbackSafePublicIp('2001:11::1'), false)
+  assert.equal(isFallbackSafePublicIp('2001:21::1'), false)
+  assert.equal(isFallbackSafePublicIp('2606:4700:4700::1111'), true)
+})

@@ -15,7 +15,7 @@ import { extractApplyPatchPaths } from './patch-targets.ts'
 import { asRecord } from '../shared/text-fold.ts'
 
 /** 真实 DSH 写文件 wire 工具名闭集（DSH 上游 wire 契约；供 bundle-bind / research-projection / research-turn / node-gate 共用）。 */
-export const WRITE_TOOLS: ReadonlySet<string> = new Set(['write', 'edit', 'apply_patch', 'multiedit'])
+export const WRITE_TOOLS: ReadonlySet<string> = new Set(['write', 'edit', 'apply_patch', 'multiedit', 'str_replace_editor'])
 
 /** 真实 DSH 工具参数路径字段闭集（排除 content/pattern 等正文）。 */
 export const TOOL_PATH_FIELDS = ['file_path', 'path', 'paths', 'filePath', 'file'] as const
@@ -269,7 +269,7 @@ export function ownSessionEventsOf(
     ? initialHeader
     : (firstRec !== null && firstRec['type'] === 'session' ? firstRec : null)
   if (header === null || (header['isSeeded'] !== true && header['origin'] !== 'rewind')) return events
-  for (let i = 0; i < events.length; i += 1) {
+  for (let i = events.length - 1; i >= 0; i -= 1) {
     const rec = asRecord(events[i])
     if (rec === null || rec['type'] !== 'session/end-seed') continue
     const data = asRecord(rec['data'])

@@ -180,8 +180,13 @@ test('delegating preset subagent = maxDepth 2 + allowedAgentPresets；无 stale 
     const yml = ymlOf(r)
     assert.match(yml, /- id: tool-subagent\n[\s\S]*?maxDepth: 2/, `${r}: tool-subagent 缺 maxDepth: 2`)
     const allowed = yml.slice(yml.indexOf('allowedAgentPresets:'))
-    for (const role of allowedRoles) {
+    // BUG-1007：仅 rootRole（主理人）可派发独立审查角色 critic；子角色禁止派发 critic。
+    const expectedAllowed = r === rootRole ? allowedRoles : allowedRoles.filter(role => role !== 'critic')
+    for (const role of expectedAllowed) {
       assert.match(allowed, new RegExp(`(?:^|\\n)\\s*- ${role}\\s*(?:\\n|$)`), `${r}: allowedAgentPresets 缺 ${role}`)
+    }
+    if (r !== rootRole) {
+      assert.doesNotMatch(allowed, /(?:^|\n)\s*- critic\s*(?:\n|$)/, `${r}: allowedAgentPresets 不得包含 critic（BUG-1007）`)
     }
     assert.doesNotMatch(yml, /backgroundMode/, `${r}: stale backgroundMode 仍在（当前 pin 不支持，静默无效）`)
   }

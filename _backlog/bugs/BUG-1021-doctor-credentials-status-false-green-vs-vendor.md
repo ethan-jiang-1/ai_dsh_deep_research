@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 修复落地
 severity: P1
 opened: 2026-12-22
 source: contract
@@ -7,7 +7,7 @@ source: contract
 
 # BUG-1021：doctor/credentials-status 与 vendor credentials-local 严格校验 5 处假绿漂移
 
-> 严重级别：P1｜发现：2026-12-22｜状态：排查中
+> 严重级别：P1｜发现：2026-12-22｜状态：修复落地
 
 ## 抓法
 
@@ -23,7 +23,7 @@ Charter C2（RE-51 / RE-31）：逐行对比 `vendor/dsh/packages/credentials/cr
 - 表面 / 边界：doctor（src/doctor/credentials-status.ts）× vendor `credentials-local` / ② 行为
 - DSH 不变量：fail-loud — doctor 报 ok:true 时宿主启动不得因同一凭据文件崩溃
 - 触及面：doctor / 启动诊断
-- 授权：用户 2026-12-22 直派探索（只报不修；进入修复就绪前由用户拍板优先级）
+- 授权：用户 2026-12-22 直派修复（本轮 goal）
 - 批：2026-12-22 classics 第五轮探索（post-MCP-V2 全仓深度扫描，C1–C8）
 
 ## 复现
@@ -58,3 +58,26 @@ credentialStatus({ env: {}, dshHome: root })
 
 - 5 类畸形凭据文件在 `credentialStatus` 全部返回 `ok: false` 并指明原因。
 - 负控：合法 `version: 1` + 顶层 `refs.DEEPSEEK_API_KEY: sk-test` 返回 `ok: true`。
+
+## 修复落地（2026-12-22）
+
+```json fix-evidence
+{
+  "changes": [
+    "packages/deep-research-pack/src/doctor/credentials-status.ts",
+    "tests/pack/scripts/credentials-status.spec.ts"
+  ],
+  "red": {
+    "command": "pnpm exec vitest run tests/pack/scripts/credentials-status.spec.ts -t BUG-1021",
+    "exit": 1,
+    "output": "AssertionError confirmed in Wave 2 RED run"
+  },
+  "green": {
+    "command": "pnpm exec vitest run tests/pack/scripts/credentials-status.spec.ts -t BUG-1021",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/pack/scripts/credentials-status.spec.ts"
+  }
+}
+```

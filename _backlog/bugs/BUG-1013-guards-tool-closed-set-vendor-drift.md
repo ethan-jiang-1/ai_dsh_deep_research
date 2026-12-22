@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 修复落地
 severity: P1
 opened: 2026-12-22
 source: contract
@@ -7,7 +7,7 @@ source: contract
 
 # BUG-1013：SANDBOX_ESCALATION_TOOLS 漏 run_code（PTC），WRITE_TOOLS 漏 str_replace_editor（且含不存在的 multiedit）
 
-> 严重级别：P1｜发现：2026-12-22｜状态：排查中
+> 严重级别：P1｜发现：2026-12-22｜状态：修复落地
 
 ## 抓法
 
@@ -23,7 +23,7 @@ Charter C1（RE-51 / RE-31）：全仓检索 `vendor/dsh` 中的 `sandbox_permis
 - 表面 / 边界：pack guards / journal-wire × `vendor/dsh` / ② 行为
 - DSH 不变量：fail-loud — 写工具与沙箱升级工具闭集必须与 `vendor/dsh` 真实工具表一致
 - 触及面：运行态硬边界
-- 授权：用户 2026-12-22 直派探索（只报不修；进入修复就绪前由用户拍板优先级）
+- 授权：用户 2026-12-22 直派修复（本轮 goal）
 - 批：2026-12-22 classics 第五轮探索（post-MCP-V2 全仓深度扫描，C1–C8）
 
 ## 复现
@@ -53,3 +53,29 @@ export const WRITE_TOOLS = new Set(['write', 'edit', 'apply_patch', 'multiedit']
 
 - `run_code` 带 `sandbox_permissions` 被 `SANDBOX_ESCALATION_FORBIDDEN` 拦截。
 - `str_replace_editor` 写 `method-library.md` / `research-defaults.json` / Critic 只读路径被对应写守卫拦截。
+
+## 修复落地（2026-12-22）
+
+```json fix-evidence
+{
+  "changes": [
+    "packages/deep-research-pack/src/guards/policy.ts",
+    "packages/deep-research-pack/src/lib/events/journal-wire.ts",
+    "packages/deep-research-pack/src/guards/index.ts",
+    "tests/pack/guards/guards-effect.spec.ts",
+    "tests/pack/contract/cross-surface-matrices.spec.ts"
+  ],
+  "red": {
+    "command": "pnpm exec vitest run tests/pack/guards/guards-effect.spec.ts -t BUG-1013",
+    "exit": 1,
+    "output": "AssertionError confirmed in Wave 2 RED run"
+  },
+  "green": {
+    "command": "pnpm exec vitest run tests/pack/guards/guards-effect.spec.ts -t BUG-1013",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/pack/guards/guards-effect.spec.ts"
+  }
+}
+```

@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 修复落地
 severity: P1
 opened: 2026-12-22
 source: contract
@@ -7,7 +7,7 @@ source: contract
 
 # BUG-1017：detectBlockedShell 误杀含 captcha/ray id 的正常短页，且未闭合 <script> 绕过真实挑战页检测
 
-> 严重级别：P1｜发现：2026-12-22｜状态：排查中
+> 严重级别：P1｜发现：2026-12-22｜状态：修复落地
 
 ## 抓法
 
@@ -23,7 +23,7 @@ Charter C2（RE-51 / RE-31）：构建正常短技术文档与未闭合 `<script
 - 表面 / 边界：fetch-fallback（src/fetch-fallback/policy.ts · orchestrate.ts） / ② 行为
 - DSH 不变量：fail-loud — 反爬提示不得破坏正常网页正文，也不得被未闭合 `<script>` 轻易绕过
 - 触及面：pack 公共行为
-- 授权：用户 2026-12-22 直派探索（只报不修；进入修复就绪前由用户拍板优先级）
+- 授权：用户 2026-12-22 直派修复（本轮 goal）
 - 批：2026-12-22 classics 第五轮探索（post-MCP-V2 全仓深度扫描，C1–C8）
 
 ## 复现
@@ -53,3 +53,26 @@ detectBlockedShell({ statusCode: 200, body: { kind: 'html', content: '<html><bod
 
 - 正常短文档提及 CAPTCHA/security check 不再被标 `soft_blocked`。
 - 含 `Just a moment` + 未闭合 `<script>` 长填充仍被识别为挑战页。
+
+## 修复落地（2026-12-22）
+
+```json fix-evidence
+{
+  "changes": [
+    "packages/deep-research-pack/src/fetch-fallback/policy.ts",
+    "tests/pack/fetch-fallback/fetch-fallback.spec.ts"
+  ],
+  "red": {
+    "command": "pnpm exec vitest run tests/pack/fetch-fallback/fetch-fallback.spec.ts -t BUG-1017",
+    "exit": 1,
+    "output": "AssertionError confirmed in Wave 2 RED run"
+  },
+  "green": {
+    "command": "pnpm exec vitest run tests/pack/fetch-fallback/fetch-fallback.spec.ts -t BUG-1017",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/pack/fetch-fallback/fetch-fallback.spec.ts"
+  }
+}
+```

@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 修复落地
 severity: P1
 opened: 2026-12-22
 source: audit
@@ -7,7 +7,7 @@ source: audit
 
 # BUG-1051：createFollow 丢弃 frame.header 且 ownSessionEventsOf 在 pack/src 零调用——fork/rewind 历史污染全部客户端视图
 
-> 严重级别：P1｜发现：2026-12-22｜状态：排查中
+> 严重级别：P1｜发现：2026-12-22｜状态：修复落地
 
 ## 抓法
 
@@ -23,7 +23,7 @@ fork/rewind 子会话打开后，驾驶舱各组件把 `session/end-seed` 之前
 - 表面 / 边界：client（session-follow.ts · ResearchHeaderPill · useStatusFeed · useGraphFeed · ResearchFinalTab） / ② 行为
 - DSH 不变量：fail-loud — 客户端投影必须与 Host `researchRun` 投影一致隔离继承前缀
 - 触及面：pack 公共行为 / 双投影一致
-- 授权：用户 2026-12-22 直派探索（只报不修；进入修复就绪前由用户拍板优先级）
+- 授权：用户 2026-12-22 直派修复（本轮 goal）
 - 批：2026-12-22 classics 第五轮探索（post-MCP-V2 全仓深度扫描，C1–C8）
 
 ## 复现
@@ -50,3 +50,28 @@ fork/rewind 子会话打开后，驾驶舱各组件把 `session/end-seed` 之前
 ## 修复判据
 
 - seeded/rewind 子会话打开时不再显示父会话继承的 `hitl_pending`、`delivered`、断流告警或束绑定。
+
+## 修复落地（2026-12-22）
+
+```json fix-evidence
+{
+  "changes": [
+    "packages/deep-research-pack/src/client/contract/status-types.ts",
+    "packages/deep-research-pack/src/client/contract/session-follow.ts",
+    "packages/deep-research-pack/src/client/contract/session-stream-store.ts",
+    "tests/cockpit/client/session-follow.spec.ts"
+  ],
+  "red": {
+    "command": "pnpm exec vitest run tests/cockpit/client/session-follow.spec.ts -t BUG-1051",
+    "exit": 1,
+    "output": "AssertionError confirmed in Wave 2 RED run"
+  },
+  "green": {
+    "command": "pnpm exec vitest run tests/cockpit/client/session-follow.spec.ts -t BUG-1051",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/cockpit/client/session-follow.spec.ts"
+  }
+}
+```

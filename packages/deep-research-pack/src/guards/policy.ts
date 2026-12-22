@@ -472,7 +472,7 @@ export function validateTeamToolGuard(input: {
 }
 
 /** 带 `sandbox_permissions` 升级字段的工具体（vendor 只在 confining 后端下广告该字段）。 */
-const SANDBOX_ESCALATION_TOOLS = new Set(['write', 'edit', 'apply_patch', 'bash', 'pwsh'])
+const SANDBOX_ESCALATION_TOOLS = new Set(['write', 'edit', 'apply_patch', 'bash', 'pwsh', 'run_code'])
 
 /** 提取 `apply_patch` patch 文本中声明的全部目标文件路径（复用 `lib/events/patch-targets.ts` 单一正本，keyless 纯函数）。 */
 export function extractApplyPatchTargets(patchText: unknown): string[] {
@@ -651,6 +651,11 @@ function validateSingleBundlePresent(input: {
   const finalCopyPath = join(input.bundleAbs, 'final', `v${versionNumber}.md`)
   if (!input.io.existsSync(finalCopyPath)) {
     missing.push(`final/v${versionNumber}.md 不在盘`)
+  } else {
+    const finalText = input.io.readTextSync(finalCopyPath)
+    if (finalText === null || finalText.trim() === '') {
+      missing.push(`final/v${versionNumber}.md 为空或不可读`)
+    }
   }
 
   if (!isQuick) {
@@ -663,16 +668,25 @@ function validateSingleBundlePresent(input: {
     const readerCopyPath = join(input.bundleAbs, 'final', `readable-v${versionNumber}.md`)
     if (!input.io.existsSync(readerCopyPath)) {
       missing.push(`final/readable-v${versionNumber}.md 不在盘`)
+    } else {
+      const readerText = input.io.readTextSync(readerCopyPath)
+      if (readerText === null || readerText.trim() === '') {
+        missing.push(`final/readable-v${versionNumber}.md 为空或不可读`)
+      }
     }
     const reviewPath = join(input.bundleAbs, 'review.md')
     const readinessPath = join(input.bundleAbs, 'review', 'readiness.json')
     const hasReviewDir = input.io.existsSync(join(input.bundleAbs, 'review'))
-    const reviewText = input.io.existsSync(reviewPath) ? input.io.readTextSync(reviewPath) : ''
+    const reviewExists = input.io.existsSync(reviewPath)
+    const reviewText = reviewExists ? input.io.readTextSync(reviewPath) : null
+    if (!reviewExists || reviewText === null || reviewText.trim() === '') {
+      missing.push('review.md 缺失、为空或不可读（非 quick_factual 须落盘非空审查报告）')
+    }
     const declText = input.io.existsSync(readinessPath) ? input.io.readTextSync(readinessPath) : null
     if (!input.io.existsSync(readinessPath)) {
       missing.push('review/readiness.json 缺失（须 Critic 写入 readiness: "PASS"）')
     } else {
-      const reading = readinessOfSources({ reviewText, declarationText: declText, hasReviewDir: hasReviewDir || declText !== null })
+      const reading = readinessOfSources({ reviewText: reviewText ?? '', declarationText: declText, hasReviewDir: hasReviewDir || declText !== null })
       if (reading.pass !== true) {
         missing.push(`Critic 审查未通过 PASS（${reading.detail ?? reading.source}）`)
       }

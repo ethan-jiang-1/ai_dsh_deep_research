@@ -219,3 +219,43 @@ test('BUG-886：loadFinalBundleArtifacts 按 target 版本选 HTML 且 watch tar
   assert.equal(result.primaryName, 'final/report-v1.html', 'view=html 的 watch target 必须是选中的 HTML')
   assert.equal(result.nextView, 'html')
 })
+
+// 负例留证 2026-12-22：BUG-1053 — ResearchFinalTab 切文档未重置 htmlViews/htmlView/setSigRef/staleFiles，
+// 且 watchTargetOf 漏传 htmlName。
+test('BUG-1053 ResearchFinalTab：从含 HTML 的 Run A 切到无 HTML 的 Run B 不残留 HTML 视图；源码 watchTargetOf 传 htmlName', async () => {
+  const srcPath = fileURLToPath(new URL('../../../packages/deep-research-pack/src/client/research-final/ResearchFinalTab.tsx', import.meta.url))
+  const src = readFileSync(srcPath, 'utf8')
+  assert.match(src, /watchTargetOf\(\{[\s\S]*?htmlName:/, 'BUG-1053：ResearchFinalTab 调用 watchTargetOf 必须传 htmlName')
+  assert.match(src, /setHtmlViews\(\[\]\)/, 'BUG-1053：resetContentFields 必须清零 htmlViews')
+  assert.match(src, /setHtmlView\(null\)/, 'BUG-1053：resetContentFields 必须清零 htmlView')
+  assert.match(src, /setSigRef\.current\s*=\s*null/, 'BUG-1053：resetContentFields 必须清零 setSigRef.current')
+  assert.match(src, /setStaleFiles\(\[\]\)/, 'BUG-1053：resetContentFields 必须清零 staleFiles')
+
+  const { ResearchFinalTab } = await import('../../../packages/deep-research-pack/src/client/research-final/ResearchFinalTab.tsx')
+  const run = makeMaliciousRunSource({
+    tree: {
+      drt_with_html: { final: { 'v1.md': '# A\n\n正文 A\n', 'readable-v1.md': '# 读者 A\n\nA\n', 'report-v1.html': HTML_TEXT } },
+      drt_no_html: { final: { 'v1.md': '# B\n\n正文 B\n', 'readable-v1.md': '# 读者 B\n\nB\n' } },
+    },
+  })
+  const makeProps = (address: string) => stubAs<Parameters<typeof ResearchFinalTab>[0]>({
+    useTabInfo: () => tabInfo(false, address),
+    sessionId: SessionId('s1'),
+    t: tZh,
+    follow: async function* () {},
+    runSource: () => run.source,
+  })
+  const htmlTabOf = (container: HTMLElement) =>
+    [...container.querySelectorAll('[data-testid="final-toolbar"] button')]
+      .find(b => (b.textContent ?? '').trim() === zh.finalTabHtml)
+  const view = render(createElement(ResearchFinalTab, makeProps('dsh-resource://file/session/s1/drt_with_html/final/readable-v1.md')))
+  try {
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 60)) })
+    assert.ok(htmlTabOf(view.container) !== undefined, 'Run A 含 HTML 视图入口')
+    view.rerender(createElement(ResearchFinalTab, makeProps('dsh-resource://file/session/s1/drt_no_html/final/readable-v1.md')))
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 60)) })
+    assert.equal(htmlTabOf(view.container), undefined, 'BUG-1053：切到无 HTML 的 Run B 后不得残留 HTML 入口')
+  } finally {
+    cleanup()
+  }
+})

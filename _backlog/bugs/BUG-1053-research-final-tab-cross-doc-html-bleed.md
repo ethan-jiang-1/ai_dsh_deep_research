@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 修复落地
 severity: P1
 opened: 2026-12-22
 source: audit
@@ -7,7 +7,7 @@ source: audit
 
 # BUG-1053：ResearchFinalTab 切文档未重置 htmlViews/htmlView/setSigRef/staleFiles，且 watchTargetOf 漏传 htmlName
 
-> 严重级别：P1｜发现：2026-12-22｜状态：排查中
+> 严重级别：P1｜发现：2026-12-22｜状态：修复落地
 
 ## 抓法
 
@@ -23,7 +23,7 @@ Charter C5（RE-51 / RE-31）：审读 `ResearchFinalTab.tsx:218-226,288-300,312
 - 表面 / 边界：client（src/client/research-final/ResearchFinalTab.tsx） / ② 行为
 - DSH 不变量：fail-loud — 切文档不得串稿；当前活跃视图必须盯住自身磁盘文件
 - 触及面：pack 公共行为
-- 授权：用户 2026-12-22 直派探索（只报不修；进入修复就绪前由用户拍板优先级）
+- 授权：用户 2026-12-22 直派修复（本轮 goal）
 - 批：2026-12-22 classics 第五轮探索（post-MCP-V2 全仓深度扫描，C1–C8）
 
 ## 复现
@@ -50,3 +50,26 @@ Charter C5（RE-51 / RE-31）：审读 `ResearchFinalTab.tsx:218-226,288-300,312
 ## 修复判据
 
 - 从 Run A（有 HTML）切 Run B（无 HTML/加载失败）后零 HTML 残留；HTML 视图改盘时正常弹出 stale 提示。
+
+## 修复落地（2026-12-22）
+
+```json fix-evidence
+{
+  "changes": [
+    "packages/deep-research-pack/src/client/research-final/ResearchFinalTab.tsx",
+    "tests/cockpit/client/v61-final-html.spec.ts"
+  ],
+  "red": {
+    "command": "pnpm exec vitest run tests/cockpit/client/v61-final-html.spec.ts -t BUG-1053",
+    "exit": 1,
+    "output": "AssertionError confirmed in Wave 2 RED run"
+  },
+  "green": {
+    "command": "pnpm exec vitest run tests/cockpit/client/v61-final-html.spec.ts -t BUG-1053",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/cockpit/client/v61-final-html.spec.ts"
+  }
+}
+```

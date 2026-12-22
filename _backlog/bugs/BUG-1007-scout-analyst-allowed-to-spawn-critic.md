@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 修复落地
 severity: P1
 opened: 2026-12-22
 source: audit
@@ -7,7 +7,7 @@ source: audit
 
 # BUG-1007：scout 与 analyst 的 allowedAgentPresets 均含 critic——子代理可绕过 Lead 派发权伪造 review.md/readiness.json
 
-> 严重级别：P1｜发现：2026-12-22｜状态：排查中
+> 严重级别：P1｜发现：2026-12-22｜状态：修复落地
 
 ## 抓法
 
@@ -23,7 +23,7 @@ Charter C8（RE-51 / RE-31）：逐份核对 `presets/*.patch.yml` 的 `tool-sub
 - 表面 / 边界：preset（presets/scout.patch.yml · presets/analyst.patch.yml） / ③ 注册
 - DSH 不变量：plugins not loop changes — 独立审查者 Critic 只应由顶层 Lead 派发，不得由被审的 Scout/Analyst 自聘
 - 触及面：pack 公共行为 / 角色权责边界
-- 授权：用户 2026-12-22 直派探索（只报不修；进入修复就绪前由用户拍板优先级）
+- 授权：用户 2026-12-22 直派修复（本轮 goal）
 - 批：2026-12-22 classics 第五轮探索（post-MCP-V2 全仓深度扫描，C1–C8）
 
 ## 复现
@@ -55,3 +55,27 @@ allowedAgentPresets:
 
 - `scout` / `analyst` preset 配置不再包含 `critic`；`presets-wiring` 单测断言只有 `lead` 可派发 `critic`。
 - 负控：`lead` 仍可正常派发 `critic` 且其可写 `review.md` / `review/readiness.json`。
+
+## 修复落地（2026-12-22）
+
+```json fix-evidence
+{
+  "changes": [
+    "packages/deep-research-pack/presets/scout.patch.yml",
+    "packages/deep-research-pack/presets/analyst.patch.yml",
+    "tests/pack/contract/presets-wiring.spec.ts"
+  ],
+  "red": {
+    "command": "pnpm exec vitest run tests/pack/contract/presets-wiring.spec.ts -t BUG-1007",
+    "exit": 1,
+    "output": "AssertionError confirmed in Wave 2 RED run"
+  },
+  "green": {
+    "command": "pnpm exec vitest run tests/pack/contract/presets-wiring.spec.ts -t BUG-1007",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/pack/contract/presets-wiring.spec.ts"
+  }
+}
+```

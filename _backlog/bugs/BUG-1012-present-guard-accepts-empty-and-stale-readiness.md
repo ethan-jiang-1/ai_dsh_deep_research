@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 修复落地
 severity: P1
 opened: 2026-12-22
 source: contract
@@ -7,7 +7,7 @@ source: contract
 
 # BUG-1012：validateSingleBundlePresent 放行空终稿、缺失 review.md 以及无 claims.json 时的过期 round:1 PASS
 
-> 严重级别：P1｜发现：2026-12-22｜状态：排查中
+> 严重级别：P1｜发现：2026-12-22｜状态：修复落地
 
 ## 抓法
 
@@ -23,7 +23,7 @@ Charter C1（RE-51 / RE-31）：按 RE-51 “在场 ≠ 内容”注入空 `fina
 - 表面 / 边界：pack guards（src/guards/policy.ts） / ② 行为
 - DSH 不变量：fail-loud — present 前置不得以“文件存在”代替“有实质内容且审的是当前版本”
 - 触及面：运行态硬边界 / 交付前置
-- 授权：用户 2026-12-22 直派探索（只报不修；进入修复就绪前由用户拍板优先级）
+- 授权：用户 2026-12-22 直派修复（本轮 goal）
 - 批：2026-12-22 classics 第五轮探索（post-MCP-V2 全仓深度扫描，C1–C8）
 
 ## 复现
@@ -53,3 +53,26 @@ validatePresentGuard({ args: { files: ['drt_x/final/readable-v2.md', 'drt_x/fina
 
 - 空 `final/v2.md`、纯空白 `readable-v2.md`、缺失/不可读 `review.md` 任一出现即返回 `PRESENT_PREREQ_UNMET`。
 - 负控：非空正文 + 非空 `review.md` + `PASS` 仍正常放行。
+
+## 修复落地（2026-12-22）
+
+```json fix-evidence
+{
+  "changes": [
+    "packages/deep-research-pack/src/guards/policy.ts",
+    "tests/pack/guards/guards-effect.spec.ts"
+  ],
+  "red": {
+    "command": "pnpm exec vitest run tests/pack/guards/guards-effect.spec.ts -t BUG-1012",
+    "exit": 1,
+    "output": "AssertionError confirmed in Wave 2 RED run"
+  },
+  "green": {
+    "command": "pnpm exec vitest run tests/pack/guards/guards-effect.spec.ts -t BUG-1012",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/pack/guards/guards-effect.spec.ts"
+  }
+}
+```

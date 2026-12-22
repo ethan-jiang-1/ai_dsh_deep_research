@@ -170,13 +170,18 @@ export function advanceRunHealthState(state: RunHealthState, event: unknown): Ru
   const time = timeOf(event)
   if (time !== null && isAgentActivity(event) && (lastActivityAt === null || time > lastActivityAt)) lastActivityAt = time
   if (type !== null && isAgentActivity(event)) lastEventType = type
-  if (type === 'turn/start' || type === 'user/message') {
-    if (type === 'turn/start') turnOpen = true
+  if (type === 'turn/start') {
+    turnOpen = true
     lastTurnError = null
-    blockedByGuard = null
-    guardMessage = null
-    if (type === 'turn/start') {
-      return { lastActivityAt, lastTurnError, turnOpen, lastEventType, blockedByGuard, guardMessage }
+    // BUG-1046：自动续轮 turn/start 不得清空守卫阻断（blockedByGuard/guardMessage 须维持到真人消息或 deliverables/presented）。
+    return { lastActivityAt, lastTurnError, turnOpen, lastEventType, blockedByGuard, guardMessage }
+  }
+  if (type === 'user/message') {
+    const source = asRecord(asRecord(record?.data)?.source)
+    if (source?.kind === 'user') {
+      lastTurnError = null
+      blockedByGuard = null
+      guardMessage = null
     }
   }
   if (type === 'deliverables/presented' && blockedByGuard === 'present_prereq') {

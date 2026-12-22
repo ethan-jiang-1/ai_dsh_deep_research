@@ -22,6 +22,8 @@ export type JournalFrame =
     /** BUG-925：vendor snapshot 的 hasMore/cursor 是「这不是完整历史」的事实；重订时不可整组覆盖已折叠事件。 */
     readonly hasMore?: boolean
     readonly cursor?: number
+    /** BUG-1051：保留 vendor snapshot header（isSeeded/origin），供客户端共用 ownSessionEventsOf 裁剪继承前缀。 */
+    readonly header?: { readonly isSeeded?: unknown; readonly origin?: unknown }
   }
   | { readonly kind: 'event'; readonly event: unknown }
 

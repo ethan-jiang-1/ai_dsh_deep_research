@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 修复落地
 severity: P1
 opened: 2026-12-22
 source: contract
@@ -7,7 +7,7 @@ source: contract
 
 # BUG-1049：followWithCleanEndRetry 的 cleanEnds 收到健康帧后永不归零——长会话 4 次正常重连即永久失联
 
-> 严重级别：P1｜发现：2026-12-22｜状态：排查中
+> 严重级别：P1｜发现：2026-12-22｜状态：修复落地
 
 ## 抓法
 
@@ -23,7 +23,7 @@ Charter C5（RE-51 / RE-31）：走读 `session-follow.ts:155-192` 对照 `sessi
 - 表面 / 边界：client（session-follow.ts · delivery-watch.ts） / ② 行为
 - DSH 不变量：fail-loud — 重试预算只计“连续无进展”，不计长会话累计正常重连
 - 触及面：pack 公共行为
-- 授权：用户 2026-12-22 直派探索（只报不修；进入修复就绪前由用户拍板优先级）
+- 授权：用户 2026-12-22 直派修复（本轮 goal）
 - 批：2026-12-22 classics 第五轮探索（post-MCP-V2 全仓深度扫描，C1–C8）
 
 ## 复现
@@ -51,3 +51,26 @@ for (;;) { /* yields frames cleanly, then stream ends -> cleanEnds += 1, never r
 ## 修复判据
 
 - 连续 10 次“收到帧后正常 EOF”均不抛错且持续重订；连续 4 次“0 帧立即 EOF”仍按上限熔断。
+
+## 修复落地（2026-12-22）
+
+```json fix-evidence
+{
+  "changes": [
+    "packages/deep-research-pack/src/client/contract/session-follow.ts",
+    "tests/cockpit/client/session-follow.spec.ts"
+  ],
+  "red": {
+    "command": "pnpm exec vitest run tests/cockpit/client/session-follow.spec.ts -t BUG-1049",
+    "exit": 1,
+    "output": "AssertionError confirmed in Wave 2 RED run"
+  },
+  "green": {
+    "command": "pnpm exec vitest run tests/cockpit/client/session-follow.spec.ts -t BUG-1049",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/cockpit/client/session-follow.spec.ts"
+  }
+}
+```

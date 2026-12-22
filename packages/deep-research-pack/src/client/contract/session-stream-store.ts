@@ -30,6 +30,7 @@ interface SharedStream {
   readonly controller: AbortController
   readonly subscribers: Set<SubscriberQueue>
   hasHistory: boolean
+  header?: { readonly isSeeded?: unknown; readonly origin?: unknown } | undefined
   events: unknown[]
   ended: boolean
   error: unknown
@@ -104,15 +105,16 @@ function terminateSub(sub: SubscriberQueue): void {
   }
 }
 
-/** 上游正常结束：只置 ended，不清队列；消费者 drain 完再 cleanup（BUG-798 尾帧语义）。 */
+/** 上游正常结束：只置 ended，不清队列；队列已空且有等待者时 resolve done 并立即 cleanup（BUG-798 / BUG-1050）。 */
 function endSub(sub: SubscriberQueue): void {
   if (sub.closed) return
   sub.ended = true
-  if (sub.waiting !== null) {
+  if (sub.waiting !== null && sub.queue.length === 0) {
     const resolve = sub.waiting
     sub.waiting = null
     sub.rejectWaiting = null
     resolve({ value: undefined, done: true })
+    sub.cleanup?.()
   }
 }
 
@@ -183,6 +185,7 @@ export function createSessionStreamStore(
               consecutiveCarrierRetries = 0
               if (frame.kind === 'history') {
                 entry.hasHistory = true
+                if (frame.header !== undefined) entry.header = frame.header
                 entry.events = historyEventsAfter(entry.events, frame)
               } else {
                 entry.events.push(frame.event)
@@ -273,7 +276,11 @@ export function createSessionStreamStore(
         }
         activeEntry.subscribers.add(sub)
         if ((activeEntry.hasHistory || activeEntry.events.length > 0) && !sub.closed) {
-          sub.queue.push({ kind: 'history', events: [...activeEntry.events] })
+          sub.queue.push({
+            kind: 'history',
+            events: [...activeEntry.events],
+            ...(activeEntry.header === undefined ? {} : { header: activeEntry.header }),
+          })
         }
         const cleanup = (): void => {
           sub.closed = true

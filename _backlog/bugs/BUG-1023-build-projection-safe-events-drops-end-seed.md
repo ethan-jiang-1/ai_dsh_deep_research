@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 修复落地
 severity: P1
 opened: 2026-12-22
 source: contract
@@ -7,7 +7,7 @@ source: contract
 
 # BUG-1023：buildProjectionSafeEvents 丢弃 session/end-seed 并重编号 seq——fork/rewind 投影被清空
 
-> 严重级别：P1｜发现：2026-12-22｜状态：排查中
+> 严重级别：P1｜发现：2026-12-22｜状态：修复落地
 
 ## 抓法
 
@@ -23,7 +23,7 @@ Charter C2（RE-51 / RE-31）：对照 `journal-wire.ts:266-280` 与 `session-lo
 - 表面 / 边界：host plugin（src/session-log-fallback.ts） / ② 行为
 - DSH 不变量：fail-loud — 降级前缀重建不得抹除 seeded/rewind 边界标记
 - 触及面：pack 公共行为
-- 授权：用户 2026-12-22 直派探索（只报不修；进入修复就绪前由用户拍板优先级）
+- 授权：用户 2026-12-22 直派修复（本轮 goal）
 - 批：2026-12-22 classics 第五轮探索（post-MCP-V2 全仓深度扫描，C1–C8）
 
 ## 复现
@@ -54,3 +54,26 @@ buildProjectionSafeEvents(
 ## 修复判据
 
 - 对 `isSeeded: true` 输入，输出保留 `session/end-seed { inherited: true }`，再经 `ownSessionEventsOf` 可正确切出子会话自有事件。
+
+## 修复落地（2026-12-22）
+
+```json fix-evidence
+{
+  "changes": [
+    "packages/deep-research-pack/src/session-log-fallback.ts",
+    "tests/pack/contract/host-session-titles.spec.ts"
+  ],
+  "red": {
+    "command": "pnpm exec vitest run tests/pack/contract/host-session-titles.spec.ts -t BUG-1023",
+    "exit": 1,
+    "output": "AssertionError confirmed in Wave 2 RED run"
+  },
+  "green": {
+    "command": "pnpm exec vitest run tests/pack/contract/host-session-titles.spec.ts -t BUG-1023",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/pack/contract/host-session-titles.spec.ts"
+  }
+}
+```

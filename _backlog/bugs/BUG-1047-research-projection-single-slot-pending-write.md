@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 修复落地
 severity: P1
 opened: 2026-12-22
 source: contract
@@ -7,7 +7,7 @@ source: contract
 
 # BUG-1047：research-projection 单槽 pendingWrite 被并发写覆盖——两次写全失败后 slug 仍被污染
 
-> 严重级别：P1｜发现：2026-12-22｜状态：排查中
+> 严重级别：P1｜发现：2026-12-22｜状态：修复落地
 
 ## 抓法
 
@@ -23,7 +23,7 @@ Charter C5（RE-51 / RE-31）：按 RE-31 并发交错模型构造两条并行 `
 - 表面 / 边界：pack lib（src/lib/events/research-projection.ts） / ② 行为
 - DSH 不变量：fail-loud — 失败的工具调用不得在投影状态留下永久脏写入
 - 触及面：pack 公共行为
-- 授权：用户 2026-12-22 直派探索（只报不修；进入修复就绪前由用户拍板优先级）
+- 授权：用户 2026-12-22 直派修复（本轮 goal）
 - 批：2026-12-22 classics 第五轮探索（post-MCP-V2 全仓深度扫描，C1–C8）
 
 ## 复现
@@ -55,3 +55,27 @@ foldResearchRunEvents([
 ## 修复判据
 
 - 并行 `c1`/`c2` 双败 → `slug === null`；`c1` 败 `c2` 成 → `slug === "beta"`；迟到的失败 `write` 不抹掉先到的 `deliverables/presented`。
+
+## 修复落地（2026-12-22）
+
+```json fix-evidence
+{
+  "changes": [
+    "packages/deep-research-pack/src/lib/events/research-projection.ts",
+    "packages/deep-research-pack/src/index.ts",
+    "tests/cockpit/lib/events/research-projection.spec.ts"
+  ],
+  "red": {
+    "command": "pnpm exec vitest run tests/cockpit/lib/events/research-projection.spec.ts -t BUG-1047",
+    "exit": 1,
+    "output": "AssertionError confirmed in Wave 2 RED run"
+  },
+  "green": {
+    "command": "pnpm exec vitest run tests/cockpit/lib/events/research-projection.spec.ts -t BUG-1047",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/cockpit/lib/events/research-projection.spec.ts"
+  }
+}
+```

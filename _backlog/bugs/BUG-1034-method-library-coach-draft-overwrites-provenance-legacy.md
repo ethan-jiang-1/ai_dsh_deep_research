@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 修复落地
 severity: P1
 opened: 2026-12-22
 source: audit
@@ -7,7 +7,7 @@ source: audit
 
 # BUG-1034：MethodLibraryView coach 草稿合并静默覆盖 locked provenance 并注入只读不可删的 legacyText
 
-> 严重级别：P1｜发现：2026-12-22｜状态：排查中
+> 严重级别：P1｜发现：2026-12-22｜状态：修复落地
 
 ## 抓法
 
@@ -23,7 +23,7 @@ Charter C3（RE-51 / RE-31）：审读 `MethodLibraryView.tsx:375-376` 与 `view
 - 表面 / 边界：client（client/method-library/MethodLibraryView.tsx · views.tsx） / ② 行为
 - DSH 不变量：fail-loud — 锁定字段与只读遗留文本不得被模型围栏静默覆写/注入
 - 触及面：pack 公共行为
-- 授权：用户 2026-12-22 直派探索（只报不修；进入修复就绪前由用户拍板优先级）
+- 授权：用户 2026-12-22 直派修复（本轮 goal）
 - 批：2026-12-22 classics 第五轮探索（post-MCP-V2 全仓深度扫描，C1–C8）
 
 ## 复现
@@ -51,3 +51,26 @@ legacyText: entry.legacyText ?? current.legacyText,
 ## 修复判据
 
 - 编辑态 coach 输出新 provenance 或 `- 调查要求: x` 时，表单 `provenance` 与 `legacyText` 均保持原值不变。
+
+## 修复落地（2026-12-22）
+
+```json fix-evidence
+{
+  "changes": [
+    "packages/deep-research-pack/src/client/method-library/MethodLibraryView.tsx",
+    "tests/cockpit/client/method-library/method-library-queue.spec.ts"
+  ],
+  "red": {
+    "command": "pnpm exec vitest run tests/cockpit/client/method-library/method-library-queue.spec.ts -t BUG-1034",
+    "exit": 1,
+    "output": "AssertionError confirmed in Wave 2 RED run"
+  },
+  "green": {
+    "command": "pnpm exec vitest run tests/cockpit/client/method-library/method-library-queue.spec.ts -t BUG-1034",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/cockpit/client/method-library/method-library-queue.spec.ts"
+  }
+}
+```

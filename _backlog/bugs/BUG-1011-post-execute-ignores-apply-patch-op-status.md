@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 修复落地
 severity: P1
 opened: 2026-12-22
 source: contract
@@ -7,7 +7,7 @@ source: contract
 
 # BUG-1011：collectPostExecuteNotices 忽略 apply_patch operations[].status——误检 skipped 文件且部分失败清零熔断
 
-> 严重级别：P1｜发现：2026-12-22｜状态：排查中
+> 严重级别：P1｜发现：2026-12-22｜状态：修复落地
 
 ## 抓法
 
@@ -23,7 +23,7 @@ Charter C1（RE-51 / RE-31）：对照 `vendor/dsh/packages/fs/tool-fs/src/apply
 - 表面 / 边界：pack guards（src/guards/index.ts）× vendor `tool-fs` / ② 行为
 - DSH 不变量：model-visible ⟺ logged — 写后提示必须与实际磁盘写入结果一致
 - 触及面：运行态硬边界
-- 授权：用户 2026-12-22 直派探索（只报不修；进入修复就绪前由用户拍板优先级）
+- 授权：用户 2026-12-22 直派修复（本轮 goal）
 - 批：2026-12-22 classics 第五轮探索（post-MCP-V2 全仓深度扫描，C1–C8）
 
 ## 复现
@@ -50,3 +50,26 @@ Charter C1（RE-51 / RE-31）：对照 `vendor/dsh/packages/fs/tool-fs/src/apply
 
 - op1 失败、op2 `skipped`（目标为既有畸形证据卡）时不发射 op2 的 `[guard:evidence-format]`。
 - 负控：op 正常 `completed` 的畸形证据卡仍发射写后纠偏提示。
+
+## 修复落地（2026-12-22）
+
+```json fix-evidence
+{
+  "changes": [
+    "packages/deep-research-pack/src/guards/index.ts",
+    "tests/pack/guards/guards-effect.spec.ts"
+  ],
+  "red": {
+    "command": "pnpm exec vitest run tests/pack/guards/guards-effect.spec.ts -t BUG-1011",
+    "exit": 1,
+    "output": "AssertionError confirmed in Wave 2 RED run"
+  },
+  "green": {
+    "command": "pnpm exec vitest run tests/pack/guards/guards-effect.spec.ts -t BUG-1011",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/pack/guards/guards-effect.spec.ts"
+  }
+}
+```

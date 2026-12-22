@@ -172,3 +172,16 @@ test('0.2.2 协议净空：所有 presets 与 skills 零残留 spawn_teammate / 
     }
   }
 })
+
+// 负例留证 2026-12-22：BUG-1007 — 子角色 allowedAgentPresets 不得包含独立审查角色（仅主理人可派发）。
+test('BUG-1007 presets-wiring：子角色 allowedAgentPresets 禁止派发独立审查角色', () => {
+  for (const role of ['scout', 'analyst'] as const) {
+    const patch = loadPreset(role)
+    const subagent = rowById(patch.rows, 'tool-subagent')
+    const allowed = (subagent?.config as { allowedAgentPresets?: unknown } | undefined)?.allowedAgentPresets
+    assert.ok(Array.isArray(allowed), `${role} 应配置 allowedAgentPresets`)
+    assert.equal(allowed.includes('critic'), false, `${role} 不得允许派发 critic`)
+  }
+  const leadAllowed = (rowById(loadPreset('lead').rows, 'tool-subagent')?.config as { allowedAgentPresets?: unknown } | undefined)?.allowedAgentPresets
+  assert.ok(Array.isArray(leadAllowed) && leadAllowed.includes('critic'), '负控：lead 仍须可派发 critic')
+})

@@ -174,7 +174,6 @@
               allowedAgentPresets:
                 - scout
                 - analyst
-                - critic
                 - research-worker
 
           - id: agent-instructions
@@ -579,7 +578,6 @@
               allowedAgentPresets:
                 - scout
                 - analyst
-                - critic
                 - research-worker
 
           - id: agent-instructions

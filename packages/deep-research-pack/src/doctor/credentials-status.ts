@@ -73,15 +73,15 @@ function scalarOf(raw: string): string | null {
   return value
 }
 
-/** 只读顶层键（第二个参数是完整键名；不匹配缩进块）。 */
-function topLevelScalar(text: string, key: string): string | null {
+/** 只读顶层键并返回剥注释前的原始标量与去引号值（区分 `version: 1` 与 `version: "1"`，BUG-1021）。 */
+function topLevelRawScalar(text: string, key: string): string | null {
   const lineRe = new RegExp(`^${key}\\s*:\\s*(.*)$`)
   for (const line of text.split(/\r?\n/)) {
     if (/^\s*#/.test(line)) continue
     const m = lineRe.exec(line)
     if (m === null) continue
-    const value = scalarOf(m[1] ?? '')
-    if (value !== null) return value
+    const value = stripInlineHash(m[1] ?? '').trim()
+    if (value !== '') return value
   }
   return null
 }
@@ -105,9 +105,9 @@ function hasDuplicateKeys(text: string): boolean {
   return false
 }
 
-/** BUG-904：未加引号的 YAML 标量是否是「非字符串」形态（数字/布尔/null/flow collection）。 */
+/** BUG-904 / BUG-1021：未加引号的 YAML 标量是否是「非字符串」形态（先剥行内 `#` 注释再判）。 */
 function scalarIsNonString(raw: string): boolean {
-  const t = raw.trim()
+  const t = stripInlineHash(raw).trim()
   if (t === '') return false
   if (t.startsWith('"') || t.startsWith("'")) return false
   if (/^(?:~|null)$/i.test(t)) return true
@@ -133,25 +133,43 @@ function flatLayoutIsMigratable(text: string): boolean {
   return sawEntry
 }
 
-/** 只读 version:1 的 `refs:` 块内键；顶层 `DEEPSEEK_API_KEY` 被 vendor 当 ignoredKeys，不能冒充。 */
+const POSIX_REF_KEY_RE = /^[A-Za-z_][A-Za-z0-9_]*$/
+
+/** 只读 version:1 的 `refs:` 块直接子键；逐条校验 POSIX 键名、字符串标量与非空值（BUG-1021）。 */
 function refsScalarCheck(text: string, key: string): { readonly value: string | null; readonly invalid?: string } {
   let inRefs = false
-  const lineRe = new RegExp(`^\\s+${key}\\s*:\\s*(.*)$`)
+  let childIndent: number | null = null
+  let foundValue: string | null = null
   for (const line of text.split(/\r?\n/)) {
     if (line.trim() === '' || /^\s*#/.test(line)) continue
     if (/^\S/.test(line)) {
       inRefs = /^refs\s*:\s*(?:#.*)?$/.test(line.trim())
+      childIndent = null
       continue
     }
     if (!inRefs) continue
-    const m = lineRe.exec(line)
+    const indentMatch = /^(\s+)/.exec(line)
+    const indent = (indentMatch?.[1] ?? '').replace(/\t/g, '  ').length
+    if (childIndent === null) childIndent = indent
+    if (indent > childIndent) continue
+    const m = /^\s+([^\s:#][^:]*?)\s*:\s*(.*)$/.exec(line)
     if (m === null) continue
-    const raw = m[1] ?? ''
-    if (scalarIsNonString(raw)) return { value: null, invalid: `refs.${key} 不是字符串标量（vendor 拒绝）` }
+    const entryKey = (m[1] ?? '').trim().replace(/^['"]|['"]$/g, '')
+    const raw = m[2] ?? ''
+    if (!POSIX_REF_KEY_RE.test(entryKey)) {
+      return { value: null, invalid: `refs.${entryKey} 不是合法 POSIX 键名（vendor 拒绝）` }
+    }
+    if (scalarIsNonString(raw)) {
+      return { value: null, invalid: `refs.${entryKey} 不是字符串标量（vendor 拒绝）` }
+    }
+    const stripped = stripInlineHash(raw).trim()
     const value = scalarOf(raw)
-    if (value !== null) return { value }
+    if (stripped === '' || value === null || value === '') {
+      return { value: null, invalid: `refs.${entryKey} 值为空（vendor 拒绝）` }
+    }
+    if (entryKey === key) foundValue = value
   }
-  return { value: null }
+  return { value: foundValue }
 }
 
 /** vendor `credentials-local` 的版本/布局判据（仅 doctor 需要的严格子集）：
@@ -161,16 +179,17 @@ function credentialValueProblem(text: string, key: string): { readonly value: st
   if (!meaningful) return { value: null }
   // BUG-904：vendor parseCredentialsDocument 用 uniqueKeys:true 拒绝重复键（doctor 此前静默取首个）。
   if (hasDuplicateKeys(text)) return { value: null, invalid: '凭据文件有重复键（vendor uniqueKeys 拒绝）' }
-  const version = topLevelScalar(text, 'version')
-  if (version === null) {
+  const rawVersion = topLevelRawScalar(text, 'version')
+  if (rawVersion === null) {
     // 老的平面布局：只有顶层键，vendor loadInitial 会先迁移到 refs。畸形文档则 boot 抛。
     if (!flatLayoutIsMigratable(text)) {
       return { value: null, invalid: '凭据文件缺 version:1 且不是 vendor 可迁移的平面布局（全顶层简单标量）' }
     }
-    const flat = topLevelScalar(text, key)
+    const flatRaw = topLevelRawScalar(text, key)
+    const flat = flatRaw === null ? null : scalarOf(flatRaw)
     return flat === null ? { value: null, invalid: '凭据文件缺 version:1（且不是可迁移的平面布局）' } : { value: flat }
   }
-  if (version !== '1') return { value: null, invalid: `凭据文件 version=${version} 不受支持（当前只读 version: 1）` }
+  if (rawVersion !== '1') return { value: null, invalid: `凭据文件 version=${rawVersion} 不受支持（当前只读数字 version: 1）` }
   return refsScalarCheck(text, key)
 }
 

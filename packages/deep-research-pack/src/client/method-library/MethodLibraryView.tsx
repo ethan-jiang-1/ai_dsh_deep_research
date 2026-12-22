@@ -182,6 +182,8 @@ export function MethodLibraryView(props: MethodLibraryViewProps): ReactNode {
     operationUnknownRef, setOperationUnknown, setReceipt, setSending, setPendingDelete,
     ...(props.onLibraryMutated === undefined ? {} : { onLibraryMutated: props.onLibraryMutated }),
   })
+  const settleOperationRef = useRef(settleOperation)
+  settleOperationRef.current = settleOperation
   runOperationRef.current = runOperation
   coachIdRef.current = coachId
   coachReadyRef.current = coachReady
@@ -296,18 +298,27 @@ export function MethodLibraryView(props: MethodLibraryViewProps): ReactNode {
     const controller = new AbortController()
     setCoachReady(false)
     coachReadyRef.current = false
-    // 断流退出（error 或 clean end）共享同一复位通道，清理排队/在途 pending 与 coach 句柄（BUG-401 / BUG-618 / BUG-822）。
+    // 断流退出（error 或 clean end）共享同一复位通道（BUG-401 / BUG-618 / BUG-822 / BUG-1027）：
+    // 若写操作已在途（inFlight !== null），绝不得静默清空 pending 并解锁并发写按钮——
+    // 必须转入 operationUnknown 并触发 readLibrary 回读磁盘，由用户确认或刷新收敛。
     const resetWatchStream = (failureDetail: string | null): void => {
       if (controller.signal.aborted) return
       const hadQueued = clearQueuedOperation()
       const inFlight = pendingOperationRef.current
-      if (inFlight !== null) { clearTimeout(inFlight.timeout); pendingOperationRef.current = null }
       coachRetryRef.current = true; coachIdRef.current = null; setCoachId(null)
       coachReadyRef.current = false; setCoachReady(false)
       setInterviewStarted(false); setCoachVisible(false); setSending(false)
+      if (inFlight !== null) {
+        clearTimeout(inFlight.timeout)
+        operationUnknownRef.current = true
+        setOperationUnknown(true)
+        setReceipt({ ok: false, detail: tRef.current('operationUnknown') })
+        void settleOperationRef.current(inFlight, { kind: 'refresh' })
+        return
+      }
       if (failureDetail !== null) {
         setReceipt({ ok: false, detail: tRef.current('operationFailed', { detail: failureDetail }) })
-      } else if (hadQueued || inFlight !== null) {
+      } else if (hadQueued) {
         setReceipt({ ok: false, detail: tRef.current('operationFailed', { detail: 'coach event stream closed' }) })
       }
     }
@@ -378,8 +389,10 @@ export function MethodLibraryView(props: MethodLibraryViewProps): ReactNode {
         name: merged.name,
         meta: merged.meta,
         sections: merged.sections,
-        provenance: entry.provenance ?? current.provenance,
-        legacyText: entry.legacyText ?? current.legacyText,
+        provenance: modeRef.current === 'edit' || current.provenance !== null
+          ? current.provenance
+          : entry.provenance,
+        legacyText: current.legacyText,
       })
       setCoachFields(new Set(merged.coachFields))
       setActiveField(merged.activeField)

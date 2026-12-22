@@ -106,7 +106,7 @@ export interface DefaultsStore {
   getSnapshot(sessionId: SessionId | undefined): DefaultsSnapshot
   refresh(sessionId: SessionId, options?: { readonly force?: boolean }): Promise<void>
   cachedSessionIds(): readonly SessionId[]
-  setPatch(sessionId: SessionId, patch: DefaultsPatchInput): Promise<void>
+  setPatch(sessionId: SessionId, patch: DefaultsPatchInput, options?: { readonly unsetAxis?: DefaultsAxis }): Promise<void>
   unset(sessionId: SessionId, fields: readonly DefaultsAxis[]): Promise<void>
   clear(sessionId: SessionId): Promise<void>
   dispose(): void

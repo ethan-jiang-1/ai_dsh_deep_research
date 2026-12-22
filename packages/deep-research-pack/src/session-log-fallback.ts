@@ -243,6 +243,7 @@ const RESEARCH_PROJECTION_SAFE_EVENTS = new Set([
   'deliverables/presented',
   'agent-preset/selected',
   'goal/change',
+  'session/end-seed',
 ])
 
 export function buildProjectionSafeEvents(

@@ -238,17 +238,19 @@ export function createDefaultsStore(deps: DefaultsStoreDeps): DefaultsStore {
     async refresh(sessionId, options) {
       await refresh(sessionId, options?.force === true)
     },
-    async setPatch(sessionId, patch) {
+    async setPatch(sessionId, patch, options) {
       await enqueueWrite(sessionId, async () => {
         if (!(await ensureReady(sessionId))) {
           patchState(sessionId, { outcome: { kind: 'error', code: 'io', detail: 'defaults still loading' } })
           return
         }
-        // BUG-934：函数形式在**执行时**（前一次写完成后的最新快照）求值，不再拿渲染闭包的陈旧 families 算 patch。
+        // BUG-934 / BUG-1052：函数形式在**执行时**（前一次写完成后的最新快照）求值，
+        // 返回 null 时按 options.unsetAxis（默认 source）发送 unset。
         const resolved = typeof patch === 'function' ? patch(stateOf(sessionId)) : patch
         if (resolved === null) {
           const revision = stateOf(sessionId).revision
-          await runWrite(sessionId, `/research-defaults unset source revision=${revision}`)
+          const axis = options?.unsetAxis ?? 'source'
+          await runWrite(sessionId, `/research-defaults unset ${axis} revision=${revision}`)
           return
         }
         const sanitized = sanitizePatch(resolved)

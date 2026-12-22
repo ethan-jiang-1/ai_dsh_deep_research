@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 修复落地
 severity: P1
 opened: 2026-12-22
 source: contract
@@ -7,7 +7,7 @@ source: contract
 
 # BUG-1052：DefaultsPanel output 轴（shape+audience）仍读陈旧闭包——并发修改会覆盖兄弟字段或整轴 unset（BUG-934 漏网）
 
-> 严重级别：P1｜发现：2026-12-22｜状态：排查中
+> 严重级别：P1｜发现：2026-12-22｜状态：修复落地
 
 ## 抓法
 
@@ -23,7 +23,7 @@ Charter C5（RE-51 / RE-31）：对照 BUG-934 已修的 `source` 轴 `applySour
 - 表面 / 边界：client（src/client/defaults/DefaultsPanel.tsx） / ② 行为
 - DSH 不变量：fail-loud — 队列化并发写必须基于最新状态合并而非陈旧 render 闭包
 - 触及面：pack 公共行为
-- 授权：用户 2026-12-22 直派探索（只报不修；进入修复就绪前由用户拍板优先级）
+- 授权：用户 2026-12-22 直派修复（本轮 goal）
 - 批：2026-12-22 classics 第五轮探索（post-MCP-V2 全仓深度扫描，C1–C8）
 
 ## 复现
@@ -49,3 +49,28 @@ Charter C5（RE-51 / RE-31）：对照 BUG-934 已修的 `source` 轴 `applySour
 ## 修复判据
 
 - 写 `shape` 在飞期间改/清 `audience`，最终磁盘与 UI 同时保留新 `shape` 与新 `audience`（或仅清 `audience`）。
+
+## 修复落地（2026-12-22）
+
+```json fix-evidence
+{
+  "changes": [
+    "packages/deep-research-pack/src/client/contract/defaults-contract.ts",
+    "packages/deep-research-pack/src/client/defaults/store.ts",
+    "packages/deep-research-pack/src/client/defaults/DefaultsPanel.tsx",
+    "tests/cockpit/client/defaults/defaults-panel-confirm.spec.ts"
+  ],
+  "red": {
+    "command": "pnpm exec vitest run tests/cockpit/client/defaults/defaults-panel-confirm.spec.ts -t BUG-1052",
+    "exit": 1,
+    "output": "AssertionError confirmed in Wave 2 RED run"
+  },
+  "green": {
+    "command": "pnpm exec vitest run tests/cockpit/client/defaults/defaults-panel-confirm.spec.ts -t BUG-1052",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/cockpit/client/defaults/defaults-panel-confirm.spec.ts"
+  }
+}
+```

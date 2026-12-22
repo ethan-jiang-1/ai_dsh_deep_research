@@ -217,6 +217,7 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
   const resetContentFields = useCallback((): void => {
     setText(null); setReaderText(null); setBriefDoc(null); setDraftText(null)
     setReaderName(null); setBriefName(null); setShownVersion(null)
+    setHtmlViews([]); setHtmlView(null); setSigRef.current = null; setStaleFiles([])
   }, [])
 
   const failLoad = useCallback((
@@ -311,7 +312,8 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
     const effectiveView = view === 'claims' ? 'audit' : view
     const name = watchTargetOf({
       view: effectiveView, body: bodyState, reader: readerState, brief: briefState,
-      audit: names.audit, readerName: names.readerName, briefName: names.briefName, draft: FINAL_NAME,
+      audit: names.audit, readerName: names.readerName, briefName: names.briefName,
+      htmlName: htmlView?.name ?? null, draft: FINAL_NAME,
     })
     if (name === currentTarget.name) return
     const targetDir = currentTarget.dir
@@ -325,7 +327,7 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
       if (!controller.signal.aborted && token !== null) versionRef.current = token
     })()
     return () => { controller.abort() }
-  }, [view, bodyState, readerState, briefState, sessionIdOrUndefined])
+  }, [view, bodyState, readerState, briefState, htmlView?.name, sessionIdOrUndefined])
 
   const wasVisibleRef = useRef(tab.tab.visible)
   // V6.1：视图集合签名探测（openRun + list('final')，与 load 同一入口；签名变化 = 类型级）

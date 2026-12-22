@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 修复落地
 severity: P1
 opened: 2026-12-22
 source: contract
@@ -7,7 +7,7 @@ source: contract
 
 # BUG-1009：tools/post-execute 返回 { kind: "block" } 时 ToolFailureStreakTracker 反被清零而非计失败
 
-> 严重级别：P1｜发现：2026-12-22｜状态：排查中
+> 严重级别：P1｜发现：2026-12-22｜状态：修复落地
 
 ## 抓法
 
@@ -23,7 +23,7 @@ Agent 连续失败 7 次后，第 8 次工具体返回 `{ isError: false }` 但�
 - 表面 / 边界：pack guards（src/guards/index.ts）× vendor `tools/src/pipeline.ts` / ② 行为
 - DSH 不变量：fail-loud — 连败熔断必须反映 `tools/post-execute` 裁定后的最终工具结果
 - 触及面：运行态硬边界
-- 授权：用户 2026-12-22 直派探索（只报不修；进入修复就绪前由用户拍板优先级）
+- 授权：用户 2026-12-22 直派修复（本轮 goal）
 - 批：2026-12-22 classics 第五轮探索（post-MCP-V2 全仓深度扫描，C1–C8）
 
 ## 复现
@@ -53,3 +53,26 @@ recordOutcome(exec, result)          // skipped (recordedExecutions.has(exec)) A
 
 - 7 次失败后第 8 次工具体成功但被 `post-execute` block → 连败计数 = 8（熔断开启）。
 - 负控：未 block 的成功调用仍清零；守卫拒绝仍不计数。
+
+## 修复落地（2026-12-22）
+
+```json fix-evidence
+{
+  "changes": [
+    "packages/deep-research-pack/src/guards/index.ts",
+    "tests/pack/guards/guards-effect.spec.ts"
+  ],
+  "red": {
+    "command": "pnpm exec vitest run tests/pack/guards/guards-effect.spec.ts -t BUG-1009",
+    "exit": 1,
+    "output": "AssertionError confirmed in Wave 2 RED run"
+  },
+  "green": {
+    "command": "pnpm exec vitest run tests/pack/guards/guards-effect.spec.ts -t BUG-1009",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/pack/guards/guards-effect.spec.ts"
+  }
+}
+```

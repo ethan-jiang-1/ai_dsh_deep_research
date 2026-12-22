@@ -67,7 +67,6 @@
               allowedAgentPresets:
                 - scout
                 - analyst
-                - critic
                 - research-worker
 
           - id: agent-instructions

@@ -9,7 +9,7 @@ import { Button, Input, Pill, Tag } from '@deepseek-ai/dsh-client-ui-primitives/
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import {
   AUTHORITIES, OUTPUT_SHAPES, RECENCIES, SOURCE_FAMILIES,
-  type Authority, type DefaultsAxis, type DefaultsPatch, type EffortBand,
+  type Authority, type DefaultsAxis, type DefaultsPatch, type DefaultsValue, type EffortBand,
   type OutputShape, type Recency, type SourceDefaults, type SourceFamily,
 } from '../../lib/workspace/research-defaults.ts'
 import type { PackTranslate } from '../../lib/shared/i18n.ts'
@@ -106,18 +106,31 @@ export function DefaultsPanel({ sessionId, store, t, onOpenMethodLibrary, layout
       return hasSource(patch) ? { source: patch } : null
     })
   }
+  const applyOutput = (derive: (currentOutput: DefaultsValue['output']) => DefaultsValue['output']): void => {
+    setConfirmClear(false)
+    void store.setPatch(sessionId, (latest) => {
+      const next = derive(latest.value.output)
+      const hasShape = next?.shape !== undefined
+      const hasAudience = next?.audience !== undefined && next.audience !== ''
+      if (!hasShape && !hasAudience) return null
+      return {
+        output: {
+          ...(hasShape ? { shape: next.shape } : {}),
+          ...(hasAudience ? { audience: next.audience } : {}),
+        },
+      }
+    }, { unsetAxis: 'output' })
+  }
   const commitAudience = (): void => {
     const next = audience.trim()
     if (next === (state.value.output?.audience ?? '')) {
       if (audience !== next) setAudience(next)
       return
     }
-    if (next === '') {
-      if (shape === undefined) unset(['output'])
-      else apply({ output: { shape } })
-      return
-    }
-    apply({ output: { ...shape === undefined ? {} : { shape }, audience: next } })
+    applyOutput(current => ({
+      ...(current?.shape === undefined ? {} : { shape: current.shape }),
+      ...(next === '' ? {} : { audience: next }),
+    }))
   }
   const changeFamilies = (family: SourceFamily): void => {
     applySource((currentSource) => {
@@ -221,15 +234,12 @@ export function DefaultsPanel({ sessionId, store, t, onOpenMethodLibrary, layout
                 ...OUTPUT_SHAPES.map(item => ({ value: item, label: t(SHAPE_LABEL[item]) })),
               ]}
               onChange={(value) => {
-                const pendingAudience = audience.trim()
-                const effectiveAudience = pendingAudience === '' ? undefined : pendingAudience
-                if (value === 'auto') {
-                  if (effectiveAudience === undefined) unset(['output'])
-                  else apply({ output: { audience: effectiveAudience } })
-                  return
-                }
-                apply({
-                  output: { shape: value as OutputShape, ...(effectiveAudience === undefined ? {} : { audience: effectiveAudience }) },
+                applyOutput((current) => {
+                  const effectiveAudience = current?.audience !== undefined && current.audience !== '' ? current.audience : undefined
+                  if (value === 'auto') {
+                    return effectiveAudience === undefined ? undefined : { audience: effectiveAudience }
+                  }
+                  return { shape: value as OutputShape, ...(effectiveAudience === undefined ? {} : { audience: effectiveAudience }) }
                 })
               }}
             />

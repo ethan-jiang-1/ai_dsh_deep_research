@@ -934,3 +934,91 @@ test('BUG-943：coldSnapshotFromEvents 折叠 agent-preset/selected（last wins�
     await ctx.fiber.dispose()
   }
 })
+
+// 负例留证 2026-12-22：BUG-1022 — reconcileColdSessions 跳过 migration-required 的 write-open，不强行迁移旧版。
+test('BUG-1022 reconcileColdSessions：formatStatus=migration-required 跳过 write-open 且不触发磁盘迁移', async () => {
+  const ctx = new Context()
+  try {
+    const header = mockHeader({ id: 's-mig-1022', createdAt: 1000, cwd: '/ws/proj', agentPreset: 'lead' })
+    let writeOpens = 0
+    ctx.provide('sessionQuery', stubAs<Context['sessionQuery']>({
+      listSessions: async () => [{ header, live: false, persisted: true, formatStatus: 'migration-required' }],
+      observeSession: async () => stubAs<Awaited<ReturnType<Context['sessionQuery']['observeSession']>>>({
+        source: 'prepared',
+        header,
+        inheritedEventCount: SessionLogOffset(0),
+        data: stubAs<Awaited<ReturnType<Context['sessionQuery']['observeSession']>>['data']>({
+          readEvents: async () => toSessionEvents([
+            { type: 'user/message', seq: 0, data: { content: [{ type: 'text', text: '\u001b[31m旧会话问题\u001b[0m' }], source: { kind: 'user' } } },
+            { type: 'turn/start', seq: 1 },
+          ]),
+        }),
+        cursor: SessionSeq(1),
+        [Symbol.dispose]() {},
+      }),
+    }))
+    ctx.provide('sessionProjections', stubAs<Context['sessionProjections']>({
+      getProjectionsFromCache: () => undefined,
+      getProjections: () => ({ asOfSeq: SessionSeq(2), meta: {}, values: { sessionListMetadata: { blank: false, lastPromptAt: 1001 } } }),
+      register: async () => ({ stateOf: () => ({}), readerFor: () => () => ({}), dispose: async () => {} }),
+    }))
+    ctx.provide('sessionData', stubAs<Context['sessionData']>({
+      open: (async (_id: unknown, options?: { readonly mode?: string }) => {
+        if (options?.mode === 'write') writeOpens += 1
+        return { header }
+      }) as never,
+    }))
+    ctx.provide('sessionController', stubAs<Context['sessionController']>({
+      rename: async () => { throw new Error('must not rename') },
+    }))
+    await ctx.plugin({ inject: [...inject], apply }).await()
+    await flushAsync()
+    assert.equal(writeOpens, 0, 'migration-required 会话绝不得 write-open（会触发 vendor V4 自动迁移）')
+  } finally {
+    await ctx.fiber.dispose()
+  }
+})
+
+// 负例留证 2026-12-22：BUG-1023 — buildProjectionSafeEvents 保留 session/end-seed { inherited: true }。
+test('BUG-1023 buildProjectionSafeEvents：保留 session/end-seed 以便 ownSessionEventsOf 正常切分', async () => {
+  const { buildProjectionSafeEvents } = await import('../../../packages/deep-research-pack/src/session-log-fallback.ts')
+  const { ownSessionEventsOf } = await import('../../../packages/deep-research-pack/src/lib/events/journal-wire.ts')
+  const header: SessionHeaderLike = { id: 's-fork-1023', createdAt: 1000, cwd: '/ws', agentPreset: 'lead' }
+  const safe = buildProjectionSafeEvents(
+    header,
+    [
+      { type: 'user/message', seq: 0, time: 1001, data: { source: { kind: 'user' }, content: [{ type: 'text', text: 'parent' }] } },
+      { type: 'session/end-seed', seq: 1, time: 1002, data: { inherited: true } },
+      { type: 'user/message', seq: 2, time: 1003, data: { source: { kind: 'user' }, content: [{ type: 'text', text: 'child' }] } },
+    ],
+    true,
+  )
+  assert.ok(safe.some(e => e.type === 'session/end-seed'), 'buildProjectionSafeEvents 必须保留 session/end-seed')
+  const own = ownSessionEventsOf(safe, { isSeeded: true })
+  assert.ok(own.some(e => (e as { type?: string }).type === 'user/message'), '经 ownSessionEventsOf 后须保留子会话事件')
+})
+
+// 负例留证 2026-12-22：BUG-1024 — agent-preset/selected 切入 lead 时对称开启 agentTeams（除非显式 team/mode:false）。
+test('BUG-1024 host：空白会话 agent-preset/selected 切入 lead 时对称开启 agentTeams', async () => {
+  const ctx = new Context()
+  try {
+    const enabledMap = new Map<string, boolean>()
+    const session = mockSession(
+      { id: 's-switch-1024', createdAt: 1000, cwd: '/ws', agentPreset: 'standard' },
+      [],
+    )
+    const agent = { id: session.id, session }
+    ctx.provide('agents', stubAs<Record<string, unknown>>({ get: (id: unknown) => (id === session.id ? agent : undefined) }))
+    ctx.provide('agentTeams', {
+      isEnabled: (a: unknown) => enabledMap.get(String((a as { id?: unknown }).id)) === true,
+      setEnabled: async (a: unknown, flag: boolean) => { enabledMap.set(String((a as { id?: unknown }).id), flag) },
+    })
+    await ctx.plugin({ inject: [...inject], apply }).await()
+    await flushAsync()
+    ctx.emit('agent-preset/selected' as never, session.id, 'lead')
+    await flushAsync()
+    assert.equal(enabledMap.get(String(session.id)), true, '空白 standard 会话切入 lead 必须开启 agentTeams')
+  } finally {
+    await ctx.fiber.dispose()
+  }
+})

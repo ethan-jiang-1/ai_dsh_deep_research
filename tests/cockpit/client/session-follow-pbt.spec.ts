@@ -157,9 +157,12 @@ test('PBT: followMonotonicEvents 任意 history(hasMore)/event/clean-end/abort �
         }
         const actualObserved: number[][] = []
         const expectedObserved: number[][] = []
+        const seenEventSeqs = new Set<number>()
+        let totalCleanEnds = 0
         for (let segIdx = 0; ; segIdx += 1) {
           const seg = segments[segIdx] ?? []
           let segAborted = false
+          let madeProgress = false
           for (const item of seg) {
             if (item.abort) {
               segAborted = true
@@ -178,15 +181,24 @@ test('PBT: followMonotonicEvents 任意 history(hasMore)/event/clean-end/abort �
                 for (const seq of incoming) {
                   if (!seen.has(seq)) { seen.add(seq); next.push(seq) }
                 }
-                expectedEvents = next
+                // BUG-1048：hasMore 合并后按数值 seq 稳定升序排序。
+                expectedEvents = next.sort((a, b) => a - b)
               }
             } else {
-              expectedEvents = [...expectedEvents, (frame.event as { seq: number }).seq]
+              const seq = (frame.event as { seq: number }).seq
+              if (!seenEventSeqs.has(seq)) {
+                seenEventSeqs.add(seq)
+                madeProgress = true
+              }
+              expectedEvents = [...expectedEvents, seq]
             }
             expectedObserved.push([...expectedEvents])
           }
           if (segAborted) break
+          // BUG-1049：本轮收到新 live event 时归零连续无进展断流计数。
+          if (madeProgress) expectedCleanEnds = 0
           expectedCleanEnds += 1
+          totalCleanEnds += 1
           if (expectedCleanEnds > maxRetries) {
             expectedThrew = onExhausted === 'throw'
             break
@@ -206,7 +218,7 @@ test('PBT: followMonotonicEvents 任意 history(hasMore)/event/clean-end/abort �
         }
         assert.equal(threw, expectedThrew, `exhaustion throw mismatch: onExhausted=${onExhausted} maxRetries=${maxRetries}`)
         assert.deepEqual(actualObserved, expectedObserved)
-        assert.ok(attempts <= expectedCleanEnds + 1)
+        assert.ok(attempts <= totalCleanEnds + 1)
         if (modelAborted) {
           assert.equal(threw, false, 'abort 后不得抛耗尽错')
           assert.ok(actualObserved.every(seqList => !seqList.includes(999)), 'abort 后晚到帧不得进入结果')

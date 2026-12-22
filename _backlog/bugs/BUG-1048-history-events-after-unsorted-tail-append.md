@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 修复落地
 severity: P1
 opened: 2026-12-22
 source: contract
@@ -7,7 +7,7 @@ source: contract
 
 # BUG-1048：historyEventsAfter 将有界快照补回的旧事件 push 到末尾不按 seq 排序——倒置折叠时序
 
-> 严重级别：P1｜发现：2026-12-22｜状态：排查中
+> 严重级别：P1｜发现：2026-12-22｜状态：修复落地
 
 ## 抓法
 
@@ -23,7 +23,7 @@ Charter C5（RE-51 / RE-31）：构造重连后 `hasMore: true` 快照补回缺�
 - 表面 / 边界：client（client/contract/session-follow.ts） / ② 行为
 - DSH 不变量：fail-loud — 合并历史事件流必须保持 `seq` 单调递增
 - 触及面：pack 公共行为
-- 授权：用户 2026-12-22 直派探索（只报不修；进入修复就绪前由用户拍板优先级）
+- 授权：用户 2026-12-22 直派修复（本轮 goal）
 - 批：2026-12-22 classics 第五轮探索（post-MCP-V2 全仓深度扫描，C1–C8）
 
 ## 复现
@@ -51,3 +51,26 @@ historyEventsAfter(prev /* [95,96,97] */, { kind: 'snapshot', hasMore: true, eve
 ## 修复判据
 
 - 上述输入合并结果为 `[90, 92, 95, 96, 97]`；`foldHitlPending` 为 `pending: false` 且 `streamFailureOf` 为无错误。
+
+## 修复落地（2026-12-22）
+
+```json fix-evidence
+{
+  "changes": [
+    "packages/deep-research-pack/src/client/contract/session-follow.ts",
+    "tests/cockpit/client/session-follow.spec.ts"
+  ],
+  "red": {
+    "command": "pnpm exec vitest run tests/cockpit/client/session-follow.spec.ts -t BUG-1048",
+    "exit": 1,
+    "output": "AssertionError confirmed in Wave 2 RED run"
+  },
+  "green": {
+    "command": "pnpm exec vitest run tests/cockpit/client/session-follow.spec.ts -t BUG-1048",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/cockpit/client/session-follow.spec.ts"
+  }
+}
+```

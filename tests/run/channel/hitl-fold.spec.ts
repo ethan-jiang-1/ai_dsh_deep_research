@@ -195,3 +195,12 @@ test('BUG-900 foldHitlPending：user-question-reply 迟到答复清 pending，�
   assert.equal(foldHitlPending([ask('t'), { type: 'user/message', data: { source: { kind: 'user-question-reply', callId: 'other' } } }]).pending, true, 'callId 不匹配不清')
   assert.equal(foldHitlPending([ask('t'), timedPendingResult(), late]).pending, false, 'timed pending 后迟到答复仍清')
 })
+
+// 负例留证 2026-12-22：BUG-1057 — findLastAsk 只检 typeof data !== 'object' 漏 data === null。
+test('BUG-1057 foldHitlPending：data 为 null / undefined / 数组 / primitive 均不抛错', () => {
+  for (const badData of [null, undefined, [], 'str', 42]) {
+    const result = foldHitlPending([{ type: 'tool/call', data: badData }])
+    assert.equal(result.pending, false)
+    assert.equal(result.since, undefined)
+  }
+})

@@ -104,9 +104,10 @@ function findLastAsk(events: readonly unknown[]): LastAsk | undefined {
     const event = events[i]
     if (typeof event !== 'object' || event === null) continue
     const e = event as JournalEventLike
-    const data = e.data
-    if (e.type !== 'tool/call' || typeof data !== 'object' || data.name !== 'ask_user_question') continue
-    const args = (data as { readonly arguments?: unknown }).arguments
+    // BUG-1057：data:null 通过 typeof === 'object'，复用 asRecord 统一收窄。
+    const data = asRecord(e.data)
+    if (e.type !== 'tool/call' || data === null || data.name !== 'ask_user_question') continue
+    const args = data.arguments
     last = {
       index: i,
       callId: callIdOf(event),

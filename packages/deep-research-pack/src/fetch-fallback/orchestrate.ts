@@ -94,16 +94,31 @@ export function withDeadline(signal: AbortSignal | undefined, ms: number): Abort
 
 /** 外部 API 外发前的显式安全边界：URL 主机名 + 解析后全部 IP 必须公网。
  *  上游 `HttpFetchProvider` 明确允许访问内网/本机，**不能**把拦截义务假手于它（BUG-794）。 */
-async function fallbackTargetIsSafe(deps: FallbackDeps, request: FetchRequest): Promise<boolean> {
+async function fallbackTargetIsSafe(deps: FallbackDeps, request: FetchRequest, signal?: AbortSignal): Promise<boolean> {
   const check = fallbackUrlCheck(request.url)
   if (!check.safe || check.hostname === null) return false
   if (check.literal) return true
   if (deps.resolveHost === undefined) return true
+  if (signal?.aborted) return false
+  let onAbort: (() => void) | undefined
   try {
-    const ips = await deps.resolveHost(check.hostname)
+    const dnsPromise = deps.resolveHost(check.hostname)
+    const ips = signal === undefined
+      ? await dnsPromise
+      : await Promise.race([
+        dnsPromise,
+        new Promise<never>((_resolve, reject) => {
+          onAbort = () => reject(new DOMException('DNS lookup aborted', 'AbortError'))
+          signal.addEventListener('abort', onAbort, { once: true })
+        }),
+      ])
     return ips.length > 0 && ips.every(ip => isFallbackSafePublicIp(ip))
   } catch {
     return false
+  } finally {
+    if (onAbort !== undefined && signal !== undefined) {
+      signal.removeEventListener('abort', onAbort)
+    }
   }
 }
 
@@ -217,14 +232,14 @@ export async function fetchWithFallback(
       throw normalizedLocalError
     }
 
-    if (!(await fallbackTargetIsSafe(deps, request))) {
+    const apiSignal = deps.deadline(signal, remaining)
+    if (!(await fallbackTargetIsSafe(deps, request, apiSignal))) {
       emitTrace(deps.log, 'warn', 'fallback_skipped', {
         reason: 'non_public_url', url: safeUrl, localCode: code ?? 'UNKNOWN', localMs,
       })
       throw normalizedLocalError
     }
     const detail = describeFailure(normalizedLocalError)
-    const apiSignal = deps.deadline(signal, remaining)
     let rescued: FetchOutcome | undefined
     try {
       rescued = await deps.api(request, apiSignal, remaining, detail)
@@ -233,7 +248,11 @@ export async function fetchWithFallback(
       const aborted = callerAborted()
       const { apiCode, normalizedApiError } = classifyApiError(deps, apiError, apiSignal, aborted, remaining)
       emitTrace(deps.log, 'warn', 'fallback_fail', { url: safeUrl, localCode: code ?? 'UNKNOWN', apiCode, localMs, totalMs, aborted })
-      if (aborted) throw apiError
+      if (aborted) {
+        throw errorCodeOf(apiError) === 'WEB_ABORTED'
+          ? apiError
+          : deps.makeError(`web fetch aborted for ${request.url}`, 'WEB_ABORTED', apiError)
+      }
       throw deps.makeError(
         `web fetch failed for ${request.url}: local retrieval failed (${detail}); `
         + `DeepSeek Fetch API fallback also failed (${describeFailure(normalizedApiError)})`,
@@ -266,13 +285,13 @@ export async function fetchWithFallback(
     emitTrace(deps.log, 'warn', 'fallback_skipped', { reason: 'budget_exhausted', url: safeUrl, localStatus: localOutcome.statusCode, localMs, totalBudgetMs: settings.totalBudgetMs })
     return localOutcome
   }
-  if (!(await fallbackTargetIsSafe(deps, request))) {
+  const apiSignal = deps.deadline(signal, remaining)
+  if (!(await fallbackTargetIsSafe(deps, request, apiSignal))) {
     emitTrace(deps.log, 'warn', 'fallback_skipped', {
       reason: 'non_public_url', url: safeUrl, localStatus: localOutcome.statusCode, localMs,
     })
     return localOutcome
   }
-  const apiSignal = deps.deadline(signal, remaining)
   try {
     const rescued = await deps.api(request, apiSignal, remaining, `HTTP ${localOutcome.statusCode}`)
     const totalMs = Math.max(0, deps.now() - startedAt)

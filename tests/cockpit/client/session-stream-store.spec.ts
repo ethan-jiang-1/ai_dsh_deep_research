@@ -297,3 +297,37 @@ test('BUG-888 错误路径：pending next 被 rejects 时也释放订阅与 abor
   assert.equal(store.activeCount(), 0)
   store.dispose()
 })
+
+// 负例留证 2026-12-22：BUG-1050 — endSub 正常完结未调 cleanup()，for-await 在 done:true 时不会调 return()，
+// 导致 abort 监听滞留在调用方 signal 上。
+test('BUG-1050 正常完结路径：endSub 排空后释放订阅与 abort 监听器', async () => {
+  let release: (() => void) | undefined
+  const gate = new Promise<void>((resolve) => { release = resolve })
+  const rawFollow: Follow = () => (async function* (): AsyncGenerator<JournalFrame> {
+    yield { kind: 'history', events: [{ seq: 1 }] }
+    await gate
+  })()
+  const store = createSessionStreamStore(rawFollow)
+  const ac = new AbortController()
+  let added = 0
+  let removed = 0
+  const add = ac.signal.addEventListener.bind(ac.signal)
+  const remove = ac.signal.removeEventListener.bind(ac.signal)
+  Object.defineProperty(ac.signal, 'addEventListener', {
+    value: (...args: Parameters<typeof add>) => { added += 1; add(...args) },
+  })
+  Object.defineProperty(ac.signal, 'removeEventListener', {
+    value: (...args: Parameters<typeof remove>) => { removed += 1; remove(...args) },
+  })
+  const iter = store.follow(SessionId('s-1050'), ac.signal)[Symbol.asyncIterator]()
+  const first = await iter.next()
+  assert.equal(first.done, false)
+  const pending = iter.next()
+  await Promise.resolve()
+  release?.()
+  const end = await pending
+  assert.equal(end.done, true)
+  assert.ok(removed >= added, 'BUG-1050：正常完结 done:true 后 abort 监听必须移除')
+  assert.equal(store.activeCount(), 0)
+  store.dispose()
+})

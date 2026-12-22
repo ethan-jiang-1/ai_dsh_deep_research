@@ -17,6 +17,7 @@ import { getOptionalHostService } from '../host/dsh-seam.ts'
 import { isForeignPreset, loadPackPresetIds } from '../host/research-presets.ts'
 import { extractApplyPatchOps } from '../lib/events/patch-targets.ts'
 import { WRITE_TOOLS, toolWritePathsOf } from '../lib/events/journal-wire.ts'
+import { asRecord } from '../lib/shared/text-fold.ts'
 import {
   artifactOwnerRestriction,
   inspectWrittenArtifact,
@@ -135,6 +136,10 @@ function denyGuard(
 
 function writeTargetsForExec(exec: Readonly<ToolExecution>): string[] {
   if (!WRITE_TOOLS.has(exec.name)) return []
+  if (exec.name === 'str_replace_editor') {
+    const args = exec.arguments as Record<string, unknown> | undefined
+    if (args?.command === 'view') return []
+  }
   // 用 WRITE_TOOLS 单一正本决定「哪些工具算写」，再用 journal-wire 的路径提取正本
   // 保留原始拼写（守卫要同时看 `drt_` 词法身份与物理落点，目录 symlink 双向）。
   return [...toolWritePathsOf(exec.name, exec.arguments)]
@@ -264,6 +269,20 @@ function collectPostExecuteNotices(
 ): string[] {
   const args = exec.arguments as Record<string, unknown> | undefined
   if (exec.name === 'apply_patch') {
+    const val = asRecord(result.value)
+    const rawOps = Array.isArray(val?.operations) ? val.operations : null
+    const completedPaths = rawOps !== null
+      ? new Set(
+        rawOps
+          .map((op): string => {
+            const rec = asRecord(op)
+            if (rec?.status !== 'completed') return ''
+            return typeof rec.moveTo === 'string' ? rec.moveTo : typeof rec.path === 'string' ? rec.path : ''
+          })
+          .filter(Boolean)
+          .map(p => normalizeGuardPath(p, cwd) ?? p),
+      )
+      : null
     const ops = extractApplyPatchOps(args?.input ?? args?.patch)
     const seen = new Set<string>()
     const notices: string[] = []
@@ -271,6 +290,7 @@ function collectPostExecuteNotices(
       if (op.kind === 'delete') continue
       const target = normalizeGuardPath(op.moveTo ?? op.path, cwd)
       if (target === null || seen.has(target)) continue
+      if (completedPaths !== null && !completedPaths.has(target)) continue
       seen.add(target)
       const abs = isAnyAbsolutePath(target) ? target : resolve(cwd ?? '.', target)
       const written = io.readTextSync(abs)
@@ -352,6 +372,16 @@ export function apply(
       signal?.addEventListener('abort', onWake, { once: true })
     })
 
+    const priorStreakOnSuccess = new WeakMap<object, number>()
+    const isPartialApplyPatch = (exec: Readonly<ToolExecution>, result: Readonly<ToolExecutionResult>): boolean => {
+      if (exec.name !== 'apply_patch') return false
+      const val = asRecord(result.value)
+      if (val?.cancelled === true) return true
+      if (Array.isArray(val?.operations)) {
+        return val.operations.some(op => asRecord(op)?.status !== 'completed')
+      }
+      return false
+    }
     const recordOutcome = (exec: Readonly<ToolExecution>, result: Readonly<ToolExecutionResult>): void => {
       const agent = exec.agent
       if (agent === undefined) return
@@ -365,7 +395,8 @@ export function apply(
           warnLoggedAt.set(agent, snap.count)
           ctx.logger.warn(`deep-research-guards: failure streak ${snap.count} (warn=${FAILURE_STREAK_WARN_AT}, block=${FAILURE_STREAK_BLOCK_AT}); next failures may open the circuit`)
         }
-      } else {
+      } else if (!isPartialApplyPatch(exec, result)) {
+        priorStreakOnSuccess.set(exec, failureStreak.countOf(agent))
         failureStreak.recordSuccess(agent)
         warnLoggedAt.delete(agent)
       }
@@ -404,11 +435,17 @@ export function apply(
           `[guard:failure-streak] 连续工具失败已达到 ${failureStreak.countOf(exec.agent)} 次（阈值 ${FAILURE_STREAK_BLOCK_AT}）；请停止重试，向用户说明阻塞或检查环境后再继续。`,
         )
       }
+      const headerDepth = exec.agent?.session.header.delegationDepth
+      const optionsDepth = asRecord(asRecord(exec.agent)?.options)?.subagentDepth
+      const effectiveDepth = Math.max(
+        typeof headerDepth === 'number' && Number.isFinite(headerDepth) ? headerDepth : 0,
+        typeof optionsDepth === 'number' && Number.isFinite(optionsDepth) ? optionsDepth : 0,
+      )
       const workflowRecipeBlock = validateWorkflowRecipeGuard({
         toolName: exec.name,
         args: exec.arguments as Record<string, unknown> | undefined,
         allowedScripts: WORKFLOW_RECIPE_SCRIPTS,
-        delegationDepth: exec.agent?.session.header.delegationDepth,
+        delegationDepth: effectiveDepth,
       })
       if (workflowRecipeBlock !== null) {
         return denyGuard(ctx, 'WORKFLOW_RECIPE_FORBIDDEN', 'workflow-recipe', exec, id, workflowRecipeBlock)
@@ -516,8 +553,27 @@ export function apply(
       ): Promise<PostToolDecision> => {
         if (isForeignExec(exec)) return next()
         const downstream = await next()
+        if (downstream.kind === 'block' && exec.agent !== undefined) {
+          // BUG-1009：tools/execute 阶段早于 post-execute 结算，若先前误清零则恢复并加记本次 block 失败。
+          const restored = priorStreakOnSuccess.get(exec)
+          if (restored !== undefined) {
+            priorStreakOnSuccess.delete(exec)
+            for (let i = 0; i < restored; i += 1) failureStreak.recordFailure(exec.agent, downstream.info)
+          }
+          if (!recordedExecutions.has(exec) || restored !== undefined) {
+            recordedExecutions.add(exec)
+            if (!exec.signal.aborted && !isAbortToolError(downstream.info)) {
+              const snap = failureStreak.recordFailure(exec.agent, downstream.info)
+              if (snap.count === FAILURE_STREAK_WARN_AT && warnLoggedAt.get(exec.agent) !== snap.count) {
+                warnLoggedAt.set(exec.agent, snap.count)
+                ctx.logger.warn(`deep-research-guards: failure streak ${snap.count} (warn=${FAILURE_STREAK_WARN_AT}, block=${FAILURE_STREAK_BLOCK_AT}); next failures may open the circuit`)
+              }
+            }
+          }
+          return downstream
+        }
         recordOutcome(exec, result)
-        if (result.isError || downstream.kind === 'block') {
+        if (result.isError) {
           return downstream
         }
         if (exec.name !== 'write' && exec.name !== 'edit' && exec.name !== 'apply_patch') return downstream

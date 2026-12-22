@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 修复落地
 severity: P1
 opened: 2026-12-22
 source: contract
@@ -7,7 +7,7 @@ source: contract
 
 # BUG-1008：ownSessionEventsOf 在首个 session/end-seed { inherited: true } 处截断——违背 vendor 末位标记契约
 
-> 严重级别：P1｜发现：2026-12-22｜状态：排查中
+> 严重级别：P1｜发现：2026-12-22｜状态：修复落地
 
 ## 抓法
 
@@ -23,7 +23,7 @@ Charter C1（RE-51 / RE-31）：对照 vendor `packages/core/session/src/validat
 - 表面 / 边界：pack lib（src/lib/events/journal-wire.ts）× vendor `validation.ts` / ② 行为
 - DSH 不变量：fail-loud — seeded/rewind 边界语义必须与 `vendor/dsh` 严格一致
 - 触及面：pack 公共行为
-- 授权：用户 2026-12-22 直派探索（只报不修；进入修复就绪前由用户拍板优先级）
+- 授权：用户 2026-12-22 直派修复（本轮 goal）
 - 批：2026-12-22 classics 第五轮探索（post-MCP-V2 全仓深度扫描，C1–C8）
 
 ## 复现
@@ -59,3 +59,26 @@ ownSessionEventsOf([
 
 - 含 2 个及以上 `session/end-seed { inherited: true }` 时只返回最后一个之后的事件。
 - 负控：单个标记正常截断；`isSeeded: true` 但无标记仍 fail-closed 返回 `[]`。
+
+## 修复落地（2026-12-22）
+
+```json fix-evidence
+{
+  "changes": [
+    "packages/deep-research-pack/src/lib/events/journal-wire.ts",
+    "tests/run/shared/journal-wire.spec.ts"
+  ],
+  "red": {
+    "command": "pnpm exec vitest run tests/run/shared/journal-wire.spec.ts -t BUG-1008",
+    "exit": 1,
+    "output": "AssertionError confirmed in Wave 2 RED run"
+  },
+  "green": {
+    "command": "pnpm exec vitest run tests/run/shared/journal-wire.spec.ts -t BUG-1008",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/run/shared/journal-wire.spec.ts"
+  }
+}
+```

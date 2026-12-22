@@ -64,6 +64,8 @@ export interface ResearchRunProjectionState {
   readonly inheritedEventCount?: number
   /** 最近一次 write tool/call 前的撤销快照（BUG-884）；tool/result 失败时回滚、成功/未知时清除。 */
   readonly pendingWrite?: PendingWriteRollback | null
+  /** 并发 write tool/call 的按序撤销快照栈（BUG-1047，上限 32）；旧 checkpoint 无此字段时回落 pendingWrite。 */
+  readonly pendingWrites?: readonly PendingWriteRollback[]
   readonly updatedAt: number
 }
 
@@ -208,7 +210,7 @@ function effectiveSlugOf(state: ResearchRunProjectionState): string | null {
 }
 
 function phaseOf(state: ResearchRunProjectionState): ResearchRunPhase {
-  if (state.pendingAskCallId !== null) return 'hitl_pending'
+  if (typeof state.pendingAskCallId === 'string' && state.pendingAskCallId !== '') return 'hitl_pending'
   if (state.deliveredPath !== null) return 'delivered'
   if (effectiveSlugOf(state) !== null) return 'running'
   if (state.kickoffSeen) return 'intake'
@@ -264,8 +266,10 @@ export function applyResearchRunEvent(
     if (name === '') return state
     const args = data?.arguments
     if (name === 'ask_user_question') {
+      // BUG-1056：缺失/空/非串 callId 的 ask 无法被 isResultForCall 解除，直接忽略避免永久锁定 hitl_pending。
+      const callId = typeof data?.callId === 'string' && data.callId.length > 0 ? data.callId : null
+      if (callId === null) return state
       const kind = hitlKindFromArgs(args)
-      const callId = typeof data?.callId === 'string' ? data.callId : ''
       const kickoffSeen = state.kickoffSeen || kind === 'hitl1'
       if (
         state.pendingAskCallId === callId
@@ -324,15 +328,14 @@ export function applyResearchRunEvent(
       && deliveredPath === state.deliveredPath
       && reopenedAt === state.reopenedAt
     ) return state
-    return {
-      ...state,
-      writeSlug,
-      readSlug,
-      kickoffSeen,
-      deliveredPath,
-      reopenedAt,
-      ...(writeCallId === null ? {} : {
-        pendingWrite: {
+    const prevPending = state.pendingWrites !== undefined
+      ? state.pendingWrites
+      : (state.pendingWrite !== undefined && state.pendingWrite !== null ? [state.pendingWrite] : [])
+    const nextPending = writeCallId === null || writeCallId === ''
+      ? prevPending
+      : [
+        ...prevPending.slice(-31),
+        {
           callId: writeCallId,
           writeSlug: state.writeSlug,
           readSlug: state.readSlug,
@@ -341,29 +344,64 @@ export function applyResearchRunEvent(
           deliveredTurn: state.deliveredTurn,
           reopenedAt: state.reopenedAt,
         },
+      ]
+    return {
+      ...state,
+      writeSlug,
+      readSlug,
+      kickoffSeen,
+      deliveredPath,
+      reopenedAt,
+      ...(writeCallId === null || writeCallId === '' ? {} : {
+        pendingWrite: null,
+        pendingWrites: nextPending,
       }),
       updatedAt: ts,
     }
   }
 
   if (type === 'tool/result') {
-    if (state.pendingWrite !== undefined && state.pendingWrite !== null && isResultForCall(data, state.pendingWrite.callId)) {
-      const pendingWrite = state.pendingWrite
+    const pending = state.pendingWrites !== undefined
+      ? state.pendingWrites
+      : (state.pendingWrite !== undefined && state.pendingWrite !== null ? [state.pendingWrite] : [])
+    const matchIdx = pending.findIndex(item => isResultForCall(data, item.callId))
+    if (matchIdx >= 0) {
+      const entry = pending[matchIdx]
+      if (entry === undefined) return state
       if (isFailedToolResult(data)) {
-        // BUG-884：护栏拒绝/错误结果不能留下 writeSlug 与协议锁；恢复调用前快照。
+        // BUG-884 / BUG-1047：并发 write 按 callId 索引；若非末位失败，把其前态 rebase 给后一位；
+        // 若末位失败，直接回滚至其前态。
+        if (matchIdx + 1 < pending.length) {
+          const next = pending[matchIdx + 1]
+          if (next === undefined) return state
+          const rebased: PendingWriteRollback = {
+            ...entry,
+            callId: next.callId,
+          }
+          const remaining = [
+            ...pending.slice(0, matchIdx),
+            rebased,
+            ...pending.slice(matchIdx + 2),
+          ]
+          return { ...state, pendingWrite: null, pendingWrites: remaining, updatedAt: ts }
+        }
+        const remaining = pending.slice(0, matchIdx)
         return {
           ...state,
-          writeSlug: pendingWrite.writeSlug,
-          readSlug: pendingWrite.readSlug,
-          kickoffSeen: pendingWrite.kickoffSeen,
-          deliveredPath: pendingWrite.deliveredPath,
-          deliveredTurn: pendingWrite.deliveredTurn,
-          reopenedAt: pendingWrite.reopenedAt,
+          writeSlug: entry.writeSlug,
+          readSlug: entry.readSlug,
+          kickoffSeen: entry.kickoffSeen,
+          deliveredPath: entry.deliveredPath,
+          deliveredTurn: entry.deliveredTurn,
+          reopenedAt: entry.reopenedAt,
           pendingWrite: null,
+          pendingWrites: remaining,
           updatedAt: ts,
         }
       }
-      return { ...state, pendingWrite: null, updatedAt: ts }
+      // 成功或 TOOL_OUTCOME_UNKNOWN：提交至 matchIdx，丢弃 0..matchIdx 防止更早失败回滚已提交写。
+      const remaining = pending.slice(matchIdx + 1)
+      return { ...state, pendingWrite: null, pendingWrites: remaining, updatedAt: ts }
     }
     if (state.pendingAskCallId === null) return state
     if (!isResultForCall(data, state.pendingAskCallId)) return state
@@ -417,6 +455,9 @@ export function applyResearchRunEvent(
       deliveredPath: best.path,
       deliveredTurn,
       reopenedAt: null,
+      // BUG-1047：deliverables/presented 为已提交事实，清空旧 pendingWrites 避免迟到失败 write 抹掉交付路径。
+      pendingWrite: null,
+      pendingWrites: [],
       updatedAt: ts,
     }
   }

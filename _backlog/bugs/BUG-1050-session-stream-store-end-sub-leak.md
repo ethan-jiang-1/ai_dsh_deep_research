@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 修复落地
 severity: P1
 opened: 2026-12-22
 source: contract
@@ -7,7 +7,7 @@ source: contract
 
 # BUG-1050：session-stream-store 的 endSub 完结未调 cleanup()——泄漏订阅者、abort 监听与全量 events[]
 
-> 严重级别：P1｜发现：2026-12-22｜状态：排查中
+> 严重级别：P1｜发现：2026-12-22｜状态：修复落地
 
 ## 抓法
 
@@ -23,7 +23,7 @@ Charter C5（RE-51 / RE-31）：对照 `failSub`（BUG-888）与 `endSub`（`:10
 - 表面 / 边界：client（src/client/contract/session-stream-store.ts） / ② 行为
 - DSH 不变量：registrations are effects — 流自然完结同样必须回收订阅与监听
 - 触及面：pack 公共行为 / 内存泄漏
-- 授权：用户 2026-12-22 直派探索（只报不修；进入修复就绪前由用户拍板优先级）
+- 授权：用户 2026-12-22 直派修复（本轮 goal）
 - 批：2026-12-22 classics 第五轮探索（post-MCP-V2 全仓深度扫描，C1–C8）
 
 ## 复现
@@ -49,3 +49,26 @@ Charter C5（RE-51 / RE-31）：对照 `failSub`（BUG-888）与 `endSub`（`:10
 ## 修复判据
 
 - 上游正常完结后 `activeEntry.subscribers.size === 0` 且调用方 `signal` 上无残留 abort 监听器。
+
+## 修复落地（2026-12-22）
+
+```json fix-evidence
+{
+  "changes": [
+    "packages/deep-research-pack/src/client/contract/session-stream-store.ts",
+    "tests/cockpit/client/session-stream-store.spec.ts"
+  ],
+  "red": {
+    "command": "pnpm exec vitest run tests/cockpit/client/session-stream-store.spec.ts -t BUG-1050",
+    "exit": 1,
+    "output": "AssertionError confirmed in Wave 2 RED run"
+  },
+  "green": {
+    "command": "pnpm exec vitest run tests/cockpit/client/session-stream-store.spec.ts -t BUG-1050",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/cockpit/client/session-stream-store.spec.ts"
+  }
+}
+```

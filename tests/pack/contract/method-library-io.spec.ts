@@ -4,7 +4,7 @@
 // 还原法 = safeMethodLibraryPath 直接 join；write 直接 writeFileSync；去掉 withMethodLibraryLock。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { accessSync, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
+import { accessSync, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { mutateMethodLibrary, readLibraryFile, safeMethodLibraryPath, safeWorkspaceFilePath, withMethodLibraryLock, withWorkspaceFileLock, writeLibraryFileAtomic } from '../../../packages/deep-research-pack/src/method-library-io.ts'
@@ -157,5 +157,68 @@ test('BUG-1000 safeWorkspaceFilePath：ENOENT 亦拒绝 ../ 穿越、绝对路�
   } finally {
     rmSync(dir, { recursive: true, force: true })
     rmSync(outside, { recursive: true, force: true })
+  }
+})
+
+// 负例留证 2026-12-22：BUG-1025 — tryReclaimStaleLock 抢占陈旧 .reclaim 时未核对 dev/ino/token，
+// 可删掉并发进程刚创建的新锁（含无 token 坏锁 ABA）；且 lockOwnerOf 跟随 symlink。
+test('BUG-1025 withWorkspaceFileLock：symlink 锁拒绝跟随读取，陈旧锁回收核对 dev/ino 不发生 ABA 误删', () => {
+  const dir = root(); const outside = root()
+  const lock = join(dir, '.method-library.lock')
+  const reclaim = `${lock}.reclaim`
+  try {
+    const outsideTarget = join(outside, 'secret.json')
+    writeFileSync(outsideTarget, JSON.stringify({ pid: process.pid, token: 'outside-live' }))
+    writeFileSync(lock, JSON.stringify({ pid: 999999, token: 'stale-main', at: new Date().toISOString() }))
+    // symlink .reclaim 指向外部文件（活 pid）：lockOwnerOf 必须拒绝 symlink 而非跟随读取
+    symlinkSync(outsideTarget, reclaim)
+    assert.throws(() => withMethodLibraryLock(dir, () => 1), /symlink|普通文件/)
+    rmSync(reclaim, { force: true })
+
+    // ABA：旧坏锁 L0（mtime 超龄、owner=null）在抢占确认窗口被另一进程替换为同内容新文件 L1（新 inode）：
+    // 只比 pid/token 会把 L1 误判为 L0 并删掉！核对 dev/ino 后不得删除 L1。
+    writeFileSync(lock, '{}')
+    utimesSync(lock, new Date(Date.now() - 60_000), new Date(Date.now() - 60_000))
+    let replacedIno: bigint | number | null = null
+    assert.throws(() => withWorkspaceFileLock(dir, '.method-library.lock', '方法库', () => 'must-not-enter', {
+      beforeStaleReclaim: () => {
+        const replacement = join(dir, '.method-library.lock.replacement')
+        writeFileSync(replacement, '{}')
+        utimesSync(replacement, new Date(Date.now() - 60_000), new Date(Date.now() - 60_000))
+        renameSync(replacement, lock)
+        replacedIno = statSync(lock).ino
+      },
+    }), /正在进行/)
+    assert.equal(existsSync(lock), true, 'BUG-1025：ABA 替换后的新锁文件 L1 不得被误删')
+    assert.equal(statSync(lock).ino, replacedIno, 'BUG-1025：留存锁必须是替换后的 L1 inode')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+    rmSync(outside, { recursive: true, force: true })
+  }
+})
+
+// 负例留证 2026-12-22：BUG-1026 — 锁或 .reclaim 为目录时 rmSync 缺少类型检查报 EISDIR 死循环。
+test('BUG-1026 withWorkspaceFileLock：锁文件或 .reclaim 为目录时抛出明确可恢复错误而非 EISDIR', () => {
+  const dir = root()
+  const lock = join(dir, '.method-library.lock')
+  try {
+    mkdirSync(lock)
+    utimesSync(lock, new Date(Date.now() - 60_000), new Date(Date.now() - 60_000))
+    assert.throws(
+      () => withMethodLibraryLock(dir, () => 1),
+      error => error instanceof Error && !/EISDIR/.test(error.message) && /目录|普通文件/.test(error.message),
+    )
+    rmSync(lock, { recursive: true, force: true })
+
+    // .reclaim 为目录 + 主锁为陈旧死锁
+    writeFileSync(lock, JSON.stringify({ pid: 999999, token: 'dead', at: new Date().toISOString() }))
+    mkdirSync(`${lock}.reclaim`)
+    utimesSync(`${lock}.reclaim`, new Date(Date.now() - 60_000), new Date(Date.now() - 60_000))
+    assert.throws(
+      () => withMethodLibraryLock(dir, () => 1),
+      error => error instanceof Error && !/EISDIR/.test(error.message) && /目录|普通文件/.test(error.message),
+    )
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
   }
 })

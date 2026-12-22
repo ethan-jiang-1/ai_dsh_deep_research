@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 修复落地
 severity: P1
 opened: 2026-12-22
 source: contract
@@ -7,7 +7,7 @@ source: contract
 
 # BUG-1018：fetch-fallback DNS 解析无超时/取消边界，抛错与 5xx 分支错误码不一致，Config 缺预算/状态码校验
 
-> 严重级别：P1｜发现：2026-12-22｜状态：排查中
+> 严重级别：P1｜发现：2026-12-22｜状态：修复落地
 
 ## 抓法
 
@@ -23,7 +23,7 @@ Charter C2（RE-51 / RE-31）：走读 `index.ts:126`、`orchestrate.ts:238-246,
 - 表面 / 边界：fetch-fallback（index.ts · orchestrate.ts · config.ts） / ② 行为
 - DSH 不变量：fail-loud — 网络腿受 `totalBudgetMs` 与 `AbortSignal` 严格约束
 - 触及面：pack 公共行为
-- 授权：用户 2026-12-22 直派探索（只报不修；进入修复就绪前由用户拍板优先级）
+- 授权：用户 2026-12-22 直派修复（本轮 goal）
 - 批：2026-12-22 classics 第五轮探索（post-MCP-V2 全仓深度扫描，C1–C8）
 
 ## 复现
@@ -52,3 +52,29 @@ fallbackOnStatus: z.array(z.number()).default([500, 502, 503, 504]) // allows 20
 ## 修复判据
 
 - 挂起 DNS 在剩余预算到达或 caller abort 时准时退出；两分支错误码契约一致；`fallbackOnStatus` 含 200 时配置校验失败；`2001:11::1` 被判非公网。
+
+## 修复落地（2026-12-22）
+
+```json fix-evidence
+{
+  "changes": [
+    "packages/deep-research-pack/src/fetch-fallback/policy.ts",
+    "packages/deep-research-pack/src/fetch-fallback/config.ts",
+    "packages/deep-research-pack/src/fetch-fallback/orchestrate.ts",
+    "tests/pack/fetch-fallback/fetch-fallback.spec.ts",
+    "tests/pack/fetch-fallback/fetch-fallback-orchestration.spec.ts"
+  ],
+  "red": {
+    "command": "pnpm exec vitest run tests/pack/fetch-fallback/fetch-fallback-orchestration.spec.ts -t BUG-1018",
+    "exit": 1,
+    "output": "AssertionError confirmed in Wave 2 RED run"
+  },
+  "green": {
+    "command": "pnpm exec vitest run tests/pack/fetch-fallback/fetch-fallback-orchestration.spec.ts -t BUG-1018",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/pack/fetch-fallback/fetch-fallback-orchestration.spec.ts"
+  }
+}
+```

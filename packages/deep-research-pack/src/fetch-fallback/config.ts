@@ -34,5 +34,5 @@ export const Config = z.object({
   baseURL: z.string().default(DEEPSEEK_WEB_API_BASE_URL),
   localTimeoutMs: z.number().step(1).min(1_000).default(10_000),
   totalBudgetMs: z.number().step(1).min(1_000).default(28_000),
-  fallbackOnStatus: z.array(z.number()).default([500, 502, 503, 504]),
+  fallbackOnStatus: z.array(z.number().step(1).min(400).max(599)).default([500, 502, 503, 504]),
 })

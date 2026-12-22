@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 修复落地
 severity: P1
 opened: 2026-12-22
 source: contract
@@ -7,7 +7,7 @@ source: contract
 
 # BUG-1056：缺/非串 callId 的 ask_user_question 将 ResearchRunProjection 永久锁死在 hitl_pending
 
-> 严重级别：P1｜发现：2026-12-22｜状态：排查中
+> 严重级别：P1｜发现：2026-12-22｜状态：修复落地
 
 ## 抓法
 
@@ -23,7 +23,7 @@ Charter C5（RE-51 / RE-31）：注入无 `callId` 的 `ask_user_question` 及�
 - 表面 / 边界：pack lib（src/lib/events/research-projection.ts） / ② 行为
 - DSH 不变量：fail-loud — 畸形事件不得把会话状态机打入不可恢复死锁
 - 触及面：pack 公共行为
-- 授权：用户 2026-12-22 直派探索（只报不修；进入修复就绪前由用户拍板优先级）
+- 授权：用户 2026-12-22 直派修复（本轮 goal）
 - 批：2026-12-22 classics 第五轮探索（post-MCP-V2 全仓深度扫描，C1–C8）
 
 ## 复现
@@ -53,3 +53,26 @@ foldResearchRunEvents([
 ## 修复判据
 
 - 缺失/`null`/`""` `callId` 的 `ask_user_question` 不进入永久 `hitl_pending`；正常非空 `callId` 仍按原逻辑挂起与解除。
+
+## 修复落地（2026-12-22）
+
+```json fix-evidence
+{
+  "changes": [
+    "packages/deep-research-pack/src/lib/events/research-projection.ts",
+    "tests/cockpit/lib/events/research-projection.spec.ts"
+  ],
+  "red": {
+    "command": "pnpm exec vitest run tests/cockpit/lib/events/research-projection.spec.ts -t BUG-1056",
+    "exit": 1,
+    "output": "AssertionError confirmed in Wave 2 RED run"
+  },
+  "green": {
+    "command": "pnpm exec vitest run tests/cockpit/lib/events/research-projection.spec.ts -t BUG-1056",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/cockpit/lib/events/research-projection.spec.ts"
+  }
+}
+```

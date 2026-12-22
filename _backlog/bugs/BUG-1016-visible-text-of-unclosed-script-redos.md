@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 修复落地
 severity: P1
 opened: 2026-12-22
 source: contract
@@ -7,7 +7,7 @@ source: contract
 
 # BUG-1016：visibleTextOf 对重复未闭合 <script>/<style> 标签呈 O(N²) ReDoS 阻塞主线程
 
-> 严重级别：P1｜发现：2026-12-22｜状态：排查中
+> 严重级别：P1｜发现：2026-12-22｜状态：修复落地
 
 ## 抓法
 
@@ -23,7 +23,7 @@ Charter C2（RE-51 / RE-31）：按 RE-31 畸形 HTML fuzz 构造 `maxBodyChars`
 - 表面 / 边界：fetch-fallback（src/fetch-fallback/policy.ts） / ② 行为
 - DSH 不变量：fail-loud — 解析不可信网页响应不得造成事件循环阻塞
 - 触及面：pack 公共行为 / 可用性
-- 授权：用户 2026-12-22 直派探索（只报不修；进入修复就绪前由用户拍板优先级）
+- 授权：用户 2026-12-22 直派修复（本轮 goal）
 - 批：2026-12-22 classics 第五轮探索（post-MCP-V2 全仓深度扫描，C1–C8）
 
 ## 复现
@@ -50,3 +50,26 @@ visibleTextOf('<script>'.repeat(8000) + 'hello')
 ## 修复判据
 
 - 100KB `"<script>".repeat(12500)` 执行耗时 `<10ms`；正常 `<script>x</script>ok` 仍正确输出 `ok`。
+
+## 修复落地（2026-12-22）
+
+```json fix-evidence
+{
+  "changes": [
+    "packages/deep-research-pack/src/fetch-fallback/policy.ts",
+    "tests/pack/fetch-fallback/fetch-fallback.spec.ts"
+  ],
+  "red": {
+    "command": "pnpm exec vitest run tests/pack/fetch-fallback/fetch-fallback.spec.ts -t BUG-1016",
+    "exit": 1,
+    "output": "AssertionError confirmed in Wave 2 RED run"
+  },
+  "green": {
+    "command": "pnpm exec vitest run tests/pack/fetch-fallback/fetch-fallback.spec.ts -t BUG-1016",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/pack/fetch-fallback/fetch-fallback.spec.ts"
+  }
+}
+```
