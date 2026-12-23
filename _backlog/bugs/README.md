@@ -32,7 +32,11 @@
 
 2026-12-23 第六轮 classics 探索批（RE-51 × RE-31 全仓深扫 + 第五轮修复复审，BUG-1079–BUG-1134，56 张，建卡原貌）：contract 49 · toolchain 7 · audit 0 · runtime / e2e / gate 0。
 
+2026-12-23 第七轮 classics 探索批（RE-51 × RE-31 全仓六轨深扫 + 动态复现，BUG-1135–BUG-1196，62 张，建卡原貌）：contract 36 · gate 12 · toolchain 10 · audit 4 · runtime / e2e 0。
+
 ## 活跃列表
+
+（2026-12-23 classics 第七轮探索〔RE-51 × RE-31 全仓六轨深扫，按用户指示仅报障暂不修复〕：BUG-1135–BUG-1196 共 62 张〔P0×16 + P1×46〕；来源 contract 36 / gate 12 / toolchain 10 / audit 4；活跃 62 张。）
 
 （2026-12-23 classics 第六轮探索〔RE-51 × RE-31 全仓深扫 + 第五轮修复复审〕：BUG-1079–BUG-1134 共 56 张〔P0×7 + P1×49〕；来源 contract 49 / toolchain 7；已修入库 56 张：1079–1134〔Wave 0 `5d4cde93` / Wave 1 `98c8d645` / Wave 2 `b3387cfe` / Wave 3 `9aecd02e` / Wave 4 `e847164b`〕；余 0 张活跃，用户 2026-12-23 直派 `/goal` 自主修复。）
 
@@ -46,6 +50,68 @@
 
 | 编号 | 严重级 | 来源 | 标题 | 状态 |
 |---|---|---|---|---|
+| [BUG-1135](BUG-1135-method-library-provenance-injection.md) | P0 | contract | upsertMethodEntry 未校验 entry.provenance，可注入默认标记与伪造条目 | 排查中 |
+| [BUG-1136](BUG-1136-markdown-mask-nested-quote-fence-unclosed.md) | P0 | contract | markdown-mask 列表内嵌套引用块围栏（- > ```）永不闭合吞没后续行 | 排查中 |
+| [BUG-1137](BUG-1137-markdown-mask-list-tab-stop-width.md) | P0 | contract | markdown-mask 列表标记后制表符（-\t）硬编码宽度 4 而非 tab-stop | 排查中 |
+| [BUG-1138](BUG-1138-artifact-policy-prototype-key-bypass.md) | P0 | contract | artifactPolicyOf 原型键查找绕过 fail-closed 守卫放行空文件 | 排查中 |
+| [BUG-1139](BUG-1139-delivered-receipt-template-slug-abs-null.md) | P0 | contract | decodeDeliveredReceipt 放行 <slug> 与工作区外绝对路径且 sessionFileOf 放行 %00 | 排查中 |
+| [BUG-1140](BUG-1140-research-projection-cross-bundle-split-brain.md) | P0 | contract | deliverables/presented 在写过 drt_a 后呈现 drt_b 造成跨 bundle 分裂脑 | 排查中 |
+| [BUG-1141](BUG-1141-settings-symlink-read-and-chmod-target.md) | P0 | contract | startup/settings.ts 跟随 settings.json symlink 读取并 chmod 0600 篡改外部目标权限 | 排查中 |
+| [BUG-1142](BUG-1142-guards-empty-composed-preset-failopen.md) | P0 | contract | guards/index.ts resolveAgentPreset 对空串 "" 短路回退链导致守卫全失灵 | 排查中 |
+| [BUG-1143](BUG-1143-mcp-hitl-mixed-card-plan-and-hitl2.md) | P0 | contract | hitl-resolver 在 hitl1_plan 与 hitl2_delivery 缺失混合卡守卫自动代答澄清子题 | 排查中 |
+| [BUG-1144](BUG-1144-mcp-hitl-negation-fullwidth-bypass.md) | P0 | contract | hitl-resolver 漏检中文否定后缀、后置否定与全角 ＮＯＴ 导致误选反对选项 | 排查中 |
+| [BUG-1145](BUG-1145-mcp-bootstrap-tarball-symlink-stamp-bypass.md) | P0 | toolchain | mcp/bootstrap.ts 未校验 tarball/symlink 并将 evil.patch.yml 符号链接写入 patches[] | 排查中 |
+| [BUG-1146](BUG-1146-vendor-links-pnpm-v9-quoted-dead-code.md) | P0 | gate | vendor-links 门禁正则未兼容 pnpm v9 单引号键名导致 registry 泄漏校验 100% 死代码 | 排查中 |
+| [BUG-1147](BUG-1147-protocol-audit-evidence-threshold-failopen.md) | P0 | gate | protocol-audit 在 claims.json 缺失/损坏或关键卡大小写不符时静默禁用 evidence_threshold | 排查中 |
+| [BUG-1148](BUG-1148-protocol-audit-dup-json-and-forged-accepted-at.md) | P0 | gate | protocol-audit/run-accept 使用裸 JSON.parse 允许重复键且凭未校验 acceptedAt 跳过审计 | 排查中 |
+| [BUG-1149](BUG-1149-run-gates-cli-no-review-and-unknown-flags.md) | P0 | gate | secret-scan/node-gate/silent-zone 等门禁 CLI 静默吞没拼错旗标并暴露无鉴权 --no-review | 排查中 |
+| [BUG-1150](BUG-1150-run-lock-takeover-toctou-and-finally-unlink.md) | P0 | toolchain | run-lock.ts acquireTakeover 非原子创建与 finally 无条件删除 takeoverDir 破坏互斥 | 排查中 |
+| [BUG-1151](BUG-1151-timed-pending-substring-regex-lock.md) | P1 | contract | hitl-fold 与 research-projection 以子串正则匹配 "pending":true 致用户答复永久锁死 | 排查中 |
+| [BUG-1152](BUG-1152-belongs-to-write-slug-non-bundle-reopen.md) | P1 | contract | belongsToWriteSlug 未排除 notes/drafts 等容器，写草稿误将已交付 run 标为 reopened | 排查中 |
+| [BUG-1153](BUG-1153-review-readiness-double-backtick-backtrack.md) | P1 | contract | review-readiness 行内代码正则在双反引号处回溯泄漏引用态 FAIL 并判 ambiguous | 排查中 |
+| [BUG-1154](BUG-1154-health-false-circuit-open-on-ok-tool-result.md) | P1 | contract | health.ts 在 isError:false 的成功 tool/result 正文匹配 Error: 误锁 circuit_open | 排查中 |
+| [BUG-1155](BUG-1155-journal-wire-raw-json-and-proto-leak.md) | P1 | contract | journal-wire.ts 裸 JSON.parse 允许重复键劫持 HITL 分类且 argValueOf 泄漏原型属性 | 排查中 |
+| [BUG-1156](BUG-1156-plan-index-self-dep-wave-prefix-cascade.md) | P1 | contract | plan-index 自依赖跳过环检测却在 waveOf 返回 1 导致级联误报 wave-prefix | 排查中 |
+| [BUG-1157](BUG-1157-citation-linkify-dos-escape-backslash.md) | P1 | contract | citation-linkify 存在 O(N²) DoS、忽略转义反引号且放行反斜杠路径穿越 | 排查中 |
+| [BUG-1158](BUG-1158-method-cmd-cf-format-chars-drift.md) | P1 | contract | parseMethodLibraryCommand 仅做 NFC 未剥离 \p{Cf} 致合法操作 claim 被静默丢弃 | 排查中 |
+| [BUG-1159](BUG-1159-safe-external-url-allows-double-quote.md) | P1 | contract | safeExternalUrl 放行含未转义双引号与事件属性的字符串 | 排查中 |
+| [BUG-1160](BUG-1160-builtin-display-prototype-key-crash.md) | P1 | contract | builtin-display.ts 原型键查找导致自定义方法名 toString 抛 TypeError | 排查中 |
+| [BUG-1161](BUG-1161-session-follow-nontransitive-sort.md) | P1 | contract | historyEventsAfter 排序比较器违反严格弱序（非传递）打乱混合事件时序 | 排查中 |
+| [BUG-1162](BUG-1162-graph-feed-follow-attempt-reset-abort-loop.md) | P1 | audit | useGraphFeed 重置作为 effect 依赖的 followAttempt 导致流恢复成功即自中断 | 排查中 |
+| [BUG-1163](BUG-1163-citation-hover-close-and-cache-reqid-race.md) | P1 | audit | CitationHoverLayer closeImmediate 与缓存命中未递增 reqIdRef 致旧文档响应覆盖新卡 | 排查中 |
+| [BUG-1164](BUG-1164-root-final-ancestor-slash-final-and-pill-flash.md) | P1 | audit | ResearchHeaderPill/useStatusFeed 用绝对路径判 /final/ 误判根交付悬垂且每事件闪清胶囊 | 排查中 |
+| [BUG-1165](BUG-1165-operation-queue-late-sendcoach-failure-cross-session.md) | P1 | audit | useOperationQueue sendCoach 拒绝/抛错分支缺失陈旧守卫致跨会话串写状态 | 排查中 |
+| [BUG-1166](BUG-1166-multiedit-bypasses-pre-execute-write-guards.md) | P1 | contract | multiedit 绕过全部五道 pre-execute 写守卫（toolWritePathsOf 未读 args.edits） | 排查中 |
+| [BUG-1167](BUG-1167-sandbox-escalation-omits-multiedit-strreplace.md) | P1 | contract | validateSandboxEscalationGuard 遗漏 multiedit 与 str_replace_editor | 排查中 |
+| [BUG-1168](BUG-1168-validate-present-same-bundle-symlink-order.md) | P1 | contract | validatePresentGuard 优先使用 physicalPaths 导致同 bundle symlink 颠倒首位校验 | 排查中 |
+| [BUG-1169](BUG-1169-fetch-fallback-visible-text-redos.md) | P1 | contract | fetch-fallback/policy.ts visibleTextOf 的 /<[^>]+>/g 存在 O(N²) ReDoS | 排查中 |
+| [BUG-1170](BUG-1170-fetch-fallback-redirect-ssrf-unchecked.md) | P1 | contract | fetch-fallback 忽略重定向后 localOutcome.url 的 SSRF 安全校验即发起 API 回退 | 排查中 |
+| [BUG-1171](BUG-1171-guards-is-repo-scaffold-bypass.md) | P1 | contract | isRepoScaffoldPath 豁免 docs/content/templates/drt_*/... 与 bundle 根 docs/* 绕过写守卫 | 排查中 |
+| [BUG-1172](BUG-1172-guards-owner-misses-nested-verdicts-claims.md) | P1 | contract | LEAD_OWNED_DELIVERY_REL_RE 遗漏 review/verdicts/*.json 与 review/claims-*.json | 排查中 |
+| [BUG-1173](BUG-1173-credentials-status-yaml-flow-scalar-parsegap.md) | P1 | contract | credentials-status 手写 YAML 解析存在引号逗号误红、尾随垃圾误绿与多行 flow-map 静默回退 | 排查中 |
+| [BUG-1174](BUG-1174-dsh-home-doctor-vs-settings-drift.md) | P1 | contract | doctor/dsh-home 与 startup/settings resolveDshHome 漂移（未 trim、HOME=""、相对 .dsh） | 排查中 |
+| [BUG-1175](BUG-1175-session-log-fallback-symlink-and-oom.md) | P1 | contract | session-log-fallback 跟随 symlink 越界读取宿主任意文件且无 raw 体积上限 | 排查中 |
+| [BUG-1176](BUG-1176-doctor-core-double-quote-and-ws-arg.md) | P1 | contract | doctor-core evaluateDumpConfig 不认双引号包名且空白 --workspace 遮蔽 env/settings | 排查中 |
+| [BUG-1177](BUG-1177-mcp-claims-symlink-masked-as-absent.md) | P1 | contract | mcp/artifacts.ts 将 symlink/不可读的 review/claims.json 静默折叠为 absent | 排查中 |
+| [BUG-1178](BUG-1178-mcp-whitespace-final-false-delivered.md) | P1 | contract | mcp/artifacts.ts 选定纯空白 final/v2.md 致假交付与读取报 ARTIFACT_NOT_FOUND | 排查中 |
+| [BUG-1179](BUG-1179-mcp-stdio-client-oom-string-id-hang.md) | P1 | contract | StdioMcpClient 行缓冲无上限、丢弃字符串 JSON-RPC ID 致挂死且 callTool 强转类型 | 排查中 |
+| [BUG-1180](BUG-1180-mcp-doctor-yaml-comment-and-dsh-bin-fallback.md) | P1 | toolchain | mcp/doctor.ts 将 # 注释误判为有效密钥、无效 DSH_BIN 静默回退 PATH | 排查中 |
+| [BUG-1181](BUG-1181-mcp-reply-question-drops-selected-custom.md) | P1 | contract | mcp/service.ts reply_question 在同时传 answers[] 时静默丢弃 selected 与 custom | 排查中 |
+| [BUG-1182](BUG-1182-protocol-audit-negated-deviation-waives-card.md) | P1 | gate | checkEvidenceThreshold 对 deviations[].why 中的否定句（「禁止豁免 e1」）误降级为 warning | 排查中 |
+| [BUG-1183](BUG-1183-protocol-audit-final-sections-composite-heading.md) | P1 | gate | checkFinalSections 以单个组合标题放行全部 6 项必填章节且空正文返回 PASS | 排查中 |
+| [BUG-1184](BUG-1184-protocol-audit-hash-unanchored-and-delete-downgrade.md) | P1 | gate | auditHashOf 缺少行首锚点取首个命中且删除 protocol-audit.md 将历史链降为 warning | 排查中 |
+| [BUG-1185](BUG-1185-delivery-gate-escalation-negation-bypass.md) | P1 | gate | deliveryGate A1 escalationNoted 扫描全文且漏检「不要按上限升级到裁决」 | 排查中 |
+| [BUG-1186](BUG-1186-bundle-date-sanity-misses-iso-and-symlink.md) | P1 | gate | bundle-date-sanity 仅认纯 YYYY-MM-DD，漏检 ISO 未来时间戳与 symlink 证据卡 | 排查中 |
+| [BUG-1187](BUG-1187-review-contract-r1-fallback-and-resolved-paren.md) | P1 | gate | review-contract 尾缀标题回退 r1 覆盖表且 resolved-critical 剥括号放行未决 C1 | 排查中 |
+| [BUG-1188](BUG-1188-findings-core-overwrite-dup-f01-and-gap-card.md) | P1 | gate | findings-core 重复支撑证据行覆盖前者且允许 F1/F01 重号 | 排查中 |
+| [BUG-1189](BUG-1189-md-anchors-urierror-and-md-links-abs.md) | P1 | gate | md-anchors 对 #100% 裸调 decodeURIComponent 抛 URIError 崩停 verify（md-links 放行 /etc/hosts） | 排查中 |
+| [BUG-1190](BUG-1190-mirror-sync-path-traversal.md) | P1 | toolchain | mirror-sync 与 boot-run-body.sh sync_mirror 未校验 .. 可向 $PROFDIR 外部写文件 | 排查中 |
+| [BUG-1191](BUG-1191-runtime-clean-untitled-empty-session-loss.md) | P1 | toolchain | isUntitledEmptyProjcache 仅凭空标题/缺 metadata 将有效会话判为可删垃圾 | 排查中 |
+| [BUG-1192](BUG-1192-e2e-sandbox-materialize-symlink-escape.md) | P1 | toolchain | e2e-sandbox materializeSymlinks 无 sourceHome 边界校验与环检测可越界复制宿主文件 | 排查中 |
+| [BUG-1193](BUG-1193-find-session-dir-path-traversal.md) | P1 | toolchain | findSessionDir 未校验 sessionId 允许 ../../../ 逃逸 sessionsRoot 且空串返回分组目录 | 排查中 |
+| [BUG-1194](BUG-1194-export-handoff-embeds-secret-repo-url.md) | P1 | toolchain | export-handoff 将含明文 token 的 repoUrl 原样写入 HANDOFF.md 且校验前覆盖 outPath | 排查中 |
+| [BUG-1195](BUG-1195-listeners-on-lsof-stderr-failopen.md) | P1 | toolchain | port-reclaim listenersOn 与 run-driver listenPids 在 macOS lsof status=1 带报错时 fail-open | 排查中 |
+| [BUG-1196](BUG-1196-write-boundary-archived-notes-case-bypass.md) | P1 | toolchain | write-boundary ARCHIVED_NOTE_RE 区分大小写，macOS 上可用 Notes/Archived/ 绕过冻结守卫 | 排查中 |
 
 （2026-12-21 classics 第二轮探索：BUG-889–BUG-909 共 21 张〔P1×21〕；来源 contract 15 / audit 3 / toolchain 3。已修入库 21 张：889–909（含 BUG-907 复核证伪——无产品代码变更，补反证守卫）；余 0 张活跃，用户 2026-12-21 直派全面修复。）
 
