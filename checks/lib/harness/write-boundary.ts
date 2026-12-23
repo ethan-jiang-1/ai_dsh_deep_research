@@ -20,7 +20,7 @@ const isSafeEnvExample = (rel: string): boolean => {
 }
 // 冻结件路径 = notes/archived/<class>/yyyy-mm-dd-topic.md（2026-11-30 class 轴落地；
 // 生命周期根下的宪章 AGENTS.md / README.md / manifest.json 不是 Note，不受本守卫）。
-const ARCHIVED_NOTE_RE = /^notes\/archived\/(?:[^/]+\/)+\d{4}-\d{2}-\d{2}-.+\.md$/
+const ARCHIVED_NOTE_RE = /^notes\/archived\/(?:[^/]+\/)+\d{4}-\d{2}-\d{2}-.+\.md$/i
 
 /**
  * BUG-865：`git submodule status --cached vendor/dsh` 的首行是 index 的 gitlink。前缀必须是干净

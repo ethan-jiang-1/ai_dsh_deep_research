@@ -7682,6 +7682,494 @@
       "oracleType": "structured",
       "status": "closed",
       "redRecipe": "删去新脱敏规则或边界保护 → BUG-1134 用例红"
+    },
+    {
+      "id": "BUG-1135",
+      "mechanism": "methodProvenanceIssue 拒绝 provenance 注入默认标记/标题/换行",
+      "guard": "tests/contracts/round7-p0.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "移除 upsertMethodEntry 的 provenance 校验 → BUG-1135 红"
+    },
+    {
+      "id": "BUG-1136",
+      "mechanism": "markdown-mask 剥离列表内嵌套引用时同步递增 quoteDepth，正确闭合围栏",
+      "guard": "tests/contracts/round7-p0.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "去掉 quoteDepth += 1 → BUG-1136 红"
+    },
+    {
+      "id": "BUG-1137",
+      "mechanism": "markdown-mask 按 CommonMark tab-stop 宽度 4 - (col % 4) 计算列表标记后缩进",
+      "guard": "tests/contracts/round7-p0.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "将 tab 宽度改回硬编码 4 → BUG-1137 红"
+    },
+    {
+      "id": "BUG-1138",
+      "mechanism": "artifactPolicyOf 使用 Object.hasOwn 防止原型键绕过 fail-closed",
+      "guard": "tests/contracts/round7-p0.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "退回 in 操作符查找 → BUG-1138 红"
+    },
+    {
+      "id": "BUG-1139",
+      "mechanism": "decodeDeliveredReceipt 拒绝 <slug> 占位符（仅白名单模板）与绝对/盘符路径；sessionFileOf 拒绝 %00/\\0",
+      "guard": "tests/contracts/round7-p0.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "放宽 bareBundleSlugOf 或去掉绝对路径/%00 检查 → BUG-1139 红"
+    },
+    {
+      "id": "BUG-1140",
+      "mechanism": "deliverables/presented 使用 presentedSlug ?? state.writeSlug 避免跨 bundle 分裂脑",
+      "guard": "tests/contracts/round7-p0.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "退回仅取 state.writeSlug → BUG-1140 红"
+    },
+    {
+      "id": "BUG-1141",
+      "mechanism": "startup/settings.ts 在读/隔离/chmod 前通过 lstatSync 拒绝 symlink 与非常规文件",
+      "guard": "tests/contracts/round7-p0.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "移除 lstatSync symlink 校验 → BUG-1141 红"
+    },
+    {
+      "id": "BUG-1142",
+      "mechanism": "resolveAgentPreset 跳过空串/空白字符串防止短路回退链",
+      "guard": "tests/contracts/round7-p0.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "退回仅判 null/undefined → BUG-1142 红"
+    },
+    {
+      "id": "BUG-1143",
+      "mechanism": "hitl-resolver 对 hitl1_plan 与 hitl2_delivery 混合卡统一挂起转人工",
+      "guard": "mcp/tests/unit/round7-p0.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "去掉混合卡 suspend 守卫 → BUG-1143 红"
+    },
+    {
+      "id": "BUG-1144",
+      "mechanism": "hitl-resolver 做 NFKC+\\p{Cf} 归一并收紧中英文否定后缀与高危冲突正则",
+      "guard": "mcp/tests/unit/round7-p0.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "退回旧否定词表/去掉 NFKC 归一 → BUG-1144 红"
+    },
+    {
+      "id": "BUG-1145",
+      "mechanism": "bootstrap 与 doctor 预检 tarball 条目、--no-same-owner 并在 retryTransientSymlinkSwap 内拒 symlink",
+      "guard": "mcp/tests/unit/round7-p0.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "去掉 lstatSync symlink 校验 → BUG-1145 红"
+    },
+    {
+      "id": "BUG-1146",
+      "mechanism": "vendor-links 锁文件正则覆盖 pnpm v9 单引号 scoped 键",
+      "guard": "tests/contracts/round7-p0.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "退回无引号正则 → BUG-1146 红"
+    },
+    {
+      "id": "BUG-1147",
+      "mechanism": "protocol-audit CLI 开启 failOnUnscopedThreshold 并对缺失/大小写不符 critical 证据卡报红",
+      "guard": "tests/contracts/round7-p0.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "移除 evidence-threshold-missing 分支 → BUG-1147 红"
+    },
+    {
+      "id": "BUG-1148",
+      "mechanism": "parseJsonNoBom 委托 parseStrictJson 拒收重复 JSON 键",
+      "guard": "tests/contracts/round7-p0.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "退回裸 JSON.parse → BUG-1148 红"
+    },
+    {
+      "id": "BUG-1149",
+      "mechanism": "cliArgsOf 支持 knownFlags 白名单拒收拼错/未知旗标并对 --no-review 打 stderr WARN",
+      "guard": "tests/contracts/round7-p0.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "移除 knownFlags 检查 → BUG-1149 红"
+    },
+    {
+      "id": "BUG-1150",
+      "mechanism": "run-lock acquireTakeover 改为原子 rename 候选文件并在 releaseTakeover 校验 takeoverToken",
+      "guard": "tests/contracts/round7-p0.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "退回非原子接管 → BUG-1150 红"
+    },
+    {
+      "id": "BUG-1151",
+      "mechanism": "hitl-fold 与 research-projection 严格解析结构化帧，自由文本 \"pending\":true 不锁 hitl_pending",
+      "guard": "tests/contracts/round7-wave1.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "退回正则扫自由文本 → BUG-1151 红"
+    },
+    {
+      "id": "BUG-1152",
+      "mechanism": "写入 notes/drt_a/scratch.md 不再误判重开已交付 drt_a",
+      "guard": "tests/contracts/round7-wave1.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "放松 bundle 根段锚定 → BUG-1152 红"
+    },
+    {
+      "id": "BUG-1153",
+      "mechanism": "review-readiness 线性 CommonMark 反引号扫描并拒绝多反引号代码引用行泄漏裁决",
+      "guard": "tests/contracts/round7-wave1.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "去掉 isCodeQuotedLine → BUG-1153 红"
+    },
+    {
+      "id": "BUG-1154",
+      "mechanism": "health.ts 先看 isErr 再扫 Error: 文本，成功结果不误触发 circuit_open",
+      "guard": "tests/contracts/round7-wave1.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "先扫 Error: 文本忽略 isErr → BUG-1154 红"
+    },
+    {
+      "id": "BUG-1155",
+      "mechanism": "journal-wire 统一使用 parseStrictJson 与 Object.hasOwn 拒重复键与原型查找",
+      "guard": "tests/contracts/round7-wave1.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "退回裸 JSON.parse → BUG-1155 红"
+    },
+    {
+      "id": "BUG-1156",
+      "mechanism": "plan-index waveOf 跳过 dep === node.id 自依赖防级联误报 wave-prefix",
+      "guard": "tests/contracts/round7-wave1.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "移除 dep === node.id 跳过 → BUG-1156 红"
+    },
+    {
+      "id": "BUG-1157",
+      "mechanism": "citation-linkify 改用线性栈扫描、转义反引号识别并拦截反斜杠与编码穿越",
+      "guard": "tests/contracts/round7-wave1.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "退回回溯正则 → BUG-1157 红"
+    },
+    {
+      "id": "BUG-1158",
+      "mechanism": "parseMethodLibraryCommand 剥离 Unicode 格式控制字符与 foldLibrary 对齐",
+      "guard": "tests/contracts/round7-wave1.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "移除 stripFormatChars → BUG-1158 红"
+    },
+    {
+      "id": "BUG-1159",
+      "mechanism": "safeExternalUrl 使用 new URL 并拒绝引号/尖括号/空白/控制字符",
+      "guard": "tests/contracts/round7-wave1.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "退回宽松协议前缀正则 → BUG-1159 红"
+    },
+    {
+      "id": "BUG-1160",
+      "mechanism": "builtin-display 使用 Object.hasOwn 防止原型键命中",
+      "guard": "tests/contracts/round7-wave2.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "退回直接索引查找 → BUG-1160 红"
+    },
+    {
+      "id": "BUG-1161",
+      "mechanism": "historyEventsAfter 比较器满足严格弱序（含混合有/无 seq）",
+      "guard": "tests/contracts/round7-wave2.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "退回非传递比较器 → BUG-1161 红"
+    },
+    {
+      "id": "BUG-1162",
+      "mechanism": "useGraphFeed 将重试序号拆为单调 followRetrySeq，避免恢复流后被 effect 依赖中止",
+      "guard": "tests/contracts/round7-wave2.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "把 followAttempt 放回 effect 依赖 → BUG-1162 红"
+    },
+    {
+      "id": "BUG-1163",
+      "mechanism": "CitationHoverLayer 在 closeImmediate 与缓存命中路径递增 reqIdRef",
+      "guard": "tests/contracts/round7-wave2.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "移除 reqIdRef.current++ → BUG-1163 红"
+    },
+    {
+      "id": "BUG-1164",
+      "mechanism": "根 final.md 判断使用 bundle 相对路径且 scanTrigger 不清空 diskDelivered",
+      "guard": "tests/contracts/round7-wave2.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "在 scanTrigger 时重置 diskDelivered → BUG-1164 红"
+    },
+    {
+      "id": "BUG-1165",
+      "mechanism": "useOperationQueue 在 catch 与 !sent.ok 校验 pendingOperationRef 防陈旧操作覆盖",
+      "guard": "tests/contracts/round7-wave2.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "移除 pendingOperationRef 比对 → BUG-1165 红"
+    },
+    {
+      "id": "BUG-1166",
+      "mechanism": "toolWritePathsOf 从 multiedit args.edits[] 提取全部写目标路径",
+      "guard": "tests/contracts/round7-wave3.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "移除 multiedit edits[] 分支 → BUG-1166 红"
+    },
+    {
+      "id": "BUG-1167",
+      "mechanism": "SANDBOX_ESCALATION_TOOLS 复用 WRITE_TOOLS 覆盖 multiedit 与 str_replace_editor",
+      "guard": "tests/contracts/round7-wave3.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "移回手写子集 → BUG-1167 红"
+    },
+    {
+      "id": "BUG-1168",
+      "mechanism": "validatePresentGuard 保留 lexicalPaths 顺序并拒绝同 bundle 内指向异文件的 symlink",
+      "guard": "tests/contracts/round7-wave3.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "跳过 symlink 目标比对 → BUG-1168 红"
+    },
+    {
+      "id": "BUG-1169",
+      "mechanism": "visibleTextOf 改用线性 stripTagsLinear 消除 O(N^2) 回溯",
+      "guard": "tests/contracts/round7-wave3.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "退回回溯正则 → BUG-1169 红"
+    },
+    {
+      "id": "BUG-1170",
+      "mechanism": "fetchWithFallback 在 localOutcome.url 重定向到私网/元数据地址时拒绝走 API 救援",
+      "guard": "tests/contracts/round7-wave3.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "移除重定向后 URL 安全复检 → BUG-1170 红"
+    },
+    {
+      "id": "BUG-1171",
+      "mechanism": "isRepoScaffoldPath 先判 DRT_BUNDLE_RE 并收紧 TEMPLATE_DIR_RE 到真实随包模板根",
+      "guard": "tests/contracts/round7-wave3.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "将 TEMPLATE_DIR_RE 放回任意祖先路径 → BUG-1171 红"
+    },
+    {
+      "id": "BUG-1172",
+      "mechanism": "LEAD_OWNED_DELIVERY_REL_RE 覆盖 review/verdicts/*.json 与 review/claims-*.json",
+      "guard": "tests/contracts/round7-wave3.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "缩回仅匹配单文件 review/claims.json → BUG-1172 红"
+    },
+    {
+      "id": "BUG-1173",
+      "mechanism": "credentialStatus 引号感知切分 flow map，拒绝尾随垃圾与未闭合/多行 flow map",
+      "guard": "tests/contracts/round7-wave3.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "退回朴素 split(\",\") → BUG-1173 红"
+    },
+    {
+      "id": "BUG-1174",
+      "mechanism": "doctor 与 startup 共享单一 resolveDshHome，统一 trim DSH_HOME 并忽略空 HOME",
+      "guard": "tests/contracts/round7-wave3.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "恢复分叉解析逻辑 → BUG-1174 红"
+    },
+    {
+      "id": "BUG-1175",
+      "mechanism": "session-log-fallback 加 lstatSync、realpath 越界校验与 64MB 读取上限",
+      "guard": "tests/contracts/round7-wave3.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "去掉 realpath 包含检查 → BUG-1175 红"
+    },
+    {
+      "id": "BUG-1176",
+      "mechanism": "doctor-core 匹配双引号 pack 行并对纯空白 --workspace 回退",
+      "guard": "tests/contracts/round7-wave3.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "去掉双引号支持/nonBlank → BUG-1176 红"
+    },
+    {
+      "id": "BUG-1177",
+      "mechanism": "inspectBundleState 在 claimsSummary.claimsState 保留非 ok/非 absent 的读取失败态",
+      "guard": "mcp/tests/unit/round7-wave4.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "将非 ok 状态折为 absent → BUG-1177 红"
+    },
+    {
+      "id": "BUG-1178",
+      "mechanism": "inspectBundleState 拒绝纯空白 final/vN.md（4096B 内采样）",
+      "guard": "mcp/tests/unit/round7-wave4.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "移除空白终稿检查 → BUG-1178 红"
+    },
+    {
+      "id": "BUG-1179",
+      "mechanism": "StdioMcpClient 限制 16MB 缓冲上限、兼容数字/字符串数字 ID 并校验 callTool 纯对象",
+      "guard": "mcp/tests/unit/round7-wave4.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "移除缓冲上限或纯对象校验 → BUG-1179 红"
+    },
+    {
+      "id": "BUG-1180",
+      "mechanism": "mcp/doctor 拒收注释/空容器/布尔值为 API key，无效显式 DSH_BIN fail-closed，finally dispose",
+      "guard": "mcp/tests/unit/round7-wave4.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "放宽 API key 解析 → BUG-1180 红"
+    },
+    {
+      "id": "BUG-1181",
+      "mechanism": "mcp/service reply_question 拒绝 answers[] 与 selected/custom 混用冲突参数",
+      "guard": "mcp/tests/unit/round7-wave4.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "移除混用参数校验 → BUG-1181 红"
+    },
+    {
+      "id": "BUG-1190",
+      "mechanism": "classifyDrift 与 boot-run-body 拒绝 ..、前导 /、反斜杠与盘符路径",
+      "guard": "tests/contracts/round7-wave4.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "去掉路径穿越校验 → BUG-1190 红"
+    },
+    {
+      "id": "BUG-1191",
+      "mechanism": "isUntitledEmptyProjcache 在缺 sessionListMetadata 或 blank !== true 时 fail-closed 返回 false",
+      "guard": "tests/contracts/round7-wave4.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "缺省按 true 放行 → BUG-1191 红"
+    },
+    {
+      "id": "BUG-1192",
+      "mechanism": "materializeSymlinks 强制目标位于 sourceHome 内并用 inode 集合防目录环",
+      "guard": "tests/contracts/round7-wave4.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "移除 allowedRoot 边界检查 → BUG-1192 红"
+    },
+    {
+      "id": "BUG-1193",
+      "mechanism": "findSessionDir 校验单段 sessionId 并确认 realpath 位于 sessionsRoot 内",
+      "guard": "tests/contracts/round7-wave4.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "去掉单段/realpath 校验 → BUG-1193 红"
+    },
+    {
+      "id": "BUG-1194",
+      "mechanism": "export-handoff 剥离 URL 内嵌凭据、核验 rev-parse 状态并先校验 tempOut 再原子 renameSync",
+      "guard": "tests/contracts/round7-wave4.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "移除 sanitizeRepoUrl → BUG-1194 红"
+    },
+    {
+      "id": "BUG-1195",
+      "mechanism": "port-reclaim 与 run-driver 在 lsof status === 1 且 stderr 非空时 fail-closed",
+      "guard": "tests/contracts/round7-wave4.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "忽略 stderr 视为空端口 → BUG-1195 红"
+    },
+    {
+      "id": "BUG-1196",
+      "mechanism": "ARCHIVED_NOTE_RE 添加 /i 标志适配 macOS APFS 大小写不敏感路径",
+      "guard": "tests/contracts/round7-wave4.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "移除 /i 标志 → BUG-1196 红"
+    },
+    {
+      "id": "BUG-1182",
+      "mechanism": "checkEvidenceThreshold 对否定语境（禁止豁免/不得豁免/不予豁免）不予降级为 warning",
+      "guard": "tests/contracts/round7-wave5.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "去掉 isNegatedWaiverContext → BUG-1182 红"
+    },
+    {
+      "id": "BUG-1183",
+      "mechanism": "checkFinalSections 对不同规范节一对一匹配（共享标题如 options/tradeoffs 允许复用）、拒否定标题与仅空白终稿",
+      "guard": "tests/contracts/round7-wave5.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "移除 matchedIdx/isNegatedHeading → BUG-1183 红"
+    },
+    {
+      "id": "BUG-1184",
+      "mechanism": "auditHashOf 行首锚定并拒重复冲突；有 vN 快照但缺 protocol-audit.md 时报 red",
+      "guard": "tests/contracts/round7-wave5.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "去掉行首锚定/hashes.size !== 1 → BUG-1184 红"
+    },
+    {
+      "id": "BUG-1185",
+      "mechanism": "deliveryGate escalationNoted 复用 activeReviewScope 仅扫终局轮，并覆盖不要/不按上限/不升级否定句",
+      "guard": "tests/contracts/round7-wave5.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "退回全文扫描或恢复汉字前界 → BUG-1185 红"
+    },
+    {
+      "id": "BUG-1186",
+      "mechanism": "futureDateFindings 支持 ISO 时间戳前缀、剥 BOM、匹配 -/* 列表并报告 symlink 证据卡",
+      "guard": "tests/contracts/round7-wave5.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "移除 DATE_PREFIX/stripBom/symlink 上报 → BUG-1186 红"
+    },
+    {
+      "id": "BUG-1187",
+      "mechanism": "review-contract 支持带后缀轮次头、拒绝 gap 卡计入覆盖表、保留延期/否定括注不洗白 resolved-critical",
+      "guard": "tests/contracts/round7-wave5.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "恢复窄 roundRe 或剥除延期括注 → BUG-1187 红"
+    },
+    {
+      "id": "BUG-1188",
+      "mechanism": "findings-core 累加多行支撑证据、按数值归一 F1/F01 抓重、拒绝 gap 卡支撑 supported",
+      "guard": "tests/contracts/round7-wave5.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "退回覆盖赋值/字符串 id → BUG-1188 红"
     }
   ]
 }

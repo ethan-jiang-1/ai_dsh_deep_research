@@ -366,9 +366,12 @@ export function useStatusFeed(props: ResearchStatusTabProps): StatusFeed {
         const declaredVersion = receiptArt.state === 'ok' ? receiptDeclaredVersionOf(receiptArt.value) : null
         // BUG-887 / BUG-1103：仅路径回执（present.path 但无 version）也要从路径推出版本；
         // 根 final.md 交付按 bundle 根目录存在性核验，不得拿 final/ 子目录文件列表误报悬空。
-        const receiptIsRootFinal = receiptDeliveryAtScan !== null
-          && receiptDeliveryAtScan.path.endsWith('/final.md')
-          && !receiptDeliveryAtScan.path.includes('/final/')
+        const bundlePrefix = `drt_${boundSlug}/`
+        const receiptRelIdx = receiptDeliveryAtScan === null ? -1 : receiptDeliveryAtScan.path.lastIndexOf(bundlePrefix)
+        const receiptRel = receiptDeliveryAtScan === null
+          ? null
+          : (receiptRelIdx >= 0 ? receiptDeliveryAtScan.path.slice(receiptRelIdx + bundlePrefix.length) : receiptDeliveryAtScan.path)
+        const receiptIsRootFinal = receiptRel === 'final.md'
         const declaredFinalName = receiptDeliveryAtScan?.path.split('/').at(-1)
           ?? (declaredVersion === null ? null : `v${declaredVersion}.md`)
         const rootFinalOnDisk = names.has('final.md')

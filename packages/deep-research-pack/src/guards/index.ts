@@ -188,9 +188,10 @@ function resolveAgentPreset(ctx: Context, agent: unknown): string | null | undef
   const agentCtx = Reflect.get(agent, 'ctx') as Context | undefined
   const session = Reflect.get(agent, 'session') as Session | undefined
   const headerPreset: unknown = session?.header.agentPreset
-  return (agentCtx !== undefined ? presets?.composedPreset?.(agentCtx) : undefined)
-    ?? (session !== undefined ? presets?.presetForSession?.(session) : undefined)
-    ?? (typeof headerPreset === 'string' ? headerPreset : undefined)
+  const nonEmpty = (v: unknown): string | undefined => (typeof v === 'string' && v.trim() !== '' ? v : undefined)
+  return nonEmpty(agentCtx !== undefined ? presets?.composedPreset?.(agentCtx) : undefined)
+    ?? nonEmpty(session !== undefined ? presets?.presetForSession?.(session) : undefined)
+    ?? nonEmpty(headerPreset)
 }
 
 function callerIdentity(ctx: Context, exec: Readonly<ToolExecution>): {
@@ -268,6 +269,22 @@ function collectPostExecuteNotices(
   io: GuardDiskIo,
 ): string[] {
   const args = exec.arguments as Record<string, unknown> | undefined
+  const inspectTargetList = (rawTargets: readonly unknown[], completedPaths: Set<string> | null = null): string[] => {
+    const seen = new Set<string>()
+    const notices: string[] = []
+    for (const raw of rawTargets) {
+      const target = normalizeGuardPath(raw, cwd)
+      if (target === null || seen.has(target)) continue
+      if (completedPaths !== null && !completedPaths.has(target)) continue
+      seen.add(target)
+      const abs = isAnyAbsolutePath(target) ? target : resolve(cwd ?? '.', target)
+      const written = io.readTextSync(abs)
+      if (written === null) continue
+      const notice = inspectWrittenArtifact(target, written, cwd)
+      if (notice !== null) notices.push(notice)
+    }
+    return notices
+  }
   if (exec.name === 'apply_patch') {
     const val = asRecord(result.value)
     const rawOps = Array.isArray(val?.operations) ? val.operations : null
@@ -284,39 +301,15 @@ function collectPostExecuteNotices(
       )
       : null
     const ops = extractApplyPatchOps(args?.input ?? args?.patch)
-    const seen = new Set<string>()
-    const notices: string[] = []
-    for (const op of ops) {
-      if (op.kind === 'delete') continue
-      const target = normalizeGuardPath(op.moveTo ?? op.path, cwd)
-      if (target === null || seen.has(target)) continue
-      if (completedPaths !== null && !completedPaths.has(target)) continue
-      seen.add(target)
-      const abs = isAnyAbsolutePath(target) ? target : resolve(cwd ?? '.', target)
-      const written = io.readTextSync(abs)
-      if (written === null) continue
-      const notice = inspectWrittenArtifact(target, written, cwd)
-      if (notice !== null) notices.push(notice)
-    }
-    return notices
+    return inspectTargetList(ops.filter(op => op.kind !== 'delete').map(op => op.moveTo ?? op.path), completedPaths)
   }
 
   if (exec.name === 'multiedit') {
     const edits = Array.isArray(args?.edits) ? args.edits : []
-    const seen = new Set<string>()
-    const notices: string[] = []
-    for (const edit of edits) {
+    return inspectTargetList(edits.map((edit) => {
       const rec = asRecord(edit)
-      const target = normalizeGuardPath(rec?.file_path ?? rec?.path ?? args?.file_path ?? args?.path, cwd)
-      if (target === null || seen.has(target)) continue
-      seen.add(target)
-      const abs = isAnyAbsolutePath(target) ? target : resolve(cwd ?? '.', target)
-      const written = io.readTextSync(abs)
-      if (written === null) continue
-      const notice = inspectWrittenArtifact(target, written, cwd)
-      if (notice !== null) notices.push(notice)
-    }
-    return notices
+      return rec?.file_path ?? rec?.path ?? args?.file_path ?? args?.path
+    }))
   }
 
   const target = normalizeGuardPath(exec.name === 'str_replace_editor' ? (args?.path ?? args?.file_path) : args?.file_path, cwd)

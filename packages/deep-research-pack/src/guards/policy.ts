@@ -11,6 +11,7 @@ import { lstatSync, readlinkSync, realpathSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, isAbsolute, dirname, join, posix, relative, resolve } from 'node:path'
 import { extractApplyPatchPaths } from '../lib/events/patch-targets.ts'
+import { WRITE_TOOLS } from '../lib/events/journal-wire.ts'
 import { hasBodyText, isEvidenceCardName } from '../lib/run/artifact-content.ts'
 import { decodeClaims } from '../lib/run/claims-verdicts.ts'
 import { parseEvidenceMeta } from '../lib/run/evidence-matrix.ts'
@@ -132,7 +133,7 @@ const CLAIMS_RE = /(?:^|\/)review\/claims\.json$/i
 const PROTOCOL_RE = /(?:^|\/)drt_[^/]+\/protocol\.json$/i
 const READINESS_RE = /(?:^|\/)drt_[^/]+\/review\/readiness\.json$/i
 const BRIEF_RE = /(?:^|\/)final\/brief(?:-v[1-9]\d{0,5})?\.json$/i
-const TEMPLATE_DIR_RE = /(?:^|\/)content\/templates\//i
+const TEMPLATE_DIR_RE = /^content\/templates\//i
 const REPO_SCAFFOLD_REL_RE = /^(?:docs|notes|tests|packages)\//i
 const DRT_BUNDLE_RE = /(?:^|\/)drt_[\w.-]+\//i
 
@@ -286,9 +287,8 @@ function isRepoScaffoldPath(norm: string, cwd?: string, workspaceRoot?: string):
       }
     }
   }
-  if (DRT_BUNDLE_RE.test(rel) && !REPO_SCAFFOLD_REL_RE.test(rel)) return false
-  if (TEMPLATE_DIR_RE.test(rel)) return true
   if (DRT_BUNDLE_RE.test(rel)) return false
+  if (TEMPLATE_DIR_RE.test(rel)) return true
   return REPO_SCAFFOLD_REL_RE.test(rel)
 }
 
@@ -374,7 +374,7 @@ function bundleRelativeOf(candidate: string, cwd?: string, workspaceRoot?: strin
 
 const CRITIC_ALLOWED_BUNDLE_REL_RE = /^(?:review\.md|review\/readiness\.json)$/i
 const LEAD_OWNED_DELIVERY_REL_RE = new RegExp(
-  '^(?:question\\.md|protocol\\.json|delivered\\.json|final\\.md|final/.+|review/claims\\.json|review/verdicts[^/]*\\.json)$',
+  '^(?:question\\.md|protocol\\.json|delivered\\.json|final\\.md|final/.+|review/claims(?:-[^/]+)?\\.json|review/verdicts(?:/.*|[^/]*)\\.json)$',
   'i',
 )
 const CRITIC_RESTRICTED_BARE_REL_RE = new RegExp(
@@ -487,7 +487,7 @@ export function validateTeamToolGuard(input: {
 }
 
 /** 带 `sandbox_permissions` 升级字段的工具体（vendor 只在 confining 后端下广告该字段）。 */
-const SANDBOX_ESCALATION_TOOLS = new Set(['write', 'edit', 'apply_patch', 'bash', 'pwsh', 'run_code'])
+const SANDBOX_ESCALATION_TOOLS = new Set([...WRITE_TOOLS, 'bash', 'pwsh', 'run_code'])
 
 /** 提取 `apply_patch` patch 文本中声明的全部目标文件路径（复用 `lib/events/patch-targets.ts` 单一正本，keyless 纯函数）。 */
 export function extractApplyPatchTargets(patchText: unknown): string[] {
@@ -622,22 +622,10 @@ function extractPresentPaths(
   workspaceRoot?: string,
 ): string[] {
   const out: string[] = []
-  if (args === undefined) return out
-  const push = (v: unknown) => {
-    if (typeof v !== 'string') return
-    const p = presentPathForRoot(v, cwd, workspaceRoot)
+  for (const raw of extractRawPresentPaths(args)) {
+    const p = presentPathForRoot(raw, cwd, workspaceRoot)
     if (p !== null) out.push(p)
   }
-  if (Array.isArray(args.files)) {
-    for (const item of args.files) {
-      if (typeof item === 'string') push(item)
-      else if (item !== null && typeof item === 'object') {
-        const rec = item as Record<string, unknown>
-        push(rec.path ?? rec.file ?? rec.file_path ?? rec.filePath)
-      }
-    }
-  }
-  push(args.path ?? args.file ?? args.file_path ?? args.filePath)
   return out
 }
 
@@ -817,7 +805,7 @@ export function validatePresentGuard(input: {
   const lexicalPaths = extractRawPresentPaths(input.args)
     .map(raw => lexicalPresentPathForRoot(raw, input.cwd, root))
     .filter((p): p is string => p !== null)
-  const paths = [...new Set([...physicalPaths, ...lexicalPaths])]
+  const paths = [...new Set([...lexicalPaths, ...physicalPaths])]
   if (paths.length === 0) return null
 
   const targets = paths.filter(
@@ -825,13 +813,13 @@ export function validatePresentGuard(input: {
   )
   if (targets.length === 0) return null
 
-  // BUG-998：词法路径命中 drt_*/final 族但物理路径逃逸到不同目录（目录 symlink）时直接 fail-closed。
+  // BUG-998 / BUG-1168：词法路径命中 drt_*/final 族但物理路径逃逸或指向不同文件（含同 bundle symlink）时直接 fail-closed。
   for (const lex of lexicalPaths) {
     const lexResolved = resolveFinalWithinCwd(lex, root)
     if (lexResolved === null) continue
     const phys = presentPathForRoot(lex, root, root)
-    if (phys !== null && phys !== lexResolved.normFinal && !phys.startsWith(`${bundleDirOf(lexResolved.normFinal) ?? '__none__'}`)) {
-      return '[guard:present-prereq] 交付副本路径含指向 bundle 外部/异处的目录 symlink，拒绝 present。'
+    if (phys !== null && phys !== lexResolved.normFinal) {
+      return '[guard:present-prereq] 交付副本路径含指向别处/他文件的 symlink，拒绝 present。'
     }
   }
 

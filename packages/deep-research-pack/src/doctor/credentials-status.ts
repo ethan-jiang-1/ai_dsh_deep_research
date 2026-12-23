@@ -80,9 +80,51 @@ function readText(path: string): { readonly text?: string; readonly error?: stri
 
 /** YAML 标量左侧的注释/引号归一（仅用于 doctor 判空，非完整 YAML 实现）。 */
 function scalarOf(raw: string): string | null {
-  const value = stripInlineHash(raw).replace(/^(['"])(.*)\1$/, '$2').trim()
-  if (value === '' || value === '~' || value.toLowerCase() === 'null') return null
-  return value
+  const stripped = stripInlineHash(raw).trim()
+  if (stripped === '' || stripped === '~' || stripped.toLowerCase() === 'null') return null
+  if (stripped[0] === '"' || stripped[0] === "'") {
+    const quote = stripped[0]
+    for (let i = 1; i < stripped.length; i += 1) {
+      if (stripped[i] === quote) {
+        if (quote === '"') {
+          let bs = 0
+          for (let j = i - 1; j >= 1 && stripped[j] === '\\'; j -= 1) bs += 1
+          if (bs % 2 === 1) continue
+        } else if (stripped[i + 1] === "'") { i += 1; continue }
+        // BUG-1173：闭引号后仍有非空字符（trailing garbage）→ 非法标量。
+        if (i !== stripped.length - 1) return null
+        const inner = stripped.slice(1, i).trim()
+        return inner === '' ? null : inner
+      }
+    }
+    return null
+  }
+  return stripped
+}
+
+function splitFlowEntries(inner: string): string[] | null {
+  const out: string[] = []
+  let start = 0
+  let quote: string | null = null
+  for (let i = 0; i < inner.length; i += 1) {
+    const ch = inner[i]
+    if (quote !== null) {
+      if (ch === quote) {
+        if (quote === '"') {
+          let bs = 0
+          for (let j = i - 1; j >= 0 && inner[j] === '\\'; j -= 1) bs += 1
+          if (bs % 2 === 1) continue
+        } else if (inner[i + 1] === "'") { i += 1; continue }
+        quote = null
+      }
+      continue
+    }
+    if (ch === '"' || ch === "'") { quote = ch; continue }
+    if (ch === ',') { out.push(inner.slice(start, i)); start = i + 1 }
+  }
+  if (quote !== null) return null
+  out.push(inner.slice(start))
+  return out
 }
 
 /** 只读顶层键并返回剥注释前的原始标量与去引号值（区分 `version: 1` 与 `version: "1"`，BUG-1021）。 */
@@ -147,6 +189,25 @@ function flatLayoutIsMigratable(text: string): boolean {
 
 const POSIX_REF_KEY_RE = /^[A-Za-z_][A-Za-z0-9_]*$/
 
+function validateRefEntry(
+  entryKey: string,
+  raw: string,
+  emptyReason: string,
+): { readonly ok: true; readonly value: string } | { readonly ok: false; readonly invalid: string } {
+  if (!POSIX_REF_KEY_RE.test(entryKey)) {
+    return { ok: false, invalid: `refs.${entryKey} 不是合法 POSIX 键名（vendor 拒绝）` }
+  }
+  if (scalarIsNonString(raw)) {
+    return { ok: false, invalid: `refs.${entryKey} 不是字符串标量（vendor 拒绝）` }
+  }
+  const stripped = stripInlineHash(raw).trim()
+  const value = scalarOf(raw)
+  if (stripped === '' || value === null || value === '') {
+    return { ok: false, invalid: `refs.${entryKey} ${emptyReason}（vendor 拒绝）` }
+  }
+  return { ok: true, value }
+}
+
 /** 只读 version:1 的 `refs:` 块直接子键（含 flow mapping `refs: { ... }`）；逐条校验 POSIX 键名、字符串标量与非空值（BUG-1021 / BUG-1089）。 */
 function refsScalarCheck(text: string, key: string): { readonly value: string | null; readonly invalid?: string } {
   let inRefs = false
@@ -155,12 +216,17 @@ function refsScalarCheck(text: string, key: string): { readonly value: string | 
   for (const line of text.split(/\r?\n/)) {
     if (line.trim() === '' || /^\s*#/.test(line)) continue
     if (/^\S/.test(line)) {
+      if (/^refs\s*:\s*\{/.test(line.trim()) && !/^refs\s*:\s*\{(.*)\}\s*(?:#.*)?$/.test(line.trim())) {
+        return { value: null, invalid: 'refs flow map 未在同行闭合或含非法尾缀（BUG-1173）' }
+      }
       const flowMatch = /^refs\s*:\s*\{(.*)\}\s*(?:#.*)?$/.exec(line.trim())
       if (flowMatch !== null) {
         const inner = (flowMatch[1] ?? '').trim()
         if (inner === '') return { value: null }
+        const pairs = splitFlowEntries(inner)
+        if (pairs === null) return { value: null, invalid: 'refs flow map 引号未闭合' }
         const seenFlow = new Set<string>()
-        for (const pair of inner.split(',')) {
+        for (const pair of pairs) {
           const item = pair.trim()
           if (item === '') continue
           const colonAt = item.indexOf(':')
@@ -169,18 +235,9 @@ function refsScalarCheck(text: string, key: string): { readonly value: string | 
           const raw = item.slice(colonAt + 1)
           if (seenFlow.has(entryKey)) return { value: null, invalid: '凭据文件有重复键（vendor uniqueKeys 拒绝）' }
           seenFlow.add(entryKey)
-          if (!POSIX_REF_KEY_RE.test(entryKey)) {
-            return { value: null, invalid: `refs.${entryKey} 不是合法 POSIX 键名（vendor 拒绝）` }
-          }
-          if (scalarIsNonString(raw)) {
-            return { value: null, invalid: `refs.${entryKey} 不是字符串标量（vendor 拒绝）` }
-          }
-          const stripped = stripInlineHash(raw).trim()
-          const value = scalarOf(raw)
-          if (stripped === '' || value === null || value === '') {
-            return { value: null, invalid: `refs.${entryKey} 值为空（vendor 拒绝）` }
-          }
-          if (entryKey === key) foundValue = value
+          const checked = validateRefEntry(entryKey, raw, '值无效或含尾随字符')
+          if (!checked.ok) return { value: null, invalid: checked.invalid }
+          if (entryKey === key) foundValue = checked.value
         }
         return { value: foundValue }
       }
@@ -197,18 +254,9 @@ function refsScalarCheck(text: string, key: string): { readonly value: string | 
     if (m === null) continue
     const entryKey = (m[1] ?? '').trim().replace(/^['"]|['"]$/g, '')
     const raw = m[2] ?? ''
-    if (!POSIX_REF_KEY_RE.test(entryKey)) {
-      return { value: null, invalid: `refs.${entryKey} 不是合法 POSIX 键名（vendor 拒绝）` }
-    }
-    if (scalarIsNonString(raw)) {
-      return { value: null, invalid: `refs.${entryKey} 不是字符串标量（vendor 拒绝）` }
-    }
-    const stripped = stripInlineHash(raw).trim()
-    const value = scalarOf(raw)
-    if (stripped === '' || value === null || value === '') {
-      return { value: null, invalid: `refs.${entryKey} 值为空（vendor 拒绝）` }
-    }
-    if (entryKey === key) foundValue = value
+    const checked = validateRefEntry(entryKey, raw, '值为空')
+    if (!checked.ok) return { value: null, invalid: checked.invalid }
+    if (entryKey === key) foundValue = checked.value
   }
   return { value: foundValue }
 }

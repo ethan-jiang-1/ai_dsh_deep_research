@@ -58,7 +58,9 @@ export const listenersOn = (port: string | number): string[] | null => {
   const p = Number(port)
   if (!Number.isInteger(p) || p < 1 || p > 65535) return null
   const r = spawnSync('lsof', ['-t', '-nP', `-iTCP:${p}`, '-sTCP:LISTEN'], { encoding: 'utf8' })
-  if (r.error !== undefined || (r.status !== 0 && r.status !== 1)) return null // lsof 缺席或执行报错：降级为不校验
+  // BUG-1195：macOS lsof 权限/沙箱报错可能 exit 1 且 stderr 非空，不得当空闲端口放行。
+  if (r.error !== undefined || (r.status !== 0 && r.status !== 1)) return null
+  if (r.status === 1 && (r.stderr ?? '').trim() !== '') return null
   return r.stdout.split('\n').map(x => x.trim()).filter(Boolean)
 };
 

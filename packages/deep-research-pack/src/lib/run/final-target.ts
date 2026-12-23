@@ -383,11 +383,11 @@ const isValidDeliveryVersion = (value: unknown): value is number =>
   typeof value === 'number' && Number.isSafeInteger(value) && value >= 1 && value <= MAX_DELIVERY_VERSION
 
 /** `drt_<slug>` / `<slug>` → bare slug；非法 → null（回执 slug 与 bundle 目录对账共用）。 */
-export const bareBundleSlugOf = (value: unknown): string | null => {
+export const bareBundleSlugOf = (value: unknown, options?: { readonly allowTemplate?: boolean }): string | null => {
   if (typeof value !== 'string') return null
   const bare = value.trim().replace(/^drt_/, '')
   if (bare === '') return null
-  if (bare === '<slug>') return bare
+  if (bare === '<slug>') return options?.allowTemplate === true ? bare : null
   if (bare === '.' || bare === '..' || !SAFE_BUNDLE_SLUG_RE.test(bare)) return null
   return bare
 }
@@ -406,20 +406,34 @@ export interface DeliveredReceiptData {
 export function decodeDeliveredReceipt(
   raw: unknown,
 ): { readonly ok: true; readonly value: DeliveredReceiptData } | { readonly ok: false; readonly detail: string } {
+  return decodeDeliveredReceiptWithOptions(raw)
+}
+
+/** 显式选项版 `decodeDeliveredReceipt`（供模板校验场景传 `{ allowTemplate: true }`，避免与 `JsonDecoder` 第二参 `text: string` 冲突）。 */
+export function decodeDeliveredReceiptWithOptions(
+  raw: unknown,
+  options?: { readonly allowTemplate?: boolean },
+): { readonly ok: true; readonly value: DeliveredReceiptData } | { readonly ok: false; readonly detail: string } {
   const record = asRecord(raw)
   if (record === null) {
     return { ok: false, detail: 'delivered.json root must be an object' }
   }
   if (record.version !== 1) return { ok: false, detail: 'delivered.json version must be 1' }
-  const slug = typeof record.slug === 'string' && bareBundleSlugOf(record.slug) !== null ? record.slug : null
+  const present = asRecord(record.present)
+  const final = asRecord(record.final)
+  const templatePresentPath = /^drt_<slug>\/final\/v[1-9]\d{0,5}\.md$/
+  const rawSlugBare = typeof record.slug === 'string' ? bareBundleSlugOf(record.slug, { allowTemplate: true }) : null
+  const isCanonicalTemplateReceipt = rawSlugBare === '<slug>'
+    && typeof present?.path === 'string'
+    && templatePresentPath.test(present.path)
+  const effectiveOpts = isCanonicalTemplateReceipt ? { allowTemplate: true } : options
+  const slug = typeof record.slug === 'string' && bareBundleSlugOf(record.slug, effectiveOpts) !== null ? record.slug : null
   if (slug === null) return { ok: false, detail: 'delivered.json missing valid slug' }
   if (typeof record.acceptedAt !== 'string' || record.acceptedAt.trim() === '') {
     return { ok: false, detail: 'delivered.json missing acceptedAt' }
   }
   const gate = asRecord(record.gate)
   if (gate?.status !== 'PASS') return { ok: false, detail: 'delivered.json gate.status must be PASS' }
-  const present = asRecord(record.present)
-  const final = asRecord(record.final)
   if (present !== null && 'version' in present && present.version !== undefined && !isValidDeliveryVersion(present.version)) {
     return { ok: false, detail: 'delivered.json present.version must be a positive safe integer' }
   }
@@ -442,19 +456,21 @@ export function decodeDeliveredReceipt(
   const decodedFinal = final !== null
     ? { ...(typeof final.version === 'number' ? { version: final.version } : {}) }
     : undefined
-  // BUG-864：旧 placeholderPath 用 /<[^>]+>/ 把整条路径校验短路——`../../etc/passwd<a>` 原样放行。
-  // 只放行 templates/run/delivered.json 里那一枚 `drt_<slug>/final/vN.md` 模板占位；其余含 `<` 的
-  // 路径必须按真路径判、不合法即拒。
-  const templatePresentPath = /^drt_<slug>\/final\/v[1-9]\d{0,5}\.md$/
+  // BUG-864 / BUG-1139：只放行 templates/run/delivered.json 里那一枚 `drt_<slug>/final/vN.md` 模板占位（须与 slug 同为 `<slug>`）。
   if (typeof present?.path === 'string' && present.path.trim() !== '') {
-    const isTemplatePresent = templatePresentPath.test(present.path) && bareBundleSlugOf(slug) === '<slug>'
+    const slugBare = bareBundleSlugOf(slug, effectiveOpts)
+    const isTemplatePresent = isCanonicalTemplateReceipt || (options?.allowTemplate === true && templatePresentPath.test(present.path) && slugBare === '<slug>')
     if (!isTemplatePresent) {
+      // BUG-1139：拒绝绝对路径/盘符路径绕过 cwd 归属校验。
+      if (present.path.startsWith('/') || present.path.startsWith('\\') || /^[A-Za-z]:[\\/]/.test(present.path)) {
+        return { ok: false, detail: 'delivered.json present.path must be bundle-relative (not absolute)' }
+      }
       const declaredPath = finalPathOf(present.path)
       const bundleDir = declaredPath === null ? null : bundleDirOf(declaredPath)
       const declaredSlug = bundleDir === null
         ? null
         : bareBundleSlugOf(bundleDir.split('/').filter(Boolean).at(-1) ?? '')
-      if (declaredPath === null || declaredSlug === null || declaredSlug !== bareBundleSlugOf(slug)) {
+      if (declaredPath === null || declaredSlug === null || declaredSlug !== slugBare) {
         return { ok: false, detail: 'delivered.json present.path must belong to drt_<slug>/ final family' }
       }
     }
@@ -491,9 +507,9 @@ export function deliveryFromReceipt(receipt: unknown, slug?: string): FinalDeliv
   const decoded = decodeDeliveredReceipt(receipt)
   if (!decoded.ok) return null
   const record = decoded.value
-  const receiptSlug = bareBundleSlugOf(record.slug)
+  const receiptSlug = bareBundleSlugOf(record.slug, { allowTemplate: true })
   if (receiptSlug === null) return null
-  if (slug !== undefined && bareBundleSlugOf(slug) !== receiptSlug) return null
+  if (slug !== undefined && bareBundleSlugOf(slug, { allowTemplate: true }) !== receiptSlug) return null
   const present = record.present ?? null
   const final = record.final ?? null
   const version = typeof present?.version === 'number' ? present.version : (typeof final?.version === 'number' ? final.version : null)
@@ -629,9 +645,11 @@ export function sessionFileOf(address: string): SessionFile | null {
   const [rawId, ...segments] = body.split('/')
   if (rawId === undefined || rawId === '' || segments.length === 0) return null
   if (!isSafeSessionId(rawId)) return null
-  if (segments.some(segment => /%2f|%5c/i.test(segment))) return null
+  if (segments.some(segment => /%2f|%5c|%00/i.test(segment))) return null
   try {
-    return { sessionId: decodeURIComponent(rawId), path: segments.map(segment => decodeURIComponent(segment)).join('/') }
+    const decodedPath = segments.map(segment => decodeURIComponent(segment)).join('/')
+    if (decodedPath.includes('\0')) return null
+    return { sessionId: decodeURIComponent(rawId), path: decodedPath }
   } catch {
     return null
   }

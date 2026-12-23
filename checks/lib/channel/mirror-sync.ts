@@ -56,6 +56,10 @@ export function classifyDrift({ packDir, driftRels }: { packDir: string, driftRe
   const clientRel = clientArtifactRel(packDir)
   const plan: DriftPlan = { client: [], doc: [], host: [] }
   for (const rel of driftRels) {
+    // BUG-1190：拒绝路径穿越、绝对路径与反斜杠，防写穿 $PROFDIR。
+    if (rel === '' || rel.startsWith('/') || rel.startsWith('\\') || rel.includes('\\') || /^[A-Za-z]:/.test(rel) || rel.split('/').some(seg => seg === '' || seg === '.' || seg === '..')) {
+      throw new Error(`mirror-sync: 非法漂移相对路径（拒绝越界同步）：${rel}`)
+    }
     if (rel === clientRel) plan.client.push(rel)
     else if (DOC_FILES.has(rel) || rel.endsWith('.d.ts')) plan.doc.push(rel)
     else plan.host.push(rel)

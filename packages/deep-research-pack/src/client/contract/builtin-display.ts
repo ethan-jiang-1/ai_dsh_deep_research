@@ -120,20 +120,20 @@ export interface DisplayableBuiltin {
 
 /** 显示名：登记过的内置名 → 当前 locale；未知名 → 原样返回（fail-soft）。 */
 export function displayNameOf(name: string, t: PackTranslate = translateZh): string {
-  const keys = BUILTIN_DISPLAY_KEYS[name]
+  const keys = Object.hasOwn(BUILTIN_DISPLAY_KEYS, name) ? BUILTIN_DISPLAY_KEYS[name] : undefined
   return keys === undefined ? name : t(keys.name)
 }
 
 /** 摘要：登记过的内置名 → 当前 locale；未知内置 → canonical 摘要；完全未知名 → fallback。 */
 export function displaySummaryOf(name: string, t: PackTranslate = translateZh, fallback = ''): string {
-  const keys = BUILTIN_DISPLAY_KEYS[name]
+  const keys = Object.hasOwn(BUILTIN_DISPLAY_KEYS, name) ? BUILTIN_DISPLAY_KEYS[name] : undefined
   if (keys !== undefined) return t(keys.summary)
   return BUILTIN_PREFERENCES.find(entry => entry.name === name)?.summary ?? fallback
 }
 
 /** 四字段：登记过的内置名 → 当前 locale；未知名 → null（调用方回退 canonical sections）。 */
 export function displaySectionsOf(name: string, t: PackTranslate = translateZh): LibrarySections | null {
-  const keys = BUILTIN_DISPLAY_KEYS[name]
+  const keys = Object.hasOwn(BUILTIN_DISPLAY_KEYS, name) ? BUILTIN_DISPLAY_KEYS[name] : undefined
   if (keys === undefined) return null
   return {
     source: t(keys.sections.source),
@@ -158,7 +158,7 @@ export function displayBuiltinOf(
 /** 判型推荐规则（「什么时候用它」/「什么时候会推荐它」/推荐规则说明位）：登记过的打法 → 译文；
  *  未登记 → canonical 映射（按 method 过滤后以 ` · ` 连接，与 config-tables 同形）。 */
 export function displayPatternsOf(method: string, t: PackTranslate = translateZh): string {
-  const key = PATTERN_DISPLAY_KEYS[method]
+  const key = Object.hasOwn(PATTERN_DISPLAY_KEYS, method) ? PATTERN_DISPLAY_KEYS[method] : undefined
   if (key !== undefined) return t(key)
   return PATTERN_METHOD_RULES.filter(rule => rule.method === method).map(rule => rule.patterns).join(' · ')
 }

@@ -286,7 +286,9 @@ export async function fetchWithFallback(
     return localOutcome
   }
   const apiSignal = deps.deadline(signal, remaining)
-  if (!(await fallbackTargetIsSafe(deps, request, apiSignal))) {
+  // BUG-1170：若本地请求发生重定向，必须同时校验重定向终址 `localOutcome.url` 的 SSRF 安全性。
+  if (!(await fallbackTargetIsSafe(deps, request, apiSignal))
+    || (localOutcome.url !== request.url && !(await fallbackTargetIsSafe(deps, { ...request, url: localOutcome.url }, apiSignal)))) {
     emitTrace(deps.log, 'warn', 'fallback_skipped', {
       reason: 'non_public_url', url: safeUrl, localStatus: localOutcome.statusCode, localMs,
     })

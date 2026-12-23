@@ -187,7 +187,7 @@ export const CURATED_MUTANTS: readonly CuratedMutant[] = [
     id: 'M-PA1',
     file: 'checks/lib/gates/protocol-audit-core.ts',
     tests: ['tests/run/gates/protocol-core.spec.ts'],
-    find: 'if (isTokenBoundary(before) && isTokenBoundary(after)) return true',
+    find: 'if (isTokenBoundary(before) && isTokenBoundary(after) && !isNegatedWaiverContext(text, at, token.length)) return true',
     replace: 'return true',
     note: 'Token boundary bypass: e10 deviation waives e1 (BUG-806).',
   },

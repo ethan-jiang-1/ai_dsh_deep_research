@@ -221,7 +221,20 @@ function validatePackTarball(abs: string): PackShape {
   const scratch = mkdtempSync(join(tmpdir(), 'dsh-mcp-doctor-pack-'))
   try {
     try {
-      execFileSync('tar', ['-xzf', abs, '-C', scratch], { stdio: 'pipe', timeout: 30_000 })
+      const listing = execFileSync('tar', ['-tzvf', abs], { encoding: 'utf8', stdio: 'pipe', timeout: 30_000 })
+      for (const line of listing.split('\n')) {
+        const trimmed = line.trim()
+        if (trimmed === '') continue
+        const typeChar = trimmed[0]
+        if (typeChar === 'l' || typeChar === 'h' || typeChar === 'b' || typeChar === 'c' || typeChar === 'p') {
+          return { ok: false, detail: `tarball contains forbidden link/special entry: ${trimmed}` }
+        }
+        const entryPath = /\s(\S+)$/.exec(trimmed)?.[1] ?? ''
+        if (entryPath.startsWith('/') || entryPath.split('/').includes('..')) {
+          return { ok: false, detail: `tarball contains unsafe path: ${entryPath}` }
+        }
+      }
+      execFileSync('tar', ['--no-same-owner', '-xzf', abs, '-C', scratch], { stdio: 'pipe', timeout: 30_000 })
     } catch (error) {
       return { ok: false, detail: `cannot extract tarball (${error instanceof Error ? error.message : String(error)})` }
     }
@@ -258,6 +271,7 @@ function credentialsFileHasDeepSeekKey(text: string): boolean {
     const match = /^\s*DEEPSEEK_API_KEY\s*:\s*(.*)$/.exec(line)
     if (match === null) continue
     const raw = (match[1] ?? '').trim()
+    if (raw === '' || raw.startsWith('#')) continue
     if (raw.startsWith('"') || raw.startsWith("'")) {
       const end = raw.indexOf(raw[0] ?? '', 1)
       if (end > 1 && raw.slice(1, end).trim() !== '') return true
@@ -265,7 +279,7 @@ function credentialsFileHasDeepSeekKey(text: string): boolean {
     }
     const hash = raw.search(/\s#/)
     const value = (hash >= 0 ? raw.slice(0, hash) : raw).trim()
-    if (value !== '' && value !== '~' && value.toLowerCase() !== 'null') return true
+    if (value !== '' && value !== '~' && value.toLowerCase() !== 'null' && value !== '{}' && value !== '[]' && value !== 'true' && value !== 'false') return true
   }
   return false
 }
@@ -301,8 +315,8 @@ function resolveDshBinary(explicit: string | undefined, env: Readonly<Record<str
   if (typeof explicit === 'string' && explicit.trim() !== '') {
     return isExecutableFile(explicit) ? resolve(explicit) : null
   }
-  if (typeof env.DSH_BIN === 'string' && env.DSH_BIN.trim() !== '' && existsSync(env.DSH_BIN)) {
-    return isExecutableFile(env.DSH_BIN) ? resolve(env.DSH_BIN) : null
+  if (typeof env.DSH_BIN === 'string' && env.DSH_BIN.trim() !== '') {
+    return existsSync(env.DSH_BIN) && isExecutableFile(env.DSH_BIN) ? resolve(env.DSH_BIN) : null
   }
   try {
     const found = execFileSync('which', ['dsh'], {
@@ -464,13 +478,14 @@ export async function runDoctor(options: RunDoctorOptions = {}): Promise<DoctorR
   // 5. 可选 --probe-mock：在临时目录实测 profile 自举 + ResearchService 完整状态机
   if (options.probeMock === true && resolvedPackSource !== undefined) {
     const scratch = mkdtempSync(join(tmpdir(), 'dsh-mcp-doctor-probe-'))
+    let service: ResearchService | undefined
     try {
       const profile = ensureSdkProfile({
         dshHome: join(scratch, 'home'),
         packSource: resolvedPackSource,
       })
       const runner = new FakeResearchRunner({ askClarification: true, readinessSequence: ['PASS'] })
-      const service = new ResearchService({ jobsRoot: join(scratch, 'jobs'), runner })
+      service = new ResearchService({ jobsRoot: join(scratch, 'jobs'), runner })
       const { job } = service.inquire({ topic: 'doctor probe verification', idempotencyKey: 'doctor-probe-1' })
       const suspended = await service.waitForQuiescent(job.jobId, 10_000)
       if (suspended.status !== 'suspended_waiting_caller' || suspended.pendingQuestion === undefined) {
@@ -491,7 +506,6 @@ export async function runDoctor(options: RunDoctorOptions = {}): Promise<DoctorR
       if (listed.total < 1) {
         throw new Error('Expected listJobs to include completed probe job')
       }
-      await service.dispose()
       checks.push({
         id: 'probe-mock',
         ok: true,
@@ -507,6 +521,7 @@ export async function runDoctor(options: RunDoctorOptions = {}): Promise<DoctorR
         remedy: 'Check pack-source integrity (must include core.patch.yml, lib/, presets/, workers/).',
       })
     } finally {
+      if (service !== undefined) await service.dispose()
       rmSync(scratch, { recursive: true, force: true })
     }
   }

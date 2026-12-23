@@ -115,10 +115,25 @@ function stripHtmlElement(content: string, tag: string): string {
   return out
 }
 
+function stripTagsLinear(content: string): string {
+  // BUG-1169：线性扫描剥离 `<...>` 标签，消除 `/<[^>]+>/g` 在大量未闭合 `<` 上的 O(N²)。
+  let out = ''
+  let i = 0
+  while (i < content.length) {
+    const open = content.indexOf('<', i)
+    if (open === -1) { out += content.slice(i); break }
+    out += content.slice(i, open)
+    const close = content.indexOf('>', open + 1)
+    if (close === -1) { out += content.slice(open); break }
+    out += ' '
+    i = close + 1
+  }
+  return out
+}
+
 export function visibleTextOf(content: string): string {
   const stripped = stripHtmlElement(stripHtmlElement(content, 'script'), 'style')
-  return stripped
-    .replace(/<[^>]+>/g, ' ')
+  return stripTagsLinear(stripped)
     .replace(/&(?:nbsp|#160);/gi, ' ')
     .replace(/\s+/g, ' ')
     .trim()

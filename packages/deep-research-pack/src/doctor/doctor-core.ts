@@ -121,7 +121,7 @@ export function evaluateDumpConfig(
     return { level: 'fail', detail: 'pack 的 cordis.patch.yml 解析不出任何本包行名——判据失去语料（防空）' }
   }
   const missing = expectedRows.filter(
-    name => !new RegExp(`^\\s*name:\\s*'?${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}'?\\s*$`, 'm').test(stdout),
+    name => !new RegExp(`^\\s*name:\\s*(?:'${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}'|"${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"|${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})\\s*$`, 'm').test(stdout),
   )
   if (missing.length > 0) {
     return { level: 'fail', detail: `effective config 缺 ${missing.join(', ')}——安装副本与 profile patch 不匹配，重装本包` }
@@ -169,11 +169,11 @@ export function doctorWorkspaceVerdict(input: {
   readonly dshHome: string
   readonly packRoot: string
 }): DoctorWorkspaceVerdict {
-  const envWorkspace = input.envWorkspace?.trim()
-  const rawWorkspace = input.workspaceArg?.trim()
-    ?? (envWorkspace !== undefined && envWorkspace !== '' ? envWorkspace : null)
-    ?? input.settingsWorkspace?.trim()
-  const workspace = rawWorkspace !== undefined && rawWorkspace !== null && rawWorkspace !== '' ? rawWorkspace : null
+  const nonBlank = (v: string | null | undefined): string | null => {
+    const t = v?.trim()
+    return t !== undefined && t !== '' ? t : null
+  }
+  const workspace = nonBlank(input.workspaceArg) ?? nonBlank(input.envWorkspace) ?? nonBlank(input.settingsWorkspace)
   if (workspace === null) return { workspace: null, path: null, problem: null }
   const path = resolve(resolvePathInput(workspace, input.osHome))
   return {

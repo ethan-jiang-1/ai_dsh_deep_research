@@ -26,7 +26,7 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs'
-import { join, relative, resolve } from 'node:path'
+import { isAbsolute, join, relative, resolve, sep } from 'node:path'
 
 const LABEL_RE = /^[a-z][a-z0-9-]{0,63}$/
 const PROFILE_RE = /^[a-z0-9][a-z0-9-]*$/
@@ -90,13 +90,25 @@ export function shouldRemoveSandboxOnExit({
 const liveSandboxes: E2ESandbox[] = []
 let exitHandlerInstalled = false
 
-/** 把副本里的 symlink 物化为普通文件/目录：`runtime-clean` 的整棵删除守卫拒收任何 symlink。 */
-function materializeSymlinks(root: string): void {
+/** 把副本里的 symlink 物化为普通文件/目录：`runtime-clean` 的整棵删除守卫拒收任何 symlink。
+ *  BUG-1192：必须校验目标 realpath 严格落在 allowedRoot（sourceHome）或副本根（profileRoot）内并记录 visited inode 防环。 */
+function materializeSymlinks(
+  root: string,
+  allowedRoot: string,
+  profileRoot: string = root,
+  visited = new Set<string>(),
+): void {
   let entries
   try {
     entries = readdirSync(root, { withFileTypes: true })
   } catch {
     return
+  }
+  const allowedReal = realpathSync(allowedRoot)
+  const profileReal = realpathSync(profileRoot)
+  const isInside = (base: string, target: string): boolean => {
+    const rel = relative(base, target)
+    return rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel)
   }
   for (const entry of entries) {
     const abs = join(root, entry.name)
@@ -107,11 +119,20 @@ function materializeSymlinks(root: string): void {
       } catch (error) {
         throw new Error(`e2e-sandbox: profile 内 symlink 目标不可达（${abs}）`, { cause: error })
       }
+      if (!isInside(allowedReal, target) && !isInside(profileReal, target)) {
+        throw new Error(`e2e-sandbox: 拒绝越界 symlink（目标超出 sourceHome）：${abs} -> ${target}`)
+      }
       const targetStat = statSync(target)
+      const inodeKey = `${String(targetStat.dev)}:${String(targetStat.ino)}`
+      if (targetStat.isDirectory() && visited.has(inodeKey)) {
+        throw new Error(`e2e-sandbox: 拒绝循环目录 symlink：${abs} -> ${target}`)
+      }
       rmSync(abs, { force: true })
       if (targetStat.isDirectory()) {
+        const nextVisited = new Set(visited)
+        nextVisited.add(inodeKey)
         cpSync(target, abs, { recursive: true })
-        materializeSymlinks(abs)
+        materializeSymlinks(abs, allowedRoot, profileRoot, nextVisited)
       } else if (targetStat.isFile()) {
         copyFileSync(target, abs)
         chmodSync(abs, targetStat.mode & 0o777)
@@ -119,7 +140,7 @@ function materializeSymlinks(root: string): void {
         throw new Error(`e2e-sandbox: profile symlink 指向非文件/目录（${abs}）`)
       }
     } else if (entry.isDirectory()) {
-      materializeSymlinks(abs)
+      materializeSymlinks(abs, allowedRoot, profileRoot, visited)
     }
   }
 }
@@ -189,7 +210,7 @@ export function createE2ESandbox({
       mkdirSync(join(home, 'profiles'), { recursive: true })
       const target = join(home, 'profiles', profile)
       cpSync(from, target, { recursive: true, verbatimSymlinks: true })
-      materializeSymlinks(target)
+      materializeSymlinks(target, source)
     }
     writeFileSync(
       join(dir, 'owner.json'),

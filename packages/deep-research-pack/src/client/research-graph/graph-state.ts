@@ -10,6 +10,7 @@ export interface GraphFeedState {
   readonly boundSlug: string | null
   readonly followError: string | null
   readonly followAttempt: number
+  readonly followRetrySeq: number
   readonly plan: PlanIndex | null
   readonly planText: string | null
   readonly planState: PlanState
@@ -29,6 +30,7 @@ export const INITIAL_GRAPH_FEED_STATE: GraphFeedState = {
   boundSlug: null,
   followError: null,
   followAttempt: 0,
+  followRetrySeq: 0,
   plan: null,
   planText: null,
   planState: 'loading',
@@ -85,7 +87,7 @@ export function reduceGraphFeed(state: GraphFeedState, action: GraphFeedAction):
     case 'follow-error':
       return { ...state, followError: action.message }
     case 'follow-retry':
-      return { ...state, followAttempt: state.followAttempt + 1 }
+      return { ...state, followAttempt: state.followAttempt + 1, followRetrySeq: state.followRetrySeq + 1 }
     case 'plan-unbound':
       return {
         ...state,

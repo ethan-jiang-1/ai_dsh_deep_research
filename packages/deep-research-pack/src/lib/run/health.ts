@@ -42,10 +42,13 @@ const failureOf = (event: unknown): string | null => {
         }
       }
     }
-    const prefixedErr = texts.find(text => /^\s*Error:/i.test(text))
-    if (prefixedErr !== undefined) return prefixedErr.slice(0, 200)
     const isErr = data?.isError === true || message?.isError === true || blockIsError
-    if (isErr && texts[0] !== undefined) return texts[0].slice(0, 200)
+    // BUG-1154：仅结构化失败信号（isError/error）才提取 Error: 正文，防止成功读取文档触发 circuit_open 假熔断。
+    if (isErr) {
+      const prefixedErr = texts.find(text => /^\s*Error:/i.test(text))
+      if (prefixedErr !== undefined) return prefixedErr.slice(0, 200)
+      if (texts[0] !== undefined) return texts[0].slice(0, 200)
+    }
     const toolErr = data?.error
     const errObj = asRecord(toolErr)
     const toolErrMsg = typeof toolErr === 'string' ? toolErr : errObj?.message

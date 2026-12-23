@@ -468,9 +468,9 @@ export function runD() {
       }
       }
       for (const name of ['cordis', 'cosmokit', 'schemastery']) {
-        if (new RegExp(`^  /?@deepseek-ai/${name}@\\d`, 'm').test(lock)) {
+        if (new RegExp(`^  ['"]?/?@deepseek-ai/${name}@\\d`, 'm').test(lock)) {
           fail(gate, `lockfile 里有 @deepseek-ai/${name} 的 registry 版本条目——overrides 的 link: 钉法失效`)
-      }
+        }
       }
     }
   }

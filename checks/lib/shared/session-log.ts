@@ -3,8 +3,8 @@
 // The regression surface is deliberately small: callers choose policy (group, age,
 // selected session), while this module chooses one physical log and decodes it
 // without a shell or external subprocess.
-import { existsSync, lstatSync, readdirSync, readFileSync, statSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs'
+import { isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { projectKey } from './workspace-root.ts'
 import * as zlib from 'node:zlib'
 
@@ -75,10 +75,21 @@ export function researchWorkspaceGroup(sessionsRoot: string, workspace: string |
  *  旧决定“sessionDirOf 保留本地”已重开，双形态/首匹配语义逐字保留（见 session-dir-canonical Note）。 */
 export function findSessionDir(sessionsRoot: string, sessionId: string): string | null {
   if (typeof sessionsRoot !== 'string' || typeof sessionId !== 'string' || !existsSync(sessionsRoot)) return null
+  // BUG-1193：sessionId 必须是单段安全 ID，禁空/`.`/`..`/路径分隔符/`%2f`/`%5c`/`\0`。
+  if (sessionId.trim() === '' || sessionId === '.' || sessionId === '..' || /[/\\\0]|%2f|%5c/i.test(sessionId)) return null
+  const rootReal = realpathSync(sessionsRoot)
   for (const form of [`session-${sessionId}`, sessionId]) {
     for (const group of readdirSync(sessionsRoot)) {
       const dir = join(sessionsRoot, group, form)
-      if (existsSync(dir)) return dir
+      if (!existsSync(dir)) continue
+      try {
+        const realDir = realpathSync(dir)
+        const rel = relative(rootReal, realDir)
+        if (rel === '' || rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)) continue
+        return dir
+      } catch {
+        continue
+      }
     }
   }
   return null

@@ -67,31 +67,61 @@ export interface AcquireRunLockInput {
 export function acquireRunLock({ lockDir, onBusy }: AcquireRunLockInput): boolean {
   const candidate = `${lockDir}.tmp-${process.pid}-${randomUUID()}`
   const takeoverDir = `${lockDir}.takeover`
+  const takeoverToken = randomUUID()
   const cleanupCandidate = (): void => { rmSync(candidate, { recursive: true, force: true }) }
-  const acquireTakeover = (): boolean => {
+  const readTakeoverOwner = (): { pid: number | null; token: string | null } => {
     try {
-      mkdirSync(takeoverDir)
-      writeFileSync(join(takeoverDir, 'owner.json'), JSON.stringify({ pid: process.pid, at: new Date().toISOString() }), 'utf8')
-      return true
-    } catch (error) {
-      if (errorCodeOf(error) !== 'EEXIST') throw error
-      const holder = ownerPidWithGrace(takeoverDir)
-      if (holder !== null && holder !== process.pid) return false
+      const parsed: unknown = JSON.parse(readFileSync(join(takeoverDir, 'owner.json'), 'utf8'))
+      if (parsed === null || typeof parsed !== 'object') return { pid: null, token: null }
+      const rec = parsed as Record<string, unknown>
+      const pid = typeof rec.pid === 'number' && Number.isInteger(rec.pid) && rec.pid > 0 ? rec.pid : null
+      const token = typeof rec.token === 'string' && rec.token !== '' ? rec.token : null
+      return { pid, token }
+    } catch {
+      return { pid: null, token: null }
+    }
+  }
+  const releaseTakeover = (): void => {
+    const owner = readTakeoverOwner()
+    if (owner.pid === process.pid && owner.token === takeoverToken) {
       rmSync(takeoverDir, { recursive: true, force: true })
+    }
+  }
+  const acquireTakeover = (): boolean => {
+    const takeoverCandidate = `${takeoverDir}.tmp-${process.pid}-${takeoverToken}`
+    const cleanupTakeoverCandidate = (): void => { rmSync(takeoverCandidate, { recursive: true, force: true }) }
+    try {
+      mkdirSync(takeoverCandidate, { recursive: true })
+      writeFileSync(join(takeoverCandidate, 'owner.json'), JSON.stringify({ pid: process.pid, token: takeoverToken, at: new Date().toISOString() }), 'utf8')
       try {
-        mkdirSync(takeoverDir)
-        writeFileSync(join(takeoverDir, 'owner.json'), JSON.stringify({ pid: process.pid, at: new Date().toISOString() }), 'utf8')
-        return true
-      } catch {
+        renameSync(takeoverCandidate, takeoverDir)
+      } catch (error) {
+        const code = errorCodeOf(error)
+        if (code !== 'EEXIST' && code !== 'ENOTEMPTY' && code !== 'EISDIR') throw error
+        const holder = ownerPidWithGrace(takeoverDir)
+        if (holder !== null && holder !== process.pid) {
+          cleanupTakeoverCandidate()
+          return false
+        }
+        rmSync(takeoverDir, { recursive: true, force: true })
+        renameSync(takeoverCandidate, takeoverDir)
+      }
+      const owner = readTakeoverOwner()
+      if (owner.pid !== process.pid || owner.token !== takeoverToken) {
+        cleanupTakeoverCandidate()
         return false
       }
+      return true
+    } catch {
+      cleanupTakeoverCandidate()
+      return false
     }
   }
   try {
     // 1) 候选锁自带 owner.json。
     mkdirSync(candidate, { recursive: true })
     writeFileSync(join(candidate, 'owner.json'), JSON.stringify({ pid: process.pid, at: new Date().toISOString() }), 'utf8')
-    // 2) 已存在的锁：存活 → busy；宽限后仍无属主 → 在 takeover 互斥锁内复核再接管（防双进程并发 rmSync 对方新锁）。
+    // 2) 已存在的锁：存活 → busy；宽限后仍无属主 → 在 takeover 原子互斥锁内复核再接管（BUG-1150）。
     if (existsSync(lockDir)) {
       const pid = ownerPidWithGrace(lockDir)
       if (pid !== null) { cleanupCandidate(); onBusy?.(pid); return false }
@@ -107,7 +137,7 @@ export function acquireRunLock({ lockDir, onBusy }: AcquireRunLockInput): boolea
         rmSync(lockDir, { recursive: true, force: true })
         renameSync(candidate, lockDir)
       } finally {
-        rmSync(takeoverDir, { recursive: true, force: true })
+        releaseTakeover()
       }
     } else {
       // 3) 原子出现：rename 对非空目标失败（EEXIST/ENOTEMPTY），不会覆盖别人的 owner.json。

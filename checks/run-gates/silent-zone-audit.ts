@@ -41,6 +41,7 @@ if (isMain(import.meta.url)) {
     argv,
     usage: '<run-bundle-dir> | --latest [--sessions <dir>] [--require]',
     buckets: ['root', 'archive'],
+    knownFlags: ['--latest', '--require'],
   })
   const result = auditSilentZone(sessionsRoot, basename(bundleDir), {
     readLog,

@@ -27,12 +27,19 @@ export function expandHomePath(value: string, home: string = homedir()): string 
  */
 export function resolveDshHome(
   env: Record<string, string | undefined> = process.env,
-  home: string = (env.HOME ?? env.USERPROFILE ?? homedir()).trim(),
+  home?: string,
 ): string {
-  const configured = env.DSH_HOME
-  const selected = typeof configured === 'string' && configured.trim().length > 0
-    ? expandHomePath(configured, home)
-    : join(home, '.dsh')
+  const envHome = typeof env.HOME === 'string' && env.HOME.trim() !== '' ? env.HOME.trim() : undefined
+  const envProfile = typeof env.USERPROFILE === 'string' && env.USERPROFILE.trim() !== '' ? env.USERPROFILE.trim() : undefined
+  const resolvedHome = (home !== undefined && home.trim() !== '' ? home.trim() : undefined)
+    ?? envHome
+    ?? envProfile
+    ?? homedir()
+  // 对齐 DSH 上游 util/home-paths 契约：仅全空白视作未设置；非空 DSH_HOME 不 trim，doctor 与 startup 共用单一正本。
+  const raw = env.DSH_HOME
+  const selected = typeof raw === 'string' && raw.trim() !== ''
+    ? expandHomePath(raw, resolvedHome)
+    : join(resolvedHome, '.dsh')
   return resolve(selected)
 }
 

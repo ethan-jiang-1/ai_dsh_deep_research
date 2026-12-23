@@ -39,7 +39,7 @@ export interface CliArgs {
  */
 export function cliArgsOf(
   argv: readonly string[],
-  { valueFlags = [] }: { readonly valueFlags?: readonly string[] | undefined } = {},
+  { valueFlags = [], knownFlags }: { readonly valueFlags?: readonly string[] | undefined; readonly knownFlags?: readonly string[] | undefined } = {},
 ): CliArgs {
   const list = Array.isArray(argv) ? argv.filter(item => typeof item === 'string') : []
   const positionals: string[] = []
@@ -54,6 +54,10 @@ export function cliArgsOf(
       if (valueFlags.includes(flag)) {
         if (val === '') return { positionals: [], values, error: `${flag} 需要一个值（收到 空）` }
         values.set(flag, val)
+        continue
+      }
+      if (knownFlags !== undefined && !knownFlags.includes(flag)) {
+        return { positionals: [], values, error: `未知选项 ${flag}` }
       }
       continue
     }
@@ -66,7 +70,12 @@ export function cliArgsOf(
       i += 1
       continue
     }
-    if (arg.startsWith('--')) continue
+    if (arg.startsWith('--')) {
+      if (knownFlags !== undefined && !knownFlags.includes(arg)) {
+        return { positionals: [], values, error: `未知选项 ${arg}` }
+      }
+      continue
+    }
     positionals.push(arg)
   }
   return { positionals, values, error: null }

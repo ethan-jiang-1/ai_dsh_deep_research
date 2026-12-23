@@ -11,6 +11,7 @@ import { splitFrontmatter } from '../shared/frontmatter.ts'
 import { stripBom } from '../../../packages/deep-research-pack/src/lib/shared/text-fold.ts'
 import { maskMarkdownLines } from '../../../packages/deep-research-pack/src/lib/shared/markdown-mask.ts'
 import { isEvidenceCardName } from '../../../packages/deep-research-pack/src/lib/run/artifact-content.ts'
+import { isGapCardText } from '../../../packages/deep-research-pack/src/lib/run/evidence-matrix.ts'
 
 export const GAP_STATES = Object.freeze(['supported', 'needs_search', 'contradicted', 'insufficient'])
 export const SCOPE_ROLES = Object.freeze(['primary', 'synthesis', 'comparison', 'supporting'])
@@ -201,7 +202,7 @@ export function parseFindingsOf(text: string): FindingsBlock[] {
   for (const line of maskMarkdownLines(stripBom(text))) {
     const h = /^##\s*F(\d+)\s*[:：]/.exec(line)
     if (h !== null) {
-      cur = { id: `F${h[1] ?? ''}`, evidence: [], lenses: [], lensGaps: [], lensGapsRaw: '', hasLensGapsLine: false, gap: '' }
+      cur = { id: `F${String(Number(h[1] ?? '0'))}`, evidence: [], lenses: [], lensGaps: [], lensGapsRaw: '', hasLensGapsLine: false, gap: '' }
       findings.push(cur)
       continue
     }
@@ -209,10 +210,13 @@ export function parseFindingsOf(text: string): FindingsBlock[] {
     if (cur === null) continue
     const ev = /^\s*-\s*支撑证据\s*[:：]\s*(.+)$/m.exec(line)
     if (ev !== null) {
-      // BUG-1064：支持 Unicode 与大小写 .MD 证据卡引用（与 isEvidenceCardName 同源）。
-      cur.evidence = [...(ev[1] ?? '').matchAll(/evidence\/[^\s,，;；)）\]】"'`]+\.md/gi)]
+      // BUG-1064：支持 Unicode 与大小写 .MD 证据卡引用；BUG-1188：多行支撑证据累加去重。
+      const refs = [...(ev[1] ?? '').matchAll(/evidence\/[^\s,，;；)）\]】"'`]+\.md/gi)]
         .map(m => m[0])
         .filter(ref => isEvidenceCardName(ref.slice('evidence/'.length)))
+      for (const ref of refs) {
+        if (!cur.evidence.includes(ref)) cur.evidence.push(ref)
+      }
     }
     const lenses = /^\s*-\s*lenses\s*[:：]\s*(.*)$/m.exec(line)
     if (lenses !== null) cur.lenses = listOf(lenses[1] ?? '')
@@ -261,9 +265,14 @@ export function findingsContractIssues(bundleDir: string): string[] | null {
     if (block.gap === 'supported' && block.evidence.length === 0) {
       issues.push(`${block.id} 判 gap: supported 但没有任何支撑证据（supported 必须有 ≥1 条 \`- 支撑证据：\` 指针）`)
     }
-    // 支撑证据存在性：与 lens 无关，所有 findings 都查（BUG-260）
+    // 支撑证据存在性：与 lens 无关，所有 findings 都查（BUG-260）；BUG-1188：gap 卡不得支撑 supported。
     for (const rel of block.evidence) {
-      if (!existsSync(join(bundleDir, rel))) issues.push(`${block.id} 的支撑证据 ${rel} 不存在`)
+      const p = join(bundleDir, rel)
+      if (!existsSync(p)) {
+        issues.push(`${block.id} 的支撑证据 ${rel} 不存在`)
+      } else if (block.gap === 'supported' && isGapCardText(readFileSync(p, 'utf8'))) {
+        issues.push(`${block.id} 判 gap: supported 但支撑证据 ${rel} 是 gap 卡，不能充当有效支撑（BUG-1188）`)
+      }
     }
     if (block.lenses.length > 0 && !block.hasLensGapsLine) {
       issues.push(`${block.id} 有 lenses 但缺 lens_gaps 行（必须显式写差集或「无」）`)

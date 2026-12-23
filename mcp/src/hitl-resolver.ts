@@ -88,19 +88,21 @@ type OptionTextMatcher = RegExp | ((text: string) => boolean)
 
 const RECOMMENDATION_TOKEN_RE = /(?<!un)(?:推荐|recommended|default|默认)/gi
 const NEGATED_RECOMMENDATION_PREFIX_RE =
-  /(?:(?:不|非|并非|不是|不再|未|无|没有|没|勿|别)(?:是|建议|推荐)?|(?<![a-z])(?:not|no\s+longer|never|no|non|without|isn't|aren't|wasn't|don't|doesn't)(?:\s+(?:the|a|an|our|your|actually|really|good))*\b)[\s,，:：;；、-]*$/i
+  /(?:(?:不|非|并非|不是|不再|未|无|没有|没|勿|别)(?:是|要|能|需|用|允许|应该|建议|推荐|打算)?|(?<![a-z])(?:not(?:\s+(?:yet|to\s+be))?|cannot(?:\s+be)?|no\s+longer|never|no|non|without|isn't|aren't|wasn't|don't|doesn't)(?:\s+(?:the|a|an|our|your|actually|really|good))*\b)[\s,，:：;；、-]*$/i
 const NEGATED_OPTION_PREFIX_RE =
-  /(?:(?:不|非|并非|不是|不再|未|无|没有|没|勿|别|暂缓|暂不|先不|跳过|取消|放弃|先修订|稍后)(?:是|建议)?|(?<![a-z])(?:not|no\s+longer|never|no|non|without|skip|cancel|defer|postpone|later|isn't|aren't|don't|doesn't)(?:\s+(?:the|a|an|our|your|actually))?\b)[\s,，:：;；、-]*$/i
+  /(?:(?:不|非|并非|不是|不再|未|无|没有|没|勿|别|暂缓|暂不|先不|跳过|取消|放弃|先修订|稍后)(?:是|要|能|需|用|允许|应该|建议|打算)?|(?<![a-z])(?:not(?:\s+(?:yet|to\s+be))?|cannot(?:\s+be)?|no\s+longer|never|no|non|without|skip|cancel|defer|postpone|later|isn't|aren't|don't|doesn't)(?:\s+(?:the|a|an|our|your|actually))?\b)[\s,，:：;；、-]*$/i
 const HIGH_RISK_CONFLICT_RE =
-  /(?:暂缓|暂不|先不|跳过|取消|放弃|先修订|稍后再|稍后|\b(?:skip|cancel|defer|postpone|later|hold\s+off)\b)/i
+  /(?:暂缓|暂不|先不|跳过|取消|放弃|先修订|稍后再|稍后|不执行|终止|拒绝|否决|\b(?:skip|cancel|defer|postpone|later|hold\s+off|do\s+not\s+execute|reject|abort)\b)/i
 const STANDARD_HITL1_INTAKE_IDS = new Set([
   'research_type', 'method', 'depth', 'effort', 'language', 'lang', 'audience', 'reader', 'output', 'output_shape', 'sources',
 ])
+const normalizeMatchText = (raw: string): string => raw.normalize('NFKC').replace(/\p{Cf}/gu, '')
 
 /**
- * BUG-965 / BUG-1078：推荐锚点必须是否定感知的（含冠词/系词/un- 前缀变体）。
+ * BUG-965 / BUG-1078 / BUG-1144：推荐锚点必须是否定感知且经过 NFKC 与零宽归一。
  */
-function hasRecommendedMarker(text: string): boolean {
+function hasRecommendedMarker(rawText: string): boolean {
+  const text = normalizeMatchText(rawText)
   for (const match of text.matchAll(RECOMMENDATION_TOKEN_RE)) {
     const start = match.index
     const prefix = text.slice(Math.max(0, start - 32), start)
@@ -109,8 +111,10 @@ function hasRecommendedMarker(text: string): boolean {
   return false
 }
 
-function optionTextMatches(matcher: OptionTextMatcher, text: string): boolean {
+function optionTextMatches(matcher: OptionTextMatcher, rawText: string): boolean {
+  const text = normalizeMatchText(rawText)
   if (typeof matcher === 'function') return matcher(text)
+  if (HIGH_RISK_CONFLICT_RE.test(text)) return false
   const flags = matcher.flags.includes('g') ? matcher.flags : `${matcher.flags}g`
   const re = new RegExp(matcher.source, flags)
   for (const match of text.matchAll(re)) {
@@ -311,6 +315,16 @@ export function resolveHitlQuestion(input: ResolveHitlInput): HitlDecision {
   }
 
   if (cardKind === 'hitl1_plan') {
+    const hasMixedSubQuestion = input.questions.some(q => q.id !== 'hitl1_plan')
+    if (hasMixedSubQuestion) {
+      return {
+        action: 'suspend',
+        cardKind,
+        mustAskUser: true,
+        recommendedAnswers,
+        reason: 'hitl1_plan_mixed_with_clarification_subquestion',
+      }
+    }
     const answers = buildAnchoredAnswers(input.questions, [/按计划开跑|run as planned/i, /确认|proceed|start/i])
     if (answers === null) {
       return {
@@ -331,6 +345,16 @@ export function resolveHitlQuestion(input: ResolveHitlInput): HitlDecision {
   }
 
   // cardKind === 'hitl2_delivery'
+  const hasMixedHitl2SubQuestion = input.questions.some(q => q.id !== 'hitl2_delivery')
+  if (hasMixedHitl2SubQuestion) {
+    return {
+      action: 'suspend',
+      cardKind,
+      mustAskUser: true,
+      recommendedAnswers,
+      reason: 'hitl2_delivery_mixed_with_clarification_subquestion',
+    }
+  }
   if (input.hitlMode === 'auto_hitl1_only') {
     return {
       action: 'suspend',
@@ -391,7 +415,7 @@ export function resolveHitlQuestion(input: ResolveHitlInput): HitlDecision {
 
   const finalizeAnswers = buildAnchoredAnswers(
     input.questions,
-    [/定稿（按现稿交付）|按现稿定稿|finalize|deliver as[- ]is/i, /^确认(?:交付|定稿)?$|^交付$/i],
+    [/定稿[（(]按现稿交付[）)]|按现稿定稿|finalize|deliver as[- ]is/i, /^确认(?:交付|定稿)?$|^交付$/i],
   )
   if (finalizeAnswers === null) {
     return {

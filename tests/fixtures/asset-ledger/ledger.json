@@ -43,6 +43,26 @@
       "sunset": "随被测模块删除"
     },
     {
+      "path": "mcp/tests/unit/round7-p0.spec.ts",
+      "domain": "mcp",
+      "lane": "spec",
+      "class": "unit-pure",
+      "cost": "fast-inproc",
+      "uniqueClaim": "BUG-1143: hitl-resolver suspends mixed hitl1_plan and hitl2_delivery cards",
+      "oracleType": "canonical",
+      "sunset": "随被测模块删除"
+    },
+    {
+      "path": "mcp/tests/unit/round7-wave4.spec.ts",
+      "domain": "mcp",
+      "lane": "spec",
+      "class": "unit-pure",
+      "cost": "fast-inproc",
+      "uniqueClaim": "BUG-1177: inspectBundleState reports unreadable instead of absent for symlinked claims.json",
+      "oracleType": "structured",
+      "sunset": "随被测模块删除"
+    },
+    {
       "path": "mcp/tests/unit/service-idempotency.spec.ts",
       "domain": "mcp",
       "lane": "spec",
@@ -2279,6 +2299,66 @@
       "class": "contract",
       "cost": "fast-inproc",
       "uniqueClaim": "rerun 不满转接层 · 跨面契约 — 词表/选项/报告末节/只读出口在三处文本与两个组件里必须同源。",
+      "oracleType": "canonical",
+      "sunset": "随被测模块删除"
+    },
+    {
+      "path": "tests/contracts/round7-p0.spec.ts",
+      "domain": "contracts",
+      "lane": "spec",
+      "class": "contract",
+      "cost": "fast-inproc",
+      "uniqueClaim": "BUG-1135: upsertMethodEntry rejects provenance that injects default mark or headings",
+      "oracleType": "canonical",
+      "sunset": "随被测模块删除"
+    },
+    {
+      "path": "tests/contracts/round7-wave1.spec.ts",
+      "domain": "contracts",
+      "lane": "spec",
+      "class": "contract",
+      "cost": "fast-inproc",
+      "uniqueClaim": "BUG-1151: free-text containing ",
+      "oracleType": "canonical",
+      "sunset": "随被测模块删除"
+    },
+    {
+      "path": "tests/contracts/round7-wave2.spec.ts",
+      "domain": "contracts",
+      "lane": "spec",
+      "class": "contract",
+      "cost": "fast-inproc",
+      "uniqueClaim": "BUG-1160: builtin-display guards against prototype keys",
+      "oracleType": "canonical",
+      "sunset": "随被测模块删除"
+    },
+    {
+      "path": "tests/contracts/round7-wave3.spec.ts",
+      "domain": "contracts",
+      "lane": "spec",
+      "class": "contract",
+      "cost": "fast-inproc",
+      "uniqueClaim": "BUG-1166: toolWritePathsOf extracts targets from multiedit args.edits[]",
+      "oracleType": "canonical",
+      "sunset": "随被测模块删除"
+    },
+    {
+      "path": "tests/contracts/round7-wave4.spec.ts",
+      "domain": "contracts",
+      "lane": "spec",
+      "class": "contract",
+      "cost": "fast-inproc",
+      "uniqueClaim": "BUG-1190: classifyDrift rejects path traversal and absolute paths",
+      "oracleType": "canonical",
+      "sunset": "随被测模块删除"
+    },
+    {
+      "path": "tests/contracts/round7-wave5.spec.ts",
+      "domain": "contracts",
+      "lane": "spec",
+      "class": "contract",
+      "cost": "fast-inproc",
+      "uniqueClaim": "round7-wave5.spec.ts — Round 7 Wave 5 regression guards (BUG-1182–1188, keyless pure tests).",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },

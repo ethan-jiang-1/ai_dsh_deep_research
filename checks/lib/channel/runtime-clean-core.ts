@@ -412,12 +412,10 @@ export function isUntitledEmptyProjcache(projRecord: unknown): boolean {
   const rawTitle = typeof titleRow.val === 'string' ? titleRow.val.trim() : ''
   if (rawTitle !== '') return false
   const metaRow = isRecord(rows.sessionListMetadata) ? rows.sessionListMetadata.val : null
-  if (isRecord(metaRow)) {
-    if (metaRow.lastPromptAt !== null && metaRow.lastPromptAt !== undefined) return false
-    if (metaRow.blank === true) return true
-  }
-  const seq = typeof titleRow.seq === 'number' ? titleRow.seq : 0
-  return seq <= 3
+  // BUG-1191：缺 sessionListMetadata 或未显式标记 blank:true 时 fail-closed 保会话，不得凭空标题误删。
+  if (!isRecord(metaRow)) return false
+  if (metaRow.lastPromptAt !== null && metaRow.lastPromptAt !== undefined) return false
+  return metaRow.blank === true
 }
 
 /**

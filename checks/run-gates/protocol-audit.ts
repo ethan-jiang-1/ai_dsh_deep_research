@@ -60,7 +60,7 @@ function acceptedAtOf(bundle: string): string | null {
   const text = readIf(join(bundle, 'delivered.json'))
   if (text === '') return null
   try {
-    const raw: unknown = JSON.parse(text)
+    const raw: unknown = parseJsonNoBom(text)
     const value = isRecord(raw) ? raw.acceptedAt : undefined
     return typeof value === 'string' && value.trim() !== '' ? value : null
   } catch {
@@ -227,6 +227,7 @@ if (isMain(import.meta.url)) {
     finalText: finalTextFromBundle(bundle),
     evidences,
     criticalEvidence,
+    failOnUnscopedThreshold: true,
     methodLibraryEntry,
     runKind: type ?? '',
     hasSnapshot,

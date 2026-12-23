@@ -1,4 +1,5 @@
 import { parseStrictJson } from '../shared/json-strict.ts'
+import { stripFormatChars } from './library-fold.ts'
 
 export type MethodLibraryAction = 'save' | 'save-and-set-default' | 'set-default' | 'clear-default' | 'remove'
 
@@ -43,7 +44,7 @@ export function parseMethodLibraryCommand(text: string): MethodLibraryOperationC
   return {
     operationId: value['operationId'],
     action,
-    ...(typeof value['name'] === 'string' ? { name: value['name'].trim().normalize('NFC') } : {}),
+    ...(typeof value['name'] === 'string' ? { name: stripFormatChars(value['name'].trim()) } : {}),
     ...(typeof payloadHash === 'string' ? { payloadHash } : {}),
   }
 }

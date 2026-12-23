@@ -92,7 +92,29 @@ const INLINE_VERDICT = /readiness(?:\s*[（(][^）)\n|]{1,8}[）)])?\s*[:：]\s*
 function lastInlineVerdict(line: string): Readiness | typeof AMBIGUOUS | null {
   if (/^\s*\|/.test(line)) return null // 表格单元不夺权
   const ranges: Array<[number, number]> = []
-  for (const m of line.matchAll(/(`+)[\s\S]*?\1/g)) ranges.push([m.index, m.index + m[0].length])
+  // BUG-1153：按 CommonMark 等长连续反引号线性扫描，禁止正则回溯拆分双反引号定界符。
+  for (let i = 0; i < line.length;) {
+    if (line[i] !== '`') { i += 1; continue }
+    let openEnd = i
+    while (openEnd < line.length && line[openEnd] === '`') openEnd += 1
+    const tickLen = openEnd - i
+    let search = openEnd
+    let closeEnd = -1
+    while (search < line.length) {
+      const idx = line.indexOf('`', search)
+      if (idx === -1) break
+      let runEnd = idx
+      while (runEnd < line.length && line[runEnd] === '`') runEnd += 1
+      if (runEnd - idx === tickLen) { closeEnd = runEnd; break }
+      search = runEnd
+    }
+    if (closeEnd !== -1) {
+      ranges.push([i, closeEnd])
+      i = closeEnd
+    } else {
+      i = openEnd
+    }
+  }
   for (const m of line.matchAll(/(\*\*|__)[\s\S]*?\1/g)) ranges.push([m.index, m.index + m[0].length])
   // 括号内的判定是历史引用（`（第 1 轮 readiness: FAIL）`），不夺权。
   for (const m of line.matchAll(/[（(][^）)]*[）)]/g)) ranges.push([m.index, m.index + m[0].length])
@@ -155,8 +177,12 @@ export function verdictAnalysisOf(reviewText: string | null | undefined): Verdic
       continue
     }
     // 无裸写时，只接受「整行就是判定」的包裹形态（`**readiness: PASS**（附条件）`）：
+    // 纯反引号代码引用（`` ``readiness: FAIL`` `` / `` `readiness: FAIL` ``）是引用而非判定（BUG-1153）；
     // 判定词之后只许收尾包裹与短括号，后面还有正文 = 引用，不夺权。
-    if (rest !== null && !template) {
+    const trimmedLine = line.trim()
+    // 单反引号整行判定（`` `readiness: FAIL` ``）为既有契约兼容形态；仅多反引号代码块引用（`` ``readiness: FAIL`` ``）拒夺权（BUG-1153）。
+    const isCodeQuotedLine = /^(`{2,})[\s\S]*?\1$/.test(trimmedLine)
+    if (rest !== null && !template && !isCodeQuotedLine) {
       const match = VERDICT_LINE.exec(rest)
       const tail = match === null ? '' : rest.slice(match[0].length)
       const verdictWord = match?.[1]

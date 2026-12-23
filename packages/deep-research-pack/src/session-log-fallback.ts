@@ -1,8 +1,23 @@
 // session-log-fallback.ts — BUG-514 Host 冷对账在 sessionController.inspect 因历史 v4 校验失败时的只读回退解析。
 // 只在标准 inspect 抛错时按只读路径解码持久化 .jsonl / 多帧 .jsonl.zstd，供 coldSnapshot 回填投影缓存。
 
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync } from 'node:fs'
+import { isAbsolute, join, relative, sep } from 'node:path'
+
+const MAX_RAW_LOG_BYTES = 64 * 1024 * 1024
+
+function isSafeLogFileWithin(root: string, target: string): boolean {
+  try {
+    const rootReal = realpathSync(root)
+    const lst = lstatSync(target)
+    if (lst.isSymbolicLink() || !lst.isFile() || lst.size > MAX_RAW_LOG_BYTES) return false
+    const targetReal = realpathSync(target)
+    const rel = relative(rootReal, targetReal)
+    return rel !== '' && rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel)
+  } catch {
+    return false
+  }
+}
 import { zstdDecompressSync } from 'node:zlib'
 import { asRecord } from './lib/shared/text-fold.ts'
 import {
@@ -151,14 +166,26 @@ function findSessionLogFile(
   }
 
   for (const dirName of workspaceDirs) {
-    // BUG-883：上游会话目录名是 encodeSegment(sessionId)，不是裸 id（`../` 可越界、特殊 id 找不到）。
-    const candidateDir = join(sessionsRoot, dirName, encodeSegment(sessionId))
+    // BUG-883 / BUG-1175：逐级拒 symlink 且校验 realpath 严格在 sessionsRoot 内、文件体积 <= 64MB。
+    const wsDir = join(sessionsRoot, dirName)
+    try {
+      const wsStat = lstatSync(wsDir)
+      if (wsStat.isSymbolicLink() || !wsStat.isDirectory()) continue
+    } catch { /* @silent-catch: 候选工作区目录失效或无权限时跳过继续探测 */ continue }
+    const candidateDir = join(wsDir, encodeSegment(sessionId))
     if (!existsSync(candidateDir)) continue
+    try {
+      const cStat = lstatSync(candidateDir)
+      if (cStat.isSymbolicLink() || !cStat.isDirectory()) continue
+    } catch { /* @silent-catch: 候选会话目录失效或无权限时跳过继续探测 */ continue }
     for (const filename of CANDIDATE_LOG_FILENAMES) {
       const fullPath = join(candidateDir, filename)
-      if (existsSync(fullPath)) {
-        return { path: fullPath, zstd: filename.endsWith('.zstd') }
+      if (!existsSync(fullPath)) continue
+      if (!isSafeLogFileWithin(sessionsRoot, fullPath)) {
+        onWarn?.('BUG-1175 session fallback refused symlink/oversized log file', { path: fullPath })
+        continue
       }
+      return { path: fullPath, zstd: filename.endsWith('.zstd') }
     }
   }
   return undefined

@@ -12,7 +12,7 @@
 // 退出码：0 产物可用 / 1 检查失败 / 2 前置缺席（未跑 ≠ 通过）。
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -69,10 +69,23 @@ export interface HandoffInput {
   submoduleSha: string
 }
 
+/** 剥离 URL 内嵌凭据（userinfo），防 token 随 HANDOFF.md 泄漏（BUG-1194）。 */
+function sanitizeRepoUrl(raw: string): string {
+  try {
+    const u = new URL(raw)
+    u.username = ''
+    u.password = ''
+    return u.toString()
+  } catch {
+    return raw.replace(/^(https?:\/\/)[^/@]+@/i, '$1')
+  }
+}
+
 /**
  * 包内 HANDOFF 正文：两条接收路径都写出，接收方照抄即可。
  */
 export function handoffInstructions({ version, head, tarball, repoUrl, submoduleSha }: HandoffInput): string {
+  const safeRepoUrl = sanitizeRepoUrl(repoUrl)
   return `# 源码移交 — dsh-deep-research-pack ${version} @ ${head.slice(0, 7)}
 
 本包 = HEAD 的 tracked 源（git archive），不含 .git、node_modules、运行态（runtime/ 的会话/run 产物）、
@@ -82,7 +95,7 @@ vendor/dsh 是 submodule，内容不在本包；无论走哪条路径，都需�
 ## 路径 A（该 HEAD 已在 origin；有网络与 git）
 
 \`\`\`bash
-git clone --recurse-submodules ${repoUrl} ai_dsh_deep_research
+git clone --recurse-submodules ${safeRepoUrl} ai_dsh_deep_research
 cd ai_dsh_deep_research
 git checkout ${head}
 pnpm install --frozen-lockfile
@@ -147,7 +160,12 @@ export function runExportHandoff(argv: readonly string[] = process.argv.slice(2)
     console.error('export-handoff: 需要在本仓 git 工作树内运行（HEAD 是移交基线）')
     return 2
   }
-  const head = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).stdout.trim()
+  const headRes = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: ROOT, encoding: 'utf8' })
+  const head = headRes.stdout.trim()
+  if (headRes.status !== 0 || head === '') {
+    console.error('export-handoff: git rev-parse HEAD 失败')
+    return 2
+  }
   const submodule = spawnSync('git', ['rev-parse', `HEAD:${SUBMODULE_PATH}`], { cwd: ROOT, encoding: 'utf8' })
   const submoduleSha = submodule.stdout.trim()
   if (submodule.status !== 0 || submoduleSha === '') {
@@ -172,6 +190,7 @@ export function runExportHandoff(argv: readonly string[] = process.argv.slice(2)
   const name = `ai_dsh_deep_research-src-${version}-${head.slice(0, 7)}.tar.gz`
   const outPath = join(outDir, name)
   const staging = mkdtempSync(join(tmpdir(), 'export-handoff-'))
+  let entries: string[] = []
   try {
     const srcTar = join(staging, 'src.tar')
     const archive = spawnSync('git', ['archive', '--format=tar', `--prefix=${ARCHIVE_PREFIX}`, '-o', srcTar, 'HEAD'], { cwd: ROOT, encoding: 'utf8' })
@@ -188,24 +207,25 @@ export function runExportHandoff(argv: readonly string[] = process.argv.slice(2)
       join(staging, ARCHIVE_DIR, HANDOFF_FILENAME),
       handoffInstructions({ version, head, tarball: name, repoUrl, submoduleSha }),
     )
-    const pack = spawnSync('tar', ['-czf', outPath, '-C', staging, ARCHIVE_DIR], { encoding: 'utf8' })
+    const tempOut = `${outPath}.tmp-${process.pid}`
+    const pack = spawnSync('tar', ['-czf', tempOut, '-C', staging, ARCHIVE_DIR], { encoding: 'utf8' })
     if (pack.status !== 0) {
+      rmSync(tempOut, { force: true })
       console.error(`export-handoff: 打包失败：${(pack.stderr || pack.stdout || '').trim().slice(0, 400)}`)
       return 1
     }
+    const listedCheck = spawnSync('tar', ['-tzf', tempOut], { encoding: 'utf8' })
+    entries = listedCheck.stdout.split('\n').filter(Boolean)
+    const missingCheck = REQUIRED_ENTRIES.filter(rel => !entries.includes(`${ARCHIVE_PREFIX}${rel}`))
+    const forbiddenCheck = entries.filter(rel => FORBIDDEN_ENTRY_PATTERNS.some(rx => rx.test(rel)))
+    if (listedCheck.status !== 0 || missingCheck.length > 0 || forbiddenCheck.length > 0) {
+      rmSync(tempOut, { force: true })
+      console.error(`export-handoff: 产物边界红${missingCheck.length ? `；缺 ${missingCheck.join('、')}` : ''}${forbiddenCheck.length ? `；禁入 ${forbiddenCheck.slice(0, 5).join('、')}` : ''}`)
+      return 1
+    }
+    renameSync(tempOut, outPath)
   } finally {
     rmSync(staging, { recursive: true, force: true })
-  }
-
-  // 产物本体重申边界：必备源在场，运行态/依赖/凭据/构建产物/导出物一律不在。
-  const listed = spawnSync('tar', ['-tzf', outPath], { encoding: 'utf8' })
-  const entries = listed.stdout.split('\n').filter(Boolean)
-  const missing = REQUIRED_ENTRIES.filter(rel => !entries.includes(`${ARCHIVE_PREFIX}${rel}`))
-  const forbidden = entries.filter(rel => FORBIDDEN_ENTRY_PATTERNS.some(rx => rx.test(rel)))
-  if (listed.status !== 0 || missing.length > 0 || forbidden.length > 0) {
-    rmSync(outPath, { force: true })
-    console.error(`export-handoff: 产物边界红${missing.length ? `；缺 ${missing.join('、')}` : ''}${forbidden.length ? `；禁入 ${forbidden.slice(0, 5).join('、')}` : ''}`)
-    return 1
   }
 
   const bytes = statSync(outPath).size

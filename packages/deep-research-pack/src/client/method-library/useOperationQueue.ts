@@ -432,6 +432,7 @@ export function useOperationQueue(deps: OperationQueueDeps) {
         // 发送抛错 = 没有拿到任何投递回执：按「发送失败」收尾（释放 pending/timeout/sending），
         // 不冒充成功也不冒充未知（uncertain 由传输层显式表达——BUG-397）。
         clearTimeout(operation.timeout)
+        if (pendingOperationRef.current !== operation) return
         pendingOperationRef.current = null
         operationUnknownRef.current = false
         failOperation(t('operationFailed', { detail: errorDetailOf(cause) }))
@@ -443,6 +444,7 @@ export function useOperationQueue(deps: OperationQueueDeps) {
         return
       }
       clearTimeout(operation.timeout)
+      if (pendingOperationRef.current !== operation) return
       pendingOperationRef.current = null
       setSending(false)
       releaseCoachIfIdle()

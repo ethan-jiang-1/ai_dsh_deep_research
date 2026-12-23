@@ -393,7 +393,7 @@ test('BUG-799：present.path 必须属于同 slug 终稿族；跨 bundle/穿越�
   assert.equal(deliveryFromReceipt(canonical('../secrets.txt'), 'alpha'), null, '路径穿越不得冒充')
   assert.equal(decodeDeliveredReceipt(canonical('drt_evil/final/v9.md')).ok, false)
   assert.equal(deliveryFromReceipt(canonical('archive/drt_alpha/final/v1.md', 1), 'alpha')?.path, 'archive/drt_alpha/final/v1.md')
-  assert.equal(deliveryFromReceipt(canonical('/ws/drt_alpha/final/v2.md', 2), 'alpha')?.path, 'drt_alpha/final/v2.md')
+  assert.equal(deliveryFromReceipt(canonical('/ws/drt_alpha/final/v2.md', 2), 'alpha'), null, 'BUG-1139：delivered.json 拒绝绝对路径')
   assert.equal(deliveryFromReceipt(canonical('drt_alpha/final/brief-v2.json', 2), 'alpha')?.path, 'drt_alpha/final/brief-v2.json')
   assert.equal(deliveryFromReceipt(canonical('drt_beta/final/v1.md', 1), 'alpha'), null, '不同 slug 明确拒绝')
 })

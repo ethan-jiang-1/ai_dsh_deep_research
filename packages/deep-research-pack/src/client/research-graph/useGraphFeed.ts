@@ -56,7 +56,7 @@ export function useGraphFeed(props: ResearchGraphTabProps, leadSessionId: Sessio
   const { follow, runSource } = props
   const [state, dispatch] = useReducer(reduceGraphFeed, INITIAL_GRAPH_FEED_STATE)
   const {
-    boundSlug, followError, followAttempt, plan, planText, planState, retryTick,
+    boundSlug, followError, followAttempt, followRetrySeq, plan, planText, planState, retryTick,
     planVersion, snapshots, graphView, snapshotPlan, snapshotState, showSnapshotPlan, planLoadedAt,
     snapshotsState,
   } = state
@@ -114,13 +114,13 @@ export function useGraphFeed(props: ResearchGraphTabProps, leadSessionId: Sessio
         // 与真实未绑定不可分辨（BUG-045）。有界重试 3 次（2s 间隔）；仍失败则保留错误态，
         // 由图面如实说"读不到 ≠ 没有 run"。
         if (!isStopped()) dispatch({ kind: 'follow-error', message: message.slice(0, 160) })
-        if (followAttempt < 3) {
+        if (followAttemptRef.current < 3) {
           retryTimer = setTimeout(() => { if (!isStopped()) dispatch({ kind: 'follow-retry' }) }, 2_000)
         }
       }
     })()
     return () => { stopped = true; controller.abort(); if (retryTimer !== undefined) clearTimeout(retryTimer) }
-  }, [leadSessionId, follow, followAttempt])
+  }, [leadSessionId, follow, followRetrySeq])
 
   // plan.md 可选读：缺文件/读失败都降级 missing（不阻塞图；任务真相仍来自投影）。
   // 基址必须带 `drt_<slug>/`（三位置回退）——workspace 根没有 plan.md。

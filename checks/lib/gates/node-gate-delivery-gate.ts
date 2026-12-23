@@ -7,7 +7,7 @@ import { AUDIT_CONTRACT_DATE, isPreContract, readinessOfBundle, auditCriticalCou
 import { isHitl2DecisionMention } from '../shared/node-gate-session-gates.ts'
 import { decisionsLines } from '../../../packages/deep-research-pack/src/lib/review/review-readiness.ts'
 import { receiptProblems } from '../shared/run-receipt.ts'
-import { reviewContractIssues } from './review-contract.ts'
+import { activeReviewScope, reviewContractIssues } from './review-contract.ts'
 import { maskMarkdownLines } from '../../../packages/deep-research-pack/src/lib/shared/markdown-mask.ts'
 
 /**
@@ -52,11 +52,11 @@ export function deliveryGate(
   // HITL2 拍板行（含代理代答 provenance）= 处置已显式记账 → 不判"越过审查前置"（原来只写在修正
   // 提示里、代码不认，导致按处置流程走的 run 反而红）。记录在场即可（决策由门③ 的事件链判，D51）。
   const qTextA1 = existsSync(join(bundleDir, 'question.md')) ? readFileSync(join(bundleDir, 'question.md'), 'utf8') : ''
-  // 收窄（同轮实测 + EXP-040）：readiness 声明须为合法 FAIL（declaration/prose，损坏/缺失不豁免），
-  // 且 review.md 正文有肯定的「未决项升级」陈述（「无未决项」不得触发豁免）。
-  const escalationNoted = maskMarkdownLines(reviewText).some(l => (
+  // 收窄（同轮实测 + EXP-040 + BUG-1185）：仅检当前终局轮，readiness 声明须为合法 FAIL（declaration/prose，损坏/缺失不豁免），
+  // 且终局轮正文有肯定的「未决项升级」陈述（「无未决项」「不要/不按上限升级」不得触发豁免）。
+  const escalationNoted = maskMarkdownLines(activeReviewScope(reviewText)).some(l => (
     /(?:未决项[^\n]{0,30}升级|按上限升级|升级[^\n]{0,20}(?:审阅|裁决))/.test(l)
-    && !/(?:^|[^\u4e00-\u9fff])(?:无|没有|未|不需要|无需|暂不|不要|不)\s*(?:未决项|升级|需要升级)/.test(l)
+    && !/(?:(?:没有|不需要|无需|暂不|不要|不应|不得|禁止|不按|不能|不予|无|未(?!决项)|不).{0,8}升级|(?:无|没有|未)\s*未决项)/.test(l)
   ))
   const validFailSource = readinessSource === 'declaration' || readinessSource === 'prose'
   // BUG-873：escalation 只认 ## Decisions 节内的 HITL2 拍板行；模板/§Protocol 等正文里的

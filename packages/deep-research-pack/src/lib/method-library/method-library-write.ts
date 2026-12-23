@@ -4,7 +4,7 @@
  * 纯函数（keyless）；文本级替换——保留库头（第一个 `## ` 之前）、其它条目（含旧格式正文）与空行；
  * 同名条目整段覆盖。四字段必须都有内容（「（待定）」占位符由 parser 归一为空，不在此放行）。
  */
-import { DEFAULT_MARK, SECTION_LABELS, foldLibrary, methodNameIssue, parseMethodHeading, renderLibraryEntry, renderMethodHeading, stripFormatChars, type LibraryEntry } from './library-fold.ts'
+import { DEFAULT_MARK, SECTION_LABELS, foldLibrary, methodNameIssue, methodProvenanceIssue, parseMethodHeading, renderLibraryEntry, renderMethodHeading, stripFormatChars, type LibraryEntry } from './library-fold.ts'
 import { maskMarkdown } from '../shared/markdown-mask.ts'
 
 /** upsert 结果：动作 + 名称 + 写入后的全文。 */
@@ -48,6 +48,10 @@ export function upsertMethodEntry(
   if (name === '') throw new Error('方法条目缺名称')
   const nameIssue = methodNameIssue(name)
   if (nameIssue !== null) throw new Error(`方法条目名不合法：${nameIssue}`)
+  if (entry.provenance !== null && entry.provenance !== undefined) {
+    const provIssue = methodProvenanceIssue(entry.provenance)
+    if (provIssue !== null) throw new Error(`方法条目来源注记不合法：${provIssue}`)
+  }
   const missing = SECTION_LABELS.filter(({ key }) => {
     const value = entry.sections[key]
     return value === null || value.trim() === ''

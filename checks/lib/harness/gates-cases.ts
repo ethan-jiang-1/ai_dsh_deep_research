@@ -540,6 +540,8 @@ export const CASES = [
     writeRedirectRegistry([{ from, to, reason: '注入：活目录宪章靠账本' }])(dir)
   } },
   { id: 'md-anchors-missing', gate: 'md-anchors', mutate: appendTo('README.md', '\n[坏锚探针](AGENTS.md#这个锚点肯定不存在xyz)\n') },
+  { id: 'md-anchors-malformed-uri', gate: 'md-anchors', mutate: appendTo('README.md', '\n[坏编码锚探针](AGENTS.md#100%)\n') },
+  { id: 'md-links-external-abs', gate: 'md-links', mutate: appendTo('README.md', '\n[仓外绝对路径探针](/etc/hosts)\n') },
   // doc-paths（2026-11-03 卫生审计 D1-2）：反引号散文件路径指向空处——md-links 看不见，
   // 但 agent 会照它去读。注入到 docs/ 的 live 文档（fixtures 与 notes 层不在扫描面）。
   // 副本基线非 PASS 是预期：gates.e2e fixture 不复制 vendor/dsh submodule，文档里省略

@@ -105,11 +105,11 @@ export function ResearchHeaderPill(props: ResearchHeaderPillProps): ReactNode {
 
   useEffect(() => {
     setQuestionText(null)
-  }, [sessionId, slug])
-
-  useEffect(() => {
     setDiskDelivered(null)
     setDiskDeliveredVersion(null)
+  }, [sessionId, slug, delivery, runSource])
+
+  useEffect(() => {
     if (sessionId === undefined || slug === null || runSource === undefined) return undefined
     const controller = new AbortController()
     const isAborted = (): boolean => controller.signal.aborted
@@ -134,8 +134,11 @@ export function ResearchHeaderPill(props: ResearchHeaderPillProps): ReactNode {
         if (art.state !== 'ok') { clearDisk(); return }
         const fromReceipt = deliveryFromReceipt(art.value, slug)
         if (fromReceipt === null) { clearDisk(); return }
-        // 回执声明的终稿版本文件必须在 final/ 中真实存在，悬空回执不得亮绿色已就绪（BUG-600）。
-        const isRootFinal = fromReceipt.path.endsWith('/final.md') && !fromReceipt.path.includes('/final/')
+        // 回执声明的终稿版本文件必须在 final/ 中真实存在，悬空回执不得亮绿色已就绪（BUG-600 / BUG-1164）。
+        const bundlePrefix = `drt_${slug}/`
+        const receiptRelIdx = fromReceipt.path.lastIndexOf(bundlePrefix)
+        const receiptRel = receiptRelIdx >= 0 ? fromReceipt.path.slice(receiptRelIdx + bundlePrefix.length) : fromReceipt.path
+        const isRootFinal = receiptRel === 'final.md'
         if (isRootFinal) {
           const hasRootFinal = opened.value.entries.some(e => e.name === 'final.md' && e.type === 'file')
           if (!hasRootFinal) { clearDisk(); return }

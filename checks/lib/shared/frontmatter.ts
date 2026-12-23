@@ -13,6 +13,7 @@
 // 消费方：checks/lib/analyze/run-dashboard-core.ts、checks/lib/gates/evidence-audit-core.ts。
 
 import { stripBom, stripYamlScalarComment } from '../../../packages/deep-research-pack/src/lib/shared/text-fold.ts'
+import { parseStrictJson } from '../../../packages/deep-research-pack/src/lib/shared/json-strict.ts'
 
 /** frontmatter 拆分结果：`fm` 缺席 = 没有 `---` 块（`body` 原样返回）。 */
 export interface FrontmatterSplit {
@@ -20,11 +21,12 @@ export interface FrontmatterSplit {
   body: string
 }
 
-/** 剥除 UTF-8 BOM 后解析 JSON（RFC 8259 §8.1）。形状由调用方按各自契约判。 */
+/** 剥除 UTF-8 BOM 并拒绝重复键后解析 JSON（RFC 8259 §8.1 + BUG-1148）。形状由调用方按各自契约判。 */
 export function parseJsonNoBom(text: unknown): unknown {
   if (typeof text !== 'string') throw new TypeError('parseJsonNoBom: 输入必须是 string（调用方先读出文本）')
-  const parsed: unknown = JSON.parse(stripBom(text))
-  return parsed
+  const strict = parseStrictJson(text)
+  if (!strict.ok) throw new SyntaxError(strict.detail)
+  return strict.value
 }
 
 /** 拆 frontmatter → `{ fm: Record<string,string> | null, body: string }`。 */

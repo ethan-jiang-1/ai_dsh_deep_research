@@ -24,29 +24,28 @@ function replaceCitationsAvoidingLinks(plain: string): string {
   // 跳过已有 [label](...) 链接区间并尊重反斜杠转义（\[ 不作链接/引用起点），避免切碎转义前缀。
   let out = ''
   let plainStart = 0
-  let i = 0
   const flushPlain = (chunk: string): string =>
     chunk.replace(CITATION_RE, (full, p1?: string, p2?: string, offset?: number) => {
       if (typeof offset === 'number' && isEscapedAt(chunk, offset)) return full
       const target = p1 ?? p2
-      if (target === undefined || target.split('/').includes('..')) return full
+      if (target === undefined) return full
+      const normalizedTarget = target.replaceAll('\\', '/')
+      if (normalizedTarget.split('/').includes('..') || /%2e%2e/i.test(normalizedTarget) || /%2f|%5c|%00/i.test(normalizedTarget)) return full
       return `${full}(${target})`
     })
   if (!plain.includes('](')) return flushPlain(plain)
-  while (i < plain.length) {
-    if (plain[i] === '[' && !isEscapedAt(plain, i)) {
-      if (plain.indexOf('](', i) === -1) break
-      let depth = 1
-      let j = i + 1
-      while (j < plain.length && depth > 0) {
-        if (plain[j] === '\\') { j += 2; continue }
-        if (plain[j] === '[') depth += 1
-        else if (plain[j] === ']') depth -= 1
-        j += 1
-      }
-      if (depth === 0 && plain[j] === '(') {
-        // 跳过完整 URL 目的地（支持成对括号与转义字符）
-        let k = j + 1
+  // BUG-1157：栈式线性扫描跳过已有 [label](url) 链接区间，消除大量未闭合 `[` 引发的 O(N²)。
+  const openBrackets: number[] = []
+  let activeEnd = -1
+  for (let idx = 0; idx < plain.length; idx += 1) {
+    if (idx < activeEnd) continue
+    const ch = plain[idx]
+    if (ch === '\\') { idx += 1; continue }
+    if (ch === '[') { openBrackets.push(idx); continue }
+    if (ch === ']' && openBrackets.length > 0) {
+      const start = openBrackets.pop()
+      if (start !== undefined && plain[idx + 1] === '(') {
+        let k = idx + 2
         let parenDepth = 1
         while (k < plain.length && parenDepth > 0) {
           if (plain[k] === '\\') { k += 2; continue }
@@ -54,27 +53,28 @@ function replaceCitationsAvoidingLinks(plain: string): string {
           else if (plain[k] === ')') parenDepth -= 1
           k += 1
         }
-        const skipEnd = parenDepth === 0 ? k : j + 1
-        out += flushPlain(plain.slice(plainStart, i))
-        out += plain.slice(i, skipEnd)
-        plainStart = skipEnd
-        i = skipEnd
-        continue
+        const skipEnd = parenDepth === 0 ? k : idx + 2
+        if (start >= plainStart) {
+          out += flushPlain(plain.slice(plainStart, start))
+          out += plain.slice(start, skipEnd)
+          plainStart = skipEnd
+          activeEnd = skipEnd
+          openBrackets.length = 0
+        }
       }
     }
-    i += 1
   }
   if (plainStart < plain.length) out += flushPlain(plain.slice(plainStart))
   return out
 }
 
 function linkifyInlineSegment(segment: string): string {
-  // 按 CommonMark 规则跳过多反引号内联代码跨度（开闭反引号个数严格相等）。
+  // 按 CommonMark 规则跳过多反引号内联代码跨度（开闭反引号个数严格相等），尊重反斜杠转义（BUG-1157）。
   let out = ''
   let plainStart = 0
   let i = 0
   while (i < segment.length) {
-    if (segment[i] !== '`') {
+    if (segment[i] !== '`' || isEscapedAt(segment, i)) {
       i += 1
       continue
     }

@@ -12,6 +12,7 @@
  */
 
 import { extractApplyPatchPaths } from './patch-targets.ts'
+import { parseStrictJson } from '../shared/json-strict.ts'
 import { asRecord } from '../shared/text-fold.ts'
 
 /** 细粒度 HITL 卡片判型（单一事实源，供投影、hitl-fold 与外部 MCP HitlResolver 共用）。 */
@@ -94,7 +95,9 @@ export const TOOL_PATH_FIELDS = ['file_path', 'path', 'paths', 'filePath', 'file
 export function argsObjectOf(args: unknown): Record<string, unknown> | null {
   let obj: unknown = args
   if (typeof args === 'string') {
-    try { obj = JSON.parse(args) } catch { return null }
+    const strict = parseStrictJson(args)
+    if (!strict.ok) return null
+    obj = strict.value
   }
   if (typeof obj !== 'object' || obj === null) return null
   return obj as Record<string, unknown>
@@ -115,6 +118,15 @@ export function toolWritePathsOf(toolName: string, argsRaw: unknown): readonly s
   const seen = new Set<string>()
   const out: string[] = []
   const collected: string[] = []
+  if (toolName === 'multiedit' && Array.isArray(args.edits)) {
+    for (const edit of args.edits) {
+      if (typeof edit !== 'object' || edit === null) continue
+      const rec = edit as Record<string, unknown>
+      for (const field of TOOL_PATH_FIELDS) {
+        if (field in rec) toolArgPathsOf(rec[field], collected)
+      }
+    }
+  }
   for (const field of TOOL_PATH_FIELDS) {
     if (field in args) toolArgPathsOf(args[field], collected)
   }
@@ -155,7 +167,8 @@ export function primaryPathOfToolArgs(argsRaw: unknown): string | null {
 /** 从 call 的 arguments（JSON 字符串或对象）取字段原值；截断 JSON / 非对象 / 字段缺席 → null。 */
 export function argValueOf(args: unknown, key: string): unknown {
   const obj = argsObjectOf(args)
-  return obj === null ? null : obj[key] ?? null
+  if (obj === null || !Object.hasOwn(obj, key)) return null
+  return obj[key] ?? null
 }
 
 /** 提取 call 的对象参数中的字符串路径列表，并解析首个合法 `drt_<slug>/` 标识。 */
@@ -346,4 +359,17 @@ export function ownSessionEventsOf(
     }
   }
   return []
+}
+
+/** timed 落定标记（tool-result 顶层 JSON 信封带 `pending: true`，拒绝自由文本子串误判——BUG-1151）。 */
+export function isTimedPendingResultText(text: string): boolean {
+  const trimmed = text.trim()
+  if (!trimmed.startsWith('{')) return false
+  try {
+    const parsed: unknown = JSON.parse(trimmed)
+    return typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)
+      && (parsed as Record<string, unknown>).pending === true
+  } catch {
+    return false
+  }
 }

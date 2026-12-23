@@ -98,9 +98,15 @@ export function historyEventsAfter(
     }
     return null
   }
+  // BUG-1161：严格弱序——带 seq 项按数值升序排在无 seq 项之前，同组按原索引保序，消除非传递环。
   return out
     .map((item, idx) => ({ item, idx, seq: seqOf(item) }))
-    .sort((a, b) => (a.seq !== null && b.seq !== null ? a.seq - b.seq || a.idx - b.idx : a.idx - b.idx))
+    .sort((a, b) => {
+      if (a.seq !== null && b.seq !== null) return a.seq - b.seq || a.idx - b.idx
+      if (a.seq !== null) return -1
+      if (b.seq !== null) return 1
+      return a.idx - b.idx
+    })
     .map(entry => entry.item)
 }
 

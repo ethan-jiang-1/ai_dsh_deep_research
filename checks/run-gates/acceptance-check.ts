@@ -16,7 +16,13 @@ import { existsSync, readFileSync, statSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { acceptanceCheck, acceptanceExitCode } from '../lib/gates/acceptance-check.ts'
 
-const positional = process.argv.slice(2).filter((a): boolean => !a.startsWith('--'))
+const rawArgs = process.argv.slice(2)
+const unknownFlag = rawArgs.find(a => a.startsWith('--'))
+if (unknownFlag !== undefined) {
+  console.error(`acceptance-check: 未知参数 ${unknownFlag}（仅接受 <bundleDir> <criteria.json>）`)
+  process.exit(2)
+}
+const positional = rawArgs
 const [bundleDirArg, criteriaPathArg] = positional
 if (positional.length !== 2 || bundleDirArg === undefined || criteriaPathArg === undefined) {
   console.error('用法：node checks/run-gates/acceptance-check.ts <bundleDir> <criteria.json>')

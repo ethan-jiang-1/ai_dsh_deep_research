@@ -82,6 +82,37 @@ function atomicWriteText(filePath: string, content: string): void {
 }
 
 /** 收集会被复制进 profile 的全部相对文件路径（排序、稳定；只看 `PACK_ITEMS_TO_COPY`）。 */
+function assertNoSymlinksUnder(rootDir: string, label: string): void {
+  const visit = (dir: string): void => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const abs = join(dir, entry.name)
+      const lst = lstatSync(abs)
+      if (lst.isSymbolicLink()) {
+        throw new Error(`Refusing symlink in ${label}: ${abs}`)
+      }
+      if (lst.isDirectory()) visit(abs)
+    }
+  }
+  visit(rootDir)
+}
+
+function validateTarballEntries(absTarball: string): void {
+  const listing = execFileSync('tar', ['-tzvf', absTarball], { encoding: 'utf8', stdio: 'pipe', timeout: 30_000 })
+  for (const line of listing.split('\n')) {
+    const trimmed = line.trim()
+    if (trimmed === '') continue
+    const typeChar = trimmed[0]
+    if (typeChar === 'l' || typeChar === 'h' || typeChar === 'b' || typeChar === 'c' || typeChar === 'p') {
+      throw new Error(`Refusing symlink/hardlink/special entry in pack tarball: ${trimmed}`)
+    }
+    const nameMatch = /\s(\S+)$/.exec(trimmed)
+    const entryPath = nameMatch?.[1] ?? ''
+    if (entryPath.startsWith('/') || entryPath.split('/').includes('..')) {
+      throw new Error(`Refusing unsafe path in pack tarball: ${entryPath}`)
+    }
+  }
+}
+
 function collectStampFiles(rootDir: string): string[] {
   const files: string[] = []
   const visit = (rel: string): void => {
@@ -100,7 +131,11 @@ function collectStampFiles(rootDir: string): string[] {
   for (const item of PACK_ITEMS_TO_COPY) {
     const abs = join(rootDir, item)
     if (!existsSync(abs)) continue
-    if (lstatSync(abs).isDirectory()) visit(item)
+    const lst = lstatSync(abs)
+    if (lst.isSymbolicLink()) {
+      throw new Error(`Refusing symlink in pack source: ${abs}`)
+    }
+    if (lst.isDirectory()) visit(item)
     else files.push(item)
   }
   return files.sort()
@@ -213,12 +248,14 @@ function materializePackSource(source: string, destDir: string): void {
   try {
     let contentRoot = absSource
     if (isTarball) {
+      validateTarballEntries(absSource)
       unpackDir = mkdtempSync(join(tmpdir(), 'dsh-pack-unpack-'))
-      execFileSync('tar', ['-xzf', absSource, '-C', unpackDir], { stdio: 'pipe', timeout: 30_000 })
+      execFileSync('tar', ['--no-same-owner', '-xzf', absSource, '-C', unpackDir], { stdio: 'pipe', timeout: 30_000 })
       contentRoot = join(unpackDir, 'package')
       if (!existsSync(join(contentRoot, 'package.json'))) {
         throw new Error(`Invalid pack tarball (missing package/package.json): ${absSource}`)
       }
+      assertNoSymlinksUnder(contentRoot, 'pack tarball')
     }
 
     const sourceStamp = computeSourceStamp(contentRoot)
@@ -235,6 +272,9 @@ function materializePackSource(source: string, destDir: string): void {
       for (const item of PACK_ITEMS_TO_COPY) {
         const from = join(contentRoot, item)
         if (existsSync(from)) {
+          const lst = lstatSync(from)
+          if (lst.isSymbolicLink()) throw new Error(`Refusing symlink in pack source: ${from}`)
+          if (lst.isDirectory()) assertNoSymlinksUnder(from, 'pack source')
           cpSync(from, join(stageDir, item), { recursive: true, dereference: false })
         }
       }
@@ -334,14 +374,26 @@ export function ensureSdkProfile(options: BootstrapSdkProfileOptions): Bootstrap
   atomicWriteText(overlayPath, `${overlayLines.join('\n')}\n`)
 
   const listPatchFiles = (subDir: string): string[] => {
-    let names: string[]
+    let entries: string[]
     try {
-      names = retryTransientSymlinkSwap(() => readdirSync(join(packDest, subDir)))
+      entries = retryTransientSymlinkSwap(() => {
+        const names = readdirSync(join(packDest, subDir))
+        return names
+          .filter(f => f.endsWith('.patch.yml'))
+          .filter((f) => {
+            const full = join(packDest, subDir, f)
+            const lst = lstatSync(full)
+            if (lst.isSymbolicLink()) throw new Error(`Refusing symlink patch file: ${full}`)
+            return lst.isFile()
+          })
+          .sort()
+          .map(f => join(packDest, subDir, f))
+      })
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') return []
       throw error
     }
-    return names.filter(f => f.endsWith('.patch.yml')).sort().map(f => join(packDest, subDir, f))
+    return entries
   }
   const presetFiles = listPatchFiles('presets')
   const workerFiles = listPatchFiles('workers')

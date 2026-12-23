@@ -8,9 +8,9 @@
  * 边界：只存工作区与上次会话；无秘密；不是 DSH Settings（Settings UI 不暴露工作区）。
  */
 import { randomUUID } from 'node:crypto'
-import { chmodSync, closeSync, constants, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, realpathSync, renameSync, statSync, unlinkSync, writeSync } from 'node:fs'
+import { chmodSync, closeSync, constants, existsSync, fsyncSync, lstatSync, mkdirSync, openSync, readFileSync, realpathSync, renameSync, statSync, unlinkSync, writeSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { expandHomePath } from '../doctor/dsh-home.ts'
+import { resolveDshHome as resolveDoctorDshHome, expandHomePath } from '../doctor/dsh-home.ts'
 import { withWorkspaceFileLock } from '../method-library-io.ts'
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { parseStrictJson } from '../lib/shared/json-strict.ts'
@@ -69,9 +69,7 @@ export interface SettingsPatch {
  * @returns 绝对 home 路径。
  */
 export function resolveDshHome(env: NodeJS.ProcessEnv = process.env): string {
-  const configured = env.DSH_HOME?.trim()
-  const home = (env.HOME ?? env.USERPROFILE ?? homedir()).trim()
-  return configured === undefined || configured === '' ? join(home, '.dsh') : resolve(expandHomePath(configured, home))
+  return resolveDoctorDshHome(env)
 }
 
 /**
@@ -99,7 +97,17 @@ export function readSettings(
   options: { readonly quarantineCorrupt?: boolean } = {},
 ): SettingsRead {
   const path = settingsPath(env)
-  if (!existsSync(path)) return { ok: false, reason: 'missing', detail: path }
+  let lst
+  try {
+    lst = lstatSync(path)
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { ok: false, reason: 'missing', detail: path }
+    return { ok: false, reason: 'io', detail: `${path}: ${(error as Error).message}` }
+  }
+  // BUG-1141：绝不读取、rename 或 chmod symlink / 非普通文件，防止篡改外部目标权限与越界读。
+  if (lst.isSymbolicLink() || !lst.isFile()) {
+    return { ok: false, reason: 'io', detail: `${path}: refusing symlink or non-regular settings file` }
+  }
   let raw: string
   try {
     raw = readFileSync(path, 'utf8')
@@ -153,6 +161,9 @@ export function writeSettings(patch: SettingsPatch, env: NodeJS.ProcessEnv = pro
   // BUG-1082：统一复用 withWorkspaceFileLock（拒 symlink/悬垂锁/目录、核验 pid+token+(dev,ino)、失败必 throw，绝不无锁覆写）。
   return withWorkspaceFileLock(dir, 'settings.json.lock', '设置', () => {
     const current = readSettings(env, { quarantineCorrupt: true })
+    if (!current.ok && current.reason === 'io') {
+      throw new Error(`拒绝覆盖不安全或不可读的设置文件：${current.detail}`)
+    }
     const base: ProductSettings = current.ok ? current.value : { schemaVersion: SETTINGS_SCHEMA }
     const workspace = patch.workspace ?? base.workspace
     const sessionId = patch.sessionId ?? base.sessionId

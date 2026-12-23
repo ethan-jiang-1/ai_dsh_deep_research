@@ -140,6 +140,7 @@ export interface EvaluateBundleInput {
   finalText?: string
   evidences?: readonly EvidenceCardRef[]
   criticalEvidence?: readonly string[] | null
+  failOnUnscopedThreshold?: boolean
   methodLibraryEntry?: MethodLibraryEntry | null | undefined
   runKind?: string
   hasSnapshot?: boolean
@@ -237,6 +238,7 @@ export function evaluateBundle(input: EvaluateBundleInput): ProtocolFinding[] {
     finalText = '',
     evidences = [],
     criticalEvidence = null,
+    failOnUnscopedThreshold = false,
     methodLibraryEntry,
     runKind = '',
     hasSnapshot = false,
@@ -257,7 +259,7 @@ export function evaluateBundle(input: EvaluateBundleInput): ProtocolFinding[] {
     ...checkEffortContract(protocol, planText, topicsText),
     ...checkProjection(protocol, questionText),
     ...checkFinalSections(protocol, finalText),
-    ...checkEvidenceThreshold(protocol, evidences, runKind, criticalEvidence),
+    ...checkEvidenceThreshold(protocol, evidences, runKind, criticalEvidence, { failOnUnscoped: failOnUnscopedThreshold }),
     ...checkOutputLength(protocol, finalText, runKind),
     ...checkMethodLibrary(protocol, libraryEntry),
     ...checkStrategy(protocol, planText, topicsText),
@@ -530,11 +532,11 @@ function checkAudit(
       const priorHash = auditHashOf(auditText, k)
       if (priorHash === null) {
         if (auditFingerprintLinePresent(auditText, k)) {
-          out.push(red('protocol-fingerprint', `protocol-audit.md 的 v${k} 指纹行不可解析（hash 形状被改坏）——设计链不可核`))
+          out.push(red('protocol-fingerprint', `protocol-audit.md 的 v${k} 指纹行不可解析或冲突（hash 形状被改坏或重复）——设计链不可核`))
         } else if (looksLikeProtocolAudit(textOf(auditText))) {
           out.push(red('protocol-fingerprint-missing', `protocol-audit.md 在场但 v${k} 指纹行缺席——删 audit.md 后 --write 重建`))
         } else {
-          out.push(warn('audit-missing', `protocol-audit.md 无 v${k} 行——历史链指纹缺席（首次 --write 只补当前版本）`))
+          out.push(red('audit-missing', `protocol/v${k}.json 快照在场但 protocol-audit.md 缺席或无 v${k} 行——设计链指纹丢失（BUG-1184）`))
         }
       } else if (priorHash !== designSha256(value)) {
         out.push(red('protocol-snapshot', `v${k} 的 design_sha256 与快照内容不一致`))
@@ -615,18 +617,31 @@ export function cardTextOf(options: CardLinesInput): string {
 
 /** final 的 H2 集合必须覆盖 protocol.output.sections（BUG-255 / BUG-484 / BUG-489；中文报告自定义英文 slug 在剩余中文 H2 数足够时降级 warning 交由 critic 核验）。 */
 export function checkFinalSections(protocol: ProtocolDoc, finalText: string): ProtocolFinding[] {
-  if (finalText.trim() === '') return []
-  // BUG-892：围栏/缩进代码里的 `## 决策摘要` 不是 final 的 H2 节。
-  const rawHeadings = [...maskMarkdownLines(finalText).join('\n').matchAll(/^##\s+(.+)$/gm)].map(m => (m[1] ?? '').trim())
+  // 空串 = final.md 缺席（由交付门判；见 protocol-core.spec.ts BUG-255）；仅空白字符视为损坏空稿（BUG-1183）。
+  if (finalText === '') return []
+  const isNegatedHeading = (h: string): boolean =>
+    /(?:不包含|不含|暂不包含|暂不含|未包含|缺少|缺失|跳过|无|没有|略去|删除|省略|不涉及|不适用)/u.test(h)
+  // BUG-892：围栏/缩进代码里的 `## 决策摘要` 不是 final 的 H2 节；BUG-1183：仅空白 final 不得静默通过。
+  const rawHeadings = finalText.trim() === ''
+    ? []
+    : [...maskMarkdownLines(finalText).join('\n').matchAll(/^##\s+(.+)$/gm)].map(m => (m[1] ?? '').trim())
   const normHeadings = rawHeadings.map(normHeading)
   const matchedIdx = new Set<number>()
+  const matchedExpected = new Map<string, number>()
   const missing: Array<{ section: string; expected: string }> = []
   for (const section of protocol.output.sections) {
     const expected = FINAL_SECTION_OF[section] ?? section
+    // options 与 tradeoffs 的规范标题同为「备选与取舍」，允许共享同一标题槽位。
+    if (matchedExpected.has(expected)) continue
     const candidates = (FINAL_SECTION_ALIASES[section] ?? [expected]).map(normHeading)
-    const idx = normHeadings.findIndex(h => candidates.some(cand => h === cand || h.includes(cand)))
-    if (idx >= 0) matchedIdx.add(idx)
-    else missing.push({ section, expected })
+    // BUG-1183：不同规范节一对一匹配标题，且排除否定语标题（如「## 暂不包含决策摘要」）。
+    const idx = normHeadings.findIndex((h, i) => !matchedIdx.has(i) && !isNegatedHeading(rawHeadings[i] ?? '') && candidates.some(cand => h === cand || h.includes(cand)))
+    if (idx >= 0) {
+      matchedIdx.add(idx)
+      matchedExpected.set(expected, idx)
+    } else {
+      missing.push({ section, expected })
+    }
   }
   const unmatchedCjk = rawHeadings.filter((h, i) => !matchedIdx.has(i) && /[\u4e00-\u9fff]/.test(h)).length
   const unmappedSlugs = new Set(missing.map(m => m.section).filter(s => !(s in FINAL_SECTION_OF) && s.length > 0 && Array.from(s).every(ch => ch.charCodeAt(0) <= 0x7f)))
@@ -642,6 +657,7 @@ export function checkEvidenceThreshold(
   evidences: readonly EvidenceCardRef[],
   runKind = '',
   criticalEvidence: readonly string[] | null = null,
+  options?: { readonly failOnUnscoped?: boolean },
 ): ProtocolFinding[] {
   if (runKind === 'quick_factual') return []
   const threshold = protocol.gates.evidence_threshold
@@ -649,7 +665,10 @@ export function checkEvidenceThreshold(
   if (threshold === undefined || !rank.has(threshold)) return []
   const thresholdRank = rank.get(threshold)
   if (thresholdRank === undefined) return []
-  if (!Array.isArray(criticalEvidence)) return [warn('evidence-threshold-unscoped', 'critical 范围未知（claims 不可读或未提供）——未按关键证据逐卡比 quality；失败由 claims 判据承担')]
+  if (!Array.isArray(criticalEvidence)) {
+    const emitter = options?.failOnUnscoped === true ? red : warn
+    return [emitter('evidence-threshold-unscoped', 'critical 范围未知（review/claims.json 不可读或未提供）——未按关键证据逐卡比 quality')]
+  }
   // deviations 只接受精确路径/词干（BUG-806：旧 `[e10].includes(e1)` 会把 e10 的豁免扩散到 e1）。
   // BUG-875：validateDeviations 只允许结构化对象（字符串直接 deviation-shape 红）——旧 filter
   // 只看 typeof d === 'string' 是死代码。对象 deviations 的 evidence 路径从 from/to/why 提取；
@@ -670,6 +689,12 @@ export function checkEvidenceThreshold(
   deviationTexts.splice(0, deviationTexts.length, ...deviationTexts.filter(text => text !== ''))
   const isTokenBoundary = (char: string | undefined): boolean =>
     char === undefined || /\s/u.test(char) || '，,；（(、；）)、/'.includes(char)
+  const isNegatedWaiverContext = (text: string, at: number, len: number): boolean => {
+    const prefix = text.slice(Math.max(0, at - 12), at)
+    const suffix = text.slice(at + len, at + len + 12)
+    return /(?:禁止|不得|不予|不能|不应|不可|不要|勿|拒绝|未|无|不)\s*(?:豁免|放行|免除|降级)?\s*$/u.test(prefix)
+      || /^\s*(?:禁止|不得|不予|不能|不应|不可|不要|勿|拒绝|未|不)\s*(?:豁免|放行|免除|降级)/u.test(suffix)
+  }
   const hasToken = (token: string): boolean => deviationTexts.some((text) => {
     if (text === token) return true
     let from = 0
@@ -678,15 +703,24 @@ export function checkEvidenceThreshold(
       if (at < 0) return false
       const before = at === 0 ? undefined : text[at - 1]
       const after = text[at + token.length]
-      if (isTokenBoundary(before) && isTokenBoundary(after)) return true
+      if (isTokenBoundary(before) && isTokenBoundary(after) && !isNegatedWaiverContext(text, at, token.length)) return true
       from = at + 1
     }
   })
   const out: ProtocolFinding[] = []
-  for (const ev of evidences.filter(e => criticalEvidence.includes(e.file))) {
+  const criticalLower = new Set(criticalEvidence.map(p => p.trim().toLowerCase()))
+  const evByLower = new Map(evidences.map(e => [e.file.toLowerCase(), e]))
+  for (const crit of criticalEvidence) {
+    const ev = evByLower.get(crit.trim().toLowerCase())
+    if (ev === undefined) {
+      out.push(red('evidence-threshold-missing', `critical 证据 ${crit} 在盘上缺失或路径大小写不符，无法校验 evidence_threshold=${threshold}（BUG-1147）`))
+      continue
+    }
+    const evLower = ev.file.toLowerCase()
+    if (!criticalLower.has(evLower)) continue
     const q = (ev.quality ?? '').trim()
     const qRank = rank.get(q)
-    const stem = ev.file.replace(/^evidence\//, '').replace(/\.md$/, '')
+    const stem = ev.file.replace(/^evidence\//i, '').replace(/\.md$/i, '')
     const waived = hasToken(ev.file) || hasToken(`evidence/${stem}.md`) || hasToken(stem)
     if (qRank === undefined) {
       out.push((waived ? warn : red)('evidence-threshold', `${ev.file} 的 quality=${JSON.stringify(q)} 不是 A-D 有效等级（BUG-806）${waived ? '（已记 deviations 例外）' : '——关键证据必须显式评级'}`))

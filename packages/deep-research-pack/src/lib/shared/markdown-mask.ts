@@ -287,8 +287,11 @@ function scanMarkdownStructure(
         const markerSpaces = (listMatch[1] ?? '').length
         const markerToken = listMatch[2] ?? ''
         const afterMarker = listMatch[3] ?? ''
-        const padWidth = afterMarker === '\t' ? 4 : (afterMarker === '' ? 1 : afterMarker.length)
-        const itemContentIndent = baseIndent + markerSpaces + markerToken.length + (padWidth > 4 ? 1 : padWidth)
+        // BUG-1137：CommonMark 列表标记后制表符推进到下一个 4 列 tab-stop（`4 - (col % 4)`），而非硬编码 4。
+        const afterMarkerCol = baseIndent + markerSpaces + markerToken.length
+        const tabStopWidth = 4 - (afterMarkerCol % 4)
+        const padWidth = afterMarker === '\t' ? tabStopWidth : (afterMarker === '' ? 1 : afterMarker.length)
+        const itemContentIndent = afterMarkerCol + (padWidth > 4 ? 1 : padWidth)
         const id = nextListId
         nextListId += 1
         listStack.push({ id, quoteDepth, contentIndent: itemContentIndent })
@@ -297,6 +300,7 @@ function scanMarkdownStructure(
           const nestedQuote = /^ {0,3}> ?/.exec(content)
           if (nestedQuote === null) break
           content = content.slice(nestedQuote[0].length)
+          quoteDepth += 1
         }
         inIndented = false
         prevParagraph = false
@@ -308,6 +312,7 @@ function scanMarkdownStructure(
         const nestedQuote = /^ {0,3}> ?/.exec(content)
         if (nestedQuote === null) break
         content = content.slice(nestedQuote[0].length)
+        quoteDepth += 1
       }
     }
 

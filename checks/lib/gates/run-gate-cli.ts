@@ -49,6 +49,8 @@ export interface RunGateTargetOptions {
   readonly buckets?: readonly RunGateBucket[] | undefined
   /** 继承 `DSH_HOME` 不是本仓 dev home 时追加的消息尾注（缺省无）。 */
   readonly homeMismatchNote?: string | undefined
+  /** 允许的布尔旗标（传入后未知 `--*` 旗标直接 exit 2，BUG-1149）。 */
+  readonly knownFlags?: readonly string[] | undefined
 }
 
 /**
@@ -60,7 +62,7 @@ export interface RunGateTargetOptions {
 export async function resolveRunGateTarget(options: RunGateTargetOptions): Promise<RunGateTarget> {
   const { gate, root, argv, usage } = options
   // 位置参数与带值选项分离（BUG-406）：--sessions 的值不得漏进 bundleArg；缺值 exit 2。
-  const parsed = cliArgsOf(argv, { valueFlags: ['--sessions'] })
+  const parsed = cliArgsOf(argv, { valueFlags: ['--sessions'], ...(options.knownFlags === undefined ? {} : { knownFlags: options.knownFlags }) })
   if (parsed.error !== null) {
     console.error(`${gate}: ${parsed.error}——用法 node checks/run-gates/${gate}.ts ${usage}`)
     process.exit(2)

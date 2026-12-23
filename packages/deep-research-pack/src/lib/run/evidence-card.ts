@@ -104,8 +104,18 @@ export function evidenceAddressOf(sessionId: string, runDir: string, evidenceRel
 export function safeExternalUrl(raw: string | null | undefined): string | null {
   if (typeof raw !== 'string') return null
   const trimmed = raw.trim()
-  if (/^https?:\/\/\S+$/i.test(trimmed)) return trimmed
-  return null
+  if (trimmed === '' || /["'<>\s]/.test(trimmed)) return null
+  for (let i = 0; i < trimmed.length; i += 1) {
+    const code = trimmed.charCodeAt(i)
+    if (code <= 0x1f || code === 0x7f) return null
+  }
+  try {
+    const parsed = new URL(trimmed)
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null
+    return trimmed
+  } catch {
+    return null
+  }
 }
 
 /** 解析单张证据卡文本为头部 8 字段 + 去 frontmatter 正文 + Question List 勾选表（去重裁剪已提取的 Question List 小节，BUG-447）。 */

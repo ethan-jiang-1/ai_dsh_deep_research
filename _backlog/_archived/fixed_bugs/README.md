@@ -6,6 +6,68 @@
 
 | Bug | 标题 | 修复 commit | 日期 |
 |---|---|---|---|
+| [BUG-1196](BUG-1196-write-boundary-archived-notes-case-bypass.md) | write-boundary ARCHIVED_NOTE_RE 区分大小写，macOS 上可用 Notes/Archived/ 绕过冻结守卫 | 2026-12-23 classics 第七轮批 | 2026-12-23 |
+| [BUG-1195](BUG-1195-listeners-on-lsof-stderr-failopen.md) | port-reclaim listenersOn 与 run-driver listenPids 在 macOS lsof status=1 带报错时 fail-open | 2026-12-23 classics 第七轮批 | 2026-12-23 |
+| [BUG-1194](BUG-1194-export-handoff-embeds-secret-repo-url.md) | export-handoff 将含明文 token 的 repoUrl 原样写入 HANDOFF.md 且校验前覆盖 outPath | 2026-12-23 classics 第七轮批 | 2026-12-23 |
+| [BUG-1193](BUG-1193-find-session-dir-path-traversal.md) | findSessionDir 未校验 sessionId 允许 ../../../ 逃逸 sessionsRoot 且空串返回分组目录 | 2026-12-23 classics 第七轮批 | 2026-12-23 |
+| [BUG-1192](BUG-1192-e2e-sandbox-materialize-symlink-escape.md) | e2e-sandbox materializeSymlinks 无 sourceHome 边界校验与环检测可越界复制宿主文件 | 2026-12-23 classics 第七轮批 | 2026-12-23 |
+| [BUG-1191](BUG-1191-runtime-clean-untitled-empty-session-loss.md) | isUntitledEmptyProjcache 仅凭空标题/缺 metadata 将有效会话判为可删垃圾 | 2026-12-23 classics 第七轮批 | 2026-12-23 |
+| [BUG-1190](BUG-1190-mirror-sync-path-traversal.md) | mirror-sync 与 boot-run-body.sh sync_mirror 未校验 .. 可向 $PROFDIR 外部写文件 | 2026-12-23 classics 第七轮批 | 2026-12-23 |
+| [BUG-1189](BUG-1189-md-anchors-urierror-and-md-links-abs.md) | md-anchors 对 #100% 裸调 decodeURIComponent 抛 URIError 崩停 verify（md-links 放行 /etc/hosts） | 2026-12-23 classics 第七轮批 | 2026-12-23 |
+| [BUG-1188](BUG-1188-findings-core-overwrite-dup-f01-and-gap-card.md) | findings-core 重复支撑证据行覆盖前者且允许 F1/F01 重号 | 2026-12-23 classics 第七轮批 | 2026-12-23 |
+| [BUG-1187](BUG-1187-review-contract-r1-fallback-and-resolved-paren.md) | review-contract 尾缀标题回退 r1 覆盖表且 resolved-critical 剥括号放行未决 C1 | 2026-12-23 classics 第七轮批 | 2026-12-23 |
+| [BUG-1186](BUG-1186-bundle-date-sanity-misses-iso-and-symlink.md) | bundle-date-sanity 仅认纯 YYYY-MM-DD，漏检 ISO 未来时间戳与 symlink 证据卡 | 2026-12-23 classics 第七轮批 | 2026-12-23 |
+| [BUG-1185](BUG-1185-delivery-gate-escalation-negation-bypass.md) | deliveryGate A1 escalationNoted 扫描全文且漏检「不要按上限升级到裁决」 | 2026-12-23 classics 第七轮批 | 2026-12-23 |
+| [BUG-1184](BUG-1184-protocol-audit-hash-unanchored-and-delete-downgrade.md) | auditHashOf 缺少行首锚点取首个命中且删除 protocol-audit.md 将历史链降为 warning | 2026-12-23 classics 第七轮批 | 2026-12-23 |
+| [BUG-1183](BUG-1183-protocol-audit-final-sections-composite-heading.md) | checkFinalSections 以单个组合标题放行全部 6 项必填章节且空正文返回 PASS | 2026-12-23 classics 第七轮批 | 2026-12-23 |
+| [BUG-1182](BUG-1182-protocol-audit-negated-deviation-waives-card.md) | checkEvidenceThreshold 对 deviations[].why 中的否定句（「禁止豁免 e1」）误降级为 warning | 2026-12-23 classics 第七轮批 | 2026-12-23 |
+| [BUG-1181](BUG-1181-mcp-reply-question-drops-selected-custom.md) | mcp/service.ts reply_question 在同时传 answers[] 时静默丢弃 selected 与 custom | 2026-12-23 classics 第七轮批 | 2026-12-23 |
+| [BUG-1180](BUG-1180-mcp-doctor-yaml-comment-and-dsh-bin-fallback.md) | mcp/doctor.ts 将 # 注释误判为有效密钥、无效 DSH_BIN 静默回退 PATH | 2026-12-23 classics 第七轮批 | 2026-12-23 |
+| [BUG-1179](BUG-1179-mcp-stdio-client-oom-string-id-hang.md) | StdioMcpClient 行缓冲无上限、丢弃字符串 JSON-RPC ID 致挂死且 callTool 强转类型 | 2026-12-23 classics 第七轮批 | 2026-12-23 |
+| [BUG-1178](BUG-1178-mcp-whitespace-final-false-delivered.md) | mcp/artifacts.ts 选定纯空白 final/v2.md 致假交付与读取报 ARTIFACT_NOT_FOUND | 2026-12-23 classics 第七轮批 | 2026-12-23 |
+| [BUG-1177](BUG-1177-mcp-claims-symlink-masked-as-absent.md) | mcp/artifacts.ts 将 symlink/不可读的 review/claims.json 静默折叠为 absent | 2026-12-23 classics 第七轮批 | 2026-12-23 |
+| [BUG-1176](BUG-1176-doctor-core-double-quote-and-ws-arg.md) | doctor-core evaluateDumpConfig 不认双引号包名且空白 --workspace 遮蔽 env/settings | 2026-12-23 classics 第七轮批 | 2026-12-23 |
+| [BUG-1175](BUG-1175-session-log-fallback-symlink-and-oom.md) | session-log-fallback 跟随 symlink 越界读取宿主任意文件且无 raw 体积上限 | 2026-12-23 classics 第七轮批 | 2026-12-23 |
+| [BUG-1174](BUG-1174-dsh-home-doctor-vs-settings-drift.md) | doctor/dsh-home 与 startup/settings resolveDshHome 漂移（未 trim、HOME=""、相对 .dsh） | 2026-12-23 classics 第七轮批 | 2026-12-23 |
+| [BUG-1173](BUG-1173-credentials-status-yaml-flow-scalar-parsegap.md) | credentials-status 手写 YAML 解析存在引号逗号误红、尾随垃圾误绿与多行 flow-map 静默回退 | 2026-12-23 classics 第七轮批 | 2026-12-23 |
+| [BUG-1172](BUG-1172-guards-owner-misses-nested-verdicts-claims.md) | LEAD_OWNED_DELIVERY_REL_RE 遗漏 review/verdicts/*.json 与 review/claims-*.json | 2026-12-23 classics 第七轮批 | 2026-12-23 |
+| [BUG-1171](BUG-1171-guards-is-repo-scaffold-bypass.md) | isRepoScaffoldPath 豁免 docs/content/templates/drt_*/... 与 bundle 根 docs/* 绕过写守卫 | 2026-12-23 classics 第七轮批 | 2026-12-23 |
+| [BUG-1170](BUG-1170-fetch-fallback-redirect-ssrf-unchecked.md) | fetch-fallback 忽略重定向后 localOutcome.url 的 SSRF 安全校验即发起 API 回退 | 2026-12-23 classics 第七轮批 | 2026-12-23 |
+| [BUG-1169](BUG-1169-fetch-fallback-visible-text-redos.md) | fetch-fallback/policy.ts visibleTextOf 的 /<[^>]+>/g 存在 O(N²) ReDoS | 2026-12-23 classics 第七轮批 | 2026-12-23 |
+| [BUG-1168](BUG-1168-validate-present-same-bundle-symlink-order.md) | validatePresentGuard 优先使用 physicalPaths 导致同 bundle symlink 颠倒首位校验 | 2026-12-23 classics 第七轮批 | 2026-12-23 |
+| [BUG-1167](BUG-1167-sandbox-escalation-omits-multiedit-strreplace.md) | validateSandboxEscalationGuard 遗漏 multiedit 与 str_replace_editor | 2026-12-23 classics 第七轮批 | 2026-12-23 |
+| [BUG-1166](BUG-1166-multiedit-bypasses-pre-execute-write-guards.md) | multiedit 绕过全部五道 pre-execute 写守卫（toolWritePathsOf 未读 args.edits） | 2026-12-23 classics 第七轮批 | 2026-12-23 |
+| [BUG-1165](BUG-1165-operation-queue-late-sendcoach-failure-cross-session.md) | useOperationQueue sendCoach 拒绝/抛错分支缺失陈旧守卫致跨会话串写状态 | 2026-12-23 classics 第七轮批 | 2026-12-23 |
+| [BUG-1164](BUG-1164-root-final-ancestor-slash-final-and-pill-flash.md) | ResearchHeaderPill/useStatusFeed 用绝对路径判 /final/ 误判根交付悬垂且每事件闪清胶囊 | 2026-12-23 classics 第七轮批 | 2026-12-23 |
+| [BUG-1163](BUG-1163-citation-hover-close-and-cache-reqid-race.md) | CitationHoverLayer closeImmediate 与缓存命中未递增 reqIdRef 致旧文档响应覆盖新卡 | 2026-12-23 classics 第七轮批 | 2026-12-23 |
+| [BUG-1162](BUG-1162-graph-feed-follow-attempt-reset-abort-loop.md) | useGraphFeed 重置作为 effect 依赖的 followAttempt 导致流恢复成功即自中断 | 2026-12-23 classics 第七轮批 | 2026-12-23 |
+| [BUG-1161](BUG-1161-session-follow-nontransitive-sort.md) | historyEventsAfter 排序比较器违反严格弱序（非传递）打乱混合事件时序 | 2026-12-23 classics 第七轮批 | 2026-12-23 |
+| [BUG-1160](BUG-1160-builtin-display-prototype-key-crash.md) | builtin-display.ts 原型键查找导致自定义方法名 toString 抛 TypeError | 2026-12-23 classics 第七轮批 | 2026-12-23 |
+| [BUG-1159](BUG-1159-safe-external-url-allows-double-quote.md) | safeExternalUrl 放行含未转义双引号与事件属性的字符串 | 2026-12-23 classics 第七轮批 | 2026-12-23 |
+| [BUG-1158](BUG-1158-method-cmd-cf-format-chars-drift.md) | parseMethodLibraryCommand 仅做 NFC 未剥离 \p{Cf} 致合法操作 claim 被静默丢弃 | 2026-12-23 classics 第七轮批 | 2026-12-23 |
+| [BUG-1157](BUG-1157-citation-linkify-dos-escape-backslash.md) | citation-linkify 存在 O(N²) DoS、忽略转义反引号且放行反斜杠路径穿越 | 2026-12-23 classics 第七轮批 | 2026-12-23 |
+| [BUG-1156](BUG-1156-plan-index-self-dep-wave-prefix-cascade.md) | plan-index 自依赖跳过环检测却在 waveOf 返回 1 导致级联误报 wave-prefix | 2026-12-23 classics 第七轮批 | 2026-12-23 |
+| [BUG-1155](BUG-1155-journal-wire-raw-json-and-proto-leak.md) | journal-wire.ts 裸 JSON.parse 允许重复键劫持 HITL 分类且 argValueOf 泄漏原型属性 | 2026-12-23 classics 第七轮批 | 2026-12-23 |
+| [BUG-1154](BUG-1154-health-false-circuit-open-on-ok-tool-result.md) | health.ts 在 isError:false 的成功 tool/result 正文匹配 Error: 误锁 circuit_open | 2026-12-23 classics 第七轮批 | 2026-12-23 |
+| [BUG-1153](BUG-1153-review-readiness-double-backtick-backtrack.md) | review-readiness 行内代码正则在双反引号处回溯泄漏引用态 FAIL 并判 ambiguous | 2026-12-23 classics 第七轮批 | 2026-12-23 |
+| [BUG-1152](BUG-1152-belongs-to-write-slug-non-bundle-reopen.md) | belongsToWriteSlug 未排除 notes/drafts 等容器，写草稿误将已交付 run 标为 reopened | 2026-12-23 classics 第七轮批 | 2026-12-23 |
+| [BUG-1151](BUG-1151-timed-pending-substring-regex-lock.md) | hitl-fold 与 research-projection 以子串正则匹配 "pending":true 致用户答复永久锁死 | 2026-12-23 classics 第七轮批 | 2026-12-23 |
+| [BUG-1150](BUG-1150-run-lock-takeover-toctou-and-finally-unlink.md) | run-lock.ts acquireTakeover 非原子创建与 finally 无条件删除 takeoverDir 破坏互斥 | 2026-12-23 classics 第七轮批 | 2026-12-23 |
+| [BUG-1149](BUG-1149-run-gates-cli-no-review-and-unknown-flags.md) | secret-scan/node-gate/silent-zone 等门禁 CLI 静默吞没拼错旗标并暴露无鉴权 --no-review | 2026-12-23 classics 第七轮批 | 2026-12-23 |
+| [BUG-1148](BUG-1148-protocol-audit-dup-json-and-forged-accepted-at.md) | protocol-audit/run-accept 使用裸 JSON.parse 允许重复键且凭未校验 acceptedAt 跳过审计 | 2026-12-23 classics 第七轮批 | 2026-12-23 |
+| [BUG-1147](BUG-1147-protocol-audit-evidence-threshold-failopen.md) | protocol-audit 在 claims.json 缺失/损坏或关键卡大小写不符时静默禁用 evidence_threshold | 2026-12-23 classics 第七轮批 | 2026-12-23 |
+| [BUG-1146](BUG-1146-vendor-links-pnpm-v9-quoted-dead-code.md) | vendor-links 门禁正则未兼容 pnpm v9 单引号键名导致 registry 泄漏校验 100% 死代码 | 2026-12-23 classics 第七轮批 | 2026-12-23 |
+| [BUG-1145](BUG-1145-mcp-bootstrap-tarball-symlink-stamp-bypass.md) | mcp/bootstrap.ts 未校验 tarball/symlink 并将 evil.patch.yml 符号链接写入 patches[] | 2026-12-23 classics 第七轮批 | 2026-12-23 |
+| [BUG-1144](BUG-1144-mcp-hitl-negation-fullwidth-bypass.md) | hitl-resolver 漏检中文否定后缀、后置否定与全角 ＮＯＴ 导致误选反对选项 | 2026-12-23 classics 第七轮批 | 2026-12-23 |
+| [BUG-1143](BUG-1143-mcp-hitl-mixed-card-plan-and-hitl2.md) | hitl-resolver 在 hitl1_plan 与 hitl2_delivery 缺失混合卡守卫自动代答澄清子题 | 2026-12-23 classics 第七轮批 | 2026-12-23 |
+| [BUG-1142](BUG-1142-guards-empty-composed-preset-failopen.md) | guards/index.ts resolveAgentPreset 对空串 "" 短路回退链导致守卫全失灵 | 2026-12-23 classics 第七轮批 | 2026-12-23 |
+| [BUG-1141](BUG-1141-settings-symlink-read-and-chmod-target.md) | startup/settings.ts 跟随 settings.json symlink 读取并 chmod 0600 篡改外部目标权限 | 2026-12-23 classics 第七轮批 | 2026-12-23 |
+| [BUG-1140](BUG-1140-research-projection-cross-bundle-split-brain.md) | deliverables/presented 在写过 drt_a 后呈现 drt_b 造成跨 bundle 分裂脑 | 2026-12-23 classics 第七轮批 | 2026-12-23 |
+| [BUG-1139](BUG-1139-delivered-receipt-template-slug-abs-null.md) | decodeDeliveredReceipt 放行 <slug> 与工作区外绝对路径且 sessionFileOf 放行 %00 | 2026-12-23 classics 第七轮批 | 2026-12-23 |
+| [BUG-1138](BUG-1138-artifact-policy-prototype-key-bypass.md) | artifactPolicyOf 原型键查找绕过 fail-closed 守卫放行空文件 | 2026-12-23 classics 第七轮批 | 2026-12-23 |
+| [BUG-1137](BUG-1137-markdown-mask-list-tab-stop-width.md) | markdown-mask 列表标记后制表符（-\t）硬编码宽度 4 而非 tab-stop | 2026-12-23 classics 第七轮批 | 2026-12-23 |
+| [BUG-1136](BUG-1136-markdown-mask-nested-quote-fence-unclosed.md) | markdown-mask 列表内嵌套引用块围栏（- > ```）永不闭合吞没后续行 | 2026-12-23 classics 第七轮批 | 2026-12-23 |
+| [BUG-1135](BUG-1135-method-library-provenance-injection.md) | upsertMethodEntry 未校验 entry.provenance，可注入默认标记与伪造条目 | 2026-12-23 classics 第七轮批 | 2026-12-23 |
 | [BUG-1134](BUG-1134-export-dist-partial-publish-and-lock-blackbox-gaps.md) | export-dist 打包/清单失败仍覆写 _dist 元数据且误删 .github；session-lock-scan 部分报错 fail-open；dev-blackbox 脱敏漏项 | e847164b（2026-12-23 classics 第六轮批） | 2026-12-23 |
 | [BUG-1133](BUG-1133-fetch-fallback-api-key-validation-and-budget.md) | fetch-fallback 缺 normalizeApiKey trim/CRLF 校验、单次调 3 次 resolve、未约束 totalBudgetMs > localTimeoutMs | e847164b（2026-12-23 classics 第六轮批） | 2026-12-23 |
 | [BUG-1132](BUG-1132-session-log-fallback-zstd-bomb-and-fake-completed.md) | session-log-fallback 解压 Zstd 无上限可 OOM、turn/end 丢错误并伪造 completed、首行 BOM 丢事件 | e847164b（2026-12-23 classics 第六轮批） | 2026-12-23 |
@@ -66,59 +128,3 @@
 | [BUG-1077](BUG-1077-mcp-load-persisted-jobs-trusts-jobid-workspace.md) | loadPersistedJobs 轻信 job.json 的 jobId 与 workspaceDir——可覆写兄弟任务或越界读宿主目录 | 4be352fe（2026-12-22 classics 第五轮批） | 2026-12-22 |
 | [BUG-1076](BUG-1076-mcp-sanitize-host-paths-leaks-file-unc-spaces.md) | 0f724974 修漏（BUG-985）：sanitizeHostPaths 原样泄漏 file:///、UNC 路径与含空格路径尾部 | 4be352fe（2026-12-22 classics 第五轮批） | 2026-12-22 |
 | [BUG-1075](BUG-1075-mcp-wait-for-status-change-10hz-sync-fs-poll.md) | 0f724974 回归（BUG-954）：waitForStatusChange 每 waiter 10 Hz 同步全盘扫描阻塞事件循环 | 4be352fe（2026-12-22 classics 第五轮批） | 2026-12-22 |
-| [BUG-1074](BUG-1074-mcp-report-vs-status-readiness-contradiction.md) | getReportView 混用实时磁盘 readinessDetails 与持久化 verified——同份 JSON 自相矛盾且背离 getStatusView | 4be352fe（2026-12-22 classics 第五轮批） | 2026-12-22 |
-| [BUG-1073](BUG-1073-mcp-stdio-client-crash-hang-leak.md) | StdioMcpClient 无 JSON try/catch 与 null 防护、子进程崩溃挂死 30s、stdin 未捕获错误且泄漏定时器 | 4be352fe（2026-12-22 classics 第五轮批） | 2026-12-22 |
-| [BUG-1072](BUG-1072-mcp-resources-bypass-report-not-ready.md) | MCP Resources 直读绕过 REPORT_NOT_READY 门且对 running/failed/aborted 草案不贴未验证横幅 | 4be352fe（2026-12-22 classics 第五轮批） | 2026-12-22 |
-| [BUG-1071](BUG-1071-mcp-mixed-hitl1-card-auto-answers-first.md) | 混有 research_type 与歧义澄清题的问卡被归为 hitl1_intake 并静默用 options[0] 替用户作答 | 4be352fe（2026-12-22 classics 第五轮批） | 2026-12-22 |
-| [BUG-1070](BUG-1070-mcp-hitl2-rerun-matcher-negated-description.md) | MCP HITL2 自动补研正则扫否定式 description——错选「定稿（按现稿交付）」执行补研 | 4be352fe（2026-12-22 classics 第五轮批） | 2026-12-22 |
-| [BUG-1069](BUG-1069-mcp-question-id-untrimmed-duplicate-deadlock.md) | 0f724974 修漏（BUG-966）：含首尾空白的重复 question.id 永久死锁 research_answer(reply_question) | 4be352fe（2026-12-22 classics 第五轮批） | 2026-12-22 |
-| [BUG-1068](BUG-1068-mcp-unicode-evidence-id-uri-roundtrip-break.md) | 0f724974 回归：Unicode/空格/#/?/% 证据 ID 未做 URI 编解码导致 resources/read 100% 404 | 4be352fe（2026-12-22 classics 第五轮批） | 2026-12-22 |
-| [BUG-1067](BUG-1067-protocol-core-and-run-accept-parse-gaps.md) | protocol-core 未遮罩 lensScanOf/取首匹配版本号/等号空白分裂；run-accept 未剥 BOM 且提前跳过审查 | 4be352fe（2026-12-22 classics 第五轮批） | 2026-12-22 |
-| [BUG-1066](BUG-1066-audit-header-split-slash-breaks-delivery-gate.md) | evidence-audit-core / verdict-audit 用 split("/").pop() 生成标题——尾斜杠/Windows 路径击穿 deliveryGate | c817efda（2026-12-22 classics 第五轮批） | 2026-12-22 |
-| [BUG-1065](BUG-1065-review-contract-prose-resolved-critical-waiver.md) | review-contract 让散文 "- 尚未 resolved-critical: all（待修）" 清零全部 CRITICAL，且高轮次标题遮蔽旧 CRITICAL | 4be352fe（2026-12-22 classics 第五轮批） | 2026-12-22 |
-| [BUG-1064](BUG-1064-review-contract-findings-drop-unicode-evidence.md) | review-contract 与 findings-core 用 ASCII 小写正则提取证据引用——静默丢弃中文/Unicode 与 .MD 卡片 | 4be352fe（2026-12-22 classics 第五轮批） | 2026-12-22 |
-| [BUG-1063](BUG-1063-path-hygiene-win-forward-slash-and-wrap.md) | path-hygiene 漏检 C:/Users/... 正斜杠路径且把 C:\Users\alice\x.md 包成 drt_x/C:/Users/alice/x.md | c817efda（2026-12-22 classics 第五轮批） | 2026-12-22 |
-| [BUG-1062](BUG-1062-resolve-contained-path-enoent-symlink-win-abs.md) | resolveContainedPath 在 ENOENT 吞掉 symlink 父目录与悬空 symlink 逃逸，且放行 POSIX 下的 C:/ 路径 | c817efda（2026-12-22 classics 第五轮批） | 2026-12-22 |
-| [BUG-1061](BUG-1061-write-boundary-env-example-case-archived-bypass.md) | write-boundary 与 secrets-untracked 可被 .env.example 后缀、大小写及直接 A 进 notes/archived/ 绕过 | c817efda（2026-12-22 classics 第五轮批） | 2026-12-22 |
-| [BUG-1060](BUG-1060-schema-scan-hygiene-trailing-slash-corrupts-rel.md) | schema-scan hygieneOf 用 bundleDir.length + 1 切相对路径——尾斜杠 drt_foo/ 漏扫且误扫根文件 | c817efda（2026-12-22 classics 第五轮批） | 2026-12-22 |
-| [BUG-1059](BUG-1059-hitl2-row-gate-missing-time-order-and-negation.md) | hitl2RowGate 漏检 reply.time >= ask.time，且 approvalLabelOf 放行 "no finalize"/暂缓/副题串扰 | 4be352fe（2026-12-22 classics 第五轮批） | 2026-12-22 |
-| [BUG-1058](BUG-1058-node-gate-incomplete-bug897-and-lead-check.md) | hitlAskGate 漏检 isLeadLog，且 BUG-897 (workspaceRoot, slug) 隔离在 4 处门禁漏接 | 4be352fe（2026-12-22 classics 第五轮批） | 2026-12-22 |
-| [BUG-1057](BUG-1057-hitl-fold-null-data-typeerror.md) | hitl-fold.ts findLastAsk 遇 event.data === null 抛未捕获 TypeError（BUG-926 同类漏网） | d853401d（2026-12-22 classics 第五轮批） | 2026-12-22 |
-| [BUG-1056](BUG-1056-research-projection-empty-call-id-wedged-hitl.md) | 缺/非串 callId 的 ask_user_question 将 ResearchRunProjection 永久锁死在 hitl_pending | d853401d（2026-12-22 classics 第五轮批） | 2026-12-22 |
-| [BUG-1055](BUG-1055-runs-catalog-dangling-delivered-receipt.md) | runs-catalog 未核验 delivered.json 声明版本在盘——指向缺失 v2 时错把 v1/草稿标为 delivered | 4be352fe（2026-12-22 classics 第五轮批） | 2026-12-22 |
-| [BUG-1054](BUG-1054-runs-view-status-feed-ignore-reopened-at.md) | RunsView 与 useStatusFeed 忽略 reopenedAt !== null——已重开研究的 run 仍显示绿 delivered | 4be352fe（2026-12-22 classics 第五轮批） | 2026-12-22 |
-| [BUG-1053](BUG-1053-research-final-tab-cross-doc-html-bleed.md) | ResearchFinalTab 切文档未重置 htmlViews/htmlView/setSigRef/staleFiles，且 watchTargetOf 漏传 htmlName | d853401d（2026-12-22 classics 第五轮批） | 2026-12-22 |
-| [BUG-1052](BUG-1052-defaults-panel-output-axis-stale-closure.md) | DefaultsPanel output 轴（shape+audience）仍读陈旧闭包——并发修改会覆盖兄弟字段或整轴 unset（BUG-934 漏网） | d853401d（2026-12-22 classics 第五轮批） | 2026-12-22 |
-| [BUG-1051](BUG-1051-client-observers-ignore-own-session-events.md) | createFollow 丢弃 frame.header 且 ownSessionEventsOf 在 pack/src 零调用——fork/rewind 历史污染全部客户端视图 | d853401d（2026-12-22 classics 第五轮批） | 2026-12-22 |
-| [BUG-1050](BUG-1050-session-stream-store-end-sub-leak.md) | session-stream-store 的 endSub 完结未调 cleanup()——泄漏订阅者、abort 监听与全量 events[] | d853401d（2026-12-22 classics 第五轮批） | 2026-12-22 |
-| [BUG-1049](BUG-1049-follow-with-clean-end-retry-never-resets.md) | followWithCleanEndRetry 的 cleanEnds 收到健康帧后永不归零——长会话 4 次正常重连即永久失联 | d853401d（2026-12-22 classics 第五轮批） | 2026-12-22 |
-| [BUG-1048](BUG-1048-history-events-after-unsorted-tail-append.md) | historyEventsAfter 将有界快照补回的旧事件 push 到末尾不按 seq 排序——倒置折叠时序 | d853401d（2026-12-22 classics 第五轮批） | 2026-12-22 |
-| [BUG-1047](BUG-1047-research-projection-single-slot-pending-write.md) | research-projection 单槽 pendingWrite 被并发写覆盖——两次写全失败后 slug 仍被污染 | d853401d（2026-12-22 classics 第五轮批） | 2026-12-22 |
-| [BUG-1046](BUG-1046-health-clears-blocked-by-guard-on-auto-turn-start.md) | health.ts 在自动 turn/start 或非人类 user/message 时清空 blockedByGuard | d853401d（2026-12-22 classics 第五轮批） | 2026-12-22 |
-| [BUG-1045](BUG-1045-citation-linkify-corrupts-urls-and-indented-code.md) | citation-linkify 改写链接 URL 目的地与缩进代码块，拒 foo..bar.md 且呈 O(N²) | c817efda（2026-12-22 classics 第五轮批） | 2026-12-22 |
-| [BUG-1044](BUG-1044-brief-schema-silent-coercion-and-column-shift.md) | brief-schema 静默强转损坏字段并错移表格列（cells:["x",42,"z"] → ["x","z"]） | c817efda（2026-12-22 classics 第五轮批） | 2026-12-22 |
-| [BUG-1043](BUG-1043-evidence-matrix-unmasked-gap-and-0indent-yaml.md) | evidence-matrix 未遮罩 # 缺口卡 误删合法卡，且拒绝零缩进 YAML supports 列表 | c817efda（2026-12-22 classics 第五轮批） | 2026-12-22 |
-| [BUG-1042](BUG-1042-run-version-and-plan-index-unmasked-fences.md) | run-version.ts 与 plan-index.ts 未遮罩围栏——代码块内 rerun 声明与 图版本 篡改真实状态 | c817efda（2026-12-22 classics 第五轮批） | 2026-12-22 |
-| [BUG-1041](BUG-1041-run-context-and-final-target-path-divergences.md) | run-context 放行 Windows 绝对路径；finalPathOf/finalPathOfWithin/isFinalAddress 存在四处边界分歧 | c817efda（2026-12-22 classics 第五轮批） | 2026-12-22 |
-| [BUG-1040](BUG-1040-claims-verdicts-stale-r1-on-invalid-r2.md) | decodeClaimsAndVerdicts / mergeVerdictsDocuments 在 r2 损坏时仍沿用 r1 计 supported:1, unverified:0 | c817efda（2026-12-22 classics 第五轮批） | 2026-12-22 |
-| [BUG-1039](BUG-1039-runs-catalog-delivered-with-invalid-readiness.md) | runs-catalog 在 review/readiness.json 损坏（invalid）时仍返回 status: "delivered" | 4be352fe（2026-12-22 classics 第五轮批） | 2026-12-22 |
-| [BUG-1038](BUG-1038-classify-hitl-card-finalize-misclassification.md) | classifyHitlCard 在整段 JSON 优先扫 finalize——将含否定/范围问的卡误判为 hitl2_delivery | 4be352fe（2026-12-22 classics 第五轮批） | 2026-12-22 |
-| [BUG-1037](BUG-1037-review-readiness-counts-template-heading-bugs.md) | review-readiness 三连缺陷：counts 放行非安全整数、ROUND_HEADING 空模板误判 PASS、Research Type 大小写敏感 | c817efda（2026-12-22 classics 第五轮批） | 2026-12-22 |
-| [BUG-1036](BUG-1036-final-selection-bug992-drift-domain-catalog.md) | domain.ts 与 runs-catalog.ts 仍违背 BUG-992——丢弃合法 readable-v2 且选中孤儿 brief-v3/readable-v3 | 4be352fe（2026-12-22 classics 第五轮批） | 2026-12-22 |
-| [BUG-1035](BUG-1035-method-library-no-unicode-nfc-normalization.md) | 方法库全子系统缺失 Unicode NFC/NFD 归一化——允许 Café(NFC) 与 Cafe\u0301(NFD) 同名共存 | c817efda（2026-12-22 classics 第五轮批） | 2026-12-22 |
-| [BUG-1034](BUG-1034-method-library-coach-draft-overwrites-provenance-legacy.md) | MethodLibraryView coach 草稿合并静默覆盖 locked provenance 并注入只读不可删的 legacyText | d853401d（2026-12-22 classics 第五轮批） | 2026-12-22 |
-| [BUG-1033](BUG-1033-upsert-collapses-unrelated-fences-skips-update-survivors.md) | upsertMethodEntry 全篇压空行破坏无关围栏块，且 executeUpsertEntry update 路径漏检幸存者守恒 | c817efda（2026-12-22 classics 第五轮批） | 2026-12-22 |
-| [BUG-1032](BUG-1032-is-completed-method-source-run-fenced-phase.md) | isCompletedMethodSourceRun 未遮罩围栏——代码块内 phase: accepted 冒充已验收 run（BUG-932 同类漏网） | c817efda（2026-12-22 classics 第五轮批） | 2026-12-22 |
-| [BUG-1031](BUG-1031-parse-method-draft-inline-backticks-truncates.md) | parseMethodDraft 用朴素正则匹配围栏——字段内含 ```json 直接截断草稿丢弃后续字段 | c817efda（2026-12-22 classics 第五轮批） | 2026-12-22 |
-| [BUG-1030](BUG-1030-method-library-inline-html-comment-eats-field.md) | 方法字段内行内 HTML 注释被 UI 静默剥除，跨行注释直接吞掉下一字段（verify: null） | c817efda（2026-12-22 classics 第五轮批） | 2026-12-22 |
-| [BUG-1029](BUG-1029-clear-default-deadlock-comment-strips-provenance.md) | clearDefaultMethodEntry 对注释内 〔默认偏好〕 永久死锁且误删 provenance 括号内标记 | c817efda（2026-12-22 classics 第五轮批） | 2026-12-22 |
-| [BUG-1028](BUG-1028-upsert-method-entry-unmasked-heading-loses-default.md) | upsertMethodEntry 用未遮罩标题重算 isDefault——含 HTML 注释的默认条目更新后静默丢默认/锁死 | c817efda（2026-12-22 classics 第五轮批） | 2026-12-22 |
-| [BUG-1027](BUG-1027-method-library-watch-drop-unlocks-concurrent-write.md) | watchCoach 断流时 resetWatchStream 清空 pendingOperationRef 且不进 operationUnknown——允许并发双写 | d853401d（2026-12-22 classics 第五轮批） | 2026-12-22 |
-| [BUG-1026](BUG-1026-method-library-lock-eisdir-deadlock-fd-leak.md) | withWorkspaceFileLock 遇目录占位锁永久 EISDIR 死锁，writeFileSync 抛错泄漏 fd 并锁死 30s | d853401d（2026-12-22 classics 第五轮批） | 2026-12-22 |
-| [BUG-1025](BUG-1025-method-library-reclaim-lock-aba-race.md) | tryReclaimStaleLock 无保护抢占 .reclaim 存在 ABA/TOCTOU——可删掉刚建的新活主锁 | d853401d（2026-12-22 classics 第五轮批） | 2026-12-22 |
-| [BUG-1024](BUG-1024-agent-preset-selected-asymmetric-teams-toggle.md) | agent-preset/selected 仅离开 lead 关团队模式，切入 lead 不开启；冷对账跳过后切 lead 的旧会话 | d853401d（2026-12-22 classics 第五轮批） | 2026-12-22 |
-| [BUG-1023](BUG-1023-build-projection-safe-events-drops-end-seed.md) | buildProjectionSafeEvents 丢弃 session/end-seed 并重编号 seq——fork/rewind 投影被清空 | d853401d（2026-12-22 classics 第五轮批） | 2026-12-22 |
-| [BUG-1022](BUG-1022-reconcile-cold-sessions-force-migrates-v4.md) | reconcileColdSessions 未跳过 migration-required 就 write-open——仍强行迁移历史会话到 V4 且缺 liveness 复核 | d853401d（2026-12-22 classics 第五轮批） | 2026-12-22 |
-| [BUG-1021](BUG-1021-doctor-credentials-status-false-green-vs-vendor.md) | doctor/credentials-status 与 vendor credentials-local 严格校验 5 处假绿漂移 | d853401d（2026-12-22 classics 第五轮批） | 2026-12-22 |
-| [BUG-1020](BUG-1020-settings-write-symlink-toctou-lockless.md) | settings.ts writeRestrictedFile 缺 O_NOFOLLOW、quarantineCorrupt 存在 TOCTOU 删新配置、writeSettings 无锁 | c817efda（2026-12-22 classics 第五轮批） | 2026-12-22 |
-| [BUG-1019](BUG-1019-resolve-startup-workspace-drops-env-and-untrimmed.md) | resolveStartupWorkspace 未把调用方 env 传给 workspaceProblem 且未 trim 环境变量路径 | c817efda（2026-12-22 classics 第五轮批） | 2026-12-22 |

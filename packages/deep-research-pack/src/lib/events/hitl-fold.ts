@@ -16,7 +16,7 @@
  * 组件薄渲染。client bundle 经 tsdown 打包此文件（tsc client 面含 纯函数层）。
  */
 
-import { argsObjectOf, classifyHitlCard, resultBlockText } from './journal-wire.ts'
+import { argsObjectOf, classifyHitlCard, isTimedPendingResultText, resultBlockText } from './journal-wire.ts'
 import { translateZh, type PackTranslate } from '../shared/i18n.ts'
 import { asRecord } from '../shared/text-fold.ts'
 
@@ -56,9 +56,6 @@ function resultTextOf(event: unknown): string {
   if (!Array.isArray(content)) return ''
   return content.map(resultBlockText).join('')
 }
-
-/** timed 落定标记（tool-result 正文带 `"pending":true` = 问题仍可答）。 */
-const TIMED_PENDING = /"pending"\s*:\s*true/
 
 /** 同一 callId 的 tool/result（含嵌套 message.toolCallId 两种携带位——fail-soft 兼容）。 */
 function isResultFor(event: unknown, callId: string | undefined): boolean {
@@ -138,7 +135,7 @@ function lastAskStateMachine(events: readonly unknown[]): { pending: boolean; as
     if (typeof event !== 'object' || event === null) continue
     const e = event as JournalEventLike
     if (e.type === 'tool/result' && isResultFor(event, ask.callId)) {
-      if (TIMED_PENDING.test(resultTextOf(event))) continue // timed 超时落定：仍可答，继续找关闭事件
+      if (isTimedPendingResultText(resultTextOf(event))) continue // timed 超时落定：仍可答，继续找关闭事件
       if (resultErrorCodeOf(event) === 'TOOL_OUTCOME_UNKNOWN') continue // 崩溃恢复：仍可答，继续找关闭事件
       return { pending: false, ask: undefined } // answers 形态或错误/取消：已终
     }

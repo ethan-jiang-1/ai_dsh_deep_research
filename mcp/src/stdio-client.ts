@@ -37,6 +37,12 @@ export class StdioMcpClient {
     })
     child.stdout.on('data', (chunk: string) => {
       this.buf += chunk
+      if (Buffer.byteLength(this.buf, 'utf8') > 16 * 1024 * 1024) {
+        this.rejectAllPending(new Error('MCP stdio stdout buffer exceeded 16MB limit'))
+        try { this.child.kill('SIGKILL') } catch { /* @silent-catch: 超限强杀 */ }
+        this.buf = ''
+        return
+      }
       let nl = this.buf.indexOf('\n')
       while (nl >= 0) {
         const line = this.buf.slice(0, nl).trim()
@@ -46,10 +52,13 @@ export class StdioMcpClient {
           const parsed: unknown = strict.ok ? strict.value : null
           if (parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)) {
             const msg = parsed as { id?: unknown; result?: unknown; error?: { code?: number; message?: string } }
-            if (typeof msg.id === 'number') {
-              const entry = this.pending.get(msg.id)
+            const numericId = typeof msg.id === 'number'
+              ? msg.id
+              : (typeof msg.id === 'string' && /^[1-9]\d*$/.test(msg.id) ? Number(msg.id) : null)
+            if (numericId !== null) {
+              const entry = this.pending.get(numericId)
               if (entry !== undefined) {
-                this.pending.delete(msg.id)
+                this.pending.delete(numericId)
                 if (msg.error !== undefined) {
                   entry.reject(new Error(`MCP error ${String(msg.error.code)}: ${msg.error.message ?? 'unknown'}`))
                 } else {
@@ -106,6 +115,9 @@ export class StdioMcpClient {
     }
     const strict = parseStrictJson(res.content?.[0]?.text ?? '{}')
     if (!strict.ok) throw new Error(`Tool ${name} returned invalid JSON: ${strict.detail}`)
+    if (strict.value === null || typeof strict.value !== 'object' || Array.isArray(strict.value)) {
+      throw new Error(`Tool ${name} returned non-object JSON payload`)
+    }
     return strict.value as Record<string, unknown>
   }
 

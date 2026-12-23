@@ -102,6 +102,7 @@ export function CitationHoverLayer(props: CitationHoverLayerProps): ReactNode {
 
   const closeImmediate = useCallback(() => {
     clearTimers()
+    reqIdRef.current += 1
     activeRelRef.current = null
     setAnchor(null)
     setEntry(null)
@@ -132,6 +133,7 @@ export function CitationHoverLayer(props: CitationHoverLayerProps): ReactNode {
       setAnchor({ relPath, triggerRect, left: pos.left, top: pos.top })
       const cached = getCached(relPath)
       if (cached !== undefined && cached.state !== 'loading') {
+        reqIdRef.current += 1
         setEntry(cached)
         return
       }

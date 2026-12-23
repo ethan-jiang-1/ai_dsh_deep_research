@@ -36,13 +36,13 @@ type EvidenceCountMap = Map<string, EvidenceCountBucket>
  * 多轮 review.md 时定位当前生效的最高轮终局块（H1 优先，不足两块再看 H2）；
  * 单轮 review.md 返回全文。避免历史轮（如文末 `# 第 1 轮终局块`）的覆盖表或 CRITICAL 串入终局判据。
  */
-function activeReviewScope(text: unknown): string {
+export function activeReviewScope(text: unknown): string {
   const raw = textOfStrict(text)
   const lines = raw.split('\n')
   const masked = maskMarkdownLines(raw)
   for (const level of [1, 2]) {
     const hashes = '#'.repeat(level)
-    const roundRe = new RegExp(`^${hashes}\\s+(?!#)(?:第\\s*(\\d+)\\s*轮|round\\s*(\\d+))(?:\\s*(?:审查|终局块?|复审|review|block)(?:\\s*[（(][^）)]*[）)])?)?\\s*$`, 'i')
+    const roundRe = new RegExp(`^${hashes}\\s+(?!#)(?:第\\s*(\\d+)\\s*轮|round\\s*(\\d+))(?:\\s*(?:审查|终局块?|复审|review|block)(?:\\s*[（(][^）)]*[）)])?(?:\\s*[—–\\-:：]\\s*[^\\n]*)?)?\\s*$`, 'i')
     const boundaryRe = new RegExp(`^#{1,${level}}\\s+`)
     const blocks: Array<{ round: number, text: string }> = []
     for (let i = 0; i < masked.length; i += 1) {
@@ -202,7 +202,9 @@ export function coverageIssues(bundleDir: string): string[] {
         if (!isEvidenceCardName(fileName)) continue
         const p = join(bundleDir, m[0])
         if (!existsSync(p)) { issues.push(`${id} 的覆盖表引用不存在：${m[0]}`); continue }
-        const { fm } = splitFrontmatter(readFileSync(p, 'utf8'))
+        const rawCard = readFileSync(p, 'utf8')
+        if (isGapCardText(rawCard)) { issues.push(`${id} 的覆盖表引用 ${m[0]} 是 gap 卡，不能计为有效证据覆盖`); continue }
+        const { fm } = splitFrontmatter(rawCard)
         const lens = scalarOf(fm?.lens)
         if (lens === '' || lens !== columnLens) issues.push(`${id} 的覆盖表引用 ${m[0]} 的 lens「${lens}」与该列「${columnLens}」不一致`)
       }
@@ -247,7 +249,10 @@ export function severityIssues(bundleDir: string, { readinessPass = false }: { r
     // BUG-1065：resolved-critical 必须锚定行首（允许列表符），防止「尚未 resolved-critical: all」散文豁免全部 CRITICAL。
     const m = /^\s*(?:[-*+]\s+)?resolved-critical\s*[:：]\s*(.+)$/i.exec(flat)
     if (m === null) continue
-    const cleaned = (m[1] ?? '').replace(/（[^）]*）|\([^)]*\)/g, ' ').replace(/[。.;；]+$/g, '').trim()
+    // BUG-1187：含延期/否定语义的括注（如「（待下轮修复）」）不得被剥除洗白。
+    const rawVal = m[1] ?? ''
+    if (/[（(][^）)]*(?:待|未|暂|后续|下轮|延期|忽略|不修复|未解决|todo|pending|defer|later|wontfix|not\s+fixed)[^）)]*[）)]/i.test(rawVal)) continue
+    const cleaned = rawVal.replace(/（[^）]*）|\([^)]*\)/g, ' ').replace(/[。.;；]+$/g, '').trim()
     // BUG-873：`all` 是唯一的集合豁免词，必须**整个值**就是 all（括注已剥）；散文里的
     // 「none resolved at all」\`s token 不得被当 waiver 把全部 CRITICAL 洗白。
     if (/^all$/i.test(cleaned)) return []

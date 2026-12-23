@@ -149,6 +149,12 @@ sync_mirror() {
   fi
   local synced=0 tmp
   for rel in "${drift_rels[@]}"; do
+    case "$rel" in
+      /*|*\\*|../*|*/../*|*/..|..)
+        echo "boot-run: 拒绝非法漂移路径——${rel}" >&2
+        return 1
+        ;;
+    esac
     mirror="$PROFDIR/node_modules/dsh-deep-research-pack/$rel"
     mkdir -p "$(dirname "$mirror")"
     # 原子替换：同目录 temp + rename——stat-poll 与浏览器永远看不到半截文件。

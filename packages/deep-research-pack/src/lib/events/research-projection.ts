@@ -7,7 +7,7 @@
  * Browser 侧 `useSessions` 经 `selectSessionResearchProjection` 直接读取，零 N+1 follow 风暴。
  */
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import { argsObjectOf, classifyHitlCard, extractSlugFromToolArgs, resultBlockText, toolWritePathsOf, WRITE_TOOLS, type HitlCardKind } from './journal-wire.ts'
+import { argsObjectOf, classifyHitlCard, extractSlugFromToolArgs, isTimedPendingResultText, resultBlockText, toolWritePathsOf, WRITE_TOOLS, type HitlCardKind } from './journal-wire.ts'
 import { finalPathOfWithin } from '../run/final-target.ts'
 import { asRecord } from '../shared/text-fold.ts'
 
@@ -79,7 +79,6 @@ declare module '@deepseek-ai/dsh-session-projection/types' {
 }
 
 const RUN_SLUG_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/
-const TIMED_PENDING_RE = /"pending"\s*:\s*true/
 const FINAL_VERSION_FILE_RE = /^v([1-9]\d{0,5})\.md$/
 
 /** 交付后的记账写（不是重跑）：journal/run 与 ops 回执——写它们不得把已交付报告翻成重跑中。 */
@@ -269,10 +268,18 @@ export function applyResearchRunEvent(
     // BUG-804：一次多文件 apply_patch 可同时触及多个 drt_<slug>；只有属于当前 writeSlug 的实质写
     // 才能把本 bundle 标成 reopened。别的 bundle 的 findings 不得借道本 bundle 的重开判定。
     const belongsToWriteSlug = (target: string, bundleSlug: string): boolean => {
-      const normalized = target.replaceAll('\\', '/')
+      const normalized = target.replaceAll('\\', '/').replace(/^(?:\.\/)+/, '')
       const marker = `drt_${bundleSlug}/`
       const at = normalized.indexOf(marker)
-      return at === 0 || (at > 0 && normalized[at - 1] === '/')
+      if (at < 0) return false
+      if (at > 0 && normalized[at - 1] !== '/') return false
+      const prefix = normalized.slice(0, at)
+      // BUG-1152：拒绝 notes/drafts/src/tests 等非 bundle 容器内的伪装 `drt_<slug>/`。
+      if (prefix !== '' && !/(?:^|\/)(?:archive|_abandoned)\/$/.test(prefix)) {
+        const segs = prefix.replace(/\/+$/, '').split('/').filter(Boolean)
+        if (segs.some(s => /^(?:notes|drafts|src|tests|fixtures|backups|_backlog)$/i.test(s))) return false
+      }
+      return true
     }
     const hasSubstantiveWrite = writeSlug !== null && writtenPaths.some((p) => {
       const normalized = p.replaceAll('\\', '/')
@@ -373,7 +380,7 @@ export function applyResearchRunEvent(
     }
     if (state.pendingAskCallId === null) return state
     if (!isResultForCall(data, state.pendingAskCallId)) return state
-    if (TIMED_PENDING_RE.test(resultTextOf(data))) return state
+    if (isTimedPendingResultText(resultTextOf(data))) return state
     if (isToolOutcomeUnknown(data)) return state
     return {
       ...state,
@@ -408,7 +415,8 @@ export function applyResearchRunEvent(
       if (best === null || rank > best.rank) best = { path, rank }
     }
     if (best === null) return state
-    const inferredSlug = state.writeSlug ?? slugFromFinalPath(best.path)
+    const presentedSlug = slugFromFinalPath(best.path)
+    const inferredSlug = presentedSlug ?? state.writeSlug
     const deliveredTurn = turnNumberOf(data) ?? state.deliveredTurn
     if (
       state.deliveredPath === best.path

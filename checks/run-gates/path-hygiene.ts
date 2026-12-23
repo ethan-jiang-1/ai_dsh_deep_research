@@ -11,6 +11,12 @@ import { join, resolve } from 'node:path'
 import { collectPathHygieneFiles, scanHomePaths } from '../lib/shared/path-hygiene.ts'
 
 const args = process.argv.slice(2)
+const KNOWN_FLAGS = new Set(['--allow-legacy'])
+const unknownFlag = args.find(a => a.startsWith('--') && !KNOWN_FLAGS.has(a))
+if (unknownFlag !== undefined) {
+  console.error(`path-hygiene: 未知参数 ${unknownFlag}（支持 --allow-legacy）`)
+  process.exit(2)
+}
 const bundleArg = args.find(a => !a.startsWith('--'))
 const allowLegacy = args.includes('--allow-legacy')
 if (bundleArg === undefined) {

@@ -409,7 +409,11 @@ export function inspectBundleState(
   // 但 verdictsState 必须显性呈现该失败态（canonical mergeVerdictsDocuments 的 firstError 语义）。
   const claimsSummary: ClaimsSummary | null = decodedClaims === null
     ? null
-    : (verdictsStateOverride !== null ? { ...decodedClaims, verdictsState: verdictsStateOverride } : decodedClaims)
+    : {
+      ...decodedClaims,
+      ...(rootClaimsRead.state !== 'ok' && rootClaimsRead.state !== 'absent' ? { claimsState: rootClaimsRead.state } : {}),
+      ...(verdictsStateOverride !== null ? { verdictsState: verdictsStateOverride } : {}),
+    }
 
   // 3. Evidence Matrix 零影子折叠（BUG-1108：evidence/ 为 symlink 或非目录时报 unreadable）
   const evidencePath = join(bundleDir, 'evidence')
@@ -452,7 +456,12 @@ export function inspectBundleState(
             const entryPath = join(finalDir, name)
             const est = lstatSync(entryPath)
             if (est.isSymbolicLink() || !est.isFile() || est.nlink > 1 || est.size === 0) return false
-            return realpathSync(entryPath).startsWith(`${realRoot}${sep}`)
+            if (!realpathSync(entryPath).startsWith(`${realRoot}${sep}`)) return false
+            // BUG-1178：拒收纯空白 final/vN.md，避免遮蔽旧版并导致交付读取报 ARTIFACT_NOT_FOUND。
+            if (est.size <= 4096) {
+              return readFileSync(entryPath, 'utf8').trim() !== ''
+            }
+            return true
           } catch {
             return false
           }

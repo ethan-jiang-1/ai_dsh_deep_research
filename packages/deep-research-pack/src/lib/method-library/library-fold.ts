@@ -138,6 +138,13 @@ export function methodNameIssueKind(name: string): MethodNameIssueKind | null {
   return null
 }
 
+export function methodProvenanceIssue(provenance: string): string | null {
+  if (/[\r\n]/.test(provenance)) return '来源注记不能包含换行符'
+  if (/[（）()〔〕#]/.test(provenance)) return '来源注记不能包含括号「（）()〔〕」或「#」'
+  if (FORMAT_CHAR.test(provenance)) return '来源注记不能包含不可见的 Unicode 格式字符'
+  return null
+}
+
 /** 名称里不许出现的标注字符：`（…）`/`(…)` 是 provenance 语法、`〔…〕` 是默认标记语法；
  *  含这些字符的名称会让 fold 与写路径名字不对称（BUG-081）。不可见格式字符同理（BUG-167）：
  *  解析会剥离它们，写入路径必须 fail-loud，不能静默新建一条视觉同名的条目。 */

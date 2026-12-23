@@ -347,16 +347,26 @@ export function waveCountOf(index: PlanIndex | null | undefined): number | null 
   return max + 1
 }
 
-/** audit 文本中当前版本行的 design_sha256；缺席 → null。 */
+/** audit 文本中当前版本行的 design_sha256；缺席或同版本多行冲突 → null（BUG-1184）。 */
 export function auditHashOf(auditText: unknown, version: unknown): string | null {
-  // 等号两侧允许空白（`design_sha256 = <hash>` 也是可读指纹）；格式坏但行在场由 auditFingerprintLinePresent 判红。
-  const match = new RegExp(`v${Number(version)}\\s+design_sha256\\s*=\\s*([0-9a-f]{64})`, 'i').exec(textOfStrict(auditText))
-  return match?.[1] ?? null
+  const v = Number(version)
+  if (!Number.isInteger(v) || v < 1) return null
+  // 行首锚定（允许列表符与空白），防止 `prev1 design_sha256=...` 误匹配；同版本多值冲突一律判 null。
+  const re = new RegExp(`^\\s*(?:[-*]\\s+)?v${v}\\s+design_sha256\\s*=\\s*([0-9a-f]{64})(?:\\s|$)`, 'gim')
+  const hashes = new Set<string>()
+  for (const match of textOfStrict(auditText).matchAll(re)) {
+    const hash = match[1]?.toLowerCase()
+    if (hash !== undefined) hashes.add(hash)
+  }
+  if (hashes.size !== 1) return null
+  return [...hashes][0] ?? null
 }
 
 /** 是否存在某版本的指纹行（不要求 hash 可解析）。用于区分「首次 --write 的缺席」与「被改坏的在场」。 */
 export function auditFingerprintLinePresent(auditText: unknown, version: unknown): boolean {
-  return new RegExp(`v${Number(version)}\\s+design_sha256`, 'i').test(textOfStrict(auditText))
+  const v = Number(version)
+  if (!Number.isInteger(v) || v < 1) return false
+  return new RegExp(`^\\s*(?:[-*]\\s+)?v${v}\\s+design_sha256\\b`, 'im').test(textOfStrict(auditText))
 }
 
 /** 严格 schema 校验（纯形状；返回 findings，不抛）。 */

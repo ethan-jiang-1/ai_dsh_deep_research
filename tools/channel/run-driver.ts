@@ -135,6 +135,10 @@ const portOf = (url: string): number => {
 
 const listenPids = (port: string | number): string[] => {
   const r = spawnSync('lsof', ['-nP', `-iTCP:${port}`, '-sTCP:LISTEN', '-t'], { encoding: 'utf8' })
+  // BUG-1195：lsof 执行异常或 status=1 带 stderr 时不得误判无监听。
+  if (r.error !== undefined || (r.status !== 0 && r.status !== 1) || (r.status === 1 && (r.stderr ?? '').trim() !== '')) {
+    throw new Error(`run-driver: lsof 探测端口 ${String(port)} 失败（status=${String(r.status)} ${String(r.stderr ?? r.error?.message ?? '').trim()}）`)
+  }
   return (r.stdout || '').trim().split('\n').filter(Boolean)
 };
 

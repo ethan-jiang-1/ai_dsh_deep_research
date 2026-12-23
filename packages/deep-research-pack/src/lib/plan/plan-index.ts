@@ -451,6 +451,7 @@ export function planIssuesOf(index: PlanIndex | null | undefined, t: PackTransla
     visiting.add(node.id)
     let max = 0
     for (const dep of node.deps) {
+      if (dep === node.id) continue // BUG-1156：自依赖已单列，不得在 waveOf 触发虚假层级抬升。
       const depNode = index.byId.get(dep)
       if (depNode !== undefined && depNode.parent === undefined && isActivePlanNode(depNode)) {
         max = Math.max(max, waveOf(depNode, visiting))

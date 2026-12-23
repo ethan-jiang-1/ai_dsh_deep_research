@@ -10,6 +10,12 @@ import { resolve } from 'node:path'
 import { evaluateSecretScan } from '../lib/shared/secret-scan.ts'
 
 const args = process.argv.slice(2)
+const KNOWN_FLAGS = new Set(['--allow-legacy', '--all'])
+const unknownFlag = args.find(a => a.startsWith('--') && !KNOWN_FLAGS.has(a))
+if (unknownFlag !== undefined) {
+  console.error(`secret-scan: 未知参数 ${unknownFlag}（支持 --allow-legacy / --all）`)
+  process.exit(2)
+}
 const bundleArg = args.find(a => !a.startsWith('--'))
 const allowLegacy = args.includes('--allow-legacy')
 const all = args.includes('--all')

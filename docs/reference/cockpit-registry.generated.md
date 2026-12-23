@@ -154,7 +154,7 @@
 | `src/lib/method-library/method-library-events.ts` | Decode the live Session events used by Method Library draft and operation watchers. |
 | `src/lib/method-library/method-library-hash.ts` | Return the lowercase SHA-256 digest used to bind a save command to its entry text. |
 | `src/lib/method-library/method-library-operation-state.ts` | A resumed queued operation must reuse its read-mode context instead of creating another one. |
-| `src/lib/method-library/method-library-operation.ts` | Format the UI-owned command marker carried by one Method Editor prompt. |
+| `src/lib/method-library/method-library-operation.ts` | — |
 | `src/lib/method-library/method-library-read.ts` | Join ordered Workspace Files pages only after an EOF response confirms completeness. |
 | `src/lib/method-library/method-library-source.ts` | — |
 | `src/lib/method-library/method-library-write.ts` | 方法库写入（阶段 3 保存闭环）：把一条库条目 upsert 进 method-library.md 文本。 |

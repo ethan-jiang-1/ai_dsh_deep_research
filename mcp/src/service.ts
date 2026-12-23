@@ -1063,6 +1063,17 @@ export class ResearchService {
         }
       }
     }
+    // BUG-1181：reply_question 禁止 answers[] 与顶层 selected/custom 混传（防静默丢弃约束）。
+    if (input.action === 'reply_question' && Array.isArray(input.answers) && input.answers.length > 0) {
+      for (const forbidden of ['selected', 'custom']) {
+        if (rawInput[forbidden] !== undefined) {
+          throw new ResearchServiceError(
+            'INVALID_ARGUMENT',
+            `Parameter "${forbidden}" cannot be combined with "answers" for action "reply_question"`,
+          )
+        }
+      }
+    }
 
     if (input.action === 'abort') {
       return this.abortJob(job, input.reason ?? 'caller_aborted')

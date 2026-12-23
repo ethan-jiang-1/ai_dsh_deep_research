@@ -26,30 +26,30 @@
 | channel | `checks/lib/channel/dev-blackbox` | `tests/run/channel/dev-blackbox.spec.ts` |
 | channel | `checks/lib/channel/hitl-card-driver` | `tests/run/channel/ask-drive.spec.ts` |
 | channel | `checks/lib/channel/inject-reconcile` | `tests/run/channel/inject-reconcile.spec.ts` |
-| channel | `checks/lib/channel/mirror-sync` | `tests/run/channel/mirror-sync.spec.ts` |
+| channel | `checks/lib/channel/mirror-sync` | `tests/contracts/round7-wave4.spec.ts`<br>`tests/run/channel/mirror-sync.spec.ts` |
 | channel | `checks/lib/channel/profile-guard` | `tests/checks/channel/profile-guard.test.ts` |
 | channel | `checks/lib/channel/profile-rebuild-decision` | `tests/checks/channel/profile-rebuild-decision.test.ts` |
 | channel | `checks/lib/channel/rebuild-guard` | `tests/checks/channel/rebuild-guard.test.ts` |
 | channel | `checks/lib/channel/resume-kickoff` | `tests/run/channel/resume-kickoff.spec.ts` |
 | channel | `checks/lib/channel/run-channel` | `tests/run/channel/run-driver-contract.spec.ts` |
 | channel | `checks/lib/channel/run-e2e` | `tests/run/channel/run-e2e.spec.ts` |
-| channel | `checks/lib/channel/runtime-clean-core` | `tests/checks/shared/runtime-layout.test.ts`<br>`tests/run/channel/runtime-clean.spec.ts` |
+| channel | `checks/lib/channel/runtime-clean-core` | `tests/checks/shared/runtime-layout.test.ts`<br>`tests/contracts/round7-wave4.spec.ts`<br>`tests/run/channel/runtime-clean.spec.ts` |
 | channel | `checks/lib/channel/session-lock-scan` | `tests/run/analyze/live-incident-core.spec.ts`<br>`tests/run/channel/session-lock-scan.spec.ts` |
 | channel | `checks/lib/channel/start-lock` | `tests/checks/channel/start-lock.test.ts` |
 | gates | `checks/lib/gates/acceptance-check` | `tests/run/gates/acceptance-check.spec.ts`<br>`tests/run/gates/bundle-scale-cross-check.spec.ts` |
-| gates | `checks/lib/gates/bundle-date-sanity` | `tests/run/gates/bundle-date-sanity.spec.ts` |
+| gates | `checks/lib/gates/bundle-date-sanity` | `tests/contracts/round7-wave5.spec.ts`<br>`tests/run/gates/bundle-date-sanity.spec.ts` |
 | gates | `checks/lib/gates/bundle-path` | `tests/run/gates/provenance.spec.ts` |
 | gates | `checks/lib/gates/evidence-audit-core` | `tests/contracts/skill-parser-contract.spec.ts`<br>`tests/pack/contract/template-contract.spec.ts`<br>`tests/run/gates/evidence-audit.spec.ts`<br>`tests/run/gates/provenance.spec.ts`<br>`tests/run/gates/text-encoding-equivalence.spec.ts` |
-| gates | `checks/lib/gates/findings-core` | `tests/contracts/markdown-metamorphic-oracle.spec.ts`<br>`tests/contracts/skill-parser-contract.spec.ts`<br>`tests/pack/contract/template-contract.spec.ts`<br>`tests/run/gates/findings-contract.spec.ts`<br>`tests/run/gates/text-encoding-equivalence.spec.ts`<br>`tests/run/gates/topics-contract.spec.ts`<br>`tests/run/gates/topics-parsing.spec.ts` |
+| gates | `checks/lib/gates/findings-core` | `tests/contracts/markdown-metamorphic-oracle.spec.ts`<br>`tests/contracts/round7-wave5.spec.ts`<br>`tests/contracts/skill-parser-contract.spec.ts`<br>`tests/pack/contract/template-contract.spec.ts`<br>`tests/run/gates/findings-contract.spec.ts`<br>`tests/run/gates/text-encoding-equivalence.spec.ts`<br>`tests/run/gates/topics-contract.spec.ts`<br>`tests/run/gates/topics-parsing.spec.ts` |
 | gates | `checks/lib/gates/node-gate-core` | `tests/run/gates/bundle-scale-cross-check.spec.ts`<br>`tests/run/gates/node-gate-delivery.spec.ts`<br>`tests/run/gates/node-gate-leads.spec.ts`<br>`tests/run/gates/node-gate-session.spec.ts` |
-| gates | `checks/lib/gates/node-gate-delivery-gate` | `tests/run/gates/node-gate-delivery.spec.ts`<br>`tests/run/gates/readiness-declaration.spec.ts`<br>`tests/run/gates/run-receipt.spec.ts` |
+| gates | `checks/lib/gates/node-gate-delivery-gate` | `tests/contracts/round7-wave5.spec.ts`<br>`tests/run/gates/node-gate-delivery.spec.ts`<br>`tests/run/gates/readiness-declaration.spec.ts`<br>`tests/run/gates/run-receipt.spec.ts` |
 | gates | `checks/lib/gates/node-gate-reader-gate` | `tests/run/gates/node-gate-reader.spec.ts` |
 | gates | `checks/lib/gates/node-gate-run-gates` | `tests/run/gates/findings-contract.spec.ts`<br>`tests/run/gates/node-gate-contracts.spec.ts`<br>`tests/run/gates/node-gate-leads.spec.ts`<br>`tests/run/gates/node-gate-session.spec.ts`<br>`tests/run/gates/text-encoding-equivalence.spec.ts` |
 | gates | `checks/lib/gates/plan-gate` | `tests/contracts/skill-parser-contract.spec.ts`<br>`tests/pack/contract/template-contract.spec.ts`<br>`tests/run/gates/node-gate-contracts.spec.ts`<br>`tests/run/gates/plan-gate.spec.ts`<br>`tests/run/gates/text-encoding-equivalence.spec.ts` |
-| gates | `checks/lib/gates/protocol-audit-core` | `tests/run/gates/bundle-scale-cross-check.spec.ts`<br>`tests/run/gates/prevention-negative-corpus.spec.ts`<br>`tests/run/gates/protocol-core.spec.ts` |
-| gates | `checks/lib/gates/protocol-core` | `tests/contracts/skill-parser-contract.spec.ts`<br>`tests/pack/contract/content-coverage.spec.ts`<br>`tests/pack/contract/method-presets-contract.spec.ts`<br>`tests/pack/defaults/research-defaults.spec.ts`<br>`tests/run/gates/protocol-core.spec.ts`<br>`tests/run/gates/topics-parsing.spec.ts` |
+| gates | `checks/lib/gates/protocol-audit-core` | `tests/contracts/round7-p0.spec.ts`<br>`tests/contracts/round7-wave5.spec.ts`<br>`tests/run/gates/bundle-scale-cross-check.spec.ts`<br>`tests/run/gates/prevention-negative-corpus.spec.ts`<br>`tests/run/gates/protocol-core.spec.ts` |
+| gates | `checks/lib/gates/protocol-core` | `tests/contracts/round7-wave5.spec.ts`<br>`tests/contracts/skill-parser-contract.spec.ts`<br>`tests/pack/contract/content-coverage.spec.ts`<br>`tests/pack/contract/method-presets-contract.spec.ts`<br>`tests/pack/defaults/research-defaults.spec.ts`<br>`tests/run/gates/protocol-core.spec.ts`<br>`tests/run/gates/topics-parsing.spec.ts` |
 | gates | `checks/lib/gates/provenance` | `tests/run/gates/provenance.spec.ts` |
-| gates | `checks/lib/gates/review-contract` | `tests/run/gates/review-contract.spec.ts` |
+| gates | `checks/lib/gates/review-contract` | `tests/contracts/round7-wave5.spec.ts`<br>`tests/run/gates/review-contract.spec.ts` |
 | gates | `checks/lib/gates/run-gate-cli` | — |
 | gates | `checks/lib/gates/run-source-node` | `tests/run/gates/run-context-node.spec.ts` |
 | gates | `checks/lib/gates/schema-scan-core` | `tests/contracts/markdown-metamorphic-oracle.spec.ts`<br>`tests/contracts/run-bundle-charter.spec.ts`<br>`tests/run/gates/node-gate-contracts.spec.ts`<br>`tests/run/gates/run-receipt.spec.ts`<br>`tests/run/gates/schema-scan.spec.ts` |
@@ -63,7 +63,7 @@
 | harness | `checks/lib/harness/clean-room` | — |
 | harness | `checks/lib/harness/clean-room-policy` | `tests/checks/harness/clean-room-policy.test.ts` |
 | harness | `checks/lib/harness/client-load-select` | `tests/run/harness/client-load-select.spec.ts` |
-| harness | `checks/lib/harness/e2e-sandbox` | `tests/checks/harness/e2e-sandbox.test.ts` |
+| harness | `checks/lib/harness/e2e-sandbox` | `tests/checks/harness/e2e-sandbox.test.ts`<br>`tests/contracts/round7-wave4.spec.ts` |
 | harness | `checks/lib/harness/exploratory-overlay` | `tests/run/harness/exploratory-overlay.spec.ts` |
 | harness | `checks/lib/harness/exploratory-session` | — |
 | harness | `checks/lib/harness/gates-cases` | `tests/checks/harness/verify-gates.test.ts`<br>`tests/checks/shared/doc-surface-shapes.test.ts` |
@@ -78,7 +78,7 @@
 | harness | `checks/lib/harness/replay-workspace` | `tests/run/harness/replay-workspace.spec.ts` |
 | harness | `checks/lib/harness/role-picker` | `tests/checks/harness/role-picker.test.ts` |
 | harness | `checks/lib/harness/run-accept-fixture` | `tests/run/harness/run-accept-fixture.spec.ts` |
-| harness | `checks/lib/harness/run-lock` | `tests/run/harness/run-lock.spec.ts` |
+| harness | `checks/lib/harness/run-lock` | `tests/contracts/round7-p0.spec.ts`<br>`tests/run/harness/run-lock.spec.ts` |
 | harness | `checks/lib/harness/scripted-messages-mock` | — |
 | harness | `checks/lib/harness/session-lock-probe` | — |
 | harness | `checks/lib/harness/smoke-checks` | — |
@@ -86,7 +86,7 @@
 | harness | `checks/lib/harness/source-identity` | `tests/checks/harness/baseline-preflight.test.ts` |
 | harness | `checks/lib/harness/vendor-artifacts` | `tests/run/harness/vendor-artifacts.spec.ts` |
 | harness | `checks/lib/harness/viewport-geometry` | `tests/run/harness/viewport-geometry.spec.ts` |
-| harness | `checks/lib/harness/write-boundary` | `tests/checks/harness/write-boundary.test.ts` |
+| harness | `checks/lib/harness/write-boundary` | `tests/checks/harness/write-boundary.test.ts`<br>`tests/contracts/round7-wave4.spec.ts` |
 | probes | `checks/lib/probes/collateral-check` | `tests/run/probes/eval-stats.spec.ts` |
 | probes | `checks/lib/probes/direct-authorization-boundary` | `tests/run/probes/entry-chain-probe.spec.ts` |
 | probes | `checks/lib/probes/eval-stats` | `tests/run/probes/agent-eval.spec.ts`<br>`tests/run/probes/eval-stats.spec.ts` |
@@ -132,11 +132,11 @@
 | shared | `checks/lib/shared/artifact-freshness` | `tests/checks/shared/artifact-freshness.test.ts` |
 | shared | `checks/lib/shared/boot-port` | `tests/run/harness/port-reclaim.spec.ts` |
 | shared | `checks/lib/shared/cdp-driver` | — |
-| shared | `checks/lib/shared/cli-entry` | `tests/checks/shared/cli-entry.test.ts`<br>`tests/run/gates/gate-cli-args.spec.ts` |
+| shared | `checks/lib/shared/cli-entry` | `tests/checks/shared/cli-entry.test.ts`<br>`tests/contracts/round7-p0.spec.ts`<br>`tests/run/gates/gate-cli-args.spec.ts` |
 | shared | `checks/lib/shared/cli-exit` | `tests/checks/shared/cli-exit-contract.test.ts` |
 | shared | `checks/lib/shared/env` | `tests/run/channel/env-credentials.spec.ts` |
 | shared | `checks/lib/shared/final-version` | `tests/run/gates/final-version.spec.ts` |
-| shared | `checks/lib/shared/frontmatter` | `tests/contracts/skill-parser-contract.spec.ts`<br>`tests/run/gates/protocol-core.spec.ts`<br>`tests/run/shared/frontmatter.spec.ts` |
+| shared | `checks/lib/shared/frontmatter` | `tests/contracts/round7-p0.spec.ts`<br>`tests/contracts/skill-parser-contract.spec.ts`<br>`tests/run/gates/protocol-core.spec.ts`<br>`tests/run/shared/frontmatter.spec.ts` |
 | shared | `checks/lib/shared/hitl-provenance` | `tests/run/channel/ask-drive.spec.ts`<br>`tests/run/channel/hitl-provenance.spec.ts`<br>`tests/run/gates/node-gate-witness.spec.ts` |
 | shared | `checks/lib/shared/local-date` | `tests/checks/shared/local-date-usage.test.ts`<br>`tests/run/gates/schema-scan.spec.ts`<br>`tests/run/shared/local-date.spec.ts` |
 | shared | `checks/lib/shared/node-gate-contracts` | `tests/contracts/verdict-conformance.spec.ts`<br>`tests/run/channel/ask-drive.spec.ts`<br>`tests/run/gates/node-gate-contracts.spec.ts`<br>`tests/run/gates/node-gate-delivery.spec.ts`<br>`tests/run/gates/readiness-declaration.spec.ts`<br>`tests/run/gates/review-readiness.spec.ts` |
@@ -156,7 +156,7 @@
 | shared | `checks/lib/shared/safe-write` | `tests/checks/shared/safe-write.test.ts` |
 | shared | `checks/lib/shared/sandbox-capability` | `tests/run/shared/sandbox-capability.spec.ts` |
 | shared | `checks/lib/shared/secret-scan` | `tests/run/shared/secret-scan.spec.ts` |
-| shared | `checks/lib/shared/session-log` | `tests/run/gates/verdict-audit-fixture.spec.ts`<br>`tests/run/shared/run-state.spec.ts`<br>`tests/run/shared/session-log.spec.ts` |
+| shared | `checks/lib/shared/session-log` | `tests/contracts/round7-wave4.spec.ts`<br>`tests/run/gates/verdict-audit-fixture.spec.ts`<br>`tests/run/shared/run-state.spec.ts`<br>`tests/run/shared/session-log.spec.ts` |
 | shared | `checks/lib/shared/skill-golden` | `tests/checks/shared/skill-golden.test.ts` |
 | shared | `checks/lib/shared/startup-hint` | `tests/run/channel/startup-hint.spec.ts` |
 | shared | `checks/lib/shared/turn-shape` | `tests/run/shared/turn-shape.spec.ts` |
@@ -183,48 +183,48 @@
 | domain | 模块 | 测试 |
 |---|---|---|
 | events | `events/activity-fold` | `tests/cockpit/shared/i18n.spec.ts`<br>`tests/run/harness/replay-fixtures.spec.ts`<br>`tests/run/shared/activity-fold.spec.ts` |
-| events | `events/hitl-fold` | `tests/cockpit/lib/events/status-feed.spec.ts`<br>`tests/cockpit/shared/i18n.spec.ts`<br>`tests/run/channel/hitl-fold.spec.ts`<br>`tests/run/gates/node-gate-witness.spec.ts`<br>`tests/vendor/prevention-seam-parity.vendor.spec.ts` |
-| events | `events/journal-wire` | `tests/pack/contract/cross-surface-matrices.spec.ts`<br>`tests/pack/contract/host-session-titles.spec.ts`<br>`tests/run/shared/journal-wire.spec.ts`<br>`tests/vendor/path-parity.vendor.spec.ts` |
+| events | `events/hitl-fold` | `tests/cockpit/lib/events/status-feed.spec.ts`<br>`tests/cockpit/shared/i18n.spec.ts`<br>`tests/contracts/round7-wave1.spec.ts`<br>`tests/run/channel/hitl-fold.spec.ts`<br>`tests/run/gates/node-gate-witness.spec.ts`<br>`tests/vendor/prevention-seam-parity.vendor.spec.ts` |
+| events | `events/journal-wire` | `tests/contracts/round7-wave1.spec.ts`<br>`tests/contracts/round7-wave3.spec.ts`<br>`tests/pack/contract/cross-surface-matrices.spec.ts`<br>`tests/pack/contract/host-session-titles.spec.ts`<br>`tests/run/shared/journal-wire.spec.ts`<br>`tests/vendor/path-parity.vendor.spec.ts` |
 | events | `events/member-activity` | `tests/cockpit/client/research-status/status-feed-behavior.spec.ts`<br>`tests/cockpit/shared/i18n.spec.ts`<br>`tests/run/shared/member-activity-fold.spec.ts` |
 | events | `events/patch-targets` | `tests/run/shared/journal-wire.spec.ts`<br>`tests/vendor/patch-targets-parity.vendor.spec.ts` |
-| events | `events/research-projection` | `tests/cockpit/client/research-session-row.spec.ts`<br>`tests/cockpit/lib/events/research-projection.spec.ts`<br>`tests/cockpit/lib/run/showcase-fixture.spec.ts`<br>`tests/cockpit/lib/workspace/sidebar-partition.spec.ts`<br>`tests/pack/contract/host-projection-plugin.spec.ts`<br>`tests/pack/contract/run-anchor.spec.ts`<br>`tests/run/harness/crash-recovery-replay.spec.ts` |
+| events | `events/research-projection` | `tests/cockpit/client/research-session-row.spec.ts`<br>`tests/cockpit/lib/events/research-projection.spec.ts`<br>`tests/cockpit/lib/run/showcase-fixture.spec.ts`<br>`tests/cockpit/lib/workspace/sidebar-partition.spec.ts`<br>`tests/contracts/round7-p0.spec.ts`<br>`tests/contracts/round7-wave1.spec.ts`<br>`tests/pack/contract/host-projection-plugin.spec.ts`<br>`tests/pack/contract/run-anchor.spec.ts`<br>`tests/run/harness/crash-recovery-replay.spec.ts` |
 | events | `events/research-references` | `tests/cockpit/lib/events/research-references.spec.ts` |
 | events | `events/run-anchor` | `tests/pack/contract/run-anchor.spec.ts` |
 | events | `events/stream-failure` | `tests/run/shared/stream-failure.spec.ts` |
 | events | `events/team-members` | `tests/cockpit/client/final-studio-r2.spec.ts`<br>`tests/cockpit/lib/events/team-members.spec.ts` |
 | events | `events/tool-card` | `tests/cockpit/client/final-studio-r2.spec.ts`<br>`tests/cockpit/shared/i18n.spec.ts`<br>`tests/run/harness/replay-fixtures.spec.ts`<br>`tests/run/shared/tool-card.spec.ts` |
-| method-library | `method-library/library-fold` | `tests/cockpit/client/builtin-display.spec.ts`<br>`tests/cockpit/client/method-library/locales.spec.ts`<br>`tests/cockpit/client/method-library/method-library-hooks.spec.ts`<br>`tests/cockpit/client/method-library/method-library-model.spec.ts`<br>`tests/cockpit/client/method-library/method-library-state-machine.spec.ts`<br>`tests/cockpit/client/method-library/method-library-views.spec.ts`<br>`tests/cockpit/lib/method-library/library-fold.spec.ts`<br>`tests/cockpit/lib/method-library/library-heading-codec.spec.ts`<br>`tests/cockpit/lib/method-library/library-heading-consistency.spec.ts`<br>`tests/cockpit/lib/method-library/method-library-write.spec.ts`<br>`tests/cockpit/lib/run/receipt-fold.spec.ts`<br>`tests/cockpit/shared/client-pure-logic.spec.ts`<br>`tests/contracts/markdown-metamorphic-oracle.spec.ts`<br>`tests/contracts/skill-parser-contract.spec.ts`<br>`tests/pack/contract/method-library-tool-defaults.spec.ts`<br>`tests/run/gates/text-encoding-equivalence.spec.ts` |
+| method-library | `method-library/library-fold` | `tests/cockpit/client/builtin-display.spec.ts`<br>`tests/cockpit/client/method-library/locales.spec.ts`<br>`tests/cockpit/client/method-library/method-library-hooks.spec.ts`<br>`tests/cockpit/client/method-library/method-library-model.spec.ts`<br>`tests/cockpit/client/method-library/method-library-state-machine.spec.ts`<br>`tests/cockpit/client/method-library/method-library-views.spec.ts`<br>`tests/cockpit/lib/method-library/library-fold.spec.ts`<br>`tests/cockpit/lib/method-library/library-heading-codec.spec.ts`<br>`tests/cockpit/lib/method-library/library-heading-consistency.spec.ts`<br>`tests/cockpit/lib/method-library/method-library-write.spec.ts`<br>`tests/cockpit/lib/run/receipt-fold.spec.ts`<br>`tests/cockpit/shared/client-pure-logic.spec.ts`<br>`tests/contracts/markdown-metamorphic-oracle.spec.ts`<br>`tests/contracts/round7-p0.spec.ts`<br>`tests/contracts/skill-parser-contract.spec.ts`<br>`tests/pack/contract/method-library-tool-defaults.spec.ts`<br>`tests/run/gates/text-encoding-equivalence.spec.ts` |
 | method-library | `method-library/method-draft` | `tests/cockpit/client/method-library/method-library-state-machine.spec.ts`<br>`tests/cockpit/client/method-library/method-library-views.spec.ts`<br>`tests/cockpit/lib/method-library/method-draft.spec.ts` |
 | method-library | `method-library/method-index` | `tests/cockpit/lib/method-library/method-index.spec.ts` |
 | method-library | `method-library/method-library-commands` | `tests/cockpit/lib/method-library/method-library-commands.spec.ts`<br>`tests/pack/contract/host-title-state-machine.spec.ts` |
 | method-library | `method-library/method-library-events` | `tests/cockpit/client/method-library/method-library-queue.spec.ts`<br>`tests/cockpit/lib/method-library/method-library-events.spec.ts` |
 | method-library | `method-library/method-library-hash` | `tests/cockpit/lib/method-library/method-library-read.spec.ts` |
-| method-library | `method-library/method-library-operation` | `tests/cockpit/lib/method-library/method-library-commands.spec.ts`<br>`tests/cockpit/lib/method-library/method-library-write.spec.ts` |
+| method-library | `method-library/method-library-operation` | `tests/cockpit/lib/method-library/method-library-commands.spec.ts`<br>`tests/cockpit/lib/method-library/method-library-write.spec.ts`<br>`tests/contracts/round7-wave1.spec.ts` |
 | method-library | `method-library/method-library-operation-state` | `tests/cockpit/client/method-library/method-library-model.spec.ts`<br>`tests/cockpit/client/method-library/method-library-state-machine.spec.ts`<br>`tests/cockpit/lib/method-library/method-library-operation-state.spec.ts` |
 | method-library | `method-library/method-library-read` | `tests/cockpit/client/defaults/defaults-store.spec.ts`<br>`tests/cockpit/client/method-library/method-library-hooks.spec.ts`<br>`tests/cockpit/client/method-library/method-library-queue.spec.ts`<br>`tests/cockpit/client/method-library/method-library-state-machine.spec.ts`<br>`tests/cockpit/lib/method-library/method-library-read.spec.ts` |
 | method-library | `method-library/method-library-source` | `tests/cockpit/lib/method-library/method-library-read.spec.ts`<br>`tests/cockpit/lib/method-library/run-source-picker.spec.ts` |
-| method-library | `method-library/method-library-write` | `tests/cockpit/lib/method-library/library-fold.spec.ts`<br>`tests/cockpit/lib/method-library/library-heading-codec.spec.ts`<br>`tests/cockpit/lib/method-library/library-heading-consistency.spec.ts`<br>`tests/cockpit/lib/method-library/method-library-write.spec.ts` |
+| method-library | `method-library/method-library-write` | `tests/cockpit/lib/method-library/library-fold.spec.ts`<br>`tests/cockpit/lib/method-library/library-heading-codec.spec.ts`<br>`tests/cockpit/lib/method-library/library-heading-consistency.spec.ts`<br>`tests/cockpit/lib/method-library/method-library-write.spec.ts`<br>`tests/contracts/round7-p0.spec.ts` |
 | method-library | `method-library/method-of-question` | `tests/cockpit/lib/method-library/method-of-question.spec.ts`<br>`tests/contracts/markdown-metamorphic-oracle.spec.ts` |
 | plan | `plan/graph-model` | `tests/cockpit/lib/plan/graph-model.spec.ts`<br>`tests/cockpit/lib/plan/plan-index.spec.ts`<br>`tests/cockpit/lib/run/showcase-fixture.spec.ts`<br>`tests/cockpit/shared/i18n.spec.ts` |
 | plan | `plan/plan-diff` | `tests/cockpit/lib/plan/plan-diff.spec.ts`<br>`tests/cockpit/lib/plan/plan-mdast.spec.ts`<br>`tests/cockpit/shared/i18n.spec.ts` |
 | plan | `plan/plan-graph` | `tests/cockpit/lib/plan/plan-graph.spec.ts`<br>`tests/cockpit/shared/i18n.spec.ts` |
-| plan | `plan/plan-index` | `tests/cockpit/client/research-graph/graph-state.spec.ts`<br>`tests/cockpit/lib/plan/graph-model.spec.ts`<br>`tests/cockpit/lib/plan/plan-diff.spec.ts`<br>`tests/cockpit/lib/plan/plan-index.spec.ts`<br>`tests/cockpit/lib/plan/plan-mdast.spec.ts`<br>`tests/cockpit/lib/run/showcase-fixture.spec.ts`<br>`tests/cockpit/shared/i18n.spec.ts`<br>`tests/contracts/skill-parser-contract.spec.ts` |
-| review | `review/review-readiness` | `tests/cockpit/lib/run/artifact-read.spec.ts`<br>`tests/contracts/markdown-mask-conformance.spec.ts`<br>`tests/contracts/markdown-metamorphic-oracle.spec.ts`<br>`tests/contracts/skill-parser-contract.spec.ts`<br>`tests/contracts/verdict-conformance.spec.ts`<br>`tests/run/gates/prevention-negative-corpus.spec.ts`<br>`tests/run/gates/protocol-core.spec.ts`<br>`tests/run/gates/readiness-declaration.spec.ts`<br>`tests/run/gates/review-readiness-property.spec.ts`<br>`tests/run/gates/review-readiness.spec.ts`<br>`tests/run/gates/run-context.spec.ts`<br>`tests/run/gates/schema-scan.spec.ts`<br>`tests/run/gates/text-encoding-equivalence.spec.ts`<br>`tests/run/harness/run-accept-fixture.spec.ts`<br>`tests/run/probes/agent-eval.spec.ts` |
+| plan | `plan/plan-index` | `tests/cockpit/client/research-graph/graph-state.spec.ts`<br>`tests/cockpit/lib/plan/graph-model.spec.ts`<br>`tests/cockpit/lib/plan/plan-diff.spec.ts`<br>`tests/cockpit/lib/plan/plan-index.spec.ts`<br>`tests/cockpit/lib/plan/plan-mdast.spec.ts`<br>`tests/cockpit/lib/run/showcase-fixture.spec.ts`<br>`tests/cockpit/shared/i18n.spec.ts`<br>`tests/contracts/round7-wave1.spec.ts`<br>`tests/contracts/skill-parser-contract.spec.ts` |
+| review | `review/review-readiness` | `tests/cockpit/lib/run/artifact-read.spec.ts`<br>`tests/contracts/markdown-mask-conformance.spec.ts`<br>`tests/contracts/markdown-metamorphic-oracle.spec.ts`<br>`tests/contracts/round7-wave1.spec.ts`<br>`tests/contracts/skill-parser-contract.spec.ts`<br>`tests/contracts/verdict-conformance.spec.ts`<br>`tests/run/gates/prevention-negative-corpus.spec.ts`<br>`tests/run/gates/protocol-core.spec.ts`<br>`tests/run/gates/readiness-declaration.spec.ts`<br>`tests/run/gates/review-readiness-property.spec.ts`<br>`tests/run/gates/review-readiness.spec.ts`<br>`tests/run/gates/run-context.spec.ts`<br>`tests/run/gates/schema-scan.spec.ts`<br>`tests/run/gates/text-encoding-equivalence.spec.ts`<br>`tests/run/harness/run-accept-fixture.spec.ts`<br>`tests/run/probes/agent-eval.spec.ts` |
 | run | `run/artifact-content` | `tests/cockpit/lib/run/artifact-content.spec.ts`<br>`tests/cockpit/lib/run/run-property.spec.ts`<br>`tests/run/shared/run-fold.spec.ts` |
-| run | `run/artifact-read` | `tests/cockpit/client/final-evidence.spec.ts`<br>`tests/cockpit/client/research-final/final-studio-sub.spec.ts`<br>`tests/cockpit/client/research-final/html-views.spec.ts`<br>`tests/cockpit/client/v61-final-html.spec.ts`<br>`tests/cockpit/lib/run/artifact-read.spec.ts`<br>`tests/cockpit/lib/run/claims-verdicts.spec.ts`<br>`tests/pack/contract/core-decoupling.spec.ts`<br>`tests/run/gates/prevention-parsegap-parity.spec.ts` |
+| run | `run/artifact-read` | `tests/cockpit/client/final-evidence.spec.ts`<br>`tests/cockpit/client/research-final/final-studio-sub.spec.ts`<br>`tests/cockpit/client/research-final/html-views.spec.ts`<br>`tests/cockpit/client/v61-final-html.spec.ts`<br>`tests/cockpit/lib/run/artifact-read.spec.ts`<br>`tests/cockpit/lib/run/claims-verdicts.spec.ts`<br>`tests/contracts/round7-p0.spec.ts`<br>`tests/pack/contract/core-decoupling.spec.ts`<br>`tests/run/gates/prevention-parsegap-parity.spec.ts` |
 | run | `run/binding-trust` | `tests/run/gates/binding-trust.spec.ts` |
 | run | `run/brief-fold` | `tests/cockpit/lib/run/brief-fold.spec.ts`<br>`tests/cockpit/lib/run/run-property.spec.ts`<br>`tests/cockpit/shared/i18n.spec.ts` |
 | run | `run/brief-schema` | `tests/cockpit/client/research-final/brief-view.spec.ts`<br>`tests/cockpit/client/research-final/final-studio-sub.spec.ts`<br>`tests/cockpit/lib/run/artifact-read.spec.ts`<br>`tests/cockpit/lib/run/brief-deck.spec.ts`<br>`tests/cockpit/shared/research-bugs-657-679.spec.ts`<br>`tests/pack/contract/core-decoupling.spec.ts`<br>`tests/pack/contract/research-brief-contract.spec.ts` |
 | run | `run/bundle-bind` | `tests/run/gates/bundle-bind.spec.ts` |
-| run | `run/citation-linkify` | `tests/cockpit/lib/run/citation-linkify.spec.ts` |
+| run | `run/citation-linkify` | `tests/cockpit/lib/run/citation-linkify.spec.ts`<br>`tests/contracts/round7-wave1.spec.ts` |
 | run | `run/claims-verdicts` | `tests/cockpit/client/research-final/final-loading-state-machine.spec.ts`<br>`tests/cockpit/client/research-final/final-studio-sub.spec.ts`<br>`tests/cockpit/lib/run/artifact-read.spec.ts`<br>`tests/cockpit/lib/run/claims-verdicts.spec.ts`<br>`tests/cockpit/lib/run/evidence-preview.spec.ts`<br>`tests/cockpit/lib/run/showcase-fixture.spec.ts`<br>`tests/run/gates/bundle-scale-cross-check.spec.ts` |
 | run | `run/deck-html` | `tests/cockpit/lib/run/brief-deck.spec.ts`<br>`tests/cockpit/shared/research-bugs-657-679.spec.ts` |
-| run | `run/evidence-card` | `tests/cockpit/client/final-evidence.spec.ts`<br>`tests/cockpit/lib/run/evidence-card.spec.ts`<br>`tests/contracts/markdown-metamorphic-oracle.spec.ts`<br>`tests/run/gates/final-target.spec.ts` |
+| run | `run/evidence-card` | `tests/cockpit/client/final-evidence.spec.ts`<br>`tests/cockpit/lib/run/evidence-card.spec.ts`<br>`tests/contracts/markdown-metamorphic-oracle.spec.ts`<br>`tests/contracts/round7-wave1.spec.ts`<br>`tests/run/gates/final-target.spec.ts` |
 | run | `run/evidence-matrix` | `tests/cockpit/client/research-status/radar-interactive.spec.ts`<br>`tests/cockpit/lib/run/evidence-matrix.spec.ts`<br>`tests/cockpit/lib/run/showcase-fixture.spec.ts`<br>`tests/cockpit/shared/v55-studio-contracts.spec.ts`<br>`tests/run/gates/bundle-scale-cross-check.spec.ts` |
 | run | `run/evidence-preview` | `tests/cockpit/client/research-final/final-studio-sub.spec.ts`<br>`tests/cockpit/lib/run/evidence-preview.spec.ts`<br>`tests/cockpit/lib/run/showcase-fixture.spec.ts`<br>`tests/cockpit/shared/i18n.spec.ts`<br>`tests/cockpit/shared/v55-studio-contracts.spec.ts`<br>`tests/contracts/markdown-metamorphic-oracle.spec.ts` |
 | run | `run/final-availability` | `tests/cockpit/lib/run/final-availability.spec.ts` |
-| run | `run/final-target` | `tests/cockpit/client/research-final/final-loading-state-machine.spec.ts`<br>`tests/cockpit/client/v61-final-html.spec.ts`<br>`tests/cockpit/lib/run/brief-deck.spec.ts`<br>`tests/cockpit/lib/run/run-property.spec.ts`<br>`tests/contracts/present-version-conformance.spec.ts`<br>`tests/pack/contract/core-decoupling.spec.ts`<br>`tests/run/gates/final-target.spec.ts`<br>`tests/run/gates/prevention-negative-corpus.spec.ts`<br>`tests/run/gates/prevention-parsegap-parity.spec.ts`<br>`tests/run/gates/run-receipt.spec.ts` |
-| run | `run/health` | `tests/cockpit/lib/run/health.spec.ts` |
+| run | `run/final-target` | `tests/cockpit/client/research-final/final-loading-state-machine.spec.ts`<br>`tests/cockpit/client/v61-final-html.spec.ts`<br>`tests/cockpit/lib/run/brief-deck.spec.ts`<br>`tests/cockpit/lib/run/run-property.spec.ts`<br>`tests/contracts/present-version-conformance.spec.ts`<br>`tests/contracts/round7-p0.spec.ts`<br>`tests/pack/contract/core-decoupling.spec.ts`<br>`tests/run/gates/final-target.spec.ts`<br>`tests/run/gates/prevention-negative-corpus.spec.ts`<br>`tests/run/gates/prevention-parsegap-parity.spec.ts`<br>`tests/run/gates/run-receipt.spec.ts` |
+| run | `run/health` | `tests/cockpit/lib/run/health.spec.ts`<br>`tests/contracts/round7-wave1.spec.ts` |
 | run | `run/protocol-fold` | `tests/cockpit/lib/run/artifact-read.spec.ts`<br>`tests/cockpit/lib/run/protocol-fold.spec.ts`<br>`tests/cockpit/lib/run/showcase-fixture.spec.ts`<br>`tests/cockpit/shared/v55-studio-contracts.spec.ts`<br>`tests/run/gates/bundle-scale-cross-check.spec.ts` |
 | run | `run/receipt-fold` | `tests/cockpit/lib/run/receipt-fold.spec.ts`<br>`tests/cockpit/shared/i18n.spec.ts` |
 | run | `run/rerun-triage` | `tests/cockpit/client/final-evidence.spec.ts`<br>`tests/cockpit/lib/run/rerun-triage.spec.ts`<br>`tests/cockpit/lib/run/showcase-fixture.spec.ts`<br>`tests/cockpit/shared/i18n.spec.ts`<br>`tests/contracts/markdown-metamorphic-oracle.spec.ts`<br>`tests/contracts/rerun-triage-contract.spec.ts` |
@@ -235,7 +235,7 @@
 | shared | `shared/error-detail` | `tests/cockpit/lib/shared/error-detail.spec.ts` |
 | shared | `shared/i18n` | `tests/cockpit/client/builtin-display.spec.ts`<br>`tests/cockpit/client/coach-sessions.spec.ts`<br>`tests/cockpit/client/final-evidence.spec.ts`<br>`tests/cockpit/client/host-capability-matrix.spec.ts`<br>`tests/cockpit/client/method-library/locales.spec.ts`<br>`tests/cockpit/client/research-final/final-loading-state-machine.spec.ts`<br>`tests/cockpit/client/research-final/final-studio-sub.spec.ts`<br>`tests/cockpit/client/research-graph/graph-notices.spec.ts`<br>`tests/cockpit/client/research-status/protocol-radar.spec.ts`<br>`tests/cockpit/client/research-status/radar-interactive.spec.ts`<br>`tests/cockpit/client/research-status/status-feed-behavior.spec.ts`<br>`tests/cockpit/client/runs-view-ownership.spec.ts`<br>`tests/cockpit/client/start-card.spec.ts`<br>`tests/cockpit/client/v60-inbox-contracts.spec.ts`<br>`tests/cockpit/client/v60-reading-contracts.spec.ts`<br>`tests/cockpit/client/v61-final-html.spec.ts`<br>`tests/cockpit/lib/events/research-references.spec.ts`<br>`tests/cockpit/shared/i18n.spec.ts` |
 | shared | `shared/json-strict` | `tests/pack/contract/core-decoupling.spec.ts` |
-| shared | `shared/markdown-mask` | `tests/cockpit/lib/shared/markdown-mask-diff.spec.ts`<br>`tests/contracts/markdown-mask-conformance.spec.ts`<br>`tests/contracts/skill-parser-contract.spec.ts` |
+| shared | `shared/markdown-mask` | `tests/cockpit/lib/shared/markdown-mask-diff.spec.ts`<br>`tests/contracts/markdown-mask-conformance.spec.ts`<br>`tests/contracts/round7-p0.spec.ts`<br>`tests/contracts/skill-parser-contract.spec.ts` |
 | shared | `shared/text-fold` | `tests/cockpit/lib/run/artifact-content.spec.ts`<br>`tests/cockpit/lib/run/artifact-read.spec.ts`<br>`tests/cockpit/lib/shared/text-fold.spec.ts` |
 | shared | `shared/uuid` | `tests/cockpit/lib/shared/uuid.spec.ts` |
 | shared | `shared/version-range` | `mcp/tests/unit/cli-entry.spec.ts`<br>`tests/pack/scripts/presets.spec.ts`<br>`tests/pack/scripts/version-range.spec.ts` |
@@ -251,7 +251,7 @@
 |---|---|---|
 | (root) | `apply` | `tests/cockpit/client/browser-plugin.spec.ts` |
 | contract | `contract/BrandMark` | `tests/cockpit/client/method-library/locales.spec.ts` |
-| contract | `contract/builtin-display` | `tests/cockpit/client/builtin-display.spec.ts`<br>`tests/cockpit/client/research-status/protocol-radar.spec.ts` |
+| contract | `contract/builtin-display` | `tests/cockpit/client/builtin-display.spec.ts`<br>`tests/cockpit/client/research-status/protocol-radar.spec.ts`<br>`tests/contracts/round7-wave2.spec.ts` |
 | contract | `contract/coach-sessions` | `tests/cockpit/client/coach-sessions.spec.ts` |
 | contract | `contract/cross-panel-state` | `tests/cockpit/client/cross-panel-state-machine.spec.ts` |
 | contract | `contract/css-modules.d` | — |
@@ -267,7 +267,7 @@
 | contract | `contract/prefill` | `tests/cockpit/client/research-final/prefill.spec.ts`<br>`tests/cockpit/shared/research-bugs-657-679.spec.ts`<br>`tests/cockpit/shared/ui-perturbation-contract.spec.ts` |
 | contract | `contract/rightbar-nav` | `tests/cockpit/client/assembled-client-boot.spec.ts`<br>`tests/cockpit/client/cross-panel-state-machine.spec.ts`<br>`tests/cockpit/client/host-capability-matrix.spec.ts`<br>`tests/cockpit/client/product-startup.spec.ts`<br>`tests/cockpit/client/research-bugs-640-656.spec.ts`<br>`tests/cockpit/client/v60-reading-contracts.spec.ts`<br>`tests/cockpit/shared/research-bugs-657-679.spec.ts`<br>`tests/cockpit/shared/ui-perturbation-contract.spec.ts`<br>`tests/cockpit/shared/v55-studio-contracts.spec.ts` |
 | contract | `contract/run-source-browser` | `tests/cockpit/client/remote-stream-cockpit.spec.ts`<br>`tests/cockpit/client/run-source-browser.spec.ts` |
-| contract | `contract/session-follow` | `tests/cockpit/client/delivery-watch.spec.ts`<br>`tests/cockpit/client/remote-stream-cockpit.spec.ts`<br>`tests/cockpit/client/research-tabs.spec.ts`<br>`tests/cockpit/client/runs-view-ownership.spec.ts`<br>`tests/cockpit/client/session-follow-pbt.spec.ts`<br>`tests/cockpit/client/session-follow.spec.ts`<br>`tests/cockpit/client/session-stream-store-pbt.spec.ts`<br>`tests/cockpit/client/session-stream-store-terminal-matrix.spec.ts`<br>`tests/cockpit/client/session-stream-store.spec.ts` |
+| contract | `contract/session-follow` | `tests/cockpit/client/delivery-watch.spec.ts`<br>`tests/cockpit/client/remote-stream-cockpit.spec.ts`<br>`tests/cockpit/client/research-tabs.spec.ts`<br>`tests/cockpit/client/runs-view-ownership.spec.ts`<br>`tests/cockpit/client/session-follow-pbt.spec.ts`<br>`tests/cockpit/client/session-follow.spec.ts`<br>`tests/cockpit/client/session-stream-store-pbt.spec.ts`<br>`tests/cockpit/client/session-stream-store-terminal-matrix.spec.ts`<br>`tests/cockpit/client/session-stream-store.spec.ts`<br>`tests/contracts/round7-wave2.spec.ts` |
 | contract | `contract/session-observation` | `tests/cockpit/client/host-capability-matrix.spec.ts`<br>`tests/cockpit/client/research-bugs-640-656.spec.ts` |
 | contract | `contract/session-start-ownership` | `tests/cockpit/client/host-capability-matrix.spec.ts`<br>`tests/cockpit/client/research-bugs-640-656.spec.ts`<br>`tests/cockpit/shared/research-bugs-657-679.spec.ts` |
 | contract | `contract/session-stream-store` | `tests/cockpit/client/session-stream-store-pbt.spec.ts`<br>`tests/cockpit/client/session-stream-store-terminal-matrix.spec.ts`<br>`tests/cockpit/client/session-stream-store.spec.ts` |
@@ -324,7 +324,7 @@
 | research-final | `research-final/useEvidencePreview` | `tests/cockpit/client/research-final/final-studio-sub.spec.ts` |
 | research-graph | `research-graph/DagMap` | `tests/cockpit/client/research-graph/dag-map.spec.ts` |
 | research-graph | `research-graph/format` | `tests/cockpit/shared/client-pure-logic.spec.ts` |
-| research-graph | `research-graph/graph-state` | `tests/cockpit/client/research-graph/graph-state.spec.ts`<br>`tests/cockpit/client/research-graph/state-note.spec.ts` |
+| research-graph | `research-graph/graph-state` | `tests/cockpit/client/research-graph/graph-state.spec.ts`<br>`tests/cockpit/client/research-graph/state-note.spec.ts`<br>`tests/contracts/round7-wave2.spec.ts` |
 | research-graph | `research-graph/GraphNotices` | `tests/cockpit/client/research-graph/graph-notices.spec.ts` |
 | research-graph | `research-graph/GraphVersionRail` | — |
 | research-graph | `research-graph/NodeCard` | `tests/cockpit/client/research-graph/graph-notices.spec.ts` |
@@ -377,18 +377,18 @@
 
 | 模块 | 测试 |
 |---|---|
-| `artifacts` | `mcp/tests/unit/service-idempotency.spec.ts`<br>`tests/contracts/markdown-metamorphic-oracle.spec.ts` |
-| `bootstrap` | `mcp/tests/unit/deals-guard-compat.spec.ts`<br>`mcp/tests/unit/service-idempotency.spec.ts` |
+| `artifacts` | `mcp/tests/unit/round7-wave4.spec.ts`<br>`mcp/tests/unit/service-idempotency.spec.ts`<br>`tests/contracts/markdown-metamorphic-oracle.spec.ts` |
+| `bootstrap` | `mcp/tests/unit/deals-guard-compat.spec.ts`<br>`mcp/tests/unit/round7-p0.spec.ts`<br>`mcp/tests/unit/service-idempotency.spec.ts` |
 | `cli-entry` | `mcp/tests/unit/cli-entry.spec.ts` |
-| `doctor` | `mcp/tests/unit/cli-entry.spec.ts`<br>`mcp/tests/unit/deals-guard-compat.spec.ts` |
+| `doctor` | `mcp/tests/unit/cli-entry.spec.ts`<br>`mcp/tests/unit/deals-guard-compat.spec.ts`<br>`mcp/tests/unit/round7-wave4.spec.ts` |
 | `fake-runner` | `mcp/tests/unit/deals-guard-compat.spec.ts`<br>`mcp/tests/unit/http-server.spec.ts`<br>`mcp/tests/unit/service-idempotency.spec.ts` |
-| `hitl-resolver` | `mcp/tests/unit/hitl-resolver.spec.ts` |
+| `hitl-resolver` | `mcp/tests/unit/hitl-resolver.spec.ts`<br>`mcp/tests/unit/round7-p0.spec.ts` |
 | `http-server` | `mcp/tests/unit/deals-guard-compat.spec.ts`<br>`mcp/tests/unit/http-server.spec.ts` |
 | `index` | `mcp/tests/unit/cli-entry.spec.ts` |
 | `schemas` | — |
 | `sdk-client` | `mcp/tests/unit/deals-guard-compat.spec.ts` |
 | `sdk-runner` | `mcp/tests/unit/service-idempotency.spec.ts` |
 | `service` | `mcp/tests/unit/deals-guard-compat.spec.ts`<br>`mcp/tests/unit/http-server.spec.ts`<br>`mcp/tests/unit/service-idempotency.spec.ts` |
-| `stdio-client` | `mcp/tests/unit/service-idempotency.spec.ts` |
+| `stdio-client` | `mcp/tests/unit/round7-wave4.spec.ts`<br>`mcp/tests/unit/service-idempotency.spec.ts` |
 | `tools` | `mcp/tests/unit/deals-guard-compat.spec.ts`<br>`mcp/tests/unit/service-idempotency.spec.ts` |
 | `types` | `mcp/tests/unit/hitl-resolver.spec.ts`<br>`mcp/tests/unit/service-idempotency.spec.ts` |

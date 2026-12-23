@@ -117,7 +117,7 @@ export function isHtmlViewFileName(name: string): boolean {
  * @returns 策略或 null（未登记 = 调用方必须 fail-loud）。
  */
 export function artifactPolicyOf(name: string): ArtifactPolicy | null {
-  const fixed = ARTIFACT_POLICY[name]
+  const fixed = Object.hasOwn(ARTIFACT_POLICY, name) ? ARTIFACT_POLICY[name] : undefined
   if (fixed !== undefined) return fixed
   if (/^plan\/v[1-9]\d{0,5}\.md$/.test(name)) return { nonEmpty: true, json: false }
   if (/^evidence\/[^/]+\.md$/i.test(name)) return { nonEmpty: true, json: false }

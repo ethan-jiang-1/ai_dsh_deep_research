@@ -61,9 +61,13 @@ if (isMain(import.meta.url)) {
     argv,
     usage: '<run-bundle-dir> [--sessions <dir>] [--write]',
     buckets: ['root', 'archive'],
+    knownFlags: ['--latest', '--write', '--no-write', '--no-review'],
   })
   const noWrite = !argv.includes('--write') || argv.includes('--no-write')
   const requireReview = !argv.includes('--no-review')
+  if (!requireReview) {
+    console.error('node-gate: WARN --no-review 显式跳过 Gate A1 审查门（不代表已过 review；仅供诊断）')
+  }
   const { gates, red, unattested } = gateBundle(bundleDir, sessionsRoot, { readLog, requireReview })
   // Markdown 报告渲染（2026-10-13 从 node-gate-core.gateBundle 移入——呈现归壳、判据归核；
   // tests 只断言 gates/red，渲染的唯一消费方就是本壳，格式逐字不变）。

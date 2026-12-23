@@ -4,7 +4,7 @@
 // ../context.ts。改本域门禁只需读本文件——域切分 = docs/testing.md §L0 表的 A–F 分组。
 
 import { readFileSync, existsSync, statSync } from 'node:fs'
-import { join, dirname, resolve, relative, sep } from 'node:path'
+import { join, dirname, resolve, relative, isAbsolute, sep } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { ROOT, fail, gitOnce, isGateActive, note, readTextCached, trackedFiles } from '../context.ts'
 import { isRetiredRoot, retiredRootHint, scanDocument } from '../../lib/repo/doc-surface.ts'
@@ -130,7 +130,7 @@ export function runA() {
       ])
       const isTrackedTarget = (abs: string): boolean => {
         const rel = relative(ROOT, abs)
-      if (rel.startsWith('..')) return true // 仓外绝对路径目标（罕见）不在此门禁判
+      if (rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)) return false // BUG-1189：拒绝仓外绝对路径（如 /etc/hosts）
       if (trackedAll.has(rel)) return true
       try {
           if (statSync(abs).isDirectory()) {
@@ -252,7 +252,14 @@ export function runA() {
           if (!frag || /^[a-z]+:\/\//i.test(rawLink) || rawLink.startsWith('mailto:')) continue
           const abs = target === '' ? page.file : resolve(dirname(page.file), target)
           if (!existsSync(abs)) continue // 文件缺席归 md-links（单一失败源）
-          if (!anchorsFor(abs).has(decodeURIComponent(frag))) {
+          let decodedFrag: string
+          try {
+            decodedFrag = decodeURIComponent(frag)
+          } catch {
+            fail(gate, `${rel}: 锚点百分比编码无效 → ${m[1]}`)
+            continue
+          }
+          if (!anchorsFor(abs).has(decodedFrag)) {
               fail(gate, `${rel}: 锚点不可解析 → ${m[1]}（目标文件无此标题或 a-id）`)
           }
           }
