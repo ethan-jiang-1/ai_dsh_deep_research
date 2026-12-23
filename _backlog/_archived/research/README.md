@@ -14,6 +14,9 @@
 
 | 名头 | 材料 | 历史消费者 | 产出的卡 | 归档 |
 |---|---|---|---|---|
+| [classics-round7/](classics-round7/README.md) · 2026-12-23 classics 第七轮探索（RE-51 × RE-31）：六轨深扫抓 62 张（P0×16 + P1×46），先 P0 后五大零冲突波次修复计划 | 2 份（题名页 + 修复计划） | 用户 2026-12-23 直派探索 + 直派全面修复 | [BUG-1135–1196](../fixed_bugs/README.md)（62 张已修归档） | 2026-12-23 |
+| [classics-round6/](classics-round6/README.md) · 2026-12-23 classics 第六轮探索（RE-51 × RE-31）：四轨审计抓 56 张（P0×7 + P1×49），五大根因族 + 5 条类级守卫修复计划 | 2 份（题名页 + 修复计划） | 用户 2026-12-23 直派探索 + 直派全面修复 | [BUG-1079–1134](../fixed_bugs/README.md)（56 张已修归档） | 2026-12-23 |
+| [classics-round5/](classics-round5/README.md) · 2026-12-22 classics 第五轮探索（post-MCP-V2）：8 条 charter 全仓深扫抓 83 张（P0×11 + P1×72），先 P0 后 6 大根因族修复计划 | 2 份（题名页 + 修复计划） | 用户 2026-12-22 直派探索 + 直派全面修复 | [BUG-996–1078](../fixed_bugs/README.md)（83 张已修归档） | 2026-12-23 |
 | [classics-round4/](classics-round4/README.md) · 2026-12-22 classics 第四轮探索：围绕 MCP V2（结构 / 曝光 / 集成）再抓 51 张（P1×32 + P2×19） | 4 份（题名页 + charter 计划 + 结果 + 修复计划） | 用户 2026-12-22 直派探索 + 直派全面修复 | [BUG-945–995](../fixed_bugs/README.md)（51 张已修归档） | 2026-12-22 |
 | [quality-at-commit/](quality-at-commit/README.md) · 2026-12-21 quality-at-commit：三轮 89 张 bug 后把质量移到提交时刻 | 2 份（题名页 + 调研正文） | 用户 2026-12-21 直派评审与落地 | [深缝层与提交期防线 Note](../../../notes/implemented/testing/2026-12-21-quality-at-commit-deep-seams.md) | 2026-12-21 |
 | [classics-round3/](classics-round3/README.md) · 2026-12-21 classics 第三轮探索：换维打交互状态机 / 并发事务 / 工具链门禁自身 / 剩余投影，抓到 35 张（16 P1 + 19 P2） | 4 份（题名页 + charter 计划 + 修复计划 + 结果） | 用户 2026-12-21 直派探索 + 直派全面修复 | [BUG-910–944](../fixed_bugs/README.md)（35 张已修归档） | 2026-12-21 |
