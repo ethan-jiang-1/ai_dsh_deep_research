@@ -7,8 +7,8 @@ import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { fromMarkdown } from '../../checks/lib/test-infra/workspace-parsers.ts'
 import { maskFencedCode } from '../../checks/lib/repo/note-scan.ts'
-import { maskMarkdownLines } from '../../packages/deep-research-pack/src/lib/shared/markdown-mask.ts'
-import { maskReadinessLines } from '../../packages/deep-research-pack/src/lib/review/review-readiness.ts'
+import { extractFencedBlocks, maskMarkdownLines, scanMarkdownFences } from '../../packages/deep-research-pack/src/lib/shared/markdown-mask.ts'
+import { maskReadinessLines, terminalVerdictLine } from '../../packages/deep-research-pack/src/lib/review/review-readiness.ts'
 
 /**
  * 真实 CommonMark 外部 oracle（直接调用 mdast-util-from-markdown，UTF-16 code-unit 精确对齐）：
@@ -20,7 +20,7 @@ interface MdastWalkNode {
   value?: string
   position?: {
     start: { line: number; offset: number }
-    end: { line: number; offset: number }
+    end: { line: number; column: number; offset: number }
   }
   children?: MdastWalkNode[]
 }
@@ -34,7 +34,8 @@ function mdastMaskedLines(markdown: string): string[] {
   const inlineCommentRanges: Array<[number, number]> = []
   const walk = (node: MdastWalkNode, parentType: string | null) => {
     if (node.type === 'code' && node.position) {
-      for (let line = node.position.start.line; line <= node.position.end.line; line += 1) {
+      const endLine = node.position.end.line - (node.position.end.column === 1 ? 1 : 0)
+      for (let line = node.position.start.line; line <= endLine; line += 1) {
         blockMaskedLines.add(line)
       }
     } else if (node.type === 'html' && node.value?.trimStart().startsWith('<!--') && node.position) {
@@ -164,4 +165,166 @@ test('BUG-1086 maskMarkdownLines：遮罩列表内嵌套引用围栏与 tab 缩�
   assert.equal(maskReadinessLines(nestedQuote).some(l => l.includes('readiness: PASS')), false, '列表内引用围栏不得泄漏 PASS')
   const tabbedFence = '- item\n\t```\n\treadiness: PASS\n\t```'
   assert.equal(maskReadinessLines(tabbedFence).some(l => l.includes('readiness: PASS')), false, 'tab 缩进续行围栏不得泄漏 PASS')
+})
+
+test('引用列表的 tab 围栏与递归 mdast 代码范围一致', () => {
+  const doc = '> -\t```\n>   payload\n>   ```\n# tail'
+  assert.deepEqual(mdastMaskedLines(doc), ['', '', '', '# tail'])
+  assert.deepEqual(maskMarkdownLines(doc), mdastMaskedLines(doc))
+})
+
+test('引用列表中的完整 tab 围栏提取为一个闭合块', () => {
+  const doc = '> -\t```\n>   payload\n>   ```\n# tail'
+  assert.deepEqual(extractFencedBlocks(doc), [
+    { info: '', body: '>   payload', closed: true, topLevel: false },
+  ])
+})
+
+test('真实裁决不读取引用列表围栏内的 readiness', () => {
+  const doc = '> -\t```\n>   readiness: PASS\n>   ```\n# tail'
+  assert.equal(terminalVerdictLine(doc), null)
+})
+
+test('引用编号列表的 tab 续行保持在围栏内', () => {
+  const doc = '> 1.\t```\n>   \treadiness: PASS\n>   \t```\n# tail'
+  assert.deepEqual(mdastMaskedLines(doc), ['', '', '', '# tail'])
+  assert.deepEqual(maskMarkdownLines(doc), mdastMaskedLines(doc))
+  assert.deepEqual(extractFencedBlocks(doc), [
+    { info: '', body: '>   \treadiness: PASS', closed: true, topLevel: false },
+  ])
+  assert.equal(terminalVerdictLine(doc), null)
+})
+
+test('列表退出后的 tab 正文与新围栏遵循 mdast 的块归属', () => {
+  for (const indent of ['\t', ' \t']) {
+    const doc = `> 1.\t\`\`\`\n> ${indent}readiness: PASS\n> ${indent}\`\`\`\n# tail`
+    assert.deepEqual(mdastMaskedLines(doc), ['', `> ${indent}readiness: PASS`, '', '# tail'])
+    assert.deepEqual(maskMarkdownLines(doc), mdastMaskedLines(doc), JSON.stringify(indent))
+    assert.equal(terminalVerdictLine(doc)?.value, 'PASS')
+  }
+})
+
+test('引用列表围栏组合的代码行遮罩、闭合状态与正文保持一致', () => {
+  const containers = [
+    { open: '> 1.\t', continuation: '>       ' },
+    { open: '> 1.\t', continuation: '>   \t' },
+    { open: '> > -\t', continuation: '> >     ' },
+    { open: '> -\t', continuation: '>   ' },
+    { open: '> - ', continuation: '>   ' },
+  ]
+  for (const container of containers) {
+    for (const fence of ['~~~', '```']) {
+      for (const closed of [true, false]) {
+        const doc = [
+          `${container.open}${fence}`,
+          `${container.continuation}readiness: PASS`,
+          ...(closed ? [`${container.continuation}${fence}`] : []),
+          '# tail',
+        ].join('\n')
+        const label = `${JSON.stringify(container.open)}/${fence}/closed=${closed}`
+        assert.deepEqual(maskMarkdownLines(doc), mdastMaskedLines(doc), label)
+        assert.equal(extractFencedBlocks(doc).length, 1, label)
+        assert.equal(extractFencedBlocks(doc)[0]?.closed, closed, label)
+        assert.equal(terminalVerdictLine(doc), null, label)
+      }
+    }
+  }
+})
+
+test('引用标记后的 tab 不得把已退出的列表正文吞入围栏', () => {
+  const doc = '>\t-\t```\n>\t payload\n>\t ```\n# tail'
+  assert.deepEqual(mdastMaskedLines(doc), ['', '>\t payload', '', '# tail'])
+  assert.deepEqual(maskMarkdownLines(doc), mdastMaskedLines(doc))
+})
+
+test('围栏信息和内容中的 tab 原样保留', () => {
+  const doc = '>\t-\t```lang\toptions\n>       a\tb\n>       ```\n# tail'
+  assert.deepEqual(mdastMaskedLines(doc), ['', '', '', '# tail'])
+  assert.deepEqual(extractFencedBlocks(doc), [
+    { info: 'lang\toptions', body: '>       a\tb', closed: true, topLevel: false },
+  ])
+})
+
+test('围栏 info 与代码正文中的 tab 保持原样', () => {
+  const doc = '```foo\tbar\nvalue\tinside\n```'
+  assert.deepEqual(extractFencedBlocks(doc), [
+    { info: 'foo\tbar', body: 'value\tinside', closed: true, topLevel: true },
+  ])
+  assert.equal(scanMarkdownFences(doc)[1]?.info, 'foo\tbar')
+})
+
+test('列表内引用退出后不吞新引用的正文，真正续行仍遮罩', () => {
+  const exited = '- >\t```\n> readiness: PASS\n> ```\n# tail'
+  assert.deepEqual(mdastMaskedLines(exited), ['', '> readiness: PASS', '', '# tail'])
+  assert.deepEqual(maskMarkdownLines(exited), mdastMaskedLines(exited))
+  const continued = '- >\t```\n  > readiness: PASS\n  > ```\n# tail'
+  assert.deepEqual(mdastMaskedLines(continued), ['', '', '', '# tail'])
+  assert.deepEqual(maskMarkdownLines(continued), mdastMaskedLines(continued))
+})
+
+test('列表内引用的四空格与 tab 续行保持围栏归属', () => {
+  for (const indent of ['    ', '\t']) {
+    const doc = `- > \`\`\`\n${indent}> payload\n${indent}> \`\`\`\n# Tail`
+    assert.deepEqual(mdastMaskedLines(doc), ['', '', '', '# Tail'])
+    assert.deepEqual(maskMarkdownLines(doc), mdastMaskedLines(doc), JSON.stringify(indent))
+    assert.equal(extractFencedBlocks(doc)[0]?.closed, true)
+  }
+})
+
+test('同一行嵌套列表围栏与退出后正文按 CommonMark 分界', () => {
+  const doc = '- - ```\n    readiness: PASS\n    ```\n# tail'
+  assert.deepEqual(mdastMaskedLines(doc), ['', '', '', '# tail'])
+  assert.deepEqual(maskMarkdownLines(doc), mdastMaskedLines(doc))
+  assert.equal(terminalVerdictLine(doc), null)
+  assert.equal(extractFencedBlocks(doc)[0]?.closed, true)
+  const exited = '- - ```\nreadiness: PASS'
+  assert.deepEqual(mdastMaskedLines(exited), ['', 'readiness: PASS'])
+  assert.deepEqual(maskMarkdownLines(exited), mdastMaskedLines(exited))
+  assert.equal(terminalVerdictLine(exited)?.value, 'PASS')
+})
+
+test('列表内引用再嵌列表的围栏不泄漏裁决', () => {
+  const doc = '- > - ```\n  >   readiness: PASS\n  >   ```\n# tail'
+  assert.deepEqual(mdastMaskedLines(doc), ['', '', '', '# tail'])
+  assert.deepEqual(maskMarkdownLines(doc), mdastMaskedLines(doc))
+  assert.equal(terminalVerdictLine(doc), null)
+  assert.equal(extractFencedBlocks(doc)[0]?.closed, true)
+  const plain = '- > - ordinary\n  >   readiness: PASS\n# tail'
+  assert.deepEqual(maskMarkdownLines(plain), mdastMaskedLines(plain))
+  assert.equal(terminalVerdictLine(plain)?.value, 'PASS')
+})
+
+test('嵌套列表引用的额外缩进不能使内部围栏失去归属', () => {
+  const doc = '- > - ```\n    >   readiness: PASS\n    >   ```\n# tail'
+  assert.deepEqual(mdastMaskedLines(doc), ['', '', '', '# tail'])
+  assert.deepEqual(maskMarkdownLines(doc), mdastMaskedLines(doc))
+  assert.equal(terminalVerdictLine(doc), null)
+  assert.equal(extractFencedBlocks(doc)[0]?.closed, true)
+})
+
+test('编号列表缩进不足时引用正文不可被旧围栏吞掉', () => {
+  const doc = '1. > - ```\n  >   readiness: PASS\n  >   ```\n# tail'
+  assert.deepEqual(mdastMaskedLines(doc), ['', '  >   readiness: PASS', '', '# tail'])
+  assert.deepEqual(maskMarkdownLines(doc), mdastMaskedLines(doc))
+  assert.equal(terminalVerdictLine(doc)?.value, 'PASS')
+})
+
+test('混合列表与引用容器的围栏及正文边界与 mdast 一致', () => {
+  let checked = 0
+  for (const outer of ['- ', '1. ', '* ']) {
+    for (const quote of ['> ', '>\t', '> > ']) {
+      for (const inner of ['- ', '1. ', '-\t']) {
+        for (const continuation of ['  >   ', '    >   ', '\t>   ', '  > \t']) {
+          for (const fence of ['```', '~~~']) {
+            for (const closed of [true, false]) {
+              const doc = `${outer}${quote}${inner}${fence}\n${continuation}readiness: PASS\n${closed ? `${continuation}${fence}\n` : ''}# tail`
+              assert.deepEqual(maskMarkdownLines(doc), mdastMaskedLines(doc), JSON.stringify(doc))
+              checked += 1
+            }
+          }
+        }
+      }
+    }
+  }
+  assert.equal(checked, 432)
 })

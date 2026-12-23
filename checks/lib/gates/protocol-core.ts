@@ -109,6 +109,17 @@ export const GATE_ENUMS = Object.freeze({
   claim_verification: Object.freeze(['on', 'off']),
 })
 
+/** 协议中决定验收策略的两个字段；父进程只提取强审返回对象中的这项策略。 */
+export function protocolGatePolicyOf(protocol: Record<string, unknown>): { critic: string; claim_verification: string } | null {
+  const gates = isRecord(protocol.gates) ? protocol.gates : null
+  if (gates === null) return null
+  const critic = gates.critic
+  const claim = gates.claim_verification
+  if (typeof critic !== 'string' || typeof claim !== 'string') return null
+  if (!GATE_ENUMS.critic.includes(critic as typeof GATE_ENUMS.critic[number]) || !GATE_ENUMS.claim_verification.includes(claim as typeof GATE_ENUMS.claim_verification[number])) return null
+  return { critic, claim_verification: claim }
+}
+
 /** 偏离维度与 authority。 */
 export const DEVIATION_DIMENSIONS = ['method', 'source_scope', 'effort', 'output', 'gates']
 export const DEVIATION_DIMENSION_PATTERN = /^(?:method|source_scope|effort|output|gates)(?:\.[a-z_]+)?$/

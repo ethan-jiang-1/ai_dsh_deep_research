@@ -20,7 +20,7 @@ import { SMOKE_LOCALE, attachConsoleTripwire, isBrowserPrerequisiteError, launch
 import { clientHistoryWindow, projectKey, readSessionEvents, researchWorkspaceGroup } from '../lib/shared/session-log.ts'
 import { availableMemoryMBFromMeminfo, availableMemoryMBFromVmStat, classifyHostHealth, HOST_HEALTH_HINT, isHostUnhealthyVerdict, shouldSkipClientLoadStartup } from '../lib/harness/host-health.ts'
 import type { HostHealthMetrics, HostHealthVerdict } from '../lib/harness/host-health.ts'
-import { acquireRunLock, releaseRunLock } from '../lib/harness/run-lock.ts'
+import { acquireRunLock, exitCodeAfterLockRelease, formatRunLockBusy, reportRunLockRelease } from '../lib/harness/run-lock.ts'
 import { assertBlankHeroBrand, dismissCredentialOnboarding, materializeSeedHome, resolveSeedFixture, seedFixtureSize } from './client-load-seed.support.ts'
 import { prepareClientLoadReference } from './client-load-reference.support.ts'
 import { auditActiveCockpitGeometry, auditBlankHeroScene, auditContextMeterAndAutoDefaults, auditFinalTocAndPrint, auditHubMethodsTab, auditMobileSidebarDrawer, auditZeroPresetSurface } from './client-load-audit.support.ts'
@@ -281,10 +281,13 @@ const rpcFailureDetailOf = (body: unknown): unknown => {
 }
 
 const rpc = makeRpc({ prefix: 'cls-', errorOf: (ep: string, body: unknown) => `${ep} 失败：${JSON.stringify(rpcFailureDetailOf(body)).slice(0, 200)}` })
-
 async function boot(port: number) {
   const stale = await reclaimPort(port)
-  if (stale !== null) { releaseRunLock(LOCK_DIR); console.error(`client-load.entry: 端口 ${port} 预收割失败：${stale}`); process.exit(2) }
+  if (stale !== null) {
+    console.error(`client-load.entry: 端口 ${port} 预收割失败：${stale}`)
+    releaseLock()
+    process.exit(2)
+  }
   try {
     const { child: c, token: t } = await bootWeb({ bin, cwd: ROOT, profile: 'web', patchPath: teamPatchPath, port, env: scrubbedEnv({ DSH_HOME: bootHome }), timeoutMs: BOOT_TIMEOUT_MS, tailChars: 800, detached: false })
     return { child: c, token: t }
@@ -296,6 +299,13 @@ async function boot(port: number) {
 }
 
 const failures: string[] = []
+let lockHeld = false
+const releaseLock = (): boolean => {
+  if (!lockHeld) return true
+  const released = reportRunLockRelease(LOCK_DIR, message => { console.error(`client-load.entry: ${message}`) })
+  if (released) lockHeld = false
+  return released
+}
 const skipped: string[] = []
 let lastStep = ''
 const step = (ok: boolean, label: string, info = ''): void => { lastStep = label; console.log(`  ${ok ? 'PASS' : 'FAIL'} ${label}${info ? `（${info}）` : ''}`); if (!ok) failures.push(info ? `${label}（${info}）` : label) }
@@ -312,8 +322,12 @@ const writeLatest = (status: string, dir: string | null = null): void => {
   try { mkdirSync(dirname(LATEST), { recursive: true }); writeFileSync(LATEST, JSON.stringify({ at: new Date().toISOString(), status, dir, failures: failures.slice(0, 8), skipped: skipped.slice(0, 8), commit: sourceIdentity.commit, dirty: sourceIdentity.dirty }, null, 2)) } catch { /* ignore */ }
 }
 
-if (!acquireRunLock({ lockDir: LOCK_DIR, onBusy: (pid) => { console.error(`client-load.entry: 运行锁占用（pid=${pid}）`); process.exit(2) } })) process.exit(2)
-process.on('exit', () => releaseRunLock(LOCK_DIR))
+if (!acquireRunLock({ lockDir: LOCK_DIR, onBusy: (pid, reason) => { console.error(`client-load.entry: ${formatRunLockBusy(pid, reason)}`); process.exit(2) } })) process.exit(2)
+lockHeld = true
+let lockAlreadyFailed = false
+process.on('exit', (code) => {
+  process.exitCode = lockAlreadyFailed ? 1 : exitCodeAfterLockRelease(code, releaseLock())
+})
 
 // 先核对 Chromium 可用性，缺失时直接 exit 2（NOT-RUN），不必白起一整套 DSH Web（BUG-788）。
 let preBrowser: ClientLoadBrowser | null = null
@@ -321,11 +335,11 @@ try {
   const chromiumApi: ChromiumLauncher<ClientLoadBrowser> = await loadChromium(ROOT)
   preBrowser = await launchChromium(chromiumApi)
 } catch (error) {
-  releaseRunLock(LOCK_DIR)
+  const released = releaseLock()
   if (isBrowserPrerequisiteError(error)) {
     writeLatest('NOT-RUN')
     console.error(`client-load.entry: NOT-RUN — ${error.message}`)
-    process.exit(2)
+    process.exit(exitCodeAfterLockRelease(2, released))
   }
   throw error
 }
@@ -338,7 +352,9 @@ try {
   ;({ child, token } = booted.value)
 } catch (error) {
   await preBrowser.close().catch(() => {})
-  releaseRunLock(LOCK_DIR)
+  const leaked = await reclaimPort(PORT)
+  failures.push(`启动失败，未进入浏览器验收${leaked === null ? '' : `；${leaked}`}`)
+  releaseLock()
   throw error
 }
 
@@ -718,22 +734,20 @@ try {
   const leak = await reclaimPort(PORT)
   if (leak !== null) { failures.push(leak); console.error(`  FAIL ${leak}`) }
   if (isolatedHome !== null) rmSync(isolatedHome, { recursive: true, force: true })
-  releaseRunLock(LOCK_DIR)
+  if (!releaseLock()) {
+    failures.push('运行锁未能释放')
+    lockAlreadyFailed = true
+    process.exit(1)
+  }
 }
 
 const connectionDeath = httpFailures.some(f => f.status === 'failed' && /ERR_CONNECTION_REFUSED|ERR_INCOMPLETE_CHUNKED_ENCODING/.test(f.error ?? ''))
 const pageLost = (() => { try { return page !== null && page.url().startsWith('chrome-error:') } catch { return false } })()
 const hostNotRun = isHostUnhealthyVerdict({ hasFailures: failures.length > 0, hostHealth: lastHostHealth, connectionDeath, pageLost })
 
-if (prerequisiteMissing) {
-  writeLatest('NOT-RUN', artifactsSaved)
-} else if (failures.length === 0) {
-  writeLatest(skipped.length === 0 ? 'PASS' : 'SKIP')
-  console.log('\nclient-load.entry: ALL PASS（驾驶舱薄装配真浏览器加载绿）')
-} else if (hostNotRun) {
-  writeLatest('NOT-RUN', artifactsSaved)
-  console.log(`\nclient-load.entry: NOT-RUN — 主机不健康（${hostReasonsOf(lastHostHealth).join('；')}）\n${HOST_HEALTH_HINT}`)
-} else {
-  console.log(`\nclient-load.entry: ${failures.length} FAILURE(S)\n${failures.join('\n')}`)
-}
-process.exit(prerequisiteMissing || hostNotRun ? 2 : failures.length > 0 ? 1 : skipped.length > 0 ? 2 : 0)
+writeLatest(prerequisiteMissing ? 'NOT-RUN' : hostNotRun ? 'NOT-RUN' : failures.length === 0 ? skipped.length === 0 ? 'PASS' : 'SKIP' : 'FAIL')
+if (prerequisiteMissing) console.log('\nclient-load.entry: NOT-RUN（未跑 ≠ 通过）')
+else if (failures.length === 0) console.log(`\nclient-load.entry: ${skipped.length === 0 ? 'ALL PASS（驾驶舱薄装配真浏览器加载绿）' : 'SKIP'}`)
+else if (hostNotRun) console.log(`\nclient-load.entry: NOT-RUN — 主机不健康（${hostReasonsOf(lastHostHealth).join('；')}）\n${HOST_HEALTH_HINT}`)
+else console.log(`\nclient-load.entry: ${failures.length} FAILURE(S)\n${failures.join('\n')}`)
+process.exit(releaseLock() ? prerequisiteMissing || hostNotRun ? 2 : failures.length > 0 ? 1 : skipped.length > 0 ? 2 : 0 : 1)

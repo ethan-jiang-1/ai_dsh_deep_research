@@ -125,7 +125,7 @@ function renderReport({ bundle, epoch, type, required, findings, version, hash }
 // ── CLI ──
 if (isMain(import.meta.url)) {
   const argv = process.argv.slice(2)
-  const KNOWN = new Set(['--write', '--no-write', '--require'])
+  const KNOWN = new Set(['--write', '--no-write', '--require', '--json'])
   for (const arg of argv) {
     if (arg.startsWith('--') && !KNOWN.has(arg)) {
       console.error(`protocol-audit: 未知参数 ${arg}（支持 --write / --no-write / --require）`)
@@ -144,6 +144,11 @@ if (isMain(import.meta.url)) {
     process.exit(2)
   }
   const write = argv.includes('--write') && !argv.includes('--no-write')
+  const machine = argv.includes('--json')
+  if (machine && (!argv.includes('--require') || !argv.includes('--no-write') || argv.includes('--write'))) {
+    console.error('protocol-audit: --json 必须同时使用 --require --no-write，且不能使用 --write')
+    process.exit(2)
+  }
   const legacy = !existsSync(join(bundle, 'run.md'))
   const epoch = legacy ? null : epochDateOf(bundle)
   const acceptedAt = acceptedAtOf(bundle)
@@ -157,18 +162,23 @@ if (isMain(import.meta.url)) {
     forced: argv.includes('--require'),
   })
 
-  if (!required) {
+  if (!required && !machine) {
     const reason = !legacy && preContractByDelivery({ acceptedAt: acceptedAt ?? undefined }) === true
       ? `交付回执早于契约落地时刻（acceptedAt=${acceptedAt}）`
       : legacy ? '旧 bundle 无 run.md' : `契约日前（epoch=${String(epoch)}）`
     console.log(`protocol-audit: 不适用（${reason}）——Protocol 不判，未写报告`)
     process.exit(0)
   }
-
   const { protocol, error } = readProtocol(bundle)
   if (error !== undefined) {
-    console.log('protocol-audit: RED（1 项）')
-    console.log(`  [protocol-schema] protocol.json 无法解析：${error}`)
+    const report = machine ? console.error : console.log
+    report('protocol-audit: RED（1 项）')
+    report(`  [protocol-schema] protocol.json 无法解析：${error}`)
+    process.exit(1)
+  }
+  if (protocol === null) {
+    if (machine) console.error('protocol-audit: --require --json 无完整协议对象可返回（未通过强审）')
+    else console.log('protocol-audit: RED（1 项）\n  [no-protocol] 强制核验缺 protocol.json')
     process.exit(1)
   }
   const version = versionOf(protocol)
@@ -237,11 +247,16 @@ if (isMain(import.meta.url)) {
   })
   const problems = findings.filter(item => item.level === 'red')
   const warnings = findings.filter(item => item.level === 'warning')
-  for (const warning of warnings) console.log(`  warn [${warning.code}] ${warning.message}`)
+  const report = machine ? console.error : console.log
+  for (const warning of warnings) report(`  warn [${warning.code}] ${warning.message}`)
   if (problems.length > 0) {
-    console.log(`protocol-audit: RED（${problems.length} 项）`)
-    for (const problem of problems) console.log(`  [${problem.code}] ${problem.message}`)
+    report(`protocol-audit: RED（${problems.length} 项）`)
+    for (const problem of problems) report(`  [${problem.code}] ${problem.message}`)
     process.exit(1)
+  }
+  if (machine) {
+    console.log(JSON.stringify({ version: 1, protocol }))
+    process.exit(0)
   }
   const hash = designSha256(protocol)
   const hashLabel = hash === null ? 'null' : `${hash.slice(0, 12)}…`

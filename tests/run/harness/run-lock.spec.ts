@@ -1,12 +1,14 @@
 // run-lock — 原子建锁与陈旧接管（BUG-073）。
 // 负例留证 2026-11-12：BUG-073——修复前 mkdir 后补写 owner.json，创建窗口内并发者会接管并
 // 被创建者覆盖属主。还原法 = acquireRunLock 改回「mkdirSync(lockDir) + writeFileSync(owner.json)」。
-import { test } from 'vitest'
+import { test, vi } from 'vitest'
 import assert from 'node:assert/strict'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import fs from 'node:fs'
+import { syncBuiltinESMExports } from 'node:module'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { acquireRunLock, lockOwnerPid, releaseRunLock } from '../../../checks/lib/harness/run-lock.ts'
+import { acquireRunLock, exitCodeAfterLockRelease, formatRunLockBusy, lockOwnerPid, releaseRunLock, reportRunLockRelease } from '../../../checks/lib/harness/run-lock.ts'
 
 const makeRoot = () => mkdtempSync(join(tmpdir(), 'run-lock-'))
 const ownerFile = (lock: string): { readonly pid: unknown } => {
@@ -94,11 +96,155 @@ test('存活外部属主：拿锁被拒、onBusy 给 pid、owner 文件不被覆
   } finally { rmSync(root, { recursive: true, force: true }) }
 })
 
+test('owner 是目录时读取失败，不得作为陈旧锁删除', () => {
+  const root = makeRoot()
+  const lock = join(root, 'unreadable.lock')
+  try {
+    mkdirSync(lock)
+    mkdirSync(join(lock, 'owner.json'))
+    assert.throws(() => acquireRunLock({ lockDir: lock }), /owner/)
+    assert.equal(existsSync(join(lock, 'owner.json')), true)
+  } finally { rmSync(root, { recursive: true, force: true }) }
+})
+
+test('进程探测未知错误不等于死亡，保留 owner', () => {
+  const root = makeRoot()
+  const lock = join(root, 'probe-error.lock')
+  const body = JSON.stringify({ pid: process.ppid })
+  try {
+    mkdirSync(lock)
+    writeFileSync(join(lock, 'owner.json'), body)
+    const spy = vi.spyOn(process, 'kill').mockImplementation(() => { throw Object.assign(new Error('probe failure'), { code: 'EIO' }) })
+    try { assert.throws(() => acquireRunLock({ lockDir: lock }), /probe failure/) } finally { spy.mockRestore() }
+    assert.equal(readFileSync(join(lock, 'owner.json'), 'utf8'), body)
+  } finally { rmSync(root, { recursive: true, force: true }) }
+})
+
+test('owner 读取拒绝 fail-loud，不调用 busy 或改写属主', () => {
+  const root = makeRoot()
+  const lock = join(root, 'read-denied.lock')
+  const path = join(lock, 'owner.json')
+  const body = JSON.stringify({ pid: process.ppid })
+  try {
+    mkdirSync(lock)
+    writeFileSync(path, body)
+    const original = fs.readFileSync
+    const spy = vi.spyOn(fs, 'readFileSync').mockImplementation((file: fs.PathOrFileDescriptor, options?: unknown) => {
+      if (file === path) throw Object.assign(new Error('injected access denied'), { code: 'EACCES' })
+      return Reflect.apply(original, fs, [file, options]) as string
+    })
+    syncBuiltinESMExports()
+    let busy = false
+    try {
+      assert.throws(() => acquireRunLock({ lockDir: lock, onBusy: () => { busy = true } }), /无法读取锁 owner/)
+    } finally { spy.mockRestore(); syncBuiltinESMExports() }
+    assert.equal(busy, false)
+    assert.equal(readFileSync(path, 'utf8'), body)
+  } finally { rmSync(root, { recursive: true, force: true }) }
+})
+
+test('锁路径存在性检查失败不得当作不存在', () => {
+  for (const mode of ['acquire', 'release'] as const) {
+    const root = makeRoot()
+    const lock = join(root, 'stat-error.lock')
+    try {
+      assert.equal(acquireRunLock({ lockDir: lock }), true)
+      const body = readFileSync(join(lock, 'owner.json'), 'utf8')
+      const originalExists = fs.existsSync
+      const originalStat = fs.lstatSync
+      const existsSpy = vi.spyOn(fs, 'existsSync').mockImplementation(path => path === lock ? false : originalExists(path))
+      const statSpy = vi.spyOn(fs, 'lstatSync').mockImplementation((path: fs.PathLike, options?: unknown) => {
+        if (path === lock) throw Object.assign(new Error('injected stat failure'), { code: 'EIO' })
+        return Reflect.apply(originalStat, fs, [path, options]) as fs.Stats
+      })
+      syncBuiltinESMExports()
+      let busy = false
+      try {
+        assert.throws(() => mode === 'acquire' ? acquireRunLock({ lockDir: lock, onBusy: () => { busy = true } }) : releaseRunLock(lock), /锁/)
+      } finally { existsSpy.mockRestore(); statSpy.mockRestore(); syncBuiltinESMExports() }
+      assert.equal(busy, false)
+      assert.equal(readFileSync(join(lock, 'owner.json'), 'utf8'), body)
+    } finally { rmSync(root, { recursive: true, force: true }) }
+  }
+})
+
 test('释放不存在的锁 = 幂等成功（不是「未跑」）', () => {
   const root = makeRoot()
   try {
     assert.equal(releaseRunLock(join(root, 'missing.lock')), true)
   } finally { rmSync(root, { recursive: true, force: true }) }
+})
+
+test('释放时接管门占用则保留主锁，门释放后可重试', () => {
+  const root = makeRoot()
+  const lock = join(root, 'release-busy.lock')
+  try {
+    assert.equal(acquireRunLock({ lockDir: lock }), true)
+    const owner = readFileSync(join(lock, 'owner.json'), 'utf8')
+    mkdirSync(`${lock}.takeover`)
+    assert.equal(releaseRunLock(lock), false)
+    assert.equal(readFileSync(join(lock, 'owner.json'), 'utf8'), owner)
+    rmSync(`${lock}.takeover`, { recursive: true })
+    assert.equal(releaseRunLock(lock), true)
+    assert.equal(existsSync(lock), false)
+  } finally { rmSync(root, { recursive: true, force: true }) }
+})
+
+test('接管门 owner 被替换或缺失时获取和释放均不得报告成功', () => {
+  for (const mode of ['acquire-replaced', 'release-missing'] as const) {
+    const root = makeRoot()
+    const lock = join(root, 'gate.lock')
+    const gate = `${lock}.takeover`
+    const owner = join(gate, 'owner.json')
+    const foreign = JSON.stringify({ pid: process.ppid, token: 'foreign' })
+    try {
+      if (mode === 'release-missing') assert.equal(acquireRunLock({ lockDir: lock }), true)
+      const original = fs.readFileSync
+      let injected = false
+      const spy = vi.spyOn(fs, 'readFileSync').mockImplementation((file: fs.PathOrFileDescriptor, options?: unknown) => {
+        if (file === owner && !injected) {
+          injected = true
+          if (mode === 'acquire-replaced') writeFileSync(owner, foreign)
+          else rmSync(owner)
+        }
+        return Reflect.apply(original, fs, [file, options]) as string
+      })
+      syncBuiltinESMExports()
+      try {
+        assert.throws(() => mode === 'acquire-replaced' ? acquireRunLock({ lockDir: lock }) : releaseRunLock(lock), /接管门/)
+      } finally { spy.mockRestore(); syncBuiltinESMExports() }
+      assert.equal(injected, true)
+      assert.equal(existsSync(gate), true)
+      if (mode === 'acquire-replaced') assert.equal(readFileSync(owner, 'utf8'), foreign)
+      else assert.equal(existsSync(owner), false)
+    } finally { rmSync(root, { recursive: true, force: true }) }
+  }
+})
+
+test('释放失败报告并保留锁，门解除后可重试', () => {
+  const root = makeRoot()
+  const lock = join(root, 'reported.lock')
+  const messages: string[] = []
+  try {
+    assert.equal(acquireRunLock({ lockDir: lock }), true)
+    mkdirSync(`${lock}.takeover`)
+    assert.equal(reportRunLockRelease(lock, message => messages.push(message)), false)
+    assert.equal(messages.length, 1)
+    assert.match(messages[0] ?? '', /未释放/)
+    assert.match(messages[0] ?? '', /reported\.lock/)
+    assert.equal(ownerFile(lock).pid, process.pid)
+    rmSync(`${lock}.takeover`, { recursive: true })
+    assert.equal(reportRunLockRelease(lock, message => messages.push(message)), true)
+    assert.equal(messages.length, 1)
+    assert.equal(existsSync(lock), false)
+  } finally { rmSync(root, { recursive: true, force: true }) }
+})
+
+test('退出清理失败不能保留成功状态，也不覆盖已有失败或未跑', () => {
+  assert.equal(exitCodeAfterLockRelease(0, false), 1)
+  assert.equal(exitCodeAfterLockRelease(1, false), 1)
+  assert.equal(exitCodeAfterLockRelease(2, false), 2)
+  assert.equal(exitCodeAfterLockRelease(0, true), 0)
 })
 
 test('EXP-055 acquireRunLock：遇到同名普通文件或缺失 onBusy 回调不崩溃（fail-closed）', () => {
@@ -125,6 +271,59 @@ test('EXP-055 acquireRunLock：存活 .takeover 互斥锁阻断二次陈旧接�
     assert.equal(existsSync(lock), true)
     assert.equal(busy.length, 1)
   } finally { rmSync(root, { recursive: true, force: true }) }
+})
+
+test('陈旧 takeover 不自动删除，避免与新属主竞争', () => {
+  const root = makeRoot()
+  const lock = join(root, 'race.lock')
+  const takeover = `${lock}.takeover`
+  const staleOwner = JSON.stringify({ pid: 999999, token: 'old-owner' })
+  try {
+    mkdirSync(lock)
+    mkdirSync(takeover)
+    writeFileSync(join(takeover, 'owner.json'), staleOwner)
+    assert.equal(acquireRunLock({ lockDir: lock }), false)
+    assert.equal(readFileSync(join(takeover, 'owner.json'), 'utf8'), staleOwner)
+    assert.equal(existsSync(join(lock, 'owner.json')), false)
+  } finally { rmSync(root, { recursive: true, force: true }) }
+})
+
+test('空 takeover 阻止新建锁，人工确认清理后可恢复', () => {
+  const root = makeRoot()
+  const lock = join(root, 'new.lock')
+  const takeover = `${lock}.takeover`
+  try {
+    mkdirSync(takeover)
+    const busy: Array<number | null> = []
+    assert.equal(acquireRunLock({ lockDir: lock, onBusy: pid => busy.push(pid) }), false)
+    assert.deepEqual(busy, [null])
+    assert.equal(existsSync(takeover), true)
+    assert.equal(existsSync(lock), false)
+    rmSync(takeover, { recursive: true })
+    assert.equal(acquireRunLock({ lockDir: lock }), true)
+    assert.equal(ownerFile(lock).pid, process.pid)
+    assert.equal(releaseRunLock(lock), true)
+    assert.equal(existsSync(takeover), false)
+  } finally { rmSync(root, { recursive: true, force: true }) }
+})
+
+test('占用的 takeover 返回明确原因与路径', () => {
+  const root = makeRoot()
+  const lock = join(root, 'diagnostic.lock')
+  try {
+    mkdirSync(`${lock}.takeover`)
+    let reason: unknown
+    const onBusy = (...args: unknown[]): void => { reason = args[1] }
+    assert.equal(acquireRunLock({ lockDir: lock, onBusy }), false)
+    assert.deepEqual(reason, { kind: 'takeover-blocked', path: `${lock}.takeover` })
+  } finally { rmSync(root, { recursive: true, force: true }) }
+})
+
+test('接管门诊断给出安全恢复条件及准确路径', () => {
+  const message = formatRunLockBusy(null, { kind: 'takeover-blocked', path: '/example/run.lock.takeover' })
+  assert.match(message, /\/example\/run\.lock\.takeover/)
+  assert.match(message, /确认所有相关进程结束/)
+  assert.match(message, /不要删除主锁/)
 })
 
 // 负例留证 2026-12-23：BUG-1128 — releaseRunLock 在 owner.json 损坏/不可读时不得误删他人锁。

@@ -5,6 +5,7 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, readdirSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { PRE_COMMIT_DIFF_ARGS, parseStagedPaths } from '../../checks/lib/harness/pre-commit-paths.ts'
 import { routePreCommitScope } from '../../checks/lib/harness/change-scope-route.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
@@ -61,7 +62,7 @@ function main() {
   if (filesIdx !== -1) {
     staged = args.slice(filesIdx + 1)
   } else {
-    const r = spawnSync('git', ['-c', 'core.quotepath=false', 'diff', '--cached', '--name-only', '--diff-filter=ACMRD'], {
+    const r = spawnSync('git', PRE_COMMIT_DIFF_ARGS, {
       cwd: ROOT,
       encoding: 'utf8',
     })
@@ -69,7 +70,7 @@ function main() {
       console.error(`pre-commit-scope: git diff --cached failed: ${r.stderr}`)
       process.exit(1)
     }
-    staged = r.stdout.split(/\r?\n/).filter(Boolean)
+    staged = parseStagedPaths(r.stdout)
   }
 
   const allTests = [

@@ -4,7 +4,7 @@
 
 ## 活跃清单
 
-（暂无活跃问题卡）
+- [让缺陷预防链在真实变更中生效](2026-12-23-agentic-defect-prevention.md)（Task — 三类风险链试点、独立反证与预防措施落地；模型评测及门禁成本另行裁决）
 
 已结卡见 [_archived/settled_issues](../_archived/settled_issues/README.md)。
 

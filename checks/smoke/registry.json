@@ -11,6 +11,39 @@
     "sunset": "当 client-hitl 的 HITL 代答覆盖发送/排队两路径时退役",
     "lane": "entry"
   },
+  "json-ratchet-index.e2e.ts": {
+    "tier": "dev-only",
+    "reason": "隔离 Git 仓验证真实索引读取与替代索引，不运行主仓提交",
+    "cost": "fast",
+    "uniqueClaim": "索引 JSON 棘轮读取暂存 blob 并拒绝违规及策略漂移",
+    "oracle": [
+      "tests/checks/harness/no-raw-json-parse.test.ts"
+    ],
+    "sunset": "索引读取及策略一致性由既有 Git 集成测试完整吸收后退役",
+    "lane": "e2e"
+  },
+  "snapshot-release-verdict.e2e.ts": {
+    "tier": "dev-only",
+    "reason": "隔离真实入口终态验证释放故障，不执行回放场景",
+    "cost": "fast",
+    "uniqueClaim": "snapshot 入口释放失败时不打印 ALL PASS 且保留失败或未跑退出语义",
+    "oracle": [
+      "tests/run/harness/run-lock.spec.ts"
+    ],
+    "sunset": "snapshot 真实入口的终态故障由既有装配测试完整吸收后退役",
+    "lane": "e2e"
+  },
+  "run-lock.e2e.ts": {
+    "tier": "dev-only",
+    "reason": "跨进程锁所有权与写失败恢复证据，按锁改动触发",
+    "cost": "fast",
+    "uniqueClaim": "真实独立进程争用时保留活属主且 owner 写入失败时保留接管门并显式报告",
+    "oracle": [
+      "tests/run/harness/run-lock.spec.ts"
+    ],
+    "sunset": "锁实现退役或同等跨进程隔离证据被现有入口吸收后退役",
+    "lane": "e2e"
+  },
   "channel-start-fixture.support.ts": {
     "tier": "dev-only",
     "reason": "channel-start.e2e 的隔离夹具归档构造支援件，无独立 CI 入口",

@@ -4,6 +4,7 @@
 import { existsSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { isJsonRatchetSource } from './json-parse-ratchet.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
 
@@ -204,6 +205,7 @@ export function routePreCommitScope(
   let hasPackSrc = false
   let hasChecksOrTools = false
   let hasGatesLib = false
+  let hasJsonRatchetSource = false
   let hasChannelCode = false
   let hasAnalyzeCode = false
   let hasProbeCode = false
@@ -229,6 +231,7 @@ export function routePreCommitScope(
 
   for (const f of files) {
     let matched = false
+    if (isJsonRatchetSource(f) || f === 'checks/lib/harness/json-parse-ratchet.ts') hasJsonRatchetSource = true
     if (
       f === 'vendor/dsh'
       || f.startsWith('vendor/dsh/')
@@ -620,6 +623,9 @@ export function routePreCommitScope(
       tests.add(pickTest('tests/checks/repo/semantic-guardrails.test', existing))
       tests.add(pickTest('tests/checks/test-infra/test-surface.test', existing))
     }
+  }
+  if (hasJsonRatchetSource) {
+    tests.add(pickTest('tests/checks/harness/no-raw-json-parse.test', existing))
   }
   if (hasSnapshots) {
     tests.add(pickTest('tests/checks/shared/runtime-layout.test', existing))

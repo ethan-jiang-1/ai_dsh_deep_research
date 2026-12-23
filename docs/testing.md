@@ -298,6 +298,10 @@
 - **Nightly 定向变异**：`checks/smoke/mutation.e2e.ts` 增补 `--file` / `--id` 定向参数并将策展变异体扩至 40 个（不进 `pre-commit` 或 Push CI 同步环）。
 - **全仓零盲区（含 `mcp/`）**：`mcp/src/**` 与 `mcp/tests/**` 全面接入 `oxlint`、`b-pack-lint`、`tsconfig.tests.json`、`semantic-guardrails.test.ts`、`change-scope-route.ts` 与 `pre-commit-scope.ts`；`change-scope-route.test.ts` 断言全仓零未知兜底桶，`test-surface.test.ts` 对 `packages/deep-research-pack/src/**` 与 `mcp/src/**` 执行传递静态测试可达性检查（仅纯 CLI/进程壳进封顶白名单）。
 
+嵌套 Markdown、JSON 棘轮路由及锁争用的证据边界见[缺陷预防边界 Note](../notes/implemented/testing/2026-12-23-defect-prevention-boundaries.md)。预提交 JSON 棘轮检查索引 blob，工作树测试仍单独读取工作树，二者不一致时可能假红；hook 可被绕过。
+
+snapshot 入口终态与优先级的隔离切片不证明实际回放或进程组静默；运行锁死 PID 自动接管以及信号和进程组生命周期仍需独立验证。
+
 ---
 
 ## 3. 词汇桥、owner 轴与新检查落家序

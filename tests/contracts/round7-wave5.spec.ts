@@ -29,7 +29,7 @@ afterEach(() => {
   }
 })
 
-function baseProtocol(overrides: Partial<ProtocolDoc> = {}): ProtocolDoc {
+function baseProtocol(overrides: Partial<ProtocolDoc> = {}): ProtocolDoc & { schema: number } {
   return {
     schema: PROTOCOL_SCHEMA,
     version: 1,

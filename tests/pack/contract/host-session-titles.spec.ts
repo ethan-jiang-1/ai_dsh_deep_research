@@ -18,6 +18,7 @@ import {
 } from '../../../vendor/dsh/packages/core/session/src/index.ts'
 import type { SessionSummary } from '../../../vendor/dsh/packages/api/session-controller/src/types.ts'
 import type { ProjectionSnapshot } from '../../../vendor/dsh/packages/session/session-projection/src/index.ts'
+import type { TodoItem } from '../../../vendor/dsh/packages/todo/tool-todo/src/types.ts'
 import type { SessionRecord } from '../../../vendor/dsh/packages/session-query/session-query/src/index.ts'
 import type {} from '../../../vendor/dsh/packages/session/session-projection-cache/src/index.ts'
 import type {} from '../../../vendor/dsh/packages/session/session-title/src/index.ts'
@@ -806,14 +807,15 @@ test('BUG-881 冷 fold 写 sessionProjectionCache；summary 过滤 summary:false
     const added: SessionSummary[] = []
     ctx.on('api-session/added', summary => added.push(summary))
     const data = { header, inheritedEventCount: SessionLogOffset(0), seq: 2, readonlyView: () => data, getStates: () => ({}) }
-    const snapshot = {
-      asOfSeq: 2,
+    const snapshot: ProjectionSnapshot = {
+      asOfSeq: SessionSeq(2),
       meta: {},
       values: {
         title: '缓存行测试',
         sessionListMetadata: { blank: false, lastPromptAt: 1001 },
         agentPreset: 'lead',
-        todos: [{ id: 't1', status: 'pending' }],
+        // The summary-exclusion marker is type-only and does not exist on runtime values.
+        todos: ([{ content: 'Test task', status: 'pending' }] satisfies TodoItem[]) as NonNullable<ProjectionSnapshot['values']['todos']>,
       },
     }
     const writes: unknown[] = []

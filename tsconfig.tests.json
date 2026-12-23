@@ -41,6 +41,18 @@
       "path": "./packages/deep-research-pack/tsconfig.host.json"
     },
     {
+      "path": "./packages/deep-research-pack/tsconfig.client.json"
+    },
+    {
+      "path": "./vendor/dsh/packages/client/ui-conversation/tsconfig.client.json"
+    },
+    {
+      "path": "./vendor/dsh/packages/client/ui-session-status/tsconfig.client.json"
+    },
+    {
+      "path": "./vendor/dsh/packages/client/ui-sidebar-right"
+    },
+    {
       "path": "./vendor/dsh/packages/boot/remote-config"
     },
     {

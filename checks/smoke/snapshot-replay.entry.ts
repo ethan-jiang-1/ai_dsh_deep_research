@@ -27,7 +27,7 @@ import { positionRoots, projectLog } from '../lib/shared/replay-project.ts'
 import { SMOKE_LOCALE, attachConsoleTripwire, isBrowserPrerequisiteError, loadChromium, launchChromium } from '../lib/harness/playwright.ts'
 import { dismissPreviewNotice, openSessionById } from '../lib/shared/web-ui-nav.ts'
 import { profileLayerIssues, runtimeVersionOf } from '../lib/shared/profile-health.ts'
-import { acquireRunLock, releaseRunLock } from '../lib/harness/run-lock.ts'
+import { acquireRunLock, exitCodeAfterLockRelease, formatRunLockBusy, reportRunLockRelease } from '../lib/harness/run-lock.ts'
 import { resolveSnapshotMode } from '../lib/harness/snapshot-mode.ts'
 import { pickFreePort } from '../lib/harness/port-reclaim.ts'
 import { bootOnFreePort, type PortRetryInfo } from '../lib/shared/boot-port.ts'
@@ -180,16 +180,20 @@ requireVendorArtifacts(ROOT)
 const LOCK_DIR = join(ROOT, 'runtime', 'smoke-workspace', 'snapshot-replay.lock')
 if (!acquireRunLock({
   lockDir: LOCK_DIR,
-  onBusy: (pid: number | null) => {
-    console.error(pid === null
-      ? `snapshot-replay.entry: 无法接管陈旧锁 ${LOCK_DIR}——人工确认后删除再跑（未跑 ≠ 通过）`
-      : `snapshot-replay.entry: 另一个实例在跑（pid ${pid}；锁 ${LOCK_DIR}）——本次未跑（exit 2）`)
+  onBusy: (pid, reason) => {
+    console.error(`snapshot-replay.entry: ${formatRunLockBusy(pid, reason)}——本次未跑（exit 2）`)
     process.exit(2)
   },
 })) process.exit(2)
-process.on('exit', () => {
+let lockReleaseResult: boolean | null = null
+const releaseReplayLock = (): boolean => {
+  if (lockReleaseResult !== null) return lockReleaseResult
   try { rmSync(REPLAY_HOME, { recursive: true, force: true }) } catch { /* ignore cleanup error */ }
-  releaseRunLock(LOCK_DIR)
+  lockReleaseResult = reportRunLockRelease(LOCK_DIR, message => { console.error(`snapshot-replay.entry: ${message}`) })
+  return lockReleaseResult
+}
+process.on('exit', (code) => {
+  process.exitCode = exitCodeAfterLockRelease(code, releaseReplayLock())
 });
 // 隔离 DSH_HOME：复制 SOURCE_HOME/profiles/<PROFILE>，不把回放会话/workspace.json 写进持久 runtime/harness-home，
 // 防止与在飞通道并发时在侧栏生成「未分组 / 未命名」污染项（不用 symlink 以免 realpath 漂出 REPLAY_HOME）。
@@ -255,7 +259,12 @@ for (const { face, scene } of SCENES) {
   // 未跑，不是断言红）：抱着半份基线跑回放只会得到一次昂贵的假绿/假红。
   let expectedEvents
   try { expectedEvents = restoreEvents(fixtureLines, sc.pins) }
-    catch (error) { console.error(`snapshot-replay.entry: [${face}/${sc.id}] ${errorMessageOf(error)}——本次未跑（exit 2）`); process.exit(2) }
+    catch (error) {
+      prerequisiteMissing = true
+      console.error(`snapshot-replay.entry: [${face}/${sc.id}] ${errorMessageOf(error)}——本场未跑`)
+      if (failures.length > 0) console.error(`snapshot-replay.entry: 前序 ${failures.length} FAILURE(S)\n${failures.join('\n')}`)
+      process.exit(failures.length > 0 ? 1 : 2)
+    }
     const userTexts = fixtureLines.filter(j => j.type === 'user/message')
       .map(j => textBlocksOf(fieldOf(j.data, 'content')))
       .filter(t => !t.startsWith('<system-reminder>'))
@@ -715,9 +724,13 @@ for (const { face, scene } of SCENES) {
 }
 
 const ranCount = SCENES.reduce((n, { scene }) => n + scene.cases.length, 0)
+const initialExitCode = failures.length > 0 ? 1 : prerequisiteMissing ? 2 : 0
+const released = releaseReplayLock()
+const exitCode = exitCodeAfterLockRelease(initialExitCode, released)
+if (!released) failures.push('运行锁未能释放')
 console.log(failures.length === 0
   ? prerequisiteMissing
     ? `\nsnapshot-replay.entry: NOT-RUN（缺少 Playwright/Chromium，未完成真浏览器 C 层——未跑 ≠ 通过）`
     : `\nsnapshot-replay.entry: ALL PASS（${ranCount} 场景 A 回放通路 + B 组装请求 diff + 声明的渲染金标准${UPDATE_EXPECTED ? '——金标准已重写待人审' : ''}）`
   : `\nsnapshot-replay.entry: ${failures.length} FAILURE(S)\n${failures.join('\n')}`)
-process.exit(failures.length > 0 ? 1 : prerequisiteMissing ? 2 : 0)
+process.exit(exitCode)

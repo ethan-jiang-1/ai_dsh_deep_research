@@ -163,6 +163,16 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
+      "path": "tests/checks/harness/no-raw-json-parse.test.ts",
+      "domain": "checks",
+      "lane": "checks",
+      "class": "check-gate",
+      "cost": "fast-inproc",
+      "uniqueClaim": "no-raw-json-parse.test.ts — 严格 JSON 棘轮及扫描范围的独立快速回归。",
+      "oracleType": "structured",
+      "sunset": "随门禁/台账合同退役"
+    },
+    {
       "path": "tests/checks/harness/probe-port-policy.test.ts",
       "domain": "checks",
       "lane": "checks",

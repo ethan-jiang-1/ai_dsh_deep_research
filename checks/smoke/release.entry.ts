@@ -32,7 +32,7 @@ import { basename, dirname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { presetRoles } from '../lib/shared/roles.ts'
 import { reclaimPort } from '../lib/harness/port-reclaim.ts'
-import { acquireRunLock, releaseRunLock } from '../lib/harness/run-lock.ts'
+import { acquireRunLock, exitCodeAfterLockRelease, formatRunLockBusy, reportRunLockRelease } from '../lib/harness/run-lock.ts'
 import { satisfiesVersion } from '../../packages/deep-research-pack/src/lib/shared/version-range.ts'
 import { cleanHome, engineIssues, isOutsideRepo, moduleLeakOf, pinnedDshBin } from '../lib/harness/clean-room.ts'
 import { peerNamesOf } from '../lib/harness/clean-room-policy.ts'
@@ -284,17 +284,31 @@ if (!existsSync(distTarball)) {
   process.exit(2)
 }
 
-// 并发锁（acquireRunLock：owner.json 原子出现，死 pid 陈旧锁自动接管；不因前次崩溃死锁）。
 if (!acquireRunLock({
   lockDir,
-  onBusy: (ownerPid) => {
-    console.error(`release.entry: 已有实例在跑（${lockDir}，pid=${String(ownerPid)}）——并发互撞 profile/tarball/端口，拒绝启动`)
+  onBusy: (ownerPid, reason) => {
+    console.error(`release.entry: ${formatRunLockBusy(ownerPid, reason)}——拒绝启动`)
   },
 })) {
   process.exit(2)
 }
 
 let exitCode = 1
+let initialExitCode = 1
+let retryReleaseAtExit = false
+let exitReleaseFailed = false
+process.on('exit', () => {
+  if (retryReleaseAtExit) {
+    // exit 只能同步改状态；已有失败或未跑在本次补救失败时转为失败。
+    const released = reportRunLockRelease(lockDir, message => { console.error(`release.entry: ${message}`) })
+    process.exitCode = exitCodeAfterLockRelease(initialExitCode, released)
+    if (released) retryReleaseAtExit = false
+    else {
+      exitReleaseFailed = true
+      process.exitCode = 1
+    }
+  }
+})
 try {
   // ① 用 _dist 的发布 tarball（export-dist 产物：manifest 已剥离 devDependencies，BUG-236）。
   //    本测试证安装形状，不再自己 npm pack——否则装的是源 manifest（带 workspace 协议）。
@@ -427,9 +441,6 @@ try {
   step(leak === null, '端口释放验证（3100 用后无监听残留）', leak ?? undefined)
 
   exitCode = failures.length === 0 ? 0 : 1
-  console.log(failures.length === 0
-    ? '\nrelease.entry: ALL PASS（真实安装形状可用）'
-    : `\nrelease.entry: ${failures.length} FAILURE(S)\n${failures.join('\n')}`)
 } finally {
   // 进程卫生收尾：所有 job 确认退出后才释放锁（退出不确认 = fail-loud 保留现场，含锁——
   // 下次跑会看到锁在场并拿到退出不确认的线索，而非静默以为干净）
@@ -442,8 +453,25 @@ try {
     console.error(`release.entry: 子进程退出不确认——保留现场（锁与 runtime/ 不清理）：${stuck.join(' | ')}`)
     exitCode = 1
   } else {
-    releaseRunLock(lockDir)
+    retryReleaseAtExit = true
+    try {
+      if (reportRunLockRelease(lockDir, message => { console.error(`release.entry: ${message}`) })) retryReleaseAtExit = false
+      else exitCode = 1
+    } catch (error) {
+      retryReleaseAtExit = true
+      exitCode = 1
+      console.error(`release.entry: 运行锁释放异常，待退出重试：${error instanceof Error ? error.message : String(error)}`)
+    }
   }
-  if (!devHome) rmSync(home, { recursive: true, force: true })
+  try {
+    if (!devHome) rmSync(home, { recursive: true, force: true })
+  } catch (error) {
+    exitCode = 1
+    console.error(`release.entry: 隔离 home 清理失败：${error instanceof Error ? error.message : String(error)}`)
+  }
 }
+console.log(exitCode === 0
+  ? '\nrelease.entry: ALL PASS（真实安装形状可用）'
+  : `\nrelease.entry: FAILURE(S)\n${failures.join('\n')}`)
 process.exitCode = exitCode
+initialExitCode = exitReleaseFailed ? 1 : exitCode

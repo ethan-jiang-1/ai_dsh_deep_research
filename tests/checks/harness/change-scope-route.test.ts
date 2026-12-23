@@ -4,14 +4,23 @@ import assert from 'node:assert/strict'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { JSON_RATCHET_ROOTS } from '../../../checks/lib/harness/json-parse-ratchet.ts'
 import {
   ALWAYS_VERIFY_GATES,
   CHECK_CONFIG_OWNER_EDGES,
   HEAVY_TYPECHECKER_TESTS,
   routePreCommitScope,
 } from '../../../checks/lib/harness/change-scope-route.ts'
+import { PRE_COMMIT_DIFF_ARGS, parseStagedPaths } from '../../../checks/lib/harness/pre-commit-paths.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
+
+test('staged path collection preserves both rename sides and NUL-separated paths', () => {
+  assert.deepEqual(PRE_COMMIT_DIFF_ARGS, ['diff', '--cached', '--name-only', '--no-renames', '-z', '--diff-filter=ACMRD'])
+  const paths = ['checks/lib/gates/old.ts', 'docs/new.ts', 'checks/run-gates/a\nb\t"\\.ts', 'checks/lib/gates/中.ts', 'checks/lib/gates/trailing .ts']
+  assert.deepEqual(parseStagedPaths(`${paths.join('\0')}\0`), paths)
+  assert.deepEqual(parseStagedPaths(''), [])
+})
 
 interface ScopePlan {
   mode: string
@@ -189,6 +198,24 @@ test('change-scope-route: 改 packages/deep-research-pack/src/** 在 pre-commit 
     const plan = planOf([nonSrcFile])
     assert.equal(plan.testPatterns.includes('tests/checks/repo/semantic-guardrails.test.ts'), false, `${nonSrcFile} 不应拉起 semantic-guardrails`)
   }
+})
+
+for (const root of JSON_RATCHET_ROOTS) {
+  test(`change-scope-route: 棘轮扫描域 ${root} 路由轻量守卫`, () => {
+    const file = `${root}/nested/example.ts`
+    assert.ok(planOf([file]).testPatterns.includes('tests/checks/harness/no-raw-json-parse.test.ts'), `${file} 必须路由 JSON 棘轮`)
+  })
+}
+
+test('change-scope-route: 棘轮扫描域之外的 shared 与相似前缀不触发 semantic-guardrails', () => {
+  for (const file of ['checks/lib/shared/frontmatter.ts', 'checks/lib/gates-extra/example.ts', 'checks/run-gates-extra/example.ts']) {
+    assert.equal(planOf([file]).testPatterns.includes('tests/checks/repo/semantic-guardrails.test.ts'), false, `${file} 不应因棘轮路由触发`)
+    assert.equal(planOf([file]).testPatterns.includes('tests/checks/harness/no-raw-json-parse.test.ts'), false, `${file} 不应路由 JSON 棘轮`)
+  }
+})
+
+test('change-scope-route: 棘轮本体改动也运行其快速回归', () => {
+  assert.ok(planOf(['checks/lib/harness/json-parse-ratchet.ts']).testPatterns.includes('tests/checks/harness/no-raw-json-parse.test.ts'))
 })
 
 test('change-scope-route: 单改 .rgignore 或 docs/testing.md 路由 docs-consistency 且不再路由已退役的 decisions-now/doc-drefs', () => {

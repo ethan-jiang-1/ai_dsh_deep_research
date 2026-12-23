@@ -56,26 +56,26 @@ interface ActiveBlockComment {
 
 type LineKind = 'masked' | 'heading' | 'paragraph' | 'other'
 
-function leadingIndentWidth(text: string): number {
+function leadingIndentWidth(text: string, startCol = 0): number {
   let width = 0
   for (let i = 0; i < text.length; i += 1) {
     const ch = text[i]
     if (ch === ' ') width += 1
-    else if (ch === '\t') width += 4 - (width % 4)
+    else if (ch === '\t') width += 4 - ((startCol + width) % 4)
     else break
   }
   return width
 }
 
 /** 按目标缩进列宽剥离行首空白（兼容 CommonMark 制表符 4 列 tab-stop，BUG-1086）。 */
-function stripIndentColumns(text: string, targetCols: number): string {
+function stripIndentColumns(text: string, targetCols: number, startCol = 0): string {
   let col = 0
   let i = 0
   while (i < text.length && col < targetCols) {
     const ch = text[i]
     if (ch === ' ') { col += 1; i += 1 }
     else if (ch === '\t') {
-      const next = col + (4 - (col % 4))
+      const next = col + (4 - ((startCol + col) % 4))
       if (next > targetCols) return `${' '.repeat(next - targetCols)}${text.slice(i + 1)}`
       col = next
       i += 1
@@ -178,17 +178,58 @@ function scanMarkdownStructure(
 
   for (let lineIdx = 0; lineIdx < rawLines.length; lineIdx += 1) {
     const rawLine = rawLines[lineIdx] ?? ''
+    let column = 0
+    // Structural tab stops matter before a fence; info strings remain byte-preserving.
+    const fenceOffset = rawLine.search(/[`~]/)
+    const prefix = fenceOffset < 0 ? rawLine : rawLine.slice(0, fenceOffset)
+    const suffix = fenceOffset < 0 ? '' : rawLine.slice(fenceOffset)
+    const scanLine = prefix.replace(/[^\t]|\t/g, (ch) => {
+      if (ch !== '\t') { column += 1; return ch }
+      const spaces = 4 - (column % 4)
+      column += spaces
+      return ' '.repeat(spaces)
+    }) + suffix
 
     // 1. 剥除行首 blockquote 前缀并记录每层剩余文本
-    const restAtDepth: string[] = [rawLine]
+    const restAtDepth: string[] = [scanLine]
     let quoteDepth = 0
-    let quoteRest = rawLine
+    let quoteRest = scanLine
     while (true) {
       const m = /^ {0,3}> ?/.exec(quoteRest)
       if (m === null) break
       quoteDepth += 1
       quoteRest = quoteRest.slice(m[0].length)
       restAtDepth.push(quoteRest)
+    }
+    let quotePrefixWidth = scanLine.length - quoteRest.length
+
+    // A deeper list cannot survive if its outer list was left before a quote marker.
+    const exitedOuter = listStack.findIndex(frame => frame.quoteDepth < quoteDepth
+      && leadingIndentWidth(restAtDepth[frame.quoteDepth] ?? '',
+        scanLine.length - (restAtDepth[frame.quoteDepth] ?? '').length) < frame.contentIndent)
+    if (exitedOuter !== -1) listStack.splice(exitedOuter)
+
+    // A nested quote may only become visible after the outer list indentation.
+    let continuationList: ListFrame | undefined
+    for (let i = listStack.length - 1; i >= 0; i -= 1) {
+      const frame = listStack[i]
+      if (frame !== undefined && frame.quoteDepth === quoteDepth) {
+        continuationList = frame
+        break
+      }
+    }
+    if (continuationList !== undefined
+      && leadingIndentWidth(quoteRest, quotePrefixWidth) >= continuationList.contentIndent) {
+      let nested = stripIndentColumns(quoteRest, continuationList.contentIndent, quotePrefixWidth)
+      while (true) {
+        const match = /^ {0,3}> ?/.exec(nested)
+        if (match === null) break
+        nested = nested.slice(match[0].length)
+        quoteDepth += 1
+        restAtDepth.push(nested)
+        quoteRest = nested
+        quotePrefixWidth = scanLine.length - nested.length
+      }
     }
 
     // 2. 先弹出因 quote 深度下降、未缩进就新开 '>'、或非空行缩进不足而退出的列表项
@@ -201,13 +242,13 @@ function scanMarkdownStructure(
       }
       if (top.quoteDepth < quoteDepth) {
         const atTop = restAtDepth[top.quoteDepth] ?? ''
-        if (leadingIndentWidth(atTop) < top.contentIndent) {
+        if (leadingIndentWidth(atTop, scanLine.length - atTop.length) < top.contentIndent) {
           listStack.pop()
           continue
         }
         break
       }
-      if (quoteRest.trim() !== '' && leadingIndentWidth(quoteRest) < top.contentIndent) {
+      if (quoteRest.trim() !== '' && leadingIndentWidth(quoteRest, quotePrefixWidth) < top.contentIndent) {
         listStack.pop()
         continue
       }
@@ -233,9 +274,13 @@ function scanMarkdownStructure(
     const activeTop = listStack.length > 0 && listStack[listStack.length - 1]?.quoteDepth === quoteDepth
       ? (listStack[listStack.length - 1] ?? null)
       : null
-    let content = activeTop !== null && leadingIndentWidth(quoteRest) >= activeTop.contentIndent
-      ? stripIndentColumns(quoteRest, activeTop.contentIndent)
+    let content = activeTop !== null && leadingIndentWidth(quoteRest, quotePrefixWidth) >= activeTop.contentIndent
+      ? stripIndentColumns(quoteRest, activeTop.contentIndent, quotePrefixWidth)
       : quoteRest
+    if (activeTop === null) {
+      const indent = /^[ \t]*/.exec(content)?.[0] ?? ''
+      content = ' '.repeat(leadingIndentWidth(indent, quotePrefixWidth)) + content.slice(indent.length)
+    }
 
     // 4. 活跃围栏内：只认同层匹配的闭合围栏行，其余一律遮罩（`<!--` 不开注释）
     if (fence !== null) {
@@ -280,34 +325,37 @@ function scanMarkdownStructure(
     }
 
     // 6. 识别新开的列表项（支持嵌套列表 `- a\n  - b`）及其内嵌 blockquote（`- > ``` `，BUG-1086）
-    const baseIndent = activeTop !== null ? activeTop.contentIndent : 0
+    let baseIndent = activeTop !== null ? activeTop.contentIndent : 0
     if (!isIndentedCodeContent(content) || !prevParagraph) {
-      const listMatch = LIST_MARKER_RE.exec(content)
-      if (listMatch !== null && !(prevParagraph && content.trim() === listMatch[0].trim() && listMatch[3] === '')) {
+      while (true) {
+        const listMatch = LIST_MARKER_RE.exec(content)
+        if (listMatch === null || (prevParagraph && content.trim() === listMatch[0].trim() && listMatch[3] === '')) break
         const markerSpaces = (listMatch[1] ?? '').length
         const markerToken = listMatch[2] ?? ''
         const afterMarker = listMatch[3] ?? ''
         // BUG-1137：CommonMark 列表标记后制表符推进到下一个 4 列 tab-stop（`4 - (col % 4)`），而非硬编码 4。
         const afterMarkerCol = baseIndent + markerSpaces + markerToken.length
-        const tabStopWidth = 4 - (afterMarkerCol % 4)
+        const tabStopWidth = 4 - ((quotePrefixWidth + afterMarkerCol) % 4)
         const padWidth = afterMarker === '\t' ? tabStopWidth : (afterMarker === '' ? 1 : afterMarker.length)
         const itemContentIndent = afterMarkerCol + (padWidth > 4 ? 1 : padWidth)
         const id = nextListId
         nextListId += 1
         listStack.push({ id, quoteDepth, contentIndent: itemContentIndent })
+        baseIndent = itemContentIndent
         content = afterMarker === '' ? '' : content.slice(markerSpaces + markerToken.length + (padWidth > 4 ? 1 : afterMarker.length))
         while (true) {
           const nestedQuote = /^ {0,3}> ?/.exec(content)
           if (nestedQuote === null) break
           content = content.slice(nestedQuote[0].length)
           quoteDepth += 1
+          baseIndent = 0
         }
         inIndented = false
         prevParagraph = false
       }
     }
     // 续行里仍可能位于列表项内嵌 blockquote 下（如 `  > readiness: PASS` / `  > ``` `）。
-    if (listStack.length > 0 && fence === null && blockComment === null) {
+    if (listStack.length > 0) {
       while (true) {
         const nestedQuote = /^ {0,3}> ?/.exec(content)
         if (nestedQuote === null) break
@@ -317,9 +365,7 @@ function scanMarkdownStructure(
     }
 
     const blank = content.trim() === ''
-    const currentListId = listStack.length > 0 && listStack[listStack.length - 1]?.quoteDepth === quoteDepth
-      ? (listStack[listStack.length - 1]?.id ?? null)
-      : null
+    const currentListId = listStack[listStack.length - 1]?.id ?? null
 
     // 7. 块级 HTML 注释起始（CommonMark §4.6 type 2：行首 0–3 空格 `<!--`，整行皆 HTML）
     if (BLOCK_COMMENT_OPEN_RE.test(content)) {

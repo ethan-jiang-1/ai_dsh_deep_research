@@ -11,7 +11,8 @@
 // 用法：node checks/smoke/run-accept.e2e.ts
 // 退出码：0 全绿；失败时非零退出。
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { scrubbedEnv } from '../lib/shared/env.ts'
@@ -122,8 +123,19 @@ function accept(bundle: string, sessions: string, extra: readonly string[] = [])
   return runNode(CLI, [bundle, '--sessions', sessions, ...extra], env())
 }
 
+function bundleContents(dir: string): Record<string, string> {
+  return Object.fromEntries(readdirSync(dir, { recursive: true, withFileTypes: true })
+    .filter(entry => entry.isFile())
+    .map(entry => {
+      const path = join(entry.parentPath, entry.name)
+      return [path.slice(dir.length + 1), readFileSync(path, 'utf8')] as [string, string]
+    }).sort(([a], [b]) => a.localeCompare(b)))
+}
+
 /** claim 契约夹具：claims/verdicts + 一个 critic child 会话（preset/depth/parent + 逐字正文）。 */
 function writeClaimFixtures(bundle: string, sessions: string, { verdict = 'supported' }: { verdict?: string } = {}): void {
+  mkdirSync(join(sessions, 'group'), { recursive: true })
+  renameSync(join(sessions, 'sess'), join(sessions, 'group', 's'))
   const claimText = 'X 在 2026 年降到 0.28 美元'
   const final = `# v1\n\n${claimText}。\n`
   writeFileSync(join(bundle, 'final.md'), final)
@@ -210,7 +222,43 @@ try {
     check(!existsSync(join(bundle, 'delivered.json')), '②b 未知参数不写回执')
   }
 
-  // ③ present 指向 bundle 外 → 预检红、不写回执  // ③ present 指向 bundle 外 → 预检红、不写回执
+  // 旧档协议不适用不是协议验证：伪造 gates 不得让验收省略 review / verdict。
+  {
+    const { bundle, sessions } = writeBundle('legacy-forged', '')
+    writeSession(join(sessions, 'sess', 'session.v4.jsonl'), 'legacy-forged', WS, join(bundle, 'final', 'v1.md'))
+    rmSync(join(bundle, 'run.md'))
+    rmSync(join(bundle, 'review.md'))
+    writeFileSync(join(bundle, 'protocol.json'), JSON.stringify({ approval_basis: 'auto', gates: { critic: 'none', claim_verification: 'off' } }))
+    const before = bundleContents(bundle)
+    const result = accept(bundle, sessions)
+    const output = result.stdout + result.stderr
+    check(result.status === 1, '旧档伪造 gates：验收红', output)
+    check(/node-gate 预检/.test(output) && /verdict-audit 预检/.test(output), '旧档伪造 gates：仍执行 review 和 verdict 审查', output)
+    check(!/--no-review 显式跳过/.test(output), '旧档伪造 gates：不跳过 review', output)
+    check(!/claim 裁决按 protocol.gates 豁免/.test(output), '旧档伪造 gates：不采信自免', output)
+    check(JSON.stringify(bundleContents(bundle)) === JSON.stringify(before), '旧档伪造 gates：红跑不改 bundle')
+
+    writeFileSync(join(bundle, 'protocol.json'), JSON.stringify({ approval_basis: 'auto', gates: { critic: 'light', claim_verification: 'on' } }))
+    const lightBefore = bundleContents(bundle)
+    const light = accept(bundle, sessions)
+    check(/protocol-audit 协议强审/.test(light.stdout) && /verdict-audit 预检/.test(light.stdout), '旧档伪造 light：强制核验失败后恢复 verdict', light.stdout + light.stderr)
+    check(light.status === 1 && JSON.stringify(bundleContents(bundle)) === JSON.stringify(lightBefore), '旧档伪造 light：红跑不改 bundle', light.stdout + light.stderr)
+
+    rmSync(join(bundle, 'protocol.json'))
+    writeFileSync(join(bundle, 'review.md'), '# Review\n\nreadiness: PASS\n')
+    const legacy = accept(bundle, sessions, ['--no-write'])
+    check(/protocol-audit: 不适用/.test(legacy.stdout) && /verdict-audit 预检/.test(legacy.stdout) && !/protocol-audit 协议强审/.test(legacy.stdout), '无协议旧档保留不适用和原有审查', legacy.stdout + legacy.stderr)
+    const legacyMachine = runNode(join(ROOT, 'checks', 'run-gates', 'protocol-audit.ts'), [bundle, '--require', '--no-write', '--json'], env())
+    check(legacyMachine.status === 1 && legacyMachine.stdout === '' && /no-protocol|无完整协议对象/.test(legacyMachine.stderr), '旧档强制机器审核无协议必须失败，不返回不适用成功对象', legacyMachine.stdout + legacyMachine.stderr)
+    const legacyProtocol = { ...quickProtocolOf(300, 600, 'report'), schema: 1, approval_basis: 'card', gates: { ...quickProtocolOf(300, 600, 'report').gates, hitl1: 'protocol_projection', critic: 'none', claim_verification: 'off' } }
+    writeFileSync(join(bundle, 'protocol.json'), JSON.stringify(legacyProtocol))
+    writeFileSync(join(bundle, 'question.md'), `${readFileSync(join(bundle, 'question.md'), 'utf8').replace('## Decisions（append-only，最新在上）', '## Decisions（append-only，最新在上）\n\n- 2026-11-13 HITL1 定稿（protocol: v1；agent interpretation: 按方案启动）')}\n## 研究方法（本次实际采用）\n\n- 采用: 事实核查\n\n${projectionOf(legacyProtocol)}\n`)
+    for (const file of [join(bundle, 'final.md'), join(bundle, 'final', 'v1.md')]) writeFileSync(file, `${readFileSync(file, 'utf8')}\n## answer\n\nok\n\n## basis\n\nb1\n\n## limits\n\nl1\n`)
+    const legacyExempt = accept(bundle, sessions, ['--no-write'])
+    check(/PASS protocol-audit 协议强审.*exit=0/.test(legacyExempt.stdout) && /claim 裁决按 protocol.gates 豁免/.test(legacyExempt.stdout) && /--no-review 显式跳过/.test(legacyExempt.stdout) && legacyExempt.status === 1, '兼容旧场经同一强审对象允许自免；机械 present 仍红，不证明审批或审查实际发生', legacyExempt.stdout + legacyExempt.stderr)
+  }
+
+  // ③ present 指向 bundle 外 → 预检红、不写回执
   {
     const { bundle, sessions } = writeBundle('outside', '')
     const outside = join(TEMP, 'elsewhere', 'drt_outside', 'final', 'v1.md')
@@ -269,8 +317,55 @@ try {
     const protocol = quickProtocolOf(300, 600, 'report')
     writeFileSync(join(bundle, 'protocol.json'), `${JSON.stringify(protocol, null, 2)}\n`)
     writeFileSync(join(bundle, 'question.md'), `${readFileSync(join(bundle, 'question.md'), 'utf8')}\n## 研究方法（本次实际采用）\n\n- 采用: 事实核查（自动采用）\n\n${projectionOf(protocol)}\n`)
+    const auditCli = join(ROOT, 'checks', 'run-gates', 'protocol-audit.ts')
+    const machine = runNode(auditCli, [bundle, '--no-write', '--require', '--json'], env())
+    let machineResult: unknown = null
+    try { machineResult = JSON.parse(machine.stdout) } catch { /* malformed output is a failed assertion */ }
+    check(machine.status === 0 && isRecord(machineResult) && machineResult.version === 1 && isRecord(machineResult.protocol) && fieldOf(fieldOf(machineResult.protocol, 'gates'), 'critic') === 'report', '协议强审机器结果绑定已审协议', machine.stdout + machine.stderr)
+    for (const flags of [['--json'], ['--json', '--require'], ['--json', '--no-write'], ['--json', '--require', '--no-write', '--write']]) {
+      const badFlags = runNode(auditCli, [bundle, ...flags], env())
+      check(badFlags.status === 2 && badFlags.stdout.trim() === '' && /--json/.test(badFlags.stderr), `协议机器输出拒绝无效组合 ${flags.join(' ')}`, badFlags.stdout + badFlags.stderr)
+    }
+
+    // 父进程若自行读取协议，用伪造 A 替代；真实审计子进程仍只能读取盘上 B。
+    const preload = join(TEMP, 'protocol-parent-read.mjs')
+    const fake = JSON.stringify({ ...protocol, gates: { ...protocol.gates, critic: 'none', claim_verification: 'off' } })
+    writeFileSync(preload, [
+      "import fs from 'node:fs'",
+      "import { syncBuiltinESMExports } from 'node:module'",
+      'const original = fs.readFileSync',
+      `const target = ${JSON.stringify(join(bundle, 'protocol.json'))}`,
+      `const fake = ${JSON.stringify(fake)}`,
+      "fs.readFileSync = function(path, options) { if (process.argv[1]?.endsWith('/run-accept.ts') && String(path) === target) { process.stderr.write('PARENT_PROTOCOL_INJECTED\\n'); return fake } return original.call(this, path, options) }",
+      'syncBuiltinESMExports()',
+    ].join('\n'))
+    const raced = runNode(CLI, [bundle, '--sessions', sessions, '--no-write'], scrubbedEnv({ DSH_HOME: HOME, NODE_OPTIONS: `--import ${preload}` }))
+    const racedOutput = raced.stdout + raced.stderr
+    check(/protocol-audit 协议强审.*exit=0/.test(racedOutput), '不同读取快照：强审确实成功', racedOutput)
+    check(/claim 裁决按 protocol.gates 豁免/.test(racedOutput) && !/verdict-audit 预检/.test(racedOutput), '不同读取快照：使用已审 report 策略而非回退 full', racedOutput)
+    check(/node-gate 预检/.test(racedOutput) && !/--no-review 显式跳过/.test(racedOutput), '不同读取快照：保留已审协议的 review', racedOutput)
+
+    // 仅污染 run-accept 的机器强审返回，不影响同场景的默认协议预检。
+    const corruptPreload = join(TEMP, 'protocol-machine-output.mjs')
+    writeFileSync(corruptPreload, [
+      "import cp from 'node:child_process'",
+      "import { syncBuiltinESMExports } from 'node:module'",
+      'const original = cp.spawnSync',
+      "cp.spawnSync = function(command, args, options) { const result = original.call(this, command, args, options); if (process.argv[1]?.endsWith('/run-accept.ts') && args?.includes('--json')) { process.stderr.write('MACHINE_OUTPUT_INJECTED\\n'); if (process.env.MACHINE_FAULT === 'malformed') result.stdout = '{'; else if (process.env.MACHINE_FAULT === 'invalid-gates') result.stdout = JSON.stringify({version:1,protocol:{approval_basis:'auto',gates:{critic:'bogus',claim_verification:'off'}}}); else result.status = 2 } return result }",
+      'syncBuiltinESMExports()',
+    ].join('\n'))
+    for (const fault of ['malformed', 'invalid-gates', 'exit2']) {
+      const before = bundleContents(bundle)
+      const rejected = runNode(CLI, [bundle, '--sessions', sessions, '--no-write'], scrubbedEnv({ DSH_HOME: HOME, NODE_OPTIONS: `--import ${corruptPreload}`, MACHINE_FAULT: fault }))
+      const out = rejected.stdout + rejected.stderr
+      check(/MACHINE_OUTPUT_INJECTED/.test(out), `机器强审 ${fault} 故障确实注入`, out)
+      check(/protocol-audit 预检.*exit=0/.test(out) && /protocol-audit 协议强审/.test(out), `机器强审 ${fault} 默认预检成功且强审执行`, out)
+      check(/verdict-audit 预检/.test(out) && !/claim 裁决按 protocol.gates 豁免/.test(out) && !/--no-review 显式跳过/.test(out), `机器强审 ${fault} 不得授权自免`, out)
+      check(JSON.stringify(bundleContents(bundle)) === JSON.stringify(before), `机器强审 ${fault} 不写 bundle`)
+    }
     const result = accept(bundle, sessions)
     check(result.status === 0, '⑥ schema run：run-accept 绿', result.stdout.slice(-400))
+    check(/protocol-audit 协议强审.*exit=0/.test(result.stdout), '⑥ 已适用协议的策略也经过强制审计', result.stdout)
     const manifest = readJsonRecord(join(bundle, 'manifest.json'))
     check(fieldOf(manifest, 'schema') === 2, '⑥ manifest 记 schema=2', JSON.stringify(fieldOf(manifest, 'schema')))
     check(fieldOf(manifest, 'contract') === '2026-11-13', '⑥ manifest 日期取 created（不是空串）', JSON.stringify(fieldOf(manifest, 'contract')))
@@ -307,6 +402,8 @@ try {
       slug: 'drt_repair',
       acceptedAt: '2026-10-24T02:00:00.000Z',
       gate: { status: 'PASS', exit: 0 },
+      final: { version: 1, sha256: createHash('sha256').update(readFileSync(join(bundle, 'final', 'v1.md'))).digest('hex') },
+      audit: { critical: 0, sha256: createHash('sha256').update(readFileSync(join(bundle, 'audit.md'))).digest('hex') },
       present: { path: join(bundle, 'final', 'v1.md'), callId: 'old', version: 1 },
     }, null, 2) + '\n')
     writeFileSync(join(bundle, 'acceptance.md'), '# Acceptance\n')
@@ -322,9 +419,9 @@ try {
     const { bundle, sessions } = writeBundle('claims', '', '# v1\n\nclean\n', '- schema: 2\n- created: 2026-11-13', '探索性全景')
     writeSession(join(sessions, 'sess', 'session.v4.jsonl'), 'claims', WS, join(bundle, 'final', 'v1.md'), Date.parse('2026-11-13T10:00:00+08:00'))
     writeClaimFixtures(bundle, sessions)
-    const protocol = quickProtocolOf(1, 1000, 'claim')
+    const protocol = { ...quickProtocolOf(1, 1000, 'claim'), approval_basis: 'card', gates: { ...quickProtocolOf(1, 1000, 'claim').gates, hitl1: 'protocol_projection' } }
     writeFileSync(join(bundle, 'protocol.json'), `${JSON.stringify(protocol, null, 2)}\n`)
-    writeFileSync(join(bundle, 'question.md'), `${readFileSync(join(bundle, 'question.md'), 'utf8')}\n## 研究方法（本次实际采用）\n\n- 采用: 事实核查（自动采用）\n\n${projectionOf(protocol)}\n`)
+    writeFileSync(join(bundle, 'question.md'), `${readFileSync(join(bundle, 'question.md'), 'utf8').replace('## Decisions（append-only，最新在上）', '## Decisions（append-only，最新在上）\n\n- 2026-11-13 HITL1 定稿（protocol: v1；agent interpretation: 按方案启动）')}\n## 研究方法（本次实际采用）\n\n- 采用: 事实核查\n\n${projectionOf(protocol)}\n`)
     for (const file of [join(bundle, 'final.md'), join(bundle, 'final', 'v1.md')]) {
       writeFileSync(file, `${readFileSync(file, 'utf8')}\n## answer\n\nok\n\n## basis\n\nb1\n\n## limits\n\nl1\n`)
     }

@@ -25,7 +25,7 @@ import { presentedInLogs } from '../lib/shared/node-gate-session-gates.ts'
 import { finalVersionsIn } from '../lib/shared/final-version.ts'
 import { parseJsonNoBom } from '../lib/shared/frontmatter.ts'
 import { epochDateOf, runSchemaOf } from '../lib/gates/schema-scan-core.ts'
-import { claimPolicyOf } from '../lib/gates/protocol-core.ts'
+import { claimPolicyOf, protocolGatePolicyOf } from '../lib/gates/protocol-core.ts'
 import { lightClaimsProblems } from '../lib/gates/verdict-audit-core.ts'
 import { buildDelivered, buildManifest, corpusRootLabel, renderAcceptance, repairReceiptPaths, sha256Text, shouldWriteReceipts, withManualEvidence } from '../lib/shared/run-receipt.ts'
 import { readZstdText } from '../lib/shared/zstd-read.ts'
@@ -113,15 +113,26 @@ const readLog = (p: string): string => {
 // 预检：门禁/审计都 --no-write；红跑不写 bundle（observation 只读）。
 // BUG-1067：先剥 BOM 解析 protocol.json 并**优先**跑 protocol-audit 校验协议合法性，
 // 禁止非法 protocol.json 靠未校验的 gates.critic==='none' / claim_verification='off' 自免审查！
-let protocolGates: Record<string, unknown> | null = null
-let protocolParseFailed = false
 const protocolPath = join(bundle, 'protocol.json')
-if (existsSync(protocolPath)) {
-  try { protocolGates = objectOf(parseJsonNoBom(readFileSync(protocolPath, 'utf8'))) } catch { protocolGates = null; protocolParseFailed = true }
-}
 // Protocol（研究设计）审计：必须先于自免读取执行。
 const preProtocol = run('protocol-audit 预检（--no-write）', 'checks/run-gates/protocol-audit.ts', [bundle, '--no-write'])
-const protocolValid = !protocolParseFailed && preProtocol.status === 0
+// 使用实际强审的同一协议对象，而非父进程在另一个时刻读取的对象授权自免。
+let protocolGates: Record<string, unknown> | null = null
+if (existsSync(protocolPath)) {
+  const forced = spawnSync(process.execPath, [join(ROOT, 'checks/run-gates/protocol-audit.ts'), bundle, '--no-write', '--require', '--json'], { cwd: ROOT, encoding: 'utf8', timeout: 300_000 })
+  if (forced.status === 0) {
+    try {
+      const envelope = objectOf(parseJsonNoBom(forced.stdout))
+      const candidate = envelope?.version === 1 ? objectOf(envelope.protocol) : null
+      if (candidate !== null && protocolGatePolicyOf(candidate) !== null) protocolGates = candidate
+    } catch { /* 无法解析的机器输出不能授权 */ }
+  }
+  console.log(`  ${protocolGates === null ? 'FAIL' : 'PASS'} protocol-audit 协议强审（--no-write --require --json） exit=${String(forced.status)}`)
+}
+if (existsSync(protocolPath) && protocolGates === null) {
+  console.log('  note 协议强审无有效对象，回退默认 full/review；旧档各审计仍按自身契约判断')
+}
+const protocolValid = protocolGates !== null
 const protocolGatesDecl = protocolValid ? objectOf(protocolGates?.gates) : null
 const claimPolicy = !protocolValid || protocolGates === null ? 'full' : claimPolicyOf(protocolGates.gates)
 const verifyClaims = claimPolicy === 'full'
