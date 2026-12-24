@@ -284,6 +284,7 @@
 | lib/repo/wide-suppress.ts | f-repo、wide-suppress.test | 词法注释级宽抑制检查核（跳过字符串/模板/正则字面量；拦截 `eslint-disable`/`oxlint-disable` 块抑制、`@ts-nocheck`/`@ts-ignore` 与无规则行内抑制） |
 | lib/repo/lint-rule-fingerprint.ts | b-pack-lint、gate-core-four-state.test、lint-rule-fingerprint.test | `.oxlintrc.json` 规则集指纹核（规范化 sha256：`plugins`/`categories`/`options.typeAware`/`ignorePatterns`/全部规则含显式 `off` 均入指纹）+ 规模画像；门禁入口防篡改的唯一判据 |
 | lib/test-infra/run-silent-core.ts | run-silent、run-silent-core.test | Vitest 输出解析与防空跑判据（兼容 node:test TAP/Spec 历史格式）：`executed_tests > 0`、`fail/cancelled == 0`、`skipped/todo == 0`，剔除零命中空文件包装 |
+| lib/test-infra/worker-budget.ts | b-pack-lint、gates.e2e、mutation.e2e、run-lane、run-lint、run-silent、src-coverage、verify、worker-budget.test | 多仓同机 CPU worker/线程预算（`max(1, min(4, floor(cores / 2)))`，`DR_TEST_WORKERS` / `DR_LINT_THREADS` 覆盖）与 POSIX 单调 `nice 10` 让路（`DR_TEST_NICE=0` 关闭）；根 `vitest.config.ts` 同样消费本模块 |
 | lib/harness/change-scope-route.ts | pre-commit-scope、change-scope-route.test | `pre-commit` 暂存改动面路由器：按改动目录选跑 `--only` 门禁与域内快速测试（重型全仓 TS Compiler 与全量类型门留 Push CI） |
 | lib/harness/pre-commit-paths.ts | pre-commit-scope、change-scope-route.test | 暂存路径 Git 参数与 NUL 分隔结果解析 |
 | lib/harness/json-parse-ratchet.ts | change-scope-route、change-scope-route.test、no-raw-json-parse.test、json-ratchet-index、json-ratchet-index.e2e | JSON.parse 棘轮扫描域、基线与超额检查 |

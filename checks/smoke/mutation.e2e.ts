@@ -11,6 +11,7 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { CURATED_MUTANTS, validateMutantCatalog } from '../lib/test-infra/mutation-core.ts'
 import { scrubbedEnv } from '../lib/shared/env.ts'
+import { lowerProcessPriority } from '../lib/test-infra/worker-budget.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const VITEST = join(ROOT, 'node_modules', 'vitest', 'vitest.mjs')
@@ -154,6 +155,7 @@ mkdirSync(join(ROOT, 'runtime', 'smoke-workspace'), { recursive: true })
 const workDir = mkdtempSync(join(ROOT, 'runtime', 'smoke-workspace', 'mutation-e2e-'))
 const configPath = join(workDir, 'vitest.config.ts')
 writeFileSync(configPath, mutationConfigSource(), 'utf8')
+lowerProcessPriority()
 const startedAt = Date.now()
 const survived: string[] = []
 const unapplied: string[] = []

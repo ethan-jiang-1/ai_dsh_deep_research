@@ -7,6 +7,7 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { evaluateSilentRun } from '../../checks/lib/test-infra/run-silent-core.ts'
+import { formatWorkerBudgetNotice, lowerProcessPriority, vitestWorkerBudget } from '../../checks/lib/test-infra/worker-budget.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const LOG_DIR = join(ROOT, 'runtime', 'smoke-workspace')
@@ -57,10 +58,20 @@ function parseArgs(argv: string[]): SilentArgs {
   return { label, namePattern, logFile, onlyMode, files }
 }
 
-function runVitest({ files, projects, namePattern }: { files: string[], projects: readonly string[] | undefined, namePattern: string | null }) {
+function runVitest({
+  files,
+  projects,
+  namePattern,
+  maxWorkers,
+}: {
+  files: string[]
+  projects: readonly string[] | undefined
+  namePattern: string | null
+  maxWorkers: number
+}) {
   const localVitest = join(ROOT, 'node_modules', '.bin', 'vitest')
   const useLocalBin = existsSync(localVitest)
-  const vitestArgs = ['run']
+  const vitestArgs = ['run', `--maxWorkers=${maxWorkers}`]
   for (const project of projects ?? []) vitestArgs.push('--project', project)
   if (namePattern) vitestArgs.push('-t', namePattern)
   vitestArgs.push(...files)
@@ -77,6 +88,8 @@ function runVitest({ files, projects, namePattern }: { files: string[], projects
 function main() {
   const args = parseArgs(process.argv.slice(2))
   mkdirSync(dirname(args.logFile), { recursive: true })
+  const priority = lowerProcessPriority()
+  const maxWorkers = vitestWorkerBudget()
 
   const chunks = []
   let finalExit = 0
@@ -86,7 +99,7 @@ function main() {
       console.error('run-silent: 未传入测试文件路径')
       process.exit(2)
     }
-    const r = runVitest({ files: args.files, projects: undefined, namePattern: args.namePattern })
+    const r = runVitest({ files: args.files, projects: undefined, namePattern: args.namePattern, maxWorkers })
     chunks.push(r.stdout || '', r.stderr || '')
     if ((r.status ?? 1) !== 0) finalExit = r.status ?? 1
   } else {
@@ -99,13 +112,15 @@ function main() {
           : args.onlyMode === 'mcp'
             ? ['mcp']
             : ['spec', 'checks', 'vendor', 'mcp']
-    const r = runVitest({ files: [], projects, namePattern: args.namePattern })
+    const r = runVitest({ files: [], projects, namePattern: args.namePattern, maxWorkers })
     chunks.push(r.stdout || '', r.stderr || '')
     if ((r.status ?? 1) !== 0) finalExit = r.status ?? 1
   }
 
+  const notice = formatWorkerBudgetNotice(maxWorkers, undefined, priority.priority)
   const output = chunks.join('\n')
-  writeFileSync(args.logFile, output, 'utf8')
+  const logContent = `${notice}\n${output}`
+  writeFileSync(args.logFile, logContent, 'utf8')
 
   const label = args.onlyMode === 'files' && args.label === 'pnpm test'
     ? `scoped(${args.files.length})`
@@ -116,7 +131,7 @@ function main() {
     process.exit(0)
   }
 
-  process.stderr.write(`${output}\n`)
+  process.stderr.write(`${logContent}\n`)
   console.error(`${verdict.summaryLine}\nlog: ${args.logFile}`)
   process.exit(1)
 }

@@ -1,12 +1,13 @@
 import { createRequire } from 'node:module'
-import { availableParallelism } from 'node:os'
+import { lowerProcessPriority, vitestWorkerBudget } from './checks/lib/test-infra/worker-budget.ts'
 import { dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vitest/config'
 import { standardDecoratorPlugin, vitestExecArgv } from './vendor/dsh/vitest.shared.ts'
 
 const require = createRequire(import.meta.url)
-const localWorkerBudget = process.env.CI === 'true' ? {} : { maxWorkers: Math.min(availableParallelism(), 6) }
+const maxWorkers = vitestWorkerBudget()
+lowerProcessPriority()
 const projectTimeouts = { testTimeout: 30_000, hookTimeout: 30_000 }
 
 // vendor helper 只在 Node 暴露 `--webstorage` 否证旗标时注入 `--no-webstorage`；Node 22/24 的真实旗标是
@@ -66,7 +67,7 @@ export default defineConfig({
   plugins: sharedPlugins(),
   resolve: sharedResolve,
   test: {
-    ...localWorkerBudget,
+    maxWorkers,
     css: sharedTestCss,
     projects: [
       {

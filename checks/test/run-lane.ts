@@ -12,6 +12,7 @@ import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { noMatchMessage, selectSmokeLane } from '../lib/repo/smoke-lane.ts'
 import { EXIT, verdictOf } from '../lib/shared/cli-exit.ts'
+import { lowerProcessPriority } from '../lib/test-infra/worker-budget.ts'
 
 /** registry 条目的展示/执行字段（selectSmokeLane 只认 lane/tier；其余字段随条目透传）。 */
 interface LaneEntry {
@@ -61,6 +62,7 @@ try {
 } catch (error) { console.error(`run-lane: ${error instanceof Error ? error.message : String(error)}`); process.exit(EXIT.NOT_RUN) }
 if (entries.length === 0) { console.error(noMatchMessage(scope)); process.exit(EXIT.NOT_RUN) }
 if (listOnly) { for (const entry of entries) console.log(`${entry.file}\t${entry.tier ?? ''}\t${entry.cost ?? ''}`); process.exit(EXIT.PASS) }
+lowerProcessPriority()
 
 let pass = 0; let fail = 0; let skip = 0; const laneStart = Date.now()
 for (const entry of entries) {

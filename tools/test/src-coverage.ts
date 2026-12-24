@@ -6,6 +6,7 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { formatWorkerBudgetNotice, lowerProcessPriority, vitestWorkerBudget } from '../../checks/lib/test-infra/worker-budget.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const PACK_ROOT = join(ROOT, 'packages', 'deep-research-pack')
@@ -82,9 +83,14 @@ function main() {
   const topArg = process.argv.find(a => a.startsWith('--top='))
   const top = topArg ? Math.max(1, Number(topArg.slice('--top='.length)) || 25) : 25
   const asJson = process.argv.includes('--json')
+  const priority = lowerProcessPriority()
+  const maxWorkers = vitestWorkerBudget()
+  const localVitest = join(ROOT, 'node_modules', '.bin', 'vitest')
+  const useLocalBin = existsSync(localVitest)
+  const vitestArgs = ['run', `--maxWorkers=${maxWorkers}`, '--project', 'spec', '--coverage']
   const r = spawnSync(
-    'pnpm',
-    ['exec', 'vitest', 'run', '--project', 'spec', '--coverage'],
+    useLocalBin ? localVitest : 'pnpm',
+    useLocalBin ? vitestArgs : ['exec', 'vitest', ...vitestArgs],
     { cwd: ROOT, env: { ...process.env, NO_COLOR: '1' }, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
   )
   const rows = existsSync(SUMMARY_JSON) ? parseSrcCoverageTable(readFileSync(SUMMARY_JSON, 'utf8')) : []
@@ -108,6 +114,7 @@ function main() {
   if (asJson) {
     console.log(JSON.stringify({ summary, unimportedFiles, lowest: rows.slice(0, top) }, null, 2))
   } else {
+    console.log(formatWorkerBudgetNotice(maxWorkers, undefined, priority.priority))
     console.log(`src-coverage: ${summary.files}/${summary.totalDiskFiles} files imported (${summary.unimportedCount} unimported) | mean line=${summary.meanLinePct}% branch=${summary.meanBranchPct}% funcs=${summary.meanFuncsPct}% | branch<50%: ${summary.below50Branch}`)
     if (unimportedFiles.length > 0) {
       console.log(`Unimported disk files (${unimportedFiles.length}): ${unimportedFiles.join(', ')}`)

@@ -21,8 +21,8 @@
 | `pnpm build` | 需 vendor 构建产物 | 构建 `packages/deep-research-pack` 双半产物与 `mcp/` 服务包（`lib/`） |
 | `pnpm browser:install` | 需 `pnpm install`（Playwright 来自 vendor 全树安装）与网络 | 用与 harness 同源的 Playwright CLI 安装 Chromium（`tools/build/install-browser.ts`；支持 `--dry-run`） |
 | `pnpm lint` | keyless | `pnpm lint:staged` 的别名（本地/CI 同入口） |
-| `pnpm lint:staged` | keyless | 极速档 oxlint（`typeAware: false`）正本：`packages/deep-research-pack/src`、`checks`、`tools`、`probes`、`tests`、`mcp/src`、`mcp/tests`，并对 `checks`/`tools`/`probes`/`tests`/`mcp` 启用 `--report-unused-disable-directives-severity=error`；CI `keyless` job 与 `pre-commit` 的 `pack-lint` 同口径 |
-| `pnpm lint:type-aware` | keyless（需 vendor 产物解析类型） | 全量严格档 oxlint（`typeAware: true` + `sonarjs`）：`packages/deep-research-pack/src`、`tests`、`mcp/src`、`mcp/tests`，以及 `checks`/`tools`/`probes` 脚本面（脚本面按 R5 关闭 10 条 `@stylistic/*` 格式规则，保留全部类型感知与 `sonarjs` 判据）；CI `typecheck` job 必跑 |
+| `pnpm lint:staged` | keyless | 经 `tools/test/run-lint.ts staged` 以受限 `--threads` 与 POSIX `nice 10` 运行极速档 oxlint（`typeAware: false`）：`packages/deep-research-pack/src`、`checks`、`tools`、`probes`、`tests`、`mcp/src`、`mcp/tests`，并对 `checks`/`tools`/`probes`/`tests`/`mcp` 启用 `--report-unused-disable-directives-severity=error`；CI `keyless` job 与 `pre-commit` 的 `pack-lint` 同口径 |
+| `pnpm lint:type-aware` | keyless（需 vendor 产物解析类型） | 经 `tools/test/run-lint.ts type-aware` 以受限 `--threads`、`GOMAXPROCS` 与 POSIX `nice 10` 运行全量严格档 oxlint（`typeAware: true` + `sonarjs`）：`packages/deep-research-pack/src`、`tests`、`mcp/src`、`mcp/tests`，以及 `checks`/`tools`/`probes` 脚本面（脚本面按 R5 关闭 10 条 `@stylistic/*` 格式规则，保留全部类型感知与 `sonarjs` 判据）；CI `typecheck` job 必跑 |
 | `pnpm dup` | keyless | 运行 `jscpd --config .jscpd.json` 检测 `packages/deep-research-pack/src` 与维护脚本面 `{checks,probes,tools}` 的代码克隆 |
 | `pnpm typecheck` | pack 半需 vendor 构建产物 | 运行 `tsc -b packages/deep-research-pack` + `tsc -b mcp` + `tsc -p tsconfig.scripts.json` + `tsc -p tsconfig.tests.json` + `tsc -p tsconfig.tests.client.json` |
 | `pnpm typecheck:noemit` | pack 半需 vendor 构建产物（纯只读） | 纯 `--noEmit` 校验 pack 双半、`mcp/`、脚本与测试双面（不写 `lib/types` 或 `.tsbuildinfo`） |

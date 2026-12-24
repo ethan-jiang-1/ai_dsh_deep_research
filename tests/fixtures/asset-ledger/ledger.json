@@ -1033,6 +1033,16 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
+      "path": "tests/checks/test-infra/worker-budget.test.ts",
+      "domain": "checks",
+      "lane": "checks",
+      "class": "check-gate",
+      "cost": "fast-inproc",
+      "uniqueClaim": "worker-budget.test.ts — 多仓同机 CPU worker/线程预算、POSIX 单调 nice 降权与全入口接线契约。",
+      "oracleType": "canonical",
+      "sunset": "随门禁/台账合同退役"
+    },
+    {
       "path": "tests/checks/test-infra/workspace-parsers.test.ts",
       "domain": "checks",
       "lane": "checks",

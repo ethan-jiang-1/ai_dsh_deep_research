@@ -33,7 +33,7 @@ import { copyFileSync, cpSync, lstatSync, mkdirSync, mkdtempSync, readlinkSync, 
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { cpus } from 'node:os'
+import { lowerProcessPriority, vitestWorkerBudget } from '../lib/test-infra/worker-budget.ts'
 import { CASES, CONTROLS, NO_CASE_GATES } from '../lib/harness/gates-cases.ts'
 import { boundedMap, parseE2eArgs } from '../lib/harness/gates-cli.ts'
 import { gitEnv } from '../lib/repo/git-env.ts'
@@ -45,11 +45,11 @@ const VERIFY_REL = join('checks', 'verify', 'verify.ts')
 
 // `--case` / `--gate` / `--jobs`：两种形状（`--name=value` / `--name value`）同判；空值/未知参数 = exit 2。
 // 空 `--case=` 曾静默退化为「没有过滤器」而跑全量，调用方会把它读成「指定案例绿了」（BUG-203）。
-// `--jobs`：有界并行（默认 min(4, CPU)——4 是实测甜点，见头注建仓面）；案例彼此独立。
+// `--jobs`：有界并行（默认 vitestWorkerBudget() = max(1, min(4, floor(cores / 2)))）；案例彼此独立。
 // 对照组与门禁名集合都按选中案例收窄——被过滤掉的案例既不计红也不计绿（末尾自报"仅跑 N 个"）。
 const errorMessageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error))
 let ARGS
-try { ARGS = parseE2eArgs(process.argv.slice(2), Math.max(1, Math.min(4, cpus().length))) }
+try { ARGS = parseE2eArgs(process.argv.slice(2), vitestWorkerBudget()) }
 catch (error) { console.error(`gates.e2e: ${errorMessageOf(error)}`); process.exit(2) }
 if (ARGS.help) {
   console.log('gates.e2e 用法：--gate=<门禁名[,名]> | --case=<id[,id]> [--jobs=<n>] [--help]')
@@ -277,6 +277,7 @@ function runGitEnvChecks(failures: string[]): void {
 // ── 主流程 ──
 
 async function main() {
+  lowerProcessPriority()
   let work: string | null = null
   const kept: string[] = []
   try {

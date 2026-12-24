@@ -17,7 +17,7 @@
 | [`record/`](record/README.md) | act | fixture/oracle/资产账录制，overlay 与测试索引生成 |
 | [`release/`](release/README.md) | act | tarball/手册/市场索引导出、源码移交包 |
 | [`clean/`](clean/README.md) | act | 运行区保留期清理与归档热窗代谢清理（默认 dry-run） |
-| `test/` | 非面（管道件） | 静默测试背压包装（`run-silent`）与 `pre-commit` 暂存改动面路由（`pre-commit-scope`） |
+| `test/` | 非面（管道件） | 静默测试背压包装（`run-silent`）、受限线程 Lint 运行器（`run-lint`）、覆盖率雷达（`src-coverage`）与 `pre-commit` 暂存改动面路由（`pre-commit-scope`） |
 | [`hooks/`](hooks/README.md) | judge（例外） | pre-commit 红灯拦 commit；pre-push 红灯拦 push（增量 typecheck） |
 | 根级 | 非面 | `env.sh` 配置入口（sourced） |
 
@@ -85,16 +85,17 @@
 | 件 | 职责 |
 |---|---|
 | hooks/pre-commit | 提交门禁（`set -euo pipefail`）：`git diff --cached --check` + `hooks/write-boundary-check.ts` + 暂存改动面路由（`test/pre-commit-scope.ts`）跑 `--only` 门禁与静默测试（`test/run-silent.ts`；`PRE_COMMIT_FULL=1` 可强制全量）；`tools/env.sh` 幂等挂载 `core.hooksPath tools/hooks` |
-| hooks/pre-push | push 前增量类型门：只跑 `pnpm typecheck`（DSH 上游 `dsh-pre-push-checks` 分层）；全量 tests/构建/L2 留给 Push CI，不复制聚合检查；`repo-conventions` 门禁 + 注入案例把守其存在与内容 |
+| hooks/pre-push | push 前增量类型门：POSIX `renice 10` 让路（`DR_TEST_NICE=0` 关闭）后只跑 `pnpm typecheck`（DSH 上游 `dsh-pre-push-checks` 分层）；全量 tests/构建/L2 留给 Push CI，不复制聚合检查；`repo-conventions` 门禁 + 注入案例把守其存在与内容 |
 | hooks/write-boundary-check.ts | `hooks/pre-commit` 的暂存区写边界检查薄壳（delegate → `checks/lib/harness/write-boundary.ts`）：拦截 `vendor/dsh/` 脏改、`notes/archived/` 冻结史改写、凭据文件及 `.claude/` / `CLAUDE.md` |
 
 ## test/（非面测试管道件）
 
 | 件 | 职责 |
 |---|---|
-| test/run-silent.ts | 测试输出背压包装（`pnpm test:silent`）：全绿单行汇总、失败全量倾倒并写 `runtime/smoke-workspace/run-silent.last.log`；解析 `executed_tests > 0` 与 `skipped == 0`，拦 0 用例空跑与过滤零命中 |
+| test/run-silent.ts | 测试输出背压包装（`pnpm test:silent`）：消费 `worker-budget.ts` 应用 `maxWorkers` 与 POSIX `nice 10` 并把诊断行写入日志；全绿单行汇总、失败全量倾倒并写 `runtime/smoke-workspace/run-silent.last.log`；解析 `executed_tests > 0` 与 `skipped == 0`，拦 0 用例空跑与过滤零命中 |
+| test/run-lint.ts | 受限线程与 POSIX `nice 10` 的 `oxlint` 运行器（`pnpm lint:staged` / `pnpm lint:type-aware`）：消费 `checks/lib/test-infra/worker-budget.ts` 限制 `--threads` 与 `GOMAXPROCS`，避免多仓并发 lint 抢死宿主与浏览器 |
 | test/pre-commit-scope.ts | 消费 `checks/lib/harness/change-scope-route.ts` 解析暂存区路径并展开对应测试文件清单，供 `hooks/pre-commit` 把日常 commit 控制在 `<15s` 量级 |
-| test/src-coverage.ts | `packages/deep-research-pack/src/**` per-file V8 覆盖率诊断雷达（`pnpm test:coverage:src`）：按分支覆盖率升序输出低覆盖文件，纯诊断不立盲目硬红线 |
+| test/src-coverage.ts | `packages/deep-research-pack/src/**` per-file V8 覆盖率诊断雷达（`pnpm test:coverage:src`）：消费 `worker-budget.ts` 应用 `maxWorkers` 与 POSIX `nice 10`（优先直调本地 Vitest），按分支覆盖率升序输出低覆盖文件，纯诊断不立盲目硬红线 |
 
 ## 根级配置（非面）
 

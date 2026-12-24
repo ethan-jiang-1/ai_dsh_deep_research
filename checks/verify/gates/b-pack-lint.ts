@@ -9,6 +9,7 @@ import {
   lintRuleFingerprintOf,
   lintRuleInventoryOf,
 } from '../../lib/repo/lint-rule-fingerprint.ts'
+import { oxlintThreadBudget } from '../../lib/test-infra/worker-budget.ts'
 
 /**
  * ── pack-lint（双速 oxlint 快速无类型档：correctness + react-hooks + sonarjs + @stylistic，覆 pack src + checks + tools + tests）──
@@ -60,10 +61,13 @@ export async function runPackLint(): Promise<void> {
     note(gate, 'node_modules/oxlint 缺席（未装依赖或隔离副本）——跳过 live lint')
     return;
   }
+  const lintThreads = oxlintThreadBudget(process.env, undefined, 2)
+  const threadFlag = `--threads=${lintThreads}`
   const runs = [
-    [oxlintBin, '-c', stagedConfigPath, join(PACK, 'src')],
+    [oxlintBin, threadFlag, '-c', stagedConfigPath, join(PACK, 'src')],
     [
       oxlintBin,
+      threadFlag,
       '-c',
       stagedConfigPath,
       '--report-unused-disable-directives-severity=error',

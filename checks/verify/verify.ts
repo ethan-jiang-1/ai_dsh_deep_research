@@ -26,6 +26,7 @@ import { runC } from './gates/c-notes.ts'
 import { runD } from './gates/d-vendor.ts'
 import { runE } from './gates/e-workspace.ts'
 import { runF } from './gates/f-repo.ts'
+import { lowerProcessPriority } from '../lib/test-infra/worker-budget.ts'
 
 // `--only=<gate[,gate]>`：只判指定门禁（输出与退出码都只看它们），且按域跳过与 `only` 无交集的模块，
 // 避免跑单道门禁仍拉起无关域的全树扫描或 `oxlint` 子进程；同域内门禁的判据与全量跑完全一致。
@@ -43,6 +44,8 @@ if (only !== null) {
     process.exit(2)
   }
 }
+
+lowerProcessPriority()
 
 const DOMAIN_RUNNERS: Array<[() => void, string[]]> = [
   [runA, ['md-utf8-newline', 'md-links', 'md-anchors', 'doc-paths', 'archived-note-pointer', 'count-free', 'doc-now-only', 'doc-budgets', 'surface-claims', 'docs-reference-fresh']],
