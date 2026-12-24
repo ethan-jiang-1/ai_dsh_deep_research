@@ -128,6 +128,7 @@ export const CHECK_CONFIG_OWNER_EDGES: ReadonlyArray<{
     ],
   },
   { path: 'checks/type-escape-baseline.json', gates: [], tests: ['tests/checks/repo/semantic-guardrails.test'] },
+  { path: 'checks/waiver-metadata.json', gates: [], tests: ['tests/checks/repo/waiver-metadata.test'] },
 ]
 
 /** 重型全仓 checkJs 守卫（checks/lib|verify + tools/channel 全图），留给全量 pnpm test 与 Push CI。 */

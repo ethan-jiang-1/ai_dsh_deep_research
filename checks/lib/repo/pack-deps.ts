@@ -515,7 +515,9 @@ export interface PackDepsInput {
  */
 export function packDepsIssues({ pkg, jsTexts = [], dtsTexts = [], yamlTexts = [] }: PackDepsInput): string[] {
   const peers = pkg?.peerDependencies ?? {}
-  const requires = jsTexts.flatMap(text => [...requiresOf(text), ...dynamicImportsOf(text)])
+  // `runtimeExternalImportsOf` 走词法切分并跳过注释；不能对 built JS 用 `dynamicImportsOf` 的裸正则——
+  // 打包进来的第三方 JSDoc（`@typedef {import('mdast').Node}`）会被误判成真实动态 import。
+  const requires = jsTexts.flatMap(text => runtimeExternalImportsOf(text))
   const imports = [...jsTexts, ...dtsTexts].flatMap(text => externalImportsOf(text))
   const declaredYaml = new Set<string>(yamlTexts.flatMap(text => [...declaredNamesOf(text)]))
   return [

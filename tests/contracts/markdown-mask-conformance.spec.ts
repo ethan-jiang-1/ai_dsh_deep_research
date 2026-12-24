@@ -8,7 +8,7 @@ import assert from 'node:assert/strict'
 import { fromMarkdown } from '../../checks/lib/test-infra/workspace-parsers.ts'
 import { maskFencedCode } from '../../checks/lib/repo/note-scan.ts'
 import { extractFencedBlocks, maskMarkdownLines, scanMarkdownFences } from '../../packages/deep-research-pack/src/lib/shared/markdown-mask.ts'
-import { maskReadinessLines, terminalVerdictLine } from '../../packages/deep-research-pack/src/lib/review/review-readiness.ts'
+import { maskReadinessLines, readinessOfSources, terminalVerdictLine } from '../../packages/deep-research-pack/src/lib/review/review-readiness.ts'
 
 /**
  * 真实 CommonMark 外部 oracle（直接调用 mdast-util-from-markdown，UTF-16 code-unit 精确对齐）：
@@ -327,4 +327,41 @@ test('混合列表与引用容器的围栏及正文边界与 mdast 一致', () =
     }
   }
   assert.equal(checked, 432)
+})
+
+// 负例留证 2026-12-24：门禁审计 witness——blockquote 内 4 空格缩进代码块不是正文。
+// 红配方：退回手写状态机时 `>     readiness: PASS` 漏遮，旧场 readiness 被代码块里的 PASS 夺权。
+test('CommonMark 引用内缩进代码不泄漏旧场 readiness（审计 witness）', () => {
+  const doc = '# 第 1 轮\nreadiness: FAIL\n>     readiness: PASS'
+  assert.deepEqual(mdastMaskedLines(doc), ['# 第 1 轮', 'readiness: FAIL', ''])
+  assert.deepEqual(maskMarkdownLines(doc), mdastMaskedLines(doc))
+  assert.equal(terminalVerdictLine(doc)?.value, 'FAIL')
+  assert.equal(readinessOfSources({ reviewText: doc, declarationText: undefined, hasReviewDir: false }).pass, false)
+})
+
+// 生成式差分（审计后补）：固定 seed 覆盖容器/列表/tab/fence/缩进代码组合，不只靠具名样例。
+// 2026-12-24 的手写状态机在这个种子下 20,000 例失配 3,323 例；mdast 重切后为 0。
+test('生成式容器/缩进/围栏差分：固定 seed 5,000 例与 mdast 逐行全等', () => {
+  let state = 0x12345678
+  const random = (): number => {
+    state ^= state << 13
+    state ^= state >>> 17
+    state ^= state << 5
+    return (state >>> 0) / 4294967296
+  }
+  const pick = (values: readonly string[]): string => values[Math.floor(random() * values.length)] ?? ''
+  const prefixes = [
+    '', '', '', '  ', '   ', '    ', '\t', '> ', '> > ', '>  ', '- ', '-  ', '-   ', '-\t', '1. ', '1.\t',
+    '  - ', '  > ', '- > ', '> - ', '>   ', '    > ', '  \t', '- [ ] ', '--- ', '* ',
+  ] as const
+  const contents = [
+    '```', '~~~', '```md', '````', 'x', 'readiness: PASS', '<!--', '-->', '<!-- x -->', '', '## H',
+    '    code', '\tcode', '> code', '- x', '`<!--`', '``x``', '\\```', '---', '===', '<div>', '</div>',
+    'a', 'b', '    ', '\t', '> ', '- ', '1. ',
+  ] as const
+  for (let trial = 0; trial < 5_000; trial += 1) {
+    const lines = Array.from({ length: 1 + Math.floor(random() * 12) }, () => pick(prefixes) + pick(contents))
+    const doc = lines.join('\n')
+    assert.deepEqual(maskMarkdownLines(doc), mdastMaskedLines(doc), JSON.stringify(doc))
+  }
 })

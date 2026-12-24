@@ -211,6 +211,8 @@
   },
   "devDependencies": {
     "@deepseek-ai/cordis": "workspace:*",
+    "@deepseek-ai/dsh-agent": "workspace:*",
+    "@deepseek-ai/dsh-agent-preset-registry": "workspace:*",
     "@deepseek-ai/dsh-agent-team": "workspace:*",
     "@deepseek-ai/dsh-api-remotes": "workspace:*",
     "@deepseek-ai/dsh-api-session-controller": "workspace:*",
@@ -244,6 +246,7 @@
     "@deepseek-ai/dsh-workspace": "workspace:*",
     "@deepseek-ai/schemastery": "^3.18.5",
     "lightningcss": "^1.33.0",
+    "mdast-util-from-markdown": "2.1.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "zod": "^4.6.6"

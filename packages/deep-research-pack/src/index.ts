@@ -10,8 +10,9 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-agent-team'
+import type {} from '@deepseek-ai/dsh-agent-preset-registry'
 import type {} from '@deepseek-ai/dsh-app-boot'
-import type { SessionEvent, SessionHeader, SessionLogOffset, SessionSeq } from '@deepseek-ai/dsh-session'
+import type { SessionEvent, SessionHeader, SessionId, SessionLogOffset, SessionSeq } from '@deepseek-ai/dsh-session'
 import type { ProjectionDefinition, ProjectionHandle } from '@deepseek-ai/dsh-session-projection'
 import type {} from '@deepseek-ai/dsh-session-projection-cache'
 import type {} from '@deepseek-ai/dsh-session-query'
@@ -20,6 +21,7 @@ import {
   appendFallbackSessionTitle,
   getOptionalHostService,
   isLiveHostSession,
+  toSessionSeq,
   toResearchRunStateSchema,
   toResearchRunViewSchema,
   toSessionEventLikes,
@@ -356,7 +358,7 @@ async function reconcileColdSessions(
             try {
               writeData.append([{
                 type: 'session/title',
-                seq: writeData.seq as never,
+                seq: toSessionSeq(writeData.seq),
                 time: Date.now(),
                 data: { title: fallbackTitle, messageSeqs: [userSeq], source: { kind: 'fallback' } },
               }])
@@ -733,29 +735,35 @@ export function apply(ctx: Context): void {
       }),
       'deep-research-pack: auto-enable Agent Teams for Lead root sessions',
     )
+    const onPresetSelected = async (sessionId: SessionId, selectedPreset: string): Promise<void> => {
+      const agents = getOptionalHostService(scoped, 'agents') as AgentRegistryLike | undefined
+      const agent = typeof agents?.get === 'function' ? agents.get(sessionId) : undefined
+      if (agent === undefined) return
+      if (agent.session.header.origin === 'subagent' || agent.session.header.isSeeded) return
+      const preset = presetOf(agent, selectedPreset)
+      if (preset === 'lead') {
+        if (scoped.agentTeams.isEnabled(agent)) return
+        // 切入 lead 时对称开启 agentTeams，除非用户曾显式关闭 team/mode: false（BUG-1024）
+        // oxlint-disable-next-line typescript/no-deprecated -- selection must inspect existing team/mode history before toggling.
+        const events = typeof agent.session.snapshotEvents === 'function' ? agent.session.snapshotEvents() : []
+        const explicitDisabled = events.some((ev) => {
+          if (ev.type !== 'team/mode') return false
+          const data = asRecord(ev.data)
+          return data?.enabled === false
+        })
+        if (explicitDisabled) return
+        await scoped.agentTeams.setEnabled(agent, true)
+        return
+      }
+      if (!scoped.agentTeams.isEnabled(agent)) return
+      await scoped.agentTeams.setEnabled(agent, false)
+    }
     scoped.effect(
-      () => scoped.on('agent-preset/selected' as never, (async (sessionId: unknown, selectedPreset: unknown) => {
-        const agents = getOptionalHostService(scoped, 'agents') as AgentRegistryLike | undefined
-        const agent = typeof agents?.get === 'function' ? agents.get(sessionId) : undefined
-        if (agent === undefined) return
-        if (agent.session.header.origin === 'subagent' || agent.session.header.isSeeded) return
-        const preset = presetOf(agent, typeof selectedPreset === 'string' ? selectedPreset : undefined)
-        if (preset === 'lead') {
-          if (scoped.agentTeams.isEnabled(agent)) return
-          // 切入 lead 时对称开启 agentTeams，除非用户曾显式关闭 team/mode: false（BUG-1024）
-          const events = typeof agent.session.snapshotEvents === 'function' ? agent.session.snapshotEvents() : []
-          const explicitDisabled = events.some((ev) => {
-            if (ev.type !== 'team/mode') return false
-            const data = asRecord(ev.data)
-            return data?.enabled === false
-          })
-          if (explicitDisabled) return
-          await scoped.agentTeams.setEnabled(agent, true)
-          return
-        }
-        if (!scoped.agentTeams.isEnabled(agent)) return
-        await scoped.agentTeams.setEnabled(agent, false)
-      }) as never),
+      () => scoped.on('agent-preset/selected', (sessionId, selectedPreset) => {
+        void onPresetSelected(sessionId, selectedPreset).catch((error: unknown) => {
+          warnHost(scoped, 'deep-research-pack: preset selection handler failed', { error: String(error) })
+        })
+      }),
       'deep-research-pack: clear Agent Teams mode when a blank session leaves lead preset',
     )
   })

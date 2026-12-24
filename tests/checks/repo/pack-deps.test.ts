@@ -81,6 +81,21 @@ test('汇总闭包：动态 import() 进入 packDepsIssues（BUG-247 端到端�
   assert.ok(issues.some(issue => issue.includes('left-pad')), '动态 import() 未声明 peer 必须被汇总判出')
 })
 
+test('packDepsIssues 不把打包进产物的 JSDoc 类型注释当成运行时依赖', () => {
+  const issues = packDepsIssues({
+    pkg: { engines: { dsh: '>=0.2.1-rc.2 <=0.2.1-rc.5' }, peerDependencies: {} },
+    jsTexts: [
+      "/**\n * @typedef {import('mdast').Nodes} Nodes\n * @typedef {import('unist').Node} Node\n */\nexport const ok = 1\n",
+    ],
+    dtsTexts: [],
+  })
+  assert.equal(
+    issues.some(issue => issue.includes('mdast') || issue.includes('unist')),
+    false,
+    '注释里的 import() 不是运行时依赖，不得要求 peerDependencies',
+  )
+})
+
 test('host-row allowlist 自身可腐烂：键必须是 peer 且理由非空（BUG-246）', () => {
   const checkHostRowIssues = hostRowIssues as (
     pkg: { peerDependencies?: Record<string, string> },

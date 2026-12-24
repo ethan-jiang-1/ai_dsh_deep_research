@@ -673,6 +673,16 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
+      "path": "tests/checks/repo/waiver-metadata.test.ts",
+      "domain": "checks",
+      "lane": "checks",
+      "class": "check-gate",
+      "cost": "fast-inproc",
+      "uniqueClaim": "waiver-metadata.test.ts — 存量豁免的 owner / 到期 / 审批元数据与账本覆盖对账。",
+      "oracleType": "canonical",
+      "sunset": "随门禁/台账合同退役"
+    },
+    {
       "path": "tests/checks/repo/wide-suppress.test.ts",
       "domain": "checks",
       "lane": "checks",

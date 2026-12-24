@@ -563,14 +563,15 @@ export function scanPrograms(programs: readonly ts.Program[], packRoot = PACK): 
           }
         }
 
-        // 7. Type-escape cast ratchet: `as any` / `as unknown as T` / `as { ... }`
+        // 7. Type-escape cast ratchet: `as any` / `as unknown as T` / `as { ... }` / `as never`
         if (ts.isAsExpression(node)) {
           const isAny = node.type.kind === ts.SyntaxKind.AnyKeyword
+          const isNever = node.type.kind === ts.SyntaxKind.NeverKeyword
           const isTypeLit = ts.isTypeLiteralNode(node.type)
           let innerExpr = node.expression
           while (ts.isParenthesizedExpression(innerExpr)) innerExpr = innerExpr.expression
           const isDoubleUnknown = ts.isAsExpression(innerExpr) && innerExpr.type.kind === ts.SyntaxKind.UnknownKeyword
-          if (isAny || isTypeLit || isDoubleUnknown) {
+          if (isAny || isNever || isTypeLit || isDoubleUnknown) {
             typeEscapeCounts.set(rel, (typeEscapeCounts.get(rel) ?? 0) + 1)
           }
         }
@@ -1264,11 +1265,13 @@ test('semantic-guardrails 反证：四类变异注入必须各自转红（虚拟
   const v7a = scanVirtualSource('src/client/new-feature.ts', 'export const bad = (x: unknown) => (x as { activePanelId?: string }).activePanelId')
   const v7b = scanVirtualSource('src/client/new-feature.ts', 'export const bad = (x: unknown) => (x as unknown as { a: number }).a')
   const v7c = scanVirtualSource('src/client/new-feature.ts', 'export const bad = (x: unknown) => (x as any).foo')
+  const v7e = scanVirtualSource('src/client/new-feature.ts', 'export const bad = (x: unknown) => (x as never)')
   const v7d = scanVirtualSource('src/client/new-feature.ts', 'export const bad = (x: unknown) => ((x as unknown) as string).length')
   const v7ok = scanVirtualSource('src/client/new-feature.ts', 'export const ok = (x: unknown) => typeof x === "string" ? x : null')
   assert.equal(v7a.issues.typeEscapeCast.length, 1, '新文件匿名 as {...} 强转必须红（防 BUG-613）')
   assert.equal(v7b.issues.typeEscapeCast.length, 1, '新文件 as unknown as 强转必须红')
   assert.equal(v7c.issues.typeEscapeCast.length, 1, '新文件 as any 强转必须红')
+  assert.equal(v7e.issues.typeEscapeCast.length, 1, '新文件 as never 强转必须红（审计补口）')
   assert.equal(v7d.issues.typeEscapeCast.length, 1, '括号包裹的 (x as unknown) as T 强转必须红')
   assert.equal(v7ok.issues.typeEscapeCast.length, 0, '正常类型收窄不得误伤')
 

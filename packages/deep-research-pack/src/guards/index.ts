@@ -11,6 +11,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { resolve } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
+import type { PreStepDecision } from '@deepseek-ai/dsh-agent'
 import type { Session, UserMessage } from '@deepseek-ai/dsh-session'
 import type { PostToolDecision, PreToolDecision, ToolExecution, ToolExecutionResult, ToolGuardDenial } from '@deepseek-ai/dsh-tools'
 import { getOptionalHostService } from '../host/dsh-seam.ts'
@@ -416,7 +417,7 @@ export function apply(
     }
 
     const isDisposed = (): boolean => disposed
-    const disposePreExecute = ctx.on('tools/pre-execute' as never, (async (
+    const disposePreExecute = ctx.on('tools/pre-execute', (async (
       exec: Readonly<ToolExecution>,
       next: () => Promise<PreToolDecision>,
     ): Promise<PreToolDecision> => {
@@ -432,7 +433,7 @@ export function apply(
         }
       }
       return next()
-    }) as never)
+    }))
 
     const disposeGuard = tools.guard((exec) => {
       const id = callerIdentity(ctx, exec)
@@ -558,7 +559,7 @@ export function apply(
     })
 
     const disposePost = ctx.on(
-      'tools/post-execute' as never,
+      'tools/post-execute',
       (async (
         exec: Readonly<ToolExecution>,
         result: Readonly<ToolExecutionResult>,
@@ -604,29 +605,23 @@ export function apply(
           ...downstream,
           additionalContexts: [...notices.map(makeRemediationContext), ...(downstream.additionalContexts ?? [])],
         }
-      }) as never,
+      }),
     )
 
-    const disposePreStep = ctx.on('agent/pre-step' as never, (async (
-      payload: { readonly agent?: unknown; readonly messages?: readonly unknown[] },
-      next: () => Promise<unknown>,
-    ) => {
+    const disposePreStep = ctx.on('agent/pre-step', (async (payload, next): Promise<PreStepDecision> => {
       const agent = payload.agent
-      if (typeof agent === 'object' && agent !== null && Array.isArray(payload.messages)) {
-        const humanSpoke = payload.messages.some((message) => {
-          if (typeof message !== 'object' || message === null) return false
-          const source: unknown = Reflect.get(message, 'source')
-          return typeof source === 'object' && source !== null && Reflect.get(source, 'kind') === 'user'
-        })
-        if (humanSpoke) {
-          failureStreak.reset(agent)
-          warnLoggedAt.delete(agent)
-        }
+      const humanSpoke = payload.messages.some((message) => {
+        const source: unknown = Reflect.get(message, 'source')
+        return typeof source === 'object' && source !== null && Reflect.get(source, 'kind') === 'user'
+      })
+      if (humanSpoke) {
+        failureStreak.reset(agent)
+        warnLoggedAt.delete(agent)
       }
       return next()
-    }) as never)
+    }))
 
-    const disposeExecute = ctx.on('tools/execute' as never, (async (
+    const disposeExecute = ctx.on('tools/execute', (async (
       exec: Readonly<ToolExecution> & { readonly name: string },
       next: () => Promise<ToolExecutionResult>,
     ) => {
@@ -683,7 +678,7 @@ export function apply(
           notifyWaiters(agent)
         }
       }
-    }) as never)
+    }))
 
     return () => {
       disposed = true

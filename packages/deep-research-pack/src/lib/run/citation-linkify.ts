@@ -114,7 +114,8 @@ export function linkifyEvidenceCitations(markdown: string): string {
   if (typeof markdown !== 'string' || markdown === '') return ''
   const normalized = markdown.replace(/\r\n?/g, '\n')
   const lines = normalized.split('\n')
-  const fences = scanMarkdownFences(normalized)
+  // 无围栏标记时跳过 mdast（20k 个未闭合 `[` 的线性回归仍走快路径；语义不变）。
+  const fences = normalized.includes('```') || normalized.includes('~~~') ? scanMarkdownFences(normalized) : []
   let inIndentedCode = false
   return lines
     .map((line, idx) => {

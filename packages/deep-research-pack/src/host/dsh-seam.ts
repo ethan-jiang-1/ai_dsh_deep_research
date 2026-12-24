@@ -6,7 +6,7 @@
  */
 import type { Context } from '@deepseek-ai/cordis'
 import type { SessionSummary } from '@deepseek-ai/dsh-api-session-controller'
-import type { Session, SessionEvent, SessionId } from '@deepseek-ai/dsh-session'
+import type { Session, SessionEvent, SessionId, SessionLogOffset, SessionSeq } from '@deepseek-ai/dsh-session'
 import type { ProjectionDefinition } from '@deepseek-ai/dsh-session-projection'
 import type {
   RESEARCH_RUN_PROJECTION_KEY,
@@ -23,6 +23,16 @@ export function toSessionEventLikes(events: readonly SessionEvent[] | undefined)
 /** 将冷恢复安全事件前缀投射回 DSH `coldSnapshot` 所需的 `SessionEvent[]`。 */
 export function toSessionEvents(events: readonly SessionEventLike[]): readonly SessionEvent[] {
   return events as unknown as readonly SessionEvent[]
+}
+
+function isSessionSeq(value: unknown): value is SessionSeq {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && !Object.is(value, -0)
+}
+
+/** 把写句柄返回的 log offset 收窄为事件 seq；非法数字在边界 fail-loud。 */
+export function toSessionSeq(offset: SessionLogOffset): SessionSeq {
+  if (!isSessionSeq(offset)) throw new TypeError(`toSessionSeq: 非法 session seq ${String(offset)}`)
+  return offset
 }
 
 /** 将冷态构造的摘要收窄为 `api-session/added` 广播所需的 `SessionSummary`。 */

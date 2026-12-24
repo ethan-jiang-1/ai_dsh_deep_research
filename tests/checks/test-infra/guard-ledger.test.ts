@@ -143,6 +143,11 @@ function validateGuardLedger(
 test('guard ledger 全量对账：90 张卡齐全、反向无未入账守卫、oracleType 零冲突、标题逐卡绑定（BUG-201）', () => {
   assert.equal(LEDGER.version, 1, 'ledger version 必须是 1')
   assert.ok(typeof LEDGER.scope === 'string' && LEDGER.scope !== '', 'scope 必须写清覆盖范围')
+  const maxBugId = LEDGER.bugs.reduce((max, bug) => {
+    const match = /^BUG-(\d+)$/.exec(bug.id)
+    return match === null ? max : Math.max(max, Number(match[1]))
+  }, 0)
+  assert.ok(maxBugId > 0 && LEDGER.scope.includes(`BUG-${maxBugId}`), `scope 必须点名最新入账 BUG-${maxBugId}`)
   assert.equal(SCOPED_IDS.length, 90, '目标闭集应为 90 张卡（D-1/D-2/A–F）')
   const sourceCache = new Map<string, string>()
   const readText = (rel: string): string => {

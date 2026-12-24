@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "scope": "失败类普查 D-1（24）+ D-2（17）+ 探索批 A–F（BUG-160..208，49）+ 批 G（BUG-209..218）全量闭集；oracleType 与 asset-ledger 同源双向对账；反向：守卫标题声称的 BUG-nnn（≥191）必须入账；另收新批守卫 BUG-491（静默区播报门禁，provisional——卡未归档）；2026-12-05 批 BUG-640..656（17 张，含 655 的分屏去重）；2026-12-21 classics 第三轮批 BUG-910–944（35 张，guard-ledger 全量入账）；2026-12-22 classics 第四轮批 BUG-945–995（51 张，guard-ledger 全量入账）；2026-12-22 classics 第五轮批 BUG-996–1078（推进中）",
+  "scope": "全量闭集：D-1（24）+ D-2（17）+ 批 A–G（BUG-160..218，49）+ 2026-12-05 批 BUG-640..656 + 2026-12-21 至 2026-12-23 classics 第三至第七轮（BUG-910–1196）；oracleType 与 asset-ledger 同源双向对账；反向：守卫标题声称的 BUG-nnn（≥191）必须入账。最新覆盖 BUG-1196。",
   "bugs": [
     {
       "id": "BUG-001",
