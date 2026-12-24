@@ -14,6 +14,7 @@
 
 | 名头 | 材料 | 历史消费者 | 产出的卡 | 归档 |
 |---|---|---|---|---|
+| [agentic-bug-prevention/](agentic-bug-prevention/README.md) · 2026-12-24 「让缺陷预防链在真实变更中生效」三类试点、边界修复与真实回放/浏览器/干净室验证 | 4 份（题名页、来源证据、综合研究、Critic 评测设计） | 用户 2026-12-23 直派 | [缺陷预防链 issue](../settled_issues/2026-12-23-agentic-defect-prevention.md)（已结） | 2026-12-24 |
 | [classics-round7/](classics-round7/README.md) · 2026-12-23 classics 第七轮探索（RE-51 × RE-31）：六轨深扫抓 62 张（P0×16 + P1×46），先 P0 后五大零冲突波次修复计划 | 2 份（题名页 + 修复计划） | 用户 2026-12-23 直派探索 + 直派全面修复 | [BUG-1135–1196](../fixed_bugs/README.md)（62 张已修归档） | 2026-12-23 |
 | [classics-round6/](classics-round6/README.md) · 2026-12-23 classics 第六轮探索（RE-51 × RE-31）：四轨审计抓 56 张（P0×7 + P1×49），五大根因族 + 5 条类级守卫修复计划 | 2 份（题名页 + 修复计划） | 用户 2026-12-23 直派探索 + 直派全面修复 | [BUG-1079–1134](../fixed_bugs/README.md)（56 张已修归档） | 2026-12-23 |
 | [classics-round5/](classics-round5/README.md) · 2026-12-22 classics 第五轮探索（post-MCP-V2）：8 条 charter 全仓深扫抓 83 张（P0×11 + P1×72），先 P0 后 6 大根因族修复计划 | 2 份（题名页 + 修复计划） | 用户 2026-12-22 直派探索 + 直派全面修复 | [BUG-996–1078](../fixed_bugs/README.md)（83 张已修归档） | 2026-12-23 |

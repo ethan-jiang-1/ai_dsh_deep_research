@@ -75,6 +75,9 @@
 | harness | `checks/lib/harness/port-reclaim` | — |
 | harness | `checks/lib/harness/port-reclaim-policy` | `tests/checks/harness/probe-port-policy.test.ts`<br>`tests/run/harness/port-reclaim.spec.ts` |
 | harness | `checks/lib/harness/pre-commit-paths` | `tests/checks/harness/change-scope-route.test.ts` |
+| harness | `checks/lib/harness/process-group` | `tests/run/harness/run-lock.spec.ts` |
+| harness | `checks/lib/harness/process-tree` | — |
+| harness | `checks/lib/harness/replay-lifecycle` | `tests/run/harness/replay-lifecycle.spec.ts` |
 | harness | `checks/lib/harness/replay-network-offline` | — |
 | harness | `checks/lib/harness/replay-network-offline-policy` | `tests/run/harness/replay-network-offline.spec.ts` |
 | harness | `checks/lib/harness/replay-scene` | `tests/run/harness/replay-fixtures.spec.ts`<br>`tests/run/harness/replay-pins.spec.ts`<br>`tests/run/harness/replay-project.spec.ts`<br>`tests/run/harness/replay-request.spec.ts`<br>`tests/run/harness/replay-scene.spec.ts` |

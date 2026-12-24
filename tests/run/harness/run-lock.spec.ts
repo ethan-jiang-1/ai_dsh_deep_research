@@ -9,6 +9,7 @@ import { syncBuiltinESMExports } from 'node:module'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { acquireRunLock, exitCodeAfterLockRelease, formatRunLockBusy, lockOwnerPid, releaseRunLock, reportRunLockRelease } from '../../../checks/lib/harness/run-lock.ts'
+import { pidInProcessTree, stopProcessGroup, type ProcessGroupChild } from '../../../checks/lib/harness/process-group.ts'
 
 const makeRoot = () => mkdtempSync(join(tmpdir(), 'run-lock-'))
 const ownerFile = (lock: string): { readonly pid: unknown } => {
@@ -336,4 +337,76 @@ test('BUG-1128 releaseRunLock：owner.json 损坏时不得删除 lockDir', () =>
     assert.equal(releaseRunLock(lock), false, 'BUG-1128：无法确认属主时不得删锁')
     assert.equal(existsSync(lock), true)
   } finally { rmSync(root, { recursive: true, force: true }) }
+})
+
+test('reclaimStale:false：死属主锁不自动接管，明确要求离线清理', () => {
+  const root = makeRoot()
+  const lock = join(root, 'retain.lock')
+  try {
+    mkdirSync(lock)
+    writeFileSync(join(lock, 'owner.json'), JSON.stringify({ pid: 999999 }))
+    let reason: unknown
+    assert.equal(acquireRunLock({ lockDir: lock, reclaimStale: false, onBusy: (_pid, why) => { reason = why } }), false)
+    assert.deepEqual(reason, { kind: 'stale-retained', path: lock })
+    assert.equal(existsSync(lock), true, '无接管许可时保留旧锁与属主')
+    assert.equal(formatRunLockBusy(null, { kind: 'stale-retained', path: lock }).includes('确认相关进程全部结束'), true)
+  } finally { rmSync(root, { recursive: true, force: true }) }
+})
+
+const fakeGroupChild = (pid: number, calls: unknown[]): ProcessGroupChild =>
+  ({ pid, kill: (signal?: NodeJS.Signals | number) => { calls.push(['child', signal]); return true } })
+
+test('stopProcessGroup：忽略 SIGTERM 的组升级 SIGKILL 后确认消失', async () => {
+  let alive = true
+  const calls: unknown[] = []
+  const kill = (pid: number, signal: NodeJS.Signals | 0): void => {
+    calls.push([pid, signal])
+    if (signal === 0) {
+      if (!alive) throw Object.assign(new Error('gone'), { code: 'ESRCH' })
+      return
+    }
+    if (signal === 'SIGKILL') alive = false
+  }
+  const result = await stopProcessGroup(fakeGroupChild(4321, calls), {
+    graceMs: 3, killWaitMs: 3, pollMs: 1, kill, sleep: async () => {},
+  })
+  assert.equal(result, null)
+  assert.ok(calls.some(call => Array.isArray(call) && call[0] === -4321 && call[1] === 'SIGTERM'))
+  assert.ok(calls.some(call => Array.isArray(call) && call[0] === -4321 && call[1] === 'SIGKILL'))
+  assert.equal(alive, false)
+})
+
+test('stopProcessGroup：已无进程组时立即成功，探测错误和杀不掉都不冒充成功', async () => {
+  const calls: unknown[] = []
+  const gone = await stopProcessGroup(fakeGroupChild(4444, calls), {
+    kill: (_pid, signal) => { if (signal === 0) throw Object.assign(new Error('gone'), { code: 'ESRCH' }) },
+    sleep: async () => {},
+  })
+  assert.equal(gone, null)
+  assert.deepEqual(calls, [], '已消失的组不再发终止信号')
+
+  const unresolved = await stopProcessGroup(fakeGroupChild(4555, []), {
+    graceMs: 2, killWaitMs: 2, pollMs: 1, kill: () => {}, sleep: async () => {},
+  })
+  assert.match(unresolved ?? '', /仍存在/)
+
+  const unknowable = await stopProcessGroup(fakeGroupChild(4666, []), {
+    kill: () => { throw Object.assign(new Error('probe denied'), { code: 'EIO' }) }, sleep: async () => {},
+  })
+  assert.match(unknowable ?? '', /无法探测/)
+})
+
+test('pidInProcessTree：只把本身与后代认作同一棵树，成环或无关 pid 不放行', () => {
+  const parentOf = new Map<number, number>([
+    [20, 10],
+    [30, 20],
+    [40, 1],
+    [50, 50],
+  ])
+  assert.equal(pidInProcessTree(10, 10, parentOf), true)
+  assert.equal(pidInProcessTree(20, 10, parentOf), true)
+  assert.equal(pidInProcessTree(30, 10, parentOf), true)
+  assert.equal(pidInProcessTree(40, 10, parentOf), false)
+  assert.equal(pidInProcessTree(50, 10, parentOf), false)
+  assert.equal(pidInProcessTree(10, 20, parentOf), false)
 })

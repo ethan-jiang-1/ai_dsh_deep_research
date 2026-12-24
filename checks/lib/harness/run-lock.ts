@@ -126,13 +126,16 @@ export function exitCodeAfterLockRelease(exitCode: number, released: boolean): n
 }
 
 export interface RunLockBusyReason {
-  kind: 'owner' | 'takeover-blocked'
+  kind: 'owner' | 'takeover-blocked' | 'stale-retained'
   path: string
 }
 
 export function formatRunLockBusy(pid: number | null, reason: RunLockBusyReason): string {
   if (reason.kind === 'takeover-blocked') {
     return `接管门被占用：${reason.path}；可能有进程正在操作。若残留，请先确认所有相关进程结束，再仅删除此接管门；不要删除主锁。`
+  }
+  if (reason.kind === 'stale-retained') {
+    return `运行锁残留且属主无法确认：${reason.path}；确认相关进程全部结束后再离线清理此主锁。`
   }
   return `运行锁被占用：${reason.path}（pid=${String(pid)}）`
 }
@@ -141,6 +144,8 @@ export function formatRunLockBusy(pid: number | null, reason: RunLockBusyReason)
 export interface AcquireRunLockInput {
   lockDir: string
   onBusy?: (pid: number | null, reason: RunLockBusyReason) => void
+  /** 默认 true（既有调用契约）；false 时不自动接管死属主主锁，需确认无相关进程后离线清理。 */
+  reclaimStale?: boolean
 }
 
 /**
@@ -150,7 +155,7 @@ export interface AcquireRunLockInput {
  * @param input 锁目录与 busy 回调
  * @returns 是否拿到锁
  */
-export function acquireRunLock({ lockDir, onBusy }: AcquireRunLockInput): boolean {
+export function acquireRunLock({ lockDir, onBusy, reclaimStale = true }: AcquireRunLockInput): boolean {
   const candidate = `${lockDir}.tmp-${process.pid}-${randomUUID()}`
   const takeoverDir = `${lockDir}.takeover`
   const cleanupCandidate = (): void => { rmSync(candidate, { recursive: true, force: true }) }
@@ -167,20 +172,23 @@ export function acquireRunLock({ lockDir, onBusy }: AcquireRunLockInput): boolea
       return false
     }
     let busyPid: number | null = null
-    let busy = false
+    let busyReason: RunLockBusyReason | null = null
     try {
       if (lockPathExists(lockDir)) {
         busyPid = ownerPidWithGrace(lockDir)
-        busy = busyPid !== null
-        if (!busy) {
+        if (busyPid !== null) {
+          busyReason = { kind: 'owner', path: lockDir }
+        } else if (reclaimStale) {
           rmSync(lockDir, { recursive: true, force: true })
+        } else {
+          busyReason = { kind: 'stale-retained', path: lockDir }
         }
       }
-      if (!busy) renameSync(candidate, lockDir)
+      if (busyReason === null) renameSync(candidate, lockDir)
     } finally {
       releaseGate()
     }
-    if (busy) { cleanupCandidate(); onBusy?.(busyPid, { kind: 'owner', path: lockDir }); return false }
+    if (busyReason !== null) { cleanupCandidate(); onBusy?.(busyPid, busyReason); return false }
     const owner: unknown = JSON.parse(readFileSync(join(lockDir, 'owner.json'), 'utf8'))
     const ownerPid = owner !== null && typeof owner === 'object' && 'pid' in owner ? owner.pid : undefined
     if (ownerPid !== process.pid) {

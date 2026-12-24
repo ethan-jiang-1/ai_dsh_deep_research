@@ -14,7 +14,7 @@
 // 消费方：checks/smoke/preset.e2e.ts（首批）；client-load.entry / snapshot-replay.entry 随后
 // 逐站点迁移（每站点独立 diff，单站点红只回滚该站点）。
 
-import { spawn } from 'node:child_process'
+import { spawn, type ChildProcess } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { waitForWebBanner } from './web-banner.ts'
@@ -33,6 +33,8 @@ import { parseStartupDiagnosticLog } from '../analyze/live-incident-core.ts'
  * @param options.tailChars - 横幅失败时回显的输出尾部字符数。
  * @param options.extraArgs - 追加到 `--` 之后的透传参数。
  * @param options.detached - 是否自成进程组（默认 true；不需要整组收割的站点显式 false）。
+ * @param options.onSpawn - 子进程创建后立即回调；启动失败时调用方可用它清理进程组。
+ * @param options.onFailure - 横幅失败后、本件 SIGTERM 之前回调；调用方可在进程树仍完整时认领端口。
  */
 export function bootWeb({
   bin,
@@ -45,6 +47,8 @@ export function bootWeb({
   tailChars,
   extraArgs = [],
   detached = true,
+  onSpawn,
+  onFailure,
 }: {
   bin: string
   cwd: string
@@ -56,6 +60,8 @@ export function bootWeb({
   tailChars?: number
   extraArgs?: string[]
   detached?: boolean
+  onSpawn?: (child: ChildProcess) => void
+  onFailure?: (child: ChildProcess) => void
 }) {
   if (typeof port !== 'number' || !Number.isInteger(port)) throw new TypeError('bootWeb: port 必填且为整数（端口 owner = 调用站点）')
   const argv = ['--import', 'tsx/esm', bin, '--profile', profile]
@@ -65,9 +71,11 @@ export function bootWeb({
   // 子进程、孙进程成孤儿占住端口——组长模式让调用方能整组收割（process.kill(-pid)）；**没有这一
   // 需求的站点必须显式 false**（保形：改了进程组就改了 Ctrl-C 与孤儿回收的行为）。
   const child = spawn(process.execPath, argv, { cwd, env, stdio: ['ignore', 'pipe', 'pipe'], detached })
+  onSpawn?.(child)
   return waitForWebBanner(child, { port, profile, timeoutMs, tailChars })
     .then(({ token, output }) => ({ child, token, output }))
     .catch((error: unknown) => {
+      try { onFailure?.(child) } catch { /* 认领失败不阻止收割 */ }
       if (detached && child.pid !== undefined) {
         try { process.kill(-child.pid, 'SIGTERM') } catch { /* 进程组可能已退 */ }
       }

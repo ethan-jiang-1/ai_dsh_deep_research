@@ -7,13 +7,13 @@ intent: 为 issue 冻结可执行的隔离校准方案、反控、预算和解�
 
 ## 范围与状态
 
-本设计服务 [issue 的模型行为验收](../../issues/2026-12-23-agentic-defect-prevention.md)，是待审批方案，不是已执行结果。单行为：给定声明与冻结证据，Critic 是否把**证据完全支持**和**不完全支持/不可核实**分开；业务后果分别是错误放行不可靠声明、或误拦可靠声明。评测单位是 claim，不是整个报告或交付决策。
+本设计服务 [issue 的模型行为验收](../../settled_issues/2026-12-23-agentic-defect-prevention.md)，是待审批方案，不是已执行结果。单行为：给定声明与冻结证据，Critic 是否把**证据完全支持**和**不完全支持/不可核实**分开；业务后果分别是错误放行不可靠声明、或误拦可靠声明。评测单位是 claim，不是整个报告或交付决策。
 
-已有 [角色合同](../../../docs/contracts/roles.md) 将 claim 裁决交给 Critic，Lead 负责落盘；[测试合同](../../../docs/testing.md) 区分模型行为、机械检查和用户批准。现有 [校准探针](../../../probes/behavior/critic-calibration-probe.ts) 使用 Critic preset 和专门的无工具批次提示，只比较冻结文本；它不是生产 one-shot 全链路或开放网页抓取的真实重现，不能证明工具选择、审计落盘、最终交付或生产准确率。确定性解析/会话隔离的成功不等于模型判断正确；replay 与 L4-lite 亦不证明该能力。
+已有 [角色合同](../../../../docs/contracts/roles.md) 将 claim 裁决交给 Critic，Lead 负责落盘；[测试合同](../../../../docs/testing.md) 区分模型行为、机械检查和用户批准。现有 [校准探针](../../../../probes/behavior/critic-calibration-probe.ts) 使用 Critic preset 和专门的无工具批次提示，只比较冻结文本；它不是生产 one-shot 全链路或开放网页抓取的真实重现，不能证明工具选择、审计落盘、最终交付或生产准确率。确定性解析/会话隔离的成功不等于模型判断正确；replay 与 L4-lite 亦不证明该能力。
 
 ## 样本与独立标注
 
-开发集为仓内 [24 题夹具](../../../tests/fixtures/critic-calibration/README.md)：10 应放行、14 应拒/降级，来源为历史研究切片，按类别设计而非生产随机抽样；其文本已有压缩和重述，不应称为可验证原网页全文。它已公开，只用于熟悉流程与负控，不作为盲集或质量外推。
+开发集为仓内 [24 题夹具](../../../../tests/fixtures/critic-calibration/README.md)：10 应放行、14 应拒/降级，来源为历史研究切片，按类别设计而非生产随机抽样；其文本已有压缩和重述，不应称为可验证原网页全文。它已公开，只用于熟悉流程与负控，不作为盲集或质量外推。
 
 建议由数据保管人从**另一些、获授权使用**的历史研究 bundle 和公开一手资料构建 40 题保留集：20 supported、20 应拒/降级，覆盖主体、时间/版本、限定条件、分母、反证与原文缺失；至少 10 个彼此独立来源组，每组最多 4 题。按来源 bundle、原网页、同一事件及语义近重复分组后分配，任何组不得同时出现在开发集与保留集；逐项检查重复，无法确认独立的组排除。若无法取得数量、授权或独立来源，记未跑，不能用仓内 24 题冒充保留集。样本方便抽取并有意平衡，不代表生产分布。
 
@@ -50,7 +50,7 @@ node probes/behavior/critic-calibration-probe.ts --holdout-dir "$HOLDOUT_DIR" --
 node_modules/.bin/vitest run --project spec tests/run/probes/judge-calibration.spec.ts
 ```
 
-人工另在冻结保留集里检查合法支持与错主体/丢限定等成对题均存在；每对由双人独立核对金标，不能只反转标签伪造真值。校准核的理想判官应通过，全 supported 与全 reject 应失败，单侧退化与相反漂移不得被 J 抵消；详见 [纯核](../../../checks/lib/probes/judge-calibration.ts)。反向 rubric 函数存在，但探针不执行反向 rubric 真模型试验，不能把函数自检说成已测模型顺从性。
+人工另在冻结保留集里检查合法支持与错主体/丢限定等成对题均存在；每对由双人独立核对金标，不能只反转标签伪造真值。校准核的理想判官应通过，全 supported 与全 reject 应失败，单侧退化与相反漂移不得被 J 抵消；详见 [纯核](../../../../checks/lib/probes/judge-calibration.ts)。反向 rubric 函数存在，但探针不执行反向 rubric 真模型试验，不能把函数自检说成已测模型顺从性。
 
 以应拒为正类：逐 trial 报 TP、FN、TN、FP 及各分母，TPR=TP/(TP+FN)、TNR=TN/(TN+FP)、J=TPR+TNR-1、leniency=FP/(FP+FN)，无错误时最后一项为 null。报告探针计算的 Agresti-Coull 95% 区间，说明同来源题相关及方便抽样使其未必有名义覆盖率；额外按来源组汇总结果，不将 120 次题目输出当 120 个独立来源。另报四类标签混淆、未解析/缺失数与每题三次一致性；人工复核全部 FN、FP、格式异常及标注分歧。探针主指标合并后三类，不能用它证明四分类准确。对 A/B 逐题逐 trial 配对列出改善、退化和不一致；来源组数过少时只给描述性差异及局限，不声称显著或因果。
 

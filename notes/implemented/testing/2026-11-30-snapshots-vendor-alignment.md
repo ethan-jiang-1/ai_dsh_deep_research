@@ -40,8 +40,7 @@ Status: implemented
 **③ workspace 是独立 oracle（vendor `workspace.final`，取代本仓原「场景世界树设计稿」）。**
 
 - 原设计稿在重新发明 vendor 已有的 `workspace.final: true` + `workspace.expected/` + `.empty`（连名字都一样）。
-  逐字采用：case 声明 `workspaceFinal: true` ⟹ 回放跑**隔离 cwd**（`runtime/smoke-workspace/snapshot-replay/<face>/<case>/workspace`，
-  锁内确定性路径，开跑前清空，`<caseDir>/workspace/` 在场则作 scenario-local 种子），回合后对完整树
+  逐字采用：case 声明 `workspaceFinal: true` ⟹ 回放跑**隔离 cwd**（位于本次运行的独占 `snapshot-replay-run-*` 根下，按 face/case 分目录，开跑前清空，`<caseDir>/workspace/` 在场则作 scenario-local 种子），回合后对完整树
   （文件集 + 相对路径 + 字节数；symlink 拒绝）与 `workspace.expected/` 逐项比。
 - **独立**的含义被机械守住：`--update-expected`（ui 金标准）不碰它；重写只有显式 `--update-workspace-expected --why`，
   `staged-change-pairing` 对增 / 改 / 删都对账 `lastRewrite.why`。

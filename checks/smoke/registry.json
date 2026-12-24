@@ -33,6 +33,28 @@
     "sunset": "snapshot 真实入口的终态故障由既有装配测试完整吸收后退役",
     "lane": "e2e"
   },
+  "snapshot-lifecycle.e2e.ts": {
+    "tier": "dev-only",
+    "reason": "隔离真实子进程及后代验证快照入口使用的进程组收割契约",
+    "cost": "fast",
+    "uniqueClaim": "已 detach 的子进程和忽略 SIGTERM 的后代都由同组 SIGTERM→SIGKILL 收割，并在组不再存在后才返回成功",
+    "oracle": [
+      "tests/run/harness/run-lock.spec.ts"
+    ],
+    "sunset": "snapshot 回放入口自身对后代静默完成同等真实进程验证后退役",
+    "lane": "e2e"
+  },
+  "snapshot-replay-halt.e2e.ts": {
+    "tier": "dev-only",
+    "reason": "隔离真实入口循环验证中断与清理失败后不再启动后续场景",
+    "cost": "fast",
+    "uniqueClaim": "snapshot 回放入口在 SIGTERM 或清理未确认后不再 boot 下一场，并保留未确认现场的运行锁",
+    "oracle": [
+      "tests/run/harness/replay-lifecycle.spec.ts"
+    ],
+    "sunset": "入口主循环的中断与清理失败短路被既有装配测试完整吸收后退役",
+    "lane": "e2e"
+  },
   "run-lock.e2e.ts": {
     "tier": "dev-only",
     "reason": "跨进程锁所有权与写失败恢复证据，按锁改动触发",

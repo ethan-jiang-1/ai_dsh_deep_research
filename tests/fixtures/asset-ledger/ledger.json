@@ -3713,6 +3713,16 @@
       "sunset": "随被测模块删除"
     },
     {
+      "path": "tests/run/harness/replay-lifecycle.spec.ts",
+      "domain": "run",
+      "lane": "spec",
+      "class": "unit-pure",
+      "cost": "fast-inproc",
+      "uniqueClaim": "replay-lifecycle — 快照回放入口的中断/清理未确认状态机。",
+      "oracleType": "canonical",
+      "sunset": "随被测模块删除"
+    },
+    {
       "path": "tests/run/harness/replay-network-offline.spec.ts",
       "domain": "run",
       "lane": "spec",

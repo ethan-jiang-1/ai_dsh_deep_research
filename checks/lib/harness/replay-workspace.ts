@@ -34,7 +34,7 @@ export const EMPTY_MARKER = '.empty'
 const fail: (rule: string) => never = (rule) => { throw new Error(`replay-workspace: ${rule}`) };
 
 /**
- * 隔离回放 cwd（确定性：同 face/case 复用一路径；调用方持运行锁并在开跑前清空）。
+ * 隔离回放 cwd：在调用方给定的根下按 face/case 生成稳定路径；调用方负责传入本次独占根并在开跑前清空。
  */
 export function isolatedCwd({ repoRoot, face, caseId }: { repoRoot: string; face: string; caseId: string }): string {
   if (typeof repoRoot !== 'string' || typeof face !== 'string' || typeof caseId !== 'string' || /[/\\]/.test(face) || /[/\\]/.test(caseId)) fail('isolatedCwd 需要干净的 face/caseId')

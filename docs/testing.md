@@ -300,7 +300,7 @@
 
 嵌套 Markdown、JSON 棘轮路由及锁争用的证据边界见[缺陷预防边界 Note](../notes/implemented/testing/2026-12-23-defect-prevention-boundaries.md)。预提交 JSON 棘轮检查索引 blob，工作树测试仍单独读取工作树，二者不一致时可能假红；hook 可被绕过。
 
-snapshot 入口终态与优先级的隔离切片不证明实际回放或进程组静默；运行锁死 PID 自动接管以及信号和进程组生命周期仍需独立验证。
+snapshot 入口终态与优先级的隔离切片不证明实际回放。信号后不再开下一场、以及清理未确认后停循环，由 [replay-lifecycle.spec.ts](../tests/run/harness/replay-lifecycle.spec.ts) 与 [snapshot-replay-halt.e2e.ts](../checks/smoke/snapshot-replay-halt.e2e.ts) 验证；进程组收割由 [snapshot-lifecycle.e2e.ts](../checks/smoke/snapshot-lifecycle.e2e.ts) 验证。端口收割只在 banner 成功，或 listener 属于本场子进程树时发生。运行锁死 PID 自动接管仍不在 snapshot 入口承诺内。
 
 ---
 

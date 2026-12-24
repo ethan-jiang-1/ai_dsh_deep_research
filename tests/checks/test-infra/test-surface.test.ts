@@ -35,6 +35,7 @@ const SMOKE_ONLY: Record<string, string> = {
   'gates/run-gate-cli': 'run-gate 三壳（evidence-audit / node-gate / silent-zone-audit）共用前置：DSH_HOME dev-home 判定、run bundle 枚举失败与用法报错——只在真进程档有对象，keyless 回归禁 spawn；行为证据 = 三个 run-gate 入口的真跑与各自 smoke',
   'harness/smoke-checks': 'smoke verdict 累加器（`createSmokeChecks`：PASS/FAIL 行 + failures 名册 + finish 收尾/退出码）：只在 smoke 主壳内被消费，纯壳无独立判据；行为证据 = doctor / lifecycle / product-boot / handoff / pack / run-accept / workspace-isolation 七支冒烟的真跑',
   'harness/port-reclaim': '端口收割：需要真监听端口与系统进程，回归禁；身份纯判据 port-reclaim-policy 有直测',
+  'harness/process-tree': '读取当前进程父子表需 spawn ps，keyless 回归禁子进程；纯归属判断 pidInProcessTree 由 run-lock.spec 直测，入口消费 = snapshot-replay.entry',
   'harness/session-lock-probe': 'session.lock 与 TCP 监听扫描器：调用 lsof 子进程，回归禁；纯解析与冲突判据 session-lock-scan 有直测',
   'harness/clean-room': '干净室安装矩阵：mkdtemp home + 钉版 dsh + tarball 安装 + 起 web——全是子进程/真宿主，keyless 回归禁；纯判据（engineIssues/moduleLeakOf）只在真入口跑，规则由 229/232/238 的纯函数测试承担',
   'shared/cdp-driver': 'Playwright/CDP 驱动：只被 smoke/probe 以真浏览器消费，keyless 回归禁浏览器',

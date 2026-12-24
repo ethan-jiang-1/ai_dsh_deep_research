@@ -121,4 +121,8 @@ test('EXP-056/057 waitForWebBanner + bootWeb：子进程 error 事件洁净拒�
 
   const src = readFileSync(join(ROOT, 'checks/lib/shared/web-harness.ts'), 'utf8')
   assert.match(src, /catch\s*\(/, 'bootWeb 等待横幅失败时必须捕获并终止已派生 child 进程')
+  const failureAt = src.indexOf('onFailure?.(child)')
+  const termAt = src.indexOf("process.kill(-child.pid, 'SIGTERM')")
+  assert.ok(failureAt >= 0, 'bootWeb 必须在失败路径调用 onFailure，让调用方在进程树仍完整时认领端口')
+  assert.ok(termAt > failureAt, 'bootWeb 必须先调用 onFailure，再 SIGTERM 子进程组')
 })

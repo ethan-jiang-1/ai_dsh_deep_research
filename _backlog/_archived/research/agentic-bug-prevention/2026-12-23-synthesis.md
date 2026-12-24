@@ -13,13 +13,13 @@ intent: 对照已有防线和具体逃逸链，区分已证事实、解释性假
 
 ## 现状与历史证据
 
-1. 2026-12-20 的首轮复盘记录 33 张卡是在当时 397 个测试文件、3000+ 测试与 verify 全绿背景下发现；这是研究和 Note 的历史记录，不是本次重跑。随后已投入 judge 负控、解析差分、真实装配、异步终态和 vendor parity 等资产：参见 [预防资产 Note](../../../notes/implemented/testing/2026-12-20-classics-prevention-assets.md)。
-2. 第 1–3 轮合计 89 张的历史分析记录了 Markdown、follow、preset 等同族链；其解释是实例修复、多个 reader 和 oracle 空洞，不能因计数本身证明特定方案有效。参见 `_backlog/_archived/research/quality-at-commit/2026-12-21-quality-at-commit.md` 与 [已落地决定](../../../notes/implemented/testing/2026-12-21-quality-at-commit-deep-seams.md)。后者已有三类共享操作、AST 禁绕、变形测试和定向变异，不应把这些提为全新发现。
-3. 第六轮计划声称严格 JSON helper 建立后仍未全面接入，计划以统一入口和静态棘轮处理；第七轮 `BUG-1148` 又在 `checks/lib/shared/frontmatter.ts` 发现重复键入口，卡片自身将其关联到 `BUG-1087/1114`。当前 [棘轮](../../../tests/checks/repo/semantic-guardrails.test.ts) 的扫描根不含 `checks/lib/shared`，且有按文件计数的存量豁免。这提供了“全称承诺与实际扫描域不一致”的具体解释，但不是对所有逃逸的根因证明。历史卡见 `_backlog/_archived/fixed_bugs/BUG-1148-protocol-audit-dup-json-and-forged-accepted-at.md`；修后 [实际入口](../../../checks/lib/shared/frontmatter.ts) 已委托严格解析器。
-4. `BUG-1150` 卡的修复判据要求多进程争锁和不能删除他人锁；其列出的 [回归](../../../tests/contracts/round7-p0.spec.ts) 中对应测试检查源码正则与单进程获锁，不能证明该并发判据。该卡的发现是源码交错推断而非记录中的实际并发复现；不据此断言当前锁一定错误。历史卡见 `_backlog/_archived/fixed_bugs/BUG-1150-run-lock-takeover-toctou-and-finally-unlink.md`。
+1. 2026-12-20 的首轮复盘记录 33 张卡是在当时 397 个测试文件、3000+ 测试与 verify 全绿背景下发现；这是研究和 Note 的历史记录，不是本次重跑。随后已投入 judge 负控、解析差分、真实装配、异步终态和 vendor parity 等资产：参见 [预防资产 Note](../../../../notes/implemented/testing/2026-12-20-classics-prevention-assets.md)。
+2. 第 1–3 轮合计 89 张的历史分析记录了 Markdown、follow、preset 等同族链；其解释是实例修复、多个 reader 和 oracle 空洞，不能因计数本身证明特定方案有效。参见 `_backlog/_archived/research/quality-at-commit/2026-12-21-quality-at-commit.md` 与 [已落地决定](../../../../notes/implemented/testing/2026-12-21-quality-at-commit-deep-seams.md)。后者已有三类共享操作、AST 禁绕、变形测试和定向变异，不应把这些提为全新发现。
+3. 第六轮计划声称严格 JSON helper 建立后仍未全面接入，计划以统一入口和静态棘轮处理；第七轮 `BUG-1148` 又在 `checks/lib/shared/frontmatter.ts` 发现重复键入口，卡片自身将其关联到 `BUG-1087/1114`。当前 [棘轮](../../../../tests/checks/repo/semantic-guardrails.test.ts) 的扫描根不含 `checks/lib/shared`，且有按文件计数的存量豁免。这提供了“全称承诺与实际扫描域不一致”的具体解释，但不是对所有逃逸的根因证明。历史卡见 `_backlog/_archived/fixed_bugs/BUG-1148-protocol-audit-dup-json-and-forged-accepted-at.md`；修后 [实际入口](../../../../checks/lib/shared/frontmatter.ts) 已委托严格解析器。
+4. `BUG-1150` 卡的修复判据要求多进程争锁和不能删除他人锁；其列出的 [回归](../../../../tests/contracts/round7-p0.spec.ts) 中对应测试检查源码正则与单进程获锁，不能证明该并发判据。该卡的发现是源码交错推断而非记录中的实际并发复现；不据此断言当前锁一定错误。历史卡见 `_backlog/_archived/fixed_bugs/BUG-1150-run-lock-takeover-toctou-and-finally-unlink.md`。
 5. `BUG-1148` 包含重复键和伪造 `acceptedAt` 两个症状；卡里引用的同一条回归只直接断言重复键，不能单凭它证明另一症状的修复。还需全仓搜索和真实入口实验后才能判断是否另有覆盖或仍存在缺陷，不能直接宣称漏修。
-6. [CI 配置](../../../.github/workflows/ci.yml) 的聚合只依赖 keyless 和 typecheck，其中确有构建、真 preset 挂载、干净安装等；[快照](../../../.github/workflows/nightly.yml) 在 nightly，而 [开发指南](../../../docs/guides/dev-loop.md) 对 CI 快照的表述有出入。模型 smoke 是按路径触发的独立 workflow，fork PR 跳过，不进入该聚合。远端分支保护、某次运行是否完成和其他外部 required checks 未查，因此这里只是仓内配置范围，不是合并事故证明。
-7. [逃逸率台账](../../../docs/reference/escape-rate-ledger.md) 的表截至 2026-11。其按建卡月 / 全部提交的比值不是一个可直接解释为每次代码变更引入缺陷概率的“率”：猎杀力度、卡片粒度、历史存量与新代码、发现延迟和分母组成均可改变。多轮卡数与 P 级也未独立校准，不能比较成预防措施的效果曲线。
+6. [CI 配置](../../../../.github/workflows/ci.yml) 的聚合只依赖 keyless 和 typecheck，其中确有构建、真 preset 挂载、干净安装等；[快照](../../../../.github/workflows/nightly.yml) 在 nightly，而 [开发指南](../../../../docs/guides/dev-loop.md) 对 CI 快照的表述有出入。模型 smoke 是按路径触发的独立 workflow，fork PR 跳过，不进入该聚合。远端分支保护、某次运行是否完成和其他外部 required checks 未查，因此这里只是仓内配置范围，不是合并事故证明。
+7. [逃逸率台账](../../../../docs/reference/escape-rate-ledger.md) 的表截至 2026-11。其按建卡月 / 全部提交的比值不是一个可直接解释为每次代码变更引入缺陷概率的“率”：猎杀力度、卡片粒度、历史存量与新代码、发现延迟和分母组成均可改变。多轮卡数与 P 级也未独立校准，不能比较成预防措施的效果曲线。
 8. 反向例证：统一 Markdown helper 和品牌类型已在 12-21 落地，后续 `BUG-1136/1137` 卡仍记录了该 helper 中嵌套引用与 tab-stop 变体的动态复现。这说明统一实现能减少读者分叉，却不能自动证明共享解析器正确，更不能据此判断统一的净效果。卡片见 `_backlog/_archived/fixed_bugs/BUG-1136-markdown-mask-nested-quote-fence-unclosed.md` 和 `_backlog/_archived/fixed_bugs/BUG-1137-markdown-mask-list-tab-stop-width.md`。
 
 ## 借鉴与不照搬
@@ -34,7 +34,7 @@ intent: 对照已有防线和具体逃逸链，区分已证事实、解释性假
 | 盲测、消融、pass^k、异厂商裁判 | 适合模型行为方向的候选，不是通用门槛。独立重复、任务分布、失败保留、随机化/盲化、确定性 oracle、置信区间和成本需要先设计；2–3 次无法可靠证明微小差异，“异厂商”也不自动保证无偏。参见 [原始证据研究](2026-12-23-source-evidence.md)。 |
 | 删除与硬门重复的文档 | 可做精简，但别删除解释意图、适用范围、修复方法和例外的必要说明。文档消融须保护安全/产品合同并评估收益和误删成本。 |
 
-参考文本是本机 `/Users/bowhead/pstack/_faq_on_digested/04_stop-recurring-agentic-bugs/answer.md`，为方法建议，不是其效果的独立实验证明。不要把参考中的 L1–L5 与本仓 [测试宪法](../../../docs/testing.md) 的 L0–L4 混称。
+参考文本是本机 `/Users/bowhead/pstack/_faq_on_digested/04_stop-recurring-agentic-bugs/answer.md`，为方法建议，不是其效果的独立实验证明。不要把参考中的 L1–L5 与本仓 [测试宪法](../../../../docs/testing.md) 的 L0–L4 混称。
 
 ## 候选研究方向（不是实施决定）
 
@@ -52,11 +52,11 @@ intent: 对照已有防线和具体逃逸链，区分已证事实、解释性假
 
 ### C. 稳定的前置对抗，而非只在修后猎杀
 
-现有 [开发环](../../../docs/guides/dev-loop.md) 已对大变更、原生表面替换与生命周期改动要求独立探索；研究实际交付记录中是否触发、执行、覆盖风险及反馈到变更。选相近高风险变更做小规模前置试点：在实现前冻结威胁场景和停止条件，独立上下文基于合同提出反例，变更后验证原始输入和邻近变体。比较工时、前置发现和后验独立复核发现；不拿测试数量或零发现当质量保证。
+现有 [开发环](../../../../docs/guides/dev-loop.md) 已对大变更、原生表面替换与生命周期改动要求独立探索；研究实际交付记录中是否触发、执行、覆盖风险及反馈到变更。选相近高风险变更做小规模前置试点：在实现前冻结威胁场景和停止条件，独立上下文基于合同提出反例，变更后验证原始输入和邻近变体。比较工时、前置发现和后验独立复核发现；不拿测试数量或零发现当质量保证。
 
 ### D. 真模型行为单列，不将 snapshot 当质量
 
-现有真模型 smoke 主要证明角色可响应及一次搜索调用；[校准集](../../../tests/fixtures/critic-calibration/README.md) 仅 24 条，keyless 自测不能证明当前模型的有效准确率或样本代表性。若讨论模型行为改进，先选一个有业务后果的行为，如 Critic 是否区分受限结论与不受支持结论；冻结任务来源、模型/配置/版本、全量失败、成本及确定性校验；留出不被调参查看的评测集，人工复审裁判分歧。小样本报告不确定性，不承诺统计显著；真实模型调用和额外成本应在试点时单独确认。
+现有真模型 smoke 主要证明角色可响应及一次搜索调用；[校准集](../../../../tests/fixtures/critic-calibration/README.md) 仅 24 条，keyless 自测不能证明当前模型的有效准确率或样本代表性。若讨论模型行为改进，先选一个有业务后果的行为，如 Critic 是否区分受限结论与不受支持结论；冻结任务来源、模型/配置/版本、全量失败、成本及确定性校验；留出不被调参查看的评测集，人工复审裁判分歧。小样本报告不确定性，不承诺统计显著；真实模型调用和额外成本应在试点时单独确认。
 
 ## 如何判断是否真的改善
 

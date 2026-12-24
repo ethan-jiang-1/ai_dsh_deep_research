@@ -8,10 +8,9 @@
 // 刷新（都须 --why <载体>）：--update-expected（ui 金标准）· --update-workspace-expected（终态世界树，独立 oracle）
 //   · --refresh-sidecars（persona / 工具表侧车，keyless；fixture 不动）。
 // 用法：source tools/env.sh && node checks/smoke/snapshot-replay.entry.ts [--port <free>] [--read-only] [--layers a,b,c] [--update-expected | --update-workspace-expected | --refresh-sidecars --why <载体>] [--scenario <id>] [--face <name>]
-import { execSync } from 'node:child_process'
+import { execSync, type ChildProcess } from 'node:child_process'
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join, resolve, dirname, basename } from 'node:path'
-import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { randomUUID } from 'node:crypto'
 import { scrubbedEnv } from '../lib/shared/env.ts'
@@ -29,7 +28,10 @@ import { dismissPreviewNotice, openSessionById } from '../lib/shared/web-ui-nav.
 import { profileLayerIssues, runtimeVersionOf } from '../lib/shared/profile-health.ts'
 import { acquireRunLock, exitCodeAfterLockRelease, formatRunLockBusy, reportRunLockRelease } from '../lib/harness/run-lock.ts'
 import { resolveSnapshotMode } from '../lib/harness/snapshot-mode.ts'
-import { pickFreePort } from '../lib/harness/port-reclaim.ts'
+import { listenersOn, pickFreePort, reclaimPort } from '../lib/harness/port-reclaim.ts'
+import { stopProcessGroup } from '../lib/harness/process-group.ts'
+import { processTreeContains } from '../lib/harness/process-tree.ts'
+import { createReplayLifecycle } from '../lib/harness/replay-lifecycle.ts'
 import { bootOnFreePort, type PortRetryInfo } from '../lib/shared/boot-port.ts'
 import { parsePort } from '../lib/shared/port.ts'
 import { argvValue } from '../lib/shared/cli-entry.ts'
@@ -104,6 +106,27 @@ if (parsedPort !== null && !parsedPort.ok) { console.error(`snapshot-replay.entr
 const EXPLICIT_PORT = parsedPort === null ? null : parsedPort.port
 let PORT = EXPLICIT_PORT === null ? await pickFreePort() : EXPLICIT_PORT
 if (PORT === null) { console.error('snapshot-replay.entry: 找不到空闲端口'); process.exit(2) }
+let portOwned = false
+const pidOf = (child: ChildProcess | null): number | undefined => child?.pid
+const claimPortIfOwnedBy = (pid: number | undefined): void => {
+  if (portOwned || PORT === null || pid === undefined || !Number.isSafeInteger(pid) || pid <= 1) return
+  const listeners = listenersOn(PORT)
+  if (listeners === null) {
+    lifecycle.markUnconfirmed()
+    return
+  }
+  if (listeners.length === 0) return
+  let unknown = false
+  for (const listener of listeners) {
+    const owned = processTreeContains(pid, Number(listener))
+    if (owned === true) {
+      portOwned = true
+      return
+    }
+    if (owned === null) unknown = true
+  }
+  if (unknown) lifecycle.markUnconfirmed()
+}
 const ONLY = argvValue('scenario') // --scenario <id> 单场景跑（红证定向/迭代用；缺省全场景）
 const FACE_ONLY = argvValue('face') // --face <name> 定向单场景集（全名）；缺省 = 发现全部场景集逐场景跑
 let snapshotMode
@@ -122,8 +145,8 @@ const REPLAY_ROOT = join(ROOT, 'snapshots', 'replay')
 const UNIQUE_TITLE = '快照回放冒烟·渲染面探针'
 const SENTINEL = '探针完成'
 const SOURCE_HOME = process.env.DSH_HOME ?? join(ROOT, 'runtime', 'harness-home')
-const REPLAY_HOME = join(ROOT, 'runtime', 'smoke-workspace', 'snapshot-replay-home')
-const SESSIONS = join(REPLAY_HOME, 'sessions')
+let REPLAY_HOME = ''
+let SESSIONS = ''
 const OFFLINE_PRELOAD = join(ROOT, 'checks', 'lib', 'harness', 'replay-network-offline.cjs')
 const PROFILE = 'deep-research'
 // 传给子进程的 preload 是**分段字面量**，不在 import 图上：搬家未跟时 `--require` 会让 node 在
@@ -180,24 +203,69 @@ requireVendorArtifacts(ROOT)
 const LOCK_DIR = join(ROOT, 'runtime', 'smoke-workspace', 'snapshot-replay.lock')
 if (!acquireRunLock({
   lockDir: LOCK_DIR,
+  reclaimStale: false,
   onBusy: (pid, reason) => {
     console.error(`snapshot-replay.entry: ${formatRunLockBusy(pid, reason)}——本次未跑（exit 2）`)
     process.exit(2)
   },
 })) process.exit(2)
+const failures: string[] = []
+let prerequisiteMissing = false
 let lockReleaseResult: boolean | null = null
+const lifecycle = createReplayLifecycle<ChildProcess>()
+let signalHandling = false
+let runRoot = ''
 const releaseReplayLock = (): boolean => {
   if (lockReleaseResult !== null) return lockReleaseResult
-  try { rmSync(REPLAY_HOME, { recursive: true, force: true }) } catch { /* ignore cleanup error */ }
+  if (lifecycle.mustRetainLock()) {
+    console.error(`snapshot-replay.entry: 子进程组未确认静默；保留运行锁与回放现场 ${runRoot}`)
+    lockReleaseResult = false
+    return false
+  }
+  if (runRoot !== '' && failures.length === 0 && !prerequisiteMissing && !lifecycle.interrupted) {
+    try {
+      rmSync(runRoot, { recursive: true, force: true })
+      runRoot = ''
+    } catch (error) {
+      console.error(`snapshot-replay.entry: 回放目录清理失败：${errorMessageOf(error)}`)
+      lockReleaseResult = false
+      return false
+    }
+  }
+  if (runRoot !== '') console.error(`snapshot-replay.entry: 回放现场保留：${runRoot}`)
   lockReleaseResult = reportRunLockRelease(LOCK_DIR, message => { console.error(`snapshot-replay.entry: ${message}`) })
   return lockReleaseResult
 }
 process.on('exit', (code) => {
   process.exitCode = exitCodeAfterLockRelease(code, releaseReplayLock())
 });
+const handleSignal = (signal: 'SIGINT' | 'SIGTERM', code: number): void => {
+  if (signalHandling) process.exit(code)
+  signalHandling = true
+  lifecycle.markInterrupted()
+  console.error(`snapshot-replay.entry: 收到 ${signal}，正在停止回放子进程`)
+  void (async () => {
+    claimPortIfOwnedBy(lifecycle.active()?.pid)
+    const stopped = await lifecycle.stopOwned(child => stopProcessGroup(child))
+    if (stopped !== null) console.error(`snapshot-replay.entry: ${stopped}`)
+    else if (portOwned && REPLAY_HOME !== '' && PORT !== null) {
+      const leaked = await reclaimPort(PORT, { repoRoot: ROOT, homeDir: REPLAY_HOME })
+      if (leaked !== null) {
+        lifecycle.markUnconfirmed()
+        console.error(`snapshot-replay.entry: 端口释放未确认：${leaked}`)
+      }
+    }
+    releaseReplayLock()
+    process.exit(code)
+  })()
+}
+process.on('SIGINT', () => { handleSignal('SIGINT', 130) })
+process.on('SIGTERM', () => { handleSignal('SIGTERM', 143) })
 // 隔离 DSH_HOME：复制 SOURCE_HOME/profiles/<PROFILE>，不把回放会话/workspace.json 写进持久 runtime/harness-home，
 // 防止与在飞通道并发时在侧栏生成「未分组 / 未命名」污染项（不用 symlink 以免 realpath 漂出 REPLAY_HOME）。
-rmSync(REPLAY_HOME, { recursive: true, force: true })
+runRoot = mkdtempSync(join(ROOT, 'runtime', 'smoke-workspace', 'snapshot-replay-run-'))
+REPLAY_HOME = join(runRoot, 'home')
+SESSIONS = join(REPLAY_HOME, 'sessions')
 mkdirSync(join(REPLAY_HOME, 'profiles'), { recursive: true })
 cpSync(join(SOURCE_HOME, 'profiles', PROFILE), join(REPLAY_HOME, 'profiles', PROFILE), { recursive: true, verbatimSymlinks: true })
 
@@ -230,8 +298,6 @@ const diffExcerpt = (a: string, b: string): string => {
   return `首个差异 @${i}：\n  期望：…${a.slice(lo, i + 80)}\n  实得：…${b.slice(lo, i + 80)}`
 };
 
-const failures: string[] = []
-let prerequisiteMissing = false
 const step = (ok: boolean, label: string, info = '') => {
   console.log(`  ${ok ? 'PASS' : 'FAIL'} ${label}${info ? `（${info}）` : ''}`)
   if (!ok) failures.push(label)
@@ -248,8 +314,14 @@ const recordRewrite = (face: string): void => {
   } catch { /* 场景声明缺席：scene loader 已校验主文件，这里不阻塞重写 */ }
 }
 
+let haltScenes = false
 for (const { face, scene } of SCENES) {
   for (const sc of scene.cases) {
+    if (!lifecycle.canStartScene()) {
+      haltScenes = true
+      if (!lifecycle.interrupted) failures.push(`[${face}/${sc.id}] 清理未确认，停止后续场景`)
+      break
+    }
     if (ONLY !== undefined && ONLY !== '' && sc.id !== ONLY) continue
     console.log(`\n── 场景 ${face}/${sc.id} ──`)
   const FIXTURE = sc.fixture
@@ -287,10 +359,10 @@ for (const { face, scene } of SCENES) {
     //    仅当 sc.workspaceFinal 非空时在回合后比对完整树 workspace.expected/。
     //    cwd 对 B 层透明：两侧都投影成 `{{cwd}}`（shared/replay-project）。
     const WS = sc.workspaceFinal
-  const CWD = prepareIsolatedCwd(isolatedCwd({ repoRoot: ROOT, face, caseId: sc.id }), WS?.seedDir ?? null)
+  const CWD = prepareIsolatedCwd(isolatedCwd({ repoRoot: runRoot, face, caseId: sc.id }), WS?.seedDir ?? null)
 
   // ── 回放 patch：禁真 LLM → 插 llm-replay（接线模板 = vendor web-search-endpoint-guidance）──
-  const tmp = mkdtempSync(join(tmpdir(), 'snapshot-replay-'))
+  const tmp = mkdtempSync(join(runRoot, 'patch-'))
   const patchPath = join(tmp, 'replay.patch.yml')
   writeFileSync(patchPath, [
       '- id: llm-deepseek',
@@ -331,34 +403,53 @@ for (const { face, scene } of SCENES) {
     onRetry: (info: PortRetryInfo) => void
   } = {
       pick: pickFreePort,
-      boot: port => bootWeb({
-        bin, cwd: dshSrc, profile: PROFILE, patchPath, port,
-        env: scrubbedEnv({
-          DSH_HOME: REPLAY_HOME,
-          // 0.2.2 web-search-credential-modes：有占位凭据才注册 web_search 工具，与实录装配面对齐；
-          // REPLAY_NETWORK_OFFLINE=1 在进程内阻断全部出网，回放全程保持零真实凭据、零网络。
-          DEEPSEEK_API_KEY: 'sk-replay-offline-placeholder',
-          PATH: process.env.PATH,
-          REPLAY_NETWORK_OFFLINE: '1',
-          NODE_OPTIONS: [process.env.NODE_OPTIONS, `--require ${OFFLINE_PRELOAD}`].filter(Boolean).join(' '),
-        }), timeoutMs: BOOT_TIMEOUT_MS, tailChars: 600,
-      }),
+      boot: async port => {
+        if (!lifecycle.canStartScene()) throw new Error('回放已中断或清理未确认，拒绝启动子进程')
+        PORT = port
+        portOwned = false
+        const spawnedRef: { current: ChildProcess | null } = { current: null }
+        try {
+          return await bootWeb({
+            bin, cwd: dshSrc, profile: PROFILE, patchPath, port,
+            env: scrubbedEnv({
+              DSH_HOME: REPLAY_HOME,
+              // 0.2.2 web-search-credential-modes：有占位凭据才注册 web_search 工具，与实录装配面对齐；
+              // REPLAY_NETWORK_OFFLINE=1 在进程内阻断全部出网，回放全程保持零真实凭据、零网络。
+              DEEPSEEK_API_KEY: 'sk-replay-offline-placeholder',
+              PATH: process.env.PATH,
+              REPLAY_NETWORK_OFFLINE: '1',
+              NODE_OPTIONS: [process.env.NODE_OPTIONS, `--require ${OFFLINE_PRELOAD}`].filter(Boolean).join(' '),
+            }), timeoutMs: BOOT_TIMEOUT_MS, tailChars: 600,
+            onSpawn: child => { spawnedRef.current = child; lifecycle.attach(child) },
+            onFailure: child => { claimPortIfOwnedBy(child.pid) },
+          })
+        } catch (error) {
+          const spawnedChild = spawnedRef.current
+          if (spawnedChild !== null) lifecycle.attach(spawnedChild)
+          claimPortIfOwnedBy(pidOf(spawnedRef.current))
+          const stopped = await lifecycle.stopOwned(child => stopProcessGroup(child))
+          if (/EADDRINUSE|address already in use/i.test(errorMessageOf(error))) portOwned = false
+          if (stopped === null) {
+            throw error
+          }
+          const detail = errorMessageOf(error).replace(/EADDRINUSE|address already in use/gi, 'port-in-use')
+          throw new Error(`启动失败且无法确认子进程组静默：${stopped}（原始错误：${detail}）`)
+        }
+      },
       onRetry: ({ port, attempt, attempts }) => { console.error(`snapshot-replay.entry: 端口 ${port} 被抢占，重选（${attempt}/${attempts}）`) },
     }
   // exactOptionalPropertyTypes：缺省值不进对象字面量（`explicitPort: null` 是"自动选"语义）。
   if (EXPLICIT_PORT !== null) bootOptions.explicitPort = EXPLICIT_PORT
-  const boot = await bootOnFreePort(bootOptions)
-  PORT = boot.port
-  const booted = boot.value
-  const child = booted.child
-    const cleanup = (): void => {
-      const pid = child.pid
-      if (pid === undefined) { child.kill('SIGKILL'); return }
-      try { process.kill(-pid, 'SIGKILL') } catch { child.kill('SIGKILL') }
-    };
-    let replayLogText: string | null = null
+  let replayLogText: string | null = null
+  let child: ChildProcess | null = null
   try {
-      const { token } = booted
+    const boot = await bootOnFreePort(bootOptions)
+    PORT = boot.port
+    portOwned = true
+    const booted = boot.value
+    child = booted.child
+    lifecycle.attach(child)
+    const { token } = booted
     const base = `http://127.0.0.1:${PORT}`
     const cookie = await authenticate(base, token)
     let rpcId = 0
@@ -707,7 +798,7 @@ for (const { face, scene } of SCENES) {
           }
           }
         } finally {
-          await browser.close().catch(() => {})
+          try { await browser.close() } catch (error) { failures.push(`[${face}/${sc.id}] 浏览器关闭失败：${errorMessageOf(error)}`) }
       }
       }
     } catch (error) {
@@ -718,12 +809,35 @@ for (const { face, scene } of SCENES) {
         failures.push(`[${face}/${sc.id}] ${errorMessageOf(error)}`)
       }
   } finally {
-      cleanup()
+    if (child !== null) lifecycle.attach(child)
+    if (!portOwned) claimPortIfOwnedBy(child?.pid ?? lifecycle.active()?.pid)
+    const stopProblem = await lifecycle.stopOwned(item => stopProcessGroup(item))
+    if (stopProblem !== null) {
+      failures.push(`[${face}/${sc.id}] ${stopProblem}`)
+      haltScenes = true
+    } else if (portOwned) {
+      const leaked = await reclaimPort(PORT, { repoRoot: ROOT, homeDir: REPLAY_HOME })
+      if (leaked !== null) {
+        lifecycle.markUnconfirmed()
+        failures.push(`[${face}/${sc.id}] 端口释放未确认：${leaked}`)
+        haltScenes = true
+      } else {
+        portOwned = false
+      }
+    }
+    if (lifecycle.interrupted || lifecycle.unconfirmed) haltScenes = true
   }
+    if (haltScenes) break
   }
+  if (haltScenes) break
 }
 
 const ranCount = SCENES.reduce((n, { scene }) => n + scene.cases.length, 0)
+if (lifecycle.interrupted) {
+  console.error('snapshot-replay.entry: 回放被中断')
+  const released = releaseReplayLock()
+  process.exit(exitCodeAfterLockRelease(1, released))
+}
 const initialExitCode = failures.length > 0 ? 1 : prerequisiteMissing ? 2 : 0
 const released = releaseReplayLock()
 const exitCode = exitCodeAfterLockRelease(initialExitCode, released)
