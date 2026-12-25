@@ -30,7 +30,7 @@ import { acquireRunLock, exitCodeAfterLockRelease, formatRunLockBusy, reportRunL
 import { resolveSnapshotMode } from '../lib/harness/snapshot-mode.ts'
 import { listenersOn, pickFreePort, reclaimPort } from '../lib/harness/port-reclaim.ts'
 import { stopProcessGroup } from '../lib/harness/process-group.ts'
-import { processTreeContains } from '../lib/harness/process-tree.ts'
+import { processStartMsOf, processTreeContains } from '../lib/harness/process-tree.ts'
 import { createReplayLifecycle } from '../lib/harness/replay-lifecycle.ts'
 import { bootOnFreePort, type PortRetryInfo } from '../lib/shared/boot-port.ts'
 import { parsePort } from '../lib/shared/port.ts'
@@ -204,6 +204,7 @@ const LOCK_DIR = join(ROOT, 'runtime', 'smoke-workspace', 'snapshot-replay.lock'
 if (!acquireRunLock({
   lockDir: LOCK_DIR,
   reclaimStale: false,
+  processStartMsOf,
   onBusy: (pid, reason) => {
     console.error(`snapshot-replay.entry: ${formatRunLockBusy(pid, reason)}——本次未跑（exit 2）`)
     process.exit(2)

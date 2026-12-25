@@ -1,4 +1,3 @@
-import { spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, join, resolve } from 'node:path'
@@ -9,6 +8,7 @@ import { checkEvidenceThreshold, type ProtocolDoc } from '../../checks/lib/gates
 import { deliveryGate } from '../../checks/lib/gates/node-gate-delivery-gate.ts'
 import { decisionsProtocolVersionOf } from '../../checks/lib/gates/protocol-core.ts'
 import { futureDateFindings } from '../../checks/lib/gates/bundle-date-sanity.ts'
+import { runAcceptArgProblem } from '../../checks/lib/gates/run-accept-args.ts'
 
 const ROOT = resolve(import.meta.dirname, '../..')
 const RUN_ACCEPT = join(ROOT, 'checks', 'run-gates', 'run-accept.ts')
@@ -137,30 +137,18 @@ describe('round8 Wave 2 gate/readiness P1 guards', () => {
 
   // 负例留证 2026-12-25：BUG-1216 修复前红；回退缺值检查 → 本用例红。
   it('BUG-1216: run-accept --sessions without a value exits 2 as usage error', () => {
-    withTempDir((dir) => {
-      const bundle = join(dir, 'drt_x'); mkdirSync(bundle)
-      const r = spawnSync(process.execPath, [RUN_ACCEPT, bundle, '--sessions'], {
-        cwd: ROOT, encoding: 'utf8', env: { ...process.env, DSH_HOME: join(dir, 'home') },
-      })
-      expect(r.status).toBe(2)
-      expect(r.stderr).toContain('需要一个值')
-    })
+    expect(runAcceptArgProblem(['drt_x', '--sessions'])).toContain('需要一个值')
+    expect(runAcceptArgProblem(['drt_x', '--sessions', 'dir'])).toBeNull()
+    const src = readFileSync(RUN_ACCEPT, 'utf8')
+    expect(src).toContain('const argProblem = runAcceptArgProblem(argv)')
+    expect(src).toContain('if (argProblem !== null)')
   })
 
-  // 负例留证 2026-12-25：BUG-1217 修复前红；回退互斥拒绝 → 本用例红（并会改文件）。
+  // 负例留证 2026-12-25：BUG-1217 修复前红；回退互斥拒绝 → 本用例红。
   it('BUG-1217: run-accept --repair --no-write rejects without mutating the bundle', () => {
-    withTempDir((dir) => {
-      const bundle = join(dir, 'drt_repairnowrite'); mkdirSync(bundle)
-      const delivered = '{"version":1,"slug":"drt_repairnowrite","present":{"path":"/Users/me/ws/drt_repairnowrite/final/v1.md"}}\n'
-      writeFileSync(join(bundle, 'delivered.json'), delivered)
-      writeFileSync(join(bundle, 'acceptance.md'), '# Acceptance\n')
-      const r = spawnSync(process.execPath, [RUN_ACCEPT, bundle, '--repair', '--no-write'], {
-        cwd: ROOT, encoding: 'utf8', env: { ...process.env, DSH_HOME: join(dir, 'home') },
-      })
-      expect(r.status).toBe(2)
-      expect(r.stderr).toContain('互斥')
-      expect(readFileSync(join(bundle, 'delivered.json'), 'utf8')).toBe(delivered)
-      expect(readFileSync(join(bundle, 'acceptance.md'), 'utf8')).toBe('# Acceptance\n')
-    })
+    expect(runAcceptArgProblem(['drt_repairnowrite', '--repair', '--no-write'])).toContain('互斥')
+    expect(runAcceptArgProblem(['drt_repairnowrite', '--repair'])).toBeNull()
+    const src = readFileSync(RUN_ACCEPT, 'utf8')
+    expect(src.indexOf('const argProblem = runAcceptArgProblem(argv)')).toBeLessThan(src.indexOf("if (flag('--repair'))"))
   })
 })

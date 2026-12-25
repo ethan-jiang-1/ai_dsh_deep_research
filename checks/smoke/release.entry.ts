@@ -33,6 +33,7 @@ import { fileURLToPath } from 'node:url'
 import { presetRoles } from '../lib/shared/roles.ts'
 import { reclaimPort } from '../lib/harness/port-reclaim.ts'
 import { acquireRunLock, exitCodeAfterLockRelease, formatRunLockBusy, reportRunLockRelease } from '../lib/harness/run-lock.ts'
+import { processStartMsOf } from '../lib/harness/process-tree.ts'
 import { satisfiesVersion } from '../../packages/deep-research-pack/src/lib/shared/version-range.ts'
 import { cleanHome, engineIssues, isOutsideRepo, moduleLeakOf, pinnedDshBin } from '../lib/harness/clean-room.ts'
 import { peerNamesOf } from '../lib/harness/clean-room-policy.ts'
@@ -286,6 +287,7 @@ if (!existsSync(distTarball)) {
 
 if (!acquireRunLock({
   lockDir,
+  processStartMsOf,
   onBusy: (ownerPid, reason) => {
     console.error(`release.entry: ${formatRunLockBusy(ownerPid, reason)}——拒绝启动`)
   },

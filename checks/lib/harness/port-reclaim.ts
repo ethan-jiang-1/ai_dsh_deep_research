@@ -14,6 +14,7 @@ import type { PortListenerLsofResult, PortListenerPsResult } from './port-reclai
 import {
   decidePortListenerOwnership,
   parseLsofPidHandles,
+  reclaimPortFinalProblem,
   reapBootedWeb,
   resolveProbePort,
 } from './port-reclaim-policy.ts'
@@ -112,10 +113,8 @@ export const reclaimPort = async (
     }
     await sleep(800)
   }
-  const left = listenersOn(port)
-  // BUG-1200：收尾的 lsof 不可读（null）不是「已释放」；与循环内同一 fail-closed 口径。
-  if (left === null) return `端口 ${port} 收尾 lsof 探测失败，无法确认已释放`
-  return left.length > 0 ? `端口 ${port} 用后未释放（残留 pid ${left.join(',')}）` : null
+  // BUG-1200：收尾的 lsof 不可读（null）不是「已释放」；判据与纯策略同源。
+  return reclaimPortFinalProblem(port, listenersOn(port))
 };
 
 /** bind 0 取一个临时空闲端口（委托给 `pickFreePort`，消除双份探测实现）。 */

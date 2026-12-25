@@ -50,6 +50,7 @@
 | gates | `checks/lib/gates/protocol-core` | `tests/contracts/round7-wave5.spec.ts`<br>`tests/contracts/round8-wave2.spec.ts`<br>`tests/contracts/skill-parser-contract.spec.ts`<br>`tests/pack/contract/content-coverage.spec.ts`<br>`tests/pack/contract/method-presets-contract.spec.ts`<br>`tests/pack/defaults/research-defaults.spec.ts`<br>`tests/run/gates/protocol-core.spec.ts`<br>`tests/run/gates/topics-parsing.spec.ts` |
 | gates | `checks/lib/gates/provenance` | `tests/run/gates/provenance.spec.ts` |
 | gates | `checks/lib/gates/review-contract` | `tests/contracts/round7-wave5.spec.ts`<br>`tests/contracts/round8-wave2.spec.ts`<br>`tests/run/gates/review-contract.spec.ts` |
+| gates | `checks/lib/gates/run-accept-args` | `tests/contracts/round8-wave2.spec.ts` |
 | gates | `checks/lib/gates/run-gate-cli` | — |
 | gates | `checks/lib/gates/run-source-node` | `tests/run/gates/run-context-node.spec.ts` |
 | gates | `checks/lib/gates/schema-scan-core` | `tests/contracts/markdown-metamorphic-oracle.spec.ts`<br>`tests/contracts/run-bundle-charter.spec.ts`<br>`tests/run/gates/node-gate-contracts.spec.ts`<br>`tests/run/gates/run-receipt.spec.ts`<br>`tests/run/gates/schema-scan.spec.ts` |
@@ -72,8 +73,8 @@
 | harness | `checks/lib/harness/json-parse-ratchet` | `tests/checks/harness/change-scope-route.test.ts`<br>`tests/checks/harness/no-raw-json-parse.test.ts`<br>`tests/contracts/round8-wave6.spec.ts` |
 | harness | `checks/lib/harness/json-ratchet-index` | — |
 | harness | `checks/lib/harness/playwright` | `tests/run/harness/browser-cache.spec.ts` |
-| harness | `checks/lib/harness/port-reclaim` | `tests/contracts/round8-wave3.spec.ts` |
-| harness | `checks/lib/harness/port-reclaim-policy` | `tests/checks/harness/probe-port-policy.test.ts`<br>`tests/run/harness/port-reclaim.spec.ts` |
+| harness | `checks/lib/harness/port-reclaim` | — |
+| harness | `checks/lib/harness/port-reclaim-policy` | `tests/checks/harness/probe-port-policy.test.ts`<br>`tests/contracts/round8-wave3.spec.ts`<br>`tests/run/harness/port-reclaim.spec.ts` |
 | harness | `checks/lib/harness/pre-commit-paths` | `tests/checks/harness/change-scope-route.test.ts` |
 | harness | `checks/lib/harness/process-group` | `tests/contracts/round8-wave3.spec.ts`<br>`tests/run/harness/run-lock.spec.ts` |
 | harness | `checks/lib/harness/process-tree` | — |

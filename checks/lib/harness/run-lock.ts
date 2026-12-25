@@ -5,7 +5,6 @@
 // 「mkdir 后补写 owner.json」的两步窗口：那会被并发者读成「属主未知 = 陈旧」而接管。
 // 目录已存在但 owner.json 缺席 → 先宽限 3×50ms（创建中），仍缺席才按陈旧处理。
 import { lstatSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
-import { spawnSync } from 'node:child_process'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 
@@ -25,16 +24,11 @@ function lockPathExists(lockDir: string): boolean {
   }
 }
 
-/** 进程启动时刻（ps lstart）；读不到 → null（不猜，按 pid 存活旧语义）。 */
-function processStartMsOf(pid: number): number | null {
-  const result = spawnSync('ps', ['-o', 'lstart=', '-p', String(pid)], { encoding: 'utf8' })
-  if (result.error !== undefined || result.status !== 0) return null
-  const ms = Date.parse(result.stdout.trim())
-  return Number.isFinite(ms) ? ms : null
-}
-
 /** 锁属主 pid；锁不在/坏 JSON/pid 非法 → null；EPERM 视为仍然存活（多用户机器不接管）。 */
-export function lockOwnerPid(lockDir: string): number | null {
+/** 进程启动时刻探针：由入口注入（纯判据本件不 import child_process，keyless 回归不 spawn）。 */
+export type ProcessStartProbe = (pid: number) => number | null
+
+export function lockOwnerPid(lockDir: string, startTimeOf?: ProcessStartProbe): number | null {
   const ownerPath = join(lockDir, 'owner.json')
   let body: string
   try {
@@ -63,19 +57,19 @@ export function lockOwnerPid(lockDir: string): number | null {
   // 它不是原属主 → 陈旧。ps 不可用或没有 at 时保持旧的 pid-only 语义（不误接管活属主）。
   if (owner !== null && typeof owner === 'object' && 'at' in owner && typeof owner.at === 'string') {
     const acquiredAt = Date.parse(owner.at)
-    const startedAt = processStartMsOf(pid)
+    const startedAt = startTimeOf?.(pid) ?? null
     if (Number.isFinite(acquiredAt) && startedAt !== null && startedAt > acquiredAt + 2_000) return null
   }
   return pid
 }
 
 /** 同 lockOwnerPid，但对「目录在、owner.json 暂缺」给创建者宽限；仍缺 → null（陈旧）。 */
-function ownerPidWithGrace(lockDir: string): number | null {
-  let pid = lockOwnerPid(lockDir)
+function ownerPidWithGrace(lockDir: string, startTimeOf?: ProcessStartProbe): number | null {
+  let pid = lockOwnerPid(lockDir, startTimeOf)
   if (pid !== null || !lockPathExists(lockDir)) return pid
   for (let i = 0; i < GRACE_TRIES; i += 1) {
     Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, GRACE_MS)
-    pid = lockOwnerPid(lockDir)
+    pid = lockOwnerPid(lockDir, startTimeOf)
     if (pid !== null || !lockPathExists(lockDir)) return pid
   }
   return null
@@ -162,6 +156,8 @@ export interface AcquireRunLockInput {
   onBusy?: (pid: number | null, reason: RunLockBusyReason) => void
   /** 默认 true（既有调用契约）；false 时不自动接管死属主主锁，需确认无相关进程后离线清理。 */
   reclaimStale?: boolean
+  /** 进程启动时刻探针（由 smoke/tools 入口注入 process-tree.processStartMsOf）。 */
+  processStartMsOf?: ProcessStartProbe
 }
 
 /**
@@ -171,7 +167,7 @@ export interface AcquireRunLockInput {
  * @param input 锁目录与 busy 回调
  * @returns 是否拿到锁
  */
-export function acquireRunLock({ lockDir, onBusy, reclaimStale = true }: AcquireRunLockInput): boolean {
+export function acquireRunLock({ lockDir, onBusy, reclaimStale = true, processStartMsOf }: AcquireRunLockInput): boolean {
   const candidate = `${lockDir}.tmp-${process.pid}-${randomUUID()}`
   const takeoverDir = `${lockDir}.takeover`
   const cleanupCandidate = (): void => { rmSync(candidate, { recursive: true, force: true }) }
@@ -184,14 +180,14 @@ export function acquireRunLock({ lockDir, onBusy, reclaimStale = true }: Acquire
     const releaseGate = acquireMutationGate(lockDir)
     if (releaseGate === null) {
       cleanupCandidate()
-      onBusy?.(ownerPidWithGrace(lockDir), { kind: 'takeover-blocked', path: takeoverDir })
+      onBusy?.(ownerPidWithGrace(lockDir, processStartMsOf), { kind: 'takeover-blocked', path: takeoverDir })
       return false
     }
     let busyPid: number | null = null
     let busyReason: RunLockBusyReason | null = null
     try {
       if (lockPathExists(lockDir)) {
-        busyPid = ownerPidWithGrace(lockDir)
+        busyPid = ownerPidWithGrace(lockDir, processStartMsOf)
         if (busyPid !== null) {
           busyReason = { kind: 'owner', path: lockDir }
         } else if (reclaimStale) {
@@ -210,7 +206,7 @@ export function acquireRunLock({ lockDir, onBusy, reclaimStale = true }: Acquire
     if (ownerPid !== process.pid) {
       // 写后复核：不是我的锁 → 不带着别人的锁继续。
       cleanupCandidate()
-      onBusy?.(lockOwnerPid(lockDir), { kind: 'owner', path: lockDir })
+      onBusy?.(lockOwnerPid(lockDir, processStartMsOf), { kind: 'owner', path: lockDir })
       return false
     }
     cleanupCandidate()
@@ -219,7 +215,7 @@ export function acquireRunLock({ lockDir, onBusy, reclaimStale = true }: Acquire
     cleanupCandidate()
     const code = errorCodeOf(error)
     if (code === 'EEXIST' || code === 'ENOTEMPTY' || code === 'EISDIR' || code === 'ENOTDIR' || code === 'EPERM') {
-      onBusy?.(lockOwnerPid(lockDir), { kind: 'owner', path: lockDir })
+      onBusy?.(lockOwnerPid(lockDir, processStartMsOf), { kind: 'owner', path: lockDir })
       return false
     }
     throw error

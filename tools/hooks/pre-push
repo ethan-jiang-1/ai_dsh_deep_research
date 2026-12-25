@@ -8,14 +8,8 @@ set -euo pipefail
 cd "$(git rev-parse --show-toplevel)" || { echo "pre-push: 不在 git 仓库内？" >&2; exit 1; }
 
 # POSIX 降权让路（与测试/门禁同口径 nice 10，避免 push 前 tsc 挤占宿主与浏览器；DR_TEST_NICE=0 可关闭）
-# BUG-1203：与 worker-budget.resolveTargetNice 同口径——垃圾值/越界回落 10，合法 1..19 原样。
-nice_target="${DR_TEST_NICE:-10}"
-case "$nice_target" in
-  0) ;;
-  ''|*[!0-9]*) nice_target=10 ;;
-  *)
-    if [ "$nice_target" -lt 1 ] || [ "$nice_target" -gt 19 ]; then nice_target=10; fi ;;
-esac
+# BUG-1203：与 worker-budget.resolveTargetNice 同一正本——垃圾值/越界回落 10，合法 1..19 原样。
+nice_target="$(node -e 'import("./checks/lib/test-infra/worker-budget.ts").then(m => process.stdout.write(String(m.resolveTargetNice(process.env) ?? 0)))' 2>/dev/null || echo 10)"
 if [ "$nice_target" != "0" ] && command -v renice >/dev/null 2>&1; then
   renice "$nice_target" -p $$ >/dev/null 2>&1 || true
 fi

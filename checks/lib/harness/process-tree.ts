@@ -16,6 +16,14 @@ export function readProcessParentMap(): Map<number, number> | null {
   return parentOf
 }
 
+/** 进程启动时刻（ps lstart）；读不到 → null（不猜，按 pid 存活旧语义）。 */
+export function processStartMsOf(pid: number): number | null {
+  const result = spawnSync('ps', ['-o', 'lstart=', '-p', String(pid)], { encoding: 'utf8' })
+  if (result.error !== undefined || result.status !== 0) return null
+  const ms = Date.parse(result.stdout.trim())
+  return Number.isFinite(ms) ? ms : null
+}
+
 /**
  * 当前进程树是否包含 pid。
  * @returns true/false = 已确认；null = 无法读取进程表。

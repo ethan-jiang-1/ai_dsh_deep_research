@@ -229,6 +229,18 @@ export const decidePortListenerOwnership = ({
 }
 
 /**
+ * reclaimPort 三轮收尾后的终局判据：null 监听列表 = lsof 不可读，必须 fail-closed 报未确认；
+ * 空列表 = 已释放；非空 = 残留。BUG-1200。
+ * @param port - 目标端口。
+ * @param listeners - `listenersOn(port)` 的终局读数（null = 不可读）。
+ * @returns 残留/未确认描述；null = 确认已释放。
+ */
+export function reclaimPortFinalProblem(port: number, listeners: readonly string[] | null): string | null {
+  if (listeners === null) return `端口 ${port} 收尾 lsof 探测失败，无法确认已释放`
+  return listeners.length > 0 ? `端口 ${port} 用后未释放（残留 pid ${listeners.join(',')}）` : null
+}
+
+/**
  * 探针启动前端口准备（BUG-136）：先尝试按归属策略回收首选端口；若端口仍被非本仓进程占住或无法清空，
  * 自动分配临时空闲端口，避免探针自锁。
  * @param preferredPort - 首选端口。

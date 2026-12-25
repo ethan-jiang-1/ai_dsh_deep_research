@@ -70,6 +70,42 @@ export function oxlintThreadBudget(
 }
 
 /**
+ * 显式 `--threads=N` 的 N；非法/缺席 → null（由预算值兜底）。BUG-1202。
+ * @param args - oxlint extra args。
+ * @returns 正整数或 null。
+ */
+export function threadsFlagValueOf(args: readonly string[]): number | null {
+  for (let i = 0; i < args.length; i += 1) {
+    const arg = args[i]
+    if (arg === undefined) continue
+    if (arg === '--threads') {
+      const value = Number(args[i + 1])
+      if (Number.isSafeInteger(value) && value > 0) return value
+    }
+    if (arg.startsWith('--threads=')) {
+      const value = Number(arg.slice('--threads='.length))
+      if (Number.isSafeInteger(value) && value > 0) return value
+    }
+  }
+  return null
+}
+
+/**
+ * GOMAXPROCS 预算夹取：继承的高值/非法值不得绕过上限，有效且更小的值保留。BUG-1202。
+ * @param env - 继承环境（读 GOMAXPROCS）。
+ * @param threads - 已算出的线程预算。
+ * @returns 1..threads 的 GOMAXPROCS。
+ */
+export function gomaxprocsBudgetOf(env: NodeJS.ProcessEnv, threads: number): number {
+  const raw = env.GOMAXPROCS?.trim()
+  if (raw !== undefined && /^\d+$/.test(raw)) {
+    const value = Number(raw)
+    if (Number.isSafeInteger(value) && value >= 1 && value <= threads) return value
+  }
+  return threads
+}
+
+/**
  * 解析目标 POSIX nice 值（1..19）；`DR_TEST_NICE=0` 显式关闭降权并返回 `null`。
  * @param env - 环境变量映射（默认 `process.env`）。
  * @param fallback - 未设置或值非法时的默认 nice 值。

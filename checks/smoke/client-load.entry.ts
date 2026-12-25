@@ -21,6 +21,7 @@ import { clientHistoryWindow, projectKey, readSessionEvents, researchWorkspaceGr
 import { availableMemoryMBFromMeminfo, availableMemoryMBFromVmStat, classifyHostHealth, HOST_HEALTH_HINT, isHostUnhealthyVerdict, shouldSkipClientLoadStartup } from '../lib/harness/host-health.ts'
 import type { HostHealthMetrics, HostHealthVerdict } from '../lib/harness/host-health.ts'
 import { acquireRunLock, exitCodeAfterLockRelease, formatRunLockBusy, reportRunLockRelease } from '../lib/harness/run-lock.ts'
+import { processStartMsOf } from '../lib/harness/process-tree.ts'
 import { assertBlankHeroBrand, dismissCredentialOnboarding, materializeSeedHome, resolveSeedFixture, seedFixtureSize } from './client-load-seed.support.ts'
 import { prepareClientLoadReference } from './client-load-reference.support.ts'
 import { auditActiveCockpitGeometry, auditBlankHeroScene, auditContextMeterAndAutoDefaults, auditFinalTocAndPrint, auditHubMethodsTab, auditMobileSidebarDrawer, auditZeroPresetSurface } from './client-load-audit.support.ts'
@@ -325,7 +326,7 @@ const writeLatest = (status: string, dir: string | null = null): void => {
   try { mkdirSync(dirname(LATEST), { recursive: true }); writeFileSync(LATEST, JSON.stringify({ at: new Date().toISOString(), status, dir, failures: failures.slice(0, 8), skipped: skipped.slice(0, 8), commit: sourceIdentity.commit, dirty: sourceIdentity.dirty }, null, 2)) } catch { /* ignore */ }
 }
 
-if (!acquireRunLock({ lockDir: LOCK_DIR, onBusy: (pid, reason) => { console.error(`client-load.entry: ${formatRunLockBusy(pid, reason)}`); process.exit(2) } })) process.exit(2)
+if (!acquireRunLock({ lockDir: LOCK_DIR, processStartMsOf, onBusy: (pid, reason) => { console.error(`client-load.entry: ${formatRunLockBusy(pid, reason)}`); process.exit(2) } })) process.exit(2)
 lockHeld = true
 let lockAlreadyFailed = false
 process.on('exit', (code) => {

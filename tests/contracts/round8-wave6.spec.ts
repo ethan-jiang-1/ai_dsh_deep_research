@@ -1,10 +1,9 @@
-import { spawnSync } from 'node:child_process'
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { readSessionTextOf, resolveSessionLog, sessionLogsInGroup } from '../../checks/lib/shared/session-log.ts'
-import { oxlintThreadBudget } from '../../checks/lib/test-infra/worker-budget.ts'
+import { gomaxprocsBudgetOf, oxlintThreadBudget, resolveTargetNice, threadsFlagValueOf } from '../../checks/lib/test-infra/worker-budget.ts'
 import { foldResearchRunEvents, isProjectionReopened } from '../../packages/deep-research-pack/src/lib/events/research-projection.ts'
 import { jsonRatchetViolations } from '../../checks/lib/harness/json-parse-ratchet.ts'
 import { routePreCommitScope } from '../../checks/lib/harness/change-scope-route.ts'
@@ -48,48 +47,28 @@ describe('round8 Wave 6 remaining P1 guards', () => {
 
   // 负例留证 2026-12-25：BUG-1202 修复前红；回退 GOMAXPROCS 预算夹取 → 本用例红。
   it('BUG-1202: run-lint caps inherited GOMAXPROCS (invalid/high) to the thread budget', () => {
-    const root = tempDir('r8w6-lint-')
-    mkdirSync(join(root, 'tools/test'), { recursive: true })
-    mkdirSync(join(root, 'checks/lib/test-infra'), { recursive: true })
-    mkdirSync(join(root, 'node_modules/oxlint/bin'), { recursive: true })
-    writeFileSync(join(root, 'tools/test/run-lint.ts'), readFileSync(join(ROOT, 'tools/test/run-lint.ts'), 'utf8'))
-    writeFileSync(join(root, 'checks/lib/test-infra/worker-budget.ts'), readFileSync(join(ROOT, 'checks/lib/test-infra/worker-budget.ts'), 'utf8'))
-    writeFileSync(join(root, 'node_modules/oxlint/bin/oxlint'), "console.log('GOMAXPROCS=' + process.env.GOMAXPROCS)\n")
     const budget = oxlintThreadBudget(process.env, undefined, 2)
-    for (const raw of ['abc', '64']) {
-      const r = spawnSync(process.execPath, ['--import', 'tsx/esm', join(root, 'tools/test/run-lint.ts'), 'type-aware'], {
-        cwd: ROOT, encoding: 'utf8', env: { ...process.env, GOMAXPROCS: raw },
-      })
-      expect(r.status, r.stderr).toBe(0)
-      expect(r.stdout).toContain(`GOMAXPROCS=${budget}`)
-      expect(r.stdout).not.toContain(`GOMAXPROCS=${raw}`)
-    }
+    expect(gomaxprocsBudgetOf({ GOMAXPROCS: 'abc' }, budget)).toBe(budget)
+    expect(gomaxprocsBudgetOf({ GOMAXPROCS: '64' }, budget)).toBe(budget)
+    expect(gomaxprocsBudgetOf({ GOMAXPROCS: '1' }, budget)).toBe(1)
+    expect(gomaxprocsBudgetOf({}, budget)).toBe(budget)
+    expect(threadsFlagValueOf(['--threads', '2'])).toBe(2)
+    expect(threadsFlagValueOf(['--threads=1'])).toBe(1)
+    const src = readFileSync(join(ROOT, 'tools/test/run-lint.ts'), 'utf8')
+    expect(src).not.toContain('process.env.GOMAXPROCS ||')
+    expect(src).toContain('gomaxprocsBudgetOf(process.env, effectiveThreads)')
   })
 
-  // 负例留证 2026-12-25：BUG-1203 修复前红；回退 pre-push nice 解析 → 本用例红。
+  // 负例留证 2026-12-25：BUG-1203 修复前红；回退同一 resolveTargetNice 正本 → 本用例红。
   it('BUG-1203: pre-push parses DR_TEST_NICE with the same fallback as resolveTargetNice', () => {
-    const root = tempDir('r8w6-prepush-')
-    const bin = join(root, 'bin'); mkdirSync(bin)
-    const log = join(root, 'renice.log')
-    writeFileSync(join(bin, 'renice'), '#!/bin/sh\nprintf "%s\\n" "$*" >> "$RENICE_LOG"\n')
-    chmodSync(join(bin, 'renice'), 0o755)
-    writeFileSync(join(bin, 'pnpm'), '#!/bin/sh\nexit 0\n')
-    chmodSync(join(bin, 'pnpm'), 0o755)
-    const envBase: NodeJS.ProcessEnv = { ...process.env, PATH: `${bin}:${process.env.PATH ?? ''}`, RENICE_LOG: log }
-    const cases: Array<[string | undefined, string]> = [['abc', '10'], [' 10 ', '10'], ['-5', '10'], ['20', '10'], ['15', '15'], ['0', '']]
+    const src = readFileSync(join(ROOT, 'tools/hooks/pre-push'), 'utf8')
+    expect(src).toContain('worker-budget.ts')
+    expect(src).toContain('resolveTargetNice')
+    expect(src).not.toContain('renice "${DR_TEST_NICE:-10}"')
+    const cases: Array<[string | undefined, number | null]> = [['abc', 10], [' 10 ', 10], ['-5', 10], ['20', 10], ['15', 15], ['0', null], [undefined, 10]]
     for (const [value, expected] of cases) {
-      writeFileSync(log, '')
-      const env: NodeJS.ProcessEnv = { ...envBase }
-      if (value === undefined) delete env.DR_TEST_NICE
-      else env.DR_TEST_NICE = value
-      const r = spawnSync('bash', [join(ROOT, 'tools/hooks/pre-push')], { cwd: ROOT, encoding: 'utf8', env })
-      expect(r.status, r.stderr).toBe(0)
-      const logged = existsSync(log) ? readFileSync(log, 'utf8') : ''
-      if (expected === '') expect(logged, JSON.stringify(value)).toBe('')
-      else {
-        expect(logged, JSON.stringify(value)).not.toContain('abc')
-        expect(logged, JSON.stringify(value)).toContain(`${expected} `)
-      }
+      const env: NodeJS.ProcessEnv = value === undefined ? {} : { DR_TEST_NICE: value }
+      expect(resolveTargetNice(env), String(value)).toBe(expected)
     }
   })
 

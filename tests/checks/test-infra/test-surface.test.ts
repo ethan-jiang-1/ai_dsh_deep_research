@@ -33,6 +33,7 @@ const PACK_LIB = join(ROOT, 'packages', 'deep-research-pack', 'src', 'lib')
 const SMOKE_ONLY: Record<string, string> = {
   'harness/json-ratchet-index': '真实 Git 索引与替代索引需子进程；行为证据 = checks/smoke/json-ratchet-index.e2e.ts；纯棘轮由 no-raw-json-parse.test.ts 直测',
   'gates/run-gate-cli': 'run-gate 三壳（evidence-audit / node-gate / silent-zone-audit）共用前置：DSH_HOME dev-home 判定、run bundle 枚举失败与用法报错——只在真进程档有对象，keyless 回归禁 spawn；行为证据 = 三个 run-gate 入口的真跑与各自 smoke',
+  'harness/port-reclaim': '端口收割：需要真监听端口与系统进程，回归禁；身份纯判据 port-reclaim-policy 有直测',
   'harness/smoke-checks': 'smoke verdict 累加器（`createSmokeChecks`：PASS/FAIL 行 + failures 名册 + finish 收尾/退出码）：只在 smoke 主壳内被消费，纯壳无独立判据；行为证据 = doctor / lifecycle / product-boot / handoff / pack / run-accept / workspace-isolation 七支冒烟的真跑',
   'harness/process-tree': '读取当前进程父子表需 spawn ps，keyless 回归禁子进程；纯归属判断 pidInProcessTree 由 run-lock.spec 直测，入口消费 = snapshot-replay.entry',
   'harness/session-lock-probe': 'session.lock 与 TCP 监听扫描器：调用 lsof 子进程，回归禁；纯解析与冲突判据 session-lock-scan 有直测',

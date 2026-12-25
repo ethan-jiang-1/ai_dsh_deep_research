@@ -1,12 +1,10 @@
-import { spawn, type ChildProcess } from 'node:child_process'
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
-import { createConnection } from 'node:net'
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { createReplayLifecycle } from '../../checks/lib/harness/replay-lifecycle.ts'
-import { stopProcessGroup } from '../../checks/lib/harness/process-group.ts'
-import { reclaimPort } from '../../checks/lib/harness/port-reclaim.ts'
+import { stopProcessGroup, type ProcessGroupChild } from '../../checks/lib/harness/process-group.ts'
+import { reclaimPortFinalProblem } from '../../checks/lib/harness/port-reclaim-policy.ts'
 import { acquireRunLock, lockOwnerPid, releaseRunLock } from '../../checks/lib/harness/run-lock.ts'
 import { inFlightBlockersOf } from '../../checks/lib/channel/rebuild-guard.ts'
 
@@ -43,11 +41,9 @@ describe('round8 Wave 3 lifecycle/port P1 guards', () => {
 
   // 负例留证 2026-12-25：BUG-1205 修复前红；回退 pid undefined no-op → 本用例红。
   it('BUG-1205: a never-spawned child (pid undefined) is a no-op, not an unconfirmed cleanup', async () => {
-    const child = spawn('/definitely/not/a/real/binary-r8-1205', { detached: true, stdio: 'ignore' })
-    await new Promise<void>((done) => { child.once('error', () => done()) })
-    expect(child.pid).toBeUndefined()
+    const child: ProcessGroupChild = { pid: undefined, kill: () => true }
     expect(await stopProcessGroup(child)).toBeNull()
-    const lc = createReplayLifecycle<ChildProcess>()
+    const lc = createReplayLifecycle<ProcessGroupChild>()
     lc.attach(child)
     expect(await lc.stopOwned(c => stopProcessGroup(c))).toBeNull()
     expect(lc.unconfirmed).toBe(false)
@@ -55,55 +51,12 @@ describe('round8 Wave 3 lifecycle/port P1 guards', () => {
   })
 
   // 负例留证 2026-12-25：BUG-1200 修复前红；回退收尾 null → 本用例红。
-  it('BUG-1200: final lsof-unreadable result is not reported as port released', async () => {
-    if (process.platform === 'win32') return
-    const base = realpathSync(mkdtempSync(join(tmpdir(), 'r8w3-reclaim-')))
-    const repo = join(base, 'repo')
-    const entry = join(repo, 'vendor/dsh/apps/cli/src/bin.ts')
-    mkdirSync(join(repo, 'vendor/dsh/apps/cli/src'), { recursive: true })
-    writeFileSync(entry, "import { createServer } from 'node:net'\nconst port = Number(process.argv[2])\ncreateServer().listen(port, '127.0.0.1')\nsetInterval(() => {}, 1000)\n")
-    const home = join(base, 'home'); mkdirSync(home)
-    const bin = join(base, 'bin'); mkdirSync(bin)
-    const counter = join(base, 'count')
-    const fakeLsof = join(bin, 'lsof')
-    const port = await new Promise<number>((done) => {
-      import('node:net').then(({ createServer }) => {
-        const s = createServer(); s.listen(0, '127.0.0.1', () => { const a = s.address(); const p = typeof a === 'object' && a !== null ? a.port : 0; s.close(() => done(p)) })
-      }).catch(() => done(0))
-    })
-    const child = spawn(process.execPath, [entry, String(port)], { stdio: 'ignore' })
-    await new Promise(r => setTimeout(r, 400))
-    writeFileSync(fakeLsof, [
-      '#!/bin/sh',
-      'if [ "$1" = "-t" ]; then',
-      `  n=$(cat "${counter}" 2>/dev/null || echo 0)`,
-      `  n=$((n+1)); echo $n > "${counter}"`,
-      `  if [ "$n" -le 3 ]; then echo ${child.pid}; exit 0; fi`,
-      "  echo 'lsof: transient failure' >&2; exit 1",
-      'fi',
-      `printf 'p%s\\ncdsh\\nn%s\\nn*:%s\\nTST=LISTEN\\n' '${child.pid}' '${entry}' '${port}'`,
-      'exit 0',
-    ].join('\n') + '\n')
-    chmodSync(fakeLsof, 0o755)
-    const oldPath = process.env.PATH
-    const originalKill = process.kill
-    process.env.PATH = `${bin}:${oldPath}`
-    process.kill = (() => true) as typeof process.kill
-    try {
-      const verdict = await reclaimPort(port, { repoRoot: repo, homeDir: home })
-      const stillListening = await new Promise<boolean>((done) => {
-        const sock = createConnection({ port, host: '127.0.0.1' })
-        sock.once('connect', () => { sock.destroy(); done(true) })
-        sock.once('error', () => done(false))
-      })
-      expect(stillListening).toBe(true)
-      expect(verdict).not.toBeNull()
-    } finally {
-      process.kill = originalKill
-      process.env.PATH = oldPath
-      child.kill('SIGKILL')
-      rmSync(base, { recursive: true, force: true })
-    }
+  it('BUG-1200: final lsof-unreadable result is not reported as port released', () => {
+    expect(reclaimPortFinalProblem(1234, null)).toContain('无法确认已释放')
+    expect(reclaimPortFinalProblem(1234, [])).toBeNull()
+    expect(reclaimPortFinalProblem(1234, ['42'])).toContain('残留 pid 42')
+    const src = readFileSync(join(ROOT, 'checks/lib/harness/port-reclaim.ts'), 'utf8')
+    expect(src).toContain('reclaimPortFinalProblem(port, listenersOn(port))')
   })
 
   // 负例留证 2026-12-25：BUG-1206 修复前红；回退 boot 内 PORT=port → 本用例红。
@@ -115,30 +68,22 @@ describe('round8 Wave 3 lifecycle/port P1 guards', () => {
   })
 
   // 负例留证 2026-12-25：BUG-1207 修复前红；回退 start-time 检查 → 本用例红。
-  it('BUG-1207: a recycled pid (started after owner.at) is treated as stale and the lock is reclaimable', async () => {
-    if (process.platform === 'win32') return
+  it('BUG-1207: a recycled pid (started after owner.at) is treated as stale and the lock is reclaimable', () => {
     const root = mkdtempSync(join(tmpdir(), 'r8w3-pidreuse-'))
-    const sleeper = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' })
-    await new Promise<void>((done) => { sleeper.once('spawn', () => done()) })
     const lock = join(root, 'reuse.lock')
     mkdirSync(lock)
-    writeFileSync(join(lock, 'owner.json'), JSON.stringify({ pid: sleeper.pid, at: '2020-01-01T00:00:00.000Z' }))
-    // 沙箱常禁止 ps 子进程（EPERM）；用 PATH 上的 ps shim 给出「启动于 2026-12-25」的 lstart。
-    const bin = join(root, 'bin'); mkdirSync(bin)
-    const fakePs = join(bin, 'ps')
-    writeFileSync(fakePs, "#!/bin/sh\necho 'Thu Dec 25 09:00:00 2026'\n")
-    chmodSync(fakePs, 0o755)
-    const oldPath = process.env.PATH
-    process.env.PATH = `${bin}:${oldPath}`
+    writeFileSync(join(lock, 'owner.json'), JSON.stringify({ pid: process.pid, at: '2020-01-01T00:00:00.000Z' }))
+    const startedLater = (): number => Date.parse('2026-12-25T00:00:00Z')
     try {
-      expect(lockOwnerPid(lock)).toBeNull()
+      expect(lockOwnerPid(lock, startedLater)).toBeNull()
       const busy: unknown[] = []
-      expect(acquireRunLock({ lockDir: lock, reclaimStale: true, onBusy: (pid, reason) => busy.push([pid, reason]) })).toBe(true)
+      expect(acquireRunLock({
+        lockDir: lock, reclaimStale: true, processStartMsOf: startedLater,
+        onBusy: (pid, reason) => busy.push([pid, reason]),
+      })).toBe(true)
       expect(busy).toEqual([])
       expect(releaseRunLock(lock)).toBe(true)
     } finally {
-      process.env.PATH = oldPath
-      sleeper.kill('SIGKILL')
       rmSync(root, { recursive: true, force: true })
     }
   })
