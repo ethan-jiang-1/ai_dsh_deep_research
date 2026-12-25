@@ -8,6 +8,16 @@
 |---|---|---|---|
 | [BUG-1198](BUG-1198-extract-fenced-false-closed.md) | extractFencedBlocks 按末行 endsWith 围栏字符误报 closed，截断 body 并让未闭合围栏过门禁 | 2026-12-25 classics 第八轮批 | 2026-12-25 |
 | [BUG-1197](BUG-1197-markdown-mask-inline-html-in-inline-container.md) | markdown-mask 把 emphasis/strong/link 内的行内 HTML 注释当块级遮罩，整行清空并静默截断 plan 表 | 2026-12-25 classics 第八轮批 | 2026-12-25 |
+| [BUG-1217](BUG-1217-run-accept-repair-no-write-mutates.md) | run-accept --repair --no-write 仍删 acceptance.md、重写 delivered.json 后才 exit 1（只读旗标名不副实） | 2026-12-25 classics 第八轮批 | 2026-12-25 |
+| [BUG-1216](BUG-1216-run-accept-sessions-missing-value.md) | run-accept 的 --sessions 缺值时静默回退 $DSH_HOME/sessions，用错语料做验收（无 exit 2） | 2026-12-25 classics 第八轮批 | 2026-12-25 |
+| [BUG-1215](BUG-1215-protocol-decisions-version-newest-on-top.md) | §Decisions 模板「最新在上」但 decisionsProtocolVersionOf 取最后一条：合法 v2 协议修订一律 protocol-audit 红 | 2026-12-25 classics 第八轮批 | 2026-12-25 |
+| [BUG-1214](BUG-1214-review-readiness-backtick-scanner-quadratic.md) | review-readiness 的「线性」反引号扫描器实际 O(N²)：不同长度反引号 run 321KB 需 ~9.4s，整条 verdictAnalysisOf ~38s | 2026-12-25 classics 第八轮批 | 2026-12-25 |
+| [BUG-1212](BUG-1212-delivery-gate-escalation-negation-overmatch.md) | deliveryGate 新否定正则过度匹配：真升级声明带「尚未解决/未经确认/不得不」被误判为否定而假红 | 2026-12-25 classics 第八轮批 | 2026-12-25 |
+| [BUG-1211](BUG-1211-protocol-audit-evidence-waiver-mention.md) | protocol-audit 的 evidence_threshold 豁免仍被普通提及带过（仅引用/不允许豁免/禁止对…豁免） | 2026-12-25 classics 第八轮批 | 2026-12-25 |
+| [BUG-1210](BUG-1210-review-contract-partial-critical-waiver.md) | review-contract 的 resolved-critical 括号否定漏掉「部分/拟」，部分修复仍全量豁免 CRITICAL | 2026-12-25 classics 第八轮批 | 2026-12-25 |
+| [BUG-1209](BUG-1209-review-contract-round-heading-variants.md) | review-contract 的轮次标题正则漏掉「第2轮（复审）/：终局/终局审查」，回退整篇致第1轮覆盖表夺权 | 2026-12-25 classics 第八轮批 | 2026-12-25 |
+| [BUG-1208](BUG-1208-review-readiness-double-backtick-parenthetical.md) | review-readiness 仍把带短尾注的双反引号代码引用当终局判定（BUG-1153 邻接） | 2026-12-25 classics 第八轮批 | 2026-12-25 |
+| [BUG-1201](BUG-1201-bundle-date-sanity-nested-symlink-dir.md) | bundle-date-sanity 静默跳过 evidence 下 symlink 子目录，未来日期证据逃过日期门（BUG-1186 邻接） | 2026-12-25 classics 第八轮批 | 2026-12-25 |
 | [BUG-1196](BUG-1196-write-boundary-archived-notes-case-bypass.md) | write-boundary ARCHIVED_NOTE_RE 区分大小写，macOS 上可用 Notes/Archived/ 绕过冻结守卫 | 2026-12-23 classics 第七轮批 | 2026-12-23 |
 | [BUG-1195](BUG-1195-listeners-on-lsof-stderr-failopen.md) | port-reclaim listenersOn 与 run-driver listenPids 在 macOS lsof status=1 带报错时 fail-open | 2026-12-23 classics 第七轮批 | 2026-12-23 |
 | [BUG-1194](BUG-1194-export-handoff-embeds-secret-repo-url.md) | export-handoff 将含明文 token 的 repoUrl 原样写入 HANDOFF.md 且校验前覆盖 outPath | 2026-12-23 classics 第七轮批 | 2026-12-23 |

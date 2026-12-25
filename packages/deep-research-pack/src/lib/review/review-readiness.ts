@@ -89,32 +89,57 @@ const INLINE_VERDICT = /readiness(?:\s*[（(][^）)\n|]{1,8}[）)])?\s*[:：]\s*
  * 反证：`readiness: PASS；随后 readiness: FAIL` 里，第一个是裸写、第二个是散文前缀；两者值互斥时返回
  * `ambiguous`（拒绝在两种读法里挑一个），不是取最后一个。
  */
-function lastInlineVerdict(line: string): Readiness | typeof AMBIGUOUS | null {
-  if (/^\s*\|/.test(line)) return null // 表格单元不夺权
-  const ranges: Array<[number, number]> = []
-  // BUG-1153：按 CommonMark 等长连续反引号线性扫描，禁止正则回溯拆分双反引号定界符。
+/**
+ * 一行里的 CommonMark 反引号代码跨度区间（[start, end)）。
+ * 线性：先建 backtick run 索引（长度 → run 下标），每个 opener 二分找同长度闭合；
+ * 不再是「每个未匹配 opener 都从头 indexOf 扫到尾」的 O(N²)（BUG-1214）。
+ * @param line - 单行 Markdown 文本。
+ * @returns 按起点升序的 [start, end) 区间（end 为闭合反引号串之后）。
+ */
+export function backtickCodeRanges(line: string): Array<[number, number]> {
+  const runs: Array<{ start: number; end: number }> = []
   for (let i = 0; i < line.length;) {
     if (line[i] !== '`') { i += 1; continue }
-    let openEnd = i
-    while (openEnd < line.length && line[openEnd] === '`') openEnd += 1
-    const tickLen = openEnd - i
-    let search = openEnd
-    let closeEnd = -1
-    while (search < line.length) {
-      const idx = line.indexOf('`', search)
-      if (idx === -1) break
-      let runEnd = idx
-      while (runEnd < line.length && line[runEnd] === '`') runEnd += 1
-      if (runEnd - idx === tickLen) { closeEnd = runEnd; break }
-      search = runEnd
-    }
-    if (closeEnd !== -1) {
-      ranges.push([i, closeEnd])
-      i = closeEnd
-    } else {
-      i = openEnd
-    }
+    let end = i + 1
+    while (end < line.length && line[end] === '`') end += 1
+    runs.push({ start: i, end })
+    i = end
   }
+  if (runs.length < 2) return []
+  const byLength = new Map<number, number[]>()
+  for (let i = 0; i < runs.length; i += 1) {
+    const run = runs[i]
+    if (run === undefined) continue
+    const length = run.end - run.start
+    const list = byLength.get(length) ?? []
+    list.push(i)
+    byLength.set(length, list)
+  }
+  const ranges: Array<[number, number]> = []
+  for (let i = 0; i < runs.length; i += 1) {
+    const run = runs[i]
+    if (run === undefined) continue
+    const sameLength = byLength.get(run.end - run.start) ?? []
+    let lo = 0
+    let hi = sameLength.length
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1
+      if ((sameLength[mid] ?? 0) <= i) lo = mid + 1
+      else hi = mid
+    }
+    const closeIndex = sameLength[lo]
+    if (closeIndex === undefined) continue
+    const close = runs[closeIndex]
+    if (close === undefined) continue
+    ranges.push([run.start, close.end])
+    i = closeIndex
+  }
+  return ranges
+}
+
+function lastInlineVerdict(line: string): Readiness | typeof AMBIGUOUS | null {
+  if (/^\s*\|/.test(line)) return null // 表格单元不夺权
+  const ranges: Array<[number, number]> = backtickCodeRanges(line)
   for (const m of line.matchAll(/(\*\*|__)[\s\S]*?\1/g)) ranges.push([m.index, m.index + m[0].length])
   // 括号内的判定是历史引用（`（第 1 轮 readiness: FAIL）`），不夺权。
   for (const m of line.matchAll(/[（(][^）)]*[）)]/g)) ranges.push([m.index, m.index + m[0].length])
@@ -165,6 +190,14 @@ export function verdictAnalysisOf(reviewText: string | null | undefined): Verdic
   const lines = maskFencedLines(reviewText)
   let ambiguous = false
   for (const [index, line] of lines.entries()) {
+    // BUG-1208：双/三反引号代码引用即使带短括注（``readiness: FAIL``（引用））仍是引用，
+    // 不因行尾多了一个括注就落进下面的「整行包裹判定」路径。
+    const isMultiBacktickQuote = backtickCodeRanges(line).some(([start, end]) => {
+      let ticks = 0
+      while (line[start + ticks] === '`') ticks += 1
+      return ticks >= 2 && /readiness/i.test(line.slice(start, end))
+    })
+    if (isMultiBacktickQuote) continue
     const rest = stripVerdictDecor(line)
     // 空模板 `readiness: PASS | FAIL` 不是判定（含装饰形态）——任何路径都要先排除。
     const template = (rest !== null && EMPTY_TEMPLATE.test(rest)) || EMPTY_TEMPLATE.test(line)

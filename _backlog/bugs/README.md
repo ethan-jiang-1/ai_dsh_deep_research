@@ -38,7 +38,7 @@
 
 ## 活跃列表
 
-（2026-12-25 classics 第八轮探索〔RE-51 × RE-31 第七轮后质量加固面低信心边界，按用户指示仅报障暂不修复〕：BUG-1197–1234 共 38 张〔P1×38〕；来源 contract 13 / gate 12 / audit 10 / runtime 2 / toolchain 1；已修入库 2 张：1197–1198；余 36 张活跃。）
+（2026-12-25 classics 第八轮探索〔RE-51 × RE-31 第七轮后质量加固面低信心边界，用户 2026-12-25 直派修复〕：BUG-1197–1234 共 38 张〔P1×38〕；来源 contract 13 / gate 12 / audit 10 / runtime 2 / toolchain 1；已修入库 12 张：1197–1198、1201、1208–1212、1214–1217；余 26 张活跃。）
 
 （2026-12-23 classics 第七轮探索〔RE-51 × RE-31 全仓六轨深扫 + 自主修复〕：BUG-1135–BUG-1196 共 62 张〔P0×16 + P1×46〕；来源 contract 36 / gate 12 / toolchain 10 / audit 4；已修归档 62 张：1135–1196；余 0 张活跃。）
 
@@ -56,23 +56,13 @@
 |---|---|---|---|---|
 | [BUG-1199](BUG-1199-session-log-symlink-leaf-escape.md) | P1 | contract | session-log 的 canonical 日志读者跟随叶日志 symlink 越界读宿主文件（BUG-1175 邻接） | 排查中 |
 | [BUG-1200](BUG-1200-port-reclaim-final-lsof-null-success.md) | P1 | contract | reclaimPort 收尾最后一次 listenersOn 返回 null（lsof 不可读）时静默当端口已释放（BUG-1195 邻接） | 排查中 |
-| [BUG-1201](BUG-1201-bundle-date-sanity-nested-symlink-dir.md) | P1 | gate | bundle-date-sanity 静默跳过 evidence 下 symlink 子目录，未来日期证据逃过日期门（BUG-1186 邻接） | 排查中 |
 | [BUG-1202](BUG-1202-lint-gomaxprocs-env-bypass.md) | P1 | toolchain | run-lint 的 GOMAXPROCS 被继承的高值/非法值覆盖，tsgolint 线程预算可被环境绕过 | 排查中 |
 | [BUG-1203](BUG-1203-prepush-nice-invalid-env.md) | P1 | gate | pre-push 把原始 DR_TEST_NICE 直接交给 renice 并吞错，垃圾值让让路静默失效且不回退 10 | 排查中 |
 | [BUG-1204](BUG-1204-replay-lifecycle-orphan-stop-window.md) | P1 | audit | replay-lifecycle 在清理孤儿期间把 canStartScene/mustRetainLock 报成安全并可 attach 新 child | 排查中 |
 | [BUG-1205](BUG-1205-process-group-undefined-pid-unconfirmed.md) | P1 | audit | stopProcessGroup 对从未 spawn 成功（pid undefined）的 child 报「无法确认」，把普通 spawn 失败误判为清理未确认并永久留锁 | 排查中 |
 | [BUG-1206](BUG-1206-client-load-stale-port-reclaim.md) | P1 | audit | client-load 外层 boot catch 对从未使用的初始 PORT 调 reclaimPort——可能 SIGKILL 无关 DSH web | 排查中 |
 | [BUG-1207](BUG-1207-run-lock-pid-reuse-stale.md) | P1 | audit | run-lock 陈旧判定仅 kill(pid,0)：死属主 pid 被无关活进程复用时锁永久不可接管且误报「另一实例在跑」 | 排查中 |
-| [BUG-1208](BUG-1208-review-readiness-double-backtick-parenthetical.md) | P1 | contract | review-readiness 仍把带短尾注的双反引号代码引用当终局判定（BUG-1153 邻接） | 排查中 |
-| [BUG-1209](BUG-1209-review-contract-round-heading-variants.md) | P1 | gate | review-contract 的轮次标题正则漏掉「第2轮（复审）/：终局/终局审查」，回退整篇致第1轮覆盖表夺权 | 排查中 |
-| [BUG-1210](BUG-1210-review-contract-partial-critical-waiver.md) | P1 | gate | review-contract 的 resolved-critical 括号否定漏掉「部分/拟」，部分修复仍全量豁免 CRITICAL | 排查中 |
-| [BUG-1211](BUG-1211-protocol-audit-evidence-waiver-mention.md) | P1 | gate | protocol-audit 的 evidence_threshold 豁免仍被普通提及带过（仅引用/不允许豁免/禁止对…豁免） | 排查中 |
-| [BUG-1212](BUG-1212-delivery-gate-escalation-negation-overmatch.md) | P1 | gate | deliveryGate 新否定正则过度匹配：真升级声明带「尚未解决/未经确认/不得不」被误判为否定而假红 | 排查中 |
 | [BUG-1213](BUG-1213-research-projection-reopen-container-denylist.md) | P1 | audit | research-projection 的 reopen 容器黑名单只挡 7 个名字，docs/out/tmp/packages/sandbox 写入仍重开已交付 bundle | 排查中 |
-| [BUG-1214](BUG-1214-review-readiness-backtick-scanner-quadratic.md) | P1 | audit | review-readiness 的「线性」反引号扫描器实际 O(N²)：不同长度反引号 run 321KB 需 ~9.4s，整条 verdictAnalysisOf ~38s | 排查中 |
-| [BUG-1215](BUG-1215-protocol-decisions-version-newest-on-top.md) | P1 | contract | §Decisions 模板「最新在上」但 decisionsProtocolVersionOf 取最后一条：合法 v2 协议修订一律 protocol-audit 红 | 排查中 |
-| [BUG-1216](BUG-1216-run-accept-sessions-missing-value.md) | P1 | gate | run-accept 的 --sessions 缺值时静默回退 $DSH_HOME/sessions，用错语料做验收（无 exit 2） | 排查中 |
-| [BUG-1217](BUG-1217-run-accept-repair-no-write-mutates.md) | P1 | gate | run-accept --repair --no-write 仍删 acceptance.md、重写 delivered.json 后才 exit 1（只读旗标名不副实） | 排查中 |
 | [BUG-1218](BUG-1218-json-ratchet-regex-spelling-bypass.md) | P1 | gate | JSON 棘轮只认 `JSON.parse` 字面：空白/换行/可选链/方括号/注释/Unicode 转义写法全部漏检（worktree + 索引同源） | 排查中 |
 | [BUG-1219](BUG-1219-waiver-metadata-ledger-route-missing.md) | P1 | gate | waiver-metadata.test 未路由到它读取的三本账本：改 type-escape/unknown-cast/redirect 账本时 pre-commit 仍绿 | 排查中 |
 | [BUG-1220](BUG-1220-mcp-research-answer-drops-conflicting-extras.md) | P1 | contract | research_answer 工具在 abort/use_recommended 分支静默丢弃 answers/selected/custom，服务层 INVALID_ARGUMENT 守卫不可达 | 排查中 |

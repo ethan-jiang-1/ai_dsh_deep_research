@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 已修
 severity: P1
 opened: 2026-12-25
 source: gate
@@ -7,7 +7,7 @@ source: gate
 
 # BUG-1217：run-accept --repair --no-write 仍删 acceptance.md、重写 delivered.json 后才 exit 1（只读旗标名不副实）
 
-> 严重级别：P1｜发现：2026-12-25｜状态：排查中
+> 严重级别：P1｜发现：2026-12-25｜状态：已修（2026-12-25 classics 第八轮已修归档）
 
 ## 抓法
 RE-31 只读旗标变异（真 CLI + 临时 bundle，Node v24.23.0）
@@ -46,4 +46,27 @@ DSH_HOME=$PWD/runtime/harness-home node checks/run-gates/run-accept.ts \
 `--repair --no-write` 对 fixture 不产生任何文件变化并 exit 2；`--repair` 单用仍工作；`--no-write` 单用仍只读；无回归。
 
 ## 修复关联
-none（本轮按用户要求只建卡报障，暂未修复。）
+none — 机械/局部修复（round8-wave2）。
+
+## 修复落地（2026-12-25）
+
+```json fix-evidence
+{
+  "changes": [
+    "checks/run-gates/run-accept.ts",
+    "tests/contracts/round8-wave2.spec.ts"
+  ],
+  "red": {
+    "command": "node_modules/.bin/vitest run tests/contracts/round8-wave2.spec.ts",
+    "exit": 1,
+    "output": "Test Files 1 failed (1); Tests 10 failed (10)"
+  },
+  "green": {
+    "command": "node_modules/.bin/vitest run tests/contracts/round8-wave2.spec.ts",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/contracts/round8-wave2.spec.ts"
+  }
+}
+```

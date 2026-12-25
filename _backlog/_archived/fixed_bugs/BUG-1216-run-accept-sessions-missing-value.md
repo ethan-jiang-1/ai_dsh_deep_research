@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 已修
 severity: P1
 opened: 2026-12-25
 source: gate
@@ -7,7 +7,7 @@ source: gate
 
 # BUG-1216：run-accept 的 --sessions 缺值时静默回退 $DSH_HOME/sessions，用错语料做验收（无 exit 2）
 
-> 严重级别：P1｜发现：2026-12-25｜状态：排查中
+> 严重级别：P1｜发现：2026-12-25｜状态：已修（2026-12-25 classics 第八轮已修归档）
 
 ## 抓法
 RE-31 CLI 参数变异（真 CLI，Node v24.23.0）
@@ -44,4 +44,27 @@ DSH_HOME=$PWD/runtime/harness-home node checks/run-gates/run-accept.ts runtime/b
 `--sessions` 缺值、`--sessions --no-write` 都 exit 2；`--sessions dir` 正常；未传时默认 corpus 仍工作；其它 gated flags 不误红。
 
 ## 修复关联
-none（本轮按用户要求只建卡报障，暂未修复。）
+none — 机械/局部修复（round8-wave2）。
+
+## 修复落地（2026-12-25）
+
+```json fix-evidence
+{
+  "changes": [
+    "checks/run-gates/run-accept.ts",
+    "tests/contracts/round8-wave2.spec.ts"
+  ],
+  "red": {
+    "command": "node_modules/.bin/vitest run tests/contracts/round8-wave2.spec.ts",
+    "exit": 1,
+    "output": "Test Files 1 failed (1); Tests 10 failed (10)"
+  },
+  "green": {
+    "command": "node_modules/.bin/vitest run tests/contracts/round8-wave2.spec.ts",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/contracts/round8-wave2.spec.ts"
+  }
+}
+```

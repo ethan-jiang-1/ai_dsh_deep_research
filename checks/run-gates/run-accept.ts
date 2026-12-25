@@ -46,7 +46,15 @@ for (let i = 0; i < argv.length; i += 1) {
   const a = argv[i]
   if (a === undefined || !a.startsWith('--')) continue
   if (KNOWN_FLAGS.has(a)) continue
-  if (KNOWN_OPTS.has(a)) { i += 1; continue }
+  if (KNOWN_OPTS.has(a)) {
+    const value = argv[i + 1]
+    if (value === undefined || value === '' || value.startsWith('--')) {
+      console.error(`run-accept: ${a} 需要一个值`)
+      process.exit(2)
+    }
+    i += 1
+    continue
+  }
   console.error(`run-accept: 未知参数 ${a}（支持 --sessions <dir> / --archive / --repair / --no-write）`)
   process.exit(2)
 }
@@ -80,6 +88,11 @@ if (!/^drt_[A-Za-z0-9][A-Za-z0-9._-]*$/.test(slug)) {
 }
 const wsRoot = dirname(bundle)
 const sessions = opt('--sessions') ?? join(home, 'sessions')
+// BUG-1217：--no-write 的只读承诺先于 --repair 的写盘；两者互斥必须显式拒绝，不能先修再红。
+if (flag('--repair') && flag('--no-write')) {
+  console.error('run-accept: --repair 与 --no-write 互斥（--repair 会写 delivered.json / acceptance.md）')
+  process.exit(2)
+}
 const legacy = !shouldWriteReceipts(bundle)
 // 历史回执修复（BUG-044）：旧 run-accept 把 present 绝对路径写进了 delivered/acceptance/node-gate。
 // 显式 --repair 才动，且只动可再生产物；修完照常走预检，红项仍需操作者修。

@@ -5,7 +5,7 @@
 // 校准不可机械化（页面自带日期、口径），但"未来日期"是硬矛盾，机械可判。
 // 范围刻意窄：evidence frontmatter 的 retrieved_at + journal/question 的**行首日期**；
 // 不扫 final/正文——研究内容里的未来年份（预测/时间线）是合法内容，不是记账日期。
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { existsSync, lstatSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { splitFrontmatter } from '../shared/frontmatter.ts'
 import { stripBom } from '../../../packages/deep-research-pack/src/lib/shared/text-fold.ts'
@@ -35,7 +35,8 @@ function walkMd(dir: string, out: string[] = [], symlinks: string[] = []): { fil
   if (!existsSync(dir)) return { files: out, symlinks }
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const p = join(dir, entry.name)
-    if (entry.isSymbolicLink() && entry.name.toLowerCase().endsWith('.md')) symlinks.push(p)
+    // BUG-1201：任何 symlink 子项（文件或目录）都不得被静默跳过；旧实现只认 .md 叶。
+    if (entry.isSymbolicLink()) symlinks.push(p)
     else if (entry.isDirectory()) walkMd(p, out, symlinks)
     else if (entry.isFile() && entry.name.toLowerCase().endsWith('.md')) out.push(p)
   }
@@ -61,6 +62,12 @@ export function futureDateFindings(bundleDir: string, { now = Date.now(), tolera
     if (t !== null && t > limit) findings.push({ file, field, date, detail })
   }
   const evDir = join(bundleDir, 'evidence')
+  try {
+    if (lstatSync(evDir).isSymbolicLink()) {
+      findings.push({ file: 'evidence', field: 'symlink', date: '', detail: 'evidence 目录本身是 symlink，拒绝跟随日期校验（BUG-1201）' })
+      return findings
+    }
+  } catch { /* evidence 缺席由下面的空结果承担 */ }
   const { files, symlinks } = walkMd(evDir)
   for (const p of symlinks) {
     findings.push({ file: relative(bundleDir, p), field: 'symlink', date: '', detail: 'evidence 目录存在 symlink 证据卡，拒绝跳过日期校验（BUG-1186）' })

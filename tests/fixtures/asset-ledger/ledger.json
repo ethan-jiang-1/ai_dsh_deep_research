@@ -2403,6 +2403,16 @@
       "sunset": "随被测模块删除"
     },
     {
+      "path": "tests/contracts/round8-wave2.spec.ts",
+      "domain": "contracts",
+      "lane": "spec",
+      "class": "contract",
+      "cost": "fast-inproc",
+      "uniqueClaim": "BUG-1208: a double-backtick quote with a trailing short parenthetical is not a verdict",
+      "oracleType": "canonical",
+      "sunset": "随被测模块删除"
+    },
+    {
       "path": "tests/contracts/run-bundle-charter.spec.ts",
       "domain": "contracts",
       "lane": "spec",

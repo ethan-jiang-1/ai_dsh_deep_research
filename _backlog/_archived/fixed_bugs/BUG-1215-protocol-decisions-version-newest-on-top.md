@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 已修
 severity: P1
 opened: 2026-12-25
 source: contract
@@ -7,7 +7,7 @@ source: contract
 
 # BUG-1215：§Decisions 模板「最新在上」但 decisionsProtocolVersionOf 取最后一条：合法 v2 协议修订一律 protocol-audit 红
 
-> 严重级别：P1｜发现：2026-12-25｜状态：排查中
+> 严重级别：P1｜发现：2026-12-25｜状态：已修（2026-12-25 classics 第八轮已修归档）
 
 ## 抓法
 RE-51 双投影 / RE-31 模板顺序差分（protocol-audit-core 直调，Node v24.23.0）
@@ -46,4 +46,27 @@ RED count: 1 ; protocol-status §Decisions 的 protocol: vN 与 JSON 不一致�
 newest-on-top（v2 在第1条，v1 在下）→ 2 且 protocol-audit 绿；oldest-first 旧档仍能绿；无 §Decisions / 无 protocol → 既有 null 行为；不相等的协议版本仍红。
 
 ## 修复关联
-none（本轮按用户要求只建卡报障，暂未修复。）
+none — 机械/局部修复（round8-wave2）。
+
+## 修复落地（2026-12-25）
+
+```json fix-evidence
+{
+  "changes": [
+    "checks/lib/gates/protocol-core.ts",
+    "tests/contracts/round8-wave2.spec.ts"
+  ],
+  "red": {
+    "command": "node_modules/.bin/vitest run tests/contracts/round8-wave2.spec.ts",
+    "exit": 1,
+    "output": "Test Files 1 failed (1); Tests 10 failed (10)"
+  },
+  "green": {
+    "command": "node_modules/.bin/vitest run tests/contracts/round8-wave2.spec.ts",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/contracts/round8-wave2.spec.ts"
+  }
+}
+```

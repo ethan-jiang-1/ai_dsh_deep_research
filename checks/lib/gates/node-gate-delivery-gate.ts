@@ -56,7 +56,9 @@ export function deliveryGate(
   // 且终局轮正文有肯定的「未决项升级」陈述（「无未决项」「不要/不按上限升级」不得触发豁免）。
   const escalationNoted = maskMarkdownLines(activeReviewScope(reviewText)).some(l => (
     /(?:未决项[^\n]{0,30}升级|按上限升级|升级[^\n]{0,20}(?:审阅|裁决))/.test(l)
-    && !/(?:(?:没有|不需要|无需|暂不|不要|不应|不得|禁止|不按|不能|不予|无|未(?!决项)|不).{0,8}升级|(?:无|没有|未)\s*未决项)/.test(l)
+    // BUG-1212：否定只认紧邻升级短语的否定（不要/无需/不按…升级）与「无未决项」；
+    // 「尚未解决」「未经确认」「不得不」等限定语不得把真升级陈述误判为否定。
+    && !/(?:(?:没有|无|暂无|未发现|不存在)\s*未决项|未决项\s*(?:为|是|共)?\s*(?:0|零)\s*(?:条|项)?|(?:无需|不需要|不要|不应|不得|禁止|不按|不能|不予|暂不|勿)\s*(?:按上限\s*)?升级|(?<!得)不\s*(?:按上限\s*)?升级)/.test(l)
   ))
   const validFailSource = readinessSource === 'declaration' || readinessSource === 'prose'
   // BUG-873：escalation 只认 ## Decisions 节内的 HITL2 拍板行；模板/§Protocol 等正文里的

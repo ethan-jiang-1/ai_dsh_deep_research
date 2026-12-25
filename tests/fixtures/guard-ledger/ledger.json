@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "scope": "全量闭集：D-1（24）+ D-2（17）+ 批 A–G（BUG-160..218，49）+ 2026-12-05 批 BUG-640..656 + 2026-12-21 至 2026-12-23 classics 第三至第七轮（BUG-910–1196）；oracleType 与 asset-ledger 同源双向对账；反向：守卫标题声称的 BUG-nnn（≥191）必须入账。最新覆盖 BUG-1198。",
+  "scope": "全量闭集：D-1（24）+ D-2（17）+ 批 A–G（BUG-160..218，49）+ 2026-12-05 批 BUG-640..656 + 2026-12-21 至 2026-12-23 classics 第三至第七轮（BUG-910–1196）；oracleType 与 asset-ledger 同源双向对账；反向：守卫标题声称的 BUG-nnn（≥191）必须入账。最新覆盖 BUG-1217。",
   "bugs": [
     {
       "id": "BUG-001",
@@ -8186,6 +8186,86 @@
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "回退 closing 结构判定 → BUG-1198 红"
+    },
+    {
+      "id": "BUG-1208",
+      "mechanism": "review-readiness 先排除多反引号 code span（含尾括注）再走整行包裹判定",
+      "guard": "tests/contracts/round8-wave2.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "回退 multi-backtick 引用排除 → BUG-1208 红"
+    },
+    {
+      "id": "BUG-1209",
+      "mechanism": "review-contract 的轮次标题正则接受括注/分隔符/终局尾词",
+      "guard": "tests/contracts/round8-wave2.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "回退 roundRe 的括注/分隔符/尾词 → BUG-1209 红"
+    },
+    {
+      "id": "BUG-1210",
+      "mechanism": "review-contract resolved-critical 括号否定含 部分/拟",
+      "guard": "tests/contracts/round8-wave2.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "回退「部分/拟」否定词 → BUG-1210 红"
+    },
+    {
+      "id": "BUG-1211",
+      "mechanism": "protocol-audit evidence_threshold 只在肯定豁免 cue 且无否定窗口时降级",
+      "guard": "tests/contracts/round8-wave2.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "回退肯定 cue/否定窗口 → BUG-1211 红"
+    },
+    {
+      "id": "BUG-1212",
+      "mechanism": "deliveryGate escalation 否定仅认紧邻升级短语的否定与无未决项",
+      "guard": "tests/contracts/round8-wave2.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "回退紧邻否定正则 → BUG-1212 红"
+    },
+    {
+      "id": "BUG-1214",
+      "mechanism": "review-readiness 反引号 code span 扫描器线性（run 索引 + 二分闭合）",
+      "guard": "tests/contracts/round8-wave2.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "回退 O(N²) 扫描 → BUG-1214 红"
+    },
+    {
+      "id": "BUG-1215",
+      "mechanism": "protocolVersionIn 取 §Decisions 最高协议版本（兼容最新在上/oldest-first）",
+      "guard": "tests/contracts/round8-wave2.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "回退为 at(-1) → BUG-1215 红"
+    },
+    {
+      "id": "BUG-1216",
+      "mechanism": "run-accept 的 --sessions 缺值在参数校验阶段 exit 2",
+      "guard": "tests/contracts/round8-wave2.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "回退缺值检查 → BUG-1216 红"
+    },
+    {
+      "id": "BUG-1217",
+      "mechanism": "run-accept --repair 与 --no-write 互斥，先拒绝再任何写盘",
+      "guard": "tests/contracts/round8-wave2.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "回退互斥拒绝 → BUG-1217 红"
+    },
+    {
+      "id": "BUG-1201",
+      "mechanism": "bundle-date-sanity 的 walkMd 报告任何 symlink 子项并拒 evidence 根 symlink",
+      "guard": "tests/contracts/round8-wave2.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "回退 symlink 子项捕获 → BUG-1201 红"
     }
   ]
 }

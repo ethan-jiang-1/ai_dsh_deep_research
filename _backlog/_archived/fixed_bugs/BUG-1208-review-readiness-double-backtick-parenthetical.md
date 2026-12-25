@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 已修
 severity: P1
 opened: 2026-12-25
 source: contract
@@ -7,7 +7,7 @@ source: contract
 
 # BUG-1208：review-readiness 仍把带短尾注的双反引号代码引用当终局判定（BUG-1153 邻接）
 
-> 严重级别：P1｜发现：2026-12-25｜状态：排查中
+> 严重级别：P1｜发现：2026-12-25｜状态：已修（2026-12-25 classics 第八轮已修归档）
 
 ## 抓法
 RE-31 邻接格式变异（Node v24.23.0 直调）
@@ -44,4 +44,27 @@ node --import tsx/esm runtime/bughunt8/round7-audit/repro.mts
 ` ``readiness: FAIL``（引用）`、`（旧轮）` 不再返回 verdict；未加尾注的既有引用仍 null；单反引号整行判定的既有兼容形态与真正粗体/单反引号判定仍通过。
 
 ## 修复关联
-none（本轮按用户要求只建卡报障，暂未修复。）
+none — 机械/局部修复（round8-wave2）。
+
+## 修复落地（2026-12-25）
+
+```json fix-evidence
+{
+  "changes": [
+    "packages/deep-research-pack/src/lib/review/review-readiness.ts",
+    "tests/contracts/round8-wave2.spec.ts"
+  ],
+  "red": {
+    "command": "node_modules/.bin/vitest run tests/contracts/round8-wave2.spec.ts",
+    "exit": 1,
+    "output": "Test Files 1 failed (1); Tests 10 failed (10)"
+  },
+  "green": {
+    "command": "node_modules/.bin/vitest run tests/contracts/round8-wave2.spec.ts",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/contracts/round8-wave2.spec.ts"
+  }
+}
+```

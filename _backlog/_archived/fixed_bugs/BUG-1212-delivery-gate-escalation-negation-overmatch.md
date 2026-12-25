@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 已修
 severity: P1
 opened: 2026-12-25
 source: gate
@@ -7,7 +7,7 @@ source: gate
 
 # BUG-1212：deliveryGate 新否定正则过度匹配：真升级声明带「尚未解决/未经确认/不得不」被误判为否定而假红
 
-> 严重级别：P1｜发现：2026-12-25｜状态：排查中
+> 严重级别：P1｜发现：2026-12-25｜状态：已修（2026-12-25 classics 第八轮已修归档）
 
 ## 抓法
 RE-31 回归差分（node-gate-delivery-gate 直调，Node v24.23.0）
@@ -45,4 +45,27 @@ node --import tsx/esm runtime/bughunt8/round7-audit/repro.mts
 带 尚未解决/未经确认/不得不 的真实升级句恢复 PASS escalation-adjudicated；BUG-1185 的否定句仍不豁免；无升级句仍 RED。
 
 ## 修复关联
-none（本轮按用户要求只建卡报障，暂未修复。）
+none — 机械/局部修复（round8-wave2）。
+
+## 修复落地（2026-12-25）
+
+```json fix-evidence
+{
+  "changes": [
+    "checks/lib/gates/node-gate-delivery-gate.ts",
+    "tests/contracts/round8-wave2.spec.ts"
+  ],
+  "red": {
+    "command": "node_modules/.bin/vitest run tests/contracts/round8-wave2.spec.ts",
+    "exit": 1,
+    "output": "Test Files 1 failed (1); Tests 10 failed (10)"
+  },
+  "green": {
+    "command": "node_modules/.bin/vitest run tests/contracts/round8-wave2.spec.ts",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/contracts/round8-wave2.spec.ts"
+  }
+}
+```

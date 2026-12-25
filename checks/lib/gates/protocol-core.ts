@@ -229,11 +229,17 @@ export function decisionsProtocolVersionOf(questionText: unknown): number | null
   return protocolVersionIn(section)
 }
 
-/** 文本中最新（最后一条）`protocol: vN` 的 N；缺席 → null（BUG-1067）。 */
+/** 文本中最高 `protocol: vN` 的 N；缺席 → null（BUG-1067 / BUG-1215）。
+ *  §Decisions 模板是 append-only「最新在上」，旧档也可能按时间正序追加；协议修订版本号只增，
+ *  取最大值同时兼容两种顺序，不再用「最后一条」把 oldest-first 以外的合法写法判错。 */
 export function protocolVersionIn(text: unknown): number | null {
   const matches = [...textOfStrict(text).matchAll(/protocol\s*[:：]\s*v(\d+)/gi)]
-  const last = matches.at(-1)
-  return last === undefined ? null : Number(last[1])
+  let latest: number | null = null
+  for (const match of matches) {
+    const value = Number(match[1])
+    if (Number.isSafeInteger(value) && (latest === null || value > latest)) latest = value
+  }
+  return latest
 }
 
 /** 取一个 markdown 二级节（从标题行到下一个 `## `）；缺席 → null。 */

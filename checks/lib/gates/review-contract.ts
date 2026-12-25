@@ -42,7 +42,9 @@ export function activeReviewScope(text: unknown): string {
   const masked = maskMarkdownLines(raw)
   for (const level of [1, 2]) {
     const hashes = '#'.repeat(level)
-    const roundRe = new RegExp(`^${hashes}\\s+(?!#)(?:第\\s*(\\d+)\\s*轮|round\\s*(\\d+))(?:\\s*(?:审查|终局块?|复审|review|block)(?:\\s*[（(][^）)]*[）)])?(?:\\s*[—–\\-:：]\\s*[^\\n]*)?)?\\s*$`, 'i')
+    // BUG-1209：轮次标题后允许短括注（第 2 轮（复审））、分隔符后接终局（第 2 轮：终局）、
+    // 连续尾词（第 2 轮 终局审查）；只认这些结构后缀，`第 2 轮覆盖表` 不误当轮次块。
+    const roundRe = new RegExp(`^${hashes}\\s+(?!#)(?:第\\s*(\\d+)\\s*轮|round\\s*(\\d+))(?:\\s*(?:[（(][^）)\\n]*[）)])?(?:\\s*(?:审查|终局块?|复审|review|block))*(?:\\s*[（(][^）)\\n]*[）)])?(?:\\s*[—–\\-:：]\\s*[^\\n]*)?)?\\s*$`, 'i')
     const boundaryRe = new RegExp(`^#{1,${level}}\\s+`)
     const blocks: Array<{ round: number, text: string }> = []
     for (let i = 0; i < masked.length; i += 1) {
@@ -251,7 +253,7 @@ export function severityIssues(bundleDir: string, { readinessPass = false }: { r
     if (m === null) continue
     // BUG-1187：含延期/否定语义的括注（如「（待下轮修复）」）不得被剥除洗白。
     const rawVal = m[1] ?? ''
-    if (/[（(][^）)]*(?:待|未|暂|后续|下轮|延期|忽略|不修复|未解决|todo|pending|defer|later|wontfix|not\s+fixed)[^）)]*[）)]/i.test(rawVal)) continue
+    if (/[（(][^）)]*(?:待|未|暂|后续|下轮|延期|忽略|不修复|未解决|部分|拟|todo|pending|defer|later|wontfix|not\s+fixed)[^）)]*[）)]/i.test(rawVal)) continue
     const cleaned = rawVal.replace(/（[^）]*）|\([^)]*\)/g, ' ').replace(/[。.;；]+$/g, '').trim()
     // BUG-873：`all` 是唯一的集合豁免词，必须**整个值**就是 all（括注已剥）；散文里的
     // 「none resolved at all」\`s token 不得被当 waiver 把全部 CRITICAL 洗白。

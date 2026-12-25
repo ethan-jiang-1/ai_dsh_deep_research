@@ -689,12 +689,14 @@ export function checkEvidenceThreshold(
   deviationTexts.splice(0, deviationTexts.length, ...deviationTexts.filter(text => text !== ''))
   const isTokenBoundary = (char: string | undefined): boolean =>
     char === undefined || /\s/u.test(char) || '，,；（(、；）)、/'.includes(char)
-  const isNegatedWaiverContext = (text: string, at: number, len: number): boolean => {
-    const prefix = text.slice(Math.max(0, at - 12), at)
-    const suffix = text.slice(at + len, at + len + 12)
-    return /(?:禁止|不得|不予|不能|不应|不可|不要|勿|拒绝|未|无|不)\s*(?:豁免|放行|免除|降级)?\s*$/u.test(prefix)
-      || /^\s*(?:禁止|不得|不予|不能|不应|不可|不要|勿|拒绝|未|不)\s*(?:豁免|放行|免除|降级)/u.test(suffix)
-  }
+  // BUG-1211：豁免不能从自由散文的「提到卡号」推断；只有出现接受/豁免/例外等肯定语义，
+  // 且窗口内没有「禁止对…豁免」「不允许豁免」「不接受」等否定时才降级。
+  const WAIVER_CUE_RE = /(?:接受|豁免|例外|批准|允许|放行|同意|waive|exception|accept|approve|allow)/i
+  const NEGATED_WAIVER_RE = /(?:禁止|不得|不予|不能|不应|不可|不要|勿|拒绝|不允许|不准|严禁|未|无|不)\s*(?:对|向|给|把|将)?\s*[^\n]{0,24}?(?:豁免|放行|免除|降级|接受|批准|允许|同意|例外|accept|approve|allow|waive|exception)/iu
+  const waiverWindowOf = (text: string, at: number, len: number): string =>
+    text.slice(Math.max(0, at - 24), at + len + 24)
+  const isNegatedWaiverContext = (text: string, at: number, len: number): boolean =>
+    NEGATED_WAIVER_RE.test(waiverWindowOf(text, at, len))
   const hasToken = (token: string): boolean => deviationTexts.some((text) => {
     if (text === token) return true
     let from = 0
@@ -703,7 +705,12 @@ export function checkEvidenceThreshold(
       if (at < 0) return false
       const before = at === 0 ? undefined : text[at - 1]
       const after = text[at + token.length]
-      if (isTokenBoundary(before) && isTokenBoundary(after) && !isNegatedWaiverContext(text, at, token.length)) return true
+      if (
+        isTokenBoundary(before)
+        && isTokenBoundary(after)
+        && !isNegatedWaiverContext(text, at, token.length)
+        && WAIVER_CUE_RE.test(waiverWindowOf(text, at, token.length))
+      ) return true
       from = at + 1
     }
   })
