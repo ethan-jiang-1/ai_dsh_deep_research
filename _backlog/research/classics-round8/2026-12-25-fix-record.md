@@ -27,3 +27,9 @@ Wave 2 归档触发归档硬顶后按流程先提交再 gc；Wave 4–6 的提�
 - 每张卡内 `## 修复落地` 的 `json fix-evidence` 含 changes / red(exit 1) / green(exit 0) / guard。
 - `tests/fixtures/guard-ledger/ledger.json` 新增 1197–1234 的条目（scope 最新覆盖 BUG-1234）；`asset-ledger` 与 `tests/INDEX.generated.md` 已重生成。
 - 额外发现并在修复中顺带补：`review-readiness` 多反引号判定不得吞掉同一行的裸 PASS（回归 `round7-wave1.spec.ts`）；session-log 仍保留「断链 v4 不降级到 v3」的代际选择契约（仅读/列拒绝 symlink）。
+
+## 收尾与最终验证
+
+- 收尾提交 `0d212888`（`fix(round8): keep keyless regression layer clean`）把 spawn 依赖移出 `tests/**`：run-accept 参数判据抽为 `checks/lib/gates/run-accept-args.ts`，GOMAXPROCS 预算夹取抽到 `worker-budget.ts`，pre-push 直接复用 `resolveTargetNice`，run-lock 的进程启动时刻探针由 smoke 入口注入 `processStartMsOf`（`checks/lib/harness/process-tree.ts`）。
+- `pnpm verify` 全绿；`pnpm test` 429 文件 / 3611 用例全绿；`pnpm typecheck` 全绿；staged lint 全绿。
+- 收尾时宿主 load avg 60–100 造成过若干固定超时抖动；上述为恢复后重跑结果，失败面逐项修复后才记绿。

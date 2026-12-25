@@ -52,7 +52,8 @@ none — 机械/局部修复（round8-wave2）。
 {
   "changes": [
     "checks/run-gates/run-accept.ts",
-    "tests/contracts/round8-wave2.spec.ts"
+    "tests/contracts/round8-wave2.spec.ts",
+    "checks/lib/gates/run-accept-args.ts"
   ],
   "red": {
     "command": "node_modules/.bin/vitest run tests/contracts/round8-wave2.spec.ts",

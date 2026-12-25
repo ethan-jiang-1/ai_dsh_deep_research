@@ -53,7 +53,8 @@ none — 机械/局部修复（round8-wave6）。
 {
   "changes": [
     "tools/test/run-lint.ts",
-    "tests/contracts/round8-wave6.spec.ts"
+    "tests/contracts/round8-wave6.spec.ts",
+    "checks/lib/test-infra/worker-budget.ts"
   ],
   "red": {
     "command": "node_modules/.bin/vitest run tests/contracts/round8-wave6.spec.ts",

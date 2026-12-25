@@ -54,7 +54,11 @@ none — 机械/局部修复（round8-wave3）。
 {
   "changes": [
     "checks/lib/harness/run-lock.ts",
-    "tests/contracts/round8-wave3.spec.ts"
+    "tests/contracts/round8-wave3.spec.ts",
+    "checks/lib/harness/process-tree.ts",
+    "checks/smoke/client-load.entry.ts",
+    "checks/smoke/release.entry.ts",
+    "checks/smoke/snapshot-replay.entry.ts"
   ],
   "red": {
     "command": "node_modules/.bin/vitest run tests/contracts/round8-wave3.spec.ts",
