@@ -45,7 +45,7 @@ intent: 对「Phase 0 壳核分离 + Phase 1 根目录 mcp/ 独立服务 + HitlR
 
 ### 为什么走 `checks/root-layout.json` 正式准入新建顶层 `mcp/`
 1. **第一眼坐标系**：把深研从「单个 Web UI 插件」升维为「人类 Web 插件（`packages/deep-research-pack/`）+ 独立 MCP 服务与测试台（`mcp/`）」双面能力，任何人开仓第一眼可见；
-2. **合规不破纪律**：按 [`docs/contracts/git-boundary.md`](../../../docs/contracts/git-boundary.md) §根目录准入，同变更落 `notes/implemented/` 决策 Note（反引号点名 `` `mcp/` ``）+ 登记 `checks/root-layout.json`；
+2. **合规不破纪律**：按 [`docs/contracts/git-boundary.md`](../../../../docs/contracts/git-boundary.md) §根目录准入，同变更落 `notes/implemented/` 决策 Note（反引号点名 `` `mcp/` ``）+ 登记 `checks/root-layout.json`；
 3. **高内聚、零污染纯插件包**：`packages/deep-research-pack/` 保持零 runtime `dependencies`，`mcp/` 独立承担 MCP v2 协议、轻量 SDK 客户端、模拟器与纯单测。
 
 ```text
@@ -100,4 +100,4 @@ mcp/                              ← 新增 tracked 顶层目录（登记 check
    - **多端共享常驻（Streamable HTTP）**：`dsh-deep-research-mcp serve --transport http --port 3456`，输出 `127.0.0.1` 地址与 `0600` Bearer Token。
 3. **3 秒无 Key 验通**：`dsh-deep-research-mcp doctor --probe-mock` 走内置 Fake Runner 完成一次 MCP 握手 + HITL 拆弹 + 报告读取，全绿后再跑真调研。
 
-> 注：本调研已定案并拆立正式实施卡 [Phase 0](../../_archived/settled_issues/2026-12-21-phase0-core-shell-decoupling-and-sdk-pilot.md) 与 [Phase 1](../../_archived/settled_issues/2026-12-21-phase1-root-mcp-service-and-auto-testbed.md)。
+> 注：本调研已定案并拆立正式实施卡 [Phase 0](../../settled_issues/2026-12-21-phase0-core-shell-decoupling-and-sdk-pilot.md) 与 [Phase 1](../../settled_issues/2026-12-21-phase1-root-mcp-service-and-auto-testbed.md)。

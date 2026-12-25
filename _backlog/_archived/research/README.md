@@ -14,6 +14,9 @@
 
 | 名头 | 材料 | 历史消费者 | 产出的卡 | 归档 |
 |---|---|---|---|---|
+| [story-e2e-round1/](story-e2e-round1/README.md) · 2026-12-25 Story Charter 端到端探索两轮：BUG-1235/1236/1237 已修；门禁/流程候选 + 慢资产审计 | 5 份（题名页、charters、执行记录、第二轮、慢资产审计） | 用户 2026-12-25 直派 | [BUG-1235–1237](../fixed_bugs/README.md)（3 张已修归档） | 2026-12-25 |
+| [classics-round8/](classics-round8/README.md) · 2026-12-25 classics 第八轮探索（RE-51 × RE-31）：第七轮后质量加固面低信心边界，38 张 P1，BUG-1197–1234 | 4 份（题名页、计划、执行摘要、修复记录） | 用户 2026-12-25 直派探索 + 修复 | [BUG-1197–1234](../fixed_bugs/README.md)（38 张已修归档） | 2026-12-25 |
+| [cross-plugin-service-architecture/](cross-plugin-service-architecture/README.md) · 2026-12-21 跨插件服务化架构：壳核分离、SDK/MCP/Cordis/ACP 选型与 HITL 三级防挂死设计 | 6 份（题名页、机制审计、架构与 HITL、MCP 红蓝、零人工测试、architecture-overview.html） | 用户 2026-12-21 调研委托 | [Phase 0](../settled_issues/2026-12-21-phase0-core-shell-decoupling-and-sdk-pilot.md) · [Phase 1](../settled_issues/2026-12-21-phase1-root-mcp-service-and-auto-testbed.md)（均已结） | 2026-12-25 |
 | [agentic-bug-prevention/](agentic-bug-prevention/README.md) · 2026-12-24 「让缺陷预防链在真实变更中生效」三类试点、边界修复与真实回放/浏览器/干净室验证 | 4 份（题名页、来源证据、综合研究、Critic 评测设计） | 用户 2026-12-23 直派 | [缺陷预防链 issue](../settled_issues/2026-12-23-agentic-defect-prevention.md)（已结） | 2026-12-24 |
 | [classics-round7/](classics-round7/README.md) · 2026-12-23 classics 第七轮探索（RE-51 × RE-31）：六轨深扫抓 62 张（P0×16 + P1×46），先 P0 后五大零冲突波次修复计划 | 2 份（题名页 + 修复计划） | 用户 2026-12-23 直派探索 + 直派全面修复 | [BUG-1135–1196](../fixed_bugs/README.md)（62 张已修归档） | 2026-12-23 |
 | [classics-round6/](classics-round6/README.md) · 2026-12-23 classics 第六轮探索（RE-51 × RE-31）：四轨审计抓 56 张（P0×7 + P1×49），五大根因族 + 5 条类级守卫修复计划 | 2 份（题名页 + 修复计划） | 用户 2026-12-23 直派探索 + 直派全面修复 | [BUG-1079–1134](../fixed_bugs/README.md)（56 张已修归档） | 2026-12-23 |

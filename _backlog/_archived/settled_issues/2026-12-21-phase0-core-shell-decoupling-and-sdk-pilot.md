@@ -9,7 +9,7 @@ opened: 2026-12-21
 > 去向：implemented — [Note](../../../notes/implemented/architecture/2026-12-21-core-shell-decoupling-and-sdk-pilot.md)（交付与 Note 同变更关闭；业务验收 owner：用户）
 
 **问题与期望结果：** 要让 `dsh-deep-research-pack` 在不破坏人类独立 Web 体验的前提下，能被 `dsh --profile deep-research-sdk`（基于 `sdk-preset`）干净无警告地拉起并被 Phase 1 的 `mcp/` 服务驱动，必须先消除本包 5 处「假设独占整个 profile」的耦合，并用**零人工、无 API Key 的自动化 Pilot**（真 `deep-research-sdk` + `ScriptedMessagesSseServer`）实证 `lead` 挂载、Agent Teams 开启、HITL1/`timeout: -1` HITL2 拆弹、`validatePresentGuard` 校验与 `disposed → resumeSession` 断点续跑全链路成立。
-**当前情况：** 已完成 DSH 0.3.0-rc.4 源码审计、12 轮红蓝对抗、两路独立中立审校与 T0–T4 零人工自动化测试设计，见研究题 [cross-plugin-service-architecture](../../research/cross-plugin-service-architecture/README.md)。
+**当前情况：** 已完成 DSH 0.3.0-rc.4 源码审计、12 轮红蓝对抗、两路独立中立审校与 T0–T4 零人工自动化测试设计，见研究题 [cross-plugin-service-architecture](../research/cross-plugin-service-architecture/README.md)。
 **未决问题：** 无；已按 M1 + M2 全量落地并闭环验证。
 **下一步：** 已归档，作为 [Phase 1 卡](2026-12-21-phase1-root-mcp-service-and-auto-testbed.md) 的前置绿灯。
 

@@ -150,8 +150,8 @@ intent: 给出五种架构方案的决策矩阵、壳核分离双用户架构、
 
 | 阶段 | 目标 | 实施载体 |
 |---|---|---|
-| **Phase 0（前置解耦与 Pilot）** | 壳核分离白名单收口 + 导出 `core.patch.yml` & `classifyHitlCard` + 免 Key 真 `sdk-preset` 拆弹 HITL2 与 `disposed→resume` Pilot | [Phase 0 实施卡](../../_archived/settled_issues/2026-12-21-phase0-core-shell-decoupling-and-sdk-pilot.md) |
-| **Phase 1（独立 MCP 服务与零人工测试台）** | 根目录正式准入 `mcp/`（`dsh-deep-research-mcp`）+ 4 工具契约 + `HitlResolver` + `mcp/sandbox/` 模拟器 + T0–T4 零人工自动化测试 | [Phase 1 实施卡](../../_archived/settled_issues/2026-12-21-phase1-root-mcp-service-and-auto-testbed.md)（注：`ai_dsh_deals` 跨仓修改不在 Phase 1 范围，本仓提供 `deals-butler.overlay.yml` 与同源防火墙自动化验证） |
+| **Phase 0（前置解耦与 Pilot）** | 壳核分离白名单收口 + 导出 `core.patch.yml` & `classifyHitlCard` + 免 Key 真 `sdk-preset` 拆弹 HITL2 与 `disposed→resume` Pilot | [Phase 0 实施卡](../../settled_issues/2026-12-21-phase0-core-shell-decoupling-and-sdk-pilot.md) |
+| **Phase 1（独立 MCP 服务与零人工测试台）** | 根目录正式准入 `mcp/`（`dsh-deep-research-mcp`）+ 4 工具契约 + `HitlResolver` + `mcp/sandbox/` 模拟器 + T0–T4 零人工自动化测试 | [Phase 1 实施卡](../../settled_issues/2026-12-21-phase1-root-mcp-service-and-auto-testbed.md)（注：`ai_dsh_deals` 跨仓修改不在 Phase 1 范围，本仓提供 `deals-butler.overlay.yml` 与同源防火墙自动化验证） |
 | **Phase 2（可选融合）** | 如需单进程融合 + 真回调式 L1 `onProxyQuestion` + 指挥舱 UI 进度内嵌，新增独立 `./host` 导出与 `ctx.provide('deepResearch')` | 待 Phase 1 实战反馈后按需立卡 |
 | **Phase 3（可选对外生态）** | 面向 Zed / Claude Code / Codex 在 `ResearchService` 外包薄 ACP Adapter | 按需触发 |
 

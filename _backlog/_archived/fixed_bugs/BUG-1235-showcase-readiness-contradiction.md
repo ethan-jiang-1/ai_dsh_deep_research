@@ -11,7 +11,7 @@ source: e2e
 
 ## 抓法
 
-Story Charter 第一轮 SC-06（[题名页](../../research/story-e2e-round1/README.md)）：真 DSH Web + 真 Chromium，`withExploratorySession` seed=`tests/fixtures/showcase-home`，打开已交付会话 → 终稿页签（读者版）看 state/banner。脚本 = `runtime/story-e2e-round1/sc06b-showcase.ts`（运行区，gitignored）。
+Story Charter 第一轮 SC-06（[题名页](../research/story-e2e-round1/README.md)）：真 DSH Web + 真 Chromium，`withExploratorySession` seed=`tests/fixtures/showcase-home`，打开已交付会话 → 终稿页签（读者版）看 state/banner。脚本 = `runtime/story-e2e-round1/sc06b-showcase.ts`（运行区，gitignored）。
 
 ## 症状
 

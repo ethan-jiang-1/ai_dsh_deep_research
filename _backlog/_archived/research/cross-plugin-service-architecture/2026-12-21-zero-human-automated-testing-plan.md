@@ -6,7 +6,7 @@ intent: 基于 docs/testing.md、DSH 原生武器库、Scripted Messages-SSE Moc
 # 零人工全自动化测试架构（T0–T4）与 14 条负控矩阵
 
 > 核心原则：**绝不指望人工手工测试，也绝不拿假 Mock 自欺欺人。**
-> 对齐本仓验证宪法 [`docs/testing.md`](../../../docs/testing.md) 与 [`adding-a-test-asset/references/reliability.md`](../../../.agents/skills/adding-a-test-asset/references/reliability.md)。
+> 对齐本仓验证宪法 [`docs/testing.md`](../../../../docs/testing.md) 与 [`adding-a-test-asset/references/reliability.md`](../../../../.agents/skills/adding-a-test-asset/references/reliability.md)。
 
 ---
 
@@ -36,7 +36,7 @@ intent: 基于 docs/testing.md、DSH 原生武器库、Scripted Messages-SSE Moc
 ## 3. 反 Flake 与资源静默铁律（对照 `reliability.md` 七问）
 
 1. **零硬编码端口**：`ScriptedMessagesSseServer` 与 Streamable HTTP MCP Server 均用 `127.0.0.1:0`（`listen(0)`）。
-2. **零共享临时目录**：全部临时 `HOME` / `DSH_HOME` / `serviceHome` / `runs/` 统一用 `mkdtemp` 落在 **`runtime/smoke-workspace/e2e-mcp-*`**（走 [`e2e-sandbox.ts`](../../../checks/lib/harness/e2e-sandbox.ts) 沙箱，成功自清、失败/`--keep` 留现场）。
+2. **零共享临时目录**：全部临时 `HOME` / `DSH_HOME` / `serviceHome` / `runs/` 统一用 `mkdtemp` 落在 **`runtime/smoke-workspace/e2e-mcp-*`**（走 [`e2e-sandbox.ts`](../../../../checks/lib/harness/e2e-sandbox.ts) 沙箱，成功自清、失败/`--keep` 留现场）。
 3. **零固定 `sleep`**：就绪靠显式握手/谓词轮询；并发竞态靠 Barrier / Deferred Promise；超时靠 T0 假时钟或 T1/T2 注入极短 `humanWaitTimeoutMs: 300` + 宽外层 deadline（`10_000ms`）。
 4. **释放到静默**：获取资源下一行立刻注册 `try/finally`；清理必须 `await` OS 子进程 `exit` 与 `server.close()`，并断言 `process.kill(pid, 0)` 抛 `ESRCH`。
 5. **外部世界真值断言**：重读盘上 `job.json`、`question.md §Decisions`、`review/readiness.json`、`final/v1.md`、`final/readable-v1.md`，且断言模拟 `deals-workspace/生意管家/` 逐字节零变动。

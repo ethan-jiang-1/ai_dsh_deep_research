@@ -9,7 +9,7 @@ opened: 2026-12-21
 > 去向：implemented — [Phase 1 交付总账 Note](../../../notes/implemented/architecture/2026-12-21-root-mcp-service-and-auto-testbed.md)（交付与 Note 同变更关闭；业务验收 owner：用户）
 
 **问题与期望结果：** 在 [Phase 0 卡](2026-12-21-phase0-core-shell-decoupling-and-sdk-pilot.md) 交付绿灯后，以**根目录新增顶层目录 `mcp/`** 的高可见形态交付独立 MCP 服务包 `dsh-deep-research-mcp`（支持 stdio 按需拉起与 Streamable HTTP 常驻复用），让另一个人或另一个 DSH 插件（首推 `/Users/bowhead/ai_dsh_deals/`「生意管家」）3 步开箱接入 Deep Research 能力，且本仓自带 **T0–T4 零人工全自动化测试与消费者模拟环境**，从第一天就不依赖人工测试。
-**当前情况：** 已完成 12 轮源码级红蓝对抗、两路独立中立审校、4 工具最小契约、T0–T4 零人工测试架构与 14 条负控矩阵，并已完成 M3–M6 全量落地、N1–N14 负控实证、3× 抗抖动与 T4 真模型端到端交付验证；详见 [cross-plugin-service-architecture](../../research/cross-plugin-service-architecture/README.md)。
+**当前情况：** 已完成 12 轮源码级红蓝对抗、两路独立中立审校、4 工具最小契约、T0–T4 零人工测试架构与 14 条负控矩阵，并已完成 M3–M6 全量落地、N1–N14 负控实证、3× 抗抖动与 T4 真模型端到端交付验证；详见 [cross-plugin-service-architecture](../research/cross-plugin-service-architecture/README.md)。
 **未决问题：** 无；本卡全部验收标准已闭环。
 **下一步：** 已归档；后续 Phase 2/3 演进按需另立新卡。
 
@@ -45,7 +45,7 @@ opened: 2026-12-21
 - **读取方**：`research_status`、`research_report`、重启恢复路径与 T0–T4 自动化测试。
 - **坏输入**：`job.json` 损坏/缺字段/版本不匹配 → fail-loud；非法 `clientRequestId` / 超长字段 / 未知 `runId` / 过期 `questionId` / 非挂起态发 `reply_question` → 显式拒绝；无 Token / 坏 `Origin` → 401 / 403。
 - **旧形态**：全新能力面，无迁移债务。
-- **反证**：负控 N3–N14（见 [零人工自动化测试篇 §4](../../research/cross-plugin-service-architecture/2026-12-21-zero-human-automated-testing-plan.md)；N1–N2 已随 Phase 0 交付），全部先红后绿留证。
+- **反证**：负控 N3–N14（见 [零人工自动化测试篇 §4](../research/cross-plugin-service-architecture/2026-12-21-zero-human-automated-testing-plan.md)；N1–N2 已随 Phase 0 交付），全部先红后绿留证。
 
 ## 验收标准
 

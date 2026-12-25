@@ -5,8 +5,8 @@ intent: 冻结本轮 5 条 Story Charter 的边界、oracle、对抗变体与停
 
 # Story Charter 第一轮 — 用户旅程探索
 
-> 依据：[docs/contracts/client-ui.md](../../../docs/contracts/client-ui.md) · [data-model.md](../../../docs/contracts/data-model.md) · [run-forms.md](../../../docs/contracts/run-forms.md)
-> 依据（方法）：[exploratory-verification SKILL](../../../.agents/skills/exploratory-verification/SKILL.md) · [E2E 发现雷达宪章](../../../docs/testing.md#e2e-radar-charter)
+> 依据：[docs/contracts/client-ui.md](../../../../docs/contracts/client-ui.md) · [data-model.md](../../../../docs/contracts/data-model.md) · [run-forms.md](../../../../docs/contracts/run-forms.md)
+> 依据（方法）：[exploratory-verification SKILL](../../../../.agents/skills/exploratory-verification/SKILL.md) · [E2E 发现雷达宪章](../../../../docs/testing.md#e2e-radar-charter)
 > 用户 2026-12-25 直派：要「报 BUG 出来」，不能空跑。本轮以 BUG 卡为第一产出，资产下沉为第二产出。
 
 ## 冻结边界（先写后跑）
@@ -17,7 +17,7 @@ intent: 冻结本轮 5 条 Story Charter 的边界、oracle、对抗变体与停
 - **判对错的 oracle**：只取合同条文 + 盘上 bundle 真值 + 同一事实的独立折算（`final-target` / `run-fold` / `review-readiness` 等纯件）。**不读实现源码反写预期**；源码只用于选定位器（灰盒只决定「先去哪」）。
 - **不做的**：不改产品代码；不调用真模型；不把发现留在新的慢速 E2E 里。
 - **预算**：真浏览器 boot ≤ 4 次；墙钟 ≤ 90 分钟（另加等待主机负载回落的空档）；发现即停手 repro-first。
-- **停止**：5 条 charter 跑完或预算用尽 → 分诊（真缺陷 / 空假设 / 歧义）→ 真缺陷落 BUG 卡；可机械化的按 [adding-a-test-asset](../../../.agents/skills/adding-a-test-asset/SKILL.md) 选最低可见层下沉，负控先红后绿。
+- **停止**：5 条 charter 跑完或预算用尽 → 分诊（真缺陷 / 空假设 / 歧义）→ 真缺陷落 BUG 卡；可机械化的按 [adding-a-test-asset](../../../../.agents/skills/adding-a-test-asset/SKILL.md) 选最低可见层下沉，负控先红后绿。
 - **未跑 ≠ 通过**：每条 charter 结尾必须记「已跑绿 / 已跑红 / 未跑」与原因。
 
 ## SC-01 已交付报告的「读终稿」主链路

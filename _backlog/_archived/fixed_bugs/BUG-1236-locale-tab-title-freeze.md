@@ -11,7 +11,7 @@ source: e2e
 
 ## 抓法
 
-Story Charter 第一轮 SC-05（[题名页](../../research/story-e2e-round1/README.md)）：`withExploratorySession({ allowMutableLocale: true })` seed=client-load-home → 打开绑定会话（终稿页签标题 zh「终稿」）→ `settings/update locale=en` → 读 `[role="tab"]` 文本；再开状态页签对照。脚本 `runtime/story-e2e-round1/sc05-title-freeze.ts`。
+Story Charter 第一轮 SC-05（[题名页](../research/story-e2e-round1/README.md)）：`withExploratorySession({ allowMutableLocale: true })` seed=client-load-home → 打开绑定会话（终稿页签标题 zh「终稿」）→ `settings/update locale=en` → 读 `[role="tab"]` 文本；再开状态页签对照。脚本 `runtime/story-e2e-round1/sc05-title-freeze.ts`。
 
 ## 症状
 
