@@ -4,6 +4,8 @@
 
 ## 活跃清单
 
+- [2026-12-25 Story Charter 端到端探索第一轮产出与后续](2026-12-25-story-e2e-round1.md)（推敲中 · 已产出 BUG-1235；待定：夹具定态 / Story Charter 模板固化 / cheap 守卫）
+
 已结卡见 [_archived/settled_issues](../_archived/settled_issues/README.md)。
 
 ## 最近归档

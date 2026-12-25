@@ -38,6 +38,8 @@
 
 ## 活跃列表
 
+（2026-12-25 Story Charter 第一轮（story-e2e-round1）：BUG-1235 共 1 张〔P2〕；来源 e2e；只报不修。）
+
 （2026-12-25 classics 第八轮探索〔RE-51 × RE-31 第七轮后质量加固面低信心边界，用户 2026-12-25 直派修复〕：BUG-1197–1234 共 38 张〔P1×38〕；来源 contract 13 / gate 12 / audit 10 / runtime 2 / toolchain 1；已修入库 38 张；余 0 张活跃。）
 
 （2026-12-23 classics 第七轮探索〔RE-51 × RE-31 全仓六轨深扫 + 自主修复〕：BUG-1135–BUG-1196 共 62 张〔P0×16 + P1×46〕；来源 contract 36 / gate 12 / toolchain 10 / audit 4；已修归档 62 张：1135–1196；余 0 张活跃。）
@@ -54,6 +56,7 @@
 
 | 编号 | 严重级 | 来源 | 标题 | 状态 |
 |---|---|---|---|---|
+| [BUG-1235](BUG-1235-showcase-readiness-contradiction.md) | P2 | e2e | showcase-home 标杆夹具 readiness.json 自相矛盾（PASS + unverified=1）→ 驾驶舱显示「审查未定」 | 排查中 |
 
 （2026-12-21 classics 第二轮探索：BUG-889–BUG-909 共 21 张〔P1×21〕；来源 contract 15 / audit 3 / toolchain 3。已修入库 21 张：889–909（含 BUG-907 复核证伪——无产品代码变更，补反证守卫）；余 0 张活跃，用户 2026-12-21 直派全面修复。）
 
