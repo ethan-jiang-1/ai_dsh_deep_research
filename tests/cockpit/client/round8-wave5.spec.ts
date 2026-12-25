@@ -41,7 +41,7 @@ describe('round8 Wave 5 client P1 guards', () => {
       },
       read: async (...args: Parameters<RunSource['read']>) => {
         const path = args[0]
-        if (String(path).endsWith('question.md')) {
+        if (path.endsWith('question.md')) {
           reads += 1
           if (reads > 50) return { ok: false, reason: 'unreadable', detail: 'test-stop' }
         }
