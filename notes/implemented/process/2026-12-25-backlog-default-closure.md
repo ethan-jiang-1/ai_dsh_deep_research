@@ -37,7 +37,7 @@ Status: implemented
 - 文档面门禁（`node checks/verify/verify.ts`）：md-links / md-anchors / doc-paths / doc-budgets / doc-now-only / note-tree / note-format / note-owner / note-graduation-rewrite 等全绿；`_backlog/AGENTS.md` 5770/6144 B、根 `AGENTS.md` 14838/16384 B，均留 ≥5% 余量。
 - 文档面聚焦回归：`node_modules/.bin/vitest run --project checks tests/checks/repo/{docs-consistency,note-owner,note-tree,note-paths,navigability-contract}.test.ts` —— 5 文件 / 47 用例全绿。
 - `entry-chain-probe` 真模型复跑取到原文（首跑启动横幅超时，换端口重跑）：Q1/Q2 语义正确，但词面预过滤因「实行/审批」等近义词与 markdown 链接括注只判 Q3 PASS。按探针「词面预过滤 + 原文人工复核」的既定口径记语义通过，不改判据。
-- `pnpm test` 全量曾起跑，但被并行执行流期间对 `mcp/src` 与 client 的持续写入打断，已中止；该执行流还两次更改 pack 源使 `dist-tarball` 复红，均与本次文档 diff 无关。全量不记通过，待工作树稳定后重跑。
+- 全仓 `pnpm verify` 在 `_dist` 重导出后全绿。工作树稳定后全量 `pnpm test` 实跑：427/429 文件、3607/3611 用例通过；余 4 个失败在本 diff 之外——`tests/checks/test-infra/layering.test.ts` 3 项（round8-wave2/3/6 新测试含 `spawn`，违反 tests 层禁子进程）+ `mutation-core.test.ts` 1 项（M-PA1 变异锚点在 waiver 改写后失效）。全量不记为通过。
 - 本变更改根 `AGENTS.md`、`_backlog/{AGENTS,README}.md`、`_backlog/{issues,research,bugs}/README.md`、`_backlog/methods/bug-to-fix.md`，重导出 `_dist/安装手册.md` 的 sha，并新增本篇；无新门禁。
 
 ## Related
