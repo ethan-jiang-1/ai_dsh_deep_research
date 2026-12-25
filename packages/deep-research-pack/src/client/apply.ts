@@ -47,8 +47,8 @@ import { ResearchHeaderPill } from './research-status/ResearchHeaderPill.tsx'
 import { researchTurnDefinition } from './research-status/research-turn.ts'
 import { ResearchMilestoneCard } from './research-status/ResearchMilestoneCard.tsx'
 import { ResearchGraphTab } from './research-graph/ResearchGraphTab.tsx'
-import { ResearchFinalTab } from './research-final/ResearchFinalTab.tsx'
-import { ResearchEvidenceTab } from './research-evidence/ResearchEvidenceTab.tsx'
+import { ResearchFinalTab, ResearchFinalTitle } from './research-final/ResearchFinalTab.tsx'
+import { ResearchEvidenceTab, ResearchEvidenceTitle } from './research-evidence/ResearchEvidenceTab.tsx'
 import { ResearchTabMenuItem } from './sidebar/ResearchTabMenuItem.tsx'
 import { ResearchSessionHover, ResearchSessionLeading, ResearchSessionOpenFinalMenuItem } from './sidebar/ResearchSessionRow.tsx'
 import { registerResearchSidebar } from './sidebar/research-sidebar-wiring.ts'
@@ -475,7 +475,16 @@ export function applyClient(ctx: ClientContext, inject: readonly string[]): void
         { name: RESEARCH_TITLE_SLOT, key: RESEARCH_TAB_KEY, locale: 'deepResearchPack', inject: () => ({ follow }) },
         ResearchStatusTitle,
       ),
-    ]), 'deep-research-pack: research-status live title')
+      // BUG-1236：vendor 的 tab.title 是创建时快照——终稿/证据页签也用 title slot 让 live locale 切换后标题跟随。
+      scoped.slots.register(
+        { name: RESEARCH_TITLE_SLOT, key: RESEARCH_FINAL_TAB_KEY, locale: 'deepResearchPack' },
+        ResearchFinalTitle,
+      ),
+      scoped.slots.register(
+        { name: RESEARCH_TITLE_SLOT, key: RESEARCH_EVIDENCE_TAB_KEY, locale: 'deepResearchPack' },
+        ResearchEvidenceTitle,
+      ),
+    ]), 'deep-research-pack: research tab live titles')
 
     // ── 全局「研究工作台（Research Hub）」与 Method Editor Portal ──
     const refreshWorkspaceDefaults = (sourceSessionId: SessionId): void => {

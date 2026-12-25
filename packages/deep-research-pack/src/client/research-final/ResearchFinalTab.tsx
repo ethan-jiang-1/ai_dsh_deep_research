@@ -680,3 +680,13 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
     </div>
   )
 }
+
+/**
+ * 终稿页签的响应式标题（BUG-1236）：vendor 的 tab.title 是创建时的字符串快照，live 切 locale 不会变；
+ * 与 ResearchStatusTitle 一样走 `sidebar.right.pane.tab.title` 的 keyed slot，让 t() 重新求值。
+ */
+export function ResearchFinalTitle(
+  props: PropsRuntime<'sidebar.right.pane.tab.title'> & Partial<PropsLocale<'deepResearchPack'>>,
+): ReactNode {
+  return props.t !== undefined ? props.t('tabFinal') : null
+}

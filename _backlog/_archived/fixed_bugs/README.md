@@ -6,6 +6,8 @@
 
 | Bug | 标题 | 修复 commit | 日期 |
 |---|---|---|---|
+| [BUG-1236](BUG-1236-locale-tab-title-freeze.md) | live 切 en 后已打开的终稿页签标题仍「终稿」——只有状态页签的 title 是响应式的 | 2026-12-25 story-e2e-round1 批 | 2026-12-25 |
+| [BUG-1237](BUG-1237-cockpit-locale-shortcuts-regex-false-red.md) | cockpit-locale S30 的 Settings 泄漏正则 /Shortcuts/i 误伤通用设置分组「Interaction and shortcuts」→ 恒假红 | 2026-12-25 story-e2e-round1 批 | 2026-12-25 |
 | [BUG-1235](BUG-1235-showcase-readiness-contradiction.md) | showcase-home 标杆夹具 readiness.json 自相矛盾（PASS + unverified=1）→ 驾驶舱「审查未定」；C6 补 partial + cheap 守卫 | 2026-12-25 story-e2e-round1 批 | 2026-12-25 |
 | [BUG-1198](BUG-1198-extract-fenced-false-closed.md) | extractFencedBlocks 按末行 endsWith 围栏字符误报 closed，截断 body 并让未闭合围栏过门禁 | 2026-12-25 classics 第八轮批 | 2026-12-25 |
 | [BUG-1197](BUG-1197-markdown-mask-inline-html-in-inline-container.md) | markdown-mask 把 emphasis/strong/link 内的行内 HTML 注释当块级遮罩，整行清空并静默截断 plan 表 | 2026-12-25 classics 第八轮批 | 2026-12-25 |

@@ -24,7 +24,7 @@ intent: 补齐 SC-05 / SC-02 reload / SC-04 auto / SC-03 孤儿续跑与真安�
 - en：`Read Audit Claim Audit edition · v1 Focus reading Process →`；tabs `["终稿","Read","Audit","Claim"]`
 - en 新建的状态页签：`Status / Progress / Graph`；en Hub tabs：`Research archive / Method library / Kickoff Defaults`
 - en raw-key hits：`[]`；切回 zh 正常。
-- **BUG-1236**（P2 · e2e · 排查中）：已打开的终稿页签标题仍是「终稿」（en 词典有 `tabFinal: 'Report'`）；状态页签的 title slot 是响应式的（en↔zh 都会变），终稿/证据页签没有 title slot。
+- **BUG-1236**（P2 · e2e · 已修）：已打开的终稿页签标题仍是「终稿」（en 词典有 `tabFinal: 'Report'`）；状态页签的 title slot 是响应式的（en↔zh 都会变），终稿/证据页签没有 title slot。
 - 对照复现：`sc05-title-freeze.ts` → `zh → en` 后 `["终稿","Read","Audit","Claim"]`；`en → zh` 后 `["终稿","研究状态","进度与覆盖","推理脉络"]`。
 
 ### SC-02 归档 reload
@@ -71,6 +71,14 @@ intent: 补齐 SC-05 / SC-02 reload / SC-04 auto / SC-03 孤儿续跑与真安�
 
 ## 4. 本轮观察（非新 BUG 主诉）
 
-- `cockpit-locale.entry` 的 S30「en Settings 仅保留 General + Models」持续失败（detail `/Shortcuts/i`）：根因 = 泄漏正则 `/Shortcuts/i` 误伤通用设置的正当分组 `Interaction and shortcuts`（`ui-settings-general` en 词典）→ 已开 **BUG-1237**（P2 · e2e · 只报不修）。zh 对照文本含「交互与快捷键」；探针 `sc05-settings-leak.ts` 日志 `/tmp/sc05-settings.log`。
+- `cockpit-locale.entry` 的 S30「en Settings 仅保留 General + Models」持续失败（detail `/Shortcuts/i`）：根因 = 泄漏正则 `/Shortcuts/i` 误伤通用设置的正当分组 `Interaction and shortcuts`（`ui-settings-general` en 词典）→ 已开 **BUG-1237**（P2 · e2e · 已修）。zh 对照文本含「交互与快捷键」；探针 `sc05-settings-leak.ts` 日志 `/tmp/sc05-settings.log`。
 - 该入口的 S29「页面可达」前两次因 `openGuide` 时序失败（既有脚本假设问题，见 2026-12-04 Note），第三次通过。
 - 真安装结果见 `/tmp/release-install.log`。
+
+## 5. 第三轮（2026-12-25）：BUG-1236 / BUG-1237 已修
+
+用户「开始修发现的所有BUG，把这个事情完全收尾了」：
+
+- **BUG-1236**：`ResearchFinalTitle` / `ResearchEvidenceTitle` + `apply.ts` 给 `RESEARCH_FINAL_TAB_KEY` / `RESEARCH_EVIDENCE_TAB_KEY` 注册 `sidebar.right.pane.tab.title` 响应式 title slot；cheap 守卫 = `browser-plugin.spec.ts` 的 BUG-1236 用例（先红后绿）；浏览器复验 `sc05-title-poll.ts` → 切 en 后 4ms 内 tabs 变 `Report`；切回 zh 4ms 内回「终稿」。
+- **BUG-1237**：`checks/lib/harness/settings-leak.ts` 的 `settingsLeakHits` 纯函数（`Shortcuts` 只认独立标签行）；cheap 守卫 = `tests/checks/harness/settings-leak.test.ts`（canonical：读 vendor en 词典 `Interaction and shortcuts`）；`cockpit-locale.entry` 改用该函数；修复后入口 **9/9 PASS**（此前 8/9）。
+- 两卡已翻已修、移入 `_backlog/_archived/fixed_bugs/`，guard-ledger / asset-ledger / tests index / README 同 diff 更新。

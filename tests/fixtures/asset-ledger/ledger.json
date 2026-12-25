@@ -203,6 +203,16 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
+      "path": "tests/checks/harness/settings-leak.test.ts",
+      "domain": "checks",
+      "lane": "checks",
+      "class": "check-gate",
+      "cost": "fast-inproc",
+      "uniqueClaim": "settings-leak.test.ts — cockpit-locale S30 的消费级设置泄漏判据（BUG-1237）：只认独立 Shortcuts 标签行，不误伤 Interaction and shortcuts 分组。",
+      "oracleType": "canonical",
+      "sunset": "随门禁/台账合同退役"
+    },
+    {
       "path": "tests/checks/harness/snapshot-readonly.test.ts",
       "domain": "checks",
       "lane": "checks",

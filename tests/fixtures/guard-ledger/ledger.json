@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "scope": "全量闭集：D-1（24）+ D-2（17）+ 批 A–G（BUG-160..218，49）+ 2026-12-05 批 BUG-640..656 + 2026-12-21 至 2026-12-23 classics 第三至第七轮（BUG-910–1196）；oracleType 与 asset-ledger 同源双向对账；反向：守卫标题声称的 BUG-nnn（≥191）必须入账。最新覆盖 BUG-1235。",
+  "scope": "全量闭集：D-1（24）+ D-2（17）+ 批 A–G（BUG-160..218，49）+ 2026-12-05 批 BUG-640..656 + 2026-12-21 至 2026-12-23 classics 第三至第七轮（BUG-910–1196）；oracleType 与 asset-ledger 同源双向对账；反向：守卫标题声称的 BUG-nnn（≥191）必须入账。最新覆盖 BUG-1237。",
   "bugs": [
     {
       "id": "BUG-001",
@@ -8482,6 +8482,22 @@
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "把 counts.unverified 改回 1（或删 C6 partial）→ showcase-fixture.spec 的 BUG-1235 用例红（source=invalid）"
+    },
+    {
+      "id": "BUG-1236",
+      "mechanism": "终稿/证据页签注册 sidebar.right.pane.tab.title 响应式 title slot（vendor tab.title 是创建时快照）",
+      "guard": "tests/cockpit/client/browser-plugin.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "删掉 RESEARCH_FINAL_TAB_KEY / RESEARCH_EVIDENCE_TAB_KEY 的 title slot 注册 → browser-plugin.spec 的 BUG-1236 用例红"
+    },
+    {
+      "id": "BUG-1237",
+      "mechanism": "cockpit-locale S30 的 Settings 泄漏判据改 settingsLeakHits 纯函数：Shortcuts 只认独立标签行，不误伤 Interaction and shortcuts 分组",
+      "guard": "tests/checks/harness/settings-leak.test.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "把 settingsLeakHits 的 Shortcuts 正则改回 /Shortcuts/i → settings-leak.test 红"
     }
   ]
 }

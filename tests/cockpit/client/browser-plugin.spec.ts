@@ -695,6 +695,30 @@ test('browser-plugin ⑥：LocaleRuntime 实时切换 zh ↔ en 与 styles.ts �
   assert.equal(document.documentElement.hasAttribute('data-dsh-deep-research'), false)
 })
 
+// 负例留证 2026-12-25：BUG-1236——终稿/证据页签的 title 是 vendor 创建时字符串快照，live 切 locale 不跟随。
+// 红配方：删掉 apply.ts 里 RESEARCH_FINAL_TAB_KEY / RESEARCH_EVIDENCE_TAB_KEY 的 title slot 注册 → BUG-1236 用例红。
+test('BUG-1236：终稿/证据页签也注册响应式 title slot（vendor tab.title 是创建时快照）', async () => {
+  const b = await createBench()
+  const keys = b.slots.entries(RESEARCH_TITLE_SLOT)
+    .map(e => e.options?.key)
+    .filter((k): k is string => k !== undefined)
+    .sort(compareStrings)
+  assert.deepEqual(
+    keys,
+    [RESEARCH_TAB_KEY, RESEARCH_FINAL_TAB_KEY, RESEARCH_EVIDENCE_TAB_KEY].sort(compareStrings),
+    '三个页签都要有 title slot，否则 live 切 locale 标题不跟随（vendor tab.title 是创建时字符串快照）',
+  )
+  for (const key of [RESEARCH_FINAL_TAB_KEY, RESEARCH_EVIDENCE_TAB_KEY]) {
+    const entry = b.slots.entries(RESEARCH_TITLE_SLOT).find(e => e.options?.key === key)
+    assert.equal(entry?.locale, 'deepResearchPack', `${key} 的 title slot 必须声明 locale`)
+  }
+  b.locale.setLocale('en')
+  assert.equal(b.locale.bind('deepResearchPack')('tabFinal'), 'Report')
+  assert.equal(b.locale.bind('deepResearchPack')('tabEvidence'), 'Evidence')
+  b.locale.setLocale('zh')
+  assert.equal(b.locale.bind('deepResearchPack')('tabFinal'), '终稿')
+})
+
 test('browser-plugin ⑦：DSH 原生 RemoteMock（W4）驱动活流 session/follow 推帧、断连与 assertNoUnmatched', async () => {
   // 证明本仓客户端测试可直接复用 vendor/dsh/packages/test-support/remote-mock（零 Vitest runner、零真 Web 宿主）
   // 驱动一元 RPC + 活流推帧（deliverables/presented）+ 断流故障，并由 assertNoUnmatched() 拦截漏配端点。

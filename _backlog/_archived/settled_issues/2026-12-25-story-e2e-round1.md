@@ -21,9 +21,9 @@ opened: 2026-12-25
 - 流程/门禁候选落地：全 Chromium 入口共享零 4xx/5xx 底线（`createHttpFailureWatch` + 4 个入口断言 + test-lanes 静态守卫）、registry `noClaim`（35 条）、flake 归因条款（testing.md §2.4-7）、Story Charter 模板入 [exploratory-verification SKILL](../../../.agents/skills/exploratory-verification/SKILL.md)。
 - 慢资产退役审计：35 条 smoke、无 sunset 条件满足 → 不退役（[审计](../../research/story-e2e-round1/2026-12-25-slow-asset-audit.md)）。
 - 顺带：跑 cockpit-locale 时发现 **BUG-1237**（S30 的 `/Shortcuts/i` 正则误伤通用设置分组 → 恒假红）。
-- 未修（只报不修）：BUG-1236、BUG-1237。
+- BUG-1236、BUG-1237 同日已修并归档（用户 2026-12-25「开始修发现的所有BUG」）：终稿/证据 title slot 响应式；settingsLeakHits 纯函数。
 
-**未决问题：** 无（本轮收口）。BUG-1236 / BUG-1237 待用户授权修复。
+**未决问题：** 无（本轮收口）。
 
 ## 已知与未决
 

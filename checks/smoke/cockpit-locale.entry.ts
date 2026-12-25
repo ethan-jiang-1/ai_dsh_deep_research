@@ -21,6 +21,7 @@ import { bootOnFreePort, type PortRetryInfo } from '../lib/shared/boot-port.ts'
 import { authenticate, bootWeb } from '../lib/shared/web-harness.ts'
 import { loadChromium, launchChromium, isBrowserPrerequisiteError, SMOKE_LOCALE, attachConsoleTripwire } from '../lib/harness/playwright.ts'
 import { isBenignBrowserHttpNoise } from '../lib/harness/browser-tripwire.ts'
+import { settingsLeakHits } from '../lib/harness/settings-leak.ts'
 import type { ChromiumLauncher } from '../lib/harness/playwright.ts'
 import { dismissPreviewNotice, openSessionById } from '../lib/shared/web-ui-nav.ts'
 import { requireVendorArtifacts } from '../lib/harness/vendor-artifacts.ts'
@@ -322,7 +323,7 @@ async function main(): Promise<void> {
           await page.keyboard.press('Escape').catch(() => {})
           await dialog.waitFor({ state: 'hidden', timeout: 5_000 }).catch(() => {})
         }
-        const leaked = [/Agent presets/i, /Built-in plugins/i, /Shortcuts/i, /Session Log/i, /Open configuration/i, /Show coding view|Developer tools/i].filter(re => re.test(st))
+        const leaked = settingsLeakHits(st)
         check(
           'S30 en Settings 仅保留 General + Models 且零 Show coding view / 工程条目',
           opened && /General/i.test(st) && /Models/i.test(st) && leaked.length === 0,

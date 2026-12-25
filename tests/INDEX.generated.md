@@ -88,6 +88,7 @@
 | harness | `checks/lib/harness/run-lock` | `tests/contracts/round7-p0.spec.ts`<br>`tests/contracts/round8-wave3.spec.ts`<br>`tests/run/harness/run-lock.spec.ts` |
 | harness | `checks/lib/harness/scripted-messages-mock` | — |
 | harness | `checks/lib/harness/session-lock-probe` | — |
+| harness | `checks/lib/harness/settings-leak` | `tests/checks/harness/settings-leak.test.ts` |
 | harness | `checks/lib/harness/smoke-checks` | — |
 | harness | `checks/lib/harness/snapshot-mode` | `tests/checks/harness/snapshot-readonly.test.ts` |
 | harness | `checks/lib/harness/source-identity` | `tests/checks/harness/baseline-preflight.test.ts` |

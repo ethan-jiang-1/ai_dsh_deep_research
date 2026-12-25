@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 已修
 severity: P2
 opened: 2026-12-25
 source: e2e
@@ -7,7 +7,7 @@ source: e2e
 
 # BUG-1237：cockpit-locale S30 的 Settings 泄漏正则 /Shortcuts/i 误伤通用设置分组「Interaction and shortcuts」→ 恒假红
 
-> 严重级别：P2｜发现：2026-12-25｜状态：排查中
+> 严重级别：P2｜发现：2026-12-25｜状态：已修（2026-12-25 story-e2e-round1 自授权修复）
 
 ## 抓法
 
@@ -29,7 +29,7 @@ source: e2e
 - 表面 / 边界：checks（测试判据） / 真 Chromium（en 设置弹窗）
 - DSH 不变量：不适用
 - 触及面：门禁与验收合同（cockpit-locale 的 S30 检查）
-- 授权：本轮只报不修（用户 2026-12-25：「BUG 先报，暂时别修」）
+- 授权：自授权（P2 修理型修复，2026-12-25 用户「开始修发现的所有BUG」）
 - 批：story-e2e-round1 — 同批：none；批 Note：—
 
 ## 复现
@@ -47,10 +47,39 @@ S30 的 leak 正则来自 V5.5 消费级设置收口时点（当时要挡旧「�
 - 文本正则判「设置面收敛」：用裸词匹配而不是结构（tab / section 的 id 或 testid）→ 文案一改就假红。
 - 缺的守卫：S30 的「只有 General + Models」应以 tab/结构断言（或只匹配旧页面标题）为准。
 
-## 修法（候选，未修）
+## 修法
 
-- 收紧 `/Shortcuts/i`（如只匹配独立的旧页面标题，或改成 tab 级断言）；同批把该检查的文案依赖改成结构判据。
+- 新增 `checks/lib/harness/settings-leak.ts` 的 `settingsLeakHits(text)` 纯函数：判据收成具名模式表，`Shortcuts` 只认独立标签行 `/^\s*Shortcuts\s*$/m`（不再裸 `/Shortcuts/i`）；其余旧设置页/开发者条目不变。
+- `cockpit-locale.entry.ts` 用 `settingsLeakHits(st)` 替换内联正则数组。
 
 ## 修复判据
 
-未写（本轮只报不修）。
+- `node_modules/.bin/vitest run --project checks tests/checks/harness/settings-leak.test.ts` 绿：`Interaction and shortcuts` 不命中，独立 `Shortcuts` 行命中，其余旧条目仍命中。
+- 红：把 `Shortcuts` 正则改回 `/Shortcuts/i` → 同命令 `1 failed | 1 passed (2)`。
+- 浏览器复验：`cockpit-locale.entry` 修复后 **9/9 PASS**（含 S30 Settings；此前 8/9 的唯一 FAIL 即 `/Shortcuts/i`）。
+
+## 修复关联
+
+none — 机械/局部修复（story-e2e-round1 第二轮）。
+
+## 修复落地（2026-12-25）
+
+```json fix-evidence
+{
+  "changes": [
+    "checks/lib/harness/settings-leak.ts",
+    "checks/smoke/cockpit-locale.entry.ts",
+    "tests/checks/harness/settings-leak.test.ts"
+  ],
+  "red": {
+    "command": "node_modules/.bin/vitest run --project checks tests/checks/harness/settings-leak.test.ts",
+    "exit": 1,
+    "output": "Tests 1 failed | 1 passed (2) — Interaction and shortcuts 被 /Shortcuts/i 误命中"
+  },
+  "green": {
+    "command": "node_modules/.bin/vitest run --project checks tests/checks/harness/settings-leak.test.ts",
+    "exit": 0
+  },
+  "guard": { "path": "tests/checks/harness/settings-leak.test.ts" }
+}
+```

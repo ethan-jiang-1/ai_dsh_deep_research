@@ -245,3 +245,10 @@ export function ResearchEvidenceTab(props: ResearchEvidenceTabProps): ReactNode 
     </div>
   )
 }
+
+/** 证据卡页签的响应式标题（BUG-1236）：同终稿——走 title slot 让 live locale 切换后标题跟随。 */
+export function ResearchEvidenceTitle(
+  props: PropsRuntime<'sidebar.right.pane.tab.title'> & Partial<PropsLocale<'deepResearchPack'>>,
+): ReactNode {
+  return props.t !== undefined ? props.t('tabEvidence') : null
+}

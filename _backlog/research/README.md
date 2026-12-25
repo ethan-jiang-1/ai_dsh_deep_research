@@ -188,7 +188,7 @@ status——材料的状态就是题的状态。
 |---|---|
 | [cross-plugin-service-architecture](cross-plugin-service-architecture/README.md) | 2026-12-21 跨插件服务化架构调研：面向「人 vs 其他 DSH 插件（如生意管家）」的壳核分离、SDK/MCP/Cordis/ACP 选型与 HITL 三级防挂死设计 |
 | [classics-round8](classics-round8/README.md) | 2026-12-25 RE-51 × RE-31 第八轮：第七轮修复后质量加固面的低信心边界探索（38 张 P1，BUG-1197–1234，只报不修） |
-| [story-e2e-round1](story-e2e-round1/README.md) | 2026-12-25 Story Charter 端到端探索两轮：BUG-1235 已修 + cheap 守卫，BUG-1236/1237 只报不修；门禁/流程候选 + 慢资产审计 |
+| [story-e2e-round1](story-e2e-round1/README.md) | 2026-12-25 Story Charter 端到端探索两轮：BUG-1235/1236/1237 已修；门禁/流程候选 + 慢资产审计 |
 
 最近归档 = [agentic-bug-prevention](../_archived/research/agentic-bug-prevention/README.md)（2026-12-24，缺陷预防链试点与边界落地）；更早 = [classics-round7](../_archived/research/classics-round7/README.md)（2026-12-23，62 张已修入库）；同日归档 = [classics-round6](../_archived/research/classics-round6/README.md)（2026-12-23，56 张已修入库）· [classics-round5](../_archived/research/classics-round5/README.md)（2026-12-23，83 张已修入库）；更早 = [classics-round4](../_archived/research/classics-round4/README.md)（2026-12-22，51 张已修入库）；更早 = [quality-at-commit](../_archived/research/quality-at-commit/README.md)（2026-12-21，深缝层与提交期防线 Note 已落地）；更早 = [classics 探索批复盘](../_archived/research/classics-batch-retro/README.md)（2026-12-20，预防资产 Issue 已结）；更早 = [DSH 0.3.0 升 pin 迁移适配](../_archived/research/dsh-vendor-030-migration/README.md)（2026-12-15，Issue 卡已结）；更早 2026-12-15：[V7 方法与档案](../_archived/research/preference-entry-and-hub/README.md)；2026-12-14：[单代理 Harness 双系统借调研](../_archived/research/single-agent-harness-borrowing/README.md)。
 
