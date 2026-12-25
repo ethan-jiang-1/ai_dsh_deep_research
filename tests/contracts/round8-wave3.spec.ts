@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process'
+import { spawn, type ChildProcess } from 'node:child_process'
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { createConnection } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -47,7 +47,7 @@ describe('round8 Wave 3 lifecycle/port P1 guards', () => {
     await new Promise<void>((done) => { child.once('error', () => done()) })
     expect(child.pid).toBeUndefined()
     expect(await stopProcessGroup(child)).toBeNull()
-    const lc = createReplayLifecycle<{ pid?: number }>()
+    const lc = createReplayLifecycle<ChildProcess>()
     lc.attach(child)
     expect(await lc.stopOwned(c => stopProcessGroup(c))).toBeNull()
     expect(lc.unconfirmed).toBe(false)

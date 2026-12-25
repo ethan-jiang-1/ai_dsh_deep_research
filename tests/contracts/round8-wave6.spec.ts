@@ -75,11 +75,11 @@ describe('round8 Wave 6 remaining P1 guards', () => {
     chmodSync(join(bin, 'renice'), 0o755)
     writeFileSync(join(bin, 'pnpm'), '#!/bin/sh\nexit 0\n')
     chmodSync(join(bin, 'pnpm'), 0o755)
-    const envBase = { ...process.env, PATH: `${bin}:${process.env.PATH ?? ''}`, RENICE_LOG: log }
+    const envBase: NodeJS.ProcessEnv = { ...process.env, PATH: `${bin}:${process.env.PATH ?? ''}`, RENICE_LOG: log }
     const cases: Array<[string | undefined, string]> = [['abc', '10'], [' 10 ', '10'], ['-5', '10'], ['20', '10'], ['15', '15'], ['0', '']]
     for (const [value, expected] of cases) {
       writeFileSync(log, '')
-      const env = { ...envBase }
+      const env: NodeJS.ProcessEnv = { ...envBase }
       if (value === undefined) delete env.DR_TEST_NICE
       else env.DR_TEST_NICE = value
       const r = spawnSync('bash', [join(ROOT, 'tools/hooks/pre-push')], { cwd: ROOT, encoding: 'utf8', env })
