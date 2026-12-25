@@ -8386,6 +8386,22 @@
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "回退 Unicode 边界 → BUG-1227 红"
+    },
+    {
+      "id": "BUG-1228",
+      "mechanism": "ResearchHeaderPill delivery 用 useMemo 稳定身份（不每渲染新建对象触发 reset/scan 循环）",
+      "guard": "tests/cockpit/client/round8-wave5.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "回退 delivery useMemo（新对象每渲染）→ BUG-1228 红"
+    },
+    {
+      "id": "BUG-1229",
+      "mechanism": "htmlViewNamesOf 同版本/无版本按名 tie-break（严格弱序）",
+      "guard": "tests/cockpit/client/round8-wave5.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "回退同版本 tie-break → BUG-1229 红"
     }
   ]
 }

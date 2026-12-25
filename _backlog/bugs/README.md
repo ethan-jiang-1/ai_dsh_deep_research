@@ -38,7 +38,7 @@
 
 ## 活跃列表
 
-（2026-12-25 classics 第八轮探索〔RE-51 × RE-31 第七轮后质量加固面低信心边界，用户 2026-12-25 直派修复〕：BUG-1197–1234 共 38 张〔P1×38〕；来源 contract 13 / gate 12 / audit 10 / runtime 2 / toolchain 1；已修入库 27 张；余 11 张活跃。）
+（2026-12-25 classics 第八轮探索〔RE-51 × RE-31 第七轮后质量加固面低信心边界，用户 2026-12-25 直派修复〕：BUG-1197–1234 共 38 张〔P1×38〕；来源 contract 13 / gate 12 / audit 10 / runtime 2 / toolchain 1；已修入库 29 张；余 9 张活跃。）
 
 （2026-12-23 classics 第七轮探索〔RE-51 × RE-31 全仓六轨深扫 + 自主修复〕：BUG-1135–BUG-1196 共 62 张〔P0×16 + P1×46〕；来源 contract 36 / gate 12 / toolchain 10 / audit 4；已修归档 62 张：1135–1196；余 0 张活跃。）
 
@@ -60,8 +60,6 @@
 | [BUG-1213](BUG-1213-research-projection-reopen-container-denylist.md) | P1 | audit | research-projection 的 reopen 容器黑名单只挡 7 个名字，docs/out/tmp/packages/sandbox 写入仍重开已交付 bundle | 排查中 |
 | [BUG-1218](BUG-1218-json-ratchet-regex-spelling-bypass.md) | P1 | gate | JSON 棘轮只认 `JSON.parse` 字面：空白/换行/可选链/方括号/注释/Unicode 转义写法全部漏检（worktree + 索引同源） | 排查中 |
 | [BUG-1219](BUG-1219-waiver-metadata-ledger-route-missing.md) | P1 | gate | waiver-metadata.test 未路由到它读取的三本账本：改 type-escape/unknown-cast/redirect 账本时 pre-commit 仍绿 | 排查中 |
-| [BUG-1228](BUG-1228-research-header-pill-delivery-effect-loop.md) | P1 | audit | ResearchHeaderPill 把每渲染新建的 delivery 对象放进 effect 依赖 → 交付后无限重渲染并反复读 question.md（BUG-1164 回归） | 排查中 |
-| [BUG-1229](BUG-1229-html-views-comparator-invalid-order.md) | P1 | audit | htmlViewNamesOf 比较器对同版本 HTML 视图不是反对称：排序结果/“最新”选择随目录列举顺序漂移，签名违反顺序无关 | 排查中 |
 | [BUG-1230](BUG-1230-extract-slug-multiedit-edits.md) | P1 | contract | extractSlugFromToolArgs 不下探 multiedit args.edits[]：宿主 researchRun 投影忽略全部 multiedit 写入（slug 不绑、交付后不重开） | 排查中 |
 | [BUG-1233](BUG-1233-lint-rule-fingerprint-drops-override-plugins.md) | P1 | gate | lint-rule-fingerprint 丢弃 override 级 plugins/jsPlugins：关掉 typescript/unicorn/oxc 插件规则后指纹仍绿、pack-lint 也绿 | 排查中 |
 | [BUG-1234](BUG-1234-walk-note-tree-symlinked-class-skipped.md) | P1 | gate | walkNoteTree 静默跳过 symlink 的 Note class 目录：note-tree/format/owner/seal 门全看不见其中 Note | 排查中 |

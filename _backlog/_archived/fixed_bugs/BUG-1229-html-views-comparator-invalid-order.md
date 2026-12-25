@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 已修
 severity: P1
 opened: 2026-12-25
 source: audit
@@ -7,7 +7,7 @@ source: audit
 
 # BUG-1229：htmlViewNamesOf 比较器对同版本 HTML 视图不是反对称：排序结果/“最新”选择随目录列举顺序漂移，签名违反顺序无关
 
-> 严重级别：P1｜发现：2026-12-25｜状态：排查中
+> 严重级别：P1｜发现：2026-12-25｜状态：已修（2026-12-25 classics 第八轮已修归档）
 
 ## 抓法
 RE-31 属性测试（24 排列穷举 + 同版本双视图，Node v24.23.0）
@@ -45,4 +45,27 @@ signature order-independent? false ; picked html a vs b differs
 同版本多 HTML 的任意列举顺序选同一文件、签名同一、排序确定；不同版本仍新在前；单文件/空集负控不变；无无谓 re-render/auto-reload。
 
 ## 修复关联
-none（本轮按用户要求只建卡报障，暂未修复。）
+none — 机械/局部修复（round8-wave5）。
+
+## 修复落地（2026-12-25）
+
+```json fix-evidence
+{
+  "changes": [
+    "packages/deep-research-pack/src/client/research-final/html-views.ts",
+    "tests/cockpit/client/round8-wave5.spec.ts"
+  ],
+  "red": {
+    "command": "node_modules/.bin/vitest run tests/cockpit/client/round8-wave5.spec.ts",
+    "exit": 1,
+    "output": "Test Files 1 failed (1); Tests 2 failed (2)"
+  },
+  "green": {
+    "command": "node_modules/.bin/vitest run tests/cockpit/client/round8-wave5.spec.ts",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/cockpit/client/round8-wave5.spec.ts"
+  }
+}
+```

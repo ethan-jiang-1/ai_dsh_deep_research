@@ -8,6 +8,8 @@
 |---|---|---|---|
 | [BUG-1198](BUG-1198-extract-fenced-false-closed.md) | extractFencedBlocks 按末行 endsWith 围栏字符误报 closed，截断 body 并让未闭合围栏过门禁 | 2026-12-25 classics 第八轮批 | 2026-12-25 |
 | [BUG-1197](BUG-1197-markdown-mask-inline-html-in-inline-container.md) | markdown-mask 把 emphasis/strong/link 内的行内 HTML 注释当块级遮罩，整行清空并静默截断 plan 表 | 2026-12-25 classics 第八轮批 | 2026-12-25 |
+| [BUG-1229](BUG-1229-html-views-comparator-invalid-order.md) | htmlViewNamesOf 比较器对同版本 HTML 视图不是反对称：排序结果/“最新”选择随目录列举顺序漂移，签名违反顺序无关 | 2026-12-25 classics 第八轮批 | 2026-12-25 |
+| [BUG-1228](BUG-1228-research-header-pill-delivery-effect-loop.md) | ResearchHeaderPill 把每渲染新建的 delivery 对象放进 effect 依赖 → 交付后无限重渲染并反复读 question.md（BUG-1164 回归） | 2026-12-25 classics 第八轮批 | 2026-12-25 |
 | [BUG-1227](BUG-1227-mcp-sanitize-host-paths-cjk-boundary.md) | sanitizeHostPaths 只认 ASCII 边界：中文标点/汉字紧邻的宿主绝对路径原样泄漏到 research_status | 2026-12-25 classics 第八轮批 | 2026-12-25 |
 | [BUG-1226](BUG-1226-mcp-doctor-credentials-parser-drift.md) | mcp doctor 手写凭据解析与 canonical DSH credentials-local 加载链漂移：支持 .env 层被判 FAIL，version:2/重复键/644 文件却被判 OK | 2026-12-25 classics 第八轮批 | 2026-12-25 |
 | [BUG-1225](BUG-1225-mcp-option-function-matcher-skips-conflict-filter.md) | optionTextMatches 的 function matcher 分支早返回，跳过 HIGH_RISK_CONFLICT_RE → 「推荐，暂缓确认」选项被自动选中 | 2026-12-25 classics 第八轮批 | 2026-12-25 |

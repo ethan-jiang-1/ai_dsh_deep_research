@@ -89,7 +89,12 @@ export function ResearchHeaderPill(props: ResearchHeaderPillProps): ReactNode {
   const hitl = foldHitlPending(events)
   const cwd = sessionId === undefined ? undefined : runSource?.(sessionId).root
   const slug = trust.kind === 'bound' ? trust.slug : null
-  const delivery = slug === null ? null : latestFinalDeliveryForSlug(events, cwd, slug)
+  // BUG-1228：latestFinalDeliveryForSlug 每次返回新对象；放进 effect 依赖会每渲染重跑 reset→
+  // read question.md→setState→再渲染→新对象→无限循环。按输入 memo，只有真实事件/身份变化才换身份。
+  const delivery = useMemo(
+    () => (slug === null ? null : latestFinalDeliveryForSlug(events, cwd, slug)),
+    [events, cwd, slug],
+  )
   const journalDeliveredVersion = slug === null
     ? null
     : (latestPresentedFinalVersionForSlug(events, cwd, slug) ?? finalVersionOfPath(delivery?.path))

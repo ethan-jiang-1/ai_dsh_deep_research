@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 已修
 severity: P1
 opened: 2026-12-25
 source: audit
@@ -7,7 +7,7 @@ source: audit
 
 # BUG-1228：ResearchHeaderPill 把每渲染新建的 delivery 对象放进 effect 依赖 → 交付后无限重渲染并反复读 question.md（BUG-1164 回归）
 
-> 严重级别：P1｜发现：2026-12-25｜状态：排查中
+> 严重级别：P1｜发现：2026-12-25｜状态：已修（2026-12-25 classics 第八轮已修归档）
 
 ## 抓法
 RE-31 特征化/React 状态机探针（jsdom + RTL，vitest probe，Node v24.23.0）
@@ -45,4 +45,27 @@ PROBE question.md reads (without question.md): 3 listCalls: 7
 delivered + question.md 场景 1s 内读取 ≤ 2 次且 listCalls 有界、渲染 settle；无 question.md 负控不变；真 delivery 变化（新版本/新 slug）仍触发一次重置重扫；BUG-1164 的 pill 行为回归仍绿。
 
 ## 修复关联
-none（本轮按用户要求只建卡报障，暂未修复。）
+none — 机械/局部修复（round8-wave5）。
+
+## 修复落地（2026-12-25）
+
+```json fix-evidence
+{
+  "changes": [
+    "packages/deep-research-pack/src/client/research-status/ResearchHeaderPill.tsx",
+    "tests/cockpit/client/round8-wave5.spec.ts"
+  ],
+  "red": {
+    "command": "node_modules/.bin/vitest run tests/cockpit/client/round8-wave5.spec.ts",
+    "exit": 1,
+    "output": "Test Files 1 failed (1); Tests 2 failed (2)"
+  },
+  "green": {
+    "command": "node_modules/.bin/vitest run tests/cockpit/client/round8-wave5.spec.ts",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/cockpit/client/round8-wave5.spec.ts"
+  }
+}
+```

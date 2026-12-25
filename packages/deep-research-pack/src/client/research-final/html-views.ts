@@ -24,9 +24,11 @@ export function htmlViewNamesOf(names: readonly string[]): readonly string[] {
     const va = htmlVersionOf(a)
     const vb = htmlVersionOf(b)
     if (va !== null && vb !== null && va !== vb) return vb - va
-    if (va !== null) return -1
-    if (vb !== null) return 1
-    return b < a ? -1 : b > a ? 1 : 0
+    if (va !== null && vb === null) return -1
+    if (va === null && vb !== null) return 1
+    // BUG-1229：同版本（或都无版本）必须按名 tie-break；旧实现同版本双向都 -1，
+    // 排序结果随目录列举顺序漂移，签名也不再顺序无关。
+    return a < b ? -1 : a > b ? 1 : 0
   }
   return [...html].sort(byNewest)
 }

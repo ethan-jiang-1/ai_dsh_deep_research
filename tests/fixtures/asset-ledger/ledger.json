@@ -1593,6 +1593,16 @@
       "sunset": "随被测模块删除"
     },
     {
+      "path": "tests/cockpit/client/round8-wave5.spec.ts",
+      "domain": "cockpit",
+      "lane": "spec",
+      "class": "unit-pure",
+      "cost": "fast-inproc",
+      "uniqueClaim": "BUG-1228: delivered + question.md settles instead of looping question.md reads",
+      "oracleType": "canonical",
+      "sunset": "随被测模块删除"
+    },
+    {
       "path": "tests/cockpit/client/run-source-browser.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
