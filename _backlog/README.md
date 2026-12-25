@@ -8,10 +8,10 @@
 
 完成 backlog 项的收尾是执行者同一变更里的默认义务，不是用户下次点名才做的清扫（决定理由 = [backlog 默认闭环 Note](../notes/implemented/process/2026-12-25-backlog-default-closure.md)）。缺省路径：
 
-1. **先 research，后 issue。** 需要预研、调研或实验才有数的问题，先在 [research](research/README.md) 起研究题（题名页 `消费者` 写原问题/工作），`已定性` 且 `产出的卡` 明确后才 promote 成 `_backlog/issues/` 的显性 issue（issue 回链题名页）。清楚的小问题可直接开 issue；research 不是硬性前置。
-2. **issue 按 notes 准入写。** 开卡即有问题、范围、排除项、核对过的 ADR/否决、真实备选与取舍、`## 验收标准`（现在做时）与 `去向`。`待落地` 只选去向；是否成为 Note 按 [notes 准入](../notes/README.md#何时写一篇) 的三问判定，`none` 也是合法结果——**不成 Note 不等于不走 notes 流程**。交付按 [结论去向](methods/issue-to-note.md) 与 notes 生命周期做，同变更写/改 `implemented` Note（或 RFC），不先销卡后补。
+1. **先 research，后 issue。** 需要预研、调研或实验才有数的问题，先在 [research](research/README.md) 起研究题（`消费者` 按题名页规矩写）；结论写进 `> 结论：` 并 `已定性` 后，要做的再 promote 成 `_backlog/issues/` 的显性 issue，回填 `产出的卡` 并让 issue 回链题名页。清楚的小问题可直接开 issue；research 不是硬性前置。
+2. **issue 按 notes 准入写。** 开卡即按 notes 准入备料：问题、范围、排除项、核对过的 ADR/否决、真实备选与取舍、`## 验收标准`（现在做时）。到 `待落地` 再按 [结论去向](methods/issue-to-note.md) 选 `去向` 与载体；是否成为 Note 按 [notes 准入](../notes/README.md#何时写一篇) 的三问判定，`none` 也是合法结果——**不成 Note 不等于不走 notes 流程**。交付按 notes 生命周期做，同变更写/改 `implemented` Note（或 RFC），不先销卡后补。
 3. **同变更自归档。** issue 落地 → `已结` 进 [settled_issues](_archived/settled_issues/README.md)；bug 修好 → `已修` 进 [fixed_bugs](_archived/fixed_bugs/README.md)；research 的最后一个活跃消费者离开 → 整目录进 [archived research](_archived/research/README.md)。研究还服务别的活跃卡时留在活跃区并登记消费者。
-4. **bug 先聚类，再定修复单元。** 修前扫活跃 bug，按机制归并（[方法 §2](methods/bug-to-fix.md)），让一个 change 尽量承担同机制的一组；每卡保留自己的 `fix-evidence`。只有产出类级规则/守卫才写一篇批 Note。
+4. **bug 先聚类，再定修复单元。** 修前扫活跃 bug，按机制归并（[方法 §2](methods/bug-to-fix.md)），让一个 change 尽量承担同机制的一组；每卡保留自己的 `fix-evidence`。只有产出类级规则/守卫且它就是本批交付物时才写一篇批 Note（[批 → Note](methods/issue-to-note.md)）。
 5. **“收口”= 兜底清扫。** 听到“告一段落收口了”之类的话，扫全部活跃 issues / bugs / research：把已完结未归档的按第 3 点归档、修正链接与索引，并报告仍留活的项和原因。日常靠同变更自归档，不把它留到收口。
 6. **已授权就一口气做完。** 归档、去向与写 Note 是流程内动作，不为它们再向用户要批准；但 `待落地` 不是授权、`等人拍板` 仅用户能翻、P0/触面等原授权边界照旧。
 

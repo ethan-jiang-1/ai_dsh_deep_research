@@ -12,10 +12,10 @@ Status: implemented
 
 把 backlog 的打扫卫生前移为默认闭环。正本是 [_backlog/AGENTS.md 默认闭环](../../../_backlog/AGENTS.md) 与 [_backlog/README.md 默认闭环](../../../_backlog/README.md)，根 [AGENTS.md](../../../AGENTS.md) 的“工作流速览”只留触发词与指针：
 
-1. **先 research，后 issue。** 需要预研、调研或实验才有数的问题，缺省先起 `_backlog/research/<slug>/` 题名页，`消费者` 写原问题/工作；`已定性` 且 `产出的卡` 明确后才 promote 成显性 issue，issue 回链题名页。清楚的小问题可直接开 issue；research 是默认路径，不是硬性前置。
-2. **issue 按 notes 准入写。** 从开卡起备齐问题、范围、排除项、核对过的 ADR/否决、真实备选、`## 验收标准`（现在做时）与 `去向`。`待落地` 只选去向；成不成 Note 按 notes 的准入三问判定，`none` 是合法结果——**不走 Note 不等于不走 notes 流程**。交付按 `issue-to-note` 与 notes 生命周期同变更写/改 `implemented` Note（或 `proposed` RFC），不先销卡后补。
+1. **先 research，后 issue。** 需要预研、调研或实验才有数的问题，缺省先起 `_backlog/research/<slug>/` 题名页（`消费者` 按题名页规矩写）；结论写进 `> 结论：` 并 `已定性` 后，要做的再 promote 成显性 issue，回填 `产出的卡` 并让 issue 回链题名页。清楚的小问题可直接开 issue；research 是默认路径，不是硬性前置。
+2. **issue 按 notes 准入写。** 从开卡起按 notes 准入备齐问题、范围、排除项、核对过的 ADR/否决、真实备选、`## 验收标准`（现在做时）；到 `待落地` 时按 `issue-to-note` 选 `去向` 与载体；成不成 Note 按 notes 的准入三问判定，`none` 是合法结果——**不走 Note 不等于不走 notes 流程**。交付按 notes 生命周期同变更写/改 `implemented` Note（或 `proposed` RFC），不先销卡后补。
 3. **同变更自归档，不候点名。** issue 落地 → `已结` 进 `_archived/settled_issues/`；bug 修好 → `已修` 进 `_archived/fixed_bugs/`；research 最后一个活跃消费者离开 → 整目录进 `_archived/research/`。用户说“收口”时扫全部活跃池，把已完结未归档的按此清掉并报告活口；它是兜底，不是日常归档的触发器。
-4. **bug 先按机制聚类。** 修前扫活跃 bug 池，按机制归并，让一个 change 尽量承担同机制一组；每卡仍各有自己的 `fix-evidence`。只有产出类级规则/守卫才写一篇批 Note，否则卡本身即批索引。
+4. **bug 先按机制聚类。** 修前扫活跃 bug 池，按机制归并，让一个 change 尽量承担同机制一组；每卡仍各有自己的 `fix-evidence`。只有产出类级规则/守卫且它是本批交付物时才写一篇批 Note，否则卡本身即批索引。
 5. **归档不是批准点。** 已授权的交付一口气做完，不为归档、去向或写 Note 再向用户要批准；原授权边界照旧：`待落地` 不是授权，`等人拍板` 仅用户能翻，P0/触面等合同点仍按原规则。
 
 ## Alternatives considered
@@ -37,7 +37,7 @@ Status: implemented
 - `node checks/verify/verify.ts`：全绿（含 doc-budgets、md-links、doc-now-only、note-format、note-owner、note-tree；另按提示重导出 `_dist` 后 `dist-tarball` 绿）。
 - 文档面聚焦回归：`node_modules/.bin/vitest run --project checks tests/checks/repo/{docs-consistency,note-owner,note-tree,note-paths,navigability-contract}.test.ts` —— 5 文件 / 47 用例全绿。
 - 未采信：`pnpm test` 全量运行中途另有执行流在写 `mcp/src/` 与 client，失败面与本次文档 diff 无交集，已中止；`entry-chain-probe` 真模型启动等待横幅超时（exit 1），未取到结果。两项待工作树稳定后复跑，不记为通过。
-- 本变更改根 `AGENTS.md`、`_backlog/{AGENTS,README}.md`、`_backlog/{issues,research,bugs}/README.md`、`_backlog/methods/bug-to-fix.md` 并新增本篇；无新门禁。
+- 本变更改根 `AGENTS.md`、`_backlog/{AGENTS,README}.md`、`_backlog/{issues,research,bugs}/README.md`、`_backlog/methods/bug-to-fix.md`，重导出 `_dist/安装手册.md` 的 sha，并新增本篇；无新门禁。
 
 ## Related
 

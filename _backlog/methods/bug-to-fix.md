@@ -47,9 +47,7 @@ Record the triage on the card under `## 分诊与授权`: severity, surface/boun
 
 ## 2. Batch mode: cluster before fixing
 
-Trigger: two or more active bug cards in the same work slice, or a batch handed by the user, or the same mechanism/surface recurs across cards.
-
-Before fixing an active bug card, scan the whole active bug pool for groupable siblings; a one-card fix is the residual after that scan, not the default unit.
+Trigger: before fixing an active bug card, scan the whole active bug pool for groupable siblings; a one-card fix is the residual after that scan, not the default unit. A batch forms from two or more cards in the same work slice, a batch handed by the user, or the same mechanism/surface recurring across cards.
 
 ### 2.1 Cluster before fixing
 
