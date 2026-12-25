@@ -25,7 +25,7 @@ jobs:
         uses: actions/checkout@v5
         with:
           submodules: recursive
-          fetch-depth: 1
+          fetch-depth: 2
 
       - name: Fetch parent + submodule tags (release-version & pin-agreement)
         run: |
@@ -39,6 +39,9 @@ jobs:
 
       - name: Verify (structural gates)
         run: source tools/env.sh && pnpm verify
+
+      - name: Type-escape waiver ratchet (only down)
+        run: node tools/hooks/type-escape-ratchet.ts --base HEAD^
 
       - name: Release anchor check (keyless)
         run: source tools/env.sh && pnpm release:check

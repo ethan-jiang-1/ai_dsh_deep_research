@@ -69,6 +69,20 @@ test('model-smoke：缺 secret = preflight 硬失败（不许 silent skip / 全�
   assert.match(TEXT, /checks\/smoke\/l4-lite\.e2e\.ts/, '必须跑 l4-lite.e2e')
 })
 
+test('model-smoke：Critic 校准 L4 job 跑 3 轮 pass^k，且同样受 fork/preflight 约束', () => {
+  const jobs = new Map(parseWorkflow(TEXT).jobs.map(job => [job.id, job]))
+  const job = jobs.get('critic-calibration')
+  assert.ok(job, '缺 critic-calibration L4 job')
+  assert.equal(job.conditional, true, 'Critic 校准必须按 fork PR 条件跳过（skipped ≠ 绿）')
+  assert.match(TEXT, /if: github\.event_name != 'pull_request' \|\| github\.event\.pull_request\.head\.repo\.fork == false/,
+    'Critic 校准必须按 head.repo.fork 条件跳过')
+  const steps = job.steps.map(step => `${step.name ?? ''}\n${step.run ?? ''}`).join('\n')
+  assert.match(steps, /Preflight \(key must be present\)/, 'Critic 校准必须有缺 key 硬失败 preflight')
+  assert.match(steps, /DEEPSEEK_API_KEY/, 'Critic 校准必须从 secret 注入 key')
+  assert.match(steps, /critic-calibration-probe\.ts --runs 3\b/, 'Critic 校准必须用 3 轮独立试验计算 pass^k')
+  assert.match(steps, /--json runtime\/smoke-workspace\/critic-calibration-eval\.json/, 'Critic 校准必须留机器可读结果')
+})
+
 test('model-smoke 不进 required：ci.yml 的聚合 job 不得 needs 它（挡住合并的只能是 keyless）', () => {
   const needsLine = /^ {4}needs: (.+)$/m.exec(CI_TEXT)
   assert.ok(needsLine !== null && needsLine[1] !== undefined, 'ci.yml 的 all-checks-passed 缺 needs 行')

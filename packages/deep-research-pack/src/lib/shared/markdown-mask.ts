@@ -10,7 +10,7 @@
  * 消费方：`review-readiness.ts`、`domain.ts` 与 L0 文档/证据扫描（门禁）。
  * 外部真值契约 = 真实 mdast 的逐行对账。
  */
-import { fromMarkdown } from 'mdast-util-from-markdown'
+import { fromMarkdown, type Extension } from 'mdast-util-from-markdown'
 
 export interface MarkdownFenceLine {
   readonly inFence: boolean
@@ -72,8 +72,29 @@ function walkMdast(
   }
 }
 
-function parseMarkdown(text: string): unknown {
-  return fromMarkdown(text)
+interface FenceTokenSpan {
+  readonly type: 'codeFencedFence' | 'codeFencedFenceSequence'
+  readonly startOffset: number
+  readonly endOffset: number
+}
+
+interface ParsedMarkdown {
+  readonly root: unknown
+  readonly fenceTokens: readonly FenceTokenSpan[]
+}
+
+function parseMarkdown(text: string): ParsedMarkdown {
+  const fenceTokens: FenceTokenSpan[] = []
+  const extension: Extension = {
+    afterExit(token) {
+      if (token.type !== 'codeFencedFence' && token.type !== 'codeFencedFenceSequence') return
+      const { offset: startOffset } = token.start
+      const { offset: endOffset } = token.end
+      if (startOffset === undefined || endOffset === undefined) return
+      fenceTokens.push({ type: token.type, startOffset, endOffset })
+    },
+  }
+  return { root: fromMarkdown(text, { mdastExtensions: [extension] }), fenceTokens }
 }
 
 function isCommentHtml(node: MdNode): boolean {
@@ -108,7 +129,7 @@ function blockMaskedLinesOf(root: unknown): {
  */
 export function maskMarkdownLines(text: string): string[] {
   const src = normalizeMarkdown(text)
-  const { blockMaskedLines, inlineCommentRanges } = blockMaskedLinesOf(parseMarkdown(src))
+  const { blockMaskedLines, inlineCommentRanges } = blockMaskedLinesOf(parseMarkdown(src).root)
   const keep = new Uint8Array(src.length).fill(1)
   for (const [start, end] of inlineCommentRanges) {
     for (let i = start; i < end; i += 1) {
@@ -160,21 +181,6 @@ interface FenceRecord {
   readonly topLevel: boolean
 }
 
-const FENCE_OPEN_RE = /^( {0,3})(`{3,}|~{3,})(.*)$/
-
-/**
- * 关闭围栏行必须是「容器前缀 + 同字符、不短于开启围栏的围栏串 + 尾随空白」。
- * 旧实现只做 `endsWith(marker)`，会把内容行（`x ``` `）误当关闭围栏。
- */
-function isClosingFenceLine(line: string, marker: string): boolean {
-  const trimmed = line.replace(/[ \t]+$/, '')
-  const match = /(`{3,}|~{3,})$/.exec(trimmed)
-  if (match === null) return false
-  const run = match[1] ?? ''
-  if (run.charAt(0) !== marker.charAt(0) || run.length < marker.length) return false
-  return /^[ \t>]*(?:(?:[-+*]|\d{1,9}[.)])[ \t]+)?[ \t>]*$/.test(trimmed.slice(0, match.index))
-}
-
 function fenceRecordsOf(text: string): {
   readonly rawLines: readonly string[]
   readonly records: readonly FenceRecord[]
@@ -182,25 +188,38 @@ function fenceRecordsOf(text: string): {
   const src = normalizeMarkdown(text)
   const rawLines = src.split('\n')
   const records: FenceRecord[] = []
-  walkMdast(parseMarkdown(src), { parentType: null, inContainer: false, inInlineScope: false }, (node, context) => {
+  const { root, fenceTokens } = parseMarkdown(src)
+  walkMdast(root, { parentType: null, inContainer: false, inInlineScope: false }, (node, context) => {
     if (node.type !== 'code' || node.position === undefined) return
+    const nodeStart = node.position.start.offset
+    const nodeEnd = node.position.end.offset
+    const fences = fenceTokens.filter(token =>
+      token.type === 'codeFencedFence'
+      && token.startOffset >= nodeStart
+      && token.startOffset < nodeEnd,
+    )
+    // mdast 把 fenced code 的 position 覆盖到真实闭合行；只有 parser 产出的
+    // codeFencedFence token 才区分闭合态，不能再从末尾字符串反推语法。
+    if (fences.length === 0) return
+    const opening = fences[0]
+    const sequence = fenceTokens.find(token =>
+      token.type === 'codeFencedFenceSequence'
+      && token.startOffset === opening?.startOffset,
+    )
+    const info = sequence === undefined || opening === undefined
+      ? ''
+      : src.slice(sequence.endOffset, opening.endOffset).trim()
+    const closed = fences.length >= 2
     const startLine = node.position.start.line
     const endLine = node.position.end.line
-    const startText = (rawLines[startLine - 1] ?? '').slice(Math.max(0, node.position.start.column - 1))
-    const open = FENCE_OPEN_RE.exec(startText)
-    if (open === null) return
-    const marker = open[2] ?? ''
-    const info = (open[3] ?? '').trim()
     const endColumn = node.position.end.column
-    const endText = rawLines[endLine - 1] ?? ''
-    const closing = endLine > startLine && endColumn > 1 && isClosingFenceLine(endText, marker)
-    const bodyEnd = closing || endColumn === 1 ? endLine - 1 : endLine
+    const bodyEnd = closed || endColumn === 1 ? endLine - 1 : endLine
     records.push({
       startLine,
       endLine,
       info,
       body: rawLines.slice(startLine, bodyEnd).join('\n'),
-      closed: closing,
+      closed,
       topLevel: !context.inContainer,
     })
   })

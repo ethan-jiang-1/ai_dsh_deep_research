@@ -1,6 +1,6 @@
 // waiver-metadata.test.ts — 存量豁免的 owner / 到期 / 审批元数据与账本覆盖对账。
 //
-// 负例留证 2026-12-24：审计发现 552 条重定向、类型逃逸基线与非 unknown 强转基线只有计数/理由，
+// 负例留证 2026-12-24：审计发现 552 条重定向与非 unknown 强转基线只有计数/理由，
 // 没有 owner、到期日、审批人。本测试要求每个账本条目都能解析到一条元数据完整的策略；到期即红，
 // 迫使到期前清理或续批，而不是让历史豁免永久隐身。
 import { test } from 'vitest'
@@ -20,11 +20,7 @@ function asRecord(value: unknown, label: string): Record<string, unknown> {
   return value as Record<string, unknown>
 }
 
-function keysOf(value: unknown, label: string): string[] {
-  return Object.keys(asRecord(value, label))
-}
-
-test('waiver metadata：所有存量类型逃逸 / unknown 强转 / 重定向都有未过期的 owner + 审批人', () => {
+test('waiver metadata：所有存量 unknown 强转 / 重定向都有未过期的 owner + 审批人', () => {
   const metadata = asRecord(readJson('checks/waiver-metadata.json'), 'waiver-metadata')
   assert.equal(metadata.version, 1, 'waiver metadata version 必须为 1')
   const policies = asRecord(metadata.policies, 'waiver-metadata.policies')
@@ -40,8 +36,6 @@ test('waiver metadata：所有存量类型逃逸 / unknown 强转 / 重定向都
     assert.ok(Date.parse(policy.expiresAt as string) > Date.now(), `policy ${id} 已过期：${String(policy.expiresAt)}`)
   }
 
-  const typeBaseline = asRecord(readJson('checks/type-escape-baseline.json'), 'type-escape-baseline')
-  const typeFiles = keysOf(typeBaseline.files, 'type-escape-baseline.files')
   const unknownBaseline = asRecord(readJson('checks/no-unknown-casts-baseline.json'), 'no-unknown-casts-baseline')
   const unknownFiles = Object.keys(unknownBaseline)
   const redirectLedger = asRecord(readJson('checks/test-path-redirects.json'), 'test-path-redirects')
@@ -54,7 +48,6 @@ test('waiver metadata：所有存量类型逃逸 / unknown 强转 / 重定向都
   })
 
   const sections: Array<[string, readonly string[]]> = [
-    ['typeEscapeFiles', typeFiles],
     ['unknownCastFiles', unknownFiles],
     ['redirects', redirectKeys],
   ]
@@ -71,7 +64,6 @@ test('waiver metadata：所有存量类型逃逸 / unknown 强转 / 重定向都
       assert.ok(Object.hasOwn(policies, policyId as string), `${section}/${key} 引用了未知 policy：${String(policyId)}`)
     }
   }
-  assert.ok(typeFiles.length > 0, 'type-escape 基线不得为空（防空语料）')
   assert.ok(unknownFiles.length > 0, 'unknown 基线不得为空（防空语料）')
   assert.ok(redirectKeys.length > 0, '重定向账本不得为空（防空语料）')
 })

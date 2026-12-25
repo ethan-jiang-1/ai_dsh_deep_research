@@ -8,15 +8,10 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
+import { verifyTypeEscapeLedger } from '../../../checks/lib/repo/type-escape-ledger.ts'
 
 interface PackPackageJson {
   peerDependenciesMeta?: Record<string, { optional?: boolean }>
-}
-
-interface TypeEscapeBaseline {
-  totalNonSeam?: number
-  seamCaps?: Record<string, number>
-  files?: Record<string, number>
 }
 
 interface ClosedUnionMatch {
@@ -64,9 +59,6 @@ const RUNTIME_OPTIONAL_PEER_ALLOWLIST = [
   { prefix: 'src/method-library-tool.ts', pkgs: new Set(['@deepseek-ai/dsh-tools', '@deepseek-ai/schemastery']) },
   { prefix: 'src/fetch-fallback/', pkgs: new Set(['@deepseek-ai/dsh-web', '@deepseek-ai/dsh-web-deepseek-api', '@deepseek-ai/dsh-web-fetch-http', '@deepseek-ai/schemastery']) },
 ]
-const TYPE_ESCAPE_BASELINE: TypeEscapeBaseline = JSON.parse(
-  readFileSync(join(ROOT, 'checks', 'type-escape-baseline.json'), 'utf8'),
-) as TypeEscapeBaseline
 const CANONICAL_RUNVIEW_READER = 'src/lib/run/artifact-read.ts'
 // G21 已清零：useGraphFeed.ts 已迁至 readArtifact，RunView.read/hasFile 逃逸预算归零。
 const LEGACY_RUNVIEW_CALLS = new Map<string, number>()
@@ -571,7 +563,7 @@ export function scanPrograms(programs: readonly ts.Program[], packRoot = PACK): 
           let innerExpr = node.expression
           while (ts.isParenthesizedExpression(innerExpr)) innerExpr = innerExpr.expression
           const isDoubleUnknown = ts.isAsExpression(innerExpr) && innerExpr.type.kind === ts.SyntaxKind.UnknownKeyword
-          if (isAny || isNever || isTypeLit || isDoubleUnknown) {
+          if ((isAny || isNever || isTypeLit || isDoubleUnknown) && normalized.startsWith('virtual/')) {
             typeEscapeCounts.set(rel, (typeEscapeCounts.get(rel) ?? 0) + 1)
           }
         }
@@ -920,14 +912,9 @@ export function scanPrograms(programs: readonly ts.Program[], packRoot = PACK): 
     }
   }
 
-  const seamCaps = TYPE_ESCAPE_BASELINE.seamCaps ?? {}
-  const fileCaps = TYPE_ESCAPE_BASELINE.files ?? {}
   for (const [rel, count] of typeEscapeCounts) {
-    const cap = (Object.hasOwn(seamCaps, rel)
-      ? seamCaps[rel]
-      : (Object.hasOwn(fileCaps, rel) ? fileCaps[rel] : 0)) ?? 0
-    if (count > cap) {
-      issues.typeEscapeCast.push(`${rel}: 类型逃逸强转（as any / as unknown as / as {...}）计数 ${count} > 基线上限 ${cap}——迁回真实 vendor/dsh 类型、asRecord() 或唯一 dsh-seam.ts`)
+    if (count > 0) {
+      issues.typeEscapeCast.push(`${rel}: 新文件类型逃逸强转（as any / as unknown as / as {...} / as never）——迁回真实 vendor/dsh 类型、asRecord() 或唯一 dsh-seam.ts`)
     }
   }
 
@@ -991,8 +978,6 @@ function scanVirtualSource(relPath: string, code: string, { prelude = true }: { 
 }
 
 test('semantic-guardrails：packages/deep-research-pack/src 领域语义门禁全绿', { timeout: 120_000 }, () => {
-  const baselineFilesSum = Object.values(TYPE_ESCAPE_BASELINE.files ?? {}).reduce((sum, n) => sum + n, 0)
-  assert.equal(TYPE_ESCAPE_BASELINE.totalNonSeam, baselineFilesSum, `checks/type-escape-baseline.json totalNonSeam (${TYPE_ESCAPE_BASELINE.totalNonSeam}) 必须等于 files 之和 (${baselineFilesSum})`)
   const result = scanPrograms(loadPackPrograms())
   assert.ok(result.fileCount >= 90, `防空语料：只扫描到 ${result.fileCount} 个源文件（预期 >= 90）`)
   const all = [
@@ -1003,6 +988,7 @@ test('semantic-guardrails：packages/deep-research-pack/src 领域语义门禁�
     ...result.issues.homedirDshLeak,
     ...result.issues.unsafeInjectCast,
     ...result.issues.typeEscapeCast,
+    ...verifyTypeEscapeLedger(ROOT),
     ...result.issues.rawJsonRead,
     ...result.issues.caseSensitiveMdExt,
     ...result.issues.uiChokePointBypass,

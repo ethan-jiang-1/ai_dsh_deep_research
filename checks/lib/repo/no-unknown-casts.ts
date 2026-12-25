@@ -21,7 +21,7 @@ export interface UnknownCast {
 /** 冻结基线：`file -> fingerprint -> 计数`。 */
 export type UnknownCastBaseline = Record<string, Record<string, number>>
 
-function syntaxFingerprint(node: ts.Node, source: ts.SourceFile): string {
+export function syntaxFingerprint(node: ts.Node, source: ts.SourceFile): string {
   const tokens: string[] = []
   const visit = (child: ts.Node): void => {
     if (ts.isJSDoc(child)) return

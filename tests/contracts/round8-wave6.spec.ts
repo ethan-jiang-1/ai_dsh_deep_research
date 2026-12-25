@@ -100,10 +100,11 @@ describe('round8 Wave 6 remaining P1 guards', () => {
   })
 
   // 负例留证 2026-12-25：BUG-1219 修复前红；回退三本账本的 owner edge → 本用例红。
-  it('BUG-1219: the three ledgers route the waiver-metadata test in scoped pre-commit', () => {
-    for (const path of ['checks/type-escape-baseline.json', 'checks/no-unknown-casts-baseline.json', 'checks/test-path-redirects.json']) {
+  it('BUG-1219: the waiver-metadata ledgers route their consumer tests in scoped pre-commit', () => {
+    for (const path of ['checks/no-unknown-casts-baseline.json', 'checks/test-path-redirects.json']) {
       expect(routePreCommitScope([path]).testPatterns, path).toContain('tests/checks/repo/waiver-metadata.test.ts')
     }
+    expect(routePreCommitScope(['checks/type-escape-baseline.json']).testPatterns).toContain('tests/checks/repo/type-escape-ledger.test.ts')
   })
 
   // 负例留证 2026-12-25：BUG-1230 修复前红；回退 multiedit slug 提取 → 本用例红。

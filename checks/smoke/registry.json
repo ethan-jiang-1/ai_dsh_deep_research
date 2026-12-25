@@ -253,7 +253,7 @@
   },
   "l4-lite.e2e.ts": {
     "tier": "dev-only",
-    "reason": "真模型档：需要 DEEPSEEK_API_KEY；CI keyless 不跑",
+    "reason": "真模型档：需要 DEEPSEEK_API_KEY；model-smoke.yml 按路径触发，不占 required/nightly 预算",
     "cost": "slow",
     "uniqueClaim": "全角色真模型响应 + scout web_search 调用",
     "noClaim": "不证明完整 run 的交付质量（L4 全量另有判据）。",

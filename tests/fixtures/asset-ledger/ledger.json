@@ -693,6 +693,16 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
+      "path": "tests/checks/repo/type-escape-ledger.test.ts",
+      "domain": "checks",
+      "lane": "checks",
+      "class": "check-gate",
+      "cost": "fast-inproc",
+      "uniqueClaim": "type-escape-ledger.test.ts — 逐 occurrence 类型逃逸账本、元数据与只降不升棘轮。",
+      "oracleType": "structured",
+      "sunset": "随门禁/台账合同退役"
+    },
+    {
       "path": "tests/checks/repo/waiver-metadata.test.ts",
       "domain": "checks",
       "lane": "checks",
@@ -2308,7 +2318,7 @@
       "lane": "spec",
       "class": "contract",
       "cost": "fast-inproc",
-      "uniqueClaim": "Markdown 结构遮罩必须全仓单一实现并与真实 CommonMark 解析器（mdast-util-from-markdown）一致。",
+      "uniqueClaim": "Markdown 结构遮罩必须全仓单一实现，并与真实 CommonMark 解析器的 token-stream 独立 oracle 一致。",
       "oracleType": "external",
       "sunset": "随被测模块删除"
     },

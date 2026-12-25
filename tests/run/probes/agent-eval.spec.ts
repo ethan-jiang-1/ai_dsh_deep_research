@@ -1,7 +1,7 @@
 // agent-eval.spec.ts — 基于 75 场历史 drt_* run 沉淀的 24 题 Agent 真实失效集校验与确定性接缝复现（含 dsh-llm-replay + ToolRuntime）。
 import { afterAll, test } from 'vitest'
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -11,7 +11,7 @@ import { SessionId, SESSION_FORMAT_VERSION } from '../../../vendor/dsh/packages/
 import { ToolCallId } from '../../../vendor/dsh/packages/llm/llm/src/index.ts'
 import { deriveReplayScript, parseSessionLog } from '../../../vendor/dsh/packages/test-support/llm-replay/src/index.ts'
 import { apply as applyGuards, inject as guardsInject } from '../../../packages/deep-research-pack/src/guards/index.ts'
-import { readinessOfSources } from '../../../packages/deep-research-pack/src/lib/review/review-readiness.ts'
+import { parseReadinessDeclaration, readinessOfSources } from '../../../packages/deep-research-pack/src/lib/review/review-readiness.ts'
 import { summarizeFirstAttempt } from '../../../checks/lib/analyze/first-attempt.ts'
 import { validateVersionTriplet } from '../../../checks/lib/probes/eval-stats.ts'
 import { mountToolHostBase } from '../../pack/dsh-host-bench-helpers.ts'
@@ -33,6 +33,8 @@ interface EvalCase {
   source_bundle?: string
   observed_symptom?: string
   target_invariant?: string
+  execution?: string
+  probe?: string
 }
 
 interface EvalCorpus {
@@ -66,6 +68,10 @@ test('agent-eval ①：Open/Axial Coding 真实失效集形状、分桶（regres
   const deterministicModes = new Set(['in_process_guard', 'in_process_llm_replay'])
   const deterministicCount = cases.filter(c => deterministicModes.has(c.repro_mode)).length
   assert.ok(deterministicCount >= 5, `至少 5 条高频接缝故障可进程内秒级复现，实得 ${deterministicCount}`)
+  const executionCounts = new Map<string, number>()
+  for (const c of cases) executionCounts.set(c.execution ?? '', (executionCounts.get(c.execution ?? '') ?? 0) + 1)
+  assert.deepEqual(Object.fromEntries(executionCounts), { in_process: 12, probe: 2, headroom: 10 },
+    'agent-eval 必须显式区分 in_process / probe / headroom；未接线的 capability 不得冒充已执行')
 
   for (const c of cases) {
     assert.equal(typeof c.case_id, 'string')
@@ -74,6 +80,16 @@ test('agent-eval ①：Open/Axial Coding 真实失效集形状、分桶（regres
     assert.match(c.source_bundle ?? '', /^drt_/, `${c.case_id}: 必须追溯到真实 drt_* bundle`)
     assert.ok(typeof c.observed_symptom === 'string' && c.observed_symptom.length > 10)
     assert.ok(typeof c.target_invariant === 'string' && c.target_invariant.length > 10)
+    if (c.execution === 'in_process') {
+      assert.ok(deterministicModes.has(c.repro_mode), `${c.case_id}: in_process 必须使用确定性 repro_mode`)
+    } else if (c.execution === 'probe') {
+      assert.equal(c.bucket, 'regression', `${c.case_id}: probe 只用于可回归的真实模型探针`)
+      assert.ok(typeof c.probe === 'string' && existsSync(join(ROOT, c.probe)), `${c.case_id}: probe 入口不在位`)
+    } else if (c.execution === 'headroom') {
+      assert.equal(c.bucket, 'capability', `${c.case_id}: headroom 只能是 capability`)
+    } else {
+      assert.fail(`${c.case_id}: 缺 execution（in_process / probe / headroom）`)
+    }
   }
 })
 
@@ -165,6 +181,27 @@ test('agent-eval ②：高频接缝 regression 集（>=7 条真实失效切片 v
     const reg05 = await call('present', { files: [{ path: 'drt_eval/final/v1.md' }] }, lead)
     assert.equal(reg05.isError, true)
     assert.match(reg05.error?.message ?? '', /readable-v1\.md|readiness\.json|HITL2/)
+
+    // Case 2b (reg-06): readiness.json missing integer counts -> invalid.
+    const reg06 = parseReadinessDeclaration(JSON.stringify({ version: 2, readiness: 'PASS', conditional: false }))
+    assert.equal(reg06.ok, false)
+
+    // Case 2c (reg-07): all present prerequisites except HITL2 -> blocked with HITL2 reason.
+    writeFileSync(join(bundle, 'review', 'readiness.json'), JSON.stringify({
+      version: 2,
+      readiness: 'PASS',
+      conditional: false,
+      counts: { critical: 0, major: 0, minor: 0, unverified: 0, rechecked_urls: 0 },
+    }))
+    writeFileSync(join(bundle, 'final', 'readable-v1.md'), '# Report\n')
+    const reg07 = await call('present', {
+      files: [
+        { path: 'drt_eval/final/readable-v1.md' },
+        { path: 'drt_eval/final/v1.md' },
+      ],
+    }, lead)
+    assert.equal(reg07.isError, true)
+    assert.match(reg07.error?.message ?? '', /HITL2/)
 
     // Case 3 (reg-04): readinessOfSources fail-closed when review/ dir lacks readiness.json
     const reg04 = readinessOfSources({ reviewText: '# R\nreadiness: PASS', declarationText: null, hasReviewDir: true })

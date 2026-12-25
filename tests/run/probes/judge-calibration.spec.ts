@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url'
 import {
   DEFAULT_CALIBRATION_THRESHOLDS,
   agrestiCoullCi95,
+  buildCalibrationBatchPrompt,
   buildPiAiJudgeOverlay,
   confusionMatrixMetrics,
   evaluateCalibrationDrift,
@@ -27,7 +28,9 @@ interface CorpusCase {
   expected_verdict: unknown
   expected_reject: boolean
   claim_text: string
+  evidence_excerpt?: string
   fetched_source_text: string
+  source_tier?: string
 }
 
 test('critic-calibration ①：24 条真实埋雷校准集契约与正负平衡检查', () => {
@@ -46,6 +49,23 @@ test('critic-calibration ①：24 条真实埋雷校准集契约与正负平衡�
     assert.equal(normalizeJudgeVerdict(item.expected_verdict).shouldReject, item.expected_reject)
     assert.ok(typeof item.claim_text === 'string' && item.claim_text.length > 10)
     assert.ok(typeof item.fetched_source_text === 'string' && item.fetched_source_text.length > 10)
+  }
+})
+
+test('critic-calibration prompt：材料性规则在场，且不向模型泄露金标/来源字段', () => {
+  const corpus = JSON.parse(readFileSync(CORPUS_PATH, 'utf8')) as { cases?: CorpusCase[] }
+  const first = (corpus.cases ?? [])[0]
+  assert.ok(first !== undefined, '校准集为空，无法构建 prompt')
+  const prompt = buildCalibrationBatchPrompt([{
+    case_id: first.case_id,
+    claim_text: first.claim_text,
+    evidence_excerpt: first.evidence_excerpt ?? '',
+    fetched_source_text: first.fetched_source_text,
+    ...(first.source_tier === undefined ? {} : { source_tier: first.source_tier }),
+  }])
+  assert.match(prompt, /材料性/, '校准 prompt 必须声明非关键细节不单独降级')
+  for (const leaked of ['expected_verdict', 'expected_reject', 'source_bundle', 'rationale']) {
+    assert.equal(prompt.includes(leaked), false, `校准 prompt 泄漏金标/来源字段：${leaked}`)
   }
 })
 

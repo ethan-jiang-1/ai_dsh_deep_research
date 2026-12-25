@@ -135,6 +135,7 @@
 | repo | `checks/lib/repo/smoke-lane` | `tests/checks/repo/smoke-lane.test.ts`<br>`tests/checks/shared/cli-exit-contract.test.ts` |
 | repo | `checks/lib/repo/staged-change-pairing` | `tests/checks/repo/staged-change-pairing.test.ts` |
 | repo | `checks/lib/repo/test-placement` | `tests/checks/repo/test-placement.test.ts`<br>`tests/checks/shared/pack-mirror.test.ts`<br>`tests/checks/shared/test-lanes.test.ts`<br>`tests/checks/shared/test-owner-mirror.test.ts` |
+| repo | `checks/lib/repo/type-escape-ledger` | `tests/checks/repo/semantic-guardrails.test.ts`<br>`tests/checks/repo/type-escape-ledger.test.ts` |
 | repo | `checks/lib/repo/wide-suppress` | `tests/checks/repo/wide-suppress.test.ts` |
 | shared | `checks/lib/shared/agent-preset` | `tests/run/shared/run-state.spec.ts` |
 | shared | `checks/lib/shared/artifact-freshness` | `tests/checks/shared/artifact-freshness.test.ts` |

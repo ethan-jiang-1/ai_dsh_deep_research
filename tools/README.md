@@ -84,9 +84,10 @@
 
 | 件 | 职责 |
 |---|---|
-| hooks/pre-commit | 提交门禁（`set -euo pipefail`）：`git diff --cached --check` + `hooks/write-boundary-check.ts` + 暂存改动面路由（`test/pre-commit-scope.ts`）跑 `--only` 门禁与静默测试（`test/run-silent.ts`；`PRE_COMMIT_FULL=1` 可强制全量）；`tools/env.sh` 幂等挂载 `core.hooksPath tools/hooks` |
+| hooks/pre-commit | 提交门禁（`set -euo pipefail`）：`git diff --cached --check` + `hooks/write-boundary-check.ts` + `hooks/type-escape-ratchet.ts` + 暂存改动面路由（`test/pre-commit-scope.ts`）跑 `--only` 门禁与静默测试（`test/run-silent.ts`；`PRE_COMMIT_FULL=1` 可强制全量）；`tools/env.sh` 幂等挂载 `core.hooksPath tools/hooks` |
 | hooks/pre-push | push 前增量类型门：POSIX `renice 10` 让路（`DR_TEST_NICE=0` 关闭）后只跑 `pnpm typecheck`（DSH 上游 `dsh-pre-push-checks` 分层）；全量 tests/构建/L2 留给 Push CI，不复制聚合检查；`repo-conventions` 门禁 + 注入案例把守其存在与内容 |
 | hooks/write-boundary-check.ts | `hooks/pre-commit` 的暂存区写边界检查薄壳（delegate → `checks/lib/harness/write-boundary.ts`）：拦截 `vendor/dsh/` 脏改、`notes/archived/` 冻结史改写、凭据文件及 `.claude/` / `CLAUDE.md` |
+| hooks/type-escape-ratchet.ts | 类型逃逸豁免账本的只降不升门：比较 base 提交与当前索引中的 `checks/type-escape-baseline.json`，禁止新增 occurrence、提高 seam cap 或延长到期日；pre-commit 默认 `--base HEAD`，CI 用 `--base HEAD^` |
 
 ## test/（非面测试管道件）
 

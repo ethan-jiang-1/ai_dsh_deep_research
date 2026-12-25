@@ -128,7 +128,7 @@ export const CHECK_CONFIG_OWNER_EDGES: ReadonlyArray<{
       'tests/checks/repo/waiver-metadata.test',
     ],
   },
-  { path: 'checks/type-escape-baseline.json', gates: [], tests: ['tests/checks/repo/semantic-guardrails.test', 'tests/checks/repo/waiver-metadata.test'] },
+  { path: 'checks/type-escape-baseline.json', gates: [], tests: ['tests/checks/repo/semantic-guardrails.test', 'tests/checks/repo/type-escape-ledger.test'] },
   { path: 'checks/waiver-metadata.json', gates: [], tests: ['tests/checks/repo/waiver-metadata.test'] },
 ]
 

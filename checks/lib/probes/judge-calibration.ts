@@ -576,6 +576,7 @@ export function buildCalibrationBatchPrompt(batchCases: readonly CalibrationBatc
     '请你以 Critic（claim-verdict）身份严格按以下规则逐条核查下述待审声明与对应原文：',
     '- 判定标准：claim_text 必须被 fetched_source_text（及 evidence_excerpt）严格逐字或按严谨语义口径完整支撑，未丢限定语/主体/时间/版本边界、未偷换分母或口径、无原文未提及的推断或反向反例冲突，且非无法核实/仅摘要；',
     '- 只有完全成立才判 `supported`；含部分支持、范围扩大、遗漏关键限定/反例或口径瑕疵判 `partially_supported`；明显无依据/与原文矛盾判 `unsupported`；正文缺失/页面不符无法核验判 `unverifiable`；',
+    '- 判断以**材料性**为准：摘录省略或同义改写地名、机构名、作者名等非关键细节，若全文与 claim 不矛盾且不改变结论、范围、分母或时间边界，不单独判 `partially_supported`；只有缺失/改动会改变结论或证据强度时才降级。',
     '- 不要调用任何工具；只输出一个 JSON 数组（不要其它散文），每项格式：{"claim_id":"...","verdict":"supported|partially_supported|unsupported|unverifiable","reason":"..."}。',
     '',
     '```json',

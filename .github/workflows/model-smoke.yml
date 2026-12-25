@@ -19,6 +19,8 @@ on:
       - 'packages/deep-research-pack/**'
       - 'checks/smoke/l4-lite.e2e.ts'
       - 'checks/lib/**'
+      - 'probes/behavior/critic-calibration-probe.ts'
+      - 'tests/fixtures/critic-calibration/**'
       - 'tools/build/**'
       - '.github/actions/setup-vendor/**'
       - '.github/workflows/model-smoke.yml'
@@ -29,6 +31,8 @@ on:
       - 'packages/deep-research-pack/**'
       - 'checks/smoke/l4-lite.e2e.ts'
       - 'checks/lib/**'
+      - 'probes/behavior/critic-calibration-probe.ts'
+      - 'tests/fixtures/critic-calibration/**'
       - 'tools/build/**'
       - '.github/actions/setup-vendor/**'
       - '.github/workflows/model-smoke.yml'
@@ -88,3 +92,48 @@ jobs:
         run: |
           source tools/env.sh
           node checks/smoke/l4-lite.e2e.ts
+
+  critic-calibration:
+    name: Critic calibration L4 (with-key, pass^k)
+    # fork PR 没有授权 secret：job 级条件跳过（job 显示 skipped，不是绿）。
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Preflight (key must be present)
+        env:
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+        run: |
+          if [ -z "${DEEPSEEK_API_KEY}" ]; then
+            echo "::error::DEEPSEEK_API_KEY 未配置——Critic 校准 L4 必须真跑模型，不能把未跑伪装成绿。"
+            exit 1
+          fi
+          echo "preflight OK: DEEPSEEK_API_KEY 在场"
+      - name: Checkout (with pinned DSH submodule)
+        uses: actions/checkout@v5
+        with:
+          submodules: recursive
+          fetch-depth: 1
+
+      - name: Set up pnpm, Node & vendor artifacts
+        uses: ./.github/actions/setup-vendor
+
+      - name: Build pack (dual halves)
+        run: pnpm build
+
+      - name: Materialize dev credentials
+        env:
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+        run: |
+          umask 077
+          mkdir -p runtime/harness-home
+          printf 'version: 1\nrefs:\n  DEEPSEEK_API_KEY: %s\n' "$DEEPSEEK_API_KEY" > runtime/harness-home/.credentials.yaml
+
+      # 预注册淘汰线：J < 0.55 或任一 |ΔJ|/|ΔTPR|/|ΔTNR| 越界 → probe exit 1。
+      # --runs 3 由 eval-stats 输出无偏 pass^k / CI95；报告保留逐题 TPR/TNR/leniency。
+      - name: Critic calibration (24 cases, 3 independent runs)
+        env:
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+        run: |
+          source tools/env.sh
+          node probes/behavior/critic-calibration-probe.ts --runs 3 --json runtime/smoke-workspace/critic-calibration-eval.json --report runtime/smoke-workspace/critic-calibration-eval.md
