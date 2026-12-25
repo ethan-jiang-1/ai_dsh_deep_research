@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 已修
 severity: P2
 opened: 2026-12-25
 source: e2e
@@ -7,11 +7,11 @@ source: e2e
 
 # BUG-1235：showcase-home 标杆夹具 readiness.json 自相矛盾（PASS + unverified=1）→ 驾驶舱显示「审查未定」
 
-> 严重级别：P2｜发现：2026-12-25｜状态：排查中
+> 严重级别：P2｜发现：2026-12-25｜状态：已修（2026-12-25 story-e2e-round1 自授权修复）
 
 ## 抓法
 
-Story Charter 第一轮 SC-06（[题名页](../research/story-e2e-round1/README.md)）：真 DSH Web + 真 Chromium，`withExploratorySession` seed=`tests/fixtures/showcase-home`，打开已交付会话 → 终稿页签（读者版）看 state/banner。脚本 = `runtime/story-e2e-round1/sc06b-showcase.ts`（运行区，gitignored）。
+Story Charter 第一轮 SC-06（[题名页](../../research/story-e2e-round1/README.md)）：真 DSH Web + 真 Chromium，`withExploratorySession` seed=`tests/fixtures/showcase-home`，打开已交付会话 → 终稿页签（读者版）看 state/banner。脚本 = `runtime/story-e2e-round1/sc06b-showcase.ts`（运行区，gitignored）。
 
 ## 症状
 
@@ -29,7 +29,7 @@ showcase-home 的已交付会话「DSH 插件组合架构与研究工作台评�
 - 表面 / 边界：pack lib（fixture 数据） / 浏览器（真 Chromium 驾驶舱）
 - DSH 不变量：fail-loud（声明非法被如实显示「审查未定」；错在夹具自身，不在渲染）
 - 触及面：测试夹具（`tests/fixtures/showcase-home`）——不是产品行为
-- 授权：未授权（只报不修）
+- 授权：自授权（P2 修理型修复，2026-12-25）— 夹具 + cheap 守卫
 - 批：story-e2e-round1 — 同批：none；批 Note：—
 
 ## 复现
@@ -58,12 +58,42 @@ showcase-home 的已交付会话「DSH 插件组合架构与研究工作台评�
 - 同机制第 1 次｜处置：类修 — 夹具与消费者（readiness parser）之间没有对账；showcase fixture spec 只验存在性，不验语义。
 - 缺口的类级守卫候选：showcase fixture spec 加 `readinessOfSources` 对账（对已交付 run 期望 `pass === true`；或显式记录期望态），否则夹具漂移会静默带进 `pnpm demo`。
 
-## 修法（候选，未定）
+## 修法
 
-- 方案 A：把 `review/readiness.json` 改成与 claims/verdicts 自洽的合法声明（当前 claims 有 2 条风险：C5 partial、C6 UNVERIFIED → 若保持 `unverified=1`，readiness 只能是 FAIL；若要 PASS，须同时把 C6 的 verdict 改成已支持并改 counts，与 `showcase-fixture.spec.ts` 的「2 条风险」断言冲突，不能只改计数）。
-- 方案 B：若标杆示范有意展示「审查未定」态，则修 fixture README/导览文案的预期，并把它写成期望而不是漂移。
-- 同时补 cheap 守卫（见上）。
+- `verdicts.json` 给 C6 补 `verdict: "partial"`（C6 的 claim 文本本身写「仍需额外长期压测」→ 部分支持）；`joinClaimsVerdicts` 后 counts：supported 4 / partial 2 / unverified 0。
+- `review/readiness.json` 的 `counts.unverified` 1 → 0（与 claims 一致），readiness 仍 PASS；`review.md` 摘要改口径（C6 记 partial）。
+- cheap 守卫：`tests/cockpit/lib/run/showcase-fixture.spec.ts` 新增 `readinessOfSources` 对账测试（`source === 'declaration'`、`pass === true`）。
 
 ## 修复判据
 
-未写（只报不修；翻「修复就绪」前补）。
+- 守卫测试 `node_modules/.bin/vitest run --project spec tests/cockpit/lib/run/showcase-fixture.spec.ts` 全绿（新增断言 `source === 'declaration'` 且 `pass === true`）。
+- 负控：修复前同命令红（`source: invalid`，detail 见复现）；修复后绿。
+- 既有「6 条主张含 2 条风险项 / supported=4」断言仍绿（C6 partial 仍属 risk）。
+- 浏览器回归：`sc06b-showcase.ts` 重跑后工具栏不再出现「审查未定」。
+
+## 修复关联
+
+none — 机械/局部修复（story-e2e-round1）。
+
+## 修复落地（2026-12-25）
+
+```json fix-evidence
+{
+  "changes": [
+    "tests/fixtures/showcase-home/workspace/research-workspace/drt_dsh-plugin-ecosystem-2026/verdicts.json",
+    "tests/fixtures/showcase-home/workspace/research-workspace/drt_dsh-plugin-ecosystem-2026/review/readiness.json",
+    "tests/fixtures/showcase-home/workspace/research-workspace/drt_dsh-plugin-ecosystem-2026/review.md",
+    "tests/cockpit/lib/run/showcase-fixture.spec.ts"
+  ],
+  "red": {
+    "command": "node_modules/.bin/vitest run --project spec tests/cockpit/lib/run/showcase-fixture.spec.ts",
+    "exit": 1,
+    "output": "Tests 1 failed | 4 passed (5) — readiness 必须走合法声明：review/readiness.json 不合法：readiness=PASS 要求 counts.critical=0 且 counts.unverified=0（当前 critical=0, unverified=1）"
+  },
+  "green": {
+    "command": "node_modules/.bin/vitest run --project spec tests/cockpit/lib/run/showcase-fixture.spec.ts",
+    "exit": 0
+  },
+  "guard": { "path": "tests/cockpit/lib/run/showcase-fixture.spec.ts" }
+}
+```

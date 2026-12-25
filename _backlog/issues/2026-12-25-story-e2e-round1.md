@@ -9,15 +9,15 @@ opened: 2026-12-25
 
 **问题与期望结果：** 最近 8 轮 classics 探索（379 张卡）来源几乎全是 contract / gate / audit / toolchain，`e2e` 来源 0 张、`runtime` 2 张——「从用户旅程走一遍」的发现通道没有开。2026-12-25 用户直派用 Story Charter 做一轮端到端探索并「要报 BUG 出来」。期望：用真浏览器走核心研究链路，找到 contract 扫描看不到的缺陷；找到后按仓规落卡、留证，并判断能否下沉成便宜回归。
 
-**当前情况：** 第一轮已跑完并落卡（研究题 = [story-e2e-round1](../research/story-e2e-round1/README.md)）：
+**当前情况：** 第一轮已跑完并落卡（研究题 = [story-e2e-round1](../research/story-e2e-round1/README.md)）；BUG-1235 已按 P2 自授权修复（C6 补 partial → counts.unverified 0；`showcase-fixture.spec.ts` 加 `readinessOfSources` 守卫，红→绿）：
 - 5 条 Story Charter → 实跑 SC-01/02/03/04（部分）/06，SC-05 未跑；
-- **产出 [BUG-1235](../bugs/BUG-1235-showcase-readiness-contradiction.md)**（P2 · e2e）：showcase-home 标杆夹具 `review/readiness.json` 自报 PASS 但 `counts.unverified=1` → 被 BUG-872 判非法 → 驾驶舱显示「审查未定——无法确认最新审查结论」；
+- **产出 [BUG-1235](../_archived/fixed_bugs/BUG-1235-showcase-readiness-contradiction.md)**（P2 · e2e，已修）：showcase-home 标杆夹具 `review/readiness.json` 自报 PASS 但 `counts.unverified=1` → 被 BUG-872 判非法 → 驾驶舱显示「审查未定——无法确认最新审查结论」；修法 = C6 补 partial verdict（claims 仍 2 条风险）→ counts.unverified 0，`showcase-fixture.spec.ts` 新增 `readinessOfSources` 守卫（先红后绿）。
 - SC-01（终稿读台/专注阅读/滚动/版本对抗）、SC-02（归档恢复）、SC-03（研究档案跨会话打开终稿）、SC-04（开题默认写盘+reload 读回+坏文件告警）均绿；SC-04 的 auto 清空未复验。
-- 本轮**未新增/退役测试资产**：BUG-1235 的 cheap 守卫候选（showcase fixture spec 调 `readinessOfSources`）写在卡里，夹具定态前先加会红。
+- 本轮下沉 1 条 cheap 守卫（`tests/cockpit/lib/run/showcase-fixture.spec.ts` 的 readiness 对账），无慢资产被吸收/退役。
 
-**未决问题：** ① BUG-1235 的夹具要改成哪种态（PASS 还是「审查未定」）？当前 claims 有 2 条风险（C5 partial / C6 UNVERIFIED），要 PASS 必须改 verdict 与 counts，会撞 showcase-fixture.spec 的「2 条风险」断言。② 是否把 Story Charter 模板写进 [exploratory-verification SKILL](../../.agents/skills/exploratory-verification/SKILL.md) 并固化；③ 是否把「showcase fixture readiness 对账」这类夹具语义守卫做成 cheap test；④ 下一轮补 SC-05 / SC-02 reload / SC-03 孤儿续跑。
+**未决问题：** ① 是否把 Story Charter 模板写进 [exploratory-verification SKILL](../../.agents/skills/exploratory-verification/SKILL.md) 并固化；② 下一轮补 SC-05 / SC-02 reload / SC-03 孤儿续跑 / SC-04 auto 清空；③ 是否把「夹具语义对账」做成常规守卫（本轮只做了 showcase readiness 这一条）。
 
-**下一步：** 等用户拍板 ①（夹具定态）后：修夹具 + 同 diff 补 cheap 守卫（先红后绿）；再决定是否把 Story Charter 模板固化进 skill。②③ 的取舍见研究题 [执行记录](../research/story-e2e-round1/2026-12-25-execution.md)。
+**下一步：** BUG-1235 已修并归档（[卡](../_archived/fixed_bugs/BUG-1235-showcase-readiness-contradiction.md)）。② 下一轮补未跑边界；①③ 的取舍见研究题 [执行记录](../research/story-e2e-round1/2026-12-25-execution.md)。
 
 ## 已知与未决
 

@@ -41,6 +41,14 @@
       "reason": "常规规模量化结论成立，超百卡规模属未覆盖边界，已显性标注。",
       "rechecked_urls": ["https://benchmarks.example.org/agent-ux-latency-2026"],
       "source_tier_ok": true
+    },
+    {
+      "claim_id": "C6",
+      "verdict": "partial",
+      "quote": "第三方 profile 叠加 schedule-bundle 后的跨时区定时追踪路径仅做常规验证，长期稳定性尚未覆盖",
+      "reason": "常规路径可复现；跨时区长期稳定性未实测，记部分支持（长期压测仍是缺口）。",
+      "rechecked_urls": [],
+      "source_tier_ok": true
     }
   ]
 }

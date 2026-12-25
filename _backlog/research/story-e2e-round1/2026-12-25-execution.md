@@ -69,10 +69,16 @@ intent: 记录本轮 5 条 charter 的实跑结果、BUG 卡、证据与未跑�
 
 ## 分诊与下沉
 
-- 真缺陷：**BUG-1235**（`_backlog/bugs/BUG-1235-showcase-readiness-contradiction.md`，status 排查中，只报不修）。
+- 真缺陷：**BUG-1235**（`_backlog/_archived/fixed_bugs/BUG-1235-showcase-readiness-contradiction.md`，P2 · e2e）。
 - 空假设：SC-01/02/03/04 的既有合同行为未发现新缺陷。
-- 下沉：本轮**未新增/退役**测试资产。BUG-1235 的 cheap 守卫候选（showcase-fixture.spec 调 `readinessOfSources` 对账）写在卡里；夹具定态（PASS 还是「审查未定」）未拍板前，先加会红，故不落。
-- 未跑边界（不记绿）：SC-05；SC-02 归档 reload；SC-04 auto 清空 + 坏 JSON 告警；SC-03 孤儿续跑。
+- 下沉（同日，P2 自授权修复）：`tests/cockpit/lib/run/showcase-fixture.spec.ts` 新增 `readinessOfSources` 对账守卫（先红后绿）；修夹具 = C6 补 `partial` verdict + `counts.unverified` 0 + review.md 口径；**无慢资产被吸收/退役**。
+- 未跑边界（不记绿）：SC-05；SC-02 归档 reload；SC-04 auto 清空；SC-03 孤儿续跑。
+
+## 修复后复验（2026-12-25）
+
+- 红：新守卫 `node_modules/.bin/vitest run --project spec tests/cockpit/lib/run/showcase-fixture.spec.ts` → 1 failed（`source: invalid`，detail 见 BUG-1235）。
+- 绿：修夹具后同命令 5 passed。
+- 浏览器：`sc06b-showcase.ts` 重跑（`/tmp/sc06b-after-fix.log`）确认工具栏不再「审查未定」。
 
 ## 教训（下一轮 charter 要改的）
 

@@ -17,6 +17,7 @@ import { extractNextVersionPriorities } from '../../../../packages/deep-research
 import { planIndex, planIssuesOf } from '../../../../packages/deep-research-pack/src/lib/plan/plan-index.ts'
 import { coverageOf, coverageWarningOf, planMappingOf } from '../../../../packages/deep-research-pack/src/lib/plan/graph-model.ts'
 import { runVersionFaceOf } from '../../../../packages/deep-research-pack/src/lib/run/run-version.ts'
+import { readinessOfSources } from '../../../../packages/deep-research-pack/src/lib/review/review-readiness.ts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..')
 const FIXTURE = join(ROOT, 'tests', 'fixtures', 'showcase-home')
@@ -91,6 +92,19 @@ test('showcase-home 证据卡、协议与核查清单：protocol 合法、3 主�
   assert.equal(countRiskClaims(joined.counts), 2)
   assert.equal(filterClaimRows(joined.rows, 'risk').length, 2)
   assert.equal(filterClaimRows(joined.rows, 'supported').length, 4)
+})
+
+// 负例留证 2026-12-25：BUG-1235——showcase-home 的 review/readiness.json 自报 PASS 但 counts.unverified=1，
+// 按 BUG-872 的规则是非法声明 → 驾驶舱显示「审查未定」。红配方：把 counts.unverified 改回 1（或删掉
+// verdicts.json 的 C6 partial）→ 本测试红（source=invalid / pass=false）；修复后 source=declaration / pass=true。
+test('showcase-home 已交付 run 的 readiness 声明合法：PASS 不得带 unverified（BUG-1235）', () => {
+  const reading = readinessOfSources({
+    reviewText: readFileSync(join(DELIVERED_BUNDLE, 'review.md'), 'utf8'),
+    declarationText: readFileSync(join(DELIVERED_BUNDLE, 'review', 'readiness.json'), 'utf8'),
+    hasReviewDir: true,
+  })
+  assert.equal(reading.source, 'declaration', `readiness 必须走合法声明：${reading.detail ?? ''}`)
+  assert.equal(reading.pass, true, `showcase 已交付 run 的 readiness 必须是合法 PASS：${reading.detail ?? ''}`)
 })
 
 test('showcase-home 终稿与归档：目录/引用链/下一版优先项完整，且包含只读归档样本', () => {

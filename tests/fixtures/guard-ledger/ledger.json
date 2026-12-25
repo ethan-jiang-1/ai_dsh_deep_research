@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "scope": "全量闭集：D-1（24）+ D-2（17）+ 批 A–G（BUG-160..218，49）+ 2026-12-05 批 BUG-640..656 + 2026-12-21 至 2026-12-23 classics 第三至第七轮（BUG-910–1196）；oracleType 与 asset-ledger 同源双向对账；反向：守卫标题声称的 BUG-nnn（≥191）必须入账。最新覆盖 BUG-1234。",
+  "scope": "全量闭集：D-1（24）+ D-2（17）+ 批 A–G（BUG-160..218，49）+ 2026-12-05 批 BUG-640..656 + 2026-12-21 至 2026-12-23 classics 第三至第七轮（BUG-910–1196）；oracleType 与 asset-ledger 同源双向对账；反向：守卫标题声称的 BUG-nnn（≥191）必须入账。最新覆盖 BUG-1235。",
   "bugs": [
     {
       "id": "BUG-001",
@@ -8474,6 +8474,14 @@
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "回退 walkNoteTree symlink 拒收 → BUG-1234 红"
+    },
+    {
+      "id": "BUG-1235",
+      "mechanism": "showcase-home readiness.json 自报 PASS 但 counts.unverified=1（BUG-872 判非法）→ 驾驶舱「审查未定」；C6 补 partial verdict + counts.unverified 0，showcase-fixture.spec 用 readinessOfSources 对账",
+      "guard": "tests/cockpit/lib/run/showcase-fixture.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "把 counts.unverified 改回 1（或删 C6 partial）→ showcase-fixture.spec 的 BUG-1235 用例红（source=invalid）"
     }
   ]
 }
