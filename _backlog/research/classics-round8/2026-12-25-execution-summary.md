@@ -7,7 +7,7 @@ intent: 记录第八轮 12 条轨道的实际产出、oracle 类型、缺陷聚�
 
 锚点 `893d425b`（工作树干净）；用户 2026-12-25 直派「消化 RE-51 × RE-31 → 计划新一轮 → 直接报 `_backlog/bugs`，暂时别修」。
 本轮新增 **38 张 P1**：`BUG-1197–1234`，无 P0 分诊。来源分布：contract 13 · gate 12 · audit 10 · runtime 2 · toolchain 1。
-`pnpm backlog:gc --next-bug-id` 开工时给出 1197；未改任何生产代码，未改 `vendor/dsh/`，未调用真模型/网络。
+`pnpm backlog:gc --next-bug-id` 开工时给出 1197；探索阶段未改生产代码，未改 `vendor/dsh/`，未调用真模型/网络。随后用户 2026-12-25 直派全部修复，六波修复记录见 [2026-12-25-fix-record.md](2026-12-25-fix-record.md)，最终 38/38 已修归档。
 
 ## 轨道与产出
 
@@ -38,7 +38,7 @@ intent: 记录第八轮 12 条轨道的实际产出、oracle 类型、缺陷聚�
 ## 证据与边界
 
 - 所有复现命令在 `runtime/bughunt8/<track>/`（gitignored；每条卡内带最小命令与期望/实际）。
-- 开工和收尾的 `node checks/verify/verify.ts` 全绿；**未跑** `pnpm test`（本轮零生产代码变更，且只报不修）；`pnpm backlog:gc --apply` 未跑（只报不修）。
+- 开工时的 `node checks/verify/verify.ts` 全绿；探索阶段未跑 `pnpm test`（零生产代码变更）。修复后按波补了红/绿守卫、ledger 与 `backlog:gc --apply`，见 [2026-12-25-fix-record.md](2026-12-25-fix-record.md)。
 - Windows 未验证；真模型 / 真浏览器 / 真 tarball 安装本轮未重跑；这些未跑不冒充通过。
 - 没有发现可信 P0 分诊：未把普通 P1 抬成 P0。下一轮如果进入修复，应先看本轮聚类与 round-7 同名残余。
 

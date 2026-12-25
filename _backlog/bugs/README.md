@@ -34,7 +34,7 @@
 
 2026-12-23 第七轮 classics 探索批（RE-51 × RE-31 全仓六轨深扫 + 动态复现，BUG-1135–BUG-1196，62 张，建卡原貌）：contract 36 · gate 12 · toolchain 10 · audit 4 · runtime / e2e 0。
 
-2026-12-25 第八轮 classics 探索批（后第七轮质量加固面低信心边界，BUG-1197–BUG-1234，38 张，建卡原貌）：contract 13 · gate 12 · audit 10 · toolchain 1 · runtime / e2e 0。
+2026-12-25 第八轮 classics 探索批（后第七轮质量加固面低信心边界，BUG-1197–BUG-1234，38 张，建卡原貌）：contract 13 · gate 12 · audit 10 · runtime 2 · toolchain 1 · e2e 0。
 
 ## 活跃列表
 
