@@ -14,7 +14,9 @@ test('BUG-1237：Interaction and shortcuts 不是泄漏；独立 Shortcuts 行�
   const localeSource = readFileSync(GENERAL_LOCALE, 'utf8')
   const interaction = /'general\.group\.interaction':\s*'([^']+)'/.exec(localeSource.split('\n').find(line => line.includes('Interaction and shortcuts')) ?? '')
   assert.ok(interaction !== null, 'vendor en 词典应含 Interaction and shortcuts')
-  assert.deepEqual(settingsLeakHits(interaction[1]), [], 'vendor 真实 en 分组标题不得被当成泄漏')
+  const interactionLabel = interaction[1]
+  assert.ok(interactionLabel !== undefined, 'vendor en 词典 Interaction and shortcuts 值必须可读')
+  assert.deepEqual(settingsLeakHits(interactionLabel), [], 'vendor 真实 en 分组标题不得被当成泄漏')
   assert.deepEqual(settingsLeakHits('General\nModels\nInteraction and shortcuts'), [])
   assert.deepEqual(settingsLeakHits('Settings\nShortcuts\nClose'), ['Shortcuts'])
   assert.deepEqual(settingsLeakHits('General\nModels'), [])
