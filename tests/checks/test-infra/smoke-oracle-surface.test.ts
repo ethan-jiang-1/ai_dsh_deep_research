@@ -2,7 +2,8 @@
 //   ① cost：fast / medium / slow / manual；
 //   ② uniqueClaim：只有它能证的那一句话；
 //   ③ oracle：判据核的直测路径（tests/ 或 mcp/tests/），或 `none: <理由>`（为什么没有可直测的核）；
-//   ④ sunset：什么条件下退役/合并。
+//   ④ sunset：什么条件下退役/合并；
+//   ⑤ noClaim：这条明确证明不了什么（与 uniqueClaim 成对，防把「绿」读过头）。
 //
 // 为什么需要：`smoke-registry` 只对账「盘上每个 smoke 有 CI/dev-only 归属」；202s 的
 // `gates.e2e` 与 1s 的 `handoff.e2e` 在表里同权，没人能回答「它唯一证明什么、判据核在
@@ -24,6 +25,7 @@ interface SmokeOracleEntry {
   tier?: string
   reason?: string
   uniqueClaim: string
+  noClaim: string
   sunset: string
   oracle: string[]
 }
@@ -46,6 +48,8 @@ test('smoke 资产账：每条 smoke 有 cost/uniqueClaim/oracle/sunset，oracle
     assert.ok(['e2e', 'entry', 'support'].includes(entry.lane), `${file} 的 lane 非法：${entry.lane}`)
     assert.equal(typeof entry.uniqueClaim, 'string', `${file} 缺 uniqueClaim`)
     assert.ok(entry.uniqueClaim.trim().length >= 10, `${file} 的 uniqueClaim 太短（要写「只有它能证什么」）`)
+    assert.equal(typeof entry.noClaim, 'string', `${file} 缺 noClaim`)
+    assert.ok(entry.noClaim.trim().length >= 10, `${file} 的 noClaim 太短（要写「这条明确证明不了什么」）`)
     assert.equal(typeof entry.sunset, 'string', `${file} 缺 sunset`)
     assert.ok(entry.sunset.trim().length >= 10, `${file} 的 sunset 太短（要写退役/合并条件）`)
     assert.ok(Array.isArray(entry.oracle) && entry.oracle.length > 0, `${file} 的 oracle 必须是非空数组（没有核就写 none: 理由）`)

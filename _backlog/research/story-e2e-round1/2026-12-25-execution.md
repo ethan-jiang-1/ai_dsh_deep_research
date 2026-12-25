@@ -5,6 +5,8 @@ intent: 记录本轮 5 条 charter 的实跑结果、BUG 卡、证据与未跑�
 
 # Story Charter 第一轮 — 执行记录
 
+> 第二轮补跑（SC-05 / reload / auto / 孤儿 / 真安装 / 门禁候选）见 [2026-12-25-round2-boundaries-and-candidates.md](2026-12-25-round2-boundaries-and-candidates.md)。
+>
 > 锚点 HEAD `eedeb06e`（2026-12-25，工作树干净）｜载体 `withExploratorySession`（真 DSH Web + 真 Chromium，keyless）｜脚本在 `runtime/story-e2e-round1/`（gitignored），日志在 `/tmp/sc*.log`。
 > 主机 load 70–177（其他仓占用）：Preview Notice 会迟到并吞点击 → 脚本加 `clearOverlays` 重试；个别结果受时序影响，已在下文逐条标注「未跑」而不是记绿。
 

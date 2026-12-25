@@ -4,6 +4,7 @@
     "reason": "真模型档：cdp-probe --ask 会触发模型；CI keyless 不跑",
     "cost": "slow",
     "uniqueClaim": "真模型交互探针 --ask：空闲 Send / 在飞 Queue 双路径 + journal 落盘对账",
+    "noClaim": "不证明真实模型输出质量/延迟 SLA；不证明 keyless 路径（本件需真模型）。",
     "oracle": [
       "tests/run/channel/inject-reconcile.spec.ts",
       "tests/run/probes/probe-send-target.spec.ts"
@@ -16,6 +17,7 @@
     "reason": "隔离 Git 仓验证真实索引读取与替代索引，不运行主仓提交",
     "cost": "fast",
     "uniqueClaim": "索引 JSON 棘轮读取暂存 blob 并拒绝违规及策略漂移",
+    "noClaim": "不证明完整 hook 链（只直调扫描器）；不证明扫描域之外的 JSON 读取点。",
     "oracle": [
       "tests/checks/harness/no-raw-json-parse.test.ts"
     ],
@@ -27,6 +29,7 @@
     "reason": "隔离真实入口终态验证释放故障，不执行回放场景",
     "cost": "fast",
     "uniqueClaim": "snapshot 入口释放失败时不打印 ALL PASS 且保留失败或未跑退出语义",
+    "noClaim": "不证明真实回放场景；只证入口终态与优先级。",
     "oracle": [
       "tests/run/harness/run-lock.spec.ts"
     ],
@@ -38,6 +41,7 @@
     "reason": "隔离真实子进程及后代验证快照入口使用的进程组收割契约",
     "cost": "fast",
     "uniqueClaim": "已 detach 的子进程和忽略 SIGTERM 的后代都由同组 SIGTERM→SIGKILL 收割，并在组不再存在后才返回成功",
+    "noClaim": "不证明 Windows 或自行 setsid 的进程组；不证明真实回放内容。",
     "oracle": [
       "tests/run/harness/run-lock.spec.ts"
     ],
@@ -49,6 +53,7 @@
     "reason": "隔离真实入口循环验证中断与清理失败后不再启动后续场景",
     "cost": "fast",
     "uniqueClaim": "snapshot 回放入口在 SIGTERM 或清理未确认后不再 boot 下一场，并保留未确认现场的运行锁",
+    "noClaim": "不证明真实回放内容；只证中断/清理失败后不再 boot 下一场。",
     "oracle": [
       "tests/run/harness/replay-lifecycle.spec.ts"
     ],
@@ -60,6 +65,7 @@
     "reason": "跨进程锁所有权与写失败恢复证据，按锁改动触发",
     "cost": "fast",
     "uniqueClaim": "真实独立进程争用时保留活属主且 owner 写入失败时保留接管门并显式报告",
+    "noClaim": "不证明 NFS 等共享文件系统上的锁；不证明 snapshot 入口的残留锁策略。",
     "oracle": [
       "tests/run/harness/run-lock.spec.ts"
     ],
@@ -71,6 +77,7 @@
     "reason": "channel-start.e2e 的隔离夹具归档构造支援件，无独立 CI 入口",
     "cost": "fast",
     "uniqueClaim": "channel-start.e2e 隔离夹具归档与外部适配器脚本构造",
+    "noClaim": "support 支援件，无独立断言；不证明任何行为。",
     "oracle": [
       "none: 支援件；行为断言归 channel-start.e2e 主壳"
     ],
@@ -82,6 +89,7 @@
     "job": "keyless",
     "cost": "medium",
     "uniqueClaim": "两个公开run启动入口共享唯一所有者；竞争、失败与取消完成后外部子进程静默且锁状态正确",
+    "noClaim": "不证明真模型 run 内容；不证明 GUI 入口。",
     "oracle": [
       "tests/checks/channel/start-lock.test.ts",
       "tests/run/channel/run-driver-contract.spec.ts"
@@ -93,6 +101,7 @@
     "tier": "nightly",
     "cost": "fast",
     "uniqueClaim": "CLI 退出码三态在真入口可区分：usage/前置缺席 = 2、真失败 = 1、全 SKIP = 2",
+    "noClaim": "不证明各入口的语义断言；只证退出码三态。",
     "oracle": [
       "tests/checks/shared/cli-exit-contract.test.ts"
     ],
@@ -104,6 +113,7 @@
     "reason": "真模型档：需要活 HITL 挂起；CI keyless 不跑",
     "cost": "slow",
     "uniqueClaim": "真模型 HITL 活标题/挂起自动展开/代答盘侧落盘",
+    "noClaim": "不证明 keyless 行为；不证明其它页签；不证明模型质量。",
     "oracle": [
       "tests/run/channel/hitl-provenance.spec.ts",
       "tests/run/channel/ask-drive.spec.ts"
@@ -116,6 +126,7 @@
     "reason": "client-load 的磁盘参考选择支援件，无独立 CI 入口",
     "cost": "medium",
     "uniqueClaim": "client-load 磁盘参考选择支援件：绑定会话/参考选择",
+    "noClaim": "support 支援件；不证明 UI 行为。",
     "oracle": [
       "tests/run/harness/client-load-select.spec.ts"
     ],
@@ -127,6 +138,7 @@
     "reason": "种子夹具 materialize 支援件（client-load --seed 调用）",
     "cost": "medium",
     "uniqueClaim": "seed home materialize：组名/zstd 两帧/mtime/占位替换",
+    "noClaim": "support 支援件；不证明 UI 行为。",
     "oracle": [
       "none: 支援件；seed 形状由 client-load.entry 的 --seed 实跑覆盖"
     ],
@@ -138,6 +150,7 @@
     "reason": "client-load 通用物理几何、活 DOM 命中率与 @media print 对比度审计支援件",
     "cost": "medium",
     "uniqueClaim": "Chromium DOM 物理几何与宿主样式活 DOM 命中率审计封装",
+    "noClaim": "support 支援件；不证明 UI 行为。",
     "oracle": [
       "tests/run/harness/viewport-geometry.spec.ts"
     ],
@@ -149,6 +162,7 @@
     "reason": "client-load 窗口拖拽区几何抽检（isDraggableAt）与 /api/remote.mux WS 断连恢复支援件",
     "cost": "medium",
     "uniqueClaim": "Chromium 窗口拖拽区防吞控件神谕与 WebSocket 断连保草稿封装",
+    "noClaim": "support 支援件；不证明 UI 行为。",
     "oracle": [
       "tests/run/harness/browser-tripwire.spec.ts"
     ],
@@ -159,6 +173,7 @@
     "tier": "nightly",
     "cost": "slow",
     "uniqueClaim": "驾驶舱真浏览器薄装配冒烟：lib/client.js 实载、角色选择器、Host 投影标、真 CSS 轨道/滚动口/480px 窄屏几何、/research-defaults 写盘往返与零 pageerror",
+    "noClaim": "不证明真模型 / 真安装 / 跨会话；不证明 CSS 几何之外的产品语义。",
     "oracle": [
       "tests/cockpit/client/browser-plugin.spec.ts",
       "tests/cockpit/client/cockpit-truth-matrix.spec.ts",
@@ -179,6 +194,7 @@
     "reason": "en locale overlay + 真浏览器；专守 S30 真实 CSS 宽度/截断几何断言（S29 单数计数已下沉至 cockpit-truth-matrix.spec.ts）",
     "cost": "medium",
     "uniqueClaim": "观察面英文真实浏览器几何断言：主 tab 完整可读（scrollWidth ≤ clientWidth，jsdom 无法度量）+ 零 pageerror",
+    "noClaim": "不证明 zh 路径或其它视口；只证 en 下主 tab 几何。",
     "oracle": [
       "tests/cockpit/shared/i18n.spec.ts",
       "tests/cockpit/client/locales/client-locale.spec.ts",
@@ -192,6 +208,7 @@
     "job": "deploy",
     "cost": "medium",
     "uniqueClaim": "doctor 安装形状判据：缺 pack/engines 不匹配/坏设置/不改写 profile 依赖，且明确运行时装载未验证",
+    "noClaim": "不证明运行时装载（doctor 只查安装形状）。",
     "oracle": [
       "tests/pack/scripts/doctor-core.spec.ts"
     ],
@@ -203,6 +220,7 @@
     "job": "deploy",
     "cost": "fast",
     "uniqueClaim": "真 HttpFetchProvider 遇外层 localTimeoutMs deadline 时归一 WEB_FETCH_TIMEOUT 并触发 API 回退、调用方主动 abort 绝不回退（BUG-488）+ 真 WebRuntime 上 provider 注册是 effect 域的（dispose 撤回 / 重挂洁净 / 服务不被连带拆除）",
+    "noClaim": "不证明真实第三方站点内容；只证 timeout / abort 语义与回退。",
     "oracle": [
       "tests/pack/fetch-fallback/fetch-fallback-orchestration.spec.ts"
     ],
@@ -214,6 +232,7 @@
     "job": "keyless",
     "cost": "slow",
     "uniqueClaim": "注入回归经真实 verify 入口点名报红 + 零注入对照组",
+    "noClaim": "不证明全部门禁的语义正确性；只证注入回归会红 + 对照绿。",
     "oracle": [
       "tests/checks/harness/verify-gates.test.ts"
     ],
@@ -225,6 +244,7 @@
     "job": "keyless",
     "cost": "fast",
     "uniqueClaim": "export-handoff 产物边界 + HANDOFF 接收指令",
+    "noClaim": "不证明真实跨机 handoff。",
     "oracle": [
       "none: git archive 传输面，无独立判据核"
     ],
@@ -236,6 +256,7 @@
     "reason": "真模型档：需要 DEEPSEEK_API_KEY；CI keyless 不跑",
     "cost": "slow",
     "uniqueClaim": "全角色真模型响应 + scout web_search 调用",
+    "noClaim": "不证明完整 run 的交付质量（L4 全量另有判据）。",
     "oracle": [
       "none: 真模型行为，无 keyless oracle"
     ],
@@ -247,6 +268,7 @@
     "job": "deploy",
     "cost": "medium",
     "uniqueClaim": "钉版 dsh（∈ engines.dsh）上装 tarball：market/显示面 + readPluginMeta + web token 换 cookie 首页 200 + T5 包目录零写入/假 token 零泄漏 + remove 回落且保留工作区用户文件",
+    "noClaim": "不证明运行时装载（另有 release.entry / product-boot）。",
     "oracle": [
       "tests/checks/harness/clean-room-policy.test.ts",
       "tests/pack/contract/data-plane-invariants.spec.ts"
@@ -259,6 +281,7 @@
     "reason": "method-library-tool.e2e 的真 Loader 装配支援件，无独立 CI 入口",
     "cost": "fast",
     "uniqueClaim": "真 Loader 冒烟共享装配：src 模式 + tsx 源导入 + 隔离 headless profile 里链接本包",
+    "noClaim": "support 支援件；不证明 UI 行为。",
     "oracle": [
       "none: 支援件；装配正确性由 method-library-tool.e2e 的真跑通过证明"
     ],
@@ -270,6 +293,7 @@
     "reason": "T0 已进默认 pnpm test；T1–T3 跨插件契约（sdk-wire / mcp-wire / cleanroom）由 .github/workflows/mcp.yml 按路径触发（含 vendor/dsh/**，DSH pin 变更必跑），不在 ci/nightly 主流重复跑（required 3/3、nightly 13/13 预算已满）",
     "cost": "slow",
     "uniqueClaim": "真 deep-research-sdk + 脚本化 SSE Mock（HITL1/HITL2、FAIL→partial_unverified、disposed→resume、并发中止隔离）+ 真 MCP stdio/HTTP（0 字节指令、EOF 0 孤儿、401/403）+ pnpm pack 双包空白 HOME 真安装与已安装 bin 验收",
+    "noClaim": "不证明真模型；只证脚本化 SSE Mock 下的契约。",
     "oracle": [
       "tests/pack/contract/core-decoupling.spec.ts",
       "mcp/tests/unit/hitl-resolver.spec.ts",
@@ -285,6 +309,7 @@
     "job": "keyless",
     "cost": "medium",
     "uniqueClaim": "10 个核心裁判/守卫文件 32 个策展变异体经 Vite enforce:pre 内存注入，100% 击杀、0 存活、0 未注入（零 Stryker，不依赖 git diff）",
+    "noClaim": "不证明全仓变异覆盖；只证策展变异体。",
     "oracle": [
       "tests/checks/test-infra/mutation-core.test.ts"
     ],
@@ -296,6 +321,7 @@
     "job": "deploy",
     "cost": "medium",
     "uniqueClaim": "真 Loader + Method Editor + Host Tool + mock LLM：claim/摘要/默认/删除写读 + 全 preset 首请求计价（persona+手册+skill+工具 schema）",
+    "noClaim": "不证明真模型输出质量；只证工具读写与首请求计价。",
     "oracle": [
       "tests/pack/contract/method-library-io.spec.ts",
       "tests/cockpit/lib/method-library/method-library-write.spec.ts"
@@ -308,6 +334,7 @@
     "job": "typecheck",
     "cost": "medium",
     "uniqueClaim": "tarball 条目/模块表/sha/无 symlink/无安装脚本 + 发布集合（顶层 / 类型 = exports.types 可达闭包）+ 随包文本零 dev 引用（含 src/packages）+ manifest 零 devDeps/workspace/scripts + 依赖闭包 = peers（require ∪ import() ∪ d.ts；host allowlist）",
+    "noClaim": "不证明真安装（release.entry 负责）；只证 tarball 闭包。",
     "oracle": [
       "tests/pack/contract/package-contract.spec.ts"
     ],
@@ -319,6 +346,7 @@
     "job": "typecheck",
     "cost": "medium",
     "uniqueClaim": "L1 真挂载：roster + 逐角色会话 + skills 隔离 + boot 页模块表行",
+    "noClaim": "不证明模型行为；只证真挂载。",
     "oracle": [
       "none: 真装配面，判据在脚本；结构面归 tests/pack/presets"
     ],
@@ -330,6 +358,7 @@
     "reason": "client-ui 路径触发（client/patch/startup 改动）；不进 push required/nightly 预算",
     "cost": "slow",
     "uniqueClaim": "首启 blank Lead Session/cwd/StartCard/目录按钮",
+    "noClaim": "不证明模型行为；不证明安装（release.entry 负责）。",
     "oracle": [
       "tests/cockpit/client/workspace-boot.spec.ts",
       "tests/cockpit/lib/workspace/start-card.spec.ts"
@@ -342,6 +371,7 @@
     "reason": "Push required：干净室 L2 安装（--install-only，keyless；--dev-home 回退仓内）",
     "cost": "slow",
     "uniqueClaim": "干净室（仓外 home + 钉版 dsh）安装 _dist tarball → doctor 自检 → 安装域 preset.e2e 全角色挂载 → 端口释放",
+    "noClaim": "不证明模型行为；不证明远端 CI / 分支保护。",
     "oracle": [
       "tests/checks/harness/clean-room-policy.test.ts"
     ],
@@ -353,6 +383,7 @@
     "job": "keyless",
     "cost": "medium",
     "uniqueClaim": "run-accept 全链：归一/幂等/外部 present/秘密/repair/schema/claim",
+    "noClaim": "不证明模型 judge 的质量；只证 run-accept 的机械判据。",
     "oracle": [
       "tests/run/harness/run-accept-fixture.spec.ts",
       "tests/run/gates/run-receipt.spec.ts"
@@ -364,6 +395,7 @@
     "tier": "nightly",
     "cost": "slow",
     "uniqueClaim": "A 回放通路 / B 组装请求 diff / C lead 渲染金标准",
+    "noClaim": "不证明真模型行为；不证明全部 UI 物理几何（client-load 负责）。",
     "oracle": [
       "tests/run/harness/replay-request.spec.ts",
       "tests/run/harness/replay-scene.spec.ts",
@@ -378,6 +410,7 @@
     "job": "deploy",
     "cost": "fast",
     "uniqueClaim": "真实 DSH llm-mock-server × LlmDeepSeek × llm-retry × AgentLoop：malformed_event/malformed_json/rate_limit/server_error 重试与 partial_disconnect/stream_eof/context_overflow/max_tokens 8 类契约与 streamFailureOf / provider-errors 双向对账",
+    "noClaim": "不证明真实网络 / 真实模型；只证脚本化 SSE 故障。",
     "oracle": [
       "tests/run/shared/stream-failure.spec.ts",
       "tests/run/analyze/provider-errors.spec.ts"
@@ -390,6 +423,7 @@
     "reason": "真模型档：需要 DEEPSEEK_API_KEY；CI keyless 不跑",
     "cost": "slow",
     "uniqueClaim": "0.3.0 具名 subagent(agent_preset=...) 组队 + 角色 preset 组合画像 + send_message 回报",
+    "noClaim": "不证明真模型质量；只证组队与预检。",
     "oracle": [
       "none: 真模型行为，无 keyless oracle"
     ],
@@ -401,6 +435,7 @@
     "reason": "双实例 cold start；重，手工档",
     "cost": "slow",
     "uniqueClaim": "双实例 home/session/workspace 隔离",
+    "noClaim": "不证明 Windows；不证明并发多用户共享 home。",
     "oracle": [
       "none: 双实例隔离是传输面，无独立判据核"
     ],

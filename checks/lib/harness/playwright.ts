@@ -15,9 +15,11 @@ import {
   BROWSER_CONSOLE_TRIPWIRE_RE,
   DEFAULT_BROWSER_CLOCK_EPOCH_MS,
   createConsoleTripwire,
+  createHttpFailureWatch,
   pinnedDateProxyScript,
   isExpectedNonGitChanges404,
 } from './browser-tripwire.ts'
+import type { HttpFailure } from './browser-tripwire.ts'
 
 export {
   BROWSER_CONSOLE_TRIPWIRE_RE,
@@ -164,12 +166,18 @@ export async function launchChromium<TBrowser>(chromiumApi: ChromiumLauncher<TBr
  */
 export function attachConsoleTripwire(
   page: PageEventSource,
-  options: { ignoreConsoleError?: (entry: { text: string; url: string }) => boolean } = {},
+  options: {
+    ignoreConsoleError?: (entry: { text: string; url: string }) => boolean
+    ignoreHttpFailure?: (failure: HttpFailure) => boolean
+  } = {},
 ) {
   const tripwire = createConsoleTripwire(options)
+  const http = createHttpFailureWatch(options.ignoreHttpFailure === undefined ? {} : { ignore: options.ignoreHttpFailure })
   page.on('console', msg => { tripwire.recordConsole(msg) })
   page.on('pageerror', err => { tripwire.recordPageError(err) })
-  return tripwire
+  page.on('response', response => { http.recordResponse(response) })
+  page.on('requestfailed', request => { http.recordRequestFailed(request) })
+  return { ...tripwire, httpFailures: http.failures, ignoredHttpFailures: http.ignored }
 }
 
 /**

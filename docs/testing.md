@@ -174,7 +174,7 @@
 
 | 账 | 记什么 | 载体 | 何时更新 |
 |---|---|---|---|
-| **资产账** | lane / class / cost / uniqueClaim / oracleType / sunset | 慢车道 = [checks/smoke/registry.json](../checks/smoke/registry.json)（`smoke-oracle-surface`）；进程内 spec/check = [asset-ledger/ledger.json](../tests/fixtures/asset-ledger/ledger.json)（AST 推导 `oracleType`，`asset-ledger.test` 重算对账） | 新增/退役/改判据或改 import |
+| **资产账** | lane / class / cost / uniqueClaim / noClaim（仅 smoke registry）/ oracleType / sunset | 慢车道 = [checks/smoke/registry.json](../checks/smoke/registry.json)（`smoke-oracle-surface`）；进程内 spec/check = [asset-ledger/ledger.json](../tests/fixtures/asset-ledger/ledger.json)（AST 推导 `oracleType`，`asset-ledger.test` 重算对账） | 新增/退役/改判据或改 import |
 | **失败类与守卫账** | 类 → 代表 BUG → 守卫路径 → `oracleType` → 红配方 | [测试制度 Note](../notes/implemented/testing/2026-11-13-test-strategy-operating-model.md) + 本文表 + [guard-ledger/ledger.json](../tests/fixtures/guard-ledger/ledger.json)（`guard-ledger.test` 双向对账）；**入账键 = 测试标题声称 `BUG-nnn`，故类级守卫不在账**——覆盖率读数口径与否决理由见 [守卫账本主键否决](../notes/rejected/process/2026-12-09-guard-ledger-mechanism-key.md) | 每次 P0/P1/复发或入账 |
 | **证据账** | 证据/层/失败类/负控/CI/显式未覆盖 | [reviewing-a-delivery](../.agents/skills/reviewing-a-delivery/SKILL.md) 证据账本节 | 每次非平凡交付 |
 | **探索账** | charter/面/oracle/结果/毕业/日期 | [research 题目录](../_backlog/research/README.md) + [探索技能](../.agents/skills/exploratory-verification/SKILL.md) | 每轮探索 |
@@ -194,7 +194,7 @@
 - **CI 分层与数量 ratchet**：`pnpm test` = spec + checks + vendor + mcp（单进程秒级，pre-commit/CI push 必跑，0 条 smoke）；慢车道 `tier` = `ci` / `nightly` / `dev-only`（`smoke-registry` 对账 `ci.yml`/`nightly.yml`）；`smoke-cost-budget` 守 required ≤3、required slow ≤3、nightly ≤13、slow 总数 ≤11（只降不升）；全 SKIP 时 runner exit 2；`gates.e2e` 支持 `--gate` / `--case` 局部跑与 4 并发。
 - **路径触发面**：`ci.yml` 的 typecheck job 跑 `release.entry --install-only`（L2 干净室安装，keyless）；`client-ui.yml` 在 `cordis.patch.yml` / `src/startup/**` / `presets/**` / `src/client/**` / `checks/lib/harness/**` / `checks/smoke/product-boot*` 改动时跑 `client-load` + `product-boot`。路径→入口由 `ci-routing` 契约测试锁定，路径面不占 required/nightly 预算。
 - **MCP 跨插件契约（T1–T3）**：`node checks/smoke/mcp-contract.entry.ts --suite=all`（`source tools/env.sh` 后）跑 sdk-wire / mcp-wire / cleanroom。`.github/workflows/mcp.yml` 在 `mcp/**`、`packages/deep-research-pack/**`、`vendor/dsh/**`（pin 触发）与 helper 改动时按路径触发；registry `tier=dev-only`（预算已满），T0 由 `pnpm test:mcp` 常驻。手动驱动：`pnpm mcp:sim` / `pnpm mcp:consumer-dsh`。
-- **反模式**：为历史 BUG 逐张补实例测试而不落类级守卫；在端到端发现问题后把回归留在慢速 E2E（端到端只是发现雷达，非真正依赖 CSS 几何/真浏览器连线/干净室安装的缺陷一律下沉至进程内 spec 或 DSH 原语装配测试）；用 E2E/真模型测纯逻辑；用 `.only`/`.todo`/`.skip` 或改断言/加 retry/sleep/改 normalizer 凑绿；用「文件在场/点击计数/自报成功」当内容证明；新资产无 `uniqueClaim`/`oracle`/`sunset`。
+- **反模式**：为历史 BUG 逐张补实例测试而不落类级守卫；在端到端发现问题后把回归留在慢速 E2E（端到端只是发现雷达，非真正依赖 CSS 几何/真浏览器连线/干净室安装的缺陷一律下沉至进程内 spec 或 DSH 原语装配测试）；用 E2E/真模型测纯逻辑；用 `.only`/`.todo`/`.skip` 或改断言/加 retry/sleep/改 normalizer 凑绿；用「文件在场/点击计数/自报成功」当内容证明；新资产无 `uniqueClaim`/`noClaim`/`oracle`/`sunset`。
 
 ### 2.4 E2E 发现雷达与 DSH 原语下沉宪章
 
@@ -209,6 +209,7 @@
 5. **反弱化与反目标掩盖**：严禁用 `.skip` / `.only` / `.todo`（`test-lanes` 机械封禁）、放宽断言、加固定 sleep/retry 或仅凭「能走通/截图看着像」（Goal-Oriented Masking）制造假绿；探索与回归必须覆盖「正常主路径 × 伴随工件故障」的交叉态。
 
 6. **生成物安全与 hostile 变体**：run 门/验收的派生件（audit/node-gate/protocol-audit/verdict-audit/acceptance/delivered）必须经 `checks/lib/shared/safe-write.ts` 写入——symlink/目录/hardlink 拒绝、父目录 realpath 必须在 bundle 内；HITL 标签、schema 行、事件时间、路径族等「文本判据」的新守卫必须带正负矩阵（否定标签、加粗/尾缀、缺 time、symlink 两向），E2E 只做真进程反证。决定理由 = [2026-12-14 端到端补猎 Note](../notes/implemented/bug-fix/2026-12-14-e2e-sweep-and-class-guards.md)。
+7. **间歇失败先归因（flake）**：E2E / 浏览器入口的间歇性失败先按「产品缺陷 / 环境 / 测试自身」三态归因，再决定是否重试；重试只许在外部边界且写明理由。不得用「重跑绿」结案——修完在后续可观察窗口（写明窗口与运行数）看复发；归因为产品缺陷的按 bug 卡走。归因结果写进 bug 卡或提交说明。
 
 **E2E 产物隔离（2026-12-16）**：会建会话的冒烟/探针/录制器一律用 [e2e-sandbox.ts](../checks/lib/harness/e2e-sandbox.ts) 的 `runtime/smoke-workspace/e2e-*` 沙箱（dev home 只读 seed；成功自清，失败/`--keep` 留现场），整条 run 的 E2E 用 `runtime/instances/`；测试 run bundle 不得写进 `research-workspace`。静态守卫 = [e2e-sandbox-isolation.test.ts](../tests/checks/test-infra/e2e-sandbox-isolation.test.ts)；决定 = [Note](../notes/implemented/testing/2026-12-16-e2e-artifact-isolation.md)，清理口径 = [runtime-layout.md](./contracts/runtime-layout.md)。
 

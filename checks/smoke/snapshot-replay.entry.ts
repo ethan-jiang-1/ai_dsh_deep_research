@@ -24,6 +24,7 @@ import { captureReadyOf, compareLoopSpine, compareReplayRequests, compareReplayS
 import { PIN_FILES, pinEvents, pinLog, restoreEvents, serializeEvents, serializeSystemPin, serializeToolsPin } from '../lib/shared/replay-pins.ts'
 import { positionRoots, projectLog } from '../lib/shared/replay-project.ts'
 import { SMOKE_LOCALE, attachConsoleTripwire, isBrowserPrerequisiteError, loadChromium, launchChromium } from '../lib/harness/playwright.ts'
+import { isBenignBrowserHttpNoise } from '../lib/harness/browser-tripwire.ts'
 import { dismissPreviewNotice, openSessionById } from '../lib/shared/web-ui-nav.ts'
 import { profileLayerIssues, runtimeVersionOf } from '../lib/shared/profile-health.ts'
 import { acquireRunLock, exitCodeAfterLockRelease, formatRunLockBusy, reportRunLockRelease } from '../lib/harness/run-lock.ts'
@@ -590,7 +591,7 @@ for (const { face, scene } of SCENES) {
       try {
           const page = await browser.newPage({ locale: SMOKE_LOCALE })
         const pageErrors: string[] = []
-        const tripwire = attachConsoleTripwire(page)
+        const tripwire = attachConsoleTripwire(page, { ignoreHttpFailure: isBenignBrowserHttpNoise })
         page.on('pageerror', (err: unknown) => { pageErrors.push(String(err)) });
           await page.goto(`${base}/?token=${token}`, { waitUntil: 'domcontentloaded' })
         await page.waitForFunction(() => document.body.innerText.includes('New Session'), null, { timeout: RENDER_TIMEOUT_MS }).catch(() => {})
@@ -709,6 +710,7 @@ for (const { face, scene } of SCENES) {
           step(cardList.length > 0, `[${face}/${sc.id}] C1 对话流研究语义卡提取非空（防空语料——空提取 = 假绿）`,
               `${cardList.length} 卡；chat 调用锚 ${anchors.length} 个${anchors.length > 0 ? `：${anchors.slice(0, 4).join(' / ')}` : ''}`)
           step(pageErrors.length === 0 && tripwire.warnings.length === 0, `[${face}/${sc.id}] 页面无未捕获 pageerror 与四重 console.warn 绊线`, [...pageErrors, ...tripwire.warnings].slice(0, 2).join(' | ').slice(0, 200))
+          step(tripwire.httpFailures.length === 0, `[${face}/${sc.id}] 零非预期 HTTP 4xx/5xx`, tripwire.httpFailures.slice(0, 3).map(f => `${String(f.status)} ${f.url}${f.error === undefined ? '' : ` (${f.error})`}`).join(' | ').slice(0, 200))
           // 「研究状态」页签：展开右栏 + 点 guide 胶囊（client-load.entry 同款配方）
           const expand = page.getByRole('button', { name: /Open right sidebar|打开右侧边栏/i })
           if (await expand.count() > 0) await expand.first().click({ timeout: 8000 }).catch(() => {})

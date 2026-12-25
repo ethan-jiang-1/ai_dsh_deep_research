@@ -174,3 +174,66 @@ export function installPinnedDateProxy(offsetMs: number): void {
   }
   globalThis.Date = new Proxy(NativeDate, handler)
 }
+
+/** 一条 HTTP 层失败：响应 status >= 400，或请求失败（无响应）。 */
+export interface HttpFailure {
+  readonly status: number | 'failed'
+  readonly url: string
+  readonly error?: string
+}
+
+/** 响应 / 请求失败事件的最小结构（真实 Playwright Response / Request 满足超集）。 */
+export interface HttpResponseLike {
+  url(): string
+  status(): number
+}
+
+export interface HttpRequestFailedLike {
+  url(): string
+  failure(): { errorText?: string } | null
+}
+
+export interface HttpFailureWatchOptions {
+  readonly ignore?: (failure: HttpFailure) => boolean
+}
+
+/**
+ * 浏览器 HTTP 层失败账：响应 >=400 与 requestfailed 都记；ignore 命中只进 ignored（可审计）。
+ * 纯状态机、零 IO —— entry 直挂，也可被进程内测试直测（与 createConsoleTripwire 同形）。
+ */
+export function createHttpFailureWatch(options: HttpFailureWatchOptions = {}) {
+  const failures: HttpFailure[] = []
+  const ignored: HttpFailure[] = []
+  const record = (failure: HttpFailure): void => {
+    if (options.ignore !== undefined && options.ignore(failure)) ignored.push(failure)
+    else failures.push(failure)
+  }
+  return {
+    failures,
+    ignored,
+    recordResponse(response: HttpResponseLike): void {
+      const status = response.status()
+      if (status < 400) return
+      record({ status, url: response.url() })
+    },
+    recordRequestFailed(request: HttpRequestFailedLike): void {
+      const errorText = request.failure()?.errorText
+      record({
+        status: 'failed',
+        url: request.url(),
+        ...(typeof errorText === 'string' && errorText !== '' ? { error: errorText } : {}),
+      })
+    },
+  }
+}
+
+/**
+ * 浏览器取消/预期噪声的可审计豁免：workspaceFiles 读面与 deviceHub 上报的 net::ERR_ABORTED
+ * （页面切换/关闭时在飞请求被取消）以及非 git 工作区的 changes.summary 404。
+ * 只用于 `attachConsoleTripwire` 的 ignoreHttpFailure，不吞真实 4xx/5xx。
+ */
+export function isBenignBrowserHttpNoise(failure: HttpFailure): boolean {
+  if (failure.status === 404 && failure.url.includes('/api/changes.summary?')) return true
+  if (failure.status !== 'failed' || failure.error !== 'net::ERR_ABORTED') return false
+  return /\/api\/(?:workspaceFiles\/(?:list|read)|deviceHub\/(?:reportRecognition|reportBrowserDetails))/.test(failure.url)
+}

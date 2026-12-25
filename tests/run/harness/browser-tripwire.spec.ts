@@ -10,6 +10,8 @@ import { createContext, runInContext } from 'node:vm'
 import {
   DEFAULT_BROWSER_CLOCK_EPOCH_MS,
   createConsoleTripwire,
+  createHttpFailureWatch,
+  isBenignBrowserHttpNoise,
   installPinnedDateProxy,
   isConsoleTripwireWarning,
   pinnedDateProxyScript,
@@ -127,4 +129,34 @@ test('createConsoleTripwire + isExpectedNonGitChanges404：默认严格不放行
   assert.ok(firstIgnored !== undefined)
   assert.match(firstIgnored.url, /\/api\/changes\.summary\?/)
   assert.equal(filteredTw.consoleErrors.length, 2, '其它 404 与非 404 错误绝不得被误过滤')
+})
+
+
+test('createHttpFailureWatch：>=400 与 requestfailed 记账；ignore 命中只进 ignored（可审计）', () => {
+  const w = createHttpFailureWatch()
+  w.recordResponse({ url: () => 'http://127.0.0.1:3083/api/ok', status: () => 200 })
+  w.recordResponse({ url: () => 'http://127.0.0.1:3083/api/bad', status: () => 404 })
+  w.recordRequestFailed({ url: () => 'http://127.0.0.1:3083/api/aborted', failure: () => ({ errorText: 'net::ERR_ABORTED' }) })
+  w.recordRequestFailed({ url: () => 'http://127.0.0.1:3083/api/nofailure', failure: () => null })
+  assert.equal(w.failures.length, 3, '2xx 不进账；>=400 + 两种 requestfailed 都要进账')
+  assert.deepEqual(w.failures[0], { status: 404, url: 'http://127.0.0.1:3083/api/bad' })
+  assert.equal(w.failures[1]?.status, 'failed')
+  assert.equal(w.failures[1]?.error, 'net::ERR_ABORTED')
+  assert.equal(w.failures[2]?.error, undefined, '无 errorText 的 requestfailed 仍记 failed 但不得造假 error')
+
+  const wi = createHttpFailureWatch({ ignore: f => f.status === 404 && f.url.includes('/api/changes.summary?') })
+  wi.recordResponse({ url: () => 'http://x/api/changes.summary?s=1', status: () => 404 })
+  wi.recordResponse({ url: () => 'http://x/api/other', status: () => 404 })
+  assert.equal(wi.ignored.length, 1, 'ignore 命中迁入 ignored')
+  assert.equal(wi.failures.length, 1, '未命中的 404 仍在 failures')
+})
+
+
+test('isBenignBrowserHttpNoise：只放行 workspaceFiles 读面/deviceHub 的 ERR_ABORTED 与 changes.summary 404', () => {
+  assert.equal(isBenignBrowserHttpNoise({ status: 'failed', url: 'http://x/api/workspaceFiles/list', error: 'net::ERR_ABORTED' }), true)
+  assert.equal(isBenignBrowserHttpNoise({ status: 'failed', url: 'http://x/api/workspaceFiles/read', error: 'net::ERR_ABORTED' }), true)
+  assert.equal(isBenignBrowserHttpNoise({ status: 'failed', url: 'http://x/api/workspaceFiles/stat', error: 'net::ERR_ABORTED' }), false)
+  assert.equal(isBenignBrowserHttpNoise({ status: 404, url: 'http://x/api/changes.summary?s=1' }), true)
+  assert.equal(isBenignBrowserHttpNoise({ status: 404, url: 'http://x/api/other' }), false)
+  assert.equal(isBenignBrowserHttpNoise({ status: 'failed', url: 'http://x/api/workspaceFiles/list', error: 'net::ERR_CONNECTION_REFUSED' }), false)
 })

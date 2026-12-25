@@ -171,12 +171,14 @@ test('⑤ DSH Web 车道卫生：所有启动 Chromium 的 checks/smoke/*.entry.
   const browserEntries = []
   const missingPageError = []
   const missingTripwire = []
+  const missingHttpBaseline = []
   for (const name of entries) {
     const src = readFileSync(join(smokeDir, name), 'utf8')
     if (!/\blaunchChromium\b/.test(src)) continue
     browserEntries.push(name)
     if (!/\.on\(\s*['"]pageerror['"]/.test(src)) missingPageError.push(name)
     if (!/\battachConsoleTripwire\b/.test(src)) missingTripwire.push(name)
+    if (!/\bhttpFailures\b/.test(src)) missingHttpBaseline.push(name)
   }
   assert.ok(browserEntries.length >= 3, `防空语料：Chromium 入口过少（${browserEntries.length}）`)
   assert.deepEqual(
@@ -188,5 +190,10 @@ test('⑤ DSH Web 车道卫生：所有启动 Chromium 的 checks/smoke/*.entry.
     missingTripwire,
     [],
     `以下真浏览器入口未接入 attachConsoleTripwire 四重 warn 绊线（web boot: warning / connection lost / gap repair / discontinuous）：${missingTripwire.join(', ')}`,
+  )
+  assert.deepEqual(
+    missingHttpBaseline,
+    [],
+    `以下真浏览器入口未接零 4xx/5xx 底线（tripwire.httpFailures 或等价的 httpFailures 断言）：${missingHttpBaseline.join(', ')}`,
   )
 })

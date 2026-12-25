@@ -20,6 +20,7 @@ import { pickFreePort, reclaimPort } from '../lib/harness/port-reclaim.ts'
 import { bootOnFreePort, type PortRetryInfo } from '../lib/shared/boot-port.ts'
 import { authenticate, bootWeb } from '../lib/shared/web-harness.ts'
 import { loadChromium, launchChromium, isBrowserPrerequisiteError, SMOKE_LOCALE, attachConsoleTripwire } from '../lib/harness/playwright.ts'
+import { isBenignBrowserHttpNoise } from '../lib/harness/browser-tripwire.ts'
 import type { ChromiumLauncher } from '../lib/harness/playwright.ts'
 import { dismissPreviewNotice, openSessionById } from '../lib/shared/web-ui-nav.ts'
 import { requireVendorArtifacts } from '../lib/harness/vendor-artifacts.ts'
@@ -182,7 +183,7 @@ async function freshPage(browser: CockpitBrowser, base: string, token: string): 
   const page = await context.newPage()
   await page.addInitScript('globalThis.__name = globalThis.__name || ((fn) => fn)')
   page._pageErrors = pageErrors
-  page._tripwire = attachConsoleTripwire(page)
+  page._tripwire = attachConsoleTripwire(page, { ignoreHttpFailure: isBenignBrowserHttpNoise })
   await page.goto(`${base}/?token=${token}`, { waitUntil: 'domcontentloaded', timeout: 30_000 })
   await page.waitForTimeout(3_000)
   await dismissPreviewNotice(page)
@@ -350,6 +351,7 @@ async function main(): Promise<void> {
         const clipped = data.some(x => x.clientWidth > 0 && x.scrollWidth > x.clientWidth + 1 && /hidden|clip/.test(x.overflow + x.textOverflow))
         check('S30 en 方法与档案 Method library tab 完整可读', full && !clipped, JSON.stringify(data.slice(0, 3)))
         check('S30 无未捕获 pageerror 与四重 console.warn 绊线', page._pageErrors.length === 0 && (page._tripwire?.warnings.length ?? 0) === 0, [...page._pageErrors, ...(page._tripwire?.warnings ?? [])].join(' | ').slice(0, 200))
+        check('S30 零非预期 HTTP 4xx/5xx', (page._tripwire?.httpFailures.length ?? 0) === 0, (page._tripwire?.httpFailures ?? []).slice(0, 3).map(f => `${String(f.status)} ${f.url}${f.error === undefined ? '' : ` (${f.error})`}`).join(' | ').slice(0, 200))
       } finally { await page.context().close().catch(() => {}) }
     }
   } catch (error) {
