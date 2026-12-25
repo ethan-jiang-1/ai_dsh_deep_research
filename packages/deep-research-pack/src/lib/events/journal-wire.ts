@@ -201,10 +201,10 @@ export function resultBlockText(block: unknown): string {
 export function extractSlugFromToolArgs(name: string, args: unknown, slugRe: RegExp): string | null {
   const obj = argsObjectOf(args)
   if (obj === null) return null
-  const paths: string[] = name === 'apply_patch'
-    ? [...toolWritePathsOf(name, obj)]
-    : []
-  if (name !== 'apply_patch') {
+  // BUG-1230：写工具统一走 toolWritePathsOf（multiedit 的 args.edits[] 等），
+  // 不再只为 apply_patch 特判——否则投影的 slug 提取会漏掉整类写工具。
+  const paths: string[] = WRITE_TOOLS.has(name) ? [...toolWritePathsOf(name, obj)] : []
+  if (!WRITE_TOOLS.has(name)) {
     for (const field of TOOL_PATH_FIELDS) if (field in obj) toolArgPathsOf(obj[field], paths)
   }
   if (name === 'glob' && typeof obj.pattern === 'string') paths.push(obj.pattern)

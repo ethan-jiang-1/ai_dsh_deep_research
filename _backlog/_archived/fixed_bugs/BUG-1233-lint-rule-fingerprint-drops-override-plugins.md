@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 已修
 severity: P1
 opened: 2026-12-25
 source: gate
@@ -7,7 +7,7 @@ source: gate
 
 # BUG-1233：lint-rule-fingerprint 丢弃 override 级 plugins/jsPlugins：关掉 typescript/unicorn/oxc 插件规则后指纹仍绿、pack-lint 也绿
 
-> 严重级别：P1｜发现：2026-12-25｜状态：排查中
+> 严重级别：P1｜发现：2026-12-25｜状态：已修（2026-12-25 classics 第八轮已修归档）
 
 ## 抓法
 RE-31 变异（真实 .oxlintrc.json + oxlint 实跑，Node v24.23.0）
@@ -47,4 +47,27 @@ weakened oxlint exit: 0
 改任何 override 的 plugins/jsPlugins/未知语义字段都会改变指纹或 lintConfigProblems 报红；既有 EXPECTED 常量同步更新为当前真实配置；合法同义重排仍同指纹。
 
 ## 修复关联
-none（本轮按用户要求只建卡报障，暂未修复。）
+none — 机械/局部修复（round8-wave6）。
+
+## 修复落地（2026-12-25）
+
+```json fix-evidence
+{
+  "changes": [
+    "checks/lib/repo/lint-rule-fingerprint.ts",
+    "tests/contracts/round8-wave6.spec.ts"
+  ],
+  "red": {
+    "command": "node_modules/.bin/vitest run tests/contracts/round8-wave6.spec.ts",
+    "exit": 1,
+    "output": "Test Files 1 failed (1); Tests 9 failed (9)"
+  },
+  "green": {
+    "command": "node_modules/.bin/vitest run tests/contracts/round8-wave6.spec.ts",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/contracts/round8-wave6.spec.ts"
+  }
+}
+```

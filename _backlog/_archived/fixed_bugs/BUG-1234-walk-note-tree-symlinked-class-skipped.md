@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 已修
 severity: P1
 opened: 2026-12-25
 source: gate
@@ -7,7 +7,7 @@ source: gate
 
 # BUG-1234：walkNoteTree 静默跳过 symlink 的 Note class 目录：note-tree/format/owner/seal 门全看不见其中 Note
 
-> 严重级别：P1｜发现：2026-12-25｜状态：排查中
+> 严重级别：P1｜发现：2026-12-25｜状态：已修（2026-12-25 classics 第八轮已修归档）
 
 ## 抓法
 RE-31 路径/symlink 邻接变异（临时 notes 树，Node v24.23.0）
@@ -44,4 +44,27 @@ node --import tsx/esm runtime/bughunt8/repo-audit/probe-note-tree-symlink.mts
 class 目录 symlink（含工程内上下级）产生 error、门红；真正未知 lifecycle dir 仍报既有错误；正常 notes 树不变。
 
 ## 修复关联
-none（本轮按用户要求只建卡报障，暂未修复。）
+none — 机械/局部修复（round8-wave6）。
+
+## 修复落地（2026-12-25）
+
+```json fix-evidence
+{
+  "changes": [
+    "checks/lib/repo/note-tree.ts",
+    "tests/contracts/round8-wave6.spec.ts"
+  ],
+  "red": {
+    "command": "node_modules/.bin/vitest run tests/contracts/round8-wave6.spec.ts",
+    "exit": 1,
+    "output": "Test Files 1 failed (1); Tests 9 failed (9)"
+  },
+  "green": {
+    "command": "node_modules/.bin/vitest run tests/contracts/round8-wave6.spec.ts",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/contracts/round8-wave6.spec.ts"
+  }
+}
+```

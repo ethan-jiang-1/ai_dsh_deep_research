@@ -269,17 +269,24 @@ export function applyResearchRunEvent(
     // 才能把本 bundle 标成 reopened。别的 bundle 的 findings 不得借道本 bundle 的重开判定。
     const belongsToWriteSlug = (target: string, bundleSlug: string): boolean => {
       const normalized = target.replaceAll('\\', '/').replace(/^(?:\.\/)+/, '')
-      const marker = `drt_${bundleSlug}/`
-      const at = normalized.indexOf(marker)
-      if (at < 0) return false
-      if (at > 0 && normalized[at - 1] !== '/') return false
-      const prefix = normalized.slice(0, at)
-      // BUG-1152：拒绝 notes/drafts/src/tests 等非 bundle 容器内的伪装 `drt_<slug>/`。
-      if (prefix !== '' && !/(?:^|\/)(?:archive|_abandoned)\/$/.test(prefix)) {
-        const segs = prefix.replace(/\/+$/, '').split('/').filter(Boolean)
-        if (segs.some(s => /^(?:notes|drafts|src|tests|fixtures|backups|_backlog)$/i.test(s))) return false
+      let relative = normalized
+      if (relative.startsWith('/') || /^[A-Za-z]:\//.test(relative)) {
+        // BUG-1213：绝对路径必须落在会话 cwd 内，折成相对后才谈 bundle 归属。
+        if (state.cwd === null) return false
+        const cwd = state.cwd.replaceAll('\\', '/').replace(/\/+$/, '')
+        const fold = (value: string): string => (/^[A-Za-z]:\//.test(value) ? value.toLowerCase() : value)
+        const prefix = cwd === '/' ? '/' : `${cwd}/`
+        if (!fold(relative).startsWith(fold(prefix))) return false
+        relative = relative.slice(prefix.length)
       }
-      return true
+      const segments = relative.split('/')
+      if (segments.some(segment => segment === '' || segment === '.' || segment === '..')) return false
+      // 正向白名单：只有工作区根（或 archive/_abandoned）直接下的 drt_<slug>/ 才算本 bundle。
+      // 旧黑名单漏掉 docs/out/tmp/packages/sandbox 等任意容器（BUG-1152 邻接）。
+      const marker = `drt_${bundleSlug}/`
+      return relative.startsWith(marker)
+        || relative.startsWith(`archive/${marker}`)
+        || relative.startsWith(`_abandoned/${marker}`)
     }
     const hasSubstantiveWrite = writeSlug !== null && writtenPaths.some((p) => {
       const normalized = p.replaceAll('\\', '/')

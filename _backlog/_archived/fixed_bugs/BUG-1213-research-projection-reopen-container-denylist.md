@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 已修
 severity: P1
 opened: 2026-12-25
 source: audit
@@ -7,7 +7,7 @@ source: audit
 
 # BUG-1213：research-projection 的 reopen 容器黑名单只挡 7 个名字，docs/out/tmp/packages/sandbox 写入仍重开已交付 bundle
 
-> 严重级别：P1｜发现：2026-12-25｜状态：排查中
+> 严重级别：P1｜发现：2026-12-25｜状态：已修（2026-12-25 classics 第八轮已修归档）
 
 ## 抓法
 RE-31 路径邻接变异（Node v24.23.0）
@@ -44,4 +44,27 @@ docs reopenedAt=3 isReopened=true ; notes=false
 docs/out/tmp/packages/sandbox 的伪 bundle 写入不置 reopenedAt；根下与 archive/_abandoned 的合法写入仍重开；notes/drafts/src/tests 保持拒绝。
 
 ## 修复关联
-none（本轮按用户要求只建卡报障，暂未修复。）
+none — 机械/局部修复（round8-wave6）。
+
+## 修复落地（2026-12-25）
+
+```json fix-evidence
+{
+  "changes": [
+    "packages/deep-research-pack/src/lib/events/research-projection.ts",
+    "tests/contracts/round8-wave6.spec.ts"
+  ],
+  "red": {
+    "command": "node_modules/.bin/vitest run tests/contracts/round8-wave6.spec.ts",
+    "exit": 1,
+    "output": "Test Files 1 failed (1); Tests 9 failed (9)"
+  },
+  "green": {
+    "command": "node_modules/.bin/vitest run tests/contracts/round8-wave6.spec.ts",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/contracts/round8-wave6.spec.ts"
+  }
+}
+```

@@ -13,6 +13,9 @@ import * as zlib from 'node:zlib'
  *  workspace-root 的消费方；冒烟只从 session-log 取，不新增 lib 表的消费方行列。 */
 export { projectKey }
 
+/** BUG-1199：原始会话日志读取的字节上限（与 session-log-fallback 的 64MB 同口径）。 */
+const MAX_RAW_SESSION_LOG_BYTES = 64 * 1024 * 1024
+
 const LOG_CANDIDATES = [
   'session.v4.jsonl.zstd',
   'session.v4.jsonl',
@@ -43,6 +46,16 @@ export function resolveSessionLog(sessionDir: string): string | null {
     }
   }
   return null
+}
+
+/** BUG-1199：日志文件本身是否可安全读取（拒 symlink、非普通文件、>64MB 原始体积）。 */
+function isReadableSessionLogFile(logPath: string): boolean {
+  try {
+    const stat = lstatSync(logPath)
+    return !stat.isSymbolicLink() && stat.isFile() && stat.size <= MAX_RAW_SESSION_LOG_BYTES
+  } catch {
+    return false
+  }
 }
 
 /** 组名含子串的首个会话组目录名；根缺席或无命中 → undefined。
@@ -190,7 +203,7 @@ export function sessionLogsInGroup(groupDir: string): SessionLogEntry[] {
   for (const sessionId of readdirSync(groupDir)) {
     const dir = join(groupDir, sessionId)
     const logPath = resolveSessionLog(dir)
-    if (logPath === null) continue
+    if (logPath === null || !isReadableSessionLogFile(logPath)) continue
     let mtimeMs: number
     try { mtimeMs = statSync(logPath).mtimeMs } catch { continue }
     out.push({ sessionId, dir, logPath, mtimeMs })
@@ -357,7 +370,7 @@ export function sessionLogsSince(
     for (const sessionId of readdirSync(join(sessionsRoot, group))) {
       const dir = join(sessionsRoot, group, sessionId)
       const logPath = resolveSessionLog(dir)
-      if (logPath === null) continue
+      if (logPath === null || !isReadableSessionLogFile(logPath)) continue
       let mtimeMs: number
       try { mtimeMs = statSync(logPath).mtimeMs } catch { continue }
       if (mtimeMs < cutoff) continue
@@ -378,6 +391,8 @@ export function readSessionText(logPath: string): string | null {
 /** 读日志并区分「完整」与「尾部截断」——恢复工具据此如实标注（BUG-434）。 */
 export function readSessionLog(logPath: string): { text: string, truncatedTail: boolean } | null {
   try {
+    const stat = lstatSync(logPath)
+    if (stat.isSymbolicLink() || !stat.isFile() || stat.size > MAX_RAW_SESSION_LOG_BYTES) return null
     const raw = readFileSync(logPath)
     if (logPath.endsWith('.jsonl')) return { text: raw.toString('utf8'), truncatedTail: false }
     const decoded = decodeSessionLog(raw)

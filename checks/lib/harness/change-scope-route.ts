@@ -116,7 +116,7 @@ export const CHECK_CONFIG_OWNER_EDGES: ReadonlyArray<{
 }> = [
   { path: 'checks/archived-note-pointers.json', gates: ['archived-note-pointer'], tests: ['tests/checks/harness/verify-gates.test'] },
   { path: 'checks/doc-budgets.json', gates: ['doc-budgets'], tests: ['tests/checks/harness/verify-gates.test'] },
-  { path: 'checks/no-unknown-casts-baseline.json', gates: ['pack-lint'], tests: ['tests/checks/repo/no-unknown-casts.test'] },
+  { path: 'checks/no-unknown-casts-baseline.json', gates: ['pack-lint'], tests: ['tests/checks/repo/no-unknown-casts.test', 'tests/checks/repo/waiver-metadata.test'] },
   { path: 'checks/root-layout.json', gates: ['root-layout'], tests: ['tests/checks/repo/root-layout.test'] },
   {
     path: 'checks/test-path-redirects.json',
@@ -125,9 +125,10 @@ export const CHECK_CONFIG_OWNER_EDGES: ReadonlyArray<{
       'tests/checks/repo/redirect-ledger.test',
       'tests/checks/repo/note-paths.test',
       'tests/checks/harness/verify-gates.test',
+      'tests/checks/repo/waiver-metadata.test',
     ],
   },
-  { path: 'checks/type-escape-baseline.json', gates: [], tests: ['tests/checks/repo/semantic-guardrails.test'] },
+  { path: 'checks/type-escape-baseline.json', gates: [], tests: ['tests/checks/repo/semantic-guardrails.test', 'tests/checks/repo/waiver-metadata.test'] },
   { path: 'checks/waiver-metadata.json', gates: [], tests: ['tests/checks/repo/waiver-metadata.test'] },
 ]
 

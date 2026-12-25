@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 已修
 severity: P1
 opened: 2026-12-25
 source: gate
@@ -7,7 +7,7 @@ source: gate
 
 # BUG-1219：waiver-metadata.test 未路由到它读取的三本账本：改 type-escape/unknown-cast/redirect 账本时 pre-commit 仍绿
 
-> 严重级别：P1｜发现：2026-12-25｜状态：排查中
+> 严重级别：P1｜发现：2026-12-25｜状态：已修（2026-12-25 classics 第八轮已修归档）
 
 ## 抓法
 RE-51 消费方覆盖 / RE-31 路由差分（routePreCommitScope + pre-commit-scope CLI，Node v24.23.0）
@@ -45,4 +45,27 @@ node --import tsx/esm tools/test/pre-commit-scope.ts --files checks/type-escape-
 对三本账本分别路由到 waiver-metadata.test；pre-commit-scope CLI 列出它；改账本并加坏 entry 时 scoped pre-commit 红；其它 edge 不误增。
 
 ## 修复关联
-none（本轮按用户要求只建卡报障，暂未修复。）
+none — 机械/局部修复（round8-wave6）。
+
+## 修复落地（2026-12-25）
+
+```json fix-evidence
+{
+  "changes": [
+    "checks/lib/harness/change-scope-route.ts",
+    "tests/contracts/round8-wave6.spec.ts"
+  ],
+  "red": {
+    "command": "node_modules/.bin/vitest run tests/contracts/round8-wave6.spec.ts",
+    "exit": 1,
+    "output": "Test Files 1 failed (1); Tests 9 failed (9)"
+  },
+  "green": {
+    "command": "node_modules/.bin/vitest run tests/contracts/round8-wave6.spec.ts",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/contracts/round8-wave6.spec.ts"
+  }
+}
+```

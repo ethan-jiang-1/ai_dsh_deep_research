@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 已修
 severity: P1
 opened: 2026-12-25
 source: gate
@@ -7,7 +7,7 @@ source: gate
 
 # BUG-1218：JSON 棘轮只认 `JSON.parse` 字面：空白/换行/可选链/方括号/注释/Unicode 转义写法全部漏检（worktree + 索引同源）
 
-> 严重级别：P1｜发现：2026-12-25｜状态：排查中
+> 严重级别：P1｜发现：2026-12-25｜状态：已修（2026-12-25 classics 第八轮已修归档）
 
 ## 抓法
 RE-31 拼写变异（jsonRatchetViolations 直调 + 索引扫描共用，Node v24.23.0）
@@ -47,4 +47,27 @@ bracket / comment / destructure / unicode-escape -> MISSED
 上述 7 种变体全部被计为违规；真正安全的 `parseStrictJson` / 注释里的字面不误报；已有 baseline 与豁免 shape 不变；no-raw-json-parse 与索引扫描都红。
 
 ## 修复关联
-none（本轮按用户要求只建卡报障，暂未修复。）
+none — 机械/局部修复（round8-wave6）。
+
+## 修复落地（2026-12-25）
+
+```json fix-evidence
+{
+  "changes": [
+    "checks/lib/harness/json-parse-ratchet.ts",
+    "tests/contracts/round8-wave6.spec.ts"
+  ],
+  "red": {
+    "command": "node_modules/.bin/vitest run tests/contracts/round8-wave6.spec.ts",
+    "exit": 1,
+    "output": "Test Files 1 failed (1); Tests 9 failed (9)"
+  },
+  "green": {
+    "command": "node_modules/.bin/vitest run tests/contracts/round8-wave6.spec.ts",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/contracts/round8-wave6.spec.ts"
+  }
+}
+```

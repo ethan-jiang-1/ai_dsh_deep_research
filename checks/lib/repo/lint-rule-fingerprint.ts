@@ -17,7 +17,7 @@ import { createHash } from 'node:crypto'
  * 当前规则集指纹（`.oxlintrc.json` 的规范化 sha256）。
  * 改规则集 → 必须同 diff 改本常量并在交付说明里写清增删原因；本常量是「准入点」，不是「校验和装饰」。
  */
-export const EXPECTED_LINT_RULE_FINGERPRINT = '5cee90525e0c85c200d1ba133711897b03049219a30de66442695e77fc58fbef'
+export const EXPECTED_LINT_RULE_FINGERPRINT = '17391d37b31f5812c741171be8adc8dc6c76f94b66d53dc9af21addbcb42eb97'
 
 /** 一条规则在指纹里的归一化严重度（`off`/`warn`/`error` → 0/1/2；数组形态取首元素）。 */
 const SEVERITY_TOKENS: ReadonlyMap<string, string> = new Map([
@@ -125,7 +125,9 @@ export function normalizedLintConfig(config: unknown): unknown {
     const rules = (typeof row.rules === 'object' && row.rules !== null && !Array.isArray(row.rules))
       ? normalizeRules(row.rules as Record<string, unknown>)
       : {}
-    return { files: row.files ?? [], rules }
+    // BUG-1233：override 的语义面不止 files/rules——plugins/jsPlugins 等字段丢掉就会
+    // 让「关掉 typescript/unicorn 规则集」的弱化在指纹上不可见。整行入指纹（rules 规范化）。
+    return deepSort({ ...row, rules })
   })
   const rootRules = (typeof doc.rules === 'object' && doc.rules !== null && !Array.isArray(doc.rules))
     ? normalizeRules(doc.rules as Record<string, unknown>)

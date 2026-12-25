@@ -2443,6 +2443,16 @@
       "sunset": "随被测模块删除"
     },
     {
+      "path": "tests/contracts/round8-wave6.spec.ts",
+      "domain": "contracts",
+      "lane": "spec",
+      "class": "contract",
+      "cost": "fast-inproc",
+      "uniqueClaim": "BUG-1199: a session-log symlink leaf is not selected or read; a regular log still works",
+      "oracleType": "canonical",
+      "sunset": "随被测模块删除"
+    },
+    {
       "path": "tests/contracts/run-bundle-charter.spec.ts",
       "domain": "contracts",
       "lane": "spec",

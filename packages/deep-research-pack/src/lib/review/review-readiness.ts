@@ -190,14 +190,6 @@ export function verdictAnalysisOf(reviewText: string | null | undefined): Verdic
   const lines = maskFencedLines(reviewText)
   let ambiguous = false
   for (const [index, line] of lines.entries()) {
-    // BUG-1208：双/三反引号代码引用即使带短括注（``readiness: FAIL``（引用））仍是引用，
-    // 不因行尾多了一个括注就落进下面的「整行包裹判定」路径。
-    const isMultiBacktickQuote = backtickCodeRanges(line).some(([start, end]) => {
-      let ticks = 0
-      while (line[start + ticks] === '`') ticks += 1
-      return ticks >= 2 && /readiness/i.test(line.slice(start, end))
-    })
-    if (isMultiBacktickQuote) continue
     const rest = stripVerdictDecor(line)
     // 空模板 `readiness: PASS | FAIL` 不是判定（含装饰形态）——任何路径都要先排除。
     const template = (rest !== null && EMPTY_TEMPLATE.test(rest)) || EMPTY_TEMPLATE.test(line)
@@ -209,6 +201,14 @@ export function verdictAnalysisOf(reviewText: string | null | undefined): Verdic
       candidates.push({ value: inline, round: roundText === undefined ? null : Number(roundText), index })
       continue
     }
+    // BUG-1208：双/三反引号代码引用即使带短括注（``readiness: FAIL``（引用））仍是引用，
+    // 不因行尾多了一个括注就落进下面的「整行包裹判定」路径。
+    const isMultiBacktickQuote = backtickCodeRanges(line).some(([start, end]) => {
+      let ticks = 0
+      while (line[start + ticks] === '`') ticks += 1
+      return ticks >= 2 && /readiness/i.test(line.slice(start, end))
+    })
+    if (isMultiBacktickQuote) continue
     // 无裸写时，只接受「整行就是判定」的包裹形态（`**readiness: PASS**（附条件）`）：
     // 纯反引号代码引用（`` ``readiness: FAIL`` `` / `` `readiness: FAIL` ``）是引用而非判定（BUG-1153）；
     // 判定词之后只许收尾包裹与短括号，后面还有正文 = 引用，不夺权。

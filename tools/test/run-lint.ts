@@ -16,6 +16,33 @@ function hasThreadsFlag(args: readonly string[]): boolean {
   return args.some(arg => arg === '--threads' || arg.startsWith('--threads='))
 }
 
+/** 显式 --threads=N 的 N；非法/缺席 → null（由预算值兜底）。 */
+function threadsFlagValueOf(args: readonly string[]): number | null {
+  for (let i = 0; i < args.length; i += 1) {
+    const arg = args[i]
+    if (arg === undefined) continue
+    if (arg === '--threads') {
+      const value = Number(args[i + 1])
+      if (Number.isSafeInteger(value) && value > 0) return value
+    }
+    if (arg.startsWith('--threads=')) {
+      const value = Number(arg.slice('--threads='.length))
+      if (Number.isSafeInteger(value) && value > 0) return value
+    }
+  }
+  return null
+}
+
+/** BUG-1202：GOMAXPROCS 只能在预算内，继承的高值/非法值不得绕过上限；有效且更小的值保留。 */
+function gomaxprocsBudgetOf(env: NodeJS.ProcessEnv, threads: number): number {
+  const raw = env.GOMAXPROCS?.trim()
+  if (raw !== undefined && /^\d+$/.test(raw)) {
+    const value = Number(raw)
+    if (Number.isSafeInteger(value) && value >= 1) return Math.min(value, threads)
+  }
+  return threads
+}
+
 function runOxlint(args: readonly string[], env: NodeJS.ProcessEnv): number {
   const oxlintBin = join(ROOT, 'node_modules', 'oxlint', 'bin', 'oxlint')
   const useLocalBin = existsSync(oxlintBin)
@@ -62,10 +89,11 @@ function main(): void {
 
   // type-aware 模式下 Rust oxlint 与 Go tsgolint 并发，按 2 个引擎均分总预算并同步约束 GOMAXPROCS。
   const threads = oxlintThreadBudget(process.env, undefined, 2)
+  const effectiveThreads = threadsFlagValueOf(extraArgs) ?? threads
   const threadPrefix = explicitThreads ? [] : [`--threads=${threads}`]
   const env: NodeJS.ProcessEnv = {
     ...process.env,
-    GOMAXPROCS: process.env.GOMAXPROCS || String(threads),
+    GOMAXPROCS: String(gomaxprocsBudgetOf(process.env, effectiveThreads)),
   }
   const code = runOxlint(
     [

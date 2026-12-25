@@ -12,7 +12,7 @@
 //   - 生命周期根下只允许应聘文件（README/AGENTS 宪章、归档清单 manifest.json）。
 // 本模块是纯函数：不读门禁状态、不写盘、不 throw；违规以 errors 字符串数组返回，由门禁判红。
 
-import { existsSync, readdirSync } from 'node:fs'
+import { existsSync, lstatSync, readdirSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
 
 /** notes/ 相对仓根的路径。 */
@@ -61,6 +61,10 @@ export function walkNoteTree(notesDir: string): { notes: NoteEntry[], errors: st
   }
   const lifecycles = [...NOTE_LIFECYCLES, NOTE_ARCHIVE]
   for (const entry of readdirSync(notesDir, { withFileTypes: true })) {
+    if (entry.isSymbolicLink()) {
+      errors.push(`structure: ${NOTE_ROOT_REL}/${entry.name} — symlink 不允许（Note 树不得借 symlink 逃逸扫描，BUG-1234）`)
+      continue
+    }
     if (!entry.isDirectory()) {
       if (entry.name === 'INDEX.md') {
         errors.push('structure: notes/INDEX.md — 禁止集中索引（路径即清单；浏览 lifecycle/class 树或检索）')
@@ -83,8 +87,18 @@ export function walkNoteTree(notesDir: string): { notes: NoteEntry[], errors: st
       errors.push(`structure: ${NOTE_ROOT_REL}/${lifecycle}/ — 生命周期目录缺席（四层必须同时在场；空层合法）`)
       continue;
     }
+    try {
+      if (lstatSync(lifecycleDir).isSymbolicLink()) {
+        errors.push(`structure: ${NOTE_ROOT_REL}/${lifecycle}/ — symlink 不允许（Note 树不得借 symlink 逃逸扫描，BUG-1234）`)
+        continue
+      }
+    } catch { /* 下面的 readdir 会按既有错误面处理 */ }
     for (const entry of readdirSync(lifecycleDir, { withFileTypes: true })) {
       const relDir = `${NOTE_ROOT_REL}/${lifecycle}`
+      if (entry.isSymbolicLink()) {
+        errors.push(`structure: ${relDir}/${entry.name} — symlink 不允许（Note 树不得借 symlink 逃逸扫描，BUG-1234）`)
+        continue
+      }
       if (!entry.isDirectory()) {
         if (entry.name.endsWith('.md') && !ROOT_ALLOWLIST.has(entry.name)) {
           errors.push(`structure: ${relDir}/${entry.name} — Note 必须住 ${relDir}/<class>/（class 层是显式结构调整，不是可绕过的一层）`)
@@ -99,6 +113,10 @@ export function walkNoteTree(notesDir: string): { notes: NoteEntry[], errors: st
       const classDir = join(lifecycleDir, cls)
       for (const child of readdirSync(classDir, { withFileTypes: true })) {
         const rel = `${relDir}/${cls}/${child.name}`
+        if (child.isSymbolicLink()) {
+          errors.push(`structure: ${rel} — symlink 不允许（Note 树不得借 symlink 逃逸扫描，BUG-1234）`)
+          continue
+        }
         if (child.isDirectory()) {
           errors.push(`structure: ${rel}/ — 禁止第四层（分组名没有闭集、移动成本高；上游明文"不做第四层"）`)
           continue;

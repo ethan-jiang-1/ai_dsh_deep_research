@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "scope": "全量闭集：D-1（24）+ D-2（17）+ 批 A–G（BUG-160..218，49）+ 2026-12-05 批 BUG-640..656 + 2026-12-21 至 2026-12-23 classics 第三至第七轮（BUG-910–1196）；oracleType 与 asset-ledger 同源双向对账；反向：守卫标题声称的 BUG-nnn（≥191）必须入账。最新覆盖 BUG-1232。",
+  "scope": "全量闭集：D-1（24）+ D-2（17）+ 批 A–G（BUG-160..218，49）+ 2026-12-05 批 BUG-640..656 + 2026-12-21 至 2026-12-23 classics 第三至第七轮（BUG-910–1196）；oracleType 与 asset-ledger 同源双向对账；反向：守卫标题声称的 BUG-nnn（≥191）必须入账。最新覆盖 BUG-1234。",
   "bugs": [
     {
       "id": "BUG-001",
@@ -8402,6 +8402,78 @@
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "回退同版本 tie-break → BUG-1229 红"
+    },
+    {
+      "id": "BUG-1199",
+      "mechanism": "session-log resolveSessionLog/readSessionLog 拒叶 symlink 与 >64MB 原始日志",
+      "guard": "tests/contracts/round8-wave6.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "回退叶 symlink 拒收 → BUG-1199 红"
+    },
+    {
+      "id": "BUG-1202",
+      "mechanism": "run-lint GOMAXPROCS 预算夹取（继承高值/非法值不绕过；显式 --threads 同步）",
+      "guard": "tests/contracts/round8-wave6.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "回退 GOMAXPROCS 预算夹取 → BUG-1202 红"
+    },
+    {
+      "id": "BUG-1203",
+      "mechanism": "pre-push DR_TEST_NICE 与 resolveTargetNice 同口径解析（垃圾值回落 10）",
+      "guard": "tests/contracts/round8-wave6.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "回退 pre-push nice 解析 → BUG-1203 红"
+    },
+    {
+      "id": "BUG-1213",
+      "mechanism": "research-projection belongsToWriteSlug 正向白名单（root/archive/_abandoned + cwd 内绝对路径）",
+      "guard": "tests/contracts/round8-wave6.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "回退正向 bundle-root 判定 → BUG-1213 红"
+    },
+    {
+      "id": "BUG-1218",
+      "mechanism": "json-parse-ratchet 用 TS AST 计数 JSON.parse 调用（空白/注释/可选链/方括号/转义）",
+      "guard": "tests/contracts/round8-wave6.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "回退 TS AST 计数 → BUG-1218 红"
+    },
+    {
+      "id": "BUG-1219",
+      "mechanism": "change-scope-route 三本账本 owner edge 含 waiver-metadata.test",
+      "guard": "tests/contracts/round8-wave6.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "回退三本账本的 owner edge → BUG-1219 红"
+    },
+    {
+      "id": "BUG-1230",
+      "mechanism": "extractSlugFromToolArgs 对全部 WRITE_TOOLS 复用 toolWritePathsOf（multiedit edits[]）",
+      "guard": "tests/contracts/round8-wave6.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "回退 multiedit slug 提取 → BUG-1230 红"
+    },
+    {
+      "id": "BUG-1233",
+      "mechanism": "lint-rule-fingerprint 将 override 整行语义（plugins/jsPlugins 等）入指纹并更新期望",
+      "guard": "tests/contracts/round8-wave6.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "回退 override plugins 入指纹 → BUG-1233 红"
+    },
+    {
+      "id": "BUG-1234",
+      "mechanism": "walkNoteTree 在 root/lifecycle/class 各层拒 symlink 并报错",
+      "guard": "tests/contracts/round8-wave6.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "回退 walkNoteTree symlink 拒收 → BUG-1234 红"
     }
   ]
 }
