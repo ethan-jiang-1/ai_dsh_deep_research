@@ -38,7 +38,7 @@
 
 ## 活跃列表
 
-（2026-12-25 classics 第八轮探索〔RE-51 × RE-31 第七轮后质量加固面低信心边界，按用户指示仅报障暂不修复〕：BUG-1197–1234 共 38 张〔P1×38〕；来源 contract 13 / gate 12 / audit 10 / toolchain 1；活跃 38 张。）
+（2026-12-25 classics 第八轮探索〔RE-51 × RE-31 第七轮后质量加固面低信心边界，按用户指示仅报障暂不修复〕：BUG-1197–1234 共 38 张〔P1×38〕；来源 contract 13 / gate 12 / audit 10 / runtime 2 / toolchain 1；已修入库 2 张：1197–1198；余 36 张活跃。）
 
 （2026-12-23 classics 第七轮探索〔RE-51 × RE-31 全仓六轨深扫 + 自主修复〕：BUG-1135–BUG-1196 共 62 张〔P0×16 + P1×46〕；来源 contract 36 / gate 12 / toolchain 10 / audit 4；已修归档 62 张：1135–1196；余 0 张活跃。）
 
@@ -54,8 +54,6 @@
 
 | 编号 | 严重级 | 来源 | 标题 | 状态 |
 |---|---|---|---|---|
-| [BUG-1197](BUG-1197-markdown-mask-inline-html-in-inline-container.md) | P1 | contract | markdown-mask 把 emphasis/strong/link 内的行内 HTML 注释当块级遮罩，整行清空并静默截断 plan 表 | 排查中 |
-| [BUG-1198](BUG-1198-extract-fenced-false-closed.md) | P1 | contract | extractFencedBlocks 按末行 endsWith 围栏字符误报 closed，截断 body 并让未闭合围栏过门禁 | 排查中 |
 | [BUG-1199](BUG-1199-session-log-symlink-leaf-escape.md) | P1 | contract | session-log 的 canonical 日志读者跟随叶日志 symlink 越界读宿主文件（BUG-1175 邻接） | 排查中 |
 | [BUG-1200](BUG-1200-port-reclaim-final-lsof-null-success.md) | P1 | contract | reclaimPort 收尾最后一次 listenersOn 返回 null（lsof 不可读）时静默当端口已释放（BUG-1195 邻接） | 排查中 |
 | [BUG-1201](BUG-1201-bundle-date-sanity-nested-symlink-dir.md) | P1 | gate | bundle-date-sanity 静默跳过 evidence 下 symlink 子目录，未来日期证据逃过日期门（BUG-1186 邻接） | 排查中 |

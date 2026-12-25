@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "scope": "全量闭集：D-1（24）+ D-2（17）+ 批 A–G（BUG-160..218，49）+ 2026-12-05 批 BUG-640..656 + 2026-12-21 至 2026-12-23 classics 第三至第七轮（BUG-910–1196）；oracleType 与 asset-ledger 同源双向对账；反向：守卫标题声称的 BUG-nnn（≥191）必须入账。最新覆盖 BUG-1196。",
+  "scope": "全量闭集：D-1（24）+ D-2（17）+ 批 A–G（BUG-160..218，49）+ 2026-12-05 批 BUG-640..656 + 2026-12-21 至 2026-12-23 classics 第三至第七轮（BUG-910–1196）；oracleType 与 asset-ledger 同源双向对账；反向：守卫标题声称的 BUG-nnn（≥191）必须入账。最新覆盖 BUG-1198。",
   "bugs": [
     {
       "id": "BUG-001",
@@ -8170,6 +8170,22 @@
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "退回覆盖赋值/字符串 id → BUG-1188 红"
+    },
+    {
+      "id": "BUG-1197",
+      "mechanism": "markdown-mask 的行内 HTML 注释上下文沿祖先传播（emphasis/strong/link 内也按字符区间剥除）",
+      "guard": "tests/contracts/round8-wave1.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "回退 inInlineScope 传播 → BUG-1197 红"
+    },
+    {
+      "id": "BUG-1198",
+      "mechanism": "markdown 围栏 closed 判定要求关闭行是容器前缀 + 合法围栏串 + 空白，不再用 endsWith",
+      "guard": "tests/contracts/round8-wave1.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "回退 closing 结构判定 → BUG-1198 红"
     }
   ]
 }

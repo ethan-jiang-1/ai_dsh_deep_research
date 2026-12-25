@@ -6,6 +6,8 @@
 
 | Bug | 标题 | 修复 commit | 日期 |
 |---|---|---|---|
+| [BUG-1198](BUG-1198-extract-fenced-false-closed.md) | extractFencedBlocks 按末行 endsWith 围栏字符误报 closed，截断 body 并让未闭合围栏过门禁 | 2026-12-25 classics 第八轮批 | 2026-12-25 |
+| [BUG-1197](BUG-1197-markdown-mask-inline-html-in-inline-container.md) | markdown-mask 把 emphasis/strong/link 内的行内 HTML 注释当块级遮罩，整行清空并静默截断 plan 表 | 2026-12-25 classics 第八轮批 | 2026-12-25 |
 | [BUG-1196](BUG-1196-write-boundary-archived-notes-case-bypass.md) | write-boundary ARCHIVED_NOTE_RE 区分大小写，macOS 上可用 Notes/Archived/ 绕过冻结守卫 | 2026-12-23 classics 第七轮批 | 2026-12-23 |
 | [BUG-1195](BUG-1195-listeners-on-lsof-stderr-failopen.md) | port-reclaim listenersOn 与 run-driver listenPids 在 macOS lsof status=1 带报错时 fail-open | 2026-12-23 classics 第七轮批 | 2026-12-23 |
 | [BUG-1194](BUG-1194-export-handoff-embeds-secret-repo-url.md) | export-handoff 将含明文 token 的 repoUrl 原样写入 HANDOFF.md 且校验前覆盖 outPath | 2026-12-23 classics 第七轮批 | 2026-12-23 |

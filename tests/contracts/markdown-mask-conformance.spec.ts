@@ -32,14 +32,14 @@ function mdastMaskedLines(markdown: string): string[] {
   const tree = parseMarkdown(src)
   const blockMaskedLines = new Set<number>()
   const inlineCommentRanges: Array<[number, number]> = []
-  const walk = (node: MdastWalkNode, parentType: string | null) => {
+  const walk = (node: MdastWalkNode, inInlineScope: boolean) => {
     if (node.type === 'code' && node.position) {
       const endLine = node.position.end.line - (node.position.end.column === 1 ? 1 : 0)
       for (let line = node.position.start.line; line <= endLine; line += 1) {
         blockMaskedLines.add(line)
       }
     } else if (node.type === 'html' && node.value?.trimStart().startsWith('<!--') && node.position) {
-      if (parentType === 'paragraph' || parentType === 'heading') {
+      if (inInlineScope) {
         inlineCommentRanges.push([node.position.start.offset, node.position.end.offset])
       } else {
         for (let line = node.position.start.line; line <= node.position.end.line; line += 1) {
@@ -47,9 +47,10 @@ function mdastMaskedLines(markdown: string): string[] {
         }
       }
     }
-    for (const child of node.children ?? []) walk(child, node.type)
+    const childInlineScope = inInlineScope || node.type === 'paragraph' || node.type === 'heading'
+    for (const child of node.children ?? []) walk(child, childInlineScope)
   }
-  walk(tree, null)
+  walk(tree, false)
 
   const keep = new Uint8Array(src.length).fill(1)
   for (const [start, end] of inlineCommentRanges) {
@@ -101,6 +102,8 @@ const CORPUS: ReadonlyArray<readonly [string, string]> = [
   ['fence in list 4-space', '- item\n    ```\n    x\n    ```\nafter'],
   ['escaped backtick fence', '\\```\nx\n\\```\n'],
   ['inline comment spanning lines', 'a <!-- x\ny --> b\n'],
+  ['inline comment inside emphasis', 'a **<!-- c -->** b'],
+  ['inline comment inside link label', 'a [<!-- c -->](x) b'],
   ['setext heading', 'a\n---\nb\n'],
   ['fence info with backtick is not fence', '``` a`b\nx\n```\n'],
   ['nested list fence', '- a\n  - b\n    ```\n    x\n    ```\n'],

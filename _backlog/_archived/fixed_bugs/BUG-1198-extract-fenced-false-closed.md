@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 已修
 severity: P1
 opened: 2026-12-25
 source: contract
@@ -7,7 +7,7 @@ source: contract
 
 # BUG-1198：extractFencedBlocks 按末行 endsWith 围栏字符误报 closed，截断 body 并让未闭合围栏过门禁
 
-> 严重级别：P1｜发现：2026-12-25｜状态：排查中
+> 严重级别：P1｜发现：2026-12-25｜状态：已修（2026-12-25 classics 第八轮已修归档）
 
 ## 抓法
 RE-31 格式变异 / mdast 结构差分（Node v24.23.0）
@@ -30,11 +30,8 @@ RE-31 格式变异 / mdast 结构差分（Node v24.23.0）
 node --import tsx/esm runtime/bughunt8/markdown-mask/repro.mts
 node --import tsx/esm runtime/bughunt8/markdown-mask/probe-backlog-gate.mts
 
-```
-x ```            -> closed:true body:""   （mdast: 未闭合 code, value="x ```"）
-> ```
-> x ```
-... -> closed:true body:""   （mdast: blockquote 内 code 未闭合）
+输入 "```\nx ```"             -> closed:true body:"" （mdast: 未闭合 code）
+输入 "> ```\n> x ```\n..."     -> closed:true body:"" （blockquote 内未闭合）
 ```
 
 ## 根因（假设 → 已证）
@@ -50,4 +47,28 @@ x ```            -> closed:true body:""   （mdast: 未闭合 code, value="x ```
 ` ```\nx ``` ` 与 blockquote 容器退出的未闭合围栏均 closed:false 且 body 含末行；真正闭合围栏 closed:true 不变；parseMethodDraft 拒绝未闭合 method-draft；backlog 门禁对上述未闭合围栏卡报「无可复演命令」；合法对照不变。
 
 ## 修复关联
-none（本轮按用户要求只建卡报障，暂未修复。）
+none — 机械/局部修复（round8-wave1）。
+
+## 修复落地（2026-12-25）
+
+```json fix-evidence
+{
+  "changes": [
+    "packages/deep-research-pack/src/lib/shared/markdown-mask.ts",
+    "tests/contracts/round8-wave1.spec.ts",
+    "tests/contracts/markdown-mask-conformance.spec.ts"
+  ],
+  "red": {
+    "command": "node_modules/.bin/vitest run tests/contracts/round8-wave1.spec.ts",
+    "exit": 1,
+    "output": "Test Files 1 failed (1); Tests 2 failed (2)"
+  },
+  "green": {
+    "command": "node_modules/.bin/vitest run tests/contracts/round8-wave1.spec.ts",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/contracts/round8-wave1.spec.ts"
+  }
+}
+```

@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 已修
 severity: P1
 opened: 2026-12-25
 source: contract
@@ -7,7 +7,7 @@ source: contract
 
 # BUG-1197：markdown-mask 把 emphasis/strong/link 内的行内 HTML 注释当块级遮罩，整行清空并静默截断 plan 表
 
-> 严重级别：P1｜发现：2026-12-25｜状态：排查中
+> 严重级别：P1｜发现：2026-12-25｜状态：已修（2026-12-25 classics 第八轮已修归档）
 
 ## 抓法
 RE-51 双投影 × RE-31 差分（独立祖先上下文 oracle + review-readiness/plan-index 消费者实测，Node v24.23.0）
@@ -47,4 +47,28 @@ plan 表 3 行，W2 单元 *<!-- note -->* -> rows=1, nodes=["W1"], diagnostics=
 `**readiness: PASS <!-- note -->**` / `*<!-- note -->* readiness: PASS` / Markdown 链接包裹的注释后接 readiness: PASS 剥注释后仍得 PASS；plan 表含 emphasis 注释单元格仍得 3 行 3 节点；块级 `<!-- -->` 与代码围栏遮罩不变；未嵌套注释的正文负控不变。
 
 ## 修复关联
-none（本轮按用户要求只建卡报障，暂未修复。）
+none — 机械/局部修复（round8-wave1）。
+
+## 修复落地（2026-12-25）
+
+```json fix-evidence
+{
+  "changes": [
+    "packages/deep-research-pack/src/lib/shared/markdown-mask.ts",
+    "tests/contracts/round8-wave1.spec.ts",
+    "tests/contracts/markdown-mask-conformance.spec.ts"
+  ],
+  "red": {
+    "command": "node_modules/.bin/vitest run tests/contracts/round8-wave1.spec.ts",
+    "exit": 1,
+    "output": "Test Files 1 failed (1); Tests 2 failed (2)"
+  },
+  "green": {
+    "command": "node_modules/.bin/vitest run tests/contracts/round8-wave1.spec.ts",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/contracts/round8-wave1.spec.ts"
+  }
+}
+```

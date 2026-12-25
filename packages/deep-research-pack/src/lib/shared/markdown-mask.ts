@@ -53,6 +53,8 @@ function normalizeMarkdown(text: unknown): string {
 interface MdWalkContext {
   readonly parentType: string | null
   readonly inContainer: boolean
+  /** 祖先里是否有 paragraph/heading：行内 HTML 注释可出现在其中任意深度的内联容器里。 */
+  readonly inInlineScope: boolean
 }
 
 function walkMdast(
@@ -64,8 +66,9 @@ function walkMdast(
   visit(node, context)
   if (!Array.isArray(node.children)) return
   const inContainer = context.inContainer || node.type === 'blockquote' || node.type === 'list' || node.type === 'listItem'
+  const inInlineScope = context.inInlineScope || node.type === 'paragraph' || node.type === 'heading'
   for (const child of node.children) {
-    walkMdast(child, { parentType: node.type, inContainer }, visit)
+    walkMdast(child, { parentType: node.type, inContainer, inInlineScope }, visit)
   }
 }
 
@@ -83,7 +86,7 @@ function blockMaskedLinesOf(root: unknown): {
 } {
   const blockMaskedLines = new Set<number>()
   const inlineCommentRanges: Array<readonly [number, number]> = []
-  walkMdast(root, { parentType: null, inContainer: false }, (node, context) => {
+  walkMdast(root, { parentType: null, inContainer: false, inInlineScope: false }, (node, context) => {
     if (node.position === undefined) return
     if (node.type === 'code') {
       const endLine = node.position.end.line - (node.position.end.column === 1 ? 1 : 0)
@@ -91,7 +94,7 @@ function blockMaskedLinesOf(root: unknown): {
       return
     }
     if (!isCommentHtml(node)) return
-    if (context.parentType === 'paragraph' || context.parentType === 'heading') {
+    if (context.inInlineScope) {
       inlineCommentRanges.push([node.position.start.offset, node.position.end.offset])
       return
     }
@@ -159,6 +162,19 @@ interface FenceRecord {
 
 const FENCE_OPEN_RE = /^( {0,3})(`{3,}|~{3,})(.*)$/
 
+/**
+ * 关闭围栏行必须是「容器前缀 + 同字符、不短于开启围栏的围栏串 + 尾随空白」。
+ * 旧实现只做 `endsWith(marker)`，会把内容行（`x ``` `）误当关闭围栏。
+ */
+function isClosingFenceLine(line: string, marker: string): boolean {
+  const trimmed = line.replace(/[ \t]+$/, '')
+  const match = /(`{3,}|~{3,})$/.exec(trimmed)
+  if (match === null) return false
+  const run = match[1] ?? ''
+  if (run.charAt(0) !== marker.charAt(0) || run.length < marker.length) return false
+  return /^[ \t>]*(?:(?:[-+*]|\d{1,9}[.)])[ \t]+)?[ \t>]*$/.test(trimmed.slice(0, match.index))
+}
+
 function fenceRecordsOf(text: string): {
   readonly rawLines: readonly string[]
   readonly records: readonly FenceRecord[]
@@ -166,7 +182,7 @@ function fenceRecordsOf(text: string): {
   const src = normalizeMarkdown(text)
   const rawLines = src.split('\n')
   const records: FenceRecord[] = []
-  walkMdast(parseMarkdown(src), { parentType: null, inContainer: false }, (node, context) => {
+  walkMdast(parseMarkdown(src), { parentType: null, inContainer: false, inInlineScope: false }, (node, context) => {
     if (node.type !== 'code' || node.position === undefined) return
     const startLine = node.position.start.line
     const endLine = node.position.end.line
@@ -177,8 +193,7 @@ function fenceRecordsOf(text: string): {
     const info = (open[3] ?? '').trim()
     const endColumn = node.position.end.column
     const endText = rawLines[endLine - 1] ?? ''
-    const char = marker.charAt(0)
-    const closing = endLine > startLine && endColumn > 1 && endText.trimEnd().endsWith(char.repeat(marker.length))
+    const closing = endLine > startLine && endColumn > 1 && isClosingFenceLine(endText, marker)
     const bodyEnd = closing || endColumn === 1 ? endLine - 1 : endLine
     records.push({
       startLine,
