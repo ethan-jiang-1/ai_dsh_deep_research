@@ -66,32 +66,3 @@
 | [BUG-1180](BUG-1180-mcp-doctor-yaml-comment-and-dsh-bin-fallback.md) | mcp/doctor.ts 将 # 注释误判为有效密钥、无效 DSH_BIN 静默回退 PATH | 2026-12-23 classics 第七轮批 | 2026-12-23 |
 | [BUG-1179](BUG-1179-mcp-stdio-client-oom-string-id-hang.md) | StdioMcpClient 行缓冲无上限、丢弃字符串 JSON-RPC ID 致挂死且 callTool 强转类型 | 2026-12-23 classics 第七轮批 | 2026-12-23 |
 | [BUG-1178](BUG-1178-mcp-whitespace-final-false-delivered.md) | mcp/artifacts.ts 选定纯空白 final/v2.md 致假交付与读取报 ARTIFACT_NOT_FOUND | 2026-12-23 classics 第七轮批 | 2026-12-23 |
-| [BUG-1177](BUG-1177-mcp-claims-symlink-masked-as-absent.md) | mcp/artifacts.ts 将 symlink/不可读的 review/claims.json 静默折叠为 absent | 2026-12-23 classics 第七轮批 | 2026-12-23 |
-| [BUG-1176](BUG-1176-doctor-core-double-quote-and-ws-arg.md) | doctor-core evaluateDumpConfig 不认双引号包名且空白 --workspace 遮蔽 env/settings | 2026-12-23 classics 第七轮批 | 2026-12-23 |
-| [BUG-1175](BUG-1175-session-log-fallback-symlink-and-oom.md) | session-log-fallback 跟随 symlink 越界读取宿主任意文件且无 raw 体积上限 | 2026-12-23 classics 第七轮批 | 2026-12-23 |
-| [BUG-1174](BUG-1174-dsh-home-doctor-vs-settings-drift.md) | doctor/dsh-home 与 startup/settings resolveDshHome 漂移（未 trim、HOME=""、相对 .dsh） | 2026-12-23 classics 第七轮批 | 2026-12-23 |
-| [BUG-1173](BUG-1173-credentials-status-yaml-flow-scalar-parsegap.md) | credentials-status 手写 YAML 解析存在引号逗号误红、尾随垃圾误绿与多行 flow-map 静默回退 | 2026-12-23 classics 第七轮批 | 2026-12-23 |
-| [BUG-1172](BUG-1172-guards-owner-misses-nested-verdicts-claims.md) | LEAD_OWNED_DELIVERY_REL_RE 遗漏 review/verdicts/*.json 与 review/claims-*.json | 2026-12-23 classics 第七轮批 | 2026-12-23 |
-| [BUG-1171](BUG-1171-guards-is-repo-scaffold-bypass.md) | isRepoScaffoldPath 豁免 docs/content/templates/drt_*/... 与 bundle 根 docs/* 绕过写守卫 | 2026-12-23 classics 第七轮批 | 2026-12-23 |
-| [BUG-1170](BUG-1170-fetch-fallback-redirect-ssrf-unchecked.md) | fetch-fallback 忽略重定向后 localOutcome.url 的 SSRF 安全校验即发起 API 回退 | 2026-12-23 classics 第七轮批 | 2026-12-23 |
-| [BUG-1169](BUG-1169-fetch-fallback-visible-text-redos.md) | fetch-fallback/policy.ts visibleTextOf 的 /<[^>]+>/g 存在 O(N²) ReDoS | 2026-12-23 classics 第七轮批 | 2026-12-23 |
-| [BUG-1168](BUG-1168-validate-present-same-bundle-symlink-order.md) | validatePresentGuard 优先使用 physicalPaths 导致同 bundle symlink 颠倒首位校验 | 2026-12-23 classics 第七轮批 | 2026-12-23 |
-| [BUG-1167](BUG-1167-sandbox-escalation-omits-multiedit-strreplace.md) | validateSandboxEscalationGuard 遗漏 multiedit 与 str_replace_editor | 2026-12-23 classics 第七轮批 | 2026-12-23 |
-| [BUG-1166](BUG-1166-multiedit-bypasses-pre-execute-write-guards.md) | multiedit 绕过全部五道 pre-execute 写守卫（toolWritePathsOf 未读 args.edits） | 2026-12-23 classics 第七轮批 | 2026-12-23 |
-| [BUG-1165](BUG-1165-operation-queue-late-sendcoach-failure-cross-session.md) | useOperationQueue sendCoach 拒绝/抛错分支缺失陈旧守卫致跨会话串写状态 | 2026-12-23 classics 第七轮批 | 2026-12-23 |
-| [BUG-1164](BUG-1164-root-final-ancestor-slash-final-and-pill-flash.md) | ResearchHeaderPill/useStatusFeed 用绝对路径判 /final/ 误判根交付悬垂且每事件闪清胶囊 | 2026-12-23 classics 第七轮批 | 2026-12-23 |
-| [BUG-1163](BUG-1163-citation-hover-close-and-cache-reqid-race.md) | CitationHoverLayer closeImmediate 与缓存命中未递增 reqIdRef 致旧文档响应覆盖新卡 | 2026-12-23 classics 第七轮批 | 2026-12-23 |
-| [BUG-1162](BUG-1162-graph-feed-follow-attempt-reset-abort-loop.md) | useGraphFeed 重置作为 effect 依赖的 followAttempt 导致流恢复成功即自中断 | 2026-12-23 classics 第七轮批 | 2026-12-23 |
-| [BUG-1161](BUG-1161-session-follow-nontransitive-sort.md) | historyEventsAfter 排序比较器违反严格弱序（非传递）打乱混合事件时序 | 2026-12-23 classics 第七轮批 | 2026-12-23 |
-| [BUG-1160](BUG-1160-builtin-display-prototype-key-crash.md) | builtin-display.ts 原型键查找导致自定义方法名 toString 抛 TypeError | 2026-12-23 classics 第七轮批 | 2026-12-23 |
-| [BUG-1159](BUG-1159-safe-external-url-allows-double-quote.md) | safeExternalUrl 放行含未转义双引号与事件属性的字符串 | 2026-12-23 classics 第七轮批 | 2026-12-23 |
-| [BUG-1158](BUG-1158-method-cmd-cf-format-chars-drift.md) | parseMethodLibraryCommand 仅做 NFC 未剥离 \p{Cf} 致合法操作 claim 被静默丢弃 | 2026-12-23 classics 第七轮批 | 2026-12-23 |
-| [BUG-1157](BUG-1157-citation-linkify-dos-escape-backslash.md) | citation-linkify 存在 O(N²) DoS、忽略转义反引号且放行反斜杠路径穿越 | 2026-12-23 classics 第七轮批 | 2026-12-23 |
-| [BUG-1156](BUG-1156-plan-index-self-dep-wave-prefix-cascade.md) | plan-index 自依赖跳过环检测却在 waveOf 返回 1 导致级联误报 wave-prefix | 2026-12-23 classics 第七轮批 | 2026-12-23 |
-| [BUG-1155](BUG-1155-journal-wire-raw-json-and-proto-leak.md) | journal-wire.ts 裸 JSON.parse 允许重复键劫持 HITL 分类且 argValueOf 泄漏原型属性 | 2026-12-23 classics 第七轮批 | 2026-12-23 |
-| [BUG-1154](BUG-1154-health-false-circuit-open-on-ok-tool-result.md) | health.ts 在 isError:false 的成功 tool/result 正文匹配 Error: 误锁 circuit_open | 2026-12-23 classics 第七轮批 | 2026-12-23 |
-| [BUG-1153](BUG-1153-review-readiness-double-backtick-backtrack.md) | review-readiness 行内代码正则在双反引号处回溯泄漏引用态 FAIL 并判 ambiguous | 2026-12-23 classics 第七轮批 | 2026-12-23 |
-| [BUG-1152](BUG-1152-belongs-to-write-slug-non-bundle-reopen.md) | belongsToWriteSlug 未排除 notes/drafts 等容器，写草稿误将已交付 run 标为 reopened | 2026-12-23 classics 第七轮批 | 2026-12-23 |
-| [BUG-1151](BUG-1151-timed-pending-substring-regex-lock.md) | hitl-fold 与 research-projection 以子串正则匹配 "pending":true 致用户答复永久锁死 | 2026-12-23 classics 第七轮批 | 2026-12-23 |
-| [BUG-1150](BUG-1150-run-lock-takeover-toctou-and-finally-unlink.md) | run-lock.ts acquireTakeover 非原子创建与 finally 无条件删除 takeoverDir 破坏互斥 | 2026-12-23 classics 第七轮批 | 2026-12-23 |
-| [BUG-1149](BUG-1149-run-gates-cli-no-review-and-unknown-flags.md) | secret-scan/node-gate/silent-zone 等门禁 CLI 静默吞没拼错旗标并暴露无鉴权 --no-review | 2026-12-23 classics 第七轮批 | 2026-12-23 |

@@ -4,6 +4,7 @@
 
 ## 活跃清单
 
+（当前无活跃 issue 卡。）
 
 已结卡见 [_archived/settled_issues](../_archived/settled_issues/README.md)。
 

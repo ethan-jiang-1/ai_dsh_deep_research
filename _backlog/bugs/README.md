@@ -38,37 +38,11 @@
 
 ## 活跃列表
 
-（2026-12-25 classics 第八轮探索〔RE-51 × RE-31 第七轮后质量加固面低信心边界，用户 2026-12-25 直派修复〕：BUG-1197–1234 共 38 张〔P1×38〕；来源 contract 13 / gate 12 / audit 10 / runtime 2 / toolchain 1；已修入库 38 张；余 0 张活跃。）
-
-（2026-12-23 classics 第七轮探索〔RE-51 × RE-31 全仓六轨深扫 + 自主修复〕：BUG-1135–BUG-1196 共 62 张〔P0×16 + P1×46〕；来源 contract 36 / gate 12 / toolchain 10 / audit 4；已修归档 62 张：1135–1196；余 0 张活跃。）
-
-（2026-12-23 classics 第六轮探索〔RE-51 × RE-31 全仓深扫 + 第五轮修复复审〕：BUG-1079–BUG-1134 共 56 张〔P0×7 + P1×49〕；来源 contract 49 / toolchain 7；已修入库 56 张：1079–1134〔Wave 0 `5d4cde93` / Wave 1 `98c8d645` / Wave 2 `b3387cfe` / Wave 3 `9aecd02e` / Wave 4 `e847164b`〕；余 0 张活跃，用户 2026-12-23 直派 `/goal` 自主修复。）
-
-（2026-12-22 classics 第四轮探索：BUG-945–BUG-995 共 51 张〔P1×32 + P2×19〕；来源 contract 39 / audit 10 / toolchain 2；已修入库 51 张：945–995；余 0 张活跃，用户 2026-12-22 直派全面修复。）
-
-（2026-12-20 第一轮 classics 探索批：BUG-856–BUG-888 共 33 张〔P0×11 + P1×22〕；来源 contract 19 / audit 9 / toolchain 5。已修入库 33 张：856–888；余 0 张活跃，用户 2026-12-20 直派全面修复。）
-
-（2026-12-21 classics 第三轮探索：BUG-910–BUG-944 共 35 张〔P1×16 + P2×19〕；来源 contract 26 / audit 6 / toolchain 3；已修入库 35 张：910–944；余 0 张活跃，用户 2026-12-21 直派全面修复。）
-
-（2026-12-22 classics 第五轮探索〔post-MCP-V2 全仓深度扫描，C1–C8〕：BUG-996–BUG-1078 共 83 张〔P0×11 + P1×72〕；来源 contract 67 / audit 15 / toolchain 1；已修入库 83 张：996–1078〔Wave 0 `dfbf98dc` / Wave 1 `c817efda` / Wave 2 `d853401d` / Wave 3 `4be352fe`〕；余 0 张活跃，用户 2026-12-22 直派全面修复。）
-
-| 编号 | 严重级 | 来源 | 标题 | 状态 |
-|---|---|---|---|---|
-
-（2026-12-21 classics 第二轮探索：BUG-889–BUG-909 共 21 张〔P1×21〕；来源 contract 15 / audit 3 / toolchain 3。已修入库 21 张：889–909（含 BUG-907 复核证伪——无产品代码变更，补反证守卫）；余 0 张活跃，用户 2026-12-21 直派全面修复。）
-
-（2026-12-16 DSH 0.3.0 升级探索批：`BUG-813/814/822–824/827–829/832–833/847–848/850–855` 共 18 张〔P0×1 + P1×14 + P2×3〕**全部修复归档**。）
-
-（2026-12-13 第七轮探索批：`BUG-789`–`BUG-812` 共 24 张 P0/P1；W1–W13 已收 789–794/796–801/803–812，全部 24 张已归档；待 W14 全量收尾——覆盖 Stored XSS、V4 标题落盘、路径守卫、隔离索引门禁、`fetch-fallback` 外泄、客户端状态机与 `run-gates`/`channel`/仓库门禁。）
-
-
-（2026-12-13 第六轮探索批：`BUG-773`–`BUG-788` 共 16 张 P0/P1 **全部修复归档**；聚焦 Goal A / Goal B / `guards` / `defaults` / `method-library-tool` / `run-gates` / `_backlog` 代谢与入口契约。）
-
-（2026-12-09 第五轮探索批：`BUG-727`–`BUG-767` 共 41 张；**40 张 P0/P1 全部修复归档**；`BUG-748` P2 证据不足挂起，不计入 P1 目标。）
+（当前无活跃缺陷卡。已修卡见 [`_archived/fixed_bugs/README.md`](../_archived/fixed_bugs/README.md)。）
 
 ## 最近归档
 
-逐卡索引见 [`_archived/fixed_bugs/README.md`](../_archived/fixed_bugs/README.md)（归档 pool 表按编号倒序；最近一轮的 21 张为 BUG-889–909）。
+逐卡索引见 [`_archived/fixed_bugs/README.md`](../_archived/fixed_bugs/README.md)（归档 pool 表按编号倒序；已修卡与冷史在归档层）。
 
 ## 缺陷通道（卡怎么走到已修）
 
