@@ -38,7 +38,7 @@
 
 ## 活跃列表
 
-（2026-12-25 classics 第八轮探索〔RE-51 × RE-31 第七轮后质量加固面低信心边界，用户 2026-12-25 直派修复〕：BUG-1197–1234 共 38 张〔P1×38〕；来源 contract 13 / gate 12 / audit 10 / runtime 2 / toolchain 1；已修入库 19 张；余 19 张活跃。）
+（2026-12-25 classics 第八轮探索〔RE-51 × RE-31 第七轮后质量加固面低信心边界，用户 2026-12-25 直派修复〕：BUG-1197–1234 共 38 张〔P1×38〕；来源 contract 13 / gate 12 / audit 10 / runtime 2 / toolchain 1；已修入库 27 张；余 11 张活跃。）
 
 （2026-12-23 classics 第七轮探索〔RE-51 × RE-31 全仓六轨深扫 + 自主修复〕：BUG-1135–BUG-1196 共 62 张〔P0×16 + P1×46〕；来源 contract 36 / gate 12 / toolchain 10 / audit 4；已修归档 62 张：1135–1196；余 0 张活跃。）
 
@@ -60,14 +60,6 @@
 | [BUG-1213](BUG-1213-research-projection-reopen-container-denylist.md) | P1 | audit | research-projection 的 reopen 容器黑名单只挡 7 个名字，docs/out/tmp/packages/sandbox 写入仍重开已交付 bundle | 排查中 |
 | [BUG-1218](BUG-1218-json-ratchet-regex-spelling-bypass.md) | P1 | gate | JSON 棘轮只认 `JSON.parse` 字面：空白/换行/可选链/方括号/注释/Unicode 转义写法全部漏检（worktree + 索引同源） | 排查中 |
 | [BUG-1219](BUG-1219-waiver-metadata-ledger-route-missing.md) | P1 | gate | waiver-metadata.test 未路由到它读取的三本账本：改 type-escape/unknown-cast/redirect 账本时 pre-commit 仍绿 | 排查中 |
-| [BUG-1220](BUG-1220-mcp-research-answer-drops-conflicting-extras.md) | P1 | contract | research_answer 工具在 abort/use_recommended 分支静默丢弃 answers/selected/custom，服务层 INVALID_ARGUMENT 守卫不可达 | 排查中 |
-| [BUG-1221](BUG-1221-mcp-whitespace-final-large-masks-older.md) | P1 | audit | mcp artifacts 的空白 final 过滤按 4096 字节截断：>4KB 的纯空白 final/v2.md 仍遮蔽旧版并致交付读取 ARTIFACT_NOT_FOUND | 排查中 |
-| [BUG-1222](BUG-1222-mcp-hitl-anchor-first-match-ambiguity.md) | P1 | contract | hitl-resolver 的 anchor 命中多个选项时取 allowed.find 第一个（多个 finalize/plan 选项被自动选中） | 排查中 |
-| [BUG-1223](BUG-1223-mcp-evidence-list-id-roundtrip.md) | P1 | audit | evidence_list 输出的 evidenceId 回读不到：api.md.md 被削成 api.md，带空格文件名被 trim 后找错文件 | 排查中 |
-| [BUG-1224](BUG-1224-mcp-recommended-negation-bypass.md) | P1 | contract | hasRecommendedMarker 把「不推荐（默认项）」「not recommended」「un-recommended」当推荐，HITL1 intake 自动答错选项 | 排查中 |
-| [BUG-1225](BUG-1225-mcp-option-function-matcher-skips-conflict-filter.md) | P1 | contract | optionTextMatches 的 function matcher 分支早返回，跳过 HIGH_RISK_CONFLICT_RE → 「推荐，暂缓确认」选项被自动选中 | 排查中 |
-| [BUG-1226](BUG-1226-mcp-doctor-credentials-parser-drift.md) | P1 | contract | mcp doctor 手写凭据解析与 canonical DSH credentials-local 加载链漂移：支持 .env 层被判 FAIL，version:2/重复键/644 文件却被判 OK | 排查中 |
-| [BUG-1227](BUG-1227-mcp-sanitize-host-paths-cjk-boundary.md) | P1 | contract | sanitizeHostPaths 只认 ASCII 边界：中文标点/汉字紧邻的宿主绝对路径原样泄漏到 research_status | 排查中 |
 | [BUG-1228](BUG-1228-research-header-pill-delivery-effect-loop.md) | P1 | audit | ResearchHeaderPill 把每渲染新建的 delivery 对象放进 effect 依赖 → 交付后无限重渲染并反复读 question.md（BUG-1164 回归） | 排查中 |
 | [BUG-1229](BUG-1229-html-views-comparator-invalid-order.md) | P1 | audit | htmlViewNamesOf 比较器对同版本 HTML 视图不是反对称：排序结果/“最新”选择随目录列举顺序漂移，签名违反顺序无关 | 排查中 |
 | [BUG-1230](BUG-1230-extract-slug-multiedit-edits.md) | P1 | contract | extractSlugFromToolArgs 不下探 multiedit args.edits[]：宿主 researchRun 投影忽略全部 multiedit 写入（slug 不绑、交付后不重开） | 排查中 |
@@ -96,7 +88,7 @@
 3. **修复落地**：红证（同边界、exit≠0、红因正确）→ 绿证（同一命令 exit 0）→ 守卫（同边界；纯函数守卫不守 L1/L2），修复已进树；`## 修复判据`、验收证据与审查尚未过——这是 bug 的审查/证据位，不新增 `待审`。卡内 `## 修复落地` 必须有一个 `json fix-evidence` 块（`changes` + `red{command,exit,output?}` + `green{command,exit}` + `guard{path|notMechanizable,trigger}`；`exit` 是 oracle；红证不可重放时 `changes` 须含测试/门禁资产；guard 缺 = 红）；旧卡（opened < 2026-11-15）无块时 grandfather。翻 `修复落地` 即由 `backlog-liveness` 检查；归档时 `changes` 与代码/测试变更同暂存集（`staged-change-pairing`；决定理由 = [红绿证据 Note](../../notes/archived/process/2026-11-14-bug-fix-red-green-evidence.md) 的历史注记 + `_backlog/_archived/settled_issues/2026-11-14-verification-oracle.md`）。
 4. **已修**：修复判据满足、证据已记录、审查或跳过已记，且四分离对账（能加载 / 有行为证据 / 能安装 / 已获批准各归其面）——状态行追加结论，`git mv` 进 fixed 池，同次变更。修复后回归 = 引用旧卡的新卡，不重开已修卡。
 
-**批修复是默认。** 修前先扫活跃缺陷池，做批聚类（卡 → 症状 → 表面/边界 → 机制 → 共同根因候选）；按机制归并，让一个 change 尽量承担同机制一组，按根因决定一次修/拆修。只有产出类级规则/守卫才写一篇批 Note（每卡记 `去向：implemented — 批 Note`），否则 `none`、卡本身即批索引；每卡仍有自己的 `fix-evidence` 与复现例，共享守卫不能替代单卡证据。卡与 Note 同变更归档（细则 = [方法 §2](../methods/bug-to-fix.md)）。
+**批修复是默认。** 修前先扫活跃缺陷池，做批聚类（卡 → 症状 → 表面/边界 → 机制 → 共同根因候选）；按机制归并，让一个 change 尽量承担同机制一组，按根因决定一次修/拆修。只有产出类级规则/守卫且它是本批交付物时才写一篇批 Note（每卡记 `去向：implemented — 批 Note`），否则 `none`、卡本身即批索引；每卡仍有自己的 `fix-evidence` 与复现例，共享守卫不能替代单卡证据。卡与 Note 同变更归档（细则 = [方法 §2](../methods/bug-to-fix.md)）。
 
 ## 状态生命周期
 

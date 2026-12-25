@@ -368,12 +368,18 @@ export function createResearchMcpServer(
     },
     async (args): Promise<CallToolResult> => {
       try {
-        let input: AnswerInput
+        // BUG-1220：工具层不得把 action 不允许的冲突字段静默丢掉——完整透传给 service，
+        // 让 service 的 INVALID_ARGUMENT 守卫（BUG-1125 / BUG-1181）在 MCP 入口也真正生效。
+        let input: AnswerInput & Record<string, unknown>
         if (args.action === 'abort') {
           input = {
             jobId: args.jobId,
             action: 'abort',
+            ...(args.questionId !== undefined ? { questionId: args.questionId } : {}),
             ...(args.reason !== undefined ? { reason: args.reason } : {}),
+            ...(args.answers !== undefined ? { answers: args.answers } : {}),
+            ...(args.selected !== undefined ? { selected: args.selected } : {}),
+            ...(args.custom !== undefined ? { custom: args.custom } : {}),
           }
         } else if (args.action === 'use_recommended') {
           if (typeof args.questionId !== 'string' || args.questionId.trim() === '') {
@@ -383,6 +389,10 @@ export function createResearchMcpServer(
             jobId: args.jobId,
             action: 'use_recommended',
             questionId: args.questionId,
+            ...(args.reason !== undefined ? { reason: args.reason } : {}),
+            ...(args.answers !== undefined ? { answers: args.answers } : {}),
+            ...(args.selected !== undefined ? { selected: args.selected } : {}),
+            ...(args.custom !== undefined ? { custom: args.custom } : {}),
           }
         } else {
           if (typeof args.questionId !== 'string' || args.questionId.trim() === '') {
@@ -400,6 +410,7 @@ export function createResearchMcpServer(
             ...(cleanedAnswers !== undefined ? { answers: cleanedAnswers } : {}),
             ...(args.selected !== undefined ? { selected: args.selected } : {}),
             ...(args.custom !== undefined ? { custom: args.custom } : {}),
+            ...(args.reason !== undefined ? { reason: args.reason } : {}),
           }
         }
         const wasTerminal = args.action === 'abort'

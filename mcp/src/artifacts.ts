@@ -53,22 +53,42 @@ export class ArtifactReadError extends Error {
   }
 }
 
-/** 校验证据 ID（允许传 `e1` 或 `e1.md`；文件名合法性走 canonical `isEvidenceCardName`，仍严禁路径穿越、分隔符、尾点与空字节）。 */
-export function normalizeEvidenceFilename(rawId: string): string {
-  const trimmed = rawId.trim()
+function normalizeEvidenceFilenameWith(rawId: string, trim: boolean): string {
+  const candidate = trim ? rawId.trim() : rawId
   if (
-    trimmed === ''
-    || trimmed.includes('\0')
-    || trimmed.includes('/')
-    || trimmed.includes('\\')
-    || trimmed.includes('..')
-    || trimmed.endsWith('.')
+    candidate === ''
+    || candidate.includes('\0')
+    || candidate.includes('/')
+    || candidate.includes('\\')
+    || candidate.includes('..')
+    || candidate.endsWith('.')
   ) {
     throw new ArtifactReadError('INVALID_EVIDENCE_ID', `Invalid evidenceId: ${rawId}`)
   }
-  const filename = /\.md$/i.test(trimmed) ? trimmed : `${trimmed}.md`
+  const filename = /\.md$/i.test(candidate) ? candidate : `${candidate}.md`
   if (!isEvidenceCardName(filename)) {
     throw new ArtifactReadError('INVALID_EVIDENCE_ID', `Invalid evidenceId: ${rawId}`)
+  }
+  return filename
+}
+
+/** 校验证据 ID（允许传 `e1` 或 `e1.md`；文件名合法性走 canonical `isEvidenceCardName`，仍严禁路径穿越、分隔符、尾点与空字节）。 */
+export function normalizeEvidenceFilename(rawId: string): string {
+  return normalizeEvidenceFilenameWith(rawId, true)
+}
+
+/** BUG-1223：不做 trim 的精确解析——带前导/尾随空格的合法文件名必须能原样读回。 */
+export function normalizeEvidenceFilenameExact(rawId: string): string {
+  return normalizeEvidenceFilenameWith(rawId, false)
+}
+
+/** BUG-1223：evidenceId 必须与 normalizeEvidenceFilename 可逆；能去掉一层 .md 且往返成立才去掉，否则用全文件名。 */
+export function evidenceIdOf(filename: string): string {
+  const stripped = filename.replace(/\.md$/i, '')
+  if (stripped !== '') {
+    try {
+      if (normalizeEvidenceFilename(stripped) === filename) return stripped
+    } catch { /* @silent-catch: evidenceId 往返不可逆时回落全文件名 */ }
   }
   return filename
 }
@@ -457,11 +477,9 @@ export function inspectBundleState(
             const est = lstatSync(entryPath)
             if (est.isSymbolicLink() || !est.isFile() || est.nlink > 1 || est.size === 0) return false
             if (!realpathSync(entryPath).startsWith(`${realRoot}${sep}`)) return false
-            // BUG-1178：拒收纯空白 final/vN.md，避免遮蔽旧版并导致交付读取报 ARTIFACT_NOT_FOUND。
-            if (est.size <= 4096) {
-              return readFileSync(entryPath, 'utf8').trim() !== ''
-            }
-            return true
+            // BUG-1178 / BUG-1221：拒收纯空白 final/vN.md（任意尺寸），避免遮蔽旧版并导致
+            // 交付读取报 ARTIFACT_NOT_FOUND；旧实现的 <=4096 短路漏掉了大空白文件。
+            return readFileSync(entryPath, 'utf8').trim() !== ''
           } catch {
             return false
           }

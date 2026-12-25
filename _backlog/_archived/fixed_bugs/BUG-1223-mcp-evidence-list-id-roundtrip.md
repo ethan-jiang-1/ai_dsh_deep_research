@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 已修
 severity: P1
 opened: 2026-12-25
 source: audit
@@ -7,7 +7,7 @@ source: audit
 
 # BUG-1223：evidence_list 输出的 evidenceId 回读不到：api.md.md 被削成 api.md，带空格文件名被 trim 后找错文件
 
-> 严重级别：P1｜发现：2026-12-25｜状态：排查中
+> 严重级别：P1｜发现：2026-12-25｜状态：已修（2026-12-25 classics 第八轮已修归档）
 
 ## 抓法
 RE-51 双投影（list 派生的 id vs reader 归一化）× RE-31 URI 往返（MCP 工具/资源实调，Node v24.23.0）
@@ -45,4 +45,28 @@ api.md -> ARTIFACT_NOT_FOUND ; resources -> Resource not found
 evidence_list 每个 id（含 api.md.md、前导/尾随空格、E1.MD）都能通过 tool 和 resource 读回同一卡；无 id 时返回 ARTIFACT_NOT_FOUND 的旧行为对不存在 id 保留。
 
 ## 修复关联
-none（本轮按用户要求只建卡报障，暂未修复。）
+none — 机械/局部修复（round8-wave4）。
+
+## 修复落地（2026-12-25）
+
+```json fix-evidence
+{
+  "changes": [
+    "mcp/src/artifacts.ts",
+    "mcp/src/service.ts",
+    "mcp/tests/unit/round8-wave4.spec.ts"
+  ],
+  "red": {
+    "command": "node_modules/.bin/vitest run mcp/tests/unit/round8-wave4.spec.ts",
+    "exit": 1,
+    "output": "Test Files 1 failed (1); Tests 8 failed (8)"
+  },
+  "green": {
+    "command": "node_modules/.bin/vitest run mcp/tests/unit/round8-wave4.spec.ts",
+    "exit": 0
+  },
+  "guard": {
+    "path": "mcp/tests/unit/round8-wave4.spec.ts"
+  }
+}
+```

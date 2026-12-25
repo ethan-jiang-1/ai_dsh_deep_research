@@ -8,12 +8,13 @@
  *   4. 支持 `--probe-mock`：在隔离临时目录运行内存 `FakeResearchRunner` 验通 `inquire → status → answer → report` 全状态机，并自举验证 `deep-research-sdk` profile 落盘无误。
  */
 import { execFileSync } from 'node:child_process'
-import { accessSync, constants, existsSync, lstatSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs'
+import { accessSync, constants, existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { ensureSdkProfile, resolveInstalledPackDir } from './bootstrap.ts'
 import { FakeResearchRunner } from './fake-runner.ts'
 import { ResearchService } from './service.ts'
+import { credentialStatus } from './credential-status.ts'
 
 /** 单项体检结果。 */
 export interface DoctorCheckItem {
@@ -261,56 +262,6 @@ function validatePackSource(abs: string): PackShape {
   return { ok: false, detail: 'path is not a dsh-deep-research-pack directory or .tgz tarball' }
 }
 
-interface CredentialsFileShape {
-  readonly status: 'absent' | 'invalid' | 'no-key' | 'ok'
-  readonly detail: string
-}
-
-function credentialsFileHasDeepSeekKey(text: string): boolean {
-  for (const line of text.split(/\r?\n/)) {
-    const match = /^\s*DEEPSEEK_API_KEY\s*:\s*(.*)$/.exec(line)
-    if (match === null) continue
-    const raw = (match[1] ?? '').trim()
-    if (raw === '' || raw.startsWith('#')) continue
-    if (raw.startsWith('"') || raw.startsWith("'")) {
-      const end = raw.indexOf(raw[0] ?? '', 1)
-      if (end > 1 && raw.slice(1, end).trim() !== '') return true
-      continue
-    }
-    const hash = raw.search(/\s#/)
-    const value = (hash >= 0 ? raw.slice(0, hash) : raw).trim()
-    if (value !== '' && value !== '~' && value.toLowerCase() !== 'null' && value !== '{}' && value !== '[]' && value !== 'true' && value !== 'false') return true
-  }
-  return false
-}
-
-function inspectCredentialsFile(dshHome: string): CredentialsFileShape {
-  const path = join(dshHome, '.credentials.yaml')
-  let stat
-  try {
-    stat = lstatSync(path)
-  } catch {
-    return { status: 'absent', detail: `.credentials.yaml not found under ${dshHome}` }
-  }
-  if (stat.isSymbolicLink() || !stat.isFile()) {
-    return { status: 'invalid', detail: `${path} is not a regular file` }
-  }
-  if (stat.size > 64 * 1024) {
-    return { status: 'invalid', detail: `${path} exceeds 64KB safety limit` }
-  }
-  let text: string
-  try {
-    text = readFileSync(path, 'utf8')
-  } catch {
-    return { status: 'invalid', detail: `${path} is not readable` }
-  }
-  if (text.trim() === '') return { status: 'no-key', detail: `${path} is empty` }
-  if (!credentialsFileHasDeepSeekKey(text)) {
-    return { status: 'no-key', detail: `${path} has no non-empty DEEPSEEK_API_KEY` }
-  }
-  return { status: 'ok', detail: `.credentials.yaml present under ${dshHome} (DEEPSEEK_API_KEY set)` }
-}
-
 function resolveDshBinary(explicit: string | undefined, env: Readonly<Record<string, string | undefined>>): string | null {
   if (typeof explicit === 'string' && explicit.trim() !== '') {
     return isExecutableFile(explicit) ? resolve(explicit) : null
@@ -446,27 +397,14 @@ export async function runDoctor(options: RunDoctorOptions = {}): Promise<DoctorR
   }
 
   // 4. DEEPSEEK_API_KEY 检查（--probe-mock 模式下不强求真实密钥，降为 advisory）
+  // BUG-1226：凭据口径与 DSH credentials-local 的实际加载链同一正本（pack credentialStatus），
+  // 不再用 mcp 手写 YAML 解析（.env 层、version:1、重复键、文件权限都要同判）。
   const dshHome = options.dshHome ?? env.DSH_HOME ?? join(homedir(), '.dsh')
-  const hasKeyEnv = typeof env.DEEPSEEK_API_KEY === 'string' && env.DEEPSEEK_API_KEY.trim().length > 0
-  const credentialsFile = inspectCredentialsFile(dshHome)
-  let hasCredentials: boolean
-  let credentialsDetail: string
-  if (credentialsFile.status === 'invalid') {
-    hasCredentials = false
-    credentialsDetail = `Invalid credentials file: ${credentialsFile.detail}`
-  } else if (credentialsFile.status === 'ok') {
-    hasCredentials = true
-    credentialsDetail = credentialsFile.detail
-  } else if (hasKeyEnv) {
-    hasCredentials = true
-    credentialsDetail = 'DEEPSEEK_API_KEY env present'
-  } else if (credentialsFile.status === 'no-key') {
-    hasCredentials = false
-    credentialsDetail = `No usable DEEPSEEK_API_KEY: ${credentialsFile.detail}`
-  } else {
-    hasCredentials = false
-    credentialsDetail = 'Neither DEEPSEEK_API_KEY nor DSH_HOME/.credentials.yaml is configured'
-  }
+  const credentials = credentialStatus({ env: { ...env }, dshHome })
+  const hasCredentials = credentials.ok
+  const credentialsDetail = credentials.ok
+    ? credentials.detail
+    : `No usable DEEPSEEK_API_KEY: ${credentials.detail}`
   checks.push({
     id: 'credentials',
     ok: hasCredentials,

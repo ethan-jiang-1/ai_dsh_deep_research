@@ -16,10 +16,12 @@ import { dirname, join, resolve, sep } from 'node:path'
 import { parseStrictJson } from 'dsh-deep-research-pack/domain'
 import {
   ArtifactReadError,
+  evidenceIdOf,
   extractMarkdownOutline,
   extractMarkdownSection,
   inspectBundleState,
   normalizeEvidenceFilename,
+  normalizeEvidenceFilenameExact,
   nextCallArgs,
   paginateArtifactText,
   readBundleFileSafe,
@@ -82,7 +84,9 @@ export const JOB_ID_RE = /^drj_[a-z0-9_-]{4,64}$/i
 const FILE_URI_RE = /file:\/\/[^\s"'`()[\]{}<>,;]+/gi
 const UNC_HOST_PATH_RE = /\\\\[^\\\s"'`()[\]{}<>,;]+\\[^\s"'`()[\]{}<>,;]+/g
 const WINDOWS_SPACED_PATH_RE = /[A-Za-z]:\\(?:[^\\\s"'`()[\]{}<>,;]+(?: [^\s"'`()[\]{}<>,;\\]+)*\\)*[^\s"'`()[\]{}<>,;]+/g
-const PUBLIC_HOST_PATH_RE = /(^|[\s"'`=:([{,])((?:\/(?!\/)[^\s"'`()[\]{}<>,;]+)|(?:[A-Za-z]:\\[^\s"'`()[\]{}<>,;]+)|(?:~\/[^\s"'`()[\]{}<>,;]+))/g
+// BUG-1227：边界不再只认 ASCII 标点——中文冒号/括号/紧邻汉字后的宿主路径同样脱敏；
+// 用「前一个字符不是路径延续字符」判边界（word/dot/slash/~/- 除外），同时仍不误伤 https:// URL。
+const PUBLIC_HOST_PATH_RE = /(^|[^\w./~-])((?:\/(?!\/)[^\s"'`()[\]{}<>,;，。；：（）【】「」『』《》〈〉、]+)|(?:[A-Za-z]:\\[^\s"'`()[\]{}<>,;，。；：（）【】「」『』《》〈〉、]+)|(?:~\/[^\s"'`()[\]{}<>,;，。；：（）【】「」『』《》〈〉、]+))/gu
 /** 引号包裹的宿主绝对路径可含空格——先整体抹掉，避免只抹到第一个空格。 */
 const QUOTED_HOST_PATH_RE = /(["'])((?:file:\/\/[^"']*)|(?:\\\\[^"']*)|(?:\/(?!\/)[^"']*)|(?:[a-z]:\\[^"']*)|(?:~\/[^"']*))\1/gi
 
@@ -1189,7 +1193,7 @@ export class ResearchService {
         gapCards: inspected.gapCount,
         items: inspected.evidenceFilenames.map((file) => {
           const meta = inspected.evidenceCards.find(c => c.file === file)
-          const itemEvidenceId = file.replace(/\.md$/i, '')
+          const itemEvidenceId = evidenceIdOf(file)
           return {
             evidenceId: itemEvidenceId,
             file,
@@ -1223,7 +1227,18 @@ export class ResearchService {
         if (error instanceof ArtifactReadError) throw new ResearchServiceError(error.code, error.message)
         throw error
       }
-      const text = safeRead(`evidence/${filename}`)
+      let text = safeRead(`evidence/${filename}`)
+      if (text === null) {
+        // BUG-1223：evidence_list 的 id 可能是带前导/尾随空格的全文件名；trim 后找不到时
+        // 再按精确文件名回读（list↔read 必须同一映射）。
+        try {
+          const exact = normalizeEvidenceFilenameExact(evidenceId)
+          if (exact !== filename) {
+            const exactText = safeRead(`evidence/${exact}`)
+            if (exactText !== null) { filename = exact; text = exactText }
+          }
+        } catch { /* @silent-catch: 精确文件名不合法时保留原始 NOT_FOUND */ }
+      }
       if (text === null) {
         throw new ResearchServiceError('ARTIFACT_NOT_FOUND', `Evidence card not found: ${filename}`)
       }

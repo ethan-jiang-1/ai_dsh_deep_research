@@ -8322,6 +8322,70 @@
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "回退 probe 分支 alive 检查 → BUG-1232 红"
+    },
+    {
+      "id": "BUG-1220",
+      "mechanism": "research_answer 工具完整透传 extras 给 service INVALID_ARGUMENT 守卫",
+      "guard": "mcp/tests/unit/round8-wave4.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "回退工具层透传 extras → BUG-1220 红"
+    },
+    {
+      "id": "BUG-1221",
+      "mechanism": "MCP artifacts 空白 final 过滤去掉 <=4096 尺寸短路（任意大小纯空白都拒）",
+      "guard": "mcp/tests/unit/round8-wave4.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "回退大空白 final 过滤 → BUG-1221 红"
+    },
+    {
+      "id": "BUG-1222",
+      "mechanism": "pickOptionLabel requireUnique：多个锚点选项命中时 suspend",
+      "guard": "mcp/tests/unit/round8-wave4.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "回退锚点唯一性要求 → BUG-1222 红"
+    },
+    {
+      "id": "BUG-1223",
+      "mechanism": "evidenceId 可逆 + 精确文件名回读（list↔read 同映射）",
+      "guard": "mcp/tests/unit/round8-wave4.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "回退可逆 evidenceId/精确回读 → BUG-1223 红"
+    },
+    {
+      "id": "BUG-1224",
+      "mechanism": "hasRecommendedMarker 整段标签否定感知（不推荐/not recommended/un-recommended）",
+      "guard": "mcp/tests/unit/round8-wave4.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "回退整段标签否定 → BUG-1224 红"
+    },
+    {
+      "id": "BUG-1225",
+      "mechanism": "optionTextMatches 冲突动词过滤是函数 matcher 的公共前置；fallback 也拒冲突选项",
+      "guard": "mcp/tests/unit/round8-wave4.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "回退冲突词公共过滤 → BUG-1225 红"
+    },
+    {
+      "id": "BUG-1226",
+      "mechanism": "mcp doctor 凭据门复用 canonical credentialStatus 口径（.env 层/version/重复键/权限）",
+      "guard": "mcp/tests/unit/round8-wave4.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "回退 canonical credentialStatus → BUG-1226 红"
+    },
+    {
+      "id": "BUG-1227",
+      "mechanism": "sanitizeHostPaths Unicode 边界 + 中文标点不吞路径",
+      "guard": "mcp/tests/unit/round8-wave4.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "回退 Unicode 边界 → BUG-1227 红"
     }
   ]
 }

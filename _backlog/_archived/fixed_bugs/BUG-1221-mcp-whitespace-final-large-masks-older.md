@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 已修
 severity: P1
 opened: 2026-12-25
 source: audit
@@ -7,7 +7,7 @@ source: audit
 
 # BUG-1221：mcp artifacts 的空白 final 过滤按 4096 字节截断：>4KB 的纯空白 final/v2.md 仍遮蔽旧版并致交付读取 ARTIFACT_NOT_FOUND
 
-> 严重级别：P1｜发现：2026-12-25｜状态：排查中
+> 严重级别：P1｜发现：2026-12-25｜状态：已修（2026-12-25 classics 第八轮已修归档）
 
 ## 抓法
 RE-31 尺寸邻接变异（MCP service 实调，Node v24.23.0）
@@ -44,4 +44,27 @@ node --import tsx/esm runtime/bughunt8/mcp/probe-whitespace-final.ts
 任意尺寸的纯空白 final/vN.md 都被跳过并回退到旧有效版本；真实有内容大文件正常选为 preferred；≤4096 既有行为不变。
 
 ## 修复关联
-none（本轮按用户要求只建卡报障，暂未修复。）
+none — 机械/局部修复（round8-wave4）。
+
+## 修复落地（2026-12-25）
+
+```json fix-evidence
+{
+  "changes": [
+    "mcp/src/artifacts.ts",
+    "mcp/tests/unit/round8-wave4.spec.ts"
+  ],
+  "red": {
+    "command": "node_modules/.bin/vitest run mcp/tests/unit/round8-wave4.spec.ts",
+    "exit": 1,
+    "output": "Test Files 1 failed (1); Tests 8 failed (8)"
+  },
+  "green": {
+    "command": "node_modules/.bin/vitest run mcp/tests/unit/round8-wave4.spec.ts",
+    "exit": 0
+  },
+  "guard": {
+    "path": "mcp/tests/unit/round8-wave4.spec.ts"
+  }
+}
+```

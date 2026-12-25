@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 已修
 severity: P1
 opened: 2026-12-25
 source: contract
@@ -7,7 +7,7 @@ source: contract
 
 # BUG-1224：hasRecommendedMarker 把「不推荐（默认项）」「not recommended」「un-recommended」当推荐，HITL1 intake 自动答错选项
 
-> 严重级别：P1｜发现：2026-12-25｜状态：排查中
+> 严重级别：P1｜发现：2026-12-25｜状态：已修（2026-12-25 classics 第八轮已修归档）
 
 ## 抓法
 RE-31 否定词变异（hitl-resolver 直调 + auto_all 实调，Node v24.23.0）
@@ -44,4 +44,27 @@ node --import tsx/esm runtime/bughunt8/mcp/probe-negation-auto-reply.ts
 上述 5 个否定标签都不进 recommendedAnswers；真正「推荐」标签仍正常；不会因 label 带无关不字误杀。
 
 ## 修复关联
-none（本轮按用户要求只建卡报障，暂未修复。）
+none — 机械/局部修复（round8-wave4）。
+
+## 修复落地（2026-12-25）
+
+```json fix-evidence
+{
+  "changes": [
+    "mcp/src/hitl-resolver.ts",
+    "mcp/tests/unit/round8-wave4.spec.ts"
+  ],
+  "red": {
+    "command": "node_modules/.bin/vitest run mcp/tests/unit/round8-wave4.spec.ts",
+    "exit": 1,
+    "output": "Test Files 1 failed (1); Tests 8 failed (8)"
+  },
+  "green": {
+    "command": "node_modules/.bin/vitest run mcp/tests/unit/round8-wave4.spec.ts",
+    "exit": 0
+  },
+  "guard": {
+    "path": "mcp/tests/unit/round8-wave4.spec.ts"
+  }
+}
+```

@@ -91,6 +91,9 @@ const NEGATED_RECOMMENDATION_PREFIX_RE =
   /(?:(?:不|非|并非|不是|不再|未|无|没有|没|勿|别)(?:是|要|能|需|用|允许|应该|建议|推荐|打算)?|(?<![a-z])(?:not(?:\s+(?:yet|to\s+be))?|cannot(?:\s+be)?|no\s+longer|never|no|non|without|isn't|aren't|wasn't|don't|doesn't)(?:\s+(?:the|a|an|our|your|actually|really|good))*\b)[\s,，:：;；、-]*$/i
 const NEGATED_OPTION_PREFIX_RE =
   /(?:(?:不|非|并非|不是|不再|未|无|没有|没|勿|别|暂缓|暂不|先不|跳过|取消|放弃|先修订|稍后)(?:是|要|能|需|用|允许|应该|建议|打算)?|(?<![a-z])(?:not(?:\s+(?:yet|to\s+be))?|cannot(?:\s+be)?|no\s+longer|never|no|non|without|skip|cancel|defer|postpone|later|isn't|aren't|don't|doesn't)(?:\s+(?:the|a|an|our|your|actually))?\b)[\s,，:：;；、-]*$/i
+// BUG-1224：整段标签层面的推荐否定——不能因同一 label 里还有「默认」等正向 token 就推荐它。
+const NEGATED_RECOMMENDATION_LABEL_RE =
+  /(?:不推荐|不建议|不是推荐|并非推荐|非推荐|未推荐|无推荐|unrecommended|un[-\s]+recommended|not\s+(?:a\s+|an\s+|the\s+)?recommended|no\s+longer\s+recommended|never\s+recommended|non[-\s]?recommended)/i
 const HIGH_RISK_CONFLICT_RE =
   /(?:暂缓|暂不|先不|跳过|取消|放弃|先修订|稍后再|稍后|不执行|终止|拒绝|否决|\b(?:skip|cancel|defer|postpone|later|hold\s+off|do\s+not\s+execute|reject|abort)\b)/i
 const STANDARD_HITL1_INTAKE_IDS = new Set([
@@ -103,6 +106,7 @@ const normalizeMatchText = (raw: string): string => raw.normalize('NFKC').replac
  */
 function hasRecommendedMarker(rawText: string): boolean {
   const text = normalizeMatchText(rawText)
+  if (NEGATED_RECOMMENDATION_LABEL_RE.test(text)) return false
   for (const match of text.matchAll(RECOMMENDATION_TOKEN_RE)) {
     const start = match.index
     const prefix = text.slice(Math.max(0, start - 32), start)
@@ -113,8 +117,10 @@ function hasRecommendedMarker(rawText: string): boolean {
 
 function optionTextMatches(matcher: OptionTextMatcher, rawText: string): boolean {
   const text = normalizeMatchText(rawText)
-  if (typeof matcher === 'function') return matcher(text)
+  // BUG-1225：冲突动词过滤是所有 matcher 的公共前置——函数型 matcher（hasRecommendedMarker）
+  // 不能早返回绕过它（「推荐，暂缓确认」不得自动选中）。
   if (HIGH_RISK_CONFLICT_RE.test(text)) return false
+  if (typeof matcher === 'function') return matcher(text)
   const flags = matcher.flags.includes('g') ? matcher.flags : `${matcher.flags}g`
   const re = new RegExp(matcher.source, flags)
   for (const match of text.matchAll(re)) {
@@ -140,13 +146,25 @@ function pickOptionLabel(
   item: QuestionItem,
   matchers: readonly OptionTextMatcher[],
   fallbackToFirst: boolean,
-  opts: { readonly labelOnly?: boolean; readonly rejectConflict?: boolean } = {},
+  opts: { readonly labelOnly?: boolean; readonly rejectConflict?: boolean; readonly requireUnique?: boolean } = {},
 ): string | null {
   const options = item.options ?? []
   const allowed = opts.rejectConflict === true
     ? options.filter(opt => !HIGH_RISK_CONFLICT_RE.test(opt.label))
     : options
   // BUG-1070 / BUG-1122：高风险决策仅匹配 opt.label 且拒收含冲突/暂缓/跳过动词选项。
+  if (opts.requireUnique === true) {
+    // BUG-1222：多个选项都命中锚点 = 歧义，必须 suspend，绝不能按数组顺序取第一个。
+    const matched = new Set<string>()
+    for (const matcher of matchers) {
+      for (const opt of allowed) {
+        const hit = optionTextMatches(matcher, opt.label)
+          || (opts.labelOnly !== true && typeof opt.description === 'string' && optionTextMatches(matcher, opt.description))
+        if (hit) matched.add(opt.label)
+      }
+    }
+    return matched.size === 1 ? [...matched][0] ?? null : null
+  }
   for (const matcher of matchers) {
     const labelHit = allowed.find(opt => optionTextMatches(matcher, opt.label))
     if (labelHit !== undefined) return labelHit.label
@@ -168,7 +186,7 @@ function buildAnchoredAnswers(
 ): QuestionAnswerItem[] | null {
   const answers: QuestionAnswerItem[] = []
   for (const item of questions) {
-    const label = pickOptionLabel(item, matchers, false, { labelOnly: true, rejectConflict: true })
+    const label = pickOptionLabel(item, matchers, false, { labelOnly: true, rejectConflict: true, requireUnique: true })
     if (label === null) return null
     answers.push({ id: item.id, selected: [label] })
   }
@@ -212,7 +230,7 @@ function buildRecommendedAnswers(
     // BUG-1071 / BUG-1123：混在 HITL1 卡里的非标准澄清子题（如 data_scope）严禁自动推荐或猜选。
     if (options.onlyStandardFallback === true && !isStandardHitl1IntakeSlot(item.id)) continue
     const allowFallback = options.fallbackToFirst && (options.onlyStandardFallback !== true || isStandardHitl1IntakeSlot(item.id))
-    const label = pickOptionLabel(item, matchers, allowFallback)
+    const label = pickOptionLabel(item, matchers, allowFallback, { rejectConflict: true })
     if (label !== null) {
       out.push({ id: item.id, selected: [label] })
     }

@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 已修
 severity: P1
 opened: 2026-12-25
 source: contract
@@ -7,7 +7,7 @@ source: contract
 
 # BUG-1222：hitl-resolver 的 anchor 命中多个选项时取 allowed.find 第一个（多个 finalize/plan 选项被自动选中）
 
-> 严重级别：P1｜发现：2026-12-25｜状态：排查中
+> 严重级别：P1｜发现：2026-12-25｜状态：已修（2026-12-25 classics 第八轮已修归档）
 
 ## 抓法
 RE-51 投影独立性 + RE-31 选项歧义变异（hitl-resolver 直调，Node v24.23.0）
@@ -45,4 +45,27 @@ hitl1_plan two anchors -> auto reply 按计划开跑（推荐）
 两个命中都 mustAskUser=true（不 reply）；唯一命中正常自动回复；hitl1_intake 现有兜底不受影响。
 
 ## 修复关联
-none（本轮按用户要求只建卡报障，暂未修复。）
+none — 机械/局部修复（round8-wave4）。
+
+## 修复落地（2026-12-25）
+
+```json fix-evidence
+{
+  "changes": [
+    "mcp/src/hitl-resolver.ts",
+    "mcp/tests/unit/round8-wave4.spec.ts"
+  ],
+  "red": {
+    "command": "node_modules/.bin/vitest run mcp/tests/unit/round8-wave4.spec.ts",
+    "exit": 1,
+    "output": "Test Files 1 failed (1); Tests 8 failed (8)"
+  },
+  "green": {
+    "command": "node_modules/.bin/vitest run mcp/tests/unit/round8-wave4.spec.ts",
+    "exit": 0
+  },
+  "guard": {
+    "path": "mcp/tests/unit/round8-wave4.spec.ts"
+  }
+}
+```

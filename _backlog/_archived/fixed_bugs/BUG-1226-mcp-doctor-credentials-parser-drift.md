@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 已修
 severity: P1
 opened: 2026-12-25
 source: contract
@@ -7,7 +7,7 @@ source: contract
 
 # BUG-1226：mcp doctor 手写凭据解析与 canonical DSH credentials-local 加载链漂移：支持 .env 层被判 FAIL，version:2/重复键/644 文件却被判 OK
 
-> 严重级别：P1｜发现：2026-12-25｜状态：排查中
+> 严重级别：P1｜发现：2026-12-25｜状态：已修（2026-12-25 classics 第八轮已修归档）
 
 ## 抓法
 RE-51 双投影（mcp doctor vs pack doctor）+ 真实 CLI，Node v24.23.0
@@ -45,4 +45,28 @@ version2 | mcp doctor ok=true | canonical ok=false
 .env 层与 flow-map/version 校验两种 doctor 同判；version2/重复键/644/records-only 都 invalid；合法 version1 refs 正常 ok；输出字段兼容。
 
 ## 修复关联
-none（本轮按用户要求只建卡报障，暂未修复。）
+none — 机械/局部修复（round8-wave4）。
+
+## 修复落地（2026-12-25）
+
+```json fix-evidence
+{
+  "changes": [
+    "mcp/src/doctor.ts",
+    "mcp/src/credential-status.ts",
+    "mcp/tests/unit/round8-wave4.spec.ts"
+  ],
+  "red": {
+    "command": "node_modules/.bin/vitest run mcp/tests/unit/round8-wave4.spec.ts",
+    "exit": 1,
+    "output": "Test Files 1 failed (1); Tests 8 failed (8)"
+  },
+  "green": {
+    "command": "node_modules/.bin/vitest run mcp/tests/unit/round8-wave4.spec.ts",
+    "exit": 0
+  },
+  "guard": {
+    "path": "mcp/tests/unit/round8-wave4.spec.ts"
+  }
+}
+```

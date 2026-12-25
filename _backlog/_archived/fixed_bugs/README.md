@@ -8,6 +8,14 @@
 |---|---|---|---|
 | [BUG-1198](BUG-1198-extract-fenced-false-closed.md) | extractFencedBlocks 按末行 endsWith 围栏字符误报 closed，截断 body 并让未闭合围栏过门禁 | 2026-12-25 classics 第八轮批 | 2026-12-25 |
 | [BUG-1197](BUG-1197-markdown-mask-inline-html-in-inline-container.md) | markdown-mask 把 emphasis/strong/link 内的行内 HTML 注释当块级遮罩，整行清空并静默截断 plan 表 | 2026-12-25 classics 第八轮批 | 2026-12-25 |
+| [BUG-1227](BUG-1227-mcp-sanitize-host-paths-cjk-boundary.md) | sanitizeHostPaths 只认 ASCII 边界：中文标点/汉字紧邻的宿主绝对路径原样泄漏到 research_status | 2026-12-25 classics 第八轮批 | 2026-12-25 |
+| [BUG-1226](BUG-1226-mcp-doctor-credentials-parser-drift.md) | mcp doctor 手写凭据解析与 canonical DSH credentials-local 加载链漂移：支持 .env 层被判 FAIL，version:2/重复键/644 文件却被判 OK | 2026-12-25 classics 第八轮批 | 2026-12-25 |
+| [BUG-1225](BUG-1225-mcp-option-function-matcher-skips-conflict-filter.md) | optionTextMatches 的 function matcher 分支早返回，跳过 HIGH_RISK_CONFLICT_RE → 「推荐，暂缓确认」选项被自动选中 | 2026-12-25 classics 第八轮批 | 2026-12-25 |
+| [BUG-1224](BUG-1224-mcp-recommended-negation-bypass.md) | hasRecommendedMarker 把「不推荐（默认项）」「not recommended」「un-recommended」当推荐，HITL1 intake 自动答错选项 | 2026-12-25 classics 第八轮批 | 2026-12-25 |
+| [BUG-1223](BUG-1223-mcp-evidence-list-id-roundtrip.md) | evidence_list 输出的 evidenceId 回读不到：api.md.md 被削成 api.md，带空格文件名被 trim 后找错文件 | 2026-12-25 classics 第八轮批 | 2026-12-25 |
+| [BUG-1222](BUG-1222-mcp-hitl-anchor-first-match-ambiguity.md) | hitl-resolver 的 anchor 命中多个选项时取 allowed.find 第一个（多个 finalize/plan 选项被自动选中） | 2026-12-25 classics 第八轮批 | 2026-12-25 |
+| [BUG-1221](BUG-1221-mcp-whitespace-final-large-masks-older.md) | mcp artifacts 的空白 final 过滤按 4096 字节截断：>4KB 的纯空白 final/v2.md 仍遮蔽旧版并致交付读取 ARTIFACT_NOT_FOUND | 2026-12-25 classics 第八轮批 | 2026-12-25 |
+| [BUG-1220](BUG-1220-mcp-research-answer-drops-conflicting-extras.md) | research_answer 工具在 abort/use_recommended 分支静默丢弃 answers/selected/custom，服务层 INVALID_ARGUMENT 守卫不可达 | 2026-12-25 classics 第八轮批 | 2026-12-25 |
 | [BUG-1232](BUG-1232-run-driver-probe-stale-banner-not-alive.md) | run-driver probe 不检查 channelState().alive：死通道的陈旧 web.log 横幅也被当真，起浏览器探针后 RED exit 1 而非 NOT-RUN exit 2 | 2026-12-25 classics 第八轮批 | 2026-12-25 |
 | [BUG-1231](BUG-1231-rebuild-guard-readdir-failopen.md) | rebuild-guard 在 sessions 组目录不可读时 fail-open：在飞回合被隐藏，自愈重建放行（会截断在写日志尾） | 2026-12-25 classics 第八轮批 | 2026-12-25 |
 | [BUG-1207](BUG-1207-run-lock-pid-reuse-stale.md) | run-lock 陈旧判定仅 kill(pid,0)：死属主 pid 被无关活进程复用时锁永久不可接管且误报「另一实例在跑」 | 2026-12-25 classics 第八轮批 | 2026-12-25 |

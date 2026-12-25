@@ -384,18 +384,19 @@
 
 | 模块 | 测试 |
 |---|---|
-| `artifacts` | `mcp/tests/unit/round7-wave4.spec.ts`<br>`mcp/tests/unit/service-idempotency.spec.ts`<br>`tests/contracts/markdown-metamorphic-oracle.spec.ts` |
+| `artifacts` | `mcp/tests/unit/round7-wave4.spec.ts`<br>`mcp/tests/unit/round8-wave4.spec.ts`<br>`mcp/tests/unit/service-idempotency.spec.ts`<br>`tests/contracts/markdown-metamorphic-oracle.spec.ts` |
 | `bootstrap` | `mcp/tests/unit/deals-guard-compat.spec.ts`<br>`mcp/tests/unit/round7-p0.spec.ts`<br>`mcp/tests/unit/service-idempotency.spec.ts` |
 | `cli-entry` | `mcp/tests/unit/cli-entry.spec.ts` |
-| `doctor` | `mcp/tests/unit/cli-entry.spec.ts`<br>`mcp/tests/unit/deals-guard-compat.spec.ts`<br>`mcp/tests/unit/round7-wave4.spec.ts` |
-| `fake-runner` | `mcp/tests/unit/deals-guard-compat.spec.ts`<br>`mcp/tests/unit/http-server.spec.ts`<br>`mcp/tests/unit/service-idempotency.spec.ts` |
-| `hitl-resolver` | `mcp/tests/unit/hitl-resolver.spec.ts`<br>`mcp/tests/unit/round7-p0.spec.ts` |
+| `credential-status` | — |
+| `doctor` | `mcp/tests/unit/cli-entry.spec.ts`<br>`mcp/tests/unit/deals-guard-compat.spec.ts`<br>`mcp/tests/unit/round7-wave4.spec.ts`<br>`mcp/tests/unit/round8-wave4.spec.ts` |
+| `fake-runner` | `mcp/tests/unit/deals-guard-compat.spec.ts`<br>`mcp/tests/unit/http-server.spec.ts`<br>`mcp/tests/unit/round8-wave4.spec.ts`<br>`mcp/tests/unit/service-idempotency.spec.ts` |
+| `hitl-resolver` | `mcp/tests/unit/hitl-resolver.spec.ts`<br>`mcp/tests/unit/round7-p0.spec.ts`<br>`mcp/tests/unit/round8-wave4.spec.ts` |
 | `http-server` | `mcp/tests/unit/deals-guard-compat.spec.ts`<br>`mcp/tests/unit/http-server.spec.ts` |
 | `index` | `mcp/tests/unit/cli-entry.spec.ts` |
 | `schemas` | — |
 | `sdk-client` | `mcp/tests/unit/deals-guard-compat.spec.ts` |
 | `sdk-runner` | `mcp/tests/unit/service-idempotency.spec.ts` |
-| `service` | `mcp/tests/unit/deals-guard-compat.spec.ts`<br>`mcp/tests/unit/http-server.spec.ts`<br>`mcp/tests/unit/service-idempotency.spec.ts` |
+| `service` | `mcp/tests/unit/deals-guard-compat.spec.ts`<br>`mcp/tests/unit/http-server.spec.ts`<br>`mcp/tests/unit/round8-wave4.spec.ts`<br>`mcp/tests/unit/service-idempotency.spec.ts` |
 | `stdio-client` | `mcp/tests/unit/round7-wave4.spec.ts`<br>`mcp/tests/unit/service-idempotency.spec.ts` |
-| `tools` | `mcp/tests/unit/deals-guard-compat.spec.ts`<br>`mcp/tests/unit/service-idempotency.spec.ts` |
+| `tools` | `mcp/tests/unit/deals-guard-compat.spec.ts`<br>`mcp/tests/unit/round8-wave4.spec.ts`<br>`mcp/tests/unit/service-idempotency.spec.ts` |
 | `types` | `mcp/tests/unit/hitl-resolver.spec.ts`<br>`mcp/tests/unit/service-idempotency.spec.ts` |

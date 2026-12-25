@@ -63,6 +63,16 @@
       "sunset": "随被测模块删除"
     },
     {
+      "path": "mcp/tests/unit/round8-wave4.spec.ts",
+      "domain": "mcp",
+      "lane": "spec",
+      "class": "unit-pure",
+      "cost": "fast-inproc",
+      "uniqueClaim": "BUG-1220: research_answer passes conflicting extras to the service INVALID_ARGUMENT guard",
+      "oracleType": "canonical",
+      "sunset": "随被测模块删除"
+    },
+    {
       "path": "mcp/tests/unit/service-idempotency.spec.ts",
       "domain": "mcp",
       "lane": "spec",
