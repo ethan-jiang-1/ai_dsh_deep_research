@@ -30,6 +30,9 @@ export function createReplayLifecycle<T extends ReplayLifecycleChild>(): ReplayL
   let unconfirmed = false
   let owned: T | null = null
   const orphans: T[] = []
+  // stopOwned 已把 orphan 从数组 splice 出、但仍 await 其 stop 时，清理在飞：
+  // canStartScene 必须 false、mustRetainLock 必须 true、attach 必须拒绝（BUG-1204）。
+  let stopping = 0
   let chain: Promise<void> = Promise.resolve()
 
   const enqueue = <R>(task: () => Promise<R>): Promise<R> => {
@@ -44,11 +47,11 @@ export function createReplayLifecycle<T extends ReplayLifecycleChild>(): ReplayL
     get interrupted() { return interrupted },
     get unconfirmed() { return unconfirmed },
     active: () => owned,
-    canStartScene: () => !interrupted && !unconfirmed && owned === null && orphans.length === 0,
+    canStartScene: () => !interrupted && !unconfirmed && stopping === 0 && owned === null && orphans.length === 0,
     markInterrupted: () => { interrupted = true },
     markUnconfirmed: () => { unconfirmed = true },
     attach: (child) => {
-      if (interrupted || unconfirmed || (owned !== null && !sameChild(owned, child))) {
+      if (interrupted || unconfirmed || stopping > 0 || (owned !== null && !sameChild(owned, child))) {
         if (!orphans.includes(child) && !sameChild(owned, child)) orphans.push(child)
         return false
       }
@@ -56,28 +59,33 @@ export function createReplayLifecycle<T extends ReplayLifecycleChild>(): ReplayL
       return true
     },
     stopOwned: (stop) => enqueue(async () => {
-      const problems: string[] = []
-      const current = owned
-      if (current !== null) {
-        const problem = await stop(current)
-        if (problem !== null) {
-          unconfirmed = true
-          problems.push(problem)
-        } else if (sameChild(owned, current)) {
-          owned = null
+      stopping += 1
+      try {
+        const problems: string[] = []
+        const current = owned
+        if (current !== null) {
+          const problem = await stop(current)
+          if (problem !== null) {
+            unconfirmed = true
+            problems.push(problem)
+          } else if (sameChild(owned, current)) {
+            owned = null
+          }
         }
-      }
-      const pending = orphans.splice(0, orphans.length)
-      for (const child of pending) {
-        const problem = await stop(child)
-        if (problem !== null) {
-          unconfirmed = true
-          orphans.push(child)
-          problems.push(problem)
+        const pending = orphans.splice(0, orphans.length)
+        for (const child of pending) {
+          const problem = await stop(child)
+          if (problem !== null) {
+            unconfirmed = true
+            orphans.push(child)
+            problems.push(problem)
+          }
         }
+        return problems[0] ?? null
+      } finally {
+        stopping -= 1
       }
-      return problems[0] ?? null
     }),
-    mustRetainLock: () => owned !== null || orphans.length > 0 || unconfirmed,
+    mustRetainLock: () => owned !== null || orphans.length > 0 || unconfirmed || stopping > 0,
   }
 }

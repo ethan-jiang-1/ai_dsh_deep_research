@@ -43,6 +43,9 @@ export interface InFlightBlockersOptions {
   unreadableWindowMs?: number
 }
 
+const errnoCodeOf = (error: unknown): string | undefined =>
+  error !== null && typeof error === 'object' && 'code' in error && typeof error.code === 'string' ? error.code : undefined
+
 /**
  * 近窗会话里"仍在写"的回合清单（按 mtime 倒序，最新的在前）。
  */
@@ -54,19 +57,32 @@ export function inFlightBlockersOf({
 }: InFlightBlockersOptions): RebuildBlocker[] {
   const blockers: RebuildBlocker[] = []
   let groups: Dirent[]
-  try { groups = readdirSync(sessionsRoot, { withFileTypes: true }) } catch { return blockers }
+  try { groups = readdirSync(sessionsRoot, { withFileTypes: true }) } catch (error) {
+    if (errnoCodeOf(error) === 'ENOENT') return blockers
+    // BUG-1231：读不出 ≠ 没有在飞回合。EACCES/IO 等失败必须保守报阻碍（fail-closed）。
+    blockers.push({ sessionId: '<sessions-root-unreadable>', group: '', mtimeMs: now, reason: 'unreadable' })
+    return blockers
+  }
   const horizon = Math.max(activeWindowMs, unreadableWindowMs)
   for (const group of groups) {
     if (!group.isDirectory()) continue
     let sessions: Dirent[]
-    try { sessions = readdirSync(join(sessionsRoot, group.name), { withFileTypes: true }) } catch { continue }
+    try { sessions = readdirSync(join(sessionsRoot, group.name), { withFileTypes: true }) } catch (error) {
+      if (errnoCodeOf(error) === 'ENOENT') continue
+      blockers.push({ sessionId: '<group-unreadable>', group: group.name, mtimeMs: now, reason: 'unreadable' })
+      continue
+    }
     for (const session of sessions) {
       if (!session.isDirectory()) continue
       const dir = join(sessionsRoot, group.name, session.name)
       const logPath = resolveSessionLog(dir)
       if (logPath === null) continue
       let mtimeMs: number
-      try { mtimeMs = statSync(logPath).mtimeMs } catch { continue }
+      try { mtimeMs = statSync(logPath).mtimeMs } catch (error) {
+        if (errnoCodeOf(error) === 'ENOENT') continue
+        blockers.push({ sessionId: session.name, group: group.name, mtimeMs: now, reason: 'unreadable' })
+        continue
+      }
       const age = now - mtimeMs
       if (age > horizon) continue
       const { readable, events } = readSessionEvents(logPath)

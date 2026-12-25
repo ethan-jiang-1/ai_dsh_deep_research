@@ -38,7 +38,7 @@
 
 ## 活跃列表
 
-（2026-12-25 classics 第八轮探索〔RE-51 × RE-31 第七轮后质量加固面低信心边界，用户 2026-12-25 直派修复〕：BUG-1197–1234 共 38 张〔P1×38〕；来源 contract 13 / gate 12 / audit 10 / runtime 2 / toolchain 1；已修入库 12 张：1197–1198、1201、1208–1212、1214–1217；余 26 张活跃。）
+（2026-12-25 classics 第八轮探索〔RE-51 × RE-31 第七轮后质量加固面低信心边界，用户 2026-12-25 直派修复〕：BUG-1197–1234 共 38 张〔P1×38〕；来源 contract 13 / gate 12 / audit 10 / runtime 2 / toolchain 1；已修入库 19 张；余 19 张活跃。）
 
 （2026-12-23 classics 第七轮探索〔RE-51 × RE-31 全仓六轨深扫 + 自主修复〕：BUG-1135–BUG-1196 共 62 张〔P0×16 + P1×46〕；来源 contract 36 / gate 12 / toolchain 10 / audit 4；已修归档 62 张：1135–1196；余 0 张活跃。）
 
@@ -55,13 +55,8 @@
 | 编号 | 严重级 | 来源 | 标题 | 状态 |
 |---|---|---|---|---|
 | [BUG-1199](BUG-1199-session-log-symlink-leaf-escape.md) | P1 | contract | session-log 的 canonical 日志读者跟随叶日志 symlink 越界读宿主文件（BUG-1175 邻接） | 排查中 |
-| [BUG-1200](BUG-1200-port-reclaim-final-lsof-null-success.md) | P1 | contract | reclaimPort 收尾最后一次 listenersOn 返回 null（lsof 不可读）时静默当端口已释放（BUG-1195 邻接） | 排查中 |
 | [BUG-1202](BUG-1202-lint-gomaxprocs-env-bypass.md) | P1 | toolchain | run-lint 的 GOMAXPROCS 被继承的高值/非法值覆盖，tsgolint 线程预算可被环境绕过 | 排查中 |
 | [BUG-1203](BUG-1203-prepush-nice-invalid-env.md) | P1 | gate | pre-push 把原始 DR_TEST_NICE 直接交给 renice 并吞错，垃圾值让让路静默失效且不回退 10 | 排查中 |
-| [BUG-1204](BUG-1204-replay-lifecycle-orphan-stop-window.md) | P1 | audit | replay-lifecycle 在清理孤儿期间把 canStartScene/mustRetainLock 报成安全并可 attach 新 child | 排查中 |
-| [BUG-1205](BUG-1205-process-group-undefined-pid-unconfirmed.md) | P1 | audit | stopProcessGroup 对从未 spawn 成功（pid undefined）的 child 报「无法确认」，把普通 spawn 失败误判为清理未确认并永久留锁 | 排查中 |
-| [BUG-1206](BUG-1206-client-load-stale-port-reclaim.md) | P1 | audit | client-load 外层 boot catch 对从未使用的初始 PORT 调 reclaimPort——可能 SIGKILL 无关 DSH web | 排查中 |
-| [BUG-1207](BUG-1207-run-lock-pid-reuse-stale.md) | P1 | audit | run-lock 陈旧判定仅 kill(pid,0)：死属主 pid 被无关活进程复用时锁永久不可接管且误报「另一实例在跑」 | 排查中 |
 | [BUG-1213](BUG-1213-research-projection-reopen-container-denylist.md) | P1 | audit | research-projection 的 reopen 容器黑名单只挡 7 个名字，docs/out/tmp/packages/sandbox 写入仍重开已交付 bundle | 排查中 |
 | [BUG-1218](BUG-1218-json-ratchet-regex-spelling-bypass.md) | P1 | gate | JSON 棘轮只认 `JSON.parse` 字面：空白/换行/可选链/方括号/注释/Unicode 转义写法全部漏检（worktree + 索引同源） | 排查中 |
 | [BUG-1219](BUG-1219-waiver-metadata-ledger-route-missing.md) | P1 | gate | waiver-metadata.test 未路由到它读取的三本账本：改 type-escape/unknown-cast/redirect 账本时 pre-commit 仍绿 | 排查中 |
@@ -76,8 +71,6 @@
 | [BUG-1228](BUG-1228-research-header-pill-delivery-effect-loop.md) | P1 | audit | ResearchHeaderPill 把每渲染新建的 delivery 对象放进 effect 依赖 → 交付后无限重渲染并反复读 question.md（BUG-1164 回归） | 排查中 |
 | [BUG-1229](BUG-1229-html-views-comparator-invalid-order.md) | P1 | audit | htmlViewNamesOf 比较器对同版本 HTML 视图不是反对称：排序结果/“最新”选择随目录列举顺序漂移，签名违反顺序无关 | 排查中 |
 | [BUG-1230](BUG-1230-extract-slug-multiedit-edits.md) | P1 | contract | extractSlugFromToolArgs 不下探 multiedit args.edits[]：宿主 researchRun 投影忽略全部 multiedit 写入（slug 不绑、交付后不重开） | 排查中 |
-| [BUG-1231](BUG-1231-rebuild-guard-readdir-failopen.md) | P1 | runtime | rebuild-guard 在 sessions 组目录不可读时 fail-open：在飞回合被隐藏，自愈重建放行（会截断在写日志尾） | 排查中 |
-| [BUG-1232](BUG-1232-run-driver-probe-stale-banner-not-alive.md) | P1 | runtime | run-driver probe 不检查 channelState().alive：死通道的陈旧 web.log 横幅也被当真，起浏览器探针后 RED exit 1 而非 NOT-RUN exit 2 | 排查中 |
 | [BUG-1233](BUG-1233-lint-rule-fingerprint-drops-override-plugins.md) | P1 | gate | lint-rule-fingerprint 丢弃 override 级 plugins/jsPlugins：关掉 typescript/unicorn/oxc 插件规则后指纹仍绿、pack-lint 也绿 | 排查中 |
 | [BUG-1234](BUG-1234-walk-note-tree-symlinked-class-skipped.md) | P1 | gate | walkNoteTree 静默跳过 symlink 的 Note class 目录：note-tree/format/owner/seal 门全看不见其中 Note | 排查中 |
 

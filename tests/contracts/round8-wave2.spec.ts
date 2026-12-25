@@ -5,7 +5,7 @@ import { basename, join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { backtickCodeRanges, verdictAnalysisOf } from '../../packages/deep-research-pack/src/lib/review/review-readiness.ts'
 import { activeReviewScope, coverageTableOf, severityIssues } from '../../checks/lib/gates/review-contract.ts'
-import { checkEvidenceThreshold } from '../../checks/lib/gates/protocol-audit-core.ts'
+import { checkEvidenceThreshold, type ProtocolDoc } from '../../checks/lib/gates/protocol-audit-core.ts'
 import { deliveryGate } from '../../checks/lib/gates/node-gate-delivery-gate.ts'
 import { decisionsProtocolVersionOf } from '../../checks/lib/gates/protocol-core.ts'
 import { futureDateFindings } from '../../checks/lib/gates/bundle-date-sanity.ts'
@@ -51,15 +51,15 @@ describe('round8 Wave 2 gate/readiness P1 guards', () => {
 
   // 负例留证 2026-12-25：BUG-1211 修复前红；回退肯定 cue/否定窗口 → 本用例红。
   it('BUG-1211: evidence_threshold only waives on a positive waiver cue, never on a mere mention or negation', () => {
-    const base = {
-      schema: 1, version: 1, status: 'approved', created: '2026-10-01T00:00:00Z', approved_at: '2026-10-01T01:00:00Z',
+    const base: ProtocolDoc = {
+      version: 1, status: 'approved', created: '2026-10-01T00:00:00Z', approved_at: '2026-10-01T01:00:00Z',
       approval_basis: 'card', method: { id: '方案比较', adjustments: [] },
       source_scope: { families: ['official'], recency: '不限', language: ['zh'], authority: 'primary' },
-      effort: { band: 'standard', nodes_max: 10, cells_max: 10, allowed_depths: [1] },
+      effort: { band: 'standard', nodes_max: 10, cells_max: 10, waves_max: 1, allowed_depths: ['1'] },
       output: { shape: 'report', sections: ['decision'], audience: 'eng', format: 'markdown' },
       gates: { evidence_threshold: 'A', critic: 'both', claim_verification: 'on' },
     }
-    const protocolOf = (why: string) => ({ ...base, deviations: [{ dimension: 'gates.evidence_threshold', from: 'A', to: 'D', why, authority: 'user' }] }) as unknown as Parameters<typeof checkEvidenceThreshold>[0]
+    const protocolOf = (why: string): ProtocolDoc => ({ ...base, deviations: [{ dimension: 'gates.evidence_threshold', from: 'A', to: 'D', why, authority: 'user' }] })
     for (const why of ['仅引用 evidence/e1.md', '不允许豁免 evidence/e1.md', '禁止对 evidence/e1.md 豁免']) {
       const findings = checkEvidenceThreshold(protocolOf(why), [{ file: 'evidence/e1.md', quality: 'D' }], 'standard', ['evidence/e1.md'])
       expect(findings.some(f => f.level === 'red' && f.code === 'evidence-threshold'), why).toBe(true)

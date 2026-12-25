@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 已修
 severity: P1
 opened: 2026-12-25
 source: audit
@@ -7,7 +7,7 @@ source: audit
 
 # BUG-1207：run-lock 陈旧判定仅 kill(pid,0)：死属主 pid 被无关活进程复用时锁永久不可接管且误报「另一实例在跑」
 
-> 严重级别：P1｜发现：2026-12-25｜状态：排查中
+> 严重级别：P1｜发现：2026-12-25｜状态：已修（2026-12-25 classics 第八轮已修归档）
 
 ## 抓法
 RE-31 受控 pid 复用（sleep 假装 owner pid，Node v24.23.0）
@@ -46,4 +46,27 @@ onBusy: [[3455, {"kind":"owner",...}]]
 死属主 pid 被无关活进程复用时 auto-takeover 能接管；真的活属主仍拒绝；snapshot 的 reclaimStale:false 语义不变；坏 owner 的既有分支不变。
 
 ## 修复关联
-none（本轮按用户要求只建卡报障，暂未修复。）
+none — 机械/局部修复（round8-wave3）。
+
+## 修复落地（2026-12-25）
+
+```json fix-evidence
+{
+  "changes": [
+    "checks/lib/harness/run-lock.ts",
+    "tests/contracts/round8-wave3.spec.ts"
+  ],
+  "red": {
+    "command": "node_modules/.bin/vitest run tests/contracts/round8-wave3.spec.ts",
+    "exit": 1,
+    "output": "Test Files 1 failed (1); Tests 7 failed (7)"
+  },
+  "green": {
+    "command": "node_modules/.bin/vitest run tests/contracts/round8-wave3.spec.ts",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/contracts/round8-wave3.spec.ts"
+  }
+}
+```

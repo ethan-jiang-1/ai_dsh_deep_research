@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 已修
 severity: P1
 opened: 2026-12-25
 source: contract
@@ -7,7 +7,7 @@ source: contract
 
 # BUG-1200：reclaimPort 收尾最后一次 listenersOn 返回 null（lsof 不可读）时静默当端口已释放（BUG-1195 邻接）
 
-> 严重级别：P1｜发现：2026-12-25｜状态：排查中
+> 严重级别：P1｜发现：2026-12-25｜状态：已修（2026-12-25 classics 第八轮已修归档）
 
 ## 抓法
 RE-31 反例注入（PATH 假 lsof + 真监听 + process.kill 噪声，Node v24.23.0）
@@ -44,4 +44,27 @@ node --import tsx/esm runtime/bughunt8/pack-lib/probe-reclaim-final-lsof.mts
 最后探针 lsof 不可读 → 非 null 描述（不误报已释放）；三轮后确实无人监听 → null；列表非空 → 残留描述；循环内 lsof 缺席分支不变。
 
 ## 修复关联
-none（本轮按用户要求只建卡报障，暂未修复。）
+none — 机械/局部修复（round8-wave3）。
+
+## 修复落地（2026-12-25）
+
+```json fix-evidence
+{
+  "changes": [
+    "checks/lib/harness/port-reclaim.ts",
+    "tests/contracts/round8-wave3.spec.ts"
+  ],
+  "red": {
+    "command": "node_modules/.bin/vitest run tests/contracts/round8-wave3.spec.ts",
+    "exit": 1,
+    "output": "Test Files 1 failed (1); Tests 7 failed (7)"
+  },
+  "green": {
+    "command": "node_modules/.bin/vitest run tests/contracts/round8-wave3.spec.ts",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/contracts/round8-wave3.spec.ts"
+  }
+}
+```

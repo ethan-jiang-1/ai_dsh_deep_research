@@ -5,6 +5,7 @@
 // 「mkdir 后补写 owner.json」的两步窗口：那会被并发者读成「属主未知 = 陈旧」而接管。
 // 目录已存在但 owner.json 缺席 → 先宽限 3×50ms（创建中），仍缺席才按陈旧处理。
 import { lstatSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 
@@ -22,6 +23,14 @@ function lockPathExists(lockDir: string): boolean {
     if (errorCodeOf(error) === 'ENOENT') return false
     throw new Error(`无法检查运行锁 ${lockDir}`, { cause: error })
   }
+}
+
+/** 进程启动时刻（ps lstart）；读不到 → null（不猜，按 pid 存活旧语义）。 */
+function processStartMsOf(pid: number): number | null {
+  const result = spawnSync('ps', ['-o', 'lstart=', '-p', String(pid)], { encoding: 'utf8' })
+  if (result.error !== undefined || result.status !== 0) return null
+  const ms = Date.parse(result.stdout.trim())
+  return Number.isFinite(ms) ? ms : null
 }
 
 /** 锁属主 pid；锁不在/坏 JSON/pid 非法 → null；EPERM 视为仍然存活（多用户机器不接管）。 */
@@ -49,6 +58,13 @@ export function lockOwnerPid(lockDir: string): number | null {
     const code = errorCodeOf(error)
     if (code === 'ESRCH') return null
     if (code !== 'EPERM') throw new Error(`无法探测锁属主 ${pid}: ${error instanceof Error ? error.message : String(error)}`, { cause: error })
+  }
+  // BUG-1207：owner.json 的 at 是拿锁时刻；若该 pid 现在指向的进程启动晚于 at（pid 被复用），
+  // 它不是原属主 → 陈旧。ps 不可用或没有 at 时保持旧的 pid-only 语义（不误接管活属主）。
+  if (owner !== null && typeof owner === 'object' && 'at' in owner && typeof owner.at === 'string') {
+    const acquiredAt = Date.parse(owner.at)
+    const startedAt = processStartMsOf(pid)
+    if (Number.isFinite(acquiredAt) && startedAt !== null && startedAt > acquiredAt + 2_000) return null
   }
   return pid
 }

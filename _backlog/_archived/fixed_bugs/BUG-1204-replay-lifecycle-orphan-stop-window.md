@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 已修
 severity: P1
 opened: 2026-12-25
 source: audit
@@ -7,7 +7,7 @@ source: audit
 
 # BUG-1204：replay-lifecycle 在清理孤儿期间把 canStartScene/mustRetainLock 报成安全并可 attach 新 child
 
-> 严重级别：P1｜发现：2026-12-25｜状态：排查中
+> 严重级别：P1｜发现：2026-12-25｜状态：已修（2026-12-25 classics 第八轮已修归档）
 
 ## 抓法
 RE-31 状态机受控交错（图注入 stop promise，Node v24.23.0）
@@ -47,4 +47,27 @@ attach(third) accepted?: true (expected false)
 上述窗口里 canStartScene=false、mustRetainLock=true、attach 返回 false（child 留孤儿）；停止完成后恢复；端口/退出码原路径不变。
 
 ## 修复关联
-none（本轮按用户要求只建卡报障，暂未修复。）
+none — 机械/局部修复（round8-wave3）。
+
+## 修复落地（2026-12-25）
+
+```json fix-evidence
+{
+  "changes": [
+    "checks/lib/harness/replay-lifecycle.ts",
+    "tests/contracts/round8-wave3.spec.ts"
+  ],
+  "red": {
+    "command": "node_modules/.bin/vitest run tests/contracts/round8-wave3.spec.ts",
+    "exit": 1,
+    "output": "Test Files 1 failed (1); Tests 7 failed (7)"
+  },
+  "green": {
+    "command": "node_modules/.bin/vitest run tests/contracts/round8-wave3.spec.ts",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/contracts/round8-wave3.spec.ts"
+  }
+}
+```

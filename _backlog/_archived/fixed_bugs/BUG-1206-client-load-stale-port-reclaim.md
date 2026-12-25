@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 已修
 severity: P1
 opened: 2026-12-25
 source: audit
@@ -7,7 +7,7 @@ source: audit
 
 # BUG-1206：client-load 外层 boot catch 对从未使用的初始 PORT 调 reclaimPort——可能 SIGKILL 无关 DSH web
 
-> 严重级别：P1｜发现：2026-12-25｜状态：排查中
+> 严重级别：P1｜发现：2026-12-25｜状态：已修（2026-12-25 classics 第八轮已修归档）
 
 ## 抓法
 RE-31 状态差分 / 受控 bootOnFreePort（Node v24.23.0）
@@ -46,4 +46,27 @@ reclaimPort target: 5101 ; leaked port(s) not reclaimed: [5102]
 自动端口 pick 5101→boot 5102 失败时 reclaimPort 只以 5102 为目标；显式 --port 不变；内层 catch 不重复。
 
 ## 修复关联
-none（本轮按用户要求只建卡报障，暂未修复。）
+none — 机械/局部修复（round8-wave3）。
+
+## 修复落地（2026-12-25）
+
+```json fix-evidence
+{
+  "changes": [
+    "checks/smoke/client-load.entry.ts",
+    "tests/contracts/round8-wave3.spec.ts"
+  ],
+  "red": {
+    "command": "node_modules/.bin/vitest run tests/contracts/round8-wave3.spec.ts",
+    "exit": 1,
+    "output": "Test Files 1 failed (1); Tests 7 failed (7)"
+  },
+  "green": {
+    "command": "node_modules/.bin/vitest run tests/contracts/round8-wave3.spec.ts",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/contracts/round8-wave3.spec.ts"
+  }
+}
+```

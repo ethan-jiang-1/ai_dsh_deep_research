@@ -552,6 +552,12 @@ if (sub === 'probe') {
   }
   const given = arg('--port', null)
   const s = channelState()
+  // BUG-1232：死通道的陈旧 web.log 横幅不是活通道——无监听必须 NOT-RUN exit 2，
+  // 不能起浏览器探针后把「未跑」误报为 RED。
+  if (!s.alive) {
+    console.error(`run-driver probe: 无存活通道（web.log ${s.url === null ? '无横幅' : `有 ${s.url} 但端口 ${s.port} 无监听`}）——先 \`node tools/channel/run-driver.ts up\``)
+    process.exit(2)
+  }
   const url = given !== undefined ? (s.url !== null && s.port === Number(given) ? s.url : null) : s.url
   if (url === null) {
     console.error(`run-driver probe: 找不到 ${given !== undefined ? `端口 ${given}` : '任何'}通道的横幅 URL（web.log = ${WEB_LOG}）——先 up`)

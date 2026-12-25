@@ -36,7 +36,10 @@ export async function stopProcessGroup(
 ): Promise<string | null> {
   if (child === null || child === undefined) return null
   const pid = child.pid
-  if (pid === undefined || !Number.isSafeInteger(pid) || pid <= 1) return `无法确认 detached 子进程组 pid：${String(pid)}`
+  // Node 在 spawn 失败（ENOENT/EAGAIN/EMFILE）时给 child 但 pid 为 undefined——从未有进程组，
+  // 属「没有需要清理的对象」，不能判成「清理未确认」把运行锁永久留下（BUG-1205）。
+  if (pid === undefined) return null
+  if (!Number.isSafeInteger(pid) || pid <= 1) return `无法确认 detached 子进程组 pid：${String(pid)}`
 
   let probeError = 'unknown error'
   const alive = (): boolean | null => {

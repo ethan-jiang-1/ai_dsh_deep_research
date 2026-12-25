@@ -8,6 +8,13 @@
 |---|---|---|---|
 | [BUG-1198](BUG-1198-extract-fenced-false-closed.md) | extractFencedBlocks 按末行 endsWith 围栏字符误报 closed，截断 body 并让未闭合围栏过门禁 | 2026-12-25 classics 第八轮批 | 2026-12-25 |
 | [BUG-1197](BUG-1197-markdown-mask-inline-html-in-inline-container.md) | markdown-mask 把 emphasis/strong/link 内的行内 HTML 注释当块级遮罩，整行清空并静默截断 plan 表 | 2026-12-25 classics 第八轮批 | 2026-12-25 |
+| [BUG-1232](BUG-1232-run-driver-probe-stale-banner-not-alive.md) | run-driver probe 不检查 channelState().alive：死通道的陈旧 web.log 横幅也被当真，起浏览器探针后 RED exit 1 而非 NOT-RUN exit 2 | 2026-12-25 classics 第八轮批 | 2026-12-25 |
+| [BUG-1231](BUG-1231-rebuild-guard-readdir-failopen.md) | rebuild-guard 在 sessions 组目录不可读时 fail-open：在飞回合被隐藏，自愈重建放行（会截断在写日志尾） | 2026-12-25 classics 第八轮批 | 2026-12-25 |
+| [BUG-1207](BUG-1207-run-lock-pid-reuse-stale.md) | run-lock 陈旧判定仅 kill(pid,0)：死属主 pid 被无关活进程复用时锁永久不可接管且误报「另一实例在跑」 | 2026-12-25 classics 第八轮批 | 2026-12-25 |
+| [BUG-1206](BUG-1206-client-load-stale-port-reclaim.md) | client-load 外层 boot catch 对从未使用的初始 PORT 调 reclaimPort——可能 SIGKILL 无关 DSH web | 2026-12-25 classics 第八轮批 | 2026-12-25 |
+| [BUG-1205](BUG-1205-process-group-undefined-pid-unconfirmed.md) | stopProcessGroup 对从未 spawn 成功（pid undefined）的 child 报「无法确认」，把普通 spawn 失败误判为清理未确认并永久留锁 | 2026-12-25 classics 第八轮批 | 2026-12-25 |
+| [BUG-1204](BUG-1204-replay-lifecycle-orphan-stop-window.md) | replay-lifecycle 在清理孤儿期间把 canStartScene/mustRetainLock 报成安全并可 attach 新 child | 2026-12-25 classics 第八轮批 | 2026-12-25 |
+| [BUG-1200](BUG-1200-port-reclaim-final-lsof-null-success.md) | reclaimPort 收尾最后一次 listenersOn 返回 null（lsof 不可读）时静默当端口已释放（BUG-1195 邻接） | 2026-12-25 classics 第八轮批 | 2026-12-25 |
 | [BUG-1217](BUG-1217-run-accept-repair-no-write-mutates.md) | run-accept --repair --no-write 仍删 acceptance.md、重写 delivered.json 后才 exit 1（只读旗标名不副实） | 2026-12-25 classics 第八轮批 | 2026-12-25 |
 | [BUG-1216](BUG-1216-run-accept-sessions-missing-value.md) | run-accept 的 --sessions 缺值时静默回退 $DSH_HOME/sessions，用错语料做验收（无 exit 2） | 2026-12-25 classics 第八轮批 | 2026-12-25 |
 | [BUG-1215](BUG-1215-protocol-decisions-version-newest-on-top.md) | §Decisions 模板「最新在上」但 decisionsProtocolVersionOf 取最后一条：合法 v2 协议修订一律 protocol-audit 红 | 2026-12-25 classics 第八轮批 | 2026-12-25 |

@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 已修
 severity: P1
 opened: 2026-12-25
 source: runtime
@@ -7,7 +7,7 @@ source: runtime
 
 # BUG-1231：rebuild-guard 在 sessions 组目录不可读时 fail-open：在飞回合被隐藏，自愈重建放行（会截断在写日志尾）
 
-> 严重级别：P1｜发现：2026-12-25｜状态：排查中
+> 严重级别：P1｜发现：2026-12-25｜状态：已修（2026-12-25 classics 第八轮已修归档）
 
 ## 抓法
 RE-31 故障注入（chmod 000 组目录 + 真 inFlightBlockersOf，Node v24.23.0）
@@ -45,4 +45,27 @@ readdir/stat 失败时返回 blocked 未知（rebuildDecision 不放行）并带
 组目录不可读时 inFlightBlockersOf 不为空或 rebuildDecision 拒绝（带原因）；可读且无活跃回合仍允许；真实活跃回合仍阻挡。
 
 ## 修复关联
-none（本轮按用户要求只建卡报障，暂未修复。）
+none — 机械/局部修复（round8-wave3）。
+
+## 修复落地（2026-12-25）
+
+```json fix-evidence
+{
+  "changes": [
+    "checks/lib/channel/rebuild-guard.ts",
+    "tests/contracts/round8-wave3.spec.ts"
+  ],
+  "red": {
+    "command": "node_modules/.bin/vitest run tests/contracts/round8-wave3.spec.ts",
+    "exit": 1,
+    "output": "Test Files 1 failed (1); Tests 7 failed (7)"
+  },
+  "green": {
+    "command": "node_modules/.bin/vitest run tests/contracts/round8-wave3.spec.ts",
+    "exit": 0
+  },
+  "guard": {
+    "path": "tests/contracts/round8-wave3.spec.ts"
+  }
+}
+```

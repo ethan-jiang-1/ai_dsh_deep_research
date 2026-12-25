@@ -282,6 +282,9 @@ const rpcFailureDetailOf = (body: unknown): unknown => {
 
 const rpc = makeRpc({ prefix: 'cls-', errorOf: (ep: string, body: unknown) => `${ep} 失败：${JSON.stringify(rpcFailureDetailOf(body)).slice(0, 200)}` })
 async function boot(port: number) {
+  // 自动端口时 bootOnFreePort 会再次 pick；外层 catch 的 reclaimPort(PORT) 必须针对
+  // 真正尝试过的端口，而不是初始 pick（BUG-1206）。
+  PORT = port
   const stale = await reclaimPort(port)
   if (stale !== null) {
     console.error(`client-load.entry: 端口 ${port} 预收割失败：${stale}`)
