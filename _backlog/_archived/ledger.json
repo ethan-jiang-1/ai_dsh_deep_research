@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "watermark": {"nextBugIdFloor":1074},
+  "watermark": {"nextBugIdFloor":1148},
   "permanentGuards": [
     "checks/smoke/channel-start.e2e.ts",
     "checks/smoke/cli-exit.e2e.ts",
@@ -16,6 +16,7 @@
     "mcp/tests/unit/deals-guard-compat.spec.ts",
     "mcp/tests/unit/hitl-resolver.spec.ts",
     "mcp/tests/unit/http-server.spec.ts",
+    "mcp/tests/unit/round7-p0.spec.ts",
     "mcp/tests/unit/service-idempotency.spec.ts",
     "tests/checks/channel/profile-guard.test.ts",
     "tests/checks/channel/profile-rebuild-decision.test.ts",
@@ -74,6 +75,7 @@
     "tests/cockpit/client/research-final/prefill.spec.ts",
     "tests/cockpit/client/research-graph/dag-map.spec.ts",
     "tests/cockpit/client/research-graph/graph-feed-behavior.spec.ts",
+    "tests/cockpit/client/research-graph/graph-state.spec.ts",
     "tests/cockpit/client/research-graph/state-note.spec.ts",
     "tests/cockpit/client/research-hub-panel.spec.ts",
     "tests/cockpit/client/research-sidebar.spec.ts",
@@ -116,7 +118,9 @@
     "tests/cockpit/shared/defaults-ui.spec.ts",
     "tests/cockpit/shared/research-bugs-657-679.spec.ts",
     "tests/cockpit/shared/v55-studio-contracts.spec.ts",
+    "tests/contracts/markdown-mask-conformance.spec.ts",
     "tests/contracts/markdown-metamorphic-oracle.spec.ts",
+    "tests/contracts/round7-p0.spec.ts",
     "tests/pack/content/content-effect.spec.ts",
     "tests/pack/contract/core-decoupling.spec.ts",
     "tests/pack/contract/host-projection-plugin.spec.ts",
@@ -151,6 +155,7 @@
     "tests/run/analyze/session-events.spec.ts",
     "tests/run/channel/ask-drive.spec.ts",
     "tests/run/channel/channel-cache.spec.ts",
+    "tests/run/channel/dev-blackbox.spec.ts",
     "tests/run/channel/env-credentials.spec.ts",
     "tests/run/channel/hitl-fold.spec.ts",
     "tests/run/channel/resume-kickoff.spec.ts",
@@ -190,6 +195,7 @@
     "tests/run/harness/replay-fixtures.spec.ts",
     "tests/run/harness/replay-network-offline.spec.ts",
     "tests/run/harness/replay-scene.spec.ts",
+    "tests/run/harness/run-lock.spec.ts",
     "tests/run/probes/probe-status-tab.spec.ts",
     "tests/run/shared/activity-fold.spec.ts",
     "tests/run/shared/frontmatter.spec.ts",
@@ -198,6 +204,7 @@
     "tests/run/shared/run-fold.spec.ts",
     "tests/run/shared/run-state.spec.ts",
     "tests/run/shared/secret-scan.spec.ts",
+    "tests/run/shared/session-log.spec.ts",
     "tests/run/shared/tool-card.spec.ts",
     "tests/vendor/bundle-composition.vendor.spec.ts"
   ],
@@ -212,6 +219,7 @@
     {"id":"epoch-008-2026-12-22","date":"2026-12-22","parentSha":"344d4c054043e83ca9e60d9aec7c65ba450185a0","fixed_bugs":[[773,774]],"fixed_bug_hashes":{"773":"5676ccd2","774":"6de45008"},"settled_issues":[],"research":[]},
     {"id":"epoch-009-2026-12-23","date":"2026-12-23","parentSha":"4be352fe224e28eb8d1dbf1c3dac2541ec2cde18","fixed_bugs":[[775,776],[789,811],[936,975]],"fixed_bug_hashes":{"775":"b4c99ec7","776":"6764537a","789":"8f4e0722","790":"b941fe4d","791":"ef88557d","792":"9e4420e2","793":"00e658c8","794":"f16bbca8","795":"fff86fc9","796":"3ae8581c","797":"c37434be","798":"2bbc1eae","799":"0b687950","800":"db3b26c6","801":"93255182","802":"5f9ac57c","803":"1f76e98c","804":"02806e4d","805":"b5aa2497","806":"7ac971bd","807":"c391c3f0","808":"9fcfb67d","809":"411e132b","810":"cecd5a61","811":"10eee2b6","936":"22cfa0a7","937":"d689b006","938":"aa196d6a","939":"17550d30","940":"97db7de0","941":"e30273f3","942":"92ca6810","943":"f9055400","944":"187630bd","945":"6d95fe6e","946":"3db75303","947":"d4e5f7b1","948":"3fce76ba","949":"a310b848","950":"5d80883a","951":"c1c655cc","952":"eb223921","953":"ecb2a2b9","954":"1a101e55","955":"90e95b75","956":"e00f1b0d","957":"b1914265","958":"1b25e359","959":"13f2293a","960":"98c32382","961":"37aa8584","962":"08a9a271","963":"e43eaa08","964":"79b5d1d1","965":"96e00496","966":"d8b3071a","967":"6402c70f","968":"b79fe60f","969":"4eb14e47","970":"df9be816","971":"09fccb0e","972":"c4c7068c","973":"fd82af41","974":"622c0f3e","975":"84405471"},"settled_issues":["2026-12-04-adr-lineage-dsh-native-ssot","2026-12-04-manager-research-sidebar-ux","2026-12-04-sidebar-cockpit-bug-batch","2026-12-05-quality-architecture-v2-typed-seams-and-rebalance","2026-12-06-single-entry-preset-surface","2026-12-06-v55-zero-confusion-native-research-ux","2026-12-07-dsh-022-dev-tooling-adoption","2026-12-07-dsh-022-dev-tooling-round2","2026-12-07-dsh-022-exploratory-tooling-ergonomics","2026-12-07-ts-01-oxlint-domain-graph-and-stop-bleeding","2026-12-07-ts-02-tests-vitest-convergence","2026-12-07-ts-03-scripts-tsx-convergence-and-closure","2026-12-09-daily-entry-cost-caliber","2026-12-09-gate-entry-exit-scale","2026-12-09-gate-observability-and-attribution","2026-12-09-guard-ledger-mechanism-key","2026-12-11-dev-experimental-isolation-and-channel-reuse","2026-12-13-backlog-archive-metabolism","2026-12-13-ci-preamble-duplication-and-dedup","2026-12-13-gate-execution-architecture","2026-12-13-npmrc-store-dir-dead-config","2026-12-13-port-flake-and-path-normalization","2026-12-13-vendor-artifact-cache-integrity","2026-12-14-async-pbt-collateral-and-cutpoint-replay","2026-12-14-harness-p0-guard-routing-vendor-merge","2026-12-14-harness-smoke-slot-rebalance-and-escape-gen"],"research":["adr-lineage-and-disclosure","calm-report-reading","cockpit-ux-ui","cockpit-ux-v2","customization-two-goals","d55-oracle-gap-audit","dev-experimental-isolation","dsh-022-dev-tooling-audit","dsh-022-dev-tooling-round2","dsh-022-upgrade-assessment","dsh-test-strategy","dsh-vendor-030rc4-upgrade","eval-and-harness-evolution","exploratory-bug-escape-postmortem","final-file-surfacing","gate-network-benchmark","notes-signal-to-noise","post-pilot-bug-prevention-and-discovery","preference-layer","preset-surface-and-visibility","preventive-quality","sidebar-research-ux","test-asset-fence","typescript-alignment-with-vendor-dsh","ui-ux-change-bug-prevention","workflow-substance","zero-confusion-native-research-ux"]},
     {"id":"epoch-010-2026-12-23","date":"2026-12-23","parentSha":"e847164b6c547dc63536be9c2b188350a2829e8b","fixed_bugs":[[976,1018]],"fixed_bug_hashes":{"976":"890950a1","977":"43d97586","978":"f190d3d8","979":"d9b3318f","980":"bf2b7bc4","981":"83f4af8c","982":"cb64a1ad","983":"5a66cc8c","984":"735f4452","985":"e40d9b2e","986":"71215a16","987":"1b28278c","988":"e0cc23c4","989":"46dbd761","990":"df0d0a4c","991":"38ea6517","992":"5ab391a7","993":"37c8feaa","994":"4d4f83d3","995":"66ec0cb9","996":"930501bf","997":"ae370c91","998":"da094141","999":"9e3700a3","1000":"3ddd7ca8","1001":"9f4e06bf","1002":"9d0ab188","1003":"888029a2","1004":"40af6e4e","1005":"c946475c","1006":"2b79513a","1007":"31d81acb","1008":"5b6388b8","1009":"aa73616e","1010":"77d35fdb","1011":"7cdb9ea8","1012":"664a215d","1013":"0788299f","1014":"bf8db85c","1015":"fda55cde","1016":"42596f81","1017":"4d939a8e","1018":"1788f289"},"settled_issues":[],"research":[]},
-    {"id":"epoch-011-2026-12-23","date":"2026-12-23","parentSha":"e07fc248e0d05015ae2ed754f4724ea112e8db29","fixed_bugs":[[1019,1074]],"fixed_bug_hashes":{"1019":"df4e7c4e","1020":"b7438e79","1021":"c2814ddb","1022":"5abadbd5","1023":"293302af","1024":"abd56286","1025":"3c6464d7","1026":"167d0b57","1027":"4868b23c","1028":"e8ff2f38","1029":"f033714f","1030":"52fb71e7","1031":"e6bfdf3c","1032":"6f092947","1033":"615f028c","1034":"03459b62","1035":"648d780c","1036":"a12e1e3f","1037":"2fa141e9","1038":"62a6457f","1039":"5e88c5d4","1040":"d1de1466","1041":"1bff39a5","1042":"87847692","1043":"0d5848e2","1044":"03804893","1045":"017c308f","1046":"e18fb66b","1047":"c64b9313","1048":"b97ad489","1049":"c4de4477","1050":"eed35ef3","1051":"923d9c93","1052":"98b9df44","1053":"93f8c522","1054":"85344c5c","1055":"73f1703f","1056":"73c0fe63","1057":"85135302","1058":"87515449","1059":"13e8e0ab","1060":"33a9499c","1061":"840bd8fb","1062":"37f00eb3","1063":"f6a73405","1064":"a3e1d24e","1065":"29970f84","1066":"28727fce","1067":"e885f487","1068":"a754569a","1069":"94c1d4e2","1070":"e49d0d8f","1071":"9fc03be1","1072":"765474f8","1073":"f6023c55","1074":"26ee904d"},"settled_issues":[],"research":[]}
+    {"id":"epoch-011-2026-12-23","date":"2026-12-23","parentSha":"e07fc248e0d05015ae2ed754f4724ea112e8db29","fixed_bugs":[[1019,1074]],"fixed_bug_hashes":{"1019":"df4e7c4e","1020":"b7438e79","1021":"c2814ddb","1022":"5abadbd5","1023":"293302af","1024":"abd56286","1025":"3c6464d7","1026":"167d0b57","1027":"4868b23c","1028":"e8ff2f38","1029":"f033714f","1030":"52fb71e7","1031":"e6bfdf3c","1032":"6f092947","1033":"615f028c","1034":"03459b62","1035":"648d780c","1036":"a12e1e3f","1037":"2fa141e9","1038":"62a6457f","1039":"5e88c5d4","1040":"d1de1466","1041":"1bff39a5","1042":"87847692","1043":"0d5848e2","1044":"03804893","1045":"017c308f","1046":"e18fb66b","1047":"c64b9313","1048":"b97ad489","1049":"c4de4477","1050":"eed35ef3","1051":"923d9c93","1052":"98b9df44","1053":"93f8c522","1054":"85344c5c","1055":"73f1703f","1056":"73c0fe63","1057":"85135302","1058":"87515449","1059":"13e8e0ab","1060":"33a9499c","1061":"840bd8fb","1062":"37f00eb3","1063":"f6a73405","1064":"a3e1d24e","1065":"29970f84","1066":"28727fce","1067":"e885f487","1068":"a754569a","1069":"94c1d4e2","1070":"e49d0d8f","1071":"9fc03be1","1072":"765474f8","1073":"f6023c55","1074":"26ee904d"},"settled_issues":[],"research":[]},
+    {"id":"epoch-012-2026-12-25","date":"2026-12-25","parentSha":"2e274d1b6012d62cdfdc15665d6ebdf348158974","fixed_bugs":[[1075,1148]],"fixed_bug_hashes":{"1075":"875bbb2d","1076":"0a30d15d","1077":"1fe5dfeb","1078":"f1bd131a","1079":"6216822a","1080":"0b91a816","1081":"0b54fcad","1082":"0924a222","1083":"35ddf8e8","1084":"7543bc83","1085":"9e6e6076","1086":"49bb151c","1087":"b39104fa","1088":"16182944","1089":"7bb5eaa4","1090":"c8f27577","1091":"649ff045","1092":"fbc0d31f","1093":"f68c899f","1094":"ae7ea7c9","1095":"1202ac3c","1096":"fc3c56af","1097":"02903b79","1098":"8da7fde9","1099":"cbbc013c","1100":"1bf0ac02","1101":"b5672a1e","1102":"85b39e6b","1103":"fa717c77","1104":"e10171dc","1105":"64076a51","1106":"a1b81825","1107":"9c4b5b75","1108":"f0659000","1109":"8da0a256","1110":"78014846","1111":"15ea6508","1112":"c445a98b","1113":"b247ba06","1114":"9e20be58","1115":"fc99bbc1","1116":"a9303c5e","1117":"4f7c75c9","1118":"1fdfda84","1119":"a22aa73d","1120":"a7d57bb6","1121":"68762deb","1122":"4e648244","1123":"3dfb71b1","1124":"ba4d242f","1125":"42d2b4c3","1126":"f2c402d3","1127":"ee8a86a1","1128":"0914383b","1129":"798c29b8","1130":"5a0d0998","1131":"9f2e619d","1132":"76c036cf","1133":"4abd3218","1134":"7989908d","1135":"a17dd564","1136":"ed306007","1137":"7663393a","1138":"594392a7","1139":"314d718e","1140":"1ec22d84","1141":"53c71d13","1142":"633921f8","1143":"96cde633","1144":"cef8b01b","1145":"0e7dadb0","1146":"adfed808","1147":"469b5955","1148":"497cd6c1"},"settled_issues":[],"research":[]}
   ]
 }
