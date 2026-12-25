@@ -6,6 +6,8 @@
 
 总流程见 [_backlog 入口](../README.md)；与 issue / bug 的边界见 [AGENTS.md](../AGENTS.md)。
 
+需要预研、调研或实验才有数的问题，缺省先在本区起研究题；`已定性` 且 `产出的卡` 明确后，才 promote 成显性 issue 并双向链接。清楚的小问题可直接开 issue（[默认闭环](../README.md#默认闭环)）。
+
 ## 一个研究题长什么样
 
 ```

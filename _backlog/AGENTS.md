@@ -5,6 +5,10 @@
 > 卡片模板/初始 frontmatter = [issues/README.md](issues/README.md) · [bugs/README.md](bugs/README.md) · [research/README.md](research/README.md)；方法 = [methods/](methods/README.md)。
 > **推敲前先核历史 ADR（全仓二步找法）**：① 读受影响域的 `docs/contracts/*.md`（或 `docs/{architecture,testing,policy}.md`，原地 1 跳看清域内核心 `implemented/` 与全部 `notes/rejected/` 指针）；② 扫 `notes/rejected/` 目录树 + 搜活跃 `notes/`（仓根 `.rgignore` 默认屏蔽 `notes/archived/`，防词汇漂移重踩旧坑）。推敲中消化掉的诱人错路按 [issue-to-note](methods/issue-to-note.md) 吐出至 `notes/rejected/` 或 owning Note，勿沉死在归档卡。
 
+## 默认闭环
+
+需预研先 research 后 issue；issue 按 [notes 准入](../notes/README.md#何时写一篇) 写（`none` 也走准入）；bug 按机制聚类（[方法](methods/bug-to-fix.md)）；`已结`/`已修`/失去最后一个消费者的 research 同变更自归档。用户说“收口”= 扫清全部已完结未归档项并报活口。细则 = [README §默认闭环](README.md#默认闭环)。
+
 ## frontmatter（status 首字段）
 
 - issues：`status`、`opened`；bugs：`status`、`severity`、`opened`、`source`（来源分类见 bugs README）。

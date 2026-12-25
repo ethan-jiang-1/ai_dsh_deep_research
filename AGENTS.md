@@ -14,7 +14,7 @@ DSH Deep Research 仓库：DSH 插件包 [`packages/deep-research-pack`](package
    - 改流程 / 治理 / 目录归属：[docs/policy.md](docs/policy.md) · 语言/Lint/停血规范：[code-discipline.md](docs/contracts/code-discipline.md)（需跨轮澄清才走 `_backlog/`，Backlog 不是实施前置门）。
 3. **按改动面选验证与收尾**：[docs/testing.md](docs/testing.md)（L0–L4 五面与三环四账五关）· [docs/guides/dev-loop.md](docs/guides/dev-loop.md)（任务型路由表、门禁分层与收尾五件；持久决定需显式评审才在 [notes/proposed/](notes/proposed/) 建立 RFC）。
 
-**工作流速览**：`_backlog` 推敲 → 定性（`待落地` 不是授权；`修复就绪` = P1/P2 修复授权，P0/触面走等人拍板）→ 落地（[dev-loop.md](docs/guides/dev-loop.md)）→ 机械不跳 + 按风险对抗自审（[reviewing-a-delivery](.agents/skills/reviewing-a-delivery/SKILL.md)）→ 归档与载体同变更。
+**工作流速览**：`_backlog` 推敲（需预研先 research；issue 按 notes 准入；bug 先按机制聚类）→ 定性（`待落地` 不是授权；`修复就绪` = P1/P2 修复授权，P0/触面走等人拍板）→ 落地（[dev-loop.md](docs/guides/dev-loop.md)）→ 机械不跳 + 按风险对抗自审（[reviewing-a-delivery](.agents/skills/reviewing-a-delivery/SKILL.md)）→ **同变更自归档**（不候点名；「收口」= 已完结项清扫）。细则 = [_backlog/AGENTS.md](_backlog/AGENTS.md)。
 日常 commit 链 = `pnpm verify` + `pnpm test`；push 前由 `pre-push` 自动跑增量 `pnpm typecheck`（CI 仍拥有全量面）；改门禁只跑 `gates.e2e --gate=<name>`；bug 翻 `修复落地/已修` 须同变更写 `json fix-evidence`（规则 = [_backlog/AGENTS.md](_backlog/AGENTS.md)）。
 
 ## 布局
