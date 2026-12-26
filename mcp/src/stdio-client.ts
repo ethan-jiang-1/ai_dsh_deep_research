@@ -51,18 +51,25 @@ export class StdioMcpClient {
           const strict = parseStrictJson(line)
           const parsed: unknown = strict.ok ? strict.value : null
           if (parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)) {
-            const msg = parsed as { id?: unknown; result?: unknown; error?: { code?: number; message?: string } }
-            const numericId = typeof msg.id === 'number'
-              ? msg.id
-              : (typeof msg.id === 'string' && /^[1-9]\d*$/.test(msg.id) ? Number(msg.id) : null)
+            const rawId: unknown = Object.getOwnPropertyDescriptor(parsed, 'id')?.value
+            const numericId = typeof rawId === 'number'
+              ? rawId
+              : (typeof rawId === 'string' && /^[1-9]\d*$/.test(rawId) ? Number(rawId) : null)
             if (numericId !== null) {
               const entry = this.pending.get(numericId)
               if (entry !== undefined) {
                 this.pending.delete(numericId)
-                if (msg.error !== undefined) {
-                  entry.reject(new Error(`MCP error ${String(msg.error.code)}: ${msg.error.message ?? 'unknown'}`))
+                const rawErr: unknown = Object.getOwnPropertyDescriptor(parsed, 'error')?.value
+                if (rawErr !== undefined) {
+                  const errCode: unknown = typeof rawErr === 'object' && rawErr !== null
+                    ? Object.getOwnPropertyDescriptor(rawErr, 'code')?.value
+                    : undefined
+                  const errMsg: unknown = typeof rawErr === 'object' && rawErr !== null
+                    ? Object.getOwnPropertyDescriptor(rawErr, 'message')?.value
+                    : undefined
+                  entry.reject(new Error(`MCP error ${String(errCode)}: ${typeof errMsg === 'string' ? errMsg : 'unknown'}`))
                 } else {
-                  entry.resolve(msg.result)
+                  entry.resolve(Object.getOwnPropertyDescriptor(parsed, 'result')?.value)
                 }
               }
             }
@@ -106,14 +113,17 @@ export class StdioMcpClient {
   }
 
   async callTool(name: string, args: Record<string, unknown>): Promise<Record<string, unknown>> {
-    const res = await this.rpc('tools/call', { name, arguments: args }) as {
-      isError?: boolean
-      content?: Array<{ type: string; text?: string }>
-    }
-    if (res.isError === true) {
+    const res: unknown = await this.rpc('tools/call', { name, arguments: args })
+    const resObj = typeof res === 'object' && res !== null && !Array.isArray(res) ? res : null
+    if (resObj !== null && Object.getOwnPropertyDescriptor(resObj, 'isError')?.value === true) {
       throw new Error(`Tool ${name} returned error: ${JSON.stringify(res)}`)
     }
-    const strict = parseStrictJson(res.content?.[0]?.text ?? '{}')
+    const contentField: unknown = resObj !== null ? Object.getOwnPropertyDescriptor(resObj, 'content')?.value : undefined
+    const firstItem: unknown = Array.isArray(contentField) ? contentField[0] : undefined
+    const rawText: unknown = typeof firstItem === 'object' && firstItem !== null
+      ? Object.getOwnPropertyDescriptor(firstItem, 'text')?.value
+      : undefined
+    const strict = parseStrictJson(typeof rawText === 'string' ? rawText : '{}')
     if (!strict.ok) throw new Error(`Tool ${name} returned invalid JSON: ${strict.detail}`)
     if (strict.value === null || typeof strict.value !== 'object' || Array.isArray(strict.value)) {
       throw new Error(`Tool ${name} returned non-object JSON payload`)

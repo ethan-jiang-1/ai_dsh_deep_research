@@ -10,6 +10,8 @@
 
 ## 最近归档
 
+- 2026-12-26：[Critic 校准仪器去顺序/同会话污染、去考场 ID 与接通 Rubric 反转](../_archived/settled_issues/2026-12-26-critic-calibration-decontamination.md)（Task — 确定性洗牌 + 每批独立 Critic 会话 + 中性 `item-XX` + `--rubric-inversion` 接线与真模型 24 题实测 `J=1.0 / rubricInversion=PASS`；去向 `none`）
+- 2026-12-26：[清零 `mcp/src/` 类型逃逸、纳管零豁免守卫并补齐持久化 `job.json` 边界校验](../_archived/settled_issues/2026-12-26-mcp-type-escape-and-job-boundary-closure.md)（Task — `mcp/src/` 9 处逃逸清零并永久零豁免纳管 `type-escape-ledger`、`parsePersistedJobRecord` 编译期穷举边界解析；去向 `none`）
 - 2026-12-24：[让缺陷预防链在真实变更中生效](../_archived/settled_issues/2026-12-23-agentic-defect-prevention.md)（Task — 三类风险链试点、预防措施落地、真实回放/浏览器/干净室验证与残余边界；去向 implemented — [Note](../../notes/implemented/testing/2026-12-23-defect-prevention-boundaries.md)）
 - 2026-12-22：[MCP V2：企业级接口暴露、深研领域能力零影子透出与协议/安全缺陷根治](../_archived/settled_issues/2026-12-22-mcp-v2-enterprise-interface-and-domain-exposure.md)（Feature — `dsh-deep-research-pack/domain` 零影子导出、5 安全工具 + 8 只读 MCP Resources 镜像、有界长轮询与分层分页、D1–D8 根治、N15–N26 负控与 T0–T4 实证；去向 implemented — [Note](../../notes/implemented/architecture/2026-12-22-mcp-v2-enterprise-interface-and-domain-exposure.md)）
 - 2026-12-21：[Phase 1：根目录 `mcp/` 独立服务包与零人工测试台](../_archived/settled_issues/2026-12-21-phase1-root-mcp-service-and-auto-testbed.md)（Feature — `dsh-deep-research-mcp`、三级 `HitlResolver`、消费者沙箱、T0–T4 零人工测试与 N1–N14 负控；去向 implemented — [Note](../../notes/implemented/architecture/2026-12-21-root-mcp-service-and-auto-testbed.md)）

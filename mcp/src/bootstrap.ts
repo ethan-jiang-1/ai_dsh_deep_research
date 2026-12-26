@@ -162,12 +162,18 @@ function computeSourceStamp(rootDir: string): string {
   return h.digest('hex')
 }
 
+function readStringField(raw: unknown, key: string): string | null {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return null
+  const val: unknown = Object.getOwnPropertyDescriptor(raw, key)?.value
+  return typeof val === 'string' ? val : null
+}
+
 function readExistingStamp(destDir: string): string | null {
   const stampFile = join(destDir, STAMP_FILENAME)
   if (!existsSync(stampFile)) return null
   try {
-    const parsed = JSON.parse(readFileSync(stampFile, 'utf8').replace(/^\uFEFF/, '')) as { stamp?: unknown }
-    return typeof parsed.stamp === 'string' ? parsed.stamp : null
+    const parsed: unknown = JSON.parse(readFileSync(stampFile, 'utf8').replace(/^\uFEFF/, ''))
+    return readStringField(parsed, 'stamp')
   } catch {
     return null
   }
@@ -323,10 +329,10 @@ export function ensureSdkProfile(options: BootstrapSdkProfileOptions): Bootstrap
   mkdirSync(profileDir, { recursive: true })
   materializePackSource(packSource, packDest)
 
-  const pkg = JSON.parse(
+  const pkg: unknown = JSON.parse(
     retryTransientSymlinkSwap(() => readFileSync(join(packDest, 'package.json'), 'utf8')).replace(/^\uFEFF/, ''),
-  ) as { version?: string }
-  const packVersion = typeof pkg.version === 'string' ? pkg.version : '0.0.0'
+  )
+  const packVersion = readStringField(pkg, 'version') ?? '0.0.0'
 
   const profileManifest = {
     name: `dsh-profile-${profileName}`,

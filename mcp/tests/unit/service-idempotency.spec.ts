@@ -2160,3 +2160,39 @@ test('BUG-1130 sdk-client / stdio-client：断管安全与 id:null 通知路由'
   assert.match(sdkSrc, /frame\.id !== undefined && frame\.id !== null/, 'BUG-1130：id: null 必须视作通知而非请求/响应')
   assert.match(stdioSrc, /notify\([\s\S]*?try\s*\{/, 'BUG-1130：stdio-client.notify 必须保护断管写异常')
 })
+
+test('loadPersistedJobs 边界强解析：畸形 job.json 全部 fail-closed 忽略，合法历史记录正常加载', async () => {
+  const root = makeTempDir()
+  const writeJob = (jobId: string, body: Record<string, unknown>) => {
+    const dir = join(root, jobId)
+    const ws = join(dir, 'workspace')
+    mkdirSync(ws, { recursive: true })
+    writeFileSync(join(dir, 'job.json'), JSON.stringify({ workspaceDir: ws, ...body }))
+  }
+  const baseValid = {
+    sessionId: 'sess_ok',
+    topic: 'Valid persisted topic',
+    hitlMode: 'auto_all',
+    preferences: { language: 'zh-CN' },
+    status: 'delivered',
+    createdAt: '2026-12-20T00:00:00.000Z',
+    updatedAt: '2026-12-20T00:10:00.000Z',
+    autoReruns: 0,
+    maxAutoReruns: 1,
+    hitlLog: [],
+  }
+  writeJob('drj_valid001', { jobId: 'drj_valid001', ...baseValid })
+  writeJob('drj_badst001', { jobId: 'drj_badst001', ...baseValid, status: 'bogus_status' })
+  writeJob('drj_nost0001', { jobId: 'drj_nost0001', ...baseValid, status: undefined })
+  writeJob('drj_badhl001', { jobId: 'drj_badhl001', ...baseValid, hitlMode: 'magic_mode' })
+  writeJob('drj_badlg001', { jobId: 'drj_badlg001', ...baseValid, hitlLog: 'not-an-array' })
+  writeJob('drj_badpr001', { jobId: 'drj_badpr001', ...baseValid, preferences: ['not-an-object'] })
+
+  const svc = new ResearchService({ jobsRoot: root, runner: new FakeResearchRunner() })
+  try {
+    const listed = svc.listJobs()
+    assert.deepEqual(listed.jobs.map(j => j.jobId), ['drj_valid001'], '仅合法 job.json 可加载，5 类畸形必须 fail-closed 拒收')
+  } finally {
+    await svc.dispose()
+  }
+})

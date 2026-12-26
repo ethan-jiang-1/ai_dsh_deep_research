@@ -6,6 +6,8 @@
 
 | 卡 | 结论与去向 | 日期 |
 |---|---|---|
+| [2026-12-26-critic-calibration-decontamination](2026-12-26-critic-calibration-decontamination.md) | Critic 校准仪器去顺序/同会话污染（确定性洗牌 + 批级独立会话 + 中性 `item-XX`）与 `--rubric-inversion` 死接线接通，真模型 24 题实测 `J=1.0 / rubricInversion=PASS`（坐实公开集天花板效应）；去向 `none`；[研究题](../../research/shape-data-and-evals-adoption/README.md) | 2026-12-26 |
+| [2026-12-26-mcp-type-escape-and-job-boundary-closure](2026-12-26-mcp-type-escape-and-job-boundary-closure.md) | `mcp/src/` 9 处类型逃逸清零并永久零豁免纳管 `type-escape-ledger`（`type-escape-baseline.json` 零新增豁免），`loadPersistedJobs` 改用编译期穷举 `parsePersistedJobRecord` 边界解析（5 类畸形 `job.json` 拒收）；去向 `none`；[研究题](../../research/shape-data-and-evals-adoption/README.md) | 2026-12-26 |
 | [2026-12-25-story-e2e-round1](2026-12-25-story-e2e-round1.md) | Story Charter 端到端探索两轮：BUG-1235/1236/1237 已修 + cheap 守卫；四条门禁/流程候选 + 慢资产审计；[研究题](../research/story-e2e-round1/README.md) | 2026-12-25 |
 | [2026-12-23-agentic-defect-prevention](2026-12-23-agentic-defect-prevention.md) | 缺陷预防链三试点（Markdown 遮罩、运行锁、严格 JSON/协议自免）落地、真实快照回放与浏览器/干净室验证、独立审查与残余边界：[Note](../../../notes/implemented/testing/2026-12-23-defect-prevention-boundaries.md) | 2026-12-24 |
 | [2026-12-22-mcp-v2-enterprise-interface-and-domain-exposure](2026-12-22-mcp-v2-enterprise-interface-and-domain-exposure.md) | MCP V2 企业级接口暴露与零影子领域透出（`0.4.22`、`dsh-deep-research-pack/domain`、5 安全工具 + 8 只读 MCP Resources 镜像、DSH-PTC 合法扁平 Schema + `outputSchema`/`structuredContent`、有界长轮询、分层分页与硬化读取器、D1–D8 根治、独立对抗自审 P0/P1/P2 清零、N15–N26 负控、3× T1–T3 与真模型 T4 全绿）：[Note](../../../notes/implemented/architecture/2026-12-22-mcp-v2-enterprise-interface-and-domain-exposure.md) | 2026-12-22 |

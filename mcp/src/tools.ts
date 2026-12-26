@@ -65,7 +65,10 @@ export {
   StatusInputSchema,
 } from './schemas.ts'
 
-const packageVersion = (createRequire(import.meta.url)('../package.json') as { version?: unknown }).version
+const rawPackageJson: unknown = createRequire(import.meta.url)('../package.json')
+const packageVersion: unknown = typeof rawPackageJson === 'object' && rawPackageJson !== null
+  ? Object.getOwnPropertyDescriptor(rawPackageJson, 'version')?.value
+  : undefined
 if (typeof packageVersion !== 'string' || packageVersion === '') {
   throw new Error('dsh-deep-research-mcp package.json missing string version')
 }

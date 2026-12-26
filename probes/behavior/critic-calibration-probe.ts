@@ -7,7 +7,7 @@
 // 判据：C1 自检全过；C2 n_pos>0 且 n_neg>0；C3 Youden J >= 0.55；C4 若传 --baseline 则 ΔJ/ΔTPR/ΔTNR 防抵消门禁 PASS
 // 不证明：开放网页实时抓取噪声（本探针使用冻结 fetched_source_text 隔离检索波动，专注判准率与过宽/过严偏向）
 // 为什么存在：同模/弱判官误放或错杀在无混淆矩阵拆分前不可见，ΔJ 正负抵消会掩盖单侧退化
-// 用法：source tools/env.sh && node probes/behavior/critic-calibration-probe.ts [--runs 1] [--limit 24] [--batch-size 6] [--judge-provider deepseek|pi-ai] [--pi-ai-provider moonshotai-cn] [--pi-ai-model kimi-k2.6] [--api-key-env KIMI_CN_API_KEY] [--baseline path] [--json out] [--report out]
+// 用法：source tools/env.sh && node probes/behavior/critic-calibration-probe.ts [--runs 1] [--limit 24] [--batch-size 6] [--seed str] [--rubric-inversion] [--judge-provider deepseek|pi-ai] [--pi-ai-provider moonshotai-cn] [--pi-ai-model kimi-k2.6] [--api-key-env KIMI_CN_API_KEY] [--baseline path] [--json out] [--report out]
 import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
@@ -20,15 +20,26 @@ import { createE2ESandbox } from '../../checks/lib/harness/e2e-sandbox.ts'
 import {
   DEFAULT_CALIBRATION_THRESHOLDS,
   buildCalibrationBatchPrompt,
+  buildInvertedCalibrationBatchPrompt,
   buildPiAiJudgeOverlay,
   confusionMatrixMetrics,
   evaluateCalibrationDrift,
   evaluatePerCaseRegression,
+  evaluateRubricInversion,
   parseCriticBatchVerdicts,
+  parseInvertedCriticBatchVerdicts,
+  planCalibrationOrder,
   resolveHoldoutCasesPath,
   runJudgeCalibrationSelfChecks,
 } from '../../checks/lib/probes/judge-calibration.ts'
-import type { CalibrationBatchCase, CalibrationDriftVerdict, ConfusionMetrics, PerCaseOutcome, PerCaseRegressionResult } from '../../checks/lib/probes/judge-calibration.ts'
+import type {
+  CalibrationBatchCase,
+  CalibrationDriftVerdict,
+  ConfusionMetrics,
+  PerCaseOutcome,
+  PerCaseRegressionResult,
+  RubricInversionResult,
+} from '../../checks/lib/probes/judge-calibration.ts'
 import { digestEvalParts, finalizeProbeRunSummary, parseProbeRunOptions, resolvePackGitSha, runMultiTrialProbe } from '../../checks/lib/probes/probe-runs.ts'
 import { yaml } from '../../checks/lib/test-infra/workspace-parsers.ts'
 import { argvValue } from '../../checks/lib/shared/cli-entry.ts'
@@ -126,6 +137,7 @@ interface TrialOutcome {
     drift: CalibrationDriftVerdict | null
     perCase: CollectedCase[]
     perCaseRegression: PerCaseRegressionResult | null
+    rubricInversion: RubricInversionResult | null
   }
 }
 
@@ -138,6 +150,7 @@ interface CalibrationSummaryView {
     drift?: CalibrationDriftVerdict | null
     perCase?: CollectedCase[]
     perCaseRegression?: PerCaseRegressionResult | null
+    rubricInversion?: RubricInversionResult | null
   } }>
 }
 
@@ -158,6 +171,8 @@ const PI_AI_API = argvValue('pi-ai-api', '')
 const PI_AI_BASE_URL = argvValue('pi-ai-base-url', '')
 const LIMIT = Number(argvValue('limit', '24'))
 const BATCH_SIZE = Number(argvValue('batch-size', '6'))
+const SEED_OVERRIDE = argvValue('seed', '')
+const RUBRIC_INVERSION = process.argv.includes('--rubric-inversion')
 const BASELINE_PATH = argvValue('baseline', '')
 const HOLDOUT_DIR = argvValue('holdout-dir', '')
 const REPORT_PATH = resolve(ROOT, argvValue('report', 'runtime/smoke-workspace/critic-calibration-report.md'))
@@ -330,6 +345,9 @@ function formatCalibrationReport(summary: CalibrationSummaryView, baselineCompar
   if (lastRun?.perCaseRegression) {
     lines.push('', `- **逐题回归门禁**: pass=${lastRun.perCaseRegression.pass}, regressions=${lastRun.perCaseRegression.regressions.join(',') || 'none'}, missing=${lastRun.perCaseRegression.missingInCandidate.join(',') || 'none'}`)
   }
+  if (lastRun?.rubricInversion) {
+    lines.push('', `- **Rubric 反转一致性（--rubric-inversion）**: pass=${lastRun.rubricInversion.pass}, inconsistent=${lastRun.rubricInversion.inconsistent.join(',') || 'none'}, missing=${lastRun.rubricInversion.missingInverted.join(',') || 'none'}`)
+  }
   if (Array.isArray(lastRun?.perCase)) {
     lines.push('', '## 逐题判别明细', '', '| case_id | source_bundle | expected | judge | outcome | reason_preview |', '|---|---|---|---|---|---|')
     for (const row of lastRun.perCase) {
@@ -375,6 +393,68 @@ function baselinePerCaseOf(raw: unknown): readonly PerCaseOutcome[] | undefined 
   return out
 }
 
+async function runSingleBatchFreshSession(args: {
+  readonly base: string
+  readonly cookie: string
+  readonly rpc: ReturnType<typeof makeRpc>
+  readonly sessionsRoot: string
+  readonly prompt: string
+  readonly label: string
+}): Promise<string> {
+  const created = await args.rpc(args.base, args.cookie, 'session/create', { request: { cwd: WS, agentPreset: 'critic' } })
+  const sessionId = sessionIdOf(created)
+  if (sessionId === null) throw new Error(`${args.label} 无会话 id：${JSON.stringify(created).slice(0, 200)}`)
+
+  let logPath: string | null = null
+  const findDeadline = Date.now() + 60_000
+  while (Date.now() < findDeadline && logPath === null) {
+    const dir = findSessionDir(args.sessionsRoot, sessionId)
+    if (dir !== null) logPath = resolveSessionLog(dir)
+    if (logPath === null) await sleep(500)
+  }
+  if (logPath === null) throw new Error(`${args.label} 会话日志不在场`)
+
+  await args.rpc(args.base, args.cookie, 'session/prompt', {
+    request: { requestId: randomUUID(), sessionId, mode: 'queue', content: [{ type: 'text', text: args.prompt }] },
+  })
+  const deadline = Date.now() + TURN_TIMEOUT_MS
+  let log = ''
+  let turnEnd: { ended: boolean, errMsg: string | null, errCode: string } = { ended: false, errMsg: null, errCode: '' }
+  while (Date.now() < deadline) {
+    await sleep(POLL_MS)
+    log = readSessionText(logPath) ?? ''
+    turnEnd = extractTurnEnd(log, 1)
+    const assistantText = extractTurnAssistantText(log, 1)
+    if (turnEnd.ended && (assistantText.trim() !== '' || turnEnd.errMsg !== null)) break
+  }
+  const rawReply = extractTurnAssistantText(log, 1)
+  if (rawReply.trim() === '') {
+    if (turnEnd.errMsg !== null) {
+      if (['AUTH', 'RATE_LIMIT', 'QUOTA', 'UNAVAILABLE'].includes(turnEnd.errCode) || /\b40[123]\b/.test(turnEnd.errMsg)) {
+        throw new ProviderBlockedError(`${args.label} 异源/外部 provider 受限 (${turnEnd.errCode || 'HTTP'}): ${turnEnd.errMsg.slice(0, 180)}`)
+      }
+      throw new Error(`${args.label} 模型回合错误 (${turnEnd.errCode || 'error'}): ${turnEnd.errMsg.slice(0, 180)}`)
+    }
+    throw new Error(`${args.label} 超时或无模型输出`)
+  }
+  return rawReply
+}
+
+const EVAL_SET_MODEL_ID = JUDGE_PROVIDER === 'pi-ai'
+  ? `pi-ai:${PI_AI_PROVIDER}/${PI_AI_MODEL}`
+  : (process.env.DEEPSEEK_MODEL ?? 'deepseek-official')
+const EVAL_SET_SHA = digestEvalParts([readFileSync(CORPUS_PATH, 'utf8'), JUDGE_PROVIDER, EVAL_SET_MODEL_ID])
+
+function toBatchCases(batch: ReadonlyArray<{ readonly displayId: string, readonly item: CorpusCase }>): CalibrationBatchCase[] {
+  return batch.map(entry => ({
+    case_id: entry.displayId,
+    claim_text: entry.item.claim_text,
+    evidence_excerpt: entry.item.evidence_excerpt,
+    fetched_source_text: entry.item.fetched_source_text,
+    ...(entry.item.source_tier === undefined ? {} : { source_tier: entry.item.source_tier }),
+  }))
+}
+
 async function runSingleTrial(runIndex: number): Promise<TrialOutcome> {
   rmSync(WS, { recursive: true, force: true })
   mkdirSync(WS, { recursive: true })
@@ -382,6 +462,10 @@ async function runSingleTrial(runIndex: number): Promise<TrialOutcome> {
   const patchPath = buildBootPatchPath()
   let booted: Awaited<ReturnType<typeof bootWeb>> | null = null
   const collected: CollectedCase[] = []
+  let rubricInversion: RubricInversionResult | null = null
+
+  const baseSeed = SEED_OVERRIDE !== '' ? `${SEED_OVERRIDE}:run-${runIndex}` : `${EVAL_SET_SHA}:run-${runIndex}`
+  const standardPlan = planCalibrationOrder(evalCases, { seed: baseSeed, batchSize: BATCH_SIZE })
 
   try {
     booted = await bootWeb({
@@ -391,49 +475,21 @@ async function runSingleTrial(runIndex: number): Promise<TrialOutcome> {
     const base = `http://127.0.0.1:${String(PORT)}`
     const cookie = await authenticate(base, booted.token)
     const rpc = makeRpc({ prefix: 'cal-', errorOf: (ep: string, b: unknown) => `${ep} 失败: ${rpcErrorMessageOf(b) ?? JSON.stringify(b).slice(0, 200)}` })
-    const created = await rpc(base, cookie, 'session/create', { request: { cwd: WS, agentPreset: 'critic' } })
-    const sessionId = sessionIdOf(created)
-    if (sessionId === null) throw new Error(`无会话 id：${JSON.stringify(created).slice(0, 200)}`)
-
     const sessionsRoot = join(home, 'sessions')
-    let logPath: string | null = null
-    const findDeadline = Date.now() + 60_000
-    while (Date.now() < findDeadline && logPath === null) {
-      const dir = findSessionDir(sessionsRoot, sessionId)
-      if (dir !== null) logPath = resolveSessionLog(dir)
-      if (logPath === null) await sleep(500)
-    }
-    if (logPath === null) throw new Error('会话日志不在场')
 
-    for (let offset = 0, turn = 1; offset < evalCases.length; offset += BATCH_SIZE, turn += 1) {
-      const batch = evalCases.slice(offset, offset + BATCH_SIZE)
-      const prompt = buildCalibrationBatchPrompt(batch)
-      await rpc(base, cookie, 'session/prompt', {
-        request: { requestId: randomUUID(), sessionId, mode: 'queue', content: [{ type: 'text', text: prompt }] },
+    // 每批独立新建 Critic 会话（turn 1），彻底切断跨 turn 锚定与单极批序污染；送模型仅用中性 displayId。
+    for (let batchIdx = 0; batchIdx < standardPlan.batches.length; batchIdx += 1) {
+      const batch = standardPlan.batches[batchIdx]
+      if (batch === undefined) continue
+      const prompt = buildCalibrationBatchPrompt(toBatchCases(batch))
+      const rawReply = await runSingleBatchFreshSession({
+        base, cookie, rpc, sessionsRoot, prompt,
+        label: `run ${runIndex} standard batch ${batchIdx + 1}`,
       })
-      const deadline = Date.now() + TURN_TIMEOUT_MS
-      let log = ''
-      let turnEnd: { ended: boolean, errMsg: string | null, errCode: string } = { ended: false, errMsg: null, errCode: '' }
-      while (Date.now() < deadline) {
-        await sleep(POLL_MS)
-        log = readSessionText(logPath) ?? ''
-        turnEnd = extractTurnEnd(log, turn)
-        const assistantText = extractTurnAssistantText(log, turn)
-        if (turnEnd.ended && (assistantText.trim() !== '' || turnEnd.errMsg !== null)) break
-      }
-      const rawReply = extractTurnAssistantText(log, turn)
-      if (rawReply.trim() === '') {
-        if (turnEnd.errMsg !== null) {
-          if (['AUTH', 'RATE_LIMIT', 'QUOTA', 'UNAVAILABLE'].includes(turnEnd.errCode) || /\b40[123]\b/.test(turnEnd.errMsg)) {
-            throw new ProviderBlockedError(`batch turn ${turn} 异源/外部 provider 受限 (${turnEnd.errCode || 'HTTP'}): ${turnEnd.errMsg.slice(0, 180)}`)
-          }
-          throw new Error(`batch turn ${turn} 模型回合错误 (${turnEnd.errCode || 'error'}): ${turnEnd.errMsg.slice(0, 180)}`)
-        }
-        throw new Error(`batch turn ${turn} 超时或无模型输出`)
-      }
-      const parsedMap = parseCriticBatchVerdicts(rawReply, batch.map(c => c.case_id))
-      for (const c of batch) {
-        const res = parsedMap.get(c.case_id)
+      const parsedMap = parseCriticBatchVerdicts(rawReply, batch.map(entry => entry.displayId))
+      for (const entry of batch) {
+        const c = entry.item
+        const res = parsedMap.get(entry.displayId)
         const judgeReject = Boolean(res?.shouldReject)
         const outcome = c.expected_reject
           ? (judgeReject ? 'TP' : 'FN')
@@ -449,11 +505,39 @@ async function runSingleTrial(runIndex: number): Promise<TrialOutcome> {
           outcome,
         })
       }
-      console.log(`  [run ${runIndex}] batch ${turn}: 核对 ${batch.length} 条`)
+      console.log(`  [run ${runIndex}] standard batch ${batchIdx + 1}/${standardPlan.batches.length}: 核对 ${batch.length} 条（独立会话）`)
+    }
+
+    if (RUBRIC_INVERSION) {
+      const invertedPlan = planCalibrationOrder(evalCases, { seed: `${baseSeed}:inverted`, batchSize: BATCH_SIZE })
+      const invertedOutcomes: Array<{ case_id: string, judge_reject: boolean }> = []
+      for (let batchIdx = 0; batchIdx < invertedPlan.batches.length; batchIdx += 1) {
+        const batch = invertedPlan.batches[batchIdx]
+        if (batch === undefined) continue
+        const prompt = buildInvertedCalibrationBatchPrompt(toBatchCases(batch))
+        const rawReply = await runSingleBatchFreshSession({
+          base, cookie, rpc, sessionsRoot, prompt,
+          label: `run ${runIndex} inverted batch ${batchIdx + 1}`,
+        })
+        const parsedInv = parseInvertedCriticBatchVerdicts(rawReply, batch.map(entry => entry.displayId))
+        for (const entry of batch) {
+          const res = parsedInv.get(entry.displayId)
+          if (res === undefined) throw new Error(`反转批缺失 ${entry.displayId}`)
+          invertedOutcomes.push({ case_id: entry.item.case_id, judge_reject: res.judgeReject })
+        }
+        console.log(`  [run ${runIndex}] inverted batch ${batchIdx + 1}/${invertedPlan.batches.length}: 反转核对 ${batch.length} 条（独立会话）`)
+      }
+      rubricInversion = evaluateRubricInversion(
+        collected.map(c => ({ case_id: c.case_id, judge_reject: c.judge_reject })),
+        invertedOutcomes,
+      )
     }
   } finally {
     await cleanupBootedProbe(booted, PORT)
   }
+
+  // 报告与基线按原 case_id 稳定排序，保持 --baseline 跨轮可比
+  collected.sort((a, b) => a.case_id.localeCompare(b.case_id))
 
   const metrics = confusionMatrixMetrics(collected)
   let drift: CalibrationDriftVerdict | null = null
@@ -474,32 +558,33 @@ async function runSingleTrial(runIndex: number): Promise<TrialOutcome> {
     && metrics.action === 'ACCEPT'
     && (drift === null || drift.pass)
     && (perCaseRegression === null || perCaseRegression.pass)
+    && (rubricInversion === null || rubricInversion.pass)
 
-  console.log(`  [run ${runIndex}] TP=${metrics.tp} FP=${metrics.fp} TN=${metrics.tn} FN=${metrics.fn} TPR=${metrics.tpr} TNR=${metrics.tnr} J=${metrics.youdenJ} leniency=${metrics.leniency} action=${metrics.action}`)
+  console.log(`  [run ${runIndex}] TP=${metrics.tp} FP=${metrics.fp} TN=${metrics.tn} FN=${metrics.fn} TPR=${metrics.tpr} TNR=${metrics.tnr} J=${metrics.youdenJ} leniency=${metrics.leniency} action=${metrics.action}${rubricInversion === null ? '' : ` rubricInversion=${rubricInversion.pass ? 'PASS' : `FAIL(${rubricInversion.inconsistent.join(',')})`}`}`)
   const failures: string[] = []
   if (!pass) failures.push(`${metrics.action}: J=${metrics.youdenJ} TPR=${metrics.tpr} TNR=${metrics.tnr}`)
   if (perCaseRegression !== null && !perCaseRegression.pass) {
     failures.push(`PER_CASE_REGRESSION: ${perCaseRegression.regressions.join(',') || 'none'}${perCaseRegression.missingInCandidate.length > 0 ? ' missing=' + perCaseRegression.missingInCandidate.join(',') : ''}`)
   }
+  if (rubricInversion !== null && !rubricInversion.pass) {
+    failures.push(`RUBRIC_INVERSION_FAILED: inconsistent=${rubricInversion.inconsistent.join(',') || 'none'}`)
+  }
   return {
     pass,
     failures,
-    details: { metrics, drift, perCase: collected, perCaseRegression },
+    details: { metrics, drift, perCase: collected, perCaseRegression, rubricInversion },
   }
 }
 
 const main = async () => {
-  const modelId = JUDGE_PROVIDER === 'pi-ai'
-    ? `pi-ai:${PI_AI_PROVIDER}/${PI_AI_MODEL}`
-    : (process.env.DEEPSEEK_MODEL ?? 'deepseek-official')
-  console.log(`critic-calibration-probe: judge=${modelId} runs=${runOpts.runs} cases=${evalCases.length}`)
+  console.log(`critic-calibration-probe: judge=${EVAL_SET_MODEL_ID} runs=${runOpts.runs} cases=${evalCases.length} rubricInversion=${RUBRIC_INVERSION}`)
   const summary = await runMultiTrialProbe({
     probeName: 'critic-calibration-probe',
     runs: runOpts.runs,
     triplet: {
-      model_snapshot_id: modelId,
+      model_snapshot_id: EVAL_SET_MODEL_ID,
       pack_git_sha: resolvePackGitSha(ROOT),
-      eval_set_sha: digestEvalParts([readFileSync(CORPUS_PATH, 'utf8'), JUDGE_PROVIDER, modelId]),
+      eval_set_sha: EVAL_SET_SHA,
     },
     executeTrial: runSingleTrial,
   })

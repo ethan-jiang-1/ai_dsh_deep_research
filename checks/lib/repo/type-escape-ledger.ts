@@ -11,6 +11,7 @@ import { syntaxFingerprint } from './no-unknown-casts.ts'
 
 export const TYPE_ESCAPE_LEDGER_PATH = 'checks/type-escape-baseline.json'
 const PACK_SRC = 'packages/deep-research-pack/src'
+const MCP_SRC = 'mcp/src'
 
 export interface TypeEscapeOccurrence {
   readonly file: string
@@ -65,9 +66,7 @@ export function findTypeEscapeOccurrences(file: string, text: string): TypeEscap
   return occurrences
 }
 
-/** 扫描 `packages/deep-research-pack/src` 的当前工作树。 */
-export function scanTypeEscapeOccurrences(root: string): TypeEscapeOccurrence[] {
-  const srcRoot = join(root, PACK_SRC)
+function collectTsFiles(rootDir: string, label: string): string[] {
   const files: string[] = []
   const walk = (dir: string): void => {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -81,18 +80,24 @@ export function scanTypeEscapeOccurrences(root: string): TypeEscapeOccurrence[] 
       else if (entry.isFile() && /\.tsx?$/u.test(entry.name)) files.push(abs)
     }
   }
-  if (!lstatSync(srcRoot, { throwIfNoEntry: false })?.isDirectory()) {
-    throw new Error(`type-escape-ledger: 缺少 ${PACK_SRC}（防空语料假绿）`)
+  if (!lstatSync(rootDir, { throwIfNoEntry: false })?.isDirectory()) {
+    throw new Error(`type-escape-ledger: 缺少 ${label}（防空语料假绿）`)
   }
-  walk(srcRoot)
-  if (files.length === 0) throw new Error(`type-escape-ledger: ${PACK_SRC} 下没有源码（防空语料假绿）`)
+  walk(rootDir)
+  if (files.length === 0) throw new Error(`type-escape-ledger: ${label} 下没有源码（防空语料假绿）`)
   return files
-    .map(abs => {
-      const file = relative(join(root, 'packages/deep-research-pack'), abs).split(sep).join('/')
-      return findTypeEscapeOccurrences(file, readFileSync(abs, 'utf8'))
-    })
-    .flat()
-    .sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line || a.fingerprint.localeCompare(b.fingerprint))
+}
+
+/** 扫描 `packages/deep-research-pack/src` 与 `mcp/src`（后者永久零豁免）的当前工作树。 */
+export function scanTypeEscapeOccurrences(root: string): TypeEscapeOccurrence[] {
+  const packFiles = collectTsFiles(join(root, PACK_SRC), PACK_SRC)
+  const mcpFiles = collectTsFiles(join(root, MCP_SRC), MCP_SRC)
+  const packBase = join(root, 'packages/deep-research-pack')
+  const occurrences = [
+    ...packFiles.map(abs => findTypeEscapeOccurrences(relative(packBase, abs).split(sep).join('/'), readFileSync(abs, 'utf8'))),
+    ...mcpFiles.map(abs => findTypeEscapeOccurrences(relative(root, abs).split(sep).join('/'), readFileSync(abs, 'utf8'))),
+  ].flat()
+  return occurrences.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line || a.fingerprint.localeCompare(b.fingerprint))
 }
 
 function nonEmptyString(record: Record<string, unknown>, key: string, label: string): string {

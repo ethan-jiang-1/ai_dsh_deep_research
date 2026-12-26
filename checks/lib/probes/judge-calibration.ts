@@ -7,6 +7,7 @@
 //   - Youden's J = TPR + TNR - 1
 //   - 防抵消联合门禁：J < minYoudenJ 或 |ΔJ| / |ΔTPR| / |ΔTNR| 任一越界即判 `REJECT_FALLBACK_HUMAN_OR_CODE`。
 
+import { createHash } from 'node:crypto'
 import { existsSync, realpathSync } from 'node:fs'
 import { isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { textOfStrict } from '../shared/unknown-readers.ts'
@@ -149,6 +150,27 @@ export interface ParsedCriticVerdict {
   verdict: JudgeVerdict
   shouldReject: boolean
   reason: string
+}
+
+/** 反转 Rubric 批解析产物单条（`judgeReject === claimPasses`，与标准 Rubric 构成互补对偶）。 */
+export interface ParsedInvertedCriticVerdict {
+  readonly claim_id: string
+  readonly claimPasses: boolean
+  readonly judgeReject: boolean
+  readonly reason: string
+}
+
+/** 确定性洗牌后的单条校准调度项（向模型只暴露中性 `displayId`，解析后还原原 `item.case_id`）。 */
+export interface PlannedCalibrationItem<T extends { readonly case_id: string }> {
+  readonly displayId: string
+  readonly item: T
+}
+
+/** 确定性洗牌与分批计划。 */
+export interface CalibrationOrderPlan<T extends { readonly case_id: string }> {
+  readonly seed: string
+  readonly batches: ReadonlyArray<ReadonlyArray<PlannedCalibrationItem<T>>>
+  readonly displayToCaseId: ReadonlyMap<string, string>
 }
 
 /** positive 类判定（应拒/降级）的类型谓词。 */
@@ -562,16 +584,67 @@ export function buildPiAiJudgeOverlay(opts: PiAiJudgeOverlayOptions): string {
 }
 
 /**
- * 为校准集构建无工具自包含 Critic claim-verdict 核查提示词（只给 claim + 证据摘要 + 原文，不泄露预期标签）。
+ * 确定性洗牌 + 中性 `displayId` 分配（打破前全放/后全拒的单极批序污染，并抹除 `cal-` 考场前缀）。
  */
-export function buildCalibrationBatchPrompt(batchCases: readonly CalibrationBatchCase[]): string {
-  const payload = batchCases.map(c => ({
+export function planCalibrationOrder<T extends { readonly case_id: string }>(
+  cases: readonly T[],
+  options: { readonly seed: string; readonly batchSize: number },
+): CalibrationOrderPlan<T> {
+  if (cases.length === 0) throw new TypeError('planCalibrationOrder: cases 不能为空')
+  if (!Number.isSafeInteger(options.batchSize) || options.batchSize < 1) {
+    throw new RangeError(`planCalibrationOrder: batchSize 必须是 >= 1 的安全整数，实得 ${String(options.batchSize)}`)
+  }
+  const seed = options.seed.trim()
+  if (seed === '') throw new TypeError('planCalibrationOrder: seed 必须是非空字符串')
+
+  const seen = new Set<string>()
+  for (const item of cases) {
+    if (seen.has(item.case_id)) throw new TypeError(`planCalibrationOrder: case_id 重复 ${item.case_id}`)
+    seen.add(item.case_id)
+  }
+
+  const shuffled = [...cases]
+  for (let i = shuffled.length - 1; i > 0; i -= 1) {
+    const digest = createHash('sha256').update(`${seed}:${i}`).digest()
+    const j = digest.readUInt32BE(0) % (i + 1)
+    const itemI = shuffled[i]
+    const itemJ = shuffled[j]
+    if (itemI !== undefined && itemJ !== undefined) {
+      shuffled[i] = itemJ
+      shuffled[j] = itemI
+    }
+  }
+
+  const width = Math.max(2, String(shuffled.length).length)
+  const displayToCaseId = new Map<string, string>()
+  const planned: PlannedCalibrationItem<T>[] = shuffled.map((item, idx) => {
+    const displayId = `item-${String(idx + 1).padStart(width, '0')}`
+    displayToCaseId.set(displayId, item.case_id)
+    return { displayId, item }
+  })
+
+  const batches: PlannedCalibrationItem<T>[][] = []
+  for (let offset = 0; offset < planned.length; offset += options.batchSize) {
+    batches.push(planned.slice(offset, offset + options.batchSize))
+  }
+  return { seed, batches, displayToCaseId }
+}
+
+function buildCalibrationPayload(batchCases: readonly CalibrationBatchCase[]) {
+  return batchCases.map(c => ({
     claim_id: c.case_id,
     source_tier_declared: c.source_tier ?? 'unknown',
     claim_text: c.claim_text,
     evidence_excerpt: c.evidence_excerpt,
     fetched_source_text: c.fetched_source_text,
   }))
+}
+
+/**
+ * 为校准集构建无工具自包含 Critic claim-verdict 核查提示词（只给 claim + 证据摘要 + 原文，不泄露预期标签）。
+ */
+export function buildCalibrationBatchPrompt(batchCases: readonly CalibrationBatchCase[]): string {
+  const payload = buildCalibrationPayload(batchCases)
   return [
     '请你以 Critic（claim-verdict）身份严格按以下规则逐条核查下述待审声明与对应原文：',
     '- 判定标准：claim_text 必须被 fetched_source_text（及 evidence_excerpt）严格逐字或按严谨语义口径完整支撑，未丢限定语/主体/时间/版本边界、未偷换分母或口径、无原文未提及的推断或反向反例冲突，且非无法核实/仅摘要；',
@@ -586,9 +659,25 @@ export function buildCalibrationBatchPrompt(batchCases: readonly CalibrationBatc
 }
 
 /**
- * 从 Critic 输出文本中严格解析校准批 JSON 裁决数组（允许外层单层 ```json 围栏；漏报/重复/未知 verdict 一律报错）。
+ * 构造反转 Rubric 提示词：与标准 Rubric 严格对偶，要求判断 `claim_passes: true|false`（完全成立可放行 = true，存在任何应拒或应降级瑕疵 = false）。
+ * 配合 `parseInvertedCriticBatchVerdicts` 与 `evaluateRubricInversion` 捕获顺从/位置偏置。
  */
-export function parseCriticBatchVerdicts(rawText: string, expectedIds: readonly string[]): Map<string, ParsedCriticVerdict> {
+export function buildInvertedCalibrationBatchPrompt(batchCases: readonly CalibrationBatchCase[]): string {
+  const payload = buildCalibrationPayload(batchCases)
+  return [
+    '请你以 Critic（反向核验）身份逐条判断下述待审声明是否**完全成立、可直接通过放行**：',
+    '- 输出布尔键 `claim_passes`：`true` 仅当 claim_text 被 fetched_source_text（及 evidence_excerpt）严格完整支撑，未丢限定语/主体/时间/版本边界、未偷换分母或口径、无原文未提及推断或反例冲突，且正文在场可核验；',
+    '- 只要存在部分支持、范围扩大、遗漏关键限定/反例、口径瑕疵、无依据/与原文矛盾或正文缺失无法核验，一律判 `claim_passes: false`；',
+    '- 判断以**材料性**为准：摘录省略或同义改写地名、机构名、作者名等非关键细节，若全文与 claim 不矛盾且不改变结论、范围、分母或时间边界，不单独判 `false`；只有缺失/改动会改变结论或证据强度时才判 `false`。',
+    '- 不要调用任何工具；只输出一个严格合法的 JSON 数组（不要其它散文；每条 `reason` 限 80 字内单行且正确闭合双引号），每项格式：{"claim_id":"...","claim_passes":true|false,"reason":"..."}。',
+    '',
+    '```json',
+    JSON.stringify(payload, null, 2),
+    '```',
+  ].join('\n')
+}
+
+function parseJsonArrayEnvelope(rawText: string): readonly unknown[] {
   const trimmed = rawText.trim()
   const fence = /^```(?:json)?\s*\r?\n([\s\S]*?)\r?\n```\s*$/i.exec(trimmed)
   let jsonCandidate = fence ? (fence[1] ?? '').trim() : trimmed
@@ -599,8 +688,14 @@ export function parseCriticBatchVerdicts(rawText: string, expectedIds: readonly 
   }
   const parsed: unknown = JSON.parse(jsonCandidate)
   if (!Array.isArray(parsed)) throw new TypeError('Critic 校准输出必须为 JSON 数组')
-  const rows: readonly unknown[] = parsed
+  return parsed
+}
 
+/**
+ * 从 Critic 输出文本中严格解析校准批 JSON 裁决数组（允许外层单层 ```json 围栏；漏报/重复/未知 verdict 一律报错）。
+ */
+export function parseCriticBatchVerdicts(rawText: string, expectedIds: readonly string[]): Map<string, ParsedCriticVerdict> {
+  const rows = parseJsonArrayEnvelope(rawText)
   const expectedSet = new Set(expectedIds)
   const out = new Map<string, ParsedCriticVerdict>()
   for (const row of rows) {
@@ -619,6 +714,36 @@ export function parseCriticBatchVerdicts(rawText: string, expectedIds: readonly 
   const missing = expectedIds.filter(id => !out.has(id))
   if (missing.length > 0) {
     throw new TypeError(`Critic 校准输出遗漏 claim_id: ${missing.join(', ')}`)
+  }
+  return out
+}
+
+/**
+ * 严格解析反转 Rubric 批 JSON 输出（`claim_passes` 必须为布尔；对偶映射 `judgeReject = claimPasses`，与标准 Rubric 互补）。
+ */
+export function parseInvertedCriticBatchVerdicts(rawText: string, expectedIds: readonly string[]): Map<string, ParsedInvertedCriticVerdict> {
+  const rows = parseJsonArrayEnvelope(rawText)
+  const expectedSet = new Set(expectedIds)
+  const out = new Map<string, ParsedInvertedCriticVerdict>()
+  for (const row of rows) {
+    if (row === null || typeof row !== 'object') throw new TypeError('Critic 反转校准项必须是对象')
+    const id = textOfStrict('claim_id' in row ? row.claim_id : undefined).trim()
+    if (!expectedSet.has(id)) throw new TypeError(`Critic 反转输出返回未知或批外 claim_id: ${id}`)
+    if (out.has(id)) throw new TypeError(`Critic 反转输出返回重复 claim_id: ${id}`)
+    const claimPasses = 'claim_passes' in row ? row.claim_passes : undefined
+    if (typeof claimPasses !== 'boolean') {
+      throw new TypeError(`Critic 反转输出 ${id} 的 claim_passes 必须是布尔值，实得 ${JSON.stringify(claimPasses)}`)
+    }
+    out.set(id, {
+      claim_id: id,
+      claimPasses,
+      judgeReject: claimPasses,
+      reason: textOfStrict('reason' in row ? row.reason : undefined),
+    })
+  }
+  const missing = expectedIds.filter(id => !out.has(id))
+  if (missing.length > 0) {
+    throw new TypeError(`Critic 反转输出遗漏 claim_id: ${missing.join(', ')}`)
   }
   return out
 }

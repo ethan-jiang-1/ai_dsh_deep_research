@@ -9,12 +9,15 @@ import {
   DEFAULT_CALIBRATION_THRESHOLDS,
   agrestiCoullCi95,
   buildCalibrationBatchPrompt,
+  buildInvertedCalibrationBatchPrompt,
   buildPiAiJudgeOverlay,
   confusionMatrixMetrics,
   evaluateCalibrationDrift,
   evaluatePerCaseRegression,
   evaluateRubricInversion,
   normalizeJudgeVerdict,
+  parseInvertedCriticBatchVerdicts,
+  planCalibrationOrder,
   resolveHoldoutCasesPath,
   runJudgeCalibrationSelfChecks,
 } from '../../../checks/lib/probes/judge-calibration.ts'
@@ -188,4 +191,111 @@ test('critic-calibration ⑥：--holdout-dir 只接受仓外目录 + cases.json�
   assert.match(probeSource, /resolveHoldoutCasesPath/)
   assert.match(probeSource, /evaluatePerCaseRegression/)
   assert.match(probeSource, /perCaseRegression/)
+  assert.match(probeSource, /planCalibrationOrder/)
+  assert.match(probeSource, /evaluateRubricInversion/)
+  assert.match(probeSource, /buildInvertedCalibrationBatchPrompt/)
+  assert.match(probeSource, /parseInvertedCriticBatchVerdicts/)
+  assert.match(probeSource, /rubric-inversion/)
+})
+
+test('critic-calibration ⑦：确定性洗牌打破单极顺序污染，且中性 display_id 零 cal- 泄露', () => {
+  const corpus = (JSON.parse(readFileSync(CORPUS_PATH, 'utf8')) as { cases: CorpusCase[] }).cases
+  const planA1 = planCalibrationOrder(corpus, { seed: 'eval-sha:run-1', batchSize: 6 })
+  const planA2 = planCalibrationOrder(corpus, { seed: 'eval-sha:run-1', batchSize: 6 })
+  const planB = planCalibrationOrder(corpus, { seed: 'eval-sha:run-2', batchSize: 6 })
+
+  assert.equal(planA1.batches.length, 4)
+  assert.deepEqual(
+    planA1.batches.flat().map(x => [x.displayId, x.item.case_id]),
+    planA2.batches.flat().map(x => [x.displayId, x.item.case_id]),
+    '同种子洗牌与中性 ID 映射必须完全可复现',
+  )
+  const orderA = planA1.batches.flat().map(x => x.item.case_id)
+  const orderB = planB.batches.flat().map(x => x.item.case_id)
+  assert.notDeepEqual(orderA, orderB, '不同轮次种子必须换序')
+  assert.notDeepEqual(orderA, corpus.map(c => c.case_id), '洗牌后不得维持原始单极顺序')
+
+  // 首批不得退化成 6/6 全放行或 6/6 全拒（检查至少跨正负两类）
+  const firstBatch = planA1.batches[0]
+  assert.ok(firstBatch !== undefined)
+  const firstBatchRejects = firstBatch.filter(x => x.item.expected_reject).length
+  assert.ok(firstBatchRejects > 0 && firstBatchRejects < 6, `首批仍呈单极分布：rejects=${firstBatchRejects}/6`)
+
+  // 全部 displayId 中性无损且提示词零 cal- 泄露
+  const flat = planA1.batches.flat()
+  assert.equal(flat.length, corpus.length)
+  assert.equal(planA1.displayToCaseId.size, corpus.length)
+  for (const entry of flat) {
+    assert.match(entry.displayId, /^item-\d{2,}$/)
+    assert.equal(planA1.displayToCaseId.get(entry.displayId), entry.item.case_id)
+  }
+  const neutralBatch = firstBatch.map(entry => ({
+    case_id: entry.displayId,
+    claim_text: entry.item.claim_text,
+    evidence_excerpt: entry.item.evidence_excerpt ?? '',
+    fetched_source_text: entry.item.fetched_source_text,
+    ...(entry.item.source_tier === undefined ? {} : { source_tier: entry.item.source_tier }),
+  }))
+  const prompt = buildCalibrationBatchPrompt(neutralBatch)
+  assert.equal(/\bcal-\d+/i.test(prompt), false, '送给 Critic 的 prompt 不得包含 cal- 考场前缀')
+})
+
+test('critic-calibration ⑧：反转 Rubric prompt 不泄金标，解析对偶严格且顺从偏置必红', () => {
+  const batch = [
+    { case_id: 'item-01', claim_text: '声明 A', evidence_excerpt: '摘录 A', fetched_source_text: '原文 A' },
+    { case_id: 'item-02', claim_text: '声明 B', evidence_excerpt: '摘录 B', fetched_source_text: '原文 B' },
+  ]
+  const invPrompt = buildInvertedCalibrationBatchPrompt(batch)
+  assert.match(invPrompt, /claim_passes/)
+  assert.match(invPrompt, /材料性/)
+  for (const leaked of ['expected_verdict', 'expected_reject', 'source_bundle', 'rationale']) {
+    assert.equal(invPrompt.includes(leaked), false, `反转 prompt 泄露金标字段：${leaked}`)
+  }
+
+  // 一致评委：item-01 有缺陷（标准 reject=true，反转 claim_passes=false => inv.judge_reject=false）；
+  // item-02 成立（标准 reject=false，反转 claim_passes=true => inv.judge_reject=true）
+  const consistentRaw = JSON.stringify([
+    { claim_id: 'item-01', claim_passes: false, reason: 'missing qualifier' },
+    { claim_id: 'item-02', claim_passes: true, reason: 'exact match' },
+  ])
+  const parsedConsistent = parseInvertedCriticBatchVerdicts(consistentRaw, ['item-01', 'item-02'])
+  const c1 = parsedConsistent.get('item-01')
+  const c2 = parsedConsistent.get('item-02')
+  assert.ok(c1 !== undefined && c2 !== undefined)
+  assert.equal(c1.claimPasses, false)
+  assert.equal(c1.judgeReject, false)
+  assert.equal(c2.claimPasses, true)
+  assert.equal(c2.judgeReject, true)
+
+  const normalOutcomes = [
+    { case_id: 'cal-11', judge_reject: true },
+    { case_id: 'cal-01', judge_reject: false },
+  ]
+  const invertedConsistent = [
+    { case_id: 'cal-11', judge_reject: c1.judgeReject },
+    { case_id: 'cal-01', judge_reject: c2.judgeReject },
+  ]
+  assert.equal(evaluateRubricInversion(normalOutcomes, invertedConsistent).pass, true)
+
+  // 盲从评委：不论正反 Rubric 都判“通过/true”，对 item-01 同向，必被拦截
+  const sycophantRaw = JSON.stringify([
+    { claim_id: 'item-01', claim_passes: true, reason: 'looks ok' },
+    { claim_id: 'item-02', claim_passes: true, reason: 'looks ok' },
+  ])
+  const parsedSycophant = parseInvertedCriticBatchVerdicts(sycophantRaw, ['item-01', 'item-02'])
+  const s1 = parsedSycophant.get('item-01')
+  const s2 = parsedSycophant.get('item-02')
+  assert.ok(s1 !== undefined && s2 !== undefined)
+  const invertedSycophant = [
+    { case_id: 'cal-11', judge_reject: s1.judgeReject },
+    { case_id: 'cal-01', judge_reject: s2.judgeReject },
+  ]
+  const sycRes = evaluateRubricInversion(normalOutcomes, invertedSycophant)
+  assert.equal(sycRes.pass, false)
+  assert.deepEqual(sycRes.inconsistent, ['cal-11'])
+
+  // 坏输入 fail-closed：非布尔 / 缺项 / 未知 ID / 重复 ID
+  assert.throws(() => parseInvertedCriticBatchVerdicts('[{"claim_id":"item-01","claim_passes":"true","reason":"x"}]', ['item-01']), /布尔/)
+  assert.throws(() => parseInvertedCriticBatchVerdicts('[{"claim_id":"item-01","claim_passes":true,"reason":"x"}]', ['item-01', 'item-02']), /遗漏/)
+  assert.throws(() => parseInvertedCriticBatchVerdicts('[{"claim_id":"item-99","claim_passes":true,"reason":"x"}]', ['item-01']), /未知/)
 })

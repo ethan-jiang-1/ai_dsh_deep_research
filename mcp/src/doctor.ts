@@ -112,10 +112,11 @@ function semverTokenSatisfied(version: SemverParts, op: string, target: SemverPa
 /** mcp/package.json 的 engines.node（src/ 与 lib/ 的上一级都是 mcp 根）。读不到返回 null（fail closed）。 */
 function nodeEngineRange(): string | null {
   try {
-    const manifest = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8').replace(/^\uFEFF/, '')) as {
-      engines?: { node?: unknown }
-    }
-    const range = manifest.engines?.node
+    const manifest: unknown = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8').replace(/^\uFEFF/, ''))
+    if (typeof manifest !== 'object' || manifest === null || Array.isArray(manifest)) return null
+    const engines: unknown = Object.getOwnPropertyDescriptor(manifest, 'engines')?.value
+    if (typeof engines !== 'object' || engines === null || Array.isArray(engines)) return null
+    const range: unknown = Object.getOwnPropertyDescriptor(engines, 'node')?.value
     return typeof range === 'string' && range.trim() !== '' ? range.trim() : null
   } catch {
     return null

@@ -92,3 +92,21 @@ test('读取账本：缺 reason/owner/approvedBy 或过期即 fail-loud', () => 
     rmSync(root, { recursive: true, force: true })
   }
 })
+
+test('mcp/src 纳入永久零逃逸守卫：出现类型逃逸必红，清零后全绿且不需新增豁免', () => {
+  const root = mkdtempSync(join(tmpdir(), 'type-escape-mcp-'))
+  try {
+    mkdirSync(join(root, 'packages', 'deep-research-pack', 'src'), { recursive: true })
+    mkdirSync(join(root, 'mcp', 'src'), { recursive: true })
+    writeFileSync(join(root, 'packages', 'deep-research-pack', 'src', 'ok.ts'), 'export const ok = 1\n')
+    writeFileSync(join(root, 'mcp', 'src', 'bad.ts'), 'export const bad = (x: unknown) => (x as { a?: string }).a\n')
+    const emptyLedger: TypeEscapeLedger = { version: 3, seamCaps: {}, waivers: [] }
+    const red = verifyTypeEscapeLedger(root, emptyLedger)
+    assert.ok(red.some(issue => issue.includes('mcp/src/bad.ts')), `mcp/src 逃逸必须报红，实得 ${JSON.stringify(red)}`)
+
+    writeFileSync(join(root, 'mcp', 'src', 'bad.ts'), 'export const good = (x: unknown) => typeof x === "string" ? x : ""\n')
+    assert.deepEqual(verifyTypeEscapeLedger(root, emptyLedger), [])
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})

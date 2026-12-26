@@ -266,10 +266,10 @@ export class SdkResearchRunner implements ResearchRunner {
     client.onNotification((notif) => {
       if (notif.method !== 'session.event') return
       if (typeof notif.params.sessionId === 'string' && notif.params.sessionId !== ctx.job.sessionId) return
-      const rawEvent = notif.params.event
-      const eventType = typeof (rawEvent as { type?: unknown } | undefined)?.type === 'string'
-        ? (rawEvent as { type: string }).type
-        : ''
+      const rawEvent: unknown = notif.params.event
+      const eventRec = typeof rawEvent === 'object' && rawEvent !== null && !Array.isArray(rawEvent) ? rawEvent : null
+      const rawType: unknown = eventRec !== null ? Object.getOwnPropertyDescriptor(eventRec, 'type')?.value : undefined
+      const eventType = typeof rawType === 'string' ? rawType : ''
       const prevView = tracker.view()
       const nextView = tracker.push(rawEvent)
       if (nextView.slug !== null) trackedSlug = nextView.slug
@@ -305,13 +305,22 @@ export class SdkResearchRunner implements ResearchRunner {
         }
       }
 
-      const event = rawEvent as { type?: string; data?: { message?: { content?: unknown[] } } } | undefined
-      if (event?.type !== 'assistant/message') return
-      const blocks = event.data?.message?.content
+      if (eventRec === null || eventType !== 'assistant/message') return
+      const dataField: unknown = Object.getOwnPropertyDescriptor(eventRec, 'data')?.value
+      const msgField: unknown = typeof dataField === 'object' && dataField !== null
+        ? Object.getOwnPropertyDescriptor(dataField, 'message')?.value
+        : undefined
+      const blocks: unknown = typeof msgField === 'object' && msgField !== null
+        ? Object.getOwnPropertyDescriptor(msgField, 'content')?.value
+        : undefined
       if (!Array.isArray(blocks)) return
-      const texts = blocks
-        .filter((b): b is { type: string; text: string } => typeof b === 'object' && b !== null && (b as { type?: string }).type === 'text' && typeof (b as { text?: unknown }).text === 'string')
-        .map(b => b.text)
+      const texts: string[] = []
+      for (const block of blocks) {
+        if (typeof block !== 'object' || block === null) continue
+        const kind: unknown = Object.getOwnPropertyDescriptor(block, 'type')?.value
+        const text: unknown = Object.getOwnPropertyDescriptor(block, 'text')?.value
+        if (kind === 'text' && typeof text === 'string') texts.push(text)
+      }
       if (texts.length > 0) lastAssistantText = texts.join('\n')
     })
 
