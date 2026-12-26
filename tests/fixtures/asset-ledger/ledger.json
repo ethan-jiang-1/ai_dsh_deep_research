@@ -4023,6 +4023,16 @@
       "sunset": "随被测模块删除"
     },
     {
+      "path": "tests/run/probes/transcript-audit.spec.ts",
+      "domain": "run",
+      "lane": "spec",
+      "class": "unit-pure",
+      "cost": "fast-inproc",
+      "uniqueClaim": "transcript-audit.spec.ts — 行为探针会话日志（V4 JSONL）工具核真与 6 种偷窥防绕过回归。",
+      "oracleType": "structured",
+      "sunset": "随被测模块删除"
+    },
+    {
       "path": "tests/run/probes/web-ui-nav.spec.ts",
       "domain": "run",
       "lane": "spec",

@@ -110,6 +110,84 @@ export function wilsonCi95(nTotal: number, cPass: number): WilsonCi {
   }
 }
 
+/** 单组试验的统计噪底摘要（`explain-the-number` 必备字段）。 */
+export interface NoiseFloorSummary {
+  n: number
+  c: number
+  ci95: WilsonCi
+  ci95Width: number
+  ci95HalfWidth: number
+  singleRunStep: number
+  smallSample: boolean
+  guidance: string
+}
+
+/**
+ * 计算单组试验的统计噪底（Wilson 95% CI 宽度、半宽与单次波动步长）。
+ */
+export function computeNoiseFloor(nTotal: number, cPass: number): NoiseFloorSummary {
+  const { n, c } = assertNck(nTotal, cPass, 1)
+  const ci95 = wilsonCi95(n, c)
+  const ci95Width = Number((ci95.high - ci95.low).toFixed(6))
+  const ci95HalfWidth = Number((ci95Width / 2).toFixed(6))
+  const singleRunStep = Number((1 / n).toFixed(6))
+  const smallSample = n < 5
+  const guidance = smallSample
+    ? `n=${n} 样本偏小（单次波动 ±${(singleRunStep * 100).toFixed(1)}%，Wilson 95% 宽度 ${(ci95Width * 100).toFixed(1)}%），增减需跨过噪底再下结论`
+    : `n=${n}（单次波动 ±${(singleRunStep * 100).toFixed(1)}%，Wilson 95% 半宽 ±${(ci95HalfWidth * 100).toFixed(1)}%）`
+  return { n, c, ci95, ci95Width, ci95HalfWidth, singleRunStep, smallSample, guidance }
+}
+
+/** Newcombe-Wilson 95% 两比例差值比较结论。 */
+export interface RateComparisonVerdict {
+  verdict: 'IMPROVED' | 'REGRESSED' | 'INCONCLUSIVE'
+  baselineRate: number
+  candidateRate: number
+  diff: number
+  diffCi95: { low: number; high: number }
+  baselineCi95: WilsonCi
+  candidateCi95: WilsonCi
+  reason: string
+}
+
+/**
+ * 闭式 Newcombe-Wilson（Method 10）95% 两独立比例差值置信区间（`candidate - baseline`）。
+ * `diffCi95.low > 0` → `IMPROVED`；`diffCi95.high < 0` → `REGRESSED`；区间跨 0 → `INCONCLUSIVE`（落入噪底）。
+ */
+export function compareRatesWithNoiseFloor(
+  baseline: { readonly n: number; readonly c: number },
+  candidate: { readonly n: number; readonly c: number },
+): RateComparisonVerdict {
+  const b = assertNck(baseline.n, baseline.c, 1)
+  const cand = assertNck(candidate.n, candidate.c, 1)
+  const p1 = b.c / b.n
+  const p2 = cand.c / cand.n
+  const ci1 = wilsonCi95(b.n, b.c)
+  const ci2 = wilsonCi95(cand.n, cand.c)
+  const diff = Number((p2 - p1).toFixed(6))
+  const deltaLow = Math.sqrt((p2 - ci2.low) ** 2 + (ci1.high - p1) ** 2)
+  const deltaHigh = Math.sqrt((ci2.high - p2) ** 2 + (p1 - ci1.low) ** 2)
+  const low = Math.max(-1, Number((p2 - p1 - deltaLow).toFixed(6)))
+  const high = Math.min(1, Number((p2 - p1 + deltaHigh).toFixed(6)))
+  const verdict: RateComparisonVerdict['verdict'] = low > 0 ? 'IMPROVED' : (high < 0 ? 'REGRESSED' : 'INCONCLUSIVE')
+  const pct = (v: number): string => `${v >= 0 ? '+' : ''}${(v * 100).toFixed(1)}%`
+  const reason = verdict === 'IMPROVED'
+    ? `Δ=${pct(diff)} 95%CI=[${pct(low)}, ${pct(high)}] 严格大于 0（跨过噪底）`
+    : verdict === 'REGRESSED'
+      ? `Δ=${pct(diff)} 95%CI=[${pct(low)}, ${pct(high)}] 严格小于 0（显著退化）`
+      : `Δ=${pct(diff)} 95%CI=[${pct(low)}, ${pct(high)}] 跨 0（落入统计噪底，不可宣称改进或退化）`
+  return {
+    verdict,
+    baselineRate: Number(p1.toFixed(6)),
+    candidateRate: Number(p2.toFixed(6)),
+    diff,
+    diffCi95: { low, high },
+    baselineCi95: ci1,
+    candidateCi95: ci2,
+    reason,
+  }
+}
+
 /** `evaluateTrialOutcomes` 入参：results 只接受 boolean / `0|1`（运行期校验，故类型面收宽）。 */
 export interface TrialOutcomesInput {
   readonly results: readonly unknown[]

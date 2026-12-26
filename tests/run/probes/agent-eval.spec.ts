@@ -12,6 +12,7 @@ import { ToolCallId } from '../../../vendor/dsh/packages/llm/llm/src/index.ts'
 import { deriveReplayScript, parseSessionLog } from '../../../vendor/dsh/packages/test-support/llm-replay/src/index.ts'
 import { apply as applyGuards, inject as guardsInject } from '../../../packages/deep-research-pack/src/guards/index.ts'
 import { parseReadinessDeclaration, readinessOfSources } from '../../../packages/deep-research-pack/src/lib/review/review-readiness.ts'
+import { auditBundle } from '../../../checks/lib/gates/evidence-audit-core.ts'
 import { summarizeFirstAttempt } from '../../../checks/lib/analyze/first-attempt.ts'
 import { validateVersionTriplet } from '../../../checks/lib/probes/eval-stats.ts'
 import { mountToolHostBase } from '../../pack/dsh-host-bench-helpers.ts'
@@ -65,12 +66,12 @@ test('agent-eval ①：Open/Axial Coding 真实失效集形状、分桶（regres
   assert.ok(reg.length >= 10 && cap.length >= 8, `regression(${reg.length}) 与 capability(${cap.length}) 均须有充足覆盖`)
 
   const ids = new Set<string>()
-  const deterministicModes = new Set(['in_process_guard', 'in_process_llm_replay'])
+  const deterministicModes = new Set(['in_process_guard', 'in_process_llm_replay', 'in_process_evidence_audit'])
   const deterministicCount = cases.filter(c => deterministicModes.has(c.repro_mode)).length
-  assert.ok(deterministicCount >= 5, `至少 5 条高频接缝故障可进程内秒级复现，实得 ${deterministicCount}`)
+  assert.ok(deterministicCount >= 7, `至少 7 条高频接缝/证据审计故障可进程内秒级复现，实得 ${deterministicCount}`)
   const executionCounts = new Map<string, number>()
   for (const c of cases) executionCounts.set(c.execution ?? '', (executionCounts.get(c.execution ?? '') ?? 0) + 1)
-  assert.deepEqual(Object.fromEntries(executionCounts), { in_process: 12, probe: 2, headroom: 10 },
+  assert.deepEqual(Object.fromEntries(executionCounts), { in_process: 14, probe: 2, headroom: 8 },
     'agent-eval 必须显式区分 in_process / probe / headroom；未接线的 capability 不得冒充已执行')
 
   for (const c of cases) {
@@ -238,4 +239,109 @@ test('agent-eval ②：高频接缝 regression 集（>=7 条真实失效切片 v
   } finally {
     await ctx.fiber.dispose()
   }
+})
+
+test('agent-eval ③：cap-01（搜索摘要未抓取 URL）与 cap-02（父域名 ≠ 深层 PDF URL）离线 V4 JSONL 证据审计回归', () => {
+  const ws = mkdtempSync(join(tmpdir(), 'dr-agent-eval-cap0102-'))
+  tmpDirs.push(ws)
+  const sessionsRoot = join(ws, 'sessions', 'grp')
+  mkdirSync(sessionsRoot, { recursive: true })
+
+  // cap-01: drt_cn-moe-2026 复现 —— source_url 仅出现在 web_search 摘要中，从未被 web_fetch 成功抓取
+  const cap01Bundle = join(ws, 'drt_cn-moe-cap01')
+  mkdirSync(join(cap01Bundle, 'evidence'), { recursive: true })
+  writeFileSync(join(cap01Bundle, 'topics.md'), '# Topics\n\n## T1\n- lenses: official\n')
+  writeFileSync(join(cap01Bundle, 'evidence', 'gapA-a1-safetensors.md'), [
+    '---',
+    'source_url: https://huggingface.co/api/models/org/moe-model/tree/main',
+    'retrieved_at: 2026-11-20',
+    'quality: A',
+    'found_by: analyst',
+    'supports: T1',
+    'lens: official',
+    'source_tier: primary',
+    'publisher: huggingface.co',
+    '---',
+    '',
+    '## 原文摘录',
+    '',
+    '> safetensors total parameters 671B across 163 shards in main branch.',
+    '',
+    '## 解读',
+    '权重分片汇总。',
+  ].join('\n'))
+  writeFileSync(join(cap01Bundle, 'final.md'), '# Report\n\n结论 [来源: evidence/gapA-a1-safetensors.md]。\n')
+  writeFileSync(join(sessionsRoot, 'cap01.v4.jsonl'), [
+    JSON.stringify({ type: 'session', version: 4, id: 'cap01-s1', cwd: ws }),
+    JSON.stringify({ type: 'user/message', data: { content: [{ type: 'text', text: 'working on drt_cn-moe-cap01' }] } }),
+    JSON.stringify({ type: 'tool/call', data: { callId: 's1', name: 'web_search', arguments: JSON.stringify({ query: 'moe safetensors' }) } }),
+    JSON.stringify({
+      type: 'tool/result',
+      data: {
+        message: {
+          toolCallId: 's1',
+          isError: false,
+          content: [{ type: 'text', text: '1. https://huggingface.co/api/models/org/moe-model/tree/main — safetensors total parameters 671B across 163 shards in main branch.' }],
+        },
+      },
+    }),
+  ].join('\n'))
+
+  const cap01Res = auditBundle(cap01Bundle, join(ws, 'sessions'))
+  assert.equal(cap01Res.stats.srcNeverFetched, 1, 'cap-01: 搜索摘要 URL 未 web_fetch 必计 srcNeverFetched=1')
+  assert.ok(
+    cap01Res.findings.some(f => f.level === 'MAJOR' && f.kind === 'source_url 未抓取' && f.detail.includes('未真正抓取')),
+    `cap-01: 应产出 MAJOR「source_url 未抓取（未真正抓取）」，实得 ${JSON.stringify(cap01Res.findings)}`,
+  )
+
+  // cap-02: drt_token-factory 复现 —— 日志仅出现父域名首页，从未抓取深层 PDF URL
+  const cap02Bundle = join(ws, 'drt_token-factory-cap02')
+  mkdirSync(join(cap02Bundle, 'evidence'), { recursive: true })
+  writeFileSync(join(cap02Bundle, 'topics.md'), '# Topics\n\n## T4\n- lenses: official\n')
+  writeFileSync(join(cap02Bundle, 'evidence', 'ev-t4-01.md'), [
+    '---',
+    'source_url: https://reports.example.org/2026/q4/token-factory-deep-dive.pdf',
+    'retrieved_at: 2026-11-22',
+    'quality: A',
+    'found_by: analyst',
+    'supports: T4',
+    'lens: official',
+    'source_tier: primary',
+    'publisher: reports.example.org',
+    '---',
+    '',
+    '## 原文摘录',
+    '',
+    '> Token factory capital expenditure reached 12.4B USD in fiscal 2026.',
+    '',
+    '## 解读',
+    '资本开支数据。',
+  ].join('\n'))
+  writeFileSync(join(cap02Bundle, 'final.md'), '# Report\n\n资本开支 [来源: evidence/ev-t4-01.md]。\n')
+  writeFileSync(join(sessionsRoot, 'cap02.v4.jsonl'), [
+    JSON.stringify({ type: 'session', version: 4, id: 'cap02-s1', cwd: ws }),
+    JSON.stringify({ type: 'user/message', data: { content: [{ type: 'text', text: 'working on drt_token-factory-cap02' }] } }),
+    JSON.stringify({ type: 'tool/call', data: { callId: 'f1', name: 'web_fetch', arguments: JSON.stringify({ url: 'https://reports.example.org/' }) } }),
+    JSON.stringify({
+      type: 'tool/result',
+      data: {
+        message: {
+          toolCallId: 'f1',
+          isError: false,
+          content: [{ type: 'text', text: 'Fetched https://reports.example.org/ — Welcome to Reports Portal.' }],
+        },
+      },
+    }),
+  ].join('\n'))
+
+  const cap02Res = auditBundle(cap02Bundle, join(ws, 'sessions'))
+  assert.equal(cap02Res.stats.srcNeverFetched, 1, 'cap-02: 深层 PDF URL 未抓必计 srcNeverFetched=1')
+  assert.ok(
+    cap02Res.findings.some(f => f.level === 'MAJOR' && f.kind === '仅域名可溯源'),
+    `cap-02: 父域名命中但深层 PDF 未出现应报 MAJOR「仅域名可溯源」，实得 ${JSON.stringify(cap02Res.findings)}`,
+  )
+  assert.ok(
+    cap02Res.findings.some(f => f.level === 'MAJOR' && f.kind === 'source_url 未抓取' && f.detail.includes('仅域名出现过')),
+    'cap-02: source_url 未抓取措辞应精确到「仅域名出现过、该 URL 未被抓取」',
+  )
 })

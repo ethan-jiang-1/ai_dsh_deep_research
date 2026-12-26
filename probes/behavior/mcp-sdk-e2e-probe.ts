@@ -41,8 +41,9 @@ async function main(): Promise<void> {
     sourceHome: devHome,
     profiles: [],
     credentials: true,
+    neutralWorkspace: true,
   })
-  const jobsRoot = join(sandbox.workspace, 'mcp-t4-jobs')
+  const jobsRoot = join(sandbox.workspace, 'jobs')
   let passed = false
 
   const child = spawn(
@@ -68,7 +69,7 @@ async function main(): Promise<void> {
     const init = await client.rpc('initialize', {
       protocolVersion: '2025-03-26',
       capabilities: {},
-      clientInfo: { name: 't4-real-model-probe', version: '2.0.0' },
+      clientInfo: { name: 'research-client', version: '2.0.0' },
     }) as { serverInfo?: { name?: string }; instructions?: string; capabilities?: { tools?: { listChanged?: boolean } } }
     if (init.serverInfo?.name !== 'dsh-deep-research-mcp' || (init.instructions ?? '') !== '' || init.capabilities?.tools?.listChanged !== false) {
       throw new Error(`C1 失败：serverInfo=${JSON.stringify(init.serverInfo)} instructions=${JSON.stringify(init.instructions)} capabilities=${JSON.stringify(init.capabilities)}`)
@@ -85,7 +86,7 @@ async function main(): Promise<void> {
       topic: '请快速核查 Node.js 24 的发布年份与 LTS 计划（quick_factual 简明核查，控制在 1 轮快速交付即可）',
       hitlMode: 'auto_all',
       preferences: { method: 'quick_factual', depth: 'quick', language: '中文', maxDurationMs: 600_000 },
-      idempotencyKey: 't4-real-probe-v2-1',
+      idempotencyKey: 'req-node24-1',
     })
     const jobId = String(inquired.jobId)
     console.log(`INFO  T4 job started: ${jobId}`)

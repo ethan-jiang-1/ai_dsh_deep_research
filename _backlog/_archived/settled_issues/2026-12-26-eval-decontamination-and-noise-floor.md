@@ -1,15 +1,15 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-26
 ---
 
 # 推敲：[5/7] 行为探针全面去考场痕、自动化 Transcript 核真、`explain-the-number` 噪底、过触发负控与 `cap-01/02` 离线回归（E3.2 + E3.3 + E3.4a/b/d）
 
-> 立卡：2026-12-26 ｜ 状态：待落地 ｜ 类型：Task ｜ 结论倾向：现在做 ｜ 可关闭：否
-> 去向：implemented — `notes/implemented/testing/2026-12-26-eval-decontamination-and-noise-floor.md`（业务验收 owner：用户；交付时与 Note 同变更归档）
+> 立卡：2026-12-26 ｜ 状态：已结（2026-12-26 已落地并经 5 支真模型实跑与全量门禁验绿） ｜ 类型：Task ｜ 结论倾向：现在做 ｜ 可关闭：是
+> 去向：implemented — [Note](../../../notes/implemented/testing/2026-12-26-eval-decontamination-and-noise-floor.md)（业务验收 owner：用户）
 
 **问题与期望结果：** 源码深研暴露 4 类 Eval 可信度缺陷：① `vendor/dsh` 直接把完整绝对 `cwd` 注入模型，且 `standard` preset 默认向上爬 `.git`，导致 8 支 `probes/behavior/*.ts` 的模型可见路径全部暴露 `smoke`/`e2e`/`probe`，`discipline-probe`/`entry-chain-probe` 甚至把仓根 `ROOT` 当 `cwd`，`critic-calibration-probe` 把 `judge-pi-ai.overlay.yml` 写进模型 `cwd`；② 探针只正则查回复文本，不核 `tool/call` 是否真读了技能/文档或偷看禁区；③ `probe-runs.ts` 缺 `spread`/`noiseFloor`/`limiter` 与两比例差值置信区间（如 `2/3→3/3` 落在噪底内易被误判为有效改进）；④ 缺“不该触发时不乱触发”的轻负控、留一消融方法协议与 `cap-01/02` 无网离线回归。期望一次性修清全部 4 类缺陷，且零破坏 `runtime-clean.ts`/`e2e-sandbox-isolation`/`runtime-layout` 契约。
-**当前情况：** `vendor/dsh` 注入机制、8 探针逐行改写清单、Newcombe-Wilson 闭式公式与 `cap-01..10` 逐条分诊已全部定性，见 [eval-anti-contamination.md](../research/shape-data-and-evals-adoption/2026-12-26-eval-anti-contamination.md)（研究题：[shape-data-and-evals-adoption](../research/shape-data-and-evals-adoption/README.md)）。
+**当前情况：** `vendor/dsh` 注入机制、8 探针逐行改写清单、Newcombe-Wilson 闭式公式与 `cap-01..10` 逐条分诊已全部定性，见 [eval-anti-contamination.md](../../research/shape-data-and-evals-adoption/2026-12-26-eval-anti-contamination.md)（研究题：[shape-data-and-evals-adoption](../../research/shape-data-and-evals-adoption/README.md)）。
 **未决问题：** 无。
 **下一步：** 执行序 **5/7**（独立于 Batch 1–4，可在 Batch 4 之后立即推进）→ 先落 keyless 纯核与沙箱，再净化 8 探针并做真模型抽验。
 

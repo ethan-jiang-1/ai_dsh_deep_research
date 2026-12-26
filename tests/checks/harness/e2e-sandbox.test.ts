@@ -1,11 +1,12 @@
 // e2e-sandbox 契约：目录名/清理判据的纯函数、环境复制与退出策略的最小边界。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import {
   createE2ESandbox,
+  e2eNeutralWorkspaceName,
   e2eSandboxDirName,
   shouldRemoveSandboxOnExit,
 } from '../../../checks/lib/harness/e2e-sandbox.ts'
@@ -116,5 +117,60 @@ test('createE2ESandbox：credentials=false 不复制凭据（keyless 档可复�
     sandbox.cleanup()
   } finally {
     rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('createE2ESandbox：neutralWorkspace=true 将 workspace 脱离仓根建在 work-<8hex>，零考场词且双清理与失败回滚', () => {
+  const root = mkdtempSync(join(tmpdir(), 'dsh-e2e-sandbox-'))
+  const neutralBase = mkdtempSync(join(tmpdir(), 'dsh-neutral-base-'))
+  try {
+    const sourceHome = sourceHomeOf(root)
+    const name = e2eNeutralWorkspaceName({ label: 'discipline-probe', pid: 42, now: 999 })
+    assert.match(name, /^work-[0-9a-f]{8}$/)
+
+    const sandbox = createE2ESandbox({
+      root,
+      label: 'discipline-probe',
+      sourceHome,
+      neutralWorkspace: true,
+      neutralWorkspaceBaseDir: neutralBase,
+      now: 999,
+      pid: 42,
+      argv: [],
+      env: {},
+    })
+    assert.equal(sandbox.dir, join(root, 'runtime', 'smoke-workspace', 'e2e-discipline-probe-42-rr'))
+    assert.equal(sandbox.workspace, join(realpathSync(neutralBase), name))
+    assert.equal(sandbox.workspace.startsWith(root), false, 'neutralWorkspace 必须物理脱离仓根')
+    assert.doesNotMatch(basename(sandbox.workspace), /smoke|e2e|probe|eval|test|judge|trial/i)
+    assert.equal(existsSync(sandbox.workspace), true)
+    const owner: unknown = JSON.parse(readFileSync(join(sandbox.dir, 'owner.json'), 'utf8'))
+    assert.equal(Object.getOwnPropertyDescriptor(owner, 'workspaceDir')?.value, sandbox.workspace)
+
+    sandbox.cleanup()
+    assert.equal(existsSync(sandbox.dir), false, 'cleanup 删 dir')
+    assert.equal(existsSync(sandbox.workspace), false, 'cleanup 同步删 neutralWorkspace')
+
+    // 构造失败回滚：dir 与 neutralWorkspace 双清理，不留孤儿
+    const emptySource = join(root, 'empty-source')
+    mkdirSync(emptySource, { recursive: true })
+    assert.throws(
+      () => createE2ESandbox({
+        root,
+        label: 'fail-neutral',
+        sourceHome: emptySource,
+        neutralWorkspace: true,
+        neutralWorkspaceBaseDir: neutralBase,
+        now: 1000,
+        pid: 43,
+        argv: [],
+        env: {},
+      }),
+      /缺凭据/,
+    )
+    assert.deepEqual(readdirSync(neutralBase), [], '构造失败后 neutralWorkspace 必须回滚删除')
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+    rmSync(neutralBase, { recursive: true, force: true })
   }
 })

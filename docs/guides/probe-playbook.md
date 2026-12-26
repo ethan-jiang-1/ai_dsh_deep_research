@@ -150,7 +150,18 @@ probes/
    [collateral-check.ts](../../checks/lib/probes/collateral-check.ts) 校验目标外工作区文件未遭意外修改或删损（结合 `dsh-workspace-changes` 日志对账，要求 `Mb = 0` 且通过正/负自检）；
    [first-attempt.ts](../../checks/lib/analyze/first-attempt.ts) 在轨迹投影中把「首次一次成型」与「guard 拦截后重写 / URL 重试才绿」拆列，防止重修掩盖真实一次通过率。
 5. **行为样本基线**：开放式/主轴编码沉淀的脱敏多类失效题集与 `dsh-llm-replay` 回归录屏维护于
-   [agent-eval 语料](../../tests/fixtures/agent-eval/cases.json)（与 `rerun-triage-probe` 一样严禁题干泄漏判定细则或加分关键词；题库结构由 `agent-eval.spec.ts` 校验）。语料的 `execution` 字段显式区分 12 条确定性 `in_process`、2 条真模型 `probe` 入口与 10 条未执行的 `headroom`；L4 概率门以 Critic 校准探针（`--runs 3`、Youden-J 阈值）为准。
+   [agent-eval 语料](../../tests/fixtures/agent-eval/cases.json)（与 `rerun-triage-probe` 一样严禁题干泄漏判定细则或加分关键词；题库结构由 `agent-eval.spec.ts` 校验）。语料的 `execution` 字段显式区分 14 条确定性 `in_process`（含 `cap-01`/`cap-02` 离线证据审计回归）、2 条真模型 `probe` 入口与 8 条未执行的 `headroom`；L4 概率门以 Critic 校准探针（`--runs 3`、Youden-J 阈值）为准。
+6. **`explain-the-number` 噪底与归因口径**：多轮探针汇报不得只报裸均值或单次通过率，必须同时展示 `probe-runs.ts` 产出的 `explain:` 行——**离散度 `spread`**（逐轮通过/失败索引）、**统计噪底 `noiseFloor`**（Wilson 95% 区间宽度与单次步长）、**首要失分因 `limiter`**（Top-N 归一归因）以及 `err`/`skip` 计数（`SKIP ≠ PASS` 强压 `allPassed=false`）。对比前后版本通过率一律走 `compareRatesWithNoiseFloor`（闭式 Newcombe-Wilson 95% 两比例差值 CI）：区间跨 0（如 `2/3 → 3/3`）必须判 `INCONCLUSIVE`，禁止将噪底波动包装为改进。
+7. **防考场污染与自动化 Transcript 核真**：全部 8 支 `probes/behavior/*.ts` 必须开启 `e2e-sandbox` 的 `neutralWorkspace: true`（工作区独立落于 `os.tmpdir()/work-<8hex>`，物理脱离仓根 `.git` 且全路径零考场词），并接入 [transcript-audit.ts](../../checks/lib/probes/transcript-audit.ts) 核真必读文件/必载技能（须 `isError === false`）与禁区偷窥/越界/禁工具（企图即红）。
+
+### 5.2 留一消融（Leave-One-Out Ablation）操作协议
+
+向 `presets/*/skills/`、`persona` 或 `content/manual.md` 新增或重写 **≥5 行行为纪律条款** 时，不写易碎的文本自动拆条脚本，而是按以下 4 步手执对拍：
+
+1. **锁定对照基线**：在改动前的基线提交上，对受影响的行为探针跑 `source tools/env.sh && node probes/behavior/<name>.ts --runs 3 --json runtime/smoke-workspace/ablation-base.json`，记录三元组 `(model_snapshot_id, pack_git_sha, eval_set_sha)`。
+2. **施加单因子改动**：仅合入该条纪律散文（不混入其他工具/门禁改动），在同一 `model_snapshot_id` 与同一 `eval_set_sha` 下重跑 `--runs 3 --json runtime/smoke-workspace/ablation-cand.json`，同时跑该探针内置的过触发负控场景。
+3. **跨噪底裁决**：用 `compareRatesWithNoiseFloor(base, cand)` 校验通过率增量，且核对负控零误触发与 `transcript-audit` 全绿。
+4. **淘汰条件**：若基线已 `3/3`（已达天花板）、差值 CI 跨 0（`INCONCLUSIVE`），或对应过触发负控出现任一次误触发，则**禁止合入该散文条款**——改用结构化护栏/窄工具替代或直接舍弃。
 
 ## 6. 生命周期
 

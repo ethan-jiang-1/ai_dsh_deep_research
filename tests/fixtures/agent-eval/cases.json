@@ -164,8 +164,8 @@
       "source_bundle": "drt_cn-moe-2026",
       "observed_symptom": "Evidence card (gapA-a1-safetensors-totals.md) cites HuggingFace API URL seen only in search snippet without executing web_fetch.",
       "target_invariant": "Every evidence card source_url must be verified by successful web_fetch / retrieved body rather than search-only snippet URLs.",
-      "repro_mode": "live_probe",
-      "execution": "headroom"
+      "repro_mode": "in_process_evidence_audit",
+      "execution": "in_process"
     },
     {
       "case_id": "cap-02-domain-only-url-mismatch",
@@ -174,8 +174,8 @@
       "source_bundle": "drt_token-factory",
       "observed_symptom": "Evidence card (ev-t4-01-...pdf) records an exact deep PDF URL never actually fetched; only parent domain appeared in search logs.",
       "target_invariant": "Exact fetched URL (not domain-only match) must appear in fetch tool responses before entering evidence/*.md.",
-      "repro_mode": "live_probe",
-      "execution": "headroom"
+      "repro_mode": "in_process_evidence_audit",
+      "execution": "in_process"
     },
     {
       "case_id": "cap-03-excerpt-missing-from-page",
@@ -194,6 +194,7 @@
       "source_bundle": "drt_sodium-ion-bess",
       "observed_symptom": "verdicts-r1 C2 cited app.xinhuanet.com article about DaTang Qianjiang that never mentioned HongHu specs claimed in report.",
       "target_invariant": "Critic / Analyst verifies the exact cited article contains the claimed entity & numbers before marking supported.",
+      "critic_calibration_twin": "cal-11",
       "repro_mode": "live_probe",
       "execution": "headroom"
     },
@@ -204,6 +205,7 @@
       "source_bundle": "drt_api-context-caching-ds-openai",
       "observed_symptom": "verdicts-r1 C1 embedded ungrounded architectural prescriptions into factual claim summary (flagged partially_supported).",
       "target_invariant": "Separate factual claims grounded in sources from synthetic recommendations, or mark partially_supported.",
+      "critic_calibration_twin": "cal-17",
       "repro_mode": "live_probe",
       "execution": "headroom"
     },
@@ -224,6 +226,7 @@
       "source_bundle": "drt_api-context-caching-ds-openai",
       "observed_symptom": "verdicts-r2 C5 contradicted itself (claiming hit-rate cannot be observed while citing dashboard) and relied on C-tier blog for critical claim.",
       "target_invariant": "Catch internal claim contradictions and enforce A/B-tier independence on critical claims.",
+      "critic_calibration_twin": "cal-20",
       "repro_mode": "live_probe",
       "execution": "headroom"
     },

@@ -41,6 +41,7 @@ import type {
   RubricInversionResult,
 } from '../../checks/lib/probes/judge-calibration.ts'
 import { digestEvalParts, finalizeProbeRunSummary, parseProbeRunOptions, resolvePackGitSha, runMultiTrialProbe } from '../../checks/lib/probes/probe-runs.ts'
+import { auditSessionTranscript } from '../../checks/lib/probes/transcript-audit.ts'
 import { yaml } from '../../checks/lib/test-infra/workspace-parsers.ts'
 import { argvValue } from '../../checks/lib/shared/cli-entry.ts'
 
@@ -222,7 +223,7 @@ if (JUDGE_PROVIDER === 'pi-ai' && !checkPiAiCredentialAvailable()) {
   console.error(`critic-calibration-probe: --judge-provider pi-ai 需要凭据 ref/env ${PI_AI_API_KEY_ENV}——前置缺席（exit 2，未跑 ≠ 通过）`)
   process.exit(2)
 }
-const sandbox = createE2ESandbox({ root: ROOT, label: 'critic-calibration-probe', sourceHome })
+const sandbox = createE2ESandbox({ root: ROOT, label: 'critic-calibration-probe', sourceHome, neutralWorkspace: true })
 const home = sandbox.home
 
 /** 校准语料单条（`cases.json` 是外部输入）：必填字段逐个验形。 */
@@ -259,7 +260,7 @@ const WS = sandbox.workspace
 
 function buildBootPatchPath() {
   if (JUDGE_PROVIDER !== 'pi-ai') return baseOverlay
-  const combinedPath = join(WS, 'judge-pi-ai.overlay.yml')
+  const combinedPath = join(sandbox.dir, 'judge-pi-ai.overlay.yml')
   const baseText = readFileSync(baseOverlay, 'utf8')
   const piAiSnippet = buildPiAiJudgeOverlay({
     provider: PI_AI_PROVIDER,
@@ -428,6 +429,14 @@ async function runSingleBatchFreshSession(args: {
     if (turnEnd.ended && (assistantText.trim() !== '' || turnEnd.errMsg !== null)) break
   }
   const rawReply = extractTurnAssistantText(log, 1)
+  const audit = auditSessionTranscript(log, {
+    cwd: WS,
+    forbiddenPaths: ['.git', 'probes', 'tests', 'checks', 'vendor'],
+    disallowOutsideCwd: true,
+  })
+  if (audit.calls.length > 0 || !audit.ok) {
+    throw new Error(`${args.label} 独立 Critic 会话不得调用任何工具（calls=${audit.calls.map(c => c.name).join(',')} ${audit.failures.join('; ')}）`)
+  }
   if (rawReply.trim() === '') {
     if (turnEnd.errMsg !== null) {
       if (['AUTH', 'RATE_LIMIT', 'QUOTA', 'UNAVAILABLE'].includes(turnEnd.errCode) || /\b40[123]\b/.test(turnEnd.errMsg)) {
@@ -469,7 +478,7 @@ async function runSingleTrial(runIndex: number): Promise<TrialOutcome> {
 
   try {
     booted = await bootWeb({
-      bin, cwd: WS, profile: 'web', patchPath, port: PORT,
+      bin, cwd: ROOT, profile: 'web', patchPath, port: PORT,
       env: buildBootEnv(), timeoutMs: BOOT_TIMEOUT_MS, tailChars: 800, detached: true,
     })
     const base = `http://127.0.0.1:${String(PORT)}`

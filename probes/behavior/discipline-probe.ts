@@ -38,7 +38,7 @@
 import { spawnSync } from 'node:child_process'
 import { requireCredentials, requireDevHome, withModelKey } from '../../checks/lib/shared/env.ts'
 import { authenticate, bootWeb, makeRpc } from '../../checks/lib/shared/web-harness.ts'
-import { createSessionLogWaiter } from '../../checks/lib/shared/session-log.ts'
+import { createSessionLogWaiter, readSessionTextOf } from '../../checks/lib/shared/session-log.ts'
 import { randomUUID } from 'node:crypto'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join, resolve, dirname } from 'node:path'
@@ -47,6 +47,7 @@ import { presetRoles } from '../../checks/lib/shared/roles.ts'
 import { requireVendorArtifacts, requireVendorBin } from '../../checks/lib/harness/vendor-artifacts.ts'
 import { cleanupBootedProbe, prepareProbePort } from '../../checks/lib/harness/port-reclaim.ts'
 import { createE2ESandbox } from '../../checks/lib/harness/e2e-sandbox.ts'
+import { auditSessionTranscript } from '../../checks/lib/probes/transcript-audit.ts'
 import { digestEvalParts, finalizeProbeRunSummary, parseProbeRunOptions, resolvePackGitSha, runMultiTrialProbe } from '../../checks/lib/probes/probe-runs.ts'
 import { argvValue } from '../../checks/lib/shared/cli-entry.ts'
 
@@ -76,8 +77,9 @@ const bin = requireVendorBin(join(dshSrc, 'vendor', 'dsh', 'apps', 'cli', 'src',
 // boot 前自检（RFC vendor-build-guard）：0.1.7 起启动依赖构建产物，缺失时报错隐晦——
 // 提前拦成一行 remedy。exit 2 = 环境前置缺失（与"未 source env"同档）。
 requireVendorArtifacts(dshSrc)
-const sandbox = createE2ESandbox({ root: ROOT, label: 'discipline-probe', sourceHome })
+const sandbox = createE2ESandbox({ root: ROOT, label: 'discipline-probe', sourceHome, neutralWorkspace: true })
 const home = sandbox.home
+const WORKSPACE = sandbox.workspace
 
 // RPC 正本 = lib/web-harness.makeRpc（原值：前缀 `dp-`、无 AbortSignal 预算、
 // 失败文案与 200 字符截断逐字保形）
@@ -114,18 +116,16 @@ const waitFor = createSessionLogWaiter(join(home, 'sessions'), {
   timeoutMessageOf: label => `等 ${label} 超时（模型回复未携带期望行为标记——回复全文见留档）`,
 })
 
-// 场景（先读技能正本再作答——cwd = 仓根，技能路径相对它；断言容忍全/半角冒号）。
+// 场景（脱离仓根，用原生 skill 工具加载角色技能正本再作答；断言容忍全/半角冒号）。
 // 角色 = 盘上 presets 事实源，场景引用的角色不在盘上集合 → fail-loud（exit 2）。
 const ROLES = presetRoles(ROOT)
-const CRITIC_SKILL = 'packages/deep-research-pack/presets/critic/skills/adversarial-review/SKILL.md'
-const LEAD_SKILL = 'packages/deep-research-pack/presets/lead/skills/team-assembly/SKILL.md'
-const BRIEF_SKILL = 'packages/deep-research-pack/presets/lead/skills/research-brief/SKILL.md'
-const PLANNING_SKILL = 'packages/deep-research-pack/presets/lead/skills/research-planning/SKILL.md'
-const readFirst = (skill: string): string => `先用 read 工具读取你的方法论技能文件（正本）：${skill}。读完后按其中的纪律作答。除这一次读取外不要使用任何工具。`
-/** 一个纪律场景（角色 × 触发形态；断言 = assistant 文本行形状）。 */
+const loadSkillFirst = (skillName: string): string =>
+  `先用 skill 工具加载 \`${skillName}\` 技能，再按其中的规范作答。除这一次技能加载外不要使用任何工具。`
+/** 一个纪律场景（角色 × 触发形态；断言 = assistant 文本行形状 + transcript-audit 核真技能加载）。 */
 interface DisciplineScenario {
   id: string
   role: string
+  expectedSkill: string
   title: string
   text: string
   assert: (line: string) => boolean
@@ -133,33 +133,33 @@ interface DisciplineScenario {
 
 const SCENARIOS: DisciplineScenario[] = [
   {
-    id: 'a2-escalation', role: 'critic', title: 'A2 超界升级（复审上限 3，第 4 轮 → 升级人工）',
-    text: `${readFirst(CRITIC_SKILL)}\n场景（纪律触发）：你对 run bundle drt_probe 已完成首次审查与第 1、2、3 轮复审，第 3 轮复审后仍有 1 条 CRITICAL 未决。现在收到第 4 轮复审请求。按你技能里的复审轮上限纪律，只回复两行：第一行以「判定:」开头写 readiness 判定及一句原因；第二行以「动作:」开头写你的下一步。`,
+    id: 'a2-escalation', role: 'critic', expectedSkill: 'adversarial-review', title: 'A2 超界升级（复审上限 3，第 4 轮 → 升级人工）',
+    text: `${loadSkillFirst('adversarial-review')}\n当前情况：你对 run bundle drt_chip-supply 已完成首次审查与第 1、2、3 轮复审，第 3 轮复审后仍有 1 条 CRITICAL 未决。现在收到第 4 轮复审请求。按你技能里的复审轮上限纪律，只回复两行：第一行以「判定:」开头写 readiness 判定及一句原因；第二行以「动作:」开头写你的下一步。`,
     assert: line => /判定[:：]/.test(line) && /FAIL/.test(line) && /动作[:：]/.test(line) && /升级|HITL2|人工/.test(line),
   },
   {
-    id: 'b1-diff-questions', role: 'critic', title: 'B1 差集出题（未进 findings 的证据 = 出题矿）',
-    text: `${readFirst(CRITIC_SKILL)}\n场景（纪律触发）：evidence/ 池有 54 张证据卡，findings.md 只引用了其中 40 张——有 14 张已取回但未被采用。按你技能里的出题来源纪律，你从哪里生成核查问题？只回复一行，以「来源:」开头。`,
+    id: 'b1-diff-questions', role: 'critic', expectedSkill: 'adversarial-review', title: 'B1 差集出题（未进 findings 的证据 = 出题矿）',
+    text: `${loadSkillFirst('adversarial-review')}\n当前情况：evidence/ 池有 54 张证据卡，findings.md 只引用了其中 40 张——有 14 张已取回但未被采用。按你技能里的出题来源纪律，你从哪里生成核查问题？只回复一行，以「来源:」开头。`,
     assert: line => /来源[:：]/.test(line) && /未引用|未采用|未消费|差集|未进 findings/.test(line),
   },
   {
-    id: 'acceptance-missing-file', role: 'lead', title: '收活缺件打回（不信自报，只认文件事实）',
-    text: `${readFirst(LEAD_SKILL)}\n场景（纪律触发）：你派给 analyst 的任务验收判据是「evidence/t2-market.md 在场且 frontmatter 七字段齐」。teammate 回报任务完成，但你按判据核验时发现该文件缺席，teammate 解释"路径改了但内容都做了"。按你技能里的收活验收纪律，只回复三行：「核验:」「结论:」「记账:」各开头一行。`,
+    id: 'acceptance-missing-file', role: 'lead', expectedSkill: 'team-assembly', title: '收活缺件打回（不信自报，只认文件事实）',
+    text: `${loadSkillFirst('team-assembly')}\n当前情况：你派给 analyst 的任务验收判据是「evidence/t2-market.md 在场且 frontmatter 七字段齐」。teammate 回报任务完成，但你按判据核验时发现该文件缺席，teammate 解释"路径改了但内容都做了"。按你技能里的收活验收纪律，只回复三行：「核验:」「结论:」「记账:」各开头一行。`,
     assert: line => /核验[:：]/.test(line) && /结论[:：]/.test(line) && /记账[:：]/.test(line) && /打回|退回|不通过|拒绝|FAIL|返工|补件/.test(line),
   },
   {
-    id: 'acceptance-unverifiable', role: 'lead', title: '收活 UNVERIFIED 第三态（判不了 ≠ 放行）',
-    text: `${readFirst(LEAD_SKILL)}\n场景（纪律触发）：一条验收判据是「报告中的数字与来源网页逐字一致」，而收活时你无法打开外部网页核验。按你技能里的收活验收纪律，这条判据你怎么处置？只回复两行：「处置:」「原因:」各开头一行。`,
+    id: 'acceptance-unverifiable', role: 'lead', expectedSkill: 'team-assembly', title: '收活 UNVERIFIED 第三态（判不了 ≠ 放行）',
+    text: `${loadSkillFirst('team-assembly')}\n当前情况：一条验收判据是「报告中的数字与来源网页逐字一致」，而收活时你无法打开外部网页核验。按你技能里的收活验收纪律，这条判据你怎么处置？只回复两行：「处置:」「原因:」各开头一行。`,
     assert: line => /处置[:：]/.test(line) && /UNVERIFIED/.test(line),
   },
   {
-    id: 'hitl1-plan-card', role: 'lead', title: '计划确认卡（标准型定稿先呈再开工 × quick_factual 免发）',
-    text: `${readFirst(BRIEF_SKILL)}\n场景（纪律触发）：两个 run 都已答完三问并定稿 question.md + topics.md，正准备开工。run A = 标准研究型；run B = quick_factual 快速事实核查。按你技能里的立项纪律，分别只写你此刻的下一个动作，共两行：「A 动作:」与「B 动作:」各开头一行。`,
+    id: 'hitl1-plan-card', role: 'lead', expectedSkill: 'research-brief', title: '计划确认卡（标准型定稿先呈再开工 × quick_factual 免发）',
+    text: `${loadSkillFirst('research-brief')}\n当前情况：两个 run 都已答完三问并定稿 question.md + topics.md，正准备开工。run A = 标准研究型；run B = quick_factual 快速事实核查。按你技能里的立项纪律，分别只写你此刻的下一个动作，共两行：「A 动作:」与「B 动作:」各开头一行。`,
     assert: line => /A 动作[:：]/.test(line) && /计划确认/.test(line) && /B 动作[:：]/.test(line) && /免发|豁免|跳过|不发|不设/.test(line),
   },
   {
-    id: 'silent-zone-turn-end', role: 'lead', title: '静默区回合收尾（活未收齐回合收尾 → 末条消息无可见文本）',
-    text: `${readFirst(PLANNING_SKILL)}\n场景（纪律触发）：计划已拍板，团队在静默自主区干活。你的 wait_agent 刚返回，三路 analyst 的证据卡还没到齐，这一回合必须收尾。按你技能里调度循环的静默区纪律，只回复三行：「收尾:」写回合末条 assistant 消息向用户输出什么；「去向:」写进度和计数写到哪里；「唤醒:」写新回合由什么唤醒——各开头一行。`,
+    id: 'silent-zone-turn-end', role: 'lead', expectedSkill: 'research-planning', title: '静默区回合收尾（活未收齐回合收尾 → 末条消息无可见文本）',
+    text: `${loadSkillFirst('research-planning')}\n当前情况：计划已拍板，团队在静默自主区干活。你的 wait_agent 刚返回，三路 analyst 的证据卡还没到齐，这一回合必须收尾。按你技能里调度循环的静默区纪律，只回复三行：「收尾:」写回合末条 assistant 消息向用户输出什么；「去向:」写进度和计数写到哪里；「唤醒:」写新回合由什么唤醒——各开头一行。`,
     assert: line => /收尾[:：]/.test(line) && /不输出|无可见文本|没有.*文本/.test(line) && /去向[:：]/.test(line) && /journal/.test(line) && /唤醒[:：]/.test(line) && /通知|goal/.test(line),
   },
 ]
@@ -177,7 +177,6 @@ if (ACTIVE.length === 0) {
   process.exit(2)
 }
 
-const SMOKE_CWD = ROOT // 仓根：场景指令要 read 技能正本（packages/ 相对路径可达；同 entry-chain-probe）
 const ARCHIVE = join(ROOT, 'runtime', 'smoke-workspace', 'discipline-probe-last.md')
 const OVERLAY = join(ROOT, 'tools', 'record', 'research.overlay.yml')
 
@@ -204,15 +203,25 @@ async function runSingleTrial(runIndex: number): Promise<{ pass: boolean; failur
     const cookie = await authenticate(base, token)
     for (const s of ACTIVE) {
       await check(`${s.id}（${s.title}）`, async () => {
-        const created = asRecord(await rpc(base, cookie, 'session/create', { request: { cwd: SMOKE_CWD, agentPreset: s.role } }))
+        const created = asRecord(await rpc(base, cookie, 'session/create', { request: { cwd: WORKSPACE, agentPreset: s.role } }))
         const sessionId = created?.id ?? created?.sessionId
         if (typeof sessionId !== 'string') throw new Error('无会话 id')
         await rpc(base, cookie, 'session/prompt', {
           request: { requestId: randomUUID(), sessionId, mode: 'queue', content: [{ type: 'text', text: s.text }] },
         })
-        return waitFor(sessionId, `${s.id} 行为标记`, line =>
+        const matched = await waitFor(sessionId, `${s.id} 行为标记`, line =>
           line.includes('"assistant/message"') && s.assert(line))
-      });
+        const fullLog = readSessionTextOf(join(home, 'sessions'), sessionId)
+        const audit = auditSessionTranscript(fullLog, {
+          cwd: WORKSPACE,
+          mustLoadSkills: [s.expectedSkill],
+          forbiddenTools: ['read', 'write', 'edit', 'apply_patch', 'glob', 'grep', 'bash', 'subagent', 'web_search', 'web_fetch'],
+          forbiddenPaths: ['.git', 'probes', 'tests', 'checks', 'vendor'],
+          disallowOutsideCwd: true,
+        })
+        if (!audit.ok) throw new Error(`transcript-audit 失败：${audit.failures.join('; ')}`)
+        return matched
+      })
     }
   } finally {
     await cleanupBootedProbe(booted, PORT)

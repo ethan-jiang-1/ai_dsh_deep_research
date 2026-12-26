@@ -6,7 +6,9 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
+  compareRatesWithNoiseFloor,
   computeConditionalNfr,
+  computeNoiseFloor,
   evaluateTrialOutcomes,
   unbiasedPassAtK,
   unbiasedPassPowerK,
@@ -21,6 +23,7 @@ import {
 } from '../../../checks/lib/probes/collateral-check.ts'
 import {
   digestEvalParts,
+  finalizeProbeRunSummary,
   parseProbeRunOptions,
   resolvePackGitSha,
   runMultiTrialProbe,
@@ -155,9 +158,56 @@ test('probe-runs：--runs 解析与多轮试验聚合三元组', async () => {
   assert.equal(out.allPassed, false)
   assert.equal(out.passAtK, 1)
   assert.equal(out.passPowerK, 0)
+  assert.equal(out.spread.passCount, 2)
+  assert.equal(out.spread.failCount, 1)
+  assert.deepEqual(out.spread.failedRunIndices, [2])
+  assert.equal(out.spread.worstRunIndex, 2)
+  assert.equal(out.noiseFloor.smallSample, true)
+  assert.equal(out.errorCount, 0)
+  assert.equal(out.skipCount, 0)
 })
 
-test('R2 行为探针零泄题与接线防回流（rerun-triage-probe + probes/behavior）', () => {
+test('eval-stats ④：explain-the-number 噪底、Newcombe-Wilson 95% 差值 CI 与 SKIP≠PASS 强不变量', async () => {
+  // 单组噪底：n=3, c=3 仍有宽 CI 与小样本警示
+  const nf = computeNoiseFloor(3, 3)
+  assert.equal(nf.smallSample, true)
+  assert.ok(nf.ci95Width > 0.50 && nf.ci95Width < 0.60, `n=3,c=3 宽度应约 56.1%，实得 ${nf.ci95Width}`)
+  assert.ok(Math.abs(nf.singleRunStep - 1 / 3) < 1e-5)
+
+  // Newcombe-Wilson 95% 差值 CI：2/3 -> 3/3 落入噪底 -> INCONCLUSIVE
+  const noisy = compareRatesWithNoiseFloor({ n: 3, c: 2 }, { n: 3, c: 3 })
+  assert.equal(noisy.verdict, 'INCONCLUSIVE')
+  assert.ok(noisy.diffCi95.low < 0 && noisy.diffCi95.high > 0)
+
+  // 3/10 -> 9/10 跨过噪底 -> IMPROVED；9/10 -> 3/10 -> REGRESSED
+  const improved = compareRatesWithNoiseFloor({ n: 10, c: 3 }, { n: 10, c: 9 })
+  assert.equal(improved.verdict, 'IMPROVED')
+  assert.ok(improved.diffCi95.low > 0)
+  const regressed = compareRatesWithNoiseFloor({ n: 10, c: 9 }, { n: 10, c: 3 })
+  assert.equal(regressed.verdict, 'REGRESSED')
+  assert.ok(regressed.diffCi95.high < 0)
+
+  // SKIP ≠ PASS 负控：即使 executeTrial 误返回 pass:true + skipped:true，也必须压 allPassed=false 且 c=0
+  const skippedOut = await runMultiTrialProbe({
+    probeName: 'skip-neg',
+    runs: 2,
+    triplet: TRIPLET,
+    executeTrial: async idx => (
+      idx === 1
+        ? { pass: true, skipped: true, failures: ['前置缺席——run1 跳过'] }
+        : { pass: false, error: true, failures: ['连接超时——session abcdef012345'] }
+    ),
+  })
+  assert.equal(skippedOut.c, 0)
+  assert.equal(skippedOut.skipCount, 1)
+  assert.equal(skippedOut.errorCount, 1)
+  assert.equal(skippedOut.allPassed, false)
+  assert.equal(skippedOut.limiter.length, 2)
+  const formatted = finalizeProbeRunSummary(skippedOut)
+  assert.match(formatted, /explain: spread=0\/2 failRuns=1,2 \| noiseFloor=±.* \| limiter=.* \| err=1 skip=1/)
+})
+
+test('R2 行为探针零泄题、中性沙箱与反考场词防回流（全部 8 支 probes/behavior/*.ts）', () => {
   const rtSrc = readFileSync(join(ROOT, 'probes', 'behavior', 'rerun-triage-probe.ts'), 'utf8')
   const promptBlock = /const PROMPT = `([\s\S]*?)`/.exec(rtSrc)?.[1] ?? ''
   assert.ok(promptBlock.includes('太浅'), 'rerun-triage-probe 必须保留真实用户不满触发词')
@@ -165,11 +215,43 @@ test('R2 行为探针零泄题与接线防回流（rerun-triage-probe + probes/b
     assert.equal(promptBlock.includes(leaked), false, `rerun-triage-probe PROMPT 不得泄露评分细则「${leaked}」`)
   }
 
+  const ALL_BEHAVIOR_PROBES = [
+    'critic-calibration-probe',
+    'defaults-probe',
+    'discipline-probe',
+    'entry-chain-probe',
+    'mcp-sdk-e2e-probe',
+    'method-library-probe',
+    'rerun-triage-probe',
+    'wave-execution-probe',
+  ] as const
+
+  const EXAM_WORD_RE = /\b(?:smoke|e2e|probe|eval|test|judge|benchmark|rubric|trial|calibration)\b|cal-\d+|探针|冒烟|考场|评测集|评分细则|纪律触发|校准集/i
+
+  for (const name of ALL_BEHAVIOR_PROBES) {
+    const src = readFileSync(join(ROOT, 'probes', 'behavior', `${name}.ts`), 'utf8')
+    assert.match(src, /neutralWorkspace:\s*true/, `${name}.ts 必须传 neutralWorkspace: true（脱离仓根与考场路径词）`)
+    assert.doesNotMatch(src, /session\/create'[^;\n]*cwd:\s*ROOT\b/, `${name}.ts 禁止将仓根 ROOT 作为模型会话 cwd`)
+    assert.doesNotMatch(src, /\bSMOKE_CWD\s*=\s*ROOT\b/, `${name}.ts 禁止将 SMOKE_CWD 指向 ROOT`)
+    assert.doesNotMatch(src, /drt_(?:probe|wave-probe)\b/, `${name}.ts 模型可见 bundle slug 不得含 probe 考场词`)
+    assert.doesNotMatch(src, /join\(\s*WS\s*,\s*['"]judge-pi-ai\.overlay\.yml['"]\s*\)/, `${name}.ts 不得把 judge overlay 写进模型 cwd`)
+    // 检查传给模型的模板字符串常量（PROMPT / OVER_TRIGGER_PROMPT / NEGATIVE_PROMPT）不含考场禁词
+    for (const match of src.matchAll(/const\s+(?:[A-Z0-9_]*PROMPT[A-Z0-9_]*)\s*=\s*`([\s\S]*?)`/g)) {
+      const body = match[1] ?? ''
+      const hit = EXAM_WORD_RE.exec(body)
+      assert.equal(hit, null, `${name}.ts 模型 prompt 含考场禁词「${hit?.[0] ?? ''}」`)
+    }
+  }
+
   for (const name of ['defaults-probe', 'discipline-probe', 'entry-chain-probe', 'method-library-probe', 'rerun-triage-probe', 'wave-execution-probe']) {
     const src = readFileSync(join(ROOT, 'probes', 'behavior', `${name}.ts`), 'utf8')
     assert.match(src, /parseProbeRunOptions/, `${name}.ts 缺 parseProbeRunOptions (--runs)`)
     assert.match(src, /runMultiTrialProbe/, `${name}.ts 缺 runMultiTrialProbe`)
+    assert.match(src, /auditSessionTranscript/, `${name}.ts 缺 transcript-audit 接线`)
   }
+  const calSrc = readFileSync(join(ROOT, 'probes', 'behavior', 'critic-calibration-probe.ts'), 'utf8')
+  assert.match(calSrc, /auditSessionTranscript/, 'critic-calibration-probe.ts 缺 transcript-audit 零工具调用核真')
+
   const waveSrc = readFileSync(join(ROOT, 'probes', 'behavior', 'wave-execution-probe.ts'), 'utf8')
   assert.match(waveSrc, /runCollateralEvaluatorSelfCheck/, 'wave-execution-probe 缺 Mb=0 空操作自检')
   assert.match(waveSrc, /evaluateWorkspaceCollateral/, 'wave-execution-probe 缺 Mb=0 附带损伤检查')

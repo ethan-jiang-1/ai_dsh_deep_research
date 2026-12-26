@@ -39,7 +39,7 @@
 | gates | `checks/lib/gates/acceptance-check` | `tests/run/gates/acceptance-check.spec.ts`<br>`tests/run/gates/bundle-scale-cross-check.spec.ts` |
 | gates | `checks/lib/gates/bundle-date-sanity` | `tests/contracts/round7-wave5.spec.ts`<br>`tests/contracts/round8-wave2.spec.ts`<br>`tests/run/gates/bundle-date-sanity.spec.ts` |
 | gates | `checks/lib/gates/bundle-path` | `tests/run/gates/provenance.spec.ts` |
-| gates | `checks/lib/gates/evidence-audit-core` | `tests/contracts/skill-parser-contract.spec.ts`<br>`tests/pack/contract/template-contract.spec.ts`<br>`tests/run/gates/evidence-audit.spec.ts`<br>`tests/run/gates/provenance.spec.ts`<br>`tests/run/gates/text-encoding-equivalence.spec.ts` |
+| gates | `checks/lib/gates/evidence-audit-core` | `tests/contracts/skill-parser-contract.spec.ts`<br>`tests/pack/contract/template-contract.spec.ts`<br>`tests/run/gates/evidence-audit.spec.ts`<br>`tests/run/gates/provenance.spec.ts`<br>`tests/run/gates/text-encoding-equivalence.spec.ts`<br>`tests/run/probes/agent-eval.spec.ts` |
 | gates | `checks/lib/gates/findings-core` | `tests/contracts/markdown-metamorphic-oracle.spec.ts`<br>`tests/contracts/round7-wave5.spec.ts`<br>`tests/contracts/skill-parser-contract.spec.ts`<br>`tests/pack/contract/template-contract.spec.ts`<br>`tests/pack/guards/guards-effect.spec.ts`<br>`tests/run/gates/findings-contract.spec.ts`<br>`tests/run/gates/text-encoding-equivalence.spec.ts`<br>`tests/run/gates/topics-contract.spec.ts`<br>`tests/run/gates/topics-parsing.spec.ts` |
 | gates | `checks/lib/gates/node-gate-core` | `tests/run/gates/bundle-scale-cross-check.spec.ts`<br>`tests/run/gates/node-gate-delivery.spec.ts`<br>`tests/run/gates/node-gate-leads.spec.ts`<br>`tests/run/gates/node-gate-session.spec.ts` |
 | gates | `checks/lib/gates/node-gate-delivery-gate` | `tests/contracts/round7-wave5.spec.ts`<br>`tests/contracts/round8-wave2.spec.ts`<br>`tests/run/gates/node-gate-delivery.spec.ts`<br>`tests/run/gates/readiness-declaration.spec.ts`<br>`tests/run/gates/run-receipt.spec.ts` |
@@ -102,6 +102,7 @@
 | probes | `checks/lib/probes/llm-stream-tee-core` | `tests/run/probes/llm-stream-tee-core.spec.ts` |
 | probes | `checks/lib/probes/probe-runs` | `tests/run/probes/eval-stats.spec.ts` |
 | probes | `checks/lib/probes/probe-send-target` | `tests/run/probes/probe-send-target.spec.ts` |
+| probes | `checks/lib/probes/transcript-audit` | `tests/run/probes/transcript-audit.spec.ts` |
 | repo | `checks/lib/repo/backlog-archive-ledger` | `tests/checks/repo/backlog-archive-ledger.test.ts`<br>`tests/checks/repo/backlog-gc-core.test.ts`<br>`tests/checks/repo/escape-ledger.test.ts`<br>`tests/checks/repo/staged-change-pairing.test.ts` |
 | repo | `checks/lib/repo/backlog-gc-core` | `tests/checks/repo/backlog-gc-core.test.ts` |
 | repo | `checks/lib/repo/backlog-liveness` | `tests/checks/repo/backlog-liveness.test.ts` |
