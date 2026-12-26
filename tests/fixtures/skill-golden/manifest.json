@@ -27,7 +27,7 @@
     },
     {
       "path": ".agents/skills/exploratory-verification/SKILL.md",
-      "sha256": "0a146ed18c6aa6000ab6b884285cfe4a94d83f47ca791540065bc8cb847460ea"
+      "sha256": "d0f6ec1158036570f88975c6a89e981f1ced31c5f821c6b83f1cd762bac31864"
     },
     {
       "path": ".agents/skills/reproducing-a-failure/SKILL.md",

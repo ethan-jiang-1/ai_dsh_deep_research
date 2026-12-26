@@ -36,9 +36,43 @@
 
 2026-12-25 第八轮 classics 探索批（后第七轮质量加固面低信心边界，BUG-1197–BUG-1234，38 张，建卡原貌）：contract 13 · gate 12 · audit 10 · runtime 2 · toolchain 1 · e2e 0。
 
+2026-12-27 Story Charter 第二轮（story-e2e-round2）探索批（用户 2026-12-27 直派「刚提交的界面调整 + 多样端到端测试 + 至少 20 个 P0/P1 bug」；只报不修）— 共 29 张（P0×1 · P1×19 · P2×9），活跃。
+
 ## 活跃列表
 
-（当前无活跃缺陷卡。已修卡见 [`_archived/fixed_bugs/README.md`](../_archived/fixed_bugs/README.md)。）
+（2026-12-27 Story Charter 第二轮（story-e2e-round2）探索批：用户 2026-12-27 直派「刚提交的界面调整 + 多样端到端测试 + 至少 20 个 P0/P1 bug」，只报不修；共 29 张：P0×1 · P1×19 · P2×9。）
+
+| 编号 | 严重级 | 来源 | 标题 | 状态 |
+|---|---|---|---|---|
+| [BUG-1238](BUG-1238-final-deleted-version-dead-end.md) | P1 | e2e | 终稿页签删除当前选中版本后陷入失败态：重试永远失败、版本切换器消失，无法回到其它可用版本 | 排查中 |
+| [BUG-1239](BUG-1239-present-guard-readiness-v2-no-epoch-exemption.md) | P1 | contract | present 守卫对历史 v2 PASS 无断代豁免：pre-contract 的 bundle 被拒，与门 A / hitl-answer 的 PRE-CONTRACT 口径冲突 | 排查中 |
+| [BUG-1240](BUG-1240-ask-guard-cwd-drt-basename-false-block.md) | P1 | contract | HITL2 守卫把基名为 drt_* 的普通工作区根当 bundle：drt_projects 下所有 HITL2 被误挡 | 排查中 |
+| [BUG-1241](BUG-1241-ask-guard-symlink-bundle-skipped.md) | P1 | contract | HITL2 守卫的 listDrtBundlesSync 过滤掉符号链接 bundle：写绑定丢失 → 查错 bundle 或直接漏审放行 | 排查中 |
+| [BUG-1242](BUG-1242-extract-slug-ancestor-drt-segment.md) | P1 | contract | extractSlugFromToolArgs 取祖先 drt_* 段当 slug：绝对路径写永远绑定错地方，多 bundle 下 HITL2 永远 ambiguous | 排查中 |
+| [BUG-1243](BUG-1243-ask-guard-fork-inherited-write-binding.md) | P1 | contract | fork/rewind 继承前缀未过滤：父会话的最后一次写被当成本会话写绑定 → HITL2 查错 bundle | 排查中 |
+| [BUG-1244](BUG-1244-ask-guard-empty-review-counts-as-reviewed.md) | P1 | contract | HITL2 守卫的 review 工件只查 existsSync：0 字节 review.md 或 {} readiness.json 也算「已审查」 | 排查中 |
+| [BUG-1245](BUG-1245-ask-guard-quick-factual-ambiguous-unreachable.md) | P2 | contract | HITL2 守卫多 bundle fail-closed 抢在 quick_factual 豁免之前：fail-closed 场景下豁免不可达，与注释 «显式不拦截» 矛盾 | 排查中 |
+| [BUG-1246](BUG-1246-readiness-target-any-cwd-review-readiness.md) | P2 | contract | isReadinessDeclarationTarget 兜底过宽：任何 cwd 下的 review/readiness.json（非 bundle 也）都被判为「禁裸写」 | 排查中 |
+| [BUG-1247](BUG-1247-ask-guard-rejected-write-becomes-binding.md) | P1 | contract | HITL2 写绑定取「最后一条 tool/call」而不看是否被拒/失败：一次被守卫拒掉的写会改掉绑定 | 排查中 |
+| [BUG-1248](BUG-1248-freeze-delivery-gate-c-weaker-than-reader-gate.md) | P1 | contract | bundle_freeze_delivery 的「门 C」只跑 validateReadableDocument：可成功冻结 readerGate 必 RED 的读者版（坏链接 / brief evidenceRef 缺失） | 排查中 |
+| [BUG-1249](BUG-1249-freeze-delivery-mangles-non-utf8-final.md) | P1 | contract | bundle_freeze_delivery 对非 UTF-8 的 final.md：哈希按原始字节、写出用 toString(utf8) 重编码 → 冻结副本与哈希不一致，present 必红 | 排查中 |
+| [BUG-1250](BUG-1250-record-verdicts-cross-round-child-reuse.md) | P1 | contract | review_record_verdicts 允许跨轮复用同一 Critic child 会话：写出不可覆写的 verdicts-r2.json，audit 立即 not-verbatim（轮次坏掉无法修） | 排查中 |
+| [BUG-1251](BUG-1251-record-verdicts-duplicate-claim-double-counts.md) | P1 | contract | review_record_verdicts 接受同一 claim_id 跨批重复（同值）：total / counts 翻倍，且校验全绿 | 排查中 |
+| [BUG-1252](BUG-1252-record-verdicts-empty-batch-accepted.md) | P2 | contract | review_record_verdicts 接受空裁决批次（raw="[]"）：total=0 也成功落盘，与 «每批至少一条裁决» 的参数描述矛盾 | 排查中 |
+| [BUG-1253](BUG-1253-record-verdicts-miss-rechecked-urls-rule.md) | P1 | contract | review_record_verdicts 的成功自检漏掉 audit 的 rechecked_urls 规则：带 URL 的 supported 裁决无 rechecked_urls → 工具成功、audit 立即红 | 排查中 |
+| [BUG-1254](BUG-1254-review-submit-readiness-no-terminal-verdict.md) | P2 | contract | review_submit_readiness 允许 review.md 完全没有终局判定行，也照样写 PASS 声明（「声明为准」把散文核对架空） | 排查中 |
+| [BUG-1255](BUG-1255-freeze-canonical-pointer-not-first-paragraph.md) | P1 | contract | bundle_freeze_delivery 的 canonical 指针替换不锚「首段」且只替第一处：可留下真正首段的 final.md 指针而门 C 仍 PASS | 排查中 |
+| [BUG-1256](BUG-1256-freeze-delivery-three-writes-not-atomic.md) | P1 | contract | bundle_freeze_delivery 的「原子冻结」是三次独立 writeWorkspaceFileAtomic，无事务：中途失败留半成品且挡住重试（版本自动取号仍为 1） | 排查中 |
+| [BUG-1257](BUG-1257-record-verdicts-missing-lead-boundslugs-check.md) | P1 | contract | review_record_verdicts 没验 parent Lead 的 boundSlugs 含本 bundle：写出的 verdicts 被 audit 的 session-owner 判红（跨 bundle Critic 可重放） | 排查中 |
+| [BUG-1258](BUG-1258-print-nonfinal-pages-blank.md) | P2 | e2e | print 规则全局生效：非终稿页面（空白首屏 / 普通对话）C·P 打印为 0 字空白页 + body 横向溢出 | 排查中 |
+| [BUG-1259](BUG-1259-final-print-tabbody-dead-selector.md) | P2 | audit | 终稿 print CSS 里 `[data-sidebar-right-panel] .tabBody` 是 CSS Modules 哈希类名（实际 FIQYxa_tabBody）：死选择器 | 排查中 |
+| [BUG-1260](BUG-1260-final-inspect-token-not-bumped-on-version-switch.md) | P2 | audit | 终稿状态机重构丢了 inspectTokenRef 的每次 load 自增：版本切换时在途证据预览可迟到落到新版「检查器」 | 排查中 |
+| [BUG-1261](BUG-1261-exploratory-page-type-missing-screenshot.md) | P2 | toolchain | withExploratorySession 的 ExploratoryPage 类型面缺 screenshot/emulateMedia/reload：所有探索脚本被迫 `as any` | 排查中 |
+| [BUG-1262](BUG-1262-pnpm-dsh-silent-noop-import-meta-main.md) | P0 | runtime | `pnpm dsh` 被改成动态 import 后静默空跑：退出 0 无任何输出（vendor bin 只在 import.meta.main 下跑 runCli） | 排查中 |
+| [BUG-1263](BUG-1263-mcp-readiness-binding-checks-frozen-final-not-draft.md) | P1 | contract | MCP 的 v3 readiness 哈希校验对象接错：签的是 final.md，MCP 却校验最新 final/vN.md → rerun（v2）时假 conflict | 排查中 |
+| [BUG-1264](BUG-1264-client-readiness-does-not-verify-v3-binding.md) | P1 | contract | 驾驶舱不核 v3 哈希：Critic PASS 后 final.md 改 1 字节，客户端仍显示 reviewVerdict=pass（guards/MCP 已经 conflict） | 排查中 |
+| [BUG-1265](BUG-1265-dsh-dev-home-relative-base-mismatch.md) | P2 | toolchain | DSH_DEV_HOME 相对路径的解析基准不一致：env.sh 按 shell cwd，run-dsh 的 resolveDshHome 按 repoRoot（且不传 cwd）→ 两个 home | 排查中 |
+| [BUG-1266](BUG-1266-unified-zstd-decoder-32mb-cap-breaks-large-sessions.md) | P1 | audit | 统一 zstd 解码后 checks 读取面多出 8MiB/帧、32MiB/累计上限：合法的大会话 JSONL.zstd 现在整份 unreadable | 排查中 |
 
 ## 最近归档
 
