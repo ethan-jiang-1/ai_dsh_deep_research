@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 已修
 severity: P1
 opened: 2026-12-27
 source: contract
@@ -7,7 +7,7 @@ source: contract
 
 # BUG-1240：HITL2 守卫把基名为 drt_* 的普通工作区根当 bundle：drt_projects 下所有 HITL2 被误挡
 
-> 严重级别：P1｜发现：2026-12-27｜状态：排查中
+> 严重级别：P1｜发现：2026-12-27｜状态：已修（2026-12-27 批 A 修复，审查：agent，去向：none — 结构性批修）
 
 ## 抓法
 contract 纯判据核：`runtime/story-e2e-round2/probe-10-askguard-edge.ts` #1（内存 io 直调 `validateAskUserGuard`）。
@@ -23,8 +23,8 @@ contract 纯判据核：`runtime/story-e2e-round2/probe-10-askguard-edge.ts` #1�
 - 表面 / 边界：pack guards / ① 判据核（`validateAskUserGuard`）
 - DSH 不变量：fail-loud（此处误报）
 - 触及面：pack 公共行为 — ask_user_question 守卫
-- 授权：等人拍板（本轮只报 bug，暂不修复）
-- 批：story-e2e-round2
+- 授权：用户 2026-12-27 直派「系统化扫描 + 分批修复」；批 A P1 自授权
+- 批：A — HITL2 守卫/写绑定（同批：BUG-1240…BUG-1247）
 
 ## 复现
 复现状态：稳定 — `node --import tsx/esm runtime/story-e2e-round2/probe-10-askguard-edge.ts`
@@ -53,3 +53,31 @@ DSH 不变量：fail-loud 被误触发。
 workspaceRoot 名为 `drt_projects`、真 bundle `drt_demo` 已审 → HITL2 放行；
 cwd 真在 bundle 内（有 question.md）→ 同现状；
 负控：真的无 review 工件（同 bundle）→ 仍拒；`drt_projects` 里没有 bundle → 不得误认。
+
+## 修复关联
+
+none — 批 A 结构性修复（无独立 Note）；同批卡：BUG-1240…BUG-1247。
+
+## 修复落地（2026-12-27）
+
+审查：agent — 批 A 兄弟调用点扫描 + 全量 L0/typecheck；未跑真模型（本批为判据核，无模型面）。
+
+```json fix-evidence
+{
+  "changes": [
+    "packages/deep-research-pack/src/guards/policy.ts",
+    "packages/deep-research-pack/src/guards/index.ts",
+    "tests/pack/guards/guards-effect.spec.ts"
+  ],
+  "red": {
+    "command": "node_modules/.bin/vitest run tests/pack/guards/guards-effect.spec.ts",
+    "exit": 1,
+    "output": "Test Files 1 failed (1); Tests 3 failed | 58 passed (61) — HITL2 bundle 身份/内容/写绑定矩阵与 BUG-1241 symlink 用例在旧实现上红"
+  },
+  "green": {
+    "command": "node_modules/.bin/vitest run tests/pack/guards/guards-effect.spec.ts",
+    "exit": 0
+  },
+  "guard": { "path": "tests/pack/guards/guards-effect.spec.ts" }
+}
+```

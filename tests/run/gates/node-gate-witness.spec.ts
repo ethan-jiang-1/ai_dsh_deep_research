@@ -13,7 +13,7 @@ import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
-import { approvalLabelOf, hitl2ReplyInLogs, presentedInLogs, scanWitnessLogs } from '../../../checks/lib/shared/node-gate-session-gates.ts'
+import { approvalLabelOf, hitl2ReplyInLogs, presentedInLogs, scanWitnessLogs, witnessFactsOfLog } from '../../../checks/lib/shared/node-gate-session-gates.ts'
 import { hitl2RowGate, isHitl2Mention, presentGate } from '../../../checks/lib/shared/node-gate-session-gates.ts'
 import { deriveAnchors } from '../../../packages/deep-research-pack/src/lib/events/hitl-fold.ts'
 import { closingProvenanceRow } from '../../../checks/lib/shared/hitl-provenance.ts'
@@ -446,6 +446,15 @@ test('BUG-134 门③绑定只看真实路径字段：content 提及别的 bundle
     const green = hitl2RowGate(b, sessions2)
     assert.equal(green.gate.status, 'PASS', JSON.stringify(green.gate))
   } finally { cleanup() }
+})
+
+// 负例留证 2026-12-27：BUG-1242 —— 门③的 witness 绑定也要按 session cwd 锚定，祖先 drt_* 不抢 slug。
+test('BUG-1242 门③ witness：绝对路径写绑按 session cwd 锚定', () => {
+  const text = [
+    JSON.stringify({ type: 'session', version: 4, id: 's', cwd: '/Users/alice/drt_projects', delegationDepth: 0, agentPreset: 'lead' }),
+    JSON.stringify({ type: 'tool/call', data: { name: 'write', arguments: JSON.stringify({ file_path: '/Users/alice/drt_projects/drt_demo/topics.md' }) } }),
+  ].join('\n')
+  assert.deepEqual(witnessFactsOfLog(text)?.slugs, ['demo'])
 })
 
 // 负例留证 2026-11-13：BUG-140——HITL2 词表双向误判（pending 当拍板 / 决策同义词误杀）。

@@ -7,9 +7,9 @@
  *   2. post-execute 钩子（仅追加 `additionalContexts`，不篡改 `tool/result` 审计真相）：
  *      对写出的 `evidence/*.md`、`leads.md`、`findings.md`、`review/claims.json` 当步注入精准修法提示。
  */
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import { createHash, randomUUID } from 'node:crypto'
-import { resolve } from 'node:path'
+import { basename, join, resolve, sep } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import type { PreStepDecision } from '@deepseek-ai/dsh-agent'
 import type { Session, UserMessage } from '@deepseek-ai/dsh-session'
@@ -169,9 +169,32 @@ const NODE_DISK_IO: GuardDiskIo = {
   },
   listDrtBundlesSync(dirPath: string): readonly string[] | null {
     try {
-      return readdirSync(dirPath, { withFileTypes: true })
-        .filter(ent => ent.isDirectory() && !ent.isSymbolicLink() && /^drt_[\w.-]+$/i.test(ent.name))
-        .map(ent => ent.name)
+      const baseReal = realpathSync(dirPath)
+      const prefix = baseReal.endsWith(sep) ? baseReal : `${baseReal}${sep}`
+      const names: string[] = []
+      for (const ent of readdirSync(dirPath, { withFileTypes: true })) {
+        if (!/^drt_[\w.-]+$/i.test(ent.name)) continue
+        const candidate = join(dirPath, ent.name)
+        let real: string
+        try {
+          real = realpathSync(candidate)
+        } catch {
+          /* @silent-catch: 悬垂 symlink 不是可读 bundle；跳过，不凭名字补一个假身份 */
+          continue
+        }
+        let st
+        try {
+          st = statSync(real)
+        } catch {
+          /* @silent-catch: realpath 后仍不可 stat 的条目不是可读 bundle；跳过 */
+          continue
+        }
+        if (!st.isDirectory()) continue
+        // symlink 只有在解析后仍落在工作区内才可当 bundle；越界即让枚举整体 fail-closed。
+        if (real !== baseReal && !real.startsWith(prefix)) return null
+        names.push(ent.name)
+      }
+      return names.sort()
     } catch {
       return null
     }
@@ -204,12 +227,38 @@ function sessionHeaderCwdOf(exec: Readonly<ToolExecution>, fallbackCwd: string |
   return fallbackCwd
 }
 
-/** 同步 tool guard 不能 await readEvents；只在 ask_user_question 守卫里取最近一次写命中的 slug。 */
-function sessionWriteBundleSlug(exec: Readonly<ToolExecution>): string | undefined {
+/** 同步 tool guard 不能 await readEvents；只在 ask_user_question 守卫里取最近一次成功写命中的 slug。 */
+function sessionWriteBundleSlug(
+  exec: Readonly<ToolExecution>,
+  workspaceRoot: string | undefined,
+  io: GuardDiskIo,
+): string | undefined {
   const session = exec.agent?.session
+  // oxlint-disable-next-line typescript/no-deprecated -- tool guard is synchronous; readEvents is async.
   if (session === undefined || typeof session.snapshotEvents !== 'function') return undefined
   // oxlint-disable-next-line typescript/no-deprecated -- tool guard is synchronous; readEvents is async.
-  return latestWriteBundleSlugOf(toSessionEventLikes(session.snapshotEvents()), RUN_SLUG)
+  const events = toSessionEventLikes(session.snapshotEvents())
+  let bundleNames: ReadonlySet<string> | null = null
+  if (workspaceRoot !== undefined && typeof io.listDrtBundlesSync === 'function') {
+    const listed = io.listDrtBundlesSync(workspaceRoot)
+    if (listed !== null) {
+      const names = listed.filter((bundleName) => {
+        const dir = join(workspaceRoot, bundleName)
+        return io.existsSync(join(dir, 'question.md')) || io.existsSync(join(dir, 'run.md'))
+      })
+      const baseName = basename(workspaceRoot)
+      if (
+        /^drt_[\w.-]+$/i.test(baseName)
+        && (io.existsSync(join(workspaceRoot, 'question.md')) || io.existsSync(join(workspaceRoot, 'run.md')))
+      ) names.push(baseName)
+      bundleNames = new Set(names)
+    }
+  }
+  return latestWriteBundleSlugOf(events, RUN_SLUG, {
+    ...(workspaceRoot === undefined ? {} : { workspaceRoot }),
+    ...(bundleNames === null ? {} : { isBundle: (slug: string) => bundleNames.has(`drt_${slug}`) }),
+    sessionHeader: session.header,
+  })
 }
 
 function resolveAgentPreset(ctx: Context, agent: unknown): string | null | undefined {
@@ -581,7 +630,9 @@ export function apply(
         }
       }
       if (exec.name === 'ask_user_question' || exec.name === 'present') {
-        const sessionBundleSlug = exec.name === 'ask_user_question' ? sessionWriteBundleSlug(exec) : undefined
+        const sessionBundleSlug = exec.name === 'ask_user_question'
+          ? sessionWriteBundleSlug(exec, workspaceRoot, io)
+          : undefined
         const guardInput = {
           args: exec.arguments as Record<string, unknown> | undefined,
           // BUG-858：tool-present / ask_user_question 用 workingDirectory.ensure() 的会话 cwd 解析相对路径；

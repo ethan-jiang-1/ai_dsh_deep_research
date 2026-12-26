@@ -73,7 +73,7 @@ import { basename, dirname, join } from 'node:path'
 import { witnessFactsOfLog } from '../shared/node-gate-session-gates.ts'
 
 /** 缓存格式版本（facts 的结构或判据形态变化时 +1，旧缓存整体失效）。 */
-const CACHE_VERSION = 1
+const CACHE_VERSION = 2
 
 /** 递归列会话日志（`*.jsonl` / `*.jsonl.zstd`）。 */
 function walkLogs(dir: string, out: string[] = []): string[] {

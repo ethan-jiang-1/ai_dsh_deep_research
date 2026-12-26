@@ -67,6 +67,7 @@ export function useGraphFeed(props: ResearchGraphTabProps, leadSessionId: Sessio
   const followAttemptRef = useRef(followAttempt)
   followAttemptRef.current = followAttempt
   const skipFollowOnceRef = useRef(false)
+  const workspaceRoot = runSource(leadSessionId).root
   const setGraphView = useCallback<Dispatch<SetStateAction<'current' | 'diff'>>>((value) => {
     dispatch({ kind: 'set-graph-view', value })
   }, [])
@@ -99,7 +100,7 @@ export function useGraphFeed(props: ResearchGraphTabProps, leadSessionId: Sessio
     void (async () => {
       try {
         for await (const { events } of followMonotonicEvents(follow, leadSessionId, controller.signal)) {
-          const trust = bindingTrust(events)
+          const trust = bindingTrust(events, workspaceRoot)
           const nextSlug = trust.kind === 'bound' ? trust.slug : null
           if (nextSlug !== lastSlug) {
             lastSlug = nextSlug
@@ -120,7 +121,7 @@ export function useGraphFeed(props: ResearchGraphTabProps, leadSessionId: Sessio
       }
     })()
     return () => { stopped = true; controller.abort(); if (retryTimer !== undefined) clearTimeout(retryTimer) }
-  }, [leadSessionId, follow, followRetrySeq])
+  }, [leadSessionId, follow, followRetrySeq, workspaceRoot])
 
   // plan.md 可选读：缺文件/读失败都降级 missing（不阻塞图；任务真相仍来自投影）。
   // 基址必须带 `drt_<slug>/`（三位置回退）——workspace 根没有 plan.md。

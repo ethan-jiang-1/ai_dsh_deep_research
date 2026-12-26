@@ -8,7 +8,7 @@
  */
 
 import { askKindOf } from '../events/hitl-fold.ts'
-import { argsObjectOf, extractSlugFromToolArgs, WRITE_TOOLS } from '../events/journal-wire.ts'
+import { argsObjectOf, extractSlugFromToolArgs, ownSessionEventsOf, WRITE_TOOLS } from '../events/journal-wire.ts'
 import { RUN_SLUG } from './run-context.ts'
 
 /** journal 事件的最小形状（wire 事件；只取折算要用的字段）。 */
@@ -32,9 +32,15 @@ interface SessionBinding {
 }
 
 /** 从工具参数的真实路径字段里找 `drt_<slug>/`（路径段边界；content/pattern 正文不参与）。
- *  解析核 = journal-wire.extractSlugFromToolArgs；本件哨兵 = undefined（缺/截断不算绑定）。 */
-export function slugInArgs(name: string, args: unknown): string | undefined {
-  return extractSlugFromToolArgs(name, args, RUN_SLUG) ?? undefined
+ *  解析核 = journal-wire.extractSlugFromToolArgs；给了 workspaceRoot 就只认根锚定的 slug，
+ *  避免祖先目录的 drt_* 抢走绑定。本件哨兵 = undefined（缺/截断不算绑定）。 */
+export function slugInArgs(name: string, args: unknown, workspaceRoot?: string): string | undefined {
+  return extractSlugFromToolArgs(
+    name,
+    args,
+    RUN_SLUG,
+    workspaceRoot === undefined ? {} : { workspaceRoot },
+  ) ?? undefined
 }
 
 /** 立项语义动作判定（BUG-001）：ask_user_question 调用，或 skill 调用加载 research-brief。 */
@@ -57,17 +63,18 @@ function isKickoffCall(name: string, args: unknown): boolean {
  * 同样错呈旧 run——kickoffSeen 让消费方把整个立项轨道的仅读绑定都抑制掉。
  * @param events 按 wire 顺序的事件。@returns 绑定（slug 如 `selfhosted-ai-gateway`；无绑定 → undefined）。
  */
-export function sessionBindingOf(events: readonly unknown[]): SessionBinding {
+export function sessionBindingOf(events: readonly unknown[], workspaceRoot?: string): SessionBinding {
+  const ownEvents = ownSessionEventsOf(events)
   let writeSlug: string | undefined
   let readSlug: string | undefined
   let kickoffSeen = false
-  for (const event of events) {
+  for (const event of ownEvents) {
     if (typeof event !== 'object' || event === null) continue
     const e = event as BindEventLike
     if (e.type !== 'tool/call') continue
     const name = typeof e.data?.name === 'string' ? e.data.name : ''
     if (isKickoffCall(name, e.data?.arguments)) kickoffSeen = true
-    const slug = slugInArgs(name, e.data?.arguments)
+    const slug = slugInArgs(name, e.data?.arguments, workspaceRoot)
     if (slug === undefined) continue
     if (WRITE_TOOLS.has(name)) writeSlug = slug
     else readSlug = slug
@@ -81,6 +88,6 @@ export function sessionBindingOf(events: readonly unknown[]): SessionBinding {
  * 折算：journal 事件序列 → 本会话绑定的 run bundle slug（兼容壳 = sessionBindingOf().slug）。
  * @param events 按 wire 顺序的事件。@returns slug（如 `dsh-release-watch`）；无绑定 → undefined。
  */
-export function sessionBundleOf(events: readonly unknown[]): string | undefined {
-  return sessionBindingOf(events).slug
+export function sessionBundleOf(events: readonly unknown[], workspaceRoot?: string): string | undefined {
+  return sessionBindingOf(events, workspaceRoot).slug
 }

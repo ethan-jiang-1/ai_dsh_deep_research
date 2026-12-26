@@ -106,7 +106,9 @@ export function prepareClientLoadReference({ root, sessionsRoot, sessionGroup }:
     // 绑定谓词按**客户端窗口**取（UI 折的就是开场快照那一窗）：全量日志绑上、窗内没有
     // bundle 动作的老会话，页签会显示"未绑定"——拿全量 log 当期望会假红（2026-10-20 实测）。
     const windowedEvents = clientHistoryWindow(events)
-    const slug = sessionBundleOf(windowedEvents)
+    const header = asRecord(events[0])
+    const workspaceRoot = header?.type === 'session' && typeof header.cwd === 'string' ? header.cwd : undefined
+    const slug = sessionBundleOf(windowedEvents, workspaceRoot)
     // 会话身份 marker：末条 assistant 正文片段——按行键点开后用它核"主视图真的切过去了"
     // （点到了行 ≠ 视图切换成功；2026-10-20 五问假红就是"以为开了 A、其实还在 B"）。
     const assistantTexts = events.filter(e => asRecord(e)?.type === 'assistant/message')

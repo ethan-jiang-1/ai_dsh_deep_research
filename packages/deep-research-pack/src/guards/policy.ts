@@ -32,6 +32,7 @@ import {
   parseReadinessDeclaration,
   readinessOfSources,
   runTypeFromQuestionText,
+  verdictAnalysisOf,
   verifyReadinessFinalBinding,
 } from '../lib/review/review-readiness.ts'
 
@@ -431,7 +432,9 @@ export function isReadinessDeclarationTarget(pathStr: string, cwd?: string, work
     const rel = bundleRelativeOf(candidate, cwd, workspaceRoot)
     if (rel !== null && READINESS_BUNDLE_REL_RE.test(rel)) return true
   }
-  return READINESS_BUNDLE_REL_RE.test(norm)
+  // cwd 缺席时相对路径无处锚定——保留旧 fail-closed 形状兜底，避免守卫在缺 cwd 的调用面上放行裸写。
+  if (cwd === undefined) return READINESS_BUNDLE_REL_RE.test(norm)
+  return false
 }
 
 /**
@@ -452,7 +455,6 @@ export function isCriticRestrictedTarget(pathStr: string, cwd?: string, workspac
     }
   }
   if (matchedBundle) return false
-  if (READINESS_BUNDLE_REL_RE.test(norm)) return true
   return CRITIC_RESTRICTED_BARE_REL_RE.test(norm)
 }
 
@@ -945,35 +947,97 @@ export function validatePresentGuard(input: {
   return null
 }
 
+interface AskGuardBundleLocation {
+  readonly bundleAbs: string | null
+  readonly ambiguous: boolean
+  readonly candidates: readonly string[]
+  readonly scanError: boolean
+}
+
+function isAskGuardBundleDir(bundleAbs: string, io: GuardDiskIo): boolean {
+  return io.existsSync(join(bundleAbs, 'question.md')) || io.existsSync(join(bundleAbs, 'run.md'))
+}
+
+function normalizeAskGuardDir(dir: string): string {
+  return dir.trim().replaceAll('\\', '/').replace(/\/+$/, '')
+}
+
+function isPathWithinAskBundle(pathNorm: string, bundleNorm: string): boolean {
+  if (pathNorm === bundleNorm) return true
+  const prefix = bundleNorm.endsWith('/') ? bundleNorm : `${bundleNorm}/`
+  return pathNorm.startsWith(prefix)
+}
+
 function locateBundleForAskGuard(
   cwd: string | undefined,
   workspaceRoot: string | undefined,
   sessionBundleSlug: string | undefined,
   io: GuardDiskIo,
-): { readonly bundleAbs: string | null; readonly ambiguous: boolean } {
-  if (typeof cwd === 'string' && cwd.trim() !== '') {
-    const cwdTrim = cwd.trim().replaceAll('\\', '/').replace(/\/+$/, '')
-    if (DRT_SEGMENT_RE.test(basename(cwdTrim)) && io.existsSync(cwdTrim)) {
-      return { bundleAbs: cwdTrim, ambiguous: false }
-    }
+): AskGuardBundleLocation {
+  const cwdTrim = typeof cwd === 'string' && cwd.trim() !== '' ? normalizeAskGuardDir(cwd) : null
+  const workspaceTrim = typeof workspaceRoot === 'string' && workspaceRoot.trim() !== ''
+    ? normalizeAskGuardDir(workspaceRoot)
+    : null
+  const base = workspaceTrim ?? cwdTrim
+  const none: AskGuardBundleLocation = { bundleAbs: null, ambiguous: false, candidates: [], scanError: false }
+  if (base === null) return none
+  if (typeof io.listDrtBundlesSync !== 'function') {
+    // 兼容不提供目录枚举的调用方：至少只接受带真实 manifest 的 cwd bundle，不再凭 basename 猜。
+    if (
+      cwdTrim !== null
+      && DRT_SEGMENT_RE.test(basename(cwdTrim))
+      && isAskGuardBundleDir(cwdTrim, io)
+    ) return { bundleAbs: cwdTrim, ambiguous: false, candidates: [cwdTrim], scanError: false }
+    return none
   }
-  const base = typeof workspaceRoot === 'string' && workspaceRoot.trim() !== ''
-    ? workspaceRoot.trim()
-    : typeof cwd === 'string' && cwd.trim() !== ''
-      ? cwd.trim()
-      : null
-  if (base === null || typeof io.listDrtBundlesSync !== 'function') return { bundleAbs: null, ambiguous: false }
-  const bundles = io.listDrtBundlesSync(base)
-  if (bundles === null) return { bundleAbs: null, ambiguous: false }
+  const listed = io.listDrtBundlesSync(base)
+  if (listed === null) return { bundleAbs: null, ambiguous: false, candidates: [], scanError: true }
+  const candidates = [...new Set(listed)]
+    .filter(name => DRT_SEGMENT_RE.test(name))
+    .map(name => join(base, name))
+    .filter(bundleAbs => isAskGuardBundleDir(bundleAbs, io))
+  // workspaceRoot 本身也可能是 bundle（cwd 已切进 bundle 子目录）。
+  if (
+    DRT_SEGMENT_RE.test(basename(base))
+    && isAskGuardBundleDir(base, io)
+    && !candidates.includes(base)
+  ) candidates.unshift(base)
+
   if (sessionBundleSlug !== undefined && /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(sessionBundleSlug)) {
-    const bound = `drt_${sessionBundleSlug}`
-    if (bundles.includes(bound)) {
-      const candidate = join(base, bound)
-      if (io.existsSync(candidate)) return { bundleAbs: candidate, ambiguous: false }
-    }
+    const boundName = `drt_${sessionBundleSlug}`.toLowerCase()
+    const bound = candidates.find(candidate => basename(candidate).toLowerCase() === boundName)
+    if (bound !== undefined) return { bundleAbs: bound, ambiguous: false, candidates, scanError: false }
   }
-  if (bundles.length === 1 && bundles[0] !== undefined) return { bundleAbs: join(base, bundles[0]), ambiguous: false }
-  return { bundleAbs: null, ambiguous: bundles.length > 1 }
+  if (cwdTrim !== null) {
+    const cwdNorm = normalizeAskGuardDir(cwdTrim)
+    const containing = [...candidates]
+      .filter(candidate => isPathWithinAskBundle(cwdNorm, normalizeAskGuardDir(candidate)))
+      .sort((a, b) => b.length - a.length)[0]
+    if (containing !== undefined) return { bundleAbs: containing, ambiguous: false, candidates, scanError: false }
+  }
+  if (candidates.length === 1 && candidates[0] !== undefined) {
+    return { bundleAbs: candidates[0], ambiguous: false, candidates, scanError: false }
+  }
+  return { bundleAbs: null, ambiguous: candidates.length > 1, candidates, scanError: false }
+}
+
+/**
+ * HITL2 的审查工件判据：review.md 必须非空；若 readiness 声明在场必须可解析且与 review.md
+ * 同判；readiness 缺席时只认带终局判定行的非空 review.md（review/ 目录在不在场都一样）。
+ * 空文件/无效 JSON 不再算数。
+ */
+function hasAskGuardReviewArtifact(bundleAbs: string, io: GuardDiskIo): boolean {
+  const reviewPath = join(bundleAbs, 'review.md')
+  if (!io.existsSync(reviewPath)) return false
+  const reviewText = io.readTextSync(reviewPath)
+  if (reviewText === null || reviewText.trim() === '') return false
+  const readinessPath = join(bundleAbs, 'review', 'readiness.json')
+  if (io.existsSync(readinessPath)) {
+    const declarationText = io.readTextSync(readinessPath)
+    if (declarationText === null) return false
+    return readinessOfSources({ reviewText, declarationText, hasReviewDir: true }).source === 'declaration'
+  }
+  return verdictAnalysisOf(reviewText).value !== null
 }
 
 /**
@@ -981,9 +1045,11 @@ function locateBundleForAskGuard(
  *   1. 拒绝废弃/错误参数 `wait` / `wait_seconds`（真实参数名 = `timeout`）；
  *   2. `hitl2_delivery` 必须显式传 `timeout: -1`；
  *   3. `hitl1_plan` 与 `hitl2_delivery` 必须带对应结构化 `question.id`（防 MCP HitlResolver 误降级）；
- *   4. 能定位到目标 bundle 且非 `quick_factual` 时，若 `review.md` 与 `review/readiness.json` 两者全缺，禁止发 HITL2。
- *      定位顺序 = cwd 内 bundle → 当前会话最近一次写命中绑定的 bundle → 唯一 bundle；
- *      多 bundle 且无法绑定当前会话时 **fail-closed**（先写入目标 bundle 建立可信绑定）。
+ *   4. 能定位到目标 bundle 且非 `quick_factual` 时，须有非空且可核验的 review.md（有
+ *      review/readiness.json 时须可解析且与 review.md 同判；旧场无 readiness 时须有终局判定行），
+ *      否则禁止发 HITL2。定位顺序 = 当前会话最近一次成功写命中绑定的 bundle → cwd 所在/自身
+ *      bundle → 唯一 bundle；多 bundle 且无法绑定当前会话时 **fail-closed**（先写入目标 bundle
+ *      建立可信绑定）。全部候选 quick_factual 时豁免；目录枚举不可读或含越界 symlink 时 fail-closed。
  *
  * 显式不拦截：`readiness: FAIL` 合法升级（3 轮超界 / `unverifiable`）、`quick_factual`、
  * 200 字卡面限制、`clarification` / `hitl1_intake` 问数。
@@ -1028,18 +1094,30 @@ export function validateAskUserGuard(input: {
   }
 
   if (cardKind === 'hitl2_delivery') {
-    const { bundleAbs, ambiguous } = locateBundleForAskGuard(input.cwd, input.workspaceRoot, input.sessionBundleSlug, input.io)
+    const { bundleAbs, ambiguous, candidates, scanError } = locateBundleForAskGuard(
+      input.cwd,
+      input.workspaceRoot,
+      input.sessionBundleSlug,
+      input.io,
+    )
+    if (scanError) {
+      return '[guard:ask-user] 无法安全枚举工作区 drt_* bundle（目录不可读或含越界 symlink）；拒绝发送 HITL2 交付审阅卡，请先修复工作区 bundle 布局。'
+    }
     if (ambiguous) {
+      const allQuick = candidates.length > 0 && candidates.every((candidate) => {
+        const qPath = join(candidate, 'question.md')
+        const qText = input.io.existsSync(qPath) ? input.io.readTextSync(qPath) : null
+        return runTypeFromQuestionText(qText) === 'quick_factual'
+      })
+      if (allQuick) return null
       return '[guard:ask-user] 工作区存在多个 drt_* bundle，且当前会话没有可定位的写绑定；请先向目标 bundle 写入（建立当前 run 绑定）后再发 HITL2。'
     }
     if (bundleAbs !== null && input.io.existsSync(bundleAbs)) {
       const qPath = join(bundleAbs, 'question.md')
       const qText = input.io.existsSync(qPath) ? input.io.readTextSync(qPath) : null
       if (runTypeFromQuestionText(qText) === 'quick_factual') return null
-      const hasReview = input.io.existsSync(join(bundleAbs, 'review.md'))
-      const hasReadiness = input.io.existsSync(join(bundleAbs, 'review', 'readiness.json'))
-      if (!hasReview && !hasReadiness) {
-        return '[guard:ask-user] 非 quick_factual 研究在 review.md 与 review/readiness.json 两者全缺时禁止发 HITL2 交付审阅卡；请先派发 Critic 完成审查（即使最终 FAIL 超界升级，也须先留存审查工件）。'
+      if (!hasAskGuardReviewArtifact(bundleAbs, input.io)) {
+        return '[guard:ask-user] 非 quick_factual 研究须有非空且可核验的 review.md 审查工件（review/readiness.json 在场时须可解析且与 review.md 同判；旧场无 readiness 时须有终局判定行；空文件、无效声明与无终局判定不算）；请先派发 Critic 完成审查（即使最终 FAIL 超界升级，也须先留存有效审查工件）。'
       }
     }
   }

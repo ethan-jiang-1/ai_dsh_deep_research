@@ -137,8 +137,8 @@ export function appendProvenance(
  * @param events 被答会话 journal 事件（调用方现读，勿用陈旧快照）。
  * @returns bundle slug（无 drt_ 前缀）；无可归属 → null（延迟补记分支）。
  */
-export function attributionBundleOf(events: ReadonlyArray<unknown>): string | null {
-  const binding = sessionBindingOf(events)
+export function attributionBundleOf(events: ReadonlyArray<unknown>, workspaceRoot?: string): string | null {
+  const binding = sessionBindingOf(events, workspaceRoot)
   return binding.boundBy === 'write' ? (binding.slug ?? null) : null
 }
 

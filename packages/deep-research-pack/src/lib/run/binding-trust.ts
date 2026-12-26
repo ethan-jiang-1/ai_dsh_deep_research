@@ -29,8 +29,8 @@ export type BindingTrust =
  * @param events - 按 wire 顺序的会话事件。
  * @returns bound / unbound / suppressed。
  */
-export function bindingTrust(events: readonly unknown[]): BindingTrust {
-  const binding = sessionBindingOf(events)
+export function bindingTrust(events: readonly unknown[], workspaceRoot?: string): BindingTrust {
+  const binding = sessionBindingOf(events, workspaceRoot)
   if (binding.slug === undefined) return { kind: 'unbound' }
   if (binding.boundBy === 'write') return { kind: 'bound', slug: binding.slug, boundBy: 'write' }
   const hitl = foldHitlPending(events)

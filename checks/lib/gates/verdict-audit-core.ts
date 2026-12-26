@@ -173,7 +173,7 @@ export function parseSessionFacts(text: string): SessionFacts {
       if (typeof name === 'string') {
         toolNames.push(name)
         if (PACK_WRITE_TOOLS.has(name)) {
-          const slug = slugInArgs(name, data.arguments)
+          const slug = slugInArgs(name, data.arguments, cwd ?? undefined)
           if (slug !== undefined) boundSlugs.add(slug)
         }
       }

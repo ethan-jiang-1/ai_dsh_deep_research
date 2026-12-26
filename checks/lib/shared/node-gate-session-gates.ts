@@ -239,7 +239,7 @@ function witnessEventsOf(text: string): unknown[] {
 export function witnessFactsOfLog(text: string): WitnessLogFacts | null {
   if (!isLeadLog(text)) return null
   const events = witnessEventsOf(text)
-  const slugs = [...boundSlugsOf(events)]
+  const slugs = [...boundSlugsOf(events, leadLogCwdOf(text))]
   const presented: WitnessLogFacts['presented'] = []
   for (const e of events) {
     if (!isRecord(e) || e.type !== 'deliverables/presented') continue
@@ -257,14 +257,14 @@ export function witnessFactsOfLog(text: string): WitnessLogFacts | null {
 }
 
 /** 会话写过哪些 bundle（任一 write/edit 命中即绑；跨 run 会话不得为本 run 作证）。 */
-function boundSlugsOf(events: readonly unknown[]): Set<string> {
+function boundSlugsOf(events: readonly unknown[], workspaceRoot?: string | null): Set<string> {
   const slugs = new Set<string>()
   for (const e of events) {
     if (!isRecord(e) || e.type !== 'tool/call' || !isRecord(e.data)) continue
     const name = e.data.name
     if (typeof name !== 'string' || !WRITE_TOOLS.has(name)) continue
     // 与 pack `slugInArgs` 同源：只认真实路径字段（content/pattern 正文不绑定，BUG-090/134）。
-    const slug = slugInArgs(name, e.data.arguments)
+    const slug = slugInArgs(name, e.data.arguments, workspaceRoot ?? undefined)
     if (slug !== undefined) slugs.add(slug)
   }
   return slugs
@@ -353,10 +353,10 @@ export function scanWitnessLogs(
       out.logs++
       if (!isLeadLog(text)) continue
       const events = witnessEventsOf(text)
-      if (!boundSlugsOf(events).has(bare)) continue
+      const cwd = leadLogCwdOf(text)
+      if (!boundSlugsOf(events, cwd).has(bare)) continue
       // BUG-897 / BUG-1058：绑定键必须是 (workspaceRoot, slug)；缺失 cwd 亦 fail-closed 跳过。
       if (workspaceRoot !== null && workspaceRoot !== '') {
-        const cwd = leadLogCwdOf(text)
         if (cwd === null || !sameWorkspacePath(cwd, workspaceRoot)) continue
       }
       out.boundLogs++

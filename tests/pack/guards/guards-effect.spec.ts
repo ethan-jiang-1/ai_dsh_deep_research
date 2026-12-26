@@ -13,10 +13,13 @@ import ToolRuntime, { defineTool } from '../../../vendor/dsh/packages/core/tools
 import * as NativeToolExecutor from '../../../vendor/dsh/packages/core/tool-registry-native/src/index.ts'
 import { SESSION_FORMAT_VERSION, Session, SessionId } from '../../../vendor/dsh/packages/core/session/src/index.ts'
 import type { Agent } from '../../../vendor/dsh/packages/core/agent/src/index.ts'
-import { createMessage, ToolCallId } from '../../../vendor/dsh/packages/llm/llm/src/index.ts'
+import { createMessage, createToolResultMessage, ToolCallId } from '../../../vendor/dsh/packages/llm/llm/src/index.ts'
 import { createDetachedSession } from '../detached-session-helpers.ts'
 import { mountToolHostBase } from '../dsh-host-bench-helpers.ts'
 import { apply, inject, name as guardsPluginName } from '../../../packages/deep-research-pack/src/guards/index.ts'
+import { extractSlugFromToolArgs, latestWriteBundleSlugOf } from '../../../packages/deep-research-pack/src/lib/events/journal-wire.ts'
+import { RUN_SLUG } from '../../../packages/deep-research-pack/src/lib/run/run-context.ts'
+import { toolCall, toolResult } from '../../fixtures/events.ts'
 import {
   artifactOwnerRestriction,
   extractApplyPatchTargets,
@@ -2751,13 +2754,23 @@ test('M1.2a+c：ask_user_question 四条硬守卫与 Lead 独占 topics/plan/fin
     const secondBundle = join(cwd, 'drt_second')
     mkdirSync(secondBundle, { recursive: true })
     writeFileSync(join(secondBundle, 'question.md'), '## Research Type\nstandard\n')
+    const bindingCallId = ToolCallId('call-m12-write-binding')
     lead.session.append('tool/call', {
       turn: 1,
       step: 1,
-      callId: ToolCallId('call-m12-write-binding'),
+      callId: bindingCallId,
       name: 'write',
       arguments: JSON.stringify({ file_path: 'drt_single/topics.md', content: '# Topics\n' }),
     })
+    lead.session.append('tool/result', {
+      turn: 1,
+      step: 1,
+      message: createToolResultMessage({
+        callId: bindingCallId,
+        content: [{ type: 'text', text: 'ok' }],
+        isError: false,
+      }),
+    }, { surfaceOp: 'append' })
     rmSync(join(singleBundle, 'review.md'))
     rmSync(join(singleBundle, 'review'), { recursive: true, force: true })
     const multiBundle = await h.runTool('ask_user_question', {
@@ -2866,4 +2879,294 @@ test('BUG-1172: artifactOwnerRestriction protects nested review/verdicts/*.json 
   assert.notEqual(artifactOwnerRestriction('/ws/drt_demo/review/verdicts/r1.json', '/ws', { isCritic: false, isTopLevelLead: false }, '/ws'), null)
   assert.notEqual(artifactOwnerRestriction('/ws/drt_demo/review/claims-r2.json', '/ws', { isCritic: false, isTopLevelLead: false }, '/ws'), null)
   assert.equal(artifactOwnerRestriction('/ws/drt_demo/review/verdicts/r1.json', '/ws', { isCritic: false, isTopLevelLead: true }, '/ws'), null)
+})
+
+// 负例留证 2026-12-27：BUG-1240 — cwd 基名像 bundle 但没有 manifest 时必须回落真实 bundle；会话写绑定优先于 cwd。
+// 负例留证 2026-12-27：BUG-1242 — workspaceRoot 锚定后祖先 drt_* 不抢 slug；无根旧调用保持原样。
+// 负例留证 2026-12-27：BUG-1243 — seeded/fork 继承前缀里的写不得当成本会话写绑定。
+// 负例留证 2026-12-27：BUG-1244 — 空 review.md / {} readiness / 只有 readiness 无 review 都不算审查工件。
+// 负例留证 2026-12-27：BUG-1245 — 多 bundle 全 quick_factual 的歧义豁免必须可达。
+// 负例留证 2026-12-27：BUG-1246 — 非 bundle 的 review/readiness.json 不再命中纯形状兜底。
+// 负例留证 2026-12-27：BUG-1247 — 只信 callId 配对的成功 tool/result 写。
+test('BUG-1240, BUG-1241, BUG-1242, BUG-1243, BUG-1244, BUG-1245, BUG-1246, BUG-1247: HITL2 守卫 bundle 身份、内容与写绑定矩阵', () => {
+  const args = {
+    timeout: -1,
+    questions: [{ id: 'hitl2_delivery', header: '交付审阅', options: [{ label: '定稿（按现稿交付）(Recommended)' }] }],
+  }
+  const standard = '## Research Type\nstandard\n'
+  const quick = '## Research Type\nquick_factual\n'
+  const reviewPass = '# Review\nreadiness: PASS\n'
+  const reviewFail = '# Review\nreadiness: FAIL\n'
+  const memoryIo = (files: Record<string, string>, bundles: readonly string[]) => ({
+    existsSync: (p: string): boolean => Object.hasOwn(files, p),
+    readTextSync: (p: string): string | null => files[p] ?? null,
+    listDrtBundlesSync: (): readonly string[] => bundles,
+  })
+
+  // BUG-1240：cwd 的基名像 bundle，但没有 question.md/run.md；真正 bundle 在下面一层。
+  {
+    const files: Record<string, string> = {
+      '/ws/drt_projects': '',
+      '/ws/drt_projects/drt_demo': '',
+      '/ws/drt_projects/drt_demo/question.md': standard,
+      '/ws/drt_projects/drt_demo/review.md': reviewPass,
+    }
+    const io = memoryIo(files, ['drt_demo'])
+    assert.equal(
+      validateAskUserGuard({ args, cwd: '/ws/drt_projects', workspaceRoot: '/ws/drt_projects', io }),
+      null,
+      'drt_projects 不是 bundle，应回落到含 question.md 的 drt_demo',
+    )
+    delete files['/ws/drt_projects/drt_demo/review.md']
+    assert.match(
+      validateAskUserGuard({ args, cwd: '/ws/drt_projects', workspaceRoot: '/ws/drt_projects', io }) ?? '',
+      /review\.md/,
+      '真 bundle 缺审查工件仍须拒',
+    )
+  }
+
+  // BUG-1240：会话写绑定必须压过 cwd 的形状推断（cwd 真在另一个已审 bundle 里）。
+  {
+    const files: Record<string, string> = {
+      '/ws/drt_a': '',
+      '/ws/drt_a/question.md': standard,
+      '/ws/drt_a/review.md': reviewPass,
+      '/ws/drt_b': '',
+      '/ws/drt_b/question.md': standard,
+    }
+    const io = memoryIo(files, ['drt_a', 'drt_b'])
+    assert.match(
+      validateAskUserGuard({ args, cwd: '/ws/drt_a', workspaceRoot: '/ws', io, sessionBundleSlug: 'b' }) ?? '',
+      /review\.md/,
+      '绑定 b（未审）不得被 cwd 的 drt_a（已审）抢占',
+    )
+  }
+
+  // BUG-1242：workspaceRoot 锚定后祖先 drt_* 不再抢 slug；无根调用保留旧行为作负控。
+  const slugRe = /^[A-Za-z0-9][A-Za-z0-9._-]*$/
+  assert.equal(
+    extractSlugFromToolArgs(
+      'write',
+      { file_path: '/Users/alice/drt_projects/drt_demo/topics.md' },
+      slugRe,
+      { workspaceRoot: '/Users/alice/drt_projects' },
+    ),
+    'demo',
+  )
+  assert.equal(
+    extractSlugFromToolArgs('write', { file_path: 'drt_demo/topics.md' }, slugRe, { workspaceRoot: '/Users/alice/drt_projects' }),
+    'demo',
+  )
+  assert.equal(
+    extractSlugFromToolArgs(
+      'write',
+      { file_path: 'drt_notes/x.md' },
+      slugRe,
+      { workspaceRoot: '/Users/alice/drt_projects', isBundle: slug => slug === 'demo' },
+    ),
+    null,
+    'drt_notes 不是 bundle，不得产生写绑定',
+  )
+  assert.equal(
+    extractSlugFromToolArgs('write', { file_path: '/Users/alice/drt_projects/drt_demo/topics.md' }, slugRe),
+    'projects',
+    '负控：无 workspaceRoot 的旧调用保持原样',
+  )
+
+  // BUG-1244：存在性 ≠ 内容；空 review / {} readiness / 只有 readiness 无 review 都不得放行。
+  const passDecl = JSON.stringify({
+    version: 3,
+    readiness: 'PASS',
+    conditional: false,
+    round: 1,
+    at: '2026-12-26T00:00:00Z',
+    counts: { critical: 0, major: 0, minor: 0, unverified: 0, rechecked_urls: 1 },
+    finalSha256: 'a'.repeat(64),
+    finalRef: 1,
+  })
+  const baseFiles = { '/ws/drt_a': '', '/ws/drt_a/question.md': standard }
+  for (const [label, extra] of [
+    ['empty review', { '/ws/drt_a/review.md': '' }],
+    ['empty readiness object', { '/ws/drt_a/review.md': reviewPass, '/ws/drt_a/review': '', '/ws/drt_a/review/readiness.json': '{}' }],
+    ['valid readiness only', { '/ws/drt_a/review.md': '', '/ws/drt_a/review': '', '/ws/drt_a/review/readiness.json': passDecl }],
+    ['review without terminal verdict', { '/ws/drt_a/review.md': '# Review\nLooks fine.\n' }],
+  ] as const) {
+    const files: Record<string, string> = { ...baseFiles, ...extra }
+    const io = memoryIo(files, ['drt_a'])
+    assert.notEqual(validateAskUserGuard({ args, cwd: '/ws', workspaceRoot: '/ws', io }), null, label)
+  }
+  {
+    const files: Record<string, string> = { ...baseFiles, '/ws/drt_a/review.md': reviewFail }
+    const io = memoryIo(files, ['drt_a'])
+    assert.equal(
+      validateAskUserGuard({ args, cwd: '/ws', workspaceRoot: '/ws', io }),
+      null,
+      '合法 FAIL 升级仍放行',
+    )
+  }
+
+  // BUG-1245：多 bundle 但每个候选都是 quick_factual → 豁免可达；任一 standard → 仍 fail-closed。
+  {
+    const files: Record<string, string> = {
+      '/ws/drt_a': '',
+      '/ws/drt_a/question.md': quick,
+      '/ws/drt_b': '',
+      '/ws/drt_b/question.md': quick,
+    }
+    const io = memoryIo(files, ['drt_a', 'drt_b'])
+    assert.equal(
+      validateAskUserGuard({ args, cwd: '/ws', workspaceRoot: '/ws', io }),
+      null,
+      '全部候选 quick_factual 的 ambiguous 必须放行',
+    )
+    files['/ws/drt_b/question.md'] = standard
+    assert.match(
+      validateAskUserGuard({ args, cwd: '/ws', workspaceRoot: '/ws', io }) ?? '',
+      /多个 drt_\* bundle/,
+      'standard 的 ambiguous 仍拒',
+    )
+  }
+
+  // BUG-1246：非 bundle 的裸 review/readiness.json 不再命中；bundle 内仍命中。
+  assert.equal(isReadinessDeclarationTarget('review/readiness.json', '/ws', '/ws'), false)
+  assert.equal(isReadinessDeclarationTarget('review/readiness.json', '/ws/drt_demo', '/ws'), true)
+  assert.equal(isReadinessDeclarationTarget('../review/readiness.json', '/ws/drt_demo/evidence', '/ws'), true)
+  assert.equal(isReadinessDeclarationTarget('review/readiness.json', undefined, '/ws'), true, 'cwd 缺席时保持 fail-closed')
+  assert.equal(isCriticRestrictedTarget('review/readiness.json', '/ws', '/ws'), false)
+
+  // BUG-1247：只有 callId 配对到成功 tool/result 的写才改绑定；失败/缺失/未知结果都不算。
+  const writeCall = (callId: string, slug: string) => toolCall({
+    callId,
+    name: 'write',
+    arguments: { file_path: `drt_${slug}/topics.md` },
+  })
+  const okResult = (callId: string) => toolResult({ callId, text: 'ok' })
+  const failedResult = (callId: string) => toolResult({ callId, text: 'denied', isError: true })
+  const writeEvents = [
+    writeCall('c1', 'a'),
+    okResult('c1'),
+    writeCall('c2', 'b'),
+    failedResult('c2'),
+    writeCall('c3', 'c'),
+  ]
+  assert.equal(
+    latestWriteBundleSlugOf(writeEvents, RUN_SLUG, { workspaceRoot: '/ws', isBundle: () => true }),
+    'a',
+    '被拒的写不改变绑定；缺 result 的写也不得提前生效',
+  )
+  writeEvents.push(okResult('c3'))
+  assert.equal(
+    latestWriteBundleSlugOf(writeEvents, RUN_SLUG, { workspaceRoot: '/ws', isBundle: () => true }),
+    'c',
+    '成功写仍更新绑定',
+  )
+  const unknownOutcome = [
+    writeCall('c4', 'd'),
+    toolResult({
+      callId: 'c4',
+      text: 'unknown',
+      isError: true,
+      error: { name: 'ToolOutcomeUnknownError', code: 'TOOL_OUTCOME_UNKNOWN' },
+    }),
+  ]
+  assert.equal(
+    latestWriteBundleSlugOf(unknownOutcome, RUN_SLUG, { workspaceRoot: '/ws', isBundle: () => true }),
+    undefined,
+    'TOOL_OUTCOME_UNKNOWN 不能当成功写（绑定 fail-closed）',
+  )
+
+  // BUG-1243：seeded/fork 的继承前缀不是本会话写；自有写仍绑定。
+  const inherited = [
+    writeCall('i1', 'a'),
+    okResult('i1'),
+    { type: 'session/end-seed', data: { inherited: true } },
+  ]
+  assert.equal(
+    latestWriteBundleSlugOf(inherited, RUN_SLUG, {
+      workspaceRoot: '/ws',
+      isBundle: () => true,
+      sessionHeader: { isSeeded: true },
+    }),
+    undefined,
+    '继承前缀里的写不得当成本会话写绑定',
+  )
+  const ownAfterSeed = [...inherited, writeCall('o1', 'b'), okResult('o1')]
+  assert.equal(
+    latestWriteBundleSlugOf(ownAfterSeed, RUN_SLUG, {
+      workspaceRoot: '/ws',
+      isBundle: () => true,
+      sessionHeader: { isSeeded: true },
+    }),
+    'b',
+    'end-seed 之后的本会话写仍绑定',
+  )
+})
+
+// 负例留证 2026-12-27：BUG-1241 —— 工作区内 symlink bundle 被 listDrtBundlesSync 过滤导致
+// 放行/查错 bundle；越界 symlink 必须 fail-closed。修复前两个断言都红。
+test('BUG-1241: HITL2 守卫跟随工作区内 symlink bundle，越界 symlink fail-closed', async () => {
+  const args = {
+    timeout: -1,
+    questions: [{ id: 'hitl2_delivery', header: '交付审阅', options: [{ label: '定稿（按现稿交付）(Recommended)' }] }],
+  }
+  const ws = makeWorkspace()
+  const data = join(ws, 'data-v2')
+  mkdirSync(data, { recursive: true })
+  writeFileSync(join(data, 'question.md'), '## Research Type\nstandard\n')
+  symlinkSync(data, join(ws, 'drt_demo'))
+  const h = await createRuntimeHarness(ws)
+  try {
+    const lead = h.makeAgent('a-1241-lead', { preset: 'lead' })
+    const onlySymlink = await h.runTool('ask_user_question', args, lead)
+    assert.equal(onlySymlink.isError, true, '只有未审 symlink bundle 时不得因 list=[] 放行')
+    assert.match(onlySymlink.error?.message ?? '', /review\.md|readiness\.json/)
+
+    seedValidBundle(ws, 'drt_other')
+    const bindingCallId = ToolCallId('call-1241-symlink-write')
+    lead.session.append('tool/call', {
+      turn: 1,
+      step: 1,
+      callId: bindingCallId,
+      name: 'write',
+      arguments: JSON.stringify({ file_path: 'drt_demo/topics.md', content: '# Topics\n' }),
+    })
+    lead.session.append('tool/result', {
+      turn: 1,
+      step: 1,
+      message: createToolResultMessage({
+        callId: bindingCallId,
+        content: [{ type: 'text', text: 'ok' }],
+        isError: false,
+      }),
+    }, { surfaceOp: 'append' })
+    const rejected = await h.runTool('ask_user_question', args, lead)
+    assert.equal(rejected.isError, true, '绑定到未审 symlink bundle 时不得回落到已审的 drt_other')
+    assert.match(rejected.error?.message ?? '', /review\.md|readiness\.json/)
+  } finally {
+    await h.ctx.fiber.dispose()
+  }
+})
+
+test('BUG-1241: 越界 symlink bundle 触发 HITL2 守卫 fail-closed', async () => {
+  const args = {
+    timeout: -1,
+    questions: [{ id: 'hitl2_delivery', header: '交付审阅', options: [{ label: '定稿（按现稿交付）(Recommended)' }] }],
+  }
+  const base = makeWorkspace()
+  const ws = join(base, 'ws')
+  const outside = join(base, 'outside')
+  mkdirSync(ws)
+  mkdirSync(outside)
+  writeFileSync(join(outside, 'question.md'), '## Research Type\nstandard\n')
+  writeFileSync(join(outside, 'review.md'), '# Review\nreadiness: PASS\n')
+  symlinkSync(outside, join(ws, 'drt_escape'))
+  const h = await createRuntimeHarness(ws)
+  try {
+    const lead = h.makeAgent('a-1241-escape-lead', { preset: 'lead' })
+    const res = await h.runTool('ask_user_question', args, lead)
+    assert.equal(res.isError, true, '越界 symlink 不得被当作可放行的 bundle')
+    assert.match(res.error?.message ?? '', /symlink|越界|无法安全/)
+  } finally {
+    await h.ctx.fiber.dispose()
+  }
 })

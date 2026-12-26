@@ -197,8 +197,78 @@ export function resultBlockText(block: unknown): string {
   return Array.isArray(value.content) ? value.content.map(resultBlockText).join('') : ''
 }
 
-/** 从一组工具参数路径中提取首个匹配 `RUN_SLUG_RE` 的 `drt_<slug>` 标识。 */
-export function extractSlugFromToolArgs(name: string, args: unknown, slugRe: RegExp): string | null {
+/** 可选路径锚定：有 workspaceRoot 时只认它下面的 `drt_<slug>/…`，避免祖先目录的 `drt_*` 抢走 slug。 */
+export interface SlugExtractionOptions {
+  readonly workspaceRoot?: string
+  /** 由调用方注入「这个 slug 确实是 bundle」的判据（纯函数不碰文件系统）。 */
+  readonly isBundle?: (slug: string) => boolean
+}
+
+export interface LatestWriteBundleSlugOptions extends SlugExtractionOptions {
+  readonly sessionHeader?: { readonly isSeeded?: unknown; readonly origin?: unknown } | null
+}
+
+/** 纯词法折叠 `/` / `.` / `..`（保留盘符与绝对根；不碰文件系统，保持浏览器端可用）。 */
+function collapseSlashPath(raw: string): string {
+  const normalized = raw.replaceAll('\\', '/')
+  const drive = /^([A-Za-z]):\//.exec(normalized)
+  const absolute = normalized.startsWith('/')
+  const prefix = drive !== null ? `${drive[1]}:/` : absolute ? '/' : ''
+  const body = drive !== null ? normalized.slice(3) : absolute ? normalized.slice(1) : normalized
+  const parts: string[] = []
+  for (const part of body.split('/')) {
+    if (part === '' || part === '.') continue
+    if (part === '..') { parts.pop(); continue }
+    parts.push(part)
+  }
+  return prefix + parts.join('/')
+}
+
+function slugOfDrtName(name: string): string | null {
+  return /^drt_([^/\s]+)$/.exec(name)?.[1] ?? null
+}
+
+/** workspaceRoot 锚定版 slug 提取：只认根下（或 archive/_abandoned 下）的第一段 `drt_<slug>/…`；
+ *  workspaceRoot 自身是 `drt_<slug>` bundle 时，也允许把根内路径归到该 bundle（经 isBundle 校验）。 */
+function anchoredSlugFromPath(
+  raw: string,
+  workspaceRoot: string,
+  isBundle?: (slug: string) => boolean,
+): string | null {
+  const rawPath = raw.trim().replaceAll('\\', '/')
+  const rootPath = workspaceRoot.trim().replaceAll('\\', '/')
+  if (rawPath === '' || rootPath === '') return null
+  const absolute = rawPath.startsWith('/') || /^[A-Za-z]:\//.test(rawPath)
+  const rootNorm = collapseSlashPath(rootPath)
+  let rel: string
+  if (absolute) {
+    const normalized = collapseSlashPath(rawPath)
+    const rootPrefix = rootNorm === '/' ? '' : rootNorm.replace(/\/+$/, '')
+    const fold = (value: string): string => (/^[A-Za-z]:\//.test(value) ? value.toLowerCase() : value)
+    if (fold(normalized) !== fold(rootNorm) && !fold(normalized).startsWith(`${fold(rootPrefix)}/`)) return null
+    rel = normalized.slice(rootPrefix.length).replace(/^\/+/, '')
+  } else {
+    if (rawPath.split('/').includes('..')) return null
+    rel = rawPath.replace(/^(?:\.\/)+/, '')
+  }
+  const parts = rel.split('/').filter(part => part !== '' && part !== '.')
+  if (parts.length === 0) return null
+  const start = parts[0] === 'archive' || parts[0] === '_abandoned' ? 1 : 0
+  const childSlug = parts.length > start + 1 ? slugOfDrtName(parts[start] ?? '') : null
+  if (childSlug !== null && (isBundle === undefined || isBundle(childSlug))) return childSlug
+  const rootSlug = slugOfDrtName(rootNorm.split('/').pop() ?? '')
+  if (rootSlug !== null && (isBundle === undefined || isBundle(rootSlug))) return rootSlug
+  return null
+}
+
+/** 从一组工具参数路径中提取首个匹配 `RUN_SLUG_RE` 的 `drt_<slug>` 标识。
+ *  无 workspaceRoot 时保持历史全局匹配；有 workspaceRoot 时只用根锚定的解析。 */
+export function extractSlugFromToolArgs(
+  name: string,
+  args: unknown,
+  slugRe: RegExp,
+  options: SlugExtractionOptions = {},
+): string | null {
   const obj = argsObjectOf(args)
   if (obj === null) return null
   // BUG-1230：写工具统一走 toolWritePathsOf（multiedit 的 args.edits[] 等），
@@ -209,27 +279,70 @@ export function extractSlugFromToolArgs(name: string, args: unknown, slugRe: Reg
   }
   if (name === 'glob' && typeof obj.pattern === 'string') paths.push(obj.pattern)
   for (const raw of paths) {
-    const match = /(?:^|[\\/])drt_([^\\/\s]+)[\\/]/.exec(raw.replace(/\\/g, '/'))
-    if (match?.[1] !== undefined && slugRe.test(match[1])) return match[1]
+    const slug = options.workspaceRoot !== undefined && options.workspaceRoot.trim() !== ''
+      ? anchoredSlugFromPath(raw, options.workspaceRoot, options.isBundle)
+      : (() => {
+        const match = /(?:^|[\\/])drt_([^\\/\s]+)[\\/]/.exec(raw.replace(/\\/g, '/'))
+        return match?.[1] ?? null
+      })()
+    if (slug === null || !slugRe.test(slug)) continue
+    if (options.isBundle !== undefined && !options.isBundle(slug)) continue
+    return slug
   }
   return null
 }
 
 /**
  * 从事件序列里取最后一次写文件工具命中的 `drt_<slug>`（会话→当前 run 的弱绑定核心）。
- * 只认 `WRITE_TOOLS` 的参数路径，不扫用户文案；供同步 tool guard 与客户端 binding fold 共用。
+ * 只认 `WRITE_TOOLS` 的参数路径，不扫用户文案。绑定只信**已配对的成功 tool/result**：
+ * 被拒/失败的写与缺 result 的旧日志（含 TOOL_OUTCOME_UNKNOWN）不更新绑定（fail-closed）；
+ * seeded/fork 会话先经 ownSessionEventsOf 裁掉继承前缀。
  */
-export function latestWriteBundleSlugOf(events: readonly unknown[], slugRe: RegExp): string | undefined {
+export function latestWriteBundleSlugOf(
+  events: readonly unknown[],
+  slugRe: RegExp,
+  options: LatestWriteBundleSlugOptions = {},
+): string | undefined {
+  const ownEvents = ownSessionEventsOf(events, options.sessionHeader)
+  const pending = new Map<string, string>()
   let found: string | undefined
-  for (const event of events) {
+  for (const event of ownEvents) {
     const e = asRecord(event)
-    if (e === null || e.type !== 'tool/call') continue
+    if (e === null) continue
     const data = asRecord(e.data)
-    if (data === null || typeof data.name !== 'string' || !WRITE_TOOLS.has(data.name)) continue
-    const slug = extractSlugFromToolArgs(data.name, data.arguments, slugRe)
-    if (slug !== null) found = slug
+    if (data === null) continue
+    if (e.type === 'tool/call') {
+      if (typeof data.name !== 'string' || !WRITE_TOOLS.has(data.name)) continue
+      const callId = typeof data.callId === 'string' && data.callId !== '' ? data.callId : null
+      if (callId === null) continue
+      const slug = extractSlugFromToolArgs(data.name, data.arguments, slugRe, options)
+      if (slug !== null) pending.set(callId, slug)
+      continue
+    }
+    if (e.type !== 'tool/result') continue
+    const callId = toolResultCallIdOf(data)
+    if (callId === null) continue
+    const slug = pending.get(callId)
+    if (slug === undefined) continue
+    pending.delete(callId)
+    if (!toolResultFailed(data)) found = slug
   }
   return found
+}
+
+function toolResultCallIdOf(data: Record<string, unknown>): string | null {
+  const message = asRecord(data.message)
+  const direct = message?.toolCallId
+  if (typeof direct === 'string' && direct !== '') return direct
+  const fromSource = asRecord(message?.source)?.callId
+  if (typeof fromSource === 'string' && fromSource !== '') return fromSource
+  return typeof data.callId === 'string' && data.callId !== '' ? data.callId : null
+}
+
+function toolResultFailed(data: Record<string, unknown>): boolean {
+  const message = asRecord(data.message)
+  if (message?.isError === true) return true
+  return data.error !== undefined && data.error !== null
 }
 
 /** 解码后的轻量 journal 事件信封（供 activity-fold / member-activity 共享）。 */

@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 已修
 severity: P2
 opened: 2026-12-27
 source: contract
@@ -7,7 +7,7 @@ source: contract
 
 # BUG-1245：HITL2 守卫多 bundle fail-closed 抢在 quick_factual 豁免之前：fail-closed 场景下豁免不可达，与注释 «显式不拦截» 矛盾
 
-> 严重级别：P2｜发现：2026-12-27｜状态：排查中
+> 严重级别：P2｜发现：2026-12-27｜状态：已修（2026-12-27 批 A 修复，审查：agent，去向：none — 结构性批修）
 
 
 ## 抓法
@@ -24,8 +24,8 @@ policy.ts:988 的注释「显式不拦截：…quick_factual…」在 ambiguous 
 - 表面 / 边界：pack guards / ① 判据核
 - DSH 不变量：fail-loud
 - 触及面：pack 公共行为 — ask_user_question 守卫
-- 授权：等人拍板（本轮只报 bug，暂不修复）
-- 批：story-e2e-round2
+- 授权：用户 2026-12-27 直派「系统化扫描 + 分批修复」；批 A P2 自授权
+- 批：A — HITL2 守卫/写绑定（同批：BUG-1240…BUG-1247）
 
 ## 复现
 复现状态：稳定 — probe-09 第一行输出即该错误；`files` 含两份 `question.md` = `## Research Type\nquick_factual\n`。
@@ -44,3 +44,30 @@ policy.ts:988 的注释「显式不拦截：…quick_factual…」在 ambiguous 
 ## 修复判据
 多 bundle 全 quick_factual 的 HITL2 → 放行（或注释/文档改成明确拦截并同步）；
 standard 的 ambiguous 仍拒；单 bundle 的 quick 行为不变。
+
+## 修复关联
+
+none — 批 A 结构性修复（无独立 Note）；同批卡：BUG-1240…BUG-1247。
+
+## 修复落地（2026-12-27）
+
+审查：agent — 批 A 兄弟调用点扫描 + 全量 L0/typecheck；未跑真模型（本批为判据核，无模型面）。
+
+```json fix-evidence
+{
+  "changes": [
+    "packages/deep-research-pack/src/guards/policy.ts",
+    "tests/pack/guards/guards-effect.spec.ts"
+  ],
+  "red": {
+    "command": "node_modules/.bin/vitest run tests/pack/guards/guards-effect.spec.ts",
+    "exit": 1,
+    "output": "Test Files 1 failed (1); Tests 3 failed | 58 passed (61) — HITL2 bundle 身份/内容/写绑定矩阵与 BUG-1241 symlink 用例在旧实现上红"
+  },
+  "green": {
+    "command": "node_modules/.bin/vitest run tests/pack/guards/guards-effect.spec.ts",
+    "exit": 0
+  },
+  "guard": { "path": "tests/pack/guards/guards-effect.spec.ts" }
+}
+```

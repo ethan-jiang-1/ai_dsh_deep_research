@@ -78,7 +78,7 @@ export function closingRowOf({ events, workspaceRoot }: { events: readonly unkno
     ? askArgs
     : JSON.stringify(askArgs ?? {})
   const cardKey = isDeliveryReviewCard(questions, askText) ? 'anchor-2' : 'anchor-1'
-  const slug = attributionBundleOf(events)
+  const slug = attributionBundleOf(events, workspaceRoot)
   if (slug === null) return { closing: null, notice: 'run-kickoff: 记账跳过——归属未定（该会话尚无 write/edit 命中任何 bundle）' }
   const name = `drt_${slug.replace(/^drt_/, '')}`
   const dir = bundleDirOf(workspaceRoot, name)

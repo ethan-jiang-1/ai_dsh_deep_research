@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 已修
 severity: P1
 opened: 2026-12-27
 source: contract
@@ -7,7 +7,7 @@ source: contract
 
 # BUG-1247：HITL2 写绑定取「最后一条 tool/call」而不看是否被拒/失败：一次被守卫拒掉的写会改掉绑定
 
-> 严重级别：P1｜发现：2026-12-27｜状态：排查中
+> 严重级别：P1｜发现：2026-12-27｜状态：已修（2026-12-27 批 A 修复，审查：agent，去向：none — 结构性批修）
 
 
 ## 抓法
@@ -25,8 +25,8 @@ contract 读法 + vendor 时机对照（vendor `core/tools/src/batch.ts`：tool/
 - 表面 / 边界：pack guards / ① 判据核
 - DSH 不变量：fail-loud
 - 触及面：pack 公共行为 — HITL2 写绑定
-- 授权：等人拍板（本轮只报 bug，暂不修复）
-- 批：story-e2e-round2
+- 授权：用户 2026-12-27 直派「系统化扫描 + 分批修复」；批 A P1 自授权
+- 批：A — HITL2 守卫/写绑定（同批：BUG-1240…BUG-1247）
 
 ## 复现
 复现状态：静态（vendor 时序 + 本仓代码路径）— 未用真实 ToolRuntime 走双调用序列（待复现）。
@@ -46,3 +46,31 @@ vendor `batch.ts:157 settlement.start → 247-249 append(tool/call)`；本仓 `j
 
 ## 修复判据
 被拒的 write 不改绑定；成功的写改绑定；tool/result 缺失（旧日志/截断）时按 fail-closed 或最后成功判定——写清口径并同测。
+
+## 修复关联
+
+none — 批 A 结构性修复（无独立 Note）；同批卡：BUG-1240…BUG-1247。
+
+## 修复落地（2026-12-27）
+
+审查：agent — 批 A 兄弟调用点扫描 + 全量 L0/typecheck；未跑真模型（本批为判据核，无模型面）。
+
+```json fix-evidence
+{
+  "changes": [
+    "packages/deep-research-pack/src/lib/events/journal-wire.ts",
+    "packages/deep-research-pack/src/guards/index.ts",
+    "tests/pack/guards/guards-effect.spec.ts"
+  ],
+  "red": {
+    "command": "node_modules/.bin/vitest run tests/pack/guards/guards-effect.spec.ts",
+    "exit": 1,
+    "output": "Test Files 1 failed (1); Tests 3 failed | 58 passed (61) — HITL2 bundle 身份/内容/写绑定矩阵与 BUG-1241 symlink 用例在旧实现上红"
+  },
+  "green": {
+    "command": "node_modules/.bin/vitest run tests/pack/guards/guards-effect.spec.ts",
+    "exit": 0
+  },
+  "guard": { "path": "tests/pack/guards/guards-effect.spec.ts" }
+}
+```

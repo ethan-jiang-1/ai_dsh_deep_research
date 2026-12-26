@@ -85,9 +85,9 @@ export function ResearchHeaderPill(props: ResearchHeaderPillProps): ReactNode {
     return () => { active = false; controller.abort() }
   }, [sessionId, follow])
 
-  const trust = bindingTrust(events)
-  const hitl = foldHitlPending(events)
   const cwd = sessionId === undefined ? undefined : runSource?.(sessionId).root
+  const trust = bindingTrust(events, cwd)
+  const hitl = foldHitlPending(events)
   const slug = trust.kind === 'bound' ? trust.slug : null
   // BUG-1228：latestFinalDeliveryForSlug 每次返回新对象；放进 effect 依赖会每渲染重跑 reset→
   // read question.md→setState→再渲染→新对象→无限循环。按输入 memo，只有真实事件/身份变化才换身份。

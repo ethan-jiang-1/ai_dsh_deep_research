@@ -217,7 +217,7 @@ export function runStateOf({
       title: readable ? sessionTitleOf(events) : null,
     }
     : {}
-  const binding = readable ? sessionBindingOf(events) : { slug: undefined, boundBy: undefined, kickoffSeen: false }
+  const binding = readable ? sessionBindingOf(events, wsRoot) : { slug: undefined, boundBy: undefined, kickoffSeen: false }
   const activeBundle = typeof binding.slug === 'string' ? `drt_${binding.slug}` : null
   const bundleDir = activeBundle === null ? null : bundleDirOf(wsRoot, activeBundle)
   // null = 无绑定/不可读，不能判；false = 绑定的 bundle 无 final；true = 有。

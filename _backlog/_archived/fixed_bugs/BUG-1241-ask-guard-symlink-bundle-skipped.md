@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 已修
 severity: P1
 opened: 2026-12-27
 source: contract
@@ -7,7 +7,7 @@ source: contract
 
 # BUG-1241：HITL2 守卫的 listDrtBundlesSync 过滤掉符号链接 bundle：写绑定丢失 → 查错 bundle 或直接漏审放行
 
-> 严重级别：P1｜发现：2026-12-27｜状态：排查中
+> 严重级别：P1｜发现：2026-12-27｜状态：已修（2026-12-27 批 A 修复，审查：agent，去向：none — 结构性批修）
 
 ## 抓法
 contract 纯判据核 + 源码对照：`probe-10-askguard-edge.ts` #2/#2b；
@@ -25,8 +25,8 @@ Lead 已写 `drt_demo/question.md`（sessionBundleSlug=`demo`）后发 HITL2：
 - 表面 / 边界：pack guards / ① 判据核（`validateAskUserGuard` + 真实磁盘布局）
 - DSH 不变量：fail-loud
 - 触及面：pack 公共行为 — HITL2 守卫 + bundle 识别
-- 授权：等人拍板（本轮只报 bug，暂不修复）
-- 批：story-e2e-round2
+- 授权：用户 2026-12-27 直派「系统化扫描 + 分批修复」；批 A P1 自授权
+- 批：A — HITL2 守卫/写绑定（同批：BUG-1240…BUG-1247）
 
 ## 复现
 复现状态：稳定 — probe-10 输出：
@@ -54,3 +54,31 @@ symlink `drt_demo` 的写绑定在 `listDrtBundlesSync` 结果中（按名字命
 `drt_other` 有 review 而 symlink 目标未审 → 拒；
 只有 symlink bundle 且未审 → 拒（不得回 null 放行）；
 越界 symlink → 仍拒。
+
+## 修复关联
+
+none — 批 A 结构性修复（无独立 Note）；同批卡：BUG-1240…BUG-1247。
+
+## 修复落地（2026-12-27）
+
+审查：agent — 批 A 兄弟调用点扫描 + 全量 L0/typecheck；未跑真模型（本批为判据核，无模型面）。
+
+```json fix-evidence
+{
+  "changes": [
+    "packages/deep-research-pack/src/guards/index.ts",
+    "packages/deep-research-pack/src/guards/policy.ts",
+    "tests/pack/guards/guards-effect.spec.ts"
+  ],
+  "red": {
+    "command": "node_modules/.bin/vitest run tests/pack/guards/guards-effect.spec.ts",
+    "exit": 1,
+    "output": "Test Files 1 failed (1); Tests 3 failed | 58 passed (61) — HITL2 bundle 身份/内容/写绑定矩阵与 BUG-1241 symlink 用例在旧实现上红"
+  },
+  "green": {
+    "command": "node_modules/.bin/vitest run tests/pack/guards/guards-effect.spec.ts",
+    "exit": 0
+  },
+  "guard": { "path": "tests/pack/guards/guards-effect.spec.ts" }
+}
+```

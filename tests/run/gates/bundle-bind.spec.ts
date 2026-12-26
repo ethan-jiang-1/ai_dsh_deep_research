@@ -184,3 +184,27 @@ test('BUG-774 bundle-bind：apply_patch 写 drt_<slug>/ 强绑定 writeSlug 与 
   ])
   assert.deepEqual(b, { slug: 'patched_run', boundBy: 'write', kickoffSeen: false })
 })
+
+// 负例留证 2026-12-27：BUG-1242 —— 同一 extractSlugFromToolArgs 的 bundle-bind 消费方
+// 也必须给 workspaceRoot，否则绝对路径会绑定到祖先 drt_projects。
+test('BUG-1242 bundle-bind：workspaceRoot 锚定后祖先 drt_* 不抢 slug', () => {
+  const events = [call('write', { file_path: '/Users/alice/drt_projects/drt_demo/topics.md' })]
+  assert.equal(sessionBundleOf(events, '/Users/alice/drt_projects'), 'demo')
+  assert.equal(sessionBundleOf(events), 'projects', '无 workspaceRoot 的旧调用保持原样')
+})
+
+test('BUG-1242 bundle-bind：workspaceRoot 自身是 bundle 时根内路径仍绑定自身', () => {
+  assert.equal(sessionBundleOf([call('write', { file_path: '/ws/drt_demo/topics.md' })], '/ws/drt_demo'), 'demo')
+  assert.equal(sessionBundleOf([call('write', { file_path: 'topics.md' })], '/ws/drt_demo'), 'demo')
+})
+
+// 负例留证 2026-12-27：BUG-1243 —— 同一 sessionBindingOf 消费方也要裁掉 seeded/fork 继承前缀。
+test('BUG-1243 bundle-bind：seeded 继承前缀的写不建立本会话绑定', () => {
+  const inherited = [
+    { type: 'session', isSeeded: true },
+    call('write', { file_path: 'drt_a/topics.md' }),
+    { type: 'session/end-seed', data: { inherited: true } },
+  ]
+  assert.equal(sessionBundleOf(inherited, '/ws'), undefined)
+  assert.equal(sessionBundleOf([...inherited, call('write', { file_path: 'drt_b/topics.md' })], '/ws'), 'b')
+})

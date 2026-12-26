@@ -6,6 +6,14 @@
 
 | Bug | 标题 | 修复 commit | 日期 |
 |---|---|---|---|
+| [BUG-1247](BUG-1247-ask-guard-rejected-write-becomes-binding.md) | HITL2 写绑定取「最后一条 tool/call」而不看是否被拒/失败：一次被守卫拒掉的写会改掉绑定 | 2026-12-27 批 A（HITL2 守卫/写绑定） | 2026-12-27 |
+| [BUG-1246](BUG-1246-readiness-target-any-cwd-review-readiness.md) | isReadinessDeclarationTarget 兜底过宽：任何 cwd 下的 review/readiness.json（非 bundle 也）都被判为「禁裸写」 | 2026-12-27 批 A（HITL2 守卫/写绑定） | 2026-12-27 |
+| [BUG-1245](BUG-1245-ask-guard-quick-factual-ambiguous-unreachable.md) | HITL2 守卫多 bundle fail-closed 抢在 quick_factual 豁免之前：fail-closed 场景下豁免不可达，与注释 «显式不拦截» 矛盾 | 2026-12-27 批 A（HITL2 守卫/写绑定） | 2026-12-27 |
+| [BUG-1244](BUG-1244-ask-guard-empty-review-counts-as-reviewed.md) | HITL2 守卫的 review 工件只查 existsSync：0 字节 review.md 或 {} readiness.json 也算「已审查」 | 2026-12-27 批 A（HITL2 守卫/写绑定） | 2026-12-27 |
+| [BUG-1243](BUG-1243-ask-guard-fork-inherited-write-binding.md) | fork/rewind 继承前缀未过滤：父会话的最后一次写被当成本会话写绑定 → HITL2 查错 bundle | 2026-12-27 批 A（HITL2 守卫/写绑定） | 2026-12-27 |
+| [BUG-1242](BUG-1242-extract-slug-ancestor-drt-segment.md) | extractSlugFromToolArgs 取祖先 drt_* 段当 slug：绝对路径写永远绑定错地方，多 bundle 下 HITL2 永远 ambiguous | 2026-12-27 批 A（HITL2 守卫/写绑定） | 2026-12-27 |
+| [BUG-1241](BUG-1241-ask-guard-symlink-bundle-skipped.md) | HITL2 守卫的 listDrtBundlesSync 过滤掉符号链接 bundle：写绑定丢失 → 查错 bundle 或直接漏审放行 | 2026-12-27 批 A（HITL2 守卫/写绑定） | 2026-12-27 |
+| [BUG-1240](BUG-1240-ask-guard-cwd-drt-basename-false-block.md) | HITL2 守卫把基名为 drt_* 的普通工作区根当 bundle：drt_projects 下所有 HITL2 被误挡 | 2026-12-27 批 A（HITL2 守卫/写绑定） | 2026-12-27 |
 | [BUG-1236](BUG-1236-locale-tab-title-freeze.md) | live 切 en 后已打开的终稿页签标题仍「终稿」——只有状态页签的 title 是响应式的 | 2026-12-25 story-e2e-round1 批 | 2026-12-25 |
 | [BUG-1237](BUG-1237-cockpit-locale-shortcuts-regex-false-red.md) | cockpit-locale S30 的 Settings 泄漏正则 /Shortcuts/i 误伤通用设置分组「Interaction and shortcuts」→ 恒假红 | 2026-12-25 story-e2e-round1 批 | 2026-12-25 |
 | [BUG-1235](BUG-1235-showcase-readiness-contradiction.md) | showcase-home 标杆夹具 readiness.json 自相矛盾（PASS + unverified=1）→ 驾驶舱「审查未定」；C6 补 partial + cheap 守卫 | 2026-12-25 story-e2e-round1 批 | 2026-12-25 |

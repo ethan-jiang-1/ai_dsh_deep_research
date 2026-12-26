@@ -865,3 +865,13 @@ test('BUG-1230: multiedit edits[] binds the slug and reopens a delivered bundle'
   assert.equal(p.slug, 'demo')
   assert.notEqual(p.reopenedAt, null)
 })
+
+// 负例留证 2026-12-27：BUG-1242 —— workspaceRoot 自身是 bundle 时，根内绝对/相对写仍须绑定自身。
+test('BUG-1242 workspaceRoot 自身是 bundle：投影不丢根内写绑定', () => {
+  const writeAt = (path: string) => ({
+    type: 'tool/call', time: 1,
+    data: { name: 'write', callId: 'w1', turn: 1, arguments: JSON.stringify({ file_path: path }) },
+  })
+  assert.equal(foldResearchRunEvents([writeAt('/ws/drt_demo/topics.md')], { cwd: '/ws/drt_demo' }).slug, 'demo')
+  assert.equal(foldResearchRunEvents([writeAt('topics.md')], { cwd: '/ws/drt_demo' }).slug, 'demo')
+})

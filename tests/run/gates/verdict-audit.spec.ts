@@ -657,6 +657,16 @@ test('BUG-876：stripCitations 中英全角引用同剥 + parseSessionFacts 读 
   assert.deepEqual(facts.boundSlugs, ['demo'], 'write 路径里的 bundle slug 必须可读作写绑归属')
 })
 
+// 负例留证 2026-12-27：BUG-1242 —— parseSessionFacts 的 boundSlugs 也必须用 session cwd 锚定，
+// 否则绝对路径写会绑定到祖先 drt_projects，session-owner 判据错杀本 bundle 的 Lead。
+test('BUG-1242 parseSessionFacts：绝对路径写绑按 session cwd 锚定', () => {
+  const text = [
+    JSON.stringify({ type: 'session', version: 4, id: 'c1', cwd: '/Users/alice/drt_projects', delegationDepth: 1, agentPreset: 'lead' }),
+    JSON.stringify({ type: 'tool/call', data: { name: 'write', arguments: JSON.stringify({ file_path: '/Users/alice/drt_projects/drt_demo/topics.md' }) } }),
+  ].join('\n')
+  assert.deepEqual(parseSessionFacts(text).boundSlugs, ['demo'])
+})
+
 test('BUG-876：critic 的 parentSession 必须是本 bundle 的 Lead（写绑 slug），跨 run 重放红', () => {
   const raw = rawOf([ITEM])
   const child = { preset: 'critic', depth: 1, parentSession: 'lead-1', assistantTexts: [raw], toolNames: ['read'] }

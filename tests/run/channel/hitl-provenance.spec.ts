@@ -144,6 +144,13 @@ test('attributionBundleOf：写命中盖过立项窗口的预检读（计划确�
   assert.equal(attributionBundleOf([kickoffAsk(), readInto('old'), writeInto('new')]), 'new')
 })
 
+// 负例留证 2026-12-27：BUG-1242 —— HITL2 代答 provenance 的归属也必须用 workspaceRoot 锚定。
+test('BUG-1242 attributionBundleOf：祖先 drt_* 不抢写命中 slug', () => {
+  const writeAbs = call('write', { file_path: '/Users/alice/drt_projects/drt_demo/question.md' })
+  assert.equal(attributionBundleOf([writeAbs], '/Users/alice/drt_projects'), 'demo')
+  assert.equal(attributionBundleOf([writeAbs]), 'projects', '无 workspaceRoot 的旧调用保持原样')
+})
+
 // ── appendDecisionsRow（BUG-041 的写盘半边，2026-10-21 六维卫生轮补守卫）──
 // 负例留证 2026-10-21：BUG-041——run-kickoff 自由文本关闭挂起（官方恢复手段）的落账函数此前
 //   零测试消费（export 级对账实证；同形事故 BUG-014/041 均「声称写盘实际没写」）。红绿实录：

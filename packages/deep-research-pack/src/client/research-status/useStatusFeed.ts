@@ -158,6 +158,7 @@ export function useStatusFeed(props: ResearchStatusTabProps): StatusFeed {
     .map(m => m.id)
     .sort()
     .join(',')
+  const cwd = sessionId === undefined ? undefined : runSource(sessionId).root
 
   // ① journal 流 → 活动行 + HITL 谓词 + 会话绑定输入
   useEffect(() => {
@@ -214,7 +215,7 @@ export function useStatusFeed(props: ResearchStatusTabProps): StatusFeed {
           if (frame.kind === 'event' && wasPending !== next.pending) {
             scheduleControlRescan()
           }
-          const nextTrust = bindingTrust(events)
+          const nextTrust = bindingTrust(events, cwd)
           dispatch({
             kind: 'journal-frame',
             events,
@@ -232,7 +233,7 @@ export function useStatusFeed(props: ResearchStatusTabProps): StatusFeed {
       controller.abort()
       if (debounceTimer !== null) clearTimeout(debounceTimer)
     }
-  }, [sessionId, follow, revealStatusTab])
+  }, [sessionId, follow, revealStatusTab, cwd])
 
   // 切换会话时重开状态页签（F1）：仅在"上一个会话正被观察"时触发；初始挂载与
   // 未观察会话之间的切换不动作（不覆盖用户刻意收起的常态——只在观察被切断时续上）。
@@ -493,7 +494,6 @@ export function useStatusFeed(props: ResearchStatusTabProps): StatusFeed {
   // 交付事实（issue 2026-10-19）：`present` 声明 = 交付的机械判据（node-gate 门②）；`final.md`
   // 在场只说明"有终稿可审"（综合步就落盘），两者不可互相顶替——⑤ 的措辞与门都由此分流。
   // 作用域仅限当前 boundSlug（跨 run 不继承旧交付），且 v2+ rerun 在飞期间不得以旧交付假绿并吞报错（BUG-601）。
-  const cwd = sessionId === undefined ? undefined : props.runSource(sessionId).root
   const activeBoundSlug = activeTrust.kind === 'bound' ? activeTrust.slug : null
   const rawDelivery = useMemo(
     () => (activeBoundSlug === null ? null : (latestFinalDeliveryForSlug(journalEvents, cwd, activeBoundSlug) ?? receiptDelivery)),

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "scope": "全量闭集：D-1（24）+ D-2（17）+ 批 A–G（BUG-160..218，49）+ 2026-12-05 批 BUG-640..656 + 2026-12-21 至 2026-12-23 classics 第三至第七轮（BUG-910–1196）；oracleType 与 asset-ledger 同源双向对账；反向：守卫标题声称的 BUG-nnn（≥191）必须入账。最新覆盖 BUG-1237。",
+  "scope": "全量闭集：D-1（24）+ D-2（17）+ 批 A–G（BUG-160..218，49）+ 2026-12-05 批 BUG-640..656 + 2026-12-21 至 2026-12-23 classics 第三至第七轮（BUG-910–1196）；oracleType 与 asset-ledger 同源双向对账；反向：守卫标题声称的 BUG-nnn（≥191）必须入账。最新覆盖 BUG-1247。",
   "bugs": [
     {
       "id": "BUG-001",
@@ -8483,6 +8483,70 @@
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "把 settingsLeakHits 的 Shortcuts 正则改回 /Shortcuts/i → settings-leak.test 红"
+    },
+    {
+      "id": "BUG-1240",
+      "mechanism": "HITL2 守卫以含 question.md/run.md 的真实 bundle 身份定位（cwd 的 drt_* 基名不再当 bundle），会话写绑定优先于 cwd",
+      "guard": "tests/pack/guards/guards-effect.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "让 locateBundleForAskGuard 回退为 cwd basename 即 bundle → BUG-1240 矩阵红"
+    },
+    {
+      "id": "BUG-1241",
+      "mechanism": "listDrtBundlesSync 跟随工作区内 symlink（realpath containment），越界 symlink 枚举整体 fail-closed",
+      "guard": "tests/pack/guards/guards-effect.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "过滤 isSymbolicLink() 或忽略越界 → BUG-1241 runtime 用例红"
+    },
+    {
+      "id": "BUG-1242",
+      "mechanism": "extractSlugFromToolArgs / latestWriteBundleSlugOf / sessionBindingOf 用 workspaceRoot 锚定，祖先 drt_* 不抢 slug",
+      "guard": "tests/pack/guards/guards-effect.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "去掉 workspaceRoot 锚定 → 对应矩阵用例红"
+    },
+    {
+      "id": "BUG-1243",
+      "mechanism": "latestWriteBundleSlugOf 与 sessionBindingOf 先经 ownSessionEventsOf 裁掉 seeded/fork 继承前缀",
+      "guard": "tests/pack/guards/guards-effect.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "去掉 sessionHeader/ownSessionEventsOf → 对应矩阵用例红"
+    },
+    {
+      "id": "BUG-1244",
+      "mechanism": "HITL2 审查工件判据改为非空 review.md + 可解析且同判 readiness，空文件不再算",
+      "guard": "tests/pack/guards/guards-effect.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "退回 existsSync 只看在场 → BUG-1244 矩阵红"
+    },
+    {
+      "id": "BUG-1245",
+      "mechanism": "多 bundle ambiguous 下全部候选 quick_factual 时豁免可达，standard 仍 fail-closed",
+      "guard": "tests/pack/guards/guards-effect.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "去掉 allQuick 分支 → 对应矩阵用例红"
+    },
+    {
+      "id": "BUG-1246",
+      "mechanism": "isReadinessDeclarationTarget / isCriticRestrictedTarget 去掉非 bundle 的纯形状兜底",
+      "guard": "tests/pack/guards/guards-effect.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "恢复 READINESS_BUNDLE_REL_RE.test(norm) 兜底 → 对应矩阵用例红"
+    },
+    {
+      "id": "BUG-1247",
+      "mechanism": "latestWriteBundleSlugOf 仅信 callId 配对的成功 tool/result，失败/缺失/未知结果不改绑定",
+      "guard": "tests/pack/guards/guards-effect.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "回到只扫 tool/call → 对应矩阵用例红"
     }
   ]
 }

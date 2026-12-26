@@ -105,8 +105,13 @@ function eventTimeMs(value: unknown): number | null {
   return null
 }
 
-function slugFromToolArgs(name: string, args: unknown): string | null {
-  return extractSlugFromToolArgs(name, args, RUN_SLUG_RE)
+function slugFromToolArgs(name: string, args: unknown, workspaceRoot: string | null): string | null {
+  return extractSlugFromToolArgs(
+    name,
+    args,
+    RUN_SLUG_RE,
+    workspaceRoot === null ? {} : { workspaceRoot },
+  )
 }
 
 function hitlKindFromArgs(args: unknown): ResearchRunHitlKind {
@@ -253,7 +258,7 @@ export function applyResearchRunEvent(
       }
     }
     const kickoffAdd = isResearchBriefSkill(name, args)
-    const slug = slugFromToolArgs(name, args)
+    const slug = slugFromToolArgs(name, args, state.cwd)
     if (!kickoffAdd && slug === null) return state
     const writeSlug = slug !== null && WRITE_TOOLS.has(name) ? slug : state.writeSlug
     const readSlug = slug !== null && !WRITE_TOOLS.has(name) && state.writeSlug === null ? slug : state.readSlug

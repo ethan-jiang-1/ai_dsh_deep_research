@@ -621,7 +621,7 @@ try {
     // 分支——旧字典序 activeBundle 在无关在飞 bundle 在场时误归（两次实测）。journal **现读**
     // （答案落地后 lead 可能已追加事件；绑定只增不减，现读信号面最全）。
     const eventsNow = pendingLogPath !== null ? readSessionEvents(pendingLogPath).events : []
-    const attributed = attributionBundleOf(eventsNow)
+    const attributed = attributionBundleOf(eventsNow, wsRoot)
     const pickNote = intentFailed ? `${PICK}（意图不符实录：目标未达成，见对账输出——事实仍记账）` : PICK
     if (attributed === null) {
       // 无写命中 = HITL1 窗口常态（澄清先于 bundle 实例化）或仅读绑定（预检/恢复，证据不足
