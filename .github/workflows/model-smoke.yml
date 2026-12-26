@@ -103,12 +103,17 @@ jobs:
       - name: Preflight (key must be present)
         env:
           DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+          KIMI_CN_API_KEY: ${{ secrets.KIMI_CN_API_KEY }}
         run: |
           if [ -z "${DEEPSEEK_API_KEY}" ]; then
             echo "::error::DEEPSEEK_API_KEY 未配置——Critic 校准 L4 必须真跑模型，不能把未跑伪装成绿。"
             exit 1
           fi
-          echo "preflight OK: DEEPSEEK_API_KEY 在场"
+          if [ -z "${KIMI_CN_API_KEY}" ]; then
+            echo "::error::KIMI_CN_API_KEY 未配置——Critic 校准必须同时跑异厂商盲评，不能只有同源评委。"
+            exit 1
+          fi
+          echo "preflight OK: DEEPSEEK_API_KEY + KIMI_CN_API_KEY 在场"
       - name: Checkout (with pinned DSH submodule)
         uses: actions/checkout@v5
         with:
@@ -124,16 +129,29 @@ jobs:
       - name: Materialize dev credentials
         env:
           DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+          KIMI_CN_API_KEY: ${{ secrets.KIMI_CN_API_KEY }}
         run: |
           umask 077
           mkdir -p runtime/harness-home
-          printf 'version: 1\nrefs:\n  DEEPSEEK_API_KEY: %s\n' "$DEEPSEEK_API_KEY" > runtime/harness-home/.credentials.yaml
+          printf 'version: 1\nrefs:\n  DEEPSEEK_API_KEY: %s\n  KIMI_CN_API_KEY: %s\n' "$DEEPSEEK_API_KEY" "$KIMI_CN_API_KEY" > runtime/harness-home/.credentials.yaml
 
       # 预注册淘汰线：J < 0.55 或任一 |ΔJ|/|ΔTPR|/|ΔTNR| 越界 → probe exit 1。
-      # --runs 3 由 eval-stats 输出无偏 pass^k / CI95；报告保留逐题 TPR/TNR/leniency。
+      # --runs 3 由 eval-stats 输出无偏 pass^k / CI95；--rubric-inversion 交换应拒/应放行
+      # 的判读方向，抓顺向 Rubric 下的位置/顺从偏置；两者都是常规 L4 的必跑项。
       - name: Critic calibration (24 cases, 3 independent runs)
         env:
           DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
         run: |
           source tools/env.sh
-          node probes/behavior/critic-calibration-probe.ts --runs 3 --json runtime/smoke-workspace/critic-calibration-eval.json --report runtime/smoke-workspace/critic-calibration-eval.md
+          node probes/behavior/critic-calibration-probe.ts --runs 3 --rubric-inversion --json runtime/smoke-workspace/critic-calibration-eval.json --report runtime/smoke-workspace/critic-calibration-eval.md
+
+      # 异厂商盲评：用同一公开语料、不同 provider（pi-ai → moonshotai-cn）再跑 3 轮。
+      # 该校准探针只向模型给题面，不给 expected_verdict/expected_reject（盲评），并保留逐题
+      # 输出供人审原始 transcript；缺 KIMI_CN_API_KEY 时 preflight 已硬失败，不静默跳过。
+      - name: Critic calibration cross-vendor (Kimi, 3 independent runs)
+        env:
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+          KIMI_CN_API_KEY: ${{ secrets.KIMI_CN_API_KEY }}
+        run: |
+          source tools/env.sh
+          node probes/behavior/critic-calibration-probe.ts --judge-provider pi-ai --pi-ai-provider moonshotai-cn --pi-ai-model kimi-k2.6 --api-key-env KIMI_CN_API_KEY --runs 3 --rubric-inversion --json runtime/smoke-workspace/critic-calibration-cross-vendor-eval.json --report runtime/smoke-workspace/critic-calibration-cross-vendor-eval.md

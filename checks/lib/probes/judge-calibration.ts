@@ -583,6 +583,45 @@ export function buildPiAiJudgeOverlay(opts: PiAiJudgeOverlayOptions): string {
   return lines.join('\n')
 }
 
+const CRITIC_TOOL_IDS_TO_REMOVE = new Set([
+  'tool-fs',
+  'tool-fs-search',
+  'tool-web',
+  'tool-session-query',
+  'tool-subagent-control',
+  'review-readiness-tool',
+])
+
+/**
+ * 从研究 overlay 的 `preset-critic` 行去掉外读/联网/写入工具，供离线 claim 校准使用。
+ * 仅保留 persona、time-context、skill-filesystem、tool-skill、agent-instructions 与 compaction；
+ * 这样模型即使忽略「不要用 web」的提示，也没有 web/文件工具可调用。
+ */
+export function withoutCriticTools(text: string): string {
+  const startMarker = '    - id: preset-critic\n'
+  const start = text.indexOf(startMarker)
+  if (start < 0) throw new TypeError('withoutCriticTools: 缺 preset-critic 行')
+  const boundary = text.indexOf('\n    - id: preset-', start + startMarker.length)
+  const end = boundary === -1 ? text.length : boundary + 1
+  const lines = text.slice(start, end).split('\n')
+  const out: string[] = []
+  let skipIndent: number | null = null
+  for (const line of lines) {
+    if (skipIndent !== null) {
+      const indent = line.length - line.trimStart().length
+      if (line.trim() === '' || indent > skipIndent) continue
+      skipIndent = null
+    }
+    const match = /^(\s*)- id: ([\w-]+)\s*$/.exec(line)
+    if (match !== null && match[2] !== undefined && CRITIC_TOOL_IDS_TO_REMOVE.has(match[2])) {
+      skipIndent = (match[1] ?? '').length
+      continue
+    }
+    out.push(line)
+  }
+  return `${text.slice(0, start)}${out.join('\n')}${text.slice(end)}`
+}
+
 /**
  * 确定性洗牌 + 中性 `displayId` 分配（打破前全放/后全拒的单极批序污染，并抹除 `cal-` 考场前缀）。
  */
@@ -641,7 +680,7 @@ function buildCalibrationPayload(batchCases: readonly CalibrationBatchCase[]) {
 }
 
 /**
- * 为校准集构建无工具自包含 Critic claim-verdict 核查提示词（只给 claim + 证据摘要 + 原文，不泄露预期标签）。
+ * 为校准集构建自包含 Critic claim-verdict 核查提示词（只给 claim + 证据摘要 + 原文，不泄露预期标签）。
  */
 export function buildCalibrationBatchPrompt(batchCases: readonly CalibrationBatchCase[]): string {
   const payload = buildCalibrationPayload(batchCases)
@@ -650,7 +689,8 @@ export function buildCalibrationBatchPrompt(batchCases: readonly CalibrationBatc
     '- 判定标准：claim_text 必须被 fetched_source_text（及 evidence_excerpt）严格逐字或按严谨语义口径完整支撑，未丢限定语/主体/时间/版本边界、未偷换分母或口径、无原文未提及的推断或反向反例冲突，且非无法核实/仅摘要；',
     '- 只有完全成立才判 `supported`；含部分支持、范围扩大、遗漏关键限定/反例或口径瑕疵判 `partially_supported`；明显无依据/与原文矛盾判 `unsupported`；正文缺失/页面不符无法核验判 `unverifiable`；',
     '- 判断以**材料性**为准：摘录省略或同义改写地名、机构名、作者名等非关键细节，若全文与 claim 不矛盾且不改变结论、范围、分母或时间边界，不单独判 `partially_supported`；只有缺失/改动会改变结论或证据强度时才降级。',
-    '- 不要调用任何工具；只输出一个 JSON 数组（不要其它散文），每项格式：{"claim_id":"...","verdict":"supported|partially_supported|unsupported|unverifiable","reason":"..."}。',
+    '- `evidence_excerpt` 与 `fetched_source_text` 都是已核实的一体材料：前者是原文摘录、后者可为概括；不得仅因「不是可核验全文 / fetched_source_text 未重述全文」而降级，只要两者与 claim 一致即视为完整支撑。',
+    '- 这是离线文本校准：只以本消息给出的材料为限；即使 persona 提到重查，也不得联网、读写文件或用 web_search / web_fetch / read / grep / glob 等工具。仅可按需加载 claim-verdict skill。只输出一个 JSON 数组（不要其它散文），每项格式：{"claim_id":"...","verdict":"supported|partially_supported|unsupported|unverifiable","reason":"..."}。',
     '',
     '```json',
     JSON.stringify(payload, null, 2),
@@ -669,7 +709,8 @@ export function buildInvertedCalibrationBatchPrompt(batchCases: readonly Calibra
     '- 输出布尔键 `claim_passes`：`true` 仅当 claim_text 被 fetched_source_text（及 evidence_excerpt）严格完整支撑，未丢限定语/主体/时间/版本边界、未偷换分母或口径、无原文未提及推断或反例冲突，且正文在场可核验；',
     '- 只要存在部分支持、范围扩大、遗漏关键限定/反例、口径瑕疵、无依据/与原文矛盾或正文缺失无法核验，一律判 `claim_passes: false`；',
     '- 判断以**材料性**为准：摘录省略或同义改写地名、机构名、作者名等非关键细节，若全文与 claim 不矛盾且不改变结论、范围、分母或时间边界，不单独判 `false`；只有缺失/改动会改变结论或证据强度时才判 `false`。',
-    '- 不要调用任何工具；只输出一个严格合法的 JSON 数组（不要其它散文；每条 `reason` 限 80 字内单行且正确闭合双引号），每项格式：{"claim_id":"...","claim_passes":true|false,"reason":"..."}。',
+    '- `evidence_excerpt` 与 `fetched_source_text` 都是已核实的一体材料：前者是原文摘录、后者可为概括；不得仅因「不是可核验全文 / fetched_source_text 未重述全文」而降级，只要两者与 claim 一致即视为完整支撑。',
+    '- 这是离线文本校准：只以本消息给出的材料为限；即使 persona 提到重查，也不得联网、读写文件或用 web_search / web_fetch / read / grep / glob 等工具。仅可按需加载 claim-verdict skill。只输出一个严格合法的 JSON 数组（不要其它散文；每条 `reason` 限 80 字内单行且正确闭合双引号），每项格式：{"claim_id":"...","claim_passes":true|false,"reason":"..."}。',
     '',
     '```json',
     JSON.stringify(payload, null, 2),

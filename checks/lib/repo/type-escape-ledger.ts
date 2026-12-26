@@ -1,4 +1,4 @@
-// type-escape-ledger.ts — M1 类型逃逸的逐 occurrence 豁免账本与只降不升棘轮。
+// type-escape-ledger.ts — M1 类型逃逸的逐 occurrence 豁免账本与只降不升棘轮（v4：含 tests）。
 //
 // 旧实现只有 file -> count 的数值上限：短视 Agent 加一个 `as any` 再把同一文件的 cap +1
 // 就能通过。这里把非 seam 的存量改成逐条 fingerprint 账本，每条都必须有 reason /
@@ -12,6 +12,7 @@ import { syntaxFingerprint } from './no-unknown-casts.ts'
 export const TYPE_ESCAPE_LEDGER_PATH = 'checks/type-escape-baseline.json'
 const PACK_SRC = 'packages/deep-research-pack/src'
 const MCP_SRC = 'mcp/src'
+const TESTS_SRC = 'tests'
 
 export interface TypeEscapeOccurrence {
   readonly file: string
@@ -88,14 +89,16 @@ function collectTsFiles(rootDir: string, label: string): string[] {
   return files
 }
 
-/** 扫描 `packages/deep-research-pack/src` 与 `mcp/src`（后者永久零豁免）的当前工作树。 */
+/** 扫描 `packages/deep-research-pack/src`、`mcp/src`（永久零豁免）与 `tests` 的当前工作树。 */
 export function scanTypeEscapeOccurrences(root: string): TypeEscapeOccurrence[] {
   const packFiles = collectTsFiles(join(root, PACK_SRC), PACK_SRC)
   const mcpFiles = collectTsFiles(join(root, MCP_SRC), MCP_SRC)
+  const testFiles = collectTsFiles(join(root, TESTS_SRC), TESTS_SRC)
   const packBase = join(root, 'packages/deep-research-pack')
   const occurrences = [
     ...packFiles.map(abs => findTypeEscapeOccurrences(relative(packBase, abs).split(sep).join('/'), readFileSync(abs, 'utf8'))),
     ...mcpFiles.map(abs => findTypeEscapeOccurrences(relative(root, abs).split(sep).join('/'), readFileSync(abs, 'utf8'))),
+    ...testFiles.map(abs => findTypeEscapeOccurrences(relative(root, abs).split(sep).join('/'), readFileSync(abs, 'utf8'))),
   ].flat()
   return occurrences.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line || a.fingerprint.localeCompare(b.fingerprint))
 }
@@ -109,7 +112,7 @@ function nonEmptyString(record: Record<string, unknown>, key: string, label: str
 /** 解析并校验逐 occurrence 账本；过期、缺元数据、非法 fingerprint 都 fail-loud。 */
 export function parseTypeEscapeLedger(raw: unknown): TypeEscapeLedger {
   if (!isRecord(raw)) throw new Error(`${TYPE_ESCAPE_LEDGER_PATH} 必须为对象`)
-  if (raw.version !== 3) throw new Error(`${TYPE_ESCAPE_LEDGER_PATH}.version 必须为 3`)
+  if (raw.version !== 4) throw new Error(`${TYPE_ESCAPE_LEDGER_PATH}.version 必须为 4`)
   if (!isRecord(raw.seamCaps)) throw new Error(`${TYPE_ESCAPE_LEDGER_PATH}.seamCaps 必须为对象`)
   const seamCaps: Record<string, number> = {}
   for (const [file, cap] of Object.entries(raw.seamCaps)) {
@@ -123,7 +126,7 @@ export function parseTypeEscapeLedger(raw: unknown): TypeEscapeLedger {
     if (!isRecord(value)) throw new Error(`${TYPE_ESCAPE_LEDGER_PATH}.waivers[${index}] 必须为对象`)
     const label = `${TYPE_ESCAPE_LEDGER_PATH}.waivers[${index}]`
     const file = nonEmptyString(value, 'file', label)
-    if (!/^src\/.+\.tsx?$/u.test(file)) throw new Error(`${label}.file 不在 pack src：${file}`)
+    if (!/^(?:src\/|tests\/).+\.tsx?$/u.test(file)) throw new Error(`${label}.file 不在 pack src 或 tests：${file}`)
     if (Object.hasOwn(seamCaps, file)) throw new Error(`${label} 指向 seam 文件，应使用 seamCaps：${file}`)
     const fingerprint = nonEmptyString(value, 'fingerprint', label)
     if (!/^[a-f0-9]{64}$/u.test(fingerprint)) throw new Error(`${label}.fingerprint 非法`)
@@ -140,7 +143,7 @@ export function parseTypeEscapeLedger(raw: unknown): TypeEscapeLedger {
       approvedBy: nonEmptyString(value, 'approvedBy', label),
     }
   })
-  return { version: 3, seamCaps, waivers }
+  return { version: 4, seamCaps, waivers }
 }
 
 /** 读取并校验逐 occurrence 账本；过期、缺元数据、非法 fingerprint 都 fail-loud。 */

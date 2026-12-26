@@ -32,7 +32,7 @@
     "typecheck": "tsc -b packages/deep-research-pack --pretty false && tsc -b mcp --pretty false && tsc -p tsconfig.scripts.json --pretty false && tsc --noEmit --composite false --incremental false -p tsconfig.tests.json --pretty false && tsc --noEmit --composite false --incremental false -p tsconfig.tests.client.json --pretty false",
     "typecheck:noemit": "tsc --noEmit -p packages/deep-research-pack/tsconfig.host.json --pretty false && tsc --noEmit -p packages/deep-research-pack/tsconfig.client.json --pretty false && tsc --noEmit -p mcp/tsconfig.json --pretty false && tsc -p tsconfig.scripts.json --pretty false && tsc --noEmit --composite false --incremental false -p tsconfig.tests.json --pretty false && tsc --noEmit --composite false --incremental false -p tsconfig.tests.client.json --pretty false",
     "release:check": "node checks/release/release-check.ts",
-    "dsh": "node --import tsx/esm vendor/dsh/apps/cli/src/bin.ts",
+    "dsh": "node --import tsx/esm tools/channel/run-dsh.ts",
     "demo": "node tools/channel/demo-showcase.ts",
     "test:coverage": "vitest run --project spec --coverage",
     "test:coverage:src": "node tools/test/src-coverage.ts",

@@ -215,6 +215,23 @@ export function extractSlugFromToolArgs(name: string, args: unknown, slugRe: Reg
   return null
 }
 
+/**
+ * 从事件序列里取最后一次写文件工具命中的 `drt_<slug>`（会话→当前 run 的弱绑定核心）。
+ * 只认 `WRITE_TOOLS` 的参数路径，不扫用户文案；供同步 tool guard 与客户端 binding fold 共用。
+ */
+export function latestWriteBundleSlugOf(events: readonly unknown[], slugRe: RegExp): string | undefined {
+  let found: string | undefined
+  for (const event of events) {
+    const e = asRecord(event)
+    if (e === null || e.type !== 'tool/call') continue
+    const data = asRecord(e.data)
+    if (data === null || typeof data.name !== 'string' || !WRITE_TOOLS.has(data.name)) continue
+    const slug = extractSlugFromToolArgs(data.name, data.arguments, slugRe)
+    if (slug !== null) found = slug
+  }
+  return found
+}
+
 /** 解码后的轻量 journal 事件信封（供 activity-fold / member-activity 共享）。 */
 export type DecodedJournalEnvelope =
   | {

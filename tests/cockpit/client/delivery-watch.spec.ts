@@ -1,5 +1,5 @@
 // delivery-watch.spec.ts — 交付监听：live present → 打开终稿（R4 升级为 structured AbortController + structuredClone 流控）。
-import { test } from 'vitest'
+import { test, vi } from 'vitest'
 import assert from 'node:assert/strict'
 import { SessionId } from '@deepseek-ai/dsh-session/types'
 import { watchDelivery } from '../../../packages/deep-research-pack/src/client/contract/delivery-watch.ts'
@@ -102,17 +102,22 @@ test('BUG-909 clean end 后自动退避重订（不靠 mounted 通知）；报�
     activeElement: () => null,
     onError: () => {},
   })
-  await flush()
-  assert.equal(followCount, 1)
-  // BUG-909：clean end 不再静默停更 —— 1s 后自动重订，无需 mounted 通知。
-  await new Promise(resolve => setTimeout(resolve, 1_100))
-  assert.equal(followCount, 2, 'clean end 后必须自动重订')
-  assert.deepEqual(opened.map(([, p]) => p), ['drt_x/final/v1.md', 'drt_x/final/v2.md'])
-  // 下一次自动重订（2s 后）抛错 → finally 复位 followed → mounted 通知可立即重订。
-  failNext = true
-  await new Promise(resolve => setTimeout(resolve, 2_100))
-  for (const fn of listeners) fn()
-  await flush()
-  assert.equal(followCount, 4, '流报错后同会话 sync 也必须重订')
-  dispose()
+  vi.useFakeTimers()
+  try {
+    await vi.advanceTimersByTimeAsync(10)
+    assert.equal(followCount, 1)
+    // BUG-909：clean end 不再静默停更 —— 1s 后自动重订，无需 mounted 通知。
+    await vi.advanceTimersByTimeAsync(1_100)
+    assert.equal(followCount, 2, 'clean end 后必须自动重订')
+    assert.deepEqual(opened.map(([, p]) => p), ['drt_x/final/v1.md', 'drt_x/final/v2.md'])
+    // 下一次自动重订（2s 后）抛错 → finally 复位 followed → mounted 通知可立即重订。
+    failNext = true
+    await vi.advanceTimersByTimeAsync(2_100)
+    for (const fn of listeners) fn()
+    await vi.advanceTimersByTimeAsync(10)
+    assert.equal(followCount, 4, '流报错后同会话 sync 也必须重订')
+  } finally {
+    vi.useRealTimers()
+    dispose()
+  }
 })

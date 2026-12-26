@@ -20,6 +20,7 @@ import {
   planCalibrationOrder,
   resolveHoldoutCasesPath,
   runJudgeCalibrationSelfChecks,
+  withoutCriticTools,
 } from '../../../checks/lib/probes/judge-calibration.ts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
@@ -196,6 +197,20 @@ test('critic-calibration ⑥：--holdout-dir 只接受仓外目录 + cases.json�
   assert.match(probeSource, /buildInvertedCalibrationBatchPrompt/)
   assert.match(probeSource, /parseInvertedCriticBatchVerdicts/)
   assert.match(probeSource, /rubric-inversion/)
+})
+
+test('critic-calibration ⑧b：离线校准的 Critic overlay 去掉文件/联网/会话工具，保留 skill 与 persona', () => {
+  const base = readFileSync(join(ROOT, 'tools', 'record', 'research.overlay.yml'), 'utf8')
+  const transformed = withoutCriticTools(base)
+  const start = transformed.indexOf('    - id: preset-critic\n')
+  const end = transformed.indexOf('\n    - id: preset-', start + 1)
+  const critic = transformed.slice(start, end === -1 ? undefined : end)
+  for (const id of ['tool-fs', 'tool-fs-search', 'tool-web', 'tool-session-query', 'tool-subagent-control', 'review-readiness-tool']) {
+    assert.doesNotMatch(critic, new RegExp(`- id: ${id}\\b`), `Critic 校准不该还有 ${id}`)
+  }
+  assert.match(critic, /- id: tool-skill\b/)
+  assert.match(critic, /- id: persona\b/)
+  assert.notEqual(start, -1)
 })
 
 test('critic-calibration ⑦：确定性洗牌打破单极顺序污染，且中性 display_id 零 cal- 泄露', () => {

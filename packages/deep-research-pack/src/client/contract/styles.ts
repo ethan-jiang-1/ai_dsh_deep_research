@@ -182,14 +182,16 @@ export function installSemanticTextTokenStyles(): () => void {
  */
 const FINAL_PRINT_RULES = [
   '@media print {',
-  '  html, body { background: #fff !important; height: auto !important; overflow: visible !important; } /* token-exempt: print paper is fixed white */',
-  '  [data-shell-bottom], [data-shell-overlay], [data-conversation-session] { display: none !important; }',
-  '  [data-testid="research-sidebar-shell"], .FGIY2q_centerCol, .FGIY2q_mainPanel { display: none !important; }',
-  '  .FGIY2q_frame { display: block !important; height: auto !important; min-height: 0 !important; overflow: visible !important; }',
-  '  .FGIY2q_rightbarCol { width: 100% !important; height: auto !important; min-height: 0 !important; overflow: visible !important; }',
-  '  [data-sidebar-right-panel] { position: static !important; width: 100% !important; max-width: none !important; height: auto !important; overflow: visible !important; border: none !important; }',
-  '  [data-sidebar-right-panel] .tabBody { overflow: visible !important; height: auto !important; min-height: 0 !important; }',
-  '  [data-sidebar-right-panel] [role="tablist"] { display: none !important; }',
+  `  html[${MARKER}], html[${MARKER}] body { background: #fff !important; height: auto !important; overflow: visible !important; } /* token-exempt: print paper is fixed white */`,
+  `  html[${MARKER}] [data-shell-bottom], html[${MARKER}] [data-shell-overlay], html[${MARKER}] [data-conversation-session], html[${MARKER}] [data-testid="research-sidebar-shell"] { display: none !important; }`,
+  // AppFrame 的 CenterColumn 紧邻 RightbarColumn；用稳定的 data-rightbar-col 结构锚点，
+  // 不引用 CSS Modules 哈希类名（上游 pin 更新后会重算 hash）。
+  `  html[${MARKER}] :has(+ [data-rightbar-col]) { display: none !important; }`,
+  `  html[${MARKER}] :has(> [data-rightbar-col]) { display: block !important; height: auto !important; min-height: 0 !important; overflow: visible !important; }`,
+  `  html[${MARKER}] [data-rightbar-col] { width: 100% !important; height: auto !important; min-height: 0 !important; overflow: visible !important; }`,
+  `  html[${MARKER}] [data-sidebar-right-panel] { position: static !important; width: 100% !important; max-width: none !important; height: auto !important; overflow: visible !important; border: none !important; }`,
+  `  html[${MARKER}] [data-sidebar-right-panel] .tabBody { overflow: visible !important; height: auto !important; min-height: 0 !important; }`,
+  `  html[${MARKER}] [data-sidebar-right-panel] [role="tablist"] { display: none !important; }`,
   '}',
 ]
 

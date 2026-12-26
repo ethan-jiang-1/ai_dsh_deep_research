@@ -9,7 +9,7 @@ import { compareTypeEscapeLedgers, parseTypeEscapeLedger, TYPE_ESCAPE_LEDGER_PAT
 import { isRecord } from '../../checks/lib/shared/unknown-readers.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
-const empty: TypeEscapeLedger = { version: 3, seamCaps: {}, waivers: [] }
+const empty: TypeEscapeLedger = { version: 4, seamCaps: {}, waivers: [] }
 
 function arg(name: string, fallback: string): string {
   const index = process.argv.indexOf(name)
@@ -26,7 +26,7 @@ function blob(spec: string): { readonly ledger: TypeEscapeLedger; readonly legac
   const result = git(['show', spec])
   if (result.status !== 0) return null
   const raw: unknown = JSON.parse(result.stdout)
-  if (isRecord(raw) && raw.version === 2) return { ledger: empty, legacy: true }
+  if (isRecord(raw) && (raw.version === 2 || raw.version === 3)) return { ledger: empty, legacy: true }
   return { ledger: parseTypeEscapeLedger(raw), legacy: false }
 }
 
@@ -38,7 +38,7 @@ if (currentBlob === null) {
   process.exit(1)
 }
 if (baseBlob === null || baseBlob.legacy) {
-  console.log(`type-escape-ratchet: ${baseRev} 是 legacy v2 或缺失，跳过首次迁移比较（当前 ${currentBlob.ledger.waivers.length} waivers）`)
+  console.log(`type-escape-ratchet: ${baseRev} 是 legacy v2/v3 或缺失，跳过首次迁移比较（当前 ${currentBlob.ledger.waivers.length} waivers）`)
   process.exit(0)
 }
 const issues = compareTypeEscapeLedgers(baseBlob.ledger, currentBlob.ledger)

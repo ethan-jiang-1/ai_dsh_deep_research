@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url'
 import {
   DEFAULT_PROFILE, profileGuardDecision, staleProfileMessage,
 } from '../../../checks/lib/channel/profile-guard.ts'
+import { resolveDshHome } from '../../../checks/lib/channel/dev-home.ts'
 
 test('非默认 profile fail-loud，默认 profile 放行（BUG-237）', () => {
   assert.equal(DEFAULT_PROFILE, 'deep-research')
@@ -40,4 +41,21 @@ test('公开启动 body 对非默认 profile fail-loud，并支持显式放行�
   assert.match(text, /PROFILE.*deep-research/)
   assert.match(text, /DSH_ALLOW_STALE_PROFILE/)
   assert.match(text, /exit 2/)
+})
+
+test('pnpm dsh: 继承平台 DSH_HOME=~/.dsh 时仍默认落 runtime/harness-home', () => {
+  const root = join('/repo')
+  assert.equal(
+    resolveDshHome({ repoRoot: root, env: { DSH_HOME: '/Users/me/.dsh' } }),
+    join(root, 'runtime', 'harness-home'),
+  )
+})
+
+test('pnpm dsh: 显式 DSH_DEV_HOME 优先，并解析为绝对路径', () => {
+  const root = join('/repo')
+  assert.equal(
+    resolveDshHome({ repoRoot: root, env: { DSH_DEV_HOME: './runtime/dev-home', DSH_HOME: '/Users/me/.dsh' } }),
+    join(root, 'runtime/dev-home'),
+  )
+  assert.equal(resolveDshHome({ repoRoot: root, env: { DSH_DEV_HOME: '  ' } }), join(root, 'runtime', 'harness-home'))
 })

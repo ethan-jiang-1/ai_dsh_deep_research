@@ -1115,6 +1115,7 @@ test('BUG-913 ResearchStatusTitle：follow clean end 后有界重订，后续 as
     yield { kind: 'event', event: toolCall({ name: 'ask_user_question', callId: 'c-913', arguments: { questions: [] } }) }
   }
   type TitleProps = Parameters<typeof ResearchStatusTitle>[0]
+  vi.useFakeTimers()
   const view = render(createElement(ResearchStatusTitle, stubAs<TitleProps>({
     follow,
     useSession: selectorHookOf(stubAs<SessionSnapshot>({})),
@@ -1124,11 +1125,12 @@ test('BUG-913 ResearchStatusTitle：follow clean end 后有界重订，后续 as
   try {
     await act(async () => { await flushMicrotasks(10) })
     assert.equal(view.container.textContent, tZh('tabStatus'), '首帧 history 无 pending → idle')
-    await act(async () => { await new Promise(resolve => setTimeout(resolve, 1150)); await flushMicrotasks(10) })
+    await act(async () => { await vi.advanceTimersByTimeAsync(1150); await flushMicrotasks(10) })
     assert.equal(calls, 2, 'clean end 后应重订一次（followWithCleanEndRetry）')
     assert.equal(view.container.textContent, tZh('tabStatusPending'), '第二次订阅的 ask 应让活标题进入 pending')
   } finally {
     view.unmount()
+    vi.useRealTimers()
   }
 })
 
@@ -1150,6 +1152,7 @@ test('BUG-925 useStatusFeed：clean-end 重订的有界尾部快照不丢更早�
     await new Promise<void>((resolve) => { signal.addEventListener('abort', () => { resolve() }, { once: true }) })
   }
   const feed: { current: StatusFeed | undefined } = { current: undefined }
+  vi.useFakeTimers()
   const view = render(createElement(Harness, {
     props: makeBaseProps({ sessionId: SessionId('s-925'), follow }),
     onFeed: (f: StatusFeed) => { feed.current = f },
@@ -1157,11 +1160,12 @@ test('BUG-925 useStatusFeed：clean-end 重订的有界尾部快照不丢更早�
   try {
     await act(async () => { await flushMicrotasks(10) })
     assert.equal(feed.current?.hitl.pending, true, '首帧 ask → pending')
-    await act(async () => { await new Promise(resolve => setTimeout(resolve, 1200)); await flushMicrotasks(20) })
+    await act(async () => { await vi.advanceTimersByTimeAsync(1200); await flushMicrotasks(20) })
     assert.ok(calls >= 2, 'clean end 后重订')
     assert.equal(feed.current?.hitl.pending, true, '尾部快照不得清掉更早的 pending ask')
   } finally {
     view.unmount()
+    vi.useRealTimers()
   }
 })
 

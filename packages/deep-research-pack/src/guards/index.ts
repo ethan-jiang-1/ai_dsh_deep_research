@@ -14,10 +14,11 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { PreStepDecision } from '@deepseek-ai/dsh-agent'
 import type { Session, UserMessage } from '@deepseek-ai/dsh-session'
 import type { PostToolDecision, PreToolDecision, ToolExecution, ToolExecutionResult, ToolGuardDenial } from '@deepseek-ai/dsh-tools'
-import { getOptionalHostService } from '../host/dsh-seam.ts'
+import { getOptionalHostService, toSessionEventLikes } from '../host/dsh-seam.ts'
 import { isForeignPreset, loadPackPresetIds } from '../host/research-presets.ts'
 import { extractApplyPatchOps } from '../lib/events/patch-targets.ts'
-import { WRITE_TOOLS, toolWritePathsOf } from '../lib/events/journal-wire.ts'
+import { latestWriteBundleSlugOf, WRITE_TOOLS, toolWritePathsOf } from '../lib/events/journal-wire.ts'
+import { RUN_SLUG } from '../lib/run/run-context.ts'
 import { asRecord } from '../lib/shared/text-fold.ts'
 import {
   artifactOwnerRestriction,
@@ -201,6 +202,14 @@ function sessionHeaderCwdOf(exec: Readonly<ToolExecution>, fallbackCwd: string |
   const headerCwd: unknown = exec.agent?.session.header.cwd
   if (typeof headerCwd === 'string' && headerCwd.trim() !== '') return headerCwd
   return fallbackCwd
+}
+
+/** 同步 tool guard 不能 await readEvents；只在 ask_user_question 守卫里取最近一次写命中的 slug。 */
+function sessionWriteBundleSlug(exec: Readonly<ToolExecution>): string | undefined {
+  const session = exec.agent?.session
+  if (session === undefined || typeof session.snapshotEvents !== 'function') return undefined
+  // oxlint-disable-next-line typescript/no-deprecated -- tool guard is synchronous; readEvents is async.
+  return latestWriteBundleSlugOf(toSessionEventLikes(session.snapshotEvents()), RUN_SLUG)
 }
 
 function resolveAgentPreset(ctx: Context, agent: unknown): string | null | undefined {
@@ -572,12 +581,14 @@ export function apply(
         }
       }
       if (exec.name === 'ask_user_question' || exec.name === 'present') {
+        const sessionBundleSlug = exec.name === 'ask_user_question' ? sessionWriteBundleSlug(exec) : undefined
         const guardInput = {
           args: exec.arguments as Record<string, unknown> | undefined,
           // BUG-858：tool-present / ask_user_question 用 workingDirectory.ensure() 的会话 cwd 解析相对路径；
           // 守卫须用同一 cwd 解析、再用不可变 workspaceRoot 判 bundle 归属。
           ...(cwd === undefined ? {} : { cwd }),
           ...(workspaceRoot === undefined ? {} : { workspaceRoot }),
+          ...(sessionBundleSlug === undefined ? {} : { sessionBundleSlug }),
           io,
         }
         const reason = exec.name === 'ask_user_question'

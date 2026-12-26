@@ -38,7 +38,15 @@ const makeTabInfo = (address: string, actions: Partial<SidebarRightTabActions> =
 
 afterEach(() => {
   cleanup()
+  vi.useRealTimers()
 })
+
+/** fake-timer 下的 React 刷新：推进到期的微任务，不依赖真实墙钟。 */
+async function flushUiFake(rounds = 2): Promise<void> {
+  for (let i = 0; i < rounds; i += 1) {
+    await act(async () => { await vi.advanceTimersByTimeAsync(0) })
+  }
+}
 
 const BUNDLE = {
   drt_demo: {
@@ -505,18 +513,19 @@ test('BUG-937 ResearchEvidenceTab：copy 后 1.6s 内 insert，copy 反馈仍按
   const insertBtn = view.container.querySelector('[data-testid="evidence-insert-ref"]')
   assert.ok(copyBtn instanceof HTMLButtonElement && insertBtn instanceof HTMLButtonElement)
 
+  vi.useFakeTimers()
   fireEvent.click(copyBtn)
-  await flushUi(act, 2)
+  await flushUiFake()
   assert.equal(copyBtn.textContent, tZh('hubCopied'), 'precondition: copy shows the copied label')
   assert.equal(copied.length, 1)
 
   fireEvent.click(insertBtn)
-  await flushUi(act, 2)
+  await flushUiFake()
   assert.equal(insertBtn.textContent, tZh('graphInsertedRef'), 'precondition: insert shows the inserted label')
 
   // 越过原 copy 反馈的 1600ms 窗口：insert 不得把 copy 的复位计时清掉
-  await act(async () => { await new Promise(resolve => setTimeout(resolve, 1800)) })
-  await flushUi(act, 2)
+  await act(async () => { await vi.advanceTimersByTimeAsync(1_800) })
+  await flushUiFake()
   assert.equal(copyBtn.textContent, tZh('hubCopyPath'), 'copy 反馈必须按时回到 idle')
   assert.equal(insertBtn.textContent, tZh('graphInsertRef'), 'insert 反馈也必须回到 idle')
 })
@@ -543,21 +552,22 @@ test('BUG-937 ResearchEvidenceTab：insert 后 1.6s 内 copy，insert 反馈仍�
   const insertBtn = view.container.querySelector('[data-testid="evidence-insert-ref"]')
   assert.ok(copyBtn instanceof HTMLButtonElement && insertBtn instanceof HTMLButtonElement)
 
+  vi.useFakeTimers()
   fireEvent.click(insertBtn)
-  await flushUi(act, 2)
+  await flushUiFake()
   assert.equal(insertBtn.textContent, tZh('graphInsertedRef'))
   fireEvent.click(copyBtn)
-  await flushUi(act, 2)
+  await flushUiFake()
   assert.equal(copyBtn.textContent, tZh('hubCopied'))
 
-  await act(async () => { await new Promise(resolve => setTimeout(resolve, 1800)) })
-  await flushUi(act, 2)
+  await act(async () => { await vi.advanceTimersByTimeAsync(1_800) })
+  await flushUiFake()
   assert.equal(insertBtn.textContent, tZh('graphInsertRef'), 'insert 反馈必须按时回到 idle')
   assert.equal(copyBtn.textContent, tZh('hubCopyPath'))
 
   // 负控：地址变化立即复位两类反馈（并清掉在途 timer，不能污染新地址的反馈）
   fireEvent.click(copyBtn)
-  await flushUi(act, 2)
+  await flushUiFake()
   assert.equal(copyBtn.textContent, tZh('hubCopied'))
   address = 'dsh-resource://file/session/s1/drt_demo/evidence/e2.md'
   view.rerender(createElement(ResearchEvidenceTab, stubAs<EvidenceProps>({
@@ -567,7 +577,7 @@ test('BUG-937 ResearchEvidenceTab：insert 后 1.6s 内 copy，insert 反馈仍�
     runSource: () => run.source,
     inputActions: makeEvidenceActions(),
   })))
-  await flushUi(act)
+  await flushUiFake()
   const copyAfter = view.container.querySelector('[data-testid="evidence-copy-ref"]')
   assert.ok(copyAfter instanceof HTMLButtonElement)
   assert.equal(copyAfter.textContent, tZh('hubCopyPath'), '地址变化必须立即复位 copy 反馈')

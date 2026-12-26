@@ -27,6 +27,7 @@ import {
   isWorkspaceDefaultsTarget,
   isWorkspaceMethodLibraryTarget,
   normalizeGuardPath,
+  validateAskUserGuard,
   validatePresentGuard,
   validateSandboxEscalationGuard,
 } from '../../../packages/deep-research-pack/src/guards/policy.ts'
@@ -2746,20 +2747,37 @@ test('M1.2a+c：ask_user_question 四条硬守卫与 Lead 独占 topics/plan/fin
     assert.equal((await h.runTool('write', { file_path: 'drt_single/evidence/e1.md', content: VALID_EVIDENCE }, analyst)).isError, false)
     assert.equal((await h.runTool('write', { file_path: 'drt_single/evidence/e2.md', content: VALID_EVIDENCE }, worker)).isError, false)
 
-    // 绿 5：多 bundle 工作区（无法唯一归属）→ fail-open 放行 HITL2
+    // 红 6：多 bundle 但当前会话已写绑定 drt_single，且该 bundle 未审查 → 仍须拒，不再 fail-open。
     const secondBundle = join(cwd, 'drt_second')
     mkdirSync(secondBundle, { recursive: true })
     writeFileSync(join(secondBundle, 'question.md'), '## Research Type\nstandard\n')
+    lead.session.append('tool/call', {
+      turn: 1,
+      step: 1,
+      callId: ToolCallId('call-m12-write-binding'),
+      name: 'write',
+      arguments: JSON.stringify({ file_path: 'drt_single/topics.md', content: '# Topics\n' }),
+    })
     rmSync(join(singleBundle, 'review.md'))
     rmSync(join(singleBundle, 'review'), { recursive: true, force: true })
     const multiBundle = await h.runTool('ask_user_question', {
       timeout: -1,
       questions: [{ id: 'hitl2_delivery', header: '交付审阅', options: hitl2Options }],
     }, lead)
-    assert.equal(multiBundle.isError, false, '多 bundle 无法唯一归属时必须 fail-open 放行')
+    assert.equal(multiBundle.isError, true, '多 bundle + 当前会话写绑定仍须检查绑定 bundle 的审查工件')
+    assert.match(multiBundle.error?.message ?? '', /review\.md.*readiness\.json/)
+
+    // 绿 5：多 bundle 下，当前会话写绑定的 bundle 已有审查工件 → 放行 HITL2。
+    writeFileSync(join(singleBundle, 'review.md'), '# Review\nreadiness: FAIL\n')
+    const multiBundleBound = await h.runTool('ask_user_question', {
+      timeout: -1,
+      questions: [{ id: 'hitl2_delivery', header: '交付审阅', options: hitl2Options }],
+    }, lead)
+    assert.equal(multiBundleBound.isError, false, '多 bundle 下写绑定 bundle 有审查工件时必须放行')
 
     // 绿 6：单 bundle quick_factual 无 review.md / readiness.json → 放行 HITL2
     rmSync(secondBundle, { recursive: true, force: true })
+    rmSync(join(singleBundle, 'review.md'))
     writeFileSync(join(singleBundle, 'question.md'), '## Research Type\nquick_factual\n')
     const qfHitl2 = await h.runTool('ask_user_question', {
       timeout: -1,
@@ -2769,6 +2787,19 @@ test('M1.2a+c：ask_user_question 四条硬守卫与 Lead 独占 topics/plan/fin
   } finally {
     await h.ctx.fiber.dispose()
   }
+})
+
+test('M1.2a 多 bundle 且无会话写绑定：HITL2 守卫 fail-closed，不静默放行', () => {
+  const args = {
+    timeout: -1,
+    questions: [{ id: 'hitl2_delivery', header: '交付审阅', options: [{ label: '定稿（按现稿交付）' }] }],
+  }
+  const io = {
+    existsSync: (p: string): boolean => p === '/ws/drt_a' || p === '/ws/drt_b' || p.endsWith('/question.md'),
+    readTextSync: (p: string): string | null => p.endsWith('/question.md') ? '## Research Type\nstandard\n' : null,
+    listDrtBundlesSync: (): readonly string[] => ['drt_a', 'drt_b'],
+  }
+  assert.match(validateAskUserGuard({ args, cwd: '/ws', workspaceRoot: '/ws', io }) ?? '', /多个 drt_\* bundle/)
 })
 
 // 负例留证 2026-12-23：BUG-1142 / BUG-1167 / BUG-1168 / BUG-1171 / BUG-1172 — guards 策略与归属边界回归。

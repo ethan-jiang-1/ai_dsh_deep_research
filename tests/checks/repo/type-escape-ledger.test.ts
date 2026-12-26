@@ -19,7 +19,7 @@ const FINGERPRINT_B = 'b'.repeat(64)
 
 function ledger(overrides: Partial<TypeEscapeLedger> = {}): TypeEscapeLedger {
   return {
-    version: 3,
+    version: 4,
     seamCaps: { 'src/client/contract/dsh-seam.ts': 5 },
     waivers: [{
       file: 'src/client/apply.ts',
@@ -98,9 +98,11 @@ test('mcp/src 纳入永久零逃逸守卫：出现类型逃逸必红，清零后
   try {
     mkdirSync(join(root, 'packages', 'deep-research-pack', 'src'), { recursive: true })
     mkdirSync(join(root, 'mcp', 'src'), { recursive: true })
+    mkdirSync(join(root, 'tests'), { recursive: true })
     writeFileSync(join(root, 'packages', 'deep-research-pack', 'src', 'ok.ts'), 'export const ok = 1\n')
+    writeFileSync(join(root, 'tests', 'ok.ts'), 'export const ok = 1\n')
     writeFileSync(join(root, 'mcp', 'src', 'bad.ts'), 'export const bad = (x: unknown) => (x as { a?: string }).a\n')
-    const emptyLedger: TypeEscapeLedger = { version: 3, seamCaps: {}, waivers: [] }
+    const emptyLedger: TypeEscapeLedger = { version: 4, seamCaps: {}, waivers: [] }
     const red = verifyTypeEscapeLedger(root, emptyLedger)
     assert.ok(red.some(issue => issue.includes('mcp/src/bad.ts')), `mcp/src 逃逸必须报红，实得 ${JSON.stringify(red)}`)
 

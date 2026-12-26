@@ -80,6 +80,10 @@ test('model-smoke：Critic 校准 L4 job 跑 3 轮 pass^k，且同样受 fork/pr
   assert.match(steps, /Preflight \(key must be present\)/, 'Critic 校准必须有缺 key 硬失败 preflight')
   assert.match(steps, /DEEPSEEK_API_KEY/, 'Critic 校准必须从 secret 注入 key')
   assert.match(steps, /critic-calibration-probe\.ts --runs 3\b/, 'Critic 校准必须用 3 轮独立试验计算 pass^k')
+  assert.match(steps, /--rubric-inversion/, 'Critic 校准必须跑反转 Rubric，抓顺从/位置偏置')
+  assert.match(steps, /KIMI_CN_API_KEY/, 'Critic 校准必须跑异厂商盲评，并要求异源 key')
+  assert.match(steps, /--judge-provider pi-ai/, 'Critic 校准必须覆盖 pi-ai 异源 route')
+  assert.match(steps, /critic-calibration-cross-vendor-eval\.json/, 'Critic 校准必须留异源可机读结果')
   assert.match(steps, /--json runtime\/smoke-workspace\/critic-calibration-eval\.json/, 'Critic 校准必须留机器可读结果')
 })
 

@@ -945,15 +945,16 @@ export function validatePresentGuard(input: {
   return null
 }
 
-function locateUniqueBundleForAskGuard(
+function locateBundleForAskGuard(
   cwd: string | undefined,
   workspaceRoot: string | undefined,
+  sessionBundleSlug: string | undefined,
   io: GuardDiskIo,
-): string | null {
+): { readonly bundleAbs: string | null; readonly ambiguous: boolean } {
   if (typeof cwd === 'string' && cwd.trim() !== '') {
     const cwdTrim = cwd.trim().replaceAll('\\', '/').replace(/\/+$/, '')
     if (DRT_SEGMENT_RE.test(basename(cwdTrim)) && io.existsSync(cwdTrim)) {
-      return cwdTrim
+      return { bundleAbs: cwdTrim, ambiguous: false }
     }
   }
   const base = typeof workspaceRoot === 'string' && workspaceRoot.trim() !== ''
@@ -961,10 +962,18 @@ function locateUniqueBundleForAskGuard(
     : typeof cwd === 'string' && cwd.trim() !== ''
       ? cwd.trim()
       : null
-  if (base === null || typeof io.listDrtBundlesSync !== 'function') return null
+  if (base === null || typeof io.listDrtBundlesSync !== 'function') return { bundleAbs: null, ambiguous: false }
   const bundles = io.listDrtBundlesSync(base)
-  if (bundles === null || bundles.length !== 1 || bundles[0] === undefined) return null
-  return join(base, bundles[0])
+  if (bundles === null) return { bundleAbs: null, ambiguous: false }
+  if (sessionBundleSlug !== undefined && /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(sessionBundleSlug)) {
+    const bound = `drt_${sessionBundleSlug}`
+    if (bundles.includes(bound)) {
+      const candidate = join(base, bound)
+      if (io.existsSync(candidate)) return { bundleAbs: candidate, ambiguous: false }
+    }
+  }
+  if (bundles.length === 1 && bundles[0] !== undefined) return { bundleAbs: join(base, bundles[0]), ambiguous: false }
+  return { bundleAbs: null, ambiguous: bundles.length > 1 }
 }
 
 /**
@@ -972,15 +981,19 @@ function locateUniqueBundleForAskGuard(
  *   1. 拒绝废弃/错误参数 `wait` / `wait_seconds`（真实参数名 = `timeout`）；
  *   2. `hitl2_delivery` 必须显式传 `timeout: -1`；
  *   3. `hitl1_plan` 与 `hitl2_delivery` 必须带对应结构化 `question.id`（防 MCP HitlResolver 误降级）；
- *   4. 唯一可定位的单 bundle 且非 `quick_factual` 时，若 `review.md` 与 `review/readiness.json` 两者全缺，禁止发 HITL2。
+ *   4. 能定位到目标 bundle 且非 `quick_factual` 时，若 `review.md` 与 `review/readiness.json` 两者全缺，禁止发 HITL2。
+ *      定位顺序 = cwd 内 bundle → 当前会话最近一次写命中绑定的 bundle → 唯一 bundle；
+ *      多 bundle 且无法绑定当前会话时 **fail-closed**（先写入目标 bundle 建立可信绑定）。
  *
- * 显式不拦截：`readiness: FAIL` 合法升级（3 轮超界 / `unverifiable`）、`quick_factual`、多 bundle 无法唯一归属、
+ * 显式不拦截：`readiness: FAIL` 合法升级（3 轮超界 / `unverifiable`）、`quick_factual`、
  * 200 字卡面限制、`clarification` / `hitl1_intake` 问数。
  */
 export function validateAskUserGuard(input: {
   readonly args: Record<string, unknown> | undefined
   readonly cwd?: string
   readonly workspaceRoot?: string
+  /** 会话 journal 的最近写绑定 slug（由 guards 入口从 session 事件折算）；用于多 bundle 定位。 */
+  readonly sessionBundleSlug?: string
   readonly io: GuardDiskIo
 }): string | null {
   const args = input.args
@@ -1015,7 +1028,10 @@ export function validateAskUserGuard(input: {
   }
 
   if (cardKind === 'hitl2_delivery') {
-    const bundleAbs = locateUniqueBundleForAskGuard(input.cwd, input.workspaceRoot, input.io)
+    const { bundleAbs, ambiguous } = locateBundleForAskGuard(input.cwd, input.workspaceRoot, input.sessionBundleSlug, input.io)
+    if (ambiguous) {
+      return '[guard:ask-user] 工作区存在多个 drt_* bundle，且当前会话没有可定位的写绑定；请先向目标 bundle 写入（建立当前 run 绑定）后再发 HITL2。'
+    }
     if (bundleAbs !== null && input.io.existsSync(bundleAbs)) {
       const qPath = join(bundleAbs, 'question.md')
       const qText = input.io.existsSync(qPath) ? input.io.readTextSync(qPath) : null

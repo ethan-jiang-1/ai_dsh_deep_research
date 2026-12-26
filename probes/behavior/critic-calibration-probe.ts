@@ -31,6 +31,7 @@ import {
   planCalibrationOrder,
   resolveHoldoutCasesPath,
   runJudgeCalibrationSelfChecks,
+  withoutCriticTools,
 } from '../../checks/lib/probes/judge-calibration.ts'
 import type {
   CalibrationBatchCase,
@@ -259,18 +260,20 @@ const sleep = (ms: number): Promise<void> => new Promise((r) => { setTimeout(r, 
 const WS = sandbox.workspace
 
 function buildBootPatchPath() {
-  if (JUDGE_PROVIDER !== 'pi-ai') return baseOverlay
-  const combinedPath = join(sandbox.dir, 'judge-pi-ai.overlay.yml')
-  const baseText = readFileSync(baseOverlay, 'utf8')
-  const piAiSnippet = buildPiAiJudgeOverlay({
-    provider: PI_AI_PROVIDER,
-    model: PI_AI_MODEL,
-    apiKeyEnv: PI_AI_API_KEY_ENV,
-    ...(PI_AI_API ? { api: PI_AI_API } : {}),
-    ...(PI_AI_BASE_URL ? { baseURL: PI_AI_BASE_URL } : {}),
-  })
-  writeFileSync(combinedPath, `${baseText.trimEnd()}\n\n${piAiSnippet}`)
-  return combinedPath
+  const baseText = withoutCriticTools(readFileSync(baseOverlay, 'utf8'))
+  const sections = [baseText.trimEnd()]
+  if (JUDGE_PROVIDER === 'pi-ai') {
+    sections.push(buildPiAiJudgeOverlay({
+      provider: PI_AI_PROVIDER,
+      model: PI_AI_MODEL,
+      apiKeyEnv: PI_AI_API_KEY_ENV,
+      ...(PI_AI_API ? { api: PI_AI_API } : {}),
+      ...(PI_AI_BASE_URL ? { baseURL: PI_AI_BASE_URL } : {}),
+    }))
+  }
+  const patchPath = join(sandbox.dir, JUDGE_PROVIDER === 'pi-ai' ? 'judge-pi-ai.overlay.yml' : 'judge-no-tools.overlay.yml')
+  writeFileSync(patchPath, `${sections.join('\n\n')}\n`)
+  return patchPath
 }
 
 function buildBootEnv() {
@@ -282,16 +285,20 @@ function buildBootEnv() {
 }
 
 function extractTurnAssistantText(logText: string, turnNumber: number): string {
-  const blocks: string[] = []
+  let last = ''
   for (const line of logText.split('\n')) {
     if (!line.includes('"assistant/message"')) continue
     try {
       const ev: unknown = JSON.parse(line)
       if (recordTurnOf(ev) !== turnNumber) continue
+      const blocks: string[] = []
       for (const blk of assistantTextBlocksOf(ev)) blocks.push(blk)
+      // 异厂商模型可能在同轮先发 prose、再发最终 JSON（或重试）；只取最后一条 assistant 文本回复，
+      // 不把同轮两条候选账拼接后交给 JSON.parse（那会让合法回复变成「数组后又出现字符」）。
+      if (blocks.length > 0) last = blocks.join('\n')
     } catch { /* ignore partial lines */ }
   }
-  return blocks.join('\n')
+  return last
 }
 
 function extractTurnEnd(logText: string, turnNumber: number): { ended: boolean, errMsg: string | null, errCode: string } {
@@ -434,8 +441,12 @@ async function runSingleBatchFreshSession(args: {
     forbiddenPaths: ['.git', 'probes', 'tests', 'checks', 'vendor'],
     disallowOutsideCwd: true,
   })
-  if (audit.calls.length > 0 || !audit.ok) {
-    throw new Error(`${args.label} 独立 Critic 会话不得调用任何工具（calls=${audit.calls.map(c => c.name).join(',')} ${audit.failures.join('; ')}）`)
+  // Critic persona 要求按需加载 claim-verdict skill，有的模型（如异厂商 Kimi）还会用 todo_write
+  // 记离线核对进度；二者都不读取隐藏校准标签。文件/网络/会话检索等其它工具仍禁止，并过 audit 规则。
+  const allowedCalibrationTools = new Set(['skill', 'todo_write'])
+  const nonSkillCalls = audit.calls.filter(c => !allowedCalibrationTools.has(c.name))
+  if (nonSkillCalls.length > 0 || !audit.ok) {
+    throw new Error(`${args.label} 独立 Critic 会话只允许 skill/todo_write，禁止其它工具（calls=${audit.calls.map(c => c.name).join(',')} ${audit.failures.join('; ')}）`)
   }
   if (rawReply.trim() === '') {
     if (turnEnd.errMsg !== null) {
@@ -447,6 +458,25 @@ async function runSingleBatchFreshSession(args: {
     throw new Error(`${args.label} 超时或无模型输出`)
   }
   return rawReply
+}
+
+/**
+ * 首轮回复解析失败时换一个新会话重发同一批（仅一次）。模型的 JSON 语法错误属于外部概率边界，
+ * 不允许让整轮试验无区分地崩掉；仍失败就正常抛错（未跑 ≠ 通过）。
+ */
+async function parseBatchWithOneRetry<T>(
+  args: Parameters<typeof runSingleBatchFreshSession>[0],
+  parse: (rawReply: string) => T,
+): Promise<T> {
+  const first = await runSingleBatchFreshSession(args)
+  try {
+    return parse(first)
+  } catch (error: unknown) {
+    const detail = error instanceof Error ? error.message : String(error)
+    console.log(`  [retry] ${args.label} 输出不是合法 JSON（${detail.slice(0, 140)}）→ 新会话重试一次`)
+    const second = await runSingleBatchFreshSession(args)
+    return parse(second)
+  }
 }
 
 const EVAL_SET_MODEL_ID = JUDGE_PROVIDER === 'pi-ai'
@@ -491,11 +521,10 @@ async function runSingleTrial(runIndex: number): Promise<TrialOutcome> {
       const batch = standardPlan.batches[batchIdx]
       if (batch === undefined) continue
       const prompt = buildCalibrationBatchPrompt(toBatchCases(batch))
-      const rawReply = await runSingleBatchFreshSession({
+      const parsedMap = await parseBatchWithOneRetry({
         base, cookie, rpc, sessionsRoot, prompt,
         label: `run ${runIndex} standard batch ${batchIdx + 1}`,
-      })
-      const parsedMap = parseCriticBatchVerdicts(rawReply, batch.map(entry => entry.displayId))
+      }, rawReply => parseCriticBatchVerdicts(rawReply, batch.map(entry => entry.displayId)))
       for (const entry of batch) {
         const c = entry.item
         const res = parsedMap.get(entry.displayId)
@@ -524,11 +553,10 @@ async function runSingleTrial(runIndex: number): Promise<TrialOutcome> {
         const batch = invertedPlan.batches[batchIdx]
         if (batch === undefined) continue
         const prompt = buildInvertedCalibrationBatchPrompt(toBatchCases(batch))
-        const rawReply = await runSingleBatchFreshSession({
+        const parsedInv = await parseBatchWithOneRetry({
           base, cookie, rpc, sessionsRoot, prompt,
           label: `run ${runIndex} inverted batch ${batchIdx + 1}`,
-        })
-        const parsedInv = parseInvertedCriticBatchVerdicts(rawReply, batch.map(entry => entry.displayId))
+        }, rawReply => parseInvertedCriticBatchVerdicts(rawReply, batch.map(entry => entry.displayId)))
         for (const entry of batch) {
           const res = parsedInv.get(entry.displayId)
           if (res === undefined) throw new Error(`反转批缺失 ${entry.displayId}`)

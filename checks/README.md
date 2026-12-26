@@ -34,7 +34,7 @@
 |---|---|---|---|
 | verify.ts | L0 入口：`--only` 配置 + 按域调用 + 汇总；门禁本体住 `verify/gates/{a-docs,b-pack*,c-notes,d-vendor,e-workspace,f-repo}.ts`（含 `b-pack-surface.ts` 四方同步与 Host 引擎护栏），共享助手 = `verify/context.ts` | keyless | [evaluation §L0 台账](../docs/testing.md) |
 
-根面（不分组的配置与指令件）：`doc-budgets.json`（常驻文档 UTF-8 字节上限，被 doc-budgets 门禁消费，正本即自身）、`archived-note-pointers.json`（活面→notes/archived 链接的历史指针登记簿，被 archived-note-pointer 门禁消费，正本即自身）、`test-path-redirects.json`（搬家路径重定向登记簿：旧路径→新路径，被 md-links 消费，正本即自身）、`root-layout.json`（根目录 tracked 顶层白名单与批准登记簿，被 root-layout 门禁消费，正本即自身）、`type-escape-baseline.json`（`packages/deep-research-pack/src/` 非缝层类型逃逸逐 occurrence 账本；每条带 reason / owner / expiresAt / approvedBy，`dsh-seam.ts` 由 seamCaps 封顶，被 semantic-guardrails / type-escape-ledger / pre-commit 棘轮消费）、`no-unknown-casts-baseline.json`（`tests/**/*.ts{,x}` `as unknown` 词法指纹棘轮基线，被 no-unknown-casts 消费）、`waiver-metadata.json`（存量重定向 / unknown 强转的 owner、到期日与审批人，被 waiver-metadata.test 消费）、`README.md`（本索引）、`AGENTS.md`（子树常设指令：新门禁流程、范围纪律、命名即层）。
+根面（不分组的配置与指令件）：`doc-budgets.json`（常驻文档 UTF-8 字节上限，被 doc-budgets 门禁消费，正本即自身）、`archived-note-pointers.json`（活面→notes/archived 链接的历史指针登记簿，被 archived-note-pointer 门禁消费，正本即自身）、`test-path-redirects.json`（搬家路径重定向登记簿：旧路径→新路径，被 md-links 消费，正本即自身）、`root-layout.json`（根目录 tracked 顶层白名单与批准登记簿，被 root-layout 门禁消费，正本即自身）、`type-escape-baseline.json`（v4：`packages/deep-research-pack/src/` 非缝层与 `tests/` 的类型逃逸逐 occurrence 账本；每条带 reason / owner / expiresAt / approvedBy，`dsh-seam.ts` 由 seamCaps 封顶，被 semantic-guardrails / type-escape-ledger / pre-commit 棘轮消费）、`no-unknown-casts-baseline.json`（`tests/**/*.ts{,x}` `as unknown` 词法指纹棘轮基线，被 no-unknown-casts 消费）、`waiver-metadata.json`（存量重定向 / unknown 强转的 owner、到期日与审批人，被 waiver-metadata.test 消费）、`README.md`（本索引）、`AGENTS.md`（子树常设指令：新门禁流程、范围纪律、命名即层）。
 
 ## smoke/（分级冒烟）
 
@@ -138,6 +138,7 @@
 | lib/channel/channel-cache.ts | run-driver、channel-cache.spec、run-driver-contract.spec | 启动加速缓存判据：pack 源指纹（路径+size+mtime）+ 发布清单缓存（漂移门 ≈5s→≈0.7s，CLI 供 boot-run.sh 消费）+ 探针 GREEN 缓存（热复用 ≈0.5s / 冷启动命中 ≈10s；键 = pack 指纹 + runtime 构建 + 断言参数，TTL 30 分钟；命中前 HTTP 就绪检查；只存 GREEN，`--force-probe` 绕过） |
 | lib/channel/channel-reuse.ts | run-driver、run-driver-contract.spec | 活通道能不能按本次启动参数热复用：`channel-meta.json` 四态（compatible / mismatch / legacy-missing / corrupt），开关谓词与 boot-run-body.sh 同源（只有字面量 1 为开），只有 compatible 才允许写 probe-cache |
 | lib/channel/run-e2e.ts | run-e2e、run-e2e.spec | 无人值守 run 编排纯判据：实例四件套路径与端口起点、盯场后动作分叉（收口/代答/唤醒/停步/需人）、退出码三态（0/1/2）；CLI 壳 = tools/channel/run-e2e |
+| lib/channel/dev-home.ts | profile-guard.test、run-dsh | `pnpm dsh` 包装器 home 解析：继承的平台 DSH_HOME 被忽略，默认 `runtime/harness-home`；显式 DSH_DEV_HOME 优先 |
 | lib/analyze/bundle-sessions.ts | bundle-sessions、bundle-sessions.spec、run-trajectory | run bundle → 见证会话反查：聚合 scanWitnessLogs 的 boundSessions/presented（绑定谓词不另立——与 node-gate 门①②同源）；交付回执的 witness.sessions 亦由此面派生 |
 | lib/analyze/run-trajectory-core.ts | first-attempt.spec、run-trajectory、run-trajectory.spec | 多角色研究轨迹体检纯核（零 IO）：Lead→子会话树汇总、深研域 5 类 Diagnostic Smells（缺 skill / 抓取异常 / 编排漂移 / 并发写盘冲突 / 交付计数失真）与 web.log `[deep-research:*]` 时间窗切片；CLI 壳 = probes/analyze/run-trajectory |
 | lib/channel/hitl-card-driver.ts | hitl-answer、ask-drive.spec | HITL 问询卡的浏览器内驱动片段（Playwright `page.evaluate` 入参）：问卡可见性、选项结构、提交/推进按钮可用性；纯 DOM 函数、零闭包，业务判定仍在 lib/ask-drive |

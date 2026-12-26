@@ -317,6 +317,58 @@ export async function auditFinalTocInViewport(page: AuditPage, step: AuditStep, 
 }
 
 /**
+ * 终稿页签在 `@media print` 下只剩正文：宿主 chrome/工具栏隐藏、右栏占满纸宽。
+ * 只靠样式节点计数或源码正则会漏掉「CSS 在、选择器已死」，所以这里用活 DOM 的真实
+ * computed style 与几何断言（BUG-733）。
+ */
+export async function auditFinalPagePrint(page: AuditPage, step: AuditStep, wait: AuditWait): Promise<void> {
+  await page.emulateMedia({ media: 'print' })
+  try {
+    await wait(200)
+    const facts = await page.evaluate(() => {
+      const stateOf = (selector: string) => {
+        const el = document.querySelector(selector)
+        if (el === null) return null
+        const cs = getComputedStyle(el)
+        const r = el.getBoundingClientRect()
+        return { display: cs.display, visibility: cs.visibility, width: r.width, height: r.height }
+      }
+      return {
+        viewportWidth: window.innerWidth,
+        bodyScrollWidth: document.body.scrollWidth,
+        textLength: (document.body.innerText ?? '').trim().length,
+        hasFinalRoot: document.querySelector('[data-final-layout]') !== null,
+        rightPanel: stateOf('[data-sidebar-right-panel]'),
+        center: stateOf('[data-conversation-session]'),
+        sidebar: stateOf('[data-testid="research-sidebar-shell"]'),
+        toolbar: stateOf('[data-testid="final-toolbar"]'),
+      }
+    })
+    const gone = (state: { display: string; visibility: string; width: number; height: number } | null): boolean =>
+      state === null || state.display === 'none' || state.visibility === 'hidden' || (state.width === 0 && state.height === 0)
+    const issues: string[] = []
+    if (!facts.hasFinalRoot) issues.push('终稿根 [data-final-layout] 缺席')
+    if (facts.rightPanel === null || gone(facts.rightPanel)) issues.push('右栏 panel 在 print 下不可见')
+    else if (facts.rightPanel.width < facts.viewportWidth * 0.95) {
+      issues.push(`右栏未占满打印宽度：${Math.round(facts.rightPanel.width)}/${facts.viewportWidth}`)
+    }
+    if (!gone(facts.toolbar)) issues.push('终稿工具栏未隐藏')
+    if (!gone(facts.sidebar)) issues.push('研究侧栏未隐藏')
+    if (!gone(facts.center)) issues.push('宿主对话区未隐藏')
+    if (facts.bodyScrollWidth > facts.viewportWidth + 2) issues.push(`打印正文横向溢出 ${facts.bodyScrollWidth}/${facts.viewportWidth}`)
+    if (facts.textLength < 80) issues.push(`打印正文过短：${facts.textLength}`)
+    step(
+      issues.length === 0,
+      '终稿打印媒体只留正文：宿主 chrome 隐藏且右栏占满打印宽度（BUG-733）',
+      issues[0] ?? `panel=${Math.round(facts.rightPanel?.width ?? 0)}/${facts.viewportWidth}`,
+    )
+  } finally {
+    await page.emulateMedia({ media: 'screen' })
+    await wait(150)
+  }
+}
+
+/**
  * 首屏空白会话总审计：宿主覆盖选择器活 DOM 命中 + 390px/350px 窄视口 Hero 偏好入口可达性。
  */
 export async function auditBlankHeroScene(
@@ -341,6 +393,7 @@ export async function auditFinalTocAndPrint(
   wait: AuditWait,
 ): Promise<void> {
   await auditFinalTocInViewport(page, step, wait)
+  await auditFinalPagePrint(page, step, wait)
   await auditDeckPrintContrast(activeBrowser, step)
 }
 
