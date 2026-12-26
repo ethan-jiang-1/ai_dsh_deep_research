@@ -21,27 +21,15 @@ description: 综合写作（wave2 语义）方法论：纯综合先行、finding
    retrieved_at；来源发布日期以摘录口径为准）。**快速事实型 run 首屏缩略**为
    答案 + 口径 + 依据 + 限制，不强行填满业务选项表。
 4. **来源链格式**：每条关键结论后附 `[来源: evidence/<file>.md]`；来源清单节列出全部 evidence 文件（路径 + 一句话说明 + retrieved_at）。
-5. **交 critic**：claim 级复核时，`review/verdicts-r<N>.json` 的 `<N>` 为**审查轮次**（r1/r2）而非批号——同一轮多批（每批 3–5 条、串行等 completion notice 到齐再派下一批）必须合写进同一个 `verdicts-r1.json` 的 `batches[]` 与 `verdicts[]`，禁止把批 1/批 2 拆写成 `verdicts-r1.json`/`verdicts-r2.json`。review.md 拿到 readiness: PASS 后，才向用户提交审阅建议（HITL2）。**汇编逐字纪律**（BUG-493）：
-每批 `batches[].raw` = 该 critic child 最终消息**逐字复制**（含代码围栏与换行，禁止
-`JSON.parse→stringify` 重排、禁止改写 reason/quote/裁剪 rechecked_urls）；`verdicts[]` 从 raw
-机械重解析派生（`claim_id/verdict/quote/reason/rechecked_urls/source_tier_ok` + `batch` 注记），
-不改一字。**轮覆盖**（BUG-504）：最新轮必须覆盖**全部 critical claim**——改稿只影响部分 claim 时，
-未变更的 critical 也要随轮重裁（旧轮裁决不得充数；证据 = verdict-audit coverage 判据）。
-   呈卡前核对四件事：① `plan.md` 的 `task_id` 列每个 active 节点已有真实 `task-N` 或显式 `plan-only`、`## 剩余工作` `state` 仅用四值闭集（`待派发/进行中/完成/阻塞`）——空行会让研究图谱只显示「状态未知（未映射 task_id）」，别留给用户看图才发现（BUG-043）；② 对 `verdicts` 数组**逐条点数**四值计数（验证 `supported + partially_supported + unsupported + unverifiable === total`）并按 `evidence/*.md` 盘上实数汇报总卡数（含 `xcheck-*`），禁止口算或漏算跨行卡；③ 核对 `final.md` 末两节（`## 下一版优先项` 与 `## 什么会改变建议`）均已在场且正文（去表格/代码/URL）达 `protocol.output.length.min`；④ 凡接受低于 `evidence_threshold` 的关键源或节结构偏离，须同步追记进 `protocol.json` 的 `deviations[]`（字段 `dimension` ∈ `method/source_scope/effort/output/gates` 或其子路径；`authority` ∈ `user/library/method/type_default/system/lead`；点名具体 evidence 文件才能豁免阈值门；`question.md §Protocol` 原样从 JSON 抄录 `sections`，不改译）。
-   HITL2 卡片的**审阅摘要 ≤ 200 字**（约 4 行）——完整分析进 report 正文或 journal，卡片题干只留
-   判决所需（结论一句话 + readiness 状态 + 最大残留）。实测依据（八场 77 张卡）：HITL1 卡全部
-   ≤ 400 字无事故；6 张超长卡全是 HITL2（最长 1280 字），把选项挤出视口、人要滚动才能答题。
-   **发出前自检**：摘要超 200 字 = 违纪，删到 4 行以内再发（执行方差实证：第八场 576 字部分遵守）。
+5. **交 critic**：claim 级复核按 3–5 条/批串行派 `critic` child，全部返回后调用 `review_record_verdicts({ round, sessions })` 由宿主无损汇录 `review/verdicts-r<N>.json` 并返回精确四值计数（最新轮须覆盖全部 critical claim，改稿后重审重记新轮；禁止手抄 JSON 或口算计数）。review.md 拿到 `readiness: PASS` 后再发 HITL2。
+   呈卡前核对三件事：① `plan.md` active 节点有真实 `task-N` 或 `plan-only`、`## 剩余工作` `state` 仅用四值闭集（`待派发/进行中/完成/阻塞`）；② 核对 `final.md` 末两节（`## 下一版优先项` 与 `## 什么会改变建议`）在场且正文达 `protocol.output.length.min`；③ 凡接受低于 `evidence_threshold` 的源或节偏离，同步追记 `protocol.json` `deviations[]`（`dimension` ∈ `method/source_scope/effort/output/gates` 或其子路径；`authority` ∈ `user/library/method/type_default/system/lead`；`question.md §Protocol` 原样抄录 `sections`）。
+   HITL2 卡片的**审阅摘要 ≤ 200 字**（约 4 行），只留判决所需（结论一句话 + readiness 状态 + 最大残留）；发出前自检超限即删。
    **三选项逐字**（用户语言 + 后果，结构化 `id: "hitl2_delivery"`、`timeout: -1`）= 定稿（按现稿交付）(Recommended) / 补研究（补哪块看报告末节；会出新版本） /
    改说法（只改措辞，版本不变）；题干末尾给「太浅 / 方向不对 / 太长」三个词，不新增问题。
    用户点「补研究」后，范围只能引 `final.md` 末节「下一版优先项」/ findings gap / review 残留，不现场发明。
    报告末节必须有 `## 下一版优先项` 与 `## 什么会改变建议`（quick_factual 缩略为一行）——没有这两节 = 未完成。
-   用户拍板后（无论定稿/补研究/修订哪支）**第一动作 = 回写记账**：把拍板行追加进 question.md 的
-   Decisions 节（append-only、最新在上，写明拍板内容与版本走向）——这是交付门③的机械判据
-   （G8 #③ 实证：缺席会被操作侧代补，救场计数因此下不去）。先记账，再落 final/vN 交付副本与 present（present 指 vN，不指工作稿 final.md）。
-   **同 bundle 证据扩张 rerun**：拍「补研究」后在 question.md 标题下加一行
-   `> rerun: v<N+1> · evidence-expansion · 日期 · 触发：<一句话>`，交付时把当前版忠实复制为 `final/v<N+1>.md`
-   再 present；`final.md` 是工作稿，`final/vN` 才是交付物。
+   用户拍板后**第一动作 = 回写记账**：把拍板行尾部追加进 `question.md` 的 `## Decisions`（append-only、最新在下，写明拍板内容与版本走向）；随后调用 `bundle_freeze_delivery` 原子冻结 `final/vN.md`（及 `readable-vN.md`/`brief-vN.json`），再按其返回的 `presentFiles` 调 `present`（不指工作稿 `final.md`）。
+   **同 bundle 证据扩张 rerun**：拍「补研究」后在 `question.md` 标题下加 `> rerun: v<N+1> · evidence-expansion · 日期 · 触发：<一句话>`，完成补研并重审通过后再调 `bundle_freeze_delivery` 落 `v<N+1>` 并 `present`。
 6. **交付前溯源自审（2026-09-27 定稿）**：出处链审查交给 critic 的**独立重抓**——对关键
    `source_url` 逐个 `web_fetch` 重新取回、逐格核对内容真实支撑（第六/八场实测这是比脚本更强的
    判据：验证的是内容，不只是"URL 出现过"；第八场 critic 重抓 23 URL、比对 340 格，0 误差）。

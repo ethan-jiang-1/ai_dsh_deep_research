@@ -154,11 +154,11 @@ test('BUG-497：synthesis §5④ 明示 deviations 两枚举闭集（dimension/a
 // 负例留证 2026-12-01：BUG-504——「最新轮必须覆盖全部 critical」的合同只住审计侧
 // （verdict-audit-core：旧轮裁决不充数），模型面（synthesis §5）只讲批次形态与串行，
 // 真实 run 的 r2 轮漏裁 C1/C9 两条 critical。红配方：删 §5 的轮覆盖句 → 本例红。
-test('BUG-504：synthesis §5 要求最新轮覆盖全部 critical（未变更的 claim 也随轮重裁）', () => {
+test('BUG-504：synthesis §5 要求最新轮覆盖全部 critical 并经 review_record_verdicts 硬验', () => {
   const skill = readFileSync(join(fileURLToPath(new URL('../../../packages/deep-research-pack/presets/lead/skills/synthesis/SKILL.md', import.meta.url))), 'utf8')
-  assert.match(skill, /最新轮必须覆盖\*\*全部 critical claim\*\*/, 'synthesis §5 必须写明轮覆盖范围')
-  assert.match(skill, /未变更的 critical 也要随轮重裁/, 'synthesis §5 必须写清未变更 claim 的随轮义务')
-  assert.match(skill, /旧轮裁决不得充数/, 'synthesis §5 必须否定旧轮充数')
+  assert.match(skill, /review_record_verdicts/, 'synthesis §5 必须通过 review_record_verdicts 落盘裁决')
+  assert.match(skill, /最新轮须覆盖全部 critical claim/, 'synthesis §5 必须写明轮覆盖范围')
+  assert.match(skill, /改稿后重审重记新轮/, 'synthesis §5 必须写清改稿后重记新轮义务')
 })
 
 // 负例留证 2026-12-01：BUG-508——静默区禁令只有「不要播报」的负向约束，真模型仍以状态句
@@ -176,10 +176,10 @@ test('BUG-508：静默自主区给可执行下一步（派发后写 journal、�
 // 负例留证 2026-12-01：BUG-503——reader-final §11 首段模板只写 final/vN 形态，pre-HITL2 工作稿
 // final/readable.md 前指尚未落盘的 final/v1.md（终稿页签悬空指针）。红配方：把 §11 合回单行
 // （只留 vN 形态）→ 本例红。
-test('BUG-503：reader-final §11 首段按产物时点区分（工作稿 final.md / 交付件 final/vN.md）', () => {
+test('BUG-503：reader-final §11 首段工作稿指 final.md，冻结时由 bundle_freeze_delivery 改写为 final/vN.md', () => {
   const skill = readFileSync(join(fileURLToPath(new URL('../../../packages/deep-research-pack/presets/lead/skills/reader-final/SKILL.md', import.meta.url))), 'utf8')
-  assert.match(skill, /工作稿 `final\/readable\.md`（HITL2 前）：`> 读者版 · 对应 canonical: final\.md/, '工作稿首段必须指 final.md')
-  assert.match(skill, /交付件 `final\/readable-vN\.md`（拍板后）：`> 读者版 · 对应 canonical: final\/vN\.md/, '交付件首段必须指 final/vN.md')
+  assert.match(skill, /> 读者版 · 对应 canonical: final\.md · 以 canonical 为准/, '工作稿首段必须指 final.md')
+  assert.match(skill, /bundle_freeze_delivery.*final\/vN\.md/, '冻结交付件首段指针必须交由 bundle_freeze_delivery 自动改写为 final/vN.md')
 })
 
 // 负例留证 2026-11-28：BUG-486——protocol.json 的 source_scope.families 含 `web`/`local` 但

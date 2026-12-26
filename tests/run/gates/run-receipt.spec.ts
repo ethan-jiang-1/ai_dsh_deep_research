@@ -251,7 +251,7 @@ test('shouldWriteReceipts：有 run.md 才写新契约回执；旧 bundle 只留
 
 test('READ_ORDER 首项是 run.md（读序与手册逐字一致的单点）', () => {
   assert.equal(READ_ORDER[0], 'run.md')
-  assert.ok(READ_ORDER.includes('journal.md（顶部 3–5 条）'))
+  assert.ok(READ_ORDER.includes('journal.md（尾部 3–5 条）'))
 })
 
 test('deliveryGate 消费回执：哈希匹配不红；present 后改 final/vN → RED', async () => {

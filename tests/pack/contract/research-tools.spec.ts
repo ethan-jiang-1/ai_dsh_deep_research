@@ -1,0 +1,406 @@
+// research-tools.spec.ts — M1.3 Lead 专属双窄工具（review_record_verdicts + bundle_freeze_delivery）契约与负控回归。
+// 直接驱动真实 dsh-tool-testkit + ToolRuntime + 离线真门禁（auditClaimVerdicts / readerGate），零影子 mock。
+// 负例留证 2026-12-26：
+//   - 红配方 ①：放宽 requireTopLevelLeadSession → 非 Lead 或 Lead subagent 调两工具放行，鉴权测试红；
+//   - 红配方 ②：删去 parentSession / writeTools / missingCritical 校验 → 对应 6 项负控红；
+//   - 红配方 ③：删去 bundle_freeze_delivery 的哈希绑定 / 门 C / 不可覆写校验 → 对应 5 项负控红。
+import { test } from 'vitest'
+import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { Context } from '../../../vendor/dsh/vendor/cordis/src/index.ts'
+import type { Agent } from '../../../vendor/dsh/packages/core/agent/src/index.ts'
+import { SessionId, type SessionHeader } from '../../../vendor/dsh/packages/core/session/src/index.ts'
+import { ToolCallId } from '../../../vendor/dsh/packages/llm/llm/src/index.ts'
+import { executeModelToolFixture } from '../../../vendor/dsh/packages/test-support/tool-testkit/src/index.ts'
+import { mountAgentLoopTestDependencies } from '../../../vendor/dsh/packages/test-support/agent-loop-testkit/src/index.ts'
+import { apply as researchToolsApply, inject as researchToolsInject } from '../../../packages/deep-research-pack/src/research-tools.ts'
+import { auditClaimVerdicts, parseSessionFacts } from '../../../checks/lib/gates/verdict-audit-core.ts'
+import { readerGate } from '../../../checks/lib/gates/node-gate-reader-gate.ts'
+
+function stubAs<T>(partial: Partial<T>): T {
+  return partial as T
+}
+
+interface FakeObservedSession {
+  readonly header: Record<string, unknown>
+  readonly events: readonly Record<string, unknown>[]
+}
+
+function makeChildJsonl(session: FakeObservedSession): string {
+  const lines = [
+    JSON.stringify({ type: 'session', ...session.header }),
+    ...session.events.map(ev => JSON.stringify(ev)),
+  ]
+  return `${lines.join('\n')}\n`
+}
+
+const VALID_READABLE_WORK = [
+  '# 读者版摘要',
+  '',
+  '> 读者版 · 对应 canonical: final.md · 以 canonical 为准。',
+  '',
+  '## 结论',
+  '主结论明确成立（口径：2026 Q4）。',
+  '',
+  '## 为什么',
+  '两条独立一手源交叉证实。',
+  '',
+  '## 这对你意味着什么',
+  '可直接按方案 A 推进实施。',
+  '',
+  '## 什么会改变这个结论',
+  '若监管新规收紧阈值超过 20%。',
+  '',
+  '## 目前不能判断',
+  '未取得海外子市场一手数据（已查官方年报无披露）。',
+  '',
+  '## 依据与延伸',
+  '完整论证与来源见 [canonical](v1.md) 与 [review](../review.md)。',
+  '',
+].join('\n')
+
+const VALID_BRIEF = JSON.stringify({
+  schemaVersion: 1,
+  title: '演示简报',
+  subtitle: '2026 Q4 口径',
+  thesis: {
+    headline: '核心结论',
+    verdict: '双源支撑结论成立。',
+    stance: 'positive',
+    confidenceNote: '高置信度',
+  },
+  kpis: [{ label: '增速', value: '18%', delta: '+3pp', trend: 'up', context: 'YoY', tier: 'A', evidenceRef: 'evidence/e1.md' }],
+  tensions: [{ title: '常见误判', myth: 'A', reality: 'B', impact: 'C', evidenceRef: 'evidence/e1.md' }],
+  comparisons: [{
+    title: '对比',
+    subtitle: '口径对齐',
+    kind: 'entities',
+    columns: ['实体', '指标'],
+    rows: [{ name: '甲', tag: '领先', metricValue: '18%', barPct: 80, barTone: 'positive', cells: ['18%'], trap: '无', tier: 'A', evidenceRef: 'evidence/e1.md' }],
+  }],
+  decisions: [{ action: '推进 A', rationale: '证据充分', priority: 'high', triggerToFlip: '阈值超 20%', evidenceRef: 'evidence/e1.md' }],
+  boundaries: { verifiedCount: 2, reviewRounds: 1, tierBreakdown: 'A 2', blindspots: [], nextPriorities: ['跟踪 Q1'] },
+}, null, 2)
+
+async function mountToolsHarness(observed: Map<string, FakeObservedSession>) {
+  const ctx = new Context()
+  await mountAgentLoopTestDependencies(ctx, { workingDirectory: true })
+  ctx.provide('sessionQuery')
+  ctx.set('sessionQuery', {
+    observeSession(sessionId: string) {
+      const entry = observed.get(sessionId)
+      if (entry === undefined) return Promise.reject(new Error(`session not found: ${sessionId}`))
+      return Promise.resolve({
+        header: entry.header,
+        data: { readEvents: () => Promise.resolve(entry.events) },
+        [Symbol.dispose]() {},
+      })
+    },
+  })
+  await ctx.plugin({ inject: [...researchToolsInject], apply: researchToolsApply }).await()
+  return ctx
+}
+
+function makeAgent(id: string, cwd: string, agentPreset: string, origin?: 'subagent'): Agent {
+  return stubAs<Agent>({
+    session: stubAs<Agent['session']>({
+      id: SessionId(id),
+      header: stubAs<SessionHeader>({
+        cwd,
+        agentPreset,
+        ...(origin === undefined ? {} : { origin }),
+      }),
+    }),
+  })
+}
+
+test('M1.3 review_record_verdicts：2 批 Critic 日志无损拼装直过 auditClaimVerdicts + 鉴权与 6 项负控', async () => {
+  const ws = mkdtempSync(join(tmpdir(), 'dr-rt-verdicts-'))
+  const bundle = join(ws, 'drt_demo')
+  mkdirSync(join(bundle, 'review'), { recursive: true })
+  const finalText = '# Final Report\n\n核心结论一已由官网证实 [来源: evidence/e1.md]。\n\n核心结论二由论文证实 [来源: evidence/e2.md]。\n'
+  writeFileSync(join(bundle, 'final.md'), finalText)
+  mkdirSync(join(bundle, 'final'), { recursive: true })
+  writeFileSync(join(bundle, 'final', 'v1.md'), finalText)
+  const claimsJson = JSON.stringify({
+    version: 2,
+    finalRef: 1,
+    claims: [
+      { id: 'C1', text: '核心结论一已由官网证实', critical: true, topics: ['T1'], evidence: ['evidence/e1.md'], urls: ['https://example.com/1'] },
+      { id: 'C2', text: '核心结论二由论文证实', critical: true, topics: ['T1'], evidence: ['evidence/e2.md'], urls: ['https://example.com/2'] },
+    ],
+  }, null, 2)
+  writeFileSync(join(bundle, 'review', 'claims.json'), claimsJson)
+
+  const batch1Raw = JSON.stringify([
+    { claim_id: 'C1', verdict: 'supported', quote: '官网确认核心结论一', rechecked_urls: ['https://example.com/1'], source_tier_ok: true },
+  ])
+  const batch2Raw = `\`\`\`json\n${JSON.stringify([
+    { claim_id: 'C2', verdict: 'partially_supported', quote: '论文在限定条件下证实核心结论二', rechecked_urls: ['https://example.com/2'], source_tier_ok: true },
+  ], null, 2)}\n\`\`\``
+
+  const leadId = 'lead-run-1'
+  const observed = new Map<string, FakeObservedSession>([
+    ['child-b1', {
+      header: { id: 'child-b1', agentPreset: 'critic', delegationDepth: 1, parentSession: leadId, cwd: ws },
+      events: [{ type: 'assistant/message', data: { message: { content: [{ type: 'text', text: batch1Raw }] } } }],
+    }],
+    ['child-b2', {
+      header: { id: 'child-b2', agentPreset: 'critic', delegationDepth: 1, parentSession: leadId, cwd: ws },
+      events: [{ type: 'assistant/message', data: { message: { content: [{ type: 'text', text: batch2Raw }] } } }],
+    }],
+    ['child-non-critic', {
+      header: { id: 'child-non-critic', agentPreset: 'analyst', delegationDepth: 1, parentSession: leadId, cwd: ws },
+      events: [{ type: 'assistant/message', data: { message: { content: [{ type: 'text', text: batch1Raw }] } } }],
+    }],
+    ['child-wrong-parent', {
+      header: { id: 'child-wrong-parent', agentPreset: 'critic', delegationDepth: 1, parentSession: 'other-lead', cwd: ws },
+      events: [{ type: 'assistant/message', data: { message: { content: [{ type: 'text', text: batch1Raw }] } } }],
+    }],
+    ['child-wrote', {
+      header: { id: 'child-wrote', agentPreset: 'critic', delegationDepth: 1, parentSession: leadId, cwd: ws },
+      events: [
+        { type: 'tool/call', data: { name: 'write', arguments: { file_path: 'drt_demo/final.md' } } },
+        { type: 'assistant/message', data: { message: { content: [{ type: 'text', text: batch1Raw }] } } },
+      ],
+    }],
+    ['child-bad-json', {
+      header: { id: 'child-bad-json', agentPreset: 'critic', delegationDepth: 1, parentSession: leadId, cwd: ws },
+      events: [{ type: 'assistant/message', data: { message: { content: [{ type: 'text', text: 'not json at all' }] } } }],
+    }],
+  ])
+
+  const ctx = await mountToolsHarness(observed)
+  try {
+    const lead = makeAgent(leadId, ws, 'lead')
+    const critic = makeAgent('critic-1', ws, 'critic')
+    const leadSub = makeAgent('lead-sub', ws, 'lead', 'subagent')
+    const verdictsPath = join(bundle, 'review', 'verdicts-r1.json')
+
+    // 鉴权负控：非 Lead 与 Lead subagent 必须拒收
+    for (const badActor of [critic, leadSub]) {
+      const denied = await executeModelToolFixture(ctx, {
+        callId: ToolCallId('c-rv-auth'),
+        name: 'review_record_verdicts',
+        arguments: { round: 1, sessions: ['child-b1', 'child-b2'] },
+        agent: badActor,
+        signal: new AbortController().signal,
+      })
+      assert.equal(denied.isError, true)
+      assert.match(JSON.stringify(denied.content), /\[RT_UNAUTHORIZED_PRESET\]/)
+    }
+    assert.equal(existsSync(verdictsPath), false)
+
+    // 5 项写前负控：全部拒写且盘面零半成品
+    const badCases: Array<[string, string[], RegExp]> = [
+      ['非 critic child', ['child-non-critic', 'child-b2'], /\[RT_NON_CRITIC_SESSION\]/],
+      ['跨 run parentSession', ['child-wrong-parent', 'child-b2'], /\[RT_PARENT_MISMATCH\]/],
+      ['child 调写工具', ['child-wrote', 'child-b2'], /\[RT_VERIFIER_WROTE\]/],
+      ['child 坏 JSON', ['child-bad-json', 'child-b2'], /\[RT_INVALID_CHILD_JSON\]/],
+      ['漏覆盖 critical', ['child-b1'], /\[RT_MISSING_CRITICAL\]/],
+    ]
+    for (const [label, sessions, pattern] of badCases) {
+      const res = await executeModelToolFixture(ctx, {
+        callId: ToolCallId(`c-rv-${label}`),
+        name: 'review_record_verdicts',
+        arguments: { round: 1, sessions },
+        agent: lead,
+        signal: new AbortController().signal,
+      })
+      assert.equal(res.isError, true, `${label} 必须拒收`)
+      assert.match(JSON.stringify(res.content), pattern)
+      assert.equal(existsSync(verdictsPath), false, `${label} 不得留下半成品文件`)
+    }
+
+    // 正例：2 批合法 Critic 会话 → 原子落盘且直接通过离线 auditClaimVerdicts
+    const okRes = await executeModelToolFixture(ctx, {
+      callId: ToolCallId('c-rv-ok'),
+      name: 'review_record_verdicts',
+      arguments: { round: 1, sessions: ['child-b1', 'child-b2'] },
+      agent: lead,
+      signal: new AbortController().signal,
+    })
+    assert.equal(okRes.isError, false, `合法 2 批应成功：${JSON.stringify(okRes.content)}`)
+    assert.equal(existsSync(verdictsPath), true)
+    const writtenText = readFileSync(verdictsPath, 'utf8')
+    const audit = auditClaimVerdicts({
+      required: true,
+      claimsText: claimsJson,
+      rounds: [{ round: 1, text: writtenText }],
+      finalVersion: 1,
+      finalText,
+      reviewText: '依据 verdicts-r1.json 核查。\nreadiness: PASS\n',
+      readinessPass: true,
+      sessions: {
+        'child-b1': parseSessionFacts(makeChildJsonl(observed.get('child-b1')!)),
+        'child-b2': parseSessionFacts(makeChildJsonl(observed.get('child-b2')!)),
+      },
+      bundleSlug: 'drt_demo',
+      parentSessions: {
+        [leadId]: { preset: 'lead', depth: 0, parentSession: null, assistantTexts: [], toolNames: ['write'], boundSlugs: ['drt_demo'], cwd: ws },
+      },
+    })
+    assert.equal(audit.problems.length, 0, `auditClaimVerdicts 必须 0 问题：${JSON.stringify(audit.problems)}`)
+
+    // 第 6 项负控：不可覆写已存在的 verdicts-r1.json
+    const overwrite = await executeModelToolFixture(ctx, {
+      callId: ToolCallId('c-rv-dup'),
+      name: 'review_record_verdicts',
+      arguments: { round: 1, sessions: ['child-b1', 'child-b2'] },
+      agent: lead,
+      signal: new AbortController().signal,
+    })
+    assert.equal(overwrite.isError, true)
+    assert.match(JSON.stringify(overwrite.content), /\[RT_VERDICTS_EXISTS\]/)
+  } finally {
+    await ctx.fiber.dispose()
+    rmSync(ws, { recursive: true, force: true })
+  }
+})
+
+test('M1.3 bundle_freeze_delivery：标准/quick_factual 正例直过 readerGate + 5 项负控', async () => {
+  const ws = mkdtempSync(join(tmpdir(), 'dr-rt-freeze-'))
+  const ctx = await mountToolsHarness(new Map())
+  try {
+    const lead = makeAgent('lead-freeze', ws, 'lead')
+    const scout = makeAgent('scout-freeze', ws, 'scout')
+    const bundle = join(ws, 'drt_std')
+    mkdirSync(join(bundle, 'final'), { recursive: true })
+    mkdirSync(join(bundle, 'review'), { recursive: true })
+    mkdirSync(join(bundle, 'evidence'), { recursive: true })
+    writeFileSync(join(bundle, 'evidence', 'e1.md'), '# e1\n')
+
+    const finalText = '# 完整报告\n\n结论已由一手源证实。\n'
+    const finalSha = createHash('sha256').update(Buffer.from(finalText, 'utf8')).digest('hex')
+    writeFileSync(join(bundle, 'run.md'), 'schema: 2\ncreated: 2026-12-26\nphase: delivery\n')
+    writeFileSync(join(bundle, 'final.md'), finalText)
+    writeFileSync(join(bundle, 'review.md'), '# Review\n## readiness（终局）: PASS\n')
+    writeFileSync(join(bundle, 'review', 'readiness.json'), JSON.stringify({
+      version: 3, readiness: 'PASS', conditional: false, round: 1, at: '2026-12-26T00:00:00.000Z',
+      counts: { critical: 0, major: 0, minor: 0, unverified: 0, rechecked_urls: 2 },
+      finalSha256: finalSha, finalRef: 1,
+    }))
+    writeFileSync(join(bundle, 'final', 'readable.md'), VALID_READABLE_WORK)
+    writeFileSync(join(bundle, 'final', 'brief.json'), VALID_BRIEF)
+    writeFileSync(join(bundle, 'question.md'), '## Research Type\nstandard\n## Decisions\n- 2026-12-26 HITL1 定稿\n')
+
+    // 鉴权负控
+    const authDenied = await executeModelToolFixture(ctx, {
+      callId: ToolCallId('c-fd-auth'),
+      name: 'bundle_freeze_delivery',
+      arguments: { bundle: 'drt_std' },
+      agent: scout,
+      signal: new AbortController().signal,
+    })
+    assert.equal(authDenied.isError, true)
+    assert.match(JSON.stringify(authDenied.content), /\[RT_UNAUTHORIZED_PRESET\]/)
+
+    // 负控 1：缺 HITL2 拍板记录
+    const noHitl2 = await executeModelToolFixture(ctx, {
+      callId: ToolCallId('c-fd-nohitl2'),
+      name: 'bundle_freeze_delivery',
+      arguments: { bundle: 'drt_std' },
+      agent: lead,
+      signal: new AbortController().signal,
+    })
+    assert.equal(noHitl2.isError, true)
+    assert.match(JSON.stringify(noHitl2.content), /\[RT_MISSING_HITL2\]/)
+    assert.equal(existsSync(join(bundle, 'final', 'v1.md')), false)
+
+    // 补 HITL2
+    writeFileSync(join(bundle, 'question.md'), '## Research Type\nstandard\n## Decisions\n- 2026-12-26 HITL2 定稿（按现稿交付）\n')
+
+    // 负控 2：审后改稿导致内容哈希失配
+    writeFileSync(join(bundle, 'final.md'), `${finalText} `)
+    const hashBad = await executeModelToolFixture(ctx, {
+      callId: ToolCallId('c-fd-hash'),
+      name: 'bundle_freeze_delivery',
+      arguments: { bundle: 'drt_std' },
+      agent: lead,
+      signal: new AbortController().signal,
+    })
+    assert.equal(hashBad.isError, true)
+    assert.match(JSON.stringify(hashBad.content), /\[RT_READINESS_UNMET\]/)
+    writeFileSync(join(bundle, 'final.md'), finalText)
+
+    // 负控 3：readable.md 违反门 C（缺六节且含 [来源:）
+    writeFileSync(join(bundle, 'final', 'readable.md'), '# 坏读者版\n[来源: evidence/e1.md]\n')
+    const badGateC = await executeModelToolFixture(ctx, {
+      callId: ToolCallId('c-fd-gatec'),
+      name: 'bundle_freeze_delivery',
+      arguments: { bundle: 'drt_std' },
+      agent: lead,
+      signal: new AbortController().signal,
+    })
+    assert.equal(badGateC.isError, true)
+    assert.match(JSON.stringify(badGateC.content), /\[RT_READABLE_GATE_FAILED\]/)
+    assert.equal(existsSync(join(bundle, 'final', 'v1.md')), false)
+    writeFileSync(join(bundle, 'final', 'readable.md'), VALID_READABLE_WORK)
+
+    // 正例 1：标准研究冻结成功，首段指针自动改为 final/v1.md，且直过离线 readerGate
+    const okStd = await executeModelToolFixture(ctx, {
+      callId: ToolCallId('c-fd-std-ok'),
+      name: 'bundle_freeze_delivery',
+      arguments: { bundle: 'drt_std' },
+      agent: lead,
+      signal: new AbortController().signal,
+    })
+    assert.equal(okStd.isError, false, `标准冻结应成功：${JSON.stringify(okStd.content)}`)
+    assert.equal(readFileSync(join(bundle, 'final', 'v1.md'), 'utf8'), finalText)
+    const frozenReadable = readFileSync(join(bundle, 'final', 'readable-v1.md'), 'utf8')
+    assert.match(frozenReadable, /对应 canonical: final\/v1\.md/)
+    assert.equal(readFileSync(join(bundle, 'final', 'brief-v1.json'), 'utf8'), VALID_BRIEF)
+
+    const gate = readerGate(bundle)
+    assert.equal(gate.status, 'PASS', `离线门 C 必须 PASS：${gate.detail}`)
+
+    // 负控 4：禁止覆写已冻结的 v1
+    const dupVer = await executeModelToolFixture(ctx, {
+      callId: ToolCallId('c-fd-dup'),
+      name: 'bundle_freeze_delivery',
+      arguments: { bundle: 'drt_std', version: 1 },
+      agent: lead,
+      signal: new AbortController().signal,
+    })
+    assert.equal(dupVer.isError, true)
+    assert.match(JSON.stringify(dupVer.content), /\[RT_VERSION_EXISTS\]/)
+
+    // 负控 5：symlink 越界 bundle 必须拒收
+    const outside = mkdtempSync(join(tmpdir(), 'dr-rt-outside-'))
+    try {
+      symlinkSync(outside, join(ws, 'drt_escape'))
+      const esc = await executeModelToolFixture(ctx, {
+        callId: ToolCallId('c-fd-sym'),
+        name: 'bundle_freeze_delivery',
+        arguments: { bundle: 'drt_escape' },
+        agent: lead,
+        signal: new AbortController().signal,
+      })
+      assert.equal(esc.isError, true)
+      assert.match(JSON.stringify(esc.content), /\[RT_INVALID_BUNDLE\]/)
+    } finally {
+      rmSync(outside, { recursive: true, force: true })
+    }
+
+    // 正例 2：quick_factual 无需 review/readable 即可冻结 final/v1.md
+    const qfBundle = join(ws, 'drt_qf')
+    mkdirSync(qfBundle, { recursive: true })
+    writeFileSync(join(qfBundle, 'question.md'), '## Research Type\nquick_factual\n## Decisions\n- 2026-12-26 HITL2 定稿（按现稿交付）\n')
+    writeFileSync(join(qfBundle, 'final.md'), '# Quick Answer\n42.\n')
+    const okQf = await executeModelToolFixture(ctx, {
+      callId: ToolCallId('c-fd-qf-ok'),
+      name: 'bundle_freeze_delivery',
+      arguments: { bundle: 'drt_qf' },
+      agent: lead,
+      signal: new AbortController().signal,
+    })
+    assert.equal(okQf.isError, false, `quick_factual 冻结应成功：${JSON.stringify(okQf.content)}`)
+    assert.equal(readFileSync(join(qfBundle, 'final', 'v1.md'), 'utf8'), '# Quick Answer\n42.\n')
+  } finally {
+    await ctx.fiber.dispose()
+    rmSync(ws, { recursive: true, force: true })
+  }
+})

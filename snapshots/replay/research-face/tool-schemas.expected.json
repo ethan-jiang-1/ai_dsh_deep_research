@@ -96,6 +96,23 @@
       }
     },
     {
+      "name": "bundle_freeze_delivery",
+      "description": "由顶层 Lead 在用户 HITL2 定稿并回写 question.md §Decisions 后调用：核验交付前置（含 v3 内容哈希绑定与门 C），原子冻结复制 final/vN.md、自动修正首段指针写 final/readable-vN.md 及可选 final/brief-vN.json，返回读者版首位的 presentFiles。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "bundle": {
+            "type": "string",
+            "description": "目标 bundle 目录相对路径（例如 drt_<slug>）；工作区仅有唯一 drt_* 目录或 cwd 即 bundle 时可省略"
+          },
+          "version": {
+            "type": "number",
+            "description": "可选目标版本号 N（正整数）；省略时自动取现有最高 final/v*.md + 1（无则 1）"
+          }
+        }
+      }
+    },
+    {
       "name": "create_goal",
       "description": "Create a persisted goal that keeps this session working across automatic continuation rounds. Use it when the direct human request is a long-running objective, even if the user did not say \"goal\"; not for single-turn work.",
       "parameters": {
@@ -399,6 +416,34 @@
         },
         "required": [
           "file_path"
+        ]
+      }
+    },
+    {
+      "name": "review_record_verdicts",
+      "description": "由顶层 Lead 在本轮 Critic claim-verdict 子会话全部返回后调用：直接从宿主会话日志无损读取各批 Critic 原文、核验身份/父会话归属/只读纪律与 critical 覆盖，自动投影并原子写入 review/verdicts-r<round>.json，返回精确四值计数。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "bundle": {
+            "type": "string",
+            "description": "目标 bundle 目录相对路径（例如 drt_<slug>）；工作区仅有唯一 drt_* 目录或 cwd 即 bundle 时可省略"
+          },
+          "round": {
+            "type": "number",
+            "description": "审查轮次（1 或 2，不可覆写已存在轮次）"
+          },
+          "sessions": {
+            "type": "array",
+            "description": "本轮各批 Critic child 会话 ID 列表（按批次顺序，每批至少一条裁决）",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "round",
+          "sessions"
         ]
       }
     },

@@ -101,6 +101,7 @@ export default defineConfig([
       guards: 'lib/types/guards/index.js',
       'method-library-tool': 'lib/types/method-library-tool.js',
       'review-readiness-tool': 'lib/types/review-readiness-tool.js',
+      'research-tools': 'lib/types/research-tools.js',
       startup: 'lib/types/startup/index.js',
       content: 'lib/types/content/index.js',
       defaults: 'lib/types/defaults/index.js',

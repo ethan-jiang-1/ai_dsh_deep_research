@@ -389,7 +389,7 @@ function bundleRelativeOf(candidate: string, cwd?: string, workspaceRoot?: strin
 const CRITIC_ALLOWED_BUNDLE_REL_RE = /^review\.md$/i
 const READINESS_BUNDLE_REL_RE = /^review\/readiness\.json$/i
 const LEAD_OWNED_DELIVERY_REL_RE = new RegExp(
-  '^(?:question\\.md|protocol\\.json|delivered\\.json|topics\\.md|plan\\.md|plan/.+|findings\\.md'
+  '^(?:question\\.md|protocol\\.json|delivered\\.json|topics\\.md|plan\\.md|plan/.+|findings\\.md|journal\\.md'
   + '|final\\.md|final/.+|review/claims(?:-[^/]+)?\\.json|review/verdicts(?:/.*|[^/]*)\\.json)$',
   'i',
 )

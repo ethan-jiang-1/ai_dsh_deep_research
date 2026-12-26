@@ -254,15 +254,12 @@ test('lead persona 钉 HITL1 零例外（BUG-006 契约：快路径自我豁免�
   assert.match(yml, /推荐档/, '零例外句未写明题面自含答案时的操作（取推荐档）')
 })
 
-test('lead persona 钉 ask 硬约束：HITL1 timed、HITL2 timeout:-1（参数名不是 wait）', () => {
+test('lead persona 钉 ask 硬约束：HITL1 timed、HITL2 结构化 id 与 timeout:-1（wait 错参由运行时守卫硬拦）', () => {
   const yml = readFileSync(join(PRESETS, 'lead.patch.yml'), 'utf8')
-  // 2026-11-10 改判：timed 工具 schema 明说 `timeout: -1` 只在「答案未到不能往下走」时用。
-  // HITL2 是交付拍板，用开放回合停住 goal 轮；HITL1 仍在 goal 之前、用默认 600s timed。
-  // 旧 BUG-005 的「一律禁 -1」保留其正确内核（HITL1 不悬挂），但不能再套到 HITL2 上。
+  // 2026-11-10 改判 + 2026-12-26 M1.2a/M1.3：wait/wait_seconds 已迁入 guards 运行期硬拦，
+  // persona 钉住 HITL2 显式 id: "hitl2_delivery" 与 timeout: -1 及 goal 非 pause 语义。
   assert.match(yml, /ask 调用硬约束（HITL1 与 HITL2 分开）/, 'persona 缺分档 ask 硬约束句')
-  assert.match(yml, /HITL2 必须显式 `timeout: -1`/, 'HITL2 未钉 timeout:-1——开放回合不成立，goal 会空转')
-  assert.match(yml, /参数名是 `timeout`/, '未纠正旧 wait/timeout 参数名')
-  assert.match(yml, /`wait: -1`/, '未点名旧 wait:-1 不是合法参数')
+  assert.match(yml, /HITL2 必须显式 `id: "hitl2_delivery"` 与 `timeout: -1`/, 'HITL2 未钉 id 与 timeout:-1')
   // 机制矛盾必须在 persona 里说清：模型不能 pause（无人工回合）/ 不能 resume durable paused。
   assert.match(yml, /GOAL_TOOL_RESUME_PAUSED/, '未点名模型不能 resume durable paused goal')
   assert.doesNotMatch(yml, /update_goal action=pause/, '旧 pause 护栏仍在——pause 需要人工回合，会造成假指令')
@@ -278,7 +275,7 @@ test('HITL1 两段卡：计划确认卡钉在模型可见面与合同面（perso
   assert.match(yml, /计划确认卡/, 'persona 缺计划确认卡——第二段可被静默跳过')
   assert.match(yml, /quick_factual 免发/, 'persona 未写 quick_factual 豁免——快答场景会被强塞第二段卡')
   assert.match(yml, /按计划开跑\(Recommended\)/, '计划确认卡推荐项形态漂移（推荐置首硬格式）')
-  assert.match(yml, /§Decisions（append-only、最新在上）后开工/, '拍板未钉回写记账（§Decisions）')
+  assert.match(yml, /§Decisions（append-only、尾部追加）后开工/, '拍板未钉回写记账（§Decisions 尾部追加）')
   // research-brief（操作面正本）：流程步 + 一轮制
   assert.match(skill, /计划确认卡/, 'research-brief 缺计划确认步')
   assert.match(skill, /一轮制/, 'research-brief 缺一轮制（修订不再二次呈卡）')
@@ -358,11 +355,11 @@ test('读者版终稿：reader-final skill + persona + 手册钉面（review PAS
   assert.match(skill, /不新增.*事实|不新增搜索/, 'reader-final 缺「不新增事实/搜索」约束')
   assert.match(skill, /reader 第一|读者版第一/, 'reader-final 缺 present 顺序（reader 第一）')
   assert.match(skill, /5 分钟|五分钟/, 'reader-final 缺 5 分钟读者自检')
-  // persona（行为最强钉）：PASS 后加载 + 交付五步 + present 两份
+  // persona（行为最强钉）：PASS 后加载 + 调 bundle_freeze_delivery 冻结并按 presentFiles 交付
   assert.match(yml, /reader-final/, 'persona 未点名 reader-final skill')
   assert.match(yml, /final\/readable\.md/, 'persona 缺工作件路径')
-  assert.match(yml, /final\/readable-vN\.md/, 'persona 缺交付件路径')
-  assert.match(yml, /present 两份/, 'persona 缺 present 两份')
+  assert.match(yml, /bundle_freeze_delivery/, 'persona 缺 bundle_freeze_delivery 冻结工具调用')
+  assert.match(yml, /presentFiles/, 'persona 缺按 presentFiles 调 present')
   // 手册（跨角色/恢复合同）：writer/交付/完成判据
   assert.match(manual, /final\/readable\.md/, '手册缺读者版工作件')
   assert.match(manual, /final\/readable-vN\.md/, '手册缺读者版交付件')
@@ -440,8 +437,8 @@ test('BUG-469 技能硬护栏：verdicts 逐条点数 + 列表 API 不替单页 
   const criticReview = readFileSync(join(PRESETS, 'critic', 'skills', 'adversarial-review', 'SKILL.md'), 'utf8')
   const evidence = readFileSync(join(PRESETS, 'analyst', 'skills', 'evidence-extraction', 'SKILL.md'), 'utf8')
 
-  assert.match(synthesis, /verdicts-r<N>\.json.*审查轮次/, 'synthesis 必须明示 verdicts-r<N> 的 N 为审查轮次而非批号')
-  assert.match(synthesis, /逐条点数/, 'synthesis 必须要求 HITL2 前逐条点数 verdicts 数组而非口算')
+  assert.match(synthesis, /review_record_verdicts.*verdicts-r<N>\.json/, 'synthesis 必须经 review_record_verdicts 汇录 verdicts-r<N>.json')
+  assert.match(synthesis, /精确四值计数/, 'synthesis 必须依托工具返回精确四值计数而非口算')
   assert.match(evidence, /批量列表 API/, 'evidence-extraction 必须禁止用批量列表 API 响应替代单页 source_url 的 web_fetch')
   assert.match(criticReview, /独立逐条点数/, 'adversarial-review 必须要求 critic 独立逐条点数 verdicts 数组')
   assert.match(criticReview, /## 下一版优先项/, 'adversarial-review 必须核查 final.md 末两节')

@@ -38,6 +38,7 @@ import PersistedSessionDataService from '../../vendor/dsh/packages/session/sessi
 import { SessionProjectionRegistry } from '../../vendor/dsh/packages/session/session-projection/src/index.ts'
 import * as MethodLibraryTool from '../../packages/deep-research-pack/src/method-library-tool.ts'
 import * as ReviewReadinessTool from '../../packages/deep-research-pack/src/review-readiness-tool.ts'
+import * as ResearchTools from '../../packages/deep-research-pack/src/research-tools.ts'
 
 const TOOL_NAMES = ['method_library_upsert', 'method_library_set_default', 'method_library_remove']
 const PROJECTION_KEY = 'method-library-operation'
@@ -51,6 +52,7 @@ const MODULES = new Map<string, unknown>([
   ['@deepseek-ai/dsh-tool-registry-native', ToolRegistryNative],
   ['dsh-deep-research-pack/method-library-tool', MethodLibraryTool],
   ['dsh-deep-research-pack/review-readiness-tool', ReviewReadinessTool],
+  ['dsh-deep-research-pack/research-tools', ResearchTools],
 ])
 
 function stubAs<T>(partial: Partial<T>): T {
@@ -192,5 +194,22 @@ test('loader-composition ⑤：真 Loader 装配 review-readiness-tool 注册唯
   assert.ok(target?.fiber !== undefined, '未找到 review-readiness-tool 条目 fiber')
   await target.fiber.dispose()
   assert.equal(ctx.tools.get('review_submit_readiness'), undefined, 'dispose 后 review_submit_readiness 仍残留')
+  assert.ok(ctx.tools, 'dispose 不得拆掉 ToolRuntime')
+})
+
+test('loader-composition ⑥：真 Loader 装配 research-tools 注册两枚 Lead 窄工具且 dispose 洁净', async () => {
+  const { ctx, entries } = await boot([
+    '- id: research-tools',
+    "  name: 'dsh-deep-research-pack/research-tools'",
+  ])
+  onTestFinished(async () => { await ctx.fiber.dispose() })
+
+  assert.equal(ctx.tools.get('review_record_verdicts')?.name, 'review_record_verdicts', 'Loader 未挂载 review_record_verdicts')
+  assert.equal(ctx.tools.get('bundle_freeze_delivery')?.name, 'bundle_freeze_delivery', 'Loader 未挂载 bundle_freeze_delivery')
+  const target = entries().find(entry => entry.options?.id === 'research-tools')
+  assert.ok(target?.fiber !== undefined, '未找到 research-tools 条目 fiber')
+  await target.fiber.dispose()
+  assert.equal(ctx.tools.get('review_record_verdicts'), undefined, 'dispose 后 review_record_verdicts 仍残留')
+  assert.equal(ctx.tools.get('bundle_freeze_delivery'), undefined, 'dispose 后 bundle_freeze_delivery 仍残留')
   assert.ok(ctx.tools, 'dispose 不得拆掉 ToolRuntime')
 })

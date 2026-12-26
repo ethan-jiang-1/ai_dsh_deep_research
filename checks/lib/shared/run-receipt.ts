@@ -120,7 +120,7 @@ export interface ReceiptProblems {
 
 /** Agent 读序（与手册 §状态头、读序与恢复 / RFC §11.2 逐字一致的单点）。 */
 export const READ_ORDER = [
-  'run.md', 'question.md', 'topics.md', 'plan.md', 'journal.md（顶部 3–5 条）',
+  'run.md', 'question.md', 'topics.md', 'plan.md', 'journal.md（尾部 3–5 条）',
   'findings.md', 'final.md', 'review.md', 'evidence/ + provenance/（按需）', 'delivered.json', 'manifest.json',
 ]
 

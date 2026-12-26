@@ -1980,8 +1980,8 @@ test('BUG-855：交付/审查工件按 owner 归属单调守护——worker/wave
     assert.equal((await h.runTool('write', { file_path: 'drt_demo/plan.md', content: '# Plan\n' }, lead)).isError, false)
     assert.equal((await h.runTool('write', { file_path: 'drt_demo/plan/v1.md', content: '# Plan v1\n' }, lead)).isError, false)
     assert.equal((await h.runTool('write', { file_path: 'drt_demo/findings.md', content: '## F1: ok\n' }, lead)).isError, false)
+    assert.equal((await h.runTool('write', { file_path: 'drt_demo/journal.md', content: '# J\n' }, lead)).isError, false)
     assert.equal((await h.runTool('write', { file_path: 'drt_demo/evidence/e1.md', content: VALID_EVIDENCE }, worker)).isError, false)
-    assert.equal((await h.runTool('write', { file_path: 'drt_demo/journal.md', content: '# J\n' }, worker)).isError, false)
     assert.equal((await h.runTool('write', { file_path: 'drt_demo/wave-notes.md', content: '# Wave\n' }, wave)).isError, false)
   } finally {
     await h.ctx.fiber.dispose()
@@ -2694,9 +2694,9 @@ test('M1.2a+c：ask_user_question 四条硬守卫与 Lead 独占 topics/plan/fin
     assert.equal(hitl2NoReview.isError, true, '两者全缺时发 HITL2 必须被拒')
     assert.match(hitl2NoReview.error?.message ?? '', /review\.md.*readiness\.json/)
 
-    // 红 5：非顶层 Lead 写 topics.md / plan.md / plan/** / findings.md 必须被拒
+    // 红 5：非顶层 Lead 写 topics.md / plan.md / plan/** / findings.md / journal.md 必须被拒
     for (const actor of [scout, analyst, worker]) {
-      for (const rel of ['topics.md', 'plan.md', 'plan/v1.md', 'findings.md']) {
+      for (const rel of ['topics.md', 'plan.md', 'plan/v1.md', 'findings.md', 'journal.md']) {
         const denied = await h.runTool('write', { file_path: `drt_single/${rel}`, content: '# bad\n' }, actor)
         assert.equal(denied.isError, true, `${actor.id} 不得写 ${rel}`)
         assert.match(denied.error?.message ?? '', /\[guard:artifact-owner\].*lead/)

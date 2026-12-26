@@ -21,7 +21,7 @@ drt_<slug>/            一次调研 = 一个 run bundle（drt = Deep Research To
   run.md               状态头（owner: lead）：schema / created / phase / next / delivered / parked；
                        3–6 行 + 机器可读键；状态是声明，事实是正本；旧 bundle 无本文件按 epoch 解释
   question.md          方向契约：问题定稿 + Purpose/RQ/Scope/Constraints + HITL1 对齐快照 +
-                       Decisions（append-only，最新在上）+ 同 bundle rerun 的 `> rerun: v2 ·
+                       Decisions（append-only，尾部追加/最新在下）+ 同 bundle rerun 的 `> rerun: v2 ·
                        evidence-expansion · 日期` 行——跨 rerun 持久，bundle 身份核心（lead）
   topics.md            topic 图：must_answer（问题列表 2–5 问）+ scope_role（owner: lead）
   plan.md              执行图（owner: lead；可选加速器，不是交付凭证）：节点列/图版本/`W<wave>.<index>`
@@ -49,7 +49,7 @@ drt_<slug>/            一次调研 = 一个 run bundle（drt = Deep Research To
   audit.md / node-gate.md / acceptance.md
                        操作侧快照与回执（ops/派生；不是研究内容；旧场交付只有 acceptance.md）
   plan/                旧图快照 plan/v<N>.md（owner: lead；重写前落；只读）
-  journal.md           运行纪要（追加式；文件头声明方向，默认最新在上；所有角色可写；跨 rerun 累积血统）
+  journal.md           运行纪要（owner: lead + ops 代答；尾部追加/最新在下；跨 rerun 累积血统）
 archive/drt_<slug>/    操作桶（交付后操作侧移入；位置不证明交付；仍可被审计投影）
 _abandoned/drt_<slug>/ 停放桶（未投入但保留；原因/复活条件写 run.md `parked`；不是状态证明）
 {{research_pack_root}}/content/templates/run/
@@ -109,6 +109,7 @@ present；Team 板是执行镜像，恢复时按 plan 的 W 节点（N/旧 flat 
 | findings.md | lead | 只读 |
 | review.md | critic | 只读 |
 | final.md（当前版）+ final/（版本记账 + 读者版） | lead | 只读 |
+| journal.md | lead（+ ops 代答） | 只读 |
 
 要改别人 owner 的文件：通过团队通道向 owner 提请求，不直接动手。
 

@@ -2763,6 +2763,16 @@
       "sunset": "随被测模块删除"
     },
     {
+      "path": "tests/pack/contract/research-tools.spec.ts",
+      "domain": "pack",
+      "lane": "spec",
+      "class": "unit-pure",
+      "cost": "fast-inproc",
+      "uniqueClaim": "research-tools.spec.ts — M1.3 Lead 专属双窄工具（review_record_verdicts + bundle_freeze_delivery）契约与负控回归。",
+      "oracleType": "canonical",
+      "sunset": "随被测模块删除"
+    },
+    {
       "path": "tests/pack/contract/role-consumer-matrix.spec.ts",
       "domain": "pack",
       "lane": "spec",

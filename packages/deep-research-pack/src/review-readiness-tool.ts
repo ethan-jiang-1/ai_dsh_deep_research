@@ -12,10 +12,10 @@
  */
 import type { Context } from '@deepseek-ai/cordis'
 import { createHash } from 'node:crypto'
-import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync } from 'node:fs'
-import { basename, join, sep } from 'node:path'
+import { existsSync, readFileSync } from 'node:fs'
 import { defineTool, type ToolRunContext } from '@deepseek-ai/dsh-tools'
 import { resolveAssemblyCaller } from './host/assembly-preset.ts'
+import { ensureSafeBundleSubdir, resolveBundleTarget, validateSafeInt } from './host/bundle-target.ts'
 import { safeWorkspaceFilePath, writeWorkspaceFileAtomic } from './method-library-io.ts'
 import { parseReadinessDeclaration, verdictAnalysisOf, type ReadinessCounts } from './lib/review/review-readiness.ts'
 import { decodeClaims } from './lib/run/claims-verdicts.ts'
@@ -28,7 +28,6 @@ export const name = 'review-readiness-tool'
 export const inject = ['tools'] as const
 
 const MAX_REVIEW_ROUND = 999_999
-const DRT_SEGMENT_RE = /^drt_[A-Za-z0-9._-]+$/
 
 interface ReadinessSubmitOutcome {
   readonly bundle: string
@@ -66,82 +65,6 @@ function requireCriticSession(
   return { cwd }
 }
 
-/**
- * 解析目标 bundle 相对工作区路径（或空串表示 cwd 本身即 `drt_<slug>`）：
- * 显式传入 `bundle` 时要求路径段包含合法 `drt_<slug>` 且无穿越/越界；
- * 省略时若 `cwd` 本身是 `drt_*` 则直用，否则扫描 `cwd` 下唯一顶层 `drt_*` 目录（零个或多个均 fail-closed）。
- */
-function resolveBundleTarget(cwd: string, rawBundle: string | undefined): {
-  readonly bundleRelPrefix: string
-  readonly bundleLabel: string
-  readonly bundleAbs: string
-} {
-  const baseReal = realpathSync(cwd)
-  const validateDirContained = (absDir: string, label: string): void => {
-    let st
-    try {
-      st = lstatSync(absDir)
-    } catch {
-      throw new Error(`[RR_BUNDLE_NOT_FOUND] 找不到研究 bundle 目录：${label}`)
-    }
-    if (st.isSymbolicLink() || !st.isDirectory()) {
-      throw new Error(`[RR_INVALID_BUNDLE] bundle 路径必须是普通目录（禁止 symlink）：${label}`)
-    }
-    const realDir = realpathSync(absDir)
-    if (realDir !== baseReal && !realDir.startsWith(`${baseReal}${sep}`)) {
-      throw new Error(`[RR_BUNDLE_ESCAPE] bundle 目录解析到工作区外，拒绝写入：${label}`)
-    }
-  }
-
-  const trimmed = rawBundle?.trim().replaceAll('\\', '/').replace(/^\.\//, '').replace(/\/+$/, '')
-  if (trimmed !== undefined && trimmed !== '') {
-    if (trimmed.startsWith('/') || /^[A-Za-z]:/.test(trimmed) || trimmed.includes('\0')) {
-      throw new Error(`[RR_INVALID_BUNDLE] bundle 必须是相对工作区路径（例如 drt_<slug>）：${trimmed}`)
-    }
-    const segments = trimmed.split('/')
-    if (segments.some(seg => seg === '' || seg === '.' || seg === '..')) {
-      throw new Error(`[RR_INVALID_BUNDLE] bundle 路径含非法段：${trimmed}`)
-    }
-    const lastSeg = segments.at(-1) ?? ''
-    if (!DRT_SEGMENT_RE.test(lastSeg)) {
-      throw new Error(`[RR_INVALID_BUNDLE] bundle 目录名必须以 drt_ 开头：${trimmed}`)
-    }
-    // 若 cwd 本身正是同名 bundle 目录，允许传入该目录名以兼容模型习惯。
-    if (segments.length === 1 && basename(baseReal) === lastSeg && !existsSync(join(cwd, trimmed))) {
-      return { bundleRelPrefix: '', bundleLabel: lastSeg, bundleAbs: cwd }
-    }
-    const bundleAbs = join(cwd, trimmed)
-    validateDirContained(bundleAbs, trimmed)
-    return { bundleRelPrefix: `${trimmed}/`, bundleLabel: trimmed, bundleAbs }
-  }
-
-  const cwdName = basename(baseReal)
-  if (DRT_SEGMENT_RE.test(cwdName)) {
-    return { bundleRelPrefix: '', bundleLabel: cwdName, bundleAbs: cwd }
-  }
-  const drtDirs = readdirSync(cwd, { withFileTypes: true })
-    .filter(ent => ent.isDirectory() && !ent.isSymbolicLink() && DRT_SEGMENT_RE.test(ent.name))
-    .map(ent => ent.name)
-    .sort()
-  if (drtDirs.length === 1 && drtDirs[0] !== undefined) {
-    const only = drtDirs[0]
-    const bundleAbs = join(cwd, only)
-    validateDirContained(bundleAbs, only)
-    return { bundleRelPrefix: `${only}/`, bundleLabel: only, bundleAbs }
-  }
-  if (drtDirs.length === 0) {
-    throw new Error('[RR_BUNDLE_NOT_FOUND] 工作区根未找到 drt_<slug> 目录，请显式传入 bundle 参数')
-  }
-  throw new Error(`[RR_BUNDLE_AMBIGUOUS] 工作区存在多个 drt_* 目录（${drtDirs.join(', ')}），请显式传入 bundle 参数`)
-}
-
-function validateSafeInt(value: unknown, field: string, min: number, max: number): number {
-  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < min || value > max) {
-    throw new Error(`[RR_INVALID_ARGS] ${field} 必须是 ${min}–${max} 的安全整数`)
-  }
-  return value
-}
-
 function readOptionalClaimsFinalRef(cwd: string, bundleRelPrefix: string): number | undefined {
   const claimsRel = `${bundleRelPrefix}review/claims.json`
   const claimsPath = safeWorkspaceFilePath(cwd, claimsRel, { createDir: false })
@@ -152,23 +75,6 @@ function readOptionalClaimsFinalRef(cwd: string, bundleRelPrefix: string): numbe
   const decoded = decodeClaims(strict.value)
   if (!decoded.ok || typeof decoded.value.finalRef !== 'number') return undefined
   return decoded.value.finalRef
-}
-
-function ensureSafeReviewDir(cwd: string, bundleAbs: string): void {
-  const reviewDir = join(bundleAbs, 'review')
-  if (existsSync(reviewDir)) {
-    const st = lstatSync(reviewDir)
-    if (st.isSymbolicLink() || !st.isDirectory()) {
-      throw new Error('[RR_INVALID_REVIEW_DIR] review/ 必须是普通目录（禁止 symlink 或文件占位）')
-    }
-    const baseReal = realpathSync(cwd)
-    const dirReal = realpathSync(reviewDir)
-    if (dirReal !== baseReal && !dirReal.startsWith(`${baseReal}${sep}`)) {
-      throw new Error('[RR_INVALID_REVIEW_DIR] review/ 解析到工作区外，拒绝写入')
-    }
-    return
-  }
-  mkdirSync(reviewDir, { recursive: true })
 }
 
 const READINESS_OUTPUT_SCHEMA = {
@@ -236,15 +142,15 @@ export function apply(ctx: Context): void {
     execute(args, exec): Promise<ReadinessSubmitOutcome> {
       try {
         const { cwd } = requireCriticSession(ctx, exec)
-        const { bundleRelPrefix, bundleLabel, bundleAbs } = resolveBundleTarget(cwd, args.bundle)
+        const { bundleRelPrefix, bundleLabel, bundleAbs } = resolveBundleTarget(cwd, args.bundle, 'RR')
 
-        const round = validateSafeInt(args.round, 'round', 1, MAX_REVIEW_ROUND)
+        const round = validateSafeInt(args.round, 'round', 1, MAX_REVIEW_ROUND, 'RR')
         const counts: ReadinessCounts = {
-          critical: validateSafeInt(args.counts.critical, 'counts.critical', 0, MAX_REVIEW_ROUND),
-          major: validateSafeInt(args.counts.major, 'counts.major', 0, MAX_REVIEW_ROUND),
-          minor: validateSafeInt(args.counts.minor, 'counts.minor', 0, MAX_REVIEW_ROUND),
-          unverified: validateSafeInt(args.counts.unverified, 'counts.unverified', 0, MAX_REVIEW_ROUND),
-          rechecked_urls: validateSafeInt(args.counts.rechecked_urls, 'counts.rechecked_urls', 0, MAX_REVIEW_ROUND),
+          critical: validateSafeInt(args.counts.critical, 'counts.critical', 0, MAX_REVIEW_ROUND, 'RR'),
+          major: validateSafeInt(args.counts.major, 'counts.major', 0, MAX_REVIEW_ROUND, 'RR'),
+          minor: validateSafeInt(args.counts.minor, 'counts.minor', 0, MAX_REVIEW_ROUND, 'RR'),
+          unverified: validateSafeInt(args.counts.unverified, 'counts.unverified', 0, MAX_REVIEW_ROUND, 'RR'),
+          rechecked_urls: validateSafeInt(args.counts.rechecked_urls, 'counts.rechecked_urls', 0, MAX_REVIEW_ROUND, 'RR'),
         }
         const conditional = args.conditional === true
         if (args.readiness === 'PASS' && (counts.critical !== 0 || counts.unverified !== 0)) {
@@ -312,7 +218,7 @@ export function apply(ctx: Context): void {
           throw new Error(`[RR_SELF_CHECK_FAILED] 生成的 v3 readiness.json 未通过自检：${selfCheck.detail}`)
         }
 
-        ensureSafeReviewDir(cwd, bundleAbs)
+        ensureSafeBundleSubdir(cwd, bundleAbs, 'review', 'RR_INVALID_REVIEW_DIR', true)
         writeWorkspaceFileAtomic(cwd, `${bundleRelPrefix}review/readiness.json`, serialized, { createDir: false })
 
         logReadinessTool(

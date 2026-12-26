@@ -40,9 +40,7 @@ canonical 还会改。quick_factual 可跳过；非 quick_factual 的新 run 交
    `final/v1.md` 或裸 `final.md`（会解析到 `final/final/…`，门C 判红）。
 9. **数字**：逐字取 canonical，不四舍五入出新值，不新增实体或因果句。
 10. **篇幅**：目标 1,200–2,400 字（中文），硬顶 4,500 字 / 180 行。超过就不是「1–3 页读者版」。
-11. **首段**按产物时点固定写：
-    - 工作稿 `final/readable.md`（HITL2 前）：`> 读者版 · 对应 canonical: final.md · 以 canonical 为准。`（此时版本副本 `final/vN.md` 尚未落盘——拍板后才存在）；
-    - 交付件 `final/readable-vN.md`（拍板后）：`> 读者版 · 对应 canonical: final/vN.md · 以 canonical 为准。`
+11. **首段**固定写：`> 读者版 · 对应 canonical: final.md · 以 canonical 为准。`（定稿冻结时由 `bundle_freeze_delivery` 自动改写为 `final/vN.md`）。
 12. **禁止** `[来源:`、`evidence/` 路径、`drt_` 路径；依据只用 canonical 链接。
 
 ## 自检（HITL2 前逐条打勾）
@@ -105,15 +103,9 @@ canonical 还会改。quick_factual 可跳过；非 quick_factual 的新 run 交
 
 ## 交付
 
-1. 用户定稿后：先把 `final.md` 忠实复制为 `final/vN.md`（既有步骤），再把
-   `final/readable.md` 复制为 `final/readable-vN.md`（同 N）；若已生成 `final/brief.json`，同步复制为 `final/brief-vN.json`（同 N）。
-2. `present` 交付件，**读者版第一、审计源第二**（如有简报可附第三项）：
-   `[{ path: "final/readable-vN.md", description: "读者版（先读）" },
-   { path: "final/vN.md", description: "审计源（canonical）" },
-   { path: "final/brief-vN.json", description: "视觉简报与 16:9 演示（可选）" }]`。
-3. `final.md` 是工作稿，不是交付件；只 present 一份 = 交付不完整。
-4. 终结回复里提及工作区文件路径时，一律用 inline code（`` `drt_<slug>/final/v1.md` ``）或 Markdown 链接，**严禁**裸 `<drt_slug/...>` 尖括号写法（Markdown 会把它当未知 HTML 标签吞掉导致用户看不见路径）。
-5. 最后 `update_goal action=complete`（既有）。
+1. 用户定稿并回写 `question.md §Decisions` 后，调用 `bundle_freeze_delivery` 原子冻结 `final/vN.md`、`final/readable-vN.md`（自动修正首段 canonical 指针并过门 C）与可选 `final/brief-vN.json`，再按其返回的 `presentFiles`（读者版第一、审计源第二）调 `present`（不指工作稿 `final.md`）。
+2. 终结回复里提及工作区文件路径时，一律用 inline code（`` `drt_<slug>/final/v1.md` ``）或 Markdown 链接，**严禁**裸 `<drt_slug/...>` 尖括号写法（Markdown 会把它当未知 HTML 标签吞掉导致用户看不见路径）。
+3. 最后 `update_goal action=complete`。
 
 ## 失败处理
 

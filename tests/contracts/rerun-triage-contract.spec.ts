@@ -49,9 +49,9 @@ test('HITL2 卡守 ≤200 字且题干给三个用户词（不新增问题）', 
   }
 })
 
-test('persona 的交付四步与 D28 一致：present 指 final/vN，final/ 是交付副本', () => {
+test('persona 的交付四步与 D28 一致：经 bundle_freeze_delivery 冻结交付副本再 present', () => {
   const p = read(PERSONA)
-  assert.match(p, /present[^\n]{0,40}final\/vN/, 'persona 的 present 必须指 final/vN')
+  assert.match(p, /bundle_freeze_delivery[^\n]{0,40}present/, 'persona 必须经 bundle_freeze_delivery 冻结后再按 presentFiles 调 present')
   assert.equal(/present 声明当前版（run 根 final\.md）/.test(p), false, '旧句「present 当前版 final.md」与门②冲突')
   assert.match(p, /交付副本/, 'persona 必须把 final/ 表述为交付副本')
 })

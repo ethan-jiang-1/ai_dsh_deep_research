@@ -1,17 +1,17 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-26
 ---
 
 # 推敲：[4/7] Lead 确定性双窄工具（`review_record_verdicts` + `bundle_freeze_delivery`）与 `journal.md` 尾部追加/单写者口径统一（M1.3 + M1.4）
 
-> 立卡：2026-12-26 ｜ 状态：待落地 ｜ 类型：Feature ｜ 结论倾向：现在做 ｜ 可关闭：否
-> 去向：implemented — `notes/implemented/feature/2026-12-26-lead-narrow-tools-and-journal-alignment.md`（业务验收 owner：用户；交付时与 Note 同变更归档）
+> 立卡：2026-12-26 ｜ 状态：已结（2026-12-26 交付闭环全绿） ｜ 类型：Feature ｜ 结论倾向：现在做 ｜ 可关闭：是
+> 去向：implemented — [lead-narrow-tools-and-journal-alignment Note](../../../notes/implemented/feature/2026-12-26-lead-narrow-tools-and-journal-alignment.md)（业务验收 owner：用户；已同变更归档）
 
 **问题与期望结果：** ① 研究角色无 bash，目前 Lead 必须手工把多个 Critic child 消息逐字抄写进 `review/verdicts-r<N>.json`（历史 BUG-493/504 温床）并手数四值分布，定稿时还需手吐整篇 `final/vN.md`、`readable-vN.md`（手动改首段指针）与 `brief-vN.json`；② `content/manual.md:23,52` 写着 `journal.md` 所有角色可写且“最新在上”，与 `CRITIC_ALLOWED_BUNDLE_REL_RE`（BUG-569/776）及代码侧（`hitl-provenance.ts` / `run-dashboard-core.ts` 全为尾部追加）自相矛盾。期望同批落地 2 个 Lead 专属确定性窄 Host 工具（同 diff 净删 ~900 字重复散文）并把 `journal.md` 正式定性为 `owner: lead` + 尾部追加，把所有需要动 `content/manual.md` 与 `lead.patch.yml` 的变更合在单次快照刷新/重录窗口内完成。
-**当前情况：** 12 处包导出/守卫同步面、`ctx.sessionQuery.observeSession` 读面与 `journal.md` 全仓读写方均已源码级核实定性，见 [agent-schema-and-levers.md §三](../research/shape-data-and-evals-adoption/2026-12-26-agent-schema-and-levers.md)（研究题：[shape-data-and-evals-adoption](../research/shape-data-and-evals-adoption/README.md)）。
+**当前情况：** 12 处包导出/守卫同步面、`ctx.sessionQuery.observeSession` 读面与 `journal.md` 全仓读写方均已源码级核实定性，见 [agent-schema-and-levers.md §三](../../research/shape-data-and-evals-adoption/2026-12-26-agent-schema-and-levers.md)（研究题：[shape-data-and-evals-adoption](../../research/shape-data-and-evals-adoption/README.md)）。
 **未决问题：** 无。
-**下一步：** 执行序 **4/7**（依赖 1/7、2/7、3/7 完成后推进，复用 2/7 下沉的 `verdicts-schema` 与 `readable-schema`）→ 先红后绿实现并完成单次快照同步。
+**下一步：** 已关闭归档，推进执行序 5/7。
 
 ## 已知与未决
 
