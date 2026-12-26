@@ -86,3 +86,19 @@ intent: 记录本轮 10 条 charter 的实跑结果、29 张 BUG 卡、证据与
 3. **getByRole 对 dockkit tab 的可访问名**：含关闭钮文字 → 用 `page.evaluate` 按 innerText 点，别用 `isVisible()` 假红。
 4. **`setLocale` 需要 `allowMutableLocale:true`**（否则 settings/update 被 overlay 拒）。
 5. **reload 恢复有 0.5–2s 的「选择工作区」窗口**：+0.5s 看到不算 bug，等 ≥2s 再看（上轮教训）。
+
+## 预防候选（prevention candidates，E6 毕业）
+
+1. **同一判据多消费者漂移（cluster A）** — 1239（node-gate/hitl-answer 有断代、guard 没有）、1248（validateReadableDocument
+   ≠ readerGate）、1250 / 1251 / 1253 / 1257（review_record_verdicts 自检 ≠ auditClaimVerdicts）、1263（mcp 用 final/vN
+   的 sha 对 final.md 的 v3 签名）。**验收**：各消费者落盘前调用同一个纯核（audit / readerGate / verifyReadinessFinalBinding），
+   新门禁「每个 verdicts 产出旁路必须过 auditClaimVerdicts 同源核」或等价消费者矩阵。
+2. **bundle 识别 / 会话绑定边界（cluster B）** — 1240（cwd basename 即 bundle）· 1241（listDrtBundles 过滤 symlink）·
+   1242（祖先 drt_ 段抢 slug）· 1243（fork 继承前缀）· 1247（被拒写也算绑定）。**验收**：唯一 `resolveAskGuardBundle`
+   走 `resolveBundleTarget` + `ownSessionEventsOf`；一条矩阵覆盖 symlink / 祖先 drt_ / seeded / 被拒写。
+3. **在场 ≠ 内容（cluster C）** — 1244（0 字节 review.md 算「已审」）。**验收**：HITL2 与 present 用同一
+   `readinessOfSources` 判据（非空 + 可解析 PASS / 合法 FAIL 升级）。
+4. **开发入口被二次封装后失去 main（独立）** — 1262。**验收**：`pnpm dsh --version` 的 smoke 断言（entry 退出码 + 输出）
+   上 L0/CI，阻止「动态 import 的 CLI 变空跑」。
+
+> 按用户本轮口径「只报不修」：未落新守卫（守卫在修复轮按卡执行）；此处只记候选与验收。
