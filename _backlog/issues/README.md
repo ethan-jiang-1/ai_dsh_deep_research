@@ -6,7 +6,6 @@
 
 > 以下 7 张为研究题 [shape-data-and-evals-adoption](../research/shape-data-and-evals-adoption/README.md) 定性后按依赖与风险编排的有序交付队列（按 `1/7 → 7/7` 顺序推进，每张独立验绿收口）：
 
-- **1/7** · 2026-12-26：[M1.1 `review/readiness.json` v3 内容哈希绑定与 Critic 窄工具 `review_submit_readiness`](2026-12-26-readiness-content-hash-binding.md)（Feature · 待落地）
 - **2/7** · 2026-12-26：[M1.2d 五类工件纯校验核下沉 `src/lib/` 与运行期写后纠偏口径全对齐](2026-12-26-artifact-guard-single-source-schemas.md)（Task · 待落地）
 - **3/7** · 2026-12-26：[M1.2a+c `ask_user_question` 四条零误伤硬守卫与 Lead 独占工件扩展](2026-12-26-ask-user-and-lead-owner-guards.md)（Feature · 待落地）
 - **4/7** · 2026-12-26：[M1.3+M1.4 Lead 确定性双窄工具与 `journal.md` 尾部追加/单写者口径统一](2026-12-26-lead-narrow-tools-and-journal-alignment.md)（Feature · 待落地）
@@ -18,6 +17,7 @@
 
 ## 最近归档
 
+- 2026-12-26：[M1.1 `review/readiness.json` v3 内容哈希绑定与 Critic 窄工具 `review_submit_readiness`](../_archived/settled_issues/2026-12-26-readiness-content-hash-binding.md)（Feature — Critic 专属 `review_submit_readiness` 原子落盘 v3 + `READINESS_BARE_WRITE` + 五面内容哈希闭环 + `READINESS_BINDING_CONTRACT_DATE` 断代，100% keyless 全绿；去向 implemented — [Note](../../notes/implemented/architecture/2026-12-26-readiness-content-hash-binding.md)）
 - 2026-12-26：[Critic 校准仪器去顺序/同会话污染、去考场 ID 与接通 Rubric 反转](../_archived/settled_issues/2026-12-26-critic-calibration-decontamination.md)（Task — 确定性洗牌 + 每批独立 Critic 会话 + 中性 `item-XX` + `--rubric-inversion` 接线与真模型 24 题实测 `J=1.0 / rubricInversion=PASS`；去向 `none`）
 - 2026-12-26：[清零 `mcp/src/` 类型逃逸、纳管零豁免守卫并补齐持久化 `job.json` 边界校验](../_archived/settled_issues/2026-12-26-mcp-type-escape-and-job-boundary-closure.md)（Task — `mcp/src/` 9 处逃逸清零并永久零豁免纳管 `type-escape-ledger`、`parsePersistedJobRecord` 编译期穷举边界解析；去向 `none`）
 - 2026-12-24：[让缺陷预防链在真实变更中生效](../_archived/settled_issues/2026-12-23-agentic-defect-prevention.md)（Task — 三类风险链试点、预防措施落地、真实回放/浏览器/干净室验证与残余边界；去向 implemented — [Note](../../notes/implemented/testing/2026-12-23-defect-prevention-boundaries.md)）

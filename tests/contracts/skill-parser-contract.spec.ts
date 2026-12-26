@@ -68,13 +68,12 @@ export function validateEvidenceSkillSnippet(snippet: string): string[] {
   return []
 }
 
-test('双向契约 ①：critic/adversarial-review readiness JSON 样例 ↔ parseReadinessDeclaration', () => {
-  const blocks = codeBlocksOf(readSkill('critic', 'adversarial-review'))
-  const jsonBlock = blocks.find(b => b.lang === 'json')
-  assert.ok(jsonBlock, 'adversarial-review 必须含 readiness.json fenced json 样例')
-  const parsed = parseReadinessDeclaration(jsonBlock.value)
-  assert.equal(parsed.ok, true, `adversarial-review JSON 样例不过 parseReadinessDeclaration：${parsed.ok ? '' : parsed.detail}`)
-  assert.equal(parsed.value.readiness, 'PASS')
+test('双向契约 ①：critic/adversarial-review 走 review_submit_readiness 窄工具（M1.1 路径 β，禁手写 JSON 与 date -Iseconds）', () => {
+  const skill = readSkill('critic', 'adversarial-review')
+  assert.match(skill, /review_submit_readiness/, 'adversarial-review 必须声明调用 review_submit_readiness 提交终局声明')
+  assert.doesNotMatch(skill, /date\s+-Iseconds/, 'adversarial-review 不得指示无 bash 的 Critic 运行 date -Iseconds')
+  const blocks = codeBlocksOf(skill)
+  assert.equal(blocks.find(b => b.lang === 'json'), undefined, 'adversarial-review 不再提供手写 readiness.json 样例（由 Host 工具生成 v3）')
 })
 
 test('双向契约 ②：critic/claim-verdict + claims/verdicts 模板 ↔ parseClaims / parseVerdicts', () => {

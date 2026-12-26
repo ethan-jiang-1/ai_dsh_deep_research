@@ -17,7 +17,14 @@ import { readFileSync } from 'node:fs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 import { readinessOfBundle } from '../../../checks/lib/shared/node-gate-contracts.ts'
-import { decisionsLines, parseReadinessDeclaration, readinessOfSources, runTypeFromQuestionText, verdictAnalysisOf } from '../../../packages/deep-research-pack/src/lib/review/review-readiness.ts'
+import {
+  decisionsLines,
+  parseReadinessDeclaration,
+  readinessOfSources,
+  runTypeFromQuestionText,
+  verdictAnalysisOf,
+  verifyReadinessFinalBinding,
+} from '../../../packages/deep-research-pack/src/lib/review/review-readiness.ts'
 import { deliveryGate } from '../../../checks/lib/gates/node-gate-delivery-gate.ts'
 import { withCompleteBundle } from './node-gate-helpers.ts'
 
@@ -161,13 +168,11 @@ test('D51 负例：散文互斥 + 声明 PASS → 仍红（互斥不是缺席）
   assert.equal(r.source, 'ambiguous')
 })
 
-// 契约夹具：critic skill 里的 readiness 样例就是 parser 的测试输入（改一侧不改另一侧 → 红）。
-test('critic skill 的 readiness 样例可直接解析（样例 = 正本）', () => {
+// 契约夹具：critic skill 须指向 review_submit_readiness 窄工具，禁手写 JSON / 误跑 date -Iseconds（M1.1 路径 β）。
+test('critic skill 指向 review_submit_readiness 窄工具且不再让无 bash 角色跑 date -Iseconds', () => {
   const skill = readFileSync(join(ROOT, 'packages', 'deep-research-pack', 'presets', 'critic', 'skills', 'adversarial-review', 'SKILL.md'), 'utf8')
-  const block = /```json\n([\s\S]*?)```/.exec(skill)?.[1] ?? ''
-  assert.ok(block.includes('"version": 2'), 'skill 样例未升到 v2')
-  const parsed = parseReadinessDeclaration(block)
-  assert.equal(parsed.ok, true, parsed.ok ? '' : parsed.detail)
+  assert.match(skill, /review_submit_readiness/, 'adversarial-review skill 必须指向 review_submit_readiness')
+  assert.doesNotMatch(skill, /date\s+-Iseconds/, '无 bash 的 Critic 不得被要求运行 date -Iseconds')
 })
 // 负例留证 2026-11-13：JSON.parse 对重复键静默取末值（FAIL→PASS 的假绿）。
 // 红配方：删掉 parseReadinessDeclaration 的重复键检测 → 本例如期 PASS。
@@ -215,11 +220,11 @@ test('BUG-394 负控：唯一的转义字符串不得误判重复键', () => {
   assert.equal(unique.value.readiness, 'PASS')
 })
 
-test('EXP-071 critic.patch.yml：处方 schema 须对齐 version=2 与 counts（不教模型写已废的 version=1）', () => {
+test('EXP-071 critic.patch.yml：处方须指向 review_submit_readiness 窄工具与 v3（不教模型写已废 version=1/裸写）', () => {
   const yml = readFileSync(join(ROOT, 'packages', 'deep-research-pack', 'presets', 'critic.patch.yml'), 'utf8')
   assert.doesNotMatch(yml, /version=1/, 'critic.patch.yml 不得继续处方被门禁拒收的 readiness version=1')
-  assert.match(yml, /version=2/, 'critic.patch.yml 须明确处方 version=2')
-  assert.match(yml, /counts/, 'critic.patch.yml 须提及 counts 字段')
+  assert.match(yml, /review_submit_readiness/, 'critic.patch.yml 须明确处方调用 review_submit_readiness')
+  assert.match(yml, /v3/, 'critic.patch.yml 须声明 v3 内容绑定')
 })
 
 // 负例留证 2026-12-20：BUG-872——修复前 parseReadinessDeclaration 只验计数是整数，不验
@@ -322,4 +327,99 @@ test('BUG-1037 review-readiness：counts 须为安全整数、ROUND_HEADING 空�
   // 正控
   assert.equal(parseReadinessDeclaration(JSON.stringify(base)).ok, true)
   assert.equal(verdictAnalysisOf('# 第 1 轮：readiness: PASS').value, 'PASS')
+})
+
+// 负例留证 2026-12-26：M1.1 路径 β — v3 内容哈希绑定与 verifyReadinessFinalBinding 六分支。
+test('M1.1 v3 声明与 verifyReadinessFinalBinding：正反例、v2 兼容与六分支判据', () => {
+  const validHash = 'a'.repeat(64)
+  const otherHash = 'b'.repeat(64)
+  const countsZero = { critical: 0, major: 0, minor: 0, unverified: 0, rechecked_urls: 2 }
+
+  // 1) v3 PASS 合法形态
+  const v3Pass = parseReadinessDeclaration(JSON.stringify({
+    version: 3,
+    readiness: 'PASS',
+    conditional: false,
+    round: 2,
+    at: '2026-12-26T12:00:00.000Z',
+    counts: countsZero,
+    finalSha256: validHash,
+    finalRef: 1,
+  }))
+  assert.equal(v3Pass.ok, true, v3Pass.ok ? '' : v3Pass.detail)
+  if (!v3Pass.ok) throw new Error('unreachable')
+  assert.equal(v3Pass.value.version, 3)
+  assert.equal(v3Pass.value.finalSha256, validHash)
+  assert.equal(v3Pass.value.finalRef, 1)
+
+  // 2) v3 FAIL 可省略 finalSha256（无 final.md 时也可落盘 FAIL），也可携带合法 finalSha256
+  const v3Fail = parseReadinessDeclaration(JSON.stringify({
+    version: 3,
+    readiness: 'FAIL',
+    conditional: false,
+    round: 1,
+    at: '2026-12-26T12:00:00Z',
+    counts: { critical: 1, major: 0, minor: 0, unverified: 0, rechecked_urls: 0 },
+  }))
+  assert.equal(v3Fail.ok, true, v3Fail.ok ? '' : v3Fail.detail)
+
+  // 3) v3 非法形态：PASS 缺 finalSha256 / 大写或短 hex / 缺 round / 缺 at / 未知键 / BUG-872 / 非法 finalRef
+  const badV3Cases = [
+    { version: 3, readiness: 'PASS', round: 1, at: '2026-12-26T12:00:00Z', counts: countsZero },
+    { version: 3, readiness: 'PASS', round: 1, at: '2026-12-26T12:00:00Z', counts: countsZero, finalSha256: 'A'.repeat(64) },
+    { version: 3, readiness: 'PASS', round: 1, at: '2026-12-26T12:00:00Z', counts: countsZero, finalSha256: 'deadbeef' },
+    { version: 3, readiness: 'PASS', at: '2026-12-26T12:00:00Z', counts: countsZero, finalSha256: validHash },
+    { version: 3, readiness: 'PASS', round: 1, counts: countsZero, finalSha256: validHash },
+    { version: 3, readiness: 'PASS', round: 1, at: '2026-12-26T12:00:00Z', counts: countsZero, finalSha256: validHash, finalRef: 0 },
+    { version: 3, readiness: 'PASS', round: 1, at: '2026-12-26T12:00:00Z', counts: countsZero, finalSha256: validHash, extra: true },
+    { version: 3, readiness: 'PASS', round: 1, at: '2026-12-26T12:00:00Z', counts: { ...countsZero, critical: 1 }, finalSha256: validHash },
+    // v2 不得偷带 finalSha256
+    { version: 2, readiness: 'PASS', counts: countsZero, finalSha256: validHash },
+  ]
+  for (const bad of badV3Cases) {
+    const res = parseReadinessDeclaration(JSON.stringify(bad))
+    assert.equal(res.ok, false, `非法声明必须拒收: ${JSON.stringify(bad)}`)
+  }
+
+  // 4) verifyReadinessFinalBinding 六分支
+  const bound = verifyReadinessFinalBinding({
+    declaration: v3Pass.value,
+    actualFinalSha256: validHash,
+    targetLabel: 'final/v1.md',
+    targetVersion: 1,
+  })
+  assert.equal(bound.ok, true)
+  if (bound.ok) assert.equal(bound.status, 'bound')
+
+  assert.equal(v3Fail.ok, true)
+  if (v3Fail.ok) {
+    const na = verifyReadinessFinalBinding({ declaration: v3Fail.value, actualFinalSha256: null })
+    assert.equal(na.ok, true)
+    if (na.ok) assert.equal(na.status, 'not_applicable')
+  }
+
+  const v2Pass = parseReadinessDeclaration(JSON.stringify({ version: 2, readiness: 'PASS', counts: countsZero }))
+  assert.equal(v2Pass.ok, true)
+  if (v2Pass.ok) {
+    const legacy = verifyReadinessFinalBinding({ declaration: v2Pass.value, actualFinalSha256: validHash })
+    assert.equal(legacy.ok, false)
+    if (!legacy.ok) assert.equal(legacy.reason, 'legacy_unbound')
+  }
+
+  const unreadable = verifyReadinessFinalBinding({ declaration: v3Pass.value, actualFinalSha256: null, targetLabel: 'final/v1.md' })
+  assert.equal(unreadable.ok, false)
+  if (!unreadable.ok) assert.equal(unreadable.reason, 'final_unreadable')
+
+  const mismatch = verifyReadinessFinalBinding({ declaration: v3Pass.value, actualFinalSha256: otherHash, targetLabel: 'final/v1.md' })
+  assert.equal(mismatch.ok, false)
+  if (!mismatch.ok) assert.equal(mismatch.reason, 'hash_mismatch')
+
+  const verMismatch = verifyReadinessFinalBinding({
+    declaration: v3Pass.value,
+    actualFinalSha256: validHash,
+    targetLabel: 'final/v2.md',
+    targetVersion: 2,
+  })
+  assert.equal(verMismatch.ok, false)
+  if (!verMismatch.ok) assert.equal(verMismatch.reason, 'version_mismatch')
 })

@@ -1,8 +1,16 @@
 // node-gate-contracts.ts — cross-gate contract dates and report parsers (keyless pure logic).
+import { createHash } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { contractEpochOf, deliveryDate, runSchemaOf } from '../gates/schema-scan-core.ts'
-import { decisionsLines, readinessOfSources, terminalVerdictLine } from '../../../packages/deep-research-pack/src/lib/review/review-readiness.ts'
+import { contractEpochOf, deliveryDate, epochDateOf, runSchemaOf } from '../gates/schema-scan-core.ts'
+import {
+  decisionsLines,
+  parseReadinessDeclaration,
+  readinessOfSources,
+  terminalVerdictLine,
+  verifyReadinessFinalBinding,
+  type ReadinessFinalBindingResult,
+} from '../../../packages/deep-research-pack/src/lib/review/review-readiness.ts'
 import { stripBom } from '../../../packages/deep-research-pack/src/lib/shared/text-fold.ts'
 import { maskMarkdownLines } from '../../../packages/deep-research-pack/src/lib/shared/markdown-mask.ts'
 
@@ -36,6 +44,21 @@ export const TOPICS_CONTRACT_DATE = '2026-11-18'
 /** 门 P 契约日（2026-11-18 = plan 门首落地（BUG-260…279）并当日晚加固（BUG-280…319）；
  *  此前交付的 plan 形态不追溯）。 */
 export const PLAN_CONTRACT_DATE = '2026-11-18'
+
+/** 门 A 内容绑定契约日（2026-12-26 = M1.1 路径 β 落地日：`review/readiness.json` v3 绑定 `finalSha256`；
+ *  v3 永不豁免，历史 v2 按 `epochDateOf(bundleDir)` 断代为 PRE-CONTRACT，不翻旧账）。 */
+export const READINESS_BINDING_CONTRACT_DATE = '2026-12-26'
+
+/**
+ * 历史 v2 `review/readiness.json` 内容绑定断代判定：
+ * 按 `epochDateOf(bundleDir)`（schema: 2 读 `created:`，旧场读 `contract:`，无 run.md 回退 `deliveryDate`）
+ * 对照 `READINESS_BINDING_CONTRACT_DATE`；v3 声明永不调用本豁免。
+ */
+export function isPreReadinessBindingContract(bundleDir: string, asOf?: string | null): boolean {
+  const epoch = epochDateOf(bundleDir)
+  const date = asOf ?? (epoch === null ? deliveryDate(bundleDir) : epoch === '' ? '9999-12-31' : epoch)
+  return date !== null && date < READINESS_BINDING_CONTRACT_DATE
+}
 
 /** 断代判定（各门共用形状）：整数契约（run.md 的 `schema:`）优先——schema ≥ 当前版本 = 现行契约，
  *  与日期无关；更小的整数契约 = 旧形态。无 schema 的旧 bundle 才回退日期：asOf 注入优先，其次
@@ -81,6 +104,45 @@ export function readinessOfBundle(bundleDir: string) {
   const declPath = join(bundleDir, 'review', 'readiness.json')
   const declarationText = existsSync(declPath) ? readFileSync(declPath, 'utf8') : null
   return readinessOfSources({ reviewText, declarationText, hasReviewDir: existsSync(join(bundleDir, 'review')) })
+}
+
+/**
+ * 核验 bundle 的 `review/readiness.json` 终稿内容绑定（SHA-256 + 可选版本号）。
+ * 无声明或声明非法时返回 `null`（由 `readinessOfBundle` 负责缺失/非法判据）。
+ */
+export function readinessBindingOfBundle(
+  bundleDir: string,
+  options: { readonly targetRel?: string; readonly targetVersion?: number | null } = {},
+): { readonly declarationVersion: 2 | 3; readonly result: ReadinessFinalBindingResult } | null {
+  const declPath = join(bundleDir, 'review', 'readiness.json')
+  if (!existsSync(declPath)) return null
+  let declarationText: string
+  try {
+    declarationText = readFileSync(declPath, 'utf8')
+  } catch {
+    return null
+  }
+  const parsed = parseReadinessDeclaration(declarationText)
+  if (!parsed.ok) return null
+  const targetRel = options.targetRel ?? 'final.md'
+  const targetPath = join(bundleDir, targetRel)
+  let actualSha256: string | null = null
+  if (existsSync(targetPath)) {
+    try {
+      actualSha256 = createHash('sha256').update(readFileSync(targetPath)).digest('hex')
+    } catch {
+      actualSha256 = null
+    }
+  }
+  return {
+    declarationVersion: parsed.value.version,
+    result: verifyReadinessFinalBinding({
+      declaration: parsed.value,
+      actualFinalSha256: actualSha256,
+      targetLabel: targetRel,
+      ...(options.targetVersion === undefined ? {} : { targetVersion: options.targetVersion }),
+    }),
+  }
 }
 
 /** audit.md 的 CRITICAL 计数解析结果：`valid:false` 带拒收理由。 */

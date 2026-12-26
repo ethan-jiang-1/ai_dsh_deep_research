@@ -273,7 +273,7 @@ export function typeSetIssues(actualPaths: readonly string[], expectedPaths: rea
 export const ALLOWED_TOP_LEVEL = Object.freeze([
   'LICENSE', 'README.md', 'README.zh.md', 'package.json', 'icon.svg', 'cordis.patch.yml', 'core.patch.yml',
   'content', 'presets', 'workers', 'scripts', 'lib',
-  'locale', 'locale-content', 'locale-startup', 'locale-fetch-fallback', 'locale-method-library', 'locale-defaults', 'locale-guards',
+  'locale', 'locale-content', 'locale-startup', 'locale-fetch-fallback', 'locale-method-library', 'locale-review-readiness', 'locale-defaults', 'locale-guards',
 ])
 
 /** 顶层条目允许集判据（多/少都不静默：少由 pack.e2e 的必需件断言兜）。 */

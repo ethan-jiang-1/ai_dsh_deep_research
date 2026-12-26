@@ -37,6 +37,7 @@ import * as ToolRegistryNative from '../../vendor/dsh/packages/core/tool-registr
 import PersistedSessionDataService from '../../vendor/dsh/packages/session/session-data-persisted/src/index.ts'
 import { SessionProjectionRegistry } from '../../vendor/dsh/packages/session/session-projection/src/index.ts'
 import * as MethodLibraryTool from '../../packages/deep-research-pack/src/method-library-tool.ts'
+import * as ReviewReadinessTool from '../../packages/deep-research-pack/src/review-readiness-tool.ts'
 
 const TOOL_NAMES = ['method_library_upsert', 'method_library_set_default', 'method_library_remove']
 const PROJECTION_KEY = 'method-library-operation'
@@ -49,6 +50,7 @@ const MODULES = new Map<string, unknown>([
   ['@deepseek-ai/dsh-tools', ToolRuntime],
   ['@deepseek-ai/dsh-tool-registry-native', ToolRegistryNative],
   ['dsh-deep-research-pack/method-library-tool', MethodLibraryTool],
+  ['dsh-deep-research-pack/review-readiness-tool', ReviewReadinessTool],
 ])
 
 function stubAs<T>(partial: Partial<T>): T {
@@ -175,5 +177,20 @@ test('loader-composition ④：真 Loader 解析 config.mode=lead 后只装 lead
 
   const leaked = LEAD_TOOL_NAMES.filter(toolName => ctx.tools.get(toolName) !== undefined)
   assert.deepEqual(leaked, [], `dispose 后仍残留 lead 工具：${leaked.join(', ')}`)
+  assert.ok(ctx.tools, 'dispose 不得拆掉 ToolRuntime')
+})
+
+test('loader-composition ⑤：真 Loader 装配 review-readiness-tool 注册唯一工具且 dispose 洁净', async () => {
+  const { ctx, entries } = await boot([
+    '- id: review-readiness-tool',
+    "  name: 'dsh-deep-research-pack/review-readiness-tool'",
+  ])
+  onTestFinished(async () => { await ctx.fiber.dispose() })
+
+  assert.equal(ctx.tools.get('review_submit_readiness')?.name, 'review_submit_readiness', 'Loader 未挂载 review_submit_readiness')
+  const target = entries().find(entry => entry.options?.id === 'review-readiness-tool')
+  assert.ok(target?.fiber !== undefined, '未找到 review-readiness-tool 条目 fiber')
+  await target.fiber.dispose()
+  assert.equal(ctx.tools.get('review_submit_readiness'), undefined, 'dispose 后 review_submit_readiness 仍残留')
   assert.ok(ctx.tools, 'dispose 不得拆掉 ToolRuntime')
 })

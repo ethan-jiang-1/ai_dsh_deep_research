@@ -153,7 +153,7 @@ test('单一事实源派生：runtimeJsPathsOf / packSpecifiersOf / insertedRowI
   const jsPaths = runtimeJsPathsOf(pkg)
   assert.deepEqual(jsPaths, [
     'lib/client.js', 'lib/content.js', 'lib/defaults.js', 'lib/domain.js', 'lib/fetch-fallback.js',
-    'lib/guards.js', 'lib/hitl.js', 'lib/index.js', 'lib/method-library-tool.js', 'lib/startup.js',
+    'lib/guards.js', 'lib/hitl.js', 'lib/index.js', 'lib/method-library-tool.js', 'lib/review-readiness-tool.js', 'lib/startup.js',
   ])
   const yamlTexts = (pkg.dsh?.bundle?.patch ?? []).map((rel: string) => readFileSync(join(PACK, rel), 'utf8'))
   const specs = packSpecifiersOf(yamlTexts)
@@ -164,10 +164,11 @@ test('单一事实源派生：runtimeJsPathsOf / packSpecifiersOf / insertedRowI
     'dsh-deep-research-pack/fetch-fallback',
     'dsh-deep-research-pack/guards',
     'dsh-deep-research-pack/method-library-tool',
+    'dsh-deep-research-pack/review-readiness-tool',
     'dsh-deep-research-pack/startup',
   ])
   const targets = displayMetaTargetsOf(specs, pkg)
-  assert.equal(targets.length, 7)
+  assert.equal(targets.length, 8)
   for (const t of targets) {
     assert.ok(pkg.files.includes(t.filesGlob), `files 缺 ${t.filesGlob}`)
     assert.ok(Object.hasOwn(pkg.exports, t.localeKey), `exports 缺 ${t.localeKey}`)

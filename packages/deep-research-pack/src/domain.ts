@@ -23,6 +23,7 @@ import {
   readinessOfSources as readinessOfSourcesInternal,
   reviewVerdictOf as reviewVerdictOfInternal,
   runTypeFromQuestionText as runTypeFromQuestionInternal,
+  verifyReadinessFinalBinding as verifyReadinessFinalBindingInternal,
 } from './lib/review/review-readiness.ts'
 import {
   briefVersionOf as briefVersionInternal,
@@ -144,14 +145,26 @@ export interface DomainReadinessCounts {
   readonly rechecked_urls: number
 }
 
-/** 解析后的 `review/readiness.json` v2 声明。 */
+/** 解析后的 `review/readiness.json` 声明（兼容历史 v2 与现行内容绑定 v3）。 */
 export interface DomainReadinessDeclaration {
+  readonly version: 2 | 3
   readonly readiness: 'PASS' | 'FAIL'
   readonly conditional: boolean
   readonly round?: number
   readonly at?: string
   readonly counts: DomainReadinessCounts
+  readonly finalSha256?: string
+  readonly finalRef?: number | null
 }
+
+/** `verifyReadinessFinalBinding` 的结构化核验结论。 */
+export type DomainReadinessFinalBindingResult =
+  | { readonly ok: true; readonly status: 'bound' | 'not_applicable' }
+  | {
+    readonly ok: false
+    readonly reason: 'legacy_unbound' | 'final_unreadable' | 'hash_mismatch' | 'version_mismatch'
+    readonly detail: string
+  }
 
 /** `review/readiness.json` 与 `review.md` 联合对账结果。 */
 export interface DomainReadinessReading {
@@ -457,7 +470,7 @@ export function serializeResearchDefaults(input: {
 }
 
 /**
- * 严格解析 `review/readiness.json` v2 声明（校验重复键、未知键、计数类型与 PASS 一致性）。
+ * 严格解析 `review/readiness.json` 声明（支持历史 v2 与内容绑定 v3；校验重复键、未知键、计数类型与 PASS 一致性）。
  * @param text - `review/readiness.json` 原始文本。
  * @returns 成功返回声明对象，失败返回显式错误明细。
  */
@@ -465,6 +478,20 @@ export function parseReadinessDeclaration(
   text: string,
 ): { readonly ok: true; readonly value: DomainReadinessDeclaration } | { readonly ok: false; readonly detail: string } {
   return parseReadinessInternal(text)
+}
+
+/**
+ * 核验 `review/readiness.json` PASS 声明与盘上终稿原始字节 SHA-256（及可选版本号）是否一致。
+ * @param input - 已解析声明、盘上终稿 SHA-256 摘要与可选目标标签/版本号。
+ * @returns 绑定核验结果（`bound`/`not_applicable` 或四种显式失败原因）。
+ */
+export function verifyReadinessFinalBinding(input: {
+  readonly declaration: DomainReadinessDeclaration
+  readonly actualFinalSha256: string | null | undefined
+  readonly targetLabel?: string
+  readonly targetVersion?: number | null
+}): DomainReadinessFinalBindingResult {
+  return verifyReadinessFinalBindingInternal(input)
 }
 
 /**

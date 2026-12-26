@@ -56,7 +56,7 @@ const exportObj = (key: string): PackExportTarget | undefined => {
 }
 
 test('T0 files：入口/patch/preset/种子/脚本都在发布白名单；清单 = exports.types 反投影', () => {
-  for (const required of ['cordis.patch.yml', 'presets/**', 'lib/*.js', 'content/**', 'scripts/**', 'locale-method-library/**']) {
+  for (const required of ['cordis.patch.yml', 'presets/**', 'lib/*.js', 'content/**', 'scripts/**', 'locale-method-library/**', 'locale-review-readiness/**']) {
     assert.ok(pkg.files?.includes(required), `files 缺 ${required}——tarball 会装后坏`)
   }
   // 发布清单不是「目录全带 + 负模式」：每个公开类型入口逐条列出，无 lib 广模式（BUG-219/228）。
@@ -78,13 +78,15 @@ test('T0 exports：入口与 client 都有声明，且不依赖未发布源码',
   assert.equal(exportObj('./defaults')?.types, './lib/types/defaults/index.d.ts')
   assert.equal(exportObj('./guards')?.default, './lib/guards.js')
   assert.equal(exportObj('./guards')?.types, './lib/types/guards/index.d.ts')
+  assert.equal(exportObj('./review-readiness-tool')?.default, './lib/review-readiness-tool.js')
+  assert.equal(exportObj('./review-readiness-tool')?.types, './lib/types/review-readiness-tool.d.ts')
   assert.equal(pkg.exports?.['./cordis.patch.yml'], './cordis.patch.yml')
   assert.equal(pkg.exports?.['./presets/*.patch.yml'], './presets/*.patch.yml')
   assert.equal(pkg.exports?.['./workers/*.patch.yml'], './workers/*.patch.yml')
   const patchYamls = (pkg.dsh?.bundle?.patch ?? []).map((rel: string) => readFileSync(join(PACK, rel), 'utf8'))
   const specifiers = packSpecifiersOf(patchYamls).filter((s: unknown): s is string => typeof s === 'string')
   const metaTargets = displayMetaTargetsOf(specifiers, pkg)
-  assert.equal(metaTargets.length, 7, '本包全部 7 个可独立寻址 specifier 都须覆盖显示面契约')
+  assert.equal(metaTargets.length, 8, '本包全部 8 个可独立寻址 specifier 都须覆盖显示面契约')
   for (const { localeDir, localeKey, iconKey } of metaTargets) {
     assert.equal(pkg.exports?.[iconKey], './icon.svg', `exports[${iconKey}] 须指向 ./icon.svg`)
     assert.equal(pkg.exports?.[localeKey], `./${localeDir}/*.json`, `exports[${localeKey}] 须指向 ./${localeDir}/*.json`)

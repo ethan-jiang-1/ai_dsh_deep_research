@@ -64,7 +64,8 @@ test('矩阵②：受保护路径 × 全角色/Worker 决策表 + 团队工具�
     { path: 'drt_demo/final/readable-v1.md', final: true },
     { path: 'drt_demo/evidence/e1.md', final: true },
     { path: 'drt_demo/review/claims.json', final: true },
-    { path: 'drt_demo/review/readiness.json', final: false },
+    // M1.1 路径 β：review/readiness.json 禁止任何角色裸写（Critic 亦须经 review_submit_readiness 提交）
+    { path: 'drt_demo/review/readiness.json', final: true },
     { path: 'drt_demo/review.md', final: false },
     { path: 'drt_demo/plan.md', final: true },
     { path: 'drt_demo/question.md', final: true },

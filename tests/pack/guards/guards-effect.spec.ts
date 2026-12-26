@@ -1,6 +1,7 @@
 // guards-effect.spec.ts — DSH 原生 ToolRuntime 进程内合同：ctx.tools.guard 单调守卫 + tools/post-execute 写后修法 + HMR dispose。
 import { test, afterAll } from 'vitest'
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
@@ -22,6 +23,7 @@ import {
   inspectWrittenArtifact,
   isCriticRestrictedTarget,
   isMethodEditorRestrictedTarget,
+  isReadinessDeclarationTarget,
   isWorkspaceDefaultsTarget,
   isWorkspaceMethodLibraryTarget,
   normalizeGuardPath,
@@ -92,8 +94,11 @@ function seedValidBundle(cwd: string, slug = 'drt_demo', {
     ...(hitl2 ? ['- HITL2: 用户拍板通过，允许交付'] : ['- HITL1: 范围锁定']),
     '',
   ]
+  const finalBody = '# Final Report\n\nVerified claim [来源: evidence/e1.md].\n'
+  const finalSha256 = createHash('sha256').update(Buffer.from(finalBody, 'utf8')).digest('hex')
   writeFileSync(join(bundle, 'question.md'), qLines.join('\n'))
-  writeFileSync(join(bundle, 'final', 'v1.md'), '# Final Report\n\nVerified claim [来源: evidence/e1.md].\n')
+  writeFileSync(join(bundle, 'final.md'), finalBody)
+  writeFileSync(join(bundle, 'final', 'v1.md'), finalBody)
   if (withReader) {
     writeFileSync(join(bundle, 'final', 'readable-v1.md'), '# Readable Final\n\nSummary.\n')
   }
@@ -104,8 +109,11 @@ function seedValidBundle(cwd: string, slug = 'drt_demo', {
       writeFileSync(join(bundle, 'review', 'readiness.json'), rawReadinessJson)
     } else if (readinessStatus !== null) {
       writeFileSync(join(bundle, 'review', 'readiness.json'), JSON.stringify({
-        version: 2,
+        version: 3,
         readiness: readinessStatus,
+        conditional: false,
+        round: 1,
+        at: '2026-12-26T00:00:00.000Z',
         counts: {
           critical: 0,
           major: readinessStatus === 'FAIL' ? 1 : 0,
@@ -113,6 +121,7 @@ function seedValidBundle(cwd: string, slug = 'drt_demo', {
           unverified: 0,
           rechecked_urls: 0,
         },
+        ...(readinessStatus === 'PASS' ? { finalSha256, finalRef: 1 } : {}),
       }))
     }
   }
@@ -372,9 +381,13 @@ test('BUG-857：critic 身份只认 preset，loadedSkills / teamMemberName 不�
   const { ctx, makeAgent, runTool } = await createRuntimeHarness(cwd)
   try {
     const leadNamedCritic = makeAgent('a-857-lead-named-critic', { preset: 'lead', teamMemberName: 'critic' })
-    const blockedReady = await runTool('write', { file_path: 'drt_demo/review/readiness.json', content: '{"version":2,"readiness":"PASS","counts":{"critical":0,"major":0,"minor":0,"unverified":0,"rechecked_urls":0}}' }, leadNamedCritic)
-    assert.equal(blockedReady.isError, true, 'BUG-857: lead named critic must not gain critic-owned writes')
-    assert.deepEqual(blockedReady.error?.info, { name: 'DeepResearchGuardError', code: 'ARTIFACT_OWNER_FORBIDDEN' })
+    const blockedReview = await runTool('write', { file_path: 'drt_demo/review.md', content: '# Review\n' }, leadNamedCritic)
+    assert.equal(blockedReview.isError, true, 'BUG-857: lead named critic must not gain critic-owned writes')
+    assert.deepEqual(blockedReview.error?.info, { name: 'DeepResearchGuardError', code: 'ARTIFACT_OWNER_FORBIDDEN' })
+
+    const blockedReady = await runTool('write', { file_path: 'drt_demo/review/readiness.json', content: '{"version":3,"readiness":"PASS"}' }, leadNamedCritic)
+    assert.equal(blockedReady.isError, true, 'M1.1: bare write to readiness.json must be blocked')
+    assert.deepEqual(blockedReady.error?.info, { name: 'DeepResearchGuardError', code: 'READINESS_BARE_WRITE' })
 
     const skillHolder = makeAgent('a-857-skill-holder', { preset: 'analyst', loadedSkill: 'adversarial-review' })
     const blockedFinal = await runTool('write', { file_path: 'drt_demo/final.md', content: 'tamper' }, skillHolder)
@@ -382,8 +395,11 @@ test('BUG-857：critic 身份只认 preset，loadedSkills / teamMemberName 不�
     assert.deepEqual(blockedFinal.error?.info, { name: 'DeepResearchGuardError', code: 'ARTIFACT_OWNER_FORBIDDEN' })
 
     const critic = makeAgent('a-857-critic', { preset: 'critic' })
-    const criticWrite = await runTool('write', { file_path: 'drt_demo/review/readiness.json', content: '{"version":2,"readiness":"PASS","counts":{"critical":0,"major":0,"minor":0,"unverified":0,"rechecked_urls":0}}' }, critic)
-    assert.equal(criticWrite.isError, false, 'critic preset can still write readiness.json')
+    const criticReview = await runTool('write', { file_path: 'drt_demo/review.md', content: '# Review\n' }, critic)
+    assert.equal(criticReview.isError, false, 'critic preset can still write review.md')
+    const criticBareReady = await runTool('write', { file_path: 'drt_demo/review/readiness.json', content: '{}' }, critic)
+    assert.equal(criticBareReady.isError, true, 'M1.1: even critic must use review_submit_readiness instead of bare write')
+    assert.deepEqual(criticBareReady.error?.info, { name: 'DeepResearchGuardError', code: 'READINESS_BARE_WRITE' })
   } finally {
     await ctx.fiber.dispose()
   }
@@ -417,8 +433,10 @@ test('BUG-858：present 前置守卫与 tool-present 共用会话 cwd（cd 进 b
 // artifactOwnerRestriction 返回 null；修复后按最末 drt_ 段判归并返回正确 owner。
 test('BUG-859：祖先目录含 drt_* 不得让 owner 守卫失效或拒绝 critic 合法写入', () => {
   const root = '/Users/alice/drt_projects'
+  const review = '/Users/alice/drt_projects/drt_demo/review.md'
   const readiness = '/Users/alice/drt_projects/drt_demo/review/readiness.json'
-  assert.equal(isCriticRestrictedTarget(readiness), false)
+  assert.equal(isCriticRestrictedTarget(review), false)
+  assert.equal(isReadinessDeclarationTarget(readiness), true)
   assert.deepEqual(artifactOwnerRestriction(readiness, root, { isCritic: false, isTopLevelLead: true }), { owner: 'critic', rel: 'review/readiness.json' })
   assert.deepEqual(artifactOwnerRestriction('/Users/alice/drt_projects/drt_demo/final/v1.md', root, { isCritic: false, isTopLevelLead: false }), { owner: 'lead', rel: 'final/v1.md' })
 })
@@ -445,11 +463,12 @@ test('guards ①：Critic / claim-verdict 单调守卫阻断写 final 与 eviden
     assert.equal(counts.write, 0, 'blocked writes must short-circuit before tool body')
     assert.equal(counts.edit, 0, 'blocked edits must short-circuit before tool body')
 
-    // Critic 可写 review.md 与 review/readiness.json
+    // Critic 通用写工具仅可写 review.md（review/readiness.json 须走 review_submit_readiness，M1.1 路径 β）
     const reviewOk = await runTool('write', { file_path: 'drt_demo/review.md', content: '# Review\n' }, criticPreset)
     assert.equal(reviewOk.isError, false)
-    const readinessOk = await runTool('write', { file_path: 'drt_demo/review/readiness.json', content: '{"readiness":"PASS"}' }, criticPreset)
-    assert.equal(readinessOk.isError, false)
+    const readinessBlocked = await runTool('write', { file_path: 'drt_demo/review/readiness.json', content: '{"readiness":"PASS"}' }, criticPreset)
+    assert.equal(readinessBlocked.isError, true)
+    assert.deepEqual(readinessBlocked.error?.info, { name: 'DeepResearchGuardError', code: 'READINESS_BARE_WRITE' })
 
     // Lead 可写 final.md，Analyst 可写 evidence/e1.md（BUG-855：final 族仅归顶层 Lead）
     const leadAgent = makeAgent('a-lead-owner', { preset: 'lead' })
@@ -457,7 +476,7 @@ test('guards ①：Critic / claim-verdict 单调守卫阻断写 final 与 eviden
     assert.equal(leadFinalOk.isError, false)
     const analystEvOk = await runTool('write', { file_path: 'drt_demo/evidence/e1.md', content: VALID_EVIDENCE }, analystAgent)
     assert.equal(analystEvOk.isError, false)
-    assert.equal(counts.write, 4)
+    assert.equal(counts.write, 3)
 
     // 非 bundle 模板/文档目录不被误伤
     const docOk = await runTool('write', { file_path: 'content/templates/run/evidence-entry.md', content: '# tmpl' }, criticPreset)
@@ -1327,11 +1346,13 @@ test('BUG-776 guards：cwd 切入 drt_<slug>/、review/ 或 archive/drt_<slug>/ 
     assert.equal(isCriticRestrictedTarget(rel, bundleCwd), true, `Critic cwd=drt_demo 写 ${rel} 必须受限`)
   }
   assert.equal(isCriticRestrictedTarget('review.md', bundleCwd), false)
-  assert.equal(isCriticRestrictedTarget('review/readiness.json', bundleCwd), false)
+  assert.equal(isCriticRestrictedTarget('review/readiness.json', bundleCwd), true, 'M1.1：review/readiness.json 禁止通用写工具裸写')
+  assert.equal(isReadinessDeclarationTarget('review/readiness.json', bundleCwd), true)
 
   assert.equal(isCriticRestrictedTarget('verdicts-r1.json', reviewCwd), true, 'cwd=drt_demo/review 下写 verdicts-r1.json 必须受限')
   assert.equal(isCriticRestrictedTarget('../run.md', reviewCwd), true)
-  assert.equal(isCriticRestrictedTarget('readiness.json', reviewCwd), false, 'cwd=drt_demo/review 下写 readiness.json (= review/readiness.json) 必须放行')
+  assert.equal(isCriticRestrictedTarget('readiness.json', reviewCwd), true, 'M1.1：cwd=drt_demo/review 下裸写 readiness.json 必须受限')
+  assert.equal(isReadinessDeclarationTarget('readiness.json', reviewCwd), true)
   assert.equal(isCriticRestrictedTarget('final.md', archivedCwd), true)
 
   for (const rel of ['protocol.json', 'final.md', 'run.md', 'evidence/e1.md', 'review.md']) {
@@ -1395,9 +1416,10 @@ test('BUG-791 BUG-792：~/ 展开与 symlink/.. 逐段物理解析命中受保�
     assert.equal(isWorkspaceMethodLibraryTarget('sub-link/../method-library.md', ws, workDir), true)
     assert.equal(isWorkspaceDefaultsTarget('sub-link/../research-defaults.json', ws, workDir), true)
 
-    // 负控/互补态：工作区外普通草稿不误杀；指向允许产物的 alias 仍放行。
+    // 负控/互补态：工作区外普通草稿不误杀；指向允许产物的 alias 仍放行；指向 readiness.json 的 alias 被禁裸写。
     assert.equal(isWorkspaceMethodLibraryTarget('~/scratch/notes.md', ws, workDir), false)
-    assert.equal(isCriticRestrictedTarget('alias-review/readiness.json', ws), false)
+    assert.equal(isCriticRestrictedTarget('alias-review/readiness.json', ws), true)
+    assert.equal(isReadinessDeclarationTarget('alias-review/readiness.json', ws), true)
     assert.equal(isCriticRestrictedTarget('alias-review/../review.md', ws), false)
     assert.equal(isMethodEditorRestrictedTarget('notes.md', ws), false)
     assert.equal(isMethodEditorRestrictedTarget('drt_demo/notes.md', ws), true)
@@ -1473,11 +1495,22 @@ test('guards：symlink 工作区合法绝对终稿放行、claims.finalRef 失�
       }, lead)
       assert.equal(badClaims.isError, true, '损坏的 claims.json 须阻断 present')
 
-      // 更新 claims.finalRef=2 后放行 v2
+      // 更新 claims.finalRef=2 并由 Critic 重签 v3 readiness 绑定 v2 内容后放行 v2
       writeFileSync(join(bundle, 'review', 'claims.json'), JSON.stringify({
         version: 2,
         finalRef: 2,
         claims: [{ id: 'C1', text: 'x', critical: true, topics: ['T1'], evidence: ['evidence/e1.md'], urls: [] }],
+      }))
+      const v2Sha = createHash('sha256').update(readFileSync(join(bundle, 'final', 'v2.md'))).digest('hex')
+      writeFileSync(join(bundle, 'review', 'readiness.json'), JSON.stringify({
+        version: 3,
+        readiness: 'PASS',
+        conditional: false,
+        round: 2,
+        at: '2026-12-26T00:00:00.000Z',
+        counts: { critical: 0, major: 0, minor: 0, unverified: 0, rechecked_urls: 0 },
+        finalSha256: v2Sha,
+        finalRef: 2,
       }))
       const okV2 = await hClaims.runTool('present', {
         files: [
@@ -1791,11 +1824,12 @@ test('BUG-855：交付/审查工件按 owner 归属单调守护——worker/wave
       subAnalyst,
     ]
     for (const actor of nonCritics) {
-      for (const path of ['drt_demo/review.md', 'drt_demo/review/readiness.json']) {
-        const res = await h.runTool('write', { file_path: path, content: 'forged' }, actor)
-        assert.equal(res.isError, true, `BUG-855：${actor.id} 写 ${path} 必须被拒`)
-        assert.match(res.error?.message ?? '', /\[guard:artifact-owner\].*critic/)
-      }
+      const reviewRes = await h.runTool('write', { file_path: 'drt_demo/review.md', content: 'forged' }, actor)
+      assert.equal(reviewRes.isError, true, `BUG-855：${actor.id} 写 drt_demo/review.md 必须被拒`)
+      assert.match(reviewRes.error?.message ?? '', /\[guard:artifact-owner\].*critic/)
+      const readyRes = await h.runTool('write', { file_path: 'drt_demo/review/readiness.json', content: 'forged' }, actor)
+      assert.equal(readyRes.isError, true, `M1.1：${actor.id} 裸写 drt_demo/review/readiness.json 必须被拒`)
+      assert.match(readyRes.error?.message ?? '', /\[guard:readiness-tool-only\]/)
     }
 
     // 2) 非顶层 lead 禁写 lead 专属交付族（final.md / final/** / review/claims.json / review/verdicts*.json）
@@ -1819,11 +1853,11 @@ test('BUG-855：交付/审查工件按 owner 归属单调守护——worker/wave
       input: '*** Begin Patch\n*** Add File: drt_demo/review/readiness.json\n+{"readiness":"PASS"}\n*** End Patch',
     }, worker)
     assert.equal(patchForge.isError, true)
-    assert.match(patchForge.error?.message ?? '', /\[guard:artifact-owner\]/)
+    assert.match(patchForge.error?.message ?? '', /\[guard:readiness-tool-only\]/)
 
-    // 3) 负控四条全放行：critic 写 review 族、顶层 lead 写 final/claims 族、worker 写 evidence/findings/journal、wave 写 wave 产物
+    // 3) 负控放行：critic 写 review.md（readiness.json 必走窄工具）、顶层 lead 写 final/claims 族、worker 写 evidence/findings/journal、wave 写 wave 产物
     assert.equal((await h.runTool('write', { file_path: 'drt_demo/review.md', content: '# Review\n' }, critic)).isError, false)
-    assert.equal((await h.runTool('write', { file_path: 'drt_demo/review/readiness.json', content: '{}' }, critic)).isError, false)
+    assert.equal((await h.runTool('write', { file_path: 'drt_demo/review/readiness.json', content: '{}' }, critic)).isError, true)
     assert.equal((await h.runTool('write', { file_path: 'drt_demo/final.md', content: '# Final\n' }, lead)).isError, false)
     assert.equal((await h.runTool('write', { file_path: 'drt_demo/final/v1.md', content: '# v1\n' }, lead)).isError, false)
     assert.equal((await h.runTool('write', { file_path: 'drt_demo/review/claims.json', content: '{}' }, lead)).isError, false)
@@ -1951,8 +1985,9 @@ test('BUG-942 guards：嵌套 drt_* 目录不得重置 owner/critic 作用域，
   assert.equal(isCriticRestrictedTarget('drt_demo/evidence/e1.md', ws), true, 'control')
 
   const root = '/Users/alice/drt_projects'
+  const review = '/Users/alice/drt_projects/drt_demo/review.md'
   const readiness = '/Users/alice/drt_projects/drt_demo/review/readiness.json'
-  assert.equal(isCriticRestrictedTarget(readiness), false, 'BUG-859 祖先 drt_* 正例不回退')
+  assert.equal(isCriticRestrictedTarget(review), false, 'BUG-859 祖先 drt_* 正例不回退')
   assert.deepEqual(
     artifactOwnerRestriction(readiness, root, { isCritic: false, isTopLevelLead: true }),
     { owner: 'critic', rel: 'review/readiness.json' },
@@ -2204,13 +2239,18 @@ test('BUG-1011 guards：post-execute 忽略 apply_patch skipped op 提示且不�
 
 // 负例留证 2026-12-22：BUG-1012 — validatePresentGuard 拒空终稿、纯空白读者版与缺失/空白 review.md。
 test('BUG-1012 validatePresentGuard：拒绝空 final/v2.md、空白 readable-v2.md 与缺失 review.md', () => {
+  const validV2Final = '# Final v2\n正文\n'
+  const validV2Sha = createHash('sha256').update(Buffer.from(validV2Final, 'utf8')).digest('hex')
   const files: Record<string, string> = {
     '/ws/drt_x/question.md': '# Q\n- 研究类型: comparison\n## Decisions\n- 2026-12-22 HITL2 定稿\n',
     '/ws/drt_x/final/v2.md': '',
     '/ws/drt_x/final/readable-v2.md': '   \n',
     '/ws/drt_x/review/readiness.json': JSON.stringify({
-      version: 2, round: 1, readiness: 'PASS', conditional: false,
+      version: 3, round: 1, readiness: 'PASS', conditional: false,
+      at: '2026-12-26T00:00:00.000Z',
       counts: { critical: 0, major: 0, minor: 0, unverified: 0, rechecked_urls: 0 },
+      finalSha256: validV2Sha,
+      finalRef: 2,
     }),
   }
   const io = {
@@ -2227,7 +2267,7 @@ test('BUG-1012 validatePresentGuard：拒绝空 final/v2.md、空白 readable-v2
   assert.match(msg, /空|review\.md/)
 
   // 正控：补齐非空内容后通过
-  files['/ws/drt_x/final/v2.md'] = '# Final v2\n正文\n'
+  files['/ws/drt_x/final/v2.md'] = validV2Final
   files['/ws/drt_x/final/readable-v2.md'] = '# Reader v2\n正文\n'
   files['/ws/drt_x/review.md'] = '# Review\nreadiness: PASS\n'
   assert.equal(validatePresentGuard({
@@ -2343,5 +2383,71 @@ test('BUG-1110 artifactOwnerRestriction：非顶层 lead 写 question.md/protoco
   for (const rel of ['question.md', 'protocol.json', 'delivered.json']) {
     assert.deepEqual(artifactOwnerRestriction(`drt_demo/${rel}`, '/ws', worker), { owner: 'lead', rel }, `worker 不得写 ${rel}`)
     assert.equal(artifactOwnerRestriction(`drt_demo/${rel}`, '/ws', lead), null, `顶层 lead 可写 ${rel}`)
+  }
+})
+
+// 负例留证 2026-12-26：M1.1 路径 β — 审后改 1 字节 / 拷贝篡改 / rerun v2 未重审必拦，polish 重签放行，quick_factual 双态。
+test('M1.1 present 守卫内容哈希绑定：审后改 1 字节/拷贝篡改/rerun v2 未重审必拦，polish 重签放行，quick_factual 双态', async () => {
+  const cwd = makeWorkspace()
+  const { ctx, makeAgent, runTool } = await createRuntimeHarness(cwd)
+  try {
+    const lead = makeAgent('a-m11-lead', { preset: 'lead' })
+    const bundle = seedValidBundle(cwd, 'drt_m11')
+
+    // 1) 正控：v3 绑定完全匹配 → present 放行
+    const ok1 = await runTool('present', { files: [{ path: 'drt_m11/final/readable-v1.md' }, { path: 'drt_m11/final/v1.md' }] }, lead)
+    assert.equal(ok1.isError, false, `绑定匹配应放行: ${ok1.error?.message ?? ''}`)
+
+    // 2) 拷贝篡改（审后改 final/v1.md 1 字节）→ present 必拦
+    const orig = readFileSync(join(bundle, 'final', 'v1.md'), 'utf8')
+    writeFileSync(join(bundle, 'final', 'v1.md'), `${orig} `)
+    const tamper = await runTool('present', { files: [{ path: 'drt_m11/final/readable-v1.md' }, { path: 'drt_m11/final/v1.md' }] }, lead)
+    assert.equal(tamper.isError, true, '审后改 1 字节必须拦截')
+    assert.match(tamper.error?.message ?? '', /内容哈希/)
+
+    // 3) polish 改稿后由 Critic 重签 v3（匹配新哈希、round+1）→ present 放行
+    const polished = `${orig}\n补充说明。\n`
+    writeFileSync(join(bundle, 'final.md'), polished)
+    writeFileSync(join(bundle, 'final', 'v1.md'), polished)
+    const polishedSha = createHash('sha256').update(Buffer.from(polished, 'utf8')).digest('hex')
+    writeFileSync(join(bundle, 'review', 'readiness.json'), JSON.stringify({
+      version: 3,
+      readiness: 'PASS',
+      conditional: false,
+      round: 2,
+      at: '2026-12-26T01:00:00.000Z',
+      counts: { critical: 0, major: 0, minor: 0, unverified: 0, rechecked_urls: 1 },
+      finalSha256: polishedSha,
+      finalRef: 1,
+    }))
+    const afterPolish = await runTool('present', { files: [{ path: 'drt_m11/final/readable-v1.md' }, { path: 'drt_m11/final/v1.md' }] }, lead)
+    assert.equal(afterPolish.isError, false, `polish 重签后应放行: ${afterPolish.error?.message ?? ''}`)
+
+    // 4) rerun v2 未重审（finalRef=1 且哈希仍指向 v1）→ present v2 必拦
+    writeFileSync(join(bundle, 'final', 'v2.md'), '# Final v2\nExpanded content.\n')
+    writeFileSync(join(bundle, 'final', 'readable-v2.md'), '# Readable v2\n')
+    const rerunBlocked = await runTool('present', { files: [{ path: 'drt_m11/final/readable-v2.md' }, { path: 'drt_m11/final/v2.md' }] }, lead)
+    assert.equal(rerunBlocked.isError, true, 'rerun v2 未重审必须拦截')
+    assert.match(rerunBlocked.error?.message ?? '', /内容哈希|finalRef/)
+
+    // 5) quick_factual 双态：无 readiness.json 继续豁免；若有 v3 PASS 但哈希失配则必拦
+    const qfBundle = seedValidBundle(cwd, 'drt_m11_qf', { quickFactual: true })
+    const qfOk = await runTool('present', { files: [{ path: 'drt_m11_qf/final/v1.md' }] }, lead)
+    assert.equal(qfOk.isError, false, `quick_factual 无 readiness.json 应豁免: ${qfOk.error?.message ?? ''}`)
+    writeFileSync(join(qfBundle, 'review', 'readiness.json'), JSON.stringify({
+      version: 3,
+      readiness: 'PASS',
+      conditional: false,
+      round: 1,
+      at: '2026-12-26T01:00:00.000Z',
+      counts: { critical: 0, major: 0, minor: 0, unverified: 0, rechecked_urls: 0 },
+      finalSha256: '0'.repeat(64),
+      finalRef: 1,
+    }))
+    const qfTamper = await runTool('present', { files: [{ path: 'drt_m11_qf/final/v1.md' }] }, lead)
+    assert.equal(qfTamper.isError, true, 'quick_factual 存在 v3 PASS 但哈希失配必须拦截')
+    assert.match(qfTamper.error?.message ?? '', /内容哈希/)
+  } finally {
+    await ctx.fiber.dispose()
   }
 })

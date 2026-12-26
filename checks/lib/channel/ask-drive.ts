@@ -90,6 +90,7 @@ export type SidebarMissKind = 'cap' | 'aging' | 'not-in-scope' | 'absent'
 export interface DeliveryAnswerGuardInput {
   isDeliveryCard?: boolean | null | undefined
   readiness?: 'PASS' | 'FAIL' | null | undefined
+  bindingMismatch?: string | null | undefined
   pick?: string | null | undefined
   custom?: boolean | string | null | undefined
 }
@@ -509,13 +510,22 @@ export function isDeliveryReviewCard(questions: readonly AskQuestionSummary[], a
  * @returns {{ allow: boolean, reason: string }}——allow=false 时 reason 给人话出路。
  */
 export function deliveryAnswerGuard(obs: DeliveryAnswerGuardInput | null = {}): { allow: boolean, reason: string } {
-  const { isDeliveryCard = false, readiness = null, pick = 'recommended', custom = false } = obs ?? {}
+  const { isDeliveryCard = false, readiness = null, bindingMismatch = null, pick = 'recommended', custom = false } = obs ?? {}
   if (!isDeliveryCard) return { allow: true, reason: '' }
-  if (readiness === 'PASS') return { allow: true, reason: '' }
+  const hasBindingMismatch = typeof bindingMismatch === 'string' && bindingMismatch.trim() !== ''
+  if (readiness === 'PASS' && !hasBindingMismatch) return { allow: true, reason: '' }
   const hasCustom = typeof custom === 'string' ? custom.trim() !== '' : custom === true
   if (hasCustom) return { allow: true, reason: '操作者给了 --custom 自由文本（显式作答）——按显式意图执行并留痕' }
   const normalizedPick = typeof pick === 'string' ? pick.trim().toLowerCase() : ''
   if (normalizedPick !== '' && normalizedPick !== 'recommended') return { allow: true, reason: '操作者显式指定作答（非默认推荐档）——按显式意图执行并留痕' }
+  if (hasBindingMismatch) {
+    return {
+      allow: false,
+      reason: `交付审阅卡在场但终稿内容哈希与 review/readiness.json v3 签名失配（${bindingMismatch}）——`
+        + '默认推荐档拒绝放行「定稿」。出路：① 让 Critic 重审并重新调用 review_submit_readiness；'
+        + '② 人工在 GUI 里裁决或显式 --pick / --custom。',
+    }
+  }
   return {
     allow: false,
     reason: `交付审阅卡在场而 review readiness 非 PASS（${readiness ?? '无判定行'}）——默认推荐档会把「定稿」`

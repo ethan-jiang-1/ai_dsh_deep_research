@@ -122,29 +122,15 @@ PASS 放宽判据**（readiness 判据不降同款），也不得静默略过未
 契约第 1 条——实测教训：第四场 run 的 critic 修复轮要求补"读法说明"，卡片把说明写进了摘录节，
 一次引入十余条契约违规。说明性文字混进引文，等于让下一个人分不清哪些字是来源的）。
 
-## 结构化声明：`review/readiness.json`（门禁判据）
+## 结构化声明：`review/readiness.json`（调用 `review_submit_readiness` 提交）
 
-写完 review.md 后，把终局判定落成机器可读件 `review/readiness.json`：门禁以它为准，review.md 的
-判定行只做人读副本；两者不一致 = 红（D51）。
+写完 `review.md` 后，**必须调用专属工具 `review_submit_readiness`** 提交本轮终局判定（禁止用
+`write`/`edit`/`apply_patch` 裸写 `review/readiness.json`）：
 
-```json
-{
-  "version": 2,
-  "readiness": "PASS",
-  "conditional": false,
-  "round": 2,
-  "at": "2026-12-22T00:00:00Z",
-  "counts": { "critical": 0, "major": 3, "minor": 8, "unverified": 0, "rechecked_urls": 6 }
-}
-```
-
-- `version` 必填 = 2；`readiness` 必填 = `PASS | FAIL`；`conditional` 仅在 PASS 附条件时写 `true`；
-  `round` = 本次审查轮次；`at` = 写入时刻（ISO 8601，先跑 `date -Iseconds`）。
-- `counts` 必填五项，均为 ≥0 整数，与 review.md 的清单一致：`critical` / `major` / `minor` =
-  本轮清单条数，`unverified` = 仍未回证的条数，`rechecked_urls` = 本轮重核的 URL 数。
-- 判定行仍写在 review.md（`## readiness（终局）: PASS|FAIL`）且与声明同值；历史轮/附录不夺权。
-- 缺声明、坏 JSON、未知键、`counts` 缺项/错值、声明与判定行不一致 → 门禁红（不猜、不退回散文）。
-- 文件住 `review/`（与 claims.json / verdicts-rN.json 同目录）；目录由 Lead 建，你只写文件。
+- 传入 `bundle`（如 `drt_<slug>`）、`readiness`（`PASS` / `FAIL`）、`round`（正整数审查轮次）、
+  可选 `conditional`（仅附条件 PASS 为 `true`）与 `counts`（`critical`/`major`/`minor`/`unverified`/`rechecked_urls` 五项非负整数，与 `review.md` 一致）。
+- Host 会自动校验 `review.md` 判定一致、`PASS => critical=0 && unverified=0`，计算 `final.md` 原始字节 SHA-256 与当前 UTC 时间，并原子落盘 v3 `review/readiness.json`（门禁以它为准）。
+- `review.md` 仍须写明终局判定行（`## readiness（终局）: PASS|FAIL`）并与提交参数同值；历史轮/附录不夺权。
 
 ## review.md 格式
 

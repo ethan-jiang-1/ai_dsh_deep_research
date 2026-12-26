@@ -163,6 +163,74 @@
       }
     },
     {
+      "name": "review_submit_readiness",
+      "description": "由 Critic 在写完 review.md 后调用：校验 review.md 判定一致性、由 Host 计算 final.md 原始字节 SHA-256 与当前 UTC 时间并原子写入 v3 review/readiness.json。禁止用 write/edit/apply_patch 直接写 review/readiness.json，也不要运行 date 命令。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "bundle": {
+            "type": "string",
+            "description": "目标 bundle 目录相对路径（例如 drt_<slug>）；工作区仅有唯一 drt_* 目录或 cwd 即 bundle 时可省略"
+          },
+          "readiness": {
+            "type": "string",
+            "description": "本轮终局审查结论：PASS（零 CRITICAL 且零 unverified）或 FAIL",
+            "enum": [
+              "PASS",
+              "FAIL"
+            ]
+          },
+          "conditional": {
+            "type": "boolean",
+            "description": "仅在 PASS 附条件时传 true；默认 false"
+          },
+          "round": {
+            "type": "number",
+            "description": "本次审查轮次（正整数，如 1、2、3）"
+          },
+          "counts": {
+            "type": "object",
+            "description": "本轮审查五项非负整数统计，须与 review.md 清单一致",
+            "additionalProperties": false,
+            "properties": {
+              "critical": {
+                "type": "number",
+                "description": "CRITICAL 条数（PASS 时必须为 0）"
+              },
+              "major": {
+                "type": "number",
+                "description": "MAJOR 条数"
+              },
+              "minor": {
+                "type": "number",
+                "description": "MINOR 条数"
+              },
+              "unverified": {
+                "type": "number",
+                "description": "仍未回证条数（PASS 时必须为 0）"
+              },
+              "rechecked_urls": {
+                "type": "number",
+                "description": "本轮独立重核的 URL 数"
+              }
+            },
+            "required": [
+              "critical",
+              "major",
+              "minor",
+              "unverified",
+              "rechecked_urls"
+            ]
+          }
+        },
+        "required": [
+          "readiness",
+          "round",
+          "counts"
+        ]
+      }
+    },
+    {
       "name": "send_message",
       "description": "Send a message to an agent. A working agent receives it at its next step; an idle agent starts a new turn with it. Returns delivery confirmation.",
       "parameters": {

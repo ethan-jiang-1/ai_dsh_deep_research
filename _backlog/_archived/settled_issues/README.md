@@ -6,6 +6,7 @@
 
 | 卡 | 结论与去向 | 日期 |
 |---|---|---|
+| [2026-12-26-readiness-content-hash-binding](2026-12-26-readiness-content-hash-binding.md) | M1.1 路径 β：`review_submit_readiness` Critic 专属窄工具 + `review/readiness.json` v3 内容哈希绑定 + `READINESS_BARE_WRITE` + 五面闭环（guards/node-gate/mcp/hitl-answer/client）+ `READINESS_BINDING_CONTRACT_DATE` 历史 v2 断代，100% keyless 验绿：[Note](../../../notes/implemented/architecture/2026-12-26-readiness-content-hash-binding.md) | 2026-12-26 |
 | [2026-12-26-critic-calibration-decontamination](2026-12-26-critic-calibration-decontamination.md) | Critic 校准仪器去顺序/同会话污染（确定性洗牌 + 批级独立会话 + 中性 `item-XX`）与 `--rubric-inversion` 死接线接通，真模型 24 题实测 `J=1.0 / rubricInversion=PASS`（坐实公开集天花板效应）；去向 `none`；[研究题](../../research/shape-data-and-evals-adoption/README.md) | 2026-12-26 |
 | [2026-12-26-mcp-type-escape-and-job-boundary-closure](2026-12-26-mcp-type-escape-and-job-boundary-closure.md) | `mcp/src/` 9 处类型逃逸清零并永久零豁免纳管 `type-escape-ledger`（`type-escape-baseline.json` 零新增豁免），`loadPersistedJobs` 改用编译期穷举 `parsePersistedJobRecord` 边界解析（5 类畸形 `job.json` 拒收）；去向 `none`；[研究题](../../research/shape-data-and-evals-adoption/README.md) | 2026-12-26 |
 | [2026-12-25-story-e2e-round1](2026-12-25-story-e2e-round1.md) | Story Charter 端到端探索两轮：BUG-1235/1236/1237 已修 + cheap 守卫；四条门禁/流程候选 + 慢资产审计；[研究题](../research/story-e2e-round1/README.md) | 2026-12-25 |

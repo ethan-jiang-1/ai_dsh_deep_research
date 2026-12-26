@@ -7,6 +7,7 @@
  *   - claim 表结构：decodeClaims（claims-verdicts.ts）
  *   - 终稿版本文法：finalPathOf / bundleDirOf / finalVersionOf / readableVersionOf（final-target.ts）
  */
+import { createHash } from 'node:crypto'
 import { lstatSync, readlinkSync, realpathSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, isAbsolute, dirname, join, posix, relative, resolve } from 'node:path'
@@ -25,11 +26,13 @@ import {
   parseReadinessDeclaration,
   readinessOfSources,
   runTypeFromQuestionText,
+  verifyReadinessFinalBinding,
 } from '../lib/review/review-readiness.ts'
 
 export interface GuardDiskIo {
   existsSync(path: string): boolean
   readTextSync(path: string): string | null
+  sha256Sync?(path: string): string | null
 }
 
 /** 默认 workflow 总 wall-clock 预算（`tools/execute` 包装；可由调用方注入更小值用于测试）。 */
@@ -372,7 +375,8 @@ function bundleRelativeOf(candidate: string, cwd?: string, workspaceRoot?: strin
   return null
 }
 
-const CRITIC_ALLOWED_BUNDLE_REL_RE = /^(?:review\.md|review\/readiness\.json)$/i
+const CRITIC_ALLOWED_BUNDLE_REL_RE = /^review\.md$/i
+const READINESS_BUNDLE_REL_RE = /^review\/readiness\.json$/i
 const LEAD_OWNED_DELIVERY_REL_RE = new RegExp(
   '^(?:question\\.md|protocol\\.json|delivered\\.json|final\\.md|final/.+|review/claims(?:-[^/]+)?\\.json|review/verdicts(?:/.*|[^/]*)\\.json)$',
   'i',
@@ -403,10 +407,26 @@ function rawGuardCandidates(pathStr: string, cwd?: string): readonly string[] {
 }
 
 /**
+ * 任何角色都不得用通用文件写工具（write/edit/apply_patch/multiedit/str_replace_editor）裸写
+ * `drt_<slug>/review/readiness.json`（M1.1 路径 β）：该文件必须由 Critic 调用专属窄工具
+ * `review_submit_readiness` 经 Host 计算 `final.md` 原始字节 SHA-256 后原子落盘。
+ */
+export function isReadinessDeclarationTarget(pathStr: string, cwd?: string, workspaceRoot?: string): boolean {
+  const norm = normalizeGuardPath(pathStr, cwd)
+  if (norm === null || isRepoScaffoldPath(norm, cwd, workspaceRoot)) return false
+  const candidates = [...resolvedGuardCandidates(norm, cwd), ...rawGuardCandidates(pathStr, cwd)]
+  for (const candidate of candidates) {
+    const rel = bundleRelativeOf(candidate, cwd, workspaceRoot)
+    if (rel !== null && READINESS_BUNDLE_REL_RE.test(rel)) return true
+  }
+  return READINESS_BUNDLE_REL_RE.test(norm)
+}
+
+/**
  * Critic / claim-verdict 在 run bundle 内实行白名单写护栏：
- * 只允许写 `review.md` 与 `review/readiness.json`，阻止修改 `question.md` / `protocol.json` /
- * `delivered.json` / `plan*` / `findings.md` / `leads.md` / `topics.md` / `review/claims.json` /
- * `final*` / `evidence/*` 等上游生产工件与证据（BUG-569 / BUG-776）。
+ * 只允许用通用写工具写 `review.md`（`review/readiness.json` 必须走 `review_submit_readiness` 窄工具），
+ * 阻止修改 `question.md` / `protocol.json` / `delivered.json` / `plan*` / `findings.md` / `leads.md` /
+ * `topics.md` / `review/claims.json` / `final*` / `evidence/*` 等上游生产工件与证据（BUG-569 / BUG-776 / M1.1）。
  */
 export function isCriticRestrictedTarget(pathStr: string, cwd?: string, workspaceRoot?: string): boolean {
   const norm = normalizeGuardPath(pathStr, cwd)
@@ -420,12 +440,13 @@ export function isCriticRestrictedTarget(pathStr: string, cwd?: string, workspac
     }
   }
   if (matchedBundle) return false
+  if (READINESS_BUNDLE_REL_RE.test(norm)) return true
   return CRITIC_RESTRICTED_BARE_REL_RE.test(norm)
 }
 
 /**
  * 交付与审查关键工件的 owner 写护栏（BUG-855，对齐 content/manual.md §事实的 owner）：
- * - `review.md` 与 `review/readiness.json` 仅 critic 身份可写；
+ * - `review.md` 与 `review/readiness.json` 归属 critic（其中 `review/readiness.json` 进一步受 `READINESS_BARE_WRITE` 限窄工具）；
  * - `final.md`、`final/**`、`review/claims.json`、`review/verdicts*.json` 仅顶层 lead 可写；
  * worker/wave/team-descendant 等非 owner 写入一律拒绝，保住 `present-prereq` 判据输入可信度。
  */
@@ -441,7 +462,7 @@ export function artifactOwnerRestriction(
   for (const candidate of candidates) {
     const rel = bundleRelativeOf(candidate, cwd, workspaceRoot)
     if (rel === null) continue
-    if (CRITIC_ALLOWED_BUNDLE_REL_RE.test(rel)) {
+    if (CRITIC_ALLOWED_BUNDLE_REL_RE.test(rel) || READINESS_BUNDLE_REL_RE.test(rel)) {
       if (!caller.isCritic) return { owner: 'critic', rel }
       continue
     }
@@ -652,13 +673,20 @@ function validateSingleBundlePresent(input: {
   const missing: string[] = []
 
   const finalCopyPath = join(input.bundleAbs, 'final', `v${versionNumber}.md`)
+  let finalCopyText: string | null = null
   if (!input.io.existsSync(finalCopyPath)) {
     missing.push(`final/v${versionNumber}.md 不在盘`)
   } else {
-    const finalText = input.io.readTextSync(finalCopyPath)
-    if (finalText === null || finalText.trim() === '') {
+    finalCopyText = input.io.readTextSync(finalCopyPath)
+    if (finalCopyText === null || finalCopyText.trim() === '') {
       missing.push(`final/v${versionNumber}.md 为空或不可读`)
     }
+  }
+
+  const finalCopySha256 = (): string | null => {
+    if (typeof input.io.sha256Sync === 'function') return input.io.sha256Sync(finalCopyPath)
+    if (finalCopyText === null) return null
+    return createHash('sha256').update(Buffer.from(finalCopyText, 'utf8')).digest('hex')
   }
 
   if (!isQuick) {
@@ -687,11 +715,24 @@ function validateSingleBundlePresent(input: {
     }
     const declText = input.io.existsSync(readinessPath) ? input.io.readTextSync(readinessPath) : null
     if (!input.io.existsSync(readinessPath)) {
-      missing.push('review/readiness.json 缺失（须 Critic 写入 readiness: "PASS"）')
+      missing.push('review/readiness.json 缺失（须 Critic 调用 review_submit_readiness 提交 PASS）')
     } else {
       const reading = readinessOfSources({ reviewText: reviewText ?? '', declarationText: declText, hasReviewDir: hasReviewDir || declText !== null })
       if (reading.pass !== true) {
         missing.push(`Critic 审查未通过 PASS（${reading.detail ?? reading.source}）`)
+      } else if (declText !== null) {
+        const parsedDecl = parseReadinessDeclaration(declText)
+        if (parsedDecl.ok) {
+          const binding = verifyReadinessFinalBinding({
+            declaration: parsedDecl.value,
+            actualFinalSha256: finalCopySha256(),
+            targetLabel: `final/v${versionNumber}.md`,
+            targetVersion: versionNumber,
+          })
+          if (!binding.ok) {
+            missing.push(binding.detail)
+          }
+        }
       }
     }
     const claimsPath = join(input.bundleAbs, 'review', 'claims.json')
@@ -712,6 +753,26 @@ function validateSingleBundlePresent(input: {
             missing.push(`review/claims.json 不合法（${decoded.detail}）`)
           } else if (decoded.value.finalRef !== versionNumber) {
             missing.push(`review/claims.json 的 finalRef=${decoded.value.finalRef === null ? 'null' : `v${decoded.value.finalRef}`} 与交付版本 v${versionNumber} 不一致（须 Critic 重审当前版本并更新 review/claims.json）`)
+          }
+        }
+      }
+    }
+  } else {
+    // quick_factual 无 review/readiness.json 时继续豁免；若已落盘 v3 PASS 声明但内容哈希失配，仍须拦截。
+    const readinessPath = join(input.bundleAbs, 'review', 'readiness.json')
+    if (input.io.existsSync(readinessPath)) {
+      const declText = input.io.readTextSync(readinessPath)
+      if (declText !== null) {
+        const parsedDecl = parseReadinessDeclaration(declText)
+        if (parsedDecl.ok && parsedDecl.value.version === 3 && parsedDecl.value.readiness === 'PASS') {
+          const binding = verifyReadinessFinalBinding({
+            declaration: parsedDecl.value,
+            actualFinalSha256: finalCopySha256(),
+            targetLabel: `final/v${versionNumber}.md`,
+            targetVersion: versionNumber,
+          })
+          if (!binding.ok) {
+            missing.push(binding.detail)
           }
         }
       }
@@ -983,7 +1044,7 @@ export function inspectWrittenArtifact(pathStr: string, content: string, cwd?: s
   if (READINESS_RE.test(norm)) {
     const decoded = parseReadinessDeclaration(content)
     if (!decoded.ok) {
-      return `[guard:readiness-schema] ${decoded.detail}；请按 adversarial-review skill 补齐 v2 readiness.json（version=2, readiness, counts）。`
+      return `[guard:readiness-schema] ${decoded.detail}；请改由 Critic 调用 review_submit_readiness 提交合法 v3 readiness.json。`
     }
     return null
   }

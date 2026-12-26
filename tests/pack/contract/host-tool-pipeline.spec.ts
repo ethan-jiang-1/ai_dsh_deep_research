@@ -19,7 +19,8 @@
 //   - 红配方 ③：在 step 2 篡改 system prompt 或重排 tools → `expectPrefixExtension` 红。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { mkdtempSync, mkdirSync, rmSync, existsSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, rmSync, existsSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Context } from '../../../vendor/dsh/vendor/cordis/src/index.ts'
@@ -41,6 +42,8 @@ import { apply as contentApply, inject as contentInject } from '../../../package
 import { apply as defaultsApply, inject as defaultsInject } from '../../../packages/deep-research-pack/src/defaults/index.ts'
 import { apply as guardsApply, inject as guardsInject } from '../../../packages/deep-research-pack/src/guards/index.ts'
 import { apply as methodToolApply, inject as methodToolInject } from '../../../packages/deep-research-pack/src/method-library-tool.ts'
+import { apply as reviewReadinessToolApply, inject as reviewReadinessToolInject } from '../../../packages/deep-research-pack/src/review-readiness-tool.ts'
+import { parseReadinessDeclaration } from '../../../packages/deep-research-pack/src/lib/review/review-readiness.ts'
 import { deriveFallbackSessionTitle } from '../../../packages/deep-research-pack/src/session-title-fallback.ts'
 import { fetchWithFallback, sanitizeUrlForLog, withDeadline } from '../../../packages/deep-research-pack/src/fetch-fallback/orchestrate.ts'
 import { assertCanonicalEvent, canonicalToolResult } from '../dsh-host-bench-helpers.ts'
@@ -609,4 +612,125 @@ test('⑤ fetchWithFallback 两腿编排契约：禁用/本地失败回退/禁�
     makeError,
     now: () => 50,
   }, settings, request, ac.signal), err => (err as { code?: unknown }).code === 'WEB_ABORTED')
+})
+
+// 负例留证 2026-12-26：M1.1 路径 β — review_submit_readiness 正反例 + 真 AgentLoop V4 线协议往返。
+test('M1.1 review-readiness-tool：Critic 专属签发 v3 哈希绑定、非 Critic/矛盾/缺稿/symlink 拒收且经真 AgentLoop 落 V4 事件', async () => {
+  const ws = mkdtempSync(join(tmpdir(), 'dr-rr-tool-'))
+  try {
+    const bundleDir = join(ws, 'drt_demo')
+    mkdirSync(join(bundleDir, 'review'), { recursive: true })
+    const finalContent = '# Final Report\n\nVerified claim [来源: evidence/e1.md].\n'
+    const expectedSha = createHash('sha256').update(Buffer.from(finalContent, 'utf8')).digest('hex')
+    writeFileSync(join(bundleDir, 'final.md'), finalContent)
+    writeFileSync(join(bundleDir, 'review.md'), '# Review\n\n## readiness: PASS\n')
+    writeFileSync(join(bundleDir, 'review', 'claims.json'), JSON.stringify({
+      version: 2,
+      finalRef: 2,
+      claims: [{ id: 'C1', text: 'claim', critical: true, evidence: ['evidence/e1.md'], urls: ['https://a.example'] }],
+    }))
+
+    const ctx = new Context()
+    await mountAgentLoopTestDependencies(ctx, { workingDirectory: true })
+    const harness = await mountAgentLoopTestHarness(ctx)
+    await ctx.plugin({ name: 'review-readiness-tool', inject: [...reviewReadinessToolInject], apply: reviewReadinessToolApply }).await()
+
+    const baseCounts = { critical: 0, major: 1, minor: 2, unverified: 0, rechecked_urls: 3 }
+    const baseArgs = { bundle: 'drt_demo', readiness: 'PASS', conditional: false, round: 2, counts: baseCounts }
+
+    // 1) 非 Critic 预设（lead）拒收且不脏盘
+    const leadAgent = await harness.create(SessionId('rr-lead'), { provider: 'mock', model: 'mock' }, presetMeta(ws, 'lead'))
+    const leadRes = await executeModelToolFixture(ctx, {
+      callId: ToolCallId('c-rr-lead'),
+      name: 'review_submit_readiness',
+      arguments: baseArgs,
+      agent: leadAgent,
+      signal: new AbortController().signal,
+    })
+    assert.equal(leadRes.isError, true)
+    assert.match(JSON.stringify(leadRes.content), /\[RR_UNAUTHORIZED_PRESET\]/)
+    assert.equal(existsSync(join(bundleDir, 'review', 'readiness.json')), false, '非 Critic 拒收不得落盘')
+
+    // 2) review.md 与提交参数矛盾拒收
+    const criticAgent = await harness.create(SessionId('rr-critic'), { provider: 'mock', model: 'mock' }, presetMeta(ws, 'critic'))
+    const mismatchRes = await executeModelToolFixture(ctx, {
+      callId: ToolCallId('c-rr-mismatch'),
+      name: 'review_submit_readiness',
+      arguments: { ...baseArgs, readiness: 'FAIL', counts: { ...baseCounts, critical: 1 } },
+      agent: criticAgent,
+      signal: new AbortController().signal,
+    })
+    assert.equal(mismatchRes.isError, true)
+    assert.match(JSON.stringify(mismatchRes.content), /\[RR_REVIEW_MISMATCH\]/)
+    assert.equal(existsSync(join(bundleDir, 'review', 'readiness.json')), false)
+
+    // 3) final.md 为 symlink 时拒收
+    const symBundle = join(ws, 'drt_sym')
+    mkdirSync(join(symBundle, 'review'), { recursive: true })
+    writeFileSync(join(symBundle, 'review.md'), '# Review\nreadiness: PASS\n')
+    symlinkSync(join(bundleDir, 'final.md'), join(symBundle, 'final.md'))
+    const symRes = await executeModelToolFixture(ctx, {
+      callId: ToolCallId('c-rr-sym'),
+      name: 'review_submit_readiness',
+      arguments: { ...baseArgs, bundle: 'drt_sym' },
+      agent: criticAgent,
+      signal: new AbortController().signal,
+    })
+    assert.equal(symRes.isError, true)
+    assert.match(JSON.stringify(symRes.content), /symlink/)
+    assert.equal(existsSync(join(symBundle, 'review', 'readiness.json')), false)
+
+    // 4) 缺失 final.md 时 PASS 拒收
+    const noFinalBundle = join(ws, 'drt_nofinal')
+    mkdirSync(join(noFinalBundle, 'review'), { recursive: true })
+    writeFileSync(join(noFinalBundle, 'review.md'), '# Review\nreadiness: PASS\n')
+    const noFinalRes = await executeModelToolFixture(ctx, {
+      callId: ToolCallId('c-rr-nofinal'),
+      name: 'review_submit_readiness',
+      arguments: { ...baseArgs, bundle: 'drt_nofinal' },
+      agent: criticAgent,
+      signal: new AbortController().signal,
+    })
+    assert.equal(noFinalRes.isError, true)
+    assert.match(JSON.stringify(noFinalRes.content), /\[RR_MISSING_FINAL\]/)
+
+    // 5) 真 AgentLoop 驱动 Critic 调用 review_submit_readiness → 原子落盘 v3 + V4 线协议合规
+    const llm = new RecordingLlmAdapter([
+      toolCallChunks('call-rr-1', 'review_submit_readiness', baseArgs),
+      textChunks('已提交 v3 readiness.json。'),
+    ])
+    ctx.llm.registerAdapter(['mock'], llm)
+    const loopEvents: Array<Parameters<typeof assertCanonicalEvent>[0]> = []
+    ctx.on('session/event', (_session: unknown, ev: unknown) => {
+      if (typeof ev === 'object' && ev !== null && 'type' in ev && 'seq' in ev && 'time' in ev) {
+        loopEvents.push(ev as Parameters<typeof assertCanonicalEvent>[0])
+      }
+    })
+    const loopAgent = await harness.create(SessionId('rr-loop-critic'), { provider: 'mock', model: 'mock' }, presetMeta(ws, 'critic'))
+    loopAgent.followup(createUserMessage({
+      content: [{ type: 'text', text: '提交本轮审查结论' }],
+      source: { kind: 'user' },
+    }))
+    await waitForIdle(ctx, loopAgent)
+
+    const diskText = readFileSync(join(bundleDir, 'review', 'readiness.json'), 'utf8')
+    const parsed = parseReadinessDeclaration(diskText)
+    assert.equal(parsed.ok, true, parsed.ok ? '' : parsed.detail)
+    if (!parsed.ok) throw new Error('unreachable')
+    assert.equal(parsed.value.version, 3)
+    assert.equal(parsed.value.readiness, 'PASS')
+    assert.equal(parsed.value.round, 2)
+    assert.equal(parsed.value.finalSha256, expectedSha)
+    assert.equal(parsed.value.finalRef, 2)
+    assert.ok(typeof parsed.value.at === 'string' && parsed.value.at.endsWith('Z'))
+
+    // 验证真 AgentLoop 产出的 V4 tool/result 线协议事件合规
+    const toolResultEv = loopEvents.find(ev => ev.type === 'tool/result')
+    assert.ok(toolResultEv !== undefined, 'AgentLoop 应产出 tool/result 事件')
+    assertCanonicalEvent(toolResultEv)
+
+    await ctx.fiber.dispose()
+  } finally {
+    rmSync(ws, { recursive: true, force: true })
+  }
 })

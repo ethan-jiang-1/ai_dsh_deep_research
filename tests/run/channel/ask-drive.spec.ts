@@ -24,10 +24,11 @@
 //   红；还原 → 绿。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { readinessOfBundle } from '../../../checks/lib/shared/node-gate-contracts.ts'
+import { readinessBindingOfBundle, readinessOfBundle } from '../../../checks/lib/shared/node-gate-contracts.ts'
 import { closingProvenanceRow } from '../../../checks/lib/shared/hitl-provenance.ts'
 import { isHitl2Mention } from '../../../checks/lib/shared/node-gate-session-gates.ts'
 import { operateOnTargetCard } from '../../../checks/lib/channel/hitl-card-driver.ts'
@@ -737,5 +738,44 @@ test('BUG-877 readiness.json FAIL 压过 prose PASS → 交付代答闸拒绝', 
     assert.equal(reading.pass, false, '声明 FAIL 必须压过 prose PASS')
     const verdict = deliveryAnswerGuard({ isDeliveryCard: true, readiness: !reading.pass ? 'FAIL' : null, pick: 'recommended' })
     assert.equal(verdict.allow, false, 'readiness.json FAIL 时 hitl-answer 默认推荐档必须拒')
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
+// 负例留证 2026-12-26：M1.1 路径 β — hitl-answer 交付代答闸核验 v3 内容哈希，审后改稿默认自拒、显式指令放行。
+test('M1.1 deliveryAnswerGuard：v3 哈希失配时默认推荐档自拒，显式 --pick/--custom 留痕放行', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'hitl-m11-'))
+  try {
+    const body = '# Final\n\nVerified.\n'
+    const sha = createHash('sha256').update(Buffer.from(body, 'utf8')).digest('hex')
+    writeFileSync(join(dir, 'final.md'), `${body}tampered`)
+    writeFileSync(join(dir, 'review.md'), '# Review\n\nreadiness: PASS\n')
+    mkdirSync(join(dir, 'review'), { recursive: true })
+    writeFileSync(join(dir, 'review', 'readiness.json'), JSON.stringify({
+      version: 3,
+      readiness: 'PASS',
+      conditional: false,
+      round: 1,
+      at: '2026-12-26T00:00:00Z',
+      counts: { critical: 0, major: 0, minor: 0, unverified: 0, rechecked_urls: 1 },
+      finalSha256: sha,
+    }))
+    const binding = readinessBindingOfBundle(dir, { targetRel: 'final.md' })
+    assert.ok(binding !== null && !binding.result.ok && binding.result.reason === 'hash_mismatch')
+    const denied = deliveryAnswerGuard({
+      isDeliveryCard: true,
+      readiness: 'PASS',
+      bindingMismatch: binding.result.detail,
+      pick: 'recommended',
+    })
+    assert.equal(denied.allow, false)
+    assert.match(denied.reason, /哈希|review_submit_readiness/)
+
+    const explicit = deliveryAnswerGuard({
+      isDeliveryCard: true,
+      readiness: 'PASS',
+      bindingMismatch: binding.result.detail,
+      pick: '2',
+    })
+    assert.equal(explicit.allow, true)
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })

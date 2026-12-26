@@ -48,6 +48,7 @@
     "locale-startup/**",
     "locale-fetch-fallback/**",
     "locale-method-library/**",
+    "locale-review-readiness/**",
     "locale-defaults/**",
     "lib/types/index.d.ts",
     "lib/types/client/index.d.ts",
@@ -57,6 +58,7 @@
     "lib/types/fetch-fallback/index.d.ts",
     "lib/types/fetch-fallback/config.d.ts",
     "lib/types/method-library-tool.d.ts",
+    "lib/types/review-readiness-tool.d.ts",
     "lib/types/content/index.d.ts",
     "lib/types/startup/index.d.ts",
     "lib/types/defaults/index.d.ts",
@@ -176,6 +178,12 @@
     },
     "./method-library-tool/icon": "./icon.svg",
     "./method-library-tool/locale/*.json": "./locale-method-library/*.json",
+    "./review-readiness-tool": {
+      "types": "./lib/types/review-readiness-tool.d.ts",
+      "default": "./lib/review-readiness-tool.js"
+    },
+    "./review-readiness-tool/icon": "./icon.svg",
+    "./review-readiness-tool/locale/*.json": "./locale-review-readiness/*.json",
     "./content": {
       "types": "./lib/types/content/index.d.ts",
       "default": "./lib/content.js"

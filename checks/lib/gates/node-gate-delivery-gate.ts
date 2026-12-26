@@ -3,7 +3,15 @@ import { existsSync, readFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { runType } from './schema-scan-core.ts'
 import { finalVersionsIn } from '../shared/final-version.ts'
-import { AUDIT_CONTRACT_DATE, isPreContract, readinessOfBundle, auditCriticalCount } from '../shared/node-gate-contracts.ts'
+import {
+  AUDIT_CONTRACT_DATE,
+  isPreContract,
+  isPreReadinessBindingContract,
+  PRE_CONTRACT_NOTE,
+  readinessBindingOfBundle,
+  readinessOfBundle,
+  auditCriticalCount,
+} from '../shared/node-gate-contracts.ts'
 import { isHitl2DecisionMention } from '../shared/node-gate-session-gates.ts'
 import { decisionsLines } from '../../../packages/deep-research-pack/src/lib/review/review-readiness.ts'
 import { receiptProblems } from '../shared/run-receipt.ts'
@@ -37,7 +45,9 @@ export function deliveryGate(
     return { status: 'N/A', detail: 'final.md 不在场——门A 无对象（bundle 未到交付段）' }
   }
   const finalDir = join(bundleDir, 'final')
-  const versionFiles = finalVersionsIn(finalDir).map(n => `v${n}.md`)
+  const versionNums = finalVersionsIn(finalDir)
+  const versionFiles = versionNums.map(n => `v${n}.md`)
+  const latestVersion = versionNums.length > 0 ? Math.max(...versionNums) : null
   const hasReview = existsSync(join(bundleDir, 'review.md'))
   const reviewText = hasReview ? readFileSync(join(bundleDir, 'review.md'), 'utf8') : ''
   const { pass: reviewPass, conditional, source: readinessSource } = readinessOfBundle(bundleDir)
@@ -45,7 +55,9 @@ export function deliveryGate(
   // question.md 自带类型标记，不硬编码名单）；豁免型缺席不得被 A1 判"越过审查"。
   const quickFactual = runType(bundleDir) === 'quick_factual'
   const delivered = versionFiles.length > 0
-  const problems = []
+  const problems: string[] = []
+  let forbidPreContract = false
+  let legacyBindingPreContractDetail: string | null = null
   if (hasReview) problems.push(...reviewContractIssues(bundleDir, { readinessPass: reviewPass ?? undefined }))
   // A1 的**升级路径**（BUG-039，2026-10-18 端到端实测）：readiness FAIL 且审查轮用尽时，手册与
   // brief-fold 的既定处置 = 「审查未决项已按上限升级到本次审阅——由你裁决」；此时 §Decisions 有
@@ -99,13 +111,41 @@ export function deliveryGate(
       }
     }
   }
+  // 内容哈希绑定校验（M1.1 路径 β）：v3 永不豁免；历史 v2 按 READINESS_BINDING_CONTRACT_DATE 断代为 PRE-CONTRACT。
+  const bindingCheck = readinessBindingOfBundle(bundleDir, {
+    targetRel: latestVersion !== null ? `final/v${latestVersion}.md` : 'final.md',
+    targetVersion: latestVersion,
+  })
+  if (bindingCheck !== null && !bindingCheck.result.ok) {
+    if (bindingCheck.result.reason === 'legacy_unbound') {
+      if (!quickFactual) {
+        if (isPreReadinessBindingContract(bundleDir, auditDate)) {
+          legacyBindingPreContractDetail = bindingCheck.result.detail
+        } else {
+          problems.push(bindingCheck.result.detail)
+          forbidPreContract = true
+        }
+      }
+    } else {
+      // v3 哈希/版本失配或不可读：即使 quick_factual 或历史日期也绝不豁免
+      problems.push(bindingCheck.result.detail)
+      forbidPreContract = true
+    }
+  }
+
   // 回执消费（D28 / 卡 §10 B2）：delivered.json 的 final/audit 哈希必须与盘上一致——交付后被改
   // 或回执损坏 → 红。旧场无 run.md 不查（不补回执、不追溯）；回执缺席不拦（未验收 ≠ 退回）。
   if (existsSync(join(bundleDir, 'run.md'))) {
     for (const issue of receiptProblems(bundleDir).problems) problems.push(`回执不一致：${issue}`)
   }
-  const pre = isPreContract(bundleDir, auditDate, AUDIT_CONTRACT_DATE)
+  const pre = !forbidPreContract && isPreContract(bundleDir, auditDate, AUDIT_CONTRACT_DATE)
   if (problems.length === 0) {
+    if (legacyBindingPreContractDetail !== null) {
+      return {
+        status: 'PRE-CONTRACT',
+        detail: `${legacyBindingPreContractDetail}${conditional ? '；⚠ readiness 为附条件 PASS（条件性显性化）' : ''}${PRE_CONTRACT_NOTE}`,
+      }
+    }
     const base = !reviewPass && !delivered
       ? 'final.md 在场而交付段未进入（无版本记账、readiness 非 PASS）——A1/A2 无对象'
       : '交付件齐：final/v1.md 版本记账 + bundle 身份匹配的 audit.md（可解析、CRITICAL=0）'

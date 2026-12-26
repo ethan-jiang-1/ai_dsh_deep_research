@@ -11,6 +11,7 @@
     "lib/types/hitl.d.ts",
     "lib/types/index.d.ts",
     "lib/types/method-library-tool.d.ts",
+    "lib/types/review-readiness-tool.d.ts",
     "lib/types/startup/index.d.ts"
   ],
   "files": [
@@ -28,6 +29,7 @@
     "lib/types/hitl.d.ts",
     "lib/types/index.d.ts",
     "lib/types/method-library-tool.d.ts",
+    "lib/types/review-readiness-tool.d.ts",
     "lib/types/startup/index.d.ts"
   ]
 }

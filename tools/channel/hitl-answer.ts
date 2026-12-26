@@ -22,7 +22,7 @@ import { fileURLToPath } from 'node:url'
 import { once } from 'node:events'
 import { loadChromium, launchChromium } from '../../checks/lib/harness/playwright.ts'
 import { bundleDirOf, runStateOf, readSessionEvents, leadHitlCandidate } from '../../checks/lib/shared/run-state.ts'
-import { readinessOfBundle } from '../../checks/lib/shared/node-gate-contracts.ts'
+import { readinessBindingOfBundle, readinessOfBundle } from '../../checks/lib/shared/node-gate-contracts.ts'
 import { clickSearchResultByTitle, revealSessionRow, searchSessionByTitle, sessionRowById } from '../../checks/lib/shared/web-ui-nav.ts'
 import { deliveryAnswerGuard, isDeliveryReviewCard, answerBatchOf, customLandedInBatch, driveVerdict, intentReconcile, nextDriveAction, optionIndexToClick, parseAskArgs, parseAskQuestions, pickTargetLabel, questionCardKeyOf, selectPendingSession, sidebarMissVerdict, type AnswerBatchItem, type AskQuestionSummary, type PendingSessionCandidate } from '../../checks/lib/channel/ask-drive.ts'
 import { appendProvenance, attributionBundleOf, batchToAnswered } from '../../checks/lib/shared/hitl-provenance.ts'
@@ -242,6 +242,7 @@ const targetSessionId: string = uiTargetSessionId
   if (isDelivery) {
     const slug: string | null = pendingBundle
     let readiness: 'PASS' | 'FAIL' | null = null
+    let bindingMismatch: string | null = null
     if (slug !== null) {
       // 三操作桶发现正本 = run-state.bundleDirOf（根优先；位置只用于发现，D28）——本处
       // 曾手抄同一份桶循环，新增第四桶时两边会静默分叉（2026-10-27 卫生轮 维度2）。
@@ -252,9 +253,16 @@ const targetSessionId: string = uiTargetSessionId
       if (dir !== null) {
         const reading = readinessOfBundle(dir)
         readiness = reading.pass === true ? 'PASS' : reading.pass === false ? 'FAIL' : null
+        // M1.1 路径 β：v3 PASS 须核验 final.md 内容哈希；审后改稿失配则交付代答闸自拒。
+        if (readiness === 'PASS') {
+          const binding = readinessBindingOfBundle(dir, { targetRel: 'final.md' })
+          if (binding !== null && !binding.result.ok && binding.result.reason !== 'legacy_unbound') {
+            bindingMismatch = binding.result.detail
+          }
+        }
       }
     }
-    const verdict = deliveryAnswerGuard({ isDeliveryCard: true, readiness, pick: PICK, custom: CUSTOM !== null })
+    const verdict = deliveryAnswerGuard({ isDeliveryCard: true, readiness, bindingMismatch, pick: PICK, custom: CUSTOM !== null })
     if (!verdict.allow) {
       console.error('hitl-answer: ⛔ 交付代答闸自拒——' + verdict.reason)
       process.exit(4)

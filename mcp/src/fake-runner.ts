@@ -7,6 +7,7 @@
  *   - Critic `FAIL` → 自动补研达上限 → `partial_unverified`；
  *   - 长任务并发中止隔离（仅取消被 abort 的任务）。
  */
+import { createHash } from 'node:crypto'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { inspectBundleState } from './artifacts.ts'
@@ -172,7 +173,7 @@ export class FakeResearchRunner implements ResearchRunner {
       return { kind: 'aborted', reason: 'caller_aborted' }
     }
 
-    // 2. HITL2 循环（模拟真实 v2 readiness.json 与 review.md）
+    // 2. HITL2 循环（模拟真实 v3 内容绑定 readiness.json 与 review.md）
     const readinessSeq = behavior.readinessSequence ?? ['PASS']
     const finalPath = join(bundleDir, 'final', 'v1.md')
     const readablePath = join(bundleDir, 'final', 'readable-v1.md')
@@ -183,24 +184,6 @@ export class FakeResearchRunner implements ResearchRunner {
       const status = readinessSeq[Math.min(round, readinessSeq.length - 1)] ?? 'PASS'
       const critical = status === 'FAIL' ? 1 : 0
       const unverified = status === 'FAIL' ? 1 : 0
-      writeFileSync(
-        readinessPath,
-        JSON.stringify({
-          version: 2,
-          readiness: status,
-          conditional: false,
-          round: round + 1,
-          at: new Date().toISOString(),
-          counts: {
-            critical,
-            major: 0,
-            minor: 0,
-            unverified,
-            rechecked_urls: 1,
-          },
-        }),
-      )
-      writeFileSync(reviewPath, `# Critic Review\n\nreadiness: ${status}\n\n- Round: ${round + 1}\n`)
       const reportBody = behavior.customReportBody ?? [
         `# Deep Research Report: ${ctx.job.topic}`,
         '',
@@ -216,6 +199,27 @@ export class FakeResearchRunner implements ResearchRunner {
       ].join('\n')
       writeFileSync(finalPath, reportBody)
       writeFileSync(readablePath, reportBody)
+      const finalSha256 = createHash('sha256').update(Buffer.from(reportBody, 'utf8')).digest('hex')
+      writeFileSync(
+        readinessPath,
+        JSON.stringify({
+          version: 3,
+          readiness: status,
+          conditional: false,
+          round: round + 1,
+          at: new Date().toISOString(),
+          counts: {
+            critical,
+            major: 0,
+            minor: 0,
+            unverified,
+            rechecked_urls: 1,
+          },
+          finalSha256,
+          finalRef: 1,
+        }),
+      )
+      writeFileSync(reviewPath, `# Critic Review\n\nreadiness: ${status}\n\n- Round: ${round + 1}\n`)
 
       const readiness = inspectWorkspaceReadiness(ctx.job.workspaceDir, slug)
       ctx.onProgress?.({ slug, stage: 'review', detail: `readiness_${status}` })

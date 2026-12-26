@@ -264,7 +264,7 @@ export function terminalReadiness(reviewText: string | null | undefined): Readin
   return terminalVerdictLine(reviewText)?.value ?? null
 }
 
-/** 结构化声明（`review/readiness.json` v2）的解析结果。 */
+/** 结构化声明（`review/readiness.json` v2 历史兼容 / v3 现行内容绑定）的解析结果。 */
 export interface ReadinessCounts {
   readonly critical: number
   readonly major: number
@@ -273,12 +273,26 @@ export interface ReadinessCounts {
   readonly rechecked_urls: number
 }
 export interface ReadinessDeclaration {
+  readonly version: 2 | 3
   readonly readiness: Readiness
   readonly conditional: boolean
   readonly round?: number
   readonly at?: string
   readonly counts: ReadinessCounts
+  /** v3 绑定过审终稿 `final.md` 的原始字节 SHA-256（64 位小写 hex；PASS 必填）。 */
+  readonly finalSha256?: string
+  /** v3 绑定过审版本引用（与 `review/claims.json` 的 `finalRef` 对齐，缺省可省略或为 null）。 */
+  readonly finalRef?: number | null
 }
+
+/** `verifyReadinessFinalBinding` 的结构化核验结论。 */
+export type ReadinessFinalBindingResult =
+  | { readonly ok: true; readonly status: 'bound' | 'not_applicable' }
+  | {
+    readonly ok: false
+    readonly reason: 'legacy_unbound' | 'final_unreadable' | 'hash_mismatch' | 'version_mismatch'
+    readonly detail: string
+  }
 
 /**
  * 轻量 JSON **成员键**扫描器（BUG-394）：不解值、不校验语法，只回答「有没有同一对象里出现两次的
@@ -293,8 +307,10 @@ export interface ReadinessDeclaration {
  */
 const duplicateKeyOf = duplicateJsonKeyOf
 
-const DECLARATION_KEYS = ['version', 'readiness', 'conditional', 'round', 'at', 'counts']
+const DECLARATION_KEYS_V2 = ['version', 'readiness', 'conditional', 'round', 'at', 'counts']
+const DECLARATION_KEYS_V3 = ['version', 'readiness', 'conditional', 'round', 'at', 'counts', 'finalSha256', 'finalRef']
 const COUNT_KEYS = ['critical', 'major', 'minor', 'unverified', 'rechecked_urls']
+const SHA256_HEX_RE = /^[0-9a-f]{64}$/
 
 /** 审查轮次上限（与 final/ 版本号同为六位正整数，防 1e100 / 2^53 一类非安全整数）。 */
 const MAX_REVIEW_ROUND = 999_999
@@ -322,9 +338,11 @@ function isReadinessTimestamp(value: string): boolean {
 }
 
 /**
- * 解析 `review/readiness.json`（D51；v2）：只认已知键，坏 JSON/未知键/错值 = 非法。
- * v2 = 计数收进 `counts`（critic 必须给出四项判定计数 + 重核 URL 数）；不做 v1 兼容。
- * 门禁与驾驶舱共用本函数——同一份声明在两侧必须同判。
+ * 解析 `review/readiness.json`（D51 v2 历史兼容 + M1.1 v3 内容哈希绑定）：只认闭集键，坏 JSON/未知键/错值 = 非法。
+ * - v2：历史归档只读兼容（禁带 `finalSha256`/`finalRef`）；
+ * - v3：现行形态（由 Critic 专属 Host 工具 `review_submit_readiness` 原子落盘），必填 `round`/`at`，
+ *   `readiness === 'PASS'` 时必填 64 位小写 hex `finalSha256`。
+ * 门禁、运行态守卫、MCP、代答闸与驾驶舱共用本函数——同一份声明在全仓必须同判。
  */
 export function parseReadinessDeclaration(
   text: string,
@@ -340,19 +358,51 @@ export function parseReadinessDeclaration(
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return { ok: false, detail: 'review/readiness.json 顶层必须是对象' }
   const record = raw as Record<string, unknown>
   const problems: string[] = []
+  const version: 2 | 3 | null = record.version === 2 ? 2 : record.version === 3 ? 3 : null
+  if (version === null) problems.push('version 必须为 2 或 3')
+  const allowedKeys = version === 3 ? DECLARATION_KEYS_V3 : DECLARATION_KEYS_V2
   for (const key of Object.keys(record)) {
-    if (!DECLARATION_KEYS.includes(key)) problems.push(`未知键 ${key}`)
+    if (!allowedKeys.includes(key)) problems.push(`未知键 ${key}`)
   }
-  if (record.version !== 2) problems.push('version 必须为 2')
   if (record.readiness !== 'PASS' && record.readiness !== 'FAIL') problems.push('readiness 必须为 PASS/FAIL')
   if ('conditional' in record && typeof record.conditional !== 'boolean') problems.push('conditional 必须是布尔')
   // BUG-991：Number.isInteger 放行 1e100 / 2^53（非安全整数）；at 只查非空会放行 'banana' / '2026-99-99'。
-  if ('round' in record
+  if (version === 3 && !('round' in record)) {
+    problems.push('v3 宣言必填 round')
+  } else if ('round' in record
     && (!Number.isSafeInteger(record.round) || (record.round as number) < 1 || (record.round as number) > MAX_REVIEW_ROUND)) {
     problems.push(`round 必须是 1–${MAX_REVIEW_ROUND} 的安全整数`)
   }
-  if ('at' in record && (typeof record.at !== 'string' || !isReadinessTimestamp(record.at.trim()))) {
+  if (version === 3 && !('at' in record)) {
+    problems.push('v3 宣言必填 at（写入时刻）')
+  } else if ('at' in record && (typeof record.at !== 'string' || !isReadinessTimestamp(record.at.trim()))) {
     problems.push('at 必须是真实 ISO 8601 时刻（写入时刻）')
+  }
+  let finalSha256: string | undefined
+  let finalRef: number | null | undefined
+  if (version === 3) {
+    if ('finalSha256' in record) {
+      if (typeof record.finalSha256 !== 'string' || !SHA256_HEX_RE.test(record.finalSha256)) {
+        problems.push('finalSha256 必须是 64 位小写十六进制 SHA-256 摘要')
+      } else {
+        finalSha256 = record.finalSha256
+      }
+    } else if (record.readiness === 'PASS') {
+      problems.push('v3 readiness=PASS 必填 finalSha256（由 review_submit_readiness 计算）')
+    }
+    if ('finalRef' in record) {
+      if (record.finalRef === null) {
+        finalRef = null
+      } else if (
+        !Number.isSafeInteger(record.finalRef)
+        || (record.finalRef as number) < 1
+        || (record.finalRef as number) > MAX_REVIEW_ROUND
+      ) {
+        problems.push(`finalRef 必须是 1–${MAX_REVIEW_ROUND} 的安全整数或 null`)
+      } else {
+        finalRef = record.finalRef as number
+      }
+    }
   }
   let counts: ReadinessCounts | null = null
   if (!('counts' in record)) {
@@ -381,19 +431,71 @@ export function parseReadinessDeclaration(
       }
     }
   }
-  if (problems.length > 0 || counts === null) return { ok: false, detail: `review/readiness.json 不合法：${problems.join('；')}` }
+  if (problems.length > 0 || counts === null || version === null) return { ok: false, detail: `review/readiness.json 不合法：${problems.join('；')}` }
   const round = typeof record.round === 'number' ? record.round : undefined
   const at = typeof record.at === 'string' ? record.at.trim() : undefined
   return {
     ok: true,
     value: {
+      version,
       readiness: record.readiness as Readiness,
       conditional: record.conditional === true,
       ...(round === undefined ? {} : { round }),
       ...(at === undefined || at === '' ? {} : { at }),
       counts,
+      ...(finalSha256 === undefined ? {} : { finalSha256 }),
+      ...(finalRef === undefined ? {} : { finalRef }),
     },
   }
+}
+
+/**
+ * 核验 `review/readiness.json` 的 PASS 声明与盘上终稿原始字节 SHA-256（及可选版本号）是否绑定一致。
+ * 全仓唯一纯核（零 `node:*` 导入）：`guards` / `node-gate` / `mcp` / `hitl-answer` 共用本函数。
+ */
+export function verifyReadinessFinalBinding(input: {
+  readonly declaration: ReadinessDeclaration
+  readonly actualFinalSha256: string | null | undefined
+  readonly targetLabel?: string
+  readonly targetVersion?: number | null
+}): ReadinessFinalBindingResult {
+  const target = input.targetLabel ?? 'final.md'
+  if (input.declaration.readiness !== 'PASS') {
+    return { ok: true, status: 'not_applicable' }
+  }
+  if (input.declaration.version < 3 || typeof input.declaration.finalSha256 !== 'string') {
+    return {
+      ok: false,
+      reason: 'legacy_unbound',
+      detail: `review/readiness.json 为未绑定内容哈希的 v${input.declaration.version} 声明——新 run 须由 Critic 调用 review_submit_readiness 签发 v3 声明以绑定 ${target} SHA-256`,
+    }
+  }
+  if (typeof input.actualFinalSha256 !== 'string' || !SHA256_HEX_RE.test(input.actualFinalSha256)) {
+    return {
+      ok: false,
+      reason: 'final_unreadable',
+      detail: `无法计算 ${target} 的 SHA-256 摘要以核验 review/readiness.json 内容绑定`,
+    }
+  }
+  if (input.declaration.finalSha256 !== input.actualFinalSha256) {
+    return {
+      ok: false,
+      reason: 'hash_mismatch',
+      detail: `${target} 内容哈希（${input.actualFinalSha256.slice(0, 12)}…）与 review/readiness.json 过审签名（${input.declaration.finalSha256.slice(0, 12)}…）不一致——终稿在 Critic PASS 后被改动或副本失配，须 Critic 重审并重新调用 review_submit_readiness`,
+    }
+  }
+  if (
+    typeof input.targetVersion === 'number'
+    && typeof input.declaration.finalRef === 'number'
+    && input.declaration.finalRef !== input.targetVersion
+  ) {
+    return {
+      ok: false,
+      reason: 'version_mismatch',
+      detail: `review/readiness.json 绑定版本 finalRef=v${input.declaration.finalRef} 与目标交付版本 v${input.targetVersion} 不一致——rerun 新版本须 Critic 重审并重新调用 review_submit_readiness`,
+    }
+  }
+  return { ok: true, status: 'bound' }
 }
 
 /** 终局 readiness 的判据来源（声明件优先；散文只做副本；无 review/ 的旧场回退散文）。 */

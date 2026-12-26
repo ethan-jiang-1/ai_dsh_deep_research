@@ -8,7 +8,7 @@
  *      对写出的 `evidence/*.md`、`leads.md`、`findings.md`、`review/claims.json` 当步注入精准修法提示。
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { resolve } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import type { PreStepDecision } from '@deepseek-ai/dsh-agent'
@@ -28,6 +28,7 @@ import {
   isCriticRole,
   isExistingDirectory,
   isMethodEditorRestrictedTarget,
+  isReadinessDeclarationTarget,
   isWorkspaceDefaultsTarget,
   isWorkspaceMethodLibraryTarget,
   normalizeGuardPath,
@@ -110,6 +111,7 @@ type GuardErrorCode =
   | 'LEAD_METHOD_LIBRARY_BARE_WRITE'
   | 'METHOD_LIBRARY_BARE_WRITE'
   | 'WORKSPACE_DEFAULTS_BARE_WRITE'
+  | 'READINESS_BARE_WRITE'
   | 'METHOD_EDITOR_READONLY'
   | 'CRITIC_READONLY'
   | 'ARTIFACT_OWNER_FORBIDDEN'
@@ -151,6 +153,13 @@ const NODE_DISK_IO: GuardDiskIo = {
   readTextSync(path: string): string | null {
     try {
       return readFileSync(path, 'utf8')
+    } catch {
+      return null
+    }
+  },
+  sha256Sync(path: string): string | null {
+    try {
+      return createHash('sha256').update(readFileSync(path)).digest('hex')
     } catch {
       return null
     }
@@ -503,6 +512,16 @@ export function apply(
             '[guard:research-defaults-command-only] 禁止用 write/edit/apply_patch 直接修改工作区根 research-defaults.json；项目研究默认文件仅限 /research-defaults 命令或研究默认面板加锁写入。',
           )
         }
+        if (writeTargets.some(t => isReadinessDeclarationTarget(t, cwd, workspaceRoot))) {
+          return denyGuard(
+            ctx,
+            'READINESS_BARE_WRITE',
+            'readiness-tool-only',
+            exec,
+            id,
+            '[guard:readiness-tool-only] 禁止用 write/edit/apply_patch 直接写入或修改 review/readiness.json；终局声明必须由 Critic 调用专用窄工具 review_submit_readiness 经 Host 计算 final.md 原始字节 SHA-256 后原子落盘。',
+          )
+        }
         if (id.preset === 'method-editor' && writeTargets.some(t => isMethodEditorRestrictedTarget(t, cwd, workspaceRoot))) {
           return denyGuard(
             ctx,
@@ -521,7 +540,7 @@ export function apply(
             'critic-readonly',
             exec,
             id,
-            '[guard:critic-readonly] Critic / claim-verdict 角色在 drt_<slug>/ 内仅允许写入 review.md 或 review/readiness.json（其余 bundle 工件、计划、证据与终稿均只读）。',
+            '[guard:critic-readonly] Critic / claim-verdict 角色在 drt_<slug>/ 内仅允许用通用写工具写 review.md（review/readiness.json 须调用 review_submit_readiness；其余 bundle 工件、计划、证据与终稿均只读）。',
           )
         }
         const isTopLevelLead = id.preset === 'lead' && !id.isSubagent && !isCritic

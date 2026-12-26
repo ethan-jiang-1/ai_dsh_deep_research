@@ -100,6 +100,7 @@ export default defineConfig([
       'fetch-fallback': 'lib/types/fetch-fallback/index.js',
       guards: 'lib/types/guards/index.js',
       'method-library-tool': 'lib/types/method-library-tool.js',
+      'review-readiness-tool': 'lib/types/review-readiness-tool.js',
       startup: 'lib/types/startup/index.js',
       content: 'lib/types/content/index.js',
       defaults: 'lib/types/defaults/index.js',

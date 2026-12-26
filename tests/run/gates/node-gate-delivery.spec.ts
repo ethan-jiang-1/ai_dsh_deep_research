@@ -3,6 +3,7 @@
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { basename, dirname, join } from 'node:path'
+import { createHash } from 'node:crypto'
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { gateBundle } from '../../../checks/lib/gates/node-gate-core.ts'
@@ -423,4 +424,55 @@ test('BUG-912：整份结构化 audit.md 被围栏包裹 → invalid；正常报
 
   const withExample = report.replace('## MAJOR（契约不符 / 转写不符）', '```md\n## 示例\n示例\n```\n\n## MAJOR（契约不符 / 转写不符）')
   assert.deepEqual(auditCriticalCount(withExample, slug), { valid: true, count: 0 }, '正常报告中的示例围栏不得误红')
+})
+
+// 负例留证 2026-12-26：M1.1 路径 β — deliveryGate 内容哈希绑定（v3 永不豁免；v2 按契约日断代）。
+test('M1.1 deliveryGate：v3 哈希绑定绿/失配永不豁免 RED + v2 历史断代 PRE-CONTRACT vs 契约期 RED', () => {
+  withCompleteBundle((dir) => {
+    const v1Text = '# Final Report v1\n\nVerified claim.\n'
+    const v1Sha = createHash('sha256').update(Buffer.from(v1Text, 'utf8')).digest('hex')
+    writeFileSync(join(dir, 'final.md'), v1Text)
+    writeFileSync(join(dir, 'final', 'v1.md'), v1Text)
+    writeFileSync(join(dir, 'review.md'), '# Review\n\nreadiness: PASS\n')
+    mkdirSync(join(dir, 'review'), { recursive: true })
+
+    // 1) v3 绑定匹配 → PASS
+    writeFileSync(join(dir, 'review', 'readiness.json'), JSON.stringify({
+      version: 3,
+      readiness: 'PASS',
+      conditional: false,
+      round: 1,
+      at: '2026-12-26T00:00:00Z',
+      counts: { critical: 0, major: 0, minor: 0, unverified: 0, rechecked_urls: 1 },
+      finalSha256: v1Sha,
+      finalRef: 1,
+    }))
+    const gBound = deliveryGate(dir, '2026-12-26')
+    assert.equal(gBound.status, 'PASS', JSON.stringify(gBound))
+
+    // 2) v3 审后改 1 字节 → 即使注入极早日期（2026-10-01）也永不豁免，必 RED
+    writeFileSync(join(dir, 'final', 'v1.md'), `${v1Text} `)
+    const gTamper = deliveryGate(dir, '2026-10-01')
+    assert.equal(gTamper.status, 'RED', 'v3 内容哈希失配永不豁免')
+    assert.match(gTamper.detail, /内容哈希/)
+
+    // 3) v2 声明：早于 READINESS_BINDING_CONTRACT_DATE（含 schema: 2 历史 run）→ PRE-CONTRACT；晚于等于 → RED
+    writeFileSync(join(dir, 'final', 'v1.md'), v1Text)
+    writeFileSync(join(dir, 'run.md'), '# Run\n\n- schema: 2\n- created: 2026-11-28\n- phase: accepted\n')
+    writeFileSync(join(dir, 'review', 'readiness.json'), JSON.stringify({
+      version: 2,
+      readiness: 'PASS',
+      conditional: false,
+      round: 1,
+      at: '2026-11-28T10:00:00Z',
+      counts: { critical: 0, major: 0, minor: 0, unverified: 0, rechecked_urls: 1 },
+    }))
+    const gLegacyPre = deliveryGate(dir)
+    assert.equal(gLegacyPre.status, 'PRE-CONTRACT', JSON.stringify(gLegacyPre))
+
+    writeFileSync(join(dir, 'run.md'), '# Run\n\n- schema: 2\n- created: 2026-12-26\n- phase: accepted\n')
+    const gLegacyRed = deliveryGate(dir)
+    assert.equal(gLegacyRed.status, 'RED', JSON.stringify(gLegacyRed))
+    assert.match(gLegacyRed.detail, /v2|review_submit_readiness/)
+  })
 })

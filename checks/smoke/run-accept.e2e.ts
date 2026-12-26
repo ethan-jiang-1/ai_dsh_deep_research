@@ -140,7 +140,7 @@ function writeClaimFixtures(bundle: string, sessions: string, { verdict = 'suppo
   const final = `# v1\n\n${claimText}。\n`
   writeFileSync(join(bundle, 'final.md'), final)
   writeFileSync(join(bundle, 'final', 'v1.md'), final)
-  const reviewFixture = claimReviewFixture()
+  const reviewFixture = claimReviewFixture({ finalText: final, finalRef: 1 })
   writeFileSync(join(bundle, 'review.md'), reviewFixture.reviewText)
   writeFileSync(join(bundle, 'final', 'readable-v1.md'), [
     '# 读者版 — drt_claims',
@@ -425,6 +425,10 @@ try {
     for (const file of [join(bundle, 'final.md'), join(bundle, 'final', 'v1.md')]) {
       writeFileSync(file, `${readFileSync(file, 'utf8')}\n## answer\n\nok\n\n## basis\n\nb1\n\n## limits\n\nl1\n`)
     }
+    writeFileSync(
+      join(bundle, 'review', 'readiness.json'),
+      claimReviewFixture({ finalText: readFileSync(join(bundle, 'final', 'v1.md'), 'utf8'), finalRef: 1 }).declarationText,
+    )
     const result = accept(bundle, sessions)
     check(result.status === 0, '⑦ claim 契约齐：run-accept 绿', result.stdout.slice(-500))
     check(existsSync(join(bundle, 'review', 'verdict-audit-r1.md')), '⑦ verdict-audit 报告落 review/verdict-audit-r1.md')

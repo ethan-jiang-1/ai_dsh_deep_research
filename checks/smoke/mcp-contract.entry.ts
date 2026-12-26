@@ -231,12 +231,23 @@ async function runSdkWireSuite(dshBin: string): Promise<void> {
       const stepIdx = t1aCursor
       t1aCursor += 1
       if (stepIdx === 4 && jobAWorkspaceDir !== '') {
-        // 模拟独立 Critic 写入专属审查工件（深研 artifact-owner 守卫禁止 Lead 越权代写）
+        // 模拟独立 Critic 写入专属审查工件（深研 artifact-owner 守卫禁止 Lead 越权代写；M1.1 路径 β 为 v3 内容绑定）
         mkdirSync(join(jobAWorkspaceDir, 'drt_t1a', 'review'), { recursive: true })
         writeFileSync(join(jobAWorkspaceDir, 'drt_t1a', 'review.md'), '# Review\n\nreadiness: PASS\n')
+        const finalV1Bytes = readFileSync(join(jobAWorkspaceDir, 'drt_t1a', 'final', 'v1.md'))
+        const finalSha256 = createHash('sha256').update(finalV1Bytes).digest('hex')
         writeFileSync(
           join(jobAWorkspaceDir, 'drt_t1a', 'review', 'readiness.json'),
-          JSON.stringify({ version: 2, readiness: 'PASS', counts: { critical: 0, major: 0, minor: 0, unverified: 0, rechecked_urls: 0 } }),
+          JSON.stringify({
+            version: 3,
+            readiness: 'PASS',
+            conditional: false,
+            round: 1,
+            at: new Date().toISOString(),
+            counts: { critical: 0, major: 0, minor: 0, unverified: 0, rechecked_urls: 0 },
+            finalSha256,
+            finalRef: 1,
+          }),
         )
       }
       return t1aSteps[stepIdx] ?? { text: 'unexpected extra step' }
@@ -312,7 +323,14 @@ async function runSdkWireSuite(dshBin: string): Promise<void> {
         mkdirSync(join(jobBWorkspaceDir, 'drt_t1b', 'review'), { recursive: true })
         writeFileSync(
           join(jobBWorkspaceDir, 'drt_t1b', 'review', 'readiness.json'),
-          JSON.stringify({ version: 2, readiness: 'FAIL', counts: { critical: 1, major: 1, minor: 0, unverified: 1, rechecked_urls: 0 } }),
+          JSON.stringify({
+            version: 3,
+            readiness: 'FAIL',
+            conditional: false,
+            round: 1,
+            at: new Date().toISOString(),
+            counts: { critical: 1, major: 1, minor: 0, unverified: 1, rechecked_urls: 0 },
+          }),
         )
       }
       return t1bSteps[stepIdx] ?? { text: 'unexpected extra step' }

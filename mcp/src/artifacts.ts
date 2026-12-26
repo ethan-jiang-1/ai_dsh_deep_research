@@ -9,6 +9,7 @@
  *   4. 所有截断尾注零本机绝对路径泄露，只通过 `offset` 与 `resourceUri` 引导续读；
  *   5. 所有 readiness / claims / evidence / 版本选择与摘要提取 100% 复用 `dsh-deep-research-pack/domain`（零影子契约）。
  */
+import { createHash } from 'node:crypto'
 import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import { join, sep } from 'node:path'
 import {
@@ -23,6 +24,7 @@ import {
   reviewVerdictOf,
   runTypeFromQuestionText,
   selectPreferredFinalFiles,
+  verifyReadinessFinalBinding,
   type DomainBundleProgress,
   type DomainArtifactState,
   type DomainEvidenceCardSample,
@@ -361,7 +363,7 @@ export function inspectBundleState(
     declarationText: readinessRead.state === 'ok' || readinessRead.state === 'empty' ? readinessRead.text : null,
     hasReviewDir,
   })
-  const verdict = reviewVerdictOf(reading, {
+  const verdictBase = reviewVerdictOf(reading, {
     review: reviewRead.state,
     readiness: readinessRead.state,
   })
@@ -371,20 +373,6 @@ export function inspectBundleState(
   const counts: DomainReadinessCounts | null = parsedDecl !== null && parsedDecl.ok ? parsedDecl.value.counts : null
   const round = parsedDecl !== null && parsedDecl.ok ? parsedDecl.value.round : undefined
   const at = parsedDecl !== null && parsedDecl.ok ? parsedDecl.value.at : undefined
-  const status = verdictToStatus(verdict)
-  const readinessSummary = reading.detail
-    ?? (counts !== null
-      ? `readiness=${status} (critical=${counts.critical}, major=${counts.major}, minor=${counts.minor}, unverified=${counts.unverified}, rechecked_urls=${counts.rechecked_urls})`
-      : `readiness=${status}`)
-  const readinessDetails: ReadinessDetails = {
-    status,
-    verdict,
-    conditional: reading.conditional,
-    ...(round !== undefined ? { round } : {}),
-    ...(at !== undefined ? { at } : {}),
-    counts,
-    summary: readinessSummary,
-  }
   const readinessPath = readinessRead.state !== 'absent' ? join(bundleDir, 'review', 'readiness.json') : null
 
   // 2. Claims & Verdicts 联合解码
@@ -491,6 +479,46 @@ export function inspectBundleState(
   }
   const hasRootFinalMd = readOptionalSafe(bundleDir, 'final.md').state === 'ok'
   const finalFiles = selectPreferredFinalFiles(finalDirFiles, hasRootFinalMd)
+
+  // M1.1 路径 β：v3 PASS 须核验终稿原始字节 SHA-256；失配降级为 conflict，阻断 HitlResolver 自动定稿。
+  let verdict: DomainReviewVerdict = verdictBase
+  let bindingFailureDetail: string | undefined
+  if (verdict === 'pass' && parsedDecl !== null && parsedDecl.ok && parsedDecl.value.version === 3) {
+    const auditRel = finalFiles.audit
+    let actualSha256: string | null = null
+    if (auditRel !== null) {
+      try {
+        actualSha256 = createHash('sha256').update(readFileSync(join(bundleDir, auditRel))).digest('hex')
+      } catch {
+        actualSha256 = null
+      }
+    }
+    const binding = verifyReadinessFinalBinding({
+      declaration: parsedDecl.value,
+      actualFinalSha256: actualSha256,
+      targetLabel: auditRel ?? 'final.md',
+      targetVersion: finalFiles.latestFinalVersion,
+    })
+    if (!binding.ok) {
+      verdict = 'conflict'
+      bindingFailureDetail = binding.detail
+    }
+  }
+  const status = verdictToStatus(verdict)
+  const readinessSummary = bindingFailureDetail
+    ?? reading.detail
+    ?? (counts !== null
+      ? `readiness=${status} (critical=${counts.critical}, major=${counts.major}, minor=${counts.minor}, unverified=${counts.unverified}, rechecked_urls=${counts.rechecked_urls})`
+      : `readiness=${status}`)
+  const readinessDetails: ReadinessDetails = {
+    status,
+    verdict,
+    conditional: verdict === 'pass' && reading.conditional,
+    ...(round !== undefined ? { round } : {}),
+    ...(at !== undefined ? { at } : {}),
+    counts,
+    summary: readinessSummary,
+  }
 
   const briefIsStaleUnversioned = finalFiles.brief === 'final/brief.json'
     && finalFiles.audit !== null

@@ -26,6 +26,7 @@ import * as startup from '../../../packages/deep-research-pack/src/startup/index
 import * as content from '../../../packages/deep-research-pack/src/content/index.ts'
 import * as defaults from '../../../packages/deep-research-pack/src/defaults/index.ts'
 import * as methodLibraryTool from '../../../packages/deep-research-pack/src/method-library-tool.ts'
+import * as reviewReadinessTool from '../../../packages/deep-research-pack/src/review-readiness-tool.ts'
 
 const SRC = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'packages', 'deep-research-pack', 'src')
 const HALVES: ReadonlyArray<readonly [string, string]> = [
@@ -35,6 +36,7 @@ const HALVES: ReadonlyArray<readonly [string, string]> = [
   ['content（研究手册注入）', 'content/index.ts'],
   ['defaults（项目研究默认行）', 'defaults/index.ts'],
   ['method-library-tool（方法库写盘工具）', 'method-library-tool.ts'],
+  ['review-readiness-tool（Critic 终局声明工具）', 'review-readiness-tool.ts'],
 ]
 const NODE_HALVES: Array<[string, Record<string, unknown>]> = [
   ['host 半（宿主位）', host],
@@ -42,6 +44,7 @@ const NODE_HALVES: Array<[string, Record<string, unknown>]> = [
   ['content（研究手册注入）', content],
   ['defaults（项目研究默认行）', defaults],
   ['method-library-tool（方法库写盘工具）', methodLibraryTool],
+  ['review-readiness-tool（Critic 终局声明工具）', reviewReadinessTool],
 ]
 const DEFAULT_EXPORT_PATTERNS = [
   /export\s+default\b/,

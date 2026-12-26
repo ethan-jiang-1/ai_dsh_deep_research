@@ -38,6 +38,9 @@
 | `./method-library-tool` | `./lib/method-library-tool.js` | `./lib/types/method-library-tool.d.ts` |
 | `./method-library-tool/icon` | `./icon.svg` | — |
 | `./method-library-tool/locale/*.json` | `./locale-method-library/*.json` | — |
+| `./review-readiness-tool` | `./lib/review-readiness-tool.js` | `./lib/types/review-readiness-tool.d.ts` |
+| `./review-readiness-tool/icon` | `./icon.svg` | — |
+| `./review-readiness-tool/locale/*.json` | `./locale-review-readiness/*.json` | — |
 | `./content` | `./lib/content.js` | `./lib/types/content/index.d.ts` |
 | `./startup` | `./lib/startup.js` | `./lib/types/startup/index.d.ts` |
 | `./defaults` | `./lib/defaults.js` | `./lib/types/defaults/index.d.ts` |
@@ -74,7 +77,7 @@
 | 类型 | ID | 名称 | 工具行 | Skills |
 |---|---|---|---|---|
 | preset | `analyst` | Deep Research Analyst | `dsh-tool-fs`、`dsh-tool-fs-search`、`dsh-tool-skill`、`dsh-tool-subagent`、`dsh-tool-subagent-control`、`dsh-tool-todo`、`dsh-tool-web` | `evidence-extraction`、`wave-execution` |
-| preset | `critic` | Deep Research Critic | `dsh-tool-fs`、`dsh-tool-fs-search`、`dsh-tool-session-query`、`dsh-tool-skill`、`dsh-tool-subagent-control`、`dsh-tool-todo`、`dsh-tool-web` | `adversarial-review`、`claim-verdict` |
+| preset | `critic` | Deep Research Critic | `dsh-tool-fs`、`dsh-tool-fs-search`、`dsh-tool-session-query`、`dsh-tool-skill`、`dsh-tool-subagent-control`、`dsh-tool-todo`、`dsh-tool-web`、`dsh-deep-research-pack/review-readiness-tool` | `adversarial-review`、`claim-verdict` |
 | preset | `lead` | Deep Research Lead | `dsh-tool-ask-user`、`dsh-tool-fs`、`dsh-tool-fs-search`、`dsh-tool-goal`、`dsh-tool-present`、`dsh-tool-session-query`、`dsh-tool-skill`、`dsh-tool-subagent`、`dsh-tool-subagent-control`、`dsh-tool-todo`、`dsh-deep-research-pack/method-library-tool` | `nodes-contract`、`question-patterns`、`reader-final`、`rerun-triage`、`research-brief`、`research-planning`、`synthesis`、`team-assembly` |
 | preset | `method-editor` | Method Editor | `dsh-tool-ask-user`、`dsh-tool-skill`、`dsh-deep-research-pack/method-library-tool` | `method-from-run`、`method-interview` |
 | preset | `scout` | Deep Research Scout | `dsh-tool-fs`、`dsh-tool-fs-search`、`dsh-tool-skill`、`dsh-tool-subagent`、`dsh-tool-subagent-control`、`dsh-tool-todo`、`dsh-tool-web` | `lead-mapping` |

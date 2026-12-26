@@ -9,6 +9,7 @@
 // 负例留证 2026-12-22（N18）：clarification 恢复 fallbackToFirst=true 伪造推荐项
 //   → 下方 N18 负控用例立即报红；还原 → 绿。
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -769,4 +770,61 @@ test('BUG-1123 hitl-resolver：混合卡挂起澄清子题并拒绝缩略否定�
   })
   assert.equal(zhNeg.action, 'suspend')
   assert.equal(zhNeg.recommendedAnswers.length, 0, 'BUG-1123：不建议推荐 不得被识别为推荐')
+})
+
+// 负例留证 2026-12-26：M1.1 路径 β — v3 readiness.json 内容哈希失配降级为 conflict，阻断 HitlResolver 自动定稿。
+test('M1.1 inspectWorkspaceReadiness + resolveHitlQuestion：v3 内容哈希失配降级 conflict 并阻断 HITL2 自动定稿', () => {
+  const ws = mkdtempSync(join(tmpdir(), 'mcp-m11-'))
+  try {
+    const bundle = join(ws, 'drt_m11')
+    mkdirSync(join(bundle, 'final'), { recursive: true })
+    mkdirSync(join(bundle, 'review'), { recursive: true })
+    const orig = '# Report\n\nVerified claim.\n'
+    const sha = createHash('sha256').update(Buffer.from(orig, 'utf8')).digest('hex')
+    writeFileSync(join(bundle, 'question.md'), '# Q\n- 研究类型: comparison\n')
+    writeFileSync(join(bundle, 'review.md'), '# Review\n\nreadiness: PASS\n')
+    writeFileSync(join(bundle, 'final', 'v1.md'), orig)
+    writeFileSync(join(bundle, 'review', 'readiness.json'), JSON.stringify({
+      version: 3,
+      readiness: 'PASS',
+      conditional: false,
+      round: 1,
+      at: '2026-12-26T00:00:00.000Z',
+      counts: { critical: 0, major: 0, minor: 0, unverified: 0, rechecked_urls: 1 },
+      finalSha256: sha,
+      finalRef: 1,
+    }))
+
+    // 1) 正控：哈希匹配 → PASS → 允许自动定稿
+    const okSnap = inspectWorkspaceReadiness(ws, 'm11')
+    assert.equal(okSnap.status, 'PASS')
+    assert.equal(okSnap.verdict, 'pass')
+    const okDecision = resolveHitlQuestion({
+      questions: HITL2_DELIVERY_Q,
+      hitlMode: 'auto_all',
+      preferences: {},
+      autoReruns: 0,
+      maxAutoReruns: 1,
+      readiness: okSnap,
+    })
+    assert.equal(okDecision.action, 'reply')
+
+    // 2) 审后改 1 字节 → 降级 conflict → 阻断自动定稿
+    writeFileSync(join(bundle, 'final', 'v1.md'), `${orig} `)
+    const badSnap = inspectWorkspaceReadiness(ws, 'm11')
+    assert.equal(badSnap.verdict, 'conflict')
+    assert.equal(badSnap.status, 'UNKNOWN')
+    assert.match(badSnap.summary, /内容哈希/)
+    const blockedDecision = resolveHitlQuestion({
+      questions: HITL2_DELIVERY_Q,
+      hitlMode: 'auto_all',
+      preferences: {},
+      autoReruns: 0,
+      maxAutoReruns: 1,
+      readiness: badSnap,
+    })
+    assert.notEqual(blockedDecision.action, 'reply', 'v3 哈希失配不得自动定稿')
+  } finally {
+    rmSync(ws, { recursive: true, force: true })
+  }
 })
