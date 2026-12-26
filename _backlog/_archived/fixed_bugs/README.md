@@ -7,6 +7,10 @@
 | Bug | 标题 | 修复 commit | 日期 |
 |---|---|---|---|
 | [BUG-1264](BUG-1264-client-readiness-does-not-verify-v3-binding.md) | 驾驶舱不核 v3 哈希：Critic PASS 后 final.md 改 1 字节，客户端仍显示 reviewVerdict=pass（guards/MCP 已经 conflict） | 2026-12-27 批 B（readiness/verdicts 判据同源） | 2026-12-27 |
+| [BUG-1256](BUG-1256-freeze-delivery-three-writes-not-atomic.md) | bundle_freeze_delivery 的「原子冻结」是三次独立 writeWorkspaceFileAtomic，无事务：中途失败留半成品且挡住重试（版本自动取号仍为 1） | 2026-12-27 批 C（bundle_freeze_delivery 完整性） | 2026-12-27 |
+| [BUG-1255](BUG-1255-freeze-canonical-pointer-not-first-paragraph.md) | bundle_freeze_delivery 的 canonical 指针替换不锚「首段」且只替第一处：可留下真正首段的 final.md 指针而门 C 仍 PASS | 2026-12-27 批 C（bundle_freeze_delivery 完整性） | 2026-12-27 |
+| [BUG-1249](BUG-1249-freeze-delivery-mangles-non-utf8-final.md) | bundle_freeze_delivery 对非 UTF-8 的 final.md：哈希按原始字节、写出用 toString(utf8) 重编码 → 冻结副本与哈希不一致，present 必红 | 2026-12-27 批 C（bundle_freeze_delivery 完整性） | 2026-12-27 |
+| [BUG-1248](BUG-1248-freeze-delivery-gate-c-weaker-than-reader-gate.md) | bundle_freeze_delivery 的「门 C」只跑 validateReadableDocument：可成功冻结 readerGate 必 RED 的读者版（坏链接 / brief evidenceRef 缺失） | 2026-12-27 批 C（bundle_freeze_delivery 完整性） | 2026-12-27 |
 | [BUG-1263](BUG-1263-mcp-readiness-binding-checks-frozen-final-not-draft.md) | MCP 的 v3 readiness 哈希校验对象接错：签的是 final.md，MCP 却校验最新 final/vN.md → rerun（v2）时假 conflict | 2026-12-27 批 B（readiness/verdicts 判据同源） | 2026-12-27 |
 | [BUG-1257](BUG-1257-record-verdicts-missing-lead-boundslugs-check.md) | review_record_verdicts 没验 parent Lead 的 boundSlugs 含本 bundle：写出的 verdicts 被 audit 的 session-owner 判红（跨 bundle Critic 可重放） | 2026-12-27 批 B（readiness/verdicts 判据同源） | 2026-12-27 |
 | [BUG-1254](BUG-1254-review-submit-readiness-no-terminal-verdict.md) | review_submit_readiness 允许 review.md 完全没有终局判定行，也照样写 PASS 声明（「声明为准」把散文核对架空） | 2026-12-27 批 B（readiness/verdicts 判据同源） | 2026-12-27 |

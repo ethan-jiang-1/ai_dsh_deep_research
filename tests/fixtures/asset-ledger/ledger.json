@@ -2423,6 +2423,16 @@
       "sunset": "随被测模块删除"
     },
     {
+      "path": "tests/pack/contract/freeze-transaction.spec.ts",
+      "domain": "pack",
+      "lane": "spec",
+      "class": "unit-pure",
+      "cost": "fast-inproc",
+      "uniqueClaim": "BUG-1256 bundle_freeze_delivery：第二次写入失败回滚全部目标并可重试",
+      "oracleType": "canonical",
+      "sunset": "随被测模块删除"
+    },
+    {
       "path": "tests/pack/contract/host-compat.spec.ts",
       "domain": "pack",
       "lane": "spec",

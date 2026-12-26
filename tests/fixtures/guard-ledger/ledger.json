@@ -8619,6 +8619,38 @@
       "oracleType": "structured",
       "status": "closed",
       "redRecipe": "去掉 withReadinessFinalBinding 调用 → BUG-1264 用例红"
+    },
+    {
+      "id": "BUG-1248",
+      "mechanism": "bundle_freeze_delivery 冻结前走与 readerGate 同源的共享核心：链接、brief evidenceRef、CRITICAL 复发",
+      "guard": "tests/pack/contract/research-tools.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "退回只调 validateReadableDocument → BUG-1248 冻结负例红"
+    },
+    {
+      "id": "BUG-1249",
+      "mechanism": "bundle_freeze_delivery 拒收非 UTF-8 final.md，避免字节哈希与字符串重编码不一致",
+      "guard": "tests/pack/contract/research-tools.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "删去 UTF-8 round-trip 检查 → BUG-1249 用例红"
+    },
+    {
+      "id": "BUG-1255",
+      "mechanism": "canonical 指针只允许在首段一处；validateReadableDocument 锚定首段并拒绝多处指针",
+      "guard": "tests/pack/contract/research-tools.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "退回全文任意位置 canonicalRe → BUG-1255 错位指针用例红"
+    },
+    {
+      "id": "BUG-1256",
+      "mechanism": "冻结成组写：全量临时件成功后才逐个 rename，失败回滚已提交目标与临时件",
+      "guard": "tests/pack/contract/freeze-transaction.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "退回逐个 writeWorkspaceFileAtomic → BUG-1256 失败注入用例红"
     }
   ]
 }

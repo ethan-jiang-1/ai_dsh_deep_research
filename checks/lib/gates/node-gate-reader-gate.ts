@@ -9,110 +9,13 @@
 // run.md 按 epoch 豁免；quick_factual 编制豁免（与 node-gate 其余门同语义）。
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { resolveContainedPath } from './bundle-path.ts'
 import { contractEpochOf, runSchemaOf, runType } from './schema-scan-core.ts'
 import { finalVersionsIn } from '../shared/final-version.ts'
 import { READABLE_CONTRACT_DATE, PRE_CONTRACT_NOTE, isPreContract } from '../shared/node-gate-contracts.ts'
-import { maskMarkdownLines } from '../../../packages/deep-research-pack/src/lib/shared/markdown-mask.ts'
-import { collectBriefEvidenceRefs, parseBriefDocument } from '../../../packages/deep-research-pack/src/lib/run/brief-schema.ts'
-import { READER_CHAR_CAP, validateReadableDocument } from '../../../packages/deep-research-pack/src/lib/run/readable-schema.ts'
+import { READER_CHAR_CAP } from '../../../packages/deep-research-pack/src/lib/run/readable-schema.ts'
+import { readerGateProblemsOf } from '../../../packages/deep-research-pack/src/host/reader-gate-core.ts'
 
 export { READER_CHAR_CAP }
-
-/** CRITICAL 驳回全称/绝对断言时需回查的限定突破词闭集（BUG-468）。 */
-const ABSOLUTE_MARKERS = ['唯一', '从未', '绝无', '全部采用', '100%']
-const NEGATED_PREFIX_RE = /(?:并非|不是|不再是|并不是|远非|绝非|并不|从未说|未称|不构成)$/
-
-const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-const normPhrase = (s: string) => s.replace(/[\s*_`「」『』“”"']+/gu, '').toLowerCase()
-
-/** 提取 markdown 中某个 `## <heading>` 节正文（到下一个 `## ` 为止）。 */
-function sectionBodyOf(text: string, heading: string): string {
-  // BUG-892：围栏里的同名标题不是读者版的节。
-  const lines = maskMarkdownLines(text)
-  const re = new RegExp(`^##\\s*${escapeRe(heading)}\\s*$`)
-  const at = lines.findIndex(line => re.test(line))
-  if (at === -1) return ''
-  const out: string[] = []
-  for (let i = at + 1; i < lines.length; i += 1) {
-    const line = lines[i]
-    if (line === undefined || /^##\s+/.test(line)) break
-    out.push(line)
-  }
-  return out.join('\n')
-}
-
-/**
- * 从 review.md 所有轮次的 CRITICAL 节提取「已被驳回且 canonical 已删去」的原句与限定突破词（BUG-468）。
- * 仅对 review.md 点名且 canonical 确实已删去的表述生效，避免对合法限定语误报。
- */
-function criticalRelapseIssues(bundleDir: string, readerText: string, canonicalText: string, rel: string): string[] {
-  const reviewPath = join(bundleDir, 'review.md')
-  if (!existsSync(reviewPath)) return []
-  const reviewText = readFileSync(reviewPath, 'utf8')
-  const masked = maskMarkdownLines(reviewText)
-  const critItems: string[] = []
-  let activeLevel = 0
-  let curItem: string | null = null
-  for (const line of masked) {
-    const heading = /^(#{1,6})\s+(.+)$/.exec(line)
-    if (heading !== null) {
-      if (curItem !== null) { critItems.push(curItem); curItem = null }
-      const level = (heading[1] ?? '').length
-      const title = (heading[2] ?? '').replace(/\*\*|__|`/g, '').trim()
-      if (level >= 2 && level <= 4 && /^(?:\d+\.\s*)?CRITICAL\b/i.test(title)) {
-        activeLevel = level
-        continue
-      }
-      if (activeLevel > 0 && level <= activeLevel) activeLevel = 0
-      continue
-    }
-    if (activeLevel === 0) continue
-    if (/^\s*[-*]\s*(?:\*\*)?C\d+\b/.test(line)) {
-      if (curItem !== null) critItems.push(curItem)
-      curItem = line
-    } else if (curItem !== null && line.trim() !== '') {
-      curItem += ` ${line.trim()}`
-    }
-  }
-  if (curItem !== null) critItems.push(curItem)
-  if (critItems.length === 0) return []
-
-  const canonicalNorm = normPhrase(canonicalText)
-  const canonicalOpening = canonicalText.split('\n').filter(l => l.trim() !== '').slice(0, 40).join('\n')
-  const readerNorm = normPhrase(readerText)
-  const readerConclusion = sectionBodyOf(readerText, '结论')
-  const issues: string[] = []
-  const flaggedPhrases = new Set<string>()
-  const flaggedMarkers = new Set<string>()
-
-  for (const item of critItems) {
-    const quotes = [...item.matchAll(/[「“]([^」”]{4,120})[」”]/g)].map(m => (m[1] ?? '').trim())
-    for (const phrase of quotes) {
-      const pNorm = normPhrase(phrase)
-      if (pNorm.length < 6 || canonicalNorm.includes(pNorm)) continue
-      if (readerNorm.includes(pNorm) && !flaggedPhrases.has(pNorm)) {
-        flaggedPhrases.add(pNorm)
-        issues.push(`${rel} 复现了 review.md CRITICAL 已驳回且 canonical 已删去的表述「${phrase.slice(0, 40)}」`)
-      }
-      for (const marker of ABSOLUTE_MARKERS) {
-        if (!phrase.includes(marker) || flaggedMarkers.has(marker)) continue
-        if (canonicalOpening.includes(marker)) continue
-        let idx = readerConclusion.indexOf(marker)
-        while (idx !== -1) {
-          const before = readerConclusion.slice(Math.max(0, idx - 6), idx)
-          if (!NEGATED_PREFIX_RE.test(before)) {
-            flaggedMarkers.add(marker)
-            issues.push(`${rel} 的「## 结论」复现了 review.md CRITICAL 已驳回且 canonical 首屏已删去的限定突破词「${marker}」（读者版不得退回被驳回的全称断言）`)
-            break
-          }
-          idx = readerConclusion.indexOf(marker, idx + marker.length)
-        }
-      }
-    }
-  }
-  return issues
-}
 
 /** final/ 下最高 vN；没有 = null（版本判据 = pack `finalVersionOf`，不收 v0）。 */
 function highestFinalVersion(bundleDir: string): number | null {
@@ -154,41 +57,21 @@ export function readerGate(bundleDir: string, opts: { asOf?: string | null | und
     }
   }
   const text = readFileSync(readerPath, 'utf8')
-  const rel = `final/readable-v${version}.md`
-  const baseCheck = validateReadableDocument(text, { rel, expectedCanonical: `final/v${version}.md` })
-  const problems: string[] = [...baseCheck.problems]
-  // 相对链接按 reader 所在 final/ 解析：v1.md / ../final.md / ../findings.md 等必须真实在场。
-  // 2026-10-23 真实 run 抓到 reader 写 `final/v1.md`、`final.md`（会解析成 final/final/...）——契约
-  // 要求「canonical 链接可解析」，所以这是红，不是观感问题。
-  for (const match of text.matchAll(/\[[^\]]*\]\(([^)\s]+)\)/g)) {
-    const target = match[1]
-    if (target === undefined) continue
-    if (/^(?:https?:|mailto:|#)/.test(target)) continue
-    const clean = (target.split('#')[0] ?? '').split('?')[0] ?? ''
-    if (clean === '') continue
-    const linked = resolveContainedPath(bundleDir, `final/${clean}`)
-    if (linked === null || !existsSync(linked)) {
-      problems.push(`${rel} 链接不可解析或越出 bundle：${target}（相对 reader 所在 final/ 解析）`)
-    }
-  }
   const canonicalText = readFileSync(join(bundleDir, 'final', `v${version}.md`), 'utf8')
-  problems.push(...criticalRelapseIssues(bundleDir, text, canonicalText, rel))
-  const briefRel = `final/brief-v${version}.json`
   const briefPath = join(bundleDir, 'final', `brief-v${version}.json`)
-  if (existsSync(briefPath)) {
-    const parsedBrief = parseBriefDocument(readFileSync(briefPath, 'utf8'))
-    if (!parsedBrief.ok) {
-      problems.push(`${briefRel} Schema 非法：${parsedBrief.error}`)
-    } else {
-      for (const ref of collectBriefEvidenceRefs(parsedBrief.value)) {
-        const cleanRef = ref.replace(/\\/g, '/').replace(/^\.\//, '').split('#')[0] ?? ''
-        const refPath = resolveContainedPath(bundleDir, cleanRef)
-        if (refPath === null || !existsSync(refPath)) {
-          problems.push(`${briefRel} 引用的证据文件不在盘或越出 bundle：${ref}`)
-        }
-      }
-    }
-  }
+  const briefText = existsSync(briefPath) ? readFileSync(briefPath, 'utf8') : null
+  const reviewPath = join(bundleDir, 'review.md')
+  const reviewText = existsSync(reviewPath) ? readFileSync(reviewPath, 'utf8') : null
+  const gate = readerGateProblemsOf({
+    bundleDir,
+    version,
+    readableText: text,
+    canonicalText,
+    briefText,
+    reviewText,
+  })
+  const { rel, baseCheck } = gate
+  const problems: string[] = [...gate.problems]
   if (problems.length > 0) return { status: 'RED', detail: problems.join('；') }
   // 数字子集只 WARN：中文排版/区间写法会产生假红；语义归人工
   const canonicalNumbers = numericTokens(canonicalText)

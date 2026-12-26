@@ -117,6 +117,44 @@ function makeAgent(id: string, cwd: string, agentPreset: string, origin?: 'subag
   })
 }
 
+function writeFreezeBundle(ws: string, slug: string, options: {
+  readonly finalBytes?: Buffer
+  readonly readableText?: string
+  readonly readableBytes?: Buffer
+  readonly briefText?: string | null
+  readonly briefBytes?: Buffer
+  readonly reviewText?: string
+  readonly questionText?: string
+} = {}): { readonly bundle: string; readonly finalBytes: Buffer; readonly finalText: string } {
+  const bundle = join(ws, slug)
+  mkdirSync(join(bundle, 'final'), { recursive: true })
+  mkdirSync(join(bundle, 'review'), { recursive: true })
+  mkdirSync(join(bundle, 'evidence'), { recursive: true })
+  writeFileSync(join(bundle, 'evidence', 'e1.md'), '# e1\n')
+  const finalBytes = options.finalBytes ?? Buffer.from('# 完整报告\n\n结论已由一手源证实。\n', 'utf8')
+  const finalText = finalBytes.toString('utf8')
+  const finalSha = createHash('sha256').update(finalBytes).digest('hex')
+  writeFileSync(join(bundle, 'run.md'), 'schema: 2\ncreated: 2026-12-26\nphase: delivery\n')
+  writeFileSync(join(bundle, 'final.md'), finalBytes)
+  writeFileSync(join(bundle, 'review.md'), options.reviewText ?? '# Review\n## readiness（终局）: PASS\n')
+  writeFileSync(join(bundle, 'review', 'readiness.json'), JSON.stringify({
+    version: 3, readiness: 'PASS', conditional: false, round: 1, at: '2026-12-26T00:00:00.000Z',
+    counts: { critical: 0, major: 0, minor: 0, unverified: 0, rechecked_urls: 2 },
+    finalSha256: finalSha, finalRef: 1,
+  }))
+  writeFileSync(join(bundle, 'final', 'readable.md'), options.readableBytes ?? options.readableText ?? VALID_READABLE_WORK)
+  if (options.briefBytes !== undefined) {
+    writeFileSync(join(bundle, 'final', 'brief.json'), options.briefBytes)
+  } else if (options.briefText !== null) {
+    writeFileSync(join(bundle, 'final', 'brief.json'), options.briefText ?? VALID_BRIEF)
+  }
+  writeFileSync(
+    join(bundle, 'question.md'),
+    options.questionText ?? '## Research Type\nstandard\n## Decisions\n- 2026-12-26 HITL2 定稿（按现稿交付）\n',
+  )
+  return { bundle, finalBytes, finalText }
+}
+
 test('M1.3 review_record_verdicts：2 批 Critic 日志无损拼装直过 auditClaimVerdicts + 鉴权与 6 项负控', async () => {
   const ws = mkdtempSync(join(tmpdir(), 'dr-rt-verdicts-'))
   const bundle = join(ws, 'drt_demo')
@@ -515,6 +553,155 @@ test('M1.3 bundle_freeze_delivery：标准/quick_factual 正例直过 readerGate
     })
     assert.equal(okQf.isError, false, `quick_factual 冻结应成功：${JSON.stringify(okQf.content)}`)
     assert.equal(readFileSync(join(qfBundle, 'final', 'v1.md'), 'utf8'), '# Quick Answer\n42.\n')
+  } finally {
+    await ctx.fiber.dispose()
+    rmSync(ws, { recursive: true, force: true })
+  }
+})
+
+// 负例留证 2026-12-27：BUG-1248 —— freeze 的门 C 必须是真 readerGate 判据（链接/brief ref/CRITICAL 复发）。
+// 负例留证 2026-12-27：BUG-1255 —— canonical 指针必须只在首段一处，前置引语不能替它过关。
+test('BUG-1248, BUG-1255 bundle_freeze_delivery：坏链接、断链 brief、CRITICAL 复发与错位 canonical 指针冻结前拒', async () => {
+  const ws = mkdtempSync(join(tmpdir(), 'dr-rt-freeze-c-'))
+  const ctx = await mountToolsHarness(new Map())
+  try {
+    const lead = makeAgent('lead-freeze-c', ws, 'lead')
+    const freeze = async (bundle: string, tag: string) => executeModelToolFixture(ctx, {
+      callId: ToolCallId(`c-freeze-c-${tag}`),
+      name: 'bundle_freeze_delivery',
+      arguments: { bundle },
+      agent: lead,
+      signal: new AbortController().signal,
+    })
+
+    const badLink = writeFreezeBundle(ws, 'drt_link', {
+      readableText: VALID_READABLE_WORK.replace('[canonical](v1.md)', '[canonical](missing.md)'),
+    })
+    const linkRes = await freeze('drt_link', 'link')
+    assert.equal(linkRes.isError, true)
+    assert.match(JSON.stringify(linkRes.content), /\[RT_READABLE_GATE_FAILED\]/)
+    assert.match(JSON.stringify(linkRes.content), /链接不可解析/)
+    assert.equal(existsSync(join(badLink.bundle, 'final', 'v1.md')), false)
+
+    const badBrief = writeFreezeBundle(ws, 'drt_brief', {
+      briefText: VALID_BRIEF.replace('evidence/e1.md', 'evidence/missing.md'),
+    })
+    const briefRes = await freeze('drt_brief', 'brief')
+    assert.equal(briefRes.isError, true)
+    assert.match(JSON.stringify(briefRes.content), /\[RT_READABLE_GATE_FAILED\]/)
+    assert.match(JSON.stringify(briefRes.content), /evidence\/missing\.md/)
+    assert.equal(existsSync(join(badBrief.bundle, 'final', 'v1.md')), false)
+
+    const noBrief = writeFreezeBundle(ws, 'drt_nobrief', {
+      briefText: null,
+      readableText: VALID_READABLE_WORK.replace('[review](../review.md)', '[brief](brief-v1.json)'),
+    })
+    const noBriefRes = await freeze('drt_nobrief', 'nobrief')
+    assert.equal(noBriefRes.isError, true)
+    assert.match(JSON.stringify(noBriefRes.content), /\[RT_READABLE_GATE_FAILED\]/)
+    assert.match(JSON.stringify(noBriefRes.content), /brief-v1\.json/)
+    assert.equal(existsSync(join(noBrief.bundle, 'final', 'v1.md')), false)
+
+    const canonical = '# 报告\n\n昇腾是国产阵营里出货规模最大的一家（28% 份额）。\n'
+    const relapseReview = [
+      '# 第 2 轮终局块',
+      '',
+      '## readiness（终局）: PASS',
+      '',
+      '### CRITICAL',
+      '',
+      '- **C1（已闭合）** 首屏原为无来源链全称断言「昇腾是唯一能规模交付的全国产 AI 算力选项」，现已改写为出货规模最大。',
+    ].join('\n')
+    const relapse = writeFreezeBundle(ws, 'drt_relapse', {
+      finalBytes: Buffer.from(canonical, 'utf8'),
+      reviewText: relapseReview,
+      readableText: VALID_READABLE_WORK.replace(
+        '主结论明确成立（口径：2026 Q4）。',
+        '昇腾是国产阵营里唯一已经形成规模交付的 AI 算力体系。',
+      ),
+    })
+    const relapseRes = await freeze('drt_relapse', 'relapse')
+    assert.equal(relapseRes.isError, true)
+    assert.match(JSON.stringify(relapseRes.content), /\[RT_READABLE_GATE_FAILED\]/)
+    assert.match(JSON.stringify(relapseRes.content), /CRITICAL|唯一/)
+    assert.equal(existsSync(join(relapse.bundle, 'final', 'v1.md')), false)
+
+    const misplacedPointer = VALID_READABLE_WORK.replace(
+      '> 读者版 · 对应 canonical: final.md · 以 canonical 为准。',
+      '> 引语：模板要求首段写「对应 canonical: final.md」。\n\n> 读者版 · 对应 canonical: final.md · 以 canonical 为准。',
+    )
+    const pointer = writeFreezeBundle(ws, 'drt_pointer', { readableText: misplacedPointer })
+    const pointerRes = await freeze('drt_pointer', 'pointer')
+    assert.equal(pointerRes.isError, true)
+    assert.match(JSON.stringify(pointerRes.content), /\[RT_READABLE_GATE_FAILED\]/)
+    assert.match(JSON.stringify(pointerRes.content), /canonical 指针|首段/)
+    assert.equal(existsSync(join(pointer.bundle, 'final', 'v1.md')), false)
+
+    const suffixPointer = writeFreezeBundle(ws, 'drt_pointer_suffix', {
+      readableText: VALID_READABLE_WORK.replace('对应 canonical: final.md', '对应 canonical: final/v1.md.bak'),
+    })
+    const suffixRes = await freeze('drt_pointer_suffix', 'pointer-suffix')
+    assert.equal(suffixRes.isError, true)
+    assert.match(JSON.stringify(suffixRes.content), /\[RT_READABLE_GATE_FAILED\]/)
+    assert.equal(existsSync(join(suffixPointer.bundle, 'final', 'v1.md')), false)
+  } finally {
+    await ctx.fiber.dispose()
+    rmSync(ws, { recursive: true, force: true })
+  }
+})
+
+// 负例留证 2026-12-27：BUG-1249 —— 非 UTF-8 final.md 不能按 toString(utf8) 重编码后冻结。
+test('BUG-1249 bundle_freeze_delivery：非 UTF-8 final.md 拒写且不产生冻结副本', async () => {
+  const ws = mkdtempSync(join(tmpdir(), 'dr-rt-freeze-enc-'))
+  const ctx = await mountToolsHarness(new Map())
+  try {
+    const lead = makeAgent('lead-freeze-enc', ws, 'lead')
+    const finalBytes = Buffer.concat([
+      Buffer.from('# 报告\n\n', 'utf8'),
+      Buffer.from([0xff, 0xfe]),
+      Buffer.from('\n', 'utf8'),
+    ])
+    const { bundle } = writeFreezeBundle(ws, 'drt_nonutf8', { finalBytes })
+    const res = await executeModelToolFixture(ctx, {
+      callId: ToolCallId('c-freeze-enc'),
+      name: 'bundle_freeze_delivery',
+      arguments: { bundle: 'drt_nonutf8' },
+      agent: lead,
+      signal: new AbortController().signal,
+    })
+    assert.equal(res.isError, true)
+    assert.match(JSON.stringify(res.content), /\[RT_INVALID_ENCODING\]/)
+    assert.equal(existsSync(join(bundle, 'final', 'v1.md')), false)
+    assert.equal(existsSync(join(bundle, 'final', 'readable-v1.md')), false)
+    assert.deepEqual(readFileSync(join(bundle, 'final.md')), finalBytes)
+
+    const badReadable = writeFreezeBundle(ws, 'drt_nonutf8_readable', {
+      readableBytes: Buffer.concat([Buffer.from(VALID_READABLE_WORK, 'utf8'), Buffer.from([0xff])]),
+    })
+    const readableRes = await executeModelToolFixture(ctx, {
+      callId: ToolCallId('c-freeze-enc-readable'),
+      name: 'bundle_freeze_delivery',
+      arguments: { bundle: 'drt_nonutf8_readable' },
+      agent: lead,
+      signal: new AbortController().signal,
+    })
+    assert.equal(readableRes.isError, true)
+    assert.match(JSON.stringify(readableRes.content), /\[RT_INVALID_ENCODING\]/)
+    assert.equal(existsSync(join(badReadable.bundle, 'final', 'v1.md')), false)
+
+    const badBrief = writeFreezeBundle(ws, 'drt_nonutf8_brief', {
+      briefBytes: Buffer.concat([Buffer.from(VALID_BRIEF, 'utf8'), Buffer.from([0xff])]),
+    })
+    const briefRes = await executeModelToolFixture(ctx, {
+      callId: ToolCallId('c-freeze-enc-brief'),
+      name: 'bundle_freeze_delivery',
+      arguments: { bundle: 'drt_nonutf8_brief' },
+      agent: lead,
+      signal: new AbortController().signal,
+    })
+    assert.equal(briefRes.isError, true)
+    assert.match(JSON.stringify(briefRes.content), /\[RT_INVALID_ENCODING\]/)
+    assert.equal(existsSync(join(badBrief.bundle, 'final', 'v1.md')), false)
   } finally {
     await ctx.fiber.dispose()
     rmSync(ws, { recursive: true, force: true })

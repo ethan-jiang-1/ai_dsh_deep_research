@@ -11,13 +11,16 @@
  *      校验并复制 `final/brief-vN.json`，返回按读者版首位排好序的 `presentFiles`。
  */
 import type { Context } from '@deepseek-ai/cordis'
-import { createHash } from 'node:crypto'
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { createHash, randomUUID } from 'node:crypto'
+import { existsSync, readdirSync, readFileSync, renameSync, rmSync } from 'node:fs'
+import { basename, dirname } from 'node:path'
 import { defineTool, type ToolRunContext } from '@deepseek-ai/dsh-tools'
 import { resolveAssemblyCaller } from './host/assembly-preset.ts'
 import { ensureSafeBundleSubdir, resolveBundleTarget, validateSafeInt } from './host/bundle-target.ts'
 import { getOptionalHostService } from './host/dsh-seam.ts'
 import { safeWorkspaceFilePath, writeWorkspaceFileAtomic } from './method-library-io.ts'
+import { commitFrozenFiles, type FreezeTransactionFile } from './host/freeze-transaction.ts'
+import { readerGateCandidateProblemsOf } from './host/reader-gate-core.ts'
 import { durableAgentPresetOf, writeBundleSlugsOf, WRITE_TOOLS } from './lib/events/journal-wire.ts'
 import {
   decisionsLines,
@@ -31,7 +34,6 @@ import { parseBriefDocument } from './lib/run/brief-schema.ts'
 import { decodeClaims } from './lib/run/claims-verdicts.ts'
 import { finalVersionOf } from './lib/run/final-target.ts'
 import { RUN_SLUG } from './lib/run/run-context.ts'
-import { validateReadableDocument } from './lib/run/readable-schema.ts'
 import {
   MAX_ROUNDS,
   nextVerbatimTextIndex,
@@ -194,6 +196,17 @@ function readSafeExistingText(cwd: string, relPath: string): string | null {
   const abs = safeWorkspaceFilePath(cwd, relPath, { createDir: false })
   if (!existsSync(abs)) return null
   return readFileSync(abs, 'utf8')
+}
+
+function readSafeExistingUtf8(cwd: string, relPath: string, label: string): string | null {
+  const abs = safeWorkspaceFilePath(cwd, relPath, { createDir: false })
+  if (!existsSync(abs)) return null
+  const bytes = readFileSync(abs)
+  const text = bytes.toString('utf8')
+  if (!Buffer.from(text, 'utf8').equals(bytes)) {
+    throw new Error(`[RT_INVALID_ENCODING] ${label} 不是合法 UTF-8；拒绝把字节与字符串重编码混用后冻结`)
+  }
+  return text
 }
 
 interface PriorVerdictRound {
@@ -557,6 +570,9 @@ export function apply(ctx: Context): void {
         }
         const finalBytes = readFileSync(finalPath)
         const finalText = finalBytes.toString('utf8')
+        if (!Buffer.from(finalText, 'utf8').equals(finalBytes)) {
+          throw new Error(`[RT_INVALID_ENCODING] ${bundleLabel}/final.md 不是合法 UTF-8；拒绝把字节哈希与字符串重编码混用后冻结`)
+        }
         if (finalText.trim() === '') {
           throw new Error(`[RT_MISSING_FINAL] 工作稿 ${bundleLabel}/final.md 为空`)
         }
@@ -565,6 +581,13 @@ export function apply(ctx: Context): void {
         // 3. 非 quick_factual 核验 review.md + v3 readiness 绑定 + claims finalRef + readable.md 门 C
         const readinessText = readSafeExistingText(cwd, `${bundleRelPrefix}review/readiness.json`)
         let normalizedReadable: string | null = null
+        const briefText = readSafeExistingUtf8(cwd, `${bundleRelPrefix}final/brief.json`, `${bundleLabel}/final/brief.json`)
+        if (briefText !== null) {
+          const parsedBrief = parseBriefDocument(briefText.charCodeAt(0) === 0xfeff ? briefText.slice(1) : briefText)
+          if (!parsedBrief.ok) {
+            throw new Error(`[RT_INVALID_BRIEF] final/brief.json 校验失败：${parsedBrief.error}`)
+          }
+        }
         if (!isQuick) {
           const reviewText = readSafeExistingText(cwd, `${bundleRelPrefix}review.md`)
           if (reviewText === null || reviewText.trim() === '') {
@@ -602,14 +625,18 @@ export function apply(ctx: Context): void {
             }
           }
 
-          const readableText = readSafeExistingText(cwd, `${bundleRelPrefix}final/readable.md`)
+          const readableText = readSafeExistingUtf8(cwd, `${bundleRelPrefix}final/readable.md`, `${bundleLabel}/final/readable.md`)
           if (readableText === null || readableText.trim() === '') {
             throw new Error(`[RT_MISSING_READABLE] 非 quick_factual 交付缺少非空 ${bundleLabel}/final/readable.md`)
           }
           normalizedReadable = normalizeReadableCanonicalPointer(readableText, version)
-          const gateC = validateReadableDocument(normalizedReadable, {
-            rel: `final/readable-v${version}.md`,
-            expectedCanonical: `final/v${version}.md`,
+          const gateC = readerGateCandidateProblemsOf({
+            bundleDir: bundleAbs,
+            version,
+            readableText: normalizedReadable,
+            canonicalText: finalText,
+            briefText,
+            reviewText,
           })
           if (gateC.problems.length > 0) {
             throw new Error(`[RT_READABLE_GATE_FAILED] 读者版未通过门 C 校验：${gateC.problems.join('；')}`)
@@ -627,38 +654,44 @@ export function apply(ctx: Context): void {
           }
         }
 
-        // 4. 可选校验 final/brief.json
-        const briefText = readSafeExistingText(cwd, `${bundleRelPrefix}final/brief.json`)
-        if (briefText !== null) {
-          const parsedBrief = parseBriefDocument(briefText.charCodeAt(0) === 0xfeff ? briefText.slice(1) : briefText)
-          if (!parsedBrief.ok) {
-            throw new Error(`[RT_INVALID_BRIEF] final/brief.json 校验失败：${parsedBrief.error}`)
-          }
-        }
-
-        // 5. 全检通过后原子写入冻结件
+        // 4. 全检通过后成组写入冻结件
         ensureSafeBundleSubdir(cwd, bundleAbs, 'final', 'RT_INVALID_FINAL_DIR', true)
         const frozenFiles: string[] = []
         const presentFiles: PresentFileSpec[] = []
+        const freezeFiles: FreezeTransactionFile[] = []
+        const freezeNonce = randomUUID()
+        const tempRelFor = (targetRel: string): string =>
+          `${dirname(targetRel)}/.${basename(targetRel)}.freeze-${freezeNonce}.tmp`
 
         if (normalizedReadable !== null) {
-          writeWorkspaceFileAtomic(cwd, targetReadableRel, normalizedReadable, { createDir: false })
           frozenFiles.push(targetReadableRel)
           presentFiles.push({ path: targetReadableRel, description: '读者版（先读）' })
+          freezeFiles.push({
+            targetRel: targetReadableRel,
+            tempRel: tempRelFor(targetReadableRel),
+            content: normalizedReadable,
+          })
         }
 
-        writeWorkspaceFileAtomic(cwd, targetFinalRel, finalText, { createDir: false })
         frozenFiles.push(targetFinalRel)
         presentFiles.push({
           path: targetFinalRel,
           description: isQuick ? '快答终稿（canonical）' : '审计源（canonical）',
         })
+        freezeFiles.push({ targetRel: targetFinalRel, tempRel: tempRelFor(targetFinalRel), content: finalText })
 
         if (briefText !== null) {
-          writeWorkspaceFileAtomic(cwd, targetBriefRel, briefText, { createDir: false })
           frozenFiles.push(targetBriefRel)
           presentFiles.push({ path: targetBriefRel, description: '视觉简报与 16:9 演示（可选）' })
+          freezeFiles.push({ targetRel: targetBriefRel, tempRel: tempRelFor(targetBriefRel), content: briefText })
         }
+
+        const absOf = (rel: string): string => safeWorkspaceFilePath(cwd, rel, { createDir: false })
+        commitFrozenFiles(freezeFiles, {
+          writeTemp: (rel, content) => writeWorkspaceFileAtomic(cwd, rel, content, { createDir: false }),
+          rename: (from, to) => renameSync(absOf(from), absOf(to)),
+          remove: rel => rmSync(absOf(rel), { force: true }),
+        })
 
         logResearchTool(ctx, 'info', `event=freeze_delivery_ok bundle=${bundleLabel} version=${version} files=${frozenFiles.length}`)
         return Promise.resolve({

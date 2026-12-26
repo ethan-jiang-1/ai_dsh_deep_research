@@ -36,19 +36,15 @@
 
 2026-12-25 第八轮 classics 探索批（后第七轮质量加固面低信心边界，BUG-1197–BUG-1234，38 张，建卡原貌）：contract 13 · gate 12 · audit 10 · runtime 2 · toolchain 1 · e2e 0。
 
-2026-12-27 Story Charter 第二轮（story-e2e-round2）探索批（用户 2026-12-27 直派「刚提交的界面调整 + 多样端到端测试 + 至少 20 个 P0/P1 bug」；只报不修）— 原 29 张（P0×1 · P1×19 · P2×9）；批 A 已修 8 张（BUG-1240–1247），批 B 已修 9 张（BUG-1239、1250–1254、1257、1263、1264），余 12 张活跃。
+2026-12-27 Story Charter 第二轮（story-e2e-round2）探索批（用户 2026-12-27 直派「刚提交的界面调整 + 多样端到端测试 + 至少 20 个 P0/P1 bug」；只报不修）— 原 29 张（P0×1 · P1×19 · P2×9）；批 A 已修 8 张（BUG-1240–1247），批 B 已修 9 张（BUG-1239、1250–1254、1257、1263、1264），批 C 已修 4 张（BUG-1248、1249、1255、1256），余 8 张活跃。
 
 ## 活跃列表
 
-（2026-12-27 Story Charter 第二轮（story-e2e-round2）探索批，余 12 张活跃；批 A/B 已修 17 张，见归档池。）
+（2026-12-27 Story Charter 第二轮（story-e2e-round2）探索批，余 8 张活跃；批 A/B/C 已修 21 张，见归档池。）
 
 | 编号 | 严重级 | 来源 | 标题 | 状态 |
 |---|---|---|---|---|
 | [BUG-1238](BUG-1238-final-deleted-version-dead-end.md) | P1 | e2e | 终稿页签删除当前选中版本后陷入失败态：重试永远失败、版本切换器消失，无法回到其它可用版本 | 排查中 |
-| [BUG-1248](BUG-1248-freeze-delivery-gate-c-weaker-than-reader-gate.md) | P1 | contract | bundle_freeze_delivery 的「门 C」只跑 validateReadableDocument：可成功冻结 readerGate 必 RED 的读者版（坏链接 / brief evidenceRef 缺失） | 排查中 |
-| [BUG-1249](BUG-1249-freeze-delivery-mangles-non-utf8-final.md) | P1 | contract | bundle_freeze_delivery 对非 UTF-8 的 final.md：哈希按原始字节、写出用 toString(utf8) 重编码 → 冻结副本与哈希不一致，present 必红 | 排查中 |
-| [BUG-1255](BUG-1255-freeze-canonical-pointer-not-first-paragraph.md) | P1 | contract | bundle_freeze_delivery 的 canonical 指针替换不锚「首段」且只替第一处：可留下真正首段的 final.md 指针而门 C 仍 PASS | 排查中 |
-| [BUG-1256](BUG-1256-freeze-delivery-three-writes-not-atomic.md) | P1 | contract | bundle_freeze_delivery 的「原子冻结」是三次独立 writeWorkspaceFileAtomic，无事务：中途失败留半成品且挡住重试（版本自动取号仍为 1） | 排查中 |
 | [BUG-1258](BUG-1258-print-nonfinal-pages-blank.md) | P2 | e2e | print 规则全局生效：非终稿页面（空白首屏 / 普通对话）C·P 打印为 0 字空白页 + body 横向溢出 | 排查中 |
 | [BUG-1259](BUG-1259-final-print-tabbody-dead-selector.md) | P2 | audit | 终稿 print CSS 里 `[data-sidebar-right-panel] .tabBody` 是 CSS Modules 哈希类名（实际 FIQYxa_tabBody）：死选择器 | 排查中 |
 | [BUG-1260](BUG-1260-final-inspect-token-not-bumped-on-version-switch.md) | P2 | audit | 终稿状态机重构丢了 inspectTokenRef 的每次 load 自增：版本切换时在途证据预览可迟到落到新版「检查器」 | 排查中 |
