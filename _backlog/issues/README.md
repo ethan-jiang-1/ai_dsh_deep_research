@@ -10,6 +10,8 @@
 
 ## 最近归档
 
+- 2026-12-26：[根 AGENTS 的 `src` 成员手抄清单改为目录指针](../_archived/settled_issues/2026-12-26-agents-src-member-list-pointer.md)（Task — 第 25 行 `src` 枚举漏 4 个现存入口；只替换为目录/生成参考指针并保留命令表；`pnpm verify`、`pnpm test` 415 files/3,606 tests 与入口链探针全绿；去向 `none`）
+
 - 2026-12-26：[C4.4+C4.5 测试资产抗脆减负、`ResearchFinalTab` 状态机收口与研发轻流程](../_archived/settled_issues/2026-12-26-test-diet-and-final-tab-state-machine.md)（Task — 脆 CSS 正则与 19 个波次堆叠文件清零、净减 >2,500 LOC、`SELF_REFERENTIAL_BUDGET` `46 → 38`、`ResearchFinalTab` 判别联合状态机 + Loader Hook 重构过真 Chromium `client-load.entry`、C4.5 三处研发轻流程落地；去向 implemented — [Note](../../notes/implemented/testing/2026-12-26-test-diet-and-final-tab-state-machine.md)）
 
 - 2026-12-26：[C4.2+C4.3 MCP Schema 单源化、删 V1 `getReport()`、四组重复解析收口与原子写补齐](../_archived/settled_issues/2026-12-26-mcp-single-source-schema-and-atomic-io.md)（Task — `zodToDshWireSchema()` 单源派生全 10 Wire Schema、删 V1 `getReport()`、`src/host/zstd-frames.ts` + `run-dashboard-core` 修多 topic `[T1, T2]` + `domain.ts` `satisfiesVersion` + `isRecord` 统一收口 + `atomic-fs`/`atomicWriteFile` 补齐 10 写点；去向 implemented — [Note](../../notes/implemented/architecture/2026-12-26-mcp-single-source-schema-and-atomic-io.md)）

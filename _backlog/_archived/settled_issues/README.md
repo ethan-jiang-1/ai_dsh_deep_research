@@ -6,6 +6,7 @@
 
 | 卡 | 结论与去向 | 日期 |
 |---|---|---|
+| [2026-12-26-agents-src-member-list-pointer](2026-12-26-agents-src-member-list-pointer.md) | 根 AGENTS 的 `src` 成员枚举改为 `src/` + 生成参考指针（只此一行；不动命令表、代码或发布面）；去向 `none`（机械文档清理，研究题已归档） | 2026-12-26 |
 | [2026-12-26-test-diet-and-final-tab-state-machine](2026-12-26-test-diet-and-final-tab-state-machine.md) | C4.4+C4.5：脆 CSS 正则与 19 个波次堆叠文件清零（`19 → 0`）、净减 >2,500 LOC、`SELF_REFERENTIAL_BUDGET` `46 → 38`、`ResearchFinalTab` 判别联合状态机（`final-bundle-state.ts` + `useFinalBundleLoader.ts`）过真 Chromium `client-load.entry`、C4.5 三处研发轻流程落地：[Note](../../../notes/implemented/testing/2026-12-26-test-diet-and-final-tab-state-machine.md) | 2026-12-26 |
 | [2026-12-26-mcp-single-source-schema-and-atomic-io](2026-12-26-mcp-single-source-schema-and-atomic-io.md) | C4.2+C4.3：`zodToDshWireSchema()` 单源派生 5 输入 + 5 输出 Wire Schema、删 V1 `getReport()`、四组重复解析收口（`zstd-frames.ts` / `run-dashboard-core` 修 `[T1, T2]` / `domain.ts` `satisfiesVersion` / `isRecord`）与全点原子写补齐：[Note](../../../notes/implemented/architecture/2026-12-26-mcp-single-source-schema-and-atomic-io.md) | 2026-12-26 |
 | [2026-12-26-eval-decontamination-and-noise-floor](2026-12-26-eval-decontamination-and-noise-floor.md) | E3.2+E3.3+E3.4a/b/d：`e2e-sandbox` `neutralWorkspace` 落 `os.tmpdir()`、零 IO `transcript-audit.ts`、8 支行为探针全净化 + 3 条过触发负控、Newcombe-Wilson 噪底与 `explain:` 归因、留一消融协议及 `cap-01/02` 离线审计回归（5 支真模型实跑 ALL PASS）：[Note](../../../notes/implemented/testing/2026-12-26-eval-decontamination-and-noise-floor.md) | 2026-12-26 |
