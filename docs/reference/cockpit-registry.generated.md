@@ -160,9 +160,11 @@
 | `src/lib/method-library/method-library-write.ts` | 方法库写入（阶段 3 保存闭环）：把一条库条目 upsert 进 method-library.md 文本。 |
 | `src/lib/method-library/method-of-question.ts` | method-of-question.ts —— 「本次研究用的是哪条打法」折算（子卡① ①-1／①-6，2026-10-18）。 |
 | `src/lib/plan/graph-model.ts` | graph-model.ts —— plan ↔ Team task 的映射与节点状态词表（keyless 单测；组件只画）。 |
+| `src/lib/plan/plan-core.ts` | plan-core.ts —— plan.md 节点表的无 i18n 纯解析与结构图核（shared 编译面，Host / Client / Checks 共用）。 |
 | `src/lib/plan/plan-diff.ts` | plan-diff.ts —— 两张 plan 节点表的结构 diff（keyless 单测；图谱版本轨只画）。 |
 | `src/lib/plan/plan-graph.ts` | plan-graph.ts —— 「研究图谱」的 Team 任务图纯折算（fail-soft，永不 throw；keyless 单测面）。 |
-| `src/lib/plan/plan-index.ts` | plan-index.ts —— plan.md 节点表的纯解析与查询面（fail-soft，永不 throw；keyless 单测面）。 |
+| `src/lib/plan/plan-index.ts` | plan-index.ts —— plan.md 节点表的驾驶舱 i18n 包装层（薄壳委托 plan-core.ts 单源解析核）。 |
+| `src/lib/plan/plan-validate.ts` | plan-validate.ts — plan.md 纯无 IO 结构/字段校验核（shared 编译面，零 node:*）。 |
 | `src/lib/review/review-readiness.ts` | review-readiness.ts —— review.md **终局** readiness 判定（纯函数，keyless 单测面）。 |
 | `src/lib/run/artifact-content.ts` | artifact-content.ts —— 「文件非空」之后的内容谓词（G25/G26，keyless 纯函数）。 |
 | `src/lib/run/artifact-read.ts` | artifact-read.ts —— 观察面工件的读取状态（纯函数 + 统一读取器；client 面）。 |
@@ -180,11 +182,15 @@
 | `src/lib/run/final-target.ts` | final-target.ts —— 「终稿」观察面的纯折算（keyless 单测；组件只画）。 |
 | `src/lib/run/health.ts` | health.ts — run 停摆的派生判据（BUG-348）：只从会话事件算，不写任何文件。 |
 | `src/lib/run/protocol-fold.ts` | protocol-fold.ts —— HITL1 结构化研究契约（protocol.json）解码与读取（纯函数 + readArtifact）。 |
+| `src/lib/run/protocol-schema.ts` | protocol-schema.ts — protocol.json 严格 Schema 校验与枚举单源（零 Node I/O、零 node:crypto）。 |
+| `src/lib/run/readable-schema.ts` | readable-schema.ts — 读者版（final/readable.md / final/readable-vN.md）门 C 纯无 IO 校验核。 |
 | `src/lib/run/receipt-fold.ts` | receipt-fold.ts —— 管理指令的**回执三态**折算（子卡① ①-2；总卡发现 4「回执 ≠ 落地」）。 |
 | `src/lib/run/rerun-triage.ts` | rerun-triage.ts — 「还不满意？三种改法」只读文案（单一正本）。 |
 | `src/lib/run/run-context.ts` | run-context.ts —— run bundle 的读面（D28：位置只用于发现，不是状态）。 |
 | `src/lib/run/run-fold.ts` | run-fold.ts —— 观察面共享折算（run-dashboard 的纯折算移植为共享 TS，单一正本）。 |
 | `src/lib/run/run-version.ts` | run-version.ts —— rerun 版本面的纯折算（keyless 单测；页签只画）。 |
+| `src/lib/run/topics-schema.ts` | topics-schema.ts — topics.md 结构化字段与依赖图纯无 IO 校验核（零 node:*）。 |
+| `src/lib/run/verdicts-schema.ts` | verdicts-schema.ts — review/claims.json 与 review/verdicts-r<N>.json 纯无 IO 校验核（零 node:*）。 |
 | `src/lib/shared/config-tables.ts` | config-tables.ts —— 「研究配置」/「方法库」面板的**数据面**（纯常量；无 React、无 DOM）。 |
 | `src/lib/shared/error-detail.ts` | error-detail.ts —— 失败详情的人话化（单一正本）。 |
 | `src/lib/shared/i18n.ts` | i18n.ts —— 数据面（fold 层）生成 UI 文案的**翻译桥**。 |

@@ -12,20 +12,44 @@
 //
 // 分层同 evidence-audit-core：本文件**无 fs / 无子进程 / 无网络**——会话事实与文件文本由 CLI 壳注入，
 // tests 直调（keyless）。哈希由本层算、由门禁记；模型不填哈希（本仓 Lead 没有 bash）。
-import { parseStrictJson } from '../../../packages/deep-research-pack/src/lib/shared/json-strict.ts'
 import { createHash } from 'node:crypto'
 import { readinessOf } from '../shared/node-gate-contracts.ts'
 import { textOfStrict } from '../shared/unknown-readers.ts'
 import { durableAgentPresetOf, WRITE_TOOLS as PACK_WRITE_TOOLS } from '../../../packages/deep-research-pack/src/lib/events/journal-wire.ts'
 import { slugInArgs } from '../../../packages/deep-research-pack/src/lib/run/bundle-bind.ts'
 import { parseTopicsReport } from './findings-core.ts'
+import {
+  CONCLUSIVE_VERDICTS,
+  MAX_ROUNDS,
+  VERDICT_VALUES,
+  batchRawProjectionProblems,
+  isHttpUrl,
+  parseClaims,
+  parseRawVerdicts,
+  parseVerdicts,
+  type AuditProblem,
+  type ClaimRow,
+  type ClaimsParseResult,
+  type VerdictBatch,
+  type VerdictRow,
+  type VerdictsParseResult,
+} from '../../../packages/deep-research-pack/src/lib/run/verdicts-schema.ts'
 
-/** 四值裁决（contract §4.2）。 */
-export const VERDICT_VALUES = ['supported', 'partially_supported', 'unsupported', 'unverifiable']
-/** 结论性裁决：有它就算覆盖（`unverifiable` 不算）。 */
-export const CONCLUSIVE_VERDICTS = new Set(['supported', 'partially_supported', 'unsupported'])
-/** 复核轮次上限：r1 首验、r2 复验；超限升级，不加轮（contract §4.5）。 */
-export const MAX_ROUNDS = 2
+export {
+  CONCLUSIVE_VERDICTS,
+  MAX_ROUNDS,
+  VERDICT_VALUES,
+  isHttpUrl,
+  parseClaims,
+  parseRawVerdicts,
+  parseVerdicts,
+  type AuditProblem,
+  type ClaimRow,
+  type ClaimsParseResult,
+  type VerdictBatch,
+  type VerdictRow,
+  type VerdictsParseResult,
+}
 /** 新契约 run 的 claim 覆盖强制日（epoch 豁免：此日前的 bundle 与 quick_factual 不判）。 */
 /**
  * 是否强制 claim 覆盖：schema 在场即现行整数契约，**不受 created 日期回拨影响**；
@@ -47,53 +71,6 @@ export const CLAIMS_CONTRACT_DATE = '2026-11-11'
 /** 验证者不该有的手（critic 有 fs 写能力，靠审计事后核；与 DSH write/edit/apply_patch 对齐）。 */
 /** 验证者「写」工具 = pack 单一正本 WRITE_TOOLS + 执行面 bash/pwsh（不另写一份清单）。 */
 export const VERIFIER_WRITE_TOOLS: ReadonlySet<string> = new Set([...PACK_WRITE_TOOLS, 'bash', 'pwsh'])
-
-/** 一条诊断（code = 机器可判的点名；detail = 人可读原因）。 */
-export interface AuditProblem {
-  code: string
-  detail: string
-}
-
-/** claim 表里的一条 claim（v2 形状）。 */
-export interface ClaimRow {
-  id: string
-  text: string
-  critical: boolean
-  topics: string[]
-  evidence: string[]
-  urls: string[]
-}
-
-/** claim 表解析结果（`value` = null 时 `problems` 必非空）。 */
-export interface ClaimsParseResult {
-  value: { finalRef: number, claims: ClaimRow[], criticalExemption: string | null } | null
-  problems: AuditProblem[]
-}
-
-/** 一轮裁决里的一个 child 批。 */
-export interface VerdictBatch {
-  session: string
-  preset: string
-  depth: number
-  raw: string
-}
-
-/** 单条裁决（`verdict`/`quote`/`reason`/`source_tier_ok` 保持原始 JSON 形态，值域由审计阶段判）。 */
-export interface VerdictRow {
-  claim_id: string
-  batch: number
-  verdict: unknown
-  quote: unknown
-  reason: unknown
-  rechecked_urls: string[]
-  source_tier_ok: unknown
-}
-
-/** 一轮裁决文件解析结果（`value` = null 时 `problems` 必非空）。 */
-export interface VerdictsParseResult {
-  value: { round: number, batches: VerdictBatch[], verdicts: VerdictRow[] } | null
-  problems: AuditProblem[]
-}
 
 /** child 会话事实（durable header 为准；缺字段给 null，不猜）。 */
 export interface SessionFacts {
@@ -123,12 +100,7 @@ export interface ClaimVerdictStats {
 }
 
 const isPlainObject = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v)
-const isStringArray = (v: unknown): v is string[] => Array.isArray(v) && v.every(x => typeof x === 'string')
 const nonEmptyString = (v: unknown): v is string => typeof v === 'string' && v.trim() !== ''
-/** 整数判据（`Number.isSafeInteger` 不做类型收窄，先按 number 收口再判下界）。 */
-const isSafeInt = (v: unknown, min = Number.MIN_SAFE_INTEGER): boolean => typeof v === 'number' && Number.isSafeInteger(v) && v >= min
-/** 严格 true 判据（非 boolean 或 false 一律 false——JSON 里的 "true"/1 不算）。 */
-const isTrue = (v: unknown): boolean => typeof v === 'boolean' && v
 /** 空白归一（claim↔final 的包含判据）。 */
 export const normalizeText = (s: unknown): string => textOfStrict(s).replace(/\s+/gu, ' ').trim()
 
@@ -150,147 +122,6 @@ const verbatimMatches = (raw: unknown, childText: unknown): boolean => {
 
 /** 文本 sha256（claims / verdicts 文件哈希的唯一实现；门禁报告消费）。 */
 export const sha256Text = (text: unknown): string => createHash('sha256').update(textOfStrict(text), 'utf8').digest('hex')
-
-/** http(s) URL 校验（BUG-270）：非 http(s)/不可解析 = false。 */
-export const isHttpUrl = (value: unknown): boolean => {
-  if (typeof value !== 'string' || value.trim() === '') return false
-  try { const u = new URL(value); return u.protocol === 'http:' || u.protocol === 'https:' } catch { return false }
-}
-
-const parseJson = (text: unknown, code: string): { value: unknown, problems: AuditProblem[] } => {
-  if (typeof text !== 'string' || text.trim() === '') return { value: null, problems: [{ code, detail: '文件为空' }] }
-  // BOM 不是内容（RFC 8259 §8.1）+ 拒重复键与 Unicode 转义重复键（BUG-415 / BUG-1114）。
-  const parsed = parseStrictJson(text)
-  if (!parsed.ok) return { value: null, problems: [{ code, detail: `JSON 不可解析：${parsed.detail}` }] }
-  return { value: parsed.value, problems: [] }
-}
-
-/**
- * 解析并校验 claim 表。
- * @param text `review/claims.json`（v2）全文。
- */
-export function parseClaims(text: unknown): ClaimsParseResult {
-  const { value, problems } = parseJson(text, 'claims-invalid')
-  if (value === null) return { value: null, problems }
-  if (!isPlainObject(value)) return { value: null, problems: [{ code: 'claims-invalid', detail: '顶层必须是对象' }] }
-  for (const key of Object.keys(value)) {
-    if (!['version', 'finalRef', 'claims', 'critical_exemption'].includes(key)) problems.push({ code: 'claims-invalid', detail: `未知字段 ${key}（形状 = version/finalRef/claims[/critical_exemption]）` })
-  }
-  if (value.version !== 2) problems.push({ code: 'claims-invalid', detail: `version 必须是 2（实际 ${JSON.stringify(value.version)}）` })
-  if (!isSafeInt(value.finalRef, 1)) problems.push({ code: 'claims-invalid', detail: 'finalRef 必须是 final/v<N> 的正整数 N' })
-  if (value.critical_exemption !== undefined && value.critical_exemption !== null) {
-    const reason = typeof value.critical_exemption === 'string' ? value.critical_exemption.trim() : ''
-    if (reason.length < 20 || !/(critical|关键|无关键|理由)/i.test(reason)) problems.push({ code: 'claims-invalid', detail: 'critical_exemption 必须 ≥20 字且说明“为何没有 critical/关键结论”（不能写 x 绕过）' })
-  }
-  if (!Array.isArray(value.claims) || value.claims.length === 0) {
-    problems.push({ code: 'claims-invalid', detail: 'claims 必须是非空数组' })
-    return { value: null, problems }
-  }
-  const ids = new Set<string>()
-  const claims: ClaimRow[] = []
-  for (const [i, raw] of value.claims.entries()) {
-    const where = `claims[${i}]`
-    if (!isPlainObject(raw)) { problems.push({ code: 'claims-invalid', detail: `${where} 必须是对象` }); continue }
-    for (const key of Object.keys(raw)) {
-      if (!['id', 'text', 'critical', 'topics', 'evidence', 'urls'].includes(key)) problems.push({ code: 'claims-invalid', detail: `${where} 未知字段 ${key}` })
-    }
-    if (!nonEmptyString(raw.id)) problems.push({ code: 'claims-invalid', detail: `${where}.id 必须是非空字符串` })
-    else if (ids.has(raw.id)) problems.push({ code: 'claims-invalid', detail: `${where}.id 重复：${raw.id}` })
-    else ids.add(raw.id)
-    if (!nonEmptyString(raw.text)) problems.push({ code: 'claims-invalid', detail: `${where}.text 必须是非空字符串` })
-    if (typeof raw.critical !== 'boolean') problems.push({ code: 'claims-invalid', detail: `${where}.critical 必填布尔（是否 must-answer 句）` })
-    for (const key of ['topics', 'evidence', 'urls']) {
-      if (raw[key] !== undefined && !isStringArray(raw[key])) problems.push({ code: 'claims-invalid', detail: `${where}.${key} 必须是字符串数组` })
-    }
-    if (isStringArray(raw.urls)) {
-      for (const url of raw.urls) if (!isHttpUrl(url)) problems.push({ code: 'claims-invalid', detail: `${where}.urls 含非 http(s) URL：${url}` })
-      if (new Set(raw.urls).size !== raw.urls.length) problems.push({ code: 'claims-invalid', detail: `${where}.urls 有重复` })
-    }
-    claims.push({
-      id: typeof raw.id === 'string' ? raw.id : '',
-      text: typeof raw.text === 'string' ? raw.text : '',
-      critical: isTrue(raw.critical),
-      topics: isStringArray(raw.topics) ? raw.topics : [],
-      evidence: isStringArray(raw.evidence) ? raw.evidence : [],
-      urls: isStringArray(raw.urls) ? raw.urls : [],
-    })
-  }
-  if (problems.length > 0) return { value: null, problems }
-  // 上面的 problems 门已把非法值挡在门外；此处的收口只为类型面（不可达的兜底值不进结果）。
-  const finalRef = typeof value.finalRef === 'number' ? value.finalRef : 0
-  const criticalExemption = typeof value.critical_exemption === 'string' ? value.critical_exemption : null
-  return { value: { finalRef, claims, criticalExemption }, problems }
-}
-
-/**
- * 解析一轮裁决文件。
- * @param text `review/verdicts-r<N>.json` 全文。
- */
-export function parseVerdicts(text: unknown): VerdictsParseResult {
-  const { value, problems } = parseJson(text, 'verdicts-invalid')
-  if (value === null) return { value: null, problems }
-  if (!isPlainObject(value)) return { value: null, problems: [{ code: 'verdicts-invalid', detail: '顶层必须是对象' }] }
-  for (const key of Object.keys(value)) {
-    if (!['version', 'round', 'batches', 'verdicts'].includes(key)) problems.push({ code: 'verdicts-invalid', detail: `未知字段 ${key}（形状 = version/round/batches/verdicts）` })
-  }
-  if (value.version !== 1) problems.push({ code: 'verdicts-invalid', detail: `version 必须是 1（实际 ${JSON.stringify(value.version)}）` })
-  if (!isSafeInt(value.round, 1)) problems.push({ code: 'verdicts-invalid', detail: 'round 必须是正整数' })
-  if (!Array.isArray(value.batches) || value.batches.length === 0) {
-    problems.push({ code: 'verdicts-invalid', detail: 'batches 必须是非空数组（一个 child 一批）' })
-    return { value: null, problems }
-  }
-  if (!Array.isArray(value.verdicts)) {
-    problems.push({ code: 'verdicts-invalid', detail: 'verdicts 必须是数组' })
-    return { value: null, problems }
-  }
-  const batches: VerdictBatch[] = []
-  for (const [i, raw] of value.batches.entries()) {
-    const where = `batches[${i}]`
-    if (!isPlainObject(raw)) { problems.push({ code: 'verdicts-invalid', detail: `${where} 必须是对象` }); continue }
-    for (const key of Object.keys(raw)) {
-      if (!['session', 'preset', 'depth', 'raw'].includes(key)) problems.push({ code: 'verdicts-invalid', detail: `${where} 未知字段 ${key}` })
-    }
-    if (!nonEmptyString(raw.session)) problems.push({ code: 'verdicts-invalid', detail: `${where}.session 必须是非空字符串（child 会话 id）` })
-    if (!nonEmptyString(raw.preset)) problems.push({ code: 'verdicts-invalid', detail: `${where}.preset 必须是非空字符串` })
-    if (!isSafeInt(raw.depth, 0)) problems.push({ code: 'verdicts-invalid', detail: `${where}.depth 必须是 >=0 的整数` })
-    if (typeof raw.raw !== 'string' || raw.raw.trim() === '') problems.push({ code: 'verdicts-invalid', detail: `${where}.raw 必须是 child 最终正文原文` })
-    batches.push({
-      session: typeof raw.session === 'string' ? raw.session : '',
-      preset: typeof raw.preset === 'string' ? raw.preset : '',
-      depth: typeof raw.depth === 'number' ? raw.depth : -1,
-      raw: typeof raw.raw === 'string' ? raw.raw : '',
-    })
-  }
-  const verdicts: VerdictRow[] = []
-  for (const [i, raw] of value.verdicts.entries()) {
-    const where = `verdicts[${i}]`
-    if (!isPlainObject(raw)) { problems.push({ code: 'verdicts-invalid', detail: `${where} 必须是对象` }); continue }
-    for (const key of Object.keys(raw)) {
-      if (!['claim_id', 'batch', 'verdict', 'quote', 'reason', 'rechecked_urls', 'source_tier_ok'].includes(key)) problems.push({ code: 'verdicts-invalid', detail: `${where} 未知字段 ${key}` })
-    }
-    if (!nonEmptyString(raw.claim_id)) problems.push({ code: 'verdicts-invalid', detail: `${where}.claim_id 必须是非空字符串` })
-    if (!isSafeInt(raw.batch)) problems.push({ code: 'verdicts-invalid', detail: `${where}.batch 必须是整数批次下标` })
-    if (raw.rechecked_urls !== undefined && !isStringArray(raw.rechecked_urls)) problems.push({ code: 'verdicts-invalid', detail: `${where}.rechecked_urls 必须是字符串数组` })
-    if (isStringArray(raw.rechecked_urls)) {
-      for (const url of raw.rechecked_urls) if (!isHttpUrl(url)) problems.push({ code: 'verdicts-invalid', detail: `${where}.rechecked_urls 含非 http(s) URL：${url}` })
-      if (new Set(raw.rechecked_urls).size !== raw.rechecked_urls.length) problems.push({ code: 'verdicts-invalid', detail: `${where}.rechecked_urls 有重复` })
-    }
-    if (raw.source_tier_ok !== undefined && typeof raw.source_tier_ok !== 'boolean') problems.push({ code: 'verdicts-invalid', detail: `${where}.source_tier_ok 必须是布尔` })
-    verdicts.push({
-      claim_id: typeof raw.claim_id === 'string' ? raw.claim_id : '',
-      batch: typeof raw.batch === 'number' ? raw.batch : -1,
-      verdict: raw.verdict,
-      quote: raw.quote,
-      reason: raw.reason,
-      rechecked_urls: isStringArray(raw.rechecked_urls) ? raw.rechecked_urls : [],
-      source_tier_ok: raw.source_tier_ok,
-    })
-  }
-  if (problems.length > 0) return { value: null, problems }
-  // 同上：非法 round 已在 problems 门出局；此处的收口只为类型面。
-  const round = typeof value.round === 'number' ? value.round : 0
-  return { value: { round, batches, verdicts }, problems }
-}
 
 /**
  * 会话日志文本 → child 会话事实（durable header 为准）：preset / depth / parentSession / 助手正文 / 工具名。
@@ -350,35 +181,6 @@ export function parseSessionFacts(text: string): SessionFacts {
   }
   return { preset: durableAgentPresetOf(presetEvents), depth, parentSession, assistantTexts, toolNames, boundSlugs: [...boundSlugs], cwd }
 }
-
-/**
- * 解析 `batch.raw`。raw 是 child 最终正文原文，可能被模型包在 ```json 围栏里（2026-11-11 P4 实测：
- * 四批里两批带围栏）——解析时只剥**一层**围栏，raw 本身不改；`not-verbatim` 仍按原文与 child 正文
- * 逐字比对，围栏不构成放宽。直连 JSON 优先（围栏内解析失败不回退）。
- * @returns ok=false = 不可解析（含围栏内坏 JSON）。
- */
-function parseRawVerdicts(raw: unknown): { ok: boolean, value: unknown } {
-  const attempt = (text: string): { ok: boolean, value: unknown } => {
-    const parsed = parseStrictJson(text)
-    return parsed.ok ? { ok: true, value: parsed.value } : { ok: false, value: null }
-  }
-  const direct = attempt(textOfStrict(raw))
-  if (direct.ok) return direct
-  const fenced = /^\s*```(?:json)?[ \t]*\r?\n([\s\S]*?)\r?\n?```\s*$/iu.exec(textOfStrict(raw))
-  if (fenced === null) return direct
-  return attempt(fenced[1] ?? '')
-}
-
-/** 受核裁决投影（raw 与 verdicts 同形，便于逐字比较）。 */
-const projectVerdict = (v: unknown): Record<string, unknown> => {
-  const row = isPlainObject(v) ? v : {}
-  return {
-    claim_id: row.claim_id, verdict: row.verdict, quote: row.quote, reason: row.reason,
-    rechecked_urls: row.rechecked_urls ?? [], source_tier_ok: row.source_tier_ok,
-  }
-}
-const projectRawVerdict = projectVerdict
-const projectFileVerdict = projectVerdict
 
 /** `auditClaimVerdicts` 的输入面（CLI 壳注入文件文本与会话事实；本层不触盘）。 */
 export interface ClaimVerdictAuditInput {
@@ -573,42 +375,8 @@ export function auditClaimVerdicts({
       }
     }
     for (const [bi, batch] of round.batches.entries()) {
-      const rawParsed = parseRawVerdicts(batch.raw)
-      if (!rawParsed.ok) {
-        add('raw-reparse', `${where}：batches[${bi}].raw 不是可解析 JSON——原文必须是 child 逐字正文（代码围栏可剥一层）`)
-      }
-      if (rawParsed.ok) {
-        if (!Array.isArray(rawParsed.value)) {
-          add('raw-reparse', `${where}：batches[${bi}].raw 必须是裁决数组`)
-        } else {
-          const fileItems = round.verdicts.filter(v => v.batch === bi)
-          const rawIds = new Set()
-          for (const item of rawParsed.value) {
-            if (!isPlainObject(item)) { add('raw-reparse', `${where}：batches[${bi}].raw 含非对象条目`); continue }
-            if (typeof item.claim_id === 'string' && rawIds.has(item.claim_id)) {
-              add('raw-reparse', `${where}：batches[${bi}].raw 含重复 claim_id ${item.claim_id}`)
-              continue
-            }
-            rawIds.add(item.claim_id)
-            for (const extraKey of ['caveat', 'retracted', 'retraction']) {
-              if (extraKey in item && item[extraKey] !== undefined && item[extraKey] !== false && item[extraKey] !== '') {
-                add('raw-reparse', `${where}：${String(item.claim_id)} 的 raw 含未投影撤回/保留字段 ${extraKey}`)
-              }
-            }
-            const fileItem = fileItems.find(v => v.claim_id === item.claim_id)
-            if (fileItem === undefined) {
-              add('raw-reparse', `${where}：raw 里的 ${String(item.claim_id)} 在 verdicts 里没有对应行（原文与解析投影不一致）`)
-              continue
-            }
-            if (JSON.stringify(projectRawVerdict(item)) !== JSON.stringify(projectFileVerdict(fileItem))) {
-              add('raw-reparse', `${where}：${String(item.claim_id)} 的解析投影与 raw 原文不一致——手改解析面即红`)
-            }
-          }
-          for (const v of fileItems) {
-            if (!rawIds.has(v.claim_id)) add('raw-reparse', `${where}：verdicts 里的 ${v.claim_id} 在 raw 原文里找不到`)
-          }
-        }
-      }
+      const fileItems = round.verdicts.filter(v => v.batch === bi)
+      problems.push(...batchRawProjectionProblems(where, bi, batch.raw, fileItems))
       // 会话面：身份 / 只读 / 原文一致（跨轮单调向后）。
       const facts = sessions[batch.session]
       if (!facts) {

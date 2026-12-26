@@ -18,7 +18,12 @@ import { decodeClaims } from '../lib/run/claims-verdicts.ts'
 import { parseEvidenceMeta } from '../lib/run/evidence-matrix.ts'
 import { bundleDirOf, finalPathOfWithin, finalVersionOf, readableVersionOf } from '../lib/run/final-target.ts'
 import { parseBriefDocument } from '../lib/run/brief-schema.ts'
-import { decodeProtocol } from '../lib/run/protocol-fold.ts'
+import { loadPackPresetIds } from '../host/research-presets.ts'
+import { validateProtocol } from '../lib/run/protocol-schema.ts'
+import { validateVerdictsFile } from '../lib/run/verdicts-schema.ts'
+import { validateReadableDocument } from '../lib/run/readable-schema.ts'
+import { parseTopicsReport } from '../lib/run/topics-schema.ts'
+import { validatePlanDocument } from '../lib/plan/plan-validate.ts'
 import { parseStrictJson } from '../lib/shared/json-strict.ts'
 import {
   decisionsLines,
@@ -135,6 +140,10 @@ const FINDINGS_RE = /(?:^|\/)findings\.md$/i
 const CLAIMS_RE = /(?:^|\/)review\/claims\.json$/i
 const PROTOCOL_RE = /(?:^|\/)drt_[^/]+\/protocol\.json$/i
 const READINESS_RE = /(?:^|\/)drt_[^/]+\/review\/readiness\.json$/i
+const VERDICTS_RE = /(?:^|\/)review\/verdicts-r([1-9]\d*)\.json$/i
+const READABLE_RE = /(?:^|\/)final\/(readable(?:-v([1-9]\d*))?\.md)$/i
+const TOPICS_RE = /(?:^|\/)topics\.md$/i
+const PLAN_RE = /(?:^|\/)plan\.md$/i
 const BRIEF_RE = /(?:^|\/)final\/brief(?:-v[1-9]\d{0,5})?\.json$/i
 const TEMPLATE_DIR_RE = /^content\/templates\//i
 const REPO_SCAFFOLD_REL_RE = /^(?:docs|notes|tests|packages)\//i
@@ -1032,11 +1041,57 @@ export function inspectWrittenArtifact(pathStr: string, content: string, cwd?: s
     if (!strict.ok) {
       return strict.reason === 'duplicate_key'
         ? `[guard:protocol-schema] protocol.json 含重复键（${strict.detail}）；请去重后按 content/templates/run/protocol.json 重写。`
-        : '[guard:protocol-schema] protocol.json 不是合法 JSON；请按 content/templates/run/protocol.json 补齐 schema 与 status 后重写。'
+        : '[guard:protocol-schema] protocol.json 不是合法 JSON；请按 content/templates/run/protocol.json 补齐字段后重写。'
     }
-    const decoded = decodeProtocol(strict.value)
-    if (!decoded.ok) {
-      return `[guard:protocol-schema] protocol.json 校验失败（${decoded.detail}）；请按 content/templates/run/protocol.json 补齐字段。`
+    const redFindings = validateProtocol(strict.value, null).filter(f => f.level === 'red')
+    if (redFindings.length > 0) {
+      const summary = redFindings.slice(0, 6).map(f => f.message).join('；')
+      return `[guard:protocol-schema] protocol.json 校验失败（${summary}）；请按 content/templates/run/protocol.json 修齐字段。`
+    }
+    return null
+  }
+
+  const verdictsMatch = VERDICTS_RE.exec(norm)
+  if (verdictsMatch?.[1] !== undefined) {
+    const expectedRound = Number(verdictsMatch[1])
+    const problems = validateVerdictsFile(content, expectedRound)
+    if (problems.length > 0) {
+      const summary = problems.slice(0, 6).map(p => p.detail).join('；')
+      return `[guard:verdicts-schema] review/verdicts-r${expectedRound}.json 校验失败（${summary}）；请按 content/templates/run/verdicts.json 修齐结构与 raw 投影。`
+    }
+    return null
+  }
+
+  const readableMatch = READABLE_RE.exec(norm)
+  if (readableMatch?.[1] !== undefined) {
+    const fileBase = readableMatch[1]
+    const ver = readableMatch[2]
+    const expectedCanonical = ver !== undefined ? `final/v${ver}.md` : 'final.md'
+    const checked = validateReadableDocument(content, { rel: `final/${fileBase}`, expectedCanonical })
+    if (checked.problems.length > 0) {
+      const summary = checked.problems.slice(0, 6).join('；')
+      return `[guard:readable-format] 读者版 ${fileBase} 未通过门 C 校验（${summary}）；请按 reader-final skill 修正。`
+    }
+    return null
+  }
+
+  if (TOPICS_RE.test(norm)) {
+    const report = parseTopicsReport(content)
+    const problems = report.topics.size === 0
+      ? ['topics.md 未解析出任何 `## T<n>` 主题节']
+      : report.issues
+    if (problems.length > 0) {
+      const summary = problems.slice(0, 6).join('；')
+      return `[guard:topics-format] topics.md 结构/字段校验失败（${summary}）；请按 content/templates/run/topics.md 用 edit 修正。`
+    }
+    return null
+  }
+
+  if (PLAN_RE.test(norm)) {
+    const checked = validatePlanDocument(content, { roles: loadPackPresetIds() })
+    if (checked.issues.length > 0) {
+      const summary = checked.issues.slice(0, 6).join('；')
+      return `[guard:plan-format] plan.md 执行图校验失败（${summary}）；请按 content/templates/run/plan.md 用 edit 修正。`
     }
     return null
   }

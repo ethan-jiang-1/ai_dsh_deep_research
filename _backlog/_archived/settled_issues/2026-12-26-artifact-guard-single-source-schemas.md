@@ -1,17 +1,17 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-26
 ---
 
 # 推敲：[2/7] 五类工件纯校验核下沉 `src/lib/` 与运行期写后纠偏口径全对齐（M1.2d）
 
-> 立卡：2026-12-26 ｜ 状态：待落地 ｜ 类型：Task ｜ 结论倾向：现在做 ｜ 可关闭：否
-> 去向：implemented — `notes/implemented/architecture/2026-12-26-artifact-guard-single-source-schemas.md`（业务验收 owner：用户；交付时与 Note 同变更归档）
+> 立卡：2026-12-26 ｜ 状态：已结（2026-12-26 交付闭环全绿） ｜ 类型：Task ｜ 结论倾向：现在做 ｜ 可关闭：是
+> 去向：implemented — [artifact-guard-single-source-schemas Note](../../../notes/implemented/architecture/2026-12-26-artifact-guard-single-source-schemas.md)（业务验收 owner：用户；已同变更归档）
 
 **问题与期望结果：** 现网 `src/guards/policy.ts#inspectWrittenArtifact` 存在运行期与事后审计严重双标：`protocol.json` 仅查 `schema` 数字与 `status` 非空（放过枚举/预算/批准链错）；`review/verdicts-r<N>.json`、`final/readable*.md`、`topics.md`、`plan.md` 四类核心工件在写后完全未检，错误拖到交付验收才炸。期望把这 5 类工件的无 IO 纯校验核统一下沉至 `packages/deep-research-pack/src/lib/`，由 `guards/policy.ts` 与 `checks/lib/gates/*` 单源共用，彻底消灭双份代码并实现写后当步纠偏。
-**当前情况：** 源码深研已定性（含 `plan-index.ts` 因引 `i18n.ts` 属 client-only 须拆出 `plan-core.ts` 的编译面关键发现），见 [agent-schema-and-levers.md §二](../research/shape-data-and-evals-adoption/2026-12-26-agent-schema-and-levers.md)（研究题：[shape-data-and-evals-adoption](../research/shape-data-and-evals-adoption/README.md)）。
+**当前情况：** 源码深研已定性（含 `plan-index.ts` 因引 `i18n.ts` 属 client-only 须拆出 `plan-core.ts` 的编译面关键发现），见 [agent-schema-and-levers.md §二](../../research/shape-data-and-evals-adoption/2026-12-26-agent-schema-and-levers.md)（研究题：[shape-data-and-evals-adoption](../../research/shape-data-and-evals-adoption/README.md)）。
 **未决问题：** 无。
-**下一步：** 执行序 **2/7**（紧接 1/7 之后，零快照影响）→ 下沉 5 纯核并按先红后绿验收。
+**下一步：** 已关闭归档，推进执行序 3/7。
 
 ## 已知与未决
 

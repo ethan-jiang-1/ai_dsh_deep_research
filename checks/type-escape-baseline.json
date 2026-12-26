@@ -511,15 +511,6 @@
       "approvedBy": "user-2026-12-24-gap-closure"
     },
     {
-      "file": "src/lib/plan/plan-index.ts",
-      "line": 221,
-      "fingerprint": "7b622dc1eafa84899147084d32cceec0070dbf0c56f3c2faac2407e21609b585",
-      "reason": "领域折算边界：旧输入/投影形状需收窄；改用真实类型或 shared reader。",
-      "owner": "repo-maintainers",
-      "expiresAt": "2027-06-30",
-      "approvedBy": "user-2026-12-24-gap-closure"
-    },
-    {
       "file": "src/lib/review/review-readiness.ts",
       "line": 376,
       "fingerprint": "42e351ee1890f963ea606d82ddf42ff3428d037a5bb167a3c182f681156cb50a",

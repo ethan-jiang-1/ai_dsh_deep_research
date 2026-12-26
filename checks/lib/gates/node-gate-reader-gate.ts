@@ -15,17 +15,13 @@ import { finalVersionsIn } from '../shared/final-version.ts'
 import { READABLE_CONTRACT_DATE, PRE_CONTRACT_NOTE, isPreContract } from '../shared/node-gate-contracts.ts'
 import { maskMarkdownLines } from '../../../packages/deep-research-pack/src/lib/shared/markdown-mask.ts'
 import { collectBriefEvidenceRefs, parseBriefDocument } from '../../../packages/deep-research-pack/src/lib/run/brief-schema.ts'
+import { READER_CHAR_CAP, validateReadableDocument } from '../../../packages/deep-research-pack/src/lib/run/readable-schema.ts'
 
-/** 读者版六节（顺序即阅读顺序；机械判据只认这六个二级标题）。 */
-const READER_SECTIONS = ['结论', '为什么', '这对你意味着什么', '什么会改变这个结论', '目前不能判断', '依据与延伸']
+export { READER_CHAR_CAP }
 
 /** CRITICAL 驳回全称/绝对断言时需回查的限定突破词闭集（BUG-468）。 */
 const ABSOLUTE_MARKERS = ['唯一', '从未', '绝无', '全部采用', '100%']
 const NEGATED_PREFIX_RE = /(?:并非|不是|不再是|并不是|远非|绝非|并不|从未说|未称|不构成)$/
-
-/** 读者版硬顶：1–3 页目标下的机械上限（中文字符 + 行）。 */
-export const READER_CHAR_CAP = 4500
-const READER_LINE_CAP = 180
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 const normPhrase = (s: string) => s.replace(/[\s*_`「」『』“”"']+/gu, '').toLowerCase()
@@ -158,25 +154,9 @@ export function readerGate(bundleDir: string, opts: { asOf?: string | null | und
     }
   }
   const text = readFileSync(readerPath, 'utf8')
-  const problems: string[] = []
   const rel = `final/readable-v${version}.md`
-  // 同版 canonical 指针 + 「以 canonical 为准」
-  const canonicalRe = new RegExp(`对应\\s*canonical\\s*[:：]\\s*final/v${version}\\.md`)
-  if (!canonicalRe.test(text)) problems.push(`${rel} 缺「对应 canonical: final/v${version}.md」头`)
-  if (!text.includes('以 canonical 为准')) problems.push(`${rel} 缺「以 canonical 为准」声明`)
-  // 六节（BUG-892：围栏里的标题不算）
-  const maskedText = maskMarkdownLines(text).join('\n')
-  for (const section of READER_SECTIONS) {
-    if (!new RegExp(`^##\\s*${escapeRe(section)}\\s*$`, 'm').test(maskedText)) problems.push(`${rel} 缺节「## ${section}」`)
-  }
-  // 长度（去空白字符 + 行数）
-  const compact = text.replace(/\s/g, '')
-  if (compact.length > READER_CHAR_CAP) problems.push(`${rel} 超长：${compact.length} 字 > ${READER_CHAR_CAP}（读者版目标 1–3 页）`)
-  if (text.split('\n').length > READER_LINE_CAP) problems.push(`${rel} 超长：${text.split('\n').length} 行 > ${READER_LINE_CAP}`)
-  // 来源面：读者版不带行内来源标记 / evidence 路径 / bundle 路径
-  if (text.includes('[来源:')) problems.push(`${rel} 含行内 [来源:]——依据应链回 canonical，不复制来源链`)
-  if (/evidence\//.test(text)) problems.push(`${rel} 含 evidence/ 路径——依据应链回 canonical`)
-  if (/drt_[A-Za-z0-9][A-Za-z0-9._-]*\//.test(text)) problems.push(`${rel} 含 drt_ bundle 路径——对读者只链 canonical`)
+  const baseCheck = validateReadableDocument(text, { rel, expectedCanonical: `final/v${version}.md` })
+  const problems: string[] = [...baseCheck.problems]
   // 相对链接按 reader 所在 final/ 解析：v1.md / ../final.md / ../findings.md 等必须真实在场。
   // 2026-10-23 真实 run 抓到 reader 写 `final/v1.md`、`final.md`（会解析成 final/final/...）——契约
   // 要求「canonical 链接可解析」，所以这是红，不是观感问题。
@@ -216,6 +196,6 @@ export function readerGate(bundleDir: string, opts: { asOf?: string | null | und
   const warn = extra.length === 0 ? '' : `；⚠ 读者版含 canonical 未出现的数字：${extra.slice(0, 8).join('、')}（人工核对是否新增）`
   return {
     status: 'PASS',
-    detail: `${rel} 与 final/v${version}.md 同版；六节齐；${compact.length} 字 / ${text.split('\n').length} 行${warn}`,
+    detail: `${rel} 与 final/v${version}.md 同版；六节齐；${baseCheck.charCount} 字 / ${baseCheck.lineCount} 行${warn}`,
   }
 }

@@ -30,6 +30,14 @@ import {
   validatePresentGuard,
   validateSandboxEscalationGuard,
 } from '../../../packages/deep-research-pack/src/guards/policy.ts'
+import { planIndex } from '../../../packages/deep-research-pack/src/lib/plan/plan-core.ts'
+import { validatePlanDocument } from '../../../packages/deep-research-pack/src/lib/plan/plan-validate.ts'
+import { validateProtocol } from '../../../packages/deep-research-pack/src/lib/run/protocol-schema.ts'
+import { validateReadableDocument } from '../../../packages/deep-research-pack/src/lib/run/readable-schema.ts'
+import { parseTopicsReport } from '../../../packages/deep-research-pack/src/lib/run/topics-schema.ts'
+import { validateVerdictsFile } from '../../../packages/deep-research-pack/src/lib/run/verdicts-schema.ts'
+import { validateProtocol as gateValidateProtocol } from '../../../checks/lib/gates/protocol-core.ts'
+import { parseTopicsReport as gateParseTopicsReport } from '../../../checks/lib/gates/findings-core.ts'
 
 function stubAs<T>(partial: Partial<T>): T {
   return partial as T
@@ -1628,25 +1636,130 @@ test('guards HMR dispose：插件 fiber 回收后 guard/post-execute/pre-step/to
   }
 })
 
-test('V7 M11 guards/policy inspectWrittenArtifact：protocol.json 与 review/readiness.json 写后即时校验自修', () => {
-  const badProtocolJson = inspectWrittenArtifact('drt_demo/protocol.json', '{not json')
-  assert.match(badProtocolJson ?? '', /\[guard:protocol-schema\]/)
+test('V7 M11 + M1.2d guards/policy inspectWrittenArtifact：protocol/readiness/verdicts/readable/topics/plan 单源写后即时纠偏与模板豁免', () => {
+  const validProtocolObj = {
+    schema: 1,
+    version: 1,
+    status: 'draft',
+    created: '2026-12-26T00:00:00Z',
+    approved_at: null,
+    approval_basis: null,
+    method: {
+      id: '方案比较',
+      kind: 'preset',
+      library_name: null,
+      library_fields_sha256: null,
+      fields: { source: '官方文档', verify: '交叉核验', report: '对比表', limit: '不作投资建议' },
+      adjustments: [],
+    },
+    source_scope: { families: ['official'], domains: [], exclude_domains: [], recency: null, language: ['zh'], authority: 'primary' },
+    effort: { band: 'standard', band_v: 1, nodes_max: 12, cells_max: 8, waves_max: 6, allowed_depths: ['L1', 'L2'] },
+    output: { shape: 'full_report', sections: ['结论'], length: null, format: 'md', audience: '研发团队' },
+    gates: { hitl1: 'protocol_projection', hitl2: 'review', evidence_threshold: 'B', critic: 'both', claim_verification: 'on' },
+    deviations: [],
+  }
+  assert.match(inspectWrittenArtifact('drt_demo/protocol.json', '{not json') ?? '', /\[guard:protocol-schema\]/)
+  assert.match(inspectWrittenArtifact('drt_demo/protocol.json', JSON.stringify({ status: 'approved' })) ?? '', /\[guard:protocol-schema\]/)
+  // M1.2d：简写残缺 draft 现在被单源 validateProtocol 捕获；合法完整 protocol 放行
+  assert.match(inspectWrittenArtifact('drt_demo/protocol.json', JSON.stringify({ schema: 1, version: 1, status: 'draft' })) ?? '', /\[guard:protocol-schema\]/)
+  assert.equal(inspectWrittenArtifact('drt_demo/protocol.json', JSON.stringify(validProtocolObj)), null)
+  // warning（超过 band cap 声明）不触发红项纠偏
+  const warnProtocol = { ...validProtocolObj, effort: { ...validProtocolObj.effort, nodes_max: 16 } }
+  assert.equal(inspectWrittenArtifact('drt_demo/protocol.json', JSON.stringify(warnProtocol)), null)
 
-  const badProtocolFields = inspectWrittenArtifact('drt_demo/protocol.json', JSON.stringify({ status: 'approved' }))
-  assert.match(badProtocolFields ?? '', /\[guard:protocol-schema\]/)
-
-  const goodProtocol = inspectWrittenArtifact('drt_demo/protocol.json', JSON.stringify({ schema: 1, version: 1, status: 'draft' }))
-  assert.equal(goodProtocol, null)
-
-  const badReadiness = inspectWrittenArtifact('drt_demo/review/readiness.json', JSON.stringify({ version: 1, readiness: 'PASS' }))
-  assert.match(badReadiness ?? '', /\[guard:readiness-schema\]/)
-
-  const goodReadiness = inspectWrittenArtifact('drt_demo/review/readiness.json', JSON.stringify({
+  // readiness.json
+  assert.match(inspectWrittenArtifact('drt_demo/review/readiness.json', JSON.stringify({ version: 1, readiness: 'PASS' })) ?? '', /\[guard:readiness-schema\]/)
+  assert.equal(inspectWrittenArtifact('drt_demo/review/readiness.json', JSON.stringify({
     version: 2,
     readiness: 'PASS',
     counts: { critical: 0, major: 0, minor: 0, unverified: 0, rechecked_urls: 0 },
-  }))
-  assert.equal(goodReadiness, null)
+  })), null)
+
+  // verdicts-r1.json：轮次失配 / 非 critic / raw↔verdicts 篡改必纠；合法单轮放行
+  const rawItem = { claim_id: 'C1', verdict: 'supported', quote: '原文', reason: '一致', rechecked_urls: ['https://a.example/1'], source_tier_ok: true }
+  const goodVerdicts = {
+    version: 1,
+    round: 1,
+    batches: [{ session: 'kid-1', preset: 'critic', depth: 1, raw: JSON.stringify([rawItem]) }],
+    verdicts: [{ ...rawItem, batch: 0 }],
+  }
+  assert.equal(inspectWrittenArtifact('drt_demo/review/verdicts-r1.json', JSON.stringify(goodVerdicts)), null)
+  assert.match(inspectWrittenArtifact('drt_demo/review/verdicts-r2.json', JSON.stringify(goodVerdicts)) ?? '', /\[guard:verdicts-schema\].*轮次/)
+  assert.match(
+    inspectWrittenArtifact('drt_demo/review/verdicts-r1.json', JSON.stringify({
+      ...goodVerdicts,
+      batches: [{ ...goodVerdicts.batches[0], preset: 'lead' }],
+    })) ?? '',
+    /\[guard:verdicts-schema\].*critic/,
+  )
+  assert.match(
+    inspectWrittenArtifact('drt_demo/review/verdicts-r1.json', JSON.stringify({
+      ...goodVerdicts,
+      verdicts: [{ ...rawItem, verdict: 'unsupported', batch: 0 }],
+    })) ?? '',
+    /\[guard:verdicts-schema\].*raw 原文不一致/,
+  )
+
+  // readable.md vs readable-v2.md：区分 canonical 指针 + 六节 + 禁 [来源:]
+  const makeReadable = (canon: string, extra = '') => [
+    '# 读者版',
+    `> 对应 canonical: ${canon}；以 canonical 为准。`,
+    '## 结论', '要点',
+    '## 为什么', '原因',
+    '## 这对你意味着什么', '影响',
+    '## 什么会改变这个结论', '条件',
+    '## 目前不能判断', '未知',
+    '## 依据与延伸', `延伸${extra}`,
+  ].join('\n')
+  assert.equal(inspectWrittenArtifact('drt_demo/final/readable.md', makeReadable('final.md')), null)
+  assert.equal(inspectWrittenArtifact('drt_demo/final/readable-v2.md', makeReadable('final/v2.md')), null)
+  assert.match(inspectWrittenArtifact('drt_demo/final/readable-v2.md', makeReadable('final.md')) ?? '', /\[guard:readable-format\].*final\/v2\.md/)
+  assert.match(inspectWrittenArtifact('drt_demo/final/readable.md', makeReadable('final.md', ' [来源: evidence/e1.md]')) ?? '', /\[guard:readable-format\]/)
+
+  // topics.md：合法放行；环/缺 scope_role/非法 lens 必纠
+  const goodTopics = [
+    '# Topics',
+    '## T1 核心能力',
+    '- scope_role: primary',
+    '- lenses: [official, quant]',
+    '- must_answer: Q1, Q2',
+    '- depends_on: 无',
+  ].join('\n')
+  assert.equal(inspectWrittenArtifact('drt_demo/topics.md', goodTopics), null)
+  const cyclicTopics = [
+    '## T1 A',
+    '- scope_role: primary',
+    '- must_answer: Q1, Q2',
+    '- depends_on: T2',
+    '## T2 B',
+    '- scope_role: comparison',
+    '- must_answer: Q1, Q2',
+    '- depends_on: T1',
+  ].join('\n')
+  assert.match(inspectWrittenArtifact('drt_demo/topics.md', cyclicTopics) ?? '', /\[guard:topics-format\].*成环/)
+
+  // plan.md：初写 task_id: — 合法放行；环/非法 kind/缺 ## 剩余工作必纠
+  const goodPlan = [
+    '# Plan',
+    '- 图版本：v1',
+    '',
+    '| id | parent | lifecycle | kind | question | owner_role | deps | output | acceptance | budget | depth | task_id |',
+    '|---|---|---|---|---|---|---|---|---|---|---|---|',
+    '| W1.1 | — | active | broad-scan | 找官方来源 | scout | — | leads.md | ≥5 条线索 | — | L1 | — |',
+    '',
+    '## 剩余工作',
+    '| node | state |',
+    '|---|---|',
+    '| W1.1 | 待派发 |',
+  ].join('\n')
+  assert.equal(inspectWrittenArtifact('drt_demo/plan.md', goodPlan), null, '初写 plan.md 带 task_id: — 必须合法放行')
+  const badPlan = goodPlan.replace('broad-scan', 'invalid-kind').replace('## 剩余工作', '## 其他')
+  assert.match(inspectWrittenArtifact('drt_demo/plan.md', badPlan) ?? '', /\[guard:plan-format\]/)
+
+  // 模板目录豁免负控：content/templates/run/* 不触发写后纠偏
+  assert.equal(inspectWrittenArtifact('content/templates/run/protocol.json', '{broken'), null)
+  assert.equal(inspectWrittenArtifact('content/templates/run/topics.md', 'bad'), null)
+  assert.equal(inspectWrittenArtifact('content/templates/run/plan.md', 'bad'), null)
 })
 
 // 负例留证 2026-12-16：BUG-827——把 sessionCwdOf / isWorkspaceConfigTarget 对已删除 cwd 的回退删掉 →
@@ -2450,4 +2563,66 @@ test('M1.1 present 守卫内容哈希绑定：审后改 1 字节/拷贝篡改/re
   } finally {
     await ctx.fiber.dispose()
   }
+})
+
+// 负例留证 2026-12-26：M1.2d — 5 类工件运行期 inspectWrittenArtifact 与 src/lib/* 纯核、checks/lib/gates/* 离线门禁同源一致。
+test('M1.2d 五类工件单源校验核：运行期与离线纯核同源一致', () => {
+  // 1) protocol.json：纯核与离线门禁为同一函数引用，且对同一非法样本同判 red
+  assert.equal(gateValidateProtocol, validateProtocol, 'protocol-core 必须直接复用 protocol-schema#validateProtocol')
+  const badProtocol = {
+    schema: 1,
+    version: 1,
+    status: 'draft',
+    created: '2026-12-26T00:00:00Z',
+    approved_at: null,
+    approval_basis: null,
+    method: { id: '事实核查', kind: 'builtin', library_name: null, library_fields_sha256: null, goal: 'g', stop: 's', adjustments: [] },
+    source_scope: { families: ['official'], prefer: [], exclude: [], recency: null, language: ['zh'], authority: 'open' },
+    effort: { band: 'bogus_band', band_v: 1, topics_max: 2, must_answer_max: 2, waves_max: 1, nodes_max: 2, allowed_depths: ['L0'] },
+    output: { shape: '完整报告', sections: ['结论'], length: { min: 100, max: 500, unit: 'words' }, format: 'md', audience: '工程' },
+    gates: { hitl1: 'required', hitl2: 'required', review: 'required' },
+    deviations: [],
+  }
+  const protoIssues = validateProtocol(badProtocol, null)
+  assert.ok(protoIssues.some(i => i.level === 'red'), '纯核必须检出非法 band')
+  assert.match(inspectWrittenArtifact('drt_demo/protocol.json', JSON.stringify(badProtocol), '/ws') ?? '', /\[guard:protocol-schema\]/)
+
+  // 2) review/verdicts-r<N>.json：纯核与运行期同判轮次不匹配
+  const badVerdicts = JSON.stringify({ version: 1, round: 2, batches: [{ session: 's1', preset: 'critic', depth: 1, raw: '[]' }], verdicts: [] })
+  assert.ok(validateVerdictsFile(badVerdicts, 1).length > 0)
+  assert.match(inspectWrittenArtifact('drt_demo/review/verdicts-r1.json', badVerdicts, '/ws') ?? '', /\[guard:verdicts-schema\]/)
+
+  // 3) final/readable-vN.md：纯核与运行期同判缺六节/缺 canonical 头
+  const badReadable = '# 摘要\n含 [来源: evidence/e1.md]\n'
+  assert.ok(validateReadableDocument(badReadable, { rel: 'final/readable-v1.md', expectedCanonical: 'final/v1.md' }).problems.length > 0)
+  assert.match(inspectWrittenArtifact('drt_demo/final/readable-v1.md', badReadable, '/ws') ?? '', /\[guard:readable-format\]/)
+
+  // 4) topics.md：findings-core 直接复用 parseTopicsReport，运行期同判非法 scope_role / 环
+  assert.equal(gateParseTopicsReport, parseTopicsReport, 'findings-core 必须直接复用 topics-schema#parseTopicsReport')
+  const badTopics = '# Topics\n\n## T1: A\n- scope_role: invalid_role\n- lenses: academic\n- depends_on: T1\n- must_answer: Q1\n'
+  assert.ok(parseTopicsReport(badTopics).issues.length > 0)
+  assert.match(inspectWrittenArtifact('drt_demo/topics.md', badTopics, '/ws') ?? '', /\[guard:topics-format\]/)
+
+  // 5) plan.md：plan-core + plan-validate 纯核与运行期同判缺图版本/成环，且初写 task_id: — 放行
+  const validPlan = [
+    '# 执行计划',
+    '图版本：v1',
+    '',
+    '## 节点',
+    '| id | kind | owner_role | question | output | acceptance | deps | parent | depth | budget | task_id | lifecycle |',
+    '|---|---|---|---|---|---|---|---|---|---|---|---|',
+    '| W0.1 | broad-scan | scout | 确认范围 | leads.md | 覆盖三类源 | — | — | L0 | 5 | — | active |',
+    '',
+    '## 剩余工作',
+    '| node | state |',
+    '|---|---|',
+    '| W0.1 | 待派发 |',
+  ].join('\n')
+  assert.equal(planIndex(validPlan).nodes.length, 1, 'plan-core 必须解码合法节点表')
+  const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
+  assert.deepEqual(validatePlanDocument(validPlan, { roles: new Set(presetRoles(repoRoot)) }).issues, [])
+  assert.equal(inspectWrittenArtifact('drt_demo/plan.md', validPlan, '/ws'), null)
+  const cyclicPlan = validPlan.replace('| — | — | L0 |', '| W0.1 | — | L0 |')
+  assert.ok(validatePlanDocument(cyclicPlan).issues.length > 0)
+  assert.match(inspectWrittenArtifact('drt_demo/plan.md', cyclicPlan, '/ws') ?? '', /\[guard:plan-format\]/)
 })
