@@ -418,3 +418,11 @@ test('mcp/** 精准路由 + 全仓零未知兜底桶完整性（含未知文件�
   const unrouted = planOf(allFiles).unroutedFiles
   assert.deepEqual(unrouted, [], `以下仓内文件掉入 change-scope-route 未知兜底桶：\n${unrouted.join('\n')}`)
 })
+
+// 负例留证 2026-12-25：BUG-1219 — 三本豁免/重定向台账在 scoped pre-commit 中路由其消费测试。
+test('BUG-1219: the waiver-metadata ledgers route their consumer tests in scoped pre-commit', () => {
+  for (const path of ['checks/no-unknown-casts-baseline.json', 'checks/test-path-redirects.json']) {
+    assert.ok(routePreCommitScope([path]).testPatterns.includes('tests/checks/repo/waiver-metadata.test.ts'), path)
+  }
+  assert.ok(routePreCommitScope(['checks/type-escape-baseline.json']).testPatterns.includes('tests/checks/repo/type-escape-ledger.test.ts'))
+})

@@ -104,3 +104,23 @@ test('判决：无阻碍放行 / 有阻碍拒绝 / --rebuild 显式放行且仍�
   assert.equal(forced.allowed, true)
   assert.equal(forced.reason, 'forced')
 })
+
+// 负例留证 2026-12-25：BUG-1231 — 不可读 sessions 组必须作为 blocker 拦截重建，不得当成空列表放行。
+test('BUG-1231: an unreadable sessions group is a blocker, not an empty blocker list', async () => {
+  if (process.platform === 'win32' || (typeof process.getuid === 'function' && process.getuid() === 0)) return
+  const { chmodSync } = await import('node:fs')
+  const root = mkdtempSync(join(tmpdir(), 'r8w3-guard-'))
+  const group = join(root, 'group'); const session = join(group, 'session-abc')
+  mkdirSync(session, { recursive: true })
+  writeFileSync(join(session, 'session.v4.jsonl'), '{"type":"turn/start"}\n')
+  try {
+    assert.equal(inFlightBlockersOf({ sessionsRoot: root, now: Date.now() }).length, 1)
+    chmodSync(group, 0o000)
+    const blocked = inFlightBlockersOf({ sessionsRoot: root, now: Date.now() })
+    assert.ok(blocked.length > 0)
+    assert.equal(blocked.some(b => b.reason === 'unreadable'), true)
+  } finally {
+    try { chmodSync(group, 0o755) } catch { /* ignore */ }
+    rmSync(root, { recursive: true, force: true })
+  }
+})

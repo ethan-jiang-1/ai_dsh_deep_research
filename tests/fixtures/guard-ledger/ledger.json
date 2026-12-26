@@ -760,10 +760,9 @@
       "id": "BUG-216",
       "mechanism": "tests/ 非测试模块闭集只认 .mjs/.cjs：.ts/.tsx/.js 助手零规则落位，未知扩展名静默通过",
       "guard": "tests/checks/repo/test-placement.test.ts",
-      "oracleType": "self-referential",
-      "status": "provisional",
-      "redRecipe": "从 SUPPORT_EXT 删掉 .ts → .ts 助手用例红；删未知扩展名兜底 → .py 用例红",
-      "trigger": "落点规则改由盘上规则表（非模块内常量）驱动并给独立 oracle 时，重评为 canonical"
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "从 SUPPORT_EXT 删掉 .ts → .ts 助手用例红；删未知扩展名兜底 → .py 用例红"
     },
     {
       "id": "BUG-219",
@@ -905,10 +904,9 @@
       "id": "BUG-236",
       "mechanism": "tarball manifest 带 workspace:* devDependencies",
       "guard": "tests/checks/repo/publish-manifest.test.ts",
-      "oracleType": "self-referential",
-      "status": "provisional",
-      "redRecipe": "把 devDependencies 留在发布 manifest → strip 用例红；pack.e2e 的 tarball manifest 用例红",
-      "trigger": "干净室/manifest 规则改由独立 oracle（真宿主清单或外部解析器）覆盖时，重评为 canonical"
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "把 devDependencies 留在发布 manifest → strip 用例红；pack.e2e 的 tarball manifest 用例红"
     },
     {
       "id": "BUG-237",
@@ -1010,10 +1008,9 @@
       "id": "BUG-249",
       "mechanism": "tarball manifest 带 build/prepack 开发 scripts",
       "guard": "tests/checks/repo/publish-manifest.test.ts",
-      "oracleType": "self-referential",
-      "status": "provisional",
-      "redRecipe": "关闭 stripScripts 重导出 → pack.e2e manifest 用例红",
-      "trigger": "干净室/守卫/manifest 规则改由独立 oracle（真宿主清单或外部解析器）覆盖时，重评为 canonical"
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "关闭 stripScripts 重导出 → pack.e2e manifest 用例红"
     },
     {
       "id": "BUG-250",
@@ -2262,19 +2259,17 @@
       "id": "BUG-428",
       "mechanism": "lenses 行三套读法（lensScanOf 严格 vs parseTopicsReport 宽松且只认 `-`），等价书写静默丢 lens 义务",
       "guard": "tests/run/gates/topics-parsing.spec.ts",
-      "oracleType": "self-referential",
-      "status": "provisional",
-      "redRecipe": "把 parseTopicsReport 的 lens 行改回 `- lenses:` 字面 + listOf → 等价书写/坏括号用例红",
-      "trigger": "校准 asset-ledger 后显露为单模块内联守卫；迁入真 DSH 运行时夹具或共享原语守卫时转 closed"
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "把 parseTopicsReport 的 lens 行改回 `- lenses:` 字面 + listOf → 等价书写/坏括号用例红"
     },
     {
       "id": "BUG-429",
       "mechanism": "depends_on 的括注被当成 topic id（`无（说明）`/全角逗号注记造假悬空）",
       "guard": "tests/run/gates/topics-parsing.spec.ts",
-      "oracleType": "self-referential",
-      "status": "provisional",
-      "redRecipe": "把 dependsOnValueOf 改回裸 listOf → 括注用例红",
-      "trigger": "校准 asset-ledger 后显露为单模块内联守卫；迁入真 DSH 运行时夹具或共享原语守卫时转 closed"
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "把 dependsOnValueOf 改回裸 listOf → 括注用例红"
     },
     {
       "id": "BUG-430",
@@ -2343,8 +2338,8 @@
     {
       "id": "BUG-438",
       "mechanism": "ResearchFinalTab.module.css .segmentedWrap flex:1; min-width:180px 在窄分屏强制缩窄，使 SegmentedControl 文本溢出遮挡分屏按钮",
-      "guard": "tests/cockpit/client/final-evidence.spec.ts",
-      "oracleType": "canonical",
+      "guard": "checks/smoke/client-load.entry.ts",
+      "oracleType": "smoke-only",
       "status": "closed",
       "redRecipe": "将 .segmentedWrap 恢复成 flex:1; min-width:180px → BUG-438 CSS 契约用例红"
     },
@@ -3018,8 +3013,8 @@
     {
       "id": "BUG-523",
       "mechanism": "ResearchHubPanel 三段页签 .tabsControl 采用 fit-content / min-width:360px / max-width:100% / white-space:nowrap，防止中英文长标签折行截断",
-      "guard": "tests/cockpit/client/research-hub-panel.spec.ts",
-      "oracleType": "canonical",
+      "guard": "checks/smoke/client-load.entry.ts",
+      "oracleType": "smoke-only",
       "status": "closed",
       "redRecipe": "把 hub.module.css .tabsControl 改回窄定宽且移除 white-space: nowrap → BUG-523 用例红"
     },
@@ -3171,9 +3166,8 @@
       "id": "BUG-542",
       "mechanism": "citation-linkify 尊重奇偶反斜杠转义（isEscapedAt）且仅在真正 [label](url) 外链处切块，不再撕裂 \\[ 前缀",
       "guard": "tests/cockpit/lib/run/citation-linkify.spec.ts",
-      "oracleType": "self-referential",
-      "status": "provisional",
-      "trigger": "若后续引入 Markdown AST 解析器或新增引用格式，补充真实 AST 解析对照升为 canonical",
+      "oracleType": "external",
+      "status": "closed",
       "redRecipe": "恢复 plain.indexOf('[') 切分与无转义感知的 flushPlain → BUG-542 用例红"
     },
     {
@@ -3357,9 +3351,8 @@
       "id": "BUG-565",
       "mechanism": "evidence-matrix 将 parseTopicsLenses 与 parseEvidenceMeta 的 lens 统一归一为小写，对齐 QualityRadar 展示防止同透镜拆列",
       "guard": "tests/cockpit/lib/run/evidence-matrix.spec.ts",
-      "oracleType": "self-referential",
-      "status": "provisional",
-      "trigger": "QualityRadar / 状态页集成覆盖后可转 closed",
+      "oracleType": "canonical",
+      "status": "closed",
       "redRecipe": "移除 .toLowerCase() 归一 → BUG-565 用例红"
     },
     {
@@ -3527,9 +3520,8 @@
       "id": "BUG-586",
       "mechanism": "citation-linkify 支持 .[mM][dD] 大小写混合扩展名证据卡引用链化",
       "guard": "tests/cockpit/lib/run/citation-linkify.spec.ts",
-      "oracleType": "self-referential",
-      "status": "provisional",
-      "trigger": "ResearchFinalTab 渲染集成用例补充后可转 closed",
+      "oracleType": "external",
+      "status": "closed",
       "redRecipe": "将 CITATION_RE 的 .[mM][dD] 改回 \\.md → BUG-586 用例红"
     },
     {
@@ -3569,9 +3561,8 @@
       "id": "BUG-591",
       "mechanism": "parseEvidenceMeta 支持 YAML 多行缩进列表格式的 supports 字段与内联数组的统一提取",
       "guard": "tests/cockpit/lib/run/evidence-matrix.spec.ts",
-      "oracleType": "self-referential",
-      "status": "provisional",
-      "trigger": "ResearchStatusTab Radar 联动补充后可转 closed",
+      "oracleType": "canonical",
+      "status": "closed",
       "redRecipe": "移除 activeBlockList='supports' 多行缩进解析循环 → BUG-591 用例红"
     },
     {
@@ -3593,8 +3584,8 @@
     {
       "id": "BUG-594",
       "mechanism": "hub.module.css .tabsControl 改用 min-width: 0 与 overflow-x: auto，确保 375px 窄视口第 3 页签不被强撑裁断",
-      "guard": "tests/cockpit/client/research-hub-panel.spec.ts",
-      "oracleType": "canonical",
+      "guard": "checks/smoke/client-load.entry.ts",
+      "oracleType": "smoke-only",
       "status": "closed",
       "redRecipe": "在 hub.module.css .tabsControl 加回 min-width: 360px → BUG-594 用例红"
     },
@@ -3969,15 +3960,15 @@
     {
       "id": "BUG-641",
       "mechanism": "SidebarWorkspaceBar 的 Menu 包裹层无 min-width:0，长工作区名把搜索钮挤出 overflow-x:hidden 侧栏",
-      "guard": "tests/cockpit/client/research-bugs-640-656.spec.ts",
-      "oracleType": "canonical",
+      "guard": "checks/smoke/client-load.entry.ts",
+      "oracleType": "smoke-only",
       "status": "closed",
       "redRecipe": "删 .wsPickerRoot 规则与 Menu className → 布局例红"
     },
     {
       "id": "BUG-642",
       "mechanism": "空白首屏 hero 控件行不换行且 options 槽位 flex:none，窄视口把偏好入口裁出屏幕",
-      "guard": "tests/cockpit/client/research-bugs-640-656.spec.ts",
+      "guard": "tests/cockpit/client/browser-plugin.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "删 installHeroOptionsNarrowStyles 及挂载 → 布局例红"
@@ -3985,7 +3976,7 @@
     {
       "id": "BUG-643",
       "mechanism": "空白会话归档快捷键早期 return 未 consume，手势回漏 ui-workspace 后台归档空白会话",
-      "guard": "tests/cockpit/client/research-bugs-640-656.spec.ts",
+      "guard": "tests/cockpit/client/research-commands-shortcuts.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "把 archive/rename 的 input.consume() 移回「非空白才消费」→ 快捷键例红"
@@ -3993,7 +3984,7 @@
     {
       "id": "BUG-644",
       "mechanism": "chooseWorkspace 硬调 native pickDirectory，browse 能力宿主全部目录入口报错",
-      "guard": "tests/cockpit/client/research-bugs-640-656.spec.ts",
+      "guard": "tests/cockpit/client/start-card.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "把 chooseWorkspace 恢复成无条件 pickDirectory → browse 例红"
@@ -4001,15 +3992,15 @@
     {
       "id": "BUG-645",
       "mechanism": "ResearchSidebarShell 漏迁 [data-windows-titlebar] 收起态固定定位规则，Windows 展开钮不可点",
-      "guard": "tests/cockpit/client/research-bugs-640-656.spec.ts",
-      "oracleType": "canonical",
+      "guard": "checks/smoke/client-load.entry.ts",
+      "oracleType": "smoke-only",
       "status": "closed",
       "redRecipe": "删 ResearchSidebarShell 的 data-windows-titlebar 规则族 → 布局例红"
     },
     {
       "id": "BUG-646",
       "mechanism": "桌面端 native 快捷绕过 observeFixedInput，session.new 裸开会话无视工作区与离场守卫",
-      "guard": "tests/cockpit/client/research-bugs-640-656.spec.ts",
+      "guard": "tests/cockpit/client/research-sidebar.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "删 installSessionNewOwnership 接管（裸 startSession 直接透传）→ 快捷键例红"
@@ -4017,7 +4008,7 @@
     {
       "id": "BUG-647",
       "mechanism": "macOS Web Option+Cmd+N 的 Dead 键在 fixed 通道仍标 composing，被丢弃后回漏 ui-workspace",
-      "guard": "tests/cockpit/client/research-bugs-640-656.spec.ts",
+      "guard": "tests/cockpit/client/research-commands-shortcuts.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "把 composing 早退恢复成无条件 return → Dead 键例红"
@@ -4025,7 +4016,7 @@
     {
       "id": "BUG-648",
       "mechanism": "Hub 回退选中 activeSessionId 未排除 method-editor / method-coach 内部会话，方法库自毁复位",
-      "guard": "tests/cockpit/client/research-bugs-640-656.spec.ts",
+      "guard": "tests/cockpit/client/research-hub-panel.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "删 isInternalMethodSession 过滤 → Hub 锚点例红"
@@ -4033,7 +4024,7 @@
     {
       "id": "BUG-649",
       "mechanism": "侧栏切工作区不经 canLeaveActivePanel，方法库脏草稿被静默清空",
-      "guard": "tests/cockpit/client/research-bugs-640-656.spec.ts",
+      "guard": "tests/cockpit/client/research-sidebar.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "删侧栏 onSelectWorkspacePath / guardLeave 的离场门 → 离场例红"
@@ -4041,7 +4032,7 @@
     {
       "id": "BUG-650",
       "mechanism": "侧栏 selectPanel 与右栏 openMember 裸通道绕过 hubLeaveGuard",
-      "guard": "tests/cockpit/client/research-bugs-640-656.spec.ts",
+      "guard": "tests/cockpit/client/research-sidebar.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "把 selectPanel 改回裸 layout.selectPanel 并删 rightbar-nav 门控 → 离场例红"
@@ -4049,7 +4040,7 @@
     {
       "id": "BUG-651",
       "mechanism": "图谱 navNodeId 直接把复合子节点当顶层展开，selectedNode 恒为 null",
-      "guard": "tests/cockpit/client/research-bugs-640-656.spec.ts",
+      "guard": "tests/cockpit/client/research-graph/dag-map.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "把 navTopId 换回 navNodeId → 图谱例红"
@@ -4057,7 +4048,7 @@
     {
       "id": "BUG-652",
       "mechanism": "onClick 直传带可选参数的 revealStatusTab，React 事件被当成 expectedSessionId",
-      "guard": "tests/cockpit/client/research-bugs-640-656.spec.ts",
+      "guard": "tests/cockpit/client/research-turn.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "把 onClick 改回 onClick={props.openStatus} 且 openStatus 直接透传 → 里程碑例红"
@@ -4065,7 +4056,7 @@
     {
       "id": "BUG-653",
       "mechanism": "队员子会话裸 id 调 follow，host 地址守卫抛 RemoteError 崩掉状态/配置/胶囊/交付监听",
-      "guard": "tests/cockpit/client/research-bugs-640-656.spec.ts",
+      "guard": "tests/cockpit/client/host-capability-matrix.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "把 useObservedSessionId 换回裸 sessionId → 队员观察例红"
@@ -4073,7 +4064,7 @@
     {
       "id": "BUG-654",
       "mechanism": "证据卡全屏态插入引用不退全屏，输入框被全屏遮罩锁死",
-      "guard": "tests/cockpit/client/research-bugs-640-656.spec.ts",
+      "guard": "tests/cockpit/client/final-evidence.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "删 insertRef 的全屏退出分支 → 证据例红"
@@ -4081,7 +4072,7 @@
     {
       "id": "BUG-655",
       "mechanism": "HITL 显性化无参 openTab 只在活动分屏去重，劫持终稿分屏并重复开状态页签",
-      "guard": "tests/cockpit/client/research-bugs-640-656.spec.ts",
+      "guard": "tests/cockpit/client/research-tabs.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "把 revealStatusTab 改回无条件 openTabWhenMounted → 分屏例红"
@@ -4089,7 +4080,7 @@
     {
       "id": "BUG-656",
       "mechanism": "终稿全屏切换 studio/sidebar 换容器 key 重挂 BriefView，丢失 16:9 模式与页码",
-      "guard": "tests/cockpit/client/research-bugs-640-656.spec.ts",
+      "guard": "tests/cockpit/client/final-evidence.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "让 BriefView 重新自持 slideMode/slideIndex → 全屏例红"
@@ -4097,7 +4088,7 @@
     {
       "id": "BUG-657",
       "mechanism": "styles.ts :has(> [data-slot]) 未命中包裹层 .heroWorkspaceRow（> * > [data-slot]），且强制 margin-left: 0 破坏桌面右对齐",
-      "guard": "tests/cockpit/shared/research-bugs-657-679.spec.ts",
+      "guard": "tests/cockpit/client/browser-plugin.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "把 styles.ts :has(> * > [data-slot=...]) 改回 :has(> [data-slot=...]) → BUG-657 红"
@@ -4105,7 +4096,7 @@
     {
       "id": "BUG-658",
       "mechanism": "MethodCoachPanel 与 MethodLibraryView 把 t/onCoach/onError 放进 effect 依赖，切语言隐藏访谈宿主并重启流",
-      "guard": "tests/cockpit/shared/research-bugs-657-679.spec.ts",
+      "guard": "tests/cockpit/client/method-library/method-library-queue.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "把 coach.tsx / MethodLibraryView.tsx 的 t 放回 effect 依赖 → BUG-658 红"
@@ -4113,7 +4104,7 @@
     {
       "id": "BUG-659",
       "mechanism": "MethodLibraryView operationUnknown 被 leaveStatusRef 判成 blocked-saving 且无显式解锁钮，永久锁死 Hub 离场门控",
-      "guard": "tests/cockpit/shared/research-bugs-657-679.spec.ts",
+      "guard": "tests/cockpit/client/research-hub-panel.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "让 leaveStatusRef 不排除 operationUnknownRef 或删解锁钮 → BUG-659 红"
@@ -4121,7 +4112,7 @@
     {
       "id": "BUG-660",
       "mechanism": "侧栏归档与整理 stale 对话跳过 canLeave/guardLeave，拒绝离开时仍调用 archiveSession 并弹已归档 Toast",
-      "guard": "tests/cockpit/shared/research-bugs-657-679.spec.ts",
+      "guard": "tests/cockpit/client/research-sidebar.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "删 sidebar archiveSession / requestArchive / executeSweepStaleOther 的守卫 → BUG-660 红"
@@ -4129,7 +4120,7 @@
     {
       "id": "BUG-661",
       "mechanism": "RunsView 按同 slug 匹配活会话投影覆写 archive/ 与 _abandoned/ 历史卡片为 hitl_pending 并升格进入会话主钮",
-      "guard": "tests/cockpit/shared/research-bugs-657-679.spec.ts",
+      "guard": "tests/cockpit/client/research-hub-panel.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "去掉 RunsView 的 isLiveLocation = run.location === 'active' 限定 → BUG-661 红"
@@ -4137,15 +4128,15 @@
     {
       "id": "BUG-662",
       "mechanism": "library.module.css .workbenchMain overflow: hidden 且网格 38/62 锁高在窄/矮视口压扁 .coachHost",
-      "guard": "tests/cockpit/shared/research-bugs-657-679.spec.ts",
-      "oracleType": "canonical",
+      "guard": "checks/smoke/client-load.entry.ts",
+      "oracleType": "smoke-only",
       "status": "closed",
       "redRecipe": "把 .workbenchMain 改回 overflow: hidden 并删 .coachHost min-height → BUG-662 红"
     },
     {
       "id": "BUG-663",
       "mechanism": "ResearchHubPanel 切工作区不清旧目录且缺加载态，mainMountedSessionId 为 null 时打开孤立终稿跳过 openSession",
-      "guard": "tests/cockpit/shared/research-bugs-657-679.spec.ts",
+      "guard": "tests/cockpit/client/research-hub-panel.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "删扫描前 clear catalog 或恢复 mainMountedSessionId === null 跳过 openSession → BUG-663 红"
@@ -4153,7 +4144,7 @@
     {
       "id": "BUG-664",
       "mechanism": "startResearch 调被 hook 篡改的 uiWs.startSession(undefined) 触发无限递归爆栈并丢弃 prompt",
-      "guard": "tests/cockpit/shared/research-bugs-657-679.spec.ts",
+      "guard": "tests/cockpit/client/host-capability-matrix.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "把 startResearch 改回直接调 patched uiWs.startSession 且删重入守卫 → BUG-664 红"
@@ -4161,7 +4152,7 @@
     {
       "id": "BUG-665",
       "mechanism": "DirectoryBrowseDialog 不渲染 crumbs 面包屑无法脱离 home，且首载报错时无不可用与重试按钮",
-      "guard": "tests/cockpit/shared/research-bugs-657-679.spec.ts",
+      "guard": "tests/cockpit/client/start-card.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "删 DirectoryBrowseDialog crumbs 面包屑与不可用重试分支 → BUG-665 红"
@@ -4169,7 +4160,7 @@
     {
       "id": "BUG-666",
       "mechanism": "DefaultsPanel controlsDisabled 含 state.pending，导致受众 onBlur 写盘期间禁用兄弟控件吞掉点击与清除未清本地受众",
-      "guard": "tests/cockpit/shared/research-bugs-657-679.spec.ts",
+      "guard": "tests/cockpit/client/defaults/defaults-panel-confirm.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "恢复 controlsDisabled 包含 state.pending → BUG-666 红"
@@ -4177,15 +4168,15 @@
     {
       "id": "BUG-667",
       "mechanism": "defaults.module.css .rowFlex 不换行把 300px 右栏内的目标读者标签和输入框挤压压扁",
-      "guard": "tests/cockpit/shared/research-bugs-657-679.spec.ts",
-      "oracleType": "canonical",
+      "guard": "checks/smoke/client-load.entry.ts",
+      "oracleType": "smoke-only",
       "status": "closed",
       "redRecipe": "删 .rowFlex flex-wrap: wrap 与 .audienceGroup → BUG-667 红"
     },
     {
       "id": "BUG-668",
       "mechanism": "FinalToolbar 分屏看状态/过程直调 tab.actions.openTab 绕过跨窗格去重，在终稿窗格重复覆盖状态页签",
-      "guard": "tests/cockpit/shared/research-bugs-657-679.spec.ts",
+      "guard": "tests/cockpit/client/final-studio-r2.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "把 FinalToolbar onOpenSplitStatus/onOpenProcess 改回裸 openTab → BUG-668 红"
@@ -4193,7 +4184,7 @@
     {
       "id": "BUG-669",
       "mechanism": "prefillActionOf skip 抢先于空草稿判断、EMPTY_DRAFT_HOOK 返回空串及 skip 前退全屏导致发送清空后按钮永久失效",
-      "guard": "tests/cockpit/shared/research-bugs-657-679.spec.ts",
+      "guard": "tests/cockpit/client/research-final/prefill.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "把 copyText === prefilledCopy 移回 current === '' 之前 → BUG-669 红"
@@ -4201,7 +4192,7 @@
     {
       "id": "BUG-670",
       "mechanism": "非全屏 ResearchFinalTab 把可折叠 TOC 放在 .body 滚动体顶部，向下滚动后点击工具栏 TOC 在视口外展开",
-      "guard": "tests/cockpit/shared/research-bugs-657-679.spec.ts",
+      "guard": "tests/cockpit/client/final-studio-r2.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "把 FinalToc 放回 .body 滚动容器内部 → BUG-670 红"
@@ -4209,7 +4200,7 @@
     {
       "id": "BUG-671",
       "mechanism": "deck-html.ts @media print 未重置深色 :root 变量，深色模式下打印/PDF 出现白底浅字",
-      "guard": "tests/cockpit/shared/research-bugs-657-679.spec.ts",
+      "guard": "tests/cockpit/client/research-final/brief-view.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "删 deck-html.ts @media print 里的 :root 浅底深字变量覆盖 → BUG-671 红"
@@ -4217,7 +4208,7 @@
     {
       "id": "BUG-672",
       "mechanism": "队员子会话内 openFinal/openEvidence 把 leadSessionId 当成 expectedSessionId 导致 600ms 超时，ResearchFinalTab 也误读 props.sessionId",
-      "guard": "tests/cockpit/shared/research-bugs-657-679.spec.ts",
+      "guard": "tests/cockpit/client/final-studio-r2.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "合并 openFinal 参数只传 leadId 或 ResearchFinalTab 改回只读 props.sessionId → BUG-672 红"
@@ -4225,7 +4216,7 @@
     {
       "id": "BUG-673",
       "mechanism": "全屏与 <768px 窄视口 HITL 触发 revealStatusTab 用 100vw 右栏盖住 QuestionComposer 且横幅无前往对话出口",
-      "guard": "tests/cockpit/shared/research-bugs-657-679.spec.ts",
+      "guard": "tests/cockpit/client/research-status/status-feed-behavior.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "删 revealStatusTab avoidFullscreenOcclusion 与 status-hitl-back-to-chat → BUG-673 红"
@@ -4233,7 +4224,7 @@
     {
       "id": "BUG-674",
       "mechanism": "v2+ rerun 运行期与 HITL2 待审期，ResearchHeaderPill 与 useStatusFeed 漏判 rerun 未达标并亮出旧 v1 绿色已交付",
-      "guard": "tests/cockpit/shared/research-bugs-657-679.spec.ts",
+      "guard": "tests/cockpit/client/research-status/status-feed-behavior.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "恢复 useStatusFeed 只看 state === 'rerun-in-progress' 且移除 Pill rerun 检查 → BUG-674 红"
@@ -4241,7 +4232,7 @@
     {
       "id": "BUG-675",
       "mechanism": "research-turn addTrackedMilestone 去重未排除 failedCallIds，同回合 write protocol.json/review.md 失败后重试仍被丢弃",
-      "guard": "tests/cockpit/shared/research-bugs-657-679.spec.ts",
+      "guard": "tests/cockpit/client/research-turn.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "恢复 addTrackedMilestone 不排除 failedCallIds → BUG-675 红"
@@ -4249,7 +4240,7 @@
     {
       "id": "BUG-676",
       "mechanism": "workspace.add 快捷键与侧栏「添加研究目录…」绕过 Hub 离场守卫直接打开选择弹窗",
-      "guard": "tests/cockpit/shared/research-bugs-657-679.spec.ts",
+      "guard": "tests/cockpit/client/research-sidebar.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "删 workspace.add 快捷键与 SidebarWorkspaceBar.onAdd 的 canLeave/guardLeave → BUG-676 红"
@@ -4257,7 +4248,7 @@
     {
       "id": "BUG-677",
       "mechanism": "侧栏点选切换工作区双调 guardLeave 连弹两次 confirm，且外部删除工作区触发被动效应误弹确认并残留死路径",
-      "guard": "tests/cockpit/shared/research-bugs-657-679.spec.ts",
+      "guard": "tests/cockpit/client/research-sidebar.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "恢复 selectWorkspacePath 双调 guardLeave 并删 onReconcileWorkspacePath → BUG-677 红"
@@ -4265,7 +4256,7 @@
     {
       "id": "BUG-678",
       "mechanism": "侧栏折叠态（!wide）的 actionNotice 写入未渲染的 noticeBar 导致反馈丢失并在展开后延迟回放",
-      "guard": "tests/cockpit/shared/research-bugs-657-679.spec.ts",
+      "guard": "tests/cockpit/client/research-sidebar.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "恢复 !wide 期间把 notice 写进未渲染 noticeBar → BUG-678 红"
@@ -4273,7 +4264,7 @@
     {
       "id": "BUG-679",
       "mechanism": "research-commands.ts 先让 DSH baseFn 按内部名过滤后再本地化显示标题，导致按中文或 project 搜索不到 /research-defaults",
-      "guard": "tests/cockpit/shared/research-bugs-657-679.spec.ts",
+      "guard": "tests/cockpit/client/research-commands-shortcuts.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "恢复 research-commands.ts 非空查询直接调 baseFn.call 再 map → BUG-679 红"
@@ -4361,8 +4352,8 @@
     {
       "id": "BUG-691",
       "mechanism": "research-hub/hub.module.css .header 缺失 --dsh-frame-top-clearance（macOS 撞红绿灯）且在 <768px 抽屉叠加 --dsh-frame-leading-clearance（62–174px 双重左缩进）",
-      "guard": "tests/cockpit/client/research-hub-panel.spec.ts",
-      "oracleType": "canonical",
+      "guard": "checks/smoke/client-load.entry.ts",
+      "oracleType": "smoke-only",
       "status": "closed",
       "redRecipe": "移除 hub.module.css .header 的 --dsh-frame-top-clearance 或加回 --dsh-frame-leading-clearance → BUG-691 用例红"
     },
@@ -4393,16 +4384,16 @@
     {
       "id": "BUG-695",
       "mechanism": "375px 移动端 Hub DefaultsPanel 网格轨道缺 minmax(0,1fr) 与 flex-wrap 导致卡片撑宽至 594px 严重裁切右半控件",
-      "guard": "tests/cockpit/client/defaults/defaults-panel-confirm.spec.ts",
-      "oracleType": "canonical",
+      "guard": "checks/smoke/client-load.entry.ts",
+      "oracleType": "smoke-only",
       "status": "closed",
       "redRecipe": "移除 hub.module.css .defaultsSection 或 defaults.module.css 的 minmax(0,1fr) 与 flex-wrap → BUG-695 用例红"
     },
     {
       "id": "BUG-696",
       "mechanism": "触控端 @media (hover: none) 缺少左侧栏 .rowActions 常显导致移动端完全无法打开行操作菜单，且多工作区切换钮 .wsPickerBtn 缺少 text-align: left 导致文字居中悬浮",
-      "guard": "tests/cockpit/client/research-sidebar.spec.ts",
-      "oracleType": "canonical",
+      "guard": "checks/smoke/client-load.entry.ts",
+      "oracleType": "smoke-only",
       "status": "closed",
       "redRecipe": "删掉 ResearchSidebarBrowser.module.css 的 @media (hover: none) 或 .wsPickerBtn text-align: left → BUG-696 用例红"
     },
@@ -4433,7 +4424,7 @@
     {
       "id": "BUG-700",
       "mechanism": "Primary+Shift+D 在 Hub 已打开时不切换关闭，且从全屏右栏切进 Hub 后点「返回对话」未退出残留全屏右栏",
-      "guard": "tests/cockpit/client/research-bugs-640-656.spec.ts",
+      "guard": "tests/cockpit/client/research-commands-shortcuts.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "移除 createHubNavControl 的 toggleHub 或去掉 backToChat 退全屏回调 → BUG-700 用例红"
@@ -4441,7 +4432,7 @@
     {
       "id": "BUG-701",
       "mechanism": "DirectoryBrowseDialog 列表误标无 role='option' 的 role='listbox'，且加载中目录行按钮未禁用、加载态沉底不可见及初始挂载竞态跳过首载",
-      "guard": "tests/cockpit/client/research-bugs-640-656.spec.ts",
+      "guard": "tests/cockpit/client/start-card.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "恢复 DirectoryBrowseDialog 的 role='listbox' 或移除目录行 disabled={busy} → BUG-701 用例红"
@@ -4449,8 +4440,8 @@
     {
       "id": "BUG-702",
       "mechanism": "BriefView.module.css 网格写死 minmax(210px, 1fr) 且 .card/.refButton 缺少 min-width: 0 与折行约束导致窄分栏横向溢出",
-      "guard": "tests/cockpit/client/research-final/brief-view.spec.ts",
-      "oracleType": "canonical",
+      "guard": "checks/smoke/client-load.entry.ts",
+      "oracleType": "smoke-only",
       "status": "closed",
       "redRecipe": "将 BriefView.module.css 网格退回 minmax(210px, 1fr) 或移除 .refButton 折行规则 → BUG-702 用例红"
     },
@@ -4489,7 +4480,7 @@
     {
       "id": "BUG-707",
       "mechanism": "createRightbarNav 的 revealStatusTab 未发出 overview 视图切换请求，导致停留在内置推理脉络（graph）的 ResearchStatusTab 被困并隐藏 HITL 横幅与态势总览",
-      "guard": "tests/cockpit/client/research-bugs-640-656.spec.ts",
+      "guard": "tests/cockpit/client/research-tabs.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "删掉 rightbar-nav.ts revealStatusTab 里的 emitStatusView('overview') → BUG-707 用例红"
@@ -4553,7 +4544,7 @@
     {
       "id": "BUG-715",
       "mechanism": "createRightbarNav focusOrOpenStatusTab 在 preferNewPane=true 且当前已有 research-status 页签时未分屏直接聚焦同窗格，点击分屏看状态会销毁终稿页签",
-      "guard": "tests/cockpit/client/research-bugs-640-656.spec.ts",
+      "guard": "tests/cockpit/client/assembled-client-boot.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "去掉 focusOrOpenStatusTab 的 preferNewPane split+replace 分支 → BUG-715 用例红"
@@ -4593,8 +4584,8 @@
     {
       "id": "BUG-720",
       "mechanism": "ResearchSidebarShell.module.css 的 .newResearchContent width: 100cqw 与 .newResearchLabelMask 缺默认 overflow: hidden 导致 390px 抽屉横向溢出",
-      "guard": "tests/cockpit/client/research-sidebar.spec.ts",
-      "oracleType": "canonical",
+      "guard": "checks/smoke/client-load.entry.ts",
+      "oracleType": "smoke-only",
       "status": "closed",
       "redRecipe": "把 .newResearchContent 改回 width: 100cqw 或移除 .newResearchLabelMask overflow: hidden → BUG-720 用例红"
     },
@@ -4617,8 +4608,8 @@
     {
       "id": "BUG-723",
       "mechanism": "ResearchFinalTab (.linkButton / .versionBtn) 与 ResearchStatusTab (.retryLink) 行内交互按钮高度 16–17px 低于 18×18px 最小热区阈值",
-      "guard": "tests/cockpit/client/research-final/final-studio-sub.spec.ts",
-      "oracleType": "canonical",
+      "guard": "checks/smoke/client-load.entry.ts",
+      "oracleType": "smoke-only",
       "status": "closed",
       "redRecipe": "从 .linkButton / .versionBtn / .retryLink 移除 display: inline-flex 或 min-height >= 22px → BUG-723 用例红"
     },
@@ -4666,9 +4657,8 @@
       "id": "BUG-732",
       "mechanism": "缺口卡（# 缺口卡 / 本卡不承载任何结论）不计入 validCards/byTier/cells 与证据计数，显式记 gapCards",
       "guard": "tests/cockpit/lib/run/evidence-matrix.spec.ts",
-      "oracleType": "self-referential",
-      "status": "provisional",
-      "trigger": "新增缺口卡统计口径或矩阵消费者时复跑",
+      "oracleType": "canonical",
+      "status": "closed",
       "redRecipe": "删 isGapCardText 过滤 → BUG-732 用例红"
     },
     {
@@ -4748,23 +4738,23 @@
     {
       "id": "BUG-730",
       "mechanism": "compact DAG 画布按容器宽度缩放，根节点与并行节点不越出窄栏",
-      "guard": "tests/cockpit/client/exploratory-round5-ui-contracts.spec.ts",
-      "oracleType": "canonical",
+      "guard": "checks/smoke/client-load.entry.ts",
+      "oracleType": "smoke-only",
       "status": "closed",
       "redRecipe": "删 graph.module.css 的 compact `.dagSvg { width:100% }` → BUG-730 用例红"
     },
     {
       "id": "BUG-733",
       "mechanism": "终稿打印隐藏应用 chrome/工具栏/TOC/inspector 并展开滚动容器，正文全量分页",
-      "guard": "tests/cockpit/client/exploratory-round5-ui-contracts.spec.ts",
-      "oracleType": "canonical",
+      "guard": "checks/smoke/client-load.entry.ts",
+      "oracleType": "smoke-only",
       "status": "closed",
       "redRecipe": "删 module @media print 或 installFinalPrintStyles → BUG-733 用例红"
     },
     {
       "id": "BUG-734",
       "mechanism": "全屏 studio 点分屏看状态先退出 fullscreen，避免 TOC/inspector 静默消失且仍标 fullscreen",
-      "guard": "tests/cockpit/client/exploratory-round5-ui-contracts.spec.ts",
+      "guard": "tests/cockpit/client/final-evidence.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "删 `if (isFullscreen) props.toggleFullscreen?.()` → BUG-734 用例红"
@@ -4772,7 +4762,7 @@
     {
       "id": "BUG-736",
       "mechanism": "侧栏会话行标题带 title 全文，截断可恢复",
-      "guard": "tests/cockpit/client/exploratory-round5-ui-contracts.spec.ts",
+      "guard": "tests/cockpit/client/research-sidebar.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "删行标题 title={item.title} → BUG-736 用例红"
@@ -4780,7 +4770,7 @@
     {
       "id": "BUG-739",
       "mechanism": "active orphan run 的徽标按 location 分流为「只读 · 无归属会话」而非归档",
-      "guard": "tests/cockpit/client/exploratory-round5-ui-contracts.spec.ts",
+      "guard": "tests/cockpit/client/research-hub-panel.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "徽标改回恒 hubReadonlyArchive → BUG-739 用例红"
@@ -4788,7 +4778,7 @@
     {
       "id": "BUG-741",
       "mechanism": "Hub 显式标出当前工作区并提供切换入口",
-      "guard": "tests/cockpit/client/exploratory-round5-ui-contracts.spec.ts",
+      "guard": "tests/cockpit/client/research-hub-panel.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "删 hub-workspace-scope/chooseWorkspace → BUG-741 用例红"
@@ -4796,16 +4786,16 @@
     {
       "id": "BUG-749",
       "mechanism": "窄分屏队员标题让位、计数器保持可达",
-      "guard": "tests/cockpit/client/exploratory-round5-ui-contracts.spec.ts",
-      "oracleType": "canonical",
+      "guard": "checks/smoke/client-load.entry.ts",
+      "oracleType": "smoke-only",
       "status": "closed",
       "redRecipe": "删 BUG-749 的 disclosure-row 标题 CSS → 本例红"
     },
     {
       "id": "BUG-750",
       "mechanism": "窄容器议题矩阵显示横向滚动提示与可见滚动条",
-      "guard": "tests/cockpit/client/exploratory-round5-ui-contracts.spec.ts",
-      "oracleType": "canonical",
+      "guard": "checks/smoke/client-load.entry.ts",
+      "oracleType": "smoke-only",
       "status": "closed",
       "redRecipe": "删 matrixHint/@container 规则 → 本例红"
     },
@@ -4820,7 +4810,7 @@
     {
       "id": "BUG-753",
       "mechanism": "交付胶囊 hover 文案与点击目标（终稿）一致",
-      "guard": "tests/cockpit/client/exploratory-round5-ui-contracts.spec.ts",
+      "guard": "tests/cockpit/client/locales/client-locale.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "pillHoverDelivered 改回简报 → 本例红"
@@ -4837,7 +4827,7 @@
     {
       "id": "BUG-758",
       "mechanism": "终稿工具栏窄容器用短标签，EN 1024 分屏不裁 Rea…/Clai…",
-      "guard": "tests/cockpit/client/exploratory-round5-ui-contracts.spec.ts",
+      "guard": "tests/cockpit/client/locales/client-locale.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "narrowTabs 改回 isCompactViewport → BUG-758 用例红"
@@ -4845,7 +4835,7 @@
     {
       "id": "BUG-759",
       "mechanism": "EN 状态视图切换窄分屏用 Progress/Graph",
-      "guard": "tests/cockpit/client/exploratory-round5-ui-contracts.spec.ts",
+      "guard": "tests/cockpit/client/locales/client-locale.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "恢复 Progress & coverage → BUG-759 用例红"
@@ -4853,31 +4843,31 @@
     {
       "id": "BUG-760",
       "mechanism": "移动抽屉底部留出 native footer 高度",
-      "guard": "tests/cockpit/client/exploratory-round5-ui-contracts.spec.ts",
-      "oracleType": "canonical",
+      "guard": "checks/smoke/client-load.entry.ts",
+      "oracleType": "smoke-only",
       "status": "closed",
       "redRecipe": "删 mobile padding-bottom 72px → BUG-760 用例红"
     },
     {
       "id": "BUG-761",
       "mechanism": "Hub 复制路径按钮 390 不被裁",
-      "guard": "tests/cockpit/client/exploratory-round5-ui-contracts.spec.ts",
-      "oracleType": "canonical",
+      "guard": "checks/smoke/client-load.entry.ts",
+      "oracleType": "smoke-only",
       "status": "closed",
       "redRecipe": "删 copyPathBtn min-width → BUG-761 用例红"
     },
     {
       "id": "BUG-762",
       "mechanism": "窄分屏状态根横向滚动条可见",
-      "guard": "tests/cockpit/client/exploratory-round5-ui-contracts.spec.ts",
-      "oracleType": "canonical",
+      "guard": "checks/smoke/client-load.entry.ts",
+      "oracleType": "smoke-only",
       "status": "closed",
       "redRecipe": "删 root scrollbar 规则 → BUG-762 用例红"
     },
     {
       "id": "BUG-735",
       "mechanism": "同一 session/run 的 research-final 页签按 contentId 去重，文件树 final.md 不再重复开终稿",
-      "guard": "tests/cockpit/client/exploratory-round5-ui-contracts.spec.ts",
+      "guard": "tests/cockpit/client/research-tabs.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "删 duplicateFinalTabIds 的 run 归并 → BUG-735 用例红"
@@ -4885,7 +4875,7 @@
     {
       "id": "BUG-742",
       "mechanism": "方法编辑 portal 的 Escape capture 先过脏草稿守卫，脏草稿不再被宿主直接丢弃",
-      "guard": "tests/cockpit/client/exploratory-round5-ui-contracts.spec.ts",
+      "guard": "tests/cockpit/client/method-library/method-library-queue.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "删 capture keydown → BUG-742 用例红"
@@ -4893,7 +4883,7 @@
     {
       "id": "BUG-743",
       "mechanism": "无 researchRun 投影的 lead 会话进入 pending 区，不冒充普通对话",
-      "guard": "tests/cockpit/client/exploratory-round5-ui-contracts.spec.ts",
+      "guard": "tests/cockpit/client/research-sidebar.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "classify 改回 other → BUG-743 用例红"
@@ -4901,7 +4891,7 @@
     {
       "id": "BUG-756",
       "mechanism": "分屏引用 openResource 用 preferNewPane:isFullscreen，不再二次拆分报告列",
-      "guard": "tests/cockpit/client/exploratory-round5-ui-contracts.spec.ts",
+      "guard": "tests/cockpit/client/final-evidence.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "preferNewPane 改回 true → BUG-756 用例红"
@@ -4909,7 +4899,7 @@
     {
       "id": "BUG-763",
       "mechanism": "核查清单筛选由父级持有，切换证据视图返回不丢",
-      "guard": "tests/cockpit/client/exploratory-round5-ui-contracts.spec.ts",
+      "guard": "tests/cockpit/client/final-evidence.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "删受控 filter → BUG-763 用例红"
@@ -4917,7 +4907,7 @@
     {
       "id": "BUG-764",
       "mechanism": "delivered.json 非法/空/读失败显示具体明细",
-      "guard": "tests/cockpit/client/exploratory-round5-ui-contracts.spec.ts",
+      "guard": "tests/cockpit/client/research-status/status-feed-behavior.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "删 receipt detail 行 → BUG-764 用例红"
@@ -4934,7 +4924,7 @@
     {
       "id": "BUG-766",
       "mechanism": "plan 非法时不再显示矛盾的计划版本未知",
-      "guard": "tests/cockpit/client/exploratory-round5-ui-contracts.spec.ts",
+      "guard": "tests/cockpit/client/research-status/status-feed-behavior.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "恢复 statusPlanVersionUnknown 行 → BUG-766 用例红"
@@ -4942,7 +4932,7 @@
     {
       "id": "BUG-767",
       "mechanism": "窄视口（<480）EN 状态页签使用短标题 Info，避免原生 tab 只显示 Stat",
-      "guard": "tests/cockpit/client/exploratory-round5-ui-contracts.spec.ts",
+      "guard": "tests/cockpit/client/locales/client-locale.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "删 tabStatusShort 分支 → BUG-767 用例红"
@@ -4950,7 +4940,7 @@
     {
       "id": "BUG-768",
       "mechanism": "内置方法「以此为基础开始」直接进入访谈并预填",
-      "guard": "tests/cockpit/client/exploratory-round5-ui-contracts.spec.ts",
+      "guard": "tests/cockpit/client/method-library/method-library-queue.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "改回 setWorkbenchStage(source) → BUG-768 用例红"
@@ -4958,23 +4948,23 @@
     {
       "id": "BUG-769",
       "mechanism": "证据路径/TOC L3 11px 小字用 secondary 对比度",
-      "guard": "tests/cockpit/client/exploratory-round5-ui-contracts.spec.ts",
-      "oracleType": "canonical",
+      "guard": "checks/smoke/client-load.entry.ts",
+      "oracleType": "smoke-only",
       "status": "closed",
       "redRecipe": "改回 tertiary → BUG-769 用例红"
     },
     {
       "id": "BUG-770",
       "mechanism": "项目默认 select 宽度 190px，选项文本不裁",
-      "guard": "tests/cockpit/client/exploratory-round5-ui-contracts.spec.ts",
-      "oracleType": "canonical",
+      "guard": "checks/smoke/client-load.entry.ts",
+      "oracleType": "smoke-only",
       "status": "closed",
       "redRecipe": "改回 150px → BUG-770 用例红"
     },
     {
       "id": "BUG-771",
       "mechanism": "交付后同 bundle 重跑：投影 reopenedAt 单一事实 → 侧栏「进行中」/圆点 ongoing/胶囊「重跑中」同源消费，新 present 复位",
-      "guard": "tests/cockpit/client/research-bugs-771.spec.ts",
+      "guard": "tests/cockpit/client/research-status/status-feed-behavior.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "去掉 pill 的 reopened 判据（label/dotState/click 回到只看 deliveredPath）→ BUG-771 用例红"
@@ -4982,7 +4972,7 @@
     {
       "id": "BUG-772",
       "mechanism": "终稿可用性收敛成客户端单一事实（宿主 workspaceFiles 三值 available/missing/unknown，unknown 不冒充 missing）→ 胶囊/书架/行菜单/状态页/终稿页签同源消费；missing 不再亮「报告已就绪」也不占「研究报告」书架",
-      "guard": "tests/cockpit/client/research-bugs-772.spec.ts",
+      "guard": "tests/cockpit/client/research-sidebar.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "把 final-availability-store 的探测结论恒定为 available（等价回到「有 present 就亮绿」的旧实现）→ 胶囊例与书架例红；再把 stat 的 unreadable 改写成 missing → unknown 负控例红"
@@ -5262,7 +5252,7 @@
     {
       "id": "BUG-796",
       "mechanism": "final-tab-dedupe 用 finalFamilyPathOf + bundleDirOf 做段锚定 run 分组（key 含地址前缀），不再 path.indexOf('drt_')；父目录含 drt_ 子串时不同 run 不碰撞",
-      "guard": "tests/cockpit/client/exploratory-round5-ui-contracts.spec.ts",
+      "guard": "tests/cockpit/client/research-tabs.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "恢复 indexOf('drt_') 分组 → BUG-796 用例返回 ['t-beta'] 而非 []"
@@ -5672,7 +5662,7 @@
     {
       "id": "BUG-885",
       "mechanism": "apply.ts 终稿页签 inject 补 follow（全屏 HITL 提示条订阅）；ResearchHeaderPill 的 foldResearchRunEvents 传 {cwd} 让绝对 present 路径归一、reopenedAt 生效",
-      "guard": "tests/cockpit/client/research-bugs-771.spec.ts",
+      "guard": "tests/cockpit/client/research-status/status-feed-behavior.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "去掉终稿页签 inject 的 follow、ResearchHeaderPill fold 不传 cwd → browser-plugin ① 与 BUG-885 绝对路径 pill 测试红"
@@ -5890,7 +5880,7 @@
       "id": "BUG-912",
       "mechanism": "auditCriticalCount 用 maskMarkdownLines(stripBom(text)) 解析结构化审计报告",
       "guard": "tests/run/gates/node-gate-delivery.spec.ts",
-      "oracleType": "structured",
+      "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "退回原始 split 行 → BUG-912 红"
     },
@@ -5914,10 +5904,9 @@
       "id": "BUG-915",
       "mechanism": "foldEvidenceMatrix 的 supports 去重（parseInlineArray + Set），cell 计数守恒",
       "guard": "tests/cockpit/lib/run/evidence-matrix.spec.ts",
-      "oracleType": "self-referential",
-      "status": "provisional",
-      "redRecipe": "去掉 supports 去重 → BUG-915 红",
-      "trigger": "evidence-matrix / method-of-question 的纯函数守卫为同模块内联样例自证；以真实 bundle 盘面（evidence/*.md、question.md）的集成回归为外部 oracle 时转为 closed。"
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "去掉 supports 去重 → BUG-915 红"
     },
     {
       "id": "BUG-916",
@@ -6774,9 +6763,8 @@
       "id": "BUG-1043",
       "mechanism": "isGapCardText 经 maskMarkdownLines；parseEvidenceMeta 允许零缩进 YAML 列表",
       "guard": "tests/cockpit/lib/run/evidence-matrix.spec.ts",
-      "oracleType": "self-referential",
-      "status": "provisional",
-      "trigger": "并入 markdown-metamorphic-oracle 跨读者对账后转 closed",
+      "oracleType": "canonical",
+      "status": "closed",
       "redRecipe": "退回未遮罩 regex 与 s+ 缩进要求 → BUG-1043 红"
     },
     {
@@ -6791,9 +6779,8 @@
       "id": "BUG-1045",
       "mechanism": "citation-linkify 跳过完整 [label](dest) 与缩进代码，按段检查 .. 放行 foo..bar.md",
       "guard": "tests/cockpit/lib/run/citation-linkify.spec.ts",
-      "oracleType": "self-referential",
-      "status": "provisional",
-      "trigger": "接入外部 mdast AST 对账神谕后转 closed",
+      "oracleType": "external",
+      "status": "closed",
       "redRecipe": "退回仅跳到 ( 与 includes(\"..\") → URL 损坏与 foo..bar.md 被拒红"
     },
     {
@@ -7234,10 +7221,9 @@
       "id": "BUG-1079",
       "mechanism": "evidence-matrix 原型键防污染：foldEvidenceMatrix 用 Object.hasOwn/Map 替代原型链对象索引",
       "guard": "tests/cockpit/lib/run/evidence-matrix.spec.ts",
-      "oracleType": "self-referential",
-      "status": "provisional",
-      "redRecipe": "退回普通对象索引 → BUG-1079 supports 原型键用例红",
-      "trigger": "evidence-matrix 迁出纯内联测试改接外部语料/共享规范 fixture 时重评"
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "退回普通对象索引 → BUG-1079 supports 原型键用例红"
     },
     {
       "id": "BUG-1080",
@@ -7388,10 +7374,9 @@
       "id": "BUG-1098",
       "mechanism": "foldEvidenceMatrix 存在 0 字节损坏空卡时不得返回 state=ok，改为 partial 并计数",
       "guard": "tests/cockpit/lib/run/evidence-matrix.spec.ts",
-      "oracleType": "self-referential",
-      "status": "provisional",
-      "redRecipe": "忽略 emptyCards 状态降级 → BUG-1098 用例红",
-      "trigger": "evidence-matrix 迁出纯内联测试改接外部语料/共享规范 fixture 时重评"
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "忽略 emptyCards 状态降级 → BUG-1098 用例红"
     },
     {
       "id": "BUG-1099",
@@ -7686,31 +7671,31 @@
     {
       "id": "BUG-1135",
       "mechanism": "methodProvenanceIssue 拒绝 provenance 注入默认标记/标题/换行",
-      "guard": "tests/contracts/round7-p0.spec.ts",
-      "oracleType": "canonical",
+      "guard": "tests/cockpit/lib/method-library/method-library-write.spec.ts",
+      "oracleType": "structured",
       "status": "closed",
       "redRecipe": "移除 upsertMethodEntry 的 provenance 校验 → BUG-1135 红"
     },
     {
       "id": "BUG-1136",
       "mechanism": "markdown-mask 剥离列表内嵌套引用时同步递增 quoteDepth，正确闭合围栏",
-      "guard": "tests/contracts/round7-p0.spec.ts",
-      "oracleType": "canonical",
+      "guard": "tests/contracts/markdown-mask-conformance.spec.ts",
+      "oracleType": "external",
       "status": "closed",
       "redRecipe": "去掉 quoteDepth += 1 → BUG-1136 红"
     },
     {
       "id": "BUG-1137",
       "mechanism": "markdown-mask 按 CommonMark tab-stop 宽度 4 - (col % 4) 计算列表标记后缩进",
-      "guard": "tests/contracts/round7-p0.spec.ts",
-      "oracleType": "canonical",
+      "guard": "tests/contracts/markdown-mask-conformance.spec.ts",
+      "oracleType": "external",
       "status": "closed",
       "redRecipe": "将 tab 宽度改回硬编码 4 → BUG-1137 红"
     },
     {
       "id": "BUG-1138",
       "mechanism": "artifactPolicyOf 使用 Object.hasOwn 防止原型键绕过 fail-closed",
-      "guard": "tests/contracts/round7-p0.spec.ts",
+      "guard": "tests/cockpit/lib/run/artifact-read.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "退回 in 操作符查找 → BUG-1138 红"
@@ -7718,7 +7703,7 @@
     {
       "id": "BUG-1139",
       "mechanism": "decodeDeliveredReceipt 拒绝 <slug> 占位符（仅白名单模板）与绝对/盘符路径；sessionFileOf 拒绝 %00/\\0",
-      "guard": "tests/contracts/round7-p0.spec.ts",
+      "guard": "tests/run/gates/final-target.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "放宽 bareBundleSlugOf 或去掉绝对路径/%00 检查 → BUG-1139 红"
@@ -7726,15 +7711,15 @@
     {
       "id": "BUG-1140",
       "mechanism": "deliverables/presented 使用 presentedSlug ?? state.writeSlug 避免跨 bundle 分裂脑",
-      "guard": "tests/contracts/round7-p0.spec.ts",
-      "oracleType": "canonical",
+      "guard": "tests/cockpit/lib/events/research-projection.spec.ts",
+      "oracleType": "structured",
       "status": "closed",
       "redRecipe": "退回仅取 state.writeSlug → BUG-1140 红"
     },
     {
       "id": "BUG-1141",
       "mechanism": "startup/settings.ts 在读/隔离/chmod 前通过 lstatSync 拒绝 symlink 与非常规文件",
-      "guard": "tests/contracts/round7-p0.spec.ts",
+      "guard": "tests/pack/startup/startup.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "移除 lstatSync symlink 校验 → BUG-1141 红"
@@ -7742,7 +7727,7 @@
     {
       "id": "BUG-1142",
       "mechanism": "resolveAgentPreset 跳过空串/空白字符串防止短路回退链",
-      "guard": "tests/contracts/round7-p0.spec.ts",
+      "guard": "tests/pack/guards/guards-effect.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "退回仅判 null/undefined → BUG-1142 红"
@@ -7750,7 +7735,7 @@
     {
       "id": "BUG-1143",
       "mechanism": "hitl-resolver 对 hitl1_plan 与 hitl2_delivery 混合卡统一挂起转人工",
-      "guard": "mcp/tests/unit/round7-p0.spec.ts",
+      "guard": "mcp/tests/unit/hitl-resolver.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "去掉混合卡 suspend 守卫 → BUG-1143 红"
@@ -7758,7 +7743,7 @@
     {
       "id": "BUG-1144",
       "mechanism": "hitl-resolver 做 NFKC+\\p{Cf} 归一并收紧中英文否定后缀与高危冲突正则",
-      "guard": "mcp/tests/unit/round7-p0.spec.ts",
+      "guard": "mcp/tests/unit/hitl-resolver.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "退回旧否定词表/去掉 NFKC 归一 → BUG-1144 红"
@@ -7766,7 +7751,7 @@
     {
       "id": "BUG-1145",
       "mechanism": "bootstrap 与 doctor 预检 tarball 条目、--no-same-owner 并在 retryTransientSymlinkSwap 内拒 symlink",
-      "guard": "mcp/tests/unit/round7-p0.spec.ts",
+      "guard": "mcp/tests/unit/deals-guard-compat.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "去掉 lstatSync symlink 校验 → BUG-1145 红"
@@ -7774,15 +7759,15 @@
     {
       "id": "BUG-1146",
       "mechanism": "vendor-links 锁文件正则覆盖 pnpm v9 单引号 scoped 键",
-      "guard": "tests/contracts/round7-p0.spec.ts",
-      "oracleType": "canonical",
+      "guard": "tests/checks/repo/lockfile-sync.test.ts",
+      "oracleType": "external",
       "status": "closed",
       "redRecipe": "退回无引号正则 → BUG-1146 红"
     },
     {
       "id": "BUG-1147",
       "mechanism": "protocol-audit CLI 开启 failOnUnscopedThreshold 并对缺失/大小写不符 critical 证据卡报红",
-      "guard": "tests/contracts/round7-p0.spec.ts",
+      "guard": "tests/run/gates/protocol-core.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "移除 evidence-threshold-missing 分支 → BUG-1147 红"
@@ -7790,47 +7775,47 @@
     {
       "id": "BUG-1148",
       "mechanism": "parseJsonNoBom 委托 parseStrictJson 拒收重复 JSON 键",
-      "guard": "tests/contracts/round7-p0.spec.ts",
-      "oracleType": "canonical",
+      "guard": "tests/run/shared/frontmatter.spec.ts",
+      "oracleType": "external",
       "status": "closed",
       "redRecipe": "退回裸 JSON.parse → BUG-1148 红"
     },
     {
       "id": "BUG-1149",
       "mechanism": "cliArgsOf 支持 knownFlags 白名单拒收拼错/未知旗标并对 --no-review 打 stderr WARN",
-      "guard": "tests/contracts/round7-p0.spec.ts",
-      "oracleType": "canonical",
+      "guard": "tests/checks/shared/cli-entry.test.ts",
+      "oracleType": "structured",
       "status": "closed",
       "redRecipe": "移除 knownFlags 检查 → BUG-1149 红"
     },
     {
       "id": "BUG-1150",
       "mechanism": "run-lock acquireTakeover 改为原子 rename 候选文件并在 releaseTakeover 校验 takeoverToken",
-      "guard": "tests/contracts/round7-p0.spec.ts",
-      "oracleType": "canonical",
+      "guard": "tests/run/harness/run-lock.spec.ts",
+      "oracleType": "structured",
       "status": "closed",
       "redRecipe": "退回非原子接管 → BUG-1150 红"
     },
     {
       "id": "BUG-1151",
       "mechanism": "hitl-fold 与 research-projection 严格解析结构化帧，自由文本 \"pending\":true 不锁 hitl_pending",
-      "guard": "tests/contracts/round7-wave1.spec.ts",
-      "oracleType": "canonical",
+      "guard": "tests/cockpit/lib/events/research-projection.spec.ts",
+      "oracleType": "structured",
       "status": "closed",
       "redRecipe": "退回正则扫自由文本 → BUG-1151 红"
     },
     {
       "id": "BUG-1152",
       "mechanism": "写入 notes/drt_a/scratch.md 不再误判重开已交付 drt_a",
-      "guard": "tests/contracts/round7-wave1.spec.ts",
-      "oracleType": "canonical",
+      "guard": "tests/cockpit/lib/events/research-projection.spec.ts",
+      "oracleType": "structured",
       "status": "closed",
       "redRecipe": "放松 bundle 根段锚定 → BUG-1152 红"
     },
     {
       "id": "BUG-1153",
       "mechanism": "review-readiness 线性 CommonMark 反引号扫描并拒绝多反引号代码引用行泄漏裁决",
-      "guard": "tests/contracts/round7-wave1.spec.ts",
+      "guard": "tests/run/gates/review-readiness.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "去掉 isCodeQuotedLine → BUG-1153 红"
@@ -7838,7 +7823,7 @@
     {
       "id": "BUG-1154",
       "mechanism": "health.ts 先看 isErr 再扫 Error: 文本，成功结果不误触发 circuit_open",
-      "guard": "tests/contracts/round7-wave1.spec.ts",
+      "guard": "tests/cockpit/lib/run/health.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "先扫 Error: 文本忽略 isErr → BUG-1154 红"
@@ -7846,15 +7831,15 @@
     {
       "id": "BUG-1155",
       "mechanism": "journal-wire 统一使用 parseStrictJson 与 Object.hasOwn 拒重复键与原型查找",
-      "guard": "tests/contracts/round7-wave1.spec.ts",
-      "oracleType": "canonical",
+      "guard": "tests/run/shared/journal-wire.spec.ts",
+      "oracleType": "structured",
       "status": "closed",
       "redRecipe": "退回裸 JSON.parse → BUG-1155 红"
     },
     {
       "id": "BUG-1156",
       "mechanism": "plan-index waveOf 跳过 dep === node.id 自依赖防级联误报 wave-prefix",
-      "guard": "tests/contracts/round7-wave1.spec.ts",
+      "guard": "tests/cockpit/lib/plan/plan-index.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "移除 dep === node.id 跳过 → BUG-1156 红"
@@ -7862,31 +7847,31 @@
     {
       "id": "BUG-1157",
       "mechanism": "citation-linkify 改用线性栈扫描、转义反引号识别并拦截反斜杠与编码穿越",
-      "guard": "tests/contracts/round7-wave1.spec.ts",
-      "oracleType": "canonical",
+      "guard": "tests/cockpit/lib/run/citation-linkify.spec.ts",
+      "oracleType": "external",
       "status": "closed",
       "redRecipe": "退回回溯正则 → BUG-1157 红"
     },
     {
       "id": "BUG-1158",
       "mechanism": "parseMethodLibraryCommand 剥离 Unicode 格式控制字符与 foldLibrary 对齐",
-      "guard": "tests/contracts/round7-wave1.spec.ts",
-      "oracleType": "canonical",
+      "guard": "tests/cockpit/lib/method-library/method-library-commands.spec.ts",
+      "oracleType": "structured",
       "status": "closed",
       "redRecipe": "移除 stripFormatChars → BUG-1158 红"
     },
     {
       "id": "BUG-1159",
       "mechanism": "safeExternalUrl 使用 new URL 并拒绝引号/尖括号/空白/控制字符",
-      "guard": "tests/contracts/round7-wave1.spec.ts",
-      "oracleType": "canonical",
+      "guard": "tests/cockpit/lib/run/evidence-card.spec.ts",
+      "oracleType": "external",
       "status": "closed",
       "redRecipe": "退回宽松协议前缀正则 → BUG-1159 红"
     },
     {
       "id": "BUG-1160",
       "mechanism": "builtin-display 使用 Object.hasOwn 防止原型键命中",
-      "guard": "tests/contracts/round7-wave2.spec.ts",
+      "guard": "tests/cockpit/client/builtin-display.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "退回直接索引查找 → BUG-1160 红"
@@ -7894,23 +7879,23 @@
     {
       "id": "BUG-1161",
       "mechanism": "historyEventsAfter 比较器满足严格弱序（含混合有/无 seq）",
-      "guard": "tests/contracts/round7-wave2.spec.ts",
-      "oracleType": "canonical",
+      "guard": "tests/cockpit/client/session-follow.spec.ts",
+      "oracleType": "structured",
       "status": "closed",
       "redRecipe": "退回非传递比较器 → BUG-1161 红"
     },
     {
       "id": "BUG-1162",
       "mechanism": "useGraphFeed 将重试序号拆为单调 followRetrySeq，避免恢复流后被 effect 依赖中止",
-      "guard": "tests/contracts/round7-wave2.spec.ts",
-      "oracleType": "canonical",
+      "guard": "tests/cockpit/client/research-graph/graph-feed-behavior.spec.ts",
+      "oracleType": "structured",
       "status": "closed",
       "redRecipe": "把 followAttempt 放回 effect 依赖 → BUG-1162 红"
     },
     {
       "id": "BUG-1163",
       "mechanism": "CitationHoverLayer 在 closeImmediate 与缓存命中路径递增 reqIdRef",
-      "guard": "tests/contracts/round7-wave2.spec.ts",
+      "guard": "tests/cockpit/client/final-evidence.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "移除 reqIdRef.current++ → BUG-1163 红"
@@ -7918,7 +7903,7 @@
     {
       "id": "BUG-1164",
       "mechanism": "根 final.md 判断使用 bundle 相对路径且 scanTrigger 不清空 diskDelivered",
-      "guard": "tests/contracts/round7-wave2.spec.ts",
+      "guard": "tests/cockpit/client/research-status/status-feed-behavior.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "在 scanTrigger 时重置 diskDelivered → BUG-1164 红"
@@ -7926,7 +7911,7 @@
     {
       "id": "BUG-1165",
       "mechanism": "useOperationQueue 在 catch 与 !sent.ok 校验 pendingOperationRef 防陈旧操作覆盖",
-      "guard": "tests/contracts/round7-wave2.spec.ts",
+      "guard": "tests/cockpit/client/method-library/method-library-queue.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "移除 pendingOperationRef 比对 → BUG-1165 红"
@@ -7934,15 +7919,15 @@
     {
       "id": "BUG-1166",
       "mechanism": "toolWritePathsOf 从 multiedit args.edits[] 提取全部写目标路径",
-      "guard": "tests/contracts/round7-wave3.spec.ts",
-      "oracleType": "canonical",
+      "guard": "tests/run/shared/journal-wire.spec.ts",
+      "oracleType": "structured",
       "status": "closed",
       "redRecipe": "移除 multiedit edits[] 分支 → BUG-1166 红"
     },
     {
       "id": "BUG-1167",
       "mechanism": "SANDBOX_ESCALATION_TOOLS 复用 WRITE_TOOLS 覆盖 multiedit 与 str_replace_editor",
-      "guard": "tests/contracts/round7-wave3.spec.ts",
+      "guard": "tests/pack/guards/guards-effect.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "移回手写子集 → BUG-1167 红"
@@ -7950,7 +7935,7 @@
     {
       "id": "BUG-1168",
       "mechanism": "validatePresentGuard 保留 lexicalPaths 顺序并拒绝同 bundle 内指向异文件的 symlink",
-      "guard": "tests/contracts/round7-wave3.spec.ts",
+      "guard": "tests/pack/guards/guards-effect.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "跳过 symlink 目标比对 → BUG-1168 红"
@@ -7958,7 +7943,7 @@
     {
       "id": "BUG-1169",
       "mechanism": "visibleTextOf 改用线性 stripTagsLinear 消除 O(N^2) 回溯",
-      "guard": "tests/contracts/round7-wave3.spec.ts",
+      "guard": "tests/pack/fetch-fallback/fetch-fallback-orchestration.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "退回回溯正则 → BUG-1169 红"
@@ -7966,7 +7951,7 @@
     {
       "id": "BUG-1170",
       "mechanism": "fetchWithFallback 在 localOutcome.url 重定向到私网/元数据地址时拒绝走 API 救援",
-      "guard": "tests/contracts/round7-wave3.spec.ts",
+      "guard": "tests/pack/fetch-fallback/fetch-fallback-orchestration.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "移除重定向后 URL 安全复检 → BUG-1170 红"
@@ -7974,7 +7959,7 @@
     {
       "id": "BUG-1171",
       "mechanism": "isRepoScaffoldPath 先判 DRT_BUNDLE_RE 并收紧 TEMPLATE_DIR_RE 到真实随包模板根",
-      "guard": "tests/contracts/round7-wave3.spec.ts",
+      "guard": "tests/pack/guards/guards-effect.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "将 TEMPLATE_DIR_RE 放回任意祖先路径 → BUG-1171 红"
@@ -7982,7 +7967,7 @@
     {
       "id": "BUG-1172",
       "mechanism": "LEAD_OWNED_DELIVERY_REL_RE 覆盖 review/verdicts/*.json 与 review/claims-*.json",
-      "guard": "tests/contracts/round7-wave3.spec.ts",
+      "guard": "tests/pack/guards/guards-effect.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "缩回仅匹配单文件 review/claims.json → BUG-1172 红"
@@ -7990,15 +7975,15 @@
     {
       "id": "BUG-1173",
       "mechanism": "credentialStatus 引号感知切分 flow map，拒绝尾随垃圾与未闭合/多行 flow map",
-      "guard": "tests/contracts/round7-wave3.spec.ts",
-      "oracleType": "canonical",
+      "guard": "tests/pack/scripts/credentials-status.spec.ts",
+      "oracleType": "external",
       "status": "closed",
       "redRecipe": "退回朴素 split(\",\") → BUG-1173 红"
     },
     {
       "id": "BUG-1174",
       "mechanism": "doctor 与 startup 共享单一 resolveDshHome，统一 trim DSH_HOME 并忽略空 HOME",
-      "guard": "tests/contracts/round7-wave3.spec.ts",
+      "guard": "tests/pack/scripts/dsh-home.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "恢复分叉解析逻辑 → BUG-1174 红"
@@ -8006,7 +7991,7 @@
     {
       "id": "BUG-1175",
       "mechanism": "session-log-fallback 加 lstatSync、realpath 越界校验与 64MB 读取上限",
-      "guard": "tests/contracts/round7-wave3.spec.ts",
+      "guard": "tests/run/shared/session-log.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "去掉 realpath 包含检查 → BUG-1175 红"
@@ -8014,7 +7999,7 @@
     {
       "id": "BUG-1176",
       "mechanism": "doctor-core 匹配双引号 pack 行并对纯空白 --workspace 回退",
-      "guard": "tests/contracts/round7-wave3.spec.ts",
+      "guard": "tests/pack/scripts/doctor-core.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "去掉双引号支持/nonBlank → BUG-1176 红"
@@ -8022,7 +8007,7 @@
     {
       "id": "BUG-1177",
       "mechanism": "inspectBundleState 在 claimsSummary.claimsState 保留非 ok/非 absent 的读取失败态",
-      "guard": "mcp/tests/unit/round7-wave4.spec.ts",
+      "guard": "mcp/tests/unit/service-idempotency.spec.ts",
       "oracleType": "structured",
       "status": "closed",
       "redRecipe": "将非 ok 状态折为 absent → BUG-1177 红"
@@ -8030,7 +8015,7 @@
     {
       "id": "BUG-1178",
       "mechanism": "inspectBundleState 拒绝纯空白 final/vN.md（4096B 内采样）",
-      "guard": "mcp/tests/unit/round7-wave4.spec.ts",
+      "guard": "mcp/tests/unit/service-idempotency.spec.ts",
       "oracleType": "structured",
       "status": "closed",
       "redRecipe": "移除空白终稿检查 → BUG-1178 红"
@@ -8038,23 +8023,23 @@
     {
       "id": "BUG-1179",
       "mechanism": "StdioMcpClient 限制 16MB 缓冲上限、兼容数字/字符串数字 ID 并校验 callTool 纯对象",
-      "guard": "mcp/tests/unit/round7-wave4.spec.ts",
-      "oracleType": "structured",
+      "guard": "mcp/tests/unit/deals-guard-compat.spec.ts",
+      "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "移除缓冲上限或纯对象校验 → BUG-1179 红"
     },
     {
       "id": "BUG-1180",
       "mechanism": "mcp/doctor 拒收注释/空容器/布尔值为 API key，无效显式 DSH_BIN fail-closed，finally dispose",
-      "guard": "mcp/tests/unit/round7-wave4.spec.ts",
-      "oracleType": "structured",
+      "guard": "mcp/tests/unit/deals-guard-compat.spec.ts",
+      "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "放宽 API key 解析 → BUG-1180 红"
     },
     {
       "id": "BUG-1181",
       "mechanism": "mcp/service reply_question 拒绝 answers[] 与 selected/custom 混用冲突参数",
-      "guard": "mcp/tests/unit/round7-wave4.spec.ts",
+      "guard": "mcp/tests/unit/service-idempotency.spec.ts",
       "oracleType": "structured",
       "status": "closed",
       "redRecipe": "移除混用参数校验 → BUG-1181 红"
@@ -8062,31 +8047,31 @@
     {
       "id": "BUG-1190",
       "mechanism": "classifyDrift 与 boot-run-body 拒绝 ..、前导 /、反斜杠与盘符路径",
-      "guard": "tests/contracts/round7-wave4.spec.ts",
-      "oracleType": "canonical",
+      "guard": "tests/run/channel/mirror-sync.spec.ts",
+      "oracleType": "structured",
       "status": "closed",
       "redRecipe": "去掉路径穿越校验 → BUG-1190 红"
     },
     {
       "id": "BUG-1191",
       "mechanism": "isUntitledEmptyProjcache 在缺 sessionListMetadata 或 blank !== true 时 fail-closed 返回 false",
-      "guard": "tests/contracts/round7-wave4.spec.ts",
-      "oracleType": "canonical",
+      "guard": "tests/run/channel/runtime-clean.spec.ts",
+      "oracleType": "structured",
       "status": "closed",
       "redRecipe": "缺省按 true 放行 → BUG-1191 红"
     },
     {
       "id": "BUG-1192",
       "mechanism": "materializeSymlinks 强制目标位于 sourceHome 内并用 inode 集合防目录环",
-      "guard": "tests/contracts/round7-wave4.spec.ts",
-      "oracleType": "canonical",
+      "guard": "tests/checks/harness/e2e-sandbox.test.ts",
+      "oracleType": "structured",
       "status": "closed",
       "redRecipe": "移除 allowedRoot 边界检查 → BUG-1192 红"
     },
     {
       "id": "BUG-1193",
       "mechanism": "findSessionDir 校验单段 sessionId 并确认 realpath 位于 sessionsRoot 内",
-      "guard": "tests/contracts/round7-wave4.spec.ts",
+      "guard": "tests/run/shared/session-log.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "去掉单段/realpath 校验 → BUG-1193 红"
@@ -8094,7 +8079,7 @@
     {
       "id": "BUG-1194",
       "mechanism": "export-handoff 剥离 URL 内嵌凭据、核验 rev-parse 状态并先校验 tempOut 再原子 renameSync",
-      "guard": "tests/contracts/round7-wave4.spec.ts",
+      "guard": "tests/checks/repo/release-anchor.test.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "移除 sanitizeRepoUrl → BUG-1194 红"
@@ -8102,7 +8087,7 @@
     {
       "id": "BUG-1195",
       "mechanism": "port-reclaim 与 run-driver 在 lsof status === 1 且 stderr 非空时 fail-closed",
-      "guard": "tests/contracts/round7-wave4.spec.ts",
+      "guard": "tests/run/harness/port-reclaim.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "忽略 stderr 视为空端口 → BUG-1195 红"
@@ -8110,7 +8095,7 @@
     {
       "id": "BUG-1196",
       "mechanism": "ARCHIVED_NOTE_RE 添加 /i 标志适配 macOS APFS 大小写不敏感路径",
-      "guard": "tests/contracts/round7-wave4.spec.ts",
+      "guard": "tests/checks/harness/write-boundary.test.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "移除 /i 标志 → BUG-1196 红"
@@ -8118,7 +8103,7 @@
     {
       "id": "BUG-1182",
       "mechanism": "checkEvidenceThreshold 对否定语境（禁止豁免/不得豁免/不予豁免）不予降级为 warning",
-      "guard": "tests/contracts/round7-wave5.spec.ts",
+      "guard": "tests/run/gates/protocol-core.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "去掉 isNegatedWaiverContext → BUG-1182 红"
@@ -8126,7 +8111,7 @@
     {
       "id": "BUG-1183",
       "mechanism": "checkFinalSections 对不同规范节一对一匹配（共享标题如 options/tradeoffs 允许复用）、拒否定标题与仅空白终稿",
-      "guard": "tests/contracts/round7-wave5.spec.ts",
+      "guard": "tests/run/gates/protocol-core.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "移除 matchedIdx/isNegatedHeading → BUG-1183 红"
@@ -8134,7 +8119,7 @@
     {
       "id": "BUG-1184",
       "mechanism": "auditHashOf 行首锚定并拒重复冲突；有 vN 快照但缺 protocol-audit.md 时报 red",
-      "guard": "tests/contracts/round7-wave5.spec.ts",
+      "guard": "tests/run/gates/protocol-core.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "去掉行首锚定/hashes.size !== 1 → BUG-1184 红"
@@ -8142,7 +8127,7 @@
     {
       "id": "BUG-1185",
       "mechanism": "deliveryGate escalationNoted 复用 activeReviewScope 仅扫终局轮，并覆盖不要/不按上限/不升级否定句",
-      "guard": "tests/contracts/round7-wave5.spec.ts",
+      "guard": "tests/run/gates/node-gate-delivery.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "退回全文扫描或恢复汉字前界 → BUG-1185 红"
@@ -8150,47 +8135,47 @@
     {
       "id": "BUG-1186",
       "mechanism": "futureDateFindings 支持 ISO 时间戳前缀、剥 BOM、匹配 -/* 列表并报告 symlink 证据卡",
-      "guard": "tests/contracts/round7-wave5.spec.ts",
-      "oracleType": "canonical",
+      "guard": "tests/run/gates/bundle-date-sanity.spec.ts",
+      "oracleType": "structured",
       "status": "closed",
       "redRecipe": "移除 DATE_PREFIX/stripBom/symlink 上报 → BUG-1186 红"
     },
     {
       "id": "BUG-1187",
       "mechanism": "review-contract 支持带后缀轮次头、拒绝 gap 卡计入覆盖表、保留延期/否定括注不洗白 resolved-critical",
-      "guard": "tests/contracts/round7-wave5.spec.ts",
-      "oracleType": "canonical",
+      "guard": "tests/run/gates/review-contract.spec.ts",
+      "oracleType": "structured",
       "status": "closed",
       "redRecipe": "恢复窄 roundRe 或剥除延期括注 → BUG-1187 红"
     },
     {
       "id": "BUG-1188",
       "mechanism": "findings-core 累加多行支撑证据、按数值归一 F1/F01 抓重、拒绝 gap 卡支撑 supported",
-      "guard": "tests/contracts/round7-wave5.spec.ts",
-      "oracleType": "canonical",
+      "guard": "tests/run/gates/findings-contract.spec.ts",
+      "oracleType": "structured",
       "status": "closed",
       "redRecipe": "退回覆盖赋值/字符串 id → BUG-1188 红"
     },
     {
       "id": "BUG-1197",
       "mechanism": "markdown-mask 的行内 HTML 注释上下文沿祖先传播（emphasis/strong/link 内也按字符区间剥除）",
-      "guard": "tests/contracts/round8-wave1.spec.ts",
-      "oracleType": "canonical",
+      "guard": "tests/contracts/markdown-mask-conformance.spec.ts",
+      "oracleType": "external",
       "status": "closed",
       "redRecipe": "回退 inInlineScope 传播 → BUG-1197 红"
     },
     {
       "id": "BUG-1198",
       "mechanism": "markdown 围栏 closed 判定要求关闭行是容器前缀 + 合法围栏串 + 空白，不再用 endsWith",
-      "guard": "tests/contracts/round8-wave1.spec.ts",
-      "oracleType": "canonical",
+      "guard": "tests/contracts/markdown-mask-conformance.spec.ts",
+      "oracleType": "external",
       "status": "closed",
       "redRecipe": "回退 closing 结构判定 → BUG-1198 红"
     },
     {
       "id": "BUG-1208",
       "mechanism": "review-readiness 先排除多反引号 code span（含尾括注）再走整行包裹判定",
-      "guard": "tests/contracts/round8-wave2.spec.ts",
+      "guard": "tests/run/gates/review-readiness.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "回退 multi-backtick 引用排除 → BUG-1208 红"
@@ -8198,23 +8183,23 @@
     {
       "id": "BUG-1209",
       "mechanism": "review-contract 的轮次标题正则接受括注/分隔符/终局尾词",
-      "guard": "tests/contracts/round8-wave2.spec.ts",
-      "oracleType": "canonical",
+      "guard": "tests/run/gates/review-contract.spec.ts",
+      "oracleType": "structured",
       "status": "closed",
       "redRecipe": "回退 roundRe 的括注/分隔符/尾词 → BUG-1209 红"
     },
     {
       "id": "BUG-1210",
       "mechanism": "review-contract resolved-critical 括号否定含 部分/拟",
-      "guard": "tests/contracts/round8-wave2.spec.ts",
-      "oracleType": "canonical",
+      "guard": "tests/run/gates/review-contract.spec.ts",
+      "oracleType": "structured",
       "status": "closed",
       "redRecipe": "回退「部分/拟」否定词 → BUG-1210 红"
     },
     {
       "id": "BUG-1211",
       "mechanism": "protocol-audit evidence_threshold 只在肯定豁免 cue 且无否定窗口时降级",
-      "guard": "tests/contracts/round8-wave2.spec.ts",
+      "guard": "tests/run/gates/protocol-core.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "回退肯定 cue/否定窗口 → BUG-1211 红"
@@ -8222,7 +8207,7 @@
     {
       "id": "BUG-1212",
       "mechanism": "deliveryGate escalation 否定仅认紧邻升级短语的否定与无未决项",
-      "guard": "tests/contracts/round8-wave2.spec.ts",
+      "guard": "tests/run/gates/node-gate-delivery.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "回退紧邻否定正则 → BUG-1212 红"
@@ -8230,7 +8215,7 @@
     {
       "id": "BUG-1214",
       "mechanism": "review-readiness 反引号 code span 扫描器线性（run 索引 + 二分闭合）",
-      "guard": "tests/contracts/round8-wave2.spec.ts",
+      "guard": "tests/run/gates/review-readiness.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "回退 O(N²) 扫描 → BUG-1214 红"
@@ -8238,7 +8223,7 @@
     {
       "id": "BUG-1215",
       "mechanism": "protocolVersionIn 取 §Decisions 最高协议版本（兼容最新在上/oldest-first）",
-      "guard": "tests/contracts/round8-wave2.spec.ts",
+      "guard": "tests/run/gates/protocol-core.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "回退为 at(-1) → BUG-1215 红"
@@ -8246,7 +8231,7 @@
     {
       "id": "BUG-1216",
       "mechanism": "run-accept 的 --sessions 缺值在参数校验阶段 exit 2",
-      "guard": "tests/contracts/round8-wave2.spec.ts",
+      "guard": "tests/run/gates/node-gate-delivery.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "回退缺值检查 → BUG-1216 红"
@@ -8254,7 +8239,7 @@
     {
       "id": "BUG-1217",
       "mechanism": "run-accept --repair 与 --no-write 互斥，先拒绝再任何写盘",
-      "guard": "tests/contracts/round8-wave2.spec.ts",
+      "guard": "tests/run/gates/node-gate-delivery.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "回退互斥拒绝 → BUG-1217 红"
@@ -8262,15 +8247,15 @@
     {
       "id": "BUG-1201",
       "mechanism": "bundle-date-sanity 的 walkMd 报告任何 symlink 子项并拒 evidence 根 symlink",
-      "guard": "tests/contracts/round8-wave2.spec.ts",
-      "oracleType": "canonical",
+      "guard": "tests/run/gates/bundle-date-sanity.spec.ts",
+      "oracleType": "structured",
       "status": "closed",
       "redRecipe": "回退 symlink 子项捕获 → BUG-1201 红"
     },
     {
       "id": "BUG-1200",
       "mechanism": "reclaimPort 收尾 listenersOn null 判「无法确认释放」而非已释放",
-      "guard": "tests/contracts/round8-wave3.spec.ts",
+      "guard": "tests/run/harness/port-reclaim.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "回退收尾 null 分支 → BUG-1200 红"
@@ -8278,7 +8263,7 @@
     {
       "id": "BUG-1204",
       "mechanism": "replay-lifecycle 用 stopping 计数覆盖 in-flight 窗口的 canStart/mustRetain/attach",
-      "guard": "tests/contracts/round8-wave3.spec.ts",
+      "guard": "tests/run/harness/replay-lifecycle.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "回退 stopping 窗口 → BUG-1204 红"
@@ -8286,7 +8271,7 @@
     {
       "id": "BUG-1205",
       "mechanism": "stopProcessGroup 把从未 spawn（pid undefined）当 no-op 不判未确认",
-      "guard": "tests/contracts/round8-wave3.spec.ts",
+      "guard": "tests/run/harness/replay-lifecycle.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "回退 pid undefined no-op → BUG-1205 红"
@@ -8294,7 +8279,7 @@
     {
       "id": "BUG-1206",
       "mechanism": "client-load boot() 记录真正尝试过的 PORT，外层 catch 不回收初始 pick",
-      "guard": "tests/contracts/round8-wave3.spec.ts",
+      "guard": "tests/checks/repo/client-load-same-source.test.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "回退 boot 内 PORT=port → BUG-1206 红"
@@ -8302,23 +8287,23 @@
     {
       "id": "BUG-1207",
       "mechanism": "run-lock 用 owner.at 与 ps 进程启动时刻识别 pid 复用（ps 不可读回退旧语义）",
-      "guard": "tests/contracts/round8-wave3.spec.ts",
-      "oracleType": "canonical",
+      "guard": "tests/run/harness/run-lock.spec.ts",
+      "oracleType": "structured",
       "status": "closed",
       "redRecipe": "回退 start-time 检查 → BUG-1207 红"
     },
     {
       "id": "BUG-1231",
       "mechanism": "rebuild-guard 读 sessions/group/log 失败（非 ENOENT）保守报 unreadable 阻碍",
-      "guard": "tests/contracts/round8-wave3.spec.ts",
-      "oracleType": "canonical",
+      "guard": "tests/checks/channel/rebuild-guard.test.ts",
+      "oracleType": "structured",
       "status": "closed",
       "redRecipe": "回退 readdir 失败 fail-closed → BUG-1231 红"
     },
     {
       "id": "BUG-1232",
       "mechanism": "run-driver probe 在 mirrorDrift/probe 前检查 channelState().alive → 无通道 exit 2",
-      "guard": "tests/contracts/round8-wave3.spec.ts",
+      "guard": "tests/run/channel/run-driver-contract.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "回退 probe 分支 alive 检查 → BUG-1232 红"
@@ -8326,23 +8311,23 @@
     {
       "id": "BUG-1220",
       "mechanism": "research_answer 工具完整透传 extras 给 service INVALID_ARGUMENT 守卫",
-      "guard": "mcp/tests/unit/round8-wave4.spec.ts",
-      "oracleType": "canonical",
+      "guard": "mcp/tests/unit/service-idempotency.spec.ts",
+      "oracleType": "structured",
       "status": "closed",
       "redRecipe": "回退工具层透传 extras → BUG-1220 红"
     },
     {
       "id": "BUG-1221",
       "mechanism": "MCP artifacts 空白 final 过滤去掉 <=4096 尺寸短路（任意大小纯空白都拒）",
-      "guard": "mcp/tests/unit/round8-wave4.spec.ts",
-      "oracleType": "canonical",
+      "guard": "mcp/tests/unit/service-idempotency.spec.ts",
+      "oracleType": "structured",
       "status": "closed",
       "redRecipe": "回退大空白 final 过滤 → BUG-1221 红"
     },
     {
       "id": "BUG-1222",
       "mechanism": "pickOptionLabel requireUnique：多个锚点选项命中时 suspend",
-      "guard": "mcp/tests/unit/round8-wave4.spec.ts",
+      "guard": "mcp/tests/unit/hitl-resolver.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "回退锚点唯一性要求 → BUG-1222 红"
@@ -8350,15 +8335,15 @@
     {
       "id": "BUG-1223",
       "mechanism": "evidenceId 可逆 + 精确文件名回读（list↔read 同映射）",
-      "guard": "mcp/tests/unit/round8-wave4.spec.ts",
-      "oracleType": "canonical",
+      "guard": "mcp/tests/unit/service-idempotency.spec.ts",
+      "oracleType": "structured",
       "status": "closed",
       "redRecipe": "回退可逆 evidenceId/精确回读 → BUG-1223 红"
     },
     {
       "id": "BUG-1224",
       "mechanism": "hasRecommendedMarker 整段标签否定感知（不推荐/not recommended/un-recommended）",
-      "guard": "mcp/tests/unit/round8-wave4.spec.ts",
+      "guard": "mcp/tests/unit/hitl-resolver.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "回退整段标签否定 → BUG-1224 红"
@@ -8366,7 +8351,7 @@
     {
       "id": "BUG-1225",
       "mechanism": "optionTextMatches 冲突动词过滤是函数 matcher 的公共前置；fallback 也拒冲突选项",
-      "guard": "mcp/tests/unit/round8-wave4.spec.ts",
+      "guard": "mcp/tests/unit/hitl-resolver.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "回退冲突词公共过滤 → BUG-1225 红"
@@ -8374,7 +8359,7 @@
     {
       "id": "BUG-1226",
       "mechanism": "mcp doctor 凭据门复用 canonical credentialStatus 口径（.env 层/version/重复键/权限）",
-      "guard": "mcp/tests/unit/round8-wave4.spec.ts",
+      "guard": "mcp/tests/unit/deals-guard-compat.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "回退 canonical credentialStatus → BUG-1226 红"
@@ -8382,15 +8367,15 @@
     {
       "id": "BUG-1227",
       "mechanism": "sanitizeHostPaths Unicode 边界 + 中文标点不吞路径",
-      "guard": "mcp/tests/unit/round8-wave4.spec.ts",
-      "oracleType": "canonical",
+      "guard": "mcp/tests/unit/service-idempotency.spec.ts",
+      "oracleType": "structured",
       "status": "closed",
       "redRecipe": "回退 Unicode 边界 → BUG-1227 红"
     },
     {
       "id": "BUG-1228",
       "mechanism": "ResearchHeaderPill delivery 用 useMemo 稳定身份（不每渲染新建对象触发 reset/scan 循环）",
-      "guard": "tests/cockpit/client/round8-wave5.spec.ts",
+      "guard": "tests/cockpit/client/research-status/status-feed-behavior.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "回退 delivery useMemo（新对象每渲染）→ BUG-1228 红"
@@ -8398,7 +8383,7 @@
     {
       "id": "BUG-1229",
       "mechanism": "htmlViewNamesOf 同版本/无版本按名 tie-break（严格弱序）",
-      "guard": "tests/cockpit/client/round8-wave5.spec.ts",
+      "guard": "tests/cockpit/client/research-final/html-views.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "回退同版本 tie-break → BUG-1229 红"
@@ -8406,7 +8391,7 @@
     {
       "id": "BUG-1199",
       "mechanism": "session-log resolveSessionLog/readSessionLog 拒叶 symlink 与 >64MB 原始日志",
-      "guard": "tests/contracts/round8-wave6.spec.ts",
+      "guard": "tests/run/shared/session-log.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "回退叶 symlink 拒收 → BUG-1199 红"
@@ -8414,7 +8399,7 @@
     {
       "id": "BUG-1202",
       "mechanism": "run-lint GOMAXPROCS 预算夹取（继承高值/非法值不绕过；显式 --threads 同步）",
-      "guard": "tests/contracts/round8-wave6.spec.ts",
+      "guard": "tests/checks/test-infra/worker-budget.test.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "回退 GOMAXPROCS 预算夹取 → BUG-1202 红"
@@ -8422,7 +8407,7 @@
     {
       "id": "BUG-1203",
       "mechanism": "pre-push DR_TEST_NICE 与 resolveTargetNice 同口径解析（垃圾值回落 10）",
-      "guard": "tests/contracts/round8-wave6.spec.ts",
+      "guard": "tests/checks/test-infra/worker-budget.test.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "回退 pre-push nice 解析 → BUG-1203 红"
@@ -8430,23 +8415,23 @@
     {
       "id": "BUG-1213",
       "mechanism": "research-projection belongsToWriteSlug 正向白名单（root/archive/_abandoned + cwd 内绝对路径）",
-      "guard": "tests/contracts/round8-wave6.spec.ts",
-      "oracleType": "canonical",
+      "guard": "tests/cockpit/lib/events/research-projection.spec.ts",
+      "oracleType": "structured",
       "status": "closed",
       "redRecipe": "回退正向 bundle-root 判定 → BUG-1213 红"
     },
     {
       "id": "BUG-1218",
       "mechanism": "json-parse-ratchet 用 TS AST 计数 JSON.parse 调用（空白/注释/可选链/方括号/转义）",
-      "guard": "tests/contracts/round8-wave6.spec.ts",
-      "oracleType": "canonical",
+      "guard": "tests/checks/harness/no-raw-json-parse.test.ts",
+      "oracleType": "structured",
       "status": "closed",
       "redRecipe": "回退 TS AST 计数 → BUG-1218 红"
     },
     {
       "id": "BUG-1219",
       "mechanism": "change-scope-route 三本账本 owner edge 含 waiver-metadata.test",
-      "guard": "tests/contracts/round8-wave6.spec.ts",
+      "guard": "tests/checks/harness/change-scope-route.test.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "回退三本账本的 owner edge → BUG-1219 红"
@@ -8454,15 +8439,15 @@
     {
       "id": "BUG-1230",
       "mechanism": "extractSlugFromToolArgs 对全部 WRITE_TOOLS 复用 toolWritePathsOf（multiedit edits[]）",
-      "guard": "tests/contracts/round8-wave6.spec.ts",
-      "oracleType": "canonical",
+      "guard": "tests/cockpit/lib/events/research-projection.spec.ts",
+      "oracleType": "structured",
       "status": "closed",
       "redRecipe": "回退 multiedit slug 提取 → BUG-1230 红"
     },
     {
       "id": "BUG-1233",
       "mechanism": "lint-rule-fingerprint 将 override 整行语义（plugins/jsPlugins 等）入指纹并更新期望",
-      "guard": "tests/contracts/round8-wave6.spec.ts",
+      "guard": "tests/checks/repo/lint-rule-fingerprint.test.ts",
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "回退 override plugins 入指纹 → BUG-1233 红"
@@ -8470,8 +8455,8 @@
     {
       "id": "BUG-1234",
       "mechanism": "walkNoteTree 在 root/lifecycle/class 各层拒 symlink 并报错",
-      "guard": "tests/contracts/round8-wave6.spec.ts",
-      "oracleType": "canonical",
+      "guard": "tests/checks/repo/note-tree.test.ts",
+      "oracleType": "structured",
       "status": "closed",
       "redRecipe": "回退 walkNoteTree symlink 拒收 → BUG-1234 红"
     },

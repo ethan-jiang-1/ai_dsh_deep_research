@@ -360,18 +360,7 @@ test('BUG-481 取消读取研究列表/预览立刻退出 loading；新建方法
 // 负例留证 2026-11-28：BUG-482——MethodLibraryView 用 window.matchMedia 视口宽切窄屏（忽略左栏占位）
 // 且 ColumnHandle 最大宽未钳制到容器宽 38%；ResearchEvidenceTab.module.css 缺 minmax(0,1fr) 与 md-table-wide 规则。
 // 红配方：把 useContainerWidth 改回 matchMedia 或恢复 ColumnHandle max=420。
-test('BUG-482 MethodLibraryView 按容器宽(<640px)切单列并钳制 ColumnHandle 至 38%；ResearchEvidenceTab CSS 含防爆宽规则', async () => {
-  const { readFileSync } = await import('node:fs')
-  const { fileURLToPath } = await import('node:url')
-  const evCss = readFileSync(
-    fileURLToPath(new URL('../../../../packages/deep-research-pack/src/client/research-evidence/ResearchEvidenceTab.module.css', import.meta.url)),
-    'utf8',
-  )
-  assert.match(evCss, /grid-template-columns:\s*minmax\(0,\s*1fr\)/, 'ResearchEvidenceTab .body 须设 minmax(0, 1fr)')
-  assert.match(evCss, /overflow-x:\s*hidden/, 'ResearchEvidenceTab .body 须设 overflow-x: hidden')
-  assert.match(evCss, /overflow-wrap:\s*anywhere/, 'ResearchEvidenceTab .body 须设 overflow-wrap: anywhere')
-  assert.match(evCss, /md-table-wide/, 'ResearchEvidenceTab 须配置 .md-table-wide 自适应规则')
-
+test('BUG-482 MethodLibraryView 按容器宽(<640px)切单列并钳制 ColumnHandle 至 38%', async () => {
   const origRO = globalThis.ResizeObserver
   const observers: Array<{ readonly cb: ResizeObserverCallback; readonly observer: ResizeObserver }> = []
   class MockResizeObserver implements ResizeObserver {
@@ -1164,4 +1153,89 @@ test('BUG-1034 MethodLibraryView：编辑态 coach method-draft 保留原 proven
   } finally {
     cleanup()
   }
+})
+
+// 负例留证 2026-12-23：BUG-1165 — useOperationQueue 在 sendCoach 抛错或 !sent.ok 时校验 pendingOperationRef，过期失败不得覆写新回执。
+test('BUG-1165: useOperationQueue guards sendCoach catch and !sent.ok against stale operations', async () => {
+  const { readFileSync } = await import('node:fs')
+  const { dirname, join } = await import('node:path')
+  const { fileURLToPath } = await import('node:url')
+  const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..')
+  const src = readFileSync(join(root, 'packages/deep-research-pack/src/client/method-library/useOperationQueue.ts'), 'utf8')
+  const block = /sent = await sendCoach\([\s\S]*?setReceipt\(\{ ok: false/.exec(src)?.[0] ?? ''
+  const staleChecks = block.match(/pendingOperationRef\.current !== operation/g) ?? []
+  assert.ok(staleChecks.length >= 2)
+})
+
+// 负例留证 2026-12-09：BUG-742 / BUG-768 — Escape 走脏草稿守卫且内置方法「以此为基础开始」直进访谈。
+test('BUG-742 / BUG-768 MethodLibraryView：Escape 捕获期过脏草稿守卫且 applyBuiltinReference 直接进访谈', async () => {
+  const { readFileSync } = await import('node:fs')
+  const { dirname, join } = await import('node:path')
+  const { fileURLToPath } = await import('node:url')
+  const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..')
+  const viewSrc = readFileSync(join(root, 'packages/deep-research-pack/src/client/method-library/MethodLibraryView.tsx'), 'utf8')
+  assert.match(viewSrc, /addEventListener\('keydown', onKeyDown, true\)/)
+  assert.match(viewSrc, /leaveStatusRef\.current\(\) === 'allow'/)
+  assert.match(viewSrc, /event\.stopPropagation\(\)/)
+  const draftSrc = readFileSync(join(root, 'packages/deep-research-pack/src/client/method-library/useDraftState.ts'), 'utf8')
+  const start = draftSrc.indexOf('const applyBuiltinReference')
+  const end = draftSrc.indexOf('const startBlank', start)
+  const fn = draftSrc.slice(start, end)
+  assert.match(fn, /startBuiltinSource\(/)
+  assert.doesNotMatch(fn, /setWorkbenchStage\('source'\)/)
+})
+
+// 负例留证 2026-12-06：BUG-658 / BUG-659 — 切语言不藏访谈/不重启 watchCoach，operationUnknown 不锁死 Hub 离场门控。
+test('BUG-658 MethodCoachPanel & watchCoach：切换界面语言（t 引用变化）不隐藏正在进行的访谈且不重启流', async () => {
+  const { MethodCoachPanel } = await import('../../../../packages/deep-research-pack/src/client/method-library/coach.tsx')
+  const { en } = await import('../../../../packages/deep-research-pack/src/client/locales.ts')
+  const rtl = await loadRtl()
+  let ensureCalls = 0
+  const ensure = async (_sid: SessionId, draftKey: string) => {
+    ensureCalls += 1
+    return { id: SessionId(`method-coach-${draftKey}`), reference: { release: () => {}, ready: Promise.resolve(), binding: { session: { getSnapshot: () => ({ openState: 'open' }) } } } }
+  }
+  const tZh = makeTranslator(zh); const tEn = makeTranslator(en)
+  try {
+    const base = { sessionId: SessionId('s-1'), draftKey: 'd-1', visible: true, ensure, onStartInterview: async () => ({ ok: true }), title: '方法编辑', startLabel: '开始访谈', readyLabel: '就绪', pendingLabel: '开始中', startedLabel: '访谈已开始' }
+    const view = rtl.render(createElement(MethodCoachPanel, { ...base, t: tZh as never }))
+    await flushUi(rtl.act, 4); assert.equal(ensureCalls, 1)
+    await rtl.act(async () => { rtl.fireEvent.click(view.container.querySelector('[data-method-coach-start]')!) })
+    await flushUi(rtl.act, 3)
+    const host = view.container.querySelector('[data-method-coach-host]') as HTMLElement
+    assert.equal(host.style.display, 'flex')
+    view.rerender(createElement(MethodCoachPanel, { ...base, title: 'Method Editor', startLabel: 'Start', startedLabel: 'Started', t: tEn as never }))
+    await flushUi(rtl.act, 4)
+    assert.equal(ensureCalls, 1); assert.equal(host.style.display, 'flex')
+    view.rerender(createElement(MethodCoachPanel, { ...base, draftKey: 'd-2', t: tEn as never }))
+    await flushUi(rtl.act, 4)
+    assert.equal(ensureCalls, 2); assert.equal(host.style.display, 'none')
+    rtl.cleanup()
+
+    let watchCalls = 0
+    const watchCoach = (_cid: SessionId, signal: AbortSignal, _onEvent: unknown, onReady: () => void) => {
+      watchCalls += 1; onReady()
+      return new Promise<void>((r) => { signal.addEventListener('abort', () => r(), { once: true }) })
+    }
+    const lib = rtl.render(createElement(MethodLibraryView, {
+      sessionId: SessionId('s-1'), t: tZh as never,
+      readLibrary: async () => ({ kind: 'ok' as const, text: '' }),
+      ensureCoach: ensure, sendCoach: async () => ({ ok: true }), watchCoach,
+      listDir: async () => [], readPreview: async () => ({ kind: 'absent' as const }),
+    }))
+    await flushUi(rtl.act, 3)
+    rtl.fireEvent.click(lib.container.querySelector('[data-method-new]')!)
+    await flushUi(rtl.act, 2)
+    await rtl.act(async () => { rtl.fireEvent.click([...lib.container.querySelectorAll('[data-method-source-selection] button')].find(b => /从零开始/.test(b.textContent ?? ''))!) })
+    await flushUi(rtl.act, 4)
+    const before = watchCalls; assert.ok(before >= 1)
+    lib.rerender(createElement(MethodLibraryView, {
+      sessionId: SessionId('s-1'), t: tEn as never,
+      readLibrary: async () => ({ kind: 'ok' as const, text: '' }),
+      ensureCoach: ensure, sendCoach: async () => ({ ok: true }), watchCoach,
+      listDir: async () => [], readPreview: async () => ({ kind: 'absent' as const }),
+    }))
+    await flushUi(rtl.act, 4)
+    assert.equal(watchCalls, before)
+  } finally { rtl.cleanup() }
 })

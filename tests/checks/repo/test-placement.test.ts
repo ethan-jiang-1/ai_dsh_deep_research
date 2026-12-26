@@ -9,6 +9,8 @@
 // 红配方 = 把 `.ts` 从 SUPPORT_EXT 删掉（`.ts` 助手用例红），或删未知扩展名兜底（`.py` 用例红）。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
+import { readdirSync } from 'node:fs'
+import { join } from 'node:path'
 import {
   CHECK_OWNERS, CLIENT_SUBS, COCKPIT_LIB_DOMAINS, PACK_SURFACES, RUN_OWNERS,
   isTestFile, placementIssues,
@@ -119,4 +121,12 @@ test('EXP-009 未知域下的 -helpers 支撑模块也必须报未知测试域',
   const firstIssue = issues[0]
   assert.ok(firstIssue !== undefined)
   assert.match(firstIssue, /未知测试域/)
+})
+
+test('盘面正本：tests/ 顶层目录均在允许测试域闭集内', () => {
+  const entries = readdirSync(join(import.meta.dirname, '../..'), { withFileTypes: true })
+  const dirs = entries.filter(e => e.isDirectory() && e.name !== 'fixtures' && e.name !== '_tmp').map(e => e.name)
+  for (const d of dirs) {
+    assert.ok(['checks', 'cockpit', 'contracts', 'pack', 'run', 'vendor'].includes(d), `未知测试域目录：${d}`)
+  }
 })

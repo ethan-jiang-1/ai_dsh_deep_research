@@ -207,3 +207,9 @@ test('BUG-1120 write-boundary：解析 -z NUL 路径，拦截 prod-secrets.env.e
     { status: 'R', oldPath: 'old name.md', path: 'new name.md' },
   ])
 })
+
+// 负例留证 2026-12-23：BUG-1196 — ARCHIVED_NOTE_RE 对 macOS APFS 大小写不敏感。
+test('BUG-1196: write-boundary ARCHIVED_NOTE_RE is case-insensitive for macOS APFS', () => {
+  const r = evaluateStagedWriteBoundary({ stagedEntries: [{ status: 'M', path: 'Notes/Archived/process/2026-01-01-foo.md' }] })
+  assert.equal(r.ok, false)
+})

@@ -71,3 +71,15 @@ test('V6.1 R1 finalViewSetSignature：视图集合签名（类型级变化检测
   // 空 → 稳定
   assert.equal(finalViewSetSignatureOf([]), finalViewSetSignatureOf([]))
 })
+
+// 负例留证 2026-12-25：BUG-1229 — 同版本 HTML 视图排序/签名/择优顺序无关且确定。
+test('BUG-1229: same-version HTML views sort/signature/selection are deterministic and order-independent', async () => {
+  const { finalViewSetSignatureOf, htmlViewNameForVersion, htmlViewNamesOf } = await import('../../../../packages/deep-research-pack/src/client/research-final/html-views.ts')
+  const a = ['report-v1.html', 'dashboard-v1.html']
+  const b = [...a].reverse()
+  assert.deepEqual(htmlViewNamesOf(a), ['dashboard-v1.html', 'report-v1.html'])
+  assert.deepEqual(htmlViewNamesOf(b), htmlViewNamesOf(a))
+  assert.equal(finalViewSetSignatureOf(a), finalViewSetSignatureOf(b))
+  assert.equal(htmlViewNameForVersion(a, 1), 'dashboard-v1.html')
+  assert.equal(htmlViewNameForVersion(b, 1), 'dashboard-v1.html')
+})

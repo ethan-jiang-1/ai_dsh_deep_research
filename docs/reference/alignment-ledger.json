@@ -1254,7 +1254,7 @@
       "verdict": "adapted",
       "landing": [
         "packages/deep-research-pack/src/client/start-and-chrome/research-commands.ts",
-        "tests/cockpit/shared/research-bugs-657-679.spec.ts",
+        "tests/cockpit/client/research-sidebar.spec.ts",
         "notes/implemented/process/2026-12-15-vendor-pin-bump-030rc2.md"
       ],
       "note": "上轮 pin 已消费大部分条目；本轮补做 shared-search-filter 到 TextSearchIndex，并登记缺失的版本目录"

@@ -8,6 +8,7 @@ import {
   RESEARCH_RUN_PROJECTION_KEY,
   applyResearchRunEvent,
   classifyHitlCard,
+  isProjectionReopened,
   isSessionProtocolLocked,
   foldResearchRunEvents,
   initialResearchRunState,
@@ -18,6 +19,8 @@ import {
   type ResearchRunProjection,
   type ResearchSessionsSnapshotLike,
 } from '../../../../packages/deep-research-pack/src/lib/events/research-projection.ts'
+import { foldHitlPending } from '../../../../packages/deep-research-pack/src/lib/events/hitl-fold.ts'
+import { extractSlugFromToolArgs } from '../../../../packages/deep-research-pack/src/lib/events/journal-wire.ts'
 
 test('空流与非研究事件：严格保持 idle 且无关事件返回原状态引用(Object.is)', () => {
   const s0 = initialResearchRunState({ createdAt: 1700000000000 })
@@ -797,4 +800,68 @@ test('BUG-1038 classifyHitlCard：散文提及 finalize 不误判 hitl2_delivery
     classifyHitlCard({ questions: [{ options: [{ label: '按现稿定稿（Recommended）' }] }] }),
     'hitl2_delivery',
   )
+})
+
+// 负例留证 2026-12-23：BUG-1140 / BUG-1151 / BUG-1152 / BUG-1213 / BUG-1230 — 交付对齐、pending 误锁、复开边界与 multiedit slug 绑定。
+test('BUG-1140: deliverables/presented aligns slug with deliveredPath across bundles', () => {
+  const p = foldResearchRunEvents([
+    { type: 'tool/call', time: 1, data: { name: 'write', callId: 'w1', turn: 1, arguments: JSON.stringify({ path: 'drt_a/question.md' }) } },
+    { type: 'deliverables/presented', time: 2, data: { turn: 1, callId: 'p1', files: [{ path: 'drt_b/final/v1.md' }] } },
+  ], { cwd: '/ws' })
+  assert.equal(p.deliveredPath, 'drt_b/final/v1.md')
+  assert.equal(p.slug, 'b')
+})
+
+test('BUG-1151: free-text containing "pending":true does not lock hitl_pending', () => {
+  const ev = [
+    { type: 'tool/call', time: 1, data: { name: 'ask_user_question', callId: 'a1', turn: 1, arguments: JSON.stringify({ questions: [{ id: 'hitl2_delivery' }] }) } },
+    { type: 'tool/result', time: 2, data: { message: { toolCallId: 'a1', content: [{ type: 'text', text: 'User answered: {"pending":true}' }] } } },
+  ]
+  assert.notEqual(foldResearchRunEvents(ev).phase, 'hitl_pending')
+  assert.equal(foldHitlPending(ev).pending, false)
+
+  const realTimed = [
+    { type: 'tool/call', time: 1, data: { name: 'ask_user_question', callId: 'a1', turn: 1, arguments: JSON.stringify({ questions: [{ id: 'hitl2_delivery' }] }) } },
+    { type: 'tool/result', time: 2, data: { message: { toolCallId: 'a1', content: [{ type: 'text', text: '{"pending":true}' }] } } },
+  ]
+  assert.equal(foldHitlPending(realTimed).pending, true)
+})
+
+test('BUG-1152: writing notes/drt_a/scratch.md does not reopen delivered drt_a', () => {
+  const p = foldResearchRunEvents([
+    { type: 'tool/call', time: 1, data: { name: 'write', callId: 'w1', turn: 1, arguments: JSON.stringify({ path: 'drt_a/question.md' }) } },
+    { type: 'deliverables/presented', time: 2, data: { turn: 1, callId: 'p1', files: [{ path: 'drt_a/final/v1.md' }] } },
+    { type: 'tool/call', time: 3, data: { name: 'write', callId: 'w2', turn: 2, arguments: JSON.stringify({ path: 'notes/drt_a/scratch.md' }) } },
+  ], { cwd: '/ws' })
+  assert.equal(p.reopenedAt, null)
+  assert.equal(isProjectionReopened(p), false)
+})
+
+test('BUG-1213: only workspace-root/archive/_abandoned drt_ writes reopen a delivered bundle', () => {
+  const base = [
+    { type: 'tool/call', time: 1, data: { name: 'write', callId: 'w1', turn: 1, arguments: JSON.stringify({ file_path: 'drt_a/question.md' }) } },
+    { type: 'deliverables/presented', time: 2, data: { turn: 1, callId: 'p1', files: [{ path: 'drt_a/final/v1.md' }] } },
+  ]
+  const writeAt = (path: string) => ({ type: 'tool/call', time: 3, data: { name: 'write', callId: 'w2', turn: 2, arguments: JSON.stringify({ file_path: path }) } })
+  for (const path of ['docs/drt_a/scratch.md', 'out/drt_a/scratch.md', 'tmp/drt_a/scratch.md', 'packages/drt_a/scratch.md', 'sandbox/drt_a/scratch.md', 'drt_a/../drt_a/scratch.md']) {
+    assert.equal(isProjectionReopened(foldResearchRunEvents([...base, writeAt(path)], { cwd: '/ws' })), false, path)
+  }
+  for (const path of ['drt_a/scratch.md', 'archive/drt_a/scratch.md', '_abandoned/drt_a/scratch.md', '/ws/drt_a/scratch.md']) {
+    assert.equal(isProjectionReopened(foldResearchRunEvents([...base, writeAt(path)], { cwd: '/ws' })), true, path)
+  }
+  assert.equal(isProjectionReopened(foldResearchRunEvents([...base, writeAt('/other/drt_a/scratch.md')], { cwd: '/ws' })), false)
+})
+
+test('BUG-1230: multiedit edits[] binds the slug and reopens a delivered bundle', () => {
+  const re = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/
+  const args = { edits: [{ file_path: 'drt_demo/final/v1.md' }] }
+  assert.equal(extractSlugFromToolArgs('multiedit', args, re), 'demo')
+  const events = [
+    { type: 'tool/call', time: 1, data: { name: 'multiedit', callId: 'c1', turn: 1, arguments: JSON.stringify(args) } },
+    { type: 'deliverables/presented', time: 2, data: { turn: 1, callId: 'p1', files: [{ path: 'drt_demo/final/v1.md' }] } },
+    { type: 'tool/call', time: 3, data: { name: 'multiedit', callId: 'c2', turn: 2, arguments: JSON.stringify(args) } },
+  ]
+  const p = foldResearchRunEvents(events, { cwd: '/ws' })
+  assert.equal(p.slug, 'demo')
+  assert.notEqual(p.reopenedAt, null)
 })

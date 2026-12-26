@@ -1,6 +1,7 @@
-// citation-linkify 回归 — 内存中转写 [来源: evidence/xx.md] 为可点链接且跳过代码块与行内代码。
+// citation-linkify 回归 — 内存中转写 [来源: evidence/xx.md] 为可点链接且跳过代码块与行内代码（外源 mdast 校验）。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
+import { fromMarkdown } from '../../../../checks/lib/test-infra/workspace-parsers.ts'
 import { linkifyEvidenceCitations } from '../../../../packages/deep-research-pack/src/lib/run/citation-linkify.ts'
 
 test('linkifyEvidenceCitations：正文转换 [来源: evidence/xx.md]，已有链接不重复，代码块与行内代码免疫', () => {
@@ -77,4 +78,24 @@ test('BUG-1045 citation-linkify：跳过完整 [label](dest) 与缩进代码，�
   assert.ok(out.includes('[evidence/foo..bar.md](evidence/foo..bar.md)'), `合法 foo..bar.md 须可链接化：${out}`)
   assert.equal(out.includes('(evidence/../secret.md)'), false, '真实 ../ 穿越必须拒绝')
   assert.ok(out.includes('[evidence/ok.md](evidence/ok.md)'))
+})
+
+// 负例留证 2026-12-23：BUG-1157 — 线性时间、转义反引号与反斜杠/编码穿越防护，并用外部 mdast 校验产出链接节点。
+test('BUG-1157: citation-linkify is linear, honors escaped backticks, and blocks backslash traversal', () => {
+  const t0 = performance.now()
+  linkifyEvidenceCitations('['.repeat(20_000) + '](')
+  assert.ok(performance.now() - t0 < 100)
+  const escaped = linkifyEvidenceCitations('\\`[来源: evidence/a.md]\\`')
+  assert.ok(escaped.includes(']('))
+  const links: string[] = []
+  const visit = (node: unknown): void => {
+    if (typeof node !== 'object' || node === null) return
+    const rec = node as { type?: unknown; url?: unknown; children?: unknown }
+    if (rec.type === 'link' && typeof rec.url === 'string') links.push(rec.url)
+    if (Array.isArray(rec.children)) for (const c of rec.children) visit(c)
+  }
+  visit(fromMarkdown(escaped))
+  assert.deepEqual(links, ['evidence/a.md'])
+  assert.equal(linkifyEvidenceCitations('[来源: evidence/a\\..\\b.md]').includes(']('), false)
+  assert.equal(linkifyEvidenceCitations('[来源: evidence/%2e%2e/b.md]').includes(']('), false)
 })

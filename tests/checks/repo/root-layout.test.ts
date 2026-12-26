@@ -6,6 +6,8 @@
 //   `未登记` 断言红；把 Note 点名检查改成恒 true → `未点名` 断言红（还原 → 绿）。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { isCalendarDate, rootLayoutProblems, topLevelShape } from '../../../checks/lib/repo/root-layout.ts'
 
 const FREEZE = '2026-12-09'
@@ -140,4 +142,11 @@ test('root-layout: 日历日校验拒绝"格式对、日期不存在"', () => {
   assert.equal(isCalendarDate('2026-13-01'), false)
   assert.equal(isCalendarDate('2026-1-1'), false)
   assert.equal(isCalendarDate(20261209), false)
+})
+
+test('盘面正本：checks/root-layout.json 条目形状与日期均合法', () => {
+  const raw = JSON.parse(readFileSync(join(import.meta.dirname, '../../../checks/root-layout.json'), 'utf8')) as { freeze?: string; entries?: Array<{ approved?: string }> }
+  assert.equal(isCalendarDate(raw.freeze), true)
+  assert.ok(Array.isArray(raw.entries) && raw.entries.length >= 10)
+  for (const e of raw.entries) assert.equal(isCalendarDate(e.approved ?? raw.freeze), true)
 })

@@ -384,3 +384,10 @@ test('BUG-871 runtime-clean：hasActiveLock 由活锁路径映射；insideRuntim
   assert.match(src, /scanLiveSessionLocks\(HARNESS_HOME/, 'collectHomeDebris 必须用活锁扫描填充 hasActiveLock')
   assert.match(src, /hasActiveLock/, 'HomeCandidate 必须带 hasActiveLock')
 })
+
+// 负例留证 2026-12-23：BUG-1191 — isUntitledEmptyProjcache 缺失 sessionListMetadata 或 blank!==true 时 fail-closed。
+test('BUG-1191: isUntitledEmptyProjcache fails closed when sessionListMetadata is absent or blank !== true', () => {
+  assert.equal(isUntitledEmptyProjcache({ record: { rows: {} } }), false)
+  assert.equal(isUntitledEmptyProjcache({ record: { rows: { title: { val: '', seq: 1 } } } }), false)
+  assert.equal(isUntitledEmptyProjcache({ record: { rows: { title: { val: '', seq: 1 }, sessionListMetadata: { val: { blank: true, lastPromptAt: null } } } } }), true)
+})

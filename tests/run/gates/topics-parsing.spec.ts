@@ -5,6 +5,8 @@
 // 让历史守卫卡的分类失真。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { parseTopicsReport } from '../../../checks/lib/gates/findings-core.ts'
 
 interface ParsedTopicEntry {
@@ -72,4 +74,10 @@ test('BUG-429：depends_on 剥括注与注记；「无（说明）」= 无依赖
     assert.deepEqual(r.topics.get('T2')?.dependsOn, expected, `depends_on: ${dep}`)
     assert.deepEqual(r.issues.filter(issue => /不存在/.test(issue)), [], `不得报假悬空：${dep}`)
   }
+})
+
+test('盘面正本：随包 templates/run/topics.md 可被 parseTopicsReport 解析且含议题节点', () => {
+  const tmpl = readFileSync(join(import.meta.dirname, '../../../packages/deep-research-pack/content/templates/run/topics.md'), 'utf8')
+  const r = parseTopicsTyped(tmpl)
+  assert.ok(r.topics.size > 0)
 })

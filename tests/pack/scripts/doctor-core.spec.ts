@@ -123,3 +123,13 @@ test('BUG-1087 / BUG-1088 / BUG-1096 doctor：重复键告警、trim DSH_HOME/wo
   const rows = expectedPackRowsOf('# name: dsh-deep-research-pack-old\n- name: "dsh-deep-research-pack"\n  name: \'dsh-deep-research-pack-sub\'\n')
   assert.deepEqual(rows, ['dsh-deep-research-pack', 'dsh-deep-research-pack-sub'], '须忽略注释行并去双引号')
 })
+
+// 负例留证 2026-12-23：BUG-1176 — 双引号 pack 行匹配与全空白 --workspace 忽略。
+test('BUG-1176: doctor-core matches double-quoted pack rows and ignores whitespace --workspace arg', async () => {
+  const { doctorWorkspaceVerdict } = await import('../../../packages/deep-research-pack/src/doctor/doctor-core.ts')
+  assert.equal(evaluateDumpConfig({ status: 0, stdout: '  name: "dsh-deep-research-pack/guards"\n', expectedRows: ['dsh-deep-research-pack/guards'] }).level, 'ok')
+  assert.equal(doctorWorkspaceVerdict({
+    workspaceArg: '   ', envWorkspace: '/tmp', settingsWorkspace: '/tmp',
+    osHome: '/Users/alice', dshHome: '/Users/alice/.dsh', packRoot: '/opt/pack',
+  }).workspace, '/tmp')
+})

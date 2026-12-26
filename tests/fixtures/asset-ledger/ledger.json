@@ -43,36 +43,6 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "mcp/tests/unit/round7-p0.spec.ts",
-      "domain": "mcp",
-      "lane": "spec",
-      "class": "unit-pure",
-      "cost": "fast-inproc",
-      "uniqueClaim": "BUG-1143: hitl-resolver suspends mixed hitl1_plan and hitl2_delivery cards",
-      "oracleType": "canonical",
-      "sunset": "随被测模块删除"
-    },
-    {
-      "path": "mcp/tests/unit/round7-wave4.spec.ts",
-      "domain": "mcp",
-      "lane": "spec",
-      "class": "unit-pure",
-      "cost": "fast-inproc",
-      "uniqueClaim": "BUG-1177: inspectBundleState reports unreadable instead of absent for symlinked claims.json",
-      "oracleType": "structured",
-      "sunset": "随被测模块删除"
-    },
-    {
-      "path": "mcp/tests/unit/round8-wave4.spec.ts",
-      "domain": "mcp",
-      "lane": "spec",
-      "class": "unit-pure",
-      "cost": "fast-inproc",
-      "uniqueClaim": "BUG-1220: research_answer passes conflicting extras to the service INVALID_ARGUMENT guard",
-      "oracleType": "canonical",
-      "sunset": "随被测模块删除"
-    },
-    {
       "path": "mcp/tests/unit/service-idempotency.spec.ts",
       "domain": "mcp",
       "lane": "spec",
@@ -559,7 +529,7 @@
       "class": "check-gate",
       "cost": "fast-inproc",
       "uniqueClaim": "publish-manifest.test.ts — 发布 manifest 剥离的纯函数矩阵（BUG-236）。",
-      "oracleType": "self-referential",
+      "oracleType": "canonical",
       "sunset": "随门禁/台账合同退役"
     },
     {
@@ -589,7 +559,7 @@
       "class": "check-gate",
       "cost": "fast-inproc",
       "uniqueClaim": "release-anchor — 发布/移交锚的变异矩阵。",
-      "oracleType": "structured",
+      "oracleType": "canonical",
       "sunset": "随门禁/台账合同退役"
     },
     {
@@ -599,7 +569,7 @@
       "class": "check-gate",
       "cost": "fast-inproc",
       "uniqueClaim": "root-layout.test.ts — 根目录 tracked 顶层白名单判据的边界形态负控（keyless 纯 fs）。",
-      "oracleType": "self-referential",
+      "oracleType": "canonical",
       "sunset": "随门禁/台账合同退役"
     },
     {
@@ -659,7 +629,7 @@
       "class": "check-gate",
       "cost": "fast-inproc",
       "uniqueClaim": "smoke 车道选择契约（W0-10）——`test:e2e`/`test:entry` 只跑 registry 里对应 lane 的条目：",
-      "oracleType": "self-referential",
+      "oracleType": "canonical",
       "sunset": "随门禁/台账合同退役"
     },
     {
@@ -679,7 +649,7 @@
       "class": "check-gate",
       "cost": "fast-inproc",
       "uniqueClaim": "tests/ 落点闭集的纯函数负控（BUG-191：全集 − 已知子集 = 空）。",
-      "oracleType": "self-referential",
+      "oracleType": "canonical",
       "sunset": "随门禁/台账合同退役"
     },
     {
@@ -869,7 +839,7 @@
       "class": "check-gate",
       "cost": "fast-inproc",
       "uniqueClaim": "unknown-readers 回归 — 外部数据边界（JSON / CLI / env / 子进程输出 / RPC 载荷）收窄的唯一正本。",
-      "oracleType": "self-referential",
+      "oracleType": "canonical",
       "sunset": "随门禁/台账合同退役"
     },
     {
@@ -1193,16 +1163,6 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/client/exploratory-round5-ui-contracts.spec.ts",
-      "domain": "cockpit",
-      "lane": "spec",
-      "class": "unit-pure",
-      "cost": "fast-inproc",
-      "uniqueClaim": "exploratory-round5-ui-contracts.spec.ts — 第五轮探索批中无独立组件测试的 UI 修复守卫（源码形状 + 打印/布局契约）。",
-      "oracleType": "canonical",
-      "sunset": "随被测模块删除"
-    },
-    {
       "path": "tests/cockpit/client/final-availability-store.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
@@ -1383,36 +1343,6 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/client/research-bugs-640-656.spec.ts",
-      "domain": "cockpit",
-      "lane": "spec",
-      "class": "unit-pure",
-      "cost": "fast-inproc",
-      "uniqueClaim": "research-bugs-640-656.spec.ts — BUG-640…656 批修复的类级守卫（每例测试名带卡号，`--test-name-pattern` 可单卡重放）。",
-      "oracleType": "canonical",
-      "sunset": "随被测模块删除"
-    },
-    {
-      "path": "tests/cockpit/client/research-bugs-771.spec.ts",
-      "domain": "cockpit",
-      "lane": "spec",
-      "class": "unit-pure",
-      "cost": "fast-inproc",
-      "uniqueClaim": "research-bugs-771.spec.ts — BUG-771：交付过的报告被重新打开重跑时，顶栏胶囊必须显示「重跑中」",
-      "oracleType": "canonical",
-      "sunset": "随被测模块删除"
-    },
-    {
-      "path": "tests/cockpit/client/research-bugs-772.spec.ts",
-      "domain": "cockpit",
-      "lane": "spec",
-      "class": "unit-pure",
-      "cost": "fast-inproc",
-      "uniqueClaim": "research-bugs-772.spec.ts — BUG-772：终稿文件已不在盘的交付仍亮「报告已就绪」并占「研究报告」书架。",
-      "oracleType": "canonical",
-      "sunset": "随被测模块删除"
-    },
-    {
       "path": "tests/cockpit/client/research-commands-shortcuts.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
@@ -1430,6 +1360,16 @@
       "cost": "fast-inproc",
       "uniqueClaim": "brief-view.spec.ts — BriefView / FinalToolbar / ResearchFinalTab 简报总览、16:9 演示、证据联动与 HTML 导出回归。",
       "oracleType": "canonical",
+      "sunset": "随被测模块删除"
+    },
+    {
+      "path": "tests/cockpit/client/research-final/final-bundle-state.spec.ts",
+      "domain": "cockpit",
+      "lane": "spec",
+      "class": "unit-pure",
+      "cost": "fast-inproc",
+      "uniqueClaim": "final-bundle-state.spec.ts — 终稿页签判别联合状态机（finalBundleReducer + useFinalBundleLoader）契约（C4.4）。",
+      "oracleType": "structured",
       "sunset": "随被测模块删除"
     },
     {
@@ -1609,16 +1549,6 @@
       "class": "unit-pure",
       "cost": "fast-inproc",
       "uniqueClaim": "research-turn.spec.ts — Turn 级里程碑 fold 与 ResearchMilestoneCard 组件回归。",
-      "oracleType": "canonical",
-      "sunset": "随被测模块删除"
-    },
-    {
-      "path": "tests/cockpit/client/round8-wave5.spec.ts",
-      "domain": "cockpit",
-      "lane": "spec",
-      "class": "unit-pure",
-      "cost": "fast-inproc",
-      "uniqueClaim": "BUG-1228: delivered + question.md settles instead of looping question.md reads",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
@@ -2028,8 +1958,8 @@
       "lane": "spec",
       "class": "unit-pure",
       "cost": "fast-inproc",
-      "uniqueClaim": "citation-linkify 回归 — 内存中转写 [来源: evidence/xx.md] 为可点链接且跳过代码块与行内代码。",
-      "oracleType": "self-referential",
+      "uniqueClaim": "citation-linkify 回归 — 内存中转写 [来源: evidence/xx.md] 为可点链接且跳过代码块与行内代码（外源 mdast 校验）。",
+      "oracleType": "external",
       "sunset": "随被测模块删除"
     },
     {
@@ -2059,7 +1989,7 @@
       "class": "unit-pure",
       "cost": "fast-inproc",
       "uniqueClaim": "evidence-matrix 回归 — topics.md × evidence/*.md 解析、矩阵统计与五态降级。",
-      "oracleType": "self-referential",
+      "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
     {
@@ -2283,16 +2213,6 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/shared/research-bugs-657-679.spec.ts",
-      "domain": "cockpit",
-      "lane": "spec",
-      "class": "unit-pure",
-      "cost": "fast-inproc",
-      "uniqueClaim": "research-bugs-657-679.spec.ts — BUG-657…679 批修复的类级守卫（每例测试名带卡号，`--test-name-pattern` 可单卡重放）。",
-      "oracleType": "canonical",
-      "sunset": "随被测模块删除"
-    },
-    {
       "path": "tests/cockpit/shared/ui-perturbation-contract.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
@@ -2369,106 +2289,6 @@
       "class": "contract",
       "cost": "fast-inproc",
       "uniqueClaim": "rerun 不满转接层 · 跨面契约 — 词表/选项/报告末节/只读出口在三处文本与两个组件里必须同源。",
-      "oracleType": "canonical",
-      "sunset": "随被测模块删除"
-    },
-    {
-      "path": "tests/contracts/round7-p0.spec.ts",
-      "domain": "contracts",
-      "lane": "spec",
-      "class": "contract",
-      "cost": "fast-inproc",
-      "uniqueClaim": "BUG-1135: upsertMethodEntry rejects provenance that injects default mark or headings",
-      "oracleType": "canonical",
-      "sunset": "随被测模块删除"
-    },
-    {
-      "path": "tests/contracts/round7-wave1.spec.ts",
-      "domain": "contracts",
-      "lane": "spec",
-      "class": "contract",
-      "cost": "fast-inproc",
-      "uniqueClaim": "BUG-1151: free-text containing ",
-      "oracleType": "canonical",
-      "sunset": "随被测模块删除"
-    },
-    {
-      "path": "tests/contracts/round7-wave2.spec.ts",
-      "domain": "contracts",
-      "lane": "spec",
-      "class": "contract",
-      "cost": "fast-inproc",
-      "uniqueClaim": "BUG-1160: builtin-display guards against prototype keys",
-      "oracleType": "canonical",
-      "sunset": "随被测模块删除"
-    },
-    {
-      "path": "tests/contracts/round7-wave3.spec.ts",
-      "domain": "contracts",
-      "lane": "spec",
-      "class": "contract",
-      "cost": "fast-inproc",
-      "uniqueClaim": "BUG-1166: toolWritePathsOf extracts targets from multiedit args.edits[]",
-      "oracleType": "canonical",
-      "sunset": "随被测模块删除"
-    },
-    {
-      "path": "tests/contracts/round7-wave4.spec.ts",
-      "domain": "contracts",
-      "lane": "spec",
-      "class": "contract",
-      "cost": "fast-inproc",
-      "uniqueClaim": "BUG-1190: classifyDrift rejects path traversal and absolute paths",
-      "oracleType": "canonical",
-      "sunset": "随被测模块删除"
-    },
-    {
-      "path": "tests/contracts/round7-wave5.spec.ts",
-      "domain": "contracts",
-      "lane": "spec",
-      "class": "contract",
-      "cost": "fast-inproc",
-      "uniqueClaim": "round7-wave5.spec.ts — Round 7 Wave 5 regression guards (BUG-1182–1188, keyless pure tests).",
-      "oracleType": "canonical",
-      "sunset": "随被测模块删除"
-    },
-    {
-      "path": "tests/contracts/round8-wave1.spec.ts",
-      "domain": "contracts",
-      "lane": "spec",
-      "class": "contract",
-      "cost": "fast-inproc",
-      "uniqueClaim": "BUG-1197: inline HTML comment inside emphasis is stripped, not whole-line masked",
-      "oracleType": "canonical",
-      "sunset": "随被测模块删除"
-    },
-    {
-      "path": "tests/contracts/round8-wave2.spec.ts",
-      "domain": "contracts",
-      "lane": "spec",
-      "class": "contract",
-      "cost": "fast-inproc",
-      "uniqueClaim": "BUG-1208: a double-backtick quote with a trailing short parenthetical is not a verdict",
-      "oracleType": "canonical",
-      "sunset": "随被测模块删除"
-    },
-    {
-      "path": "tests/contracts/round8-wave3.spec.ts",
-      "domain": "contracts",
-      "lane": "spec",
-      "class": "contract",
-      "cost": "fast-inproc",
-      "uniqueClaim": "BUG-1204: cleanup-in-flight blocks canStartScene/mustRetainLock/attach",
-      "oracleType": "canonical",
-      "sunset": "随被测模块删除"
-    },
-    {
-      "path": "tests/contracts/round8-wave6.spec.ts",
-      "domain": "contracts",
-      "lane": "spec",
-      "class": "contract",
-      "cost": "fast-inproc",
-      "uniqueClaim": "BUG-1199: a session-log symlink leaf is not selected or read; a regular log still works",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
@@ -3469,7 +3289,7 @@
       "class": "unit-pure",
       "cost": "fast-inproc",
       "uniqueClaim": "node-gate-delivery —— 交付相关门：门②/③/④、门A、终局 readiness、D28/读者版边界。",
-      "oracleType": "structured",
+      "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
     {
@@ -3709,7 +3529,7 @@
       "class": "unit-pure",
       "cost": "fast-inproc",
       "uniqueClaim": "topics 值解析回归（BUG-428 / BUG-429）：`lenses` 与 `depends_on` 的**值文法**只有一份实现。",
-      "oracleType": "self-referential",
+      "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
     {

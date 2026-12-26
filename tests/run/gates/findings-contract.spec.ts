@@ -219,3 +219,26 @@ test('BUG-1064 findings-core：支撑证据提取保留中文与大写 .MD 证�
   ].join('\n'))
   assert.deepEqual(blocks[0]?.evidence, ['evidence/证据-1.md', 'evidence/E1.MD'])
 })
+
+// 负例留证 2026-12-23：BUG-1188 — 多行支撑证据累加、F1/F01 重号与缺口卡支撑 supported 拦截。
+test('BUG-1188: findings-core accumulates multiple 支撑证据 lines, catches F1/F01 duplicates, and rejects gap cards backing supported', () => {
+  const parsed = parseFindingsOf([
+    '## F1：结论', '- 支撑证据：evidence/e1.md', '- 支撑证据：evidence/e2.md', '- gap: supported',
+  ].join('\n'))
+  assert.deepEqual(parsed[0]?.evidence, ['evidence/e1.md', 'evidence/e2.md'])
+
+  const dir = makeBundle()
+  try {
+    mkdirSync(join(dir, 'evidence'), { recursive: true })
+    writeFileSync(join(dir, 'evidence', 'e1.md'), '---\nlens: official\nsupports: T1\nquality: D\n---\n# 缺口卡\n本卡不承载任何结论\n')
+    writeFileSync(join(dir, 'findings.md'), [
+      '## F1：结论一', '- 支撑证据：evidence/e1.md', '- gap: supported', '',
+      '## F01：重复结论', '- 支撑证据：evidence/e1.md', '- gap: insufficient',
+    ].join('\n'))
+    const issues = findingsContractIssues(dir) ?? []
+    assert.equal(issues.some(i => i.includes('重复')), true)
+    assert.equal(issues.some(i => i.toLowerCase().includes('gap')), true)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

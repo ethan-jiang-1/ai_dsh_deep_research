@@ -9,7 +9,7 @@ opened: 2026-12-26
 > 去向：implemented — [ask-user-and-lead-owner-guards Note](../../../notes/implemented/feature/2026-12-26-ask-user-and-lead-owner-guards.md)（业务验收 owner：用户；已同变更归档）
 
 **问题与期望结果：** 现网 `ask_user_question` 完全无运行期硬守卫，模型常误传 `wait: -1`（真实参数名为 `timeout`）、HITL2 漏传 `timeout: -1`、计划确认卡/HITL2 漏写结构化 `id`（导致 MCP `HitlResolver` 误降级为 `clarification` 挂起）或在完全未做任何审查时提前发 HITL2；同时 `artifactOwnerRestriction` 尚未把 `topics.md`/`plan.md`/`plan/**`/`findings.md` 锁给顶层 `lead`。期望补齐 4 条零误伤 `ask_user_question` 硬守卫与 Lead 独占 4 类工件拦截，且严守全部防误伤边界。
-**当前情况：** `vendor/dsh` `tool-ask-user` 真实 Schema、`mcp/src/hitl-resolver.ts`、`client-hitl.entry.ts`、`defaults-probe.ts` 与既有单测已全部核查定性，见 [agent-schema-and-levers.md §二](../../research/shape-data-and-evals-adoption/2026-12-26-agent-schema-and-levers.md)（研究题：[shape-data-and-evals-adoption](../../research/shape-data-and-evals-adoption/README.md)）。
+**当前情况：** `vendor/dsh` `tool-ask-user` 真实 Schema、`mcp/src/hitl-resolver.ts`、`client-hitl.entry.ts`、`defaults-probe.ts` 与既有单测已全部核查定性，见 [agent-schema-and-levers.md §二](../research/shape-data-and-evals-adoption/2026-12-26-agent-schema-and-levers.md)（研究题：[shape-data-and-evals-adoption](../research/shape-data-and-evals-adoption/README.md)）。
 **未决问题：** 无。
 **下一步：** 已关闭归档，推进执行序 4/7。
 

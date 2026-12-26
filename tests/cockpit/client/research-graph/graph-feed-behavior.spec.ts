@@ -10,6 +10,7 @@ import assert from 'node:assert/strict'
 import { createElement } from 'react'
 import { SessionId } from '@deepseek-ai/dsh-session/types'
 import { useGraphFeed, type GraphFeed } from '../../../../packages/deep-research-pack/src/client/research-graph/useGraphFeed.ts'
+import { INITIAL_GRAPH_FEED_STATE, reduceGraphFeed } from '../../../../packages/deep-research-pack/src/client/research-graph/graph-state.ts'
 import type { GraphJournalFrame, ResearchGraphTabProps } from '../../../../packages/deep-research-pack/src/client/research-graph/types.ts'
 import type { RunSource } from '../../../../packages/deep-research-pack/src/lib/run/run-context.ts'
 import { toolCall } from '../../../fixtures/events.ts'
@@ -415,4 +416,43 @@ test('BUG-907 反证：5s 轮询不清空已加载 plan（plan-loading 只在 ef
   slow.resolve()
   await act(async () => { await flushMicrotasks(15) })
   assert.equal(latest?.planState, 'ready')
+})
+
+// 负例留证 2026-12-23：BUG-1162 — useGraphFeed 恢复新流后不得因 followAttempt 依赖再次中止流，且 bind-slug 仍重置重试预算。
+test('BUG-1162: useGraphFeed does not abort freshly recovered stream via followAttempt effect dep', async () => {
+  const afterRetry = reduceGraphFeed(INITIAL_GRAPH_FEED_STATE, { kind: 'follow-retry' })
+  assert.equal(afterRetry.followAttempt, 1)
+  assert.equal(reduceGraphFeed(afterRetry, { kind: 'bind-slug', slug: 'demo' }).followAttempt, 0)
+
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'], now: 1_700_000_000_000 })
+  onTestFinished(() => { vi.useRealTimers() })
+
+  let call = 0
+  let secondAborted = false
+  let latest: GraphFeed | undefined
+  const follow: ResearchGraphTabProps['follow'] = (_sid, signal) => ({
+    async *[Symbol.asyncIterator]() {
+      call += 1
+      if (call === 1) throw new Error('transient disconnect')
+      signal.addEventListener('abort', () => { secondAborted = true })
+      yield { kind: 'history', events: [toolCall({ name: 'write_file', arguments: { path: 'drt_demo/plan.md' } })] }
+      await new Promise<void>((resolve) => { signal.addEventListener('abort', () => resolve(), { once: true }) })
+    },
+  })
+  const { source } = makeMaliciousRunSource({
+    tree: { drt_demo: { 'question.md': '# Q\n', 'plan.md': VALID_PLAN } },
+  })
+  const LEAD = SessionId('s-1162')
+  const props = makeProps(LEAD, follow, () => source)
+  const view = render(createElement(Harness, { props, leadSessionId: LEAD, onFeed: (f) => { latest = f } }))
+  try {
+    await act(async () => { await flushMicrotasks(15) })
+    await act(async () => { vi.advanceTimersByTime(3_000); await flushMicrotasks(20) })
+    assert.equal(call, 2, '断连后应重连一次')
+    assert.equal(secondAborted, false, '恢复并 bind-slug 后不得因 followAttempt 重置中止新流')
+    assert.equal(latest?.planState, 'ready')
+    assert.ok(latest?.plan !== null)
+  } finally {
+    view.unmount()
+  }
 })

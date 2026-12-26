@@ -13,7 +13,7 @@ import { readFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { fetchWithFallback, markRescued, describeFailure, sanitizeUrlForLog } from '../../../packages/deep-research-pack/src/fetch-fallback/orchestrate.ts'
-import { PROVIDER_ID } from '../../../packages/deep-research-pack/src/fetch-fallback/policy.ts'
+import { PROVIDER_ID, visibleTextOf } from '../../../packages/deep-research-pack/src/fetch-fallback/policy.ts'
 import { researchRoles } from '../../../checks/lib/shared/roles.ts'
 
 import type { FallbackDeps, FallbackLogger, FallbackSettings, FetchOutcome, FetchRequest } from '../../../packages/deep-research-pack/src/fetch-fallback/orchestrate.ts'
@@ -511,4 +511,25 @@ test('BUG-1018 fetch-fallback：Config 拒 200、abort 错误码统一、DNS 受
   ))
   assert.ok(Date.now() - start < 500, '挂起 DNS 必须在剩余预算内及时退出')
   assert.equal(hHangingDns.calls.api, 0)
+})
+
+// 负例留证 2026-12-23：BUG-1169 / BUG-1170 — HTML 剥离线性时间与重定向私网拒回退。
+test('BUG-1169: visibleTextOf strips HTML linearly without O(N^2) backtracking', () => {
+  const t0 = performance.now()
+  visibleTextOf('<'.repeat(25_000))
+  assert.ok(performance.now() - t0 < 80)
+  assert.equal(visibleTextOf('<p>Hello&nbsp;<b>World</b></p>'), 'Hello World')
+})
+
+test('BUG-1170: fetchWithFallback skips API rescue when localOutcome.url redirected to metadata/private IP', async () => {
+  let apiCalled = false
+  await fetchWithFallback({
+    local: async () => ({ url: 'http://169.254.169.254/latest/meta-data/', statusCode: 503, body: { kind: 'text', content: 'err' }, truncated: false }),
+    api: async (req: { url: string }) => { apiCalled = true; return { url: req.url, statusCode: 200, body: { kind: 'text', content: 'ok' }, truncated: false } },
+    deadline: (_sig: AbortSignal | undefined, ms: number) => AbortSignal.timeout(ms),
+    makeError: (m: string, c: string) => Object.assign(new Error(m), { code: c }),
+    now: () => 1000,
+    resolveHost: async () => ['93.184.216.34'],
+  } as never, { enabled: true, localTimeoutMs: 50, totalBudgetMs: 100, fallbackOnStatus: [503], apiKeyEnv: 'TEST_API_KEY_ENV' }, { url: 'https://public-redirect.example/' })
+  assert.equal(apiCalled, false)
 })

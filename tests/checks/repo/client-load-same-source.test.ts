@@ -24,3 +24,11 @@ test('client-load 会话定位走 web-ui-nav.openSessionById，不赖默认视�
   assert.match(src, /openSessionById\(/)
   assert.doesNotMatch(src, /(?:const|function)\s+(?:openSessionByRowKey|clickRowByText)\b/)
 })
+
+// 负例留证 2026-12-25：BUG-1206 — client-load boot() 在任何失败到达外层 catch 前即记录 PORT = port。
+test('BUG-1206: client-load boot() records the attempted port before any failure can reach the outer catch', () => {
+  const src = read('checks/smoke/client-load.entry.ts')
+  const body = /async function boot\(port: number\) \{([\s\S]*?)\n\}/.exec(src)?.[1] ?? ''
+  assert.match(body, /\bPORT = port\b/)
+  assert.ok(body.indexOf('PORT = port') < body.indexOf('reclaimPort(port)'))
+})

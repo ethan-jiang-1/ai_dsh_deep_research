@@ -72,6 +72,7 @@
 | `src/client/research-final/BriefView.tsx` | BriefView.tsx —— 结构化视觉简报与 16:9 演示 / 独立 HTML 导出视图。 |
 | `src/client/research-final/CitationHoverLayer.tsx` | CitationHoverLayer.tsx —— 终稿正文行内 [来源: evidence/*.md] 150ms 悬停溯源浮卡。 |
 | `src/client/research-final/ClaimsAuditView.tsx` | — |
+| `src/client/research-final/final-bundle-state.ts` | final-bundle-state.ts —— 终稿页签加载状态机的判别联合纯 reducer（零 React / 零 IO）。 |
 | `src/client/research-final/FinalFollowupFooter.tsx` | FinalFollowupFooter.tsx — 终稿底部的只读续研引导： |
 | `src/client/research-final/FinalStatusBanners.tsx` | FinalStatusBanners.tsx —— 终稿顶部横幅、独立核查背书带与 Markdown 本地化标签工厂（从 ResearchFinalTab 拆出）。 |
 | `src/client/research-final/FinalToc.tsx` | — |
@@ -81,6 +82,7 @@
 | `src/client/research-final/ResearchFinalTab.tsx` | 「终稿」页签体（学术/投研级单栏 & 全屏三栏精读台）。 |
 | `src/client/research-final/StudioInspectorPane.tsx` | StudioInspectorPane.tsx —— 全屏三栏精读台右侧常驻对照栏（证据卡速览 / Critic 核查清单）。 |
 | `src/client/research-final/useEvidencePreview.ts` | useEvidencePreview.ts —— 终稿行内悬停与全屏右栏对照共用的证据卡懒加载与 LRU 缓存 hook。 |
+| `src/client/research-final/useFinalBundleLoader.ts` | useFinalBundleLoader.ts —— 终稿页签的数据加载、版本切换、可见性重读与 30s 轮询 hook。 |
 | `src/client/research-graph/DagMap.tsx` | DagMap.tsx — 研究图谱的 DAG 小图（纯展示：吃 GraphNodeView[]，画 SVG，回调选中；支持全屏宽画布舒展）。 |
 | `src/client/research-graph/format.ts` | research-graph/format.ts — 「研究图谱」的纯格式化件（无 DOM、无投影）。 |
 | `src/client/research-graph/graph-state.ts` | graph-state.ts — 「研究图谱」页签纯状态机（从 useGraphFeed 抽出，不碰 React/IO）。 |

@@ -131,3 +131,17 @@ test('BUG-1008 ownSessionEventsOf：多层 seeded 会话按最后一个 session/
   ]
   assert.deepEqual(ownSessionEventsOf(nested), [{ type: 'user/message', id: 'child-own' }])
 })
+
+// 负例留证 2026-12-23：BUG-1155 / BUG-1166 — 重复键/原型链键防护与 multiedit.edits[] 写目标抽取。
+test('BUG-1155: journal-wire rejects duplicate JSON keys and prototype lookups', async () => {
+  const { classifyHitlCard } = await import('../../../packages/deep-research-pack/src/lib/events/journal-wire.ts')
+  assert.equal(classifyHitlCard('{"questions":[{"id":"hitl2_delivery"}],"questions":[{"id":"research_type"}]}'), 'clarification')
+  assert.equal(argValueOf({}, 'toString'), null)
+  assert.equal(argValueOf({}, 'constructor'), null)
+})
+
+test('BUG-1166: toolWritePathsOf extracts targets from multiedit args.edits[]', () => {
+  assert.deepEqual(toolWritePathsOf('multiedit', {
+    edits: [{ file_path: 'drt_demo/final/v1.md', old_string: 'a', new_string: 'b' }, { path: 'drt_demo/review/readiness.json' }],
+  }), ['drt_demo/final/v1.md', 'drt_demo/review/readiness.json'])
+})

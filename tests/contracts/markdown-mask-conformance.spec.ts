@@ -9,6 +9,8 @@ import { fromMarkdown } from '../../checks/lib/test-infra/workspace-parsers.ts'
 import { maskFencedCode } from '../../checks/lib/repo/note-scan.ts'
 import { extractFencedBlocks, maskMarkdownLines, scanMarkdownFences } from '../../packages/deep-research-pack/src/lib/shared/markdown-mask.ts'
 import { maskReadinessLines, readinessOfSources, terminalVerdictLine } from '../../packages/deep-research-pack/src/lib/review/review-readiness.ts'
+import { planIndex } from '../../packages/deep-research-pack/src/lib/plan/plan-index.ts'
+import { parseMethodDraft } from '../../packages/deep-research-pack/src/lib/method-library/method-draft.ts'
 
 /**
  * 独立 CommonMark token-stream oracle：只消费 micromark 的 code/html token 跨度，
@@ -386,3 +388,46 @@ test('生成式容器/缩进/围栏差分：固定 seed 5,000 例与 token-strea
     assert.deepEqual(maskMarkdownLines(doc), tokenMaskedLines(doc), JSON.stringify(doc))
   }
 }, 120_000)
+
+// 负例留证 2026-12-23：BUG-1136 / BUG-1137 / BUG-1197 / BUG-1198 — 嵌套围栏、制表位宽度、行内注释与未闭合围栏守卫。
+test('BUG-1136: markdown-mask closes fenced code block inside list-nested blockquote', () => {
+  const out = maskMarkdownLines('- > ```\n  > code\n  > ```\n  readiness: PASS')
+  assert.equal(out[3], '  readiness: PASS')
+  assert.equal(extractFencedBlocks('- > ```\n  > code\n  > ```\n  readiness: PASS')[0]?.closed, true)
+})
+
+test('BUG-1137: markdown-mask computes CommonMark tab-stop width after list marker', () => {
+  assert.equal(extractFencedBlocks('-\t```\n    code\n    ```')[0]?.closed, true)
+  assert.equal(extractFencedBlocks('1.\t```\n    code\n    ```')[0]?.closed, true)
+})
+
+test('BUG-1197: inline HTML comment inside emphasis is stripped, not whole-line masked', () => {
+  const doc = '**readiness: PASS <!-- note -->**'
+  assert.deepEqual(maskMarkdownLines(doc), ['**readiness: PASS **'])
+  assert.equal(terminalVerdictLine(doc)?.value, 'PASS')
+  assert.equal(readinessOfSources({ reviewText: doc, declarationText: undefined, hasReviewDir: false }).pass, true)
+
+  const plan = [
+    '## 图版本：v1', '',
+    '| id | kind | question | owner_role | output | acceptance | deps | depth |',
+    '| --- | --- | --- | --- | --- | --- | --- | --- |',
+    '| W1 | research | Q1 | analyst | a.md | ok | - | 0 |',
+    '| W2 | research | Q2 | analyst | b.md | *<!-- note -->* | W1 | 0 |',
+    '| W3 | research | Q3 | analyst | c.md | ok | W2 | 0 |',
+  ].join('\n')
+  const idx = planIndex(plan)
+  assert.equal(idx.table?.status, 'decoded')
+  assert.equal(idx.table?.rows.length, 3)
+  assert.deepEqual(idx.nodes.map(node => node.id), ['W1', 'W2', 'W3'])
+  assert.deepEqual(idx.table?.diagnostics, [])
+})
+
+test('BUG-1198: an unclosed fence whose last content line ends with fence chars is closed:false and keeps its body', () => {
+  assert.deepEqual(extractFencedBlocks('```\nx ```'), [{ info: '', body: 'x ```', closed: false, topLevel: true }])
+  assert.deepEqual(extractFencedBlocks('> ```\n> x ```\n\nafter\n'), [{ info: '', body: '> x ```', closed: false, topLevel: false }])
+  const states = scanMarkdownFences('> ```\n> x ```\n\nafter\n')
+  assert.equal(states[1]?.inFence, true)
+  assert.equal(states[1]?.isFenceBoundary, false)
+  assert.equal(parseMethodDraft(['```method-draft', '## Demo', '- 一句话：valid body', 'suffix: x ```'].join('\n')), null)
+  assert.deepEqual(extractFencedBlocks('```\nx\n```'), [{ info: '', body: 'x', closed: true, topLevel: true }])
+})

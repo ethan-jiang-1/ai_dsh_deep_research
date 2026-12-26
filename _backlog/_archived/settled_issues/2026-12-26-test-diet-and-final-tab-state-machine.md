@@ -1,17 +1,17 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-26
 ---
 
 # 推敲：[7/7] 测试资产抗脆减负（先清脆正则与波次堆叠）、`ResearchFinalTab` 状态机收口与研发轻流程（C4.4 + C4.5）
 
-> 立卡：2026-12-26 ｜ 状态：待落地 ｜ 类型：Task ｜ 结论倾向：现在做 ｜ 可关闭：否
-> 去向：implemented — `notes/implemented/testing/2026-12-26-test-diet-and-final-tab-state-machine.md`（业务验收 owner：用户；交付时与 Note 同变更归档）
+> 立卡：2026-12-26 ｜ 状态：已结 ｜ 类型：Task ｜ 结论倾向：现在做 ｜ 可关闭：是
+> 去向：implemented — [Note](../../../notes/implemented/testing/2026-12-26-test-diet-and-final-tab-state-machine.md)（业务验收 owner：用户；已同变更落 Note 并归档）
 
 **问题与期望结果：** ① 仓内仍有 24 个行为测试文件含 `readFileSync` CSS/源码正则块（约 2,050 LOC，违背 `docs/testing.md §2.7`，且 `exploratory-round5-ui-contracts.spec.ts:178` 锁死 `ResearchFinalTab` 私有 state 名）与 19 个按历史波次/BUG 编号堆叠的文件（5,756 LOC / 175 条 `guard-ledger` 绑定）；② `ResearchFinalTab.tsx` 单组件堆叠 34 个 `useState`（其中 24 个耦合加载态靠手工 `resetContentFields`/`failLoad` 同步，易入非法组合态）；③ 研发指南与自审技能缺“5 放 3 删”派活短约、双编辑抗脆标尺（等价重构不红）与异源模型复查口径。期望严格按「先清脆正则与归并波次文件 → 再重构 `ResearchFinalTab` 状态机 → 补研发轻流程」三步落地，清零脆 CSS 正则与波次堆叠文件、净减 ≥ 2,200 LOC 且零丢失行为覆盖。
-**当前情况：** 全仓 39 个 `readFileSync` 文件、19 个波次文件、46 个 `self-referential`（6,193 LOC 有价值纯函数测，不可盲删）与精确 LOC 数学核算已全部完成，见 [code-schema-and-test-diet.md §三–§四](../research/shape-data-and-evals-adoption/2026-12-26-code-schema-and-test-diet.md)（研究题：[shape-data-and-evals-adoption](../research/shape-data-and-evals-adoption/README.md)）。
+**当前情况：** 全仓 39 个 `readFileSync` 文件、19 个波次文件、46 个 `self-referential`（6,193 LOC 有价值纯函数测，不可盲删）与精确 LOC 数学核算已全部完成并按序落地收口，见 [code-schema-and-test-diet.md §三–§四](../research/shape-data-and-evals-adoption/2026-12-26-code-schema-and-test-diet.md)（研究题：[shape-data-and-evals-adoption](../research/shape-data-and-evals-adoption/README.md)）。
 **未决问题：** 无。
-**下一步：** 执行序 **7/7**（本轮收官卡）→ 严格遵循先清脆测试再重构 `ResearchFinalTab` 的顺序实施并过真浏览器验收。
+**下一步：** 已结案归档。
 
 ## 已知与未决
 

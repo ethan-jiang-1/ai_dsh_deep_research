@@ -31,21 +31,45 @@ test('终稿页签认领 glob：四个 pattern 都是 basename（不含分隔符
 })
 
 // 负例留证 2026-11-22：BUG-364/365/368——终稿页签只判 read.ok，空 reader/body 或读失败被静默当内容。
-// 红配方：把 readArtifact 换回 viewIo.read，或删 finalViewOf 回退分支 → 本例红。
-test('BUG-364/365/368 终稿读取走 artifact-read + finalViewOf；零裸 view.read', () => {
-  const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
-  const source = [
-    readFileSync(join(root, 'packages', 'deep-research-pack', 'src', 'client', 'research-final', 'ResearchFinalTab.tsx'), 'utf8'),
-    readFileSync(join(root, 'packages', 'deep-research-pack', 'src', 'client', 'research-final', 'brief-status.ts'), 'utf8'),
-  ].join('\n')
-  assert.match(source, /readArtifact\(viewIo/)
-  assert.match(source, /finalViewOf\(/)
-  assert.match(source, /reviewVerdictOf\(/)
-  assert.match(source, /readinessOfSources\(/)
-  assert.match(source, /watchTargetOf\(/)
-  assert.doesNotMatch(source, /terminalReadiness\(/)
-  assert.match(source, /finalReaderEmptyFallback|finalBodyReadFailedFallback|finalEmpty/)
-  assert.doesNotMatch(source, /viewIo\.read\(/, '终稿页签不得裸 viewIo.read——必须走 readArtifact（G19）')
+// 红配方：把 readArtifact 换回裸 viewIo.read，或删 finalViewOf 回退分支 → 本例红（纯行为测，不锁组件内部重构）。
+test('BUG-364/365/368 终稿读取走 artifact-read + finalViewOf；空读者版与不可读正文显性降级', async () => {
+  const { loadFinalBundleArtifacts } = await import('../../../packages/deep-research-pack/src/client/research-final/brief-status.ts')
+  const { finalReadPlan, finalViewOf } = await import('../../../packages/deep-research-pack/src/lib/run/final-target.ts')
+  const { makeMaliciousRunSource } = await import('../client-dom-helpers.ts')
+  const plan = finalReadPlan('drt_demo/final.md')!
+  const emptyReader = makeMaliciousRunSource({
+    tree: { drt_demo: { final: { 'v1.md': '# Audit v1\n', 'readable-v1.md': '   \n' } } },
+  })
+  const r1 = await loadFinalBundleArtifacts({
+    runSource: emptyReader.source, plan, userSelectedView: false, currentView: 'reader', signal: new AbortController().signal,
+  })
+  assert.equal(r1.ok, true)
+  if (r1.ok) {
+    assert.equal(r1.readerState, 'empty')
+    assert.equal(r1.bodyState, 'ok')
+    const decision = finalViewOf({ body: r1.bodyState, reader: r1.readerState, requested: 'reader' })
+    assert.equal(decision.view, 'audit')
+    assert.equal(decision.notice, 'readerEmpty')
+  }
+
+  const unreadableBody = makeMaliciousRunSource({
+    tree: { drt_demo: { final: { 'v1.md': '# Audit v1\n' } } },
+    fileFaults: { 'drt_demo/final/v1.md': 'unreadable' },
+  })
+  const r2 = await loadFinalBundleArtifacts({
+    runSource: unreadableBody.source, plan, userSelectedView: false, currentView: 'reader', signal: new AbortController().signal,
+  })
+  assert.equal(r2.ok, false)
+  if (!r2.ok) assert.equal(r2.failure, 'finalReadFailed')
+
+  const emptyBody = makeMaliciousRunSource({
+    tree: { drt_demo: { final: { 'v1.md': '   \n' } } },
+  })
+  const r3 = await loadFinalBundleArtifacts({
+    runSource: emptyBody.source, plan, userSelectedView: false, currentView: 'reader', signal: new AbortController().signal,
+  })
+  assert.equal(r3.ok, false)
+  if (!r3.ok) assert.equal(r3.failure, 'finalEmpty')
 })
 
 // 负例留证 2026-12-13：BUG-799——research-final 注册表漏 `brief*.json`，文件树打开 brief 落普通预览。

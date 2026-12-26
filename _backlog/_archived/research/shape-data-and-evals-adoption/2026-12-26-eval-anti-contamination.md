@@ -14,7 +14,7 @@ intent: 完成 E3.1–E3.4 源码级深研与最终拍板，给出 os.tmpdir() �
 
 | 编号 | 子项 | 拍板 | 核心源码级依据 |
 |---|---|---|---|
-| **E3.1** | `critic-calibration` 去顺序/同会话污染 + 中性 ID + 接通 `evaluateRubricInversion` | **✅ 已交付（Wave 0）** | 8 独立会话实跑 `TP=14,FP=0,TN=10,FN=0,J=1.0,rubricInversion=PASS`（[已结卡](../../_archived/settled_issues/2026-12-26-critic-calibration-decontamination.md)），**实证坐实公开 24 题集已触天花板** |
+| **E3.1** | `critic-calibration` 去顺序/同会话污染 + 中性 ID + 接通 `evaluateRubricInversion` | **✅ 已交付（Wave 0）** | 8 独立会话实跑 `TP=14,FP=0,TN=10,FN=0,J=1.0,rubricInversion=PASS`（[已结卡](../../settled_issues/2026-12-26-critic-calibration-decontamination.md)），**实证坐实公开 24 题集已触天花板** |
 | **E3.2** | 沙箱与 8 探针去考场痕 + 脱离仓根 + `transcript-audit.ts` | **✅ 全做（Batch 5）** | `vendor/dsh` 直接向模型注入完整绝对 `cwd` 且 `standard` preset 默认向上爬 `.git`，**只改内层目录名彻底无效**；必须用 `neutralWorkspace: true` 落 `os.tmpdir()/work-<8hex>`，`discipline-probe` 切原生 `skill` 工具，`entry-chain-probe` 切最小只读文档投影 |
 | **E3.3** | `explain-the-number` 噪底与归因协议 | **✅ 全做（Batch 5）** | 在 `eval-stats.ts` + `probe-runs.ts` 纯增量输出 `spread` / `noiseFloor` / `limiter` / `errorCount` / `skipCount` 与闭式 **Newcombe-Wilson 95% 两比例差值 CI**（零破坏旧消费者） |
 | **E3.4(a)** | 过触发负向控制集 | **🟡 局部做（Batch 5）** | 零新增探针文件，仅在 `rerun-triage-probe`、`method-library-probe`、`defaults-probe` 既有 3 支探针内各扩 1 条轻量负控场景（总增量 <90 LOC） |

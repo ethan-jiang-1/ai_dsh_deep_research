@@ -1,5 +1,5 @@
 // final-evidence.spec.ts — 终稿三视图（核查清单/分屏打开证据卡/prefill）与 ResearchEvidenceTab 组件行为回归。
-import { afterEach, test } from 'vitest'
+import { afterEach, test, vi } from 'vitest'
 import assert from 'node:assert/strict'
 import { createElement, type ComponentProps } from 'react'
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client'
@@ -312,22 +312,6 @@ test('BUG-447 ResearchEvidenceTab：Question List 去重单份渲染，且中英
 })
 
 // 负例留证 2026-11-27：BUG-438——终稿分屏窄列下 .segmentedWrap { flex: 1; min-width: 180px } 压缩小于
-// SegmentedControl 固有宽度，导致文字横向溢出遮挡右侧「分屏看状态」按钮。
-// 红配方：将 .segmentedWrap 恢复成 flex: 1; min-width: 180px → 本例红。
-test('BUG-438 ResearchFinalTab.module.css：窄列分屏下 segmentedWrap 不缩窄重叠且支持横向安全容器', async () => {
-  const { readFileSync } = await import('node:fs')
-  const { fileURLToPath } = await import('node:url')
-  const cssText = readFileSync(
-    fileURLToPath(new URL('../../../packages/deep-research-pack/src/client/research-final/ResearchFinalTab.module.css', import.meta.url)),
-    'utf8',
-  )
-  const block = /\.segmentedWrap\s*\{([^}]*)\}/.exec(cssText)?.[1] ?? ''
-  assert.doesNotMatch(block, /min-width:\s*180px/, '不得把 segmentedWrap 强压成 min-width: 180px 造成溢出')
-  assert.match(block, /flex:\s*0\s+0\s+auto/, 'segmentedWrap 应保持固有宽度并让父容器 flex-wrap 换行')
-  assert.match(block, /max-width:\s*100%/, '超窄下受 max-width: 100% 约束')
-  assert.match(block, /overflow-x:\s*auto/, '超窄极限下由容器内滚动兜底而非盖住按钮')
-})
-
 // 负例留证 2026-11-27：BUG-453——FinalToc 未剥离 Markdown 链接（[文本](url) 或 linkified 证据引用），
 // 导致目录裸露原始 URL 且点击无法匹配 rendered h2.textContent 进行滚动。
 // 红配方：去掉 FinalToc stripMarkdownInline 链接剥离 → 目录出现 https:// 与 evidence/ URL 且 scrolled=0 红。
@@ -423,18 +407,7 @@ test('BUG-458 FinalToc：完整剥离 URL 内含成对嵌套括号的 Markdown �
 
 // 负例留证 2026-11-27：BUG-460——窄分屏（~238px）下 SegmentedControl 按最长项 1fr 撑宽裁切「核查清单」与高亮白框。
 // 红配方：去掉 ResearchFinalTab SegmentedControl 的 segmentedControl 类或去掉 .controlsBar @container 窄栏自适应 → 本例红。
-test('BUG-460 ResearchFinalTab：启用 container query 与 segmentedControl 类防止窄分屏裁切激活标签', async () => {
-  const { readFileSync } = await import('node:fs')
-  const { fileURLToPath } = await import('node:url')
-  const cssText = readFileSync(
-    fileURLToPath(new URL('../../../packages/deep-research-pack/src/client/research-final/ResearchFinalTab.module.css', import.meta.url)),
-    'utf8',
-  )
-  assert.match(cssText, /\.controlsBar\s*\{[^}]*container-type:\s*inline-size/, '.controlsBar 须启用 container-type: inline-size')
-  assert.match(cssText, /@container\s*\(max-width:/, '须定义 @container 窄栏规则压缩分段控件')
-  assert.match(cssText, /\.segmentedControl\s*\{[^}]*width:\s*100%/, '窄栏下 .segmentedControl 须贴合容器宽 100%')
-  assert.match(cssText, /\.segmentedControl\s*>\s*button\[role='tab'\][^}]*min-width:\s*0/, '窄栏分段 tab 须允许收缩并省略溢出')
-
+test('BUG-460 ResearchFinalTab：挂 segmentedControl 类防止窄分屏裁切激活标签', async () => {
   const run = makeMaliciousRunSource({ tree: structuredClone(BUNDLE) })
   const { container } = render(createElement(ResearchFinalTab, stubAs<FinalProps>({
     sessionId: SessionId('s1'),
@@ -450,23 +423,7 @@ test('BUG-460 ResearchFinalTab：启用 container query 与 segmentedControl 类
 // 负例留证 2026-11-28：BUG-482——ClaimsAuditView 长证据文件名 Pill 在 330px 对照栏内撑爆折行碰撞、
 // .studioInspectorBody 缺横向防溢出守卫，且 ResearchFinalTab 340px 紧凑断点在 341-372px 形成死区裁切第 3 项。
 // 红配方：把 @container (max-width: 390px) 改回 340px、去掉 claimRefPill/claimRefText 单行省略或去掉 .studioInspectorBody overflow-x → 本例红。
-test('BUG-482 ResearchFinalTab / ClaimsAuditView：长证据路径单行省略保留完整 title、对照栏防横溢且紧凑断点升至 390px', async () => {
-  const { readFileSync } = await import('node:fs')
-  const { fileURLToPath } = await import('node:url')
-  const cssText = readFileSync(
-    fileURLToPath(new URL('../../../packages/deep-research-pack/src/client/research-final/ResearchFinalTab.module.css', import.meta.url)),
-    'utf8',
-  )
-  assert.match(cssText, /@container\s*\(max-width:\s*390px\)/, '紧凑工具栏断点应调高至 390px 消除 341-372px 死区')
-  const inspectorBlock = /\.studioInspectorBody\s*\{([^}]*)\}/.exec(cssText)?.[1] ?? ''
-  assert.match(inspectorBlock, /overflow-x:\s*hidden/, '.studioInspectorBody 须启用 overflow-x: hidden')
-  assert.match(inspectorBlock, /overflow-wrap:\s*anywhere/, '.studioInspectorBody 须启用 overflow-wrap: anywhere')
-  const pillBlock = /\.claimRefPill\s*\{([^}]*)\}/.exec(cssText)?.[1] ?? ''
-  assert.match(pillBlock, /max-width:\s*100%/)
-  assert.match(pillBlock, /overflow:\s*hidden/)
-  assert.match(pillBlock, /text-overflow:\s*ellipsis/)
-  assert.match(pillBlock, /white-space:\s*nowrap/)
-
+test('BUG-482 ResearchFinalTab / ClaimsAuditView：长证据路径单行省略保留完整 title', async () => {
   const longRef = 'evidence/t5-ascend-pytorch-199-graph-capture-benchmark-long-filename.md'
   const tree = structuredClone(BUNDLE)
   tree.drt_demo['claims.json'] = JSON.stringify({
@@ -496,16 +453,8 @@ test('BUG-482 ResearchFinalTab / ClaimsAuditView：长证据路径单行省略�
 test('BUG-606 ResearchEvidenceTab & CitationHoverLayer：大小写混合扩展名 evidence/SEC-10K.MD 正常打开与悬停预览', async () => {
   const { isEvidenceAddress } = await import('../../../packages/deep-research-pack/src/lib/run/evidence-card.ts')
   const { artifactPolicyOf } = await import('../../../packages/deep-research-pack/src/lib/run/artifact-read.ts')
-  const { readFileSync } = await import('node:fs')
-  const { fileURLToPath } = await import('node:url')
-
   assert.equal(isEvidenceAddress('dsh-resource://file/session/s1/drt_demo/evidence/SEC-10K.MD'), true)
   assert.ok(artifactPolicyOf('evidence/SEC-10K.MD') !== null)
-  const hoverSrc = readFileSync(
-    fileURLToPath(new URL('../../../packages/deep-research-pack/src/client/research-final/CitationHoverLayer.tsx', import.meta.url)),
-    'utf8',
-  )
-  assert.match(hoverSrc, /EVIDENCE_REL_RE\s*=.*\/i/, 'CitationHoverLayer.tsx 的 EVIDENCE_REL_RE 必须大小写不敏感')
 
   const run = makeMaliciousRunSource({
     tree: {
@@ -622,4 +571,249 @@ test('BUG-937 ResearchEvidenceTab：insert 后 1.6s 内 copy，insert 反馈仍�
   const copyAfter = view.container.querySelector('[data-testid="evidence-copy-ref"]')
   assert.ok(copyAfter instanceof HTMLButtonElement)
   assert.equal(copyAfter.textContent, tZh('hubCopyPath'), '地址变化必须立即复位 copy 反馈')
+})
+
+// 负例留证 2026-12-23：BUG-1163 — CitationHoverLayer 在关闭或缓存命中时递增 reqIdRef，过期慢请求返回不得复活悬停浮卡或覆写新卡。
+test('BUG-1163: CitationHoverLayer bumps reqIdRef on closeImmediate and cache hit', async () => {
+  const { CitationHoverLayer } = await import('../../../packages/deep-research-pack/src/client/research-final/CitationHoverLayer.tsx')
+  const rtl = await loadRtl()
+  const host = document.createElement('div')
+  const btnSlow = document.createElement('button')
+  btnSlow.setAttribute('title', 'evidence/slow.md')
+  const btnCached = document.createElement('button')
+  btnCached.setAttribute('title', 'evidence/cached.md')
+  host.append(btnSlow, btnCached)
+  document.body.append(host)
+
+  vi.useFakeTimers()
+  const makeOkEntry = (title: string, relPath: string) => ({
+    state: 'ok' as const,
+    summary: {
+      cardName: relPath.split('/').pop() ?? relPath,
+      title,
+      quality: 'A' as const,
+      sourceTier: 'primary' as const,
+      sourceUrl: null,
+      publisher: null,
+      lens: null,
+      retrievedAt: null,
+      excerptLines: [title],
+    },
+  })
+  let resolveSlow!: (v: ReturnType<typeof makeOkEntry>) => void
+  const slowPromise = new Promise<ReturnType<typeof makeOkEntry>>((r) => { resolveSlow = r })
+  const cachedEntry = makeOkEntry('Cached Card', 'evidence/cached.md')
+  const view = rtl.render(createElement(CitationHoverLayer, {
+    containerEl: host,
+    docKey: 'doc-1',
+    getCached: (rel: string) => (rel === 'evidence/cached.md' ? cachedEntry : undefined),
+    loadPreview: () => slowPromise as never,
+    onOpenSplit: () => {},
+    t: tZh,
+  }))
+  try {
+    // 1) 聚焦慢卡触发异步 loadPreview，随即按 Escape 走 closeImmediate；慢请求晚到不得复活浮卡
+    await rtl.act(async () => {
+      btnSlow.dispatchEvent(new window.FocusEvent('focusin', { bubbles: true }))
+      vi.advanceTimersByTime(160)
+    })
+    await rtl.act(async () => { window.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })) })
+    await rtl.act(async () => {
+      resolveSlow(makeOkEntry('Stale Slow Card', 'evidence/slow.md'))
+      await slowPromise
+    })
+    assert.equal(document.body.textContent?.includes('Stale Slow Card'), false, 'closeImmediate 后过期请求不得覆写/复活浮卡')
+
+    // 2) 再触发一次新慢卡，随即切到已缓存卡；慢请求晚到不得覆写缓存卡内容
+    let resolveSlow2!: (v: ReturnType<typeof makeOkEntry>) => void
+    const slow2 = new Promise<ReturnType<typeof makeOkEntry>>((r) => { resolveSlow2 = r })
+    view.rerender(createElement(CitationHoverLayer, {
+      containerEl: host,
+      docKey: 'doc-1',
+      getCached: (rel: string) => (rel === 'evidence/cached.md' ? cachedEntry : undefined),
+      loadPreview: () => slow2 as never,
+      onOpenSplit: () => {},
+      t: tZh,
+    }))
+    await rtl.act(async () => {
+      btnSlow.dispatchEvent(new window.FocusEvent('focusin', { bubbles: true }))
+      vi.advanceTimersByTime(160)
+    })
+    await rtl.act(async () => {
+      btnCached.dispatchEvent(new window.FocusEvent('focusin', { bubbles: true }))
+      vi.advanceTimersByTime(160)
+    })
+    await rtl.act(async () => {
+      resolveSlow2(makeOkEntry('Stale Overwrite', 'evidence/slow.md'))
+      await slow2
+    })
+    assert.equal(document.body.textContent?.includes('Cached Card'), true)
+    assert.equal(document.body.textContent?.includes('Stale Overwrite'), false, '缓存命中后旧异步请求不得覆写当前卡片')
+  } finally {
+    vi.useRealTimers()
+    view.unmount()
+    host.remove()
+  }
+})
+
+// 负例留证 2026-12-09：BUG-734 / BUG-756 / BUG-763 — 终稿全屏分屏退全屏、非全屏引用同 pane 打开、核查筛选切视图不丢（全行为测，零源码正则）。
+test('BUG-734 / BUG-756 / BUG-763 ResearchFinalTab：全屏分屏先退全屏、非全屏点引用不拆新 pane、核查清单筛选切视图保留', async () => {
+  const tree: TreeDir = {
+    drt_demo: {
+      ...structuredClone(BUNDLE.drt_demo),
+      'claims.json': JSON.stringify({
+        version: 2, finalRef: 1,
+        claims: [
+          { id: 'C1', text: '支持主张', critical: false, topics: ['T1'], evidence: ['evidence/e1.md'], urls: [] },
+          { id: 'C2', text: '高风险主张', critical: true, topics: ['T1'], evidence: ['evidence/e1.md'], urls: [] },
+        ],
+      }),
+      review: {
+        'claims-verdicts.json': JSON.stringify({
+          version: 1,
+          verdicts: [
+            { claimId: 'C1', status: 'supported' },
+            { claimId: 'C2', status: 'unsupported', reason: 'mismatch' },
+          ],
+        }),
+      },
+    },
+  }
+
+  // 1) BUG-734：全屏态点「分屏看状态」必须先调用 toggleFullscreen 再 openStatus({ preferNewPane: true })
+  const callOrder: string[] = []
+  const runFs = makeMaliciousRunSource({ tree: structuredClone(tree) })
+  const fsView = render(createElement(ResearchFinalTab, stubAs<FinalProps>({
+    sessionId: SessionId('s1'),
+    t: tZh,
+    toggleFullscreen: () => { callOrder.push('toggleFullscreen') },
+    openStatus: (opts) => { callOrder.push(`openStatus:${String(opts?.preferNewPane)}`) },
+    useTabInfo: () => stubAs<SidebarRightTabInfo>({
+      ...makeTabInfo('dsh-resource://file/session/s1/drt_demo/final.md'),
+      sidebar: stubAs<SidebarRightTabInfo['sidebar']>({ fullscreen: true }),
+    }),
+    runSource: () => runFs.source,
+  })))
+  await flushUi(act)
+  const splitBtn = [...fsView.container.querySelectorAll('button')].find(b => b.textContent?.includes(zh.finalSplitReview))
+  assert.ok(splitBtn !== undefined, 'BUG-734：工具栏须渲染分屏看状态按钮')
+  fireEvent.click(splitBtn)
+  assert.deepEqual(callOrder, ['toggleFullscreen', 'openStatus:true'], 'BUG-734：全屏态分屏必须先退出 fullscreen')
+  fsView.unmount()
+
+  // 2) BUG-756 & BUG-763：非全屏态点证据引用 preferNewPane=false；核查筛选切到读者版再切回保持选中态
+  const openedResources: Array<{ addr: string; preferNewPane?: boolean }> = []
+  const runSide = makeMaliciousRunSource({ tree: structuredClone(tree) })
+  const sideView = render(createElement(ResearchFinalTab, stubAs<FinalProps>({
+    sessionId: SessionId('s1'),
+    t: tZh,
+    useTabInfo: () => makeTabInfo('dsh-resource://file/session/s1/drt_demo/final.md', {
+      openResource: (addr, opts) => {
+        openedResources.push({ addr, ...(opts?.preferNewPane !== undefined ? { preferNewPane: opts.preferNewPane } : {}) })
+      },
+    }),
+    runSource: () => runSide.source,
+  })))
+  await flushUi(act)
+  const claimsTab = [...sideView.container.querySelectorAll('[role="tab"]')].find(el => el.textContent?.includes('核查清单'))
+  assert.ok(claimsTab !== undefined)
+  fireEvent.click(claimsTab)
+  await flushUi(act)
+
+  // 点击证据胶囊 → BUG-756 非全屏态 preferNewPane 必须为 false
+  const evBtn = sideView.container.querySelector('button[data-claim-ref="evidence/e1.md"]')
+  assert.ok(evBtn !== null)
+  fireEvent.click(evBtn)
+  assert.equal(openedResources.at(-1)?.preferNewPane, false, 'BUG-756：非全屏态点引用不得 preferNewPane=true')
+
+  // 切换核查筛选到「全部」，切回正文版再切回核查清单 → BUG-763 筛选仍保持「全部」（不再丢回默认 risk）
+  const allFilterBtn = [...sideView.container.querySelectorAll('button')].find(b => b.getAttribute('aria-pressed') === 'false' && b.textContent?.includes('全部'))
+  assert.ok(allFilterBtn !== undefined, 'BUG-763：应存在未选中的「全部」筛选按钮')
+  fireEvent.click(allFilterBtn)
+  await flushUi(act)
+  assert.equal(allFilterBtn.getAttribute('aria-pressed'), 'true')
+
+  const otherTab = [...sideView.container.querySelectorAll('[role="tab"]')].find(el => el !== claimsTab)
+  assert.ok(otherTab !== undefined)
+  fireEvent.click(otherTab)
+  await flushUi(act)
+  fireEvent.click(claimsTab)
+  await flushUi(act)
+  const allAfter = [...sideView.container.querySelectorAll('button')].find(b => b.textContent?.includes('全部') && b.hasAttribute('aria-pressed'))
+  assert.equal(allAfter?.getAttribute('aria-pressed'), 'true', 'BUG-763：切走再切回核查清单后筛选状态不得丢失')
+  sideView.unmount()
+})
+
+// 负例留证 2026-12-06：BUG-654 / BUG-656 — 证据卡全屏插入退全屏、简报 16:9 演示模式与页码跨全屏重挂保留。
+test('BUG-654 证据卡插入引用：全屏态必须退出全屏，非全屏态不触发切换', async () => {
+  const run = makeMaliciousRunSource({
+    tree: { drt_demo: { evidence: { 'e1.md': '---\nsource_url: https://example.com\nretrieved_at: 2026-12-01\nquality: A\n---\n\n证据正文。\n' } } },
+  })
+  const runCase = async (fullscreen: boolean) => {
+    let toggles = 0
+    const inserted: string[] = []
+    const view = render(createElement(ResearchEvidenceTab, stubAs<EvidenceProps>({
+      sessionId: SessionId('s-ev'), t: tZh, runSource: () => run.source, toggleFullscreen: () => { toggles += 1 },
+      useTabInfo: () => stubAs<SidebarRightTabInfo>({
+        ...makeTabInfo('dsh-resource://file/session/s-ev/drt_demo/evidence/e1.md'),
+        sidebar: stubAs<SidebarRightTabInfo['sidebar']>({ fullscreen }),
+      }),
+      inputActions: stubAs<InputActions>({
+        captureInsertion: () => ({ start: 0, end: 0, draftRev: 0 }),
+        insertText: (text: string) => { inserted.push(text); return true },
+        setDraft: () => { throw new Error('不得整框 setDraft') },
+        persistDraft: () => {}, addAttachments: () => false, removeAttachment: () => {}, pruneAttachments: () => {}, submit: () => {},
+      }),
+    })))
+    await flushUi(act, 6)
+    fireEvent.click(view.container.querySelector('[data-testid="evidence-insert-ref"]')!)
+    await flushUi(act)
+    view.unmount()
+    return { toggles, inserted }
+  }
+  const fs = await runCase(true)
+  assert.equal(fs.inserted.length, 1); assert.equal(fs.toggles, 1)
+  const normal = await runCase(false)
+  assert.equal(normal.toggles, 0)
+})
+
+test('BUG-656 简报 16:9 演示：进/退全屏（studio ↔ sidebar 重挂）后模式与页码不丢', async () => {
+  const BRIEF = {
+    schemaVersion: 1, title: '夹具简报', subtitle: '',
+    thesis: { headline: '论点', verdict: '裁决', stance: 'split' },
+    kpis: [{ label: 'K1', value: '1', context: 'ctx' }],
+    tensions: [], comparisons: [], decisions: [],
+    boundaries: { verifiedCount: 1, reviewRounds: 1, tierBreakdown: 'A 1', blindspots: [], nextPriorities: [] },
+  }
+  const run = makeMaliciousRunSource({
+    tree: {
+      drt_demo: {
+        'final.md': '# 审计草案\n',
+        final: { 'v1.md': '# 审计终稿\n\n## 第一节\n核心结论\n', 'readable-v1.md': '# 读者版终稿\n\n## 一句话结论\n精简版\n', 'brief-v1.json': JSON.stringify(BRIEF) },
+      },
+    },
+  })
+  const makeProps = (fullscreen: boolean) => stubAs<FinalProps>({
+    sessionId: SessionId('s-656'), t: tZh, runSource: () => run.source, toggleFullscreen: () => {},
+    useTabInfo: () => stubAs<SidebarRightTabInfo>({
+      ...makeTabInfo('dsh-resource://file/session/s-656/drt_demo/final/v1.md'),
+      sidebar: stubAs<SidebarRightTabInfo['sidebar']>({ fullscreen }),
+    }),
+  })
+  const view = render(createElement(ResearchFinalTab, makeProps(false)))
+  await flushUi(act, 6)
+  fireEvent.click(view.container.querySelector('[data-testid="brief-slide-mode-toggle"]')!)
+  await flushUi(act)
+  fireEvent.click(view.container.querySelector('[data-testid="brief-slide-next"]')!)
+  await flushUi(act)
+  assert.match(view.container.querySelector('[data-testid="brief-slide-counter"]')?.textContent ?? '', /2/)
+  await act(async () => { view.rerender(createElement(ResearchFinalTab, makeProps(true))); await Promise.resolve() })
+  await flushUi(act, 6)
+  assert.equal(view.container.querySelector('[data-testid="final-brief-view"]')?.getAttribute('data-brief-mode'), 'slides')
+  assert.match(view.container.querySelector('[data-testid="brief-slide-counter"]')?.textContent ?? '', /2/)
+  await act(async () => { view.rerender(createElement(ResearchFinalTab, makeProps(false))); await Promise.resolve() })
+  await flushUi(act, 6)
+  assert.equal(view.container.querySelector('[data-testid="final-brief-view"]')?.getAttribute('data-brief-mode'), 'slides')
+  assert.match(view.container.querySelector('[data-testid="brief-slide-counter"]')?.textContent ?? '', /2/)
+  view.unmount()
 })

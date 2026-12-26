@@ -397,3 +397,68 @@ test('BUG-803：v4 message.toolCallId/isError 撤回里程碑；apply_patch Dele
   assert.ok(data !== null && data.key === 'deep-research-milestone')
   assert.deepEqual(data.value.milestones.map(m => [m.kind, m.path]), [['review', 'drt_x/review.md']], 'Move to 目标仍发射里程碑')
 })
+
+// 负例留证 2026-12-06：BUG-652 / BUG-675 — 里程碑卡「查看状态」零参调用 + 同回合 write 失败后重试仍发射里程碑。
+test('BUG-652 里程碑卡「查看状态」：回调按 DOM 事件绑定也只用零参调用', async () => {
+  const { readFileSync } = await import('node:fs')
+  const { fileURLToPath } = await import('node:url')
+  const { flushUi, loadRtl, makeTranslator } = await import('../client-dom-helpers.ts')
+  const { RESEARCH_TURN_DATA_KEY } = await import('../../../packages/deep-research-pack/src/client/contract/keys.ts')
+  const rtl = await loadRtl()
+  const calls: unknown[][] = []
+  try {
+    const view = rtl.render(createElement(ResearchMilestoneCard, {
+      t: makeTranslator(zh), sessionId: 's-1', seq: 3,
+      turn: { data: { get: (k: string) => k === RESEARCH_TURN_DATA_KEY ? { milestones: [{ seq: 1, kind: 'protocol', path: 'drt_demo/protocol.json' }] } : undefined }, end: { seq: 2 } },
+      openStatus: (...args: unknown[]) => { calls.push(args) },
+      openFinal: () => {},
+    } as never))
+    await flushUi(rtl.act)
+    const button = view.container.querySelector('button')
+    assert.ok(button !== null)
+    rtl.fireEvent.click(button)
+    assert.deepEqual(calls, [[]], 'openStatus 不得收到 DOM 事件对象')
+  } finally { rtl.cleanup() }
+  const applySrc = readFileSync(fileURLToPath(new URL('../../../packages/deep-research-pack/src/client/apply.ts', import.meta.url)), 'utf8')
+  assert.doesNotMatch(applySrc, /openStatus: revealStatusTab/)
+})
+
+test('BUG-675 research-turn：同一回合先 write protocol.json / review.md 失败后，重试同一路径仍正常显示里程碑', () => {
+  const replay = (rawEvents: ReadonlyArray<{ type: string; seq: number; data: object }>) => {
+    type MatchEv = Parameters<typeof researchTurnDefinition.match>[0]
+    const events = rawEvents.map(ev => ev as MatchEv)
+    let state = researchTurnDefinition.start(stubAs<StartCtx>({}), { event: events[0]!, role: 'start', location: sessionLoc }, emptyReader)
+    for (const ev of events.slice(1)) {
+      const m = researchTurnDefinition.match(ev)
+      if (m === null) continue
+      state = researchTurnDefinition.update(stubAs<UpdateCtx>({ state }), { event: ev, role: m.role, location: sessionLoc } as UpdateMatch)
+    }
+    return state
+  }
+  const protoRetry = replay([
+    { type: 'turn/start', seq: 1, data: { turn: 1 } },
+    { type: 'tool/call', seq: 2, data: { turn: 1, callId: 'c1', name: 'write', arguments: { path: 'drt_x/protocol.json' } } },
+    { type: 'tool/result', seq: 3, data: { turn: 1, callId: 'c1', isError: true } },
+    { type: 'tool/call', seq: 4, data: { turn: 1, callId: 'c2', name: 'write', arguments: { path: 'drt_x/protocol.json' } } },
+    { type: 'tool/result', seq: 5, data: { turn: 1, callId: 'c2', isError: false } },
+  ])
+  assert.equal(protoRetry.milestones.length, 1)
+  assert.equal(protoRetry.milestones[0]?.seq, 4)
+
+  const reviewRetry = replay([
+    { type: 'turn/start', seq: 10, data: { turn: 2 } },
+    { type: 'tool/call', seq: 11, data: { turn: 2, callId: 'r1', name: 'write', arguments: { path: 'drt_x/review.md' } } },
+    { type: 'tool/result', seq: 12, data: { turn: 2, callId: 'r1', isError: true } },
+    { type: 'tool/call', seq: 13, data: { turn: 2, callId: 'r2', name: 'write', arguments: { path: 'drt_x/review.md' } } },
+    { type: 'tool/result', seq: 14, data: { turn: 2, callId: 'r2', isError: false } },
+  ])
+  assert.equal(reviewRetry.milestones.length, 1)
+  assert.equal(reviewRetry.milestones[0]?.kind, 'review')
+
+  const dup = replay([
+    { type: 'turn/start', seq: 20, data: { turn: 3 } },
+    { type: 'tool/call', seq: 21, data: { turn: 3, callId: 'ok1', name: 'write', arguments: { path: 'drt_x/protocol.json' } } },
+    { type: 'tool/call', seq: 22, data: { turn: 3, callId: 'ok2', name: 'edit', arguments: { path: 'drt_x/protocol.json' } } },
+  ])
+  assert.equal(dup.milestones.length, 1)
+})

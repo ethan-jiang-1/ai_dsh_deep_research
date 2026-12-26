@@ -6,6 +6,8 @@
 // 「其余字段原样保留、入参不被改动」。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { scriptIssues, stripDevDependencies, stripScripts, workspaceProtocolIssues } from '../../../checks/lib/repo/publish-manifest.ts'
 
 test('剥离 devDependencies：其余字段保序保留，入参不改（BUG-236）', () => {
@@ -46,4 +48,11 @@ test('删除发布 scripts：build/prepack 不随包；入参不改（BUG-249）
   const firstIssue = issues[0]
   assert.ok(firstIssue !== undefined)
   assert.match(firstIssue, /prepack/)
+})
+
+test('盘面正本：packages/deep-research-pack/package.json 剥离后无 devDependencies/scripts/workspace 协议问题', () => {
+  const pkg = JSON.parse(readFileSync(join(import.meta.dirname, '../../../packages/deep-research-pack/package.json'), 'utf8')) as Record<string, unknown>
+  const stripped = stripScripts(stripDevDependencies(pkg))
+  assert.deepEqual(scriptIssues(stripped), [])
+  assert.deepEqual(workspaceProtocolIssues(stripped), [])
 })

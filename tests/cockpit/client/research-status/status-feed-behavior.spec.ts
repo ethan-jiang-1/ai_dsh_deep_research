@@ -1287,3 +1287,250 @@ test('BUG-1103 useStatusFeed：根 final.md 不误报悬空回执，gap 卡不�
     view.unmount()
   }
 })
+
+// 负例留证 2026-12-23：BUG-1164 — 根 final.md 路径按相对 bundle 判定，且 scanTrigger 不闪清 diskDelivered。
+test('BUG-1164: root final.md check uses bundle-relative path and scanTrigger does not flash diskDelivered', () => {
+  const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..')
+  const pillSrc = readFileSync(join(root, 'packages/deep-research-pack/src/client/research-status/ResearchHeaderPill.tsx'), 'utf8')
+  const feedSrc = readFileSync(join(root, 'packages/deep-research-pack/src/client/research-status/useStatusFeed.ts'), 'utf8')
+  assert.doesNotMatch(pillSrc, /fromReceipt\.path\.endsWith\('\/final\.md'\)\s*&&\s*!fromReceipt\.path\.includes\('\/final\/'\)/)
+  assert.doesNotMatch(
+    feedSrc,
+    /receiptDeliveryAtScan\.path\.endsWith\('\/final\.md'\)\s*&&\s*!receiptDeliveryAtScan\.path\.includes\('\/final\/'\)/,
+  )
+  assert.equal(/useEffect\(\(\) => \{\s*setDiskDelivered\(null\)/.test(pillSrc), false)
+})
+
+// 负例留证 2026-12-25：BUG-1228 — 已交付 + question.md 稳定收敛，不因 delivery 对象重建死循环读盘。
+test('BUG-1228: delivered + question.md settles instead of looping question.md reads', async () => {
+  const { ResearchHeaderPill } = await import('../../../../packages/deep-research-pack/src/client/research-status/ResearchHeaderPill.tsx')
+  const { createFinalAvailabilityStore } = await import('../../../../packages/deep-research-pack/src/client/contract/final-availability-store.ts')
+  const { makeTranslator } = await import('../../client-dom-helpers.ts')
+  const rtl = await loadRtl()
+  const T = 1_800_000_000_000
+  const deliveredEvents = [
+    { type: 'turn/start', seq: 1, time: T - 3, data: { turn: 1 } },
+    { type: 'tool/call', seq: 2, time: T - 2, data: { turn: 1, step: 1, callId: 'c1', name: 'write', arguments: { file_path: 'drt_gone/question.md' } } },
+    { type: 'deliverables/presented', seq: 3, time: T - 1, data: { turn: 2, callId: 'p1', files: [{ path: 'drt_gone/final/readable-v1.md' }] } },
+    { type: 'turn/end', seq: 4, time: T - 1, data: { turn: 2 } },
+  ]
+  const { source } = makeMaliciousRunSource({
+    tree: { drt_gone: { 'question.md': '# Q\n', final: { 'readable-v1.md': '# R1\n', 'v1.md': '# V1\n' } } },
+  })
+  let reads = 0
+  let listCalls = 0
+  const wrapped = {
+    ...source,
+    list: async (...args: Parameters<typeof source.list>) => {
+      listCalls += 1
+      return await source.list(...args)
+    },
+    read: async (...args: Parameters<typeof source.read>) => {
+      if (args[0].endsWith('question.md')) {
+        reads += 1
+        if (reads > 50) return { ok: false as const, reason: 'unreadable' as const, detail: 'test-stop' }
+      }
+      return await source.read(...args)
+    },
+  }
+  const finalAvailability = createFinalAvailabilityStore({ runSource: () => wrapped })
+  const pillT = makeTranslator(zh) as TranslateNS<'deepResearchPack'>
+  const view = rtl.render(createElement(ResearchHeaderPill, {
+    sessionId: SessionId('s1'),
+    t: pillT,
+    follow: (async function* () { yield { kind: 'history', events: deliveredEvents } }) as never,
+    openStatus: () => {},
+    openFinal: () => {},
+    runSource: () => wrapped,
+    finalAvailability,
+  } as never))
+  try {
+    for (let i = 0; i < 4 && reads < 50; i += 1) {
+      await rtl.act(async () => { await new Promise(resolve => setTimeout(resolve, 150)) })
+    }
+    assert.ok(reads <= 3, `question.md reads=${reads}`)
+    assert.ok(listCalls < 20, `listCalls=${listCalls}`)
+  } finally {
+    view.unmount()
+    rtl.cleanup()
+  }
+}, 90_000)
+
+// 负例留证 2026-12-09：BUG-764 / BUG-765 / BUG-766 — 状态页回执明细、计划非法明细与零矛盾版本未知文案。
+test('BUG-764 / BUG-765 / BUG-766 status-state & ResearchStatusTab：回执/计划明细可见且不报计划版本未知', async () => {
+  const { collectStatusNotices } = await import('../../../../packages/deep-research-pack/src/client/research-status/status-state.ts')
+  const base = {
+    face: null,
+    reads: {
+      bundle: 'ok' as const, question: 'ok' as const, plan: 'invalid' as const, review: 'absent' as const,
+      readiness: 'absent' as const, evidence: 'absent' as const, leads: 'absent' as const,
+      findings: 'absent' as const, final: 'absent' as const, receipt: 'absent' as const,
+    },
+    reviewVerdict: 'absent' as const,
+    reviewDetail: null,
+  }
+  assert.equal(collectStatusNotices(base).some(n => n.detailKey === 'statusPlanInvalidDetail'), true)
+  assert.equal(collectStatusNotices({ ...base, reads: { ...base.reads, plan: 'empty' } }).some(n => n.detailKey === 'statusPlanEmptyDetail'), true)
+  const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..')
+  const tabSrc = readFileSync(join(root, 'packages/deep-research-pack/src/client/research-status/ResearchStatusTab.tsx'), 'utf8')
+  assert.match(tabSrc, /statusReceiptInvalidDetail/)
+  assert.match(tabSrc, /statusReceiptEmptyDetail/)
+  assert.match(tabSrc, /statusReceiptReadFailedDetail/)
+  assert.match(tabSrc, /notice\.detailKey/)
+  assert.doesNotMatch(tabSrc, /statusPlanVersionUnknown/)
+})
+
+// 负例留证 2026-12-09：BUG-771 / BUG-885 — 交付后同 bundle 重跑（含绝对 present 路径）胶囊亮「重跑中」进状态页，未重跑仍亮「报告已就绪」。
+test('BUG-771 / BUG-885 ResearchHeaderPill：交付后重跑（含绝对路径）显「重跑中」进状态页，未重跑负控仍开终稿', async () => {
+  const { ResearchHeaderPill } = await import('../../../../packages/deep-research-pack/src/client/research-status/ResearchHeaderPill.tsx')
+  const { makeTranslator } = await import('../../client-dom-helpers.ts')
+  const rtl = await loadRtl()
+  const T = 1_800_000_000_000
+  const delivered = [
+    { type: 'turn/start', seq: 1, time: T - 3, data: { turn: 1 } },
+    { type: 'tool/call', seq: 2, time: T - 2, data: { turn: 1, step: 1, callId: 'c1', name: 'write', arguments: { file_path: 'drt_demo/question.md' } } },
+    { type: 'deliverables/presented', seq: 3, time: T - 1, data: { turn: 2, callId: 'p1', files: [{ path: 'drt_demo/final/v1.md' }] } },
+    { type: 'turn/end', seq: 4, time: T - 1, data: { turn: 2 } },
+  ]
+  const reworked = [
+    ...delivered,
+    { type: 'turn/start', seq: 5, time: T, data: { turn: 3 } },
+    { type: 'tool/call', seq: 6, time: T + 1, data: { turn: 3, step: 1, callId: 'c2', name: 'edit', arguments: { file_path: 'drt_demo/final/v2.md' } } },
+  ]
+  const absoluteReworked = [
+    { type: 'turn/start', seq: 1, time: T - 3, data: { turn: 1 } },
+    { type: 'tool/call', seq: 2, time: T - 2, data: { turn: 1, step: 1, callId: 'c1', name: 'write', arguments: { file_path: 'drt_demo/question.md' } } },
+    { type: 'deliverables/presented', seq: 3, time: T - 1, data: { turn: 2, callId: 'p1', files: [{ path: '/ws/drt_demo/final/v1.md' }] } },
+    { type: 'turn/end', seq: 4, time: T - 1, data: { turn: 2 } },
+    { type: 'turn/start', seq: 5, time: T, data: { turn: 3 } },
+    { type: 'tool/call', seq: 6, time: T + 1, data: { turn: 3, step: 1, callId: 'c2', name: 'edit', arguments: { file_path: 'drt_demo/final/v2.md' } } },
+  ]
+  const runPill = async (events: readonly unknown[], dict: typeof zh | typeof en) => {
+    const { source } = makeMaliciousRunSource({ tree: { drt_demo: { 'question.md': '# Q\n课题\n', final: { 'v1.md': '# V1\n\n正文\n' } } } })
+    const counters = { openFinal: [] as (readonly unknown[])[], openStatus: 0 }
+    const view = rtl.render(createElement(ResearchHeaderPill, {
+      sessionId: SessionId('s1'),
+      t: makeTranslator(dict) as TranslateNS<'deepResearchPack'>,
+      follow: (async function* () { yield { kind: 'history', events } }) as never,
+      openStatus: () => { counters.openStatus += 1 },
+      openFinal: (...args: unknown[]) => { counters.openFinal.push(args) },
+      runSource: () => source,
+    } as never))
+    return { view, counters }
+  }
+  try {
+    const r1 = await runPill(reworked, zh)
+    await rtl.waitFor(() => { if (!(r1.view.container.querySelector('[data-testid="research-header-pill"]')?.textContent ?? '').includes(zh.pillRerunning)) throw new Error('wait') })
+    rtl.fireEvent.click(r1.view.container.querySelector('[data-testid="research-header-pill"]')!)
+    assert.equal(r1.counters.openStatus, 1)
+    assert.equal(r1.counters.openFinal.length, 0)
+    r1.view.unmount()
+
+    const r2 = await runPill(delivered, en)
+    await rtl.waitFor(() => { if (!(r2.view.container.querySelector('[data-testid="research-header-pill"]')?.textContent ?? '').includes(en.pillDelivered)) throw new Error('wait') })
+    rtl.fireEvent.click(r2.view.container.querySelector('[data-testid="research-header-pill"]')!)
+    assert.equal(r2.counters.openFinal.length, 1)
+    assert.equal(r2.counters.openFinal[0]?.[1], 'drt_demo/final/v1.md')
+    r2.view.unmount()
+
+    const r3 = await runPill(absoluteReworked, zh)
+    await rtl.waitFor(() => { if (!(r3.view.container.querySelector('[data-testid="research-header-pill"]')?.textContent ?? '').includes(zh.pillRerunning)) throw new Error('wait abs') })
+    r3.view.unmount()
+  } finally {
+    rtl.cleanup()
+  }
+})
+
+// 负例留证 2026-12-06：BUG-673 / BUG-674 — HITL 全屏/窄视口防遮挡与 v2 rerun 不亮陈旧 v1 已交付绿标。
+test('BUG-673 HITL 全屏与窄视口防遮挡：退出全屏 / 窄收起态不强盖 / 状态横幅提供前往对话按钮', async () => {
+  const { createRightbarNav } = await import('../../../../packages/deep-research-pack/src/client/contract/rightbar-nav.ts')
+  const { makeTranslator } = await import('../../client-dom-helpers.ts')
+  const rtl = await loadRtl()
+  const origWidth = window.innerWidth
+  const fsEl = document.createElement('div')
+  let expandedCalls = 0; let openTabCalls = 0; let toggleFsCalls = 0
+  const narrowHost = {
+    openResource: () => {}, openTab: () => { openTabCalls += 1 },
+    mounted: { getSnapshot: () => 's1', subscribe: () => () => {} }, isExpanded: () => false,
+    toggleExpanded: () => { expandedCalls += 1 }, tabsIn: () => [{ id: 'tab-st', kind: 'research-status' }], focus: () => {},
+  }
+  const navNarrow = createRightbarNav(narrowHost as never, { openSession: () => {} } as never, () => {})
+  const navNoTab = createRightbarNav({ ...narrowHost, tabsIn: () => [] } as never, { openSession: () => {} } as never, () => {})
+  try {
+    Object.defineProperty(window, 'innerWidth', { value: 390, configurable: true })
+    navNarrow.revealStatusTab(undefined, { avoidFullscreenOcclusion: true })
+    navNoTab.revealStatusTab(undefined, { avoidFullscreenOcclusion: true })
+    assert.equal(expandedCalls, 0); assert.equal(openTabCalls, 0)
+
+    Object.defineProperty(window, 'innerWidth', { value: 1280, configurable: true })
+    fsEl.setAttribute('data-sidebar-right-panel', 'fullscreen'); document.body.appendChild(fsEl)
+    const navFs = createRightbarNav({ ...narrowHost, isExpanded: () => true, commandTarget: () => ({ paneId: 'p1' }), toggleFullscreen: () => { toggleFsCalls += 1 } } as never, { openSession: () => {} } as never, () => {})
+    navFs.revealStatusTab(undefined, { avoidFullscreenOcclusion: true })
+    assert.equal(toggleFsCalls, 1)
+    navFs.dispose()
+
+    fsEl.remove()
+    navNarrow.revealStatusTab(undefined, { avoidFullscreenOcclusion: true })
+    assert.equal(expandedCalls, 1)
+
+    const { source } = makeMaliciousRunSource({ tree: { drt_demo: { 'question.md': '# Q\n题' } } })
+    const hitlEvents = [
+      { type: 'turn/start', seq: 1, data: { turn: 1 } },
+      { type: 'tool/call', seq: 2, data: { callId: 'w1', name: 'write', arguments: { path: 'drt_demo/question.md' } } },
+      { type: 'tool/call', seq: 3, data: { callId: 'q1', name: 'ask_user_question', arguments: { questions: [{ header: '选题' }] } } },
+    ]
+    let bannerExits = 0
+    const view = rtl.render(createElement(ResearchStatusTab, {
+      sessionId: SessionId('s1'), t: makeTranslator(zh), useSessions: (s: (x: unknown) => unknown) => s({ projectionsBySession: {} }),
+      useTabInfo: () => ({ sidebar: { fullscreen: true }, tab: { visible: true, navigation: { address: '' }, actions: { openResource: () => {} } } }),
+      follow: (async function* () { yield { kind: 'history', events: hitlEvents } }) as never,
+      runSource: () => source, revealStatusTab: () => {}, openFinal: () => {}, toggleFullscreen: () => { bannerExits += 1 },
+    } as never))
+    await rtl.waitFor(() => { if (view.container.querySelector('[data-testid="status-hitl-back-to-chat"]') === null) throw new Error('wait') })
+    rtl.fireEvent.click(view.container.querySelector('[data-testid="status-hitl-back-to-chat"]')!)
+    assert.equal(bannerExits, 1)
+  } finally {
+    navNarrow.dispose(); navNoTab.dispose(); fsEl.remove(); rtl.cleanup()
+    Object.defineProperty(window, 'innerWidth', { value: origWidth, configurable: true })
+  }
+})
+
+test('BUG-674 v2 rerun：运行期与 HITL2 待审期，顶栏胶囊与状态页均不得亮出陈旧 v1 已交付绿标', async () => {
+  const { isRerunPendingDelivery } = await import('../../../../packages/deep-research-pack/src/lib/run/run-version.ts')
+  const { ResearchHeaderPill } = await import('../../../../packages/deep-research-pack/src/client/research-status/ResearchHeaderPill.tsx')
+  const { makeTranslator } = await import('../../client-dom-helpers.ts')
+  assert.equal(isRerunPendingDelivery('> rerun: v2 · evidence-expansion · 2026-12-05\n', 1), true)
+  assert.equal(isRerunPendingDelivery('> rerun: v2 · evidence-expansion · 2026-12-05\n', 2), false)
+  const rtl = await loadRtl()
+  const { source } = makeMaliciousRunSource({
+    tree: { drt_demo: { 'question.md': '> rerun: v2 · evidence-expansion · 2026-12-05\n\n# Q\n课题\n', 'plan.md': '# 调研计划 v1\n目标', final: { 'v1.md': '# V1' } } },
+  })
+  const base = [
+    { type: 'turn/start', seq: 1, data: { turn: 1 } },
+    { type: 'tool/call', seq: 2, data: { callId: 'c1', name: 'write', arguments: { path: 'drt_demo/question.md' } } },
+    { type: 'deliverables/presented', seq: 3, data: { turn: 1, callId: 'p1', files: [{ path: 'drt_demo/final/v1.md' }] } },
+  ]
+  try {
+    const sv = rtl.render(createElement(ResearchStatusTab, {
+      sessionId: SessionId('s1'), t: makeTranslator(zh), useSessions: (s: (x: unknown) => unknown) => s({ projectionsBySession: {} }),
+      follow: (async function* () { yield { kind: 'history', events: [...base, { type: 'tool/call', seq: 4, data: { callId: 'q2', name: 'ask_user_question', arguments: { questions: [{ id: 'hitl2_delivery', header: '审阅' }] } } }] } }) as never,
+      runSource: () => source, revealStatusTab: () => {}, openFinal: () => {},
+    } as never))
+    await rtl.waitFor(() => {
+      if (sv.container.querySelector('[data-testid="research-focus-hero"]')?.getAttribute('data-focus-phase') !== 'hitl2') throw new Error('wait hitl2')
+    })
+    assert.equal(sv.container.querySelector('[data-testid="status-delivered-badge"]'), null)
+    sv.unmount()
+
+    const pv = rtl.render(createElement(ResearchHeaderPill, {
+      sessionId: SessionId('s1'), t: makeTranslator(zh),
+      follow: (async function* () { yield { kind: 'history', events: [...base, { type: 'turn/end', seq: 4, data: { turn: 1 } }, { type: 'turn/start', seq: 5, data: { turn: 2 } }] } }) as never,
+      openStatus: () => {}, openFinal: () => {}, runSource: () => source,
+    } as never))
+    await rtl.waitFor(() => {
+      if (!(pv.container.querySelector('[data-testid="research-header-pill"]')?.textContent ?? '').includes(zh.pillResearching)) throw new Error('wait pill')
+    })
+    assert.doesNotMatch(pv.container.textContent ?? '', new RegExp(zh.pillDelivered))
+    pv.unmount()
+  } finally { rtl.cleanup() }
+})

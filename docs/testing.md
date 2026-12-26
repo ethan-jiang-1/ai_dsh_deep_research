@@ -243,7 +243,7 @@
 1. **编译器唯一门面 + 语义护栏（`L0`）**：`semantic-guardrails.test.ts` 强制 `selectPanel` / `openSession` / `archiveSession` / `openDirectoryPicker` / `openTab` 走唯一门面函数，禁止异步 I/O `useEffect` 依赖 `t`（防切语言断流），禁止 `onClick` 直传非 `Event` 形参回调；`styles.ts` 通过 `COCKPIT_HOST_OVERRIDE_SELECTORS` 同源导出跨宿主 CSS 覆盖选择器正本。
 2. **真 Chromium 通用几何神谕 + 活 DOM 命中率（`client-load.entry.ts` + `.github/workflows/client-ui.yml`）**：禁止以源码 CSS 正则作为布局/裁切/打印闭环；PR 触及 `src/client/**`、`cordis.patch.yml`、`src/startup/**`、`presets/**` 或简报样式时触发 `client-ui.yml`，同一 job 顺序跑 `client-load` 与 `product-boot`，在 `1280×720` / `1024×600` / `480×800` / `390×844` / `350×844` 与暗色 `@media print` 下实检溢出/压扁/`elementFromPoint` 可达性/选择器活 DOM `>= 1` 命中。
 3. **永恒 UI 扰动契约（[`ui-perturbation-contract.spec.ts`](../tests/cockpit/shared/ui-perturbation-contract.spec.ts)）与 7 维宿主能力矩阵（[`host-capability-matrix.spec.ts`](../tests/cockpit/client/host-capability-matrix.spec.ts)）**：固定检验切语言保草稿、布局切换保页码与即时 Toast、非破坏性预填、并发兄弟隔离、全离场门卫与 `{web, desktop} × {macos, windows} × {blank, active-lead, panel-open}`、wrapper 重入隔离。
-4. **抑制按 `BUG-*` 编号堆叠回归**：新 UI 缺陷优先补充到通用不变量或正交能力矩阵，而非单开散装回归脚本拉高 `LOC(tests+checks)/LOC(src)`。
+4. **抑制按 `BUG-*` 编号堆叠回归**：新 UI 缺陷优先补充到通用不变量或正交能力矩阵，而非单开散装回归脚本拉高 `LOC(tests+checks)/LOC(src)`（脆 CSS 正则与 19 个波次堆叠文件清零 + `SELF_REFERENTIAL_BUDGET` 收紧详见 [测试减负与终稿状态机 Note](../notes/implemented/testing/2026-12-26-test-diet-and-final-tab-state-machine.md)）。
 
 ### 2.8 DSH 0.3.0 原生开发、观测与测试「五件套」
 

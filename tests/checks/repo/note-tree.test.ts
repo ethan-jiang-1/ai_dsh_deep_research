@@ -6,7 +6,7 @@
 // 缺席生命周期，全部判红。负例即本测试的反证记录（先红后绿）。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { NOTE_ARCHIVE, NOTE_CLASSES, NOTE_LIFECYCLES, walkNoteTree } from '../../../checks/lib/repo/note-tree.ts'
@@ -112,3 +112,23 @@ test('notes/ 缺席 fail-loud（防空语料）', () =>{  withTree((root: string
   assert.equal(errors.length, 1)
   assert.match(firstError(errors), /失去扫描面/)
 }) })
+
+// 负例留证 2026-12-25：BUG-1234 — symlink 的 Note class 目录必须报错，不得静默跳过。
+test('BUG-1234: a symlinked Note class directory is reported, not silently skipped', () => {
+  const root = mkdtempSync(join(tmpdir(), 'r8w6-notes-'))
+  try {
+    const notes = join(root, 'notes')
+    for (const lifecycle of ['proposed', 'implemented', 'rejected', 'archived']) mkdirSync(join(notes, lifecycle), { recursive: true })
+    mkdirSync(join(notes, 'implemented', 'bug-fix'), { recursive: true })
+    writeFileSync(join(notes, 'implemented', 'bug-fix', '2026-01-01-normal.md'), '# Note\n')
+    const outside = join(root, 'outside'); mkdirSync(outside)
+    writeFileSync(join(outside, '2026-01-01-hidden.md'), '# Hidden\n')
+    symlinkSync(outside, join(notes, 'implemented', 'feature'), 'dir')
+    const result = walkNoteTree(notes)
+    assert.equal(result.errors.some(e => e.includes('symlink')), true)
+    assert.equal(result.notes.some(n => n.rel.includes('hidden')), false)
+    assert.equal(result.notes.some(n => n.rel.includes('normal')), true)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})

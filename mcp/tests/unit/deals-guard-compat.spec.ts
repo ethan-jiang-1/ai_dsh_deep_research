@@ -13,7 +13,9 @@
 import assert from 'node:assert/strict'
 import { execFileSync, spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
+import { EventEmitter } from 'node:events'
 import fs, {
+  chmodSync,
   cpSync,
   existsSync,
   lstatSync,
@@ -22,21 +24,25 @@ import fs, {
   readFileSync,
   rmSync,
   statSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs'
 import { syncBuiltinESMExports } from 'node:module'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
+import { PassThrough } from 'node:stream'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { InMemoryTransport } from '@modelcontextprotocol/server'
 import { describe, test } from 'vitest'
 import { assertSupportedJsonSchema } from '../../../vendor/dsh/packages/core/tools/src/json-schema.ts'
+import { credentialStatus } from '../../../packages/deep-research-pack/src/doctor/credentials-status.ts'
 import { satisfiesVersion } from 'dsh-deep-research-pack/domain'
 import { atomicWriteFile, atomicWriteJson } from '../../src/atomic-fs.ts'
 import { ensureSdkProfile } from '../../src/bootstrap.ts'
 import { nodeVersionSatisfies, renderHttpOverlayYaml, renderStdioOverlayYaml, runDoctor } from '../../src/doctor.ts'
 import { FakeResearchRunner } from '../../src/fake-runner.ts'
 import { verifyBearerToken } from '../../src/http-server.ts'
+import { StdioMcpClient } from '../../src/stdio-client.ts'
 import {
   AnswerOutputSchema,
   InquireOutputSchema,
@@ -936,5 +942,77 @@ test('C4.3：nodeVersionSatisfies 与 pack domain satisfiesVersion 逐例同源 
     assert.deepEqual(leftovers, [], '失败后不得留下 .tmp 孤儿文件')
   } finally {
     rmSync(tmp, { recursive: true, force: true })
+  }
+})
+
+// 负例留证 2026-12-23/25：BUG-1145 / BUG-1179 / BUG-1180 / BUG-1226 — bootstrap、stdio-client 与 doctor 守卫。
+test('BUG-1145: bootstrap rejects symlinked patch files inside packSource', () => {
+  const base = mkdtempSync(join(tmpdir(), 'r7-boot-'))
+  try {
+    const pack = join(base, 'pack')
+    const ext = join(base, 'ext')
+    const dshHome = join(base, 'dsh')
+    mkdirSync(join(pack, 'presets'), { recursive: true })
+    mkdirSync(ext, { recursive: true })
+    writeFileSync(join(pack, 'package.json'), JSON.stringify({ name: 'dsh-deep-research-pack', version: '0.4.23' }))
+    writeFileSync(join(pack, 'core.patch.yml'), 'plugins: []\n')
+    writeFileSync(join(ext, 'evil.patch.yml'), 'plugins: []\n')
+    symlinkSync(join(ext, 'evil.patch.yml'), join(pack, 'presets', 'evil.patch.yml'))
+    assert.throws(() => ensureSdkProfile({ dshHome, packSource: pack }), /symlink/i)
+  } finally {
+    rmSync(base, { recursive: true, force: true })
+  }
+})
+
+test('BUG-1179: StdioMcpClient matches string JSON-RPC IDs and enforces buffer cap & plain object callTool', async () => {
+  const child = Object.assign(new EventEmitter(), {
+    stdout: new PassThrough(), stderr: new PassThrough(), stdin: new PassThrough(), pid: 99999,
+    kill: () => true,
+  })
+  const c = new StdioMcpClient(child as never)
+  const p = c.rpc('tools/list', {}, 250)
+  child.stdout.write('{"jsonrpc":"2.0","id":"1","result":{"tools":[]}}\n')
+  assert.deepEqual(await p, { tools: [] })
+})
+
+test('BUG-1180: mcp/doctor rejects YAML comment as API key and fails closed on invalid explicit DSH_BIN', async () => {
+  const h = mkdtempSync(join(tmpdir(), 'r7-mdoc-'))
+  try {
+    writeFileSync(join(h, '.credentials.yaml'), 'DEEPSEEK_API_KEY: # unset yet\n')
+    const r = await runDoctor({ dshHome: h, env: { DSH_BIN: '/nonexistent/dsh-xyz', PATH: process.env.PATH } })
+    assert.equal(r.checks.find(c => c.id === 'credentials')?.ok, false)
+    assert.equal(r.checks.find(c => c.id === 'dsh-binary')?.ok, false)
+  } finally {
+    rmSync(h, { recursive: true, force: true })
+  }
+})
+
+test('BUG-1226: mcp doctor credentials agrees with canonical credentialStatus (.env layer and invalid files)', async () => {
+  const env = { PATH: process.env.PATH ?? '', DSH_BIN: '/nonexistent/dsh-r8-1226' }
+  const homeEnv = mkdtempSync(join(tmpdir(), 'r8w4-cred-env-'))
+  try {
+    writeFileSync(join(homeEnv, '.env'), 'DEEPSEEK_API_KEY=sk-test-env-only-1234567890\n')
+    const envReport = await runDoctor({ dshHome: homeEnv, env })
+    assert.equal(envReport.checks.find(c => c.id === 'credentials')?.ok, true)
+    assert.equal(credentialStatus({ env: { PATH: process.env.PATH ?? '' }, dshHome: homeEnv, cwd: homeEnv }).ok, true)
+  } finally {
+    rmSync(homeEnv, { recursive: true, force: true })
+  }
+
+  for (const [name, text] of [
+    ['version2', 'version: 2\nrefs:\n  DEEPSEEK_API_KEY: sk-test-1234567890\n'],
+    ['dup', 'version: 1\nrefs:\n  DEEPSEEK_API_KEY: sk-a\n  DEEPSEEK_API_KEY: sk-b\n'],
+    ['records-only', 'version: 1\nrefs:\n  OTHER: x\nrecords:\n  DEEPSEEK_API_KEY: sk-test-1234567890\n'],
+  ] as const) {
+    const home = mkdtempSync(join(tmpdir(), `r8w4-cred-${name}-`))
+    try {
+      writeFileSync(join(home, '.credentials.yaml'), text)
+      chmodSync(join(home, '.credentials.yaml'), 0o600)
+      const report = await runDoctor({ dshHome: home, env })
+      assert.equal(report.checks.find(c => c.id === 'credentials')?.ok, false, name)
+      assert.equal(credentialStatus({ env: { PATH: process.env.PATH ?? '' }, dshHome: home, cwd: home }).ok, false, name)
+    } finally {
+      rmSync(home, { recursive: true, force: true })
+    }
   }
 })

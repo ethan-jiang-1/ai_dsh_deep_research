@@ -11,6 +11,7 @@ import {
 } from '../../../../packages/deep-research-pack/src/lib/method-library/method-library-commands.ts'
 import {
   methodLibraryCommandText,
+  parseMethodLibraryCommand,
   type MethodLibraryOperationCommand,
 } from '../../../../packages/deep-research-pack/src/lib/method-library/method-library-operation.ts'
 
@@ -218,4 +219,15 @@ test('BUG-801：agent-preset/selected 切换 method-editor 后认领；离开时
   assert.deepEqual(state.claims, [], '切离后认领必须清空')
   const same = applyMethodLibraryOperationEvent(state, presetEvent('lead'))
   assert.equal(same, state, '预设未变化不得制造新状态')
+})
+
+// 负例留证 2026-12-23：BUG-1158 — parseMethodLibraryCommand 剥除 Unicode 格式字符以对齐 foldLibrary。
+test('BUG-1158: parseMethodLibraryCommand strips Unicode format chars to match foldLibrary', () => {
+  const cmd = parseMethodLibraryCommand('【方法库操作】' + JSON.stringify({
+    operationId: '1234567890123456',
+    action: 'save',
+    name: '策略\u200b',
+    payloadHash: 'a'.repeat(64),
+  }))
+  assert.equal(cmd?.name, '策略')
 })

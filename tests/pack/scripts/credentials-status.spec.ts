@@ -244,3 +244,14 @@ test('BUG-1089 credentials-status：支持 BOM version:1、YAML flow map refs �
   const trail = credentialStatus(base(fx))
   assert.equal(trail.ok, true, '双反斜杠闭引号后注释不得破坏引号跟踪')
 })
+
+// 负例留证 2026-12-23：BUG-1173 — 引号内逗号、尾随垃圾与多行 flow map 凭据解析边界。
+test('BUG-1173: credentialStatus parses quoted commas, rejects trailing garbage and invalid multiline flow maps', () => {
+  const fx = fixture()
+  writeCreds(fx, 'version: 1\nrefs: { DEEPSEEK_API_KEY: "sk-abc,def" }\n')
+  assert.equal(credentialStatus({ dshHome: fx.dshHome, env: {} }).ok, true)
+  writeCreds(fx, 'version: 1\nrefs:\n  DEEPSEEK_API_KEY: "sk-ok" trailing-garbage\n')
+  assert.equal(credentialStatus({ dshHome: fx.dshHome, env: {} }).ok, false)
+  writeCreds(fx, 'version: 1\nrefs: {\n  DEEPSEEK_API_KEY: "sk-ok"\n}\n')
+  assert.equal(credentialStatus({ dshHome: fx.dshHome, env: { DEEPSEEK_API_KEY: 'sk-env' } }).ok, false)
+})

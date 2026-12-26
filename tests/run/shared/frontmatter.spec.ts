@@ -3,7 +3,7 @@ import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import yaml from 'yaml'
 import fc from 'fast-check'
-import { splitFrontmatter } from '../../../checks/lib/shared/frontmatter.ts'
+import { parseJsonNoBom, splitFrontmatter } from '../../../checks/lib/shared/frontmatter.ts'
 
 const splitFm = splitFrontmatter
 
@@ -85,4 +85,10 @@ test('BUG-807：多行 YAML 块列表折叠为逗号标量；单行/空列表语
   assert.equal(splitFm(['---', 'supports: T1, T2', '---', ''].join('\n')).fm?.supports, 'T1, T2', '单行标量保持原样')
   assert.equal(splitFm(['---', 'supports:', '---', ''].join('\n')).fm?.supports, '', '空列表仍为空串')
   assert.equal(splitFm(['---', 'valid: v', '- top-level item', '---', ''].join('\n')).fm?.valid, 'v', '顶层列表项不得拼到旧键')
+})
+
+// 负例留证 2026-12-23：BUG-1148 — parseJsonNoBom 拒收重复 JSON 键并剥除 UTF-8 BOM。
+test('BUG-1148: parseJsonNoBom rejects duplicate JSON keys', () => {
+  assert.throws(() => parseJsonNoBom('{"gates":{"critic":"both","critic":"none"}}'), /duplicate/i)
+  assert.deepEqual(parseJsonNoBom('\uFEFF{"a":1}'), { a: 1 })
 })

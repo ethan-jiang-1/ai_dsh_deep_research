@@ -232,3 +232,12 @@ test('BUG-606 artifactPolicyOf：支持混合大小写 .MD/.Md 证据卡路径',
   assert.deepEqual(artifactPolicyOf('evidence/SEC-10K.MD'), { nonEmpty: true, json: false })
   assert.deepEqual(artifactPolicyOf('evidence/Sub.Md'), { nonEmpty: true, json: false })
 })
+
+// 负例留证 2026-12-23：BUG-1138 — artifactPolicyOf 拒绝原型链键。
+test('BUG-1138: artifactPolicyOf rejects prototype keys', async () => {
+  for (const key of ['constructor', 'toString', 'valueOf', 'hasOwnProperty', '__proto__']) {
+    assert.equal(artifactPolicyOf(key), null)
+    const res = await readArtifact({ read: async () => ({ ok: true, value: { text: '' } }) }, key)
+    assert.equal(res.state, 'invalid')
+  }
+})

@@ -1343,3 +1343,90 @@ test('BUG-1067 protocol-core：围栏内 lenses 不计入 cells；decisionsProto
   ].join('\n')
   assert.equal(decisionsProtocolVersionOf(q), 2, 'BUG-1067：§Decisions 同时含 v1 与 v2 时应取最新 v2')
 })
+
+// 负例留证 2026-12-23：BUG-1147 / BUG-1182 / BUG-1183 / BUG-1184 / BUG-1211 / BUG-1215 — protocol 审计与阈值/豁免/版本守卫。
+test('BUG-1147: checkEvidenceThreshold fails closed on unscoped (when required) or case-mismatched/missing critical card', () => {
+  const proto = { version: 1, gates: { evidence_threshold: 'A', critic: 'both', claim_verification: 'on' }, deviations: [] }
+  assert.equal(checkEvidenceThreshold(proto as never, [{ file: 'evidence/e1.md', quality: 'D' } as never], 'deep_dive', null, { failOnUnscoped: true }).some(x => x.level === 'red'), true)
+  assert.equal(checkEvidenceThreshold(proto as never, [{ file: 'evidence/e1.md', quality: 'D' } as never], 'deep_dive', ['evidence/E1.MD']).some(x => x.level === 'red'), true)
+  assert.equal(checkEvidenceThreshold(proto as never, [], 'deep_dive', ['evidence/missing.md']).some(x => x.level === 'red'), true)
+})
+
+test('BUG-1182: negated deviations.why does not waive evidence_threshold red', () => {
+  const proto = {
+    version: 1, status: 'approved', created: '2026-10-01T00:00:00Z', approved_at: '2026-10-01T01:00:00Z',
+    approval_basis: 'card', method: { id: '方案比较', adjustments: [] },
+    source_scope: { families: ['official'], recency: '12m', language: ['zh'], authority: 'primary' },
+    effort: { band: 'standard', nodes_max: 10, cells_max: 10, waves_max: 1, allowed_depths: ['1'] },
+    output: { shape: 'comparison_table', sections: ['decision', 'criteria'], audience: 'eng', format: 'md' },
+    gates: { evidence_threshold: 'B', critic: 'both', claim_verification: 'on' },
+    deviations: [{ dimension: 'gates.evidence_threshold', from: 'B', to: 'C', why: '禁止豁免 evidence/e1.md，仅作记录说明', authority: 'user' }],
+  }
+  const findings = checkEvidenceThreshold(proto as never, [{ file: 'evidence/e1.md', quality: 'D' }], 'standard', ['evidence/e1.md'])
+  assert.equal(findings.some(f => f.level === 'red' && f.code === 'evidence-threshold'), true)
+})
+
+test('BUG-1183: checkFinalSections matches distinct sections one-to-one, rejects negated headings, and flags whitespace-only finalText', async () => {
+  const { checkFinalSections } = await import('../../../checks/lib/gates/protocol-audit-core.ts')
+  const makeProto = (sections: string[]) => ({
+    version: 1, status: 'approved', created: '2026-10-01T00:00:00Z', approved_at: '2026-10-01T01:00:00Z',
+    approval_basis: 'card', method: { id: '方案比较', adjustments: [] },
+    source_scope: { families: ['official'], recency: '12m', language: ['zh'], authority: 'primary' },
+    effort: { band: 'standard', nodes_max: 10, cells_max: 10, waves_max: 1, allowed_depths: ['1'] },
+    output: { shape: 'report', sections, audience: 'eng', format: 'markdown' },
+    gates: { evidence_threshold: 'B', critic: 'both', claim_verification: 'on' }, deviations: [],
+  })
+  assert.equal(checkFinalSections(makeProto(['decision', 'criteria']) as never, '## 决策摘要与关键依据\n\n内容\n').some(f => f.level === 'red'), true)
+  assert.equal(checkFinalSections(makeProto(['decision']) as never, '## 暂不包含决策摘要\n\n内容\n').some(f => f.level === 'red'), true)
+  assert.equal(checkFinalSections(makeProto(['decision']) as never, '   \n\n  ').some(f => f.level === 'red'), true)
+})
+
+test('BUG-1184: auditHashOf anchors line start and rejects prev1 / duplicate conflict; missing audit with vN snapshot fails red', () => {
+  const h1 = 'a'.repeat(64)
+  const h2 = 'b'.repeat(64)
+  assert.equal(auditHashOf(`prev1 design_sha256=${h1}`, 1), null)
+  assert.equal(auditHashOf(`v1 design_sha256=${h1}\nv1 design_sha256=${h2}`, 1), null)
+  assert.equal(auditHashOf(`- v1 design_sha256=${h1}`, 1), h1)
+
+  const makeV = (version: number) => ({
+    schema: PROTOCOL_SCHEMA, version, status: 'approved', created: '2026-10-01T00:00:00Z', approved_at: '2026-10-01T01:00:00Z',
+    approval_basis: 'card',
+    method: { id: '方案比较', kind: 'preset', library_name: null, library_fields_sha256: null, fields: { source: '官方页优先', verify: '交叉校验', report: '结论+依据', limit: '范围边界' }, adjustments: [] },
+    source_scope: { families: ['official'], domains: [], exclude_domains: [], recency: '12m', language: ['zh'], authority: 'primary' },
+    effort: { band: 'standard', band_v: BAND_TABLE.standard.band_v, nodes_max: BAND_TABLE.standard.nodes_max, cells_max: BAND_TABLE.standard.cells_max, waves_max: BAND_TABLE.standard.waves_max, allowed_depths: [...BAND_TABLE.standard.allowed_depths] },
+    output: { shape: 'comparison_table', sections: ['decision', 'criteria'], length: { min: 800, max: 1600, unit: 'words' }, audience: 'eng', format: 'md' },
+    gates: { hitl1: 'protocol_projection', hitl2: 'review', evidence_threshold: 'B', critic: 'both', claim_verification: 'on' },
+    deviations: [],
+  })
+  const v1 = makeV(1)
+  const v2 = makeV(2)
+  const findings = evaluateBundle({
+    protocol: v2 as never, questionText: '', planText: '', topicsText: '', auditText: '',
+    hasSnapshot: true, snapshot: v1 as never, snapshots: [{ version: 1, present: true, value: v1 as never }],
+  })
+  assert.equal(findings.some(f => f.level === 'red' && f.code === 'audit-missing'), true)
+  assert.equal(auditHashOf(`v1 design_sha256=${designSha256(v1 as never)}`, 1), designSha256(v1 as never))
+})
+
+test('BUG-1211: evidence_threshold only waives on a positive waiver cue, never on a mere mention or negation', () => {
+  const base = {
+    version: 1, status: 'approved', created: '2026-10-01T00:00:00Z', approved_at: '2026-10-01T01:00:00Z',
+    approval_basis: 'card', method: { id: '方案比较', adjustments: [] },
+    source_scope: { families: ['official'], recency: '不限', language: ['zh'], authority: 'primary' },
+    effort: { band: 'standard', nodes_max: 10, cells_max: 10, waves_max: 1, allowed_depths: ['1'] },
+    output: { shape: 'report', sections: ['decision'], audience: 'eng', format: 'markdown' },
+    gates: { evidence_threshold: 'A', critic: 'both', claim_verification: 'on' },
+  }
+  const protocolOf = (why: string) => ({ ...base, deviations: [{ dimension: 'gates.evidence_threshold', from: 'A', to: 'D', why, authority: 'user' }] })
+  for (const why of ['仅引用 evidence/e1.md', '不允许豁免 evidence/e1.md', '禁止对 evidence/e1.md 豁免']) {
+    const findings = checkEvidenceThreshold(protocolOf(why) as never, [{ file: 'evidence/e1.md', quality: 'D' }], 'standard', ['evidence/e1.md'])
+    assert.equal(findings.some(f => f.level === 'red' && f.code === 'evidence-threshold'), true, why)
+  }
+  const accepted = checkEvidenceThreshold(protocolOf('接受 evidence/e1.md 的 B 级作为关键证据（用户批准）') as never, [{ file: 'evidence/e1.md', quality: 'B' }], 'standard', ['evidence/e1.md'])
+  assert.equal(accepted.some(f => f.level === 'warning' && f.code === 'evidence-threshold'), true)
+})
+
+test('BUG-1215: §Decisions newest-on-top protocol revision is read as the highest version', () => {
+  assert.equal(decisionsProtocolVersionOf(['# Q', '## Decisions', '- 2026-12-02 protocol: v2', '- 2026-12-01 protocol: v1'].join('\n')), 2)
+  assert.equal(decisionsProtocolVersionOf(['# Q', '## Decisions', '- 2026-12-01 protocol: v1', '- 2026-12-02 protocol: v2'].join('\n')), 2)
+})

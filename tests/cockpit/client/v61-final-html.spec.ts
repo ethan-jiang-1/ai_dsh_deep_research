@@ -222,14 +222,58 @@ test('BUG-886：loadFinalBundleArtifacts 按 target 版本选 HTML 且 watch tar
 
 // 负例留证 2026-12-22：BUG-1053 — ResearchFinalTab 切文档未重置 htmlViews/htmlView/setSigRef/staleFiles，
 // 且 watchTargetOf 漏传 htmlName。
-test('BUG-1053 ResearchFinalTab：从含 HTML 的 Run A 切到无 HTML 的 Run B 不残留 HTML 视图；源码 watchTargetOf 传 htmlName', async () => {
-  const srcPath = fileURLToPath(new URL('../../../packages/deep-research-pack/src/client/research-final/ResearchFinalTab.tsx', import.meta.url))
-  const src = readFileSync(srcPath, 'utf8')
-  assert.match(src, /watchTargetOf\(\{[\s\S]*?htmlName:/, 'BUG-1053：ResearchFinalTab 调用 watchTargetOf 必须传 htmlName')
-  assert.match(src, /setHtmlViews\(\[\]\)/, 'BUG-1053：resetContentFields 必须清零 htmlViews')
-  assert.match(src, /setHtmlView\(null\)/, 'BUG-1053：resetContentFields 必须清零 htmlView')
-  assert.match(src, /setSigRef\.current\s*=\s*null/, 'BUG-1053：resetContentFields 必须清零 setSigRef.current')
-  assert.match(src, /setStaleFiles\(\[\]\)/, 'BUG-1053：resetContentFields 必须清零 staleFiles')
+test('BUG-1053 ResearchFinalTab：从含 HTML 的 Run A 切到无 HTML 的 Run B 不残留 HTML 视图；watchTargetOf 命中 htmlName 且 doc-reset 清空残态', async () => {
+  const { watchTargetOf } = await import('../../../packages/deep-research-pack/src/lib/run/final-target.ts')
+  const { finalBundleReducer } = await import('../../../packages/deep-research-pack/src/client/research-final/final-bundle-state.ts')
+  assert.equal(
+    watchTargetOf({
+      view: 'html',
+      body: 'ok',
+      reader: 'ok',
+      brief: 'absent',
+      audit: 'final/v1.md',
+      readerName: 'final/readable-v1.md',
+      briefName: null,
+      htmlName: 'final/report-v1.html',
+      draft: 'final.md',
+    }),
+    'final/report-v1.html',
+    'BUG-1053：view=html 时 watchTargetOf 必须跟踪 htmlName',
+  )
+  const reset = finalBundleReducer({
+    kind: 'ready',
+    loadEpoch: 3,
+    reloading: false,
+    stale: true,
+    staleFiles: ['final/report-v1.html'],
+    data: {
+      dir: 'drt_with_html',
+      resolvedPath: 'drt_with_html/final/v1.md',
+      availableVersions: [1],
+      bodyState: 'ok',
+      readerState: 'absent',
+      briefState: 'absent',
+      text: '# A',
+      draftText: null,
+      readerText: null,
+      briefDoc: null,
+      htmlViews: ['report-v1.html'],
+      htmlView: { name: 'final/report-v1.html', text: HTML_TEXT },
+      claimsSummary: {
+        claimsState: 'absent', verdictsState: 'absent', rows: [],
+        counts: { total: 0, supported: 0, partial: 0, unsupported: 0, insufficient: 0, unverified: 0, critical: 0 },
+      },
+      readerName: null,
+      briefName: null,
+      shownVersion: 1,
+      fallback: false,
+      versions: 1,
+      reviewVerdict: 'absent',
+      reviewDetail: null,
+    },
+  }, { kind: 'doc-reset' })
+  assert.equal(reset.kind, 'loading', 'BUG-1053：doc-reset 必须离开 ready 并清空旧 htmlView/htmlViews/staleFiles')
+  assert.equal(reset.loadEpoch, 4)
 
   const { ResearchFinalTab } = await import('../../../packages/deep-research-pack/src/client/research-final/ResearchFinalTab.tsx')
   const run = makeMaliciousRunSource({

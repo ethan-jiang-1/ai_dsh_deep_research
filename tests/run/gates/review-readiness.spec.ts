@@ -255,3 +255,30 @@ test('BUG-369 reviewVerdictOf：冲突/未定/缺席/通过/未过五态', () =>
     assert.notEqual(v, 'pass', source)
   }
 })
+
+// 负例留证 2026-12-23：BUG-1153 / BUG-1208 / BUG-1214 — 双反引号引用排除与线性反引号扫描。
+test('BUG-1153: double-backtick inline code does not leak readiness verdicts', async () => {
+  const { verdictAnalysisOf } = await import('../../../packages/deep-research-pack/src/lib/review/review-readiness.ts')
+  assert.equal(verdictAnalysisOf('``readiness: FAIL``').value, null)
+  assert.equal(verdictAnalysisOf('readiness: PASS; ``readiness: FAIL``').ambiguous, false)
+  assert.equal(verdictAnalysisOf('readiness: PASS; ``readiness: FAIL``').value, 'PASS')
+  assert.equal(verdictAnalysisOf('readiness: PASS').value, 'PASS')
+})
+
+test('BUG-1208: a double-backtick quote with a trailing short parenthetical is not a verdict', async () => {
+  const { verdictAnalysisOf } = await import('../../../packages/deep-research-pack/src/lib/review/review-readiness.ts')
+  assert.equal(verdictAnalysisOf('``readiness: FAIL``（引用）').value, null)
+  assert.equal(verdictAnalysisOf('``readiness: FAIL``（旧轮）').value, null)
+  assert.equal(verdictAnalysisOf('``readiness: FAIL``').value, null)
+  assert.equal(verdictAnalysisOf('**readiness: PASS**').value, 'PASS')
+  assert.equal(verdictAnalysisOf('`readiness: PASS`').value, 'PASS')
+})
+
+test('BUG-1214: distinct backtick-run lengths do not make verdictAnalysisOf quadratic', async () => {
+  const { backtickCodeRanges } = await import('../../../packages/deep-research-pack/src/lib/review/review-readiness.ts')
+  const parts: string[] = []
+  for (let n = 1; n <= 800; n += 1) parts.push(`${'`'.repeat(n)}a`)
+  const started = performance.now()
+  assert.deepEqual(backtickCodeRanges(parts.join('')), [])
+  assert.ok(performance.now() - started < 250)
+})

@@ -23,8 +23,8 @@ intent: 确立全仓真实基线、本仓既有领先资产、明确不借项与
 | 回归层 `tests/` + `mcp/tests/` | 453 文件 / 107,948 LOC | `pnpm test` 单进程 431 suites / 3,623 tests；`tests/` 103,081 LOC + `mcp/tests/` 4,867 LOC |
 | 证据与运维 `probes/` + `tools/` | 64 文件 / 12,968 LOC | `probes/` 25 文件（8 `behavior` + 14 `analyze` + 1 `browser` + 仪器/索引）；`tools/` 39 文件 |
 | **关键杠杆比（反虚荣北极星）** | **`LOC(tests+checks)/LOC(pack src 无 CSS)` = 3.29** | 含 `mcp` 双侧为 **2.90**；`checks/` 单面已达 **1.16× `pack src`**。详细数学核算见 [code-schema-and-test-diet.md](2026-12-26-code-schema-and-test-diet.md) §3.2（单靠删脆测试天花板仅 ~2.3–3.1k LOC，无法单步回到 v2 目标 `2.63`，须拆为 Wave 2 质量抗脆减负 + Wave 3 `checks/` 瘦身） |
-| **三本台账现状** | 资产账 431 · 守卫账 1,057 · 逃逸账停在 2026-11 | `asset-ledger` 含 **46 个 `self-referential`**（实测 6,193 LOC 有价值纯函数单测，不可盲删）；`guard-ledger` 达 8,503 行手工 JSON（最新 `BUG-1237`）；[escape-rate-ledger.md](../../../docs/reference/escape-rate-ledger.md) 等 12 月末完整收口后一次记实 |
-| **类型逃逸账本（v3）** | 65 条非 seam + `seamCaps` 5/6 | [type-escape-baseline.json](../../../checks/type-escape-baseline.json) 67.7%（44 条）集中在 `src/client/`；Wave 0 已将 `mcp/src/` 永久零豁免纳管进 `type-escape-ledger.ts` |
+| **三本台账现状** | 资产账 431 · 守卫账 1,057 · 逃逸账停在 2026-11 | `asset-ledger` 含 **46 个 `self-referential`**（实测 6,193 LOC 有价值纯函数单测，不可盲删）；`guard-ledger` 达 8,503 行手工 JSON（最新 `BUG-1237`）；[escape-rate-ledger.md](../../../../docs/reference/escape-rate-ledger.md) 等 12 月末完整收口后一次记实 |
+| **类型逃逸账本（v3）** | 65 条非 seam + `seamCaps` 5/6 | [type-escape-baseline.json](../../../../checks/type-escape-baseline.json) 67.7%（44 条）集中在 `src/client/`；Wave 0 已将 `mcp/src/` 永久零豁免纳管进 `type-escape-ledger.ts` |
 
 **基线核心诊断**：本仓不是“缺治理、缺门禁、缺测试”的早期仓；恰恰相反，本仓的**主要风险是治理设施自重过高（`checks/` 已达 `1.00x` 生产源码）+ 局部关键真缝隙仍漏风（内容哈希未绑定、考场痕泄露、评委顺序污染、MCP 三头漂移）**。因此本次借鉴的总原则必须是：**精准补真缝 + 用工具删散文 + 给测试资产做减法**。
 
@@ -51,14 +51,14 @@ intent: 确立全仓真实基线、本仓既有领先资产、明确不借项与
 |---|---|---|
 | 用仓级 `decisions.tsv` 替代或并列于决策记录 | **不借（仓级）；只借思路到单次 run bundle 轨迹** | `AGENTS.md` 硬红线 #3 明确“不设中央手写决策总表”，仓级已有活合同原地挂链 + `notes/{proposed,implemented,archived,rejected}`；但单次研究 run 的 `journal.md`/`## Decisions` 非常适合借鉴只追加结构化 TSV/JSONL 思路 |
 | 引入新任务队列文件 `tasks.md` 或独立纸面规划层 | **不借** | `docs/guides/dev-loop.md §0` 沿袭 DSH 纪律，明文否决第二持久计划源 |
-| 把 L0 68 道门禁重构为声明式 Descriptor Registry | **不借** | 命中 [gate-registry 否决](../../../notes/rejected/process/2026-10-23-gate-registry.md)（未触发重启条件） |
-| 改写 `guard-ledger` 主键为机制键 / 增加手写 `covers` 声明 | **不借** | 命中 [guard-ledger-mechanism-key 否决](../../../notes/rejected/process/2026-12-09-guard-ledger-mechanism-key.md)（防重开手写凭证口子） |
+| 把 L0 68 道门禁重构为声明式 Descriptor Registry | **不借** | 命中 [gate-registry 否决](../../../../notes/rejected/process/2026-10-23-gate-registry.md)（未触发重启条件） |
+| 改写 `guard-ledger` 主键为机制键 / 增加手写 `covers` 声明 | **不借** | 命中 [guard-ledger-mechanism-key 否决](../../../../notes/rejected/process/2026-12-09-guard-ledger-mechanism-key.md)（防重开手写凭证口子） |
 | 新增纯文档/元数据 L0 门禁（例如把“5 放 3 删”或“原则点名”做成 L0 门禁） | **不借** | `docs/testing.md §2.6` 已冻结新增纯文档/元数据 L0 门禁，控制 `LOC(tests+checks)/LOC(src)` |
-| 给研究质量加数值 Floor 机械门禁或 evidence `caliber` 必填门禁 | **不借** | 命中 [floor-gates 否决](../../../notes/rejected/process/2026-09-24-floor-gates.md) 与 [frontmatter-caliber-gate 否决](../../../notes/rejected/process/2026-09-24-frontmatter-caliber-gate.md) |
-| 用 `workflow` 替代 Agent Teams 做研究主编排 / 拆第 5 研究角色 `synthesizer` / 加机械文本 HITL 标签 / 引 `browser-use` / 做网络代理自愈 | **不借** | 分别命中 [workflow-adoption](../../../notes/rejected/architecture/2026-09-30-workflow-adoption.md)、[synthesizer-role](../../../notes/rejected/architecture/2026-09-24-synthesizer-role.md)、[hitl-feedback-protocol](../../../notes/rejected/feature/2026-10-06-hitl-feedback-protocol.md)、[browser-use-adoption](../../../notes/rejected/feature/2026-09-30-browser-use-adoption.md)、[channel-restart-selfheal](../../../notes/rejected/process/2026-10-12-channel-restart-selfheal.md)、[network-vanilla-restore](../../../notes/rejected/simplification/2026-10-13-network-vanilla-restore.md) 与 [ui-skin](../../../notes/rejected/feature/2026-09-24-ui-skin.md) |
-| 引入 Promptfoo / DeepEval / Ragas 等重型外部 Eval 框架 | **不借** | [agent-eval-and-harness-evolution Note](../../../notes/implemented/testing/2026-11-29-agent-eval-and-harness-evolution.md) 已否决平行依赖树，Eval 全部建立在 `vendor/dsh` 原生能力之上 |
-| 把 Critic 校准或真模型 Eval 塞进 required CI，或设强制代码覆盖率百分比硬线 | **不借** | [2026-12-25 Note](../../../notes/implemented/testing/2026-12-25-mdast-markdown-oracle-and-type-escape-closure.md) 与 [quality-architecture-v2 Note](../../../notes/implemented/testing/2026-12-05-quality-architecture-v2.md) 明确锁定 |
-| 把 `mutation.e2e.ts` 塞进 `pre-commit` 或 Push CI，或为本仓建 `.claude/` / `CLAUDE.md` | **不借** | [2026-12-21 Note](../../../notes/implemented/testing/2026-12-21-quality-at-commit-deep-seams.md) 与 `AGENTS.md` 硬红线 #5 |
+| 给研究质量加数值 Floor 机械门禁或 evidence `caliber` 必填门禁 | **不借** | 命中 [floor-gates 否决](../../../../notes/rejected/process/2026-09-24-floor-gates.md) 与 [frontmatter-caliber-gate 否决](../../../../notes/rejected/process/2026-09-24-frontmatter-caliber-gate.md) |
+| 用 `workflow` 替代 Agent Teams 做研究主编排 / 拆第 5 研究角色 `synthesizer` / 加机械文本 HITL 标签 / 引 `browser-use` / 做网络代理自愈 | **不借** | 分别命中 [workflow-adoption](../../../../notes/rejected/architecture/2026-09-30-workflow-adoption.md)、[synthesizer-role](../../../../notes/rejected/architecture/2026-09-24-synthesizer-role.md)、[hitl-feedback-protocol](../../../../notes/rejected/feature/2026-10-06-hitl-feedback-protocol.md)、[browser-use-adoption](../../../../notes/rejected/feature/2026-09-30-browser-use-adoption.md)、[channel-restart-selfheal](../../../../notes/rejected/process/2026-10-12-channel-restart-selfheal.md)、[network-vanilla-restore](../../../../notes/rejected/simplification/2026-10-13-network-vanilla-restore.md) 与 [ui-skin](../../../../notes/rejected/feature/2026-09-24-ui-skin.md) |
+| 引入 Promptfoo / DeepEval / Ragas 等重型外部 Eval 框架 | **不借** | [agent-eval-and-harness-evolution Note](../../../../notes/implemented/testing/2026-11-29-agent-eval-and-harness-evolution.md) 已否决平行依赖树，Eval 全部建立在 `vendor/dsh` 原生能力之上 |
+| 把 Critic 校准或真模型 Eval 塞进 required CI，或设强制代码覆盖率百分比硬线 | **不借** | [2026-12-25 Note](../../../../notes/implemented/testing/2026-12-25-mdast-markdown-oracle-and-type-escape-closure.md) 与 [quality-architecture-v2 Note](../../../../notes/implemented/testing/2026-12-05-quality-architecture-v2.md) 明确锁定 |
+| 把 `mutation.e2e.ts` 塞进 `pre-commit` 或 Push CI，或为本仓建 `.claude/` / `CLAUDE.md` | **不借** | [2026-12-21 Note](../../../../notes/implemented/testing/2026-12-21-quality-at-commit-deep-seams.md) 与 `AGENTS.md` 硬红线 #5 |
 
 ---
 

@@ -898,3 +898,17 @@ test('prevention 装配 wiring：final / status / header pill / inbox 的 inject
     await b.fiber.dispose()
   }
 })
+
+// 负例留证 2026-12-06：BUG-642 / BUG-657 — V7 移除已退役 hero-options 补丁，保留 hero 标题防溢出与窄屏顶部对齐样式。
+test('BUG-642 / BUG-657 styles.ts & apply.ts：清理退役 hero-options 补丁并保留 hero 标题防溢出与顶部对齐', async () => {
+  const { readFileSync } = await import('node:fs')
+  const { fileURLToPath } = await import('node:url')
+  const stylesSrc = readFileSync(fileURLToPath(new URL('../../../packages/deep-research-pack/src/client/contract/styles.ts', import.meta.url)), 'utf8')
+  const applySrc = readFileSync(fileURLToPath(new URL('../../../packages/deep-research-pack/src/client/apply.ts', import.meta.url)), 'utf8')
+  assert.doesNotMatch(stylesSrc, /installHeroOptionsNarrowStyles|HERO_OPTIONS_NARROW_RULES/)
+  assert.match(stylesSrc, /export function installHeroHeadlineOverrideStyles/)
+  assert.match(stylesSrc, /HERO_HEADLINE_OVERRIDE_RULES/)
+  assert.match(stylesSrc, /HERO_TOP_ALIGN_RULES/)
+  assert.match(applySrc, /installCockpitStylePatches\(\)/)
+  assert.doesNotMatch(applySrc, /HeroResearchOptions/)
+})

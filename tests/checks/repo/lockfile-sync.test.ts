@@ -76,3 +76,14 @@ test('pnpm-lock importers cover every declared direct dependency', () => {
   }
   assert.deepEqual(problems, [], `pnpm-lock.yaml 与直接依赖清单失配：\n${problems.join('\n')}`)
 })
+
+// 负例留证 2026-12-23：BUG-1146 — vendor-links lockfile 正则覆盖 pnpm v9 单引号 scoped key。
+test('BUG-1146: vendor-links lockfile regex catches pnpm v9 single-quoted scoped keys', () => {
+  const dVendorSrc = readFileSync(join(ROOT, 'checks/verify/gates/d-vendor.ts'), 'utf8')
+  const reMatch = /new RegExp\(`([^`]*@deepseek-ai[^`]*)`/.exec(dVendorSrc)
+  assert.notEqual(reMatch, null)
+  const pattern = (reMatch?.[1] ?? '').replace('${name}', 'cordis').replaceAll('\\\\', '\\')
+  const fakeLock = "\n  '@deepseek-ai/cordis@9.9.9':\n    resolution: {integrity: sha512-x}\n"
+  assert.equal(new RegExp(pattern, 'm').test(fakeLock), true)
+  assert.equal(new RegExp(pattern, 'm').test('\n  @deepseek-ai/cordis@9.9.9:\n'), true)
+})

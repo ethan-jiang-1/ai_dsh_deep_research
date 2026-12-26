@@ -174,3 +174,23 @@ test('createE2ESandbox：neutralWorkspace=true 将 workspace 脱离仓根建在 
     rmSync(neutralBase, { recursive: true, force: true })
   }
 })
+
+// 负例留证 2026-12-23：BUG-1192 — createE2ESandbox 拒收指向 sourceHome 外部的 symlink。
+test('BUG-1192: createE2ESandbox refuses symlinks pointing outside sourceHome', () => {
+  const base = mkdtempSync(join(tmpdir(), 'r7-sb-'))
+  try {
+    const srcHome = join(base, 'src')
+    const sbRoot = join(base, 'out')
+    mkdirSync(join(srcHome, 'profiles', 'p'), { recursive: true })
+    mkdirSync(sbRoot, { recursive: true })
+    const secret = join(base, 'secret.txt')
+    writeFileSync(secret, 'OUTSIDE_HOST_SECRET')
+    symlinkSync(secret, join(srcHome, 'profiles', 'p', 'leak.txt'))
+    assert.throws(
+      () => createE2ESandbox({ root: sbRoot, label: 't', sourceHome: srcHome, profiles: ['p'], credentials: false }),
+      /symlink|逃逸|越界|sourceHome/i,
+    )
+  } finally {
+    rmSync(base, { recursive: true, force: true })
+  }
+})

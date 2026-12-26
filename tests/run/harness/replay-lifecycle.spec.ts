@@ -9,6 +9,7 @@ import { readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createReplayLifecycle, type ReplayLifecycleChild } from '../../../checks/lib/harness/replay-lifecycle.ts'
+import { stopProcessGroup, type ProcessGroupChild } from '../../../checks/lib/harness/process-group.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
 
@@ -126,4 +127,41 @@ test('入口必须消费生命周期状态机，不得退回无条件清句柄',
   assert.match(source, /else if \(portOwned && REPLAY_HOME !== '' && PORT !== null\)/)
   assert.match(source, /\} else if \(portOwned\) \{\n\s+const leaked = await reclaimPort\(PORT/)
   assert.match(source, /EADDRINUSE\|address already in use\/i\.test\(errorMessageOf\(error\)\)\) portOwned = false/)
+})
+
+// 负例留证 2026-12-25：BUG-1204 / BUG-1205 — 清理在途窗口阻断与未 spawn 子进程 no-op。
+test('BUG-1204: cleanup-in-flight blocks canStartScene/mustRetainLock/attach', async () => {
+  const tick = (): Promise<void> => new Promise(r => setTimeout(r, 0))
+  const lc = createReplayLifecycle<{ pid: number }>()
+  const first = { pid: 11 }; const second = { pid: 22 }; const third = { pid: 33 }
+  const gates: Array<() => void> = []
+  const stop = (_child: { pid: number }): Promise<string | null> => new Promise((resolveStop) => {
+    gates.push(() => { resolveStop(null) })
+  })
+  lc.attach(first)
+  const stopping = lc.stopOwned(stop)
+  await tick()
+  assert.equal(gates.length, 1)
+  assert.equal(lc.attach(second), false)
+  gates.shift()?.()
+  await tick()
+  assert.equal(gates.length, 1)
+  assert.equal(lc.active(), null)
+  assert.equal(lc.canStartScene(), false)
+  assert.equal(lc.mustRetainLock(), true)
+  assert.equal(lc.attach(third), false)
+  gates.shift()?.()
+  await stopping
+  await lc.stopOwned(async () => null)
+  assert.equal(lc.canStartScene(), true)
+})
+
+test('BUG-1205: a never-spawned child (pid undefined) is a no-op, not an unconfirmed cleanup', async () => {
+  const unspawned: ProcessGroupChild = { pid: undefined, kill: () => true }
+  assert.equal(await stopProcessGroup(unspawned), null)
+  const lc = createReplayLifecycle<ProcessGroupChild>()
+  lc.attach(unspawned)
+  assert.equal(await lc.stopOwned(c => stopProcessGroup(c)), null)
+  assert.equal(lc.unconfirmed, false)
+  assert.equal(lc.mustRetainLock(), false)
 })

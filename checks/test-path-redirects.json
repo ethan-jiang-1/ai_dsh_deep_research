@@ -2648,6 +2648,101 @@
       "from": "packages/deep-research-pack/src/client/start-and-chrome/HeroResearchOptions.tsx",
       "to": "packages/deep-research-pack/src/client/defaults/DefaultsModal.tsx",
       "reason": "2026-12-15 V7 Slice 1 退役首屏右上角混合菜单，由未锁协议期 DefaultsModal 与方法与档案三页签承接"
+    },
+    {
+      "from": "mcp/tests/unit/round7-p0.spec.ts",
+      "to": "mcp/tests/unit/hitl-resolver.spec.ts",
+      "reason": "2026-12-26 C4.4 波次/BUG 堆叠测试按行为域归并（notes/implemented/testing/2026-12-26-test-diet-and-final-tab-state-machine.md）"
+    },
+    {
+      "from": "mcp/tests/unit/round7-wave4.spec.ts",
+      "to": "mcp/tests/unit/service-idempotency.spec.ts",
+      "reason": "2026-12-26 C4.4 波次/BUG 堆叠测试按行为域归并（notes/implemented/testing/2026-12-26-test-diet-and-final-tab-state-machine.md）"
+    },
+    {
+      "from": "mcp/tests/unit/round8-wave4.spec.ts",
+      "to": "mcp/tests/unit/service-idempotency.spec.ts",
+      "reason": "2026-12-26 C4.4 波次/BUG 堆叠测试按行为域归并（notes/implemented/testing/2026-12-26-test-diet-and-final-tab-state-machine.md）"
+    },
+    {
+      "from": "tests/cockpit/client/exploratory-round5-ui-contracts.spec.ts",
+      "to": "tests/cockpit/client/final-evidence.spec.ts",
+      "reason": "2026-12-26 C4.4 波次/BUG 堆叠测试按行为域归并（notes/implemented/testing/2026-12-26-test-diet-and-final-tab-state-machine.md）"
+    },
+    {
+      "from": "tests/cockpit/client/research-bugs-640-656.spec.ts",
+      "to": "tests/cockpit/client/research-sidebar.spec.ts",
+      "reason": "2026-12-26 C4.4 波次/BUG 堆叠测试按行为域归并（notes/implemented/testing/2026-12-26-test-diet-and-final-tab-state-machine.md）"
+    },
+    {
+      "from": "tests/cockpit/client/research-bugs-771.spec.ts",
+      "to": "tests/cockpit/client/research-status/status-feed-behavior.spec.ts",
+      "reason": "2026-12-26 C4.4 波次/BUG 堆叠测试按行为域归并（notes/implemented/testing/2026-12-26-test-diet-and-final-tab-state-machine.md）"
+    },
+    {
+      "from": "tests/cockpit/client/research-bugs-772.spec.ts",
+      "to": "tests/cockpit/client/research-sidebar.spec.ts",
+      "reason": "2026-12-26 C4.4 波次/BUG 堆叠测试按行为域归并（notes/implemented/testing/2026-12-26-test-diet-and-final-tab-state-machine.md）"
+    },
+    {
+      "from": "tests/cockpit/client/round8-wave5.spec.ts",
+      "to": "tests/cockpit/client/research-status/status-feed-behavior.spec.ts",
+      "reason": "2026-12-26 C4.4 波次/BUG 堆叠测试按行为域归并（notes/implemented/testing/2026-12-26-test-diet-and-final-tab-state-machine.md）"
+    },
+    {
+      "from": "tests/cockpit/shared/research-bugs-657-679.spec.ts",
+      "to": "tests/cockpit/client/research-sidebar.spec.ts",
+      "reason": "2026-12-26 C4.4 波次/BUG 堆叠测试按行为域归并（notes/implemented/testing/2026-12-26-test-diet-and-final-tab-state-machine.md）"
+    },
+    {
+      "from": "tests/contracts/round7-p0.spec.ts",
+      "to": "tests/run/gates/protocol-core.spec.ts",
+      "reason": "2026-12-26 C4.4 波次/BUG 堆叠测试按行为域归并（notes/implemented/testing/2026-12-26-test-diet-and-final-tab-state-machine.md）"
+    },
+    {
+      "from": "tests/contracts/round7-wave1.spec.ts",
+      "to": "tests/cockpit/lib/events/research-projection.spec.ts",
+      "reason": "2026-12-26 C4.4 波次/BUG 堆叠测试按行为域归并（notes/implemented/testing/2026-12-26-test-diet-and-final-tab-state-machine.md）"
+    },
+    {
+      "from": "tests/contracts/round7-wave2.spec.ts",
+      "to": "tests/cockpit/client/builtin-display.spec.ts",
+      "reason": "2026-12-26 C4.4 波次/BUG 堆叠测试按行为域归并（notes/implemented/testing/2026-12-26-test-diet-and-final-tab-state-machine.md）"
+    },
+    {
+      "from": "tests/contracts/round7-wave3.spec.ts",
+      "to": "tests/pack/guards/guards-effect.spec.ts",
+      "reason": "2026-12-26 C4.4 波次/BUG 堆叠测试按行为域归并（notes/implemented/testing/2026-12-26-test-diet-and-final-tab-state-machine.md）"
+    },
+    {
+      "from": "tests/contracts/round7-wave4.spec.ts",
+      "to": "tests/run/channel/mirror-sync.spec.ts",
+      "reason": "2026-12-26 C4.4 波次/BUG 堆叠测试按行为域归并（notes/implemented/testing/2026-12-26-test-diet-and-final-tab-state-machine.md）"
+    },
+    {
+      "from": "tests/contracts/round7-wave5.spec.ts",
+      "to": "tests/run/gates/protocol-core.spec.ts",
+      "reason": "2026-12-26 C4.4 波次/BUG 堆叠测试按行为域归并（notes/implemented/testing/2026-12-26-test-diet-and-final-tab-state-machine.md）"
+    },
+    {
+      "from": "tests/contracts/round8-wave1.spec.ts",
+      "to": "tests/contracts/markdown-mask-conformance.spec.ts",
+      "reason": "2026-12-26 C4.4 波次/BUG 堆叠测试按行为域归并（notes/implemented/testing/2026-12-26-test-diet-and-final-tab-state-machine.md）"
+    },
+    {
+      "from": "tests/contracts/round8-wave2.spec.ts",
+      "to": "tests/run/gates/review-readiness.spec.ts",
+      "reason": "2026-12-26 C4.4 波次/BUG 堆叠测试按行为域归并（notes/implemented/testing/2026-12-26-test-diet-and-final-tab-state-machine.md）"
+    },
+    {
+      "from": "tests/contracts/round8-wave3.spec.ts",
+      "to": "tests/run/harness/replay-lifecycle.spec.ts",
+      "reason": "2026-12-26 C4.4 波次/BUG 堆叠测试按行为域归并（notes/implemented/testing/2026-12-26-test-diet-and-final-tab-state-machine.md）"
+    },
+    {
+      "from": "tests/contracts/round8-wave6.spec.ts",
+      "to": "tests/checks/test-infra/worker-budget.test.ts",
+      "reason": "2026-12-26 C4.4 波次/BUG 堆叠测试按行为域归并（notes/implemented/testing/2026-12-26-test-diet-and-final-tab-state-machine.md）"
     }
   ]
 }

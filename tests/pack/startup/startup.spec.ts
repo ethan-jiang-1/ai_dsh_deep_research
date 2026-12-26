@@ -2,7 +2,7 @@
 // 反证：删掉"无配置短路" / 删掉工作区校验 / 删掉 registry 缺席分支 → 本文件红。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { existsSync, mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import type { Context } from '../../../vendor/dsh/vendor/cordis/src/index.ts'
@@ -234,7 +234,6 @@ test('env 来源：同一工作区复用 saved sessionId；换工作区不复用
 })
 
 test('EXP-027 workspaceProblem：symlink 指向受保护目录（dshHome / home / packRoot）必须拒绝', async () => {
-  const { symlinkSync } = await import('node:fs')
   const { workspaceProblem: checkWorkspaceProblem } = await import('../../../packages/deep-research-pack/src/startup/settings.ts')
   const base = temp()
   const dshHome = join(base, 'dsh-home')
@@ -264,7 +263,6 @@ test('BUG-635 runStartup：workspaceRegistry.create 返回规范路径后，复�
   const realDir = join(base, 'real-ws')
   const linkDir = join(base, 'link-ws')
   mkdirSync(realDir, { recursive: true })
-  const { symlinkSync } = await import('node:fs')
   symlinkSync(realDir, linkDir)
   try {
     mkdirSync(join(home, 'deep-research'), { recursive: true })
@@ -455,8 +453,7 @@ test('BUG-1019 resolveStartupWorkspace：透传注入 env 的受保护目录并 
 })
 
 // 负例留证 2026-12-22：BUG-1020 — quarantineCorrupt 不得覆写或 chmod 已存在的 .corrupt symlink 目标。
-test('BUG-1020 readSettings(quarantineCorrupt)：.corrupt 为 symlink 时不得覆写或修改目标文件', async () => {
-  const { symlinkSync } = await import('node:fs')
+test('BUG-1020 readSettings(quarantineCorrupt)：.corrupt 为 symlink 时不得覆写或修改目标文件', () => {
   const home = temp()
   const victim = join(home, 'victim.txt')
   const dir = join(home, 'deep-research')
@@ -472,8 +469,7 @@ test('BUG-1020 readSettings(quarantineCorrupt)：.corrupt 为 symlink 时不得�
 })
 
 // 负例留证 2026-12-23：BUG-1082 — 悬垂 symlink 锁或锁超时绝不得无锁穿透覆写 settings.json。
-test('BUG-1082 writeSettings：悬垂 symlink 锁文件必须 fail-closed 抛错且不覆写 settings.json', async () => {
-  const { symlinkSync } = await import('node:fs')
+test('BUG-1082 writeSettings：悬垂 symlink 锁文件必须 fail-closed 抛错且不覆写 settings.json', () => {
   const home = temp()
   const dir = join(home, 'deep-research')
   mkdirSync(dir, { recursive: true })
@@ -501,4 +497,20 @@ test('BUG-1087 readSettings：含重复键的 settings.json 判 corrupt', () => 
     assert.equal(res.ok, false)
     if (!res.ok) assert.equal(res.reason, 'corrupt')
   } finally { cleanup(home) }
+})
+
+// 负例留证 2026-12-23：BUG-1141 — startup/settings 拒收 symlink settings.json 且不读取/不改权限。
+test('BUG-1141: startup/settings refuses symlink settings.json without reading or chmodding target', () => {
+  const dir = temp()
+  try {
+    const dshHome = join(dir, 'home')
+    mkdirSync(join(dshHome, 'deep-research'), { recursive: true })
+    const victim = join(dir, 'victim.txt')
+    writeFileSync(victim, 'not valid json secret')
+    chmodSync(victim, 0o644)
+    symlinkSync(victim, join(dshHome, 'deep-research', 'settings.json'))
+    assert.throws(() => writeSettings({ workspace: '/tmp/ws' }, { DSH_HOME: dshHome }))
+    assert.equal((statSync(victim).mode & 0o777).toString(8), '644')
+    assert.equal(readFileSync(victim, 'utf8'), 'not valid json secret')
+  } finally { cleanup(dir) }
 })

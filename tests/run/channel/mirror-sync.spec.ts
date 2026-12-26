@@ -71,3 +71,10 @@ test('未知文件默认 host（fail-safe：不认识的不许走快路径）', 
   const plan = classifyDrift({ packDir: PACK, driftRels: ['some/new-file.bin'] })
   assert.deepEqual(plan.host, ['some/new-file.bin'])
 })
+
+// 负例留证 2026-12-23：BUG-1190 — classifyDrift 拒收路径穿越与绝对路径。
+test('BUG-1190: classifyDrift rejects path traversal and absolute paths', () => {
+  assert.throws(() => classifyDrift({ packDir: PACK, driftRels: ['../../../../tmp/escape.d.ts'] }))
+  assert.throws(() => classifyDrift({ packDir: PACK, driftRels: ['/etc/passwd.d.ts'] }))
+  assert.throws(() => classifyDrift({ packDir: PACK, driftRels: ['a\\..\\b.d.ts'] }))
+})

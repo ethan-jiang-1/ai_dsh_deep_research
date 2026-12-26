@@ -8,7 +8,7 @@ import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { coverageIssues, severityIssues } from '../../../checks/lib/gates/review-contract.ts'
+import { activeReviewScope, coverageIssues, coverageTableOf, severityIssues } from '../../../checks/lib/gates/review-contract.ts'
 
 function fixture() {
   const dir = mkdtempSync(join(tmpdir(), 'review-contract-'))
@@ -395,8 +395,7 @@ test('BUG-1065 review-contract：散文否定 resolved-critical 不豁免 CRITIC
 })
 
 // 负例留证 2026-12-23：BUG-1113 — 最新轮缺覆盖表时不得静默回退 r1 旧表。
-test('BUG-1113 coverageTableOf：最新轮无覆盖表时不得回退 r1 旧表', async () => {
-  const { coverageTableOf } = await import('../../../checks/lib/gates/review-contract.ts')
+test('BUG-1113 coverageTableOf：最新轮无覆盖表时不得回退 r1 旧表', () => {
   const multiRound = [
     '# 第 1 轮审查',
     '| topic | official |',
@@ -408,4 +407,50 @@ test('BUG-1113 coverageTableOf：最新轮无覆盖表时不得回退 r1 旧表'
     '本轮未重写覆盖表。',
   ].join('\n')
   assert.equal(coverageTableOf(multiRound), null, 'BUG-1113：第 2 轮缺覆盖表时不得回退第 1 轮旧表')
+})
+
+// 负例留证 2026-12-23：BUG-1187 / BUG-1209 / BUG-1210 — 多轮标题变体、缺口卡覆盖拒收与部分修复 CRITICAL 拒豁免。
+test('BUG-1187: review-contract parses suffixed round headings, rejects gap cards in coverage, and keeps deferral parentheticals in resolved-critical', () => {
+  const multiRound = [
+    '## 第 1 轮审查', '### 覆盖表', '| topic | official |', '| --- | --- |', '| T1 | 1 卡 |', '',
+    '## 第 2 轮审查 — 终局', '### 覆盖表', '| topic | official |', '| --- | --- |', '| T1 | 2 卡 |',
+  ].join('\n')
+  assert.equal(coverageTableOf(multiRound)?.[1]?.[1], '2 卡')
+
+  const dir = fixture()
+  try {
+    mkdirSync(join(dir, 'evidence'), { recursive: true })
+    writeFileSync(join(dir, 'topics.md'), '## T1：主题\n- lenses: [official]\n- must_answer:\n  - q1\n  - q2\n')
+    writeFileSync(join(dir, 'evidence', 'e1.md'), '---\nlens: official\nsupports: T1\nquality: D\n---\n# 缺口卡\n本卡不承载任何结论\n')
+    writeFileSync(join(dir, 'review.md'), [
+      '## 覆盖表', '| topic | official |', '| --- | --- |', '| T1 | evidence/e1.md |', '',
+      '## CRITICAL', '- C1: 缺一手证据', '', 'resolved-critical: C1（待下轮修复）',
+    ].join('\n'))
+    assert.ok(coverageIssues(dir).length > 0)
+    assert.ok(severityIssues(dir, { readinessPass: true }).length > 0)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('BUG-1209: round-heading variants select the current-round coverage table', () => {
+  for (const heading of ['## 第 2 轮（复审）', '## 第 2 轮：终局', '## 第 2 轮 终局审查']) {
+    const text = `## 第 1 轮审查\n| topic | official |\n|---|---|\n| T1 | 1 卡 |\n\n${heading}\n| topic | official |\n|---|---|\n| T1 | — |\n`
+    assert.equal(activeReviewScope(text).includes('1 卡'), false, heading)
+    assert.deepEqual(coverageTableOf(text)?.at(-1), ['T1', '—'], heading)
+  }
+})
+
+test('BUG-1210: partially-fixed critical waivers still leave unresolved CRITICAL red', () => {
+  const dir = fixture()
+  try {
+    writeFileSync(join(dir, 'review.md'), '## CRITICAL\n- C1: bad\n\n## 终局\n- resolved-critical: all（部分已修）\n')
+    assert.ok(severityIssues(dir, { readinessPass: true }).length > 0)
+    writeFileSync(join(dir, 'review.md'), '## CRITICAL\n- C1: bad\n\n## 终局\n- resolved-critical: C1（部分修复）\n')
+    assert.ok(severityIssues(dir, { readinessPass: true }).length > 0)
+    writeFileSync(join(dir, 'review.md'), '## CRITICAL\n- C1: bad\n\n## 终局\n- resolved-critical: C1\n')
+    assert.deepEqual(severityIssues(dir, { readinessPass: true }), [])
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 })

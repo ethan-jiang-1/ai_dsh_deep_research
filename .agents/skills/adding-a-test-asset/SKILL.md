@@ -72,6 +72,7 @@ description: Use when adding a spec, check, smoke, probe, snapshot scenario, or 
 - 守卫具体事故（标题带 `BUG-nnn`）→ 同 diff 在 [guard-ledger](../../../tests/fixtures/guard-ledger/ledger.json) 入账
   （`guard-ledger.test` 双向对账）。
 - 严格 TS 收口：新测试件**必须零类型诊断**（[tsconfig.tests.json](../../../tsconfig.tests.json) / [tsconfig.tests.client.json](../../../tsconfig.tests.client.json)）。
+- **双编辑抗脆标尺**：一条合格行为测试须同时满足「改坏行为必红」与「等价内部重构不红」——测可观测输入/输出、DOM 语义与协议结果，禁止用 `readFileSync` 源码/CSS 正则锁死私有 state 名、内部变量或样式块字面文本。
 
 ## 五、分布自检与评审追问
 

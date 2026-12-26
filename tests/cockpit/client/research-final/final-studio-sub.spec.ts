@@ -297,8 +297,6 @@ test('EXP-031/037/039 useEvidencePreview / FinalToolbar / ClaimsAuditView / Fina
 test('BUG-548 & BUG-555 ClaimsAuditView / FinalToolbar：同会话核查过滤不因轮询重置、切换docKey重置、575px单行导出按钮不折行', async () => {
   const { ClaimsAuditView } = await import('../../../../packages/deep-research-pack/src/client/research-final/ClaimsAuditView.tsx')
   const { FinalToolbar } = await import('../../../../packages/deep-research-pack/src/client/research-final/FinalToolbar.tsx')
-  const { readFileSync } = await import('node:fs')
-  const { fileURLToPath } = await import('node:url')
 
   const makeSummary = (ver = '1'): ClaimsAuditSummary => stubAs<ClaimsAuditSummary>({
     claimsState: 'ok',
@@ -398,12 +396,6 @@ test('BUG-548 & BUG-555 ClaimsAuditView / FinalToolbar：同会话核查过滤�
   assert.ok(exportBtn)
   assert.equal(exportBtn.getAttribute('aria-label'), zh.finalExportHtml, 'BUG-555：窄栏收起文字后导出 HTML 按钮必须保留完整 aria-label')
   assert.ok(exportBtn.querySelector('svg'), 'BUG-555：导出 HTML 按钮须包含下载图标以支持窄宽图标态')
-
-  const cssText = readFileSync(
-    fileURLToPath(new URL('../../../../packages/deep-research-pack/src/client/research-final/ResearchFinalTab.module.css', import.meta.url)),
-    'utf8',
-  )
-  assert.match(cssText, /@container\s*\(max-width:\s*680px\)[\s\S]*?\.exportHtmlLabel[\s\S]*?display:\s*none/, 'BUG-555：<=680px 容器内须收起 .exportHtmlLabel 文字确保 575px 单行不折行')
 })
 
 // 负例留证 2026-12-04：BUG-543/BUG-546 回归——brief-status 纯辅助函数直测：5 种 briefState 分支穷尽映射为提示键，
@@ -806,41 +798,6 @@ test('BUG-717 ResearchFinalTab：同终稿切换版本 v1 ↔ v2 时保持用户
   }
 })
 
-// 负例留证 2026-12-07：BUG-723——.linkButton、.versionBtn 与 .retryLink 仅 16–17px 高，低于 18×18px 交互热区阈值；
-// 红配方：去掉 min-height >= 22px 或 display: inline-flex → BUG-723 用例红。
-test('BUG-723 ResearchFinalTab & ResearchStatusTab：行内操作链接与版本切换按钮 CSS 满足 >= 18×18px 最小点击热区', async () => {
-  const { readFileSync } = await import('node:fs')
-  const { fileURLToPath } = await import('node:url')
-  const finalCss = readFileSync(
-    fileURLToPath(new URL('../../../../packages/deep-research-pack/src/client/research-final/ResearchFinalTab.module.css', import.meta.url)),
-    'utf8',
-  )
-  const statusCss = readFileSync(
-    fileURLToPath(new URL('../../../../packages/deep-research-pack/src/client/research-status/status.module.css', import.meta.url)),
-    'utf8',
-  )
-
-  const blockOf = (cssText: string, selector: string): string => {
-    const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-    const match = new RegExp(`${escaped}\\s*\\{([^}]*)\\}`).exec(cssText)
-    return match?.[1] ?? ''
-  }
-  const minHeightOf = (block: string): number => {
-    const match = /min-height:\s*(\d+)px/.exec(block)
-    return match ? Number(match[1]) : 0
-  }
-
-  const rows = [
-    ['ResearchFinalTab.module.css .linkButton', blockOf(finalCss, '.linkButton')],
-    ['ResearchFinalTab.module.css .versionBtn', blockOf(finalCss, '.versionBtn')],
-    ['status.module.css .retryLink', blockOf(statusCss, '.retryLink')],
-  ] as const
-  for (const [label, block] of rows) {
-    assert.match(block, /display:\s*inline-flex/, `BUG-723：${label} 必须声明 display: inline-flex 以使 min-height 生效`)
-    assert.ok(minHeightOf(block) >= 22, `BUG-723：${label} min-height 必须 >= 22px（实测高于 18px 几何阈值），实际 block=${block.trim()}`)
-  }
-})
-
 // 负例留证 2026-12-23：BUG-1105 — ClaimsAuditView 重挂时不得因 userOverrodeRef 归零覆写父组件受控 filter。
 test('BUG-1105 ClaimsAuditView：重挂时保留父级受控 filter（不被 defaultFilter 覆盖）', async () => {
   const { ClaimsAuditView } = await import('../../../../packages/deep-research-pack/src/client/research-final/ClaimsAuditView.tsx')
@@ -944,18 +901,124 @@ test('BUG-1107 CitationHoverLayer：慢请求 #1 晚于快重试 #2 返回时不
 })
 
 // 负例留证 2026-12-23：BUG-1106 — 合法 HTML 视图在 markdown 缺失时不得被 finalUnread 拦截；证据链接不得跨会话打开。
-test('BUG-1106 ResearchFinalTab & ResearchEvidenceTab：源码契约放行 html 视图并校验 dsh-resource sessionId', async () => {
-  const { readFileSync } = await import('node:fs')
-  const { fileURLToPath } = await import('node:url')
-  const finalSrc = readFileSync(
-    fileURLToPath(new URL('../../../../packages/deep-research-pack/src/client/research-final/ResearchFinalTab.tsx', import.meta.url)),
-    'utf8',
+test('BUG-1106 ResearchFinalTab & ResearchEvidenceTab：纯 HTML 终稿正常呈现且跨会话 dsh-resource 证据链接被拦截', async () => {
+  const { ResearchFinalTab } = await import('../../../../packages/deep-research-pack/src/client/research-final/ResearchFinalTab.tsx')
+
+  // 1) 缺少 audit markdown（仅有 readable + HTML）切到 HTML 视图时不得被 finalUnread 拦截
+  const htmlOnlyRun = makeMaliciousRunSource({
+    tree: {
+      drt_html_only: {
+        final: {
+          'readable-v1.md': '# 读者版\n\n摘要\n',
+          'report-v1.html': '<!doctype html><html><body><h1>纯 HTML 终稿</h1></body></html>',
+        },
+      },
+    },
+  })
+  const makeFinalTabInfo = (
+    address: string,
+    openResource?: (addr: string, opts?: { preferNewPane?: boolean }) => void,
+  ): SidebarRightTabInfo =>
+    stubAs<SidebarRightTabInfo>({
+      sidebar: stubAs<SidebarRightTabInfo['sidebar']>({ fullscreen: false }),
+      panel: stubAs<SidebarRightTabInfo['panel']>({ isFloating: false }),
+      tab: stubAs<SidebarRightTabInfo['tab']>({
+        navigation: stubAs<SidebarRightTabInfo['tab']['navigation']>({ address }),
+        visible: true,
+        actions: stubAs<SidebarRightTabInfo['tab']['actions']>({
+          openTab: () => {},
+          bindCommands: () => () => {},
+          ...(openResource === undefined ? {} : { openResource }),
+        }),
+      }),
+    })
+
+  const htmlView = render(createElement(ResearchFinalTab, stubAs<Parameters<typeof ResearchFinalTab>[0]>({
+    useTabInfo: () => makeFinalTabInfo('dsh-resource://file/session/s1/drt_html_only/final/readable-v1.md'),
+    sessionId: SessionId('s1'),
+    t: tZh,
+    follow: async function* () {},
+    runSource: () => htmlOnlyRun.source,
+  })))
+  try {
+    await flushUi(act, 3)
+    const htmlBtn = [...htmlView.container.querySelectorAll('[data-testid="final-toolbar"] button')]
+      .find(b => (b.textContent ?? '').trim() === zh.finalTabHtml)
+    assert.ok(htmlBtn !== undefined, 'BUG-1106：工具栏应提供 HTML 视图入口')
+    await act(async () => { fireEvent.click(htmlBtn) })
+    assert.equal(htmlView.container.textContent?.includes(zh.finalUnread), false, 'BUG-1106：view=html && htmlView!==null 不得被 finalUnread 拦截')
+    assert.ok(htmlView.container.querySelector('iframe') !== null, 'BUG-1106：HTML 终稿必须渲染 iframe 视图')
+  } finally {
+    cleanup()
+  }
+
+  // 2) ResearchFinalTab & ResearchEvidenceTab 共用 resolveSessionEvidenceAddress：跨会话 dsh-resource:// 必须拒收，同会话放行
+  const { resolveSessionEvidenceAddress } = await import('../../../../packages/deep-research-pack/src/lib/run/evidence-card.ts')
+  assert.equal(
+    resolveSessionEvidenceAddress('dsh-resource://file/session/s-evil/drt_sec/evidence/e2.md', 's1', 'drt_sec'),
+    null,
+    'BUG-1106：跨会话 dsh-resource:// 证据地址必须返回 null',
   )
-  const evSrc = readFileSync(
-    fileURLToPath(new URL('../../../../packages/deep-research-pack/src/client/research-evidence/ResearchEvidenceTab.tsx', import.meta.url)),
-    'utf8',
+  assert.equal(
+    resolveSessionEvidenceAddress('dsh-resource://file/session/s1/drt_sec/evidence/e2.md', 's1', 'drt_sec'),
+    'dsh-resource://file/session/s1/drt_sec/evidence/e2.md',
+    'BUG-1106：同会话 dsh-resource:// 证据地址必须放行',
   )
-  assert.match(finalSrc, /displayed === null && !showingBrief && view !== 'claims' && !\(view === 'html' && htmlView !== null\)/, 'BUG-1106：view=html && htmlView!==null 不得被 finalUnread 拦截')
-  assert.match(finalSrc, /parsed\.sessionId !== sessionIdOrUndefined/, 'BUG-1106：ResearchFinalTab 必须校验 dsh-resource:// sessionId 归属')
-  assert.match(evSrc, /parsed\.sessionId !== parsedAddr\.sessionId/, 'BUG-1106：ResearchEvidenceTab 必须校验 dsh-resource:// sessionId 归属')
+  assert.equal(
+    resolveSessionEvidenceAddress('./evidence/e1.md', 's1', 'drt_sec'),
+    'dsh-resource://file/session/s1/drt_sec/evidence/e1.md',
+    'BUG-1106：相对证据路径必须归入当前会话',
+  )
+
+  // 3) 真实 ResearchFinalTab 核查清单点击跨会话证据链接被拦截、同会话放行
+  const openedFinal: string[] = []
+  const crossSessionRun = makeMaliciousRunSource({
+    tree: {
+      drt_sec: {
+        final: { 'v1.md': '# 报告\n\n正文\n' },
+        'claims.json': JSON.stringify({
+          version: 2, finalRef: 1,
+          claims: [{
+            id: 'C1', text: '安全隔离', critical: true, topics: ['T1'],
+            evidence: [
+              'dsh-resource://file/session/s-evil/drt_sec/evidence/e2.md',
+              'dsh-resource://file/session/s1/drt_sec/evidence/e1.md',
+            ],
+            urls: [],
+          }],
+        }),
+        'verdicts.json': JSON.stringify({
+          version: 1, round: 1,
+          verdicts: [{ claim_id: 'C1', verdict: 'supported', quote: 'ok', reason: 'ok', rechecked_urls: [], source_tier_ok: true }],
+        }),
+        evidence: {
+          'e1.md': '# 证据 1\n',
+          'e2.md': '# 证据 2\n',
+        },
+      },
+    },
+  })
+
+  const finalSec = render(createElement(ResearchFinalTab, stubAs<Parameters<typeof ResearchFinalTab>[0]>({
+    useTabInfo: () => makeFinalTabInfo('dsh-resource://file/session/s1/drt_sec/final/v1.md', (addr) => { openedFinal.push(addr) }),
+    sessionId: SessionId('s1'),
+    t: tZh,
+    follow: async function* () {},
+    runSource: () => crossSessionRun.source,
+  })))
+  try {
+    await flushUi(act, 3)
+    const claimsTab = [...finalSec.container.querySelectorAll('[role="tab"]')].find(el => el.textContent?.includes('核查清单'))
+    assert.ok(claimsTab !== undefined, 'BUG-1106：应存在核查清单分段')
+    await act(async () => { fireEvent.click(claimsTab) })
+    await flushUi(act, 2)
+    const evilBtn = finalSec.container.querySelector('button[data-claim-ref="dsh-resource://file/session/s-evil/drt_sec/evidence/e2.md"]')
+    const okBtn = finalSec.container.querySelector('button[data-claim-ref="dsh-resource://file/session/s1/drt_sec/evidence/e1.md"]')
+    assert.ok(evilBtn !== null && okBtn !== null, 'BUG-1106：核查清单应展示跨会话与同会话证据按钮')
+    await act(async () => { fireEvent.click(evilBtn); fireEvent.click(okBtn) })
+    assert.equal(openedFinal.some(a => a.includes('s-evil')), false, 'BUG-1106：ResearchFinalTab 不得打开跨会话 dsh-resource:// 链接')
+    assert.ok(openedFinal.includes('dsh-resource://file/session/s1/drt_sec/evidence/e1.md'), 'BUG-1106：ResearchFinalTab 应允许同会话证据链接')
+  } finally {
+    cleanup()
+  }
 })

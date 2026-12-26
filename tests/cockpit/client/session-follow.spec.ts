@@ -227,3 +227,13 @@ test('BUG-1051 createFollow + followMonotonicEvents：seeded fork 裁剪继承�
   }
   assert.deepEqual(updates, [2], 'BUG-1051：seeded fork 客户端消费面只得见 session/end-seed 之后的自有事件')
 })
+
+// 负例留证 2026-12-23：BUG-1161 — historyEventsAfter 在 seq 与无 seq 混排下满足严格弱序。
+test('BUG-1161: historyEventsAfter comparator satisfies strict weak ordering with mixed seq/no-seq', () => {
+  const out = historyEventsAfter(
+    [{ seq: 10, type: 'a' }, { type: 'no-seq' }],
+    { kind: 'history', hasMore: true, events: [{ seq: 5, type: 'b' }] },
+  )
+  const seqs = out.map(e => (e as { seq?: number }).seq).filter((s): s is number => typeof s === 'number')
+  assert.deepEqual(seqs, [5, 10])
+})

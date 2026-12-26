@@ -68,3 +68,14 @@ test('no-raw-json-parse ratchet: 新增裸解析报红，基线和域外文件�
     rmSync(root, { recursive: true, force: true })
   }
 })
+
+// 负例留证 2026-12-25：BUG-1218 — JSON.parse 棘轮识别空白/注释/可选链/下标/Unicode 转义写法。
+test('BUG-1218: JSON.parse ratchet counts whitespace/comment/optional-chain/bracket/unicode-escape spellings', () => {
+  const variants = ['JSON .parse(s)', 'JSON.\nparse(s)', 'JSON?.parse(s)', 'JSON.parse?.(s)', "JSON['parse'](s)", 'JSON./*x*/parse(s)', 'JSON.p\\u0061rse(s)']
+  for (const text of variants) {
+    assert.deepEqual(jsonRatchetViolations([{ path: 'checks/lib/gates/example.ts', text }]), [
+      'checks/lib/gates/example.ts: 1 > baseline 0',
+    ], JSON.stringify(text))
+  }
+  assert.deepEqual(jsonRatchetViolations([{ path: 'checks/lib/gates/example.ts', text: 'parseStrictJson(s)' }]), [])
+})

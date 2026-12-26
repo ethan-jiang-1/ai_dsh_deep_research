@@ -9,7 +9,7 @@ opened: 2026-12-26
 > 去向：implemented — [readiness-content-hash-binding Note](../../../notes/implemented/architecture/2026-12-26-readiness-content-hash-binding.md)（业务验收 owner：用户；已同变更归档）
 
 **问题与期望结果：** 现网 `review/readiness.json` v2 闭集无 `finalSha256` / `finalRef`，导致 Critic 签发 `PASS` 后，Lead 原位改 `final.md` 或拷贝篡改版 `final/vN.md` 时，`validateSingleBundlePresent` 与 `node-gate` 门 A 均不会使旧 `PASS` 失效；同时现网 `presets/critic/skills/adversarial-review/SKILL.md:141` 误让无 bash 的 Critic 跑 `date -Iseconds`。期望落地路径 β：Critic 通过专属窄 Host 工具 `review_submit_readiness` 提交评审结果，由 Host 自动计算 `final.md` SHA-256 与 `finalRef`、原子落盘 v3 `review/readiness.json`，同时禁止任何角色裸写该文件，并在 `guards`/`node-gate`/`mcp`/`hitl-answer` 五面闭环核验内容哈希（且历史 v2 归档按契约日期无损兼容）。
-**当前情况：** 已完成路径 β 全部实现、五面闭环（`guards`/`node-gate`/`mcp`/`hitl-answer`/`client`）、100% keyless 快照侧车刷新与全档验收（`verify` 68/68、`pnpm test` 431/431 文件 3,634 用例、`typecheck:noemit`、`lint`、`dup`、`snapshot-replay --read-only`、`preset.e2e`、`run-accept.e2e`、`release.entry --install-only` 全绿），设计源见 [agent-schema-and-levers.md §一](../../research/shape-data-and-evals-adoption/2026-12-26-agent-schema-and-levers.md)（研究题：[shape-data-and-evals-adoption](../../research/shape-data-and-evals-adoption/README.md)）。
+**当前情况：** 已完成路径 β 全部实现、五面闭环（`guards`/`node-gate`/`mcp`/`hitl-answer`/`client`）、100% keyless 快照侧车刷新与全档验收（`verify` 68/68、`pnpm test` 431/431 文件 3,634 用例、`typecheck:noemit`、`lint`、`dup`、`snapshot-replay --read-only`、`preset.e2e`、`run-accept.e2e`、`release.entry --install-only` 全绿），设计源见 [agent-schema-and-levers.md §一](../research/shape-data-and-evals-adoption/2026-12-26-agent-schema-and-levers.md)（研究题：[shape-data-and-evals-adoption](../research/shape-data-and-evals-adoption/README.md)）。
 **未决问题：** 无。
 **下一步：** 已关闭归档，推进执行序 2/7。
 

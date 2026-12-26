@@ -273,14 +273,6 @@ test('BUG-754 LensesView：每个「复制使用提示」的 aria-label 含视�
 // 停在 DSH Input 固有 ~198px 宽度导致 placeholder 被裁切。
 // 红配方：去掉 RunsView/LensesView 的 searchInput 类名 → 本例红。
 test('BUG-446 ResearchHubPanel：RunsView 与 LensesView 搜索 Input 必须挂载 searchInput 全宽类', async () => {
-  const { readFileSync } = await import('node:fs')
-  const { fileURLToPath } = await import('node:url')
-  const cssText = readFileSync(
-    fileURLToPath(new URL('../../../packages/deep-research-pack/src/client/research-hub/hub.module.css', import.meta.url)),
-    'utf8',
-  )
-  assert.match(cssText, /\.searchInput\s*\{[^}]*width:\s*100%/, 'hub.module.css 须定义 width: 100% 的 .searchInput')
-
   const run = makeMaliciousRunSource({ tree: {} })
   const panel = render(createElement(ResearchHubPanel, stubAs<ResearchHubPanelProps>({
     t: tZh,
@@ -662,24 +654,6 @@ test('BUG-516 & BUG-524 ResearchHubPanel：排除已归档会话归属，且向�
   }
 })
 
-// 负例留证 2026-12-04：BUG-523——hub.module.css `.tabsControl` 若写死窄定宽或允许 flex/标签折行，
-// 在中文「研究透镜 · 方法库」与英文「Research Runs · Research Lenses · Method Library」下会截断或换两行。
-// 红配方：把 hub.module.css `.tabsControl` 改回 `width: 240px;` 并移除 `white-space: nowrap` → 本例红。
-test('BUG-523 ResearchHubPanel：tabsControl CSS 不定窄定宽且禁止页签文本折行截断', async () => {
-  const { readFileSync } = await import('node:fs')
-  const { fileURLToPath } = await import('node:url')
-  const hubCss = readFileSync(
-    fileURLToPath(new URL('../../../packages/deep-research-pack/src/client/research-hub/hub.module.css', import.meta.url)),
-    'utf8',
-  )
-  const blockMatch = hubCss.match(/\.tabsControl\s*\{([^}]*)\}/)
-  assert.ok(blockMatch, 'hub.module.css 必须定义 .tabsControl 规则')
-  const block = blockMatch[1]!
-  assert.match(block, /width:\s*fit-content\b/, '.tabsControl 必须随三段页签自然伸展 (width: fit-content)')
-  assert.match(block, /white-space:\s*nowrap\b/, '.tabsControl 必须禁止中英文页签折行 (white-space: nowrap)')
-  assert.match(block, /max-width:\s*100%/, '.tabsControl 必须受容器 max-width: 100% 约束')
-})
-
 // 负例留证 2026-12-04：BUG-539——ResearchHubPanel 在 readStoredSessionId 为空/失效时直接取 sessions.ids[0]，
 // 忽略 retainedBy.mainView > 0 主会话；红配方：删掉 mainView 优先循环 → BUG-539 用例红。
 test('BUG-539 ResearchHubPanel：优先选取 retainedBy.mainView > 0 的当前主会话而非 stale 列表首项', async () => {
@@ -734,7 +708,7 @@ test('BUG-539 ResearchHubPanel：优先选取 retainedBy.mainView > 0 的当前�
 
 // 负例留证 2026-12-04：BUG-575 & BUG-594——ResearchHubPanel 无视侧栏 selectedWorkspacePath，总扫描原 retained 主会话；
 // 且 hub.module.css .tabsControl 硬编码 min-width: 360px 在 375px 窄视口撑破 335px 内容区。
-test('BUG-575 & BUG-594 ResearchHubPanel：响应侧栏 selectedWorkspacePath 切换扫描工作区，且 tabsControl 不设 360px 硬最小宽', async () => {
+test('BUG-575 ResearchHubPanel：响应侧栏 selectedWorkspacePath 切换扫描工作区', async () => {
   const seenSessions: SessionId[] = []
   const runA = makeMaliciousRunSource({
     tree: { drt_ws_a: { 'question.md': '# Q\nWorkspace A 课题\n' } },
@@ -800,33 +774,6 @@ test('BUG-575 & BUG-594 ResearchHubPanel：响应侧栏 selectedWorkspacePath �
   await flushUi(act)
   assert.equal(seenSessions[0], 's-b', 'BUG-575：侧栏切换到 /ws/b 后 Hub 必须切换扫描所属会话 s-b')
   assert.ok(panel.container.textContent?.includes('Workspace B 课题'), 'BUG-575：Hub 应渲染 /ws/b 下的 Runs 列表')
-
-  const { readFileSync } = await import('node:fs')
-  const { fileURLToPath } = await import('node:url')
-  const hubCss = readFileSync(
-    fileURLToPath(new URL('../../../packages/deep-research-pack/src/client/research-hub/hub.module.css', import.meta.url)),
-    'utf8',
-  )
-  const blockMatch = hubCss.match(/\.tabsControl\s*\{([^}]*)\}/)
-  assert.ok(blockMatch)
-  assert.doesNotMatch(blockMatch[1]!, /min-width:\s*360px/, 'BUG-594：.tabsControl 不得硬编码 min-width: 360px 导致 375px 窄屏溢出')
-})
-
-// 负例留证 2026-12-07：BUG-691——hub.module.css .header 缺失 --dsh-frame-top-clearance 导致 macOS 撞红绿灯，
-// 且在 <768px 抽屉模式下叠加 --dsh-frame-leading-clearance 造成 62-174px 双重左缩进。
-test('BUG-691 hub.module.css：.header 必须消费 --dsh-frame-top-clearance 且不得叠加 --dsh-frame-leading-clearance', async () => {
-  const { readFileSync } = await import('node:fs')
-  const { fileURLToPath } = await import('node:url')
-  const hubCss = readFileSync(
-    fileURLToPath(new URL('../../../packages/deep-research-pack/src/client/research-hub/hub.module.css', import.meta.url)),
-    'utf8',
-  )
-  const headerBlocks = [...hubCss.matchAll(/\.header\s*\{([^}]*)\}/g)].map(m => m[1]!)
-  assert.ok(headerBlocks.length >= 2, 'hub.module.css 应包含桌面与 @media (max-width: 768px) 两处 .header 规则')
-  for (const body of headerBlocks) {
-    assert.match(body, /--dsh-frame-top-clearance/, 'BUG-691：.header 必须通过 --dsh-frame-top-clearance 避让 macOS/桌面顶栏')
-    assert.doesNotMatch(body, /--dsh-frame-leading-clearance/, 'BUG-691：.header 不得叠加水平 --dsh-frame-leading-clearance 造成移动端双重左偏')
-  }
 })
 
 test('V7 Methods 页签与视角参考弹窗：开启并关闭 8 视角弹窗保留未保存草稿、离场守卫仍生效，且剪贴板不可用/被拒静默降级', async () => {
@@ -972,4 +919,173 @@ test('BUG-1054 RunsView & useStatusFeed：reopenedAt !== null 统一视为重跑
   const { fileURLToPath } = await import('node:url')
   const statusFeedSrc = readFileSync(fileURLToPath(new URL('../../../packages/deep-research-pack/src/client/research-status/useStatusFeed.ts', import.meta.url)), 'utf8')
   assert.match(statusFeedSrc, /isProjectionReopened/, 'BUG-1054：useStatusFeed 必须复用 isProjectionReopened')
+})
+
+// 负例留证 2026-12-09：BUG-739 / BUG-741 — active orphan 标「只读 · 无归属会话」且 Hub 标出工作区提供切换入口。
+test('BUG-739 / BUG-741 ResearchHubPanel & RunsView：active orphan 徽标与工作区切换入口', async () => {
+  const run = makeMaliciousRunSource({
+    tree: { drt_orphan: { 'question.md': '# Q\n孤立课题\n', final: { 'v1.md': '# V1\n' } } },
+  })
+  let switched = 0
+  const panel = render(createElement(ResearchHubPanel, stubAs<ResearchHubPanelProps>({
+    t: tZh,
+    useSessions: ONE_SESSION,
+    runSource: () => run.source,
+    openFinal: () => {},
+    backToChat: () => {},
+    startResearch: () => {},
+    chooseWorkspace: async () => { switched += 1 },
+  })))
+  await flushUi(act)
+  assert.ok(panel.container.querySelector('[data-testid="hub-workspace-scope"]') !== null, 'BUG-741：Hub 须显示工作区作用域')
+  const switchBtn = [...panel.container.querySelectorAll('button')].find(b => b.textContent?.includes(zh.hubWorkspaceSwitch))
+  assert.ok(switchBtn !== undefined, 'BUG-741：Hub 须提供切换工作区入口')
+  fireEvent.click(switchBtn)
+  assert.equal(switched, 1)
+  assert.ok(panel.container.textContent?.includes(zh.hubReadonlyOrphan), 'BUG-739：活区孤立 run 必须标「只读 · 无归属会话」')
+})
+
+// 负例留证 2026-12-06：BUG-648 / BUG-661 / BUG-663 — 过滤内部 coach 会话、archive/_abandoned 不被活投影覆写、切工作区清空旧列表。
+test('BUG-648 研究工作台锚点：method-coach / method-editor 内部会话不得被选为研究会话', async () => {
+  const { isInternalMethodSession } = await import('../../../packages/deep-research-pack/src/lib/workspace/sidebar-partition.ts')
+  assert.equal(isInternalMethodSession({ id: 'method-coach-draft-1' }), true)
+  assert.equal(isInternalMethodSession({ id: 's-1', agentPreset: 'method-editor' }), true)
+  assert.equal(isInternalMethodSession({ id: 's-1', agentPreset: 'lead' }), false)
+
+  const coachId = SessionId('method-coach-draft-1'); const sReal = SessionId('s-real')
+  const coachCalls: Array<[SessionId, string]> = []
+  const run = makeMaliciousRunSource({ tree: {} })
+  const view = render(createElement(ResearchHubPanel, stubAs<ResearchHubPanelProps>({
+    t: tZh, runSource: () => run.source, openFinal: () => {}, backToChat: () => {}, startResearch: () => {},
+    selectedWorkspacePath: { getSnapshot: () => '/ws/a', subscribe: () => () => {} },
+    useSessions: makeSessionsHook({
+      ids: [coachId, sReal],
+      byId: {
+        [coachId]: stubAs<SessionSummary>({ id: coachId, cwd: '/ws/a', blank: true, agentPreset: 'method-editor', retainedBy: { mainView: 1 } } as never),
+        [sReal]: stubAs<SessionSummary>({ id: sReal, cwd: '/ws/a', blank: false, agentPreset: 'lead', retainedBy: { mainView: 1 } } as never),
+      },
+    }),
+    renderMethodLibrary: ({ sessionId, t: slotT, registerLeaveGuard }) => createElement(MethodLibraryView, {
+      sessionId, t: slotT, ...noopMethodLibrary, registerLeaveGuard,
+      readLibrary: async () => ({ kind: 'ok' as const, text: '# Lib\n\n## Alpha〔默认偏好〕\n- 找来源: src\n- 怎么核实: ver\n- 报告怎么写: rep\n- 不承诺: lim\n' }),
+      ensureCoach: async (sid, draftKey) => {
+        coachCalls.push([sid, draftKey])
+        return { id: SessionId(`method-coach-${draftKey}`), reference: { release: () => {}, ready: Promise.resolve(), binding: { session: { getSnapshot: () => ({ openState: 'open' }) } } } }
+      },
+    }),
+  })))
+  await flushUi(act, 4)
+  fireEvent.click(view.container.querySelector('#hub-tab-methods')!)
+  await flushUi(act, 2)
+  fireEvent.click(view.container.querySelector('[data-method-new]')!)
+  await flushUi(act, 2)
+  const fromZero = [...view.container.querySelectorAll('[data-method-source-selection] button')].find(b => /从零开始/.test(b.textContent ?? ''))!
+  await act(async () => { fireEvent.click(fromZero) })
+  await flushUi(act, 4)
+  assert.equal(coachCalls[0]?.[0], 's-real')
+})
+
+test('BUG-661 / BUG-663 RunsView & ResearchHubPanel：归档/废弃不被活投影覆写，切工作区即清旧卡片且孤立终稿先 openSession', async () => {
+  const { createDeferred } = await import('../client-dom-helpers.ts')
+  const source = makeMaliciousRunSource({
+    tree: {
+      'drt_live-slug': { 'question.md': '# Q\n活研究\n' },
+      archive: { 'drt_shared-arch': { 'question.md': '# Q\n已归档\n', final: { 'v1.md': '# Arch V1' } } },
+      _abandoned: { 'drt_shared-abnd': { 'question.md': '# Q\n已废弃\n', final: { 'v1.md': '# Abnd V1' } } },
+    },
+  }).source
+  const view1 = render(createElement(ResearchHubPanel, stubAs<ResearchHubPanelProps>({
+    t: tZh, runSource: () => source, openSession: () => {}, openStatus: () => {}, openFinal: () => {}, backToChat: () => {}, startResearch: () => {}, readStoredSessionId: () => 's-live',
+    useSessions: makeSessionsHook({
+      ids: [SessionId('s-live'), SessionId('s-arch'), SessionId('s-abnd')],
+      byId: {
+        [SessionId('s-live')]: stubAs<SessionSummary>({ id: SessionId('s-live'), cwd: '/ws/research', updatedAt: 500, projectionValues: { researchRun: { schemaVersion: 1, slug: 'live-slug', phase: 'hitl_pending', hitlKind: 'hitl1', deliveredPath: null, updatedAt: 500 } } }),
+        [SessionId('s-arch')]: stubAs<SessionSummary>({ id: SessionId('s-arch'), cwd: '/ws/research', updatedAt: 400, projectionValues: { researchRun: { schemaVersion: 1, slug: 'shared-arch', phase: 'hitl_pending', hitlKind: 'hitl1', deliveredPath: null, updatedAt: 400 } } }),
+        [SessionId('s-abnd')]: stubAs<SessionSummary>({ id: SessionId('s-abnd'), cwd: '/ws/research', updatedAt: 300, projectionValues: { researchRun: { schemaVersion: 1, slug: 'shared-abnd', phase: 'running', hitlKind: null, deliveredPath: null, updatedAt: 300 } } }),
+      },
+    }),
+  })))
+  await flushUi(act, 6)
+  const archCard = view1.container.querySelector('[data-hub-run-slug="shared-arch"]')!
+  const abndCard = view1.container.querySelector('[data-hub-run-slug="shared-abnd"]')!
+  const liveCard = view1.container.querySelector('[data-hub-run-slug="live-slug"]')!
+  assert.doesNotMatch(archCard.textContent ?? '', /立项待拍板|待你拍板/)
+  assert.equal(archCard.querySelector('[data-testid="hub-enter-session"]'), null)
+  assert.equal(abndCard.querySelector('[data-testid="hub-enter-session"]'), null)
+  assert.match(liveCard.textContent ?? '', /立项待拍板/)
+  view1.unmount()
+
+  const sourceA = makeMaliciousRunSource({ tree: { 'drt_ws-a-run': { 'question.md': '# Q\nWS-A\n' } } }).source
+  const deferredB = createDeferred()
+  const sourceB = makeMaliciousRunSource({ tree: { archive: { 'drt_orphan-b': { 'question.md': '# Q\nWS-B\n', final: { 'v1.md': '# V1' } } } }, deferredPaths: { '.': deferredB } }).source
+  let activeWs = '/ws/a'
+  const trace: string[][] = []
+  const makeP = () => stubAs<ResearchHubPanelProps>({
+    t: tZh, runSource: sid => (sid === 's-a' ? sourceA : sourceB), readStoredSessionId: () => null,
+    selectedWorkspacePath: { getSnapshot: () => activeWs, subscribe: () => () => {} },
+    openSession: (sid) => { trace.push(['openSession', sid]) }, openStatus: () => {},
+    openFinal: (sid, p) => { trace.push(['openFinal', sid, p]) }, backToChat: () => { trace.push(['backToChat']) }, startResearch: () => {},
+    useSessions: makeSessionsHook({
+      ids: [SessionId('s-a'), SessionId('s-b')],
+      byId: {
+        [SessionId('s-a')]: stubAs<SessionSummary>({ id: SessionId('s-a'), cwd: '/ws/a', updatedAt: 500, retainedBy: { mainView: 0 } }),
+        [SessionId('s-b')]: stubAs<SessionSummary>({ id: SessionId('s-b'), cwd: '/ws/b', updatedAt: 400, retainedBy: { mainView: 0 } }),
+      },
+    }),
+  })
+  const view2 = render(createElement(ResearchHubPanel, makeP()))
+  await flushUi(act, 6)
+  assert.ok(view2.container.querySelector('[data-hub-run-slug="ws-a-run"]') !== null)
+  activeWs = '/ws/b'
+  view2.rerender(createElement(ResearchHubPanel, makeP()))
+  await flushUi(act, 2)
+  assert.equal(view2.container.querySelector('[data-hub-run-slug="ws-a-run"]'), null)
+  assert.ok((view2.container.textContent ?? '').includes(zh.hubRunsLoading))
+  await act(async () => { deferredB.resolve() })
+  await flushUi(act, 6)
+  fireEvent.click(view2.container.querySelector('[data-hub-run-slug="orphan-b"] [data-testid="hub-open-final"]')!)
+  assert.deepEqual(trace, [['openSession', 's-b'], ['backToChat'], ['openFinal', 's-b', 'archive/drt_orphan-b/final/v1.md']])
+  view2.unmount()
+})
+
+// 负例留证 2026-12-06：BUG-659 — MethodLibraryView operationUnknown 不永久锁死 Hub 离场门控，且提供显式解锁。
+test('BUG-659 MethodLibraryView operationUnknown：不永久锁死 Hub 离场门控，且提供显式解锁', async () => {
+  const run = makeMaliciousRunSource({ tree: {} })
+  const origConfirm = window.confirm
+  let confirmCalls = 0
+  window.confirm = () => { confirmCalls += 1; return true }
+  try {
+    const view = render(createElement(ResearchHubPanel, stubAs<ResearchHubPanelProps>({
+      t: tZh, runSource: () => run.source, openFinal: () => {}, backToChat: () => {}, startResearch: () => {}, readStoredSessionId: () => 's-1',
+      useSessions: makeSessionsHook({
+        ids: [SessionId('s-1')],
+        byId: { [SessionId('s-1')]: stubAs<SessionSummary>({ id: SessionId('s-1'), cwd: '/ws/a', blank: false, retainedBy: { mainView: 1 } }) },
+      }),
+      renderMethodLibrary: ({ sessionId, t: slotT, registerLeaveGuard }) => createElement(MethodLibraryView, {
+        sessionId, t: slotT, registerLeaveGuard,
+        readLibrary: async () => ({ kind: 'ok' as const, text: '# Lib\n\n## Alpha\n- 找来源: src\n- 怎么核实: ver\n- 报告怎么写: rep\n- 不承诺: lim\n' }),
+        ensureCoach: async (_sid, draftKey) => ({
+          id: SessionId(`method-coach-${draftKey}`),
+          reference: { release: () => {}, ready: Promise.resolve(), binding: { session: { getSnapshot: () => ({ openState: 'open' }) } } },
+        }),
+        sendCoach: async () => ({ ok: false, uncertain: true, detail: 'uncertain' }),
+        watchCoach: (_cid, signal, _e, onReady) => {
+          onReady()
+          return new Promise<void>((r) => { signal.addEventListener('abort', () => r(), { once: true }) })
+        },
+        listDir: async () => [], readPreview: async () => ({ kind: 'absent' as const }),
+      }),
+    })))
+    await flushUi(act, 4)
+    fireEvent.click(view.container.querySelector('#hub-tab-methods')!)
+    await flushUi(act, 4)
+    await act(async () => { fireEvent.click([...view.container.querySelectorAll('button')].find(b => (b.textContent ?? '').includes('设为默认'))!) })
+    await flushUi(act, 5)
+    assert.ok(view.container.querySelector('[data-method-unlock-unknown]') !== null)
+    fireEvent.click(view.container.querySelector('#hub-tab-runs')!)
+    await flushUi(act, 3)
+    assert.equal(confirmCalls, 1)
+    assert.ok(view.container.querySelector('#hub-panel-runs') !== null)
+    view.unmount()
+  } finally { window.confirm = origConfirm }
 })

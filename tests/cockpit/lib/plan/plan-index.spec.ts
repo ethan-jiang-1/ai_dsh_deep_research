@@ -398,3 +398,12 @@ test('BUG-1042 planIndex：围栏内的 图版本：v9 不得篡改 plan 版本�
   ].join('\n')
   assert.equal(planIndex(md).version, 'v2')
 })
+
+// 负例留证 2026-12-23：BUG-1156 — 自依赖不得级联误报 wave-prefix。
+test('BUG-1156: plan-index self-dependency does not cascade false wave-prefix issues', () => {
+  const idx = planIndex('| id | kind | deps |\n|---|---|---|\n| W1.1 | deep-dive | W1.1 |\n| W2.1 | synthesis | W1.1 |')
+  const kinds = planIssuesOf(idx).map(i => `${i.kind}:${i.nodeId}`)
+  assert.ok(kinds.includes('self-dependency:W1.1'))
+  assert.equal(kinds.includes('wave-prefix:W1.1'), false)
+  assert.equal(kinds.includes('wave-prefix:W2.1'), false)
+})

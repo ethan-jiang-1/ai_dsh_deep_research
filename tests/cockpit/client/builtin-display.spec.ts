@@ -81,3 +81,14 @@ test('BUG-069 显示投影：未登记名称 fail-soft 回退 canonical / 调用
   const unknownEntry = { name: unknownName, summary: '用户摘要', sections: { source: '用户来源', verify: null, report: null, limit: null } }
   assert.deepEqual(displayBuiltinOf(unknownEntry, tEn), unknownEntry, '未登记条目整条投影必须回退自身 canonical 值，不丢内容')
 })
+
+// 负例留证 2026-12-23：BUG-1160 — builtin-display 拒绝原型链键。
+test('BUG-1160: builtin-display guards against prototype keys', () => {
+  for (const key of ['toString', 'constructor', 'valueOf', 'hasOwnProperty', '__proto__']) {
+    assert.doesNotThrow(() => displaySectionsOf(key))
+    assert.equal(displaySectionsOf(key), null)
+    assert.equal(displayNameOf(key, (k => `T:${k}`) as PackTranslate), key)
+    assert.equal(displaySummaryOf(key, (k => `T:${k}`) as PackTranslate, 'fb'), 'fb')
+    assert.equal(displayPatternsOf(key, (k => `T:${k}`) as PackTranslate), '')
+  }
+})

@@ -205,3 +205,15 @@ test('release：collectReleaseAnchorInput 在非 git 树安全退回、在旧 ta
     })).includes('release-version-tag-already-used'),
   )
 })
+
+// 负例留证 2026-12-23：BUG-1194 — handoffInstructions 剥除 repoUrl 嵌入凭据并原子写盘。
+test('BUG-1194: handoffInstructions strips embedded credentials from repoUrl', async () => {
+  const { readFileSync } = await import('node:fs')
+  const { join } = await import('node:path')
+  const src = readFileSync(join(import.meta.dirname, '../../../tools/release/export-handoff.ts'), 'utf8')
+  assert.match(src, /function sanitizeRepoUrl\b/)
+  assert.match(src, /u\.username\s*=\s*''/)
+  assert.match(src, /u\.password\s*=\s*''/)
+  assert.match(src, /renameSync\(tempOut,\s*outPath\)/)
+  assert.match(src, /rev-parse[\s\S]{0,120}\.status\s*!==\s*0/)
+})

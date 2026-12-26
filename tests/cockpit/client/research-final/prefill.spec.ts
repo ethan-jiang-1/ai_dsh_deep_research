@@ -114,3 +114,60 @@ test('BUG-712 prefill / ResearchStatusTab / ResearchGraphTab / ResearchEvidenceT
   assert.match(graphSrc, /inlineMentionPayloadOf\(/, 'BUG-712：ResearchGraphTab.insertReference 必须走 inlineMentionPayloadOf 防粘连')
   assert.match(evidenceSrc, /inlineMentionPayloadOf\(/, 'BUG-712：ResearchEvidenceTab.insertRef 必须走 inlineMentionPayloadOf 防粘连')
 })
+
+// 负例留证 2026-12-06：BUG-669 — 空框忽略陈旧 prefilledCopy 重新 replace、skip 不退全屏、无 useInput 走 append。
+test('BUG-669 填入草稿：空框时忽略陈旧 prefilledCopy 重新 replace，skip 时不退全屏，无 useInput 返回 null 走 append', async () => {
+  const { createElement } = await import('react')
+  const { prefillActionOf, useDraftPrefill } = await import('../../../../packages/deep-research-pack/src/client/contract/prefill.ts')
+  const { FinalFollowupFooter } = await import('../../../../packages/deep-research-pack/src/client/research-final/FinalFollowupFooter.tsx')
+  const { zh } = await import('../../../../packages/deep-research-pack/src/client/locales.ts')
+  const { loadRtl, makeTranslator } = await import('../../client-dom-helpers.ts')
+  const rtl = await loadRtl()
+  const tZh = makeTranslator(zh)
+  const COPY_A = '请围绕以下下一版优先项补充研究：A'
+  assert.equal(prefillActionOf({ currentDraft: '', prefilledCopy: COPY_A, copyText: COPY_A }), 'replace')
+  assert.equal(prefillActionOf({ currentDraft: '   \n', prefilledCopy: COPY_A, copyText: COPY_A }), 'replace')
+
+  const inserted: string[] = []; const replaced: string[] = []
+  function NoHookHarness() {
+    const { prefillDraft } = useDraftPrefill({
+      inputActions: {
+        captureInsertion: () => ({}),
+        insertText: (text) => { inserted.push(text); return true },
+        setDraft: (text) => { replaced.push(text) },
+      },
+      useInput: undefined, isFullscreen: false, toggleFullscreen: undefined,
+    })
+    return createElement('button', { type: 'button', 'data-testid': 'no-hook-btn', onClick: () => prefillDraft(COPY_A) }, 'go')
+  }
+  let draftState = ''; let toggles = 0; let setDrafts = 0
+  function StatefulHarness({ isFullscreen = false }: { readonly isFullscreen?: boolean }) {
+    const { prefilledCopy, prefillDraft } = useDraftPrefill({
+      inputActions: { captureInsertion: () => ({}), insertText: () => false, setDraft: (text) => { setDrafts += 1; draftState = text } },
+      useInput: sel => sel({ draft: draftState }), isFullscreen, toggleFullscreen: () => { toggles += 1 },
+    })
+    return createElement(FinalFollowupFooter, { priorities: ['A'], triageRows: [], canPrefill: true, prefilledCopy, onPrefill: prefillDraft, t: tZh as never })
+  }
+  try {
+    const h1 = rtl.render(createElement(NoHookHarness))
+    rtl.fireEvent.click(h1.container.querySelector('[data-testid="no-hook-btn"]')!)
+    assert.deepEqual(inserted, [COPY_A])
+    assert.deepEqual(replaced, [])
+    rtl.cleanup()
+
+    const h2 = rtl.render(createElement(StatefulHarness, { isFullscreen: true }))
+    const btn = () => h2.container.querySelector('[data-testid="final-next-priorities"] button') as HTMLButtonElement
+    assert.equal(btn().textContent, zh.finalTriagePrefill)
+    rtl.fireEvent.click(btn())
+    assert.equal(setDrafts, 1); assert.equal(toggles, 1)
+    h2.rerender(createElement(StatefulHarness, { isFullscreen: true }))
+    assert.equal(btn().textContent, zh.finalTriagePrefilled)
+    rtl.fireEvent.click(btn())
+    assert.equal(setDrafts, 1); assert.equal(toggles, 1)
+    draftState = ''
+    h2.rerender(createElement(StatefulHarness, { isFullscreen: false }))
+    assert.equal(btn().textContent, zh.finalTriagePrefill)
+    rtl.fireEvent.click(btn())
+    assert.equal(setDrafts, 2)
+  } finally { rtl.cleanup() }
+})

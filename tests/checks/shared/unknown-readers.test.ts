@@ -9,6 +9,8 @@
 // 把 `textOfStrict`/`textOfOrNull` 改成宽松版 → 严格面 `assert.throws` 红。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import {
   fieldOf, isRecord, numberOf, objectOf, recordOf, stringsOf, textOf,
   textOfOrNull, textOfStrict, textOfString, textOfStringOrEmpty,
@@ -126,4 +128,10 @@ test('numberOf：有限数字与数字字符串；NaN / 无穷 / 空白 / 非数
   assert.equal(numberOf('   '), null)
   assert.equal(numberOf('abc'), null)
   for (const rejected of [null, undefined, true, false, {}, [], ['1']]) assert.equal(numberOf(rejected), null)
+})
+
+test('盘面正本：unknown-readers 真实消费 checks/root-layout.json 的 JSON 边界对象', () => {
+  const parsed: unknown = JSON.parse(readFileSync(join(import.meta.dirname, '../../../checks/root-layout.json'), 'utf8'))
+  assert.equal(isRecord(parsed), true)
+  if (isRecord(parsed)) assert.equal(Array.isArray(parsed.entries), true)
 })

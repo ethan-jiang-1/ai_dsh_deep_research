@@ -2,7 +2,7 @@
 import { test, afterAll } from 'vitest'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -2769,4 +2769,70 @@ test('M1.2a+c：ask_user_question 四条硬守卫与 Lead 独占 topics/plan/fin
   } finally {
     await h.ctx.fiber.dispose()
   }
+})
+
+// 负例留证 2026-12-23：BUG-1142 / BUG-1167 / BUG-1168 / BUG-1171 / BUG-1172 — guards 策略与归属边界回归。
+test('BUG-1142: guards resolveAgentPreset ignores empty string from composedPreset', () => {
+  let guardFn: ((exec: unknown) => unknown) | undefined
+  apply({
+    get: (n: string) => n === 'agentPresets' ? { composedPreset: () => '' } : undefined,
+    tools: {
+      guard(fn: (exec: unknown) => unknown) { guardFn = fn; return () => {} },
+      intercept() { return () => {} },
+    },
+    on() { return () => {} },
+    effect(fn?: () => void) { fn?.(); return () => {} },
+  } as never)
+  assert.equal(typeof guardFn, 'function')
+  const res = guardFn?.({
+    name: 'write',
+    arguments: { path: 'drt_demo/evidence/e1.md', content: 'x' },
+    agent: { ctx: {}, session: { header: { cwd: '/ws', agentPreset: 'critic' } } },
+  }) as { info?: { code?: string } } | undefined
+  assert.equal(res?.info?.code, 'CRITIC_READONLY')
+})
+
+test('BUG-1167: validateSandboxEscalationGuard blocks multiedit and str_replace_editor', () => {
+  assert.notEqual(validateSandboxEscalationGuard('multiedit', { sandbox_permissions: 'danger-full-access' }), null)
+  assert.notEqual(validateSandboxEscalationGuard('str_replace_editor', { sandbox_permissions: 'danger-full-access' }), null)
+})
+
+test('BUG-1168: validatePresentGuard rejects same-bundle symlink and preserves lexical firstPresent order', () => {
+  const ws = mkdtempSync(join(tmpdir(), 'r7-pres-'))
+  try {
+    mkdirSync(join(ws, 'drt_demo', 'final'), { recursive: true })
+    mkdirSync(join(ws, 'drt_demo', 'review'), { recursive: true })
+    writeFileSync(join(ws, 'drt_demo', 'question.md'), '# Q\n## Decisions\n- HITL2: 已定稿\n')
+    writeFileSync(join(ws, 'drt_demo', 'review.md'), 'readiness: PASS\n')
+    writeFileSync(join(ws, 'drt_demo', 'review', 'readiness.json'), JSON.stringify({
+      version: 2, readiness: 'PASS', conditional: false,
+      counts: { critical: 0, major: 0, minor: 0, unverified: 0, rechecked_urls: 1 },
+    }))
+    writeFileSync(join(ws, 'drt_demo', 'final', 'readable-v1.md'), '# r\n')
+    symlinkSync(join(ws, 'drt_demo', 'final', 'readable-v1.md'), join(ws, 'drt_demo', 'final', 'v1.md'))
+    const io = {
+      existsSync: (p: string) => existsSync(p),
+      readTextSync: (p: string) => readFileSync(p, 'utf8'),
+      readdirSync: () => [],
+    }
+    const res = validatePresentGuard({
+      args: { files: [{ path: 'drt_demo/final/v1.md' }, { path: 'drt_demo/final/readable-v1.md' }] },
+      cwd: ws, workspaceRoot: ws, io,
+    })
+    assert.ok(res !== null && /symlink|首位/.test(res))
+  } finally {
+    rmSync(ws, { recursive: true, force: true })
+  }
+})
+
+test('BUG-1171: isRepoScaffoldPath does not exempt drt_<slug>/ under docs/content/templates or bundle root docs/*', () => {
+  assert.equal(isCriticRestrictedTarget('/ws/docs/content/templates/drt_demo/final/v1.md', '/ws', '/ws'), true)
+  assert.equal(isCriticRestrictedTarget('/ws/drt_demo/docs/x.md', '/ws/drt_demo', '/ws'), true)
+  assert.equal(isCriticRestrictedTarget('/Users/alice/drt_projects/docs/foo.md', '/Users/alice/drt_projects', '/Users/alice/drt_projects'), false)
+})
+
+test('BUG-1172: artifactOwnerRestriction protects nested review/verdicts/*.json and review/claims-*.json', () => {
+  assert.notEqual(artifactOwnerRestriction('/ws/drt_demo/review/verdicts/r1.json', '/ws', { isCritic: false, isTopLevelLead: false }, '/ws'), null)
+  assert.notEqual(artifactOwnerRestriction('/ws/drt_demo/review/claims-r2.json', '/ws', { isCritic: false, isTopLevelLead: false }, '/ws'), null)
+  assert.equal(artifactOwnerRestriction('/ws/drt_demo/review/verdicts/r1.json', '/ws', { isCritic: false, isTopLevelLead: true }, '/ws'), null)
 })

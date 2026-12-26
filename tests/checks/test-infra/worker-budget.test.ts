@@ -210,3 +210,32 @@ test('仓内接线契约：Vitest、Lint、verify、smoke runner 与 pre-push �
   assert.ok(prePush.includes('DR_TEST_NICE'), 'pre-push must honor DR_TEST_NICE')
   assert.ok(reniceIdx >= 0 && typecheckIdx > reniceIdx, 'pre-push must renice before pnpm typecheck')
 })
+
+// 负例留证 2026-12-25：BUG-1202 / BUG-1203 — GOMAXPROCS 预算夹取与 pre-push 同源 nice 解析。
+test('BUG-1202: run-lint caps inherited GOMAXPROCS (invalid/high) to the thread budget', async () => {
+  const { gomaxprocsBudgetOf, threadsFlagValueOf } = await import('../../../checks/lib/test-infra/worker-budget.ts')
+  const budget = oxlintThreadBudget(process.env, undefined, 2)
+  assert.equal(gomaxprocsBudgetOf({ GOMAXPROCS: 'abc' }, budget), budget)
+  assert.equal(gomaxprocsBudgetOf({ GOMAXPROCS: '64' }, budget), budget)
+  assert.equal(gomaxprocsBudgetOf({ GOMAXPROCS: '1' }, budget), 1)
+  assert.equal(gomaxprocsBudgetOf({}, budget), budget)
+  assert.equal(threadsFlagValueOf(['--threads', '2']), 2)
+  assert.equal(threadsFlagValueOf(['--threads=1']), 1)
+  const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
+  const src = readFileSync(join(root, 'tools/test/run-lint.ts'), 'utf8')
+  assert.equal(src.includes('process.env.GOMAXPROCS ||'), false)
+  assert.equal(src.includes('gomaxprocsBudgetOf(process.env, effectiveThreads)'), true)
+})
+
+test('BUG-1203: pre-push parses DR_TEST_NICE with the same fallback as resolveTargetNice', () => {
+  const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
+  const src = readFileSync(join(root, 'tools/hooks/pre-push'), 'utf8')
+  assert.equal(src.includes('worker-budget.ts'), true)
+  assert.equal(src.includes('resolveTargetNice'), true)
+  assert.equal(src.includes('renice "${DR_TEST_NICE:-10}"'), false)
+  const cases: Array<[string | undefined, number | null]> = [['abc', 10], [' 10 ', 10], ['-5', 10], ['20', 10], ['15', 15], ['0', null], [undefined, 10]]
+  for (const [value, expected] of cases) {
+    const env: NodeJS.ProcessEnv = value === undefined ? {} : { DR_TEST_NICE: value }
+    assert.equal(resolveTargetNice(env), expected, String(value))
+  }
+})

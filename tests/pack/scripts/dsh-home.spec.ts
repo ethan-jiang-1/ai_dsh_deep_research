@@ -8,6 +8,7 @@ import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
 import fc from 'fast-check'
 import { expandHomePath, resolveDshHome } from '../../../packages/deep-research-pack/src/doctor/dsh-home.ts'
+import { resolveDshHome as settingsResolveDshHome } from '../../../packages/deep-research-pack/src/startup/settings.ts'
 import {
   expandHomePath as vendorExpandHomePath,
   resolveDshHome as vendorResolveDshHome,
@@ -61,4 +62,12 @@ test('resolveDshHome：相对路径与空白边界与上游 DSH util/home-paths 
     }),
     { numRuns: 60 },
   )
+})
+
+// 负例留证 2026-12-23：BUG-1174 — doctor 与 startup 的 resolveDshHome 对齐填充 DSH_HOME 与空 HOME。
+test('BUG-1174: doctor and startup resolveDshHome agree on padded DSH_HOME and empty HOME', () => {
+  const expectedPadded = resolveDshHome({ DSH_HOME: '  ~/my-dsh  ', HOME: '/Users/alice' })
+  assert.equal(settingsResolveDshHome({ DSH_HOME: '  ~/my-dsh  ', HOME: '/Users/alice' }), expectedPadded)
+  assert.equal(settingsResolveDshHome({ DSH_HOME: '   ', HOME: '', USERPROFILE: '/Users/fallback' }), '/Users/fallback/.dsh')
+  assert.equal(resolveDshHome({ DSH_HOME: '   ', HOME: '', USERPROFILE: '/Users/fallback' }), '/Users/fallback/.dsh')
 })

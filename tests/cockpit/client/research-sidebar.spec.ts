@@ -1543,45 +1543,9 @@ test('BUG-688：0.2.2 响应式抽屉模态、Web shell.leading 单按钮、关�
     )
     assert.match(wiringSrc, /input\.context\.modal\s*!==\s*null\s*&&\s*input\.context\.modal\s*!==\s*'sidebar'/,
       'BUG-688：固定快捷键通道必须放行 modal === "sidebar"（对齐 0.2.2 抽屉快捷键契约）')
-
-    // 6. ResearchSidebarShell.module.css：采用 0.2.2 玻璃语义令牌且清除后代空格失效选择器
-    const shellCss = readFileSync(
-      fileURLToPath(new URL('../../../packages/deep-research-pack/src/client/sidebar/ResearchSidebarShell.module.css', import.meta.url)),
-      'utf8',
-    )
-    assert.doesNotMatch(shellCss, /:global\(\[data-platform='darwin'\]\)\s+:global\(\[data-ds-dark-theme\]\)/,
-      'BUG-688：不得存在永远不命中的 [data-platform="darwin"] [data-ds-dark-theme] 后代空格选择器')
-    assert.match(shellCss, /--dsw-specific-sidebar-glass-fill/, 'BUG-688：macOS 侧栏按钮必须使用 0.2.2 --dsw-specific-sidebar-glass-fill 令牌')
-    assert.match(shellCss, /:where\(\.root:not\(\[role='dialog'\]\)\)/, 'BUG-688：macOS 玻璃态必须用 :where(.root:not([role="dialog"])) 排除不透明抽屉')
   } finally {
     rtl.cleanup()
   }
-})
-
-// 负例留证 2026-12-07：BUG-696——触控端 @media (hover: none) 缺少 .rowActions 常显导致移动端完全打不开行操作菜单，
-// 且 .wsPickerBtn 缺 text-align: left；红配方：删掉 @media (hover: none) 或 text-align: left → BUG-696 用例红。
-test('BUG-696 ResearchSidebarBrowser.module.css：触控端 @media (hover: none) 常显行操作按钮且多工作区切换钮左对齐', async () => {
-  const { readFileSync } = await import('node:fs')
-  const { fileURLToPath } = await import('node:url')
-  const browserCss = readFileSync(
-    fileURLToPath(new URL('../../../packages/deep-research-pack/src/client/sidebar/ResearchSidebarBrowser.module.css', import.meta.url)),
-    'utf8',
-  )
-  assert.match(
-    browserCss,
-    /@media\s*\(hover:\s*none\)\s*\{[\s\S]*?\.itemRow\s+\.rowActions[\s\S]*?display:\s*inline-flex/,
-    'BUG-696：@media (hover: none) 必须常显 .rowActions 以保证触控端可打开置顶/重命名/归档/查看原对话菜单',
-  )
-  assert.match(
-    browserCss,
-    /@media\s*\(hover:\s*none\)\s*\{[\s\S]*?\.rowTime[\s\S]*?display:\s*none/,
-    'BUG-696：触控端常显操作钮时应隐藏 .rowTime 防止挤占会话标题宽度',
-  )
-  assert.match(
-    browserCss,
-    /\.wsPickerBtn\s*\{[^}]*text-align:\s*left/,
-    'BUG-696：.wsPickerBtn 必须声明 text-align: left 防止「全部空间」文字居中悬浮在空白中',
-  )
 })
 
 // 负例留证 2026-12-07：BUG-704——多工作区切换器同名目录只显示裸 title，无法分辨；红配方：去掉 SidebarWorkspaceBar 路径消歧后缀 → BUG-704 用例红。
@@ -1806,32 +1770,6 @@ test('BUG-718 ResearchSidebarBrowser & SidebarRowMenu：右键菜单按光标坐
   }
 })
 
-// 负例留证 2026-12-07：BUG-720——ResearchSidebarShell.module.css 的 .newResearchContent width: 100cqw 与 .newResearchLabelMask 默认缺
-// overflow: hidden 导致 390px 抽屉横向溢出；红配方：还原 width: 100cqw 或移除 overflow: hidden → BUG-720 用例红。
-test('BUG-720 ResearchSidebarShell.module.css：.newResearchLabelMask 常驻 overflow: hidden 且 .newResearchContent 用 100% 与绝对定位快捷键避免窄屏抽屉横向溢出', async () => {
-  const { readFileSync } = await import('node:fs')
-  const { fileURLToPath } = await import('node:url')
-  const shellCss = readFileSync(
-    fileURLToPath(new URL('../../../packages/deep-research-pack/src/client/sidebar/ResearchSidebarShell.module.css', import.meta.url)),
-    'utf8',
-  )
-  assert.match(
-    shellCss,
-    /\.newResearchLabelMask\s*\{[^}]*overflow:\s*hidden/,
-    'BUG-720：.newResearchLabelMask 必须在默认态常驻 overflow: hidden，不得等 :hover 才裁切',
-  )
-  assert.doesNotMatch(
-    shellCss,
-    /\.newResearchContent\s*\{[^}]*width:\s*100cqw/,
-    'BUG-720：.newResearchContent 不得使用超出 flex 收缩宽的 width: 100cqw',
-  )
-  assert.match(
-    shellCss,
-    /\.newResearchShortcut\s*\{[^}]*position:\s*absolute/,
-    'BUG-720：.newResearchShortcut 应使用 position: absolute 避免静默挤压主按钮文案居中与宽度',
-  )
-})
-
 // 负例留证 2026-12-07：BUG-721——ResearchSidebarShell 缺失 DSH 0.2.2 sidebar.panel.icon 工厂、sidebar.session.action HOC 与 session/create 权限门控；
 // 红配方：去掉三者之一 → BUG-721 用例红。
 test('BUG-721 registerResearchSidebar & ResearchSidebarShell：对齐 DSH 0.2.2 sidebar.panel.icon 工厂、sidebar.session.action HOC 与 session/create 访问控制', async () => {
@@ -2015,4 +1953,297 @@ test('BUG-824：ResearchSidebarShell 面板行对齐 vendor sidebar.panel.traili
   } finally {
     rtl.cleanup()
   }
+})
+
+// 负例留证 2026-12-09：BUG-736 / BUG-743 — 侧栏行标题保留 title 全文且无投影 lead 会话归入 pending 分组。
+test('BUG-736 / BUG-743 SidebarBrowserSections：行标题含 title 且无投影 lead 归入待识别分组', async () => {
+  const { partitionSidebarSessions } = await import('../../../packages/deep-research-pack/src/lib/workspace/sidebar-partition.ts')
+  const partitioned = partitionSidebarSessions([
+    { id: 's1', title: 'delivered report', blank: false, updatedAt: 1, agentPreset: 'lead', projection: null },
+    { id: 's2', title: 'plain chat', blank: false, updatedAt: 1, agentPreset: 'analyst', projection: null },
+  ])
+  assert.deepEqual(partitioned.pending.map(x => x.id), ['s1'])
+  assert.deepEqual(partitioned.other.map(x => x.id), ['s2'])
+
+  const rtl = await loadRtl()
+  const mkRow = (p: Partial<SessionSummary> & { readonly id: SessionId }): SessionSummary => ({
+    displayTitle: p.title ?? '', running: false, retainedBy: {}, blank: false, updatedAt: 1, ...p,
+  })
+  const rows: readonly SessionSummary[] = [
+    mkRow({ id: SessionId('s-pend'), title: '超长待识别研究标题', cwd: '/ws/a', projectionValues: { agentPreset: 'lead' } }),
+    mkRow({ id: SessionId('s-chat'), title: '普通对话标题', cwd: '/ws/a', projectionValues: { agentPreset: 'analyst' } }),
+  ]
+  const view = rtl.render(createElement(ResearchSidebarBrowser, makeBrowserProps({
+    useSessions: selectorHookOf(stubAs<SessionListState>({
+      phase: 'ready',
+      ids: rows.map(r => r.id),
+      byId: { [SessionId('s-pend')]: rows[0]!, [SessionId('s-chat')]: rows[1]! },
+      projectionsBySession: {},
+    })),
+  })))
+  try {
+    const pendingRow = view.container.querySelector('[data-sidebar-section="pending"] [data-row-key="session:s-pend"]')
+    assert.ok(pendingRow !== null, 'BUG-743：无投影 lead 必须渲染进 pending 分组')
+    assert.ok(pendingRow.querySelector('[title="超长待识别研究标题"]') !== null, 'BUG-736：侧栏行标题必须带 title 属性')
+  } finally {
+    rtl.cleanup()
+  }
+})
+
+// 负例留证 2026-12-09：BUG-772 — 终稿不在盘时顶栏胶囊显「终稿缺失」、书架退回其他对话、首屏最近 Run 不提供打开终稿；读失败 unknown 保持现状。
+test('BUG-772 终稿缺失三面一致：顶栏胶囊、书架与首屏最近 Run 条不给死链，在盘/unknown 负控保原样', async () => {
+  const rtl = await loadRtl()
+  const { makeMaliciousRunSource } = await import('../client-dom-helpers.ts')
+  const { ResearchHeaderPill } = await import('../../../packages/deep-research-pack/src/client/research-status/ResearchHeaderPill.tsx')
+  const { StartCard } = await import('../../../packages/deep-research-pack/src/client/start-and-chrome/StartCard.tsx')
+  const { createFinalAvailabilityStore } = await import('../../../packages/deep-research-pack/src/client/contract/final-availability-store.ts')
+
+  const T = 1_800_000_000_000
+  const mkRow = (p: Partial<SessionSummary> & { readonly id: SessionId }): SessionSummary => ({
+    displayTitle: p.title ?? '', running: false, retainedBy: {}, blank: false, updatedAt: T, ...p,
+  })
+  const deliveredEvents = [
+    { type: 'turn/start', seq: 1, time: T - 3, data: { turn: 1 } },
+    { type: 'tool/call', seq: 2, time: T - 2, data: { turn: 1, step: 1, callId: 'c1', name: 'write', arguments: { file_path: 'drt_gone/question.md' } } },
+    { type: 'deliverables/presented', seq: 3, time: T - 1, data: { turn: 2, callId: 'p1', files: [{ path: 'drt_gone/final/readable-v1.md' }] } },
+    { type: 'turn/end', seq: 4, time: T - 1, data: { turn: 2 } },
+  ]
+  const follow = (async function* () { yield { kind: 'history', events: deliveredEvents } }) as never
+
+  try {
+    // 1) 胶囊：缺失 → 警示 + 进状态页；在盘 → 绿点直开；unreadable → unknown 保原样
+    for (const [mode, tree, fileFaults, dict, expectLabel, expectStatus] of [
+      ['missing', { drt_gone: { 'question.md': '# Q\n', final: { 'v1.md': '# V1\n' } } }, undefined, zh, zh.pillFinalMissing, 1],
+      ['present', { drt_gone: { 'question.md': '# Q\n', final: { 'readable-v1.md': '# R1\n', 'v1.md': '# V1\n' } } }, undefined, en, en.pillDelivered, 0],
+      ['unknown', { drt_gone: { 'question.md': '# Q\n', final: { 'readable-v1.md': '# R1\n' } } }, { 'drt_gone/final/readable-v1.md': 'unreadable' as const }, zh, zh.pillDelivered, 0],
+    ] as const) {
+      const { source } = makeMaliciousRunSource({ tree, ...(fileFaults !== undefined ? { fileFaults } : {}) })
+      const finalAvailability = createFinalAvailabilityStore({ runSource: () => source })
+      let statusClicks = 0
+      const finalClicks: unknown[] = []
+      const v = rtl.render(createElement(ResearchHeaderPill, {
+        sessionId: SessionId('s1'), t: makeTranslator(dict), follow,
+        openStatus: () => { statusClicks += 1 }, openFinal: (...a: unknown[]) => { finalClicks.push(a) },
+        runSource: () => source, finalAvailability,
+      } as never))
+      await rtl.waitFor(() => {
+        if (!(v.container.querySelector('[data-testid="research-header-pill"]')?.textContent ?? '').includes(expectLabel)) throw new Error(`wait ${mode}`)
+      })
+      rtl.fireEvent.click(v.container.querySelector('[data-testid="research-header-pill"]')!)
+      assert.equal(statusClicks, expectStatus, mode)
+      assert.equal(finalClicks.length, expectStatus === 1 ? 0 : 1, mode)
+      v.unmount()
+    }
+
+    // 2) 书架：s-gone 退回其他对话带 missing/warning，s-ok 与 s-unknown 留书架
+    const okSrc = makeMaliciousRunSource({ tree: { drt_ok: { final: { 'v1.md': '# OK\n' } } } }).source
+    const goneSrc = makeMaliciousRunSource({ tree: { drt_gone: { 'final.md': '# W\n' } } }).source
+    const brokenSrc = makeMaliciousRunSource({ tree: {}, dirFaults: { drt_unknown: 'unreadable' } }).source
+    const byId: Record<string, RunSource> = { 's-ok': okSrc, 's-gone': goneSrc, 's-unknown': brokenSrc }
+    const avail = createFinalAvailabilityStore({ runSource: sid => byId[sid] ?? brokenSrc })
+    const proj = (slug: string, deliveredPath: string): SessionProjectionSnapshot => stubAs<SessionProjectionSnapshot>({
+      values: { researchRun: { schemaVersion: 1, slug, phase: 'delivered', hitlKind: null, deliveredPath, updatedAt: T } },
+    })
+    const rows = [
+      mkRow({ id: SessionId('s-ok'), title: '在盘报告', cwd: '/ws/a' }),
+      mkRow({ id: SessionId('s-gone'), title: '缺失报告', cwd: '/ws/a' }),
+      mkRow({ id: SessionId('s-unknown'), title: '未知报告', cwd: '/ws/a' }),
+    ]
+    const opened: string[] = []
+    const finalized: unknown[] = []
+    const sb = rtl.render(createElement(ResearchSidebarBrowser, makeBrowserProps({
+      useSessions: selectorHookOf(stubAs<SessionListState>({
+        phase: 'ready', ids: rows.map(r => r.id),
+        byId: { [SessionId('s-ok')]: rows[0]!, [SessionId('s-gone')]: rows[1]!, [SessionId('s-unknown')]: rows[2]! },
+        projectionsBySession: {
+          [SessionId('s-ok')]: proj('ok', 'drt_ok/final/v1.md'),
+          [SessionId('s-gone')]: proj('gone', 'drt_gone/final/v1.md'),
+          [SessionId('s-unknown')]: proj('unknown', 'drt_unknown/final/v1.md'),
+        },
+      })),
+      finalAvailability: avail,
+      openSession: (id: SessionId) => { opened.push(id) },
+      openSessionFinal: (id: SessionId, p: string) => { finalized.push([id, p]) },
+    })))
+    await rtl.waitFor(() => {
+      if (sb.container.querySelector('[data-sidebar-section="delivered"] [data-row-key="session:s-gone"]') !== null) throw new Error('wait gone exit')
+    })
+    assert.ok(sb.container.querySelector('[data-sidebar-section="delivered"] [data-row-key="session:s-ok"]') !== null)
+    assert.ok(sb.container.querySelector('[data-sidebar-section="delivered"] [data-row-key="session:s-unknown"]') !== null)
+    rtl.fireEvent.click(sb.container.querySelector('[data-row-key="overflow:other-chats"]')!)
+    const goneRow = sb.container.querySelector('[data-row-key="session:s-gone"]')!
+    assert.equal(goneRow.getAttribute('data-research-final'), 'missing')
+    rtl.fireEvent.click(goneRow)
+    assert.deepEqual(opened, ['s-gone'])
+    rtl.fireEvent.click(sb.container.querySelector('[data-sidebar-section="delivered"] [data-row-key="session:s-ok"]')!)
+    assert.deepEqual(finalized, [['s-ok', 'drt_ok/final/v1.md']])
+    sb.unmount()
+
+    // 3) 首屏最近 Run 条：缺失不给打开终稿，点击进会话
+    const scOpened: string[] = []
+    const scFinal: unknown[] = []
+    const scRow = mkRow({
+      id: SessionId('s-gone'), title: '缺失报告', cwd: '/ws/a',
+      projectionValues: { researchRun: { schemaVersion: 1, slug: 'gone', phase: 'delivered', hitlKind: null, deliveredPath: 'drt_gone/final/v1.md', updatedAt: T } },
+    })
+    const sc = rtl.render(createElement(StartCard, {
+      sessionId: SessionId('s-home'), workspaceTitle: 'WS', workspacePath: '/ws/a',
+      listDir: async () => [], hasUserMessage: async () => false, chooseWorkspace: async () => {},
+      useSessions: (s: (x: SessionListState) => unknown) => s(stubAs<SessionListState>({
+        phase: 'ready', ids: [SessionId('s-gone')], byId: { [SessionId('s-gone')]: scRow }, projectionsBySession: {},
+      })),
+      openSession: (id: SessionId) => { scOpened.push(id) }, openSessionFinal: (id: SessionId, p: string) => { scFinal.push([id, p]) },
+      finalAvailability: createFinalAvailabilityStore({ runSource: () => goneSrc }), t: makeTranslator(zh),
+    } as never))
+    await rtl.waitFor(() => {
+      if (sc.container.querySelector('[data-recent-slug="gone"]')?.getAttribute('data-recent-final') !== 'missing') throw new Error('wait start missing')
+    })
+    rtl.fireEvent.click(sc.container.querySelector('[data-recent-slug="gone"]')!)
+    assert.deepEqual(scOpened, ['s-gone'])
+    assert.equal(scFinal.length, 0)
+    sc.unmount()
+  } finally {
+    rtl.cleanup()
+  }
+})
+
+// 负例留证 2026-12-06：BUG-646 / BUG-664 — session.new 接管、无参重入防递归与非 LIFO 卸载安全。
+test('BUG-646 / BUG-664 installSessionNewOwnership：裸 startSession 归研究侧、undefined 零无限递归且非 LIFO 卸载安全', async () => {
+  const { installSessionNewOwnership } = await import('../../../packages/deep-research-pack/src/client/contract/session-start-ownership.ts')
+  const { createWorkspaceBoot } = await import('../../../packages/deep-research-pack/src/client/contract/workspace-boot.ts')
+  const calls: Array<[string | undefined, unknown]> = []
+  const uiWs = { startSession: (wsId?: string, opts?: unknown) => { calls.push([wsId, opts]) } }
+  let researchStarts = 0
+  createWorkspaceBoot({
+    workspaces: { list: { getSnapshot: () => ({ phase: 'ready', items: [] }) }, create: async () => ({ workspaceId: 'w' }) },
+    sessions: { list: { getSnapshot: () => ({ phase: 'ready', byId: {} }) } },
+    uiWorkspace: { ...uiWs, openSession: () => {}, pickDirectory: async () => null },
+    storage: { getItem: () => null, setItem: () => {} },
+  } as never)
+  const dispose = installSessionNewOwnership(uiWs, () => { researchStarts += 1; uiWs.startSession(undefined, { agentPreset: 'lead', prompt: 'hello' }) })
+  uiWs.startSession()
+  assert.equal(researchStarts, 1)
+  assert.deepEqual(calls, [[undefined, { agentPreset: 'lead', prompt: 'hello' }]])
+  uiWs.startSession('ws-1', { agentPreset: 'lead' })
+  assert.deepEqual(calls.at(-1), ['ws-1', { agentPreset: 'lead' }])
+
+  // 非 LIFO 卸载后不得再拦截
+  const wrapped = uiWs.startSession
+  const pluginBCalls: unknown[] = []
+  uiWs.startSession = (w, o) => { pluginBCalls.push([w, o]); wrapped(w, o) }
+  dispose()
+  uiWs.startSession(undefined, { source: 'plugin-b' })
+  assert.equal(researchStarts, 1)
+  assert.equal(pluginBCalls.length, 1)
+  assert.deepEqual(calls.at(-1), [undefined, { source: 'plugin-b' }])
+})
+
+// 负例留证 2026-12-06：BUG-649 / BUG-650 / BUG-660 / BUG-676 / BUG-677 / BUG-678 — Hub 离场守卫全通道覆盖与折叠侧栏 Toast。
+test('BUG-649 / BUG-650 / BUG-660 / BUG-676 / BUG-677 / BUG-678 侧栏与右栏离场守卫全通道及折叠 Toast', async () => {
+  const { createRightbarNav } = await import('../../../packages/deep-research-pack/src/client/contract/rightbar-nav.ts')
+  const { flushUi } = await import('../client-dom-helpers.ts')
+
+  let allowLeave = false; let guardCalls = 0; let chooseCalls = 0
+  const archived: string[] = []
+  const bench = await createDshClientBench({
+    mainPanels: ['deep-research-hub', 'other-panel'],
+    initialPanelId: 'deep-research-hub',
+    sessions: { phase: 'ready', ids: [SessionId('s-main')], byId: { [SessionId('s-main')]: { id: SessionId('s-main'), cwd: '/ws/a', retainedBy: { mainView: 1 } } }, projectionsBySession: {} },
+    workspaces: { phase: 'ready', items: [{ workspaceId: 'wa', title: 'A', path: '/ws/a', sessionIds: ['s-main'] }, { workspaceId: 'wb', title: 'B', path: '/ws/b', sessionIds: [] }] },
+    uiWorkspace: { archiveSession: async (sid: SessionId) => { archived.push(sid) } },
+    shortcuts: [{ id: 'workspace.add', binding: { code: 'KeyO', modifiers: ['alt', 'meta'] }, issue: null, conflicts: [], keys: [], aria: '' } as never],
+  })
+  const rtl = await loadRtl()
+  try {
+    registerResearchSidebar(bench.ctx, {
+      startResearch: () => {}, openSession: () => {}, openSessionFinal: () => {}, backToChat: () => true,
+      renameSession: async () => {}, sendInstruction: async () => ({ ok: true }),
+      chooseWorkspace: async () => { chooseCalls += 1 },
+      canLeaveActivePanel: () => { guardCalls += 1; return allowLeave },
+      t: makeTranslator(zh),
+    })
+    await Promise.resolve()
+    const wsInjected = bench.slots.entriesOfSlot(RESEARCH_SIDEBAR_WORKSPACES_SLOT)[0]?.inject?.() as {
+      hooks: { selectedWorkspacePath: { getSnapshot(): string | null } }
+      onSelectWorkspacePath(p: string | null): void
+      onReconcileWorkspacePath(p: string | null): void
+      guardLeave(): boolean
+      archiveSession(id: SessionId): Promise<void>
+    }
+    const shellInjected = bench.slots.entriesOfSlot(RESEARCH_SIDEBAR_SLOT)[0]?.inject?.() as { selectPanel(id: string): void }
+
+    // BUG-649 / BUG-650 / BUG-660 / BUG-676 拒绝态
+    wsInjected.onSelectWorkspacePath('/ws/b')
+    assert.equal(wsInjected.hooks.selectedWorkspacePath.getSnapshot(), null)
+    shellInjected.selectPanel('other-panel')
+    assert.equal(bench.panelInfo.getSnapshot().activePanelId, 'deep-research-hub')
+    await assert.rejects(() => wsInjected.archiveSession(SessionId('s-main')), /保存|Method|blocked/i)
+    assert.equal(bench.shortcuts?.fireKey('KeyO', ['alt', 'meta']), true)
+    assert.equal(chooseCalls, 0)
+
+    // BUG-650 openMember 门控
+    const openedMembers: unknown[] = []
+    let allowMember = false
+    const nav = createRightbarNav(
+      { openResource: () => {}, mounted: { getSnapshot: () => undefined }, isExpanded: () => true, toggleExpanded: () => {} } as never,
+      { openSession: (t: unknown) => { openedMembers.push(t) } } as never,
+      () => {}, () => allowMember,
+    )
+    nav.openMember(SessionId('ses_lead'), SessionId('ses_scout'))
+    assert.equal(openedMembers.length, 0)
+    allowMember = true
+    nav.openMember(SessionId('ses_lead'), SessionId('ses_scout'))
+    assert.equal(openedMembers.length, 1)
+
+    // BUG-677 切工作区只问一次守卫 + 外部删工作区不弹确认并清零
+    allowLeave = true; guardCalls = 0
+    let wsItems = [
+      stubAs<WorkspaceSnapshot['items'][number]>({ workspaceId: 'wa' as never, title: 'A', path: '/ws/a', sessionIds: [] }),
+      stubAs<WorkspaceSnapshot['items'][number]>({ workspaceId: 'wb' as never, title: 'B', path: '/ws/b', sessionIds: [] }),
+    ]
+    let currentNotice: { seq: number; message: string } | null = null
+    const mkProps = (wide: boolean) => makeBrowserProps({
+      wide,
+      useWorkspaces: selectorHookOf(stubAs<WorkspaceSnapshot>({ phase: 'ready', items: wsItems, pinnedSessionIds: [], archivedSessionIds: [] })),
+      usePanelInfo: selectorHookOf({ activePanelId: 'deep-research-hub' as never }),
+      useSelectedWorkspacePath: (sel: (p: string | null) => unknown) => sel(wsInjected.hooks.selectedWorkspacePath.getSnapshot()) as never,
+      onSelectWorkspacePath: wsInjected.onSelectWorkspacePath,
+      onReconcileWorkspacePath: wsInjected.onReconcileWorkspacePath,
+      guardLeave: wsInjected.guardLeave,
+      useActionNotices: (sel: (n: { seq: number; message: string } | null) => unknown) => sel(currentNotice) as never,
+    })
+    const view = rtl.render(createElement(ResearchSidebarBrowser, mkProps(true)))
+    rtl.fireEvent.click(view.container.querySelector('[data-testid="research-sidebar-ws-picker"]')!)
+    await flushUi(rtl.act, 2)
+    rtl.fireEvent.click([...document.body.querySelectorAll('[role="menuitem"]')].find(el => el.textContent === 'B')!)
+    await flushUi(rtl.act, 2)
+    assert.equal(guardCalls, 1)
+    assert.equal(wsInjected.hooks.selectedWorkspacePath.getSnapshot(), '/ws/b')
+
+    guardCalls = 0; allowLeave = false
+    wsItems = [wsItems[0]!]
+    view.rerender(createElement(ResearchSidebarBrowser, mkProps(true)))
+    await flushUi(rtl.act, 3)
+    assert.equal(guardCalls, 0)
+    assert.equal(wsInjected.hooks.selectedWorkspacePath.getSnapshot(), null)
+
+    // BUG-678 折叠态 Toast 不回放到展开态 noticeBar
+    view.rerender(createElement(ResearchSidebarBrowser, mkProps(false)))
+    currentNotice = { seq: 1, message: '请先返回对话再使用该快捷键' }
+    view.rerender(createElement(ResearchSidebarBrowser, mkProps(false)))
+    await flushUi(rtl.act, 3)
+    assert.ok((document.body.querySelector('[role="alert"]')?.textContent ?? '').includes('请先返回对话'))
+    view.rerender(createElement(ResearchSidebarBrowser, mkProps(true)))
+    await flushUi(rtl.act, 2)
+    assert.equal(view.container.querySelector('[data-testid="research-sidebar-notice-dismiss"]'), null)
+
+    // 放行态验证
+    allowLeave = true
+    shellInjected.selectPanel('other-panel')
+    assert.equal(bench.panelInfo.getSnapshot().activePanelId, 'other-panel')
+    assert.equal(bench.shortcuts?.fireKey('KeyO', ['alt', 'meta']), true)
+    assert.equal(chooseCalls, 1)
+    await wsInjected.archiveSession(SessionId('s-main'))
+    assert.deepEqual(archived, ['s-main'])
+  } finally { rtl.cleanup(); await bench.dispose() }
 })

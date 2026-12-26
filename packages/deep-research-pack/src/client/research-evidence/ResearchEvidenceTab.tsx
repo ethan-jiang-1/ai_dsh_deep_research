@@ -10,10 +10,9 @@ import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { readArtifact, type ArtifactState } from '../../lib/run/artifact-read.ts'
 import { openRun, type RunSource } from '../../lib/run/run-context.ts'
 import {
-  evidenceAddressOf,
-  isEvidenceAddress,
   parseEvidenceAddress,
   parseEvidenceCard,
+  resolveSessionEvidenceAddress,
   safeExternalUrl,
   type EvidenceCardView,
 } from '../../lib/run/evidence-card.ts'
@@ -173,15 +172,8 @@ export function ResearchEvidenceTab(props: ResearchEvidenceTabProps): ReactNode 
     insertTimerRef.current = setTimeout(() => { setInserted(false) }, 1600)
   }
   const openLinkedEvidence = (rawPath: string): void => {
-    let targetAddr: string
-    if (isEvidenceAddress(rawPath)) {
-      const parsed = parseEvidenceAddress(rawPath)
-      if (parsed === null || parsed.sessionId !== parsedAddr.sessionId) return
-      targetAddr = rawPath
-    } else {
-      targetAddr = evidenceAddressOf(parsedAddr.sessionId, parsedAddr.runDir, rawPath)
-    }
-    if (!isEvidenceAddress(targetAddr)) return
+    const targetAddr = resolveSessionEvidenceAddress(rawPath, parsedAddr.sessionId, parsedAddr.runDir)
+    if (targetAddr === null) return
     const openResource = (tab.tab.actions as { openResource?: (addr: string, opts?: { preferNewPane?: boolean }) => void }).openResource
     if (typeof openResource === 'function') openResource(targetAddr)
   }

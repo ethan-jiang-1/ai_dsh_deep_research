@@ -14,7 +14,7 @@ intent: 完成 C4.2–C4.5 源码级深研与量化拍板，给出 zodToDshWireS
 
 | 编号 | 子项 | 拍板 | 核心实证与纠偏 |
 |---|---|---|---|
-| **C4.1b** | `mcp/src/` 9 处类型逃逸清零 + `job.json` 边界强解析 | **✅ 已交付（Wave 0）** | 永久零豁免纳管 `type-escape-ledger`；`parsePersistedJobRecord` 编译期穷举（[已结卡](../../_archived/settled_issues/2026-12-26-mcp-type-escape-and-job-boundary-closure.md)） |
+| **C4.1b** | `mcp/src/` 9 处类型逃逸清零 + `job.json` 边界强解析 | **✅ 已交付（Wave 0）** | 永久零豁免纳管 `type-escape-ledger`；`parsePersistedJobRecord` 编译期穷举（[已结卡](../../settled_issues/2026-12-26-mcp-type-escape-and-job-boundary-closure.md)） |
 | **C4.1a** | `escape-rate-ledger` 2026-12 续记 | **⏸ 延后至 12 月末** | 当前 12-26 未结月，月末收口一次记实最准（门禁 2027-01-14 过期） |
 | **C4.2** | MCP 三头漂移收口 & 兼容毒饵清理 | **✅ 做（输入+输出双单源；选择性删旧）** | 实跑 `zod@4.6.6` + 真 `assertSupportedJsonSchema` 证实 45 行 `zodToDshWireSchema()` 100% 覆盖 5 输入 + 5 输出 Schema（净删 ~400 行）；一波删 V1 `getReport()`，**保留有 BUG-951/956 守卫的旧指纹与 `report.content` 兜底槽** |
 | **C4.3** | 4 组重复解析收口 & 非原子写补齐 | **🟡 局部做（3 并 1 收；5+2 写点补齐）** | Zstd 抽 host-only `zstd-frames.ts`；Evidence 仅并 `parseEvidenceMeta`/`isGapCardText`（**顺修 `e.supports === t.id` 多 topic 漏计真 bug**）；Semver 经 `domain.ts` 导出净删 105 行；`isRecord` 按域收 2 正本（修 3 处漏判数组）；补齐 5 处主落盘 + 2 处附属落盘（`export-dist.ts:151` 写 `mkdtempSync` 不动） |

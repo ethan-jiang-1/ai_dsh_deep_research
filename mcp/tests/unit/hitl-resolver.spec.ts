@@ -828,3 +828,103 @@ test('M1.1 inspectWorkspaceReadiness + resolveHitlQuestion：v3 内容哈希失�
     rmSync(ws, { recursive: true, force: true })
   }
 })
+
+// 负例留证 2026-12-23：BUG-1143 / BUG-1144 / BUG-1222 / BUG-1224 / BUG-1225 — hitl-resolver 混合卡、否定词与多锚点唯一性守卫。
+test('BUG-1143: hitl-resolver suspends mixed hitl1_plan and hitl2_delivery cards', () => {
+  const r1 = resolveHitlQuestion({
+    questions: [
+      { id: 'hitl1_plan', question: 'Plan?', options: [{ label: '按计划开跑' }] },
+      { id: 'billing_scope', question: 'Approve paid DB?', options: [{ label: '确认购买付费套餐' }, { label: '仅公开' }] },
+    ],
+    hitlMode: 'auto_all', preferences: {}, autoReruns: 0, maxAutoReruns: 1,
+  })
+  assert.equal(r1.action, 'suspend')
+
+  const r2 = resolveHitlQuestion({
+    questions: [
+      { id: 'hitl2_delivery', question: 'FAIL?', options: [{ label: '定稿（按现稿交付）' }, { label: '补研究' }] },
+      { id: 'data_scope', question: 'Source?', options: [{ label: '补研究：购买商业库' }, { label: '补研究：仅公开' }] },
+    ],
+    hitlMode: 'auto_all', preferences: {}, autoReruns: 0, maxAutoReruns: 1,
+    readiness: FAIL_READINESS,
+  })
+  assert.equal(r2.action, 'suspend')
+})
+
+test('BUG-1144: hitl-resolver rejects Chinese negation suffixes, post-negations, and fullwidth NOT', () => {
+  for (const label of ['不要按计划开跑', '确认不执行', 'ＮＯＴ proceed']) {
+    assert.equal(resolveHitlQuestion({
+      questions: [{ id: 'hitl1_plan', question: 'Plan?', options: [{ label }] }],
+      hitlMode: 'auto_all', preferences: {}, autoReruns: 0, maxAutoReruns: 1,
+    }).action, 'suspend', label)
+  }
+  const passSnap: ReadinessSnapshot = {
+    status: 'PASS', verdict: 'pass', runType: 'other', path: null,
+    critical: 0, major: 0, minor: 0, unverified: 0, recheckedUrls: 1, summary: 'pass',
+    details: { status: 'PASS', verdict: 'pass', conditional: false, counts: null, summary: 'pass' },
+  }
+  assert.equal(resolveHitlQuestion({
+    questions: [{ id: 'hitl2_delivery', question: 'Done?', options: [{ label: '不能定稿（按现稿交付）' }] }],
+    hitlMode: 'auto_all', preferences: {}, autoReruns: 0, maxAutoReruns: 1, readiness: passSnap,
+  }).action, 'suspend')
+  assert.equal(resolveHitlQuestion({
+    questions: [{ id: 'hitl2_delivery', question: 'Fail?', options: [{ label: '无需补研究' }] }],
+    hitlMode: 'auto_all', preferences: {}, autoReruns: 0, maxAutoReruns: 1, readiness: FAIL_READINESS,
+  }).action, 'suspend')
+  const rec = resolveHitlQuestion({
+    questions: [{ id: 'scope', question: 'Scope?', options: [{ label: 'Risky (ＮＯＴ recommended)' }, { label: 'Safe' }] }],
+    hitlMode: 'auto_all', preferences: {}, autoReruns: 0, maxAutoReruns: 1,
+  })
+  assert.equal(rec.action, 'suspend')
+  assert.deepEqual('recommendedAnswers' in rec ? rec.recommendedAnswers : [], [])
+})
+
+test('BUG-1222: two anchor-matching finalize/plan options suspend instead of picking the first', () => {
+  const passSnap: ReadinessSnapshot = {
+    status: 'PASS', verdict: 'pass', runType: 'other', path: null,
+    critical: 0, major: 0, minor: 0, unverified: 0, recheckedUrls: 1, summary: 'pass',
+    details: { status: 'PASS', verdict: 'pass', conditional: false, counts: null, summary: 'pass' },
+  }
+  assert.equal(resolveHitlQuestion({
+    questions: [{ id: 'hitl2_delivery', question: 'Deliver?', options: [
+      { label: '定稿（按现稿交付）' },
+      { label: '定稿（按现稿交付）并附保留意见' },
+    ] }],
+    hitlMode: 'auto_all', preferences: {}, autoReruns: 0, maxAutoReruns: 1, readiness: passSnap,
+  }).action, 'suspend')
+  assert.equal(resolveHitlQuestion({
+    questions: [{ id: 'hitl1_plan', question: 'Plan?', options: [
+      { label: '按计划开跑（推荐）' },
+      { label: '按计划开跑（保守版）' },
+    ] }],
+    hitlMode: 'auto_all', preferences: {}, autoReruns: 0, maxAutoReruns: 1,
+  }).action, 'suspend')
+})
+
+test('BUG-1224: negated recommendation labels are never recommended (including mixed default/推荐 tokens)', () => {
+  for (const label of ['不推荐（默认项）', 'Not recommended (default)', '默认关闭（不推荐）', 'un-recommended option', 'un recommended option']) {
+    const r = resolveHitlQuestion({
+      questions: [{ id: 'scope_region', question: 'scope?', options: [{ label }, { label: '其他方案' }] }],
+      hitlMode: 'auto_all', preferences: {}, autoReruns: 0, maxAutoReruns: 1,
+    })
+    const rec = r.action === 'suspend' ? r.recommendedAnswers.flatMap(a => a.selected) : []
+    assert.equal(rec.includes(label), false, label)
+  }
+  const positive = resolveHitlQuestion({
+    questions: [{ id: 'scope_region', question: 'scope?', options: [{ label: '深度调研（推荐）' }, { label: '其他方案' }] }],
+    hitlMode: 'auto_all', preferences: {}, autoReruns: 0, maxAutoReruns: 1,
+  })
+  assert.ok((positive.action === 'suspend' ? positive.recommendedAnswers.flatMap(a => a.selected) : []).includes('深度调研（推荐）'))
+})
+
+test('BUG-1225: a function-matcher recommendation containing 暂缓/稍后 is not auto-selected', () => {
+  const r = resolveHitlQuestion({
+    questions: [{
+      id: 'research_type', question: 'Research type?',
+      options: [{ label: 'comparison（推荐，暂缓确认）' }, { label: 'quick_factual' }],
+    }],
+    hitlMode: 'auto_all', preferences: {}, autoReruns: 0, maxAutoReruns: 1,
+  })
+  const picked = r.action === 'reply' ? r.answers.flatMap(a => a.selected) : []
+  assert.equal(picked.includes('comparison（推荐，暂缓确认）'), false)
+})

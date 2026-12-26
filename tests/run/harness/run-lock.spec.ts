@@ -410,3 +410,39 @@ test('pidInProcessTree：只把本身与后代认作同一棵树，成环或无�
   assert.equal(pidInProcessTree(50, 10, parentOf), false)
   assert.equal(pidInProcessTree(10, 20, parentOf), false)
 })
+
+// 负例留证 2026-12-23：BUG-1150 / BUG-1207 — run-lock 原子接管校验与复用 PID 过期判据。
+test('BUG-1150: run-lock acquireTakeover uses atomic rename with token ownership verification', () => {
+  const dir = makeRoot()
+  try {
+    const lockDir = join(dir, 'lock')
+    mkdirSync(lockDir, { recursive: true })
+    writeFileSync(join(lockDir, 'owner.json'), JSON.stringify({ pid: 999999, at: new Date().toISOString() }))
+    const src = readFileSync(join(import.meta.dirname, '../../../checks/lib/harness/run-lock.ts'), 'utf8')
+    assert.match(src, /takeover.*token|takeoverCandidate/s)
+    assert.equal(acquireRunLock({ lockDir }), true)
+    assert.equal(existsSync(join(lockDir, 'owner.json')), true)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('BUG-1207: a recycled pid (started after owner.at) is treated as stale and the lock is reclaimable', () => {
+  const root = makeRoot()
+  const lock = join(root, 'reuse.lock')
+  mkdirSync(lock)
+  writeFileSync(join(lock, 'owner.json'), JSON.stringify({ pid: process.pid, at: '2020-01-01T00:00:00.000Z' }))
+  const startedLater = (): number => Date.parse('2026-12-25T00:00:00Z')
+  try {
+    assert.equal(lockOwnerPid(lock, startedLater), null)
+    const busy: unknown[] = []
+    assert.equal(acquireRunLock({
+      lockDir: lock, reclaimStale: true, processStartMsOf: startedLater,
+      onBusy: (pid, reason) => busy.push([pid, reason]),
+    }), true)
+    assert.deepEqual(busy, [])
+    assert.equal(releaseRunLock(lock), true)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})

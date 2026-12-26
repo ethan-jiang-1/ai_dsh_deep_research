@@ -2196,3 +2196,148 @@ test('loadPersistedJobs 边界强解析：畸形 job.json 全部 fail-closed 忽
     await svc.dispose()
   }
 })
+
+// 负例留证 2026-12-23/25：BUG-1177 / BUG-1178 / BUG-1181 / BUG-1220 / BUG-1221 / BUG-1223 / BUG-1227 — artifacts 与 service 边界守卫。
+test('BUG-1177: inspectBundleState reports unreadable instead of absent for symlinked claims.json', () => {
+  const ws = makeTempDir()
+  mkdirSync(join(ws, 'drt_x', 'review'), { recursive: true })
+  writeFileSync(join(ws, 'drt_x', 'question.md'), '# Q\n')
+  const ext = join(ws, 'ext-claims.json')
+  writeFileSync(ext, JSON.stringify({ claims: [] }))
+  symlinkSync(ext, join(ws, 'drt_x', 'review', 'claims.json'))
+  assert.equal(inspectBundleState(ws).claimsSummary?.claimsState, 'unreadable')
+})
+
+test('BUG-1178: inspectBundleState ignores whitespace-only final/v2.md', () => {
+  const ws = makeTempDir()
+  mkdirSync(join(ws, 'drt_x', 'final'), { recursive: true })
+  mkdirSync(join(ws, 'drt_x', 'review'), { recursive: true })
+  writeFileSync(join(ws, 'drt_x', 'question.md'), '# Q\n')
+  writeFileSync(join(ws, 'drt_x', 'final', 'v1.md'), '# Valid report\n')
+  writeFileSync(join(ws, 'drt_x', 'final', 'v2.md'), '   \n')
+  assert.equal(inspectBundleState(ws).finalFiles.preferred, 'final/v1.md')
+})
+
+test('BUG-1221: a whitespace-only final/v2.md larger than 4096 bytes does not mask final/v1.md', () => {
+  const ws = makeTempDir()
+  mkdirSync(join(ws, 'drt_x', 'final'), { recursive: true })
+  writeFileSync(join(ws, 'drt_x', 'question.md'), '# Q\n')
+  writeFileSync(join(ws, 'drt_x', 'final', 'v1.md'), '# Valid report\n')
+  writeFileSync(join(ws, 'drt_x', 'final', 'v2.md'), ' '.repeat(5000))
+  assert.equal(inspectBundleState(ws).finalFiles.preferred, 'final/v1.md')
+})
+
+test('BUG-1181: mcp/service rejects conflicting answers[] combined with selected/custom on reply_question', async () => {
+  const jobsRoot = makeTempDir()
+  const runner = new FakeResearchRunner({ askClarification: true, readinessSequence: ['PASS'] })
+  const service = new ResearchService({ jobsRoot, runner })
+  try {
+    const inq = await service.inquire({ topic: 'bug-1181 conflicting reply fields' })
+    const jobId = inq.job.jobId
+    await service.waitForQuiescent(jobId, 10_000)
+    const pending = service.getStatus(jobId).pendingQuestion
+    await assert.rejects(
+      async () => service.answer({
+        jobId,
+        action: 'reply_question',
+        ...(pending?.questionId !== undefined ? { questionId: pending.questionId } : {}),
+        answers: [{ id: 'scope_region', selected: ['国内市场'] }],
+        selected: ['国内市场'],
+      } as never),
+      (err: unknown) => err instanceof ResearchServiceError && err.code === 'INVALID_ARGUMENT',
+    )
+    await assert.rejects(
+      async () => service.answer({
+        jobId,
+        action: 'reply_question',
+        ...(pending?.questionId !== undefined ? { questionId: pending.questionId } : {}),
+        answers: [{ id: 'scope_region', selected: ['国内市场'] }],
+        custom: 'conflicting custom',
+      } as never),
+      (err: unknown) => err instanceof ResearchServiceError && err.code === 'INVALID_ARGUMENT',
+    )
+  } finally {
+    await service.dispose()
+  }
+})
+
+test('BUG-1220: research_answer passes conflicting extras to the service INVALID_ARGUMENT guard', async () => {
+  const jobsRoot = makeTempDir()
+  const runner = new FakeResearchRunner({ askClarification: true, readinessSequence: ['PASS'] })
+  const service = new ResearchService({ jobsRoot, runner })
+  const h = await createMcpHarness(service)
+  try {
+    const inq = await h.rpc('tools/call', { name: 'research_inquire', arguments: { topic: 'round8 abort extras' } }) as McpToolResult
+    const jobId = typeof inq.structuredContent?.jobId === 'string' ? inq.structuredContent.jobId : ''
+    assert.notEqual(jobId, '')
+    await service.waitForQuiescent(jobId, 10_000)
+    const abort = await h.rpc('tools/call', {
+      name: 'research_answer',
+      arguments: {
+        jobId, action: 'abort', reason: 'probe',
+        answers: [{ id: 'scope_region', selected: ['国内市场'] }],
+        selected: ['国内市场'], custom: 'ignored constraint',
+      },
+    }) as McpToolResult
+    assert.equal(abort.isError, true)
+    assert.equal(service.getStatus(jobId).status, 'suspended_waiting_caller')
+
+    const inq2 = await h.rpc('tools/call', {
+      name: 'research_inquire',
+      arguments: { topic: 'round8 use_recommended extras', hitlMode: 'interactive_bridge' },
+    }) as McpToolResult
+    const jobId2 = typeof inq2.structuredContent?.jobId === 'string' ? inq2.structuredContent.jobId : ''
+    await service.waitForQuiescent(jobId2, 10_000)
+    const pending = service.getStatus(jobId2).pendingQuestion
+    const rec = await h.rpc('tools/call', {
+      name: 'research_answer',
+      arguments: {
+        jobId: jobId2, action: 'use_recommended', questionId: pending?.questionId,
+        selected: ['CRITICAL EXCLUSION'], custom: 'do not ignore me',
+      },
+    }) as McpToolResult
+    assert.equal(rec.isError, true)
+  } finally {
+    await h.close()
+    await service.dispose()
+  }
+})
+
+test('BUG-1223: evidence_list ids (double suffix, leading space) read back via both service and resource', async () => {
+  const jobsRoot = makeTempDir()
+  const runner = new FakeResearchRunner({ readinessSequence: ['PASS'] })
+  const service = new ResearchService({ jobsRoot, runner })
+  const h = await createMcpHarness(service)
+  try {
+    const inq = await h.rpc('tools/call', { name: 'research_inquire', arguments: { topic: 'round8 evidence id roundtrip' } }) as McpToolResult
+    const jobId = typeof inq.structuredContent?.jobId === 'string' ? inq.structuredContent.jobId : ''
+    const done = await service.waitForQuiescent(jobId, 10_000)
+    const bundleDir = done.report?.bundleDir
+    assert.equal(typeof bundleDir, 'string')
+    if (typeof bundleDir !== 'string') return
+    mkdirSync(join(bundleDir, 'evidence'), { recursive: true })
+    writeFileSync(join(bundleDir, 'evidence', 'api.md.md'), '# doc about api.md\n')
+    writeFileSync(join(bundleDir, 'evidence', ' report space.md'), '# leading space card\n')
+    const raw = service.readJobArtifactRaw(jobId, 'evidence_list')
+    const parsed = JSON.parse(raw.text) as { items: Array<{ evidenceId: string; resourceUri: string }> }
+    assert.ok(parsed.items.map(item => item.evidenceId).includes('api.md.md'))
+    assert.ok(parsed.items.map(item => item.evidenceId).includes(' report space.md'))
+    for (const item of parsed.items) {
+      const card = service.readJobArtifactRaw(jobId, 'evidence', item.evidenceId)
+      assert.ok(card.text.length > 0)
+      const res = await h.rpc('resources/read', { uri: item.resourceUri }) as { contents?: Array<{ text?: string }> }
+      assert.equal(res.contents?.[0]?.text ?? '', card.text)
+    }
+  } finally {
+    await h.close()
+    await service.dispose()
+  }
+})
+
+test('BUG-1227: sanitizeHostPaths redacts host paths after CJK punctuation/text', () => {
+  const hostPath = ['', 'Users', 'alice', 'secret', 'file.txt'].join('/')
+  assert.equal(sanitizeHostPaths(`无法读取：${hostPath}`), '无法读取：<path>')
+  assert.equal(sanitizeHostPaths(`错误（${hostPath}）`), '错误（<path>）')
+  assert.equal(sanitizeHostPaths(`失败在${hostPath}中`), '失败在<path>')
+  assert.equal(sanitizeHostPaths('see https://example.com/a/b'), 'see https://example.com/a/b')
+})

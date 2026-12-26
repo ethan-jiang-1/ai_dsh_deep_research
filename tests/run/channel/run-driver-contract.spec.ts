@@ -448,3 +448,14 @@ test('BUG-871 run-driver：pid 归属沿 ppid 链核 owner；foreign listener �
   assert.match(src, /pidDescendsFrom\(Number\(pid\), ownerPid, parentPidOf\)/, '必须用 ppid 归属谓词筛监听者')
   assert.match(src, /不属于本通道 owner/, 'foreign listener 必须拒绝误杀并报错')
 })
+
+// 负例留证 2026-12-25：BUG-1232 — run-driver probe 先判 channelState().alive 再做 mirrorDrift/probe。
+test('BUG-1232: run-driver probe checks channelState().alive before mirrorDrift/probe', () => {
+  const src = read('tools/channel/run-driver.ts')
+  const start = src.indexOf("if (sub === 'probe')")
+  const end = src.indexOf("if (isCli && sub !== 'up')")
+  assert.ok(start >= 0)
+  const block = src.slice(start, end)
+  assert.match(block, /if \(!s\.alive\)/)
+  assert.ok(block.indexOf('!s.alive') < block.indexOf('mirrorDrift()'))
+})

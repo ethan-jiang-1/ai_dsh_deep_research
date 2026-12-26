@@ -240,17 +240,6 @@ test('ResearchToolCard：web_search / spawn_teammate 渲染结构化富语义展
   assert.equal(noMetaFetch?.kind, 'fallback', '无 meta 的 web_fetch 不得伪造 HTTP 200')
 })
 
-test('R4 终稿三栏宽表折行规则与窄侧栏工具栏收敛', async () => {
-  const { readFileSync } = await import('node:fs')
-  const { fileURLToPath } = await import('node:url')
-  const finalCss = readFileSync(
-    fileURLToPath(new URL('../../../packages/deep-research-pack/src/client/research-final/ResearchFinalTab.module.css', import.meta.url)),
-    'utf8',
-  )
-  assert.match(finalCss, /\.studioProse\s+:global\(\.md-table-wide\)\s+table/, '全屏精读台应对 md-table-wide 表格设置自适应折行')
-  assert.match(finalCss, /\.splitReviewLabel\s*\{/, '窄侧栏工具栏应通过 splitReviewLabel 响应式收敛防止折行')
-})
-
 // 负例留证 2026-11-28：BUG-472——ResearchFinalTab 切换 fullscreen 会卸载旧 bodyRef DOM 并挂新节点，
 // 但 CitationHoverLayer 依赖 ref 对象身份不变导致监听留在旧 DOM 失效；窄全屏（<960px）点击引用写进 display:none 栏。
 // 红配方：把 containerEl 改回 containerRef 或 studioActive 改回裸 isFullscreen → 本例红。
@@ -854,4 +843,107 @@ test('BUG-935 ResearchFinalTab：专注阅读返回（返回按钮 / Esc）恢�
   } finally {
     cleanup()
   }
+})
+
+// 负例留证 2026-12-06：BUG-668 / BUG-670 / BUG-672 — 分屏看状态走 openStatus、非全屏 TOC 锚定工具栏下滚动体外、队员子会话分离 resource/expected sessionId。
+test('BUG-668 / BUG-670 ResearchFinalTab：分屏/过程走 openStatus，且非全屏 TOC 锚定在 FinalToolbar 下与 .body 之外', async () => {
+  const { createRightbarNav } = await import('../../../packages/deep-research-pack/src/client/contract/rightbar-nav.ts')
+  const { RESEARCH_STATUS_TAB_KIND } = await import('../../../packages/deep-research-pack/src/client/contract/keys.ts')
+  const openedTabs: unknown[] = []; const focused: string[] = []
+  let existingTabs: Array<{ id: string; kind: string }> = []
+  const nav = createRightbarNav({
+    openResource: () => {}, openTab: (kind: string, opts?: unknown) => { openedTabs.push({ kind, opts }) },
+    mounted: { getSnapshot: () => 's1', subscribe: () => () => {} }, isExpanded: () => true, toggleExpanded: () => {},
+    tabsIn: () => existingTabs, focus: (id: string) => { focused.push(id) },
+  } as never, { openSession: () => {} } as never, () => {})
+  nav.revealStatusTab(SessionId('s1'), { preferNewPane: true })
+  assert.equal(openedTabs.length, 1)
+  existingTabs = [{ id: 'pane2-status', kind: RESEARCH_STATUS_TAB_KIND }]
+  nav.revealStatusTab(SessionId('s1'), { preferNewPane: true })
+  assert.equal(openedTabs.length, 1); assert.deepEqual(focused, ['pane2-status'])
+  nav.dispose()
+
+  const { source } = makeMaliciousRunSource({
+    tree: { drt_demo: { 'question.md': '# Q\n', final: { 'v1.md': '# 第一章\n内容一\n\n## 第二章\n内容二\n\n## 第三章\n内容三' } } },
+  })
+  const openStatusCalls: unknown[] = []; const rawOpenTabs: unknown[] = []
+  try {
+    const view = render(createElement(ResearchFinalTab, stubAs<ResearchFinalTabProps>({
+      sessionId: SessionId('s1'), t: tZh, runSource: () => source,
+      openStatus: (opts) => { openStatusCalls.push(opts ?? {}) },
+      useTabInfo: makeTabInfo({ address: 'dsh-resource://file/session/s1/drt_demo/final/v1.md', fullscreen: false, actions: { openTab: (k, o) => { rawOpenTabs.push({ k, o }) }, openResource: () => {} } }),
+    })))
+    await flushUi(act, 6)
+    const buttons = [...view.container.querySelectorAll('button')]
+    fireEvent.click(buttons.find(b => (b.textContent ?? '').includes(zh.finalSplitReview))!)
+    fireEvent.click(buttons.find(b => (b.textContent ?? '').includes(zh.finalProcess))!)
+    assert.equal(rawOpenTabs.length, 0)
+    assert.deepEqual(openStatusCalls, [{ preferNewPane: true }, {}])
+
+    const allDetails = [...view.container.querySelectorAll('details')]
+    const tocDetails = allDetails.find(d => (d.querySelector('summary')?.textContent ?? '').includes('章节目录'))!
+    const triageDetails = allDetails.find(d => d !== tocDetails)!
+    const scrollBody = triageDetails.parentElement!
+    assert.equal(scrollBody.contains(tocDetails), false)
+    assert.equal(tocDetails.nextElementSibling, scrollBody)
+    fireEvent.click(view.container.querySelector('[data-testid="final-toc-toggle"]')!)
+    assert.equal(tocDetails.open, true)
+  } finally { cleanup() }
+})
+
+test('BUG-672 队员子会话打开终稿/证据卡/顶栏胶囊：分离 resourceSessionId 与 expectedSessionId，且 ResearchFinalTab 读地址 sessionId', async () => {
+  const { createRightbarNav } = await import('../../../packages/deep-research-pack/src/client/contract/rightbar-nav.ts')
+  const { ResearchStatusTab } = await import('../../../packages/deep-research-pack/src/client/research-status/ResearchStatusTab.tsx')
+  const { ResearchHeaderPill } = await import('../../../packages/deep-research-pack/src/client/research-status/ResearchHeaderPill.tsx')
+  const openedResources: string[] = []
+  const nav = createRightbarNav({
+    openResource: (addr: string) => { openedResources.push(addr) }, openTab: () => {},
+    mounted: { getSnapshot: () => 'member-1', subscribe: () => () => {} }, isExpanded: () => true, toggleExpanded: () => {},
+  } as never, { openSession: () => {} } as never, () => {})
+  nav.openFinal(SessionId('lead-1'), 'drt_demo/final/v1.md', SessionId('member-1'))
+  nav.openEvidence(SessionId('lead-1'), 'drt_demo', 'evidence/e1.md', SessionId('member-1'))
+  assert.deepEqual(openedResources, ['dsh-resource://file/session/lead-1/drt_demo/final/v1.md', 'dsh-resource://file/session/lead-1/drt_demo/evidence/e1.md'])
+  nav.openFinal(SessionId('lead-2'), 'drt_demo/final/v1.md')
+  assert.equal(openedResources.length, 2)
+  nav.dispose()
+
+  const { source } = makeMaliciousRunSource({ tree: { drt_demo: { 'question.md': '# Q\n题\n', 'plan.md': '# Plan\n方案\n', final: { 'v1.md': '# V1\n正文' } } } })
+  const leadEvents = [
+    { type: 'turn/start', seq: 1, data: { turn: 1 } },
+    { type: 'tool/call', seq: 2, data: { callId: 'c1', name: 'write', arguments: { path: 'drt_demo/question.md' } } },
+    { type: 'deliverables/presented', seq: 3, data: { turn: 1, callId: 'p1', files: [{ path: 'drt_demo/final/v1.md' }] } },
+    { type: 'turn/end', seq: 4, data: { turn: 1 } },
+  ]
+  const follow = (async function* () { yield { kind: 'history', events: leadEvents } }) as never
+  const memberSnap = { subagent: { address: { parentSessionId: SessionId('lead-1'), childSessionId: SessionId('member-1'), mode: 'continuable' } } }
+  const statusCalls: unknown[] = []; const pillCalls: unknown[] = []; const finalSids: string[] = []
+  try {
+    const sv = render(createElement(ResearchStatusTab, {
+      sessionId: SessionId('member-1'), t: tZh, useSession: (s: (x: unknown) => unknown) => s(memberSnap),
+      useSessions: (s: (x: unknown) => unknown) => s({ projectionsBySession: {} }), follow, runSource: () => source,
+      revealStatusTab: () => {}, openFinal: (...a: unknown[]) => { statusCalls.push(a) },
+    } as never))
+    await flushUi(act, 6)
+    fireEvent.click(sv.container.querySelector('[data-testid="status-hero-open-final"]')!)
+    assert.deepEqual(statusCalls, [['lead-1', 'drt_demo/final/v1.md', 'member-1']])
+    cleanup()
+
+    const pv = render(createElement(ResearchHeaderPill, {
+      sessionId: SessionId('member-1'), t: tZh, useSession: (s: (x: unknown) => unknown) => s(memberSnap),
+      follow, openStatus: () => {}, openFinal: (...a: unknown[]) => { pillCalls.push(a) }, runSource: () => source,
+    } as never))
+    await flushUi(act, 6)
+    fireEvent.click(pv.container.querySelector('[data-testid="research-header-pill"]')!)
+    assert.deepEqual(pillCalls, [['lead-1', 'drt_demo/final/v1.md', 'member-1']])
+    cleanup()
+
+    const fv = render(createElement(ResearchFinalTab, stubAs<ResearchFinalTabProps>({
+      sessionId: SessionId('member-1'), t: tZh,
+      useTabInfo: makeTabInfo({ address: 'dsh-resource://file/session/lead-1/drt_demo/final/v1.md', fullscreen: false }),
+      runSource: (sid: SessionId) => { finalSids.push(sid); return source },
+    })))
+    await flushUi(act, 6)
+    assert.ok(fv.container.textContent?.includes('正文'))
+    assert.ok(finalSids.length > 0 && finalSids.every(s => s === 'lead-1'))
+  } finally { cleanup() }
 })

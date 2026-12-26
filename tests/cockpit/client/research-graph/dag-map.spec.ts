@@ -435,3 +435,43 @@ test('BUG-936 ResearchGraphTab：已绑定后流断仍渲染错误横幅与重�
     cleanup()
   }
 })
+
+// 负例留证 2026-12-06：BUG-651 — 复合子节点引用（W1.1）解析到顶层父节点卡片并展开。
+test('BUG-651 研究图谱：复合子节点引用（W1.1）解析到顶层父节点卡片并展开', async () => {
+  const { flushUi, makeTranslator } = await import('../../client-dom-helpers.ts')
+  const PLAN = [
+    '图版本：v1',
+    '| id | parent | lifecycle | kind | question | owner_role | deps | output | task_id |',
+    '|---|---|---|---|---|---|---|---|---|',
+    '| W1 | — | active | broad-scan | 初始侦察 | Scout-1 | — | leads.md | task-1 |',
+    '| W1.1 | W1 | active | deep-read | 子节点细读 | Scout-1 | — | evidence/e1.md | task-1-1 |',
+    '| W2 | — | active | synthesis | 汇总 | Analyst-1 | W1 | final.md | task-2 |',
+  ].join('\n')
+  const run = makeMaliciousRunSource({ tree: { drt_demo: { 'plan.md': PLAN, plan: { 'v1.md': PLAN } } } })
+  const follow = (_sid: unknown, signal: AbortSignal) => ({
+    async *[Symbol.asyncIterator]() {
+      yield { kind: 'history', events: [toolCall({ name: 'write_file', arguments: { path: 'drt_demo/plan.md' } })] }
+      await new Promise<void>((r) => { signal.addEventListener('abort', () => r(), { once: true }) })
+    },
+  })
+  const makeProps = (nodeId: string) => ({
+    sessionId: 's-graph', t: makeTranslator(zh),
+    useSession: (sel: (s: object) => unknown) => sel({}),
+    useSessions: (sel: (s: object) => unknown) => sel({ projectionsBySession: {} }),
+    useSessionStatus: (sel: (s: Map<string, unknown>) => unknown) => sel(new Map()),
+    useTabInfo: () => ({ sidebar: { fullscreen: false }, tab: { navigation: { params: { nodeId } } } }),
+    follow, runSource: () => run.source,
+  }) as never
+  try {
+    const view = render(createElement(ResearchGraphTab, makeProps('W1.1')))
+    await flushUi(act, 6)
+    const selected = view.container.querySelector('[data-testid="graph-selected-node"]')
+    assert.ok(selected !== null)
+    assert.match(selected.textContent ?? '', /W1/)
+    assert.match(selected.textContent ?? '', /W1\.1/)
+    cleanup()
+    const top = render(createElement(ResearchGraphTab, makeProps('W1')))
+    await flushUi(act, 6)
+    assert.match(top.container.querySelector('[data-testid="graph-selected-node"]')?.textContent ?? '', /W1/)
+  } finally { cleanup() }
+})

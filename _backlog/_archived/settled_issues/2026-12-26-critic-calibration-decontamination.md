@@ -9,7 +9,7 @@ opened: 2026-12-26
 > 去向：none — 校准仪器本体缺陷修复与死接线接通，规则正本仍归 `docs/testing.md §2.5` 与既有 [2026-12-25 Note](../../../notes/implemented/testing/2026-12-25-mdast-markdown-oracle-and-type-escape-closure.md)（不另立冗余 Note）
 > 审查：已自审 — 纯核、接线、负控与真模型实跑闭环齐备（不改产品运行时代码）
 
-**问题与期望结果：** [shape-data-and-evals-adoption 调研](../../research/shape-data-and-evals-adoption/2026-12-26-eval-anti-contamination.md) 源码审计暴露 `probes/behavior/critic-calibration-probe.ts` 存在三处真实仪器缺陷：① `tests/fixtures/critic-calibration/cases.json` 前 10 题全 `supported`、后 14 题全 reject，而探针按原序分 4 批在**同一 Critic 会话**连跑 4 turn，产生严重批内单极锚定与跨 turn 上下文记忆漂移；② 送给模型的 `claim_id` 暴露考场前缀 `cal-01..cal-24`；③ `checks/lib/probes/judge-calibration.ts` 已实现且单测通过的 `evaluateRubricInversion` 从未被 `critic-calibration-probe.ts` 接线调用。期望修复后：每轮确定性洗牌、每批独立新建 Critic 会话、发给模型的 `claim_id` 映射为中性 `item-01..item-NN`（输出无损还原原 `case_id` 以兼容 `--baseline`）、接通 `--rubric-inversion` 对称反转自检，且不改动产品包运行时代码。
+**问题与期望结果：** [shape-data-and-evals-adoption 调研](../research/shape-data-and-evals-adoption/2026-12-26-eval-anti-contamination.md) 源码审计暴露 `probes/behavior/critic-calibration-probe.ts` 存在三处真实仪器缺陷：① `tests/fixtures/critic-calibration/cases.json` 前 10 题全 `supported`、后 14 题全 reject，而探针按原序分 4 批在**同一 Critic 会话**连跑 4 turn，产生严重批内单极锚定与跨 turn 上下文记忆漂移；② 送给模型的 `claim_id` 暴露考场前缀 `cal-01..cal-24`；③ `checks/lib/probes/judge-calibration.ts` 已实现且单测通过的 `evaluateRubricInversion` 从未被 `critic-calibration-probe.ts` 接线调用。期望修复后：每轮确定性洗牌、每批独立新建 Critic 会话、发给模型的 `claim_id` 映射为中性 `item-01..item-NN`（输出无损还原原 `case_id` 以兼容 `--baseline`）、接通 `--rubric-inversion` 对称反转自检，且不改动产品包运行时代码。
 **当前情况：** 调研与源码核查完成，方案与验收标准清晰，本地凭据在场可跑真模型验证。
 **未决问题：** 无。
 **下一步：** 先红后绿补 `tests/run/probes/judge-calibration.spec.ts` → 实现 `judge-calibration.ts` 纯核与 `critic-calibration-probe.ts` 接线 → 跑 L0/typecheck + 真模型校准实测 → 收尾归档。
@@ -50,7 +50,7 @@ opened: 2026-12-26
 
 ## 关闭条件
 
-上述 3 条验收标准全部满足，更新研究题 [shape-data-and-evals-adoption](../../research/shape-data-and-evals-adoption/README.md) 的 `产出的卡`，同变更将本卡归档至 `_backlog/_archived/settled_issues/`。
+上述 3 条验收标准全部满足，更新研究题 [shape-data-and-evals-adoption](../research/shape-data-and-evals-adoption/README.md) 的 `产出的卡`，同变更将本卡归档至 `_backlog/_archived/settled_issues/`。
 
 ## 交付验证证据（2026-12-26）
 

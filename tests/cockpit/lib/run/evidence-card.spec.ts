@@ -108,3 +108,11 @@ test('EXP-035 parseEvidenceAddress：合法双点文件名 foo..bar.md 须认领
   assert.equal(isEvidenceAddress('dsh-resource://file/session/s1/drt_demo/evidence/../secret.md'), false)
   assert.equal(isEvidenceAddress('dsh-resource://file/session/s1/drt_demo/evidence/%2e%2e/secret.md'), false)
 })
+
+// 负例留证 2026-12-23：BUG-1159 — safeExternalUrl 拒收引号、尖括号与控制字符。
+test('BUG-1159: safeExternalUrl rejects quotes, angle brackets, and control characters', () => {
+  assert.equal(safeExternalUrl('https://evil.com/"onclick="alert(1)'), null)
+  assert.equal(safeExternalUrl("https://evil.com/'onfocus='alert(1)"), null)
+  assert.equal(safeExternalUrl('https://evil.com/<script>'), null)
+  assert.equal(safeExternalUrl('https://example.com/path?a=1'), 'https://example.com/path?a=1')
+})

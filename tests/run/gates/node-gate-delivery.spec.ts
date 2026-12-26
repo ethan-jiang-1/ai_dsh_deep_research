@@ -476,3 +476,70 @@ test('M1.1 deliveryGate：v3 哈希绑定绿/失配永不豁免 RED + v2 历史�
     assert.match(gLegacyRed.detail, /v2|review_submit_readiness/)
   })
 })
+
+// 负例留证 2026-12-23：BUG-1185 / BUG-1212 — 终轮升级句否定/肯定边界。
+test('BUG-1185: deliveryGate escalationNoted checks final round only and rejects 不要/不按上限升级', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'r7-1185-'))
+  try {
+    const name = basename(dir)
+    mkdirSync(join(dir, 'final'), { recursive: true })
+    writeFileSync(join(dir, 'final.md'), '# Final\n')
+    writeFileSync(join(dir, 'final', 'v1.md'), '# v1\n')
+    writeFileSync(join(dir, 'audit.md'), [
+      `# Evidence Audit — ${name}`, '## 概要', '| 检查 | 结果 |', '| --- | --- |',
+      '| 发现 | CRITICAL 0 · MAJOR 0 · INFO 0 |', '## CRITICAL', '（无）',
+    ].join('\n'))
+    writeFileSync(join(dir, 'question.md'), '# Q\n\n## Decisions\n- HITL2：用户拍板继续\n')
+    writeFileSync(join(dir, 'review.md'), [
+      '# 第 1 轮审查', '审查未决项已按上限升级到本次审阅', 'readiness: FAIL', '',
+      '# 第 2 轮审查', '本轮不要按上限升级到审阅，请先补证据。', 'readiness: FAIL',
+    ].join('\n'))
+    const res = deliveryGate(dir)
+    assert.equal(res.status, 'RED')
+    assert.ok(res.detail.includes('越过审查前置'))
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('BUG-1212: a genuine escalation sentence with 尚未解决/未经确认/不得不 stays escalation-adjudicated', () => {
+  const makeBundle = (reviewLine: string): string => {
+    const dir = mkdtempSync(join(tmpdir(), 'r8w2-del-'))
+    mkdirSync(join(dir, 'final'), { recursive: true }); mkdirSync(join(dir, 'review'), { recursive: true })
+    writeFileSync(join(dir, 'run.md'), '# Run\n- schema: 2\n- created: 2026-12-01\n- phase: delivery\n- delivered: v1\n')
+    writeFileSync(join(dir, 'question.md'), '# Q\n- 研究类型: comparison\n\n## Decisions\n- HITL2：用户拍板交付\n')
+    writeFileSync(join(dir, 'audit.md'), `# Evidence Audit — ${basename(dir)}（2026-10-08T00:00:00.000Z）\n\n## 概要\n\n| 检查 | 结果 |\n|---|---|\n| 发现 | CRITICAL 0 · MAJOR 0 · INFO 0 |\n\n## CRITICAL（伪造链接 / 溯源断链）\n\n（无）\n\n## MAJOR（契约不符 / 转写不符）\n\n（无）\n`)
+    writeFileSync(join(dir, 'final.md'), '# Final\n'); writeFileSync(join(dir, 'final', 'v1.md'), '# v1\n'); writeFileSync(join(dir, 'final', 'readable-v1.md'), '# r1\n')
+    writeFileSync(join(dir, 'review.md'), `# Review\n- ${reviewLine}\n## readiness: FAIL\n`)
+    writeFileSync(join(dir, 'review', 'readiness.json'), JSON.stringify({ version: 2, round: 1, readiness: 'FAIL', conditional: false, counts: { critical: 1, major: 0, minor: 0, unverified: 0, rechecked_urls: 0 } }))
+    return dir
+  }
+  for (const line of [
+    '未决项 1 条按上限升级到本次审阅，由用户裁决。',
+    '未决项 1 条，尚未解决，按上限升级到本次审阅，由用户裁决。',
+    '未决项 1 条，未经确认，按上限升级到本次审阅，由用户裁决。',
+    '未决项 1 条，不得不按上限升级到本次审阅，由用户裁决。',
+  ]) {
+    const dir = makeBundle(line)
+    try {
+      const g = deliveryGate(dir, undefined, { requireReview: true })
+      assert.equal(g.detail.includes('越过审查前置'), false, line)
+    } finally { rmSync(dir, { recursive: true, force: true }) }
+  }
+})
+
+// 负例留证 2026-12-25：BUG-1216 / BUG-1217 — run-accept 缺值参数与互斥选项拦截。
+test('BUG-1216 / BUG-1217: run-accept --sessions missing value and --repair --no-write mutual exclusion', async () => {
+  const { runAcceptArgProblem } = await import('../../../checks/lib/gates/run-accept-args.ts')
+  const { readFileSync } = await import('node:fs')
+  const { resolve } = await import('node:path')
+  const { fileURLToPath } = await import('node:url')
+  const src = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '../../../checks/run-gates/run-accept.ts'), 'utf8')
+  assert.ok(runAcceptArgProblem(['drt_x', '--sessions'])?.includes('需要一个值'))
+  assert.equal(runAcceptArgProblem(['drt_x', '--sessions', 'dir']), null)
+  assert.ok(runAcceptArgProblem(['drt_repairnowrite', '--repair', '--no-write'])?.includes('互斥'))
+  assert.equal(runAcceptArgProblem(['drt_repairnowrite', '--repair']), null)
+  assert.ok(src.includes('const argProblem = runAcceptArgProblem(argv)'))
+  assert.ok(src.includes('if (argProblem !== null)'))
+  assert.ok(src.indexOf('const argProblem = runAcceptArgProblem(argv)') < src.indexOf("if (flag('--repair'))"))
+})

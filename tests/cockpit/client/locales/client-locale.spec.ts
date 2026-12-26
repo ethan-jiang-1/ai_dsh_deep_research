@@ -71,3 +71,17 @@ test('BUG-455 locale 字典：UI 文案不含原始 Markdown 加粗星号，conf
   assert.match(zh.configMethodHint, /方法与档案/, 'zh.configMethodHint 应提示方法与档案方法库入口')
   assert.match(en.configMethodHint, /Methods & Archive/, 'en.configMethodHint 应提示 Methods & Archive 方法库入口')
 })
+
+// 负例留证 2026-12-09：BUG-753 / BUG-758 / BUG-759 / BUG-767 — 交付胶囊文案、窄栏短标签与短页签标题。
+test('BUG-753 / BUG-758 / BUG-759 / BUG-767 locale 短标签与交付胶囊文案一致性', () => {
+  assert.match(zh.pillHoverDelivered, /终稿/)
+  assert.doesNotMatch(zh.pillHoverDelivered, /简报/)
+  assert.match(en.pillHoverDelivered, /final report/)
+  assert.equal(en.finalTabReaderShort, 'Read')
+  assert.equal(en.finalTabAuditShort, 'Audit')
+  assert.equal(en.statusViewOverview, 'Progress')
+  assert.equal(en.statusViewGraph, 'Graph')
+  assert.equal(en.tabStatusShort, 'Info')
+  assert.match(INDEX, /tabStatusShort/)
+  assert.match(INDEX, /innerWidth < 480/)
+})

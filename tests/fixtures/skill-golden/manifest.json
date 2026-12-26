@@ -7,7 +7,7 @@
     },
     {
       "path": ".agents/skills/adding-a-test-asset/SKILL.md",
-      "sha256": "3cd221ae5965ea1533ccab45b4287c414bacce1f9550aaaec3dc8e13ac23a1c6"
+      "sha256": "8105c5edeaaa7e03b29923e8e3d5c83ab1d676fa2afd24fa45f17f7523171da5"
     },
     {
       "path": ".agents/skills/archiving-a-note/SKILL.md",
@@ -35,7 +35,7 @@
     },
     {
       "path": ".agents/skills/reviewing-a-delivery/SKILL.md",
-      "sha256": "f7d445d8aee7de1761c20813102dde4dcd11be99b8446403b1ec7e1474125f4d"
+      "sha256": "087cb8e85835fcf69e7fbaf4c174fa94d45a7f1ae51fbe6daa5566a6bef942cb"
     },
     {
       "path": ".agents/skills/running-a-research-run/SKILL.md",

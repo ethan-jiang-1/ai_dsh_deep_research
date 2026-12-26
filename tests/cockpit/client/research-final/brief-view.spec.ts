@@ -506,21 +506,19 @@ test('BUG-698 BriefView：16:9 演示模式支持 ArrowRight/ArrowLeft 翻页与
   }
 })
 
-// 负例留证 2026-12-07：BUG-702——BriefView.module.css 网格写死 minmax(210px, 1fr) 且 .refButton 缺少折行与 max-width: 100%，窄分栏下卡片溢出；
-// 红配方：还原 minmax(210px, 1fr) 或移除 .refButton 折行约束 → BUG-702 用例红。
-test('BUG-702 BriefView.module.css：窄分栏网格用 min(100%, 210px) 且卡片与长溯源链接可收缩折行', async () => {
-  const { readFileSync } = await import('node:fs')
-  const { fileURLToPath } = await import('node:url')
-  const briefCss = readFileSync(
-    fileURLToPath(new URL('../../../../packages/deep-research-pack/src/client/research-final/BriefView.module.css', import.meta.url)),
-    'utf8',
-  )
-  assert.match(
-    briefCss,
-    /\.kpiGrid,\s*\n?\.cardGrid\s*\{[^}]*minmax\(min\(100%,\s*210px\),\s*1fr\)/,
-    'BUG-702：.kpiGrid/.cardGrid 必须使用 minmax(min(100%, 210px), 1fr) 防窄分栏横向溢出',
-  )
-  assert.match(briefCss, /\.card\s*\{[^}]*min-width:\s*0/, 'BUG-702：.card 必须声明 min-width: 0')
-  assert.match(briefCss, /\.refButton\s*\{[^}]*max-width:\s*100%/, 'BUG-702：.refButton 必须限制 max-width: 100%')
-  assert.match(briefCss, /\.refButton\s*\{[^}]*overflow-wrap:\s*anywhere/, 'BUG-702：.refButton 必须允许超长 evidence 路径折行')
+// 负例留证 2026-12-06：BUG-671 — deck-html 导出 HTML 的 @media print 强制覆盖 :root 为白底深字高对比度令牌。
+test('BUG-671 deck-html.ts：@media print 强制覆盖 :root 为白底深字高对比度颜色令牌', async () => {
+  const { renderDeckHtml } = await import('../../../../packages/deep-research-pack/src/lib/run/deck-html.ts')
+  const html = renderDeckHtml({
+    schemaVersion: 1, title: '深色打印回归测试', subtitle: '副标题',
+    thesis: { stance: 'positive', headline: '核心判断', verdict: '通过' },
+    kpis: [], tensions: [], comparisons: [], decisions: [],
+    boundaries: { verifiedCount: 1, blindspots: [] },
+  })
+  const printIdx = html.indexOf('@media print')
+  assert.notEqual(printIdx, -1)
+  const printBlock = html.slice(printIdx)
+  assert.match(printBlock, /--text:\s*#0f172a/i)
+  assert.match(printBlock, /--bg:\s*#ffffff/i)
+  assert.match(printBlock, /--muted:\s*#[0-9a-f]{3,6}/i)
 })

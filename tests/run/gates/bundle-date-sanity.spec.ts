@@ -2,7 +2,7 @@
 // 反证：evidence retrieved_at 未来 / journal 行首未来 / question 行首未来各一条；正文未来年份不误报。
 import { onTestFinished, test } from 'vitest'
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { futureDateFindings } from '../../../checks/lib/gates/bundle-date-sanity.ts'
@@ -46,4 +46,34 @@ test('futureDateFindings：容忍 1 天（跨时区/跨午夜），13 天仍红'
   assert.deepEqual(futureDateFindings(dir, { now: NOW }), [])
   writeFileSync(join(dir, 'evidence', 'far.md'), '---\nretrieved_at: 2026-11-02\n---\n')
   assert.equal(futureDateFindings(dir, { now: NOW }).length, 1)
+})
+
+// 负例留证 2026-12-23：BUG-1186 / BUG-1201 — ISO 时间戳、BOM、* 列表与 symlink 证据卡/子目录上报。
+test('BUG-1186: futureDateFindings accepts ISO timestamps, strips BOM, checks * bullets, and flags symlinked evidence cards', () => {
+  const dir = fixture()
+  const outDir = fixture()
+  const evDir = join(dir, 'evidence')
+  mkdirSync(evDir, { recursive: true })
+  writeFileSync(join(evDir, 'e1.md'), '\uFEFF---\nretrieved_at: 2026-12-01T12:30:00Z\n---\nbody\n')
+  const outside = join(outDir, 'secret.md')
+  writeFileSync(outside, '---\nretrieved_at: 2026-10-19\n---\n')
+  symlinkSync(outside, join(evDir, 'e2-link.md'))
+  writeFileSync(join(dir, 'journal.md'), '* 2026-12-05 log entry\n')
+  const findings = futureDateFindings(dir, { now: Date.parse('2026-10-20T00:00:00Z'), toleranceDays: 1 })
+  assert.equal(findings.some(f => f.file.includes('e1.md') && f.date.startsWith('2026-12-01')), true)
+  assert.equal(findings.some(f => f.file.includes('journal.md') && f.date === '2026-12-05'), true)
+  assert.equal(findings.some(f => f.file.includes('e2-link.md')), true)
+})
+
+test('BUG-1201: symlinked evidence subdirectory is reported, not silently skipped', () => {
+  const dir = fixture()
+  const bundle = join(dir, 'drt_x'); mkdirSync(join(bundle, 'evidence'), { recursive: true })
+  const outside = join(dir, 'outside'); mkdirSync(outside)
+  writeFileSync(join(outside, 'e1.md'), '---\nretrieved_at: 2099-12-31T12:00:00Z\n---\nbody\n')
+  symlinkSync(outside, join(bundle, 'evidence', 'sub'), 'dir')
+  assert.equal(futureDateFindings(bundle).some(f => f.field === 'symlink'), true)
+
+  const bundle2 = join(dir, 'drt_y'); mkdirSync(bundle2)
+  symlinkSync(outside, join(bundle2, 'evidence'), 'dir')
+  assert.equal(futureDateFindings(bundle2).some(f => f.field === 'symlink'), true)
 })

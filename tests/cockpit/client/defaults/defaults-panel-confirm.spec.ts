@@ -7,9 +7,6 @@
 // → 本文件红。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { createElement } from 'react'
 import { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client'
@@ -48,7 +45,6 @@ function readSentAt(list: readonly SentCommand[], index: number): SentCommand {
   return item
 }
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..')
 const S1 = SessionId('s1')
 const S2 = SessionId('s2')
 const t = makePackTranslator(zh)
@@ -286,14 +282,6 @@ test('BUG-476 / BUG-482 SelectMenu 与 defaults.module.css：布局类挂外层 
   } finally {
     rtl.cleanup()
   }
-
-  const cssText = readFileSync(join(ROOT, 'packages/deep-research-pack/src/client/defaults/defaults.module.css'), 'utf8')
-  assert.match(cssText, /\.selectButton\s*\{[^}]*width:\s*100%/, '.selectButton 必须声明 width: 100%')
-  assert.match(cssText, /\.subRow\s*\{[^}]*flex-wrap:\s*wrap/, '.subRow 必须允许 flex-wrap: wrap')
-  assert.match(cssText, /\.subRowCompact\s*\{[^}]*flex-wrap:\s*wrap/, '.subRowCompact 必须允许 flex-wrap: wrap')
-  assert.match(cssText, /container-type:\s*inline-size/, 'DefaultsPanel 容器必须声明 container-type: inline-size')
-  assert.match(cssText, /@container\s*\(max-width:\s*720px\)\s*\{\s*\.compactGrid\b/, '.compactGrid 必须走 @container (max-width: 720px)')
-  assert.doesNotMatch(cssText, /@media\s*\(max-width:\s*920px\)/, '.compactGrid 不得再使用 @media (max-width: 920px)')
 })
 
 test('DefaultsPanel 损坏 research-defaults.json 真实性：非法 JSON 必须显性展示错误/问题，不得静默折叠成正常自动态', async () => {
@@ -471,22 +459,6 @@ test('BUG-694 DefaultsButton & DefaultsPanel & DefaultsModal：英文界面本�
     rtl.cleanup()
     store.dispose()
   }
-})
-
-// 负例留证 2026-12-07：BUG-695——375px 移动端 DefaultsPanel 网格轨道缺 minmax(0,1fr) 与 flex-wrap 导致卡片撑宽至 594px 裁切；
-// 红配方：去掉 minmax(0,1fr) 或 flex-wrap → BUG-695 用例红。
-test('BUG-695 defaults.module.css & hub.module.css：窄容器/移动端全链 minmax(0,1fr) 与换行守卫防横向裁切', () => {
-  const defCss = readFileSync(join(ROOT, 'packages/deep-research-pack/src/client/defaults/defaults.module.css'), 'utf8')
-  const hubCss = readFileSync(join(ROOT, 'packages/deep-research-pack/src/client/research-hub/hub.module.css'), 'utf8')
-
-  assert.match(hubCss, /\.defaultsSection\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)/, 'BUG-695：.defaultsSection 必须约束 grid-template-columns: minmax(0, 1fr)')
-  assert.match(hubCss, /\.defaultsSection\s*\{[^}]*min-width:\s*0/, 'BUG-695：.defaultsSection 必须声明 min-width: 0')
-  assert.match(defCss, /\.panel\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)/, 'BUG-695：.panel 必须声明 grid-template-columns: minmax(0, 1fr)')
-  assert.match(defCss, /@container\s*\(max-width:\s*720px\)\s*\{\s*\.compactGrid\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)/, 'BUG-695：.compactGrid 窄断点必须用 minmax(0, 1fr) 而非裸 1fr')
-  assert.match(defCss, /\.row\s*\{[^}]*grid-template-columns:[^;]*minmax\(0,\s*1fr\)/, 'BUG-695：.row 第二列必须使用 minmax(0, 1fr)')
-  assert.match(defCss, /\.headerRow\s*\{[^}]*flex-wrap:\s*wrap/, 'BUG-695：.headerRow 必须允许换行')
-  assert.match(defCss, /\.footerActions\s*\{[^}]*flex-wrap:\s*wrap/, 'BUG-695：.footerActions 必须允许换行')
-  assert.match(defCss, /\.controlAuthority\s*\{[^}]*flex:\s*0\s+1\s+128px/, 'BUG-695：.controlAuthority 必须允许窄屏收缩')
 })
 
 // 负例留证 2026-12-07：BUG-709——research-defaults.json 仅含未知字段锁死 DefaultsPanel 全部控件时，DefaultsButton 漏判
@@ -754,4 +726,52 @@ test('BUG-1052 DefaultsPanel：pending 期间写 shape 再改 audience，两字�
     rtl.cleanup()
     store.dispose()
   }
+})
+
+// 负例留证 2026-12-06：BUG-666 — DefaultsPanel 目标读者 onBlur 写盘期间不禁用兄弟控件，连续点击信源 Pill 入队生效。
+test('BUG-666 DefaultsPanel：目标读者 onBlur 写盘期间不禁用兄弟控件，连续点击信源 Pill 与清除按钮不吞事件', async () => {
+  const { flushUi } = await import('../../client-dom-helpers.ts')
+  const rtl = await loadRtl()
+  const commands: string[] = []
+  let audienceState = ''
+  let familiesState: string[] = []
+  const pendingResolvers: Array<() => void> = []
+  const store = createDefaultsStore({
+    readText: async () => JSON.stringify({
+      schema: 1, revision: commands.length + 1,
+      ...(audienceState !== '' ? { output: { audience: audienceState } } : {}),
+      ...(familiesState.length > 0 ? { source: { families: familiesState } } : {}),
+    }),
+    readLibrary: async () => ({ kind: 'absent', path: 'method-library.md' }),
+    listDir: async () => [],
+    execute: (_sid, line) => new Promise((resolve) => {
+      commands.push(line)
+      if (line.includes('"audience":"高管"')) audienceState = '高管'
+      if (line.includes('"academic"')) familiesState = ['academic']
+      pendingResolvers.push(() => resolve({ ok: true, value: { result: { kind: 'success', text: `ok revision=${commands.length + 1}` } } }))
+    }),
+  })
+  try {
+    const { container } = rtl.render(createElement(DefaultsPanel, { sessionId: SessionId('s-666'), store, t }))
+    await rtl.waitFor(() => {
+      const btn = container.querySelector('[data-testid="defaults-depth"]')
+      if (!(btn instanceof HTMLButtonElement) || btn.disabled) throw new Error('wait ready')
+    })
+    const input = container.querySelector('[data-testid="defaults-audience"]') as HTMLInputElement
+    const academicPill = container.querySelector('[data-testid="defaults-source-academic"]') as HTMLButtonElement
+    rtl.fireEvent.focus(input)
+    rtl.fireEvent.change(input, { target: { value: '高管' } })
+    rtl.fireEvent.blur(input)
+    await flushUi(rtl.act, 2)
+    assert.equal(commands.length, 1)
+    assert.equal(academicPill.disabled, false, 'pending 期间不得禁用兄弟控件')
+    rtl.fireEvent.click(academicPill)
+    while (pendingResolvers.length > 0) {
+      await rtl.act(async () => { pendingResolvers.shift()?.() })
+      await flushUi(rtl.act, 3)
+    }
+    assert.equal(commands.length, 2)
+    assert.match(commands[0] ?? '', /"audience":"高管"/)
+    assert.match(commands[1] ?? '', /"families":\["academic"\]/)
+  } finally { rtl.cleanup(); store.dispose() }
 })

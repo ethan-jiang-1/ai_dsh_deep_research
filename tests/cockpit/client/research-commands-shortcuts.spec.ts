@@ -828,3 +828,93 @@ test('BUG-722 registerResearchCommands：/research-defaults 感知写锁状态�
     'BUG-722：命令写失败不得裸抛英文协议串 `error unknown-keys ...`',
   )
 })
+
+// 负例留证 2026-12-06：BUG-643 / BUG-647 / BUG-679 / BUG-700 — 空白会话归档消费、macOS Dead 键消费、/research-defaults 本地化检索与 Hub 双向切换。
+test('BUG-643 / BUG-647 快捷键消费：空白会话先消费归档/重命名，macOS Web Option+Cmd+N Dead 键归研究侧', async () => {
+  const { createDshClientBench } = await import('../dsh-client-bench-helpers.ts')
+  const { registerResearchSidebar } = await import('../../../packages/deep-research-pack/src/client/sidebar/research-sidebar-wiring.ts')
+  const { RESEARCH_SIDEBAR_WORKSPACES_SLOT } = await import('../../../packages/deep-research-pack/src/client/contract/keys.ts')
+  const mkRow = (id: string, code: string, modifiers: string[]) => ({
+    id, label: id, aliases: [], binding: { code, modifiers }, modified: false, issue: null, conflicts: [], keys: [], aria: id,
+  })
+  const rows = [mkRow('session.new', 'KeyN', ['alt', 'meta']), mkRow('session.rename', 'KeyG', ['alt', 'meta']), mkRow('session.archive', 'KeyA', ['alt', 'meta'])]
+  const mkSess = (blank: boolean) => ({ phase: 'ready', ids: ['s-main'], byId: { 's-main': { id: 's-main', cwd: '/ws/a', blank, retainedBy: { mainView: 1 } } }, projectionsBySession: {} })
+
+  const b1 = await createDshClientBench({ sessions: mkSess(true) as never, shortcuts: rows as never })
+  try {
+    registerResearchSidebar(b1.ctx, {
+      startResearch: () => {}, openSession: () => {}, openSessionFinal: () => {}, backToChat: () => true,
+      renameSession: async () => {}, sendInstruction: async () => ({ ok: true }), chooseWorkspace: async () => {}, t: tZh as never,
+    })
+    await Promise.resolve()
+    const ws1 = b1.slots.entriesOfSlot(RESEARCH_SIDEBAR_WORKSPACES_SLOT)[0]?.inject?.() as {
+      hooks: { archiveRequests: { getSnapshot(): number }; renameRequests: { getSnapshot(): number } }
+    }
+    assert.equal(b1.shortcuts?.fireKey('KeyA', ['alt', 'meta']), true)
+    assert.equal(ws1.hooks.archiveRequests.getSnapshot(), 0)
+    assert.equal(b1.shortcuts?.fireKey('KeyG', ['alt', 'meta']), true)
+    assert.equal(ws1.hooks.renameRequests.getSnapshot(), 0)
+  } finally { await b1.dispose() }
+
+  const started: Array<string | undefined> = []
+  const b2 = await createDshClientBench({ sessions: mkSess(false) as never })
+  b2.provideShortcuts(rows as never, { runtime: 'web', platform: 'macos' })
+  try {
+    registerResearchSidebar(b2.ctx, {
+      startResearch: (cwd) => { started.push(cwd) }, openSession: () => {}, openSessionFinal: () => {}, backToChat: () => true,
+      renameSession: async () => {}, sendInstruction: async () => ({ ok: true }), chooseWorkspace: async () => {}, t: tZh as never,
+    })
+    await Promise.resolve()
+    const ws2 = b2.slots.entriesOfSlot(RESEARCH_SIDEBAR_WORKSPACES_SLOT)[0]?.inject?.() as {
+      hooks: { selectedWorkspacePath: { set?(v: string): void } }
+    }
+    ws2.hooks.selectedWorkspacePath.set?.('/ws/target')
+    assert.equal(b2.shortcuts?.fireKey('KeyN', ['meta', 'alt'], { composing: true }), true)
+    assert.deepEqual(started, ['/ws/target'])
+    assert.equal(b2.shortcuts?.fireKey('KeyN', ['shift'], { composing: true }), false)
+  } finally { await b2.dispose() }
+})
+
+test('BUG-679 /research-defaults：非空查询按本地化显示标题与内部名均可检索命中', async () => {
+  const { TextSearchIndex } = await import('@deepseek-ai/dsh-util-text-search')
+  for (const [localeT, expectedLabel, queries] of [
+    [tZh, '开题默认', ['开题', '默认', 'research-defaults']],
+    [tEn, 'Kickoff defaults', ['kickoff', 'defaults', 'research-defaults']],
+  ] as const) {
+    const disposers: Array<() => void> = []
+    const catalog = [{ name: 'compact', description: 'Compact history' }, { name: 'research-defaults', description: 'Manage project defaults' }]
+    const commandUi = {
+      decorate: () => () => {}, register: () => () => {},
+      async candidates(_s: unknown, req?: { query?: string }) {
+        return req?.query === '' ? catalog.map(c => ({ ...c, section: 'Commands' })) : new TextSearchIndex(catalog, item => ({ fuzzy: [item.name] })).search(req?.query ?? '')
+      },
+    }
+    const fakeCtx = { inject: (_n: readonly string[], cb: (s: object) => void) => cb({ commandUi, effect: (fn: () => (() => void) | undefined) => { const d = fn(); if (typeof d === 'function') disposers.push(d) } }) }
+    registerResearchCommands(fakeCtx as never, { t: localeT as never, defaultsStore: {} as never, readLibrary: async () => ({ state: 'absent' }), executeDefaultsCommand: async () => ({ ok: true }), openHubTab: () => {} })
+    const emptyHit = (await commandUi.candidates({}, { query: '' })).find(r => r.name === 'research-defaults') as { label?: string; section?: string } | undefined
+    assert.equal(emptyHit?.label, expectedLabel); assert.equal(emptyHit?.section, 'Commands')
+    for (const q of queries) {
+      const hit = (await commandUi.candidates({}, { query: q })).find(r => r.name === 'research-defaults') as { label?: string; section?: string } | undefined
+      assert.equal(hit?.label, expectedLabel); assert.equal(hit?.section, undefined)
+    }
+    for (const d of disposers) d()
+  }
+})
+
+test('BUG-700 createHubNavControl & index.ts：Primary+Shift+D 双向切换 Hub（受离场守卫），返回对话同步退出残留全屏右栏', async () => {
+  const { createHubNavControl } = await import('../../../packages/deep-research-pack/src/client/contract/rightbar-nav.ts')
+  let activePanelId: string | null = null
+  let exitFsCalls = 0
+  const nav = createHubNavControl(
+    { selectPanel: (id) => { activePanelId = id }, panelInfo: { getSnapshot: () => ({ activePanelId: activePanelId as never }) } },
+    'deep-research-hub' as never,
+    { onBackToChat: () => { exitFsCalls += 1 } },
+  )
+  nav.toggleHub(); assert.equal(activePanelId, 'deep-research-hub')
+  nav.registerHubLeaveGuard(() => false); nav.toggleHub(); assert.equal(activePanelId, 'deep-research-hub')
+  nav.registerHubLeaveGuard(() => true); nav.toggleHub(); assert.equal(activePanelId, null); assert.equal(exitFsCalls, 1)
+  nav.openHub(); nav.closePanelUnchecked(); assert.equal(activePanelId, null); assert.equal(exitFsCalls, 2)
+  const { readFileSync } = await import('node:fs')
+  const { fileURLToPath } = await import('node:url')
+  assert.match(readFileSync(fileURLToPath(new URL('../../../packages/deep-research-pack/src/client/apply.ts', import.meta.url)), 'utf8'), /openHub:\s*\(\)\s*=>\s*\{\s*toggleHub\(\)\s*\}/)
+})

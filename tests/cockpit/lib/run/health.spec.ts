@@ -418,3 +418,11 @@ test('V7 M9：TOOL_FAILURE_CIRCUIT_OPEN 与 PRESENT_PREREQ_UNMET 跨正常 turn/
   assert.equal(clearedByPresented.blockedByGuard, null)
   assert.equal(clearedByPresented.guardMessage, null)
 })
+
+// 负例留证 2026-12-23：BUG-1154 — 成功 tool/result 正文以 Error: 开头不得误触发 circuit_open。
+test('BUG-1154: successful tool/result text starting with Error: does not trigger circuit_open', () => {
+  const h = runHealthOf([
+    { type: 'tool/result', time: 1000, data: { message: { isError: false, content: [{ type: 'text', text: 'Error: [guard:failure-streak] quoted in doc' }] } } },
+  ], { now: 1000 + 31 * 60_000 })
+  assert.equal(h.blockedByGuard, null)
+})

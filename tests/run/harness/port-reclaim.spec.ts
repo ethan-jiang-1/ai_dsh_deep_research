@@ -311,3 +311,19 @@ test('BUG-1085 export-handoff：FORBIDDEN_ENTRY_PATTERNS 拦截 research-workspa
     '非运行产物 research-workspace/method-library.md 不得误拦',
   )
 })
+
+// 负例留证 2026-12-23：BUG-1195 / BUG-1200 — lsof status=1 stderr 校验与收尾不可读拒判已释放。
+test('BUG-1195: port-reclaim and run-driver check lsof stderr on status 1', () => {
+  const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
+  assert.match(readFileSync(join(root, 'checks/lib/harness/port-reclaim.ts'), 'utf8'), /stderr/)
+  assert.match(readFileSync(join(root, 'tools/channel/run-driver.ts'), 'utf8'), /stderr/)
+})
+
+test('BUG-1200: final lsof-unreadable result is not reported as port released', async () => {
+  const { reclaimPortFinalProblem } = await import('../../../checks/lib/harness/port-reclaim-policy.ts')
+  assert.ok(reclaimPortFinalProblem(1234, null)?.includes('无法确认已释放'))
+  assert.equal(reclaimPortFinalProblem(1234, []), null)
+  assert.ok(reclaimPortFinalProblem(1234, ['42'])?.includes('残留 pid 42'))
+  const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
+  assert.ok(readFileSync(join(root, 'checks/lib/harness/port-reclaim.ts'), 'utf8').includes('reclaimPortFinalProblem(port, listenersOn(port))'))
+})

@@ -9,7 +9,7 @@ opened: 2026-12-26
 > 去向：none — 补齐既有类型逃逸守卫范围与磁盘边界校验，沿用 [2026-12-25 Note](../../../notes/implemented/testing/2026-12-25-mdast-markdown-oracle-and-type-escape-closure.md) 与 [code-discipline.md](../../../docs/contracts/code-discipline.md) R7 既定规则
 > 审查：已自审 — `mcp/src/` 9 处逃逸清零、零新增 waiver、持久化枚举采用编译期穷举 `Record<T, true>` 杜绝影子契约
 
-**问题与期望结果：** [shape-data-and-evals-adoption 调研](../../research/shape-data-and-evals-adoption/2026-12-26-code-schema-and-test-diet.md) 审计发现：① `checks/lib/repo/type-escape-ledger.ts` 仅扫描 `packages/deep-research-pack/src`，`mcp/src/` 游离在类型逃逸防线之外，当前存在 9 处 `as { ... }` 类型逃逸（`bootstrap.ts` ×2、`doctor.ts` ×1、`sdk-runner.ts` ×3、`stdio-client.ts` ×2、`tools.ts` ×1）；② `mcp/src/service.ts:654` 的 `loadPersistedJobs` 在 `parseStrictJson` 后直接裸强转 `strictJob.value as JobRecord`，只查了 `jobId` 与 `workspaceDir`，缺 `status`/`hitlMode`/`hitlLog`/`preferences` 等边界校验。期望：清零 `mcp/src/` 全部 9 处类型逃逸（零新增 waiver，不触发只降不升棘轮），将 `mcp/src/` 纳入 `type-escape-ledger.ts` 永久零逃逸守卫，并用显式边界校验函数 `parsePersistedJobRecord` 替换裸 `as JobRecord`。
+**问题与期望结果：** [shape-data-and-evals-adoption 调研](../research/shape-data-and-evals-adoption/2026-12-26-code-schema-and-test-diet.md) 审计发现：① `checks/lib/repo/type-escape-ledger.ts` 仅扫描 `packages/deep-research-pack/src`，`mcp/src/` 游离在类型逃逸防线之外，当前存在 9 处 `as { ... }` 类型逃逸（`bootstrap.ts` ×2、`doctor.ts` ×1、`sdk-runner.ts` ×3、`stdio-client.ts` ×2、`tools.ts` ×1）；② `mcp/src/service.ts:654` 的 `loadPersistedJobs` 在 `parseStrictJson` 后直接裸强转 `strictJob.value as JobRecord`，只查了 `jobId` 与 `workspaceDir`，缺 `status`/`hitlMode`/`hitlLog`/`preferences` 等边界校验。期望：清零 `mcp/src/` 全部 9 处类型逃逸（零新增 waiver，不触发只降不升棘轮），将 `mcp/src/` 纳入 `type-escape-ledger.ts` 永久零逃逸守卫，并用显式边界校验函数 `parsePersistedJobRecord` 替换裸 `as JobRecord`。
 **当前情况：** 9 处逃逸行号与 `JobRecord` 类型定义已逐行核实，均可通过纯 `isRecord` 窄收窄消除，不改任何 MCP 公开工具契约或线协议。
 **未决问题：** 无。
 **下一步：** 先红后绿补 `tests/checks/repo/type-escape-ledger.test.ts` 与 `mcp/tests/unit/` 边界负控测试 → 清零 9 处逃逸 + 扩展 `type-escape-ledger.ts` + 补 `parsePersistedJobRecord` → 跑全量检查与 MCP 单测 → 收尾归档。
@@ -48,7 +48,7 @@ opened: 2026-12-26
 
 ## 关闭条件
 
-上述 3 条验收标准全部满足，更新研究题 [shape-data-and-evals-adoption](../../research/shape-data-and-evals-adoption/README.md) 的 `产出的卡`，同变更将本卡归档至 `_backlog/_archived/settled_issues/`。
+上述 3 条验收标准全部满足，更新研究题 [shape-data-and-evals-adoption](../research/shape-data-and-evals-adoption/README.md) 的 `产出的卡`，同变更将本卡归档至 `_backlog/_archived/settled_issues/`。
 
 ## 交付验证证据（2026-12-26）
 

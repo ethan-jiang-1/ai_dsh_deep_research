@@ -2,6 +2,8 @@
 // evidence-matrix 回归 — topics.md × evidence/*.md 解析、矩阵统计与五态降级。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { foldEvidenceMatrix, isGapCardText, parseEvidenceMeta, parseTopicsLenses, resolveRunLenses, sourceTierBreakdownOf } from '../../../../packages/deep-research-pack/src/lib/run/evidence-matrix.ts'
 
 const SAMPLE_TOPICS = `# Topics — demo
@@ -419,4 +421,12 @@ test('BUG-1098 foldEvidenceMatrix：存在 0 字节损坏空卡时不得返回 s
   })
   assert.equal(m.emptyCards, 1)
   assert.equal(m.state, 'partial')
+})
+
+test('盘面正本：随包模板 topics.md 与 evidence-entry.md 可被 parseTopicsLenses / isGapCardText 正常消费', () => {
+  const tmplDir = join(import.meta.dirname, '../../../../packages/deep-research-pack/content/templates/run')
+  const topicsText = readFileSync(join(tmplDir, 'topics.md'), 'utf8')
+  const evText = readFileSync(join(tmplDir, 'evidence-entry.md'), 'utf8')
+  assert.ok(parseTopicsLenses(topicsText).length > 0, '随包 topics.md 模板须含可解析议题')
+  assert.equal(isGapCardText(evText), false, '标准证据卡模板不得被误判为缺口卡')
 })

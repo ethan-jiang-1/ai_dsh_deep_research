@@ -125,3 +125,14 @@ test('lint-rule-fingerprint: 规范化视图给出可读画像（顶层 / 逐 ov
   assert.equal(view.schema, undefined, '$schema 无行为，不入指纹')
   assert.equal(view.extends, undefined, 'extends 不属于根配置语义，不入指纹')
 })
+
+// 负例留证 2026-12-25：BUG-1233 — 削弱 override.plugins 列表必改指纹。
+test('BUG-1233: weakening an override plugins list changes the lint fingerprint', () => {
+  const cfg = repoConfig() as { overrides: Array<{ plugins?: string[] }> }
+  assert.equal(lintRuleFingerprintOf(cfg), EXPECTED_LINT_RULE_FINGERPRINT)
+  const weak = structuredClone(cfg)
+  const first = weak.overrides[0]
+  if (first === undefined) return
+  first.plugins = ['react']
+  assert.notEqual(lintRuleFingerprintOf(weak), EXPECTED_LINT_RULE_FINGERPRINT)
+})

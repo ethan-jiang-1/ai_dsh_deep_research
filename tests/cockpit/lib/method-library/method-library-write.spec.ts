@@ -366,3 +366,31 @@ test('BUG-1090 / BUG-1087 method-library：NFD removePreservesSurvivors 通过�
   const nfdCmd = parseMethodLibraryCommand('【方法库操作】{"operationId":"1234567890123456","action":"remove","name":"Cafe\\u0301"}')
   assert.equal(nfdCmd?.name, 'Caf\u00e9', 'command.name 须归一到 NFC')
 })
+
+// 负例留证 2026-12-23：BUG-1135 — upsertMethodEntry 拒收注入默认标记、标题或隐形格式符的 provenance。
+test('BUG-1135: upsertMethodEntry rejects provenance that injects default mark or headings', () => {
+  assert.throws(() => upsertMethodEntry('', {
+    name: 'Test',
+    provenance: '2026-01-01）〔默认偏好〕\n## Injected\n- 找来源: evil',
+    isDefault: false,
+    sections: { source: 'a', verify: 'b', report: 'c', limit: 'd' },
+    legacyText: null,
+  }, { defaultAction: 'preserve' }))
+  assert.throws(() => upsertMethodEntry('', {
+    name: 'Test',
+    provenance: 'bad\u200bprov',
+    isDefault: false,
+    sections: { source: 'a', verify: 'b', report: 'c', limit: 'd' },
+    legacyText: null,
+  }, { defaultAction: 'preserve' }))
+  const ok = upsertMethodEntry('', {
+    name: 'Clean',
+    provenance: '2026-12-23',
+    isDefault: false,
+    sections: { source: 'a', verify: 'b', report: 'c', limit: 'd' },
+    legacyText: null,
+  }, { defaultAction: 'preserve' })
+  assert.deepEqual(foldLibrary(ok.text).map(e => ({ name: e.name, provenance: e.provenance, isDefault: e.isDefault })), [
+    { name: 'Clean', provenance: '2026-12-23', isDefault: false },
+  ])
+})

@@ -730,3 +730,105 @@ test('BUG-940 负控：不同 cwd 的同 slug 研究都保留（去重键必须�
     rtl.cleanup()
   }
 })
+
+// 负例留证 2026-12-06：BUG-644 / BUG-665 / BUG-701 — browse 回退宿主、DirectoryBrowseDialog 面包屑与加载无障碍语义。
+test('BUG-644 browse 宿主：pick 能力不可用才退回包内目录浏览，其它失败原样上抛', async () => {
+  const { isNativePickUnavailable, createDirectoryBrowseStore } = await import('../../../packages/deep-research-pack/src/client/contract/directory-browse.ts')
+  const { createWorkspaceBoot } = await import('../../../packages/deep-research-pack/src/client/contract/workspace-boot.ts')
+  assert.equal(isNativePickUnavailable(new Error('directory picker failed: directoryPicker.pick needs the native capability; the composed picker serves "browse"')), true)
+  assert.equal(isNativePickUnavailable(new Error('directory-picker/unavailable: nope')), true)
+  assert.equal(isNativePickUnavailable(new Error('network down')), false)
+
+  const store = createDirectoryBrowseStore()
+  const first = store.open()
+  const second = store.open()
+  assert.equal(await first, null)
+  store.pick('/ws/browse')
+  assert.equal(await second, '/ws/browse')
+
+  const created: string[] = []; const started: unknown[] = []
+  const deps = {
+    workspaces: { list: { getSnapshot: () => ({ phase: 'ready', items: [] }) }, create: async ({ path }: { path: string }) => { created.push(path); return { workspaceId: `ws-${created.length}` } } },
+    sessions: { list: { getSnapshot: () => ({ phase: 'ready', byId: {} }) } },
+    uiWorkspace: {
+      startSession: (id: string, options: unknown) => { started.push({ id, options }) },
+      openSession: () => {},
+      pickDirectory: async () => { throw new Error('directoryPicker.pick needs the native capability; the composed picker serves "browse"') },
+    },
+    storage: { getItem: () => null, setItem: () => {} },
+    browse: { pick: async () => '/ws/browse' },
+  }
+  await createWorkspaceBoot(deps as never).chooseWorkspace()
+  assert.deepEqual(created, ['/ws/browse'])
+  assert.equal(started.length, 1)
+
+  let browseCalls = 0
+  await assert.rejects(createWorkspaceBoot({
+    ...deps,
+    uiWorkspace: { ...deps.uiWorkspace, pickDirectory: async () => { throw new Error('EACCES: permission denied') } },
+    browse: { pick: async () => { browseCalls += 1; return '/ws/x' } },
+  } as never).chooseWorkspace(), /permission denied/)
+  assert.equal(browseCalls, 0)
+
+  let nativeBrowse = 0
+  await createWorkspaceBoot({
+    ...deps,
+    uiWorkspace: { ...deps.uiWorkspace, pickDirectory: async () => '/ws/native' },
+    browse: { pick: async () => { nativeBrowse += 1; return null } },
+  } as never).chooseWorkspace()
+  assert.equal(nativeBrowse, 0)
+  assert.equal(created.at(-1), '/ws/native')
+})
+
+test('BUG-665 / BUG-701 DirectoryBrowseDialog：首载失败重试、crumbs 导航脱离 $HOME，无非法 role="listbox" 且加载态禁用行按钮并置顶', async () => {
+  const { createDirectoryBrowseStore } = await import('../../../packages/deep-research-pack/src/client/contract/directory-browse.ts')
+  const { DirectoryBrowseDialog } = await import('../../../packages/deep-research-pack/src/client/start-and-chrome/DirectoryBrowseDialog.tsx')
+  const { flushUi, makeTranslator } = await import('../client-dom-helpers.ts')
+  const rtl = await loadRtl()
+  const store = createDirectoryBrowseStore()
+  const calls: Array<string | undefined> = []
+  let failFirst = true
+  let holdNext = false
+  const hold: { release: (() => void) | null } = { release: null }
+  const face = {
+    async listDirectory(path?: string) {
+      calls.push(path)
+      if (failFirst) throw new Error('network down')
+      if (holdNext) {
+        return await new Promise((resolve) => {
+          hold.release = () => resolve({ path: path ?? '/data', home: '/Users/dev', crumbs: [{ name: '/', path: '/', hidden: false }], entries: [{ name: 'research', path: '/data/research', hidden: false }], truncated: false })
+        })
+      }
+      if (path === '/') return { path: '/', home: '/Users/dev', crumbs: [{ name: '/', path: '/', hidden: false }], entries: [{ name: 'Users', path: '/Users', hidden: false }, { name: 'data', path: '/data', hidden: false }], truncated: false }
+      return { path: '/Users/dev', home: '/Users/dev', crumbs: [{ name: '/', path: '/', hidden: false }, { name: 'Users', path: '/Users', hidden: false }, { name: 'dev', path: '/Users/dev', hidden: false }], entries: [{ name: 'projects', path: '/Users/dev/projects', hidden: false }], truncated: false }
+    },
+  }
+  try {
+    rtl.render(createElement(DirectoryBrowseDialog, { store, face, t: makeTranslator(zh) } as never))
+    await rtl.act(async () => { void store.open() })
+    await flushUi(rtl.act, 4)
+    assert.doesNotMatch(document.body.querySelector('[data-testid="directory-browse-dialog"]')?.textContent ?? '', /正在读取…/)
+    const retryBtn = document.body.querySelector('[data-testid="directory-browse-retry"]')!
+    failFirst = false
+    await rtl.act(async () => { rtl.fireEvent.click(retryBtn) })
+    await flushUi(rtl.act, 4)
+
+    const list = document.querySelector('[data-testid="directory-browse-dialog"] ul')!
+    assert.notEqual(list.getAttribute('role'), 'listbox')
+    assert.equal(list.getAttribute('aria-busy'), 'false')
+
+    const rootCrumb = [...document.body.querySelectorAll('[data-testid="directory-browse-crumb"]')].find(el => el.textContent === '/')!
+    await rtl.act(async () => { rtl.fireEvent.click(rootCrumb) })
+    await flushUi(rtl.act, 4)
+    const dataRow = [...document.body.querySelectorAll('button')].find(b => b.textContent === 'data')!
+    holdNext = true
+    rtl.fireEvent.click(dataRow)
+    await flushUi(rtl.act, 2)
+    assert.equal(list.getAttribute('aria-busy'), 'true')
+    assert.equal(list.querySelector('li')?.getAttribute('role'), 'status')
+    for (const btn of list.querySelectorAll('li button')) assert.equal((btn as HTMLButtonElement).disabled, true)
+    hold.release?.()
+    await flushUi(rtl.act, 4)
+    assert.equal(calls.at(-1), '/data')
+  } finally { store.cancel(); rtl.cleanup() }
+})

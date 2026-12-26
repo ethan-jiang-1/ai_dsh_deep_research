@@ -100,6 +100,26 @@ export function evidenceAddressOf(sessionId: string, runDir: string, evidenceRel
   return `${SESSION_ADDRESS_PREFIX}${segments.join('/')}`
 }
 
+/**
+ * 解析并校验会话内证据卡地址（BUG-1106）：
+ * - 若入参已是 `dsh-resource://` 证据地址，必须归属当前 `currentSessionId`，跨会话返回 null；
+ * - 否则在 `(currentSessionId, runDir)` 内构造规范地址并复核合法性。
+ */
+export function resolveSessionEvidenceAddress(
+  rawPath: string,
+  currentSessionId: string,
+  runDir: string,
+): string | null {
+  const trimmed = rawPath.trim()
+  if (isEvidenceAddress(trimmed)) {
+    const parsed = parseEvidenceAddress(trimmed)
+    return parsed !== null && parsed.sessionId === currentSessionId ? trimmed : null
+  }
+  const cleaned = trimmed.replace(/^\.\//, '')
+  const targetAddr = evidenceAddressOf(currentSessionId, runDir, cleaned)
+  return isEvidenceAddress(targetAddr) ? targetAddr : null
+}
+
 /** 只放行安全 `http:` / `https:` 外部 URL；`javascript:` / 空值等返回 null。 */
 export function safeExternalUrl(raw: string | null | undefined): string | null {
   if (typeof raw !== 'string') return null
