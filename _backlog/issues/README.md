@@ -4,7 +4,15 @@
 
 ## 活跃清单
 
-（当前无活跃 issue 卡。）
+> 以下 7 张为研究题 [shape-data-and-evals-adoption](../research/shape-data-and-evals-adoption/README.md) 定性后按依赖与风险编排的有序交付队列（按 `1/7 → 7/7` 顺序推进，每张独立验绿收口）：
+
+- **1/7** · 2026-12-26：[M1.1 `review/readiness.json` v3 内容哈希绑定与 Critic 窄工具 `review_submit_readiness`](2026-12-26-readiness-content-hash-binding.md)（Feature · 待落地）
+- **2/7** · 2026-12-26：[M1.2d 五类工件纯校验核下沉 `src/lib/` 与运行期写后纠偏口径全对齐](2026-12-26-artifact-guard-single-source-schemas.md)（Task · 待落地）
+- **3/7** · 2026-12-26：[M1.2a+c `ask_user_question` 四条零误伤硬守卫与 Lead 独占工件扩展](2026-12-26-ask-user-and-lead-owner-guards.md)（Feature · 待落地）
+- **4/7** · 2026-12-26：[M1.3+M1.4 Lead 确定性双窄工具与 `journal.md` 尾部追加/单写者口径统一](2026-12-26-lead-narrow-tools-and-journal-alignment.md)（Feature · 待落地）
+- **5/7** · 2026-12-26：[E3.2–E3.4 行为探针去考场痕、Transcript 核真、`explain-the-number` 噪底、轻负控与 `cap-01/02`](2026-12-26-eval-decontamination-and-noise-floor.md)（Task · 待落地）
+- **6/7** · 2026-12-26：[C4.2+C4.3 MCP Schema 单源化、删 V1 `getReport()`、四组重复解析收口与原子写补齐](2026-12-26-mcp-single-source-schema-and-atomic-io.md)（Task · 待落地）
+- **7/7** · 2026-12-26：[C4.4+C4.5 测试资产抗脆减负、`ResearchFinalTab` 状态机收口与研发轻流程](2026-12-26-test-diet-and-final-tab-state-machine.md)（Task · 待落地）
 
 已结卡见 [_archived/settled_issues](../_archived/settled_issues/README.md)。
 
