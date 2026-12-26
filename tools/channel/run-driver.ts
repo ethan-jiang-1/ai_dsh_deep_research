@@ -40,7 +40,7 @@
 // 故 `up` 以**托管后台 job** 形态起 boot-run，本驱动的 probe 阶段独立取证。
 import { fork, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { copyFileSync, existsSync, mkdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import { dirname, join, resolve as resolvePath } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { hasCliFlag, isMain, readCliFlag } from '../../checks/lib/shared/cli-entry.ts'
@@ -53,6 +53,7 @@ import { collectPackEntries, packFingerprint, probeCacheHit, probeCacheKeyOf, pr
 import { channelReuseDecision, devLaunchFlagsOf } from '../../checks/lib/channel/channel-reuse.ts'
 import { authenticate } from '../../checks/lib/shared/web-harness.ts'
 import { parsePort } from '../../checks/lib/shared/port.ts'
+import { atomicWriteFile } from '../../checks/lib/shared/safe-write.ts'
 import { isRecord } from '../../checks/lib/shared/unknown-readers.ts'
 
 
@@ -494,10 +495,10 @@ function persistVerdict(kind: 'up' | 'probe', payload: Record<string, unknown>, 
     try { copyFileSync(htmlPath, join(dir, 'page.html')); html = join(dir, 'page.html') } catch {}
   }
   const file = join(dir, 'verdict.json')
-  writeFileSync(file, JSON.stringify({ ...payload, at: at.toISOString(), kind, screenshotCopy: shot, htmlCopy: html }, null, 2))
-  writeFileSync(join(STATE_DIR, 'latest-verdict.json'), JSON.stringify({ kind, dir, verdict: file, at: at.toISOString() }, null, 2))
+  atomicWriteFile(file, JSON.stringify({ ...payload, at: at.toISOString(), kind, screenshotCopy: shot, htmlCopy: html }, null, 2), { mode: 0o644 })
+  atomicWriteFile(join(STATE_DIR, 'latest-verdict.json'), JSON.stringify({ kind, dir, verdict: file, at: at.toISOString() }, null, 2), { mode: 0o644 })
   const legacy = join(STATE_DIR, kind === 'up' ? 'run-driver-verdict.json' : 'run-driver-probe-verdict.json')
-  writeFileSync(legacy, JSON.stringify(payload, null, 2))
+  atomicWriteFile(legacy, JSON.stringify(payload, null, 2), { mode: 0o644 })
   return { dir, file, legacy }
 }
 

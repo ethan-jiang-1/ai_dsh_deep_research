@@ -20,6 +20,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { localDateStr } from '../../checks/lib/shared/local-date.ts'
+import { atomicWriteFile } from '../../checks/lib/shared/safe-write.ts'
 import { packInputRoots, writeBuildManifest } from '../../checks/lib/shared/artifact-freshness.ts'
 import { writeMarketIndex } from './market.ts'
 import { stripDevDependencies, stripScripts } from '../../checks/lib/repo/publish-manifest.ts'
@@ -214,7 +215,7 @@ try {
     .replaceAll('{{nodeEngineTable}}', nodeEngineTable)
     .replaceAll('{{entryCount}}', String(entries.length))
 
-  writeFileSync(join(DIST, MANUAL), manual)
+  atomicWriteFile(join(DIST, MANUAL), manual, { mode: 0o644 })
   report('手册写入', true, `${MANUAL} — 版本 ${version}，${date}`)
 
   // 4. 市场索引——staged 发现面：npm 未发布时只给合法空索引（plugins: []）+ staged 文案，

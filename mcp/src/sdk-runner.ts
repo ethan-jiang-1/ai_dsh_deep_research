@@ -10,7 +10,7 @@
  *   6. `partial_unverified` 若缺 `final.md` 自动回退采集 `findings.md` / `review.md`；跨 `suspend→resume` 计总墙钟预算并显式报 `JOB_TIMEOUT`。
  */
 import { randomUUID } from 'node:crypto'
-import { existsSync, writeFileSync } from 'node:fs'
+import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import {
   createRunTracker,
@@ -18,6 +18,7 @@ import {
   RESEARCH_DEFAULTS_FILE,
   serializeResearchDefaults,
 } from 'dsh-deep-research-pack/domain'
+import { atomicWriteFile } from './atomic-fs.ts'
 import { inspectBundleState, readBundleFileSafe } from './artifacts.ts'
 import { ensureSdkProfile, type BootstrappedSdkProfile } from './bootstrap.ts'
 import { inspectWorkspaceReadiness, resolveHitlQuestion } from './hitl-resolver.ts'
@@ -173,7 +174,7 @@ function maybeWriteWorkspaceDefaults(job: JobRecord): void {
     updatedAt: new Date().toISOString(),
   })
   if (serialized !== null) {
-    writeFileSync(defaultsPath, serialized, 'utf8')
+    atomicWriteFile(defaultsPath, serialized)
   }
 }
 

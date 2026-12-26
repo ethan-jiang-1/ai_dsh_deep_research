@@ -209,6 +209,7 @@ async function runSdkWireSuite(dshBin: string): Promise<void> {
             id: 't1a-hitl2',
             name: 'ask_user_question',
             input: {
+              timeout: -1,
               questions: [{
                 id: 'hitl2_delivery',
                 header: '交付确认',
@@ -257,9 +258,9 @@ async function runSdkWireSuite(dshBin: string): Promise<void> {
     jobAWorkspaceDir = jobA.workspaceDir
     const doneA = await service.waitForQuiescent(jobA.jobId, 60_000)
     assert.equal(doneA.status, 'delivered', `T1-A 应交付成功，实得 status=${doneA.status} err=${JSON.stringify(doneA.error)}`)
-    const reportA = service.getReport(jobA.jobId)
-    assert.equal(reportA.report.readiness, 'PASS')
-    assert.ok(reportA.report.content.includes('T1A Readable Report'))
+    const reportA = service.getReportView(jobA.jobId, { view: 'full', exposeLocalPaths: true })
+    assert.equal(reportA.readiness, 'PASS')
+    assert.ok(reportA.content.includes('T1A Readable Report'))
     // 验 N12、N8 真实拒绝回执与正式 present 通过回执
     const req3Results = lastToolResults(mock.requests[3]?.body)
     assert.ok(req3Results.some(r => r.isError && r.content.includes('[guard:present-prereq]')), 'T1-A N12 提前 present 未被拦截')
@@ -284,6 +285,7 @@ async function runSdkWireSuite(dshBin: string): Promise<void> {
             id: 't1b-h2-1',
             name: 'ask_user_question',
             input: {
+              timeout: -1,
               questions: [{
                 id: 'hitl2_delivery',
                 header: '交付确认',
@@ -302,6 +304,7 @@ async function runSdkWireSuite(dshBin: string): Promise<void> {
             id: 't1b-h2-2',
             name: 'ask_user_question',
             input: {
+              timeout: -1,
               questions: [{
                 id: 'hitl2_delivery',
                 header: '交付确认',
@@ -342,11 +345,11 @@ async function runSdkWireSuite(dshBin: string): Promise<void> {
     assert.equal(doneB.status, 'partial_unverified', `T1-B 应落盘 partial_unverified，实得 ${doneB.status}`)
     assert.equal(doneB.autoReruns, 1)
     assert.equal(mock.requests.length, t1bStartReq + 2, 'T1-B 触发 finalize_partial 后不得有额外 LLM step')
-    const reportB = service.getReport(jobB.jobId)
+    const reportB = service.getReportView(jobB.jobId, { view: 'full', exposeLocalPaths: true })
     assert.equal(reportB.status, 'partial_unverified')
-    assert.equal(reportB.report.readiness, 'FAIL')
-    assert.ok(reportB.report.content.includes('T1B Draft v2'))
-    assert.ok((reportB.report.disclaimer ?? '').includes('partial_unverified'))
+    assert.equal(reportB.readiness, 'FAIL')
+    assert.ok(reportB.content.includes('T1B Draft v2'))
+    assert.ok((reportB.verificationWarning ?? '').includes('partial_unverified'))
     console.log('PASS  T1-B (N4): readiness=FAIL 有界补研 1 轮后收口 partial_unverified，零多余 LLM step')
 
     // ── T1-C (N5): L2 clarification 挂起 → disposed 关进程 → 0 额外 LLM step → answer 触发 session/resume 交付 ──
@@ -403,7 +406,7 @@ async function runSdkWireSuite(dshBin: string): Promise<void> {
     const doneC = await service.waitForQuiescent(jobC.jobId, 60_000)
     assert.equal(doneC.status, 'delivered')
     assert.equal(mock.requests.length, t1cStartReq + 3)
-    assert.ok(service.getReport(jobC.jobId).report.content.includes('全国门店'))
+    assert.ok(service.getReportView(jobC.jobId, { view: 'full', exposeLocalPaths: true }).content.includes('全国门店'))
     console.log('PASS  T1-C (N5/N18): L2 disposed 挂起零多余 LLM step + 拒假推荐 + research_answer 触发 session/resume 交付')
 
     // ── T1-E (N23): Lead 未产出 final/vN.md 仅写 findings.md 即结束 → 绝不误标 delivered（降级 partial_unverified）；
@@ -464,7 +467,7 @@ async function runSdkWireSuite(dshBin: string): Promise<void> {
 
     const doneD2 = await service.waitForQuiescent(jobD2.jobId, 60_000)
     assert.equal(doneD2.status, 'delivered', `T1-D (N13) 中止 D1 不得影响并发任务 D2，实得 ${doneD2.status}`)
-    assert.ok(service.getReport(jobD2.jobId).report.content.includes('T1D Survivor Report'))
+    assert.ok(service.getReportView(jobD2.jobId, { view: 'full', exposeLocalPaths: true }).content.includes('T1D Survivor Report'))
 
     // 校验旁侧「生意管家/」目录 0 字节改动
     assert.equal(sha256File(dealsLedgerFile), dealsBeforeHash, '兄弟目录「生意管家/ledger.md」被意外改动')

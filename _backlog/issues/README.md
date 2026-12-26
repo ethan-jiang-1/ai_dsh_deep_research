@@ -6,12 +6,13 @@
 
 > 以下 7 张为研究题 [shape-data-and-evals-adoption](../research/shape-data-and-evals-adoption/README.md) 定性后按依赖与风险编排的有序交付队列（按 `1/7 → 7/7` 顺序推进，每张独立验绿收口）：
 
-- **6/7** · 2026-12-26：[C4.2+C4.3 MCP Schema 单源化、删 V1 `getReport()`、四组重复解析收口与原子写补齐](2026-12-26-mcp-single-source-schema-and-atomic-io.md)（Task · 待落地）
 - **7/7** · 2026-12-26：[C4.4+C4.5 测试资产抗脆减负、`ResearchFinalTab` 状态机收口与研发轻流程](2026-12-26-test-diet-and-final-tab-state-machine.md)（Task · 待落地）
 
 已结卡见 [_archived/settled_issues](../_archived/settled_issues/README.md)。
 
 ## 最近归档
+
+- 2026-12-26：[C4.2+C4.3 MCP Schema 单源化、删 V1 `getReport()`、四组重复解析收口与原子写补齐](../_archived/settled_issues/2026-12-26-mcp-single-source-schema-and-atomic-io.md)（Task — `zodToDshWireSchema()` 单源派生全 10 Wire Schema、删 V1 `getReport()`、`src/host/zstd-frames.ts` + `run-dashboard-core` 修多 topic `[T1, T2]` + `domain.ts` `satisfiesVersion` + `isRecord` 统一收口 + `atomic-fs`/`atomicWriteFile` 补齐 10 写点；去向 implemented — [Note](../../notes/implemented/architecture/2026-12-26-mcp-single-source-schema-and-atomic-io.md)）
 
 - 2026-12-26：[E3.2–E3.4 行为探针去考场痕、Transcript 核真、`explain-the-number` 噪底、过触发负控与 `cap-01/02`](../_archived/settled_issues/2026-12-26-eval-decontamination-and-noise-floor.md)（Task — `e2e-sandbox` `neutralWorkspace` 落 `os.tmpdir()`、零 IO `transcript-audit.ts`、8 探针净化 + 3 条原地过触发负控、Newcombe-Wilson 噪底与消融协议、`cap-01/02` 离线审计回归与 5 支真模型实跑全绿；去向 implemented — [Note](../../notes/implemented/testing/2026-12-26-eval-decontamination-and-noise-floor.md)）
 

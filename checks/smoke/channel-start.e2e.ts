@@ -19,6 +19,7 @@ import { fileURLToPath } from 'node:url'
 import { setTimeout as delay } from 'node:timers/promises'
 import { performance } from 'node:perf_hooks'
 import { buildChannelStartFixture } from './channel-start-fixture.support.ts'
+import { isRecord } from '../lib/shared/unknown-readers.ts'
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const mutation = process.argv.slice(2).find(arg => arg.startsWith('--mutate='))?.slice(9) ?? null
 const allowed = new Set(['drop-home-lock', 'bypass-wrapper'])
@@ -94,10 +95,6 @@ const errorDetailOf = (error: unknown): string => (error instanceof Error ? Stri
 /** 是否为前置缺席错误（exit 2 语义）。 */
 const isPrerequisiteError = (error: unknown): boolean =>
   typeof error === 'object' && error !== null && 'prerequisite' in error && error.prerequisite === true
-
-/** External JSON boundary: only objects count (null/primitive = no).
- *  Kept local (not canonical `isRecord`): arrays also count here; canonical rejects arrays. */
-const isRecord = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object'
 
 let archive = ''
 const children = new Set<LaunchRecord>()

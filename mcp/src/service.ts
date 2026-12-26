@@ -11,9 +11,10 @@
  *   - `abort` 仅取消目标 `jobId` 的 `AbortController`，绝不干扰同在飞兄弟任务（N13）。
  */
 import { createHash, randomUUID } from 'node:crypto'
-import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync } from 'node:fs'
 import { dirname, join, resolve, sep } from 'node:path'
 import { parseStrictJson } from 'dsh-deep-research-pack/domain'
+import { atomicWriteJson } from './atomic-fs.ts'
 import {
   ArtifactReadError,
   evidenceIdOf,
@@ -588,14 +589,6 @@ export interface JobListItem {
   readonly readiness: 'PASS' | 'FAIL' | 'UNKNOWN'
   readonly createdAt: string
   readonly updatedAt: string
-}
-
-function atomicWriteJson(filePath: string, data: unknown): void {
-  const dir = resolve(filePath, '..')
-  mkdirSync(dir, { recursive: true })
-  const tmpPath = `${filePath}.${process.pid}.${randomUUID().slice(0, 8)}.tmp`
-  writeFileSync(tmpPath, `${JSON.stringify(data, null, 2)}\n`, 'utf8')
-  renameSync(tmpPath, filePath)
 }
 
 function stableSortValue(value: unknown): unknown {
@@ -1866,47 +1859,6 @@ export class ResearchService {
           }
         : {}),
       nextAction,
-    }
-  }
-
-  /**
-   * 兼容 V1 的便捷读取包装（供既有内部调用方/单元测试平滑过渡；底层复用 `getReportView` 硬化读取器）。
-   */
-  getReport(jobId: string, maxChars = DEFAULT_FULL_MAX_CHARS): {
-    readonly jobId: string
-    readonly status: 'delivered' | 'partial_unverified'
-    readonly report: {
-      readonly status: 'delivered' | 'partial_unverified'
-      readonly bundleDir: string | null
-      readonly finalPath: string | null
-      readonly readablePath: string | null
-      readonly readinessPath: string | null
-      readonly readiness: 'PASS' | 'FAIL' | 'UNKNOWN'
-      readonly summary: string
-      readonly content: string
-      readonly disclaimer?: string
-    }
-    readonly truncated: boolean
-    readonly totalChars: number
-  } {
-    const job = this.assertValidJobId(jobId)
-    const view = this.getReportView(jobId, { view: 'full', maxChars, exposeLocalPaths: true })
-    return {
-      jobId: view.jobId,
-      status: view.status,
-      report: {
-        status: view.status,
-        bundleDir: job.report?.bundleDir ?? null,
-        finalPath: job.report?.finalPath ?? null,
-        readablePath: job.report?.readablePath ?? null,
-        readinessPath: job.report?.readinessPath ?? null,
-        readiness: view.readiness,
-        summary: view.summary,
-        content: view.content,
-        ...(view.verificationWarning !== undefined ? { disclaimer: view.verificationWarning } : {}),
-      },
-      truncated: view.truncated,
-      totalChars: view.totalChars,
     }
   }
 

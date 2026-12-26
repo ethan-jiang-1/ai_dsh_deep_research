@@ -6,6 +6,7 @@
 import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import { isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { projectKey } from './workspace-root.ts'
+import { decodeZstdFrames, type ZstdFrameDecompressor } from '../../../packages/deep-research-pack/src/host/zstd-frames.ts'
 import * as zlib from 'node:zlib'
 
 /** 组目录名正本（vendor 同形 `projectKey(cwd)`）——再导出给 seed materialize 用，避免第三份实现。
@@ -223,122 +224,18 @@ export function sessionLogsInGroup(groupDir: string): SessionLogEntry[] {
  *   中间帧坏    → `null`（失败点之后仍有完整帧头 = 真损坏，不得把前缀当完整事实）
  *   首帧就坏    → `null`
  */
-const ZSTD_MAGIC = 0xfd2fb528
-
-/** 一个完整 zstd 帧的边界与帧头声明的载荷长度（流式压缩可能不写 → null）。 */
-interface ZstdFrame {
-  bounds: [number, number]
-  contentSize: number | null
-}
-
-/** 从 `offset` 解析一个完整帧的边界；不是合法帧 → null（不猜）。 */
-function nextFrameOf(buf: Buffer, offset: number): ZstdFrame | null {
-  const start = offset
-  if (buf.length - offset < 5 || buf.readUInt32LE(offset) !== ZSTD_MAGIC) return null
-  offset += 4
-  const descriptor = buf[offset]
-  if (descriptor === undefined) return null
-  offset += 1
-  if ((descriptor & 0x18) !== 0) return null
-  const contentSizeFlag = descriptor >>> 6
-  const singleSegment = (descriptor & 0x20) !== 0
-  const checksum = (descriptor & 0x04) !== 0
-  const dictionaryFlag = descriptor & 0x03
-  const dictionaryBytes = dictionaryFlag === 3 ? 4 : dictionaryFlag
-  const contentSizeBytes = contentSizeFlag === 0 ? (singleSegment ? 1 : 0) : 1 << contentSizeFlag
-  const headerBytes = (singleSegment ? 0 : 1) + dictionaryBytes + contentSizeBytes
-  if (buf.length - offset < headerBytes) return null
-  const contentSizeStart = offset + (singleSegment ? 0 : 1) + dictionaryBytes
-  offset += headerBytes
-  let last = false
-  while (!last) {
-    if (buf.length - offset < 3) return null
-    const blockHeader = buf.readUIntLE(offset, 3)
-    offset += 3
-    last = (blockHeader & 1) !== 0
-    const blockType = (blockHeader >>> 1) & 0x03
-    if (blockType === 3) return null
-    const blockBytes = blockType === 1 ? 1 : blockHeader >>> 3
-    if (buf.length - offset < blockBytes) return null
-    offset += blockBytes
-  }
-  if (checksum) {
-    if (buf.length - offset < 4) return null
-    offset += 4
-  }
-  // 声明的内容长度（可选；zstd 流式压缩可能不写）——用于识别「结构看似完整、实际被截断」的帧。
-  let contentSize = null
-  if (contentSizeBytes > 0) {
-    const raw = contentSizeBytes === 1 ? buf.readUInt8(contentSizeStart)
-      : contentSizeBytes === 2 ? buf.readUInt16LE(contentSizeStart) + 256
-        : contentSizeBytes === 4 ? buf.readUInt32LE(contentSizeStart)
-          : Number(buf.readBigUInt64LE(contentSizeStart))
-    contentSize = raw
-  }
-  return { bounds: [start, offset], contentSize }
-}
-
-/** 逐帧扫描到第一个解析失败点；`rest` = 失败点偏移（=== buf.length 表示干净扫完）。 */
-function scanZstdFrames(buf: Buffer): { frames: ZstdFrame[], rest: number } {
-  const frames: ZstdFrame[] = []
-  let offset = 0
-  while (offset < buf.length) {
-    const frame = nextFrameOf(buf, offset)
-    if (frame === null) break
-    frames.push(frame)
-    offset = frame.bounds[1]
-  }
-  return { frames, rest: offset }
-}
-
-/** 失败点之后是否还有别的完整帧头（有 = 中间损坏，不是尾部截断）。 */
-function hasFrameAfter(buf: Buffer, offset: number): boolean {
-  for (let at = offset + 1; at + 4 <= buf.length; at += 1) {
-    if (buf.readUInt32LE(at) === ZSTD_MAGIC) return true
-  }
-  return false
-}
-
 /** 解码器（Node 提供 zstd 解压；缺席 = 整份不可读）。 */
-type ZstdDecompressor = typeof zlib.zstdDecompressSync
+type ZstdDecompressor = ZstdFrameDecompressor
 
 /**
- * 解码多帧日志。
+ * 解码多帧日志（单源委托 `packages/deep-research-pack/src/lib/shared/zstd-frames.ts`，统一 skippable 帧、防炸弹上限与三态尾截断）。
  * 返回 null = 整份不可用（首帧/中间帧坏）；truncatedTail = 只保住前缀（尾帧坏）。
  */
-export function decodeSessionLog(buf: Buffer, decompress: ZstdDecompressor | null = typeof zlib.zstdDecompressSync === 'function' ? zlib.zstdDecompressSync : null): { buffer: Buffer, truncatedTail: boolean } | null {
-  if (decompress === null || buf.length < 4) return null
-  const { frames, rest } = scanZstdFrames(buf)
-  if (frames.length === 0) return null
-  // 扫描在中间停住且后面还有帧头 → 中间损坏；否则尾部截断（保留可用前缀）。
-  const scanTruncated = rest < buf.length && !hasFrameAfter(buf, rest)
-  if (rest < buf.length && !scanTruncated) return null
-  const parts: Buffer[] = []
-  let truncatedTail = scanTruncated
-  for (let index = 0; index < frames.length; index += 1) {
-    const frame = frames[index]
-    if (frame === undefined) continue
-    let part: Buffer | null = null
-    try {
-      part = decompress(buf.subarray(frame.bounds[0], frame.bounds[1]))
-    } catch {
-      part = null
-    }
-    // 帧头声明的长度与实际解出长度不符 = 该帧被截断/损坏（zstd 解压对截断块可能静默返回残片）。
-    if (part && frame.contentSize !== null && part.length !== frame.contentSize) part = null
-    // 会话日志的一帧 = 若干**完整 JSONL 行**（vendor 一次 append 一帧）：解出的载荷必须以换行收尾。
-    // 截断帧吞掉后续帧开头时，解压可能「凑巧」还原出声明长度，但尾部不会是新行 → 判损坏。
-    if (part && part.length > 0 && part.at(-1) !== 0x0a) part = null
-    if (!part) {
-      // 判「尾坏」还是「中间坏」看**坏帧之后还有没有字节**：坏帧若吞掉了后续帧的开头，
-      // 它的声明边界会停在缓冲中间（bounds 结尾 < 总长）→ 这是中间损坏，前缀不可当完整事实。
-      const tailOnly = index === frames.length - 1 && frame.bounds[1] >= buf.length
-      if (tailOnly) { truncatedTail = true; break }
-      return null
-    }
-    parts.push(part)
-  }
-  return { buffer: Buffer.concat(parts), truncatedTail }
+export function decodeSessionLog(
+  buf: Buffer,
+  decompress: ZstdDecompressor | null = typeof zlib.zstdDecompressSync === 'function' ? zlib.zstdDecompressSync : null,
+): { buffer: Buffer, truncatedTail: boolean } | null {
+  return decodeZstdFrames(buf, { decompress, requireTrailingNewline: true })
 }
 
 /** 兼容壳：只要解码字节（尾帧截断时返回可用前缀；整份不可读 → null）。 */

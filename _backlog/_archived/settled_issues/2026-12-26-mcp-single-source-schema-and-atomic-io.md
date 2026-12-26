@@ -1,15 +1,15 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-26
 ---
 
 # 推敲：[6/7] MCP Schema 单源化、删 V1 `getReport()`、四组重复解析收口与原子写补齐（C4.2 + C4.3）
 
-> 立卡：2026-12-26 ｜ 状态：待落地 ｜ 类型：Task ｜ 结论倾向：现在做 ｜ 可关闭：否
-> 去向：implemented — `notes/implemented/architecture/2026-12-26-mcp-single-source-schema-and-atomic-io.md`（业务验收 owner：用户；交付时与 Note 同变更归档）
+> 立卡：2026-12-26 ｜ 状态：已结（2026-12-26 已落地并经 mcp-contract --suite=all 与全量门禁验绿） ｜ 类型：Task ｜ 结论倾向：现在做 ｜ 可关闭：是
+> 去向：implemented — [Note](../../../notes/implemented/architecture/2026-12-26-mcp-single-source-schema-and-atomic-io.md)（业务验收 owner：用户）
 
 **问题与期望结果：** ① `mcp/src/schemas.ts` 存在 472 行手抄 DSH Wire JSON Schema，与 Zod Schema 和 `types.ts` 形成三头漂移，`service.ts` 残留 V1 `getReport()` 兼容包装；② 全仓存在 4 组重复解析且 3 组已发生真实语义分叉（Zstd 多帧日志缺炸弹上限/缺三态、`run-dashboard-core.ts` 用 `e.supports === t.id` 导致多 topic 证据卡 `[T1, T2]` 漏计为 0、3 处手写 `isRecord` 漏判 `!Array.isArray`、Semver 在 `mcp/doctor.ts` 逐字抄写 105 行）；③ `mcp/src/`、`channel-cache.ts`、`run-driver.ts`、`export-dist.ts:217`、`market.ts:68`、`artifact-freshness.ts:127` 存在非原子/缺 `wx+fsync` 落盘。期望一次性收口单源契约、修复全部语义分叉与补齐原子写，并净删 ~650+ 行重复代码。
-**当前情况：** 已在本仓 Node 24 + `zod@4.6.6` + 真 `vendor/dsh` `assertSupportedJsonSchema` 实跑验证 `zodToDshWireSchema()` 100% 覆盖 5 输入 + 5 输出 Schema，全部落点已定性，见 [code-schema-and-test-diet.md §一–§二](../research/shape-data-and-evals-adoption/2026-12-26-code-schema-and-test-diet.md)（研究题：[shape-data-and-evals-adoption](../research/shape-data-and-evals-adoption/README.md)）。
+**当前情况：** 已在本仓 Node 24 + `zod@4.6.6` + 真 `vendor/dsh` `assertSupportedJsonSchema` 实跑验证 `zodToDshWireSchema()` 100% 覆盖 5 输入 + 5 输出 Schema，全部落点已定性，见 [code-schema-and-test-diet.md §一–§二](../../research/shape-data-and-evals-adoption/2026-12-26-code-schema-and-test-diet.md)（研究题：[shape-data-and-evals-adoption](../../research/shape-data-and-evals-adoption/README.md)）。
 **未决问题：** 无。
 **下一步：** 执行序 **6/7**（纯代码/契约收敛，零快照与模型可见面影响）→ 按先红后绿验收标准落地。
 

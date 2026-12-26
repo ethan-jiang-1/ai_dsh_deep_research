@@ -11,10 +11,10 @@
 import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs'
 import { join, basename } from 'node:path'
 import { resolveSessionLog, readSessionEvents } from '../shared/session-log.ts'
-import { splitFrontmatter } from '../shared/frontmatter.ts'
 import { hasFinalVersion } from '../shared/final-version.ts'
 import { deriveSteps, latestRunVersion } from '../../../packages/deep-research-pack/src/lib/run/run-fold.ts'
 import { decodeDeliveredReceipt } from '../../../packages/deep-research-pack/src/lib/run/final-target.ts'
+import { isGapCardText, parseEvidenceMeta } from '../../../packages/deep-research-pack/src/lib/run/evidence-matrix.ts'
 import { foldHitlPending } from '../../../packages/deep-research-pack/src/lib/events/hitl-fold.ts'
 import { terminalReadiness } from '../../../packages/deep-research-pack/src/lib/review/review-readiness.ts'
 
@@ -67,13 +67,14 @@ export interface ParsedFinding {
   evidence: string[]
 }
 
-/** evidence/*.md 的一条（ok = 硬五字段齐；ungraded = 软二字段缺）。 */
+/** evidence/*.md 的一条（ok = 硬五字段齐且非缺口卡；ungraded = 软二字段缺；supportsList 承载多 topic）。 */
 export interface ParsedEvidenceFile {
   file: string
   ok: boolean
   ungraded: boolean
   quality: string | null
   supports: string | null
+  supportsList?: readonly string[]
   sourceUrl: string | null
   retrievedAt: string | null
   sourceTier: string | null
@@ -229,23 +230,26 @@ export function parseEvidenceDir(dir: string): EvidenceDirProjection {
   return {
     missing: false,
     files: names.map((f): ParsedEvidenceFile => {
-      const rec: ParsedEvidenceFile = { file: f, ok: false, ungraded: false, quality: null, supports: null, sourceUrl: null, retrievedAt: null, sourceTier: null, publisher: null }
+      const rec: ParsedEvidenceFile = { file: f, ok: false, ungraded: false, quality: null, supports: null, supportsList: [], sourceUrl: null, retrievedAt: null, sourceTier: null, publisher: null }
       try {
-        const { fm } = splitFrontmatter(readFileSync(join(dir, f), 'utf8'))
-        // 有效证据谓词（分层，正本 = 研究手册 §证据文件契约；渲染层实现，tests 机械对账）：
-        // 硬五字段全齐才有效；软二字段（source_tier/publisher）缺失不否决——标 ungraded（旧
-        // run 存量证据按此显示，不回填：run bundle 是交付记录）。
-        if (fm && fm.source_url && fm.retrieved_at && fm.quality && fm.found_by && fm.supports) {
-          Object.assign(rec, {
-            ok: true,
-            quality: fm.quality,
-            supports: fm.supports,
-            sourceUrl: fm.source_url,
-            retrievedAt: fm.retrieved_at,
-            sourceTier: fm.source_tier ?? null,
-            publisher: fm.publisher ?? null,
-          })
-          rec.ungraded = fm.source_tier === undefined || fm.publisher === undefined
+        const raw = readFileSync(join(dir, f), 'utf8')
+        if (!isGapCardText(raw)) {
+          const meta = parseEvidenceMeta(f, raw)
+          // 有效证据谓词（单源复用 pack evidence-matrix.ts）：
+          // 硬五字段全齐且非缺口卡才有效；软二字段（source_tier/publisher）缺失不否决——标 ungraded。
+          if (meta && meta.sourceUrl && meta.retrievedAt && meta.quality !== 'unknown' && meta.foundBy && meta.supports.length > 0) {
+            Object.assign(rec, {
+              ok: true,
+              quality: meta.quality,
+              supports: meta.supports.join(', '),
+              supportsList: meta.supports,
+              sourceUrl: meta.sourceUrl,
+              retrievedAt: meta.retrievedAt,
+              sourceTier: meta.sourceTier === 'unknown' ? null : meta.sourceTier,
+              publisher: meta.publisher,
+            })
+            rec.ungraded = meta.sourceTier === 'unknown' || meta.publisher === null
+          }
         }
       } catch {
         /* 畸形文件 → ok: false，继续 */
@@ -334,18 +338,25 @@ function tailJournal(text: string, n = 15): string[] {
     .slice(-n)
 }
 
-/** topic × evidence 矩阵：每 topic 证据数与 A–D 分布 */
+function supportsTopicsOf(e: ParsedEvidenceFile): readonly string[] {
+  if (e.supportsList !== undefined && e.supportsList.length > 0) return e.supportsList
+  if (e.supports === null || e.supports.trim() === '') return []
+  const inner = e.supports.trim().replace(/^\[|\]$/g, '')
+  return inner.split(/[,，]/).map(item => item.trim()).filter(Boolean)
+}
+
+/** topic × evidence 矩阵：每 topic 证据数与 A–D 分布（支持单 topic 与 `[T1, T2]` 多 topic 卡）。 */
 export function topicEvidenceMatrix(topics: readonly ParsedTopic[], evidence: readonly ParsedEvidenceFile[]) {
   const valid = evidence.filter(e => e.ok)
   return topics.map((t) => {
-    const ev = valid.filter(e => e.supports === t.id)
+    const ev = valid.filter(e => supportsTopicsOf(e).includes(t.id))
     const dist = { A: 0, B: 0, C: 0, D: 0 }
     for (const e of ev) {
       if (e.quality === null) continue
       if (isQualityGrade(e.quality)) dist[e.quality]++
     }
     return { topic: t.id, name: t.name, questions: t.questions, count: ev.length, dist }
-  });
+  })
 }
 
 /** 证据质量等级键（A–D；仅认自有键，防原型键污染，BUG-1131）。 */

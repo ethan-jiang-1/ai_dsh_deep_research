@@ -9,11 +9,11 @@
 // 用法：node tools/release/market.ts [--check]（--check 只校验不写盘）
 
 import { createHash } from 'node:crypto'
-import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseMarketIndex } from '@deepseek-ai/dsh-plugin-market-index'
 import { isMain } from '../../checks/lib/shared/cli-entry.ts'
+import { atomicWriteFile } from '../../checks/lib/shared/safe-write.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const DIST = join(ROOT, '_dist')
@@ -61,8 +61,7 @@ export function writeMarketIndex(options: WriteMarketIndexOptions = {}) {
   const body = `${JSON.stringify(index, undefined, 2)}\n`
   const sha256 = createHash('sha256').update(body).digest('hex')
   if (options.check === true) return { path: OUT, bytes: Buffer.byteLength(body), sha256, index: parsed }
-  mkdirSync(DIST, { recursive: true })
-  writeFileSync(OUT, body)
+  atomicWriteFile(OUT, body, { mode: 0o644 })
   return { path: OUT, bytes: Buffer.byteLength(body), sha256, index: parsed }
 }
 

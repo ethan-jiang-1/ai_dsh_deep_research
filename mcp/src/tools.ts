@@ -35,6 +35,7 @@ import {
   LIST_INPUT_WIRE_SCHEMA,
   LIST_OUTPUT_WIRE_SCHEMA,
   ListInputSchema,
+  narrowAnswerInput,
   REPORT_INPUT_WIRE_SCHEMA,
   REPORT_OUTPUT_WIRE_SCHEMA,
   ReportInputSchema,
@@ -57,6 +58,7 @@ export {
   LIST_INPUT_WIRE_SCHEMA,
   LIST_OUTPUT_WIRE_SCHEMA,
   ListInputSchema,
+  narrowAnswerInput,
   REPORT_INPUT_WIRE_SCHEMA,
   REPORT_OUTPUT_WIRE_SCHEMA,
   ReportInputSchema,
@@ -373,49 +375,10 @@ export function createResearchMcpServer(
       try {
         // BUG-1220：工具层不得把 action 不允许的冲突字段静默丢掉——完整透传给 service，
         // 让 service 的 INVALID_ARGUMENT 守卫（BUG-1125 / BUG-1181）在 MCP 入口也真正生效。
-        let input: AnswerInput & Record<string, unknown>
-        if (args.action === 'abort') {
-          input = {
-            jobId: args.jobId,
-            action: 'abort',
-            ...(args.questionId !== undefined ? { questionId: args.questionId } : {}),
-            ...(args.reason !== undefined ? { reason: args.reason } : {}),
-            ...(args.answers !== undefined ? { answers: args.answers } : {}),
-            ...(args.selected !== undefined ? { selected: args.selected } : {}),
-            ...(args.custom !== undefined ? { custom: args.custom } : {}),
-          }
-        } else if (args.action === 'use_recommended') {
-          if (typeof args.questionId !== 'string' || args.questionId.trim() === '') {
-            throw new ResearchServiceError('MISSING_QUESTION_ID', 'questionId is required for use_recommended')
-          }
-          input = {
-            jobId: args.jobId,
-            action: 'use_recommended',
-            questionId: args.questionId,
-            ...(args.reason !== undefined ? { reason: args.reason } : {}),
-            ...(args.answers !== undefined ? { answers: args.answers } : {}),
-            ...(args.selected !== undefined ? { selected: args.selected } : {}),
-            ...(args.custom !== undefined ? { custom: args.custom } : {}),
-          }
-        } else {
-          if (typeof args.questionId !== 'string' || args.questionId.trim() === '') {
-            throw new ResearchServiceError('MISSING_QUESTION_ID', 'questionId is required for reply_question')
-          }
-          const cleanedAnswers = args.answers?.map(item => ({
-            id: item.id,
-            ...(item.selected !== undefined ? { selected: item.selected } : {}),
-            ...(item.custom !== undefined ? { custom: item.custom } : {}),
-          }))
-          input = {
-            jobId: args.jobId,
-            action: 'reply_question',
-            questionId: args.questionId,
-            ...(cleanedAnswers !== undefined ? { answers: cleanedAnswers } : {}),
-            ...(args.selected !== undefined ? { selected: args.selected } : {}),
-            ...(args.custom !== undefined ? { custom: args.custom } : {}),
-            ...(args.reason !== undefined ? { reason: args.reason } : {}),
-          }
-        }
+        const input: AnswerInput & Record<string, unknown> = narrowAnswerInput(
+          args,
+          action => new ResearchServiceError('MISSING_QUESTION_ID', `questionId is required for ${action}`),
+        )
         const wasTerminal = args.action === 'abort'
           ? TERMINAL_JOB_STATUSES.has(service.getStatus(args.jobId).status)
           : false

@@ -17,6 +17,8 @@
 // gitlink（如 vendor/dsh）归其父目录；顶层 symlink 由 git 记成 blob，按 file 判（当前仓无此形态）。
 // 纯函数、零 fs/子进程（Note 读取缝由门禁注入）：
 // 负控住 tests/checks/repo/root-layout.test.ts，真入口反证住 gates.e2e 的 root-layout-* 案例。
+import { isRecord } from '../shared/unknown-readers.ts'
+
 export interface RootLayoutSource {
   /** `git ls-files` 输出（仓根相对、`/` 分隔）。 */
   tracked: readonly string[]
@@ -45,9 +47,6 @@ const ENTRY_KEYS = new Set(['path', 'kind', 'role', 'approved', 'note'])
 const NOTE_PREFIX = 'notes/implemented/'
 const DEFAULT_MIN = 10
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 const typeNameOf = (value: unknown): string =>
   value === null ? 'null' : Array.isArray(value) ? 'array' : typeof value

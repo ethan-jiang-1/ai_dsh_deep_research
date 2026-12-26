@@ -18,16 +18,14 @@ function isSafeLogFileWithin(root: string, target: string): boolean {
     return false
   }
 }
-import { zstdDecompressSync } from 'node:zlib'
-import { asRecord } from './lib/shared/text-fold.ts'
+import { asRecord, isRecord } from './lib/shared/text-fold.ts'
+import { decodeZstdFrames } from './host/zstd-frames.ts'
 import {
   deriveFallbackSessionTitle,
   type DeriveFallbackTitleOptions,
   type SessionEventLike,
   type SessionHeaderLike,
 } from './session-title-fallback.ts'
-
-const ZSTD_MAGIC = 0xFD2FB528
 
 const CANDIDATE_LOG_FILENAMES = [
   'session.v4.jsonl.zstd',
@@ -47,88 +45,8 @@ export interface RawSessionFallback {
  * 解码可能由多帧拼接而成的 Zstandard 会话日志（跳过尾部半残帧，与 DSH 持久化容器帧布局一致）。
  */
 export function decodeMultiFrameZstd(buffer: Buffer): string {
-  const chunks: string[] = []
-  let totalDecodedBytes = 0
-  let offset = 0
-
-  while (offset < buffer.length) {
-    const start = offset
-    if (buffer.length - offset < 4) {
-      break
-    }
-    const magic = buffer.readUInt32LE(offset)
-    // Zstd skippable frames (0x184D2A50..0x184D2A5F): skip 4-byte magic + 4-byte LE size + payload.
-    if (magic >= 0x184d2a50 && magic <= 0x184d2a5f) {
-      if (buffer.length - offset < 8) break
-      const skipSize = buffer.readUInt32LE(offset + 4)
-      if (buffer.length - (offset + 8) < skipSize) break
-      offset += 8 + skipSize
-      continue
-    }
-    if (magic !== ZSTD_MAGIC) {
-      break
-    }
-    offset += 4
-    if (offset >= buffer.length) break
-
-    const descriptor = buffer.readUInt8(offset++)
-    if ((descriptor & 0x18) !== 0) break
-
-    const fcsFlag = descriptor >>> 6
-    const singleSegment = (descriptor & 0x20) !== 0
-    const checksum = (descriptor & 0x04) !== 0
-    const dictFlag = descriptor & 0x03
-    const dictBytes = dictFlag === 3 ? 4 : dictFlag
-    const fcsBytes = fcsFlag === 0 ? (singleSegment ? 1 : 0) : 1 << fcsFlag
-    const remainingHeader = (singleSegment ? 0 : 1) + dictBytes + fcsBytes
-    if (buffer.length - offset < remainingHeader) break
-    offset += remainingHeader
-
-    let frameComplete = true
-    for (;;) {
-      if (buffer.length - offset < 3) {
-        frameComplete = false
-        break
-      }
-      const blockHeader = buffer.readUIntLE(offset, 3)
-      offset += 3
-      const lastBlock = (blockHeader & 1) !== 0
-      const blockType = (blockHeader >>> 1) & 0x03
-      const blockSize = blockHeader >>> 3
-      if (blockType === 0x03) {
-        frameComplete = false
-        break
-      }
-      const payloadBytes = blockType === 0x01 ? 1 : blockSize
-      if (buffer.length - offset < payloadBytes) {
-        frameComplete = false
-        break
-      }
-      offset += payloadBytes
-      if (lastBlock) break
-    }
-    if (!frameComplete) break
-
-    if (checksum) {
-      if (buffer.length - offset < 4) break
-      offset += 4
-    }
-
-    try {
-      // BUG-1132：单帧与累计解压字节上限（8MB / 32MB），防 Zstd 炸弹 OOM。
-      const remaining = 32 * 1024 * 1024 - totalDecodedBytes
-      if (remaining <= 0) break
-      const decompressed = zstdDecompressSync(buffer.subarray(start, offset), {
-        maxOutputLength: Math.min(8 * 1024 * 1024, remaining),
-      })
-      totalDecodedBytes += decompressed.length
-      chunks.push(decompressed.toString('utf8'))
-    } catch { /* @silent-catch: BUG-883 坏尾帧损坏或超限时保留前面已解出的有效帧，不连带丢卷 */
-      break
-    }
-  }
-
-  return chunks.join('')
+  const decoded = decodeZstdFrames(buffer, { prefixRecoveryOnly: true })
+  return decoded === null ? '' : decoded.buffer.toString('utf8')
 }
 
 export interface SessionFallbackOptions {
@@ -304,8 +222,7 @@ export function buildProjectionSafeEvents(
     })
   }
   const surfaceOpOf = (event: SessionEventLike): unknown => asRecord(event)?.surfaceOp
-  const isRecordData = (value: unknown): value is Record<string, unknown> =>
-    typeof value === 'object' && value !== null && !Array.isArray(value)
+  const isRecordData = isRecord
 
   let hasTitle = false
   let hasTurn = false

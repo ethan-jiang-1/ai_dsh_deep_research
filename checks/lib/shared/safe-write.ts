@@ -7,7 +7,7 @@
  * 写入用同目录 temp + rename（rename 替换链接本身，不跟随目标），失败清理 temp。
  */
 import {
-  closeSync, fsyncSync, lstatSync, openSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync,
+  closeSync, fsyncSync, lstatSync, mkdirSync, openSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync,
 } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path'
@@ -29,8 +29,7 @@ function assertUnderRoot(target: string, root: string): void {
   }
 }
 
-function assertSafeTarget(target: string, root: string): void {
-  assertUnderRoot(target, root)
+function assertSafeFileOnly(target: string): void {
   let stat
   try { stat = lstatSync(target) } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return
@@ -41,15 +40,21 @@ function assertSafeTarget(target: string, root: string): void {
   if (stat.nlink > 1) throw new SafeWriteError(`目标是 hardlink（nlink=${stat.nlink}），拒绝读写：${target}`)
 }
 
-/** 安全写文本到 root 内的普通文件（目标可缺席；symlink/目录/hardlink 一律拒绝）。 */
-export function safeWriteFile(root: string, target: string, text: string): void {
+function assertSafeTarget(target: string, root: string): void {
+  assertUnderRoot(target, root)
+  assertSafeFileOnly(target)
+}
+
+/** 原子写文本到普通文件（`openSync('wx')` + `fsync` + `rename`；拒绝 symlink/目录/hardlink，失败清理 temp）。 */
+export function atomicWriteFile(target: string, text: string, options: { readonly mode?: number } = {}): void {
   const absTarget = resolve(target)
-  assertSafeTarget(absTarget, root)
   const parent = dirname(absTarget)
+  mkdirSync(parent, { recursive: true })
+  assertSafeFileOnly(absTarget)
   const temp = join(parent, `.${basename(absTarget)}.safe-${String(process.pid)}-${randomUUID()}`)
   let fd: number | undefined
   try {
-    fd = openSync(temp, 'wx', 0o600)
+    fd = openSync(temp, 'wx', options.mode ?? 0o600)
     writeFileSync(fd, text, 'utf8')
     fsyncSync(fd)
     closeSync(fd)
@@ -60,6 +65,13 @@ export function safeWriteFile(root: string, target: string, text: string): void 
     try { rmSync(temp, { force: true }) } catch { /* @silent-catch: best-effort cleanup */ }
     throw error
   }
+}
+
+/** 安全写文本到 root 内的普通文件（目标可缺席；symlink/目录/hardlink 一律拒绝）。 */
+export function safeWriteFile(root: string, target: string, text: string): void {
+  const absTarget = resolve(target)
+  assertSafeTarget(absTarget, root)
+  atomicWriteFile(absTarget, text)
 }
 
 /** 安全读 root 内的普通文件（symlink/目录/hardlink 一律拒绝）。 */

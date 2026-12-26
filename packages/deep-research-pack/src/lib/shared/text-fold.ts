@@ -88,11 +88,14 @@ export function linesOf(text: string | null | undefined): string[] {
   return stripBom(text).split(/\r\n|\r|\n/)
 }
 
+/** 唯一非空对象记录谓词（排除数组与 null，供 pack 内各模块共用）。 */
+export function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
 /** 唯一非空对象记录守卫：把未知外部载荷收窄为 `Record<string, unknown>`，替代散落各处的匿名 `as { ... }` 强转。 */
 export function asRecord(value: unknown): Record<string, unknown> | null {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : null
+  return isRecord(value) ? value : null
 }
 
 /** 非空字符串解码辅助（boundary JSON 解码共享）。 */

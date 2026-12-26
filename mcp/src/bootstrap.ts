@@ -28,6 +28,7 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
+import { atomicWriteFile } from './atomic-fs.ts'
 
 const PACK_ITEMS_TO_COPY = [
   'package.json',
@@ -75,10 +76,7 @@ export function resolveInstalledPackDir(): string {
 }
 
 function atomicWriteText(filePath: string, content: string): void {
-  mkdirSync(dirname(filePath), { recursive: true })
-  const tmpPath = `${filePath}.${process.pid}.${randomUUID().slice(0, 8)}.tmp`
-  writeFileSync(tmpPath, content, 'utf8')
-  renameSync(tmpPath, filePath)
+  atomicWriteFile(filePath, content, 0o644)
 }
 
 /** 收集会被复制进 profile 的全部相对文件路径（排序、稳定；只看 `PACK_ITEMS_TO_COPY`）。 */

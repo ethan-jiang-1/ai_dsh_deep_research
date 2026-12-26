@@ -2,10 +2,10 @@
 // 红配方：把 safeWriteFile 的 symlink 拒绝/父目录 root 校验删掉 → symlink 目标被覆写 / outside 写入成功。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { linkSync, mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { linkSync, mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { SafeWriteError, safeReadText, safeWriteFile } from '../../../checks/lib/shared/safe-write.ts'
+import { SafeWriteError, atomicWriteFile, safeReadText, safeWriteFile } from '../../../checks/lib/shared/safe-write.ts'
 
 const make = () => {
   const base = mkdtempSync(join(tmpdir(), 'safe-write-'))
@@ -51,5 +51,26 @@ test('safeReadText：symlink 不读穿；普通文件正常读', () => {
     assert.equal(safeReadText(root, join(root, 'ok.md')), 'OK\n')
     symlinkSync(outside, join(root, 'link.md'))
     assert.throws(() => { safeReadText(root, join(root, 'link.md')) }, SafeWriteError)
+  } finally { cleanup() }
+})
+
+test('C4.3 atomicWriteFile：原子写普通文件、拒 symlink/目录/hardlink 且失败零临时文件残留', () => {
+  const { root, outside, cleanup } = make()
+  try {
+    const okPath = join(root, 'nested', 'cache.json')
+    atomicWriteFile(okPath, '{"ok":true}\n', { mode: 0o644 })
+    assert.equal(readFileSync(okPath, 'utf8'), '{"ok":true}\n')
+
+    const sym = join(root, 'sym.json')
+    symlinkSync(outside, sym)
+    assert.throws(() => { atomicWriteFile(sym, 'BAD') }, SafeWriteError)
+    assert.equal(readFileSync(outside, 'utf8'), 'ORIGINAL\n')
+
+    const hard = join(root, 'hard-atomic.json')
+    linkSync(outside, hard)
+    assert.throws(() => { atomicWriteFile(hard, 'BAD') }, SafeWriteError)
+
+    const leftovers = readdirSync(root).filter(n => n.includes('.safe-'))
+    assert.deepEqual(leftovers, [], 'atomicWriteFile 失败后不得残留 .safe-* 临时文件')
   } finally { cleanup() }
 })

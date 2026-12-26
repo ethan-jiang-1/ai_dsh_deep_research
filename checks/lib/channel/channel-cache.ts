@@ -12,9 +12,10 @@
 //   · 键必须含身份：pack 源或 runtime 构建改动一律 miss；`--force-probe` 永久绕过；
 //   · `probe` 子命令永远真验。
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, readdirSync, readFileSync, readlinkSync, renameSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, readlinkSync, statSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { isMain } from '../shared/cli-entry.ts'
+import { atomicWriteFile } from '../shared/safe-write.ts'
 import { isRecord } from '../shared/unknown-readers.ts'
 
 /** 目录遍历时跳过的噪声（不属于 pack 源内容）。 */
@@ -251,9 +252,7 @@ export function probeCacheKeyOf({
   return `${probeCacheKey({ packFingerprint: packFp, runtime: runtime ?? 'unknown', extra: `${devShell}:${probeSource}:${identity}` })}|${expectFace ?? ''}|${requireData ? '1' : '0'}`
 }
 
-/** 原子写 JSON（BUG-319）：同目录临时文件 + rename，读方不会看到半文件。 */
+/** 原子写 JSON（BUG-319 / C4.3）：委托 `safe-write.ts#atomicWriteFile`（wx + fsync + rename + symlink 防护）。 */
 export function writeJsonAtomic(path: string, value: unknown): void {
-  const tmp = `${path}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`
-  writeFileSync(tmp, JSON.stringify(value, null, 2))
-  renameSync(tmp, path)
+  atomicWriteFile(path, JSON.stringify(value, null, 2), { mode: 0o644 })
 }

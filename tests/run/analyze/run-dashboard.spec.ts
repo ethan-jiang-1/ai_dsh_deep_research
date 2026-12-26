@@ -444,3 +444,49 @@ test('BUG-1131 run-dashboard：转义 readiness/state XSS，拦截 javascript: U
     fs.rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('C4.3 run-dashboard：多 topic 证据卡 [T1, T2] 双计入且缺口卡不冒充有效证据', () => {
+  const root = mktmp()
+  try {
+    mkdirSync(join(root, 'evidence'), { recursive: true })
+    writeFileSync(join(root, 'topics.md'), '# Topics\n\n## T1: 芯片供给\n- must_answer:\n  - 产能\n\n## T2: 生态兼容\n- must_answer:\n  - 算子\n')
+    writeFileSync(join(root, 'evidence', 'cross-t1t2.md'), [
+      '---',
+      'source_url: https://example.org/report',
+      'retrieved_at: 2026-12-26',
+      'quality: A',
+      'found_by: analyst',
+      'supports: [T1, T2]',
+      'lens: official',
+      'source_tier: primary',
+      'publisher: example.org',
+      '---',
+      '',
+      '## 原文摘录',
+      '> quote',
+    ].join('\n'))
+    writeFileSync(join(root, 'evidence', 'gap-t2.md'), [
+      '---',
+      'source_url: https://example.org/gap',
+      'retrieved_at: 2026-12-26',
+      'quality: B',
+      'found_by: analyst',
+      'supports: T2',
+      'lens: official',
+      'source_tier: secondary',
+      'publisher: example.org',
+      '---',
+      '',
+      '# 缺口卡 — T2',
+      '本卡不承载任何结论。',
+    ].join('\n'))
+    const m = buildModel(root)
+    const rows = topicEvidenceMatrix(m.topics, m.evidence)
+    assert.equal(rows.find(r => r.topic === 'T1')?.count, 1, 'supports: [T1, T2] 必须计入 T1')
+    assert.equal(rows.find(r => r.topic === 'T2')?.count, 1, 'supports: [T1, T2] 必须计入 T2 且排除缺口卡')
+    assert.equal(rows.find(r => r.topic === 'T2')?.dist.A, 1)
+    assert.equal(rows.find(r => r.topic === 'T2')?.dist.B, 0, '缺口卡不得计入质量分布')
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})

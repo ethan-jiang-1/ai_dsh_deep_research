@@ -5,6 +5,7 @@
 // 按体积轮转 jsonl 落盘与耐损回读（跳过半截损坏行并计数，不炸诊断链）。
 import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, statSync } from 'node:fs'
 import { dirname } from 'node:path'
+import { isRecord } from '../shared/unknown-readers.ts'
 
 const MAX_STR_LEN = 2000
 const DEFAULT_MAX_ENTRIES = 200
@@ -52,11 +53,6 @@ const safeStringify = (value: unknown): string => {
     return '[unserializable]'
   }
 }
-
-/** 收窄到可按键读取的普通对象（数组也算；null/原始值不算）。
- *  保留本件实现（不复用 canonical `isRecord`）：数组要按对象递归脱敏，canonical 把数组判为 false。 */
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null
 
 /**
  * 递归脱敏任意结构化 detail 字段（限深 4 层、键数 24 个）。

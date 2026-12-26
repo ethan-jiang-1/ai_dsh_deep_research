@@ -31,10 +31,20 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { InMemoryTransport } from '@modelcontextprotocol/server'
 import { describe, test } from 'vitest'
 import { assertSupportedJsonSchema } from '../../../vendor/dsh/packages/core/tools/src/json-schema.ts'
+import { satisfiesVersion } from 'dsh-deep-research-pack/domain'
+import { atomicWriteFile, atomicWriteJson } from '../../src/atomic-fs.ts'
 import { ensureSdkProfile } from '../../src/bootstrap.ts'
-import { renderHttpOverlayYaml, renderStdioOverlayYaml, runDoctor } from '../../src/doctor.ts'
+import { nodeVersionSatisfies, renderHttpOverlayYaml, renderStdioOverlayYaml, runDoctor } from '../../src/doctor.ts'
 import { FakeResearchRunner } from '../../src/fake-runner.ts'
 import { verifyBearerToken } from '../../src/http-server.ts'
+import {
+  AnswerOutputSchema,
+  InquireOutputSchema,
+  ListOutputSchema,
+  ReportOutputSchema,
+  StatusOutputSchema,
+  zodToDshWireSchema,
+} from '../../src/schemas.ts'
 import { buildScrubbedChildEnv, SdkJsonRpcClient } from '../../src/sdk-client.ts'
 import { ResearchService } from '../../src/service.ts'
 import {
@@ -837,5 +847,94 @@ test('BUG-1006 SdkJsonRpcClient：忽略 null/primitive/array 等非对象 JSON-
   client.pending = new Map()
   for (const frame of ['null', '123', '"hello"', 'true', '[1,2,3]', '{not-json']) {
     assert.doesNotThrow(() => client.handleLine(frame), `非对象帧 ${frame} 不得抛错`)
+  }
+})
+
+test('C4.2：zodToDshWireSchema 派生全 10 Schema 过真 assertSupportedJsonSchema 且 5 工具实测输出过 Output Zod', async () => {
+  for (const def of CANONICAL_TOOL_DEFINITIONS) {
+    assert.doesNotThrow(() => { assertSupportedJsonSchema(def.inputSchema) }, `${def.name} derived inputSchema 未通过 DSH 校验`)
+    assert.doesNotThrow(() => { assertSupportedJsonSchema(def.outputSchema) }, `${def.name} derived outputSchema 未通过 DSH 校验`)
+  }
+  assert.doesNotThrow(() => { assertSupportedJsonSchema(zodToDshWireSchema(StatusOutputSchema)) })
+
+  const tmp = mkdtempSync(join(tmpdir(), 'dsh-mcp-output-zod-'))
+  const service = new ResearchService({ jobsRoot: tmp, runner: new FakeResearchRunner({ askClarification: true, readinessSequence: ['PASS'] }) })
+  const harness = await createInMemoryRpcHarness(service)
+  try {
+    await harness.rpc('initialize', { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'c42-zod', version: '1.0.0' } })
+    await harness.notify('notifications/initialized')
+
+    const inq = await harness.rpc('tools/call', {
+      name: 'research_inquire',
+      arguments: { topic: 'C4.2 Output Zod roundtrip', idempotencyKey: 'c42-1' },
+    }) as { structuredContent: unknown }
+    const parsedInq = InquireOutputSchema.safeParse(inq.structuredContent)
+    assert.equal(parsedInq.success, true, `research_inquire 输出未过 Zod: ${JSON.stringify(parsedInq)}`)
+    const jobId = parsedInq.success ? parsedInq.data.jobId : ''
+
+    await service.waitForQuiescent(jobId, 10_000)
+    const st1 = await harness.rpc('tools/call', {
+      name: 'research_status',
+      arguments: { jobId, waitSeconds: 0 },
+    }) as { structuredContent: unknown }
+    const parsedSt1 = StatusOutputSchema.safeParse(st1.structuredContent)
+    assert.equal(parsedSt1.success, true, `research_status(suspended) 输出未过 Zod: ${JSON.stringify(parsedSt1)}`)
+    const qId = parsedSt1.success ? (parsedSt1.data.pendingQuestion?.questionId ?? '') : ''
+
+    const ans = await harness.rpc('tools/call', {
+      name: 'research_answer',
+      arguments: { jobId, action: 'reply_question', questionId: qId, selected: ['国内市场'] },
+    }) as { structuredContent: unknown }
+    const parsedAns = AnswerOutputSchema.safeParse(ans.structuredContent)
+    assert.equal(parsedAns.success, true, `research_answer 输出未过 Zod: ${JSON.stringify(parsedAns)}`)
+
+    await service.waitForQuiescent(jobId, 10_000)
+    const rep = await harness.rpc('tools/call', {
+      name: 'research_report',
+      arguments: { jobId, view: 'brief' },
+    }) as { structuredContent: unknown }
+    const parsedRep = ReportOutputSchema.safeParse(rep.structuredContent)
+    assert.equal(parsedRep.success, true, `research_report 输出未过 Zod: ${JSON.stringify(parsedRep)}`)
+
+    const lst = await harness.rpc('tools/call', {
+      name: 'research_list',
+      arguments: { limit: 10 },
+    }) as { structuredContent: unknown }
+    const parsedLst = ListOutputSchema.safeParse(lst.structuredContent)
+    assert.equal(parsedLst.success, true, `research_list 输出未过 Zod: ${JSON.stringify(parsedLst)}`)
+  } finally {
+    await harness.close()
+    await service.dispose()
+    rmSync(tmp, { recursive: true, force: true })
+  }
+})
+
+test('C4.3：nodeVersionSatisfies 与 pack domain satisfiesVersion 逐例同源 + atomic-fs 拒 symlink/目录且零 .tmp 残留', () => {
+  const range = '^24.22.3 || >=26.13.1'
+  for (const ver of ['24.22.3', '24.23.0', '24.22.2', '25.0.0', '26.13.1', '26.13.0', 'not-a-ver']) {
+    assert.equal(nodeVersionSatisfies(ver, range), satisfiesVersion(ver, range), `Semver 对拍不一致：${ver}`)
+  }
+
+  const tmp = mkdtempSync(join(tmpdir(), 'dsh-mcp-atomic-'))
+  try {
+    const okFile = join(tmp, 'job.json')
+    atomicWriteJson(okFile, { ok: true })
+    assert.deepEqual(JSON.parse(readFileSync(okFile, 'utf8')), { ok: true })
+
+    const outside = join(tmp, 'outside.txt')
+    writeFileSync(outside, 'KEEP\n')
+    const link = join(tmp, 'link.json')
+    fs.symlinkSync(outside, link)
+    assert.throws(() => atomicWriteFile(link, 'TAMPER'), /ATOMIC_WRITE_REFUSED/)
+    assert.equal(readFileSync(outside, 'utf8'), 'KEEP\n')
+
+    const dirTarget = join(tmp, 'subdir')
+    mkdirSync(dirTarget)
+    assert.throws(() => atomicWriteFile(dirTarget, 'TAMPER'), /ATOMIC_WRITE_REFUSED/)
+
+    const leftovers = fs.readdirSync(tmp).filter(name => name.endsWith('.tmp'))
+    assert.deepEqual(leftovers, [], '失败后不得留下 .tmp 孤儿文件')
+  } finally {
+    rmSync(tmp, { recursive: true, force: true })
   }
 })

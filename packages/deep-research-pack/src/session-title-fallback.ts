@@ -2,6 +2,8 @@
 // Host 半插件在启动冷对账与活会话 turn/end 兜底时共享；零运行时 @deepseek-ai/* 依赖。
 import { durableAgentPresetOf } from './lib/events/journal-wire.ts'
 
+import { isRecord } from './lib/shared/text-fold.ts'
+
 export interface SessionHeaderLike {
   readonly id: string
   readonly createdAt: number
@@ -56,10 +58,6 @@ const PLACEHOLDER_COACH_TITLES = new Set(['方法编辑', 'method editor'])
 
 export interface DeriveFallbackTitleOptions {
   readonly presetLabels?: Readonly<Record<string, string>>
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null
 }
 
 function normalizeText(raw: string): string {

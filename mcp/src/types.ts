@@ -1,6 +1,7 @@
 /**
  * types.ts — `dsh-deep-research-mcp` V2 领域契约与 Runner 抽象类型。
  */
+import type { z } from 'zod'
 import type { HitlCardKind } from 'dsh-deep-research-pack/hitl'
 import type {
   DomainArtifactState,
@@ -10,19 +11,21 @@ import type {
   DomainReviewVerdict,
   DomainRunType,
 } from 'dsh-deep-research-pack/domain'
+import type {
+  HitlModeSchema,
+  InquireInputSchema,
+  JobStatusSchema,
+  MultiAnswerItemSchema,
+  PreferencesSchema,
+  ReportArtifactKindSchema,
+  ReportViewModeSchema,
+} from './schemas.ts'
 
-/** 研究任务生命周期状态闭集。 */
-export type JobStatus =
-  | 'queued'
-  | 'running'
-  | 'suspended_waiting_caller'
-  | 'delivered'
-  | 'partial_unverified'
-  | 'failed'
-  | 'aborted'
+/** 研究任务生命周期状态闭集（由 `JobStatusSchema` 派生）。 */
+export type JobStatus = z.infer<typeof JobStatusSchema>
 
-/** 调用方可选择的 HITL 自动/桥接策略模式。 */
-export type HitlMode = 'auto_all' | 'auto_hitl1_only' | 'interactive_bridge'
+/** 调用方可选择的 HITL 自动/桥接策略模式（由 `HitlModeSchema` 派生）。 */
+export type HitlMode = z.infer<typeof HitlModeSchema>
 
 /** 单个结构化问询项（与 DSH `user-question/ask` 线协议对齐）。 */
 export interface QuestionOption {
@@ -57,31 +60,21 @@ export interface PendingQuestion {
   readonly recommendedAnswers: readonly QuestionAnswerItem[]
 }
 
-/** 调用方偏好提示（注入 `research-defaults.json` 并用于 HITL1 双语选项匹配）。 */
-export interface CallerPreferences {
-  readonly method?: string
-  readonly depth?: string
-  readonly language?: string
-  readonly audience?: string
-  readonly maxAutoReruns?: number
-  readonly maxDurationMs?: number
-}
+/** 将 Zod 4 `.optional()` 的 `T | undefined` 与可变数组投影为兼容 `exactOptionalPropertyTypes: true` 的只读类型。 */
+type DeepExactReadonly<T> = T extends readonly (infer U)[]
+  ? readonly DeepExactReadonly<U>[]
+  : T extends object
+    ? { readonly [K in keyof T]: DeepExactReadonly<Exclude<T[K], undefined>> }
+    : T
 
-/** 提交研究任务的输入参数。 */
-export interface InquireInput {
-  readonly topic: string
-  readonly context?: string
-  readonly hitlMode?: HitlMode
-  readonly preferences?: CallerPreferences
-  readonly idempotencyKey?: string
-}
+/** 调用方偏好提示（由 `PreferencesSchema` 派生，注入 `research-defaults.json` 并用于 HITL1 双语选项匹配）。 */
+export type CallerPreferences = DeepExactReadonly<z.infer<typeof PreferencesSchema>>
 
-/** 多题精确回答条目（对应 `PendingQuestion.questions[i].id`）。 */
-export interface MultiQuestionAnswerInput {
-  readonly id: string
-  readonly selected?: readonly string[]
-  readonly custom?: string
-}
+/** 提交研究任务的输入参数（由 `InquireInputSchema` 派生）。 */
+export type InquireInput = DeepExactReadonly<z.infer<typeof InquireInputSchema>>
+
+/** 多题精确回答条目（由 `MultiAnswerItemSchema` 派生，对应 `PendingQuestion.questions[i].id`）。 */
+export type MultiQuestionAnswerInput = DeepExactReadonly<z.infer<typeof MultiAnswerItemSchema>>
 
 /** 回复挂起问题或中止任务的输入参数（强类型判别联合）。 */
 export type AnswerInput =
@@ -152,7 +145,7 @@ export interface JobReportArtifact {
   readonly claimsSummary?: ClaimsSummary
   readonly verified?: boolean
   readonly summary: string
-  /** 仅在无盘上报告文件时保存的兜底文本（上限 16KB）；历史 V1 `job.json` 兼容字段。 */
+  /** 仅在无盘上报告文件时保存的兜底文本（上限 16KB；BUG-956 无盘兜底活路径）。 */
   readonly content?: string
   readonly disclaimer?: string
 }
@@ -189,9 +182,9 @@ export interface JobRecord {
   readonly error?: { readonly code: string; readonly message: string }
 }
 
-/** `research_report` 视图与工件下钻类型。 */
-export type ReportViewMode = 'brief' | 'full' | 'artifact'
-export type ReportArtifactKind = 'readable' | 'final' | 'findings' | 'review' | 'readiness' | 'evidence_list' | 'evidence'
+/** `research_report` 视图与工件下钻类型（由 Zod 正本派生）。 */
+export type ReportViewMode = z.infer<typeof ReportViewModeSchema>
+export type ReportArtifactKind = z.infer<typeof ReportArtifactKindSchema>
 
 /** `research_report` 请求参数。 */
 export interface ReportQueryOptions {

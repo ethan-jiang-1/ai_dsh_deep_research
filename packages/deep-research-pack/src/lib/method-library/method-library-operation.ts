@@ -1,5 +1,8 @@
 import { parseStrictJson } from '../shared/json-strict.ts'
+import { isRecord } from '../shared/text-fold.ts'
 import { stripFormatChars } from './library-fold.ts'
+
+export { isRecord }
 
 export type MethodLibraryAction = 'save' | 'save-and-set-default' | 'set-default' | 'clear-default' | 'remove'
 
@@ -47,11 +50,6 @@ export function parseMethodLibraryCommand(text: string): MethodLibraryOperationC
     ...(typeof value['name'] === 'string' ? { name: stripFormatChars(value['name'].trim()) } : {}),
     ...(typeof payloadHash === 'string' ? { payloadHash } : {}),
   }
-}
-
-/** 判断未知值是否为非数组对象记录。 */
-export function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
 /** 将 JSON 对象文本严格解析为记录；语法错误、重复键或非对象返回 null。 */

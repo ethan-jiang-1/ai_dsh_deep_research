@@ -11,6 +11,7 @@ import { execFileSync } from 'node:child_process'
 import { accessSync, constants, existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { satisfiesVersion } from 'dsh-deep-research-pack/domain'
 import { ensureSdkProfile, resolveInstalledPackDir } from './bootstrap.ts'
 import { FakeResearchRunner } from './fake-runner.ts'
 import { ResearchService } from './service.ts'
@@ -44,71 +45,7 @@ export interface RunDoctorOptions {
   readonly commandPath?: string
 }
 
-// ── Node 版本判据（BUG-979）：与 mcp/package.json engines.node 同判，而不是只看 major ──
-// pack 的 satisfiesVersion 未通过 package exports 暴露（tsconfig rootDir=src 也不能直接 import 其源码），
-// 故这里保留同一 SemVer 子集实现（exact / >= / > / <= / < / ^ / ||），测试与 pack 版本对拍。
-const NODE_SEMVER_RE = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/
-
-interface SemverParts {
-  readonly nums: readonly [number, number, number]
-  readonly pre: readonly string[]
-}
-
-function parseSemverVersion(version: string): SemverParts | null {
-  const match = NODE_SEMVER_RE.exec(version.trim())
-  if (match === null) return null
-  return {
-    nums: [Number(match[1]), Number(match[2]), Number(match[3])],
-    pre: match[4] === undefined ? [] : match[4].split('.'),
-  }
-}
-
-function compareSemverPre(a: readonly string[], b: readonly string[]): number {
-  if (a.length === 0 && b.length === 0) return 0
-  if (a.length === 0) return 1 // release > prerelease
-  if (b.length === 0) return -1
-  const length = Math.max(a.length, b.length)
-  for (let i = 0; i < length; i += 1) {
-    const x = a[i]
-    const y = b[i]
-    if (x === undefined) return -1
-    if (y === undefined) return 1
-    if (x === y) continue
-    const xNumeric = /^\d+$/.test(x)
-    const yNumeric = /^\d+$/.test(y)
-    if (xNumeric && yNumeric) return Number(x) < Number(y) ? -1 : 1
-    if (xNumeric) return -1
-    if (yNumeric) return 1
-    return x < y ? -1 : 1
-  }
-  return 0
-}
-
-function compareSemver(a: SemverParts, b: SemverParts): number {
-  for (let i = 0; i < 3; i += 1) {
-    const left = a.nums[i] ?? 0
-    const right = b.nums[i] ?? 0
-    if (left !== right) return left < right ? -1 : 1
-  }
-  return compareSemverPre(a.pre, b.pre)
-}
-
-function semverTokenSatisfied(version: SemverParts, op: string, target: SemverParts): boolean {
-  const comparison = compareSemver(version, target)
-  if (op === '=') return comparison === 0
-  if (op === '>=') return comparison >= 0
-  if (op === '>') return comparison > 0
-  if (op === '<=') return comparison <= 0
-  if (op === '<') return comparison < 0
-  if (op === '^') {
-    if (comparison < 0) return false
-    if (target.nums[0] !== 0) return version.nums[0] === target.nums[0]
-    if (target.nums[1] !== 0) return version.nums[0] === 0 && version.nums[1] === target.nums[1]
-    return version.nums[0] === 0 && version.nums[1] === 0 && version.nums[2] === target.nums[2]
-  }
-  return false
-}
-
+// ── Node 版本判据（BUG-979 / C4.3）：直接复用 dsh-deep-research-pack/domain 的 satisfiesVersion 单一正本 ──
 /** mcp/package.json 的 engines.node（src/ 与 lib/ 的上一级都是 mcp 根）。读不到返回 null（fail closed）。 */
 function nodeEngineRange(): string | null {
   try {
@@ -124,39 +61,12 @@ function nodeEngineRange(): string | null {
 }
 
 /**
- * 判断 Node 版本是否满足 mcp/package.json 声明的 engines.node。
- * 语义与 packages/deep-research-pack 的 satisfiesVersion 子集相同（exact / >= / > / <= / < / ^ / ||）。
+ * 判断 Node 版本是否满足 mcp/package.json 声明的 engines.node（直接委托 `dsh-deep-research-pack/domain` `satisfiesVersion`）。
  * BUG-979：旧 doctor 只看 major>=24，把 24.0.0 / 24.22.2 / 25.0.0 误判为通过。
  */
 export function nodeVersionSatisfies(version: string, range: string | null = nodeEngineRange()): boolean {
-  const parsed = parseSemverVersion(version)
-  if (parsed === null || typeof range !== 'string' || range.trim() === '') return false
-  for (const alternative of range.split('||')) {
-    const rawTokens = alternative.trim().split(/\s+/).filter(Boolean)
-    const tokens: string[] = []
-    for (let i = 0; i < rawTokens.length; i += 1) {
-      const token = rawTokens[i] ?? ''
-      if (/^(?:>=|<=|>|<|=|\^)$/.test(token) && i + 1 < rawTokens.length) {
-        tokens.push(`${token}${rawTokens[i + 1] ?? ''}`)
-        i += 1
-      } else {
-        tokens.push(token)
-      }
-    }
-    if (tokens.length === 0) continue
-    let satisfied = true
-    for (const token of tokens) {
-      const match = /^(>=|<=|>|<|=|\^)?(.+)$/.exec(token)
-      const op = match?.[1] ?? '='
-      const target = parseSemverVersion(match?.[2] ?? '')
-      if (target === null || !semverTokenSatisfied(parsed, op, target)) {
-        satisfied = false
-        break
-      }
-    }
-    if (satisfied) return true
-  }
-  return false
+  if (typeof range !== 'string' || range.trim() === '') return false
+  return satisfiesVersion(version, range)
 }
 
 // ── required 门的真实形状判据（BUG-980）：不再把「路径存在」当「可用」 ──

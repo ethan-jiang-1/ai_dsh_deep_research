@@ -395,6 +395,7 @@
 | 模块 | 测试 |
 |---|---|
 | `artifacts` | `mcp/tests/unit/round7-wave4.spec.ts`<br>`mcp/tests/unit/round8-wave4.spec.ts`<br>`mcp/tests/unit/service-idempotency.spec.ts`<br>`tests/contracts/markdown-metamorphic-oracle.spec.ts` |
+| `atomic-fs` | `mcp/tests/unit/deals-guard-compat.spec.ts` |
 | `bootstrap` | `mcp/tests/unit/deals-guard-compat.spec.ts`<br>`mcp/tests/unit/round7-p0.spec.ts`<br>`mcp/tests/unit/service-idempotency.spec.ts` |
 | `cli-entry` | `mcp/tests/unit/cli-entry.spec.ts` |
 | `credential-status` | — |
@@ -403,7 +404,7 @@
 | `hitl-resolver` | `mcp/tests/unit/hitl-resolver.spec.ts`<br>`mcp/tests/unit/round7-p0.spec.ts`<br>`mcp/tests/unit/round8-wave4.spec.ts` |
 | `http-server` | `mcp/tests/unit/deals-guard-compat.spec.ts`<br>`mcp/tests/unit/http-server.spec.ts` |
 | `index` | `mcp/tests/unit/cli-entry.spec.ts` |
-| `schemas` | — |
+| `schemas` | `mcp/tests/unit/deals-guard-compat.spec.ts` |
 | `sdk-client` | `mcp/tests/unit/deals-guard-compat.spec.ts` |
 | `sdk-runner` | `mcp/tests/unit/service-idempotency.spec.ts` |
 | `service` | `mcp/tests/unit/deals-guard-compat.spec.ts`<br>`mcp/tests/unit/http-server.spec.ts`<br>`mcp/tests/unit/round8-wave4.spec.ts`<br>`mcp/tests/unit/service-idempotency.spec.ts` |

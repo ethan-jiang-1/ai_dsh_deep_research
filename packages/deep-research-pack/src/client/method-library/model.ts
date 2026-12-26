@@ -65,9 +65,8 @@ export function filterLibraryEntries<T extends { readonly name: string }>(entrie
     || (summaryOfEntry(entry as never) ?? '').toLowerCase().includes(q))
 }
 
-export function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
+import { isRecord } from '../../lib/shared/text-fold.ts'
+export { isRecord }
 
 export function expectedDefaults(operation: PendingMethodOperation): string[] {
   return operation.expected.filter(entry => entry.isDefault).map(entry => entry.name)

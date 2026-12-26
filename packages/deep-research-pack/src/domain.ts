@@ -62,6 +62,7 @@ import {
   parseStrictJson as parseStrictJsonInternal,
   duplicateJsonKeyOf as duplicateJsonKeyOfInternal,
 } from './lib/shared/json-strict.ts'
+import { satisfiesVersion as satisfiesVersionInternal } from './lib/shared/version-range.ts'
 
 /** 严格 JSON 解析结果（与 `json-strict.ts` 同形，保持 `domain.d.ts` 单文件自包含闭包）。 */
 export type DomainStrictJsonResult =
@@ -84,6 +85,16 @@ export function duplicateJsonKeyOf(text: string): string | null {
  */
 export function parseStrictJson(text: string): DomainStrictJsonResult {
   return parseStrictJsonInternal(text)
+}
+
+/**
+ * 判断版本号是否满足 SemVer 子集约束范围（exact / `>=` / `>` / `<=` / `<` / `^` / `||`）；非法输入 fail-closed 返回 `false`。
+ * @param version - 待检测版本号。
+ * @param range - SemVer 子集约束表达式。
+ * @returns 是否满足范围约束。
+ */
+export function satisfiesVersion(version: string, range: string): boolean {
+  return satisfiesVersionInternal(version, range)
 }
 import {
   DEFAULTS_FILE as DEFAULTS_FILE_RAW,
