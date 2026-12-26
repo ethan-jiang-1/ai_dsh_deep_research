@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "scope": "全量闭集：D-1（24）+ D-2（17）+ 批 A–G（BUG-160..218，49）+ 2026-12-05 批 BUG-640..656 + 2026-12-21 至 2026-12-23 classics 第三至第七轮（BUG-910–1196）；oracleType 与 asset-ledger 同源双向对账；反向：守卫标题声称的 BUG-nnn（≥191）必须入账。最新覆盖 BUG-1247。",
+  "scope": "全量闭集：D-1（24）+ D-2（17）+ 批 A–G（BUG-160..218，49）+ 2026-12-05 批 BUG-640..656 + 2026-12-21 至 2026-12-23 classics 第三至第七轮（BUG-910–1196）；oracleType 与 asset-ledger 同源双向对账；反向：守卫标题声称的 BUG-nnn（≥191）必须入账。最新覆盖 BUG-1264。",
   "bugs": [
     {
       "id": "BUG-001",
@@ -8547,6 +8547,78 @@
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "回到只扫 tool/call → 对应矩阵用例红"
+    },
+    {
+      "id": "BUG-1239",
+      "mechanism": "present 守卫与 hitl-answer 对 legacy_unbound v2 按 bundle epoch 断代放行，v3 失配永不豁免",
+      "guard": "tests/pack/guards/guards-effect.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "去掉 isPreReadinessBindingContract 豁免 → BUG-1239 用例红"
+    },
+    {
+      "id": "BUG-1250",
+      "mechanism": "review_record_verdicts 写入前按前轮 verdicts 与 assistantTexts 复算跨轮 child cursor",
+      "guard": "tests/pack/contract/research-tools.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "去掉 priorCursorForSession → BUG-1250 用例红"
+    },
+    {
+      "id": "BUG-1251",
+      "mechanism": "review_record_verdicts 拒绝同轮重复 claim_id（同值也拒），validateVerdictsFile 同口径",
+      "guard": "tests/pack/contract/research-tools.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "去掉 seenClaimIds 去重 → BUG-1251 用例红"
+    },
+    {
+      "id": "BUG-1252",
+      "mechanism": "review_record_verdicts 拒绝空 raw 数组；batchRawProjectionProblems 同口径",
+      "guard": "tests/pack/contract/research-tools.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "允许 parsedRaw.value.length === 0 → BUG-1252 用例红"
+    },
+    {
+      "id": "BUG-1253",
+      "mechanism": "URL claim 的 supported/partially_supported 必须带 rechecked_urls；review_record_verdicts 调用共享 verdictClaimRuleProblems",
+      "guard": "tests/pack/contract/research-tools.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "去掉 verdictClaimRuleProblems 调用 → BUG-1253 用例红"
+    },
+    {
+      "id": "BUG-1254",
+      "mechanism": "review_submit_readiness 在 review.md 无终局判定行时拒写（RR_MISSING_VERDICT）",
+      "guard": "tests/pack/contract/host-tool-pipeline.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "删去 analysis.value === null 拒写 → BUG-1254 用例红"
+    },
+    {
+      "id": "BUG-1257",
+      "mechanism": "review_record_verdicts 读当前 Lead 的 own-session write 绑定并要求含目标 bundle（RT_NOT_BUNDLE_LEAD）",
+      "guard": "tests/pack/contract/research-tools.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "去掉 leadSlugs.has(bundleSlug) → BUG-1257 用例红"
+    },
+    {
+      "id": "BUG-1263",
+      "mechanism": "MCP v3 绑定按 final.md（工作稿）哈希与 declaration.finalRef，不校验最新冻结 final/vN",
+      "guard": "mcp/tests/unit/hitl-resolver.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "改回 finalFiles.audit/latestFinalVersion → BUG-1263 用例红"
+    },
+    {
+      "id": "BUG-1264",
+      "mechanism": "客户端共享 withReadinessFinalBinding 以 readBytes 原始字节核 v3 PASS 的 final.md 哈希，失配降级 conflict",
+      "guard": "tests/cockpit/client/research-final/final-bundle-state.spec.ts",
+      "oracleType": "structured",
+      "status": "closed",
+      "redRecipe": "去掉 withReadinessFinalBinding 调用 → BUG-1264 用例红"
     }
   ]
 }

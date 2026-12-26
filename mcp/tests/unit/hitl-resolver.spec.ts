@@ -783,6 +783,7 @@ test('M1.1 inspectWorkspaceReadiness + resolveHitlQuestion：v3 内容哈希失�
     const sha = createHash('sha256').update(Buffer.from(orig, 'utf8')).digest('hex')
     writeFileSync(join(bundle, 'question.md'), '# Q\n- 研究类型: comparison\n')
     writeFileSync(join(bundle, 'review.md'), '# Review\n\nreadiness: PASS\n')
+    writeFileSync(join(bundle, 'final.md'), orig)
     writeFileSync(join(bundle, 'final', 'v1.md'), orig)
     writeFileSync(join(bundle, 'review', 'readiness.json'), JSON.stringify({
       version: 3,
@@ -809,8 +810,8 @@ test('M1.1 inspectWorkspaceReadiness + resolveHitlQuestion：v3 内容哈希失�
     })
     assert.equal(okDecision.action, 'reply')
 
-    // 2) 审后改 1 字节 → 降级 conflict → 阻断自动定稿
-    writeFileSync(join(bundle, 'final', 'v1.md'), `${orig} `)
+    // 2) 审后改 1 字节 final.md → 降级 conflict → 阻断自动定稿
+    writeFileSync(join(bundle, 'final.md'), `${orig} `)
     const badSnap = inspectWorkspaceReadiness(ws, 'm11')
     assert.equal(badSnap.verdict, 'conflict')
     assert.equal(badSnap.status, 'UNKNOWN')
@@ -824,6 +825,49 @@ test('M1.1 inspectWorkspaceReadiness + resolveHitlQuestion：v3 内容哈希失�
       readiness: badSnap,
     })
     assert.notEqual(blockedDecision.action, 'reply', 'v3 哈希失配不得自动定稿')
+  } finally {
+    rmSync(ws, { recursive: true, force: true })
+  }
+})
+
+// 负例留证 2026-12-27：BUG-1263 —— rerun 时 v3 绑定的是工作稿 final.md，不是最新冻结 final/vN。
+test('BUG-1263 MCP rerun：v3 绑定 final.md，不被旧 final/v1 假 conflict 阻断', () => {
+  const ws = mkdtempSync(join(tmpdir(), 'mcp-b1263-'))
+  try {
+    const bundle = join(ws, 'drt_rerun')
+    mkdirSync(join(bundle, 'final'), { recursive: true })
+    mkdirSync(join(bundle, 'review'), { recursive: true })
+    const oldFinal = '# Report v1\n\nOld frozen copy.\n'
+    const newDraft = '# Report v2\n\nUpdated draft with a newly verified claim.\n'
+    const sha = createHash('sha256').update(Buffer.from(newDraft, 'utf8')).digest('hex')
+    writeFileSync(join(bundle, 'question.md'), '# Q\n- 研究类型: comparison\n')
+    writeFileSync(join(bundle, 'review.md'), '# Review\n\nreadiness: PASS\n')
+    writeFileSync(join(bundle, 'final.md'), newDraft)
+    writeFileSync(join(bundle, 'final', 'v1.md'), oldFinal)
+    writeFileSync(join(bundle, 'review', 'readiness.json'), JSON.stringify({
+      version: 3,
+      readiness: 'PASS',
+      conditional: false,
+      round: 2,
+      at: '2026-12-27T00:00:00.000Z',
+      counts: { critical: 0, major: 0, minor: 0, unverified: 0, rechecked_urls: 1 },
+      finalSha256: sha,
+      finalRef: 2,
+    }))
+    const snap = inspectWorkspaceReadiness(ws, 'rerun')
+    assert.equal(snap.verdict, 'pass', snap.summary)
+    const decision = resolveHitlQuestion({
+      questions: HITL2_DELIVERY_Q,
+      hitlMode: 'auto_all',
+      preferences: {},
+      autoReruns: 0,
+      maxAutoReruns: 1,
+      readiness: snap,
+    })
+    assert.equal(decision.action, 'reply', 'rerun 的 v3 绑定应对 final.md 生效')
+
+    writeFileSync(join(bundle, 'final.md'), `${newDraft} `)
+    assert.equal(inspectWorkspaceReadiness(ws, 'rerun').verdict, 'conflict', '改 final.md 后仍必须 conflict')
   } finally {
     rmSync(ws, { recursive: true, force: true })
   }

@@ -18,7 +18,7 @@ import { resolveAssemblyCaller } from './host/assembly-preset.ts'
 import { ensureSafeBundleSubdir, resolveBundleTarget, validateSafeInt } from './host/bundle-target.ts'
 import { getOptionalHostService } from './host/dsh-seam.ts'
 import { safeWorkspaceFilePath, writeWorkspaceFileAtomic } from './method-library-io.ts'
-import { durableAgentPresetOf, WRITE_TOOLS } from './lib/events/journal-wire.ts'
+import { durableAgentPresetOf, writeBundleSlugsOf, WRITE_TOOLS } from './lib/events/journal-wire.ts'
 import {
   decisionsLines,
   isHitl2DecisionMention,
@@ -30,12 +30,16 @@ import {
 import { parseBriefDocument } from './lib/run/brief-schema.ts'
 import { decodeClaims } from './lib/run/claims-verdicts.ts'
 import { finalVersionOf } from './lib/run/final-target.ts'
+import { RUN_SLUG } from './lib/run/run-context.ts'
 import { validateReadableDocument } from './lib/run/readable-schema.ts'
 import {
   MAX_ROUNDS,
+  nextVerbatimTextIndex,
   parseClaims,
   parseRawVerdicts,
+  parseVerdicts,
   projectVerdict,
+  verdictClaimRuleProblems,
   validateVerdictsFile,
   type VerdictBatch,
   type VerdictRow,
@@ -143,6 +147,7 @@ function extractChildFacts(
   readonly depth: number | null
   readonly parentSession: string | null
   readonly writeToolsUsed: readonly string[]
+  readonly assistantTexts: readonly string[]
   readonly finalAssistantText: string | null
 } {
   const syntheticSessionEvent: Record<string, unknown> = { type: 'session', ...header }
@@ -155,6 +160,7 @@ function extractChildFacts(
     : null
 
   const writeToolsUsed: string[] = []
+  const assistantTexts: string[] = []
   let finalAssistantText: string | null = null
   for (const rawEv of events) {
     const ev = asRecord(rawEv)
@@ -175,16 +181,76 @@ function extractChildFacts(
         if (rec?.type === 'text' && typeof rec.text === 'string') parts.push(rec.text)
       }
       const joined = parts.join('\n')
-      if (joined.trim() !== '') finalAssistantText = joined
+      if (joined.trim() !== '') {
+        assistantTexts.push(joined)
+        finalAssistantText = joined
+      }
     }
   }
-  return { preset, depth, parentSession, writeToolsUsed, finalAssistantText }
+  return { preset, depth, parentSession, writeToolsUsed, assistantTexts, finalAssistantText }
 }
 
 function readSafeExistingText(cwd: string, relPath: string): string | null {
   const abs = safeWorkspaceFilePath(cwd, relPath, { createDir: false })
   if (!existsSync(abs)) return null
   return readFileSync(abs, 'utf8')
+}
+
+interface PriorVerdictRound {
+  readonly round: number
+  readonly batches: readonly VerdictBatch[]
+}
+
+async function readObservedEvents(
+  sessionQuery: SessionQueryLike,
+  sessionId: string,
+): Promise<readonly unknown[]> {
+  const observation = await sessionQuery.observeSession(sessionId, { projectionMode: 'none' })
+  try {
+    return await observation.data.readEvents()
+  } finally {
+    observation[Symbol.dispose]()
+  }
+}
+
+function readPriorVerdictRounds(cwd: string, bundleRelPrefix: string, round: number): PriorVerdictRound[] {
+  const prior: PriorVerdictRound[] = []
+  for (let r = 1; r < round; r += 1) {
+    const rel = `${bundleRelPrefix}review/verdicts-r${r}.json`
+    const text = readSafeExistingText(cwd, rel)
+    if (text === null) {
+      throw new Error(`[RT_MISSING_PRIOR_ROUND] 第 ${round} 轮之前缺少 ${rel}——不得跳过前轮直接记录`)
+    }
+    const problems = validateVerdictsFile(text, r)
+    const parsed = parseVerdicts(text)
+    if (problems.length > 0 || parsed.value === null) {
+      throw new Error(`[RT_PRIOR_VERDICTS_INVALID] ${rel} 不合法：${problems.map(p => p.detail).join('；') || parsed.problems.map(p => p.detail).join('；')}`)
+    }
+    prior.push({ round: r, batches: parsed.value.batches })
+  }
+  return prior
+}
+
+function priorCursorForSession(
+  priorRounds: readonly PriorVerdictRound[],
+  sessionId: string,
+  assistantTexts: readonly string[],
+): { readonly cursor: number; readonly problem: string | null } {
+  let cursor = -1
+  for (const round of priorRounds) {
+    for (const batch of round.batches) {
+      if (batch.session !== sessionId) continue
+      const matched = nextVerbatimTextIndex(batch.raw, assistantTexts, cursor)
+      if (matched < 0) {
+        return {
+          cursor,
+          problem: `sessions ${sessionId} 的前轮 r${round.round} 原文无法在当前助手正文序列中复核（cursor=${cursor}）——禁止跨轮复用已消费的 child 会话`,
+        }
+      }
+      cursor = matched
+    }
+  }
+  return { cursor, problem: null }
 }
 
 function normalizeReadableCanonicalPointer(text: string, version: number): string {
@@ -299,14 +365,23 @@ export function apply(ctx: Context): void {
         }
         const knownClaimIds = new Set(parsedClaims.value.claims.map(c => c.id))
         const criticalClaimIds = parsedClaims.value.claims.filter(c => c.critical).map(c => c.id)
+        const claimsById = new Map(parsedClaims.value.claims.map(c => [c.id, c]))
+        const priorRounds = readPriorVerdictRounds(cwd, bundleRelPrefix, round)
 
         const sessionQuery = getOptionalHostService(ctx, 'sessionQuery') as SessionQueryLike | undefined
         if (sessionQuery === undefined || typeof sessionQuery.observeSession !== 'function') {
           throw new Error('[RT_NO_SESSION_QUERY] 宿主未提供 sessionQuery.observeSession，无法无损读取 Critic child 会话')
         }
+        const leadEvents = await readObservedEvents(sessionQuery, leadSessionId)
+        const leadSlugs = writeBundleSlugsOf(leadEvents, RUN_SLUG, { workspaceRoot: cwd })
+        const bundleSlug = (bundleLabel.split(/[\\/]/).pop() ?? bundleLabel).replace(/^drt_/i, '')
+        if (!leadSlugs.has(bundleSlug)) {
+          throw new Error(`[RT_NOT_BUNDLE_LEAD] 当前 Lead 会话没有写过 ${bundleLabel}（write 绑定=${JSON.stringify([...leadSlugs])}）；不得记录非本 bundle Lead 的 Critic 裁决`)
+        }
 
         const batches: VerdictBatch[] = []
         const verdicts: VerdictRow[] = []
+        const seenClaimIds = new Set<string>()
         for (const [i, childId] of sessionIds.entries()) {
           const observation = await sessionQuery.observeSession(childId, { projectionMode: 'none' })
           let facts: ReturnType<typeof extractChildFacts>
@@ -332,9 +407,19 @@ export function apply(ctx: Context): void {
           if (facts.finalAssistantText === null) {
             throw new Error(`[RT_EMPTY_CHILD_OUTPUT] sessions[${i}] (${childId}) 未产出有效文本裁决正文`)
           }
+          const priorCursor = priorCursorForSession(priorRounds, childId, facts.assistantTexts)
+          if (priorCursor.problem !== null) {
+            throw new Error(`[RT_STALE_CHILD_SESSION] sessions[${i}] (${childId}) ${priorCursor.problem}`)
+          }
+          if (nextVerbatimTextIndex(facts.finalAssistantText, facts.assistantTexts, priorCursor.cursor) < 0) {
+            throw new Error(`[RT_STALE_CHILD_SESSION] sessions[${i}] (${childId}) 的本轮最终正文未出现在前轮 cursor 之后——同一 child 会话不得跨轮复用已消费正文`)
+          }
           const parsedRaw = parseRawVerdicts(facts.finalAssistantText)
           if (!parsedRaw.ok || !Array.isArray(parsedRaw.value)) {
             throw new Error(`[RT_INVALID_CHILD_JSON] sessions[${i}] (${childId}) 正文不是合法 JSON 裁决数组`)
+          }
+          if (parsedRaw.value.length === 0) {
+            throw new Error(`[RT_EMPTY_CHILD_BATCH] sessions[${i}] (${childId}) 的裁决数组为空——每批至少一条裁决`)
           }
           batches.push({ session: childId, preset: 'critic', depth: facts.depth, raw: facts.finalAssistantText })
           for (const rawItem of parsedRaw.value) {
@@ -359,6 +444,10 @@ export function apply(ctx: Context): void {
             if (!knownClaimIds.has(row.claim_id)) {
               throw new Error(`[RT_UNKNOWN_CLAIM] sessions[${i}] (${childId}) 裁决了不在 claims.json 中的 claim_id：${row.claim_id}`)
             }
+            if (seenClaimIds.has(row.claim_id)) {
+              throw new Error(`[RT_DUPLICATE_CLAIM] 同一 claim ${row.claim_id} 在本轮出现重复裁决——每个 claim 每轮只能有一条裁决`)
+            }
+            seenClaimIds.add(row.claim_id)
             verdicts.push(row)
           }
         }
@@ -371,7 +460,14 @@ export function apply(ctx: Context): void {
 
         const payload = { version: 1, round, batches, verdicts }
         const serialized = `${JSON.stringify(payload, null, 2)}\n`
-        const selfProblems = validateVerdictsFile(serialized, round)
+        const selfProblems = [
+          ...validateVerdictsFile(serialized, round),
+          ...verdictClaimRuleProblems({
+            claimsById,
+            verdicts,
+            where: `review/verdicts-r${round}.json`,
+          }),
+        ]
         if (selfProblems.length > 0) {
           throw new Error(`[RT_VERDICTS_SCHEMA_FAILED] 生成的 verdicts-r${round}.json 未通过自检：${selfProblems.map(p => p.detail).join('；')}`)
         }

@@ -30,6 +30,7 @@ import { useStatusFeed, type StatusFeed } from '../../../../packages/deep-resear
 import { useMemberActivity } from '../../../../packages/deep-research-pack/src/client/research-status/useMemberActivity.ts'
 import type { MemberActivitySummary } from '../../../../packages/deep-research-pack/src/lib/events/member-activity.ts'
 import type { Entry, Outcome, Page, RunSource } from '../../../../packages/deep-research-pack/src/lib/run/run-context.ts'
+import { sha256HexOfText } from '../../../../packages/deep-research-pack/src/lib/review/review-readiness.ts'
 import { interpolate } from '../../../../packages/deep-research-pack/src/lib/shared/i18n.ts'
 import { toolCall, toolResult } from '../../../fixtures/events.ts'
 import { createDeferred, flushMicrotasks, flushUi, loadRtl, makeMaliciousRunSource } from '../../client-dom-helpers.ts'
@@ -899,6 +900,48 @@ test('BUG-603 ResearchStatusTab：final.md unreadable 或空文件时步骤条 f
   await flushUi(act)
   assert.equal(view.container.querySelector('[data-step-key="final"]')?.getAttribute('data-step-state'), 'unknown', 'final.md unreadable 时不得静默呈 pending')
   view.unmount()
+})
+
+// 负例留证 2026-12-27：BUG-1264 —— useStatusFeed 的 v3 PASS 也必须核 final.md 哈希，失配 conflict。
+test('BUG-1264 useStatusFeed：v3 PASS 的 final.md 哈希失配显示 conflict', async () => {
+  const draft = '# Final\n\nBound body.\n'
+  const sha = await sha256HexOfText(draft)
+  const readiness = JSON.stringify({
+    version: 3, readiness: 'PASS', conditional: false, round: 1, at: '2026-12-27T00:00:00.000Z',
+    counts: { critical: 0, major: 0, minor: 0, unverified: 0, rechecked_urls: 1 },
+    finalSha256: sha, finalRef: 1,
+  })
+  const treeFor = (finalMd: string) => ({
+    drt_x: {
+      'question.md': '# Q\n\nBody\n',
+      'review.md': '# Review\nreadiness: PASS\n',
+      review: { 'readiness.json': readiness },
+      'final.md': finalMd,
+      'final/v1.md': draft,
+      'final/readable-v1.md': draft,
+    },
+  })
+  const verdictFor = async (finalMd: string) => {
+    const run = makeMaliciousRunSource({ tree: treeFor(finalMd) })
+    const feedState: { current: StatusFeed | undefined } = { current: undefined }
+    const view = render(createElement(Harness, {
+      props: makeBaseProps({
+        sessionId: SessionId('s-1264'),
+        follow: (_t: FollowTarget, signal: AbortSignal): AsyncGenerator<JournalFrame> => (async function* () {
+          yield { kind: 'history', events: [{ type: 'tool/call', seq: 1, time: 1, data: { name: 'write', callId: 'w1', arguments: { file_path: 'drt_x/question.md' } } }] }
+          await new Promise<void>((resolve) => { signal.addEventListener('abort', () => { resolve() }, { once: true }) })
+        })(),
+        runSource: () => run.source,
+      }),
+      onFeed: (feed: StatusFeed) => { feedState.current = feed },
+    }))
+    await flushUi(act, 8)
+    const verdict = feedState.current?.reviewVerdict
+    view.unmount()
+    return verdict
+  }
+  assert.equal(await verdictFor(draft), 'pass')
+  assert.equal(await verdictFor(`${draft} `), 'conflict')
 })
 
 test('0.2.2 subagentCatalog：external 成员不发起 follow；subagent/not-found 静默降级；意外传输错误仍报 console.error', async () => {

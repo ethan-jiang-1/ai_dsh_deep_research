@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 已修
 severity: P1
 opened: 2026-12-27
 source: contract
@@ -7,7 +7,7 @@ source: contract
 
 # BUG-1263：MCP 的 v3 readiness 哈希校验对象接错：签的是 final.md，MCP 却校验最新 final/vN.md → rerun（v2）时假 conflict
 
-> 严重级别：P1｜发现：2026-12-27｜状态：排查中
+> 严重级别：P1｜发现：2026-12-27｜状态：已修（2026-12-27 批 B 修复，审查：agent，去向：none — 结构性批修）
 
 
 ## 抓法
@@ -27,8 +27,8 @@ contract 判据核 + 源码对照（子代理 audit-mcp-schema 用本地构 bund
 - 表面 / 边界：mcp / ② 行为（inspectWorkspaceReadiness + HitlResolver）
 - DSH 不变量：fail-loud（此处误报）
 - 触及面：MCP HITL 消费者 — readiness v3 绑定判据
-- 授权：等人拍板（本轮只报 bug，暂不修复）
-- 批：story-e2e-round2
+- 授权：用户 2026-12-27 直派「系统化扫描 + 分批修复」；批 B P1 自授权
+- 批：B — readiness/verdicts 判据同源（同批：BUG-1239、1250–1254、1257、1263、1264）
 
 ## 复现
 复现状态：稳定（子代理本地构 bundle 实测）。也可直接对比：v3 声明对应 final.md 哈希，而 MCP 用 final/v1.md 的哈希去比。
@@ -45,3 +45,32 @@ contract 判据核 + 源码对照（子代理 audit-mcp-schema 用本地构 bund
 rerun：final.md 更新 + v3 readiness(finalRef=2) → MCP 判 pass（不再 conflict）；
 非 rerun 现状不变；
 负控：final.md 真被改而 readiness 哈希没重签 → conflict（不放宽）。
+
+## 修复关联
+
+none — 批 B 结构性修复（无独立 Note）；同批卡：BUG-1239、1250–1254、1257、1263、1264。
+
+## 修复落地（2026-12-27）
+
+审查：agent — 批 B 兄弟调用点扫描 + 全量 L0/typecheck；未跑真模型（本批为判据核，无模型面）。
+
+```json fix-evidence
+{
+  "changes": [
+    "mcp/src/artifacts.ts",
+    "mcp/src/fake-runner.ts",
+    "mcp/tests/unit/hitl-resolver.spec.ts",
+    "mcp/tests/unit/service-idempotency.spec.ts"
+  ],
+  "red": {
+    "command": "node_modules/.bin/vitest run --project mcp --reporter=dot",
+    "exit": 1,
+    "output": "Test Files 1 failed | 4 passed (5); Tests 2 failed | 113 passed (115) — BUG-1263 rerun v3 绑定对象用例在旧实现上红"
+  },
+  "green": {
+    "command": "node_modules/.bin/vitest run --project mcp --reporter=dot",
+    "exit": 0
+  },
+  "guard": { "path": "mcp/tests/unit/hitl-resolver.spec.ts" }
+}
+```

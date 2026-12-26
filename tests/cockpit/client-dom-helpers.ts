@@ -320,6 +320,19 @@ export function makeMaliciousRunSource(initialSpec: MaliciousRunSourceSpec = {})
       if (opts.signal?.aborted) return { ok: false, reason: 'unreadable', detail: 'aborted' }
       return resolveLeaf(path, opts)
     },
+    async readBytes(path, opts) {
+      calls.push(['readBytes', path])
+      await awaitDeferred(path, opts?.signal)
+      if (opts?.signal?.aborted) return { ok: false, reason: 'unreadable', detail: 'aborted' }
+      const fault = spec.fileFaults[path]
+      if (fault === 'missing') return { ok: false, reason: 'missing' }
+      if (fault === 'unreadable') return { ok: false, reason: 'unreadable', detail: 'simulated io error' }
+      if (fault === 'throw') throw new Error(`simulated throw on ${path}`)
+      if (fault === 'empty') return { ok: true, value: new Uint8Array() }
+      const node = walkTreeNode(spec.tree, path)
+      if (typeof node !== 'string') return { ok: false, reason: 'unreadable', detail: 'not a file' }
+      return { ok: true, value: new TextEncoder().encode(node) }
+    },
     async version(path, opts) {
       calls.push(['version', path])
       await awaitDeferred(path, opts?.signal)

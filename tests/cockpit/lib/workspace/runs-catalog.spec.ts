@@ -12,6 +12,7 @@ import {
   scanRunsCatalog,
 } from '../../../../packages/deep-research-pack/src/lib/workspace/runs-catalog.ts'
 import type { Entry, Outcome, Page, RunSource } from '../../../../packages/deep-research-pack/src/lib/run/run-context.ts'
+import { sha256HexOfText } from '../../../../packages/deep-research-pack/src/lib/review/review-readiness.ts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..')
 
@@ -64,6 +65,12 @@ function makeMemoryRunSource(
           eof: start + slice.length >= lines.length,
         },
       }
+    },
+    async readBytes(path: string) {
+      if (errors[path] === 'unreadable') return { ok: false, reason: 'unreadable' as const, detail: `fail:${path}` }
+      const val = nodeAt(path)
+      if (typeof val !== 'string') return { ok: false, reason: 'missing' as const, detail: `missing:${path}` }
+      return { ok: true, value: new TextEncoder().encode(val) }
     },
     async version(): Promise<Outcome<string>> {
       return { ok: false, reason: 'missing' }
@@ -422,4 +429,27 @@ test('BUG-1101 scanRunsCatalog：path-only 悬空回执与损坏回执均不得�
   assert.equal(gone?.delivered, false)
   assert.equal(bad?.status, 'unreadable', 'BUG-1101：损坏 delivered.json 必须报 unreadable 而非静默 in_progress')
   assert.ok(bad?.error !== undefined)
+})
+
+// 负例留证 2026-12-27：BUG-1264 —— 工作区 run 目录的 reviewVerdict 也要核 v3 final.md 哈希。
+test('BUG-1264 scanRunsCatalog：v3 PASS 的 final.md 哈希失配降级 conflict', async () => {
+  const draft = '# Final\n\nBound body.\n'
+  const sha = await sha256HexOfText(draft)
+  const readiness = JSON.stringify({
+    version: 3, readiness: 'PASS', conditional: false, round: 1, at: '2026-12-27T00:00:00.000Z',
+    counts: { critical: 0, major: 0, minor: 0, unverified: 0, rechecked_urls: 1 },
+    finalSha256: sha, finalRef: 1,
+  })
+  const treeFor = (finalMd: string) => ({
+    drt_x: {
+      'question.md': '# X\n\nbody\n',
+      'review.md': '# Review\nreadiness: PASS\n',
+      review: { 'readiness.json': readiness },
+      'final.md': finalMd,
+    },
+  })
+  const good = await scanRunsCatalog(makeMemoryRunSource(treeFor(draft)))
+  assert.equal(good.runs.find(r => r.slug === 'x')?.reviewVerdict, 'pass')
+  const bad = await scanRunsCatalog(makeMemoryRunSource(treeFor(`${draft} `)))
+  assert.equal(bad.runs.find(r => r.slug === 'x')?.reviewVerdict, 'conflict')
 })

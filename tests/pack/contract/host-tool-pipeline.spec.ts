@@ -615,7 +615,8 @@ test('⑤ fetchWithFallback 两腿编排契约：禁用/本地失败回退/禁�
 })
 
 // 负例留证 2026-12-26：M1.1 路径 β — review_submit_readiness 正反例 + 真 AgentLoop V4 线协议往返。
-test('M1.1 review-readiness-tool：Critic 专属签发 v3 哈希绑定、非 Critic/矛盾/缺稿/symlink 拒收且经真 AgentLoop 落 V4 事件', async () => {
+// 负例留证 2026-12-27：BUG-1254 —— review.md 无终局判定行时 review_submit_readiness 必须拒写。
+test('M1.1 review-readiness-tool（BUG-1254）：Critic 专属签发 v3 哈希绑定、非 Critic/矛盾/缺稿/symlink 拒收且经真 AgentLoop 落 V4 事件', async () => {
   const ws = mkdtempSync(join(tmpdir(), 'dr-rr-tool-'))
   try {
     const bundleDir = join(ws, 'drt_demo')
@@ -663,6 +664,22 @@ test('M1.1 review-readiness-tool：Critic 专属签发 v3 哈希绑定、非 Cri
     assert.equal(mismatchRes.isError, true)
     assert.match(JSON.stringify(mismatchRes.content), /\[RR_REVIEW_MISMATCH\]/)
     assert.equal(existsSync(join(bundleDir, 'review', 'readiness.json')), false)
+
+    // 2b) review.md 完全没有终局判定行 → 不得凭参数 PASS 写声明
+    const noVerdictBundle = join(ws, 'drt_no_verdict')
+    mkdirSync(join(noVerdictBundle, 'review'), { recursive: true })
+    writeFileSync(join(noVerdictBundle, 'final.md'), finalContent)
+    writeFileSync(join(noVerdictBundle, 'review.md'), '# Review\nLooks fine.\n')
+    const noVerdictRes = await executeModelToolFixture(ctx, {
+      callId: ToolCallId('c-rr-no-verdict'),
+      name: 'review_submit_readiness',
+      arguments: { ...baseArgs, bundle: 'drt_no_verdict' },
+      agent: criticAgent,
+      signal: new AbortController().signal,
+    })
+    assert.equal(noVerdictRes.isError, true)
+    assert.match(JSON.stringify(noVerdictRes.content), /\[RR_MISSING_VERDICT\]/)
+    assert.equal(existsSync(join(noVerdictBundle, 'review', 'readiness.json')), false)
 
     // 3) final.md 为 symlink 时拒收
     const symBundle = join(ws, 'drt_sym')

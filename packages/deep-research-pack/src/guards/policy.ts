@@ -20,6 +20,7 @@ import { parseEvidenceMeta } from '../lib/run/evidence-matrix.ts'
 import { bundleDirOf, finalPathOfWithin, finalVersionOf, readableVersionOf } from '../lib/run/final-target.ts'
 import { parseBriefDocument } from '../lib/run/brief-schema.ts'
 import { loadPackPresetIds } from '../host/research-presets.ts'
+import { isPreReadinessBindingContract } from '../host/bundle-date.ts'
 import { validateProtocol } from '../lib/run/protocol-schema.ts'
 import { validateVerdictsFile } from '../lib/run/verdicts-schema.ts'
 import { validateReadableDocument } from '../lib/run/readable-schema.ts'
@@ -744,7 +745,9 @@ function validateSingleBundlePresent(input: {
             targetVersion: versionNumber,
           })
           if (!binding.ok) {
-            missing.push(binding.detail)
+            if (!(binding.reason === 'legacy_unbound' && isPreReadinessBindingContract(input.bundleAbs))) {
+              missing.push(binding.detail)
+            }
           }
         }
       }

@@ -12,7 +12,14 @@ import {
   FINAL_LEDGER_DIR, FINAL_NAME, FINAL_REVIEW_NAME, briefTargetOf, finalTargetOf, finalVersionOf,
   finalViewOf, watchTargetOf, type FinalReadPlan,
 } from '../../lib/run/final-target.ts'
-import { parseReadinessDeclaration, readinessOfSources, reviewVerdictOf, type ReviewVerdict } from '../../lib/review/review-readiness.ts'
+import {
+  parseReadinessDeclaration,
+  readinessOfSources,
+  reviewVerdictOf,
+  sha256HexOfBytes,
+  withReadinessFinalBinding,
+  type ReviewVerdict,
+} from '../../lib/review/review-readiness.ts'
 import { openRun, type RunSource } from '../../lib/run/run-context.ts'
 import { latestRunVersion } from '../../lib/run/run-fold.ts'
 import type { DeepResearchPackLocaleKey } from '../locales.ts'
@@ -228,6 +235,17 @@ export async function loadFinalBundleArtifacts(input: {
     declarationText: readinessArt.state === 'ok' ? readinessArt.text : null,
     hasReviewDir: viewIo.names.has('review'),
   })
+  const needsFinalBinding = readinessArt.state === 'ok' && readinessArt.value?.version === 3 && reading.pass === true
+  let actualFinalSha256: string | null = null
+  if (needsFinalBinding && viewIo.readBytes !== undefined) {
+    const bytes = await viewIo.readBytes(FINAL_NAME, { signal })
+    if (bytes.ok) actualFinalSha256 = await sha256HexOfBytes(bytes.value)
+  }
+  const reviewReading = withReadinessFinalBinding({
+    reading,
+    declaration: readinessArt.state === 'ok' ? readinessArt.value : null,
+    actualFinalSha256,
+  })
   const token = await fetchWatchVersion(runSource, viewIo.dir, primaryName, watchBriefName, signal)
   return {
     ok: true,
@@ -255,8 +273,8 @@ export async function loadFinalBundleArtifacts(input: {
     fallback: target.fallback,
     latest,
     nextView,
-    reviewVerdict: reviewVerdictOf(reading, { review: reviewArt.state, readiness: readinessArt.state }),
-    reviewDetail: reading.detail ?? null,
+    reviewVerdict: reviewVerdictOf(reviewReading, { review: reviewArt.state, readiness: readinessArt.state }),
+    reviewDetail: reviewReading.detail ?? null,
     token,
   }
 }

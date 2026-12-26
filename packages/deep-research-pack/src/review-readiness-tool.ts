@@ -172,7 +172,10 @@ export function apply(ctx: Context): void {
         if (analysis.ambiguous) {
           throw new Error('[RR_REVIEW_AMBIGUOUS] review.md 存在互斥的裸写判定行，请保留唯一终局判定行后再提交')
         }
-        if (analysis.value !== null && analysis.value !== args.readiness) {
+        if (analysis.value === null) {
+          throw new Error('[RR_MISSING_VERDICT] review.md 没有可解析的终局判定行（须写 `readiness: PASS` 或 `readiness: FAIL`）；请先补终局判定再提交')
+        }
+        if (analysis.value !== args.readiness) {
           throw new Error(`[RR_REVIEW_MISMATCH] review.md 终局判定为 ${analysis.value}，与提交参数 ${args.readiness} 不一致——请先统一 review.md`)
         }
 

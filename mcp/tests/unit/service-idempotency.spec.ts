@@ -1338,6 +1338,7 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
 
       writeFileSync(auditFile, '')
       writeFileSync(readerFile, '')
+      writeFileSync(join(bundleDir, 'final.md'), '')
       assert.throws(
         () => svc.getReportView(job.jobId, { view: 'full' }),
         (err: unknown) => err instanceof ResearchServiceError && err.code === 'ARTIFACT_NOT_FOUND',

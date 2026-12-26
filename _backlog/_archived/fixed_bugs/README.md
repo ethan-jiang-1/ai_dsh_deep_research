@@ -6,6 +6,15 @@
 
 | Bug | 标题 | 修复 commit | 日期 |
 |---|---|---|---|
+| [BUG-1264](BUG-1264-client-readiness-does-not-verify-v3-binding.md) | 驾驶舱不核 v3 哈希：Critic PASS 后 final.md 改 1 字节，客户端仍显示 reviewVerdict=pass（guards/MCP 已经 conflict） | 2026-12-27 批 B（readiness/verdicts 判据同源） | 2026-12-27 |
+| [BUG-1263](BUG-1263-mcp-readiness-binding-checks-frozen-final-not-draft.md) | MCP 的 v3 readiness 哈希校验对象接错：签的是 final.md，MCP 却校验最新 final/vN.md → rerun（v2）时假 conflict | 2026-12-27 批 B（readiness/verdicts 判据同源） | 2026-12-27 |
+| [BUG-1257](BUG-1257-record-verdicts-missing-lead-boundslugs-check.md) | review_record_verdicts 没验 parent Lead 的 boundSlugs 含本 bundle：写出的 verdicts 被 audit 的 session-owner 判红（跨 bundle Critic 可重放） | 2026-12-27 批 B（readiness/verdicts 判据同源） | 2026-12-27 |
+| [BUG-1254](BUG-1254-review-submit-readiness-no-terminal-verdict.md) | review_submit_readiness 允许 review.md 完全没有终局判定行，也照样写 PASS 声明（「声明为准」把散文核对架空） | 2026-12-27 批 B（readiness/verdicts 判据同源） | 2026-12-27 |
+| [BUG-1253](BUG-1253-record-verdicts-miss-rechecked-urls-rule.md) | review_record_verdicts 的成功自检漏掉 audit 的 rechecked_urls 规则：带 URL 的 supported 裁决无 rechecked_urls → 工具成功、audit 立即红 | 2026-12-27 批 B（readiness/verdicts 判据同源） | 2026-12-27 |
+| [BUG-1252](BUG-1252-record-verdicts-empty-batch-accepted.md) | review_record_verdicts 接受空裁决批次（raw="[]"）：total=0 也成功落盘，与 «每批至少一条裁决» 的参数描述矛盾 | 2026-12-27 批 B（readiness/verdicts 判据同源） | 2026-12-27 |
+| [BUG-1251](BUG-1251-record-verdicts-duplicate-claim-double-counts.md) | review_record_verdicts 接受同一 claim_id 跨批重复（同值）：total / counts 翻倍，且校验全绿 | 2026-12-27 批 B（readiness/verdicts 判据同源） | 2026-12-27 |
+| [BUG-1250](BUG-1250-record-verdicts-cross-round-child-reuse.md) | review_record_verdicts 允许跨轮复用同一 Critic child 会话：写出不可覆写的 verdicts-r2.json，audit 立即 not-verbatim（轮次坏掉无法修） | 2026-12-27 批 B（readiness/verdicts 判据同源） | 2026-12-27 |
+| [BUG-1239](BUG-1239-present-guard-readiness-v2-no-epoch-exemption.md) | present 守卫对历史 v2 PASS 无断代豁免：pre-contract 的 bundle 被拒，与门 A / hitl-answer 的 PRE-CONTRACT 口径冲突 | 2026-12-27 批 B（readiness/verdicts 判据同源） | 2026-12-27 |
 | [BUG-1247](BUG-1247-ask-guard-rejected-write-becomes-binding.md) | HITL2 写绑定取「最后一条 tool/call」而不看是否被拒/失败：一次被守卫拒掉的写会改掉绑定 | 2026-12-27 批 A（HITL2 守卫/写绑定） | 2026-12-27 |
 | [BUG-1246](BUG-1246-readiness-target-any-cwd-review-readiness.md) | isReadinessDeclarationTarget 兜底过宽：任何 cwd 下的 review/readiness.json（非 bundle 也）都被判为「禁裸写」 | 2026-12-27 批 A（HITL2 守卫/写绑定） | 2026-12-27 |
 | [BUG-1245](BUG-1245-ask-guard-quick-factual-ambiguous-unreachable.md) | HITL2 守卫多 bundle fail-closed 抢在 quick_factual 豁免之前：fail-closed 场景下豁免不可达，与注释 «显式不拦截» 矛盾 | 2026-12-27 批 A（HITL2 守卫/写绑定） | 2026-12-27 |

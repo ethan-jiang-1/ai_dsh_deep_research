@@ -498,6 +498,17 @@ export function verifyReadinessFinalBinding(input: {
   return { ok: true, status: 'bound' }
 }
 
+/** 浏览器/Node 共用 SHA-256（原始字节）：客户端核验 v3 终稿内容绑定的唯一摘要口径。 */
+export async function sha256HexOfBytes(bytes: Uint8Array): Promise<string> {
+  const digest = await globalThis.crypto.subtle.digest('SHA-256', new Uint8Array(bytes))
+  return [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, '0')).join('')
+}
+
+/** 测试/纯文本辅助：UTF-8 文本的字节摘要（客户端入口必须走 readBytes，不能走行分页文本）。 */
+export async function sha256HexOfText(text: string): Promise<string> {
+  return sha256HexOfBytes(new TextEncoder().encode(text))
+}
+
 /** 终局 readiness 的判据来源（声明件优先；散文只做副本；无 review/ 的旧场回退散文）。 */
 export interface ReadinessReading {
   readonly pass: boolean | null
@@ -583,6 +594,30 @@ export function reviewVerdictOf(reading: ReadinessReading, states: ReviewVerdict
   if (reading.source === 'missing' || reading.source === 'invalid') return 'unconfirmed'
   if (typeof reading.pass !== 'boolean') return 'unconfirmed'
   return reading.pass ? 'pass' : 'fail'
+}
+
+/**
+ * 把 v3 内容哈希绑定折进共享 ReviewVerdict：PASS 声明必须对 final.md 原始字节摘要成立，
+ * 失配/不可读降级 conflict（与 guards / MCP 同判）；v2 历史声明保持原判据。
+ */
+export function withReadinessFinalBinding(input: {
+  readonly reading: ReadinessReading
+  readonly declaration: ReadinessDeclaration | null | undefined
+  readonly actualFinalSha256: string | null | undefined
+}): ReadinessReading {
+  if (
+    input.reading.pass !== true
+    || input.declaration === null
+    || input.declaration === undefined
+    || input.declaration.version !== 3
+  ) return input.reading
+  const binding = verifyReadinessFinalBinding({
+    declaration: input.declaration,
+    actualFinalSha256: input.actualFinalSha256,
+    targetLabel: 'final.md',
+  })
+  if (binding.ok) return input.reading
+  return { ...input.reading, pass: false, source: 'mismatch', detail: binding.detail }
 }
 
 /**

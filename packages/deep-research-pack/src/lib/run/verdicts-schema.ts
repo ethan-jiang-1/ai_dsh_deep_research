@@ -258,6 +258,32 @@ export function parseRawVerdicts(raw: unknown): { ok: boolean; value: unknown } 
   return attempt(fenced[1] ?? '')
 }
 
+const stripZws = (s: unknown): string => textOfStrict(s).replace(/\p{Cf}/gu, '')
+
+/** 原文一致口径：去结尾空白与 Unicode 格式控制字符（\p{Cf}，含 \u200b-\u200d/\u2060/\ufeff）；内部字符不许改。 */
+export const normalizeVerbatim = (s: unknown): string => stripZws(s).replace(/\s+$/u, '')
+const FENCE_RE = /^\s*```(?:json)?[ \t]*\r?\n([\s\S]*?)\r?\n?```\s*$/iu
+const verbatimMatches = (raw: unknown, childText: unknown): boolean => {
+  const key = normalizeVerbatim(raw)
+  if (normalizeVerbatim(childText) === key) return true
+  if (FENCE_RE.test(textOfStrict(raw))) return false // raw 自己加围栏而 child 无围栏仍判 not-verbatim
+  const parsedRaw = parseRawVerdicts(stripZws(raw))
+  const parsedChild = parseRawVerdicts(stripZws(childText))
+  return parsedRaw.ok && parsedChild.ok && JSON.stringify(parsedRaw.value) === JSON.stringify(parsedChild.value)
+}
+
+/** 在助手正文序列里找下一条与 raw 逐字一致的正文（跨轮 cursor 单调，匹配后从 afterIndex+1 起）。 */
+export function nextVerbatimTextIndex(
+  raw: unknown,
+  texts: readonly unknown[],
+  afterIndex: number,
+): number {
+  for (let i = afterIndex + 1; i < texts.length; i += 1) {
+    if (verbatimMatches(raw, texts[i])) return i
+  }
+  return -1
+}
+
 /** 受核裁决投影（raw 与 verdicts 同形，便于逐字比较）。 */
 export function projectVerdict(v: unknown): Record<string, unknown> {
   const row = isPlainObject(v) ? v : {}
@@ -289,6 +315,10 @@ export function batchRawProjectionProblems(
   }
   if (!Array.isArray(rawParsed.value)) {
     problems.push({ code: 'raw-reparse', detail: `${where}：batches[${batchIndex}].raw 必须是裁决数组` })
+    return problems
+  }
+  if (rawParsed.value.length === 0) {
+    problems.push({ code: 'empty-batch', detail: `${where}：batches[${batchIndex}].raw 是空数组——每批至少一条裁决` })
     return problems
   }
   const rawIds = new Set<string>()
@@ -332,6 +362,30 @@ export function batchRawProjectionProblems(
   return problems
 }
 
+/** 与 claims 表相关的裁决规则（URL claim 的 supported/partially_supported 必须有 rechecked_urls）。 */
+export function verdictClaimRuleProblems(input: {
+  readonly claimsById: ReadonlyMap<string, ClaimRow>
+  readonly verdicts: readonly VerdictRow[]
+  readonly where: string
+}): AuditProblem[] {
+  const problems: AuditProblem[] = []
+  for (const verdict of input.verdicts) {
+    const claim = input.claimsById.get(verdict.claim_id)
+    if (
+      claim !== undefined
+      && claim.urls.length > 0
+      && (verdict.verdict === 'supported' || verdict.verdict === 'partially_supported')
+      && verdict.rechecked_urls.length === 0
+    ) {
+      problems.push({
+        code: 'verdict-invalid',
+        detail: `${input.where}：${verdict.claim_id} 带 URL 却没有任何 rechecked_urls——重抓记录是仲裁的锚`,
+      })
+    }
+  }
+  return problems
+}
+
 /**
  * 单文件 `review/verdicts-r<N>.json` 写后即时校验（零 IO、与离线 `auditClaimVerdicts` 同源）。
  */
@@ -357,7 +411,12 @@ export function validateVerdictsFile(text: string, expectedRound?: number): Audi
     }
   }
   const seenClaims = new Map<string, unknown>()
+  const seenClaimIds = new Set<string>()
   for (const verdict of doc.verdicts) {
+    if (seenClaimIds.has(verdict.claim_id)) {
+      problems.push({ code: 'verdict-duplicate', detail: `${where}：${verdict.claim_id} 出现重复裁决——同一轮每个 claim 只能有一条` })
+    }
+    seenClaimIds.add(verdict.claim_id)
     if (seenClaims.has(verdict.claim_id) && seenClaims.get(verdict.claim_id) !== verdict.verdict) {
       problems.push({
         code: 'verdict-conflict',

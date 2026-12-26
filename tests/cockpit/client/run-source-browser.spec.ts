@@ -63,6 +63,15 @@ function wire(
       const slice = lines.slice(offset - 1, offset - 1 + limit)
       return ok({ text: slice.join('\n'), lines: slice.length, eof: offset - 1 + slice.length >= lines.length, version })
     },
+    async readBytes(_sessionId, path) {
+      calls.push(['readBytes', path])
+      const errCode = errors[path]
+      if (errCode !== undefined) return failure(errCode)
+      const node = nodeAt(path)
+      if (node === undefined) return notFound()
+      if (typeof node !== 'string') return failure()
+      return ok({ data: new TextEncoder().encode(node), eof: true, version })
+    },
     async stat(_sessionId, path) {
       calls.push(['stat', path])
       const errCode = errors[path]
@@ -152,4 +161,20 @@ test('browserRunSource：listRuns 把根空路径映射成 .，无 mtime 时按�
   assert.equal(runs.ok, true)
   assert.deepEqual(runs.value.map(run => run.slug), ['a', 'b'])
   assert.deepEqual(runs.value.map(run => run.bucket), ['root', 'archive'])
+})
+
+// 负例留证 2026-12-27：BUG-1264 —— 行分页 read 丢末尾换行，v3 哈希必须走 readBytes 原始字节。
+test('browserRunSource：readBytes 原样返回带末尾换行的 final.md 字节', async () => {
+  const raw = '# Final\n\nBound body.\n'
+  const source = browserRunSource(wire({ drt_a: { 'final.md': raw } }), 'sess-1' as SessionId)
+  const opened = await openRun(source, 'drt_a')
+  assert.equal(opened.ok, true)
+  if (!opened.ok) return
+  const readBytes = opened.value.readBytes
+  assert.equal(readBytes !== undefined, true)
+  if (readBytes !== undefined) {
+    const bytes = await readBytes('final.md')
+    assert.equal(bytes.ok, true)
+    if (bytes.ok) assert.equal(new TextDecoder().decode(bytes.value), raw)
+  }
 })

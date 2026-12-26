@@ -330,6 +330,24 @@ export function latestWriteBundleSlugOf(
   return found
 }
 
+/** 本会话所有写过（write/edit/apply_patch 等）命中的 bundle slug 集；供 Lead 归属核验。 */
+export function writeBundleSlugsOf(
+  events: readonly unknown[],
+  slugRe: RegExp,
+  options: SlugExtractionOptions = {},
+): ReadonlySet<string> {
+  const slugs = new Set<string>()
+  for (const event of ownSessionEventsOf(events)) {
+    const e = asRecord(event)
+    if (e === null || e.type !== 'tool/call') continue
+    const data = asRecord(e.data)
+    if (data === null || typeof data.name !== 'string' || !WRITE_TOOLS.has(data.name)) continue
+    const slug = extractSlugFromToolArgs(data.name, data.arguments, slugRe, options)
+    if (slug !== null) slugs.add(slug)
+  }
+  return slugs
+}
+
 function toolResultCallIdOf(data: Record<string, unknown>): string | null {
   const message = asRecord(data.message)
   const direct = message?.toolCallId

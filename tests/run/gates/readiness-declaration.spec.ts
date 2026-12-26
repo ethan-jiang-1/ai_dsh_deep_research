@@ -21,9 +21,12 @@ import {
   decisionsLines,
   parseReadinessDeclaration,
   readinessOfSources,
+  reviewVerdictOf,
   runTypeFromQuestionText,
+  sha256HexOfText,
   verdictAnalysisOf,
   verifyReadinessFinalBinding,
+  withReadinessFinalBinding,
 } from '../../../packages/deep-research-pack/src/lib/review/review-readiness.ts'
 import { deliveryGate } from '../../../checks/lib/gates/node-gate-delivery-gate.ts'
 import { withCompleteBundle } from './node-gate-helpers.ts'
@@ -422,4 +425,29 @@ test('M1.1 v3 声明与 verifyReadinessFinalBinding：正反例、v2 兼容与�
   })
   assert.equal(verMismatch.ok, false)
   if (!verMismatch.ok) assert.equal(verMismatch.reason, 'version_mismatch')
+})
+
+// 负例留证 2026-12-27：BUG-1264 —— 客户端共享阅读判据也要把 v3 PASS 绑定到 final.md 哈希；
+// 失配必须 conflict，v2 历史声明不套 v3 判据。
+test('BUG-1264 withReadinessFinalBinding：v3 哈希失配降级 conflict，v2 保持原判据', async () => {
+  const counts = { critical: 0, major: 0, minor: 0, unverified: 0, rechecked_urls: 1 }
+  const draft = '# Final\n\nBound text.\n'
+  const sha = await sha256HexOfText(draft)
+  const v3 = { version: 3, readiness: 'PASS', conditional: false, round: 1, at: '2026-12-27T00:00:00.000Z', counts, finalSha256: sha, finalRef: 1 }
+  const parsed = parseReadinessDeclaration(JSON.stringify(v3))
+  assert.equal(parsed.ok, true)
+  if (!parsed.ok) return
+  const reading = readinessOfSources({ reviewText: '# Review\nreadiness: PASS\n', declarationText: JSON.stringify(v3), hasReviewDir: true })
+  assert.equal(reviewVerdictOf(reading), 'pass')
+  assert.equal(reviewVerdictOf(withReadinessFinalBinding({ reading, declaration: parsed.value, actualFinalSha256: sha })), 'pass')
+  const bad = withReadinessFinalBinding({ reading, declaration: parsed.value, actualFinalSha256: await sha256HexOfText(`${draft} `) })
+  assert.equal(bad.pass, false)
+  assert.equal(reviewVerdictOf(bad), 'conflict')
+
+  const v2 = { version: 2, readiness: 'PASS', conditional: false, counts }
+  const parsedV2 = parseReadinessDeclaration(JSON.stringify(v2))
+  assert.equal(parsedV2.ok, true)
+  if (!parsedV2.ok) return
+  const readingV2 = readinessOfSources({ reviewText: '# Review\nreadiness: PASS\n', declarationText: JSON.stringify(v2), hasReviewDir: true })
+  assert.equal(withReadinessFinalBinding({ reading: readingV2, declaration: parsedV2.value, actualFinalSha256: null }), readingV2)
 })

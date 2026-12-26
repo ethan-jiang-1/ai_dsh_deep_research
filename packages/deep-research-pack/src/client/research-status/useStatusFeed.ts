@@ -27,7 +27,14 @@ import { decodeDeliveredReceipt, deliveryFromReceipt, finalVersionOfPath, latest
 import { runHealthOf } from '../../lib/run/health.ts'
 import { finalAvailabilityOf, useFinalAvailability } from '../contract/final-availability-store.ts'
 import { isRerunPendingDelivery, runVersionFaceOf, type RunVersionFace } from '../../lib/run/run-version.ts'
-import { parseReadinessDeclaration, readinessOfSources, reviewVerdictOf, type ReviewVerdict } from '../../lib/review/review-readiness.ts'
+import {
+  parseReadinessDeclaration,
+  readinessOfSources,
+  reviewVerdictOf,
+  sha256HexOfBytes,
+  withReadinessFinalBinding,
+  type ReviewVerdict,
+} from '../../lib/review/review-readiness.ts'
 import type { TeamProjection } from '@deepseek-ai/dsh-agent-team/client'
 import { canOpenMemberSession, deriveTeamMembers, type DerivedTeamMember } from '../../lib/events/team-members.ts'
 import { useMemberActivity } from './useMemberActivity.ts'
@@ -390,9 +397,22 @@ export function useStatusFeed(props: ResearchStatusTabProps): StatusFeed {
         const reviewText = reviewArt.state === 'ok' ? reviewArt.text : null
         const declarationText = readinessArt.state === 'ok' ? readinessArt.text : null
         const reading = readinessOfSources({ reviewText, declarationText, hasReviewDir: names.has('review') })
+        const needsFinalBinding = readinessArt.state === 'ok' && readinessArt.value?.version === 3 && reading.pass === true
+        let actualFinalSha256: string | null = null
+        if (needsFinalBinding && view.readBytes !== undefined) {
+          const bytes = await view.readBytes('final.md', { signal })
+          if (isAborted()) return
+          if (bytes.ok) actualFinalSha256 = await sha256HexOfBytes(bytes.value)
+          if (isAborted()) return
+        }
+        const reviewReading = withReadinessFinalBinding({
+          reading,
+          declaration: readinessArt.state === 'ok' ? readinessArt.value : null,
+          actualFinalSha256,
+        })
         // 结论未定：空/读失败的 review 或 readiness 声明；或 readiness 的 missing/invalid/mismatch/ambiguous。
         // 不把非 declaration/prose 的 source 折成 null 后让步骤条按 read ok 给 ✓（BUG-363/366）。
-        const nextReviewVerdict = reviewVerdictOf(reading, { review: reviewArt.state, readiness: readinessArt.state })
+        const nextReviewVerdict = reviewVerdictOf(reviewReading, { review: reviewArt.state, readiness: readinessArt.state })
         const reviewFail = (() => {
           switch (nextReviewVerdict) {
             case 'fail': return true
@@ -438,7 +458,7 @@ export function useStatusFeed(props: ResearchStatusTabProps): StatusFeed {
           receiptDelivery: nextReceiptDelivery,
           receiptDangling: danglingReceipt,
           reviewVerdict: nextReviewVerdict,
-          reviewDetail: reading.detail ?? null,
+          reviewDetail: reviewReading.detail ?? null,
           reads: {
             bundle: 'ok',
             question: questionArt.state,

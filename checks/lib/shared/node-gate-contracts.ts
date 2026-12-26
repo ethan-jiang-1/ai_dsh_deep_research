@@ -2,7 +2,7 @@
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { contractEpochOf, deliveryDate, epochDateOf, runSchemaOf } from '../gates/schema-scan-core.ts'
+import { contractEpochOf, deliveryDate, runSchemaOf } from '../gates/schema-scan-core.ts'
 import {
   decisionsLines,
   parseReadinessDeclaration,
@@ -13,6 +13,10 @@ import {
 } from '../../../packages/deep-research-pack/src/lib/review/review-readiness.ts'
 import { stripBom } from '../../../packages/deep-research-pack/src/lib/shared/text-fold.ts'
 import { maskMarkdownLines } from '../../../packages/deep-research-pack/src/lib/shared/markdown-mask.ts'
+import {
+  isPreReadinessBindingContract,
+  READINESS_BINDING_CONTRACT_DATE,
+} from '../../../packages/deep-research-pack/src/host/bundle-date.ts'
 
 /** 门 L 契约日（2026-10-03 = RFC wave0-leads-polish 落地日；此前交付的 bundle 不追溯）。 */
 export const LEADS_CONTRACT_DATE = '2026-10-03'
@@ -45,20 +49,7 @@ export const TOPICS_CONTRACT_DATE = '2026-11-18'
  *  此前交付的 plan 形态不追溯）。 */
 export const PLAN_CONTRACT_DATE = '2026-11-18'
 
-/** 门 A 内容绑定契约日（2026-12-26 = M1.1 路径 β 落地日：`review/readiness.json` v3 绑定 `finalSha256`；
- *  v3 永不豁免，历史 v2 按 `epochDateOf(bundleDir)` 断代为 PRE-CONTRACT，不翻旧账）。 */
-export const READINESS_BINDING_CONTRACT_DATE = '2026-12-26'
-
-/**
- * 历史 v2 `review/readiness.json` 内容绑定断代判定：
- * 按 `epochDateOf(bundleDir)`（schema: 2 读 `created:`，旧场读 `contract:`，无 run.md 回退 `deliveryDate`）
- * 对照 `READINESS_BINDING_CONTRACT_DATE`；v3 声明永不调用本豁免。
- */
-export function isPreReadinessBindingContract(bundleDir: string, asOf?: string | null): boolean {
-  const epoch = epochDateOf(bundleDir)
-  const date = asOf ?? (epoch === null ? deliveryDate(bundleDir) : epoch === '' ? '9999-12-31' : epoch)
-  return date !== null && date < READINESS_BINDING_CONTRACT_DATE
-}
+export { isPreReadinessBindingContract, READINESS_BINDING_CONTRACT_DATE }
 
 /** 断代判定（各门共用形状）：整数契约（run.md 的 `schema:`）优先——schema ≥ 当前版本 = 现行契约，
  *  与日期无关；更小的整数契约 = 旧形态。无 schema 的旧 bundle 才回退日期：asOf 注入优先，其次

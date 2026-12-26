@@ -3102,6 +3102,49 @@ test('BUG-1240, BUG-1241, BUG-1242, BUG-1243, BUG-1244, BUG-1245, BUG-1246, BUG-
   )
 })
 
+// 负例留证 2026-12-27：BUG-1239 —— present 守卫对 pre-contract 历史 v2 PASS 必须断代放行，
+// 契约日后 v2 仍拒，v3 哈希失配任何日期都不豁免。
+test('BUG-1239 present 守卫：v2 历史声明按契约日断代，v3 失配永不豁免', async () => {
+  const cwd = makeWorkspace()
+  const h = await createRuntimeHarness(cwd)
+  try {
+    const lead = h.makeAgent('a-1239-lead', { preset: 'lead' })
+    const pre = seedValidBundle(cwd, 'drt_pre')
+    writeFileSync(join(pre, 'run.md'), '- schema: 2\n- created: 2026-12-20\n- phase: delivery\n')
+    writeFileSync(join(pre, 'review', 'readiness.json'), JSON.stringify({
+      version: 2,
+      readiness: 'PASS',
+      conditional: false,
+      counts: { critical: 0, major: 0, minor: 0, unverified: 0, rechecked_urls: 0 },
+    }))
+    const preFiles = [
+      { path: 'drt_pre/final/readable-v1.md' },
+      { path: 'drt_pre/final/v1.md' },
+    ]
+    const preOk = await h.runTool('present', { files: preFiles }, lead)
+    assert.equal(preOk.isError, false, `pre-contract v2 PASS 应放行：${String(preOk.error?.message)}`)
+
+    writeFileSync(join(pre, 'run.md'), '- schema: 2\n- created: 2026-12-27\n- phase: delivery\n')
+    const late = await h.runTool('present', { files: preFiles }, lead)
+    assert.equal(late.isError, true, '契约日后 v2 PASS 仍须拒')
+    assert.match(late.error?.message ?? '', /v2|finalSha256|review_submit_readiness/)
+
+    const v3 = seedValidBundle(cwd, 'drt_v3')
+    writeFileSync(join(v3, 'run.md'), '- schema: 2\n- created: 2026-12-20\n- phase: delivery\n')
+    writeFileSync(join(v3, 'final', 'v1.md'), `${readFileSync(join(v3, 'final', 'v1.md'), 'utf8')} `)
+    const mismatch = await h.runTool('present', {
+      files: [
+        { path: 'drt_v3/final/readable-v1.md' },
+        { path: 'drt_v3/final/v1.md' },
+      ],
+    }, lead)
+    assert.equal(mismatch.isError, true, 'v3 内容哈希失配不得被契约日豁免')
+    assert.match(mismatch.error?.message ?? '', /哈希|finalSha256|不一致/)
+  } finally {
+    await h.ctx.fiber.dispose()
+  }
+})
+
 // 负例留证 2026-12-27：BUG-1241 —— 工作区内 symlink bundle 被 listDrtBundlesSync 过滤导致
 // 放行/查错 bundle；越界 symlink 必须 fail-closed。修复前两个断言都红。
 test('BUG-1241: HITL2 守卫跟随工作区内 symlink bundle，越界 symlink fail-closed', async () => {

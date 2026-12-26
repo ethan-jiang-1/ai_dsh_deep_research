@@ -12,7 +12,14 @@ import { questionBodyLineOf, isEvidenceCardName } from '../run/artifact-content.
 import { readArtifact, type JsonDecoder } from '../run/artifact-read.ts'
 import { decodeDeliveredReceipt, deliveryFromReceipt, finalVersionOf, readableVersionOf, receiptDeclaredVersionOf } from '../run/final-target.ts'
 import { openRun, type RunSource, type RunView } from '../run/run-context.ts'
-import { readinessOfSources, reviewVerdictOf, type ReviewVerdict } from '../review/review-readiness.ts'
+import {
+  parseReadinessDeclaration,
+  readinessOfSources,
+  reviewVerdictOf,
+  sha256HexOfBytes,
+  withReadinessFinalBinding,
+  type ReviewVerdict,
+} from '../review/review-readiness.ts'
 
 export type RunLocation = 'active' | 'archive' | 'abandoned'
 
@@ -244,7 +251,23 @@ export async function scanRunsCatalog(source: RunSource, signal?: AbortSignal): 
             declarationText: declRead?.state === 'ok' && declRead.text !== null ? declRead.text : undefined,
             hasReviewDir,
           })
-          verdict = reviewVerdictOf(reading, {
+          let reviewReading = reading
+          const parsedDecl = declRead?.state === 'ok' && declRead.text !== null
+            ? parseReadinessDeclaration(declRead.text)
+            : null
+          if (parsedDecl?.ok === true && parsedDecl.value.version === 3 && reading.pass === true) {
+            let actualFinalSha256: string | null = null
+            if (view.readBytes !== undefined) {
+              const bytes = await view.readBytes('final.md', listOpts)
+              if (bytes.ok) actualFinalSha256 = await sha256HexOfBytes(bytes.value)
+            }
+            reviewReading = withReadinessFinalBinding({
+              reading,
+              declaration: parsedDecl.value,
+              actualFinalSha256,
+            })
+          }
+          verdict = reviewVerdictOf(reviewReading, {
             ...(revRead ? { review: revRead.state } : {}),
             ...(declRead ? { readiness: declRead.state } : {}),
           })

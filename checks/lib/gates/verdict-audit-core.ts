@@ -24,9 +24,12 @@ import {
   VERDICT_VALUES,
   batchRawProjectionProblems,
   isHttpUrl,
+  nextVerbatimTextIndex,
+  normalizeVerbatim,
   parseClaims,
   parseRawVerdicts,
   parseVerdicts,
+  verdictClaimRuleProblems,
   type AuditProblem,
   type ClaimRow,
   type ClaimsParseResult,
@@ -40,6 +43,7 @@ export {
   MAX_ROUNDS,
   VERDICT_VALUES,
   isHttpUrl,
+  normalizeVerbatim,
   parseClaims,
   parseRawVerdicts,
   parseVerdicts,
@@ -106,19 +110,6 @@ export const normalizeText = (s: unknown): string => textOfStrict(s).replace(/\s
 
 /** 去掉 `[来源: …]` 标记再归一——claim 是从 final 抄的句子，标记不该影响「表内条目真实」。 */
 export const stripCitations = (text: unknown): string => normalizeText(textOfStrict(text).replace(/\[(?:来源|source)\s*[:：][^\]]*\]/giu, ' '))
-
-/** 原文一致口径：去结尾空白与 Unicode 格式控制字符（\p{Cf}，含 \u200b-\u200d/\u2060/\ufeff）；内部字符不许改（BUG-485 / EXP-043）。 */
-const stripZws = (s: unknown): string => textOfStrict(s).replace(/\p{Cf}/gu, '')
-export const normalizeVerbatim = (s: unknown): string => stripZws(s).replace(/\s+$/u, '')
-const FENCE_RE = /^\s*```(?:json)?[ \t]*\r?\n([\s\S]*?)\r?\n?```\s*$/iu
-const verbatimMatches = (raw: unknown, childText: unknown): boolean => {
-  const key = normalizeVerbatim(raw)
-  if (normalizeVerbatim(childText) === key) return true
-  if (FENCE_RE.test(textOfStrict(raw))) return false // raw 自己加围栏而 child 无围栏仍判 not-verbatim
-  const parsedRaw = parseRawVerdicts(stripZws(raw))
-  const parsedChild = parseRawVerdicts(stripZws(childText))
-  return parsedRaw.ok && parsedChild.ok && JSON.stringify(parsedRaw.value) === JSON.stringify(parsedChild.value)
-}
 
 /** 文本 sha256（claims / verdicts 文件哈希的唯一实现；门禁报告消费）。 */
 export const sha256Text = (text: unknown): string => createHash('sha256').update(textOfStrict(text), 'utf8').digest('hex')
@@ -366,14 +357,11 @@ export function auditClaimVerdicts({
       if (verdict.verdict === 'unsupported' && !nonEmptyString(verdict.reason)) {
         add('verdict-invalid', `${where}：${verdict.claim_id} 判 unsupported 但没有 reason`)
       }
-      if (claim !== undefined && claim.urls.length > 0 && (verdict.verdict === 'supported' || verdict.verdict === 'partially_supported')
-        && verdict.rechecked_urls.length === 0) {
-        add('verdict-invalid', `${where}：${verdict.claim_id} 带 URL 却没有任何 rechecked_urls——重抓记录是仲裁的锚`)
-      }
       if (!Number.isSafeInteger(verdict.batch) || verdict.batch < 0 || verdict.batch >= round.batches.length) {
         add('batch-orphan', `${where}：${verdict.claim_id} 的 batch=${JSON.stringify(verdict.batch)} 越界（批次 ${round.batches.length} 个）`)
       }
     }
+    problems.push(...verdictClaimRuleProblems({ claimsById: byId, verdicts: round.verdicts, where }))
     for (const [bi, batch] of round.batches.entries()) {
       const fileItems = round.verdicts.filter(v => v.batch === bi)
       problems.push(...batchRawProjectionProblems(where, bi, batch.raw, fileItems))
@@ -407,10 +395,7 @@ export function auditClaimVerdicts({
         if (VERIFIER_WRITE_TOOLS.has(tool)) add('verifier-wrote', `${where}：验证者会话调过 ${tool}（只读纪律是任务形状，调用即红）`)
       }
       const texts = Array.isArray(facts.assistantTexts) ? facts.assistantTexts : []
-      let matched = -1
-      for (let i = (cursor.get(batch.session) ?? -1) + 1; i < texts.length; i += 1) {
-        if (verbatimMatches(batch.raw, texts[i])) { matched = i; break }
-      }
+      const matched = nextVerbatimTextIndex(batch.raw, texts, cursor.get(batch.session) ?? -1)
       if (matched < 0) {
         add('not-verbatim', `${where}：batches[${bi}].raw 与该会话第 ${String((cursor.get(batch.session) ?? -1) + 2)} 条起的助手正文都不逐字相等——裁决必须原文落盘，且按轮次先后对应`)
       } else {

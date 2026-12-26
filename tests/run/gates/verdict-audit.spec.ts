@@ -260,6 +260,11 @@ test('claim 带 URL 而 supported 没记 rechecked_urls → verdict-invalid', ()
   assert.ok(codes(result).includes('verdict-invalid'))
 })
 
+test('空 raw 批次 → empty-batch（与 review_record_verdicts 同源）', () => {
+  const result = auditClaimVerdicts(fixture({ raw: '[]', verdicts: [] }))
+  assert.ok(codes(result).includes('empty-batch'))
+})
+
 test('解析投影与 raw 原文不一致（手改表）→ raw-reparse', () => {
   const result = auditClaimVerdicts(fixture({ verdicts: [{ ...withBatch(ITEM), quote: '改过的引文' }] }))
   assert.ok(codes(result).includes('raw-reparse'))

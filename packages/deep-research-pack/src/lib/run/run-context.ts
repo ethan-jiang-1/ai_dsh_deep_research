@@ -63,6 +63,8 @@ export interface RunSource {
   readonly root?: string
   list(dir: string, opts?: { readonly signal?: AbortSignal }): Promise<Outcome<readonly Entry[]>>
   read(path: string, opts: { readonly offset: number; readonly limit: number; readonly signal?: AbortSignal }): Promise<Outcome<Page>>
+  /** 原始字节读面（v3 readiness 内容绑定用；缺省 = 不能核 v3 哈希）。 */
+  readBytes?(path: string, opts?: { readonly signal?: AbortSignal }): Promise<Outcome<Uint8Array>>
   version(path: string, opts?: { readonly signal?: AbortSignal }): Promise<Outcome<string>>
 }
 
@@ -78,6 +80,7 @@ export interface RunView {
   hasFile(name: string): boolean
   list(dir?: string, opts?: { readonly signal?: AbortSignal }): Promise<Outcome<readonly Entry[]>>
   read(name: string, opts?: { readonly signal?: AbortSignal }): Promise<Outcome<TextFile>>
+  readBytes?(name: string, opts?: { readonly signal?: AbortSignal }): Promise<Outcome<Uint8Array>>
   version(name: string, opts?: { readonly signal?: AbortSignal }): Promise<Outcome<string>>
 }
 
@@ -213,6 +216,7 @@ export async function openRun(source: RunSource, ref: string, opts?: { readonly 
     const entries = listed.value
     const names = new Set(entries.map(entry => entry.name))
     const files = new Set(entries.filter(entry => entry.type === 'file').map(entry => entry.name))
+    const sourceReadBytes = source.readBytes
     const view: RunView = {
       slug: parsed.slug,
       dir,
@@ -281,6 +285,13 @@ export async function openRun(source: RunSource, ref: string, opts?: { readonly 
           },
         }
       },
+      ...(sourceReadBytes === undefined ? {} : {
+        readBytes: async (name: string, readOpts?: { readonly signal?: AbortSignal }) => {
+          const rel = safeFile(name)
+          if (rel === null) return { ok: false as const, reason: 'unreadable' as const, detail: `invalid path: ${name}` }
+          return sourceReadBytes.call(source, `${dir}/${rel}`, readOpts)
+        },
+      }),
       version: async (name, versionOpts) => {
         const rel = safeFile(name)
         if (rel === null) return { ok: false, reason: 'unreadable', detail: `invalid path: ${name}` }

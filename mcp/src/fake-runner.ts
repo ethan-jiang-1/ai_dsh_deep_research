@@ -197,6 +197,7 @@ export class FakeResearchRunner implements ResearchRunner {
         `- Prompt: ${ctx.promptText}`,
         '',
       ].join('\n')
+      writeFileSync(join(bundleDir, 'final.md'), reportBody)
       writeFileSync(finalPath, reportBody)
       writeFileSync(readablePath, reportBody)
       const finalSha256 = createHash('sha256').update(Buffer.from(reportBody, 'utf8')).digest('hex')

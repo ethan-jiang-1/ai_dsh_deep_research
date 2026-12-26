@@ -18,6 +18,7 @@ import {
 } from '../../../../packages/deep-research-pack/src/client/research-final/useFinalBundleLoader.ts'
 import { loadFinalBundleArtifacts } from '../../../../packages/deep-research-pack/src/client/research-final/brief-status.ts'
 import { finalReadPlan } from '../../../../packages/deep-research-pack/src/lib/run/final-target.ts'
+import { sha256HexOfText } from '../../../../packages/deep-research-pack/src/lib/review/review-readiness.ts'
 import { flushUi, loadRtl, makeMaliciousRunSource } from '../../client-dom-helpers.ts'
 
 async function makeSampleData(slug: string, body: string): Promise<FinalBundleData> {
@@ -129,4 +130,40 @@ test('useFinalBundleLoader：正常加载进 ready、切文档触发 onDocChange
     view.unmount()
     rtl.cleanup()
   }
+})
+
+// 负例留证 2026-12-27：BUG-1264 —— 终稿页签的 v3 PASS 必须核 final.md 哈希；失配显示 conflict。
+test('BUG-1264 loadFinalBundleArtifacts：v3 PASS 的 final.md 哈希失配降级 conflict', async () => {
+  const finalText = '# Final\n\nBound body.\n'
+  const sha = await sha256HexOfText(finalText)
+  const readiness = JSON.stringify({
+    version: 3, readiness: 'PASS', conditional: false, round: 1, at: '2026-12-27T00:00:00.000Z',
+    counts: { critical: 0, major: 0, minor: 0, unverified: 0, rechecked_urls: 1 },
+    finalSha256: sha, finalRef: 1,
+  })
+  const treeFor = (draft: string) => ({
+    drt_demo: {
+      'final.md': draft,
+      'review.md': '# Review\nreadiness: PASS\n',
+      review: { 'readiness.json': readiness },
+      final: { 'v1.md': finalText, 'readable-v1.md': finalText },
+    },
+  })
+  const plan = finalReadPlan('drt_demo/final.md')!
+  const load = async (draft: string) => {
+    const { source } = makeMaliciousRunSource({ tree: treeFor(draft) })
+    return loadFinalBundleArtifacts({
+      runSource: source,
+      plan,
+      userSelectedView: false,
+      currentView: 'reader',
+      signal: new AbortController().signal,
+    })
+  }
+  const good = await load(finalText)
+  assert.equal(good.ok, true)
+  if (good.ok) assert.equal(good.reviewVerdict, 'pass')
+  const bad = await load(`${finalText} `)
+  assert.equal(bad.ok, true)
+  if (bad.ok) assert.equal(bad.reviewVerdict, 'conflict')
 })

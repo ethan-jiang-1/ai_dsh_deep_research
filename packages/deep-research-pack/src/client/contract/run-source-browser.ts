@@ -14,13 +14,19 @@
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { Entry, Outcome, Page, RunSource } from '../../lib/run/run-context.ts'
 
-/** `remote.workspaceFiles` 的结构性子集（只取本适配器用到的三个方法；测试可传裸对象）。 */
+/** `remote.workspaceFiles` 的结构性子集（list/read/stat + 可选 readBytes；测试可传裸对象）。 */
 export interface WorkspaceFilesLike {
   list(sessionId: SessionId, path: string, signal: AbortSignal): Promise<RemoteResult>
   read(
     sessionId: SessionId,
     path: string,
     options: { readonly offset?: number; readonly limit?: number },
+    signal: AbortSignal,
+  ): Promise<RemoteResult>
+  readBytes?(
+    sessionId: SessionId,
+    path: string,
+    options: { readonly range?: { readonly offset?: number; readonly length?: number }; readonly baseFile?: string },
     signal: AbortSignal,
   ): Promise<RemoteResult>
   stat(sessionId: SessionId, path: string, signal: AbortSignal): Promise<RemoteResult>
@@ -40,6 +46,16 @@ const unreadable = (detail: string): Outcome<never> => ({ ok: false, reason: 'un
 
 function codeOf(result: RemoteResult): string {
   return typeof result.error?.code === 'string' ? result.error.code : ''
+}
+
+function bytesOf(raw: unknown): Uint8Array | null {
+  if (raw instanceof Uint8Array) return raw
+  if (raw instanceof ArrayBuffer) return new Uint8Array(raw)
+  if (ArrayBuffer.isView(raw)) return new Uint8Array(raw.buffer, raw.byteOffset, raw.byteLength)
+  if (Array.isArray(raw) && raw.every(byte => typeof byte === 'number' && byte >= 0 && byte <= 255)) {
+    return Uint8Array.from(raw as number[])
+  }
+  return null
 }
 
 function failureOf(result: RemoteResult, what: string): Outcome<never> {
@@ -109,6 +125,21 @@ export function browserRunSource(files: WorkspaceFilesLike, sessionId: SessionId
         ...(typeof record.version === 'string' ? { version: record.version } : {}),
       }
       return { ok: true, value: page }
+    },
+    async readBytes(path, opts) {
+      const readBytes = files.readBytes
+      if (typeof readBytes !== 'function') return unreadable(`readBytes ${path}: unavailable`)
+      let result: RemoteResult
+      try {
+        result = await readBytes.call(files, sessionId, path, {}, opts?.signal ?? NEVER_ABORTED)
+      } catch (cause) {
+        return unreadable(`readBytes ${path}: ${String(cause)}`)
+      }
+      if (!result.ok) return failureOf(result, `readBytes ${path}`)
+      const value = result.value
+      if (typeof value !== 'object' || value === null) return unreadable(`readBytes ${path}: malformed value`)
+      const data = bytesOf(Reflect.get(value, 'data'))
+      return data === null ? unreadable(`readBytes ${path}: malformed bytes`) : { ok: true, value: data }
     },
     async version(path, opts) {
       let result: RemoteResult

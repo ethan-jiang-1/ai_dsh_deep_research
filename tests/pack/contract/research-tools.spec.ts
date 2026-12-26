@@ -144,6 +144,10 @@ test('M1.3 review_record_verdicts：2 批 Critic 日志无损拼装直过 auditC
 
   const leadId = 'lead-run-1'
   const observed = new Map<string, FakeObservedSession>([
+    [leadId, {
+      header: { id: leadId, agentPreset: 'lead', delegationDepth: 0, cwd: ws },
+      events: [{ type: 'tool/call', data: { name: 'write', arguments: JSON.stringify({ file_path: 'drt_demo/question.md' }) } }],
+    }],
     ['child-b1', {
       header: { id: 'child-b1', agentPreset: 'critic', delegationDepth: 1, parentSession: leadId, cwd: ws },
       events: [{ type: 'assistant/message', data: { message: { content: [{ type: 'text', text: batch1Raw }] } } }],
@@ -238,9 +242,9 @@ test('M1.3 review_record_verdicts：2 批 Critic 日志无损拼装直过 auditC
         'child-b1': parseSessionFacts(makeChildJsonl(observed.get('child-b1')!)),
         'child-b2': parseSessionFacts(makeChildJsonl(observed.get('child-b2')!)),
       },
-      bundleSlug: 'drt_demo',
+      bundleSlug: 'demo',
       parentSessions: {
-        [leadId]: { preset: 'lead', depth: 0, parentSession: null, assistantTexts: [], toolNames: ['write'], boundSlugs: ['drt_demo'], cwd: ws },
+        [leadId]: { preset: 'lead', depth: 0, parentSession: null, assistantTexts: [], toolNames: ['write'], boundSlugs: ['demo'], cwd: ws },
       },
     })
     assert.equal(audit.problems.length, 0, `auditClaimVerdicts 必须 0 问题：${JSON.stringify(audit.problems)}`)
@@ -255,6 +259,118 @@ test('M1.3 review_record_verdicts：2 批 Critic 日志无损拼装直过 auditC
     })
     assert.equal(overwrite.isError, true)
     assert.match(JSON.stringify(overwrite.content), /\[RT_VERDICTS_EXISTS\]/)
+  } finally {
+    await ctx.fiber.dispose()
+    rmSync(ws, { recursive: true, force: true })
+  }
+})
+
+// 负例留证 2026-12-27：BUG-1250 —— review_record_verdicts 写入前按前轮 verdicts 与 assistantTexts 复算 child cursor。
+// 负例留证 2026-12-27：BUG-1251 —— 同一 claim_id 在同轮跨 batch 重复（同值）必须拒写。
+// 负例留证 2026-12-27：BUG-1252 —— 空裁决 batch（raw="[]"）必须拒写。
+// 负例留证 2026-12-27：BUG-1253 —— URL claim 的 supported 裁决缺 rechecked_urls 必须拒写。
+// 负例留证 2026-12-27：BUG-1257 —— 当前 Lead 未写过目标 bundle 时不得记录其 Critic 裁决。
+test('BUG-1250, BUG-1251, BUG-1252, BUG-1253, BUG-1257 review_record_verdicts：落盘前同源判据矩阵', async () => {
+  const ws = mkdtempSync(join(tmpdir(), 'dr-rt-verdicts-b-'))
+  const bundle = join(ws, 'drt_demo')
+  const otherBundle = join(ws, 'drt_other')
+  const finalText = '# Final Report\n\n核心结论一已由官网证实 [来源: evidence/e1.md]。\n'
+  const claimsJson = JSON.stringify({
+    version: 2,
+    finalRef: 1,
+    claims: [{ id: 'C1', text: '核心结论一已由官网证实', critical: true, topics: ['T1'], evidence: ['evidence/e1.md'], urls: ['https://example.com/1'] }],
+  })
+  for (const dir of [bundle, otherBundle]) {
+    mkdirSync(join(dir, 'review'), { recursive: true })
+    mkdirSync(join(dir, 'final'), { recursive: true })
+    writeFileSync(join(dir, 'final.md'), finalText)
+    writeFileSync(join(dir, 'final', 'v1.md'), finalText)
+    writeFileSync(join(dir, 'review', 'claims.json'), claimsJson)
+  }
+  const goodRaw = JSON.stringify([{
+    claim_id: 'C1', verdict: 'supported', quote: '官网确认核心结论一',
+    rechecked_urls: ['https://example.com/1'], source_tier_ok: true,
+  }])
+  const newRaw = JSON.stringify([{
+    claim_id: 'C1', verdict: 'supported', quote: '官网再次确认核心结论一',
+    rechecked_urls: ['https://example.com/1'], source_tier_ok: true,
+  }])
+  const missingUrlRaw = JSON.stringify([{ claim_id: 'C1', verdict: 'supported', quote: '官网确认核心结论一', source_tier_ok: true }])
+  const duplicateRaw = JSON.stringify([
+    { claim_id: 'C1', verdict: 'supported', quote: '官网确认核心结论一', rechecked_urls: ['https://example.com/1'], source_tier_ok: true },
+    { claim_id: 'C1', verdict: 'supported', quote: '官网确认核心结论一', rechecked_urls: ['https://example.com/1'], source_tier_ok: true },
+  ])
+  const leadId = 'lead-verdicts-b'
+  const assistant = (text: string) => ({
+    type: 'assistant/message',
+    data: { message: { content: [{ type: 'text', text }] } },
+  })
+  const child = (id: string, raw: string): FakeObservedSession => ({
+    header: { id, agentPreset: 'critic', delegationDepth: 1, parentSession: leadId, cwd: ws },
+    events: [assistant(raw)],
+  })
+  const observed = new Map<string, FakeObservedSession>([
+    [leadId, {
+      header: { id: leadId, agentPreset: 'lead', delegationDepth: 0, cwd: ws },
+      events: [{ type: 'tool/call', data: { name: 'write', arguments: JSON.stringify({ file_path: 'drt_demo/question.md' }) } }],
+    }],
+    ['child-good', child('child-good', goodRaw)],
+    ['child-missing-url', child('child-missing-url', missingUrlRaw)],
+    ['child-empty', child('child-empty', '[]')],
+    ['child-dup', child('child-dup', duplicateRaw)],
+  ])
+  const ctx = await mountToolsHarness(observed)
+  try {
+    const lead = makeAgent(leadId, ws, 'lead')
+    const call = async (args: Record<string, unknown>, tag: string) => executeModelToolFixture(ctx, {
+      callId: ToolCallId(`c-verdict-b-${tag}`),
+      name: 'review_record_verdicts',
+      arguments: { bundle: 'drt_demo', ...args },
+      agent: lead,
+      signal: new AbortController().signal,
+    })
+    const r1Path = join(bundle, 'review', 'verdicts-r1.json')
+    const r2Path = join(bundle, 'review', 'verdicts-r2.json')
+
+    // 1253：URL claim 的 supported 缺 rechecked_urls 必须拒写。
+    const missingUrl = await call({ round: 1, sessions: ['child-missing-url'] }, 'missing-url')
+    assert.equal(missingUrl.isError, true)
+    assert.match(JSON.stringify(missingUrl.content), /rechecked_urls|RT_VERDICTS_SCHEMA_FAILED/)
+    assert.equal(existsSync(r1Path), false)
+
+    // 1252：空裁决批次必须拒写。
+    const empty = await call({ round: 1, sessions: ['child-empty'] }, 'empty')
+    assert.equal(empty.isError, true)
+    assert.match(JSON.stringify(empty.content), /\[RT_EMPTY_CHILD_BATCH\]/)
+    assert.equal(existsSync(r1Path), false)
+
+    // 1251：同一 claim 跨 batch 重复（同值）必须拒写。
+    const duplicate = await call({ round: 1, sessions: ['child-dup'] }, 'duplicate')
+    assert.equal(duplicate.isError, true)
+    assert.match(JSON.stringify(duplicate.content), /\[RT_DUPLICATE_CLAIM\]/)
+    assert.equal(existsSync(r1Path), false)
+
+    // 1257：Lead 从未写过目标 bundle 时不得记录其 Critic 裁决。
+    const notLead = await call({ bundle: 'drt_other', round: 1, sessions: ['child-good'] }, 'not-lead')
+    assert.equal(notLead.isError, true)
+    assert.match(JSON.stringify(notLead.content), /\[RT_NOT_BUNDLE_LEAD\]/)
+    assert.equal(existsSync(join(otherBundle, 'review', 'verdicts-r1.json')), false)
+
+    // 1250：r1 成功后，同一 child 会话没有新正文不得复用为 r2。
+    const ok1 = await call({ round: 1, sessions: ['child-good'] }, 'ok1')
+    assert.equal(ok1.isError, false, JSON.stringify(ok1.content))
+    assert.equal(existsSync(r1Path), true)
+    const stale = await call({ round: 2, sessions: ['child-good'] }, 'stale')
+    assert.equal(stale.isError, true)
+    assert.match(JSON.stringify(stale.content), /\[RT_STALE_CHILD_SESSION\]/)
+    assert.equal(existsSync(r2Path), false)
+
+    // 同 session 确实产出了新的助手正文 → r2 允许。
+    const goodChild = observed.get('child-good')!
+    observed.set('child-good', { ...goodChild, events: [...goodChild.events, assistant(newRaw)] })
+    const ok2 = await call({ round: 2, sessions: ['child-good'] }, 'ok2')
+    assert.equal(ok2.isError, false, JSON.stringify(ok2.content))
+    assert.equal(existsSync(r2Path), true)
   } finally {
     await ctx.fiber.dispose()
     rmSync(ws, { recursive: true, force: true })

@@ -107,6 +107,13 @@ export function nodeRunSource(root: string): RunSource {
         return Promise.resolve(failureOf(error, 'read', path))
       }
     },
+    readBytes(path) {
+      try {
+        return Promise.resolve({ ok: true, value: readFileSync(resolvedInside(path)) })
+      } catch (error) {
+        return Promise.resolve(failureOf(error, 'readBytes', path))
+      }
+    },
     version(path) {
       try {
         return Promise.resolve({ ok: true, value: String(statSync(resolvedInside(path)).mtimeMs) })
