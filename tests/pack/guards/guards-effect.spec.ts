@@ -711,18 +711,18 @@ test('guards ③：tools/post-execute 仅对写偏 artifact 追加 additionalCon
     assert.equal(badLeads.additionalContexts?.length, 1)
     assert.match((badLeads.additionalContexts?.[0]?.content?.[0] as { text?: string } | undefined)?.text ?? '', /\[guard:leads-format\].*建议深挖/)
 
-    // 4) edit findings.md shorthand -> [guard:findings-format]
+    // 4) edit findings.md shorthand -> [guard:findings-format]（M1.2c：findings.md 归属顶层 lead）
+    const leadOwner = makeAgent('a-lead-claims', { preset: 'lead' })
     const badFindings = await runTool('edit', {
       file_path: 'drt_demo/findings.md',
       old_string: 'old',
       new_string: '## F1: Claim\n- gap: supported\n- 支撑证据: e1\n',
-    }, analyst)
+    }, leadOwner)
     assert.equal(badFindings.isError, false)
     assert.equal(badFindings.additionalContexts?.length, 1)
     assert.match((badFindings.additionalContexts?.[0]?.content?.[0] as { text?: string } | undefined)?.text ?? '', /\[guard:findings-format\]/)
 
     // 5) malformed review/claims.json -> [guard:claims-schema]（BUG-855：claims.json 归属 lead）
-    const leadOwner = makeAgent('a-lead-claims', { preset: 'lead' })
     const badClaims = await runTool('write', {
       file_path: 'drt_demo/review/claims.json',
       content: '{not-valid-json',
@@ -1320,8 +1320,8 @@ test('BUG-775 guards：全预设禁裸写工作区根 method-library.md 与 rese
     }
 
     // edit / apply_patch / symlink / cd=../ 变体同样拦截
-    const lead = actors[0]![1]
-    const critic = actors[1]![1]
+    const lead = actors.find(([preset]) => preset === 'lead')![1]
+    const critic = actors.find(([preset]) => preset === 'critic')![1]
     assert.equal((await h.runTool('edit', { file_path: 'defaults-alias.json', old_string: '1', new_string: '2' }, lead)).isError, true)
     assert.equal((await h.runTool('apply_patch', {
       input: '*** Begin Patch\n *** Update File: research-defaults.json\n@@\n-a\n+b\n*** End Patch',
@@ -1968,15 +1968,19 @@ test('BUG-855：交付/审查工件按 owner 归属单调守护——worker/wave
     assert.equal(patchForge.isError, true)
     assert.match(patchForge.error?.message ?? '', /\[guard:readiness-tool-only\]/)
 
-    // 3) 负控放行：critic 写 review.md（readiness.json 必走窄工具）、顶层 lead 写 final/claims 族、worker 写 evidence/findings/journal、wave 写 wave 产物
+    // 3) 负控放行：critic 写 review.md（readiness.json 必走窄工具）、顶层 lead 写独占工件、
+    //    worker 写 evidence/journal、wave 写 wave 产物
     assert.equal((await h.runTool('write', { file_path: 'drt_demo/review.md', content: '# Review\n' }, critic)).isError, false)
     assert.equal((await h.runTool('write', { file_path: 'drt_demo/review/readiness.json', content: '{}' }, critic)).isError, true)
     assert.equal((await h.runTool('write', { file_path: 'drt_demo/final.md', content: '# Final\n' }, lead)).isError, false)
     assert.equal((await h.runTool('write', { file_path: 'drt_demo/final/v1.md', content: '# v1\n' }, lead)).isError, false)
     assert.equal((await h.runTool('write', { file_path: 'drt_demo/review/claims.json', content: '{}' }, lead)).isError, false)
     assert.equal((await h.runTool('write', { file_path: 'drt_demo/review/verdicts-r1.json', content: '[]' }, lead)).isError, false)
+    assert.equal((await h.runTool('write', { file_path: 'drt_demo/topics.md', content: '# Topics\n' }, lead)).isError, false)
+    assert.equal((await h.runTool('write', { file_path: 'drt_demo/plan.md', content: '# Plan\n' }, lead)).isError, false)
+    assert.equal((await h.runTool('write', { file_path: 'drt_demo/plan/v1.md', content: '# Plan v1\n' }, lead)).isError, false)
+    assert.equal((await h.runTool('write', { file_path: 'drt_demo/findings.md', content: '## F1: ok\n' }, lead)).isError, false)
     assert.equal((await h.runTool('write', { file_path: 'drt_demo/evidence/e1.md', content: VALID_EVIDENCE }, worker)).isError, false)
-    assert.equal((await h.runTool('write', { file_path: 'drt_demo/findings.md', content: '## F1: ok\n' }, worker)).isError, false)
     assert.equal((await h.runTool('write', { file_path: 'drt_demo/journal.md', content: '# J\n' }, worker)).isError, false)
     assert.equal((await h.runTool('write', { file_path: 'drt_demo/wave-notes.md', content: '# Wave\n' }, wave)).isError, false)
   } finally {
@@ -2625,4 +2629,144 @@ test('M1.2d 五类工件单源校验核：运行期与离线纯核同源一致',
   const cyclicPlan = validPlan.replace('| — | — | L0 |', '| W0.1 | — | L0 |')
   assert.ok(validatePlanDocument(cyclicPlan).issues.length > 0)
   assert.match(inspectWrittenArtifact('drt_demo/plan.md', cyclicPlan, '/ws') ?? '', /\[guard:plan-format\]/)
+})
+
+// 负例留证 2026-12-26：M1.2a+c — ask_user_question 四条零误伤硬守卫与 Lead 独占 4 类工件（5 红 + 6 绿防误伤矩阵）。
+test('M1.2a+c：ask_user_question 四条硬守卫与 Lead 独占 topics/plan/findings（5 红 + 6 绿防误伤）', async () => {
+  const cwd = makeWorkspace()
+  const h = await createRuntimeHarness(cwd)
+  try {
+    const lead = h.makeAgent('a-m12-lead', { preset: 'lead' })
+    const scout = h.makeAgent('a-m12-scout', { preset: 'scout', parentAgent: lead })
+    const analyst = h.makeAgent('a-m12-analyst', { preset: 'analyst', parentAgent: lead })
+    const worker = h.makeAgent('a-m12-worker', { preset: 'research-worker', parentAgent: lead })
+
+    // 建唯一单 bundle（standard，尚无 review.md 与 review/readiness.json）
+    const singleBundle = join(cwd, 'drt_single')
+    mkdirSync(singleBundle, { recursive: true })
+    writeFileSync(join(singleBundle, 'question.md'), '## Research Type\nstandard\n')
+
+    const hitl2Options = [{ label: '定稿（按现稿交付）(Recommended)' }, { label: '补研究' }, { label: '改说法' }]
+    const hitl1PlanOptions = [{ label: '按计划开跑(Recommended)' }, { label: '修订计划' }, { label: '放弃' }]
+
+    // === 5 组红例 ===
+    // 红 1：误传废弃/错误键 wait 或 wait_seconds
+    const badWait = await h.runTool('ask_user_question', {
+      wait: -1,
+      questions: [{ id: 'research_type', header: '研究类型', options: [{ label: '深度' }] }],
+    }, lead)
+    assert.equal(badWait.isError, true, 'wait 错参必须被拒')
+    assert.equal((badWait.error?.info as { code?: unknown } | undefined)?.code, 'ASK_USER_GUARD_DENIED')
+    assert.match(badWait.error?.message ?? '', /timeout/)
+
+    const badWaitSec = await h.runTool('ask_user_question', {
+      wait_seconds: 600,
+      questions: [{ id: 'q1', header: '确认', options: [{ label: '是' }] }],
+    }, lead)
+    assert.equal(badWaitSec.isError, true, 'wait_seconds 错参必须被拒')
+
+    // 红 2：HITL2 缺 timeout: -1
+    const hitl2NoTimeout = await h.runTool('ask_user_question', {
+      questions: [{ id: 'hitl2_delivery', header: '交付审阅', options: hitl2Options }],
+    }, lead)
+    assert.equal(hitl2NoTimeout.isError, true, 'HITL2 缺 timeout:-1 必须被拒')
+    assert.match(hitl2NoTimeout.error?.message ?? '', /timeout: -1/)
+
+    // 红 3：hitl1_plan / hitl2_delivery 缺结构化 id
+    const planNoId = await h.runTool('ask_user_question', {
+      questions: [{ id: 'custom_plan', header: '计划确认', options: hitl1PlanOptions }],
+    }, lead)
+    assert.equal(planNoId.isError, true, '计划确认卡缺 id=hitl1_plan 必须被拒')
+    assert.match(planNoId.error?.message ?? '', /hitl1_plan/)
+
+    const hitl2NoId = await h.runTool('ask_user_question', {
+      timeout: -1,
+      questions: [{ id: 'review_confirm', header: '交付审阅', options: hitl2Options }],
+    }, lead)
+    assert.equal(hitl2NoId.isError, true, 'HITL2 缺 id=hitl2_delivery 必须被拒')
+    assert.match(hitl2NoId.error?.message ?? '', /hitl2_delivery/)
+
+    // 红 4：非 quick_factual 单 bundle 在 review.md 与 review/readiness.json 两者全缺时发 HITL2
+    const hitl2NoReview = await h.runTool('ask_user_question', {
+      timeout: -1,
+      questions: [{ id: 'hitl2_delivery', header: '交付审阅', options: hitl2Options }],
+    }, lead)
+    assert.equal(hitl2NoReview.isError, true, '两者全缺时发 HITL2 必须被拒')
+    assert.match(hitl2NoReview.error?.message ?? '', /review\.md.*readiness\.json/)
+
+    // 红 5：非顶层 Lead 写 topics.md / plan.md / plan/** / findings.md 必须被拒
+    for (const actor of [scout, analyst, worker]) {
+      for (const rel of ['topics.md', 'plan.md', 'plan/v1.md', 'findings.md']) {
+        const denied = await h.runTool('write', { file_path: `drt_single/${rel}`, content: '# bad\n' }, actor)
+        assert.equal(denied.isError, true, `${actor.id} 不得写 ${rel}`)
+        assert.match(denied.error?.message ?? '', /\[guard:artifact-owner\].*lead/)
+      }
+    }
+    assert.equal(h.counts.ask_user_question, 0, '以上全部红例不得进入 ask_user_question 执行体')
+
+    // === 6 组防误伤绿例 ===
+    // 绿 1：readiness: FAIL 存在（如 3 轮超界升级 / unverifiable 升级）→ HITL2 必须放行！
+    mkdirSync(join(singleBundle, 'review'), { recursive: true })
+    writeFileSync(join(singleBundle, 'review.md'), '# Review\nreadiness: FAIL\n')
+    writeFileSync(join(singleBundle, 'review', 'readiness.json'), JSON.stringify({
+      version: 3, readiness: 'FAIL', conditional: false, round: 3, at: '2026-12-26T00:00:00Z',
+      counts: { critical: 1, major: 0, minor: 0, unverified: 1, rechecked_urls: 2 },
+    }))
+    const failEscalation = await h.runTool('ask_user_question', {
+      timeout: -1,
+      questions: [{ id: 'hitl2_delivery', header: '交付审阅', options: hitl2Options }],
+    }, lead)
+    assert.equal(failEscalation.isError, false, `readiness: FAIL 合法升级绝不得被拦: ${failEscalation.error?.message ?? ''}`)
+
+    // 绿 2：clarification 与 hitl1_intake（含超 200 字题干）放行，合法 hitl1_plan 放行
+    const clarif = await h.runTool('ask_user_question', {
+      questions: [{ id: 'clarify', header: '确认', question: '长'.repeat(300), options: [{ label: '要' }, { label: '不要' }] }],
+    }, lead)
+    assert.equal(clarif.isError, false, 'clarification 与 200 字以上题干必须放行')
+
+    const intake = await h.runTool('ask_user_question', {
+      questions: [{ id: 'research_type', header: '研究类型', options: [{ label: '标准(Recommended)' }] }],
+    }, lead)
+    assert.equal(intake.isError, false, 'hitl1_intake 必须放行')
+
+    const validPlanCard = await h.runTool('ask_user_question', {
+      questions: [{ id: 'hitl1_plan', header: '计划确认', options: hitl1PlanOptions }],
+    }, lead)
+    assert.equal(validPlanCard.isError, false, '带 id=hitl1_plan 的计划确认卡必须放行')
+
+    // 绿 3：顶层 Lead 写 topics.md / plan.md / plan/** / findings.md 放行
+    for (const rel of ['topics.md', 'plan.md', 'plan/v1.md', 'findings.md']) {
+      const okLead = await h.runTool('write', { file_path: `drt_single/${rel}`, content: '# ok\n' }, lead)
+      assert.equal(okLead.isError, false, `顶层 Lead 写 ${rel} 必须放行`)
+    }
+
+    // 绿 4：analyst/scout/worker 写 evidence/*.md 与 leads.md 放行
+    assert.equal((await h.runTool('write', { file_path: 'drt_single/leads.md', content: '## L1\n' }, scout)).isError, false)
+    assert.equal((await h.runTool('write', { file_path: 'drt_single/leads.md', content: '## L1\n' }, worker)).isError, false)
+    assert.equal((await h.runTool('write', { file_path: 'drt_single/evidence/e1.md', content: VALID_EVIDENCE }, analyst)).isError, false)
+    assert.equal((await h.runTool('write', { file_path: 'drt_single/evidence/e2.md', content: VALID_EVIDENCE }, worker)).isError, false)
+
+    // 绿 5：多 bundle 工作区（无法唯一归属）→ fail-open 放行 HITL2
+    const secondBundle = join(cwd, 'drt_second')
+    mkdirSync(secondBundle, { recursive: true })
+    writeFileSync(join(secondBundle, 'question.md'), '## Research Type\nstandard\n')
+    rmSync(join(singleBundle, 'review.md'))
+    rmSync(join(singleBundle, 'review'), { recursive: true, force: true })
+    const multiBundle = await h.runTool('ask_user_question', {
+      timeout: -1,
+      questions: [{ id: 'hitl2_delivery', header: '交付审阅', options: hitl2Options }],
+    }, lead)
+    assert.equal(multiBundle.isError, false, '多 bundle 无法唯一归属时必须 fail-open 放行')
+
+    // 绿 6：单 bundle quick_factual 无 review.md / readiness.json → 放行 HITL2
+    rmSync(secondBundle, { recursive: true, force: true })
+    writeFileSync(join(singleBundle, 'question.md'), '## Research Type\nquick_factual\n')
+    const qfHitl2 = await h.runTool('ask_user_question', {
+      timeout: -1,
+      questions: [{ id: 'hitl2_delivery', header: '交付审阅', options: hitl2Options }],
+    }, lead)
+    assert.equal(qfHitl2.isError, false, 'quick_factual 免审必须放行 HITL2')
+  } finally {
+    await h.ctx.fiber.dispose()
+  }
 })

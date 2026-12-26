@@ -12,7 +12,8 @@ import { lstatSync, readlinkSync, realpathSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, isAbsolute, dirname, join, posix, relative, resolve } from 'node:path'
 import { extractApplyPatchPaths } from '../lib/events/patch-targets.ts'
-import { WRITE_TOOLS } from '../lib/events/journal-wire.ts'
+import { classifyHitlCard, WRITE_TOOLS } from '../lib/events/journal-wire.ts'
+import { asRecord } from '../lib/shared/text-fold.ts'
 import { hasBodyText, isEvidenceCardName } from '../lib/run/artifact-content.ts'
 import { decodeClaims } from '../lib/run/claims-verdicts.ts'
 import { parseEvidenceMeta } from '../lib/run/evidence-matrix.ts'
@@ -38,6 +39,7 @@ export interface GuardDiskIo {
   existsSync(path: string): boolean
   readTextSync(path: string): string | null
   sha256Sync?(path: string): string | null
+  listDrtBundlesSync?(dirPath: string): readonly string[] | null
 }
 
 /** 默认 workflow 总 wall-clock 预算（`tools/execute` 包装；可由调用方注入更小值用于测试）。 */
@@ -387,7 +389,8 @@ function bundleRelativeOf(candidate: string, cwd?: string, workspaceRoot?: strin
 const CRITIC_ALLOWED_BUNDLE_REL_RE = /^review\.md$/i
 const READINESS_BUNDLE_REL_RE = /^review\/readiness\.json$/i
 const LEAD_OWNED_DELIVERY_REL_RE = new RegExp(
-  '^(?:question\\.md|protocol\\.json|delivered\\.json|final\\.md|final/.+|review/claims(?:-[^/]+)?\\.json|review/verdicts(?:/.*|[^/]*)\\.json)$',
+  '^(?:question\\.md|protocol\\.json|delivered\\.json|topics\\.md|plan\\.md|plan/.+|findings\\.md'
+  + '|final\\.md|final/.+|review/claims(?:-[^/]+)?\\.json|review/verdicts(?:/.*|[^/]*)\\.json)$',
   'i',
 )
 const CRITIC_RESTRICTED_BARE_REL_RE = new RegExp(
@@ -939,6 +942,92 @@ export function validatePresentGuard(input: {
     })
     if (err !== null) return err
   }
+  return null
+}
+
+function locateUniqueBundleForAskGuard(
+  cwd: string | undefined,
+  workspaceRoot: string | undefined,
+  io: GuardDiskIo,
+): string | null {
+  if (typeof cwd === 'string' && cwd.trim() !== '') {
+    const cwdTrim = cwd.trim().replaceAll('\\', '/').replace(/\/+$/, '')
+    if (DRT_SEGMENT_RE.test(basename(cwdTrim)) && io.existsSync(cwdTrim)) {
+      return cwdTrim
+    }
+  }
+  const base = typeof workspaceRoot === 'string' && workspaceRoot.trim() !== ''
+    ? workspaceRoot.trim()
+    : typeof cwd === 'string' && cwd.trim() !== ''
+      ? cwd.trim()
+      : null
+  if (base === null || typeof io.listDrtBundlesSync !== 'function') return null
+  const bundles = io.listDrtBundlesSync(base)
+  if (bundles === null || bundles.length !== 1 || bundles[0] === undefined) return null
+  return join(base, bundles[0])
+}
+
+/**
+ * `ask_user_question` 四条零误伤运行期硬守卫（M1.2a）：
+ *   1. 拒绝废弃/错误参数 `wait` / `wait_seconds`（真实参数名 = `timeout`）；
+ *   2. `hitl2_delivery` 必须显式传 `timeout: -1`；
+ *   3. `hitl1_plan` 与 `hitl2_delivery` 必须带对应结构化 `question.id`（防 MCP HitlResolver 误降级）；
+ *   4. 唯一可定位的单 bundle 且非 `quick_factual` 时，若 `review.md` 与 `review/readiness.json` 两者全缺，禁止发 HITL2。
+ *
+ * 显式不拦截：`readiness: FAIL` 合法升级（3 轮超界 / `unverifiable`）、`quick_factual`、多 bundle 无法唯一归属、
+ * 200 字卡面限制、`clarification` / `hitl1_intake` 问数。
+ */
+export function validateAskUserGuard(input: {
+  readonly args: Record<string, unknown> | undefined
+  readonly cwd?: string
+  readonly workspaceRoot?: string
+  readonly io: GuardDiskIo
+}): string | null {
+  const args = input.args
+  if (args === undefined) return null
+
+  if (
+    (Object.hasOwn(args, 'wait') && args.wait !== undefined)
+    || (Object.hasOwn(args, 'wait_seconds') && args.wait_seconds !== undefined)
+  ) {
+    return '[guard:ask-user] ask_user_question 不存在 wait / wait_seconds 参数（真实参数名为 timeout）；HITL1 省略 timeout，HITL2 显式传 timeout: -1。'
+  }
+
+  const cardKind = classifyHitlCard(args)
+  const questionIds = new Set<string>()
+  if (Array.isArray(args.questions)) {
+    for (const item of args.questions) {
+      const rec = asRecord(item)
+      if (typeof rec?.id === 'string' && rec.id.trim() !== '') {
+        questionIds.add(rec.id.trim())
+      }
+    }
+  }
+
+  if (cardKind === 'hitl2_delivery' && args.timeout !== -1) {
+    return '[guard:ask-user] HITL2 交付审阅卡必须显式传入 timeout: -1（防止 600s 定时超时中断交付等待）。'
+  }
+  if (cardKind === 'hitl1_plan' && !questionIds.has('hitl1_plan')) {
+    return '[guard:ask-user] 计划确认卡必须设置结构化 question.id = "hitl1_plan"（避免 MCP HitlResolver 误降级为 clarification）。'
+  }
+  if (cardKind === 'hitl2_delivery' && !questionIds.has('hitl2_delivery')) {
+    return '[guard:ask-user] HITL2 交付审阅卡必须设置结构化 question.id = "hitl2_delivery"（避免 MCP HitlResolver 误降级为 clarification）。'
+  }
+
+  if (cardKind === 'hitl2_delivery') {
+    const bundleAbs = locateUniqueBundleForAskGuard(input.cwd, input.workspaceRoot, input.io)
+    if (bundleAbs !== null && input.io.existsSync(bundleAbs)) {
+      const qPath = join(bundleAbs, 'question.md')
+      const qText = input.io.existsSync(qPath) ? input.io.readTextSync(qPath) : null
+      if (runTypeFromQuestionText(qText) === 'quick_factual') return null
+      const hasReview = input.io.existsSync(join(bundleAbs, 'review.md'))
+      const hasReadiness = input.io.existsSync(join(bundleAbs, 'review', 'readiness.json'))
+      if (!hasReview && !hasReadiness) {
+        return '[guard:ask-user] 非 quick_factual 研究在 review.md 与 review/readiness.json 两者全缺时禁止发 HITL2 交付审阅卡；请先派发 Critic 完成审查（即使最终 FAIL 超界升级，也须先留存审查工件）。'
+      }
+    }
+  }
+
   return null
 }
 

@@ -32,6 +32,7 @@ import {
   isWorkspaceDefaultsTarget,
   isWorkspaceMethodLibraryTarget,
   normalizeGuardPath,
+  validateAskUserGuard,
   validatePresentGuard,
   validateSandboxEscalationGuard,
   validateTeamToolGuard,
@@ -115,6 +116,7 @@ type GuardErrorCode =
   | 'METHOD_EDITOR_READONLY'
   | 'CRITIC_READONLY'
   | 'ARTIFACT_OWNER_FORBIDDEN'
+  | 'ASK_USER_GUARD_DENIED'
   | 'PRESENT_PREREQ_UNMET'
   | 'WORKFLOW_RECIPE_FORBIDDEN'
   | 'TOOL_FAILURE_CIRCUIT_OPEN'
@@ -160,6 +162,15 @@ const NODE_DISK_IO: GuardDiskIo = {
   sha256Sync(path: string): string | null {
     try {
       return createHash('sha256').update(readFileSync(path)).digest('hex')
+    } catch {
+      return null
+    }
+  },
+  listDrtBundlesSync(dirPath: string): readonly string[] | null {
+    try {
+      return readdirSync(dirPath, { withFileTypes: true })
+        .filter(ent => ent.isDirectory() && !ent.isSymbolicLink() && /^drt_[\w.-]+$/i.test(ent.name))
+        .map(ent => ent.name)
     } catch {
       return null
     }
@@ -555,22 +566,27 @@ export function apply(
               id,
               violation.owner === 'critic'
                 ? `[guard:artifact-owner] ${violation.rel} 归属 owner: critic；非 critic 身份（preset=${id.preset ?? 'unknown'}, subagent=${String(id.isSubagent)}）禁止写入 critic 专属审查/就绪工件。`
-                : `[guard:artifact-owner] ${violation.rel} 归属 owner: lead（顶层主编）；非顶层 Lead 身份（preset=${id.preset ?? 'unknown'}, subagent=${String(id.isSubagent)}）禁止写入终稿与 verdict 工件。`,
+                : `[guard:artifact-owner] ${violation.rel} 归属 owner: lead（顶层主编）；非顶层 Lead 身份（preset=${id.preset ?? 'unknown'}, subagent=${String(id.isSubagent)}）禁止写入 Lead 独占研究工件。`,
             )
           }
         }
       }
-      if (exec.name === 'present') {
-        const reason = validatePresentGuard({
+      if (exec.name === 'ask_user_question' || exec.name === 'present') {
+        const guardInput = {
           args: exec.arguments as Record<string, unknown> | undefined,
-          // BUG-858：tool-present 用 workingDirectory.ensure() 的会话 cwd 解析相对路径；
+          // BUG-858：tool-present / ask_user_question 用 workingDirectory.ensure() 的会话 cwd 解析相对路径；
           // 守卫须用同一 cwd 解析、再用不可变 workspaceRoot 判 bundle 归属。
           ...(cwd === undefined ? {} : { cwd }),
           ...(workspaceRoot === undefined ? {} : { workspaceRoot }),
           io,
-        })
+        }
+        const reason = exec.name === 'ask_user_question'
+          ? validateAskUserGuard(guardInput)
+          : validatePresentGuard(guardInput)
         if (reason !== null) {
-          return denyGuard(ctx, 'PRESENT_PREREQ_UNMET', 'present-prereq', exec, id, reason)
+          return exec.name === 'ask_user_question'
+            ? denyGuard(ctx, 'ASK_USER_GUARD_DENIED', 'ask-user', exec, id, reason)
+            : denyGuard(ctx, 'PRESENT_PREREQ_UNMET', 'present-prereq', exec, id, reason)
         }
         return undefined
       }

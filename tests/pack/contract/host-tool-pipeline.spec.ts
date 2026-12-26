@@ -734,3 +734,70 @@ test('M1.1 review-readiness-tool：Critic 专属签发 v3 哈希绑定、非 Cri
     rmSync(ws, { recursive: true, force: true })
   }
 })
+
+// 负例留证 2026-12-26：M1.2a+c — dsh-tool-testkit 驱动真实 deep-research-guards 拦截
+// 违规 ask_user_question（executed === 0）与非顶层 Lead 写 topics/plan/findings。
+test('M1.2a+c tool-testkit：违规 ask_user_question 与非顶层 Lead 写 topics/plan/findings 在 execute 前被硬拦', async () => {
+  const ws = mkdtempSync(join(tmpdir(), 'dr-m12-pipeline-'))
+  const ctx = new Context()
+  try {
+    mkdirSync(join(ws, 'drt_demo'), { recursive: true })
+    writeFileSync(join(ws, 'drt_demo', 'question.md'), '## Research Type\nstandard\n')
+    await mountAgentLoopTestDependencies(ctx, { workingDirectory: true })
+    await ctx.plugin({ inject: [...guardsInject], apply: guardsApply }).await()
+
+    let askExecuted = 0
+    ctx.tools.register(defineContentToolFixture({
+      name: 'ask_user_question',
+      description: 'ask fixture',
+      parameters: {
+        timeout: { type: 'number' },
+        wait: { type: 'number' },
+        questions: { type: 'array', items: { type: 'json' } },
+      },
+      async execute() {
+        askExecuted += 1
+        return [{ type: 'text', text: 'ok' }]
+      },
+    }))
+    let writeExecuted = 0
+    ctx.tools.register(defineContentToolFixture({
+      name: 'write',
+      description: 'write fixture',
+      parameters: { file_path: { type: 'string', required: true }, content: { type: 'string', required: true } },
+      async execute() {
+        writeExecuted += 1
+        return [{ type: 'text', text: 'ok' }]
+      },
+    }))
+
+    const leadAgent = stubAs<Agent>({ session: stubAs<Agent['session']>({ id: SessionId('m12-lead'), header: stubAs<SessionHeader>({ cwd: ws, agentPreset: 'lead' }) }) })
+    const analystAgent = stubAs<Agent>({ session: stubAs<Agent['session']>({ id: SessionId('m12-analyst'), header: stubAs<SessionHeader>({ cwd: ws, agentPreset: 'analyst', origin: 'subagent' }) }) })
+
+    const blockedAsk = await executeToolFixture(ctx, {
+      callId: ToolCallId('c-m12-ask'),
+      name: 'ask_user_question',
+      arguments: {
+        wait: -1,
+        questions: [{ id: 'hitl2_delivery', header: '交付审阅', options: [{ label: '定稿（按现稿交付）(Recommended)' }] }],
+      },
+      agent: leadAgent,
+      signal: new AbortController().signal,
+    })
+    assert.equal(blockedAsk.isError, true)
+    assert.equal(askExecuted, 0, '违规 ask_user_question 不得进入工具执行体')
+
+    const blockedPlanWrite = await executeToolFixture(ctx, {
+      callId: ToolCallId('c-m12-plan'),
+      name: 'write',
+      arguments: { file_path: 'drt_demo/plan.md', content: '# hijacked\n' },
+      agent: analystAgent,
+      signal: new AbortController().signal,
+    })
+    assert.equal(blockedPlanWrite.isError, true)
+    assert.equal(writeExecuted, 0, '非顶层 Lead 写 plan.md 不得进入工具执行体')
+  } finally {
+    await ctx.fiber.dispose()
+    rmSync(ws, { recursive: true, force: true })
+  }
+})
