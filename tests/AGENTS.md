@@ -1,55 +1,37 @@
 # AGENTS.md — keyless 回归与夹具（证据放置）
 
-`tests/` 拥有 **keyless 回归**（`pnpm test`，命令正本 = [package.json](../package.json)），验纯函数、契约、解析与折算；宿主挂载、浏览器与模型行为另取冒烟证据（[docs/testing.md](../docs/testing.md)）。
+`tests/` 拥有 keyless 回归（`pnpm test`，命令正本 = [package.json](../package.json)），验纯函数、契约、解析与折算；挂载、浏览器与模型行为另取冒烟证据（[docs/testing.md](../docs/testing.md)）。
 
-## 分域（2026-10-20 用户指令：目录映射源代码）
+## 分域（目录映射源代码）
 
-`pnpm test` 单进程聚合三条 keyless 面：`tests/**/*.spec.{ts,tsx}`（进程内 spec）+ `tests/checks/*/*.test.ts`（门禁自身）+ `tests/vendor/*.vendor.spec.ts`（vendor 源契约）。
-`fixtures/` 与 `_tmp/` 不在三条发现面内；新测试按**被测面**入域，不放在 `tests/` 顶层：
+`pnpm test` 单进程聚合 `tests/**/*.spec.{ts,tsx}` + `tests/checks/*/*.test.ts` + `tests/vendor/*.vendor.spec.ts`；`fixtures/` 与 `_tmp/` 不在发现面内，新测试按被测面入域（根层零平铺）：
 
 | 目录 | 映射的源代码/面 | 放什么 |
 |---|---|---|
-| `run/` | run 通道、run 状态、HITL、run 门与审计、观察/回放、观测/probe | `checks/lib/<owner>/` 的回归；`run/` 内按 owner 分层（`analyze/` `gates/` `channel/` `harness/` `probes/` `shared/`），与源码同名 |
-| `cockpit/` | pack client 观察面与其折算 | `client/` = `src/client` 判据、React 故障矩阵与 DSH 生产原语装配；`lib/` = pack `src/lib` 折算回归（真实 CSS 几何与打包连线归 `*.entry`，见 [E2E 雷达宪章](../docs/testing.md#e2e-radar-charter)） |
-| `pack/` | pack 结构、preset、导出与部署 | `content/` `startup/` `defaults/` `fetch-fallback/` = 同名 surface；`scripts/` = pack 脚本；`contract/` = 包级产品合同（subject 只涉及本包）；presets/export/deploy 形状 |
-| `contracts/` | **产品级合同**：断言同时钉 ≥2 个面（pack × run bundle × vendor/DSH 惯例 × 方法映射） | `*.spec.ts` 平铺；与 `pack/contract/`（只涉及本包）二选一，判据看断言对象不看 import |
-| `checks/` | **门禁自身**与测试基础设施 | `<owner>/*.test.ts`；owner 与 `checks/lib/<owner>/` 同名（`analyze/` `channel/` `harness/` `repo/` `shared/` `test-infra/`）；根层零平铺；`pnpm test:checks` 只收这一层 |
-| `vendor/` | vendor **源码**契约（组合层 Loader、设置 schema） | 已含在 `pnpm test` 单进程聚合中（也可单跑 `pnpm test:vendor`；根 tsconfig 源映射，fresh clone 无 vendor 构建可跑） |
-| `fixtures/` | 构造样本与冻结录制语料 | 测试/smoke 消费；taxonomy = [fixtures/README](fixtures/README.md) |
+| `run/` | run 通道、状态、HITL、run 门、观察/回放、probe | `checks/lib/<owner>/` 回归，按 owner 分层（`analyze`/`gates`/`channel`/`harness`/`probes`/`shared`） |
+| `cockpit/` | pack client 观察面与折算 | `client/`（`src/client` 判据、故障矩阵、原语装配）+ `lib/`（`src/lib` 折算）；真实 CSS 几何与打包连线归 `*.entry`（[雷达宪章](../docs/testing.md#e2e-radar-charter)） |
+| `pack/` | pack 结构、preset、导出与部署 | `content`/`startup`/`defaults`/`fetch-fallback`、`scripts/` 与包级 `contract/` |
+| `contracts/` | 跨 ≥2 个面的产品级合同 | `*.spec.ts` 平铺（与包级 `pack/contract/` 按断言对象区分） |
+| `checks/` | 门禁自身与测试基础设施 | `<owner>/*.test.ts`（`analyze`/`channel`/`harness`/`repo`/`shared`/`test-infra`）；`pnpm test:checks` 只收本层 |
+| `vendor/` | vendor 源码契约 | 随 `pnpm test` 聚合（可单跑 `pnpm test:vendor`；fresh clone 无 vendor 构建可跑） |
+| `fixtures/` | 构造样本与冻结语料 | 测试/smoke 消费（[fixtures/README](fixtures/README.md)） |
 
-- **命名与归域**：域内文件名 = 被测模块名 + `.spec.ts`（如 `run/shared/run-state.spec.ts` ↔ `checks/lib/shared/run-state.ts`）；checks 用 `<owner>/<check>.test.ts`。
-  一文件测多个面按**主语**归域，跨域合同放 `contracts/`——pack `src/lib` 的 run 族折算（journal-wire 类）归 `run/`，跨 `checks/lib` 与 pack 的驾驶舱数据面（method-presets 类）归 `cockpit/`；与 verify 门禁同源的双断言面（`pack/presets.spec` ↔ `role-list-sync`/`preset-structure`/`row-deps`/`pack-bundle-compat`）登记在该测试头注。
-- **owner 镜像（2026-11-15 run / 2026-11-18 checks）**：`run/<owner>/` 与 `checks/<owner>/` 都与 `checks/lib/<owner>/` 同名，根层零平铺；`run/` 收 run owners，`checks/` 只收 `analyze`/`channel`/`harness`/`repo`/`shared`/`test-infra`（`gates`/`probes` 回归属 `tests/run`）。
-  checks 落点规则：单 owner 依赖 → 该 owner；2+ owner → `shared/`；无 `checks/lib` 依赖的仓库级合同 → `repo/`。索引 = [INDEX.generated.md](INDEX.generated.md)（对账 [test-index](checks/test-infra/test-index.test.ts)、契约 [test-owner-mirror](checks/shared/test-owner-mirror.test.ts)）。
-- **pack 镜像（2026-11-15）**：`src/lib/<domain>/` ↔ `tests/cockpit/lib/<domain>/`（`run`/`plan`/`events`/`method-library`/`review`/`workspace`/`shared`；`faces.json` 留 `src/lib` 根）、`src/client/<sub>/` ↔ `tests/cockpit/client/<sub>/`、`src/<surface>/` ↔ `tests/pack/<surface>/`。
-  `tests/cockpit/shared/` 收跨 sub 的 client spec；跨根例外（`tests/contracts`、`tests/run`）在 [pack-mirror](checks/shared/pack-mirror.test.ts) 头注登记。
+- **命名与镜像**：文件名为 `<module>.spec.ts` 或 `<owner>/<check>.test.ts`；`run/` 与 `checks/` 镜像 `checks/lib/<owner>/`（索引 [INDEX.generated.md](INDEX.generated.md)，守卫 [test-index](checks/test-infra/test-index.test.ts)、[test-owner-mirror](checks/shared/test-owner-mirror.test.ts)）。
+- **pack 镜像**：`src/lib/<domain>/` ↔ `tests/cockpit/lib/<domain>/`、`src/client/<sub>/` ↔ `tests/cockpit/client/<sub>/`、`src/<surface>/` ↔ `tests/pack/<surface>/`；跨根例外登记 [pack-mirror](checks/shared/pack-mirror.test.ts) 头注。
 
-## 放置规则（一处证据一个家）
+## 放置规则
 
-- **`tests/`**：进程内契约测试与守卫（`*.spec.ts`）；门禁自身住 `tests/checks/<owner>/*.test.ts`；断言对象是仓库里的自控文件；
-- 域内共享助手（非测试）住 `tests/<domain>/<name>-helpers.ts`（glob 之外；只放夹具定位/临时目录，不放断言）。
-- **`tests/fixtures/`**：构造样本与经整理、人审冻结的录制回放语料；由测试或独立回放 smoke
-  消费。原始运行日志、报告与抓取证据归 `runtime/smoke-workspace/`、`research-workspace/` 的
-  `drt_*`/`archive/`，夹具不自动进入默认测试 glob；
-- 真模型/浏览器/网络/子进程检查走独立 smoke；默认回归无凭据可跑。`layering` 守卫五件套 =
-  提及级禁物 + 解析级调用（[lib/keyless-imports](../checks/lib/test-infra/keyless-imports.ts)——夹具
-  字符串不咬）+ import 闭包图（传递引入也红；从 `checks/` 树只许 import `lib/`，pack
-  `src/lib` 纯件另由闭包图背书）+ 命令钉 + 有家句。违规样本只住 `fixtures/`，不回头污染域。
+- **`tests/`**：进程内契约测试与守卫（断言对象为仓内自控文件）；域内共享助手为 `tests/<domain>/<name>-helpers.ts`。
+- **`tests/fixtures/`**：构造样本与冻结回放语料；原始运行产物归 `runtime/smoke-workspace/` 或 `research-workspace/`。
+- 真模型/浏览器/网络/子进程检查走独立 smoke；默认回归无凭据可跑。`layering` 五件套 = 提及级禁物 + 解析级调用（[keyless-imports](../checks/lib/test-infra/keyless-imports.ts)）+ import 闭包图（禁从 `checks/` 驱动面导入）+ 命令钉 + 有家句。违规样本仅住 `fixtures/`。
 
 ## 写测试时
 
-- **覆盖边界 + 减法契约**：`checks/lib` 模块须有直测或在 [test-surface](checks/test-infra/test-surface.test.ts) `SMOKE_ONLY` 登记；覆盖率 = `pnpm test:coverage`（观察面）；零引用清理 = [no-unused-code](checks/repo/no-unused-code.test.ts)（删副作用初始化前人工确认）；
-- **选层先读技能**：新增资产先读 [adding-a-test-asset](../.agents/skills/adding-a-test-asset/SKILL.md)（五步决策 + 五台阶 + 分布自检）；含端口/子进程/临时目录/全局态/异步 teardown 另读 [reliability 参考](../.agents/skills/adding-a-test-asset/references/reliability.md)。
-- **E2E 下沉与反弱化**：先查 [DSH 原生测试武器库](../docs/testing.md#dsh-native-test-weapons)（`W1–W5` 秒级跑完；E2E 仅作雷达，[宪章](../docs/testing.md#e2e-radar-charter)）；禁止 `.skip`/`.only`/`.todo`（`test-lanes` 封禁）；
-- **命名即申报**：`*.spec.{ts,tsx}` 进 spec 车道、`tests/checks/*/*.test.ts` 进门禁车道（各自 glob 选中，`layering`/`test-lanes` 钉 keyless 与后缀）——
-  新检查先想清它是不是 keyless 契约证据再命名；支援件住 `lib/`、`fixtures/`（glob 之外，
-  import 不注册测试）；
-- **verify the world**：断言重读文件或观察持久状态，不信"代码里已经设好了"；
-- **判据测试 = 不变量 + 变异矩阵**：被测对象是「从散文/自由输入里判一个值」时，覆盖缺/空/非法/互斥/旧形态/编码变体，断言「任何组合下不许悄悄选一个」；手写例子只算回归（方法 = [_backlog/methods/judgment-design.md](../_backlog/methods/judgment-design.md)）。
-- **新契约测试带反证**：同 diff 注入回归看红（改夹具 / 松判据 / 删断言）再还原——只交付绿 = 不知道测试会不会咬人；
-  声称守卫具体事故（标题带 BUG-nnn）须留「负例留证/夹具留证」块（机械面 = `guard-red-record`）；
-- **改夹具先想红**：夹具语义由消费它的契约测试钉住（node-gate / schema-scan 的用例即永久反证
-  记录）——改夹具应预期变红，绿了说明钉歪了；
-- 新契约（手册谓词、门禁登记、模板形状）→ 同 diff 加测试，并在
-  [docs/testing.md](../docs/testing.md) 的对应面登记；
-- 测试描述行为，不描述"正确性"：行为变了就同 diff 改断言，不留下与代码打架的旧断言。
+- **覆盖与减法**：`checks/lib` 模块须有直测或在 [test-surface](checks/test-infra/test-surface.test.ts) `SMOKE_ONLY` 登记；零引用清理 = [no-unused-code](checks/repo/no-unused-code.test.ts)；覆盖率观察 = `pnpm test:coverage`。
+- **选层技能**：新增资产先读 [adding-a-test-asset](../.agents/skills/adding-a-test-asset/SKILL.md)（含异步/进程可靠性时读其 `references/reliability.md`）。
+- **E2E 下沉与反弱化**：优先选用 [DSH 原生测试武器库](../docs/testing.md#dsh-native-test-weapons)（`W1–W5`）；禁止 `.skip`/`.only`/`.todo`（`test-lanes` 封禁）。
+- **命名即申报**：`*.spec.{ts,tsx}` 进 spec、`tests/checks/*/*.test.ts` 进门禁车道；支援件放 `lib/` 或 `fixtures/`。
+- **verify the world**：重读文件或观察持久状态，不信自报。
+- **判据测试**：自由输入判定须覆缺/空/非法/互斥/旧形态/编码变体，断言不悄悄择一。
+- **新契约测试带反证**：同 diff 注入回归看红再还原；标题带 `BUG-nnn` 须留「负例留证/夹具留证」块（`guard-red-record`）。
+- **改夹具先想红**：改夹具应预期变红；新契约同 diff 加测试并登记 [docs/testing.md](../docs/testing.md)；行为变更同 diff 改断言。

@@ -26,7 +26,7 @@
 | DSH 做法 | 本仓落点 | 状态 |
 |---|---|---|
 | Model-visible ⟺ logged（进模型请求的输入必须可从会话日志重建） | 会话日志即真相：L4-lite/探针断言全走 zstd 日志逐事件；手册完成判据 = 文件事实 | 照搬 |
-| Misconfiguration fails loud（配置错在最早可判定点炸，不静默跳过） | verify 门禁全 fail-loud（清单正本 = evaluation §L0）；boot-run 漂移检测；architecture.md 记 ENOENT 静默空教训 | 照搬 |
+| Misconfiguration fails loud（配置错在最早可判定点炸，不静默跳过） | verify 门禁全 fail-loud（清单正本 = [testing.md §L0](../testing.md)）；boot-run 漂移检测；architecture.md 记 ENOENT 静默空教训 | 照搬 |
 | Files end with exactly one trailing newline | verify 门禁 md-utf8-newline（tracked 全量） | 照搬 |
 | Add/update an Agent Note **only for lasting decision rationale**（机械与局部编辑——含本地 UI 呈现/交互——豁免；0.1.7 判据自 0.1.5 的 non-trivial 全量收窄） | AGENTS §notes 写入触发（同 diff）+ notes/AGENTS.md §什么时候必须写 Note + note-format 门禁 | 照搬（判据按 0.1.7 收窄） |
 | Plugins, not loop changes（新行为走扩展点，不改 agent-loop） | 组合面（preset/skill/bundle 行）+ 观察面 client 面（`src/client/` 只注册页签/工具卡槽，D18） | 带证据适配（两处贡献都走 DSH 扩展点；agent-loop 属 vendor，本仓零改动——client 面只用 `slots`/`sidebarRightTabs` 注册面） |
@@ -40,12 +40,12 @@
 | Plan unit/e2e/snapshot coverage for seams | testing.md 五面合同（L0–L4）先于框架定案（D6） | 带证据适配 |
 | Registrations are effects（一切贡献走 ctx.effect，register 返回 disposer） | client 面 `src/client/apply.ts`（经 `src/client/index.ts` 转入）：全部注册全量 `scoped.effect(...)` 包裹（页签类型 `sidebarRightTabs.register` / 页签槽体 / 活标题槽体 / 工具卡循环逐 key `slots.inject`） | 照搬（D18 后本仓有自写 cordis 插件代码；证据 = 门禁 `client-effect-wrap` 全量断言 + `client-load.entry` 真浏览器挂载断言） |
 | ~~Runtime invariants assert owned relationships~~（invariant 包规则） | **vendor 0.2.1 已删除**该条与布局行 `runtime-diagnostics/`，`packages/` 下亦无 invariant 组——本仓无需落点。**复活条件** = 上游恢复 invariant 包族 | 不适用（上游已移除——2026-10-19 复核：pin 0.1.7 有该条、0.2.1 零命中；**复活条件**：上游恢复 invariant 包族时） |
-| Typed events / declaration merging / assertNever / waterfall next() / branded ids / Trust TypeScript / explicit request-spec split | TS 面（`src/client/` 观察面 + `src/lib/` 折算）只**消费** vendor 的声明合并类型（`import type {} from '@deepseek-ai/dsh-*/client'`），不 author 会话事件、不注册服务或 waterfall 监听器、无跨边界自持 id、无 request/spec 默认化面 | 不适用（无对应机制面；本仓开始 author 事件或服务时重估） |
+| Typed events / declaration merging / assertNever / waterfall next() / branded ids / Trust TypeScript / explicit request-spec split | TS 面消费 vendor 声明合并类型（`import type {} from '@deepseek-ai/dsh-*/client'`）；`src/guards/index.ts` 在 `--inspector` 下向 `ctx.inspector` 发布 `deep-research:guard` 事件；`src/lib/shared/markdown-mask.ts` 含 `MaskedMarkdownLines` symbol brand；`semantic-guardrails` 把守类型逃逸墙（无自定义会话 wire 事件、waterfall 监听器或 request/spec 默认化面） | 带证据适配（局部落地事件发布与 brand；开始 author 会话事件或服务时扩面） |
 | Keep compiler faces explicit（host/client 各出叶配置，根仅 solution） | `packages/deep-research-pack/tsconfig.host.json` · `tsconfig.client.json` 两叶（各自拉不同的 Context 类型增强）+ solution-only 根 `tsconfig.json`（`files: []` + references）；构建 = `tsc -b .` | 照搬 |
 | ESM everywhere / 包命名与 rescope / cordis peer 约定 | `packages/deep-research-pack/package.json` 已切 `private: false`、`type: "module"`，全量宿主/客户端依赖走 optional `peerDependencies`（范围与 `engines.dsh` 强绑定，由 `pack-deps` 把守）；当前本地 tarball 交付、npm 发布 staged | 带证据适配（ESM + optional `peerDependencies` + `export-dist` 剥离 `workspace:*` 已由 `pack.e2e` / `lifecycle.entry` 实证；`rescope` 不适用因本仓零 vendor 补丁） |
 | Client UI copy is locale-owned | 驾驶舱 chrome（`zh-cockpit.ts` / `en-cockpit.ts`）、折算层数据文本（`zh-fold.ts` / `en-fold.ts`）与内置打法展示投影已全量双语字典化，由 [client-locale](../../tests/cockpit/client/locales/client-locale.spec.ts) / `cjk-source` 把守；仅模型面 prompt 与工作区产物保持中文 canonical 不翻译 | 带证据适配（UI 展示面已全量 `zh/en` 字典化 + `cockpit-locale.entry` 实证；模型面 prompt 按产品定位保持单语 canonical） |
 | Choose PR history deliberately / GitHub stacks / Labels taxonomy | 无 GitHub PR 流（本地单仓窄切片提交） | 不适用（等价物 = 窄证据切片 commit 纪律 + pre-commit 门禁；**重估触发**：需多 commit 叠加审阅的 PR 流出现时） |
-| Both SDKs project the loop | 无 SDK 维护面 | 不适用（本仓不维护任何 SDK——**重估触发**：本仓开始对外提供 SDK 或需要同时投影两种运行时面时） |
+| Both SDKs project the loop | 仓内 `mcp/` 维护独立私有包 `dsh-deep-research-mcp`（source-only，经 `mcp/src/sdk-client.ts` 驱动 DSH SDK，含 stdio/Streamable HTTP 与沙箱 T0）；未对外发布双运行时 SDK | 带证据适配（存在私有 MCP SDK 客户端投影层；无对外公开发行双 SDK） |
 
 ## 源 2：vendor docs/testing.md
 
@@ -78,10 +78,10 @@
 |---|---|---|
 | Agent Note 生命周期（proposed/implemented/rejected + archived 冻结） | notes/ 四目录全在场：proposed/ · implemented/ · **[archived/](../../notes/archived/AGENTS.md)**（冻结快照，含事故复盘；仓根 `.rgignore` 默认屏蔽检索，核心负知识留活跃）· rejected/（`note-owner` 强制活 `docs/` 入链）；`postmortem/` 已退役迁入 `archived/`；冻结纪律 = archived/AGENTS | 照搬 |
 | Every new Note triggers a supersession check（同决定搜树：更新/互链/吸收后删） | [notes/AGENTS.md](../../notes/AGENTS.md) §每新增一篇 Note：取代与复活核销检查 + [notes/README.md](../../notes/README.md) §主动清理（SDLC reference 01 吸纳） | 照搬 |
-| Alternatives considered mandatory（没记击败了什么 = 会重开讼） | guides/dev-loop.md §4 骨架 + note-format 门禁（## 输掉的方案在场断言） | 照搬 |
+| Alternatives considered mandatory（没记击败了什么 = 会重开讼） | guides/dev-loop.md §4 骨架 + note-format 门禁（`## Alternatives considered` 在场断言） | 照搬 |
 | Implemented Note 保持 current（路径/默认值随实现同 diff；逆转写新 Note 互链） | [notes/implemented/AGENTS.md](../../notes/implemented/AGENTS.md) 头注 + [notes/README.md](../../notes/README.md) 时态表；毕业 = 正文改写（guides/dev-loop.md §4）。（根 AGENTS §notes 已压成指针，具体条文在子树——2026-10-19 复核修正） | 照搬 |
 | Note 格式机械化（verify-agent-note-format） | verify 门禁 note-format（regex 版 + grandfather 条款——本仓轻量适配） | 带证据适配 |
-| 归档树 append-only hash manifest | [archived/](../../notes/archived/AGENTS.md) 用"单文件 + `> 归档：<日期>` 行"等价落地（无 triplet/hash 基础设施）；冻结纪律 = 正文永不修改 | 带证据适配（manifest 面不引入——当前规模下目录树即清单） |
+| 归档树 append-only hash manifest | `notes/archived/manifest.json` sha256 封印清单 + `tools/record/record-archive-seal.ts` + `note-seal` 门禁（逐篇校验 `Status: implemented` / `Archived: YYYY-MM-DD` 元数据与零字节漂移） | 照搬 |
 
 ## 源 5：vendor docs/postmortem/（事故复盘）
 
@@ -229,8 +229,8 @@ vendor 根部其余结构面的处置（二轮逐项登记，避免"没抄=遗�
 
 | 二代语料增量 | 本仓落点 | 状态 |
 |---|---|---|
-| 交付判断四角色：机械检查 / 语义评审 / 批准 / 显式交互——各证明不同的东西，互不冒充 | [evaluation §完成判断四分离](../testing.md) + [reviewing-a-delivery](../../.agents/skills/reviewing-a-delivery/SKILL.md) 技能（语义自审层——agent 可自主完成的角色） | 照搬（判据固化 + 技能载体） |
-| 完成判断公理：能加载 ≠ 有行为证据 ≠ 能安装 ≠ 已获交付批准 | evaluation §完成判断四分离（四结果 ↔ L1 挂载 / L1 行为断言 / L2 / 收尾对账+用户批准） | 照搬 |
+| 交付判断四角色：机械检查 / 语义评审 / 批准 / 显式交互——各证明不同的东西，互不冒充 | [testing.md §五面的退出语义、完成判断四分离与作用域](../testing.md) + [reviewing-a-delivery](../../.agents/skills/reviewing-a-delivery/SKILL.md) 技能（语义自审层——agent 可自主完成的角色） | 照搬（判据固化 + 技能载体） |
+| 完成判断公理：能加载 ≠ 有行为证据 ≠ 能安装 ≠ 已获交付批准 | [testing.md §五面的退出语义、完成判断四分离与作用域](../testing.md)（四结果 ↔ L1 挂载 / L1 行为断言 / L2 / 收尾对账+用户批准） | 照搬 |
 | 门禁自测模式（语料 verify.spec.mjs：完整副本 + 真实 verifier 入口 + invalid case 真被拒才算数） | [gates.e2e](../../checks/smoke/gates.e2e.ts)（临时副本 + 注入回归经真实 verify 入口点名报红 + 零注入对照组防断言空转）+ [tests/checks/harness/verify-gates.test.ts](../../tests/checks/harness/verify-gates.test.ts)（案例表 ↔ gates 数组静态对账） | 带证据适配（子进程归 smoke 道——layering 禁默认回归 spawn；副本 = tracked 全量，等价 fresh clone——曾有的「运行区链接目标补拷」对冲已随 BUG-016 修复移除） |
 | 验证词汇：oracle 独立预期 / real composition / semantic review | [reference/glossary.md](./glossary.md) 验证词汇行 | 照搬 |
 | 六误区清单（goal≠验收 / mock-only / 刷新≠接受 / 空 invariant / agent-loop / 不抄主仓治理） | 逐条散落既有登记（D6 / L1 真挂载 / tests·AGENTS fix fixtures / 本表源 1 与 alignment-ledger / 不适用登记）——不另立第二份清单（理由 = [毕业 Note](../../notes/implemented/process/2026-10-07-dsh-plugin-corpus-absorption.md) 输掉的方案） | 带证据适配（散落形态：六条各自有登记载体，本条不另立第二份清单——理由见毕业 Note 输掉的方案；散落 = 需按条检索，不是免检） |

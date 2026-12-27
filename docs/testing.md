@@ -236,7 +236,7 @@
 1. **编译器语义墙与唯一防腐缝（`dsh-seam.ts`）**：`pack-deps` 进 L0 `verify` 与 Push CI 产物闭包；`semantic-guardrails` 经真实 `ts.TypeChecker` 锁死 `src/` 与 `tests/` 类型逃逸逐 occurrence 账本（`checks/type-escape-baseline.json` v4，每条带 reason / owner / expiresAt / approvedBy；新文件与增量 0 容忍；外部 DSH 适配集中于受审 `src/{client,host}/dsh-seam.ts`）、BOM-safe JSON 读入口、大小写无关 `.md` 判定与跨进程文件锁同构契约。
 2. **成功之坑（真 DSH 运行时夹具 + 双面严格类型检查）**：新增客户端/Host 测试优先装配 [dsh-client-bench-helpers.ts](../tests/cockpit/dsh-client-bench-helpers.ts)（真 `LayoutController` / `SlotRegistry` / `LocaleRuntime`）与 [dsh-host-bench-helpers.ts](../tests/pack/dsh-host-bench-helpers.ts)（真 `SessionStore` / `SessionTitleService` + 经 `session-format-catalog` V4 `encodeCurrentEvent` 校验的规范 wire 事件构造器），禁止手写虚构宿主字段的影子 Stub；Host 与 Client 测试分别由严格 `tsconfig.tests.json` 与 `tsconfig.tests.client.json` 把守（0 诊断），高危交互机以 `fast-check` 操作序列属性测试锁死不变量。
 3. **诚实仪表盘与覆盖率雷达**：`asset-ledger` 的 `canonical` 判据必须命中真实 `vendor/dsh` 原语/规范语料/契约层/盘面正本（已取消 `prodImports.length >= 2` 虚高捷径）；`pnpm test:coverage:src` 按 `packages/deep-research-pack/src/**` 输出 per-file 覆盖率雷达（纯诊断，不设盲目百分比硬红线）；`client-load.entry` 仅在真实 OOM 风险时预检早退，常态高负载只告警不误判 `NOT-RUN`。
-4. **四条反虚荣北极星指标**：长期质量演进只盯 ① `src/` 非缝层类型逃逸数（只降不升）；② 真 DSH 原语测试占比；③ 合入后 7 天 P0/P1 逃逸密度（每千净增行）；④ 验证资产效率比 `LOC(tests+checks)/LOC(src)`（只控不涨，冻结纯文档/元数据 L0 门禁）。
+4. **四条反虚荣北极星指标与三面证据分轨（EVOI）**：长期质量演进只盯 ① `src/` 非缝层类型逃逸数（只降不升）；② 真 DSH 原语测试占比；③ 合入后 7 天 P0/P1 逃逸密度（每千净增行）；④ 验证资产效率比 `LOC(tests+checks)/LOC(src)`（只控不涨，冻结纯文档/元数据 L0 门禁）。证据按改动面分轨：纯治理文档减法走语义守恒对账 + 现有 L0 门禁；约束能下沉 `src/guards/` 或窄工具则走 C0（keyless）；行为散文增删 ≥5 行按 [probe-playbook.md §5.2](./guides/probe-playbook.md) 走 C0/C1/C2 与 `eval-compare.ts` 非劣效对拍。
 
 ### 2.7 UI/UX 变动不变量防线（v3）
 
@@ -271,9 +271,20 @@
 | **W4** | **Client RPC 与活流脚本化 Mock（`dsh-remote-mock`）**：`packages/test-support/remote-mock/src/index.ts`（`RemoteMock` / `ok` / `openStream` / `streams.push` / `streams.fail` / `assertNoUnmatched`） | 无 Host 进程直接挂生产 `createFollow` + `browserRunSource` 驱动真实客户端 `ctx.remote` 一元调用与活流 `session/follow`（`deliverables/presented` 实时交付点亮、上游流死亡/恢复横幅、断连有界重连告警、未登记端点漏配拦截） | [remote-stream-cockpit.spec.ts](../tests/cockpit/client/remote-stream-cockpit.spec.ts)（~260 ms，3 用例）· [browser-plugin.spec.ts](../tests/cockpit/client/browser-plugin.spec.ts)（用例 ⑦） | 不依赖 DOM/React/Node/dsh-web-app；比手写 async generator 更贴近真实 Gateway wire 与流排水控制 |
 | **W5** | **无密钥 Model/Loader 故障与回放工具 + Web-Lane 卫生**：`packages/test-support/agent-loop-testkit`（脚本化 provider 跑真 tool loop）· `packages/test-support/llm-mock-server`（`startMockLlmServer` 20+ 协议级 SSE 故障：`partial_disconnect`/`stall`/`malformed_json`/`malformed_event`/`rate_limit`/`server_error`/`context_overflow`/`max_tokens`/`tool_call_success`）· `packages/test-support/loader-smoke`（`runLoaderSmoke`/`runFixtureTurn`）· `packages/test-support/llm-replay` · `packages/subagent/tool-subagent/tests/scripted-provider.ts` · `packages/test-support/session-snapshot/src/identity.ts` + 上游 Web-Lane `pageerror` 纪律（`vendor/dsh/.agents/notes/implemented/testing/2026-07-24-web-gui-browser-e2e-lane.zh.md`） | Host Tool 契约、Prompt/Skill 首请求组装计价、真实 `LlmDeepSeek` + `llm-retry` + `AgentLoop` 协议级 SSE 故障与 `streamFailureOf`/`provider-errors` 双向对账、零密钥多代理路由与 `redactSessionSnapshotIds` 脱敏、薄浏览器入口未捕获异常 | [stream-fault.e2e.ts](../checks/smoke/stream-fault.e2e.ts)（~0.4s，十二类行为，已入 nightly）· [fetch-fallback.e2e.ts](../checks/smoke/fetch-fallback.e2e.ts)（nightly）· [subagent-team-orchestration.spec.ts](../tests/pack/contract/subagent-team-orchestration.spec.ts) · [method-library-tool.e2e.ts](../checks/smoke/method-library-tool.e2e.ts)（含全 preset 首请求计价） · [test-lanes.test.ts](../tests/checks/shared/test-lanes.test.ts)（`pageerror` 门） | `packages/test-support/session-snapshot` 顶层入口可随 Vitest 接入逐步启用；`src/identity.ts` 与 `scripted-provider.ts` 保持零重依赖直引；其余均可在 `checks/smoke/*.e2e.ts` 无密钥直用；凡启 Chromium 的 `*.entry.ts` 强制挂 `.on('pageerror', ...)` |
 
-- **DSH 真源差分与跨面闭集（2026-12-14）**：`tests/vendor/{path-parity,session-v4-parity,preset-switch}.vendor.spec.ts` 直调 vendor `fs-local` / `session-format-v3-to-v4` / `agent-preset`，分别锁物理路径与 `tool-fs ⊆ WRITE_TOOLS`、V4 fallback title / 冷恢复前缀、全 preset+worker 作用域隔离；`tests/pack/contract/cross-surface-matrices.spec.ts` 建 `WRITE_TOOLS` / 受保护路径 / 方法库工具三张完备闭集矩阵；`semantic-guardrails.test.ts` 增加客户端 XSS / unsafe sink AST 规则；Nightly `checks/smoke/mutation.e2e.ts` 以零 Stryker 策展内存变异器实跑 40 个非等价变异体（支持 `--file` / `--id` 按需定向）并设 100% 击杀门槛。
-- **异步 PBT、种盘 collateral、评委退化与 $0 Cut-Point（2026-12-14）**：`tests/cockpit/client/*pbt.spec.ts` 与 `tests/pack/{contract/method-library-io,startup/startup-settings}-pbt.spec.ts` 以 `fast-check` 覆盖 5 个高危异步/事务模块（含 dispose/abort 静默屏障）；3 支种盘探针接 `collateral-check.ts`（`allowedPaths` 外 `Mb>0` fail-loud）；`judge-calibration.ts` 增逐题 `Pass→Fail` 与 Rubric 反转一致性、`--holdout-dir` 仓外协议；2 组 `dsh-llm-replay` Cut-Point 夹具由 `cutpoint-replay.vendor.spec.ts` 用真 `AgentLoop` + `guards` 重放。判据与边界见 [Issue 5 Note](../notes/implemented/testing/2026-12-14-async-pbt-collateral-and-cutpoint-replay.md)。
-- **运行态原生补位（2026-12-14）**：7 个 preset/worker 挂隔离 `compaction` 组（`thresholdRatio: 0.6` + pruner `8192/4096/1024`），`research:run-anchor` 以真 `RuntimeContextProjection` 证明稳定步不重发、压缩替换后自动重发且非深研/未绑定返回空串；`guards` 连败熔断与 `workflow` 超时包装、`fetch-fallback` 的 `200 OK` 挑战页只报 `soft_blocked` 不调 API；`stream-fault.e2e` 扩至 12 类真实故障 + 真 `llm-retry` 恢复；判据与决策见 [Issue 4 Note](../notes/implemented/feature/2026-12-14-runtime-compaction-anchor-and-hard-guards.md)。
+- **DSH 真源差分与跨面闭集（2026-12-14）**：
+  - `tests/vendor/{path-parity,session-v4-parity,preset-switch}.vendor.spec.ts` 直调 vendor 原语，锁 `tool-fs ⊆ WRITE_TOOLS`、V4 fallback title / 冷恢复前缀与全 preset+worker 作用域隔离；
+  - `tests/pack/contract/cross-surface-matrices.spec.ts` 建 `WRITE_TOOLS` / 受保护路径 / 方法库工具三张完备闭集矩阵；
+  - `semantic-guardrails.test.ts` 增加客户端 XSS / unsafe sink AST 规则；
+  - Nightly `checks/smoke/mutation.e2e.ts` 实跑 40 个非等价变异体（支持 `--file` / `--id` 定向），设 100% 击杀门槛。
+- **异步 PBT、种盘 collateral、评委退化与 $0 Cut-Point（2026-12-14）**：
+  - `fast-check` 属性测试覆盖 5 个高危异步/事务模块（`tests/cockpit/client/*pbt.spec.ts`、`tests/pack/{contract/method-library-io,startup/startup-settings}-pbt.spec.ts`），含 dispose/abort 静默屏障；
+  - 3 支种盘探针接 `collateral-check.ts`（`allowedPaths` 外 `Mb>0` fail-loud）；
+  - `judge-calibration.ts` 增逐题 `Pass→Fail`、Rubric 反转一致性与 `--holdout-dir` 仓外协议；
+  - 2 组 `dsh-llm-replay` Cut-Point 夹具由 `cutpoint-replay.vendor.spec.ts` 以真 `AgentLoop` + `guards` 重放（[Issue 5 Note](../notes/implemented/testing/2026-12-14-async-pbt-collateral-and-cutpoint-replay.md)）。
+- **运行态原生补位（2026-12-14）**：
+  - 7 个 preset/worker 挂隔离 `compaction` 组（`thresholdRatio: 0.6` + pruner `8192/4096/1024`）；
+  - `research:run-anchor` 以真 `RuntimeContextProjection` 证稳定步不重发、压缩替换后自动重发且非深研/未绑定返回空串；
+  - `guards` 连败熔断与 `workflow` 超时包装；`fetch-fallback` 的 `200 OK` 挑战页只报 `soft_blocked` 不调 API；`stream-fault.e2e` 扩至 12 类真实故障 + 真 `llm-retry` 恢复（[Issue 4 Note](../notes/implemented/feature/2026-12-14-runtime-compaction-anchor-and-hard-guards.md)）。
 
 ### 2.9 DSH 0.3.0 纵深测试与现场观测「六件套」
 
@@ -283,14 +294,27 @@
 2. **静态安全哨兵（局域网 UUID / CSS 设计系统 / UI 文案 AST / 编译器护栏）**：[uuid.ts](../packages/deep-research-pack/src/lib/shared/uuid.ts)（`mintUuid()`）消除客户端纯 HTTP `crypto.randomUUID()` 崩溃并由 `.oxlintrc.json` 封杀；[design-system-contracts.spec.ts](../tests/cockpit/client/design-system-contracts.spec.ts) 复用上游样式扫描与 UI i18n AST 校验；[semantic-guardrails.test.ts](../tests/checks/repo/semantic-guardrails.test.ts) 守卫根绝对 `/api/` 字面量、可选 peer 顶层值 `import`、`insertText` 唯一预填入口及 `openFinal`/`openEvidence` 会话归属传参。
 3. **真 Chromium 活 DOM 物理神谕与断连恢复**：[client-load-resilience.support.ts](../checks/smoke/client-load-resilience.support.ts)、[client-load-audit.support.ts](../checks/smoke/client-load-audit.support.ts) 与 [client-load.entry.ts](../checks/smoke/client-load.entry.ts) 组合五点透射拖拽区采样、活 DOM 对比度底线（`>= 3.0`）、焦点环可达、`390×844` 移动端抽屉与 Lexical 真实键入配两次 `1012` WebSocket 断连恢复，以及冷启动 RPC 预算。
 4. **现场诊断实时采集**：[live-incident.ts](../probes/analyze/live-incident.ts) 在控制面端口活跃时探询 `pluginInventory/list`；[scene-capture.ts](../probes/analyze/scene-capture.ts) 支持 `--export-zip` 拉取 `session-export.zip`；[preset.e2e.ts](../checks/smoke/preset.e2e.ts) 在 `DSH_SMOKE_REAL=1` 下校验 `pluginInventory/list` 与 `--dump-config-schema`；[guards/index.ts](../packages/deep-research-pack/src/guards/index.ts) 在 `--inspector` 激活时向 `ctx.inspector` 发布 `deep-research:guard` 命中事件。
-5. **结构化工具守卫、Host 全家桶、多代理编排与规模化跨面核验**：`guards/` 对 `write` / `edit` / `apply_patch` 返回结构化 `ToolGuardDenial.info`（`DeepResearchGuardError`），`method-library-tool` 统一 `[ML_*]` 错误码；[host-tool-pipeline.spec.ts](../tests/pack/contract/host-tool-pipeline.spec.ts) 挂载真实包插件与 `fetchWithFallback` 契约；[subagent-team-orchestration.spec.ts](../tests/pack/contract/subagent-team-orchestration.spec.ts) 无密钥验证 `allowedAgentPresets` 路由、深度上限、外部取消、`guards` 组队拦截与 `redactSessionSnapshotIds` 脱敏；[bundle-scale-cross-check.spec.ts](../tests/run/gates/bundle-scale-cross-check.spec.ts) 与 [snapshot-replay.entry.ts](../checks/smoke/snapshot-replay.entry.ts) 覆盖规模化多轮交叉审计与 `A·settlements` 全消费断言。
-6. **发布打包契约、安装隔离与 Nightly 升格**：[pack.e2e.ts](../checks/smoke/pack.e2e.ts) 接入上游 `publint` 与 `NodeNext` `.d.ts` 显式扩展名校验；[release.entry.ts](../checks/smoke/release.entry.ts) 校验安装树 `node_modules` 零越界 symlink；[bundle-composition.vendor.spec.ts](../tests/vendor/bundle-composition.vendor.spec.ts) 检验 `!!js` 编译语法与宿主/preset 行平面隔离；[env-credentials.spec.ts](../tests/run/channel/env-credentials.spec.ts) 对齐 `clearedProxyEnv`；[stream-fault.e2e.ts](../checks/smoke/stream-fault.e2e.ts) 扩至十二类协议级 SSE/HTTP 故障并与 [fetch-fallback.e2e.ts](../checks/smoke/fetch-fallback.e2e.ts) 一并升入 Nightly（[nightly.yml](../.github/workflows/nightly.yml)）。
+5. **结构化工具守卫、Host 全家桶、多代理编排与规模化核验**：
+   - `guards/` 返回结构化 `ToolGuardDenial.info`（`DeepResearchGuardError`），`method-library-tool` 统一 `[ML_*]` 错误码；
+   - [host-tool-pipeline.spec.ts](../tests/pack/contract/host-tool-pipeline.spec.ts) 挂真实插件与 `fetchWithFallback` 契约；
+   - [subagent-team-orchestration.spec.ts](../tests/pack/contract/subagent-team-orchestration.spec.ts) 验证 `allowedAgentPresets` 路由、深度上限、外部取消、`guards` 拦截与 `redactSessionSnapshotIds` 脱敏；
+   - [bundle-scale-cross-check.spec.ts](../tests/run/gates/bundle-scale-cross-check.spec.ts) 与 [snapshot-replay.entry.ts](../checks/smoke/snapshot-replay.entry.ts) 覆盖规模化多轮交叉审计与 `A·settlements` 全消费断言。
+6. **发布打包契约、安装隔离与 Nightly 升格**：
+   - [pack.e2e.ts](../checks/smoke/pack.e2e.ts) 接入 `publint` 与 `NodeNext` `.d.ts` 扩展名校验；[release.entry.ts](../checks/smoke/release.entry.ts) 校验安装树零越界 symlink；
+   - [bundle-composition.vendor.spec.ts](../tests/vendor/bundle-composition.vendor.spec.ts) 验 `!!js` 语法与行平面隔离；[env-credentials.spec.ts](../tests/run/channel/env-credentials.spec.ts) 对齐 `clearedProxyEnv`；
+   - [stream-fault.e2e.ts](../checks/smoke/stream-fault.e2e.ts) 与 [fetch-fallback.e2e.ts](../checks/smoke/fetch-fallback.e2e.ts) 升入 Nightly（[nightly.yml](../.github/workflows/nightly.yml)）。
 
 <a id="quality-prevention-assets"></a>
 
 ### 2.10 `classics` 批复盘的类级预防资产（2026-12-20）
 
-`_backlog/_archived/research/classics-batch-retro/` 的 BUG-856–888 复盘显示：逐 bug 的回归只防复发，不防同一结构换文件重演。已新增真实入口的 judge 负控语料（`tests/run/gates/prevention-negative-corpus.spec.ts`）、ParseGap 同源差分（`tests/run/gates/prevention-parsegap-parity.spec.ts`）、异步终态矩阵（`tests/cockpit/client/session-stream-store-terminal-matrix.spec.ts`）、vendor 接缝 parity（`tests/vendor/prevention-seam-parity.vendor.spec.ts`）与真实 slot `inject()` 装配表（`browser-plugin.spec.ts`），并把 `follow` / `finalAvailability` 从 optional 收为 required。探索/复盘收尾若同轮 ≥3 条缺陷落在同类结构，必须把 prevention candidate 落题名页并转 issue 或现有测试资产；详见 [Prevention Note](../notes/implemented/testing/2026-12-20-classics-prevention-assets.md)。
+`_backlog/_archived/research/classics-batch-retro/` 复盘显示：逐 bug 回归只防原例复发，不防同结构换文件重演。常态资产包括：
+- 真实入口 judge 负控语料：`tests/run/gates/prevention-negative-corpus.spec.ts`；
+- ParseGap 同源差分：`tests/run/gates/prevention-parsegap-parity.spec.ts`；
+- 异步终态矩阵与接缝 parity：`tests/cockpit/client/session-stream-store-terminal-matrix.spec.ts`、`tests/vendor/prevention-seam-parity.vendor.spec.ts`；
+- 真实 slot `inject()` 装配表（`browser-plugin.spec.ts`），并将 `follow` / `finalAvailability` 收为 required。
+
+探索/复盘收尾若同轮 ≥3 条缺陷落在同类结构，须把 prevention candidate 落题名页并转 issue 或现有测试资产（[Prevention Note](../notes/implemented/testing/2026-12-20-classics-prevention-assets.md)）。
 
 <a id="quality-at-commit-deep-seams"></a>
 
@@ -321,7 +345,7 @@ snapshot 入口终态与优先级的隔离切片不证明实际回放。信号�
 | 契约（结构断言） | layering / smoke-contract / evaluation-contract / presets / export-shape / 各门用例 / navigability-contract | `tests/` + `tests/checks/` + [fixtures](../tests/fixtures/README.md) | keyless |
 | 集成（真子系统） | preset.e2e（L1）/ release.entry（L2）/ snapshot-replay / client-load | `checks/` 冒烟族 | keyless（子进程/浏览器，无模型） |
 | 端到端（真模型） | l4-lite / team-preflight / client-hitl；完整 run = L4 全量 | `checks/` 真模型档 | 需凭据 |
-| 单点机制（探针） | behavior 六支 + browser `cdp-probe`；stream tee 是仪器，不是探针 | `probes/`（指南 = [guides/probe-playbook](./guides/probe-playbook.md)） | 真模型档/连已起 GUI；**不是第六个评估面** |
+| 单点机制（探针） | behavior 八支 + browser `cdp-probe`；stream tee 是仪器，不是探针 | `probes/`（指南 = [guides/probe-playbook](./guides/probe-playbook.md)） | 真模型档/连已起 GUI；**不是第六个评估面** |
 | 生产审计 | node-gate / schema-scan / evidence-audit / silent-zone-audit（对真实 run bundle 与其绑定 lead 会话） | `checks/` run 门 | keyless |
 
 ### 测试 owner 轴
