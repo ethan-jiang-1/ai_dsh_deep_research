@@ -164,6 +164,96 @@ function isRunViewType(type: ts.Type | undefined): boolean {
   return false
 }
 
+interface SilentCatchComment {
+  readonly pos: number
+  readonly end: number
+  readonly line: number
+  readonly body: string
+}
+
+function collectNonCommentLiteralRanges(sf: ts.SourceFile): readonly { readonly start: number; readonly end: number }[] {
+  const ranges: { readonly start: number; readonly end: number }[] = []
+  const visit = (node: ts.Node): void => {
+    if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)
+      || ts.isTemplateHead(node) || ts.isTemplateMiddle(node) || ts.isTemplateTail(node)
+      || ts.isRegularExpressionLiteral(node) || ts.isJsxText(node)) {
+      ranges.push({ start: node.getStart(sf), end: node.getEnd() })
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(sf)
+  return ranges
+}
+
+function collectSilentCatchComments(sf: ts.SourceFile): readonly SilentCatchComment[] {
+  const fullText = sf.getFullText()
+  const literalRanges = collectNonCommentLiteralRanges(sf)
+  const scanner = ts.createScanner(ts.ScriptTarget.Latest, false, ts.LanguageVariant.JSX, fullText)
+  const out: SilentCatchComment[] = []
+  let token = scanner.scan()
+  while (token !== ts.SyntaxKind.EndOfFileToken) {
+    if (token === ts.SyntaxKind.SingleLineCommentTrivia || token === ts.SyntaxKind.MultiLineCommentTrivia) {
+      const pos = scanner.getTokenStart()
+      const end = scanner.getTokenEnd()
+      if (!literalRanges.some(r => pos >= r.start && pos < r.end)) {
+        const text = scanner.getTokenText()
+        if (/@silent-catch:\s*\S/.test(text)) {
+          out.push({
+            pos,
+            end,
+            line: sf.getLineAndCharacterOfPosition(pos).line + 1,
+            body: text.replace(/\s+/g, ' ').trim(),
+          })
+        }
+      }
+    }
+    token = scanner.scan()
+  }
+  return out
+}
+
+function recordSilentCatchOwnership(
+  sf: ts.SourceFile,
+  rel: string,
+  node: ts.CatchClause | ts.CallExpression,
+  allComments: readonly SilentCatchComment[],
+  ownedPositions: Set<number>,
+  targetIssues: string[],
+): void {
+  const fullText = sf.getFullText()
+  const ranges: { readonly start: number; readonly end: number }[] = []
+  for (const r of ts.getLeadingCommentRanges(fullText, node.getFullStart()) ?? []) {
+    ranges.push({ start: r.pos, end: r.end })
+  }
+  if (ts.isCatchClause(node)) {
+    ranges.push({ start: node.getStart(sf), end: node.block.getEnd() })
+  } else if (ts.isPropertyAccessExpression(node.expression)) {
+    ranges.push({ start: node.expression.expression.getEnd(), end: node.getEnd() })
+  } else {
+    ranges.push({ start: node.getStart(sf), end: node.getEnd() })
+  }
+  const matched = allComments.filter(c => ranges.some(r => c.pos >= r.start && c.end <= r.end))
+  for (const c of matched) ownedPositions.add(c.pos)
+  if (matched.length > 1) {
+    const lc = sf.getLineAndCharacterOfPosition(node.getStart(sf))
+    const lines = matched.map(c => c.line).join(', ')
+    targetIssues.push(`${rel}:${lc.line + 1} 同一静默 catch 重复标注 @silent-catch（行 ${lines}）——合并为单条理由注释`)
+  }
+}
+
+function reportOrphanSilentCatchComments(
+  rel: string,
+  allComments: readonly SilentCatchComment[],
+  ownedPositions: ReadonlySet<number>,
+  targetIssues: string[],
+): void {
+  for (const c of allComments) {
+    if (!ownedPositions.has(c.pos)) {
+      targetIssues.push(`${rel}:${c.line} 孤儿或非静默 catch 滥用 @silent-catch（${c.body}）——改用普通 // 理由注释或删除`)
+    }
+  }
+}
+
 function hasSilentWaiver(sourceFile: ts.SourceFile, node: ts.Node): boolean {
   const fullText = sourceFile.getFullText()
   const lead = ts.getLeadingCommentRanges(fullText, node.getFullStart()) ?? []
@@ -381,6 +471,8 @@ export function scanPrograms(programs: readonly ts.Program[], packRoot = PACK): 
       let hasDshPathLiteral = false
       const rawReadVars = new Set<string>()
       const htmlBlobVars = htmlBlobVariablesOf(sf)
+      const silentCatchComments = collectSilentCatchComments(sf)
+      const ownedSilentCatch = new Set<number>()
       const visit = (node: ts.Node): void => {
         // 1. RunView.read / RunView.hasFile boundary
         if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
@@ -484,9 +576,12 @@ export function scanPrograms(programs: readonly ts.Program[], packRoot = PACK): 
         // 3. Silent, console-only, or trivial-fallback catch / .catch(...)
         if (ts.isCatchClause(node)) {
           const stmts = node.block.statements
-          if (isSilentCatchStatements(stmts, sf) && !hasSilentWaiver(sf, node)) {
-            const lc = sf.getLineAndCharacterOfPosition(node.getStart(sf))
-            issues.silentCatch.push(`${rel}:${lc.line + 1} 静默/仅 console/裸回退 undefined 的 catch 块缺少 /* @silent-catch: <理由> */ 显式豁免或状态错误传递`)
+          if (isSilentCatchStatements(stmts, sf)) {
+            recordSilentCatchOwnership(sf, rel, node, silentCatchComments, ownedSilentCatch, issues.silentCatch)
+            if (!hasSilentWaiver(sf, node)) {
+              const lc = sf.getLineAndCharacterOfPosition(node.getStart(sf))
+              issues.silentCatch.push(`${rel}:${lc.line + 1} 静默/仅 console/裸回退 undefined 的 catch 块缺少 /* @silent-catch: <理由> */ 显式豁免或状态错误传递`)
+            }
           }
         }
         if (ts.isCallExpression(node)
@@ -503,9 +598,12 @@ export function scanPrograms(programs: readonly ts.Program[], packRoot = PACK): 
               emptyOrConsole = exprText === 'undefined'
                 || /^console\.(?:log|warn|error|info|debug)\(/.test(exprText)
             }
-            if (emptyOrConsole && !hasSilentWaiver(sf, cb) && !hasSilentWaiver(sf, node)) {
-              const lc = sf.getLineAndCharacterOfPosition(node.getStart(sf))
-              issues.silentCatch.push(`${rel}:${lc.line + 1} 静默/仅 console/裸回退 undefined 的 .catch() 缺少 /* @silent-catch: <理由> */ 显式豁免或状态错误传递`)
+            if (emptyOrConsole) {
+              recordSilentCatchOwnership(sf, rel, node, silentCatchComments, ownedSilentCatch, issues.silentCatch)
+              if (!hasSilentWaiver(sf, cb) && !hasSilentWaiver(sf, node)) {
+                const lc = sf.getLineAndCharacterOfPosition(node.getStart(sf))
+                issues.silentCatch.push(`${rel}:${lc.line + 1} 静默/仅 console/裸回退 undefined 的 .catch() 缺少 /* @silent-catch: <理由> */ 显式豁免或状态错误传递`)
+              }
             }
           }
         }
@@ -849,6 +947,7 @@ export function scanPrograms(programs: readonly ts.Program[], packRoot = PACK): 
         ts.forEachChild(node, visit)
       }
       visit(sf)
+      reportOrphanSilentCatchComments(rel, silentCatchComments, ownedSilentCatch, issues.silentCatch)
       // 18. 禁顶层运行时值 import optional: true 的 peerDependencies（对齐 vendor/dsh/scripts/verify-optional-dependency-imports.ts）
       for (const stmt of sf.statements) {
         if (!ts.isImportDeclaration(stmt) || !ts.isStringLiteral(stmt.moduleSpecifier)) continue
@@ -1073,6 +1172,8 @@ function scanMcpSources(): { fileCount: number; issues: string[] } {
     let hasHomedirCall = false
     let hasDshPathLiteral = false
     const rawReadVars = new Set<string>()
+    const silentCatchComments = collectSilentCatchComments(sf)
+    const ownedSilentCatch = new Set<number>()
     const scopeTextForMcpController = (decl: ts.Node): string => {
       let cur: ts.Node | undefined = decl.parent
       while (cur && !ts.isClassDeclaration(cur) && !ts.isFunctionLike(cur) && !ts.isSourceFile(cur)) cur = cur.parent
@@ -1088,8 +1189,11 @@ function scanMcpSources(): { fileCount: number; issues: string[] } {
     }
     const visit = (node: ts.Node): void => {
       const lineOf = (n: ts.Node): number => sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1
-      if (ts.isCatchClause(node) && isSilentCatchStatements(node.block.statements, sf) && !hasSilentWaiver(sf, node)) {
-        issues.push(`${rel}:${lineOf(node)} 静默 catch 缺少 /* @silent-catch: <理由> */`)
+      if (ts.isCatchClause(node) && isSilentCatchStatements(node.block.statements, sf)) {
+        recordSilentCatchOwnership(sf, rel, node, silentCatchComments, ownedSilentCatch, issues)
+        if (!hasSilentWaiver(sf, node)) {
+          issues.push(`${rel}:${lineOf(node)} 静默 catch 缺少 /* @silent-catch: <理由> */`)
+        }
       }
       if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === 'catch') {
         const cb = node.arguments[0]
@@ -1097,8 +1201,11 @@ function scanMcpSources(): { fileCount: number; issues: string[] } {
           const silent = ts.isBlock(cb.body)
             ? isSilentCatchStatements(cb.body.statements, sf)
             : cb.body.getText(sf).trim() === 'undefined' || /^console\.(?:log|warn|error|info|debug)\(/.test(cb.body.getText(sf).trim())
-          if (silent && !hasSilentWaiver(sf, cb) && !hasSilentWaiver(sf, node)) {
-            issues.push(`${rel}:${lineOf(node)} 静默 .catch() 缺少 /* @silent-catch: <理由> */`)
+          if (silent) {
+            recordSilentCatchOwnership(sf, rel, node, silentCatchComments, ownedSilentCatch, issues)
+            if (!hasSilentWaiver(sf, cb) && !hasSilentWaiver(sf, node)) {
+              issues.push(`${rel}:${lineOf(node)} 静默 .catch() 缺少 /* @silent-catch: <理由> */`)
+            }
           }
         }
       }
@@ -1155,6 +1262,7 @@ function scanMcpSources(): { fileCount: number; issues: string[] } {
       ts.forEachChild(node, visit)
     }
     visit(sf)
+    reportOrphanSilentCatchComments(rel, silentCatchComments, ownedSilentCatch, issues)
     if (rel !== 'mcp/src/index.ts' && rel !== 'mcp/src/doctor.ts' && hasHomedirCall && hasDshPathLiteral) {
       issues.push(`${rel}: 禁止在 mcp/src/{index,doctor}.ts 外拼 homedir() + '.dsh'`)
     }
@@ -1228,6 +1336,14 @@ test('semantic-guardrails 反证：四类变异注入必须各自转红（虚拟
   assert.equal(v3b.issues.silentCatch.length, 1, '未带 @silent-catch 理由的 catch { return undefined } 必须红')
   assert.equal(v3c.issues.silentCatch.length, 1, '未带 @silent-catch 理由的 catch { continue } 必须红')
   assert.equal(v3d.issues.silentCatch.length, 1, '未带 @silent-catch 理由的 .catch(() => { return undefined }) 必须红')
+  const v3e = scanVirtualSource('src/client/mutated.ts', '// @silent-catch: stray comment\nexport const x = 1')
+  const v3f = scanVirtualSource('src/client/mutated.ts', 'function h() { try { return { ok: true } } catch (e) { /* @silent-catch: fake */ return { ok: false, error: e } } }')
+  const v3g = scanVirtualSource('src/client/mutated.ts', 'function h() { try { return 1 } /* @silent-catch: outer */ catch { /* @silent-catch: inner */ } }')
+  const v3h = scanVirtualSource('src/client/mutated.ts', 'export const doc = "@silent-catch: doc"; export function h() { try { return 1 } catch { /* @silent-catch: 合法忽略 */ } }')
+  assert.equal(v3e.issues.silentCatch.length, 1, '非 catch 语句上的孤儿 @silent-catch 必须红')
+  assert.equal(v3f.issues.silentCatch.length, 1, '非静默 catch 上的滥用 @silent-catch 必须红')
+  assert.equal(v3g.issues.silentCatch.length, 1, '同一静默 catch 重复标注 @silent-catch 必须红')
+  assert.equal(v3h.issues.silentCatch.length, 0, '合法静默 catch 标注与字符串字面量不得误伤')
 
   // 4. 裸 new AbortController().signal 与未 abort controller
   const v4a = scanVirtualSource('src/client/mutated.ts', 'function k() { return new AbortController().signal }')

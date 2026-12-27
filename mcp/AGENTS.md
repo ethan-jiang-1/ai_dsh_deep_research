@@ -19,3 +19,4 @@
 - T1–T3 契约冒烟：`source tools/env.sh && node checks/smoke/mcp-contract.entry.ts --suite=all`
 - 消费者模拟：`pnpm mcp:sim` 与 `pnpm mcp:consumer-dsh`
 - 禁止把本机绝对 home 路径写进 `mcp/` 任意跟踪文件（受仓级 `host-paths` 门禁把守）。
+- 抑制与豁免注释（[code-discipline.md §R7](../docs/contracts/code-discipline.md)）：`@silent-catch:` 仅限静默/裸回退 `catch`（孤儿/非静默/重复标注受 `semantic-guardrails` 把守）；禁宽抑制与假理由单行禁用注释。

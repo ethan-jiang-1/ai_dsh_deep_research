@@ -113,7 +113,7 @@ description: Use when preparing delivery, when a cross-surface diff (pack, docs,
     `note-status` + `proposed-pointer-live`。查：本次实现的条目，其 RFC 是否同 diff 移动
     并改写（只改路径不改正文 = 未来计划伪装成当前事实）。
 
-**本仓特有的三条（参考卷无直接对应，保留）**
+**本仓特有的五条（参考卷无直接对应，保留）**
 
 - **生成物链**：pack 源 → overlay → 安装镜像 → 工作区种子，链条上每一环同步了吗
   （生成物是重生成而非手改；机械侧 = `overlay-fresh` / `pack-workspace-fresh`）；
@@ -124,6 +124,7 @@ description: Use when preparing delivery, when a cross-surface diff (pack, docs,
 - **live 文档**：计数、时变状态、变更叙事有没有混进"只写 now"的层
   （机械侧 = `count-free` / `doc-now-only`；本轮实证：`discipline-map` 写错 fixtures
   组数、`testing.md` 声称未跑过的形态数——**计数是陈旧的高发处**）。
+- **抑制与豁免注释真实性**：新增或触碰的 `oxlint-disable-next-line`、`@ts-expect-error`、`@silent-catch:` 与 `type-escape-baseline` 条目，其理由是否与源码事实一致（有没有拿“假理由”掩盖陈旧闭包、缺失依赖或本可消除的强转）？格式、长度与 `@silent-catch:` 归属由 `wide-suppress` / `semantic-guardrails` 机械把守；**理由是否说真话**属语义判断，由本层核对。
 
 ## 证据账本（非平凡交付）
 

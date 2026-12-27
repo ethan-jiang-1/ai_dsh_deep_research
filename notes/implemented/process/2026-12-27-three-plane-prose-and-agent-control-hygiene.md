@@ -25,7 +25,7 @@ Status: implemented
    - `BriefView.tsx` 用 `useCallback` 稳定受控回调并移除假 `oxlint-disable-next-line react-hooks/exhaustive-deps`，补齐回调切换回归测试；
    - 删除 `mcp/src/sdk-client.ts:222` 孤儿标与 `src/host/bundle-path.ts:45` 重复标，将 6 处非静默 `catch` 的 `@silent-catch:` 转为普通 `//` 理由注释；
    - `library-fold.ts` 导出 `SummaryableLibraryEntry` 并以严格 `=== null || === undefined` 判空，`model.ts` 移除 `as never`，补齐省略 `legacyText` 回归测试；
-   - 确定性更新 `checks/type-escape-baseline.json`（移除 `model.ts`，修正 18 处行号与 11 处非 vendor 收窄理由，含 `session-log-fallback.ts:176,234`，total `248 → 247` / src `64 → 63`，不动 `seamCaps` 与 `expiresAt`），并将注释/豁免真实性规则并入 `docs/contracts/code-discipline.md` R7；顺手修复 S1 `eval-stats.ts:260` `no-unsafe-assignment`。
+   - 确定性更新 `checks/type-escape-baseline.json`（移除 `model.ts`，修正 18 处行号与 11 处非 vendor 收窄理由，含 `session-log-fallback.ts:176,234`，total `248 → 247` / src `64 → 63`，不动 `seamCaps` 与 `expiresAt`），并将注释/豁免真实性规则并入 `docs/contracts/code-discipline.md` R7；后续补口加装 `semantic-guardrails.test.ts` 反向 `@silent-catch:` AST 守卫（拦截孤儿/非静默/重复标注，含 4 项虚拟程序对照），同步落入常驻 `packages/deep-research-pack/AGENTS.md`、`mcp/AGENTS.md` 与 `reviewing-a-delivery/SKILL.md` 抑制理由真实性核查；顺手修复 S1 `eval-stats.ts:260` `no-unsafe-assignment`。
 3. **S3 · Plane C 减法与 EVOI 内化（commit `05797fa1`）**：
    - 对 6 份预算化常驻文档执行语义守恒纯减法（全部余量提升至 13.9%–48.1%，其中 `docs/README.md` 为 `7,052/8,192 B` = 13.9%），清理 `_backlog/research/README.md` 过期共享上下文；
    - `_backlog/triggers.md` 删除 `R46`/`R63`，保留用户确认的 5 条历史观察项（`R09`/`R11`/`R15`/`R16`/`R17`）及 `团队通路的 keyless 回放（Q1）` / `Tier B 覆盖率门槛`（复核发现 `05797fa1` 误删后已原样恢复，总数据行 `66 → 65`），刷新 12 条过期表述并登记延后的 S2b 触发器；
