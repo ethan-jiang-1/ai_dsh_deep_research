@@ -30,7 +30,7 @@
 
 ## 预算与处置序（UTF-8 字节预算）
 
-常驻文档上限由 [checks/doc-budgets.json](../checks/doc-budgets.json) 拥有，门禁 `doc-budgets` 强制（超限或缺登记即红；每件留 ≥5% 余量）。超限处置序：
+常驻文档上限由 [checks/doc-budgets.json](../checks/doc-budgets.json) 拥有，门禁 `doc-budgets` 强制（超限或缺登记即红；每件留 ≥5% 余量；根 `README.md` 门面升顶理由见 [public-readme-and-orca-brand-showcase](../notes/implemented/process/2026-12-28-public-readme-and-orca-brand-showcase.md)）。超限处置序：
 
 1. **下放**：移至拥有它的层，原地留链接；
 2. **压缩**：更短但不压单行墙；

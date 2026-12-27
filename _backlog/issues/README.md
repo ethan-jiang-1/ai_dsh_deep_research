@@ -10,6 +10,8 @@
 
 ## 最近归档
 
+- 2026-12-28：[对外发布级根部 README、Orca 品牌识别统一与开源门面重塑](../_archived/settled_issues/2026-12-28-public-readme-and-brand-showcase.md)（Task — 纯中文根 README 13.5 KiB、`doc-budgets.json` 升顶 `16384 B`、Orca `icon.svg` + 明暗 Hero + 5 张脱敏 V7 实拍图、清零旧名与退役词、`0.4.26` patch bump 与 `_dist/` 重导出；去向 implemented — [Note](../../notes/implemented/process/2026-12-28-public-readme-and-orca-brand-showcase.md)）
+
 - 2026-12-27：[三面散文卫生、评测真尺子与高信噪比治理](../_archived/settled_issues/2026-12-27-three-plane-prose-and-agent-control-hygiene.md)（Task — S1 探针真尺子与 `eval-compare` CLI + dev `0.4.24`、S2a 假抑制/`@silent-catch`/`model.ts`/账本清理、S3 6 份预算文档减法与 EVOI 内化、S4 worker/manual/技能下放与独立复核 6 项 blocker 修复；去向 implemented — [Note](../../notes/implemented/process/2026-12-27-three-plane-prose-and-agent-control-hygiene.md)）
 - 2026-12-26：[根 AGENTS 的 `src` 成员手抄清单改为目录指针](../_archived/settled_issues/2026-12-26-agents-src-member-list-pointer.md)（Task — 第 25 行 `src` 枚举漏 4 个现存入口；只替换为目录/生成参考指针并保留命令表；`pnpm verify`、`pnpm test` 415 files/3,606 tests 与入口链探针全绿；去向 `none`）
 

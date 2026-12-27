@@ -11,7 +11,7 @@
 packages/deep-research-pack/   DSH 插件包：presets/<role>/ + cordis.patch.yml + content/（随包只读手册与 run 模板）
                                + src/startup/（启动行）+ 研究驾驶舱（src/client/ + lib/client.js，正本 = docs/contracts/client-ui.md）
                                + 抓取回退 provider（src/fetch-fallback/ + lib/fetch-fallback.js）
-mcp/                           独立 MCP 服务包（source-only/private；不进入 0.4.25 发布链；见 mcp/AGENTS.md）
+mcp/                           独立 MCP 服务包（source-only/private；不进入 0.4.26 发布链；见 mcp/AGENTS.md）
 research-workspace/            dev 工作区实例：角色会话 cwd（drt_<slug>/ + method-library.md + 可选 research-defaults.json）；
                                用户工作区 = 任意目录（首屏选择 / DEEP_RESEARCH_WORKSPACE）
 docs/ notes/ checks/ tests/ probes/ tools/   文档/决策/门禁/回归/探针/运维（分层原则见 docs/README.md 与 docs/policy.md）
