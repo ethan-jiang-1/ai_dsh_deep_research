@@ -17,7 +17,7 @@ import { createHash } from 'node:crypto'
  * 当前规则集指纹（`.oxlintrc.json` 的规范化 sha256）。
  * 改规则集 → 必须同 diff 改本常量并在交付说明里写清增删原因；本常量是「准入点」，不是「校验和装饰」。
  */
-export const EXPECTED_LINT_RULE_FINGERPRINT = '17391d37b31f5812c741171be8adc8dc6c76f94b66d53dc9af21addbcb42eb97'
+export const EXPECTED_LINT_RULE_FINGERPRINT = '593a59d11d8e7d9de2caaf50b325802845a5b9ea9d6049968f8ca6f2b92c872f'
 
 /** 一条规则在指纹里的归一化严重度（`off`/`warn`/`error` → 0/1/2；数组形态取首元素）。 */
 const SEVERITY_TOKENS: ReadonlyMap<string, string> = new Map([
@@ -167,13 +167,10 @@ export interface LintRuleInventory {
  * @returns 顶层规则数 / 每个 override 的规则数 / 三档严重度计数
  */
 export function lintRuleInventoryOf(config: unknown): LintRuleInventory {
-  const view = normalizedLintConfig(config) as {
-    rules?: Record<string, unknown>
-    overrides?: Array<{ rules?: Record<string, unknown> }>
-  }
+  const view: unknown = normalizedLintConfig(config)
   const tally = { error: 0, warn: 0, off: 0 }
-  const count = (rules?: Record<string, unknown>): number => {
-    if (rules === undefined) return 0
+  const count = (rules: unknown): number => {
+    if (typeof rules !== 'object' || rules === null || Array.isArray(rules)) return 0
     for (const value of Object.values(rules)) {
       const list: unknown[] | null = Array.isArray(value) ? value : null
       const token: unknown = list === null ? value : list[0]
@@ -183,7 +180,14 @@ export function lintRuleInventoryOf(config: unknown): LintRuleInventory {
     }
     return Object.keys(rules).length
   }
-  const topRules = count(view.rules)
-  const overrideRules = (view.overrides ?? []).map(row => count(row.rules))
+  const topRules = typeof view === 'object' && view !== null && !Array.isArray(view)
+    ? count(Reflect.get(view, 'rules'))
+    : 0
+  const rawOverrides: unknown = typeof view === 'object' && view !== null && !Array.isArray(view)
+    ? Reflect.get(view, 'overrides')
+    : undefined
+  const overrideRules = Array.isArray(rawOverrides)
+    ? rawOverrides.map(row => (typeof row === 'object' && row !== null && !Array.isArray(row) ? count(Reflect.get(row, 'rules')) : 0))
+    : []
   return { topRules, overrideRules, ...tally }
 }

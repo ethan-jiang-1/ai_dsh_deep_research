@@ -21,7 +21,7 @@
 | **claim 级复核（本仓扩展）** | codex 无对应（readiness 只看整篇） | **critic 的 `claim-verdict` skill**（one-shot child：claim-first + 单值 verdict + rechecked_urls；Lead 原文落 `review/verdicts-r<N>.json`） + `verdict-audit` 覆盖门（critical 全验；quote 真伪与整篇判断仍归 critic 与人，[claim-verdict](../../notes/implemented/feature/2026-11-10-claim-verdict-quality-loop.md)） | **本仓扩展**（同模异上下文，独立性有限；只造工件门、不造语义门） |
 | final（交付） | final/final.md + presentation 反馈 | final.md + `final/vN` + `final/readable-vN` + `tool-present` 两份（lead preset 独有声明权；门C 读者版合同） | **原生 + 机械门** |
 | rerun（重跑） | ReopenResearchPass + rerun_count 血统 | 同 bundle 版本演进（harness/bundle 分离）：证据扩张 → `final/` 下一版（表述修订 polish 原位改、版本号不变；结构性另起才开新 bundle，sibling 预检）+ question.md `## Decisions` append-only 修订记录（delta 类型/受影响 topics/agent interpretation/用户原话 verbatim，最新在上） | 简化：不做血统机制，final/ 版本化 + Decisions/journal 记录承担 |
-| **方法编辑（非研究生命周期）** | codex 无对应（方法库页共创，不参与 run） | method-editor preset 的 `method-interview` / `method-from-run` skill（四字段访谈 + 从 run 沉淀；一次一问、不做研究，[method-library-workbench](../../notes/implemented/feature/2026-10-29-method-library-workbench.md)） | **本仓扩展**（方法库页右栏） |
+| **方法编辑（非研究生命周期）** | codex 无对应（方法库页共创，不参与 run） | method-editor preset 的 `method-interview` / `method-from-run` skill（6 字段访谈〔路由头 2 字段 + 执行体 4 字段〕+ 从 run 沉淀；一次一问、不做研究，[method-library-workbench](../../notes/implemented/feature/2026-10-29-method-library-workbench.md)） | **本仓扩展**（方法库页右栏） |
 | **rerun 不满分诊** | （codex 无对应：用户抱怨的自由文本） | **lead 的 `rerun-triage` skill**（七类说法 → 补研究 / 表述修订 / 结构性重跑 / steer 四种手段 + 产出代价 + 不变项；五条对话纪律：先复述、≤2 手段、范围只从报告来、不动手、不自动分类）＋ HITL2 选项带后果 ＋ 报告末节「下一版优先项 / 什么会改变建议」＋ 观察面只读折叠块 | **本仓扩展**（设计卡 = 2026-10-23-rerun-dissatisfaction-triage；不加交互点、不做机械分类） |
 
 **两点交互纪律**（codex "静默自律" spec 的移植）：HITL1 与 HITL2 之间所有角色静默自主

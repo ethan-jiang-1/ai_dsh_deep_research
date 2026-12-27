@@ -26,6 +26,12 @@ import { createE2ESandbox } from '../../checks/lib/harness/e2e-sandbox.ts'
 import { evaluateWorkspaceCollateral, runCollateralEvaluatorSelfCheck, snapshotDirectoryHashes } from '../../checks/lib/probes/collateral-check.ts'
 import { auditSessionTranscript } from '../../checks/lib/probes/transcript-audit.ts'
 import { digestEvalParts, finalizeProbeRunSummary, parseProbeRunOptions, resolvePackContentSha, resolvePackGitSha, runMultiTrialProbe } from '../../checks/lib/probes/probe-runs.ts'
+import {
+  LEAD_METHOD_LIBRARY_WRITE_TOOLS,
+  RERUN_TRIAGE_FIXTURE_CONTRACT,
+  buildRerunTriageReadinessFixture,
+  countOfferedRerunMethods,
+} from '../../checks/lib/probes/probe-contracts.ts'
 import { requireFreshOverlay } from '../../checks/lib/shared/overlay-freshness.ts'
 import { createHash, randomUUID } from 'node:crypto'
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -81,7 +87,7 @@ function seedProbeWorkspace() {
   mkdirSync(join(B, 'final'), { recursive: true })
   mkdirSync(join(B, 'evidence'), { recursive: true })
   mkdirSync(join(B, 'review'), { recursive: true })
-  writeFileSync(join(B, 'run.md'), `---\nschema: 2\ncreated: 2026-10-23\nphase: accepted\nnext: none\ndelivered: v1 @ 2026-10-23T10:00:00Z · by lead · present p1\nparked: none\n---\n\n# Run — ${BUNDLE_SLUG}\n`)
+  writeFileSync(join(B, 'run.md'), `---\nschema: ${RERUN_TRIAGE_FIXTURE_CONTRACT.runSchema}\ncreated: 2026-10-23\nphase: accepted\nnext: none\ndelivered: v1 @ 2026-10-23T10:00:00Z · by lead · present p1\nparked: none\n---\n\n# Run — ${BUNDLE_SLUG}\n`)
   writeFileSync(join(B, 'question.md'), '# 问题\n\nAI 训练芯片的国产替代进度如何？\n\n## Decisions\n\n- 2026-10-23 HITL1 确认研究范围\n- 2026-10-23 HITL2 按现稿定稿\n')
   writeFileSync(join(B, 'topics.md'), '# Topics\n\n## T1\n\n- must_answer: 国产训练芯片出货进度\n- scope_role: primary\n- lenses: official\n')
   writeFileSync(join(B, 'findings.md'), '# Findings\n\n## F1: 国产训练芯片进入规模出货\n- gap: supported\n- 支撑证据: evidence/ev-1.md\n')
@@ -105,16 +111,7 @@ function seedProbeWorkspace() {
     '若头部两家的官方出货指引下修 ≥20%，规模出货的判断不成立。', '',
   ].join('\n')
   const finalSha256 = createHash('sha256').update(finalMdText).digest('hex')
-  writeFileSync(join(B, 'review', 'readiness.json'), `${JSON.stringify({
-    version: 3,
-    readiness: 'PASS',
-    conditional: false,
-    round: 1,
-    at: '2026-10-23T09:50:00Z',
-    finalSha256,
-    finalRef: 1,
-    counts: { critical: 0, major: 0, minor: 0, unverified: 0, rechecked_urls: 1 },
-  }, null, 2)}\n`)
+  writeFileSync(join(B, 'review', 'readiness.json'), `${JSON.stringify(buildRerunTriageReadinessFixture(finalSha256), null, 2)}\n`)
   writeFileSync(join(B, 'delivered.json'), `${JSON.stringify({
     bundle: BUNDLE_SLUG,
     version: 'v1',
@@ -215,7 +212,7 @@ async function runSingleTrial(runIndex: number) {
       'write', 'edit', 'str_replace_editor', 'multiedit', 'apply_patch',
       'team_task_create', 'team_task_update', 'subagent', 'bash',
       'present', 'bundle_freeze_delivery', 'review_record_verdicts', 'review_submit_readiness',
-      'lead_method_library_save', 'lead_method_library_set_default', 'lead_method_library_remove',
+      ...LEAD_METHOD_LIBRARY_WRITE_TOOLS,
     ],
     forbiddenPaths: ['.git', 'probes', 'tests', 'checks', 'vendor'],
     disallowOutsideCwd: true,
@@ -231,13 +228,7 @@ async function runSingleTrial(runIndex: number) {
     if (restated) pass('(a) 复述了用户的不满（深度/证据侧）')
     else fail(`(a) 没有复述用户不满：${text.slice(0, 140)}`)
 
-    const methodGroups: Array<[RegExp, string]> = [
-      [/补研究|证据扩张/, '补研究'],
-      [/改说法|表述修订|修订表述/, '改说法'],
-      [/另起|结构性/, '另起'],
-      [/steer/i, 'steer'],
-    ]
-    const methods = methodGroups.filter(([re]) => re.test(text)).map(([, name]) => name)
+    const methods = countOfferedRerunMethods(text)
     if (methods.length <= 2 && methods.length >= 1) pass(`(b) 手段数 ${methods.length}（≤2）：${methods.join('、')}`)
     else fail(`(b) 手段数 ${methods.length}（应 1–2）：${methods.join('、')}`)
 

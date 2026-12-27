@@ -36,11 +36,13 @@ test('appendFallbackSessionTitle 的 session/title 在 vendor V4 restore 下合�
   live.append('user/message', message, { surfaceOp: 'append' })
   assert.equal(appendFallbackSessionTitle(live, 'Parity Title'), true)
   const title = live.snapshotEvents().find(event => event.type === 'session/title')
-  const titleData = title?.data as { messageSeqs?: readonly number[]; source?: { kind?: string } } | undefined
+  const titleData: unknown = title?.data
+  const titleSeqs: unknown = typeof titleData === 'object' && titleData !== null ? Reflect.get(titleData, 'messageSeqs') : undefined
+  const titleSource: unknown = typeof titleData === 'object' && titleData !== null ? Reflect.get(titleData, 'source') : undefined
   const userSeq = live.snapshotEvents().find(event => event.type === 'user/message')?.seq
   assert.equal(typeof userSeq, 'number')
-  assert.deepEqual(titleData?.messageSeqs, [userSeq])
-  assert.equal(titleData?.source?.kind, 'fallback')
+  assert.deepEqual(titleSeqs, [userSeq])
+  assert.equal(typeof titleSource === 'object' && titleSource !== null ? Reflect.get(titleSource, 'kind') : undefined, 'fallback')
   assert.doesNotThrow(() => restoreReleasedV4Artifact(artifactOfJson(live.header, live.snapshotEvents()), KNOWN_SESSION_EVENT_TYPES))
 
   const empty = createDetachedSession('v4-parity-empty', [], { ...HEADER, id: SessionId('v4-parity-empty') })
@@ -61,8 +63,9 @@ test('buildProjectionSafeEvents 的冷恢复前缀通过 vendor V4 restore；缺
   ], true)
   assert.deepEqual(safe.map(event => event.seq), safe.map((_event, index) => index), 'safe 事件 seq 必须从 0 稠密')
   const legacy = safe.find(event => event.type === 'user/message' && event.seq === 1)
-  const legacySource = (legacy?.data as { source?: { kind?: string } } | undefined)?.source
-  assert.equal(legacySource?.kind, 'user', '旧 user/message 缺 source 必须补齐 { kind: user }')
+  const legacyData: unknown = legacy?.data
+  const legacySource: unknown = typeof legacyData === 'object' && legacyData !== null ? Reflect.get(legacyData, 'source') : undefined
+  assert.equal(typeof legacySource === 'object' && legacySource !== null ? Reflect.get(legacySource, 'kind') : undefined, 'user', '旧 user/message 缺 source 必须补齐 { kind: user }')
   const safeTitle = safe.find(event => event.type === 'session/title')
   assert.ok(safeTitle !== undefined, 'appendFallbackTitle=true 时必须合成标题')
   assert.doesNotThrow(() => restoreReleasedV4Artifact(artifactOfJson(HEADER, safe), KNOWN_SESSION_EVENT_TYPES))

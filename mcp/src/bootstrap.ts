@@ -94,21 +94,31 @@ function assertNoSymlinksUnder(rootDir: string, label: string): void {
   visit(rootDir)
 }
 
-function validateTarballEntries(absTarball: string): void {
+/**
+ * 校验 tarball 列表不含符号链接/硬链接/特殊设备文件或越界路径；合法返回 `null`，违规返回原因文案。
+ * 供 `bootstrap.ts` 与 `doctor.ts` 共用，杜绝双份 `tar -tzvf` 校验逻辑。
+ */
+export function tarballEntryProblem(absTarball: string): string | null {
   const listing = execFileSync('tar', ['-tzvf', absTarball], { encoding: 'utf8', stdio: 'pipe', timeout: 30_000 })
   for (const line of listing.split('\n')) {
     const trimmed = line.trim()
     if (trimmed === '') continue
     const typeChar = trimmed[0]
     if (typeChar === 'l' || typeChar === 'h' || typeChar === 'b' || typeChar === 'c' || typeChar === 'p') {
-      throw new Error(`Refusing symlink/hardlink/special entry in pack tarball: ${trimmed}`)
+      return `symlink/hardlink/special entry in pack tarball: ${trimmed}`
     }
     const nameMatch = /\s(\S+)$/.exec(trimmed)
     const entryPath = nameMatch?.[1] ?? ''
     if (entryPath.startsWith('/') || entryPath.split('/').includes('..')) {
-      throw new Error(`Refusing unsafe path in pack tarball: ${entryPath}`)
+      return `unsafe path in pack tarball: ${entryPath}`
     }
   }
+  return null
+}
+
+function validateTarballEntries(absTarball: string): void {
+  const problem = tarballEntryProblem(absTarball)
+  if (problem !== null) throw new Error(`Refusing ${problem}`)
 }
 
 function collectStampFiles(rootDir: string): string[] {

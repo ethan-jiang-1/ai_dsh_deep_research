@@ -572,8 +572,11 @@ export function manifestDependencyNames(pkg: unknown): string[] {
     }
   }
   const dsh = row.dsh
-  const inject = dsh !== null && typeof dsh === 'object' && !Array.isArray(dsh)
-    ? (dsh as { client?: { inject?: unknown } }).client?.inject
+  const client: unknown = dsh !== null && typeof dsh === 'object' && !Array.isArray(dsh)
+    ? Reflect.get(dsh, 'client')
+    : undefined
+  const inject: unknown = client !== null && typeof client === 'object' && !Array.isArray(client)
+    ? Reflect.get(client, 'inject')
     : undefined
   if (Array.isArray(inject)) {
     for (const item of inject) {

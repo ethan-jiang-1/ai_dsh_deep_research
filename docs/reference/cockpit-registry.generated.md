@@ -194,6 +194,7 @@
 | `src/lib/run/topics-schema.ts` | topics-schema.ts — topics.md 结构化字段与依赖图纯无 IO 校验核（零 node:*）。 |
 | `src/lib/run/verdicts-schema.ts` | verdicts-schema.ts — review/claims.json 与 review/verdicts-r<N>.json 纯无 IO 校验核（零 node:*）。 |
 | `src/lib/shared/config-tables.ts` | config-tables.ts —— 「研究配置」/「方法库」面板的**数据面**（纯常量；无 React、无 DOM）。 |
+| `src/lib/shared/credentials-parse.ts` | credentials-parse — 凭据文件（.credentials.yaml / .env）纯文本解析与结构校验（零 Node I/O）。 |
 | `src/lib/shared/error-detail.ts` | error-detail.ts —— 失败详情的人话化（单一正本）。 |
 | `src/lib/shared/i18n.ts` | i18n.ts —— 数据面（fold 层）生成 UI 文案的**翻译桥**。 |
 | `src/lib/shared/json-strict.ts` | json-strict.ts — 全仓唯一的严格 JSON 预检与解析正本（BOM 剥离 + 任意层级重复键 fail-closed）。 |

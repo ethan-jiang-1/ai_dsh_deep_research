@@ -280,7 +280,8 @@ test('BUG-972：host="[::1]" 归一后成功 listen 且 url 仍为方括号形�
     assert.match(server.healthUrl, /^http:\/\/\[::1\]:\d+\/healthz$/)
     const health = await fetch(server.healthUrl)
     assert.equal(health.status, 200)
-    const payload = await health.json() as { ok?: boolean }
+    interface HealthPayload { readonly ok?: boolean }
+    const payload = await health.json() as HealthPayload
     assert.equal(payload.ok, true)
     const ok = await postInitialize(server.url, { authorization: `Bearer ${AUTH_TOKEN}` })
     assert.equal(ok.status, 200)

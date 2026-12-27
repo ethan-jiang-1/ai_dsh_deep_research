@@ -271,7 +271,8 @@ test('① dsh-tool-testkit + deep-research-guards：单调 guard 硬拦 Critic �
     assert.equal(malformedEvidence.isError, false, 'post-execute 只注入修法上下文，不得把成功写盘篡改为 isError')
     const extras = malformedEvidence.additionalContexts ?? []
     assert.ok(extras.length >= 1, '缺字段的 evidence/*.md 必须触发 post-execute additionalContexts 修法提示')
-    assert.equal((extras[0]?.source as { kind?: unknown } | undefined)?.kind, 'deep-research-guard')
+    const extraSource: unknown = extras[0]?.source
+    assert.equal(typeof extraSource === 'object' && extraSource !== null ? Reflect.get(extraSource, 'kind') : undefined, 'deep-research-guard')
     assert.match(JSON.stringify(extras[0]?.content), /evidence|frontmatter|source_url|fetched_at/i)
   } finally {
     await ctx.fiber.dispose()
@@ -521,11 +522,12 @@ test('⑤ fetchWithFallback 两腿编排契约：禁用/本地失败回退/禁�
     fallbackOnStatus: [403, 502],
     apiKeyEnv: 'MOCK_FETCH_FALLBACK_KEY',
   }
-  const makeError = (msg: string, code: string, cause?: unknown, statusCode?: number  ) => {
-    const err = new Error(msg) as Error & { code?: string; statusCode?: number; cause?: unknown }
-    err.code = code
-    if (statusCode !== undefined) err.statusCode = statusCode
-    if (cause !== undefined) err.cause = cause
+  const makeError = (msg: string, code: string, cause?: unknown, statusCode?: number) => {
+    const err = Object.assign(new Error(msg), {
+      code,
+      ...(statusCode === undefined ? {} : { statusCode }),
+      ...(cause === undefined ? {} : { cause }),
+    })
     return err
   }
   const request = { url: 'https://example.com/private/doc?token=secret#frag' }

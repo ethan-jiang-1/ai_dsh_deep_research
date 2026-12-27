@@ -27,7 +27,7 @@
     },
     {
       "path": ".agents/skills/exploratory-verification/SKILL.md",
-      "sha256": "aac2f2b374a7f1dde854c0f7aecd8284e8e92e17a23657bb92bf22d2d3b2cc76"
+      "sha256": "8910ad52319050fe030d1e2afcde233f13fe0ca4af185ef425eb061476514bbd"
     },
     {
       "path": ".agents/skills/reproducing-a-failure/SKILL.md",
@@ -79,7 +79,7 @@
     },
     {
       "path": "packages/deep-research-pack/presets/lead/skills/rerun-triage/SKILL.md",
-      "sha256": "bb684337be819bbafa64e08d85f8fbc33a8d938256ce617131a83300cc13778d"
+      "sha256": "cf35efa73eaebc0783338ae0774367a94ea085255c74db143532f29c7e639ab4"
     },
     {
       "path": "packages/deep-research-pack/presets/lead/skills/research-brief/SKILL.md",
@@ -99,7 +99,7 @@
     },
     {
       "path": "packages/deep-research-pack/presets/method-editor/skills/method-from-run/SKILL.md",
-      "sha256": "f0322ead902f0525ff6d8da565af7347b0c31166efdbbd6019c05a470fa5df60"
+      "sha256": "328efc4da8a604107110fd8241495571d9c3ff51c3e7ead9043143990b15d14b"
     },
     {
       "path": "packages/deep-research-pack/presets/method-editor/skills/method-interview/SKILL.md",

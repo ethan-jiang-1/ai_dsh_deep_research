@@ -47,9 +47,14 @@ function pointers(text: string): string[] {
     .filter((name): name is string => name !== undefined)
 }
 
+function configPrefixOf(row: unknown): unknown {
+  const cfg: unknown = typeof row === 'object' && row !== null ? Reflect.get(row, 'config') : undefined
+  return typeof cfg === 'object' && cfg !== null ? Reflect.get(cfg, 'prefix') : undefined
+}
+
 function leadPersona(): string {
   const row = loadPreset('lead').rows.find(r => r?.id === 'persona')
-  const text = (row?.config as { prefix?: unknown } | undefined)?.prefix
+  const text = configPrefixOf(row)
   assert.equal(typeof text, 'string', 'lead preset 缺 persona prefix')
   return text as string
 }
@@ -76,7 +81,7 @@ test('全部角色 persona 常驻面均有登记且 ≤ 各自 char/byte/token �
     const budget = budgets[role]
     assert.ok(budget !== undefined, `presets/${role}.patch.yml 未在 content-budget.mjs 的 ROLE_PERSONA_BUDGETS 登记预算`)
     const row = loadPreset(role).rows.find(r => r?.id === 'persona')
-    const text = (row?.config as { prefix?: unknown } | undefined)?.prefix
+    const text = configPrefixOf(row)
     assert.equal(typeof text, 'string', `${role} preset 缺 persona prefix`)
     const personaText = text as string
     const bytes = Buffer.byteLength(personaText, 'utf8')
@@ -152,7 +157,7 @@ test('generic 文件不依赖未注册插值', () => {
 test('worker persona 预算与运行态 KV-cache 静态性 + worker 手册节流 ≥30%', () => {
   for (const worker of ['research-worker', 'research-wave']) {
     const row = loadWorker(worker).rows.find(r => r?.id === 'persona')
-    const rawPrefix = (row?.config as { prefix?: unknown } | undefined)?.prefix
+    const rawPrefix = configPrefixOf(row)
     const prefix = typeof rawPrefix === 'string' ? rawPrefix : ''
     assert.equal(typeof rawPrefix, 'string')
     assert.ok(prefix.length > 50 && prefix.length <= 1200, `${worker} persona 长度 ${prefix.length} 超出薄 worker 上限 1200 字符`)

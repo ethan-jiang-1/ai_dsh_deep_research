@@ -891,11 +891,13 @@ test('BUG-679 /research-defaults：非空查询按本地化显示标题与内部
     }
     const fakeCtx = { inject: (_n: readonly string[], cb: (s: object) => void) => { cb({ commandUi, effect: (fn: () => (() => void) | undefined) => { const d = fn(); if (typeof d === 'function') disposers.push(d) } }) } }
     registerResearchCommands(fakeCtx as never, { t: localeT, defaultsStore: {} as never, readLibrary: async () => ({ state: 'absent' }), executeDefaultsCommand: async () => ({ ok: true }), openHubTab: () => {} })
-    const emptyHit = (await commandUi.candidates({}, { query: '' })).find(r => r.name === 'research-defaults') as { label?: string; section?: string } | undefined
-    assert.equal(emptyHit?.label, expectedLabel); assert.equal(emptyHit?.section, 'Commands')
+    const emptyHit = (await commandUi.candidates({}, { query: '' })).find(r => r.name === 'research-defaults')
+    assert.equal(typeof emptyHit === 'object' && emptyHit !== null ? Reflect.get(emptyHit, 'label') : undefined, expectedLabel)
+    assert.equal(typeof emptyHit === 'object' && emptyHit !== null ? Reflect.get(emptyHit, 'section') : undefined, 'Commands')
     for (const q of queries) {
-      const hit = (await commandUi.candidates({}, { query: q })).find(r => r.name === 'research-defaults') as { label?: string; section?: string } | undefined
-      assert.equal(hit?.label, expectedLabel); assert.equal(hit?.section, undefined)
+      const hit = (await commandUi.candidates({}, { query: q })).find(r => r.name === 'research-defaults')
+      assert.equal(typeof hit === 'object' && hit !== null ? Reflect.get(hit, 'label') : undefined, expectedLabel)
+      assert.equal(typeof hit === 'object' && hit !== null ? Reflect.get(hit, 'section') : undefined, undefined)
     }
     for (const d of disposers) d()
   }

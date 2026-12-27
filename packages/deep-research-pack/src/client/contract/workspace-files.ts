@@ -21,7 +21,11 @@ export interface WorkspaceFilesRemote {
   >
 }
 
-const codeOf = (error: unknown): string | undefined => (error as { code?: string } | undefined)?.code
+const codeOf = (error: unknown): string | undefined => {
+  if (typeof error !== 'object' || error === null) return undefined
+  const code: unknown = Reflect.get(error, 'code')
+  return typeof code === 'string' ? code : undefined
+}
 const isCancelled = (signal: AbortSignal, error?: unknown): boolean => signal.aborted || codeOf(error) === 'gateway/cancelled'
 
 /** 建三个读闭包：listDir（渐进面）/ readLibrary（方法库全文，分页拼）/ readPreview（有界预览）。 */

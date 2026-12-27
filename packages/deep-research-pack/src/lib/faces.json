@@ -1,5 +1,6 @@
 {
   "host": [
+    "credentials-parse.ts",
     "method-library-commands.ts",
     "method-library-write.ts",
     "run-anchor.ts"

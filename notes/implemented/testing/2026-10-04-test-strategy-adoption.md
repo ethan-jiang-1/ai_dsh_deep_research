@@ -93,7 +93,7 @@ client-load.entry 磁盘真值对账 / watch-run 谓词化）、真入口路径�
 
 ## 后续核对
 
-[目录与入口治理 Note](../process/2026-10-05-project-navigability.md) 细化本篇“命名即层”与
+[目录与入口治理 Note](../../archived/process/2026-10-05-project-navigability.md) 细化本篇“命名即层”与
 closed set 的证明范围：后缀不决定凭据档位；凭据字符串名单不发现 CDP 经既有会话触发模型的路径。
 分层、默认回归与反证纪律保持有效，独立 smoke 负责其余执行路径。
 

@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { gitEnv } from '../../checks/lib/repo/git-env.ts'
-import { compareTypeEscapeLedgers, parseTypeEscapeLedger, TYPE_ESCAPE_LEDGER_PATH, type TypeEscapeLedger } from '../../checks/lib/repo/type-escape-ledger.ts'
+import { evaluateTypeEscapeRatchet, parseTypeEscapeLedger, TYPE_ESCAPE_LEDGER_PATH, type TypeEscapeLedger } from '../../checks/lib/repo/type-escape-ledger.ts'
 import { isRecord } from '../../checks/lib/shared/unknown-readers.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
@@ -31,19 +31,15 @@ function blob(spec: string): { readonly ledger: TypeEscapeLedger; readonly legac
 }
 
 const baseRev = arg('--base', 'HEAD')
+const allowMissingBase = process.argv.includes('--allow-missing-base')
 const baseBlob = blob(`${baseRev}:${TYPE_ESCAPE_LEDGER_PATH}`)
 const currentBlob = blob(`:${TYPE_ESCAPE_LEDGER_PATH}`)
-if (currentBlob === null) {
-  console.error(`type-escape-ratchet: 当前索引缺少 ${TYPE_ESCAPE_LEDGER_PATH}——先 git add 该账本`)
-  process.exit(1)
-}
-if (baseBlob === null || baseBlob.legacy) {
-  console.log(`type-escape-ratchet: ${baseRev} 是 legacy v2/v3 或缺失，跳过首次迁移比较（当前 ${currentBlob.ledger.waivers.length} waivers）`)
-  process.exit(0)
-}
-const issues = compareTypeEscapeLedgers(baseBlob.ledger, currentBlob.ledger)
-if (issues.length > 0) {
-  console.error(`type-escape-ratchet: 类型逃逸豁免只降不升，当前提交被拒：\n${issues.map(issue => `  ${issue}`).join('\n')}`)
-  process.exit(1)
-}
-console.log(`type-escape-ratchet: OK (${currentBlob.ledger.waivers.length} waivers; base ${baseRev})`)
+const outcome = evaluateTypeEscapeRatchet({
+  baseRev,
+  allowMissingBase,
+  base: baseBlob,
+  current: currentBlob,
+})
+if (outcome.ok) console.log(outcome.message)
+else console.error(outcome.message)
+process.exit(outcome.exitCode)

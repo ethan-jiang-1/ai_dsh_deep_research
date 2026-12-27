@@ -12,7 +12,11 @@ import { syntaxFingerprint } from './no-unknown-casts.ts'
 export const TYPE_ESCAPE_LEDGER_PATH = 'checks/type-escape-baseline.json'
 const PACK_SRC = 'packages/deep-research-pack/src'
 const MCP_SRC = 'mcp/src'
+const MCP_TESTS = 'mcp/tests'
 const TESTS_SRC = 'tests'
+const CHECKS_SRC = 'checks'
+const PROBES_SRC = 'probes'
+const TOOLS_SRC = 'tools'
 
 export interface TypeEscapeOccurrence {
   readonly file: string
@@ -35,26 +39,39 @@ export interface TypeEscapeLedger {
   readonly waivers: readonly TypeEscapeWaiver[]
 }
 
-function isTypeEscapeAs(node: ts.AsExpression): boolean {
-  const isAny = node.type.kind === ts.SyntaxKind.AnyKeyword
-  const isNever = node.type.kind === ts.SyntaxKind.NeverKeyword
-  const isTypeLit = ts.isTypeLiteralNode(node.type)
+function hasEscapeType(type: ts.TypeNode): boolean {
+  if (ts.isParenthesizedTypeNode(type)) return hasEscapeType(type.type)
+  if (
+    type.kind === ts.SyntaxKind.AnyKeyword
+    || type.kind === ts.SyntaxKind.NeverKeyword
+    || ts.isTypeLiteralNode(type)
+  ) return true
+  if (ts.isUnionTypeNode(type) || ts.isIntersectionTypeNode(type)) return type.types.some(hasEscapeType)
+  return false
+}
+
+function isUnknownType(type: ts.TypeNode): boolean {
+  if (ts.isParenthesizedTypeNode(type)) return isUnknownType(type.type)
+  return type.kind === ts.SyntaxKind.UnknownKeyword
+}
+
+function isTypeEscapeNode(node: ts.AsExpression | ts.TypeAssertion): boolean {
+  if (hasEscapeType(node.type)) return true
   let inner = node.expression
   while (ts.isParenthesizedExpression(inner)) inner = inner.expression
-  const isDoubleUnknown = ts.isAsExpression(inner) && inner.type.kind === ts.SyntaxKind.UnknownKeyword
-  return isAny || isNever || isTypeLit || isDoubleUnknown
+  return (ts.isAsExpression(inner) || ts.isTypeAssertionExpression(inner)) && isUnknownType(inner.type)
 }
 
 /**
- * 提取单个源码文件内的类型逃逸 occurrence（与 semantic-guardrails 的历史计数规则同域）。
- * @param file - pack 相对路径，例如 `src/client/apply.ts`。
+ * 提取单个源码文件内的类型逃逸 occurrence（展开括号/联合/交叉类型节点，并覆盖尖括号断言与 `as (unknown) as T`）。
+ * @param file - pack 相对路径（`src/...`）或仓根相对路径（`tests/...`、`mcp/...`、`checks/...`、`probes/...`、`tools/...`）。
  * @param text - 源码全文。
  */
 export function findTypeEscapeOccurrences(file: string, text: string): TypeEscapeOccurrence[] {
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true)
   const occurrences: TypeEscapeOccurrence[] = []
   const visit = (node: ts.Node): void => {
-    if (ts.isAsExpression(node) && isTypeEscapeAs(node)) {
+    if ((ts.isAsExpression(node) || ts.isTypeAssertionExpression(node)) && isTypeEscapeNode(node)) {
       occurrences.push({
         file,
         line: source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1,
@@ -67,18 +84,18 @@ export function findTypeEscapeOccurrences(file: string, text: string): TypeEscap
   return occurrences
 }
 
-function collectTsFiles(rootDir: string, label: string): string[] {
+function collectTsFiles(rootDir: string, label: string, skipFixtures = false): string[] {
   const files: string[] = []
   const walk = (dir: string): void => {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
-      if (entry.name === 'node_modules' || entry.name === '.git') continue
+      if (entry.name === 'node_modules' || entry.name === '.git' || (skipFixtures && entry.name === 'fixtures')) continue
       const abs = join(dir, entry.name)
       if (entry.isSymbolicLink()) {
         if (/\.tsx?$/u.test(entry.name)) throw new Error(`type-escape-ledger: 源码禁止符号链接：${abs}`)
         continue
       }
       if (entry.isDirectory()) walk(abs)
-      else if (entry.isFile() && /\.tsx?$/u.test(entry.name)) files.push(abs)
+      else if (entry.isFile() && /\.tsx?$/u.test(entry.name) && !entry.name.endsWith('.d.ts')) files.push(abs)
     }
   }
   if (!lstatSync(rootDir, { throwIfNoEntry: false })?.isDirectory()) {
@@ -89,15 +106,16 @@ function collectTsFiles(rootDir: string, label: string): string[] {
   return files
 }
 
-/** 扫描 `packages/deep-research-pack/src`、`mcp/src`（永久零豁免）与 `tests` 的当前工作树。 */
+/** 扫描 `packages/deep-research-pack/src`、`tests` 及永久零豁免区（`mcp/src`、`mcp/tests`、`checks`、`probes`、`tools`）。 */
 export function scanTypeEscapeOccurrences(root: string): TypeEscapeOccurrence[] {
   const packFiles = collectTsFiles(join(root, PACK_SRC), PACK_SRC)
-  const mcpFiles = collectTsFiles(join(root, MCP_SRC), MCP_SRC)
-  const testFiles = collectTsFiles(join(root, TESTS_SRC), TESTS_SRC)
+  const zeroWaiverRoots = [MCP_SRC, MCP_TESTS, CHECKS_SRC, PROBES_SRC, TOOLS_SRC] as const
+  const testFiles = collectTsFiles(join(root, TESTS_SRC), TESTS_SRC, true)
   const packBase = join(root, 'packages/deep-research-pack')
   const occurrences = [
     ...packFiles.map(abs => findTypeEscapeOccurrences(relative(packBase, abs).split(sep).join('/'), readFileSync(abs, 'utf8'))),
-    ...mcpFiles.map(abs => findTypeEscapeOccurrences(relative(root, abs).split(sep).join('/'), readFileSync(abs, 'utf8'))),
+    ...zeroWaiverRoots.flatMap(sub => collectTsFiles(join(root, sub), sub)
+      .map(abs => findTypeEscapeOccurrences(relative(root, abs).split(sep).join('/'), readFileSync(abs, 'utf8')))),
     ...testFiles.map(abs => findTypeEscapeOccurrences(relative(root, abs).split(sep).join('/'), readFileSync(abs, 'utf8'))),
   ].flat()
   return occurrences.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line || a.fingerprint.localeCompare(b.fingerprint))
@@ -177,6 +195,7 @@ export function verifyTypeEscapeLedger(root: string, ledger: TypeEscapeLedger = 
   for (const [file, cap] of Object.entries(ledger.seamCaps)) {
     const count = seamCounts.get(file) ?? 0
     if (count > cap) issues.push(`${file} 类型逃逸 ${count} > seamCaps ${cap}——迁回真实 vendor/dsh 类型或唯一 dsh-seam.ts`)
+    else if (count < cap) issues.push(`${file} 类型逃逸 ${count} < seamCaps ${cap}——同 diff 将 seamCaps.${file} 下调至 ${count}（只降不升）`)
   }
   for (const [key, count] of remaining) {
     if (count > 0) {
@@ -185,6 +204,57 @@ export function verifyTypeEscapeLedger(root: string, ledger: TypeEscapeLedger = 
     }
   }
   return issues
+}
+
+/**
+ * 类型逃逸棘轮的纯裁决核心（供 `tools/hooks/type-escape-ratchet.ts` 与 `tests/` 直接复用，零子进程）。
+ * 缺失基线默认 fail-closed；仅显式 `allowMissingBase: true`（首次建仓迁移）放行。
+ */
+export function evaluateTypeEscapeRatchet(input: {
+  readonly baseRev: string
+  readonly allowMissingBase: boolean
+  readonly current: { readonly ledger: TypeEscapeLedger } | null
+  readonly base: { readonly ledger: TypeEscapeLedger; readonly legacy: boolean } | null
+}): { readonly ok: boolean; readonly exitCode: 0 | 1; readonly message: string } {
+  if (input.current === null) {
+    return { ok: false, exitCode: 1, message: `type-escape-ratchet: 当前索引缺少 ${TYPE_ESCAPE_LEDGER_PATH}——先 git add 该账本` }
+  }
+  if (input.base === null) {
+    if (input.allowMissingBase) {
+      return {
+        ok: true,
+        exitCode: 0,
+        message: `type-escape-ratchet: --allow-missing-base 已启用，跳过缺失基线 ${input.baseRev}（当前 ${input.current.ledger.waivers.length} waivers）`,
+      }
+    }
+    return {
+      ok: false,
+      exitCode: 1,
+      message:
+        `type-escape-ratchet: 无法读取基线 ${input.baseRev}:${TYPE_ESCAPE_LEDGER_PATH}（fail-closed）；`
+        + '若是浅克隆请使用 fetch-depth: 0 或先 git fetch 对应 base SHA，或传正确的 --base <rev>（仅首次建仓显式迁移才允许 --allow-missing-base）',
+    }
+  }
+  if (input.base.legacy) {
+    return {
+      ok: true,
+      exitCode: 0,
+      message: `type-escape-ratchet: ${input.baseRev} 是 legacy v2/v3，跳过首次迁移比较（当前 ${input.current.ledger.waivers.length} waivers）`,
+    }
+  }
+  const issues = compareTypeEscapeLedgers(input.base.ledger, input.current.ledger)
+  if (issues.length > 0) {
+    return {
+      ok: false,
+      exitCode: 1,
+      message: `type-escape-ratchet: 类型逃逸豁免只降不升，当前提交被拒：\n${issues.map(issue => `  ${issue}`).join('\n')}`,
+    }
+  }
+  return {
+    ok: true,
+    exitCode: 0,
+    message: `type-escape-ratchet: OK (${input.current.ledger.waivers.length} waivers; base ${input.baseRev})`,
+  }
 }
 
 /**

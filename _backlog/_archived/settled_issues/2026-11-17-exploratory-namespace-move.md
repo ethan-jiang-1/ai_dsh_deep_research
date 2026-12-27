@@ -207,7 +207,7 @@ opened: 2026-11-17
 7. **P7**：批 Note、十卡归档、索引/台账、全量验收、语义自审。
 
 **收口（2026-11-17）**：10 张卡全部 `已修` 并归档到 [fixed 池](../fixed_bugs/README.md)；批 Note =
-[2026-11-17-namespace-move-residual-fixes](../../../notes/implemented/bug-fix/2026-11-17-namespace-move-residual-fixes.md)。
+[2026-11-17-namespace-move-residual-fixes](../../../notes/archived/bug-fix/2026-11-17-namespace-move-residual-fixes.md)。
 失败类守卫落点：M9（兼容层吸收）→ 身份表路径存在性（asset-ledger）+ 形态台账；
 M10（车道时延）→ tier 频率拆分 + 双向对账 + 全 SKIP=2；
 M11（指令面/证据面错位）→ 活指令面纳入扫描 + 方法文档归位。

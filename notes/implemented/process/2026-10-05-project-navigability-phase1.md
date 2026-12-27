@@ -4,7 +4,7 @@ Status: implemented
 
 ## Problem
 
-驾驭者与新 Coding Agent 需要直接看懂项目的运行态、测试、调试、用户交互、Agent Loop、skills、运行状态与 run bundle，而不是先做一次目录考古。概念分层已由[目录与入口治理走查](./2026-10-05-project-navigability.md)确立，但三处入口仍交叉：`scripts/`、`dev/`、`tests/fixtures/` 物理入口交叉且无职责索引；Agent Loop 与状态正本分散在 project-map、run 指南、pack README、角色 skills、研究手册与 NODES.md；`dev/smoke-workspace/` 盘上原型与运行产物 canonical 性质不明。
+驾驭者与新 Coding Agent 需要直接看懂项目的运行态、测试、调试、用户交互、Agent Loop、skills、运行状态与 run bundle，而不是先做一次目录考古。概念分层已由[目录与入口治理走查](../../archived/process/2026-10-05-project-navigability.md)确立，但三处入口仍交叉：`scripts/`、`dev/`、`tests/fixtures/` 物理入口交叉且无职责索引；Agent Loop 与状态正本分散在 project-map、run 指南、pack README、角色 skills、研究手册与 NODES.md；`dev/smoke-workspace/` 盘上原型与运行产物 canonical 性质不明。
 
 ## Decision
 

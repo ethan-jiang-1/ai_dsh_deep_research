@@ -8,7 +8,7 @@
 |---|---|---|
 | 根 [AGENTS.md](../AGENTS.md) | 每轮常驻指令（1 跳直链，每条 1–3 行） | 教程、历史、长流程 |
 | 子树 `AGENTS.md` | 仅限该子树指令 | 根已承载的仓级规则 |
-| 顶层 5 锚点 | 导航、写作标准、总架构、验证宪法、治理合同（无中央决策总表；依据 = [docs-standard-alignment](../notes/implemented/process/2026-11-27-docs-standard-alignment.md) · [adr-lineage-dsh-native-ssot](../notes/implemented/process/2026-12-04-adr-lineage-dsh-native-ssot.md) · [retire-decisions-ledger](../notes/implemented/process/2026-12-04-retire-decisions-ledger.md)） | 变更史、手抄注册表、第二决策索引 |
+| 顶层 5 锚点 | 导航、写作标准、总架构、验证宪法、治理合同（无中央决策总表；依据 = [docs-standard-alignment](../notes/archived/process/2026-11-27-docs-standard-alignment.md) · [adr-lineage-dsh-native-ssot](../notes/archived/process/2026-12-04-adr-lineage-dsh-native-ssot.md) · [retire-decisions-ledger](../notes/implemented/process/2026-12-04-retire-decisions-ledger.md)） | 变更史、手抄注册表、第二决策索引 |
 | `docs/contracts/` | 现行合同、不变量与边界（顶行带 `> **读法**：...` 并挂本域核心 `implemented/` 与活跃 `rejected/` 链接） | 教程、演变史、长备选论证、逐字段 API 表 |
 | `docs/guides/` | 任务型操作手册 | 设计理由（→ `notes/implemented/`）、全局治理（→ `policy.md`） |
 | `docs/reference/` | 查表字典与 `*.generated.md` 生成物 | 能扫描生成的手写清单 |

@@ -51,7 +51,7 @@ function callIdOf(event: unknown): string | undefined {
 
 /** tool/result 事件正文文本（content 块的 text 拼接；畸形 → ''）。 */
 function resultTextOf(event: unknown): string {
-  const message = (event as { readonly data?: { readonly message?: { readonly content?: unknown } } } | null)?.data?.message
+  const message = asRecord(asRecord(asRecord(event)?.data)?.message)
   const content = message?.content
   if (!Array.isArray(content)) return ''
   return content.map(resultBlockText).join('')
@@ -60,14 +60,11 @@ function resultTextOf(event: unknown): string {
 /** 同一 callId 的 tool/result（含嵌套 message.toolCallId 两种携带位——fail-soft 兼容）。 */
 function isResultFor(event: unknown, callId: string | undefined): boolean {
   if (callId === undefined) return false
-  const data = (event as {
-    readonly data?: {
-      readonly message?: { readonly toolCallId?: unknown; readonly source?: { readonly callId?: unknown } }
-      readonly callId?: unknown
-    }
-  } | null)?.data
-  return data?.message?.toolCallId === callId
-    || data?.message?.source?.callId === callId
+  const data = asRecord(asRecord(event)?.data)
+  const message = asRecord(data?.message)
+  const source = asRecord(message?.source)
+  return message?.toolCallId === callId
+    || source?.callId === callId
     || data?.callId === callId
 }
 

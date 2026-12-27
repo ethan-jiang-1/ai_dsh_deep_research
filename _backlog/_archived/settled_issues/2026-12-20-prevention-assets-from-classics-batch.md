@@ -18,7 +18,7 @@ opened: 2026-12-20
 
 ## 已知与未决
 
-- **历史决定与边界：** [质量架构 v2 Note](../../../notes/implemented/testing/2026-12-05-quality-architecture-v2.md) 已落地真 DSH 夹具、类型棘轮与状态机；[旧逃逸复盘](../research/exploratory-bug-escape-postmortem/README.md) 已点名六类盲区。本次不重写测试运行器、不新增慢 E2E、不引入纯文档/元数据 L0 门禁；沿用当前 Vitest 4 三面与 `pnpm verify`。
+- **历史决定与边界：** [质量架构 v2 Note](../../../notes/archived/testing/2026-12-05-quality-architecture-v2.md) 已落地真 DSH 夹具、类型棘轮与状态机；[旧逃逸复盘](../research/exploratory-bug-escape-postmortem/README.md) 已点名六类盲区。本次不重写测试运行器、不新增慢 E2E、不引入纯文档/元数据 L0 门禁；沿用当前 Vitest 4 三面与 `pnpm verify`。
 - **不做的备选：** 不再按 bug 号加散装回归或再加一条 AGENTS 原则；不新增 gate registry / floor coverage 百分比；C6 不在本卡承诺。
 - **读法：** 资产成立 = 新增一条真实入口差分的负控（攻击 → 具体红）和一条正常样本；不是仅把研究候选抄进测试。
 

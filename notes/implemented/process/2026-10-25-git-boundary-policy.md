@@ -44,7 +44,7 @@ Status: implemented
 - `node scripts/smoke/gates.e2e.mjs`：83 个注入案例全红、对照组全绿；新增
   `host-paths-home-leak` 与 `secrets-untracked-editor-state-leak`。
 - `git diff --check` / `md-links` / `doc-budgets` / `gate-ledger-sync`：随 verify 全绿。
-- 跨环境部分以 [开源发布面 Note](./2026-10-25-open-source-launch.md) 记录的干净 worktree
+- 跨环境部分以 [开源发布面 Note](../../archived/process/2026-10-25-open-source-launch.md) 记录的干净 worktree
   （无 node_modules）`pnpm install --frozen-lockfile` + `pnpm verify` + `pnpm test` 为基线。
 
 ## Related

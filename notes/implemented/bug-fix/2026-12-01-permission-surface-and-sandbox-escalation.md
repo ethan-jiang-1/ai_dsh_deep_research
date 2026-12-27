@@ -68,7 +68,7 @@ Status: implemented
 - [contracts/presets.md §8.5](../../../docs/contracts/presets.md) · BUG-506（`_backlog/_archived/fixed_bugs/BUG-506-permission-surface-ships-danger-full-access.md`）
 - 同源制度：[硬边界优先于散文](../testing/2026-11-29-agent-eval-and-harness-evolution.md) ·
   [run 状态唯一住 bundle](../../../docs/architecture.md) ·
-  [E2E 雷达（本卡的守卫落在进程内 spec）](../testing/2026-11-29-e2e-as-radar-dsh-native-assets.md)
+  [E2E 雷达（本卡的守卫落在进程内 spec）](../../archived/testing/2026-11-29-e2e-as-radar-dsh-native-assets.md)
 - 上游合同：`vendor/dsh/packages/interaction/permission-presets/src/index.ts`（预设表与
   `approval: never` 绑定）· `vendor/dsh/packages/fs/tool-fs/README.zh.md`（升级字段广告面）
 

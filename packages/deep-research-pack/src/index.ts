@@ -795,9 +795,15 @@ export function apply(ctx: Context): void {
           if (!header.cwd || header.parentSession !== undefined || header.origin === 'subagent') {
             return
           }
-          const presetsSvc = getOptionalHostService(scoped, 'agentPresets') as { presetForSession?(s: unknown): string | null } | undefined
-          const activePreset = typeof presetsSvc?.presetForSession === 'function'
-            ? (presetsSvc.presetForSession(session) ?? header.agentPreset)
+          const presetsSvc = getOptionalHostService(scoped, 'agentPresets')
+          const presetForSession: unknown = typeof presetsSvc === 'object' && presetsSvc !== null
+            ? Reflect.get(presetsSvc, 'presetForSession')
+            : undefined
+          const rawActivePreset: unknown = typeof presetForSession === 'function'
+            ? Reflect.apply(presetForSession, presetsSvc, [session])
+            : undefined
+          const activePreset = typeof rawActivePreset === 'string' && rawActivePreset !== ''
+            ? rawActivePreset
             : header.agentPreset
           if (isForeignPreset(activePreset, researchPresets)) {
             return

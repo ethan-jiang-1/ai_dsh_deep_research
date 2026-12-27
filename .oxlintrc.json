@@ -22,10 +22,7 @@
     "**/node_modules/**",
     "vendor/**",
     "tests/fixtures/vendor-artifacts/**",
-    "tests/fixtures/method-library-tool/**",
-    "checks/smoke/fetch-fallback.e2e.ts",
-    "checks/smoke/stream-fault.e2e.ts",
-    "checks/smoke/client-load-resilience.support.ts"
+    "tests/fixtures/method-library-tool/**"
   ],
   "overrides": [
     {

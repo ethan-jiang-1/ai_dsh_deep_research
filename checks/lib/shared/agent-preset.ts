@@ -16,7 +16,7 @@ export function durableAgentPresetFromJsonl(text: string): string | null {
   const first = lines[0] ?? ''
   let header: unknown
   try { header = JSON.parse(first) } catch { return null }
-  if (typeof header !== 'object' || header === null || (header as { readonly type?: unknown }).type !== 'session') {
+  if (typeof header !== 'object' || header === null || Reflect.get(header, 'type') !== 'session') {
     return null
   }
   const events: unknown[] = [header]

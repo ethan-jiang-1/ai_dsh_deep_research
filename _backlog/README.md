@@ -6,7 +6,7 @@
 
 ## 默认闭环
 
-完成 backlog 项的收尾是执行者同一变更里的默认义务，不是用户下次点名才做的清扫（决定理由 = [backlog 默认闭环 Note](../notes/implemented/process/2026-12-25-backlog-default-closure.md)）。缺省路径：
+完成 backlog 项的收尾是执行者同一变更里的默认义务，不是用户下次点名才做的清扫（决定理由 = [backlog 默认闭环 Note](../notes/archived/process/2026-12-25-backlog-default-closure.md)）。缺省路径：
 
 1. **先 research，后 issue。** 需要预研、调研或实验才有数的问题，先在 [research](research/README.md) 起研究题（`消费者` 按题名页规矩写）；结论写进 `> 结论：` 并 `已定性` 后，要做的再 promote 成 `_backlog/issues/` 的显性 issue，回填 `产出的卡` 并让 issue 回链题名页。清楚的小问题可直接开 issue；research 不是硬性前置。
 2. **issue 按 notes 准入写。** 开卡即按 notes 准入备料：问题、范围、排除项、核对过的 ADR/否决、真实备选与取舍、`## 验收标准`（现在做时）。到 `待落地` 再按 [结论去向](methods/issue-to-note.md) 选 `去向` 与载体；是否成为 Note 按 [notes 准入](../notes/README.md#何时写一篇) 的三问判定，`none` 也是合法结果——**不成 Note 不等于不走 notes 流程**。交付按 notes 生命周期做，同变更写/改 `implemented` Note（或 RFC），不先销卡后补。

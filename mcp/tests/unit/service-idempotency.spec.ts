@@ -32,6 +32,13 @@ function makeTempDir(): string {
   return dir
 }
 
+async function invokeRawAnswer(service: ResearchService, payload: Record<string, unknown>): Promise<unknown> {
+  const method: unknown = Reflect.get(ResearchService.prototype, 'answer')
+  if (typeof method !== 'function') throw new Error('ResearchService.prototype.answer is missing')
+  const result: unknown = await Reflect.apply(method, service, [payload])
+  return result
+}
+
 afterEach(() => {
   while (tempDirs.length > 0) {
     const dir = tempDirs.pop()!
@@ -52,13 +59,39 @@ interface McpToolResult {
 }
 
 /** 最小内存 MCP 客户端（与 deals-guard-compat.spec.ts 的线协议夹具同形）：tools/call + resources/read。 */
+interface McpRpcFrame {
+  readonly id?: number
+  readonly result?: unknown
+  readonly error?: { readonly code?: number; readonly message?: string }
+}
+interface McpReadResourceReply { readonly contents?: Array<{ readonly text?: string }> }
+interface PersistedJobOnDisk {
+  readonly jobId: string
+  readonly status: string
+  readonly error?: { readonly code?: string }
+  readonly report?: { readonly content?: string; readonly summary?: string }
+}
+interface McpErrorStructured { readonly code?: string; readonly message?: string }
+interface EvidenceListJson { readonly items: Array<{ readonly evidenceId: string; readonly resourceUri: string }> }
+interface TestServiceInternals { readonly changeListeners: Map<string, Set<unknown>> }
+type ClientTransportMsg = Parameters<InMemoryTransport['send']>[0]
+
+async function waitForCondition(pred: () => boolean, label: string, timeoutMs = 2_000): Promise<void> {
+  const deadline = Date.now() + timeoutMs
+  while (Date.now() < deadline) {
+    if (pred()) return
+    await new Promise<void>(resolve => { setTimeout(resolve, 2) })
+  }
+  throw new Error(`waitForCondition timed out (${timeoutMs}ms): ${label}`)
+}
+
 async function createMcpHarness(service: ResearchService): Promise<McpHarness> {
   const server = createResearchMcpServer(service)
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
   const pending = new Map<number, { resolve: (v: unknown) => void; reject: (e: Error) => void }>()
   let seq = 0
   clientTransport.onmessage = (msg) => {
-    const frame = msg as { id?: number; result?: unknown; error?: { code?: number; message?: string } }
+    const frame = msg as McpRpcFrame
     if (frame.id !== undefined) {
       const entry = pending.get(frame.id)
       if (entry !== undefined) {
@@ -74,11 +107,14 @@ async function createMcpHarness(service: ResearchService): Promise<McpHarness> {
     const id = ++seq
     return new Promise((resolve, reject) => {
       pending.set(id, { resolve, reject })
-      void clientTransport.send({ jsonrpc: '2.0', id, method, ...(params === undefined ? {} : { params }) } as never)
+      const payload: ClientTransportMsg = { jsonrpc: '2.0', id, method, ...(params === undefined ? {} : { params }) }
+      void clientTransport.send(payload)
     })
   }
-  const notify = (method: string, params?: Record<string, unknown>): Promise<void> =>
-    clientTransport.send({ jsonrpc: '2.0', method, ...(params === undefined ? {} : { params }) } as never)
+  const notify = (method: string, params?: Record<string, unknown>): Promise<void> => {
+    const payload: ClientTransportMsg = { jsonrpc: '2.0', method, ...(params === undefined ? {} : { params }) }
+    return clientTransport.send(payload)
+  }
   await rpc('initialize', {
     protocolVersion: '2025-03-26',
     capabilities: {},
@@ -100,7 +136,7 @@ async function callMcpTool(harness: McpHarness, name: string, args: Record<strin
 }
 
 async function readMcpResource(harness: McpHarness, uri: string): Promise<string> {
-  const res = await harness.rpc('resources/read', { uri }) as { contents?: Array<{ text?: string }> }
+  const res = await harness.rpc('resources/read', { uri }) as McpReadResourceReply
   return res.contents?.[0]?.text ?? ''
 }
 
@@ -127,11 +163,7 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
     assert.equal(runner1.calls.length, 1)
 
     // 校验 job.json 紧凑落盘：不内嵌大正文
-    const onDisk = JSON.parse(readFileSync(join(root, first.job.jobId, 'job.json'), 'utf8')) as {
-      jobId: string
-      status: string
-      report?: { content?: string; summary?: string }
-    }
+    const onDisk = JSON.parse(readFileSync(join(root, first.job.jobId, 'job.json'), 'utf8')) as PersistedJobOnDisk
     assert.equal(onDisk.jobId, first.job.jobId)
     assert.equal(onDisk.status, 'delivered')
     assert.equal(onDisk.report?.content, undefined, 'D8：有盘上报告文件时 job.json 不得内嵌大正文')
@@ -395,7 +427,7 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
     const a = svc.inquire({ topic: 'TASK_A' }).job
     const b = svc.inquire({ topic: 'TASK_B' }).job
 
-    await new Promise(r => setTimeout(r, 20))
+    await waitForCondition(() => svc.getStatus(a.jobId).status === 'running' && svc.getStatus(b.jobId).status === 'running', 'TASK_A/B running')
     const abortedA = await svc.answer({ jobId: a.jobId, action: 'abort', reason: 'stop A only' })
     assert.equal(abortedA.status, 'aborted')
 
@@ -494,9 +526,10 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
     const svc = new ResearchService({ jobsRoot: root, runner })
     try {
       const { job } = svc.inquire({ topic: 'dispose 唤醒长轮询' })
-      await new Promise(r => setTimeout(r, 20))
+      await waitForCondition(() => svc.getStatus(job.jobId).status === 'running', 'job running before wait')
       const waiting = svc.waitForStatusChange(job.jobId, 2)
-      await new Promise(r => setTimeout(r, 50))
+      const listenersRef = Reflect.get(svc, 'changeListeners') as TestServiceInternals['changeListeners']
+      await waitForCondition(() => (listenersRef.get(job.jobId)?.size ?? 0) > 0, 'waiter registered')
 
       const disposeAt = Date.now()
       const disposing = svc.dispose()
@@ -507,8 +540,7 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
       assert.equal(view.status, 'aborted')
       assert.ok(elapsedMs < 1_000, `dispose 后等待者应立即返回，实耗 ${elapsedMs}ms`)
       assert.equal(svc.getStatus(job.jobId).status, 'aborted')
-      const listeners = (svc as unknown as { changeListeners: Map<string, Set<unknown>> }).changeListeners
-      assert.equal(listeners.size, 0, 'dispose 后 changeListeners 必须清空')
+      assert.equal(listenersRef.size, 0, 'dispose 后 changeListeners 必须清空')
     } finally {
       await svc.dispose()
     }
@@ -529,10 +561,7 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
       const after = svc.getStatus(queued.jobId)
       assert.equal(after.status, 'aborted')
       assert.equal(after.error?.code, 'SERVICE_DISPOSED')
-      const onDisk = JSON.parse(readFileSync(join(root, queued.jobId, 'job.json'), 'utf8')) as {
-        status: string
-        error?: { code?: string }
-      }
+      const onDisk = JSON.parse(readFileSync(join(root, queued.jobId, 'job.json'), 'utf8')) as PersistedJobOnDisk
       assert.equal(onDisk.status, 'aborted')
       assert.equal(onDisk.error?.code, 'SERVICE_DISPOSED')
       const view = svc.getStatusView(queued.jobId)
@@ -684,7 +713,7 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
     const svc = new ResearchService({ jobsRoot: root, runner })
     try {
       const { job } = svc.inquire({ topic: 'abort vs completion race' })
-      await new Promise(r => setTimeout(r, 10))
+      await waitForCondition(() => svc.getStatus(job.jobId).status === 'running', 'job running before late abort')
       const waiting = svc.waitForStatusChange(job.jobId, 2)
       const aborted = await svc.answer({ jobId: job.jobId, action: 'abort', reason: 'late abort' })
       const waiterView = await waiting
@@ -1718,7 +1747,7 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
       const slowHarness = await createMcpHarness(slowSvc)
       try {
         const slowJob = slowSvc.inquire({ topic: 'BUG-984 running abort' }).job
-        await new Promise(resolve => setTimeout(resolve, 20))
+        await waitForCondition(() => slowSvc.getStatus(slowJob.jobId).status === 'running', 'slowJob running')
         const res = await callMcpTool(slowHarness, 'research_answer', { jobId: slowJob.jobId, action: 'abort' })
         assert.equal(res.structuredContent?.status, 'aborted')
         assert.equal(res.structuredContent?.nextAction, 'Job aborted cleanly.')
@@ -1756,7 +1785,7 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
 
       const res = await callMcpTool(harness, 'research_status', { jobId: job.jobId, waitSeconds: 0 })
       assert.notEqual(res.isError, true)
-      const error = (res.structuredContent?.error ?? {}) as { code?: string; message?: string }
+      const error = (res.structuredContent?.error ?? {}) as McpErrorStructured
       assert.equal(error.code, 'RUNNER_UNCAUGHT_ERROR')
       assert.equal(String(error.message).includes('/Users/'), false, 'research_status 输出不得含 /Users 绝对路径')
       assert.equal(String(error.message).includes(root), false, 'research_status 输出不得含 jobsRoot')
@@ -1791,7 +1820,7 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
       mkdirSync(evDir, { recursive: true })
       writeFileSync(join(evDir, `${cardName}.md`), '---\nsource_url: https://example.com\n---\n# 中文卡片正文\n')
       const list = svc.readJobArtifactRaw(job.jobId, 'evidence_list')
-      const parsed = JSON.parse(list.text) as { items: Array<{ evidenceId: string; resourceUri: string }> }
+      const parsed = JSON.parse(list.text) as EvidenceListJson
       const item = parsed.items.find(i => i.evidenceId === cardName)
       assert.ok(item !== undefined, 'evidence_list 应包含中文/#/% 卡片')
       assert.ok(item.resourceUri.includes(encodeURIComponent(cardName)), `resourceUri 必须 percent-encode：${item.resourceUri}`)
@@ -1833,11 +1862,12 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
     const { StdioMcpClient } = await import('../../src/stdio-client.ts')
     const fakeChild = Object.assign(new EventEmitter(), {
       pid: 999999,
+      kill: () => true,
       stdout: Object.assign(new EventEmitter(), { setEncoding() {} }),
       stderr: Object.assign(new EventEmitter(), { setEncoding() {} }),
-      stdin: Object.assign(new EventEmitter(), { write() {}, end() {} }),
+      stdin: Object.assign(new EventEmitter(), { destroyed: false, write() {}, end() {} }),
     })
-    const client = new StdioMcpClient(fakeChild as never)
+    const client = new StdioMcpClient(fakeChild)
     assert.doesNotThrow(() => {
       fakeChild.stdout.emit('data', 'not-json\nnull\n[]\n{"jsonrpc":"2.0","id":1,"result":{"ok":true}}\n')
     }, '非 JSON / null / 数组行不得抛未捕获异常')
@@ -2065,10 +2095,10 @@ test('BUG-1124 MCP resources：全部 7 类工件在 running/failed 下均受 RE
   await server.connect(serverTransport)
   try {
     const { job } = svc.inquire({ topic: 'Resource gate test' })
-    await new Promise(r => setTimeout(r, 30))
+    await waitForCondition(() => existsSync(join(job.workspaceDir, 'drt_1124', 'evidence', 'e1.md')), 'bundle files written')
     const replies = new Map<number, unknown>()
     clientTransport.onmessage = (msg) => {
-      const id = (msg as { id?: number }).id
+      const id = (msg as McpRpcFrame).id
       if (typeof id === 'number') replies.set(id, msg)
     }
     const uris = [
@@ -2081,8 +2111,8 @@ test('BUG-1124 MCP resources：全部 7 类工件在 running/failed 下均受 RE
       const uri = uris[i]!
       const id = 100 + i
       await clientTransport.send({ jsonrpc: '2.0', id, method: 'resources/read', params: { uri } })
-      await new Promise(r => setTimeout(r, 15))
-      const reply = replies.get(id) as { error?: { message?: string } } | undefined
+      await waitForCondition(() => replies.has(id), `reply ${id} received`)
+      const reply = replies.get(id) as McpRpcFrame | undefined
       assert.ok(reply?.error !== undefined, `BUG-1124：running 态读取 ${uri} 必须返回 error，实际=${JSON.stringify(reply)}`)
       assert.match(reply.error.message ?? '', /REPORT_NOT_READY|not available/i)
     }
@@ -2130,12 +2160,13 @@ test('BUG-1125 service：单选问题拒多选，use_recommended/abort 拒冲突
       /INVALID_OPTION|multiSelect|INVALID_ARGUMENT/i,
       'BUG-1125：multiSelect=false 传入 2 个选项必须拒绝',
     )
+    const invalidAbortInput: Record<string, unknown> = {
+      jobId: job.jobId,
+      action: 'abort',
+      selected: ['A'],
+    }
     await assert.rejects(
-      () => svc.answer({
-        jobId: job.jobId,
-        action: 'abort',
-        selected: ['A'],
-      } as never),
+      () => invokeRawAnswer(svc, invalidAbortInput),
       (err: unknown) => err instanceof ResearchServiceError && err.code === 'INVALID_ARGUMENT',
       'BUG-1125：abort 携带 selected 冲突参数必须拒绝',
     )
@@ -2238,24 +2269,26 @@ test('BUG-1181: mcp/service rejects conflicting answers[] combined with selected
     const jobId = inq.job.jobId
     await service.waitForQuiescent(jobId, 10_000)
     const pending = service.getStatus(jobId).pendingQuestion
+    const conflictingSelectedInput: Record<string, unknown> = {
+      jobId,
+      action: 'reply_question',
+      ...(pending?.questionId !== undefined ? { questionId: pending.questionId } : {}),
+      answers: [{ id: 'scope_region', selected: ['国内市场'] }],
+      selected: ['国内市场'],
+    }
     await assert.rejects(
-      async () => service.answer({
-        jobId,
-        action: 'reply_question',
-        ...(pending?.questionId !== undefined ? { questionId: pending.questionId } : {}),
-        answers: [{ id: 'scope_region', selected: ['国内市场'] }],
-        selected: ['国内市场'],
-      } as never),
+      () => invokeRawAnswer(service, conflictingSelectedInput),
       (err: unknown) => err instanceof ResearchServiceError && err.code === 'INVALID_ARGUMENT',
     )
+    const conflictingCustomInput: Record<string, unknown> = {
+      jobId,
+      action: 'reply_question',
+      ...(pending?.questionId !== undefined ? { questionId: pending.questionId } : {}),
+      answers: [{ id: 'scope_region', selected: ['国内市场'] }],
+      custom: 'conflicting custom',
+    }
     await assert.rejects(
-      async () => service.answer({
-        jobId,
-        action: 'reply_question',
-        ...(pending?.questionId !== undefined ? { questionId: pending.questionId } : {}),
-        answers: [{ id: 'scope_region', selected: ['国内市场'] }],
-        custom: 'conflicting custom',
-      } as never),
+      () => invokeRawAnswer(service, conflictingCustomInput),
       (err: unknown) => err instanceof ResearchServiceError && err.code === 'INVALID_ARGUMENT',
     )
   } finally {
@@ -2321,13 +2354,13 @@ test('BUG-1223: evidence_list ids (double suffix, leading space) read back via b
     writeFileSync(join(bundleDir, 'evidence', 'api.md.md'), '# doc about api.md\n')
     writeFileSync(join(bundleDir, 'evidence', ' report space.md'), '# leading space card\n')
     const raw = service.readJobArtifactRaw(jobId, 'evidence_list')
-    const parsed = JSON.parse(raw.text) as { items: Array<{ evidenceId: string; resourceUri: string }> }
+    const parsed = JSON.parse(raw.text) as EvidenceListJson
     assert.ok(parsed.items.map(item => item.evidenceId).includes('api.md.md'))
     assert.ok(parsed.items.map(item => item.evidenceId).includes(' report space.md'))
     for (const item of parsed.items) {
       const card = service.readJobArtifactRaw(jobId, 'evidence', item.evidenceId)
       assert.ok(card.text.length > 0)
-      const res = await h.rpc('resources/read', { uri: item.resourceUri }) as { contents?: Array<{ text?: string }> }
+      const res = await h.rpc('resources/read', { uri: item.resourceUri }) as McpReadResourceReply
       assert.equal(res.contents?.[0]?.text ?? '', card.text)
     }
   } finally {

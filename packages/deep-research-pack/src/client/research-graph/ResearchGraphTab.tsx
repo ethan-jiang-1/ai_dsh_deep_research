@@ -80,6 +80,12 @@ export function ResearchGraphTab(props: ResearchGraphTabProps): ReactNode {
   const [expandedId, setExpandedId] = useState<string | null>(null)
   const [copiedId, setCopiedId] = useState<string | null>(null)
   const [insertedId, setInsertedId] = useState<string | null>(null)
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const insertTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  useEffect(() => () => {
+    if (copyTimerRef.current !== null) clearTimeout(copyTimerRef.current)
+    if (insertTimerRef.current !== null) clearTimeout(insertTimerRef.current)
+  }, [])
   const [scrollRequest, setScrollRequest] = useState<{ readonly id: string; readonly seq: number } | null>(null)
   const cardRefs = useRef<Map<string, HTMLElement>>(new Map())
   const {
@@ -275,7 +281,11 @@ export function ResearchGraphTab(props: ResearchGraphTabProps): ReactNode {
     if (clipboard === undefined) return
     void clipboard.writeText(text).then(() => {
       setCopiedId(node.id)
-      setTimeout(() => { setCopiedId(current => current === node.id ? null : current) }, 1800)
+      if (copyTimerRef.current !== null) clearTimeout(copyTimerRef.current)
+      copyTimerRef.current = setTimeout(() => {
+        copyTimerRef.current = null
+        setCopiedId(current => current === node.id ? null : current)
+      }, 1800)
     }).catch((cause: unknown) => {
       /* @silent-catch: clipboard write failure is non-fatal in browser pane */
       console.error('[research-graph] 复制引用失败', String(cause))
@@ -297,7 +307,11 @@ export function ResearchGraphTab(props: ResearchGraphTabProps): ReactNode {
     if (!insertDraftText(inputActions, inlineMentionPayloadOf(currentDraft, text))) return
     if (isFullscreen) props.toggleFullscreen?.()
     setInsertedId(node.id)
-    setTimeout(() => { setInsertedId(current => current === node.id ? null : current) }, 1800)
+    if (insertTimerRef.current !== null) clearTimeout(insertTimerRef.current)
+    insertTimerRef.current = setTimeout(() => {
+      insertTimerRef.current = null
+      setInsertedId(current => current === node.id ? null : current)
+    }, 1800)
   }
 
   const childStateOf = (childId: string) => {

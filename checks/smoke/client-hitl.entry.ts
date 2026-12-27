@@ -32,7 +32,7 @@ import { readdirSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { randomUUID } from 'node:crypto'
-import { requireCredentials, withModelKey } from '../lib/shared/env.ts'
+import { requireCredentials, scrubbedEnv, withModelKey } from '../lib/shared/env.ts'
 import { authenticate, bootWeb, makeRpc } from '../lib/shared/web-harness.ts'
 import { readSessionEvents, resolveSessionLog } from '../lib/shared/session-log.ts'
 import { assertVendorArtifacts, ARTIFACT_REMEDY } from '../lib/harness/vendor-artifacts.ts'
@@ -231,19 +231,29 @@ try {
   const rowOk = nav.found
   step(rowOk, 'reload 后新会话行进列表（行键定位；标题=日志 autoTitle）', `${autoTitle}（via=${nav.via}）`)
   if (rowOk) {
-    await sleep(4_000)
+    await page.waitForFunction(
+      () => document.querySelector('[data-research-face], [data-composer-input], button[aria-label*="sidebar" i], button[aria-label*="侧边栏" i]') !== null,
+      null,
+      { timeout: 10_000 },
+    ).catch(() => {})
   }
 
   // ④ 展右栏 → 打开「研究状态」页签（已有 tab / guide-open-status / +新标签页；
   //    若 HITL 挂起已自动拉起状态页签则直接认领）→ 等活标题翻转 + 横幅行。
   const expand = page.getByRole('button', { name: /Open right sidebar|打开右侧边栏/i })
-  if (await expand.count() > 0) await expand.first().click({ timeout: 8_000 }).catch(() => {})
-  await sleep(1_500)
+  if (await expand.count() > 0) {
+    await expand.first().click({ timeout: 8_000 }).catch(() => {})
+    await page.waitForFunction(
+      () => document.querySelector('[data-research-face], [data-testid="guide-open-status"], [role="tab"], button[aria-label*="Collapse right sidebar"], button[aria-label*="收起右侧边栏"]') !== null,
+      null,
+      { timeout: 6_000 },
+    ).catch(() => {})
+  }
   let statusAlreadyOpen = await page.locator('[data-research-face]').first().isVisible({ timeout: 2_000 }).catch(() => false)
   const statusTab = page.getByRole('tab', { name: tabTextOf('status') }).first()
   if (!statusAlreadyOpen && await statusTab.isVisible({ timeout: 3_000 }).catch(() => false)) {
     await statusTab.click({ timeout: 5_000 }).catch(() => {})
-    await sleep(600)
+    await page.waitForFunction(() => document.querySelector('[data-research-face]') !== null, null, { timeout: 5_000 }).catch(() => {})
     statusAlreadyOpen = await page.locator('[data-research-face]').first().isVisible({ timeout: 2_000 }).catch(() => false)
   }
   const guideStatusBtn = page.locator('[data-testid="guide-open-status"]').first()
@@ -253,7 +263,7 @@ try {
     const addTab = page.getByRole('button', { name: /New tab|新标签页/i }).first()
     if (await addTab.isVisible({ timeout: 2_000 }).catch(() => false)) {
       await addTab.click({ timeout: 5_000 }).catch(() => {})
-      await sleep(1_000)
+      await page.waitForFunction(() => document.querySelector('[data-testid="guide-open-status"]') !== null, null, { timeout: 5_000 }).catch(() => {})
       guideBtnOk = await guideStatusBtn.isVisible({ timeout: 5_000 }).catch(() => false)
     }
   }
@@ -293,12 +303,28 @@ try {
     const collapsed = await collapseBtn.isVisible({ timeout: 6_000 }).catch(() => false)
     if (collapsed) {
       await collapseBtn.click({ timeout: 5_000 }).catch(() => {})
-      await sleep(2_000)
       const expandBack = page.getByRole('button', { name: /Open right sidebar|打开右侧边栏/i })
+      await page.waitForFunction(
+        () => Array.from(document.querySelectorAll('button')).some(b => /Open right sidebar|打开右侧边栏/i.test(b.getAttribute('aria-label') ?? b.textContent)),
+        null,
+        { timeout: 6_000 },
+      ).catch(() => {})
       const expandBackVisible = await expandBack.isVisible({ timeout: 6_000 }).catch(() => false)
       step(expandBackVisible, '⑤a 右栏已收起（页签 dock 保持挂载——观察者仍在）')
       // 答掉挂起卡（hitl-answer 子进程 = 代理模拟的唯一实现；本冒烟即验证场，标注如实）
-      const answeredRun = spawnSync(process.execPath, ['--import', 'tsx/esm', join(ROOT, 'tools', 'channel', 'hitl-answer.ts'), '--port', String(PORT), '--token', token], { encoding: 'utf8', cwd: ROOT })
+      const hitlAnswerArgs = [
+        '--import', 'tsx/esm',
+        join(ROOT, 'tools', 'channel', 'hitl-answer.ts'),
+        '--port', String(PORT),
+        '--token', token,
+        '--workspace', sandbox.workspace,
+      ]
+      const hitlAnswerOpts = {
+        encoding: 'utf8' as const,
+        cwd: ROOT,
+        env: scrubbedEnv({ DSH_HOME: home, DSH_RUN_WORKSPACE: sandbox.workspace }),
+      }
+      const answeredRun = spawnSync(process.execPath, hitlAnswerArgs, hitlAnswerOpts)
       const answeredCount = answeredCountOf(answeredRun.stdout)
       let landed = null
       for (let i = 0; i < 20 && landed === null; i++) {
@@ -324,7 +350,7 @@ try {
           if (!foldHitlPending(events).pending && events.some(j => fieldOf(j, 'type') === 'turn/end')) { turnClosed = true; break }
           if (foldHitlPending(events).pending && i === 20) {
             // lead 又追问了——再答一轮
-            spawnSync(process.execPath, ['--import', 'tsx/esm', join(ROOT, 'tools', 'channel', 'hitl-answer.ts'), '--port', String(PORT), '--token', token], { encoding: 'utf8', cwd: ROOT })
+            spawnSync(process.execPath, hitlAnswerArgs, hitlAnswerOpts)
           }
         }
       }
@@ -357,12 +383,20 @@ try {
           step(pillPending && expandStill, '⑤e V6.0 S4：二次挂起右栏保持折叠（零抢跳）且顶栏胶囊亮起「等你确认」', `pill=${pillPending} collapsed=${expandStill}`)
           if (pillPending) {
             await pill.click({ timeout: 5_000 }).catch(() => {})
-            await sleep(800)
+            await page.waitForFunction(
+              () => document.querySelector('[data-research-face], button[aria-label*="Collapse right sidebar"], button[aria-label*="收起右侧边栏"]') !== null,
+              null,
+              { timeout: 5_000 },
+            ).catch(() => {})
           }
           const expandBtnAfter = page.getByRole('button', { name: /Open right sidebar|打开右侧边栏/i }).first()
           if (await expandBtnAfter.isVisible({ timeout: 1_500 }).catch(() => false)) {
             await expandBtnAfter.click({ timeout: 5_000 }).catch(() => {})
-            await sleep(800)
+            await page.waitForFunction(
+              () => document.querySelector('[data-research-face], button[aria-label*="Collapse right sidebar"], button[aria-label*="收起右侧边栏"]') !== null,
+              null,
+              { timeout: 5_000 },
+            ).catch(() => {})
           }
           let banner2 = false
           let pendingTitle2 = false

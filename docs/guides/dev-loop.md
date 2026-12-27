@@ -29,7 +29,7 @@
   文件："a plan directory creates a second durable home"——会话日志即计划与清单的持久真相）。
 - **验收门（TDD 式）**：对已授权工作，在实施前把可判定的验收判据绑定检查方式；可机械者先立红，人工判据明确记录走查证据。验收尚不明确时，澄清是当前任务需要，不会自动阻断已授权且可独立推进的工作；证据设计复用本仓现有 owner，不另造队列。
   四条硬边界：①**改断言迁就实现不是修法**——断言只在行为/合同真实变化时同 diff 改（[tests/AGENTS](../../tests/AGENTS.md)）；②**未验项不得写 implemented**，被阻断检查如实注明；③**复发升格**——implemented 缺真实验证证据复发时，才考虑升为机械门禁并配负例；④证据和结论不得超出检查实际证明的范围（依据见 [reference/external.md](../reference/external.md) 与 [item-lifecycle-tdd Note](../../notes/archived/process/2026-10-05-item-lifecycle-tdd.md)）。
-- **修复卡证据（红→绿）**：bug 翻 `修复落地/已修` 必须写 `## 修复落地` 的 `json fix-evidence` 块（changes/red/green/guard；exit 是 oracle；红证可重放或 changes 含测试/门禁资产），且归档与代码/测试同暂存集；只翻状态/移卡 = 假修（规则 = [_backlog/bugs/README.md](../../_backlog/bugs/README.md)；工艺依据 = [缺陷修复工艺 Note](../../notes/implemented/process/2026-11-15-bug-fix-process-dsh-plugin.md)）。
+- **修复卡证据（红→绿）**：bug 翻 `修复落地/已修` 必须写 `## 修复落地` 的 `json fix-evidence` 块（changes/red/green/guard；exit 是 oracle；红证可重放或 changes 含测试/门禁资产），且归档与代码/测试同暂存集；只翻状态/移卡 = 假修（规则 = [_backlog/bugs/README.md](../../_backlog/bugs/README.md)；工艺依据 = [缺陷修复工艺 Note](../../notes/archived/process/2026-11-15-bug-fix-process-dsh-plugin.md)）。
 - 同一授权范围内直接实施、验证、自审和修复，不重复询问是否开始或继续；只有缺少必要的人类判断或范围变化时才澄清。阶段验收中的产品取舍归用户，技术证据与自主审查归 agent（[研发宪章](../../CONTRIBUTING.md#development-charter)）。
 - 工具执行许可由当前运行时的 sandbox/approval policy 单独强制，与实施授权、Plan Mode 和业务验收分开；遇到实际拒绝时按工具支持的最窄权限请求，不另发问卡重复确认，也不从仓库内任务推导对其他路径或任意操作的许可。原生机制见 `vendor/dsh/packages/interaction/user-approval/README.md`；项目指南不改变运行时策略。用户限定只改 repo 时，不以 Full access 或全局配置消除弹窗；受限检查记未跑，继续独立工作，不为同类操作反复申请升权。
 - 多步实施按可独立验收结果拆解；小问题不强行拆成子任务。一次需要多个相互独立的人类判断时，分别记录问题与依赖，不把它们伪装成执行步骤。
@@ -58,7 +58,7 @@
   **加/改门禁** → [writing-a-gate](../../.agents/skills/writing-a-gate/SKILL.md)；**加/调节点轨道** → `changing-node-topology`；
   **归档/删除/合并 Note** → `archiving-a-note`；
   **换 vendor pin** → `bumping-vendor-pin`；**间歇/环境依赖缺陷** → `reproducing-a-failure`；
-  **已建缺陷卡** → [_backlog/bugs/README.md](../../_backlog/bugs/README.md)（表面/边界 → 证据 → 红绿；工艺依据 = [缺陷修复工艺 Note](../../notes/implemented/process/2026-11-15-bug-fix-process-dsh-plugin.md)）；
+  **已建缺陷卡** → [_backlog/bugs/README.md](../../_backlog/bugs/README.md)（表面/边界 → 证据 → 红绿；工艺依据 = [缺陷修复工艺 Note](../../notes/archived/process/2026-11-15-bug-fix-process-dsh-plugin.md)）；
   **真实边界单点证据** → `using-a-probe`；**回归绿但输入空间没枚举** → `exploratory-verification`；
   **新增测试资产 / 选证据层** → [adding-a-test-asset](../../.agents/skills/adding-a-test-asset/SKILL.md)。
 
@@ -186,7 +186,7 @@ node checks/smoke/gates.e2e.ts --gate=<改的门禁>    # 门禁自测（keyless
 node tools/record/render-overlay.ts            # 生成物：从 pack 渲染 tools/record/research.overlay.yml（改 pack 后必跑，且**必须先于 L1**）
 ```
 
-> **入口成本口径（2026-12-14 实测）**：`pnpm` 在本仓（`pnpm-workspace.yaml` 挂了 `vendor/dsh` 数百个 workspace 包）每次调用附 ≈5 秒起价（`pnpm --version` 自身 5–8 秒）。**分工：`pnpm` = CI 口径（与 `.github/workflows/ci.yml` 逐字一致）；日常收尾 = 直调**（`node checks/verify/verify.ts` / `node_modules/.bin/vitest run --project spec --project checks --project vendor --project mcp`；`pre-commit` 早已直调）。两套口径必须同步改，不许让文档只教慢的那一套（决定与基线 = [日常验证入口成本口径 Note](../../notes/implemented/testing/2026-12-09-daily-entry-cost-caliber.md)）。
+> **入口成本口径（2026-12-14 实测）**：`pnpm` 在本仓（`pnpm-workspace.yaml` 挂了 `vendor/dsh` 数百个 workspace 包）每次调用附 ≈5 秒起价（`pnpm --version` 自身 5–8 秒）。**分工：`pnpm` = CI 口径（与 `.github/workflows/ci.yml` 逐字一致）；日常收尾 = 直调**（`node checks/verify/verify.ts` / `node_modules/.bin/vitest run --project spec --project checks --project vendor --project mcp`；`pre-commit` 早已直调）。两套口径必须同步改，不许让文档只教慢的那一套（决定与基线 = [日常验证入口成本口径 Note](../../notes/archived/testing/2026-12-09-daily-entry-cost-caliber.md)）。
 
 > 门禁预算余量 = [doc-budgets 5% 余量 Note](../../notes/implemented/process/2026-12-12-doc-budget-margin.md)；doc-budgets 只防常驻入口膨胀。
 

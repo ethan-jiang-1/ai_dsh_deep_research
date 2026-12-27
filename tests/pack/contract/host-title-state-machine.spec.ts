@@ -202,8 +202,9 @@ test('M3 ④ 冷日志恢复属性：buildProjectionSafeEvents 必补缺失 sour
       )
       for (const ev of safe) {
         if (ev.type === 'user/message') {
-          const data = ev.data as { source?: { kind?: unknown } } | undefined
-          assert.ok(data?.source !== undefined && typeof data.source.kind === 'string', '恢复后的 user/message 绝不得缺少 source.kind（BUG-633）')
+          const data: unknown = ev.data
+          const source: unknown = typeof data === 'object' && data !== null ? Reflect.get(data, 'source') : undefined
+          assert.ok(typeof source === 'object' && source !== null && typeof Reflect.get(source, 'kind') === 'string', '恢复后的 user/message 绝不得缺少 source.kind（BUG-633）')
         }
       }
       for (const criticalType of ['deliverables/presented', 'tool/call', 'tool/result', 'agent-preset/selected', 'goal/change']) {
@@ -251,9 +252,11 @@ test('BUG-790 BUG-800：fallback title 与合成 turn 事件满足 V4 合同且�
   assert.equal(appended, true, '有 user/message 时 fallback 标题应写入合法事件')
   const userSeq = live.snapshotEvents().find(e => e.type === 'user/message')?.seq
   assert.equal(typeof userSeq, 'number')
-  const liveTitle = live.snapshotEvents().find(e => e.type === 'session/title')?.data as { messageSeqs?: readonly number[]; source?: { kind?: string } } | undefined
-  assert.deepEqual(liveTitle?.messageSeqs, [userSeq], '非 user 标题必须引用真实 user/message seq')
-  assert.equal(liveTitle?.source?.kind, 'fallback')
+  const liveTitleData: unknown = live.snapshotEvents().find(e => e.type === 'session/title')?.data
+  const liveTitleSeqs: unknown = typeof liveTitleData === 'object' && liveTitleData !== null ? Reflect.get(liveTitleData, 'messageSeqs') : undefined
+  const liveTitleSource: unknown = typeof liveTitleData === 'object' && liveTitleData !== null ? Reflect.get(liveTitleData, 'source') : undefined
+  assert.deepEqual(liveTitleSeqs, [userSeq], '非 user 标题必须引用真实 user/message seq')
+  assert.equal(typeof liveTitleSource === 'object' && liveTitleSource !== null ? Reflect.get(liveTitleSource, 'kind') : undefined, 'fallback')
   assert.doesNotThrow(() => restoreReleasedV4Artifact(v4ArtifactOf(live), KNOWN_SESSION_EVENT_TYPES),
     'fallback 标题落盘后必须能按 V4 全量关系恢复')
 
@@ -267,7 +270,8 @@ test('BUG-790 BUG-800：fallback title 与合成 turn 事件满足 V4 合同且�
   assert.ok(turnStart !== undefined && turnEnd !== undefined && safeTitle !== undefined)
   assert.deepEqual(turnStart?.data, { turn: 1 })
   assert.deepEqual(turnEnd?.data, { turn: 1, reason: { kind: 'completed' } })
-  assert.deepEqual((safeTitle?.data as { messageSeqs?: readonly number[] } | undefined)?.messageSeqs, [0])
+  const safeTitleDataVal: unknown = safeTitle?.data
+  assert.deepEqual(typeof safeTitleDataVal === 'object' && safeTitleDataVal !== null ? Reflect.get(safeTitleDataVal, 'messageSeqs') : undefined, [0])
   assert.doesNotThrow(() => {
     const cloned = JSON.parse(JSON.stringify(turnStart)) as Parameters<typeof applyMethodLibraryOperationEvent>[1]
     applyMethodLibraryOperationEvent(initialMethodLibraryOperationState, cloned)
@@ -323,9 +327,13 @@ test('BUG-790 BUG-800：fallback title 与合成 turn 事件满足 V4 合同且�
   assert.ok(brokenTool !== undefined, '关键投影事件 tool/result 必须保留（BUG-589）')
   assert.equal(typeof (brokenTool.data as { message?: { source?: unknown } }).message?.source, 'object', '缺 message 的 tool/result 必须补最小可投影 message')
   const brokenUser = broken.filter(e => e.type === 'user/message')
-  assert.equal((brokenUser.at(-1)?.data as { content?: unknown[] } | undefined)?.content?.length, 0, 'null content block 必须过滤')
+  const lastBrokenUserData: unknown = brokenUser.at(-1)?.data
+  const lastBrokenContent: unknown = typeof lastBrokenUserData === 'object' && lastBrokenUserData !== null ? Reflect.get(lastBrokenUserData, 'content') : undefined
+  assert.equal(Array.isArray(lastBrokenContent) ? lastBrokenContent.length : undefined, 0, 'null content block 必须过滤')
   assert.equal(broken.some(e => e.type === 'step/start'), true, 'step 边界必须保留')
-  assert.deepEqual((broken.at(-1)?.data as { reason?: unknown } | undefined)?.reason, { type: 'interrupted', kind: 'interrupted' }, '中断 reason 保义')
+  const lastBrokenEndData: unknown = broken.at(-1)?.data
+  const lastBrokenReason: unknown = typeof lastBrokenEndData === 'object' && lastBrokenEndData !== null ? Reflect.get(lastBrokenEndData, 'reason') : undefined
+  assert.deepEqual(lastBrokenReason, { type: 'interrupted', kind: 'interrupted' }, '中断 reason 保义')
 
   // 负控：无 user/message 时不应写非法 fallback 标题（调用方回退 sessionTitle.rename）。
   const empty = createDetachedSession('s-v4-empty', [], { ...header, id: SessionId('s-v4-empty') })

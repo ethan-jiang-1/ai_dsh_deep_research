@@ -596,8 +596,14 @@ for (const { face, scene } of SCENES) {
           await page.goto(`${base}/?token=${token}`, { waitUntil: 'domcontentloaded' })
         await page.waitForFunction(() => document.body.innerText.includes('New Session'), null, { timeout: RENDER_TIMEOUT_MS }).catch(() => {})
         const cont = page.getByRole('button', { name: /continue/i }).first()
-        if (await cont.isVisible().catch(() => false)) await cont.click({ timeout: 6000 }).catch(() => {})
-        await sleep(1500)
+        if (await cont.isVisible().catch(() => false)) {
+          await cont.click({ timeout: 6000 }).catch(() => {})
+          await page.waitForFunction(
+            () => !Array.from(document.querySelectorAll('button')).some(b => /continue/i.test(b.textContent) && b.offsetParent !== null),
+            null,
+            { timeout: 5_000 },
+          ).catch(() => {})
+        }
         // reload 回干净列表态（改名后侧栏重排，直接找行会点到 stale 元素——client-load.entry 同款教训）。
         // ⚠ reload 会带回首访模态（全屏 _mask_ 盖住一切控件，不关则行点击全打在遮罩上静默失效）——
         //   关模态必须在 reload **之后**（首跑没 reload 才侥幸过）。
@@ -605,12 +611,12 @@ for (const { face, scene } of SCENES) {
         await page.reload({ waitUntil: 'domcontentloaded' })
         await page.waitForFunction(() => document.body.innerText.includes('New Session'), null, { timeout: RENDER_TIMEOUT_MS }).catch(() => {})
         tripwire.acknowledgeReloadConnectionLoss(reloadWarnStart)
-        await sleep(1500)
+        await page.waitForFunction(() => document.readyState === 'complete', null, { timeout: 10_000 }).catch(() => {})
         const cont2 = page.getByRole('button', { name: /continue/i }).first()
         if (await cont2.isVisible({ timeout: 10_000 }).catch(() => false)) await cont2.click({ timeout: 6000 }).catch(() => {})
         // 首访预览说明遮罩（`_mask_`）会拦截侧栏点击；统一用 web-ui-nav 的关闭正本（中英 Continue/继续/Got it）。
         await dismissPreviewNotice(page).catch(() => {})
-        await sleep(1500)
+        await page.waitForFunction(() => document.querySelector('[class*="_mask_"]') === null, null, { timeout: 5_000 }).catch(() => {})
         // 工作区选择态兜底（实测竞态：reload 后 app 可能停在 "Choose a workspace to start"，
         // 此时侧栏会话行尚未存在，C0 必然误红）。等的是显式状态消失，不是固定 sleep。
         const chooserVisible = () => page.evaluate<boolean>(() => document.body.innerText.includes('Choose a workspace to start'))
@@ -637,11 +643,18 @@ for (const { face, scene } of SCENES) {
         const nav = await openSessionById(page, sessionId, UNIQUE_TITLE)
         let opened = false
         if (nav.found) {
-            await sleep(2_500)
+          await page.waitForFunction(
+            () => document.body.innerText.includes('观察面录制探针')
+              || Array.from(document.querySelectorAll('button')).some(b => /^Chat$/.test(b.textContent.trim())),
+            null,
+            { timeout: 10_000 },
+          ).catch(() => {})
           // Completed 会话可能默认落 Trajectory 页签（Chat 内容不进 DOM）——显式切 Chat
           const chatTab = page.getByRole('button', { name: /^Chat$/ }).first()
-          if (await chatTab.isVisible().catch(() => false)) await chatTab.click({ timeout: 5_000 }).catch(() => {})
-          await sleep(1_500)
+          if (await chatTab.isVisible().catch(() => false)) {
+            await chatTab.click({ timeout: 5_000 }).catch(() => {})
+            await page.waitForFunction(() => document.body.innerText.includes('观察面录制探针'), null, { timeout: 10_000 }).catch(() => {})
+          }
           opened = await chatOpened().catch(() => false)
         }
           const openDiag = opened ? '' : await page.evaluate<string>((navInfo: string) => {
@@ -690,12 +703,27 @@ for (const { face, scene } of SCENES) {
           }
             step(callsReady, `[${face}/${sc.id}] C0b 客户端历史就绪（夹具 tool/call 全挂后才捕获）`,
               replayCallIds.length === 0 ? '夹具零 tool/call——就绪无对象' : `挂载 ${mountedCalls.filter(id => typeof id === 'string' && replayCallIds.includes(id)).length}/${replayCallIds.length}`)
+          const waitScrollFrames = async () => page.evaluate<void>(() => new Promise<void>((done) => {
+            requestAnimationFrame(() => { requestAnimationFrame(() => { done() }) })
+          }))
+          const collectStableCards = async (): Promise<string[]> => {
+            const settleDeadline = Date.now() + 2_000
+            let prevSig = ''
+            let latest: string[] = []
+            while (Date.now() < settleDeadline) {
+              await waitScrollFrames()
+              latest = await collectCards()
+              const sig = latest.join('\n')
+              if (sig !== '' && sig === prevSig) break
+              prevSig = sig
+              await sleep(100)
+            }
+            return latest
+          }
           await scrollTo('top')
-          await sleep(1000)
-          const seen = new Set(await collectCards())
+          const seen = new Set(await collectStableCards())
           await scrollTo('bottom')
-          await sleep(1200)
-          for (const c of await collectCards()) seen.add(c)
+          for (const c of await collectStableCards()) seen.add(c)
           const cardList = [...seen]
           // console 错误捕获（诊断面：卡片不渲染时先看有没有 apply/渲染抛错）
           const consoleErrors: string[] = []
@@ -713,8 +741,14 @@ for (const { face, scene } of SCENES) {
           step(tripwire.httpFailures.length === 0, `[${face}/${sc.id}] 零非预期 HTTP 4xx/5xx`, tripwire.httpFailures.slice(0, 3).map(f => `${String(f.status)} ${f.url}${f.error === undefined ? '' : ` (${f.error})`}`).join(' | ').slice(0, 200))
           // 「研究状态」页签：展开右栏 + 点 guide 胶囊（client-load.entry 同款配方）
           const expand = page.getByRole('button', { name: /Open right sidebar|打开右侧边栏/i })
-          if (await expand.count() > 0) await expand.first().click({ timeout: 8000 }).catch(() => {})
-          await sleep(1500)
+          if (await expand.count() > 0) {
+            await expand.first().click({ timeout: 8000 }).catch(() => {})
+            await page.waitForFunction(
+              () => document.querySelector('[data-testid="guide-open-status"], [role="tab"], [data-research-face]') !== null,
+              null,
+              { timeout: 8_000 },
+            ).catch(() => {})
+          }
           const capsule = page.locator('[data-testid="guide-open-status"]').or(page.getByRole('button', { name: /研究状态|Research Status|Status|查看当前研究进度/i })).first()
           const capOk = await capsule.isVisible({ timeout: 12000 }).catch(() => false)
           const capDiag = capOk ? '' : await page.evaluate<string>(() => {

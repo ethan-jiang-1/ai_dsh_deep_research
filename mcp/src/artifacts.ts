@@ -274,6 +274,22 @@ function readOptionalSafe(bundleDir: string, relPath: string): { readonly state:
   }
 }
 
+function liveProgressOptionsOf(options: {
+  readonly livePhase?: DomainRunPhase | null
+  readonly liveHitlKind?: DomainRunHitlKind | null
+  readonly delivered?: boolean
+  readonly guardBlock?: 'circuit_open' | 'present_prereq' | null
+  readonly guardMessage?: string | null
+}) {
+  return {
+    ...(options.livePhase !== undefined ? { livePhase: options.livePhase } : {}),
+    ...(options.liveHitlKind !== undefined ? { liveHitlKind: options.liveHitlKind } : {}),
+    ...(options.delivered !== undefined ? { delivered: options.delivered } : {}),
+    ...(options.guardBlock !== undefined ? { guardBlock: options.guardBlock } : {}),
+    ...(options.guardMessage !== undefined ? { guardMessage: options.guardMessage } : {}),
+  }
+}
+
 /** 扫描并投影隔离工作区内的深研 bundle 全量状态（100% 复用 `dsh-deep-research-pack/domain`）。 */
 export function inspectBundleState(
   workspaceDir: string,
@@ -308,11 +324,7 @@ export function inspectBundleState(
       evidenceCount: 0,
       gapCount: 0,
       reviewVerdict: 'absent',
-      ...(options.livePhase !== undefined ? { livePhase: options.livePhase } : {}),
-      ...(options.liveHitlKind !== undefined ? { liveHitlKind: options.liveHitlKind } : {}),
-      ...(options.delivered !== undefined ? { delivered: options.delivered } : {}),
-      ...(options.guardBlock !== undefined ? { guardBlock: options.guardBlock } : {}),
-      ...(options.guardMessage !== undefined ? { guardMessage: options.guardMessage } : {}),
+      ...liveProgressOptionsOf(options),
     })
     return {
       slug: null,
@@ -561,11 +573,7 @@ export function inspectBundleState(
     evidenceCount: evidenceMatrix.validCards,
     gapCount: evidenceMatrix.gapCards,
     reviewVerdict: verdict,
-    ...(options.livePhase !== undefined ? { livePhase: options.livePhase } : {}),
-    ...(options.liveHitlKind !== undefined ? { liveHitlKind: options.liveHitlKind } : {}),
-    ...(options.delivered !== undefined ? { delivered: options.delivered } : {}),
-    ...(options.guardBlock !== undefined ? { guardBlock: options.guardBlock } : {}),
-    ...(options.guardMessage !== undefined ? { guardMessage: options.guardMessage } : {}),
+    ...liveProgressOptionsOf(options),
   })
 
   // verified: Critic 明确 PASS，或 quick_factual 明确豁免审查且无冲突/失败

@@ -88,6 +88,21 @@ export type ResearchSidebarBrowserProps =
   & ResearchSidebarBrowserInjected
 
 /** 左侧栏参谋台列表：进行中（待确认置顶） + 研究报告（单行书架直达简报） + 折叠其他对话 + 已归档恢复。 */
+function rowPropOf(row: unknown, key: string): unknown {
+  return typeof row === 'object' && row !== null ? Reflect.get(row, key) : undefined
+}
+
+function rowMainViewCount(row: unknown): number {
+  const retained = rowPropOf(row, 'retainedBy')
+  const count = rowPropOf(retained, 'mainView')
+  return typeof count === 'number' ? count : 0
+}
+
+function rowProjectionValues(row: unknown): Record<string, unknown> | undefined {
+  const values = rowPropOf(row, 'projectionValues')
+  return typeof values === 'object' && values !== null && !Array.isArray(values) ? (values as Record<string, unknown>) : undefined
+}
+
 export function ResearchSidebarBrowser({
   wide, expandSidebar, useSessions, useWorkspaces, usePanelInfo,
   useSectionScroller = useNoopSectionScroller,
@@ -147,7 +162,15 @@ export function ResearchSidebarBrowser({
   }
   const [nowMs, setNowMs] = useState(() => Date.now())
   const searchInputRef = useRef<HTMLInputElement>(null)
+  const searchFocusTimerRef = useRef<ReturnType<typeof window.setTimeout> | null>(null)
   const pendingSearchFocusRef = useRef(false)
+
+  useEffect(() => () => {
+    if (searchFocusTimerRef.current !== null) {
+      window.clearTimeout(searchFocusTimerRef.current)
+      searchFocusTimerRef.current = null
+    }
+  }, [])
 
   useEffect(() => {
     if (!wide) return undefined
@@ -188,8 +211,8 @@ export function ResearchSidebarBrowser({
   const currentSessionId = useMemo<SessionId | undefined>(() => {
     if (panelActive) return undefined
     for (const id of sessionsState.ids) {
-      const row = sessionsState.byId[id] as { readonly id: SessionId; readonly retainedBy?: { readonly mainView?: number } } | undefined
-      if ((row?.retainedBy?.mainView ?? 0) > 0) return row?.id
+      const row = sessionsState.byId[id]
+      if (row !== undefined && rowMainViewCount(row) > 0) return row.id
     }
     return undefined
   }, [panelActive, sessionsState.byId, sessionsState.ids])
@@ -201,30 +224,34 @@ export function ResearchSidebarBrowser({
     const snap = sessionsState as unknown as ResearchSessionsSnapshotLike
     const out: BrowserSessionRow[] = []
     for (const id of sessionsState.ids) {
-      const raw = sessionsState.byId[id] as {
-        readonly id: SessionId
-        readonly title?: string
-        readonly displayTitle?: string
-        readonly blank?: boolean
-        readonly updatedAt?: number
-        readonly cwd?: string
-        readonly origin?: string
-        readonly running?: boolean
-        readonly projectionValues?: { readonly agentPreset?: unknown }
-      } | undefined
+      const raw = sessionsState.byId[id]
       if (raw === undefined) continue
       const projection = selectSessionResearchProjection(snap, id)
       const finalAvailabilityState = finalAvailabilityOf(availabilityFacts, id, projection?.deliveredPath)
-      const livePreset = (sessionsState.projectionsBySession[id]?.values as { readonly agentPreset?: unknown } | undefined)?.agentPreset
-      const presetRaw = livePreset ?? raw.projectionValues?.agentPreset
+      const livePreset = rowPropOf(sessionsState.projectionsBySession[id]?.values, 'agentPreset')
+      const presetRaw = livePreset ?? rowProjectionValues(raw)?.agentPreset
       const agentPreset = typeof presetRaw === 'string' ? presetRaw : undefined
-      const persistedTitle = typeof raw.title === 'string' && raw.title.trim() !== '' ? raw.title.trim() : undefined
+      const rawTitle = rowPropOf(raw, 'title')
+      const rawDisplayTitle = rowPropOf(raw, 'displayTitle')
+      const rawUpdatedAt = rowPropOf(raw, 'updatedAt')
+      const rawCwd = rowPropOf(raw, 'cwd')
+      const rawOrigin = rowPropOf(raw, 'origin')
+      const persistedTitle = typeof rawTitle === 'string' && rawTitle.trim() !== '' ? rawTitle.trim() : undefined
       const fallbackTitle = projection?.slug ? `drt_${projection.slug}` : t('sidebarUntitled')
-      const title = (persistedTitle ?? raw.displayTitle?.trim() ?? '') || fallbackTitle
+      const displayTitle = typeof rawDisplayTitle === 'string' ? rawDisplayTitle.trim() : ''
+      const title = (persistedTitle ?? displayTitle) || fallbackTitle
       out.push({
-        id, title, persistedTitle, blank: raw.blank === true,
-        updatedAt: typeof raw.updatedAt === 'number' ? raw.updatedAt : (projection?.updatedAt ?? 0),
-        cwd: raw.cwd, origin: raw.origin, pinned: pinnedSet.has(id), running: raw.running === true, agentPreset, projection,
+        id,
+        title,
+        persistedTitle,
+        blank: rowPropOf(raw, 'blank') === true,
+        updatedAt: typeof rawUpdatedAt === 'number' ? rawUpdatedAt : (projection?.updatedAt ?? 0),
+        cwd: typeof rawCwd === 'string' ? rawCwd : undefined,
+        origin: typeof rawOrigin === 'string' ? rawOrigin : undefined,
+        pinned: pinnedSet.has(id),
+        running: rowPropOf(raw, 'running') === true,
+        agentPreset,
+        projection,
         finalAvailability: finalAvailabilityState,
       })
     }
@@ -330,7 +357,13 @@ export function ResearchSidebarBrowser({
           setSearchOpen((prev) => {
             const next = !prev
             if (!next) setSearchQuery('')
-            else window.setTimeout(() => { searchInputRef.current?.focus() }, 20)
+            else {
+              if (searchFocusTimerRef.current !== null) window.clearTimeout(searchFocusTimerRef.current)
+              searchFocusTimerRef.current = window.setTimeout(() => {
+                searchFocusTimerRef.current = null
+                searchInputRef.current?.focus()
+              }, 20)
+            }
             return next
           })
         }}

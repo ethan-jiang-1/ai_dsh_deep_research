@@ -4,7 +4,7 @@ Status: implemented
 
 ## Problem
 
-在 [质量架构 v2 Note](./2026-12-05-quality-architecture-v2.md) 落地后，仓内测试/门禁体量已达 `96,245 / 41,163 = 2.34×`，但每次集中 UI/UX 变动（Nov 26 – Dec 5 共四波，从 v2 到 12-05 仍同日集中爆发 `BUG-640..679` 共 **40 个 P0/P1 真实 UI/UX 缺陷**）依然不断漏出同一批根因家族：
+在 [质量架构 v2 Note](../../archived/testing/2026-12-05-quality-architecture-v2.md) 落地后，仓内测试/门禁体量已达 `96,245 / 41,163 = 2.34×`，但每次集中 UI/UX 变动（Nov 26 – Dec 5 共四波，从 v2 到 12-05 仍同日集中爆发 `BUG-640..679` 共 **40 个 P0/P1 真实 UI/UX 缺陷**）依然不断漏出同一批根因家族：
 
 1. **未封口的架构旁路**：`rightbar-nav.ts` 与 `research-sidebar-wiring.ts` 虽收口了离场守卫，但 `src/client/index.ts` 与组件直接调用裸 `layout.selectPanel` / `openTab`、`window.setTimeout(fn, 0)`、`t` 进异步 I/O `useEffect` 依赖数组导致切语言断流（`BUG-658`），或把 `action(item)` 直接绑成 `onClick={handler}` 误收 `MouseEvent`（`BUG-675`）。
 2. **「源码正则测 CSS」假绿与视觉 E2E 断档**：`styles.ts` 用 `:has(> [data-slot])` 覆盖 DSH 宿主容器，上游多包一层 `.heroWorkspaceRow` 即 0 命中或错层退化（`BUG-642 → 657`），但测试只对 CSS 源码跑 `readFileSync` 正则；且唯一启真 Chromium 的 `client-load.entry.mjs` 仅驻守 `nightly.yml`，未覆跨宿主选择器活 DOM 命中率、通用几何不变量、`350px/390px` 窄屏与暗色 `@media print`。
@@ -52,7 +52,7 @@ Status: implemented
 
 ## Related
 
-- 前置体系：[质量工程架构升级 v2 Note](./2026-12-05-quality-architecture-v2.md)
-- 触发根因批：[BUG-640..656 批](../bug-fix/2026-12-05-cockpit-shortcuts-fs-refs-17-bug-batch.md) · [BUG-657..679 批](../bug-fix/2026-12-05-cockpit-round2-23-bug-batch.md)
+- 前置体系：[质量工程架构升级 v2 Note](../../archived/testing/2026-12-05-quality-architecture-v2.md)
+- 触发根因批：[BUG-640..656 批](../../archived/bug-fix/2026-12-05-cockpit-shortcuts-fs-refs-17-bug-batch.md) · [BUG-657..679 批](../../archived/bug-fix/2026-12-05-cockpit-round2-23-bug-batch.md)
 - 活文档承接：[testing.md §2.7](../../../docs/testing.md) · [client-ui.md §5](../../../docs/contracts/client-ui.md) · [dev-loop.md](../../../docs/guides/dev-loop.md)
 - 毕业调研归档：ui-ux-change-bug-prevention（`_backlog/_archived/research/ui-ux-change-bug-prevention/README.md`）

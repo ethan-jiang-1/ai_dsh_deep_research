@@ -206,8 +206,9 @@ export async function auditDeckPrintContrast(activeBrowser: AuditBrowser, step: 
     // `addInitScript` 不覆盖 `setContent` 的当前文档；在文档里先落一次恒等垫片，避免 tsx keepNames
     // 注入的 `__name(...)` 在 printPage.evaluate 里 ReferenceError（2026-12-09 client-load 红例）。
     await printPage.evaluate(() => {
-      const g = globalThis as unknown as { __name?: unknown }
-      g.__name = g.__name ?? ((fn: unknown) => fn)
+      if (Reflect.get(globalThis, '__name') === undefined) {
+        Reflect.set(globalThis, '__name', (fn: unknown) => fn)
+      }
     })
     await printPage.emulateMedia({ media: 'print', colorScheme: 'dark' })
     const colorSamples = await printPage.evaluate(() => {

@@ -65,17 +65,37 @@ async function main(): Promise<void> {
   )
   const client = new StdioMcpClient(child)
 
+  interface ProbeInitResult {
+    readonly serverInfo?: { readonly name?: string }
+    readonly instructions?: string
+    readonly capabilities?: { readonly tools?: { readonly listChanged?: boolean } }
+  }
+  interface ProbeToolsList { readonly tools: Array<{ readonly name: string }> }
+  interface ProbeProgress { readonly stage?: string; readonly evidenceCount?: number; readonly elapsedSec?: number }
+  interface ProbePendingQuestion { readonly questionId?: string; readonly cardKind?: string; readonly recommendedAnswers?: unknown[] }
+  const fieldOf = (value: unknown, key: string): unknown => (
+    typeof value === 'object' && value !== null ? Reflect.get(value, key) : undefined
+  )
+  const stringField = (value: unknown, key: string): string => {
+    const v = fieldOf(value, key)
+    return typeof v === 'string' ? v : ''
+  }
+  const stringArrayField = (value: unknown, key: string): string[] => {
+    const v = fieldOf(value, key)
+    return Array.isArray(v) ? v.filter((item): item is string => typeof item === 'string') : []
+  }
+
   try {
     const init = await client.rpc('initialize', {
       protocolVersion: '2025-03-26',
       capabilities: {},
       clientInfo: { name: 'research-client', version: '2.0.0' },
-    }) as { serverInfo?: { name?: string }; instructions?: string; capabilities?: { tools?: { listChanged?: boolean } } }
+    }) as ProbeInitResult
     if (init.serverInfo?.name !== 'dsh-deep-research-mcp' || (init.instructions ?? '') !== '' || init.capabilities?.tools?.listChanged !== false) {
       throw new Error(`C1 失败：serverInfo=${JSON.stringify(init.serverInfo)} instructions=${JSON.stringify(init.instructions)} capabilities=${JSON.stringify(init.capabilities)}`)
     }
     client.notify('notifications/initialized')
-    const listed = await client.rpc('tools/list') as { tools: Array<{ name: string }> }
+    const listed = await client.rpc('tools/list') as ProbeToolsList
     const names = listed.tools.map(t => t.name).sort().join(',')
     if (names !== 'research_answer,research_inquire,research_list,research_report,research_status') {
       throw new Error(`C1 失败：tools/list=${names}`)
@@ -98,7 +118,7 @@ async function main(): Promise<void> {
     while (Date.now() < deadline) {
       const st = await client.callTool('research_status', { jobId, waitSeconds: 20 })
       finalStatus = typeof st.status === 'string' ? st.status : ''
-      const prog = st.progress as { stage?: string; evidenceCount?: number; elapsedSec?: number } | undefined
+      const prog = st.progress as ProbeProgress | undefined
       if (typeof prog?.stage === 'string' && !observedStages.has(prog.stage)) {
         observedStages.add(prog.stage)
         console.log(`INFO  T4 progress: stage=${prog.stage} evidence=${String(prog.evidenceCount ?? 0)} elapsed=${String(prog.elapsedSec ?? 0)}s`)
@@ -107,7 +127,7 @@ async function main(): Promise<void> {
         break
       }
       if (finalStatus === 'suspended_waiting_caller' && answerCount < 3) {
-        const pq = st.pendingQuestion as { questionId?: string; cardKind?: string; recommendedAnswers?: unknown[] } | undefined
+        const pq = st.pendingQuestion as ProbePendingQuestion | undefined
         if (typeof pq?.questionId === 'string') {
           answerCount += 1
           const hasRec = Array.isArray(pq.recommendedAnswers) && pq.recommendedAnswers.length > 0
@@ -125,33 +145,27 @@ async function main(): Promise<void> {
     console.log(`PASS  C2: 真模型研究达到终态 ${finalStatus}（L2 代答次数=${answerCount}，观测阶段=${[...observedStages].join(' → ')}）`)
 
     // C3: 验证 V2 brief + full + evidence_list + research_list + 零本机路径泄露
-    const brief = await client.callTool('research_report', { jobId }) as {
-      status: string
-      view: string
-      verified: boolean
-      readiness: string
-      summary: string
-      outline?: string[]
-      content: string
-      totalChars: number
-      localPaths?: unknown
+    const brief = await client.callTool('research_report', { jobId })
+    const briefView = stringField(brief, 'view')
+    const briefLocalPaths = fieldOf(brief, 'localPaths')
+    const briefContent = stringField(brief, 'content')
+    if (briefView !== 'brief' || briefLocalPaths !== undefined || briefContent.includes(jobsRoot)) {
+      throw new Error(`C3 失败：brief 视图契约或路径防泄露异常（view=${briefView}, hasLocalPaths=${String(briefLocalPaths !== undefined)}）`)
     }
-    if (brief.view !== 'brief' || brief.localPaths !== undefined || brief.content.includes(jobsRoot)) {
-      throw new Error(`C3 失败：brief 视图契约或路径防泄露异常（view=${brief.view}, hasLocalPaths=${String(brief.localPaths !== undefined)}）`)
+    const full = await client.callTool('research_report', { jobId, view: 'full', maxChars: 20_000 })
+    const fullContent = stringField(full, 'content')
+    const fullTotalChars = fieldOf(full, 'totalChars')
+    const fullReadiness = stringField(full, 'readiness')
+    const availableArtifacts = stringArrayField(full, 'availableArtifacts')
+    if (fullContent.trim().length < 40) {
+      throw new Error(`C3 失败：报告正文过短（len=${fullContent.length}）`)
     }
-    const full = await client.callTool('research_report', { jobId, view: 'full', maxChars: 20_000 }) as {
-      totalChars: number
-      content: string
-      readiness: string
-      availableArtifacts: string[]
-    }
-    if (typeof full.content !== 'string' || full.content.trim().length < 40) {
-      throw new Error(`C3 失败：报告正文过短（len=${typeof full.content === 'string' ? full.content.length : 0}）`)
-    }
-    const evList = await client.callTool('research_report', { jobId, view: 'artifact', artifact: 'evidence_list' }) as { content: string }
-    const jobsList = await client.callTool('research_list', { limit: 5 }) as { total: number }
-    if (jobsList.total < 1) throw new Error('C3 失败：research_list 未列出当前任务')
-    console.log(`PASS  C3: V2 brief 摘要="${brief.summary.slice(0, 80)}" | full=${full.totalChars} 字符 | readiness=${full.readiness} | artifacts=${full.availableArtifacts.join(',')} | evidence_list=${evList.content.length}B`)
+    const evList = await client.callTool('research_report', { jobId, view: 'artifact', artifact: 'evidence_list' })
+    const evContent = stringField(evList, 'content')
+    const jobsList = await client.callTool('research_list', { limit: 5 })
+    const jobsTotal = fieldOf(jobsList, 'total')
+    if (typeof jobsTotal !== 'number' || jobsTotal < 1) throw new Error('C3 失败：research_list 未列出当前任务')
+    console.log(`PASS  C3: V2 brief 摘要="${stringField(brief, 'summary').slice(0, 80)}" | full=${String(fullTotalChars)} 字符 | readiness=${fullReadiness} | artifacts=${availableArtifacts.join(',')} | evidence_list=${evContent.length}B`)
 
     // 若盘上生成了 drt_* bundle，顺带运行 evidence-audit 与 node-gate 留档校验
     const jobWorkspace = join(jobsRoot, jobId, 'workspace')
@@ -171,8 +185,11 @@ async function main(): Promise<void> {
             })
             console.log(`PASS  T4 gate ${gate}: exit 0 (${firstBundle})`)
           } catch (gateErr) {
-            const err = gateErr as { status?: number; stdout?: string; stderr?: string }
-            console.log(`INFO  T4 gate ${gate}: exit ${String(err.status ?? 1)} (${(err.stdout ?? err.stderr ?? '').slice(0, 240).replaceAll('\n', ' ')})`)
+            const rawStatus = fieldOf(gateErr, 'status')
+            const rawStdout = fieldOf(gateErr, 'stdout')
+            const rawStderr = fieldOf(gateErr, 'stderr')
+            const text = typeof rawStdout === 'string' ? rawStdout : (typeof rawStderr === 'string' ? rawStderr : '')
+            console.log(`INFO  T4 gate ${gate}: exit ${String(typeof rawStatus === 'number' ? rawStatus : 1)} (${text.slice(0, 240).replaceAll('\n', ' ')})`)
           }
         }
       }

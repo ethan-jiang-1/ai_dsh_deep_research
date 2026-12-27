@@ -10,6 +10,7 @@
   ],
   "path": [
     "packages/deep-research-pack/src",
+    "mcp/src",
     "checks",
     "probes",
     "tools"

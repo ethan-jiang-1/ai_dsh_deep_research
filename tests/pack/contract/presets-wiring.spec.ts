@@ -29,8 +29,12 @@ const ROLES = presetRoles()
 const WORKER_IDS = workerPresets()
 const ROLE_SET = new Set([...ROLES, ...WORKER_IDS])
 const MANUAL = readFileSync(join(PACK, 'content', 'manual.md'), 'utf8')
+const configFieldOf = (row: unknown, key: string): unknown => {
+  const cfg: unknown = typeof row === 'object' && row !== null ? Reflect.get(row, 'config') : undefined
+  return typeof cfg === 'object' && cfg !== null ? Reflect.get(cfg, key) : undefined
+}
 const WORKER_PERSONAS = workerPresets().map((id) => {
-  const prefix = (rowById(loadWorker(id).rows, 'persona')?.config as { prefix?: unknown } | undefined)?.prefix
+  const prefix = configFieldOf(rowById(loadWorker(id).rows, 'persona'), 'prefix')
   return {
     path: `${id}:persona`,
     text: typeof prefix === 'string' ? prefix : '',
@@ -45,7 +49,7 @@ test('每个 preset 恰有一条 skill-filesystem，且只挂载本角色 preset
     const preset = loadPreset(role)
     const rows = preset.rows.filter(row => row.id === 'skill-filesystem')
     assert.equal(rows.length, 1, `${role}: skill-filesystem 行必须恰有一条（当前 ${rows.length}）`)
-    const dirs = (rows[0]?.config as { customSkillDirs?: unknown } | undefined)?.customSkillDirs
+    const dirs = configFieldOf(rows[0], 'customSkillDirs')
     assert.ok(Array.isArray(dirs) && dirs.length === 1, `${role}: customSkillDirs 必须只保留本角色目录`)
     const roots = [...new Set(dirs.flatMap(d => [...String(d).matchAll(/presets\/[a-z0-9-]+\/skills/g)].map(match => match[0])))].sort()
     const expected = [`presets/${role}/skills`]
@@ -79,7 +83,7 @@ test('技能名跨角色唯一', () => {
 test('每个技能都有消费面：自己的 persona / 手册 / 同角色另一个技能至少点名一次', () => {
   const orphans: string[] = []
   for (const role of ROLES) {
-    const persona = (rowById(loadPreset(role).rows, 'persona')?.config as { prefix?: unknown } | undefined)?.prefix
+    const persona = configFieldOf(rowById(loadPreset(role).rows, 'persona'), 'prefix')
     const ownSkills = skillsOf(role).map(skill => ({
       path: `${role}/${skill}`,
       text: readFileSync(join(PACK, 'presets', role, 'skills', skill, 'SKILL.md'), 'utf8'),
@@ -140,13 +144,13 @@ test('0.2.2 协作控制面：lead 挂 tool-subagent-control(interrupt=true)，�
     if (role === 'lead') {
       assert.ok(control, 'lead 必须显式挂载 tool-subagent-control')
       assert.equal(control.name, '@deepseek-ai/dsh-tool-subagent-control')
-      assert.equal((control.config as { interrupt?: unknown } | undefined)?.interrupt, true, 'lead 的 tool-subagent-control 须启用 interrupt: true')
+      assert.equal(configFieldOf(control, 'interrupt'), true, 'lead 的 tool-subagent-control 须启用 interrupt: true')
     } else if (role === 'method-editor') {
       assert.equal(control, undefined, 'method-editor 不得挂载 tool-subagent-control')
     } else {
       assert.ok(control, `${role} 作为 0.2.2 原生具名队友必须挂载 tool-subagent-control`)
       assert.equal(control.name, '@deepseek-ai/dsh-tool-subagent-control')
-      assert.equal((control.config as { interrupt?: unknown } | undefined)?.interrupt, false, `${role} 的 tool-subagent-control 须设 interrupt: false`)
+      assert.equal(configFieldOf(control, 'interrupt'), false, `${role} 的 tool-subagent-control 须设 interrupt: false`)
     }
   }
   for (const workerId of WORKER_IDS) {
@@ -178,10 +182,10 @@ test('BUG-1007 presets-wiring：子角色 allowedAgentPresets 禁止派发独立
   for (const role of ['scout', 'analyst'] as const) {
     const patch = loadPreset(role)
     const subagent = rowById(patch.rows, 'tool-subagent')
-    const allowed = (subagent?.config as { allowedAgentPresets?: unknown } | undefined)?.allowedAgentPresets
+    const allowed = configFieldOf(subagent, 'allowedAgentPresets')
     assert.ok(Array.isArray(allowed), `${role} 应配置 allowedAgentPresets`)
     assert.equal(allowed.includes('critic'), false, `${role} 不得允许派发 critic`)
   }
-  const leadAllowed = (rowById(loadPreset('lead').rows, 'tool-subagent')?.config as { allowedAgentPresets?: unknown } | undefined)?.allowedAgentPresets
+  const leadAllowed = configFieldOf(rowById(loadPreset('lead').rows, 'tool-subagent'), 'allowedAgentPresets')
   assert.ok(Array.isArray(leadAllowed) && leadAllowed.includes('critic'), '负控：lead 仍须可派发 critic')
 })

@@ -9,6 +9,13 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 import { credentialStatus } from '../../../packages/deep-research-pack/src/doctor/credentials-status.ts'
+import {
+  CREDENTIALS_FILENAME,
+  credentialValueProblem,
+  evaluateCredentialStatus,
+  extractEnvValue,
+  stripInlineHash,
+} from '../../../packages/deep-research-pack/src/lib/shared/credentials-parse.ts'
 
 function fixture() {
   const root = mkdtempSync(join(tmpdir(), 'dsh-credentials-'))
@@ -254,4 +261,69 @@ test('BUG-1173: credentialStatus parses quoted commas, rejects trailing garbage 
   assert.equal(credentialStatus({ dshHome: fx.dshHome, env: {} }).ok, false)
   writeCreds(fx, 'version: 1\nrefs: {\n  DEEPSEEK_API_KEY: "sk-ok"\n}\n')
   assert.equal(credentialStatus({ dshHome: fx.dshHome, env: { DEEPSEEK_API_KEY: 'sk-env' } }).ok, false)
+})
+
+test('credentials-parse：stripInlineHash 与 extractEnvValue（引号、转义与行内注释归一）', () => {
+  assert.equal(CREDENTIALS_FILENAME, '.credentials.yaml')
+  assert.equal(stripInlineHash('"abc#123\\"def" # trailing'), '"abc#123\\"def"')
+  assert.equal(stripInlineHash("'a''b#c' # trailing"), "'a''b#c'")
+  assert.equal(extractEnvValue('# DEEPSEEK_API_KEY=ignored\nexport DEEPSEEK_API_KEY="sk-demo" # comment\n', 'DEEPSEEK_API_KEY'), 'sk-demo')
+  assert.equal(extractEnvValue('DEEPSEEK_API_KEY=   # unset\n', 'DEEPSEEK_API_KEY'), null)
+})
+
+test('credentials-parse：credentialValueProblem（version:1 / flow map / 重复键 / 非字符串标量 / 尾随字符 fail-closed）', () => {
+  assert.deepEqual(credentialValueProblem('version: 1\nrefs:\n  DEEPSEEK_API_KEY: "sk-ok"\n', 'DEEPSEEK_API_KEY'), { value: 'sk-ok' })
+  assert.deepEqual(credentialValueProblem('version: 1\nrefs: { DEEPSEEK_API_KEY: "sk-flow" }\n', 'DEEPSEEK_API_KEY'), { value: 'sk-flow' })
+  assert.ok(credentialValueProblem('version: "1"\nrefs:\n  DEEPSEEK_API_KEY: "sk"\n', 'DEEPSEEK_API_KEY').invalid !== undefined)
+  assert.ok(credentialValueProblem('version: 1\nrefs:\n  DEEPSEEK_API_KEY: 123\n', 'DEEPSEEK_API_KEY').invalid !== undefined)
+  assert.ok(credentialValueProblem('version: 1\nrefs:\n  DEEPSEEK_API_KEY: "sk" junk\n', 'DEEPSEEK_API_KEY').invalid !== undefined)
+  assert.ok(
+    credentialValueProblem('version: 1\nrefs:\n  DEEPSEEK_API_KEY: "a"\n  DEEPSEEK_API_KEY: "b"\n', 'DEEPSEEK_API_KEY').invalid !== undefined,
+  )
+  assert.deepEqual(credentialValueProblem('DEEPSEEK_API_KEY: sk-flat\n', 'DEEPSEEK_API_KEY'), { value: 'sk-flat' })
+})
+
+test('credentials-parse：evaluateCredentialStatus 纯状态机优先级与 fail-closed', () => {
+  const credPath = '/tmp/home/.credentials.yaml'
+  const badMode = evaluateCredentialStatus({
+    credentialsPath: credPath,
+    credentialsFile: { exists: true, mode: 0o100644, text: 'version: 1\nrefs:\n  DEEPSEEK_API_KEY: sk-ok\n' },
+    envValue: 'sk-env',
+    platform: 'darwin',
+    envFiles: [],
+  })
+  assert.equal(badMode.ok, false)
+  assert.match(badMode.detail, /chmod 600/)
+
+  const invalidYaml = evaluateCredentialStatus({
+    credentialsPath: credPath,
+    credentialsFile: { exists: true, mode: 0o100600, text: 'version: 2\nrefs:\n  DEEPSEEK_API_KEY: sk-ok\n' },
+    envValue: 'sk-env',
+    platform: 'darwin',
+    envFiles: [],
+  })
+  assert.equal(invalidYaml.ok, false)
+  assert.match(invalidYaml.detail, /version=2/)
+
+  const fromEnv = evaluateCredentialStatus({
+    credentialsPath: credPath,
+    credentialsFile: { exists: false },
+    envValue: 'sk-env',
+    platform: 'darwin',
+    envFiles: [{ path: '/tmp/cwd/.env', source: 'cwd-env', text: 'DEEPSEEK_API_KEY=sk-cwd\n' }],
+  })
+  assert.equal(fromEnv.ok, true)
+  assert.equal(fromEnv.source, 'env')
+
+  const fromCwdEnv = evaluateCredentialStatus({
+    credentialsPath: credPath,
+    credentialsFile: { exists: false },
+    platform: 'darwin',
+    envFiles: [
+      { path: '/tmp/cwd/.env', source: 'cwd-env', text: 'DEEPSEEK_API_KEY=sk-cwd\n' },
+      { path: '/tmp/home/.env', source: 'user-env', text: 'DEEPSEEK_API_KEY=sk-user\n' },
+    ],
+  })
+  assert.equal(fromCwdEnv.ok, true)
+  assert.equal(fromCwdEnv.source, 'cwd-env')
 })

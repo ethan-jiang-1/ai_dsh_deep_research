@@ -5,6 +5,7 @@ import {
   INTERACTIVE_SELECTOR,
   isDraggableAt,
 } from '../../vendor/dsh/packages/client/web/src/window-drag/regions.ts'
+import { isRecord } from '../lib/shared/unknown-readers.ts'
 
 const CONTAINERS_WITH_DRAG_ROWS = '[data-dockkit-pane][tabindex="-1"], [data-shortcut-modal="sidebar"][role="dialog"]'
 
@@ -263,8 +264,13 @@ export async function installWebSocketRecoveryHarness(
     client.onMessage((message: unknown) => {
       if (typeof message === 'string') {
         try {
-          const frame = JSON.parse(message)
-          if (frame?.type === 'open' && typeof frame.streamId === 'string' && typeof frame.endpoint === 'string') {
+          const frame: unknown = JSON.parse(message)
+          if (
+            isRecord(frame)
+            && frame.type === 'open'
+            && typeof frame.streamId === 'string'
+            && typeof frame.endpoint === 'string'
+          ) {
             endpoints.set(frame.streamId, frame.endpoint)
           }
         } catch { /* non-JSON frame ignored */ }
@@ -274,10 +280,16 @@ export async function installWebSocketRecoveryHarness(
     server.onMessage((message: unknown) => {
       if (typeof message === 'string') {
         try {
-          const frame = JSON.parse(message)
-          if (frame?.type === 'item' && frame?.value?.type === 'ready') readyFrames += 1
-          if (frame?.type === 'item' && endpoints.get(frame?.streamId) === 'session/follow' && frame?.value?.type === 'snapshot') {
-            sessionBaselines += 1
+          const frame: unknown = JSON.parse(message)
+          if (isRecord(frame) && frame.type === 'item' && isRecord(frame.value)) {
+            if (frame.value.type === 'ready') readyFrames += 1
+            if (
+              typeof frame.streamId === 'string'
+              && endpoints.get(frame.streamId) === 'session/follow'
+              && frame.value.type === 'snapshot'
+            ) {
+              sessionBaselines += 1
+            }
           }
         } catch { /* non-JSON frame ignored */ }
       }
@@ -312,7 +324,7 @@ export async function installWebSocketRecoveryHarness(
       for (let attempt = 1; attempt <= 2; attempt += 1) {
         const prevReady = readyFrames
         const prevBaselines = sessionBaselines
-        const warnStart = tripwire ? tripwire.warnings.length : 0
+        const warnStart = tripwire.warnings.length
         const active = sockets.at(-1)
         if (active === undefined) {
           step(false, `remote.mux WebSocket 第 ${attempt} 次断连恢复（活跃连接在场）`, 'active=undefined')
@@ -329,11 +341,11 @@ export async function installWebSocketRecoveryHarness(
         ) {
           await new Promise<void>(r => { setTimeout(r, 150) })
         }
-        if (tripwire) tripwire.acknowledgeReloadConnectionLoss(warnStart)
+        tripwire.acknowledgeReloadConnectionLoss(warnStart)
         await page.evaluate(() => new Promise<void>((r) => {
           requestAnimationFrame(() => { requestAnimationFrame(() => { r(undefined) }) })
         })).catch(() => {})
-        rootConnected = rootHandle !== null && await rootHandle.evaluate((el: ElementLike) => el.isConnected === true).catch(() => false)
+        rootConnected = rootHandle !== null && await rootHandle.evaluate((el: ElementLike) => el.isConnected).catch(() => false)
         const textNow = (await composer.textContent().catch(() => '')) ?? ''
         if (!textNow.includes(draft)) draftPreserved = false
         if (readyFrames <= prevReady || (hadFollowBaseline && sessionBaselines <= prevBaselines) || !rootConnected) break
@@ -383,7 +395,7 @@ export async function auditFocusRingReachability(
         if ((acs.overflowX === 'hidden' || acs.overflowX === 'clip') && acs.overflowY === 'hidden') {
           const ar = anc.getBoundingClientRect()
           if (ar.width > 0 && ar.height > 0 && (r.left < ar.left - 1 || r.right > ar.right + 1 || r.top < ar.top - 1 || r.bottom > ar.bottom + 1)) {
-            const desc = el.getAttribute('data-testid') || el.textContent?.trim().slice(0, 20) || 'button'
+            const desc = el.getAttribute('data-testid') || el.textContent.trim().slice(0, 20) || 'button'
             issues.push(`${desc}: 焦点框被 overflow:hidden 祖先裁切`)
             break
           }

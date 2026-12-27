@@ -770,9 +770,10 @@ test('guards ③：tools/post-execute 仅对写偏 artifact 追加 additionalCon
       content: '---\nsource_url: https://example.com\n---\n\nJust prose.\n',
     }, scout)
     assert.equal(badEv.isError, false)
-    assert.equal((badEv.value as { path?: unknown } | undefined)?.path, 'drt_demo/evidence/e1-bad.md')
+    assert.equal(typeof badEv.value === 'object' && badEv.value !== null ? Reflect.get(badEv.value, 'path') : undefined, 'drt_demo/evidence/e1-bad.md')
     assert.equal(badEv.additionalContexts?.length, 1)
-    assert.match((badEv.additionalContexts?.[0]?.content?.[0] as { text?: string } | undefined)?.text ?? '', /\[guard:evidence-format\].*lens/)
+    const badEvBlock: unknown = badEv.additionalContexts?.[0]?.content?.[0]
+    assert.match(typeof badEvBlock === 'object' && badEvBlock !== null && typeof Reflect.get(badEvBlock, 'text') === 'string' ? String(Reflect.get(badEvBlock, 'text')) : '', /\[guard:evidence-format\].*lens/)
 
     // 2) 合规 8 字段证据卡 -> 无 additionalContexts
     const goodEv = await runTool('write', {
@@ -788,7 +789,8 @@ test('guards ③：tools/post-execute 仅对写偏 artifact 追加 additionalCon
       content: '## Lead 1\n- 状态: 建议深挖\n',
     }, scout)
     assert.equal(badLeads.additionalContexts?.length, 1)
-    assert.match((badLeads.additionalContexts?.[0]?.content?.[0] as { text?: string } | undefined)?.text ?? '', /\[guard:leads-format\].*建议深挖/)
+    const badLeadsBlock: unknown = badLeads.additionalContexts?.[0]?.content?.[0]
+    assert.match(typeof badLeadsBlock === 'object' && badLeadsBlock !== null && typeof Reflect.get(badLeadsBlock, 'text') === 'string' ? String(Reflect.get(badLeadsBlock, 'text')) : '', /\[guard:leads-format\].*建议深挖/)
 
     // 4) edit findings.md shorthand -> [guard:findings-format]（M1.2c：findings.md 归属顶层 lead）
     const leadOwner = makeAgent('a-lead-claims', { preset: 'lead' })
@@ -799,7 +801,8 @@ test('guards ③：tools/post-execute 仅对写偏 artifact 追加 additionalCon
     }, leadOwner)
     assert.equal(badFindings.isError, false)
     assert.equal(badFindings.additionalContexts?.length, 1)
-    assert.match((badFindings.additionalContexts?.[0]?.content?.[0] as { text?: string } | undefined)?.text ?? '', /\[guard:findings-format\]/)
+    const badFindingsBlock: unknown = badFindings.additionalContexts?.[0]?.content?.[0]
+    assert.match(typeof badFindingsBlock === 'object' && badFindingsBlock !== null && typeof Reflect.get(badFindingsBlock, 'text') === 'string' ? String(Reflect.get(badFindingsBlock, 'text')) : '', /\[guard:findings-format\]/)
 
     // 5) malformed review/claims.json -> [guard:claims-schema]（BUG-855：claims.json 归属 lead）
     const badClaims = await runTool('write', {
@@ -807,7 +810,8 @@ test('guards ③：tools/post-execute 仅对写偏 artifact 追加 additionalCon
       content: '{not-valid-json',
     }, leadOwner)
     assert.equal(badClaims.additionalContexts?.length, 1)
-    assert.match((badClaims.additionalContexts?.[0]?.content?.[0] as { text?: string } | undefined)?.text ?? '', /\[guard:claims-schema\]/)
+    const badClaimsBlock: unknown = badClaims.additionalContexts?.[0]?.content?.[0]
+    assert.match(typeof badClaimsBlock === 'object' && badClaimsBlock !== null && typeof Reflect.get(badClaimsBlock, 'text') === 'string' ? String(Reflect.get(badClaimsBlock, 'text')) : '', /\[guard:claims-schema\]/)
 
     // 6) content/templates/ 写模板零误报；但祖先含 packages/docs 路径下的 drt_* bundle 仍触发写后修法
     const tmpl = await runTool('write', {
@@ -821,7 +825,8 @@ test('guards ③：tools/post-execute 仅对写偏 artifact 追加 additionalCon
       content: '# incomplete\n',
     }, scout)
     assert.equal(pkgAncestorEv.additionalContexts?.length, 1, 'drt_* under /packages/ ancestor must still receive post-execute remediation')
-    assert.match((pkgAncestorEv.additionalContexts?.[0]?.content?.[0] as { text?: string } | undefined)?.text ?? '', /\[guard:evidence-format\]/)
+    const pkgAncestorBlock: unknown = pkgAncestorEv.additionalContexts?.[0]?.content?.[0]
+    assert.match(typeof pkgAncestorBlock === 'object' && pkgAncestorBlock !== null && typeof Reflect.get(pkgAncestorBlock, 'text') === 'string' ? String(Reflect.get(pkgAncestorBlock, 'text')) : '', /\[guard:evidence-format\]/)
   } finally {
     await ctx.fiber.dispose()
   }
@@ -1364,7 +1369,10 @@ test('BUG-774 guards：tools/post-execute 支持 apply_patch（含多文件与 M
       ].join('\n'),
     }, scout)
     assert.equal(res.isError, false)
-    const texts = (res.additionalContexts ?? []).map(m => (m.content?.[0] as { text?: string } | undefined)?.text ?? '')
+    const texts = (res.additionalContexts ?? []).map((m) => {
+      const b: unknown = m.content?.[0]
+      return typeof b === 'object' && b !== null && typeof Reflect.get(b, 'text') === 'string' ? String(Reflect.get(b, 'text')) : ''
+    })
     assert.ok(texts.some(t => /\[guard:evidence-format\]/.test(t)), 'apply_patch 写出坏 evidence 卡必须注入 guard:evidence-format')
     assert.ok(texts.some(t => /\[guard:leads-format\]/.test(t)), 'apply_patch Move to 写出坏 leads.md 必须注入 guard:leads-format')
   } finally {
@@ -2412,7 +2420,10 @@ test('BUG-1011 guards：post-execute 忽略 apply_patch skipped op 提示且不�
     })
     const res = batch.results[0]!.result
     assert.equal(res.isError, false, String(res.error?.message))
-    const texts = (batch.additionalContexts ?? []).map(m => (m.content?.[0] as { text?: string } | undefined)?.text ?? '')
+    const texts = (batch.additionalContexts ?? []).map((m) => {
+      const b: unknown = m.content?.[0]
+      return typeof b === 'object' && b !== null && typeof Reflect.get(b, 'text') === 'string' ? String(Reflect.get(b, 'text')) : ''
+    })
     assert.equal(texts.some(t => t.includes('evidence-format')), false, 'skipped op 不得发出写后纠偏提示')
     // 部分失败不得清零 7 次连败计数：再失败 1 次即到 8，下一次触发熔断
     await ctx.tools.execute({
@@ -2751,7 +2762,8 @@ test('M1.2a+c：ask_user_question 四条硬守卫与 Lead 独占 topics/plan/fin
       questions: [{ id: 'research_type', header: '研究类型', options: [{ label: '深度' }] }],
     }, lead)
     assert.equal(badWait.isError, true, 'wait 错参必须被拒')
-    assert.equal((badWait.error?.info as { code?: unknown } | undefined)?.code, 'ASK_USER_GUARD_DENIED')
+    const badWaitInfo: unknown = badWait.error?.info
+    assert.equal(typeof badWaitInfo === 'object' && badWaitInfo !== null ? Reflect.get(badWaitInfo, 'code') : undefined, 'ASK_USER_GUARD_DENIED')
     assert.match(badWait.error?.message ?? '', /timeout/)
 
     const badWaitSec = await h.runTool('ask_user_question', {
@@ -2919,12 +2931,13 @@ test('BUG-1142: guards resolveAgentPreset ignores empty string from composedPres
     effect(fn?: () => void) { fn?.(); return () => {} },
   } as never)
   assert.equal(typeof guardFn, 'function')
-  const res = guardFn?.({
+  const res: unknown = guardFn?.({
     name: 'write',
     arguments: { path: 'drt_demo/evidence/e1.md', content: 'x' },
     agent: { ctx: {}, session: { header: { cwd: '/ws', agentPreset: 'critic' } } },
-  }) as { info?: { code?: string } } | undefined
-  assert.equal(res?.info?.code, 'CRITIC_READONLY')
+  })
+  const resInfo: unknown = typeof res === 'object' && res !== null ? Reflect.get(res, 'info') : undefined
+  assert.equal(typeof resInfo === 'object' && resInfo !== null ? Reflect.get(resInfo, 'code') : undefined, 'CRITIC_READONLY')
 })
 
 test('BUG-1167: validateSandboxEscalationGuard blocks multiedit and str_replace_editor', () => {

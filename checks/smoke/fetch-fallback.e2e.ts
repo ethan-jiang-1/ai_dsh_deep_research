@@ -19,6 +19,7 @@
 // WEB_FETCH_TIMEOUT 归一化 → 本脚本场景① 报 `WebError: web fetch aborted`（apiCalls === 0）exit 1；修复后 exit 0。
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
+import type { ServerResponse } from 'node:http'
 import { Context } from '../../vendor/dsh/vendor/cordis/src/index.ts'
 import WebRuntime, { WebError } from '../../vendor/dsh/packages/web/web/src/index.ts'
 import { HttpFetchProvider } from '../../vendor/dsh/packages/web/web-fetch-http/src/provider.ts'
@@ -26,26 +27,49 @@ import { classifyTransportFailure } from '../../vendor/dsh/packages/web/web-fetc
 import { apply as applyFetchFallback } from '../../packages/deep-research-pack/src/fetch-fallback/index.ts'
 import { fetchWithFallback, withDeadline } from '../../packages/deep-research-pack/src/fetch-fallback/orchestrate.ts'
 
-/** reject 只收 Error：`AbortSignal.reason` 在 @types/node 里是 any，非 Error 的 reason 收成带 cause 的 Error。 */
-function abortReasonOf(signal: AbortSignal): Error {
-  const reason: unknown = signal.reason
-  return reason instanceof Error ? reason : new Error('aborted', { cause: reason })
+/** 零外网 loopback 挂起服务：接连接后不回包，直到调用方 abort 或关闭服务（取代被上游忽略的构造第二参）。 */
+async function withHangingLoopbackServer(fn: (hangUrl: string) => Promise<void>): Promise<void> {
+  const openResponses = new Set<ServerResponse>()
+  const server = createServer((_req, res) => {
+    openResponses.add(res)
+    res.on('close', () => { openResponses.delete(res) })
+  })
+  await new Promise<void>((resolve) => { server.listen(0, '127.0.0.1', () => { resolve() }) })
+  const addr = server.address()
+  const port = typeof addr === 'object' && addr !== null ? addr.port : 0
+  try {
+    await fn(`http://127.0.0.1:${port}/hang`)
+  } finally {
+    for (const res of openResponses) res.destroy()
+    server.closeAllConnections()
+    await new Promise<void>((resolve) => { server.close(() => { resolve() }) })
+  }
 }
 
-/** `resolveAddresses` 的挂起解析器：只挂到 signal abort，绝不发起真解析（零外网）。 */
-function hangingResolver(_hostname: string, signal: AbortSignal): Promise<never> {
-  return new Promise((_resolve, reject) => {
-    if (signal.aborted) {
-      reject(abortReasonOf(signal))
-      return
-    }
-    signal.addEventListener('abort', () => { reject(abortReasonOf(signal)) }, { once: true })
-  })
-}
+const PUBLIC_HOST = () => Promise.resolve(['93.184.216.34'])
+const fallbackDeps = (
+  local: Parameters<typeof fetchWithFallback>[0]['local'],
+  api: Parameters<typeof fetchWithFallback>[0]['api'],
+): Parameters<typeof fetchWithFallback>[0] => ({
+  local,
+  api,
+  deadline: withDeadline,
+  makeError: (message, code, cause) => new WebError(message, code, cause === undefined ? undefined : { cause }),
+  now: () => Date.now(),
+  resolveHost: PUBLIC_HOST,
+})
+const fallbackSettings = (overrides: Partial<Parameters<typeof fetchWithFallback>[1]> = {}): Parameters<typeof fetchWithFallback>[1] => ({
+  enabled: true,
+  localTimeoutMs: 2_000,
+  totalBudgetMs: 5_000,
+  fallbackOnStatus: [500, 503],
+  apiKeyEnv: 'REF',
+  ...overrides,
+})
 
 async function run() {
   // 1) 真 HttpFetchProvider 遇外层 localTimeoutMs 超时 → 必须归一为 WEB_FETCH_TIMEOUT 并触发 API 回退
-  {
+  await withHangingLoopbackServer(async (hangUrl) => {
     const localTimeoutMs = 40
     const local = new HttpFetchProvider({
       maxResponseBytes: 5_000_000,
@@ -53,74 +77,64 @@ async function run() {
       timeoutMs: localTimeoutMs,
       maxRedirects: 5,
       userAgent: 'deepseek-harness-smoke/0.0.1',
-    }, hangingResolver)
+    })
 
     let apiCalls = 0
-    const url = 'https://www.reuters.com/world/china/example'
-    const rescued = await fetchWithFallback({
-      local: (req, sig) => local.fetch(req, sig),
-      api: (req) => {
-        apiCalls++
-        return Promise.resolve({
-          url: req.url,
-          statusCode: 200,
-          body: { kind: 'text', content: 'rescued by fallback API' },
-          truncated: false,
-        })
-      },
-      deadline: withDeadline,
-      makeError: (message, code, cause) => new WebError(message, code, cause === undefined ? undefined : { cause }),
-      now: () => Date.now(),
-    }, {
-      enabled: true,
-      localTimeoutMs,
-      totalBudgetMs: 1_000,
-      fallbackOnStatus: [403, 429, 500, 502, 503, 504],
-      apiKeyEnv: 'REF',
-    }, { url })
+    const rescued = await fetchWithFallback(
+      fallbackDeps(
+        (_req, sig) => local.fetch({ url: hangUrl }, sig),
+        (req) => {
+          apiCalls++
+          return Promise.resolve({
+            url: req.url,
+            statusCode: 200,
+            body: { kind: 'text', content: 'rescued by fallback API' },
+            truncated: false,
+          })
+        },
+      ),
+      fallbackSettings({ localTimeoutMs, totalBudgetMs: 1_000, fallbackOnStatus: [403, 429, 500, 502, 503, 504] }),
+      { url: 'https://example.com/hang' },
+    )
 
     assert.equal(apiCalls, 1, '真 HttpFetchProvider 外层超时必须触发 API 回退')
     assert.match(rescued.body.content, /^> 回退：本地抓取失败（WEB_FETCH_TIMEOUT:/)
     assert.match(rescued.body.content, /rescued by fallback API$/)
     console.log('PASS  fetch-fallback.e2e #1: 真 HttpFetchProvider 外层超时触发 API 回退（WEB_FETCH_TIMEOUT）')
-  }
+  })
 
   // 2) 负控：真 HttpFetchProvider 遇调用方主动 abort → 绝不触发 API 回退，保持 WEB_ABORTED
-  {
+  await withHangingLoopbackServer(async (hangUrl) => {
     const local = new HttpFetchProvider({
       maxResponseBytes: 5_000_000,
       maxBodyChars: 100_000,
       timeoutMs: 2_000,
       maxRedirects: 5,
       userAgent: 'deepseek-harness-smoke/0.0.1',
-    }, hangingResolver)
+    })
 
     let apiCalls = 0
     const caller = new AbortController()
     setTimeout(() => { caller.abort(new Error('user stopped')) }, 25)
 
     await assert.rejects(
-      () => fetchWithFallback({
-        local: (req, sig) => local.fetch(req, sig),
-        api: () => {
-          apiCalls++
-          return Promise.resolve({ url: 'https://example.com/', statusCode: 200, body: { kind: 'text', content: 'unexpected' }, truncated: false })
-        },
-        deadline: withDeadline,
-        makeError: (message, code, cause) => new WebError(message, code, cause === undefined ? undefined : { cause }),
-        now: () => Date.now(),
-      }, {
-        enabled: true,
-        localTimeoutMs: 2_000,
-        totalBudgetMs: 5_000,
-        fallbackOnStatus: [500, 503],
-        apiKeyEnv: 'REF',
-      }, { url: 'https://example.com/' }, caller.signal),
-      error => error?.code === 'WEB_ABORTED',
+      () => fetchWithFallback(
+        fallbackDeps(
+          (_req, sig) => local.fetch({ url: hangUrl }, sig),
+          () => {
+            apiCalls++
+            return Promise.resolve({ url: 'https://example.com/hang', statusCode: 200, body: { kind: 'text', content: 'unexpected' }, truncated: false })
+          },
+        ),
+        fallbackSettings(),
+        { url: 'https://example.com/hang' },
+        caller.signal,
+      ),
+      (error: unknown) => error instanceof WebError && error.code === 'WEB_ABORTED',
     )
     assert.equal(apiCalls, 0, '调用方主动取消绝不能触发 API 回退')
     console.log('PASS  fetch-fallback.e2e #2: 真 HttpFetchProvider 调用方主动取消绝不触发 API 回退')
-  }
+  })
 
   // 3) HMR-safety：真 WebRuntime 上按本插件的注册形态（fiber 的 effect 域内）注册 fetch provider，
   //    dispose 贡献 fiber 后必须撤回；重挂洁净；重复 id 仍按 seam 契约抛错。
@@ -131,9 +145,9 @@ async function run() {
     const provider = () => ({
       id: 'deepseek-fallback-fetch',
       available: () => true,
-      fetch: () => Promise.resolve({ url: 'https://example.com/', statusCode: 200, body: { kind: 'text', content: 'x' }, truncated: false }),
+      fetch: () => Promise.resolve({ url: 'https://example.com/', statusCode: 200, body: { kind: 'text' as const, content: 'x' }, truncated: false }),
     })
-    const registeredIds = () => [...(ctx.web.fetchProviders?.keys?.() ?? [])]
+    const registeredIds = () => ctx.web.listProviders().fetch.map(item => item.id)
 
     const contrib = ctx.plugin({
       name: 'fetch-fallback-probe',
@@ -167,7 +181,7 @@ async function run() {
   // 4) DeepSeekFetchApiOptions（auth/guidance）真接线：公网 URL 本地 403 → 回退打 mock /fetch 带 Bearer → 救回正文；缺 key 显式 fallback unavailable
   // 用 deps.local 注入 403 本地腿 + resolveHost 公网解析，保持 BUG-794 的 SSRF 边界不被测试绕过。
   {
-    const seenAuth = []
+    const seenAuth: string[] = []
     const server = createServer((req, res) => {
       if (req.url === '/page') {
         res.writeHead(403, { 'content-type': 'text/plain' })
@@ -183,7 +197,7 @@ async function run() {
       res.writeHead(404)
       res.end('not found')
     })
-    await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+    await new Promise<void>((resolve) => { server.listen(0, '127.0.0.1', () => { resolve() }) })
     const addr = server.address()
     const port = typeof addr === 'object' && addr !== null ? addr.port : 0
     const base = `http://127.0.0.1:${port}`
@@ -217,15 +231,14 @@ async function run() {
         }, { local: fakeLocal, resolveHost: () => Promise.resolve(['93.184.216.34']) }) },
       })
       await fiber.await()
-      const provider = ctx.web.fetchProviders.get('deepseek-fallback-fetch')
-      assert.ok(provider, 'applyFetchFallback 必须注册 deepseek-fallback-fetch')
-      const rescued = await provider.fetch({ url: 'https://example.com/page' })
+      assert.ok(ctx.web.listProviders().fetch.some(item => item.id === 'deepseek-fallback-fetch'), 'applyFetchFallback 必须注册 deepseek-fallback-fetch')
+      const rescued = await ctx.web.fetch({ url: 'https://example.com/page' })
       assert.deepEqual(seenAuth, ['Bearer test-secret-022'], 'DeepSeekFetchApiProvider 必须用 Bearer 发送凭据')
       assert.match(rescued.body.content, /rescued-via-022-auth/)
 
       // 负控：缺凭据时不调用 API，原样返回本地 403 响应
       currentKey = undefined
-      const noKey = await provider.fetch({ url: 'https://example.com/page' })
+      const noKey = await ctx.web.fetch({ url: 'https://example.com/page' })
       assert.equal(noKey.statusCode, 403, '缺凭据时应返回原本地 403 响应')
       assert.equal(seenAuth.length, 1, '缺凭据不得发起 API 请求')
 
@@ -233,7 +246,7 @@ async function run() {
       const prevEnvKey = process.env.TEST_FETCH_FALLBACK_KEY_022
       process.env.TEST_FETCH_FALLBACK_KEY_022 = 'ambient-env-should-not-win'
       try {
-        const authCheck = await provider.fetch({ url: 'https://example.com/page' })
+        const authCheck = await ctx.web.fetch({ url: 'https://example.com/page' })
         assert.equal(authCheck.statusCode, 403, 'BUG-828：credentials 服务在场无值时不得回落环境发 API 请求')
         assert.equal(seenAuth.length, 1, 'BUG-828：credentials 服务无值时不得携带环境变量打 API')
       } finally {
@@ -245,7 +258,7 @@ async function run() {
       console.log('PASS  fetch-fallback.e2e #4: 0.3.0 DeepSeekFetchApiOptions(auth/guidance) 真回退与服务权威降级')
     } finally {
       await ctx.fiber.dispose()
-      await new Promise(resolve => server.close(resolve))
+      await new Promise<void>((resolve) => { server.close(() => { resolve() }) })
     }
   }
 
@@ -274,11 +287,10 @@ async function run() {
             baseURL: badBase,
           }, { local: failingLocal, resolveHost: () => Promise.resolve(['93.184.216.34']) }) },
         }).await()
-        const provider = ctx.web.fetchProviders.get('deepseek-fallback-fetch')
-        assert.ok(provider)
+        assert.ok(ctx.web.listProviders().fetch.some(item => item.id === 'deepseek-fallback-fetch'))
         await assert.rejects(
-          () => provider.fetch({ url: 'https://example.com/page' }),
-          (error: Error & { code?: string }) => {
+          () => ctx.web.fetch({ url: 'https://example.com/page' }),
+          (error: Error) => {
             assert.doesNotMatch(error.message, /secret-user|secret-pass/, `BUG-829：错误文本泄漏了 userinfo 凭据：${error.message}`)
             assert.match(error.message, /fallback unavailable/, `BUG-829：坏 baseURL（${JSON.stringify(badBase)}）应走 explicit fallback unavailable，实得：${error.message}`)
             return true
@@ -298,23 +310,17 @@ async function run() {
     const transportFailure = classifyTransportFailure(Object.assign(new Error('getaddrinfo ENOTFOUND example.com'), { code: 'ENOTFOUND' }))
     assert.equal(transportFailure.code, 'WEB_FETCH_DNS_FAILED')
     let apiCalls = 0
-    const rescued = await fetchWithFallback({
-      local: () => Promise.reject(new WebError(transportFailure.message, transportFailure.code)),
-      api: (req) => {
-        apiCalls++
-        return Promise.resolve({ url: req.url, statusCode: 200, body: { kind: 'text', content: 'rescued-dns' }, truncated: false })
-      },
-      deadline: withDeadline,
-      makeError: (message, code, cause) => new WebError(message, code, cause === undefined ? undefined : { cause }),
-      now: () => Date.now(),
-      resolveHost: () => Promise.resolve(['93.184.216.34']),
-    }, {
-      enabled: true,
-      localTimeoutMs: 1_000,
-      totalBudgetMs: 3_000,
-      fallbackOnStatus: [500],
-      apiKeyEnv: 'REF',
-    }, { url: 'https://example.com/dns' })
+    const rescued = await fetchWithFallback(
+      fallbackDeps(
+        () => Promise.reject(new WebError(transportFailure.message, transportFailure.code)),
+        (req) => {
+          apiCalls++
+          return Promise.resolve({ url: req.url, statusCode: 200, body: { kind: 'text', content: 'rescued-dns' }, truncated: false })
+        },
+      ),
+      fallbackSettings({ localTimeoutMs: 1_000, totalBudgetMs: 3_000, fallbackOnStatus: [500] }),
+      { url: 'https://example.com/dns' },
+    )
     assert.equal(apiCalls, 1)
     assert.match(rescued.body.content, /WEB_FETCH_DNS_FAILED/)
     console.log('PASS  fetch-fallback.e2e #6: 0.3.0 classifyTransportFailure(WEB_FETCH_DNS_FAILED) 真触发回退')

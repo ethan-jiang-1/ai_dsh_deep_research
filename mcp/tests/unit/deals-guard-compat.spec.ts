@@ -87,8 +87,44 @@ function writeMinimalPack(dir: string, tag: string): void {
   writeFileSync(join(dir, 'locale', 'en.json'), `${JSON.stringify({ v: tag })}\n`)
 }
 
+interface StampFileJson { readonly stamp: string }
+interface VersionPkgJson { readonly version: string }
+interface RpcFrame {
+  readonly id?: number
+  readonly method?: string
+  readonly params?: unknown
+  readonly result?: unknown
+  readonly error?: { readonly code?: number; readonly message?: string }
+}
+interface InitReply {
+  readonly instructions?: string
+  readonly capabilities?: { readonly tools?: { readonly listChanged?: boolean }; readonly resources?: { readonly listChanged?: boolean; readonly subscribe?: boolean } }
+}
+interface ToolEntryReply {
+  readonly name: string
+  readonly description?: string
+  readonly inputSchema: Record<string, unknown>
+  readonly outputSchema?: Record<string, unknown>
+  readonly annotations?: {
+    readonly readOnlyHint?: boolean
+    readonly destructiveHint?: boolean
+    readonly idempotentHint?: boolean
+    readonly openWorldHint?: boolean
+  }
+}
+interface ToolsListReply { readonly tools: ToolEntryReply[] }
+interface ToolCallErrorReply { readonly isError?: boolean; readonly structuredContent?: unknown }
+interface ToolCallListReply { readonly isError?: boolean; readonly structuredContent?: { readonly total?: number; readonly jobs?: unknown[] } }
+interface ResourceListReply { readonly resources: Array<{ readonly uri: string }> }
+interface ResourceReadReply { readonly contents: Array<{ readonly uri: string; readonly text?: string }> }
+interface MethodsJsonReply { readonly methods?: Array<{ readonly id: string }> }
+interface CloseReportReply { readonly closeMs: number; readonly exited: boolean }
+interface JobIdStructuredReply { readonly structuredContent: { readonly jobId: string } }
+interface StructuredUnknownReply { readonly structuredContent: unknown }
+type RpcMessageParam = Parameters<InMemoryTransport['send']>[0]
+
 function readPackStamp(packDir: string): string {
-  const parsed = JSON.parse(readFileSync(join(packDir, '.mcp-pack-stamp.json'), 'utf8')) as { stamp: string }
+  const parsed = JSON.parse(readFileSync(join(packDir, '.mcp-pack-stamp.json'), 'utf8')) as StampFileJson
   return parsed.stamp
 }
 
@@ -174,7 +210,7 @@ async function createInMemoryRpcHarness(service: ResearchService) {
   let seq = 0
 
   clientTransport.onmessage = (msg) => {
-    const frame = msg as { id?: number; method?: string; params?: unknown; result?: unknown; error?: { code?: number; message?: string } }
+    const frame = msg as RpcFrame
     if (frame.id !== undefined) {
       const entry = pending.get(frame.id)
       if (entry !== undefined) {
@@ -194,16 +230,19 @@ async function createInMemoryRpcHarness(service: ResearchService) {
     const id = ++seq
     return new Promise((res, rej) => {
       pending.set(id, { resolve: res, reject: rej })
-      void clientTransport.send({
+      const payload: RpcMessageParam = {
         jsonrpc: '2.0',
         id,
         method,
         ...(params === undefined ? {} : { params }),
-      } as never)
+      }
+      void clientTransport.send(payload)
     })
   }
-  const notify = (method: string, params?: Record<string, unknown>): Promise<void> =>
-    clientTransport.send({ jsonrpc: '2.0', method, ...(params === undefined ? {} : { params }) } as never)
+  const notify = (method: string, params?: Record<string, unknown>): Promise<void> => {
+    const payload: RpcMessageParam = { jsonrpc: '2.0', method, ...(params === undefined ? {} : { params }) }
+    return clientTransport.send(payload)
+  }
 
   return {
     rpc,
@@ -217,7 +256,7 @@ async function createInMemoryRpcHarness(service: ResearchService) {
 }
 
 test('MCP serverInfo.version 从 package.json 派生（不得硬编码）', () => {
-  const pkg = JSON.parse(readFileSync(join(MCP_ROOT, 'package.json'), 'utf8')) as { version: string }
+  const pkg = JSON.parse(readFileSync(join(MCP_ROOT, 'package.json'), 'utf8')) as VersionPkgJson
   assert.equal(MCP_PACKAGE_VERSION, pkg.version)
 })
 
@@ -276,30 +315,14 @@ describe('ai_dsh_deals 防火墙兼容、DSH-PTC 线协议 Schema 与安全边�
         protocolVersion: '2025-03-26',
         capabilities: {},
         clientInfo: { name: 'schema-contract-test', version: '1.0.0' },
-      }) as {
-        instructions?: string
-        capabilities?: { tools?: { listChanged?: boolean }; resources?: { listChanged?: boolean; subscribe?: boolean } }
-      }
+      }) as InitReply
       assert.equal(init.instructions, undefined, 'initialize.instructions 必须严格省略（0 字节）')
       assert.equal(init.capabilities?.tools?.listChanged, false, 'capabilities.tools.listChanged 必须为 false')
       assert.equal(init.capabilities?.resources?.listChanged, false)
       assert.equal(init.capabilities?.resources?.subscribe, false)
       await harness.notify('notifications/initialized')
 
-      const listed = await harness.rpc('tools/list') as {
-        tools: Array<{
-          name: string
-          description?: string
-          inputSchema: Record<string, unknown>
-          outputSchema?: Record<string, unknown>
-          annotations?: {
-            readOnlyHint?: boolean
-            destructiveHint?: boolean
-            idempotentHint?: boolean
-            openWorldHint?: boolean
-          }
-        }>
-      }
+      const listed = await harness.rpc('tools/list') as ToolsListReply
       assert.equal(listed.tools.length, 5)
       for (const tool of listed.tools) {
         assert.ok(typeof tool.description === 'string' && tool.description.length > 40, `${tool.name} description 过于简陋`)
@@ -328,27 +351,25 @@ describe('ai_dsh_deals 防火墙兼容、DSH-PTC 线协议 Schema 与安全边�
       const badRes = await harness.rpc('tools/call', {
         name: 'research_status',
         arguments: { jobId: 'drj_nonexistent0000' },
-      }) as { isError?: boolean; structuredContent?: unknown }
+      }) as ToolCallErrorReply
       assert.equal(badRes.isError, true)
       assert.equal(badRes.structuredContent, undefined, 'isError: true 时绝不得输出 structuredContent')
 
       const okList = await harness.rpc('tools/call', {
         name: 'research_list',
         arguments: { limit: 5 },
-      }) as { isError?: boolean; structuredContent?: { total?: number; jobs?: unknown[] } }
+      }) as ToolCallListReply
       assert.notEqual(okList.isError, true)
       assert.equal(okList.structuredContent?.total, 0)
 
       // 实测只读 MCP Resources：deep-research://methods 与 deep-research://jobs
-      const resList = await harness.rpc('resources/list') as { resources: Array<{ uri: string }> }
+      const resList = await harness.rpc('resources/list') as ResourceListReply
       const uris = resList.resources.map(r => r.uri)
       assert.ok(uris.includes('deep-research://methods'))
       assert.ok(uris.includes('deep-research://jobs'))
 
-      const methodsRes = await harness.rpc('resources/read', { uri: 'deep-research://methods' }) as {
-        contents: Array<{ uri: string; text?: string }>
-      }
-      const methodsJson = JSON.parse(methodsRes.contents[0]?.text ?? '{}') as { methods?: Array<{ id: string }> }
+      const methodsRes = await harness.rpc('resources/read', { uri: 'deep-research://methods' }) as ResourceReadReply
+      const methodsJson = JSON.parse(methodsRes.contents[0]?.text ?? '{}') as MethodsJsonReply
       assert.equal(methodsJson.methods?.length, 5)
     } finally {
       await harness.close()
@@ -516,7 +537,7 @@ describe('ai_dsh_deals 防火墙兼容、DSH-PTC 线协议 Schema 与安全边�
 
       let renameCalls = 0
       const windows: string[] = []
-      const mutableFs = fs as unknown as { renameSync: typeof fs.renameSync }
+      const mutableFs: { renameSync: typeof fs.renameSync } = fs
       const originalRename = mutableFs.renameSync
       mutableFs.renameSync = ((from: Parameters<typeof originalRename>[0], to: Parameters<typeof originalRename>[1]) => {
         originalRename(from, to)
@@ -780,7 +801,7 @@ describe('ai_dsh_deals 防火墙兼容、DSH-PTC 线协议 Schema 与安全边�
 
       assert.equal(code, 0, stderr.slice(-1000))
       assert.ok(closeReportedAt !== undefined, `close() 未报告结果：${stdout}${stderr}`)
-      const report = JSON.parse(stdout.trim().split('\n').pop() ?? '{}') as { closeMs: number; exited: boolean }
+      const report = JSON.parse(stdout.trim().split('\n').pop() ?? '{}') as CloseReportReply
       assert.equal(report.exited, true)
       const trailingMs = exitedAt - closeReportedAt
       assert.ok(trailingMs < 500, `close() 返回后事件循环仍被 timer 吊住 ${trailingMs}ms（graceMs=1200 未 clear）`)
@@ -796,11 +817,11 @@ test('BUG-981：research_inquire 的 annotation idempotentHint 必须与实际�
   try {
     await harness.rpc('initialize', { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'bug-981', version: '1.0.0' } })
     await harness.notify('notifications/initialized')
-    const listed = await harness.rpc('tools/list') as { tools: Array<{ name: string; annotations?: { idempotentHint?: boolean } }> }
+    const listed = await harness.rpc('tools/list') as ToolsListReply
     const inquire = listed.tools.find(t => t.name === 'research_inquire')
     assert.equal(inquire?.annotations?.idempotentHint, false, '无 key 同参不幂等，idempotentHint 不能宣称 true')
-    const first = await harness.rpc('tools/call', { name: 'research_inquire', arguments: { topic: 'BUG-981 hint check' } }) as { structuredContent: { jobId: string } }
-    const second = await harness.rpc('tools/call', { name: 'research_inquire', arguments: { topic: 'BUG-981 hint check' } }) as { structuredContent: { jobId: string } }
+    const first = await harness.rpc('tools/call', { name: 'research_inquire', arguments: { topic: 'BUG-981 hint check' } }) as JobIdStructuredReply
+    const second = await harness.rpc('tools/call', { name: 'research_inquire', arguments: { topic: 'BUG-981 hint check' } }) as JobIdStructuredReply
     assert.notEqual(first.structuredContent.jobId, second.structuredContent.jobId, '同参不带 idempotencyKey 每次都会新建 job')
   } finally {
     await harness.close()
@@ -846,10 +867,11 @@ test('BUG-986：deals 写动词 oracle 必须与下游 isWriteVerbToolName 同�
 
 // 负例留证 2026-12-22：BUG-1006 — SdkJsonRpcClient.handleLine 收到合法 JSON "null" 直接抛 TypeError 崩进程。
 test('BUG-1006 SdkJsonRpcClient：忽略 null/primitive/array 等非对象 JSON-RPC 帧不崩溃', () => {
-  const client = Object.create(SdkJsonRpcClient.prototype) as {
+  interface HandleLineTestHarness {
     pending: Map<string, unknown>
     handleLine(line: string): void
   }
+  const client = Object.create(SdkJsonRpcClient.prototype) as HandleLineTestHarness
   client.pending = new Map()
   for (const frame of ['null', '123', '"hello"', 'true', '[1,2,3]', '{not-json']) {
     assert.doesNotThrow(() => { client.handleLine(frame) }, `非对象帧 ${frame} 不得抛错`)
@@ -873,7 +895,7 @@ test('C4.2：zodToDshWireSchema 派生全 10 Schema 过真 assertSupportedJsonSc
     const inq = await harness.rpc('tools/call', {
       name: 'research_inquire',
       arguments: { topic: 'C4.2 Output Zod roundtrip', idempotencyKey: 'c42-1' },
-    }) as { structuredContent: unknown }
+    }) as StructuredUnknownReply
     const parsedInq = InquireOutputSchema.safeParse(inq.structuredContent)
     assert.equal(parsedInq.success, true, `research_inquire 输出未过 Zod: ${JSON.stringify(parsedInq)}`)
     const jobId = parsedInq.success ? parsedInq.data.jobId : ''
@@ -882,7 +904,7 @@ test('C4.2：zodToDshWireSchema 派生全 10 Schema 过真 assertSupportedJsonSc
     const st1 = await harness.rpc('tools/call', {
       name: 'research_status',
       arguments: { jobId, waitSeconds: 0 },
-    }) as { structuredContent: unknown }
+    }) as StructuredUnknownReply
     const parsedSt1 = StatusOutputSchema.safeParse(st1.structuredContent)
     assert.equal(parsedSt1.success, true, `research_status(suspended) 输出未过 Zod: ${JSON.stringify(parsedSt1)}`)
     const qId = parsedSt1.success ? (parsedSt1.data.pendingQuestion?.questionId ?? '') : ''
@@ -890,7 +912,7 @@ test('C4.2：zodToDshWireSchema 派生全 10 Schema 过真 assertSupportedJsonSc
     const ans = await harness.rpc('tools/call', {
       name: 'research_answer',
       arguments: { jobId, action: 'reply_question', questionId: qId, selected: ['国内市场'] },
-    }) as { structuredContent: unknown }
+    }) as StructuredUnknownReply
     const parsedAns = AnswerOutputSchema.safeParse(ans.structuredContent)
     assert.equal(parsedAns.success, true, `research_answer 输出未过 Zod: ${JSON.stringify(parsedAns)}`)
 
@@ -898,14 +920,14 @@ test('C4.2：zodToDshWireSchema 派生全 10 Schema 过真 assertSupportedJsonSc
     const rep = await harness.rpc('tools/call', {
       name: 'research_report',
       arguments: { jobId, view: 'brief' },
-    }) as { structuredContent: unknown }
+    }) as StructuredUnknownReply
     const parsedRep = ReportOutputSchema.safeParse(rep.structuredContent)
     assert.equal(parsedRep.success, true, `research_report 输出未过 Zod: ${JSON.stringify(parsedRep)}`)
 
     const lst = await harness.rpc('tools/call', {
       name: 'research_list',
       arguments: { limit: 10 },
-    }) as { structuredContent: unknown }
+    }) as StructuredUnknownReply
     const parsedLst = ListOutputSchema.safeParse(lst.structuredContent)
     assert.equal(parsedLst.success, true, `research_list 输出未过 Zod: ${JSON.stringify(parsedLst)}`)
   } finally {
@@ -969,7 +991,7 @@ test('BUG-1179: StdioMcpClient matches string JSON-RPC IDs and enforces buffer c
     stdout: new PassThrough(), stderr: new PassThrough(), stdin: new PassThrough(), pid: 99999,
     kill: () => true,
   })
-  const c = new StdioMcpClient(child as never)
+  const c = new StdioMcpClient(child)
   const p = c.rpc('tools/list', {}, 250)
   child.stdout.write('{"jsonrpc":"2.0","id":"1","result":{"tools":[]}}\n')
   assert.deepEqual(await p, { tools: [] })

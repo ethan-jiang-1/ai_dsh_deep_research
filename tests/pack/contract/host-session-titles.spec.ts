@@ -545,8 +545,10 @@ test('BUG-633 session-log-fallback & reconcileColdSessions：补齐缺失 source
     ],
     true,
   )
-  const legacyUser = safe.find(e => e.type === 'user/message') as { data?: { source?: { kind?: string } } } | undefined
-  assert.equal(legacyUser?.data?.source?.kind, 'user', 'buildProjectionSafeEvents 必须为缺失 source 的旧 user/message 补齐 { kind: "user" }')
+  const legacyUser = safe.find(e => e.type === 'user/message')
+  const legacyData: unknown = legacyUser?.data
+  const legacySource: unknown = typeof legacyData === 'object' && legacyData !== null ? Reflect.get(legacyData, 'source') : undefined
+  assert.equal(typeof legacySource === 'object' && legacySource !== null ? Reflect.get(legacySource, 'kind') : undefined, 'user', 'buildProjectionSafeEvents 必须为缺失 source 的旧 user/message 补齐 { kind: "user" }')
   void SessionProjectionRegistry
 
   // 第二条健康记录即使在第一条 fallback coldSnapshot 抛错时仍须继续对账

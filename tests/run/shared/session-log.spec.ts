@@ -96,8 +96,9 @@ test('BUG-1132 session-log-fallback：Zstd 炸弹有界截断、turn/end 不伪�
     false,
   )
   const turnEnd = events.find(e => e.type === 'turn/end')
-  const reason = (turnEnd?.data as { reason?: { kind?: string } } | undefined)?.reason
-  assert.notEqual(reason?.kind, 'completed', 'BUG-1132：缺省 turn/end.reason 不得伪造 completed')
+  const turnEndData: unknown = turnEnd?.data
+  const reason: unknown = typeof turnEndData === 'object' && turnEndData !== null ? Reflect.get(turnEndData, 'reason') : undefined
+  assert.notEqual(typeof reason === 'object' && reason !== null ? Reflect.get(reason, 'kind') : undefined, 'completed', 'BUG-1132：缺省 turn/end.reason 不得伪造 completed')
 
   const root = mkdtempSync(join(tmpdir(), 'slf-bom-1132-'))
   try {

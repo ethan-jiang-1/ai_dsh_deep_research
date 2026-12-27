@@ -64,16 +64,27 @@ const start = (source: string) => {
   children.push({ child, closed })
   return { child, closed, message }
 }
+interface AcquireMsg { readonly ok: boolean; readonly pid: number }
+interface FaultMsg { readonly error: string | null; readonly cause: string | null }
+interface ReleasePhaseMsg { readonly phase: string; readonly pid: number }
+interface LockOwnerJson { readonly pid: unknown }
+
+function readOwnerPid(lockDir: string): unknown {
+  const parsed: unknown = JSON.parse(readFileSync(join(lockDir, 'owner.json'), 'utf8'))
+  if (typeof parsed !== 'object' || parsed === null) throw new Error('owner.json must be object')
+  return (parsed as LockOwnerJson).pid
+}
+
 try {
   const a = start(script)
-  const first = await wait(a.message) as { ok: boolean; pid: number }
+  const first = await wait(a.message) as AcquireMsg
   assert.equal(first.ok, true)
-  assert.equal((JSON.parse(readFileSync(join(lock, 'owner.json'), 'utf8')) as { pid: unknown }).pid, first.pid)
+  assert.equal(readOwnerPid(lock), first.pid)
   const b = start(script)
-  const second = await wait(b.message) as { ok: boolean; pid: number }
+  const second = await wait(b.message) as AcquireMsg
   assert.equal(second.ok, false)
   assert.notEqual(second.pid, first.pid)
-  assert.equal((JSON.parse(readFileSync(join(lock, 'owner.json'), 'utf8')) as { pid: unknown }).pid, first.pid)
+  assert.equal(readOwnerPid(lock), first.pid)
   b.child.send('release'); assert.deepEqual(await wait(b.closed), [0, null])
   assert.equal(existsSync(lock), true)
   a.child.send('release'); assert.deepEqual(await wait(a.closed), [0, null])
@@ -89,7 +100,7 @@ try {
     "process.disconnect()",
   ].join('\n')
   const fault = start(faultScript)
-  const failure = await wait(fault.message) as { error: string | null; cause: string | null }
+  const failure = await wait(fault.message) as FaultMsg
   assert.deepEqual(await wait(fault.closed), [0, null])
   assert.match(failure.error ?? '', /确认所有相关进程结束/)
   assert.match(failure.error ?? '', /不要删除主锁/)
@@ -111,14 +122,14 @@ try {
     "process.on('message', () => { releaseRunLock(lock); process.disconnect() })",
   ].join('\n')
   const releasing = start(releaseScript)
-  const held = await wait(releasing.message) as { phase: string; pid: number }
+  const held = await wait(releasing.message) as ReleasePhaseMsg
   assert.equal(held.phase, 'held')
-  assert.equal((JSON.parse(readFileSync(join(lock, 'owner.json'), 'utf8')) as { pid: unknown }).pid, held.pid)
+  assert.equal(readOwnerPid(lock), held.pid)
   const midRelease = new Promise<unknown>(resolve => releasing.child.once('message', resolve))
   releasing.child.send('release')
   assert.deepEqual(await wait(midRelease), { phase: 'owner-removed' })
   const contender = start(script)
-  const contested = await wait(contender.message) as { ok: boolean; pid: number }
+  const contested = await wait(contender.message) as AcquireMsg
   assert.equal(contested.ok, false, 'acquire must not publish during recursive release')
   assert.equal(existsSync(join(lock, 'owner.json')), false)
   contender.child.send('release'); assert.deepEqual(await wait(contender.closed), [0, null])

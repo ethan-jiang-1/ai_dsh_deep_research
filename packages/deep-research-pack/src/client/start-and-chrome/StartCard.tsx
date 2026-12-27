@@ -304,9 +304,10 @@ export function StartCard(props: StartCardProps): ReactElement | null {
   // BUG-772：最近 Run 行的「打开终稿」与胶囊/书架是同一条承诺——先问终稿可用性事实。
   const availabilityFacts = useFinalAvailability(finalAvailability)
 
-  const currentSessionRow = sessionsSnap.byId[sessionId] as { readonly blank?: boolean; readonly cwd?: string } | undefined
-  const sessionRowCwd = normalizePath(currentSessionRow?.cwd)
-  const liveSessionCwd = normalizePath((liveSession as { readonly cwd?: string } | undefined)?.cwd)
+  const currentSessionRow = asRecord(sessionsSnap.byId[sessionId])
+  const sessionRowCwd = normalizePath(typeof currentSessionRow?.cwd === 'string' ? currentSessionRow.cwd : undefined)
+  const liveSessionRecord = asRecord(liveSession)
+  const liveSessionCwd = normalizePath(typeof liveSessionRecord?.cwd === 'string' ? liveSessionRecord.cwd : undefined)
   const workspaceItems = workspacesState.items
   const candidateCwd = liveSessionCwd ?? sessionRowCwd
   const liveWorkspaceItem = findLiveWorkspaceItem(workspaceItems, sessionId, candidateCwd)

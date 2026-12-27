@@ -128,7 +128,7 @@ function isResearchBriefSkill(name: string, args: unknown): boolean {
 }
 
 function resultTextOf(data: Record<string, unknown> | undefined): string {
-  const message = data?.message as { readonly content?: unknown } | undefined
+  const message = asRecord(data?.message)
   const content = message?.content
   if (!Array.isArray(content)) return ''
   return content.map(resultBlockText).join('')
@@ -136,9 +136,10 @@ function resultTextOf(data: Record<string, unknown> | undefined): string {
 
 function isResultForCall(data: Record<string, unknown> | undefined, callId: string): boolean {
   if (callId === '' || data === undefined) return false
-  const message = data.message as { readonly toolCallId?: unknown; readonly source?: { readonly callId?: unknown } } | undefined
+  const message = asRecord(data.message)
+  const source = asRecord(message?.source)
   return message?.toolCallId === callId
-    || message?.source?.callId === callId
+    || source?.callId === callId
     || data.callId === callId
 }
 
@@ -421,7 +422,7 @@ export function applyResearchRunEvent(
     if (!Array.isArray(files)) return state
     let best: { path: string; rank: number } | null = null
     for (const file of files) {
-      const path = normalizeFinalPath((file as { path?: unknown } | null | undefined)?.path, state.cwd)
+      const path = normalizeFinalPath(asRecord(file)?.path, state.cwd)
       if (path === null) continue
       const rank = finalFamilyRank(path)
       if (best === null || rank > best.rank) best = { path, rank }

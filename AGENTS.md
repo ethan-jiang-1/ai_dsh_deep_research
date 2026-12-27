@@ -21,7 +21,7 @@ DSH Deep Research：插件包 [`packages/deep-research-pack`](packages/deep-rese
 |---|---|
 | [`README.md`](README.md) · [`CONTRIBUTING.md`](CONTRIBUTING.md) | 人类门面与贡献指南（安装合同 = [`_dist/安装手册.md`](_dist/安装手册.md)） |
 | [`packages/deep-research-pack/`](packages/deep-research-pack/AGENTS.md) | 插件包：`presets/` + `workers/` + `content/`（随包只读研究手册与模板）+ `cordis.patch.yml` + `src/`（[package-catalog](docs/reference/package-catalog.generated.md) · [client-ui](docs/contracts/client-ui.md)）+ `scripts/doctor.mjs` |
-| [`mcp/`](mcp/AGENTS.md) | 独立 MCP 包 `dsh-deep-research-mcp`（source-only/private，未进 0.4.24 发布链；stdio/HTTP + `HitlResolver` + `mcp/sandbox/` + T0 回归） |
+| [`mcp/`](mcp/AGENTS.md) | 独立 MCP 包 `dsh-deep-research-mcp`（source-only/private，未进 0.4.25 发布链；stdio/HTTP + `HitlResolver` + `mcp/sandbox/` + T0 回归） |
 | [`docs/`](docs/README.md) | 现行架构与合同（最大 2 层，零数字前缀）：顶层 5 锚点 + `contracts/` + `guides/` + `reference/` |
 | [`notes/`](notes/AGENTS.md) | 决策记忆：`proposed/` → `implemented/` → `archived/`（冻结）；`rejected/`（否决 + 重启条件） |
 | [`_backlog/`](_backlog/AGENTS.md) | 澄清与证据池：`issues/`、`bugs/`、`research/`、`methods/`、[`triggers.md`](_backlog/triggers.md)、`_archived/`（[_backlog/README.md](_backlog/README.md)） |

@@ -3,7 +3,7 @@
 > 性质：**合同**（评估怎么判、改动配什么证据、检查落哪一层；只写 now）。改评估标准本身须同变更落决策 Note 进 `notes/`，不悄悄改；时变状态不住本文件。
 > L0 全量门禁逐条台账 = [reference/gates-ledger.generated.md](./reference/gates-ledger.generated.md)（自动生成）；全量命令字典 = [reference/commands.md](./reference/commands.md)。
 > 配套：[健康度体检 gap 修复 Note](../notes/implemented/testing/2026-12-27-health-audit-gap-remediation.md) · [三面散文卫生与评测真尺子 Note](../notes/implemented/process/2026-12-27-three-plane-prose-and-agent-control-hygiene.md)。
-> 制度依据 = [测试命名四车道 Note](../notes/implemented/testing/2026-11-13-test-naming-lanes.md) · [三环四账五关 Note](../notes/implemented/testing/2026-11-13-test-strategy-operating-model.md) · [制度化交付 Note](../notes/implemented/testing/2026-11-13-test-strategy-institutionalization.md) · [验证层 Oracle 独立化 Note](../notes/implemented/testing/2026-11-14-verification-oracle-hardening.md) · [守卫契约加固 Note](../notes/implemented/bug-fix/2026-11-16-guard-contract-hardening.md) · [E2E 发现雷达与 DSH 原语下沉 Note](../notes/implemented/testing/2026-11-29-e2e-as-radar-dsh-native-assets.md) · [场景证据层对齐 Note](../notes/implemented/testing/2026-11-30-snapshots-vendor-alignment.md) · [质量架构 v2 Note](../notes/implemented/testing/2026-12-05-quality-architecture-v2.md) · [DSH 0.2.2 五件套 Note](../notes/implemented/testing/2026-12-07-dsh-022-dev-tooling-adoption.md) · [DSH 0.2.2 第二轮六件套 Note](../notes/implemented/testing/2026-12-07-dsh-022-dev-tooling-round2.md) · [ts-02 测试树收敛 Vitest 4 Note](../notes/implemented/testing/2026-12-07-ts-02-tests-vitest-convergence.md) · [门禁入口指纹/出口理由/账本刻度 Note](../notes/implemented/testing/2026-12-09-gate-entry-exit-scale.md) · [门禁观测面与逃逸归因 Note](../notes/implemented/testing/2026-12-09-gate-observability-and-attribution.md) · [研发流程尾部治理 Note](../notes/implemented/process/2026-12-13-ci-gate-harness-sweep.md) · [交付守卫与 pre-commit 路由修复 Note](../notes/implemented/testing/2026-12-14-harness-p0-guard-routing-vendor-merge.md) · [冒烟槽位减负与 escape-rate-ledger 生成 Note](../notes/implemented/process/2026-12-14-harness-smoke-slot-rebalance-and-escape-gen.md) · [DSH 真源差分与内存变异器 Note](../notes/implemented/testing/2026-12-14-harness-vendor-diff-matrices-and-inproc-mutator.md) · [classics 批复盘预防资产 Note](../notes/implemented/testing/2026-12-20-classics-prevention-assets.md) · [提交期质量与深缝层收口 Note](../notes/implemented/testing/2026-12-21-quality-at-commit-deep-seams.md) · [多仓同机测试 CPU 预算与让路 Note](../notes/implemented/testing/2026-12-24-test-cpu-worker-budget-and-nice.md) · [Markdown token-stream oracle、逐 occurrence 豁免账本与 Critic L4 校准 Note](../notes/implemented/testing/2026-12-25-mdast-markdown-oracle-and-type-escape-closure.md) · [行为探针去考场痕、Transcript 核真与噪底 Note](../notes/implemented/testing/2026-12-26-eval-decontamination-and-noise-floor.md)。
+> 制度依据 = [测试命名四车道 Note](../notes/implemented/testing/2026-11-13-test-naming-lanes.md) · [三环四账五关 Note](../notes/implemented/testing/2026-11-13-test-strategy-operating-model.md) · [制度化交付 Note](../notes/archived/testing/2026-11-13-test-strategy-institutionalization.md) · [验证层 Oracle 独立化 Note](../notes/archived/testing/2026-11-14-verification-oracle-hardening.md) · [守卫契约加固 Note](../notes/archived/bug-fix/2026-11-16-guard-contract-hardening.md) · [E2E 发现雷达与 DSH 原语下沉 Note](../notes/archived/testing/2026-11-29-e2e-as-radar-dsh-native-assets.md) · [场景证据层对齐 Note](../notes/implemented/testing/2026-11-30-snapshots-vendor-alignment.md) · [质量架构 v2 Note](../notes/archived/testing/2026-12-05-quality-architecture-v2.md) · [DSH 0.2.2 五件套 Note](../notes/archived/testing/2026-12-07-dsh-022-dev-tooling-adoption.md) · [DSH 0.2.2 第二轮六件套 Note](../notes/archived/testing/2026-12-07-dsh-022-dev-tooling-round2.md) · [ts-02 测试树收敛 Vitest 4 Note](../notes/implemented/testing/2026-12-07-ts-02-tests-vitest-convergence.md) · [门禁入口指纹/出口理由/账本刻度 Note](../notes/implemented/testing/2026-12-09-gate-entry-exit-scale.md) · [门禁观测面与逃逸归因 Note](../notes/archived/testing/2026-12-09-gate-observability-and-attribution.md) · [研发流程尾部治理 Note](../notes/implemented/process/2026-12-13-ci-gate-harness-sweep.md) · [交付守卫与 pre-commit 路由修复 Note](../notes/implemented/testing/2026-12-14-harness-p0-guard-routing-vendor-merge.md) · [冒烟槽位减负与 escape-rate-ledger 生成 Note](../notes/implemented/process/2026-12-14-harness-smoke-slot-rebalance-and-escape-gen.md) · [DSH 真源差分与内存变异器 Note](../notes/implemented/testing/2026-12-14-harness-vendor-diff-matrices-and-inproc-mutator.md) · [classics 批复盘预防资产 Note](../notes/implemented/testing/2026-12-20-classics-prevention-assets.md) · [提交期质量与深缝层收口 Note](../notes/implemented/testing/2026-12-21-quality-at-commit-deep-seams.md) · [多仓同机测试 CPU 预算与让路 Note](../notes/implemented/testing/2026-12-24-test-cpu-worker-budget-and-nice.md) · [Markdown token-stream oracle、逐 occurrence 豁免账本与 Critic L4 校准 Note](../notes/implemented/testing/2026-12-25-mdast-markdown-oracle-and-type-escape-closure.md) · [行为探针去考场痕、Transcript 核真与噪底 Note](../notes/implemented/testing/2026-12-26-eval-decontamination-and-noise-floor.md)。
 
 | 想找什么 | 直达节 |
 |---|---|
@@ -81,7 +81,7 @@
 
 - **定义**：真模型、真实研究问题、完整研究 run，产出可核查报告。
 - **L4-lite（框架里程碑档）**：`l4-lite.e2e.ts` 每角色一条真模型消息 + scout `web_search` 真实调用。
-  触发（[测试策略 gap 收口 Note](../notes/implemented/testing/2026-11-30-dsh-test-strategy-gap-closure.md)）：`.github/workflows/model-smoke.yml` 在 **master push 与同仓 PR** 自动跑，fork PR 在 job 级条件跳过；缺 `DEEPSEEK_API_KEY` = preflight **硬失败**（未跑 ≠ 通过），且**不进** `ci.yml` 的聚合 needs（真模型档不许挡合并）。契约测试 = [model-workflow](../tests/checks/test-infra/model-workflow.test.ts)。
+  触发（[测试策略 gap 收口 Note](../notes/archived/testing/2026-11-30-dsh-test-strategy-gap-closure.md)）：`.github/workflows/model-smoke.yml` 在 **master push 与同仓 PR** 自动跑，fork PR 在 job 级条件跳过；缺 `DEEPSEEK_API_KEY` = preflight **硬失败**（未跑 ≠ 通过），且**不进** `ci.yml` 的聚合 needs（真模型档不许挡合并）。契约测试 = [model-workflow](../tests/checks/test-infra/model-workflow.test.ts)。
 - **L4 全量（方法论里程碑档）**：真实问题完整 run；六条判据中**四条机器、两条人工走查**：
 
   | 判据 | 类型 | 载体 / 命令 | 通过 |
@@ -124,7 +124,7 @@
 | 投影 | 驾驶舱、仪表盘、回放 | 显式 `unknown` / `unreadable` | 显示一个看起来合理的值 |
 
 权威输入 = 结构化事实（canonical JSON、会话事件、文件事实，交付终局权威 = `review/readiness.json`）；散文仅作交叉核对，不一致 = 红。
-不猜、不增兼容分支（既有断代见 [data-model.md](./contracts/data-model.md) · [data-plane-hardening Note](../notes/implemented/architecture/2026-10-28-data-plane-hardening.md)）；变异矩阵与不变量测试住 `tests/contracts/verdict-conformance.spec.ts`（[verdict-shape Note](../notes/implemented/process/2026-11-13-verdict-shape.md) + [workflow-substance-gates Note](../notes/implemented/process/2026-11-13-workflow-substance-gates.md)）。
+不猜、不增兼容分支（既有断代见 [data-model.md](./contracts/data-model.md) · [data-plane-hardening Note](../notes/implemented/architecture/2026-10-28-data-plane-hardening.md)）；变异矩阵与不变量测试住 `tests/contracts/verdict-conformance.spec.ts`（[verdict-shape Note](../notes/archived/process/2026-11-13-verdict-shape.md) + [workflow-substance-gates Note](../notes/archived/process/2026-11-13-workflow-substance-gates.md)）。
 
 ---
 
@@ -202,7 +202,7 @@
 
 <a id="e2e-radar-charter"></a>
 
-后续迭代凡新增、重构或治理测试资产，一律遵循以下五条宪章条款（依据 = [E2E 发现雷达与 DSH 原语下沉 Note](../notes/implemented/testing/2026-11-29-e2e-as-radar-dsh-native-assets.md)）：
+后续迭代凡新增、重构或治理测试资产，一律遵循以下五条宪章条款（依据 = [E2E 发现雷达与 DSH 原语下沉 Note](../notes/archived/testing/2026-11-29-e2e-as-radar-dsh-native-assets.md)）：
 
 1. **发现 ≠ 停留（E2E 是雷达，不是回归终点）**：允许用真浏览器、真进程或真模型探索未知交叉盲区；但一旦抓到缺陷，**必须下沉**成毫秒/秒级进程内回归资产，严禁把纯逻辑、状态折算、故障映射或插件生命周期缺陷留在分钟级 E2E。
 2. **DSH 生产原语优先于自造壳**：凡涉及插件挂载、槽位注入、双语字典、右栏页签、事件投影、HMR 卸载与 Cordis 服务重载，优先直接挂载 `vendor/dsh` 生产原语（`Context` / `SlotRegistry` / `LocaleRuntime` / `SidebarRightTabRegistry` / `SessionProjectionRegistry`）在 `pnpm test` 进程内直测，不手抄影子契约，也不默认升档真浏览器。
@@ -231,7 +231,7 @@
 
 <a id="quality-architecture-v2"></a>
 
-基于 `BUG-515..639` 六波探索逃逸复盘（依据 = [质量架构 v2 Note](../notes/implemented/testing/2026-12-05-quality-architecture-v2.md)），本仓在 D54–D62 基础上追加四条工程铁律并冻结新增纯文档/元数据 L0 门禁：
+基于 `BUG-515..639` 六波探索逃逸复盘（依据 = [质量架构 v2 Note](../notes/archived/testing/2026-12-05-quality-architecture-v2.md)），本仓在 D54–D62 基础上追加四条工程铁律并冻结新增纯文档/元数据 L0 门禁：
 
 1. **编译器语义墙与唯一防腐缝（`dsh-seam.ts`）**：`pack-deps` 进 L0 `verify` 与 Push CI 产物闭包；`semantic-guardrails` 经真实 `ts.TypeChecker` 锁死 `src/` 与 `tests/` 类型逃逸逐 occurrence 账本（`checks/type-escape-baseline.json` v4，每条带 reason / owner / expiresAt / approvedBy；新文件与增量 0 容忍；外部 DSH 适配集中于受审 `src/{client,host}/dsh-seam.ts`）、BOM-safe JSON 读入口、大小写无关 `.md` 判定与跨进程文件锁同构契约。
 2. **成功之坑（真 DSH 运行时夹具 + 双面严格类型检查）**：新增客户端/Host 测试优先装配 [dsh-client-bench-helpers.ts](../tests/cockpit/dsh-client-bench-helpers.ts)（真 `LayoutController` / `SlotRegistry` / `LocaleRuntime`）与 [dsh-host-bench-helpers.ts](../tests/pack/dsh-host-bench-helpers.ts)（真 `SessionStore` / `SessionTitleService` + 经 `session-format-catalog` V4 `encodeCurrentEvent` 校验的规范 wire 事件构造器），禁止手写虚构宿主字段的影子 Stub；Host 与 Client 测试分别由严格 `tsconfig.tests.json` 与 `tsconfig.tests.client.json` 把守（0 诊断），高危交互机以 `fast-check` 操作序列属性测试锁死不变量。
@@ -249,7 +249,7 @@
 
 ### 2.8 DSH 0.3.0 原生开发、观测与测试「五件套」
 
-在既有 v2/v3 防线之上，紧贴 `dsh-v0.3.0-rc.4` 新增原生能力补齐五类不涨慢冒烟的工程件（决定与取舍见 [DSH 0.2.2 五件套 Note](../notes/implemented/testing/2026-12-07-dsh-022-dev-tooling-adoption.md)，测试运行器已由 Vitest 4 收口接管）：
+在既有 v2/v3 防线之上，紧贴 `dsh-v0.3.0-rc.4` 新增原生能力补齐五类不涨慢冒烟的工程件（决定与取舍见 [DSH 0.2.2 五件套 Note](../notes/archived/testing/2026-12-07-dsh-022-dev-tooling-adoption.md)，测试运行器已由 Vitest 4 收口接管）：
 
 1. **现场观测三连**：`tools/channel/run-driver.ts up --inspector`（默认关）按需挂载 `@deepseek-ai/dsh-experimental-inspector` / `session-inspector` / `client-ui-stats`；`probes/analyze/live-incident.ts` 自动采集脱敏 `$DSH_HOME/logs/startup-*.log`；`probes/analyze/run-trajectory.ts --markdown` 复用 `@deepseek-ai/dsh-session-log-export` 的 `formatSessionMarkdown`。
 2. **浏览器静默绊线与抗脆韧性**：`checks/lib/harness/browser-tripwire.ts` + `playwright.ts` 为全部 Chromium 冒烟挂接四重 `console.warn` 绊线（`web boot: warning` / `connection lost` / `gap repair` / `discontinuous`，含 reload 窗口豁免）与 `pinBrowserClock`；`checks/smoke/client-load-resilience.support.ts` 引入上游 `window-drag/regions.ts` 的 `isDraggableAt` 拖拽区神谕与 `page.routeWebSocket` 断连恢复校验；`checks/lib/shared/env.ts` 统一清洗大小写 `*_PROXY` 环境变量。
@@ -288,7 +288,7 @@
 
 ### 2.9 DSH 0.3.0 纵深测试与现场观测「六件套」
 
-围绕零新增慢冒烟边界，当前测试与诊断底座常态维持以下六道防线（历史基线见 [第二轮六件套 Note](../notes/implemented/testing/2026-12-07-dsh-022-dev-tooling-round2.md)）：
+围绕零新增慢冒烟边界，当前测试与诊断底座常态维持以下六道防线（历史基线见 [第二轮六件套 Note](../notes/archived/testing/2026-12-07-dsh-022-dev-tooling-round2.md)）：
 
 1. **槽位对等自动守卫与真宿主整壳共存**：[slot-parity.vendor.spec.ts](../tests/vendor/slot-parity.vendor.spec.ts) 直连上游 `CLIENT_SLOT_API` 对账本包全部槽位与被取代侧栏子槽位全集；[assembled-client-boot.spec.ts](../tests/cockpit/client/assembled-client-boot.spec.ts) 直接挂载真实 `ui-sidebar-right` 引擎（`createSidebarRightController` / `createSidebarRightStore`）与全量 `webApp`（`TestClient` / `staticAccessPlugin` / `contextMenuHook` / `RemoteMock`）。
 2. **静态安全哨兵（局域网 UUID / CSS 设计系统 / UI 文案 AST / 编译器护栏）**：[uuid.ts](../packages/deep-research-pack/src/lib/shared/uuid.ts)（`mintUuid()`）消除客户端纯 HTTP `crypto.randomUUID()` 崩溃并由 `.oxlintrc.json` 封杀；[design-system-contracts.spec.ts](../tests/cockpit/client/design-system-contracts.spec.ts) 复用上游样式扫描与 UI i18n AST 校验；[semantic-guardrails.test.ts](../tests/checks/repo/semantic-guardrails.test.ts) 守卫根绝对 `/api/` 字面量、可选 peer 顶层值 `import`、`insertText` 唯一预填入口及 `openFinal`/`openEvidence` 会话归属传参。

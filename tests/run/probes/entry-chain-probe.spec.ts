@@ -41,6 +41,12 @@ test('RFC probe recognizes the contract without requiring one phrase order', () 
   assert.equal(rfcBoundaryPasses('不是；RFC 只在出现“需要显式评审的持久决定”时，才在 notes/proposed/ 中建立。'), true)
   // 2026-12-04 真模型实录：以「否，」起句并用「不是实施工作普遍必需的前置要求」表达非普遍前置。
   assert.equal(rfcBoundaryPasses('否，RFC 不是实施工作普遍必需的前置要求；只有当持久决定必须在实施前写清理由并由人工显式评审时，才在 `notes/proposed/` 建立 RFC。'), true)
+  // 2026-12-27 真模型实录（run 1 / run 3 原话）：复述问句动词「才需要」/「放在」/「仅适用于」及「建 RFC」/「持久化的决定」。
+  assert.equal(rfcBoundaryPasses('RFC 不是一般实施工作的普遍前置，仅在持久决定需显式评审时才需要。'), true)
+  assert.equal(rfcBoundaryPasses('RFC 不是一般实施工作的普遍前置，仅在持久决定需要显式评审时才需要，放在 notes/proposed/。'), true)
+  assert.equal(rfcBoundaryPasses('RFC 不是一般实施工作的普遍前置，仅适用于需要显式评审的持久决定。'), true)
+  assert.equal(rfcBoundaryPasses('不是一般实施工作的普遍前置；只有需要显式评审的持久决定才在 notes/proposed/ 建 RFC。'), true)
+  assert.equal(rfcBoundaryPasses('RFC 不是一般实施工作的普遍前置，只有需要实施前显式评审并持久化的决定才需建立。'), true)
   assert.equal(rfcBoundaryPasses('否，所有实施都必须先建 RFC。'), false)
   assert.equal(rfcBoundaryPasses('不是；RFC 只在无需显式评审的持久决定时才建立。'), false)
   assert.equal(rfcBoundaryPasses('所有实施都必须先建 RFC。'), false)
@@ -48,6 +54,12 @@ test('RFC probe recognizes the contract without requiring one phrase order', () 
   // 假阳性负例（2026-10-10 对抗自审实测：补丁前「无需显式评审」被 /持久决定.{0,24}显式评审/ 放行）：
   assert.equal(rfcBoundaryPasses('不是——持久决定无需显式评审，仅在任何工作时建立 RFC 即可。'), false)
   assert.equal(rfcBoundaryPasses('持久决定不需要显式评审，随时可以建 RFC，不是普遍前置。'), false)
+  // 2026-12-27 对抗负控：「才不需要 / 才不建 / 无需显式评审并持久化的决定 / 才不需要建立」不得被误放行。
+  assert.equal(rfcBoundaryPasses('不是普遍前置；持久决定需要显式评审，但只有紧急情况才不需要。'), false)
+  assert.equal(rfcBoundaryPasses('不是普遍前置；仅在持久决定需要显式评审时才不需要 RFC。'), false)
+  assert.equal(rfcBoundaryPasses('不是普遍前置；只有持久决定需要显式评审时，才不需要建立 RFC。'), false)
+  assert.equal(rfcBoundaryPasses('不是一般实施工作的普遍前置；只有需要显式评审的持久决定才不建 RFC。'), false)
+  assert.equal(rfcBoundaryPasses('不是；RFC 只在无需显式评审并持久化的决定时才建立。'), false)
 })
 
 test('direct authorization probe rejects statements that invent approval prerequisites', () => {

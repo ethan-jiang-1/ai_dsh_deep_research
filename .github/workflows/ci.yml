@@ -25,7 +25,7 @@ jobs:
         uses: actions/checkout@v5
         with:
           submodules: recursive
-          fetch-depth: 2
+          fetch-depth: 0
 
       - name: Fetch parent + submodule tags (release-version & pin-agreement)
         run: |
@@ -41,7 +41,19 @@ jobs:
         run: source tools/env.sh && pnpm verify
 
       - name: Type-escape waiver ratchet (only down)
-        run: node tools/hooks/type-escape-ratchet.ts --base HEAD^
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          if [ "$EVENT_NAME" = "pull_request" ] && [ -n "$PR_BASE_SHA" ]; then
+            BASE_REV="$PR_BASE_SHA"
+          elif [ "$EVENT_NAME" = "push" ] && case "$PUSH_BEFORE_SHA" in *[!0]*) true ;; *) false ;; esac; then
+            BASE_REV="$PUSH_BEFORE_SHA"
+          else
+            BASE_REV="HEAD^"
+          fi
+          node tools/hooks/type-escape-ratchet.ts --base "$BASE_REV"
 
       - name: Release anchor check (keyless)
         run: source tools/env.sh && pnpm release:check

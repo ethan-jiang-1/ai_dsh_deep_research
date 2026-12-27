@@ -1,6 +1,6 @@
 ---
 name: method-from-run
-description: 从一次已交付 run 沉淀方法——页面选定 run 后，用 question.md/final.md 的实际做法归纳四字段；不重做研究
+description: 从一次已交付 run 沉淀方法——页面选定 run 后，用 question.md/final.md 的实际做法归纳 6 字段（路由头 2 字段 + 执行体 4 字段）；不重做研究
 ---
 
 # method-from-run — 从 run 沉淀方法

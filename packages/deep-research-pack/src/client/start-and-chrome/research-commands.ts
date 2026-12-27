@@ -47,8 +47,14 @@ export interface ResearchCommandsDeps {
   readonly openDefaults?: (sessionId: SessionId) => void
 }
 
-function appendDraftAfterTokenConsume(ctx: ClientContext, sessionId: SessionId, prompt: string): void {
-  setTimeout(() => {
+function appendDraftAfterTokenConsume(
+  ctx: ClientContext,
+  sessionId: SessionId,
+  prompt: string,
+  pendingTimers: Set<ReturnType<typeof setTimeout>>,
+): void {
+  const timer = setTimeout(() => {
+    pendingTimers.delete(timer)
     const sessions = ctx.get('sessions')
     const conversation = ctx.get('conversation')
     const binding = sessions?.binding(sessionId)
@@ -59,6 +65,7 @@ function appendDraftAfterTokenConsume(ctx: ClientContext, sessionId: SessionId, 
       /* @silent-catch: composer session may have closed before deferred draft append */
     }
   }, 0)
+  pendingTimers.add(timer)
 }
 
 /** 将 `/research-defaults` 命令底层回执串转译为用户可读的本地化错误提示（BUG-722）。 */
@@ -136,6 +143,11 @@ export function registerResearchCommands(ctx: ClientContext, deps: ResearchComma
   ;(ctx as unknown as {
     inject(names: readonly string[], callback: (scoped: ClientContext & { readonly commandUi: CommandUiContract }) => void): void
   }).inject(['commandUi'], (scoped) => {
+    const pendingDraftTimers = new Set<ReturnType<typeof setTimeout>>()
+    scoped.effect(() => () => {
+      for (const timer of pendingDraftTimers) clearTimeout(timer)
+      pendingDraftTimers.clear()
+    }, 'deep-research-pack: clear pending slash command draft timers')
     scoped.effect(() => {
       const ui = scoped.commandUi as unknown as {
         candidates?: (
@@ -263,7 +275,7 @@ export function registerResearchCommands(ctx: ClientContext, deps: ResearchComma
         })),
         onSelect: (option, session) => {
           const prompt = buildLensDraftInstruction(option.id, option.label, t)
-          appendDraftAfterTokenConsume(ctx, session.sessionId, prompt)
+          appendDraftAfterTokenConsume(ctx, session.sessionId, prompt, pendingDraftTimers)
         },
       },
     }), 'deep-research-pack: /lens command')
@@ -318,7 +330,7 @@ export function registerResearchCommands(ctx: ClientContext, deps: ResearchComma
               ? option.id.slice('builtin:'.length)
               : option.label
           const prompt = buildMethodDraftInstruction(methodName, t)
-          appendDraftAfterTokenConsume(ctx, session.sessionId, prompt)
+          appendDraftAfterTokenConsume(ctx, session.sessionId, prompt, pendingDraftTimers)
         },
       },
     }), 'deep-research-pack: /method command')

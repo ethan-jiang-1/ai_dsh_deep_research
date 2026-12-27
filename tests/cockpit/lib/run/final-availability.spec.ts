@@ -19,7 +19,7 @@ import {
 const DELIVERED = 'drt_demo/final/readable-v1.md'
 
 const codeOf = (error: unknown): string => {
-  const code: unknown = (error as { readonly code?: unknown } | null)?.code
+  const code: unknown = typeof error === 'object' && error !== null ? Reflect.get(error, 'code') : undefined
   return typeof code === 'string' ? code : ''
 }
 

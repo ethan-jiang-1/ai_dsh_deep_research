@@ -307,17 +307,18 @@ function findPlaneIsolationLeaks(
   const leaks: string[] = []
   for (const { rel, doc } of presetDocs) {
     for (const presetEntry of unwrapPatchRows(doc)) {
-      const entry = presetEntry as { id?: unknown; config?: { plugins?: unknown } } | null | undefined
-      const innerPlugins = entry?.config?.plugins
+      const entryCfg: unknown = typeof presetEntry === 'object' && presetEntry !== null ? Reflect.get(presetEntry, 'config') : undefined
+      const innerPlugins: unknown = typeof entryCfg === 'object' && entryCfg !== null ? Reflect.get(entryCfg, 'plugins') : undefined
       if (!Array.isArray(innerPlugins)) continue
       for (const row of innerPlugins) {
-        if (typeof (row as { id?: unknown } | null)?.id !== 'string') continue
-        const rowId = (row as { id: string }).id
+        const rawRowId: unknown = typeof row === 'object' && row !== null ? Reflect.get(row, 'id') : undefined
+        if (typeof rawRowId !== 'string') continue
         inspectedCount += 1
-        if (rootIds.has(rowId)) {
-          const entryId = typeof entry?.id === 'string' ? entry.id : '?'
-          const hit = `${rel}::${entryId} -> ${rowId}`
-          if (documentedBridges.has(rowId)) bridgeHits.push(hit)
+        if (rootIds.has(rawRowId)) {
+          const rawEntryId: unknown = typeof presetEntry === 'object' && presetEntry !== null ? Reflect.get(presetEntry, 'id') : undefined
+          const entryId = typeof rawEntryId === 'string' ? rawEntryId : '?'
+          const hit = `${rel}::${entryId} -> ${rawRowId}`
+          if (documentedBridges.has(rawRowId)) bridgeHits.push(hit)
           else leaks.push(hit)
         }
       }
@@ -401,9 +402,11 @@ test('⑥ isBrowserBundleFormatFalsePositive 过滤边界与 upstream vendor/dsh
 // 负例留证 2026-12-16：BUG-832——把 packages/deep-research-pack/cordis.patch.yml 的 retryableCodes 删掉 INVALID_TOOL_ARGUMENTS → 本用例（及 H3a）红；还原 → 绿。
 test('⑦ BUG-832：llm-deepseek retryPolicy.retryableCodes ⊇ vendor 默认集且保留 MALFORMED_RESPONSE', () => {
   const { tree } = composeLayers()
-  const row = tree.find(entry => entry.id === 'llm-deepseek') as { config?: { retryPolicy?: unknown } } | undefined
-  assert.ok(row?.config?.retryPolicy !== undefined, '组合树里 llm-deepseek 应有 retryPolicy 配置')
-  const resolved = resolveRetryPolicy(row.config.retryPolicy as Parameters<typeof resolveRetryPolicy>[0], 'llm-deepseek.retryPolicy')
+  const row = tree.find(entry => entry.id === 'llm-deepseek')
+  const rowConfig: unknown = row?.config
+  const retryPolicy: unknown = typeof rowConfig === 'object' && rowConfig !== null ? Reflect.get(rowConfig, 'retryPolicy') : undefined
+  assert.ok(retryPolicy !== undefined, '组合树里 llm-deepseek 应有 retryPolicy 配置')
+  const resolved = resolveRetryPolicy(retryPolicy as Parameters<typeof resolveRetryPolicy>[0], 'llm-deepseek.retryPolicy')
   const defaults = resolveRetryPolicy({ mode: 'normal' }, 'default.retryPolicy')
   assert.equal(resolved.mode, 'normal')
   assert.equal(defaults.mode, 'normal')

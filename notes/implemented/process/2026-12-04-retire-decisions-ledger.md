@@ -4,7 +4,7 @@ Status: implemented
 
 ## Problem
 
-在 [ADR 脉络与 DSH 原生 SSOT Note](./2026-12-04-adr-lineage-dsh-native-ssot.md) 落地活合同原地挂链、`notes/rejected/` 对称入链门禁与仓根 `.rgignore` 屏蔽 `notes/archived/` 后，仍保留的 `docs/decisions.md` 沦为夹在「活合同」与「`notes/` 正本」之间的夹生中间层，产生四重长期结构矛盾：
+在 [ADR 脉络与 DSH 原生 SSOT Note](../../archived/process/2026-12-04-adr-lineage-dsh-native-ssot.md) 落地活合同原地挂链、`notes/rejected/` 对称入链门禁与仓根 `.rgignore` 屏蔽 `notes/archived/` 后，仍保留的 `docs/decisions.md` 沦为夹在「活合同」与「`notes/` 正本」之间的夹生中间层，产生四重长期结构矛盾：
 
 1. **违反 `vendor/dsh` 的 `one home per fact` 根本原则**：实盘盘点全部 62 条活跃 D 号，无一条承载独占事实——每条都已有活合同或活跃 Note 承接；继续维护一张手写中央路由表，本质仍是上游明确否决的第二套手工索引（`vendor/dsh/.agents/notes/archived/process/2026-07-19-remove-generated-agent-note-index.md`）。
 2. **制造两跳割裂与双轨心智**：此前 26 篇核心活跃 Note 仅挂在原 `docs/decisions.md` 而未直链进所属合同页（如 `docs/architecture.md` 同一句内一侧直链 Note、另一侧两跳绕路 `#d30/#d31`）；同时「旧决定有 D 号、新决定不发 D 号」的规则会导致该表长期腐烂为“早期决定博物馆”，误导冷启动读者以为全仓红线都在表内。
@@ -61,6 +61,6 @@ Status: implemented
 
 ## Related
 
-- 部分取代 [ADR 脉络、全仓统一找法与 DSH 原生 SSOT Note](./2026-12-04-adr-lineage-dsh-native-ssot.md)（保留其 `.rgignore`、`rejected/` 对称入链与 `_backlog` 四出口负知识闭环，退役其中保留 `docs/decisions.md` 过渡表的分支）
+- 部分取代 [ADR 脉络、全仓统一找法与 DSH 原生 SSOT Note](../../archived/process/2026-12-04-adr-lineage-dsh-native-ssot.md)（保留其 `.rgignore`、`rejected/` 对称入链与 `_backlog` 四出口负知识闭环，退役其中保留 `docs/decisions.md` 过渡表的分支）
 - 冻结历史考古对照：[退役决策台账快照（D1–D65）](../../archived/process/2026-12-04-decisions-ledger-retired.md)
 - 承载契约与守卫：[docs/AGENTS.md](../../../docs/AGENTS.md) · [docs/README.md](../../../docs/README.md) · [AGENTS.md](../../../AGENTS.md) · [notes/AGENTS.md](../../AGENTS.md) · [docs-consistency.test.mjs](../../../tests/checks/repo/docs-consistency.test.ts) · [note-owner.mjs](../../../checks/lib/repo/note-owner.ts)

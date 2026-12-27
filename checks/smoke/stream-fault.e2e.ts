@@ -12,7 +12,7 @@
 import assert from 'node:assert/strict'
 import { Context } from '../../vendor/dsh/vendor/cordis/src/index.ts'
 import AgentLoop from '../../vendor/dsh/packages/core/agent-loop/src/index.ts'
-import { SessionId } from '../../vendor/dsh/packages/core/session/src/index.ts'
+import { SessionId, type SessionEvent } from '../../vendor/dsh/packages/core/session/src/index.ts'
 import DeepSeekAuth from '../../vendor/dsh/packages/account/deepseek-auth/src/index.ts'
 import { createUserMessage } from '../../vendor/dsh/packages/llm/llm/src/index.ts'
 import * as LlmDeepSeek from '../../vendor/dsh/packages/llm/llm-deepseek-api-key/src/index.ts'
@@ -25,7 +25,21 @@ import { retryEventsOf, turnEndErrorsOf } from '../lib/analyze/provider-errors.t
 const PREV_KEY = process.env.DEEPSEEK_API_KEY
 process.env.DEEPSEEK_API_KEY = 'sk-mock-loopback-key-not-a-real-secret'
 
-async function withLoopbackAgent({ sequence, maxRetries = 0, withRetryPlugin = false }, fn) {
+type MockSequence = Parameters<typeof startMockLlmServer>[0]['sequence']
+interface LoopbackHandle {
+  readonly events: SessionEvent[]
+  readonly sendTurn: (text: string) => Promise<void>
+  readonly jsonl: () => string
+}
+
+async function withLoopbackAgent(
+  { sequence, maxRetries = 0, withRetryPlugin = false }: {
+    readonly sequence: MockSequence
+    readonly maxRetries?: number
+    readonly withRetryPlugin?: boolean
+  },
+  fn: (handle: LoopbackHandle) => Promise<void>,
+): Promise<void> {
   const server = await startMockLlmServer({ sequence })
   const ctx = new Context()
   try {
@@ -33,7 +47,7 @@ async function withLoopbackAgent({ sequence, maxRetries = 0, withRetryPlugin = f
     // 0.3.0 起 llm-deepseek-api-key inject = ['llm', 'deepseekAuth']（迁移手册 09 §2.2）：组合缺
     // 认证服务时插件 pending → adapter 永不注册 → 每回合 NO_ADAPTER（BUG-848 的假红形态）。
     // mock key 经 launch env（无 credentials 服务挂载 → resolveCredentialRef 读环境）。
-    await ctx.plugin(DeepSeekAuth)
+    await ctx.plugin(DeepSeekAuth, undefined)
     await ctx.plugin(LlmDeepSeek, {
       baseURL: server.baseURL,
       retryPolicy: {
@@ -50,18 +64,18 @@ async function withLoopbackAgent({ sequence, maxRetries = 0, withRetryPlugin = f
       `deepseek-official adapter 未注册（组合缺认证面或 llm 面损坏）：${JSON.stringify(ctx.llm.listProviders())}`,
     )
     if (withRetryPlugin) await ctx.plugin(LlmRetry)
-    const events = []
-    ctx.on('session/event', (_session, event) => events.push(event))
-    const agent = await ctx.agentLoop.create(SessionId(`s-w5-${sequence[0]}`), {
+    const events: SessionEvent[] = []
+    ctx.on('session/event', (_session, event) => { events.push(event) })
+    const agent = await ctx.agentLoop.create(SessionId(`s-w5-${sequence[0] ?? 'empty'}`), {
       provider: 'deepseek-official',
       model: 'mock-model',
     })
-    const sendTurn = async (text) => {
+    const sendTurn = async (text: string): Promise<void> => {
       agent.followup(createUserMessage({ content: [{ type: 'text', text }], source: { kind: 'user' } }))
       await agent.whenIdle()
     }
     const jsonl = () => events.map(e => JSON.stringify(e)).join('\n')
-    await fn({ events, sendTurn, jsonl, server })
+    await fn({ events, sendTurn, jsonl })
   } finally {
     await Promise.allSettled([ctx.fiber.dispose(), server.close()])
   }
@@ -76,8 +90,10 @@ try {
     assert.equal(afterFault.code, 'MALFORMED_RESPONSE')
     const errs = turnEndErrorsOf(jsonl())
     assert.equal(errs.length, 1)
-    assert.equal(errs[0].code, 'MALFORMED_RESPONSE')
-    assert.match(errs[0].message, /event precedes message_start/i)
+    const firstErr = errs[0]
+    assert.ok(firstErr !== undefined)
+    assert.equal(firstErr.code, 'MALFORMED_RESPONSE')
+    assert.match(firstErr.message, /event precedes message_start/i)
 
     await sendTurn('recover next turn')
     const afterRecovery = streamFailureOf(events)
@@ -110,7 +126,7 @@ try {
     await sendTurn('trigger retry recovery')
     const retries = retryEventsOf(jsonl())
     assert.equal(retries.length, 1, `真 llm-retry 遇 server_error 必须产出 1 条 llm/retry 事件（实际 ${retries.length}）`)
-    assert.equal(retries[0].code, 'SERVER')
+    assert.equal(retries[0]?.code, 'SERVER')
     assert.equal(turnEndErrorsOf(jsonl()).length, 0, '重试成功后回合应正常结束，不得计入 turn/end error')
     assert.equal(streamFailureOf(events).dead, false, '重试成功后不得残留流死亡态')
   })
@@ -149,7 +165,9 @@ try {
     await sendTurn('trigger max_tokens')
     const ends = events.filter(e => e.type === 'turn/end')
     assert.equal(ends.length, 1)
-    assert.equal(ends[0]?.data?.reason?.kind, 'max-tokens', `max_tokens 必须产出 reason.kind=max-tokens（实际 ${JSON.stringify(ends[0]?.data)}）`)
+    const firstEnd = ends[0]
+    assert.ok(firstEnd !== undefined)
+    assert.equal(firstEnd.data.reason.kind, 'max-tokens', `max_tokens 必须产出 reason.kind=max-tokens（实际 ${JSON.stringify(firstEnd.data)}）`)
     assert.equal(turnEndErrorsOf(jsonl()).length, 0)
     assert.equal(streamFailureOf(events).dead, false)
   })
@@ -166,7 +184,7 @@ try {
       await sendTurn(`trigger ${fault} + retry recovery`)
       const retries = retryEventsOf(jsonl())
       assert.equal(retries.length, 1, `${fault} 必须产出 1 条 llm/retry（实际 ${retries.length}）`)
-      assert.equal(retries[0].code, code, `${fault} 的重试码应为 ${code}`)
+      assert.equal(retries[0]?.code, code, `${fault} 的重试码应为 ${code}`)
       assert.equal(turnEndErrorsOf(jsonl()).length, 0, `${fault} 重试成功后回合不得计入 turn/end error`)
       assert.equal(streamFailureOf(events).dead, false, `${fault} 重试恢复后不得残留流死亡态`)
     })

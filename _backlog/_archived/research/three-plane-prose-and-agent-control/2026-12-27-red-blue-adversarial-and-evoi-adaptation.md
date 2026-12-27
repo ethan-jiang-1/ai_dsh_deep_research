@@ -20,7 +20,7 @@ intent: 如实记录 Red Team A/B 抓出的蓝方初稿错误、优效/非劣效
 | 6 | 仅发现 3 处探针尺子缺陷 | 红队 B 额外挖出 7 处：幻影工具名 `lead_method_library_write`/`delete`、`spawn_teammate`、`eval_set_sha` 混入模型 ID、末轮掩盖 run 2 失败、`transcript-audit` `~/` 与 `multiedit` 盲区、`eval-stats.ts` 孤儿函数、`artifact-freshness.ts` 漏 3 项 | K3 |
 | 7 | `doc-budgets` 紧缺列表只提 4 份 | 漏 **`_backlog/AGENTS.md`（5,770/6,144 B = 93.91%，仅余 66 B）**，比 `tests/AGENTS.md` 更紧 | K4 |
 | 8 | `triggers.md` 陈旧行可直接批量删 | 仅确定 2 行已解决可删（`R46`/`R63`）；12 行活触发但事实陈旧须原地刷新（含 `R27` 448 行未超 500 行线、`R61` 553 行）；另 5 行历史观察项（`R09`/`R11`/`R15`/`R16`/`R17`）待人拍板去留 | K5 |
-| 9 | 需新建通用反膨胀 `notes/rejected/process/` Note | 门禁冻结令（`冻结新增纯文档/元数据 L0 门禁`）早已在 `docs/testing.md` §2.6 #4 与 `notes/implemented/testing/2026-12-05-quality-architecture-v2.md` 确立；再写通用反膨胀 Note 属于以膨胀治膨胀 | K6 |
+| 9 | 需新建通用反膨胀 `notes/rejected/process/` Note | 门禁冻结令（`冻结新增纯文档/元数据 L0 门禁`）早已在 `docs/testing.md` §2.6 #4 与 `notes/archived/testing/2026-12-05-quality-architecture-v2.md` 确立；再写通用反膨胀 Note 属于以膨胀治膨胀 | K6 |
 
 **二次可落地核查补正（落地前抽核）**：在红队 A/B 之后对 S1–S4 的每条未验假设补做源码直查，额外纠正 5 处执行陷阱——① S2b 真实 AST 爆炸半径为 `pack/src` 21 处（含 `src/host/dsh-seam.ts:67,80`）+ `tests/` 43 处，且棘轮 `type-escape-ratchet.ts` 禁增豁免与抬高 `seamCaps`；② `wave-execution-probe.ts:186` 的 `DSH_PERMISSION_MODE: 'danger-full-access'` 系嵌套 PTC 沙箱有意要求（`:13-15`），撤回删除建议；③ S4 的 `render-overlay`、`record-skill-golden --update`、`snapshot-replay.entry.ts --refresh-sidecars` 全程 100% keyless，无需因缺 key 暂缓；④ `tests/pack/contract/workers.spec.ts:69-71` 锁死了 `research-worker` 挂载 `critic` 技能目录（且 `research-wave.patch.yml:27` 亦挂）；⑤ `model.ts:65` 去掉 `entry as never` 必须同步修复 `library-fold.ts:374` 的严格相等空检查（`method-library-model.spec.ts:104-108` 不传 `legacyText`）。
 

@@ -35,7 +35,7 @@ Status: implemented
 
 - **消费者 import 图闭包白名单**：被否决。漏调 `maskMarkdownLines` 或裸读日志的新缺陷恰恰不 import 目标 helper，扫描 import 图看不见真正的违规者，反而把维护成本转嫁成手改白名单。
 - **把子进程 `mutation.e2e.ts` 塞进 `pre-commit` 或 Push CI**：被否决。单变异体冷起 Vitest 约数秒，会打爆本地 `< 15s` 提交预算与 CI `smoke-cost-budget`；改为提交期跑毫秒级蜕变与纯核四态矩阵，变异测试留在 Nightly 并提供 `--file` / `--id` 按需定向验。
-- **在 `guard-ledger` / bug 卡增加手写 `class` 字段与文字 DoD 清单**：被否决。与 [守卫账本主键否决 Note](../../rejected/process/2026-12-09-guard-ledger-mechanism-key.md) 及 [质量架构 v2 Note](./2026-12-05-quality-architecture-v2.md) 的元数据门禁冻结令冲突，且无法在写代码或提交时刻自动拦截缺陷。
+- **在 `guard-ledger` / bug 卡增加手写 `class` 字段与文字 DoD 清单**：被否决。与 [守卫账本主键否决 Note](../../rejected/process/2026-12-09-guard-ledger-mechanism-key.md) 及 [质量架构 v2 Note](../../archived/testing/2026-12-05-quality-architecture-v2.md) 的元数据门禁冻结令冲突，且无法在写代码或提交时刻自动拦截缺陷。
 
 ## Consequences
 
@@ -61,5 +61,5 @@ Status: implemented
 - [验证宪法](../../../docs/testing.md)（§2.11）
 - [quality-at-commit 调研归档](../../../_backlog/_archived/research/quality-at-commit/README.md)
 - [classics 批预防资产 Note](./2026-12-20-classics-prevention-assets.md)
-- [质量架构 v2 Note](./2026-12-05-quality-architecture-v2.md)
+- [质量架构 v2 Note](../../archived/testing/2026-12-05-quality-architecture-v2.md)
 - [守卫账本主键否决 Note](../../rejected/process/2026-12-09-guard-ledger-mechanism-key.md)

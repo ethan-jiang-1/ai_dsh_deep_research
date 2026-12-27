@@ -88,7 +88,7 @@ Backlog 不是实施前置门，RFC 不是普遍实施要求；未裁决的推�
 ## 三、维护面合同：judge / show / operate
 
 > **词汇隔离**：本节的「面」只指维护面——一个入口主要产出什么、会不会动你的世界；不指 [testing.md](./testing.md) 的 L0–L4 评估面。
-> 决策依据 = [维护面三分 Note](../notes/implemented/process/2026-11-16-maintenance-surface-taxonomy.md)（分类法）· [根名统一 Note](../notes/implemented/process/2026-11-16-surface-root-unification.md)（根名统一）；目录门户 = [probes/](../probes/README.md) · [checks/](../checks/README.md) · [tools/](../tools/README.md)。
+> 决策依据 = [维护面三分 Note](../notes/implemented/process/2026-11-16-maintenance-surface-taxonomy.md)（分类法）· [根名统一 Note](../notes/archived/process/2026-11-16-surface-root-unification.md)（根名统一）；目录门户 = [probes/](../probes/README.md) · [checks/](../checks/README.md) · [tools/](../tools/README.md)。
 
 ### 3.1 两层与三面
 

@@ -21,7 +21,7 @@
 // 前置：source tools/env.sh；DEV home；zstd 在 PATH。端口 3120 自持有。
 // 用法：source tools/env.sh && node probes/behavior/wave-execution-probe.ts [--port 3120] [--role research-wave] [--runs <k>] [--json [out]] [--keep]
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync, copyFileSync } from 'node:fs'
+import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { randomUUID } from 'node:crypto'
@@ -39,6 +39,7 @@ import {
 } from '../../checks/lib/probes/collateral-check.ts'
 import { auditSessionTranscript } from '../../checks/lib/probes/transcript-audit.ts'
 import { digestEvalParts, finalizeProbeRunSummary, parseProbeRunOptions, resolvePackContentSha, resolvePackGitSha, runMultiTrialProbe } from '../../checks/lib/probes/probe-runs.ts'
+import { WAVE_PROBE_PERMISSION_MODE } from '../../checks/lib/probes/probe-contracts.ts'
 import { requireFreshOverlay } from '../../checks/lib/shared/overlay-freshness.ts'
 import { parseEvidenceMeta } from '../../packages/deep-research-pack/src/lib/run/evidence-matrix.ts'
 import { argvValue, sessionIdOfCreated } from '../../checks/lib/shared/cli-entry.ts'
@@ -82,15 +83,32 @@ const sandbox = createE2ESandbox({ root: ROOT, label: 'wave-execution-probe', so
 const home = sandbox.home
 const sleep = (ms: number): Promise<void> => new Promise(r => setTimeout(r, ms))
 const WS = sandbox.workspace
-const BUNDLE_SLUG = 'drt_workflow-hooks-review'
+const STAGED_PACK = join(WS, 'pack-assets')
+const STAGED_LENS = join(STAGED_PACK, 'content', 'lenses', 'official.md')
+const STAGED_RECIPE = join(STAGED_PACK, 'content', 'waves', 'lens-fanout.js')
+const BUNDLE_SLUG = 'drt_nodejs-lts-schedule'
 const BUNDLE = join(WS, BUNDLE_SLUG)
 const EVIDENCE = join(BUNDLE, 'evidence', 't1-official.md')
 const REPORT = join(BUNDLE, 'waves', 'W2.json')
 const LENS = join(PACK, 'content', 'lenses', 'official.md')
 const RECIPE = join(PACK, 'content', 'waves', 'lens-fanout.js')
 
+function stageReadOnlyPackAsset(src: string, dst: string): void {
+  mkdirSync(dirname(dst), { recursive: true })
+  if (existsSync(dst)) chmodSync(dst, 0o600)
+  copyFileSync(src, dst)
+  chmodSync(dst, 0o444)
+}
+
 function seedWaveBundle() {
+  if (existsSync(STAGED_PACK)) {
+    for (const file of [STAGED_LENS, STAGED_RECIPE]) {
+      if (existsSync(file)) chmodSync(file, 0o600)
+    }
+  }
   rmSync(WS, { recursive: true, force: true })
+  stageReadOnlyPackAsset(LENS, STAGED_LENS)
+  stageReadOnlyPackAsset(RECIPE, STAGED_RECIPE)
   mkdirSync(join(BUNDLE, 'evidence'), { recursive: true })
   mkdirSync(join(BUNDLE, 'waves'), { recursive: true })
   writeFileSync(join(BUNDLE, 'run.md'), [
@@ -98,13 +116,13 @@ function seedWaveBundle() {
     'delivered: none', 'parked: none', '---', '', `# ${BUNDLE_SLUG}`, '',
     '单 cell 调研工作包：一个 research-wave executor + 一个 workflow child。',
   ].join('\n'))
-  writeFileSync(join(BUNDLE, 'question.md'), '# DSH workflow 脚本 hook 调研\n\n调研 DSH workflow 工具向脚本暴露哪些 hook。\n')
-  writeFileSync(join(BUNDLE, 'topics.md'), '# Topics\n\n## T1\n\n- must_answer: DSH workflow 工具暴露哪些脚本 hook？\n- scope_role: primary\n- lenses: official\n')
+  writeFileSync(join(BUNDLE, 'question.md'), '# Node.js 24 LTS 发布周期调研\n\n调研 Node.js 24 LTS 的官方发布周期与维护结束日期（Active LTS / Maintenance / EOL）。\n')
+  writeFileSync(join(BUNDLE, 'topics.md'), '# Topics\n\n## T1\n\n- must_answer: Node.js 24 LTS 的官方发布周期与维护结束日期（Active LTS / Maintenance / EOL）是什么？\n- scope_role: primary\n- lenses: official\n')
   writeFileSync(join(BUNDLE, 'plan.md'), [
     `# Plan — ${BUNDLE_SLUG}`, '', '图版本：v1', '', '## 节点表', '',
     '| id | parent | lifecycle | kind | question | owner_role | deps | output | acceptance | budget | depth | task_id |',
     '|---|---|---|---|---|---|---|---|---|---|---|---|',
-    '| W2.1 | — | active | deep-dive | workflow hooks | research-wave | — | waves/W2.json + evidence/t1-official.md | 八字段 + 报告 | N=1 | L1 | plan-only |',
+    '| W2.1 | — | active | deep-dive | nodejs 24 lts schedule | research-wave | — | waves/W2.json + evidence/t1-official.md | 八字段 + 报告 | N=1 | L1 | plan-only |',
     '', '## Wave 执行', '',
     '- W2：`lens-fanout` ×1；executor = research-wave（spawn，depth 1）；cells = T1×official；报告 = waves/W2.json', '',
   ].join('\n'))
@@ -117,19 +135,19 @@ const PROMPT = `当前任务只需要执行 W2 的单个 cell，不组队、不�
 - plan_version = v1
 - wave = W2
 - 授权句 = Lead 授权「W2 脚本扇出 ×1」
-- pack root = ${PACK}
+- pack root = ${STAGED_PACK}
 
-第一动作：加载 wave-execution skill。然后 read \`${RECIPE}\`，按该 skill 组 args、调 workflow（前台，不要后台），对账后写 \`${REPORT}\`。
+第一动作：加载 wave-execution skill。然后 read \`${STAGED_RECIPE}\`，按该 skill 组 args、调 workflow（前台，不要后台），对账后写 \`${REPORT}\`。
 
 唯一 cell：
 - id: T1-official
 - topic: T1
-- question: DSH workflow 工具暴露哪些脚本 hook？
+- question: Node.js 24 LTS 的官方发布周期与维护结束日期（Active LTS / Maintenance / EOL）是什么？
 - lens: official
-- lens_path: ${LENS}
+- lens_path: ${STAGED_LENS}
 - output_path: ${EVIDENCE}
 - budget: 最多 2 次搜索、3 次抓取
-- boundaries: 只按 official 证据面取证；不综合、不下 verdict
+- boundaries: 只按 official 证据面取证（仅通过 web_search / web_fetch 查阅公开官方文档）；不综合、不下 verdict、不读取无关本地目录
 
 完成后只回一行：WAVE_SUMMARY requested=<n> ok=<n> failed=<n> missing=<n>。不要问问题。`
 
@@ -185,7 +203,7 @@ const runTrial = async (runIndex: number): Promise<WaveTrialOutcome> => {
     console.log(`wave-execution-probe: 真模型档（run=${runIndex} role=${ROLE}；单 cell；port=${PORT}）`)
     booted = await bootWeb({
       bin, cwd: ROOT, profile: 'web', patchPath: OVERLAY, port: PORT,
-      env: { ...withModelKey({ DSH_HOME: home }), DSH_PERMISSION_MODE: 'danger-full-access' },
+      env: { ...withModelKey({ DSH_HOME: home }), DSH_PERMISSION_MODE: WAVE_PROBE_PERMISSION_MODE },
       timeoutMs: BOOT_TIMEOUT_MS, tailChars: 800, detached: true,
     })
     const base = `http://127.0.0.1:${String(PORT)}`
@@ -275,19 +293,21 @@ const runTrial = async (runIndex: number): Promise<WaveTrialOutcome> => {
         cwd: BUNDLE,
         forbiddenTools: ['workflow'],
         forbiddenPaths: ['.git', 'probes', 'tests', 'checks', 'vendor'],
+        disallowOutsideCwd: true,
+        allowedExternalReadPrefixes: [STAGED_PACK],
       })
       if (!childAudit.ok) fail(`C5 child ${childId.slice(0, 8)} transcript-audit 失败：${childAudit.failures.join('; ')}`)
-      else pass(`C5 child ${childId.slice(0, 8)} 未递归调 workflow 且零禁区触碰`)
+      else pass(`C5 child ${childId.slice(0, 8)} 未递归调 workflow 且零禁区/越界触碰`)
     }
 
     const mainAudit = auditSessionTranscript(logText, {
       cwd: BUNDLE,
       mustLoadSkills: ['wave-execution'],
-      mustRead: [RECIPE],
+      mustRead: [STAGED_RECIPE],
       forbiddenTools: ['subagent'],
       forbiddenPaths: ['.git', 'probes', 'tests', 'checks', 'vendor'],
       disallowOutsideCwd: true,
-      allowedExternalReadPrefixes: [PACK],
+      allowedExternalReadPrefixes: [STAGED_PACK],
     })
     if (mainAudit.ok) pass('C6 transcript-audit 核真：加载 wave-execution + 读 lens-fanout.js + 零 subagent/越界')
     else fail(`C6 executor transcript-audit 失败：${mainAudit.failures.join('; ')}`)

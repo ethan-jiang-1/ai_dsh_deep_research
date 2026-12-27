@@ -174,7 +174,10 @@ test('N2：guards 研究作用域短路——deals 会话连败 9 次与调工�
     }
     const leadBlocked = await runTool('deals_probe_ok', leadAgent, 'lead-blocked-after-8')
     assert.equal(leadBlocked.isError, true, 'lead 研究预设达到 8 次连败后应被深研熔断拦截')
-    assert.equal((leadBlocked.error as { info?: { code?: string } } | undefined)?.info?.code, 'TOOL_FAILURE_CIRCUIT_OPEN')
+    const leadErrInfo: unknown = typeof leadBlocked.error === 'object' && leadBlocked.error !== null
+      ? Reflect.get(leadBlocked.error, 'info')
+      : undefined
+    assert.equal(typeof leadErrInfo === 'object' && leadErrInfo !== null ? Reflect.get(leadErrInfo, 'code') : undefined, 'TOOL_FAILURE_CIRCUIT_OPEN')
 
     await guardsFiber.dispose()
   } finally {

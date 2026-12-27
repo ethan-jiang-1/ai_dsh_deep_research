@@ -5,6 +5,7 @@
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { FollowTarget, JournalFrame } from './status-types.ts'
 import { ownSessionEventsOf } from '../../lib/events/journal-wire.ts'
+import { isRecord } from '../../lib/shared/text-fold.ts'
 import { methodLibraryCoachEventOf, type MethodLibraryCoachEvent } from '../../lib/method-library/method-library-events.ts'
 
 /** 一条 follow 流（组件注入面 + 内部消费共用同一形状）。 */
@@ -118,7 +119,7 @@ export async function hasUserMessage(follow: Follow, sessionId: SessionId): Prom
   const controller = new AbortController()
   try {
     for await (const frame of follow(sessionId, controller.signal)) {
-      if (frame.kind === 'history') return frame.events.some(event => (event as { type?: string } | null)?.type === 'user/message')
+      if (frame.kind === 'history') return frame.events.some(event => isRecord(event) && event.type === 'user/message')
       return false
     }
   } catch {

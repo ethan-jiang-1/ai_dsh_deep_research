@@ -52,24 +52,45 @@ function sha256File(path: string): string {
   return createHash('sha256').update(readFileSync(path)).digest('hex')
 }
 
+interface McpInitResult {
+  readonly serverInfo?: { readonly name?: string }
+  readonly instructions?: string
+  readonly capabilities?: { readonly tools?: { readonly listChanged?: boolean } }
+}
+interface McpToolsListResult {
+  readonly tools: Array<{ readonly name: string; readonly inputSchema: Record<string, unknown>; readonly outputSchema?: Record<string, unknown> }>
+}
+interface McpBriefReportResult {
+  readonly view?: string
+  readonly localPaths?: unknown
+  readonly content?: string
+  readonly resourceUri?: string
+}
+interface McpResourceReadResult { readonly contents?: Array<{ readonly text?: string }> }
+interface McpListResult { readonly total?: number }
+interface PackageDepsManifest { readonly dependencies?: Record<string, string> }
+interface IncludeModuleLike { readonly parseEntryYaml: (text: string) => unknown }
+interface PatchInsertRow { readonly insert?: Array<{ readonly id?: string; readonly name?: string; readonly config?: Record<string, unknown> }> }
+
+function objProp(value: unknown, key: string): unknown {
+  return typeof value === 'object' && value !== null ? Reflect.get(value, key) : undefined
+}
+
 function lastToolResults(body: unknown): Array<{ toolUseId: string; content: string; isError: boolean }> {
-  if (typeof body !== 'object' || body === null) return []
-  const messages = (body as { messages?: unknown[] }).messages
+  const messages = objProp(body, 'messages')
   if (!Array.isArray(messages)) return []
   const out: Array<{ toolUseId: string; content: string; isError: boolean }> = []
   for (const msg of messages) {
-    if (typeof msg !== 'object' || msg === null) continue
-    const content = (msg as { content?: unknown }).content
+    const content = objProp(msg, 'content')
     if (!Array.isArray(content)) continue
     for (const block of content) {
-      if (typeof block !== 'object' || block === null) continue
-      if ((block as { type?: string }).type !== 'tool_result') continue
-      const raw = (block as { content?: unknown }).content
-      const rawToolUseId = (block as { tool_use_id?: unknown }).tool_use_id
+      if (objProp(block, 'type') !== 'tool_result') continue
+      const raw = objProp(block, 'content')
+      const rawToolUseId = objProp(block, 'tool_use_id')
       out.push({
         toolUseId: typeof rawToolUseId === 'string' ? rawToolUseId : '',
         content: typeof raw === 'string' ? raw : JSON.stringify(raw ?? ''),
-        isError: (block as { is_error?: boolean }).is_error === true,
+        isError: objProp(block, 'is_error') === true,
       })
     }
   }
@@ -77,17 +98,15 @@ function lastToolResults(body: unknown): Array<{ toolUseId: string; content: str
 }
 
 function firstUserPromptText(body: unknown): string {
-  if (typeof body !== 'object' || body === null) return ''
-  const messages = (body as { messages?: unknown[] }).messages
+  const messages = objProp(body, 'messages')
   if (!Array.isArray(messages)) return ''
   for (const msg of messages) {
-    if (typeof msg !== 'object' || msg === null) continue
-    if ((msg as { role?: string }).role !== 'user') continue
-    const content = (msg as { content?: unknown }).content
+    if (objProp(msg, 'role') !== 'user') continue
+    const content = objProp(msg, 'content')
     if (typeof content === 'string') return content
     if (Array.isArray(content)) {
       const texts = content
-        .filter((b): b is { type: string; text: string } => typeof b === 'object' && b !== null && (b as { type?: string }).type === 'text' && typeof (b as { text?: unknown }).text === 'string')
+        .filter((b): b is { type: string; text: string } => objProp(b, 'type') === 'text' && typeof objProp(b, 'text') === 'string')
         .map(b => b.text)
         .filter(t => !t.includes('<system-reminder>'))
       if (texts.length > 0) return texts.join('\n')
@@ -97,15 +116,13 @@ function firstUserPromptText(body: unknown): string {
 }
 
 function countUserPromptsInBody(body: unknown): number {
-  if (typeof body !== 'object' || body === null) return 0
-  const messages = (body as { messages?: unknown[] }).messages
+  const messages = objProp(body, 'messages')
   if (!Array.isArray(messages)) return 0
   let count = 0
   for (const msg of messages) {
-    if (typeof msg !== 'object' || msg === null) continue
-    if ((msg as { role?: string }).role !== 'user') continue
-    const content = (msg as { content?: unknown }).content
-    if (Array.isArray(content) && content.some(b => typeof b === 'object' && b !== null && (b as { type?: string }).type === 'tool_result')) {
+    if (objProp(msg, 'role') !== 'user') continue
+    const content = objProp(msg, 'content')
+    if (Array.isArray(content) && content.some(b => objProp(b, 'type') === 'tool_result')) {
       continue
     }
     count += 1
@@ -428,7 +445,7 @@ async function runSdkWireSuite(dshBin: string): Promise<void> {
     const pendingQuestionIdC = suspendedC.pendingQuestion.questionId
     await assert.rejects(
       () => service.answer({ jobId: jobC.jobId, action: 'use_recommended', questionId: pendingQuestionIdC }),
-      (err: unknown) => err instanceof Error && (err as { code?: string }).code === 'NO_RECOMMENDED_ANSWER',
+      (err: unknown) => err instanceof Error && objProp(err, 'code') === 'NO_RECOMMENDED_ANSWER',
     )
 
     await service.answer({
@@ -543,15 +560,13 @@ async function runMcpWireSuite(dshBin: string): Promise<void> {
     protocolVersion: '2025-03-26',
     capabilities: {},
     clientInfo: { name: 't2-client-1', version: '2.0.0' },
-  }) as { serverInfo?: { name?: string }; instructions?: string; capabilities?: { tools?: { listChanged?: boolean } } }
+  }) as McpInitResult
   assert.equal(init1.serverInfo?.name, 'dsh-deep-research-mcp')
   assert.equal(init1.instructions ?? '', '', 'T2-A (N9) serverInfo.instructions 必须严格为 0 字节')
   assert.equal(init1.capabilities?.tools?.listChanged, false, 'T2-A capabilities.tools.listChanged 必须为 false')
   client1.notify('notifications/initialized')
 
-  const listed = await client1.rpc('tools/list') as {
-    tools: Array<{ name: string; inputSchema: Record<string, unknown>; outputSchema?: Record<string, unknown> }>
-  }
+  const listed = await client1.rpc('tools/list') as McpToolsListResult
   assert.deepEqual(
     listed.tools.map(t => t.name).sort(),
     ['research_answer', 'research_inquire', 'research_list', 'research_report', 'research_status'],
@@ -576,17 +591,13 @@ async function runMcpWireSuite(dshBin: string): Promise<void> {
   }
   assert.equal(st.status, 'delivered')
   // N20：默认 brief 报告不含本机绝对路径，且 MCP Resources 可读
-  const briefReport = await client1.callTool('research_report', { jobId: firstJobId }) as {
-    view?: string; localPaths?: unknown; content?: string; resourceUri?: string
-  }
+  const briefReport = await client1.callTool('research_report', { jobId: firstJobId }) as McpBriefReportResult
   assert.equal(briefReport.view, 'brief')
   assert.equal(briefReport.localPaths, undefined, 'T2-A (N20) 默认不得暴露 localPaths')
   assert.equal((briefReport.content ?? '').includes(jobsRoot), false, 'T2-A (N20) 正文/尾注不得泄露本机路径')
-  const resRead = await client1.rpc('resources/read', { uri: briefReport.resourceUri ?? `deep-research://jobs/${firstJobId}/report` }) as {
-    contents?: Array<{ text?: string }>
-  }
+  const resRead = await client1.rpc('resources/read', { uri: briefReport.resourceUri ?? `deep-research://jobs/${firstJobId}/report` }) as McpResourceReadResult
   assert.ok((resRead.contents?.[0]?.text ?? '').includes('T2 幂等重连课题'))
-  const jobsListed = await client1.callTool('research_list', { limit: 5 }) as { total?: number }
+  const jobsListed = await client1.callTool('research_list', { limit: 5 }) as McpListResult
   assert.equal(jobsListed.total, 1)
   await client1.closeEof()
 
@@ -860,9 +871,7 @@ function runCleanroomSuite(): void {
     assert.ok(existsSync(join(mcpPkgRoot, 'sandbox', 'examples', 'deals-butler.overlay.yml')), 'T3 mcp tarball 缺 deals-butler.overlay.yml')
     assert.ok(existsSync(join(mcpPkgRoot, 'LICENSE')), 'T3 mcp tarball 缺 LICENSE')
     assert.equal(existsSync(join(mcpPkgRoot, 'src')), false, 'T3 mcp tarball 不应打包源码 src/')
-    const packedMcpPkg = JSON.parse(readFileSync(join(mcpPkgRoot, 'package.json'), 'utf8')) as {
-      dependencies?: Record<string, string>
-    }
+    const packedMcpPkg = JSON.parse(readFileSync(join(mcpPkgRoot, 'package.json'), 'utf8')) as PackageDepsManifest
     assert.ok(
       !JSON.stringify(packedMcpPkg.dependencies ?? {}).includes('workspace:'),
       'T3 mcp tarball 的依赖仍是 workspace 协议（应使用 pnpm pack 改写）',
@@ -914,9 +923,7 @@ function runCleanroomSuite(): void {
     const installedMcpBin = join(consumerDir, 'node_modules', 'dsh-deep-research-mcp', 'lib', 'index.js')
     assert.ok(existsSync(installedMcpBin), 'T3 安装树缺 dsh-deep-research-mcp/lib/index.js')
     assert.ok(existsSync(join(consumerDir, 'node_modules', 'dsh-deep-research-pack', 'package.json')), 'T3 安装树缺 pack 依赖')
-    const installedMcpPkg = JSON.parse(readFileSync(join(consumerDir, 'node_modules', 'dsh-deep-research-mcp', 'package.json'), 'utf8')) as {
-      dependencies?: Record<string, string>
-    }
+    const installedMcpPkg = JSON.parse(readFileSync(join(consumerDir, 'node_modules', 'dsh-deep-research-mcp', 'package.json'), 'utf8')) as PackageDepsManifest
     assert.ok(
       !JSON.stringify(installedMcpPkg.dependencies ?? {}).includes('workspace:'),
       'T3 安装树的依赖仍是 workspace 协议',
@@ -943,10 +950,8 @@ function runCleanroomSuite(): void {
     assert.ok(sIdx >= 0 && eIdx > sIdx, `T3 doctor 未输出 stdio overlay YAML：\n${doctorOut}`)
     const yamlText = doctorOut.slice(sIdx + markerStart.length, eIdx)
     const req = createRequire(import.meta.url)
-    const includeMod = req(join(ROOT, 'vendor', 'dsh', 'vendor', 'include', 'lib', 'index.js')) as {
-      parseEntryYaml: (text: string) => unknown
-    }
-    const parsed = includeMod.parseEntryYaml(yamlText) as Array<{ insert?: Array<{ id?: string; name?: string; config?: Record<string, unknown> }> }>
+    const includeMod = req(join(ROOT, 'vendor', 'dsh', 'vendor', 'include', 'lib', 'index.js')) as IncludeModuleLike
+    const parsed = includeMod.parseEntryYaml(yamlText) as PatchInsertRow[]
     assert.ok(Array.isArray(parsed) && parsed.length === 1)
     const first = parsed[0]
     assert.ok(first !== undefined && Array.isArray(first.insert))
@@ -972,9 +977,10 @@ function runCleanroomSuite(): void {
         },
       )
     } catch (error) {
-      const err = error as { status?: number; stdout?: string }
-      missingExitCode = err.status ?? 1
-      missingStdout = err.stdout ?? ''
+      const errStatus = objProp(error, 'status')
+      const errStdout = objProp(error, 'stdout')
+      missingExitCode = typeof errStatus === 'number' ? errStatus : 1
+      missingStdout = typeof errStdout === 'string' ? errStdout : ''
     }
     assert.equal(missingExitCode, 2, `T3 (N14) 缺前置 doctor 必须 exit 2，实得 ${missingExitCode}`)
     assert.ok(missingStdout.includes('FAIL  dsh-binary:'), 'T3 (N14) 未点名缺 dsh-binary')

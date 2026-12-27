@@ -12,7 +12,7 @@ import { accessSync, constants, existsSync, mkdtempSync, readFileSync, rmSync, s
 import { homedir, tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { satisfiesVersion } from 'dsh-deep-research-pack/domain'
-import { ensureSdkProfile, resolveInstalledPackDir } from './bootstrap.ts'
+import { ensureSdkProfile, resolveInstalledPackDir, tarballEntryProblem } from './bootstrap.ts'
 import { FakeResearchRunner } from './fake-runner.ts'
 import { ResearchService } from './service.ts'
 import { credentialStatus } from './credential-status.ts'
@@ -133,19 +133,8 @@ function validatePackTarball(abs: string): PackShape {
   const scratch = mkdtempSync(join(tmpdir(), 'dsh-mcp-doctor-pack-'))
   try {
     try {
-      const listing = execFileSync('tar', ['-tzvf', abs], { encoding: 'utf8', stdio: 'pipe', timeout: 30_000 })
-      for (const line of listing.split('\n')) {
-        const trimmed = line.trim()
-        if (trimmed === '') continue
-        const typeChar = trimmed[0]
-        if (typeChar === 'l' || typeChar === 'h' || typeChar === 'b' || typeChar === 'c' || typeChar === 'p') {
-          return { ok: false, detail: `tarball contains forbidden link/special entry: ${trimmed}` }
-        }
-        const entryPath = /\s(\S+)$/.exec(trimmed)?.[1] ?? ''
-        if (entryPath.startsWith('/') || entryPath.split('/').includes('..')) {
-          return { ok: false, detail: `tarball contains unsafe path: ${entryPath}` }
-        }
-      }
+      const problem = tarballEntryProblem(abs)
+      if (problem !== null) return { ok: false, detail: `tarball contains ${problem}` }
       execFileSync('tar', ['--no-same-owner', '-xzf', abs, '-C', scratch], { stdio: 'pipe', timeout: 30_000 })
     } catch (error) {
       return { ok: false, detail: `cannot extract tarball (${error instanceof Error ? error.message : String(error)})` }

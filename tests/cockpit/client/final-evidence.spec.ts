@@ -531,7 +531,8 @@ test('BUG-937 ResearchEvidenceTab：copy 后 1.6s 内 insert，copy 反馈仍按
 })
 
 test('BUG-937 ResearchEvidenceTab：insert 后 1.6s 内 copy，insert 反馈仍按时复位；地址变化立即复位', async () => {
-  const tree = structuredClone(BUNDLE) as typeof BUNDLE & { drt_demo: { evidence: { 'e2.md': string } } }
+  type ExtendedBundle = typeof BUNDLE & { drt_demo: { evidence: Record<string, string> } }
+  const tree: ExtendedBundle = structuredClone(BUNDLE)
   tree.drt_demo.evidence['e2.md'] = '---\nquality: A\nsource_tier: primary\n---\n# 第二张证据卡\n正文。\n'
   const run = makeMaliciousRunSource({ tree })
   Object.defineProperty(navigator, 'clipboard', {

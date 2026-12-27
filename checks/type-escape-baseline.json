@@ -2022,14 +2022,6 @@
       "approvedBy": "user-2026-12-27-health-gap-remediation"
     },
     {
-      "file": "tests/vendor/bundle-composition.vendor.spec.ts",
-      "fingerprint": "86db87de7183f2845e77e9d6d3939006e260054aa927ca97cf50b88d3fd2f6ab",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
-      "owner": "repo-maintainers",
-      "expiresAt": "2027-06-30",
-      "approvedBy": "user-2026-12-27-health-gap-remediation"
-    },
-    {
       "file": "tests/vendor/preset-switch.vendor.spec.ts",
       "fingerprint": "67977a3c42121db47b46078aa8e82460c57a8c2f8303994a045240e871e4295a",
       "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",

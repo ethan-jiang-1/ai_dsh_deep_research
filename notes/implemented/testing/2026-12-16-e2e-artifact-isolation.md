@@ -43,5 +43,5 @@ Status: implemented
 
 - [runtime-layout 合同](../../../docs/contracts/runtime-layout.md)（隔离与清理正本）
 - [验证宪法](../../../docs/testing.md)（§2.4 E2E 雷达宪章）
-- [E2E 发现雷达与 DSH 原语下沉 Note](./2026-11-29-e2e-as-radar-dsh-native-assets.md)
+- [E2E 发现雷达与 DSH 原语下沉 Note](../../archived/testing/2026-11-29-e2e-as-radar-dsh-native-assets.md)
 - [e2e-sandbox.ts](../../../checks/lib/harness/e2e-sandbox.ts)

@@ -2,7 +2,7 @@
 
 Status: implemented
 
-> Supersedes（局部裁决）: [质量架构 v2 Note](./2026-12-05-quality-architecture-v2.md) 中关于「保留 `node:test` + `.mjs` 与仅对核心子集跑 `tsc`」的局部阶段安排 · [DSH 0.2.2 五件套 Note](./2026-12-07-dsh-022-dev-tooling-adoption.md) 与 [DSH 0.2.2 第二轮六件套 Note](./2026-12-07-dsh-022-dev-tooling-round2.md) 中关于测试继续留在 `node:test` + `checkJs` 基线棘轮的过渡方案（两份 Note 其余工具链采纳决策保持有效）。
+> Supersedes（局部裁决）: [质量架构 v2 Note](../../archived/testing/2026-12-05-quality-architecture-v2.md) 中关于「保留 `node:test` + `.mjs` 与仅对核心子集跑 `tsc`」的局部阶段安排 · [DSH 0.2.2 五件套 Note](../../archived/testing/2026-12-07-dsh-022-dev-tooling-adoption.md) 与 [DSH 0.2.2 第二轮六件套 Note](../../archived/testing/2026-12-07-dsh-022-dev-tooling-round2.md) 中关于测试继续留在 `node:test` + `checkJs` 基线棘轮的过渡方案（两份 Note 其余工具链采纳决策保持有效）。
 
 ## Problem
 
@@ -47,4 +47,4 @@ Status: implemented
 - 前序阶段 Note：[ts-01 产品面 100% 对齐与停血线](../process/2026-12-07-ts-01-product-alignment-and-stop-bleeding.md)
 - 活合同锚点：[docs/testing.md](../../../docs/testing.md) · [docs/contracts/code-discipline.md](../../../docs/contracts/code-discipline.md) · [docs/architecture.md](../../../docs/architecture.md)
 - 调研基线：typescript-alignment-with-vendor-dsh（`_backlog/_archived/research/typescript-alignment-with-vendor-dsh/README.md`）
-- 被局部取代的前序 Note：[质量架构 v2](./2026-12-05-quality-architecture-v2.md) · [DSH 0.2.2 五件套](./2026-12-07-dsh-022-dev-tooling-adoption.md) · [DSH 0.2.2 第二轮六件套](./2026-12-07-dsh-022-dev-tooling-round2.md)
+- 被局部取代的前序 Note：[质量架构 v2](../../archived/testing/2026-12-05-quality-architecture-v2.md) · [DSH 0.2.2 五件套](../../archived/testing/2026-12-07-dsh-022-dev-tooling-adoption.md) · [DSH 0.2.2 第二轮六件套](../../archived/testing/2026-12-07-dsh-022-dev-tooling-round2.md)

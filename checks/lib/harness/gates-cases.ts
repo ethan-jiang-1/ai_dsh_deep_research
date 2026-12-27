@@ -1292,13 +1292,14 @@ export const CASES = [
     const pkgPath = join(dir, 'packages', 'deep-research-pack', 'package.json')
     const parsed: unknown = JSON.parse(readFileSync(pkgPath, 'utf8'))
     if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('package.json 不是对象')
-    const pkg = parsed as { peerDependencies?: Record<string, string> }
-    const peers = pkg.peerDependencies ?? {}
-    const range = peers['@deepseek-ai/dsh-tool-session-query']
+    const rawPeers: unknown = Reflect.get(parsed, 'peerDependencies')
+    if (rawPeers === null || typeof rawPeers !== 'object' || Array.isArray(rawPeers)) {
+      throw new Error('peerDependencies 缺席，无法照抄版本范围')
+    }
+    const range: unknown = Reflect.get(rawPeers, '@deepseek-ai/dsh-tool-session-query')
     if (typeof range !== 'string') throw new Error('session-query peer 缺席，无法照抄版本范围')
-    peers['@deepseek-ai/dsh-cua'] = range
-    pkg.peerDependencies = peers
-    writeFileSync(pkgPath, `${JSON.stringify(pkg, null, 2)}\n`)
+    Reflect.set(rawPeers, '@deepseek-ai/dsh-cua', range)
+    writeFileSync(pkgPath, `${JSON.stringify(parsed, null, 2)}\n`)
     appendFileSync(join(dir, 'packages', 'deep-research-pack', 'src', 'index.ts'), "\nimport '@deepseek-ai/dsh-cua'\n")
   } },
   // overlay-fresh 防空（2026-12-09）：生成物被清空 = 渲染器与盘面同时空 → 旧版 `--check` 会假绿。

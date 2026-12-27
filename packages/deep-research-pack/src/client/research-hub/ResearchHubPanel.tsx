@@ -93,18 +93,16 @@ export function ResearchHubPanel(props: ResearchHubPanelProps): ReactNode {
   const hasMainViewInfo = Object.values(sessions.byId).some(
     row => typeof asRecord(asRecord(row)?.retainedBy)?.mainView === 'number',
   )
+  const mainViewCountOf = (row: unknown): number => {
+    const val = asRecord(asRecord(row)?.retainedBy)?.mainView
+    return typeof val === 'number' ? val : 0
+  }
   const mainMountedSessionId: SessionId | null = (() => {
     const subagentKind = RESEARCH_TOOL_KEYS[3]
     for (const id of sessions.ids) {
       if (archivedSet.has(id)) continue
-      const row = sessions.byId[id] as {
-        readonly id: SessionId
-        readonly origin?: string
-        readonly agentPreset?: string
-        readonly retainedBy?: { readonly mainView?: number }
-        readonly projectionValues?: Readonly<Record<string, unknown>>
-      } | undefined
-      if (row !== undefined && row.origin !== subagentKind && !isInternalMethodSession(row) && (row.retainedBy?.mainView ?? 0) > 0) {
+      const row = sessions.byId[id]
+      if (row !== undefined && row.origin !== subagentKind && !isInternalMethodSession(row) && mainViewCountOf(row) > 0) {
         return row.id
       }
     }
@@ -116,16 +114,9 @@ export function ResearchHubPanel(props: ResearchHubPanelProps): ReactNode {
       targetWorkspaceCwd === null || normalizeWorkspacePath(cwd) === targetWorkspaceCwd
     for (const id of sessions.ids) {
       if (archivedSet.has(id)) continue
-      const row = sessions.byId[id] as {
-        readonly id: SessionId
-        readonly origin?: string
-        readonly cwd?: string
-        readonly agentPreset?: string
-        readonly retainedBy?: { readonly mainView?: number }
-        readonly projectionValues?: Readonly<Record<string, unknown>>
-      } | undefined
+      const row = sessions.byId[id]
       if (row !== undefined && row.origin !== subagentKind && !isInternalMethodSession(row)
-        && (row.retainedBy?.mainView ?? 0) > 0 && matchesTargetWs(row.cwd)) {
+        && mainViewCountOf(row) > 0 && matchesTargetWs(row.cwd)) {
         return row.id
       }
     }

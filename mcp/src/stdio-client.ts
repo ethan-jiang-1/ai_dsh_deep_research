@@ -1,13 +1,34 @@
 /**
  * stdio-client.ts — 轻量 NDJSON MCP stdio 测试/消费者客户端（供 `sim-consumer`、T2 冒烟与 T4 探针共用，零克隆）。
  */
-import type { ChildProcessWithoutNullStreams } from 'node:child_process'
 import { parseStrictJson } from 'dsh-deep-research-pack/domain'
 import { isProcessAlive } from './sdk-client.ts'
 
+/** `StdioMcpClient` 所需的最小子进程接口（真 `ChildProcessWithoutNullStreams` 与轻量测试替身均直接满足）。 */
+export interface StdioMcpChild {
+  readonly pid?: number | undefined
+  readonly stdout: {
+    setEncoding(encoding: BufferEncoding): unknown
+    on(event: 'data', listener: (chunk: string) => void): unknown
+  }
+  readonly stderr: {
+    setEncoding(encoding: BufferEncoding): unknown
+    on(event: 'data', listener: (chunk: string) => void): unknown
+  }
+  readonly stdin: {
+    readonly destroyed?: boolean | undefined
+    on(event: 'error', listener: (err: Error) => void): unknown
+    write(chunk: string): unknown
+    end(): unknown
+  }
+  once(event: 'exit', listener: (code: number | null, signal: NodeJS.Signals | null) => void): unknown
+  once(event: 'error', listener: (err: Error) => void): unknown
+  kill(signal?: NodeJS.Signals | number): boolean
+}
+
 /** 轻量 MCP stdio JSON-RPC 客户端。 */
 export class StdioMcpClient {
-  readonly child: ChildProcessWithoutNullStreams
+  readonly child: StdioMcpChild
   readonly stderrLines: string[] = []
   private buf = ''
   private seq = 0
@@ -20,7 +41,7 @@ export class StdioMcpClient {
     this.pending.clear()
   }
 
-  constructor(child: ChildProcessWithoutNullStreams) {
+  constructor(child: StdioMcpChild) {
     this.child = child
     child.stdout.setEncoding('utf8')
     child.stderr.setEncoding('utf8')

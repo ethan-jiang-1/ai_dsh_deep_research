@@ -147,9 +147,8 @@ test('BUG-979：nodeVersionSatisfies 以 mcp/package.json engines.node 判定 No
   const mod = (await import('../../src/doctor.ts')) as Record<string, unknown>
   assert.equal(typeof mod.nodeVersionSatisfies, 'function', 'doctor.ts 必须导出 nodeVersionSatisfies')
   const nodeVersionSatisfies = mod.nodeVersionSatisfies as (version: string) => boolean
-  const manifest = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')) as {
-    engines?: { node?: string }
-  }
+  interface NodeEnginesManifest { readonly engines?: { readonly node?: string } }
+  const manifest = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')) as NodeEnginesManifest
   const enginesNode = manifest.engines?.node ?? ''
   assert.equal(enginesNode, '^24.22.3 || >=26.13.1')
   const { satisfiesVersion } = await import('../../../packages/deep-research-pack/src/lib/shared/version-range.ts')

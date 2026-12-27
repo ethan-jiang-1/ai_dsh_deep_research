@@ -57,15 +57,25 @@ test('worker 薄工具面：无 Team/goal/ask/present/subagent；workflow 只在
   }
 })
 
+function rowConfigField(row: unknown, key: string): unknown {
+  const cfg: unknown = typeof row === 'object' && row !== null ? Reflect.get(row, 'config') : undefined
+  return typeof cfg === 'object' && cfg !== null ? Reflect.get(cfg, key) : undefined
+}
+
+function rowConfigArray(row: unknown, key: string): unknown[] {
+  const value = rowConfigField(row, key)
+  return Array.isArray(value) ? value : []
+}
+
 test('worker 技能目录：worker/wave 保留角色方法论；Lead 仅留 presets/lead/skills（R1 瘦身）', () => {
   const lead = loadPreset('lead')
-  const leadDirs = (rowById(lead.rows, 'skill-filesystem')?.config as { customSkillDirs?: unknown[] } | undefined)?.customSkillDirs ?? []
+  const leadDirs = rowConfigArray(rowById(lead.rows, 'skill-filesystem'), 'customSkillDirs')
   assert.ok(leadDirs.some(dir => String(dir).includes('presets/lead/skills')), 'Lead 缺 presets/lead/skills')
   for (const role of RESEARCH_ROLES.filter(id => id !== 'lead')) {
     assert.equal(leadDirs.some(dir => String(dir).includes(`presets/${role}/skills`)), false,
       `Lead 不应常驻挂载 ${role} skill 目录（按 subagent/read 按需加载）`)
   }
-  const workerDirs = (rowById(loadWorker('research-worker').rows, 'skill-filesystem')?.config as { customSkillDirs?: unknown[] } | undefined)?.customSkillDirs ?? []
+  const workerDirs = rowConfigArray(rowById(loadWorker('research-worker').rows, 'skill-filesystem'), 'customSkillDirs')
   // BUG-857：isCriticRole 仅认 preset === 'critic' 且 review_submit_readiness 只挂 critic；
   // research-worker / research-wave 不得挂载 critic/skills，否则派发 adversarial-review 必撞 ARTIFACT_OWNER_FORBIDDEN。
   for (const role of ['scout', 'analyst']) {
@@ -73,7 +83,7 @@ test('worker 技能目录：worker/wave 保留角色方法论；Lead 仅留 pres
   }
   assert.equal(workerDirs.some(dir => String(dir).includes('presets/critic/skills')), false,
     'research-worker 不得挂载 presets/critic/skills（BUG-857：审查仅归 critic preset）')
-  const waveDirs = (rowById(loadWorker('research-wave').rows, 'skill-filesystem')?.config as { customSkillDirs?: unknown[] } | undefined)?.customSkillDirs ?? []
+  const waveDirs = rowConfigArray(rowById(loadWorker('research-wave').rows, 'skill-filesystem'), 'customSkillDirs')
   assert.ok(waveDirs.some(dir => String(dir).includes('presets/analyst/skills')), 'research-wave 缺 analyst skill 目录（wave-execution）')
   assert.equal(waveDirs.some(dir => String(dir).includes('presets/critic/skills')), false,
     'research-wave 不得挂载 presets/critic/skills（BUG-857：wave 执行器禁止写 review）')
@@ -84,16 +94,15 @@ test('Lead/Scout/Analyst 的 subagent 默认 = research-worker；Lead 可显式�
     const preset = loadPreset(role)
     const sub = rowById(preset.rows, 'tool-subagent')
     assert.ok(sub, `${role}: 缺 tool-subagent`)
-    const subCfg = sub.config as { agentPreset?: unknown; allowedAgentPresets?: unknown } | undefined
-    assert.equal(subCfg?.agentPreset, 'research-worker', `${role}: subagent 默认不是 research-worker`)
-    assert.ok(Array.isArray(subCfg?.allowedAgentPresets), `${role}: allowedAgentPresets 不是数组`)
+    assert.equal(rowConfigField(sub, 'agentPreset'), 'research-worker', `${role}: subagent 默认不是 research-worker`)
+    assert.ok(Array.isArray(rowConfigField(sub, 'allowedAgentPresets')), `${role}: allowedAgentPresets 不是数组`)
   }
   const leadSub = rowById(loadPreset('lead').rows, 'tool-subagent')
-  const leadAllowed = (leadSub?.config as { allowedAgentPresets?: unknown[] } | undefined)?.allowedAgentPresets ?? []
+  const leadAllowed = rowConfigArray(leadSub, 'allowedAgentPresets')
   assert.ok(leadAllowed.includes('research-wave'), 'Lead 不能显式派 research-wave')
   for (const role of DELEGATING_ROLES.filter(id => id !== 'lead')) {
     const sub = rowById(loadPreset(role).rows, 'tool-subagent')
-    const roleAllowed = (sub?.config as { allowedAgentPresets?: unknown[] } | undefined)?.allowedAgentPresets ?? []
+    const roleAllowed = rowConfigArray(sub, 'allowedAgentPresets')
     assert.ok(!roleAllowed.includes('research-wave'), `${role} 不应能派 wave executor（workflow 只归 Lead 计划卡）`)
   }
 })

@@ -22,7 +22,7 @@
 ### 3. DSH 插件生态（2026-09-25 认真版）
 
 - **内容**：vendor 能力目录差集 + 第三方市场/清单；直接竞品 8 个，差异化 = 多角色 + 证据审计 + Teams（搜索/学术/知识库已饱和不扩）。
-- **吸收落点**：[dsh-plugin-ecosystem](../../notes/implemented/process/2026-09-25-dsh-plugin-ecosystem.md)（已毕业）；粗扫种子见 [dsh-market-scout](../../notes/archived/process/2026-09-24-dsh-market-scout.md)（冻结）。
+- **吸收落点**：[dsh-plugin-ecosystem](../../notes/archived/process/2026-09-25-dsh-plugin-ecosystem.md)（已毕业）；粗扫种子见 [dsh-market-scout](../../notes/archived/process/2026-09-24-dsh-market-scout.md)（冻结）。
 
 ### 4. DSH client/UI 扩展面（vendor 正文档 + company 多页签参考仓实例）
 
@@ -32,7 +32,7 @@
 ### 5. DSH SDLC reference @ `ad6f5319dc`（作者本地参考仓 `deepseek-harness/_dsh_plugin_agent_ready_development/sdlc-reference/`）
 
 - **内容**：Agent Note 生命周期（决定覆盖、取代检查硬触发、毕业正文改写、alternatives 必载、grandfather 条款、目录树代替索引；初读于一代语料 @ `efdba905b2`）。
-- **吸收落点**：[notes/README.md §决定覆盖与取代检查](../../notes/README.md) + `note-format` 门禁 + [吸纳 Note](../../notes/implemented/process/2026-09-24-note-lifecycle-absorption.md)。
+- **吸收落点**：[notes/README.md §决定覆盖与取代检查](../../notes/README.md) + `note-format` 门禁 + [吸纳 Note](../../notes/archived/process/2026-09-24-note-lifecycle-absorption.md)。
 
 ### 6. 一代全语料 `_agent_ready_development/` @ `efdba905b2`（语料自身钉 DSH `dsh-v0.1.7-rc.1`）
 

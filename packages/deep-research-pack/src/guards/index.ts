@@ -393,7 +393,7 @@ function collectPostExecuteNotices(
 
   const target = normalizeGuardPath(exec.name === 'str_replace_editor' ? (args?.path ?? args?.file_path) : args?.file_path, cwd)
   if (target === null) return []
-  const valueAfter = (result.value as { after?: unknown } | undefined)?.after
+  const valueAfter: unknown = asRecord(result.value)?.after
   let written: string | null = typeof valueAfter === 'string'
     ? valueAfter
     : typeof args?.content === 'string'

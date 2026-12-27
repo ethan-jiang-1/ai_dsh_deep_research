@@ -24,7 +24,7 @@ Problem、Decision、bespoke 决策节、Consequences、残余风险——这些
 
 **历史证据节不读。** `Alternatives considered` / `Testing` / `Verification` / `Deferred` / `Related`
 与带日期或记录性质的自定义节（「复核轮（2026-09-25）」「实施记录」）里的路径是当时跑过的证据，
-按原样保留——owner 是 [rule/surface Note](./2026-11-30-notes-rule-surface-contract.md) 的
+按原样保留——owner 是 [rule/surface Note](../../archived/process/2026-11-30-notes-rule-surface-contract.md) 的
 「Evidence 允许保留当时路径与计数」，本决定只把它翻译成可执行形式（`presentTenseLines`）。
 证据不追改；围栏内伪装的 `## Verification` 标题不翻转历史态。
 
@@ -85,4 +85,4 @@ Problem、Decision、bespoke 决策节、Consequences、残余风险——这些
 - Owner: `checks/verify/gates/a-docs.ts`（`doc-paths` 的 notes 子块）· [doc-surface.mjs](../../../checks/lib/repo/doc-surface.ts)（`presentTenseLines`）
 - 来源卡：notes-inline-ref-drift（`_backlog/_archived/settled_issues/2026-11-30-notes-inline-ref-drift.md`）；
   方法借鉴 = 另一仓的已结卡（只借「判据先行 / 核对表 / 假设可被证伪 / 体检要有执行者」，不借结论）。
-- 规则边界 owner：[rule/surface Note](./2026-11-30-notes-rule-surface-contract.md)（四存储、Evidence 保留当时路径）。
+- 规则边界 owner：[rule/surface Note](../../archived/process/2026-11-30-notes-rule-surface-contract.md)（四存储、Evidence 保留当时路径）。

@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
   compareTypeEscapeLedgers,
+  evaluateTypeEscapeRatchet,
   findTypeEscapeOccurrences,
   readTypeEscapeLedger,
   verifyTypeEscapeLedger,
@@ -44,18 +45,40 @@ test('当前工作树逐条命中类型逃逸账本，且不存在 stale 豁免'
   }
 })
 
-test('扫描器覆盖四类类型逃逸且不误伤正常类型收窄', () => {
+test('扫描器覆盖括号/联合/交叉/尖括号/as (unknown) as T 且不误伤正常类型收窄', () => {
   const text = [
     'const a = x as any',
     'const b = x as unknown as string',
     'const c = x as { readonly a?: string }',
     'const d = x as never',
+    'const e = x as (any)',
+    'const f = x as (string | { a: number })',
+    'const g = x as Base & { b: string }',
+    'const h = <any>x',
+    'const i = x as (unknown) as string',
+    'const j = (<unknown>x) as string',
     'const ok = x as string',
+    'const okUnion = x as string | number',
   ].join('\n')
   const found = findTypeEscapeOccurrences('src/example.ts', text)
-  assert.equal(found.length, 4)
-  assert.deepEqual(found.map(item => item.line), [1, 2, 3, 4])
+  assert.deepEqual(found.map(item => item.line), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
   assert.ok(found.every(item => item.fingerprint.length === 64))
+})
+
+test('seamCaps 严格棘轮：低于上限也必须报红以逼迫同 diff 下调', () => {
+  const root = mkdtempSync(join(tmpdir(), 'type-escape-seam-down-'))
+  try {
+    for (const dir of ['packages/deep-research-pack/src/client/contract', 'mcp/src', 'mcp/tests', 'checks', 'probes', 'tools', 'tests']) {
+      mkdirSync(join(root, dir), { recursive: true })
+      writeFileSync(join(root, dir, 'ok.ts'), 'export const ok = 1\n')
+    }
+    writeFileSync(join(root, 'packages/deep-research-pack/src/client/contract/dsh-seam.ts'), 'export const seam = (x: unknown) => x as any\n')
+    const red = verifyTypeEscapeLedger(root, ledger({ seamCaps: { 'src/client/contract/dsh-seam.ts': 2 }, waivers: [] }))
+    assert.ok(red.some(issue => issue.includes('1 < seamCaps 2')), `seamCaps 下调缺失未报红，实得 ${JSON.stringify(red)}`)
+    assert.deepEqual(verifyTypeEscapeLedger(root, ledger({ seamCaps: { 'src/client/contract/dsh-seam.ts': 1 }, waivers: [] })), [])
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
 })
 
 test('只降不升：新增 occurrence、提高 seam cap、延长到期日都必须红', () => {
@@ -93,22 +116,58 @@ test('读取账本：缺 reason/owner/approvedBy 或过期即 fail-loud', () => 
   }
 })
 
-test('mcp/src 纳入永久零逃逸守卫：出现类型逃逸必红，清零后全绿且不需新增豁免', () => {
-  const root = mkdtempSync(join(tmpdir(), 'type-escape-mcp-'))
+test('五个永久零豁免区（mcp/src、mcp/tests、checks、probes、tools）出现类型逃逸必红，清零后全绿', () => {
+  const zeroWaiverDirs = ['mcp/src', 'mcp/tests', 'checks', 'probes', 'tools'] as const
+  const root = mkdtempSync(join(tmpdir(), 'type-escape-zero-waiver-'))
   try {
     mkdirSync(join(root, 'packages', 'deep-research-pack', 'src'), { recursive: true })
-    mkdirSync(join(root, 'mcp', 'src'), { recursive: true })
     mkdirSync(join(root, 'tests'), { recursive: true })
     writeFileSync(join(root, 'packages', 'deep-research-pack', 'src', 'ok.ts'), 'export const ok = 1\n')
     writeFileSync(join(root, 'tests', 'ok.ts'), 'export const ok = 1\n')
-    writeFileSync(join(root, 'mcp', 'src', 'bad.ts'), 'export const bad = (x: unknown) => (x as { a?: string }).a\n')
+    for (const dir of zeroWaiverDirs) {
+      mkdirSync(join(root, dir), { recursive: true })
+      writeFileSync(join(root, dir, 'ok.ts'), 'export const ok = 1\n')
+    }
     const emptyLedger: TypeEscapeLedger = { version: 4, seamCaps: {}, waivers: [] }
-    const red = verifyTypeEscapeLedger(root, emptyLedger)
-    assert.ok(red.some(issue => issue.includes('mcp/src/bad.ts')), `mcp/src 逃逸必须报红，实得 ${JSON.stringify(red)}`)
-
-    writeFileSync(join(root, 'mcp', 'src', 'bad.ts'), 'export const good = (x: unknown) => typeof x === "string" ? x : ""\n')
+    for (const dir of zeroWaiverDirs) {
+      const badFile = join(root, dir, 'bad.ts')
+      writeFileSync(badFile, 'export const bad = (x: unknown) => x as (string | { a?: string })\n')
+      const red = verifyTypeEscapeLedger(root, emptyLedger)
+      assert.ok(red.some(issue => issue.includes(`${dir}/bad.ts`)), `${dir} 逃逸必须报红，实得 ${JSON.stringify(red)}`)
+      rmSync(badFile)
+    }
     assert.deepEqual(verifyTypeEscapeLedger(root, emptyLedger), [])
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
+})
+
+test('evaluateTypeEscapeRatchet 缺失基线默认 fail-closed，显式 allowMissingBase 才放行', () => {
+  const missingRev = '0'.repeat(40)
+  const current = { ledger: ledger() }
+  const closed = evaluateTypeEscapeRatchet({
+    baseRev: missingRev,
+    allowMissingBase: false,
+    base: null,
+    current,
+  })
+  assert.equal(closed.ok, false)
+  assert.equal(closed.exitCode, 1)
+  assert.match(closed.message, /fail-closed/)
+  const bypassed = evaluateTypeEscapeRatchet({
+    baseRev: missingRev,
+    allowMissingBase: true,
+    base: null,
+    current,
+  })
+  assert.equal(bypassed.ok, true)
+  assert.equal(bypassed.exitCode, 0)
+  const missingCurrent = evaluateTypeEscapeRatchet({
+    baseRev: 'HEAD',
+    allowMissingBase: true,
+    base: null,
+    current: null,
+  })
+  assert.equal(missingCurrent.ok, false)
+  assert.equal(missingCurrent.exitCode, 1)
 })

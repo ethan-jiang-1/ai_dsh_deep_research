@@ -138,10 +138,8 @@ export function ResearchInboxCard(props: ResearchInboxCardProps): ReactNode {
 
   if (wait.length === 0 && fresh.length === 0 && running.length === 0) return null
   // 收件台只住起题首屏：真会话（非空白）上不盖聊天——dock 槽对每个会话渲染，须自行让位。
-  const dockRow = sessions.byId[String(sessionId)] as
-    | { readonly blank?: boolean }
-    | undefined
-  if (dockRow !== undefined && dockRow.blank === false) return null
+  const dockRow: unknown = sessions.byId[String(sessionId)]
+  if (typeof dockRow === 'object' && dockRow !== null && Reflect.get(dockRow, 'blank') === false) return null
 
   const titleOf = (item: { title: string | null; slug: string | null }): string =>
     item.title ?? (item.slug !== null ? `drt_${item.slug}` : t('inboxUntitled'))

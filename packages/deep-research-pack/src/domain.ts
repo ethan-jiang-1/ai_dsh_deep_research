@@ -59,10 +59,84 @@ import {
 } from './lib/shared/config-tables.ts'
 import { maskMarkdownLines as maskMarkdownLinesInternal } from './lib/shared/markdown-mask.ts'
 import {
+  CREDENTIALS_FILENAME as CREDENTIALS_FILENAME_RAW,
+  credentialValueProblem as credentialValueProblemInternal,
+  evaluateCredentialStatus as evaluateCredentialStatusInternal,
+  extractEnvValue as extractEnvValueInternal,
+} from './lib/shared/credentials-parse.ts'
+import {
   parseStrictJson as parseStrictJsonInternal,
   duplicateJsonKeyOf as duplicateJsonKeyOfInternal,
 } from './lib/shared/json-strict.ts'
 import { satisfiesVersion as satisfiesVersionInternal } from './lib/shared/version-range.ts'
+
+/** DSH 存储凭据文件名（唯一字面量）。 */
+export const CREDENTIALS_FILENAME: string = CREDENTIALS_FILENAME_RAW
+
+/** `.credentials.yaml` 键校验结果（与 `credentials-parse.ts` 同形，保持 `domain.d.ts` 单文件自包含闭包）。 */
+export interface DomainCredentialValueCheck {
+  readonly value: string | null
+  readonly invalid?: string
+}
+
+/** 单个 `.credentials.yaml` 读取样本（纯数据，零 Node I/O）。 */
+export interface DomainCredentialFileProbe {
+  readonly exists: boolean
+  readonly mode?: number
+  readonly text?: string
+  readonly error?: string
+}
+
+/** 单个 `.env` 读取样本（纯数据，零 Node I/O）。 */
+export interface DomainEnvFileProbe {
+  readonly path: string
+  readonly source: 'cwd-env' | 'user-env'
+  readonly text?: string
+}
+
+/** 凭据可用性检测结果。 */
+export interface DomainCredentialEvaluationResult {
+  readonly ok: boolean
+  readonly source: string | null
+  readonly detail: string
+  readonly path?: string
+}
+
+/**
+ * 从 `.env` 文本中读取指定键的首个非空值（支持 `export ` 前缀、行内注释与成对引号）。
+ * @param text - `.env` 文件全文。
+ * @param key - 环境变量名。
+ * @returns 非空值字符串，未找到或为空返回 `null`。
+ */
+export function extractEnvValue(text: string, key: string): string | null {
+  return extractEnvValueInternal(text, key)
+}
+
+/**
+ * 按 vendor `credentials-local` 严格子集校验 `.credentials.yaml` 并提取指定键（拒绝重复键、非法版本、非字符串标量与畸形 flow map）。
+ * @param text - `.credentials.yaml` 文件全文。
+ * @param key - 待读取的凭据引用名（例如 `DEEPSEEK_API_KEY`）。
+ * @returns `{ value, invalid? }` 校验结论（`value` 仅用于判非空，调用方不得日志外泄）。
+ */
+export function credentialValueProblem(text: string, key: string): DomainCredentialValueCheck {
+  return credentialValueProblemInternal(text, key)
+}
+
+/**
+ * 纯状态机：按 DSH 0.3.0 凭据优先级判定 `DEEPSEEK_API_KEY` 是否可用（绝不返回密钥值）。
+ * @param input - 已采集的凭据文件、环境变量与 `.env` 样本。
+ * @returns 可用性结论与命中来源说明。
+ */
+export function evaluateCredentialStatus(input: {
+  readonly key?: string
+  readonly credentialsPath: string
+  readonly credentialsFile: DomainCredentialFileProbe
+  readonly envValue?: string | undefined
+  readonly platform: string
+  readonly envFiles: readonly DomainEnvFileProbe[]
+}): DomainCredentialEvaluationResult {
+  return evaluateCredentialStatusInternal(input)
+}
 
 /** 严格 JSON 解析结果（与 `json-strict.ts` 同形，保持 `domain.d.ts` 单文件自包含闭包）。 */
 export type DomainStrictJsonResult =

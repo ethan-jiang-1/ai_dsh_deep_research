@@ -41,7 +41,12 @@ import type {
   PerCaseRegressionResult,
   RubricInversionResult,
 } from '../../checks/lib/probes/judge-calibration.ts'
-import { digestEvalParts, finalizeProbeRunSummary, parseProbeRunOptions, resolvePackContentSha, resolvePackGitSha, runMultiTrialProbe } from '../../checks/lib/probes/probe-runs.ts'
+import { finalizeProbeRunSummary, parseProbeRunOptions, resolvePackContentSha, resolvePackGitSha, runMultiTrialProbe } from '../../checks/lib/probes/probe-runs.ts'
+import {
+  CALIBRATION_ALL_RUNS_HEADING,
+  calibrationTrialFailuresOf,
+  computeCalibrationEvalSetSha,
+} from '../../checks/lib/probes/probe-contracts.ts'
 import { requireFreshOverlay } from '../../checks/lib/shared/overlay-freshness.ts'
 import { auditSessionTranscript } from '../../checks/lib/probes/transcript-audit.ts'
 import { yaml } from '../../checks/lib/test-infra/workspace-parsers.ts'
@@ -346,7 +351,7 @@ function formatCalibrationReport(summary: CalibrationSummaryView, baselineCompar
     `- **Corpus Size**: \`n=${evalCases.length}\`（正例/应拒 \`n_pos=${m?.n_pos ?? '?'}\`，负例/应放行 \`n_neg=${m?.n_neg ?? '?'}\`）`,
     `- **Detail Focus**: \`${focusLabel}\`${firstFailed ? '（首轮失败现场优先展开，防止末轮掩盖前轮退化）' : ''}`,
     '',
-    '## 全轮次汇总（防末轮掩盖）',
+    CALIBRATION_ALL_RUNS_HEADING,
     '',
     '| run | pass | TP/FP/TN/FN | TPR | TNR | J | rubricInversion | failures |',
     '|---|---|---|---|---|---|---|---|',
@@ -508,7 +513,7 @@ const EVAL_SET_MODEL_ID = JUDGE_PROVIDER === 'pi-ai'
   ? `pi-ai:${PI_AI_PROVIDER}/${PI_AI_MODEL}`
   : (process.env.DEEPSEEK_MODEL ?? 'deepseek-official')
 // 题集哈希不含模型 ID（跨模型同题集可比），纳入 LIMIT 与 RUBRIC_INVERSION（不同子集/协议不可混比）。
-const EVAL_SET_SHA = digestEvalParts([readFileSync(CORPUS_PATH, 'utf8'), String(LIMIT), String(RUBRIC_INVERSION)])
+const EVAL_SET_SHA = computeCalibrationEvalSetSha(readFileSync(CORPUS_PATH, 'utf8'), LIMIT, RUBRIC_INVERSION)
 
 function toBatchCases(batch: ReadonlyArray<{ readonly displayId: string, readonly item: CorpusCase }>): CalibrationBatchCase[] {
   return batch.map(entry => ({
@@ -624,19 +629,7 @@ async function runSingleTrial(runIndex: number): Promise<TrialOutcome> {
     && (rubricInversion === null || rubricInversion.pass)
 
   console.log(`  [run ${runIndex}] TP=${metrics.tp} FP=${metrics.fp} TN=${metrics.tn} FN=${metrics.fn} TPR=${metrics.tpr} TNR=${metrics.tnr} J=${metrics.youdenJ} leniency=${metrics.leniency} action=${metrics.action}${rubricInversion === null ? '' : ` rubricInversion=${rubricInversion.pass ? 'PASS' : `FAIL(${rubricInversion.inconsistent.join(',')})`}`}`)
-  const failures: string[] = []
-  if (metrics.status !== 'OK' || metrics.action !== 'ACCEPT') {
-    failures.push(`${metrics.action}: J=${metrics.youdenJ} TPR=${metrics.tpr} TNR=${metrics.tnr}`)
-  }
-  if (drift !== null && !drift.pass) {
-    failures.push(`DRIFT_EXCEEDED: ${drift.reasons.join(',') || drift.action}`)
-  }
-  if (perCaseRegression !== null && !perCaseRegression.pass) {
-    failures.push(`PER_CASE_REGRESSION: ${perCaseRegression.regressions.join(',') || 'none'}${perCaseRegression.missingInCandidate.length > 0 ? ' missing=' + perCaseRegression.missingInCandidate.join(',') : ''}`)
-  }
-  if (rubricInversion !== null && !rubricInversion.pass) {
-    failures.push(`RUBRIC_INVERSION_FAILED: inconsistent=${rubricInversion.inconsistent.join(',') || 'none'}`)
-  }
+  const failures = calibrationTrialFailuresOf({ metrics, drift, perCaseRegression, rubricInversion })
   return {
     pass,
     failures,

@@ -101,6 +101,7 @@
 | probes | `checks/lib/probes/eval-stats` | `tests/run/probes/agent-eval.spec.ts`<br>`tests/run/probes/eval-stats.spec.ts` |
 | probes | `checks/lib/probes/judge-calibration` | `tests/run/probes/judge-calibration.spec.ts`<br>`tests/vendor/bundle-composition.vendor.spec.ts` |
 | probes | `checks/lib/probes/llm-stream-tee-core` | `tests/run/probes/llm-stream-tee-core.spec.ts` |
+| probes | `checks/lib/probes/probe-contracts` | `tests/run/probes/eval-stats.spec.ts` |
 | probes | `checks/lib/probes/probe-runs` | `tests/run/probes/eval-stats.spec.ts` |
 | probes | `checks/lib/probes/probe-send-target` | `tests/run/probes/probe-send-target.spec.ts` |
 | probes | `checks/lib/probes/transcript-audit` | `tests/run/probes/transcript-audit.spec.ts` |
@@ -251,6 +252,7 @@
 | run | `run/topics-schema` | `tests/pack/guards/guards-effect.spec.ts` |
 | run | `run/verdicts-schema` | `tests/pack/guards/guards-effect.spec.ts` |
 | shared | `shared/config-tables` | `tests/cockpit/client/builtin-display.spec.ts`<br>`tests/cockpit/client/method-library/locales.spec.ts`<br>`tests/cockpit/client/method-library/method-library-hooks.spec.ts`<br>`tests/cockpit/client/method-library/method-library-views.spec.ts`<br>`tests/cockpit/lib/method-library/library-fold.spec.ts` |
+| shared | `shared/credentials-parse` | `tests/pack/scripts/credentials-status.spec.ts` |
 | shared | `shared/error-detail` | `tests/cockpit/lib/shared/error-detail.spec.ts` |
 | shared | `shared/i18n` | `tests/cockpit/client/builtin-display.spec.ts`<br>`tests/cockpit/client/coach-sessions.spec.ts`<br>`tests/cockpit/client/final-evidence.spec.ts`<br>`tests/cockpit/client/host-capability-matrix.spec.ts`<br>`tests/cockpit/client/method-library/locales.spec.ts`<br>`tests/cockpit/client/research-final/final-loading-state-machine.spec.ts`<br>`tests/cockpit/client/research-final/final-studio-sub.spec.ts`<br>`tests/cockpit/client/research-graph/graph-notices.spec.ts`<br>`tests/cockpit/client/research-status/protocol-radar.spec.ts`<br>`tests/cockpit/client/research-status/radar-interactive.spec.ts`<br>`tests/cockpit/client/research-status/status-feed-behavior.spec.ts`<br>`tests/cockpit/client/runs-view-ownership.spec.ts`<br>`tests/cockpit/client/start-card.spec.ts`<br>`tests/cockpit/client/v60-inbox-contracts.spec.ts`<br>`tests/cockpit/client/v60-reading-contracts.spec.ts`<br>`tests/cockpit/client/v61-final-html.spec.ts`<br>`tests/cockpit/lib/events/research-references.spec.ts`<br>`tests/cockpit/shared/i18n.spec.ts` |
 | shared | `shared/json-strict` | `tests/pack/contract/core-decoupling.spec.ts` |

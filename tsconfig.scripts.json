@@ -29,14 +29,11 @@
     "probes/**/*.ts",
     "tools/**/*.ts"
   ],
-  // 这 3 份冒烟直接以相对路径 import vendor/dsh 源码；vendor 的 `declare module '@deepseek-ai/cordis'`
-  // 服务增强只在 vendor `paths` 下成立，脱离后 `ctx.web` 等一律是 error type。因此它们从 include 排除
-  // （仍受 .oxlintrc.staged.json 极速档与真跑覆盖）。`exclude` 只过滤 include glob：其中
-  // client-load-resilience.support.ts 仍会经 import 闭包被拉回，实际受检 = 251 份（253 − 2）；另有 69 份
-  // vendor 侧文件（以 `.d.ts` 为主）随 import 进入程序，不投递本仓诊断。
+  // 这 2 份冒烟直接以相对路径 import vendor/dsh 源码；vendor 的 `declare module '@deepseek-ai/cordis'`
+  // 服务增强只在 vendor `paths` 下成立，故从 keyless NodeNext 子集排除（已全量纳管进 tsconfig.tests.json、
+  // `.oxlintrc.json` type-aware 与真跑覆盖）。`client-load-resilience.support.ts` 已零诊断回归本面。
   "exclude": [
     "checks/smoke/fetch-fallback.e2e.ts",
-    "checks/smoke/stream-fault.e2e.ts",
-    "checks/smoke/client-load-resilience.support.ts"
+    "checks/smoke/stream-fault.e2e.ts"
   ]
 }

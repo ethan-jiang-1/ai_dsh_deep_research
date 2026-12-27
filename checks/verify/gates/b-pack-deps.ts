@@ -66,8 +66,8 @@ function readExperimentalCorpus(): { names: string[], unreadable: string[] } | n
     if (!existsSync(pkgPath)) continue
     try {
       const parsed: unknown = JSON.parse(readFileSync(pkgPath, 'utf8'))
-      const rawName = parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)
-        ? (parsed as { name?: unknown }).name
+      const rawName: unknown = parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)
+        ? Reflect.get(parsed, 'name')
         : undefined
       const normalized = packageNameOf(rawName)
       if (normalized === null) unreadable.push(rel)

@@ -29,6 +29,7 @@ const ALLOWED = new Map([
   ['client/method-library/coach-prompts.ts', '发给方法编辑模型的内部指令（非 UI）'],
   ['client/method-library/operation-prompts.ts', '发给方法编辑模型的工具指令（非 UI）'],
   ['lib/shared/config-tables.ts', '内置打法内容/领域示范/模型入口指令（产品数据 + 模型面）'],
+  ['lib/shared/credentials-parse.ts', 'Host doctor/CLI 凭据校验与诊断文案（非浏览器 UI；仅 Node doctor 与外部无头服务消费）'],
   ['lib/method-library/library-fold.ts', 'method-library.md 磁盘格式与发给 Lead 的指令（非 UI）'],
   ['lib/method-library/method-draft.ts', 'method-draft 磁盘格式的解析/序列化正本（非 UI）'],
   ['lib/method-library/method-of-question.ts', 'question.md 方法节的解析标签（磁盘格式）'],

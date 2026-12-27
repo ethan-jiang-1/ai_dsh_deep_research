@@ -442,4 +442,4 @@ flowchart TD
 
 - HTML 仪表盘使用 canonical 日志选择器、共享 HITL 折算和共享步骤折算，但仍是 fail-soft 观察投影，不是交付绿灯；判据消费方 = `watch-run` 与机械门。
 - L2 无模型调用；`release.entry` 使用显式 `--install-only` 跳过模型就绪检查，独立默认 doctor 仍检查凭据在场。
-- 职责分组与维护面定位见 [checks/README](../../checks/README.md)、[tools/README](../../tools/README.md) 与 [policy.md](../policy.md)（历史依据 = [目录与入口治理 Note](../../notes/implemented/process/2026-10-05-project-navigability.md)）。
+- 职责分组与维护面定位见 [checks/README](../../checks/README.md)、[tools/README](../../tools/README.md) 与 [policy.md](../policy.md)（历史依据 = [目录与入口治理 Note](../../notes/archived/process/2026-10-05-project-navigability.md)）。

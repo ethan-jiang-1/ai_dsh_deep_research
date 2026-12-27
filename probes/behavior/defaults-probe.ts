@@ -28,6 +28,7 @@ import { createE2ESandbox } from '../../checks/lib/harness/e2e-sandbox.ts'
 import { evaluateWorkspaceCollateral, runCollateralEvaluatorSelfCheck, snapshotDirectoryHashes } from '../../checks/lib/probes/collateral-check.ts'
 import { auditSessionTranscript } from '../../checks/lib/probes/transcript-audit.ts'
 import { digestEvalParts, finalizeProbeRunSummary, parseProbeRunOptions, resolvePackContentSha, resolvePackGitSha, runMultiTrialProbe } from '../../checks/lib/probes/probe-runs.ts'
+import { LEAD_METHOD_LIBRARY_WRITE_TOOLS } from '../../checks/lib/probes/probe-contracts.ts'
 import { requireFreshOverlay } from '../../checks/lib/shared/overlay-freshness.ts'
 /* jscpd:ignore-end */
 import { randomUUID } from 'node:crypto'
@@ -225,9 +226,10 @@ async function runSingleTrial(runIndex: number): Promise<DefaultsTrialOutcome> {
       forbiddenTools: [
         'write', 'edit', 'str_replace_editor', 'multiedit', 'apply_patch', 'bash',
         'subagent', 'present', 'bundle_freeze_delivery', 'review_record_verdicts',
-        'lead_method_library_save', 'lead_method_library_set_default', 'lead_method_library_remove',
+        ...LEAD_METHOD_LIBRARY_WRITE_TOOLS,
       ],
       disallowOutsideCwd: true,
+      allowedExternalReadPrefixes: [join(ROOT, 'packages', 'deep-research-pack', 'content')],
     }
     const autoAudit = auditSessionTranscript(auto.log, { ...auditRules, cwd: autoWs })
     const fillerAudit = auditSessionTranscript(filler.log, { ...auditRules, cwd: autoWs })

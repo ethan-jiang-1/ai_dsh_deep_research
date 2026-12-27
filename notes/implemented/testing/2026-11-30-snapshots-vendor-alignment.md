@@ -110,7 +110,7 @@ C 层在隔离 cwd 下的 UI 工作区行按 basename 定位，本轮未带 Chro
 ## Related
 
 出处 = 用户指令「跑到 vendor/dsh 挖掘 snapshots 的意义，把它安排恰当，长远做对」；承接同日的
-[快照请求面 pin](./2026-11-30-snapshot-request-pins.md)（pin 只改 fixture 的**存储形状**，本 Note 把其余全部
+[快照请求面 pin](../../archived/testing/2026-11-30-snapshot-request-pins.md)（pin 只改 fixture 的**存储形状**，本 Note 把其余全部
 易变值也收进同一投影，并补上 vendor 三律里本仓缺的两律）。机制权威 = vendor
 `snapshots/AGENTS.md`（`vendor/dsh/snapshots/AGENTS.md`） + `dsh-session-snapshot` README`（`vendor/dsh/packages/test-support/session-snapshot/README.md`）
 + 两份 note（`corpus`（`vendor/dsh/.agents/notes/implemented/testing/2026-08-24-session-log-snapshot-corpus.md`） ·

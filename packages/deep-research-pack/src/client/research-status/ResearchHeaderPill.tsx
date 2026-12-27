@@ -41,10 +41,14 @@ export type ResearchHeaderPillProps = PropsRuntime<'conversation.session.header.
   & PropsLocale<'deepResearchPack'>
   & ResearchHeaderPillInjected
 
+function eventTypeOf(raw: unknown): unknown {
+  return typeof raw === 'object' && raw !== null ? Reflect.get(raw, 'type') : undefined
+}
+
 function hasOpenTurn(events: readonly unknown[]): boolean {
   let open = false
   for (const raw of events) {
-    const type = (raw as { readonly type?: unknown } | null)?.type
+    const type = eventTypeOf(raw)
     if (type === 'turn/start') open = true
     else if (type === 'turn/end') open = false
   }
@@ -102,7 +106,7 @@ export function ResearchHeaderPill(props: ResearchHeaderPillProps): ReactNode {
   const scanTrigger = useMemo(() => {
     let presentedOrTurns = 0
     for (const raw of events) {
-      const type = (raw as { readonly type?: unknown } | null)?.type
+      const type = eventTypeOf(raw)
       if (type === 'deliverables/presented' || type === 'turn/start' || type === 'turn/end' || type === 'tool/result') presentedOrTurns += 1
     }
     return `${presentedOrTurns}:${String(sessionRunning)}`

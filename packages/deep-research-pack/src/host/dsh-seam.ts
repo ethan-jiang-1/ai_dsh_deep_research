@@ -63,9 +63,13 @@ export function getOptionalHostService(ctx: Context, name: string): unknown {
  * 验证活会话是否仍注册在可选 `sessions` 服务中（避免 turn/end 微任务对已关闭/已替换会话追加事件）。
  * 无 `sessions` 服务时返回 true（兼容精简/无 sessions 测试壳）；存在 `sessions.get` 时必须严格命中同一实例。
  */
+function isSessionsLookup(value: unknown): value is { get(sessionId: SessionId): unknown } {
+  return typeof value === 'object' && value !== null && typeof Reflect.get(value, 'get') === 'function'
+}
+
 export function isLiveHostSession(scoped: Context, session: Session): boolean {
-  const registry = getOptionalHostService(scoped, 'sessions') as { get?(sessionId: SessionId): unknown } | undefined
-  if (registry === undefined || typeof registry.get !== 'function') return true
+  const registry = getOptionalHostService(scoped, 'sessions')
+  if (!isSessionsLookup(registry)) return true
   return registry.get(session.id) === session
 }
 
@@ -77,8 +81,10 @@ function latestHumanUserSeq(session: Session): number | null {
   for (let i = events.length - 1; i >= 0; i -= 1) {
     const event = events[i]
     if (event?.type !== 'user/message') continue
-    const data = event.data as { readonly source?: { readonly kind?: unknown } } | undefined
-    if (data?.source?.kind === 'user' && typeof event.seq === 'number') return event.seq
+    const data: unknown = event.data
+    const source: unknown = typeof data === 'object' && data !== null ? Reflect.get(data, 'source') : undefined
+    const kind: unknown = typeof source === 'object' && source !== null ? Reflect.get(source, 'kind') : undefined
+    if (kind === 'user' && typeof event.seq === 'number') return event.seq
   }
   return null
 }
