@@ -232,13 +232,47 @@ async function runSdkWireSuite(dshBin: string): Promise<void> {
       const stepIdx = t1aCursor
       t1aCursor += 1
       if (stepIdx === 4 && jobAWorkspaceDir !== '') {
-        // 模拟独立 Critic 写入专属审查工件（深研 artifact-owner 守卫禁止 Lead 越权代写；M1.1 路径 β 为 v3 内容绑定）
-        mkdirSync(join(jobAWorkspaceDir, 'drt_t1a', 'review'), { recursive: true })
+        // 模拟独立 Critic 写入专属审查工件（深研 artifact-owner 守卫禁止 Lead 越权代写；M1.1 路径 β 为 v3 内容绑定；BUG-1263 核验工作稿 final.md；BUG-1267 交付要求 claim-verdict 覆盖）
+        const reviewDir = join(jobAWorkspaceDir, 'drt_t1a', 'review')
+        mkdirSync(reviewDir, { recursive: true })
         writeFileSync(join(jobAWorkspaceDir, 'drt_t1a', 'review.md'), '# Review\n\nreadiness: PASS\n')
         const finalV1Bytes = readFileSync(join(jobAWorkspaceDir, 'drt_t1a', 'final', 'v1.md'))
+        writeFileSync(join(jobAWorkspaceDir, 'drt_t1a', 'final.md'), finalV1Bytes)
         const finalSha256 = createHash('sha256').update(finalV1Bytes).digest('hex')
         writeFileSync(
-          join(jobAWorkspaceDir, 'drt_t1a', 'review', 'readiness.json'),
+          join(reviewDir, 'claims.json'),
+          JSON.stringify({
+            version: 2,
+            finalRef: 1,
+            claims: [{
+              id: 'C1',
+              text: 'Evidence verified.',
+              critical: true,
+              topics: ['T1'],
+              evidence: ['evidence/e1.md'],
+              urls: [],
+            }],
+          }),
+        )
+        const rawVerdict = {
+          claim_id: 'C1',
+          verdict: 'supported',
+          quote: 'Evidence verified.',
+          reason: 'ok',
+          rechecked_urls: [],
+          source_tier_ok: true,
+        }
+        writeFileSync(
+          join(reviewDir, 'verdicts-r1.json'),
+          JSON.stringify({
+            version: 1,
+            round: 1,
+            batches: [{ session: 'critic-t1a-1', preset: 'critic', depth: 1, raw: JSON.stringify([rawVerdict]) }],
+            verdicts: [{ ...rawVerdict, batch: 0 }],
+          }),
+        )
+        writeFileSync(
+          join(reviewDir, 'readiness.json'),
           JSON.stringify({
             version: 3,
             readiness: 'PASS',

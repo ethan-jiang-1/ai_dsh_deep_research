@@ -52,6 +52,9 @@ jobs:
       - name: Lint (oxlint)
         run: source tools/env.sh && pnpm lint
 
+      - name: Build pack and MCP service (for domain.d.ts, mcp tests & smoke-imports)
+        run: pnpm build
+
       # tsconfig.scripts.json 全量 checkJs 已由 pnpm test（tests/checks/repo/scripts-typecheck.test.ts）执行，
       # 不在此重复起一遍 tsc 进程（省 ~10s 重复编译）。
       - name: Test (keyless regression)

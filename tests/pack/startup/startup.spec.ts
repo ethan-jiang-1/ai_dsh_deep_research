@@ -445,9 +445,11 @@ test('BUG-1019 resolveStartupWorkspace：透传注入 env 的受保护目录并 
     const blocked = resolveStartupWorkspace({ HOME: dir, DSH_HOME: dir, DEEP_RESEARCH_WORKSPACE: dir }, {})
     assert.ok(blocked !== null && blocked.problem !== null, '注入 env 中 HOME/DSH_HOME 等于工作区必须被拒绝')
 
-    const trimmed = resolveStartupWorkspace({ HOME: join(dir, 'other-home'), DSH_HOME: join(dir, 'other-dsh'), DEEP_RESEARCH_WORKSPACE: `  ${dir}  ` }, {})
+    const ws = join(dir, 'ws')
+    mkdirSync(ws)
+    const trimmed = resolveStartupWorkspace({ HOME: join(dir, 'other-home'), DSH_HOME: join(dir, 'other-dsh'), DEEP_RESEARCH_WORKSPACE: `  ${ws}  ` }, {})
     assert.ok(trimmed !== null)
-    assert.equal(trimmed.path, dir, '环境变量路径须先 trim 再 resolve')
+    assert.equal(trimmed.path, ws, '环境变量路径须先 trim 再 resolve')
     assert.equal(trimmed.problem, null)
   } finally { cleanup(dir) }
 })
