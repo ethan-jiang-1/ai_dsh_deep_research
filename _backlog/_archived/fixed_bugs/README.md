@@ -7,6 +7,10 @@
 | Bug | 标题 | 修复 commit | 日期 |
 |---|---|---|---|
 | [BUG-1264](BUG-1264-client-readiness-does-not-verify-v3-binding.md) | 驾驶舱不核 v3 哈希：Critic PASS 后 final.md 改 1 字节，客户端仍显示 reviewVerdict=pass（guards/MCP 已经 conflict） | 2026-12-27 批 B（readiness/verdicts 判据同源） | 2026-12-27 |
+| [BUG-1266](BUG-1266-unified-zstd-decoder-32mb-cap-breaks-large-sessions.md) | 统一 zstd 解码后 checks 读取面多出 8MiB/帧、32MiB/累计上限：合法的大会话 JSONL.zstd 现在整份 unreadable | 2026-12-27 批 E（开发工具链） | 2026-12-27 |
+| [BUG-1265](BUG-1265-dsh-dev-home-relative-base-mismatch.md) | DSH_DEV_HOME 相对路径的解析基准不一致：env.sh 按 shell cwd，run-dsh 的 resolveDshHome 按 repoRoot（且不传 cwd）→ 两个 home | 2026-12-27 批 E（开发工具链） | 2026-12-27 |
+| [BUG-1262](BUG-1262-pnpm-dsh-silent-noop-import-meta-main.md) | `pnpm dsh` 被改成动态 import 后静默空跑：退出 0 无任何输出（vendor bin 只在 import.meta.main 下跑 runCli） | 2026-12-27 批 E（开发工具链） | 2026-12-27 |
+| [BUG-1261](BUG-1261-exploratory-page-type-missing-screenshot.md) | withExploratorySession 的 ExploratoryPage 类型面缺 screenshot/emulateMedia/reload：所有探索脚本被迫 `as any` | 2026-12-27 批 E（开发工具链） | 2026-12-27 |
 | [BUG-1260](BUG-1260-final-inspect-token-not-bumped-on-version-switch.md) | 终稿状态机重构丢了 inspectTokenRef 的每次 load 自增：版本切换时在途证据预览可迟到落到新版「检查器」 | 2026-12-27 批 D（终稿 UI 状态与 print） | 2026-12-27 |
 | [BUG-1259](BUG-1259-final-print-tabbody-dead-selector.md) | 终稿 print CSS 里 `[data-sidebar-right-panel] .tabBody` 是 CSS Modules 哈希类名（实际 FIQYxa_tabBody）：死选择器 | 2026-12-27 批 D（终稿 UI 状态与 print） | 2026-12-27 |
 | [BUG-1258](BUG-1258-print-nonfinal-pages-blank.md) | print 规则全局生效：非终稿页面（空白首屏 / 普通对话）C·P 打印为 0 字空白页 + body 横向溢出 | 2026-12-27 批 D（终稿 UI 状态与 print） | 2026-12-27 |

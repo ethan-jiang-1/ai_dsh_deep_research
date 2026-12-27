@@ -79,6 +79,19 @@ export interface ExploratoryPage extends SupportPage, NavPage {
   addInitScript(script: string): Promise<unknown>
   waitForTimeout(ms: number): Promise<void>
   goto(url: string, options?: { waitUntil?: 'commit' | 'domcontentloaded' | 'load' | 'networkidle', timeout?: number }): Promise<unknown>
+  reload(options?: { waitUntil?: 'commit' | 'domcontentloaded' | 'load' | 'networkidle', timeout?: number }): Promise<unknown>
+  screenshot(options?: { path?: string, fullPage?: boolean, type?: 'png' | 'jpeg' }): Promise<unknown>
+  emulateMedia(options: {
+    media?: 'screen' | 'print' | null
+    colorScheme?: 'light' | 'dark' | 'no-preference' | null
+    reducedMotion?: 'reduce' | 'no-preference' | null
+  }): Promise<void>
+  route(url: string | RegExp, handler: (route: unknown, request?: unknown) => unknown): Promise<void>
+  content(): Promise<string>
+  url(): string
+  bringToFront(): Promise<void>
+  goBack(options?: { waitUntil?: 'commit' | 'domcontentloaded' | 'load' | 'networkidle', timeout?: number }): Promise<unknown>
+  goForward(options?: { waitUntil?: 'commit' | 'domcontentloaded' | 'load' | 'networkidle', timeout?: number }): Promise<unknown>
 }
 
 /** 浏览器上下文最小结构（真实 Playwright `BrowserContext` 满足）。 */

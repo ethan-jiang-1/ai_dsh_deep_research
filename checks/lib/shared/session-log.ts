@@ -235,7 +235,12 @@ export function decodeSessionLog(
   buf: Buffer,
   decompress: ZstdDecompressor | null = typeof zlib.zstdDecompressSync === 'function' ? zlib.zstdDecompressSync : null,
 ): { buffer: Buffer, truncatedTail: boolean } | null {
-  return decodeZstdFrames(buf, { decompress, requireTrailingNewline: true })
+  return decodeZstdFrames(buf, {
+    decompress,
+    requireTrailingNewline: true,
+    maxFrameBytes: MAX_RAW_SESSION_LOG_BYTES,
+    maxTotalBytes: MAX_RAW_SESSION_LOG_BYTES,
+  })
 }
 
 /** 兼容壳：只要解码字节（尾帧截断时返回可用前缀；整份不可读 → null）。 */

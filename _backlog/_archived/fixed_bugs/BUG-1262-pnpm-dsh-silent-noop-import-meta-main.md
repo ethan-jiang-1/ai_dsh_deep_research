@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 已修
 severity: P0
 opened: 2026-12-27
 source: runtime
@@ -7,7 +7,7 @@ source: runtime
 
 # BUG-1262：`pnpm dsh` 被改成动态 import 后静默空跑：退出 0 无任何输出（vendor bin 只在 import.meta.main 下跑 runCli）
 
-> 严重级别：P0｜发现：2026-12-27｜状态：排查中
+> 严重级别：P0｜发现：2026-12-27｜状态：已修（2026-12-27 批 E 修复，审查：agent，去向：none — 结构性批修）
 
 
 ## 抓法
@@ -27,8 +27,8 @@ node --import tsx/esm vendor/dsh/apps/cli/src/bin.ts --version  → status 0, st
 - 表面 / 边界：startup / 真入口（`pnpm` script → node → tsx → vendor CLI）
 - DSH 不变量：fail-loud（violated：错也 exit 0 无输出）
 - 触及面：入口链 — package.json `dsh` script
-- 授权：等人拍板（本轮只报 bug，暂不修复）
-- 批：story-e2e-round2
+- 授权：用户 2026-12-27 直派「系统化扫描 + 分批修复」（目标含 P0 入口）；批 E 修复
+- 批：E — 开发工具链（同批：BUG-1261、1262、1265、1266）
 
 ## 复现
 复现状态：稳定 — 上述两条命令（约 3 秒）。
@@ -52,3 +52,31 @@ Node 的 `import.meta.main` 是「该模块是否进程入口」；`run-dsh.ts` 
 `pnpm dsh --version` 打印 `0.3.0-rc.4`；`pnpm dsh --help` 有输出；
 DSH_HOME 仍锁到 runtime/harness-home（或在 DSH_DEV_HOME 时显式值）；
 负控：不带任何参数跑会进入正常 CLI 行为（非静默 0）。
+
+## 修复关联
+
+none — 批 E 结构性修复（无独立 Note）；同批卡：BUG-1261、1262、1265、1266。
+
+## 修复落地（2026-12-27）
+
+审查：agent — 批 E 兄弟调用点扫描 + 全量 L0/typecheck；真入口复跑 `pnpm dsh --version` → `0.3.0-rc.4`，`--help` 有输出。未跑真模型（本批为判据核，无模型面）。
+
+```json fix-evidence
+{
+  "changes": [
+    "tools/channel/run-dsh.ts",
+    "checks/smoke/cli-exit.e2e.ts",
+    "checks/smoke/registry.json"
+  ],
+  "red": {
+    "command": "source tools/env.sh && node --import tsx/esm checks/smoke/cli-exit.e2e.ts",
+    "exit": 1,
+    "output": "pnpm dsh --version（BUG-1262）: --version 无版本输出；pnpm dsh --help（BUG-1262）: --help 无输出（静默 exit 0）"
+  },
+  "green": {
+    "command": "source tools/env.sh && node --import tsx/esm checks/smoke/cli-exit.e2e.ts",
+    "exit": 0
+  },
+  "guard": { "path": "checks/smoke/cli-exit.e2e.ts" }
+}
+```

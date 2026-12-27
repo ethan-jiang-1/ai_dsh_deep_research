@@ -100,8 +100,8 @@
   "cli-exit.e2e.ts": {
     "tier": "nightly",
     "cost": "fast",
-    "uniqueClaim": "CLI 退出码三态在真入口可区分：usage/前置缺席 = 2、真失败 = 1、全 SKIP = 2",
-    "noClaim": "不证明各入口的语义断言；只证退出码三态。",
+    "uniqueClaim": "CLI 退出码三态在真入口可区分：usage/前置缺席 = 2、真失败 = 1、全 SKIP = 2；并验证 pnpm dsh 动态入口有输出（BUG-1262）与相对 DSH_DEV_HOME 以 INIT_CWD 解析（BUG-1265）",
+    "noClaim": "不证明各入口的语义断言；退出码三态之外只证 pnpm dsh --version/--help 有输出与 dump-config-schema 可读临时 profile。",
     "oracle": [
       "tests/checks/shared/cli-exit-contract.test.ts"
     ],

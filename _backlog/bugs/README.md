@@ -36,18 +36,14 @@
 
 2026-12-25 第八轮 classics 探索批（后第七轮质量加固面低信心边界，BUG-1197–BUG-1234，38 张，建卡原貌）：contract 13 · gate 12 · audit 10 · runtime 2 · toolchain 1 · e2e 0。
 
-2026-12-27 Story Charter 第二轮（story-e2e-round2）探索批（用户 2026-12-27 直派「刚提交的界面调整 + 多样端到端测试 + 至少 20 个 P0/P1 bug」；只报不修）— 原 29 张（P0×1 · P1×19 · P2×9）；批 A 已修 8 张（BUG-1240–1247），批 B 已修 9 张（BUG-1239、1250–1254、1257、1263、1264），批 C 已修 4 张（BUG-1248、1249、1255、1256），批 D 已修 4 张（BUG-1238、1258、1259、1260），余 4 张活跃。
+2026-12-27 Story Charter 第二轮（story-e2e-round2）探索批（用户 2026-12-27 直派「刚提交的界面调整 + 多样端到端测试 + 至少 20 个 P0/P1 bug」；只报不修）— 原 29 张（P0×1 · P1×19 · P2×9）；批 A 已修 8 张（BUG-1240–1247），批 B 已修 9 张（BUG-1239、1250–1254、1257、1263、1264），批 C 已修 4 张（BUG-1248、1249、1255、1256），批 D 已修 4 张（BUG-1238、1258、1259、1260），批 E 已修 4 张（BUG-1261、1262、1265、1266），余 0 张活跃。
 
 ## 活跃列表
 
-（2026-12-27 Story Charter 第二轮（story-e2e-round2）探索批，余 4 张活跃；批 A/B/C/D 已修 25 张，见归档池。）
+（2026-12-27 Story Charter 第二轮（story-e2e-round2）探索批，余 0 张活跃；批 A/B/C/D/E 已修 29 张，见归档池。）
 
 | 编号 | 严重级 | 来源 | 标题 | 状态 |
 |---|---|---|---|---|
-| [BUG-1261](BUG-1261-exploratory-page-type-missing-screenshot.md) | P2 | toolchain | withExploratorySession 的 ExploratoryPage 类型面缺 screenshot/emulateMedia/reload：所有探索脚本被迫 `as any` | 排查中 |
-| [BUG-1262](BUG-1262-pnpm-dsh-silent-noop-import-meta-main.md) | P0 | runtime | `pnpm dsh` 被改成动态 import 后静默空跑：退出 0 无任何输出（vendor bin 只在 import.meta.main 下跑 runCli） | 排查中 |
-| [BUG-1265](BUG-1265-dsh-dev-home-relative-base-mismatch.md) | P2 | toolchain | DSH_DEV_HOME 相对路径的解析基准不一致：env.sh 按 shell cwd，run-dsh 的 resolveDshHome 按 repoRoot（且不传 cwd）→ 两个 home | 排查中 |
-| [BUG-1266](BUG-1266-unified-zstd-decoder-32mb-cap-breaks-large-sessions.md) | P1 | audit | 统一 zstd 解码后 checks 读取面多出 8MiB/帧、32MiB/累计上限：合法的大会话 JSONL.zstd 现在整份 unreadable | 排查中 |
 
 ## 最近归档
 

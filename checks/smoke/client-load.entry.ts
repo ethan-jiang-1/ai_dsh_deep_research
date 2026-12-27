@@ -39,6 +39,22 @@ import { argvValue } from '../lib/shared/cli-entry.ts'
 import { errorMessageOf, objectOf } from '../lib/shared/unknown-readers.ts'
 import { gitEnv } from '../lib/repo/git-env.ts'
 import { sourceIdentityOf } from '../lib/harness/source-identity.ts'
+import type { ExploratoryPage } from '../lib/harness/exploratory-session.ts'
+
+type AssertTrue<T extends true> = T
+type ExploratoryPageRequiredMethods =
+  | 'screenshot'
+  | 'emulateMedia'
+  | 'reload'
+  | 'route'
+  | 'content'
+  | 'url'
+  | 'bringToFront'
+  | 'goBack'
+  | 'goForward'
+export type ExploratoryPageTypeCheck = AssertTrue<
+  Exclude<ExploratoryPageRequiredMethods, keyof ExploratoryPage> extends never ? true : false
+>
 
 /** 本入口用到的定位器面（同时满足 AuditLocator / SmokeLocator / NavLocator / LocatorLike）。 */
 interface ClientLoadLocator {

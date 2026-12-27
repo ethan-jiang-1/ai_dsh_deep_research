@@ -10,7 +10,7 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { zstdCompressSync } from 'node:zlib'
-import { decodeSessionLog, findGroup, findSessionDir, readSessionTextOf, researchWorkspaceGroup, resolveSessionLog, sessionLogsInGroup } from '../../../checks/lib/shared/session-log.ts'
+import { decodeSessionLog, findGroup, findSessionDir, readSessionLog, readSessionTextOf, researchWorkspaceGroup, resolveSessionLog, sessionLogsInGroup } from '../../../checks/lib/shared/session-log.ts'
 import { decodeZstdFrames } from '../../../packages/deep-research-pack/src/host/zstd-frames.ts'
 import { readRawSessionFallback } from '../../../packages/deep-research-pack/src/session-log-fallback.ts'
 import { decodeMultiFrameZstd } from '../../../packages/deep-research-pack/src/session-log-fallback.ts'
@@ -143,6 +143,36 @@ test('C4.3 zstd-frames 单源差分：skippable 帧、炸弹上限、坏中间�
   // 炸弹上限（maxFrameBytes=64 拦截 256B 载荷）
   const big = zstdCompressSync(Buffer.from(`${'x'.repeat(256)}\n`, 'utf8'))
   assert.equal(decodeZstdFrames(big, { maxFrameBytes: 64, requireTrailingNewline: true })?.buffer.length ?? 0, 0)
+})
+
+// 负例留证 2026-12-27：BUG-1266 — checks 读取面必须与 readSessionLog 的 64MiB 原始日志上限对齐，
+// 不能沿用 host 默认 8MiB/帧、32MiB/累计把合法的 33MiB 解压日志判成 unreadable。
+test('BUG-1266 checks 会话 zstd 解码上限对齐 64MiB 原始日志上限', () => {
+  const size = 33 * 1024 * 1024
+  const payload = Buffer.alloc(size, 0x78)
+  payload[payload.length - 1] = 0x0a
+  const compressed = zstdCompressSync(payload)
+  const hostDefault = decodeZstdFrames(compressed, { requireTrailingNewline: true })
+  assert.equal(
+    hostDefault === null || hostDefault.buffer.length < size,
+    true,
+    'host 默认 32MiB 上限不能解出整份日志',
+  )
+  const decoded = decodeSessionLog(compressed)
+  assert.ok(decoded !== null)
+  assert.equal(decoded.buffer.length, size)
+  assert.equal(decoded.truncatedTail, false)
+
+  const dir = mkdtempSync(join(tmpdir(), 'session-zstd-64m-'))
+  try {
+    const log = join(dir, 'session.v4.jsonl.zstd')
+    writeFileSync(log, compressed)
+    const read = readSessionLog(log)
+    assert.ok(read !== null, 'readSessionLog 必须读回 >32MiB 的合法 zstd 会话')
+    assert.equal(read.text.length, size)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 })
 
 // 负例留证 2026-12-23：BUG-1175 / BUG-1193 / BUG-1199 — session-log 路径穿越与 symlink 逃逸拒收。

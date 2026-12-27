@@ -67,7 +67,7 @@ ID｜前置状态｜≥2 互异跨步动作｜前端可见预期｜领域真态�
 - 撞见问题即 repro-first：停手留 1× 人类节奏的复现（步骤 / 截图 / console）再建卡，不要逛完再凭记忆写。
 - 范本：[story-e2e-round2](../../../_backlog/research/story-e2e-round2/2026-12-27-story-charters.md)（第二轮 10 条）· 上轮归档在 `_backlog/_archived/research/story-e2e-round1/`。
 - 本轮踩到的 explorer 假红/坑（信它们而不是信「bug」）：dockkit tab 的 `getByRole('tab',{name:/^终稿$/})` 在别的 tab 激活时 isVisible 可能 false（可访问名带关闭钮）→ 用 `page.evaluate` 按 innerText 点；`ctx.setLocale` 要 `allowMutableLocale:true`；reload 后 +0.5s 的「选择工作区」是恢复窗口（等 ≥2s 再判）；loader 30s 轮询只能真等 → 断面快照不能当结论。
-- 探索脚本别把 `ctx.page as any` 当常态：`ExploratoryPage` 的类型面缺 screenshot/emulateMedia（BUG-1261）；先报类型缺口再继续。
+- 探索脚本别把 `ctx.page as any` 当常态：`ExploratoryPage` 已补 screenshot/emulateMedia/reload 等（BUG-1261，2026-12-27 批 E）；再遇缺方法先报类型缺口再继续。
 
 ### E6 分诊与毕业（强制）
 

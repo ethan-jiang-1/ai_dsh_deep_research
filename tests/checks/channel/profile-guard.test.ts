@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url'
 import {
   DEFAULT_PROFILE, profileGuardDecision, staleProfileMessage,
 } from '../../../checks/lib/channel/profile-guard.ts'
-import { resolveDshHome } from '../../../checks/lib/channel/dev-home.ts'
+import { dshHomeCwdOf, resolveDshHome, resolveDshHomeForRun } from '../../../checks/lib/channel/dev-home.ts'
 
 test('非默认 profile fail-loud，默认 profile 放行（BUG-237）', () => {
   assert.equal(DEFAULT_PROFILE, 'deep-research')
@@ -58,4 +58,24 @@ test('pnpm dsh: 显式 DSH_DEV_HOME 优先，并解析为绝对路径', () => {
     join(root, 'runtime/dev-home'),
   )
   assert.equal(resolveDshHome({ repoRoot: root, env: { DSH_DEV_HOME: '  ' } }), join(root, 'runtime', 'harness-home'))
+})
+
+// 负例留证 2026-12-27：BUG-1265 — pnpm run 的脚本 cwd 是包根，相对 DSH_DEV_HOME 必须用 INIT_CWD（shell cwd）。
+test('BUG-1265 pnpm dsh 相对 DSH_DEV_HOME 以 INIT_CWD 为基准，与 env.sh 对齐', () => {
+  const root = '/repo'
+  const caller = '/repo/tests'
+  assert.equal(dshHomeCwdOf({ INIT_CWD: caller }, root), caller)
+  assert.equal(dshHomeCwdOf({ INIT_CWD: '  ' }, root), root)
+  assert.equal(
+    resolveDshHomeForRun({ repoRoot: root, processCwd: root, env: { INIT_CWD: caller, DSH_DEV_HOME: './h' } }),
+    join(caller, 'h'),
+  )
+  assert.equal(
+    resolveDshHomeForRun({ repoRoot: root, processCwd: caller, env: { DSH_DEV_HOME: './h' } }),
+    join(caller, 'h'),
+  )
+  assert.equal(
+    resolveDshHomeForRun({ repoRoot: root, processCwd: root, env: { INIT_CWD: caller, DSH_DEV_HOME: '' } }),
+    join(root, 'runtime', 'harness-home'),
+  )
 })

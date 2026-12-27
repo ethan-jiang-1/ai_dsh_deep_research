@@ -11,11 +11,14 @@
 //   run-kickoff 连接失败          → 1（真失败，与「未跑」可分）
 //   run-lane 无匹配条目            → 2，且消息含 --all / --list（修正入口）
 //   run-lane 全 SKIP（无 DSH_HOME）→ 2（未跑 ≠ 通过）
+//   pnpm dsh --version / --help    → 0，且有版本 / usage 输出（BUG-1262）
+//   pnpm dsh 相对 DSH_DEV_HOME      → 0，按 INIT_CWD 找到临时 profile（BUG-1265）
 import { spawnSync } from 'node:child_process'
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { scrubbedEnv } from '../lib/shared/env.ts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const failures: string[] = []
@@ -52,6 +55,38 @@ const adjacentUsage: Array<[string, string]> = [
 for (const [label, file] of adjacentUsage) run(`${label}（usage 邻接）`, [file], { expect: 2 })
 run('run-lane 无匹配（未跑）', ['checks/test/run-lane.ts', 'entry', '--only', 'workspace-isolation'],
   { expect: 2, check: out => (out.includes('--all') && out.includes('--list') ? null : '无匹配消息缺 --all 修正入口') })
+
+// 负例留证 2026-12-27：BUG-1262 — pnpm dsh 动态 import vendor CLI 后必须显式 runCli，不能静默 exit 0。
+run('pnpm dsh --version（BUG-1262）', ['--import', 'tsx/esm', 'tools/channel/run-dsh.ts', '--version'],
+  { expect: 0, check: out => (/\d+\.\d+\.\d+/.test(out) ? null : '--version 无版本输出') })
+run('pnpm dsh --help（BUG-1262）', ['--import', 'tsx/esm', 'tools/channel/run-dsh.ts', '--help'],
+  { expect: 0, check: out => (out.includes('Usage: dsh') ? null : '--help 无输出') })
+
+// 负例留证 2026-12-27：BUG-1265 — pnpm run 的 cwd 是包根；相对 DSH_DEV_HOME 必须以 INIT_CWD（shell cwd）为基准。
+const relativeHomeRoot = mkdtempSync(join(tmpdir(), 'cli-exit-dsh-home-'))
+try {
+  mkdirSync(join(relativeHomeRoot, 'caller'), { recursive: true })
+  const profileDir = join(relativeHomeRoot, 'home', 'profiles', 'probe')
+  mkdirSync(profileDir, { recursive: true })
+  writeFileSync(join(profileDir, 'package.json'), JSON.stringify({
+    name: 'dsh-profile-probe',
+    private: true,
+    dsh: { profile: { bundles: [] } },
+  }))
+  writeFileSync(join(profileDir, 'cordis.yml'), '[]\n')
+  writeFileSync(join(profileDir, 'cordis.patch.yml'), '[]\n')
+  run(
+    'pnpm dsh 相对 DSH_DEV_HOME 以 INIT_CWD 为基准（BUG-1265）',
+    ['--import', 'tsx/esm', 'tools/channel/run-dsh.ts', '--profile', 'probe', '--dump-config-schema'],
+    {
+      env: scrubbedEnv({ INIT_CWD: join(relativeHomeRoot, 'caller'), DSH_DEV_HOME: '../home' }),
+      expect: 0,
+      check: out => (out.includes('Cordis configuration for profile probe') ? null : '未从 INIT_CWD 相对 home 读到 profile'),
+    },
+  )
+} finally {
+  rmSync(relativeHomeRoot, { recursive: true, force: true })
+}
 
 const noHome = { ...process.env }
 delete noHome.DSH_HOME

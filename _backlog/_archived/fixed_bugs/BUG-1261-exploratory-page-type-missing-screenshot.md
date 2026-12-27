@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 已修
 severity: P2
 opened: 2026-12-27
 source: toolchain
@@ -7,7 +7,7 @@ source: toolchain
 
 # BUG-1261：withExploratorySession 的 ExploratoryPage 类型面缺 screenshot/emulateMedia/reload：所有探索脚本被迫 `as any`
 
-> 严重级别：P2｜发现：2026-12-27｜状态：排查中
+> 严重级别：P2｜发现：2026-12-27｜状态：已修（2026-12-27 批 E 修复，审查：agent，去向：none — 结构性批修）
 
 
 ## 抓法
@@ -24,8 +24,8 @@ toolchain：写 probe 时 `ctx.page.screenshot`、`ctx.page.emulateMedia` 在 `E
 - 表面 / 边界：checks/lib/harness 的类型面 / ① 类型
 - DSH 不变量：不适用
 - 触及面：none（测试工具链）
-- 授权：等人拍板（本轮只报 bug，暂不修复）
-- 批：story-e2e-round2
+- 授权：用户 2026-12-27 直派「系统化扫描 + 分批修复」；批 E P2 自授权
+- 批：E — 开发工具链（同批：BUG-1261、1262、1265、1266）
 ## 复现
 复现状态：稳定 — 在 `runtime/story-e2e-round2/*.ts` 里写 `ctx.page.screenshot(...)` 即可看到类型错误。
 ## 根因（假设 → 已证）
@@ -35,3 +35,33 @@ ExploratoryPage（exploratory-session.ts:71-82）没有声明 screenshot/emulate
 或导出/复用 ClientLoadPage。补一个 type-level 的 tiny 测试。
 ## 修复判据
 探索脚本不需要 `as any` 即可 screenshot/emulateMedia/reload；typecheck 绿。
+
+## 修复关联
+
+none — 批 E 结构性修复（无独立 Note）；同批卡：BUG-1261、1262、1265、1266。
+
+## 修复落地（2026-12-27）
+
+审查：agent — 批 E 兄弟调用点扫描 + 全量 L0/typecheck；type-level 守卫为编译期 oracle，运行时无行为面。未跑真模型（本批为判据核，无模型面）。
+
+```json fix-evidence
+{
+  "changes": [
+    "checks/lib/harness/exploratory-session.ts",
+    "checks/smoke/client-load.entry.ts",
+    "checks/README.md",
+    ".agents/skills/exploratory-verification/SKILL.md",
+    "tests/fixtures/skill-golden/manifest.json"
+  ],
+  "red": {
+    "command": "pnpm typecheck",
+    "exit": 2,
+    "output": "checks/smoke/client-load.entry.ts(56,3): error TS2344: Type 'false' does not satisfy the constraint 'true' — ExploratoryPage 缺 screenshot/emulateMedia/reload"
+  },
+  "green": {
+    "command": "pnpm typecheck",
+    "exit": 0
+  },
+  "guard": { "path": "checks/smoke/client-load.entry.ts" }
+}
+```

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "scope": "全量闭集：D-1（24）+ D-2（17）+ 批 A–G（BUG-160..218，49）+ 2026-12-05 批 BUG-640..656 + 2026-12-21 至 2026-12-23 classics 第三至第七轮（BUG-910–1196）；oracleType 与 asset-ledger 同源双向对账；反向：守卫标题声称的 BUG-nnn（≥191）必须入账。最新覆盖 BUG-1264。",
+  "scope": "全量闭集：D-1（24）+ D-2（17）+ 批 A–G（BUG-160..218，49）+ 2026-12-05 批 BUG-640..656 + 2026-12-21 至 2026-12-23 classics 第三至第七轮（BUG-910–1196）；oracleType 与 asset-ledger 同源双向对账；反向：守卫标题声称的 BUG-nnn（≥191）必须入账。最新覆盖 BUG-1266。",
   "bugs": [
     {
       "id": "BUG-001",
@@ -8683,6 +8683,38 @@
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "去掉 plan effect 的 inspectToken bump → BUG-1260 迟到预览用例红"
+    },
+    {
+      "id": "BUG-1261",
+      "mechanism": "ExploratoryPage 类型面补 screenshot/emulateMedia/reload/route/content/url/bringToFront，探索脚本不再 as any",
+      "guard": "checks/smoke/client-load.entry.ts",
+      "oracleType": "smoke-only",
+      "status": "closed",
+      "redRecipe": "删 ExploratoryPage 的 screenshot/emulateMedia 等声明 → client-load.entry 的类型断言使 typecheck 红"
+    },
+    {
+      "id": "BUG-1262",
+      "mechanism": "run-dsh 动态 import vendor CLI 后显式调用 runCli，pnpm dsh --version/--help 不再静默 exit 0",
+      "guard": "checks/smoke/cli-exit.e2e.ts",
+      "oracleType": "smoke-only",
+      "status": "closed",
+      "redRecipe": "删 runCli() 调用 → cli-exit smoke 的 --version 输出断言红"
+    },
+    {
+      "id": "BUG-1265",
+      "mechanism": "pnpm dsh 相对 DSH_DEV_HOME 以 INIT_CWD（调用者 shell cwd）为基准，与 env.sh 对齐",
+      "guard": "checks/smoke/cli-exit.e2e.ts",
+      "oracleType": "smoke-only",
+      "status": "closed",
+      "redRecipe": "run-dsh 不传 cwd/INIT_CWD → cli-exit smoke 的相对 DSH_DEV_HOME dump-config-schema 断言红"
+    },
+    {
+      "id": "BUG-1266",
+      "mechanism": "checks zstd 解码显式对齐 readSessionLog 64MiB 原始日志上限，不再用 host 默认 32MiB 累计判死",
+      "guard": "tests/run/shared/session-log.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "decodeSessionLog 退回 host 默认 8/32MiB → BUG-1266 33MiB 用例红"
     }
   ]
 }
