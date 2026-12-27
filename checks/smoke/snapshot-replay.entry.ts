@@ -599,7 +599,7 @@ for (const { face, scene } of SCENES) {
         if (await cont.isVisible().catch(() => false)) {
           await cont.click({ timeout: 6000 }).catch(() => {})
           await page.waitForFunction(
-            () => !Array.from(document.querySelectorAll('button')).some(b => /continue/i.test(b.textContent) && b.offsetParent !== null),
+            () => !Array.from(document.querySelectorAll('button')).some(b => /continue/i.test(b.textContent) && b.getClientRects().length > 0),
             null,
             { timeout: 5_000 },
           ).catch(() => {})

@@ -72,7 +72,13 @@ async function main(): Promise<void> {
   }
   interface ProbeToolsList { readonly tools: Array<{ readonly name: string }> }
   interface ProbeProgress { readonly stage?: string; readonly evidenceCount?: number; readonly elapsedSec?: number }
-  interface ProbePendingQuestion { readonly questionId?: string; readonly cardKind?: string; readonly recommendedAnswers?: unknown[] }
+  interface ProbePendingQuestion {
+    readonly questionId?: string
+    readonly cardKind?: string
+    readonly mustAskUser?: boolean
+    readonly questions?: unknown[]
+    readonly recommendedAnswers?: unknown[]
+  }
   const fieldOf = (value: unknown, key: string): unknown => (
     typeof value === 'object' && value !== null ? Reflect.get(value, key) : undefined
   )
@@ -130,11 +136,16 @@ async function main(): Promise<void> {
         const pq = st.pendingQuestion as ProbePendingQuestion | undefined
         if (typeof pq?.questionId === 'string') {
           answerCount += 1
-          const hasRec = Array.isArray(pq.recommendedAnswers) && pq.recommendedAnswers.length > 0
-          console.log(`INFO  T4 L2 suspended (${String(pq.cardKind)}), auto-answering #${answerCount} (hasRec=${String(hasRec)})`)
-          await client.callTool('research_answer', hasRec
+          const recs = Array.isArray(pq.recommendedAnswers) ? pq.recommendedAnswers : []
+          const qCount = Array.isArray(pq.questions) ? pq.questions.length : 0
+          const hasCompleteRec = recs.length > 0 && (qCount === 0 || recs.length === qCount)
+          const canUseRecommended = pq.mustAskUser !== true && hasCompleteRec
+          console.log(`INFO  T4 L2 suspended (${String(pq.cardKind)}), auto-answering #${answerCount} (mustAskUser=${String(pq.mustAskUser === true)} recs=${recs.length}/${qCount})`)
+          await client.callTool('research_answer', canUseRecommended
             ? { jobId, action: 'use_recommended', questionId: pq.questionId }
-            : { jobId, action: 'reply_question', questionId: pq.questionId, custom: '请仅聚焦 Node.js 24 官方发布日期与 LTS 时间表，快速给出核查结论。' })
+            : hasCompleteRec
+              ? { jobId, action: 'reply_question', questionId: pq.questionId, answers: recs }
+              : { jobId, action: 'reply_question', questionId: pq.questionId, custom: '请仅聚焦 Node.js 24 官方发布日期与 LTS 时间表，快速给出核查结论。' })
         }
       }
     }

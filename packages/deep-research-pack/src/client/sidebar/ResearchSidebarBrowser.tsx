@@ -24,6 +24,7 @@ import {
   selectSessionResearchProjection,
   type ResearchSessionsSnapshotLike,
 } from '../../lib/events/research-projection.ts'
+import { asRecord } from '../../lib/shared/text-fold.ts'
 import { partitionSidebarSessions } from '../../lib/workspace/sidebar-partition.ts'
 import {
   archivedSessionSetOf,
@@ -99,8 +100,7 @@ function rowMainViewCount(row: unknown): number {
 }
 
 function rowProjectionValues(row: unknown): Record<string, unknown> | undefined {
-  const values = rowPropOf(row, 'projectionValues')
-  return typeof values === 'object' && values !== null && !Array.isArray(values) ? (values as Record<string, unknown>) : undefined
+  return asRecord(rowPropOf(row, 'projectionValues')) ?? undefined
 }
 
 export function ResearchSidebarBrowser({

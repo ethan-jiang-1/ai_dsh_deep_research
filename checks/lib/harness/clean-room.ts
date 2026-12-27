@@ -41,9 +41,10 @@ export function pinnedDshBin(root: string): string | null {
   const wrapper = join(dir, 'dsh')
   // BUG-1095：POSIX 单引号字面量转义，彻底阻断 root/bin 含 $、`、"、\ 时的 shell 注入。
   const shQuote = (value: string): string => `'${value.replaceAll("'", `'\\''`)}'`
+  const tsxLoader = import.meta.resolve('tsx/esm')
   writeFileSync(
     wrapper,
-    `#!/usr/bin/env bash\nexec env TSX_TSCONFIG_PATH=${shQuote(`${root}/tsconfig.json`)} node --import tsx/esm ${shQuote(bin)} "$@"\n`,
+    `#!/usr/bin/env bash\nexec env TSX_TSCONFIG_PATH=${shQuote(`${root}/tsconfig.json`)} node --import ${shQuote(tsxLoader)} ${shQuote(bin)} "$@"\n`,
   )
   chmodSync(wrapper, 0o755)
   return wrapper

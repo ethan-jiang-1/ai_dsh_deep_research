@@ -82,9 +82,14 @@ export function ResearchGraphTab(props: ResearchGraphTabProps): ReactNode {
   const [insertedId, setInsertedId] = useState<string | null>(null)
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const insertTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  useEffect(() => () => {
-    if (copyTimerRef.current !== null) clearTimeout(copyTimerRef.current)
-    if (insertTimerRef.current !== null) clearTimeout(insertTimerRef.current)
+  const mountedRef = useRef(true)
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+      if (copyTimerRef.current !== null) clearTimeout(copyTimerRef.current)
+      if (insertTimerRef.current !== null) clearTimeout(insertTimerRef.current)
+    }
   }, [])
   const [scrollRequest, setScrollRequest] = useState<{ readonly id: string; readonly seq: number } | null>(null)
   const cardRefs = useRef<Map<string, HTMLElement>>(new Map())
@@ -280,6 +285,7 @@ export function ResearchGraphTab(props: ResearchGraphTabProps): ReactNode {
     const clipboard = typeof navigator === 'undefined' ? undefined : navigator.clipboard
     if (clipboard === undefined) return
     void clipboard.writeText(text).then(() => {
+      if (!mountedRef.current) return
       setCopiedId(node.id)
       if (copyTimerRef.current !== null) clearTimeout(copyTimerRef.current)
       copyTimerRef.current = setTimeout(() => {

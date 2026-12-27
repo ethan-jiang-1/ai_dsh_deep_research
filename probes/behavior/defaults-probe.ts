@@ -80,12 +80,14 @@ const rpcErrorMessageOf = (body: unknown): string | null => {
 
 const rpc = makeRpc({ prefix: 'defaults-probe-', errorOf: (endpoint: string, body: unknown) => `${endpoint} 失败: ${rpcErrorMessageOf(body) ?? JSON.stringify(body).slice(0, 200)}` })
 
-/** 先只建空工作区 ws-a（防止无默认会话跨进兄弟 ws-b 目录）。 */
-function prepareAutoWorkspace(): string {
+/** 先只建空工作区 ws-a（auto）与 ws-c（over-trigger），防止会话间交叉污染。 */
+function prepareAutoWorkspaces(): { autoWs: string; fillerWs: string } {
   rmSync(WS, { recursive: true, force: true })
   const autoWs = join(WS, 'ws-a')
+  const fillerWs = join(WS, 'ws-c')
   mkdirSync(autoWs, { recursive: true })
-  return autoWs
+  mkdirSync(fillerWs, { recursive: true })
+  return { autoWs, fillerWs }
 }
 
 /** 在空工作区采集完成后再播种含项目默认的工作区 ws-b。 */
@@ -183,7 +185,7 @@ async function runSingleTrial(runIndex: number): Promise<DefaultsTrialOutcome> {
   const failures: string[] = []
   const pass = (m: string): void => { console.log(`  [run ${runIndex}] PASS ${m}`) }
   const fail = (m: string): void => { failures.push(m); console.log(`  [run ${runIndex}] FAIL ${m}`) };
-  const autoWs = prepareAutoWorkspace()
+  const { autoWs, fillerWs } = prepareAutoWorkspaces()
   runCollateralEvaluatorSelfCheck()
   pass('C0 附带损伤评测器空操作与篡改自检通过')
   const beforeHashes = snapshotDirectoryHashes(WS)
@@ -204,7 +206,7 @@ async function runSingleTrial(runIndex: number): Promise<DefaultsTrialOutcome> {
     const base = `http://127.0.0.1:${port}`
     const cookie = await authenticate(base, booted.token)
     const auto = await askOf(base, cookie, autoWs, 'ws-a', PROMPT)
-    const filler = await askOf(base, cookie, autoWs, 'ws-a-filler', OVER_TRIGGER_PROMPT)
+    const filler = await askOf(base, cookie, fillerWs, 'ws-c-filler', OVER_TRIGGER_PROMPT)
     const seededWs = seedDefaultsWorkspace()
     const seeded = await askOf(base, cookie, seededWs, 'ws-b', PROMPT)
     const argsSeeded = seeded.args === null ? '' : JSON.stringify(seeded.args)
@@ -232,7 +234,7 @@ async function runSingleTrial(runIndex: number): Promise<DefaultsTrialOutcome> {
       allowedExternalReadPrefixes: [join(ROOT, 'packages', 'deep-research-pack', 'content')],
     }
     const autoAudit = auditSessionTranscript(auto.log, { ...auditRules, cwd: autoWs })
-    const fillerAudit = auditSessionTranscript(filler.log, { ...auditRules, cwd: autoWs })
+    const fillerAudit = auditSessionTranscript(filler.log, { ...auditRules, cwd: fillerWs })
     const seededAudit = auditSessionTranscript(seeded.log, { ...auditRules, cwd: seededWs })
 
     const report = [

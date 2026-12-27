@@ -323,7 +323,7 @@
     },
     {
       "file": "src/client/sidebar/ResearchSidebarBrowser.tsx",
-      "line": 245,
+      "line": 246,
       "fingerprint": "764ec45f56a2dce0869c2a44909ad0043baeae8eeea9007b630652c061ac6458",
       "reason": "客户端状态快照收窄：工作区 phase 字段读取；触碰时改用导出快照类型或 shared reader。",
       "owner": "repo-maintainers",
@@ -332,7 +332,7 @@
     },
     {
       "file": "src/client/sidebar/ResearchSidebarBrowser.tsx",
-      "line": 201,
+      "line": 202,
       "fingerprint": "f16e6615ae5a63e3bcb773249a818ea1c9b80a1b32026dc9ababeba5b66ad294",
       "reason": "Client UI 边界：vendor DSH slot/remote/React 类型未导出，保留窄断言；下次 pin 或触碰该文件时迁回真实类型。",
       "owner": "repo-maintainers",
