@@ -38,13 +38,15 @@ import {
   snapshotDirectoryHashes,
 } from '../../checks/lib/probes/collateral-check.ts'
 import { auditSessionTranscript } from '../../checks/lib/probes/transcript-audit.ts'
-import { digestEvalParts, finalizeProbeRunSummary, parseProbeRunOptions, resolvePackGitSha, runMultiTrialProbe } from '../../checks/lib/probes/probe-runs.ts'
+import { digestEvalParts, finalizeProbeRunSummary, parseProbeRunOptions, resolvePackContentSha, resolvePackGitSha, runMultiTrialProbe } from '../../checks/lib/probes/probe-runs.ts'
+import { requireFreshOverlay } from '../../checks/lib/shared/overlay-freshness.ts'
+import { parseEvidenceMeta } from '../../packages/deep-research-pack/src/lib/run/evidence-matrix.ts'
 import { argvValue, sessionIdOfCreated } from '../../checks/lib/shared/cli-entry.ts'
 import { errorMessageOf, fieldOf, objectOf } from '../../checks/lib/shared/unknown-readers.ts'
 
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
-const OVERLAY = join(ROOT, 'tools', 'record', 'research.overlay.yml')
+const OVERLAY = requireFreshOverlay(ROOT, 'wave-execution-probe')
 const PACK = join(ROOT, 'packages', 'deep-research-pack')
 let PORT = Number(argvValue('port', '3120'))
 let runOpts: ReturnType<typeof parseProbeRunOptions>
@@ -241,9 +243,20 @@ const runTrial = async (runIndex: number): Promise<WaveTrialOutcome> => {
     if (!existsSync(EVIDENCE)) fail(`C4 证据卡缺席：${EVIDENCE}`)
     else {
       const text = readFileSync(EVIDENCE, 'utf8')
-      const fm = /^---\n([\s\S]*?)\n---\n/.exec(text)?.[1] ?? ''
-      const fields = ['source_url', 'retrieved_at', 'quality', 'found_by', 'supports', 'source_tier', 'publisher', 'lens']
-      const missing = fields.filter(f => !new RegExp(`^${f}:`, 'm').test(fm))
+      const meta = parseEvidenceMeta('t1-official.md', text)
+      const missing: string[] = []
+      if (meta === null) {
+        missing.push('frontmatter')
+      } else {
+        if (meta.sourceUrl === null) missing.push('source_url')
+        if (meta.retrievedAt === null) missing.push('retrieved_at')
+        if (meta.quality === 'unknown') missing.push('quality')
+        if (meta.foundBy === null) missing.push('found_by')
+        if (meta.supports.length === 0) missing.push('supports')
+        if (meta.sourceTier === 'unknown') missing.push('source_tier')
+        if (meta.publisher === null) missing.push('publisher')
+        if (meta.lens === null) missing.push('lens')
+      }
       if (missing.length === 0) pass(`C4 证据卡八字段齐（${text.length} 字符）`)
       else fail(`C4 证据卡缺字段：${missing.join(',')}`)
     }
@@ -332,6 +345,7 @@ const main = async () => {
     triplet: {
       model_snapshot_id: process.env.DEEPSEEK_MODEL ?? 'deepseek-official',
       pack_git_sha: resolvePackGitSha(ROOT),
+      pack_content_sha: resolvePackContentSha(ROOT),
       eval_set_sha: digestEvalParts([PROMPT, ROLE, RECIPE]),
     },
     executeTrial: runTrial,

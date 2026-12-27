@@ -6,9 +6,11 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
+  compareEvalSummaries,
   compareRatesWithNoiseFloor,
   computeConditionalNfr,
   computeNoiseFloor,
+  evaluateNonInferiority,
   evaluateTrialOutcomes,
   unbiasedPassAtK,
   unbiasedPassPowerK,
@@ -25,6 +27,8 @@ import {
   digestEvalParts,
   finalizeProbeRunSummary,
   parseProbeRunOptions,
+  resolveDocTreeContentSha,
+  resolvePackContentSha,
   resolvePackGitSha,
   runMultiTrialProbe,
 } from '../../../checks/lib/probes/probe-runs.ts'
@@ -255,4 +259,102 @@ test('R2 行为探针零泄题、中性沙箱与反考场词防回流（全部 8
   const waveSrc = readFileSync(join(ROOT, 'probes', 'behavior', 'wave-execution-probe.ts'), 'utf8')
   assert.match(waveSrc, /runCollateralEvaluatorSelfCheck/, 'wave-execution-probe 缺 Mb=0 空操作自检')
   assert.match(waveSrc, /evaluateWorkspaceCollateral/, 'wave-execution-probe 缺 Mb=0 附带损伤检查')
+})
+
+test('S1 尺子硬契约：纯 fs content_sha 脏树可辨、非劣效离散陷阱 fail-closed 与摘要对比', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'dr-content-sha-'))
+  tmpDirs.push(dir)
+  mkdirSync(join(dir, 'packages', 'deep-research-pack', 'presets'), { recursive: true })
+  mkdirSync(join(dir, 'docs'), { recursive: true })
+  writeFileSync(join(dir, 'packages', 'deep-research-pack', 'core.patch.yml'), 'v1\n')
+  writeFileSync(join(dir, 'AGENTS.md'), '# agents v1\n')
+
+  const packSha1 = resolvePackContentSha(dir)
+  const docSha1 = resolveDocTreeContentSha(dir)
+  writeFileSync(join(dir, 'packages', 'deep-research-pack', 'core.patch.yml'), 'v2\n')
+  writeFileSync(join(dir, 'AGENTS.md'), '# agents v2\n')
+  const packSha2 = resolvePackContentSha(dir)
+  const docSha2 = resolveDocTreeContentSha(dir)
+  assert.notEqual(packSha1, packSha2, '脏树改 core.patch.yml 必须改变 pack_content_sha（无需改 HEAD）')
+  assert.notEqual(docSha1, docSha2, '脏树改 AGENTS.md 必须改变 doc tree content_sha')
+
+  // 非劣效离散陷阱：n=10, δ=0.20 下即使 10/10 -> 10/10 也判 UNDERPOWERED
+  const trap = evaluateNonInferiority({ n: 10, c: 10 }, { n: 10, c: 10 }, { margin: 0.20 })
+  assert.equal(trap.verdict, 'UNDERPOWERED')
+  assert.equal(trap.minNForPerfectParity, 11)
+
+  // n=12, δ=0.20 下 12/12 -> 12/12 判 NON_INFERIOR
+  const niPass = evaluateNonInferiority({ n: 12, c: 12 }, { n: 12, c: 12 }, { margin: 0.20 })
+  assert.equal(niPass.verdict, 'NON_INFERIOR')
+
+  // 逐题负翻转即判 REGRESSED（即使总分相同）
+  const niFlip = evaluateNonInferiority(
+    { n: 12, c: 12 },
+    { n: 12, c: 12 },
+    {
+      margin: 0.20,
+      cases: {
+        baseline: [{ case_id: 'a', pass: true }, { case_id: 'b', pass: false }],
+        candidate: [{ case_id: 'a', pass: false }, { case_id: 'b', pass: true }],
+      },
+    },
+  )
+  assert.equal(niFlip.verdict, 'REGRESSED')
+
+  // compareEvalSummaries 三元组与 same-content 门禁
+  const baseSummary = {
+    n: 12, c: 12,
+    triplet: { model_snapshot_id: 'm1', pack_git_sha: 'aaa111', pack_content_sha: '1111', eval_set_sha: 'e1' },
+  }
+  const candSummary = {
+    n: 12, c: 12,
+    triplet: { model_snapshot_id: 'm1', pack_git_sha: 'aaa111', pack_content_sha: '2222', eval_set_sha: 'e1' },
+  }
+  assert.equal(compareEvalSummaries(baseSummary, candSummary, { mode: 'non-inferiority', margin: 0.20 }).exitCode, 0)
+  assert.equal(compareEvalSummaries(baseSummary, { ...candSummary, triplet: { ...candSummary.triplet, eval_set_sha: 'e2' } }).exitCode, 2)
+  assert.equal(compareEvalSummaries(baseSummary, { ...candSummary, triplet: { ...candSummary.triplet, pack_content_sha: '1111' } }).exitCode, 2)
+  assert.equal(compareEvalSummaries(baseSummary, { ...candSummary, triplet: { ...candSummary.triplet, pack_content_sha: '1111' } }, { mode: 'non-inferiority', allowSameContent: true }).exitCode, 0)
+  assert.equal(compareEvalSummaries(baseSummary, { ...candSummary, triplet: { ...candSummary.triplet, model_snapshot_id: 'm2' } }).exitCode, 2)
+  assert.equal(compareEvalSummaries(baseSummary, { ...candSummary, triplet: { ...candSummary.triplet, model_snapshot_id: 'm2' } }, { mode: 'non-inferiority', allowCrossModel: true }).exitCode, 0)
+})
+
+test('S1 探针尺子接线：6 支 pack 探针预检新鲜 overlay + content_sha、幻影工具名清零、calibration 报告防掩盖', () => {
+  const packProbes = [
+    'critic-calibration-probe',
+    'defaults-probe',
+    'discipline-probe',
+    'method-library-probe',
+    'rerun-triage-probe',
+    'wave-execution-probe',
+  ]
+  for (const name of packProbes) {
+    const src = readFileSync(join(ROOT, 'probes', 'behavior', `${name}.ts`), 'utf8')
+    assert.match(src, /requireFreshOverlay\(/, `${name}.ts 缺 overlay 新鲜度预检`)
+    assert.match(src, /pack_content_sha:\s*resolvePackContentSha\(/, `${name}.ts 缺 pack_content_sha`)
+  }
+  const entrySrc = readFileSync(join(ROOT, 'probes', 'behavior', 'entry-chain-probe.ts'), 'utf8')
+  assert.match(entrySrc, /pack_content_sha:\s*resolveDocTreeContentSha\(/, 'entry-chain-probe 缺 doc tree content_sha')
+
+  const mlSrc = readFileSync(join(ROOT, 'probes', 'behavior', 'method-library-probe.ts'), 'utf8')
+  assert.doesNotMatch(mlSrc, /lead_method_library_write|lead_method_library_delete/, 'method-library-probe 不得留幻影工具名')
+  for (const tool of ['lead_method_library_save', 'lead_method_library_set_default', 'lead_method_library_remove']) {
+    assert.ok(mlSrc.includes(tool), `method-library-probe 缺真实禁用工具 ${tool}`)
+  }
+
+  const rtSrc = readFileSync(join(ROOT, 'probes', 'behavior', 'rerun-triage-probe.ts'), 'utf8')
+  assert.doesNotMatch(rtSrc, /spawn_teammate/, 'rerun-triage-probe 不得留已退役 spawn_teammate')
+  assert.match(rtSrc, /schema:\s*2/, 'rerun-triage-probe 夹具须用现行 schema: 2')
+  assert.match(rtSrc, /version:\s*3/, 'rerun-triage-probe readiness.json 须用现行 version: 3')
+
+  const discSrc = readFileSync(join(ROOT, 'probes', 'behavior', 'discipline-probe.ts'), 'utf8')
+  assert.doesNotMatch(discSrc, /七字段齐|wait_agent 刚返回/, 'discipline-probe 不得留过期七字段/wait_agent 场景词')
+
+  const waveSrc = readFileSync(join(ROOT, 'probes', 'behavior', 'wave-execution-probe.ts'), 'utf8')
+  assert.match(waveSrc, /DSH_PERMISSION_MODE:\s*'danger-full-access'/, 'wave-execution-probe 必须保留嵌套 PTC 所需 full-access')
+  assert.match(waveSrc, /parseEvidenceMeta\(/, 'wave-execution-probe 须复用 parseEvidenceMeta')
+
+  const calSrc = readFileSync(join(ROOT, 'probes', 'behavior', 'critic-calibration-probe.ts'), 'utf8')
+  assert.match(calSrc, /EVAL_SET_SHA = digestEvalParts\(\[readFileSync\(CORPUS_PATH, 'utf8'\), String\(LIMIT\), String\(RUBRIC_INVERSION\)\]\)/, 'eval_set_sha 不得混入模型 ID')
+  assert.match(calSrc, /全轮次汇总（防末轮掩盖）/, 'calibration 报告必须覆盖全部轮次')
+  assert.match(calSrc, /if \(metrics\.status !== 'OK' \|\| metrics\.action !== 'ACCEPT'\)/, 'failures 不得在 ACCEPT 时写入矛盾条目')
 })

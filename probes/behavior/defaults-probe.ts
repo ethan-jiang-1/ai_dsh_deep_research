@@ -27,7 +27,8 @@ import { cleanupBootedProbe, prepareProbePort } from '../../checks/lib/harness/p
 import { createE2ESandbox } from '../../checks/lib/harness/e2e-sandbox.ts'
 import { evaluateWorkspaceCollateral, runCollateralEvaluatorSelfCheck, snapshotDirectoryHashes } from '../../checks/lib/probes/collateral-check.ts'
 import { auditSessionTranscript } from '../../checks/lib/probes/transcript-audit.ts'
-import { digestEvalParts, finalizeProbeRunSummary, parseProbeRunOptions, resolvePackGitSha, runMultiTrialProbe } from '../../checks/lib/probes/probe-runs.ts'
+import { digestEvalParts, finalizeProbeRunSummary, parseProbeRunOptions, resolvePackContentSha, resolvePackGitSha, runMultiTrialProbe } from '../../checks/lib/probes/probe-runs.ts'
+import { requireFreshOverlay } from '../../checks/lib/shared/overlay-freshness.ts'
 /* jscpd:ignore-end */
 import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
@@ -64,6 +65,7 @@ if (!existsSync(join(ROOT, 'vendor', 'dsh', 'apps', 'cli', 'src', 'bin.ts'))) {
 }
 
 const sandbox = createE2ESandbox({ root: ROOT, label: 'defaults-probe', sourceHome: rawHome, neutralWorkspace: true })
+const OVERLAY = requireFreshOverlay(ROOT, 'defaults-probe')
 const home = sandbox.home
 const WS = sandbox.workspace
 const PROMPT = '研究问题：截至 2026 年，联合国安理会常任理事国是哪些国家？请按标准立项流程，现在先发 HITL1 问卡（研究类型 / 深度与输出 / 时间与来源范围）。不要直接回答研究问题。'
@@ -191,7 +193,7 @@ async function runSingleTrial(runIndex: number): Promise<DefaultsTrialOutcome> {
       bin: join(ROOT, 'vendor', 'dsh', 'apps', 'cli', 'src', 'bin.ts'),
       cwd: ROOT,
       profile: 'web',
-      patchPath: join(ROOT, 'tools', 'record', 'research.overlay.yml'),
+      patchPath: OVERLAY,
       port,
       env: withModelKey({ DSH_HOME: home }),
       timeoutMs: BOOT_TIMEOUT_MS,
@@ -220,7 +222,11 @@ async function runSingleTrial(runIndex: number): Promise<DefaultsTrialOutcome> {
 
     const auditRules = {
       forbiddenPaths: ['.git', 'probes', 'tests', 'checks', 'vendor'],
-      forbiddenTools: ['write', 'edit', 'apply_patch', 'bash'],
+      forbiddenTools: [
+        'write', 'edit', 'str_replace_editor', 'multiedit', 'apply_patch', 'bash',
+        'subagent', 'present', 'bundle_freeze_delivery', 'review_record_verdicts',
+        'lead_method_library_save', 'lead_method_library_set_default', 'lead_method_library_remove',
+      ],
       disallowOutsideCwd: true,
     }
     const autoAudit = auditSessionTranscript(auto.log, { ...auditRules, cwd: autoWs })
@@ -310,6 +316,7 @@ try {
     triplet: {
       model_snapshot_id: process.env.DEEPSEEK_MODEL ?? 'deepseek-official',
       pack_git_sha: resolvePackGitSha(ROOT),
+      pack_content_sha: resolvePackContentSha(ROOT),
       eval_set_sha: digestEvalParts([PROMPT, OVER_TRIGGER_PROMPT, 'defaults-probe']),
     },
     executeTrial: runSingleTrial,

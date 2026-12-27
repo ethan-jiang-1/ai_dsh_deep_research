@@ -19,15 +19,16 @@ export function assertNonNegSafeInt(value: unknown, name: string): number {
   return value
 }
 
-/** 评测三元组（模型快照 / pack SHA / 评测集 SHA）。 */
+/** 评测三元组（模型快照 / pack SHA / 评测集 SHA；`pack_content_sha` 为可选纯 fs 内容指纹）。 */
 export interface EvalTriplet {
   model_snapshot_id: string
   pack_git_sha: string
   eval_set_sha: string
+  pack_content_sha?: string
 }
 
 /**
- * 校验模型快照 / pack SHA / 评测集 SHA 三元组。
+ * 校验模型快照 / pack SHA / 评测集 SHA 三元组（若提供 `pack_content_sha` 亦须非空）。
  */
 export function validateVersionTriplet(raw: unknown): EvalTriplet {
   if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) {
@@ -42,6 +43,12 @@ export function validateVersionTriplet(raw: unknown): EvalTriplet {
       throw new TypeError(`triplet.${key} 必须是非空字符串`)
     }
     out[key] = val.trim()
+  }
+  if (obj.pack_content_sha !== undefined) {
+    if (typeof obj.pack_content_sha !== 'string' || obj.pack_content_sha.trim() === '') {
+      throw new TypeError('triplet.pack_content_sha 若提供则必须是非空字符串')
+    }
+    out.pack_content_sha = obj.pack_content_sha.trim()
   }
   return out
 }
@@ -94,11 +101,10 @@ export interface WilsonCi {
 }
 
 /**
- * Wilson score 95% 置信区间（小样本比正态近似稳健，严格钳位到 [0, 1]）。
+ * 指定置信水平 z 值的 Wilson score 置信区间（闭区间）。
  */
-export function wilsonCi95(nTotal: number, cPass: number): WilsonCi {
+function wilsonCiWithZ(nTotal: number, cPass: number, z: number): WilsonCi {
   const { n, c } = assertNck(nTotal, cPass, 1)
-  const z = 1.959963984540054
   const z2 = z * z
   const p = c / n
   const denom = 1 + z2 / n
@@ -107,6 +113,315 @@ export function wilsonCi95(nTotal: number, cPass: number): WilsonCi {
   return {
     low: Math.max(0, Number((center - half).toFixed(6))),
     high: Math.min(1, Number((center + half).toFixed(6))),
+  }
+}
+
+/**
+ * Wilson score 95% 置信区间（小样本比正态近似稳健，严格钳位到 [0, 1]）。
+ */
+export function wilsonCi95(nTotal: number, cPass: number): WilsonCi {
+  return wilsonCiWithZ(nTotal, cPass, 1.959963984540054)
+}
+
+/** 非劣效检验（单侧 α = 0.05，Newcombe-Wilson Method 10）结论。 */
+export interface NonInferiorityVerdict {
+  readonly verdict: 'NON_INFERIOR' | 'REGRESSED' | 'INCONCLUSIVE' | 'UNDERPOWERED'
+  readonly margin: number
+  readonly baselineRate: number
+  readonly candidateRate: number
+  readonly diff: number
+  readonly diffCi90: { readonly low: number; readonly high: number }
+  readonly minNForPerfectParity: number
+  readonly conditionalNfr: ConditionalNfrReport | null
+  readonly reason: string
+}
+
+const Z_ONE_SIDED_95 = 1.6448536269514722
+
+/** 计算在给定非劣效边界 margin 下，连 `n/n -> n/n` 完美平手能过关的最小样本量。 */
+function minSampleForPerfectNonInferiority(margin: number): number {
+  for (let n = 1; n <= 500; n += 1) {
+    const ci = wilsonCiWithZ(n, n, Z_ONE_SIDED_95)
+    // p1 = p2 = 1 => ci1.high - p1 = 0, deltaLow = 1 - ci2.low
+    const lower = -(1 - ci.low)
+    if (lower > -margin) return n
+  }
+  return 500
+}
+
+/**
+ * 单侧 α = 0.05 Newcombe-Wilson 非劣效检验（`H0: p_cand - p_base <= -margin`）。
+ * 样本量连 `n/n -> n/n` 都无法跨过 `-margin` 时直接 fail-closed 报 `UNDERPOWERED`（防 `n=10, δ=0.20` 离散陷阱）；
+ * 若传入逐题 `cases`，同时强制 `computeConditionalNfr`（缺省允许 0 负翻转）。
+ */
+/** Newcombe-Wilson（Method 10）两独立比例差值置信区间（`candidate - baseline`）。 */
+function newcombeWilsonDiffCi(
+  baseline: { readonly n: number; readonly c: number },
+  candidate: { readonly n: number; readonly c: number },
+  z: number,
+): {
+  readonly b: { readonly n: number; readonly c: number }
+  readonly cand: { readonly n: number; readonly c: number }
+  readonly p1: number
+  readonly p2: number
+  readonly ci1: WilsonCi
+  readonly ci2: WilsonCi
+  readonly diff: number
+  readonly low: number
+  readonly high: number
+} {
+  const b = assertNck(baseline.n, baseline.c, 1)
+  const cand = assertNck(candidate.n, candidate.c, 1)
+  const p1 = b.c / b.n
+  const p2 = cand.c / cand.n
+  const ci1 = wilsonCiWithZ(b.n, b.c, z)
+  const ci2 = wilsonCiWithZ(cand.n, cand.c, z)
+  const diff = Number((p2 - p1).toFixed(6))
+  const deltaLow = Math.sqrt((p2 - ci2.low) ** 2 + (ci1.high - p1) ** 2)
+  const deltaHigh = Math.sqrt((ci2.high - p2) ** 2 + (p1 - ci1.low) ** 2)
+  const low = Math.max(-1, Number((p2 - p1 - deltaLow).toFixed(6)))
+  const high = Math.min(1, Number((p2 - p1 + deltaHigh).toFixed(6)))
+  return { b, cand, p1, p2, ci1, ci2, diff, low, high }
+}
+
+export function evaluateNonInferiority(
+  baseline: { readonly n: number; readonly c: number },
+  candidate: { readonly n: number; readonly c: number },
+  opts: {
+    readonly margin?: number
+    readonly cases?: {
+      readonly baseline: readonly EvalCaseOutcome[]
+      readonly candidate: readonly EvalCaseOutcome[]
+      readonly maxConditionalNfr?: number
+    }
+  } = {},
+): NonInferiorityVerdict {
+  const margin = opts.margin ?? 0.20
+  if (typeof margin !== 'number' || !Number.isFinite(margin) || margin <= 0 || margin > 0.5) {
+    throw new RangeError(`margin 必须在 (0, 0.5]，实得 ${String(margin)}`)
+  }
+  const { b, cand, p1, p2, diff, low, high } = newcombeWilsonDiffCi(baseline, candidate, Z_ONE_SIDED_95)
+  const minNForPerfectParity = minSampleForPerfectNonInferiority(margin)
+  const conditionalNfr = opts.cases === undefined
+    ? null
+    : computeConditionalNfr(opts.cases.baseline, opts.cases.candidate, {
+        maxConditionalNfr: opts.cases.maxConditionalNfr ?? 0,
+      })
+  const pct = (v: number): string => `${v >= 0 ? '+' : ''}${(v * 100).toFixed(1)}%`
+
+  let verdict: NonInferiorityVerdict['verdict']
+  let reason: string
+  if (high < 0) {
+    verdict = 'REGRESSED'
+    reason = `Δ=${pct(diff)} NW90=[${pct(low)}, ${pct(high)}] 严格小于 0（显著退化）`
+  } else if (conditionalNfr !== null && !conditionalNfr.ok) {
+    verdict = 'REGRESSED'
+    reason = `条件负翻转门未通过：${conditionalNfr.reason}`
+  } else if (Math.min(b.n, cand.n) < minNForPerfectParity) {
+    verdict = 'UNDERPOWERED'
+    reason = `样本量不足：min(n)=${Math.min(b.n, cand.n)} < ${minNForPerfectParity}（δ=${(margin * 100).toFixed(0)}% 下即使 n/n→n/n 也无法跨过 -δ，触发离散陷阱）`
+  } else if (low > -margin) {
+    verdict = 'NON_INFERIOR'
+    reason = `Δ=${pct(diff)} NW90 下界 ${pct(low)} > -${(margin * 100).toFixed(0)}%（非劣效成立）`
+  } else {
+    verdict = 'INCONCLUSIVE'
+    reason = `Δ=${pct(diff)} NW90 下界 ${pct(low)} <= -${(margin * 100).toFixed(0)}%（未证非劣效，落入噪底）`
+  }
+
+  return {
+    verdict,
+    margin,
+    baselineRate: Number(p1.toFixed(6)),
+    candidateRate: Number(p2.toFixed(6)),
+    diff,
+    diffCi90: { low, high },
+    minNForPerfectParity,
+    conditionalNfr,
+    reason,
+  }
+}
+
+export interface EvalCompareSummaryResult {
+  readonly ok: boolean
+  readonly exitCode: 0 | 1 | 2
+  readonly mode: 'superiority' | 'non-inferiority'
+  readonly verdict: string
+  readonly reason: string
+  readonly warnings: readonly string[]
+  readonly baselineTriplet?: EvalTriplet
+  readonly candidateTriplet?: EvalTriplet
+  readonly superiority?: RateComparisonVerdict
+  readonly nonInferiority?: NonInferiorityVerdict
+  readonly conditionalNfr?: ConditionalNfrReport | null
+}
+
+function extractPerCaseFromSummary(raw: unknown): EvalCaseOutcome[] | undefined {
+  if (!isRecord(raw) || !Array.isArray(raw.perRun)) return undefined
+  const last = raw.perRun.at(-1)
+  if (!isRecord(last) || !isRecord(last.details) || !Array.isArray(last.details.perCase)) return undefined
+  const out: EvalCaseOutcome[] = []
+  for (const row of last.details.perCase) {
+    if (!isRecord(row) || typeof row.case_id !== 'string') return undefined
+    if (typeof row.pass === 'boolean') out.push({ case_id: row.case_id, pass: row.pass })
+    else if (typeof row.outcome === 'string') out.push({ case_id: row.case_id, pass: row.outcome === 'TP' || row.outcome === 'TN' })
+    else return undefined
+  }
+  return out.length > 0 ? out : undefined
+}
+
+/**
+ * 对比两份 `probe-runs` JSON 摘要（校验三元组，调用优效/非劣效与条件 NFR 纯核）。
+ * 返回 `exitCode`: 0=IMPROVED/NON_INFERIOR, 1=REGRESSED/INCONCLUSIVE/UNDERPOWERED, 2=三元组/格式拒判。
+ */
+export function compareEvalSummaries(
+  baseRaw: unknown,
+  candRaw: unknown,
+  opts: {
+    readonly mode?: 'superiority' | 'non-inferiority'
+    readonly margin?: number
+    readonly maxConditionalNfr?: number
+    readonly allowCrossModel?: boolean
+    readonly allowSameContent?: boolean
+  } = {},
+): EvalCompareSummaryResult {
+  const mode = opts.mode ?? 'superiority'
+  if (!isRecord(baseRaw) || !isRecord(candRaw)) {
+    return { ok: false, exitCode: 2, mode, verdict: 'INVALID_INPUT', reason: '基线或候选 JSON 不是对象', warnings: [] }
+  }
+  let baselineTriplet: EvalTriplet
+  let candidateTriplet: EvalTriplet
+  try {
+    baselineTriplet = validateVersionTriplet(baseRaw.triplet)
+    candidateTriplet = validateVersionTriplet(candRaw.triplet)
+  } catch (err: unknown) {
+    return {
+      ok: false,
+      exitCode: 2,
+      mode,
+      verdict: 'INVALID_TRIPLET',
+      reason: err instanceof Error ? err.message : String(err),
+      warnings: [],
+    }
+  }
+  if (opts.allowCrossModel !== true && baselineTriplet.model_snapshot_id !== candidateTriplet.model_snapshot_id) {
+    return {
+      ok: false,
+      exitCode: 2,
+      mode,
+      verdict: 'TRIPLET_MISMATCH',
+      reason: `model_snapshot_id 不一致（${baselineTriplet.model_snapshot_id} vs ${candidateTriplet.model_snapshot_id}）；跨模型对比须显式传 --allow-cross-model`,
+      warnings: [],
+      baselineTriplet,
+      candidateTriplet,
+    }
+  }
+  if (baselineTriplet.eval_set_sha !== candidateTriplet.eval_set_sha) {
+    return {
+      ok: false,
+      exitCode: 2,
+      mode,
+      verdict: 'TRIPLET_MISMATCH',
+      reason: `eval_set_sha 不一致（${baselineTriplet.eval_set_sha} vs ${candidateTriplet.eval_set_sha}），禁止混比不同题集`,
+      warnings: [],
+      baselineTriplet,
+      candidateTriplet,
+    }
+  }
+  const warnings: string[] = []
+  if (baselineTriplet.pack_content_sha !== undefined && candidateTriplet.pack_content_sha !== undefined
+    && baselineTriplet.pack_content_sha === candidateTriplet.pack_content_sha) {
+    if (opts.allowSameContent !== true) {
+      return {
+        ok: false,
+        exitCode: 2,
+        mode,
+        verdict: 'SAME_CONTENT_SHA',
+        reason: `pack_content_sha 完全相同（${baselineTriplet.pack_content_sha}），疑似未改内容或未重测（A/A 重测请传 --allow-same-content）`,
+        warnings,
+        baselineTriplet,
+        candidateTriplet,
+      }
+    }
+    warnings.push(`A/A 警告：两侧 pack_content_sha 相同（${baselineTriplet.pack_content_sha}）`)
+  }
+  let baseN: number
+  let baseC: number
+  let candN: number
+  let candC: number
+  try {
+    baseN = assertNonNegSafeInt(baseRaw.n, 'baseline.n')
+    baseC = assertNonNegSafeInt(baseRaw.c, 'baseline.c')
+    candN = assertNonNegSafeInt(candRaw.n, 'candidate.n')
+    candC = assertNonNegSafeInt(candRaw.c, 'candidate.c')
+  } catch (err: unknown) {
+    return {
+      ok: false,
+      exitCode: 2,
+      mode,
+      verdict: 'INVALID_COUNTS',
+      reason: err instanceof Error ? err.message : String(err),
+      warnings,
+      baselineTriplet,
+      candidateTriplet,
+    }
+  }
+  const baseCases = extractPerCaseFromSummary(baseRaw)
+  const candCases = extractPerCaseFromSummary(candRaw)
+  const conditionalNfr = baseCases !== undefined && candCases !== undefined
+    ? computeConditionalNfr(baseCases, candCases, { maxConditionalNfr: opts.maxConditionalNfr ?? 0 })
+    : null
+  const superiority = compareRatesWithNoiseFloor({ n: baseN, c: baseC }, { n: candN, c: candC })
+
+  if (mode === 'non-inferiority') {
+    const niOpts: Parameters<typeof evaluateNonInferiority>[2] = {
+      ...(opts.margin === undefined ? {} : { margin: opts.margin }),
+      ...(baseCases !== undefined && candCases !== undefined
+        ? { cases: { baseline: baseCases, candidate: candCases, maxConditionalNfr: opts.maxConditionalNfr ?? 0 } }
+        : {}),
+    }
+    const nonInferiority = evaluateNonInferiority({ n: baseN, c: baseC }, { n: candN, c: candC }, niOpts)
+    const ok = nonInferiority.verdict === 'NON_INFERIOR'
+    return {
+      ok,
+      exitCode: ok ? 0 : 1,
+      mode,
+      verdict: nonInferiority.verdict,
+      reason: nonInferiority.reason,
+      warnings,
+      baselineTriplet,
+      candidateTriplet,
+      superiority,
+      nonInferiority,
+      conditionalNfr,
+    }
+  }
+
+  if (conditionalNfr !== null && !conditionalNfr.ok && superiority.verdict !== 'REGRESSED') {
+    return {
+      ok: false,
+      exitCode: 1,
+      mode,
+      verdict: 'REGRESSED',
+      reason: `条件负翻转门未通过：${conditionalNfr.reason}`,
+      warnings,
+      baselineTriplet,
+      candidateTriplet,
+      superiority,
+      conditionalNfr,
+    }
+  }
+  const ok = superiority.verdict === 'IMPROVED'
+  return {
+    ok,
+    exitCode: ok ? 0 : 1,
+    mode,
+    verdict: superiority.verdict,
+    reason: superiority.reason,
+    warnings,
+    baselineTriplet,
+    candidateTriplet,
+    superiority,
+    conditionalNfr,
   }
 }
 
@@ -154,21 +469,13 @@ export interface RateComparisonVerdict {
  * 闭式 Newcombe-Wilson（Method 10）95% 两独立比例差值置信区间（`candidate - baseline`）。
  * `diffCi95.low > 0` → `IMPROVED`；`diffCi95.high < 0` → `REGRESSED`；区间跨 0 → `INCONCLUSIVE`（落入噪底）。
  */
+const Z_TWO_SIDED_95 = 1.959963984540054
+
 export function compareRatesWithNoiseFloor(
   baseline: { readonly n: number; readonly c: number },
   candidate: { readonly n: number; readonly c: number },
 ): RateComparisonVerdict {
-  const b = assertNck(baseline.n, baseline.c, 1)
-  const cand = assertNck(candidate.n, candidate.c, 1)
-  const p1 = b.c / b.n
-  const p2 = cand.c / cand.n
-  const ci1 = wilsonCi95(b.n, b.c)
-  const ci2 = wilsonCi95(cand.n, cand.c)
-  const diff = Number((p2 - p1).toFixed(6))
-  const deltaLow = Math.sqrt((p2 - ci2.low) ** 2 + (ci1.high - p1) ** 2)
-  const deltaHigh = Math.sqrt((ci2.high - p2) ** 2 + (p1 - ci1.low) ** 2)
-  const low = Math.max(-1, Number((p2 - p1 - deltaLow).toFixed(6)))
-  const high = Math.min(1, Number((p2 - p1 + deltaHigh).toFixed(6)))
+  const { p1, p2, ci1, ci2, diff, low, high } = newcombeWilsonDiffCi(baseline, candidate, Z_TWO_SIDED_95)
   const verdict: RateComparisonVerdict['verdict'] = low > 0 ? 'IMPROVED' : (high < 0 ? 'REGRESSED' : 'INCONCLUSIVE')
   const pct = (v: number): string => `${v >= 0 ? '+' : ''}${(v * 100).toFixed(1)}%`
   const reason = verdict === 'IMPROVED'

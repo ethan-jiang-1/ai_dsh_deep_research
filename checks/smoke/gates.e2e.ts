@@ -29,7 +29,7 @@
 
 import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import type { SpawnSyncReturns } from 'node:child_process'
-import { copyFileSync, cpSync, lstatSync, mkdirSync, mkdtempSync, readlinkSync, rmSync, symlinkSync } from 'node:fs'
+import { copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readlinkSync, rmSync, symlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -177,9 +177,31 @@ interface VerifyRun {
 
 function runVerify(dir: string): Promise<VerifyRun> {
   // 异步 spawn + 有界并发：案例彼此独立（各自独占一份 fixture）。
+  // verify 的域 C（c-notes.ts）传递引入 mdast-util-from-markdown，须在运行期间临时挂入本仓 node_modules，
+  // 并在退出/错误时立即移除，避免污染 resetFixture 与 git status。
+  const tempLinks: string[] = []
+  for (const rel of ['node_modules', join('packages', 'deep-research-pack', 'node_modules')]) {
+    const src = join(ROOT, rel)
+    const dst = join(dir, rel)
+    if (existsSync(src) && !existsSync(dst)) {
+      mkdirSync(dirname(dst), { recursive: true })
+      symlinkSync(src, dst)
+      tempLinks.push(dst)
+    }
+  }
+  const cleanupLinks = (): void => {
+    for (const link of tempLinks) rmSync(link, { force: true })
+  }
   return new Promise<VerifyRun>((done) => {
     const child = spawn(process.execPath, [join(dir, VERIFY_REL)], { cwd: dir, stdio: ['ignore', 'pipe', 'pipe'] })
     let out = ''
+    let settled = false
+    const finish = (status: number | null): void => {
+      if (settled) return
+      settled = true
+      cleanupLinks()
+      done({ status, out })
+    }
     // UTF-8 边界：管道 chunk 会落在多字节字符中间——不 setEncoding 时 `String(chunk)` 把汉字撕成
     // U+FFFD，而下方案例判据用**中文 expect** 做 includes（部分案例的报因是中文）。实测（2026-11-16，
     // Linux 容器复现 Linux CI）：64 KiB 边界撕裂 → `includes` 假、报出「门禁报了红但非本案例报因」
@@ -188,7 +210,8 @@ function runVerify(dir: string): Promise<VerifyRun> {
     child.stderr.setEncoding('utf8')
     child.stdout.on('data', (chunk: string) => { out += chunk });
     child.stderr.on('data', (chunk: string) => { out += chunk });
-    child.on('close', status => { done({ status, out }) })
+    child.on('error', () => { finish(1) })
+    child.on('close', status => { finish(status) })
   });
 }
 

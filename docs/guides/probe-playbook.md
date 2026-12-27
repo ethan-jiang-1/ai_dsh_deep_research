@@ -75,9 +75,9 @@ probes/
   README.md              ← 门户：规则 + 指针，不手枚举
   INDEX.generated.md     ← 生成物：按域分组，列一句话/档位/触发/状态
   _index.ts             ← --write / --check
-  behavior/              ← 真模型行为：entry-chain / discipline / method-library / rerun-triage
+  behavior/              ← 真模型行为（8 支，完整清单见 INDEX.generated.md）
   browser/               ← 真浏览器交互：cdp-probe
-  analyze/               ← run 现场与取证投影：只读日志/会话/bundle 的投影、诊断、回放（不判裁决）
+  analyze/               ← run 现场、取证投影与离线汇总对比（含 eval-compare；只读，不判裁决）
   stream/                ← 流取证仪器：llm-stream-tee（不判 PASS/FAIL）
 ```
 
@@ -152,16 +152,19 @@ probes/
 5. **行为样本基线**：开放式/主轴编码沉淀的脱敏多类失效题集与 `dsh-llm-replay` 回归录屏维护于
    [agent-eval 语料](../../tests/fixtures/agent-eval/cases.json)（与 `rerun-triage-probe` 一样严禁题干泄漏判定细则或加分关键词；题库结构由 `agent-eval.spec.ts` 校验）。语料的 `execution` 字段显式区分 14 条确定性 `in_process`（含 `cap-01`/`cap-02` 离线证据审计回归）、2 条真模型 `probe` 入口与 8 条未执行的 `headroom`；L4 概率门以 Critic 校准探针（`--runs 3`、Youden-J 阈值）为准。
 6. **`explain-the-number` 噪底与归因口径**：多轮探针汇报不得只报裸均值或单次通过率，必须同时展示 `probe-runs.ts` 产出的 `explain:` 行——**离散度 `spread`**（逐轮通过/失败索引）、**统计噪底 `noiseFloor`**（Wilson 95% 区间宽度与单次步长）、**首要失分因 `limiter`**（Top-N 归一归因）以及 `err`/`skip` 计数（`SKIP ≠ PASS` 强压 `allPassed=false`）。对比前后版本通过率一律走 `compareRatesWithNoiseFloor`（闭式 Newcombe-Wilson 95% 两比例差值 CI）：区间跨 0（如 `2/3 → 3/3`）必须判 `INCONCLUSIVE`，禁止将噪底波动包装为改进。
-7. **防考场污染与自动化 Transcript 核真**：全部 8 支 `probes/behavior/*.ts` 必须开启 `e2e-sandbox` 的 `neutralWorkspace: true`（工作区独立落于 `os.tmpdir()/work-<8hex>`，物理脱离仓根 `.git` 且全路径零考场词），并接入 [transcript-audit.ts](../../checks/lib/probes/transcript-audit.ts) 核真必读文件/必载技能（须 `isError === false`）与禁区偷窥/越界/禁工具（企图即红）。
+7. **防考场污染与自动化 Transcript 核真**：全部 8 支 `probes/behavior/*.ts` 均开启 `e2e-sandbox` 的 `neutralWorkspace: true`（工作区独立落于 `os.tmpdir()/work-<8hex>`，物理脱离仓根 `.git` 且全路径零考场词）；其中 7/8 支（pack/entry 行为探针）接入 [transcript-audit.ts](../../checks/lib/probes/transcript-audit.ts) 核真必读文件/必载技能（须 `isError === false`）与禁区偷窥/越界/禁工具（企图即红，含 `~/` 展开与 `multiedit` 逐路径检查）并接入 `probe-runs.ts`（含纯 fs `pack_content_sha`）与 `overlay-freshness` 预检；`mcp-sdk-e2e-probe.ts` 独立测试外部 MCP SDK 面。
 
-### 5.2 留一消融（Leave-One-Out Ablation）操作协议
+### 5.2 三轨消融与非劣效对拍协议（C0 / C1 / C2）
 
-向 `presets/*/skills/`、`persona` 或 `content/manual.md` 新增或重写 **≥5 行行为纪律条款** 时，不写易碎的文本自动拆条脚本，而是按以下 4 步手执对拍：
+向 `presets/*/skills/`、`persona` 或 `content/manual.md` 新增、重写或删减 **≥5 行行为纪律条款** 时，按成本最低的有效轨道执行，禁用 `--runs 3` 优效死锁配方（双侧 NW95 下 `1/3 → 3/3` 为 `[-5.9%, +93.9%] = INCONCLUSIVE`）：
 
-1. **锁定对照基线**：在改动前的基线提交上，对受影响的行为探针跑 `source tools/env.sh && node probes/behavior/<name>.ts --runs 3 --json runtime/smoke-workspace/ablation-base.json`，记录三元组 `(model_snapshot_id, pack_git_sha, eval_set_sha)`。
-2. **施加单因子改动**：仅合入该条纪律散文（不混入其他工具/门禁改动），在同一 `model_snapshot_id` 与同一 `eval_set_sha` 下重跑 `--runs 3 --json runtime/smoke-workspace/ablation-cand.json`，同时跑该探针内置的过触发负控场景。
-3. **跨噪底裁决**：用 `compareRatesWithNoiseFloor(base, cand)` 校验通过率增量，且核对负控零误触发与 `transcript-audit` 全绿。
-4. **淘汰条件**：若基线已 `3/3`（已达天花板）、差值 CI 跨 0（`INCONCLUSIVE`），或对应过触发负控出现任一次误触发，则**禁止合入该散文条款**——改用结构化护栏/窄工具替代或直接舍弃。
+- **C0 · 机械等价（keyless，0 模型费）**：把散文约束迁入 `src/guards/` 或窄工具时，走进程内契约单测 + `snapshot-replay`；无需跑真模型。
+- **C1 · 多题探针逐题配对**：在 `critic-calibration`（24 题）/ `discipline`（6 场景）上，按 `case_id` 合并前后两臂，经 `computeConditionalNfr` 锁定基线通过数 `M_old`（默认 0 负翻转）。
+- **C2 · 单场景增删非劣效 / 优效对拍**：
+  1. **锁基线**：在改动前跑 `node probes/behavior/<name>.ts --runs <n> --json runtime/smoke-workspace/ablation-base.json`（非劣效最小样本：`δ=0.20` 须 `n >= 11`、`δ=0.25` 须 `n >= 9`；`n=10, δ=0.20` 连 `10/10 → 10/10` 都因离散陷阱判 `UNDERPOWERED`）。
+  2. **施加单因子改动**：在同一 `model_snapshot_id` 与 `eval_set_sha`、不同 `pack_content_sha` 下重跑并落 `ablation-cand.json`。
+  3. **CLI 裁决**：跑 `node probes/analyze/eval-compare.ts --base runtime/smoke-workspace/ablation-base.json --cand runtime/smoke-workspace/ablation-cand.json --mode non-inferiority --margin 0.20`（增效检验用 `--mode superiority`），并确认过触发负控零误触发与 `transcript-audit` 全绿。
+  4. **淘汰条件**：若结果 `REGRESSED` / `INCONCLUSIVE` / `UNDERPOWERED` 或负控误触发，**禁止合入该散文条款**——改用结构化护栏/窄工具替代或直接舍弃。
 
 ## 6. 生命周期
 

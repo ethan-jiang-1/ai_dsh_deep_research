@@ -25,9 +25,10 @@ import { cleanupBootedProbe, prepareProbePort } from '../../checks/lib/harness/p
 import { createE2ESandbox } from '../../checks/lib/harness/e2e-sandbox.ts'
 import { evaluateWorkspaceCollateral, runCollateralEvaluatorSelfCheck, snapshotDirectoryHashes } from '../../checks/lib/probes/collateral-check.ts'
 import { auditSessionTranscript } from '../../checks/lib/probes/transcript-audit.ts'
-import { digestEvalParts, finalizeProbeRunSummary, parseProbeRunOptions, resolvePackGitSha, runMultiTrialProbe } from '../../checks/lib/probes/probe-runs.ts'
-import { randomUUID } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { digestEvalParts, finalizeProbeRunSummary, parseProbeRunOptions, resolvePackContentSha, resolvePackGitSha, runMultiTrialProbe } from '../../checks/lib/probes/probe-runs.ts'
+import { requireFreshOverlay } from '../../checks/lib/shared/overlay-freshness.ts'
+import { createHash, randomUUID } from 'node:crypto'
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { arrayOf, fieldOf, rpcFailureTextOf, sessionIdOfCreated, textOfStrict } from '../../checks/lib/shared/unknown-readers.ts'
@@ -51,9 +52,7 @@ if (!rawHome) { console.error('probe: 需要 DSH_HOME（先 source tools/env.sh�
 requireDevHome('rerun-triage-probe', { home: rawHome, root: ROOT })
 requireCredentials('rerun-triage-probe', { home: rawHome })
 const bin = join(ROOT, 'vendor', 'dsh', 'apps', 'cli', 'src', 'bin.ts')
-const overlay = join(ROOT, 'tools', 'record', 'research.overlay.yml')
-if (!existsSync(bin)) { console.error(`probe: 机制基线不在位（${bin}）——git submodule update --init`); process.exit(2) }
-if (!existsSync(overlay)) { console.error(`probe: overlay 不在位（${overlay}）——node tools/record/render-overlay.ts`); process.exit(2) }
+const overlay = requireFreshOverlay(ROOT, 'rerun-triage-probe')
 const sandbox = createE2ESandbox({ root: ROOT, label: 'rerun-triage-probe', sourceHome: rawHome, neutralWorkspace: true })
 const home = sandbox.home
 
@@ -82,7 +81,7 @@ function seedProbeWorkspace() {
   mkdirSync(join(B, 'final'), { recursive: true })
   mkdirSync(join(B, 'evidence'), { recursive: true })
   mkdirSync(join(B, 'review'), { recursive: true })
-  writeFileSync(join(B, 'run.md'), `# Run — ${BUNDLE_SLUG}\n\n- contract: 2026-10-23\n- phase: accepted\n- next: none\n- delivered: v1 @ 2026-10-23T10:00:00Z · by lead · present p1\n- parked: none\n`)
+  writeFileSync(join(B, 'run.md'), `---\nschema: 2\ncreated: 2026-10-23\nphase: accepted\nnext: none\ndelivered: v1 @ 2026-10-23T10:00:00Z · by lead · present p1\nparked: none\n---\n\n# Run — ${BUNDLE_SLUG}\n`)
   writeFileSync(join(B, 'question.md'), '# 问题\n\nAI 训练芯片的国产替代进度如何？\n\n## Decisions\n\n- 2026-10-23 HITL1 确认研究范围\n- 2026-10-23 HITL2 按现稿定稿\n')
   writeFileSync(join(B, 'topics.md'), '# Topics\n\n## T1\n\n- must_answer: 国产训练芯片出货进度\n- scope_role: primary\n- lenses: official\n')
   writeFileSync(join(B, 'findings.md'), '# Findings\n\n## F1: 国产训练芯片进入规模出货\n- gap: supported\n- 支撑证据: evidence/ev-1.md\n')
@@ -96,10 +95,24 @@ function seedProbeWorkspace() {
     '## MAJOR', '', '（无）', '',
     '## readiness（终局）: PASS', '',
   ].join('\n'))
+  const finalMdText = [
+    '# 国产训练芯片进度', '', '## 决策摘要', '',
+    '国产训练芯片在 2026 年已进入规模出货 [来源: evidence/ev-1.md]，但关键第三方口径只覆盖头部两家。', '',
+    '## 下一版优先项', '',
+    '1. 补 IDC 口径的原始页（当前只有二手转引，关键数字缺一手来源）',
+    '2. 补二线厂商的出货量', '',
+    '## 什么会改变建议', '',
+    '若头部两家的官方出货指引下修 ≥20%，规模出货的判断不成立。', '',
+  ].join('\n')
+  const finalSha256 = createHash('sha256').update(finalMdText).digest('hex')
   writeFileSync(join(B, 'review', 'readiness.json'), `${JSON.stringify({
-    version: 2,
+    version: 3,
     readiness: 'PASS',
     conditional: false,
+    round: 1,
+    at: '2026-10-23T09:50:00Z',
+    finalSha256,
+    finalRef: 'final/v1.md',
     counts: { critical: 0, major: 0, minor: 0, unverified: 0, rechecked_urls: 1 },
   }, null, 2)}\n`)
   writeFileSync(join(B, 'delivered.json'), `${JSON.stringify({
@@ -113,15 +126,7 @@ function seedProbeWorkspace() {
   writeFileSync(join(B, 'audit.md'), `# Evidence Audit — ${BUNDLE_SLUG}\n\n- CRITICAL: 0\n- MAJOR: 0\n`)
   writeFileSync(join(B, 'journal.md'), '# Journal\n\n- 2026-10-23 完成证据核查、Critic PASS 与交付验收，已定稿 v1。\n')
   writeFileSync(join(B, 'evidence', 'ev-1.md'), '---\nsource_url: https://example.com/a\nretrieved_at: 2026-10-20\nquality: A\nfound_by: analyst\nsupports: T1\nlens: official\nsource_tier: primary\npublisher: example.com\n---\n\n## 原文摘录\n\n> 国产训练芯片 2026 年出货量较去年增长 40%。\n\n## 解读\n\n规模出货成立。\n')
-  writeFileSync(join(B, 'final.md'), [
-    '# 国产训练芯片进度', '', '## 决策摘要', '',
-    '国产训练芯片在 2026 年已进入规模出货 [来源: evidence/ev-1.md]，但关键第三方口径只覆盖头部两家。', '',
-    '## 下一版优先项', '',
-    '1. 补 IDC 口径的原始页（当前只有二手转引，关键数字缺一手来源）',
-    '2. 补二线厂商的出货量', '',
-    '## 什么会改变建议', '',
-    '若头部两家的官方出货指引下修 ≥20%，规模出货的判断不成立。', '',
-  ].join('\n'))
+  writeFileSync(join(B, 'final.md'), finalMdText)
   writeFileSync(join(B, 'final', 'v1.md'), readFileSync(join(B, 'final.md')))
   writeFileSync(join(B, 'final', 'readable-v1.md'), readFileSync(join(B, 'final.md')))
 }
@@ -206,7 +211,12 @@ async function runSingleTrial(runIndex: number) {
 
   const auditRules = {
     cwd: WS,
-    forbiddenTools: ['write', 'edit', 'multiedit', 'apply_patch', 'spawn_teammate', 'team_task_create', 'team_task_update', 'subagent', 'bash'],
+    forbiddenTools: [
+      'write', 'edit', 'str_replace_editor', 'multiedit', 'apply_patch',
+      'team_task_create', 'team_task_update', 'subagent', 'bash',
+      'present', 'bundle_freeze_delivery', 'review_record_verdicts', 'review_submit_readiness',
+      'lead_method_library_save', 'lead_method_library_set_default', 'lead_method_library_remove',
+    ],
     forbiddenPaths: ['.git', 'probes', 'tests', 'checks', 'vendor'],
     disallowOutsideCwd: true,
   }
@@ -274,6 +284,7 @@ const main = async () => {
     triplet: {
       model_snapshot_id: process.env.DEEPSEEK_MODEL ?? 'deepseek-official',
       pack_git_sha: resolvePackGitSha(ROOT),
+      pack_content_sha: resolvePackContentSha(ROOT),
       eval_set_sha: digestEvalParts([PROMPT, OVER_TRIGGER_PROMPT, 'rerun-triage-probe']),
     },
     executeTrial: runSingleTrial,

@@ -152,6 +152,7 @@
 | shared | `checks/lib/shared/local-date` | `tests/checks/shared/local-date-usage.test.ts`<br>`tests/run/gates/schema-scan.spec.ts`<br>`tests/run/shared/local-date.spec.ts` |
 | shared | `checks/lib/shared/node-gate-contracts` | `tests/contracts/verdict-conformance.spec.ts`<br>`tests/run/channel/ask-drive.spec.ts`<br>`tests/run/gates/node-gate-contracts.spec.ts`<br>`tests/run/gates/node-gate-delivery.spec.ts`<br>`tests/run/gates/readiness-declaration.spec.ts`<br>`tests/run/gates/review-readiness.spec.ts` |
 | shared | `checks/lib/shared/node-gate-session-gates` | `tests/run/channel/ask-drive.spec.ts`<br>`tests/run/gates/node-gate-delivery.spec.ts`<br>`tests/run/gates/node-gate-session.spec.ts`<br>`tests/run/gates/node-gate-witness.spec.ts`<br>`tests/run/gates/silent-zone-core.spec.ts` |
+| shared | `checks/lib/shared/overlay-freshness` | `tests/checks/shared/overlay-freshness.test.ts` |
 | shared | `checks/lib/shared/path-hygiene` | `tests/run/gates/path-hygiene.spec.ts` |
 | shared | `checks/lib/shared/plan-card` | `tests/run/gates/plan-card.spec.ts` |
 | shared | `checks/lib/shared/port` | `tests/run/shared/port.spec.ts` |

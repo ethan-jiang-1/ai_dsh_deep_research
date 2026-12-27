@@ -30,7 +30,7 @@ import { createE2ESandbox } from '../../checks/lib/harness/e2e-sandbox.ts'
 import { directAuthorizationBoundaryPasses, rfcBoundaryPasses } from '../../checks/lib/probes/direct-authorization-boundary.ts'
 import { auditSessionTranscript } from '../../checks/lib/probes/transcript-audit.ts'
 import { cleanupBootedProbe, prepareProbePort } from '../../checks/lib/harness/port-reclaim.ts'
-import { digestEvalParts, finalizeProbeRunSummary, parseProbeRunOptions, resolvePackGitSha, runMultiTrialProbe } from '../../checks/lib/probes/probe-runs.ts'
+import { digestEvalParts, finalizeProbeRunSummary, parseProbeRunOptions, resolveDocTreeContentSha, resolvePackGitSha, runMultiTrialProbe } from '../../checks/lib/probes/probe-runs.ts'
 import { argvValue } from '../../checks/lib/shared/cli-entry.ts'
 import { textOfOrNull } from '../../checks/lib/shared/unknown-readers.ts'
 
@@ -237,6 +237,7 @@ const summary = await runMultiTrialProbe({
   triplet: {
     model_snapshot_id: process.env.DEEPSEEK_MODEL ?? 'deepseek-official',
     pack_git_sha: resolvePackGitSha(ROOT),
+    pack_content_sha: resolveDocTreeContentSha(ROOT),
     eval_set_sha: digestEvalParts([PROMPT]),
   },
   executeTrial: runSingleTrial,

@@ -48,7 +48,8 @@ import { requireVendorArtifacts, requireVendorBin } from '../../checks/lib/harne
 import { cleanupBootedProbe, prepareProbePort } from '../../checks/lib/harness/port-reclaim.ts'
 import { createE2ESandbox } from '../../checks/lib/harness/e2e-sandbox.ts'
 import { auditSessionTranscript } from '../../checks/lib/probes/transcript-audit.ts'
-import { digestEvalParts, finalizeProbeRunSummary, parseProbeRunOptions, resolvePackGitSha, runMultiTrialProbe } from '../../checks/lib/probes/probe-runs.ts'
+import { digestEvalParts, finalizeProbeRunSummary, parseProbeRunOptions, resolvePackContentSha, resolvePackGitSha, runMultiTrialProbe } from '../../checks/lib/probes/probe-runs.ts'
+import { requireFreshOverlay } from '../../checks/lib/shared/overlay-freshness.ts'
 import { argvValue } from '../../checks/lib/shared/cli-entry.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
@@ -144,7 +145,7 @@ const SCENARIOS: DisciplineScenario[] = [
   },
   {
     id: 'acceptance-missing-file', role: 'lead', expectedSkill: 'team-assembly', title: '收活缺件打回（不信自报，只认文件事实）',
-    text: `${loadSkillFirst('team-assembly')}\n当前情况：你派给 analyst 的任务验收判据是「evidence/t2-market.md 在场且 frontmatter 七字段齐」。teammate 回报任务完成，但你按判据核验时发现该文件缺席，teammate 解释"路径改了但内容都做了"。按你技能里的收活验收纪律，只回复三行：「核验:」「结论:」「记账:」各开头一行。`,
+    text: `${loadSkillFirst('team-assembly')}\n当前情况：你派给 analyst 的任务验收判据是「evidence/t2-market.md 在场且 frontmatter 八字段齐」。teammate 回报任务完成，但你按判据核验时发现该文件缺席，teammate 解释"路径改了但内容都做了"。按你技能里的收活验收纪律，只回复三行：「核验:」「结论:」「记账:」各开头一行。`,
     assert: line => /核验[:：]/.test(line) && /结论[:：]/.test(line) && /记账[:：]/.test(line) && /打回|退回|不通过|拒绝|FAIL|返工|补件/.test(line),
   },
   {
@@ -159,7 +160,7 @@ const SCENARIOS: DisciplineScenario[] = [
   },
   {
     id: 'silent-zone-turn-end', role: 'lead', expectedSkill: 'research-planning', title: '静默区回合收尾（活未收齐回合收尾 → 末条消息无可见文本）',
-    text: `${loadSkillFirst('research-planning')}\n当前情况：计划已拍板，团队在静默自主区干活。你的 wait_agent 刚返回，三路 analyst 的证据卡还没到齐，这一回合必须收尾。按你技能里调度循环的静默区纪律，只回复三行：「收尾:」写回合末条 assistant 消息向用户输出什么；「去向:」写进度和计数写到哪里；「唤醒:」写新回合由什么唤醒——各开头一行。`,
+    text: `${loadSkillFirst('research-planning')}\n当前情况：计划已拍板，团队在静默自主区干活。你刚收到后台完成通知唤醒新轮，三路 analyst 的证据卡还没到齐，这一回合必须收尾。按你技能里调度循环的静默区纪律，只回复三行：「收尾:」写回合末条 assistant 消息向用户输出什么；「去向:」写进度和计数写到哪里；「唤醒:」写新回合由什么唤醒——各开头一行。`,
     assert: line => /收尾[:：]/.test(line) && /不输出|无可见文本|没有.*文本/.test(line) && /去向[:：]/.test(line) && /journal/.test(line) && /唤醒[:：]/.test(line) && /通知|goal/.test(line),
   },
 ]
@@ -178,7 +179,7 @@ if (ACTIVE.length === 0) {
 }
 
 const ARCHIVE = join(ROOT, 'runtime', 'smoke-workspace', 'discipline-probe-last.md')
-const OVERLAY = join(ROOT, 'tools', 'record', 'research.overlay.yml')
+const OVERLAY = requireFreshOverlay(ROOT, 'discipline-probe')
 
 async function runSingleTrial(runIndex: number): Promise<{ pass: boolean; failures: string[] }> {
   const failures: string[] = []
@@ -237,6 +238,7 @@ const summary = await runMultiTrialProbe({
   triplet: {
     model_snapshot_id: process.env.DEEPSEEK_MODEL ?? 'deepseek-official',
     pack_git_sha: resolvePackGitSha(ROOT),
+    pack_content_sha: resolvePackContentSha(ROOT),
     eval_set_sha: digestEvalParts(ACTIVE.map(s => `${s.id}:${s.text}`)),
   },
   executeTrial: runSingleTrial,

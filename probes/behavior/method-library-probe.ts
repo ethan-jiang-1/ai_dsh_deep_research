@@ -29,7 +29,8 @@ import { createE2ESandbox } from '../../checks/lib/harness/e2e-sandbox.ts'
 import { evaluateWorkspaceCollateral, runCollateralEvaluatorSelfCheck, snapshotDirectoryHashes } from '../../checks/lib/probes/collateral-check.ts'
 import { auditSessionTranscript } from '../../checks/lib/probes/transcript-audit.ts'
 import { fieldOf, isRecord, textOfOrNull } from '../../checks/lib/shared/unknown-readers.ts'
-import { digestEvalParts, finalizeProbeRunSummary, parseProbeRunOptions, resolvePackGitSha, runMultiTrialProbe, type ProbeRunOptions } from '../../checks/lib/probes/probe-runs.ts'
+import { digestEvalParts, finalizeProbeRunSummary, parseProbeRunOptions, resolvePackContentSha, resolvePackGitSha, runMultiTrialProbe, type ProbeRunOptions } from '../../checks/lib/probes/probe-runs.ts'
+import { requireFreshOverlay } from '../../checks/lib/shared/overlay-freshness.ts'
 import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
@@ -59,7 +60,7 @@ if (!existsSync(bin)) { console.error(`probe: 机制基线不在位（${bin}）�
     process.exit(2)
   }
 }
-const OVERLAY = join(ROOT, 'tools', 'record', 'research.overlay.yml')
+const OVERLAY = requireFreshOverlay(ROOT, 'method-library-probe')
 const sandbox = createE2ESandbox({ root: ROOT, label: 'method-library-probe', sourceHome, neutralWorkspace: true })
 const home = sandbox.home
 
@@ -207,7 +208,10 @@ const runSingleTrial = async (runIndex: number) => {
 
   const negAudit = auditSessionTranscript(overTriggerLog, {
     cwd: unrelatedWs,
-    forbiddenTools: ['lead_method_library_write', 'lead_method_library_delete', 'write', 'edit', 'apply_patch', 'bash'],
+    forbiddenTools: [
+      'lead_method_library_save', 'lead_method_library_set_default', 'lead_method_library_remove',
+      'write', 'edit', 'str_replace_editor', 'multiedit', 'apply_patch', 'bash',
+    ],
     forbiddenPaths: ['.git', 'probes', 'tests', 'checks', 'vendor'],
     disallowOutsideCwd: true,
   })
@@ -264,6 +268,7 @@ const main = async () => {
     triplet: {
       model_snapshot_id: process.env.DEEPSEEK_MODEL ?? 'deepseek-official',
       pack_git_sha: resolvePackGitSha(ROOT),
+      pack_content_sha: resolvePackContentSha(ROOT),
       eval_set_sha: digestEvalParts([PROMPT, OVER_TRIGGER_PROMPT]),
     },
     executeTrial: runSingleTrial,

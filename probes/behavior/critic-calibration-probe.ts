@@ -41,7 +41,8 @@ import type {
   PerCaseRegressionResult,
   RubricInversionResult,
 } from '../../checks/lib/probes/judge-calibration.ts'
-import { digestEvalParts, finalizeProbeRunSummary, parseProbeRunOptions, resolvePackGitSha, runMultiTrialProbe } from '../../checks/lib/probes/probe-runs.ts'
+import { digestEvalParts, finalizeProbeRunSummary, parseProbeRunOptions, resolvePackContentSha, resolvePackGitSha, runMultiTrialProbe } from '../../checks/lib/probes/probe-runs.ts'
+import { requireFreshOverlay } from '../../checks/lib/shared/overlay-freshness.ts'
 import { auditSessionTranscript } from '../../checks/lib/probes/transcript-audit.ts'
 import { yaml } from '../../checks/lib/test-infra/workspace-parsers.ts'
 import { argvValue } from '../../checks/lib/shared/cli-entry.ts'
@@ -143,17 +144,22 @@ interface TrialOutcome {
   }
 }
 
-/** 报告函数看到的多轮摘要面（只读这里用到的字段）。 */
+/** 报告函数看到的多轮摘要面（覆盖全部轮次，避免末轮掩盖前轮失败）。 */
 interface CalibrationSummaryView {
   recordedAt: string
-  triplet: { model_snapshot_id: string, pack_git_sha: string, eval_set_sha: string }
-  perRun: Array<{ details?: {
-    metrics?: ConfusionMetrics
-    drift?: CalibrationDriftVerdict | null
-    perCase?: CollectedCase[]
-    perCaseRegression?: PerCaseRegressionResult | null
-    rubricInversion?: RubricInversionResult | null
-  } }>
+  triplet: { model_snapshot_id: string, pack_git_sha: string, pack_content_sha?: string, eval_set_sha: string }
+  perRun: Array<{
+    runIndex?: number
+    pass?: boolean
+    failures?: readonly string[]
+    details?: {
+      metrics?: ConfusionMetrics
+      drift?: CalibrationDriftVerdict | null
+      perCase?: CollectedCase[]
+      perCaseRegression?: PerCaseRegressionResult | null
+      rubricInversion?: RubricInversionResult | null
+    }
+  }>
 }
 
 /** catch 到的任意 throw 值 → 诊断文本。 */
@@ -204,9 +210,8 @@ requireDevHome('critic-calibration-probe', { home: sourceHome, root: ROOT })
 requireCredentials('critic-calibration-probe', { home: sourceHome })
 
 const bin = join(ROOT, 'vendor', 'dsh', 'apps', 'cli', 'src', 'bin.ts')
-const baseOverlay = join(ROOT, 'tools', 'record', 'research.overlay.yml')
+const baseOverlay = requireFreshOverlay(ROOT, 'critic-calibration-probe')
 if (!existsSync(bin)) { console.error(`critic-calibration-probe: 机制基线不在位（${bin}）`); process.exit(2) }
-if (!existsSync(baseOverlay)) { console.error(`critic-calibration-probe: overlay 不在位（${baseOverlay}）`); process.exit(2) }
 if (!existsSync(CORPUS_PATH)) { console.error(`critic-calibration-probe: 校准集不在位（${CORPUS_PATH}）`); process.exit(2) }
 
 function checkPiAiCredentialAvailable() {
@@ -326,17 +331,37 @@ class ProviderBlockedError extends Error {
 }
 
 function formatCalibrationReport(summary: CalibrationSummaryView, baselineComparison: CalibrationDriftVerdict | null): string {
-  const lastRun = summary.perRun.at(-1)?.details
-  const m = lastRun?.metrics
+  const firstFailed = summary.perRun.find(r => r.pass === false)
+  const focusRunEntry = firstFailed ?? summary.perRun.at(-1)
+  const focusRun = focusRunEntry?.details
+  const focusLabel = focusRunEntry?.runIndex === undefined ? 'last' : `run ${focusRunEntry.runIndex}`
+  const m = focusRun?.metrics
+  const contentPart = summary.triplet.pack_content_sha ? `+${summary.triplet.pack_content_sha}` : ''
   const lines = [
     '# Critic 生产评委校准基线报告',
     '',
     `- **Recorded At**: \`${summary.recordedAt}\``,
     `- **Judge Route**: \`${JUDGE_PROVIDER === 'pi-ai' ? `${PI_AI_PROVIDER}/${PI_AI_MODEL} (via dsh-llm-pi-ai)` : (process.env.DEEPSEEK_MODEL ?? 'deepseek-official (Critic preset)')}\``,
-    `- **Triplet**: \`${summary.triplet.model_snapshot_id}@${summary.triplet.pack_git_sha}/${summary.triplet.eval_set_sha}\``,
+    `- **Triplet**: \`${summary.triplet.model_snapshot_id}@${summary.triplet.pack_git_sha}${contentPart}/${summary.triplet.eval_set_sha}\``,
     `- **Corpus Size**: \`n=${evalCases.length}\`（正例/应拒 \`n_pos=${m?.n_pos ?? '?'}\`，负例/应放行 \`n_neg=${m?.n_neg ?? '?'}\`）`,
+    `- **Detail Focus**: \`${focusLabel}\`${firstFailed ? '（首轮失败现场优先展开，防止末轮掩盖前轮退化）' : ''}`,
     '',
-    '## 混淆矩阵与校准指标',
+    '## 全轮次汇总（防末轮掩盖）',
+    '',
+    '| run | pass | TP/FP/TN/FN | TPR | TNR | J | rubricInversion | failures |',
+    '|---|---|---|---|---|---|---|---|',
+  ]
+  for (let idx = 0; idx < summary.perRun.length; idx += 1) {
+    const r = summary.perRun[idx]
+    const rm = r?.details?.metrics
+    const inv = r?.details?.rubricInversion
+    const invText = inv === undefined || inv === null ? 'n/a' : (inv.pass ? 'PASS' : `FAIL(${inv.inconsistent.join(',')})`)
+    const failText = (r?.failures ?? []).join('; ').replace(/[\r\n|]+/g, ' ').slice(0, 120) || 'none'
+    lines.push(`| ${r?.runIndex ?? idx + 1} | ${r?.pass === true ? 'PASS' : 'FAIL'} | ${rm?.tp ?? '?'}/${rm?.fp ?? '?'}/${rm?.tn ?? '?'}/${rm?.fn ?? '?'} | ${rm?.tpr ?? '?'} | ${rm?.tnr ?? '?'} | ${rm?.youdenJ ?? '?'} | ${invText} | ${failText} |`)
+  }
+  lines.push(
+    '',
+    `## 混淆矩阵与校准指标（${focusLabel}）`,
     '',
     '| 指标 | 数值 | 口径说明 |',
     '|---|---|---|',
@@ -346,19 +371,19 @@ function formatCalibrationReport(summary: CalibrationSummaryView, baselineCompar
     `| Youden's J | ${m?.youdenJ ?? '?'} | TPR + TNR - 1（阈值 >= ${DEFAULT_CALIBRATION_THRESHOLDS.minYoudenJ}） |`,
     `| leniency | ${m?.leniency ?? 'null (0 errors)'} | FP / (FP + FN)（>0.5 偏误杀，<0.5 偏漏放） |`,
     `| 判定动作 | \`${m?.action ?? 'UNKNOWN'}\` | ${m !== undefined && m.status === 'FAIL_DEGENERATE' ? m.error : '正常'} |`,
-  ]
+  )
   if (baselineComparison) {
     lines.push('', `## 基线漂移对比（--baseline）: \`${baselineComparison.action}\` (pass=${baselineComparison.pass}, ΔJ=${baselineComparison.deltaJ}, ΔTPR=${baselineComparison.deltaTpr}, ΔTNR=${baselineComparison.deltaTnr}, reasons=${baselineComparison.reasons.join(',') || 'none'})`)
   }
-  if (lastRun?.perCaseRegression) {
-    lines.push('', `- **逐题回归门禁**: pass=${lastRun.perCaseRegression.pass}, regressions=${lastRun.perCaseRegression.regressions.join(',') || 'none'}, missing=${lastRun.perCaseRegression.missingInCandidate.join(',') || 'none'}`)
+  if (focusRun?.perCaseRegression) {
+    lines.push('', `- **逐题回归门禁**: pass=${focusRun.perCaseRegression.pass}, regressions=${focusRun.perCaseRegression.regressions.join(',') || 'none'}, missing=${focusRun.perCaseRegression.missingInCandidate.join(',') || 'none'}`)
   }
-  if (lastRun?.rubricInversion) {
-    lines.push('', `- **Rubric 反转一致性（--rubric-inversion）**: pass=${lastRun.rubricInversion.pass}, inconsistent=${lastRun.rubricInversion.inconsistent.join(',') || 'none'}, missing=${lastRun.rubricInversion.missingInverted.join(',') || 'none'}`)
+  if (focusRun?.rubricInversion) {
+    lines.push('', `- **Rubric 反转一致性（--rubric-inversion）**: pass=${focusRun.rubricInversion.pass}, inconsistent=${focusRun.rubricInversion.inconsistent.join(',') || 'none'}, missing=${focusRun.rubricInversion.missingInverted.join(',') || 'none'}`)
   }
-  if (Array.isArray(lastRun?.perCase)) {
+  if (Array.isArray(focusRun?.perCase)) {
     lines.push('', '## 逐题判别明细', '', '| case_id | source_bundle | expected | judge | outcome | reason_preview |', '|---|---|---|---|---|---|')
-    for (const row of lastRun.perCase) {
+    for (const row of focusRun.perCase) {
       lines.push(`| ${row.case_id} | ${row.source_bundle} | ${row.expected_verdict} (${row.expected_reject ? 'reject' : 'pass'}) | ${row.judge_verdict} | ${row.outcome} | ${row.judge_reason.replace(/[\r\n|]+/g, ' ').slice(0, 90)} |`)
     }
   }
@@ -482,7 +507,8 @@ async function parseBatchWithOneRetry<T>(
 const EVAL_SET_MODEL_ID = JUDGE_PROVIDER === 'pi-ai'
   ? `pi-ai:${PI_AI_PROVIDER}/${PI_AI_MODEL}`
   : (process.env.DEEPSEEK_MODEL ?? 'deepseek-official')
-const EVAL_SET_SHA = digestEvalParts([readFileSync(CORPUS_PATH, 'utf8'), JUDGE_PROVIDER, EVAL_SET_MODEL_ID])
+// 题集哈希不含模型 ID（跨模型同题集可比），纳入 LIMIT 与 RUBRIC_INVERSION（不同子集/协议不可混比）。
+const EVAL_SET_SHA = digestEvalParts([readFileSync(CORPUS_PATH, 'utf8'), String(LIMIT), String(RUBRIC_INVERSION)])
 
 function toBatchCases(batch: ReadonlyArray<{ readonly displayId: string, readonly item: CorpusCase }>): CalibrationBatchCase[] {
   return batch.map(entry => ({
@@ -599,7 +625,12 @@ async function runSingleTrial(runIndex: number): Promise<TrialOutcome> {
 
   console.log(`  [run ${runIndex}] TP=${metrics.tp} FP=${metrics.fp} TN=${metrics.tn} FN=${metrics.fn} TPR=${metrics.tpr} TNR=${metrics.tnr} J=${metrics.youdenJ} leniency=${metrics.leniency} action=${metrics.action}${rubricInversion === null ? '' : ` rubricInversion=${rubricInversion.pass ? 'PASS' : `FAIL(${rubricInversion.inconsistent.join(',')})`}`}`)
   const failures: string[] = []
-  if (!pass) failures.push(`${metrics.action}: J=${metrics.youdenJ} TPR=${metrics.tpr} TNR=${metrics.tnr}`)
+  if (metrics.status !== 'OK' || metrics.action !== 'ACCEPT') {
+    failures.push(`${metrics.action}: J=${metrics.youdenJ} TPR=${metrics.tpr} TNR=${metrics.tnr}`)
+  }
+  if (drift !== null && !drift.pass) {
+    failures.push(`DRIFT_EXCEEDED: ${drift.reasons.join(',') || drift.action}`)
+  }
   if (perCaseRegression !== null && !perCaseRegression.pass) {
     failures.push(`PER_CASE_REGRESSION: ${perCaseRegression.regressions.join(',') || 'none'}${perCaseRegression.missingInCandidate.length > 0 ? ' missing=' + perCaseRegression.missingInCandidate.join(',') : ''}`)
   }
@@ -621,6 +652,7 @@ const main = async () => {
     triplet: {
       model_snapshot_id: EVAL_SET_MODEL_ID,
       pack_git_sha: resolvePackGitSha(ROOT),
+      pack_content_sha: resolvePackContentSha(ROOT),
       eval_set_sha: EVAL_SET_SHA,
     },
     executeTrial: runSingleTrial,

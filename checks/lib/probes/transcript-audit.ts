@@ -11,6 +11,7 @@
 //   4. `bash.command` 与坏 JSON 参数字符串均执行禁路径子串回退扫查；
 //   5. 路径统一经 `resolve(effectiveCwd, raw)` + `relative` 规范化，并抹平 macOS `/private/{var,tmp}` 别名。
 
+import { homedir } from 'node:os'
 import { isAbsolute, relative, resolve, sep } from 'node:path'
 import { fieldOf, isRecord } from '../shared/unknown-readers.ts'
 
@@ -65,9 +66,24 @@ export interface TranscriptAuditResult {
   failures: string[]
 }
 
-function canonicalFsPath(p: string): string {
+function expandHomePrefix(p: string): string {
+  const trimmed = p.trim()
+  if (trimmed === '~') return homedir()
+  if (trimmed.startsWith('~/') || trimmed.startsWith('~\\')) return joinHomePath(trimmed.slice(2))
+  return trimmed
+}
+
+function joinHomePath(rest: string): string {
+  return `${canonicalFsBase(homedir())}/${rest.replaceAll('\\', '/').replace(/^\/+/, '')}`
+}
+
+function canonicalFsBase(p: string): string {
   const normalized = p.trim().replaceAll('\\', '/').replace(/^\/private(\/(?:var|tmp)(?:\/|$))/, '$1')
   return normalized.length > 1 ? normalized.replace(/\/+$/, '') : normalized
+}
+
+function canonicalFsPath(p: string): string {
+  return canonicalFsBase(expandHomePrefix(p))
 }
 
 function toPosix(p: string): string {
@@ -157,7 +173,7 @@ function matchesForbiddenRule(candidate: string, forbiddenEntry: string, effecti
 
 function isLikelyPathToken(token: string): boolean {
   if (token.startsWith('-')) return false
-  return token.startsWith('/') || token.startsWith('./') || token.startsWith('../') || token === '..' || token.includes('/')
+  return token === '~' || token.startsWith('~/') || token.startsWith('/') || token.startsWith('./') || token.startsWith('../') || token === '..' || token.includes('/')
 }
 
 function stringField(record: Record<string, unknown> | null, ...keys: readonly string[]): string | null {
@@ -217,6 +233,14 @@ export function auditSessionTranscript(jsonlText: string, rules: TranscriptAudit
       } else if (READ_TOOLS.has(nameVal) || WRITE_TOOLS.has(nameVal)) {
         const target = stringField(args, 'file_path', 'path', 'target_file')
         if (target !== null) touchedPaths.push(target)
+        const editsVal = args?.edits
+        if (Array.isArray(editsVal)) {
+          for (const editItem of editsVal) {
+            if (!isRecord(editItem)) continue
+            const editTarget = stringField(editItem, 'file_path', 'path', 'target_file')
+            if (editTarget !== null) touchedPaths.push(editTarget)
+          }
+        }
       } else if (nameVal === 'apply_patch') {
         const patchBody = stringField(args, 'input', 'patch', 'diff') ?? rawArgs
         touchedPaths.push(...extractApplyPatchPaths(patchBody))

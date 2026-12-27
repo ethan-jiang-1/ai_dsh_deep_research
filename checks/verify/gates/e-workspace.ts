@@ -10,6 +10,7 @@ import { createHash } from 'node:crypto'
 import { ROOT, PACK, fail, isGateActive, note } from '../context.ts'
 import { T0_HARD_MAX_CHARS, T0_TRIGGER_CHARS, T0_WARN_CHARS } from '../../lib/repo/content-budget.ts'
 import { artifactFreshness, packInputRoots } from '../../lib/shared/artifact-freshness.ts'
+import { checkOverlayFreshness } from '../../lib/shared/overlay-freshness.ts'
 import { collectReleaseAnchorInput, evaluateRelease } from '../../lib/repo/release-anchor.ts'
 import { distManualBodyProblem } from '../../lib/repo/dist-manual-body.ts'
 import { fieldOf, isRecord } from '../../lib/shared/unknown-readers.ts'
@@ -145,20 +146,8 @@ export function runE() {
   //    生成物，登记在 discipline-map 源 7）。）──
   if (isGateActive('overlay-fresh')) {
     const gate = 'overlay-fresh'
-  const overlayPath = join(ROOT, 'tools', 'record', 'research.overlay.yml')
-  // 防空语料（2026-12-09）：旧版全押子进程退出码——生成物与渲染结果同时为空时 `--check` 也会 exit 0，
-  // 门禁以「新鲜」静默变绿。先判语料在场且非空，再让渲染器说话。
-  if (!existsSync(overlayPath)) {
-      fail(gate, 'tools/record/research.overlay.yml 缺席——生成物必须在库（跑 `node tools/record/render-overlay.ts`）')
-  } else if (readFileSync(overlayPath, 'utf8').trim() === '') {
-      fail(gate, '防空语料：tools/record/research.overlay.yml 为空——空生成物 / 空渲染结果同时在场时 `--check` 会假绿，先重生成')
-  } else {
-      const r = spawnSync(process.execPath, ['tools/record/render-overlay.ts', '--check'], { cwd: ROOT, encoding: 'utf8' })
-    if (r.status !== 0) {
-        const first = `${r.stderr}${r.stdout}`.trim().split('\n').filter(Boolean)[0]
-      fail(gate, first ?? 'tools/record/research.overlay.yml 与 pack 渲染结果不一致——跑 `node tools/record/render-overlay.ts` 重生成')
-    }
-  }
+    const res = checkOverlayFreshness(ROOT)
+    if (!res.ok) fail(gate, res.reason ?? 'tools/record/research.overlay.yml 与 pack 渲染结果不一致——跑 `node tools/record/render-overlay.ts` 重生成')
   }
 
   // ── release-version（发布版本单一源：root/pack 镜像 + mcp 源码包同号；git tag 已指历史 commit 即红；脏树版本 bump 放行（dirty 例外）；export-dist 同源前置拦）──

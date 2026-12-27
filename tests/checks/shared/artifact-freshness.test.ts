@@ -9,7 +9,7 @@ import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { artifactFileSetProblems, artifactFreshness, newestMtimeIn, sourceFiles, writeBuildManifest } from '../../../checks/lib/shared/artifact-freshness.ts'
+import { artifactFileSetProblems, artifactFreshness, newestMtimeIn, packInputRoots, sourceFiles, writeBuildManifest } from '../../../checks/lib/shared/artifact-freshness.ts'
 
 const at = (iso: string): Date => new Date(iso)
 const touch = (path: string, iso: string): void =>{  utimesSync(path, at(iso), at(iso)) }
@@ -35,6 +35,21 @@ test('artifactFreshness：产物不早于源/构建 = fresh；旧产物 = stale 
     assert.equal(stale.fresh, false)
     assert.match(stale.reason, /早于/)
     assert.match(stale.reason, /a\.ts/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('packInputRoots：包含 core.patch.yml、locale-review-readiness 与 locale-research-tools（S1）', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'artifact-roots-'))
+  try {
+    mkdirSync(join(dir, 'locale-review-readiness'), { recursive: true })
+    mkdirSync(join(dir, 'locale-research-tools'), { recursive: true })
+    writeFileSync(join(dir, 'core.patch.yml'), '')
+    const roots = packInputRoots(dir)
+    for (const rel of ['core.patch.yml', 'locale-review-readiness', 'locale-research-tools']) {
+      assert.ok(roots.includes(join(dir, rel)), `PACK_INPUTS 漏 ${rel}`)
+    }
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

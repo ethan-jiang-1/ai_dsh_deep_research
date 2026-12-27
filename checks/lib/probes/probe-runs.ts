@@ -6,6 +6,7 @@
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import { packInputRoots, sourceFingerprint } from '../shared/artifact-freshness.ts'
 import { computeNoiseFloor, evaluateTrialOutcomes, type NoiseFloorSummary } from './eval-stats.ts'
 
 /**
@@ -82,11 +83,33 @@ export function resolvePackGitSha(root: string): string {
   }
 }
 
-/** 版本三元组（与 `eval-stats.validateVersionTriplet` 同形）。 */
+/**
+ * 计算 `packages/deep-research-pack` 运行输入树的纯 fs 内容指纹（16 位 hex，脏工作树即变；零子进程）。
+ */
+export function resolvePackContentSha(root: string): string {
+  const packDir = join(root, 'packages', 'deep-research-pack')
+  const roots = packInputRoots(packDir)
+  if (roots.length === 0) return 'missing-pack'
+  return sourceFingerprint(roots).hash.slice(0, 16)
+}
+
+/**
+ * 计算入口链投射文档树（`AGENTS.md` / `README.md` / `notes/AGENTS.md` / `docs/`）的纯 fs 内容指纹（16 位 hex）。
+ */
+export function resolveDocTreeContentSha(root: string): string {
+  const roots = ['AGENTS.md', 'README.md', join('notes', 'AGENTS.md'), 'docs']
+    .map(rel => join(root, rel))
+    .filter(p => existsSync(p))
+  if (roots.length === 0) return 'missing-docs'
+  return sourceFingerprint(roots).hash.slice(0, 16)
+}
+
+/** 版本三元组（与 `eval-stats.validateVersionTriplet` 同形；可选 `pack_content_sha` 区分脏树内容）。 */
 export interface ProbeTriplet {
   model_snapshot_id: string
   pack_git_sha: string
   eval_set_sha: string
+  pack_content_sha?: string
 }
 
 /** 单轮试验基础结构（允许附加失败明细、分数、跳过/异常标记，向后兼容旧探针）。 */
@@ -229,7 +252,8 @@ export function finalizeProbeRunSummary(summary: Awaited<ReturnType<typeof runMu
   jsonPath?: string | null
 } = {}) {
   const pct = (v: number): string => `${(v * 100).toFixed(1)}%`
-  const line = `${summary.probe}: runs=${summary.n} c=${summary.c} pass@1=${pct(summary.passAt1)} pass@${summary.k}=${pct(summary.passAtK)} pass^${summary.k}=${pct(summary.passPowerK)} CI95=[${pct(summary.ci95.low)},${pct(summary.ci95.high)}] triplet=${summary.triplet.model_snapshot_id}@${summary.triplet.pack_git_sha}/${summary.triplet.eval_set_sha}`
+  const contentSuffix = summary.triplet.pack_content_sha === undefined ? '' : `+${summary.triplet.pack_content_sha}`
+  const line = `${summary.probe}: runs=${summary.n} c=${summary.c} pass@1=${pct(summary.passAt1)} pass@${summary.k}=${pct(summary.passAtK)} pass^${summary.k}=${pct(summary.passPowerK)} CI95=[${pct(summary.ci95.low)},${pct(summary.ci95.high)}] triplet=${summary.triplet.model_snapshot_id}@${summary.triplet.pack_git_sha}${contentSuffix}/${summary.triplet.eval_set_sha}`
   const failRunsText = summary.spread.failedRunIndices.length > 0 ? summary.spread.failedRunIndices.join(',') : 'none'
   const limiterText = summary.limiter.length > 0
     ? summary.limiter.slice(0, 2).map(item => `${item.reason}(${item.count})`).join('; ')

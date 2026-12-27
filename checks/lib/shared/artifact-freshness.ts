@@ -17,8 +17,11 @@ const SKIP = new Set(['node_modules', '.git', '_tmp'])
 /** 打包输入根（相对 pack 根）：tarball 的 `files` 面 + 构建产物；缺席的根自动跳过。 */
 const PACK_INPUTS = [
   'src', 'lib', 'presets', 'content', 'workers',
-  'locale', 'locale-content', 'locale-startup', 'locale-fetch-fallback', 'locale-method-library', 'locale-defaults', 'locale-guards',
-  'scripts', 'package.json', 'cordis.patch.yml', 'README.md', 'README.zh.md', 'LICENSE', 'icon.svg',
+  'locale', 'locale-content', 'locale-startup', 'locale-fetch-fallback',
+  'locale-method-library', 'locale-defaults', 'locale-guards',
+  'locale-review-readiness', 'locale-research-tools',
+  'scripts', 'package.json', 'cordis.patch.yml', 'core.patch.yml',
+  'README.md', 'README.zh.md', 'LICENSE', 'icon.svg',
 ]
 
 export function packInputRoots(packDir: string): string[] {
