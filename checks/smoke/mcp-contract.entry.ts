@@ -19,7 +19,7 @@
 // 退出码：0=全绿 / 1=断言失败 / 2=前置缺席或参数错误。
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { execFileSync, spawn } from 'node:child_process'
+import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
@@ -893,12 +893,24 @@ function runCleanroomSuite(): void {
     const storeDir = execFileSync('pnpm', ['store', 'path'], { cwd: ROOT, encoding: 'utf8' })
       .trim().split(/\r?\n/).filter(Boolean).pop()
     assert.ok(storeDir !== undefined && storeDir !== '', 'T3 无法解析 pnpm store 路径')
-    execFileSync('pnpm', ['install', '--offline', '--ignore-scripts', '--store-dir', storeDir], {
-      cwd: consumerDir,
-      // 安装走 pnpm 自己的 metadata/store 缓存；空白 HOME 只留给 doctor 的运行时证明。
-      env: scrubbedEnv(),
-      stdio: 'pipe',
-    })
+    const installRes = spawnSync(
+      'pnpm',
+      ['install', '--prefer-offline', '--ignore-scripts', '--store-dir', storeDir],
+      {
+        cwd: consumerDir,
+        // 优先复用本机 pnpm store/metadata 缓存；干净 CI runner 走 frozen-lockfile 后无 metadata
+        // 缓存，--offline 会报 ERR_PNPM_NO_OFFLINE_META，故用 --prefer-offline 仅在缺 metadata 时回退。
+        // 空白 HOME 只留给 doctor 的运行时证明。
+        env: scrubbedEnv(),
+        encoding: 'utf8',
+      },
+    )
+    if (installRes.status !== 0) {
+      const detail = [installRes.stderr, installRes.stdout, installRes.error?.message]
+        .filter((part): part is string => typeof part === 'string' && part.trim() !== '')
+        .join('\n')
+      throw new Error(`T3 pnpm install 失败（exit=${String(installRes.status)}）：\n${detail}`)
+    }
     const installedMcpBin = join(consumerDir, 'node_modules', 'dsh-deep-research-mcp', 'lib', 'index.js')
     assert.ok(existsSync(installedMcpBin), 'T3 安装树缺 dsh-deep-research-mcp/lib/index.js')
     assert.ok(existsSync(join(consumerDir, 'node_modules', 'dsh-deep-research-pack', 'package.json')), 'T3 安装树缺 pack 依赖')
