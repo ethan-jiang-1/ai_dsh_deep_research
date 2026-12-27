@@ -2234,7 +2234,7 @@ test('BUG-1181: mcp/service rejects conflicting answers[] combined with selected
   const runner = new FakeResearchRunner({ askClarification: true, readinessSequence: ['PASS'] })
   const service = new ResearchService({ jobsRoot, runner })
   try {
-    const inq = await service.inquire({ topic: 'bug-1181 conflicting reply fields' })
+    const inq = service.inquire({ topic: 'bug-1181 conflicting reply fields' })
     const jobId = inq.job.jobId
     await service.waitForQuiescent(jobId, 10_000)
     const pending = service.getStatus(jobId).pendingQuestion

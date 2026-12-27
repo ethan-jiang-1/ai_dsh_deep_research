@@ -61,7 +61,7 @@ export const listenersOn = (port: string | number): string[] | null => {
   const r = spawnSync('lsof', ['-t', '-nP', `-iTCP:${p}`, '-sTCP:LISTEN'], { encoding: 'utf8' })
   // BUG-1195：macOS lsof 权限/沙箱报错可能 exit 1 且 stderr 非空，不得当空闲端口放行。
   if (r.error !== undefined || (r.status !== 0 && r.status !== 1)) return null
-  if (r.status === 1 && (r.stderr ?? '').trim() !== '') return null
+  if (r.status === 1 && r.stderr.trim() !== '') return null
   return r.stdout.split('\n').map(x => x.trim()).filter(Boolean)
 };
 
@@ -107,7 +107,7 @@ export const reclaimPort = async (
       if (decision.action === 'refuse') return decision.reason
       const targetPid = Number(pid)
       if (!Number.isSafeInteger(targetPid) || targetPid <= 1) {
-        return `端口 ${port} 返回异常 pid ${String(pid)}——拒绝 SIGKILL`
+        return `端口 ${port} 返回异常 pid ${pid}——拒绝 SIGKILL`
       }
       try { process.kill(targetPid, 'SIGKILL') } catch { /* 已死 */ }
     }

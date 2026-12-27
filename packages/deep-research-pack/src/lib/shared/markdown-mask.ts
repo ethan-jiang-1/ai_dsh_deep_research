@@ -90,7 +90,6 @@ function parseMarkdown(text: string): ParsedMarkdown {
       if (token.type !== 'codeFencedFence' && token.type !== 'codeFencedFenceSequence') return
       const { offset: startOffset } = token.start
       const { offset: endOffset } = token.end
-      if (startOffset === undefined || endOffset === undefined) return
       fenceTokens.push({ type: token.type, startOffset, endOffset })
     },
   }

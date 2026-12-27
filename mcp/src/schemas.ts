@@ -105,7 +105,7 @@ function normalizeToDshSchemaNode(raw: unknown): Record<string, unknown> {
  */
 export function zodToDshWireSchema(zodSchema: z.ZodType): JsonSchemaType {
   const rawJson = z.toJSONSchema(zodSchema)
-  return normalizeToDshSchemaNode(rawJson) as JsonSchemaType
+  return normalizeToDshSchemaNode(rawJson)
 }
 
 /** 将 Zod 4 运行时校验器包装为线协议输出干净 DSH 合法子集 JSON Schema 的 StandardSchema。 */

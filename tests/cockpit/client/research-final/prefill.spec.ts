@@ -138,7 +138,7 @@ test('BUG-669 填入草稿：空框时忽略陈旧 prefilledCopy 重新 replace�
       },
       useInput: undefined, isFullscreen: false, toggleFullscreen: undefined,
     })
-    return createElement('button', { type: 'button', 'data-testid': 'no-hook-btn', onClick: () => prefillDraft(COPY_A) }, 'go')
+    return createElement('button', { type: 'button', 'data-testid': 'no-hook-btn', onClick: () => { prefillDraft(COPY_A) } }, 'go')
   }
   let draftState = ''; let toggles = 0; let setDrafts = 0
   function StatefulHarness({ isFullscreen = false }: { readonly isFullscreen?: boolean }) {

@@ -289,7 +289,7 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
                 type="button"
                 className={css.versionBtn}
                 data-version-option={ver}
-                onClick={() => selectVersion(ver)}
+                onClick={() => { selectVersion(ver) }}
               >
                 {props.t('finalVersionOption', { version: String(ver) })}
               </button>

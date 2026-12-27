@@ -2185,8 +2185,8 @@ test('BUG-649 / BUG-650 / BUG-660 / BUG-676 / BUG-677 / BUG-678 侧栏与右栏�
     const openedMembers: unknown[] = []
     let allowMember = false
     const nav = createRightbarNav(
-      { openResource: () => {}, mounted: { getSnapshot: () => undefined }, isExpanded: () => true, toggleExpanded: () => {} } as never,
-      { openSession: (t: unknown) => { openedMembers.push(t) } } as never,
+      { openResource: () => {}, mounted: { getSnapshot: () => undefined }, isExpanded: () => true, toggleExpanded: () => {} },
+      { openSession: (t: unknown) => { openedMembers.push(t) } },
       () => {}, () => allowMember,
     )
     nav.openMember(SessionId('ses_lead'), SessionId('ses_scout'))
@@ -2207,9 +2207,13 @@ test('BUG-649 / BUG-650 / BUG-660 / BUG-676 / BUG-677 / BUG-678 侧栏与右栏�
       useWorkspaces: selectorHookOf(stubAs<WorkspaceSnapshot>({ phase: 'ready', items: wsItems, pinnedSessionIds: [], archivedSessionIds: [] })),
       usePanelInfo: selectorHookOf({ activePanelId: 'deep-research-hub' as never }),
       useSelectedWorkspacePath: (sel: (p: string | null) => unknown) => sel(wsInjected.hooks.selectedWorkspacePath.getSnapshot()) as never,
-      onSelectWorkspacePath: wsInjected.onSelectWorkspacePath,
-      onReconcileWorkspacePath: wsInjected.onReconcileWorkspacePath,
-      guardLeave: wsInjected.guardLeave,
+      onSelectWorkspacePath: (...args: Parameters<typeof wsInjected.onSelectWorkspacePath>) => {
+        wsInjected.onSelectWorkspacePath(...args)
+      },
+      onReconcileWorkspacePath: (...args: Parameters<typeof wsInjected.onReconcileWorkspacePath>) => {
+        wsInjected.onReconcileWorkspacePath(...args)
+      },
+      guardLeave: (...args: Parameters<typeof wsInjected.guardLeave>) => wsInjected.guardLeave(...args),
       useActionNotices: (sel: (n: { seq: number; message: string } | null) => unknown) => sel(currentNotice) as never,
     })
     const view = rtl.render(createElement(ResearchSidebarBrowser, mkProps(true)))

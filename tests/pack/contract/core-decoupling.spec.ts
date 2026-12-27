@@ -565,7 +565,7 @@ test('BUG-1003 严格 JSON 解码：readArtifact / domain / brief-schema 拒绝�
   const dupDelivered = '{"version":1,"slug":"foo","acceptedAt":"2026-01-01","gate":{"status":"FAIL","status":"PASS"},"final":{"version":1}}'
   const art = await readArtifact({
     read: async () => ({ ok: true as const, value: { text: dupDelivered, bytes: dupDelivered.length } }),
-  } as never, 'delivered.json', { decoder: decodeDeliveredReceipt })
+  }, 'delivered.json', { decoder: decodeDeliveredReceipt })
   assert.equal(art.state, 'invalid', 'delivered.json 重复 status 键必须 invalid')
 
   const dupEscapedVerdict = decodeClaimsAndVerdicts({
@@ -580,7 +580,7 @@ test('BUG-1003 严格 JSON 解码：readArtifact / domain / brief-schema 拒绝�
   // 正控：不同对象内的同名键仍合法
   const nestedOk = await readArtifact({
     read: async () => ({ ok: true as const, value: { text: '{"version":1,"slug":"foo","acceptedAt":"2026-01-01","gate":{"status":"PASS"},"present":{"version":1},"final":{"version":1}}', bytes: 120 } }),
-  } as never, 'delivered.json', { decoder: decodeDeliveredReceipt })
+  }, 'delivered.json', { decoder: decodeDeliveredReceipt })
   assert.equal(nestedOk.state, 'ok')
 })
 

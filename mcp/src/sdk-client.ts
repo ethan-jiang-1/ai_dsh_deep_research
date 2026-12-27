@@ -66,7 +66,7 @@ async function raceWithTimeout<T>(promise: Promise<T>, ms: number): Promise<T | 
 
 interface JsonRpcFrame {
   readonly jsonrpc?: string
-  readonly id?: string | number
+  readonly id?: string | number | null
   readonly method?: string
   readonly params?: Record<string, unknown>
   readonly result?: unknown

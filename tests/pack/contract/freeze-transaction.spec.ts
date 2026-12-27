@@ -22,7 +22,7 @@ vi.mock('../../../packages/deep-research-pack/src/method-library-io.ts', async (
     writeWorkspaceFileAtomic: (...args: Parameters<typeof actual.writeWorkspaceFileAtomic>) => {
       hook.calls += 1
       if (hook.failAt > 0 && hook.calls === hook.failAt) throw new Error('injected freeze write failure')
-      return actual.writeWorkspaceFileAtomic(...args)
+      actual.writeWorkspaceFileAtomic(...args)
     },
   }
 })

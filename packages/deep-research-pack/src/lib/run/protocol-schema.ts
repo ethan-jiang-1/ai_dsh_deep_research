@@ -113,8 +113,8 @@ export function protocolGatePolicyOf(
   const claim = gates.claim_verification
   if (typeof critic !== 'string' || typeof claim !== 'string') return null
   if (
-    !GATE_ENUMS.critic.includes(critic as typeof GATE_ENUMS.critic[number])
-    || !GATE_ENUMS.claim_verification.includes(claim as typeof GATE_ENUMS.claim_verification[number])
+    !GATE_ENUMS.critic.includes(critic)
+    || !GATE_ENUMS.claim_verification.includes(claim)
   ) {
     return null
   }

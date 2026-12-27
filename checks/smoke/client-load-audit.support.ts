@@ -336,7 +336,7 @@ export async function auditFinalPagePrint(page: AuditPage, step: AuditStep, wait
       return {
         viewportWidth: window.innerWidth,
         bodyScrollWidth: document.body.scrollWidth,
-        textLength: (document.body.innerText ?? '').trim().length,
+        textLength: document.body.innerText.trim().length,
         hasFinalRoot: document.querySelector('[data-final-layout]') !== null,
         tabBody: (() => {
           const el = document.querySelector('[data-sidebar-right-panel] div[data-sidebar-right-tab]')
@@ -398,7 +398,7 @@ export async function auditBlankHeroScene(
   try {
     await wait(200)
     const facts = await page.evaluate(() => ({
-      textLength: (document.body.innerText ?? '').trim().length,
+      textLength: document.body.innerText.trim().length,
       bodyScrollWidth: document.body.scrollWidth,
       viewportWidth: window.innerWidth,
     }))

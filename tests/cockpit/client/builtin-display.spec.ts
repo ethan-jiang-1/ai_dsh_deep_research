@@ -87,8 +87,8 @@ test('BUG-1160: builtin-display guards against prototype keys', () => {
   for (const key of ['toString', 'constructor', 'valueOf', 'hasOwnProperty', '__proto__']) {
     assert.doesNotThrow(() => displaySectionsOf(key))
     assert.equal(displaySectionsOf(key), null)
-    assert.equal(displayNameOf(key, (k => `T:${k}`) as PackTranslate), key)
-    assert.equal(displaySummaryOf(key, (k => `T:${k}`) as PackTranslate, 'fb'), 'fb')
-    assert.equal(displayPatternsOf(key, (k => `T:${k}`) as PackTranslate), '')
+    assert.equal(displayNameOf(key, (k => `T:${k}`)), key)
+    assert.equal(displaySummaryOf(key, (k => `T:${k}`), 'fb'), 'fb')
+    assert.equal(displayPatternsOf(key, (k => `T:${k}`)), '')
   }
 })

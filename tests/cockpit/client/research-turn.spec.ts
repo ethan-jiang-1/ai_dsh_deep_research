@@ -431,7 +431,7 @@ test('BUG-675 research-turn：同一回合先 write protocol.json / review.md �
     for (const ev of events.slice(1)) {
       const m = researchTurnDefinition.match(ev)
       if (m === null) continue
-      state = researchTurnDefinition.update(stubAs<UpdateCtx>({ state }), { event: ev, role: m.role, location: sessionLoc } as UpdateMatch)
+      state = researchTurnDefinition.update(stubAs<UpdateCtx>({ state }), { event: ev, role: m.role, location: sessionLoc })
     }
     return state
   }

@@ -133,7 +133,7 @@ test('C4.3 zstd-frames 单源差分：skippable 帧、炸弹上限、坏中间�
   // 尾部截断半帧 → 保留前缀并标 truncatedTail=true
   const truncatedTail = Buffer.concat([f1, f2.subarray(0, 6)])
   const tailRes = decodeSessionLog(truncatedTail)
-  assert.ok(tailRes !== null && tailRes.truncatedTail === true)
+  assert.ok(tailRes !== null && tailRes.truncatedTail)
   assert.equal(tailRes.buffer.toString('utf8'), '{"seq":0}\n')
 
   // 中间帧损坏（垃圾字节后仍有合法帧）→ decodeSessionLog 判 null（不可当完整前缀）

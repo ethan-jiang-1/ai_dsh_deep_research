@@ -108,7 +108,7 @@ async function fallbackTargetIsSafe(deps: FallbackDeps, request: FetchRequest, s
       : await Promise.race([
         dnsPromise,
         new Promise<never>((_resolve, reject) => {
-          onAbort = () => reject(new DOMException('DNS lookup aborted', 'AbortError'))
+          onAbort = () => { reject(new DOMException('DNS lookup aborted', 'AbortError')) }
           signal.addEventListener('abort', onAbort, { once: true })
         }),
       ])

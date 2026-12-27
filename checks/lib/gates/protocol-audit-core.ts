@@ -665,7 +665,7 @@ export function checkEvidenceThreshold(
   if (threshold === undefined || !rank.has(threshold)) return []
   const thresholdRank = rank.get(threshold)
   if (thresholdRank === undefined) return []
-  if (!Array.isArray(criticalEvidence)) {
+  if (criticalEvidence === null) {
     const emitter = options?.failOnUnscoped === true ? red : warn
     return [emitter('evidence-threshold-unscoped', 'critical 范围未知（review/claims.json 不可读或未提供）——未按关键证据逐卡比 quality')]
   }

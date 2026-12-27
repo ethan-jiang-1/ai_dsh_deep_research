@@ -5,9 +5,16 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { resolveDshHomeForRun } from '../../checks/lib/channel/dev-home.ts'
 
+function hasRunCli(value: unknown): value is { readonly runCli: () => Promise<void> } {
+  return typeof value === 'object' && value !== null && 'runCli' in value && typeof value.runCli === 'function'
+}
+
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const home = resolveDshHomeForRun({ repoRoot: ROOT, env: process.env, processCwd: process.cwd() })
 process.env.DSH_HOME = home
 process.env.DSH_DEV_HOME = home
-const { runCli } = await import(pathToFileURL(join(ROOT, 'vendor', 'dsh', 'apps', 'cli', 'src', 'bin.ts')).href)
-await runCli()
+const cliModule: unknown = await import(pathToFileURL(join(ROOT, 'vendor', 'dsh', 'apps', 'cli', 'src', 'bin.ts')).href)
+if (!hasRunCli(cliModule)) {
+  throw new Error('run-dsh: vendor CLI entry did not export runCli()')
+}
+await cliModule.runCli()

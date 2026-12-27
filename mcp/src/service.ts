@@ -1393,7 +1393,7 @@ export class ResearchService {
           if (active === undefined || active.size === 0) return
           for (const check of [...active]) check()
         }, 1_000)
-        sharedTimer.unref?.()
+        sharedTimer.unref()
         this.sharedPollTimers.set(jobId, sharedTimer)
       }
 

@@ -1071,7 +1071,7 @@ test('BUG-659 MethodLibraryView operationUnknown：不永久锁死 Hub 离场门
         sendCoach: async () => ({ ok: false, uncertain: true, detail: 'uncertain' }),
         watchCoach: (_cid, signal, _e, onReady) => {
           onReady()
-          return new Promise<void>((r) => { signal.addEventListener('abort', () => r(), { once: true }) })
+          return new Promise<void>((r) => { signal.addEventListener('abort', () => { r() }, { once: true }) })
         },
         listDir: async () => [], readPreview: async () => ({ kind: 'absent' as const }),
       }),

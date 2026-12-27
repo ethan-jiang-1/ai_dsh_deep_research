@@ -48,7 +48,7 @@ export function upsertMethodEntry(
   if (name === '') throw new Error('方法条目缺名称')
   const nameIssue = methodNameIssue(name)
   if (nameIssue !== null) throw new Error(`方法条目名不合法：${nameIssue}`)
-  if (entry.provenance !== null && entry.provenance !== undefined) {
+  if (entry.provenance !== null) {
     const provIssue = methodProvenanceIssue(entry.provenance)
     if (provIssue !== null) throw new Error(`方法条目来源注记不合法：${provIssue}`)
   }
@@ -129,6 +129,7 @@ function stripDefaultMarkerFromHeading(line: string): string {
   let i = 0
   while (i < rest.length) {
     const ch = rest[i]
+    if (ch === undefined) break
     if (ch === '（' || ch === '(') {
       parenDepth += 1
       out += ch

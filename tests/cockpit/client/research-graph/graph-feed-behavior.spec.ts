@@ -436,7 +436,7 @@ test('BUG-1162: useGraphFeed does not abort freshly recovered stream via followA
       if (call === 1) throw new Error('transient disconnect')
       signal.addEventListener('abort', () => { secondAborted = true })
       yield { kind: 'history', events: [toolCall({ name: 'write_file', arguments: { path: 'drt_demo/plan.md' } })] }
-      await new Promise<void>((resolve) => { signal.addEventListener('abort', () => resolve(), { once: true }) })
+      await new Promise<void>((resolve) => { signal.addEventListener('abort', () => { resolve() }, { once: true }) })
     },
   })
   const { source } = makeMaliciousRunSource({

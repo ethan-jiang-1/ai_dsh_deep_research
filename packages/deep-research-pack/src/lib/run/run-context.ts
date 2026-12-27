@@ -216,7 +216,7 @@ export async function openRun(source: RunSource, ref: string, opts?: { readonly 
     const entries = listed.value
     const names = new Set(entries.map(entry => entry.name))
     const files = new Set(entries.filter(entry => entry.type === 'file').map(entry => entry.name))
-    const sourceReadBytes = source.readBytes
+    const hasReadBytes = source.readBytes !== undefined
     const view: RunView = {
       slug: parsed.slug,
       dir,
@@ -285,13 +285,14 @@ export async function openRun(source: RunSource, ref: string, opts?: { readonly 
           },
         }
       },
-      ...(sourceReadBytes === undefined ? {} : {
+      ...(hasReadBytes ? {
         readBytes: async (name: string, readOpts?: { readonly signal?: AbortSignal }) => {
           const rel = safeFile(name)
           if (rel === null) return { ok: false as const, reason: 'unreadable' as const, detail: `invalid path: ${name}` }
-          return sourceReadBytes.call(source, `${dir}/${rel}`, readOpts)
+          if (source.readBytes === undefined) return { ok: false as const, reason: 'unreadable' as const, detail: `readBytes unavailable: ${name}` }
+          return source.readBytes(`${dir}/${rel}`, readOpts)
         },
-      }),
+      } : {}),
       version: async (name, versionOpts) => {
         const rel = safeFile(name)
         if (rel === null) return { ok: false, reason: 'unreadable', detail: `invalid path: ${name}` }

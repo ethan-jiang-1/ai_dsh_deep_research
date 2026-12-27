@@ -451,7 +451,7 @@ test('BUG-651 研究图谱：复合子节点引用（W1.1）解析到顶层父�
   const follow = (_sid: unknown, signal: AbortSignal) => ({
     async *[Symbol.asyncIterator]() {
       yield { kind: 'history', events: [toolCall({ name: 'write_file', arguments: { path: 'drt_demo/plan.md' } })] }
-      await new Promise<void>((r) => { signal.addEventListener('abort', () => r(), { once: true }) })
+      await new Promise<void>((r) => { signal.addEventListener('abort', () => { r() }, { once: true }) })
     },
   })
   const makeProps = (nodeId: string) => ({

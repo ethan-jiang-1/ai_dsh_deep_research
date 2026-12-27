@@ -1346,10 +1346,18 @@ test('BUG-1067 protocol-core：围栏内 lenses 不计入 cells；decisionsProto
 
 // 负例留证 2026-12-23：BUG-1147 / BUG-1182 / BUG-1183 / BUG-1184 / BUG-1211 / BUG-1215 — protocol 审计与阈值/豁免/版本守卫。
 test('BUG-1147: checkEvidenceThreshold fails closed on unscoped (when required) or case-mismatched/missing critical card', () => {
-  const proto = { version: 1, gates: { evidence_threshold: 'A', critic: 'both', claim_verification: 'on' }, deviations: [] }
-  assert.equal(checkEvidenceThreshold(proto as never, [{ file: 'evidence/e1.md', quality: 'D' } as never], 'deep_dive', null, { failOnUnscoped: true }).some(x => x.level === 'red'), true)
-  assert.equal(checkEvidenceThreshold(proto as never, [{ file: 'evidence/e1.md', quality: 'D' } as never], 'deep_dive', ['evidence/E1.MD']).some(x => x.level === 'red'), true)
-  assert.equal(checkEvidenceThreshold(proto as never, [], 'deep_dive', ['evidence/missing.md']).some(x => x.level === 'red'), true)
+  const proto = {
+    version: 1, status: 'approved', created: '2026-10-01T00:00:00Z', approved_at: '2026-10-01T01:00:00Z',
+    approval_basis: 'card', method: { id: '方案比较', adjustments: [] },
+    source_scope: { families: ['official'], recency: '12m', language: ['zh'], authority: 'primary' },
+    effort: { band: 'standard', nodes_max: 10, cells_max: 10, waves_max: 1, allowed_depths: ['1'] },
+    output: { shape: 'comparison_table', sections: ['decision', 'criteria'], audience: 'eng', format: 'md' },
+    gates: { evidence_threshold: 'A', critic: 'both', claim_verification: 'on' },
+    deviations: [],
+  }
+  assert.equal(checkEvidenceThreshold(proto, [{ file: 'evidence/e1.md', quality: 'D' }], 'deep_dive', null, { failOnUnscoped: true }).some(x => x.level === 'red'), true)
+  assert.equal(checkEvidenceThreshold(proto, [{ file: 'evidence/e1.md', quality: 'D' }], 'deep_dive', ['evidence/E1.MD']).some(x => x.level === 'red'), true)
+  assert.equal(checkEvidenceThreshold(proto, [], 'deep_dive', ['evidence/missing.md']).some(x => x.level === 'red'), true)
 })
 
 test('BUG-1182: negated deviations.why does not waive evidence_threshold red', () => {
@@ -1362,7 +1370,7 @@ test('BUG-1182: negated deviations.why does not waive evidence_threshold red', (
     gates: { evidence_threshold: 'B', critic: 'both', claim_verification: 'on' },
     deviations: [{ dimension: 'gates.evidence_threshold', from: 'B', to: 'C', why: '禁止豁免 evidence/e1.md，仅作记录说明', authority: 'user' }],
   }
-  const findings = checkEvidenceThreshold(proto as never, [{ file: 'evidence/e1.md', quality: 'D' }], 'standard', ['evidence/e1.md'])
+  const findings = checkEvidenceThreshold(proto, [{ file: 'evidence/e1.md', quality: 'D' }], 'standard', ['evidence/e1.md'])
   assert.equal(findings.some(f => f.level === 'red' && f.code === 'evidence-threshold'), true)
 })
 
@@ -1401,8 +1409,8 @@ test('BUG-1184: auditHashOf anchors line start and rejects prev1 / duplicate con
   const v1 = makeV(1)
   const v2 = makeV(2)
   const findings = evaluateBundle({
-    protocol: v2 as never, questionText: '', planText: '', topicsText: '', auditText: '',
-    hasSnapshot: true, snapshot: v1 as never, snapshots: [{ version: 1, present: true, value: v1 as never }],
+    protocol: v2, questionText: '', planText: '', topicsText: '', auditText: '',
+    hasSnapshot: true, snapshot: v1, snapshots: [{ version: 1, present: true, value: v1 }],
   })
   assert.equal(findings.some(f => f.level === 'red' && f.code === 'audit-missing'), true)
   assert.equal(auditHashOf(`v1 design_sha256=${designSha256(v1 as never)}`, 1), designSha256(v1 as never))
@@ -1419,10 +1427,10 @@ test('BUG-1211: evidence_threshold only waives on a positive waiver cue, never o
   }
   const protocolOf = (why: string) => ({ ...base, deviations: [{ dimension: 'gates.evidence_threshold', from: 'A', to: 'D', why, authority: 'user' }] })
   for (const why of ['仅引用 evidence/e1.md', '不允许豁免 evidence/e1.md', '禁止对 evidence/e1.md 豁免']) {
-    const findings = checkEvidenceThreshold(protocolOf(why) as never, [{ file: 'evidence/e1.md', quality: 'D' }], 'standard', ['evidence/e1.md'])
+    const findings = checkEvidenceThreshold(protocolOf(why), [{ file: 'evidence/e1.md', quality: 'D' }], 'standard', ['evidence/e1.md'])
     assert.equal(findings.some(f => f.level === 'red' && f.code === 'evidence-threshold'), true, why)
   }
-  const accepted = checkEvidenceThreshold(protocolOf('接受 evidence/e1.md 的 B 级作为关键证据（用户批准）') as never, [{ file: 'evidence/e1.md', quality: 'B' }], 'standard', ['evidence/e1.md'])
+  const accepted = checkEvidenceThreshold(protocolOf('接受 evidence/e1.md 的 B 级作为关键证据（用户批准）'), [{ file: 'evidence/e1.md', quality: 'B' }], 'standard', ['evidence/e1.md'])
   assert.equal(accepted.some(f => f.level === 'warning' && f.code === 'evidence-threshold'), true)
 })
 

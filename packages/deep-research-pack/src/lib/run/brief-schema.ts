@@ -7,6 +7,16 @@
 
 import { parseStrictJson } from '../shared/json-strict.ts'
 
+function parseStringArray(value: unknown): string[] | null {
+  if (!Array.isArray(value)) return null
+  const out: string[] = []
+  for (const item of value) {
+    if (typeof item !== 'string') return null
+    out.push(item)
+  }
+  return out
+}
+
 export const BRIEF_SCHEMA_VERSION = 1 as const
 export const FINAL_BRIEF_NAME = 'brief.json'
 const FINAL_BRIEF_VERSION_RE = /^brief-v([1-9]\d{0,5})\.json$/
@@ -265,10 +275,11 @@ export function parseBriefDocument(
         }
         let cells: string[] | undefined
         if (r.cells !== undefined) {
-          if (!Array.isArray(r.cells) || r.cells.some(c => typeof c !== 'string')) {
+          const parsedCells = parseStringArray(r.cells)
+          if (parsedCells === null) {
             return { ok: false, error: `comparisons[${String(index)}].rows[${String(rowIndex)}].cells must be an array of strings` }
           }
-          cells = [...r.cells]
+          cells = parsedCells
         }
         const trap = optionalString(r.trap)
         const tier = parseTier(r.tier)
@@ -292,10 +303,11 @@ export function parseBriefDocument(
       const cSub = optionalString(item.subtitle)
       let columns: string[] | undefined
       if (item.columns !== undefined) {
-        if (!Array.isArray(item.columns) || item.columns.some(c => typeof c !== 'string')) {
+        const parsedColumns = parseStringArray(item.columns)
+        if (parsedColumns === null) {
           return { ok: false, error: `comparisons[${String(index)}].columns must be an array of strings` }
         }
-        columns = [...item.columns]
+        columns = parsedColumns
       }
       comparisons.push({
         title: cTitle,
@@ -378,10 +390,11 @@ export function parseBriefDocument(
   }
   let nextPriorities: string[] | undefined
   if (parsed.boundaries.nextPriorities !== undefined) {
-    if (!Array.isArray(parsed.boundaries.nextPriorities) || parsed.boundaries.nextPriorities.some(s => typeof s !== 'string')) {
+    const parsedPriorities = parseStringArray(parsed.boundaries.nextPriorities)
+    if (parsedPriorities === null) {
       return { ok: false, error: 'boundaries.nextPriorities must be an array of strings' }
     }
-    nextPriorities = parsed.boundaries.nextPriorities.filter(s => s.trim() !== '')
+    nextPriorities = parsedPriorities.filter(s => s.trim() !== '')
   }
 
   const confidenceNote = optionalString(parsed.thesis.confidenceNote)

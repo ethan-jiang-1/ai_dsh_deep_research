@@ -1501,8 +1501,8 @@ test('BUG-673 HITL 全屏与窄视口防遮挡：退出全屏 / 窄收起态不�
     mounted: { getSnapshot: () => 's1', subscribe: () => () => {} }, isExpanded: () => false,
     toggleExpanded: () => { expandedCalls += 1 }, tabsIn: () => [{ id: 'tab-st', kind: 'research-status' }], focus: () => {},
   }
-  const navNarrow = createRightbarNav(narrowHost as never, { openSession: () => {} } as never, () => {})
-  const navNoTab = createRightbarNav({ ...narrowHost, tabsIn: () => [] } as never, { openSession: () => {} } as never, () => {})
+  const navNarrow = createRightbarNav(narrowHost, { openSession: () => {} }, () => {})
+  const navNoTab = createRightbarNav({ ...narrowHost, tabsIn: () => [] }, { openSession: () => {} }, () => {})
   try {
     Object.defineProperty(window, 'innerWidth', { value: 390, configurable: true })
     navNarrow.revealStatusTab(undefined, { avoidFullscreenOcclusion: true })
@@ -1511,7 +1511,8 @@ test('BUG-673 HITL 全屏与窄视口防遮挡：退出全屏 / 窄收起态不�
 
     Object.defineProperty(window, 'innerWidth', { value: 1280, configurable: true })
     fsEl.setAttribute('data-sidebar-right-panel', 'fullscreen'); document.body.appendChild(fsEl)
-    const navFs = createRightbarNav({ ...narrowHost, isExpanded: () => true, commandTarget: () => ({ paneId: 'p1' }), toggleFullscreen: () => { toggleFsCalls += 1 } } as never, { openSession: () => {} } as never, () => {})
+    const fsHost = { ...narrowHost, isExpanded: () => true, commandTarget: () => ({ paneId: 'p1' }), toggleFullscreen: () => { toggleFsCalls += 1 } }
+    const navFs = createRightbarNav(fsHost, { openSession: () => {} }, () => {})
     navFs.revealStatusTab(undefined, { avoidFullscreenOcclusion: true })
     assert.equal(toggleFsCalls, 1)
     navFs.dispose()

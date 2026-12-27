@@ -88,7 +88,7 @@ export class StdioMcpClient {
         this.pending.delete(id)
         rej(new Error(`MCP stdio ${method} timed out\nstderr:\n${this.stderrLines.join('')}`))
       }, timeoutMs)
-      timer.unref?.()
+      timer.unref()
       this.pending.set(id, {
         resolve: (v) => { clearTimeout(timer); res(v) },
         reject: (e) => { clearTimeout(timer); rej(e) },

@@ -460,7 +460,7 @@ if (isGateActive('pack-contract-sync')) {
             }
             if (prop === 'effect') childWrapped = true
           }
-          ts.forEachChild(node, child => visit(child, childWrapped))
+          ts.forEachChild(node, child => { visit(child, childWrapped) })
         }
         visit(sf, false)
       }

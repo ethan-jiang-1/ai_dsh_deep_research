@@ -855,7 +855,7 @@ test('BUG-668 / BUG-670 ResearchFinalTab：分屏/过程走 openStatus，且非�
     openResource: () => {}, openTab: (kind: string, opts?: unknown) => { openedTabs.push({ kind, opts }) },
     mounted: { getSnapshot: () => 's1', subscribe: () => () => {} }, isExpanded: () => true, toggleExpanded: () => {},
     tabsIn: () => existingTabs, focus: (id: string) => { focused.push(id) },
-  } as never, { openSession: () => {} } as never, () => {})
+  }, { openSession: () => {} }, () => {})
   nav.revealStatusTab(SessionId('s1'), { preferNewPane: true })
   assert.equal(openedTabs.length, 1)
   existingTabs = [{ id: 'pane2-status', kind: RESEARCH_STATUS_TAB_KIND }]
@@ -899,7 +899,7 @@ test('BUG-672 队员子会话打开终稿/证据卡/顶栏胶囊：分离 resour
   const nav = createRightbarNav({
     openResource: (addr: string) => { openedResources.push(addr) }, openTab: () => {},
     mounted: { getSnapshot: () => 'member-1', subscribe: () => () => {} }, isExpanded: () => true, toggleExpanded: () => {},
-  } as never, { openSession: () => {} } as never, () => {})
+  }, { openSession: () => {} }, () => {})
   nav.openFinal(SessionId('lead-1'), 'drt_demo/final/v1.md', SessionId('member-1'))
   nav.openEvidence(SessionId('lead-1'), 'drt_demo', 'evidence/e1.md', SessionId('member-1'))
   assert.deepEqual(openedResources, ['dsh-resource://file/session/lead-1/drt_demo/final/v1.md', 'dsh-resource://file/session/lead-1/drt_demo/evidence/e1.md'])

@@ -17,7 +17,7 @@ import { parseStrictJson } from '../lib/shared/json-strict.ts'
 
 /** 仅限当前用户读写（0600）、拒绝跟随 symlink（O_EXCL/O_NOFOLLOW）并强制落盘刷新。 */
 function writeRestrictedFile(filePath: string, content: string): void {
-  const flags = constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | (constants.O_NOFOLLOW ?? 0)
+  const flags = constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW
   const fd = openSync(filePath, flags, 0o600)
   let ok = false
   try {

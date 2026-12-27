@@ -170,10 +170,9 @@ test('browserRunSource：readBytes 原样返回带末尾换行的 final.md 字�
   const opened = await openRun(source, 'drt_a')
   assert.equal(opened.ok, true)
   if (!opened.ok) return
-  const readBytes = opened.value.readBytes
-  assert.equal(readBytes !== undefined, true)
-  if (readBytes !== undefined) {
-    const bytes = await readBytes('final.md')
+  assert.equal(opened.value.readBytes !== undefined, true)
+  if (opened.value.readBytes !== undefined) {
+    const bytes = await opened.value.readBytes('final.md')
     assert.equal(bytes.ok, true)
     if (bytes.ok) assert.equal(new TextDecoder().decode(bytes.value), raw)
   }

@@ -796,7 +796,7 @@ test('BUG-665 / BUG-701 DirectoryBrowseDialog：首载失败重试、crumbs 导�
       if (failFirst) throw new Error('network down')
       if (holdNext) {
         return await new Promise((resolve) => {
-          hold.release = () => resolve({ path: path ?? '/data', home: '/Users/dev', crumbs: [{ name: '/', path: '/', hidden: false }], entries: [{ name: 'research', path: '/data/research', hidden: false }], truncated: false })
+          hold.release = () => { resolve({ path: path ?? '/data', home: '/Users/dev', crumbs: [{ name: '/', path: '/', hidden: false }], entries: [{ name: 'research', path: '/data/research', hidden: false }], truncated: false }) }
         })
       }
       if (path === '/') return { path: '/', home: '/Users/dev', crumbs: [{ name: '/', path: '/', hidden: false }], entries: [{ name: 'Users', path: '/Users', hidden: false }, { name: 'data', path: '/data', hidden: false }], truncated: false }

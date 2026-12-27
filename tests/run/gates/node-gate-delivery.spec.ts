@@ -538,9 +538,9 @@ test('BUG-1212: a genuine escalation sentence with 尚未解决/未经确认/不
 test('BUG-1216 / BUG-1217: run-accept --sessions missing value and --repair --no-write mutual exclusion', async () => {
   const { runAcceptArgProblem } = await import('../../../checks/lib/gates/run-accept-args.ts')
   const { readFileSync } = await import('node:fs')
-  const { resolve } = await import('node:path')
+  const pathMod = await import('node:path')
   const { fileURLToPath } = await import('node:url')
-  const src = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '../../../checks/run-gates/run-accept.ts'), 'utf8')
+  const src = readFileSync(pathMod.resolve(dirname(fileURLToPath(import.meta.url)), '../../../checks/run-gates/run-accept.ts'), 'utf8')
   assert.ok(runAcceptArgProblem(['drt_x', '--sessions'])?.includes('需要一个值'))
   assert.equal(runAcceptArgProblem(['drt_x', '--sessions', 'dir']), null)
   assert.ok(runAcceptArgProblem(['drt_repairnowrite', '--repair', '--no-write'])?.includes('互斥'))

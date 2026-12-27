@@ -162,7 +162,7 @@ function inspectLockFile(lock: string, label: string): LockSnapshot | null {
   try {
     const parsed = parseStrictJson(readFileSync(lock, 'utf8'))
     if (parsed.ok && typeof parsed.value === 'object' && parsed.value !== null && !Array.isArray(parsed.value)) {
-      owner = parsed.value as LockOwner
+      owner = parsed.value
     }
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null

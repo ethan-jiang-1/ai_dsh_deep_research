@@ -844,7 +844,7 @@ test('BUG-643 / BUG-647 快捷键消费：空白会话先消费归档/重命名�
   try {
     registerResearchSidebar(b1.ctx, {
       startResearch: () => {}, openSession: () => {}, openSessionFinal: () => {}, backToChat: () => true,
-      renameSession: async () => {}, sendInstruction: async () => ({ ok: true }), chooseWorkspace: async () => {}, t: tZh as never,
+      renameSession: async () => {}, sendInstruction: async () => ({ ok: true }), chooseWorkspace: async () => {}, t: tZh,
     })
     await Promise.resolve()
     const ws1 = b1.slots.entriesOfSlot(RESEARCH_SIDEBAR_WORKSPACES_SLOT)[0]?.inject?.() as {
@@ -862,7 +862,7 @@ test('BUG-643 / BUG-647 快捷键消费：空白会话先消费归档/重命名�
   try {
     registerResearchSidebar(b2.ctx, {
       startResearch: (cwd) => { started.push(cwd) }, openSession: () => {}, openSessionFinal: () => {}, backToChat: () => true,
-      renameSession: async () => {}, sendInstruction: async () => ({ ok: true }), chooseWorkspace: async () => {}, t: tZh as never,
+      renameSession: async () => {}, sendInstruction: async () => ({ ok: true }), chooseWorkspace: async () => {}, t: tZh,
     })
     await Promise.resolve()
     const ws2 = b2.slots.entriesOfSlot(RESEARCH_SIDEBAR_WORKSPACES_SLOT)[0]?.inject?.() as {
@@ -889,8 +889,8 @@ test('BUG-679 /research-defaults：非空查询按本地化显示标题与内部
         return req?.query === '' ? catalog.map(c => ({ ...c, section: 'Commands' })) : new TextSearchIndex(catalog, item => ({ fuzzy: [item.name] })).search(req?.query ?? '')
       },
     }
-    const fakeCtx = { inject: (_n: readonly string[], cb: (s: object) => void) => cb({ commandUi, effect: (fn: () => (() => void) | undefined) => { const d = fn(); if (typeof d === 'function') disposers.push(d) } }) }
-    registerResearchCommands(fakeCtx as never, { t: localeT as never, defaultsStore: {} as never, readLibrary: async () => ({ state: 'absent' }), executeDefaultsCommand: async () => ({ ok: true }), openHubTab: () => {} })
+    const fakeCtx = { inject: (_n: readonly string[], cb: (s: object) => void) => { cb({ commandUi, effect: (fn: () => (() => void) | undefined) => { const d = fn(); if (typeof d === 'function') disposers.push(d) } }) } }
+    registerResearchCommands(fakeCtx as never, { t: localeT, defaultsStore: {} as never, readLibrary: async () => ({ state: 'absent' }), executeDefaultsCommand: async () => ({ ok: true }), openHubTab: () => {} })
     const emptyHit = (await commandUi.candidates({}, { query: '' })).find(r => r.name === 'research-defaults') as { label?: string; section?: string } | undefined
     assert.equal(emptyHit?.label, expectedLabel); assert.equal(emptyHit?.section, 'Commands')
     for (const q of queries) {

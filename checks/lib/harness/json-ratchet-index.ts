@@ -57,10 +57,11 @@ function main(): void {
   const checkedPolicy: IndexEntry[] = []
   for (const path of POLICY) {
     const entries = policyEntries.filter(entry => entry.path === path)
-    if (entries.length !== 1 || entries[0]?.stage !== '0' || !['100644', '100755'].includes(entries[0]?.mode ?? '')) {
+    const entry = entries[0]
+    if (entries.length !== 1 || entry === undefined || entry.stage !== '0' || !['100644', '100755'].includes(entry.mode)) {
       throw new Error(`策略文件未完整纳入索引或冲突：${path}`)
     }
-    checkedPolicy.push(entries[0])
+    checkedPolicy.push(entry)
   }
   for (const { path, bytes } of readBlobs(checkedPolicy)) {
     const file = join(ROOT, path)

@@ -700,9 +700,9 @@ export function apply(ctx: Context): void {
 
         const absOf = (rel: string): string => safeWorkspaceFilePath(cwd, rel, { createDir: false })
         commitFrozenFiles(freezeFiles, {
-          writeTemp: (rel, content) => writeWorkspaceFileAtomic(cwd, rel, content, { createDir: false }),
-          rename: (from, to) => renameSync(absOf(from), absOf(to)),
-          remove: rel => rmSync(absOf(rel), { force: true }),
+          writeTemp: (rel, content) => { writeWorkspaceFileAtomic(cwd, rel, content, { createDir: false }) },
+          rename: (from, to) => { renameSync(absOf(from), absOf(to)) },
+          remove: (rel) => { rmSync(absOf(rel), { force: true }) },
         })
 
         logResearchTool(ctx, 'info', `event=freeze_delivery_ok bundle=${bundleLabel} version=${version} files=${frozenFiles.length}`)

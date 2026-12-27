@@ -398,7 +398,8 @@ test('BUG-1079 foldEvidenceMatrix：原型键 supports 不污染 Object.prototyp
       cards: [{ name: 'e-proto.md', state: 'ok', text: card }],
     })
     assert.equal(matrix.validCards, 1)
-    assert.equal(Reflect.get(Object.prototype.toString, 'official'), undefined, 'Object.prototype.toString 不得被污染')
+    const protoToString: unknown = Object.getOwnPropertyDescriptor(Object.prototype, 'toString')?.value
+    assert.equal(typeof protoToString === 'function' && Object.hasOwn(protoToString, 'official'), false, 'Object.prototype.toString 不得被污染')
     assert.equal(Reflect.get(Object, 'official'), undefined, 'Object 构造函数不得被污染')
   }
 })

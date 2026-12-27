@@ -298,7 +298,6 @@ if (!acquireRunLock({
 let exitCode = 1
 let initialExitCode = 1
 let retryReleaseAtExit = false
-let exitReleaseFailed = false
 process.on('exit', () => {
   if (retryReleaseAtExit) {
     // exit 只能同步改状态；已有失败或未跑在本次补救失败时转为失败。
@@ -306,7 +305,6 @@ process.on('exit', () => {
     process.exitCode = exitCodeAfterLockRelease(initialExitCode, released)
     if (released) retryReleaseAtExit = false
     else {
-      exitReleaseFailed = true
       process.exitCode = 1
     }
   }
@@ -476,4 +474,4 @@ console.log(exitCode === 0
   ? '\nrelease.entry: ALL PASS（真实安装形状可用）'
   : `\nrelease.entry: FAILURE(S)\n${failures.join('\n')}`)
 process.exitCode = exitCode
-initialExitCode = exitReleaseFailed ? 1 : exitCode
+initialExitCode = exitCode

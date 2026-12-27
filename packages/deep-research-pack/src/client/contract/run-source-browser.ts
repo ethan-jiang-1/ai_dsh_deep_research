@@ -127,11 +127,10 @@ export function browserRunSource(files: WorkspaceFilesLike, sessionId: SessionId
       return { ok: true, value: page }
     },
     async readBytes(path, opts) {
-      const readBytes = files.readBytes
-      if (typeof readBytes !== 'function') return unreadable(`readBytes ${path}: unavailable`)
+      if (typeof files.readBytes !== 'function') return unreadable(`readBytes ${path}: unavailable`)
       let result: RemoteResult
       try {
-        result = await readBytes.call(files, sessionId, path, {}, opts?.signal ?? NEVER_ABORTED)
+        result = await files.readBytes(sessionId, path, {}, opts?.signal ?? NEVER_ABORTED)
       } catch (cause) {
         return unreadable(`readBytes ${path}: ${String(cause)}`)
       }

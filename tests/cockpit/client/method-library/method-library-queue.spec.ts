@@ -1158,10 +1158,10 @@ test('BUG-1034 MethodLibraryView：编辑态 coach method-draft 保留原 proven
 // 负例留证 2026-12-23：BUG-1165 — useOperationQueue 在 sendCoach 抛错或 !sent.ok 时校验 pendingOperationRef，过期失败不得覆写新回执。
 test('BUG-1165: useOperationQueue guards sendCoach catch and !sent.ok against stale operations', async () => {
   const { readFileSync } = await import('node:fs')
-  const { dirname, join } = await import('node:path')
+  const pathMod = await import('node:path')
   const { fileURLToPath } = await import('node:url')
-  const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..')
-  const src = readFileSync(join(root, 'packages/deep-research-pack/src/client/method-library/useOperationQueue.ts'), 'utf8')
+  const root = pathMod.join(pathMod.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..')
+  const src = readFileSync(pathMod.join(root, 'packages/deep-research-pack/src/client/method-library/useOperationQueue.ts'), 'utf8')
   const block = /sent = await sendCoach\([\s\S]*?setReceipt\(\{ ok: false/.exec(src)?.[0] ?? ''
   const staleChecks = block.match(/pendingOperationRef\.current !== operation/g) ?? []
   assert.ok(staleChecks.length >= 2)
@@ -1170,14 +1170,14 @@ test('BUG-1165: useOperationQueue guards sendCoach catch and !sent.ok against st
 // 负例留证 2026-12-09：BUG-742 / BUG-768 — Escape 走脏草稿守卫且内置方法「以此为基础开始」直进访谈。
 test('BUG-742 / BUG-768 MethodLibraryView：Escape 捕获期过脏草稿守卫且 applyBuiltinReference 直接进访谈', async () => {
   const { readFileSync } = await import('node:fs')
-  const { dirname, join } = await import('node:path')
+  const pathMod = await import('node:path')
   const { fileURLToPath } = await import('node:url')
-  const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..')
-  const viewSrc = readFileSync(join(root, 'packages/deep-research-pack/src/client/method-library/MethodLibraryView.tsx'), 'utf8')
+  const root = pathMod.join(pathMod.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..')
+  const viewSrc = readFileSync(pathMod.join(root, 'packages/deep-research-pack/src/client/method-library/MethodLibraryView.tsx'), 'utf8')
   assert.match(viewSrc, /addEventListener\('keydown', onKeyDown, true\)/)
   assert.match(viewSrc, /leaveStatusRef\.current\(\) === 'allow'/)
   assert.match(viewSrc, /event\.stopPropagation\(\)/)
-  const draftSrc = readFileSync(join(root, 'packages/deep-research-pack/src/client/method-library/useDraftState.ts'), 'utf8')
+  const draftSrc = readFileSync(pathMod.join(root, 'packages/deep-research-pack/src/client/method-library/useDraftState.ts'), 'utf8')
   const start = draftSrc.indexOf('const applyBuiltinReference')
   const end = draftSrc.indexOf('const startBlank', start)
   const fn = draftSrc.slice(start, end)
@@ -1215,7 +1215,7 @@ test('BUG-658 MethodCoachPanel & watchCoach：切换界面语言（t 引用变�
     let watchCalls = 0
     const watchCoach = (_cid: SessionId, signal: AbortSignal, _onEvent: unknown, onReady: () => void) => {
       watchCalls += 1; onReady()
-      return new Promise<void>((r) => { signal.addEventListener('abort', () => r(), { once: true }) })
+      return new Promise<void>((r) => { signal.addEventListener('abort', () => { r() }, { once: true }) })
     }
     const lib = rtl.render(createElement(MethodLibraryView, {
       sessionId: SessionId('s-1'), t: tZh as never,

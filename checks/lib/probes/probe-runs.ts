@@ -164,7 +164,7 @@ export async function runMultiTrialProbe<T extends ProbeTrialBase>(opts: MultiTr
   }
   const errorCount = perRun.filter(r => r.error === true).length
   const skipCount = perRun.filter(r => r.skipped === true).length
-  const perRunPass = perRun.map(r => r.pass === true && r.skipped !== true && r.error !== true)
+  const perRunPass = perRun.map(r => r.pass && r.skipped !== true && r.error !== true)
   const summary = evaluateTrialOutcomes({
     results: perRunPass,
     k: runs,

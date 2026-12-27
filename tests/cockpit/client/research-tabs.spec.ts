@@ -273,15 +273,15 @@ test('BUG-653 队员子会话：观察面回溯父 Lead 会话（顶栏胶囊 / 
   const { watchDelivery } = await import('../../../packages/deep-research-pack/src/client/contract/delivery-watch.ts')
   const { ResearchStatusTab: StatusTabComp } = await import('../../../packages/deep-research-pack/src/client/research-status/ResearchStatusTab.tsx')
   const subSnap = { subagent: { address: { parentSessionId: 'ses_lead' as SessionId } } }
-  assert.equal(useObservedSessionId(((<T>(sel: (s: unknown) => T) => sel(subSnap)) as never), 'ses_child' as SessionId), 'ses_lead')
-  assert.equal(useObservedSessionId(((<T>(sel: (s: unknown) => T) => sel({})) as never), 'ses_child' as SessionId), 'ses_child')
+  assert.equal(useObservedSessionId((<T>(sel: (s: unknown) => T) => sel(subSnap)), 'ses_child' as SessionId), 'ses_lead')
+  assert.equal(useObservedSessionId((<T>(sel: (s: unknown) => T) => sel({})), 'ses_child' as SessionId), 'ses_child')
   assert.equal(useObservedSessionId(undefined, 'ses_child' as SessionId), 'ses_child')
 
   const followed: unknown[] = []
   const follow: Follow = (sid, signal) => (async function* () {
     followed.push(sid)
     if (followed.length < 0) yield { kind: 'history', events: [] }
-    await new Promise<void>((r) => { signal.addEventListener('abort', () => r(), { once: true }) })
+    await new Promise<void>((r) => { signal.addEventListener('abort', () => { r() }, { once: true }) })
   })()
   const rtl = await loadRtl()
   const { flushUi, makeMaliciousRunSource } = await import('../client-dom-helpers.ts')
@@ -309,7 +309,7 @@ test('BUG-653 队员子会话：观察面回溯父 Lead 会话（顶栏胶囊 / 
 
   const watched: unknown[] = []
   const dispose = watchDelivery({
-    follow: (sid, signal) => (async function* () { watched.push(sid); await new Promise<void>((r) => { signal.addEventListener('abort', () => r(), { once: true }) }) })(),
+    follow: (sid, signal) => (async function* () { watched.push(sid); await new Promise<void>((r) => { signal.addEventListener('abort', () => { r() }, { once: true }) }) })(),
     openFinal: () => {},
     mounted: { getSnapshot: () => 'ses_child' as SessionId, subscribe: () => () => {} },
     isObserverOnly: sid => sid === 'ses_child',
@@ -328,7 +328,7 @@ test('BUG-655 / BUG-707 / BUG-715 createRightbarNav：跨窗格聚焦去重、ov
     tabsIn: (sid: string) => sid === 's-main' ? [{ id: 'tab-final', kind: 'research-final' }, { id: 'tab-status-sibling', kind: STATUS_KIND }] : [],
     focus: (id: string) => { focused.push(id) },
   }
-  const nav = createRightbarNav(baseHost as never, { openSession: () => {} } as never, () => {})
+  const nav = createRightbarNav(baseHost, { openSession: () => {} }, () => {})
   const seen: Array<{ view: string; nodeId: string | null }> = []
   const unsub = nav.requestedStatusView.subscribe(() => {
     const req = nav.requestedStatusView.get()
@@ -350,7 +350,7 @@ test('BUG-655 / BUG-707 / BUG-715 createRightbarNav：跨窗格聚焦去重、ov
     split: () => { if (!allowSplit) return undefined; ops.push({ kind: 'split' }); tabs = [...tabs, { id: 'tab-guide-2', kind: 'guide' }]; return 'pane-2' },
     close: (id: string) => { ops.push({ kind: 'close', id }) },
     focus: (id: string) => { ops.push({ kind: 'focus', id }) },
-  } as never, { openSession: () => {} } as never, () => {})
+  }, { openSession: () => {} }, () => {})
   navSplit.revealStatusTab(undefined, { preferNewPane: true })
   assert.deepEqual(ops, [
     { kind: 'split' },

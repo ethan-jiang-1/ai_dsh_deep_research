@@ -852,7 +852,7 @@ test('BUG-1006 SdkJsonRpcClient：忽略 null/primitive/array 等非对象 JSON-
   }
   client.pending = new Map()
   for (const frame of ['null', '123', '"hello"', 'true', '[1,2,3]', '{not-json']) {
-    assert.doesNotThrow(() => client.handleLine(frame), `非对象帧 ${frame} 不得抛错`)
+    assert.doesNotThrow(() => { client.handleLine(frame) }, `非对象帧 ${frame} 不得抛错`)
   }
 })
 
@@ -931,12 +931,12 @@ test('C4.3：nodeVersionSatisfies 与 pack domain satisfiesVersion 逐例同源 
     writeFileSync(outside, 'KEEP\n')
     const link = join(tmp, 'link.json')
     fs.symlinkSync(outside, link)
-    assert.throws(() => atomicWriteFile(link, 'TAMPER'), /ATOMIC_WRITE_REFUSED/)
+    assert.throws(() => { atomicWriteFile(link, 'TAMPER') }, /ATOMIC_WRITE_REFUSED/)
     assert.equal(readFileSync(outside, 'utf8'), 'KEEP\n')
 
     const dirTarget = join(tmp, 'subdir')
     mkdirSync(dirTarget)
-    assert.throws(() => atomicWriteFile(dirTarget, 'TAMPER'), /ATOMIC_WRITE_REFUSED/)
+    assert.throws(() => { atomicWriteFile(dirTarget, 'TAMPER') }, /ATOMIC_WRITE_REFUSED/)
 
     const leftovers = fs.readdirSync(tmp).filter(name => name.endsWith('.tmp'))
     assert.deepEqual(leftovers, [], '失败后不得留下 .tmp 孤儿文件')

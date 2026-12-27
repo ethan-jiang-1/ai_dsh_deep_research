@@ -748,7 +748,7 @@ test('BUG-666 DefaultsPanel：目标读者 onBlur 写盘期间不禁用兄弟控
       commands.push(line)
       if (line.includes('"audience":"高管"')) audienceState = '高管'
       if (line.includes('"academic"')) familiesState = ['academic']
-      pendingResolvers.push(() => resolve({ ok: true, value: { result: { kind: 'success', text: `ok revision=${commands.length + 1}` } } }))
+      pendingResolvers.push(() => { resolve({ ok: true, value: { result: { kind: 'success', text: `ok revision=${commands.length + 1}` } } }) })
     }),
   })
   try {
