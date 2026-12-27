@@ -257,10 +257,12 @@ export interface EvalCompareSummaryResult {
 
 function extractPerCaseFromSummary(raw: unknown): EvalCaseOutcome[] | undefined {
   if (!isRecord(raw) || !Array.isArray(raw.perRun)) return undefined
-  const last = raw.perRun.at(-1)
+  const perRun: readonly unknown[] = raw.perRun
+  const last = perRun.at(-1)
   if (!isRecord(last) || !isRecord(last.details) || !Array.isArray(last.details.perCase)) return undefined
+  const perCase: readonly unknown[] = last.details.perCase
   const out: EvalCaseOutcome[] = []
-  for (const row of last.details.perCase) {
+  for (const row of perCase) {
     if (!isRecord(row) || typeof row.case_id !== 'string') return undefined
     if (typeof row.pass === 'boolean') out.push({ case_id: row.case_id, pass: row.pass })
     else if (typeof row.outcome === 'string') out.push({ case_id: row.case_id, pass: row.outcome === 'TP' || row.outcome === 'TN' })

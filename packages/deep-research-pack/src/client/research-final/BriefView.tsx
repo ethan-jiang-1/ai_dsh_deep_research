@@ -1,7 +1,7 @@
 /**
  * BriefView.tsx —— 结构化视觉简报与 16:9 演示 / 独立 HTML 导出视图。
  */
-import { useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { Button, Pill, Tag, type TagTone } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type {
@@ -160,15 +160,15 @@ export function BriefView({
   const controlled = slideMode !== undefined || slideIndex !== undefined
   const mode = slideMode ?? localSlideMode
   const index = slideIndex ?? localSlideIndex
-  const setSlideMode = (next: boolean): void => {
+  const setSlideMode = useCallback((next: boolean): void => {
     if (slideMode !== undefined) onSlideModeChange?.(next)
     else setLocalSlideMode(next)
-  }
-  const setSlideIndex = (next: number | ((prev: number) => number)): void => {
+  }, [slideMode, onSlideModeChange])
+  const setSlideIndex = useCallback((next: number | ((prev: number) => number)): void => {
     const value = typeof next === 'function' ? next(index) : next
     if (slideIndex !== undefined) onSlideIndexChange?.(value)
     else setLocalSlideIndex(value)
-  }
+  }, [index, slideIndex, onSlideIndexChange])
 
   const slides: Array<{ readonly id: string; readonly render: () => ReactNode }> = []
 
@@ -428,8 +428,7 @@ export function BriefView({
     }
     window.addEventListener('keydown', onKeyDown)
     return () => { window.removeEventListener('keydown', onKeyDown) }
-  // oxlint-disable-next-line react-hooks/exhaustive-deps -- setters close over latest props/state for current slide
-  }, [mode, safeIndex, totalSlides])
+  }, [mode, safeIndex, totalSlides, setSlideIndex, setSlideMode])
 
   const currentSlide = slides[safeIndex]
   const visibleSlides = mode && currentSlide !== undefined ? [currentSlide] : slides

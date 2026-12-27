@@ -359,7 +359,7 @@ export function StartCard(props: StartCardProps): ReactElement | null {
           diskRunCount: countWorkspaceRuns(entries),
         })
       } catch {
-        /* @silent-catch: workspace/session unreachable is not a start-card blocker */
+        // 工作区/会话探测不可达不阻塞启动卡渲染，显式置 ready 兜底态
         if (!isCancelled()) {
           setProbe({
             sessionId,

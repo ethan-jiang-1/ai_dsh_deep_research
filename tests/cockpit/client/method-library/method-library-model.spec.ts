@@ -111,6 +111,9 @@ test('filterLibraryEntries：空查询全量；名字与摘要大小写不敏感
   assert.equal(filterLibraryEntries(entries, 'fact')[0]!.name, 'Fact Check')
   assert.equal(filterLibraryEntries(entries, 'primary')[0]!.name, 'Fact Check')
   assert.deepEqual(filterLibraryEntries(entries, 'missing'), [])
+  // 空分区且省略 legacyText 时不得抛出 TypeError（S2a：去 entry as never 后的空安全回归）。
+  const emptyEntry = [{ name: '空条目', sections: { source: null, verify: null, report: null, limit: null } }]
+  assert.deepEqual(filterLibraryEntries(emptyEntry, '无匹配'), [])
 })
 
 test('missingSections：null / 空串都算缺，完整草稿返回空数组', () => {

@@ -219,7 +219,7 @@ export class SdkJsonRpcClient {
   private handleLine(line: string): void {
     const strict = parseStrictJson(line)
     if (!strict.ok) {
-      /* @silent-catch: 子进程 stdout 非 JSON/重复键行跳过，不中断 NDJSON RPC 解析流 */
+      // 子进程 stdout 非 JSON/重复键行跳过，不中断 NDJSON RPC 解析流
       return
     }
     const parsed: unknown = strict.value

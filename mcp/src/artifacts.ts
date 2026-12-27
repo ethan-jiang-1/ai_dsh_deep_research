@@ -491,7 +491,7 @@ export function inspectBundleState(
         actualSha256 = createHash('sha256').update(readFileSync(join(bundleDir, 'final.md'))).digest('hex')
       }
     } catch {
-      /* @silent-catch: final.md 不可读时绑定核验按 final_unreadable 降级 conflict，不崩整份状态投影 */
+      // final.md 不可读时绑定核验按 final_unreadable 降级 conflict，不崩整份状态投影
       actualSha256 = null
     }
     const binding = verifyReadinessFinalBinding({

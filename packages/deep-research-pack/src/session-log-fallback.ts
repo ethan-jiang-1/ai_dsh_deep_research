@@ -160,7 +160,7 @@ export function readRawSessionFallback(
     try {
       parsed = JSON.parse(trimmed)
     } catch {
-      /* @silent-catch: skip truncated trailing JSONL line and surface aggregate count below */
+      // 跳过截断的尾部 JSONL 行并在下方汇总 malformedLines 计数
       malformedLines += 1
       continue
     }

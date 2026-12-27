@@ -360,18 +360,26 @@ type SimpleAction = 'use-now' | 'set-default' | 'remove'
  *  与状态页签的研究问题行同款口径（ResearchStatusTab G3，同 72 字）。 */
 export const SUMMARY_MAX_LENGTH = 72
 
+/** `summaryOfEntry` 的最小结构入参（允许省略 `legacyText`，避免调用方用 `as never`）。 */
+export type SummaryableLibraryEntry = Pick<LibraryEntry, 'meta' | 'sections'> & {
+  readonly legacyText?: string | null
+}
+
 /**
  * 条目卡面摘要：优先读路由头 `一句话`，缺省再回退分区（source → verify → report），纯旧格式条目退回旧文首行。
- * @param entry - 库条目投影。
+ * @param entry - 库条目投影或等价最小结构。
  * @param maxLength - 截断长度（默认 SUMMARY_MAX_LENGTH）。
  * @returns 可直接渲染进纯文本节点的摘要；无内容 → null（不编造）。
  */
-export function summaryOfEntry(entry: LibraryEntry, maxLength: number = SUMMARY_MAX_LENGTH): string | null {
+export function summaryOfEntry(entry: SummaryableLibraryEntry, maxLength: number = SUMMARY_MAX_LENGTH): string | null {
   const metaSummary = entry.meta?.summary !== undefined && entry.meta.summary !== null && entry.meta.summary.trim() !== ''
     ? entry.meta.summary
     : null
   const section = entry.sections.source ?? entry.sections.verify ?? entry.sections.report
-  const raw = metaSummary ?? section ?? (entry.legacyText === null ? null : legacyLinesOf(entry.legacyText)[0] ?? null)
+  const legacyFirst = entry.legacyText === null || entry.legacyText === undefined
+    ? null
+    : legacyLinesOf(entry.legacyText)[0] ?? null
+  const raw = metaSummary ?? section ?? legacyFirst
   if (raw === null) return null
   const flat = flattenMarkdownInline(raw)
   if (flat === '') return null

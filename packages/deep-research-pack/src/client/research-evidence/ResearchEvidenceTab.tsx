@@ -98,7 +98,7 @@ export function ResearchEvidenceTab(props: ResearchEvidenceTabProps): ReactNode 
         setState(art.state)
         setCard(art.state === 'ok' && art.text !== null ? parseEvidenceCard(parsedAddr.cardName, art.text) : null)
       } catch {
-        /* @silent-catch: evidence card load degrades to unreadable UI state */
+        // 证据卡读取失败降级为显式 unreadable UI 状态
         if (!isCancelled()) {
           setState('unreadable')
           setCard(null)

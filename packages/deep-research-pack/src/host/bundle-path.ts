@@ -42,7 +42,6 @@ export function resolveContainedPath(baseDir: string, relPath: unknown): string 
     realRoot = realpathSync(root)
   } catch {
     // BUG-1095：baseDir 无法 realpath 时必须 fail-closed 拒收，禁止跳过 containment。
-    /* @silent-catch: baseDir 不可 realpath 时 fail-closed 返回 null，由调用方判为不可解析 */
     return null
   }
   try {
@@ -64,7 +63,7 @@ export function resolveContainedPath(baseDir: string, relPath: unknown): string 
         if (ancestorRel === '..' || ancestorRel.startsWith(`..${sep}`) || isAnyAbs(ancestorRel)) return null
         return candidate
       } catch {
-        /* @silent-catch: 祖先不存在则继续向上找，不改变 fail-closed 结论 */
+        // 祖先不存在则继续向上找，不改变 fail-closed 结论
         const parent = dirname(cursor)
         if (parent === cursor) break
         cursor = parent

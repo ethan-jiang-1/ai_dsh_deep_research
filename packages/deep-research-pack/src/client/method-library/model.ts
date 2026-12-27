@@ -58,11 +58,18 @@ export type OperationOutcome =
   | { readonly kind: 'turn-end' | 'refresh' }
 
 /** 库条目的名字/摘要筛选（空查询 = 全量）。纯函数，供 hook 与单测共用。 */
-export function filterLibraryEntries<T extends { readonly name: string }>(entries: readonly T[], query: string): T[] {
+export function filterLibraryEntries<
+  T extends {
+    readonly name: string
+    readonly meta?: LibraryMeta
+    readonly sections: LibrarySections
+    readonly legacyText?: string | null
+  },
+>(entries: readonly T[], query: string): T[] {
   if (query.trim() === '') return [...entries]
   const q = query.trim().toLowerCase()
   return entries.filter(entry => entry.name.toLowerCase().includes(q)
-    || (summaryOfEntry(entry as never) ?? '').toLowerCase().includes(q))
+    || (summaryOfEntry(entry) ?? '').toLowerCase().includes(q))
 }
 
 import { isRecord } from '../../lib/shared/text-fold.ts'

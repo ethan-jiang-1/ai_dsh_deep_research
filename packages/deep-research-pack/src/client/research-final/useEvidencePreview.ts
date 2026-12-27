@@ -84,7 +84,7 @@ export function useEvidencePreview(args: {
         if (sessionEpochRef.current === epoch) cacheRef.current.set(key, resolved)
         return resolved
       } catch {
-        /* @silent-catch: evidence hover preview surfaces explicit unreadable state */
+        // 证据悬停预览失败返回显式 unreadable 状态
         const failed: EvidencePreviewEntry = { state: 'unreadable' }
         if (sessionEpochRef.current === epoch) cacheRef.current.set(key, failed)
         return failed

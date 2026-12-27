@@ -125,36 +125,36 @@
     },
     {
       "file": "src/client/contract/run-source-browser.ts",
-      "line": 82,
+      "line": 98,
       "fingerprint": "401aa1834f8671eab9b37832ec85152bf7d011844f57fefa7cd154b6781194d6",
-      "reason": "Client UI 边界：vendor DSH slot/remote/React 类型未导出，保留窄断言；下次 pin 或触碰该文件时迁回真实类型。",
+      "reason": "RPC 响应收窄：workspace/session 返回的未知对象字段读取；触碰时改用 shared unknown-readers。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-24-gap-closure"
     },
     {
       "file": "src/client/contract/run-source-browser.ts",
-      "line": 51,
+      "line": 67,
       "fingerprint": "8da261a5eec32a8774243e33e2366d09cd6eed40d8a3d58e198bf50202b5c646",
-      "reason": "Client UI 边界：vendor DSH slot/remote/React 类型未导出，保留窄断言；下次 pin 或触碰该文件时迁回真实类型。",
+      "reason": "RPC 响应收窄：workspace/session 返回的未知对象字段读取；触碰时改用 shared unknown-readers。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-24-gap-closure"
     },
     {
       "file": "src/client/contract/run-source-browser.ts",
-      "line": 123,
+      "line": 153,
       "fingerprint": "aea9556787fdaa7bed152c2a550a10befe772bbc8edd64d6965e25b9dbc83e53",
-      "reason": "Client UI 边界：vendor DSH slot/remote/React 类型未导出，保留窄断言；下次 pin 或触碰该文件时迁回真实类型。",
+      "reason": "RPC 响应收窄：workspace/session 返回的未知对象字段读取；触碰时改用 shared unknown-readers。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-24-gap-closure"
     },
     {
       "file": "src/client/contract/run-source-browser.ts",
-      "line": 101,
+      "line": 117,
       "fingerprint": "da7b98da7e3dcda9cd405b34596b5cbbde603705771db87ea4aa432c0375e570",
-      "reason": "Client UI 边界：vendor DSH slot/remote/React 类型未导出，保留窄断言；下次 pin 或触碰该文件时迁回真实类型。",
+      "reason": "RPC 响应收窄：workspace/session 返回的未知对象字段读取；触碰时改用 shared unknown-readers。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-24-gap-closure"
@@ -163,7 +163,7 @@
       "file": "src/client/contract/session-stream-store.ts",
       "line": 252,
       "fingerprint": "c47364a6a3c109f591a4400ca7549e40ce7d05d9a52272ecd4a85132dba0c6b6",
-      "reason": "Client UI 边界：vendor DSH slot/remote/React 类型未导出，保留窄断言；下次 pin 或触碰该文件时迁回真实类型。",
+      "reason": "本地流状态投影收窄：对象形态断言；触碰时迁回真实状态类型。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-24-gap-closure"
@@ -190,7 +190,7 @@
       "file": "src/client/contract/startup.ts",
       "line": 37,
       "fingerprint": "d3f6a367dd475a503beb2eeedca2d10542144778d1ac5d470c4b9b837857c2ba",
-      "reason": "Client UI 边界：vendor DSH slot/remote/React 类型未导出，保留窄断言；下次 pin 或触碰该文件时迁回真实类型。",
+      "reason": "本地 JSON 解析收窄：读取未知对象 sessionId；触碰时改用 shared unknown-readers。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-24-gap-closure"
@@ -199,7 +199,7 @@
       "file": "src/client/contract/workspace-files.ts",
       "line": 112,
       "fingerprint": "c3e3d7935f8f73ba4eb07fe8f0a7939b5e6069f7d08010e0a0122ae984730887",
-      "reason": "Client UI 边界：vendor DSH slot/remote/React 类型未导出，保留窄断言；下次 pin 或触碰该文件时迁回真实类型。",
+      "reason": "RPC 返回值收窄：file.read 返回的未知对象 text 字段读取；触碰时改用 shared unknown-readers。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-24-gap-closure"
@@ -214,17 +214,8 @@
       "approvedBy": "user-2026-12-24-gap-closure"
     },
     {
-      "file": "src/client/method-library/model.ts",
-      "line": 65,
-      "fingerprint": "e0615e8d4ffd530811ebc71afeb8f17908cfe4bacd2d14b042c9abc959ce1146",
-      "reason": "Client UI 边界：vendor DSH slot/remote/React 类型未导出，保留窄断言；下次 pin 或触碰该文件时迁回真实类型。",
-      "owner": "repo-maintainers",
-      "expiresAt": "2027-06-30",
-      "approvedBy": "user-2026-12-24-gap-closure"
-    },
-    {
       "file": "src/client/research-evidence/ResearchEvidenceTab.tsx",
-      "line": 73,
+      "line": 72,
       "fingerprint": "44e72bb18775b4bfd9e8198bb260245b2f7c81efc041dc32d7e00e3940e61b4c",
       "reason": "Client UI 边界：vendor DSH slot/remote/React 类型未导出，保留窄断言；下次 pin 或触碰该文件时迁回真实类型。",
       "owner": "repo-maintainers",
@@ -233,7 +224,7 @@
     },
     {
       "file": "src/client/research-evidence/ResearchEvidenceTab.tsx",
-      "line": 54,
+      "line": 53,
       "fingerprint": "8de30ef50968390cb9ad0b4e507294531b8c551adce619eb24498f3ef1c3e956",
       "reason": "Client UI 边界：vendor DSH slot/remote/React 类型未导出，保留窄断言；下次 pin 或触碰该文件时迁回真实类型。",
       "owner": "repo-maintainers",
@@ -242,7 +233,7 @@
     },
     {
       "file": "src/client/research-evidence/ResearchEvidenceTab.tsx",
-      "line": 185,
+      "line": 177,
       "fingerprint": "98877d4c1aad7eae1d65e39303951777fc4eb36aad6351840b817ec34951e1d4",
       "reason": "Client UI 边界：vendor DSH slot/remote/React 类型未导出，保留窄断言；下次 pin 或触碰该文件时迁回真实类型。",
       "owner": "repo-maintainers",
@@ -251,7 +242,7 @@
     },
     {
       "file": "src/client/research-final/ResearchFinalTab.tsx",
-      "line": 396,
+      "line": 111,
       "fingerprint": "44e72bb18775b4bfd9e8198bb260245b2f7c81efc041dc32d7e00e3940e61b4c",
       "reason": "Client UI 边界：vendor DSH slot/remote/React 类型未导出，保留窄断言；下次 pin 或触碰该文件时迁回真实类型。",
       "owner": "repo-maintainers",
@@ -260,7 +251,7 @@
     },
     {
       "file": "src/client/research-final/ResearchFinalTab.tsx",
-      "line": 189,
+      "line": 96,
       "fingerprint": "7dccd03282f83d1edf3fb8ca6590fb7a9e6aa82623a912df1eb7c8829d60ce40",
       "reason": "Client UI 边界：vendor DSH slot/remote/React 类型未导出，保留窄断言；下次 pin 或触碰该文件时迁回真实类型。",
       "owner": "repo-maintainers",
@@ -269,7 +260,7 @@
     },
     {
       "file": "src/client/research-final/ResearchFinalTab.tsx",
-      "line": 434,
+      "line": 230,
       "fingerprint": "98877d4c1aad7eae1d65e39303951777fc4eb36aad6351840b817ec34951e1d4",
       "reason": "Client UI 边界：vendor DSH slot/remote/React 类型未导出，保留窄断言；下次 pin 或触碰该文件时迁回真实类型。",
       "owner": "repo-maintainers",
@@ -334,7 +325,7 @@
       "file": "src/client/sidebar/ResearchSidebarBrowser.tsx",
       "line": 245,
       "fingerprint": "764ec45f56a2dce0869c2a44909ad0043baeae8eeea9007b630652c061ac6458",
-      "reason": "Client UI 边界：vendor DSH slot/remote/React 类型未导出，保留窄断言；下次 pin 或触碰该文件时迁回真实类型。",
+      "reason": "客户端状态快照收窄：工作区 phase 字段读取；触碰时改用导出快照类型或 shared reader。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-24-gap-closure"
@@ -352,7 +343,7 @@
       "file": "src/client/sidebar/useSidebarSessionActions.ts",
       "line": 14,
       "fingerprint": "762a6bd985ab95d24c15d32520fbc121ef0f9b4af84d6a30516649dcdb27f143",
-      "reason": "Client UI 边界：vendor DSH slot/remote/React 类型未导出，保留窄断言；下次 pin 或触碰该文件时迁回真实类型。",
+      "reason": "RPC 错误对象收窄：读取可选 rpcError.code；触碰时改用 shared unknown-readers。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-24-gap-closure"
@@ -458,7 +449,7 @@
     },
     {
       "file": "src/guards/index.ts",
-      "line": 248,
+      "line": 326,
       "fingerprint": "3638d42471b21b03b20a276943bc9d0ea8a951f816b2bc600134260c51a2f62b",
       "reason": "守卫装配边界：Cordis 可选服务与 UserMessage 品牌字段未导出，使用窄断言；触碰时迁回真实类型。",
       "owner": "repo-maintainers",
@@ -467,7 +458,7 @@
     },
     {
       "file": "src/guards/index.ts",
-      "line": 252,
+      "line": 330,
       "fingerprint": "af198d00ae0d44fa2819ee8a0cebb00db0da766cab8b0e661b62f6fdf1f99541",
       "reason": "守卫装配边界：Cordis 可选服务与 UserMessage 品牌字段未导出，使用窄断言；触碰时迁回真实类型。",
       "owner": "repo-maintainers",
@@ -476,7 +467,7 @@
     },
     {
       "file": "src/guards/index.ts",
-      "line": 346,
+      "line": 424,
       "fingerprint": "fa95c57f48b2f8fefd41044a85fdab6dfd30484d9391c2c3f467a9ab0f5f2905",
       "reason": "守卫装配边界：Cordis 可选服务与 UserMessage 品牌字段未导出，使用窄断言；触碰时迁回真实类型。",
       "owner": "repo-maintainers",
@@ -485,7 +476,7 @@
     },
     {
       "file": "src/lib/events/journal-wire.ts",
-      "line": 290,
+      "line": 438,
       "fingerprint": "a390ad4ea730905ef1190a112e0f5777a52d9b514844cf92a8c43008e0f08c74",
       "reason": "事件 wire 边界：未知事件对象需收窄后才能读字段；改用 shared unknown-readers 或真实 SessionEvent。",
       "owner": "repo-maintainers",
@@ -494,7 +485,7 @@
     },
     {
       "file": "src/lib/events/journal-wire.ts",
-      "line": 289,
+      "line": 437,
       "fingerprint": "ecf494c07d07729ee6095e0214a207d51f5bb373d4c059d5cdd1207620864e6d",
       "reason": "事件 wire 边界：未知事件对象需收窄后才能读字段；改用 shared unknown-readers 或真实 SessionEvent。",
       "owner": "repo-maintainers",
@@ -512,7 +503,7 @@
     },
     {
       "file": "src/lib/review/review-readiness.ts",
-      "line": 376,
+      "line": 426,
       "fingerprint": "42e351ee1890f963ea606d82ddf42ff3428d037a5bb167a3c182f681156cb50a",
       "reason": "领域折算边界：旧输入/投影形状需收窄；改用真实类型或 shared reader。",
       "owner": "repo-maintainers",
@@ -548,7 +539,7 @@
     },
     {
       "file": "src/session-log-fallback.ts",
-      "line": 317,
+      "line": 234,
       "fingerprint": "1d3a0446d263c9ac81c9fc3a5eed72e8d7054460be54146aacd7705f8cd8072f",
       "reason": "宿主装配边界：Cordis 可选服务未在 pack 类型面导出，使用窄断言；改触碰时迁回真实服务类型。",
       "owner": "repo-maintainers",
@@ -557,7 +548,7 @@
     },
     {
       "file": "src/session-log-fallback.ts",
-      "line": 258,
+      "line": 176,
       "fingerprint": "5a4ea8039fa121fec05a6bf41be109ab924ca34f439877c650490376f4cd9cfd",
       "reason": "宿主装配边界：Cordis 可选服务未在 pack 类型面导出，使用窄断言；改触碰时迁回真实服务类型。",
       "owner": "repo-maintainers",

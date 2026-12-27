@@ -506,6 +506,36 @@ test('BUG-698 BriefView：16:9 演示模式支持 ArrowRight/ArrowLeft 翻页与
   }
 })
 
+test('BriefView：受控父组件替换回调时 keydown 监听必须调用最新回调（无 stale closure）', async () => {
+  const { BriefView } = await import('../../../../packages/deep-research-pack/src/client/research-final/BriefView.tsx')
+  const calls: string[] = []
+  const { rerender } = render(createElement(BriefView, {
+    brief: SAMPLE_BRIEF,
+    onOpenEvidence: () => {},
+    t: tZh,
+    slideMode: true,
+    slideIndex: 0,
+    onSlideModeChange: (next) => { calls.push(`old-mode:${String(next)}`) },
+    onSlideIndexChange: (next) => { calls.push(`old-idx:${String(next)}`) },
+  }))
+  try {
+    rerender(createElement(BriefView, {
+      brief: SAMPLE_BRIEF,
+      onOpenEvidence: () => {},
+      t: tZh,
+      slideMode: true,
+      slideIndex: 0,
+      onSlideModeChange: (next) => { calls.push(`new-mode:${String(next)}`) },
+      onSlideIndexChange: (next) => { calls.push(`new-idx:${String(next)}`) },
+    }))
+    fireEvent.keyDown(window, { key: 'ArrowRight' })
+    fireEvent.keyDown(window, { key: 'Escape' })
+    assert.deepEqual(calls, ['new-idx:1', 'new-mode:false'], '替换回调后不得继续触发旧闭包')
+  } finally {
+    cleanup()
+  }
+})
+
 // 负例留证 2026-12-06：BUG-671 — deck-html 导出 HTML 的 @media print 强制覆盖 :root 为白底深字高对比度令牌。
 test('BUG-671 deck-html.ts：@media print 强制覆盖 :root 为白底深字高对比度颜色令牌', async () => {
   const { renderDeckHtml } = await import('../../../../packages/deep-research-pack/src/lib/run/deck-html.ts')
