@@ -2189,7 +2189,8 @@ test('loadPersistedJobs 边界强解析：畸形 job.json 全部 fail-closed 忽
   writeJob('drj_badlg001', { jobId: 'drj_badlg001', ...baseValid, hitlLog: 'not-an-array' })
   writeJob('drj_badpr001', { jobId: 'drj_badpr001', ...baseValid, preferences: ['not-an-object'] })
 
-  const svc = new ResearchService({ jobsRoot: root, runner: new FakeResearchRunner() })
+  // 只测 job.json 边界强解析：关掉 TTL，避免固定 2026-12-20 的合法记录随真实时钟到期被 GC。
+  const svc = new ResearchService({ jobsRoot: root, runner: new FakeResearchRunner(), jobTtlHours: 0 })
   try {
     const listed = svc.listJobs()
     assert.deepEqual(listed.jobs.map(j => j.jobId), ['drj_valid001'], '仅合法 job.json 可加载，5 类畸形必须 fail-closed 拒收')
