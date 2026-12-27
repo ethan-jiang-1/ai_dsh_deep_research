@@ -21,6 +21,7 @@ import { bundleDirOf, finalPathOfWithin, finalVersionOf, readableVersionOf } fro
 import { parseBriefDocument } from '../lib/run/brief-schema.ts'
 import { loadPackPresetIds } from '../host/research-presets.ts'
 import { isPreReadinessBindingContract } from '../host/bundle-date.ts'
+import { claimCoverageProblemsForBundle } from '../host/claim-coverage.ts'
 import { validateProtocol } from '../lib/run/protocol-schema.ts'
 import { validateVerdictsFile } from '../lib/run/verdicts-schema.ts'
 import { validateReadableDocument } from '../lib/run/readable-schema.ts'
@@ -773,6 +774,15 @@ function validateSingleBundlePresent(input: {
           }
         }
       }
+    }
+    const claimCoverage = claimCoverageProblemsForBundle({
+      bundleAbs: input.bundleAbs,
+      qText,
+      readinessPass: true,
+      io: input.io,
+    })
+    if (claimCoverage.required && claimCoverage.problems.length > 0) {
+      missing.push(`claim-verdict 覆盖未通过（verdict-audit）：${claimCoverage.problems.map(problem => problem.detail).join('；')}`)
     }
   } else {
     // quick_factual 无 review/readiness.json 时继续豁免；若已落盘 v3 PASS 声明但内容哈希失配，仍须拦截。

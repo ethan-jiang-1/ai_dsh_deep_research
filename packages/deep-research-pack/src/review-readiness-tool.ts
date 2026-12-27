@@ -16,6 +16,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { defineTool, type ToolRunContext } from '@deepseek-ai/dsh-tools'
 import { resolveAssemblyCaller } from './host/assembly-preset.ts'
 import { ensureSafeBundleSubdir, resolveBundleTarget, validateSafeInt } from './host/bundle-target.ts'
+import { claimCoverageProblemsForBundle, NODE_CLAIM_COVERAGE_IO } from './host/claim-coverage.ts'
 import { safeWorkspaceFilePath, writeWorkspaceFileAtomic } from './method-library-io.ts'
 import { parseReadinessDeclaration, verdictAnalysisOf, type ReadinessCounts } from './lib/review/review-readiness.ts'
 import { decodeClaims } from './lib/run/claims-verdicts.ts'
@@ -190,6 +191,22 @@ export function apply(ctx: Context): void {
         }
         if (args.readiness === 'PASS' && finalSha256 === undefined) {
           throw new Error(`[RR_MISSING_FINAL] readiness=PASS 要求 ${bundleLabel}/final.md 在盘且非空以绑定内容哈希`)
+        }
+        if (args.readiness === 'PASS') {
+          const questionPath = safeWorkspaceFilePath(cwd, `${bundleRelPrefix}question.md`, { createDir: false })
+          const qText = existsSync(questionPath) ? readFileSync(questionPath, 'utf8') : null
+          const claimCoverage = claimCoverageProblemsForBundle({
+            bundleAbs,
+            qText,
+            readinessPass: true,
+            currentContractHint: true,
+            io: NODE_CLAIM_COVERAGE_IO,
+          })
+          if (claimCoverage.required && claimCoverage.problems.length > 0) {
+            throw new Error(
+              `[RR_CLAIM_VERDICTS_UNMET] readiness=PASS 前 claim 覆盖未通过（verdict-audit）：${claimCoverage.problems.map(problem => problem.detail).join('；')}；请先由 Lead 调用 review_record_verdicts 补齐当前轮 verdicts`,
+            )
+          }
         }
 
         // 3. 可选读取 review/claims.json 的 finalRef

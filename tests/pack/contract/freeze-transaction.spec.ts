@@ -75,6 +75,32 @@ test('BUG-1256 bundle_freeze_delivery：第二次写入失败回滚全部目标�
     }))
     writeFileSync(join(bundle, 'final', 'readable.md'), READABLE)
     writeFileSync(join(bundle, 'question.md'), '## Research Type\nstandard\n## Decisions\n- 2026-12-26 HITL2 定稿（按现稿交付）\n')
+    writeFileSync(join(bundle, 'review', 'claims.json'), JSON.stringify({
+      version: 2,
+      finalRef: 1,
+      claims: [{
+        id: 'C1',
+        text: '结论已由一手源证实',
+        critical: true,
+        topics: ['T1'],
+        evidence: ['evidence/e1.md'],
+        urls: [],
+      }],
+    }))
+    const rawItem = {
+      claim_id: 'C1',
+      verdict: 'supported',
+      quote: '结论已由一手源证实',
+      reason: '与原文一致',
+      rechecked_urls: [],
+      source_tier_ok: true,
+    }
+    writeFileSync(join(bundle, 'review', 'verdicts-r1.json'), JSON.stringify({
+      version: 1,
+      round: 1,
+      batches: [{ session: 'child-tx', preset: 'critic', depth: 1, raw: JSON.stringify([rawItem]) }],
+      verdicts: [{ ...rawItem, batch: 0 }],
+    }))
 
     const lead = {
       session: {

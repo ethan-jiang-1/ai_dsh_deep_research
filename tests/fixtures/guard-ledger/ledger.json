@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "scope": "全量闭集：D-1（24）+ D-2（17）+ 批 A–G（BUG-160..218，49）+ 2026-12-05 批 BUG-640..656 + 2026-12-21 至 2026-12-23 classics 第三至第七轮（BUG-910–1196）；oracleType 与 asset-ledger 同源双向对账；反向：守卫标题声称的 BUG-nnn（≥191）必须入账。最新覆盖 BUG-1266。",
+  "scope": "全量闭集：D-1（24）+ D-2（17）+ 批 A–G（BUG-160..218，49）+ 2026-12-05 批 BUG-640..656 + 2026-12-21 至 2026-12-23 classics 第三至第七轮（BUG-910–1196）；oracleType 与 asset-ledger 同源双向对账；反向：守卫标题声称的 BUG-nnn（≥191）必须入账。最新覆盖 BUG-1268。",
   "bugs": [
     {
       "id": "BUG-001",
@@ -8715,6 +8715,22 @@
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "decodeSessionLog 退回 host 默认 8/32MiB → BUG-1266 33MiB 用例红"
+    },
+    {
+      "id": "BUG-1267",
+      "mechanism": "schema:2 非 quick 新契约 run 的 present / bundle_freeze_delivery / review_submit_readiness 共用 claim-verdict 覆盖纯核；按已批准 protocol.gates 的 full/claims/none 策略，full 下 critical claim 缺结论性 verdict 或 PASS 带 unverified/unsupported 时拒交付",
+      "guard": "tests/pack/guards/guards-effect.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "删掉 present/freeze/readiness 的 claimCoverage 前置 → BUG-1267 缺 claims/verdicts 用例红"
+    },
+    {
+      "id": "BUG-1268",
+      "mechanism": "readiness v2 legacy 断代只认交付文件 mtime（deliveryDate），不再读可编辑的 run.md created",
+      "guard": "tests/pack/guards/guards-effect.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "把 isPreReadinessBindingContract 改回 epochDateOf/created → BUG-1268 created 回拨放行、mtime 旧/新判据用例红"
     }
   ]
 }

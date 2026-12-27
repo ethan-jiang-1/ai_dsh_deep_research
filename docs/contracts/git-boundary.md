@@ -79,23 +79,26 @@
    改不了就说明它只属于运行区。
 4. 仍拿不准 → 按“不进 git + 在文档/脚本里给出重建方式”处理；不要“先提交再说”。
 
-## 根目录准入（tracked 顶层白名单）
+## 根目录准入（顶层白名单 + untracked scratch 面）
 
 根目录是仓库结构的第一眼坐标系：一个未经商量的根目录或根文件，会被后续的扫描、索引与归档当成
-既有事实。因此**会进 git 的根条目 = 冻结面**。判据 = 门禁 `root-layout`，登记簿 =
+既有事实。因此**根目录顶层条目 = 冻结面**。判据 = 门禁 `root-layout`，登记簿 =
 [`checks/root-layout.json`](../../checks/root-layout.json)，决定理由 =
 [root-layout Gate Note](../../notes/implemented/process/2026-12-09-root-layout-gate.md)。
 
 - **范围**：`git ls-files` 派生的全部 tracked 顶层条目（目录与根文件；权威清单 = 登记簿，人类可读的
   结构导览见 [AGENTS 布局表](../../AGENTS.md)）。gitignored 运行区根目录（`runtime/`、`research-workspace/`、
-  `node_modules/` 等）不进登记簿、不受此约束——它们本就不进 git。
+  `node_modules/` 等）不进登记簿、不受此约束——它们本就不进 git。worktree 中未 tracked 且未被
+  gitignore 的根顶层条目同样不得出现（`$OUT/`、`$SCRATCH/` 等 scratch 请移到 `runtime/` 或
+  `$TMPDIR`；确需根条目走下方流程）。
 - **新增 / 改名 / 删除的流程**：① 先与人类商量，说明为什么必须在根目录而不是既有子树里；② 同意后
   写一篇 `notes/implemented/` 决策 Note，正文用反引号点名该路径（形如 `` `website/` ``）；③ 在登记簿
   `entries` 加一条（`path`、`kind` = dir | file、`role`、`approved` = 同意日期、`note` = 该 Note）；
   ④ 与目录 / 文件同变更落盘（门禁只判**暂存面**：登记簿、Note 与条目必须一起 `git add`）。
 - **判据**：未登记即红；幽灵条目（登记了但 tracked 面没有）即红；`kind` 与盘上形态不一致即红；
   `approved` 不是合法日历日或早于 `freeze` 即红；`note` 不在 `notes/implemented/`、不存在、或没有
-  反引号形态的路径 token 即红。顶层条目或登记条数骤减同样红（防空语料）。
+  反引号形态的路径 token 即红；`git ls-files --others --exclude-standard --directory` 的非忽略
+  untracked 根顶层条目（空目录也算）即红。顶层条目或登记条数骤减同样红（防空语料）。
 - **边界**：门禁只证"登记与批准证据在场"，不证"这个条目该不该进根目录"，也不证"人类确实点了头"；
   语义裁决仍在人手里。
 
@@ -106,7 +109,8 @@
   （`research-workspace/` 整树占位不入库——2026-12-05 决定，理由 =
   [workspace-placeholder Note](../../notes/implemented/process/2026-12-05-workspace-placeholder.md)）。
 - `root-layout`：tracked 顶层条目逐条登记于 [`checks/root-layout.json`](../../checks/root-layout.json)，
-  未登记 / 幽灵 / `kind` 漂移 / 批准证据缺失均红（范围 = tracked 面，运行区不登记）。
+  未登记 / 幽灵 / `kind` 漂移 / 批准证据缺失均红；worktree 的 untracked 非忽略根顶层条目同样红
+  （gitignored 运行区不登记）。
 - `host-paths`：live 文档/源码/随包内容零绝对 home 路径（历史 `notes/`、`_backlog/`、
   `snapshots/`、`tests/fixtures/` 豁免）。
 - `overlay-fresh` / `dist-manual-version`：tracked 生成物不漂移。

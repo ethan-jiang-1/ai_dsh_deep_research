@@ -8,7 +8,7 @@ import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { isCalendarDate, rootLayoutProblems, topLevelShape } from '../../../checks/lib/repo/root-layout.ts'
+import { isCalendarDate, rootLayoutProblems, rootUntrackedProblems, topLevelShape } from '../../../checks/lib/repo/root-layout.ts'
 
 const FREEZE = '2026-12-09'
 const NOTE = 'notes/implemented/process/2026-12-09-probe.md'
@@ -57,6 +57,14 @@ test('root-layout: 合法登记零问题（下限注入 1，避开默认防空�
 test('root-layout: 未登记 tracked 顶层（目录 / 根文件）点名红', () => {
   expectProblem(problemsOf(validRegistry(), [...TRACKED, 'website/AGENTS.md']), '根目录出现未登记 tracked 目录「website/」')
   expectProblem(problemsOf(validRegistry(), [...TRACKED, 'NOTES.md']), '根目录出现未登记 tracked 文件「NOTES.md」')
+})
+
+test('root-layout: untracked 根 scratch 目录/文件点名红，已登记路径不误伤', () => {
+  const registry = validRegistry()
+  assert.deepEqual(rootUntrackedProblems({ untracked: [], registry }), [])
+  expectProblem(rootUntrackedProblems({ untracked: ['$OUT/'], registry }), '根目录出现未登记 untracked 目录「$OUT/」')
+  expectProblem(rootUntrackedProblems({ untracked: ['NOTES.md'], registry }), '根目录出现未登记 untracked 文件「NOTES.md」')
+  assert.deepEqual(rootUntrackedProblems({ untracked: ['docs/README.md'], registry }), [], '已登记 docs/ 不得误伤')
 })
 
 test('root-layout: 幽灵条目（登记了但 tracked 面不存在）红', () => {

@@ -19,16 +19,19 @@ import { durableAgentPresetOf, WRITE_TOOLS as PACK_WRITE_TOOLS } from '../../../
 import { slugInArgs } from '../../../packages/deep-research-pack/src/lib/run/bundle-bind.ts'
 import { parseTopicsReport } from './findings-core.ts'
 import {
+  CLAIMS_CONTRACT_DATE,
   CONCLUSIVE_VERDICTS,
   MAX_ROUNDS,
   VERDICT_VALUES,
   batchRawProjectionProblems,
   isHttpUrl,
+  latestRoundClaimCoverage,
   nextVerbatimTextIndex,
   normalizeVerbatim,
   parseClaims,
   parseRawVerdicts,
   parseVerdicts,
+  requiresClaimCoverage,
   verdictClaimRuleProblems,
   type AuditProblem,
   type ClaimRow,
@@ -39,6 +42,7 @@ import {
 } from '../../../packages/deep-research-pack/src/lib/run/verdicts-schema.ts'
 
 export {
+  CLAIMS_CONTRACT_DATE,
   CONCLUSIVE_VERDICTS,
   MAX_ROUNDS,
   VERDICT_VALUES,
@@ -47,6 +51,7 @@ export {
   parseClaims,
   parseRawVerdicts,
   parseVerdicts,
+  requiresClaimCoverage,
   type AuditProblem,
   type ClaimRow,
   type ClaimsParseResult,
@@ -54,24 +59,6 @@ export {
   type VerdictRow,
   type VerdictsParseResult,
 }
-/** 新契约 run 的 claim 覆盖强制日（epoch 豁免：此日前的 bundle 与 quick_factual 不判）。 */
-/**
- * 是否强制 claim 覆盖：schema 在场即现行整数契约，**不受 created 日期回拨影响**；
- * 无 schema 的旧形态才按契约日期断代（2026-12-14 复盘：回拨 created 让门「不适用」）。
- */
-export function requiresClaimCoverage(input: {
-  readonly legacy: boolean
-  readonly schemaPresent: boolean
-  readonly type: string | null
-  readonly epoch: string | null
-}): boolean {
-  if (input.legacy) return false
-  if (input.type === 'quick_factual') return false
-  if (input.schemaPresent) return true
-  return typeof input.epoch === 'string' && input.epoch !== '' && input.epoch >= CLAIMS_CONTRACT_DATE
-}
-
-export const CLAIMS_CONTRACT_DATE = '2026-11-11'
 /** 验证者不该有的手（critic 有 fs 写能力，靠审计事后核；与 DSH write/edit/apply_patch 对齐）。 */
 /** 验证者「写」工具 = pack 单一正本 WRITE_TOOLS + 执行面 bash/pwsh（不另写一份清单）。 */
 export const VERIFIER_WRITE_TOOLS: ReadonlySet<string> = new Set([...PACK_WRITE_TOOLS, 'bash', 'pwsh'])
@@ -404,49 +391,16 @@ export function auditClaimVerdicts({
     }
   }
 
-  // 覆盖：只看**最新一轮**（旧轮是历史，不拿来充数）；若多轮文件间 claim 完全不相交，附批/轮歧义诊断。
-  const latestVerdicts = latest.verdicts
-  const verdictOf = new Map<string, VerdictRow>()
-  for (const verdict of latestVerdicts) if (!verdictOf.has(verdict.claim_id)) verdictOf.set(verdict.claim_id, verdict)
-  const earlierClaimIds = new Set<string>()
-  for (const round of parsedRounds.slice(0, -1)) {
-    for (const verdict of round.verdicts) earlierClaimIds.add(verdict.claim_id)
-  }
-  const looksLikeBatchSplit = parsedRounds.length >= 2
-    && earlierClaimIds.size > 0
-    && [...verdictOf.keys()].every(id => !earlierClaimIds.has(id))
-  let covered = 0
-  let unverified = 0
-  let unsupported = 0
-  for (const claim of claims) {
-    if (!claim.critical) continue
-    const verdict = verdictOf.get(claim.id)
-    if (verdict === undefined) {
-      const hint = looksLikeBatchSplit && earlierClaimIds.has(claim.id)
-        ? '（疑似把同轮多批拆写成 verdicts-r<N>.json；<N> 是审查轮次而非批号，同轮多批应合写进同一文件的 batches[]）'
-        : ''
-      add('coverage-gap', `${claim.id}（critical）在最新一轮 r${latest.round} 没有裁决${hint}`)
-      continue
-    }
-    if (verdict.verdict === 'unverifiable') {
-      unverified += 1
-      warn('unverified-critical', `${claim.id}（critical）判 unverifiable——可以交付但 readiness 只能 FAIL，且 HITL2 必须显形缺口`)
-      continue
-    }
-    if (typeof verdict.verdict !== 'string' || !CONCLUSIVE_VERDICTS.has(verdict.verdict)) {
-      add('coverage-gap', `${claim.id}（critical）的裁决值非法/不是四值之一，不算覆盖`)
-      continue
-    }
-    covered += 1
-    if (verdict.verdict === 'unsupported') unsupported += 1
-  }
-  stats.covered = covered
-  stats.unverified = unverified
-  stats.unsupported = unsupported
-  stats.verdicts = latestVerdicts.length
-
   // 终局 PASS 判据正本 = node-gate readinessOf（末条行首判定行生效，历史引用不夺权）。
   const passClaimed = readinessPass !== null ? readinessPass : typeof reviewText === 'string' && readinessOf(reviewText).pass
+  // 覆盖：只看**最新一轮**（旧轮是历史，不拿来充数）；guard 与离线审计共用同一纯核。
+  const coverage = latestRoundClaimCoverage({ claims, rounds: parsedRounds, readinessPass: passClaimed })
+  problems.push(...coverage.problems)
+  warnings.push(...coverage.warnings)
+  stats.covered = coverage.covered
+  stats.unverified = coverage.unverified
+  stats.unsupported = coverage.unsupported
+  stats.verdicts = coverage.verdicts
   if (typeof reviewText !== 'string' || reviewText.trim() === '') {
     if (required) add('review-missing', 'review.md 缺席/空——交付需要 readiness 裁决，不能以「无法核」通过')
     else warn('review-missing', 'review.md 不可读——readiness 与轮次引用未核')
@@ -457,8 +411,6 @@ export function auditClaimVerdicts({
       warn('readiness-unparsed', 'review.md 出现 readiness…PASS，但不是门禁认的终局判定行（末条行首判定行）——pass 相关检查未做（形状口径 = node-gate readinessOf）')
     }
   }
-  if (passClaimed && unverified > 0) add('pass-with-unverified', `review.md 写 PASS，但 ${unverified} 条 critical 判 unverifiable——不能把「带缺口的 PASS」写成 PASS（readiness 只能 FAIL）`)
-  if (passClaimed && unsupported > 0) add('pass-with-unsupported', `review.md 写 PASS，但 ${unsupported} 条 critical 判 unsupported——报告仍带着验证者判否的结论`)
   return { problems, warnings, stats }
 }
 

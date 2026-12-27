@@ -5,6 +5,7 @@
  * 驾驶舱宽读兼容面仍保留在 `protocol-fold.ts#decodeProtocol`。
  */
 import { asRecord } from '../shared/text-fold.ts'
+import { maskMarkdownLines } from '../shared/markdown-mask.ts'
 
 /** 本工具的 Protocol schema 版本（整数契约）。 */
 export const PROTOCOL_SCHEMA = 1
@@ -467,4 +468,32 @@ export function claimPolicyOf(gates: unknown): 'none' | 'claims' | 'full' {
     if (rec.critic === 'light') return 'claims'
   }
   return 'full'
+}
+
+/** 文本中最高 `protocol: vN` 的 N；缺席 → null（§Decisions 兼容最新在上/oldest-first）。 */
+export function protocolVersionIn(text: unknown): number | null {
+  const matches = [...textOfStrict(text).matchAll(/protocol\s*[:：]\s*v(\d+)/gi)]
+  let latest: number | null = null
+  for (const match of matches) {
+    const value = Number(match[1])
+    if (Number.isSafeInteger(value) && (latest === null || value > latest)) latest = value
+  }
+  return latest
+}
+
+/** 取一个 markdown 二级节（从标题行到下一个 `## `）；围栏/注释里的标题不算节。 */
+export function sectionOf(text: unknown, heading: RegExp): string | null {
+  const lines = maskMarkdownLines(textOfStrict(text))
+  const start = lines.findIndex(line => heading.test(line))
+  if (start === -1) return null
+  const rest = lines.slice(start + 1)
+  const end = rest.findIndex(line => /^##\s/.test(line))
+  return (end === -1 ? rest : rest.slice(0, end)).join('\n')
+}
+
+/** 从 question.md 抽「§Decisions」里的 protocol 版本号；缺席 → null。 */
+export function decisionsProtocolVersionOf(questionText: unknown): number | null {
+  const section = sectionOf(questionText, /^##\s*Decisions/m)
+  if (section === null) return null
+  return protocolVersionIn(section)
 }

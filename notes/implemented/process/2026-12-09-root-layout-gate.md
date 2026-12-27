@@ -1,4 +1,4 @@
-# Agent Note: 根目录 tracked 顶层白名单（root-layout 门禁）
+# Agent Note: 根目录顶层白名单与 untracked scratch（root-layout 门禁）
 
 Status: implemented
 
@@ -24,12 +24,15 @@ Status: implemented
   顶层集合与登记簿双向对账，tracked 面与登记簿 / Note 都读**索引**（同一个待提交快照；路径限定提交
   与 `GIT_INDEX_FILE` 下不会一半读盘一半读索引）。未登记即红；幽灵条目（登记了但 tracked 面没有）即红；
   `kind` 与盘上形态不一致即红；`approved` 非法或早于 `freeze` 即红；`note` 不在 `notes/implemented/`、
-  含 `..` 穿越、不存在、或没有反引号形态的路径 token 即红。防空语料：顶层条目或登记条数骤减也红。
+  含 `..` 穿越、不存在、或没有反引号形态的路径 token 即红；`git ls-files --others --exclude-standard
+  --directory` 查到的未跟踪且未忽略根顶层条目（空目录也算）同样红。防空语料：顶层条目或登记条数骤减也红。
 - **合同** = [`docs/contracts/git-boundary.md` §根目录准入](../../../docs/contracts/git-boundary.md)：
   写明范围、流程与"只判机械结构、不判该不该有"的边界；根 `AGENTS.md` 有一条常驻硬红线指向它。
 
-**范围只到 tracked 面**。`runtime/`、`research-workspace/`、`node_modules/`、`.pnpm-store/` 等
-gitignored 根目录不登记、不受约束——它们本就不进 git，正是用户划出的"扣除不进 GIT 的"边界。
+**范围 = tracked 面 + worktree 的 untracked 非忽略根顶层**。`runtime/`、`research-workspace/`、
+`node_modules/`、`.pnpm-store/` 等 gitignored 根目录不登记、不受约束——它们本就不进 git。
+`$OUT/`、`$SCRATCH/` 这类未忽略的 scratch 根目录即使未 `git add` 也被门禁拒收，应移到 `runtime/`
+或 `$TMPDIR`。
 **新增根条目的流程**：① 先与人类商量，说明为什么必须在根目录（而不是既有子树里）；② 同意后写一篇
 `notes/implemented/` 决策 Note，正文用反引号点名该路径（形如 `` `website/` ``）；③ 在登记簿 `entries` 加
 一条（`approved` = 同意日期，`note` = 该 Note）；④ 与目录/文件同变更 `git add`（门禁只判暂存面）。
@@ -97,8 +100,9 @@ untracked，不是入库。输。
 
 ## Testing
 
-- 注入案例（`checks/smoke/gates.e2e.ts --gate=root-layout`）：未登记根目录、未登记根文件、幽灵条目、
-  Note 未点名路径、kind 形态不一致；正向控制 = "新增根文件 + 同变更登记 + 点名 Note" 必须 PASS。
+- 注入案例（`checks/smoke/gates.e2e.ts --gate=root-layout`）：未登记根目录、未登记根文件、untracked
+  scratch 根目录、幽灵条目、Note 未点名路径、kind 形态不一致；正向控制 = "新增根文件 + 同变更登记 +
+  点名 Note" 必须 PASS。
 - 纯判据负控 = `tests/checks/repo/root-layout.test.ts`（合法输入、每类边界形态、`..` 穿越、防空语料）。
 - 收尾按 L0：`pnpm verify` + `pnpm test`；pre-commit 路由把本条门禁列入常驻安全门（`ALWAYS_VERIFY_GATES`），
   因为新增根条目可能出现在任意路径上，无法按前缀路由；改登记簿 / 判据会同路由本条单测。

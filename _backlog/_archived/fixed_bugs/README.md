@@ -6,6 +6,8 @@
 
 | Bug | 标题 | 修复 commit | 日期 |
 |---|---|---|---|
+| [BUG-1267](BUG-1267-delivery-claim-verdict-coverage-unenforced.md) | 交付门不核 claim-verdict 覆盖：跳过 review_record_verdicts 仍可 present/freeze | 2026-12-27 审计修复 | 2026-12-27 |
+| [BUG-1268](BUG-1268-readiness-legacy-created-date-bypass.md) | readiness v2 legacy 断代信任可编辑 run.md created，日期回拨可跳过 v3 哈希绑定 | 2026-12-27 审计修复 | 2026-12-27 |
 | [BUG-1264](BUG-1264-client-readiness-does-not-verify-v3-binding.md) | 驾驶舱不核 v3 哈希：Critic PASS 后 final.md 改 1 字节，客户端仍显示 reviewVerdict=pass（guards/MCP 已经 conflict） | 2026-12-27 批 B（readiness/verdicts 判据同源） | 2026-12-27 |
 | [BUG-1266](BUG-1266-unified-zstd-decoder-32mb-cap-breaks-large-sessions.md) | 统一 zstd 解码后 checks 读取面多出 8MiB/帧、32MiB/累计上限：合法的大会话 JSONL.zstd 现在整份 unreadable | 2026-12-27 批 E（开发工具链） | 2026-12-27 |
 | [BUG-1265](BUG-1265-dsh-dev-home-relative-base-mismatch.md) | DSH_DEV_HOME 相对路径的解析基准不一致：env.sh 按 shell cwd，run-dsh 的 resolveDshHome 按 repoRoot（且不传 cwd）→ 两个 home | 2026-12-27 批 E（开发工具链） | 2026-12-27 |

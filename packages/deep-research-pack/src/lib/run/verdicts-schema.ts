@@ -20,6 +20,25 @@ export interface AuditProblem {
   detail: string
 }
 
+/** 新契约 run 的 claim 覆盖强制日（无 schema 的旧形态才按日期断代）。 */
+export const CLAIMS_CONTRACT_DATE = '2026-11-11'
+
+/**
+ * 是否强制 claim 覆盖：schema 在场即现行整数契约，**不受 created 日期回拨影响**；
+ * 无 schema 的旧形态才按契约日期断代（2026-12-14 复盘：回拨 created 让门「不适用」）。
+ */
+export function requiresClaimCoverage(input: {
+  readonly legacy: boolean
+  readonly schemaPresent: boolean
+  readonly type: string | null
+  readonly epoch: string | null
+}): boolean {
+  if (input.legacy) return false
+  if (input.type === 'quick_factual') return false
+  if (input.schemaPresent) return true
+  return typeof input.epoch === 'string' && input.epoch !== '' && input.epoch >= CLAIMS_CONTRACT_DATE
+}
+
 /** claim 表里的一条 claim（v2 形状）。 */
 export interface ClaimRow {
   id: string
@@ -382,6 +401,150 @@ export function verdictClaimRuleProblems(input: {
         detail: `${input.where}：${verdict.claim_id} 带 URL 却没有任何 rechecked_urls——重抓记录是仲裁的锚`,
       })
     }
+  }
+  return problems
+}
+
+/** 最新一轮 critical claim 覆盖统计与问题（写后 guard 与离线 verdict-audit 共用同一判据）。 */
+export interface ClaimCoverageResult {
+  readonly problems: AuditProblem[]
+  readonly warnings: AuditProblem[]
+  readonly covered: number
+  readonly unverified: number
+  readonly unsupported: number
+  readonly verdicts: number
+}
+
+function claimsForCoverage(claimsText: string | null): { claims: ClaimsParseResult['value']; problems: AuditProblem[] } {
+  if (typeof claimsText !== 'string' || claimsText.trim() === '') {
+    return {
+      claims: null,
+      problems: [{ code: 'no-claims', detail: '新契约 run 缺 review/claims.json（claim 表是覆盖判据的唯一事实源）' }],
+    }
+  }
+  const parsed = parseClaims(claimsText)
+  return { claims: parsed.value, problems: [...parsed.problems] }
+}
+
+/** 只看最新一轮：critical claim 必须有结论性裁决；PASS 时 unverifiable/unsupported 必红。 */
+export function latestRoundClaimCoverage(input: {
+  readonly claims: readonly ClaimRow[]
+  readonly rounds: ReadonlyArray<{ readonly round: number; readonly verdicts: readonly VerdictRow[] }>
+  readonly readinessPass?: boolean | null
+}): ClaimCoverageResult {
+  const problems: AuditProblem[] = []
+  const warnings: AuditProblem[] = []
+  const rounds = [...input.rounds].sort((a, b) => a.round - b.round)
+  const latest = rounds.at(-1)
+  if (latest === undefined) {
+    problems.push({ code: 'no-verdicts', detail: '缺 review/verdicts-r<N>.json（有 claim 表就必须有裁决）' })
+    return { problems, warnings, covered: 0, unverified: 0, unsupported: 0, verdicts: 0 }
+  }
+  const verdictOf = new Map<string, VerdictRow>()
+  for (const verdict of latest.verdicts) if (!verdictOf.has(verdict.claim_id)) verdictOf.set(verdict.claim_id, verdict)
+  const earlierClaimIds = new Set<string>()
+  for (const round of rounds.slice(0, -1)) {
+    for (const verdict of round.verdicts) earlierClaimIds.add(verdict.claim_id)
+  }
+  const looksLikeBatchSplit = rounds.length >= 2
+    && earlierClaimIds.size > 0
+    && [...verdictOf.keys()].every(id => !earlierClaimIds.has(id))
+  let covered = 0
+  let unverified = 0
+  let unsupported = 0
+  for (const claim of input.claims) {
+    if (!claim.critical) continue
+    const verdict = verdictOf.get(claim.id)
+    if (verdict === undefined) {
+      const hint = looksLikeBatchSplit && earlierClaimIds.has(claim.id)
+        ? '（疑似把同轮多批拆写成 verdicts-r<N>.json；<N> 是审查轮次而非批号，同轮多批应合写进同一文件的 batches[]）'
+        : ''
+      problems.push({ code: 'coverage-gap', detail: `${claim.id}（critical）在最新一轮 r${latest.round} 没有裁决${hint}` })
+      continue
+    }
+    if (verdict.verdict === 'unverifiable') {
+      unverified += 1
+      warnings.push({ code: 'unverified-critical', detail: `${claim.id}（critical）判 unverifiable——可以交付但 readiness 只能 FAIL，且 HITL2 必须显形缺口` })
+      continue
+    }
+    if (typeof verdict.verdict !== 'string' || !CONCLUSIVE_VERDICTS.has(verdict.verdict)) {
+      problems.push({ code: 'coverage-gap', detail: `${claim.id}（critical）的裁决值非法/不是四值之一，不算覆盖` })
+      continue
+    }
+    covered += 1
+    if (verdict.verdict === 'unsupported') unsupported += 1
+  }
+  if (input.readinessPass === true && unverified > 0) {
+    problems.push({ code: 'pass-with-unverified', detail: `review.md 写 PASS，但 ${unverified} 条 critical 判 unverifiable——不能把「带缺口的 PASS」写成 PASS（readiness 只能 FAIL）` })
+  }
+  if (input.readinessPass === true && unsupported > 0) {
+    problems.push({ code: 'pass-with-unsupported', detail: `review.md 写 PASS，但 ${unsupported} 条 critical 判 unsupported——报告仍带着验证者判否的结论` })
+  }
+  return { problems, warnings, covered, unverified, unsupported, verdicts: latest.verdicts.length }
+}
+
+/**
+ * 文件级 claim-verdict 覆盖校验（交付 guard 用）：解析 claims 与各轮 verdicts，
+ * 复用 `latestRoundClaimCoverage`；不读会话日志（离线 verdict-audit 仍负责会话身份与原文一致性）。
+ */
+export function claimVerdictCoverageProblems(input: {
+  readonly claimsText: string | null
+  readonly rounds: ReadonlyArray<{ readonly round: number; readonly text: string }>
+  readonly readinessPass?: boolean | null
+}): AuditProblem[] {
+  const parsedClaims = claimsForCoverage(input.claimsText)
+  const problems: AuditProblem[] = [...parsedClaims.problems]
+  const claims = parsedClaims.claims
+  if (claims === null) return problems
+  if (!claims.claims.some(claim => claim.critical) && claims.criticalExemption === null) {
+    problems.push({
+      code: 'no-critical',
+      detail: 'claim 表没有一条 critical 且无 critical_exemption——「全都不关键」通常是表做漏了（覆盖判据只看 critical）',
+    })
+  }
+  if (input.rounds.length === 0) {
+    problems.push({ code: 'no-verdicts', detail: '缺 review/verdicts-r<N>.json（有 claim 表就必须有裁决）' })
+    return problems
+  }
+  const parsedRounds: Array<{ round: number; batches: VerdictBatch[]; verdicts: VerdictRow[] }> = []
+  const seenRounds = new Set<number>()
+  for (const item of input.rounds) {
+    problems.push(...validateVerdictsFile(item.text, item.round))
+    const parsed = parseVerdicts(item.text)
+    if (parsed.value === null) continue
+    if (seenRounds.has(parsed.value.round)) {
+      problems.push({ code: 'duplicate-round', detail: `第 ${parsed.value.round} 轮出现两次——裁决 append-only，不许覆盖` })
+    }
+    seenRounds.add(parsed.value.round)
+    parsedRounds.push(parsed.value)
+  }
+  if (!seenRounds.has(1)) problems.push({ code: 'no-round-1', detail: '缺第 1 轮裁决（verdicts-r1.json）' })
+  if (parsedRounds.length === 0) return problems
+  const claimsById = new Map(claims.claims.map(claim => [claim.id, claim]))
+  for (const round of parsedRounds) {
+    problems.push(...verdictClaimRuleProblems({
+      claimsById,
+      verdicts: round.verdicts,
+      where: `verdicts-r${round.round}.json`,
+    }))
+  }
+  problems.push(...latestRoundClaimCoverage({
+    claims: claims.claims,
+    rounds: parsedRounds,
+    readinessPass: input.readinessPass ?? null,
+  }).problems)
+  return problems
+}
+
+/** claim 表（`critic: light` 的 claims-only 策略）：只要求 claims 结构，不要求 critical verdict 覆盖。 */
+export function claimTableProblems(input: {
+  readonly claimsText: string | null
+  readonly rounds?: ReadonlyArray<{ readonly round: number; readonly text: string }>
+}): AuditProblem[] {
+  const parsedClaims = claimsForCoverage(input.claimsText)
+  const problems: AuditProblem[] = [...parsedClaims.problems]
+  for (const item of input.rounds ?? []) {
+    problems.push(...parseVerdicts(item.text).problems)
   }
   return problems
 }

@@ -9,7 +9,7 @@
 //   `auditSilentZone` 必须立即由 PASS 转红（RED/MAJOR）；契约日前会话按 PRE-CONTRACT 报告、不断代无锚点按 N/A 处理。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { decodeClaims, decodeVerdicts, joinClaimsVerdicts } from '../../../packages/deep-research-pack/src/lib/run/claims-verdicts.ts'
@@ -292,6 +292,8 @@ test('① 多轮规模化大 bundle 双面交叉校验（BUG-385 / BUG-436 / BUG
     writeFileSync(join(bundleDir, 'final', 'v1.md'), `${finalText}\n\n<!-- draft v1 -->\n`, 'utf8')
     writeFileSync(join(bundleDir, 'final', 'v2.md'), finalText, 'utf8')
     writeFileSync(join(bundleDir, 'final.md'), finalText, 'utf8')
+    const oldDelivery = new Date('2026-12-06T12:00:00.000Z')
+    utimesSync(join(bundleDir, 'final.md'), oldDelivery, oldDelivery)
 
     writeFileSync(join(bundleDir, 'final', 'readable-v2.md'), [
       `# 决策摘要 — ${slug}`,

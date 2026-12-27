@@ -786,6 +786,11 @@ export const CASES = [
     writeFileSync(join(dir, 'PROBE-ROOT-NOTES.md'), '# probe\n')
   } },
 
+  // root-layout：空 untracked 根目录（如 $OUT/、$SCRATCH/）不入 index，但同样不得落根。
+  { id: 'root-layout-untracked-root-dir', gate: 'root-layout', mutate: (dir: string) => {
+    mkdirSync(join(dir, 'zz-root-untracked-scratch'), { recursive: true })
+  } },
+
   // root-layout：批准 Note 不能借别的 Note 的批文——Note 必须点名该路径，否则"已批准"无从复核。
   { id: 'root-layout-note-unrelated', gate: 'root-layout', mutate: (dir: string) => {
     const noteRel = 'notes/implemented/process/2026-12-09-probe-root-layout.md'

@@ -136,7 +136,7 @@ export const CURATED_MUTANTS: readonly CuratedMutant[] = [
   // verdict-audit-core.ts：裁决审计 / 验证者写工具
   {
     id: 'M-VA1',
-    file: 'checks/lib/gates/verdict-audit-core.ts',
+    file: 'packages/deep-research-pack/src/lib/run/verdicts-schema.ts',
     tests: ['tests/run/gates/verdict-audit.spec.ts', 'tests/run/gates/verdict-audit-fixture.spec.ts'],
     find: 'if (input.schemaPresent) return true',
     replace: 'if (false && input.schemaPresent) return true',
@@ -168,10 +168,10 @@ export const CURATED_MUTANTS: readonly CuratedMutant[] = [
   },
   {
     id: 'M-VA5',
-    file: 'checks/lib/gates/verdict-audit-core.ts',
+    file: 'packages/deep-research-pack/src/lib/run/verdicts-schema.ts',
     tests: ['tests/run/gates/verdict-audit.spec.ts', 'tests/run/gates/verdict-audit-fixture.spec.ts'],
-    find: 'if (passClaimed && unverified > 0)',
-    replace: 'if (passClaimed && unverified > 1)',
+    find: 'if (input.readinessPass === true && unverified > 0)',
+    replace: 'if (input.readinessPass === true && unverified > 1)',
     note: 'Allow one unverified critical claim with readiness PASS.',
   },
   {

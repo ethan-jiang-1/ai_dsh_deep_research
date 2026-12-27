@@ -11,7 +11,7 @@ import { loadRedirectMap } from '../../lib/repo/note-paths.ts'
 import { parseStagedChanges, stagedChangePairingProblems } from '../../lib/repo/staged-change-pairing.ts'
 import { isTestFile, placementIssues } from '../../lib/repo/test-placement.ts'
 import { commandPathsAnywhere, scanCiCommands, scanDocument } from '../../lib/repo/doc-surface.ts'
-import { rootLayoutProblems } from '../../lib/repo/root-layout.ts'
+import { rootLayoutProblems, rootUntrackedProblems } from '../../lib/repo/root-layout.ts'
 import { gatesLedgerProblems } from '../../lib/repo/docs-reference.ts'
 import { WIDE_SUPPRESS_EXT_RE, scanWideSuppressions } from '../../lib/repo/wide-suppress.ts'
 import { missingProbeFields, renderProbeIndex, scanProbeEntries } from '../../lib/shared/probe-index.ts'
@@ -100,10 +100,10 @@ export function runF() {
         return out.status === 0 ? out.stdout : null
       }
       const registryText = readIndexFile('checks/root-layout.json')
+      let registry: unknown
       if (registryText === null) {
         fail(gate, 'checks/root-layout.json 不在暂存面——登记簿必须与根条目同一变更入库（先与人类商量，再 git add checks/root-layout.json；本门禁只判将被提交的快照）')
       } else {
-        let registry: unknown
         try {
           registry = JSON.parse(registryText)
         } catch (error) {
@@ -118,6 +118,18 @@ export function runF() {
           })
           for (const problem of problems) fail(gate, problem)
         }
+      }
+      const untracked = gitOnce(
+        ['-c', 'core.quotepath=false', 'ls-files', '--others', '--exclude-standard', '--directory'],
+        'worktree',
+      )
+      if (untracked.status !== 0) {
+        fail(gate, `git ls-files --others 不可用（${untracked.stderr.slice(0, 120)}）——untracked 根面无法判定，fail-loud`)
+      } else {
+        for (const problem of rootUntrackedProblems({
+          untracked: untracked.stdout.split('\n').filter(Boolean),
+          registry,
+        })) fail(gate, problem)
       }
     }
   }

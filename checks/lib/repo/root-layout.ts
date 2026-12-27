@@ -206,3 +206,30 @@ export function rootLayoutProblems(source: RootLayoutSource): string[] {
   }
   return problems
 }
+
+/**
+ * 根目录 scratch 面：`git ls-files --others --exclude-standard --directory` 的非忽略 untracked 顶层条目。
+ * 未批准的输出/临时目录（如 `$OUT/`、`$SCRATCH/`）不得落根；gitignored 运行区已被 exclude 排除。
+ */
+export function rootUntrackedProblems(source: {
+  readonly untracked: readonly string[]
+  readonly registry: unknown
+}): string[] {
+  const registered = new Set<string>()
+  if (isRecord(source.registry) && Array.isArray(source.registry.entries)) {
+    for (const entry of source.registry.entries) {
+      if (isRecord(entry) && typeof entry.path === 'string') registered.add(entry.path)
+    }
+  }
+  const shape = topLevelShape(source.untracked)
+  const problems: string[] = []
+  for (const top of shape.top) {
+    if (registered.has(top)) continue
+    const isDir = shape.dirs.has(top)
+    problems.push(
+      `根目录出现未登记 untracked ${isDir ? '目录' : '文件'}「${top}${isDir ? '/' : ''}」——根目录是冻结面：`
+      + '未批准的临时/输出目录不得落根，请移到 runtime/（gitignored）或 $TMPDIR；确需根条目先与人类商量并登记 checks/root-layout.json',
+    )
+  }
+  return problems
+}

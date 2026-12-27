@@ -2,7 +2,7 @@
 import { test, afterAll } from 'vitest'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -83,6 +83,7 @@ function seedValidBundle(cwd: string, slug = 'drt_demo', {
   readinessStatus = 'PASS',
   hitl2 = true,
   withReader = true,
+  withClaimCoverage = true,
   reviewText,
   rawReadinessJson,
 }: {
@@ -90,6 +91,7 @@ function seedValidBundle(cwd: string, slug = 'drt_demo', {
   readinessStatus?: string | null
   hitl2?: boolean
   withReader?: boolean
+  withClaimCoverage?: boolean
   reviewText?: string
   rawReadinessJson?: string
 } = {}) {
@@ -137,7 +139,80 @@ function seedValidBundle(cwd: string, slug = 'drt_demo', {
       }))
     }
   }
+  if (!quickFactual && withClaimCoverage) seedClaimCoverage(bundle)
   return bundle
+}
+
+function seedClaimTable(bundle: string, finalRef = 1): void {
+  writeFileSync(join(bundle, 'review', 'claims.json'), JSON.stringify({
+    version: 2,
+    finalRef,
+    claims: [{
+      id: 'C1',
+      text: 'Verified claim',
+      critical: true,
+      topics: ['T1'],
+      evidence: ['evidence/e1.md'],
+      urls: [],
+    }],
+  }))
+}
+
+function seedClaimCoverage(bundle: string, finalRef = 1): void {
+  seedClaimTable(bundle, finalRef)
+  const rawItem = {
+    claim_id: 'C1',
+    verdict: 'supported',
+    quote: 'Verified claim',
+    reason: 'ok',
+    rechecked_urls: [],
+    source_tier_ok: true,
+  }
+  writeFileSync(join(bundle, 'review', 'verdicts-r1.json'), JSON.stringify({
+    version: 1,
+    round: 1,
+    batches: [{ session: 'child-1', preset: 'critic', depth: 1, raw: JSON.stringify([rawItem]) }],
+    verdicts: [{ ...rawItem, batch: 0 }],
+  }))
+}
+
+function approvedProtocol(critic: 'light' | 'report', claimVerification: 'on' | 'off'): Record<string, unknown> {
+  return {
+    schema: 1,
+    version: 1,
+    status: 'approved',
+    created: '2026-12-26T00:00:00Z',
+    approved_at: '2026-12-27T00:00:00Z',
+    approval_basis: 'card',
+    method: {
+      id: '方案比较',
+      kind: 'preset',
+      library_name: null,
+      library_fields_sha256: null,
+      fields: { source: '官方文档', verify: '交叉核验', report: '对比表', limit: '不作投资建议' },
+      adjustments: [],
+    },
+    source_scope: { families: ['official'], domains: [], exclude_domains: [], recency: null, language: ['zh'], authority: 'primary' },
+    effort: { band: 'standard', band_v: 1, nodes_max: 12, cells_max: 8, waves_max: 6, allowed_depths: ['L1', 'L2'] },
+    output: { shape: 'full_report', sections: ['结论'], length: null, format: 'md', audience: '研发团队' },
+    gates: { hitl1: 'protocol_projection', hitl2: 'review', evidence_threshold: 'B', critic, claim_verification: claimVerification },
+    deviations: [],
+  }
+}
+
+function approvedProtocolQuestion(version = 1): string {
+  return [
+    '# Research Question',
+    '- 研究类型: comparison',
+    '',
+    '## Protocol',
+    `protocol: v${version}`,
+    '',
+    '## Decisions',
+    '- HITL2: 用户拍板通过，允许交付',
+    `- 2026-12-27 protocol: v${version}`,
+    '',
+  ].join('\n')
 }
 
 async function createRuntimeHarness(cwd: string, options: { workflowTimeoutMs?: number } = {}) {
@@ -2373,6 +2448,22 @@ test('BUG-1012 validatePresentGuard：拒绝空 final/v2.md、空白 readable-v2
       finalSha256: validV2Sha,
       finalRef: 2,
     }),
+    '/ws/drt_x/review/claims.json': JSON.stringify({
+      version: 2,
+      finalRef: 2,
+      claims: [{ id: 'C1', text: '正文', critical: true, topics: ['T1'], evidence: ['evidence/e1.md'], urls: [] }],
+    }),
+    '/ws/drt_x/review/verdicts-r1.json': JSON.stringify({
+      version: 1,
+      round: 1,
+      batches: [{
+        session: 'child-1012',
+        preset: 'critic',
+        depth: 1,
+        raw: JSON.stringify([{ claim_id: 'C1', verdict: 'supported', quote: '正文', reason: 'ok', rechecked_urls: [], source_tier_ok: true }]),
+      }],
+      verdicts: [{ claim_id: 'C1', verdict: 'supported', quote: '正文', reason: 'ok', rechecked_urls: [], source_tier_ok: true, batch: 0 }],
+    }),
   }
   const io = {
     existsSync: (p: string) => p in files || p === '/ws/drt_x' || p === '/ws/drt_x/review',
@@ -3104,13 +3195,18 @@ test('BUG-1240, BUG-1241, BUG-1242, BUG-1243, BUG-1244, BUG-1245, BUG-1246, BUG-
 
 // 负例留证 2026-12-27：BUG-1239 —— present 守卫对 pre-contract 历史 v2 PASS 必须断代放行，
 // 契约日后 v2 仍拒，v3 哈希失配任何日期都不豁免。
-test('BUG-1239 present 守卫：v2 历史声明按契约日断代，v3 失配永不豁免', async () => {
+// 负例留证 2026-12-27：BUG-1268 —— readiness v2 legacy 只认交付文件 mtime，created 回拨不再豁免。
+// 2026-12-27 修复：legacy 只认交付文件 mtime（deliveryDate），run.md 的 created 不再可回拨。
+test('BUG-1239, BUG-1268 present 守卫：v2 历史声明按交付日 mtime 断代，created 回拨不再豁免，v3 失配永不豁免', async () => {
   const cwd = makeWorkspace()
   const h = await createRuntimeHarness(cwd)
   try {
     const lead = h.makeAgent('a-1239-lead', { preset: 'lead' })
     const pre = seedValidBundle(cwd, 'drt_pre')
     writeFileSync(join(pre, 'run.md'), '- schema: 2\n- created: 2026-12-20\n- phase: delivery\n')
+    seedClaimCoverage(pre)
+    const oldDelivery = new Date('2026-12-20T00:00:00Z')
+    utimesSync(join(pre, 'final.md'), oldDelivery, oldDelivery)
     writeFileSync(join(pre, 'review', 'readiness.json'), JSON.stringify({
       version: 2,
       readiness: 'PASS',
@@ -3124,13 +3220,16 @@ test('BUG-1239 present 守卫：v2 历史声明按契约日断代，v3 失配永
     const preOk = await h.runTool('present', { files: preFiles }, lead)
     assert.equal(preOk.isError, false, `pre-contract v2 PASS 应放行：${String(preOk.error?.message)}`)
 
-    writeFileSync(join(pre, 'run.md'), '- schema: 2\n- created: 2026-12-27\n- phase: delivery\n')
+    writeFileSync(join(pre, 'run.md'), '- schema: 2\n- created: 2026-12-20\n- phase: delivery\n')
+    const now = new Date()
+    utimesSync(join(pre, 'final.md'), now, now)
     const late = await h.runTool('present', { files: preFiles }, lead)
-    assert.equal(late.isError, true, '契约日后 v2 PASS 仍须拒')
+    assert.equal(late.isError, true, 'created 仍写旧日期但交付文件 mtime 在契约日后，v2 PASS 仍须拒')
     assert.match(late.error?.message ?? '', /v2|finalSha256|review_submit_readiness/)
 
     const v3 = seedValidBundle(cwd, 'drt_v3')
     writeFileSync(join(v3, 'run.md'), '- schema: 2\n- created: 2026-12-20\n- phase: delivery\n')
+    seedClaimCoverage(v3)
     writeFileSync(join(v3, 'final', 'v1.md'), `${readFileSync(join(v3, 'final', 'v1.md'), 'utf8')} `)
     const mismatch = await h.runTool('present', {
       files: [
@@ -3140,6 +3239,79 @@ test('BUG-1239 present 守卫：v2 历史声明按契约日断代，v3 失配永
     }, lead)
     assert.equal(mismatch.isError, true, 'v3 内容哈希失配不得被契约日豁免')
     assert.match(mismatch.error?.message ?? '', /哈希|finalSha256|不一致/)
+  } finally {
+    await h.ctx.fiber.dispose()
+  }
+})
+
+// 负例留证 2026-12-27：BUG-1267 — present 必须对 schema:2 非 quick 新契约 run 强制
+// critical claim 的结论性 verdict 覆盖；缺 claims 或缺 verdicts 均不得放行。
+test('BUG-1267 present 守卫：schema:2 非 quick 缺 claim 表或 verdicts 必须拒绝，补齐后放行', async () => {
+  const cwd = makeWorkspace()
+  const h = await createRuntimeHarness(cwd)
+  try {
+    const lead = h.makeAgent('a-1267-lead', { preset: 'lead' })
+    const bundle = seedValidBundle(cwd, 'drt_claim_gate', { withClaimCoverage: false })
+    writeFileSync(join(bundle, 'run.md'), '- schema: 2\n- created: 2026-12-27\n- phase: delivery\n')
+    const files = [
+      { path: 'drt_claim_gate/final/readable-v1.md' },
+      { path: 'drt_claim_gate/final/v1.md' },
+    ]
+
+    const missingClaims = await h.runTool('present', { files }, lead)
+    assert.equal(missingClaims.isError, true)
+    assert.match(missingClaims.error?.message ?? '', /claim-verdict|claims\.json/)
+
+    seedClaimTable(bundle)
+    const missingVerdicts = await h.runTool('present', { files }, lead)
+    assert.equal(missingVerdicts.isError, true)
+    assert.match(missingVerdicts.error?.message ?? '', /verdicts-r1|no-verdicts|claim-verdict/)
+
+    // 删除 run.md 的 schema 不得让已有 v3 的 bundle 退回 legacy 豁免。
+    rmSync(join(bundle, 'run.md'))
+    const schemaGone = await h.runTool('present', { files }, lead)
+    assert.equal(schemaGone.isError, true)
+    assert.match(schemaGone.error?.message ?? '', /claim-verdict|verdicts-r1|no-verdicts/)
+
+    seedClaimCoverage(bundle)
+    const ok = await h.runTool('present', { files }, lead)
+    assert.equal(ok.isError, false, `补齐覆盖后应放行：${String(ok.error?.message)}`)
+  } finally {
+    await h.ctx.fiber.dispose()
+  }
+})
+
+test('BUG-1267 protocol.gates claim 策略：light 只要求 claims 表，approved claim_verification=off 不要求 claims', async () => {
+  const cwd = makeWorkspace()
+  const h = await createRuntimeHarness(cwd)
+  try {
+    const lead = h.makeAgent('a-1267-policy-lead', { preset: 'lead' })
+    const light = seedValidBundle(cwd, 'drt_light', { withClaimCoverage: false })
+    writeFileSync(join(light, 'run.md'), '- schema: 2\n- created: 2026-12-27\n- phase: delivery\n')
+    writeFileSync(join(light, 'question.md'), approvedProtocolQuestion())
+    seedClaimTable(light)
+    writeFileSync(join(light, 'protocol.json'), JSON.stringify(approvedProtocol('light', 'on')))
+    const lightRes = await h.runTool('present', {
+      files: [{ path: 'drt_light/final/readable-v1.md' }, { path: 'drt_light/final/v1.md' }],
+    }, lead)
+    assert.equal(lightRes.isError, false, `light 策略只要求 claims 表：${String(lightRes.error?.message)}`)
+
+    const off = seedValidBundle(cwd, 'drt_off', { withClaimCoverage: false })
+    writeFileSync(join(off, 'run.md'), '- schema: 2\n- created: 2026-12-27\n- phase: delivery\n')
+    writeFileSync(join(off, 'question.md'), approvedProtocolQuestion())
+    writeFileSync(join(off, 'protocol.json'), JSON.stringify(approvedProtocol('report', 'off')))
+    const offRes = await h.runTool('present', {
+      files: [{ path: 'drt_off/final/readable-v1.md' }, { path: 'drt_off/final/v1.md' }],
+    }, lead)
+    assert.equal(offRes.isError, false, `claim_verification=off 的 approved protocol 不应被 claim 门误伤：${String(offRes.error?.message)}`)
+
+    const unapproved = seedValidBundle(cwd, 'drt_unapproved', { withClaimCoverage: false })
+    writeFileSync(join(unapproved, 'run.md'), '- schema: 2\n- created: 2026-12-27\n- phase: delivery\n')
+    writeFileSync(join(unapproved, 'protocol.json'), JSON.stringify(approvedProtocol('report', 'off')))
+    const unapprovedRes = await h.runTool('present', {
+      files: [{ path: 'drt_unapproved/final/readable-v1.md' }, { path: 'drt_unapproved/final/v1.md' }],
+    }, lead)
+    assert.equal(unapprovedRes.isError, true, '无 §Decisions protocol 版本与投影的 off 协议不得豁免')
   } finally {
     await h.ctx.fiber.dispose()
   }

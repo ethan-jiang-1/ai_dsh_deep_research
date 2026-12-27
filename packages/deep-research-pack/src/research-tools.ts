@@ -21,6 +21,7 @@ import { getOptionalHostService } from './host/dsh-seam.ts'
 import { safeWorkspaceFilePath, writeWorkspaceFileAtomic } from './method-library-io.ts'
 import { commitFrozenFiles, type FreezeTransactionFile } from './host/freeze-transaction.ts'
 import { readerGateCandidateProblemsOf } from './host/reader-gate-core.ts'
+import { claimCoverageProblemsForBundle, NODE_CLAIM_COVERAGE_IO } from './host/claim-coverage.ts'
 import { durableAgentPresetOf, writeBundleSlugsOf, WRITE_TOOLS } from './lib/events/journal-wire.ts'
 import {
   decisionsLines,
@@ -623,6 +624,17 @@ export function apply(ctx: Context): void {
             if (decoded.value.finalRef !== version) {
               throw new Error(`[RT_INVALID_CLAIMS] review/claims.json 的 finalRef=v${String(decoded.value.finalRef)} 与目标版本 v${version} 不一致`)
             }
+          }
+          const claimCoverage = claimCoverageProblemsForBundle({
+            bundleAbs,
+            qText,
+            readinessPass: true,
+            io: NODE_CLAIM_COVERAGE_IO,
+          })
+          if (claimCoverage.required && claimCoverage.problems.length > 0) {
+            throw new Error(
+              `[RT_CLAIM_VERDICTS_UNMET] 交付前 claim 覆盖未通过（verdict-audit）：${claimCoverage.problems.map(problem => problem.detail).join('；')}；请先调用 review_record_verdicts 补齐当前轮 verdicts`,
+            )
           }
 
           const readableText = readSafeExistingUtf8(cwd, `${bundleRelPrefix}final/readable.md`, `${bundleLabel}/final/readable.md`)

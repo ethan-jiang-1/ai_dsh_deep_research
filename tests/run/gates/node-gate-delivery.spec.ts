@@ -427,7 +427,8 @@ test('BUG-912：整份结构化 audit.md 被围栏包裹 → invalid；正常报
 })
 
 // 负例留证 2026-12-26：M1.1 路径 β — deliveryGate 内容哈希绑定（v3 永不豁免；v2 按契约日断代）。
-test('M1.1 deliveryGate：v3 哈希绑定绿/失配永不豁免 RED + v2 历史断代 PRE-CONTRACT vs 契约期 RED', () => {
+// 2026-12-27 修复：v2 legacy 断代只看交付文件 mtime，run.md created 回拨不再豁免。
+test('M1.1 deliveryGate：v3 哈希绑定绿/失配永不豁免 RED + v2 历史按交付日断代 vs 契约期 RED', () => {
   withCompleteBundle((dir) => {
     const v1Text = '# Final Report v1\n\nVerified claim.\n'
     const v1Sha = createHash('sha256').update(Buffer.from(v1Text, 'utf8')).digest('hex')
@@ -456,7 +457,7 @@ test('M1.1 deliveryGate：v3 哈希绑定绿/失配永不豁免 RED + v2 历史�
     assert.equal(gTamper.status, 'RED', 'v3 内容哈希失配永不豁免')
     assert.match(gTamper.detail, /内容哈希/)
 
-    // 3) v2 声明：早于 READINESS_BINDING_CONTRACT_DATE（含 schema: 2 历史 run）→ PRE-CONTRACT；晚于等于 → RED
+    // 3) v2 声明：交付日早于 READINESS_BINDING_CONTRACT_DATE → PRE-CONTRACT；晚于等于 → RED
     writeFileSync(join(dir, 'final', 'v1.md'), v1Text)
     writeFileSync(join(dir, 'run.md'), '# Run\n\n- schema: 2\n- created: 2026-11-28\n- phase: accepted\n')
     writeFileSync(join(dir, 'review', 'readiness.json'), JSON.stringify({
@@ -467,11 +468,16 @@ test('M1.1 deliveryGate：v3 哈希绑定绿/失配永不豁免 RED + v2 历史�
       at: '2026-11-28T10:00:00Z',
       counts: { critical: 0, major: 0, minor: 0, unverified: 0, rechecked_urls: 1 },
     }))
-    const gLegacyPre = deliveryGate(dir)
+    // created 写旧日期，但夹具 final.md 的 mtime 是当前时间：不得凭可编辑的 created 取得豁免。
+    const gCreatedBackdate = deliveryGate(dir)
+    assert.equal(gCreatedBackdate.status, 'RED', JSON.stringify(gCreatedBackdate))
+    assert.match(gCreatedBackdate.detail, /v2|review_submit_readiness/)
+    // 显式 asOf 仅作历史断代测试注入，等价于旧交付文件的 mtime。
+    const gLegacyPre = deliveryGate(dir, '2026-11-28')
     assert.equal(gLegacyPre.status, 'PRE-CONTRACT', JSON.stringify(gLegacyPre))
 
     writeFileSync(join(dir, 'run.md'), '# Run\n\n- schema: 2\n- created: 2026-12-26\n- phase: accepted\n')
-    const gLegacyRed = deliveryGate(dir)
+    const gLegacyRed = deliveryGate(dir, '2026-12-26')
     assert.equal(gLegacyRed.status, 'RED', JSON.stringify(gLegacyRed))
     assert.match(gLegacyRed.detail, /v2|review_submit_readiness/)
   })

@@ -37,7 +37,10 @@ import {
   STATUSES,
   claimPolicyOf,
   claimVerificationRequired,
+  decisionsProtocolVersionOf,
   protocolGatePolicyOf,
+  protocolVersionIn,
+  sectionOf,
   validateProtocol,
   type BandSpec,
   type ProtocolFinding,
@@ -62,7 +65,10 @@ export {
   STATUSES,
   claimPolicyOf,
   claimVerificationRequired,
+  decisionsProtocolVersionOf,
   protocolGatePolicyOf,
+  protocolVersionIn,
+  sectionOf,
   validateProtocol,
   type BandSpec,
   type ProtocolFinding,
@@ -150,38 +156,6 @@ export function methodAdoptedOf(questionText: unknown): string | null {
   if (section === null) return null
   const line = /^-\s*采用\s*[:：]\s*(.+)$/m.exec(section)
   return line?.[1]?.trim() ?? null
-}
-
-/** 从 question.md 抽「§Decisions」里的 protocol 版本号；缺席 → null。 */
-export function decisionsProtocolVersionOf(questionText: unknown): number | null {
-  const section = sectionOf(questionText, /^##\s*Decisions/m)
-  if (section === null) return null
-  return protocolVersionIn(section)
-}
-
-/** 文本中最高 `protocol: vN` 的 N；缺席 → null（BUG-1067 / BUG-1215）。
- *  §Decisions 模板是 append-only「最新在上」，旧档也可能按时间正序追加；协议修订版本号只增，
- *  取最大值同时兼容两种顺序，不再用「最后一条」把 oldest-first 以外的合法写法判错。 */
-export function protocolVersionIn(text: unknown): number | null {
-  const matches = [...textOfStrict(text).matchAll(/protocol\s*[:：]\s*v(\d+)/gi)]
-  let latest: number | null = null
-  for (const match of matches) {
-    const value = Number(match[1])
-    if (Number.isSafeInteger(value) && (latest === null || value > latest)) latest = value
-  }
-  return latest
-}
-
-/** 取一个 markdown 二级节（从标题行到下一个 `## `）；缺席 → null。 */
-export function sectionOf(text: unknown, heading: RegExp): string | null {
-  const source = textOfStrict(text)
-  // BUG-892：围栏/缩进代码/HTML 注释里的 `## Protocol` 不是节。
-  const lines = maskMarkdownLines(source)
-  const start = lines.findIndex(line => heading.test(line))
-  if (start === -1) return null
-  const rest = lines.slice(start + 1)
-  const end = rest.findIndex(line => /^##\s/.test(line))
-  return (end === -1 ? rest : rest.slice(0, end)).join('\n')
 }
 
 /** plan 的「头」= 首个 `## ` 之前的文本（标题/引用块/头部列表项）；无 `##` → 全文。

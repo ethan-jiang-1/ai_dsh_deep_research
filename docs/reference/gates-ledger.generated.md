@@ -60,7 +60,7 @@
 | `dist-manual-version` | `checks/verify/gates/e-workspace.ts` | dist 导出合同：_dist/安装手册.md 表头版本/tarball 与正文一致性，原 dist-manual-fresh 已并入 | `dist-manual-version-drift`、`dist-manual-fresh-body`、`dist-manual-marker-missing`、`dist-manual-source-missing` |
 | `dist-tarball` | `checks/verify/gates/e-workspace.ts` | 发布制品与 tracked 手册/源包同源及构建指纹新鲜度，原 dist-freshness 已并入；tarball gitignored，缺席时明确 note | NO_CASE：断言对象 = gitignored _dist 制品与 build-manifest（含原 dist-freshness 合并校验）；gates.e2e 副本… |
 | `secrets-untracked` | `checks/verify/gates/f-repo.ts` | tracked 清单零敏感/残留物 + 禁建 .claude/ / CLAUDE.md；gitignore 不作用于已跟踪文件 | `secrets-untracked-claude-leak`、`secrets-untracked-log-leak`、`secrets-untracked-tmp-dir-leak`、`secrets-untracked-underscore-tmp-leak` 等 |
-| `root-layout` | `checks/verify/gates/f-repo.ts` | 根目录 tracked 顶层白名单——2026-12-09 用户指令：结构已成熟，新增根条目必须先商量 | `root-layout-unregistered-root-dir`、`root-layout-unregistered-root-file`、`root-layout-note-unrelated`、`root-layout-ghost-entry` 等 |
+| `root-layout` | `checks/verify/gates/f-repo.ts` | 根目录 tracked 顶层白名单——2026-12-09 用户指令：结构已成熟，新增根条目必须先商量 | `root-layout-unregistered-root-dir`、`root-layout-unregistered-root-file`、`root-layout-untracked-root-dir`、`root-layout-note-unrelated` 等 |
 | `dev-parity` | `checks/verify/gates/f-repo.ts` | dev 通道 = 用户路径的同机制子集，差异有界且登记 | `dev-parity-driver-profile`、`dev-parity-body-profile`、`dev-parity-body-runtime-version`、`dev-parity-body-deleted-version-field` 等 |
 | `host-paths` | `checks/verify/gates/f-repo.ts` | live 面零本机绝对 home 路径——跨环境纪律 | `host-paths-home-leak` |
 | `probe-registry` | `checks/verify/gates/f-repo.ts` | 根 probes/ 的头注与索引保鲜——状态/触发/索引字节一致 | `probe-registry-missing-header` |

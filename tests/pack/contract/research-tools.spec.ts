@@ -85,6 +85,35 @@ const VALID_BRIEF = JSON.stringify({
   boundaries: { verifiedCount: 2, reviewRounds: 1, tierBreakdown: 'A 2', blindspots: [], nextPriorities: ['跟踪 Q1'] },
 }, null, 2)
 
+function writeClaimCoverage(bundle: string, finalRef = 1): void {
+  writeFileSync(join(bundle, 'review', 'claims.json'), JSON.stringify({
+    version: 2,
+    finalRef,
+    claims: [{
+      id: 'C1',
+      text: '结论已由一手源证实',
+      critical: true,
+      topics: ['T1'],
+      evidence: ['evidence/e1.md'],
+      urls: [],
+    }],
+  }))
+  const rawItem = {
+    claim_id: 'C1',
+    verdict: 'supported',
+    quote: '结论已由一手源证实',
+    reason: '与原文一致',
+    rechecked_urls: [],
+    source_tier_ok: true,
+  }
+  writeFileSync(join(bundle, 'review', 'verdicts-r1.json'), JSON.stringify({
+    version: 1,
+    round: 1,
+    batches: [{ session: 'child-1', preset: 'critic', depth: 1, raw: JSON.stringify([rawItem]) }],
+    verdicts: [{ ...rawItem, batch: 0 }],
+  }))
+}
+
 async function mountToolsHarness(observed: Map<string, FakeObservedSession>) {
   const ctx = new Context()
   await mountAgentLoopTestDependencies(ctx, { workingDirectory: true })
@@ -152,6 +181,7 @@ function writeFreezeBundle(ws: string, slug: string, options: {
     join(bundle, 'question.md'),
     options.questionText ?? '## Research Type\nstandard\n## Decisions\n- 2026-12-26 HITL2 定稿（按现稿交付）\n',
   )
+  writeClaimCoverage(bundle)
   return { bundle, finalBytes, finalText }
 }
 
@@ -440,6 +470,7 @@ test('M1.3 bundle_freeze_delivery：标准/quick_factual 正例直过 readerGate
     writeFileSync(join(bundle, 'final', 'readable.md'), VALID_READABLE_WORK)
     writeFileSync(join(bundle, 'final', 'brief.json'), VALID_BRIEF)
     writeFileSync(join(bundle, 'question.md'), '## Research Type\nstandard\n## Decisions\n- 2026-12-26 HITL1 定稿\n')
+    writeClaimCoverage(bundle)
 
     // 鉴权负控
     const authDenied = await executeModelToolFixture(ctx, {
@@ -553,6 +584,45 @@ test('M1.3 bundle_freeze_delivery：标准/quick_factual 正例直过 readerGate
     })
     assert.equal(okQf.isError, false, `quick_factual 冻结应成功：${JSON.stringify(okQf.content)}`)
     assert.equal(readFileSync(join(qfBundle, 'final', 'v1.md'), 'utf8'), '# Quick Answer\n42.\n')
+  } finally {
+    await ctx.fiber.dispose()
+    rmSync(ws, { recursive: true, force: true })
+  }
+})
+
+// 负例留证 2026-12-27：BUG-1267 — bundle_freeze_delivery 必须对 schema:2 非 quick
+// 新契约 run 强制 claim-verdict 覆盖；缺 claims / 缺 verdicts 都不得冻结。
+test('BUG-1267 bundle_freeze_delivery：schema:2 非 quick 缺 claim 表或 verdicts 必须拒绝', async () => {
+  const ws = mkdtempSync(join(tmpdir(), 'dr-rt-freeze-claim-gate-'))
+  const ctx = await mountToolsHarness(new Map())
+  try {
+    const lead = makeAgent('lead-freeze-claim-gate', ws, 'lead')
+    const { bundle } = writeFreezeBundle(ws, 'drt_claim_gate')
+    rmSync(join(bundle, 'review', 'claims.json'))
+    rmSync(join(bundle, 'review', 'verdicts-r1.json'))
+    const call = (tag: string) => executeModelToolFixture(ctx, {
+      callId: ToolCallId(`c-freeze-claim-gate-${tag}`),
+      name: 'bundle_freeze_delivery',
+      arguments: { bundle: 'drt_claim_gate' },
+      agent: lead,
+      signal: new AbortController().signal,
+    })
+
+    const noClaims = await call('no-claims')
+    assert.equal(noClaims.isError, true)
+    assert.match(JSON.stringify(noClaims.content), /RT_CLAIM_VERDICTS_UNMET|claims\.json/)
+    assert.equal(existsSync(join(bundle, 'final', 'v1.md')), false)
+
+    writeClaimCoverage(bundle)
+    rmSync(join(bundle, 'review', 'verdicts-r1.json'))
+    const noVerdicts = await call('no-verdicts')
+    assert.equal(noVerdicts.isError, true)
+    assert.match(JSON.stringify(noVerdicts.content), /RT_CLAIM_VERDICTS_UNMET|verdicts-r1|no-verdicts/)
+    assert.equal(existsSync(join(bundle, 'final', 'v1.md')), false)
+
+    writeClaimCoverage(bundle)
+    const ok = await call('ok')
+    assert.equal(ok.isError, false, `补齐覆盖后应冻结成功：${JSON.stringify(ok.content)}`)
   } finally {
     await ctx.fiber.dispose()
     rmSync(ws, { recursive: true, force: true })

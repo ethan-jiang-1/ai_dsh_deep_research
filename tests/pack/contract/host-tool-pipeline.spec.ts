@@ -630,6 +630,22 @@ test('M1.1 review-readiness-tool（BUG-1254）：Critic 专属签发 v3 哈希�
       finalRef: 2,
       claims: [{ id: 'C1', text: 'claim', critical: true, evidence: ['evidence/e1.md'], urls: ['https://a.example'] }],
     }))
+    const coverageRaw = [{
+      claim_id: 'C1',
+      verdict: 'supported',
+      quote: 'Verified claim',
+      reason: 'ok',
+      rechecked_urls: ['https://a.example'],
+      source_tier_ok: true,
+    }]
+    for (const round of [1, 2]) {
+      writeFileSync(join(bundleDir, 'review', `verdicts-r${round}.json`), JSON.stringify({
+        version: 1,
+        round,
+        batches: [{ session: `child-${round}`, preset: 'critic', depth: 1, raw: JSON.stringify(coverageRaw) }],
+        verdicts: coverageRaw.map(item => ({ ...item, batch: 0 })),
+      }))
+    }
 
     const ctx = new Context()
     await mountAgentLoopTestDependencies(ctx, { workingDirectory: true })
@@ -745,6 +761,60 @@ test('M1.1 review-readiness-tool（BUG-1254）：Critic 专属签发 v3 哈希�
     const toolResultEv = loopEvents.find(ev => ev.type === 'tool/result')
     assert.ok(toolResultEv !== undefined, 'AgentLoop 应产出 tool/result 事件')
     assertCanonicalEvent(toolResultEv)
+
+    // BUG-1267：schema:2 非 quick 的 readiness=PASS 必须过 claim-verdict 覆盖前置；
+    // 缺 verdicts 不得签发，补齐同一轮 verdicts 后才可落盘 v3。
+    const coverageDir = join(ws, 'drt_rr_coverage')
+    mkdirSync(join(coverageDir, 'review'), { recursive: true })
+    writeFileSync(join(coverageDir, 'question.md'), '## Research Type\nstandard\n## Decisions\n- HITL2 定稿\n')
+    writeFileSync(join(coverageDir, 'final.md'), finalContent)
+    writeFileSync(join(coverageDir, 'review.md'), '# Review\n\n## readiness: PASS\n')
+    writeFileSync(join(coverageDir, 'review', 'claims.json'), JSON.stringify({
+      version: 2,
+      finalRef: 1,
+      claims: [{ id: 'C1', text: 'Verified claim', critical: true, topics: ['T1'], evidence: ['evidence/e1.md'], urls: [] }],
+    }))
+    const coverageArgs = {
+      bundle: 'drt_rr_coverage',
+      readiness: 'PASS',
+      conditional: false,
+      round: 1,
+      counts: { critical: 0, major: 0, minor: 0, unverified: 0, rechecked_urls: 0 },
+    }
+    const missingCoverage = await executeModelToolFixture(ctx, {
+      callId: ToolCallId('c-rr-coverage-missing'),
+      name: 'review_submit_readiness',
+      arguments: coverageArgs,
+      agent: criticAgent,
+      signal: new AbortController().signal,
+    })
+    assert.equal(missingCoverage.isError, true)
+    assert.match(JSON.stringify(missingCoverage.content), /RR_CLAIM_VERDICTS_UNMET|verdicts-r1|no-verdicts/)
+    assert.equal(existsSync(join(coverageDir, 'review', 'readiness.json')), false)
+
+    const rawCoverageItem = {
+      claim_id: 'C1',
+      verdict: 'supported',
+      quote: 'Verified claim',
+      reason: 'ok',
+      rechecked_urls: [],
+      source_tier_ok: true,
+    }
+    writeFileSync(join(coverageDir, 'review', 'verdicts-r1.json'), JSON.stringify({
+      version: 1,
+      round: 1,
+      batches: [{ session: 'child-coverage', preset: 'critic', depth: 1, raw: JSON.stringify([rawCoverageItem]) }],
+      verdicts: [{ ...rawCoverageItem, batch: 0 }],
+    }))
+    const coverageOk = await executeModelToolFixture(ctx, {
+      callId: ToolCallId('c-rr-coverage-ok'),
+      name: 'review_submit_readiness',
+      arguments: coverageArgs,
+      agent: criticAgent,
+      signal: new AbortController().signal,
+    })
+    assert.equal(coverageOk.isError, false, `补齐覆盖后应签发：${JSON.stringify(coverageOk.content)}`)
+    assert.equal(existsSync(join(coverageDir, 'review', 'readiness.json')), true)
 
     await ctx.fiber.dispose()
   } finally {

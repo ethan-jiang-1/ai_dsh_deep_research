@@ -2,7 +2,7 @@
  * Host 共享：bundle 的契约纪元 / 交付日与 readiness v3 内容绑定断代。
  *
  * 门 A（checks）与 present 守卫共用同一断代判据；v3 永不豁免，历史 v2 只按
- * `epochDateOf(bundleDir)` 在契约日前放行，不翻旧账。
+ * `deliveryDate(bundleDir)`（交付文件 mtime，不由 run.md 的 `created` 控制）在契约日前放行。
  */
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
@@ -25,7 +25,13 @@ export function deliveryDate(bundleDir: string): string | null {
 export function contractEpochOf(bundleDir: string): string | null {
   const p = join(bundleDir, 'run.md')
   if (!existsSync(p)) return null
-  const m = /^\s*[-*]?\s*contract\s*[:：]\s*(\d{4}-\d{2}-\d{2})\b/m.exec(maskMarkdownText(readFileSync(p, 'utf8')))
+  return contractEpochFromText(readFileSync(p, 'utf8'))
+}
+
+/** 从 run.md 文本解析 `contract:`（无合法日期 = ''，无 run.md = null）。 */
+export function contractEpochFromText(text: string | null | undefined): string | null {
+  if (typeof text !== 'string') return null
+  const m = /^\s*[-*]?\s*contract\s*[:：]\s*(\d{4}-\d{2}-\d{2})\b/m.exec(maskMarkdownText(text))
   return m?.[1] ?? ''
 }
 
@@ -37,7 +43,13 @@ const SCHEMA_LINE_RE = /^\s*[-*]?\s*(?:\*\*)?schema(?:\*\*)?\s*[:：]\s*(.*?)\s*
 export function runSchemaOf(bundleDir: string): number | null {
   const p = join(bundleDir, 'run.md')
   if (!existsSync(p)) return null
-  const m = SCHEMA_LINE_RE.exec(maskMarkdownText(readFileSync(p, 'utf8')))
+  return runSchemaFromText(readFileSync(p, 'utf8'))
+}
+
+/** 从 run.md 文本解析 `schema:`（无本行 = null，非法 = NaN）。 */
+export function runSchemaFromText(text: string | null | undefined): number | null {
+  if (typeof text !== 'string') return null
+  const m = SCHEMA_LINE_RE.exec(maskMarkdownText(text))
   if (m === null) return null
   const rawSchema = (m[1] ?? '').replace(/\s*#.*$/u, '').trim()
   return /^\d+$/u.test(rawSchema) ? Number(rawSchema) : Number.NaN
@@ -64,11 +76,10 @@ export const READINESS_BINDING_CONTRACT_DATE = '2026-12-26'
 
 /**
  * 历史 v2 `review/readiness.json` 内容绑定断代判定：
- * 按 `epochDateOf(bundleDir)`（schema: 2 读 `created:`，旧场读 `contract:`，无 run.md 回退 `deliveryDate`）
- * 对照 `READINESS_BINDING_CONTRACT_DATE`；v3 声明永不调用本豁免。
+ * 只按 `deliveryDate(bundleDir)`（final.md mtime 族）对照 `READINESS_BINDING_CONTRACT_DATE`。
+ * run.md 的 `created:` 可由 Lead 的通用写工具编辑，不能当豁免凭据；v3 声明永不调用本豁免。
  */
 export function isPreReadinessBindingContract(bundleDir: string, asOf?: string | null): boolean {
-  const epoch = epochDateOf(bundleDir)
-  const date = asOf ?? (epoch === null ? deliveryDate(bundleDir) : epoch === '' ? '9999-12-31' : epoch)
+  const date = typeof asOf === 'string' && asOf !== '' ? asOf : deliveryDate(bundleDir)
   return date !== null && date < READINESS_BINDING_CONTRACT_DATE
 }
