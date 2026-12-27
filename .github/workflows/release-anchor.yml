@@ -25,6 +25,11 @@ jobs:
         with:
           fetch-depth: 1
 
+      # Redirect the Node compile cache (enabled by pnpm and TypeScript) off
+      # the root partition's /tmp before the first pnpm call in this lane.
+      - name: Redirect Node compile cache to runner temp
+        run: echo "NODE_COMPILE_CACHE=${{ runner.temp }}/node-compile-cache" >> "$GITHUB_ENV"
+
       - name: Set up pnpm
         uses: pnpm/action-setup@v6
         with:

@@ -265,6 +265,7 @@ fresh clone 一次性准备（submodule / `pnpm install` / `source tools/env.sh`
 - **换 pin 后先构建**：`bash tools/build/vendor-build.sh --clean`（全流程 = [bumping-vendor-pin 技能](../../.agents/skills/bumping-vendor-pin/SKILL.md) §2/§4）。
 - **run 通道**：`node tools/channel/run-driver.ts up`（底层 = `bash tools/channel/boot-run.sh`），用法见 [run-ops.md](./run-ops.md)。
 - **提交门禁**：`source tools/env.sh` 幂等启用 `tools/hooks/pre-commit` 与 `tools/hooks/pre-push`（commit = `set -euo pipefail` + 暂存面改动路由与静默背压——改 `packages/deep-research-pack/src/**` 自动带上 `semantic-guardrails`，红灯或 `executed_tests == 0` 即拦 commit，`PRE_COMMIT_FULL=1` 可跑全量；push 前只跑增量 `pnpm typecheck`，全量归 Push CI，教训见 [agent-friendly-polish Note 教训 4](../../notes/archived/process/2026-09-24-agent-friendly-polish.md)）；应急 `--no-verify` 须在 commit message 说明跳过的面与理由。
+- **模块编译缓存**：`tools/env.sh`、`tools/hooks/pre-commit` 与 `tools/hooks/pre-push` 在 `NODE_COMPILE_CACHE` 未设置时默认注入 `${XDG_CACHE_HOME:-$HOME/.cache}/node-compile-cache`（保留既有覆写与空串关闭，不执行 `mkdir`）；CI 经 `.github/actions/setup-vendor/action.yml` 与 `.github/workflows/release-anchor.yml` 重定向到 `${{ runner.temp }}/node-compile-cache`（不做 `actions/cache` 持久化；决策与重评估条件 = [NODE_COMPILE_CACHE Note](../../notes/implemented/process/2026-12-27-node-compile-cache-adoption.md)）。
 
 ## 4. 收尾程序（同 diff，五件）
 

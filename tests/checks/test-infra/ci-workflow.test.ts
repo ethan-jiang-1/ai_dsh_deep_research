@@ -13,7 +13,14 @@ import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { ciWorkflowRunProblems, eventKeys, executedSmokeFiles, jobIds, parseWorkflow } from '../../../checks/lib/test-infra/ci-workflow.ts'
+import {
+  ciWorkflowRunProblems,
+  compileCacheRedirectProblems,
+  eventKeys,
+  executedSmokeFiles,
+  jobIds,
+  parseWorkflow,
+} from '../../../checks/lib/test-infra/ci-workflow.ts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 
@@ -291,4 +298,150 @@ test('CI vendor 缓存键路径与后置完整性校验：单一 composite actio
     assert.ok(workflowsUsingSetupAction.has(expectedWorkflow), `${expectedWorkflow} 必须使用 ./.github/actions/setup-vendor`)
   }
   assert.ok(setupActionRefs >= 7, `防空语料：只扫描到 ${setupActionRefs} 处 setup-vendor 引用（预期 >= 7）`)
+})
+
+test('CI NODE_COMPILE_CACHE 契约：setup-vendor 与全部 Node workflow 在首个 pnpm/node 前重定向到 runner.temp 且禁 actions/cache', () => {
+  const setupActionText = readFileSync(join(ROOT, '.github', 'actions', 'setup-vendor', 'action.yml'), 'utf8')
+  const workflowsDir = join(ROOT, '.github', 'workflows')
+  const workflows = readdirSync(workflowsDir)
+    .filter(f => f.endsWith('.yml'))
+    .sort()
+    .map(file => ({ file, text: readFileSync(join(workflowsDir, file), 'utf8') }))
+  const result = compileCacheRedirectProblems({ setupActionText, workflows })
+  assert.ok(result.checkedNodeJobs >= 10, `防空语料：扫描到的 Node/pnpm job 过少（${result.checkedNodeJobs}）`)
+  assert.deepEqual(result.problems, [], result.problems.join('\n'))
+})
+
+test('CI NODE_COMPILE_CACHE 变异矩阵：缺失/缺 shell/顺序错/错目标/actions-cache 均判红，纯 shell job 放行', () => {
+  const validAction = `name: setup-vendor
+runs:
+  using: composite
+  steps:
+    - name: Redirect Node compile cache to runner temp
+      shell: bash
+      run: echo "NODE_COMPILE_CACHE=\${{ runner.temp }}/node-compile-cache" >> "$GITHUB_ENV"
+    - name: Set up pnpm
+      uses: pnpm/action-setup@v6
+`
+  const pureShellWorkflow = `on: push
+jobs:
+  all-checks-passed:
+    runs-on: ubuntu-latest
+    steps:
+      - name: All checks passed
+        run: echo "ok"
+`
+  const pureResult = compileCacheRedirectProblems({
+    setupActionText: validAction,
+    workflows: [{ file: 'pure.yml', text: pureShellWorkflow }],
+  })
+  assert.equal(pureResult.checkedNodeJobs, 0)
+  assert.deepEqual(pureResult.problems, [])
+
+  const badActionCases: ReadonlyArray<[string, string]> = [
+    ['missing-redirect', `name: setup-vendor
+runs:
+  using: composite
+  steps:
+    - name: Set up pnpm
+      uses: pnpm/action-setup@v6
+`],
+    ['missing-shell-bash', `name: setup-vendor
+runs:
+  using: composite
+  steps:
+    - name: Redirect Node compile cache to runner temp
+      run: echo "NODE_COMPILE_CACHE=\${{ runner.temp }}/node-compile-cache" >> "$GITHUB_ENV"
+    - name: Set up pnpm
+      uses: pnpm/action-setup@v6
+`],
+    ['after-pnpm-setup', `name: setup-vendor
+runs:
+  using: composite
+  steps:
+    - name: Set up pnpm
+      uses: pnpm/action-setup@v6
+    - name: Redirect Node compile cache to runner temp
+      shell: bash
+      run: echo "NODE_COMPILE_CACHE=\${{ runner.temp }}/node-compile-cache" >> "$GITHUB_ENV"
+`],
+    ['wrong-target-tmp', `name: setup-vendor
+runs:
+  using: composite
+  steps:
+    - name: Redirect
+      shell: bash
+      run: echo "NODE_COMPILE_CACHE=/tmp/node-compile-cache" >> "$GITHUB_ENV"
+    - name: Set up pnpm
+      uses: pnpm/action-setup@v6
+`],
+    ['wrong-target-workspace-runtime', `name: setup-vendor
+runs:
+  using: composite
+  steps:
+    - name: Redirect
+      shell: bash
+      run: echo "NODE_COMPILE_CACHE=\${{ github.workspace }}/runtime/node-compile-cache" >> "$GITHUB_ENV"
+    - name: Set up pnpm
+      uses: pnpm/action-setup@v6
+`],
+    ['cached-via-actions-cache', `name: setup-vendor
+runs:
+  using: composite
+  steps:
+    - name: Redirect
+      shell: bash
+      run: echo "NODE_COMPILE_CACHE=\${{ runner.temp }}/node-compile-cache" >> "$GITHUB_ENV"
+    - name: Bad cache
+      uses: actions/cache@v4
+      with:
+        path: \${{ runner.temp }}/node-compile-cache
+        key: bad
+    - name: Set up pnpm
+      uses: pnpm/action-setup@v6
+`],
+  ]
+  for (const [label, actionText] of badActionCases) {
+    const res = compileCacheRedirectProblems({ setupActionText: actionText, workflows: [] })
+    assert.ok(res.problems.length > 0, `action 变异 ${label} 应判红`)
+  }
+
+  const badWorkflowCases: ReadonlyArray<[string, string]> = [
+    ['node-before-setup-vendor', `jobs:
+  build:
+    steps:
+      - run: node checks/release/release-check.ts
+      - uses: ./.github/actions/setup-vendor
+`],
+    ['standalone-missing-redirect', `jobs:
+  anchor:
+    steps:
+      - uses: pnpm/action-setup@v6
+      - run: node checks/release/release-check.ts
+`],
+    ['workflow-wrong-target', `jobs:
+  anchor:
+    steps:
+      - run: echo "NODE_COMPILE_CACHE=/tmp/node-compile-cache" >> "$GITHUB_ENV"
+      - uses: pnpm/action-setup@v6
+`],
+    ['workflow-actions-cache', `jobs:
+  anchor:
+    steps:
+      - run: echo "NODE_COMPILE_CACHE=\${{ runner.temp }}/node-compile-cache" >> "$GITHUB_ENV"
+      - uses: actions/cache@v4
+        with:
+          path: |
+            /tmp/node-compile-cache
+          key: bad
+      - uses: pnpm/action-setup@v6
+`],
+  ]
+  for (const [label, wfText] of badWorkflowCases) {
+    const res = compileCacheRedirectProblems({
+      setupActionText: validAction,
+      workflows: [{ file: `${label}.yml`, text: wfText }],
+    })
+    assert.ok(res.problems.length > 0, `workflow 变异 ${label} 应判红`)
+  }
 })

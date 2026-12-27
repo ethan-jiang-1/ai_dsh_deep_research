@@ -6,6 +6,15 @@
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)" || { echo "pre-commit: 不在 git 仓库内？" >&2; exit 1; }
 
+# 0) 项目级 Node 编译缓存：IDE/新终端未 source tools/env.sh 时同样命中缓存（不覆写既有值，不建目录）。
+if [ -z "${NODE_COMPILE_CACHE+x}" ]; then
+  _ncc_base="${XDG_CACHE_HOME:-${HOME:+$HOME/.cache}}"
+  case "$_ncc_base" in
+    /*) export NODE_COMPILE_CACHE="${_ncc_base%/}/node-compile-cache" ;;
+  esac
+  unset _ncc_base
+fi
+
 # 1) whitespace / 冲突标记 / CRLF + 只读/冻结/凭据写边界在暂存面即拦。
 git diff --cached --check || { echo "pre-commit: 暂存面有空白/冲突标记问题（git diff --cached --check）——修完再提" >&2; exit 1; }
 node tools/hooks/write-boundary-check.ts || { echo "pre-commit: 触发仓库写边界守卫——commit 已拦" >&2; exit 1; }

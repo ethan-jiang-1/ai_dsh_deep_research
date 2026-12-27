@@ -1,7 +1,7 @@
 # 首次启动（Fresh-Clone Bootstrap）
 
 > 层：指南（tutorial）。回答「刚 clone 完本仓，按什么顺序把 L0 回归、vendor 产物、开发通道与提交钩子全部跑通」。
-> 日常开发闭环与按改动面选测试见 [dev-loop.md](./dev-loop.md)；启动研究 run 与排障见 [run-ops.md](./run-ops.md)；Node 基线决策见 [nvmrc Note](../../notes/implemented/process/2026-12-13-nvmrc-and-bootstrap-node-floor.md)。
+> 日常开发闭环与按改动面选测试见 [dev-loop.md](./dev-loop.md)；启动研究 run 与排障见 [run-ops.md](./run-ops.md)；Node 基线决策见 [nvmrc Note](../../notes/implemented/process/2026-12-13-nvmrc-and-bootstrap-node-floor.md) · [NODE_COMPILE_CACHE Note](../../notes/implemented/process/2026-12-27-node-compile-cache-adoption.md)。
 
 ## 1. 环境接管与最小 keyless 预检（无需 vendor 构建）
 
@@ -21,7 +21,7 @@ pnpm verify
 - 版本下限的人类副本、bootstrap 判定与发布手册同源由 `prereq-sync` 门禁把守；决定与反证见 [接手体检 GAP 收口 Note](../../notes/implemented/process/2026-12-16-handover-prereq-sync-doctor-scope.md)。
 
 - `pnpm install` 以 `link:vendor/dsh/...` 解析工作区依赖（受 `vendor-links` 门禁校验）。
-- `source tools/env.sh` 幂等完成三件事：① 将 `DSH_HOME` 指向 `runtime/harness-home`（数据面隔离，不动日用 `~/.dsh`）；② 拦截裸 `dsh` 指向本仓 `vendor/dsh` 源码（代码面隔离）；③ 激活 `tools/hooks/pre-commit` / `pre-push`（`hooks-active` 门禁校验）。
+- `source tools/env.sh` 幂等完成四件事：① 将 `DSH_HOME` 指向 `runtime/harness-home`（数据面隔离，不动日用 `~/.dsh`）；② 拦截裸 `dsh` 指向本仓 `vendor/dsh` 源码（代码面隔离）；③ 激活 `tools/hooks/pre-commit` / `pre-push`（`hooks-active` 门禁校验）；④ 在 `NODE_COMPILE_CACHE` 未设置时将其默认指向 `${XDG_CACHE_HOME:-$HOME/.cache}/node-compile-cache`（保留既有覆写与 CI `runner.temp` 注入，不执行 `mkdir`，`NODE_DISABLE_COMPILE_CACHE=1` 可关闭；direnv 用户可选在本地保留未跟踪 `.envrc`）。
 - `research-workspace/` 是 gitignored 的本地工作区占位；`snapshots/replay/research-face` 的 `workspace` 声明会校验它在仓内存在，因此 clean clone 跑 L0 前必须建空目录（CI 由 `setup-vendor` 的 `prepare-replay-workspace` 建同一目录；运行通道仍按需补登真实会话/工作区）。
 - `pnpm test` 的 spec/checks 面会解析 pack 的 vendor peer 包与原生 addon，需要 §2 的 vendor 构建产物；`pnpm verify` 不依赖它。CI 的 `setup-vendor` 也先恢复/构建 vendor 再跑 test。
 - **一键预检**：`bash tools/build/bootstrap.sh --check` 检查 Node/pnpm/git、submodule、依赖、vendor 与本包构建产物、`node-addon-require-builtin` 原生插件、env 与凭据状态；不带 `--check` 时幂等补齐缺件。注意 `bootstrap.sh --check` 检查的是**源码开发态就绪度**（profile 由 `run-driver.ts up` 首次装配），而 `dsh-deep-research-doctor` 检查的是**已装配 profile** 的完整性（源码态验证可运行 `node packages/deep-research-pack/scripts/doctor.mjs --home runtime/harness-home --install-anchor vendor/dsh`）。
@@ -62,3 +62,4 @@ node tools/channel/run-driver.ts up
 | 机制基线 CLI | `pnpm dsh` 或 `source tools/env.sh` 后的 `dsh` | 钉住 `vendor/dsh` 源码，全局 `which dsh` 不作依据 |
 | 端口分配 | `3080` 开发 GUI · `3081` 让渡外部项目（勿占） · `3083` run 通道缺省 · `3084` 观察窗 | 防止本地并发撞口（冒烟端口由 `port-exclusive` 把守） |
 | 提交门禁 | `tools/hooks/pre-commit`（`git diff --cached --check` + 写边界守卫 + 暂存面路由门禁/测试；`PRE_COMMIT_FULL=1` 强制全量） | 红灯拦 commit；应急 `--no-verify` 须在 commit message 写明理由 |
+| 模块编译缓存 | `NODE_COMPILE_CACHE` 默认 `${XDG_CACHE_HOME:-$HOME/.cache}/node-compile-cache`（CI 指向 `${{ runner.temp }}/node-compile-cache`） | 短命 Node/pnpm/tsx 入口提速且不污染工作区；不加速 `tsc`，与 `NODE_V8_COVERAGE` 自动互斥，`NODE_DISABLE_COMPILE_CACHE=1` 可关 |

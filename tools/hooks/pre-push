@@ -7,6 +7,15 @@
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)" || { echo "pre-push: 不在 git 仓库内？" >&2; exit 1; }
 
+# 0) 项目级 Node 编译缓存：IDE/新终端未 source tools/env.sh 时同样命中缓存（不覆写既有值，不建目录）。
+if [ -z "${NODE_COMPILE_CACHE+x}" ]; then
+  _ncc_base="${XDG_CACHE_HOME:-${HOME:+$HOME/.cache}}"
+  case "$_ncc_base" in
+    /*) export NODE_COMPILE_CACHE="${_ncc_base%/}/node-compile-cache" ;;
+  esac
+  unset _ncc_base
+fi
+
 # POSIX 降权让路（与测试/门禁同口径 nice 10，避免 push 前 tsc 挤占宿主与浏览器；DR_TEST_NICE=0 可关闭）
 # BUG-1203：与 worker-budget.resolveTargetNice 同一正本——垃圾值/越界回落 10，合法 1..19 原样。
 nice_target="$(node -e 'import("./checks/lib/test-infra/worker-budget.ts").then(m => process.stdout.write(String(m.resolveTargetNice(process.env) ?? 0)))' 2>/dev/null || echo 10)"

@@ -21,6 +21,9 @@ export interface CommandSegment {
 /** 工作流的一步（`run` 缺失 = null；`rawIf` 保留原始 YAML 值给条件判定）。 */
 export interface WorkflowStep {
   name: string
+  uses: string | null
+  shell: string | null
+  with: Record<string, unknown> | null
   if: string
   rawIf: unknown
   continueOnError: boolean
@@ -207,12 +210,9 @@ const WRAPPERS = new Set(['env', 'command', 'sudo', 'time', 'exec', 'nohup'])
 const isKnownFailure = (cmd: string): boolean => /^(?:false|!\s*true|exit(?:\s+[1-9]\d*)?)$/.test(cmd.trim())
 const isUnconditionalExit = (cmd: string): boolean => /^(?:exit(?:\s+\d+)?|return(?:\s+\d+)?)$/.test(cmd.trim())
 
-function smokeFilesOfSegment(rawSegment: string): string[] {
-  const trimmed = rawSegment.trim()
-  // `! cmd` 会把失败反转为 0，不构成失败传播
-  if (/^!(?:\s|$)/.test(trimmed)) return []
-  // 复合控制块（如 `if false; then ...`）首段带 `if false` 时整行不计
-  let words = quoteAwareWords(trimmed)
+/** 剥除前导分组括号、环境变量赋值与 shell wrapper，返回可判命令词表。 */
+function stripCommandPrefix(rawSegment: string): string[] {
+  let words = quoteAwareWords(rawSegment.trim())
   while (words[0] === '(' || words[0] === '{') words = words.slice(1)
   while (words.at(-1) === ')' || words.at(-1) === '}') words = words.slice(0, -1)
   const headWord = words[0]
@@ -224,6 +224,14 @@ function smokeFilesOfSegment(rawSegment: string): string[] {
     if (WRAPPERS.has(words[0] ?? '')) { words = words.slice(1); continue }
     break
   }
+  return words
+}
+
+function smokeFilesOfSegment(rawSegment: string): string[] {
+  const trimmed = rawSegment.trim()
+  // `! cmd` 会把失败反转为 0，不构成失败传播
+  if (/^!(?:\s|$)/.test(trimmed)) return []
+  const words = stripCommandPrefix(trimmed)
   if (words.length === 0) return []
   if ((words[0] ?? '').split('/').pop() !== 'node') return []
   return words.slice(1)
@@ -234,10 +242,20 @@ function smokeFilesOfSegment(rawSegment: string): string[] {
     .filter((word): word is string => word !== null)
 }
 
-/**
- * 解析工作流 YAML（语法错或重复键 → yamlErrors 非空，events/jobs 置空 fail-closed）。
- */
-export function parseWorkflow(text: unknown): ParsedWorkflow {
+function mapWorkflowStep(rawStep: Record<string, unknown>): WorkflowStep {
+  return {
+    name: typeof rawStep.name === 'string' ? rawStep.name : '',
+    uses: typeof rawStep.uses === 'string' ? rawStep.uses : null,
+    shell: typeof rawStep.shell === 'string' ? rawStep.shell : null,
+    with: isRecord(rawStep.with) ? rawStep.with : null,
+    if: textOf(rawStep.if),
+    rawIf: rawStep.if,
+    continueOnError: isTrueExpr(rawStep['continue-on-error']),
+    run: typeof rawStep.run === 'string' ? rawStep.run : null,
+  }
+}
+
+function parseYamlRoot(text: unknown): { root: Record<string, unknown> | null; yamlErrors: string[] } {
   const doc = yaml.parseDocument(textOf(text), { uniqueKeys: true, prettyErrors: false })
   const tagErrors: string[] = []
   yaml.visit(doc, {
@@ -250,13 +268,32 @@ export function parseWorkflow(text: unknown): ParsedWorkflow {
   })
   if (doc.errors.length > 0 || tagErrors.length > 0) {
     return {
-      events: [],
-      jobs: [],
+      root: null,
       yamlErrors: [...doc.errors.map((err: { message: string }) => err.message), ...tagErrors],
     }
   }
   const root = doc.toJS({ maxAliasCount: 50 })
-  if (!isRecord(root)) return { events: [], jobs: [], yamlErrors: [] }
+  return { root: isRecord(root) ? root : null, yamlErrors: [] }
+}
+
+/**
+ * 解析 composite action YAML 的 `runs.steps`（语法错或重复键 → yamlErrors 非空，steps 置空 fail-closed）。
+ */
+export function parseCompositeActionSteps(text: unknown): { steps: WorkflowStep[]; yamlErrors: string[] } {
+  const { root, yamlErrors } = parseYamlRoot(text)
+  if (yamlErrors.length > 0) return { steps: [], yamlErrors }
+  const runs = root !== null && isRecord(root.runs) ? root.runs : null
+  const rawSteps: unknown[] = runs !== null && Array.isArray(runs.steps) ? runs.steps : []
+  return { steps: rawSteps.filter(isRecord).map(mapWorkflowStep), yamlErrors: [] }
+}
+
+/**
+ * 解析工作流 YAML（语法错或重复键 → yamlErrors 非空，events/jobs 置空 fail-closed）。
+ */
+export function parseWorkflow(text: unknown): ParsedWorkflow {
+  const { root, yamlErrors } = parseYamlRoot(text)
+  if (yamlErrors.length > 0) return { events: [], jobs: [], yamlErrors }
+  if (root === null) return { events: [], jobs: [], yamlErrors: [] }
 
   // YAML 1.1 历史兼容里裸 `on` 常被当布尔，yaml@2 默认 YAML 1.2 为字符串 `"on"`；防御性兼顾只在其一存在时读取
   const rawOn = Object.prototype.hasOwnProperty.call(root, 'on') ? root.on : undefined
@@ -271,20 +308,13 @@ export function parseWorkflow(text: unknown): ParsedWorkflow {
     const conditional = hasIf && !disabled && normalizeExpression(rawJob.if) !== '' && !isAlwaysExpr(rawJob.if)
     const continueOnError = isTrueExpr(rawJob['continue-on-error'])
     const rawSteps: unknown[] = Array.isArray(rawJob.steps) ? rawJob.steps : []
-    const steps: WorkflowStep[] = rawSteps.filter(isRecord).map(rawStep => ({
-      name: typeof rawStep.name === 'string' ? rawStep.name : '',
-      if: textOf(rawStep.if),
-      rawIf: rawStep.if,
-      continueOnError: isTrueExpr(rawStep['continue-on-error']),
-      run: typeof rawStep.run === 'string' ? rawStep.run : null,
-    }))
     jobs.push({
       id,
       needs: extractNeeds(rawJob.needs),
       disabled,
       conditional,
       continueOnError,
-      steps,
+      steps: rawSteps.filter(isRecord).map(mapWorkflowStep),
     })
   }
   return { events, jobs, yamlErrors: [] }
@@ -385,4 +415,121 @@ export function ciWorkflowRunProblems(text: unknown, workflowLabel = 'workflow')
     }
   }
   return problems
+}
+
+/** 单个 CI 工作流文件文本输入。 */
+export interface CompileCacheWorkflowFile {
+  readonly file: string
+  readonly text: unknown
+}
+
+/** `compileCacheRedirectProblems` 的输入。 */
+export interface CompileCacheCheckInput {
+  readonly setupActionText: unknown
+  readonly workflows: readonly CompileCacheWorkflowFile[]
+}
+
+/** `compileCacheRedirectProblems` 的结果（`checkedNodeJobs` 用于防空语料）。 */
+export interface CompileCacheCheckResult {
+  readonly checkedNodeJobs: number
+  readonly problems: string[]
+}
+
+const COMPILE_CACHE_REDIRECT_RE = /NODE_COMPILE_CACHE=\$\{\{\s*runner\.temp\s*\}\}\/node-compile-cache["']?\s*>>\s*["']?\$GITHUB_ENV["']?/
+
+function isValidCompileCacheRedirectStep(step: WorkflowStep, requireBashShell: boolean): boolean {
+  if (typeof step.run !== 'string') return false
+  if (requireBashShell && step.shell !== 'bash') return false
+  return activeShellLines(step.run).some(line => COMPILE_CACHE_REDIRECT_RE.test(line))
+}
+
+function stepInvokesNodeOrPnpm(step: WorkflowStep): boolean {
+  if (step.uses !== null && (step.uses.startsWith('pnpm/action-setup@') || step.uses.startsWith('actions/setup-node@'))) {
+    return true
+  }
+  if (typeof step.run !== 'string') return false
+  for (const line of activeShellLines(step.run)) {
+    for (const seg of splitCommands(line)) {
+      const cmd = (stripCommandPrefix(seg.command)[0] ?? '').split('/').pop()
+      if (cmd === 'node' || cmd === 'pnpm') return true
+    }
+  }
+  return false
+}
+
+function collectCompileCacheStepViolations(label: string, steps: readonly WorkflowStep[], problems: string[]): void {
+  for (const step of steps) {
+    const stepLabel = step.name === '' ? label : `${label} / ${step.name}`
+    if (typeof step.run === 'string') {
+      for (const line of activeShellLines(step.run)) {
+        if (!line.includes('NODE_COMPILE_CACHE=')) continue
+        const occurrences = line.split('NODE_COMPILE_CACHE=').length - 1
+        if (occurrences !== 1 || !COMPILE_CACHE_REDIRECT_RE.test(line)) {
+          problems.push(`${stepLabel}: NODE_COMPILE_CACHE 必须且只能写入 \${{ runner.temp }}/node-compile-cache >> "$GITHUB_ENV"，实际：${line}`)
+        }
+      }
+    }
+    const cachePath = step.with?.path
+    if (
+      step.uses !== null
+      && step.uses.startsWith('actions/cache@')
+      && typeof cachePath === 'string'
+      && cachePath.includes('node-compile-cache')
+    ) {
+      problems.push(`${stepLabel}: 禁止用 actions/cache 跨 job 持久化 node-compile-cache`)
+    }
+  }
+}
+
+/**
+ * 校验 `setup-vendor` composite action 与全部 CI 工作流的 `NODE_COMPILE_CACHE` 重定向契约：
+ * - 统一写 `${{ runner.temp }}/node-compile-cache >> "$GITHUB_ENV"`（composite action 须显式 `shell: bash`）；
+ * - 注入时机严格早于首个 `pnpm`/`node` 调用；
+ * - 禁止指向 `/tmp`、工作区或其它非 `runner.temp` 目标，禁止 `actions/cache` 持久化编译缓存；
+ * - 纯 shell job（无 `setup-vendor` 且无 `pnpm`/`node`）跳过。
+ */
+export function compileCacheRedirectProblems(input: CompileCacheCheckInput): CompileCacheCheckResult {
+  const problems: string[] = []
+  const setupAction = parseCompositeActionSteps(input.setupActionText)
+  if (setupAction.yamlErrors.length > 0) {
+    for (const msg of setupAction.yamlErrors) problems.push(`setup-vendor/action.yml: YAML 解析失败——${msg}`)
+  } else if (setupAction.steps.length === 0) {
+    problems.push('setup-vendor/action.yml: runs.steps 为空——无法校验 NODE_COMPILE_CACHE 重定向')
+  } else {
+    collectCompileCacheStepViolations('setup-vendor/action.yml', setupAction.steps, problems)
+    const redirectIdx = setupAction.steps.findIndex(step => isValidCompileCacheRedirectStep(step, true))
+    const firstNodeIdx = setupAction.steps.findIndex(stepInvokesNodeOrPnpm)
+    if (redirectIdx === -1) {
+      problems.push('setup-vendor/action.yml: 缺少带 shell: bash 的 NODE_COMPILE_CACHE=${{ runner.temp }}/node-compile-cache >> "$GITHUB_ENV" 步骤')
+    } else if (firstNodeIdx !== -1 && redirectIdx >= firstNodeIdx) {
+      problems.push(`setup-vendor/action.yml: NODE_COMPILE_CACHE 重定向步骤（index ${redirectIdx}）必须严格早于首个 pnpm/node 步骤（index ${firstNodeIdx}）`)
+    }
+  }
+
+  let checkedNodeJobs = 0
+  for (const wf of input.workflows) {
+    const parsed = parseWorkflow(wf.text)
+    if (parsed.yamlErrors.length > 0) {
+      for (const msg of parsed.yamlErrors) problems.push(`${wf.file}: YAML 解析失败——${msg}`)
+      continue
+    }
+    for (const job of parsed.jobs) {
+      const label = `${wf.file} [job=${job.id}]`
+      collectCompileCacheStepViolations(label, job.steps, problems)
+      const setupVendorIdx = job.steps.findIndex(step => step.uses === './.github/actions/setup-vendor')
+      const redirectIdx = job.steps.findIndex(step => isValidCompileCacheRedirectStep(step, false))
+      const firstNodeIdx = job.steps.findIndex(stepInvokesNodeOrPnpm)
+      if (setupVendorIdx === -1 && firstNodeIdx === -1) continue
+      checkedNodeJobs += 1
+      const injectCandidates = [setupVendorIdx, redirectIdx].filter(idx => idx >= 0)
+      const injectIdx = injectCandidates.length === 0 ? -1 : Math.min(...injectCandidates)
+      if (injectIdx === -1) {
+        problems.push(`${label}: Node/pnpm job 缺少 setup-vendor 或内联 NODE_COMPILE_CACHE=\${{ runner.temp }}/node-compile-cache >> "$GITHUB_ENV"`)
+      } else if (firstNodeIdx !== -1 && firstNodeIdx < injectIdx) {
+        problems.push(`${label}: 首个 pnpm/node 步骤（index ${firstNodeIdx}）早于 NODE_COMPILE_CACHE 注入（index ${injectIdx}）`)
+      }
+    }
+  }
+
+  return { checkedNodeJobs, problems }
 }

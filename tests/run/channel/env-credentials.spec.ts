@@ -29,6 +29,7 @@ test('scrubbedEnv：密钥类与 8 个代理环境变量一律丢掉，普通变
   const out = scrubbedEnv({ NO_PROXY: '127.0.0.1' }, {
     PATH: '/bin',
     HOME: '/home/x',
+    NODE_COMPILE_CACHE: '/tmp/node-compile-cache',
     DEEPSEEK_API_KEY: 'sk-secret',
     GITHUB_TOKEN: 'tok-secret',
     DB_PASSWORD: 'pw-secret',
@@ -42,7 +43,12 @@ test('scrubbedEnv：密钥类与 8 个代理环境变量一律丢掉，普通变
     NO_PROXY: 'localhost',
     no_proxy: 'localhost',
   })
-  assert.deepEqual(out, { PATH: '/bin', HOME: '/home/x', NO_PROXY: '127.0.0.1' })
+  assert.deepEqual(out, {
+    PATH: '/bin',
+    HOME: '/home/x',
+    NODE_COMPILE_CACHE: '/tmp/node-compile-cache',
+    NO_PROXY: '127.0.0.1',
+  })
 })
 
 test('scrubbedEnv：调用点显式白名单覆盖清洗结果（先洗再加白）', () => {
@@ -113,4 +119,28 @@ test('clearedProxyEnv × scrubbedEnv 双向对账：DSH HTTP proxy 清单键必�
     assert.equal(cleaned[k], undefined, `代理环境变量 ${k} 不得穿过 scrubbedEnv`)
   }
   assert.deepEqual(cleaned, {})
+})
+
+test('tools/env.sh 与 git hooks 项目级 NODE_COMPILE_CACHE 注入契约：保留既有值、绝对路径守卫、零 mkdir 且不指向仓内', () => {
+  const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
+  for (const rel of ['tools/env.sh', 'tools/hooks/pre-commit', 'tools/hooks/pre-push']) {
+    const text = readFileSync(join(root, rel), 'utf8')
+    assert.match(text, /NODE_COMPILE_CACHE\+x/, `${rel}: 必须用 \${NODE_COMPILE_CACHE+x} 保留 CI / 用户覆写 / 空串关闭`)
+    assert.match(
+      text,
+      /\$\{XDG_CACHE_HOME:-\$\{HOME:\+\$HOME\/\.cache\}\}/,
+      `${rel}: 必须按 \${XDG_CACHE_HOME:-\${HOME:+$HOME/.cache}} 解析本地缓存根`,
+    )
+    assert.match(text, /case "\$_ncc_base" in[\s\S]*\/\*\) export NODE_COMPILE_CACHE="\$\{_ncc_base%\/\}\/node-compile-cache" ;;/,
+      `${rel}: 必须仅在绝对路径下导出 /node-compile-cache`)
+    for (const line of text.split('\n')) {
+      if (/^\s*#/.test(line)) continue
+      if (/\bmkdir\b/.test(line)) {
+        assert.doesNotMatch(line, /NODE_COMPILE_CACHE|_ncc_base/, `${rel}: 禁止对编译缓存目录执行 mkdir（workspace-write 沙箱兼容）`)
+      }
+      if (/NODE_COMPILE_CACHE=/.test(line)) {
+        assert.doesNotMatch(line, /runtime\/|_repo_root/, `${rel}: 禁止将 NODE_COMPILE_CACHE 指向仓库内路径`)
+      }
+    }
+  }
 })

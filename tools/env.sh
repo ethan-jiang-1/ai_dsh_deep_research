@@ -69,3 +69,18 @@ if git -C "${_repo_root}" config core.hooksPath tools/hooks 2>/dev/null; then
 else
   echo "tools/env.sh: ⚠ 无法设置 core.hooksPath——钩子门禁未生效，收尾须按 guides/dev-loop.md §4 手跑 verify+tests" >&2
 fi
+
+# ④ 运行加速面：项目级 Node 编译缓存（Node 22.1+ 内置 V8 code cache；不污染工作区与全局 shell）。
+#    已有值一律保留（CI 经 GITHUB_ENV 指向 runner.temp，或调用方显式覆写/置空关闭）；
+#    缺席时落本机用户缓存目录（Node 自行按版本/架构/uid 建子目录，写失败静默降级、
+#    遇 NODE_V8_COVERAGE 自动互斥；不 mkdir，保证 workspace-write 沙箱零报错）。
+if [ -z "${NODE_COMPILE_CACHE+x}" ]; then
+  _ncc_base="${XDG_CACHE_HOME:-${HOME:+$HOME/.cache}}"
+  case "$_ncc_base" in
+    /*) export NODE_COMPILE_CACHE="${_ncc_base%/}/node-compile-cache" ;;
+  esac
+  unset _ncc_base
+fi
+if [ -n "${NODE_COMPILE_CACHE:-}" ]; then
+  echo "tools/env.sh: NODE_COMPILE_CACHE=${NODE_COMPILE_CACHE}（模块编译缓存；NODE_DISABLE_COMPILE_CACHE=1 可关）"
+fi
