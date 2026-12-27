@@ -49,7 +49,7 @@ Status: implemented
 ## Consequences
 
 - **正面**：评测探针不再静默跑旧 overlay 或被脏树/末轮掩盖；消融对比有可执行 keyless CLI（`eval-compare.ts`）与明确 C0/C1/C2 门槛；`BriefView.tsx` 消除真实 stale-callback 缺陷；`research-worker` / `research-wave` 不再引导撞 `ARTIFACT_OWNER_FORBIDDEN`；6 份常驻文档均远离 5% 预算崖边；两支 Lead 技能远离 8,192 码点截断崖。
-- **约束与成本**：开发版本递增至 `0.4.24`（无 tag），后续发布需以正式发布流程收口；S4 刷新了 `research.overlay.yml`、`tests/fixtures/skill-golden/` 与 `snapshots/replay/` 侧车，并按 `330047fb` 先例以 keyless 方式将 `snapshots/replay/research-face/` 四份 `session.v4.jsonl` 内嵌的 `manual.md` runtime-context 正文确定性同步到当前文案（assistant 回复、tool-call spine 与 `source` 元数据均未改动）。
+- **约束与成本**：版本递增至 `0.4.24` 并完成 `release-check --handoff` 锚定；S4 刷新了 `research.overlay.yml`、`tests/fixtures/skill-golden/` 与 `snapshots/replay/` 侧车，并按 `330047fb` 先例以 keyless 方式将 `snapshots/replay/research-face/` 四份 `session.v4.jsonl` 内嵌的 `manual.md` runtime-context 正文确定性同步到当前文案（assistant 回复、tool-call spine 与 `source` 元数据均未改动）。
 - **后续非阻塞建议（本次未扩改）**：`docs/contracts/roles.md`、`docs/contracts/methodology-mapping.md` 与 `method-editor/skills/{method-from-run,method-interview}/SKILL.md` 仍沿用「四字段」表述（可随下轮方法库文档刷新对齐）；`tests/run/probes/eval-stats.spec.ts` 中 `S1 探针尺子接线` 仍使用源码正则断言（后续抽纯函数替换）；`overlay-freshness.ts` 两处 `#` 注释过滤存在前导空格微不对称。
 - **边界**：keyless 路径已全量验证；需要 `DEEPSEEK_API_KEY` 的真模型行为探针（C1/C2 实跑）仍待有 key 环境运行，不得以 keyless 绿灯替代。
 
