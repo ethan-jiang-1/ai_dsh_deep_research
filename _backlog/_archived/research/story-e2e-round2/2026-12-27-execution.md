@@ -67,7 +67,7 @@ intent: 记录本轮 10 条 charter 的实跑结果、29 张 BUG 卡、证据与
   1251 重复 claim counts 翻倍 · 1253 漏 rechecked_urls 规则 · 1255 canonical 指针首段 · 1256 freeze 非原子 · 1257 缺 Lead boundSlugs 核 ·
   1263 MCP v3 绑定校验对象接错 · 1264 驾驶舱不验 v3 哈希 · 1266 zstd 32MiB 上限 · 1247 被拒写也算绑定。
 - **P2（9）**：1245 1246 1252 1254 1258 1259 1261 1265 1260。
-- 卡都在 `_backlog/bugs/BUG-1238…1266`，`status: 排查中`，`授权：等人拍板（本轮只报 bug，暂不修复）`。
+- 卡都在 `_backlog/_archived/fixed_bugs/BUG-1238…1266`，`status: 排查中`，`授权：等人拍板（本轮只报 bug，暂不修复）`。
 - **未重开的旧卡**：无；本轮无「发现即修」——只报。
 
 ## 未跑 / 没证到（不写「没有 bug」）

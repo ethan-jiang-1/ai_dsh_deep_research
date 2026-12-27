@@ -59,7 +59,7 @@ intent: 盘点本轮实际使用中暴露的 E2E 工具缺口，判断是否值�
 - 不做：不新建「数字孪生层」；不改产品。
 
 ### ③【轻】charter 清单化（0.5 人日）
-- 把本轮 `_backlog/research/story-e2e-round2/2026-12-27-story-charters.md` 的字段作为模板，散在 runtime 的
+- 把本轮 `_backlog/_archived/research/story-e2e-round2/2026-12-27-story-charters.md` 的字段作为模板，散在 runtime 的
   charter 脚本按 `story-sc-xx.ts` 命名，一轮一个 `scratchName=story-e2e-round2/sc-0x`；用 DSH 的 `subagent`（每 charter
   一个干净上下文）在主机低负载时并行 2 条。不新建 registry/门禁。
 - 价值：上一轮脚本丢失无法复跑；本轮只落 charters 文本 undo 还是可读的。**这是流程纪律，不是新框架**。

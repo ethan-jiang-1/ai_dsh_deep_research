@@ -5,8 +5,8 @@ intent: 冻结本轮 10 条 Story Charter 的前置状态、跨步动作、双�
 
 # Story Charter 第二轮 — 体验面调整的多样端到端探索
 
-> 依据（合同）：[docs/contracts/client-ui.md](../../../docs/contracts/client-ui.md) §2.6 · [data-model.md](../../../docs/contracts/data-model.md) · [docs/testing.md](../../../docs/testing.md) §2
-> 依据（方法）：RE-61 `01` 的五条无实现偏置通道 · `04` 黑盒 oracle × 灰盒搜路 · `06` 双轨四门 · 本仓 [exploratory-verification SKILL](../../../.agents/skills/exploratory-verification/SKILL.md)
+> 依据（合同）：[docs/contracts/client-ui.md](../../../../docs/contracts/client-ui.md) §2.6 · [data-model.md](../../../../docs/contracts/data-model.md) · [docs/testing.md](../../../../docs/testing.md) §2
+> 依据（方法）：RE-61 `01` 的五条无实现偏置通道 · `04` 黑盒 oracle × 灰盒搜路 · `06` 双轨四门 · 本仓 [exploratory-verification SKILL](../../../../.agents/skills/exploratory-verification/SKILL.md)
 > 锚点 HEAD `ab642d06`（2026-12-27，工作树干净，verify/test/client-load 基线绿）。脚本在 `runtime/story-e2e-round2/`（gitignored），日志 `/tmp/story2-*.log`。
 
 ## 本轮冻结边界
@@ -15,7 +15,7 @@ intent: 冻结本轮 10 条 Story Charter 的前置状态、跨步动作、双�
 - **载体**：`withExploratorySession`（真 DSH Web + 真 Chromium，keyless，seed `tests/fixtures/client-load-home`）；真会话层用 `preset.e2e` / guards harness；不调真模型（L4 不属本轮）。
 - **判对错**：只取合同条文 + 盘上 bundle 真值 + 独立折算（`final-target` / `run-fold` / `review-readiness` / `verdicts-schema`）。源码用于选定位器（灰盒搜路），不用于反写预期（黑盒 oracle）。
 - **预算**：真浏览器 boot ≤ 12 次；单 boot ≤ 5 分钟；发现即停手 repro-first。
-- **停止**：10 条 charter 跑完或预算用尽 → 分诊（真缺陷 → `_backlog/bugs/BUG-<n-*>.md`，source: e2e/contract）→ 「未跑 ≠ 通过」逐条记。
+- **停止**：10 条 charter 跑完或预算用尽 → 分诊（真缺陷 → `_backlog/bugs/BUG-<n-*>.md`（现已归档 `_backlog/_archived/fixed_bugs/`），source: e2e/contract）→ 「未跑 ≠ 通过」逐条记。
 - **不做**：不改产品代码（本轮以抓 bug 为主）；不把发现留在新慢速 E2E 里（下沉只做最低层可机械化者，先红后绿）。
 - **多样化的五个来源**（RE-61 `01`）：通道 1 需求/设计对抗（print / 状态机合同）· 通道 3 历史逃逸 bug 反做（BUG-387/607/772/935 等的回访）· 通道 4 真实对象克隆（seed bundle 的变异矩阵）· 通道 5 领域不变量（版本单调、不可冒充、失败清旧正文、空/缺失分流）· 通道 2 人示范固化的 happy path。
 
