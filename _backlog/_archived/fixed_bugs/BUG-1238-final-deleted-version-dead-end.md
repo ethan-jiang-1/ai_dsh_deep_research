@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 已修
 severity: P1
 opened: 2026-12-27
 source: e2e
@@ -7,7 +7,7 @@ source: e2e
 
 # BUG-1238：终稿页签删除当前选中版本后陷入失败态：重试永远失败、版本切换器消失，无法回到其它可用版本
 
-> 严重级别：P1｜发现：2026-12-27｜状态：排查中
+> 严重级别：P1｜发现：2026-12-27｜状态：已修（2026-12-27 批 D 修复，审查：agent，去向：none — 结构性批修）
 
 ## 抓法
 e2e：`withExploratorySession` 真 DSH Web + 真 Chromium（seed `tests/fixtures/client-load-home`），
@@ -27,8 +27,8 @@ e2e：`withExploratorySession` 真 DSH Web + 真 Chromium（seed `tests/fixtures
 - 表面 / 边界：client / 浏览器（真浏览器 + 盘上文件观察）
 - DSH 不变量：fail-loud
 - 触及面：pack 公共行为 — 终稿页签（`useFinalBundleLoader` 的 selectedVersion 生命周期）
-- 授权：等人拍板（本轮只报 bug，暂不修复）
-- 批：story-e2e-round2
+- 授权：用户 2026-12-27 直派「系统化扫描 + 分批修复」；批 D P1 自授权
+- 批：D — 终稿 UI 状态与 print（同批：BUG-1238、1258、1259、1260）
 
 ## 复现
 复现状态：稳定 — `node --import tsx/esm runtime/story-e2e-round2/probe-04-version-failure.ts`
@@ -64,3 +64,32 @@ DSH 不变量：fail-loud 正确触发；缺口在「失败后没有可用的版
 在「选 v2 → 删 v2 → 轮询」序列下，页签必须停止指向不存在的 v2，并能回到 v1（或显式给出版本选择器）。
 邻接变体：删 v1 但 v2 在且当前选 v1 时同理；空文件 v2（存在但空）要按 finalEmpty 给出失败态并可从 v1 选回。
 负控：v1、v2 都在时不得改变用户已选的 v2；不得把 `final.md` 当作已交付版本来冒充。
+
+## 修复关联
+
+none — 批 D 结构性修复（无独立 Note）；同批卡：BUG-1238、1258、1259、1260。
+
+## 修复落地（2026-12-27）
+
+审查：agent — 批 D 兄弟调用点扫描 + 全量 L0/typecheck；真浏览器 probe-04b：删 v2 后回到 v1 工具栏/正文，空 v2 失败态显示 v1/v2 版本出口。未跑真模型（本批为判据核，无模型面）。
+
+```json fix-evidence
+{
+  "changes": [
+    "packages/deep-research-pack/src/client/research-final/brief-status.ts",
+    "packages/deep-research-pack/src/client/research-final/useFinalBundleLoader.ts",
+    "packages/deep-research-pack/src/client/research-final/ResearchFinalTab.tsx",
+    "tests/cockpit/client/research-final/final-loading-state-machine.spec.ts"
+  ],
+  "red": {
+    "command": "node_modules/.bin/vitest run tests/cockpit/client/research-final/final-loading-state-machine.spec.ts --reporter=dot",
+    "exit": 1,
+    "output": "Test Files 1 failed (1); Tests 4 failed | 2 passed (6) — BUG-1238 删除选中版本用例在旧实现上红"
+  },
+  "green": {
+    "command": "node_modules/.bin/vitest run tests/cockpit/client/research-final/final-loading-state-machine.spec.ts --reporter=dot",
+    "exit": 0
+  },
+  "guard": { "path": "tests/cockpit/client/research-final/final-loading-state-machine.spec.ts" }
+}
+```

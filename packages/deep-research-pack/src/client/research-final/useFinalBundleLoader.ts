@@ -36,6 +36,7 @@ export interface FinalBundleLoaderResult {
   readonly sessionId: SessionId
   readonly plan: FinalReadPlan | null
   readonly state: FinalBundleState
+  readonly availableVersions: readonly number[]
   readonly view: FinalToolbarView
   readonly selectView: (next: FinalToolbarView, userInitiated?: boolean) => void
   readonly selectVersion: (ver: number) => void
@@ -77,6 +78,7 @@ export function useFinalBundleLoader(input: UseFinalBundleLoaderInput): FinalBun
   const setSigRef = useRef<string | null>(null)
   const aliveRef = useRef(true)
   const loadEpochRef = useRef(0)
+  const availableVersionsRef = useRef<readonly number[]>([])
   const manualControllerRef = useRef<AbortController | null>(null)
   const targetRef = useRef<{ dir: string; name: string } | null>(null)
   const targetNamesRef = useRef<{
@@ -114,9 +116,15 @@ export function useFinalBundleLoader(input: UseFinalBundleLoaderInput): FinalBun
     })
     if (isStale()) return
     if (!result.ok) {
+      availableVersionsRef.current = result.availableVersions
+      if (selectedVersion !== null && result.failure === 'finalUnreadable' && !result.availableVersions.includes(selectedVersion)) {
+        setSelectedVersion(null)
+        return
+      }
       dispatch({ kind: 'load-failed', epoch, failure: result.failure })
       return
     }
+    availableVersionsRef.current = result.availableVersions
     targetNamesRef.current = {
       audit: result.resolvedPath.slice(result.dir.length + 1),
       readerName: result.readerName,
@@ -134,7 +142,7 @@ export function useFinalBundleLoader(input: UseFinalBundleLoaderInput): FinalBun
       viewRef.current = result.nextView
     }
     dispatch({ kind: 'load-succeeded', epoch, data: finalBundleDataFromLoaded(result) })
-  }, [sessionId, sessionIdOrUndefined, plan])
+  }, [selectedVersion, sessionId, sessionIdOrUndefined, plan])
 
   const probeWatch = useCallback(async (signal: AbortSignal): Promise<string | null> => {
     const target = targetRef.current
@@ -172,6 +180,7 @@ export function useFinalBundleLoader(input: UseFinalBundleLoaderInput): FinalBun
     targetRef.current = null
     versionRef.current = null
     setSigRef.current = null
+    availableVersionsRef.current = []
     dispatch({ kind: 'doc-reset' })
     if (docChanged) {
       setView('reader')
@@ -287,6 +296,7 @@ export function useFinalBundleLoader(input: UseFinalBundleLoaderInput): FinalBun
     sessionId,
     plan,
     state,
+    availableVersions: availableVersionsRef.current,
     view,
     selectView,
     selectVersion,

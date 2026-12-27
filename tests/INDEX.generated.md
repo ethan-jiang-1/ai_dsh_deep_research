@@ -291,7 +291,7 @@
 | contract | `contract/session-stream-store` | `tests/cockpit/client/session-stream-store-pbt.spec.ts`<br>`tests/cockpit/client/session-stream-store-terminal-matrix.spec.ts`<br>`tests/cockpit/client/session-stream-store.spec.ts` |
 | contract | `contract/startup` | `tests/cockpit/client/host-capability-matrix.spec.ts`<br>`tests/cockpit/client/product-startup.spec.ts`<br>`tests/cockpit/client/workspace-boot.spec.ts`<br>`tests/cockpit/shared/v55-studio-contracts.spec.ts` |
 | contract | `contract/status-types` | `tests/cockpit/client/defaults/defaults-store.spec.ts`<br>`tests/cockpit/client/delivery-watch.spec.ts`<br>`tests/cockpit/client/session-follow-pbt.spec.ts`<br>`tests/cockpit/client/session-follow.spec.ts`<br>`tests/cockpit/client/session-stream-store-terminal-matrix.spec.ts`<br>`tests/cockpit/client/session-stream-store.spec.ts`<br>`tests/cockpit/shared/v55-studio-contracts.spec.ts` |
-| contract | `contract/styles` | `tests/cockpit/client/browser-plugin.spec.ts`<br>`tests/cockpit/client/method-library/coach-panel.spec.ts` |
+| contract | `contract/styles` | `tests/cockpit/client/browser-plugin.spec.ts`<br>`tests/cockpit/client/method-library/coach-panel.spec.ts`<br>`tests/cockpit/client/research-final/final-loading-state-machine.spec.ts` |
 | contract | `contract/useContainerWidth` | — |
 | contract | `contract/workspace-boot` | `tests/cockpit/client/research-sidebar.spec.ts`<br>`tests/cockpit/client/start-card.spec.ts`<br>`tests/cockpit/client/workspace-boot.spec.ts` |
 | contract | `contract/workspace-files` | `tests/cockpit/client/workspace-files.spec.ts` |

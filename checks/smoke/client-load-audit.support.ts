@@ -338,6 +338,12 @@ export async function auditFinalPagePrint(page: AuditPage, step: AuditStep, wait
         bodyScrollWidth: document.body.scrollWidth,
         textLength: (document.body.innerText ?? '').trim().length,
         hasFinalRoot: document.querySelector('[data-final-layout]') !== null,
+        tabBody: (() => {
+          const el = document.querySelector('[data-sidebar-right-panel] div[data-sidebar-right-tab]')
+          if (el === null) return null
+          const cs = getComputedStyle(el)
+          return { overflow: cs.overflow, height: cs.height }
+        })(),
         rightPanel: stateOf('[data-sidebar-right-panel]'),
         center: stateOf('[data-conversation-session]'),
         sidebar: stateOf('[data-testid="research-sidebar-shell"]'),
@@ -362,6 +368,11 @@ export async function auditFinalPagePrint(page: AuditPage, step: AuditStep, wait
       '终稿打印媒体只留正文：宿主 chrome 隐藏且右栏占满打印宽度（BUG-733）',
       issues[0] ?? `panel=${Math.round(facts.rightPanel?.width ?? 0)}/${facts.viewportWidth}`,
     )
+    step(
+      facts.tabBody !== null && facts.tabBody.overflow === 'visible',
+      '终稿 tab body 在 print 下 overflow=visible（BUG-1259）',
+      facts.tabBody === null ? 'tab body 缺席' : `overflow=${facts.tabBody.overflow} height=${facts.tabBody.height}`,
+    )
   } finally {
     await page.emulateMedia({ media: 'screen' })
     await wait(150)
@@ -381,6 +392,25 @@ export async function auditBlankHeroScene(
   step(whaleCount === 0, '空白首屏无 ui-brand-official PixelWhale 泄漏画布（BUG-690）', `whale=${whaleCount}`)
   await auditSelectorHits(page, 'blank-hero', selectors, step)
   await auditBlankHeroNarrowViewports(page, step, wait)
+
+  // BUG-1258：全局 print 规则只能挂在终稿页签；空白首屏打印必须仍是非空页面且不横向溢出。
+  await page.emulateMedia({ media: 'print' })
+  try {
+    await wait(200)
+    const facts = await page.evaluate(() => ({
+      textLength: (document.body.innerText ?? '').trim().length,
+      bodyScrollWidth: document.body.scrollWidth,
+      viewportWidth: window.innerWidth,
+    }))
+    step(
+      facts.textLength > 0 && facts.bodyScrollWidth <= facts.viewportWidth + 2,
+      '非终稿空白首屏打印非空且无横向溢出（BUG-1258）',
+      `text=${facts.textLength} scroll=${facts.bodyScrollWidth}/${facts.viewportWidth}`,
+    )
+  } finally {
+    await page.emulateMedia({ media: 'screen' })
+    await wait(150)
+  }
 }
 
 /**

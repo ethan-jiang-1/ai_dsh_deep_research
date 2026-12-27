@@ -177,7 +177,7 @@ export function installSemanticTextTokenStyles(): () => void {
  * @returns 组合 disposer（按反向顺序移除，refcount 归零时摘掉 `<html>` 归属标记）。
  */
 /**
- * BUG-733 终稿打印收口（全局段）：隐藏宿主侧栏/对话/页签条，把右栏面板展开为全宽静态流；
+ * BUG-733 终稿打印收口（终稿页签 visible 时由 ResearchFinalTab 安装）：隐藏宿主侧栏/对话/页签条，把右栏面板展开为全宽静态流；
  * 终稿自身的工具栏/TOC/inspector 由 ResearchFinalTab.module.css 的 @media print 关闭。
  */
 const FINAL_PRINT_RULES = [
@@ -190,7 +190,7 @@ const FINAL_PRINT_RULES = [
   `  html[${MARKER}] :has(> [data-rightbar-col]) { display: block !important; height: auto !important; min-height: 0 !important; overflow: visible !important; }`,
   `  html[${MARKER}] [data-rightbar-col] { width: 100% !important; height: auto !important; min-height: 0 !important; overflow: visible !important; }`,
   `  html[${MARKER}] [data-sidebar-right-panel] { position: static !important; width: 100% !important; max-width: none !important; height: auto !important; overflow: visible !important; border: none !important; }`,
-  `  html[${MARKER}] [data-sidebar-right-panel] .tabBody { overflow: visible !important; height: auto !important; min-height: 0 !important; }`,
+  `  html[${MARKER}] [data-sidebar-right-panel] div[data-sidebar-right-tab] { overflow: visible !important; height: auto !important; min-height: 0 !important; }`,
   `  html[${MARKER}] [data-sidebar-right-panel] [role="tablist"] { display: none !important; }`,
   '}',
 ]
@@ -223,7 +223,6 @@ export function installCockpitStylePatches(): () => void {
     installHeroHeadlineOverrideStyles(),
     installContextMeterHideStyles(),
     installSemanticTextTokenStyles(),
-    installFinalPrintStyles(),
     installHeroTopAlignStyles(),
   ]
   return () => { for (const dispose of disposers.reverse()) dispose() }

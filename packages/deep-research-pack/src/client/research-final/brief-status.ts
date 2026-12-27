@@ -138,7 +138,11 @@ export function buildFinalBars(input: {
 }
 
 export type LoadedFinalBundleResult =
-  | { readonly ok: false; readonly failure: 'finalUnreadable' | 'finalReadFailed' | 'finalEmpty' | 'finalDirUnreadable' }
+  | {
+    readonly ok: false
+    readonly failure: 'finalUnreadable' | 'finalReadFailed' | 'finalEmpty' | 'finalDirUnreadable'
+    readonly availableVersions: readonly number[]
+  }
   | {
     readonly ok: true
     readonly availableVersions: readonly number[]
@@ -181,18 +185,18 @@ export async function loadFinalBundleArtifacts(input: {
   const { runSource, plan, userSelectedView, currentView, signal } = input
   const opened = await openRun(runSource, plan.final, { signal })
   if (!opened.ok) {
-    return { ok: false, failure: opened.reason === 'missing' ? 'finalUnreadable' : 'finalReadFailed' }
+    return { ok: false, failure: opened.reason === 'missing' ? 'finalUnreadable' : 'finalReadFailed', availableVersions: [] }
   }
   const viewIo = opened.value
   const listed = await viewIo.list(FINAL_LEDGER_DIR, { signal })
   if (readStateOf(listed) === 'unreadable') {
-    return { ok: false, failure: 'finalDirUnreadable' }
+    return { ok: false, failure: 'finalDirUnreadable', availableVersions: [] }
   }
   const versionNames = listed.ok ? listed.value.filter(entry => entry.type === 'file').map(entry => entry.name) : []
   const availableVersions = [...new Set(versionNames.map(finalVersionOf).filter((v): v is number => v !== null))].sort((a, b) => a - b)
   const latest = latestRunVersion(versionNames)
   const target = finalTargetOf(plan, versionNames)
-  if (target === null) return { ok: false, failure: 'finalUnreadable' }
+  if (target === null) return { ok: false, failure: 'finalUnreadable', availableVersions }
   const resolvedBriefName = briefTargetOf(target, versionNames)
   // V6.1：final/ 内任意 *.html = 一等视图载体（lead 手写的可视化成品），取版本序最新的读取
   const htmlViews = htmlViewNamesOf(versionNames)
@@ -217,6 +221,7 @@ export async function loadFinalBundleArtifacts(input: {
     return {
       ok: false,
       failure: initial.failure === 'empty' ? 'finalEmpty' : initial.failure === 'missing' ? 'finalUnreadable' : 'finalReadFailed',
+      availableVersions,
     }
   }
   const parsedBrief = briefArt?.state === 'ok' ? briefArt.value : null

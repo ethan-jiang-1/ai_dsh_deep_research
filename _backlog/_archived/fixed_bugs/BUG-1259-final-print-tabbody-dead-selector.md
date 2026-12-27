@@ -1,5 +1,5 @@
 ---
-status: 排查中
+status: 已修
 severity: P2
 opened: 2026-12-27
 source: audit
@@ -7,7 +7,7 @@ source: audit
 
 # BUG-1259：终稿 print CSS 里 `[data-sidebar-right-panel] .tabBody` 是 CSS Modules 哈希类名（实际 FIQYxa_tabBody）：死选择器
 
-> 严重级别：P2｜发现：2026-12-27｜状态：排查中
+> 严重级别：P2｜发现：2026-12-27｜状态：已修（2026-12-27 批 D 修复，审查：agent，去向：none — 结构性批修）
 
 
 ## 抓法
@@ -23,8 +23,8 @@ e2e 活 DOM 实测（probe-03 输出）+ 源码：print 时 `[class*="tabBody"]`
 - 表面 / 边界：client / 打印样式
 - DSH 不变量：不适用
 - 触及面：pack 公共行为 — print CSS
-- 授权：等人拍板（本轮只报 bug，暂不修复）
-- 批：story-e2e-round2
+- 授权：用户 2026-12-27 直派「系统化扫描 + 分批修复」；批 D P2 自授权
+- 批：D — 终稿 UI 状态与 print（同批：BUG-1238、1258、1259、1260）
 
 ## 复现
 复现状态：稳定 — probe-03 的 `tabBodyLike` 证明 class 是 `FIQYxa_tabBody`。
@@ -36,3 +36,31 @@ e2e 活 DOM 实测（probe-03 输出）+ 源码：print 时 `[class*="tabBody"]`
 换稳定 data 锚点；或删除该冗余规则并说明由 .body 承担。
 ## 修复判据
 print 下该元素确有生效的 overflow/height 设定（computed 实测），不靠源码正则；其它 hash 类名清零。
+
+## 修复关联
+
+none — 批 D 结构性修复（无独立 Note）；同批卡：BUG-1238、1258、1259、1260。
+
+## 修复落地（2026-12-27）
+
+审查：agent — 批 D 兄弟调用点扫描 + 全量 L0/typecheck；真浏览器 probe-11：旧 .tabBody 选择器 print overflow=hidden，修复后 data-sidebar-right-tab 命中为 overflow=visible；client-load BUG-1259 步骤 PASS。未跑真模型（本批为判据核，无模型面）。
+
+```json fix-evidence
+{
+  "changes": [
+    "packages/deep-research-pack/src/client/contract/styles.ts",
+    "checks/smoke/client-load-audit.support.ts",
+    "tests/cockpit/client/research-final/final-loading-state-machine.spec.ts"
+  ],
+  "red": {
+    "command": "node_modules/.bin/vitest run tests/cockpit/client/research-final/final-loading-state-machine.spec.ts --reporter=dot",
+    "exit": 1,
+    "output": "Test Files 1 failed (1); Tests 4 failed | 2 passed (6) — BUG-1259 .tabBody 死选择器用例在旧实现上红"
+  },
+  "green": {
+    "command": "node_modules/.bin/vitest run tests/cockpit/client/research-final/final-loading-state-machine.spec.ts --reporter=dot",
+    "exit": 0
+  },
+  "guard": { "path": "tests/cockpit/client/research-final/final-loading-state-machine.spec.ts" }
+}
+```

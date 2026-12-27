@@ -30,6 +30,7 @@ import { FinalToolbar, finalToolbarMetaOf } from './FinalToolbar.tsx'
 import { StudioInspectorPane, type StudioInspectorTab } from './StudioInspectorPane.tsx'
 import { useEvidencePreview } from './useEvidencePreview.ts'
 import { useContainerWidth, useViewportWidth } from '../contract/useContainerWidth.ts'
+import { installFinalPrintStyles } from '../contract/styles.ts'
 import { reportClientSoftError } from '../contract/dsh-seam.ts'
 import { isDockedFullscreenTabInfo, isFloatingTabInfo } from '../contract/rightbar-nav.ts'
 import { foldHitlPending } from '../../lib/events/hitl-fold.ts'
@@ -113,6 +114,7 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
     sessionId,
     plan,
     state: bundleState,
+    availableVersions,
     view,
     selectView,
     selectVersion,
@@ -126,6 +128,16 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
     bindCommands,
     onDocChanged,
   })
+
+  useEffect(() => {
+    if (!tab.tab.visible) return undefined
+    return installFinalPrintStyles()
+  }, [tab.tab.visible])
+
+  useEffect(() => {
+    inspectTokenRef.current += 1
+    return () => { inspectTokenRef.current += 1 }
+  }, [plan])
 
   const sessionIdOrUndefined = ((): SessionId | undefined => sessionId)()
 
@@ -264,6 +276,26 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
     return (
       <div className={css.message}>
         {props.t(bundleState.failure)}
+        {availableVersions.length > 0 && (
+          <div
+            className={css.versionSwitcher}
+            role="group"
+            aria-label={props.t('finalVersionSwitchAria')}
+            data-testid="final-version-switcher"
+          >
+            {availableVersions.map(ver => (
+              <button
+                key={ver}
+                type="button"
+                className={css.versionBtn}
+                data-version-option={ver}
+                onClick={() => selectVersion(ver)}
+              >
+                {props.t('finalVersionOption', { version: String(ver) })}
+              </button>
+            ))}
+          </div>
+        )}
         <div className={css.retryBox}>
           <button type="button" className={css.linkButton} onClick={reloadManually}>{props.t('retry')}</button>
           {props.backToChat !== undefined && (

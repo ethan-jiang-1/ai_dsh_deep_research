@@ -8651,6 +8651,38 @@
       "oracleType": "canonical",
       "status": "closed",
       "redRecipe": "退回逐个 writeWorkspaceFileAtomic → BUG-1256 失败注入用例红"
+    },
+    {
+      "id": "BUG-1238",
+      "mechanism": "selectedVersion 指向已删除版本时清空并回退；空版本失败态保留版本选择器",
+      "guard": "tests/cockpit/client/research-final/final-loading-state-machine.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "去掉 availableVersions 回退/失败态选择器 → BUG-1238 用例红"
+    },
+    {
+      "id": "BUG-1258",
+      "mechanism": "final print 样式从全局 patch 移除、仅终稿页签 visible 时自装（非终稿 print 由 client-load smoke 另证）",
+      "guard": "tests/cockpit/client/research-final/final-loading-state-machine.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "恢复 installCockpitStylePatches 全局安装 final print → BUG-1258 用例红"
+    },
+    {
+      "id": "BUG-1259",
+      "mechanism": "终稿 print tab body 用稳定 data-sidebar-right-tab 锚点；print computed overflow visible",
+      "guard": "checks/smoke/client-load.entry.ts",
+      "oracleType": "smoke-only",
+      "status": "closed",
+      "redRecipe": "退回 .tabBody 死选择器 → client-load 打印 tab body overflow 断言红"
+    },
+    {
+      "id": "BUG-1260",
+      "mechanism": "plan/版本切换 effect bump inspectToken，旧证据预览迟到不得 setInspection",
+      "guard": "tests/cockpit/client/research-final/final-loading-state-machine.spec.ts",
+      "oracleType": "canonical",
+      "status": "closed",
+      "redRecipe": "去掉 plan effect 的 inspectToken bump → BUG-1260 迟到预览用例红"
     }
   ]
 }
