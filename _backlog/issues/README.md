@@ -4,7 +4,7 @@
 
 ## 活跃清单
 
-（当前无活跃问题卡。）
+- 2026-12-27：[三面散文卫生、评测真尺子与高信噪比治理](2026-12-27-three-plane-prose-and-agent-control-hygiene.md)（`等人拍板` · Task · 结论倾向：现在做 — 已完成 5 份调研材料与双路红蓝对抗，待用户拍板 S1–S4 授权范围）
 
 已结卡见 [_archived/settled_issues](../_archived/settled_issues/README.md)。
 
