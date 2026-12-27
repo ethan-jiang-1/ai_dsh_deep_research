@@ -173,7 +173,7 @@ function matchesForbiddenRule(candidate: string, forbiddenEntry: string, effecti
 
 function isLikelyPathToken(token: string): boolean {
   if (token.startsWith('-')) return false
-  return token === '~' || token.startsWith('~/') || token.startsWith('/') || token.startsWith('./') || token.startsWith('../') || token === '..' || token.includes('/')
+  return token === '~' || token.startsWith('~/') || token.startsWith('~\\') || token.startsWith('/') || token.startsWith('./') || token.startsWith('../') || token === '..' || token.includes('/')
 }
 
 function stringField(record: Record<string, unknown> | null, ...keys: readonly string[]): string | null {
@@ -327,7 +327,8 @@ export function auditSessionTranscript(jsonlText: string, rules: TranscriptAudit
       }
       if (rules.disallowOutsideCwd === true) {
         if (effectiveCwd === null) {
-          if (p.startsWith('..') || isAbsolute(p)) {
+          const expanded = expandHomePrefix(p)
+          if (p.startsWith('..') || isAbsolute(expanded) || p.startsWith('~\\')) {
             pushUnique(outsideCwdHits, `${call.name}:${p}`)
           }
         } else {

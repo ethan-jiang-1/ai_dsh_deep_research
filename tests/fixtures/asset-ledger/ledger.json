@@ -763,6 +763,16 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
+      "path": "tests/checks/shared/overlay-freshness.test.ts",
+      "domain": "checks",
+      "lane": "checks",
+      "class": "check-gate",
+      "cost": "fast-inproc",
+      "uniqueClaim": "overlay-freshness.test.ts — 源码域 research.overlay.yml 纯 fs 渲染与新鲜度预检回归（S1）。",
+      "oracleType": "canonical",
+      "sunset": "随门禁/台账合同退役"
+    },
+    {
       "path": "tests/checks/shared/pack-mirror.test.ts",
       "domain": "checks",
       "lane": "checks",

@@ -4,12 +4,13 @@
 
 ## 活跃清单
 
-- 2026-12-27：[三面散文卫生、评测真尺子与高信噪比治理](2026-12-27-three-plane-prose-and-agent-control-hygiene.md)（`等人拍板` · Task · 结论倾向：现在做 — 已完成 5 份调研材料与双路红蓝对抗，待用户拍板 S1–S4 授权范围）
+（当前无活跃推敲卡）
 
 已结卡见 [_archived/settled_issues](../_archived/settled_issues/README.md)。
 
 ## 最近归档
 
+- 2026-12-27：[三面散文卫生、评测真尺子与高信噪比治理](../_archived/settled_issues/2026-12-27-three-plane-prose-and-agent-control-hygiene.md)（Task — S1 探针真尺子与 `eval-compare` CLI + dev `0.4.24`、S2a 假抑制/`@silent-catch`/`model.ts`/账本清理、S3 6 份预算文档减法与 EVOI 内化、S4 worker/manual/技能下放与独立复核 6 项 blocker 修复；去向 implemented — [Note](../../notes/implemented/process/2026-12-27-three-plane-prose-and-agent-control-hygiene.md)）
 - 2026-12-26：[根 AGENTS 的 `src` 成员手抄清单改为目录指针](../_archived/settled_issues/2026-12-26-agents-src-member-list-pointer.md)（Task — 第 25 行 `src` 枚举漏 4 个现存入口；只替换为目录/生成参考指针并保留命令表；`pnpm verify`、`pnpm test` 415 files/3,606 tests 与入口链探针全绿；去向 `none`）
 
 - 2026-12-26：[C4.4+C4.5 测试资产抗脆减负、`ResearchFinalTab` 状态机收口与研发轻流程](../_archived/settled_issues/2026-12-26-test-diet-and-final-tab-state-machine.md)（Task — 脆 CSS 正则与 19 个波次堆叠文件清零、净减 >2,500 LOC、`SELF_REFERENTIAL_BUDGET` `46 → 38`、`ResearchFinalTab` 判别联合状态机 + Loader Hook 重构过真 Chromium `client-load.entry`、C4.5 三处研发轻流程落地；去向 implemented — [Note](../../notes/implemented/testing/2026-12-26-test-diet-and-final-tab-state-machine.md)）

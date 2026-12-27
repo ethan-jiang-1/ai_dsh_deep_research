@@ -112,7 +112,7 @@ function seedProbeWorkspace() {
     round: 1,
     at: '2026-10-23T09:50:00Z',
     finalSha256,
-    finalRef: 'final/v1.md',
+    finalRef: 1,
     counts: { critical: 0, major: 0, minor: 0, unverified: 0, rechecked_urls: 1 },
   }, null, 2)}\n`)
   writeFileSync(join(B, 'delivered.json'), `${JSON.stringify({

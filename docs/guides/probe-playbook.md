@@ -156,6 +156,8 @@ probes/
 
 ### 5.2 三轨消融与非劣效对拍协议（C0 / C1 / C2）
 
+（决策依据 = [三面散文卫生与评测真尺子 Note](../../notes/implemented/process/2026-12-27-three-plane-prose-and-agent-control-hygiene.md)。）
+
 向 `presets/*/skills/`、`persona` 或 `content/manual.md` 新增、重写或删减 **≥5 行行为纪律条款** 时，按成本最低的有效轨道执行，禁用 `--runs 3` 优效死锁配方（双侧 NW95 下 `1/3 → 3/3` 为 `[-5.9%, +93.9%] = INCONCLUSIVE`）：
 
 - **C0 · 机械等价（keyless，0 模型费）**：把散文约束迁入 `src/guards/` 或窄工具时，走进程内契约单测 + `snapshot-replay`；无需跑真模型。

@@ -1,12 +1,12 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-27
 ---
 
 # 推敲：三面散文卫生、评测真尺子与高信噪比治理
 
-> 立卡：2026-12-27 ｜ 状态：待落地 ｜ 类型：Task ｜ 结论倾向：现在做 ｜ 可关闭：否
-> 去向：implemented — `notes/implemented/process/2026-12-27-three-plane-prose-and-agent-control-hygiene.md`（交付时写）
+> 立卡：2026-12-27 ｜ 状态：已结 ｜ 类型：Task ｜ 结论倾向：现在做 ｜ 可关闭：是
+> 去向：implemented — [2026-12-27-three-plane-prose-and-agent-control-hygiene.md](../../../notes/implemented/process/2026-12-27-three-plane-prose-and-agent-control-hygiene.md)
 
 **问题与期望结果：** 汲取兄弟仓 `ai_dsh_assitant` 三面散文卫生、AI Agent 控制五大流派与“先证有效再动手”框架，面向本仓独有的三面结构（Plane A `pack/src`+`mcp/src` 与豁免账本 / Plane B 5 角色+2 worker+T0 手册+15 技能+8 支独立行为探针 / Plane C 68 道 L0 门禁与预算化治理文档）完成两件事：① **a. 修本仓实锤真问题**；② **b. 用 L1/L2 有牙机制防复犯**。用户已于 2026-12-27 明确授权全量推进 S1 → S2a → S3 → S4（S2b 独立延后登记至 `triggers.md`，`triggers.md` 的 5 行历史观察项保留）。
 **当前情况：** 已完成全部 5 份调研材料与二次可落地抽核，进入按切片实施阶段（S1 → S2a → S3 → S4 → 独立对抗复核 → 落 Note 与自归档）。
@@ -16,9 +16,9 @@ opened: 2026-12-27
 ## 已知与未决
 
 - **历史 ADR 与否决边界核对（全仓二步找法）：**
-  - [docs/policy.md](../../docs/policy.md)、[docs/testing.md](../../docs/testing.md) §2.5/§2.6（已确立 `冻结新增纯文档/元数据 L0 门禁` 与 `LOC(tests+checks)/LOC(src)` 北极星）、[docs/contracts/code-discipline.md](../../docs/contracts/code-discipline.md)、[docs/AGENTS.md](../../docs/AGENTS.md)；
-  - 既有 `notes/rejected/process/` 4 篇：[floor-gates](../../notes/rejected/process/2026-09-24-floor-gates.md)、[frontmatter-caliber-gate](../../notes/rejected/process/2026-09-24-frontmatter-caliber-gate.md)、[gate-registry](../../notes/rejected/process/2026-10-23-gate-registry.md)、[guard-ledger-mechanism-key](../../notes/rejected/process/2026-12-09-guard-ledger-mechanism-key.md)（均确认本次不突破门禁冻结与零手写影子账本原则）；
-  - 最近相关活 Note：[eval-decontamination-and-noise-floor](../../notes/implemented/testing/2026-12-26-eval-decontamination-and-noise-floor.md)、[health-audit-gap-remediation](../../notes/implemented/testing/2026-12-27-health-audit-gap-remediation.md)。
+  - [docs/policy.md](../../../docs/policy.md)、[docs/testing.md](../../../docs/testing.md) §2.5/§2.6（已确立 `冻结新增纯文档/元数据 L0 门禁` 与 `LOC(tests+checks)/LOC(src)` 北极星）、[docs/contracts/code-discipline.md](../../../docs/contracts/code-discipline.md)、[docs/AGENTS.md](../../../docs/AGENTS.md)；
+  - 既有 `notes/rejected/process/` 4 篇：[floor-gates](../../../notes/rejected/process/2026-09-24-floor-gates.md)、[frontmatter-caliber-gate](../../../notes/rejected/process/2026-09-24-frontmatter-caliber-gate.md)、[gate-registry](../../../notes/rejected/process/2026-10-23-gate-registry.md)、[guard-ledger-mechanism-key](../../../notes/rejected/process/2026-12-09-guard-ledger-mechanism-key.md)（均确认本次不突破门禁冻结与零手写影子账本原则）；
+  - 最近相关活 Note：[eval-decontamination-and-noise-floor](../../../notes/implemented/testing/2026-12-26-eval-decontamination-and-noise-floor.md)、[health-audit-gap-remediation](../../../notes/implemented/testing/2026-12-27-health-audit-gap-remediation.md)。
 - **调研材料入口（5 份完整收齐）：**
   - [研究题名页](../research/three-plane-prose-and-agent-control/README.md)
   - [材料 1：Plane A 源码、注释与豁免账本审计](../research/three-plane-prose-and-agent-control/2026-12-27-plane-a-code-comments-and-waivers-audit.md)
@@ -87,3 +87,9 @@ opened: 2026-12-27
 
 - 用户明确拍板落地切片范围（推荐 S1+S2a+S3，或全量 S1–S4）→ 翻 `待落地`、补 `去向：implemented — ...`、按序逐片落地验绿并同变更自归档本卡与研究目录；
 - 若用户决定暂不实施任何切片 → 翻 `叫停` 或选去向 `none` 归档。
+
+## 交付与审查记录
+
+- **已交付切片**：S1（`7497e88b`，含开发版本 `0.4.24` 无 tag 与 `gates.e2e.ts` 符号链接修复）、S2a（`53d6f234`）、S3（`05797fa1`，6 份预算文档余量 13.9%–48.1%）、S4 + 独立对抗复核 6 项 blocker 修复 + 决策 Note + 同变更自归档（见 [决策 Note](../../../notes/implemented/process/2026-12-27-three-plane-prose-and-agent-control-hygiene.md)）；
+- **延后与保留**：S2b 联合字面量扩面已登记至 `_backlog/triggers.md`；`triggers.md` 5 条历史观察项（`R09`/`R11`/`R15`/`R16`/`R17`）、`wave-execution-probe.ts:186` `danger-full-access` 与 `(BUG-NNN)` 冷库外键均按拍板保留；
+- **独立复核**：fresh-context `research` 子代理首轮判 `BLOCK`（6 项实锤 blocker），已逐项修复并复测（同厂商模型局限已记录于 Note `## Verification`）；真模型档 C1/C2（需 `DEEPSEEK_API_KEY`）未跑。

@@ -54,4 +54,4 @@ description: 综合写作（wave2 语义）方法论：纯综合先行、finding
 - 用首屏格式齐全冒充证据充分（六段写满 ≠ 建议成立——每段仍按 [来源:] 链判）；
 - 把预测假设写成事实（预测必须标假设与口径；证据不足就写「目前不能判断」）。
 - 在最终对话回复里写路径时只用 Markdown 链接或 inline code（`` `drt_<slug>/final/v1.md` ``），禁止裸 `<drt_slug/...>` 尖括号（会被前端 Markdown 解析吞掉）。
-- **review 终局 PASS 后、HITL2 前**：加载 reader-final skill 派生 `final/readable.md` 与 `final/brief.json`；用户定稿后同版复制并 present。合同住 reader-final skill，不在这里复述。
+- **review 终局 PASS 后、HITL2 前**：加载 reader-final skill 派生 `final/readable.md` 与 `final/brief.json`；用户定稿后调 `bundle_freeze_delivery` 同版冻结并按返回 `presentFiles` 调 `present`。合同住 reader-final skill，不在这里复述。

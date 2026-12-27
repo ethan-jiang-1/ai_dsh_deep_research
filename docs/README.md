@@ -8,7 +8,7 @@ DSH bundle 插件 + custom profile `deep-research`（[run-forms.md](./contracts/
 
 | 意图 | owner | 首个动作 |
 |---|---|---|
-| 用它 / 装到 DSH | [`安装手册`](../_dist/安装手册.md) · [pack README](../packages/deep-research-pack/README.md) · [run-forms](./contracts/run-forms.md) | 建 profile → `dsh plugin --profile deep-research add file:<tgz>` |
+| 用它 / 装到 DSH（安装用户） | [`安装手册`](../_dist/安装手册.md) · [pack README](../packages/deep-research-pack/README.md) · [run-forms](./contracts/run-forms.md) | 建 profile → `dsh plugin --profile deep-research add file:<tgz>` |
 | 本仓启动 / 开跑 / 续跑 | [run-ops](./guides/run-ops.md) | `node tools/channel/run-driver.ts up` |
 | 换 profile / 诊断 | [run-forms](./contracts/run-forms.md) · [`安装手册`](../_dist/安装手册.md) | 新名建 profile；`dsh-deep-research-doctor` |
 | 首次克隆跑起来 | [bootstrap](./guides/bootstrap.md) | 装依赖/env/空 `research-workspace` → 构建 vendor → `pnpm verify && pnpm test` |
@@ -16,7 +16,7 @@ DSH bundle 插件 + custom profile `deep-research`（[run-forms.md](./contracts/
 | 改插件 / 文档 / 选测试 | [plugin-authoring](./guides/plugin-authoring.md) · [dev-loop](./guides/dev-loop.md) · [testing](./testing.md) | 查影响面与最低可见层；目录归属见 [policy](./policy.md) |
 
 **开跑前置**：安装需 `engines.dsh`/`engines.node` 与凭据；开发需 `pnpm install` + `bash tools/build/vendor-build.sh` + 凭据 + 端口空闲（3083）+ `research-workspace` 已注册（[guides/dev-loop.md §2](./guides/dev-loop.md)）。
-**歧义裁定**：未指 home 时安装用 `$DSH_HOME`、开发用 `runtime/harness-home`；启动走 `run-driver.ts up`，在飞 run 见 [run-ops §0](./guides/run-ops.md)。
+**歧义裁定**：未指 home 时安装用 `$DSH_HOME`、开发用 `runtime/harness-home`；"启动一下"走 `run-driver.ts up`，在飞 run 见 [run-ops §0](./guides/run-ops.md)。
 
 ## 30 秒按问题找入口
 

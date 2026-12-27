@@ -66,11 +66,17 @@ test('worker 技能目录：worker/wave 保留角色方法论；Lead 仅留 pres
       `Lead 不应常驻挂载 ${role} skill 目录（按 subagent/read 按需加载）`)
   }
   const workerDirs = (rowById(loadWorker('research-worker').rows, 'skill-filesystem')?.config as { customSkillDirs?: unknown[] } | undefined)?.customSkillDirs ?? []
-  for (const role of RESEARCH_ROLES.filter(id => id !== 'lead')) {
+  // BUG-857：isCriticRole 仅认 preset === 'critic' 且 review_submit_readiness 只挂 critic；
+  // research-worker / research-wave 不得挂载 critic/skills，否则派发 adversarial-review 必撞 ARTIFACT_OWNER_FORBIDDEN。
+  for (const role of ['scout', 'analyst']) {
     assert.ok(workerDirs.some(dir => String(dir).includes(`presets/${role}/skills`)), `research-worker 缺 ${role} skill 目录`)
   }
+  assert.equal(workerDirs.some(dir => String(dir).includes('presets/critic/skills')), false,
+    'research-worker 不得挂载 presets/critic/skills（BUG-857：审查仅归 critic preset）')
   const waveDirs = (rowById(loadWorker('research-wave').rows, 'skill-filesystem')?.config as { customSkillDirs?: unknown[] } | undefined)?.customSkillDirs ?? []
   assert.ok(waveDirs.some(dir => String(dir).includes('presets/analyst/skills')), 'research-wave 缺 analyst skill 目录（wave-execution）')
+  assert.equal(waveDirs.some(dir => String(dir).includes('presets/critic/skills')), false,
+    'research-wave 不得挂载 presets/critic/skills（BUG-857：wave 执行器禁止写 review）')
 })
 
 test('Lead/Scout/Analyst 的 subagent 默认 = research-worker；Lead 可显式派 research-wave', () => {

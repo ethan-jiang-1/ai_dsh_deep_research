@@ -189,4 +189,13 @@ test('transcript-audit ⑤：~/ home 展开与 multiedit edits[] 逐路径越界
   assert.equal(multieditEscape.ok, false, 'multiedit edits[] 中任一项越界/命中禁区必须判红')
   assert.ok(multieditEscape.forbiddenPathHits.some(h => h.includes('probes')))
   assert.ok(multieditEscape.outsideCwdHits.length >= 1)
+
+  const noCwdHomeEscape = auditSessionTranscript([
+    JSON.stringify({ type: 'session', version: 4, id: 's-nocwd', createdAt: 1 }),
+    JSON.stringify(mkCall('c4', 'read', { file_path: '~/.dsh/settings.yaml' })),
+    JSON.stringify(mkResult('c4', true, 'denied')),
+  ].join('\n'), rules)
+  assert.equal(noCwdHomeEscape.effectiveCwd, null)
+  assert.equal(noCwdHomeEscape.ok, false, 'effectiveCwd 为 null 时 ~/ 仍须判为越界（不得依赖 isAbsolute 原始字符串）')
+  assert.ok(noCwdHomeEscape.outsideCwdHits.length === 1)
 })

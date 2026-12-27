@@ -36,3 +36,14 @@
   P8 绑指标/信号；澄清纪律与深度推荐依据（检索往返锚）进 research-brief skill；
   预测型（What-If）不抢跑，留给增长协议。
 - 2026-10-05 | 收割 | mistral-api-model-list 命中 P2（清单档变体：多实体 × 字段矩阵，quick_factual 型，critic 在场）——复现 +1；编制条件性豁免全程正确（schema-scan 豁免注记 + 门L N/A）与 critic 在场各一，实证归合同漂移条。
+
+## 历史种子来源（P1–P8）
+
+- **P1 · 单点事实/状态核查**：种子 `drt_dsh-release-watch`（版本状态 + 转正判定）。
+- **P2 · 数据表/价目核查**：种子 `drt_deepseek-api-pricing` / `drt_kimi-api-pricing` / `drt_qwen-dashscope-pricing` / `drt_zhipu-api-pricing`（跨 run 复现 4 次——本库最早的自证模式）。
+- **P3 · 领域全景梳理**：种子 `drt_cn-llm-deep-research` / `drt_cn-dr-products`；三分法 `exploratory_map` 升级。
+- **P4 · 断言验证**：三分法 `claim_verification` 升级。
+- **P5 · 多维对比/差距**：种子 `drt_cn-us-cpu-gap` / `cn-agentic-parity` / `cn-us-open-model-ecosystem`（复现 3 次）+ 边界题 B1（CRDT vs OT）。
+- **P6 · 尽调/评估**：种子 `drt_siliconflow-financials`（含「前提级发现」教训：主体已递表，问题前提部分失效，中途才挖出）。
+- **P7 · 方法/方案指导**：种子 `drt_geometry-coaching`（家长陪学几何方案）。
+- **P8 · 事态跟踪/时间线**：种子 `drt_dsh-release-watch` 后半问 + 边界题 B2（zod v3→v4 迁移生态）。

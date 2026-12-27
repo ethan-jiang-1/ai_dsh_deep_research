@@ -23,6 +23,7 @@ import {
   runCollateralEvaluatorSelfCheck,
   snapshotDirectoryHashes,
 } from '../../../checks/lib/probes/collateral-check.ts'
+import { parseReadinessDeclaration } from '../../../packages/deep-research-pack/src/lib/review/review-readiness.ts'
 import {
   digestEvalParts,
   finalizeProbeRunSummary,
@@ -316,6 +317,54 @@ test('S1 尺子硬契约：纯 fs content_sha 脏树可辨、非劣效离散陷�
   assert.equal(compareEvalSummaries(baseSummary, { ...candSummary, triplet: { ...candSummary.triplet, pack_content_sha: '1111' } }, { mode: 'non-inferiority', allowSameContent: true }).exitCode, 0)
   assert.equal(compareEvalSummaries(baseSummary, { ...candSummary, triplet: { ...candSummary.triplet, model_snapshot_id: 'm2' } }).exitCode, 2)
   assert.equal(compareEvalSummaries(baseSummary, { ...candSummary, triplet: { ...candSummary.triplet, model_snapshot_id: 'm2' } }, { mode: 'non-inferiority', allowCrossModel: true }).exitCode, 0)
+
+  // 跨轮次 perCase 聚合防末轮掩盖（Run 1 失败 c1、Run 2 通过 c1 → 必须判 REGRESSED）
+  const baseWithCases = {
+    ...baseSummary,
+    perRun: [{ details: { perCase: [{ case_id: 'c1', pass: true }] } }],
+  }
+  const candMasked = {
+    ...candSummary,
+    perRun: [
+      { details: { perCase: [{ case_id: 'c1', pass: false }] } },
+      { details: { perCase: [{ case_id: 'c1', pass: true }] } },
+    ],
+  }
+  const maskedRes = compareEvalSummaries(baseWithCases, candMasked, { mode: 'non-inferiority', margin: 0.20 })
+  assert.equal(maskedRes.exitCode, 1)
+  assert.equal(maskedRes.verdict, 'REGRESSED', '任一轮失败即记失败，禁止只看末轮掩盖')
+
+  // 非法计数与 case_id 失配均须 fail-closed 为 exitCode: 2（禁止未捕获抛异常）
+  assert.equal(compareEvalSummaries({ ...baseSummary, n: 12, c: 15 }, candSummary).exitCode, 2)
+  assert.equal(compareEvalSummaries({ ...baseSummary, n: 0, c: 0 }, candSummary).exitCode, 2)
+  const candMismatch = { ...candSummary, perRun: [{ details: { perCase: [{ case_id: 'c2', pass: true }] } }] }
+  const mismatchRes = compareEvalSummaries(baseWithCases, candMismatch, { mode: 'non-inferiority', margin: 0.20 })
+  assert.equal(mismatchRes.exitCode, 2)
+  assert.equal(mismatchRes.verdict, 'INVALID_CASES')
+
+  // 单侧缺 pack_content_sha 显式告警
+  const oneSidedWarn = compareEvalSummaries(
+    { n: 12, c: 12, triplet: { model_snapshot_id: 'm1', pack_git_sha: 'aaa111', eval_set_sha: 'e1' } },
+    candSummary,
+    { mode: 'non-inferiority', margin: 0.20 },
+  )
+  assert.ok(oneSidedWarn.warnings.some(w => w.includes('单侧缺 pack_content_sha')))
+
+  // rerun-triage-probe 夹具 readiness.json v3 形状必须通过真实 parseReadinessDeclaration
+  const rtProbeSrc = readFileSync(join(ROOT, 'probes', 'behavior', 'rerun-triage-probe.ts'), 'utf8')
+  const finalRefMatch = /finalRef:\s*([^,\n]+)/.exec(rtProbeSrc)?.[1]?.trim()
+  assert.equal(finalRefMatch, '1', 'rerun-triage-probe readiness v3 finalRef 须为合法整数')
+  const parsedReadiness = parseReadinessDeclaration(JSON.stringify({
+    version: 3,
+    readiness: 'PASS',
+    conditional: false,
+    round: 1,
+    at: '2026-10-23T09:50:00Z',
+    finalSha256: '0'.repeat(64),
+    finalRef: 1,
+    counts: { critical: 0, major: 0, minor: 0, unverified: 0, rechecked_urls: 1 },
+  }))
+  assert.equal(parsedReadiness.ok, true)
 })
 
 test('S1 探针尺子接线：6 支 pack 探针预检新鲜 overlay + content_sha、幻影工具名清零、calibration 报告防掩盖', () => {

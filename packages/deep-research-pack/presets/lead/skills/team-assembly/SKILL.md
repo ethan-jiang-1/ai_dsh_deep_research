@@ -21,7 +21,7 @@ description: 组队决策方法论：这次研究需要谁、不需要谁、如�
 
 - **具名角色队友（`subagent({ name, description, prompt, agent_preset })`，主通道）**：需要持续对话、共享任务板、多轮往返的协作——`agent_preset` 选 `scout` / `analyst` / `critic`，并显式赋予小写具名（如 `scout-1`、`analyst-a`、`critic-1`；根代理名固定为 `lead`，子名不可取 `lead`）。每个队友原生运行对应角色的独立工具组合与 `presets/<role>/skills`（直接用 `skill` 加载），并自带 `send_message` / `list_agents` 与共享 `team_task_*` 任务板；用 `send_message({ agent, message })` 持续往返与交接，用 `interrupt_agent({ agent })` 中断失控成员。
 - **单点一次性 worker（`subagent({ agent_preset: "research-worker", ... })`）**：单点快捷查证（"去把这个数字查实"），不进任务板、不参与 Team 协作，结果随 completion notice 自动回传。
-- **claim 级复核（非 quick_factual；独立 `critic` 批）**：`subagent({ name: "critic-claims-1", agent_preset: "critic", ... })` + claim 表（3–5 条/批，claim-first，不给草稿叙事）+ `claim-verdict` skill；child 只回 JSON 数组，Lead 原文落 `review/verdicts-r<N>.json`。不进任务板、不做报告级判断——报告级复核交给报告级 Critic。
+- **claim 级复核（非 quick_factual；独立 `critic` 批）**：`subagent({ name: "critic-claims-1", agent_preset: "critic", ... })` + claim 表（3–5 条/批，claim-first，不给草稿叙事）+ `claim-verdict` skill；child 只回 JSON 数组，Lead 调 `review_record_verdicts` 无损汇录 `review/verdicts-r<N>.json`。不进任务板、不做报告级判断——报告级复核交给报告级 Critic。
 - **workflow（脚本层执行器，仅同质取证层）**：只在 plan 的 `## Wave 执行` 点名、计划卡已授权时用；Lead 派 `subagent({ name: "wave-1", agent_preset: "research-wave", ... })`（depth 1）作 executor，**不进 Team 任务板**；不要用普通具名队友替代脚本层，也不要用 `wait_agent` 轮询 child（依赖 completion notice）。child 继承 `research-wave` 薄组合（无 Team/goal/ask/present/subagent），各写 evidence 卡，executor 对账写 `waves/<wave>.json`。有协商/要拍板/要综合的层仍走具名角色队友，不用 workflow。
 - **调度与等待纪律（0.2.2 关键语义）**：
   - 任务板变更（创建/完成/解除阻塞）**不会**唤醒 `wait_agent`，也**不会**自动启动空闲队友；给任何队友指派或交接任务后，必须显式调 `send_message({ agent, message })` 唤醒对方；队友回报主编也必调 `send_message({ agent: "lead", message })`。

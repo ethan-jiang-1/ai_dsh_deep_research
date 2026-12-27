@@ -31,15 +31,14 @@ drt_<slug>/            一次调研 = 一个 run bundle（drt = Deep Research To
   leads.md             候选方向清单（owner: scout）
   evidence/            证据文件，一条一档（owner: analyst；含工作底稿/失败登记，非承重）
   findings.md          发现账本：结论 + 支撑 + gap 状态（owner: lead）
-  review.md            对抗核查报告（owner: critic）：当前终局块（文件头声明最新在上；
-                       `readiness: PASS|FAIL` + CRITICAL/MAJOR 清单；历史轮不夺权）
+  review.md            对抗核查报告（owner: critic）：终局判定见下节（`readiness: PASS|FAIL` +
+                       CRITICAL/MAJOR 清单；权威声明为 `review/readiness.json`）
   review/claims.json   claim 表（lead，v2）：final 原句；critical 必填；裁决住 verdicts-rN.json
   review/verdicts-r<N>.json
-                       裁决原文 + 批次（lead 写；child 只回文本；形状见同名模板）
+                       裁决原文 + 批次（lead 调 `review_record_verdicts` 无损汇录；child 只回文本；形状见同名模板）
   drafts/              过程稿（owner: 各角色，按需）
-  final/               **交付副本**：交付时把 run 根 final.md 忠实复制为 v1.md；扩张 rerun 落 v2.md——
-                       vN = 交付物全文；索引/回溯放 findings 或 vN 首节。读者版：review PASS 后写
-                       final/readable.md，定稿后复制为 final/readable-vN.md（同版）
+  final/               **交付副本**：定稿时由 lead 调 `bundle_freeze_delivery` 原子冻结为 v1.md（扩张 rerun 落 v2.md）
+                       及同版读者版 final/readable-vN.md（可选 brief-vN.json）；vN = 交付物全文
   final.md             当前工作稿（run 根）；交付先落 `final/vN` 副本再 present；[来源:] 相对 run 根解析；
                        **不放 final/ 里**（位置漂移会让审计静默跳过——正本钉死在 run 根）
   provenance/<id>.json 来源证明（C-lite；可选；owner: ops/Lead）：kind web|local-file|command +
@@ -60,7 +59,8 @@ nodes-contract skill  节点 I/O 契约全表（八节点 I/O + 下游可开工�
                        安装态按回执三态降级）
 question-patterns skill 判型模式库（HITL1 第一对照面；命中走条目、未命中兜底 + journal 标记行；
                        增长协议 = 库尾节）；Lead 立项时加载
-method-library.md      本工作区方法库（用户所有；工作区根；lead 维护；四字段 = 找来源/怎么核实/报告怎么写/不承诺）。
+method-library.md      本工作区方法库（用户所有；工作区根；lead 维护；6 字段 = 路由头 一句话/何时用 +
+                       执行体 找来源/怎么核实/报告怎么写/不承诺）。
                        立项先读：题面点名的偏好名 → 按该条目执行并在 §Decisions 记"采用库条目 X"；未点名
                        但库有条目 → HITL1 方法行给推荐参考。**三态**：在场→用；缺席→说"还没存过偏好、本次
                        用内置打法"（别静默）；读不回→如实说"文件在但读不到"及原因，**绝不降级成"没有
@@ -81,11 +81,12 @@ present；Team 板是执行镜像，恢复时按 plan 的 W 节点（N/旧 flat 
 
 ## 交付与审查终局（D28）
 
-- `review.md` 末尾固定 `## readiness（终局）: PASS|FAIL`；**只有 critic 能写**。同轮写
-  `review/readiness.json`——门禁以声明为准，review.md 判定行只做副本（细则 = `content/generic/state-and-recovery.md`）。
-- 交付 = `final/vN`（不可变副本）+ `final/readable-vN`（新 run 非 quick_factual；同版读者版）+
-  `presented`（lead 顶层；`files[].path` 含两者，reader 第一）+ `delivered.json`/`acceptance.md`
-  回执；`final.md` 是工作稿，present 指它不算。
+- `review.md` 写完后，**只有 critic 能**同轮调 `review_submit_readiness` 原子落盘
+  `review/readiness.json`（含 `finalSha256`）——门禁以它为权威；`review.md` 判定行仅作交叉核对
+  （无轮次标签取末行，全带轮次取最大轮次、同轮取末位；细则 = `content/generic/state-and-recovery.md`）。
+- 交付 = lead 拍板后调 `bundle_freeze_delivery` 原子冻结 `final/vN`（不可变副本）+ `final/readable-vN`
+  （新 run 非 quick_factual；同版读者版，可选 `brief-vN.json`），再按返回 `presentFiles` 调 `present`
+  （lead 顶层，reader 第一）+ `delivered.json`/`acceptance.md` 回执；`final.md` 是工作稿，present 指它不算。
 - 见证只认**本 run 的 lead 顶层会话**（写过 `drt_<slug>/`）：跨 run/子 agent 不作证，present 须晚于 HITL2 答复。
 - `audit.md`/`node-gate.md`/`acceptance.md` 是 ops 派生/回执：默认只读，`--write`/`run-accept` 才落。
 - **回执三态**：有审计工具 → `audit.md` 绿 + `delivered.json`；无工具（只有安装包）→ `run.md` 的

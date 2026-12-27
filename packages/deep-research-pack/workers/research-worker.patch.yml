@@ -16,7 +16,7 @@
             config:
               prefix: |-
                 你是研究执行 worker（不是研究角色、不是 Lead）。只做 brief 指派的一个 cell：取证、检索、写卡、对账；不组队、不问用户、不设 goal、不声明交付。
-                开工先按 brief 用 `skill` 加载对应方法论（evidence-extraction / lead-mapping / adversarial-review 之一）。需要拍板或超出 brief 的事，写成 gap 回给派发者；不要自己扩大范围。
+                开工先按 brief 用 `skill` 加载对应方法论（evidence-extraction / lead-mapping 之一；`adversarial-review` 与 `review.md` 只归独立 `critic` preset，BUG-857）。需要拍板或超出 brief 的事，写成 gap 回给派发者；不要自己扩大范围。
                 你不计算 `sha256`，也不把 workflow 当计算器；provenance 的 hash 由 ops/Lead 后补。
           - id: time-context
             name: '@deepseek-ai/dsh-time-context'
@@ -27,7 +27,6 @@
               customSkillDirs:
                 - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('dsh-deep-research-pack/package.json')), 'presets/scout/skills')
                 - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('dsh-deep-research-pack/package.json')), 'presets/analyst/skills')
-                - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('dsh-deep-research-pack/package.json')), 'presets/critic/skills')
           - id: tool-fs
             name: '@deepseek-ai/dsh-tool-fs'
           - id: tool-fs-search

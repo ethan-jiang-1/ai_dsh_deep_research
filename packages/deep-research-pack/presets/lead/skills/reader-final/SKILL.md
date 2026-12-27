@@ -12,7 +12,7 @@ canonical 还会改。quick_factual 可跳过；非 quick_factual 的新 run 交
 
 - 工作件 `final/readable.md`——HITL2 前写，用户先在「终稿 → 读者版」读它；
 - 视觉简报 `final/brief.json`（非 `quick_factual` 推荐同写）——HITL2 前按下方 Schema 写，驾驶舱自动切到「简报」与 16:9 演示/HTML 导出视图，把反常识判断、KPI 锚点、口径陷阱矩阵与决策翻转开关直接立起来；
-- 交付件 `final/readable-vN.md`（及若写了 `final/brief.json` 则同版复制为 `final/brief-vN.json`）——用户定稿后，与 `final/vN.md` 同版复制。
+- 交付件 `final/readable-vN.md`（及若写了 `final/brief.json` 则同版复制为 `final/brief-vN.json`）——用户定稿后由 `bundle_freeze_delivery` 与 `final/vN.md` 同版原子冻结。
 
 ## 输入（只读这些）
 

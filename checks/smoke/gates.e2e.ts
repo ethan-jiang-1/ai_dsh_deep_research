@@ -180,20 +180,34 @@ function runVerify(dir: string): Promise<VerifyRun> {
   // verify 的域 C（c-notes.ts）传递引入 mdast-util-from-markdown，须在运行期间临时挂入本仓 node_modules，
   // 并在退出/错误时立即移除，避免污染 resetFixture 与 git status。
   const tempLinks: string[] = []
-  for (const rel of ['node_modules', join('packages', 'deep-research-pack', 'node_modules')]) {
-    const src = join(ROOT, rel)
-    const dst = join(dir, rel)
-    if (existsSync(src) && !existsSync(dst)) {
-      mkdirSync(dirname(dst), { recursive: true })
-      symlinkSync(src, dst)
-      tempLinks.push(dst)
-    }
-  }
   const cleanupLinks = (): void => {
     for (const link of tempLinks) rmSync(link, { force: true })
   }
+  const hasEntry = (target: string): boolean => {
+    try {
+      lstatSync(target)
+      return true
+    } catch {
+      return false
+    }
+  }
+  let child: ReturnType<typeof spawn>
+  try {
+    for (const rel of ['node_modules', join('packages', 'deep-research-pack', 'node_modules')]) {
+      const src = join(ROOT, rel)
+      const dst = join(dir, rel)
+      if (existsSync(src) && !hasEntry(dst)) {
+        mkdirSync(dirname(dst), { recursive: true })
+        symlinkSync(src, dst)
+        tempLinks.push(dst)
+      }
+    }
+    child = spawn(process.execPath, [join(dir, VERIFY_REL)], { cwd: dir, stdio: ['ignore', 'pipe', 'pipe'] })
+  } catch (err) {
+    cleanupLinks()
+    throw err
+  }
   return new Promise<VerifyRun>((done) => {
-    const child = spawn(process.execPath, [join(dir, VERIFY_REL)], { cwd: dir, stdio: ['ignore', 'pipe', 'pipe'] })
     let out = ''
     let settled = false
     const finish = (status: number | null): void => {
@@ -206,10 +220,10 @@ function runVerify(dir: string): Promise<VerifyRun> {
     // U+FFFD，而下方案例判据用**中文 expect** 做 includes（部分案例的报因是中文）。实测（2026-11-16，
     // Linux 容器复现 Linux CI）：64 KiB 边界撕裂 → `includes` 假、报出「门禁报了红但非本案例报因」
     // 的随机假红，且失败案例每次不同（glob / missing 轮换）。修复 = 两条流先 setEncoding('utf8')。
-    child.stdout.setEncoding('utf8')
-    child.stderr.setEncoding('utf8')
-    child.stdout.on('data', (chunk: string) => { out += chunk });
-    child.stderr.on('data', (chunk: string) => { out += chunk });
+    child.stdout?.setEncoding('utf8')
+    child.stderr?.setEncoding('utf8')
+    child.stdout?.on('data', (chunk: string) => { out += chunk });
+    child.stderr?.on('data', (chunk: string) => { out += chunk });
     child.on('error', () => { finish(1) })
     child.on('close', status => { finish(status) })
   });

@@ -255,20 +255,40 @@ export interface EvalCompareSummaryResult {
   readonly conditionalNfr?: ConditionalNfrReport | null
 }
 
-function extractPerCaseFromSummary(raw: unknown): EvalCaseOutcome[] | undefined {
-  if (!isRecord(raw) || !Array.isArray(raw.perRun)) return undefined
+type ExtractedCasesResult =
+  | { readonly ok: true; readonly cases: readonly EvalCaseOutcome[] }
+  | { readonly ok: false; readonly reason: string }
+  | null
+
+function extractPerCaseFromSummary(raw: unknown): ExtractedCasesResult {
+  if (!isRecord(raw) || !Array.isArray(raw.perRun)) return null
   const perRun: readonly unknown[] = raw.perRun
-  const last = perRun.at(-1)
-  if (!isRecord(last) || !isRecord(last.details) || !Array.isArray(last.details.perCase)) return undefined
-  const perCase: readonly unknown[] = last.details.perCase
-  const out: EvalCaseOutcome[] = []
-  for (const row of perCase) {
-    if (!isRecord(row) || typeof row.case_id !== 'string') return undefined
-    if (typeof row.pass === 'boolean') out.push({ case_id: row.case_id, pass: row.pass })
-    else if (typeof row.outcome === 'string') out.push({ case_id: row.case_id, pass: row.outcome === 'TP' || row.outcome === 'TN' })
-    else return undefined
+  const agg = new Map<string, boolean>()
+  let sawPerCase = false
+  for (let runIdx = 0; runIdx < perRun.length; runIdx += 1) {
+    const run = perRun[runIdx]
+    if (!isRecord(run) || !isRecord(run.details) || !Array.isArray(run.details.perCase)) continue
+    sawPerCase = true
+    const perCase: readonly unknown[] = run.details.perCase
+    const seenInRun = new Set<string>()
+    for (const row of perCase) {
+      if (!isRecord(row) || typeof row.case_id !== 'string' || row.case_id.trim() === '') {
+        return { ok: false, reason: `perRun[${runIdx}].details.perCase 存在非法 case_id` }
+      }
+      if (seenInRun.has(row.case_id)) {
+        return { ok: false, reason: `perRun[${runIdx}].details.perCase 存在重复 case_id: ${row.case_id}` }
+      }
+      seenInRun.add(row.case_id)
+      let passed: boolean
+      if (typeof row.pass === 'boolean') passed = row.pass
+      else if (typeof row.outcome === 'string') passed = row.outcome === 'TP' || row.outcome === 'TN'
+      else return { ok: false, reason: `perRun[${runIdx}].details.perCase[${row.case_id}] 缺 pass/outcome` }
+      const prev = agg.get(row.case_id)
+      agg.set(row.case_id, prev === undefined ? passed : prev && passed)
+    }
   }
-  return out.length > 0 ? out : undefined
+  if (!sawPerCase || agg.size === 0) return null
+  return { ok: true, cases: [...agg.entries()].map(([case_id, pass]) => ({ case_id, pass })) }
 }
 
 /**
@@ -330,21 +350,25 @@ export function compareEvalSummaries(
     }
   }
   const warnings: string[] = []
-  if (baselineTriplet.pack_content_sha !== undefined && candidateTriplet.pack_content_sha !== undefined
-    && baselineTriplet.pack_content_sha === candidateTriplet.pack_content_sha) {
+  const baseContentSha = baselineTriplet.pack_content_sha
+  const candContentSha = candidateTriplet.pack_content_sha
+  if ((baseContentSha === undefined) !== (candContentSha === undefined)) {
+    warnings.push(`单侧缺 pack_content_sha（base=${baseContentSha ?? '缺席'}, cand=${candContentSha ?? '缺席'}），已跳过 same-content 检查`)
+  }
+  if (baseContentSha !== undefined && candContentSha !== undefined && baseContentSha === candContentSha) {
     if (opts.allowSameContent !== true) {
       return {
         ok: false,
         exitCode: 2,
         mode,
         verdict: 'SAME_CONTENT_SHA',
-        reason: `pack_content_sha 完全相同（${baselineTriplet.pack_content_sha}），疑似未改内容或未重测（A/A 重测请传 --allow-same-content）`,
+        reason: `pack_content_sha 完全相同（${baseContentSha}），疑似未改内容或未重测（A/A 重测请传 --allow-same-content）`,
         warnings,
         baselineTriplet,
         candidateTriplet,
       }
     }
-    warnings.push(`A/A 警告：两侧 pack_content_sha 相同（${baselineTriplet.pack_content_sha}）`)
+    warnings.push(`A/A 警告：两侧 pack_content_sha 相同（${baseContentSha}）`)
   }
   let baseN: number
   let baseC: number
@@ -355,6 +379,8 @@ export function compareEvalSummaries(
     baseC = assertNonNegSafeInt(baseRaw.c, 'baseline.c')
     candN = assertNonNegSafeInt(candRaw.n, 'candidate.n')
     candC = assertNonNegSafeInt(candRaw.c, 'candidate.c')
+    if (baseN < 1 || candN < 1) throw new RangeError(`n 必须 >= 1（实得 base.n=${baseN}, cand.n=${candN}）`)
+    if (baseC > baseN || candC > candN) throw new RangeError(`c 必须满足 0 <= c <= n（实得 base=${baseC}/${baseN}, cand=${candC}/${candN}）`)
   } catch (err: unknown) {
     return {
       ok: false,
@@ -367,21 +393,40 @@ export function compareEvalSummaries(
       candidateTriplet,
     }
   }
-  const baseCases = extractPerCaseFromSummary(baseRaw)
-  const candCases = extractPerCaseFromSummary(candRaw)
-  const conditionalNfr = baseCases !== undefined && candCases !== undefined
-    ? computeConditionalNfr(baseCases, candCases, { maxConditionalNfr: opts.maxConditionalNfr ?? 0 })
-    : null
+  const baseCasesRes = extractPerCaseFromSummary(baseRaw)
+  const candCasesRes = extractPerCaseFromSummary(candRaw)
+  if (baseCasesRes !== null && !baseCasesRes.ok) {
+    return { ok: false, exitCode: 2, mode, verdict: 'INVALID_CASES', reason: `baseline ${baseCasesRes.reason}`, warnings, baselineTriplet, candidateTriplet }
+  }
+  if (candCasesRes !== null && !candCasesRes.ok) {
+    return { ok: false, exitCode: 2, mode, verdict: 'INVALID_CASES', reason: `candidate ${candCasesRes.reason}`, warnings, baselineTriplet, candidateTriplet }
+  }
+  const baseCases = baseCasesRes?.cases
+  const candCases = candCasesRes?.cases
   const superiority = compareRatesWithNoiseFloor({ n: baseN, c: baseC }, { n: candN, c: candC })
 
   if (mode === 'non-inferiority') {
-    const niOpts: Parameters<typeof evaluateNonInferiority>[2] = {
-      ...(opts.margin === undefined ? {} : { margin: opts.margin }),
-      ...(baseCases !== undefined && candCases !== undefined
-        ? { cases: { baseline: baseCases, candidate: candCases, maxConditionalNfr: opts.maxConditionalNfr ?? 0 } }
-        : {}),
+    let nonInferiority: NonInferiorityVerdict
+    try {
+      const niOpts: Parameters<typeof evaluateNonInferiority>[2] = {
+        ...(opts.margin === undefined ? {} : { margin: opts.margin }),
+        ...(baseCases !== undefined && candCases !== undefined
+          ? { cases: { baseline: baseCases, candidate: candCases, maxConditionalNfr: opts.maxConditionalNfr ?? 0 } }
+          : {}),
+      }
+      nonInferiority = evaluateNonInferiority({ n: baseN, c: baseC }, { n: candN, c: candC }, niOpts)
+    } catch (err: unknown) {
+      return {
+        ok: false,
+        exitCode: 2,
+        mode,
+        verdict: 'INVALID_CASES',
+        reason: err instanceof Error ? err.message : String(err),
+        warnings,
+        baselineTriplet,
+        candidateTriplet,
+      }
     }
-    const nonInferiority = evaluateNonInferiority({ n: baseN, c: baseC }, { n: candN, c: candC }, niOpts)
     const ok = nonInferiority.verdict === 'NON_INFERIOR'
     return {
       ok,
@@ -394,17 +439,38 @@ export function compareEvalSummaries(
       candidateTriplet,
       superiority,
       nonInferiority,
-      conditionalNfr,
+      conditionalNfr: nonInferiority.conditionalNfr,
+    }
+  }
+
+  let conditionalNfr: ConditionalNfrReport | null = null
+  if (baseCases !== undefined && candCases !== undefined) {
+    try {
+      conditionalNfr = computeConditionalNfr(baseCases, candCases, { maxConditionalNfr: opts.maxConditionalNfr ?? 0 })
+    } catch (err: unknown) {
+      return {
+        ok: false,
+        exitCode: 2,
+        mode,
+        verdict: 'INVALID_CASES',
+        reason: err instanceof Error ? err.message : String(err),
+        warnings,
+        baselineTriplet,
+        candidateTriplet,
+      }
     }
   }
 
   if (conditionalNfr !== null && !conditionalNfr.ok && superiority.verdict !== 'REGRESSED') {
+    const verdict = conditionalNfr.denominatorZero ? 'ZERO_DENOMINATOR' : 'REGRESSED'
     return {
       ok: false,
       exitCode: 1,
       mode,
-      verdict: 'REGRESSED',
-      reason: `条件负翻转门未通过：${conditionalNfr.reason}`,
+      verdict,
+      reason: conditionalNfr.denominatorZero
+        ? `条件负翻转分母为 0：${conditionalNfr.reason}`
+        : `条件负翻转门未通过：${conditionalNfr.reason}`,
       warnings,
       baselineTriplet,
       candidateTriplet,

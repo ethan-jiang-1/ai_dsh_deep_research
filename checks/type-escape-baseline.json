@@ -541,7 +541,7 @@
       "file": "src/session-log-fallback.ts",
       "line": 234,
       "fingerprint": "1d3a0446d263c9ac81c9fc3a5eed72e8d7054460be54146aacd7705f8cd8072f",
-      "reason": "宿主装配边界：Cordis 可选服务未在 pack 类型面导出，使用窄断言；改触碰时迁回真实服务类型。",
+      "reason": "会话事件时间字段收窄：从 SessionEventLike 读取可选 time 属性；触碰时改用 shared unknown-readers。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-24-gap-closure"
@@ -550,7 +550,7 @@
       "file": "src/session-log-fallback.ts",
       "line": 176,
       "fingerprint": "5a4ea8039fa121fec05a6bf41be109ab924ca34f439877c650490376f4cd9cfd",
-      "reason": "宿主装配边界：Cordis 可选服务未在 pack 类型面导出，使用窄断言；改触碰时迁回真实服务类型。",
+      "reason": "回退 JSONL 事件收窄：已校验 typeof rec.type === 'string' 后转为 SessionEventLike；触碰时改用完整事件守卫。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-24-gap-closure"

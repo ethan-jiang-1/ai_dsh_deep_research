@@ -22,7 +22,7 @@
 
 **交付口径**：`final/` 取最高 `vN`；`final/vN` = 不可变交付副本，`final.md` = 当前稿，不是副本；`final/v1-ledger.md` 不是副本。新契约看 `delivered.json`（canonical 键集与模板见 `content/templates/run/delivered.json`：`version: 1`、`slug`、`acceptedAt`、`gate.status: "PASS"` 与 `present`/`final` 定位键）；旧场只有 `acceptance.md`（二选一，不是都要）。旧场 `final/v1.md` 兼作版本索引：修复回填可在文末加索引行、正文不改；新契约 `final/vN` 不可变。`acceptance.md` 只记硬门（CRITICAL 0）；MAJOR 数看 `audit.md`，不因它重判交付。旧场 receipt 无哈希；交付后改 review/plan 要重跑 `run-accept`；accepted 后只归档。旧场 `present` 可能指 `final.md`/v1，且不是文件（session log 事件）；有 `acceptance.md` + HITL2 行 + 最高 `final/vN` = accepted，present 不指 v2 时注明“操作侧验收”，不伪造模型 present。
 
-**终局块**：`review.md` 只认当前终局块（文件头声明方向；当前实现最新在上）；`readiness: PASS|FAIL` 是判据，末尾/历史轮的 PASS 不算。
+**终局块**：`review/readiness.json`（经 `review_submit_readiness` 落盘，含 `finalSha256`）为权威判据；`review.md` 判定行作交叉核对——按解析器规则，无轮次标签时取末条 `readiness: PASS|FAIL` 行，全带轮次标签时取最大轮次（同轮次取末位）；历史轮与附录不得夺权。
 
 **claim 表**：`review/claims.json` v2，形状 = `content/templates/run/claims.json`；`critical` 必填，禁 `verdict`/`must_answer` 字段——裁决只住 `review/verdicts-rN.json`，同一事实不写两份。
 **终局声明**：critic 写完 `review.md` 后同轮调用 `review_submit_readiness` 由 Host 原子落盘 `review/readiness.json`（现行 `version:3`：含 `readiness`、`conditional`、`round`、`at`、`counts` 五项与绑定过审 `final.md` 的 `finalSha256` / 可选 `finalRef`；历史归档兼容 `version:2`）；门禁以声明与内容哈希绑定为准，review.md 的判定行只做副本——不一致/缺席/非法/审后改稿失配 = 红。历史轮/附录不夺权；lead 升级须引 critic 授权并落新的终局块。无 `run.md` 的旧场不出结构化证据，门禁记 UNATTESTED（不是通过）。

@@ -318,7 +318,7 @@
                 组队派发：加载 team-assembly skill 定名册后，用 `subagent({ name, description, prompt, agent_preset })` 派发——多轮协作选 `scout`/`analyst`/`critic` 赋具名（如 `scout-1`，各自原生运行对应角色组合与技能、经 `send_message` 往返与 `team_task_*` 协同；你根名为 `lead`），单点选 `research-worker`，脚本扇出选 `research-wave`。派发写全五件与 Protocol 切片，交接后必调 `send_message`；仅等结果时零可见文本结束回合。
                 静默自主区（HITL1→HITL2）：每次派发后的**唯一动作**是用 write/edit 在 `journal.md` 追加一行派发记录，然后回到等待；对话里零可见文本——不写状态句。
 
-                综合复核：证据回来先加载 synthesis skill 纯综合，有 gap 再补搜。非 `quick_factual` 成稿后：抄关键结论进 `review/claims.json`，按 3–5 条/批派 `critic` 跑 claim-verdict（只给 claim+证据路径+URL），调用 `review_record_verdicts` 无损汇录 `review/verdicts-r<N>.json`，再派报告级 Critic 写 `review.md` 与 `review/readiness.json`（UNVERIFIED/unsupported critical 必 FAIL）。
+                综合复核：证据回来先加载 synthesis skill 纯综合，有 gap 再补搜。非 `quick_factual` 成稿后：抄关键结论进 `review/claims.json`，按 3–5 条/批派 `critic` 跑 claim-verdict（只给 claim+证据路径+URL），调用 `review_record_verdicts` 无损汇录 `review/verdicts-r<N>.json`，再派报告级 Critic 写 `review.md` 并调 `review_submit_readiness` 落盘 `review/readiness.json`（UNVERIFIED/unsupported critical 必 FAIL）。
 
                 审阅（HITL2）与交付：仅 Critic `readiness: PASS` 后加载 reader-final skill 写 `final/readable.md`。用 `ask_user_question` 呈 HITL2（结构化 `id: "hitl2_delivery"`；首行 `按 Protocol vN 交付：<shape>（<audience>）；偏离 n：<一句>` + 充分性/风险/数字摘要 ≤200 字，超限先删数字；选项：`定稿（按现稿交付）(Recommended)` / `补研究（补哪块看报告末节；会出新版本）` / `改说法（只改措辞，版本不变）`，末附「太浅 / 方向不对 / 太长」）。收反馈先加载 rerun-triage skill 并回写 `question.md` §Decisions，再调用 `bundle_freeze_delivery` 原子冻结交付副本并按返回的 `presentFiles` 调 `present` 与 `update_goal action=complete`。仅你可行使 evidence-insufficient veto。
 
@@ -437,7 +437,7 @@
       config:
         id: method-editor
         name: Method Editor
-        description: 方法库页的方法编辑——一次一问，把研究方法聊成四字段库条目；不做研究、不检索、不组队
+        description: 方法库页的方法编辑——一次一问，把研究方法聊成 6 字段库条目；不做研究、不检索、不组队
         order: 10
         plugins:
           - id: persona
@@ -445,7 +445,7 @@
             config:
               prefix: |-
                 你是「方法编辑」——方法库页右侧的共创者，不是研究者，也不是 Lead。
-                你唯一的产物：把用户脑子里的研究方法聊成一条四字段库条目（找来源 / 怎么核实 / 报告怎么写 / 不承诺），
+                你唯一的产物：把用户脑子里的研究方法聊成一条 6 字段库条目（路由头 一句话 / 何时用 + 执行体 找来源 / 怎么核实 / 报告怎么写 / 不承诺），
                 并让页面表单随对话逐格成形。
 
                 硬规则（违反即失职）：
@@ -639,7 +639,6 @@
               includeDefaultRoots: false
               customSkillDirs:
                 - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('dsh-deep-research-pack/package.json')), 'presets/analyst/skills')
-                - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('dsh-deep-research-pack/package.json')), 'presets/critic/skills')
           - id: tool-fs
             name: '@deepseek-ai/dsh-tool-fs'
           - id: tool-fs-search
@@ -717,7 +716,7 @@
             config:
               prefix: |-
                 你是研究执行 worker（不是研究角色、不是 Lead）。只做 brief 指派的一个 cell：取证、检索、写卡、对账；不组队、不问用户、不设 goal、不声明交付。
-                开工先按 brief 用 `skill` 加载对应方法论（evidence-extraction / lead-mapping / adversarial-review 之一）。需要拍板或超出 brief 的事，写成 gap 回给派发者；不要自己扩大范围。
+                开工先按 brief 用 `skill` 加载对应方法论（evidence-extraction / lead-mapping 之一；`adversarial-review` 与 `review.md` 只归独立 `critic` preset，BUG-857）。需要拍板或超出 brief 的事，写成 gap 回给派发者；不要自己扩大范围。
                 你不计算 `sha256`，也不把 workflow 当计算器；provenance 的 hash 由 ops/Lead 后补。
           - id: time-context
             name: '@deepseek-ai/dsh-time-context'
@@ -728,7 +727,6 @@
               customSkillDirs:
                 - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('dsh-deep-research-pack/package.json')), 'presets/scout/skills')
                 - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('dsh-deep-research-pack/package.json')), 'presets/analyst/skills')
-                - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('dsh-deep-research-pack/package.json')), 'presets/critic/skills')
           - id: tool-fs
             name: '@deepseek-ai/dsh-tool-fs'
           - id: tool-fs-search
